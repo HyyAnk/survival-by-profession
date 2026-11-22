@@ -78,13 +78,23 @@ function parseComp(html, start, dur, file, skipTag) {
       }
     }
     const pm = line.match(POS), sel = line.match(/#([A-Za-z][\w-]*)/)?.[1] || null;
-    lines.push(pm ? { p: start + Number(pm[1]), text: line.replace(POS, ", @);"), sel, files: line.match(ASSET) || [] } : { p: null, text: line, sel, files: line.match(ASSET) || [] });
+    lines.push(pm ? { p: start + Number(pm[1]), text: line.replace(POS, ", @);"), sel, files: line.match(ASSET) || [], ...twDur(line.replace(POS, ", @);")) } : { p: null, text: line, sel, files: line.match(ASSET) || [] });
   }
   // static: the composition minus its timed elements and timing attributes (a segment's length changes with any shift)
   const statText = rest.replace(/\s+data-(?:start|duration)="[^"]*"/g, "") + "\n" + lines.filter((l) => l.p == null).map((l) => l.text).join("\n");
   if (process.env.CHUNK_STAT) fs.writeFileSync(path.join(process.env.CHUNK_STAT, file.replace(/[\\/]/g, "_") + ".txt"), statText);
   const stat = sha(statText.replace(/\s+/g, " ")); // whitespace left by a removed timed element never moves a pixel
   return { file, start, dur, stat, elems, lines: lines.filter((l) => l.p != null), stage };
+}
+
+// 2026-11-22 (the "known leak" of docs/render-patch-cache.md): a tween's `duration: N` is part of its hashed text, so a ±1 ms
+// re-time of a long tween missed its block. The hash stays as it was (old caches keep matching exactly); the signature gets one
+// sig-only line per such tween (`twd <n> <sha of the text with every duration blanked> <durations…>`) and sigMatch accepts two
+// `tw` lines that differ only there when their durations agree within the tolerance.
+const DUR = /(duration\s*:\s*)(-?\d+(?:\.\d+)?)/g;
+function twDur(text) {
+  const durs = [...text.matchAll(DUR)].map((m) => Number(m[2]));
+  return durs.length ? { durs, dn: sha(text.replace(DUR, "$1#")) } : {};
 }
 
 // H2-E027 2026-11-05: the narration envelope (normalised to the WHOLE narration's 95th percentile, envelope.py) only moves
@@ -171,7 +181,7 @@ export function buildModel(src) {
 // the anchor the times are shift-invariant. Default f0 / fps (block 0 and the seed: anchorOf(f0) gives exactly that).
 export function blockHash(M, f0, f1, t0, out) {
   const T0 = t0 ?? f0 / M.fps, T1 = T0 + (f1 - f0) / M.fps, rel = (x) => (x - T0).toFixed(3);
-  const parts = [`v2|${M.global}|${f1 - f0}`];
+  const parts = [`v2|${M.global}|${f1 - f0}`], twd = []; // twd: sig-only lines (never hashed)
   for (const c of M.comps) {
     if (c.start >= T1 || c.start + c.dur <= T0) continue;
     parts.push(`comp ${c.file === "index.html" ? "main" : "seg"} ${c.stat}`);
@@ -185,6 +195,7 @@ export function blockHash(M, f0, f1, t0, out) {
       const mine = l.sel && [...ids].some((id) => id && (l.sel === id || l.sel.startsWith(id + "-") || l.sel.startsWith(id + " ")));
       if (!mine && !(l.p >= T0 - 60 && l.p < T1)) continue;
       parts.push(`tw ${rel(l.p)} ${sha(l.text)} ${(l.files || []).map((f) => M.fh(f)).join(",")}`);
+      if (l.durs) twd.push(`twd ${parts.length - 1} ${l.dn} ${l.durs.map((d) => d.toFixed(3)).join(" ")}`);
     }
     for (const s of c.stage) {
       if (s.s >= T1 || s.s + s.d <= T0) continue;
@@ -229,23 +240,30 @@ export function blockHash(M, f0, f1, t0, out) {
       parts.push(`env3 ${sha(keep.join("|"))}`);
     }
   }
-  if (Array.isArray(out)) out.push(...parts);
+  if (Array.isArray(out)) out.push(...parts, ...twd);
   if (process.env.CHUNK_DEBUG) fs.appendFileSync(process.env.CHUNK_DEBUG, `== ${f0}-${f1}\n${parts.join("\n")}\n`);
   return sha(parts.join("\n"));
 }
 
 // Two block signatures that differ only by timeline rounding (a re-voiced line re-times every later shot by ±1 ms; pixels
 // unchanged) — H2-E027 2026-11-05. Same lines, same tokens; numeric tokens may differ by `tol` seconds.
-export function sigMatch(a, b, tol = 0.004) {
+export function sigMatch(a0, b0, tol = 0.004) {
+  // `twd` lines (2026-11-22) are kept apart: a signature without them (a block cached before) compares exactly as before
+  const isD = (l) => l.startsWith("twd "), a = a0.filter((l) => !isD(l)), b = b0.filter((l) => !isD(l));
+  const dmap = (L) => new Map(L.filter(isD).map((l) => { const t = l.split(" "); return [Number(t[1]), t.slice(2)]; }));
+  const da = dmap(a0), db = dmap(b0);
+  const num = (x, y) => x === y || (/^-?\d+\.\d+$/.test(x) && /^-?\d+\.\d+$/.test(y) && Math.abs(Number(x) - Number(y)) <= tol + 1e-9);
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
     if (a[i] === b[i]) continue;
     const x = a[i].split(" "), y = b[i].split(" ");
     if (x.length !== y.length) return false;
+    // a tween whose text differs only by its durations (each within tol): the blanked texts' hashes are equal
+    const twOk = x[0] === "tw" && y[0] === "tw" && da.has(i) && db.has(i) && da.get(i).length === db.get(i).length && da.get(i)[0] === db.get(i)[0] && da.get(i).slice(1).every((d, k) => num(d, db.get(i)[k + 1]));
     for (let j = 0; j < x.length; j++) {
       if (x[j] === y[j]) continue;
-      const u = Number(x[j]), v = Number(y[j]);
-      if (!/^-?\d+\.\d+$/.test(x[j]) || !/^-?\d+\.\d+$/.test(y[j]) || Math.abs(u - v) > tol + 1e-9) return false;
+      if (twOk && j === 2) continue; // the text hash
+      if (!num(x[j], y[j])) return false;
     }
   }
   return true;

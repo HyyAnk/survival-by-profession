@@ -27,6 +27,7 @@
       const c32 = window.H2_DATA && window.H2_DATA.cast; S.m32 = !!((c32 && c32.motion >= 32) || (st && st.motion >= 32));
       if (H.MATRIX) H.MATRIX._shot32 = S.m32;
       if (S.m32) EXT32S.norm(st);
+      S.m33 = !!((c32 && c32.motion >= 33) || (st && st.motion >= 33)); if (H.MATRIX) H.MATRIX._shot33 = S.m33; // motion 33: fight accuracy (M33S)
     }
     S.m15 = M15cast() || !!(st && st.motion >= 15); // M15: decided here, kept on the shot (S.m15) and its actors (A._m15)
     S.m17 = M17cast() || !!(st && st.motion >= 17); // M17 fire pass: decided here, read by objects (o._stage.m17), burning actors and crowds
@@ -135,6 +136,7 @@
     if (M14()) for (const A of S.list) { let pT = -Infinity; for (const q of (A.do || []).filter((r) => r.strike).sort((a, b) => a.t - b.t)) { q.strike = kick14(S, A, q.t, q.strike, pT); pT = q.t; } } // M14: written kicks are knockdowns BEFORE the auto blows / stair pass read the target (knockAt)
     H2_E033F.pre(S); // 2F hook: tumbles that roll down a flight, strikes on a sloped ground (`slope_fix` / motion 11)
     resolveAutoBlows(S); // fight matrix: strike `pose: "auto"` → the blow for the weapon in hand and the target's head height
+    if (S.m33) M33S.place(S); // motion 33: a named weapon blow at a standing dead one is aimed and placed like `auto`
     if (H2_E026SW) H2_E026SW.pre(S); // H2-E026 sword kit: draw_sword / sheathe / blade_snap steps, sword smears
     if (H2_E029CQB) H2_E029CQB.pre(S); // H2-E029 CQB kit: knife / pistol draws, pump, dry fire, throw_over, drag, tumble knocks, blade strikes (hand, reach, turn)
     addStrikes(S); // COMBAT: strike / hit steps → wind-up, swing, hit-stop, recoil, fall, impact and camera

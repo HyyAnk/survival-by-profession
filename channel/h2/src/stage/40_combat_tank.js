@@ -1916,7 +1916,7 @@
             K = { ...K, hit: { lean: Pb.rot > 0 ? 6 : 0, ht: Pb.rot > 0 ? 10 : 0, push: 0, ...(K.hit || {}) } };
             if (K.down === undefined) K.down = Pb.rot > 0 ? "flat" : "flat_back";
           }
-        } else if (B && K._auto && K._sp && K.step !== false) { // fight matrix: the weapon's end on the head (a crouching one's head is well ahead of its feet)
+        } else if (B && (K._auto || K._place33) && K._sp && K.step !== false) { // motion 33: a named weapon blow is placed the same way // fight matrix: the weapon's end on the head (a crouching one's head is well ahead of its feet)
           const sa = spotBefore(A, T), xa = sa.x + shifted, sb = spotBefore(B, T), hs = hsStrike(S, A, T), hb = hsStrike(S, B, T);
           let Pb; try { Pb = poseOf(poseBefore(B, T)); } catch (e) { Pb = POSE.z_stand(); }
           const xb13 = M13() ? posBefore(B, T)[0] : sb.x; // M13: where it IS at the blow (a run in progress stops there), not where its run ends
@@ -1947,7 +1947,7 @@
             shifted += side * (gap - need);
           }
         }
-        if (M8() && B && K._varied && K._varied !== K.pose && !groundBlow && !K._noAlign) { // motion 8: a varied blow lands where the written one did
+        if (M8() && B && K._varied && K._varied !== K.pose && !groundBlow && !K._noAlign && !K._place33) { // (motion 33: placed by its own point) // motion 8: a varied blow lands where the written one did
           const sa = spotBefore(A, T), sb = spotBefore(B, T), xa1 = sa.x + shifted, f = Math.sign(sb.x - xa1) || sa.f, ya = posBefore(A, T)[1], yb = posBefore(B, T)[1];
           const hsx = hsStrike(S, A, T), hb = hsStrike(S, B, T);
           let Pb; try { Pb = poseOf(poseBefore(B, T)); } catch (e) { Pb = POSE.z_stand(); }

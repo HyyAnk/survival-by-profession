@@ -1199,7 +1199,7 @@
   function poseOf(name, arg) {
     if (!name) return POSE.stand();
     if (typeof name === "object") return typeof name.base === "string" || typeof name.legs === "string" || typeof name.arms === "string" ? mixPose(name, arg) : name;
-    const f = POSE[name]; if (!f) throw new Error("H2 stage: unknown pose " + name);
+    const f = POSE[name] || (name.indexOf("~") > 0 && M33S.variant(name) ? POSE[name] : null); if (!f) throw new Error("H2 stage: unknown pose " + name); // motion 33 (ungated): a written "<blow>~d8 / ~u6 / ~s2" variant is made on first use
     return f(arg);
   }
   // pose mixer (2026-10-21): { base?, legs: "kneel", arms: "reach_forward", lean?, ht?, bob?, sway?, view? } — the legs (and

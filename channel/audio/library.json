@@ -85583,6 +85583,159 @@
       "source": "elevenlabs sound-generation",
       "license": "ElevenLabs (account plan terms)",
       "prompt": "suppressed tactical carbine shot inside a concrete boat berth: crisp muffled thump and quick bolt action"
+    },
+    {
+      "id": "ladder-metal-climb",
+      "type": "sfx",
+      "file": "sfx/el/ladder-metal-climb.mp3",
+      "tags": [
+        "ladder-metal-climb",
+        "ladder",
+        "metal",
+        "climb"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "ladder metal climb, clean single sound effect, no music"
+    },
+    {
+      "id": "rifle-bolt-cock",
+      "type": "sfx",
+      "file": "sfx/el/rifle-bolt-cock.mp3",
+      "tags": [
+        "rifle-bolt-cock",
+        "rifle",
+        "bolt",
+        "cock"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "rifle bolt cock, clean single sound effect, no music"
+    },
+    {
+      "id": "gun-click-jam",
+      "type": "sfx",
+      "file": "sfx/el/gun-click-jam.mp3",
+      "tags": [
+        "gun-click-jam",
+        "gun",
+        "click",
+        "jam"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "gun click jam, clean single sound effect, no music"
+    },
+    {
+      "id": "amb-harbour-dawn--take6",
+      "type": "sfx",
+      "file": "sfx/el/amb-harbour-dawn--take6.mp3",
+      "tags": [
+        "amb-harbour-dawn",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-harbour-dawn",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a small island fishing harbour at grey dawn, low tide: gentle water lapping on stones and a slipway, a few distant gulls, mooring ropes creaking, calm, seamless ambience, no voices"
+    },
+    {
+      "id": "amb-under-pier-burning--take3",
+      "type": "sfx",
+      "file": "sfx/el/amb-under-pier-burning--take3.mp3",
+      "tags": [
+        "amb-under-pier-burning",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-under-pier-burning",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "under a wooden pier at dawn: water slapping and sucking round the piles, a big fire roaring and crackling far above, embers hissing into the water, no voices"
+    },
+    {
+      "id": "amb-under-pier-burning--take5",
+      "type": "sfx",
+      "file": "sfx/el/amb-under-pier-burning--take5.mp3",
+      "tags": [
+        "amb-under-pier-burning",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-under-pier-burning",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "under a wooden pier at dawn: water slapping and sucking round the piles, a big fire roaring and crackling far above, embers hissing into the water, no voices"
+    },
+    {
+      "id": "amb-under-pier-burning--take7",
+      "type": "sfx",
+      "file": "sfx/el/amb-under-pier-burning--take7.mp3",
+      "tags": [
+        "amb-under-pier-burning",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-under-pier-burning",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "under a wooden pier at dawn: water slapping and sucking round the piles, a big fire roaring and crackling far above, embers hissing into the water, no voices"
+    },
+    {
+      "id": "amb-under-pier-burning--take4",
+      "type": "sfx",
+      "file": "sfx/el/amb-under-pier-burning--take4.mp3",
+      "tags": [
+        "amb-under-pier-burning",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-under-pier-burning",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "under a wooden pier at dawn: water slapping and sucking round the piles, a big fire roaring and crackling far above, embers hissing into the water, no voices"
+    },
+    {
+      "id": "amb-harbour-dawn--take5",
+      "type": "sfx",
+      "file": "sfx/el/amb-harbour-dawn--take5.mp3",
+      "tags": [
+        "amb-harbour-dawn",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-harbour-dawn",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a small island fishing harbour at grey dawn, low tide: gentle water lapping on stones and a slipway, a few distant gulls, mooring ropes creaking, calm, seamless ambience, no voices"
+    },
+    {
+      "id": "amb-under-pier-burning--take6",
+      "type": "sfx",
+      "file": "sfx/el/amb-under-pier-burning--take6.mp3",
+      "tags": [
+        "amb-under-pier-burning",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-under-pier-burning",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "under a wooden pier at dawn: water slapping and sucking round the piles, a big fire roaring and crackling far above, embers hissing into the water, no voices"
     }
   ]
 }

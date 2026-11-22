@@ -178,7 +178,9 @@ for (const s of shots) {
   {
     const H2 = ctx.H2, tyOf = (p) => (p == null ? null : typeof p === "string" ? p : p.type), keyOf = (a) => a.key || String(a.who).split("@")[0];
     const keys = new Set((st.actors || []).map(keyOf));
-    const poseOk = (p) => { const n = typeof p === "string" ? p : p && p.pose; return !n || typeof n === "object" || !!H2.POSE[n]; };
+    // motion 33 (any level): a fitted / restyled variant "<blow>~d8 / ~u6 / ~s2" (chains too) is made by the stage on first use
+    const known = (n) => !!H2.POSE[n] || (typeof n === "string" && n.includes("~") && !!H2.POSE[n.split("~")[0]] && n.split("~").slice(1).every((t) => /^([du]\d+|s[1-3])$/.test(t)));
+    const poseOk = (p) => { const n = typeof p === "string" ? p : p && p.pose; return !n || typeof n === "object" || known(n); };
     for (const a of st.actors || []) {
       const who = keyOf(a);
       let p1 = a.prop ?? null, p2 = a.prop2 ?? null, both = false;
@@ -190,7 +192,7 @@ for (const s of shots) {
         for (const k of ["arm0", "arm1"]) if (q[k] && !poseOk(q[k])) W(s.id, `${who}: ${k}: unknown pose "${typeof q[k] === "string" ? q[k] : q[k].pose}"`);
         // a strike's wind / recover pose that the engine lacks THROWS at render time ("H2 stage: unknown pose …", SP01 2026-11-20:
         // knee_clinch) — the check sampler can miss it, so it is an error here
-        for (const k of ["wind", "recover"]) { const v = q.strike && q.strike[k]; if (typeof v === "string" && v !== "auto" && !H2.POSE[v]) { errors++; console.log(`ERROR ${s.id}: ${who} strike.${k}: unknown pose "${v}"`); } }
+        for (const k of ["wind", "recover"]) { const v = q.strike && q.strike[k]; if (typeof v === "string" && v !== "auto" && !known(v)) { errors++; console.log(`ERROR ${s.id}: ${who} strike.${k}: unknown pose "${v}"`); } }
         if (q.drag && !keys.has(q.drag.target)) W(s.id, `${who}: drag: target "${q.drag.target}" is not an actor in this shot`);
         if (q.drag && !q.drag.to) W(s.id, `${who}: drag needs to: [x, y] (where the dragger walks backward to)`);
         if (q.throw_over && !keys.has(q.throw_over.target)) W(s.id, `${who}: throw_over: target "${q.throw_over.target}" is not an actor in this shot`);

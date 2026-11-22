@@ -172,7 +172,9 @@ const W = (k) => STR[k] || STR.heavy;
 const bladePose = (kind, hand) => `blade_${kind}_${hand === 0 ? "l" : "r"}`;
 const heldBy = (A, hand, t) => { let p = hand === 0 ? A.prop2 : A.prop; for (const s of A.do) { if (s.t > t) break; if (hand === 0 && s.prop2 !== undefined) p = s.prop2; if (hand === 1 && s.prop !== undefined) p = s.prop; } return typeof p === "string" ? { type: p } : p; };
 // the furthest reach of a pose toward the target (rig units), the striking hand's real tool included
-const reachOf = (pose) => { const P = H.POSE[pose](), J = H.joints(P), xs = [...J.hand, ...J.foot].map((q) => q[0]); if (P.reachTip != null) xs.push(H.toolTip(J, P.reachTip, P.cqb && P.cqb.hand)[0]); return Math.max(...xs); };
+// motion 33 (2026-11-22): `tool` = the held weapon's length past the fist for a pose without its own reachTip (a rod / bar / bat blow
+// written by kind) — before, those were spaced as if bare-handed and the engine's step-in walked the hero through the queue (E018 lab rod)
+const reachOf = (pose, tool) => { const P = H.POSE[pose](), J = H.joints(P), xs = [...J.hand, ...J.foot].map((q) => q[0]); if (P.reachTip != null) xs.push(H.toolTip(J, P.reachTip, P.cqb && P.cqb.hand)[0]); else if (tool) xs.push(H.toolTip(J, tool, 1)[0]); return Math.max(...xs); };
 // a zombie's head (rig units, its own frame) in a pose — for the climbers' low blows
 const headOf = (pose, cyc) => { const J = H.joints(cyc && H.CYCLE[cyc] ? H.CYCLE[cyc](0) : H.POSE[pose]()); return J.head.c; };
 const zSpec = (z) => (z.spec ||= specOf(z.who));
@@ -492,6 +494,14 @@ for (const b of beats) {
     }
   }
   if (b.kill === false && kind === "blade") extra = { down: "back", hit: { getup: b.getup ?? 1.2 } };
+  // motion 33 (weapon profiles): a blow written by KIND with a long weapon in the striking hand (swing / club / punch with a rod, bar,
+  // bat, slasher …) reaches with that weapon's real length (fight matrix WEAPON len): the dead one is spaced for it, the strike carries
+  // `tool` (engine step-in, smear, reach-check) — a kick / shove / knee keeps the body's reach
+  let toolLen = null;
+  if (!["auto", "blade", "brace", "ground"].includes(kind) && typeof reachPose === "string" && !/kick|shove|knee|stomp|push/.test(reachPose) && H.POSE[reachPose] && H.POSE[reachPose]().reachTip == null) {
+    const hh = heldBy(A, hand ?? 1, T), Wt = hh && H.MATRIX && H.MATRIX.WEAPON[hh.type];
+    if (Wt && Wt.len && !(H.isGun && H.isGun(hh.type))) { toolLen = Wt.len; if (extra.tool === undefined) extra.tool = toolLen; if (extra.smear && extra.smear.tip != null) extra.smear = { ...extra.smear, tip: toolLen }; }
+  }
   const w = W(weight), lead = w.swing + (wind ? w.wind : 0) + (turnNeeded ? (b.turn ?? 0.15) : 0);
   // spacing: the last blow's hit-stop + catch-up must be over before this one winds up
   if (lastBlow[A.key]) { const need = lastBlow[A.key].T + lastBlow[A.key].w.hold + lastBlow[A.key].w.catch + lead; if (T < need - 1e-3) ERR(`beat ${b.i}: ${A.key}'s ${b.kind} at ${T.toFixed(2)} s comes too soon after the blow at ${lastBlow[A.key].T.toFixed(2)} s — earliest ${need.toFixed(2)} s (hit-stop + catch-up${turnNeeded ? " + the turn" : ""}${wind ? " + wind-up" : ""})`); }
@@ -522,7 +532,7 @@ for (const b of beats) {
     if (!z.state) WARN(`beat ${b.i} (${b.kind}): ${z.id} has no state — taken as prone (give the dead state: "prone" | "supine" | "crawl" | "emerge")`);
   } else {
     const ly = yOnGround(ax, ay, L.ground), hz = scaleAt(ax, ly, L.ground) * (z.spec.height || 1);
-    sx = ax + side * (reachOf(reachPose) * A.h + 2 * hz + (b.kind === "hook" && b.at !== "collar" ? 26 * hz : 0)); sy = L.ground ? yOnGround(sx, ay, L.ground) : ay; // H2-E020 v05: a running dead one's knees lead its feet — the hook meets them at the pole's end
+    sx = ax + side * (reachOf(reachPose, toolLen) * A.h + 2 * hz + (b.kind === "hook" && b.at !== "collar" ? 26 * hz : 0)); sy = L.ground ? yOnGround(sx, ay, L.ground) : ay; // H2-E020 v05: a running dead one's knees lead its feet — the hook meets them at the pole's end
     if (Math.abs(sy - ay) > 0.06 * A.h * 100) WARN(`beat ${b.i}: ${z.id} stands ${Math.round(sy - ay)} px off ${A.key}'s ground line at the blow — the blow may pass over / under it`);
   }
   if (!z.lockSpot) z.spot = [rx(sx), rx(sy)]; // a grabbing / knocked-down one keeps its first spot (the engine places the blow by its head)

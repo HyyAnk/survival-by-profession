@@ -267,6 +267,11 @@ the carry handle always; spray = pin, the nozzle / CO2 horn in the free hand on 
 (`ext_blast` `target` / `empty` / `kind`); weapon = both hands, the BASE hits (ext_ram / ext_smash / ext_hook / ext_upper / ext_ram_low /
 ext_drop, matrix family `ext` for `pose: "auto"`); old `point` / bar-blow plans convert by themselves; foley hit-ext / spray-ext / pin-ext —
 `guide/extinguisher.md`.
+**33 = fight accuracy** (owner 2026-11-22, h2-init writes 33): a weapon blow written BY NAME at a standing dead one is aimed and placed like
+`pose: "auto"` (its point ≈ 9 into the head / chest, step in / back ≤ 24, knees fit the height; a height the knees cannot reach — a deck, a stair,
+a thrust at a head — takes the same kind's blow that fits, else the nearest kind, else the matrix's answer); `<blow>~d8 / ~u6 / ~s2` names are valid
+at any level; reach-check measures fend / pin / trip steps (fend along the haft); fight-gen spaces kind-written blows for the weapon's real length —
+`guide/fight-matrix.md` "Motion 33", regress `m33_check`.
 **Auto foley + direction gate** (owner 2026-11-22): footfalls, body falls, blows + swings, rounds and door open / shut are heard from the
 engine's own events at the exact frame (`node pipeline/h2/foley.mjs <ep>` → `h2/foley.json`, run by h2-merge + build; kit `pipeline/foley-kit.mjs`
 → `channel/audio/foley_kit.json`; surface per plate `plates_meta.surface` / `indoor`; cast.json `foley: 1`, written by h2-init — older episodes only

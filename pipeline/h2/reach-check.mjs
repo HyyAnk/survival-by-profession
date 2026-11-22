@@ -35,7 +35,7 @@ const plan = readJson(path.join(dir, "shots.json"));
 const byId = Object.fromEntries(plan.shots.map((s) => [s.id, s]));
 let shots = args.file ? readJson(path.resolve(dir, args.file)).shots.map((s) => ({ ...byId[s.id], ...s })) : plan.shots;
 if (args.shots) { const w = new Set(String(args.shots).split(",")); shots = shots.filter((s) => w.has(s.id)); }
-shots = shots.filter((s) => s.stage && s.stage.look !== "recap" && (JSON.stringify(s.stage).match(/"(strike|combo|pole_hold)"/) || (s.stage.objects || []).some((o) => o.type === "gunfire" && (o.turn === false || (args.guns && o.target)))));
+shots = shots.filter((s) => s.stage && s.stage.look !== "recap" && (JSON.stringify(s.stage).match(/"(strike|combo|pole_hold|fend|pin|trip|takedown|clinch)"/) || (s.stage.objects || []).some((o) => o.type === "gunfire" && (o.turn === false || (args.guns && o.target)))));
 const MAXGAP = Number(args.gap ?? 6);
 const TIP = { halligan: 34, cake_knife: 20.2, pruning_shears: 7.4, pry_bar: 33, wheel_brace: 32, wheel_brace_l: 26, light_clamp: 26, light_pole: 150, boat_hook: 150, sling_shackle: 33, weeder_wand: 40, catch_pole: 86, hedge_slasher: 46 }; // + H2-E020 v05 (pole poses name their own reachTip) // rig units a held tool reaches past the fist (H2_SHOT_GUIDE crowbar)
 const HEAD_R = 9.5;
@@ -178,6 +178,10 @@ for (const s of shots) {
     } else
     // H2-E026: a sword pose reaches along its blade (H2.toolTip reads J.sw), every other tool on along the prop forearm
     if (tl) pts.push(["tip", ctx.H2.toolTip(A.J, tl)]);
+    // motion 33 (2026-11-22, E038 A21): a FEND shoves with the weapon's haft, not its end — the whole weapon (fist → end) is measured
+    // against the chest (the motion-26 fend / pin / trip / takedown / clinch steps are counted at all since the same day: they are
+    // strikes only after the mount, so the shot filter above missed them)
+    if (/_fend$/.test(String(K.pose)) && tl && !/knife/.test(String(K.pose))) { const hi = sh ?? 1; K._gun = { n: "haft", a: A.J.hand[hi], b: ctx.H2.toolTip(A.J, tl, hi) }; }
     // H2-E018 v12 E6 add-on (2026-11-22): a THRUST with a long gun in hand (an aim / stab / thrust / jab / lunge pose, not a butt
     // stroke) reaches with the gun as the engine draws it — from its muzzle, and with `bayonet: true` from the blade's point (rig.js
     // PROPS.carbine bayonet: point at x 40.4 in the gun frame) — not along the forearm (E018 p03 sh_s3_025_1: Cass's bayonet thrust
@@ -289,7 +293,7 @@ for (const s of shots) {
       if (miss || args.all) rows.push(`${miss ? "!" : " "} ${T.toFixed(2).padStart(6)}s ${o.actor}→${name} gunfire turn:false hand ${hand} bore ${ang.toFixed(1)}° (shooter frame) · target point (${px.toFixed(0)}, ${py.toFixed(0)}) · bore passes ${off.toFixed(1)} u from it${along < 0 ? " · BEHIND the muzzle" : ""}`);
     });
   }
-  const nb = contacts(S.shot.stage, dur).length;
+  const nb = contacts({ actors: S.list }, dur).length; // the mounted steps (fend / pin / trip … are strikes only there)
   blows += nb;
   // only shots with something to show (a miss, or --all) print, so a long fight part stays a few lines
   if (rows.length || args.verbose) { console.log(`${s.id}: ${nb} blows`); rows.forEach((r) => console.log("  " + r)); }

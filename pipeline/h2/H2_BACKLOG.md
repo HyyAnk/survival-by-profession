@@ -112,14 +112,14 @@ box doors until rebuilt.
 - fight-gen: the guards of Day 0 (living men who shoot back) cannot be generated: enemies are always zombies without guns.
 - No two-can carry prop (rope `load` cannot offset from the hand); no lying pose fitting a 305 px bed; no glasses-off step.
 - gunfire `front: false` does not draw tracers behind the actors (E029 s10_030/031 turned tracers off instead).
-- render-chunks (E029 2026-11-06): re-voicing 8 lines changed the narration envelope everywhere (envelope.py normalises to the
+- DONE 2026-11-13 (env.json `norm` + env5, stills redrawn only when their shot changed; tween durations fuzzy-matched 2026-11-22 — docs/render-patch-cache.md) — render-chunks (E029 2026-11-06): re-voicing 8 lines changed the narration envelope everywhere (envelope.py normalises to the
   WHOLE narration's 95th percentile), so 12 unchanged blocks hashed differently (env3 line only) and a re-stilled status-card
   background (byte-different jpg, same picture) flagged one more → 65 % "to render" instead of 15 %. Relinked by hand
   (scratchpad env_relink.py). Fix: freeze the envelope scale per episode (store it at the first full render) or let sigMatch
   ignore env3 for blocks without a re-voiced line; hash stills by pixels, not bytes.
 
 ## From H2-E018 v05 (teacher, 2026-11-06) — engine gaps the planners/reviewers worked around
-- **fight-gen + long weapons**: reach and thrusts are measured from knife geometry; `lab_point` (56-unit rod) thrusts angled up past
+- DONE motion 33 (2026-11-22: fight-gen spaces kind-written blows for WEAPON len + writes `tool`; the engine aims named blows) — **fight-gen + long weapons**: reach and thrusts are measured from knife geometry; `lab_point` (56-unit rod) thrusts angled up past
   the head and the auto step-in pushed the hero through the queue. Workaround used everywhere: `strike` pose `cross`, wind `bar_ready`,
   `step:false`, `smear {hand:1, tip:55}`, targets ~90 units feet-to-feet. Wanted: fight-gen weapon profiles (rod/spear/bar reach).
 - **Plates_meta `ext` scalar vs real margins**: reused v04 metas carried `ext: 0.25` while the `__ext.jpg` margins were different →
@@ -146,8 +146,8 @@ box doors until rebuilt.
 - DONE 2026-11-19 (pass C: hinge `interior` — dark room / a cut of any plate; guide/set-pieces.md "a door that opens onto a room") — (H2-E037, 2026-11-18) a `hinge` on a painted-closed door filled the opening with a flat colour.
 
 ## From H2-E038 (Farmer, 2026-11-19) — engine wishes found while building
-- reach-check cannot see burn strikes (the mount strips `strike { pose: "burn" }` before `contacts()`): agents checked burn reach by hand.
-- A shove with `hit.getup` sometimes leaves the dead STANDING (F03 sh_s2_007, F07): the knockdown had to be written by hand.
+- DONE (H2-E038 A: burn strikes measured as flame reach) — reach-check cannot see burn strikes (the mount strips `strike { pose: "burn" }` before `contacts()`): agents checked burn reach by hand.
+- NOT REPRODUCED 2026-11-22 (motion 33 pass: the F03 sh_s2_007 shove and a demo both sit down hard on the current engine) — A shove with `hit.getup` sometimes leaves the dead STANDING (F03 sh_s2_007, F07): the knockdown had to be written by hand.
 - `hill_sink` on a plate drags everything above the polygon (the catwalk + back wall) down with the pile: MK2 used a plate_fade to the sunk twin.
 - The pitchfork is drawn longer than the reach the fight matrix accepts: tines pass the head at accepted distances (p06 010_1, p07 024).
 - DONE motion 17 (fire pass 2026-11-19, set-pieces.md "Fire (motion 17)"): `path_fire` near the lens draws big flat flame blobs (needs h ≈ 1.2, low ≈ 0.12); p05 sh_s5_017 / cold open sh_s1_006.
@@ -167,7 +167,7 @@ box doors until rebuilt.
 - action-detail IDLE flags the kneeling legs of a waist-cut robot as an idle robot (false alarm, SP01 sh_s6_067).
 
 ## From H2-E038 armed-allies pass (2026-11-21)
-- Named pitchfork poses (`staff_thrust` …) do not aim at the target; only `pose: "auto"` lands; `staff_thrust~u6` → "unknown pose" when named (A57, sh_s9_022).
-- From a raised deck / porch, body blows at a dead one standing on the ground below miss by 11–17 u for bat_swing_mid / bar_backhand / bar_fend / bat_sweep; only bat_swing_low reaches (A57).
-- motion-26 reach filter checks distance, not height: an un-`vary:false` slasher kill can vary to bar_whip and land ~11 u too high (engine fix agent note).
-- reach-check measures `fend` shoves from the slasher tip, not the haft contact → false warnings (A21 sh_s3_032).
+- DONE motion 33 (2026-11-22, guide/fight-matrix.md "Motion 33": named weapon blows aimed + placed like auto; `~u6` names valid at any level) — Named pitchfork poses (`staff_thrust` …) do not aim at the target; only `pose: "auto"` lands; `staff_thrust~u6` → "unknown pose" when named (A57, sh_s9_022).
+- DONE motion 33 (the height re-pick: same kind that fits, else nearest kind, else pickBlow) — From a raised deck / porch, body blows at a dead one standing on the ground below miss by 11–17 u for bat_swing_mid / bar_backhand / bar_fend / bat_sweep; only bat_swing_low reaches (A57).
+- DONE (verified 2026-11-22: the motion-26 fix of 2026-11-21 keeps slasher variants at the head's height, ≤ 2 u) — motion-26 reach filter checks distance, not height: an un-`vary:false` slasher kill can vary to bar_whip and land ~11 u too high (engine fix agent note).
+- DONE 2026-11-22 (reach-check: fend along the haft; fend / pin / trip / takedown / clinch shots counted) — reach-check measures `fend` shoves from the slasher tip, not the haft contact → false warnings (A21 sh_s3_032).

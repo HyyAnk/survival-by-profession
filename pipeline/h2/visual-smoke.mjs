@@ -64,7 +64,7 @@ const cloneWith = (s, id, role, patch) => {
 
 let shots = [
   // parallax forced on (stage.parallax: true): the WebGL path is tested even when the curated day shot has a door / plate twin
-  cloneWith(shDay, `${shDay.id}_smoke_m30`, "day_m30", { motion: 30, parallax: true }),
+  cloneWith(shDay, `${shDay.id}_smoke_m30`, "day_m30", { motion: 30, atmos: false, parallax: true }),
   cloneWith(shDay, `${shDay.id}_smoke_m31`, "day_m31", { motion: 31, parallax: true, cam: { ...(shDay.stage.cam || {}), handheld: false } }),
   cloneWith(shNight, `${shNight.id}_smoke_night`, "night_m31", { motion: 31 }),
   cloneWith(shCombat, `${shCombat.id}_smoke_combat`, "combat_m31", { motion: 31 }),

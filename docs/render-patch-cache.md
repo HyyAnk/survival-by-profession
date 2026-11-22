@@ -44,8 +44,9 @@ Moved out of CLAUDE.md on 2026-11-06 (CLAUDE.md is loaded into every agent's con
    (build.mjs / overlays.mjs CSS, e.g. the H2-SP01 machine-HUD rules) changes the static hash of every composition (`comp seg …`
    in the block signature), so every block missed although no pixel moved. Under `--ignore-global` a block that matches once its
    `comp …` lines are dropped (every timed element, tween, stage shot, plate and voice line equal / ±4 ms) is reused, listed
-   "cached (template edit ignored)". Use it only when the template edit cannot touch the episode (read the diff first). Known leak
-   left: a tween's `duration` inside its text is hashed, so a ±1 ms re-time of a long tween re-renders its block.
+   "cached (template edit ignored)". Use it only when the template edit cannot touch the episode (read the diff first). The tween-duration
+   leak is closed (2026-11-22): the hash is unchanged, but each signature also carries `twd` lines (a tween's text with its
+   `duration:` values blanked + the values), and sigMatch reuses a block whose tweens differ only by durations within ±4 ms.
    **One segment per worker (2026-11-19):** HyperFrames' segmented capture hands each worker one SEGMENT (`HF_SEGMENT_FRAMES`,
    default 3000 frames = 100 s), so a ~90 s block or a short patch range was ONE segment = one worker whatever `--workers` said
    (rented PC: 11.3 fps at 4 workers → 35 fps at 4 segments, 47 fps at 8). `render-chunks.mjs` (blocks) and `render-patch.mjs`

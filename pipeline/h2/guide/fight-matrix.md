@@ -343,3 +343,31 @@ New `H2.MATRIX.WEAPON` entries (non-enumerable: the table's listing is unchanged
   `bar_swing` (+ `tool: 10`) for the one lantern smash.
 - Demo: `A_pin_fight`, `A_mace_fight`, `A_gavel`, `A_track_bar`, `A_tess`, `A_baton_lantern`, `A_baton_floor` in
   `episodes/H2-E016_lawyer_zombie/h2/_demo/e016_A_demo.json` — reach-check 15 / 15 blows land (misses are not measured).
+
+## Motion 33: fight accuracy (2026-11-22)
+
+Owner rule "every blow must reach", from the E038 / E018 backlog. h2/cast.json `motion: 33` (written by `h2-init`) or a shot's
+`stage.motion: 33`. Below 33 every built shot draws as rendered. Engine: `channel/h2/src/stage/99b_motion_33_accuracy.js`.
+
+- **A named weapon blow lands like `auto`.** A strike written BY NAME from a weapon family (`staff_chop`, `staff_thrust`, `bat_swing_mid`,
+  `bar_backhand`, `cross` with the lab rod, `ext_*` …) at a standing dead one, with that weapon in the striking hand, is aimed by the
+  matrix's striking point (the weapon's real length) ≈ 9 units INTO the head / chest and placed with the auto step-in (in to 18 units
+  from its feet, back at most 24). Before, it used the old "furthest hand / tool end reaches its feet" rule: it never stepped back and
+  ignored height — named pitchfork blows missed by 20–34 units, body blows from a porch deck by 12–38.
+- **Height:** the knees fit the blow to the head / chest (± 6 / 10, `<blow>~d8`). When they cannot (a head well above / below the blow:
+  a deck, a stair, a crouch, a thrust written at a standing head) the family's blow of the **same kind** that fits is drawn, else the
+  nearest kind (thrust → chop → side → up; the butt end last), else the matrix's own answer for that height (`pickBlow`: a chest below a
+  deck gets a low swing or a ground chop). A blow that fits the height but would need more than 24 units of step back takes another blow
+  of the same kind that lands from there. The strike keeps the written name in `_named33`; `_aim33: [height, distance]` (attacker units).
+- Left as before: `step: false` (a held spot, stair flights placed by slopeStrikes), duels with the living, clashes, combos, set-up
+  blows, floor blows (the ground step-in), kicks, knees, shoves, fends, burns, cleaves, knife / sword / long-gun kits. `vary` is not read
+  here: motion-8 variety still varies a written blow first (vary: false keeps it); motion 33 then aims what is drawn.
+- **Variant names (any level):** `"<blow>~d8"`, `"~u6"`, `"~s2"` and chains (`"staff_thrust~d7~s2"`), as reach-check prints them, are
+  valid pose names — made on first use like the engine makes them (before: "unknown pose", the shot failed to mount).
+- **reach-check:** shots with `fend` / `pin` / `trip` / `takedown` / `clinch` steps are measured (they are strikes only after the
+  mount); a fend is measured along the whole weapon (fist → end, "haft"), not from its tip.
+- **fight-gen weapon profiles:** a blow written by kind (`swing`, `club`, `punch` with a rod / bar / bat / mace …) spaces the dead one for
+  the weapon's real length (fight matrix `WEAPON` len) and writes `tool` on the strike — the lab rod no longer pushes the hero through
+  the queue.
+- Demo + regress set: `episodes/H2-E038_farmer_zombie/h2/_demo/m33_gen.mjs [motion]` → `m33_demo_33.json`, set `m33_check`.
+
