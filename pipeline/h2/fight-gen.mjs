@@ -112,6 +112,19 @@ const handsOf = (h) => h === "twin" ? { 0: KNIFE, 1: KNIFE } : h === "knife_pist
 const hero = mkActor({ who: "you", ...HERO }, "hero");
 { const hd = handsOf(HERO.hands ?? "twin"); hero.prop = hd[1] ?? null; hero.prop2 = hd[0] ?? null; hero.pose ||= hero.prop && (hero.prop.type === "combat_knife" || hero.prop.type === "kunai") ? "twin_guard" : "stand"; }
 for (const t of FG.team || []) { const a = mkActor(t, "team"); a.pose ||= "stand"; if (t.hands) { const hd = handsOf(t.hands); a.prop = hd[1] ?? null; a.prop2 = hd[0] ?? null; } }
+// motion 34 (2026-11-22, guide/gunmen.md): LIVING GUNMEN — guards / raiders who shoot back. `gunmen: [{ id, who, at, face?, gun?:
+// "pistol" | "carbine" | "shotgun" | … | prop, cover?: spot | [x, y] (he starts crouched there), pose?, expr? }]`; their beats:
+// enemy_fire, take_cover, reload, surrender, move; the hero / team shoot them with fire_at.
+for (const g of FG.gunmen || []) {
+  const at = g.cover ?? g.at, a = mkActor({ ...g, key: g.id || g.key, at }, "gunman");
+  a.prop = g.prop || (typeof g.gun === "object" ? g.gun : { type: g.gun || "pistol" });
+  const pty = a.prop && (typeof a.prop === "string" ? a.prop : a.prop.type), pistol = pty === "pistol" || pty === "revolver";
+  if (g.cover != null) { a.pose = g.pose || "crouch"; a._cover = { t: 0, pose: a.pose }; } else a.pose = g.pose || (pistol ? "pistol_low" : "ready");
+  if (!a.src.expr) a.src.expr = "determined";
+}
+// motion 35 (2026-11-22, guide/hand-to-hand.md): living OPPONENTS fought hand to hand — `opponents: [{ id, who, at, face?, pose? ("guard"),
+// prop?, expr? }]`; beats `attack` (either way, with the defence) and `slam` (also at the dead).
+for (const o of FG.opponents || []) { const a = mkActor({ ...o, key: o.id || o.key }, "opponent"); a.pose = o.pose || "guard"; if (!a.src.expr) a.src.expr = "determined"; }
 const typeOf = (p) => (p ? (typeof p === "string" ? p : p.type) : null);
 // combat levels (motion 10, guide/fight-levels.md): each fighter's level (cast.json characters.<id>.combat, its arc by the shot's day,
 // a shot's stage.combat.<key>, the fight file's "level" / team[].level) sets how often a kill is set up, the gaps, the dead it can take
@@ -149,6 +162,8 @@ let beats = (FG.beats || []).map((b, i) => ({ ...b, i, t: tOf(b.t), by: b.by || 
 for (const b of beats) if (b.kind === "pole_hold" && !(FG.beats[b.i] || {}).by) { const c = Object.values(actors).find((a) => a.kind === "team" && [a.prop, a.prop2].some((p) => typeOf(p) === "catch_pole")); if (c) b.by = c.key; } // H2-E038 A: the teammate with the catch pole
 for (const b of beats) if (b.kind === "shoot_down") { b.kind = b.by === hero.key ? "shot" : "fire"; b._down = true; } // ground-fight kit
 KIND.pain = "pain"; // H2-E034 B1: the back-pain beat (handled before the blows)
+Object.assign(KIND, { enemy_fire: "efire", take_cover: "cover", fire_at: "fireat", surrender: "surr", reload: "reload" }); // motion 34: living gunmen
+Object.assign(KIND, { attack: "attack", slam: "slam" }); // motion 35: hand to hand
 KIND.cleave = "cleave"; // H2-SP01 engine pass C: one level blade stroke through two or three dead (SPECIAL)
 KIND.miss_ring = "auto"; KIND.second_blow = "auto"; KIND.drag_free = "dragfree"; // H2-E016 A
 for (const b of beats) if (b.kind === "miss_ring") { b.kill = false; b._miss = b.ring === false ? true : "ring"; b.finisher = false; } else if (b.kind === "second_blow") { if (b.kill === undefined) b.kill = true; b.finisher = false; }
@@ -156,7 +171,7 @@ for (const b of beats) if (!KIND[b.kind]) ERR(`beat ${b.i}: unknown kind "${b.ki
 // the end of each beat (its blow + the fall / the drag) decides whether the fight fits
 const burnN = (b) => (b.kind === "burn" ? 1 : b.kind === "burn_pair" ? 2 : Array.isArray(b.targets) ? b.targets.length : clamp(b.n ?? 3, 2, 4));
 const burstOf = (b) => +(b.burst ?? 0.5 + 0.25 * (burnN(b) - 1));
-const endOf = (b) => KIND[b.kind] === "burn" ? b.t + burstOf(b) + 0.5 : b.t + (KIND[b.kind] === "drag" || KIND[b.kind] === "dragfree" ? (b.dur ?? 2) + 0.5 : KIND[b.kind] === "throw" ? 1.6 : b.after === "tumble" ? 1.2 : 0.9);
+const endOf = (b) => KIND[b.kind] === "efire" || KIND[b.kind] === "fireat" ? b.t + (b.rounds ?? 2) * (b.gap ?? 0.2) + 0.6 : KIND[b.kind] === "reload" ? b.t + (b.dur ?? 1.4) : KIND[b.kind] === "burn" ? b.t + burstOf(b) + 0.5 : b.t + (KIND[b.kind] === "drag" || KIND[b.kind] === "dragfree" ? (b.dur ?? 2) + 0.5 : KIND[b.kind] === "throw" ? 1.6 : b.after === "tumble" ? 1.2 : 0.9);
 {
   const span = Math.max(0, ...beats.map(endOf), ...(FG.grabs || []).map((g) => tOf(g.t) + 0.5));
   if (span > DUR) {
@@ -185,6 +200,111 @@ const facing = {}; // key → current facing as beats are laid out
 const lastZ16 = {}; // H2-E016 A: key → the last dead one this attacker struck (second_blow)
 const lastBlow = {}; // key → { T, w } (the hit-stop + catch-up must end before the next wind-up)
 
+// ---------------- motion 34: living gunmen (guide/gunmen.md)
+const inCover34 = (V, T) => !!(V._cover && V._cover.t <= T + 1e-6 && !(V._cover.until != null && V._cover.until <= T));
+const gunOf34 = (A, T) => { const p1 = heldBy(A, 1, T), p0 = heldBy(A, 0, T); return p1 && H.isGun(p1.type) ? [p1, 1] : p0 && H.isGun(p0.type) ? [p0, 0] : [p1, 1]; };
+const shotSfx34 = (ty, T) => { const k = (H.GUN[ty] || {}).kind || "pistol"; if (k === "shotgun") SFX(IN ? "shotgun-blast-indoor" : "shotgun-blast", T); else if (k === "pistol") SFX(`pistol-shot-${IN ? "indoor" : "outdoor"}`, T); else SFX("rifle-shot", T); };
+// pop out of cover to fire (a kneeling aim over the cover), back down after
+const popOut34 = (A, t0, t1, ty) => { if (!inCover34(A, t0)) return; const long = ty && ty !== "pistol" && ty !== "revolver"; A.do.push({ t: r3(Math.max(0, t0 - 0.3)), pose: long ? "aim_kneel" : "kneel", blend: 0.2, gen: 1 }, { t: r3(t1 + 0.35), pose: A._cover.pose || "crouch", blend: 0.25, gen: 1 }); };
+const gunmenOut = {}; // gunman key → the time he is out of the fight (down / surrendered / disarmed / wounded)
+function gunBeat34(b, A, kind, T, ax, ay) {
+  if (gunmenOut[A.key] != null && gunmenOut[A.key] <= T && kind !== "surr") { ERR(`beat ${b.i} (${b.kind}): ${A.key} is out of the fight since ${gunmenOut[A.key].toFixed(2)} s`); return; }
+  if (kind === "cover") { // run / roll to cover and crouch (kneel) behind it
+    const to = spotOf(b.to ?? A.src.cover, ay), how = b.how || "run", dist = Math.abs(to[0] - ax) / A.h, dur = b.dur ?? Math.max(0.3, Math.min(1.2, dist / (how === "roll" ? 140 : 220)));
+    const dir = Math.sign(to[0] - ax) || A.face, face = b.face ?? (b.toward != null ? Math.sign(spotOf(b.toward, ay)[0] - to[0]) || A.face : A.face);
+    A.do.push({ t: r3(T), go: { to: [rx(to[0]), rx(yOnGround(to[0], to[1], A.ground))], gait: how === "roll" ? "tuck_roll" : "run", dur: r3(dur), face: dir }, gen: 1 },
+      { t: r3(T + dur + 0.01), pose: b.pose || "crouch", blend: 0.15, face, gen: 1 });
+    if (how === "roll") SFX("body-roll-floor", T + 0.1, "a body rolling fast across a hard floor, a thump and a scuff");
+    A._cover = { t: T + dur, pose: b.pose || "crouch" };
+    return;
+  }
+  if (kind === "reload") {
+    const dur = b.dur ?? 1.4, low = inCover34(A, T);
+    A.do.push({ t: r3(T), cycle: { name: "reload", rate: 0.6, ...(low ? { pose: "crouch" } : {}) }, gen: 1 }, { t: r3(T + dur), cycle: null, gen: 1 });
+    SFX("rifle-reload", T + 0.2);
+    return;
+  }
+  if (kind === "surr") { // throws the gun down, hands up
+    if (A._gunGone == null || A._gunGone > T) A.do.push({ t: r3(T), drop: { hand: gunOf34(A, T)[1] }, gen: 1 }); // (a gun already shot / dropped out of his hand stays on the floor)
+    A.do.push({ t: r3(T + 0.25), pose: "hands_up", blend: 0.3, expr: "scared", gen: 1 });
+    gunmenOut[A.key] = T + 0.25;
+    return;
+  }
+  const [gun, hd] = gunOf34(A, T), ty = typeOf(gun);
+  if (!gun || !H.isGun(ty)) { ERR(`beat ${b.i} (${b.kind}): ${A.key} holds no gun at ${T.toFixed(2)} s`); return; }
+  const gk = (H.GUN[ty] || {}).kind || "pistol", n = b.rounds ?? (gk === "pistol" ? 2 : gk === "shotgun" ? 1 : 3), gap = b.gap ?? (gk === "pistol" ? 0.22 : gk === "shotgun" ? 0.7 : 0.11);
+  const shots = Array.from({ length: n }, (_, k) => r3(T + k * gap)), t1 = shots[shots.length - 1];
+  const oneHand = ty === "pistol" || ty === "revolver", aimTurn = A.kind === "hero" && oneHand ? { turn: false, hand: hd } : {};
+  if (kind === "efire") { // fire AT a living one: the rounds miss on purpose unless `hit: "wound"` (the last round wounds)
+    const V = actors[b.target || hero.key]; if (!V) { ERR(`beat ${b.i} (enemy_fire): target "${b.target}" is not the hero / a teammate / a gunman`); return; }
+    const covered = inCover34(V, T), wound = b.hit === "wound";
+    const miss = b.miss ?? (covered ? "cover" : true);
+    popOut34(A, T, t1, ty);
+    objects.push({ type: "gunfire", actor: A.key, shots, target: V.key, pt: "head", miss: wound ? Math.max(0, n - 1) : miss, ...(wound ? { wound: b.at || "arm" } : { kill: false }), ...(Array.isArray(b.cover) ? { cover: b.cover } : {}), ...(b.coverKind ? { coverKind: b.coverKind } : {}), ...aimTurn, gen: "fight" });
+    shots.forEach((t) => shotSfx34(ty, t));
+    // the one shot at reacts as the first round cracks past (owner: never a sitting duck under fire)
+    const react = b.react ?? (covered ? "duck" : V.src.cover != null || b.to != null ? "cover" : "duck");
+    const tr = T + 0.06;
+    if (react === "duck") { V.do.push({ t: r3(tr), pose: covered ? "cower" : "duck_slip", blend: 0.08, gen: 1 }, { t: r3(t1 + 0.45), pose: covered ? V._cover.pose || "crouch" : V.pose || "stand", blend: 0.3, gen: 1 }); SFX(covered ? "bullet-ricochet" : "bullet-whiz-ear", T + 0.1); }
+    else if (react === "cover") { const [vx, vy] = where(V, tr); gunBeat34({ i: b.i, kind: "take_cover", to: b.to ?? V.src.cover, how: b.how, toward: [A.x, A.y] }, V, "cover", tr, vx, vy); SFX("bullet-whiz-ear", T + 0.1); }
+    else if (react === "none" && !covered) WARN(`beat ${b.i} (enemy_fire): ${V.key} stands in the open under fire and does not react (react: "none") — owner rule: dodge, duck or dive for cover`);
+    if (wound) SFX("bullet-graze-grunt", t1 + 0.05);
+    return;
+  }
+  // fire_at: the hero / a teammate shoots a gunman — result "down" (default) | "wound" (at: arm | leg | side) | "disarm" | "miss"
+  const G = actors[b.target]; if (!G || G.kind !== "gunman") { ERR(`beat ${b.i} (fire_at): target "${b.target}" is not a gunman of the fight (gunmen: [{ id … }])`); return; }
+  const res = b.result || "down";
+  popOut34(A, T, t1, ty);
+  const fx = res === "down" ? { pt: b.pt || "chest", kill: true } : res === "wound" ? { wound: b.at || "arm" } : res === "disarm" ? { disarm: true } : { miss: true, kill: false };
+  if ((res === "disarm" || res === "wound" || res === "down") && n > 1) fx.miss = Array.from({ length: n }, (_, k) => (k < n - 1 ? (k % 2 ? "feet" : "high") : null)); // the last round does it
+  objects.push({ type: "gunfire", actor: A.key, shots, target: G.key, ...aimTurn, ...fx, gen: "fight" });
+  shots.forEach((t) => shotSfx34(ty, t));
+  if (res === "down") { G.do.push({ t: r3(t1 + 0.04), drop: { hand: gunOf34(G, t1)[1] }, gen: 1 }); gunmenOut[G.key] = t1; G._gunGone = t1; dropSfx(t1 + 0.6); }
+  if (res === "disarm") { gunmenOut[G.key] = t1; G._gunGone = t1; SFX("rifle-shot-apart", t1 + 0.02); } // the engine drops the gun (gunfire disarm)
+  if (res === "wound") { gunmenOut[G.key] = t1; if ((b.at || "arm") === "arm") G._gunGone = t1; SFX("bullet-graze-grunt", t1 + 0.05); } // a hit arm lets go of the gun (engine)
+}
+
+// ---------------- motion 35: hand to hand (guide/hand-to-hand.md)
+// blow → [pose, wind, pt]: the martial-arts kit (guide/fights-combat.md "Martial arts kit")
+const BLOW35 = { jab: ["jab", null, "head"], cross: ["cross", null, "head"], hook: ["hook", null, "head"], uppercut: ["uppercut", "uppercut_load", "head"],
+  elbow: ["elbow_strike", null, "head"], palm: ["palm_strike", null, "head"], lunge: ["lunge_punch", null, "chest"], knee: ["knee_strike", null, "chest"],
+  front_kick: ["front_kick", "front_kick_load", "chest"], roundhouse: ["roundhouse", "roundhouse_load", "head"], side_kick: ["side_kick", "side_kick_load", "chest"],
+  push_kick: ["push_kick", null, "chest"], sweep: ["sweep_kick", null, "knee"], shove: ["shove", null, "chest"] };
+function handBeat35(b, A, kind, T, ax, ay) {
+  if (kind === "slam") { // grab the head, drive it into something hard (a dead one: the kill; the living: a knockout)
+    const into = spotOf(b.into, ay);
+    let tgt = b.target && actors[b.target] ? actors[b.target] : null, z = null;
+    if (!tgt) { z = pickZ(b, b.lane || (b.side === -1 ? "L" : b.side === 1 ? "R" : undefined) || (Object.values(LANES).find((L) => L.list.some((q) => !q.taken)) || {}).name); if (!z) return; z.taken = true; zSpec(z); }
+    const side = Math.sign(into[0] - ax) || A.face, key = tgt ? tgt.key : z.id;
+    if (z) { // it comes in to arm's length on the attacker's other side from the wall, then is driven into it
+      const hz = scaleAt(ax, ay, A.ground) * (zSpec(z).height || 1);
+      z.spot = [rx(ax - side * 0 + side * 30 * A.h), rx(ay)]; z.beats.push({ T, kind: "slam", by: A.key, arrive: T - 0.5 }); killT[z.id] = T; z.lockSpot = true;
+      void hz;
+    }
+    A.do.push({ t: r3(T), slam: { target: key, into: into.map(rx), ...(b.kill != null ? { kill: b.kill } : {}), ...(b.ko != null ? { ko: b.ko } : {}), ...(b.style ? { style: b.style } : {}) }, gen: 1 });
+    SFX("head-slam-wall", T, "a head slammed hard into a wooden wall, one heavy dull crack and a thud");
+    if (z || b.kill === true || b.ko !== false) dropSfx(T + 0.55);
+    return;
+  }
+  // attack: a hand-to-hand blow at a living one (an opponent at the hero / team, or the hero at an opponent)
+  const V = actors[b.target]; if (!V) { ERR(`beat ${b.i} (attack): target "${b.target}" is not the hero / a teammate / an opponent`); return; }
+  const bl = BLOW35[b.blow || "cross"]; if (!bl) { ERR(`beat ${b.i} (attack): blow "${b.blow}" (${Object.keys(BLOW35).join(", ")})`); return; }
+  const [pose, wind0, pt0] = bl, res = b.result || "hit", side = Math.sign(V.x - ax) || A.face;
+  if (!H.POSE[pose]) { ERR(`beat ${b.i} (attack): the engine has no pose ${pose}`); return; }
+  const wind = b.wind === false ? undefined : b.wind || wind0 || undefined;
+  const K = { target: V.key, pose, ...(wind ? { wind } : {}), pt: b.pt || pt0, weight: res === "ko" ? "heavy" : res === "down" ? "heavy" : "light", tempo: b.tempo || (FIERCE ? "fierce" : "firm"), vary: false, finisher: false,
+    ...(b.defend && b.defend !== "hit" ? { defend: b.defend } : {}),
+    ...(res === "ko" ? { ko: true } : res === "down" ? { down: "back", hit: { getup: b.getup ?? 1.4 } } : { down: false, hit: { pose: (b.pt || pt0) === "head" ? "hit_head" : "hit_gut", push: 8 } }) };
+  if (b.blow === "knee") K.grip = { actor: V.key, at: "head", hand: "both" };
+  if ((facing[A.key] ?? A.face) !== side) A.do.push({ t: r3(Math.max(0, T - 0.45)), face: side, gen: 1 });
+  facing[A.key] = side;
+  A.do.push({ t: r3(T), strike: K, gen: 1 });
+  const isKick = /kick|knee|sweep/.test(pose);
+  if (!b.defend || b.defend === "hit") SFX(isKick ? "kick-body" : "punch-body-thud", T);
+  else SFX(b.defend === "block" ? "punch-block-forearm" : "punch-whoosh-miss", T, b.defend === "block" ? "a punch smacking into a raised forearm, a short slap and thud" : "a fist whooshing past a head, a fast swish");
+  if (res === "ko" || res === "down") dropSfx(T + 0.55);
+}
+
 // ---------------- lay out the beats
 const killT = {}; // zombie id → the time it drops (to free the queue, end grabs)
 const sfx = [];
@@ -207,7 +327,10 @@ for (const b of beats) {
   // (blade_hook_l / _r, a curved slash), never the light-pole hook catch
   if (b.kind === "hook") { const isKnife = (p) => { const ty = typeOf(p); if (!ty) return false; const W = H.MATRIX && H.MATRIX.WEAPON && H.MATRIX.WEAPON[ty]; return ty === "kunai" || ty === "combat_knife" || !!(W && W.fam === "knife"); }; const t1 = typeOf(heldBy(A, 1, T)); if (!["light_pole", "boat_hook"].includes(t1) && (isKnife(heldBy(A, 1, T)) || isKnife(heldBy(A, 0, T)))) kind = "blade"; }
   facing[A.key] ??= A.face;
-  if (kind === "move") { const to = spotOf(b.to, ay); A.do.push({ t: r3(T), go: { to: [rx(to[0]), rx(yOnGround(to[0], to[1], A.ground))], gait: b.gait || "run", dur: b.dur, ...(b.face ? { face: b.face } : {}) } }); continue; }
+  if (kind === "move") { const to = spotOf(b.to, ay); A.do.push({ t: r3(T), go: { to: [rx(to[0]), rx(yOnGround(to[0], to[1], A.ground))], gait: b.gait || "run", dur: b.dur, ...(b.face ? { face: b.face } : {}) } }); if (A._cover) A._cover.until = T; continue; }
+  // ---- motion 34 (guide/gunmen.md): living gunmen — fire that misses on purpose, cover, a gunman shot down / wounded / disarmed
+  if (["efire", "cover", "fireat", "surr", "reload"].includes(kind)) { gunBeat34(b, A, kind, T, ax, ay); continue; }
+  if (kind === "attack" || kind === "slam") { handBeat35(b, A, kind, T, ax, ay); continue; } // motion 35: hand to hand
   // H2-E034 B1: `pain` beat { t, kind: "pain", pose? ("back_pain" | "back_pain_high" | "back_pain_front"), dur? (1.0), expr? ("worried"),
   // recover? (the pose after; default the hero's held pose) } — "your back burns" after a run of kills
   if (b.kind === "pain") {

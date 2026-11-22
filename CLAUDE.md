@@ -272,6 +272,12 @@ ext_drop, matrix family `ext` for `pose: "auto"`); old `point` / bar-blow plans 
 a thrust at a head — takes the same kind's blow that fits, else the nearest kind, else the matrix's answer); `<blow>~d8 / ~u6 / ~s2` names are valid
 at any level; reach-check measures fend / pin / trip steps (fend along the haft); fight-gen spaces kind-written blows for the weapon's real length —
 `guide/fight-matrix.md` "Motion 33", regress `m33_check`.
+**34 = living gunmen** (owner 2026-11-22, h2-init writes 34): guards / raiders who shoot back — their rounds at the hero MISS on purpose (past the head,
+at the feet, into his cover), the one shot at ducks / runs / rolls to cover, firing from cover pops up; a gunman shot is `down` / `wound` / `disarm`, or
+surrenders; gunfire `miss` / `wound` / `disarm`, fight-gen `gunmen` + beats enemy_fire / take_cover / fire_at / reload / surrender — `guide/gunmen.md`, regress `m34_check`.
+**35 = hand to hand** (owner 2026-11-22, h2-init writes 35): people vs people — strike `defend: block | parry | slip | duck`, exchanges placed in TIME
+order across both fighters, `ko: true` (knocked out, eyes closed, never killed by bare hands); empty hands vs the dead — kicks / shoves knock down,
+step `slam { target, into }` drives the head into a wall (the kill; slumps against it); fight-gen `opponents` + beats attack / slam — `guide/hand-to-hand.md`, regress `m35_check`.
 **Auto foley + direction gate** (owner 2026-11-22): footfalls, body falls, blows + swings, rounds and door open / shut are heard from the
 engine's own events at the exact frame (`node pipeline/h2/foley.mjs <ep>` → `h2/foley.json`, run by h2-merge + build; kit `pipeline/foley-kit.mjs`
 → `channel/audio/foley_kit.json`; surface per plate `plates_meta.surface` / `indoor`; cast.json `foley: 1`, written by h2-init — older episodes only

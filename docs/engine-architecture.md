@@ -24,6 +24,8 @@ node pipeline/run.mjs h2-bundle --stats  # print module line/size breakdown
 - `94_motion_28_30_e016.js`: Motion 28 feelings, Motion 29 figure rim lights / motes / suspense / two-people, Motion 30 crowd drag
 - `99_motion_32_extinguisher.js` (+ rig `95_motion_32_extinguisher.js`): Motion 32 fire extinguisher kit — `EXT32S.norm` (called in `mountShot`), the nozzle `ext_blast`, `m32_sprayMove` joints hook; rig: `grip: "auto"` prop, ext poses, matrix family `ext`, CQB field `nz`
 - `99b_motion_33_accuracy.js`: Motion 33 fight accuracy — `M33S.place` (called in `mountShot` right after `resolveAutoBlows`: named weapon blows get `_sp` + `_place33` and the auto step-in in `addStrikes`), `M33S.variant` (ungated, called by `poseOf`: `<blow>~d8 / ~u6 / ~s2` names)
+- `99c_motion_34_gunmen.js`: Motion 34 living gunmen — `GUN34.pre` as the mount pre hook `m34_gunmen` (gunfire `miss` → aimed points + `bullet_hit` impacts, `wound` / `disarm` → clutch + `drop` steps, before the motion-21 pass expands them)
+- `99d_motion_35_hand.js`: Motion 35 hand to hand — `HAND35.pre` as the mount pre hook `m35_hand` (defend → block / miss + defender poses, `ko`, `slam` → grip + absolute `go`s + kill hit with `rest.against`, `exchange35` places living-vs-living empty-hand blows in time order)
 - `98_motion_31_export.js`: Motion 31 Atmospheric Depth Tint (`stage.atmos`) + Organic Handheld Micro-Drift (`cam.handheld`) + `window.H2Stage` export
 
 ---
