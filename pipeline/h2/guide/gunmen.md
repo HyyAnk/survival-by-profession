@@ -53,7 +53,7 @@ fight-gen: `gunmen` + the beats below. Below 34 every built shot draws as render
   `surrender { by }` · `move { by, to }` (leaves the cover) · `fire_at { by, target: <gunman>, rounds?, result?: "down" | "wound" |
   "disarm" | "miss", at?, pt? }`.
 - SFX: the shots (`pistol-shot-*`, `rifle-shot`, `shotgun-blast*`), `bullet-whiz-ear`, `bullet-ricochet`, `bullet-graze-grunt`,
-  `rifle-shot-apart`, `rifle-reload`, a body drop.
+  `gun-knocked-from-hand`, `rifle-reload`, a body drop.
 - Demo + regress: `episodes/H2-E038_farmer_zombie/h2/_demo/m34_gunfight.fight.json` → `m34_demo.json`, set `m34_check`.
 
 ## Limits

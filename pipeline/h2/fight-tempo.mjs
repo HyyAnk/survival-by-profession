@@ -4,7 +4,8 @@
 //   - START: a fight shot whose hero does nothing for the first N s while a threat is on screen
 //   - GAP:   the hero idle (no strike / move / shot / pose change) for > --gap s between actions while threats are on screen
 //   - WAIT:  the hero holds a guard / aim pose (twin_guard, *_aim, ready) > 1 s before the blow lands
-//   - SITDUCK: hostile gunfire at the hero while the hero neither moves nor takes cover (stands and eats rounds)
+//   - SITDUCK: hostile gunfire at the hero while the hero neither moves nor takes cover (stands and eats rounds); 2026-11-22: cower /
+//     duck_slip / peek = cover; the living who fight him are threats; spraying, slams, motion-26 steps and his defends are action
 //   - LATE:  threats close in on the hero during the shot but the hero only fights in the NEXT shot (owner: when the narration
 //            brings the dead in, the hero is already fighting — the attack starts in that shot)
 //   - STALL: the hero lands 3+ blows in a row on the same dead one without killing it (shoves / body blows that only push it
@@ -102,7 +103,10 @@ for (const f of partFiles) {
     const lvl = heroLevel(st, m), GAPL = GAP + (lvl ? LVGAP[lvl] : 0), STALLN = lvl ? LVSTALL[lvl] : 3;
     const hk = hero.key || hero.who;
     const threats = actors.filter((a) => isZombie(a.who) && !(a.do || []).some((d) => d.t <= 0.05 && d.down) && a.pose !== "lie_back" && !/^lie|dead_/.test(a.pose || "") && !((actorBurn(a, dur) || { at: 1 }).at <= 0.05)); // H2-E038 A: burning from the start = finished
-    const heroStrikes = (hero.do || []).filter((d) => d.strike || d.combo || d.throw_over || d.haul || d.struggle); // throws / hauls / grapples are blows too (2026-11-09, H2-E032 s9_006)
+    // 2026-11-22 (motion 34 / 35): the LIVING who fight the hero — a gunman firing at him, an opponent striking him — are threats too
+    const hostileLiving = actors.filter((a) => a !== hero && !isZombie(a.who) && ((a.do || []).some((d) => d.strike && d.strike.target === hk) || objs.some((o) => o.type === "gunfire" && o.actor === (a.key || a.who) && (o.target === hk || (o.targets || []).includes(hk)))));
+    threats.push(...hostileLiving);
+    const heroStrikes = (hero.do || []).filter((d) => d.strike || d.combo || d.throw_over || d.haul || d.struggle || d.slam || d.fend || d.pin || d.trip || d.takedown || d.clinch); // throws / hauls / grapples are blows too (2026-11-09, H2-E032 s9_006); motion 26 steps, motion 35 slam (2026-11-22)
     const fireAtHero = objs.filter((o) => o.type === "gunfire" && o.actor !== hk && (o.target === hk || (o.hit === false && (o.target || o.targets))));
     const heroFire = objs.filter((o) => o.type === "gunfire" && o.actor === hk);
     const heroJets = objs.filter((o) => o.type === "flame_jet" && o.actor === hk); // H2-E038 A: the flame weeder written by hand
@@ -135,6 +139,9 @@ for (const f of partFiles) {
       for (const o of objs) { if (o.type !== "gunfire" || o.kill === false || o.hit === false) continue; const ts = roundTimes(o, dur, actors); let cur = o.target ?? null;
         ts.forEach((t, i) => { if (o.targets && o.targets[i] != null) cur = o.targets[i]; if (cur === k) T = Math.min(T, t); }); }
       for (const d of z.do || []) if (d.down && !(typeof d.down === "object" && d.down.alive)) T = Math.min(T, pct(d.t, dur));
+      for (const a of actors) for (const d of a.do || []) { if (d.strike && d.strike.target === k && d.strike.ko) T = Math.min(T, pct(d.t, dur)); if (d.slam && d.slam.target === k) T = Math.min(T, pct(d.t, dur)); } // motion 35: knocked out / slammed
+      for (const d of z.do || []) if (d.pose === "hands_up") T = Math.min(T, pct(d.t, dur)); // motion 34: surrendered
+      for (const o of objs) if (o.type === "gunfire" && (o.wound || o.disarm) && (o.target === k || (o.targets || []).includes(k))) { const ts = roundTimes(o, dur, actors); if (ts.length) T = Math.min(T, ts[ts.length - 1]); } // wounded / disarmed: out
       { const b = actorBurn(z, dur); if (b) T = Math.min(T, b.at); }
       return T; };
     const sitsOf = (z) => { const k = z.key || z.who, out = [], riseAfter = (t) => { const r = (z.do || []).find((q) => q.rise && pct(q.t, dur) > t); return r ? pct(r.t, dur) : Infinity; };
@@ -169,6 +176,14 @@ for (const f of partFiles) {
     {
     }
     for (const o of heroFire) for (const t of roundTimes(o, dur, actors)) iv.push([t - 0.25, t + 0.3]);
+    // 2026-11-22: spraying an extinguisher (ext_blast following him) is action; a slam, the motion-26 steps and the loadout steps too;
+    // answering a blow (a strike AT him with `defend`) is his move
+    for (const o of objs) if (o.type === "ext_blast" && o.follow === hk) for (const [a, b] of (o.spray || [[o.at ?? 0, (o.at ?? 0) + 1.2]])) iv.push([pct(a, dur), pct(b, dur)]);
+    for (const d of hero.do || []) { const t = pct(d.t, dur);
+      if (d.slam) iv.push([t - 0.5, t + 0.3]);
+      if (d.fend || d.pin || d.trip || d.takedown || d.clinch) iv.push([t - 0.45, t + 0.45]);
+      if (d.drop || d.stow || d.swap || d.pick_up || d.toss || d.sling_front || d.gun_hold || d.reload) iv.push([t, t + 0.45]); }
+    for (const a of actors) if (a !== hero) for (const d of a.do || []) if (d.strike && d.strike.target === hk && d.strike.defend && d.strike.defend !== "hit") { const t = pct(d.t, dur); iv.push([t - 0.2, t + 0.35]); }
     for (const o of heroJets) for (const [a, b] of jetBursts(o, dur)) iv.push([a - 0.2, b + 0.1]);
     iv.sort((a, b) => a[0] - b[0]);
     const issues = [];
@@ -194,7 +209,7 @@ for (const f of partFiles) {
       // the pose he holds at t (the last pose step before it, else the start pose): low = in cover
       let held = hero.pose; for (const d of hero.do || []) { if (d.t > t) break; if (d.pose) held = d.pose; }
       const heldName = typeof held === "string" ? held : (held && (held.base || held.legs)) || "";
-      const covered = /crouch|prone|cover|kneel|lie/.test(heldName) || !!hero.ride;
+      const covered = /crouch|prone|cover|kneel|lie|cower|duck_slip|hands_over|peek/.test(heldName) || !!hero.ride; // + motion 34 reactions (2026-11-22)
       if (!moving && !covered) { issues.push({ k: "SITDUCK", t, d: 0, msg: `${o.actor} fires at ${t} s, the hero neither moves nor is in cover` }); break; }
     }
     // STALL: 3+ blows in a row on one dead one, none of them the kill
@@ -202,6 +217,7 @@ for (const f of partFiles) {
       for (const d of heroStrikes.filter((x) => x.strike).sort((a, b) => a.t - b.t)) { const K = d.strike;
         if (burnOf(hero, d)) { run = 0; tg = null; continue; } // a burn finishes its targets
         if (K.target !== tg) { run = 0; tg = K.target; t0 = d.t; }
+        if (!zKeys.has(K.target)) { run = 0; continue; } // 2026-11-22: blows at the living (motion 35) never STALL
         if (K.weight === "kill") { run = 0; tg = null; continue; }
         if (++run === STALLN) issues.push({ k: "STALL", t: t0, d: run, msg: `${STALLN}+ blows on ${tg} from ${t0} s without the kill (drive it back once, then kill)${lvl ? ` [${lvl}]` : ""}` }); } }
     // SLOWBLOW

@@ -684,6 +684,11 @@ bigger for big crowds), tight? (0.2), loose? (0.14 stragglers), speed? (0.25) }`
 every shot (continuity across cuts). 400 members render (cost: the layout at mount; per frame one pose tweak).
 
 ## action-detail gate (owner 2026-11-19)
+2026-11-22 (motion 32–36 kits): an extinguisher jet (`ext_blast` following an actor) is a beat every 0.4 s of each spray (no IDLE while
+spraying, it counts for DENSITY); `slam`, `fend` / `pin` / `trip` / `takedown` / `clinch` are blows; the one a blow is aimed at with a
+`defend` makes a move. fight-tempo the same, and: the LIVING who fight the hero (a gunman firing at him, an opponent striking him) are
+threats (a knockout / surrender / wound / disarm puts them out), STALL counts only blows at the dead, and `cower` / `duck_slip` / `peek`
+count as cover for SITDUCK.
 
 Owner after H2-E038: "the mass-kill and fight scenes should be done in more detail, more exact — right now they look quite sparse".
 `node pipeline/h2/action-detail.mjs <ep dir> [--part N | --file h2/parts/_fight_F08.json | --shots a,b | --from id --to id] [--all]

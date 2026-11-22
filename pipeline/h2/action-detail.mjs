@@ -144,6 +144,11 @@ function staticPlan(st, dur) {
         else { beats.push({ t, who: k, k: "strike" }); if (K.weight === "kill" && K.target) kill(K.target, t, k, "strike"); if (Array.isArray(K.cleave)) K.cleave.forEach((c, i) => kill(c, t + (i + 1) * (K.cleaveGap ?? 0.05), k, "cleave")); } }
       if (d.combo) { let tt = t; (d.combo.hits || [{}]).forEach((h, i) => { if (i) tt += (h && h.gap) ?? d.combo.gap ?? 0.3; beats.push({ t: tt, who: k, k: "combo" }); }); if ((d.combo.weight || "heavy") === "kill" && d.combo.target) kill(d.combo.target, tt, k, "combo"); }
       if (d.throw_over || d.struggle || d.haul || d.pole_hold || d.drag) beats.push({ t, who: k, k: "grab" });
+      // 2026-11-22: motion 26 steps (fend / pin / trip / takedown / clinch) are blows; a motion-35 slam is a grab + the kill of a dead one
+      if (d.fend || d.pin || d.trip || d.takedown || d.clinch) beats.push({ t, who: k, k: "strike" });
+      if (d.slam && d.slam.target) { beats.push({ t: t - 0.4, who: k, k: "grab" }, { t, who: k, k: "strike" }); const T0 = A.find((x) => keyOf(x) === d.slam.target); if (d.slam.kill ?? (T0 && isZombie(T0.who))) kill(d.slam.target, t, k, "slam"); }
+      // the one a blow is aimed at answers it (motion 35 `defend`): his move
+      if (d.strike && d.strike.defend && d.strike.defend !== "hit" && d.strike.target) beats.push({ t: t - 0.1, who: d.strike.target, k: "move" });
       if (d.grab || d.bite || d.lunge || d.charge) beats.push({ t, who: k, k: z ? "lunge" : "grab" });
       if (d.roll || d.dodge || d.duck || d.knocked || d.getup || d.rise || d.emerge || d.wall_out || d.jolt) beats.push({ t, who: k, k: "move" });
       if (d.cycle && /roll|dodge|crawl|reload|stab|chop|kick/.test(String(d.cycle))) beats.push({ t, who: k, k: "move" });
@@ -159,6 +164,8 @@ function staticPlan(st, dur) {
       ts.forEach((t, i) => { if (o.targets && o.targets[i] != null) cur = o.targets[i]; if (t - last >= 0.2) { beats.push({ t, who: o.actor, k: "round" }); last = t; }
         if (typeof cur === "string" && o.kill !== false && o.hit !== false) kill(cur, t, o.actor, "round"); }); }
     if (o.type === "flame_jet") for (const [a, b] of jetBursts(o, dur)) for (let t = a; t <= b + 1e-6; t += 0.4) beats.push({ t, who: o.actor, k: "burn" });
+    // 2026-11-22: an extinguisher jet (motion 32) is action at the dead — a beat every 0.4 s of each spray window
+    if (o.type === "ext_blast" && o.follow) for (const [a0, b0] of o.spray || [[o.at ?? 0, (o.at ?? 0) + 1.2]]) { const a = pct(a0, dur), b = pct(b0, dur); for (let t = a; t <= b + 1e-6; t += 0.4) beats.push({ t, who: o.follow, k: "spray" }); }
   }
   return { beats, kills };
 }
@@ -290,7 +297,7 @@ function analyseShot(s) {
       add("OFFSCREEN", bad[0].t, `${ok}/${kv.length} kills readable (${Math.round((100 * ok) / kv.length)} %) — ${Object.entries(why).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${v} ${k}`).join(", ")}${names.length ? ` (${names.join(", ")}${bad.length > names.length ? ", …" : ""})` : ""}`); } }
   // beats (plan + crowd kills)
   const beats = P.beats.filter((b) => b.t >= -0.05 && b.t <= dur + 0.05).map((b) => b.t).concat(R.ckills.map((k) => k.t)).concat(deaths.filter((d) => d.key.startsWith("a:")).map((d) => d.t)).sort((a, b) => a - b);
-  const nContact = P.beats.filter((b) => /strike|combo|round|burn|grab|lunge|hit/.test(b.k)).length + deaths.length, contact = nContact > 0;
+  const nContact = P.beats.filter((b) => /strike|combo|round|burn|grab|lunge|hit|spray/.test(b.k)).length + deaths.length, contact = nContact > 0;
   // engaged: a live dead one within 15 m of a living figure on screen (a crowd being killed counts as engaged)
   const engaged = F.map((fr, i) => live[i] && (R.ckills.length > 0 || (() => { const L = Object.entries(fr.figs).filter(([k]) => /hero|ally|crowdH/.test((R.meta[k] || {}).cat)).map(([, f]) => toM(f));
     return Object.entries(fr.figs).some(([k, f]) => /zact|crowdZ/.test((R.meta[k] || {}).cat) && upright(f) && (deathT.get(k) ?? 1e9) > fr.t && visAt(fr, f) && L.some((q) => { const g = toM(f); return Math.hypot(q[0] - g[0], q[1] - g[1]) < 15; })); })()));

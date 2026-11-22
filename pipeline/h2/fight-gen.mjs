@@ -260,7 +260,7 @@ function gunBeat34(b, A, kind, T, ax, ay) {
   objects.push({ type: "gunfire", actor: A.key, shots, target: G.key, ...aimTurn, ...fx, gen: "fight" });
   shots.forEach((t) => shotSfx34(ty, t));
   if (res === "down") { G.do.push({ t: r3(t1 + 0.04), drop: { hand: gunOf34(G, t1)[1] }, gen: 1 }); gunmenOut[G.key] = t1; G._gunGone = t1; dropSfx(t1 + 0.6); }
-  if (res === "disarm") { gunmenOut[G.key] = t1; G._gunGone = t1; SFX("rifle-shot-apart", t1 + 0.02); } // the engine drops the gun (gunfire disarm)
+  if (res === "disarm") { gunmenOut[G.key] = t1; G._gunGone = t1; SFX("gun-knocked-from-hand", t1 + 0.02, "a pistol struck by a bullet and knocked out of a hand, a sharp metallic clang and a clatter on the ground"); } // the engine drops the gun (gunfire disarm)
   if (res === "wound") { gunmenOut[G.key] = t1; if ((b.at || "arm") === "arm") G._gunGone = t1; SFX("bullet-graze-grunt", t1 + 0.05); } // a hit arm lets go of the gun (engine)
 }
 
@@ -308,7 +308,12 @@ function handBeat35(b, A, kind, T, ax, ay) {
 // ---------------- lay out the beats
 const killT = {}; // zombie id → the time it drops (to free the queue, end grabs)
 const sfx = [];
-const SFX = (name, at, desc, vol) => sfx.push({ name, at: r3(Math.max(0, at)), desc, ...(vol ? { vol } : {}), gen: "fight" });
+// 2026-11-22: with auto foley on (h2/cast.json foley: 1, guide/foley.md) the engine hears steps, blows, swings, body falls and plain
+// gunshots at their exact frame — the generic cues are not written (a body drop at T + 0.55 doubled the real fall); the special
+// ones stay (whiz, ricochet, graze, a gun shot apart, a head slammed into a wall, knife draws, pumps, drags …)
+const FOLEY_ON = cast.foley === 1 || cast.foley === true;
+const GENERIC_SFX = /^(pistol-shot-(indoor|outdoor)|rifle-shot|shotgun-blast(-indoor)?|body-drop-(carpet|concrete)|punch-body-thud|kick-body|punch-whoosh-miss|punch-block-forearm|knife-swish|knife-thrust|gun-club-thud|extinguisher-head-clang)$/;
+const SFX = (name, at, desc, vol) => { if (FOLEY_ON && GENERIC_SFX.test(name)) return; sfx.push({ name, at: r3(Math.max(0, at)), desc, ...(vol ? { vol } : {}), gen: "fight" }); };
 const IN = FG.indoor !== false, FLOOR = FG.floor || (IN ? "carpet" : "concrete");
 const dropSfx = (t) => SFX(FLOOR === "water" ? "body-splash-water" : FLOOR === "concrete" ? "body-drop-concrete" : "body-drop-carpet", t, FLOOR === "carpet" ? "a heavy body dropping flat onto a carpeted floor, one dull muffled thud" : undefined);
 const objects = [];

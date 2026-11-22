@@ -68,3 +68,11 @@ Plan by hand only what the engine cannot hear: the dead's snarls and groans, scr
 - A body falling off frame is silent; a fall slower than ≈ 110 head-units / s (a slow sit, a lie-down) is not a fall.
 - A two-foot jump landing is not a step.
 - Blows by a crowd member (crowd `kill` waves) are heard only as the falls; their cause (gunfire) has its own rounds.
+
+## fight-gen with auto foley (2026-11-22)
+
+With h2/cast.json `foley: 1`, fight-gen writes NO generic cue — plain gunshots (`pistol-shot-*`, `rifle-shot`, `shotgun-blast*`), body drops,
+`punch-body-thud`, `kick-body`, `punch-whoosh-miss`, `punch-block-forearm`, knife swish / thrust, `gun-club-thud`, `extinguisher-head-clang`: the
+engine hears them at the exact frame (a body drop written at T + 0.55 doubled the real fall). The special ones stay: `bullet-whiz-ear`,
+`bullet-ricochet`, `bullet-graze-grunt`, `gun-knocked-from-hand`, `head-slam-wall` (it covers the blow's own cue), draws, pumps, drags, rolls.
+PLAN_CLASS: `kick-body` = a blow, `head-slam*` = a blow, `punch-whoosh-miss` = the swing (a hand-written one covers the foley swish).

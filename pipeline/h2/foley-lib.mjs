@@ -108,16 +108,20 @@ export function hash01(s) { let h = 2166136261; for (const c of String(s)) { h ^
 // ---- planned SFX already cover an event: a cue of the same class near it (build drops the foley cue)
 // [class, matches, never (a handling / other sound that only shares a word: a pump rack is not a round, a tap running is not a step)]
 const PLAN_CLASS = [
+  // 2026-11-22 (motion 35 fight-gen SFX): a head slammed into a wall IS the blow (the "wall" exclusion below is for doors / walls hit by
+  // other things); a whoosh / swish of a missed blow is the swing cue
+  ["hit", /^head-slam/, /(?!)/],
+  ["swish", /^punch-whoosh-miss$/, /(?!)/], // only this name: fire / throw / swing whooshes of built episodes keep their mix
   ["gun", /gunshot|gunfire|gun-shots?|shots?-|-shots?\b|shotgun-(blast|boom)|rifle-(shot|crack|burst|volley|pair|hip)|pistol-(shot|boom)|carbine-(crack|suppressed)|volley|muzzle-blast|hmg-|machine-gun/, /pump|rack|load|click|cock|mag|shell|break|drop|shove|flame|weeder|holster|draw|empty|dry|sling|clatter|pickup|wipe/],
   ["step", /footsteps?|(^|-)steps?(-|$)|stomp|stride|shuffle|stagger|sneak|(^|-)walk(ing)?(-|$)|(^|-)run(ning)?(-|$)/, /tap|water|engine|motor|treadmill|escalator|crowd|herd|stampede|horde|pack/],
-  ["hit", /punch|(^|-)hit(-|$)|thud|stab|club|whack|bone|smack|strike|bash|slash|chop|skull|cleaver|(^|-)bat-|crowbar-hit|axe-hit|kick-hit/, /door|gate|glass|metal|steel|van|bus|car|wall|shelf|table|locker|bin|tray|ground|floor|fists-on/],
+  ["hit", /punch|(^|-)hit(-|$)|thud|stab|club|whack|bone|smack|strike|bash|slash|chop|skull|cleaver|(^|-)bat-|crowbar-hit|axe-hit|kick-hit|kick-body/, /door|gate|glass|metal|steel|van|bus|car|wall|shelf|table|locker|bin|tray|ground|floor|fists-on/],
   ["fall", /body-(fall|drop|slump|land|lands|tumble|thud|knees)|falls?-|collapse|crumple/, /scream|far|splash|water|river/],
   ["spray", /extinguisher-(burst|spray|blast)|ext-spray/, /(?!)/],
   ["pin", /pin-pull/, /grenade/],
   ["door", /(^|-)door(-|$)|shutter|hatch|latch|gate-(slam|creak|clang|shut|open)/, /pounding|fists|hammer|knock|rattle|strain|hands|bang-far|far/],
 ];
 export function planClass(name) { for (const [k, re, no] of PLAN_CLASS) if (re.test(name) && !no.test(name)) return k; return null; }
-const WIN = { step: [-0.05, 2.6], gun: [-0.25, 0.9], hit: [-0.2, 0.2], fall: [-0.3, 0.35], door: [-0.5, 0.6], spray: [-0.4, 1.0], pin: [-0.4, 0.4] };
+const WIN = { swish: [-0.2, 0.15], step: [-0.05, 2.6], gun: [-0.25, 0.9], hit: [-0.2, 0.2], fall: [-0.3, 0.35], door: [-0.5, 0.6], spray: [-0.4, 1.0], pin: [-0.4, 0.4] };
 /** the foley cues of one shot that a planned SFX does not already cover; `sfx` = the shot's planned cues (shot clock) */
 export function foleyFor(cues, sfx = [], shotDur = Infinity) {
   const planned = (sfx || []).map((c) => (typeof c === "string" ? { name: c, at: 0 } : c)).filter((c) => !c._m28 && !c._m29)

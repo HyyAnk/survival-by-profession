@@ -28,7 +28,7 @@ const byId = Object.fromEntries(plan.shots.map((s) => [s.id, s]));
 const pd = path.join(dir, "h2", "parts");
 let files = fs.existsSync(pd) ? fs.readdirSync(pd).filter((f) => /^p\d+\.json$/.test(f)).sort() : [];
 if (args.part != null) files = files.filter((f) => +f.match(/\d+/)[0] === +args.part);
-if (args.file) files = [path.basename(args.file)];
+if (args.file) files = [path.resolve(dir, args.file)]; // 2026-11-22: any file (a demo in h2/_demo too), not only a name inside h2/parts
 const mmss = (t) => { const r = Math.max(0, t || 0); return `${Math.floor(r / 60)}:${(r % 60).toFixed(1).padStart(4, "0")}`; };
 
 // ---- what the narration says
@@ -106,7 +106,7 @@ const LIGHT_OBJ = new Set(["bonfire", "fire", "path_fire", "fire_torch", "lanter
 const issues = [];
 const counts = {};
 for (const f of files) {
-  const P = readJson(path.join(pd, f));
+  const P = readJson(path.isAbsolute(f) ? f : path.join(pd, f));
   const shots = (P.shots || []).filter((s) => s.stage && s.stage.look !== "recap" && s.stage.look !== "memory").map((s) => ({ ...byId[s.id], ...s, dur: byId[s.id] ? byId[s.id].end - byId[s.id].start : s.dur || 4 }));
   const ok = (s, code) => s.dirOk === true || (Array.isArray(s.dirOk) && s.dirOk.includes(code));
   const flag = (code, s, msg, fix) => { if (!ok(s, code)) issues.push({ code, part: f, shot: s.id, at: s.start, clause: clauseOf(s).slice(0, 90), msg, fix }); };
