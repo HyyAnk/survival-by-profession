@@ -1,0 +1,18 @@
+{
+  "source": "rig.js",
+  "eol": "\n",
+  "header": "_header.js",
+  "modules": [
+    "00_core_joints.js",
+    "10_attire_props.js",
+    "20_creatures_figure.js",
+    "30_ep_e009_e024.js",
+    "40_ep_e025_e029.js",
+    "50_combat_kits.js",
+    "60_ep_e030_e034.js",
+    "70_ep_e035_e038.js",
+    "80_robots_sp01_e016.js",
+    "90_motion_21_30.js"
+  ],
+  "footer": "_footer.js"
+}

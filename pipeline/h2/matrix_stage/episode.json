@@ -1,0 +1,12 @@
+{
+ "episode_id": "MATRIX",
+ "folder": "matrix_stage",
+ "method": "H2",
+ "note": "fight-matrix stage (pipeline/h2/fight-matrix.mjs): a fixed test stage outside episodes/ so an episode clean-up never removes it. H2-E016 engine pass B, 2026-11-20.",
+ "front": {
+  "world": {
+   "id": "W01",
+   "name": "Zombie Apocalypse"
+  }
+ }
+}

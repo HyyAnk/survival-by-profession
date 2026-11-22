@@ -1,0 +1,38 @@
+# H2 — planner brief (standard; the episode's h2/plan_brief.md adds only its facts)
+
+Standard since 2026-11-09 (token budget, owner OK). The planner of one or two parts reads THIS file + the episode's
+`h2/plan_brief.md` (story facts only: cast/prop continuity by day, plate flaws and measured spots, the beats the owner cares about).
+Rules live in CLAUDE.md (already loaded in your context) and the guide — the episode brief never repeats them.
+
+## Read (token budget)
+1. CLAUDE.md is already loaded — its fight / kill / framing / motion / combat-level rules apply; do not re-read them elsewhere.
+2. `pipeline/h2/H2_SHOT_GUIDE.md` ONLY: §2 shot format (the actors / objects fields you use), §3 Rules, §4 Workflow, §5 Occluders,
+   screens and paper. Skip the module table, §6+ and every "Engine pass" section.
+3. `pipeline/h2/ENGINE_INDEX.md` → for each engine name your part uses, open only that name's section in its module (search the
+   heading), never a whole module.
+4. The episode's `h2/plan_brief.md` + `node pipeline/h2/part-pack.mjs <ep> --part N` (scenes, % CAST, % STAGE, clauses, video times,
+   plates, cast/variants; `--plate <id>` = coordinates). Sounds: `node pipeline/sfx-find.mjs <words>`.
+   Never read rig.js / stage.js; never dump shots / plates / cast JSON.
+
+## Work
+Write only your `h2/parts/pNN.json` (+ `h2/fights/<shot>.fight.json`, `h2/inserts.d/pNN.json` for your shots).
+`node pipeline/h2/validate.mjs <ep> --file h2/parts/pNN.json` → `node pipeline/h2/preview.mjs <ep> --file h2/parts/pNN.json --tag pNN`
+once (contact sheet first, single frames only where a shot looks wrong) → fix → stop. Every part with the dead on screen:
+`threat-check.mjs <ep> --part N` clean (§3 rule 11, `guide/threat-staging.md`). Fight parts: `fight-tempo.mjs`,
+`fight-variety.mjs`, `fight-level.mjs`, `action-detail.mjs` (`--part N`) and `reach-check.mjs --file …` clean; a part with a fight or a
+mass kill meets `guide/action-detail.md` (owner 2026-11-19: contact on screen, no idle figures, natural heaps, four mass-kill phases). Every
+winded / hurt / sick beat: the rest the line says + a breath (`guide/everyday-acting.md` "Tired, winded, hurt (motion 23)"; never hands_on_knees
+by default) — `tired-check.mjs <ep> --part N` clean. Long output `| tail -n 40`.
+**Direction (owner 2026-11-22: the tools only make the video better when the plan uses them)** — `guide/director.md`: the moment
+someone hears / sees the threat = a `notice` step; a line that says how someone feels = `feel` on THAT person (fear / grief / relief /
+tense / anger / shock); the part's peak kill or the mass kill = one `stage.slowmo` (one or two per part); a fire- or lamp-lit scene
+gets air (`motes` ash / dust / moths); no shot ≥ 6 s where nothing moves. `director-check.mjs <ep> --part N` clean (or `dirOk` +
+`dirWhy` on a shot where the code does not fit).
+**Sound** — footfalls, body falls, blows (+ the swing's whoosh), rounds and door open / shut are AUTO FOLEY (`guide/foley.md`: the
+engine's events, frame-exact, by the plate's surface and the weapon) — never cue them by hand. Plan `sfx` only for what the engine
+cannot hear: voices of the dead (snarls, groans), screams, engines, alarms, fire, glass, impacts on things, the scene bed, stings. A
+planned cue of the same kind near an event replaces its foley (a special gun sound, a heavy door); `foley: false` on a shot = none.
+Each SURVIVAL RULE card: `diagram_art.rule_<shot id>`; the last part: top-level `portrait`.
+
+## Report (≤ 250 words)
+Shots planned, gate results, weak spots (shot id · mm:ss · why), new SFX (with `desc`), engine / cast / plate gaps.

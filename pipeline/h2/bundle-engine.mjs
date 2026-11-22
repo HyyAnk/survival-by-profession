@@ -1,0 +1,101 @@
+// H2 — deterministic zero-dependency engine bundler (Gói 3, 2026-11-22).
+// Concatenates modular source files in `channel/h2/src/rig/` → `channel/h2/rig.js`
+// and `channel/h2/src/stage/` → `channel/h2/stage.js`, keeping classic browser IIFE
+// compatibility (build.mjs, preview.mjs, HyperFrames) and Node VM compatibility
+// (engine-node.mjs, regress.mjs, validate.mjs) with zero runtime overhead.
+//
+// Usage:
+//   node pipeline/h2/bundle-engine.mjs            # rebuild rig.js & stage.js + syntax check
+//   node pipeline/h2/bundle-engine.mjs --check    # verify dist matches src byte-for-byte (exit 1 if stale)
+//   node pipeline/h2/bundle-engine.mjs --stats    # print module breakdown (lines & KB)
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { CHANNEL_DIR, parseArgs } from "../lib/common.mjs";
+
+const H2_DIR = path.join(CHANNEL_DIR, "h2");
+const SRC_ROOT = path.join(H2_DIR, "src");
+const args = parseArgs();
+const TARGETS = [
+  { name: "rig", srcDir: path.join(SRC_ROOT, "rig"), outFile: path.join(H2_DIR, "rig.js") },
+  { name: "stage", srcDir: path.join(SRC_ROOT, "stage"), outFile: path.join(H2_DIR, "stage.js") },
+];
+
+const sha = (s) => crypto.createHash("sha1").update(s).digest("hex").slice(0, 12);
+
+export function assembleTarget({ srcDir }) {
+  const manifestPath = path.join(srcDir, "manifest.json");
+  if (!fs.existsSync(manifestPath)) throw new Error(`Missing manifest: ${manifestPath}`);
+  const mf = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  const eol = mf.eol || "\r\n";
+  const parts = [];
+  const stats = [];
+
+  if (mf.header) {
+    const hp = path.join(srcDir, mf.header);
+    const h = fs.readFileSync(hp, "utf8");
+    parts.push(h);
+    stats.push({ file: mf.header, lines: h.split(/\r?\n/).length, bytes: Buffer.byteLength(h, "utf8") });
+  }
+  for (const mod of mf.modules) {
+    const mp = path.join(srcDir, mod);
+    const body = fs.readFileSync(mp, "utf8");
+    parts.push(body);
+    stats.push({ file: mod, lines: body.split(/\r?\n/).length, bytes: Buffer.byteLength(body, "utf8") });
+  }
+  if (mf.footer) {
+    const fp = path.join(srcDir, mf.footer);
+    const f = fs.readFileSync(fp, "utf8");
+    parts.push(f);
+    stats.push({ file: mf.footer, lines: f.split(/\r?\n/).length, bytes: Buffer.byteLength(f, "utf8") });
+  }
+  const joined = parts.join(eol);
+  return { code: joined, stats, hash: sha(joined) };
+}
+
+function main() {
+  const t0 = Date.now();
+  let stale = 0;
+  for (const T of TARGETS) {
+    if (!fs.existsSync(path.join(T.srcDir, "manifest.json"))) {
+      console.error(`bundle-engine: missing ${T.srcDir}/manifest.json`);
+      process.exit(1);
+    }
+    const res = assembleTarget(T);
+    const cur = fs.existsSync(T.outFile) ? fs.readFileSync(T.outFile, "utf8") : "";
+    const curHash = sha(cur);
+
+    if (args.stats) {
+      console.log(`\n=== ${T.name} (${res.stats.length} files, ${res.code.split(/\r?\n/).length} lines, ${(Buffer.byteLength(res.code) / 1024).toFixed(1)} KB, sha1:${res.hash}) ===`);
+      for (const s of res.stats) {
+        console.log(`  ${s.file.padEnd(32)} ${String(s.lines).padStart(6)} lines  ${(s.bytes / 1024).toFixed(1).padStart(7)} KB`);
+      }
+    }
+
+    if (args.check) {
+      if (cur !== res.code) {
+        console.error(`STALE: channel/h2/${T.name}.js (dist=${curHash} != src=${res.hash}) → run: node pipeline/h2/bundle-engine.mjs`);
+        stale++;
+      } else {
+        console.log(`OK: channel/h2/${T.name}.js matches src/${T.name}/ (${res.stats.length} files, sha1:${res.hash})`);
+      }
+    } else {
+      if (cur !== res.code) {
+        fs.writeFileSync(T.outFile, res.code, "utf8");
+      }
+      const chk = spawnSync(process.execPath, ["--check", T.outFile], { encoding: "utf8" });
+      if (chk.status !== 0) {
+        console.error(`SYNTAX ERROR in ${T.outFile}:\n${chk.stderr}`);
+        process.exit(1);
+      }
+      console.log(`built channel/h2/${T.name}.js (${res.stats.length} modules, ${res.code.split(/\r?\n/).length} lines, sha1:${res.hash})${cur === res.code ? " [unchanged]" : ""}`);
+    }
+  }
+  if (args.check && stale) process.exit(1);
+  if (!args.check && !args.stats) console.log(`bundle-engine: done in ${Date.now() - t0} ms`);
+}
+
+if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, "/")}` || process.argv[1]?.endsWith("bundle-engine.mjs")) {
+  main();
+}

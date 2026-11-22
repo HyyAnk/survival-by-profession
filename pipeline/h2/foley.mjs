@@ -1,0 +1,291 @@
+#!/usr/bin/env node
+// H2 — AUTO FOLEY (2026-11-22, owner: "sounds placed by hand drift off the picture or go missing").
+// Runs every stage shot in the node engine at 30 fps and turns what it draws into one-shot sounds at the exact frame:
+//   step  — an actor's foot coming down (walk / run by its speed; the kit's surface of the plate)
+//   fall  — any person (actor or crowd member) dropping fast to the floor: a knockdown (sits) or a kill (lies flat)
+//   hit   — every contact the engine gives a body (blow → by weapon: fist / blunt / blade; a kill hits harder) + the swing's
+//           whoosh before it; a miss = the whoosh alone. Rounds (kind bullet) are heard as the shot, not as a hit.
+//   gun   — every round of every `gunfire` (kind by the gun: pistol / rifle / shotgun; indoor plates echo; silenced = none)
+//   door  — `hinge` / `rolldoor` opening (creak / rattle), closing (latch) and slamming (a fast shut)
+// Volume follows the size on screen (a figure of ≈ 35 % of the frame = 1), nothing off-frame is heard except rounds.
+// Writes h2/foley.json { v, engine, shots: { <id>: { sig, cues: [{ name, at, vol, k, why }] } } } — a shot is redone only when
+// its stage / length / plate surface or the engine changes. build.mjs places the cues (cast.json `foley: 1` or `--foley`), minus
+// those a planned SFX of the same kind already covers (foley-lib foleyFor); a shot's `foley: false` (part file) = none.
+//   node pipeline/h2/foley.mjs <ep dir> [--shots a,b] [--file h2/parts/pNN.json] [--force] [--report] [--json out]
+// Guide: pipeline/h2/guide/foley.md. Kit: node pipeline/foley-kit.mjs.
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { CHANNEL_DIR, readJson, writeJson, parseArgs } from "../lib/common.mjs";
+import { loadEngine, camRect } from "./engine-node.mjs";
+import { FOLEY_V, plateInfo, stepGroup, fallGroup, pick, kit, foleySig } from "./foley-lib.mjs";
+
+const args = parseArgs();
+const dir = path.resolve(args._[0] || "");
+if (!args._[0]) { console.error("usage: foley.mjs <ep dir> [--shots a,b] [--file h2/parts/pNN.json] [--force] [--report]"); process.exit(2); }
+if (!Object.keys(kit()).length) { console.error("foley: no kit — run node pipeline/foley-kit.mjs first"); process.exit(2); }
+const FPS = 30, DT = 1 / FPS;
+const plan = readJson(path.join(dir, "shots.json"));
+const outP = path.join(dir, "h2", "foley.json");
+const prev = readJson(outP, { shots: {} });
+const engineSig = crypto.createHash("sha1").update(["rig.js", "stage.js"].map((f) => fs.readFileSync(path.join(CHANNEL_DIR, "h2", f))).join("")).digest("hex").slice(0, 12);
+const kitSig = crypto.createHash("sha1").update(JSON.stringify(kit())).digest("hex").slice(0, 8);
+const fresh = args.force || prev.v !== FOLEY_V || prev.engine !== engineSig || prev.kit !== kitSig;
+let shots = (plan.shots || []).filter((s) => s.stage && (!s.layout || s.layout === "full"));
+// --demo <file>: the shots of a demo file (their own start / end); written only to --json, never to h2/foley.json
+if (args.demo) shots = readJson(path.resolve(args.demo)).shots.filter((s) => s.stage);
+if (args.file) { const w = new Set(readJson(path.resolve(dir, args.file)).shots.map((s) => s.id)); shots = shots.filter((s) => w.has(s.id)); }
+if (args.shots) { const w = new Set(String(args.shots).split(",")); shots = shots.filter((s) => w.has(s.id)); }
+const plates = plateInfo(dir);
+
+// every human figure the engine draws this frame (the shot's own: actors + crowd members), copied out of the rig
+const drawn = [];
+const E = loadEngine(dir, { beforeStage(ctx) {
+  const d0 = ctx.H2.draw;
+  ctx.H2.draw = function (F, st) {
+    const r = d0(F, st);
+    if (!F.animal && F.J && F._xy && F.J.foot && F.J.head) {
+      const [x, y, f, s] = F._xy, J = F.J;
+      drawn.push({ F, x, y, f, s, a: st.alpha == null ? 1 : +st.alpha, z: st.expr === "zombie",
+        ft: [0, 1].map((i) => [x + f * s * J.foot[i][0], y + s * J.foot[i][1]]), hd: [x + f * s * J.head.c[0], y + s * J.head.c[1]] });
+    }
+    return r;
+  };
+} });
+const { H2Stage } = E;
+const r3 = (v) => +v.toFixed(3);
+const r2 = (v) => +v.toFixed(2);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const shotSig = (s) => foleySig(s, plates);
+// the weapon class an attacker hits with at stage time T
+const BLADE = /knife|machete|sword|katana|cleaver|axe|blade|kunai|bayonet|sickle|scythe|spear|pitchfork|scissors|shard|glass/;
+const KICK = /kick|knee|stomp|heel|sweep|shin/;
+function propAt(A, T, hand) {
+  const key = hand === 0 ? "prop2" : "prop";
+  let p = A[key] ?? null;
+  for (const q of [...(A.do || [])].sort((a, b) => a.t - b.t)) { if (q.t > T + 1e-3) break; if (q[key] !== undefined) p = q[key]; }
+  if (!p) return null;
+  if (typeof p === "string") return p;
+  // a carbine with a bayonet is a blade on a thrust (2026-11-22, E018: Cass's bayonet was heard as a fist / blunt blow)
+  return p.bayonet ? `${p.type || "gun"}+bayonet` : p.type || null;
+}
+function blowClass(A, K, T) {
+  const pose = String((K && K.pose) || "");
+  const pr = propAt(A, T, K && K.hand);
+  if (KICK.test(pose)) return { g: "hit-fist", swish: "swish-light", w: "kick" };
+  if (!pr) return { g: "hit-fist", swish: "swish-light", w: "fist" };
+  if (/\+bayonet$/.test(pr) && !/stab|thrust|lunge|bayonet/.test(pose)) return { g: "hit-blunt", swish: "swish-heavy", w: pr.replace(/\+bayonet$/, "") };
+  if (BLADE.test(pr)) return { g: "hit-blade", swish: "swish-light", w: pr };
+  return { g: "hit-blunt", swish: "swish-heavy", w: pr };
+}
+
+function runShot(s) {
+  const dur = Math.max(0.5, (s.end ?? 0) - (s.start ?? 0)) || 4;
+  const pl = plates[s.stage.plate] || { surface: "concrete", indoor: false };
+  const surface = s.stage.surface || pl.surface, indoor = s.stage.indoor ?? pl.indoor;
+  const S = E.mountShot(s, dur);
+  const st = S.shot.stage;
+  // the stage clock → the shot clock (slow motion / stage.time warps): invert the engine's own warp
+  const W = st.time ? (t) => H2Stage.warp(st.time, t) : (t) => t;
+  // a clock running backwards or held (a cold-open rewind piece, a freeze) is silent; a stage time outside the shot's = none (NaN)
+  if (st.time && !(W(dur) > W(0) + 0.05)) return { cues: [], surface, indoor, note: "reversed / held clock" };
+  const toShot = (T) => { if (!st.time) return T; if (T < W(0) - 1e-3 || T > W(dur) + 1e-3) return NaN; let lo = 0, hi = dur; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (W(m) < T) lo = m; else hi = m; } return (lo + hi) / 2; };
+  const who = new Map();
+  for (const A of S.list) who.set(A.F, { kind: "actor", key: A.key, A });
+  for (const cw of S.crowds || []) for (const m of Array.isArray(cw.m) ? cw.m : []) if (m && m.F) who.set(m.F, { kind: "crowd" });
+  const cues = [], last = {};
+  // spatial cues (v4): pan (-0.52..+0.52 from screen X), dist (0..1 from figure height on screen), room (indoor non-gun cues)
+  const panOf = (px, C) => { if (!C || !C.r || !Number.isFinite(px)) return 0; const p = clamp((((px - C.r[0]) / Math.max(1, C.r[2] - C.r[0])) * 2 - 1) * 0.52, -0.52, 0.52); return Math.abs(p) >= 0.04 ? r2(p) : 0; };
+  const distOf = (sPx, z) => { if (!Number.isFinite(sPx) || !Number.isFinite(z)) return 0; const d = clamp((0.24 - (100 * sPx * z) / 1080) / 0.2, 0, 1); return d >= 0.2 ? r2(d) : 0; };
+  const add = (k, group, at, vol, why, seed, sp = null) => {
+    if (!Number.isFinite(at)) return;
+    const name = pick(group, `${s.id}:${k}:${seed}:${at.toFixed(2)}`, last);
+    if (!name) return;
+    const cue = { name, at: r3(Math.max(0, at)), vol: r3(clamp(vol, 0.05, 1.2)), k, why };
+    if (sp) {
+      if (sp.pan && Math.abs(sp.pan) >= 0.04) cue.pan = r2(clamp(sp.pan, -0.65, 0.65));
+      if (sp.dist && sp.dist >= 0.2) cue.dist = r2(clamp(sp.dist, 0, 1));
+      if (sp.room) cue.room = true;
+    }
+    cues.push(cue);
+  };
+  // figure height / frame height (35 % = 1), eased (√): a far figure is quieter, never inaudible against the ambience bed
+  const sizeK = (sPx, z) => clamp(Math.sqrt((100 * sPx * z) / 1080 / 0.35), 0.45, 1.15);
+  const onFrame = (p, R, m = 40) => p[0] > R[0] - m && p[0] < R[2] + m && p[1] > R[1] - m && p[1] < R[3] + m;
+  // ---- per-frame tracks
+  const T = new Map(); // F → track
+  const cams = [];
+  const frames = Math.ceil(dur * FPS);
+  const t0 = Date.now();
+  for (let k = 0; k <= frames; k++) {
+    const t = Math.min(dur - 1e-3, k * DT);
+    drawn.length = 0;
+    try { E.render(S, t); } catch (e) { return { err: `render t=${t.toFixed(2)}: ${e.message}` }; }
+    if (Date.now() - t0 > 60000) return { err: "over 60 s in the engine — skipped" };
+    const C = camRect(S);
+    cams.push({ t, C });
+    const seen = new Set();
+    for (const d of drawn) {
+      const w = who.get(d.F); if (!w || seen.has(d.F)) continue; seen.add(d.F);
+      let tr = T.get(d.F);
+      if (!tr) T.set(d.F, (tr = { w, ft: [null, null], peak: [0, 0], swing: [false, false], hh: [], lastStep: [-9, -9], fell: -9, root: [] }));
+      const vis = d.a > 0.2 && onFrame(d.hd, C.r, 60);
+      const base = Math.max(d.ft[0][1], d.ft[1][1]);
+      const hh = (base - d.hd[1]) / d.s; // head height over the feet, figure units (standing ≈ 80)
+      tr.hh.push({ t, hh, vis, s: d.s, z: C.z, p: d.hd, zb: d.z, C });
+      tr.root.push([t, d.x, d.y, d.s]);
+      // ---- footfalls (actors only, upright): a foot that swung fast (and faster than the other one: not a slide / a jump of the
+      // whole body) comes to a near stop = planted. The speed is the foot's own on the stage (side walks, depth walks, stairs alike).
+      if (w.kind === "actor" && hh > 55) {
+        const sp2 = [0, 1].map((i) => (tr.ft[i] ? Math.hypot(d.ft[i][0] - tr.ft[i][0], d.ft[i][1] - tr.ft[i][1]) / d.s / DT : 0));
+        for (let i = 0; i < 2; i++) {
+          const sp = sp2[i], other = sp2[1 - i];
+          if (tr.ft[i]) {
+            if (sp > 85 && sp > 1.8 * other) { tr.swing[i] = true; tr.peak[i] = Math.max(tr.peak[i] || 0, sp); }
+            else if (tr.swing[i] && sp < Math.min(260, 0.4 * tr.peak[i])) { // a run's stance foot still slides back a little: relative to its swing
+              if (t - tr.lastStep[i] > 0.16 && vis && onFrame(d.ft[i], C.r)) {
+                const rs = tr.root, a = rs[Math.max(0, rs.length - 8)], b = rs[rs.length - 1];
+                const rsp = rs.length > 1 ? Math.hypot(b[1] - a[1], b[2] - a[2]) / b[3] / Math.max(DT, b[0] - a[0]) : 0;
+                const run = rsp > 150 || tr.peak[i] > 420;
+                const vol = (run ? 1.0 : 0.8 * clamp(tr.peak[i] / 240, 0.55, 1)) * sizeK(d.s, C.z) * (d.z ? 0.8 : 1); // a short sneaking stride is softer
+                add("step", stepGroup(surface, run), t - DT * 0.5, vol, `${w.key} ${run ? "run" : "walk"} ${surface}`, `${w.key}${i}`, { pan: panOf(d.ft[i][0], C), dist: distOf(d.s, C.z), room: indoor });
+                tr.lastStep[i] = t;
+              }
+              tr.swing[i] = false; tr.peak[i] = 0;
+            }
+          }
+        }
+        tr.ft = [d.ft[0], d.ft[1]];
+      } else { tr.ft = [d.ft[0], d.ft[1]]; tr.swing = [false, false]; tr.peak = [0, 0]; }
+      // ---- falls: the head drops fast from standing / kneeling to the floor and stops
+      const H = tr.hh, n = H.length;
+      if (n > 3 && t - tr.fell > 0.8) {
+        const cur = H[n - 1], pv = H[n - 2], rate = (pv.hh - cur.hh) / DT;
+        if (rate < 25 && cur.hh < 46) { // settled low: look back ≤ 1 s for a fast drop from high
+          let top = null, peak = 0;
+          for (let j = n - 2; j >= 0 && H[j].t >= t - 1.0; j--) { const r = (H[j].hh - H[j + 1].hh) / DT; if (r > peak) peak = r; if (H[j].hh > 58) { top = H[j]; break; } }
+          if (top && peak > 110 && cur.vis) {
+            const flat = cur.hh < 24;
+            const vol = (flat ? 0.85 : 0.65) * clamp(sizeK(cur.s, cur.z), 0.4, 1.2) * (w.kind === "crowd" ? 0.8 : 1);
+            add("fall", fallGroup(surface), t - DT, vol, `${w.kind === "actor" ? w.key : "crowd"} ${flat ? "lies flat" : "sits down"}`, w.key || "c", { pan: panOf(cur.p[0], cur.C), dist: distOf(cur.s, cur.z), room: indoor });
+            tr.fell = t;
+          }
+          // already down (sitting / kneeling after a knock-down) and now dropped flat: a smaller thud
+          if (!top && cur.hh < 24 && cur.vis) {
+            let from = null, pk2 = 0;
+            for (let j = n - 2; j >= 0 && H[j].t >= t - 0.8; j--) { const r = (H[j].hh - H[j + 1].hh) / DT; if (r > pk2) pk2 = r; if (H[j].hh > 30) { from = H[j]; break; } }
+            if (from && pk2 > 60) { add("fall", fallGroup(surface), t - DT, 0.5 * clamp(sizeK(cur.s, cur.z), 0.4, 1.2), `${w.kind === "actor" ? w.key : "crowd"} drops flat from the floor`, (w.key || "c") + "f", { pan: panOf(cur.p[0], cur.C), dist: distOf(cur.s, cur.z), room: indoor }); tr.fell = t; }
+          }
+        }
+      }
+    }
+  }
+  const camAt = (tt) => (cams.length ? cams.reduce((b, x) => (Math.abs(x.t - tt) < Math.abs(b.t - tt) ? x : b), cams[0]).C : null);
+  // ---- blows: every contact the engine wrote on a body (after mount the victims' `do` carries `hit` steps: by = the attacker)
+  const blows = [];
+  for (const B of S.list) for (const q of B.do || []) {
+    if (!q.hit || typeof q.t !== "number" || q.hit.kind === "bullet" || q.hit.fx === false && q.hit.kind) continue;
+    const A = S.actors[q.hit.by];
+    if (!A) continue;
+    const K = (A.do || []).filter((r) => r.strike && typeof r.t === "number" && Math.abs(r.t - q.t) < 0.06).map((r) => r.strike)[0] || null;
+    blows.push({ T: q.t, A, B, K, kill: q.hit.weight === "kill", heavy: q.hit.weight !== "light" });
+  }
+  // misses: a strike the engine marked as a miss (no hit) — the whoosh alone
+  for (const A of S.list) for (const q of A.do || []) if (q.strike && typeof q.t === "number" && (q.strike._miss || q.strike.miss)) blows.push({ T: q.t, A, B: null, K: q.strike, miss: true });
+  const sizeOf = (A, t) => { const tr = A && T.get(A.F); if (!tr || !tr.hh.length) return { k: 0.8, vis: true, pan: 0, dist: 0 }; const h = tr.hh.reduce((b, x) => (Math.abs(x.t - t) < Math.abs(b.t - t) ? x : b), tr.hh[0]); return { k: sizeK(h.s, h.z), vis: h.vis, pan: panOf(h.p[0], h.C), dist: distOf(h.s, h.z) }; };
+  for (const b of blows.sort((x, y) => x.T - y.T)) {
+    const at = toShot(b.T), c = blowClass(b.A, b.K, b.T);
+    if (!Number.isFinite(at)) continue;
+    const sz = sizeOf(b.A, at);
+    if (!sz.vis) continue;
+    const spSw = { pan: sz.pan, dist: sz.dist };
+    const spHit = { pan: sz.pan, dist: sz.dist, room: indoor };
+    if (c.w !== "fist" && c.w !== "kick") add("swish", c.swish, Math.max(0, at - 0.11), (b.miss ? 0.75 : 0.45) * sz.k, `${b.A.key} swing (${c.w})`, b.A.key, spSw);
+    else if (b.miss) add("swish", "swish-light", Math.max(0, at - 0.08), 0.6 * sz.k, `${b.A.key} swing (${c.w})`, b.A.key, spSw);
+    if (!b.miss) add("hit", c.g, at, (b.kill ? 1 : b.heavy ? 0.85 : 0.65) * clamp(sz.k, 0.6, 1.2), `${b.A.key} → ${b.B.key} ${b.kill ? "kill" : "blow"} (${c.w})`, b.A.key, spHit);
+  }
+  // ---- rounds
+  for (const ob of S.objs || []) {
+    const o = ob.o; if (!o || o.type !== "gunfire") continue;
+    let kind = "rifle"; try { kind = H2Stage.fireKind(o); } catch (e) { /* default */ }
+    if (kind === "silenced" || kind === "bolt") continue;
+    const g = `gun-${kind === "hmg" ? "rifle" : kind}${indoor ? "-in" : ""}`;
+    let ts = []; try { ts = H2Stage.shotTimes(o); } catch (e) { ts = o.shots || []; }
+    ts = ts.map((x) => (typeof x === "number" ? x : x && x.t)).filter((x) => typeof x === "number");
+    const shooter = o.actor ? S.actors[o.actor] : null;
+    let lastAt = -9;
+    for (const T0 of ts) {
+      const at = toShot(T0);
+      if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const vol = kind === "hmg" ? 0.9 : 1;
+      const sz = shooter ? sizeOf(shooter, at) : { pan: Number.isFinite(o.x) ? panOf(o.x, camAt(at)) : 0, dist: 0 };
+      const spG = { pan: sz.pan, dist: sz.dist * 0.5 }; // gunshots carry far: half distance rolloff
+      // a fast burst (rounds < 0.09 s apart) is heard as every other round, the rest under it
+      if (at - lastAt < 0.09) { add("gun", g, at, vol * 0.6, `${o.actor || o.vehicle} ${kind} (burst)`, o.actor || "v", spG); lastAt = at; continue; }
+      add("gun", g, at, vol, `${o.actor || o.vehicle || "gun"} ${kind}${indoor ? " indoors" : ""}`, o.actor || "v", spG); lastAt = at;
+    }
+  }
+  // ---- doors: `hinge` / `rolldoor` keys
+  const pm = E.plates[s.stage.plate] || {};
+  for (const ob of S.objs || []) {
+    const o = ob.o; if (!o || !(o.type === "hinge" || o.type === "rolldoor") || !Array.isArray(o.open)) continue;
+    const K = o.open.filter((k) => Array.isArray(k) && typeof k[0] === "number").sort((a, b) => a[0] - b[0]);
+    const metal = o.type === "rolldoor" || /steel|metal|iron|shutter|gate/.test(String(o.door || "") + String(o.material || ""));
+    const dq = o.door && pm.doors && pm.doors[o.door] && pm.doors[o.door].quad;
+    const dx = dq ? dq.reduce((a, p) => a + p[0], 0) / dq.length : Number.isFinite(o.x) ? o.x : null;
+    for (let i = 1; i < K.length; i++) {
+      const [ta, va] = K[i - 1], [tb, vb] = K[i];
+      if (vb - va > 0.15 && va < 0.1) { const at = toShot(ta); add("door", metal ? "door-open-metal" : "door-open", at, 0.7, `${o.door || o.type} opens`, o.door || "d", { pan: panOf(dx, camAt(at)), room: indoor }); }
+      if (va - vb > 0.15 && vb < 0.05) {
+        const fast = tb - ta < 0.35, at = toShot(fast ? tb : tb - 0.05);
+        add("door", fast ? (metal ? "door-slam-metal" : "door-slam") : "door-close", at, fast ? 0.85 : 0.6, `${o.door || o.type} ${fast ? "slams" : "shuts"}`, o.door || "d", { pan: panOf(dx, camAt(at)), room: indoor });
+      }
+    }
+  }
+  // thin out: steps closer than 70 ms (two feet / two actors) keep the louder; falls closer than 120 ms merge (louder)
+  cues.sort((a, b) => a.at - b.at);
+  const out = [];
+  for (const c of cues) {
+    const gap = c.k === "step" ? 0.07 : c.k === "fall" ? 0.12 : 0;
+    const p = gap ? [...out].reverse().find((x) => x.k === c.k && c.at - x.at < gap) : null;
+    if (p) { if (c.vol > p.vol) Object.assign(p, c); else if (c.k === "fall") p.vol = r3(Math.min(1.2, p.vol + 0.15)); continue; }
+    out.push(c);
+  }
+  // a group running together is a patter, not a drum roll: ≤ 4 steps in any 1 s (the loudest = the nearest kept)
+  const steps = out.filter((c) => c.k === "step"), drop = new Set();
+  for (const c of steps) {
+    const win = steps.filter((x) => !drop.has(x) && x.at >= c.at - 0.5 && x.at < c.at + 0.5);
+    if (win.length > 4) for (const x of win.sort((a, b) => a.vol - b.vol).slice(0, win.length - 4)) drop.add(x);
+  }
+  return { cues: out.filter((c) => !drop.has(c)), surface, indoor };
+}
+
+// --force with --file / --shots redoes only the selection: the other shots' cache stays (2026-11-22: a filtered --force that matched
+// nothing wiped the whole episode's foley.json). A changed version / engine / kit still starts clean.
+const onlyForced = args.force && (args.file || args.shots) && prev.v === FOLEY_V && prev.engine === engineSig && prev.kit === kitSig;
+const res = { v: FOLEY_V, engine: engineSig, kit: kitSig, shots: (fresh && !onlyForced) || args.demo ? {} : { ...prev.shots } };
+let done = 0, kept = 0;
+const errs = [], t0 = Date.now();
+for (const s of shots) {
+  const sig = shotSig(s);
+  if (!fresh && !args.demo && prev.shots[s.id] && prev.shots[s.id].sig === sig) { kept++; continue; }
+  let r;
+  try { r = runShot(s); } catch (e) { r = { err: `mount: ${e.message}` }; }
+  if (r.err) { errs.push(`${s.id}: ${r.err}`); res.shots[s.id] = { sig, cues: [], err: r.err }; continue; }
+  res.shots[s.id] = { sig, surface: r.surface, ...(r.indoor ? { indoor: true } : {}), cues: r.cues };
+  done++;
+}
+// shots no longer in the plan go
+const ids = new Set((plan.shots || []).map((s) => s.id));
+if (!args.demo) { for (const id of Object.keys(res.shots)) if (!ids.has(id)) delete res.shots[id]; writeJson(outP, res); }
+const all = Object.values(res.shots).flatMap((x) => x.cues || []);
+const by = {}; for (const c of all) by[c.k] = (by[c.k] || 0) + 1;
+console.log(`foley: ${done} shot(s) run, ${kept} unchanged (${((Date.now() - t0) / 1000).toFixed(0)} s) · ${all.length} cues — ${Object.entries(by).map(([k, v]) => `${k} ${v}`).join(", ")} → ${args.demo ? (args.json || "(demo: --json for the cues)") : path.relative(dir, outP)}`);
+for (const e of errs.slice(0, 20)) console.log(`  ! ${e}`);
+if (args.report) {
+  const surf = {}; for (const s of shots) { const p = plates[s.stage.plate]; if (p) surf[s.stage.plate] = `${p.surface}${p.indoor ? " indoor" : ""} (${p.why})`; }
+  console.log("plates → surface:"); for (const [k, v] of Object.entries(surf)) console.log(`  ${k}: ${v}`);
+  for (const s of shots) { const x = res.shots[s.id]; if (x && x.cues.length) console.log(`${s.id}: ${x.cues.map((c) => `${c.at.toFixed(2)} ${c.k} ${c.name.replace(/^fol-/, "")} ${c.vol} [${c.why}]`).join(" | ")}`); }
+}
+if (args.json) writeJson(path.resolve(args.json), res);

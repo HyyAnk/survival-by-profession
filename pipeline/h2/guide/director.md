@@ -1,0 +1,23 @@
+# Direction gate (2026-11-22)
+
+Owner 2026-11-22: the engine got feelings (`feel`), slow motion, `notice`, light on the figures and air (motion 28 / 29), but no part
+file used them (E038: feel 0 · notice 0 · slowmo 0 · motes 0 over 410 shots). The tools only make the video more gripping when the
+plan uses them where the narration asks. `node pipeline/h2/director-check.mjs <ep dir> [--part N | --file h2/parts/pNN.json]` reads
+each part against its clauses and prints, per beat, the shot · video time · clause and the fix. Exit 1 while any code is open.
+
+| code | flags | fix |
+|---|---|---|
+| NOTICE | someone hears / sees / spots / turns to the threat ("you hear it", "behind you", "she sees it") with a dead one in the shot or named, no fight in the shot, no `notice` in the last 6 s | `{ t, notice: "<threat key>" \| [x, y] }` on the one who sees it — the head turns back, the startle, then `then` (fear); h2-merge adds the sting |
+| FEEL | the clause says how someone ON STAGE feels — fear (afraid, shaking, panics …), grief (crying, grave, lost him …), relief (breathes out, made it …), tense (holds a breath, don't move, listens, creeps …), anger, shock (stares, stunned, realises …) — on a shot with no fight and no `feel` on anybody | `feel: "<name>"` on THAT person (the clause's first named person; "you" = the hero): actor field, or a step at the clause; change it when the feeling changes |
+| SLOWMO | a part with no slow motion at all, on its biggest kill moment (≥ 3 kills in one shot) or the mass kill (frontmatter `mass_kill.day`) | `stage.slowmo: { at, dur: 0.6 }` at the peak contact — one or two per part, never on every kill |
+| STILL | a shot ≥ 6 s with a still camera and nothing moving: no step that moves a body, no moving crowd, object or air | a slow drift (cam from → to, zoom + 4–8 %), small acting with a purpose, `motes`, or two shots |
+| MOTES | a scene lit by fire or a night lamp (bonfire / fire / torch / `stage.lights`) with no air anywhere (a warm `glow` with r ≥ 30 has its own dust: not flagged) | `{ type: "motes", kind: "ash", area }` by a fire; `dust` / `moths` with `light` in a lamp |
+
+Not flagged: memory and recap shots, a person who is only talked about (absent from the stage), dialogue lines for NOTICE, a word
+about animals ("frightened cattle").
+
+A code that does not fit a beat (the clause is a flashback told in the present, the hero already knows the dead are there, the slow
+motion would break a fast run): `dirOk: ["NOTICE"]` (or `true`) on the shot in the part file, with `dirWhy: "<reason>"`. The reviewer
+(REVIEW_BRIEF check G) judges the startle, the feeling in the body and the slow-motion contact in the frames.
+
+The gate reads the part files only (no engine run, < 1 s); `run.mjs h2-merge` prints its summary.

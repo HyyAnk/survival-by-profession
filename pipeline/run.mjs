@@ -1,0 +1,334 @@
+// Orchestrator: one command per production step, plus a status view.
+//
+//   <E###> = an episode id: "H2-E001-1" (script system v5: method · story · Ep.) or an older "E003"
+//   node pipeline/run.mjs dashboard          web dashboard of every episode → http://localhost:4317  [--port N] [--lan]
+//   node pipeline/run.mjs youtube <auth|whoami|upload|sync> [<E###>] …   YouTube Data API (= pipeline/youtube.mjs)
+//   node pipeline/run.mjs status   <E###>    where is this episode in the pipeline?
+//   node pipeline/run.mjs cut      <E###>    estimated timeline → shot cut (locked), so plan + images can run while the voice records
+//   node pipeline/run.mjs voice    <E###>    TTS → narration.wav + timeline.json → shots/cast skeleton (re-times existing plans)
+//                                            --only <ids> --keep-timing: retakes keep their old length (timeline stays put → patch)
+//   node pipeline/run.mjs images   <E###>    character sheets + shot images (10 lanes, fallback) → contact sheets
+//   node pipeline/run.mjs build    <E###>    HyperFrames project + `hyperframes check`
+//   node pipeline/run.mjs preview  <E###>    open HyperFrames Studio on the episode
+//   node pipeline/run.mjs render   <E###>    final MP4 (-14 LUFS) + YouTube notes   [--draft]
+//   node pipeline/run.mjs chunks   <E###> seed|render  block render cache (render-chunks.mjs): the final kept as ~90 s blocks by
+//                                            content hash; render re-renders only blocks whose content changed (also after a
+//                                            timing shift); `render` uses it by itself once a cache exists (--full = old way)
+//   node pipeline/run.mjs patch    <E###>    small fix after a render: re-render only the changed time ranges and splice them
+//                                            into the final (= render-patch.mjs; --dry-run lists them; refuses when the timeline moved)
+//   node pipeline/run.mjs produce  <E###>    images → build → render (after the plan is filled)
+//   node pipeline/run.mjs thumbnail <E###>    YouTube thumbnails (always 3 variants) from the script's thumbnail text  [--only A] [--force]
+//   node pipeline/run.mjs h1-inherit <E###>  H1 v5 Ep. 2: take Ep. 1's approved characters (look + sheet) — re-run after Ep. 1's cast changes
+//   node pipeline/run.mjs shorts   <E###>    one 9:16 short + cover per script part, cut from the final render  [--parts 1,2] [--force] [--notes-only]
+//   node pipeline/run.mjs trailer  <E###>    H3 trailer Short (Muse video): keys → clips → strips + QA gate → build → render → 6 covers → notes
+//                                            (plan trailer/trailer.json first; resumable; = pipeline/h3/trailer.mjs stages)
+//
+// The script's frontmatter `build: H1 | H2` picks the method (episode.json → method). H2-only stages:
+//   h2-init  <E###>   scaffold h2/ (cast skeleton from the frontmatter, plates/filenotes/inserts files)
+//   h2-light <E###>   plate light vs scene time (--scenes: lights each place needs, before plates.json)
+//   h2-cast  <E###>   cast book (h2/sheets/png) + motion reel + cast refs for thumbnails   → owner approval
+//   h2-plates <E###>  empty background plates (+ coordinate grids in h2/grids/)
+//   h2-merge <E###>   parts → shots.json, validate every stage shot, inserts, missing SFX
+//   stills   <E###>   one still per stage shot → images/ (cards, covers) + scorecard portrait
+// For H2, `images` = plates + inserts, `build` = build + premix + per-line ducking + check, `render` adds
+// --gpu --workers 4 unless given (render.mjs caps it at 4), `produce` = stills → build → render.
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { spawnSync } from "node:child_process";
+import { ROOT, episodeDir, readJson, parseArgs, log } from "./lib/common.mjs";
+import { buildMethod } from "./h2/data.mjs";
+import { inheritH1Cast } from "./lib/inherit.mjs";
+
+const args = parseArgs();
+const [stage, epArg] = args._;
+if (stage === "youtube") {
+  // YouTube Data API: connect the channel, upload video/Shorts with the notes text, schedule, sync (also from the dashboard)
+  const r = spawnSync("node", [path.join(ROOT, "pipeline", "youtube.mjs"), ...process.argv.slice(3)], { stdio: "inherit" });
+  process.exit(r.status ?? 0);
+}
+if (stage === "dashboard") {
+  // no episode id: the local dashboard of every episode (H1/H2 → story → video, upload pack, progress, publish.json)
+  const r = spawnSync("node", [path.join(ROOT, "pipeline", "dashboard.mjs"), ...process.argv.slice(3)], { stdio: "inherit" });
+  process.exit(r.status ?? 0);
+}
+if (stage === "h2-bundle") {
+  // rebuild / check channel/h2/rig.js & stage.js from modular channel/h2/src/
+  const r = spawnSync("node", [path.join(ROOT, "pipeline", "h2", "bundle-engine.mjs"), ...process.argv.slice(3)], { stdio: "inherit" });
+  process.exit(r.status ?? 0);
+}
+if (stage === "h2-smoke") {
+  // real-Chrome visual smoke test (Playwright + local assets + WebGL PLX28 + M29/M31 + LRU)
+  const r = spawnSync("node", [path.join(ROOT, "pipeline", "h2", "visual-smoke.mjs"), ...process.argv.slice(3)], { stdio: "inherit" });
+  process.exit(r.status ?? 0);
+}
+if (!stage || !epArg) {
+  console.log(fs.readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(0, 10).join("\n"));
+  process.exit(1);
+}
+const dir = episodeDir(epArg);
+const METHOD = buildMethod(dir);
+// v5 ids carry the method ("H2-E001-1"): it must agree with the script's production_method and with the stage
+// (Drive README: never build an H1 script with the H2 pipeline or the reverse)
+const idMethod = String(readJson(path.join(dir, "episode.json"), {}).episode_id || "").match(/^(H[12])-/)?.[1];
+if (idMethod && idMethod !== METHOD) {
+  console.error(`STOP: the id says ${idMethod} but the episode's method is ${METHOD} — re-check the script's production_method.`);
+  process.exit(2);
+}
+if (stage === "h1-inherit" && METHOD !== "H1") {
+  console.error(`STOP: h1-inherit is an H1 stage (H2 inherits in h2-init), and this episode is ${METHOD}.`);
+  process.exit(2);
+}
+if (["h2-init", "h2-cast", "h2-plates", "h2-merge", "h2-light", "stills"].includes(stage) && METHOD !== "H2") {
+  console.error(`STOP: ${stage} is an H2 stage, and this episode is ${METHOD}.`);
+  process.exit(2);
+}
+const P = (f) => path.join(ROOT, "pipeline", f);
+const sh = (cmd, a, opts = {}) => {
+  const r = spawnSync(cmd, a, { stdio: "inherit", cwd: opts.cwd || ROOT, shell: process.platform === "win32" && cmd === "npx" });
+  if (r.status !== 0 && !opts.allowFail) {
+    console.error(`✗ ${cmd} ${a.join(" ")} → exit ${r.status}`);
+    process.exit(r.status || 1);
+  }
+  return r.status;
+};
+const extra = Object.entries(args).filter(([k]) => k !== "_").flatMap(([k, v]) => (v === true ? [`--${k}`] : [`--${k}`, String(v)]));
+
+// HyperFrames keeps a Studio undo history per project folder in ~/.cache/hyperframes/history/<id> with a blob of every
+// file version it has seen — each rebuild's ~55 MB premix WAV stems again — and never trims it while the folder exists
+// (65 GB on 2026-10-20). The pipeline rebuilds from source, so a build starts the episode's histories afresh.
+function dropHfHistory() {
+  const root = path.resolve(process.env.HYPERFRAMES_HISTORY_ROOT || path.join(os.homedir(), ".cache", "hyperframes", "history"));
+  const prev = path.join(dir, "h2", "preview");
+  const projects = ["video", "video_clean"].map((d) => path.join(dir, d))
+    .concat(fs.existsSync(prev) ? fs.readdirSync(prev).map((d) => path.join(prev, d)) : []);
+  let bytes = 0, n = 0;
+  const size = (p) => fs.readdirSync(p, { withFileTypes: true }).reduce((a, f) => a + (f.isDirectory() ? size(path.join(p, f.name)) : fs.statSync(path.join(p, f.name)).size), 0);
+  for (const p of projects) {
+    const idFile = path.join(p, ".hyperframes", "history-id");
+    if (!fs.existsSync(idFile)) continue;
+    const id = fs.readFileSync(idFile, "utf8").trim();
+    const h = path.join(root, id);
+    if (!/^[0-9a-f-]{36}$/.test(id) || !fs.existsSync(h)) continue;
+    try { bytes += size(h); fs.rmSync(h, { recursive: true, force: true }); n++; } catch (e) { log(`! could not clear HyperFrames history ${id}: ${e.message}`); }
+  }
+  if (n) log(`cleared ${n} HyperFrames histories (${(bytes / 1e9).toFixed(1)} GB) — Studio undo starts afresh`);
+}
+
+function status() {
+  const ex = (f) => fs.existsSync(path.join(dir, f));
+  const ep = readJson(path.join(dir, "episode.json"));
+  const out = { episode: ep.episode_id, method: METHOD, title: ep.front.title, words: ep.stats.words };
+  if (METHOD === "H2") {
+    const h = (f) => path.join(dir, "h2", f);
+    const n = (d, re) => (fs.existsSync(h(d)) ? fs.readdirSync(h(d)).filter((f) => re.test(f)).length : 0);
+    const cast = fs.existsSync(h("cast.json")) ? readJson(h("cast.json")) : null;
+    const todo = cast ? Object.values(cast.characters).filter((c) => c.hair?.style === "?").length : null;
+    out.h2_cast = !cast ? "— (run h2-init)" : `${Object.keys(cast.characters).length} characters${todo ? ` · ${todo} still to design` : ""} · book ${n("sheets/png", /^\d\d_.*\.png$/)} pages`;
+    const plates = fs.existsSync(h("plates.json")) ? Object.keys(readJson(h("plates.json")).plates || {}).length : 0;
+    out.h2_plates = `${n("plates", /\.jpg$/)}/${plates} drawn · ${n("fg", /\.json$/)} occluder files`;
+    out.h2_parts = `${n("parts", /^p\d+\.json$/)}/${ep.parts?.length || "?"} part files`;
+  }
+  if (ex("timeline.json")) {
+    const tl = readJson(path.join(dir, "timeline.json"));
+    out.voice = `${tl.voice} @${tl.speed} · ${(tl.duration / 60).toFixed(1)} min`;
+  }
+  if (ex("cast.json") && METHOD === "H1") {
+    const c = readJson(path.join(dir, "cast.json"));
+    out.cast = `${Object.values(c).filter((x) => x.look || x.sheet).length}/${Object.keys(c).length} defined`;
+  }
+  if (ex("shots.json")) {
+    const p = readJson(path.join(dir, "shots.json"));
+    if (METHOD === "H2") {
+      const full = p.shots.filter((s) => !s.layout || s.layout === "full");
+      out.plan = `${full.filter((s) => s.stage).length}/${full.length} stage shots planned (+${p.shots.length - full.length} card/scorecard/file shots)`;
+      out.stills = `${p.shots.filter((s) => s.stage && fs.existsSync(path.join(dir, "images", `${s.id}.jpg`))).length}/${full.length}`;
+    } else
+    out.plan = `${p.shots.filter((s) => s.prompt || s.image || s.panels?.length || s.layout === "card" || s.layout === "fileclosed" || (s.layout === "rule" && (s.icon || p.diagram_art?.[`rule_${s.id}`]))).length}/${p.shots.length} shots planned` + (p.shots.some((s) => s.needs_review) ? ` · ${p.shots.filter((s) => s.needs_review).length} need review` : "");
+    const imgs = p.shots.filter((s) => fs.existsSync(path.join(dir, "images", `${s.id}.jpg`)) || fs.existsSync(path.join(dir, "images", `${s.id}_p1.jpg`))).length;
+    if (METHOD === "H1") out.images = `${imgs}/${p.shots.length}`;
+  }
+  if (ex("images/spend.log")) {
+    const rows = fs.readFileSync(path.join(dir, "images/spend.log"), "utf8").trim().split(/\r?\n/);
+    out.image_cost = `${rows.reduce((a, l) => a + Number(l.split("\t")[3] || 0), 0)}đ (all runs)`;
+  }
+  if (ex("build_report.json")) {
+    const b = readJson(path.join(dir, "build_report.json"));
+    out.build = `${b.built_at.slice(0, 16)} · ${b.anomalies.length} anomalies`;
+  }
+  const r = path.join(dir, "renders", `${out.episode}_final.mp4`);
+  out.render = fs.existsSync(r) ? `${(fs.statSync(r).size / 1e6).toFixed(0)} MB · ${fs.statSync(r).mtime.toISOString().slice(0, 16)}` : "—";
+  const tr = path.join(dir, "renders", `${out.episode}_trailer.mp4`);
+  if (ex("trailer/trailer.json")) {
+    const tp = readJson(path.join(dir, "trailer", "trailer.json"));
+    const cl = tp.clips.filter((c) => !c.dropped);
+    const n = (d) => cl.filter((c) => ex(`trailer/${d}/${c.id}.${d === "keys" ? "jpg" : "mp4"}`) || (d === "clips" && tp.test_clips?.[c.id])).length;
+    out.trailer = `H3 · ${n("keys")}/${cl.length} keys · ${n("clips")}/${cl.length} clips · ${fs.existsSync(tr) ? `rendered ${fs.statSync(tr).mtime.toISOString().slice(0, 16)}` : "not rendered"}`;
+  }
+  for (const [k, v] of Object.entries(out)) console.log(`${k.padEnd(11)} ${v}`);
+}
+
+switch (stage) {
+  case "status":
+    status();
+    break;
+  case "cut": {
+    sh("python", [P("tts.py"), dir, "--estimate"]);
+    sh("node", [P("plan.mjs"), dir]);
+    const sp = path.join(dir, "shots.json");
+    const pl = readJson(sp);
+    pl.cut_rules = { ...(pl.cut_rules || {}), locked: true };
+    fs.writeFileSync(sp, JSON.stringify(pl, null, 2) + "\n");
+    log("cut locked: plan and images can start now; `run.mjs voice` later only re-times these shots");
+    break;
+  }
+  case "h1-inherit":
+    inheritH1Cast(dir, readJson(path.join(dir, "episode.json")));
+    break;
+  case "h2-init":
+    sh("node", [P("h2/init.mjs"), dir, ...extra]);
+    break;
+  case "h2-cast": {
+    // owner 2026-10-21 (H2-E005): the protagonist NEVER has a beard or moustache, in any video, whatever the script look says
+    const cast = JSON.parse(fs.readFileSync(path.join(dir, "h2", "cast.json"), "utf8")).characters || {};
+    for (const [id, c] of Object.entries(cast)) if (c.role === "protagonist")
+      for (const v of [c, ...Object.values(c.variants || {})]) if ((v.face || []).some((w) => ["beard", "moustache"].includes(w.type))) {
+        console.error(`STOP: ${id} (protagonist) has facial hair in h2/cast.json — the protagonist never has a beard or moustache (owner rule)`); process.exit(1);
+      }
+    // owner 2026-11-06 (H2-E029): never a round shape in the middle of a body — the `belly` item reads as a disc stuck on the
+    // stick figure. Heavy / huge characters are shown by height, a coat and their props, never by a belly circle.
+    for (const [id, c] of Object.entries(cast))
+      for (const v of [c, ...Object.values(c.variants || {})]) if ((v.body || []).some((w) => w.type === "belly")) {
+        console.error(`STOP: ${id} has a "belly" item in h2/cast.json — never a round shape on the body (owner rule 2026-11-06); remove it`); process.exit(1);
+      }
+  }
+    sh("node", [P("h2/sheets.mjs"), dir]);
+    sh("node", [P("h2/reel.mjs"), dir]);
+    log(`STOP for review: show the owner h2/sheets/png/*.png and h2/reel/cast_reel.mp4 (give the full paths) — scenes start only after the cast is approved`);
+    break;
+  case "h2-plates":
+    sh("node", [P("h2/plates.mjs"), dir, ...extra], { allowFail: true });
+    sh("python", [P("h2/plate_grid.py"), path.join(dir, "h2", "plates"), path.join(dir, "h2", "grids")]);
+    break;
+  case "h2-light": // plate light vs scene time: --scenes before writing plates.json, plain after planning
+    sh("node", [P("h2/lightcheck.mjs"), dir, ...extra]);
+    break;
+  case "h2-merge":
+    sh("node", [P("h2/merge.mjs"), dir]);
+    sh("node", [P("h2/validate.mjs"), dir]);
+    sh("node", [P("h2/lightcheck.mjs"), dir]); // plate light vs scene time (report)
+    sh("node", [P("h2/inserts.mjs"), dir]);
+    sh("node", [P("audio-lib.mjs"), "fill", dir]);
+    // motion 28: depth maps for plate parallax (CPU, only plates new or re-painted since the last run)
+    if ((readJson(path.join(dir, "h2", "cast.json"), {}).motion ?? 0) >= 28) sh("node", [P("h2/plate-depth.mjs"), dir], { allowFail: true });
+    // auto foley (2026-11-22): the engine's footfalls / falls / blows / rounds / doors → h2/foley.json (cached per shot; cast.json `foley`)
+    if (readJson(path.join(dir, "h2", "cast.json"), {}).foley) sh("node", [P("h2/foley.mjs"), dir], { allowFail: true });
+    // direction gate (2026-11-22, guide/director.md): notice / feel / slow motion / air / frozen shots against the narration (report)
+    sh("node", [P("h2/director-check.mjs"), dir, "--quiet"], { allowFail: true });
+    break;
+  case "stills":
+    if (METHOD !== "H2") { console.error("stills is an H2 stage (H1 draws its images with `images`)"); process.exit(1); }
+    sh("node", [P("h2/stills.mjs"), dir, ...extra]);
+    break;
+  case "voice":
+    sh("python", [P("tts.py"), dir, ...extra]);
+    sh("node", [P("plan.mjs"), dir]);
+    break;
+  case "images": {
+    if (METHOD === "H2") {
+      sh("node", [P("h2/plates.mjs"), dir, ...extra]);
+      sh("node", [P("h2/inserts.mjs"), dir]);
+      break;
+    }
+    const code = sh("node", [P("images.mjs"), dir, ...extra], { allowFail: true });
+    sh("node", [P("review.mjs"), dir]);
+    if (code) process.exit(code);
+    break;
+  }
+  case "build":
+    // H2-E036 (2026-11-16): NaN in a drawn attribute = a broken shape in the render; validate (h2-merge) checks it per part,
+    // this catches shots.json edits made after the merge (splices, hand fixes). ~5 s; stops the build only when one is found
+    if (METHOD === "H2") sh("node", [P("h2/nan-scan.mjs"), dir]);
+    if (METHOD === "H2" && readJson(path.join(dir, "h2", "cast.json"), {}).foley) sh("node", [P("h2/foley.mjs"), dir], { allowFail: true }); // auto foley: only shots changed since the last run
+    dropHfHistory();
+    sh("node", [P("build.mjs"), dir]);
+    // both methods (H1 too since H1-E002-1, 2026-10-18: 471 audio clips broke the H1 render with spawn ENAMETOOLONG):
+    // hundreds of SFX clips → one stem per segment (Windows command-line limit), then every line ≥ 13 dB over it
+    sh("node", [P("premix.mjs"), dir]);
+    sh("python", [P("duck_fx.py"), dir, "--per-line", "--gap", "14.5", "--max", "12"]);
+    sh("node", [P("clean-twin.mjs"), dir]); // text-free twin for Shorts, from the premixed project
+    sh("npx", ["hyperframes", "check", "--timeout", "120000", "--samples", "4"], { cwd: path.join(dir, "video") }); // 9 samples of a 27-min H2 episode overrun check's own deadline (H2-E005, 2026-10-21)
+    break;
+  case "preview":
+    sh("npx", ["hyperframes", "preview"], { cwd: path.join(dir, "video") });
+    break;
+  case "render": {
+    // H2: Chrome capture on the GPU + NVENC; 4 workers (owner 2026-10-24: 4 at most — 6 froze the PC; each H2 worker ≈ 1.4 GB)
+    const h2 = METHOD === "H2" ? [...(args.gpu ? [] : ["--gpu"]), ...(args.workers ? [] : ["--workers", "4"])] : [];
+    sh("node", [P("render.mjs"), dir, ...extra, ...h2]);
+    break;
+  }
+  case "chunks":
+    // block render cache: seed (cut the current final into blocks) | render (only the blocks that changed) — render-chunks.mjs
+    sh("node", [P("render-chunks.mjs"), dir, ...args._.slice(2), ...extra]); // the subcommand (seed | render) is positional
+    break;
+  case "patch":
+    // only the time ranges that changed since the last full render (render-patch.mjs; same render settings as that render)
+    sh("node", [P("render-patch.mjs"), dir, ...extra]);
+    break;
+  case "thumbnail":
+    sh("node", [P("thumbnail.mjs"), dir, ...extra]);
+    break;
+  case "shorts":
+    // covers first: the shorts notes list each cover + the frame time for the app's frame picker
+    sh("node", [P("short-covers.mjs"), dir, ...extra]);
+    sh("node", [P("shorts.mjs"), dir, ...extra]);
+    break;
+  case "trailer": {
+    // H3 (owner 2026-10-26): one ~60 s 9:16 trailer per long video. Every stage skips what exists, so a re-run resumes;
+    // it stops for Claude at a missing plan (3), refused keyframes/clips (4) and clips not checked since drawn (5)
+    const H3 = (s, more = [], o = {}) => sh("node", [P("h3/trailer.mjs"), s, dir, ...more], o);
+    if (!fs.existsSync(path.join(dir, "trailer", "trailer.json"))) {
+      H3("init");
+      console.error("STOP: write trailer/trailer.json (clips, edit, youtube with 6 covers) — CLAUDE.md → H3 — then run again.");
+      process.exit(3);
+    }
+    for (const s of ["keys", "clips"]) {
+      const code = H3(s, [], { allowFail: true });
+      if (code) { console.error(`STOP: ${s} failed for some ids (Muse refusal?) — soften those prompts or set key_source, then run again.`); process.exit(code); }
+    }
+    H3("sheet");
+    if (H3("qa", [], { allowFail: true })) {
+      console.error(`STOP: look at every clip strip in trailer/_review/, fix shot from/dur, then: node pipeline/h3/trailer.mjs qa ${epArg} --pass <ids>`);
+      process.exit(5);
+    }
+    H3("build");
+    sh("npx", ["hyperframes", "check"], { cwd: path.join(dir, "trailer", "video") });
+    H3("render", args.workers ? ["--workers", String(args.workers)] : []);
+    H3("cover");
+    H3("notes");
+    break;
+  }
+  case "produce":
+    dropHfHistory();
+    if (METHOD === "H2") {
+      sh("node", [P("h2/stills.mjs"), dir]);
+      sh("node", [P("build.mjs"), dir]);
+      sh("node", [P("premix.mjs"), dir]);
+      sh("python", [P("duck_fx.py"), dir, "--per-line", "--gap", "14.5", "--max", "12"]);
+      sh("node", [P("clean-twin.mjs"), dir]); // text-free twin for Shorts, from the premixed project
+      sh("npx", ["hyperframes", "check", "--timeout", "120000", "--samples", "4"], { cwd: path.join(dir, "video") }); // 9 samples of a 27-min H2 episode overrun check's own deadline (H2-E005, 2026-10-21)
+      sh("node", [P("render.mjs"), dir, ...extra, ...(args.gpu ? [] : ["--gpu"]), ...(args.workers ? [] : ["--workers", "4"])]);
+      break;
+    }
+    sh("node", [P("images.mjs"), dir]);
+    sh("node", [P("review.mjs"), dir]);
+    sh("node", [P("build.mjs"), dir]);
+    sh("npx", ["hyperframes", "check"], { cwd: path.join(dir, "video") });
+    sh("node", [P("render.mjs"), dir, ...extra]);
+    break;
+  default:
+    console.error(`unknown stage ${stage}`);
+    process.exit(1);
+}
+log(`done: ${stage}`);

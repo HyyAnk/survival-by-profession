@@ -1,0 +1,49 @@
+# Secrets & credentials (NEVER track)
+ref & docs/
+.secrets/
+**/.secrets/
+.env
+.env.*
+*.key
+*.pem
+*secret*
+*credential*
+
+# Heavy production media, renders, separate nested repos, and portable apps
+episodes/
+Muse2API_VI_Portable_1.6.8/
+remote-render/
+remote file/
+site/
+
+# Heavy channel binary assets (keep JSON manifests & engine code)
+channel/audio/**/*.mp3
+channel/audio/**/*.wav
+channel/audio/**/*.flac
+channel/audio/**/*.ogg
+channel/audio/**/*.m4a
+channel/audio/**/*.aiff
+channel/branding/
+channel/style/
+channel/voice/
+channel/voice_samples/
+
+# Dependencies, caches, build artifacts & OS junk
+**/node_modules/
+**/.hyperframes/
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/*.bak
+**/*.bak_*
+pipeline/h2/.hair_catalog/
+pipeline/h2/.pose_sheet/
+pipeline/_grid.jpg
+channel/audio/loudness_cache.json
+channel/audio/bgm/_analysis.json
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp

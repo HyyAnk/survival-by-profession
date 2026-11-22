@@ -1,0 +1,1106 @@
+{
+ "episode": "H2-E019",
+ "method": "H2",
+ "motion": 23,
+ "note": "fight-matrix stage cast (copied from the H2-E019 demo stage, motion 23)",
+ "characters": {
+  "you": {
+   "name": "You",
+   "role": "protagonist",
+   "who": "ceo, 31 — V032 · Shopping mall: Merrick Grand on Merrick Square in the fictional city of Ashcombe, the biggest mall in the country, opening on Day 0; five levels round the Grand Court, a three-level atrium under a glass roof with stopped escalators (lower ground: the market, the food hall, the loading dock and a ramp down to the basement; Level 1: the glass doors onto the square; Level 2: the outdoor store, the golf shop and the glass bridge to the multi-storey car park; Level 3: the gallery, the café and the washrooms; Level 4: the management suite with the control room, his office and the plan room); a basement service corridor runs under Station Road to the old Merrick Parade across the road, his father's first mall, closed and rigged for demolition; Act 1 he lives on Level 4",
+   "script_look": "swept-back sandy-blond hair, a midnight-blue suit, a gold silk tie (loosened from Day 1)",
+   "kind": "human",
+   "height": 1,
+   "halo": "#f3efe4",
+   "hair": {
+    "style": "slick_back",
+    "color": "#c9a76a"
+   },
+   "headwear": [],
+   "face": [],
+   "body": [
+    {
+     "type": "jacket",
+     "color": "#1f2a4a",
+     "length": "jacket"
+    },
+    {
+     "type": "necktie",
+     "color": "#d4a93a",
+     "loose": true
+    }
+   ],
+   "props": [
+    {
+     "type": "golf_club"
+    },
+    {
+     "type": "halligan",
+     "look": "ribbon_scissors"
+    },
+    "tablet",
+    "binoculars",
+    "solar_panel",
+    "phone",
+    "key",
+    "torch",
+    "box_tins",
+    "bottle_water",
+    "shopping_bag",
+    "ladder",
+    "chalk",
+    "oil_bottle"
+   ],
+   "variants": {
+    "opening": {
+     "body": [
+      {
+       "type": "jacket",
+       "color": "#1f2a4a",
+       "length": "jacket"
+      },
+      {
+       "type": "necktie",
+       "color": "#d4a93a",
+       "loose": false
+      }
+     ],
+     "parts": [
+      1
+     ],
+     "note": "Day 0 only (the stage, the gate, the dock, the office at night): the gold tie still knotted tight; the gold ribbon scissors = prop { type: \"halligan\", look: \"ribbon_scissors\" }"
+    },
+    "watch": {
+     "body": [
+      {
+       "type": "jacket",
+       "color": "#1f2a4a",
+       "length": "jacket"
+      },
+      {
+       "type": "necktie",
+       "color": "#d4a93a",
+       "loose": true
+      },
+      {
+       "type": "wristwatch",
+       "hand": 0,
+       "color": "#d4a93a",
+       "screen": "#f3ead2"
+      }
+     ],
+     "parts": [
+      6
+     ],
+     "note": "Day 33 on the towpath: the slim gold watch flashes on his left wrist (then the cuff is pulled over it = back to the base look)"
+    },
+    "bag": {
+     "body": [
+      {
+       "type": "jacket",
+       "color": "#1f2a4a",
+       "length": "jacket"
+      },
+      {
+       "type": "necktie",
+       "color": "#d4a93a",
+       "loose": true
+      },
+      {
+       "type": "shoulder_bag",
+       "color": "#3b2e24"
+      }
+     ],
+     "parts": [
+      6,
+      7
+     ],
+     "note": "Days 31–37: the bag with the laptop, the drawings and the gold scissors, dumped behind a truck on Day 37"
+    }
+   },
+   "combat": {
+    "level": "ORDINARY",
+    "edge": "makes fast calls and knows his own building: every door, drawing and stockroom of the Grand; he wins by the place (a pillar, the racks, a stair) or with Hana and Bryn beside him",
+    "weak": "has never fought; long two-handed golf swings that miss or glance off, about half his kills need a second blow, never more than two at a time, shaking hands after every fight",
+    "main_weapon": "a golf club (a long iron from the golf shop), two hands, from Day 9; the giant gold ribbon scissors on Day 0"
+   },
+   "aliases": [
+    "You",
+    "you",
+    "You (CEO, POV, on the stage, gold ribbon scissors)",
+    "You (gold ribbon scissors)",
+    "You (golf club)"
+   ],
+   "design_note": "CEO, 31 (ORDINARY): swept-back SANDY-BLOND hair (slick_back) + a MIDNIGHT-BLUE suit (jacket) + a GOLD tie (necktie, loose from Day 1; you@opening = tight, Day 0). NO beard ever. Weapons: Day 0 the giant gold ribbon scissors = prop { type: \"halligan\", look: \"ribbon_scissors\" } (bar family 34, motion-14 long-bar blows, open: 0..1 for the ribbon cut); from Day 9 the golf iron = prop { type: \"golf_club\" } (bat family 46, two-hand bat blows; at motion 14 drawn on the bat-v2 frame). The tablet in its folio = tablet + tablet_ui; the solar charger = solar_panel."
+  },
+  "hana": {
+   "name": "Hana",
+   "role": "loved_one",
+   "who": "first meeting, noodle cook, third generation of Kwan's Noodles in the old Merrick Parade; its last tenant, evicted by his closure; has protested outside the Grand's hoarding every morning for six weeks and sent him letters he never read — knows the city's roads from ten years of noodle deliveries and remembers every regular who ever ate at her counter; on Day 0 she taps the hoarding gate code she watched the builders use and pulls him through (M3, no blow); shuts the fire doors (Day 3); feeds the boy against his wish (Day 9, objects); sorts the clean cisterns (Day 19); confronts him about the forty unread letters, and gets them back opened (Day 17); objects to the trade (Day 23) and to pulling down his father's building (Day 29); oils the underpass gate (Day 30); takes the route (Day 37); names the yew (Day 45); goes in for the man in the cold room and is trapped (Day 47, rescued); objects to the alarm (Day 55); never bitten",
+   "script_look": "black hair in a high bun stuck through with two chopsticks, a sage-green cook's apron, a long-handled brass noodle strainer",
+   "kind": "human",
+   "height": 0.95,
+   "hair": {
+    "style": "stick_bun",
+    "color": "#161616"
+   },
+   "headwear": [
+    {
+     "type": "chopsticks",
+     "color": "#b03a2e"
+    }
+   ],
+   "face": [],
+   "body": [
+    {
+     "type": "apron",
+     "color": "#9cae8a"
+    }
+   ],
+   "props": [
+    {
+     "type": "halligan",
+     "look": "strainer"
+    },
+    {
+     "type": "placard",
+     "text": "YOU NEVER\nREAD MY\nLETTERS"
+    },
+    {
+     "type": "placard",
+     "rolled": true
+    },
+    {
+     "type": "noodle_bowl",
+     "full": true
+    },
+    "pot",
+    "box_tins",
+    "shopping_bag",
+    "oil_bottle",
+    "torch",
+    "bottle_water"
+   ],
+   "variants": {},
+   "combat": {
+    "level": "ORDINARY"
+   },
+   "aliases": [
+    "Hana",
+    "Hana (noodle cook, protester, pinned against the stage, cardboard sign)",
+    "Hana (noodle strainer)",
+    "Hana (in the cage)",
+    "Hana (bags)",
+    "Hana (the bag of tins and water)"
+   ],
+   "design_note": "noodle cook, 30 (ORDINARY): BLACK hair in a high bun (stick_bun, her story hair — every part) with two RED-LACQUER chopsticks through it (headwear chopsticks) + a SAGE-GREEN cook's apron. The strainer = prop { type: \"halligan\", look: \"strainer\" } (bar family 34: jab the basket into a face = bar_jab; hook an ankle = swing_low / bar_low with pt \"knee\", down \"legs\"). Her sign = prop { type: \"placard\", text: \"YOU NEVER\\nREAD MY\\nLETTERS\" } (Day 0), rolled: true (Day 0 night). Never bitten."
+  },
+  "bryn": {
+   "name": "Bryn",
+   "role": "supporting",
+   "who": "the Grand's security chief, 54; hit the lockdown on Day 0 and locked him out with fifty thousand people; runs the control room; tears her shin on an escalator step (Day 11, a cut, not a bite; fevered until the antibiotics, Day 23; in her fever she keeps seeing a boy's hands on the glass at the Day 0 lockdown, Day 17); starts the bulldozer (Day 30); stays with the crew's last four on the supermarket roof (Day 49)",
+   "script_look": "iron-grey braid, a black security blazer, a black radio on a coiled cord",
+   "kind": "human",
+   "height": 1.02,
+   "hair": {
+    "style": "dutch_plait",
+    "color": "#8e8e88"
+   },
+   "headwear": [],
+   "face": [],
+   "body": [
+    {
+     "type": "jacket",
+     "color": "#1b1c1f",
+     "length": "jacket"
+    },
+    {
+     "type": "chest_radio"
+    }
+   ],
+   "props": [
+    {
+     "type": "baton",
+     "tele": true
+    },
+    "key_ring",
+    "walkie",
+    "torch",
+    "padlock"
+   ],
+   "combat": {
+    "level": "SKILLED"
+   },
+   "variants": {
+    "shin": {
+     "body": [
+      {
+       "type": "jacket",
+       "color": "#1b1c1f",
+       "length": "jacket"
+      },
+      {
+       "type": "chest_radio"
+      },
+      {
+       "type": "bandage_leg",
+       "leg": 0,
+       "color": "#f2efe6"
+      }
+     ],
+     "parts": [
+      2,
+      3,
+      4,
+      5
+     ],
+     "note": "from Day 11 (the escalator step tore her left shin): a white bandage round the shin; she limps (walk mood) until the antibiotics, Day 23"
+    },
+    "fever": {
+     "body": [
+      {
+       "type": "jacket",
+       "color": "#1b1c1f",
+       "length": "jacket"
+      },
+      {
+       "type": "bandage_leg",
+       "leg": 0,
+       "color": "#f2efe6"
+      }
+     ],
+     "parts": [
+      3,
+      4
+     ],
+     "note": "Days 17–23 fevered on a cot in the plan room (radio off her chest, on the desk; expr tired / sleeping; a blanket prop over her)"
+    }
+   },
+   "aliases": [
+    "Bryn",
+    "Bryn (security chief, at the screens)",
+    "Bryn (shin bandaged)",
+    "Bryn (fevered)",
+    "Bryn (fevered, on a cot)",
+    "Bryn (recovering)",
+    "Bryn (baton)",
+    "Bryn (baton, holding the corridor)",
+    "Bryn (holding the doors)",
+    "Bryn (boot jammed in an escalator step)",
+    "Bryn (in the bulldozer cab)",
+    "Bryn (leaving for the yard)",
+    "Bryn (up the outside ladder)"
+   ],
+   "design_note": "security chief, 54 (SKILLED): IRON-GREY plait over the crown down the back (dutch_plait) + a BLACK security blazer + a black radio clipped on the chest (chest_radio; the coiled cord is too small to draw). Baton = prop { type: \"baton\", tele: true } (black telescopic, bar family 24). bryn@shin = bandaged left shin (Days 11–30), bryn@fever = on the cot."
+  },
+  "orrin": {
+   "name": "Orrin",
+   "role": "supporting",
+   "who": "the mystery: night guard of the Parade for thirty years, 67, let go by the closure email in the summer and never left; ate at Hana's counter every night at nine; lights the father's office every night at nine; locks the underpass gate (Day 21) and opens it (Day 30); rings the closing bell (Day 30); chalks the Merrick M east and lights Fields at nine (Day 41-43); seen only as a shadow (Day 13) until Day 60",
+   "script_look": "white crew cut, a burgundy guard's blazer, a long silver torch",
+   "kind": "human",
+   "height": 0.98,
+   "hair": {
+    "style": "buzz",
+    "color": "#efeee8"
+   },
+   "headwear": [],
+   "face": [],
+   "body": [
+    {
+     "type": "jacket",
+     "color": "#7a2632",
+     "length": "jacket"
+    }
+   ],
+   "props": [
+    {
+     "type": "torch",
+     "look": "long"
+    },
+    "hand_bell",
+    "chalk",
+    "padlock",
+    "key_ring",
+    "lantern",
+    {
+     "type": "placard",
+     "text": "OPEN\n9 TO 9"
+    }
+   ],
+   "combat": {
+    "level": "ORDINARY"
+   },
+   "aliases": [
+    "Orrin",
+    "Orrin (old night guard of the Parade, at the desk)",
+    "a stooped shadow"
+   ],
+   "design_note": "the Parade's night guard, 67 (ORDINARY; slightly stooped: a small forward lean in his poses): WHITE crew cut (buzz) + a BURGUNDY guard's blazer + a long SILVER torch (prop { type: \"torch\", look: \"long\" }). Brass hand bell = hand_bell; the window sign = placard text \"OPEN\\n9 TO 9\" (free prop in the lit window). Day 13 = only a shadow at the window."
+  },
+  "man_in_the_camel_coat": {
+   "name": "Man in the camel coat",
+   "role": "extra",
+   "who": "the man in the camel coat (a car dealer; leads the car park crew; bitten at the foot of the escalator, Day 30)",
+   "script_look": "shaved head, a long camel overcoat, a ring of car keys on one finger",
+   "kind": "human",
+   "height": 1.04,
+   "hair": {
+    "style": "bald",
+    "color": "#141414"
+   },
+   "headwear": [],
+   "face": [],
+   "body": [
+    {
+     "type": "jacket",
+     "color": "#c19a6b",
+     "length": "coat"
+    }
+   ],
+   "combat": {
+    "level": "ORDINARY"
+   },
+   "props": [
+    "key_ring",
+    "binoculars",
+    "box_tins",
+    "shopping_bag"
+   ],
+   "variants": {
+    "bitten": {
+     "body": [
+      {
+       "type": "jacket",
+       "color": "#c19a6b",
+       "length": "coat",
+       "torn": {
+        "hand": 0,
+        "at": 0.6
+       }
+      },
+      {
+       "type": "bandage_arm",
+       "hand": 0
+      }
+     ],
+     "parts": [
+      5
+     ],
+     "note": "Day 30 after the bite at the foot of the escalator: a torn left sleeve, a rag round the forearm (no blood)"
+    }
+   },
+   "aliases": [
+    "the man in the camel coat",
+    "the man in the camel coat (a car dealer, among them)",
+    "the man in the camel coat (at the bridge door)",
+    "the camel-coat man",
+    "camel-coat man"
+   ],
+   "design_note": "car dealer (ORDINARY), leads the car park crew: SHAVED head + a long CAMEL overcoat + a ring of car keys on one finger (prop key_ring). Bitten Day 30 (@bitten); turned = man_in_the_camel_coat_dead."
+  },
+  "boy": {
+   "name": "Boy",
+   "role": "extra",
+   "who": "the boy (his nephew, about twelve; never hurt)",
+   "script_look": "small, a mop of black curls, an oversized orange football shirt",
+   "kind": "human",
+   "height": 0.7,
+   "hair": {
+    "style": "curly",
+    "color": "#161616"
+   },
+   "headwear": [],
+   "face": [],
+   "body": [
+    {
+     "type": "jersey",
+     "color": "#f07d1a",
+     "sleeve": "short"
+    }
+   ],
+   "aliases": [
+    "the boy",
+    "the boy (at his heels)",
+    "the boy (behind him)",
+    "the boy (at the bridge door)",
+    "the boy (with them)",
+    "the boy (on the escalator)",
+    "the boy (on the roof, at the hatch)",
+    "a boy"
+   ],
+   "design_note": "his nephew, about twelve (small, height 0.7): a mop of BLACK curls + an oversized ORANGE football shirt (jersey, no number). A child: never hurt, never touched by the dead, never in a kill frame."
+  },
+  "crew": {
+   "name": "Crew",
+   "role": "extra",
+   "who": "the crew (seven on Day 30; the last three on the supermarket roof from Day 47: two women and an old man)",
+   "script_look": "mixed coats, a woman in a purple puffer jacket, an old man with a walking stick",
+   "kind": "human",
+   "height": 1,
+   "hair": {
+    "style": "messy_short",
+    "color": "#3b2a20"
+   },
+   "headwear": [],
+   "face": [],
+   "body": [
+    {
+     "type": "jacket",
+     "color": "#3c4a5e",
+     "length": "coat"
+    }
+   ],
+   "props": [
+    "box_tins",
+    "shopping_bag",
+    "key_ring",
+    "crowbar"
+   ],
+   "variants": {
+    "b": {
+     "hair": {
+      "style": "crop",
+      "color": "#1b1b1b"
+     },
+     "headwear": [
+      {
+       "type": "cap",
+       "color": "#2b2b2b"
+      }
+     ],
+     "body": [
+      {
+       "type": "jacket",
+       "color": "#8a3b2a",
+       "length": "jacket"
+      }
+     ],
+     "note": "crew man 2: black cap + rust jacket"
+    },
+    "c": {
+     "height": 1.05,
+     "hair": {
+      "style": "buzz",
+      "color": "#d8c9a0"
+     },
+     "body": [
+      {
+       "type": "padded_jacket",
+       "color": "#2e5a3a"
+      }
+     ],
+     "note": "crew man 3: bleached buzz + green puffer"
+    }
+   },
+   "aliases": [
+    "the man in the camel coat's crew",
+    "the man in the camel coat's crew (seven, in the market)",
+    "the crew",
+    "the car park crew"
+   ],
+   "design_note": "the car park crew (seven on Day 30 = the camel-coat man + crew / crew@b / crew@c + the three below): mixed plain coats, one solid colour each."
+  },
+  "opening_day_crowd": {
+   "name": "Opening-day crowd",
+   "role": "extra",
+   "who": "the opening-day crowd (about fifty thousand on Merrick Square)",
+   "script_look": "families and shoppers with gold balloons and paper party hats",
+   "kind": "human",
+   "height": 1,
+   "hair": {
+    "style": "messy_short",
+    "color": "#2b2b2b"
+   },
+   "headwear": [
+    {
+     "type": "party_hat",
+     "color": "#d8b04a"
+    }
+   ],
+   "face": [],
+   "body": [
+    {
+     "type": "jacket",
+     "color": "#3b6fb0",
+     "length": "jacket"
+    }
+   ],
+   "aliases": [
+    "about fifty thousand people",
+    "about fifty thousand people (on Merrick Square)",
+    "the opening-day crowd",
+    "the crowd"
+   ],
+   "design_note": "living crowds = generic_humans mix (seeded): families and shoppers, about one in two in a PAPER PARTY HAT (gold / red / blue / silver cone, plain), plain jackets / coats. Gold balloons = set-piece objects (pass B). Never a named character's look."
+  },
+  "guests_and_shop_staff": {
+   "name": "Guests and shop staff",
+   "role": "extra",
+   "who": "the guests and shop staff (about three hundred inside; thirty survivors in the gallery on Day 1)",
+   "script_look": "party clothes, shop uniforms, lanyards",
+   "kind": "human",
+   "height": 1,
+   "hair": {
+    "style": "ponytail",
+    "color": "#3b2a20"
+   },
+   "headwear": [],
+   "face": [],
+   "body": [
+    {
+     "type": "polo",
+     "color": "#1f6f6a"
+    },
+    {
+     "type": "lanyard_keys",
+     "color": "#1d1d1f"
+    }
+   ],
+   "variants": {
+    "guest": {
+     "hair": {
+      "style": "slick_back",
+      "color": "#2b2b2b"
+     },
+     "body": [
+      {
+       "type": "jacket",
+       "color": "#34373d",
+       "length": "jacket"
+      },
+      {
+       "type": "necktie",
+       "color": "#7a2632"
+      }
+     ],
+     "note": "a guest in a suit"
+    }
+   },
+   "aliases": [
+    "about three hundred guests and staff",
+    "about three hundred guests and staff (inside the mall)",
+    "about thirty survivors",
+    "about thirty survivors (guests and shop staff)",
+    "guests and shop staff"
+   ],
+   "design_note": "living guests (suits / party dresses = generic_humans) and shop staff (TEAL shop polo + a lanyard). Their dead = W01 mix \"merrick\"."
+  },
+  "two_dead_delivery_driver": {
+   "name": "Two dead delivery drivers",
+   "role": "extra",
+   "who": "two dead delivery drivers (Day 0, loading dock)",
+   "script_look": "brown overalls, grey faces",
+   "kind": "zombie",
+   "height": 1,
+   "hair": {
+    "style": "crop",
+    "color": "#3b2a20"
+   },
+   "headwear": [],
+   "face": [],
+   "body": [
+    {
+     "type": "overalls",
+     "color": "#6e4b2e"
+    }
+   ],
+   "line": 2.8,
+   "variants": {
+    "b": {
+     "hair": {
+      "style": "messy_short",
+      "color": "#2b2b2b"
+     },
+     "headwear": [
+      {
+       "type": "cap",
+       "color": "#5a3c22"
+      }
+     ],
+     "note": "the second driver: a brown cap"
+    }
+   },
+   "aliases": [
+    "two dead (delivery drivers)",
+    "two dead delivery drivers",
+    "the drivers"
+   ],
+   "design_note": "Day 0 loading dock: two dead delivery drivers in plain BROWN overalls (the second with a brown cap) — W01 variants zmg_driver / zmg_driver_cap (mix \"merrick_dock\")."
+  },
+  "dead": {
+   "name": "Dead",
+   "role": "extra",
+   "who": "the dead",
+   "script_look": "opening-day shoppers in party hats, shop staff, guests in suits and dresses, grey faces; dozens, then hundreds, then thousands",
+   "kind": "zombie",
+   "height": 1,
+   "hair": {
+    "style": "messy_short",
+    "color": "#3b2a20"
+   },
+   "headwear": [
+    {
+     "type": "party_hat",
+     "color": "#c8322b"
+    }
+   ],
+   "face": [],
+   "body": [
+    {
+     "type": "jacket",
+     "color": "#3b6fb0",
+     "length": "jacket"
+    }
+   ],
+   "line": 2.8,
+   "aliases": [
+    "the dead",
+    "dead",
+    "dozens of dead",
+    "dozens of dead (at the back of the crowd)",
+    "dozens of dead (inside the mall)",
+    "dozens of dead (on the escalators below)",
+    "dozens of dead (in the smoke)",
+    "dozens of dead (in the aisles)",
+    "a dozen dead (on Level 2, on the screens)",
+    "one dead (between the cars)",
+    "three dead (among the tents)",
+    "four dead (in the corridor)",
+    "four dead (in the stockroom)",
+    "four dead (coming up the roof stair)",
+    "five dead (between the pillars)",
+    "five dead (in the food court)",
+    "five dead (at the cage door)",
+    "six dead (climbing behind him)",
+    "two dead (climbing behind her)",
+    "about a hundred dead (on the square)",
+    "about two hundred dead (in the market below)",
+    "about two hundred dead (on the slip road)",
+    "about five hundred dead (in the Parade hall)",
+    "hundreds of dead (pouring in through the dock)",
+    "hundreds of dead (pouring in behind you)",
+    "hundreds of dead (on the lower ground)",
+    "thousands of dead (in the dark city)",
+    "thousands of dead (on Station Road and the rubble)",
+    "thousands of dead (around Merrick Fields)",
+    "about three thousand dead (around Merrick Fields)",
+    "the dead (in the aisles below)"
+   ],
+   "design_note": "W01 grey-green heads. Crowds by place (W01 mixes): the Grand / the Parade (Days 0–30) = \"merrick\" (opening-day shoppers in a plain PAPER PARTY HAT + one coat colour, guests in suits / party dresses, shop staff in teal / black polos with lanyards, food-hall cooks in aprons, plain dead); the dock Day 0 = \"merrick_dock\" (the brown-overall drivers); Ashcombe streets / ring road = \"city\"; the retail park + supermarket = \"supermarket\"; Merrick Fields = \"mall\" + \"merrick\". Never more than 3 look items per figure."
+  },
+  "three_armed_men": {
+   "name": "Three armed men",
+   "role": "extra",
+   "who": "three armed men (Day 33, canal bridge)",
+   "script_look": "fishing waders, rifles; the leader with cracked lips and empty bottles on a strap",
+   "kind": "human",
+   "height": 1,
+   "hair": {
+    "style": "messy_short",
+    "color": "#3b2a20"
+   },
+   "headwear": [
+    {
+     "type": "beanie",
+     "color": "#3a3d33"
+    }
+   ],
+   "face": [],
+   "body": [
+    {
+     "type": "overalls",
+     "color": "#4d5a3c"
+    }
+   ],
+   "props": [
+    "rifle"
+   ],
+   "variants": {
+    "leader": {
+     "headwear": [],
+     "hair": {
+      "style": "crop",
+      "color": "#5a4a3a"
+     },
+     "body": [
+      {
+       "type": "overalls",
+       "color": "#4d5a3c"
+      },
+      {
+       "type": "bottle_strap"
+      }
+     ],
+     "note": "the leader: bare-headed, cracked lips (expr tired), empty plastic bottles on a strap across his chest"
+    },
+    "b": {
+     "headwear": [
+      {
+       "type": "cap",
+       "color": "#4d5a3c"
+      }
+     ],
+     "hair": {
+      "style": "crop",
+      "color": "#1b1b1b"
+     },
+     "note": "the third man: an olive cap"
+    }
+   },
+   "aliases": [
+    "three armed men",
+    "three armed men (on the canal bridge)"
+   ],
+   "design_note": "three thirsty armed men on the canal bridge (Day 33): OLIVE fishing waders (overalls) + a rifle each; one in a dark beanie, one (@b) in an olive cap; the leader (@leader) with empty bottles on a strap (bottle_strap)."
+  },
+  "man_in_the_cold_room": {
+   "name": "Man in the cold room",
+   "role": "extra",
+   "who": "the man in the cold room (Day 47; lost)",
+   "script_look": "thin man, a green supermarket fleece, a woollen hat",
+   "kind": "human",
+   "height": 1.02,
+   "hair": {
+    "style": "messy_short",
+    "color": "#3b2a20"
+   },
+   "headwear": [
+    {
+     "type": "beanie",
+     "color": "#7a3b3b"
+    }
+   ],
+   "face": [],
+   "body": [
+    {
+     "type": "jacket",
+     "color": "#3f7a4a",
+     "length": "jacket"
+    }
+   ],
+   "aliases": [
+    "the man in the cold room",
+    "the man in the cold room (trapped)",
+    "the man in the cold room (in the cage)"
+   ],
+   "design_note": "thin supermarket worker (Day 47, lost): a GREEN supermarket fleece (jacket) + a dark-red woollen hat (beanie). Turned = man_in_the_cold_room_dead."
+  },
+  "your_father": {
+   "name": "Your father",
+   "role": "extra",
+   "who": "your father (flashback only)",
+   "script_look": "tall man with a grey side parting, a brown tweed jacket, reading glasses on a cord",
+   "kind": "human",
+   "height": 1.07,
+   "hair": {
+    "style": "slick_back",
+    "color": "#9a9a94"
+   },
+   "headwear": [],
+   "face": [],
+   "body": [
+    {
+     "type": "jacket",
+     "color": "#7a5a3a",
+     "length": "jacket"
+    },
+    {
+     "type": "glasses_cord"
+    }
+   ],
+   "aliases": [
+    "your father",
+    "your father (flashback)"
+   ],
+   "design_note": "flashback only (Day 15 [JOB:FLASHBACK], his desk in the Parade): tall, GREY hair combed back from a side parting (slick_back) + a BROWN tweed jacket + reading glasses on a cord. Look \"memory\" in shots."
+  },
+  "you_at_sixteen": {
+   "name": "You at sixteen",
+   "role": "extra",
+   "who": "you at sixteen (flashback only)",
+   "script_look": "skinny teenager with the same sandy-blond hair, a school blazer",
+   "kind": "human",
+   "height": 0.9,
+   "hair": {
+    "style": "slick_back",
+    "color": "#d2b276"
+   },
+   "headwear": [],
+   "face": [],
+   "body": [
+    {
+     "type": "jacket",
+     "color": "#1f4a36",
+     "length": "jacket"
+    }
+   ],
+   "aliases": [
+    "you at sixteen",
+    "you at sixteen (flashback)"
+   ],
+   "design_note": "flashback only: a skinny teenager (0.9) with the same SANDY-BLOND swept-back hair + a bottle-green school blazer (no crest). Beside your_father."
+  },
+  "man_in_the_camel_coat_dead": {
+   "name": "Man in the camel coat (turned)",
+   "role": "extra",
+   "who": "the man in the camel coat (a car dealer; leads the car park crew; bitten at the foot of the escalator, Day 30)",
+   "script_look": "shaved head, a long camel overcoat, a ring of car keys on one finger",
+   "kind": "zombie",
+   "height": 1.04,
+   "hair": {
+    "style": "bald",
+    "color": "#141414"
+   },
+   "headwear": [],
+   "face": [],
+   "body": [
+    {
+     "type": "jacket",
+     "color": "#c19a6b",
+     "length": "coat"
+    }
+   ],
+   "props": [],
+   "variants": {},
+   "aliases": [
+    "the man in the camel coat (turned)"
+   ],
+   "design_note": "the same look turned: W01 grey-green head (only if a shot shows him turned).",
+   "line": 2.8
+  },
+  "crew_woman_puffer": {
+   "name": "Crew woman (purple puffer)",
+   "role": "extra",
+   "kind": "human",
+   "height": 0.96,
+   "hair": {
+    "style": "curly_topknot",
+    "color": "#2b1d16"
+   },
+   "headwear": [],
+   "face": [],
+   "body": [
+    {
+     "type": "padded_jacket",
+     "color": "#6b3fa0"
+    }
+   ],
+   "props": [
+    "box_tins",
+    "bottle_water"
+   ],
+   "aliases": [
+    "the crew's last three",
+    "the crew's last three (two women and an old man)",
+    "a woman in a purple puffer jacket"
+   ],
+   "design_note": "one of the crew's last three (the supermarket roof, Day 47+): dark curly top knot + a PURPLE puffer jacket. 'the crew's last three' = this woman + crew_woman_parka + crew_old_man."
+  },
+  "crew_woman_parka": {
+   "name": "Crew woman (green parka)",
+   "role": "extra",
+   "kind": "human",
+   "height": 0.94,
+   "hair": {
+    "style": "fringe_bob",
+    "color": "#6b4a2f"
+   },
+   "headwear": [],
+   "face": [],
+   "body": [
+    {
+     "type": "jacket",
+     "color": "#5b6b3a",
+     "length": "coat"
+    }
+   ],
+   "props": [
+    "bucket",
+    "bottle_water"
+   ],
+   "aliases": [
+    "the second woman"
+   ],
+   "design_note": "the crew's second woman (last three): brown fringe bob + an OLIVE parka (coat)."
+  },
+  "crew_old_man": {
+   "name": "Crew old man (walking stick)",
+   "role": "extra",
+   "kind": "human",
+   "height": 0.97,
+   "hair": {
+    "style": "comb_over",
+    "color": "#cfcfc9"
+   },
+   "headwear": [],
+   "face": [
+    {
+     "type": "glasses",
+     "color": "#1b1b1b"
+    }
+   ],
+   "body": [
+    {
+     "type": "jacket",
+     "color": "#7d8288",
+     "length": "coat"
+    }
+   ],
+   "props": [
+    "walking_stick"
+   ],
+   "aliases": [
+    "an old man with a walking stick",
+    "the old man"
+   ],
+   "design_note": "the crew's old man (last three): thin white comb-over + glasses + a long GREY coat; walking_stick in hand (upright, foot on the floor)."
+  },
+  "man_in_the_cold_room_dead": {
+   "name": "Man in the cold room (turned)",
+   "role": "extra",
+   "who": "the man in the cold room (Day 47; lost)",
+   "script_look": "thin man, a green supermarket fleece, a woollen hat",
+   "kind": "zombie",
+   "height": 1.02,
+   "hair": {
+    "style": "messy_short",
+    "color": "#3b2a20"
+   },
+   "headwear": [
+    {
+     "type": "beanie",
+     "color": "#7a3b3b"
+    }
+   ],
+   "face": [],
+   "body": [
+    {
+     "type": "jacket",
+     "color": "#3f7a4a",
+     "length": "jacket"
+    }
+   ],
+   "aliases": [
+    "the man in the cold room (turned)"
+   ],
+   "design_note": "the same look turned (only if a shot shows him turned).",
+   "line": 2.8
+  },
+  "pigeon": {
+   "name": "Pigeon (demo only)",
+   "role": "extra",
+   "kind": "animal",
+   "species": "pigeon"
+  }
+ },
+ "generic_humans": {
+  "note": "Merrick Grand opening day: seeded mix of families and shoppers, about half in plain paper party hats (gold / red / blue / silver), plain coats, a few party dresses / suits; never a named character's look",
+  "hair": [
+   [
+    "messy_short",
+    "#2b2b2b"
+   ],
+   [
+    "messy_short",
+    "#6b4a2f"
+   ],
+   [
+    "bob",
+    "#2b2b2b"
+   ],
+   [
+    "bob",
+    "#b08a4a"
+   ],
+   [
+    "ponytail",
+    "#3b2a20"
+   ],
+   [
+    "ponytail",
+    "#c99a52"
+   ],
+   [
+    "curly",
+    "#2b2b2b"
+   ],
+   [
+    "curly",
+    "#a0703c"
+   ],
+   [
+    "bald",
+    ""
+   ]
+  ],
+  "headwear": [
+   [
+    "",
+    ""
+   ],
+   [
+    "",
+    ""
+   ],
+   [
+    "party_hat",
+    "#d8b04a"
+   ],
+   [
+    "",
+    ""
+   ],
+   [
+    "party_hat",
+    "#c8322b"
+   ],
+   [
+    "",
+    ""
+   ],
+   [
+    "party_hat",
+    "#3f6fc0"
+   ],
+   [
+    "party_hat",
+    "#c9ced3"
+   ]
+  ],
+  "body": [
+   [
+    "",
+    ""
+   ],
+   [
+    "jacket",
+    "#3b6fb0"
+   ],
+   [
+    "jacket",
+    "#a8332e"
+   ],
+   [
+    "",
+    ""
+   ],
+   [
+    "jacket",
+    "#2e5a3a"
+   ],
+   [
+    "jacket",
+    "#c19a6b"
+   ],
+   [
+    "dress",
+    "#2f8f8a"
+   ],
+   [
+    "jacket",
+    "#34373d"
+   ]
+  ]
+ }
+}

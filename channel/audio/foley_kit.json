@@ -1,0 +1,360 @@
+{
+  "groups": {
+    "step-concrete-walk": [
+      "fol-step-concrete-walk-1",
+      "fol-step-concrete-walk-2",
+      "fol-step-concrete-walk-3",
+      "fol-step-concrete-walk-4",
+      "fol-step-concrete-walk-5",
+      "fol-step-concrete-walk-6",
+      "fol-step-concrete-walk-7",
+      "fol-step-concrete-walk-8",
+      "fol-step-concrete-walk-9",
+      "fol-step-concrete-walk-10",
+      "fol-step-concrete-walk-11",
+      "fol-step-concrete-walk-12",
+      "fol-step-concrete-walk-13",
+      "fol-step-concrete-walk-14",
+      "fol-step-concrete-walk-15"
+    ],
+    "step-concrete-run": [
+      "fol-step-concrete-run-1",
+      "fol-step-concrete-run-2",
+      "fol-step-concrete-run-3",
+      "fol-step-concrete-run-4",
+      "fol-step-concrete-run-5",
+      "fol-step-concrete-run-6",
+      "fol-step-concrete-run-7",
+      "fol-step-concrete-run-8"
+    ],
+    "step-road-walk": [
+      "fol-step-road-walk-1",
+      "fol-step-road-walk-2",
+      "fol-step-road-walk-3",
+      "fol-step-road-walk-4",
+      "fol-step-road-walk-5"
+    ],
+    "step-road-run": [
+      "fol-step-road-run-1",
+      "fol-step-road-run-2",
+      "fol-step-road-run-3",
+      "fol-step-road-run-4",
+      "fol-step-road-run-5",
+      "fol-step-road-run-6",
+      "fol-step-road-run-7",
+      "fol-step-road-run-8"
+    ],
+    "step-wood-walk": [
+      "fol-step-wood-walk-1",
+      "fol-step-wood-walk-2",
+      "fol-step-wood-walk-3",
+      "fol-step-wood-walk-4",
+      "fol-step-wood-walk-5",
+      "fol-step-wood-walk-6",
+      "fol-step-wood-walk-7",
+      "fol-step-wood-walk-8",
+      "fol-step-wood-walk-9",
+      "fol-step-wood-walk-10",
+      "fol-step-wood-walk-11"
+    ],
+    "step-wood-run": [
+      "fol-step-wood-run-1",
+      "fol-step-wood-run-2",
+      "fol-step-wood-run-3",
+      "fol-step-wood-run-4",
+      "fol-step-wood-run-5",
+      "fol-step-wood-run-6",
+      "fol-step-wood-run-7",
+      "fol-step-wood-run-8",
+      "fol-step-wood-run-9",
+      "fol-step-wood-run-10",
+      "fol-step-wood-run-11",
+      "fol-step-wood-run-12",
+      "fol-step-wood-run-13"
+    ],
+    "step-grass-walk": [
+      "fol-step-grass-walk-1",
+      "fol-step-grass-walk-2",
+      "fol-step-grass-walk-3",
+      "fol-step-grass-walk-4",
+      "fol-step-grass-walk-5",
+      "fol-step-grass-walk-6",
+      "fol-step-grass-walk-7",
+      "fol-step-grass-walk-8",
+      "fol-step-grass-walk-9"
+    ],
+    "step-grass-run": [
+      "fol-step-grass-run-1",
+      "fol-step-grass-run-2",
+      "fol-step-grass-run-3",
+      "fol-step-grass-run-4",
+      "fol-step-grass-run-5",
+      "fol-step-grass-run-6",
+      "fol-step-grass-run-7",
+      "fol-step-grass-run-8",
+      "fol-step-grass-run-9",
+      "fol-step-grass-run-10",
+      "fol-step-grass-run-11"
+    ],
+    "step-gravel-walk": [
+      "fol-step-gravel-walk-1",
+      "fol-step-gravel-walk-2",
+      "fol-step-gravel-walk-3",
+      "fol-step-gravel-walk-4",
+      "fol-step-gravel-walk-5",
+      "fol-step-gravel-walk-6",
+      "fol-step-gravel-walk-7",
+      "fol-step-gravel-walk-8",
+      "fol-step-gravel-walk-9",
+      "fol-step-gravel-walk-10",
+      "fol-step-gravel-walk-11"
+    ],
+    "step-gravel-run": [
+      "fol-step-gravel-run-1",
+      "fol-step-gravel-run-2",
+      "fol-step-gravel-run-3",
+      "fol-step-gravel-run-4",
+      "fol-step-gravel-run-5"
+    ],
+    "step-dirt-walk": [
+      "fol-step-dirt-walk-1",
+      "fol-step-dirt-walk-2",
+      "fol-step-dirt-walk-3",
+      "fol-step-dirt-walk-4",
+      "fol-step-dirt-walk-5"
+    ],
+    "step-mud-walk": [
+      "fol-step-mud-walk-1",
+      "fol-step-mud-walk-2",
+      "fol-step-mud-walk-3",
+      "fol-step-mud-walk-4",
+      "fol-step-mud-walk-5",
+      "fol-step-mud-walk-6",
+      "fol-step-mud-walk-7",
+      "fol-step-mud-walk-8"
+    ],
+    "step-wet-walk": [
+      "fol-step-wet-walk-1",
+      "fol-step-wet-walk-2",
+      "fol-step-wet-walk-3",
+      "fol-step-wet-walk-4"
+    ],
+    "step-wet-run": [
+      "fol-step-wet-run-1",
+      "fol-step-wet-run-2",
+      "fol-step-wet-run-3",
+      "fol-step-wet-run-4"
+    ],
+    "step-metal-walk": [
+      "fol-step-metal-walk-1",
+      "fol-step-metal-walk-2",
+      "fol-step-metal-walk-3",
+      "fol-step-metal-walk-4",
+      "fol-step-metal-walk-5",
+      "fol-step-metal-walk-6",
+      "fol-step-metal-walk-7",
+      "fol-step-metal-walk-8"
+    ],
+    "step-metal-run": [
+      "fol-step-metal-run-1",
+      "fol-step-metal-run-2",
+      "fol-step-metal-run-3",
+      "fol-step-metal-run-4",
+      "fol-step-metal-run-5",
+      "fol-step-metal-run-6"
+    ],
+    "step-tile-walk": [
+      "fol-step-tile-walk-1",
+      "fol-step-tile-walk-2",
+      "fol-step-tile-walk-3",
+      "fol-step-tile-walk-4",
+      "fol-step-tile-walk-5",
+      "fol-step-tile-walk-6",
+      "fol-step-tile-walk-7",
+      "fol-step-tile-walk-8",
+      "fol-step-tile-walk-9",
+      "fol-step-tile-walk-10"
+    ],
+    "step-tile-run": [
+      "fol-step-tile-run-1",
+      "fol-step-tile-run-2",
+      "fol-step-tile-run-3",
+      "fol-step-tile-run-4",
+      "fol-step-tile-run-5",
+      "fol-step-tile-run-6",
+      "fol-step-tile-run-7",
+      "fol-step-tile-run-8"
+    ],
+    "step-carpet-walk": [
+      "fol-step-carpet-walk-1",
+      "fol-step-carpet-walk-2",
+      "fol-step-carpet-walk-3",
+      "fol-step-carpet-walk-4",
+      "fol-step-carpet-walk-5",
+      "fol-step-carpet-walk-6",
+      "fol-step-carpet-walk-7"
+    ],
+    "step-carpet-run": [
+      "fol-step-carpet-run-1",
+      "fol-step-carpet-run-2",
+      "fol-step-carpet-run-3",
+      "fol-step-carpet-run-4"
+    ],
+    "step-stone-walk": [
+      "fol-step-stone-walk-1",
+      "fol-step-stone-walk-2",
+      "fol-step-stone-walk-3",
+      "fol-step-stone-walk-4",
+      "fol-step-stone-walk-5"
+    ],
+    "step-stone-run": [
+      "fol-step-stone-run-1",
+      "fol-step-stone-run-2",
+      "fol-step-stone-run-3",
+      "fol-step-stone-run-4",
+      "fol-step-stone-run-5",
+      "fol-step-stone-run-6"
+    ],
+    "step-snow-walk": [
+      "fol-step-snow-walk-1",
+      "fol-step-snow-walk-2",
+      "fol-step-snow-walk-3",
+      "fol-step-snow-walk-4"
+    ],
+    "step-sand-walk": [
+      "fol-step-sand-walk-1",
+      "fol-step-sand-walk-2",
+      "fol-step-sand-walk-3",
+      "fol-step-sand-walk-4",
+      "fol-step-sand-walk-5"
+    ],
+    "fall-concrete": [
+      "fol-fall-concrete-1",
+      "fol-fall-concrete-2",
+      "fol-fall-concrete-3",
+      "fol-fall-concrete-4"
+    ],
+    "fall-road": [
+      "fol-fall-road-1",
+      "fol-fall-road-2"
+    ],
+    "fall-wood": [
+      "fol-fall-wood-1",
+      "fol-fall-wood-2"
+    ],
+    "fall-grass": [
+      "fol-fall-grass-1",
+      "fol-fall-grass-2"
+    ],
+    "fall-dirt": [
+      "fol-fall-dirt-1",
+      "fol-fall-dirt-2"
+    ],
+    "fall-hay": [
+      "fol-fall-hay-1",
+      "fol-fall-hay-2"
+    ],
+    "fall-tile": [
+      "fol-fall-tile-1",
+      "fol-fall-tile-2",
+      "fol-fall-tile-3"
+    ],
+    "fall-carpet": [
+      "fol-fall-carpet-1",
+      "fol-fall-carpet-2"
+    ],
+    "fall-metal": [
+      "fol-fall-metal-1",
+      "fol-fall-metal-2",
+      "fol-fall-metal-3"
+    ],
+    "fall-mud": [
+      "fol-fall-mud-1"
+    ],
+    "fall-sand": [
+      "fol-fall-sand-1"
+    ],
+    "fall-soft": [
+      "fol-fall-soft-1",
+      "fol-fall-soft-2"
+    ],
+    "hit-fist": [
+      "fol-hit-fist-1",
+      "fol-hit-fist-2"
+    ],
+    "hit-blunt": [
+      "fol-hit-blunt-1",
+      "fol-hit-blunt-2",
+      "fol-hit-blunt-3"
+    ],
+    "hit-blade": [
+      "fol-hit-blade-1",
+      "fol-hit-blade-2"
+    ],
+    "swish-light": [
+      "fol-swish-light-1",
+      "fol-swish-light-2",
+      "fol-swish-light-3",
+      "fol-swish-light-4"
+    ],
+    "swish-heavy": [
+      "fol-swish-heavy-1",
+      "fol-swish-heavy-2",
+      "fol-swish-heavy-3",
+      "fol-swish-heavy-4",
+      "fol-swish-heavy-5"
+    ],
+    "gun-pistol": [
+      "fol-gun-pistol-1",
+      "fol-gun-pistol-2",
+      "fol-gun-pistol-3"
+    ],
+    "gun-pistol-in": [
+      "fol-gun-pistol-in-1",
+      "fol-gun-pistol-in-2"
+    ],
+    "gun-rifle": [
+      "fol-gun-rifle-1",
+      "fol-gun-rifle-2",
+      "fol-gun-rifle-3",
+      "fol-gun-rifle-4"
+    ],
+    "gun-rifle-in": [
+      "fol-gun-rifle-in-1",
+      "fol-gun-rifle-in-2",
+      "fol-gun-rifle-in-3"
+    ],
+    "gun-shotgun": [
+      "fol-gun-shotgun-1",
+      "fol-gun-shotgun-2"
+    ],
+    "gun-shotgun-in": [
+      "fol-gun-shotgun-in-1",
+      "fol-gun-shotgun-in-2"
+    ],
+    "door-open": [
+      "fol-door-open-1",
+      "fol-door-open-2",
+      "fol-door-open-3",
+      "fol-door-open-4"
+    ],
+    "door-open-metal": [
+      "fol-door-open-metal-1",
+      "fol-door-open-metal-2",
+      "fol-door-open-metal-3"
+    ],
+    "door-close": [
+      "fol-door-close-1",
+      "fol-door-close-2"
+    ],
+    "door-slam": [
+      "fol-door-slam-1",
+      "fol-door-slam-2",
+      "fol-door-slam-3"
+    ],
+    "door-slam-metal": [
+      "fol-door-slam-metal-1"
+    ]
+  },
+  "updated": "2026-11-22"
+}

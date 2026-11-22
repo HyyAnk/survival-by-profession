@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SBP Studio</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e5484d'/%3E%3Cpath d='M12 9l11 7-11 7z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-text"><b>Survival by Profession</b><small>Studio</small></span>
+    </a>
+    <nav class="tabs" id="tabs">
+      <a href="#/" data-tab="all">Tất cả</a>
+      <a href="#/h1" data-tab="h1">H1 · Ảnh AI</a>
+      <a href="#/h2" data-tab="h2">H2 · Hoạt hình</a>
+    </nav>
+    <div id="ytchip" class="ytchip-wrap"></div>
+    <button class="btn ghost" id="refresh" title="Đọc lại thư mục episodes/">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Làm mới</span>
+    </button>
+  </header>
+  <main id="app" class="app"><p class="loading">Đang đọc các tập…</p></main>
+  <div id="lightbox" class="lightbox" hidden><img alt=""></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

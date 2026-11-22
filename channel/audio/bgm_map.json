@@ -1,0 +1,23 @@
+{
+  "notes": "Default music mood per script segment (one mood each). Value = a library bgm id or a mood; every library bed of that mood is used as an alternating variant. Real beds always beat placeholders. Override per episode with shots.json → music: {\"4\": \"tension\"}.",
+  "default": {
+    "1": "curious",
+    "2": "tension",
+    "3": "somber",
+    "4": "warm",
+    "5": "hopeful",
+    "6": "calm",
+    "7": "ending"
+  },
+  "moods": [
+    "curious",
+    "tension",
+    "suspense",
+    "somber",
+    "warm",
+    "hopeful",
+    "calm",
+    "climax",
+    "ending"
+  ]
+}

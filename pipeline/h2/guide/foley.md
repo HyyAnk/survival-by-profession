@@ -1,0 +1,70 @@
+# Auto foley (2026-11-22)
+
+Owner 2026-11-22: "sounds placed by hand drift off the picture or go missing" — E038 had 47 `gunfire` objects and many fight shots
+with no shot / blow sound at all. Auto foley turns what the engine DRAWS into one-shot sounds at the exact frame, so every footfall,
+fall, blow, round and door is heard — and only those that are on screen.
+
+## What is heard (nothing to write)
+
+| kind | from the engine | sound |
+|---|---|---|
+| step | an ACTOR's foot that swung (faster than the other foot) comes to a stop — side walks, depth walks, runs, stairs, fight footwork alike | the plate's surface, walk / run by the stride; a short sneaking stride softer; zombie actors × 0.8 |
+| fall | any person (actor or crowd member) whose head drops fast from standing to the floor and stops: sits (knock-down) or lies flat (kill); a body already down dropping flat = a smaller thud | the surface's body fall; flat louder; falls < 0.12 s apart merge into one louder thud |
+| hit | every contact the engine writes on a body (a written strike, an auto set-up / finisher, a varied blow — all as the video shows them) | by the attacker's weapon at that moment: fist / kick, blunt (bars, tools, gun butts), blade (knives, swords, axes, pitchforks); a kill harder |
+| swish | the swing before a weapon blow (0.11 s before contact); a MISS (engine `_miss` or `miss`) = the whoosh alone | heavy for bars / tools, light for blades and fists |
+| gun | every round of every `gunfire` (shots + bursts, the engine's own times) | pistol / rifle (carbine, hmg) / shotgun, the indoor set with an echo on indoor plates; `silenced` and the crossbow are silent; a burst faster than 0.09 s plays every round, the in-between ones softer |
+| door | `hinge` / `rolldoor` keys: opening from shut, closing (latch), a shut in < 0.35 s = a slam | wood or metal (rolldoor, or `door` / `material` naming steel / iron / shutter / gate) |
+
+Volume follows the figure's size on screen (√ of its height over 35 % of the frame, 0.45 … 1.15): a far figure is quieter, never
+lost under the scene bed. Nothing off frame is heard (rounds are, they carry). The usual mix still applies on top (lib/sfxmix: steps
+are `soft`, rounds `loud`; under the narration they drop to the class's `under` level; every line stays ≥ 13 dB over the stem).
+
+## Spatial audio & cinema cuts (v4 / motion 31)
+
+- **Auto foley spatial metadata (`FOLEY_V = 4`):** `foley.mjs` computes three acoustic cues per event from the live camera frame:
+  - `pan` (−0.52 … +0.52): constant-power stereo pan from the actor/event X across the visible frame.
+  - `dist` (0 … 1): distance rolloff for small/far figures (screen height < 24 % of frame) → soft low-pass filter (`9200 → 2800 Hz`) in `premix.mjs` and `foley-mix.mjs` (`spatialFilter` in `foley-lib.mjs`).
+  - `room` (`true` on indoor plates for non-gun foley): short subtle indoor early reflections (`aecho 19|41 ms`), skipped on indoor gunshots which already use the `gun-*-in` reverb samples.
+- **Planned SFX spatial & radio filters:** any planned cue in `s.sfx` also accepts optional `pan` (−0.65 … +0.65), `dist` (0 … 1), `room: true`, and `radio: true` (or `fx: "radio"`, 350–3200 Hz band-limited walkie/comms EQ).
+- **J-cut / L-cut scene ambience (`build.mjs`):** enabled automatically at `cast.motion >= 31` (or `cast.cinema_audio: true` / `--cinema-audio`), or per scene via `scenes[k].jcut` / `scenes[k].lcut` (seconds, `true`, or `false` to disable). Incoming scene beds pre-lap ≈ 0.45 s before the visual cut and outgoing beds tail ≈ 0.40 s past it; automatically skipped across cards, chapters, cold opens, recaps, `ambience_from`/`ambience_until`, or consecutive scenes sharing the same bed id.
+
+Slow motion and `stage.time` warps: engine events are moved onto the shot clock; a clock running backwards or held (a cold-open
+rewind piece) is silent, and nothing plays after a cold open's freeze (build.mjs).
+
+## Surface and indoors
+
+Per plate: `plates_meta[plate].surface` (concrete, road, wood, grass, gravel, dirt, mud, wet, metal, tile, carpet, stone, snow, sand,
+hay) and `indoor` (true / false) win; else the base plate's; else the plate prompt — a floor said outright ("standing on the sand floor",
+"a concrete floor", "the muddy track") weighs most, then surface words (the first half of the prompt double); default concrete.
+Per shot: `stage.surface` / `stage.indoor`. `node pipeline/h2/foley.mjs <ep> --report` prints every plate's surface and why, and
+every shot's cues — set `surface` in plates_meta where it reads wrong (a mown field painted with a gravel lane, a barn floor of hay).
+
+## Planned SFX and foley
+
+Plan by hand only what the engine cannot hear: the dead's snarls and groans, screams, engines, alarms, fire, glass, impacts on THINGS
+(a bar on a shutter), stings, the scene bed. A planned cue of the same kind near an event replaces that event's foley (build.mjs,
+`foley-lib.foleyFor`): a step cue covers its own length (≈ 2.6 s when it has no `dur`), a gun cue 0.25 s before to 0.9 s after, a hit
+± 0.2 s, a fall − 0.3 / + 0.35 s, a door ± 0.5 s — so a special sound (a revolver's boom, a vault door) is written as a normal cue.
+`foley: false` on a shot (part file) = no foley there (a dream, a muted moment).
+
+## Pipeline
+
+- Kit: `node pipeline/foley-kit.mjs` (once per channel; `--force` after a recipe change) cuts single hits out of the library's
+  multi-hit files → `channel/audio/sfx/foley/*.mp3`, `fol-<group>-<n>` items in library.json, `channel/audio/foley_kit.json`
+  (52 groups, ≈ 250 hits). The pick never repeats the last item of a group.
+- Events: `node pipeline/h2/foley.mjs <ep> [--file h2/parts/pNN.json | --shots a,b] [--force] [--report]` runs every stage shot
+  in the node engine at 30 fps (≈ 0.3 s a shot) → `h2/foley.json` (per shot: sig + cues). A shot is redone only when its stage,
+  length or plate surface, the engine or the kit changes. `run.mjs h2-merge` and `run.mjs build` run it (cast.json `foley: 1`,
+  written by h2-init since 2026-11-22; older episodes stay as they were — add `foley: 1` only on the owner's word, the audio changes).
+- Build: `build.mjs` places the cues of every shot whose foley entry is current (a stale one is left out and reported:
+  "foley: N stale shot(s)"); the build line prints "(N auto foley)".
+- Check by ear on a demo: `foley.mjs <ep> --demo <demo.json> --json <cues.json>`, then `node pipeline/h2/foley-mix.mjs <cues.json>
+  <demo.json> <out.wav> --video <silent render.mp4> --out <with sound.mp4>`. Demo: `episodes/H2-E038_farmer_zombie/h2/_demo/foley_gen.mjs`
+  → `h2/preview/foley_demo.mp4`.
+
+## Limits
+
+- Animals (hooves) and vehicles (tyres, brakes) are not heard yet; crowd members' steps are not heard (a crowd is a bed).
+- A body falling off frame is silent; a fall slower than ≈ 110 head-units / s (a slow sit, a lie-down) is not a fall.
+- A two-foot jump landing is not a step.
+- Blows by a crowd member (crowd `kill` waves) are heard only as the falls; their cause (gunfire) has its own rounds.

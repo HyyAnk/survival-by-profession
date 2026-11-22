@@ -1,0 +1,40 @@
+# H2 — fight / mass-kill choreography brief (standard since 2026-11-19)
+
+One agent per [FIGHT] scene and per mass kill (owner 2026-11-13), waves of 4–5. The agent reads THIS file + the episode's scene table
+(`h2/fight_brief.md`: id · part · scene · shot range · what must read — story facts only, never a copy of these rules).
+The bar: `pipeline/h2/guide/action-detail.md` (owner 2026-11-19: "mass kills and fights must be more detailed and exact").
+
+## Read (token budget)
+1. CLAUDE.md is loaded — its kill / fight / combat-level / framing rules apply.
+2. `pipeline/h2/guide/action-detail.md` (the bar, whole — it is short), `pipeline/h2/H2_SHOT_GUIDE.md` §2–§5, `pipeline/h2/ENGINE_INDEX.md`
+   → only the sections you use: `guide/fight-levels.md` (your hero's level row), `guide/fight-matrix.md`, `guide/fight-variety.md`,
+   `guide/fights-combat.md`, `guide/ground-fights.md`, `guide/threat-staging.md`; a mass kill also the "Motion 18 A / B" sections and
+   the module of its set piece (animals-farm-site.md, set-pieces.md, vehicles.md …).
+3. Data: `node pipeline/h2/part-pack.mjs <ep> --part N --from <first> --to <last>` and `--plate <id>`. Never read rig.js / stage.js;
+   never dump shots / plates / cast JSON. Sounds: `node pipeline/sfx-find.mjs <words>`.
+
+## Work
+1. **Blocking map first** (written into the handoff): every attacker's start, path, hit point and resting place; the hero's spots,
+   moves and hands / weapon / ammo state; allies; cover; exits. Bodies stay where they fell in every later shot.
+2. **Mass kill = four phases** (build-up ≥ 2 shots · contact ≥ 3 · peak ≥ 1 · aftermath ≥ 1, action-detail.md §2): the contact beats
+   close enough to read one hit at a time, then the wave in a wide; the dead react (`react`), die by the cause with varied falls,
+   end in natural heaps. If the scene's shot range has too few shots for the phases, split shots at the narrator's clauses
+   (same ids + `_1/_2`, as the cut step does) and say so in the report.
+3. **Fight**: open WIDE/full so the space and every attacker read; the dead come at a RUN; first blow ≤ 0.8 s after the threat
+   shows; beats at the level's density; every kill's contact on screen; nobody idle > 0.8 s; cut in only for a key blow, a rescue, a prop.
+   Every ARMED ally who stays in the scene fights in every shot it is in (blows / aimed rounds / reload / shove) unless it flees
+   (owner 2026-11-21; gate code ARMED; `nofight: "<reason>"` only for a real reason).
+4. Write ONLY `h2/parts/_fight_<ID>.json` = `{ "part": N, "shots": [ …every shot id of your range… ] }` (+ a generator
+   `h2/fights/<ID>_gen.mjs` — edit it and re-run, never the JSON by hand afterwards; + `h2/fights/<shot>.fight.json` for fight-gen;
+   + `h2/inserts.d/<ID>.json`; + `diagram_art` for a RULE card in the range). Stages at the episode's motion level.
+5. Gates (`--file h2/parts/_fight_<ID>.json`, output `| tail -n 40`): `validate.mjs` (0 errors) · `fight-tempo.mjs` · `fight-level.mjs`
+   · `fight-variety.mjs` · `reach-check.mjs` · `threat-check.mjs` · **`action-detail.mjs`** — all clean, or each kept line explained.
+6. Preview `node pipeline/h2/preview.mjs <ep> --file h2/parts/_fight_<ID>.json --tag <id> --shots <≤ 4 ids> --at 0.15,0.4,0.65,0.9`
+   (contact sheet first; full frames for a doubtful blow, a contact beat, a heap). LOOK and fix until it reads as one continuous,
+   logical, decisive and DETAILED flow.
+7. Handoff `h2/fights/<ID>.handoff.md` = blocking map + the end state (who lies where, positions, poses, hands, weapons, ammo / fuel,
+   doors, fire, animals) for the next planner and the next fight.
+
+## Report (≤ 200 words)
+Shots, kills per fighter (= % CAST), the four phases (shot ids) for a mass kill, gate results, weak spots (shot id · mm:ss), script
+lines you would trim or change.

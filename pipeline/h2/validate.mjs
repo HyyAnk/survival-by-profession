@@ -1,0 +1,320 @@
+// H2 — validate stage shots without a browser: runs rig.js + stage.js on a tiny fake DOM, renders every shot
+// at several times and reports errors and staging warnings.
+//   node pipeline/h2/validate.mjs <episode dir> [--file h2/parts/p03.json] [--shots a,b] [--verbose]
+// Prints only errors, warnings and the summary (keeps planner agents' context small); --verbose adds one "ok" line per shot.
+// Shots with a strike / combo also run reach-check.mjs (misses = warnings; --noreach skips it).
+// Exit 1 when any shot throws, draws NaN (checked on 5 of the renders) or has a non-polygon `region` (H2-E036, 2026-11-16). Warnings: unknown plate/meta, feet outside the plate's walk area, an actor out of
+// the camera frame for most of the shot, times past the shot end.
+// H2-E029 CQB kit: prop2 must be a prop and never shares hand 0 with a `prop: { hand: 0 }` (error); arm0 / arm1 name known poses;
+// draw_knives / draw_pistol need the body items knife_sheaths / holster; drag / throw_over / tumble / gunfire turn:false sanity.
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { CHANNEL_DIR, readJson, parseArgs } from "../lib/common.mjs";
+import { loadPlatesMeta } from "./data.mjs";
+import { slowPlan } from "./slowmo.mjs"; // motion 28 slow motion
+
+const args = parseArgs();
+const dir = path.resolve(args._[0]);
+const ep = readJson(path.join(dir, "episode.json"));
+const plan = readJson(path.join(dir, "shots.json"));
+const byId = Object.fromEntries(plan.shots.map((s) => [s.id, s]));
+let shots = args.file ? readJson(path.resolve(dir, args.file)).shots.map((s) => ({ ...byId[s.id], ...s })) : plan.shots;
+if (args.shots) { const w = new Set(String(args.shots).split(",")); shots = shots.filter((s) => w.has(s.id)); }
+shots = shots.filter((s) => s.stage);
+
+class E {
+  constructor(tag) { this.tagName = tag; this.attrs = {}; this.children = []; this.parentNode = null; this.style = {}; }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  getAttribute(k) { return this.attrs[k]; }
+  removeAttribute(k) { delete this.attrs[k]; } // perspective trains (pjDraw) and the H2-E016 v04 derail use it
+  appendChild(c) { if (c.parentNode) c.parentNode.removeChild(c); c.parentNode = this; this.children.push(c); return c; }
+  removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); c.parentNode = null; return c; }
+  insertBefore(c, ref) { if (c.parentNode) c.parentNode.removeChild(c); const i = this.children.indexOf(ref); c.parentNode = this; this.children.splice(i < 0 ? this.children.length : i, 0, c); return c; }
+  get firstChild() { return this.children[0] || null; }
+  set textContent(v) { this._text = v; }
+  get textContent() { return this._text; }
+  querySelector(sel) { const cls = sel.replace(/^\./, ""); const st = [...this.children]; while (st.length) { const n = st.shift(); if ((n.attrs.class || "").split(/\s+/).includes(cls)) return n; st.push(...n.children); } return null; }
+}
+const roots = {};
+const ctx = { window: {}, document: { createElementNS: (ns, t) => new E(t), createElement: (t) => new E(t), querySelector: (s) => roots[s] }, console, Math, JSON };
+ctx.window = ctx;
+vm.createContext(ctx);
+ctx.H2_DATA = {
+  cast: readJson(path.join(dir, "h2", "cast.json")),
+  world: readJson(path.join(CHANNEL_DIR, "h2", "worlds", `${ep.front.world.id}.json`)),
+  plates: loadPlatesMeta(dir),
+  env: null,
+};
+for (const f of ["rig.js", "stage.js"]) vm.runInContext(fs.readFileSync(path.join(CHANNEL_DIR, "h2", f), "utf8"), ctx, { filename: f });
+const { H2Stage } = ctx;
+const metas = ctx.H2_DATA.plates;
+let errors = 0, warns = 0;
+const W = (id, m) => { warns++; console.log(`  ! ${id}: ${m}`); };
+const frames = [];
+// first `NaN` in any drawn attribute under a node (also used by nan-scan.mjs's idea, here on validate's own renders)
+function findNaN(n, t) { const st = [n]; while (st.length) { const e = st.pop(); for (const [k, v] of Object.entries(e.attrs || {})) if (/NaN/.test(v)) return `t=${t.toFixed(2)} <${e.tagName}${e.attrs.class ? ` .${e.attrs.class}` : ""}> ${k}="${String(v).slice(0, 50)}"`;
+  if (e.style && typeof e.style.transform === "string" && /NaN/.test(e.style.transform)) return `t=${t.toFixed(2)} <${e.tagName}> transform ${e.style.transform.slice(0, 50)}`; st.push(...(e.children || [])); } return null; }
+for (const s of shots) {
+  const dur = Math.max(0.5, (s.end ?? 0) - (s.start ?? 0)) || 4;
+  const st = s.stage;
+  // H2-E017: "6.4%3" (a % time glued to an offset) is not a number for the engine → NaN transforms in the render
+  const badT = [...new Set(JSON.stringify(st).match(/"-?[\d.]+%[^"]+"/g) || [])];
+  if (badT.length) { errors++; console.log(`ERROR ${s.id}: time strings ${badT.join(", ")} — a % time must be the whole value ("63.1%"); convert % + seconds to one %`); }
+  if (!fs.existsSync(path.join(dir, "h2", "plates", `${st.plate}.jpg`))) W(s.id, `plate "${st.plate}" has no image yet`);
+  if (st.focus) W(s.id, "stage.focus (focus pull) was removed from the engine (owner 2026-11-22) — ignored; delete it");
+  if (st.slowmo) { // motion 28: slow motion — the stage clock ends `lag` s before the shot; steps written after that never play
+    if (st.time) W(s.id, "slowmo is ignored on a shot that already has stage.time (cold open / recap copy)");
+    else { const P = slowPlan(st.slowmo), end = dur - P.lag;
+      if (P.dropped.length) W(s.id, `slowmo window at ${P.dropped.map((q) => q.at).join(", ")} overlaps the one before — dropped`);
+      const late = []; (function walk(v) { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") { if (typeof v.t === "number" && v.t > end + 0.05) late.push(v.t); Object.values(v).forEach(walk); } })([st.actors, st.crowd]);
+      if (late.length) W(s.id, `slowmo eats ${P.lag.toFixed(2)} s: the stage clock ends at ${end.toFixed(2)} — steps at ${[...new Set(late)].slice(0, 4).join(", ")} never play (move them earlier or shorten the slow stretch)`); } }
+  const meta = metas[st.plate];
+  if (!meta) W(s.id, `plate "${st.plate}" has no entry in plates_meta.json`);
+  // owner 2026-10-21: a door that moves is the plate's painted door, measured once in plates_meta doors (never a guessed box)
+  for (const o of st.objects || []) if (o.type === "slidedoor" && !(o.door && meta && meta.doors && meta.doors[o.door] && meta.doors[o.door].kind === "slide")) W(s.id, `slidedoor needs "door" = a plates_meta["${st.plate}"].doors entry of kind "slide" (quad, dir, travel?)`);
+  // H2-E022: fighter variants, the tow link, cable cars
+  for (const o of st.objects || []) {
+    if (o.type === "vehicle" && o.kind === "fighter" && o.variant && !["fighter", "trainer", "queen"].includes(o.variant)) W(s.id, `fighter ${o.id || ""}: variant "${o.variant}" — use fighter / trainer / queen`);
+    if (o.type === "vehicle" && o.tow && !(st.objects || []).some((q) => q.id === o.tow && (q.kind === "tug" || (o.kind === "cattle_trailer" && (q.type === "tractor" || q.type === "vehicle"))))) W(s.id, `vehicle ${o.id || ""}: tow "${o.tow}" is not a tug in this shot`);
+    if (o.type === "cablecar" && !(Array.isArray(o.cable) && o.cable.length === 2)) W(s.id, `cablecar ${o.id || ""}: cable = [[x0, y0], [x1, y1]]`);
+    if (o.type === "missile" && !(o.from && o.to)) W(s.id, "missile needs from: [x, y] and to: [x, y]");
+  }
+  for (const a of st.actors || []) {
+    const cc = typeof a.ride === "string" && (st.objects || []).find((q) => q.type === "cablecar" && q.id === a.ride);
+    if (cc && a.seat && !["in", "in2", "door"].includes(a.seat)) W(s.id, `${a.who} rides cablecar ${a.ride}: seat "${a.seat}" — use in / in2 / door`);
+    const fv = typeof a.ride === "string" && (st.objects || []).find((q) => q.type === "vehicle" && q.kind === "fighter" && q.id === a.ride);
+    if (fv && a.seat) { const ok = fv.variant === "trainer" ? ["front", "back"] : ["pilot"]; if (!ok.includes(a.seat)) W(s.id, `${a.who} rides a ${fv.variant || "fighter"}: seat "${a.seat}" — use ${ok.join(" / ")}`); }
+  }
+  // H2-E036 (2026-11-16, sh_s4_014): every `region` the engine reads is a POLYGON [[x, y], …] (mullions, plate_fade, plate_patch,
+  // twin plates, plate_motion …); a 4-number box drew NaN. Any object (or nested field) with a non-polygon region = ERROR
+  { const bad = []; const walkR = (v, trail) => { if (!v || typeof v !== "object") return; if (Array.isArray(v)) { v.forEach((x, i) => walkR(x, `${trail}[${i}]`)); return; }
+      for (const [k, x] of Object.entries(v)) { if (k === "region" && !(Array.isArray(x) && x.length >= 3 && x.every((p) => Array.isArray(p) && p.length >= 2 && Number.isFinite(+p[0]) && Number.isFinite(+p[1])))) bad.push(`${trail}.region = ${JSON.stringify(x).slice(0, 40)}`); else walkR(x, `${trail}.${k}`); } };
+    (st.objects || []).forEach((o, i) => walkR(o, `objects[${i}]${o && o.type ? ` (${o.type})` : ""}`));
+    for (const b of bad) { errors++; console.log(`ERROR ${s.id}: ${b} — region must be a polygon [[x, y], [x, y], [x, y], …] (a box [x0, y0, x1, y1] draws NaN)`); } }
+  for (const o of st.objects || []) if ((o.type === "rolldoor" || o.type === "hinge") && !o.door) W(s.id, `${o.type} without "door": measure the painted door into plates_meta["${st.plate}"].doors (plate_zoom.py) and name it`);
+  for (const o of st.objects || []) if (!H2Stage.OBJ[o.type]) W(s.id, `unknown object type "${o.type}"`);
+  // H2-E018: crowd go.spread is a FACTOR on the members' offsets (default 0.6), not px — 60 flings the crowd off the plate
+  for (const c of st.crowd || []) for (const g of [c.go, ...(c.phases || []).map((p) => p.go)]) if (g && typeof g.spread === "number" && g.spread > 2) W(s.id, `crowd go.spread ${g.spread}: it is a factor (0.6 default, ≤ 1.5), not px — the members fly off the plate`);
+  // motion 19b (crowd laser cut + remains): kill-wave `lcut` / `by`, crowd `remains` / `cut`, actor `cut` (guide/fights-combat.md "Crowds and remains (19b)")
+  { const LC = ["waist", "diag", "neck", "chest", "arm0", "arm1"], KL = ["waist", "diag", "neck", "chest"], m19 = (ctx.H2_DATA.cast.motion || 1) >= 19 || (st.motion || 0) >= 19, akeys = new Set((st.actors || []).map((a) => a.key || (a.who || "").split("@")[0]));
+    for (const [ci, c] of (st.crowd || []).entries()) {
+      for (const Wv of c.kill ? [].concat(c.kill) : []) { if (!Wv) continue;
+        if (Wv.lcut !== undefined && Wv.lcut !== true && Wv.lcut !== false && ![].concat(Wv.lcut).every((v) => KL.includes(v))) W(s.id, `crowd ${c.id ?? ci}: kill lcut "${JSON.stringify(Wv.lcut)}" is not a kill cut (true | false | waist | diag | neck | chest | [kinds])`);
+        if (Wv.by != null && !akeys.has(Wv.by)) W(s.id, `crowd ${c.id ?? ci}: kill by "${Wv.by}" is not an actor in this shot`);
+        if ((Wv.lcut || Wv.by != null) && !m19) W(s.id, `crowd ${c.id ?? ci}: kill lcut / by need motion 19 (cast.json motion or stage.motion) — ignored here`); }
+      const rm = c.remains != null && c.remains !== false ? c.remains : c.cut != null && c.cut !== false ? c.cut : null;
+      if (rm != null) {
+        const ok = rm === true || rm === "laser" || rm === "mix" || LC.includes(rm) || (Array.isArray(rm) && rm.every((v) => LC.includes(v) || v === "whole")) || (rm && typeof rm === "object" && !Array.isArray(rm) && Object.keys(rm).every((k) => ["whole", "kinds", "smoulder"].includes(k)) && (!rm.kinds || rm.kinds.every((v) => LC.includes(v))));
+        if (!ok) W(s.id, `crowd ${c.id ?? ci}: remains / cut ${JSON.stringify(rm)} is not valid ("laser" | true | "mix" | a cut kind | [kinds / "whole"] | { whole, kinds, smoulder })`);
+        if (!m19) W(s.id, `crowd ${c.id ?? ci}: remains / cut need motion 19 — ignored here`);
+        const dead = (c.behavior === "lie" && !(c.phases || []).some((p) => p.behavior && p.behavior !== "lie")) || [].concat(c.kill || []).some((k) => k && (k.at ?? 0) < 0);
+        if (!dead) W(s.id, `crowd ${c.id ?? ci}: remains / cut act only on members dead from t 0 (a "lie" crowd or a kill wave at < 0)`); } }
+    for (const a of st.actors || []) { const d0 = (a.do || []).find((q) => q.down && q.t <= 0.01), k0 = a.cut !== undefined ? a.cut : d0 && typeof d0.down === "object" ? d0.down.cut : undefined; if (k0 == null || k0 === false) continue;
+      const who = a.key || a.who;
+      if (!(LC.includes(k0) || k0 === "auto" || k0 === "mix" || k0 === true)) W(s.id, `${who}: cut "${k0}" is not a cut (waist | diag | neck | chest | arm0 | arm1 | auto)`);
+      if (!d0 && !/^(rest_|lie)/.test(typeof a.pose === "string" ? a.pose : "")) W(s.id, `${who}: cut needs a body dead from t 0 (down at t 0 with dur 0, or a rest_ / lie pose) — ignored`);
+      if (!m19) W(s.id, `${who}: cut needs motion 19 — ignored here`); } }
+  // H2-E018 rev (owner 2026-11-03): rounds fired with the dead on stage must go AT them (gunfire target / targets / tracer point)
+  const deadOn = (st.actors || []).some((a) => /^dead|zombie/.test(a.who || "")) || (st.crowd || []).some((c) => c.kind === "zombie");
+  for (const o of st.objects || []) if (o.type === "gunfire" && o.actor && deadOn && o.target == null && !o.targets && !Array.isArray(o.tracer)) W(s.id, `gunfire by ${o.actor} has no target while the dead are on stage — give it target / targets (guide/fights-combat.md "Aimed gunfire") so the bore and the rounds go at them`);
+  // H2-E011 trains + flood: known fields, kinds, seats (typos would silently do nothing)
+  const TRAIN_KEYS = new Set(["type", "id", "kind", "view", "x", "y", "s", "face", "cars", "color", "band", "roof", "doorColor", "panel", "stripe", "lower", "moves", "head", "glare", "beam", "beamLen", "dim", "lights", "cab_lights", "dead", "deadCars", "deadFace", "seen", "doors", "tail", "run", "horn", "rails", "glass", "winY", "seed", "z", "at", "until", "on", "lead", "layer", "track", "pos", "side", "focal", "trackLen", "slices"]);
+  ["plough", "chevrons", "cabDoor", "brakes", "brakeFrom", "derail"].forEach((k) => TRAIN_KEYS.add(k)); // H2-E016 v04: shunter / stone_wagons
+  ["consist", "locoColor", "glass", "cabWin", "faces", "packed", "bulge", "burst", "burstCars", "poses", "tilt", "jerk", "open", "cargo", "colors", "loco", "wagon", "wrecked", "alarm", "alarmRate", "alarmR", "coupled", "seed"].forEach((k) => TRAIN_KEYS.add(k)); // H2-E025: evac / containers / wreck
+  const FLOOD_KEYS = new Set(["type", "color", "alpha", "at", "dur", "off", "out", "keys", "from", "r", "edge", "front", "until", "on", "lead"]);
+  const trains = {};
+  for (const o of st.objects || []) {
+    if (o.type === "flood") for (const k of Object.keys(o)) if (!FLOOD_KEYS.has(k)) W(s.id, `flood: unknown field "${k}"`);
+    if (o.type !== "train") continue;
+    if (o.id) trains[o.id] = o;
+    for (const k of Object.keys(o)) if (!TRAIN_KEYS.has(k)) W(s.id, `train ${o.id || ""}: unknown field "${k}"`);
+    if (o.kind && !H2Stage.TRAIN[o.kind]) W(s.id, `train ${o.id || ""}: unknown kind "${o.kind}" (${Object.keys(H2Stage.TRAIN).join(", ")})`);
+    if (o.view && o.view !== "side" && o.view !== "front") W(s.id, `train ${o.id || ""}: view must be "side" or "front"`);
+    if (o.track) {
+      if (!Array.isArray(o.track) || o.track.length < 2 || o.track.some((p) => !Array.isArray(p) || p.length < 3 || !(p[2] > 0))) W(s.id, `train ${o.id || ""}: track = [[x, y, s], [x, y, s], …] (at least two points, s > 0)`);
+      if (o.view === "front") W(s.id, `train ${o.id || ""}: "track" (perspective) ignores view "front"`);
+      for (const m of o.moves || []) if (typeof m.to !== "number") W(s.id, `train ${o.id || ""}: with "track", a move's "to" is a position along the track (0 near … 1 far), not [x, y]`);
+    } else {
+      if (o.x == null || o.y == null) W(s.id, `train ${o.id || ""}: needs x, y (rail top) — or "track" for a perspective train`);
+      for (const m of o.moves || []) if (!Array.isArray(m.to)) W(s.id, `train ${o.id || ""}: a move's "to" must be [x, y]`);
+    }
+    if (o.side && o.side !== "left" && o.side !== "right") W(s.id, `train ${o.id || ""}: side must be "left" or "right"`);
+    const K = H2Stage.TRAIN[o.kind || "diesel"] || {}, n = Math.max(1, Math.round(o.cars ?? K.cars ?? 1));
+    for (const D of o.doors || []) {
+      const c = D.car ?? 1;
+      const nn = K.e25 && o.kind === "evac" ? n + 1 : n; // H2-E025 evac: car 1 = the loco, then the carriages
+      if (c !== "all" && (typeof c !== "number" || c === 0 || Math.abs(c) > nn)) W(s.id, `train ${o.id || ""}: doors car ${JSON.stringify(c)} — cars are 1…${nn} (−1 = last, "all")`);
+      if (K.allLoco && !K.e25) W(s.id, `train ${o.id || ""}: a ${o.kind} has no passenger doors`);
+      if (!Array.isArray(D.open)) W(s.id, `train ${o.id || ""}: doors need open: [[t, 0..1], …]`);
+    }
+  }
+  for (const a of st.actors || []) {
+    if (typeof a.ride !== "string" || !trains[a.ride]) continue;
+    const o = trains[a.ride], e25 = (H2Stage.TRAIN[o.kind] || {}).e25, ok = e25 ? ["cab", "window", "cab_door", "door"] : o.view === "front" && !o.track ? ["cab", "cab2"] : o.track ? ["cab", "cab2", "door"] : ["cab", "rear_cab", "door"];
+    if (a.seat && !ok.includes(a.seat) && !(e25 && /^door:-?\d+$/.test(a.seat))) W(s.id, `${a.who} rides train ${a.ride}: seat "${a.seat}" — use ${ok.join(" / ")}`);
+  }
+  // H2-E014 rev 3 (owner 2026-10-26): pours, blackouts and phone screens done the real way
+  const CONT = /^(jug|teapot|kettle|bottle_water|steel_bottle|mug|cup|water_can|jerry_can|bucket)$/;
+  const holders = (st.actors || []).filter((a) => a.prop && CONT.test(a.prop.type || a.prop));
+  for (const o of st.objects || []) {
+    if (o.type === "water" && holders.length) W(s.id, `water stream next to ${holders.map((a) => a.who).join(", ")} holding a container — use pour { actor, into | to } so the container tips and the stream leaves its spout (a tap / tarp / pipe: pour { from })`);
+    if (o.type === "pour" && o.from && o.into != null) { const R = (st.objects || [])[o.into]; if (R && Math.abs((R.x ?? 0) - o.from[0]) > 14) W(s.id, `pour from a fixed source at x ${o.from[0]}: the receiver (object ${o.into}, x ${R.x}) is not under it — water falls straight down`); }
+    if (o.type === "pour" && !o.from && !o.actor) W(s.id, "pour needs actor (a held container) or from (a tap)");
+    if (o.type === "shape" && /^#0[0-9a-f]{5}$/i.test(o.fill || "") && [o.alpha, ...(o.keys || []).map((k) => k[1] && k[1].alpha)].some((v) => v != null && v > 0.15 && v < 0.88)) W(s.id, "a dark shape faded over the plate looks like a fake blackout — draw the lights-off twin plate and use plate_fade");
+    if (o.type === "shape" && /^#1[0-9a-f]{5}$/i.test(o.fill || "") && /Q/.test(o.d || "") && (st.actors || []).some((a) => JSON.stringify(a).includes('"phone"'))) W(s.id, 'a phone drawn from shapes — use phone_ui (chat, or app: "weather" | "alarm")');
+    if (o.type === "plate_fade" && !o.plate) W(s.id, "plate_fade needs plate (the lights-off twin)");
+  }
+  // H2-E013: road vehicles — a known kind, and riders on a seat that kind has (a typo would put them in the default seat)
+  const vehicles = {};
+  for (const o of st.objects || []) if (o.type === "vehicle") { if (o.id) vehicles[o.id] = o; if (o.kind && !H2Stage.VEH[o.kind]) W(s.id, `vehicle ${o.id || ""}: unknown kind "${o.kind}" (${Object.keys(H2Stage.VEH).join(", ")})`); }
+  for (const a of st.actors || []) {
+    const o = typeof a.ride === "string" && vehicles[a.ride], M = o && H2Stage.VEH[o.kind || "van"];
+    if (M && a.seat && !M.seats[a.seat] && !(M.m24seats || []).includes(a.seat)) W(s.id, `${a.who} rides ${o.kind || "van"} ${a.ride}: seat "${a.seat}" — use ${Object.keys(M.seats).join(" / ")}`);
+  }
+  // H2-E029 CQB kit: two hands, two things; arm layers; the close-quarters steps
+  {
+    const H2 = ctx.H2, tyOf = (p) => (p == null ? null : typeof p === "string" ? p : p.type), keyOf = (a) => a.key || String(a.who).split("@")[0];
+    const keys = new Set((st.actors || []).map(keyOf));
+    const poseOk = (p) => { const n = typeof p === "string" ? p : p && p.pose; return !n || typeof n === "object" || !!H2.POSE[n]; };
+    for (const a of st.actors || []) {
+      const who = keyOf(a);
+      let p1 = a.prop ?? null, p2 = a.prop2 ?? null, both = false;
+      for (const q of [a, ...(a.do || [])]) {
+        if (q !== a && q.prop !== undefined) p1 = q.prop;
+        if (q !== a && q.prop2 !== undefined) p2 = q.prop2;
+        if (q.prop2 != null && !H2.PROPS[tyOf(q.prop2)]) { errors++; console.log(`ERROR ${s.id}: ${who} prop2 "${tyOf(q.prop2)}" is not a prop`); }
+        if (p2 != null && p1 && typeof p1 === "object" && p1.hand === 0 && !both) { both = true; errors++; console.log(`ERROR ${s.id}: ${who} prop { hand: 0 } and prop2 at the same time — both in hand 0 (prop2 IS hand 0; give the other one to hand 1)`); }
+        for (const k of ["arm0", "arm1"]) if (q[k] && !poseOk(q[k])) W(s.id, `${who}: ${k}: unknown pose "${typeof q[k] === "string" ? q[k] : q[k].pose}"`);
+        // a strike's wind / recover pose that the engine lacks THROWS at render time ("H2 stage: unknown pose …", SP01 2026-11-20:
+        // knee_clinch) — the check sampler can miss it, so it is an error here
+        for (const k of ["wind", "recover"]) { const v = q.strike && q.strike[k]; if (typeof v === "string" && v !== "auto" && !H2.POSE[v]) { errors++; console.log(`ERROR ${s.id}: ${who} strike.${k}: unknown pose "${v}"`); } }
+        if (q.drag && !keys.has(q.drag.target)) W(s.id, `${who}: drag: target "${q.drag.target}" is not an actor in this shot`);
+        if (q.drag && !q.drag.to) W(s.id, `${who}: drag needs to: [x, y] (where the dragger walks backward to)`);
+        if (q.throw_over && !keys.has(q.throw_over.target)) W(s.id, `${who}: throw_over: target "${q.throw_over.target}" is not an actor in this shot`);
+        if (q.throw_over && q.throw_over.rail == null) W(s.id, `${who}: throw_over needs rail: y | [x, y] (the rail top, stage px)`);
+        if (q.haul && !keys.has(q.haul.by)) W(s.id, `${who}: haul: by "${q.haul.by}" is not an actor in this shot (the one whose hand hauls)`); // H2-E030 E
+        if (q.haul && !Array.isArray(q.haul.to) && !Array.isArray(q.haul.toRel)) W(s.id, `${who}: haul needs to: [x, y] or toRel: [dx, dy] (where it lands, px from the hauler's feet)`);
+        if (q.haul && q.haul.lifter && !keys.has(q.haul.lifter)) W(s.id, `${who}: haul: lifter "${q.haul.lifter}" is not an actor in this shot`);
+        if (q.tumble && !Array.isArray(q.tumble.to) && !(q.tumble.rest != null ? q.tumble.rest !== false : (ctx.H2_DATA.cast.motion || 1) >= 11)) W(s.id, `${who}: tumble needs to: [x, y] (where the body's middle comes to rest) — or rest: "style" (rolls down its flight, H2-E033 pass 2F)`);
+        if (q.strike && q.strike.hand != null && q.strike.hand !== 0 && q.strike.hand !== 1) W(s.id, `${who}: strike hand must be 0 (the lead hand) or 1 (the rear hand)`);
+        // H2-SP01 pass C: the cleave's dead are actors of the shot (not the stroke's own target); a strike at a non-actor must name a drone
+        if (q.strike && Array.isArray(q.strike.cleave)) { for (const k of q.strike.cleave) if (!keys.has(k)) W(s.id, `${who}: strike cleave: "${k}" is not an actor in this shot`); if (q.strike.cleave.includes(q.strike.target)) W(s.id, `${who}: strike cleave repeats its own target "${q.strike.target}" (cleave = the OTHER dead the stroke passes)`); if (q.strike.cleave.length > 3) W(s.id, `${who}: strike cleave: ${q.strike.cleave.length} more dead — a stroke takes two or three in all`); }
+        // motion 19 (laser cut): strike `lcut` / `cleaveLcut` = one of the cut kinds (or false); it only acts at motion >= 19 with a laser_blade in hand
+        if (q.strike) { const LC = ["waist", "diag", "neck", "chest", "arm0", "arm1"]; const bad = (v) => v !== undefined && v !== false && !LC.includes(v);
+          if (bad(q.strike.lcut)) W(s.id, `${who}: strike lcut "${q.strike.lcut}" is not a cut (waist | diag | neck | chest | arm0 | arm1 | false)`);
+          for (const v of [].concat(q.strike.cleaveLcut ?? [])) if (bad(v) || /^arm/.test(v || "")) W(s.id, `${who}: strike cleaveLcut "${v}" is not a kill cut (waist | diag | neck | chest)`);
+          if (typeof q.strike.lcut === "string" && !((ctx.H2_DATA.cast.motion || 1) >= 19 || (st.motion || 0) >= 19)) W(s.id, `${who}: strike lcut needs motion 19 (cast.json motion or stage.motion) — ignored here`); }
+        if (q.strike && typeof q.strike.target === "string" && !keys.has(q.strike.target) && !(st.objects || []).some((o) => o.id === q.strike.target || (o.type === "drone_swarm" && o.id && q.strike.target.startsWith(o.id)))) W(s.id, `${who}: strike target "${q.strike.target}" is neither an actor nor an object (a drone id) in this shot`);
+        // motion 20 (carry): lift / set_down / support
+        if (q !== a && (q.lift || q.set_down || q.support !== undefined)) {
+          const k20 = q.lift ? "lift" : q.set_down ? "set_down" : "support", D20 = q[k20];
+          if (!((ctx.H2_DATA.cast.motion || 1) >= 20 || (st.motion || 0) >= 20)) W(s.id, `${who}: ${k20} needs motion 20 (h2/cast.json motion or this shot's stage.motion: 20) — ignored below it`);
+          if (D20 && !keys.has(D20.target)) W(s.id, `${who}: ${k20}: target "${D20 && D20.target}" is not an actor in this shot`);
+          else if (D20 && D20.target === who) W(s.id, `${who}: ${k20}: the target is the actor itself`);
+          const T20 = D20 && (st.actors || []).find((b) => keyOf(b) === D20.target);
+          const goEnd = Math.max(0, ...(a.do || []).filter((g) => g.go && g.t < q.t).map((g) => g.t + (g.go.dur || 0)));
+          if (D20 && (k20 === "set_down" || (k20 === "lift" && D20.dur !== 0)) && goEnd > q.t + 0.05) W(s.id, `${who}: ${k20} at ${q.t} s while a walk runs to ${goEnd.toFixed(2)} s — he would set to it walking (start it after the walk)`);
+          if (k20 === "lift" && D20) {
+            if (D20.carry && !["shoulder", "arms", "back"].includes(D20.carry)) W(s.id, `${who}: lift carry "${D20.carry}" — use shoulder / arms / back`);
+            if (T20 && D20.dur !== 0) { let p20 = T20.pose || "stand", dn = false; for (const r of T20.do || []) { if (r.t > q.t) break; if (r.pose) p20 = r.pose; if (r.down !== undefined) dn = !!r.down; if (r.rise) dn = false; } const pn = typeof p20 === "string" ? p20 : String(p20.base || p20.legs || ""); const sank = (st.actors || []).some((h) => (h.do || []).some((r) => r.t < q.t && r.support && r.support.target === D20.target && r.support.weak)); if (!dn && !sank && !/^(lie|z_lie|sleep|rest_|sit|slump|kneel|hug_knees|quail|tuck|cower|draped)/.test(pn)) W(s.id, `${who}: lift: "${D20.target}" is in "${pn}" at ${q.t} s — a lift takes a body lying / sitting / slumped (support a standing one; lift dur 0 = already carried)`); }
+          }
+          if (k20 === "set_down" && D20) {
+            if (D20.pose && !/^(lie_back|lie_side|sit_floor|sit_wall)$/.test(D20.pose)) W(s.id, `${who}: set_down pose "${D20.pose}" — use lie_back / lie_side / sit_floor / sit_wall`);
+            const carried = (a.do || []).some((r) => r.t <= q.t && r.lift && r.lift.target === D20.target) || (T20 && (T20.do || []).some((r) => r.t <= q.t && r.on && r.on.actor === who));
+            if (!carried) W(s.id, `${who}: set_down "${D20.target}" before any lift of it (a lift, lift dur 0, or its own on: { actor: "${who}" })`);
+          }
+          if (k20 === "support" && q.support === null && !(a.do || []).some((r) => r.t < q.t && r.support)) W(s.id, `${who}: support: null with no support before it`);
+        }
+      }
+    }
+    for (const o of st.objects || []) {
+      if (o.type !== "gunfire" || o.turn !== false) continue;
+      const A = (st.actors || []).find((a) => keyOf(a) === o.actor);
+      if (!A) { W(s.id, `gunfire turn:false: actor "${o.actor}" is not in this shot`); continue; }
+      const T = Math.min(...(o.shots || []).concat((o.bursts || []).map((b) => b[0])));
+      let p1 = A.prop ?? null, p2 = A.prop2 ?? null;
+      for (const q of A.do || []) { if (q.t > T) break; if (q.prop !== undefined) p1 = q.prop; if (q.prop2 !== undefined) p2 = q.prop2; if (q.draw_pistol) { const i = (q.draw_pistol === true ? 1 : q.draw_pistol.hand ?? 1); if (i) p1 = "pistol"; else p2 = "pistol"; } }
+      const hand = o.hand ?? (H2.isGun(tyOf(p1)) ? 1 : H2.isGun(tyOf(p2)) ? 0 : null);
+      if (hand == null || !H2.isGun(tyOf(hand ? p1 : p2))) W(s.id, `gunfire turn:false by ${o.actor}: no gun in ${o.hand != null ? "hand " + o.hand : "either hand"} at the first shot`);
+    }
+  }
+  const root = new E("div"), cam = root.appendChild(new E("div")); cam.setAttribute("class", "h2cam");
+  const svg = cam.appendChild(new E("svg")); svg.setAttribute("class", "h2svg");
+  const tint = cam.appendChild(new E("div")); tint.setAttribute("class", "h2tint");
+  const fl = root.appendChild(new E("div")); fl.setAttribute("class", "h2flash");
+  try {
+    const S = H2Stage.mountShot(root, { id: s.id, stage: st }, dur);
+    S.dur = dur;
+    // H2-E029 CQB kit: the draws need their body items
+    for (const A of S.list) {
+      const body = ((A.spec && A.spec.body) || []).map((b) => b.type), steps = (st.actors || []).find((a) => (a.key || String(a.who).split("@")[0]) === A.key)?.do || [];
+      if (steps.some((q) => q.draw_knives || q.sheathe_knives || q.draw_kunai) && !body.includes("knife_sheaths") && !body.includes("kunai_belt")) W(s.id, `${A.key} draws / sheathes knives but wears no body knife_sheaths (the knives would appear from nowhere)`);
+      if (steps.some((q) => q.draw_pistol || q.holster_pistol) && !body.includes("holster")) W(s.id, `${A.key} draws / holsters a pistol but wears no body holster`);
+    }
+    for (const w of S._m19bwarn || []) W(s.id, `motion 19b remains: ${w}`); // an actor `cut` on a body not dead from t 0 / an unknown kind (stage.js "motion 19b pass")
+    for (const w of S._m23warn || []) W(s.id, `motion 23 tired / winded: ${w}`); // breath / tired / slide_down below motion 23, an unknown tired pose, slide_down not from lean_wall (stage.js "motion 23 pass")
+    for (const w of S._m22warn || []) W(s.id, `motion 22 guns on the move / hand-overs: ${w}`); // give / grab_item / aim_move / throw_grenade / muzzle_shove / lean_on / gunfire pb fields, steps below motion 22 (stage.js "motion 22 pass")
+    for (const w of S._m21warn || []) W(s.id, `motion 21 loadout: ${w}`); // draw from an empty slot, stow into a taken slot, two long guns in one slot, steps below motion 21 (stage.js "motion 21 pass: loadout")
+    const out = {};
+    const N = 12;
+    let nanHit = null;
+    for (let k = 0; k <= N; k++) {
+      const t = (dur * k) / N;
+      H2Stage.renderShot(S, t, (s.start || 0) + t);
+      if (k % 3 === 0 && !nanHit) nanHit = findNaN(root, t); // H2-E036: NaN in a drawn attribute (a broken field) = ERROR
+      const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/.exec(S.cam.style.transform || "");
+      const [tx, ty, z] = m ? [+m[1], +m[2], +m[3]] : [0, 0, 1];
+      for (const A of S.list) {
+        if (A.cur.hidden) continue;
+        const sx = A.cur.x * z + tx, sy = A.cur.y * z + ty, hy = A.headPx ? A.headPx[1] * z + ty : sy;
+        const o = (out[A.key] ||= { off: 0, n: 0, walk: 0, hs: [] });
+        o.n++;
+        if (A.headPx && !A.isCrowd) o.hs.push((sy - hy) / 0.88 / 1080); // head centre → feet ≈ 88 % of the figure
+        if (sx < -40 || sx > 1960 || hy > 1080 || sy < 0) o.off++;
+        if (meta && meta.walk && meta.walk[2] > meta.walk[0]) { const [x0, y0, x1, y1] = meta.walk; if (A.cur.x < x0 - 60 || A.cur.x > x1 + 60 || A.cur.y < y0 - 25 || A.cur.y > y1 + 25) o.walk++; }
+      }
+    }
+    // framing (owner 2026-11-01, H2-E020: "too many close shots, the people fill the frame, the setting can't be seen"):
+    // the biggest figure's median on-screen height. > 60 % of the frame = a close shot — only on a key beat, marked
+    // stage.framing: "close" (H2_SHOT_GUIDE "Framing"); the part-level budget is summed below.
+    if (nanHit) { errors++; console.log(`ERROR ${s.id}: NaN drawn at ${nanHit} — a field the engine could not read (a box for a polygon, a missing point …)`); }
+    let big = 0;
+    for (const o of Object.values(out)) if (o.hs.length) { const h = [...o.hs].sort((a, b) => a - b)[o.hs.length >> 1]; big = Math.max(big, h); }
+    frames.push({ id: s.id, h: big, close: st.framing === "close" });
+    if (big > 0.6 && st.framing !== "close") W(s.id, `close framing: a figure fills ${Math.round(big * 100)} % of the frame height — pull the camera back (figures 25–45 %, H2_SHOT_GUIDE "Framing") or mark stage.framing "close" on a key beat`);
+    for (const [k, o] of Object.entries(out)) {
+      if (o.off > o.n * 0.6) W(s.id, `${k} is outside the camera frame for most of the shot`);
+      const spec = (st.actors || []).find((a) => (a.key || a.who.split("@")[0]) === k);
+      if (o.walk > o.n * 0.5 && !spec?.offWalk && !spec?.ride) W(s.id, `${k}'s feet leave the plate's walk area (add "offWalk": true if intended)`);
+    }
+    const late = JSON.stringify(S.shot.stage, (k, v) => (k === "_stage" || k === "_e25ev" || k === "_e25" ? undefined : v)).match(/"(t|at)":(\d+(\.\d+)?)/g) || [];
+    const endT = st.time ? (st.time.dur || dur) : dur; // H2-E033 R: a re-staged (time-warped) stage keeps the source shot's times
+    for (const x of late) { const v = parseFloat(x.split(":")[1]); if (v > endT + 0.01) { W(s.id, `${x} is past the shot end (${endT.toFixed(2)} s)`); break; } }
+    if (args.verbose) console.log(`ok ${s.id} (${dur.toFixed(1)} s, ${S.list.length} actors, ${S.crowds.reduce((a, c) => a + c.m.length, 0)} crowd, ${S.objs.length} objects)`);
+  } catch (e) {
+    errors++;
+    console.log(`ERROR ${s.id}: ${e.message}\n${(e.stack || "").split("\n").slice(1, 3).join("\n")}`);
+  }
+}
+if (frames.length) {
+  const withFig = frames.filter((f) => f.h > 0), n = withFig.length || 1, pct = (f) => Math.round((withFig.filter(f).length * 100) / n);
+  const close = withFig.filter((f) => f.h > 0.6);
+  console.log(`framing: wide ≤ 25 % ${pct((f) => f.h <= 0.25)}% · full 25–45 % ${pct((f) => f.h > 0.25 && f.h <= 0.45)}% · medium 45–60 % ${pct((f) => f.h > 0.45 && f.h <= 0.6)}% · close > 60 % ${pct((f) => f.h > 0.6)}% (budget ≤ 12 %)`);
+  if (close.length > Math.max(1, Math.round(n * 0.12))) { warns++; console.log(`  ! framing: ${close.length} close shots of ${n} with figures (> 12 %) — keep close-ups for the key beats`); }
+  for (let i = 1; i < frames.length; i++) if (frames[i].h > 0.6 && frames[i - 1].h > 0.6) { warns++; console.log(`  ! ${frames[i].id}: two close shots in a row (${frames[i - 1].id}) — open one of them up`); }
+}
+// every blow must reach (owner 2026-10-31): reach-check runs on its own for the shots with a strike / combo; a miss is a warning
+const fights = shots.filter((s) => /"(strike|combo)"/.test(JSON.stringify(s.stage)));
+if (fights.length && !args.noreach) {
+  const rc = path.join(path.dirname(fileURLToPath(import.meta.url)), "reach-check.mjs");
+  const r = spawnSync(process.execPath, [rc, dir, ...(args.file ? ["--file", args.file] : []), "--shots", fights.map((s) => s.id).join(",")], { encoding: "utf8" });
+  const lines = `${r.stdout || ""}`.trim().split("\n").filter(Boolean);
+  for (const l of lines) console.log(/^(every blow|\d+ blow)/.test(l) ? `reach: ${l}` : `  ${l}`);
+  if (r.status === 1) warns += lines.filter((l) => /^\s*!/.test(l)).length || 1;
+  else if (r.status) { warns++; console.log(`  ! reach-check failed (exit ${r.status}): ${`${r.stderr || ""}`.trim().split("\n").slice(-2).join(" ")}`); }
+}
+console.log(`${shots.length} stage shots · ${errors} errors · ${warns} warnings`);
+process.exit(errors ? 1 : 0);

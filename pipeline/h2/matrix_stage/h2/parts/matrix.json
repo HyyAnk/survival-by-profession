@@ -1,0 +1,1857 @@
+{
+ "note": "fight-matrix.mjs output — every weapon × situation (generated; rewritten on every run)",
+ "shots": [
+  {
+   "id": "mx_coupling_pin__stand",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "coupling_pin",
+       "bagged": false
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_stand",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_coupling_pin__crouch",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "coupling_pin",
+       "bagged": false
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_crouch_over",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_coupling_pin__kneel",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "coupling_pin",
+       "bagged": false
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "kneel",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_coupling_pin__lower",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "coupling_pin",
+       "bagged": false
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 970,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_stand",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_coupling_pin__higher",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "coupling_pin",
+       "bagged": false
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 910,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_stand",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_coupling_pin__crawl",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "coupling_pin",
+       "bagged": false
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 1078,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_crawl",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_coupling_pin__prone",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "coupling_pin",
+       "bagged": false
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 1078,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_prone_reach",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_coupling_pin__supine",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "coupling_pin",
+       "bagged": false
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 1078,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "z_supine_claw",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_coupling_pin__emerge",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "coupling_pin",
+       "bagged": false
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_stand",
+      "offWalk": true,
+      "do": [
+       {
+        "t": 0,
+        "emerge": {
+         "dur": 2.4,
+         "hole": true
+        }
+       }
+      ]
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_coupling_pin__toward",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "coupling_pin",
+       "bagged": false
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 1078,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_lie_toward_reach",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_mace__stand",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "mace",
+       "look": "flanged"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_stand",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_mace__crouch",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "mace",
+       "look": "flanged"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_crouch_over",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_mace__kneel",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "mace",
+       "look": "flanged"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "kneel",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_mace__lower",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "mace",
+       "look": "flanged"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 970,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_stand",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_mace__higher",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "mace",
+       "look": "flanged"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 910,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_stand",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_mace__crawl",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "mace",
+       "look": "flanged"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 1078,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_crawl",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_mace__prone",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "mace",
+       "look": "flanged"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 1078,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_prone_reach",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_mace__supine",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "mace",
+       "look": "flanged"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 1078,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "z_supine_claw",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_mace__emerge",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "mace",
+       "look": "flanged"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_stand",
+      "offWalk": true,
+      "do": [
+       {
+        "t": 0,
+        "emerge": {
+         "dur": 2.4,
+         "hole": true
+        }
+       }
+      ]
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_mace__toward",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "mace",
+       "look": "flanged"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 1078,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_lie_toward_reach",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_track_bar__stand",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "track_bar"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_stand",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_track_bar__crouch",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "track_bar"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_crouch_over",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_track_bar__kneel",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "track_bar"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "kneel",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_track_bar__lower",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "track_bar"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 970,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_stand",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_track_bar__higher",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "track_bar"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 910,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_stand",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_track_bar__crawl",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "track_bar"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 1078,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_crawl",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_track_bar__prone",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "track_bar"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 1078,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_prone_reach",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_track_bar__supine",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "track_bar"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 1078,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "z_supine_claw",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_track_bar__emerge",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "track_bar"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_stand",
+      "offWalk": true,
+      "do": [
+       {
+        "t": 0,
+        "emerge": {
+         "dur": 2.4,
+         "hole": true
+        }
+       }
+      ]
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_track_bar__toward",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "track_bar"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 1078,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_lie_toward_reach",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_gavel__stand",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "gavel"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_stand",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_gavel__crouch",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "gavel"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_crouch_over",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_gavel__kneel",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "gavel"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "kneel",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_gavel__lower",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "gavel"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 970,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_stand",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_gavel__higher",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "gavel"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 910,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_stand",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_gavel__crawl",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "gavel"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 1078,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_crawl",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_gavel__prone",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "gavel"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 1078,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_prone_reach",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_gavel__supine",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "gavel"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 1078,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "z_supine_claw",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_gavel__emerge",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "gavel"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 983,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_stand",
+      "offWalk": true,
+      "do": [
+       {
+        "t": 0,
+        "emerge": {
+         "dur": 2.4,
+         "hole": true
+        }
+       }
+      ]
+     }
+    ],
+    "objects": []
+   }
+  },
+  {
+   "id": "mx_gavel__toward",
+   "start": 0,
+   "end": 2,
+   "stage": {
+    "plate": "carpark_day",
+    "actors": [
+     {
+      "who": "you",
+      "key": "a",
+      "x": 640,
+      "y": 940,
+      "s": 2.74,
+      "face": 1,
+      "pose": "bar_ready",
+      "prop": {
+       "type": "gavel"
+      },
+      "do": [
+       {
+        "t": 1,
+        "strike": {
+         "target": "z",
+         "pose": "auto",
+         "weight": "kill",
+         "pt": "head"
+        }
+       }
+      ]
+     },
+     {
+      "who": "z_plain",
+      "key": "z",
+      "x": 1078,
+      "y": 940,
+      "s": 2.74,
+      "face": -1,
+      "pose": "z_lie_toward_reach",
+      "offWalk": true,
+      "do": []
+     }
+    ],
+    "objects": []
+   }
+  }
+ ]
+}

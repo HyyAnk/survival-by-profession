@@ -1,0 +1,90 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dashboard",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "pipeline/dashboard.mjs",
+        "--port",
+        "4317"
+      ],
+      "port": 4317
+    },
+    {
+      "name": "site",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "4320",
+        "--directory",
+        "site"
+      ],
+      "port": 4320
+    },
+    {
+      "name": "studio-H2-E010",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "hyperframes",
+        "preview",
+        "episodes/H2-E010_singer_zombie/video",
+        "--no-open",
+        "--port",
+        "3020"
+      ],
+      "port": 3020
+    },
+    {
+      "name": "studio-H2-E005",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "hyperframes",
+        "preview",
+        "episodes/H2-E005_construction-worker_zombie/video",
+        "--no-open",
+        "--port",
+        "3015"
+      ],
+      "port": 3015
+    },
+    {
+      "name": "studio-H2-E002-1",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "hyperframes",
+        "preview",
+        "episodes/H2-E002-1_waiter_zombie/video",
+        "--no-open",
+        "--port",
+        "3010"
+      ],
+      "port": 3010
+    },
+    {
+      "name": "sheets-H2-E030",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "4330",
+        "--directory",
+        "episodes/H2-E030_unemployed_zombie/h2/sheets"
+      ],
+      "port": 4330
+    },
+    {
+      "name": "video-H2-E034",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "4334",
+        "--directory",
+        "episodes/H2-E034_ninja_zombie/video"
+      ],
+      "port": 4334
+    }
+  ]
+}

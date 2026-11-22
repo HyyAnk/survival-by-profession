@@ -1,0 +1,173 @@
+# H2 backlog — after the first full H2 episode (new E001, 2026-10-17)
+
+The first full build: 217 shots (210 stage + 5 status cards + scorecard + file card), 40 plates, 16.75 min. These are
+the gaps the six planning agents hit, grouped by where the fix belongs. Each one was worked around inside the shot JSON,
+so nothing is blocking — they are the agenda for optimising H2.
+
+## Engine (channel/h2/stage.js, rig.js)
+- **Occlusion**: no way to put a figure behind plate furniture (desk, car, glass, reeds, door). Agents redraw the
+  occluder as a `shape` in the actor layer. Fix: a per-plate *foreground mask* (cut-out PNG layer of the plate,
+  `fg` region) or a `mask` object that clips actors below a line.
+- **Doors**: `doors` only slides; no hinged door that swings shut / opens a crack; fill opacity fixed at 0.45.
+- **Generic humans can't be actors** (no props, no `do` steps). Crowds can't change behaviour mid-shot
+  (`at`/`until`/`fade` on crowds). → allow `who: "g12"` (a generic id) as an actor; crowd `phases`.
+- **Movement + cycle**: `go` overrides `cycle` (no climbing up a ladder, no paddling while gliding). → `go.cycle`.
+- **Poses don't combine** (kneel legs + reach arms): needs a pose mixer `{legs: "kneel", arms: "reach_forward"}`.
+- **Props**: `setProp` ignores a new spec of the same prop type (rotation can't change); missing props: bucket,
+  crisps, medicine box, ice pack, bag/backpack, jacket, badge, chain/padlock, glass shard, kayak/boat.
+- **Shapes can't move or animate**; `footprints` colour fixed; `glow.follow` only tracks heads.
+- **`lie_*` poses** extend toward the back (face −1 needed); no "sleeping in bed" pose (head on pillow, blanket).
+- **Jump arcs shrink the figure** (scale follows the airborne y) → scale from the take-off ground y.
+- **`word`** can't be laid in perspective (roof paint); fonts: hand = Segoe Print (local), League Gothic bundled.
+- **`water_ground`** (second ground line, e.g. figures on water, on a tower platform) is not read → support
+  `grounds: [{area, ground}]` per plate.
+- `say` only flaps on quoted lines; whispers ("danger") get no mouth.
+
+## Plates (episodes/<ep>/h2/plates_meta.json) — measured corrections, not applied (shots already compensate)
+| plate | correction |
+|---|---|
+| leisure_doors | figures ×1.35; doors x 600–1270, threshold ≈ [950,770]; landing y 745–810 is walkable |
+| er_doors_out | figures ×0.9; sliding opening x 828–1228, y 352–807 |
+| nurses_station | switch box at ≈ (1650,818); floor reaches x 1780 at y 1010 |
+| waiting_room | desk back ≈ (330,732–765); sliding doors x 1132–1364, y 368–636 (painted closed); chairs oversized |
+| iso_exterior | ground ≈ [[800,212],[1060,300]]; door x 880–1010, y 545–795 → outer_door ≈ [945,800] |
+| airlock / airlock_dawn | ground ≈ [[800,380],[1000,630]] |
+| airlock_flashback | ground ≈ [[840,440],[1060,610]] |
+| iso_ward | ground ≈ [[600,230],[1000,560]]; beds y 560–610 need ×1.3–1.4 |
+| classroom_flashback | ground ≈ [[610,280],[770,505]] |
+| courtyard_garden | ×1.55 → ground ≈ [[790,370],[1040,540]] |
+| bedroom_night | ×1.4 → ground ≈ [[800,590],[1060,780]] |
+| river_morning | ground ≈ [[640,140],[1060,330]] |
+| river_boat | figures on water need ≈ ×0.65–0.85 (second ground line) |
+| river_to_supermarket | rooftop figure s ≈ 0.5 |
+| lobby | figures right behind the glass (y 700–750) ×0.9; main door x 67–387 |
+| sports_hall(_night) | back wall ×0.85; sleepers ×0.75 |
+| diving_tower | far deck ×0.5; near deck too thin to stand on |
+| pool_hall | whiteboard writing area x 95–290, y 480–750 |
+| firstaid_room | figures ≈ 20 % small near door/bed; couch pad y ≈ 612 |
+**Lesson**: estimating `ground` from a grid is not good enough — measure against a known object (door 2 m, chair seat
+0.45 m, bench, railing 1 m) per plate, or let the plate prompt include a reference object at a known spot.
+
+## Pipeline
+- `run.mjs voice` re-times shots while agents plan → plan with `%` everywhere (SFX `at` now also accepts `%`).
+- Split shots (`_1`, `_2`) carry no `clause` text in this cut → agents guessed split points.
+- H1 card photos (status polaroid, scorecard portrait, file-card polaroids) come from stage stills
+  (`h2/preview/stills`, `_portrait.json`) — automate as `pipeline/h2/stills.mjs`.
+- `hyperframes check` needs `--timeout 120000` for a full H2 episode (heavy SVG mount).
+- One planning agent per 1–2 parts worked (≈ 25 min each, 6 in parallel).
+
+## From H2-E005 (Farmer, 2026-10-21)
+- Animals: climb / carried state (a dog pushed up a ladder, lowered on a strap), lying on the side, front/back views.
+- Animal crowds depth-sort with actors only when the plate has occluders (planners add a dummy `fg`): always sort crowds.
+- `water` ignores `color` (grain / diesel pours); no hose object; no kick pose; no hay-bale prop / carry pose.
+- Movable vehicle bodies (recovery truck reversing, lorry ramp swinging up), opening gates (mart gates painted shut).
+- `phone_ui`: signal bars / "no service" state.
+- A shot carries one plate: no quick multi-plate memory flashes inside one narration line (split the cut instead).
+
+## Done in the engine pass 2026-10-21
+- Vehicles (`vehicle`: car, van, pickup, recovery, lorry, livestock with a rear ramp, plough) with moves, riders seen
+  through the windows, lights, beacon, exhaust; hinged doors and gates (`hinge`: door, steel, field_gate, bars).
+- Held props turn over time (`propTo`), a re-given prop re-aims (setProp no longer ignores the same type), `rot` works on
+  upright props; pose mixer (`{legs, arms}`), poses `kick`, `hook_low`.
+- `go.cycle` (move while running a cycle); animal `climb` cycle and `dangle` pose.
+- Crowds always depth-sort with actors (opt out: crowd `layer: "back"`).
+Still open from the lists above: animals lying on the side / front-back views, `water` colour, hose and hay-bale props,
+`phone_ui` signal state, multi-plate flashes in one shot, moving `shape`s, generic humans as actors, crowd phases,
+jump arcs scaling, second ground line.
+- Engine pass 2 (same day): calibrated strides (no foot sliding at any size), torch beam from the hand (`aim`), crowd `look`
+  (up / down / camera / a point), actor `head` tilt, mouth for unquoted talk (`expr: "talk"`, `chat`), `blink: false`,
+  `h2-light` plate-light vs scene-time check (also in h2-merge). The light check found 8 clear mismatches in H2-E005 and 9 in
+  H2-E004 (both already rendered) — see `node pipeline/run.mjs h2-light <ID>`.
+- Engine pass 3 (same day): several ground lines per plate (`grounds` areas / ids, actor + crowd `ground`, step `ground`),
+  size blends take-off → landing during a move (jumps no longer shrink), step `resize`, gait `jump` (+ poses `jump_air`,
+  `land`), props hay_bale / food_tray / blanket / key_ring / chain / hose_nozzle, body `blanket`, held in the mouth
+  (`hand: "mouth"`), `water` colour, rope styles chain / hose.
+Still open: animals lying on the side / front-back views, generic humans as actors, crowd phases, partial occlusion,
+`phone_ui` signal state, multi-plate flashes, moving `shape`s.
+- Engine pass 4 (same day): generic people as actors (`who: "generic"` / `"g<seed>"`, `dress`), crowd `phases` (behaviour
+  changes inside a shot, chained positions) + `go.away` scatter, crowds keep their travel facing after a move.
+Still open: animals lying on the side / front-back views, partial occlusion, `phone_ui` signal state, multi-plate flashes,
+moving `shape`s.
+- Engine pass 5 (same day): partial occlusion `sink` (actors, steps, crowds; grass / leaves / crowd / water edges),
+  `phone_ui` signal + notice, `stage.flash` (other plates cut in inside one shot; build.mjs + preview.mjs place the images),
+  moving `shape` keys, a readable mouth on beards.
+Still open: animals lying on the side / front-back views.
+- 2026-10-21 (owner): chat bubbles wrapped at 24 characters and sized by character count, so text ran past the bubble and
+  off the phone screen. Now wrapped by the measured word widths (Inter em table in stage.js `textWidth`), long words split.
+  Rendered videos affected: H2-E005 (17 of 26 messages, 14–26 px over), H2-E002-2 (1, 9 px) — fixed on their next build.
+
+## Plate doors (2026-10-21, owner review of H2-E005 at 1:46)
+The north shutter was a flat grey box with guessed corners and thin slats that did not match the painting. Done: measured
+`plates_meta.doors` (roll / leaf), the moving door is cut from the plate itself (strips for a roll shutter, two affine
+triangles for a leaf), leaf swing on the closed→open ellipse, `patch` / `inside` behind it, `plate_zoom.py`, validator
+warning. H2-E005: north_shutter (3 light variants), landing_shutter, lorry_ramp. Open: a door whose painted state shows
+neither side clean (painted half open hinged door) still needs a plate variant; older episodes (H2-E001…E004) keep their
+box doors until rebuilt.
+
+## From H2-E029 fight agents (2026-11-06)
+- gunfire `turn:false` aims with the actor's explicit `s` and ignores its ground-line scale (bus roof s8_014 needed `s: 1.33`;
+  rope rider s1_037 aimed ~80 px low, target offset by hand). Fix in stage.js, then remove the hand offsets in E029 p01/p08.
+- fight-gen: a sloped queue (stairs) puts every zombie at the front zombie's y; it should follow the ground line per zombie.
+- fight-gen: does not set `offWalk` for actors on non-walk grounds (stair flights, roofs); agents add it in a post-pass.
+- fight-gen: the guards of Day 0 (living men who shoot back) cannot be generated: enemies are always zombies without guns.
+- No two-can carry prop (rope `load` cannot offset from the hand); no lying pose fitting a 305 px bed; no glasses-off step.
+- gunfire `front: false` does not draw tracers behind the actors (E029 s10_030/031 turned tracers off instead).
+- render-chunks (E029 2026-11-06): re-voicing 8 lines changed the narration envelope everywhere (envelope.py normalises to the
+  WHOLE narration's 95th percentile), so 12 unchanged blocks hashed differently (env3 line only) and a re-stilled status-card
+  background (byte-different jpg, same picture) flagged one more → 65 % "to render" instead of 15 %. Relinked by hand
+  (scratchpad env_relink.py). Fix: freeze the envelope scale per episode (store it at the first full render) or let sigMatch
+  ignore env3 for blocks without a re-voiced line; hash stills by pixels, not bytes.
+
+## From H2-E018 v05 (teacher, 2026-11-06) — engine gaps the planners/reviewers worked around
+- **fight-gen + long weapons**: reach and thrusts are measured from knife geometry; `lab_point` (56-unit rod) thrusts angled up past
+  the head and the auto step-in pushed the hero through the queue. Workaround used everywhere: `strike` pose `cross`, wind `bar_ready`,
+  `step:false`, `smear {hand:1, tip:55}`, targets ~90 units feet-to-feet. Wanted: fight-gen weapon profiles (rod/spear/bar reach).
+- **Plates_meta `ext` scalar vs real margins**: reused v04 metas carried `ext: 0.25` while the `__ext.jpg` margins were different →
+  stretched plates at zoom < 1. Fixed by template-fitting each `__ext.jpg` (scratchpad extfit.py logic): plate-extend should refuse a
+  scalar or verify `ext` against the image (or h2-merge should check it).
+- `plate_fade` has no reverse/fade-out; vehicles are not depth-sorted with actors (a van wheel drew over the fisherman); `lie_front`:
+  reach-check and the renderer put the head on opposite sides; no head-shake cycle; `jerrycan` has no pour tilt.
+- Missing props: bowling ball, round fire bell (code shapes used), a signpost with a panel (a `staff` pole used), a BENT bar, a
+  transport helicopter with a rear ramp (olive `air_ambulance` used), passing scenery for cab windows (cab shots feel parked).
+- Glass `doors` (library double doors) draw semi-transparent leaves while opening.
+- (H2-E018, 2026-11-07) `tumble` with `slope: "auto"` on a right-hand flight (`flight_r`) rolls the body the LEFT flight's way —
+  sh_s5_039 used flat tumbles instead. New opt-in rig options this pass: `staff.plate` (signpost plate), `steel_bar.bent`.
+
+## From H2-E020 v05 fix pass (2026-11-08)
+- `van` kind: no `door` option — the cab door had to be hand-drawn shapes (E020 sh_s6_030).
+- lamp_bar `clip` ride: `rideFace` cannot change over time — turning on the bar needs two "you" copies swapped by hide/show (E020 sh_s2_012/014).
+- `ob_truck` / `box_truck`: side view only — no rear/front/yaw view like the car kinds (E020 sh_s5_023 used a plain code box).
+- No visible trigger finger / hand on a long gun in aim poses — a "close on the finger on the trigger" beat cannot be drawn (E020 sh_s10_044).
+- `shape` scale is uniform only — a cloth rising/unfurling cannot stretch on one axis (E020 sh_s3_004).
+
+- DONE 2026-11-19 (pass C, motion 15: guide/ground-fights.md "Motion 15") — (H2-E037 F09, 2026-11-18) after a `fall_off` step the body's position used for blow placement (fight matrix / reach-check head lookup) stays at its START point, so a later blow at the fallen body can't find its head — fix: update the target's resting root after fall_off.
+- DONE 2026-11-19 (pass C: motion 15 / cycle `legs: "base"`; poses `shush` / `hand_over_mouth` / `hands_over_eyes` + `armFront` — guide/everyday-acting.md "Motion 15") — (H2-E037 PB, 2026-11-19) any CYCLE (nod, pant, scrub, shake_head) on a seated or kneeling figure stands it up — cycles should keep the base pose's legs (sit_chair / kneel) and only move the upper body / head. Also: an arm can't be drawn IN FRONT of the head (finger-to-lips reads as a hand at the jaw).
+- DONE 2026-11-19 (pass C: step `wear`, actor `body_add` / `body_hide` / `body_off`, slip_off `color` / `propArgs`, `recorder { top }` — guide/cast-items.md "H2-E037 engine pass C") — (H2-E037 reviewers R3/R4, 2026-11-19) wish list: put a worn body item back on a figure mid-shot (rope_coil after use); a colour for a dropped free prop (rope coil); hide / add one cast body item for one shot (Pryce's chest radio); `recorder` prop needs a top face.
+- DONE 2026-11-19 (pass C: hinge `interior` — dark room / a cut of any plate; guide/set-pieces.md "a door that opens onto a room") — (H2-E037, 2026-11-18) a `hinge` on a painted-closed door filled the opening with a flat colour.
+
+## From H2-E038 (Farmer, 2026-11-19) — engine wishes found while building
+- reach-check cannot see burn strikes (the mount strips `strike { pose: "burn" }` before `contacts()`): agents checked burn reach by hand.
+- A shove with `hit.getup` sometimes leaves the dead STANDING (F03 sh_s2_007, F07): the knockdown had to be written by hand.
+- `hill_sink` on a plate drags everything above the polygon (the catwalk + back wall) down with the pile: MK2 used a plate_fade to the sunk twin.
+- The pitchfork is drawn longer than the reach the fight matrix accepts: tines pass the head at accepted distances (p06 010_1, p07 024).
+- DONE motion 17 (fire pass 2026-11-19, set-pieces.md "Fire (motion 17)"): `path_fire` near the lens draws big flat flame blobs (needs h ≈ 1.2, low ≈ 0.12); p05 sh_s5_017 / cold open sh_s1_006.
+- `phone_ui` `notice` with a message thread clears the chat bubbles.
+- DONE motion 17 (whole-figure char): Burnt bodies keep their clothes' colours after a cut (only the head reads charcoal) — p05 sh_s5_012/014.
+- Code rear view of galloping cattle near the lens is big and stiff (p05 sh_s5_021).
+
+- DONE motion 17: bonfire code flames under the painted-pile occluder showed as red spikes (E038 0:37–0:45); burning bodies drawn as stacked candle flames; far `crowd_sea` = a sheet of white rings (E038 0:40, E019) — crowd_sea motion 17 note in set-pieces.md.
+- action-detail SAMEDEATH counts every sink kill as "back" although motion 18 B draws clawing / falling-back variants (E038 sh_s8_028) — read the sink event's variant.
+- Motion 18 body flame mantle on lying bodies at close range: flames thin strips once dying (E038 sh_s10_029); far path_fire lines at the horizon still a little saw-toothed (sh_s5_018).
+- dance_ticket text mirrored when the holder faces left — opt-in `read: true` added 2026-11-20 (cast-items.md); make it default at the next motion level.
+
+## From H2-SP01 v13 re-plan (2026-11-20)
+- `look: "thermal"`: plate cut-outs (fg occluders, e.g. cars) are greyed differently from the plate → lighter patches with visible polygon edges (SP01 sh_s1_058); dead from a crowd `enter` phase are not tinted cold; dead still read as faint grey figures (v13 rule: the dead run cold = should vanish / near-black).
+- `cam.roll` tilts the plate but barely the `pov_arms` layer (screen-space) → POV dutch angles read weak (SP01 sh_s1_002/003/007).
+- Robot cut halves are not carried across cuts (next shot needs `robot_wreck` approximations) (SP01 sh_s6_033 → 034).
+- action-detail IDLE flags the kneeling legs of a waist-cut robot as an idle robot (false alarm, SP01 sh_s6_067).
+
+## From H2-E038 armed-allies pass (2026-11-21)
+- Named pitchfork poses (`staff_thrust` …) do not aim at the target; only `pose: "auto"` lands; `staff_thrust~u6` → "unknown pose" when named (A57, sh_s9_022).
+- From a raised deck / porch, body blows at a dead one standing on the ground below miss by 11–17 u for bat_swing_mid / bar_backhand / bar_fend / bat_sweep; only bat_swing_low reaches (A57).
+- motion-26 reach filter checks distance, not height: an un-`vary:false` slasher kill can vary to bar_whip and land ~11 u too high (engine fix agent note).
+- reach-check measures `fend` shoves from the slasher tip, not the haft contact → false warnings (A21 sh_s3_032).

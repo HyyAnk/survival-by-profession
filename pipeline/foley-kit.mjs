@@ -1,0 +1,120 @@
+#!/usr/bin/env node
+// Foley kit (auto foley pass, 2026-11-22): single hits for pipeline/h2/foley.mjs, cut out of the channel's multi-hit SFX
+// (pipeline/foley_kit.py) → channel/audio/sfx/foley/<group>_<n>.mp3, registered in channel/audio/library.json as `fol-<group>-<n>`
+// (`foley: "<group>"`, an explicit `mix` class) and listed in channel/audio/foley_kit.json { groups: { <group>: [ids] } }.
+//   node pipeline/foley-kit.mjs [--only <group prefix>] [--force]
+// Run once for the channel (the kit is shared by every episode); re-run with --force after changing a recipe.
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { CHANNEL_DIR, readJson, writeJson, parseArgs, log } from "./lib/common.mjs";
+
+const args = parseArgs();
+// group → { src: [library ids], mix, opt: slicer options }
+const STEP = { mix: "soft", opt: ["--len", "0.34", "--min-gap", "0.26", "--max", "4"] };
+const RUN = { mix: "soft", opt: ["--len", "0.28", "--min-gap", "0.17", "--max", "4"] };
+const FALL = { mix: "normal", opt: ["--first", "--len", "0.95"] };
+const HIT = { mix: "normal", opt: ["--first", "--len", "0.55"] };
+const SWISH = { mix: "soft", opt: ["--first", "--len", "0.5"] };
+const GUN = { mix: "loud", opt: ["--first", "--len", "1.1"] };
+const DOOR = { mix: "normal", opt: ["--first", "--len", "1.6"] };
+const R = {
+  // footsteps: walk / run per surface
+  "step-concrete-walk": { ...STEP, src: ["footsteps-walk-concrete", "footsteps-concrete-slow", "footsteps-soft-concrete", "footsteps-out-concrete", "footsteps-concrete-night"] },
+  "step-concrete-run": { ...RUN, src: ["footsteps-running-concrete", "footsteps-run-concrete", "footsteps-concrete-quick"] },
+  "step-road-walk": { ...STEP, src: ["footsteps-walk-tarmac", "footsteps-road-slow"] },
+  "step-road-run": { ...RUN, src: ["footsteps-running-tarmac", "footsteps-run-concrete"] },
+  "step-wood-walk": { ...STEP, src: ["footsteps-planks-slow", "footsteps-wood-slow", "footsteps-wood-floor"] },
+  "step-wood-run": { ...RUN, src: ["footsteps-run-wood", "footsteps-running-wood", "footsteps-run-wood-floor", "footsteps-wood-jetty-run"] },
+  "step-grass-walk": { ...STEP, src: ["footsteps-walk-grass", "footsteps-grass-slow", "footsteps-grass-soft"] },
+  "step-grass-run": { ...RUN, src: ["footsteps-grass-run", "footsteps-run-grass", "footsteps-run-stubble"] },
+  "step-gravel-walk": { ...STEP, src: ["footsteps-gravel-road-slow", "footsteps-gravel-slow", "footsteps-gravel-pair"] },
+  "step-gravel-run": { ...RUN, src: ["footsteps-gravel-two", "footsteps-gravel-tunnel"] },
+  "step-dirt-walk": { ...STEP, src: ["footsteps-soil-pair", "footsteps-grass-slow"] },
+  "step-mud-walk": { ...STEP, src: ["footsteps-mud-walk", "footsteps-mud-slow"] },
+  "step-wet-walk": { ...STEP, src: ["footsteps-wet-road-pair"] },
+  "step-wet-run": { ...RUN, src: ["footsteps-splash-tiles"] },
+  "step-metal-walk": { ...STEP, src: ["footsteps-iron-deck", "footsteps-iron-soft", "footsteps-metal-grate"] },
+  "step-metal-run": { ...RUN, src: ["footsteps-running-metal", "footsteps-iron-run"] },
+  "step-tile-walk": { ...STEP, src: ["footsteps-tile-hall", "footsteps-two-tiles", "footsteps-soft-lino"] },
+  "step-tile-run": { ...RUN, src: ["footsteps-run-tiles", "footsteps-running-marble"] },
+  "step-carpet-walk": { ...STEP, src: ["footsteps-carpet-slow", "footsteps-carpet-soft"] },
+  "step-carpet-run": { ...RUN, src: ["footsteps-run-carpet"] },
+  "step-stone-walk": { ...STEP, src: ["footsteps-stone", "footsteps-stone-soft"] },
+  "step-stone-run": { ...RUN, src: ["footsteps-stone-run", "footsteps-stone-quick"] },
+  "step-snow-walk": { ...STEP, src: ["footsteps-snow"] },
+  "step-sand-walk": { ...STEP, src: ["footsteps-sand-slow", "footsteps-shingle-slow"] },
+  // a body hitting the ground per surface
+  "fall-concrete": { ...FALL, src: ["body-fall-concrete", "body-drop-concrete", "body-fall-floor", "body-fall-thud"] },
+  "fall-road": { ...FALL, src: ["body-fall-tarmac", "body-fall-asphalt"] },
+  "fall-wood": { ...FALL, src: ["body-fall-wood-floor", "body-drop-wood"] },
+  "fall-grass": { ...FALL, src: ["body-drop-grass", "body-drop-wet-grass"] },
+  "fall-dirt": { ...FALL, src: ["body-fall-dirt", "body-drop-grass"] },
+  "fall-hay": { ...FALL, src: ["body-fall-hay", "body-drop-straw"] },
+  "fall-tile": { ...FALL, src: ["body-fall-tiles", "body-lands-tiles-soft", "body-drop-marble"] },
+  "fall-carpet": { ...FALL, src: ["body-drop-carpet", "body-fall-carpet"] },
+  "fall-metal": { ...FALL, src: ["body-fall-steel-floor", "body-slump-steel", "body-drop-cargo-deck"] },
+  "fall-mud": { ...FALL, src: ["body-mud-splat"] },
+  "fall-sand": { ...FALL, src: ["body-drop-sand"] },
+  "fall-soft": { ...FALL, src: ["body-slump-soft", "body-knees-concrete"] },
+  // blows (contact) and the swing before it
+  "hit-fist": { ...HIT, src: ["punch-hit", "punch-body-thud"] },
+  "hit-blunt": { ...HIT, src: ["gun-club-thud", "rifle-butt-hit", "body-hit-thud"] },
+  "hit-blade": { ...HIT, src: ["knife-stab-dull", "knife-thrust"] },
+  "swish-light": { ...SWISH, src: ["knife-swish", "punch-whoosh", "sword-swish", "staff-swish"] },
+  "swish-heavy": { ...SWISH, src: ["bar-swing-whoosh", "swing-whoosh-heavy", "bat-swish", "blade-whoosh-heavy", "baton-swing-whoosh"] },
+  // gunfire outdoors / indoors
+  "gun-pistol": { ...GUN, src: ["pistol-shot-outdoor", "pistol-shot-rooftop", "pistol-shots"] },
+  "gun-pistol-in": { ...GUN, src: ["pistol-shot-indoor", "pistol-shot-indoor-echo"] },
+  "gun-rifle": { ...GUN, src: ["rifle-shot", "carbine-crack", "rifle-shot-alley", "rifle-shot-apart"] },
+  "gun-rifle-in": { ...GUN, src: ["carbine-crack-stair", "rifle-crack-wall", "rifle-shot-tunnel"] },
+  "gun-shotgun": { ...GUN, src: ["shotgun-blast", "shotgun-boom-far-marsh"] },
+  "gun-shotgun-in": { ...GUN, src: ["shotgun-blast-indoor", "shotgun-boom-hall-echo"] },
+  // doors
+  "door-open": { ...DOOR, src: ["door-creak-open", "door-wood-open", "door-creak-open-soft", "door-creak-push"] },
+  "door-open-metal": { ...DOOR, src: ["door-open-metal", "door-creak-metal", "door-creak-steel"] },
+  "door-close": { ...DOOR, src: ["door-close-soft", "door-handle-click"] },
+  "door-slam": { ...DOOR, mix: "loud", src: ["door-slam-wood", "door-slam", "door-slam-oak"] },
+  "door-slam-metal": { ...DOOR, mix: "loud", src: ["door-slam-metal"] },
+};
+
+const libP = path.join(CHANNEL_DIR, "audio", "library.json"), kitP = path.join(CHANNEL_DIR, "audio", "foley_kit.json");
+const lib = readJson(libP), kit = readJson(kitP, { groups: {} });
+const byId = Object.fromEntries(lib.items.map((x) => [x.id, x]));
+const outDir = path.join(CHANNEL_DIR, "audio", "sfx", "foley");
+fs.mkdirSync(outDir, { recursive: true });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foley-"));
+const py = path.join(path.dirname(fileURLToPath(import.meta.url)), "foley_kit.py");
+let made = 0;
+for (const [g, r] of Object.entries(R)) {
+  if (args.only && !g.startsWith(args.only)) continue;
+  if (kit.groups[g] && kit.groups[g].length && !args.force) continue;
+  // drop the old items of this group
+  lib.items = lib.items.filter((x) => x.foley !== g);
+  const ids = [];
+  for (const sid of r.src) {
+    const it = byId[sid];
+    if (!it) { log(`  ! ${g}: source ${sid} not in the library`); continue; }
+    const pre = path.join(tmp, `${g}__${sid}`);
+    const p = spawnSync("python", [py, path.join(CHANNEL_DIR, "audio", it.file), pre, ...r.opt], { encoding: "utf8" });
+    if (p.status) { log(`  ! ${g}: ${sid} failed ${(p.stderr || "").slice(-200)}`); continue; }
+    for (const s of JSON.parse(p.stdout || "[]")) {
+      if (s.lead_db > -14 && !r.opt.includes("--first")) continue; // the slice starts inside the tail of the previous hit
+      const n = ids.length + 1, id = `fol-${g}-${n}`, rel = `sfx/foley/${g}_${n}.mp3`;
+      const q = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", s.file, "-ar", "48000", "-b:a", "192k", path.join(CHANNEL_DIR, "audio", rel)], { encoding: "utf8" });
+      if (q.status) { log(`  ! ${id}: ${q.stderr}`); continue; }
+      lib.items.push({ id, type: "sfx", file: rel, tags: ["foley", g], duration: s.dur, mix: r.mix, foley: g, source: `sliced from ${sid} (pipeline/foley-kit.mjs)`, license: it.license || "" });
+      ids.push(id);
+    }
+  }
+  kit.groups[g] = ids;
+  made += ids.length;
+  log(`${g}: ${ids.length} hit(s)`);
+}
+kit.updated = new Date().toISOString().slice(0, 10);
+writeJson(kitP, kit);
+writeJson(libP, lib);
+fs.rmSync(tmp, { recursive: true, force: true });
+log(`foley kit: ${made} new hits · ${Object.keys(kit.groups).length} groups → ${path.relative(CHANNEL_DIR, kitP)}`);

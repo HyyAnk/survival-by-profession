@@ -1,0 +1,262 @@
+# H2 guide module — aircraft
+
+Flying: fighter jets, cockpit/pilot's-eye shots, airflow, missiles, flight feel (E022).
+Part of `pipeline/h2/H2_SHOT_GUIDE.md` (read the core first; names → modules in `pipeline/h2/ENGINE_INDEX.md`).
+
+## H2-E022 engine pass (fighter pilot)
+
+2026-10-30, Dunmarsh Air Base. Demo shots + previewer: `episodes/H2-E022_fighter-pilot_zombie/h2/_demo/e022_demo.json`
+(`node episodes/H2-E022_fighter-pilot_zombie/h2/_demo/preview_demo.mjs --tag x [--shots id,id]`, `--validate` = no browser),
+contact sheet `…/_demo/e022_demo_sheet.png`. Rig units: a person = 100 (1.8 m).
+- **Hair `long_braid`** (women's set v2 — Elin; in the catalog / sheets / init / registry lists): a sleek pulled-back cap and ONE
+  thick braid. Side view: it hangs from the nape behind the neck and back to the waist (an `under` mass, behind the body line,
+  turning with the head); back view: down the centre of the back; front view: hidden. `{ "style": "long_braid", "color": "#141414" }`.
+  The tip is exposed (`J.braidTip`): a zombie **catches the braid** with a step `grip: { actor: "elin", at: "braid", hand: 1 }`.
+- **Headwear `flight_helmet`** `{ type, color? (#1f2f52 navy shell), visor? (#d9a838 gold), up?: true }` — a hard helmet over the
+  hair with an ear cup and visor-cover ridge; the gold visor DOWN over the eyes (default) or `up: true` on the brow. No oxygen
+  mask. (Engine: headwear `opts: { <flag>: { parts } }` = another state of the same item picked by an entry flag.)
+- **Prop `flight_helmet`** `{ type, up?, color?, visor? }` — the helmet carried by its chin edge, dome away from the fist (follows the
+  forearm: hangs at the side, the hard dome leads in a swing). As a club: `strike: { target, wind: "swing_wind", pose: "swing_high"
+  (new: a flat swing at head height) | "swing_through" | "swing_low", pt: "head", weight: "kill", smear: { tip: 25 } }`.
+- **Body `boots_neck`** `{ type, color? (#1e1f22), cord? }` — a pair of black flight boots tied at the tops on a cord round the neck,
+  hanging on the chest (side / front; back view = the cord at the nape). No laces.
+- **Prop `crossbow`** `{ type, empty?: true }` — a black hunting crossbow in the gun family (`GUN.crossbow`): carried at the ready
+  like the carbine, aimed with `aim` / `aim_up` / `aim_down` / `aim_kneel` / `ready` (support hand under the fore-end), limbs seen
+  edge-on at the front, string drawn back with a bolt on the rail. **The shot**: object `gunfire { actor, kind: "bolt", shots: [t],
+  tracer?: [x, y] }` — no flash / smoke / brass; the bolt (dark shaft, white vanes) flies to the `tracer` point in 0.14 s (else 0.3 s
+  straight on); add a step `prop: { type: "crossbow", empty: true }` at the same t (string forward, no bolt) and the target's
+  `hit: { kind: "bullet", pt: "head", weight: "kill" }` at t + 0.14. The small hand `mirror` prop is already a signal mirror (pair
+  it with a `glint`).
+- **Fighter** `{ type: "vehicle", kind: "fighter", id, x, y (wheels on the ground), s?, face?, variant?: "fighter"|"trainer"|"queen",
+  color?, radome?, tail? (fin colour), glass?, canopy: [[t, 0..1]], gear: false | true | [[t, 0..1]] (1 = down), missiles?: n (fighter 2,
+  others 0), fire: [[t, i]], ab: [[t0, t1]], run, lights, moves, tilt, hit: t, leak: [[t0, t1]], chain?: true, tow?: "<tug id>" }` —
+  a grey single-seat jet (#8b949c, darker belly, lighter spine, radome line, ventral intake, pitot, edge-on wing + tailplane, single
+  fin, nozzle petals, panel lines, red beacon while `run`), 910 × 300 units ≈ 16 m (s 0.6–1.2 on the apron, 0.3–0.8 in the sky).
+  `canopy` 1 = lifted ≈ 38° about its rear hinge; `fire: [[t, i]]` drops missile i off its rail, the motor lights at +0.22 s, it
+  accelerates away leaving a lingering white trail (in the jet's own frame — for a missile across the stage use OBJ `missile`);
+  `ab` = full afterburner: a violet cone ≈ the jet's length with an orange core, five shock diamonds, shimmer, a soft nozzle glow,
+  flicker, and (gear down) a dust sweep along the ground behind; `run` alone = shake + faint heat haze; `hit` = a flash, sparks and
+  a dark puff on the near (left) wing + a shudder; `leak` = a thin fuel mist trailing from the wing. Seats: fighter / queen `pilot`;
+  trainer `front`, `back` (raised) — riders sit (head and shoulders under the canopy, the helmet reads). Variants: `trainer` = the
+  white two-seat tandem trainer, red nose and fin, one long canopy, no missiles; `queen` = the stripped hangar queen: bare metal
+  with primer-green panels, missing panels showing dark gaps, no missiles, `chain: true` = a chain from the nose wheel to a ring in
+  the ground. Example: `{ "type": "vehicle", "id": "f1", "kind": "fighter", "x": 980, "y": 740, "s": 1.2, "run": [[0, 4]], "canopy":
+  [[0.3, 0], [2.2, 1]] }` + actor `{ "who": "you@helmet", "ride": "f1", "seat": "pilot" }`.
+- **Airliner extras (VEH `jet`, all off by default — the old look is unchanged)**: `faces: true | [[t0, t1]]` (a grey dead face
+  pressed in every cabin window, mouths working, hands on the glass), `cockpit: true` (a lit cockpit behind the glass; glass 0.3
+  and the side shade open unless set) + riders `ride: "<jet id>"`, seat `cockpit` (behind the windscreen) or **`cockpit2`** (sitting,
+  in the side window: Ada in the right seat), `engineFire: [[t0, t1]]` (flames + a soft black smoke trail from the near engine),
+  `breakup: t | { at, roll? (40°) }` (the far wing folds up over the fuselage and tears away, debris burst, a fireball and smoke,
+  the airframe rolls; add `tilt` / `moves` for the fall). Shot down = OBJ `missile` arriving at the jet at t + `breakup: t` +
+  `engineFire: [[t, end]]`. (The old jet still draws its ground shadow line with `gear: false`: frame it out in sky shots.)
+- **OBJ `missile`** `{ type: "missile", from: [x, y], to: [x, y], at, dur? (1.2), s? (px per unit, 0.5), ease? ("in"), trail? (s it
+  lingers, 4), boom?: false, front?: true }` — the white missile (205 units ≈ 3.7 m) with a bright motor flame, a soft puffy white
+  smoke trail that lingers and fades, and on arrival a flash, a fireball, a star burst and a smoke ball (cartoon, no gore).
+- **Crash truck** `kind: "crash_truck"` `{ color? (#d9df3a lower), upper? (#f2f2ee), axe?: false, beacon, siren: [[t0, t1]], lights,
+  run, moves }` — the ARFF crash tender, 6 × 6, 690 × 216 units ≈ 12 m: big windscreen cab (glass 0.3, lit interior), roll-shutter
+  lockers, ladder on the roof, roof water cannon, a red fire axe in its side bracket (`axe: false` = the empty bracket), rear brass
+  tap, amber + red roof lights (`beacon`), siren sound rings. Seats `driver`, `passenger`, `middle` (heads in the cab windows).
+- **Bowser** `kind: "bowser"` `{ color? (cab, #2f5fa0), tank? (#e3e6ea) }` — the aircraft fuel lorry, 580 × 196 units ≈ 10 m: cab +
+  long silver-white cylindrical tank with baffle lines, manholes, a walkway rail, rear ladder and the hose reel cabinet. Seat `driver`.
+- **Tug** `kind: "tug"` `{ bar?: true }` — a small low yellow electric tow tractor (180 units long, roll bar), open seat `driver` (drawn
+  in front). `bar: true` = the tow bar back to its eye at rig `[-268, -14]`. **Towing**: give the towed fighter `tow: "<tug id>"` — its
+  nose wheel follows the bar's eye every frame (its own `x` / `moves` are ignored); move only the tug.
+- **OBJ `cablecar`** `{ type: "cablecar", id, cable: [[x0, y0], [x1, y1]], u? (0..1) | moves: [{ at, dur, u, ease? }], s? (1), color?
+  (#c8322a), lit?: true, door: [[t, 0..1]], sway? (deg, 2.5), z? }` — the track rope + a thin haul rope across the frame, a carriage
+  on four sheaves (follows the cable's slope), the hanger arm and a boxy red cabin (192 × 158 units ≈ 2.8 m: big windows, sliding
+  side door with its own window that runs over the right window, bumper skirt, roof housing, grab rails); it hangs plumb and swings
+  (more when it starts / stops); `lit` = a warm interior and a soft glow. **Riders**: `ride: "<id>"`, seat `in` / `in2` (standing
+  inside, behind the glass; the interior is a back layer) or `door` (standing in the open doorway, drawn in front: open `door` first).
+- **Crowd `blast`** (the afterburner mass kill — crowd `kill` drops members where they stand, so this is new): `blast: { at, from:
+  [x, y] (the nozzle), dir: -1 | 1 (the way they are thrown), wall: x (they pile up there), dur? (2: the blast front's sweep, nearest
+  first), n | frac?, flight? (0.7 s), lift? (60 units), style? }` — each member is lifted off its feet, tumbles along an arc, slams
+  into the wall line (a dry puff), slides down it, keels over and lies still with closed eyes, a dust puff at its feet. Pair it with
+  the fighter's `ab` from the same t; the wall = the plate's concrete blast wall. Example: crowd `{ kind: "zombie", mix: "airport",
+  n: 22, area: [260, 690, 920, 820], face: 1, blast: { at: 0.9, from: [1010, 620], dir: -1, wall: 120, dur: 1.6 } }`.
+- **Sliding hangar doors** — the plate's own painted leaves (owner rule: never a guessed box): measure each leaf into
+  `plates_meta[plate].doors[name] = { kind: "slide", quad: [tl, tr, br, bl] (the closed leaf), dir: -1 | 1 (slides toward the quad's
+  left / right edge), travel?: 0.96 (of its width), inside?: colour }` and name it in the shot: `{ type: "slidedoor", door: "hangar_l",
+  open: [[t, 0..1]] }` (+ one for `hangar_r` = the pair sliding apart). The painted leaf slides, opaque, along its top / bottom edges'
+  line (perspective kept), the opening shows `inside` (or `insidePlate`), sorted with the actors at the leaf's foot (people inside
+  the hangar stay behind it). `validate.mjs` checks the door is a measured `slide`. Without a painted door: `doors { x, y, w, h, open,
+  opaque: true }` = two steel leaves (the old glass `doors` unchanged).
+
+**Engine pass (H2-E019, 2026-10-30 — CEO, Lumen Towers):** test shots `episodes/H2-E019_ceo_zombie/h2/_demo/items_demo.json`
+(cast `items_demo_cast.json`, stills `items_contact_*.jpg`, `items_skybridge_moments.png`).
+- **Hair**: `swept_crop` (women's set v2 — Mara: short cropped cut, a long side-swept fringe over the forehead falling across one
+  brow, the sides clipped close, a tapered nape; in the catalog / init / sheets lists), `spiky` (men's short hair standing up in sharp
+  tufts — Jun, `color` "#2f6fd6"), `wispy` (old man: bald crown, ragged flyaway tufts round the sides / back — a U from behind —, three
+  strands floating on top — Otto, white).
+- **Face**: `brows` (thick bushy eyebrows, `color` default white; they ride up for wide / blank eyes, down for squint / tired, and shift
+  with the gaze — no extra keys), `earring` (a small gold hoop on the ear just behind the jaw line, both ears in front / back view; works
+  over a `beard`; `color` #d4a017), `freckles` (dots on the cheeks, `color` #b8794a). New generic facewear fields: `strokeW` (outline
+  width, 0 = none), `init(path, entry, F)`, `frame(path, entry, F, view, ex, gz)`.
+- **Headwear** `bellhop_cap` (small round flat-topped pillbox sitting tilted on the crown, darker band — `band` overrides #8a6a12 —, a
+  shine, a thin chin strap; `color` #d4a52a).
+- **Body**: `secateurs_cord` (red-handled secateurs hanging blade-down on a thin cord on the chest; `color` = handles, `cord`; back view
+  = the cord only), `hood_down` (a hoodie's hood bunched behind the neck: side lump, front two folds, back the hood on the upper back;
+  `color`; list it AFTER the white `jacket` that makes the hoodie).
+- **Props**: `fountain_pen` (slim silver pen across the fist, dark nib forward). To make it flash: `{ type: "fountain_pen", glint: true }`
+  flashes whenever the pen's on-screen angle sweeps through the sun angle `sun` (deg, default −40 = nib up-forward) — any arm move or a
+  `propTo: { rot, dur }` turn that crosses it gives a flash, i.e. "it flashes every time it turns"; `glint: [t, …]` = a 0.45 s flash at
+  those shot times; for a big flash in a wide shot add the stage `glint` object with `follow: "<actor>"` (new: it rides that actor's
+  hand; `from: "head"`, `dx`, `dy`). `award_block` (clear glass award gripped by one end, swung like a club — `throw_wind` → `slap_down`;
+  `cracked: true` = a crack straight through). `cake` (white iced cake on a silver board, a plain square logo plate on top, no letters;
+  `slices: n` = cut into n pieces (n ≥ 8: two rows), `left: k` = pieces still there (default two thirds: some taken — the board and the
+  sponge cut faces show); on a table: objects `{ type: "prop", prop: "cake", slices: 16, left: 16, x, y (the table top), scale ≈ the
+  figures' s }`). `pitchfork` (carried upright like `crook` / `oar`, foot on the floor; CARRY arm [11, −46]). `sports_bag` (navy holdall
+  hanging from the hand by its handles; `back: true` = strapped on the back, hands free; `open: true` = burst open, watches in the mouth —
+  as a stage `prop` on the tarmac next to a `spill`).
+- **Species** (cast entries `{ kind: "animal", species: "rat" | "rook" }`): `rat` (small dark quadruped with a long thin tail trailing on
+  the ground: a figure is ≈ 6–7 rats long; poses stand / graze (sniffing) / alert / lie, gaits walk / trot / run (the scurry); a pack =
+  animal crowd `{ kind: "animal", who: "rat", n, area, behavior: "move", go: { to, dur ≈ 1–1.6, gait: "run" }, stagger, scale }` — crowd
+  `scale` multiplies the plate's figure scale, so ≈ 0.85 keeps rats rat-sized), `rook` (black crow, heavy grey beak with the pale bare
+  face; bird poses / cycles; a flock bursting off trees = `behavior: "perch"` then a phase `{ at, behavior: "move", go: { to: [x, high],
+  dur, gait: "fly", spread } }`, `stagger` 0.5).
+- **W01 dead** (look rule: bare figures, one garment colour): `zo_valet`, `zo_cook`, `zo_guest_gown` / `_blue` / `_pink`, `zo_hotel_staff`
+  / `_teal`, `zo_office_shirt` / `_b` (shirtsleeves + loosened tie), `zo_crane` (the dead buyer: silver hair, white shirtsleeves — not in
+  any mix), `zo_city_hoodie` / `_parka` / `_tee` / `_dress`; mixes `hotel`, `office`, `city` (W01 `note_vellmouth`).
+- **Vehicle** `minibus` (the hotel's white airport minibus, plain, high roof, 390 × 156 units): every vehicle field + `door: [[t, 0..1]]`
+  slides the SIDE door back along its rail (open = dark doorway with a step). Seats `driver`, `front`, `s1`..`s6` (seated, front → back),
+  `a1` (aisle), `door` (standing in the open doorway, drawn in front), `floor` (lying flat inside, hidden under the windows).
+- **Object `skybridge`** (Day-30 mass kill): `{ type: "skybridge", a: [x, y], b: [x, y] (the floor line's two ends at the tower faces), h
+  (tube height px: ≈ 30–70 in the wide exterior, 200–300 close), packed: 0..1 | [[t, v]] (the dead inside — two rows of dark reaching
+  silhouettes), seed, lit (default true: warm interior + ceiling lights), tear: [[t0, 0], [t1, 1]] (crack + sparks + puff + falling
+  glass at `a`, a torn stub stays on tower A; the tube swings down hanging from `b`, the dead slide to the free end, a damped wobble),
+  swing (deg, 82), fall: [[t0, 0], [t1, 1]] (drops, accelerating), ground: y (the landing line: cut below it, a dust / glass burst where
+  the free end hits, then the top topples and the tube slams down flat and crushed — `lie: false` keeps it standing), drop (px fallen
+  without a ground: 1400), color, glass }`. Sorted behind the actors. A plate that already paints the bridge keeps it after the tear —
+  pair the tear with a `plate_fade` to a twin plate without the bridge (or ask for a gap plate).
+- **Object `handcart`** (a two-wheeled wooden cart with a blue water barrel; an object, sorted with the actors): static `{ type: "handcart",
+  x, y, s?, face?, barrel?: false, color?, drop?: [[t, 0..1]] (1 = resting on its handle tips — the static default; 0 = held level) }`;
+  pulled `{ type: "handcart", actor: "otto", pull: true, hand?: 1, drop?: [[t0, 0], [t1, 1]] }` — the grip follows the actor's hand, the
+  cart trails behind it at the actor's scale and the wheels turn; give the puller `hands: [null, [-12, -50]]` (arm back, facing away
+  from the cart) and walk it; `drop` = let go: the cart stops where it was at t0 and the handles fall (end the `hands` then).
+- **Object `spill`**: `{ type: "spill", x, y (the bag's mouth on the ground), t (burst time), n (14), spread (px, 240), dir? (−1 | 1),
+  s?, glints?: false, seed, color? }` — gold watches hop out, skid and spin to a stop over 0.5–1.1 s, then twinkle now and then.
+- **Gait `limp`** (H2-E022, human): `go: { to, gait: "limp" }` (speed 50 px/s default) — the hurt leg (leg 0) swings short and stiff,
+  the body dips and sways while it bears weight, the good leg takes the long step, one arm out for balance. Use it for a sprained ankle.
+
+### H2-E022 rev 2 — flight feel, aircraft art, pilot's-eye shots (owner 2026-10-31)
+
+Owner on the first cut: "the planes don't feel like they are flying", "the black bar under the plane", "the missile shot makes
+no sense for distance and angle", "too simple, not cinematic". Rules for every flying shot from now on:
+- **Air moves past**: every in-flight shot gets `airflow` (behind: `{ type: "airflow", dir, speed, wisps, streaks, alpha,
+  area }`; in front: `front: true`, a few streaks + `puffs: 1` = a near cloud bank sweeping over the plane). `dir` = the way
+  the air streams: -1 (left) when the aircraft flies right, 1 when it flies left. Close shots 2000–3200 px/s, wide 700–1500.
+- **The aircraft floats**: `fly: true | { bob, surge, pitch, rate }` on a fighter / jet vehicle (riders follow). Bank with `tilt`.
+- **Parallax camera**: move the camera with the aircraft (`cam.keys` + the vehicle's `moves` together) so the painted sky and
+  ground slide behind it.
+- **Contrail** behind a distant jet: `{ type: "contrail", follow: "<vehicle id>", life, width, stretch }`.
+- **Pilot's-eye chase**: plate `sky_pov_nose_dusk` (+ `h2/fg` coaming / HUD posts) with `airliner_rear` (`span` grows as you
+  close in, `roll`, `fire`, `hit`, `breakup`, `lights: false`) and `missile_pov` (`from` just off the coaming, `to` the target
+  engine, `size`/`far` for perspective, `curve`). Never fire a missile at a target a few metres away in side view.
+- Aircraft art rev 2: fighter = short chin intake (no long dark slab), near wing / tailplane in perspective, two-tone grey,
+  ventral fin, petal nozzle; missiles under the wing pylon + wing-tip rail (after a launch, later shots set `fire: [[-60, 0]]`
+  so the fired one is gone). Airliner = swept near wing with flap lines, turbofan with fan face, navy cheatline + red pin line,
+  grey belly, tail swoosh (no text).
+
+
+## Engine pass (H2-E032 commando, 2026-11-09, agent C) — the team helicopter and its cabin
+
+Code: `channel/h2/stage.js` block `// ---- H2-E032 engine pass C (vehicles + effects, 2026-11-09)` (+ two one-line hooks: `tractorAt` →
+`VEH[kind].posAt`, `vehTilt` → `VEH[kind].pivotFor`). The small far `heli` and `air_ambulance` are unchanged. Demo:
+`episodes/H2-E032_commando_zombie/h2/_demo/C_heli.json` + `C_cabin.json` on the demo stage `C_stage_ep` —
+`node episodes/H2-E032_commando_zombie/h2/_demo/C_run.mjs preview --file C_heli.json --tag x` (`strip --shots <id>` = 9 samples,
+`validate`). Contact sheets `_demo/C_heli*.jpg`, `C_uh_crash.jpg`, `C_cabin.jpg`.
+- **`utility_heli`** `{ type: "vehicle", kind: "utility_heli", id, x, y (the SKIDS on the ground / the belly in the air), s?, face? (1 =
+  nose right), color? (#3d4449 charcoal; "#4a5236" olive), moves, run, rotor: false, door, cabinLight?, hover?, lurch?, tail_strike?,
+  crash?, hang?, fire?, burn?, wreck?, rope?, wash?, pad?, washColor?, searchlight?, beacon / light }` — a military utility helicopter in
+  side view (≈ 15 m = 840 rig units, a person = 100): round nose with the big windscreen + chin window, cockpit door, the big sliding
+  cabin door, rear window, engine deck with twin exhausts + intake grille, mast fairing, tapered boom, stabiliser, swept fin with the
+  tail rotor, skids with cross tubes, a searchlight pod under the nose, the fast-rope bar over the door, rivet rows and panel seams. No
+  text or markings. Reads at s 0.4 (a far shape) up to s 1.4 (a close door).
+  - `door: 0..1 | [[t, 0..1]]` slides the door back along its rail; the cabin behind (a back layer) has the red night light (`cabinLight:
+    "red"` default | `"white"` | `"off"`), the troop bench with red webbing, the far window, an extinguisher; the cockpit panel glows.
+  - `hover: true | { bob (px, 6), rate, roll (deg, 0.8) }` = the hover float (riders and the rope move with it). `wash: true` + `pad: y`
+    = the downwash on the ground under it: rippling rings, dust puffs pushed outward, grit streaks — by rotor speed and height.
+  - `rope: { len (rig units, 330), sway (px, 10), at? (thrown out: the coil unrolls in 0.7 s), until?, slide: [[t, u]], slide2? }` = the
+    fast rope from the bar, hanging plumb whatever the tilt, swinging in the wash. Seat `rope` (and `rope2`) rides it: `u` 0 = hands at
+    the bar … 1 = at the rope's end; the rider's hands are on the rope (agent A's pose `fast_rope` is the seat default; add `{ cycle:
+    "fast_rope" }` while sliding, `fast_rope_brake` at the bottom). Hand the actor back with `rideOn` and a `go` to the deck ("drops
+    the last three metres rolling": `rideOn` end + `go { gait: "jump" }` + `tuck_roll`).
+  - `lurch: [[t, deg]]` (− = nose up) tilts it about the rotor hub with a shudder while it swings. `tail_strike: t` = the tail rotor
+    hits something: a spray of sparks + blade bits flying off (world space, gravity), the tail rotor gone (a smoking stub), the body
+    thrashing. `crash: { t, land: [x, y], slide?: [x, y], fall? (0.55), slideDur? (1.5), hang? (deg), edge? (stage x) }` = it drops onto
+    `land` (accelerating), bounces, the skids splay flat, it slides to `slide` with sparks spraying back from the skid shoes and
+    scrape marks, the rotor dies in ~1.5 s with two blades bent; then the tail drops `hang` degrees over the edge (hinge = `edge` or
+    the rear skid end) with a heavy wobble. Riders move with all of it. `hang: deg` alone = already hanging (later shots).
+  - `fire: [[t0, t1]]` = flames run along the belly from the tail end to the nose, a fire glow, black smoke columns rising and drifting;
+    `burn: true | [[t0, t1]]` = the whole machine burning (bigger flames up the side, heavy smoke). `wreck: true` = the burned shell
+    (soot, blistered ash patches, rust-brown heat streaks, glass gone with jagged teeth, the door gone, bent drooping blades, no tail
+    rotor, embers glowing, a thin pale smoulder) — pair with `hang` for the Day 0 wreck over the roof edge.
+  - `searchlight: true | [[t0, t1]] | { on, aim: [x, y] | [[t, x, y]] }` = a beam from the nose pod to the aim point + a pool of light.
+  - Seats: `pilot` / `copilot` (sitting behind the glass), `cabin1..3` (on the troop bench, through the open door), `door` / `door2`
+    (standing in the doorway), `sill` / `sill2` (sitting on the sill, legs out over the skid: drawn in front), `rope` / `rope2`.
+  - Recipe Day 0 (`uh_crash`): on the pad, `moves` up 180 px, `lurch: [[0.6, 0], [1.2, -12], [1.8, 9], [2.2, 14]]`, `tail_strike: 2.0`,
+    `crash: { t: 2.3, land, slide, hang: 16 }`, `fire: [[4.6, 99]]`, `fx.shake` at the impact (a big world event); sfx: a metal scream
+    at the strike, a slam + scrape, then a fire roar. The rookie lunging at the pilot inside = two riders (`cabin1` → a copy at `copilot`).
+- **`heli_cabin`** `{ type: "vehicle", kind: "heli_cabin", id, x? (960), y? (auto), s? (auto: fills the frame width), door?: 0..1 | [[t,
+  0..1]] (the far door: 1 = open, default), cabinLight?, run? (vibration, default on), bob? (px, 4), rope? }` — INSIDE the helicopter,
+  looking across at the far door: quilted wall panels, the troop benches with red webbing, grab rails, the fast-rope bar and bag, the
+  red dome-light wash, the ribbed floor with tie-down rings, dark near pillars and a near seat back. The door opening shows the PLATE —
+  use an aerial night-city plate as the view out (the cabin bobs against it = flying). Seats `bench1..bench4` (facing the camera),
+  `door` (on the sill), `near1` / `near2` (on the near side, seen from behind, drawn in front). A tablet in a lap: `tablet_ui { app:
+  "cams", follow: { actor, hand, w } }` (set-pieces.md "H2-E032").
+- Known limits: `utility_heli` is side view only (no head-on); the cabin seats keep the cabin's scale (a near rider is not bigger —
+  use a non-riding actor with its own `s` for a big near figure); the rope rider tilts with the airframe (hover tilts are small).
+
+## H2-E034 engine pass B1 (2026-11-12) — the private jet, the jump, the parachute
+
+Code: stage.js block "H2-E034 engine pass B1" (VEH `bizjet`, OBJ `parachute`) + rig.js block "H2-E034 engine pass B1 (rig)" (poses).
+Demo `episodes/H2-E034_ninja_zombie/h2/_demo/B1_chute.json` (sheet `_demo/B1_stage_ep/h2/preview/B1_chute/snaps/`). Sensitivity:
+the jet flies ON and away; never near a building, never a crash.
+- **Vehicle `bizjet`** `{ type: "vehicle", kind: "bizjet", id, x, y, s (≈ 0.3 in a sky wide: the jet ≈ 17 m), face, gear: false (in
+  flight), tail? (fin colour), color?, door?: [[t, 1]] (the rear cabin door open: a dark doorway), doorLight?: true (a warm cabin glow
+  spilling out of it), nav?: false, moves: [{ at, dur, to, ease: "none" }] }` — a small white business jet: slim fuselage, swept low
+  wing, two engines on the rear fuselage, T-tail, a row of small oval windows; red tip light, white strobes double-flashing, a red
+  beacon (always on unless `nav: false`). The cockpit / cabin interiors are plates + `cabin_pov` (agent B2).
+- **The jump**: an actor (`offWalk`, `s` = the jet's `s`, `hidden` until the jump) shown at the doorway — stage point = jet `x +
+  face × (−96) × s`, `y − 112 × s` at that moment (seat `door`) — `{ t, show: true }`, `go` out (`pose: "exit_dive"`, 0.3 s), then pose
+  **`skydive`** (belly to the earth, back arched, arms out and bent, knees bent; side view) with a long `go` down (`ease: "in"`) and
+  `resize` smaller as it falls away; the jet keeps its `moves`.
+- **OBJ `parachute`** `{ follow: "<actor key>", open?: t (the sleeve streaks up out of the pack, the canopy fills from a crumple with a
+  puff — nothing before), collapse?: t (on landing it loses its shape and settles beside / behind), dir?: ±1 (where it settles,
+  default behind), ground?: y (where it lies), water?: true + sink?: t (it lies on the lake, then sinks with a ring), gather?: [t0, t1]
+  (pulled in to a bundle at the hands), color? ("#3a3e44" dark grey), cells? (7), size? (1: span ≈ 2.5 × the figure), sway? (1),
+  line? }` — a ram-air canopy seen front-on (a wide arc of cells) high over the jumper, its lines to the shoulders, two steering
+  lines to the hands, swaying gently. Under it: pose **`chute_hang`** (hands up on the toggles, legs loose) → **`chute_flare`** (hands
+  pulled down, legs forward) just before the feet touch → `land` → `stand`. `open: −5` = already open at the shot's start. The jumper
+  descends with a `go` (`offWalk`, a fixed `s`). Wear the `@chute` variant (parachute_pack). SFX `canopy-crack-open` ("a parachute
+  canopy snaps open at night, one loud cloth crack, then wind"), `canopy-collapse-water`.
+
+
+## H2-E034 engine pass B2 (2026-11-12) — jet cockpit POV + cabin decompression
+
+Code: `channel/h2/stage.js` block `H2-E034 engine pass B2`. Demo `h2/_demo/B2_flight.json` → `h2/preview/B2_flight/snaps/contact-sheet-*.jpg`.
+
+### `cabin_pov` `style: "jet"` — a small jet's cockpit at night, the pilot's view (Day 0)
+(The default `cabin_pov` = the white rail cart's windscreen frame: guide/robots.md.)
+```json
+{ "type": "cabin_pov", "style": "jet", "bank": [[0, 0], [3.5, -6], [6, -6]], "pitch": [[0, 0], [6, -4]], "warn": [[2.4, 6]] }
+```
+Fixed on screen (hud, drawn in front) over the city plate: a dark frame with two windscreen panes split by a centre post, side windows,
+the glare shield with its light spill, the panel with four glowing displays (two attitude displays — sky / ground, the horizon rolls with
+`bank`, moves with `pitch` — a map arc with a magenta route, engine dials), round standby dials, green / amber lamps, the master
+caution (`warn: [[t0, t1]]` = it blinks red: "the control tower stopped answering"), the throttle quadrant and the two yokes. `bank: deg |
+keys` also rolls the whole frame a little the other way (the world banks), `shake: [[t0, t1, px]]`, `lit` (0..1), `glare: false`, `yoke:
+false`. Under it: plate `city_below_night` with a slow `cam` drift (from [960, 440, 1] to [1000, 452, 1.05]); the runway lights =
+`blink_lights` points along the two runway lines (≈ (1337, 240) → (1910, 294) and (1372, 262) → (1910, 316), `pattern: "together"`, `rate`
+0.7, `size` 7, colour "#fff2c0": "blink on and off, nothing is landing"); the fires = `glow { flicker: true, color: "#ff6a2a", r 46 }` on
+the painted fires; cars stopped on the bridges are painted. The side cut-away `cockpit_night` is the plate for the cockpit with people.
+
+### `decompress` — loose things sucked out of an opening (Day 0, the cabin door kicked open)
+```json
+{ "type": "decompress", "to": [200, 560], "at": 0.65, "area": [640, 600, 1500, 860], "n": 26, "dur": 1.4, "until": 4.4 }
+```
+Papers and napkins (fluttering, tumbling), glasses and cups (spinning) lift from the `area` one after another (nearest to the opening
+first, over `dur`), speed up along a bowed path to the opening `to`, shrink a little and are gone through it (`out` px past it); a white
+condensation fog bursts over the cabin at `at` and rushes out (`fog: false`); thin wind streaks stream into the opening until `until`
+(`lines: false`). `kinds` (["paper", "napkin", "paper", "glass", "cup"], cycled), `s` (px per rig unit — the figures' scale there; the
+default reads the plate ground at the area), `size` (× 1), `seed`, `front` (true). Pair: `plate_fade` cabin_night → `cabin_open_night`
+(dur 0.12, the door gone), `fx.shake` 0.5 s, people grabbing seats / crouching, the wind-roar SFX (`cabin-decompression-roar`).

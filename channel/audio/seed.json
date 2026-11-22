@@ -1,0 +1,713 @@
+{
+  "notes": "Channel sound kit generated once with ElevenLabs (node pipeline/audio-lib.mjs seed). All beds share one palette — muted felt piano, pizzicato/low strings, soft analog pulse and a ticking 'case file' clock — so every episode sounds like the same channel. Missing per-episode SFX are generated on demand with `audio-lib.mjs fill <E###>` and added to the library for reuse.",
+  "music": [
+    {
+      "id": "bgm-curious-01",
+      "mood": "curious",
+      "tags": [
+        "curious",
+        "light",
+        "unease",
+        "cold-open"
+      ],
+      "length_s": 150,
+      "prompt": "Instrumental documentary underscore for a curious cold open: muted felt piano ostinato, soft pizzicato strings, a subtle ticking clock percussion motif, faint analog synth pad, minor key with a hint of unease, 92 BPM, steady and unobtrusive under voice-over narration, no vocals, no big drops."
+    },
+    {
+      "id": "bgm-tension-01",
+      "mood": "tension",
+      "tags": [
+        "tension",
+        "danger",
+        "action",
+        "day1"
+      ],
+      "length_s": 300,
+      "prompt": "Instrumental tense survival underscore: low pulsing analog synth bass, staccato low strings, muted felt piano stabs, ticking clock motif, soft taiko and tom hits that build slowly, minor key, 110 BPM, urgent but leaves room for voice-over narration, no vocals."
+    },
+    {
+      "id": "bgm-tension-02",
+      "mood": "tension",
+      "tags": [
+        "tension",
+        "danger",
+        "chase",
+        "dark"
+      ],
+      "length_s": 240,
+      "prompt": "Instrumental dark chase underscore: driving low string ostinato, pulsing synth bass, sparse metallic percussion, ticking clock motif, rising tension in waves, minor key, 118 BPM, cinematic but restrained under narration, no vocals."
+    },
+    {
+      "id": "bgm-somber-01",
+      "mood": "somber",
+      "tags": [
+        "somber",
+        "sad",
+        "quiet",
+        "loss",
+        "week1"
+      ],
+      "length_s": 210,
+      "prompt": "Instrumental somber underscore: sparse muted felt piano, soft cello sustains, distant warm pad, a very quiet ticking clock in the background, slow 68 BPM, melancholic but calm, lots of space for voice-over narration, no vocals."
+    },
+    {
+      "id": "bgm-warm-01",
+      "mood": "warm",
+      "tags": [
+        "warm",
+        "community",
+        "camp",
+        "month1"
+      ],
+      "length_s": 240,
+      "prompt": "Instrumental warm community underscore: fingerpicked acoustic guitar, muted felt piano, pizzicato strings, light shaker, gentle sustained strings, major key, 96 BPM, cozy and hopeful, steady under voice-over narration, no vocals."
+    },
+    {
+      "id": "bgm-hopeful-01",
+      "mood": "hopeful",
+      "tags": [
+        "hopeful",
+        "rebuild",
+        "year1",
+        "uplifting"
+      ],
+      "length_s": 210,
+      "prompt": "Instrumental hopeful rebuilding underscore: muted felt piano and acoustic guitar with warm strings swelling gently, soft pizzicato, light percussion, major key, 100 BPM, uplifting but restrained under voice-over narration, no vocals."
+    },
+    {
+      "id": "bgm-calm-01",
+      "mood": "calm",
+      "tags": [
+        "calm",
+        "neutral",
+        "scorecard",
+        "analysis"
+      ],
+      "length_s": 120,
+      "prompt": "Instrumental calm analytical underscore: soft marimba and muted felt piano, light ticking clock percussion, gentle pizzicato, neutral mood, 90 BPM, clean and minimal, like reading a case file, no vocals."
+    }
+  ],
+  "sfx": [
+    {
+      "id": "amb-city-day",
+      "tags": [
+        "ambience",
+        "city",
+        "street",
+        "day"
+      ],
+      "dur": 22,
+      "loop": true,
+      "prompt": "busy city street ambience by day, distant traffic, footsteps, light chatter, no music"
+    },
+    {
+      "id": "amb-city-night-empty",
+      "tags": [
+        "ambience",
+        "city",
+        "night",
+        "empty",
+        "abandoned"
+      ],
+      "dur": 22,
+      "loop": true,
+      "prompt": "empty abandoned city at night ambience, distant wind, faint far-off alarm, no traffic, eerie quiet"
+    },
+    {
+      "id": "amb-hospital",
+      "tags": [
+        "ambience",
+        "hospital",
+        "er",
+        "corridor"
+      ],
+      "dur": 22,
+      "loop": true,
+      "prompt": "hospital corridor ambience, soft monitor beeps, distant intercom murmur, footsteps, air conditioning hum"
+    },
+    {
+      "id": "amb-office",
+      "tags": [
+        "ambience",
+        "office",
+        "indoor"
+      ],
+      "dur": 22,
+      "loop": true,
+      "prompt": "quiet office room tone, air conditioning hum, faint keyboard typing, distant phone"
+    },
+    {
+      "id": "amb-shop",
+      "tags": [
+        "ambience",
+        "shop",
+        "store",
+        "supermarket",
+        "cafe"
+      ],
+      "dur": 22,
+      "loop": true,
+      "prompt": "small shop interior ambience, light customer chatter, cups and cash register sounds, soft background hum"
+    },
+    {
+      "id": "amb-rain-window",
+      "tags": [
+        "ambience",
+        "rain",
+        "window",
+        "indoor"
+      ],
+      "dur": 22,
+      "loop": true,
+      "prompt": "steady rain on a window heard from inside a quiet room"
+    },
+    {
+      "id": "amb-wind",
+      "tags": [
+        "ambience",
+        "wind",
+        "outdoor",
+        "rooftop"
+      ],
+      "dur": 22,
+      "loop": true,
+      "prompt": "steady outdoor wind gusts on a rooftop, no other sounds"
+    },
+    {
+      "id": "amb-campfire",
+      "tags": [
+        "ambience",
+        "campfire",
+        "fire",
+        "night",
+        "camp"
+      ],
+      "dur": 22,
+      "loop": true,
+      "prompt": "campfire crackling at night, soft wood pops, distant crickets"
+    },
+    {
+      "id": "amb-crowd-murmur",
+      "tags": [
+        "ambience",
+        "crowd",
+        "group",
+        "murmur",
+        "camp"
+      ],
+      "dur": 22,
+      "loop": true,
+      "prompt": "small crowd of people murmuring and talking quietly outdoors, no clear words"
+    },
+    {
+      "id": "amb-river",
+      "tags": [
+        "ambience",
+        "river",
+        "water",
+        "nature",
+        "settlement"
+      ],
+      "dur": 22,
+      "loop": true,
+      "prompt": "gentle river flowing, birds in the distance, calm morning nature"
+    },
+    {
+      "id": "amb-storeroom",
+      "tags": [
+        "ambience",
+        "storeroom",
+        "basement",
+        "room-tone",
+        "dark"
+      ],
+      "dur": 22,
+      "loop": true,
+      "prompt": "dark enclosed storeroom room tone, low hum, occasional faint creak"
+    },
+    {
+      "id": "door-rattle",
+      "tags": [
+        "door",
+        "rattle",
+        "handle",
+        "danger"
+      ],
+      "dur": 2.5,
+      "prompt": "heavy door handle rattling hard and fast, then stopping, indoor, close"
+    },
+    {
+      "id": "door-slam",
+      "tags": [
+        "door",
+        "slam",
+        "close"
+      ],
+      "dur": 1.5,
+      "prompt": "heavy door slammed shut, indoor, single hit"
+    },
+    {
+      "id": "door-metal",
+      "tags": [
+        "door",
+        "metal",
+        "steel",
+        "heavy"
+      ],
+      "dur": 2.5,
+      "prompt": "heavy steel door creaking open then shutting with a metallic clunk"
+    },
+    {
+      "id": "knock",
+      "tags": [
+        "knock",
+        "door",
+        "signal"
+      ],
+      "dur": 2,
+      "prompt": "three knocks on a solid door, two quick then one slow, close"
+    },
+    {
+      "id": "lock-click",
+      "tags": [
+        "lock",
+        "click",
+        "latch",
+        "bolt"
+      ],
+      "dur": 1,
+      "prompt": "door bolt sliding into a lock, single metallic click"
+    },
+    {
+      "id": "zombie-groan-distant",
+      "tags": [
+        "zombie",
+        "zombies",
+        "groan",
+        "creature",
+        "distant"
+      ],
+      "dur": 4,
+      "prompt": "distant raspy inhuman groans echoing down a street, eerie, not gory"
+    },
+    {
+      "id": "zombie-horde-far",
+      "tags": [
+        "zombie",
+        "zombies",
+        "horde",
+        "crowd",
+        "creature"
+      ],
+      "dur": 6,
+      "prompt": "a large horde of raspy inhuman moans far away, shuffling and running footsteps, eerie"
+    },
+    {
+      "id": "zombie-scream",
+      "tags": [
+        "zombie",
+        "zombies",
+        "scream",
+        "creature",
+        "danger"
+      ],
+      "dur": 2,
+      "prompt": "short raspy inhuman screech nearby, startling, not gory"
+    },
+    {
+      "id": "robot-servo",
+      "tags": [
+        "robot",
+        "machines",
+        "servo",
+        "mechanical"
+      ],
+      "dur": 2,
+      "prompt": "small robot servo motors whirring and a soft mechanical step"
+    },
+    {
+      "id": "drone-buzz",
+      "tags": [
+        "drone",
+        "machines",
+        "buzz",
+        "flyby"
+      ],
+      "dur": 4,
+      "prompt": "small quadcopter drone buzzing past overhead from left to right"
+    },
+    {
+      "id": "alien-hum",
+      "tags": [
+        "alien",
+        "aliens",
+        "ship",
+        "hum",
+        "drone"
+      ],
+      "dur": 8,
+      "loop": true,
+      "prompt": "enormous alien ship deep resonant hum, low and ominous, slowly pulsing"
+    },
+    {
+      "id": "walker-step",
+      "tags": [
+        "alien",
+        "aliens",
+        "walker",
+        "footstep",
+        "heavy"
+      ],
+      "dur": 3,
+      "prompt": "giant mechanical walker footstep, deep metallic thud with hydraulic hiss"
+    },
+    {
+      "id": "footsteps-running",
+      "tags": [
+        "footsteps",
+        "running",
+        "run",
+        "escape"
+      ],
+      "dur": 3,
+      "prompt": "one person running fast on concrete, sneakers, close"
+    },
+    {
+      "id": "heartbeat-real",
+      "tags": [
+        "heartbeat",
+        "tension",
+        "fear",
+        "danger"
+      ],
+      "dur": 6,
+      "prompt": "deep heavy human heartbeat, slightly fast, close and muffled"
+    },
+    {
+      "id": "gasp",
+      "tags": [
+        "gasp",
+        "breath",
+        "fear",
+        "human"
+      ],
+      "dur": 1.5,
+      "prompt": "a single sharp startled gasp, adult, close"
+    },
+    {
+      "id": "crowd-panic-distant",
+      "tags": [
+        "crowd",
+        "panic",
+        "chaos",
+        "distant",
+        "day1"
+      ],
+      "dur": 6,
+      "prompt": "distant crowd panicking and shouting in a city, car alarms, no clear words"
+    },
+    {
+      "id": "glass-break",
+      "tags": [
+        "glass",
+        "break",
+        "shatter",
+        "window"
+      ],
+      "dur": 2,
+      "prompt": "window glass shattering, single crash with falling shards"
+    },
+    {
+      "id": "metal-clang",
+      "tags": [
+        "metal",
+        "clang",
+        "hit",
+        "pipe"
+      ],
+      "dur": 1.5,
+      "prompt": "metal pipe dropped on concrete, loud clang and bounce"
+    },
+    {
+      "id": "radio-static",
+      "tags": [
+        "radio",
+        "static",
+        "signal",
+        "broadcast"
+      ],
+      "dur": 4,
+      "prompt": "old radio static hiss with a few faint broken tones, tuning"
+    },
+    {
+      "id": "phone-buzz",
+      "tags": [
+        "phone",
+        "buzz",
+        "vibrate",
+        "message"
+      ],
+      "dur": 2,
+      "prompt": "smartphone vibrating twice on a wooden table"
+    },
+    {
+      "id": "flashlight-click",
+      "tags": [
+        "flashlight",
+        "click",
+        "switch",
+        "light"
+      ],
+      "dur": 1,
+      "prompt": "flashlight switched on, single plastic click"
+    },
+    {
+      "id": "power-down",
+      "tags": [
+        "power",
+        "switch",
+        "blackout",
+        "electric",
+        "off"
+      ],
+      "dur": 2.5,
+      "prompt": "electrical power switch thrown off, machines winding down, lights buzzing out"
+    },
+    {
+      "id": "paper-rustle",
+      "tags": [
+        "paper",
+        "rustle",
+        "notebook",
+        "file"
+      ],
+      "dur": 1.5,
+      "prompt": "pages of a paper notebook flipped quickly"
+    },
+    {
+      "id": "can-rattle",
+      "tags": [
+        "can",
+        "rattle",
+        "food",
+        "tin"
+      ],
+      "dur": 1.5,
+      "prompt": "a few tin cans rattling as they are knocked over"
+    },
+    {
+      "id": "engine-start",
+      "tags": [
+        "engine",
+        "car",
+        "start",
+        "vehicle"
+      ],
+      "dur": 4,
+      "prompt": "old car engine cranking and starting, then idling"
+    },
+    {
+      "id": "bike-pass",
+      "tags": [
+        "bike",
+        "bicycle",
+        "pass",
+        "street"
+      ],
+      "dur": 2.5,
+      "prompt": "bicycle passing by with chain ticking and a short bell ring"
+    },
+    {
+      "id": "fire-whoosh",
+      "tags": [
+        "fire",
+        "ignite",
+        "flame",
+        "whoosh"
+      ],
+      "dur": 2,
+      "prompt": "small fire igniting with a soft whoosh then crackling"
+    },
+    {
+      "id": "hit-cinematic",
+      "tags": [
+        "impact",
+        "hit",
+        "danger",
+        "cinematic",
+        "boom"
+      ],
+      "dur": 2.5,
+      "prompt": "deep cinematic impact boom with short low tail, for a dramatic cut"
+    },
+    {
+      "id": "riser-short",
+      "tags": [
+        "riser",
+        "build",
+        "tension",
+        "short"
+      ],
+      "dur": 4,
+      "prompt": "short tense cinematic riser building to a sudden stop"
+    },
+    {
+      "id": "stamp-real",
+      "tags": [
+        "stamp",
+        "rubber-stamp",
+        "scorecard",
+        "thud"
+      ],
+      "dur": 1,
+      "prompt": "rubber stamp pressed hard onto paper on a wooden desk, single thud"
+    },
+    {
+      "id": "typewriter-burst",
+      "tags": [
+        "typewriter",
+        "typing",
+        "situation-bar",
+        "keys"
+      ],
+      "dur": 1.5,
+      "prompt": "short burst of manual typewriter keys, no bell"
+    }
+  ],
+  "music_loops": [
+    {
+      "id": "loop-curious-a",
+      "mood": "curious",
+      "tags": [
+        "curious",
+        "light",
+        "unease",
+        "cold-open"
+      ],
+      "prompt": "curious documentary instrumental underscore loop, muted felt piano, soft pizzicato strings, subtle ticking clock, no vocals, no sound effects, seamless loop, gentle piano ostinato with a hint of unease, minor key, 92 BPM"
+    },
+    {
+      "id": "loop-curious-b",
+      "mood": "curious",
+      "tags": [
+        "curious",
+        "light",
+        "unease",
+        "cold-open"
+      ],
+      "prompt": "light mysterious instrumental underscore loop, muted felt piano, soft pizzicato strings, subtle ticking clock, no vocals, no sound effects, seamless loop, sparse plucks and soft synth pad, minor key, 92 BPM"
+    },
+    {
+      "id": "loop-tension-a",
+      "mood": "tension",
+      "tags": [
+        "tension",
+        "danger",
+        "action",
+        "day1"
+      ],
+      "prompt": "tense survival instrumental underscore loop, muted felt piano, soft pizzicato strings, subtle ticking clock, no vocals, no sound effects, seamless loop, low pulsing synth bass, staccato low strings, soft tom hits, minor key, 110 BPM"
+    },
+    {
+      "id": "loop-tension-b",
+      "mood": "tension",
+      "tags": [
+        "tension",
+        "danger",
+        "chase",
+        "dark"
+      ],
+      "prompt": "dark urgent instrumental underscore loop, muted felt piano, soft pizzicato strings, subtle ticking clock, no vocals, no sound effects, seamless loop, driving low string ostinato, pulsing bass, metallic percussion, minor key, 118 BPM"
+    },
+    {
+      "id": "loop-somber-a",
+      "mood": "somber",
+      "tags": [
+        "somber",
+        "sad",
+        "quiet",
+        "loss",
+        "week1"
+      ],
+      "prompt": "somber melancholic instrumental underscore loop, muted felt piano, soft pizzicato strings, subtle ticking clock, no vocals, no sound effects, seamless loop, slow sparse piano, soft cello sustain, 68 BPM"
+    },
+    {
+      "id": "loop-somber-b",
+      "mood": "somber",
+      "tags": [
+        "somber",
+        "sad",
+        "quiet",
+        "loss",
+        "week1"
+      ],
+      "prompt": "quiet sad instrumental underscore loop, muted felt piano, soft pizzicato strings, subtle ticking clock, no vocals, no sound effects, seamless loop, distant warm pad and slow piano notes, 68 BPM"
+    },
+    {
+      "id": "loop-warm-a",
+      "mood": "warm",
+      "tags": [
+        "warm",
+        "community",
+        "camp",
+        "month1"
+      ],
+      "prompt": "warm cozy instrumental underscore loop, muted felt piano, soft pizzicato strings, subtle ticking clock, no vocals, no sound effects, seamless loop, fingerpicked acoustic guitar, light shaker, major key, 96 BPM"
+    },
+    {
+      "id": "loop-warm-b",
+      "mood": "warm",
+      "tags": [
+        "warm",
+        "community",
+        "camp",
+        "month1"
+      ],
+      "prompt": "gentle hopeful instrumental underscore loop, muted felt piano, soft pizzicato strings, subtle ticking clock, no vocals, no sound effects, seamless loop, acoustic guitar and piano, soft strings, major key, 96 BPM"
+    },
+    {
+      "id": "loop-hopeful-a",
+      "mood": "hopeful",
+      "tags": [
+        "hopeful",
+        "rebuild",
+        "year1",
+        "uplifting"
+      ],
+      "prompt": "uplifting restrained instrumental underscore loop, muted felt piano, soft pizzicato strings, subtle ticking clock, no vocals, no sound effects, seamless loop, piano and acoustic guitar, warm strings, major key, 100 BPM"
+    },
+    {
+      "id": "loop-hopeful-b",
+      "mood": "hopeful",
+      "tags": [
+        "hopeful",
+        "rebuild",
+        "year1",
+        "uplifting"
+      ],
+      "prompt": "bright calm instrumental underscore loop, muted felt piano, soft pizzicato strings, subtle ticking clock, no vocals, no sound effects, seamless loop, plucked guitar and soft bells, major key, 100 BPM"
+    },
+    {
+      "id": "loop-calm-a",
+      "mood": "calm",
+      "tags": [
+        "calm",
+        "neutral",
+        "scorecard",
+        "analysis"
+      ],
+      "prompt": "calm analytical instrumental underscore loop, muted felt piano, soft pizzicato strings, subtle ticking clock, no vocals, no sound effects, seamless loop, soft marimba and muted piano, neutral, 90 BPM"
+    },
+    {
+      "id": "loop-calm-b",
+      "mood": "calm",
+      "tags": [
+        "calm",
+        "neutral",
+        "scorecard",
+        "analysis"
+      ],
+      "prompt": "minimal neutral instrumental underscore loop, muted felt piano, soft pizzicato strings, subtle ticking clock, no vocals, no sound effects, seamless loop, light marimba plucks, 90 BPM"
+    }
+  ]
+}

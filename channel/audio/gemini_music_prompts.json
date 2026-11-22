@@ -1,0 +1,322 @@
+{
+  "notes": "Music beds for the channel. Generated with Lyria 3 Pro via OpenRouter (node pipeline/audio-lib.mjs lyria) or by hand in the Gemini app (Create music · 3.1 Pro · Standard · Instrumental, one at a time). Keep prompts SHORT: mood + instruments + key/BPM. Long prompts with a preamble made Gemini fail. Shared channel sound lives in each body: muted felt piano / pizzicato or low strings / soft synth / ticking clock. Import manual downloads with bash pipeline/gemini-take.sh <id> <mood> <tags>.",
+  "tracks": [
+    {
+      "id": "gemini-tension-01",
+      "mood": "tension",
+      "tags": [
+        "danger",
+        "action",
+        "day1",
+        "pulse"
+      ],
+      "prompt": "Tense and urgent: low pulsing analog synth bass, staccato low strings, muted felt piano stabs, a subtle ticking clock motif, soft taiko and tom hits that build slowly in waves. Minor key, about 110 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-tension-02",
+      "mood": "tension",
+      "tags": [
+        "danger",
+        "action",
+        "pulse"
+      ],
+      "prompt": "(made by the user in Gemini, same as tension-01 plus '7-10 minutes')",
+      "status": "done"
+    },
+    {
+      "id": "gemini-tension-05",
+      "mood": "tension",
+      "tags": [
+        "danger",
+        "chase",
+        "run",
+        "urgent"
+      ],
+      "prompt": "Urgent escape: driving low string ostinato in sixteenths, pulsing synth bass, light metallic percussion and tight toms, tension rising in steps. Minor key, about 120 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-tension-03",
+      "mood": "tension",
+      "tags": [
+        "danger",
+        "pressure",
+        "countdown"
+      ],
+      "prompt": "Pressure and countdown: insistent ticking clock up front, low synth drone, pizzicato strings in a repeating minor figure, distant soft hits every few bars, slowly tightening. Minor key, about 100 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-tension-04",
+      "mood": "tension",
+      "tags": [
+        "danger",
+        "heavy",
+        "threat"
+      ],
+      "prompt": "Heavy looming threat: deep sub bass swells, slow low brass-like synth, muffled war-drum hits, scraping string textures, ticking clock. Dark minor key, about 90 BPM, ominous but steady.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-suspense-01",
+      "mood": "suspense",
+      "tags": [
+        "suspense",
+        "hiding",
+        "quiet",
+        "stealth"
+      ],
+      "prompt": "Quiet suspense: sparse soft high string harmonics, a low synth pulse like a slow heartbeat, single muted piano notes, a faint ticking clock. Minor key, about 70 BPM, tense and hushed.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-suspense-02",
+      "mood": "suspense",
+      "tags": [
+        "suspense",
+        "eerie",
+        "night",
+        "stealth"
+      ],
+      "prompt": "Eerie night stealth: soft bowed metal textures, low drone, pizzicato notes like footsteps, faint ticking clock, distant echoes, never loud. Minor key, about 80 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-curious-01",
+      "mood": "curious",
+      "tags": [
+        "curious",
+        "cold-open",
+        "light",
+        "unease"
+      ],
+      "prompt": "Curious cold open on an ordinary workday with a hint that something is off: playful muted felt piano ostinato, pizzicato strings, ticking clock motif, soft synth pad, light and inquisitive. Minor-leaning, about 92 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-curious-02",
+      "mood": "curious",
+      "tags": [
+        "curious",
+        "cold-open",
+        "quirky"
+      ],
+      "prompt": "Quirky investigative mood, like opening a case file: plucked strings and muted piano in a bouncy pattern, soft marimba, ticking clock, gentle bass, a little mischievous. About 96 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-curious-03",
+      "mood": "curious",
+      "tags": [
+        "curious",
+        "cold-open",
+        "unease",
+        "mystery"
+      ],
+      "prompt": "Calm before trouble: warm muted piano chords and pizzicato, a ticking clock that slowly feels more uneasy, soft low synth creeping in. Starts light, ends slightly tense. About 88 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-somber-01",
+      "mood": "somber",
+      "tags": [
+        "somber",
+        "sad",
+        "loss",
+        "week1"
+      ],
+      "prompt": "Somber and reflective after a loss: slow sparse felt piano, soft cello sustains, distant warm pad, a very quiet ticking clock. About 66 BPM, melancholic but calm, lots of space.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-somber-02",
+      "mood": "somber",
+      "tags": [
+        "somber",
+        "tired",
+        "grey",
+        "week1"
+      ],
+      "prompt": "Grey exhausted days: slow low strings, muted piano in a repeating descending figure, soft analog pad, faint ticking clock, heavy and tired but not dramatic. About 72 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-somber-03",
+      "mood": "somber",
+      "tags": [
+        "somber",
+        "absence",
+        "memory"
+      ],
+      "prompt": "Quiet absence and memory: solo muted felt piano with gentle reverb, a single sustained violin line very soft in the background, ticking clock fading in and out. About 60 BPM, tender.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-warm-01",
+      "mood": "warm",
+      "tags": [
+        "warm",
+        "community",
+        "camp",
+        "month1"
+      ],
+      "prompt": "Warm community camp: fingerpicked acoustic guitar, muted felt piano, pizzicato strings, light shaker, gentle sustained strings, cozy and hopeful. Major key, about 96 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-warm-02",
+      "mood": "warm",
+      "tags": [
+        "warm",
+        "teamwork",
+        "routine"
+      ],
+      "prompt": "Teamwork and daily routine: bright pizzicato strings, acoustic guitar strums, soft hand percussion, muted piano, a cheerful ticking clock motif, busy but gentle. Major key, about 104 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-warm-03",
+      "mood": "warm",
+      "tags": [
+        "warm",
+        "evening",
+        "fire",
+        "friendship"
+      ],
+      "prompt": "Evening by the fire with friends: soft acoustic guitar and warm piano, gentle cello, light brushes, calm and kind. Major key, about 84 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-hopeful-01",
+      "mood": "hopeful",
+      "tags": [
+        "hopeful",
+        "rebuild",
+        "year1",
+        "uplifting"
+      ],
+      "prompt": "Hopeful rebuilding: muted felt piano and acoustic guitar with warm strings swelling gently, soft pizzicato, light percussion, uplifting but restrained. Major key, about 100 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-hopeful-02",
+      "mood": "hopeful",
+      "tags": [
+        "hopeful",
+        "new-life",
+        "morning"
+      ],
+      "prompt": "New morning in a rebuilt settlement: bright plucked guitar, soft bells, warm string pad, light ticking clock, gentle forward motion. Major key, about 98 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-hopeful-03",
+      "mood": "hopeful",
+      "tags": [
+        "hopeful",
+        "triumph",
+        "signature"
+      ],
+      "prompt": "Quiet triumph when a clever idea works: rising pizzicato strings, confident piano chords, soft snare rolls, warm swell that stays under the narrator. Major key, about 108 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-calm-01",
+      "mood": "calm",
+      "tags": [
+        "calm",
+        "scorecard",
+        "analysis",
+        "neutral"
+      ],
+      "prompt": "Calm analytical scorecard: soft marimba and muted felt piano, light ticking clock percussion, gentle pizzicato, neutral and clean, like reading a case file. About 90 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-calm-02",
+      "mood": "calm",
+      "tags": [
+        "calm",
+        "file-note",
+        "explainer",
+        "neutral"
+      ],
+      "prompt": "Neutral explainer bed: minimal muted piano pattern, soft synth pad, light pizzicato, steady ticking clock, informative and unobtrusive. About 94 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-climax-01",
+      "mood": "climax",
+      "tags": [
+        "climax",
+        "rescue",
+        "danger",
+        "intense"
+      ],
+      "prompt": "Rescue climax: intense driving low strings and pulsing synth bass, big but controlled drum hits, rising tension that peaks and then releases, ticking clock racing. Minor key, about 128 BPM, cinematic yet leaves room for narration.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-climax-02",
+      "mood": "climax",
+      "tags": [
+        "climax",
+        "twist",
+        "shock"
+      ],
+      "prompt": "Shocking twist: sudden low swell, tense string tremolo, heavy slow drum hits, dissonant piano clusters kept soft, ticking clock stopping and restarting. Minor key, about 100 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-ending-01",
+      "mood": "ending",
+      "tags": [
+        "ending",
+        "warm",
+        "reflective",
+        "life-goes-on"
+      ],
+      "prompt": "Reflective ending, life goes on: warm muted piano theme with soft strings and acoustic guitar, gentle and bittersweet, slowly resolving, the ticking clock softly returning at the end. Major key, about 84 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "gemini-ending-02",
+      "mood": "ending",
+      "tags": [
+        "ending",
+        "hopeful",
+        "outro"
+      ],
+      "prompt": "Hopeful outro: light pizzicato and piano melody, warm pad, soft shaker, calm resolution with a sense of a new chapter. Major key, about 92 BPM.",
+      "status": "done"
+    },
+    {
+      "id": "suno-trailer-01",
+      "mood": "trailer",
+      "tags": [
+        "trailer",
+        "epic",
+        "h3",
+        "build"
+      ],
+      "prompt": "Epic cinematic movie trailer, dark hybrid orchestral. Opens near-silent: low drone, ticking clock, sparse piano in the rain. Builds in waves with deep brass braams, taiko drums, pulsing low strings and risers. Sudden full stop of silence two thirds in, then a massive finale of huge drum hits and one last enormous braam. Minor key, 90 BPM, instrumental, no vocals.",
+      "length_s": 70,
+      "title": "Never Be the First Sound"
+    },
+    {
+      "id": "suno-trailer-02",
+      "mood": "trailer",
+      "tags": [
+        "trailer",
+        "epic",
+        "h3",
+        "hybrid"
+      ],
+      "prompt": "Dark hybrid trailer score: heartbeat pulse, eerie high strings, rising synth risers, aggressive staccato strings and distorted braams hitting harder and faster, a hard cut to silence, then a thunderous finale of cinematic percussion ending on one final impact. D minor, 100 BPM, instrumental, no vocals.",
+      "length_s": 70,
+      "title": "The Rain Stops"
+    }
+  ],
+  "template": "{body} Instrumental underscore, no vocals."
+}

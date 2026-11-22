@@ -1,0 +1,163 @@
+#!/usr/bin/env node
+// H2 — DIRECTOR gate (2026-11-22, owner: "the engine got feelings, slow motion, notice, air — the videos only get better if the plans
+// use them"). Reads the part files against the narration and flags the beats that the motion-28 / 29 tools exist for, with the fix:
+//   NOTICE  the clause has someone hear / see / spot / turn to the threat (a dead one in the shot or named) and no `notice` step —
+//           add `{ t, notice: "<threat key>" }` on the one who sees it (the head turns, the startle, a sting)
+//   FEEL    the clause says how someone feels (afraid, grief, relief, holding a breath, anger, stunned …) on a shot with no fight in it
+//           and no `feel` on anybody — add `feel: "<fear|grief|relief|tense|anger|shock>"` (actor field or a step at the clause)
+//   SLOWMO  a part with no slow motion at all whose biggest kill moment (≥ 3 kills in one shot, or the mass kill) has none —
+//           add `stage.slowmo: { at }` at its peak (one or two per part, never on every kill)
+//   STILL   a shot ≥ 6 s where nothing moves: a still camera, no step that moves a body, no moving crowd / object / air — give it a
+//           drift (`cam` from → to), idle life with a purpose, air (`motes`), or cut it in two
+//   MOTES   a scene lit by fire or a night lamp (bonfire / fire / torch / stage.lights) with no air anywhere — `motes` ash near a fire,
+//           dust / moths in a lamp (a warm `glow` of r ≥ 30 already has its own dust, so it is not flagged)
+// A shot answers a code it should not get with `dirOk: ["NOTICE", …]` (or `dirOk: true`) in the part file, with a reason in `dirWhy`.
+// Exit 1 on any open code. Report lines: CODE shot · mm:ss — "clause" — the fix.
+//   node pipeline/h2/director-check.mjs <ep dir> [--part N | --file h2/parts/pNN.json] [--json out.json] [--quiet]
+// Guide: pipeline/h2/guide/director.md. Planner brief: PLAN_BRIEF.md "Direction"; reviewer: REVIEW_BRIEF.md check G.
+import fs from "node:fs";
+import path from "node:path";
+import { readJson, writeJson, parseArgs } from "../lib/common.mjs";
+
+const args = parseArgs();
+const dir = path.resolve(args._[0] || "");
+if (!args._[0]) { console.error("usage: director-check.mjs <ep dir> [--part N | --file h2/parts/pNN.json] [--json out]"); process.exit(2); }
+const plan = readJson(path.join(dir, "shots.json"));
+const ep = readJson(path.join(dir, "episode.json"), {});
+const byId = Object.fromEntries(plan.shots.map((s) => [s.id, s]));
+const pd = path.join(dir, "h2", "parts");
+let files = fs.existsSync(pd) ? fs.readdirSync(pd).filter((f) => /^p\d+\.json$/.test(f)).sort() : [];
+if (args.part != null) files = files.filter((f) => +f.match(/\d+/)[0] === +args.part);
+if (args.file) files = [path.basename(args.file)];
+const mmss = (t) => { const r = Math.max(0, t || 0); return `${Math.floor(r / 60)}:${(r % 60).toFixed(1).padStart(4, "0")}`; };
+
+// ---- what the narration says
+const FEELS = [
+  ["shock", /\b(stunned|in shock|shock(ed)?|can'?t believe|cannot believe|stares?|staring|stared|realis(e|es|ed|ing)|realiz(e|es|ed|ing)|it hits (you|him|her|them)|goes? cold|blood runs cold|frozen to the spot)\b/],
+  ["grief", /\b(cries|crying|cry|tears|sob(s|bing)?|grief|griev(es|ing)|mourn(s|ing)?|weep(s|ing)?|bur(y|ies|ied) (him|her|them)|grave|says? goodbye|never (see|saw) (him|her|them) again|lost (him|her|them)|gone forever)\b/],
+  ["fear", /\b(afraid|scared|terrified|terror|fear|frightened|panic(s|king)?|trembl(e|es|ing)|shaking|won'?t stop shaking|heart (pounds|hammers|races)|can'?t breathe|dread)\b/],
+  ["anger", /\b(angry|anger|rage|furious|fury|swear(s|ing)?|curs(e|es|ed|ing)|hates?|hated|yell(s|ing)? at|screams? at)\b/],
+  ["relief", /\b(relief|relieved|breathes? (out|again)|safe at last|finally safe|made it|lets? out a (long )?breath|exhal(e|es|ing))\b/],
+  ["tense", /\b(holds? (your|his|her|their|a) breath|hold your breath|don'?t move|nobody moves|no one moves|wait(s|ing)? in the dark|listen(s|ing)?|creep(s|ing)?|tiptoe(s|ing)?|inch by inch|not a sound|dead silence)\b/],
+];
+const SEE = /\b(hears?|heard|hearing|a (sound|noise|groan|moan|scrape|thud|bang|click|creak)|footsteps|behind (you|him|her)|notices?|noticed|spots?|spotted|catch(es)? sight|turns? (round|around)|looks? (up|back)|eyes? (lock|meet)|something moves|then you see|you see|(she|he|they) sees?|out of the corner)\b/;
+const THREAT_WORD = /\b(dead|corpse|zombie|them|it|something|someone|shape|figure|groan|moan|teeth|hands|bitten|walker|horde|herd)\b/;
+const clauseOf = (s) => String(s.clause || s.narration || "");
+// who the clause is about: "you / your" = the hero; a cast name (cast.json name / first name / key) = that actor if on stage, else
+// someone absent (a story told about them: no beat to stage); nobody named = the hero
+const CAST = readJson(path.join(dir, "h2", "cast.json"), { characters: {} }).characters || {};
+const NAMES = Object.entries(CAST).filter(([, c]) => c.kind !== "animal").map(([id, c]) => [id, [...new Set([id, ...(c.name ? [c.name, String(c.name).split(/\s+/)[0]] : [])].map((x) => String(x).toLowerCase()).filter((x) => x.length > 2))]]);
+function subjectOf(cl, st, idx) {
+  // the clause's FIRST named person ("Cass stares …", "Amos drove past …, the grain man says") — the sentence's subject
+  const before = cl.slice(0, Math.max(0, idx)) + " ";
+  let best = null, bi = 1e9;
+  for (const [id, ns] of NAMES) for (const n of ns) { const m = new RegExp(`\\b${n.replace(/[_]/g, "[ _]")}\\b`).exec(before); if (m && m.index < bi) { bi = m.index; best = id; } }
+  const ym = /\byour?\b/.exec(before), yi = ym ? ym.index : 1e9;
+  const actor = (id) => (st.actors || []).find((a) => String(a.who || "").split("@")[0] === id || a.key === id);
+  if (yi < bi || best == null) return { a: (st.actors || []).find(isHero) || null, who: "you" };
+  const a = actor(best);
+  return a ? { a, who: a.key || best } : { a: null, who: best, absent: true };
+}
+const quoted = (cl) => /^\s*["“']/.test(cl);
+
+// ---- what the shot does
+const PASSIVE = new Set(["t", "look", "expr", "blink", "say", "chat", "talk", "feel", "breath", "head", "eyes", "mouth", "gaze", "z", "hide", "show", "fade", "blend", "dur"]);
+const MOVING_OBJ = new Set(["fire", "smoke", "embers", "motes", "precip", "flies", "wind_ripple", "bonfire", "flame_jet", "vehicle", "tractor", "train", "boat",
+  "gunfire", "dust_wave", "stampede", "crowd_sea", "dead_sea", "current", "fog_bank", "rain_tarp", "wind_wheel", "path_fire", "bike", "screen", "phone_ui", "tablet_ui",
+  "explosion", "rain", "snow", "water", "flag", "drone", "helicopter", "plane", "jet", "cablecar", "trolley", "handcart", "rope", "pour", "tap", "bell_ring", "plunge", "wade",
+  "swath", "machine_run", "big_wheel", "glass_slap", "door_hands", "ringwaves", "thuds", "dust_puffs", "bullet_hit", "flame", "sparks", "steam", "under_door", "hinge", "rolldoor", "slidedoor"]);
+const isZombieWho = (w) => /^z_|^dead\b|zombie/.test(String(w || ""));
+const isHero = (a) => /^you\b|^you@/.test(String(a.who || ""));
+function camStill(st) {
+  const c = st.cam; if (!c) return true;
+  if (c.path || c.keys || c.shake) return false;
+  if (!c.from || !c.to) return true;
+  return Math.abs(c.from[0] - c.to[0]) < 6 && Math.abs(c.from[1] - c.to[1]) < 6 && Math.abs((c.from[2] || 1) - (c.to[2] || 1)) < 0.03;
+}
+function moves(s) {
+  const st = s.stage, dur = s.dur || (s.end - s.start) || 4;
+  if (st.slowmo || st.parallax) return true;
+  for (const a of st.actors || []) {
+    if (a.cycle || a.go || a.ride) return true;
+    for (const q of a.do || []) { if (typeof q.t === "number" && (q.t < 0.3 || q.t > dur - 0.3)) continue; if (Object.keys(q).some((k) => !PASSIVE.has(k))) return true; }
+  }
+  for (const C of st.crowd || []) if (C.go || C.cycle || (C.behavior && !/^(still|stand|idle|sit|seated)$/.test(C.behavior)) || C.kill) return true;
+  for (const o of st.objects || []) if (MOVING_OBJ.has(o.type) || (o.type === "glow" && o.flicker)) return true;
+  return false;
+}
+function threatKey(st) {
+  const z = (st.actors || []).find((a) => isZombieWho(a.who));
+  if (z) return z.key || String(z.who).split("@")[0];
+  if ((st.crowd || []).some((C) => !C.kind || /zombie|dead/.test(C.kind))) return "[x, y] of the dead";
+  return null;
+}
+function hasStep(st, k) { return (st.actors || []).some((a) => a[k] !== undefined || (a.do || []).some((q) => q[k] !== undefined && q[k] !== null && q[k] !== false)); }
+const fightIn = (st) => hasStep(st, "strike") || hasStep(st, "combo") || (st.objects || []).some((o) => o.type === "gunfire");
+function kills(st) {
+  let n = 0, t = null;
+  for (const a of st.actors || []) for (const q of a.do || []) if (q.strike && (q.strike.weight === "kill") && typeof q.t === "number") { n++; if (t == null || q.t < t) t = q.t; }
+  for (const o of st.objects || []) if (o.type === "gunfire" && o.kill !== false && (o.target || o.targets)) { const ts = (o.shots || []).filter((x) => typeof x === "number"); n += Math.max(1, (o.targets || []).length || ts.length / 2); if (ts.length && (t == null || ts[0] < t)) t = ts[0]; }
+  for (const C of st.crowd || []) for (const w of [].concat(C.kill || [])) if (w && typeof w === "object") { n += w.n || Math.round((w.frac || 0.5) * (C.n || 10)); if (typeof w.at === "number" && (t == null || w.at < t)) t = w.at; }
+  for (const o of st.objects || []) if (/stampede|crowd_sea|dead_sea|explosion/.test(o.type) && (o.kill || o.crush || o.type === "explosion")) { n += 6; if (typeof o.at === "number" && (t == null || o.at < t)) t = o.at; }
+  return { n, t };
+}
+const LIGHT_OBJ = new Set(["bonfire", "fire", "path_fire", "fire_torch", "lantern", "torch", "flame_jet"]);
+
+const issues = [];
+const counts = {};
+for (const f of files) {
+  const P = readJson(path.join(pd, f));
+  const shots = (P.shots || []).filter((s) => s.stage && s.stage.look !== "recap" && s.stage.look !== "memory").map((s) => ({ ...byId[s.id], ...s, dur: byId[s.id] ? byId[s.id].end - byId[s.id].start : s.dur || 4 }));
+  const ok = (s, code) => s.dirOk === true || (Array.isArray(s.dirOk) && s.dirOk.includes(code));
+  const flag = (code, s, msg, fix) => { if (!ok(s, code)) issues.push({ code, part: f, shot: s.id, at: s.start, clause: clauseOf(s).slice(0, 90), msg, fix }); };
+  const c = (counts[f] = { shots: shots.length, feel: 0, notice: 0, slowmo: 0, motes: 0 });
+  for (const s of shots) { const st = s.stage; if (hasStep(st, "feel")) c.feel++; if (hasStep(st, "notice")) c.notice++; if (st.slowmo) c.slowmo++; if ((st.objects || []).some((o) => o.type === "motes")) c.motes++; }
+  // NOTICE + FEEL per shot
+  let lastNotice = -99;
+  for (const s of shots) {
+    const st = s.stage, cl = clauseOf(s).toLowerCase(), hero = (st.actors || []).find(isHero) || (st.actors || []).find((a) => !isZombieWho(a.who));
+    if (hasStep(st, "notice")) lastNotice = s.start;
+    const sm = SEE.exec(cl);
+    if (hero && sm && !quoted(cl) && !fightIn(st) && !hasStep(st, "notice") && s.start - lastNotice > 6) {
+      const tk = threatKey(st), sub = subjectOf(cl, st, sm.index);
+      if ((tk || THREAT_WORD.test(cl)) && !sub.absent && sub.a) flag("NOTICE", s, `"${sm[0]}" with no notice`, `add { t: <the clause's moment>, notice: ${tk && !tk.startsWith("[") ? `"${tk}"` : "[x, y] of the threat"} } on ${sub.who}`);
+    }
+    if (hero && !fightIn(st) && !hasStep(st, "feel")) {
+      const m = FEELS.map(([k, re]) => [k, re.exec(cl)]).find(([, mm]) => mm);
+      if (m) {
+        const sub = subjectOf(cl, st, m[1].index);
+        // the feeling of someone on stage (not a story told about someone absent; not a word about the animals: "frightened cattle")
+        if (sub.a && !sub.absent && !/^\s*(cattle|cows?|sheep|horses?|animals?|dogs?|birds?|pigs?|hens?|crowd)\b/.test(cl.slice(m[1].index + m[1][0].length)))
+          flag("FEEL", s, `"${m[1][0]}" with no feel`, `feel: "${m[0]}" on ${sub.who} (actor field, or a step at the clause)`);
+      }
+    }
+    if (s.dur >= 6 && camStill(st) && !moves(s)) flag("STILL", s, `${s.dur.toFixed(1)} s and nothing moves`, "a slow drift (cam from → to, zoom +4–8 %), idle life with a purpose, motes, or two shots");
+  }
+  // SLOWMO once per part
+  if (!shots.some((s) => s.stage.slowmo)) {
+    let best = null;
+    for (const s of shots) { const k = kills(s.stage); if (k.n >= 3 && (!best || k.n > best.k.n)) best = { s, k }; }
+    const mk = ep.front && ep.front.mass_kill;
+    if (mk && mk.day != null) for (const s of shots) { const bar = (plan.scenes[s.scene] || {}).bar || ""; const m = /DAY\s+(\d+)/i.exec(bar); if (m && +m[1] === +mk.day) { const k = kills(s.stage); if (k.n >= 3 && (!best || k.n >= best.k.n)) best = { s, k, mass: true }; } }
+    if (best) flag("SLOWMO", best.s, `${best.k.n} kills${best.mass ? " (the mass kill)" : ""} and no slow motion in the part`, `stage.slowmo: { at: ${best.k.t != null ? (best.k.t + 0.05).toFixed(2) : "<the peak>"}, dur: 0.6 } on this shot (guide/camera-depth.md)`);
+  }
+  // MOTES per scene
+  const scenes = {};
+  for (const s of shots) (scenes[s.scene] ||= []).push(s);
+  for (const L of Object.values(scenes)) {
+    const lit = L.filter((s) => (s.stage.objects || []).some((o) => LIGHT_OBJ.has(o.type)) || (Array.isArray(s.stage.lights) && s.stage.lights.length));
+    if (!lit.length) continue;
+    const air = L.some((s) => s.stage.motes === false || (s.stage.objects || []).some((o) => o.type === "motes" || (o.type === "glow" && (o.r || 0) >= 30)));
+    if (air) continue;
+    const s = lit.sort((a, b) => b.dur - a.dur)[0];
+    const fire = (s.stage.objects || []).some((o) => /fire|bonfire|flame/.test(o.type));
+    flag("MOTES", s, `a ${fire ? "fire" : "lamp"}-lit scene with no air`, fire ? '{ type: "motes", kind: "ash", area: [x0, y0, x1, y1] } over the fire side' : '{ type: "motes", kind: "dust", light: { x, y, r } } in the lamp (or "moths")');
+  }
+}
+const open = issues;
+for (const q of open) console.log(`${q.code.padEnd(6)} ${q.shot} · ${mmss(q.at)} — "${q.clause}" — ${q.msg} → ${q.fix}`);
+if (!args.quiet) for (const [f, c] of Object.entries(counts)) console.log(`  ${f}: ${c.shots} shots · feel ${c.feel} · notice ${c.notice} · slowmo ${c.slowmo} · motes ${c.motes}`);
+const by = {}; for (const q of open) by[q.code] = (by[q.code] || 0) + 1;
+console.log(`director-check: ${files.length} part(s) · ${open.length ? Object.entries(by).map(([k, v]) => `${k} ${v}`).join(", ") : "clean"}`);
+if (args.json) writeJson(path.resolve(args.json), { issues: open, counts });
+process.exit(open.length ? 1 : 0);

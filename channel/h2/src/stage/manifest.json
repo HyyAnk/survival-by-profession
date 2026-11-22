@@ -1,0 +1,24 @@
+{
+  "source": "stage.js",
+  "eol": "\r\n",
+  "header": "_header.js",
+  "modules": [
+    "00_core_timeline.js",
+    "10_crowds_objects.js",
+    "20_vehicles_doors.js",
+    "30_shot_runtime.js",
+    "40_combat_tank.js",
+    "50_ep_e019_e025.js",
+    "60_ep_e026_e030.js",
+    "70_ep_e031_e032.js",
+    "75_recap_slowmo_plx28.js",
+    "80_ep_e033_e036.js",
+    "85_ep_e037_e038_m18.js",
+    "90_sp01_robots_collapse.js",
+    "92_motion_19_23.js",
+    "94_motion_28_30_e016.js",
+    "96_motion_24_27_3d.js",
+    "98_motion_31_export.js"
+  ],
+  "footer": "_footer.js"
+}

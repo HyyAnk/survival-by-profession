@@ -1,0 +1,14 @@
+{
+  "name": "sbp-video-pipeline",
+  "private": true,
+  "type": "module",
+  "description": "Survival by Profession video production pipeline (HyperFrames)",
+  "scripts": {
+    "h2:bundle": "node h2/bundle-engine.mjs",
+    "h2:check": "node h2/bundle-engine.mjs --check",
+    "h2:smoke": "node h2/visual-smoke.mjs"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
+  }
+}

@@ -1,0 +1,179 @@
+{
+  "channel": "Survival by Profession",
+  "drive": {
+    "root_folder_id": "1gklPy7LsnmJ8HW4dwcUDMwKO46UaTh6u",
+    "episodes_folder_id": "1rWo3guPEdk0dBZwm-AlWEdcRYFoqJ-kP",
+    "readme_file_id": "12S_E0pVjGs0qM5ru82oM6IfHE_saBGvy",
+    "tracker_sheet_id": "1yS8N7ulZtJNH2rp0nYDHXGmcf5t92Hoys3DQAH_wz0M",
+    "final_script_name": "{EP}_script_final.md",
+    "read_only": true
+  },
+  "video": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "render_quality": "delivery",
+    "gpu_encode": true
+  },
+  "image": {
+    "backend": "muse",
+    "backend_note": "owner 2026-10-24: Muse2API is the main image model for every picture (plates, inserts, rule art, thumbnails, H1 shots); 1 try + 2 retries, then the picture falls back to imgstudio (lib/imgstudio.mjs generateImage). SBP_IMAGE_BACKEND=imgstudio forces imgstudio.",
+    "base_url": "https://imgstudio.site",
+    "key_file": "ref & docs/.secrets/img-studio-api-key.txt",
+    "key_env": "IMG_STUDIO_API_KEY",
+    "concurrency": 10,
+    "concurrency_per_key": 10,
+    "keys_note": "one key per line in key_file; lanes = concurrency_per_key x keys. The site rate-limits per ACCOUNT: only keys from different accounts add speed.",
+    "aspect_ratio": "16:9",
+    "resolution": "2K",
+    "quality": "standard",
+    "timeout_s": 300,
+    "primary": {
+      "provider_id": "flow-nano-banana-2",
+      "label": "Flow Nano Banana 2.1",
+      "max_refs": 3,
+      "attempts": 3
+    },
+    "fallbacks": [
+      {
+        "provider_id": "58529d86-ba18-442f-9e14-94595bb78631",
+        "label": "GPT-Image-2.5-Flare",
+        "max_refs": 2,
+        "attempts": 2
+      },
+      {
+        "provider_id": "0927e191-1aef-4c56-a3ac-df0c47d84e80",
+        "label": "GPT-Image-2.5-Sunburst",
+        "max_refs": 2,
+        "attempts": 2
+      }
+    ]
+  },
+  "voice": {
+    "engine": "kokoro-82m (hyperframes cache)",
+    "voice": "am_michael",
+    "speed": 1,
+    "lang": "en-us",
+    "line_gap_s": 0.28,
+    "pause_tag_s": 1.1,
+    "segment_gap_s": 1.2,
+    "situation_bar_lead_s": 0.6,
+    "chapter_gap_s": 2.4,
+    "chapter_segments": [
+      2,
+      3,
+      4,
+      5,
+      7
+    ],
+    "card_hold_s": 3.2,
+    "engine_id": "chatterbox",
+    "chatterbox": {
+      "model": "original",
+      "python": "~/.cache/sbp/chatterbox/venv/Scripts/python.exe",
+      "reference": "channel/voice/ref_narrator.wav",
+      "reference_note": "14.6 s narrator sample (Kokoro am_michael, Apache-2.0) used as the voice to clone; owner picked this sound on 2026-10-15 (test clip D).",
+      "exaggeration": 0.7,
+      "cfg_weight": 0.35,
+      "temperature": 0.8,
+      "seed": 7,
+      "qc": {
+        "min_wps": 1.6,
+        "max_wps": 3.8,
+        "max_line_s_per_word": 0.75,
+        "retries": 2
+      }
+    },
+    "ending_hold_s": 2.6,
+    "mystery_hold_s": 1,
+    "open_file_s": 8.0,
+    "file_closed_tail_s": 4.2,
+    "cold_open_rewind_s": 2.0
+  },
+  "audio": {
+    "voice_target_lufs": -16,
+    "bgm_volume_under_voice": 0.11,
+    "bgm_volume_open": 0.32,
+    "sfx_volume": 0.4,
+    "final_lufs": -14
+  },
+  "edit": {
+    "end_fade_s": 3.4,
+    "shot_min_s": 2.2,
+    "shot_target_s": 4.5,
+    "shot_max_s": 7.5,
+    "clause_split_s": 7,
+    "clause_min_s": 2,
+    "ken_burns_scale": [
+      1,
+      1.08
+    ],
+    "cut": "hard",
+    "chapter_card_s": 2,
+    "file_card_lead_s": 2.2
+  },
+  "elevenlabs": {
+    "key_file": "ref & docs/.secrets/Eleven-lab-api-key.txt",
+    "per_key": 1,
+    "notes": "One lane per key (round robin). Raise per_key only if every key's plan allows more concurrent requests."
+  },
+  "shorts": {
+    "width": 1080,
+    "height": 1920,
+    "font": "C:/Windows/Fonts/arialbd.ttf",
+    "end_card_s": 2.6,
+    "max_s": 180,
+    "lufs": -14,
+    "next_label": "NEXT",
+    "next_part": "PART {n}",
+    "final_line_1": "The full story is on YouTube",
+    "final_line_2": "Survival by Profession · link in bio",
+    "captions": true,
+    "caption_font": "Arial Black",
+    "caption_size": 68,
+    "caption_words": 5,
+    "fonts_dir": "C:/Windows/Fonts",
+    "caption_pos": 0.2,
+    "caption_chars": 24
+  },
+  "youtube": {
+    "api": {
+      "note": "YouTube Data API upload (pipeline/youtube.mjs, dashboard). account = Google login hint; category_id 1 = Film & Animation; synthetic_media = AI disclosure flag (stylised animation: false); playlists = { W01: <playlist id> } adds the long video; consent_testing = OAuth app still in Testing (token lasts 7 days).",
+      "account": "(channel Google account)",
+      "category_id": "1",
+      "language": "en",
+      "synthetic_media": false,
+      "notify_subscribers": true,
+      "playlists": {},
+      "consent_testing": false
+    },
+    "title_templates": {
+      "note": "Main title formula per build method × video (owner 2026-10-19). {Job} = profession, {World} = world name, {a_job} = 'a/an <Job>'. render.mjs and shorts.mjs put it first; youtube.json titles stay as alternatives.",
+      "H1": {
+        "1": "{Job} in {World}: How can you survive! - Ep.1",
+        "2": "{Job} in {World}: Outbreak! - Ep.2"
+      },
+      "H2": {
+        "1": "{World}: 30 Days Trapped as {a_job}",
+        "2": "{World}: Day 31 - 60, {Job} Breaks Out"
+      }
+    },
+    "note": "Hashtags added by the pipeline per WORLD (owner 2026-10-18). video_desc: appended after youtube.json hashtags at the end of the main video's description (the first 3 = youtube.json hashtags still show above the title). short_title: appended to every Short's title. short_desc: added to every Short's description hashtags.",
+    "world_tags": {
+      "W01": {
+        "video_desc": [
+          "#zombie",
+          "#zombiesurvival",
+          "#zombieoutbreak"
+        ],
+        "short_title": [
+          "#zombie",
+          "#survival"
+        ],
+        "short_desc": [
+          "#zombie"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,129 @@
+// Auto foley (2026-11-22) — shared by pipeline/h2/foley.mjs (writes h2/foley.json) and pipeline/build.mjs (places the cues).
+// The engine's events (footfalls, body falls, blows, rounds, doors) each get ONE sound from the foley kit (channel/audio/foley_kit.json,
+// made by pipeline/foley-kit.mjs) at the exact frame. Guide: pipeline/h2/guide/foley.md.
+import path from "node:path";
+import crypto from "node:crypto";
+import { CHANNEL_DIR, readJson } from "../lib/common.mjs";
+
+export const FOLEY_V = 4; // bump when the event rules change (v4: spatial pan, distance EQ, indoor room)
+
+/** FFmpeg acoustic filter chain for spatial audio: distance low-pass + subtle indoor early reflections + constant-power stereo pan. */
+export function spatialFilter({ pan = 0, dist = 0, room = false } = {}) {
+  const parts = [];
+  const d = Math.max(0, Math.min(1, Number(dist) || 0));
+  if (d >= 0.2) parts.push(`lowpass=f=${Math.round(9200 - d * 6400)}`);
+  if (room) parts.push("aecho=0.88:0.75:19|41:0.16|0.09");
+  const p = Math.max(-0.65, Math.min(0.65, Number(pan) || 0));
+  if (Math.abs(p) >= 0.04) {
+    const ang = ((p + 1) * Math.PI) / 4;
+    const gL = (0.5 * Math.cos(ang) * Math.SQRT2).toFixed(3);
+    const gR = (0.5 * Math.sin(ang) * Math.SQRT2).toFixed(3);
+    parts.push(`pan=stereo|c0=${gL}*c0+${gL}*c1|c1=${gR}*c0+${gR}*c1`);
+  }
+  return parts.join(",");
+}
+
+// ---- surfaces: plates_meta[plate].surface | the base plate's | words in the plate prompt | concrete
+export const SURFACES = ["concrete", "road", "wood", "grass", "gravel", "dirt", "mud", "wet", "metal", "tile", "carpet", "stone", "snow", "sand", "hay"];
+const SURF_WORDS = [
+  ["carpet", /\bcarpet(ed)?\b|\brugs?\b/g], ["tile", /\btiled?\b|\btiles\b|\blino(leum)?\b|\bmarble\b|\bvinyl floor/g],
+  ["wood", /\bwood(en)? (floor|deck|boards|planks|stage|porch|jetty|veranda)|\bfloorboards\b|\bplanks?\b|\bboardwalk\b|\bdeck(ing)?\b/g],
+  ["metal", /\b(steel|iron|metal) (floor|deck|grating|grate|gangway|walkway|catwalk|stairs?|plates?)\b|\bcatwalk\b|\bgrating\b/g],
+  ["snow", /\bsnow(y|-covered)?\b/g], ["sand", /\bsand(y)?\b|\bbeach\b|\bdunes?\b/g], ["mud", /\bmud(dy)?\b|\bswamp\b|\bmarsh\b/g],
+  ["wet", /\bpuddles?\b|\brain-?soaked\b|\bwet (street|road|floor|tarmac)/g], ["hay", /\b(straw|hay)[- ](strewn|covered|floor|bedding)\b|\bhayloft\b/g],
+  ["gravel", /\bgravel\b|\bshingle\b|\bballast\b/g], ["grass", /\bgrass(y)?\b|\blawns?\b|\bmeadows?\b|\bfields?\b|\bpasture\b|\bpaddock\b/g],
+  ["dirt", /\bdirt\b|\bearth(en)?\b|\bsoil\b|\bdusty (track|yard|lane|ground)|\bfarmyard\b/g],
+  ["road", /\btarmac\b|\basphalt\b|\broads?\b|\bstreets?\b|\bhighway\b|\bmotorway\b|\bcar ?park\b|\brunway\b/g],
+  ["stone", /\bcobbles?(tones)?\b|\bflagstones?\b|\bstone (floor|path|steps|yard)/g], ["concrete", /\bconcrete\b|\bpavement\b|\bsidewalk\b|\bplatform\b|\bwarehouse\b|\bgarage\b/g],
+];
+const INDOOR = /\binterior\b|\bindoors?\b|\binside (a|an|the|its|this)( [a-z-]+){0,4} (hall|room|barn|house|building|warehouse|shed|church|school|hospital|store|shop|garage|station|office|tunnel|cabin|kitchen|corridor|stable|factory|mall|cinema|theatre|gym|bunker)\b|\bcorridor\b|\bhallway\b|\bkitchen\b|\bstairwell\b|\bbasement\b|\bcellar\b|\blobby\b|\bclassroom\b|\bliving room\b|\bbedroom\b/;
+// the floor the walk area stands on, said outright ("standing on the sand floor", "a concrete floor", "the muddy track") — weighs 6
+const FLOOR_PHRASE = /(?:standing|stands|walking|seen) on (?:the |a |an )?([a-z -]{2,30}?)(?= of\b| in\b| at\b| with\b| by\b|,|\.)|\b([a-z-]+(?: [a-z-]+)?) (?:floor|ground|deck|underfoot|surface|yard|track|lane|path|road|street|courtyard)\b/g;
+export function plateInfo(dir, cache = {}) {
+  if (cache.map) return cache.map;
+  const meta = readJson(path.join(dir, "h2", "plates_meta.json"), {}), P = readJson(path.join(dir, "h2", "plates.json"), { plates: {} }).plates || {};
+  const map = {};
+  const of = (id, depth = 0) => {
+    if (map[id]) return map[id];
+    const m = meta[id] || {}, p = P[id] || {}, pr = String(p.prompt || "").toLowerCase();
+    let surface = m.surface || null, indoor = m.indoor ?? null, why = surface ? "plates_meta" : "";
+    if (!surface && p.base && depth < 3 && P[p.base]) { const b = of(p.base, depth + 1); surface = b.surface; why = `base ${p.base}`; if (indoor == null) indoor = b.indoor; }
+    if (!surface && pr) {
+      // the walk area is near the camera: words in the first half of the prompt weigh double
+      const score = {};
+      for (const [k, re] of SURF_WORDS) for (const mm of pr.matchAll(re)) score[k] = (score[k] || 0) + (mm.index < pr.length / 2 ? 2 : 1);
+      for (const mm of pr.matchAll(FLOOR_PHRASE)) {
+        const w = ` ${mm[1] || mm[2] || ""} floor `;
+        const hit = SURF_WORDS.find(([k, re]) => new RegExp(re.source).test(w) || new RegExp(`\\b${k}\\b`).test(w));
+        if (hit) score[hit[0]] = (score[hit[0]] || 0) + 6;
+      }
+      let best = null, bs = 0;
+      for (const [k, v] of Object.entries(score)) if (v > bs) { bs = v; best = k; }
+      if (best) { surface = best; why = "prompt words"; }
+    }
+    if (indoor == null) indoor = INDOOR.test(pr.slice(0, 400));
+    return (map[id] = { surface: surface || "concrete", indoor: !!indoor, why: why || "default" });
+  };
+  for (const id of new Set([...Object.keys(meta), ...Object.keys(P)])) of(id);
+  cache.map = map;
+  return map;
+}
+
+/** a shot's foley signature: its stage, length and plate surface — foley.json entries with another sig are stale */
+export function foleySig(s, plates) {
+  const pl = plates[s.stage && s.stage.plate] || {};
+  return crypto.createHash("sha1").update(JSON.stringify([s.stage, (s.end ?? 0) - (s.start ?? 0), pl.surface, pl.indoor])).digest("hex").slice(0, 12);
+}
+/** the episode takes foley: cast.json `foley` (h2-init writes 1) */
+export function foleyOn(dir) { return !!readJson(path.join(dir, "h2", "cast.json"), {}).foley; }
+
+// ---- the kit: group → item ids; a group missing → its fallback
+let KIT = null;
+export function kit() { return (KIT ||= readJson(path.join(CHANNEL_DIR, "audio", "foley_kit.json"), { groups: {} }).groups); }
+const STEP_FALL = { road: "concrete", stone: "concrete", dirt: "grass", mud: "wet", hay: "grass", snow: "sand", sand: "gravel" };
+export function stepGroup(surface, run) {
+  const K = kit();
+  for (let s = surface, i = 0; s && i < 4; s = STEP_FALL[s], i++) {
+    const g = `step-${s}-${run ? "run" : "walk"}`; if (K[g] && K[g].length) return g;
+    const g2 = `step-${s}-walk`; if (run && K[g2] && K[g2].length) return g2;
+  }
+  return run ? "step-concrete-run" : "step-concrete-walk";
+}
+const FALL_FALL = { stone: "concrete", wet: "mud", gravel: "dirt", snow: "soft", road: "concrete" };
+export function fallGroup(surface) {
+  const K = kit();
+  for (let s = surface, i = 0; s && i < 4; s = FALL_FALL[s], i++) { const g = `fall-${s}`; if (K[g] && K[g].length) return g; }
+  return "fall-concrete";
+}
+/** a deterministic pick from a group, never the same item twice running in that group (state per shot) */
+export function pick(group, seed, last = {}) {
+  const L = kit()[group] || [];
+  if (!L.length) return null;
+  let i = Math.floor(hash01(seed) * L.length);
+  if (L.length > 1 && L[i] === last[group]) i = (i + 1) % L.length;
+  return (last[group] = L[i]);
+}
+export function hash01(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; }
+
+// ---- planned SFX already cover an event: a cue of the same class near it (build drops the foley cue)
+// [class, matches, never (a handling / other sound that only shares a word: a pump rack is not a round, a tap running is not a step)]
+const PLAN_CLASS = [
+  ["gun", /gunshot|gunfire|gun-shots?|shots?-|-shots?\b|shotgun-(blast|boom)|rifle-(shot|crack|burst|volley|pair|hip)|pistol-(shot|boom)|carbine-(crack|suppressed)|volley|muzzle-blast|hmg-|machine-gun/, /pump|rack|load|click|cock|mag|shell|break|drop|shove|flame|weeder|holster|draw|empty|dry|sling|clatter|pickup|wipe/],
+  ["step", /footsteps?|(^|-)steps?(-|$)|stomp|stride|shuffle|stagger|sneak|(^|-)walk(ing)?(-|$)|(^|-)run(ning)?(-|$)/, /tap|water|engine|motor|treadmill|escalator|crowd|herd|stampede|horde|pack/],
+  ["hit", /punch|(^|-)hit(-|$)|thud|stab|club|whack|bone|smack|strike|bash|slash|chop|skull|cleaver|(^|-)bat-|crowbar-hit|axe-hit|kick-hit/, /door|gate|glass|metal|steel|van|bus|car|wall|shelf|table|locker|bin|tray|ground|floor|fists-on/],
+  ["fall", /body-(fall|drop|slump|land|lands|tumble|thud|knees)|falls?-|collapse|crumple/, /scream|far|splash|water|river/],
+  ["door", /(^|-)door(-|$)|shutter|hatch|latch|gate-(slam|creak|clang|shut|open)/, /pounding|fists|hammer|knock|rattle|strain|hands|bang-far|far/],
+];
+export function planClass(name) { for (const [k, re, no] of PLAN_CLASS) if (re.test(name) && !no.test(name)) return k; return null; }
+const WIN = { step: [-0.05, 2.6], gun: [-0.25, 0.9], hit: [-0.2, 0.2], fall: [-0.3, 0.35], door: [-0.5, 0.6] };
+/** the foley cues of one shot that a planned SFX does not already cover; `sfx` = the shot's planned cues (shot clock) */
+export function foleyFor(cues, sfx = [], shotDur = Infinity) {
+  const planned = (sfx || []).map((c) => (typeof c === "string" ? { name: c, at: 0 } : c)).filter((c) => !c._m28 && !c._m29)
+    .map((c) => ({ k: planClass(String(c.name || "")), at: +c.at || 0, dur: c.dur != null && Number.isFinite(+c.dur) ? +c.dur : null }));
+  return (cues || []).filter((q) => {
+    if (q.at < 0 || q.at > shotDur + 0.05) return false;
+    const w = WIN[q.k];
+    if (!w) return true;
+    return !planned.some((p) => p.k === q.k && q.at >= p.at + w[0] && q.at <= p.at + (q.k === "step" && p.dur ? p.dur : w[1]));
+  });
+}
