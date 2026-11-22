@@ -996,6 +996,7 @@
   }
   function poseBefore(A, t) {
     if (A._m15) { const R = fallRest15(A, t); if (R) return R.pose; } // M15: lying where its fall_off / tumble left it
+    if (A._d36 && t >= A._d36.t) return A._d36.pose; // motion 36: killed earlier in the shot, lying where it fell
     if (A._ride13 && M13() && !A.pose && !(A.do || []).some((s) => s.pose && s.t < t)) { const R = rideSpot13(A, t); if (R) return R.pose; } // M13: the seat's pose
     let p = A.pose || (A.spec.kind === "zombie" ? "z_stand" : "stand");
     for (const s of A.do || []) { if (s.t >= t) break; if (s.pose) p = s.pose; } // a go ends back in the pose held before it
@@ -1011,6 +1012,7 @@
       if (s.go && s.go.to) { const nx = s.go.to[0]; f = s.go.face !== undefined ? s.go.face : Math.abs(nx - x) > 2 ? Math.sign(nx - x) : f; x = nx; }
     }
     if (A._m15) { const R = fallRest15(A, t); if (R) x = R.x; } // M15: where the fallen body lies
+    if (A._d36 && t >= A._d36.t) x = A._d36.x; // motion 36
     return { f, x };
   }
   const faceBefore = (A, t) => spotBefore(A, t).f;
@@ -1072,6 +1074,7 @@
   }
   function posBefore(A, t) { // where an actor stands at time t (its walks interpolated linearly: enough to aim)
     if (A._m15) { const R = fallRest15(A, t); if (R) return [R.x, R.y]; } // M15: lying where its fall_off / tumble left it
+    if (A._d36 && t >= A._d36.t) return [A._d36.x, A._d36.y]; // motion 36: killed earlier, lying where it fell
     if (A._ride13 && M13()) { const R = rideSpot13(A, t); if (R) return [R.x, R.y]; } // M13: a rider is on its seat
     let x = A.x ?? 0, y = A.y ?? 0;
     for (const s of A.do || []) {
@@ -1999,7 +2002,7 @@
           if (fst === S._lastFall && pool.length > 1) fst = pool[(pool.indexOf(fst) + 1) % pool.length];
           S._lastFall = fst;
           K = { ...K, down: fst, ...(fst === "thrown" ? { hit: { push: 34, ...(K.hit || {}) } } : {}) };
-        } else if (M8() && B && !K.clash && !groundBlow && typeof K.down === "string" && V_ALT[K.down] && (K.weight || "heavy") === "kill") {
+        } else if (M8() && B && !K.clash && !groundBlow && typeof K.down === "string" && V_ALT[K.down] && (K.weight || "heavy") === "kill" && !K._keep36) { // (motion 36: a fall fixed for a later blow stays)
           // a fall written by hand: kept, unless it repeats the last kill's fall — then one of the same direction
           let fst = K.down;
           if (fst === S._lastFall) { const alt = V_ALT[fst]; fst = alt[1 + Math.floor(vrnd(S, A, T, "falt") * (alt.length - 1))]; K = { ...K, down: fst }; }

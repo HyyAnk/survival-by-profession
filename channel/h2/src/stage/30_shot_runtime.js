@@ -26,7 +26,8 @@
     { // motion 32: the fire extinguisher kit — the matrix family `ext` (rig) + the plan's extinguisher handling normalised (EXT32S)
       const c32 = window.H2_DATA && window.H2_DATA.cast; S.m32 = !!((c32 && c32.motion >= 32) || (st && st.motion >= 32));
       if (H.MATRIX) H.MATRIX._shot32 = S.m32;
-      if (S.m32) EXT32S.norm(st);
+      S.m36 = !!((c32 && c32.motion >= 36) || (st && st.motion >= 36)); // motion 36: the extinguisher fixes + a blow at a body already down (DEAD36)
+      if (S.m32) EXT32S.norm(st, S.m36);
       S.m33 = !!((c32 && c32.motion >= 33) || (st && st.motion >= 33)); if (H.MATRIX) H.MATRIX._shot33 = S.m33; // motion 33: fight accuracy (M33S)
       S.m34 = !!((c32 && c32.motion >= 34) || (st && st.motion >= 34)); // motion 34: living gunmen (GUN34, a mount pre hook)
       S.m35 = !!((c32 && c32.motion >= 35) || (st && st.motion >= 35)); // motion 35: hand to hand (HAND35, a mount pre hook)
@@ -137,6 +138,7 @@
     if (M14()) addSpaceKicks14(S); // M14: a kick that knocks a second dead one down (behind during a kill / the next one after it)
     if (M14()) for (const A of S.list) { let pT = -Infinity; for (const q of (A.do || []).filter((r) => r.strike).sort((a, b) => a.t - b.t)) { q.strike = kick14(S, A, q.t, q.strike, pT); pT = q.t; } } // M14: written kicks are knockdowns BEFORE the auto blows / stair pass read the target (knockAt)
     H2_E033F.pre(S); // 2F hook: tumbles that roll down a flight, strikes on a sloped ground (`slope_fix` / motion 11)
+    if (S.m36) DEAD36.pre(S); // motion 36: a body killed earlier in the shot and struck again lies where it fell
     resolveAutoBlows(S); // fight matrix: strike `pose: "auto"` → the blow for the weapon in hand and the target's head height
     if (S.m33) M33S.place(S); // motion 33: a named weapon blow at a standing dead one is aimed and placed like `auto`
     if (H2_E026SW) H2_E026SW.pre(S); // H2-E026 sword kit: draw_sword / sheathe / blade_snap steps, sword smears

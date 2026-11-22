@@ -5954,7 +5954,8 @@
     { // motion 32: the fire extinguisher kit — the matrix family `ext` (rig) + the plan's extinguisher handling normalised (EXT32S)
       const c32 = window.H2_DATA && window.H2_DATA.cast; S.m32 = !!((c32 && c32.motion >= 32) || (st && st.motion >= 32));
       if (H.MATRIX) H.MATRIX._shot32 = S.m32;
-      if (S.m32) EXT32S.norm(st);
+      S.m36 = !!((c32 && c32.motion >= 36) || (st && st.motion >= 36)); // motion 36: the extinguisher fixes + a blow at a body already down (DEAD36)
+      if (S.m32) EXT32S.norm(st, S.m36);
       S.m33 = !!((c32 && c32.motion >= 33) || (st && st.motion >= 33)); if (H.MATRIX) H.MATRIX._shot33 = S.m33; // motion 33: fight accuracy (M33S)
       S.m34 = !!((c32 && c32.motion >= 34) || (st && st.motion >= 34)); // motion 34: living gunmen (GUN34, a mount pre hook)
       S.m35 = !!((c32 && c32.motion >= 35) || (st && st.motion >= 35)); // motion 35: hand to hand (HAND35, a mount pre hook)
@@ -6065,6 +6066,7 @@
     if (M14()) addSpaceKicks14(S); // M14: a kick that knocks a second dead one down (behind during a kill / the next one after it)
     if (M14()) for (const A of S.list) { let pT = -Infinity; for (const q of (A.do || []).filter((r) => r.strike).sort((a, b) => a.t - b.t)) { q.strike = kick14(S, A, q.t, q.strike, pT); pT = q.t; } } // M14: written kicks are knockdowns BEFORE the auto blows / stair pass read the target (knockAt)
     H2_E033F.pre(S); // 2F hook: tumbles that roll down a flight, strikes on a sloped ground (`slope_fix` / motion 11)
+    if (S.m36) DEAD36.pre(S); // motion 36: a body killed earlier in the shot and struck again lies where it fell
     resolveAutoBlows(S); // fight matrix: strike `pose: "auto"` → the blow for the weapon in hand and the target's head height
     if (S.m33) M33S.place(S); // motion 33: a named weapon blow at a standing dead one is aimed and placed like `auto`
     if (H2_E026SW) H2_E026SW.pre(S); // H2-E026 sword kit: draw_sword / sheathe / blade_snap steps, sword smears
@@ -7582,6 +7584,7 @@
   }
   function poseBefore(A, t) {
     if (A._m15) { const R = fallRest15(A, t); if (R) return R.pose; } // M15: lying where its fall_off / tumble left it
+    if (A._d36 && t >= A._d36.t) return A._d36.pose; // motion 36: killed earlier in the shot, lying where it fell
     if (A._ride13 && M13() && !A.pose && !(A.do || []).some((s) => s.pose && s.t < t)) { const R = rideSpot13(A, t); if (R) return R.pose; } // M13: the seat's pose
     let p = A.pose || (A.spec.kind === "zombie" ? "z_stand" : "stand");
     for (const s of A.do || []) { if (s.t >= t) break; if (s.pose) p = s.pose; } // a go ends back in the pose held before it
@@ -7597,6 +7600,7 @@
       if (s.go && s.go.to) { const nx = s.go.to[0]; f = s.go.face !== undefined ? s.go.face : Math.abs(nx - x) > 2 ? Math.sign(nx - x) : f; x = nx; }
     }
     if (A._m15) { const R = fallRest15(A, t); if (R) x = R.x; } // M15: where the fallen body lies
+    if (A._d36 && t >= A._d36.t) x = A._d36.x; // motion 36
     return { f, x };
   }
   const faceBefore = (A, t) => spotBefore(A, t).f;
@@ -7658,6 +7662,7 @@
   }
   function posBefore(A, t) { // where an actor stands at time t (its walks interpolated linearly: enough to aim)
     if (A._m15) { const R = fallRest15(A, t); if (R) return [R.x, R.y]; } // M15: lying where its fall_off / tumble left it
+    if (A._d36 && t >= A._d36.t) return [A._d36.x, A._d36.y]; // motion 36: killed earlier, lying where it fell
     if (A._ride13 && M13()) { const R = rideSpot13(A, t); if (R) return [R.x, R.y]; } // M13: a rider is on its seat
     let x = A.x ?? 0, y = A.y ?? 0;
     for (const s of A.do || []) {
@@ -8585,7 +8590,7 @@
           if (fst === S._lastFall && pool.length > 1) fst = pool[(pool.indexOf(fst) + 1) % pool.length];
           S._lastFall = fst;
           K = { ...K, down: fst, ...(fst === "thrown" ? { hit: { push: 34, ...(K.hit || {}) } } : {}) };
-        } else if (M8() && B && !K.clash && !groundBlow && typeof K.down === "string" && V_ALT[K.down] && (K.weight || "heavy") === "kill") {
+        } else if (M8() && B && !K.clash && !groundBlow && typeof K.down === "string" && V_ALT[K.down] && (K.weight || "heavy") === "kill" && !K._keep36) { // (motion 36: a fall fixed for a later blow stays)
           // a fall written by hand: kept, unless it repeats the last kill's fall — then one of the same direction
           let fst = K.down;
           if (fst === S._lastFall) { const alt = V_ALT[fst]; fst = alt[1 + Math.floor(vrnd(S, A, T, "falt") * (alt.length - 1))]; K = { ...K, down: fst }; }
@@ -42291,15 +42296,48 @@
       K._ext32 = K.pose; K.pose = p; if (K.wind) K.wind = w; K.tool = X.LEN;
       if (K.smear && typeof K.smear === "object" && K.smear.tip != null) K.smear = { ...K.smear, tip: X.LEN };
     }
-    function norm(st) {
+    // motion 36 (owner 2026-11-22): an ext pose on other legs — `{ legs: "kneel", arms: "ext_spray" }` / `{ base: "ext_guard", legs: … }` —
+    // becomes ONE registered pose "<ext pose>~on_<legs>": those legs, the ext pose's arms with every IK hand target moved by how far the
+    // shoulder dropped (the hands came down with the body; before, they stayed at standing height), and its `cqb` (club / nozzle in hand) and
+    // `reachTip` kept (the mixer dropped them: the nozzle fell out of the hand on one knee).
+    function comp36(extP, legs) {
+      const nm = `${extP}~on_${legs}`;
+      if (!POSE[nm] && POSE[extP] && POSE[legs]) POSE[nm] = () => {
+        const E = POSE[extP](), L = POSE[legs](), out = { ...E, legs: L.legs, bob: L.bob || 0 };
+        if (L.ht != null) out.ht = L.ht;
+        const dS = (() => { const a = joints({ ...E, arms: [{ a: 8, e: 8 }, { a: -6, e: 10 }] }).sh, b = joints({ ...out, arms: [{ a: 8, e: 8 }, { a: -6, e: 10 }] }).sh; return [b[0] - a[0], b[1] - a[1]]; })();
+        out.arms = (E.arms || []).map((r) => (r && Array.isArray(r.ik) ? { ...r, ik: [r.ik[0] + dS[0], r.ik[1] + dS[1]] } : r));
+        return out;
+      };
+      return POSE[nm] ? nm : extP;
+    }
+    function norm(st, m36) {
       const blastBy = new Set((st.objects || []).filter((o) => o && o.type === "ext_blast" && o.follow).map((o) => o.follow));
       for (const A of st.actors || []) {
         if (!A) continue;
+        if (m36) { // motion 36: the bottle held in the OTHER hand (prop2) — the handle goes to hand 1 (the striking hand of every ext pose),
+          // whatever hand 1 held goes to hand 0, for the whole shot (strike / smear hands follow)
+          const in0 = isExt(A.prop2) || (A.do || []).some((q) => q && isExt(q.prop2)), in1 = isExt(A.prop) || (A.do || []).some((q) => q && isExt(q.prop));
+          if (in0 && !in1) {
+            const p1 = A.prop; A.prop = A.prop2; if (p1 === undefined) delete A.prop2; else A.prop2 = p1;
+            for (const q of A.do || []) {
+              if (!q || typeof q !== "object") continue;
+              const h1 = "prop" in q, h2 = "prop2" in q, v1 = q.prop, v2 = q.prop2;
+              delete q.prop; delete q.prop2; if (h2) q.prop = v2; if (h1) q.prop2 = v1;
+              if (q.strike && typeof q.strike === "object") { const K = { ...q.strike }; if (K.hand != null) K.hand = 1 - K.hand; if (K.smear && typeof K.smear === "object" && K.smear.hand != null) K.smear = { ...K.smear, hand: 1 - K.smear.hand }; q.strike = K; }
+            }
+            A._x36swap = true;
+          }
+        }
         const keepHand = !!(A.prop2 || (A.do || []).some((q) => q && q.prop2));
         const key = A.key || A.who;
         A.prop = fix(A.prop, keepHand);
         let held = A.prop;
         const poseMap = (p) => {
+          if (m36 && p && typeof p === "object" && typeof p.legs === "string") { // motion 36: an ext pose on kneeling (any) legs
+            const ap = typeof p.arms === "string" ? p.arms : typeof p.base === "string" ? p.base : null, ext = ap ? (ap === "point" ? (blastBy.has(key) ? "ext_spray" : null) : ap === "carry_front" ? "ext_guard" : /^ext_/.test(ap) ? ap : null) : null;
+            if (ext) return comp36(ext, p.legs);
+          }
           if (typeof p !== "string") return p;
           if (p === "point") return blastBy.has(key) ? "ext_spray" : p;
           if (p === "pull") return "ext_pin";
@@ -42310,6 +42348,7 @@
         if (isExt(held) && A.pose) A.pose = poseMap(A.pose);
         const steps = (A.do || []).filter((q) => q && typeof q === "object").map((q, i) => ({ q, i })).sort((a, b) => (+a.q.t || 0) - (+b.q.t || 0) || a.i - b.i);
         if (isExt(held)) A._m32 = true;
+        if (m36) A._m36 = true; // motion 36: the spray-move hook reads the starting pose / kneeling composites
         for (const { q } of steps) {
           if ("prop" in q) { q.prop = fix(q.prop, keepHand); held = q.prop; }
           if (!isExt(held)) continue;
@@ -42340,6 +42379,17 @@
       let q = o.to;
       const T = o.target && S.actors[o.target];
       if (T && T.headPx) q = T.headPx;
+      if (q && S.m36) { // motion 36: whoever stands in the jet between the nozzle and the aim point takes the burst (a target or a fixed point)
+        const L0 = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, u = [(q[0] - p[0]) / L0, (q[1] - p[1]) / L0];
+        let best = L0;
+        if (Math.abs(u[0]) >= 0.15) for (const B of S.list) {
+          if (B === A || B === T || !B.cur || B.cur.hidden || !B.headPx) continue;
+          const k = (B.cur.x - p[0]) / u[0]; if (!(k > 0 && k < best - 8)) continue;
+          const yy = p[1] + u[1] * k, hB = Math.max(1, B.cur.y - B.headPx[1]);
+          if (yy >= B.headPx[1] - 0.16 * hB && yy <= B.cur.y) best = k;
+        }
+        if (best < L0) q = [p[0] + u[0] * best, p[1] + u[1] * best];
+      }
       if (!q) { // where the nozzle points, 2.4 figure heights — or the first body standing in the jet (it bursts on him)
         let best = 240 * hs;
         for (const B of S.list) {
@@ -42365,7 +42415,8 @@
       if (!A || !A._m32 || !st || !J || !J.sh || !J.hand || (J.cqb && J.cqb.nz >= 0.99)) return J;
       const L = (A._m32p ||= (A.do || []).filter((q) => q && typeof q.pose === "string" && typeof q.t === "number").sort((a, b) => a.t - b.t));
       let s = null; for (const q of L) { if (q.t <= t) s = q; else break; }
-      if (!s || !SPRAY.has(s.pose) || t < s.t + (s.blend ?? 0.2)) return J;
+      if (!s && A._m36 && typeof A.pose === "string") s = { t: -9, pose: A.pose, blend: 0 }; // motion 36: the spray pose it starts the shot in
+      if (!s || !SPRAY.has(A._m36 ? s.pose.split("~")[0] : s.pose) || t < s.t + (s.blend ?? 0.2)) return J;
       const Jp = H.joints(H.POSE[s.pose]()), d = [J.sh[0] - Jp.sh[0], J.sh[1] - Jp.sh[1]], M = (p) => [p[0] + d[0], p[1] + d[1]];
       return { ...J, elbow: Jp.elbow.map(M), hand: Jp.hand.map(M), cqb: { ...(J.cqb || {}), nz: 1 } };
     });
@@ -42711,5 +42762,38 @@
     return { pre };
   })();
   // ---- motion 35 END (stage)
+
+  // ---- motion 36 (2026-11-22, owner: "a second blow at a body already down throws it again"): A BLOW AT ONE ALREADY KILLED in the shot.
+  // Gate: S.m36 (cast motion ≥ 36 or the shot's `stage.motion: 36`). DEAD36.pre(S) runs before resolveAutoBlows:
+  //  - a body killed by a strike (weight "kill", not a miss / clash / combo) that is struck AGAIN later: its kill fall is fixed to "back"
+  //    when none is written (a known resting place; `_keep36` keeps it from the motion-8 "never the same fall twice" swap) and from
+  //    0.5 s after the kill it LIES: poseBefore / spotBefore / posBefore read `lie_back` (or `lie_front` for a written "fwd") at its spot
+  //    + the kill's push — so `pose: "auto"` picks the floor blow at its head, the step-in walks to the head, rounds aim at it there;
+  //  - every later blow at it lands on the body where it lies: no push, no recoil, no second fall (`down: false`) — the dust puff of a
+  //    head blow stays.
+  const DEAD36 = (() => {
+    function pre(S) {
+      const byT = new Map();
+      for (const A of S.list) for (const q of A.do || []) {
+        const K = q.strike; if (!K || typeof K !== "object" || !K.target || K.clash || K.combo || K.miss || K._miss) continue;
+        const B = S.actors[K.target]; if (!B) continue;
+        (byT.get(B) || byT.set(B, []).get(B)).push({ A, q });
+      }
+      for (const [B, L] of byT) {
+        L.sort((a, b) => a.q.t - b.q.t);
+        const i = L.findIndex(({ q }) => (q.strike.weight || "heavy") === "kill"); if (i < 0 || i === L.length - 1) continue;
+        const { A: A1, q: q1 } = L[i], K1 = q1.strike, T1 = q1.t;
+        const dn = K1.down !== undefined ? K1.down : K1.hit && K1.hit.down !== undefined ? K1.hit.down : undefined;
+        if (dn !== undefined && dn !== "back" && dn !== "fwd") continue; // a written fall we cannot place: as before
+        if (dn === undefined) q1.strike = { ...K1, down: "back", rest: K1.rest ?? false, _keep36: true }; else q1.strike = { ...K1, rest: K1.rest ?? false, _keep36: true };
+        const W = strikeW(K1.weight, K1.tempo), H0 = K1.hit || {}, push = H0.push ?? W.push ?? 0;
+        const [bx, by] = posBefore(B, T1), hb = (B.s || scaleAt(S.plate, by)) * (B.spec.height || 1), dir = H0.dir || Math.sign(bx - posBefore(A1, T1)[0]) || -faceBefore(B, T1) || 1;
+        Object.defineProperty(B, "_d36", { value: { t: T1 + 0.5, x: bx + dir * push * hb, y: by, pose: (dn || "back") === "fwd" ? "lie_front" : "lie_back" }, configurable: true });
+        for (const { q } of L.slice(i + 1)) q.strike = { ...q.strike, down: false, finisher: false, hit: { ...(q.strike.hit || {}), push: 0, lean: 0, ht: 0 }, _onDead36: true };
+      }
+    }
+    return { pre };
+  })();
+  // ---- motion 36 END (stage)
 
 })();

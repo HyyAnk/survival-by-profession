@@ -24,6 +24,30 @@ def save(p, x):
                    input=x.astype(np.float32).tobytes(), check=True)
 
 
+def voiced_s(seg):
+    # longest run (s) of VOICE-like frames: periodic (autocorrelation peak > 0.75) at a human pitch 80–550 Hz, within 20 dB of the
+    # slice peak. Footsteps / blows / falls are noise bursts (≈ 0); a grunt or pant cut in with a step reads 0.08–0.5 s.
+    # (2026-11-22: footsteps-concrete-quick's woman's "hah" landed in 3 concrete-run steps — heard as a strange voice on every run.)
+    w, h = int(0.04 * SR), int(0.01 * SR)
+    lo, hi = int(SR / 1200), int(SR / 80)
+    if len(seg) < w + hi:
+        return 0.0
+    frames = [seg[i:i + w] for i in range(0, len(seg) - w, h)]
+    e = np.array([np.sqrt(np.mean(f * f)) + 1e-12 for f in frames])
+    best = run = 0
+    for f, ee in zip(frames, e):
+        ok = False
+        if ee >= e.max() * 0.1:
+            f = f - f.mean()
+            c = np.correlate(f, f, "full")[w - 1:]
+            c = c / (c[0] + 1e-12)
+            k = lo + int(np.argmax(c[lo:min(hi, len(c))]))
+            ok = c[k] > 0.75 and SR / k < 550
+        run = run + 1 if ok else 0
+        best = max(best, run)
+    return best * 0.01
+
+
 def main():
     a = sys.argv[1:]
     src, pre = a[0], a[1]
@@ -59,6 +83,8 @@ def main():
         seg = x[s0:e0].copy()
         if len(seg) < int(0.06 * SR):
             continue
+        if "--allow-voice" not in a and voiced_s(seg) >= 0.05:
+            continue  # a voice (grunt, pant, word) rides on this hit: never in the kit
         pk = float(np.max(np.abs(seg)) + 1e-9)
         # how clean the start is: the 40 ms before the onset vs the slice peak
         pre_seg = x[max(0, s0 - int(0.04 * SR)):s0]

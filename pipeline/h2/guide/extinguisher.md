@@ -52,3 +52,22 @@ from the fist). Engine: `channel/h2/src/rig/95_motion_32_extinguisher.js` + `src
 
 Look at the spray from its first frame: the hose runs from the valve head to the free hand, the jet leaves the nozzle, the cloud is ON
 the body it hits. In a fight, every contact frame shows the BASE on the head (`node pipeline/h2/reach-check.mjs <ep> --file …`).
+
+## Motion 36 (owner 2026-11-22: five things the motion-32 kit did not do)
+
+`motion: 36` (cast or `stage.motion`). Below 36 every shot draws as rendered (E018 was rendered at 32).
+- **Spraying on the move**: the spray arms are kept while walking / backing / running also when the spray pose is the actor's STARTING
+  pose (`pose: "ext_spray"` with no step), and for a kneeling spray composite — the nozzle never drops out of the hand.
+- **A body in the jet stops it, target or not**: whoever stands between the nozzle and the aim point (`target` / `to` / the nozzle's
+  own line) takes the burst — the cloud bursts on him, the one behind stays clear.
+- **Kneeling**: write `{ legs: "kneel", arms: "ext_spray" }` (or `{ base: "ext_guard", legs: "kneel" }`, `arms: "point"` with a blast):
+  it becomes one pose `ext_spray~on_kneel` — those legs, the ext arms with the IK hands brought down by how far the shoulder dropped, the
+  nozzle / club grip and `reachTip` kept (before: the hands stayed at standing height and the nozzle fell out of the hand). A plain
+  `kneel` still carries the bottle hanging by its handle.
+- **The bottle in the other hand**: an extinguisher in `prop2` (hand 0) — never in hand 1 in the shot — is moved to hand 1 for the
+  whole shot (what hand 1 held goes to hand 0; strike / smear `hand` swapped), so it is carried, sprayed and swung like any other.
+- **A second blow at one already down** (any weapon, `stage/99e_motion_36_dead.js`): its kill fall is fixed to "back" (unless "fwd" is
+  written) and from 0.5 s after the kill it LIES — the auto blow is the floor blow at its head (`ext_drop`), the step-in goes to the
+  head, rounds aim there; the blow lands with no push, no recoil and no second fall.
+- Demo + regress: `episodes/H2-E038_farmer_zombie/h2/_demo/m36_ext_gen.mjs 36` → `m36_ext_demo_36.json`, set `m36_check`.
+

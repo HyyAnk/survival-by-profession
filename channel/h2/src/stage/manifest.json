@@ -22,7 +22,8 @@
     "99_motion_32_extinguisher.js",
     "99b_motion_33_accuracy.js",
     "99c_motion_34_gunmen.js",
-    "99d_motion_35_hand.js"
+    "99d_motion_35_hand.js",
+    "99e_motion_36_dead.js"
   ],
   "footer": "_footer.js"
 }

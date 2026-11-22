@@ -278,6 +278,10 @@ surrenders; gunfire `miss` / `wound` / `disarm`, fight-gen `gunmen` + beats enem
 **35 = hand to hand** (owner 2026-11-22, h2-init writes 35): people vs people — strike `defend: block | parry | slip | duck`, exchanges placed in TIME
 order across both fighters, `ko: true` (knocked out, eyes closed, never killed by bare hands); empty hands vs the dead — kicks / shoves knock down,
 step `slam { target, into }` drives the head into a wall (the kill; slumps against it); fight-gen `opponents` + beats attack / slam — `guide/hand-to-hand.md`, regress `m35_check`.
+**36 = extinguisher fixes + blows at the dead** (owner 2026-11-22, h2-init writes 36): spraying while walking keeps the nozzle in hand (also from the starting
+pose), whoever stands in the jet takes the burst even with a `target`, `{ legs: "kneel", arms: "ext_*" }` = one composite pose (hands down with the body,
+nozzle / club kept), the bottle in hand 0 moves to hand 1; a body killed earlier in the shot and struck again LIES where it fell (auto = floor blow,
+no push, no second fall) — `guide/extinguisher.md` "Motion 36", regress `m36_check`. E018 rendered at 32: these reach it only if the owner raises it.
 **Auto foley + direction gate** (owner 2026-11-22): footfalls, body falls, blows + swings, rounds and door open / shut are heard from the
 engine's own events at the exact frame (`node pipeline/h2/foley.mjs <ep>` → `h2/foley.json`, run by h2-merge + build; kit `pipeline/foley-kit.mjs`
 → `channel/audio/foley_kit.json`; surface per plate `plates_meta.surface` / `indoor`; cast.json `foley: 1`, written by h2-init — older episodes only

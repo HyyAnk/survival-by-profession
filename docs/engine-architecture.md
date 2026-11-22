@@ -26,6 +26,7 @@ node pipeline/run.mjs h2-bundle --stats  # print module line/size breakdown
 - `99b_motion_33_accuracy.js`: Motion 33 fight accuracy — `M33S.place` (called in `mountShot` right after `resolveAutoBlows`: named weapon blows get `_sp` + `_place33` and the auto step-in in `addStrikes`), `M33S.variant` (ungated, called by `poseOf`: `<blow>~d8 / ~u6 / ~s2` names)
 - `99c_motion_34_gunmen.js`: Motion 34 living gunmen — `GUN34.pre` as the mount pre hook `m34_gunmen` (gunfire `miss` → aimed points + `bullet_hit` impacts, `wound` / `disarm` → clutch + `drop` steps, before the motion-21 pass expands them)
 - `99d_motion_35_hand.js`: Motion 35 hand to hand — `HAND35.pre` as the mount pre hook `m35_hand` (defend → block / miss + defender poses, `ko`, `slam` → grip + absolute `go`s + kill hit with `rest.against`, `exchange35` places living-vs-living empty-hand blows in time order)
+- `99e_motion_36_dead.js`: Motion 36 — `DEAD36.pre` (mountShot, before resolveAutoBlows): a body killed and struck again lies where it fell (`_d36` read by poseBefore / spotBefore / posBefore); the motion-36 extinguisher fixes live in `99_motion_32_extinguisher.js` (`norm(st, m36)`: hand-0 swap, `comp36` kneeling composites; ext_blast body-in-the-jet; sprayMove starting pose)
 - `98_motion_31_export.js`: Motion 31 Atmospheric Depth Tint (`stage.atmos`) + Organic Handheld Micro-Drift (`cam.handheld`) + `window.H2Stage` export
 
 ---
