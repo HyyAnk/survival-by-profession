@@ -67,6 +67,10 @@ and ask the owner (the old procedures are archived in `docs/h1-runbook.md` and `
 
 ## H2 runbook (script says `build: H2`)
 
+**Engine source (2026-11-22, Gói 3): edit the modules in `channel/h2/src/rig/` + `src/stage/` (manifest.json), then
+`node pipeline/run.mjs h2-bundle` rebuilds `rig.js` / `stage.js` — NEVER edit the two dists by hand (the next bundle wipes it; `run.mjs build`
+and `h2-merge` STOP when dist ≠ src). New passes hook in through the `HOOKS` registry (onMount / onJoints / onCam / onFrame / onUnmount),
+never by wrapping `H2_E025.mount` / `actorJoints`. Map + workflow: `docs/engine-architecture.md`.**
 Engine `channel/h2/rig.js` (puppets: FK/IK, views, hair/headwear/face/body libraries, props, expressions with
 auto-blink and talking mouth, POSE/CYCLE) + `channel/h2/stage.js` (stage shots, crowds, occluders, objects, camera);
 world kits `channel/h2/worlds/W##.json`; shot format `pipeline/h2/H2_SHOT_GUIDE.md` = the CORE (read it before planning) + topic modules `pipeline/h2/guide/*.md` (cars,
@@ -253,13 +257,24 @@ tense / anger / shock on top of any pose — `guide/camera-depth.md`, `guide/eve
 explosion, burning body, torch, `stage.lights`) gets a rim + lit head + shadow away from it · `motes` dust / ash / paper / moths / pollen /
 leaves (auto dust in warm lamps) · step `notice` (turn + startle + sting), `under_door` (no focus pull: removed 2026-11-22) · steps `embrace` /
 `help_up` / `shoulder` / `tend` (bandage) — `guide/camera-depth.md`, `guide/everyday-acting.md` "Motion 29", `m29_check`.
+**30 = H2-E018 v12 fixes** (3-D army_truck, `legs`, lightning, fuel_sheet, drag_under). **31 = atmosphere + handheld + cinema audio — owner TRIAL
+2026-11-22 ("tôi muốn thử nghiệm hiệu quả mới", h2-init writes 31)**: `stage.atmos` fades far figures (< 230 px) toward the plate's air colour,
+`cam.handheld` auto micro-drift + small roll on combat / tense / run shots (the trial lets it run on fight shots; the blow itself still gets no
+shake), J-cut / L-cut ambience across scene cuts; opt out per shot with `atmos: false` / `cam.handheld: false`. Report how they look to the owner
+after the first render — the trial is not yet a standard. Code: `src/stage/98_motion_31_export.js`.
+**32 = the fire extinguisher** (owner 2026-11-22: "how to spray, how to hold it as a weapon — make it believable", h2-init writes 32): one hand on
+the carry handle always; spray = pin, the nozzle / CO2 horn in the free hand on a hose, the jet from the nozzle bursting on the first body
+(`ext_blast` `target` / `empty` / `kind`); weapon = both hands, the BASE hits (ext_ram / ext_smash / ext_hook / ext_upper / ext_ram_low /
+ext_drop, matrix family `ext` for `pose: "auto"`); old `point` / bar-blow plans convert by themselves; foley hit-ext / spray-ext / pin-ext —
+`guide/extinguisher.md`.
 **Auto foley + direction gate** (owner 2026-11-22): footfalls, body falls, blows + swings, rounds and door open / shut are heard from the
 engine's own events at the exact frame (`node pipeline/h2/foley.mjs <ep>` → `h2/foley.json`, run by h2-merge + build; kit `pipeline/foley-kit.mjs`
 → `channel/audio/foley_kit.json`; surface per plate `plates_meta.surface` / `indoor`; cast.json `foley: 1`, written by h2-init — older episodes only
 on the owner's word) — planners never cue steps / blows / falls / plain gunshots by hand: `guide/foley.md`. `node pipeline/h2/director-check.mjs
 <ep> --part N` clean (NOTICE / FEEL / SLOWMO / STILL / MOTES: the motion-28/29 tools where the narration asks; `dirOk` + `dirWhy`): `guide/director.md`,
 PLAN_BRIEF "Direction", REVIEW_BRIEF G.
-Every engine pass: `regress.mjs compare` sets `e029_pre` (motion 1), `m2_e029` (2), `m3_check` … `m10_check` (3–10) stay all identical. An intended change that a set shows: read every diff, then `regress.mjs rebase --set <set> --src <source>` (accepts only that source; a diff from someone else stays visible).
+Every engine pass: `regress.mjs compare` sets `e029_pre` (motion 1), `m2_e029` (2), `m3_check` … `m10_check` (3–10) stay all identical, and
+`node pipeline/run.mjs h2-smoke` passes (real Chrome: the WebGL parallax, rim lights, atmos, handheld and lazy mount that the Node regress cannot see). An intended change that a set shows: read every diff, then `regress.mjs rebase --set <set> --src <source>` (accepts only that source; a diff from someone else stays visible).
 fight-tempo also flags STALL (3+ blows in a row on one dead one without the kill; 4+ at ORDINARY, whose GAP limit is + 0.6 s); allies' fire at the dead is not SITDUCK.
 
 ## When the user says "dựng video E###" / "build E###" — start with `docs/episode-start.md`

@@ -827,6 +827,7 @@
     if (C.blade) { o.blade = [C.blade[0] ?? null, C.blade[1] ?? null]; o.bw = o.blade.map((v) => (v == null ? 0 : 1)); }
     if (C.club != null) { o.club = C.club + (p.rot || 0); o.clubHand = C.clubHand ?? 1; o.cw = 1; }
     if (C.pump != null) o.pump = C.pump;
+    if (C.nz != null) o.nz = C.nz; // motion 32: the fire extinguisher's nozzle held in the free hand (0..1)
     return o;
   }
   function cqbBlend(a, b, u) {
@@ -841,6 +842,7 @@
       if (a.club != null && b.club != null) { let d = b.club - a.club; while (d > 180) d -= 360; while (d < -180) d += 360; o.club = a.club + d * u; } else o.club = a.club ?? b.club;
     }
     if (a.pump != null || b.pump != null) o.pump = lerp(a.pump || 0, b.pump || 0, u);
+    if (a.nz != null || b.nz != null) o.nz = lerp(a.nz || 0, b.nz || 0, u); // motion 32
     return o;
   }
   // the striking point of a held tool `rt` units out: the club (a long gun held by the barrel) along the gun, a sword along its

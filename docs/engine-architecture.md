@@ -19,9 +19,10 @@ node pipeline/run.mjs h2-bundle --stats  # print module line/size breakdown
 
 ### Key Stage Modules
 - `00_core_timeline.js`: `HOOKS` registry, `M2..M30E` gates, `F13` fire, actor kinematics & `actorJoints` dispatcher
-- `30_shot_runtime.js`: `mountShot`, `renderShot`, LRU lazy mount/unmount `segment` (`MAX_INACTIVE = 1`), minimal DOM z-order reconciliation
-- `75_recap_slowmo_plx28.js`: `H2R` time warp, `SLOWMO28`, `PLX28` WebGL plate parallax (camera-unchanged frame skip, resolution cap, `dispose`)
+- `30_shot_runtime.js`: `mountShot`, `renderShot`, LRU lazy mount/unmount `segment` (`MAX_INACTIVE = 1`, look-ahead: the next shot mounts 1 s before its cut so its `<image>`s are loaded at its first frame), minimal DOM z-order reconciliation
+- `75_recap_slowmo_plx28.js`: `H2R` time warp, `SLOWMO28`, `PLX28` WebGL plate parallax (camera-unchanged frame skip, resolution cap, `dispose`; `fire` / unfollowed `glow` shift by the depth map at their point — `mapK` / `setAt`)
 - `94_motion_28_30_e016.js`: Motion 28 feelings, Motion 29 figure rim lights / motes / suspense / two-people, Motion 30 crowd drag
+- `99_motion_32_extinguisher.js` (+ rig `95_motion_32_extinguisher.js`): Motion 32 fire extinguisher kit — `EXT32S.norm` (called in `mountShot`), the nozzle `ext_blast`, `m32_sprayMove` joints hook; rig: `grip: "auto"` prop, ext poses, matrix family `ext`, CQB field `nz`
 - `98_motion_31_export.js`: Motion 31 Atmospheric Depth Tint (`stage.atmos`) + Organic Handheld Micro-Drift (`cam.handheld`) + `window.H2Stage` export
 
 ---

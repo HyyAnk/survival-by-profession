@@ -195,7 +195,7 @@ function runShot(s) {
   for (const A of S.list) for (const q of A.do || []) if (q.strike && typeof q.t === "number" && (q.strike._miss || q.strike.miss)) blows.push({ T: q.t, A, B: null, K: q.strike, miss: true });
   const sizeOf = (A, t) => { const tr = A && T.get(A.F); if (!tr || !tr.hh.length) return { k: 0.8, vis: true, pan: 0, dist: 0 }; const h = tr.hh.reduce((b, x) => (Math.abs(x.t - t) < Math.abs(b.t - t) ? x : b), tr.hh[0]); return { k: sizeK(h.s, h.z), vis: h.vis, pan: panOf(h.p[0], h.C), dist: distOf(h.s, h.z) }; };
   for (const b of blows.sort((x, y) => x.T - y.T)) {
-    const at = toShot(b.T), c = blowClass(b.A, b.K, b.T);
+    const at = toShot(b.T), c0 = blowClass(b.A, b.K, b.T), c = S.m32 && c0.w === "fire_extinguisher" ? { ...c0, g: "hit-ext" } : c0; // motion 32: the bottle's own clang
     if (!Number.isFinite(at)) continue;
     const sz = sizeOf(b.A, at);
     if (!sz.vis) continue;
@@ -204,6 +204,26 @@ function runShot(s) {
     if (c.w !== "fist" && c.w !== "kick") add("swish", c.swish, Math.max(0, at - 0.11), (b.miss ? 0.75 : 0.45) * sz.k, `${b.A.key} swing (${c.w})`, b.A.key, spSw);
     else if (b.miss) add("swish", "swish-light", Math.max(0, at - 0.08), 0.6 * sz.k, `${b.A.key} swing (${c.w})`, b.A.key, spSw);
     if (!b.miss) add("hit", c.g, at, (b.kill ? 1 : b.heavy ? 0.85 : 0.65) * clamp(sz.k, 0.6, 1.2), `${b.A.key} → ${b.B.key} ${b.kill ? "kill" : "blow"} (${c.w})`, b.A.key, spHit);
+  }
+  // ---- motion 32: the extinguisher's discharge (a burst every ≈ 0.95 s of an ext_blast spray) and the pin pulled (pose ext_pin_out)
+  if (S.m32) {
+    for (const ob of S.objs || []) {
+      const o = ob.o; if (!o || o.type !== "ext_blast") continue;
+      const A = o.follow ? S.actors[o.follow] : null;
+      for (const [a, b] of o.spray || [[o.at ?? 0, (o.at ?? 0) + 1.2]]) {
+        for (let T0 = a; T0 < b - 0.25; T0 += 0.95) {
+          const at = toShot(T0); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+          const sz = A ? sizeOf(A, at) : { k: 0.8, pan: 0, dist: 0 };
+          add("spray", "spray-ext", at, 0.8 * clamp(sz.k, 0.6, 1.1), `${o.follow || "extinguisher"} sprays`, (o.follow || "x") + T0.toFixed(2), { pan: sz.pan, dist: sz.dist, room: indoor });
+        }
+      }
+    }
+    for (const A of S.list) for (const q of A.do || []) {
+      if (q.pose !== "ext_pin_out" || typeof q.t !== "number") continue;
+      const at = toShot(q.t); if (!Number.isFinite(at)) continue;
+      const sz = sizeOf(A, at); if (!sz.vis) continue;
+      add("pin", "pin-ext", Math.max(0, at - 0.05), 0.7 * sz.k, `${A.key} pulls the pin`, A.key, { pan: sz.pan, dist: sz.dist });
+    }
   }
   // ---- rounds
   for (const ob of S.objs || []) {

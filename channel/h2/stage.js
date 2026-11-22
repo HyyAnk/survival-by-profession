@@ -5951,6 +5951,11 @@
     const st = shot.stage;
     if (H.MATRIX) H.MATRIX._shot14 = !!(st && st.motion >= 14); // M14: a shot of its own at motion 14 (an older episode's re-staged fight)
     if (H.MATRIX) H.MATRIX._shot15 = !!(st && st.motion >= 15); // M15: the rig's motion-15 weapons (wrench) for a shot of its own at 15
+    { // motion 32: the fire extinguisher kit — the matrix family `ext` (rig) + the plan's extinguisher handling normalised (EXT32S)
+      const c32 = window.H2_DATA && window.H2_DATA.cast; S.m32 = !!((c32 && c32.motion >= 32) || (st && st.motion >= 32));
+      if (H.MATRIX) H.MATRIX._shot32 = S.m32;
+      if (S.m32) EXT32S.norm(st);
+    }
     S.m15 = M15cast() || !!(st && st.motion >= 15); // M15: decided here, kept on the shot (S.m15) and its actors (A._m15)
     S.m17 = M17cast() || !!(st && st.motion >= 17); // M17 fire pass: decided here, read by objects (o._stage.m17), burning actors and crowds
     S.m18 = M18cast() || !!(st && st.motion >= 18); // M18 action-detail pass (mass kills + fights, 2026-11-19): decided here, read via o._stage.m18 / crowd C._m18 / A._m18
@@ -6532,11 +6537,20 @@
     const items = shots.map((x) => ({ ...x, root: document.querySelector(x.sel), snap: null, S: null, live: false, seq: 0 }));
     const proxy = { t: 0 }, total = items.length ? Math.max(...items.map((x) => x.t0 + x.dur)) : 0;
     const MAX_INACTIVE = 1;
+    // look-ahead (2026-11-22): the next shot is mounted LEAD s before its cut, so the <image>s it creates (occluder cut-outs,
+    // inserts, twins) have loaded before its first captured frame — the renderer's seek does not wait for image decode.
+    // A mounted future shot is drawn by nothing until its cut (its clip is hidden), exactly as when every shot mounted at load.
+    const LEAD = 1.0;
     let tick = 0;
     const render = (T) => {
       tick++;
       for (const m of items) {
         const act = T >= m.t0 - 0.001 && T < m.t0 + m.dur + 0.001;
+        if (!act && !m.S && T < m.t0 && m.t0 - T <= LEAD) {
+          if (!m.root) m.root = document.querySelector(m.sel);
+          if (m.root) { m.snap = m.snap || snapshotRoot(m.root); m.S = mountShot(m.root, m.shot, m.dur); m.S.dur = m.dur; m.seq = tick; }
+          continue;
+        }
         if (act) {
           if (!m.root) m.root = document.querySelector(m.sel);
           if (!m.root) continue;
@@ -6553,7 +6567,7 @@
           m.live = false;
         }
       }
-      const stale = items.filter((m) => m.S && !m.live);
+      const stale = items.filter((m) => m.S && !m.live && !(T < m.t0 && m.t0 - T <= LEAD)); // a look-ahead shot is not stale
       if (stale.length > MAX_INACTIVE) {
         stale.sort((a, b) => a.seq - b.seq);
         for (let i = 0; i < stale.length - MAX_INACTIVE; i++) unmountShot(stale[i]);
@@ -24398,6 +24412,30 @@
     const S_KEY = (X) => String(X.box);
     // the shift of a thing standing at foot line z: p → σ·p + τ
     function affine(S, X, z) { if (!X.on || !Number.isFinite(z)) return null; const k = (100 * scaleAt(S.plate, z)) / X.sF - 1, gk = X.g * k; return { s: 1 + gk * X.M, tx: -gk * (X.M * X.C[0] + X.D[0]), ty: -gk * (X.M * X.C[1] + X.D[1]) }; }
+    // the depth k the shader gives the plate at stage point (x, y), read from the same depth map on the CPU (one read per shot,
+    // seek-safe). Fix 2026-11-22: a lamp `glow` / a `fire` sits ON a painted feature (window, roof, car) — the ground model of its
+    // base line gave it the wrong depth and it slid off that feature during a move. null = the map cannot be read.
+    function mapK(X, x, y) {
+      if (X.kmS === undefined) {
+        X.kmS = null;
+        try {
+          const ki = X.ki, w = Math.min(ki.naturalWidth, 512), h = Math.max(1, Math.round((w * ki.naturalHeight) / Math.max(1, ki.naturalWidth)));
+          const c = document.createElement("canvas"); c.width = w; c.height = h; const cx = c.getContext("2d");
+          cx.drawImage(ki, 0, 0, w, h); X.kmS = { w, h, d: cx.getImageData(0, 0, w, h).data };
+        } catch (e) { X.kmS = null; }
+      }
+      const M = X.kmS; if (!M || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+      const u = clamp((x - X.box[0]) / X.box[2], 0, 1), v = clamp((y - X.box[1]) / X.box[3], 0, 1);
+      const t = M.d[4 * (Math.min(M.h - 1, Math.round(v * (M.h - 1))) * M.w + Math.min(M.w - 1, Math.round(u * (M.w - 1))))] / 255;
+      const L0 = X.d.L0 ?? -5, L1 = X.d.L1 ?? 3;
+      return clamp((Math.pow(2, L0 + (L1 - L0) * t) * 100) / X.sF - 1, -0.9, 1.6);
+    }
+    // the shift of a thing pinned to plate point a (depth from the map), the shader's own rule and ±70 px limit, scaled about a
+    function setAt(g, X, a, k) {
+      const gk = X.g * k, s = 1 + gk * X.M;
+      const dx = clamp(gk * (X.M * (a[0] - X.C[0]) - X.D[0]), -70, 70), dy = clamp(gk * (X.M * (a[1] - X.C[1]) - X.D[1]), -70, 70);
+      setW(g, { s, tx: a[0] + dx - s * a[0], ty: a[1] + dy - s * a[1] });
+    }
     function wrap(S, X, g) { let w = X.wraps.get(g); if (!w) { w = el("g", { class: "h2plxw" }, null); X.wraps.set(g, w); } if (g.parentNode !== w) w.appendChild(g); return w; }
     function setW(w, a) { if (!a || (Math.abs(a.s - 1) < 1e-5 && Math.abs(a.tx) < 0.01 && Math.abs(a.ty) < 0.01)) w.removeAttribute("transform"); else w.setAttribute("transform", `translate(${a.tx.toFixed(2)},${a.ty.toFixed(2)}) scale(${a.s.toFixed(5)})`); }
     function draw(X) {
@@ -24429,8 +24467,11 @@
       for (const ob of S.objs || []) {
         if (ob.sortable || !ob.g || ob.o.hud) continue;
         const o = ob.o;
-        if (o.type === "fire" && Number.isFinite(o.y)) setW(ob.g, affine(S, X, o.y));
-        else if ((o.type === "glow" || o.type === "ringwaves") && o.follow) { const A = S.actors && S.actors[o.follow]; if (A && A.cur && Number.isFinite(A.cur.y)) setW(ob.g, affine(S, X, A.cur.y)); }
+        if ((o.type === "fire" || (o.type === "glow" && !o.follow)) && Number.isFinite(o.x) && Number.isFinite(o.y)) {
+          const k = X.on ? mapK(X, o.x, o.y) : null;
+          if (k != null) setAt(ob.g, X, [o.x, o.y], k);
+          else setW(ob.g, o.type === "fire" ? affine(S, X, o.y) : null);
+        } else if ((o.type === "glow" || o.type === "ringwaves") && o.follow) { const A = S.actors && S.actors[o.follow]; if (A && A.cur && Number.isFinite(A.cur.y)) setW(ob.g, affine(S, X, A.cur.y)); }
       }
     }
     function dispose(S) {
@@ -42213,4 +42254,119 @@
     HOOKS.onFrame("m31_atmos", (S, t, z) => atmos31(S, z), 20);
   }
   window.H2Stage = { FIRE, DOWN, STRIKE, segment, mountShot, renderShot, scaleAt, OBJ, BIKE, TRACTOR, VEH, BOAT, TRAIN, CARRY, trainDebug, warp: H2R.warp, shotTimes, fireKind, hooks: HOOKS }; // warp: H2-E037 pass C4 (tools map a warped stage's clock); shotTimes / fireKind: pipeline/h2/foley.mjs (auto foley, 2026-11-22)
+  // ---- motion 32 (2026-11-22): the FIRE EXTINGUISHER KIT, stage side (rig side: src/rig/95_motion_32_extinguisher.js; guide:
+  // pipeline/h2/guide/extinguisher.md). Gate: cast motion ≥ 32 or the shot's `stage.motion: 32` (S.m32, decided in mountShot).
+  //  1. EXT32.norm(stage) — runs in mountShot on the shot's own copy, before anything is built. For an actor while it holds a
+  //     fire_extinguisher (its `prop`, or a step's `prop`): the prop gets `grip: "auto"` (the rig decides carry / spray / ram from the
+  //     pose; `hang` / `hand: 0` dropped — the handle is in hand 1), and the plan's old shorthand becomes the real handling:
+  //       pose point (with an ext_blast following it) → ext_spray · pull → ext_pin · carry_front → ext_guard ·
+  //       a wind-up held as a pose (swing_wind, bar_*_wind) → the ext wind-up of the same kind ·
+  //       a strike written with a bar / bat / club blow → the ext blow of the same KIND (thrust → ext_ram, down → ext_smash,
+  //       side / back → ext_hook, up → ext_upper, a low blow → ext_ram_low, a floor blow → ext_drop), its wind-up with it.
+  //     A prop that already has a `grip`, kicks, shoves and `pose: "auto"` (the matrix family `ext`) are left as written.
+  //  2. ext_blast — leaves from the NOZZLE in the free hand (rig g.__nz) and, without `to`, goes where the nozzle points (2.4 figure
+  //     heights); `target: "<actor key>"` aims at that actor's head; `empty: t` = the bottle runs dry (three weak spurts, then nothing);
+  //     `kind: "co2"` = a whiter, smaller cloud. `nozzle: false` = the old hand origin. Below motion 32 nothing changes.
+  const EXT32S = (() => {
+    const isExt = (p) => !!p && (p === "fire_extinguisher" || p.type === "fire_extinguisher");
+    const fix = (p, keepHand) => {
+      if (p === "fire_extinguisher") return { type: p, grip: "auto" };
+      if (!p || p.type !== "fire_extinguisher" || p.grip) return p;
+      const q = { ...p, grip: "auto" }; delete q.hang; if (q.hand === 0 && !keepHand) delete q.hand;
+      return q;
+    };
+    const WIND = { swing_wind: "ext_hook_wind", bar_swing_wind: "ext_hook_wind", bar_chop_wind: "ext_overhead", bar_backhand_wind: "ext_hook_wind", bar_jab_wind: "ext_ram_wind", bar_low_wind: "ext_ram_wind", bar_ground_wind: "ext_lift" };
+    const CLUBBY = /^(swing_|bar_)/;
+    function mapStrike(K) {
+      const M = H.MATRIX, X = H.EXT32; if (!M || !X || !K || typeof K.pose !== "string" || K.pose === "auto" || /^ext_/.test(K.pose)) return;
+      const base = K.pose.split("~")[0], fam = M.FAMILY_OF[base];
+      if (!(fam === "bar" || fam === "bat" || CLUBBY.test(base))) return;
+      let kind = /ground|floor/.test(base) ? "floor" : M.blowKind(base);
+      if (kind !== "floor" && /_low$|^bar_low/.test(base)) kind = "low";
+      const [p, w] = X.BY_KIND[kind] || X.BY_KIND.thrust;
+      K._ext32 = K.pose; K.pose = p; if (K.wind) K.wind = w; K.tool = X.LEN;
+      if (K.smear && typeof K.smear === "object" && K.smear.tip != null) K.smear = { ...K.smear, tip: X.LEN };
+    }
+    function norm(st) {
+      const blastBy = new Set((st.objects || []).filter((o) => o && o.type === "ext_blast" && o.follow).map((o) => o.follow));
+      for (const A of st.actors || []) {
+        if (!A) continue;
+        const keepHand = !!(A.prop2 || (A.do || []).some((q) => q && q.prop2));
+        const key = A.key || A.who;
+        A.prop = fix(A.prop, keepHand);
+        let held = A.prop;
+        const poseMap = (p) => {
+          if (typeof p !== "string") return p;
+          if (p === "point") return blastBy.has(key) ? "ext_spray" : p;
+          if (p === "pull") return "ext_pin";
+          if (p === "carry_front") return "ext_guard";
+          if (WIND[p]) return WIND[p];
+          return p;
+        };
+        if (isExt(held) && A.pose) A.pose = poseMap(A.pose);
+        const steps = (A.do || []).filter((q) => q && typeof q === "object").map((q, i) => ({ q, i })).sort((a, b) => (+a.q.t || 0) - (+b.q.t || 0) || a.i - b.i);
+        if (isExt(held)) A._m32 = true;
+        for (const { q } of steps) {
+          if ("prop" in q) { q.prop = fix(q.prop, keepHand); held = q.prop; }
+          if (!isExt(held)) continue;
+          A._m32 = true;
+          if (q.pose) q.pose = poseMap(q.pose);
+          if (q.strike) mapStrike(q.strike);
+        }
+      }
+    }
+    // ---- ext_blast from the nozzle
+    const d0 = OBJ.ext_blast.draw;
+    OBJ.ext_blast.draw = (E, o, t, on, S) => {
+      if (!(S && S.m32) || o.nozzle === false) return d0(E, o, t, on, S);
+      let o2 = o;
+      if (o.empty != null) { // the bottle runs dry: every burst stops at `empty`, then three weak spurts
+        const e = +o.empty, sp = (o.spray || [[o.at ?? 0, (o.at ?? 0) + 1.2]]).filter(([a]) => a < e).map(([a, b]) => [a, Math.min(b, e)]);
+        o2 = { ...o2, spray: sp.concat([[e + 0.12, e + 0.2], [e + 0.34, e + 0.39], [e + 0.6, e + 0.63]]), size: (o.size || 1) };
+      }
+      if (o.kind === "co2") o2 = { ...o2, color: o.color || "#ffffff", size: (o2.size || 1) * 0.85 };
+      const A = o.follow && S.actors[o.follow], nz = A && A.F && A.F.prop && A.F.prop.g && A.F.prop.g.__nz;
+      if (!A || !A.cur || !nz) return d0(E, o2, t, on, S);
+      if (nz.w < 0.3) { // the nozzle is not in his hand (a wind-up, a regrip): the burst stops here, its cloud lingers where it was aimed
+        const sp = o2.spray || [[o.at ?? 0, (o.at ?? 0) + 1.2]];
+        o2 = { ...o2, spray: sp.map(([a, b]) => (t >= a && t < b ? [a, Math.max(a + 0.01, t)] : [a, b])) };
+      }
+      const hs = (A.cur.rideS || A.cur.sNow || 1) * (A.spec.height || 1), f = A.cur.face || 1;
+      const p = [A.cur.x + f * nz.p[0] * hs, A.cur.y + nz.p[1] * hs], d = [f * nz.d[0], nz.d[1]];
+      let q = o.to;
+      const T = o.target && S.actors[o.target];
+      if (T && T.headPx) q = T.headPx;
+      if (!q) { // where the nozzle points, 2.4 figure heights — or the first body standing in the jet (it bursts on him)
+        let best = 240 * hs;
+        for (const B of S.list) {
+          if (B === A || !B.cur || B.cur.hidden || !B.headPx || Math.abs(d[0]) < 0.15) continue;
+          const k = (B.cur.x - p[0]) / d[0]; if (!(k > 0 && k < best)) continue;
+          const yy = p[1] + d[1] * k, hB = Math.max(1, B.cur.y - B.headPx[1]);
+          if (yy >= B.headPx[1] - 0.16 * hB && yy <= B.cur.y) best = k;
+        }
+        q = [p[0] + d[0] * best, p[1] + d[1] * best];
+      }
+      // a burst on a body close by is a smaller cloud (it used to be sized for a jet into open air), and every cloud is thinner — the
+      // dead one inside stays visible, reeling (`cloud`: its opacity factor, 0.6)
+      const sc = o.s || (S.plate ? scaleAt(S.plate, A.cur.y) : 1), L = Math.hypot(q[0] - p[0], q[1] - p[1]), kL = clamp(L / (170 * hs), 0.5, 1);
+      d0(E, { ...o2, follow: undefined, x: p[0], y: p[1], to: q, face: f, s: sc, size: (o2.size || 1) * kL }, t, on, S);
+      const kc = o.cloud ?? 0.6;
+      if (on && kc !== 1) for (const c of E.c || []) { const v = +c.getAttribute("opacity"); if (v > 0) c.setAttribute("opacity", (v * kc).toFixed(3)); }
+      return;
+    };
+    // ---- spraying on the move: once a spray pose (cqb.nz) has blended in, the arms keep it — measured from the shoulder — while the
+    // legs walk / back away (the walk cycle would swing the nozzle arm and let go of the nozzle). Actors marked by norm() only.
+    const SPRAY = new Set(["ext_spray", "ext_spray_high", "ext_spray_low"]);
+    HOOKS.onJoints("m32_sprayMove", (A, st, t, depth, J) => {
+      if (!A || !A._m32 || !st || !J || !J.sh || !J.hand || (J.cqb && J.cqb.nz >= 0.99)) return J;
+      const L = (A._m32p ||= (A.do || []).filter((q) => q && typeof q.pose === "string" && typeof q.t === "number").sort((a, b) => a.t - b.t));
+      let s = null; for (const q of L) { if (q.t <= t) s = q; else break; }
+      if (!s || !SPRAY.has(s.pose) || t < s.t + (s.blend ?? 0.2)) return J;
+      const Jp = H.joints(H.POSE[s.pose]()), d = [J.sh[0] - Jp.sh[0], J.sh[1] - Jp.sh[1]], M = (p) => [p[0] + d[0], p[1] + d[1]];
+      return { ...J, elbow: Jp.elbow.map(M), hand: Jp.hand.map(M), cqb: { ...(J.cqb || {}), nz: 1 } };
+    });
+    return { norm, mapStrike };
+  })();
+  // ---- motion 32 END (stage)
+
 })();

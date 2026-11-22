@@ -5,7 +5,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { CHANNEL_DIR, readJson } from "../lib/common.mjs";
 
-export const FOLEY_V = 4; // bump when the event rules change (v4: spatial pan, distance EQ, indoor room)
+export const FOLEY_V = 5; // v5 (motion 32): extinguisher hits / sprays / pin — older shots unchanged; // bump when the event rules change (v4: spatial pan, distance EQ, indoor room)
 
 /** FFmpeg acoustic filter chain for spatial audio: distance low-pass + subtle indoor early reflections + constant-power stereo pan. */
 export function spatialFilter({ pan = 0, dist = 0, room = false } = {}) {
@@ -112,10 +112,12 @@ const PLAN_CLASS = [
   ["step", /footsteps?|(^|-)steps?(-|$)|stomp|stride|shuffle|stagger|sneak|(^|-)walk(ing)?(-|$)|(^|-)run(ning)?(-|$)/, /tap|water|engine|motor|treadmill|escalator|crowd|herd|stampede|horde|pack/],
   ["hit", /punch|(^|-)hit(-|$)|thud|stab|club|whack|bone|smack|strike|bash|slash|chop|skull|cleaver|(^|-)bat-|crowbar-hit|axe-hit|kick-hit/, /door|gate|glass|metal|steel|van|bus|car|wall|shelf|table|locker|bin|tray|ground|floor|fists-on/],
   ["fall", /body-(fall|drop|slump|land|lands|tumble|thud|knees)|falls?-|collapse|crumple/, /scream|far|splash|water|river/],
+  ["spray", /extinguisher-(burst|spray|blast)|ext-spray/, /(?!)/],
+  ["pin", /pin-pull/, /grenade/],
   ["door", /(^|-)door(-|$)|shutter|hatch|latch|gate-(slam|creak|clang|shut|open)/, /pounding|fists|hammer|knock|rattle|strain|hands|bang-far|far/],
 ];
 export function planClass(name) { for (const [k, re, no] of PLAN_CLASS) if (re.test(name) && !no.test(name)) return k; return null; }
-const WIN = { step: [-0.05, 2.6], gun: [-0.25, 0.9], hit: [-0.2, 0.2], fall: [-0.3, 0.35], door: [-0.5, 0.6] };
+const WIN = { step: [-0.05, 2.6], gun: [-0.25, 0.9], hit: [-0.2, 0.2], fall: [-0.3, 0.35], door: [-0.5, 0.6], spray: [-0.4, 1.0], pin: [-0.4, 0.4] };
 /** the foley cues of one shot that a planned SFX does not already cover; `sfx` = the shot's planned cues (shot clock) */
 export function foleyFor(cues, sfx = [], shotDur = Infinity) {
   const planned = (sfx || []).map((c) => (typeof c === "string" ? { name: c, at: 0 } : c)).filter((c) => !c._m28 && !c._m29)

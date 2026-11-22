@@ -85452,6 +85452,137 @@
       "foley": "gun-shotgun-in",
       "source": "sliced from shotgun-boom-hall-echo (pipeline/foley-kit.mjs)",
       "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-hit-ext-1",
+      "type": "sfx",
+      "file": "sfx/foley/hit-ext_1.mp3",
+      "tags": [
+        "foley",
+        "hit-ext"
+      ],
+      "duration": 0.55,
+      "mix": "normal",
+      "foley": "hit-ext",
+      "source": "sliced from extinguisher-head-clang (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-hit-ext-2",
+      "type": "sfx",
+      "file": "sfx/foley/hit-ext_2.mp3",
+      "tags": [
+        "foley",
+        "hit-ext"
+      ],
+      "duration": 0.55,
+      "mix": "normal",
+      "foley": "hit-ext",
+      "source": "sliced from extinguisher-head-hit (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-hit-ext-3",
+      "type": "sfx",
+      "file": "sfx/foley/hit-ext_3.mp3",
+      "tags": [
+        "foley",
+        "hit-ext"
+      ],
+      "duration": 0.55,
+      "mix": "normal",
+      "foley": "hit-ext",
+      "source": "sliced from extinguisher-body-thud (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-spray-ext-1",
+      "type": "sfx",
+      "file": "sfx/foley/spray-ext_1.mp3",
+      "tags": [
+        "foley",
+        "spray-ext"
+      ],
+      "duration": 0.993,
+      "mix": "normal",
+      "foley": "spray-ext",
+      "source": "sliced from extinguisher-burst (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-pin-ext-1",
+      "type": "sfx",
+      "file": "sfx/foley/pin-ext_1.mp3",
+      "tags": [
+        "foley",
+        "pin-ext"
+      ],
+      "duration": 0.6,
+      "mix": "soft",
+      "foley": "pin-ext",
+      "source": "sliced from extinguisher-pin-pull (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "welding-arc-crackle",
+      "type": "sfx",
+      "file": "sfx/el/welding-arc-crackle.mp3",
+      "tags": [
+        "welding-arc-crackle",
+        "welding",
+        "arc",
+        "crackle"
+      ],
+      "loop": false,
+      "duration": 3.28,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "bright electric welding arc crackling and sizzling across heavy steel chain, sharp metallic sparks"
+    },
+    {
+      "id": "undefined",
+      "type": "sfx",
+      "file": "sfx/el/undefined.mp3",
+      "tags": [
+        "undefined"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "undefined, clean single sound effect, no music"
+    },
+    {
+      "id": "suppressed-carbine-outdoor",
+      "type": "sfx",
+      "file": "sfx/el/suppressed-carbine-outdoor.mp3",
+      "tags": [
+        "suppressed-carbine-outdoor",
+        "suppressed",
+        "carbine",
+        "outdoor"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a suppressed military carbine fired outdoors at a coastal shipyard: tight sharp muffled phut-crack and mechanical bolt click, short"
+    },
+    {
+      "id": "suppressed-carbine-shot",
+      "type": "sfx",
+      "file": "sfx/el/suppressed-carbine-shot.mp3",
+      "tags": [
+        "suppressed-carbine-shot",
+        "suppressed",
+        "carbine",
+        "shot"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "suppressed tactical carbine shot inside a concrete boat berth: crisp muffled thump and quick bolt action"
     }
   ]
 }

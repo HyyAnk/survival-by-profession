@@ -12,7 +12,8 @@
     "60_ep_e030_e034.js",
     "70_ep_e035_e038.js",
     "80_robots_sp01_e016.js",
-    "90_motion_21_30.js"
+    "90_motion_21_30.js",
+    "95_motion_32_extinguisher.js"
   ],
   "footer": "_footer.js"
 }

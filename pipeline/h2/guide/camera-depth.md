@@ -22,6 +22,8 @@ no `look` / `flash`, and every object of the shot is a free one: `gunfire`, `bul
 `prop`, `smoke`, `sparks`, `embers`, `path_fire`, `bonfire`, `fire`, `glow`, `fog_bank`, `ringwaves`, `motes`, `under_door`,
 `explosion`, `splash`, `flies`. Any other object (a door, a screen,
 a plate twin, a hole …) is drawn to match a painted feature → the shot stays flat (exact). `stage.parallax: true` forces it on.
+A `fire` and a `glow` without `follow` move with the plate pixel under their (x, y) — the depth is read from the same map (fix 2026-11-22),
+so a lamp glow on a window / a fire on a roof stays on it; put that (x, y) ON the painted lamp / roof / car, not beside it.
 
 **How it moves:** the FOCUS plane (k = 0) is the actors' feet (median start y) — the people the shot is about never slide.
 A thing at depth k (its figure height ÷ the focus height − 1) moves −gain·k·Δ more than the focus plane on a pan of Δ px, and

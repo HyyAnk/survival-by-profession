@@ -354,6 +354,17 @@
     ],
     "door-slam-metal": [
       "fol-door-slam-metal-1"
+    ],
+    "hit-ext": [
+      "fol-hit-ext-1",
+      "fol-hit-ext-2",
+      "fol-hit-ext-3"
+    ],
+    "spray-ext": [
+      "fol-spray-ext-1"
+    ],
+    "pin-ext": [
+      "fol-pin-ext-1"
     ]
   },
   "updated": "2026-11-22"

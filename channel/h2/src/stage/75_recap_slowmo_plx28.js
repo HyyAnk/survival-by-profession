@@ -320,6 +320,30 @@
     const S_KEY = (X) => String(X.box);
     // the shift of a thing standing at foot line z: p → σ·p + τ
     function affine(S, X, z) { if (!X.on || !Number.isFinite(z)) return null; const k = (100 * scaleAt(S.plate, z)) / X.sF - 1, gk = X.g * k; return { s: 1 + gk * X.M, tx: -gk * (X.M * X.C[0] + X.D[0]), ty: -gk * (X.M * X.C[1] + X.D[1]) }; }
+    // the depth k the shader gives the plate at stage point (x, y), read from the same depth map on the CPU (one read per shot,
+    // seek-safe). Fix 2026-11-22: a lamp `glow` / a `fire` sits ON a painted feature (window, roof, car) — the ground model of its
+    // base line gave it the wrong depth and it slid off that feature during a move. null = the map cannot be read.
+    function mapK(X, x, y) {
+      if (X.kmS === undefined) {
+        X.kmS = null;
+        try {
+          const ki = X.ki, w = Math.min(ki.naturalWidth, 512), h = Math.max(1, Math.round((w * ki.naturalHeight) / Math.max(1, ki.naturalWidth)));
+          const c = document.createElement("canvas"); c.width = w; c.height = h; const cx = c.getContext("2d");
+          cx.drawImage(ki, 0, 0, w, h); X.kmS = { w, h, d: cx.getImageData(0, 0, w, h).data };
+        } catch (e) { X.kmS = null; }
+      }
+      const M = X.kmS; if (!M || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+      const u = clamp((x - X.box[0]) / X.box[2], 0, 1), v = clamp((y - X.box[1]) / X.box[3], 0, 1);
+      const t = M.d[4 * (Math.min(M.h - 1, Math.round(v * (M.h - 1))) * M.w + Math.min(M.w - 1, Math.round(u * (M.w - 1))))] / 255;
+      const L0 = X.d.L0 ?? -5, L1 = X.d.L1 ?? 3;
+      return clamp((Math.pow(2, L0 + (L1 - L0) * t) * 100) / X.sF - 1, -0.9, 1.6);
+    }
+    // the shift of a thing pinned to plate point a (depth from the map), the shader's own rule and ±70 px limit, scaled about a
+    function setAt(g, X, a, k) {
+      const gk = X.g * k, s = 1 + gk * X.M;
+      const dx = clamp(gk * (X.M * (a[0] - X.C[0]) - X.D[0]), -70, 70), dy = clamp(gk * (X.M * (a[1] - X.C[1]) - X.D[1]), -70, 70);
+      setW(g, { s, tx: a[0] + dx - s * a[0], ty: a[1] + dy - s * a[1] });
+    }
     function wrap(S, X, g) { let w = X.wraps.get(g); if (!w) { w = el("g", { class: "h2plxw" }, null); X.wraps.set(g, w); } if (g.parentNode !== w) w.appendChild(g); return w; }
     function setW(w, a) { if (!a || (Math.abs(a.s - 1) < 1e-5 && Math.abs(a.tx) < 0.01 && Math.abs(a.ty) < 0.01)) w.removeAttribute("transform"); else w.setAttribute("transform", `translate(${a.tx.toFixed(2)},${a.ty.toFixed(2)}) scale(${a.s.toFixed(5)})`); }
     function draw(X) {
@@ -351,8 +375,11 @@
       for (const ob of S.objs || []) {
         if (ob.sortable || !ob.g || ob.o.hud) continue;
         const o = ob.o;
-        if (o.type === "fire" && Number.isFinite(o.y)) setW(ob.g, affine(S, X, o.y));
-        else if ((o.type === "glow" || o.type === "ringwaves") && o.follow) { const A = S.actors && S.actors[o.follow]; if (A && A.cur && Number.isFinite(A.cur.y)) setW(ob.g, affine(S, X, A.cur.y)); }
+        if ((o.type === "fire" || (o.type === "glow" && !o.follow)) && Number.isFinite(o.x) && Number.isFinite(o.y)) {
+          const k = X.on ? mapK(X, o.x, o.y) : null;
+          if (k != null) setAt(ob.g, X, [o.x, o.y], k);
+          else setW(ob.g, o.type === "fire" ? affine(S, X, o.y) : null);
+        } else if ((o.type === "glow" || o.type === "ringwaves") && o.follow) { const A = S.actors && S.actors[o.follow]; if (A && A.cur && Number.isFinite(A.cur.y)) setW(ob.g, affine(S, X, A.cur.y)); }
       }
     }
     function dispose(S) {

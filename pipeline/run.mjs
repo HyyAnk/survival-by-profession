@@ -92,7 +92,18 @@ const sh = (cmd, a, opts = {}) => {
   }
   return r.status;
 };
-const extra = Object.entries(args).filter(([k]) => k !== "_").flatMap(([k, v]) => (v === true ? [`--${k}`] : [`--${k}`, String(v)]));
+// the engine is BUILT from channel/h2/src/ (2026-11-22): a hand edit to rig.js / stage.js would be wiped by the next h2-bundle,
+// and src edits not yet bundled would be missing from the episode — either way STOP before the episode uses the engine
+const engineGuard = () => {
+  if (METHOD !== "H2") return;
+  const r = spawnSync("node", [P("h2/bundle-engine.mjs"), "--check"], { encoding: "utf8", cwd: ROOT });
+  if (r.status !== 0) {
+    console.error((r.stdout || "") + (r.stderr || ""));
+    console.error("STOP: channel/h2/rig.js / stage.js do not match channel/h2/src/ — edit the module in src/, then `node pipeline/run.mjs h2-bundle` (docs/engine-architecture.md)");
+    process.exit(1);
+  }
+};
+const extra =Object.entries(args).filter(([k]) => k !== "_").flatMap(([k, v]) => (v === true ? [`--${k}`] : [`--${k}`, String(v)]));
 
 // HyperFrames keeps a Studio undo history per project folder in ~/.cache/hyperframes/history/<id> with a blob of every
 // file version it has seen — each rebuild's ~55 MB premix WAV stems again — and never trims it while the folder exists
@@ -214,6 +225,7 @@ switch (stage) {
     sh("node", [P("h2/lightcheck.mjs"), dir, ...extra]);
     break;
   case "h2-merge":
+    engineGuard();
     sh("node", [P("h2/merge.mjs"), dir]);
     sh("node", [P("h2/validate.mjs"), dir]);
     sh("node", [P("h2/lightcheck.mjs"), dir]); // plate light vs scene time (report)
@@ -248,6 +260,7 @@ switch (stage) {
   case "build":
     // H2-E036 (2026-11-16): NaN in a drawn attribute = a broken shape in the render; validate (h2-merge) checks it per part,
     // this catches shots.json edits made after the merge (splices, hand fixes). ~5 s; stops the build only when one is found
+    engineGuard();
     if (METHOD === "H2") sh("node", [P("h2/nan-scan.mjs"), dir]);
     if (METHOD === "H2" && readJson(path.join(dir, "h2", "cast.json"), {}).foley) sh("node", [P("h2/foley.mjs"), dir], { allowFail: true }); // auto foley: only shots changed since the last run
     dropHfHistory();

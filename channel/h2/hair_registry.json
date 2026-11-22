@@ -820,6 +820,14 @@
         "color": "#6b4a2f",
         "episode": "H2-E016"
       }
+    },
+    "H2-E040": {
+      "mara": {
+        "name": "Mara Cole",
+        "style": "dutch_plait",
+        "color": "#1e1612",
+        "episode": "H2-E040"
+      }
     }
   }
 }

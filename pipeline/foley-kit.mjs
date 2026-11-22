@@ -63,6 +63,10 @@ const R = {
   "hit-fist": { ...HIT, src: ["punch-hit", "punch-body-thud"] },
   "hit-blunt": { ...HIT, src: ["gun-club-thud", "rifle-butt-hit", "body-hit-thud"] },
   "hit-blade": { ...HIT, src: ["knife-stab-dull", "knife-thrust"] },
+  // motion 32 (2026-11-22): the fire extinguisher — its base on a head / body, a burst of the discharge, the pin pulled
+  "hit-ext": { ...HIT, src: ["extinguisher-head-clang", "extinguisher-head-hit", "extinguisher-body-thud"] },
+  "spray-ext": { mix: "normal", opt: ["--first", "--len", "1.0"], src: ["extinguisher-burst"] },
+  "pin-ext": { mix: "soft", opt: ["--first", "--len", "0.6"], src: ["extinguisher-pin-pull"] },
   "swish-light": { ...SWISH, src: ["knife-swish", "punch-whoosh", "sword-swish", "staff-swish"] },
   "swish-heavy": { ...SWISH, src: ["bar-swing-whoosh", "swing-whoosh-heavy", "bat-swish", "blade-whoosh-heavy", "baton-swing-whoosh"] },
   // gunfire outdoors / indoors

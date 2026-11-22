@@ -509,6 +509,7 @@ Code: `channel/h2/stage.js` block `===== H2-E027 v03 rally set pieces =====` (be
   spray?: [[t0, t1]] (default [[at, at + 1.2]]), size?, color? }` — Otto's fire-extinguisher blast: a white jet widening from the nozzle,
   puffs racing along it, a cloud at the far end that lingers ~1.6 s after each burst; drawn in FRONT of actors (`front: false` behind).
   Hold the `fire_extinguisher` prop with `point`; the dead in the cloud reel back blind (`stagger`, `hands_to_face`).
+  **Motion 32 replaces this handling** (nozzle in the free hand, the jet bursting on the body, `empty`, `target`): `guide/extinguisher.md`.
 - **`sight_hud` `style: "spyglass"`** `{ r? (430), cx?, cy?, ring? (true: thin brass rim), tint? (true: faint warm cast), sway?, beats?,
   hold? }` — the keeper's telescope POV ("Gull Fort through the telescope"): black outside a round view with a soft dark edge, no
   reticle, no text; the camera (`cam` on the far plate, zoom ≈ 2–2.6) moves under it with `sway`.

@@ -23,6 +23,11 @@
     const st = shot.stage;
     if (H.MATRIX) H.MATRIX._shot14 = !!(st && st.motion >= 14); // M14: a shot of its own at motion 14 (an older episode's re-staged fight)
     if (H.MATRIX) H.MATRIX._shot15 = !!(st && st.motion >= 15); // M15: the rig's motion-15 weapons (wrench) for a shot of its own at 15
+    { // motion 32: the fire extinguisher kit — the matrix family `ext` (rig) + the plan's extinguisher handling normalised (EXT32S)
+      const c32 = window.H2_DATA && window.H2_DATA.cast; S.m32 = !!((c32 && c32.motion >= 32) || (st && st.motion >= 32));
+      if (H.MATRIX) H.MATRIX._shot32 = S.m32;
+      if (S.m32) EXT32S.norm(st);
+    }
     S.m15 = M15cast() || !!(st && st.motion >= 15); // M15: decided here, kept on the shot (S.m15) and its actors (A._m15)
     S.m17 = M17cast() || !!(st && st.motion >= 17); // M17 fire pass: decided here, read by objects (o._stage.m17), burning actors and crowds
     S.m18 = M18cast() || !!(st && st.motion >= 18); // M18 action-detail pass (mass kills + fights, 2026-11-19): decided here, read via o._stage.m18 / crowd C._m18 / A._m18
@@ -604,11 +609,20 @@
     const items = shots.map((x) => ({ ...x, root: document.querySelector(x.sel), snap: null, S: null, live: false, seq: 0 }));
     const proxy = { t: 0 }, total = items.length ? Math.max(...items.map((x) => x.t0 + x.dur)) : 0;
     const MAX_INACTIVE = 1;
+    // look-ahead (2026-11-22): the next shot is mounted LEAD s before its cut, so the <image>s it creates (occluder cut-outs,
+    // inserts, twins) have loaded before its first captured frame — the renderer's seek does not wait for image decode.
+    // A mounted future shot is drawn by nothing until its cut (its clip is hidden), exactly as when every shot mounted at load.
+    const LEAD = 1.0;
     let tick = 0;
     const render = (T) => {
       tick++;
       for (const m of items) {
         const act = T >= m.t0 - 0.001 && T < m.t0 + m.dur + 0.001;
+        if (!act && !m.S && T < m.t0 && m.t0 - T <= LEAD) {
+          if (!m.root) m.root = document.querySelector(m.sel);
+          if (m.root) { m.snap = m.snap || snapshotRoot(m.root); m.S = mountShot(m.root, m.shot, m.dur); m.S.dur = m.dur; m.seq = tick; }
+          continue;
+        }
         if (act) {
           if (!m.root) m.root = document.querySelector(m.sel);
           if (!m.root) continue;
@@ -625,7 +639,7 @@
           m.live = false;
         }
       }
-      const stale = items.filter((m) => m.S && !m.live);
+      const stale = items.filter((m) => m.S && !m.live && !(T < m.t0 && m.t0 - T <= LEAD)); // a look-ahead shot is not stale
       if (stale.length > MAX_INACTIVE) {
         stale.sort((a, b) => a.seq - b.seq);
         for (let i = 0; i < stale.length - MAX_INACTIVE; i++) unmountShot(stale[i]);

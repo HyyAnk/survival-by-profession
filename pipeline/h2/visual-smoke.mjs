@@ -30,6 +30,10 @@ if (!fs.existsSync(path.join(dir, "shots.json"))) {
 
 const ep = readJson(path.join(dir, "episode.json"));
 const plan = readJson(path.join(dir, "shots.json"));
+// a shots.json mid re-cut (no stage on its shots yet): take each shot's stage from the part files
+{ const pd = path.join(dir, "h2", "parts"), st = {};
+  if (fs.existsSync(pd)) for (const f of fs.readdirSync(pd).filter((f) => /^p\d+\.json$/.test(f))) for (const s of readJson(path.join(pd, f)).shots || []) if (s.stage) st[s.id] = s.stage;
+  for (const s of plan.shots || []) if (!s.stage && st[s.id]) s.stage = st[s.id]; }
 const byId = Object.fromEntries((plan.shots || []).map((s) => [s.id, s]));
 const data = {
   cast: readJson(path.join(dir, "h2", "cast.json")),
@@ -43,9 +47,9 @@ const data = {
 // Pick curated shots covering: (1) day wide crowd + parallax, (2) night fire + rim lights, (3) combat + handheld, (4) distinct tail shot
 const stageShots = (plan.shots || []).filter((s) => s.stage && s.stage.plate);
 const hasKmap = (pl) => !!(data.plates[pl]?.depth && fs.existsSync(path.join(dir, "h2", "plates", `${pl}__kmap.png`)));
-const pickOr = (id, pred) => byId[id] || stageShots.find(pred) || stageShots[0];
+const pickOr = (id, pred) => (byId[id] && byId[id].stage && pred(byId[id]) ? byId[id] : stageShots.find(pred) || stageShots[0]); // the curated id only while it still is that kind of shot (a re-cut changes it)
 
-const shDay = pickOr("sh_s1_004", (s) => hasKmap(s.stage.plate) && s.stage.cam?.from && (s.stage.crowd || []).length > 0);
+const shDay = pickOr("sh_s1_023", (s) => hasKmap(s.stage.plate) && s.stage.cam?.from && (s.stage.crowd || []).length > 0);
 const shNight = pickOr("sh_s5_028", (s) => /(night|dark)/.test(s.stage.plate) && (s.stage.objects || []).some((o) => o.type === "fire" || o.type === "bonfire" || o.type === "glow"));
 const shCombat = pickOr("sh_s1_034", (s) => (s.stage.objects || []).some((o) => o.type === "gunfire") || (s.stage.actors || []).some((a) => (a.do || []).some((q) => q.strike)));
 const shTail = pickOr("sh_s1_025", (s) => s.id !== shDay.id && s.id !== shNight.id && s.id !== shCombat.id);
@@ -59,8 +63,9 @@ const cloneWith = (s, id, role, patch) => {
 };
 
 let shots = [
-  cloneWith(shDay, `${shDay.id}_smoke_m30`, "day_m30", { motion: 30 }),
-  cloneWith(shDay, `${shDay.id}_smoke_m31`, "day_m31", { motion: 31, cam: { ...(shDay.stage.cam || {}), handheld: false } }),
+  // parallax forced on (stage.parallax: true): the WebGL path is tested even when the curated day shot has a door / plate twin
+  cloneWith(shDay, `${shDay.id}_smoke_m30`, "day_m30", { motion: 30, parallax: true }),
+  cloneWith(shDay, `${shDay.id}_smoke_m31`, "day_m31", { motion: 31, parallax: true, cam: { ...(shDay.stage.cam || {}), handheld: false } }),
   cloneWith(shNight, `${shNight.id}_smoke_night`, "night_m31", { motion: 31 }),
   cloneWith(shCombat, `${shCombat.id}_smoke_combat`, "combat_m31", { motion: 31 }),
   cloneWith(shTail, `${shTail.id}_smoke_tail`, "tail_shot", { motion: 31 }),
