@@ -1,0 +1,12 @@
+# Keep LF in the working tree on every checkout: h2-bundle --check compares rig.js / stage.js to src/ byte for byte.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.webp binary
+*.mp3 binary
+*.wav binary
+*.mp4 binary
