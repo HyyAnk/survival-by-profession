@@ -2845,3 +2845,20 @@ hook; outside the keys' windows the piece has no transform: frame-identical).
 
 ## Shape keys on one axis (debt pass 3, 2026-11-23)
 `shape` keys take `scaleX` / `scaleY` beside `scale` (about `origin`, default the path's start): a cloth unfurling, a banner dropping.
+
+
+## Motion 42 (kit-gap drawing fixes, 2026-11-23)
+At cast / shot `motion: 42` (h2-init writes 42; older levels keep the old drawing):
+- **`look: "thermal"`** grades the plate cut-outs (fg occluders) EXACTLY like the plate (the `thermal: {}` grade by default) — no lighter
+  patches with polygon edges round cars / doors. The dead stay flat grey unless `thermal: { dead: "cold" }`. At ANY level a crowd going
+  through an `enter` phase keeps its thermal tint (before, the doorway dimming wiped it). Demo `SP01 _demo/kit42_thermal.json` (KT_m41 / KT_m42).
+- **`pov_arms` + `cam.roll`** — the whole first-person layer (forearms, hands, the dead face) turns with the roll about the frame centre, the
+  arm roots sinking further under the frame so they never show; the glass shards stay on the frame edges. `roll: "all"` = the same at any
+  level, `roll: false` = screen-fixed. Demo `SP01 _demo/kit42_roll.json`.
+- **`hill_sink`** sinks the pile as ONE piece inside its own outline: what is painted above the crest (a back wall, a catwalk) stays put, the
+  strip it leaves shows the plate there in deep shadow (or `gap: "#hex"`); `hold: [[x, y], …] | [poly, …]` = parts inside the outline that
+  stay as painted, in front (a catwalk deck crossing the pile); `drag: true` = the old slide at any level, `drag: false` = the new one at any
+  level. Demo `E038 _demo/kit42_hill.json` (KS_m41 doubled deck / KS_m42 / KS_m42_hold).
+- **Low and dying flames** (the F17 unit: the motion-18 mantle on a lying body, a low-burning `fuel_sheet` / `path_fire`, a dying `fire`) shrink
+  into small tongues instead of flattening into orange lenses / strips; **far fire rows** (motion-30 sheet rows whose flames are under 60 px)
+  merge into a ragged band — higher valleys, wider licks — instead of a row of saw teeth. Demo `E038 _demo/kit42_fire.json`.

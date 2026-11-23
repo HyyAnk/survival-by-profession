@@ -65,8 +65,9 @@
           if (kx < 1) M.F.g.setAttribute("transform", `translate(${q1(x)},${q1(yb)}) scale(${q3(face * s * kx * hs)},${q3(s * hs)})`);
         } else {
           X.vis(M.side, false); X.vis(M.fv, true);
-          const toward = q.dy > 0, c = M.col, b = -2.2 * Math.abs(Math.sin(th)) + 3 * jolt, roll = 3.5 * Math.sin(th + 0.4) + (v2 < 0.5 ? 9 : -9) * jolt;
-          M.fv.setAttribute("transform", `translate(${q1(x)},${q1(y)}) scale(${q3(s)}) rotate(${q1(roll)} 0 -30)`);
+          const toward = q.dy > 0, c = M.col, g41 = !!S.m41 && !toward; // motion 41 (animals packages 2 + 3): the gallop from behind works — the rump bobs and rolls harder, sways, each haunch rises over its planted leg, the hind hooves kick higher
+          const b = (g41 ? -4.4 : -2.2) * Math.abs(Math.sin(th)) + 3 * jolt, roll = (g41 ? 6.5 : 3.5) * Math.sin(th + 0.4) + (v2 < 0.5 ? 9 : -9) * jolt, sw41 = g41 ? 2.4 * Math.sin(th + 0.4) : 0;
+          M.fv.setAttribute("transform", `translate(${q1(x + sw41 * s)},${q1(y)}) scale(${q3(s)}) rotate(${q1(roll)} 0 -30)`);
           const lg = (L, d) => { L.i.setAttribute("d", d); L.c.setAttribute("d", d); };
           const P2 = (p) => q1(p[0]) + "," + q1(p[1]);
           if (toward) { // ---- coming AT the camera: chest and shoulders, the head held LOW in front, forelegs pumping
@@ -92,8 +93,9 @@
             M.muz.setAttribute("cx", 0); M.muz.setAttribute("cy", q1(hy + 12)); M.muz.setAttribute("rx", 7); M.muz.setAttribute("ry", 4.4);
             M.dots.setAttribute("d", [ell(-5.8, hy - 3, 1.7, 1.7), ell(5.8, hy - 3, 1.7, 1.7), ell(-2.6, hy + 12.6, 1.1, 1.1), ell(2.6, hy + 12.6, 1.1, 1.1)].join(" "));
           } else { // ---- running AWAY: the rump (two haunches), hind legs kicking back at the camera (hoof soles), forelegs beyond
-            const hind = [0.12, 0].map((off, i) => { const sx = i ? 1 : -1, L = legPh(u, off), top = [sx * 12, -35 + b], lf = L.st ? 0 : Math.sin(Math.PI * L.v);
-              const hk = [sx * (9.6 - lf), -17 + b * 0.4 - 4 * lf], hf = [sx * (12.4 + 1.6 * lf), (L.st ? 1.5 * L.v : 0) - 14 * lf]; return { top, kn: hk, hf, lf }; }); // cow-hocked: hocks in, hooves out
+            const dh41 = [0.12, 0].map((off) => { if (!g41) return 0; const L = legPh(u, off); return L.st ? -3.4 * Math.sin(Math.PI * L.v) : 1.6 * Math.sin(Math.PI * L.v); }), bL = b + dh41[0], bR = b + dh41[1]; // motion 41: the haunch over a planted leg rises, the swinging one drops
+            const hind = [0.12, 0].map((off, i) => { const sx = i ? 1 : -1, L = legPh(u, off), top = [sx * 12, -35 + b + dh41[i]], lf = L.st ? 0 : Math.sin(Math.PI * L.v);
+              const hk = [sx * (9.6 - lf), -17 + b * 0.4 - 4 * lf], hf = [sx * (12.4 + 1.6 * lf), (L.st ? 1.5 * L.v : 0) - (g41 ? 17 : 14) * lf]; return { top, kn: hk, hf, lf }; }); // cow-hocked: hocks in, hooves out
             const fore = [0.57, 0.45].map((off, i) => { const sx = i ? 1 : -1, L = legPh(u, off), top = [sx * 5, -31 + b], hy = L.st ? -5 : -5 - 8 * Math.sin(Math.PI * L.v); return { top, kn: [sx * 5.6, (top[1] + hy) / 2], hf: [sx * 5, hy] }; });
             lg(M.legF, hind.map((l) => `M${P2(l.top)} L${P2(l.kn)} L${P2(l.hf)}`).join(" "));
             lg(M.legB, fore.map((l) => `M${P2(l.top)} L${P2(l.kn)} L${P2(l.hf)}`).join(" "));
@@ -101,11 +103,11 @@
             xx.hoofB.setAttribute("d", fore.map((l) => ell(l.hf[0], l.hf[1] + 0.4, 2.7, 1.5)).join(" "));
             xx.sole.setAttribute("d", hind.filter((l) => l.lf > 0.3).map((l) => ell(l.hf[0], l.hf[1] - 0.6, 2.8, 1.4)).join(" "));
             xx.back.setAttribute("d", ell(0, -66 + b, 15, 7.5));
-            M.body.setAttribute("d", `M-19,${q1(-56 + b)} C-21,${q1(-64 + b)} -15,${q1(-68 + b)} -8,${q1(-67 + b)} C-3,${q1(-66 + b)} 3,${q1(-66 + b)} 8,${q1(-67 + b)} C15,${q1(-68 + b)} 21,${q1(-64 + b)} 19,${q1(-56 + b)} C18.5,${q1(-44 + b)} 16,${q1(-31 + b)} 7,${q1(-29.5 + b)} C3,${q1(-29 + b)} 1,${q1(-32 + b)} 0,${q1(-35 + b)} C-1,${q1(-32 + b)} -3,${q1(-29 + b)} -7,${q1(-29.5 + b)} C-16,${q1(-31 + b)} -18.5,${q1(-44 + b)} -19,${q1(-56 + b)} Z`);
-            M.patch.setAttribute("d", ell(-9, -57 + b, 7, 6));
-            const tw = Math.sin(th), te = [9 * Math.sin(th + 0.6), -42 + b - 6 * Math.abs(tw)]; M.tail.setAttribute("d", `M0,${q1(-65 + b)} Q${q1(tw * 4)},${q1(-55 + b)} ${q1(te[0])},${q1(te[1])}`);
+            M.body.setAttribute("d", `M-19,${q1(-56 + bL)} C-21,${q1(-64 + bL)} -15,${q1(-68 + bL)} -8,${q1(-67 + bL)} C-3,${q1(-66 + b)} 3,${q1(-66 + b)} 8,${q1(-67 + bR)} C15,${q1(-68 + bR)} 21,${q1(-64 + bR)} 19,${q1(-56 + bR)} C18.5,${q1(-44 + bR)} 16,${q1(-31 + bR)} 7,${q1(-29.5 + bR)} C3,${q1(-29 + bR)} 1,${q1(-32 + b)} 0,${q1(-35 + b)} C-1,${q1(-32 + b)} -3,${q1(-29 + bL)} -7,${q1(-29.5 + bL)} C-16,${q1(-31 + bL)} -18.5,${q1(-44 + bL)} -19,${q1(-56 + bL)} Z`);
+            M.patch.setAttribute("d", ell(-9, -57 + bL, 7, 6));
+            const tw = Math.sin(th), te = [(g41 ? 12 : 9) * Math.sin(th + 0.6), -42 + b - (g41 ? 10 : 6) * Math.abs(tw)]; M.tail.setAttribute("d", `M0,${q1(-65 + b)} Q${q1(tw * 4)},${q1(-55 + b)} ${q1(te[0])},${q1(te[1])}`);
             M.tuft.setAttribute("cx", q1(te[0])); M.tuft.setAttribute("cy", q1(te[1] + 3)); M.tuft.setAttribute("rx", 2.6); M.tuft.setAttribute("ry", 4);
-            const hy = -73 + b + 1.6 * Math.sin(th + 1.2) + 3 * jolt;
+            const hy = -73 + b + (g41 ? 3.2 : 1.6) * Math.sin(th + 1.2) + 3 * jolt;
             M.ears.setAttribute("d", [-1, 1].map((sx) => `M${sx * 10},${q1(hy)} Q${sx * 16},${q1(hy - 3)} ${sx * 20},${q1(hy + 1)} Q${sx * 15},${q1(hy + 2.5)} ${sx * 10},${q1(hy + 2)} Z`).join(" "));
             const hd = [-1, 1].map((sx) => `M${sx * 6},${q1(hy - 1)} Q${sx * 10},${q1(hy - 5)} ${sx * 11},${q1(hy - 9)}`).join(" "); M.hornI.setAttribute("d", hd); M.horn.setAttribute("d", hd);
             M.head.setAttribute("d", ell(0, hy + 0.5, 7, 3.2)); M.blaze.setAttribute("d", ""); M.muz.setAttribute("rx", 0); M.muz.setAttribute("ry", 0); M.dots.setAttribute("d", "");

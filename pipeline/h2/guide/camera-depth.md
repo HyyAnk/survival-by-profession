@@ -107,17 +107,14 @@ the shot time where the mounted clock reaches it (and skips what comes after the
 0.1 STAGE s (a slowed crowd is not IDLE, kills / beats line up), fight-tempo / fight-level end the shot where the stage clock ends
 (`pipeline/h2/slowmo.mjs stageEnd`). So a slow window inside a fight is fine when the contacts are real.
 
-## Motion 31: atmospheric depth tint (`H2_M31`)
+## Motion 31: cinema audio only (the visual half is removed)
 
-Gated by `cast.motion >= 31` or `stage.motion >= 31`; `stage.atmos` also works opt-in at any motion level.
+Motion 31 now changes only the sound: J-cut / L-cut ambience across scene cuts (`guide/foley.md` "Spatial audio & cinema cuts").
 
-- **Atmospheric depth tint (`stage.atmos`):** far actors and crowd members — how far = DEPTH in the plate (2026-11-23): the figure's ground
-  scale ÷ the plate's near foot line (`ground`'s bigger size), none at ≥ 0.7, full at ≤ 0.2 — so a wide shot keeps its foreground cast crisp
-  (by screen height every figure of a wide shot is small and was tinted, even the near ones; a stage that writes `near` / `far` px or a plate
-  with no `ground` keeps the old screen-height rule, 230 px → 50 px) — soften progressively toward the plate's ambient air colour through 3 shared `<feColorMatrix>` filters (alpha stays 1 — zero
-  ghosting, never overwrites `thermal` or M29 `rf29_*` rim lights; near figures stay crisp black). Air colour is picked from any
-  `fog_bank`, `stage.tint`, fire/smoke, or plate light (cool mist by day, muted violet at dusk, deep slate at night).
-  Overrides: `stage.atmos: false` (off), `"#hex"` (colour), number (max strength 0–0.72), or `{ color?, strength?, near?, far? }`.
+- **Atmospheric depth tint — REMOVED (owner 2026-11-23: "bỏ tính năng làm mờ xa/gần"):** the trial's `stage.atmos` faded far actors and
+  crowd members toward the plate's air colour. The engine no longer tints, fades, desaturates or blurs any figure, crowd member or object for
+  being far or near, at any motion level (old episodes too). A written `stage.atmos` / `atmos: false` still validates and is ignored. Never
+  plan it; depth reads from the plate, the figure's scale and the motion-28 parallax.
 - **Handheld micro-drift — REMOVED (owner 2026-11-23):** the trial's auto camera breathe + tiny roll on combat / tense / run shots made the
   fights look wrong to the owner ("camera rung và nghiêng trong chiến đấu ... không hợp lý, bỏ"). The engine no longer drifts or tilts a
   shot by itself and ignores any written `cam.handheld` (H2-E040's parts still carry it). Never plan it; camera grammar stays §4 of the

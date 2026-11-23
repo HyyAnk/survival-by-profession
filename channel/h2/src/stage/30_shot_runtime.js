@@ -31,7 +31,7 @@
       S.m33 = !!((c32 && c32.motion >= 33) || (st && st.motion >= 33)); if (H.MATRIX) H.MATRIX._shot33 = S.m33; // motion 33: fight accuracy (M33S)
       S.m34 = !!((c32 && c32.motion >= 34) || (st && st.motion >= 34)); // motion 34: living gunmen (GUN34, a mount pre hook)
       S.m35 = !!((c32 && c32.motion >= 35) || (st && st.motion >= 35)); // motion 35: hand to hand (HAND35, a mount pre hook)
-      S.m37 = !!((c32 && c32.motion >= 37) || (st && st.motion >= 37)); if (H.MATRIX) H.MATRIX._shot37 = S.m37; S.m38 = !!((c32 && c32.motion >= 38) || (st && st.motion >= 38)); S.m39 = !!((c32 && c32.motion >= 39) || (st && st.motion >= 39)); S.m40 = !!((c32 && c32.motion >= 40) || (st && st.motion >= 40)); /* motion 40: riot kit (99k_riot_axe40.js) */ /* motion 39: an animal walking along the depth turns head-on / away */ // motion 38: archery — a bow shot during a go shoots on the move; motion 37: backlog visual fixes 2026-11-23 (down / tumble slope by screen angle, pitchfork tips, …)
+      S.m37 = !!((c32 && c32.motion >= 37) || (st && st.motion >= 37)); if (H.MATRIX) H.MATRIX._shot37 = S.m37; S.m38 = !!((c32 && c32.motion >= 38) || (st && st.motion >= 38)); S.m39 = !!((c32 && c32.motion >= 39) || (st && st.motion >= 39)); S.m40 = !!((c32 && c32.motion >= 40) || (st && st.motion >= 40)); S.m41 = !!((c32 && c32.motion >= 41) || (st && st.motion >= 41)); /* motion 41: animals packages 2 + 3 (99m_animals41.js) — idle life, three-quarter views, turns, gallop from behind */ S.m42 = !!((c32 && c32.motion >= 42) || (st && st.motion >= 42)); /* motion 42: kit-gap drawing fixes (99l_kit_gaps42.js header) */ /* motion 40: riot kit (99k_riot_axe40.js) */ /* motion 39: an animal walking along the depth turns head-on / away */ // motion 38: archery — a bow shot during a go shoots on the move; motion 37: backlog visual fixes 2026-11-23 (down / tumble slope by screen angle, pitchfork tips, …)
     }
     S.m15 = M15cast() || !!(st && st.motion >= 15); // M15: decided here, kept on the shot (S.m15) and its actors (A._m15)
     S.m17 = M17cast() || !!(st && st.motion >= 17); // M17 fire pass: decided here, read by objects (o._stage.m17), burning actors and crowds
@@ -556,7 +556,7 @@
       rollT = `translate(960px, 540px) rotate(${rd.toFixed(3)}deg) scale(${k.toFixed(4)}) translate(-960px, -540px) `;
     }
     S.cam.style.transform = `${rollT}translate(${(960 - x * z).toFixed(2)}px, ${(540 - y * z).toFixed(2)}px) scale(${z.toFixed(4)})`;
-    HOOKS.runFrame(S, t, z, cB28); // registered frame hooks (M29 lights → M31 atmos → PLX28 parallax)
+    HOOKS.runFrame(S, t, z, cB28); // registered frame hooks (M29 lights → PLX28 parallax)
     for (const ob of S.objs) if (ob.o.hud) ob.g.setAttribute("transform", `translate(${(x - 960 / z).toFixed(2)},${(y - 540 / z).toFixed(2)}) scale(${(1 / z).toFixed(4)})`); // H2-E027 fix: `hud: true` = fixed on screen (a POV dashboard while the camera pushes in)
     const fl = S.flashEl !== undefined ? S.flashEl : (S.flashEl = S.cam.parentNode.querySelector(".h2flash"));
     if (fl) { let v = 0, col = "#fff"; for (const [a, d, cc, al] of (st.fx && st.fx.flash) || []) if (t >= a && t < a + d) { v = Math.max(v, (1 - (t - a) / d) * (al ?? 1)); col = cc || col; } fl.style.opacity = v.toFixed(3); fl.style.background = col; }

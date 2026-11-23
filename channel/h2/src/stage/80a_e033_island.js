@@ -718,9 +718,25 @@
     //   dust?: false | { dust keys } (default: a thick cloud along the crest + a wave rolling from the bottom edge toward the camera),
     //   z? } — the whole plate is shifted down inside the hill's outline (the hill sinks, the land behind slides down over the gap), cut
     //   at the ground line. Back layer (the plate); the dust in front. Then fade to a twin painted after (plate_fade) under the dust.
+    //   Kit 2026-11-23 (E038 MK2: the pile dragged the catwalk + back wall down with it): `drag: false` (the default at motion 42) = the pile
+    //   sinks as ONE piece inside its own outline — whatever is painted above the crest (a wall, a catwalk) stays put; the strip it leaves
+    //   at the top shows the plate there in deep shadow (or a flat `gap: "#hex"`); `hold: [[x, y], …] | [poly, …]` = parts inside the outline
+    //   that stay as painted, in front (a catwalk deck crossing the pile). `drag: true` = the old way at any level.
     function makeHill(g, o) {
       const S = o._stage, E = { G: el("g", {}, g) }, xs = o.poly.map((p) => p[0]), ys = o.poly.map((p) => p[1]);
-      E.W = el("g", { "clip-path": clipO(E.G, polyDO(o.poly)) }, E.G); E.M = el("g", {}, E.W); if (S) plateImage(S, E.M, {});
+      E.W = el("g", { "clip-path": clipO(E.G, polyDO(o.poly)) }, E.G);
+      E.keep = o.drag === false || (o.drag == null && !!(S && S.m42));
+      if (E.keep) {
+        const holds = Array.isArray(o.hold) && o.hold.length ? (Array.isArray(o.hold[0][0]) ? o.hold : [o.hold]) : [], hd = holds.map(polyDO).join(" ");
+        if (o.gap) el("path", { d: polyDO(o.poly), fill: o.gap }, E.W); // the gap: a flat colour …
+        else { const fid = idO("o33k"), f = el("filter", { id: fid, "color-interpolation-filters": "sRGB" }, el("defs", {}, E.W)); el("feColorMatrix", { type: "matrix", values: "0.3 0 0 0 0.012  0 0.28 0 0 0.01  0 0 0.26 0 0.008  0 0 0 1 0" }, f); const gg = el("g", { filter: `url(#${fid})` }, E.W); if (S) plateImage(S, gg, {}); } // … or the unshifted plate in deep shadow (a hollow)
+        E.M = el("g", {}, E.W);
+        let inner = el("g", { "clip-path": clipO(E.M, polyDO(o.poly)) }, E.M); // the pile moves inside its own outline …
+        if (hd) { const cid = idO("o33c"), cp = el("clipPath", { id: cid }, el("defs", {}, E.M)); el("path", { d: "M-6000,-6000L8000,-6000L8000,8000L-6000,8000Z " + hd, "clip-rule": "evenodd" }, cp); inner = el("g", { "clip-path": `url(#${cid})` }, inner); } // … minus `hold`
+        if (S) plateImage(S, inner, {});
+        if (hd) { const hg = el("g", { "clip-path": clipO(E.W, hd) }, E.W); if (S) plateImage(S, hg, {}); } // `hold` polygons (a catwalk deck across the pile) stay as painted, in front
+      }
+      else { E.M = el("g", {}, E.W); if (S) plateImage(S, E.M, {}); }
       E.cr = el("path", { fill: "none", stroke: "#1d1b18", "stroke-linecap": "round", "stroke-linejoin": "round", opacity: 0 }, E.W);
       { const r = rng(hash("o33h" + (o.seed ?? 0))), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); let d = ""; for (let k = 0; k < 6; k++) { let x = lerp(x0, x1, 0.1 + 0.8 * r()), y = lerp(y0, y1, 0.2 + 0.5 * r()); d += `M${f1(x)},${f1(y)}`; for (let j = 0; j < 5; j++) { x += (r() - 0.3) * 70; y += 10 + r() * 30; d += ` L${f1(x)},${f1(y)}`; } } E.crD = d; }
       E.bounds = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];

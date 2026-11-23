@@ -449,13 +449,19 @@
       // a decal-only part sorted at a reference point (wheel arches: just behind their wheel)
       function addFlat(D, T, decs, ref, bias) { const r = TPt(T, ref), pxu = (T.k * D.C.F) / Math.max(D.C.dmin, r[2]), part = { z: r[2] + (bias || 0) * T.k, cmds: [], gk: D.C.yh + (D.C.F * D.C.Hc) / Math.max(D.C.dmin, r[2]) }; for (const dc of decs) addDecal(D, T, dc, part, pxu); if (part.cmds.length) D.front.push(part); }
       const archPts = (wx, r, R, clr, z) => { const a0 = Math.asin(clamp((clr - r) / R, -0.99, 0.99)), pts = []; for (let i = 0; i <= 12; i++) { const a = a0 + ((Math.PI - 2 * a0) * i) / 12; pts.push([wx + R * Math.cos(a), r + R * Math.sin(a), z]); } return pts; };
-      function doorV(o, t) {
-        const d = o.door; if (d == null) return 0; if (typeof d === "number") return clamp(d, 0, 1); if (Array.isArray(d)) return clamp(keyAt(d, t, 0), 0, 1);
+      function doorD(d, t) {
+        if (d == null) return 0; if (typeof d === "number") return clamp(d, 0, 1); if (Array.isArray(d)) return clamp(keyAt(d, t, 0), 0, 1);
         const a = d.at ?? 0, du = d.dur ?? 0.45, op = d.open ?? 1; let v = op * (EASE.out(clamp((t - a) / du, 0, 1)));
         if (d.close != null) v *= 1 - EASE.in(clamp((t - d.close) / du, 0, 1));
         return v;
       }
-      const doorSide = (o) => { const d = o.door; const s = d && typeof d === "object" && !Array.isArray(d) ? d.side : null; const near = (o._f0 ?? o.face ?? 1) > 0 ? 1 : -1; return s === "right" ? 1 : s === "left" ? -1 : s === "far" ? -near : near; };
+      const doorV = (o, t) => doorD(o.door, t);
+      const sideOfD = (o, d) => { const s = d && typeof d === "object" && !Array.isArray(d) ? d.side : null; const near = (o._f0 ?? o.face ?? 1) > 0 ? 1 : -1; return s === "right" ? 1 : s === "left" ? -1 : s === "far" ? -near : near; };
+      const doorSide = (o) => sideOfD(o, o.door);
+      // kit gap 2026-11-23 (van doors): `door` + `doors: [ … ]` entries with `part` "cab" (default) | "side" (sliding cargo door) | "rear" (two leaves)
+      const doorsOf = (o, part) => [o.door, ...(Array.isArray(o.doors) ? o.doors : [])].filter((d) => d != null && ((d && typeof d === "object" && !Array.isArray(d) && d.part) || "cab") === part);
+      const doorVP = (o, t, part) => { let v = 0; for (const d of doorsOf(o, part)) v = Math.max(v, doorD(d, t)); return v; };
+      const doorSideP = (o, part) => { const d = doorsOf(o, part)[0]; return sideOfD(o, d); };
       const PLASTIC = "#2e3236", CHROME = "#c9ced3", TYRE = "#2a2c2e", INT = "#2c3035";
       // a cabin interior: front seats (+ a rear bench), the dashboard, the steering wheel (left-hand drive unless `rhd: true`)
       function interior(o, parts, lines, I) {
@@ -621,7 +627,7 @@
       // ---------------- van (panel van: a closed cargo box + cab)
       KIND.van = { L: 310, W: 112, halfW: 56, foot: [-152, 154, -56, 56], wb: 200, pivot: [0, 0, 0], vib: 0.5, sinkDepth: 18, color: "#eef0ee",
         seats: { driver: [96, 30, -28], passenger: [96, 30, 28] }, seatPose: { driver: "drive" }, front: [],
-        points: { nose: [154, 40, 0], tail: [-152, 60, 0], roof: [0, 142, 0], door: (o) => [96, 0, ((o._f0 ?? 1) > 0 ? 1 : -1) * 70] },
+        points: { nose: [154, 40, 0], tail: [-152, 60, 0], roof: [0, 142, 0], door: (o) => [96, 0, ((o._f0 ?? 1) > 0 ? 1 : -1) * 70], side_door: (o) => [25, 0, doorSideP(o, "side") * 74], rear_door: [-176, 0, 0] },
         exhaust: { p: [-150, 16, 30], back: 26, up: 0.5 }, beam: [154, 56], smokeAt: [140, 70, 0], hitch: [-160, 22, 0],
         build(o) {
           const col = o.color || this.color, parts = [], lines = [], W2 = 56, sh = shadeHex(col, 0.62);
@@ -635,12 +641,40 @@
             dec.push({ p: quadOn(xA, xB, i, 0, 1, 0, vY(46)), n: [0, 0, s], fill: shadeHex(col, 0.84), stroke: "none" });
             if (o.band) dec.push({ p: quadOn(xA, xB, i, 0, 1, vY(70), vY(84)), n: [0, 0, s], fill: o.band, stroke: INK, sw: 0.4 });
           }
-          dec.push({ p: [[-152.3, 22, 0], [-152.3, 138, 0]], n: [-1, 0, 0], open: true, stroke: sh, sw: 0.8 });
+          const nRear = dec.length; dec.push({ p: [[-152.3, 22, 0], [-152.3, 138, 0]], n: [-1, 0, 0], open: true, stroke: sh, sw: 0.8 });
           for (const z of [-8, 8]) dec.push({ p: [[-152.3, 78, z - 3], [-152.3, 78, z + 3], [-152.3, 84, z + 3], [-152.3, 84, z - 3]], n: [-1, 0, 0], fill: "#8c9196" });
           dec.push(lampQ(-152.3, 70, 106, -W2 + 1, -W2 + 8, -1, "tail", 10), lampQ(-152.3, 70, 106, W2 - 8, W2 - 1, -1, "tail", 10), lampQ(-152.3, 62, 69, -W2 + 1, -W2 + 8, -1, "ind", 5), lampQ(-152.3, 62, 69, W2 - 8, W2 - 1, -1, "rev", 5));
           dec.push({ p: [[-148, 142.3, -W2 + 4], [70, 142.3, -W2 + 4]], n: [0, 1, 0], open: true, stroke: sh, sw: 0.6 }, { p: [[-148, 142.3, W2 - 4], [70, 142.3, W2 - 4]], n: [0, 1, 0], open: true, stroke: sh, sw: 0.6 });
-          parts.push({ M: loft([xA, xB], N8), mat: { fill: col, keys: { F0: { innerOnly: true } } }, dec });
-          cab(parts, o, { x0: 72, x1: 120, w: W2, y0: 18, belt: 84, roof: 138, xr: 98, tum: 3, col, door: [74, 118], mull: [], rearHidden: true, gcf: 10, gcr: 0 });
+          // kit gap 2026-11-23: van doors — `door` / `doors[]` with part "cab" (the cab door swings out, hinged at its front edge, like the car's),
+          // "side" (the sliding cargo door between the seams at x -10 … 60: out, then back along the body), "rear" (two leaves hinged at the corners)
+          const DARK = "#15181b", decShut = dec, decOpen = dec.filter((_, k) => k < nRear || k > nRear + 2);
+          const boxDec = (o2, t) => {
+            const vs = doorVP(o2, t, "side"), vr = doorVP(o2, t, "rear"); if (vs < 0.01 && vr < 0.01) return decShut;
+            const out = vr < 0.01 ? decShut.slice() : decOpen.slice();
+            if (vs >= 0.01) { const ds = doorSideP(o2, "side"), i = ds > 0 ? 6 : 2; out.push({ p: quadOn(xA, xB, i, uX(59, i), uX(-9, i), vY(22), vY(137)), n: [0, 0, ds], fill: DARK, stroke: INK, sw: 0.6 }); }
+            if (vr >= 0.01) out.push({ p: [[-152.4, 22, -50], [-152.4, 22, 50], [-152.4, 138, 50], [-152.4, 138, -50]], n: [-1, 0, 0], fill: DARK, stroke: INK, sw: 0.6 });
+            return out;
+          };
+          parts.push({ M: loft([xA, xB], N8), mat: { fill: col, keys: { F0: { innerOnly: true } } }, dec: boxDec });
+          const nCab = parts.length;
+          const CR = cab(parts, o, { x0: 72, x1: 120, w: W2, y0: 18, belt: 84, roof: 138, xr: 98, tum: 3, col, door: [74, 118], mull: [], rearHidden: true, gcf: 10, gcr: 0 });
+          { const uR = (x, i, r) => (i === 2 ? (r[2][0] - x) / (r[2][0] - r[3][0]) : (x - r[6][0]) / (r[7][0] - r[6][0]));
+            const tub = parts[nCab], gl = parts[nCab + 1], tub0 = tub.dec, gl0 = gl.dec;
+            tub.dec = (o2, t) => { const v = doorVP(o2, t, "cab"); if (v < 0.01) return tub0; const ds = doorSideP(o2, "cab"), i = ds > 0 ? 6 : 2; return tub0.concat([{ p: quadOn(CR.tA, CR.tB, i, uR(117, i, CR.tA), uR(75, i, CR.tA), 0.05, 1).map((p) => [p[0], p[1], p[2] * 0.995]), n: [0, 0, ds], fill: DARK, stroke: INK, sw: 0.5 }]); };
+            gl.dec = (o2, t) => { const v = doorVP(o2, t, "cab"); if (v < 0.01) return gl0; const ds = doorSideP(o2, "cab"), i = ds > 0 ? 6 : 2, a = uR(114, i, CR.gA), b = uR(75, i, CR.gA); return gl0.concat([{ p: [onBand(CR.gA, CR.gB, i, Math.min(a, b), 0), onBand(CR.gA, CR.gB, i, Math.max(a, b), 0), onBand(CR.gA, CR.gB, i, clamp(Math.max(a, b), 0, 1), 1), onBand(CR.gA, CR.gB, i, Math.min(a, b), 1)], n: [0, 0.2, ds], fill: DARK, fo: 0.85, stroke: INK, sw: 0.5 }]); }; }
+          // the cab door: a lower panel + its window frame, hinged at x 116 on the cab side
+          parts.push({ when: (o2, t) => doorVP(o2, t, "cab") > 0.01, M: box(75, 116, 21, 84, -1.5, 1.5), T: (o2, t) => { const ds = doorSideP(o2, "cab"), v = doorVP(o2, t, "cab"); return TT2(Tl([0, 0, ds * (W2 + 0.5)]), Tpiv(RYl(ds * v * 64 * D2R), [116, 0, 0])); }, mat: { fill: col, lw: 1.8 },
+            dec: (o2) => { const ds = doorSideP(o2, "cab"); return [{ p: [[80, 76, ds * 1.6], [90, 76, ds * 1.6], [90, 79, ds * 1.6], [80, 79, ds * 1.6]], n: [0, 0, ds], fill: "#25292d" }, { p: [[76, 24, -ds * 1.6], [115, 24, -ds * 1.6], [115, 83, -ds * 1.6], [76, 83, -ds * 1.6]], n: [0, 0, -ds], fill: "#3a3f45", stroke: INK, sw: 0.5 }]; } });
+          parts.push({ when: (o2, t) => doorVP(o2, t, "cab") > 0.01, M: loft([[[76, 84, -0.8], [114, 84, -0.8], [97, 135, -0.8], [76, 135, -0.8]], [[76, 84, 0.8], [114, 84, 0.8], [97, 135, 0.8], [76, 135, 0.8]]], ["a", "b", "c", "d"]), T: (o2, t) => { const ds = doorSideP(o2, "cab"), v = doorVP(o2, t, "cab"); return TT2(Tl([0, 0, ds * (W2 - 3)]), Tpiv(RYl(ds * v * 64 * D2R), [116, 0, ds * 3])); }, mat: { fill: col, glassFill: o.glassColor || "#a9c7d4", glassA: 0.42, glassFrame: "#1a1c1e", keys: { top: { glass: true }, bot: { glass: true } } } });
+          // the sliding cargo door: steps out 4 units, then runs back along the body (70 units = fully open)
+          const slide = (v) => [-70 * clamp((v - 0.15) / 0.85, 0, 1), 4 * clamp(v / 0.15, 0, 1)];
+          parts.push({ when: (o2, t) => doorVP(o2, t, "side") > 0.01, M: box(-9, 59, 22, 137, -1.2, 1.2), T: (o2, t) => { const ds = doorSideP(o2, "side"), [dx, dz] = slide(doorVP(o2, t, "side")); return Tl([dx, 0, ds * (W2 + 1.4 + dz)]); }, mat: { fill: col, lw: 1.8 },
+            dec: (o2) => { const ds = doorSideP(o2, "side"); return [{ p: [[46, 74, ds * 1.3], [56, 74, ds * 1.3], [56, 78, ds * 1.3], [46, 78, ds * 1.3]], n: [0, 0, ds], fill: "#8c9196" }, { p: [[-8, 24, ds * 1.3], [58, 24, ds * 1.3], [58, 46, ds * 1.3], [-8, 46, ds * 1.3]], n: [0, 0, ds], fill: shadeHex(col, 0.84), stroke: "none" }, { p: [[-8, 24, -ds * 1.3], [58, 24, -ds * 1.3], [58, 136, -ds * 1.3], [-8, 136, -ds * 1.3]], n: [0, 0, -ds], fill: "#3a3f45", stroke: INK, sw: 0.5 }]; } });
+          // the rear leaves: hinged at z ±50 on the back face, swinging out (`swing` degrees, default 100)
+          for (const s of [-1, 1]) {
+            parts.push({ when: (o2, t) => doorVP(o2, t, "rear") > 0.01, M: box(-154.8, -152.6, 23, 137, s > 0 ? 0.4 : -50, s > 0 ? 50 : -0.4), T: (o2, t) => { const d = doorsOf(o2, "rear")[0], sw = (d && d.swing) || 100, v = doorVP(o2, t, "rear"), lag = s > 0 ? 0 : 0.12; return Tpiv(RYl(s * clamp((v - lag) / (1 - lag), 0, 1) * sw * D2R), [-153.7, 0, s * 50]); }, mat: { fill: col, lw: 1.8 },
+              dec: [{ p: [[-155, 78, s * 5], [-155, 78, s * 11], [-155, 84, s * 11], [-155, 84, s * 5]], n: [-1, 0, 0], fill: "#8c9196" }, { p: [[-152.4, 26, s * 3], [-152.4, 26, s * 47], [-152.4, 134, s * 47], [-152.4, 134, s * 3]], n: [1, 0, 0], fill: "#3a3f45", stroke: INK, sw: 0.5 }] });
+          }
           const nA = ring8(118, 154, -W2, W2, 18, 12, 0), nB = ring8(118, 152, -W2, W2, 64, 12, 0), nC = ring8(118, 138, -W2 + 2, W2 - 2, 84, 14, 0);
           parts.push({ M: loft([nA, nB, nC], N8), mat: { fill: col, keys: { B0: { innerOnly: true }, B1: { innerOnly: true } } }, dec: [
             { p: quadOn(nA, nB, 0, 0.02, 0.24, 0.6, 0.95), n: [1, 0, 0], role: "head", halo: 15, stroke: INK, sw: 0.7 }, { p: quadOn(nA, nB, 0, 0.76, 0.98, 0.6, 0.95), n: [1, 0, 0], role: "head", halo: 15, stroke: INK, sw: 0.7 },

@@ -316,7 +316,7 @@
     // away from the light and cut out of itself leaves a crescent on the lit side, flooded with the light's colour; two lights = two
     // rims. Never over another feature's filter (thermal, darkness): those keep
     // the old stroke rim. Crowd members keep the stroke rim (cheaper).
-    const ours29 = (g) => { const f = g.getAttribute("filter"); return !f || /^url\(#(rf29_|at31_)/.test(f); };
+    const ours29 = (g) => { const f = g.getAttribute("filter"); return !f || /^url\(#rf29_/.test(f); };
     function rimF29(S, F) {
       if (F._rf) return F._rf;
       const D = S.sinkDefs || (S.sinkDefs = el("defs", {}, S.svg)), id = `rf29_${hash(F.id + S.shot.id) % 999983}`;

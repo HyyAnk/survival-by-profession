@@ -526,3 +526,16 @@ s, face` of old shots keep the truck where it was; everything in "Motion 24" app
 
 Demo (not the video): `episodes/H2-E018_teacher_zombie/h2/_demo/e1_turn.json` (three-point turn with `legs`, tail view with `tailgate`,
 front 3/4 with lights) → sheets `h2/preview/e1turn/snaps/`; E018 shots at motion 30: `_demo/e1_truck.json` → `h2/preview/e1/snaps/`.
+
+
+## Van doors (kit 2026-11-23, any level) — `door` / `doors` on the 3-D `van`
+The motion-24 `van` opens its doors as 3-D parts (like the car's front door). `door: 0..1 | [[t, v], …] | { part?, at, dur?, open?, close?, side? }`
+(one door) or `doors: [ { part, … }, … ]` (several, each with its own times). `part`:
+- `"cab"` (default — the old number / keys form means this one) — the cab door swings out hinged at its front edge (≈ 64°): the lower panel with
+  its handle + the window frame, the doorway dark behind it; `side: "near" (default) | "far" | "left" | "right"`.
+- `"side"` — the sliding cargo door between the seams at x −10 … 60: it steps out, then runs back along the body (fully open = 70 units back);
+  the dark opening shows behind it.
+- `"rear"` — the two back leaves hinged at the corners swing out (`swing` degrees, default 100; the left leaf a beat behind the right); the
+  dark load space shows. Seen side-on only their edges show — use `view: "rear_quarter"` / `"rear"` to see them.
+Points for actors: `door` (cab), `side_door`, `rear_door` (176 units behind the centre). Closed doors draw exactly as before.
+Demo `episodes/H2-E018_teacher_zombie/h2/_demo/kit42_van.json` (KV_cab / KV_side / KV_rear).

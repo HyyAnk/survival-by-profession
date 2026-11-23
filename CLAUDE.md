@@ -268,10 +268,11 @@ tense / anger / shock on top of any pose — `guide/camera-depth.md`, `guide/eve
 explosion, burning body, torch, `stage.lights`) gets a rim + lit head + shadow away from it · `motes` dust / ash / paper / moths / pollen /
 leaves (auto dust in warm lamps) · step `notice` (turn + startle + sting), `under_door` (no focus pull: removed 2026-11-22) · steps `embrace` /
 `help_up` / `shoulder` / `tend` (bandage) — `guide/camera-depth.md`, `guide/everyday-acting.md` "Motion 29", `m29_check`.
-**30 = H2-E018 v12 fixes** (3-D army_truck, `legs`, lightning, fuel_sheet, drag_under). **31 = atmosphere + cinema audio — owner TRIAL
-2026-11-22 ("tôi muốn thử nghiệm hiệu quả mới", h2-init writes 31)**: `stage.atmos` fades far figures (by depth in the plate since 2026-11-23: figure scale ÷ the plate's near foot line, so a wide shot keeps its foreground crisp) toward the plate's air colour,
-J-cut / L-cut ambience across scene cuts; opt out per shot with `atmos: false`. Report how they look to the owner after the first render — the
-trial is not yet a standard. Code: `src/stage/98_motion_31_export.js`. **The handheld camera drift + roll of the same trial is REMOVED (owner
+**30 = H2-E018 v12 fixes** (3-D army_truck, `legs`, lightning, fuel_sheet, drag_under). **31 = cinema audio — owner TRIAL
+2026-11-22 ("tôi muốn thử nghiệm hiệu quả mới", h2-init writes 31)**: J-cut / L-cut ambience across scene cuts (`pipeline/build.mjs`). **The depth
+tint of the same trial (`stage.atmos`: far figures faded toward the plate's air colour) is REMOVED (owner 2026-11-23: "bỏ tính năng làm mờ
+xa/gần")**: no figure, crowd member or object is tinted / faded / blurred by distance at any motion level (old episodes too); a written
+`stage.atmos` / `atmos: false` is ignored — never plan it. Code: `src/stage/98_motion_31_export.js` (now only the `H2Stage` export). **The handheld camera drift + roll of the same trial is REMOVED (owner
 2026-11-23: shaking / tilting the camera in fights "không hợp lý, bỏ")**: no shot drifts or tilts on its own, a written `cam.handheld` is ignored
 — never plan it; a still camera on fights stays the rule.
 **32 = the fire extinguisher** (owner 2026-11-22: "how to spray, how to hold it as a weapon — make it believable", h2-init writes 32): one hand on
@@ -306,6 +307,15 @@ landing / crank / pull; fight-tempo / fight-level / director-check read shoot + 
 steps `mount` / `dismount`, the rider on the saddle every frame, aim poses from the saddle); dogs fight (`bite` lunge + hold + `topple`, never a kill;
 `bark_at`, `knocked`); `who: "animal:<species>"` for an animal with no cast entry; auto foley for hooves / whinny / bark / growl / yelp; fight-gen
 beats `dog_bite` / `dog_bark`; weak-spot pass: front / back views for every four-legged animal (actor `view`, automatic along the depth at **motion 39**; h2-init writes 40 since the riot pass) with riders `ride_horse_front` / `ride_horse_back`, `knocked { by }`, a small dog hanging off an arm (`bite_hang`), `lie_side` — `guide/animals-farm-site.md` "Animals pass 1", regress `m39_check`.
+**Animals packages 2 + 3 = motion 41** (2026-11-23, h2-init writes 41): idle animals look at who is near (ears flick, tails swish / wag, alarm at the dead), a
+slanting walk draws the three-quarter view, a view step turns through it, the gallop head-on / from behind (stampede too) rolls and works its haunches;
+at any level: species `cat` / `goat` / `pig` / `wolf` / `feral_dog` / `chicken`, `view: "q_front" | "q_back"`, a person's `lead: "<dog>"` (heel, held at the
+lead's end), `holding` + steps `hold_animal` / `put_animal` — `guide/animals-farm-site.md` "Animals packages 2 + 3", regress `m41_check`.
+**Kit gaps + 42** (2026-11-23 debt pass 4, h2-init writes 42): at motion 42 `look: "thermal"` grades plate cut-outs exactly (no light patches), `cam.roll` turns the whole
+`pov_arms` layer, `hill_sink` sinks the pile inside its own outline (`hold` polygons stay; `drag: true` = old), a low / dying flame (lying bodies, low sheets) is a small tongue,
+far fire rows merge into a ragged band. Any level: van `door` / `doors[]` part `cab` / `side` / `rear`, vehicle `transport_heli` (rear `ramp`, seats on it), `prop: { type, pair: true }`
+(a can in each hand), steps `glasses_off` / `glasses_on`, OBJ `bed_line` (a figure lying fitted to a painted bed + pillow / blanket), robot `was_cut` (pieces carried
+across a cut) — guides vehicles / aircraft / cast-items / robots / set-pieces, regress `m42_check`.
 **40 = riot kit + splitting axe** (owner 2026-11-23 "Bổ sung engine dùi cui, khiên chống bạo động và rìu bổ củi", h2-init writes 40; first user H2-E039):
 props `riot_baton` (bar 24), `riot_shield { rim }` (clear, black edge band) / `lying`, `splitting_axe` (sledge 44: two-hand heavy blows, never a thrust);
 at motion 40 the shield in hand 0 stays UP through every blow / walk (guard), a written shove = `shield_bash` reaching to the shield face, auto kills
@@ -322,7 +332,7 @@ on the owner's word) — planners never cue steps / blows / falls / plain gunsho
 <ep> --part N` clean (NOTICE / FEEL / SLOWMO / STILL / MOTES: the motion-28/29 tools where the narration asks; `dirOk` + `dirWhy`): `guide/director.md`,
 PLAN_BRIEF "Direction", REVIEW_BRIEF G.
 Every engine pass: `regress.mjs compare` sets `e029_pre` (motion 1), `m2_e029` (2), `m3_check` … `m10_check` (3–10) stay all identical, and
-`node pipeline/run.mjs h2-smoke` passes (real Chrome: the WebGL parallax, rim lights, atmos, handheld and lazy mount that the Node regress cannot see; since 2026-11-23 it runs on the FROZEN fixture `pipeline/h2/fixtures/smoke/`, so a red smoke = the engine — `--live` / `--freeze` / `--engine <dir>` in `visual-smoke.mjs`). An intended change that a set shows: read every diff, then `regress.mjs rebase --set <set> --src <source>` (accepts only that source; a diff from someone else stays visible).
+`node pipeline/run.mjs h2-smoke` passes (real Chrome: the WebGL parallax, rim lights, no depth tint, no handheld and lazy mount that the Node regress cannot see; since 2026-11-23 it runs on the FROZEN fixture `pipeline/h2/fixtures/smoke/`, so a red smoke = the engine — `--live` / `--freeze` / `--engine <dir>` in `visual-smoke.mjs`). An intended change that a set shows: read every diff, then `regress.mjs rebase --set <set> --src <source>` (accepts only that source; a diff from someone else stays visible).
 A new weapon / prop type that fights: `node pipeline/h2/weapon-check.mjs` (one list: rig `H2.WEAP_RE` + `pipeline/h2/weapon-kinds.mjs`). fight-tempo also flags STALL (3+ blows in a row on one dead one without the kill; 4+ at ORDINARY, whose GAP limit is + 0.6 s); allies' fire at the dead is not SITDUCK.
 
 ## When the user says "dựng video E###" / "build E###" — start with `docs/episode-start.md`

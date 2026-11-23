@@ -181,6 +181,7 @@
     // rb (optional): a ROUND bottom bw·rb deep — units stacked up a body join in scallops instead of flat-bottomed steps
     const drawU = (U, cx, base, bw, hh, t, s, sp, op, rb) => {
       if (hh < 0.6 || op <= 0.01) return hideU(U);
+      if (bw > hh * 0.8 && CUR && CUR.m42) { if (hh < 2.2) return hideU(U); bw = Math.max(hh * 0.8, bw * 0.3); if (rb) rb = Math.min(rb, 0.35); } // motion 42 (kit 2026-11-23): a dying / low unit shrinks into a small tongue, never a flat orange lens (lying bodies, low sheets)
       const nt = hh < 14 ? 2 : Math.min(3 + Math.floor(fr(s * 7.31) * 2.999), Math.max(2, Math.round((bw / hh) * 12))), O = path(cx, base, bw, hh, t, s, nt, sp, rb); // a tall narrow unit: fewer, fuller tongues (no needles)
       U.o.setAttribute("d", O.d); U.ol.setAttribute("d", O.d); U.ol.setAttribute("opacity", (0.97 * op).toFixed(3));
       U.m.setAttribute("d", path(cx + bw * 0.04, base, bw * 0.62, hh * 0.66, t * 1.1 + 0.7, fr(s * 3.7), Math.max(2, nt - 1), sp * 0.85, rb && rb * 0.8).d);
@@ -5988,7 +5989,7 @@
       S.m33 = !!((c32 && c32.motion >= 33) || (st && st.motion >= 33)); if (H.MATRIX) H.MATRIX._shot33 = S.m33; // motion 33: fight accuracy (M33S)
       S.m34 = !!((c32 && c32.motion >= 34) || (st && st.motion >= 34)); // motion 34: living gunmen (GUN34, a mount pre hook)
       S.m35 = !!((c32 && c32.motion >= 35) || (st && st.motion >= 35)); // motion 35: hand to hand (HAND35, a mount pre hook)
-      S.m37 = !!((c32 && c32.motion >= 37) || (st && st.motion >= 37)); if (H.MATRIX) H.MATRIX._shot37 = S.m37; S.m38 = !!((c32 && c32.motion >= 38) || (st && st.motion >= 38)); S.m39 = !!((c32 && c32.motion >= 39) || (st && st.motion >= 39)); S.m40 = !!((c32 && c32.motion >= 40) || (st && st.motion >= 40)); /* motion 40: riot kit (99k_riot_axe40.js) */ /* motion 39: an animal walking along the depth turns head-on / away */ // motion 38: archery — a bow shot during a go shoots on the move; motion 37: backlog visual fixes 2026-11-23 (down / tumble slope by screen angle, pitchfork tips, …)
+      S.m37 = !!((c32 && c32.motion >= 37) || (st && st.motion >= 37)); if (H.MATRIX) H.MATRIX._shot37 = S.m37; S.m38 = !!((c32 && c32.motion >= 38) || (st && st.motion >= 38)); S.m39 = !!((c32 && c32.motion >= 39) || (st && st.motion >= 39)); S.m40 = !!((c32 && c32.motion >= 40) || (st && st.motion >= 40)); S.m41 = !!((c32 && c32.motion >= 41) || (st && st.motion >= 41)); /* motion 41: animals packages 2 + 3 (99m_animals41.js) — idle life, three-quarter views, turns, gallop from behind */ S.m42 = !!((c32 && c32.motion >= 42) || (st && st.motion >= 42)); /* motion 42: kit-gap drawing fixes (99l_kit_gaps42.js header) */ /* motion 40: riot kit (99k_riot_axe40.js) */ /* motion 39: an animal walking along the depth turns head-on / away */ // motion 38: archery — a bow shot during a go shoots on the move; motion 37: backlog visual fixes 2026-11-23 (down / tumble slope by screen angle, pitchfork tips, …)
     }
     S.m15 = M15cast() || !!(st && st.motion >= 15); // M15: decided here, kept on the shot (S.m15) and its actors (A._m15)
     S.m17 = M17cast() || !!(st && st.motion >= 17); // M17 fire pass: decided here, read by objects (o._stage.m17), burning actors and crowds
@@ -6513,7 +6514,7 @@
       rollT = `translate(960px, 540px) rotate(${rd.toFixed(3)}deg) scale(${k.toFixed(4)}) translate(-960px, -540px) `;
     }
     S.cam.style.transform = `${rollT}translate(${(960 - x * z).toFixed(2)}px, ${(540 - y * z).toFixed(2)}px) scale(${z.toFixed(4)})`;
-    HOOKS.runFrame(S, t, z, cB28); // registered frame hooks (M29 lights → M31 atmos → PLX28 parallax)
+    HOOKS.runFrame(S, t, z, cB28); // registered frame hooks (M29 lights → PLX28 parallax)
     for (const ob of S.objs) if (ob.o.hud) ob.g.setAttribute("transform", `translate(${(x - 960 / z).toFixed(2)},${(y - 540 / z).toFixed(2)}) scale(${(1 / z).toFixed(4)})`); // H2-E027 fix: `hud: true` = fixed on screen (a POV dashboard while the camera pushes in)
     const fl = S.flashEl !== undefined ? S.flashEl : (S.flashEl = S.cam.parentNode.querySelector(".h2flash"));
     if (fl) { let v = 0, col = "#fff"; for (const [a, d, cc, al] of (st.fx && st.fx.flash) || []) if (t >= a && t < a + d) { v = Math.max(v, (1 - (t - a) / d) * (al ?? 1)); col = cc || col; } fl.style.opacity = v.toFixed(3); fl.style.background = col; }
@@ -7532,7 +7533,7 @@
       // SP01 v13b: stage.thermal = { dead?: "cold" (the dead run as cold as the night: near-invisible, only a very dark faint outline,
       // deadAlpha? 0.2 — 0 hides them) | "grey" (default: the old flat grey), plateDoors? (true: hinge / rolldoor / slidedoor / shutter_drop
       // take the plate grade, not the grey "cold" one — they are pieces of the plate) }; `thermal: {}` = only the exact cut-out grade.
-      const TH = st.thermal && typeof st.thermal === "object" ? st.thermal : null, deadCold = !!(TH && TH.dead === "cold");
+      const TH = st.thermal && typeof st.thermal === "object" ? st.thermal : look && S.m42 ? {} : null, deadCold = !!(TH && TH.dead === "cold"); // motion 42: the exact cut-out grade without writing `thermal: {}`
       if (TH) { const f = el("filter", { id: id + "plate", x: "-2%", y: "-2%", width: "104%", height: "104%", "color-interpolation-filters": "sRGB" }, defs);
         el("feColorMatrix", { type: "matrix", values: "0.105237 0.354024 0.035739 0 -0.05  0.105237 0.354024 0.035739 0 -0.05  0.105237 0.354024 0.035739 0 -0.05  0 0 0 1 0" }, f);
         el("feGaussianBlur", { stdDeviation: 1 }, f); }
@@ -25470,9 +25471,25 @@
     //   dust?: false | { dust keys } (default: a thick cloud along the crest + a wave rolling from the bottom edge toward the camera),
     //   z? } — the whole plate is shifted down inside the hill's outline (the hill sinks, the land behind slides down over the gap), cut
     //   at the ground line. Back layer (the plate); the dust in front. Then fade to a twin painted after (plate_fade) under the dust.
+    //   Kit 2026-11-23 (E038 MK2: the pile dragged the catwalk + back wall down with it): `drag: false` (the default at motion 42) = the pile
+    //   sinks as ONE piece inside its own outline — whatever is painted above the crest (a wall, a catwalk) stays put; the strip it leaves
+    //   at the top shows the plate there in deep shadow (or a flat `gap: "#hex"`); `hold: [[x, y], …] | [poly, …]` = parts inside the outline
+    //   that stay as painted, in front (a catwalk deck crossing the pile). `drag: true` = the old way at any level.
     function makeHill(g, o) {
       const S = o._stage, E = { G: el("g", {}, g) }, xs = o.poly.map((p) => p[0]), ys = o.poly.map((p) => p[1]);
-      E.W = el("g", { "clip-path": clipO(E.G, polyDO(o.poly)) }, E.G); E.M = el("g", {}, E.W); if (S) plateImage(S, E.M, {});
+      E.W = el("g", { "clip-path": clipO(E.G, polyDO(o.poly)) }, E.G);
+      E.keep = o.drag === false || (o.drag == null && !!(S && S.m42));
+      if (E.keep) {
+        const holds = Array.isArray(o.hold) && o.hold.length ? (Array.isArray(o.hold[0][0]) ? o.hold : [o.hold]) : [], hd = holds.map(polyDO).join(" ");
+        if (o.gap) el("path", { d: polyDO(o.poly), fill: o.gap }, E.W); // the gap: a flat colour …
+        else { const fid = idO("o33k"), f = el("filter", { id: fid, "color-interpolation-filters": "sRGB" }, el("defs", {}, E.W)); el("feColorMatrix", { type: "matrix", values: "0.3 0 0 0 0.012  0 0.28 0 0 0.01  0 0 0.26 0 0.008  0 0 0 1 0" }, f); const gg = el("g", { filter: `url(#${fid})` }, E.W); if (S) plateImage(S, gg, {}); } // … or the unshifted plate in deep shadow (a hollow)
+        E.M = el("g", {}, E.W);
+        let inner = el("g", { "clip-path": clipO(E.M, polyDO(o.poly)) }, E.M); // the pile moves inside its own outline …
+        if (hd) { const cid = idO("o33c"), cp = el("clipPath", { id: cid }, el("defs", {}, E.M)); el("path", { d: "M-6000,-6000L8000,-6000L8000,8000L-6000,8000Z " + hd, "clip-rule": "evenodd" }, cp); inner = el("g", { "clip-path": `url(#${cid})` }, inner); } // … minus `hold`
+        if (S) plateImage(S, inner, {});
+        if (hd) { const hg = el("g", { "clip-path": clipO(E.W, hd) }, E.W); if (S) plateImage(S, hg, {}); } // `hold` polygons (a catwalk deck across the pile) stay as painted, in front
+      }
+      else { E.M = el("g", {}, E.W); if (S) plateImage(S, E.M, {}); }
       E.cr = el("path", { fill: "none", stroke: "#1d1b18", "stroke-linecap": "round", "stroke-linejoin": "round", opacity: 0 }, E.W);
       { const r = rng(hash("o33h" + (o.seed ?? 0))), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); let d = ""; for (let k = 0; k < 6; k++) { let x = lerp(x0, x1, 0.1 + 0.8 * r()), y = lerp(y0, y1, 0.2 + 0.5 * r()); d += `M${f1(x)},${f1(y)}`; for (let j = 0; j < 5; j++) { x += (r() - 0.3) * 70; y += 10 + r() * 30; d += ` L${f1(x)},${f1(y)}`; } } E.crD = d; }
       E.bounds = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
@@ -25658,7 +25675,7 @@
       for (let q = 1; q <= 10; q++) { const kq = q / 10, a = (1 - kq).toFixed(3), f = el("filter", { id: `${uid}f${q}`, "color-interpolation-filters": "sRGB" }, defs); el("feColorMatrix", { type: "matrix", values: `${a} 0 0 0 ${(rgb[0] * kq).toFixed(3)}  0 ${a} 0 0 ${(rgb[1] * kq).toFixed(3)}  0 0 ${a} 0 ${(rgb[2] * kq).toFixed(3)}  0 0 0 1 0` }, f); flt.push(`url(#${uid}f${q})`); }
       C._c2en = { t0, tr, dt, gait, dir, inDur, fade, shrink, flt, M };
       const prev = C._e25;
-      const setDark = (m, kq) => { const q = Math.round(clamp(kq, 0, 1) * 10); if (m._c2d === q) return; m._c2d = q; if (q <= 0) { if (m.F.g.removeAttribute) m.F.g.removeAttribute("filter"); else m.F.g.setAttribute("filter", ""); } else m.F.g.setAttribute("filter", flt[q - 1]); };
+      const setDark = (m, kq) => { if (m._c2b === undefined) m._c2b = m.F.g.getAttribute("filter") || null; if (m._c2b) return; /* kit 2026-11-23: a thermal (or any) filter set at mount stays on — the fade still dims them */ const q = Math.round(clamp(kq, 0, 1) * 10); if (m._c2d === q) return; m._c2d = q; if (q <= 0) { if (m.F.g.removeAttribute) m.F.g.removeAttribute("filter"); else m.F.g.setAttribute("filter", ""); } else m.F.g.setAttribute("filter", flt[q - 1]); };
       C._e25 = (C2, m, mi, tz, pl, zz) => {
         const T = C2._c2en, Tk = T && T.tr[mi];
         if (!Tk || tz < T.t0) { if (m._c2a) { m._c2a = 0; m.F.g.setAttribute("opacity", 1); setDark(m, 0); } return prev ? prev(C2, m, mi, tz, pl, zz) : null; }
@@ -28646,7 +28663,7 @@
         // motion 30 (H2-E018 fix pass E2; set-pieces.md "Fire on still water (motion 30)"): the sheet's edge is SOFT (the outline ∩ the
         // spread, ragged by noise and blurred — `soft?` px, 10; `ragged?` px, 26) and the sheen is a thin-film rainbow (oily swirls of
         // magenta / gold / green / cyan / violet drifting slowly) instead of a pink gradient wash
-        const m30 = M30E(S); let G1, G2;
+        const m30 = M30E(S); let G1, G2; E.m42 = !!(S && S.m42);
         if (m30) {
           const pad = 90, reg = { filterUnits: "userSpaceOnUse", x: bb[0] - pad, y: bb[1] - pad, width: bb[2] - bb[0] + 2 * pad, height: bb[3] - bb[1] + 2 * pad };
           const sf = el("filter", { id: u + "sf", ...reg }, defs);
@@ -28795,15 +28812,15 @@
               for (let i = 0; i < n; i++) { const ti = R.ti[i], a = ti == null ? -1 : t - ti, fq = R.fq[i] ?? 8; h[i] = a < 0 || die <= 0.01 ? 0 : R.H * R.hv[i] * hAt(i, a) * die * Math.min(1, a / 0.08) * (0.78 + 0.14 * Math.sin(t * fq + R.ph[i]) + 0.08 * Math.sin(t * fq * 2.3 + R.ph[i] * 1.7)); }
               const drop = (x, yy, r) => `M${f1(x)},${f1(yy - 3.2 * r)} C${f1(x + 0.3 * r)},${f1(yy - 1.7 * r)} ${f1(x + r)},${f1(yy - 0.8 * r)} ${f1(x + r)},${f1(yy)} A${f1(r)},${f1(r)} 0 0 1 ${f1(x - r)},${f1(yy)} C${f1(x - r)},${f1(yy - 0.8 * r)} ${f1(x - 0.3 * r)},${f1(yy - 1.7 * r)} ${f1(x)},${f1(yy - 3.2 * r)} Z`;
               const build = (kh) => {
-                let d = "", i = 0, fl = ""; const thr = Math.max(0.8, R.H * 0.22 * kh), yb = (q) => y + R.yj[q], hw = (q) => sp * 0.36 * (R.wv[q] || 1);
+                let d = "", i = 0, fl = ""; const far42 = E.m42 && R.H < 60, thr = Math.max(0.8, R.H * 0.22 * kh), yb = (q) => y + R.yj[q], hw = (q) => sp * 0.36 * (R.wv[q] || 1);
                 while (i < n) {
                   if (!(h[i] * kh > thr)) { i++; continue; }
                   let j = i, ymax = yb(i); while (j + 1 < n && h[j + 1] * kh > thr) { j++; ymax = Math.max(ymax, yb(j)); }
                   const cw = (q) => Math.min(hw(q), h[q] * kh * 0.42 + 1), x0 = R.xs[i] - cw(i) * 1.4, x1 = R.xs[j] + cw(j) * 1.4; let px = x0, py = yb(i), hm = 0; for (let q = i; q <= j; q++) hm = Math.max(hm, h[q] * kh); d += `M${f1(x0)},${f1(py)}`;
                   for (let q = i; q <= j; q++) {
-                    const hh = h[q] * kh, w = Math.min(hw(q), hh * 0.42 + 1), sw = (wl + 0.35 * Math.sin(t * (3.4 + R.hv[q] * 2) + R.ph[q])) * w * 1.4 * Math.min(1, hh / (R.H * kh + 1)), tx = R.xs[q] + sw, ty = yb(q) - hh;
+                    const hh = h[q] * kh, w = far42 ? Math.min(hw(q) * 1.35, hh * 0.55 + 1) : Math.min(hw(q), hh * 0.42 + 1), sw = (wl + 0.35 * Math.sin(t * (3.4 + R.hv[q] * 2) + R.ph[q])) * w * 1.4 * Math.min(1, hh / (R.H * kh + 1)), tx = R.xs[q] + sw, ty = yb(q) - hh;
                     d += ` C${f1(px + (tx - px) * 0.1)},${f1(py - (py - ty) * 0.5)} ${f1(tx - w)},${f1(ty + hh * 0.34)} ${f1(tx)},${f1(ty)}`;
-                    const fv = (R.ph[q] * 0.37) % 1, vx = q < j ? (R.xs[q] + R.xs[q + 1]) / 2 : x1, vy = q < j ? (yb(q) + yb(q + 1)) / 2 - Math.min(hh, h[q + 1] * kh) * (R.mg[q] && hh > R.H * kh * 0.6 ? 0.7 + 0.18 * fv : 0.16 + 0.32 * fv) : yb(j);
+                    const fv = (R.ph[q] * 0.37) % 1, vx = q < j ? (R.xs[q] + R.xs[q + 1]) / 2 : x1, vy = q < j ? (yb(q) + yb(q + 1)) / 2 - Math.min(hh, h[q + 1] * kh) * (R.mg[q] && hh > R.H * kh * 0.6 ? 0.7 + 0.18 * fv : far42 ? 0.44 + 0.3 * fv : 0.16 + 0.32 * fv) : yb(j);
                     d += ` C${f1(tx + w)},${f1(ty + hh * 0.34)} ${f1(vx - (vx - tx) * 0.1)},${f1(vy - (vy - ty) * 0.5)} ${f1(vx)},${f1(vy)}`;
                     px = vx; py = vy;
                     // a tall lick throws a flick: a tip breaks off and rises, shrinking (not every cycle)
@@ -31927,8 +31944,9 @@
           if (kx < 1) M.F.g.setAttribute("transform", `translate(${q1(x)},${q1(yb)}) scale(${q3(face * s * kx * hs)},${q3(s * hs)})`);
         } else {
           X.vis(M.side, false); X.vis(M.fv, true);
-          const toward = q.dy > 0, c = M.col, b = -2.2 * Math.abs(Math.sin(th)) + 3 * jolt, roll = 3.5 * Math.sin(th + 0.4) + (v2 < 0.5 ? 9 : -9) * jolt;
-          M.fv.setAttribute("transform", `translate(${q1(x)},${q1(y)}) scale(${q3(s)}) rotate(${q1(roll)} 0 -30)`);
+          const toward = q.dy > 0, c = M.col, g41 = !!S.m41 && !toward; // motion 41 (animals packages 2 + 3): the gallop from behind works — the rump bobs and rolls harder, sways, each haunch rises over its planted leg, the hind hooves kick higher
+          const b = (g41 ? -4.4 : -2.2) * Math.abs(Math.sin(th)) + 3 * jolt, roll = (g41 ? 6.5 : 3.5) * Math.sin(th + 0.4) + (v2 < 0.5 ? 9 : -9) * jolt, sw41 = g41 ? 2.4 * Math.sin(th + 0.4) : 0;
+          M.fv.setAttribute("transform", `translate(${q1(x + sw41 * s)},${q1(y)}) scale(${q3(s)}) rotate(${q1(roll)} 0 -30)`);
           const lg = (L, d) => { L.i.setAttribute("d", d); L.c.setAttribute("d", d); };
           const P2 = (p) => q1(p[0]) + "," + q1(p[1]);
           if (toward) { // ---- coming AT the camera: chest and shoulders, the head held LOW in front, forelegs pumping
@@ -31954,8 +31972,9 @@
             M.muz.setAttribute("cx", 0); M.muz.setAttribute("cy", q1(hy + 12)); M.muz.setAttribute("rx", 7); M.muz.setAttribute("ry", 4.4);
             M.dots.setAttribute("d", [ell(-5.8, hy - 3, 1.7, 1.7), ell(5.8, hy - 3, 1.7, 1.7), ell(-2.6, hy + 12.6, 1.1, 1.1), ell(2.6, hy + 12.6, 1.1, 1.1)].join(" "));
           } else { // ---- running AWAY: the rump (two haunches), hind legs kicking back at the camera (hoof soles), forelegs beyond
-            const hind = [0.12, 0].map((off, i) => { const sx = i ? 1 : -1, L = legPh(u, off), top = [sx * 12, -35 + b], lf = L.st ? 0 : Math.sin(Math.PI * L.v);
-              const hk = [sx * (9.6 - lf), -17 + b * 0.4 - 4 * lf], hf = [sx * (12.4 + 1.6 * lf), (L.st ? 1.5 * L.v : 0) - 14 * lf]; return { top, kn: hk, hf, lf }; }); // cow-hocked: hocks in, hooves out
+            const dh41 = [0.12, 0].map((off) => { if (!g41) return 0; const L = legPh(u, off); return L.st ? -3.4 * Math.sin(Math.PI * L.v) : 1.6 * Math.sin(Math.PI * L.v); }), bL = b + dh41[0], bR = b + dh41[1]; // motion 41: the haunch over a planted leg rises, the swinging one drops
+            const hind = [0.12, 0].map((off, i) => { const sx = i ? 1 : -1, L = legPh(u, off), top = [sx * 12, -35 + b + dh41[i]], lf = L.st ? 0 : Math.sin(Math.PI * L.v);
+              const hk = [sx * (9.6 - lf), -17 + b * 0.4 - 4 * lf], hf = [sx * (12.4 + 1.6 * lf), (L.st ? 1.5 * L.v : 0) - (g41 ? 17 : 14) * lf]; return { top, kn: hk, hf, lf }; }); // cow-hocked: hocks in, hooves out
             const fore = [0.57, 0.45].map((off, i) => { const sx = i ? 1 : -1, L = legPh(u, off), top = [sx * 5, -31 + b], hy = L.st ? -5 : -5 - 8 * Math.sin(Math.PI * L.v); return { top, kn: [sx * 5.6, (top[1] + hy) / 2], hf: [sx * 5, hy] }; });
             lg(M.legF, hind.map((l) => `M${P2(l.top)} L${P2(l.kn)} L${P2(l.hf)}`).join(" "));
             lg(M.legB, fore.map((l) => `M${P2(l.top)} L${P2(l.kn)} L${P2(l.hf)}`).join(" "));
@@ -31963,11 +31982,11 @@
             xx.hoofB.setAttribute("d", fore.map((l) => ell(l.hf[0], l.hf[1] + 0.4, 2.7, 1.5)).join(" "));
             xx.sole.setAttribute("d", hind.filter((l) => l.lf > 0.3).map((l) => ell(l.hf[0], l.hf[1] - 0.6, 2.8, 1.4)).join(" "));
             xx.back.setAttribute("d", ell(0, -66 + b, 15, 7.5));
-            M.body.setAttribute("d", `M-19,${q1(-56 + b)} C-21,${q1(-64 + b)} -15,${q1(-68 + b)} -8,${q1(-67 + b)} C-3,${q1(-66 + b)} 3,${q1(-66 + b)} 8,${q1(-67 + b)} C15,${q1(-68 + b)} 21,${q1(-64 + b)} 19,${q1(-56 + b)} C18.5,${q1(-44 + b)} 16,${q1(-31 + b)} 7,${q1(-29.5 + b)} C3,${q1(-29 + b)} 1,${q1(-32 + b)} 0,${q1(-35 + b)} C-1,${q1(-32 + b)} -3,${q1(-29 + b)} -7,${q1(-29.5 + b)} C-16,${q1(-31 + b)} -18.5,${q1(-44 + b)} -19,${q1(-56 + b)} Z`);
-            M.patch.setAttribute("d", ell(-9, -57 + b, 7, 6));
-            const tw = Math.sin(th), te = [9 * Math.sin(th + 0.6), -42 + b - 6 * Math.abs(tw)]; M.tail.setAttribute("d", `M0,${q1(-65 + b)} Q${q1(tw * 4)},${q1(-55 + b)} ${q1(te[0])},${q1(te[1])}`);
+            M.body.setAttribute("d", `M-19,${q1(-56 + bL)} C-21,${q1(-64 + bL)} -15,${q1(-68 + bL)} -8,${q1(-67 + bL)} C-3,${q1(-66 + b)} 3,${q1(-66 + b)} 8,${q1(-67 + bR)} C15,${q1(-68 + bR)} 21,${q1(-64 + bR)} 19,${q1(-56 + bR)} C18.5,${q1(-44 + bR)} 16,${q1(-31 + bR)} 7,${q1(-29.5 + bR)} C3,${q1(-29 + bR)} 1,${q1(-32 + b)} 0,${q1(-35 + b)} C-1,${q1(-32 + b)} -3,${q1(-29 + bL)} -7,${q1(-29.5 + bL)} C-16,${q1(-31 + bL)} -18.5,${q1(-44 + bL)} -19,${q1(-56 + bL)} Z`);
+            M.patch.setAttribute("d", ell(-9, -57 + bL, 7, 6));
+            const tw = Math.sin(th), te = [(g41 ? 12 : 9) * Math.sin(th + 0.6), -42 + b - (g41 ? 10 : 6) * Math.abs(tw)]; M.tail.setAttribute("d", `M0,${q1(-65 + b)} Q${q1(tw * 4)},${q1(-55 + b)} ${q1(te[0])},${q1(te[1])}`);
             M.tuft.setAttribute("cx", q1(te[0])); M.tuft.setAttribute("cy", q1(te[1] + 3)); M.tuft.setAttribute("rx", 2.6); M.tuft.setAttribute("ry", 4);
-            const hy = -73 + b + 1.6 * Math.sin(th + 1.2) + 3 * jolt;
+            const hy = -73 + b + (g41 ? 3.2 : 1.6) * Math.sin(th + 1.2) + 3 * jolt;
             M.ears.setAttribute("d", [-1, 1].map((sx) => `M${sx * 10},${q1(hy)} Q${sx * 16},${q1(hy - 3)} ${sx * 20},${q1(hy + 1)} Q${sx * 15},${q1(hy + 2.5)} ${sx * 10},${q1(hy + 2)} Z`).join(" "));
             const hd = [-1, 1].map((sx) => `M${sx * 6},${q1(hy - 1)} Q${sx * 10},${q1(hy - 5)} ${sx * 11},${q1(hy - 9)}`).join(" "); M.hornI.setAttribute("d", hd); M.horn.setAttribute("d", hd);
             M.head.setAttribute("d", ell(0, hy + 0.5, 7, 3.2)); M.blaze.setAttribute("d", ""); M.muz.setAttribute("rx", 0); M.muz.setAttribute("ry", 0); M.dots.setAttribute("d", "");
@@ -35879,12 +35898,16 @@
         if (S && S.cam && S.cam.style && (o.bgBlur || o.bgDim)) S.cam.style.filter = on ? `${E.cam0 ? E.cam0 + " " : ""}blur(${f1(o.bgBlur || 0)}px) brightness(${f2(1 - (o.bgDim || 0))})` : E.cam0;
         if (!on) return;
         let sx = 0, sy = 0; for (const [a, d, amp] of o.shake || []) if (t >= a && t < a + d) { const k = 1 - (t - a) / d; sx += Math.sin((t - a) * 63) * amp * k; sy += Math.cos((t - a) * 51) * amp * k * 0.7; }
-        E.root.setAttribute("transform", `translate(${f1(sx)},${f1(sy)})`);
         const DG = deadGeom(o, t), w0 = o.w ?? 170, halo = Math.max(3, w0 * 0.055), ink = Math.max(3, w0 * 0.045);
         // SP01 v13b (2026-11-20): the view's roll. The dead man is in the world: he tilts with the plate under `cam.roll` (about the frame
         // centre, as the camera does); the forearms belong to the viewer — their roots stay under the frame, only the gripped point
         // (neck / collar) follows the tilted face. `roll: false` = the old screen-fixed layer; `roll: deg` = a fixed tilt of its own.
-        const rlV = o.roll === false ? 0 : typeof o.roll === "number" ? o.roll : (() => { const C = S && S.shot && S.shot.stage && S.shot.stage.cam; return C && C.roll != null ? (typeof C.roll === "number" ? C.roll : keyAt(C.roll, t, 0)) : 0; })();
+        const rlV0 = o.roll === false ? 0 : typeof o.roll === "number" ? o.roll : (() => { const C = S && S.shot && S.shot.stage && S.shot.stage.cam; return C && C.roll != null ? (typeof C.roll === "number" ? C.roll : keyAt(C.roll, t, 0)) : 0; })();
+        // kit 2026-11-23 (motion 42, or `roll: "all"`): the WHOLE first-person layer turns with cam.roll — the forearms tilt with the plate as the
+        // viewer's head does (the dutch angle reads); their roots sink further under the frame so the tilt never lifts them into view
+        const whole42 = o.roll === "all" || (o.roll == null && !!(S && S.m42)), rlRoot = whole42 ? rlV0 : 0, rlV = whole42 ? 0 : rlV0, R42 = whole42 ? 400 * Math.abs(Math.sin(rlRoot * D2R)) : 0;
+        E.root.setAttribute("transform", `translate(${f1(sx)},${f1(sy)})` + (rlRoot ? ` rotate(${f2(rlRoot)} 960 540)` : ""));
+        if (E.glass && (rlRoot || E._gl42)) { E.glass.setAttribute("transform", rlRoot ? `rotate(${f2(-rlRoot)} 960 540)` : ""); E._gl42 = !!rlRoot; } // the shards stay on the frame edges
         const rlA = rlV * D2R, rlP = (p) => (rlV ? [960 + (p[0] - 960) * Math.cos(rlA) - (p[1] - 540) * Math.sin(rlA), 540 + (p[0] - 960) * Math.sin(rlA) + (p[1] - 540) * Math.cos(rlA)] : p);
         if (E.dead && (rlV || E._rl)) { E.dead.g.setAttribute("transform", rlV ? `rotate(${f2(rlV)} 960 540)` : ""); E._rl = !!rlV; }
         // ---- the dead man
@@ -35927,11 +35950,11 @@
           const named = typeof X.wrist === "string" || (Array.isArray(X.wrist) && Array.isArray(X.wrist[0]) && X.wrist.some((q) => typeof q[1] === "string"));
           let wr, from = X.from || null;
           if (named) {
-            from = from || [(DG ? rlP(DG.neck)[0] : 960) + sg * 420, 1260];
+            from = from || [(DG ? rlP(DG.neck)[0] : 960) + sg * 420, 1260 + R42];
             const res = (v) => { const p = tgt(v); if (typeof v !== "string") return p; const dd = nrm2([p[0] - from[0], p[1] - from[1]]); return [p[0] - dd[0] * Lh0, p[1] - dd[1] * Lh0]; };
             if (typeof X.wrist === "string") wr = res(X.wrist);
             else { let prev = null, cur = X.wrist[0][1], tk = X.wrist[0][0]; for (const q of X.wrist) if (t >= q[0]) { prev = cur; cur = q[1]; tk = q[0]; } const p1 = res(cur); if (prev == null || prev === cur) wr = p1; else { const p0 = res(prev), u = smV(segV(t, tk, tk + 0.25)); wr = [lerp(p0[0], p1[0], u), lerp(p0[1], p1[1], u)]; } }
-          } else { wr = kPV(X.wrist, t, [960 + sg * 360, 820]); from = from || [wr[0] + sg * 300, 1260]; }
+          } else { wr = kPV(X.wrist, t, [960 + sg * 360, 820]); from = from || [wr[0] + sg * 300, 1260 + R42]; }
           let trem = 0; if (typeof X.tremble === "number") trem = X.tremble; else for (const [a, b, amp] of X.tremble || []) if (t >= a && t < b) trem = Math.max(trem, amp);
           if (trem) { const q = RV(side + "tr" + Math.floor(t * 30)); wr = [wr[0] + (q() - 0.5) * 2 * trem, wr[1] + (q() - 0.5) * 2 * trem]; }
           if (o.strain) { const q = RV(side + "st" + Math.floor(t * 20)); wr = [wr[0] + (q() - 0.5) * o.strain, wr[1] + (q() - 0.5) * o.strain]; }
@@ -38672,7 +38695,7 @@
     // away from the light and cut out of itself leaves a crescent on the lit side, flooded with the light's colour; two lights = two
     // rims. Never over another feature's filter (thermal, darkness): those keep
     // the old stroke rim. Crowd members keep the stroke rim (cheaper).
-    const ours29 = (g) => { const f = g.getAttribute("filter"); return !f || /^url\(#(rf29_|at31_)/.test(f); };
+    const ours29 = (g) => { const f = g.getAttribute("filter"); return !f || /^url\(#rf29_/.test(f); };
     function rimF29(S, F) {
       if (F._rf) return F._rf;
       const D = S.sinkDefs || (S.sinkDefs = el("defs", {}, S.svg)), id = `rf29_${hash(F.id + S.shot.id) % 999983}`;
@@ -41101,13 +41124,19 @@
       // a decal-only part sorted at a reference point (wheel arches: just behind their wheel)
       function addFlat(D, T, decs, ref, bias) { const r = TPt(T, ref), pxu = (T.k * D.C.F) / Math.max(D.C.dmin, r[2]), part = { z: r[2] + (bias || 0) * T.k, cmds: [], gk: D.C.yh + (D.C.F * D.C.Hc) / Math.max(D.C.dmin, r[2]) }; for (const dc of decs) addDecal(D, T, dc, part, pxu); if (part.cmds.length) D.front.push(part); }
       const archPts = (wx, r, R, clr, z) => { const a0 = Math.asin(clamp((clr - r) / R, -0.99, 0.99)), pts = []; for (let i = 0; i <= 12; i++) { const a = a0 + ((Math.PI - 2 * a0) * i) / 12; pts.push([wx + R * Math.cos(a), r + R * Math.sin(a), z]); } return pts; };
-      function doorV(o, t) {
-        const d = o.door; if (d == null) return 0; if (typeof d === "number") return clamp(d, 0, 1); if (Array.isArray(d)) return clamp(keyAt(d, t, 0), 0, 1);
+      function doorD(d, t) {
+        if (d == null) return 0; if (typeof d === "number") return clamp(d, 0, 1); if (Array.isArray(d)) return clamp(keyAt(d, t, 0), 0, 1);
         const a = d.at ?? 0, du = d.dur ?? 0.45, op = d.open ?? 1; let v = op * (EASE.out(clamp((t - a) / du, 0, 1)));
         if (d.close != null) v *= 1 - EASE.in(clamp((t - d.close) / du, 0, 1));
         return v;
       }
-      const doorSide = (o) => { const d = o.door; const s = d && typeof d === "object" && !Array.isArray(d) ? d.side : null; const near = (o._f0 ?? o.face ?? 1) > 0 ? 1 : -1; return s === "right" ? 1 : s === "left" ? -1 : s === "far" ? -near : near; };
+      const doorV = (o, t) => doorD(o.door, t);
+      const sideOfD = (o, d) => { const s = d && typeof d === "object" && !Array.isArray(d) ? d.side : null; const near = (o._f0 ?? o.face ?? 1) > 0 ? 1 : -1; return s === "right" ? 1 : s === "left" ? -1 : s === "far" ? -near : near; };
+      const doorSide = (o) => sideOfD(o, o.door);
+      // kit gap 2026-11-23 (van doors): `door` + `doors: [ … ]` entries with `part` "cab" (default) | "side" (sliding cargo door) | "rear" (two leaves)
+      const doorsOf = (o, part) => [o.door, ...(Array.isArray(o.doors) ? o.doors : [])].filter((d) => d != null && ((d && typeof d === "object" && !Array.isArray(d) && d.part) || "cab") === part);
+      const doorVP = (o, t, part) => { let v = 0; for (const d of doorsOf(o, part)) v = Math.max(v, doorD(d, t)); return v; };
+      const doorSideP = (o, part) => { const d = doorsOf(o, part)[0]; return sideOfD(o, d); };
       const PLASTIC = "#2e3236", CHROME = "#c9ced3", TYRE = "#2a2c2e", INT = "#2c3035";
       // a cabin interior: front seats (+ a rear bench), the dashboard, the steering wheel (left-hand drive unless `rhd: true`)
       function interior(o, parts, lines, I) {
@@ -41273,7 +41302,7 @@
       // ---------------- van (panel van: a closed cargo box + cab)
       KIND.van = { L: 310, W: 112, halfW: 56, foot: [-152, 154, -56, 56], wb: 200, pivot: [0, 0, 0], vib: 0.5, sinkDepth: 18, color: "#eef0ee",
         seats: { driver: [96, 30, -28], passenger: [96, 30, 28] }, seatPose: { driver: "drive" }, front: [],
-        points: { nose: [154, 40, 0], tail: [-152, 60, 0], roof: [0, 142, 0], door: (o) => [96, 0, ((o._f0 ?? 1) > 0 ? 1 : -1) * 70] },
+        points: { nose: [154, 40, 0], tail: [-152, 60, 0], roof: [0, 142, 0], door: (o) => [96, 0, ((o._f0 ?? 1) > 0 ? 1 : -1) * 70], side_door: (o) => [25, 0, doorSideP(o, "side") * 74], rear_door: [-176, 0, 0] },
         exhaust: { p: [-150, 16, 30], back: 26, up: 0.5 }, beam: [154, 56], smokeAt: [140, 70, 0], hitch: [-160, 22, 0],
         build(o) {
           const col = o.color || this.color, parts = [], lines = [], W2 = 56, sh = shadeHex(col, 0.62);
@@ -41287,12 +41316,40 @@
             dec.push({ p: quadOn(xA, xB, i, 0, 1, 0, vY(46)), n: [0, 0, s], fill: shadeHex(col, 0.84), stroke: "none" });
             if (o.band) dec.push({ p: quadOn(xA, xB, i, 0, 1, vY(70), vY(84)), n: [0, 0, s], fill: o.band, stroke: INK, sw: 0.4 });
           }
-          dec.push({ p: [[-152.3, 22, 0], [-152.3, 138, 0]], n: [-1, 0, 0], open: true, stroke: sh, sw: 0.8 });
+          const nRear = dec.length; dec.push({ p: [[-152.3, 22, 0], [-152.3, 138, 0]], n: [-1, 0, 0], open: true, stroke: sh, sw: 0.8 });
           for (const z of [-8, 8]) dec.push({ p: [[-152.3, 78, z - 3], [-152.3, 78, z + 3], [-152.3, 84, z + 3], [-152.3, 84, z - 3]], n: [-1, 0, 0], fill: "#8c9196" });
           dec.push(lampQ(-152.3, 70, 106, -W2 + 1, -W2 + 8, -1, "tail", 10), lampQ(-152.3, 70, 106, W2 - 8, W2 - 1, -1, "tail", 10), lampQ(-152.3, 62, 69, -W2 + 1, -W2 + 8, -1, "ind", 5), lampQ(-152.3, 62, 69, W2 - 8, W2 - 1, -1, "rev", 5));
           dec.push({ p: [[-148, 142.3, -W2 + 4], [70, 142.3, -W2 + 4]], n: [0, 1, 0], open: true, stroke: sh, sw: 0.6 }, { p: [[-148, 142.3, W2 - 4], [70, 142.3, W2 - 4]], n: [0, 1, 0], open: true, stroke: sh, sw: 0.6 });
-          parts.push({ M: loft([xA, xB], N8), mat: { fill: col, keys: { F0: { innerOnly: true } } }, dec });
-          cab(parts, o, { x0: 72, x1: 120, w: W2, y0: 18, belt: 84, roof: 138, xr: 98, tum: 3, col, door: [74, 118], mull: [], rearHidden: true, gcf: 10, gcr: 0 });
+          // kit gap 2026-11-23: van doors — `door` / `doors[]` with part "cab" (the cab door swings out, hinged at its front edge, like the car's),
+          // "side" (the sliding cargo door between the seams at x -10 … 60: out, then back along the body), "rear" (two leaves hinged at the corners)
+          const DARK = "#15181b", decShut = dec, decOpen = dec.filter((_, k) => k < nRear || k > nRear + 2);
+          const boxDec = (o2, t) => {
+            const vs = doorVP(o2, t, "side"), vr = doorVP(o2, t, "rear"); if (vs < 0.01 && vr < 0.01) return decShut;
+            const out = vr < 0.01 ? decShut.slice() : decOpen.slice();
+            if (vs >= 0.01) { const ds = doorSideP(o2, "side"), i = ds > 0 ? 6 : 2; out.push({ p: quadOn(xA, xB, i, uX(59, i), uX(-9, i), vY(22), vY(137)), n: [0, 0, ds], fill: DARK, stroke: INK, sw: 0.6 }); }
+            if (vr >= 0.01) out.push({ p: [[-152.4, 22, -50], [-152.4, 22, 50], [-152.4, 138, 50], [-152.4, 138, -50]], n: [-1, 0, 0], fill: DARK, stroke: INK, sw: 0.6 });
+            return out;
+          };
+          parts.push({ M: loft([xA, xB], N8), mat: { fill: col, keys: { F0: { innerOnly: true } } }, dec: boxDec });
+          const nCab = parts.length;
+          const CR = cab(parts, o, { x0: 72, x1: 120, w: W2, y0: 18, belt: 84, roof: 138, xr: 98, tum: 3, col, door: [74, 118], mull: [], rearHidden: true, gcf: 10, gcr: 0 });
+          { const uR = (x, i, r) => (i === 2 ? (r[2][0] - x) / (r[2][0] - r[3][0]) : (x - r[6][0]) / (r[7][0] - r[6][0]));
+            const tub = parts[nCab], gl = parts[nCab + 1], tub0 = tub.dec, gl0 = gl.dec;
+            tub.dec = (o2, t) => { const v = doorVP(o2, t, "cab"); if (v < 0.01) return tub0; const ds = doorSideP(o2, "cab"), i = ds > 0 ? 6 : 2; return tub0.concat([{ p: quadOn(CR.tA, CR.tB, i, uR(117, i, CR.tA), uR(75, i, CR.tA), 0.05, 1).map((p) => [p[0], p[1], p[2] * 0.995]), n: [0, 0, ds], fill: DARK, stroke: INK, sw: 0.5 }]); };
+            gl.dec = (o2, t) => { const v = doorVP(o2, t, "cab"); if (v < 0.01) return gl0; const ds = doorSideP(o2, "cab"), i = ds > 0 ? 6 : 2, a = uR(114, i, CR.gA), b = uR(75, i, CR.gA); return gl0.concat([{ p: [onBand(CR.gA, CR.gB, i, Math.min(a, b), 0), onBand(CR.gA, CR.gB, i, Math.max(a, b), 0), onBand(CR.gA, CR.gB, i, clamp(Math.max(a, b), 0, 1), 1), onBand(CR.gA, CR.gB, i, Math.min(a, b), 1)], n: [0, 0.2, ds], fill: DARK, fo: 0.85, stroke: INK, sw: 0.5 }]); }; }
+          // the cab door: a lower panel + its window frame, hinged at x 116 on the cab side
+          parts.push({ when: (o2, t) => doorVP(o2, t, "cab") > 0.01, M: box(75, 116, 21, 84, -1.5, 1.5), T: (o2, t) => { const ds = doorSideP(o2, "cab"), v = doorVP(o2, t, "cab"); return TT2(Tl([0, 0, ds * (W2 + 0.5)]), Tpiv(RYl(ds * v * 64 * D2R), [116, 0, 0])); }, mat: { fill: col, lw: 1.8 },
+            dec: (o2) => { const ds = doorSideP(o2, "cab"); return [{ p: [[80, 76, ds * 1.6], [90, 76, ds * 1.6], [90, 79, ds * 1.6], [80, 79, ds * 1.6]], n: [0, 0, ds], fill: "#25292d" }, { p: [[76, 24, -ds * 1.6], [115, 24, -ds * 1.6], [115, 83, -ds * 1.6], [76, 83, -ds * 1.6]], n: [0, 0, -ds], fill: "#3a3f45", stroke: INK, sw: 0.5 }]; } });
+          parts.push({ when: (o2, t) => doorVP(o2, t, "cab") > 0.01, M: loft([[[76, 84, -0.8], [114, 84, -0.8], [97, 135, -0.8], [76, 135, -0.8]], [[76, 84, 0.8], [114, 84, 0.8], [97, 135, 0.8], [76, 135, 0.8]]], ["a", "b", "c", "d"]), T: (o2, t) => { const ds = doorSideP(o2, "cab"), v = doorVP(o2, t, "cab"); return TT2(Tl([0, 0, ds * (W2 - 3)]), Tpiv(RYl(ds * v * 64 * D2R), [116, 0, ds * 3])); }, mat: { fill: col, glassFill: o.glassColor || "#a9c7d4", glassA: 0.42, glassFrame: "#1a1c1e", keys: { top: { glass: true }, bot: { glass: true } } } });
+          // the sliding cargo door: steps out 4 units, then runs back along the body (70 units = fully open)
+          const slide = (v) => [-70 * clamp((v - 0.15) / 0.85, 0, 1), 4 * clamp(v / 0.15, 0, 1)];
+          parts.push({ when: (o2, t) => doorVP(o2, t, "side") > 0.01, M: box(-9, 59, 22, 137, -1.2, 1.2), T: (o2, t) => { const ds = doorSideP(o2, "side"), [dx, dz] = slide(doorVP(o2, t, "side")); return Tl([dx, 0, ds * (W2 + 1.4 + dz)]); }, mat: { fill: col, lw: 1.8 },
+            dec: (o2) => { const ds = doorSideP(o2, "side"); return [{ p: [[46, 74, ds * 1.3], [56, 74, ds * 1.3], [56, 78, ds * 1.3], [46, 78, ds * 1.3]], n: [0, 0, ds], fill: "#8c9196" }, { p: [[-8, 24, ds * 1.3], [58, 24, ds * 1.3], [58, 46, ds * 1.3], [-8, 46, ds * 1.3]], n: [0, 0, ds], fill: shadeHex(col, 0.84), stroke: "none" }, { p: [[-8, 24, -ds * 1.3], [58, 24, -ds * 1.3], [58, 136, -ds * 1.3], [-8, 136, -ds * 1.3]], n: [0, 0, -ds], fill: "#3a3f45", stroke: INK, sw: 0.5 }]; } });
+          // the rear leaves: hinged at z ±50 on the back face, swinging out (`swing` degrees, default 100)
+          for (const s of [-1, 1]) {
+            parts.push({ when: (o2, t) => doorVP(o2, t, "rear") > 0.01, M: box(-154.8, -152.6, 23, 137, s > 0 ? 0.4 : -50, s > 0 ? 50 : -0.4), T: (o2, t) => { const d = doorsOf(o2, "rear")[0], sw = (d && d.swing) || 100, v = doorVP(o2, t, "rear"), lag = s > 0 ? 0 : 0.12; return Tpiv(RYl(s * clamp((v - lag) / (1 - lag), 0, 1) * sw * D2R), [-153.7, 0, s * 50]); }, mat: { fill: col, lw: 1.8 },
+              dec: [{ p: [[-155, 78, s * 5], [-155, 78, s * 11], [-155, 84, s * 11], [-155, 84, s * 5]], n: [-1, 0, 0], fill: "#8c9196" }, { p: [[-152.4, 26, s * 3], [-152.4, 26, s * 47], [-152.4, 134, s * 47], [-152.4, 134, s * 3]], n: [1, 0, 0], fill: "#3a3f45", stroke: INK, sw: 0.5 }] });
+          }
           const nA = ring8(118, 154, -W2, W2, 18, 12, 0), nB = ring8(118, 152, -W2, W2, 64, 12, 0), nC = ring8(118, 138, -W2 + 2, W2 - 2, 84, 14, 0);
           parts.push({ M: loft([nA, nB, nC], N8), mat: { fill: col, keys: { B0: { innerOnly: true }, B1: { innerOnly: true } } }, dec: [
             { p: quadOn(nA, nB, 0, 0.02, 0.24, 0.6, 0.95), n: [1, 0, 0], role: "head", halo: 15, stroke: INK, sw: 0.7 }, { p: quadOn(nA, nB, 0, 0.76, 0.98, 0.6, 0.95), n: [1, 0, 0], role: "head", halo: 15, stroke: INK, sw: 0.7 },
@@ -42391,91 +42448,15 @@
     }
     G26 = guard26;
   }
-  // ---- motion 31 pass: ATMOSPHERIC DEPTH TINT (stage, 2026-11-22; the handheld drift was removed 2026-11-23) — gated:
-  // cast / stage motion ≥ 31, or opt-in at any motion level via `stage.atmos`.
-  //  1. ATMOSPHERIC DEPTH TINT (`stage.atmos`): softens far actors & crowd members toward the plate's ambient air colour. How far =
-  //     DEPTH in the plate (2026-11-23): the figure's ground scale ÷ the plate's near foot line (`ground`'s bigger size) — none at
-  //     ≥ 0.7, full at ≤ 0.2 — so a wide shot no longer tints its foreground cast (they are < 230 px on screen there). A stage that
-  //     writes `near` / `far` (px) or a plate with no `ground` keeps the old screen-height rule (230 px → 50 px), via 3 shared single-primitive <feColorMatrix> filters (alpha = 1, zero ghosting, zero
-  //     conflict with thermal / silhouette / M29 rim lights). `stage.atmos: false` = off; string = hex colour; `{ color?, strength?,
-  //     near?, far? }` = tuned.
+  // ---- motion 31 pass (stage, 2026-11-22): the VISUAL half is gone — only the cinema audio stays (J-cut / L-cut ambience across
+  // scene cuts, pipeline/build.mjs). Nothing in the engine draws for motion 31 any more:
+  //  1. (REMOVED 2026-11-23, owner: "bỏ tính năng làm mờ xa/gần") — the atmospheric depth tint (`stage.atmos`, filters `at31_*`,
+  //     frame hook `m31_atmos`) that faded far actors / crowd members toward the plate's air colour is gone: no figure, crowd member
+  //     or object is tinted, faded, desaturated or blurred for being far or near, at any motion level. A written `stage.atmos` /
+  //     `atmos: false` is ignored (still valid).
   //  2. (REMOVED 2026-11-23, owner: "camera rung và nghiêng trong chiến đấu ... không hợp lý, bỏ") — the organic handheld micro-drift +
   //     micro-roll (`cam.handheld`) is gone: no shot shakes or tilts from it any more, at any motion level; a written `cam.handheld`
   //     (H2-E040's parts) is ignored. Camera shake stays only where a plan writes it (fx.shake / hitshake on collapses, cam.roll).
-  let H2_M31 = null;
-  {
-    const M31 = (S) => { const c = window.H2_DATA && window.H2_DATA.cast, st = S && S.shot && S.shot.stage; return !!((c && c.motion >= 31) || (st && st.motion >= 31)); };
-    const hexRGB = (c) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c || "").trim()); if (!m) return null; const v = parseInt(m[1], 16); return [v >> 16, (v >> 8) & 255, v & 255]; };
-    function atmosColor(S, raw) {
-      if (typeof raw === "string") { const rgb = hexRGB(raw); if (rgb) return { rgb, defStr: 0.34 }; }
-      if (raw && typeof raw === "object" && raw.color) { const rgb = hexRGB(raw.color); if (rgb) return { rgb, defStr: 0.34 }; }
-      const st = S.shot.stage || {};
-      const fog = S.objs.find((ob) => ob.o && ob.o.type === "fog_bank" && ob.o.color);
-      if (fog) { const rgb = hexRGB(fog.o.color); if (rgb) return { rgb, defStr: 0.38 }; }
-      const pl = String(S.plate || "").toLowerCase(), lt = String(st.light || "").toLowerCase();
-      const night = lt === "night" || lt === "dark" || /(night|dark|_off\b)/.test(pl);
-      const dusk = !night && (lt === "dusk" || lt === "dawn" || lt === "evening" || /(dusk|dawn|evening)/.test(pl));
-      const fire = S.objs.some((ob) => ob.o && (ob.o.type === "bonfire" || ob.o.type === "fire" || ob.o.type === "path_fire"));
-      let base = night ? [46, 59, 78] : dusk ? [106, 102, 114] : [157, 170, 184];
-      let defStr = night ? 0.28 : dusk ? 0.32 : 0.36;
-      if (fire) base = night ? [86, 65, 56] : dusk ? [126, 98, 84] : [150, 138, 125];
-      if (st.tint && st.tint.color) {
-        const tr = hexRGB(st.tint.color);
-        if (tr) base = base.map((v, i) => Math.round(v * 0.55 + tr[i] * 0.45));
-      }
-      return { rgb: base, defStr };
-    }
-    function atmosCfg(S) {
-      if (S._at31 !== undefined) return S._at31;
-      const st = S.shot.stage || {}, raw = st.atmos;
-      if (raw === false || st.look === "thermal") return (S._at31 = null);
-      if (raw === undefined && !M31(S)) return (S._at31 = null);
-      const { rgb, defStr } = atmosColor(S, raw);
-      const o = raw && typeof raw === "object" ? raw : {};
-      const str = clamp(typeof raw === "number" ? raw : (o.strength ?? defStr), 0, 0.72);
-      if (str < 0.02) return (S._at31 = null);
-      const near = o.near ?? 230, far = o.far ?? 50;
-      const pg = ((data().plates || {})[S.plate] || {}).ground;
-      const sRef = o.near == null && o.far == null && Array.isArray(pg) && pg.length >= 2 ? Math.max(...pg.map((q) => +q[1] || 0)) / 100 : 0;
-      const D = S.sinkDefs || (S.sinkDefs = el("defs", {}, S.svg));
-      const uid = String((S.root && S.root.id) || S.shot.id || "s").replace(/[^a-zA-Z0-9_-]/g, "");
-      const ids = [""];
-      const [ar, ag, ab] = rgb.map((v) => v / 255);
-      for (const [idx, frac] of [[1, 0.38], [2, 0.68], [3, 1.0]]) {
-        const k = str * frac, c = 1 - k, id = `at31_${uid}_${idx}`;
-        const f = el("filter", { id, x: "-15%", y: "-10%", width: "130%", height: "120%", "color-interpolation-filters": "sRGB" }, D);
-        const m = [
-          c.toFixed(4), 0, 0, (k * ar).toFixed(4), 0,
-          0, c.toFixed(4), 0, (k * ag).toFixed(4), 0,
-          0, 0, c.toFixed(4), (k * ab).toFixed(4), 0,
-          0, 0, 0, 1, 0,
-        ].join(" ");
-        el("feColorMatrix", { type: "matrix", values: m }, f);
-        ids.push(`url(#${id})`);
-      }
-      return (S._at31 = { ids, near, far, sRef });
-    }
-    function atmos31(S, z) {
-      const A = atmosCfg(S);
-      if (!A) return;
-      const apply = (F) => {
-        if (!F || !F.g || !F._xy || F.g.getAttribute("opacity") === "0") return;
-        const cur = F.g.getAttribute("filter") || "";
-        if (cur && !/^url\(#at31_/.test(cur)) return;
-        const u = A.sRef > 0 ? clamp((0.7 - F._xy[3] / A.sRef) / 0.5, 0, 1) // depth in the plate (zoom-free)
-          : clamp((A.near - 100 * F._xy[3] * z) / Math.max(1, A.near - A.far), 0, 1); // screen height (px)
-        const b = u < 0.2 ? 0 : u < 0.5 ? 1 : u < 0.8 ? 2 : 3;
-        const want = A.ids[b];
-        if (want === cur) return;
-        if (want) F.g.setAttribute("filter", want);
-        else F.g.removeAttribute("filter");
-      };
-      for (const ac of S.list) if (ac.F && ac.cur && !ac.cur.hidden) apply(ac.F);
-      for (const cw of S.crowds) for (const m of cw.m || []) if (m && m.F) apply(m.F);
-    }
-    H2_M31 = { atmos: atmos31 };
-    HOOKS.onFrame("m31_atmos", (S, t, z) => atmos31(S, z), 20);
-  }
   window.H2Stage = { FIRE, DOWN, STRIKE, segment, mountShot, renderShot, scaleAt, OBJ, BIKE, TRACTOR, VEH, BOAT, TRAIN, CARRY, trainDebug, warp: H2R.warp, shotTimes, fireKind, hooks: HOOKS }; // warp: H2-E037 pass C4 (tools map a warped stage's clock); shotTimes / fireKind: pipeline/h2/foley.mjs (auto foley, 2026-11-22)
   // ---- motion 32 (2026-11-22): the FIRE EXTINGUISHER KIT, stage side (rig side: src/rig/95_motion_32_extinguisher.js; guide:
   // pipeline/h2/guide/extinguisher.md). Gate: cast motion ≥ 32 or the shot's `stage.motion: 32` (S.m32, decided in mountShot).
@@ -44583,6 +44564,1064 @@
     };
   }
   // ---- motion 40 END (stage)
+
+  // ================================================================ ANIMALS PACKAGES 2 + 3, 2026-11-23 — stage side (rig: 98b_animals41.js)
+  // Guide: pipeline/h2/guide/animals-farm-site.md "Animals packages 2 + 3 (motion 41)". Gate S.m41 (cast.json → motion 41, or a shot's
+  // stage.motion 41) for what changes shots already built: idle life (gaze / ears / tail), three-quarter views on a slanting walk, a view
+  // step turning through the three-quarter, the gallop seen from behind / head-on (body roll, haunches). Opt-in at any level (new keys):
+  //  - an animal's `life: true | false | { wag?, look?, alarm? }`, `view: "q_front" | "q_back"` (three-quarter toward / away from the camera)
+  //  - a person's `lead: "<dog>" | { dog, len? (80 units ≈ 1.4 m), hand? (1), heel? (true: the dog walks at heel through the holder's walks),
+  //    side? ("near" | "far"), color? }` (also as steps { t, lead } / { t, lead: null } = unclipped)
+  //  - a person's `holding: "<animal>"` (+ `hold_how`) and steps `hold_animal: { target, how?: "arms" | "under_arm" | "up", dur? (0.8) }` /
+  //    `put_animal: { to?: [x, y], dur? (0.7) }` — picked up from the ground (a crouch, both hands to it), carried, set down.
+  {
+    const isAnimal = (A) => !!(A && A.spec && A.spec.kind === "animal");
+    const sOf = (S, A, y) => (A.s || scaleAt(S.plate, y)) * (A.spec.height || 1);
+    const sp41 = (A) => (window.H2.SPECIES[A.spec.species] || window.H2.SPECIES.sheep);
+    const CALM = new Set(["stand", "alert", "graze", "look_back", "sit"]);
+    const STEP_LEAD = (q) => q.lead !== undefined;
+    function leadOf(v, t0) { if (!v) return null; const K = typeof v === "string" ? { dog: v } : v; return K.dog ? { ...K, t0 } : null; }
+    function pre(S) {
+      for (const P of S.list) if (!isAnimal(P) && (P.lead || P.holding || (P.do || []).some((q) => q.lead !== undefined || q.hold_animal || q.put_animal))) Object.defineProperty(P, "_S41", { value: S, configurable: true, enumerable: false }); // its own shot for the joint pass (CUR is the last rendered one while mounting)
+      // ---- leads: windows per holder; the dog walks at heel (its own goes win)
+      S._ld41 = [];
+      for (const P of S.list) {
+        if (isAnimal(P)) continue;
+        const wins = []; let cur = leadOf(P.lead, -1e9);
+        for (const q of (P.do || []).filter((q) => typeof q.t === "number" && STEP_LEAD(q)).sort((a, b) => a.t - b.t)) { if (cur) wins.push({ ...cur, t1: q.t }); cur = leadOf(q.lead, q.t); }
+        if (cur) wins.push({ ...cur, t1: 1e9 });
+        for (const w of wins) {
+          const D = S.actors[w.dog]; if (!isAnimal(D)) continue;
+          const L = { P, D, ...w, hand: w.hand ?? 1, len: w.len ?? 80 }; S._ld41.push(L);
+          Object.defineProperty(P, "_ld41", { value: [...(P._ld41 || []), L], configurable: true, enumerable: false });
+          Object.defineProperty(D, "_dl41", { value: [...(D._dl41 || []), L], configurable: true, enumerable: false }); // the dog: held at the lead's end
+          if (!D._mt39) Object.defineProperty(D, "_mt39", { value: { c41: true }, configurable: true, enumerable: false });
+          if (w.heel === false || (D.do || []).some((q) => q.go && q.t >= w.t0 && q.t < w.t1)) continue;
+          const add = [];
+          for (const q of (P.do || []).filter((q) => q.go && typeof q.t === "number" && q.t >= w.t0 && q.t < w.t1)) {
+            const st = actorState(P, q.t + 1e-4, S.plate), mv = st.moving; if (!mv) continue;
+            const dx = mv.to[0] - mv.from[0], f = Math.sign(dx) || st.face || 1, hs = sOf(S, P, mv.to[1]), sd = w.side === "far" ? -1 : 1;
+            const g = /run|sprint/.test(mv.gait || "") ? "run" : mv.gait === "jog" ? "trot" : "walk";
+            add.push({ t: q.t + 0.12, go: { to: [mv.to[0] + f * 16 * hs, mv.to[1] + sd * 10 * hs], dur: Math.max(0.3, mv.dur), gait: g, face: f } });
+          }
+          if (add.length) D.do = [...(D.do || []), ...add].sort((a, b) => a.t - b.t);
+        }
+      }
+      if (S._ld41.length) { const o = { type: "__lead41", z: -1e4 }, g = el("g", {}, null); S.objs.push({ o, g, E: { g, S }, sortable: true }); }
+      // ---- carrying an animal: holder windows, the animal's ride hook, the holder's crouch to pick it up / set it down
+      for (const P of S.list) {
+        if (isAnimal(P)) continue;
+        const ev = (P.do || []).filter((q) => typeof q.t === "number" && (q.hold_animal || q.put_animal)).sort((a, b) => a.t - b.t);
+        if (!ev.length && !P.holding) continue;
+        const wins = []; let w = P.holding && S.actors[P.holding] ? { a: P.holding, how: P.hold_how || "arms", t0: -1e9, dur: 0 } : null;
+        const inj = [];
+        for (const q of ev) {
+          if (q.hold_animal) { const K = typeof q.hold_animal === "string" ? { target: q.hold_animal } : q.hold_animal; if (!S.actors[K.target]) continue; if (w) wins.push({ ...w, t1: q.t, pdur: 0 }); w = { a: K.target, how: K.how || "arms", t0: q.t, dur: K.dur ?? 0.8 }; inj.push([q.t, w.dur]); }
+          if (q.put_animal && w) { const K = q.put_animal === true ? {} : q.put_animal; wins.push({ ...w, t1: q.t, pdur: K.dur ?? 0.7, to: K.to }); inj.push([q.t, K.dur ?? 0.7]); w = null; }
+        }
+        if (w) wins.push({ ...w, t1: 1e9, pdur: 0 });
+        if (!wins.length) continue;
+        for (const [T, d] of inj) { const back = poseBefore(P, T) || "stand"; P.do.push({ t: T, pose: "crouch", blend: d * 0.45, _a41: true }, { t: T + d * 0.55, pose: back === "crouch" ? "stand" : back, blend: d * 0.45, _a41: true }); }
+        P.do = (P.do || []).sort((a, b) => a.t - b.t);
+        Object.defineProperty(P, "_hd41", { value: wins, configurable: true, enumerable: false });
+        for (const W of wins) {
+          const A = S.actors[W.a]; if (!isAnimal(A)) continue;
+          const C = A._c41 || { by: P.key, wins: [] }; C.wins.push(W);
+          Object.defineProperty(A, "_c41", { value: C, configurable: true, enumerable: false });
+          if (!A._mt39) Object.defineProperty(A, "_mt39", { value: { c41: true }, configurable: true, enumerable: false });
+          if (W.t1 < 1e9) { // set down: where it lands, its later steps go on from there
+            const [px, py] = posBefore(P, W.t1 + W.pdur), f = faceBefore(P, W.t1) || 1, hs = sOf(S, P, py);
+            W.land = Array.isArray(W.to) ? W.to : [px + f * 24 * hs, py + 2];
+            A.do = [...(A.do || []), { t: W.t1 + W.pdur - 0.002, go: { to: W.land, dur: 0.001 } }, { t: W.t1 + W.pdur - 0.001, pose: "stand", blend: 0.25, face: f }].sort((a, b) => a.t - b.t);
+          }
+        }
+      }
+    }
+    function post(S) { // a holder is drawn before the animal it holds (the animal sits in this frame's hands)
+      const held = S.list.filter((A) => A._c41 && S.actors[A._c41.by]); if (!held.length) return;
+      const out = (S._haulOrder || S.list).filter((A) => !held.includes(A));
+      for (const A of held) { const i = out.indexOf(S.actors[A._c41.by]); out.splice(i < 0 ? out.length : i + 1, 0, A); }
+      S._haulOrder = out;
+    }
+    HOOKS.onMount("animals41", { pre, post });
+    // ---- the holder's hands: to the animal (picking up), round it (carrying), out to the dog (a taut lead) — joint post-pass
+    const W41 = (P, t) => { for (const W of P._hd41 || []) if (t >= W.t0 && t < W.t1 + W.pdur) return W; return null; };
+    function holdK(W, t) { // 0 → 1: hands to the animal (reach) → round it (carry); null = not holding
+      if (t < W.t0 + W.dur) { const u = (t - W.t0) / W.dur; return { reach: smooth(clamp(u / 0.45, 0, 1)), carry: smooth(clamp((u - 0.45) / 0.55, 0, 1)) }; }
+      if (t < W.t1) return { reach: 1, carry: 1 };
+      const u = (t - W.t1) / Math.max(0.01, W.pdur); return { reach: 1 - smooth(clamp((u - 0.55) / 0.45, 0, 1)), carry: 1 - smooth(clamp(u / 0.55, 0, 1)) };
+    }
+    HOOKS.onJoints("animals41", (A, st, t, depth, J) => {
+      if (!A || !st || !J || !J.sh || !J.hand || !J.elbow || (!A._hd41 && !A._ld41)) return J;
+      const CUR = A._S41; if (!CUR) return J;
+      const side = !J.view || J.view === "side", up = J.up || [0, -1], fw = [-up[1], up[0]], dn = [-up[0], -up[1]];
+      const at = (a, b) => [J.sh[0] + fw[0] * a + dn[0] * b, J.sh[1] + fw[1] * a + dn[1] * b];
+      const hsP = (st.rideS || st.sNow || 1) * (A.spec.height || 1), f = st.face || 1;
+      const fig = (px) => [((px[0] - st.x) * f) / hsP, (px[1] - st.y) / hsP];
+      let out = null;
+      const set = (i, G, w) => { if (!(w > 0.001)) return; out = out || { ...J, elbow: J.elbow.slice(), hand: J.hand.slice() }; const [e, h] = H.ik(J.sh, G, H.L.upper, H.L.lower, side ? "down" : i ? "right" : "left"); const L2 = (p, q) => [p[0] + (q[0] - p[0]) * w, p[1] + (q[1] - p[1]) * w]; out.elbow[i] = L2(J.elbow[i], e); out.hand[i] = L2(J.hand[i], h); };
+      const W = W41(A, t);
+      if (W) {
+        const K = holdK(W, t), B = CUR.actors[W.a];
+        const carryT = side ? (W.how === "under_arm" ? [[J.hand[0], 0], at(7, 27)] : W.how === "up" ? [at(14, 9), at(16, 8)] : [at(5, 19.5), at(13, 18)]) : [[J.sh[0] - 5, J.sh[1] + 18], [J.sh[0] + 5, J.sh[1] + 18]];
+        let reachT = null;
+        if (B && K.carry < 1) { const bs = actorState(B, t, CUR.plate), hb = sOf(CUR, B, bs.y), sp = sp41(B), y = bs.y - (sp.bird ? sp.legU + sp.legL + sp.bh * 0.6 : sp.legU + sp.legL + sp.bh * 0.8) * hb; const p = fig([bs.x, y]); reachT = [[p[0] - 3, p[1]], [p[0] + 3, p[1]]]; }
+        for (const i of [0, 1]) {
+          const c = carryT[i]; if (Array.isArray(c[0])) continue; // under the arm: the far hand stays as the pose has it
+          const r = reachT ? reachT[i] : c, G = [r[0] + (c[0] - r[0]) * K.carry, r[1] + (c[1] - r[1]) * K.carry];
+          set(i, G, Math.max(K.reach, K.carry));
+        }
+      }
+      for (const L of A._ld41 || []) {
+        if (t < L.t0 || t >= L.t1) continue;
+        const D = L.D, ds = actorState(D, t, CUR.plate), sp = sp41(D), hd = sOf(CUR, D, ds.y);
+        const col = [ds.x + (ds.face || 1) * (sp.bl * 0.42 + sp.neckLen * 0.4) * hd, ds.y - (sp.legU + sp.legL + sp.bh * 0.8) * hd];
+        const c = fig(col), slack = side ? at(9, 25) : [J.sh[0] + (L.hand ? 9 : -9), J.sh[1] + 24];
+        const d = [c[0] - J.sh[0], c[1] - J.sh[1]], dl = Math.hypot(d[0], d[1]) || 1, dist = Math.hypot(col[0] - (st.x + f * J.hand[L.hand][0] * hsP), col[1] - (st.y + J.hand[L.hand][1] * hsP)) / hsP;
+        const tf = side ? smooth(clamp((dist - 0.8 * L.len) / (0.2 * L.len), 0, 1)) : 0, taut = [J.sh[0] + (d[0] / dl) * 27, J.sh[1] + (d[1] / dl) * 27];
+        set(L.hand, [slack[0] + (taut[0] - slack[0]) * tf, slack[1] + (taut[1] - slack[1]) * tf], 1);
+      }
+      return out || J;
+    });
+    // ---- the carried animal: in this frame's hands (the holder was drawn first)
+    function carry(S, A, cur, t) {
+      const C = A._c41, P = C && S.actors[C.by]; let W = null;
+      for (const w of (C && C.wins) || []) if (t >= w.t0 && t < w.t1 + w.pdur) W = w;
+      if (!W || !P || !P.cur || !P.handPx || P.cur.hidden) return;
+      const K = holdK(W, t), k = K.carry; if (!(k > 0)) return;
+      const sP = P.cur.rideS || P.cur.sNow || 1, hs = sP * (A.spec.height || 1), f = P.cur.face || 1, sp = sp41(A), [h0, h1] = P.handPx;
+      let x, y, pose;
+      if (W.how === "under_arm") { x = h1[0] - f * 3 * hs; y = h1[1] - 0.5 * hs; pose = sp.bird ? "perch" : "held"; }
+      else if (W.how === "up" && !sp.bird) { const pt = window.H2.animalPts(A.spec, "dangle"); x = (h0[0] + h1[0]) / 2 - f * pt.withers[0] * hs; y = (h0[1] + h1[1]) / 2 - pt.withers[1] * hs + 1.5 * hs; pose = "dangle"; }
+      else { x = (h0[0] + h1[0]) / 2 - f * 1.5 * hs; y = (h0[1] + h1[1]) / 2 - 0.4 * hs; pose = sp.bird ? "perch" : "held"; }
+      if (k < 1) { x = cur.x + (x - cur.x) * k; y = cur.y + (y - cur.y) * k; }
+      const back = P.J && P.J.view === "back";
+      cur.x = x; cur.y = y; cur.rideS = sP; cur.face = f; cur.z = (P.cur.z ?? P.z ?? P.cur.y) + (back ? -0.5 : 0.5);
+      if (k > 0.5) { cur.pose = pose; cur.moving = null; cur.cyc = null; }
+      cur.noShadow41 = k > 0.2;
+    }
+    // ---- a dog on a lead never gets further than the lead: held at its end (a walk / run keeps its legs going: it pulls, scrabbling)
+    function leash(S, D, cur, t) {
+      for (const L of D._dl41) {
+        if (t < L.t0 || t >= L.t1) continue;
+        const ps = actorState(L.P, t, S.plate); if (ps.hidden || !Number.isFinite(ps.x)) continue;
+        const hP = (ps.rideS || ps.sNow || 1) * (L.P.spec.height || 1), hD = sOf(S, D, cur.y), sp = sp41(D), fd = cur.face || 1, fp = ps.face || 1;
+        const hand = [ps.x + fp * 18 * hP, ps.y - 52 * hP], off = (sp.bl * 0.42 + sp.neckLen * 0.4) * hD, col = [cur.x + fd * off, cur.y - (sp.legU + sp.legL + sp.bh * 0.8) * hD];
+        const R = L.len * hP, dy = col[1] - hand[1], dxMax = Math.sqrt(Math.max(0, R * R - dy * dy)), dx = col[0] - hand[0];
+        if (Math.abs(dx) <= dxMax) continue;
+        cur.x = hand[0] + Math.sign(dx) * dxMax - fd * off; cur.lead41 = true;
+        if (!cur.moving && !cur.cyc && (cur.pose === "stand" || cur.pose === "alert")) cur.pose = "strain";
+      }
+    }
+    // ---- life, three-quarter views, the gait from behind / head-on (wraps 99j's view + ride)
+    const V39 = H2_ANIM39.view, R39 = H2_ANIM39.ride;
+    function viewStep(A, t) { let v = A.view ?? null, vt = -1e9, pv = null; for (const q of A.do || []) { if (typeof q.t !== "number" || q.t > t) break; if (q.view !== undefined) { pv = v; v = q.view; vt = q.t; } } return { v, vt, pv }; }
+    const FB = (v) => v === "front" || v === "back";
+    function life(S, A, cur, t) {
+      const L = A.life, on = L === true || (L && typeof L === "object") || (S.m41 && L !== false);
+      if (!on) return null;
+      const O = L && typeof L === "object" ? L : {}, sp = sp41(A); if (sp.bird) return null;
+      const hs = (cur.rideS || cur.sNow || 1) * (A.spec.height || 1), f = cur.face || 1, hx = cur.x + f * sp.bl * 0.5 * hs, hy = cur.y - (sp.legU + sp.legL + sp.bh) * hs;
+      const pname = typeof cur.pose === "string" ? cur.pose : null, calm = !cur.moving && !cur.cyc && (!pname || CALM.has(pname));
+      let best = null, bd = 1e9, alarm = 0;
+      const look = typeof cur.look === "string" && S.actors[cur.look] ? S.actors[cur.look] : null;
+      // the others where they are at t (their own state, not last frame's drawing: the picture never depends on the render order)
+      for (const B of look ? [look] : S.list) {
+        if (B === A || isAnimal(B) || !B.spec || (B._mt39 && B._mt39.horse === A.key)) continue; // never its own rider
+        const bs = actorState(B, t, S.plate); if (bs.hidden || bs.down || !Number.isFinite(bs.x)) continue;
+        const d = Math.hypot(bs.x - cur.x, (bs.y - cur.y) * 2.2) / hs;
+        if (!look && d > 520) continue;
+        if (B.spec.kind === "zombie" && O.alarm !== false) alarm = Math.max(alarm, clamp(1 - (d - 120) / 260, 0, 1));
+        if (d < bd) { bd = d; best = { B, hp: [bs.x, bs.y - 86 * (bs.rideS || bs.sNow || 1) * (B.spec.height || 1)] }; }
+      }
+      let lk = null;
+      if (best && O.look !== false) lk = [((best.hp[0] - hx) * f) / hs, (best.hp[1] - hy) / hs];
+      return { look: lk, alarm, friend: !!best && !alarm && bd < 260 && O.wag !== false && best.B.spec.kind !== "zombie", calm };
+    }
+    function view41(S, A, cur, t) {
+      const r = V39(S, A, cur, t);
+      if (cur.noShadow41) r.noShadow = true;
+      const vs = viewStep(A, t), m = S.m41;
+      if (vs.v === "q_front" || vs.v === "q_back") r.q41 = { dir: vs.v === "q_front" ? "front" : "back", k: 1 };
+      else if (m && !r.view && cur.moving && cur.moving.from && cur.moving.to && (vs.v == null || vs.v === "auto")) { // a slanting walk: three-quarter
+        const dx = cur.moving.to[0] - cur.moving.from[0], dy = cur.moving.to[1] - cur.moving.from[1], q = Math.abs(dy) / (Math.abs(dx) + 1e-6);
+        if (q > 0.35 && Math.abs(dy) > 8) r.q41 = { dir: dy > 0 ? "front" : "back", k: clamp((q - 0.35) / 0.5, 0.35, 1), skew: clamp(Math.atan(q) / D2R * 0.7, 8, 26), kx: clamp(1 - 0.32 * q, 0.6, 0.9) };
+      }
+      if (m && vs.vt > -1e9 && t - vs.vt < 0.3) { // a view step turns through the three-quarter (≈ 0.3 s) instead of a cut
+        const u = (t - vs.vt) / 0.3, was = FB(vs.pv) ? vs.pv : null, now = FB(vs.v) ? vs.v : null;
+        if (now && !was && u < 0.5) { delete r.view; r.q41 = { dir: now, k: 0.4 + 1.2 * u }; }
+        else if (was && !now && !r.q41) r.q41 = { dir: was, k: 1 - u };
+      }
+      if (m && FB(r.view) && cur.moving) r.g41 = true;
+      if (!r.view && !A._c41) { const L = life(S, A, cur, t); if (L) r.life41 = L; }
+      return r;
+    }
+    H2_ANIM39 = { ...H2_ANIM39, view: view41, ride: (S, A, cur, t) => { if (A._c41) carry(S, A, cur, t); if (A._dl41) leash(S, A, cur, t); if (A._mt39 && !A._mt39.c41) R39(S, A, cur, t); } };
+    // ---- the lead: a rope from the holder's hand to the dog's collar, hanging slack or drawn taut; behind both figures
+    const q1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0);
+    function collarPx(D) {
+      const F = D.F, cur = D.cur, s = cur.rideS || cur.sNow || 1, hs = s * (D.spec.height || 1), f = cur.face || 1;
+      if (F._fb39on && F.headPt) return [cur.x + F.headPt[0] * hs, cur.y + (F.headPt[1] + 3) * hs];
+      if (!F.nb41 || !F.hc41) return D.headPx;
+      const c = [F.nb41[0] + (F.hc41[0] - F.nb41[0]) * 0.72, F.nb41[1] + (F.hc41[1] - F.nb41[1]) * 0.72 + 0.4];
+      if (F.q41) return [cur.x + f * hs * F.q41.kx * c[0], cur.y + hs * (c[1] + c[0] * Math.tan(F.q41.sk * D2R))];
+      return [cur.x + f * c[0] * hs, cur.y + c[1] * hs];
+    }
+    Object.defineProperty(OBJ, "__lead41", { enumerable: false, value: {
+      make: () => ({}),
+      draw(E, o, t, on, S) {
+        const g = E.g; if (!E.paths) E.paths = [];
+        let n = 0, zMin = 1e9;
+        for (const L of S._ld41 || []) {
+          const P = L.P, D = L.D; if (t < L.t0 || t >= L.t1 || !P.cur || !D.cur || P.cur.hidden || D.cur.hidden || !P.handPx) continue;
+          const h = P.handPx[L.hand] || P.handPx[1], c = collarPx(D); if (!h || !c) continue;
+          const hs = P.hsNow || 1, len = L.len * hs, d = Math.hypot(c[0] - h[0], c[1] - h[1]), sag = d < len ? Math.sqrt((3 * Math.max(1, d) * (len - d)) / 8) : 0;
+          const mid = [(h[0] + c[0]) / 2, (h[1] + c[1]) / 2 + 2 * sag], w = Math.max(0.9, 1.25 * hs);
+          const dd = `M${q1(h[0])},${q1(h[1])} Q${q1(mid[0])},${q1(mid[1])} ${q1(c[0])},${q1(c[1])}`;
+          const ps = E.paths[n] || (E.paths[n] = { ink: el("path", { fill: "none", stroke: INK, "stroke-linecap": "round" }, g), col: el("path", { fill: "none", "stroke-linecap": "round" }, g), ring: el("circle", { fill: "none" }, g) });
+          ps.ink.setAttribute("d", dd); ps.ink.setAttribute("stroke-width", q1(w + 1)); ps.col.setAttribute("d", dd); ps.col.setAttribute("stroke", L.color || "#8a2c1f"); ps.col.setAttribute("stroke-width", q1(w));
+          ps.ring.setAttribute("cx", q1(c[0])); ps.ring.setAttribute("cy", q1(c[1])); ps.ring.setAttribute("r", q1(1.3 * hs)); ps.ring.setAttribute("stroke", INK); ps.ring.setAttribute("stroke-width", q1(0.8 * hs));
+          for (const e of [ps.ink, ps.col, ps.ring]) e.setAttribute("opacity", Math.min(P.cur.alpha ?? 1, D.cur.alpha ?? 1));
+          zMin = Math.min(zMin, P.cur.z ?? P.z ?? P.cur.y, D.cur.z ?? D.z ?? D.cur.y); n++;
+        }
+        for (let i = n; i < E.paths.length; i++) for (const e of [E.paths[i].ink, E.paths[i].col, E.paths[i].ring]) e.setAttribute("opacity", 0);
+        o.z = n ? zMin - 0.01 : -1e4;
+      },
+    } });
+  }
+
+  // ================================================================ KIT GAPS 2026-11-23 (engine debt pass 4, H2_BACKLOG "Engine debt pass 3" OPEN list)
+  // Guides: pipeline/h2/guide/aircraft.md "Transport helicopter (kit 2026-11-23)", guide/vehicles.md "Van doors", guide/cast-items.md "Kit gaps
+  // 2026-11-23". The van doors live in 96_motion_24_27_3d.js (KIND.van); this module holds the stage-side parts of the other items.
+  {
+    const fx1 = (v) => (Math.round(v * 10) / 10).toString(), fx3 = (v) => (Math.round(v * 1000) / 1000).toString();
+    const kv42 = (k, t, d0) => (k == null ? d0 : typeof k === "number" ? k : Array.isArray(k) ? keyAt(k, t, d0) : d0);
+    const pth42 = (parent, d, fill, w, extra) => el("path", Object.assign({ d, fill: fill || "none", stroke: w === 0 ? "none" : INK, "stroke-width": w ?? 2.4, "stroke-linejoin": "round", "stroke-linecap": "round" }, extra || {}), parent);
+    let UID42 = 0; const uid42 = (p) => `k42${p}${++UID42}`;
+
+    // ---------------------------------------------------------------- 1. transport_heli — a tandem-rotor transport helicopter with a rear ramp
+    // { type: "vehicle", kind: "transport_heli", id, x, y (the WHEELS on the ground / its belly line in the air), s?, face? (1 = nose right),
+    //   color? (#4a5236 olive; "#3d4449" charcoal), moves, run (rotor spin-up / wind-down like utility_heli), rotor: false (stopped),
+    //   ramp: 0..1 | [[t, 0..1]] | { at, dur (1.6), open (1), close? } (the rear ramp lowers about its hinge until its lip touches the ground),
+    //   door: 0..1 | [[t, v]] (the crew door behind the cockpit opens dark), hover?: true | { bob, rate, roll }, cabinLight?: "red" | "white" | "off",
+    //   beacon / lights / tilt }. ≈ 16 m nose to tail = 880 rig units, rotor hubs 6.4 m up. Seats: pilot / copilot (cockpit glass), cabin1..cabin4
+    //   (troop seats, heads seen through the windows and the open ramp), ramp / ramp2 (standing ON the open ramp: up / low end, drawn in front),
+    //   door (in the crew door). The ramp lip (open, on the ground) is at 470 units behind the centre: stage x − face × s × 470.
+    const TH = { hubF: [292, -270], hubR: [-384, -360], R: 330, rps: 2.0, hinge: [-330, -58], rampLen: 150, rampDir: [-98, -114], belly: -44 };
+    const TH_BODY = "M-250,-44 L330,-44 C390,-44 430,-64 442,-100 C450,-128 440,-150 420,-166 L372,-204 C356,-214 336,-218 316,-218 L-228,-218 C-262,-224 -290,-280 -302,-318 L-314,-340 L-452,-346 C-462,-346 -468,-338 -466,-326 L-452,-200 L-428,-172 L-330,-58 Z";
+    const TH_SLOT = "M-332,-69.5 L-416.9,-168.3 L-366.9,-211.4 L-281.9,-112.5 Z"; // the rear cargo opening (covered while the ramp is shut)
+    const TH_COVER = "M-332.3,-65.3 L-421.2,-168.6 L-366.6,-215.6 L-277.7,-112.2 Z", TH_SKIN = "M-330,-58 L-428,-172 L-411.3,-186.3 L-313.3,-72.3 Z";
+    const TH_GLASS = "M372,-200 L414,-166 C424,-158 426,-148 418,-142 L362,-142 L354,-196 Z M300,-204 L340,-204 L346,-144 L300,-144 Z M398,-112 L432,-112 C434,-98 428,-84 418,-78 L398,-78 Z" +
+      [-200, -140, -80, -20, 40, 100].map((x) => ` M${x + 4},-156 L${x + 22},-156 Q${x + 26},-156 ${x + 26},-152 L${x + 26},-128 Q${x + 26},-124 ${x + 22},-124 L${x + 4},-124 Q${x},-124 ${x},-128 L${x},-152 Q${x},-156 ${x + 4},-156 Z`).join("");
+    const thRampV = (o, t) => {
+      const r = o.ramp; if (r == null) return 0; if (typeof r === "number" || Array.isArray(r)) return clamp(kv42(r, t, 0), 0, 1);
+      const a = r.at ?? 0, du = r.dur ?? 1.6, op = r.open ?? 1; let v = op * smooth(clamp((t - a) / du, 0, 1));
+      if (r.close != null) v *= 1 - smooth(clamp((t - r.close) / du, 0, 1));
+      return v;
+    };
+    // the open angle: the lip comes down to the ground (y 0) — closed the ramp points up-back along rampDir
+    const thRampMax = (() => { const [hx, hy] = TH.hinge, L = TH.rampLen, a0 = Math.atan2(TH.rampDir[1], TH.rampDir[0]), a1 = Math.atan2(-hy, -Math.sqrt(Math.max(1, L * L - hy * hy))); let d = a1 - a0; while (d > 0) d -= 2 * Math.PI; return d / D2R; })(); // negative: swings back + down
+    const thRampPt = (o, t, u) => { const [hx, hy] = TH.hinge, a = Math.atan2(TH.rampDir[1], TH.rampDir[0]) + thRampV(o, t) * thRampMax * D2R, b = a + Math.PI / 2; return [hx + Math.cos(a) * TH.rampLen * u + Math.cos(b) * 20, hy + Math.sin(a) * TH.rampLen * u + Math.sin(b) * 20]; }; // on the tread face (22 thick)
+    const thBob = (o, t) => { if (!o.hover) return 0; const H = o.hover === true ? {} : o.hover, r = H.rate ?? 1, ph = (hash(String(o.id || "th")) % 100) / 17; return (H.bob ?? 6) * (Math.sin(t * 1.5 * r + ph) * 0.7 + Math.sin(t * 0.71 * r + ph * 2) * 0.45); };
+    const thSpin = (o, t) => { const s = spinAt(o, t); return { v: s.v, rev: (s.rev * TH.rps) / AA.rps }; };
+    VEH.transport_heli = { L: 900, color: "#4a5236", wheels: [[252, 19], [-176, 21]], glassFill: "#1c242b", glassAlpha: 0.86, vib: 0.3, pivot: [-40, -150], sinkDepth: 6,
+      seats: { pilot: [380, -78], copilot: [326, -78], cabin1: [-150, -66], cabin2: [-90, -66], cabin3: [-30, -66], cabin4: [30, -66], door: [210, -46], ramp: [-380, -40], ramp2: [-440, -8] },
+      front: ["ramp", "ramp2"], seatPose: { pilot: "sit_chair", copilot: "sit_chair", cabin1: "sit_chair", cabin2: "sit_chair", cabin3: "sit_chair", cabin4: "sit_chair" },
+      body: TH_BODY + " " + TH_SLOT, glass: TH_GLASS, light: [426, -60], exhaust: [-420, -262],
+      posAt(o, t, x, y) { return [x, y + thBob(o, t)]; },
+      rock(o, t) { let a = 0; if (o.hover) { const H = o.hover === true ? {} : o.hover; a += (H.roll ?? 0.6) * Math.sin(t * 1.05 * (H.rate ?? 1) + 0.4); } return a; },
+      seatFor(o, sk, t) { if (sk === "ramp") return thRampPt(o, t ?? 0, 0.42); if (sk === "ramp2") return thRampPt(o, t ?? 0, 0.82); return null; },
+      make(V, o, P) {
+        const B = V.body, col = o.color || this.color, lite = shadeHex(col, 1.22), dark = shadeHex(col, 0.66), id = uid42("th");
+        const defs = el("defs", {}, B);
+        // paint clipped to the body: a light roof band, a darker belly band
+        const cp = el("clipPath", { id }, defs); el("path", { d: TH_BODY + " " + TH_SLOT, "clip-rule": "evenodd" }, cp);
+        const paint = el("g", { "clip-path": `url(#${id})` }, B);
+        el("path", { d: "M-500,-240 L460,-240 L460,-206 L-500,-206 Z", fill: lite }, paint);
+        el("path", { d: "M-500,-70 L460,-70 L460,0 L-500,0 Z", fill: shadeHex(col, 0.8) }, paint);
+        el("path", { d: TH_BODY, fill: "none", stroke: INK, "stroke-width": 3, "stroke-linejoin": "round" }, B);
+        // sponson (fuel pod) along the lower side, struts
+        pth42(B, "M-232,-98 L150,-98 C170,-98 180,-88 180,-72 C180,-56 170,-46 150,-46 L-232,-46 C-248,-46 -256,-58 -256,-72 C-256,-88 -248,-98 -232,-98 Z", shadeHex(col, 0.92), 2.6);
+        el("path", { d: "M-226,-90 L146,-90", stroke: lite, "stroke-width": 2.6, "stroke-linecap": "round" }, B);
+        el("path", { d: "M252,-40 L252,-20 M246,-44 L258,-44 M-176,-46 L-176,-22", stroke: INK, "stroke-width": 5, "stroke-linecap": "round" }, B);
+        // engine pods on the rear pylon + exhaust, the front pylon + mast fairing, the rear mast
+        pth42(B, "M-406,-292 L-262,-292 C-246,-292 -240,-282 -240,-272 C-240,-262 -246,-254 -262,-254 L-406,-254 Z", shadeHex(col, 0.86), 2.6);
+        pth42(B, "M-262,-288 L-250,-288 L-246,-272 L-250,-258 L-262,-258 Z", "#22262a", 1.8);
+        pth42(B, "M-418,-286 L-406,-290 L-406,-256 L-418,-260 Z", "#2e3236", 2);
+        pth42(B, "M232,-218 C238,-240 260,-252 292,-254 C324,-252 344,-240 350,-218 Z", col, 2.6);
+        el("path", { d: "M244,-226 C256,-242 276,-248 292,-248", fill: "none", stroke: lite, "stroke-width": 3, "stroke-linecap": "round" }, B);
+        // seams, rivet rows, the crew-door frame, the hinge line of the ramp, a step
+        el("path", { d: "M286,-216 L286,-46 M184,-186 L184,-46 M238,-186 L238,-46 M-228,-216 L-228,-100 M-120,-216 L-120,-160 M60,-216 L60,-160 M184,-186 L238,-186", fill: "none", stroke: dark, "stroke-width": 1.8 }, B);
+        el("path", { d: "M-220,-168 L280,-168 M-220,-112 L180,-112", fill: "none", stroke: dark, "stroke-width": 2.2, "stroke-dasharray": "0.1 9", "stroke-linecap": "round" }, B);
+        el("path", { d: "M200,-44 L222,-44 L222,-36 L200,-36 Z", fill: "#202427", stroke: INK, "stroke-width": 1.6 }, B);
+        el("path", { d: "M370,-196 L392,-178 L386,-174 L364,-190 Z M306,-200 L316,-200 L304,-170 L302,-176 Z", fill: "#ffffff", opacity: 0.18 }, B);
+        // the crew door: a dark opening while `door` > 0
+        V.thDoor = el("path", { d: "M188,-184 L234,-184 L234,-48 L188,-48 Z", fill: "#1d2126", stroke: INK, "stroke-width": 2, opacity: 0 }, B);
+        // the rear ramp (a group turned about the hinge): outer skin, its side plate, the inner (tread) face seen when it is down
+        V.thRamp = el("g", {}, B);
+        const [hx, hy] = TH.hinge;
+        // the cover over the cargo opening while the ramp is shut (body paint, no outline: it hides the opening's own outline too)
+        V.thCover = el("g", {}, B);
+        el("path", { d: TH_COVER, fill: col }, V.thCover);
+        { const c1 = uid42("tc"), c2 = uid42("tc"), cp1 = el("clipPath", { id: c1 }, defs), cp2 = el("clipPath", { id: c2 }, defs);
+          el("rect", { x: -500, y: -70, width: 960, height: 80 }, cp1); el("rect", { x: -500, y: -240, width: 960, height: 34 }, cp2);
+          el("path", { d: TH_COVER, fill: shadeHex(col, 0.8), "clip-path": `url(#${c1})` }, V.thCover); el("path", { d: TH_COVER, fill: lite, "clip-path": `url(#${c2})` }, V.thCover); }
+        V.thRampIn = pth42(V.thRamp, TH_SKIN, "#3a3f37", 2.2, { opacity: 0 });
+        { let tr = ""; for (let u = 0.12; u < 0.95; u += 0.1) { const x0 = -330 - 98 * u, y0 = -58 - 114 * u; tr += `M${fx1(x0 + 0.758 * 3)},${fx1(y0 - 0.652 * 3)} L${fx1(x0 + 0.758 * 19)},${fx1(y0 - 0.652 * 19)} `; }
+          V.thTread = el("path", { d: tr, fill: "none", stroke: "#22251f", "stroke-width": 2.2, opacity: 0 }, V.thRamp); }
+        V.thRampSkin = pth42(V.thRamp, TH_SKIN, col, 2.6);
+        el("path", { d: "M-333,-66 L-422,-170", fill: "none", stroke: dark, "stroke-width": 1.8 }, V.thRamp);
+        el("circle", { cx: hx, cy: hy, r: 4, fill: "#2a2e31", stroke: INK, "stroke-width": 1.4 }, B);
+        // beacons: roof, belly, rear pylon
+        V.thBeac = [[40, -220], [60, -46], [-458, -348]].map(([bx, by]) => ({ halo: el("circle", { cx: bx, cy: by, r: 16, fill: "#ff3b2f", opacity: 0 }, B), lamp: el("circle", { cx: bx, cy: by, r: 4.5, fill: "#8a1f1a", stroke: INK, "stroke-width": 1.4 }, B) }));
+        // rotors: two masts, soft discs, three blades each (contra-rotating)
+        const lg = el("linearGradient", { id: id + "d", x1: 0, y1: 0, x2: 1, y2: 0 }, defs);
+        [[0, 0], [0.1, 0.75], [0.5, 0.45], [0.9, 0.75], [1, 0]].forEach(([of, op]) => el("stop", { offset: of, "stop-color": "#d9dfe3", "stop-opacity": op }, lg));
+        V.thRot = [TH.hubF, TH.hubR].map(([cx, cy], k) => {
+          pth42(B, `M${cx - 6},${k ? -340 : -252} L${cx + 6},${k ? -340 : -252} L${cx + 6},${cy + 2} L${cx - 6},${cy + 2} Z`, "#3a3f44", 2);
+          const disc = el("ellipse", { cx, cy, rx: TH.R, ry: 12, fill: `url(#${id}d)`, opacity: 0 }, B);
+          const bl = [0, 1, 2].map(() => [el("path", { fill: "none", stroke: INK, "stroke-width": 8, "stroke-linecap": "round" }, B), el("path", { fill: "none", stroke: "#33383c", "stroke-width": 4.2, "stroke-linecap": "round" }, B)]);
+          el("ellipse", { cx, cy, rx: 16, ry: 6, fill: "#555c62", stroke: INK, "stroke-width": 2.2 }, B);
+          return { cx, cy, disc, bl, dir: k ? -1 : 1 };
+        });
+        // cabin interior (back layer, behind the riders): dark walls, the troop-seat webbing, the cargo floor, the night light
+        V.back = el("g", {}, null); V.backIn = el("g", {}, V.back);
+        const cl = o.cabinLight ?? "red", wallC = cl === "white" ? "#8e989f" : "#2c3237", bid = uid42("tb");
+        el("path", { d: TH_BODY }, el("clipPath", { id: bid }, defs));
+        const BI = el("g", { "clip-path": `url(#${bid})` }, V.backIn); // everything inside the hull outline
+        el("path", { d: TH_BODY, fill: wallC }, BI);
+        el("path", { d: "M-230,-140 L180,-140 L180,-86 L-230,-86 Z", fill: "#3b4146", stroke: "#0c0e10", "stroke-width": 1.2 }, BI);
+        let web = ""; for (let x = -224; x <= 176; x += 14) web += `M${x},-138 L${x},-88 `;
+        el("path", { d: web + "M-230,-132 L180,-132 M-230,-108 L180,-108", fill: "none", stroke: "#6e2b21", "stroke-width": 2 }, BI);
+        el("path", { d: "M-430,-56 L300,-56 L300,-46 L-430,-46 Z", fill: "#1b1e21" }, BI);
+        if (cl !== "off") el("ellipse", { cx: -320, cy: -190, rx: 120, ry: 80, fill: grad42(defs, id + "cg", cl === "white" ? "#fff6dc" : "#ff4a36"), opacity: 0.45 }, BI);
+      },
+      draw(V, o, t, k) {
+        const tr = `translate(0,${fx1(k.vib)})`;
+        V.body.setAttribute("transform", tr); V.backIn.setAttribute("transform", tr);
+        V.back.setAttribute("transform", V.g.getAttribute("transform")); V.back.setAttribute("opacity", k.on ? 1 : 0);
+        // the ramp: skin side out while it is shut, the tread face shows as it comes down
+        const rv = thRampV(o, t), [hx, hy] = TH.hinge;
+        V.thRamp.setAttribute("transform", rv > 0.001 ? `rotate(${fx3(rv * thRampMax)},${hx},${hy})` : "");
+        V.thCover.setAttribute("opacity", fx3(1 - smooth(clamp(rv / 0.06, 0, 1))));
+        const inner = rv > 0.35 ? 1 : 0; V.thRampIn.setAttribute("opacity", inner); V.thTread.setAttribute("opacity", inner); V.thRampSkin.setAttribute("opacity", 1 - inner);
+        V.thDoor.setAttribute("opacity", fx3(clamp(kv42(o.door, t, 0), 0, 1)));
+        // rotors
+        const sp = o.rotor === false ? { v: 0, rev: 0 } : thSpin(o, t), v = sp.v;
+        const bo = v > 0.75 ? 0.26 : 1 - 0.74 * smooth(clamp((v - 0.3) / 0.45, 0, 1));
+        for (const R of V.thRot) {
+          R.disc.setAttribute("opacity", fx3(0.7 * smooth(clamp((v - 0.2) / 0.6, 0, 1))));
+          R.bl.forEach((pp, i) => {
+            const a = v === 0 ? 0.5 + (i * 2 * Math.PI) / 3 : R.dir * sp.rev * 2 * Math.PI + (i * 2 * Math.PI) / 3, cx = Math.cos(a), sy = Math.sin(a);
+            const droop = (1 - smooth(clamp(v / 0.4, 0, 1))) * 16 * Math.abs(cx), mx = R.cx + TH.R * 0.55 * cx, my = R.cy + 6 * sy + droop * 0.25;
+            const d = `M${R.cx},${R.cy} Q${fx1(mx)},${fx1(my)} ${fx1(R.cx + TH.R * cx)},${fx1(R.cy + 11 * sy + droop)}`;
+            pp.forEach((e) => { e.setAttribute("d", d); e.setAttribute("opacity", fx3(bo)); });
+          });
+        }
+        const bon = o.beacon || o.light ? o.beacon === true || o.light === true || inRanges(o.beacon, t) : v > 0.3;
+        V.thBeac.forEach((R, i) => { const lit = bon && (t * 1.15 + i * 0.37) % 1 < 0.13; R.lamp.setAttribute("fill", lit ? "#ff5a4a" : "#8a1f1a"); R.halo.setAttribute("opacity", lit ? 0.5 : 0); });
+      } };
+    function grad42(defs, gid, c) { const g = el("radialGradient", { id: gid }, defs); el("stop", { offset: 0, "stop-color": c, "stop-opacity": 0.75 }, g); el("stop", { offset: 1, "stop-color": c, "stop-opacity": 0 }, g); return `url(#${gid})`; }
+    // ---------------------------------------------------------------- 2. the pair carry: `prop: { type, pair: true }` = the same thing in BOTH
+    // hands (two fuel cans / buckets / bags): hand 0 gets its twin (prop2), both arms hang straight down by the sides with a short swing in
+    // walks (side view; front / back views keep the motion-25 carry). A later `prop` step without `pair` (or `prop: null`) drops the twin too,
+    // unless that step writes its own `prop2`. Any level, opt-in.
+    const hid42 = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
+    const isPair42 = (p) => !!(p && typeof p === "object" && p.pair);
+    const twin42 = (p) => { const { pair, hand, ...r } = p; return r; };
+    function pair42(S) {
+      for (const A of S.list) {
+        const L = A.do || [];
+        if (!isPair42(A.prop) && !L.some((q) => isPair42(q.prop))) continue;
+        if (isPair42(A.prop) && A.prop2 == null) A.prop2 = twin42(A.prop);
+        let was = isPair42(A.prop);
+        A.do = [...L].sort((a, b) => (a.t ?? 0) - (b.t ?? 0)).map((q) => {
+          if (q.prop === undefined) return q;
+          const now = isPair42(q.prop), out = q.prop2 !== undefined ? q : now ? { ...q, prop2: twin42(q.prop) } : was ? { ...q, prop2: null } : q;
+          was = now; return out;
+        });
+        hid42(A, "_pair42", true);
+      }
+    }
+    HOOKS.onJoints("pair42", (A, st, t, depth, J) => {
+      if (!A || !A._pair42 || !st || !J || !J.sh || !J.hand || !J.elbow || !isPair42(st.prop)) return J;
+      if ((J.view && J.view !== "side") || (st.down && t >= st.down.t0)) return J;
+      if (st.cqbArm && ((st.cqbArm[0] && !st.cqbArm[0].off) || (st.cqbArm[1] && !st.cqbArm[1].off))) return J; // a planner's arm layer wins
+      const up = J.up || [0, -1], fw = [-up[1], up[0]], dn = [-up[0], -up[1]], reach = H.L.upper + H.L.lower - 1.2;
+      if (up[1] > -0.5) return J; // lying / tipped over: leave it
+      const out = { ...J, elbow: J.elbow.slice(), hand: J.hand.slice() };
+      for (const i of [0, 1]) {
+        const d = (J.hand[i][0] - J.sh[0]) * fw[0] + (J.hand[i][1] - J.sh[1]) * fw[1], off = clamp(d * 0.22, -4, 4) + (i ? 1.2 : -1.2), dd = Math.sqrt(reach * reach - off * off);
+        const G = [J.sh[0] + dn[0] * dd + fw[0] * off, J.sh[1] + dn[1] * dd + fw[1] * off];
+        const [e, h] = H.ik(J.sh, G, H.L.upper, H.L.lower, "back");
+        out.elbow[i] = e; out.hand[i] = h;
+      }
+      return out;
+    });
+
+    // ---------------------------------------------------------------- 3. steps glasses_off / glasses_on (any level)
+    // `glasses_off: true | { item? (the face item: default any *glasses* / shades), keep?: false (pocketed about 1.25 s later), color? }` — the
+    // near hand goes to the hinge by the eye (arm drawn over the head), the glasses come off the face at t + 0.32 into the fist (`glasses_held`,
+    // the frame colour of the worn pair), the hand comes down in front of the chest (held there until a later step frees arm 1).
+    // `glasses_on: true | { item?, color? }` — the reverse: from the hand (or a pocket) up to the face, on at t + 0.38, the arm free at t + 0.5.
+    // A figure whose first glasses event is `glasses_on` starts the shot without them. Hand 1 must be free (its prop is replaced).
+    function glasses42(S) {
+      for (const A of S.list) {
+        const L = A.do || [];
+        if (!L.some((q) => q.glasses_off || q.glasses_on)) continue;
+        const face = (A.spec && A.spec.face) || [], add = [], ev = [];
+        const idxOf = (item) => face.map((w, i) => [w, i]).filter(([w]) => (item ? w.type === item : /glass|shades|specs/.test(w.type))).map(([, i]) => i);
+        for (const q of L) {
+          if (typeof q.t !== "number" || !(q.glasses_off || q.glasses_on)) continue;
+          const off = !!q.glasses_off, K0 = off ? q.glasses_off : q.glasses_on, K = K0 === true ? {} : K0, T = q.t, idx = idxOf(K.item);
+          const col = K.color || (idx.length && face[idx[0]].color) || "#2b2b2b", gp = { type: "glasses_held", color: col };
+          if (off) {
+            add.push({ t: T, arm1: { pose: "glasses_reach", blend: 0.3 }, armFront: 1 }, { t: T + 0.32, prop: gp }, { t: T + 0.46, arm1: { pose: "glasses_hold", blend: 0.34 }, armFront: false });
+            if (K.keep === false) add.push({ t: T + 1.25, arm1: null, armBlend: 0.3, prop: null });
+          } else add.push({ t: T, prop: gp, arm1: { pose: "glasses_reach", blend: 0.35 }, armFront: 1 }, { t: T + 0.38, prop: null }, { t: T + 0.5, arm1: null, armBlend: 0.35, armFront: false });
+          ev.push({ t: T + (off ? 0.32 : 0.38), on: !off, idx });
+        }
+        A.do = [...L, ...add].sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+        const F = A.F; if (!F || !F.facewear || !F.acc || !ev.length) continue;
+        ev.sort((a, b) => a.t - b.t);
+        const all = [...new Set(ev.flatMap((e) => e.idx))], on0 = !ev[0].on;
+        F.acc.push({ a: { type: "k41_glasses" }, def: { make: () => ({}), draw: (oo, J, aa, st) => {
+          const t = st && st.t; let on = on0; if (t != null) for (const e of ev) if (t >= e.t) on = e.on;
+          for (const i of all) if (F.facewear[i]) F.facewear[i].setAttribute("opacity", on ? 1 : 0);
+        } }, o: {}, g: el("g", {}, F.g) });
+      }
+    }
+
+    // ---------------------------------------------------------------- 4. OBJ bed_line — a lying figure fitted to a painted bed (any level)
+    // { type: "bed_line", id, head: [x, y], feet: [x, y] (the mattress top at the pillow end / the foot end, plate px — any slant: a bed seen
+    //   in perspective), fit? (0.94: the figure's length / that distance), pillow?: true | "#hex" | false (a pillow under the head), blanket?:
+    //   "#hex" | false (default "#7d8fa6"), cover? (0.62: how far up from the feet it reaches — 0.45 waist … 0.8 shoulders), drape? (units the
+    //   blanket hangs over the near side, 9), z? }. Riders: `{ who, ride: "<id>", seat: "lie" | "lie_side" | "lie_front" }` — the figure lies
+    //   along the line, scaled to fit it, head on the pillow; a written `pose` step still wins (sit up …). The blanket is drawn OVER the rider.
+    const BED_POSE = { lie: "lie_back", lie_back: "lie_back", lie_side: "lie_side", lie_front: "lie_front" };
+    const bedLen42 = {}, bedJ = (pose) => (bedLen42[pose] ||= (() => { const J = joints(POSE[pose]()); return { hc: J.head.c, len: Math.hypot(J.head.c[0], J.head.c[1]) + 9 }; })());
+    function bedGeo42(o) {
+      const h = o.head || [1000, 800], f = o.feet || [800, 800], v = [h[0] - f[0], h[1] - f[1]], D = Math.hypot(v[0], v[1]) || 1;
+      return { h, f, v, D, ang: Math.atan2(v[1], v[0]), u: [v[0] / D, v[1] / D], n: v[0] >= 0 ? [v[1] / D, -v[0] / D] : [-v[1] / D, v[0] / D] }; // n = "up" off the mattress
+    }
+    OBJ.bed_line = {
+      make(g, o) { const E = { G: el("g", {}, g) }; E.pillow = el("path", { stroke: INK, "stroke-linejoin": "round" }, E.G); E.bl = el("g", {}, null); E.blank = el("path", { stroke: INK, "stroke-linejoin": "round" }, E.bl); E.fold = el("path", { stroke: INK, "stroke-linejoin": "round" }, E.bl); return E; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; const G = bedGeo42(o), sc = (G.D * (o.fit ?? 0.94)) / bedJ("lie_back").len;
+        if (S && S.front && E.bl.parentNode !== S.front) try { S.front.appendChild(E.bl); } catch (e) { /* validator */ }
+        if (S && !E._ad && o.layer !== "back") { E._ad = true; const ob = S.objs.find((x) => x.E === E); if (ob) ob.sortable = true; hid42(o, "_z", (o.z ?? Math.max(G.f[1], G.h[1])) - 0.5); } // the pillow sorts just behind its rider (above the plate's occluders)
+        const P = (b, a, k) => [b[0] + G.u[0] * a * sc + G.n[0] * k * sc, b[1] + G.u[1] * a * sc + G.n[1] * k * sc], pt = (p) => `${fx1(p[0])},${fx1(p[1])}`;
+        if (o.pillow !== false) { // a soft lozenge under the head end
+          const c = typeof o.pillow === "string" ? o.pillow : "#dfe7ec", a = P(G.h, 7, -1.5), b = P(G.h, -30, -1.5), m1 = P(G.h, -11, 5), m2 = P(G.h, -11, -8);
+          E.pillow.setAttribute("d", `M${pt(a)} Q${pt(P(G.h, 8, 4))} ${pt(m1)} Q${pt(P(G.h, -32, 4))} ${pt(b)} Q${pt(P(G.h, -31, -7))} ${pt(m2)} Q${pt(P(G.h, 8, -7))} ${pt(a)} Z`); E.pillow.setAttribute("fill", c); E.pillow.setAttribute("stroke-width", fx3(1.1 * sc)); E.pillow.setAttribute("opacity", on ? 1 : 0);
+        } else E.pillow.setAttribute("d", "");
+        if (o.blanket === false) { E.blank.setAttribute("d", ""); E.fold.setAttribute("d", ""); return; }
+        const col = o.blanket || "#7d8fa6", Lu = G.D / sc, cov = (o.cover ?? 0.62) * Lu, dr = o.drape ?? 9, top = [], N = 10;
+        for (let i = 0; i <= N; i++) { const a = -4 + ((cov + 4) * i) / N, k = 4.5 + 3.5 * Math.sin((Math.PI * i) / N); top.push(P(G.f, a, k)); }
+        const low = [P(G.f, cov, -dr), P(G.f, -4, -dr)];
+        E.blank.setAttribute("d", `M${pt(P(G.f, -4, 0))} L${top.map(pt).join(" L")} L${low.map(pt).join(" L")} Z`);
+        E.blank.setAttribute("fill", col); E.blank.setAttribute("stroke-width", fx3(1.1 * sc));
+        E.fold.setAttribute("d", `M${pt(P(G.f, cov - 3.2, 8.2))} L${pt(P(G.f, cov, 8))} L${pt(P(G.f, cov, -dr))} L${pt(P(G.f, cov - 3.2, -dr))} Z`);
+        E.fold.setAttribute("fill", shadeHex(col, 1.25)); E.fold.setAttribute("stroke-width", fx3(0.8 * sc));
+        E.bl.setAttribute("opacity", on ? 1 : 0);
+      },
+      seat(o, sk, t, S) {
+        const pose = BED_POSE[sk] || "lie_back", G = bedGeo42(o), B = bedJ(pose), sc = (G.D * (o.fit ?? 0.94)) / B.len;
+        const f = (G.v[0] >= 0 ? 1 : -1) * (B.hc[0] >= 0 ? 1 : -1) || 1, drawn = Math.atan2(B.hc[1], f * B.hc[0]);
+        return { x: G.f[0], y: G.f[1], face: f, s: sc, z: o.z ?? Math.max(G.f[1], G.h[1]), rot: (G.ang - drawn) / D2R, pose };
+      },
+      seatCur(o, A, cur, t, S, p) { cur.rideS = p.s / ((A.spec && A.spec.height) || 1); if (!A.do || !A.do.some((s2) => s2.pose && s2.t <= t)) cur.pose = p.pose; },
+    };
+    // ---------------------------------------------------------------- 5. robot pieces carried across a cut (any level; SP01 sh_s6_033 → 034)
+    // A security robot cut apart in the shot before starts this one already in pieces: actor `was_cut: "waist" | "head" | "arm0" | "arm1" |
+    // [several]` (+ `cut_dir`: ±1, the side the pieces fell, default behind it = −face). The pieces lie where the in-shot cut leaves them
+    // (the same fall, long over: the upper half on the floor beside the kneeling legs, the helmet past the neck, the arm behind it), the
+    // lower half takes the fall's last pose (waist: the kneeling legs, head: crumpled) unless the actor writes its own `pose`. Copy the
+    // robot's x / y / face from the cut shot. Without `was_cut` nothing changes.
+    const LAST42 = (style) => { const K = DOWN[style]; if (!K || !K.length) return null; const p = K[K.length - 1][0]; return typeof p === "string" ? p : { ...p }; };
+    function snap42(S, B, T) {
+      const prev = CUR; CUR = S;
+      try {
+        const ta = aClock(B, T), st = actorState(B, ta, S.plate), J = actorJoints(B, st, ta, 1), hs = (st.rideS || st.sNow || 1) * (B.spec.height || 1), c = (p) => [p[0], p[1]];
+        return { w: { x: st.x, y: st.y, s: hs, f: st.face === -1 ? -1 : 1 }, J0: { view: J.view || "side", hip: c(J.hip), neck: c(J.neck), sh: c(J.sh), up: c(J.up), knee: J.knee.map(c), foot: J.foot.map(c), toe: J.toe.map(c), elbow: J.elbow.map(c), hand: J.hand.map(c), head: { c: c(J.head.c), ang: J.head.ang } } };
+      } finally { CUR = prev; }
+    }
+    function wasCut42(S) {
+      const RB = H.SP01B; if (!RB || !RB.isRobotSpec) return;
+      for (const A of S.list) {
+        if (A.was_cut == null || !RB.isRobotSpec(A.spec)) continue;
+        const x = ((A.F && A.F.acc) || []).find((q) => q.a && q.a.type === "security_robot"); if (!x) continue;
+        const kinds = [].concat(A.was_cut).map(String), T0 = -60, dir = A.cut_dir ?? -(A.face === -1 ? -1 : 1);
+        const sn = snap42(S, { ...A, pose: "robot_stand", do: [] }, 0); // the robot standing where it was cut
+        let death = null; const offs = [];
+        for (const k of kinds) {
+          if (k === "arm0" || k === "arm1") offs.push({ t: T0, hand: +k[3], dir, ...sn, land: sn.w.x });
+          else if (k === "waist" || k === "head") { death = { t: T0, kind: k, dir, ...sn }; if (k === "head") death.neckLand = sn.w.x + dir * 6 * sn.w.s; }
+        }
+        x.a = { ...x.a, ...(death ? { _death: death } : {}), ...(offs.length ? { _armsOff: [...(x.a._armsOff || []), ...offs] } : {}) };
+        if (death && A.pose == null) { const p = LAST42(death.kind === "waist" ? "robot_legs" : "crumple"); if (p) A.pose = p; }
+      }
+    }
+    HOOKS.onMount("kit42", { pre: (S) => { try { pair42(S); glasses42(S); wasCut42(S); } catch (e) { /* a broken opt-in field must not stop the shot */ } } });
+    H2Stage.TH42 = { TH, rampPt: thRampPt, rampV: thRampV };
+  }
+
+
+  // ================================================================ WRITING + SIGNS (2026-11-23, text pass — new types / keys only, no motion level)
+  // Rig side: src/rig/99c_writing.js (poses write_desk / write_sit_desk / write_low / write_wall / hold_sign / hold_sign_high).
+  // Guide: pipeline/h2/guide/writing-text.md.
+  //  · OBJ writing — hand writing laid on a surface (whiteboard, blackboard, wall, door, page on a desk, cardboard, dusty window …),
+  //    stroke by stroke in a SINGLE-STROKE hand font drawn by code (no font file: the same in Node, in preview and on any render PC),
+  //    wrapped + fitted to the surface, in its perspective (`quad` = 4 corners → a homography); tools pen / pencil / marker / chalk /
+  //    brush / spray / finger / scratch drawn at the tip; `writer` = the actor whose hand holds the tool (grip steps added at mount, the
+  //    prop in that hand hidden while it writes, side steps along a long board); `marks` underline / strike / scribble / circle / box /
+  //    tick / cross / arrow on a line or a word; `erase` (a duster wipe that leaves a ghost, chalk dust). `gripPt` = the tool's grip.
+  //  · OBJ sign — a card / cardboard sign held in both hands (chest / high / face / low), raised, turned round to the camera; drawn in
+  //    stage space, so its words never read backwards whichever way the holder faces.
+  //  · OBJ word `quad` — the one-line `word` laid in perspective (drawn by wall_paint's per-letter layout).
+  {
+    const WR_INK = "#141414";
+    const w1 = (v) => (Math.round(v * 10) / 10).toString(), w2 = (v) => (Math.round(v * 100) / 100).toString(), wP = (p) => `${w1(p[0])},${w1(p[1])}`;
+    const hidW = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
+
+    // ---------------------------------------------------------------- the single-stroke hand font
+    // glyph space: y down, 0 = cap top, 1 = baseline; x from 0 to the glyph width w. A stroke = one pen-down polyline.
+    const WA = (cx, cy, rx, ry, a0, a1, n) => { n = n || Math.max(4, Math.round(Math.abs(a1 - a0) / 14)); const P = []; for (let i = 0; i <= n; i++) { const a = (a0 + ((a1 - a0) * i) / n) * D2R; P.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]); } return P; };
+    const WS = (...it) => { const P = []; for (const x of it) { if (typeof x[0] === "number") P.push(x); else P.push(...x); } return P; };
+    const GL = {};
+    const gl = (chs, w, ...s) => { for (const c of chs) GL[c] = { w, s }; };
+    const DOT = (x, y) => WS([x - 0.012, y - 0.04], [x + 0.012, y]);
+    gl("A", 0.68, WS([0, 1], [0.34, 0], [0.68, 1]), WS([0.12, 0.64], [0.56, 0.64]));
+    gl("B", 0.58, WS([0, 1], [0, 0]), WS([0, 0], [0.32, 0], WA(0.32, 0.25, 0.22, 0.25, -90, 90), [0.06, 0.5], [0.36, 0.5], WA(0.36, 0.75, 0.24, 0.25, -90, 90), [0, 1]));
+    gl("C", 0.64, WS(WA(0.37, 0.5, 0.36, 0.5, -40, -320)));
+    gl("D", 0.62, WS([0, 0], [0, 1]), WS([0, 0], [0.24, 0], WA(0.24, 0.5, 0.38, 0.5, -90, 90), [0, 1]));
+    gl("E", 0.54, WS([0.54, 0], [0, 0], [0, 1], [0.54, 1]), WS([0, 0.5], [0.42, 0.5]));
+    gl("F", 0.52, WS([0.52, 0], [0, 0], [0, 1]), WS([0, 0.5], [0.4, 0.5]));
+    gl("G", 0.68, WS(WA(0.37, 0.5, 0.36, 0.5, -40, -345), [0.72, 0.54], [0.42, 0.54]));
+    gl("H", 0.6, WS([0, 0], [0, 1]), WS([0.6, 0], [0.6, 1]), WS([0, 0.5], [0.6, 0.5]));
+    gl("I", 0.3, WS([0.15, 0], [0.15, 1]), WS([0, 0], [0.3, 0]), WS([0, 1], [0.3, 1]));
+    gl("J", 0.5, WS([0.5, 0], [0.5, 0.7], WA(0.27, 0.7, 0.23, 0.3, 0, 180)));
+    gl("K", 0.58, WS([0, 0], [0, 1]), WS([0.56, 0], [0, 0.62]), WS([0.17, 0.48], [0.58, 1]));
+    gl("L", 0.48, WS([0, 0], [0, 1], [0.48, 1]));
+    gl("M", 0.78, WS([0, 1], [0, 0], [0.39, 0.64], [0.78, 0], [0.78, 1]));
+    gl("N", 0.62, WS([0, 1], [0, 0], [0.62, 1], [0.62, 0]));
+    gl("O", 0.72, WS(WA(0.36, 0.5, 0.36, 0.5, -90, -450)));
+    gl("P", 0.56, WS([0, 1], [0, 0], [0.3, 0], WA(0.3, 0.26, 0.26, 0.26, -90, 90), [0, 0.52]));
+    gl("Q", 0.72, WS(WA(0.36, 0.5, 0.36, 0.5, -90, -450)), WS([0.44, 0.68], [0.76, 1.06]));
+    gl("R", 0.58, WS([0, 1], [0, 0], [0.3, 0], WA(0.3, 0.26, 0.26, 0.26, -90, 90), [0, 0.52]), WS([0.22, 0.52], [0.58, 1]));
+    gl("S", 0.56, WS(WA(0.29, 0.26, 0.27, 0.26, -25, -270), WA(0.29, 0.76, 0.28, 0.24, -90, 155)));
+    gl("T", 0.6, WS([0, 0], [0.6, 0]), WS([0.3, 0], [0.3, 1]));
+    gl("U", 0.6, WS([0, 0], [0, 0.68], WA(0.3, 0.68, 0.3, 0.32, 180, 0), [0.6, 0]));
+    gl("V", 0.64, WS([0, 0], [0.32, 1], [0.64, 0]));
+    gl("W", 0.9, WS([0, 0], [0.22, 1], [0.45, 0.36], [0.68, 1], [0.9, 0]));
+    gl("X", 0.6, WS([0, 0], [0.6, 1]), WS([0.6, 0], [0, 1]));
+    gl("Y", 0.62, WS([0, 0], [0.31, 0.52], [0.62, 0]), WS([0.31, 0.52], [0.31, 1]));
+    gl("Z", 0.58, WS([0, 0], [0.58, 0], [0, 1], [0.58, 1]));
+    gl("0", 0.54, WS(WA(0.27, 0.5, 0.27, 0.5, -90, -450)));
+    gl("1", 0.42, WS([0.04, 0.2], [0.22, 0], [0.22, 1]), WS([0.02, 1], [0.42, 1]));
+    gl("2", 0.56, WS(WA(0.27, 0.28, 0.26, 0.28, -165, 30), [0, 1], [0.56, 1]));
+    gl("3", 0.54, WS(WA(0.26, 0.25, 0.25, 0.25, -155, 90), WA(0.26, 0.75, 0.28, 0.25, -90, 155)));
+    gl("4", 0.6, WS([0.46, 1], [0.46, 0], [0, 0.7], [0.6, 0.7]));
+    gl("5", 0.56, WS([0.52, 0], [0.09, 0], [0.05, 0.45], WA(0.27, 0.7, 0.29, 0.3, -125, 150)));
+    gl("6", 0.56, WS([0.5, 0.02], [0.3, 0.1], [0.12, 0.3], [0.02, 0.6], WA(0.28, 0.72, 0.27, 0.28, 190, 550)));
+    gl("7", 0.56, WS([0, 0], [0.56, 0], [0.2, 1]));
+    gl("8", 0.54, WS(WA(0.27, 0.25, 0.22, 0.25, 90, 450)), WS(WA(0.27, 0.74, 0.27, 0.26, -90, 270)));
+    gl("9", 0.56, WS(WA(0.28, 0.3, 0.27, 0.3, 0, 360), [0.55, 0.62], [0.46, 0.84], [0.3, 1]));
+    gl(".", 0.16, DOT(0.08, 1));
+    gl(",", 0.16, WS([0.1, 0.9], [0.05, 1.12]));
+    gl("!", 0.16, WS([0.08, 0], [0.08, 0.68]), DOT(0.08, 1));
+    gl("?", 0.5, WS(WA(0.25, 0.25, 0.24, 0.25, -165, 70), [0.27, 0.62], [0.27, 0.72]), DOT(0.27, 1));
+    gl("'’", 0.12, WS([0.06, 0], [0.05, 0.24]));
+    gl("\"“”", 0.24, WS([0.06, 0], [0.05, 0.24]), WS([0.18, 0], [0.17, 0.24]));
+    gl("-–", 0.4, WS([0.04, 0.55], [0.36, 0.55]));
+    gl("—", 0.7, WS([0.04, 0.55], [0.66, 0.55]));
+    gl(":", 0.16, DOT(0.08, 0.42), DOT(0.08, 1));
+    gl(";", 0.16, DOT(0.08, 0.42), WS([0.1, 0.9], [0.05, 1.12]));
+    gl("/", 0.44, WS([0.44, 0], [0, 1]));
+    gl("+", 0.5, WS([0.25, 0.3], [0.25, 0.8]), WS([0, 0.55], [0.5, 0.55]));
+    gl("=", 0.5, WS([0, 0.42], [0.5, 0.42]), WS([0, 0.68], [0.5, 0.68]));
+    gl("(", 0.26, WS(WA(0.36, 0.5, 0.32, 0.58, -120, -240)));
+    gl(")", 0.26, WS(WA(-0.1, 0.5, 0.32, 0.58, -60, 60)));
+    gl("#", 0.6, WS([0.2, 0], [0.12, 1]), WS([0.46, 0], [0.38, 1]), WS([0, 0.33], [0.6, 0.33]), WS([0, 0.67], [0.6, 0.67]));
+    gl("%", 0.6, WS([0.6, 0], [0, 1]), WS(WA(0.12, 0.15, 0.11, 0.15, -90, -450)), WS(WA(0.48, 0.85, 0.11, 0.15, -90, -450)));
+    gl("*", 0.4, WS([0.2, 0.08], [0.2, 0.5]), WS([0.02, 0.18], [0.38, 0.4]), WS([0.38, 0.18], [0.02, 0.4]));
+    gl("°", 0.24, WS(WA(0.12, 0.14, 0.1, 0.13, -90, -450)));
+    gl("$", 0.54, WS(WA(0.27, 0.3, 0.24, 0.2, -25, -270), WA(0.27, 0.7, 0.25, 0.2, -90, 155)), WS([0.27, -0.06], [0.27, 1.06]));
+    gl("&", 0.62, WS([0.62, 1], [0.14, 0.42], WA(0.24, 0.2, 0.14, 0.2, 140, -150), [0.36, 0.38], [0.04, 0.68], WA(0.24, 0.78, 0.2, 0.22, 180, 60), [0.6, 0.55]));
+    gl("→", 0.7, WS([0, 0.55], [0.7, 0.55]), WS([0.5, 0.38], [0.7, 0.55], [0.5, 0.72]));
+    gl("←", 0.7, WS([0.7, 0.55], [0, 0.55]), WS([0.2, 0.38], [0, 0.55], [0.2, 0.72]));
+    gl("↑", 0.4, WS([0.2, 1], [0.2, 0]), WS([0.03, 0.2], [0.2, 0], [0.37, 0.2]));
+    gl("↓", 0.4, WS([0.2, 0], [0.2, 1]), WS([0.03, 0.8], [0.2, 1], [0.37, 0.8]));
+    gl("×", 0.44, WS([0, 0.32], [0.44, 0.82]), WS([0.44, 0.32], [0, 0.82]));
+    gl("✓", 0.6, WS([0, 0.6], [0.2, 0.86], [0.6, 0.18]));
+    const ADV = 0.22, SPACE = 0.36, SC_X = 0.86, SC_Y = 0.74; // tracking, space, small caps (lower case) width / height
+    const lowerOf = (c) => c !== c.toUpperCase() && GL[c.toUpperCase()] != null;
+    const glyphOf = (c) => GL[c] || GL[c.toUpperCase()] || null;
+    const advOf = (c) => { if (c === " ") return SPACE; const g = glyphOf(c); if (!g) return SPACE * 0.8; return g.w * (lowerOf(c) ? SC_X : 1) + ADV; };
+    const wordW = (s) => [...s].reduce((a, c) => a + advOf(c), 0) - ADV;
+
+    // ---------------------------------------------------------------- surfaces, tools
+    // presets by `surface`: tool, ink, layout defaults
+    const SURF = {
+      whiteboard: { tool: "marker", ink: "#1b2a4a", align: "left", valign: "top" },
+      blackboard: { tool: "chalk", ink: "#f1efe6", align: "left", valign: "top" },
+      paper: { tool: "pen", ink: "#1f3d7a", align: "left", valign: "top", bg: "#f6f1e2", ruled: true, shadow: true },
+      notebook: { tool: "pen", ink: "#1f3d7a", align: "left", valign: "top", bg: "#f3eedf", ruled: true, margin: true, shadow: true },
+      card: { tool: "marker", ink: "#141414", align: "center", valign: "middle", bg: "#fbfaf4", shadow: true },
+      cardboard: { tool: "marker", ink: "#141414", align: "center", valign: "middle", bg: "#c9a46e", shadow: true },
+      wall: { tool: "brush", ink: "#c8322b", align: "center", valign: "middle" },
+      door: { tool: "chalk", ink: "#f4f1e8", align: "center", valign: "middle" },
+      window: { tool: "finger", ink: "#eef4f6", align: "center", valign: "middle" },
+      ground: { tool: "brush", ink: "#f1ede2", align: "center", valign: "middle" },
+    };
+    // tools: width (× letter height), slant (deg), default ink, length (figure units), grip (fraction of the length from the tip),
+    // writing speed (letters / s), tool tilt from the surface (deg)
+    const TOOL = {
+      pen: { w: 0.075, slant: 8, ink: "#1f3d7a", L: 7, grip: 0.36, cps: 7 },
+      pencil: { w: 0.07, slant: 8, ink: "#55575b", L: 8, grip: 0.38, cps: 7 },
+      marker: { w: 0.11, slant: 4, ink: "#141414", L: 7.6, grip: 0.62, cps: 6 },
+      chalk: { w: 0.115, slant: 4, ink: "#f1efe6", L: 4.2, grip: 0.72, cps: 6 },
+      brush: { w: 0.16, slant: 0, ink: "#c8322b", L: 12, grip: 0.7, cps: 3 },
+      spray: { w: 0.15, slant: 0, ink: "#c8322b", L: 12, grip: 0.72, cps: 4 },
+      finger: { w: 0.13, slant: 2, ink: "#eef4f6", L: 2, grip: 0.5, cps: 4 },
+      scratch: { w: 0.05, slant: 6, ink: "#f4efe2", L: 6, grip: 0.7, cps: 4 },
+    };
+    const toolOf = (o) => (TOOL[o.tool] ? o.tool : (SURF[o.surface] || {}).tool || "marker");
+    const optOf = (o, k, d) => (o[k] !== undefined ? o[k] : (SURF[o.surface] || {})[k] !== undefined ? SURF[o.surface][k] : d);
+
+    // ---------------------------------------------------------------- the surface: quad → homography
+    function quadOf(o) {
+      if (Array.isArray(o.quad) && o.quad.length === 4) return o.quad.map((p) => [+p[0], +p[1]]);
+      const w = o.w ?? 400, h = o.h ?? 260, cx = o.x ?? 960, cy = o.y ?? 540, r = (o.rot || 0) * D2R, fl = clamp(o.flat ?? 0, 0, 0.9);
+      const tw = 1 - 0.22 * fl, hh = h * (1 - 0.55 * fl); // flat: the sheet lies on a desk — the far edge shrinks, the height foreshortens
+      const L = [[-w * tw / 2, -hh / 2], [w * tw / 2, -hh / 2], [w / 2, hh / 2], [-w / 2, hh / 2]];
+      return L.map(([x, y]) => [cx + x * Math.cos(r) - y * Math.sin(r), cy + x * Math.sin(r) + y * Math.cos(r)]);
+    }
+    function homog(Q) { // unit square (0,0) (1,0) (1,1) (0,1) → Q[0] Q[1] Q[2] Q[3] (Heckbert)
+      const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = Q, dx3 = x0 - x1 + x2 - x3, dy3 = y0 - y1 + y2 - y3;
+      if (Math.abs(dx3) < 1e-9 && Math.abs(dy3) < 1e-9) return [x1 - x0, x3 - x0, x0, y1 - y0, y3 - y0, y0, 0, 0];
+      const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, det = dx1 * dy2 - dx2 * dy1 || 1e-9;
+      const g = (dx3 * dy2 - dx2 * dy3) / det, h = (dx1 * dy3 - dx3 * dy1) / det;
+      return [x1 - x0 + g * x1, x3 - x0 + h * x3, x0, y1 - y0 + g * y1, y3 - y0 + h * y3, y0, g, h];
+    }
+    const hmap = (M, s, t) => { const w = M[6] * s + M[7] * t + 1; return [(M[0] * s + M[1] * t + M[2]) / w, (M[3] * s + M[4] * t + M[5]) / w]; };
+    const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+    function surfOf(o) {
+      const Q = quadOf(o), W = (dist(Q[0], Q[1]) + dist(Q[3], Q[2])) / 2, Hh = (dist(Q[0], Q[3]) + dist(Q[1], Q[2])) / 2, M = homog(Q);
+      return { Q, W, Hh, M, map: (u, v) => hmap(M, u / W, v / Hh) };
+    }
+    const polyLen = (P) => { let L = 0; for (let i = 1; i < P.length; i++) L += dist(P[i - 1], P[i]); return L; };
+    const dOf = (P) => "M" + P.map(wP).join("L");
+    function alongP(P, cum, s) { // the point at length s along a polyline (cum = cumulative lengths)
+      if (s <= 0) return P[0]; const n = P.length - 1; if (s >= cum[n]) return P[n];
+      let i = 1; while (i < n && cum[i] < s) i++; const k = (s - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]);
+      return [lerp(P[i - 1][0], P[i][0], k), lerp(P[i - 1][1], P[i][1], k)];
+    }
+    const cumOf = (P) => { const c = [0]; for (let i = 1; i < P.length; i++) c.push(c[i - 1] + dist(P[i - 1], P[i])); return c; };
+
+    // ---------------------------------------------------------------- layout: wrap + fit + glyph strokes in surface space
+    function wrapLines(text, maxW) { // maxW in letter-height units
+      const out = [];
+      for (const para of String(text).split("\n")) {
+        const words = para.split(/ +/).filter((w, i, a) => w !== "" || a.length === 1);
+        let cur = "";
+        for (const w of words) {
+          const cand = cur ? cur + " " + w : w;
+          if (!cur || wordW(cand) <= maxW) cur = cand; else { out.push(cur); cur = w; }
+        }
+        out.push(cur);
+      }
+      return out;
+    }
+    function layout(o, SF, key) {
+      const tool = toolOf(o), T = TOOL[tool], W = SF.W, Hh = SF.Hh;
+      const pad = (o.pad ?? 0.08) * Math.min(W, Hh), lead = o.lead ?? 1.55, aW = W - 2 * pad, aH = Hh - 2 * pad;
+      const text = String(o.text ?? "");
+      let size = o.size, lines;
+      if (size) lines = wrapLines(text, aW / size);
+      else {
+        size = Math.max(4, o.maxSize ?? aH * 0.34);
+        for (let k = 0; k < 80; k++) { lines = wrapLines(text, aW / size); const wMax = Math.max(0, ...lines.map(wordW)); if (wMax * size <= aW + 0.5 && ((lines.length - 1) * lead + 1) * size <= aH + 0.5) break; size *= 0.95; }
+      }
+      const align = optOf(o, "align", "center"), valign = optOf(o, "valign", "middle");
+      const blockH = ((lines.length - 1) * lead + 1) * size;
+      const top = valign === "top" ? pad : valign === "bottom" ? Hh - pad - blockH : (Hh - blockH) / 2;
+      const r = rng(hash("wr" + key + text)), tanS = Math.tan((o.slant ?? T.slant) * D2R), jit = o.jitter ?? 1;
+      const strokes = [], words = [], lineBoxes = [];
+      lines.forEach((ln, li) => {
+        const lw = wordW(ln) * size, base = top + size + li * lead * size;
+        let u = align === "left" ? pad : align === "right" ? W - pad - lw : (W - lw) / 2;
+        const lb = { u0: u, u1: u + lw, v0: base - size, v1: base, li, words: [] };
+        let wcur = null;
+        [...ln].forEach((c, ci) => {
+          if (c === " ") { if (wcur) { lb.words.push(wcur); words.push(wcur); wcur = null; } u += SPACE * size; return; }
+          const g = glyphOf(c), lo = lowerOf(c), fx = lo ? SC_X : 1, fy = lo ? SC_Y : 1;
+          if (!wcur) wcur = { text: "", u0: u, u1: u, v0: base - size, v1: base, li, i0: strokes.length };
+          if (!g) { u += advOf(c) * size; wcur.u1 = u; wcur.text += c; return; }
+          const dy = (r() - 0.5) * 0.06 * jit, rot = (r() - 0.5) * 5 * jit * D2R, sc = 1 + (r() - 0.5) * 0.08 * jit, cr = Math.cos(rot), sr = Math.sin(rot), gw = g.w * fx;
+          g.s.forEach((sP, si) => {
+            const P = sP.map(([gx, gy]) => {
+              let px = (gx * fx - gw / 2) * sc, py = (gy - 1) * fy * sc;
+              px += -py * tanS;
+              const qx = px * cr - py * sr, qy = px * sr + py * cr;
+              return [u + (gw / 2 + qx + (r() - 0.5) * 0.014 * jit) * size, base + (qy + dy + (r() - 0.5) * 0.014 * jit) * size];
+            });
+            strokes.push({ P, ci, li, first: si === 0, wordStart: si === 0 && wcur.text === "" });
+          });
+          u += advOf(c) * size; wcur.u1 = u - ADV * size; wcur.text += c;
+        });
+        if (wcur) { lb.words.push(wcur); words.push(wcur); }
+        lineBoxes.push(lb);
+      });
+      return { strokes, words, lines: lineBoxes, size, pad, tool, T, nChars: [...text.replace(/\s/g, "")].length };
+    }
+
+    // ---------------------------------------------------------------- marks in surface space (on a line / a word / the whole text)
+    function markBox(Lay, m) {
+      let B = null;
+      const add = (b) => { B = B ? { u0: Math.min(B.u0, b.u0), u1: Math.max(B.u1, b.u1), v0: Math.min(B.v0, b.v0), v1: Math.max(B.v1, b.v1) } : { ...b }; };
+      if (m.word != null) { const want = String(m.word).toUpperCase(), hits = Lay.words.filter((w) => w.text.toUpperCase().replace(/[^\w]/g, "") === want.replace(/[^\w]/g, "")); const w = hits[m.n ?? 0] || Lay.words.find((x) => x.text.toUpperCase().includes(want)); if (w) add(w); }
+      else if (m.line != null) { const lb = Lay.lines[m.line]; if (lb) add(lb); }
+      else if (Array.isArray(m.box)) add({ u0: m.box[0], v0: m.box[1], u1: m.box[2], v1: m.box[3] });
+      else for (const lb of Lay.lines) add(lb);
+      return B;
+    }
+    function markStrokes(Lay, m, r) {
+      const B = markBox(Lay, m); if (!B && m.kind !== "arrow") return [];
+      const s = Lay.size, k = m.kind || "underline";
+      const wav = (a, b, n, amp) => { const P = []; for (let i = 0; i <= n; i++) { const u = i / n; P.push([lerp(a[0], b[0], u), lerp(a[1], b[1], u) + Math.sin(u * 9 + r() * 6) * amp * s]); } return P; };
+      if (k === "underline") return [wav([B.u0 - 0.08 * s, B.v1 + 0.2 * s], [B.u1 + 0.1 * s, B.v1 + 0.16 * s], 10, 0.025)].concat(m.double ? [wav([B.u0, B.v1 + 0.36 * s], [B.u1 + 0.06 * s, B.v1 + 0.33 * s], 10, 0.02)] : []);
+      if (k === "strike") return [wav([B.u0 - 0.1 * s, B.v1 - 0.42 * s], [B.u1 + 0.1 * s, B.v1 - 0.5 * s], 8, 0.02)];
+      if (k === "scribble") { const P = [], n = Math.max(4, Math.round((B.u1 - B.u0) / (0.22 * s))); for (let i = 0; i <= n; i++) P.push([lerp(B.u0 - 0.05 * s, B.u1 + 0.05 * s, i / n), i % 2 ? B.v0 + 0.1 * s : B.v1 - 0.05 * s]); return [P]; }
+      if (k === "cross") return [[[B.u0 - 0.1 * s, B.v0 - 0.1 * s], [B.u1 + 0.1 * s, B.v1 + 0.1 * s]], [[B.u1 + 0.1 * s, B.v0 - 0.1 * s], [B.u0 - 0.1 * s, B.v1 + 0.1 * s]]];
+      if (k === "circle") { const cx = (B.u0 + B.u1) / 2, cy = (B.v0 + B.v1) / 2, rx = (B.u1 - B.u0) / 2 + 0.35 * s, ry = (B.v1 - B.v0) / 2 + 0.35 * s, P = []; for (let i = 0; i <= 30; i++) { const a = (-150 + i * (392 / 30)) * D2R, wob = 1 + (r() - 0.5) * 0.05; P.push([cx + Math.cos(a) * rx * wob, cy + Math.sin(a) * ry * wob]); } return [P]; }
+      if (k === "box") { const a = 0.22 * s; return [[[B.u0 - a, B.v0 - a], [B.u1 + a, B.v0 - a * 0.8], [B.u1 + a * 0.9, B.v1 + a], [B.u0 - a * 0.9, B.v1 + a * 0.9], [B.u0 - a, B.v0 - a * 0.6]]]; }
+      if (k === "tick") { const x = B.u1 + 0.35 * s, y = B.v1; return [[[x, y - 0.4 * s], [x + 0.22 * s, y - 0.1 * s], [x + 0.7 * s, y - 0.95 * s]]]; }
+      if (k === "arrow") {
+        const fr = m.from || (B ? null : [0.1, 0.5]), to = m.to;
+        const a = fr ? [fr[0] * Lay.W, fr[1] * Lay.H] : [B.u0 - 1.6 * s, (B.v0 + B.v1) / 2], b = to ? [to[0] * Lay.W, to[1] * Lay.H] : B ? [B.u0 - 0.25 * s, (B.v0 + B.v1) / 2] : [0.9 * Lay.W, 0.5 * Lay.H];
+        const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), hl = 0.38 * s;
+        const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.12 * s];
+        return [[a, mid, b], [[b[0] - hl * Math.cos(ang - 0.5), b[1] - hl * Math.sin(ang - 0.5)], b, [b[0] - hl * Math.cos(ang + 0.5), b[1] - hl * Math.sin(ang + 0.5)]]];
+      }
+      return [];
+    }
+
+    // ---------------------------------------------------------------- the timeline: strokes, pen-up hops, windows (pure function of t)
+    function buildTimeline(o, SF, Lay) {
+      const s = Lay.size, T = Lay.T, ST = [], items = [], windows = [];
+      const mapP = (P) => P.map(([u, v]) => SF.map(u, v));
+      const kAt = (p) => (dist(SF.map(p[0], p[1]), SF.map(p[0] + 1, p[1])) + dist(SF.map(p[0], p[1]), SF.map(p[0], p[1] + 1))) / 2; // px per surface px there
+      const push = (P, kind, extra) => { const SP = mapP(P), cum = cumOf(SP); const st = { P: SP, cum, len: cum[cum.length - 1], k: kAt(P[Math.floor(P.length / 2)]), kind, local: P, ...extra }; ST.push(st); return st; };
+      // the text
+      const W0 = o.write === false || o.done ? null : Array.isArray(o.write) ? o.write : null;
+      const w0 = W0 ? W0[0] : typeof o.write === "number" ? o.write : o.at ?? 0;
+      const cps = o.cps ?? T.cps, D = W0 ? Math.max(0.05, W0[1] - W0[0]) : o.dur ?? Math.max(0.6, Lay.nChars / cps);
+      const txt = Lay.strokes.map((g) => push(g.P, "text", { g }));
+      const sched = (list, a, b, gapOf) => { // spread pen-down strokes + pen-up hops over [a, b] by length
+        const cost = [], hop = [];
+        list.forEach((st, i) => { cost.push(st.local ? polyLen(st.local) / s + 0.18 : 1); hop.push(i ? gapOf(list[i - 1], st) : 0); });
+        const C = cost.reduce((x, y) => x + y, 0) + hop.reduce((x, y) => x + y, 0) || 1, k = (b - a) / C; let t = a;
+        list.forEach((st, i) => { if (i) { const h = hop[i] * k; items.push({ kind: "hop", from: list[i - 1].P[list[i - 1].P.length - 1], to: st.P[0], t0: t, t1: t + h }); t += h; } st.t0 = t; st.t1 = t + cost[i] * k; items.push({ kind: "draw", st, t0: st.t0, t1: st.t1 }); t = st.t1; });
+      };
+      if (o.write === false || o.done) txt.forEach((st) => { st.t0 = st.t1 = -1e9; });
+      else if (txt.length) {
+        sched(txt, w0, w0 + D, (p, q) => dist(p.local[p.local.length - 1], q.local[0]) / s * 0.1 + 0.06 + (q.g.li !== p.g.li ? 0.5 : q.g.wordStart ? 0.22 : 0));
+        windows.push([w0, w0 + D, "write"]);
+      }
+      // marks: each in its own window, in the same tool and ink unless it says otherwise
+      const rm = rng(hash("wrm" + (o.text || "")));
+      (o.marks || []).forEach((m, mi) => {
+        const L = markStrokes({ ...Lay, W: SF.W, H: SF.Hh }, m, rm); if (!L.length) return;
+        const list = L.map((P) => push(P, "mark", { m, mi })), a = m.at ?? w0 + D + 0.4 + mi * 0.8, b = a + (m.dur ?? 0.3 + 0.25 * L.length);
+        if (m.at === "done" || m.done) { list.forEach((st) => { st.t0 = st.t1 = -1e9; }); return; }
+        sched(list, a, b, (p, q) => dist(p.local[p.local.length - 1], q.local[0]) / s * 0.1 + 0.08);
+        windows.push([a, b, "mark"]);
+      });
+      // erase: a zig-zag wipe over the written area
+      let E = null;
+      if (o.erase) {
+        const er = o.erase === true ? {} : o.erase, ea = er.at ?? w0 + D + 1, ed = er.dur ?? 1.2;
+        const all = []; for (const st of ST) all.push(...st.local);
+        const u0 = Math.min(...all.map((p) => p[0])) - 0.3 * s, u1 = Math.max(...all.map((p) => p[0])) + 0.3 * s, v0 = Math.min(...all.map((p) => p[1])) - 0.12 * s, v1 = Math.max(...all.map((p) => p[1])) + 0.12 * s;
+        // up-and-down wipes stepping along the words (the hand keeps within reach while the writer steps along, like writing)
+        const rowH = er.row ?? 1.0 * s, cols = Math.max(1, Math.ceil((u1 - u0) / rowH)), Z = [], ltr = (er.dir || "right") !== "left";
+        for (let i = 0; i < cols; i++) { const u = ltr ? u0 + rowH * (i + 0.5) : u1 - rowH * (i + 0.5), up = i % 2; Z.push([u - 0.15 * rowH, up ? v1 : v0], [u + 0.15 * rowH, up ? v0 : v1]); }
+        const P = Z.map(([u, v]) => SF.map(u, v)), cum = cumOf(P);
+        E = { P, cum, len: cum[cum.length - 1], t0: ea, t1: ea + ed, rowPx: rowH * kAt([(u0 + u1) / 2, (v0 + v1) / 2]) * 1.15, ghost: er.ghost ?? (Lay.tool === "chalk" ? 0.1 : 0.04), tool: er.tool || "duster" };
+        windows.push([ea, ea + ed, "erase"]);
+        items.push({ kind: "erase", t0: ea, t1: ea + ed });
+      }
+      items.sort((a, b) => a.t0 - b.t0);
+      return { ST, items, windows: windows.sort((a, b) => a[0] - b[0]), E, w0, D };
+    }
+    // the tool tip at t: { p (stage px), lift 0..1, mode "write" | "erase" | null (outside every window) }
+    function tipAt(L, t) {
+      const it = L.TL.items; if (!it.length) return { p: [L.SF.Q[0][0], L.SF.Q[0][1]], lift: 1, mode: null };
+      const endOf = (x) => (x.kind === "draw" ? x.st.P[x.st.P.length - 1] : x.kind === "hop" ? x.to : alongP(L.TL.E.P, L.TL.E.cum, L.TL.E.len));
+      const startOf = (x) => (x.kind === "draw" ? x.st.P[0] : x.kind === "hop" ? x.from : L.TL.E.P[0]);
+      if (t < it[0].t0) return { p: startOf(it[0]), lift: 1, mode: it[0].kind === "erase" ? "erase" : "write" };
+      for (let i = 0; i < it.length; i++) {
+        const x = it[i];
+        if (t >= x.t0 && t <= x.t1) {
+          const u = clamp((t - x.t0) / Math.max(1e-6, x.t1 - x.t0), 0, 1);
+          if (x.kind === "draw") return { p: alongP(x.st.P, x.st.cum, x.st.len * u), lift: 0, mode: "write" };
+          if (x.kind === "hop") { const e = smooth(u); return { p: [lerp(x.from[0], x.to[0], e), lerp(x.from[1], x.to[1], e)], lift: Math.min(1, 0.35 + dist(x.from, x.to) / (L.Lay.size * 4)) * Math.sin(Math.PI * u), mode: "write" }; }
+          return { p: alongP(L.TL.E.P, L.TL.E.cum, L.TL.E.len * u), lift: 0, mode: "erase" };
+        }
+        const nx = it[i + 1];
+        if (nx && t > x.t1 && t < nx.t0) { const a = endOf(x), b = startOf(nx), u = smooth((t - x.t1) / (nx.t0 - x.t1)), gap = nx.t0 - x.t1; return { p: [lerp(a[0], b[0], u), lerp(a[1], b[1], u)], lift: gap > 0.3 ? 1 : Math.sin(Math.PI * u), mode: nx.kind === "erase" ? "erase" : "write" }; }
+      }
+      const last = it[it.length - 1];
+      return { p: endOf(last), lift: smooth(clamp((t - last.t1) / 0.18, 0, 1)), mode: last.kind === "erase" ? "erase" : "write" };
+    }
+    // the tool's direction (unit vector from the tip toward the hand) and its grip point
+    function toolDir(L) { const a = (L.o.toolAngle ?? ((L.o.flat ?? 0) > 0.3 ? 68 : 50)) * D2R; return [L.side * Math.cos(a), -Math.sin(a)]; }
+    function gripAt(L, t) {
+      const q = tipAt(L, t), d = toolDir(L), hs = L.hs || 1;
+      const T = q.mode === "erase" ? { L: 0, grip: 0 } : L.Lay.T, lift = q.lift * 2.4 * hs;
+      if (q.mode === "erase") return { ...q, tipD: q.p, grip: [q.p[0] + d[0] * 1.6 * hs, q.p[1] - 1.2 * hs] };
+      const tipD = [q.p[0] + d[0] * lift, q.p[1] + d[1] * lift];
+      return { ...q, tipD, grip: [tipD[0] + d[0] * T.L * T.grip * hs, tipD[1] + d[1] * T.L * T.grip * hs] };
+    }
+
+    // ---------------------------------------------------------------- drawing the tools (tip at 0, along +x, figure units)
+    function drawTool(g, tool, ink) {
+      const P = (d, fill, w, extra) => el("path", { d, fill: fill ?? "none", stroke: WR_INK, "stroke-width": w ?? 0.35, "stroke-linejoin": "round", "stroke-linecap": "round", ...(extra || {}) }, g);
+      if (tool === "marker") { P("M0,0 L1.3,-0.45 L1.3,0.45 Z", ink, 0.25); P("M1.3,-0.7 L7.6,-0.7 L7.6,0.7 L1.3,0.7 Z", "#22252a"); P("M5.6,-0.78 L7.7,-0.78 L7.7,0.78 L5.6,0.78 Z", ink); }
+      else if (tool === "chalk") P("M0,-0.45 L4.2,-0.5 L4.2,0.5 L0,0.45 Z", ink);
+      else if (tool === "pen") { P("M0,0 L1.1,-0.3 L1.1,0.3 Z", "#3a3c42", 0.2); P("M1.1,-0.36 L7,-0.36 L7,0.36 L1.1,0.36 Z", "#2a2d33", 0.25); P("M4.6,-0.4 L4.6,-0.75 L6.6,-0.75", null, 0.2); }
+      else if (tool === "pencil") { P("M0,0 L1.5,-0.45 L1.5,0.45 Z", "#e9d2a6", 0.2); P("M0,0 L0.5,-0.15 L0.5,0.15 Z", "#3c3c3a", 0.1); P("M1.5,-0.45 L7,-0.45 L7,0.45 L1.5,0.45 Z", "#e7b33a", 0.25); P("M7,-0.45 L8,-0.45 L8,0.45 L7,0.45 Z", "#e48a9a", 0.25); }
+      else if (tool === "brush") { P("M0,0 C0.6,-0.5 1.6,-0.7 2.2,-0.6 L2.2,0.6 C1.6,0.7 0.6,0.5 0,0 Z", ink, 0.25); P("M2.2,-0.6 L3.4,-0.55 L3.4,0.55 L2.2,0.6 Z", "#9aa0a6", 0.25); P("M3.4,-0.45 L12,-0.35 L12,0.35 L3.4,0.45 Z", "#8a5a32", 0.3); }
+      else if (tool === "spray") { el("path", { d: "M0,0 L5,-1.2 L5,1.2 Z", fill: ink, opacity: 0.18 }, g); P("M5,-0.5 L5.8,-0.5 L5.8,0.5 L5,0.5 Z", "#f4f4f0", 0.2); P("M5.8,-1.6 L12,-1.6 L12,1.6 L5.8,1.6 Z", ink, 0.3); P("M5.8,-1.6 C6.2,-1.9 6.2,1.9 5.8,1.6", null, 0.25); }
+      else if (tool === "scratch") { P("M0,0 L3,-0.35 L3,0.35 Z", "#c9ced3", 0.2); P("M3,-0.5 L6,-0.5 L6,0.5 L3,0.5 Z", "#4a3a2a", 0.25); }
+      else if (tool === "duster") { P("M-3.6,-1.6 L3.6,-1.6 L3.6,0.2 L-3.6,0.2 Z", "#8a5a32", 0.3); P("M-3.6,0.2 L3.6,0.2 L3.6,1.3 L-3.6,1.3 Z", "#5a5d62", 0.3); }
+      else if (tool === "cloth") P("M-3,-1.4 C-1,-2 1.4,-1.8 3.2,-1 C3.6,0 3,1.2 1,1.5 C-1,1.8 -3,1.2 -3.4,0 Z", "#d8d4c6", 0.3);
+    }
+
+    // ---------------------------------------------------------------- OBJ writing
+    function makeWriting(g, o, id) {
+      const sid = String(id || "w").replace(/[^\w-]/g, ""), SF = surfOf(o), Lay = layout(o, SF, sid), TL = buildTimeline(o, SF, Lay);
+      const tool = Lay.tool, ink = o.ink || optOf(o, "ink", null) || Lay.T.ink, s = Lay.size;
+      const L = { o, SF, Lay, TL, side: o.side ?? 1, hs: o.s ?? null, ink, tool };
+      hidW(o, "_wr", L);
+      const E = { G: el("g", {}, g), L };
+      const defs = el("defs", {}, E.G);
+      // the surface itself (a sheet on a desk, a card): only when it has a colour
+      const bg = optOf(o, "bg", null);
+      if (bg) {
+        const Q = SF.Q, poly = Q.map(wP).join(" ");
+        if (optOf(o, "shadow", false)) el("polygon", { points: Q.map((p) => wP([p[0] + 0.012 * SF.W, p[1] + 0.02 * SF.Hh])).join(" "), fill: "#000", opacity: 0.22 }, E.G);
+        el("polygon", { points: poly, fill: bg, stroke: WR_INK, "stroke-width": w2(Math.max(1.2, 0.006 * SF.W)), "stroke-linejoin": "round" }, E.G);
+        if (optOf(o, "ruled", false)) { let d = ""; const lead = (o.lead ?? 1.55) * s; const v1 = Lay.lines[0] ? Lay.lines[0].v1 : Lay.pad + s; for (let v = v1 - lead * Math.floor((v1 - Lay.pad * 0.6) / lead); v < SF.Hh - 0.3 * s; v += lead) d += `M${wP(SF.map(Lay.pad * 0.5, v + 0.12 * s))}L${wP(SF.map(SF.W - Lay.pad * 0.5, v + 0.12 * s))}`; if (d) el("path", { d, fill: "none", stroke: "#b9c9dc", "stroke-width": w2(Math.max(0.8, s * 0.035)) }, E.G); }
+        if (optOf(o, "margin", false)) el("path", { d: `M${wP(SF.map(Lay.pad * 0.7, 0))}L${wP(SF.map(Lay.pad * 0.7, SF.Hh))}`, fill: "none", stroke: "#e39a9a", "stroke-width": w2(Math.max(0.8, s * 0.035)) }, E.G);
+      }
+      // the ink: one path per stroke, revealed by its dash; chalk = grainy, spray = soft, scratch = a light line + dark lip
+      const IG = el("g", { "data-layout-allow-overlap": "" }, E.G); E.IG = IG;
+      if (tool === "chalk") { const fid = sid + "wch", F = el("filter", { id: fid, x: "-10%", y: "-30%", width: "120%", height: "160%" }, defs); el("feTurbulence", { type: "fractalNoise", baseFrequency: w2(clamp(30 / Math.max(6, s), 0.3, 1.8)), numOctaves: 2, seed: 5, result: "n" }, F); el("feColorMatrix", { in: "n", type: "matrix", values: "0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.7 1.75", result: "a" }, F); el("feComposite", { in: "SourceGraphic", in2: "a", operator: "in" }, F); IG.setAttribute("filter", `url(#${fid})`); }
+      if (tool === "spray") { const fid = sid + "wsp", F = el("filter", { id: fid, x: "-20%", y: "-40%", width: "140%", height: "180%" }, defs); el("feGaussianBlur", { stdDeviation: w2(Math.max(0.6, s * 0.025)) }, F); IG.setAttribute("filter", `url(#${fid})`); }
+      const alpha = o.alpha ?? (tool === "finger" ? 0.6 : tool === "pencil" ? 0.85 : 0.94);
+      E.paths = TL.ST.map((st) => {
+        const mInk = (st.m && st.m.ink) || ink, wpx = Math.max(0.8, (o.width ?? Lay.T.w) * s * st.k * (st.m && st.m.width ? st.m.width : 1)), d = dOf(st.P), dash = `${w1(st.len + 2)} ${w1(st.len + 2)}`;
+        const extra = [];
+        if (tool === "spray") extra.push(el("path", { d, fill: "none", stroke: mInk, "stroke-width": w2(wpx * 2.4), "stroke-linecap": "round", "stroke-linejoin": "round", opacity: 0.22, "stroke-dasharray": dash, "stroke-dashoffset": w1(st.len + 2) }, IG));
+        if (tool === "scratch") extra.push(el("path", { d, fill: "none", stroke: "#2a2622", "stroke-width": w2(wpx * 0.8), "stroke-linecap": "round", transform: `translate(${w2(wpx * 0.5)},${w2(wpx * 0.6)})`, opacity: 0.45, "stroke-dasharray": dash, "stroke-dashoffset": w1(st.len + 2) }, IG));
+        const p = el("path", { d, fill: "none", stroke: mInk, "stroke-width": w2(wpx), "stroke-linecap": "round", "stroke-linejoin": "round", opacity: alpha, "stroke-dasharray": dash, "stroke-dashoffset": w1(st.len + 2) }, IG);
+        return { p, extra, st };
+      });
+      // paint drips under some long down-strokes (brush / spray)
+      E.drips = [];
+      if ((tool === "brush" || tool === "spray") && o.drips !== false) {
+        const r = rng(hash("wrd" + sid));
+        TL.ST.forEach((st) => { const a = st.P[0], b = st.P[st.P.length - 1], low = a[1] > b[1] ? a : b; if (Math.abs(b[1] - a[1]) > 0.5 * s * st.k && r() < 0.45) { const len = (0.15 + r() * 0.35) * s * st.k, w = Math.max(0.8, Lay.T.w * s * st.k * 0.45); E.drips.push({ st, x: low[0] + (r() - 0.5) * w, y: low[1], len, e: el("path", { d: "M0,0", fill: "none", stroke: ink, "stroke-width": w2(w), "stroke-linecap": "round", opacity: alpha * 0.9 }, IG) }); } });
+      }
+      // erase: a mask over the ink (white = kept; the wipe path in grey = the ghost left behind)
+      if (TL.E) {
+        const mid = sid + "wer", Mk = el("mask", { id: mid, maskUnits: "userSpaceOnUse", x: -4000, y: -4000, width: 12000, height: 12000 }, defs);
+        el("rect", { x: -4000, y: -4000, width: 12000, height: 12000, fill: "#ffffff" }, Mk);
+        const gv = Math.round(clamp(TL.E.ghost, 0, 1) * 255), gc = `rgb(${gv},${gv},${gv})`;
+        E.wipe = el("path", { d: dOf(TL.E.P), fill: "none", stroke: gc, "stroke-width": w1(TL.E.rowPx), "stroke-linecap": "round", "stroke-linejoin": "round", "stroke-dasharray": `${w1(TL.E.len + 2)} ${w1(TL.E.len + 2)}`, "stroke-dashoffset": w1(TL.E.len + 2) }, Mk);
+        IG.setAttribute("mask", `url(#${mid})`);
+      }
+      // chalk dust (writing + erasing)
+      E.dust = [];
+      if (tool === "chalk" || (TL.E && tool !== "pen" && tool !== "pencil")) {
+        const r = rng(hash("wrdust" + sid)), n = tool === "chalk" ? Math.min(26, 6 + Math.round(TL.ST.length * 0.6)) : 0, ne = TL.E ? 26 : 0;
+        const wins = TL.items.filter((x) => x.kind === "draw");
+        for (let i = 0; i < n && wins.length; i++) { const x = wins[Math.floor(r() * wins.length)]; E.dust.push({ ts: lerp(x.t0, x.t1, r()), vx: (r() - 0.5) * 30, r: 0.5 + r(), life: 0.7 + r() * 0.5, e: el("circle", { r: 1, fill: ink, opacity: 0 }, E.G) }); }
+        for (let i = 0; i < ne; i++) E.dust.push({ ts: lerp(TL.E.t0, TL.E.t1, r()), vx: (r() - 0.5) * 70, r: 0.7 + r() * 1.4, life: 0.9 + r() * 0.6, erase: true, e: el("circle", { r: 1, fill: tool === "chalk" ? ink : "#e8e6df", opacity: 0 }, E.G) });
+      }
+      // the tool (only when a hand holds it: `writer`, or `pen: true` for an insert)
+      E.TG = el("g", { opacity: 0 }, E.G); drawTool(E.TG, tool, ink);
+      if (TL.E) { E.EG = el("g", { opacity: 0 }, E.G); drawTool(E.EG, TL.E.tool === "cloth" || TL.E.tool === "hand" || TL.E.tool === "sleeve" ? "cloth" : "duster", ink); }
+      return E;
+    }
+    function drawWriting(E, o, t, on, S) {
+      E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+      const L = E.L, TL = L.TL;
+      if (!L.hs) L.hs = o.s ?? (L.Lay.size * (TL.ST[0] ? TL.ST[0].k : 1)) / 1.5; // no writer (an insert, `pen: true`): the tool ≈ 4–5 letters long
+      for (const P of E.paths) { const st = P.st, u = st.t1 <= st.t0 ? (t >= st.t0 ? 1 : 0) : clamp((t - st.t0) / (st.t1 - st.t0), 0, 1), off = w1((st.len + 2) - (st.len + 2) * u); P.p.setAttribute("stroke-dashoffset", off); for (const x of P.extra) x.setAttribute("stroke-dashoffset", off); }
+      for (const D of E.drips) { const u = clamp((t - D.st.t1) / 0.9, 0, 1); D.e.setAttribute("d", u > 0 ? `M${w1(D.x)},${w1(D.y)}L${w1(D.x)},${w1(D.y + D.len * Math.sqrt(u))}` : "M0,0"); }
+      if (E.wipe) { const u = clamp((t - TL.E.t0) / (TL.E.t1 - TL.E.t0), 0, 1); E.wipe.setAttribute("stroke-dashoffset", w1((TL.E.len + 2) * (1 - u))); }
+      for (const p of E.dust) {
+        const tau = t - p.ts; if (tau < 0 || tau > p.life) { p.e.setAttribute("opacity", 0); continue; }
+        const q = gripAt(L, p.ts), k = L.Lay.size * 0.05, x = q.p[0] + p.vx * tau * k * 0.1, y = q.p[1] + 0.5 * 260 * tau * tau * k * 0.12 + (p.erase ? L.Lay.size * 0.2 : 0);
+        p.e.setAttribute("cx", w1(x)); p.e.setAttribute("cy", w1(y)); p.e.setAttribute("r", w2(Math.max(0.5, p.r * k))); p.e.setAttribute("opacity", w2((p.erase ? 0.55 : 0.75) * (1 - tau / p.life)));
+      }
+      const show = (o.writer || o.pen) && o.pen !== false, W = TL.windows;
+      const act = show && W.length && t >= W[0][0] - 0.35 && t <= W[W.length - 1][1] + 0.3;
+      if (!act) { E.TG.setAttribute("opacity", 0); if (E.EG) E.EG.setAttribute("opacity", 0); return; }
+      const q = gripAt(L, t), d = toolDir(L), hs = L.hs || 1;
+      if (q.mode === "erase" && E.EG) {
+        E.TG.setAttribute("opacity", 0); const a = Math.atan2(L.SF.Q[1][1] - L.SF.Q[0][1], L.SF.Q[1][0] - L.SF.Q[0][0]) / D2R;
+        E.EG.setAttribute("transform", `translate(${wP(q.p)}) rotate(${w1(a)}) scale(${w2(hs)})`); E.EG.setAttribute("opacity", 1);
+      } else {
+        if (E.EG) E.EG.setAttribute("opacity", 0);
+        if (L.tool === "finger") { E.TG.setAttribute("opacity", 0); return; }
+        E.TG.setAttribute("transform", `translate(${wP(q.tipD)}) rotate(${w1(Math.atan2(d[1], d[0]) / D2R)}) scale(${w2(hs)})`); E.TG.setAttribute("opacity", 1);
+      }
+    }
+    OBJ.writing = {
+      make: (g, o, id) => makeWriting(g, o, id),
+      draw: (E, o, t, on, S) => drawWriting(E, o, t, on, S),
+      gripPt: (o, t) => (o._wr ? gripAt(o._wr, t).grip : [o.x ?? 0, o.y ?? 0]),
+      point: (E, o, name, t) => (o._wr ? (name === "tip" ? gripAt(o._wr, t).p : gripAt(o._wr, t).grip) : [o.x ?? 0, o.y ?? 0]),
+    };
+
+    // ---------------------------------------------------------------- OBJ sign: a card held in both hands
+    const HOLD = { // the card's centre and hand places in the holder's frame (units; x forward, y up = negative), by the card size
+      chest: (w, h) => ({ c: [15, -60 - h / 2 + 1.5], hands: [[15 - w * 0.3, -60], [15 + w * 0.3, -60]] }),
+      high: (w, h) => ({ c: [5, -98 - h / 2 + 1.5], hands: [[5 - w * 0.24, -98], [5 + w * 0.24, -98]] }),
+      face: (w, h) => ({ c: [13, -74 - h / 2 + 1.5], hands: [[13 - w * 0.3, -74], [13 + w * 0.3, -74]] }),
+      low: (w, h) => ({ c: [13, -46 + h / 2 - 1.5], hands: [[13 - w * 0.3, -46], [13 + w * 0.3, -46]], top: true }),
+    };
+    const holdAt = (o, t) => { let k = o.hold || "chest"; for (const [tt, v] of o.raise || []) if (t >= tt) k = v; return HOLD[k] ? k : "chest"; };
+    function makeSign(g, o, id) {
+      const sid = String(id || "s").replace(/[^\w-]/g, ""), w = o.w ?? 30, h = o.h ?? 20, c = o.color || "#c9a46e";
+      const E = { G: el("g", { opacity: 0 }, g), w, h };
+      E.FR = el("g", {}, E.G); E.BK = el("g", {}, E.G);
+      const card = (G, fill) => { el("path", { d: `M${-w / 2},${-h / 2} L${w / 2},${-h / 2 + 0.4} L${w / 2 - 0.3},${h / 2} L${-w / 2 + 0.2},${h / 2 - 0.3} Z`, fill, stroke: WR_INK, "stroke-width": 0.9, "stroke-linejoin": "round" }, G); };
+      card(E.FR, c);
+      // the words: the hand font, fitted to the card (marker by default), always the front face
+      const SF = surfOf({ quad: [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]] }), Lay = layout({ text: o.text || "", tool: o.tool || "marker", align: o.align || "center", valign: "middle", pad: o.pad ?? 0.1, size: o.size, slant: o.slant, jitter: o.jitter }, SF, sid);
+      const wpx = Math.max(0.3, (o.width ?? Lay.T.w) * Lay.size);
+      const TG = el("g", { "data-layout-allow-overlap": "" }, E.FR);
+      for (const st of Lay.strokes) el("path", { d: dOf(st.P.map(([u, v]) => SF.map(u, v))), fill: "none", stroke: o.ink || "#141414", "stroke-width": w2(wpx), "stroke-linecap": "round", "stroke-linejoin": "round" }, TG);
+      card(E.BK, o.back || shadeW(c, 0.86));
+      el("path", { d: `M${-w * 0.32},${-h * 0.1} L${w * 0.28},${-h * 0.16} M${-w * 0.2},${h * 0.18} L${w * 0.3},${h * 0.12}`, fill: "none", stroke: shadeW(c, 0.7), "stroke-width": 0.5, opacity: 0.6 }, E.BK); // the plain back: a couple of fold lines
+      return E;
+    }
+    const shadeW = (hex, k) => { const n = parseInt(String(hex).replace("#", ""), 16); if (!Number.isFinite(n)) return hex; const r = Math.round(clamp(((n >> 16) & 255) * k, 0, 255)), g2 = Math.round(clamp(((n >> 8) & 255) * k, 0, 255)), b = Math.round(clamp((n & 255) * k, 0, 255)); return "#" + ((1 << 24) + (r << 16) + (g2 << 8) + b).toString(16).slice(1); };
+    function drawSign(E, o, t, on, S) {
+      const A = S && S.actors[o.holder];
+      if (!on || !A || !A.cur || !A.handPx || !A.hsNow) { E.G.setAttribute("opacity", 0); return; }
+      const hs = A.hsNow, k = holdAt(o, t), H0 = HOLD[k](E.w, E.h);
+      const mid = [(A.handPx[0][0] + A.handPx[1][0]) / 2, (A.handPx[0][1] + A.handPx[1][1]) / 2];
+      const cx = mid[0], cy = mid[1] + (H0.top ? 1 : -1) * (E.h / 2 - 1.5) * hs;
+      let tilt = Math.atan2(A.handPx[1][1] - A.handPx[0][1], Math.abs(A.handPx[1][0] - A.handPx[0][0]) + 1e-3) / D2R * Math.sign(A.handPx[1][0] - A.handPx[0][0] || 1);
+      tilt = clamp(tilt, -9, 9) + (o.sway ? Math.sin(t * 2.1) * o.sway : 0);
+      // turn: [[t, "front" | "back"]] — the card turns round about its upright axis in 0.4 s
+      let fx = 1; const T = o.turn == null ? [] : typeof o.turn === "number" ? [[0, "back"], [o.turn, "front"]] : o.turn;
+      if (T.length) { let from = T[0][1] === "back" ? -1 : 1, to = from, t0 = -9; for (const [tt, v] of T) { if (t >= tt) { from = to; to = v === "back" ? -1 : 1; t0 = tt; } } const u = smooth(clamp((t - t0) / 0.4, 0, 1)); const ang = lerp(from > 0 ? 0 : Math.PI, to > 0 ? 0 : Math.PI, u); fx = Math.cos(ang); }
+      E.FR.setAttribute("opacity", fx >= 0 ? 1 : 0); E.BK.setAttribute("opacity", fx < 0 ? 1 : 0);
+      E.G.setAttribute("transform", `translate(${w1(cx)},${w1(cy)}) rotate(${w1(tilt)}) scale(${w2(Math.max(0.02, Math.abs(fx)) * hs)},${w2(hs)})`);
+      E.G.setAttribute("opacity", 1);
+      o._z = (A.cur.z ?? A.cur.y) + 0.5;
+    }
+    OBJ.sign = { make: (g, o, id) => makeSign(g, o, id), draw: (E, o, t, on, S) => drawSign(E, o, t, on, S) };
+
+    // ---------------------------------------------------------------- OBJ word `quad`: the one-line word in perspective (wall_paint layout)
+    if (OBJ.word && OBJ.wall_paint) {
+      const w0 = OBJ.word, WP = OBJ.wall_paint;
+      const wq = (o) => o._wq || hidW(o, "_wq", { quad: o.quad, text: o.text, color: o.color || "#c8322b", font: o.font === "hand" ? "H2Hand, 'Segoe Print', cursive" : undefined, fill: o.fill, at: o.at || 0, dur: o.dur ?? 1.5, drips: o.drips ?? false, alpha: o.alpha, align: o.anchor === "start" ? "left" : undefined });
+      OBJ.word = { ...w0, make: (g, o, id) => (Array.isArray(o.quad) ? { q: WP.make(g, wq(o), id) } : w0.make(g, o, id)), draw: (E, o, t, on, S) => (E && E.q ? WP.draw(E.q, wq(o), t, on, S) : w0.draw(E, o, t, on, S)) };
+    }
+
+    // ---------------------------------------------------------------- mount: the writer's grip + hidden prop + side steps; the holder's hands
+    const tyW = (p) => (p ? (typeof p === "string" ? p : p.type) : null);
+    function heldAtW(A, t, h) { let p = h === 0 ? A.prop2 : A.prop; for (const q of A.do || []) { if (typeof q.t !== "number" || q.t > t) continue; const v = h === 0 ? q.prop2 : q.prop; if (v !== undefined) p = v; } return p ?? null; }
+    const inPolyW = (p, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > p[1]) !== (yj > p[1]) && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi || 1e-9) + xi) c = !c; } return c; };
+    // the shot's occluders in S.fg order (30_shot_runtime.js builds S.fg from the same list)
+    const fgList = (S) => { const st = S.shot.stage || {}, off = new Set(st.fgOff || []); return ((plateMeta(S.plate).fg || []).filter((f) => !off.has(f.id))).concat(st.fg || []); };
+    function preW(S) {
+      const warn = (S._wrwarn = S._wrwarn || []);
+      let n = 0;
+      const byA = new Map(); // writer → its added steps (several writing objects may share one writer)
+      for (const ob of S.objs) {
+        const o = ob.o;
+        if (o.type === "writing" && o._wr && !o.front && !o.layer && o.z == null) {
+          const c = o._wr.SF.Q.reduce((m, p) => [m[0] + p[0] / 4, m[1] + p[1] / 4], [0, 0]); let zf = null;
+          fgList(S).forEach((f, k) => { if (f && Array.isArray(f.poly) && S.fg[k] && inPolyW(c, f.poly) && (zf == null || f.z > zf)) zf = f.z; });
+          if (zf != null) { hidW(o, "_z", zf + 0.5); ob.sortable = true; if (S.actL && ob.g.parentNode !== S.actL) S.actL.appendChild(ob.g); }
+        }
+        if (o.type === "writing" && o._wr && o.z != null && !o.front) { ob.sortable = true; if (S.actL && ob.g.parentNode !== S.actL) S.actL.appendChild(ob.g); }
+        if (o.type === "writing" && o._wr) {
+          const L = o._wr, cam = (S.shot.stage && S.shot.stage.cam) || {}, zMax = Math.max(1, ...[cam.z, cam.from && cam.from[2], cam.to && cam.to[2], cam.frame ? ({ wide: 1, full: 1.4, medium: 2, close: 2.8 })[cam.size || "full"] || 1.4 : null].filter((v) => Number.isFinite(v)));
+          const capPx = L.Lay.size * (L.TL.ST[0] ? L.TL.ST[0].k : 1);
+          if (L.Lay.strokes.length && capPx * zMax < 16) warn.push(`"${String(o.text).slice(0, 24)}": letters ${capPx.toFixed(0)} px tall at zoom ${zMax.toFixed(1)} — under 16 px on screen is not legible (bigger surface / fewer words / a closer camera)`);
+          if (!o.writer) continue;
+          const A = S.actors[o.writer];
+          if (!A) { warn.push(`writer "${o.writer}" is not an actor in this shot`); continue; }
+          if (!o.id) hidW(o, "id", `__wr${n++}`);
+          const W = L.TL.windows; if (!W.length) continue;
+          let st0; try { st0 = actorState(A, W[0][0], S.plate); } catch (e) { st0 = null; }
+          const hs = st0 && Number.isFinite(st0.sNow) ? st0.sNow * (A.spec.height || 1) : null;
+          if (hs && o.s == null) L.hs = hs;
+          const cx = (L.SF.Q[0][0] + L.SF.Q[1][0] + L.SF.Q[2][0] + L.SF.Q[3][0]) / 4;
+          if (o.side == null && st0) L.side = st0.x < cx ? -1 : 1;
+          const hand = o.hand ?? 1, pk = hand === 0 ? "prop2" : "prop";
+          // merge windows closer than 0.7 s (the hand stays on the tool between them)
+          const M = []; for (const w of W) { const lst = M[M.length - 1]; if (lst && w[0] - lst[1] < 0.7) lst[1] = Math.max(lst[1], w[1]); else M.push([w[0], w[1]]); }
+          const add = [];
+          for (const [a, b] of M) {
+            const keep = heldAtW(A, a - 0.31, hand);
+            add.push({ t: Math.max(0, a - 0.3), grip: { obj: o.id, hand, blend: 0.28, elbow: o.elbow || "down" }, [pk]: null, _auto: true, _wr: o.id });
+            add.push({ t: b + 0.12, grip: null, [pk]: keep, _auto: true, _wr: o.id });
+          }
+          // side steps along a long text: keep the writer ≈ 22 units behind the tip (only where the plan has no go of its own); an erase
+          // wipes the same way; when done, a step aside if the body stands over the words (`reveal: false` = none)
+          if (st0 && hs) {
+            const face = L.side < 0 ? 1 : -1, off = (o.reachOff ?? 22) * hs, goes = (A.do || []).filter((q) => q.go);
+            const free = (a, b) => !goes.some((q) => q.t < b && q.t + (q.go.dur || 1) > a);
+            let cur = st0.x, last = -9;
+            if (o.follow !== false) for (const [a, b, kind] of W) {
+              if (!free(a - 0.5, b + 0.5)) continue;
+              for (let ts = Math.max(0, a - 0.45); ts <= b; ts += 0.05) { // aim where the tip will be 0.4 s on (a step takes 0.38 s)
+                const tip = gripAt(L, clamp(ts + 0.4, a, b)).p, want = tip[0] - face * off;
+                if (Math.abs(want - cur) > (kind === "erase" ? 9 : 13) * hs && ts - last > 0.5) { const to = want + 5 * hs * Math.sign(want - cur); add.push({ t: ts, go: { to: [to, st0.y], dur: 0.38, gait: "walk" }, _auto: true, _wr: o.id }); cur = to; last = ts; }
+              }
+            }
+            const xs = L.TL.ST.filter((q) => !L.TL.E || q.kind !== "text" || !o.erase).flatMap((q) => q.P.map((p) => p[0]));
+            const end = W[W.length - 1][1];
+            if (o.reveal !== false && xs.length && !L.TL.E && free(end, end + 1.6)) {
+              const x0 = Math.min(...xs), x1 = Math.max(...xs), body = 13 * hs;
+              if (cur > x0 - body && cur < x1 + body) { const to = face > 0 ? x0 - body - 4 * hs : x1 + body + 4 * hs; if (Math.abs(to - cur) < 90 * hs) add.push({ t: end + 0.3, go: { to: [to, st0.y], dur: Math.min(1.2, 0.35 + Math.abs(to - cur) / (160 * hs)), gait: "walk" }, _auto: true, _wr: o.id }); }
+            }
+          }
+          (byA.get(A) || byA.set(A, []).get(A)).push(...add);
+        }
+        if (o.type === "sign" && o.holder) {
+          const A = S.actors[o.holder]; if (!A) { warn.push(`sign holder "${o.holder}" is not an actor in this shot`); continue; }
+          ob.sortable = true; if (S.actL && ob.g.parentNode !== S.actL) S.actL.appendChild(ob.g);
+          const w = o.w ?? 30, h = o.h ?? 20, a0 = o.at ?? 0, add = [];
+          const hk = (k) => HOLD[k] ? HOLD[k](w, h).hands : HOLD.chest(w, h).hands;
+          add.push({ t: a0, hands: hk(o.hold || "chest"), _auto: true, _wrs: true });
+          let prev = o.hold || "chest";
+          for (const [tt, v] of o.raise || []) { const A0 = hk(prev), B0 = hk(v); for (let i = 1; i <= 6; i++) { const u = smooth(i / 6); add.push({ t: tt + (i - 1) * 0.07, hands: A0.map((p, j) => [lerp(p[0], B0[j][0], u), lerp(p[1], B0[j][1], u)]), _auto: true, _wrs: true }); } prev = v; }
+          if (o.until != null) add.push({ t: o.until, hands: null, _auto: true, _wrs: true });
+          A.do = [...(A.do || []).filter((q) => !q._wrs), ...add].sort((p, q) => p.t - q.t);
+        }
+      }
+      // one writer, several objects: a release right before the next grip is dropped (the hand moves straight to the next tool)
+      for (const [A, add] of byA) {
+        add.sort((p, q) => p.t - q.t);
+        const keep = add.filter((r) => !(r.grip === null && add.some((g) => g.grip && g.t >= r.t - 0.3 && g.t <= r.t + 0.35)));
+        A.do = [...(A.do || []).filter((q) => !q._wr), ...keep].sort((p, q) => p.t - q.t);
+      }
+    }
+    HOOKS.onMount("writing", { pre: (S) => { try { preW(S); } catch (e) { (S._wrwarn = S._wrwarn || []).push("writing mount: " + (e && e.message)); } } });
+  }
+  // ---- writing + signs END (stage)
 
 
   // ================================================================ ONE TAKE IN ONE PLACE — the carried camera (2026-11-23, owner on H2-E018 2:38: "same

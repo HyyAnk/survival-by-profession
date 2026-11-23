@@ -344,7 +344,7 @@
         // motion 30 (H2-E018 fix pass E2; set-pieces.md "Fire on still water (motion 30)"): the sheet's edge is SOFT (the outline ∩ the
         // spread, ragged by noise and blurred — `soft?` px, 10; `ragged?` px, 26) and the sheen is a thin-film rainbow (oily swirls of
         // magenta / gold / green / cyan / violet drifting slowly) instead of a pink gradient wash
-        const m30 = M30E(S); let G1, G2;
+        const m30 = M30E(S); let G1, G2; E.m42 = !!(S && S.m42);
         if (m30) {
           const pad = 90, reg = { filterUnits: "userSpaceOnUse", x: bb[0] - pad, y: bb[1] - pad, width: bb[2] - bb[0] + 2 * pad, height: bb[3] - bb[1] + 2 * pad };
           const sf = el("filter", { id: u + "sf", ...reg }, defs);
@@ -493,15 +493,15 @@
               for (let i = 0; i < n; i++) { const ti = R.ti[i], a = ti == null ? -1 : t - ti, fq = R.fq[i] ?? 8; h[i] = a < 0 || die <= 0.01 ? 0 : R.H * R.hv[i] * hAt(i, a) * die * Math.min(1, a / 0.08) * (0.78 + 0.14 * Math.sin(t * fq + R.ph[i]) + 0.08 * Math.sin(t * fq * 2.3 + R.ph[i] * 1.7)); }
               const drop = (x, yy, r) => `M${f1(x)},${f1(yy - 3.2 * r)} C${f1(x + 0.3 * r)},${f1(yy - 1.7 * r)} ${f1(x + r)},${f1(yy - 0.8 * r)} ${f1(x + r)},${f1(yy)} A${f1(r)},${f1(r)} 0 0 1 ${f1(x - r)},${f1(yy)} C${f1(x - r)},${f1(yy - 0.8 * r)} ${f1(x - 0.3 * r)},${f1(yy - 1.7 * r)} ${f1(x)},${f1(yy - 3.2 * r)} Z`;
               const build = (kh) => {
-                let d = "", i = 0, fl = ""; const thr = Math.max(0.8, R.H * 0.22 * kh), yb = (q) => y + R.yj[q], hw = (q) => sp * 0.36 * (R.wv[q] || 1);
+                let d = "", i = 0, fl = ""; const far42 = E.m42 && R.H < 60, thr = Math.max(0.8, R.H * 0.22 * kh), yb = (q) => y + R.yj[q], hw = (q) => sp * 0.36 * (R.wv[q] || 1);
                 while (i < n) {
                   if (!(h[i] * kh > thr)) { i++; continue; }
                   let j = i, ymax = yb(i); while (j + 1 < n && h[j + 1] * kh > thr) { j++; ymax = Math.max(ymax, yb(j)); }
                   const cw = (q) => Math.min(hw(q), h[q] * kh * 0.42 + 1), x0 = R.xs[i] - cw(i) * 1.4, x1 = R.xs[j] + cw(j) * 1.4; let px = x0, py = yb(i), hm = 0; for (let q = i; q <= j; q++) hm = Math.max(hm, h[q] * kh); d += `M${f1(x0)},${f1(py)}`;
                   for (let q = i; q <= j; q++) {
-                    const hh = h[q] * kh, w = Math.min(hw(q), hh * 0.42 + 1), sw = (wl + 0.35 * Math.sin(t * (3.4 + R.hv[q] * 2) + R.ph[q])) * w * 1.4 * Math.min(1, hh / (R.H * kh + 1)), tx = R.xs[q] + sw, ty = yb(q) - hh;
+                    const hh = h[q] * kh, w = far42 ? Math.min(hw(q) * 1.35, hh * 0.55 + 1) : Math.min(hw(q), hh * 0.42 + 1), sw = (wl + 0.35 * Math.sin(t * (3.4 + R.hv[q] * 2) + R.ph[q])) * w * 1.4 * Math.min(1, hh / (R.H * kh + 1)), tx = R.xs[q] + sw, ty = yb(q) - hh;
                     d += ` C${f1(px + (tx - px) * 0.1)},${f1(py - (py - ty) * 0.5)} ${f1(tx - w)},${f1(ty + hh * 0.34)} ${f1(tx)},${f1(ty)}`;
-                    const fv = (R.ph[q] * 0.37) % 1, vx = q < j ? (R.xs[q] + R.xs[q + 1]) / 2 : x1, vy = q < j ? (yb(q) + yb(q + 1)) / 2 - Math.min(hh, h[q + 1] * kh) * (R.mg[q] && hh > R.H * kh * 0.6 ? 0.7 + 0.18 * fv : 0.16 + 0.32 * fv) : yb(j);
+                    const fv = (R.ph[q] * 0.37) % 1, vx = q < j ? (R.xs[q] + R.xs[q + 1]) / 2 : x1, vy = q < j ? (yb(q) + yb(q + 1)) / 2 - Math.min(hh, h[q + 1] * kh) * (R.mg[q] && hh > R.H * kh * 0.6 ? 0.7 + 0.18 * fv : far42 ? 0.44 + 0.3 * fv : 0.16 + 0.32 * fv) : yb(j);
                     d += ` C${f1(tx + w)},${f1(ty + hh * 0.34)} ${f1(vx - (vx - tx) * 0.1)},${f1(vy - (vy - ty) * 0.5)} ${f1(vx)},${f1(vy)}`;
                     px = vx; py = vy;
                     // a tall lick throws a flick: a tip breaks off and rises, shrinking (not every cycle)

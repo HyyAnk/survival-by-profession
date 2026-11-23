@@ -70,7 +70,7 @@
       for (let q = 1; q <= 10; q++) { const kq = q / 10, a = (1 - kq).toFixed(3), f = el("filter", { id: `${uid}f${q}`, "color-interpolation-filters": "sRGB" }, defs); el("feColorMatrix", { type: "matrix", values: `${a} 0 0 0 ${(rgb[0] * kq).toFixed(3)}  0 ${a} 0 0 ${(rgb[1] * kq).toFixed(3)}  0 0 ${a} 0 ${(rgb[2] * kq).toFixed(3)}  0 0 0 1 0` }, f); flt.push(`url(#${uid}f${q})`); }
       C._c2en = { t0, tr, dt, gait, dir, inDur, fade, shrink, flt, M };
       const prev = C._e25;
-      const setDark = (m, kq) => { const q = Math.round(clamp(kq, 0, 1) * 10); if (m._c2d === q) return; m._c2d = q; if (q <= 0) { if (m.F.g.removeAttribute) m.F.g.removeAttribute("filter"); else m.F.g.setAttribute("filter", ""); } else m.F.g.setAttribute("filter", flt[q - 1]); };
+      const setDark = (m, kq) => { if (m._c2b === undefined) m._c2b = m.F.g.getAttribute("filter") || null; if (m._c2b) return; /* kit 2026-11-23: a thermal (or any) filter set at mount stays on — the fade still dims them */ const q = Math.round(clamp(kq, 0, 1) * 10); if (m._c2d === q) return; m._c2d = q; if (q <= 0) { if (m.F.g.removeAttribute) m.F.g.removeAttribute("filter"); else m.F.g.setAttribute("filter", ""); } else m.F.g.setAttribute("filter", flt[q - 1]); };
       C._e25 = (C2, m, mi, tz, pl, zz) => {
         const T = C2._c2en, Tk = T && T.tr[mi];
         if (!Tk || tz < T.t0) { if (m._c2a) { m._c2a = 0; m.F.g.setAttribute("opacity", 1); setDark(m, 0); } return prev ? prev(C2, m, mi, tz, pl, zz) : null; }

@@ -5,6 +5,7 @@
   // pose = a name (stand, graze, alert, lie, sit, crouch, look_back) or { legs:[fn,ff,hn,hf] {a,k}, neck (deg up from
   // forward, − = down), tilt, tail, lie } and the gait cycles in ANIMAL_CYCLE (walk, trot, run, limp, sneak).
   let H2_E038 = null; // H2-E038 engine pass A (cattle extras: bawling mouth, bell, wire) — set in its block
+  let H2_A41 = null; // animals packages 2 + 3 (2026-11-23): idle life, three-quarter view, new species hooks — set in 98b_animals41.js
   let H2_FB39 = null; // animals weak-spot pass (2026-11-23): front / back views of any four-legged animal — set in 98_animals39.js
   const SPECIES = {
     sheep: { legU: 9, legL: 9.5, bl: 30, bh: 19, lw: 2.5, body: "#f4f1e8", head: "#1c1c1c", neckLen: 9, neckW: 7.5, fluffy: true, stride: 30 },
@@ -119,7 +120,9 @@
     if (F.bird) return drawBird(F, st);
     if (H2_FB39 && (st.view === "front" || st.view === "back")) return H2_FB39.draw(F, st); // seen head-on / from behind (98_animals39.js)
     if (H2_FB39 && F._fb39on) H2_FB39.off(F);
-    const sp = F.sp, ap = animalPose(st.pose), t = st.t || 0;
+    const sp = F.sp, t = st.t || 0;
+    let ap = animalPose(st.pose);
+    if (H2_A41 && (st.life41 || st.q41)) ap = H2_A41.pre(F, st, ap); // animals 41: idle life (gaze, tail, ears) on a copy of the pose
     const f = st.face === -1 ? -1 : 1, s = (st.s || 1) * (F.spec.height || 1);
     F.g.setAttribute("transform", `translate(${n2(st.x)},${n2(st.y)}) scale(${n2(f * s)},${n2(s)})`);
     if (st.alpha != null) F.g.setAttribute("opacity", n2(st.alpha));
@@ -199,6 +202,7 @@
     F.shadow.setAttribute("cx", n2(c[0])); F.shadow.setAttribute("opacity", st.noShadow ? 0 : 0.2);
     if (F.e38) H2_E038.draw(F, ap, nb, hc, knees, feet, S, t); // H2-E038 pass A
     F.headPt = hc;
+    if (H2_A41) H2_A41.post(F, st, ap, nb, hc); // animals 41: the collar point (state only); ear flicks + the three-quarter transform when asked
     return null;
   }
 
@@ -296,6 +300,7 @@
     const B = S(R([C[0] - w * 0.84, C[1] - hh * 0.1])), Lt = sp.trainLen;
     let ang;
     if (ap.tail != null) ang = (ap.tail + 1.2 * Math.sin(t * 1.3 + hash(F.id) % 5)) * D2R;
+    else if (sp.tailAng != null) ang = (sp.tailAng + 4 * Math.sin(t * 1.6 + hash(F.id) % 5)) * D2R; // animals 41: a hen's tail held up
     else { const hgt = Math.max(0, -B[1]); ang = Math.asin(Math.min(0.95, hgt / Lt)); }
     const T = [B[0] - Lt * Math.cos(ang), B[1] + Lt * Math.sin(ang)];
     const dv = sub(T, B), Ld = Math.hypot(dv[0], dv[1]) || 1, nrm = [dv[1] / Ld, -dv[0] / Ld]; // nrm points up for a backward train
@@ -545,7 +550,7 @@
     F.J = J;
     const f = st.face === -1 ? -1 : 1, s = (st.s || 1) * (F.spec.height || 1);
     F.g.setAttribute("transform", `translate(${n2(st.x)},${n2(st.y)}) scale(${n2(f * s)},${n2(s)})`);
-    F._xy = [st.x, st.y, f, s]; // motion 29: where / how big it was drawn this frame (light, focus read it; no DOM change)
+    F._xy = [st.x, st.y, f, s]; // motion 29: where / how big it was drawn this frame (the M29 light reads it; no DOM change)
     if (st.alpha != null) F.g.setAttribute("opacity", n2(st.alpha));
     let d = `M${P(J.hip)} L${P(J.neck)}`;
     for (let i = 0; i < 2; i++) d += ` M${P(J.hip)} L${P(J.knee[i])} L${P(J.foot[i])} L${P(J.toe[i])}`;

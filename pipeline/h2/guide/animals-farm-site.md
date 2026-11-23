@@ -305,3 +305,61 @@ horse-trot-dirt, horse-gallop-dirt, horse-whinny, horse-snort, dog-growl, dog-ye
 ### Known limits
 - Front / back views are drawn straight on (no three-quarter view between them and the side); a horse turning on the spot cuts from side to
   front. Lying animals stay in the side view.
+  (Motion 41 below: a view step now turns through the three-quarter view, and a slanting walk draws it.)
+
+## Animals packages 2 + 3 (motion 41, 2026-11-23)
+
+Owner's backlog item (packages 2 / 3 of the animals pass). Code: rig `channel/h2/src/rig/98b_animals41.js`, stage
+`channel/h2/src/stage/99m_animals41.js` (+ one-line hooks in `drawAnimal`, `fbDraw` / `animalPts` keys, the stampede rear view in
+`85d_motion_18_action_detail.js`). Demos (not the video): `episodes/H2-E018_teacher_zombie/h2/_demo/anim41_demo.json` (+ `anim41_gen.mjs`),
+`anim41_close.json` (+ `anim41_close_gen.mjs`), `episodes/H2-E038_farmer_zombie/h2/_demo/anim41_stp.json` (sh_s5_021 at motion 18 vs 41);
+regress `m41_check`.
+
+**Motion 41** (h2-init writes it; per shot `stage.motion: 41`) changes how animals already planned draw — nothing to write:
+- **Idle life**: a standing / sitting animal looks at who is near (head up / down to their head; over its shoulder when they are behind —
+  never at its own rider), its ears flick now and then, hoofed tails (horse, cattle, goat, deer, pig) swish at flies, a cat's tail sways, a
+  grazing head comes up chewing every few seconds, a dog wags at a person close by. **Alarm**: a dead one within about 6 m → head up, ears back,
+  a dog's tail tucked, a cow's / horse's tail up. Only on a standing / sitting animal: a bite, a run, a carry are never turned off their line.
+  Opt out per animal `life: false`; `life: { wag: false, look: false, alarm: false }`; a written `look: "<actor key>"` picks who it watches.
+  `life: true` turns it on in an older episode.
+- **Three-quarter view on a slanting walk**: a walk / run that goes into the depth at a slant (more than about 20° off the side, less than the
+  head-on / from-behind cut-off of motion 39) draws the side view turned into the depth — foreshortened, the near end lower and bigger, the far
+  legs higher — instead of a flat side view sliding up / down the screen.
+- **Turns**: a `{ t, view }` step between the side and head-on / from-behind turns through the three-quarter view in about 0.3 s (no cut).
+- **The gallop head-on / from behind** (actors in the motion-39 front / back views): the body rolls and bobs with the stride; from behind each
+  haunch rises over its own planted leg. **The stampede seen from behind** (E038 sh_s5_021, the "stiff rear view near the lens"): the rump bobs
+  and rolls harder and sways, each haunch rises over its planted hind leg and drops in the swing, the hind hooves kick higher, the tail flies,
+  the head bobs.
+
+**At any level (new keys, additive):**
+- **Species** (cast `kind: "animal", species` or `who: "animal:<species>"`, colours by `dress` / `color` / `headColor`):
+  - `cat` (ginger; `color` for another coat) — pointed ears, whiskers, a long tail curled up; poses `hiss` (legs drawn in, head low, jaws
+    open, ears flat at motion 41), `sit`, `crouch`, `lunge` (a pounce), every gait.
+  - `goat` (white; `horn` colour) — curved horns, a goat's beard, ears out sideways, a short tail that flicks; pose `butt` (head down, driving in).
+  - `pig` (pink) — round snout, floppy ear, short legs, curly tail; `graze` = rooting.
+  - `wolf` (grey, pale muzzle, bushy tail) and `feral_dog` (lean brown, a scar) — long muzzle with a jaw that opens (snarl / lunge / bark /
+    `howl`: sitting, muzzle up). **The dog fight kit works for them** (`bite`, `bark_at`, `knocked`, fight-gen `dog_bite` / `dog_bark` with
+    `who: "animal:wolf"`): a bite is still never a kill.
+  - `chicken` (a bird: white hen, red comb + wattle, tail held up; `dress: { look: { body, headFill, train, wing } }` for a brown hen) —
+    bird poses / cycles `stand`, `peck`, `walk`, `run`, `flap`, `fly`, `perch`.
+  - Head-on / from-behind drawings for cat, goat, pig (own heads), wolf / feral_dog (the dog head).
+- **Three-quarter on purpose**: `view: "q_front"` (turned toward the camera) / `"q_back"` (turned away), on the actor or as steps.
+- **A lead on a dog** (a person): `lead: "<dog key>"` or `lead: { dog, len? (80 units, about 1.4 m), hand? (1), heel? (true), side? ("near" |
+  "far"), color? (#8a2c1f) }`, or steps `{ t, lead: … }` / `{ t, lead: null }` (unclipped). The rope runs from that hand to the dog's collar,
+  hanging slack or drawn straight, behind both figures. **Heel**: through every walk / run of the holder the dog walks / runs beside, a little
+  ahead (`side: "far"` = on the far side) — unless the dog has its own `go` steps in that window or `heel: false`. **Held at the end**: a dog
+  never gets further than the lead; walking / running past it, it stays at the end, legs still going (it pulls); standing there it takes
+  `strain` (leaning into the collar). The holder's hand goes low and forward when slack and reaches out toward the dog when taut.
+- **Carrying a small animal** (cat, dog, chicken, piglet, kid goat): a person's `holding: "<animal>"` (+ `hold_how`) from the start, or steps
+  `{ t, hold_animal: { target, how?: "arms" | "under_arm" | "up", dur? (0.8) } }` (it crouches, both hands go to the animal, lifts it) and
+  `{ t, put_animal: { to?: [x, y], dur? (0.7) } }` (crouches, sets it down in front of it or at `to`; the animal's later steps start there).
+  `arms` = curled up across both forearms at the chest (pose `held`); `under_arm` = tucked under the near arm at the hip (a hen); `up` = held
+  up in front under its forelegs, hind legs dangling. The animal rides the holder's hands every frame (walks, turns, front / back views), in
+  front of the body (behind it in a back view), no shadow.
+- Planner notes: walk the holder to the animal before `hold_animal`; the hands are full while holding (no other prop in them). Give a leashed
+  dog its own goes only when it should leave the holder's side (a pull, a lunge at a dead one: it stops at the lead's end).
+
+### Known limits (motion 41)
+- Sound: no meow / bleat / oink / cluck / howl foley yet (the kit has no such groups); wolves / feral dogs bark and growl as dogs.
+- Lying animals and birds stay in the side view; birds have no idle life.
+- The three-quarter view is the side drawing turned (a skew), not a drawn 3/4 head; at a steep slant it reads best small / mid frame.

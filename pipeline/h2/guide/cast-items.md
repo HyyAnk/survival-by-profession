@@ -1683,3 +1683,21 @@ which change what an existing `drop` step / crawl drew. Test: `episodes/H2-E018_
 - **The trigger finger**: carbine / marksman / shotgun draw the index finger along the trigger guard (`finger: false` on the prop = none).
 - **Cans pour**: `jerrycan` / `fuel_can` tip from their spout corner under a `pour` object (`POUR` table), like the jug and bottles.
 - **`dance_ticket`** is unmirrored by default (`read: false` = the old mirrored drawing).
+
+
+## Kit gaps 2026-11-23 (debt pass 4, any level)
+- **The pair carry — `prop: { type, pair: true }`** (actor field or a `prop` step): the same thing in BOTH hands (two fuel cans / jerrycans,
+  two buckets, two bags — any hanging prop): hand 0 gets its twin (the hand-0 prop), both arms hang straight down by the sides with a short swing
+  through every walk (side view; front / back views keep the motion-25 carry). A later `prop` step without `pair` (or `prop: null`) drops the
+  twin too, unless that step writes its own hand-0 prop. Pose `carry_two` = the same arms held still. Demo `E018 _demo/kit42_cans.json` KC_pair.
+- **Steps `glasses_off` / `glasses_on`** — `glasses_off: true | { item? (the face item; default any *glasses* / shades), keep?: false (pocketed
+  about 1.25 s later), color? }`: the near hand goes up to the hinge by the eye (the arm drawn over the head), the glasses leave the face at
+  t + 0.32 into the fist (`glasses_held` in the worn frame's colour) and the hand comes down in front of the chest (held until a later step frees
+  arm 1 — `{ t, arm1: null }`). `glasses_on: true | { item?, color? }` = the reverse (on the face at t + 0.38, the arm free at t + 0.5); a
+  figure whose first glasses event is `glasses_on` starts the shot without them. Hand 1 must be free. The poses `glasses_reach` /
+  `glasses_hold` also work as plain poses or `arm1` layers. Demo KC_glasses.
+- **OBJ `bed_line` — lying on a painted bed** `{ type: "bed_line", id, head: [x, y], feet: [x, y] (the mattress top at the pillow end / the
+  foot end — any slant: a bed seen in perspective, a 305 px bed), fit? (0.94: the figure's length / that distance), pillow?: true | "#hex" |
+  false, blanket?: "#hex" | false ("#7d8fa6"), cover? (0.62: how far up from the feet — 0.45 waist … 0.8 shoulders), drape? (units over the
+  near side, 9), z?, layer? }`; the rider `{ who, ride: "<id>", seat: "lie" | "lie_side" | "lie_front" }` lies along the line, scaled to fit it,
+  head on the pillow (behind the rider, sorted just behind him), the blanket drawn over him. A written `pose` step still wins (sit up …). Demo KC_bed.

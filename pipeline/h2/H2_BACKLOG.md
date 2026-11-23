@@ -4,22 +4,12 @@
 Collected 2026-11-23 from the dated sections below. The source episode / shot is in brackets.
 
 **Engine — drawing**
-- Animals packages 2 / 3 (owner's choice; front / back views + lying on the side DONE 2026-11-23, motion 39): gaze / tail / ear life, a
-  three-quarter animal view, a lead on a dog, people carrying small animals, more species (cat, goat, pig, chicken, feral dog / wolf),
-  the stiff rear view of galloping cattle [E005, E038 p05 sh_s5_021].
-- `look: "thermal"`: plate cut-outs grey differently (lighter patches with polygon edges), dead from a crowd `enter` phase not tinted cold,
-  the dead still read as faint grey figures [SP01 sh_s1_058].
-- `cam.roll` tilts the plate but barely the `pov_arms` layer — POV dutch angles read weak [SP01 sh_s1_002/003/007].
-- Robot cut halves are not carried across cuts [SP01 sh_s6_033 → 034].
-- `hill_sink` drags everything above the polygon (catwalk, back wall) down with the pile [E038 MK2].
-- Motion-18 flame mantle on lying bodies at close range thins to strips once dying; far `path_fire` lines a little saw-toothed [E038 sh_s10_029, sh_s5_018].
+- Animal sounds for the new species (meow / bleat / oink / cluck / howl: no foley-kit groups yet) [animals packages 2 + 3, 2026-11-23].
 - A painted half-open hinged door needs a plate variant; E001–E004 keep their box doors until rebuilt.
 
 **Engine — kit gaps**
-- `van` has no `door` option [E020 sh_s6_030]; `ob_truck` side view only (`box_truck` is 3-D since motion 24) [E020 sh_s5_023].
+- `ob_truck` side view only (`box_truck` is 3-D since motion 24) [E020 sh_s5_023].
 - lamp_bar `clip` ride: `rideFace` cannot change over time [E020 sh_s2_012/014].
-- No two-can carry prop (rope `load` cannot offset from the hand); no lying pose for a 305 px bed; no glasses-off step [E018, E029].
-- Missing props: transport helicopter with a rear ramp [E018 v05].
 
 **Gates / tools**
 
@@ -51,7 +41,7 @@ so nothing is blocking — they are the agenda for optimising H2.
 - **Shapes can't move or animate**; `footprints` colour fixed; `glow.follow` only tracks heads.
 - **`lie_*` poses** extend toward the back (face −1 needed); no "sleeping in bed" pose (head on pillow, blanket).
 - **Jump arcs shrink the figure** (scale follows the airborne y) → scale from the take-off ground y.
-- **`word`** can't be laid in perspective (roof paint); fonts: hand = Segoe Print (local), League Gothic bundled.
+- DONE 2026-11-23 (writing pass, guide/writing-text.md): `word.quad` lays the word in perspective; hand writing = OBJ `writing` in an engine single-stroke font (no font file). Still open: `label` / `paper` / `placard` text uses `H2Hand` = the local Segoe Print only (a render PC without it falls back to cursive).
 - **`water_ground`** (second ground line, e.g. figures on water, on a tower platform) is not read → support
   `grounds: [{area, ground}]` per plate.
 - `say` only flaps on quoted lines; whispers ("danger") get no mouth.
@@ -143,7 +133,7 @@ box doors until rebuilt.
 - DONE 2026-11-23 (queue slots already on the lane's `ground` line; now also the default / left-right `from` + the open-floor walk-in start, and a named standing blow at a head clearly above / below on the flight becomes `hit`, `exact: true` keeps it — guide/close-quarters.md "On a stair lane") — fight-gen: a sloped queue (stairs) puts every zombie at the front zombie's y; it should follow the ground line per zombie.
 - DONE 2026-11-23 (fight-gen writes `offWalk` for fighters on a lined ground or mostly off the walk area; `offWalk: false` keeps it off) — fight-gen: does not set `offWalk` for actors on non-walk grounds (stair flights, roofs); agents add it in a post-pass.
 - DONE motion 34 (2026-11-22, fight-gen `gunmen` + beats enemy_fire / take_cover / fire_at / surrender — guide/gunmen.md) — fight-gen: the guards of Day 0 (living men who shoot back) cannot be generated: enemies are always zombies without guns.
-- No two-can carry prop (rope `load` cannot offset from the hand); no lying pose fitting a 305 px bed; no glasses-off step.
+- DONE 2026-11-23 (debt pass 4: `prop.pair`, OBJ `bed_line`, steps `glasses_off` / `glasses_on`) — No two-can carry prop (rope `load` cannot offset from the hand); no lying pose fitting a 305 px bed; no glasses-off step.
 - DONE 2026-11-23 (gunfire `tracerBack: true`: tracers in the back layer, flash / smoke / brass with the gun — guide/close-quarters.md "Motion 37") — gunfire `front: false` does not draw tracers behind the actors (E029 s10_030/031 turned tracers off instead).
 - DONE 2026-11-13 (env.json `norm` + env5, stills redrawn only when their shot changed; tween durations fuzzy-matched 2026-11-22 — docs/render-patch-cache.md) — render-chunks (E029 2026-11-06): re-voicing 8 lines changed the narration envelope everywhere (envelope.py normalises to the
   WHOLE narration's 95th percentile), so 12 unchanged blocks hashed differently (env3 line only) and a re-stilled status-card
@@ -161,13 +151,13 @@ box doors until rebuilt.
 - DONE 2026-11-23 (`plate_fade out: t | { at, dur, beats }`) — `plate_fade` has no reverse/fade-out. NOT REPRODUCED 2026-11-23 (vehicles sort live by their ground y; a van at y 880 draws over an actor at 860 and under one at 900, old and motion-24 vans): vehicles are not depth-sorted with actors (a van wheel drew over the fisherman); NOT REPRODUCED 2026-11-23 (reach-check and the render both put a `lie_front` head on the face side and the auto blow lands on it): `lie_front`:
   reach-check and the renderer put the head on opposite sides; DONE (cycle `shake_head`): no head-shake cycle; OPEN: `jerrycan` has no pour tilt.
 - Missing props: bowling ball, round fire bell (code shapes used), a signpost with a panel (a `staff` pole used), a BENT bar, a
-  transport helicopter with a rear ramp (olive `air_ambulance` used); DONE 2026-11-23 (`car_cabin` + `plate_scroll`, guide/car-interior.md): passing scenery for cab windows (cab shots feel parked). (The signpost panel `staff.plate` and `steel_bar.bent` were added 2026-11-07, below.)
+  transport helicopter with a rear ramp (olive `air_ambulance` used; DONE 2026-11-23: vehicle `transport_heli`); DONE 2026-11-23 (`car_cabin` + `plate_scroll`, guide/car-interior.md): passing scenery for cab windows (cab shots feel parked). (The signpost panel `staff.plate` and `steel_bar.bent` were added 2026-11-07, below.)
 - DONE 2026-11-23 (sliding `doors` `behind: "#hex"` fills the gap the leaves open, `glass: 0..1`) — Glass `doors` (library double doors) draw semi-transparent leaves while opening.
 - DONE motion 37 (2026-11-23: along the line whichever way the body faces, ≤ 24°, about the hip — guide/close-quarters.md "Motion 37") — (H2-E018, 2026-11-07) `tumble` with `slope: "auto"` on a right-hand flight (`flight_r`) rolls the body the LEFT flight's way —
   sh_s5_039 used flat tumbles instead. New opt-in rig options this pass: `staff.plate` (signpost plate), `steel_bar.bent`.
 
 ## From H2-E020 v05 fix pass (2026-11-08)
-- `van` kind: no `door` option — the cab door had to be hand-drawn shapes (E020 sh_s6_030).
+- DONE 2026-11-23 (debt pass 4: van `door` / `doors[]` parts cab / side / rear) — `van` kind: no `door` option — the cab door had to be hand-drawn shapes (E020 sh_s6_030).
 - lamp_bar `clip` ride: `rideFace` cannot change over time — turning on the bar needs two "you" copies swapped by hide/show (E020 sh_s2_012/014).
 - PARTLY DONE (motion 24: `box_truck` is a 3-D vehicle — any heading / 3/4 view; `ob_truck` still side only) — `ob_truck` / `box_truck`: side view only — no rear/front/yaw view like the car kinds (E020 sh_s5_023 used a plain code box).
 - No visible trigger finger / hand on a long gun in aim poses — a "close on the finger on the trigger" beat cannot be drawn (E020 sh_s10_044).
@@ -181,7 +171,7 @@ box doors until rebuilt.
 ## From H2-E038 (Farmer, 2026-11-19) — engine wishes found while building
 - DONE (H2-E038 A: burn strikes measured as flame reach) — reach-check cannot see burn strikes (the mount strips `strike { pose: "burn" }` before `contacts()`): agents checked burn reach by hand.
 - NOT REPRODUCED 2026-11-22 (motion 33 pass: the F03 sh_s2_007 shove and a demo both sit down hard on the current engine) — A shove with `hit.getup` sometimes leaves the dead STANDING (F03 sh_s2_007, F07): the knockdown had to be written by hand.
-- `hill_sink` on a plate drags everything above the polygon (the catwalk + back wall) down with the pile: MK2 used a plate_fade to the sunk twin.
+- DONE motion 42 (2026-11-23: the pile sinks inside its own outline, `hold` keeps a catwalk) — `hill_sink` on a plate drags everything above the polygon (the catwalk + back wall) down with the pile: MK2 used a plate_fade to the sunk twin.
 - DONE motion 37 (2026-11-23: tine tips drawn at 66 = the matrix point) — The pitchfork is drawn longer than the reach the fight matrix accepts: tines pass the head at accepted distances (p06 010_1, p07 024).
 - DONE motion 17 (fire pass 2026-11-19, set-pieces.md "Fire (motion 17)"): `path_fire` near the lens draws big flat flame blobs (needs h ≈ 1.2, low ≈ 0.12); p05 sh_s5_017 / cold open sh_s1_006.
 - DONE motion 37 (2026-11-23: over a thread the pill sits above the input bar and the chat scrolls up — it covered the middle of the thread) — `phone_ui` `notice` with a message thread clears the chat bubbles.
@@ -190,13 +180,13 @@ box doors until rebuilt.
 
 - DONE motion 17: bonfire code flames under the painted-pile occluder showed as red spikes (E038 0:37–0:45); burning bodies drawn as stacked candle flames; far `crowd_sea` = a sheet of white rings (E038 0:40, E019) — crowd_sea motion 17 note in set-pieces.md.
 - action-detail SAMEDEATH counts every sink kill as "back" although motion 18 B draws clawing / falling-back variants (E038 sh_s8_028) — read the sink event's variant.
-- Motion 18 body flame mantle on lying bodies at close range: flames thin strips once dying (E038 sh_s10_029); far path_fire lines at the horizon still a little saw-toothed (sh_s5_018).
+- DONE motion 42 (2026-11-23: low / dying units = small tongues, far rows merged) — Motion 18 body flame mantle on lying bodies at close range: flames thin strips once dying (E038 sh_s10_029); far path_fire lines at the horizon still a little saw-toothed (sh_s5_018).
 - dance_ticket text mirrored when the holder faces left — opt-in `read: true` added 2026-11-20 (cast-items.md); make it default at the next motion level.
 
 ## From H2-SP01 v13 re-plan (2026-11-20)
-- `look: "thermal"`: plate cut-outs (fg occluders, e.g. cars) are greyed differently from the plate → lighter patches with visible polygon edges (SP01 sh_s1_058); dead from a crowd `enter` phase are not tinted cold; dead still read as faint grey figures (v13 rule: the dead run cold = should vanish / near-black).
-- `cam.roll` tilts the plate but barely the `pov_arms` layer (screen-space) → POV dutch angles read weak (SP01 sh_s1_002/003/007).
-- Robot cut halves are not carried across cuts (next shot needs `robot_wreck` approximations) (SP01 sh_s6_033 → 034).
+- DONE (v13b `thermal: { dead: "cold" }` + motion 42 exact cut-out grade + the crowd `enter` tint kept, 2026-11-23) — `look: "thermal"`: plate cut-outs (fg occluders, e.g. cars) are greyed differently from the plate → lighter patches with visible polygon edges (SP01 sh_s1_058); dead from a crowd `enter` phase are not tinted cold; dead still read as faint grey figures (v13 rule: the dead run cold = should vanish / near-black).
+- DONE motion 42 (2026-11-23: the whole layer turns with the roll; `roll: "all"` at any level) — `cam.roll` tilts the plate but barely the `pov_arms` layer (screen-space) → POV dutch angles read weak (SP01 sh_s1_002/003/007).
+- DONE 2026-11-23 (debt pass 4: actor `was_cut`) — Robot cut halves are not carried across cuts (next shot needs `robot_wreck` approximations) (SP01 sh_s6_033 → 034).
 - action-detail IDLE flags the kneeling legs of a waist-cut robot as an idle robot (false alarm, SP01 sh_s6_067).
 
 ## From H2-E038 armed-allies pass (2026-11-21)
@@ -210,6 +200,9 @@ box doors until rebuilt.
   frozen fixture `pipeline/h2/fixtures/smoke/` (`visual-smoke.mjs --freeze` to re-make it, `--live` for the old mode, `--engine <dir>` to bisect).
 - DONE — the motion-31 atmos tint measured "far" by screen height (230 px), so on a wide shot (every figure small) it tinted the foreground cast
   too; now by depth in the plate (scale ÷ the plate's near foot line). Found by the frozen smoke.
+- DONE 2026-11-23 (owner: "bỏ tính năng làm mờ xa/gần") — the motion-31 atmos depth tint is REMOVED everywhere (filters `at31_*`, frame hook
+  `m31_atmos`); a written `stage.atmos` is ignored; motion 31 keeps only the J-cut / L-cut ambience. Smoke checks `m31_no_depth_fade` /
+  `m29_rim_no_depth_tint` replace the atmos ones.
 - Note — several older fixes are gated on the episode id ≥ E030 (`stairsOn` tread rest, `e30G` one-hand aim) instead of a motion level; motion 37
   opened the aim one to every episode. The tread rest (`stairRest`) looks wrong on steep flights (≈ 50°: the body hangs head-down), so it stays gated.
 
@@ -229,8 +222,10 @@ box doors until rebuilt.
 - DONE — the horse + riding (mount / dismount, gallop seat, aim from the saddle), dogs that bite / hold / topple / bark / get knocked, animal
   foley, fight-gen dog beats, `who: "animal:<species>"` (guide/animals-farm-site.md "Animals pass 1").
 - DONE 2026-11-23 (weak-spot pass) — animals in front / back views (motion 39 auto along the depth), riders head-on / from behind, lying on the side alive (`lie_side`), the rider's far leg hidden, `knocked { by }`, small dogs hanging off an arm.
-- OPEN (package 2 / 3, owner's choice) — gaze / tail / ear life, a three-quarter animal view, a lead
-  on a dog, people carrying small animals; more species (cat, goat, pig, chicken, feral dog / wolf); the stiff rear view of galloping cattle.
+- DONE 2026-11-23 (packages 2 + 3, motion 41) — gaze / tail / ear life, three-quarter view (slanting walks, view turns, `q_front` / `q_back`),
+  a lead on a dog (heel, held at the end), people carrying small animals (`holding`, `hold_animal` / `put_animal`), species cat / goat / pig /
+  wolf / feral_dog / chicken, the gallop head-on / from behind + the stampede rear view (E038 sh_s5_021) — guide "Animals packages 2 + 3".
+  OPEN: sounds for the new species.
 
 ## Engine debt pass 2 (2026-11-23)
 - DONE — one weapon list: the engine's loadout / drop list is `H2.WEAP_RE` (rig 90_motion_21_30.js; the stage's isW21 + the v13b drop read it,
@@ -259,5 +254,21 @@ box doors until rebuilt.
 - DONE — kit gaps: the trigger finger on carbine / marksman / shotgun (`finger: false` = none), `shape` keys `scaleX` / `scaleY`, jerrycan /
   fuel_can pour (POUR spout + tilt), `dance_ticket` unmirrored by default (`read: false` = old), props `bowling_ball` / `fire_bell`
   (`src/rig/99b_kit_props.js`).
-- OPEN — `van` door (a 3-D swinging door part like the car's), the transport helicopter, a two-can carry, the 305 px bed lying pose,
-  glasses-off step; animals packages 2 / 3; the `look: "thermal"` / `cam.roll` POV / robot halves across cuts / hill_sink / flame-mantle items.
+- DONE in debt pass 4 (below) — the van doors, the transport helicopter, the two-can carry, the bed lying pose, the glasses-off step and the
+  thermal / cam.roll POV / robot halves / hill_sink / flame-mantle items.
+
+## Engine debt pass 4 — kit gaps + motion 42 (2026-11-23; modules `src/stage/99l_kit_gaps42.js` + rig `99c_kit_gaps42.js`, regress `m42_check`)
+- DONE (any level) — `van` doors: `door` / `doors[]` with `part` "cab" (swings out like the car's) / "side" (the sliding cargo door) / "rear"
+  (two leaves) — guide/vehicles.md "Van doors" [E020 sh_s6_030].
+- DONE (any level) — vehicle `transport_heli`: tandem rotors, rear `ramp` lowering to the ground, crew `door`, seats on the ramp —
+  guide/aircraft.md "Transport helicopter" [E018 v05].
+- DONE (any level) — the two-can carry `prop: { type, pair: true }` (a twin in hand 0, both arms hanging); steps `glasses_off` / `glasses_on`;
+  OBJ `bed_line` (a figure lying fitted to a painted bed of any length / slant + pillow + blanket) — guide/cast-items.md "Kit gaps 2026-11-23" [E018, E029].
+- DONE (any level) — robot `was_cut`: the pieces of a robot cut in the shot before, lying where the cut left them — guide/robots.md "Pieces
+  across a cut" [SP01 sh_s6_033 → 034].
+- DONE (motion 42) — `look: "thermal"` cut-outs take the plate's exact grade (no light patches); (any level) a crowd `enter` phase keeps the
+  thermal tint. The dead as near-black = the existing `thermal: { dead: "cold" }` [SP01 sh_s1_058].
+- DONE (motion 42, or `roll: "all"`) — `cam.roll` turns the whole `pov_arms` layer [SP01 sh_s1_002/003/007].
+- DONE (motion 42, or `drag: false`) — `hill_sink` sinks the pile inside its own outline; `hold` polygons (a catwalk deck) stay [E038 MK2].
+- DONE (motion 42) — a low / dying F17 flame unit is a small tongue, never a flat lens (lying-body mantle, low sheets); far fire rows merge
+  into a ragged band [E038 sh_s10_029, sh_s5_018]. All in guide/set-pieces.md "Motion 42".

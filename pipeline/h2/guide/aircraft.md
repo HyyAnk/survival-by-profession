@@ -260,3 +260,18 @@ condensation fog bursts over the cabin at `at` and rushes out (`fog: false`); th
 (`lines: false`). `kinds` (["paper", "napkin", "paper", "glass", "cup"], cycled), `s` (px per rig unit — the figures' scale there; the
 default reads the plate ground at the area), `size` (× 1), `seed`, `front` (true). Pair: `plate_fade` cabin_night → `cabin_open_night`
 (dur 0.12, the door gone), `fx.shake` 0.5 s, people grabbing seats / crouching, the wind-roar SFX (`cabin-decompression-roar`).
+
+
+## Transport helicopter (kit 2026-11-23, any level) — vehicle `transport_heli`
+`{ type: "vehicle", kind: "transport_heli", id, x, y (the wheels on the ground / its belly line in the air), s?, face? (1 = nose right), color?
+("#4a5236" olive, "#3d4449" charcoal), moves, run (rotor spin-up / wind-down like utility_heli), rotor: false, ramp, door, hover?, cabinLight?,
+beacon, lights, tilt }` — a tandem-rotor transport seen side-on (≈ 16 m = 880 units; two three-blade rotors turning opposite ways, a sponson,
+two engine pods on the rear pylon, fixed wheels, a row of cabin windows, the crew door behind the cockpit).
+- **`ramp: 0..1 | [[t, v], …] | { at, dur? (1.6), open? (1), close? }`** — the rear ramp lowers about its hinge under the tail until its lip
+  touches the ground (open = the ridged tread face up); the cargo opening behind it shows the cabin (red night light, troop-seat webbing;
+  `cabinLight: "white" | "off"`). The lip on the ground is ≈ 470 units behind the centre: stage x − face × s × 470.
+- **`door: 0..1 | [[t, v], …]`** — the crew door opens dark. `hover: true | { bob, rate, roll }` — a gentle bob and roll in the air.
+- **Seats**: `pilot` / `copilot` (behind the cockpit glass), `cabin1` … `cabin4` (troop seats, heads in the windows), `door` (in the crew door),
+  `ramp` / `ramp2` (standing ON the ramp, up / low end — they follow it as it lowers; drawn in front). Walk people off with a `go` from the
+  ramp lip once it is down.
+Demo `episodes/H2-E018_teacher_zombie/h2/_demo/kit42_heli.json` (KH_ramp / KH_hover / KH_zoom).
