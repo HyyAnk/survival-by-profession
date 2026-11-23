@@ -28,25 +28,29 @@ export function assembleTarget({ srcDir }) {
   const manifestPath = path.join(srcDir, "manifest.json");
   if (!fs.existsSync(manifestPath)) throw new Error(`Missing manifest: ${manifestPath}`);
   const mf = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-  const eol = mf.eol || "\r\n";
+  // Always LF (2026-11-23): editors / agents on Windows wrote some modules CRLF and others LF, so the dist carried mixed
+  // line endings. Every source is read through lf(); a CRLF inside a template literal is LF to JS anyway (same code).
+  const eol = "\n";
+  const lf = (s) => s.replace(/\r\n?/g, "\n");
+  const read = (p) => lf(fs.readFileSync(p, "utf8"));
   const parts = [];
   const stats = [];
 
   if (mf.header) {
     const hp = path.join(srcDir, mf.header);
-    const h = fs.readFileSync(hp, "utf8");
+    const h = read(hp);
     parts.push(h);
     stats.push({ file: mf.header, lines: h.split(/\r?\n/).length, bytes: Buffer.byteLength(h, "utf8") });
   }
   for (const mod of mf.modules) {
     const mp = path.join(srcDir, mod);
-    const body = fs.readFileSync(mp, "utf8");
+    const body = read(mp);
     parts.push(body);
     stats.push({ file: mod, lines: body.split(/\r?\n/).length, bytes: Buffer.byteLength(body, "utf8") });
   }
   if (mf.footer) {
     const fp = path.join(srcDir, mf.footer);
-    const f = fs.readFileSync(fp, "utf8");
+    const f = read(fp);
     parts.push(f);
     stats.push({ file: mf.footer, lines: f.split(/\r?\n/).length, bytes: Buffer.byteLength(f, "utf8") });
   }
