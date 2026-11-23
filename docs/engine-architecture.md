@@ -39,6 +39,7 @@ or by these names:
 | animals | `98_animals39`, `98b_animals41` | `99j_animals39`, `99m_animals41` |
 | kit gaps (debt pass 4) | `99c_kit_gaps42` | `99l_kit_gaps42` (+ van doors in `96_motion_24_27_3d`) |
 | water (motion 43) | `99d_water43` | `99n_water43` (+ one line in `60f_e029_set_pieces` wade: `it.wlFn`) |
+| barricades (motion 45) | `99e_barricade45` | `99o_barricade45` |
 | per-episode kits / set pieces | `30a`–`30f` (E009–E024), `40_ep_e025_e029`, `60a`–`60e` (E030–E034), `70a`–`70c` (E035–E038, E019, E020), `80_robots_sp01_e016`, `96_e018_v13_items`, `97b_e018_v13b` | `50a`–`50f` (E019–E025), `60b`–`60h` (E026–E030), `70a`–`70e` (E031–E032), `80a`–`80f` (E033–E036), `85a`–`85c` (E037, E019, E038), `90a`–`90f` (SP01, E019 collapse), `94b_e038_v08`, `94c_e016_meridian`, `99h_e018_v13b` |
 
 ### Gates: motion level first, episode id only for three old fixes
@@ -72,6 +73,17 @@ episode since debt pass 3 (2026-11-23, owner); `epSince()` stays as a no-op. Nev
   `water43` (installs `it.wlFn` on the wade lists 60f built: the level / depth per body, swimmers skipped), wrapped `OBJ.floodwater` / `OBJ.float_debris`
   draws (y from the level), joints hook (the climb out by phase, floating bodies bob), OBJ `puddle`; `H2Stage.W43` (surfNow / strokeNow / wadeDepth /
   rainOn / groundWet / climbs / rises) for `pipeline/h2/foley.mjs`. Guide `pipeline/h2/guide/water.md`, regress `m43_check`
+- `99o_barricade45.js` (+ rig `99e_barricade45.js`): the barricade pass, motion 45 (2026-11-23) — gate `S.m45` (set with m37..m43 in `30_shot_runtime.js`)
+  for the automatic parts (an arm by a strike's contact jerks back, the arms of a killed `gap_arms.actors` dead go limp, brace poses by an `assault` door
+  jolt); opt-in at any level: OBJ `gap_arms` (`openings45`: one opening model per shape — slit (door_hands' leaf edges, re-implemented as `leafEdge45`;
+  `door_hands` itself untouched) / bars / boards / hole / car_window / under / over; door_hands' two-bone arm + hand generalised: `armAt45` / `solve45` /
+  `handD45`; actors behind clipped to the openings like `porthole`), OBJ `boards` (`boardsCfg45`, `boardGaps45` = the openings for gap_arms, `gripPt` =
+  the board being held), OBJ `furniture` (box model `FUR` drawn in 3-D with the pair_carry projection `g3` / `pj45`, `orient45` lay / tilt / topple,
+  `furPos45` moves / stack / skid / shake, `gripPt` = the push face) + `PC25.LOAD.<kind>` furniture loads for `pair_carry`, OBJ `assault` (the conductor:
+  mount pre hook `barricade45` writes hinge `open` / `shake`, furniture `_sk45` / `_sh45` / `_top45`, boards `crack` / `off`, door_rack `shake` /
+  `skid`, barricade `topple`, bracers' `slide` jolts, a breach `gap_arms`; originals kept in `_orig45` so a re-mount rebuilds them), steps `hit_arm`
+  (poses built for the arm's height: `blowPose45`), nailing (`nailPose45`), grabs (victim go / struggle / ally grip); `H2Stage.B45.events(S)` →
+  `pipeline/h2/foley.mjs`; `S._b45warn` → validate. Guide `pipeline/h2/guide/barricades.md`, regress `m45_check`
 - `59_shared_utils.js`: `H2S_UTIL` (kv, tlist, sOf, adopt, toFront) shared by the set-piece modules 60b / 60c. Rig `99b_kit_props.js`: bowling_ball, fire_bell, the long-gun trigger finger.
 - `98_motion_31_export.js`: the `window.H2Stage` export only — motion 31 draws nothing any more (its atmospheric depth tint `stage.atmos` was removed 2026-11-23, owner: "bỏ tính năng làm mờ xa/gần"; its handheld micro-drift `cam.handheld` was removed 2026-11-23 too; a written `stage.atmos` / `cam.handheld` is ignored). Its J-cut / L-cut ambience lives in `pipeline/build.mjs`.
 

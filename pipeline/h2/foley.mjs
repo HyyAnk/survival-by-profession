@@ -277,6 +277,18 @@ function runShot(s) {
     for (const R of W43.rises(S)) { const A = S.actors[R.key], at = toShot(R.T + 0.12 * R.dur); if (!Number.isFinite(at)) continue; const sz = sizeOf(A, at); if (!sz.vis) continue; add("splash", "splash-small", at, 0.8 * sz.k, `${R.key} breaks the surface`, R.key + "rise", { pan: sz.pan, dist: sz.dist }); }
     for (const G of W43.climbs(S)) { const A = S.actors[G.key], at = toShot(G.T + 0.3 * G.dur); if (!Number.isFinite(at)) continue; const sz = sizeOf(A, at); if (!sz.vis) continue; add("splash", "water-climb", at, 0.75 * sz.k, `${G.key} climbs out of the water`, G.key + "climb", { pan: sz.pan, dist: sz.dist }); }
   }
+  // ---- barricade pass (motion 45 kit, 2026-11-23): nails, assault bangs, boards cracking / springing off, furniture toppling, chops — the
+  // engine's own events (H2Stage.B45.events); no motion gate: only gap_arms / boards / furniture / assault / hit_arm make them
+  if (H2Stage.B45) {
+    let ev = []; try { ev = H2Stage.B45.events(S); } catch (e) { ev = []; }
+    const G45 = { nail: ["hit-blunt", 0.55], bang: ["door-slam", 0.95], crack: ["fall-wood", 0.45], board_off: ["fall-wood", 0.7], topple: ["fall-wood", 1.0], crash: ["fall-wood", 1.0], chop: ["hit-blade", 0.85], hit_arm: ["hit-blunt", 0.7] };
+    for (const e of ev) {
+      const g = G45[e.kind]; if (!g) continue;
+      const at = toShot(e.t); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const grp = e.kind === "bang" && e.metal ? "door-slam-metal" : g[0];
+      add("b45", grp, at, g[1], `barricade ${e.kind}`, e.kind + (e.by || "") + e.t, { pan: Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0, room: indoor });
+    }
+  }
   // ---- rounds
   for (const ob of S.objs || []) {
     const o = ob.o; if (!o || o.type !== "gunfire") continue;
