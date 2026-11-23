@@ -234,7 +234,7 @@
     }
     const W = u < 0.5 ? A : B; if (W.mag) J.mag = true; if (W.magOut) J.magOut = true;
     // H2-E024: a bow's draw / aim blend between poses (the nocked arrow and an arrow in the hand switch at the middle)
-    if (A.bow || B.bow) { const a = A.bow || {}, b = B.bow || {}; J.bow = { aim: a.aim != null && b.aim != null ? lerp(a.aim, b.aim, u) : (u < 0.5 ? a.aim : b.aim), draw: lerp(a.draw || 0, b.draw || 0, u), block: lerp(a.block || 0, b.block || 0, u), cant: lerp(a.cant || 0, b.cant || 0, u), arrow: u < 0.5 ? !!a.arrow : !!b.arrow, hand: u < 0.5 ? a.hand : b.hand }; }
+    if (A.bow || B.bow) { const a = A.bow || {}, b = B.bow || {}; J.bow = { aim: a.aim != null && b.aim != null ? lerp(a.aim, b.aim, u) : (u < 0.5 ? a.aim : b.aim), draw: lerp(a.draw || 0, b.draw || 0, u), block: lerp(a.block || 0, b.block || 0, u), cant: lerp(a.cant || 0, b.cant || 0, u), arrow: u < 0.5 ? !!a.arrow : !!b.arrow, hand: u < 0.5 ? a.hand : b.hand, ...(a.view3 || b.view3 ? { view3: u < 0.5 ? a.view3 : b.view3 } : {}) }; } // archery 2026-11-23: the bow seen from behind / in front survives a blend
     if (A.sw || B.sw || A.lefty || B.lefty) swordBlend(A, B, J, u); // H2-E026 sword kit
     if (A.cqb || B.cqb) J.cqb = cqbBlend(A.cqb, B.cqb, u); // H2-E029 CQB kit
     if (A.pend != null || B.pend != null) J.pend = lerp(A.pend || 0, B.pend || 0, u); // H2-E020 v05: light_pole end turn-round

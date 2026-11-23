@@ -13,7 +13,11 @@
     "70_ep_e035_e038.js",
     "80_robots_sp01_e016.js",
     "90_motion_21_30.js",
-    "95_motion_32_extinguisher.js"
+    "95_motion_32_extinguisher.js",
+    "96_e018_v13_items.js",
+    "97_archery38.js",
+    "97b_e018_v13b.js",
+    "98_animals39.js"
   ],
   "footer": "_footer.js"
 }

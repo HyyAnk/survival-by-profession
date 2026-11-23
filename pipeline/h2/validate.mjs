@@ -96,6 +96,36 @@ for (const s of shots) {
     for (const b of bad) { errors++; console.log(`ERROR ${s.id}: ${b} — region must be a polygon [[x, y], [x, y], [x, y], …] (a box [x0, y0, x1, y1] draws NaN)`); } }
   for (const o of st.objects || []) if ((o.type === "rolldoor" || o.type === "hinge") && !o.door) W(s.id, `${o.type} without "door": measure the painted door into plates_meta["${st.plate}"].doors (plate_zoom.py) and name it`);
   for (const o of st.objects || []) if (!H2Stage.OBJ[o.type]) W(s.id, `unknown object type "${o.type}"`);
+  // in-car scenes (2026-11-23): car_cabin / plate_scroll fields, the cabin's seats, one rider per seat
+  for (const o of st.objects || []) {
+    const OB = H2Stage.OBJ[o.type];
+    if (OB && OB.keys) for (const k of Object.keys(o)) if (!OB.keys.includes(k) && !k.startsWith("_")) W(s.id, `${o.type} ${o.id || ""}: unknown field "${k}" (guide/car-interior.md)`);
+    if (o.type === "car_cabin" && o.view && !["side", "front", "rear"].includes(o.view)) W(s.id, `car_cabin ${o.id || ""}: view "${o.view}" — use side / front / rear`);
+    if (o.type === "car_cabin") { const taken = {}; for (const a of st.actors || []) if (a.ride === o.id) { const sk = a.seat || "driver"; if (!OB.seats.includes(sk)) W(s.id, `${a.who} rides car_cabin ${o.id}: seat "${sk}" — use ${OB.seats.join(" / ")}`); else if (taken[sk] && !(a.rideOn || taken[sk].rideOn)) W(s.id, `car_cabin ${o.id}: ${taken[sk].who} and ${a.who} both sit in "${sk}"`); taken[sk] = a; } }
+  }
+  // archery pass 2026-11-23: a crossbow shot needs a loaded crossbow (a `span` step between two shots; a prop with `empty` starts unloaded);
+  // a bow shot needs ≈ 1.5 s from the last (the nock) unless quick / nock: false; pull_arrow names its body
+  for (const a of st.actors || []) {
+    const steps = (a.do || []).filter((q) => typeof q.t === "number").sort((p, q) => p.t - q.t);
+    let pr = typeof a.prop === "string" ? { type: a.prop } : a.prop || null, loaded = !(pr && pr.empty), lastBow = null;
+    for (const q of steps) {
+      if (q.prop !== undefined) { pr = typeof q.prop === "string" ? { type: q.prop } : q.prop; if (pr && pr.type === "crossbow" && !pr.empty) loaded = true; }
+      if (q.span) loaded = true;
+      if (q.shoot && pr && pr.type === "crossbow") { if (!loaded) W(s.id, `${a.who} t ${q.t}: crossbow shot with no bolt on — span it first (step span, guide/archery.md)`); loaded = false; }
+      else if (q.shoot && pr && /bow$/.test(pr.type)) { const K = q.shoot; if (lastBow != null && K.nock !== false && q.t - lastBow < (K.quick ? 0.9 : 1.4)) W(s.id, `${a.who} t ${q.t}: bow shot ${(q.t - lastBow).toFixed(2)} s after the last — the nock needs ≥ ${K.quick ? 0.9 : 1.4} s (quick: true / nock: false)`); lastBow = q.t; }
+      if (q.pull_arrow && !(q.pull_arrow.target && (st.actors || []).some((b) => (b.key || String(b.who).split("@")[0]) === q.pull_arrow.target))) W(s.id, `${a.who} t ${q.t}: pull_arrow needs target: <the body's key>`);
+    }
+  }
+  // animals pass 1 (2026-11-23): bite / bark_at name a figure of the shot; ride / mount name an animal of the shot
+  { const keys = new Set((st.actors || []).map((b) => b.key || String(b.who).split("@")[0])), animal = (k) => (st.actors || []).some((b) => (b.key || String(b.who).split("@")[0]) === k && (/^animal:/.test(b.who || "") || (((ctx.H2_DATA.cast || {}).characters || {})[String(b.who).split("@")[0]] || {}).kind === "animal"));
+    for (const a of st.actors || []) {
+      for (const q of a.do || []) {
+        if (q.bite && !keys.has(q.bite.target)) W(s.id, `${a.key || a.who} t ${q.t}: bite target "${q.bite.target}" is not in the shot`);
+        if (q.bark_at && q.bark_at.target && !keys.has(q.bark_at.target)) W(s.id, `${a.key || a.who} t ${q.t}: bark_at target "${q.bark_at.target}" is not in the shot`);
+        if (q.mount && q.mount !== true && q.mount.horse && !animal(q.mount.horse)) W(s.id, `${a.key || a.who} t ${q.t}: mount horse "${q.mount.horse}" is not an animal of the shot`);
+      }
+      if (typeof a.ride === "string" && keys.has(a.ride) && !animal(a.ride) && !(st.objects || []).some((o) => o.id === a.ride)) W(s.id, `${a.key || a.who}: ride "${a.ride}" is an actor that is not an animal`);
+    } }
   // H2-E018: crowd go.spread is a FACTOR on the members' offsets (default 0.6), not px — 60 flings the crowd off the plate
   for (const c of st.crowd || []) for (const g of [c.go, ...(c.phases || []).map((p) => p.go)]) if (g && typeof g.spread === "number" && g.spread > 2) W(s.id, `crowd go.spread ${g.spread}: it is a factor (0.6 default, ≤ 1.5), not px — the members fly off the plate`);
   // motion 19b (crowd laser cut + remains): kill-wave `lcut` / `by`, crowd `remains` / `cut`, actor `cut` (guide/fights-combat.md "Crowds and remains (19b)")
@@ -271,6 +301,7 @@ for (const s of shots) {
       const [tx, ty, z] = m ? [+m[1], +m[2], +m[3]] : [0, 0, 1];
       for (const A of S.list) {
         if (A.cur.hidden) continue;
+        if (typeof A.ride === "string" && (st.objects || []).some((q) => q.type === "car_cabin" && q.id === A.ride && q.view === "rear") && /^back/.test(A.seat || "")) continue; // in-car rear view: the back-seat riders are over-the-shoulder foreground, not the framed subject
         const sx = A.cur.x * z + tx, sy = A.cur.y * z + ty, hy = A.headPx ? A.headPx[1] * z + ty : sy;
         const o = (out[A.key] ||= { off: 0, n: 0, walk: 0, hs: [] });
         o.n++;

@@ -901,9 +901,12 @@
         let prev = 0;
         const scroll = items.map((it) => { const need = Math.max(0, it.top + it.h + 70 * k - cBot); const r = { at: it.m.at ?? at0 + 0.45, from: prev, to: Math.max(prev, need) }; prev = r.to; return r; });
         let notice = null;
-        if (o.notice) { notice = el("g", { opacity: 0 }, G); const nw = sw - 60 * k, ny = sy + sh * 0.42; el("rect", { x: sx + 30 * k, y: ny, width: nw, height: 64 * k, rx: 32 * k, fill: "#3a4045", opacity: 0.92 }, notice); txt(o.notice.text || "No service", { x: sx + sw / 2, y: ny + 42 * k, "font-size": 26 * k, "font-weight": 700, fill: "#ffffff", "text-anchor": "middle" }, notice); }
+        // motion 37 (2026-11-23, E038 backlog "a notice clears the bubbles"): over a thread the pill sits just above the input bar and
+        // the chat scrolls up so the newest bubble ends above it (it covered the middle of the thread)
+        const n37 = !!(o.notice && o._stage && o._stage.m37 && o.messages && o.messages.length), ny37 = cBot - 76 * k;
+        if (o.notice) { notice = el("g", { opacity: 0 }, G); const nw = sw - 60 * k, ny = n37 ? ny37 : sy + sh * 0.42; el("rect", { x: sx + 30 * k, y: ny, width: nw, height: 64 * k, rx: 32 * k, fill: "#3a4045", opacity: 0.92 }, notice); txt(o.notice.text || "No service", { x: sx + sw / 2, y: ny + 42 * k, "font-size": 26 * k, "font-weight": 700, fill: "#ffffff", "text-anchor": "middle" }, notice); }
         phoneHand(G, o, { L, T, w, h, k });
-        return { G, items, dots, dd, sub, k, sy, SC, scroll, bars, notice };
+        return { G, items, dots, dd, sub, k, sy, SC, scroll, bars, notice, n37: n37 ? ny37 - 14 * k : null };
       },
       draw: (E, o, t, on) => {
         const a = o.at || 0, u = EASE.out(seg(t, a, a + 0.35));
@@ -927,6 +930,7 @@
         if (E.notice) { const na = o.notice.at ?? 0; E.notice.setAttribute("opacity", t >= na && (o.notice.until == null || t < o.notice.until) ? smooth(seg(t, na, na + 0.2)).toFixed(3) : 0); }
         let sc = 0;
         for (const r of E.scroll) { if (t >= r.at - 0.9) sc = lerp(r.from, r.to, smooth(seg(t, r.at - 0.9, r.at - 0.6))); }
+        if (E.n37 != null) { const na = o.notice.at ?? 0; if (t >= na && (o.notice.until == null || t < o.notice.until)) { const last = E.items.filter((it) => t >= (it.m.at ?? a + 0.45)).pop(); if (last) sc += Math.max(0, last.top + last.h - sc - E.n37) * smooth(seg(t, na, na + 0.3)); } } // M37: room for the pill
         E.SC.setAttribute("transform", `translate(0,${(-sc).toFixed(1)})`);
       },
     },
@@ -993,12 +997,16 @@
     doors: {
       // two sliding glass panels inside an opening (x, y top-left, w, h); open: [[t, amount 0..1], …]
       // H2-E022: `opaque: true` = two steel leaves (no see-through; `fill` default #7b8288) sliding apart the same way
-      make: (g, o) => { const G = el("g", {}, g); const mk = () => el("rect", { y: o.y, width: o.w / 2, height: o.h, fill: o.fill || (o.opaque ? "#7b8288" : "#bfe3ea"), "fill-opacity": o.opaque ? 1 : 0.45, stroke: o.opaque ? "#3f454a" : "#3c5a62", "stroke-width": 3 }, G); return { G, a: mk(), b: mk() }; },
+      // 2026-11-23 (E018 backlog "glass doors draw semi-transparent leaves while opening": the plate's painted closed panels showed
+      // through the moving glass): `behind: "#hex"` fills the gap the leaves open (the room / dark beyond) and the plate under each
+      // leaf's travel; `glass: 0..1` = the panels' opacity (0.45)
+      make: (g, o) => { const G = el("g", {}, g); const gap = o.behind ? el("rect", { y: o.y, width: 0, height: o.h, fill: o.behind }, G) : null; const mk = () => el("rect", { y: o.y, width: o.w / 2, height: o.h, fill: o.fill || (o.opaque ? "#7b8288" : "#bfe3ea"), "fill-opacity": o.opaque ? 1 : o.glass ?? 0.45, stroke: o.opaque ? "#3f454a" : "#3c5a62", "stroke-width": 3 }, G); return { G, gap, a: mk(), b: mk() }; },
       draw: (E, o, t, on) => {
         const k = (o.open || [[0, 0]]); let v = k[0][1];
         for (let i = 0; i < k.length; i++) { if (t >= k[i][0]) { const nx = k[i + 1]; v = nx && t < nx[0] ? lerp(k[i][1], nx[1], smooth(seg(t, k[i][0], nx[0]))) : k[i][1]; } }
         const off = (o.w / 2) * v * 0.92;
         E.a.setAttribute("x", (o.x - off).toFixed(1)); E.b.setAttribute("x", (o.x + o.w / 2 + off).toFixed(1)); E.G.setAttribute("opacity", on ? 1 : 0);
+        if (E.gap) { E.gap.setAttribute("x", (o.x + o.w / 2 - off).toFixed(1)); E.gap.setAttribute("width", Math.max(0, 2 * off).toFixed(1)); }
       },
     },
     crack: {
@@ -1230,7 +1238,8 @@
     // fade it in over the lit one in one direction"): { plate: "<twin plate id: same camera, lights off>", at, dur, dir?:
     // "right" (default: the dark sweeps left → right) | "left" | "down" | "up", feather? (0..1 of the frame, 0.22: the soft edge),
     // beats? (n: the sweep moves in n pushes with pauses — district by district), to? (0..1, how far the sweep gets, default 1),
-    // region?: [[x, y], …] (only inside this polygon, stage px; e.g. the city behind the helipad, not the pad) }
+    // region?: [[x, y], …] (only inside this polygon, stage px; e.g. the city behind the helipad, not the pad), out?: t | { at, dur?, beats? }
+    // (2026-11-23: the twin pulls back the way it came — power back on; dur defaults to `dur`) }
     // The twin must be a `base` variant of the shot's plate (plate_lock keeps it aligned). The cut-out occluders of the shot get
     // the same fade. dur 0 = already out at `at`.
     plate_fade: {
@@ -1257,7 +1266,9 @@
         let u = d > 0 ? clamp((t - a) / d, 0, 1) : t >= a ? 1 : 0;
         if (n > 1 && u > 0 && u < 1) { const k = Math.min(n - 1, Math.floor(u * n)), f = u * n - k; u = (k + smooth(clamp(f / 0.45, 0, 1))) / n; } else u = smooth(u);
         // the soft edge travels from before the frame (nothing dark) to past it (all dark), stopping at `to`
-        const p = -fe + (1 + 2 * fe) * u * end + (end < 1 ? 0 : 0);
+        let p = -fe + (1 + 2 * fe) * u * end + (end < 1 ? 0 : 0);
+        // 2026-11-23: `out: t | { at, dur?, beats? }` — the twin pulls back the way it came (the lights come back on, last out first on)
+        if (o.out != null) { const O = typeof o.out === "number" ? { at: o.out } : o.out, od = O.dur ?? d, ob = O.beats || 0; let v = od > 0 ? clamp((t - (O.at ?? 0)) / od, 0, 1) : t >= (O.at ?? 0) ? 1 : 0; if (ob > 1 && v > 0 && v < 1) { const k = Math.min(ob - 1, Math.floor(v * ob)), f = v * ob - k; v = (k + smooth(clamp(f / 0.45, 0, 1))) / ob; } else v = smooth(v); p -= (p + fe) * v; }
         const o1 = clamp(p - fe / 2, 0, 1), o2 = clamp(p + fe / 2, 0, 1);
         E.st[1].setAttribute("offset", o1.toFixed(4)); E.st[2].setAttribute("offset", Math.max(o1, o2).toFixed(4));
         if (p - fe / 2 <= 0) E.st[0].setAttribute("stop-color", p + fe / 2 <= 0 ? "#000" : "#fff"); else E.st[0].setAttribute("stop-color", "#fff");

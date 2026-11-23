@@ -105,13 +105,13 @@ neither side clean (painted half open hinged door) still needs a plate variant; 
 box doors until rebuilt.
 
 ## From H2-E029 fight agents (2026-11-06)
-- gunfire `turn:false` aims with the actor's explicit `s` and ignores its ground-line scale (bus roof s8_014 needed `s: 1.33`;
+- DONE motion 37 (2026-11-23: every episode at 37 aims by the scale on the shooter's own ground — it was ids ≥ E030 only) — gunfire `turn:false` aims with the actor's explicit `s` and ignores its ground-line scale (bus roof s8_014 needed `s: 1.33`;
   rope rider s1_037 aimed ~80 px low, target offset by hand). Fix in stage.js, then remove the hand offsets in E029 p01/p08.
-- fight-gen: a sloped queue (stairs) puts every zombie at the front zombie's y; it should follow the ground line per zombie.
-- fight-gen: does not set `offWalk` for actors on non-walk grounds (stair flights, roofs); agents add it in a post-pass.
-- fight-gen: the guards of Day 0 (living men who shoot back) cannot be generated: enemies are always zombies without guns.
+- DONE 2026-11-23 (queue slots already on the lane's `ground` line; now also the default / left-right `from` + the open-floor walk-in start, and a named standing blow at a head clearly above / below on the flight becomes `hit`, `exact: true` keeps it — guide/close-quarters.md "On a stair lane") — fight-gen: a sloped queue (stairs) puts every zombie at the front zombie's y; it should follow the ground line per zombie.
+- DONE 2026-11-23 (fight-gen writes `offWalk` for fighters on a lined ground or mostly off the walk area; `offWalk: false` keeps it off) — fight-gen: does not set `offWalk` for actors on non-walk grounds (stair flights, roofs); agents add it in a post-pass.
+- DONE motion 34 (2026-11-22, fight-gen `gunmen` + beats enemy_fire / take_cover / fire_at / surrender — guide/gunmen.md) — fight-gen: the guards of Day 0 (living men who shoot back) cannot be generated: enemies are always zombies without guns.
 - No two-can carry prop (rope `load` cannot offset from the hand); no lying pose fitting a 305 px bed; no glasses-off step.
-- gunfire `front: false` does not draw tracers behind the actors (E029 s10_030/031 turned tracers off instead).
+- DONE 2026-11-23 (gunfire `tracerBack: true`: tracers in the back layer, flash / smoke / brass with the gun — guide/close-quarters.md "Motion 37") — gunfire `front: false` does not draw tracers behind the actors (E029 s10_030/031 turned tracers off instead).
 - DONE 2026-11-13 (env.json `norm` + env5, stills redrawn only when their shot changed; tween durations fuzzy-matched 2026-11-22 — docs/render-patch-cache.md) — render-chunks (E029 2026-11-06): re-voicing 8 lines changed the narration envelope everywhere (envelope.py normalises to the
   WHOLE narration's 95th percentile), so 12 unchanged blocks hashed differently (env3 line only) and a re-stilled status-card
   background (byte-different jpg, same picture) flagged one more → 65 % "to render" instead of 15 %. Relinked by hand
@@ -125,18 +125,18 @@ box doors until rebuilt.
 - **Plates_meta `ext` scalar vs real margins**: reused v04 metas carried `ext: 0.25` while the `__ext.jpg` margins were different →
   stretched plates at zoom < 1. Fixed by template-fitting each `__ext.jpg` (scratchpad extfit.py logic): plate-extend should refuse a
   scalar or verify `ext` against the image (or h2-merge should check it).
-- `plate_fade` has no reverse/fade-out; vehicles are not depth-sorted with actors (a van wheel drew over the fisherman); `lie_front`:
-  reach-check and the renderer put the head on opposite sides; no head-shake cycle; `jerrycan` has no pour tilt.
+- DONE 2026-11-23 (`plate_fade out: t | { at, dur, beats }`) — `plate_fade` has no reverse/fade-out. NOT REPRODUCED 2026-11-23 (vehicles sort live by their ground y; a van at y 880 draws over an actor at 860 and under one at 900, old and motion-24 vans): vehicles are not depth-sorted with actors (a van wheel drew over the fisherman); NOT REPRODUCED 2026-11-23 (reach-check and the render both put a `lie_front` head on the face side and the auto blow lands on it): `lie_front`:
+  reach-check and the renderer put the head on opposite sides; DONE (cycle `shake_head`): no head-shake cycle; OPEN: `jerrycan` has no pour tilt.
 - Missing props: bowling ball, round fire bell (code shapes used), a signpost with a panel (a `staff` pole used), a BENT bar, a
-  transport helicopter with a rear ramp (olive `air_ambulance` used), passing scenery for cab windows (cab shots feel parked).
-- Glass `doors` (library double doors) draw semi-transparent leaves while opening.
-- (H2-E018, 2026-11-07) `tumble` with `slope: "auto"` on a right-hand flight (`flight_r`) rolls the body the LEFT flight's way —
+  transport helicopter with a rear ramp (olive `air_ambulance` used); DONE 2026-11-23 (`car_cabin` + `plate_scroll`, guide/car-interior.md): passing scenery for cab windows (cab shots feel parked). (The signpost panel `staff.plate` and `steel_bar.bent` were added 2026-11-07, below.)
+- DONE 2026-11-23 (sliding `doors` `behind: "#hex"` fills the gap the leaves open, `glass: 0..1`) — Glass `doors` (library double doors) draw semi-transparent leaves while opening.
+- DONE motion 37 (2026-11-23: along the line whichever way the body faces, ≤ 24°, about the hip — guide/close-quarters.md "Motion 37") — (H2-E018, 2026-11-07) `tumble` with `slope: "auto"` on a right-hand flight (`flight_r`) rolls the body the LEFT flight's way —
   sh_s5_039 used flat tumbles instead. New opt-in rig options this pass: `staff.plate` (signpost plate), `steel_bar.bent`.
 
 ## From H2-E020 v05 fix pass (2026-11-08)
 - `van` kind: no `door` option — the cab door had to be hand-drawn shapes (E020 sh_s6_030).
 - lamp_bar `clip` ride: `rideFace` cannot change over time — turning on the bar needs two "you" copies swapped by hide/show (E020 sh_s2_012/014).
-- `ob_truck` / `box_truck`: side view only — no rear/front/yaw view like the car kinds (E020 sh_s5_023 used a plain code box).
+- PARTLY DONE (motion 24: `box_truck` is a 3-D vehicle — any heading / 3/4 view; `ob_truck` still side only) — `ob_truck` / `box_truck`: side view only — no rear/front/yaw view like the car kinds (E020 sh_s5_023 used a plain code box).
 - No visible trigger finger / hand on a long gun in aim poses — a "close on the finger on the trigger" beat cannot be drawn (E020 sh_s10_044).
 - `shape` scale is uniform only — a cloth rising/unfurling cannot stretch on one axis (E020 sh_s3_004).
 
@@ -149,9 +149,9 @@ box doors until rebuilt.
 - DONE (H2-E038 A: burn strikes measured as flame reach) — reach-check cannot see burn strikes (the mount strips `strike { pose: "burn" }` before `contacts()`): agents checked burn reach by hand.
 - NOT REPRODUCED 2026-11-22 (motion 33 pass: the F03 sh_s2_007 shove and a demo both sit down hard on the current engine) — A shove with `hit.getup` sometimes leaves the dead STANDING (F03 sh_s2_007, F07): the knockdown had to be written by hand.
 - `hill_sink` on a plate drags everything above the polygon (the catwalk + back wall) down with the pile: MK2 used a plate_fade to the sunk twin.
-- The pitchfork is drawn longer than the reach the fight matrix accepts: tines pass the head at accepted distances (p06 010_1, p07 024).
+- DONE motion 37 (2026-11-23: tine tips drawn at 66 = the matrix point) — The pitchfork is drawn longer than the reach the fight matrix accepts: tines pass the head at accepted distances (p06 010_1, p07 024).
 - DONE motion 17 (fire pass 2026-11-19, set-pieces.md "Fire (motion 17)"): `path_fire` near the lens draws big flat flame blobs (needs h ≈ 1.2, low ≈ 0.12); p05 sh_s5_017 / cold open sh_s1_006.
-- `phone_ui` `notice` with a message thread clears the chat bubbles.
+- DONE motion 37 (2026-11-23: over a thread the pill sits above the input bar and the chat scrolls up — it covered the middle of the thread) — `phone_ui` `notice` with a message thread clears the chat bubbles.
 - DONE motion 17 (whole-figure char): Burnt bodies keep their clothes' colours after a cut (only the head reads charcoal) — p05 sh_s5_012/014.
 - Code rear view of galloping cattle near the lens is big and stiff (p05 sh_s5_021).
 
@@ -171,3 +171,25 @@ box doors until rebuilt.
 - DONE motion 33 (the height re-pick: same kind that fits, else nearest kind, else pickBlow) — From a raised deck / porch, body blows at a dead one standing on the ground below miss by 11–17 u for bat_swing_mid / bar_backhand / bar_fend / bat_sweep; only bat_swing_low reaches (A57).
 - DONE (verified 2026-11-22: the motion-26 fix of 2026-11-21 keeps slasher variants at the head's height, ≤ 2 u) — motion-26 reach filter checks distance, not height: an un-`vary:false` slasher kill can vary to bar_whip and land ~11 u too high (engine fix agent note).
 - DONE 2026-11-22 (reach-check: fend along the haft; fend / pin / trip / takedown / clinch shots counted) — reach-check measures `fend` shoves from the slasher tip, not the haft contact → false warnings (A21 sh_s3_032).
+
+## Engine hygiene (2026-11-23)
+- DONE — `h2-smoke` judged the LIVE H2-E018, so another session re-cutting E018 turned it red (5/7) with no engine change. It now runs on a
+  frozen fixture `pipeline/h2/fixtures/smoke/` (`visual-smoke.mjs --freeze` to re-make it, `--live` for the old mode, `--engine <dir>` to bisect).
+- DONE — the motion-31 atmos tint measured "far" by screen height (230 px), so on a wide shot (every figure small) it tinted the foreground cast
+  too; now by depth in the plate (scale ÷ the plate's near foot line). Found by the frozen smoke.
+- Note — several older fixes are gated on the episode id ≥ E030 (`stairsOn` tread rest, `e30G` one-hand aim) instead of a motion level; motion 37
+  opened the aim one to every episode. The tread rest (`stairRest`) looks wrong on steep flights (≈ 50°: the body hangs head-down), so it stays gated.
+
+## Archery pass (2026-11-23)
+- DONE — crossbow on par with the bow (`shoot`, bolts that stick, `span`, quiver count), auto foley for bows / crossbows, gates read arrows,
+  fight-gen beats, quick / on-the-move / fire arrows, pull / pick arrows, bows from behind / in front (guide/archery.md "Archery pass 2026-11-23").
+- DONE 2026-11-23 (weak-spot pass) — fight-gen's shot-beat placement in a choke lane sent the front dead one to queue slot 1 BEHIND where it
+  stood (it walked away from the shooter): it now comes on toward the hero; `pick_arrow` walks up to the arrow; `pull_arrow` stands by the
+  arrow's real point on the lying body, off the body; crowd arrow volleys take `fire` / `bolt` / depth; the crossbow can be spanned by hand
+  (`span { by: "hand" }`); the bow from behind / in front has tapered limbs that bend with the draw.
+
+## Animals pass 1 (2026-11-23)
+- DONE — the horse + riding (mount / dismount, gallop seat, aim from the saddle), dogs that bite / hold / topple / bark / get knocked, animal
+  foley, fight-gen dog beats, `who: "animal:<species>"` (guide/animals-farm-site.md "Animals pass 1").
+- OPEN (package 2 / 3, owner's choice) — animals in front / back views and lying on the side (open since H2-E005), gaze / tail / ear life, a lead
+  on a dog, people carrying small animals; more species (cat, goat, pig, chicken, feral dog / wolf); the stiff rear view of galloping cattle.

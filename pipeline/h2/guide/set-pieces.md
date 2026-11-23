@@ -2828,3 +2828,17 @@ lingering disc); sparks thrown out under gravity (`sparks`, 26); a white-hot spl
 (`split: false | { len (90 px), dir (deg from straight down) }`). The white-out / flicker run on VIDEO time — a `stage.slowmo` window
 over the strike does not stretch it; sparks and the split slow down with the shot. Pair it with a `plate_fade` to the struck plate
 (split tree) right after the white-out, `smoke`, thunder `sfx`. `w` scales the bolt width.
+
+## Occluder jolts (H2-E018 v13, 2026-11-23) — `stage.fg_fx`
+
+A plate cut-out (an `fg` occluder: a painted steel cabinet, a bench stack, a door leaf) shakes or tilts a few px about its base when the
+story hits it from behind — bodies pounding a cabinet, a stack shoved. Any motion level, opt-in. Engine: `99i_e018_fightfix.js` (a frame
+hook; outside the keys' windows the piece has no transform: frame-identical).
+
+- **`stage.fg_fx: { "<fg id>": { jolt: [[t, px, dur? (0.35)], …], rock: [[t, deg, dur? (0.7)], …], pivot?: [x, y] } }`** — for the
+  plate's own pieces (plates_meta / `h2/fg/<plate>.json` ids); a shot's own `stage.fg` piece may carry `jolt` / `rock` / `pivot` itself.
+- `jolt`: a sharp shove that rings out (≈ 7 Hz, damped; + a little lift and a tilt of 0.12° per px). `rock`: one tilt about the base
+  that settles (`deg`, − = the other way). The pivot defaults to the bottom middle of the polygon. Keep it to a few px / 1–3°: what the
+  move uncovers is the same plate, so a small move reads right — a big one shows the doubled edge.
+- Pair it with the sound (`hit-metal` / `cabinet-thud`) and the dead's struggle behind it. Demo `v13f_fgjolt` (prep_cabinet_night's
+  `cabinet`) in `episodes/H2-E018_teacher_zombie/h2/_demo/v13f_fight.json`.

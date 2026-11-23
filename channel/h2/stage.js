@@ -1700,7 +1700,7 @@
       if (CUR && stairsOn(D.stairs) && (r2F || (typeof D.slope !== "number" && !st.cqMove))) { if (!A._dj.end) A._dj.end = downJ(dSty, 99, A._dj.J, D.dur || 0.9); const R = (r2F ? H2_E033F.stairRest : stairRestFall)(Jd, A._dj.end, tau, D.dur, st.x, st.y, st.face || 1, (st.sNow || 1) * (A.spec.height || 1), CUR.plate, st.ground); if (R) return R; } // H2-E030 E: at rest ON the stair treads (2F: a numeric slope / a tumble end too, a steep flight across one tread)
       // H2-E026 fixes: down `slope` (screen deg of the ground line, + = falling to the right; true / "auto" = the plate ground
       // line's `line` under the feet) — the body tips onto the slope about its feet as it lands (a body on stair treads)
-      if (D.slope != null && D.slope !== false) { const sl = D.slope === true || D.slope === "auto" ? groundSlope(CUR ? CUR.plate : null, st.x, st.y, st.ground) : D.slope; if (sl) { const w = D.dur === 0 ? 1 : smooth(clamp((tau - 0.35 * (D.dur || 0.9)) / (0.65 * (D.dur || 0.9)), 0, 1)); return rotJ(Jd, [0, 0], (st.face || 1) * sl * w + (D.slopeAdd || 0) * w); } }
+      if (D.slope != null && D.slope !== false) { const sl = D.slope === true || D.slope === "auto" ? groundSlope(CUR ? CUR.plate : null, st.x, st.y, st.ground) : D.slope; if (sl) { const w = D.dur === 0 ? 1 : smooth(clamp((tau - 0.35 * (D.dur || 0.9)) / (0.65 * (D.dur || 0.9)), 0, 1)); if (CUR && CUR.m37) { const a = clamp(sl, -24, 24) * w + (D.slopeAdd || 0) * w; return rotJ(Jd, Jd.hip || [0, 0], a); } return rotJ(Jd, [0, 0], (st.face || 1) * sl * w + (D.slopeAdd || 0) * w); } } // M37: along the line whichever way the body faces (face × slope tipped a left-facing body the other flight's way), ≤ 24° (a steep flight stood it on its head), about the hip
       if (A._m18 && !D.alive && OBJ.__m18A) { const J18 = OBJ.__m18A.actorRest(A, st, Jd, tau, D); if (J18) return J18; } // motion 18 pass A: a body that drops onto the heap lies ON it
       return Jd;
     }
@@ -2710,9 +2710,12 @@
         let prev = 0;
         const scroll = items.map((it) => { const need = Math.max(0, it.top + it.h + 70 * k - cBot); const r = { at: it.m.at ?? at0 + 0.45, from: prev, to: Math.max(prev, need) }; prev = r.to; return r; });
         let notice = null;
-        if (o.notice) { notice = el("g", { opacity: 0 }, G); const nw = sw - 60 * k, ny = sy + sh * 0.42; el("rect", { x: sx + 30 * k, y: ny, width: nw, height: 64 * k, rx: 32 * k, fill: "#3a4045", opacity: 0.92 }, notice); txt(o.notice.text || "No service", { x: sx + sw / 2, y: ny + 42 * k, "font-size": 26 * k, "font-weight": 700, fill: "#ffffff", "text-anchor": "middle" }, notice); }
+        // motion 37 (2026-11-23, E038 backlog "a notice clears the bubbles"): over a thread the pill sits just above the input bar and
+        // the chat scrolls up so the newest bubble ends above it (it covered the middle of the thread)
+        const n37 = !!(o.notice && o._stage && o._stage.m37 && o.messages && o.messages.length), ny37 = cBot - 76 * k;
+        if (o.notice) { notice = el("g", { opacity: 0 }, G); const nw = sw - 60 * k, ny = n37 ? ny37 : sy + sh * 0.42; el("rect", { x: sx + 30 * k, y: ny, width: nw, height: 64 * k, rx: 32 * k, fill: "#3a4045", opacity: 0.92 }, notice); txt(o.notice.text || "No service", { x: sx + sw / 2, y: ny + 42 * k, "font-size": 26 * k, "font-weight": 700, fill: "#ffffff", "text-anchor": "middle" }, notice); }
         phoneHand(G, o, { L, T, w, h, k });
-        return { G, items, dots, dd, sub, k, sy, SC, scroll, bars, notice };
+        return { G, items, dots, dd, sub, k, sy, SC, scroll, bars, notice, n37: n37 ? ny37 - 14 * k : null };
       },
       draw: (E, o, t, on) => {
         const a = o.at || 0, u = EASE.out(seg(t, a, a + 0.35));
@@ -2736,6 +2739,7 @@
         if (E.notice) { const na = o.notice.at ?? 0; E.notice.setAttribute("opacity", t >= na && (o.notice.until == null || t < o.notice.until) ? smooth(seg(t, na, na + 0.2)).toFixed(3) : 0); }
         let sc = 0;
         for (const r of E.scroll) { if (t >= r.at - 0.9) sc = lerp(r.from, r.to, smooth(seg(t, r.at - 0.9, r.at - 0.6))); }
+        if (E.n37 != null) { const na = o.notice.at ?? 0; if (t >= na && (o.notice.until == null || t < o.notice.until)) { const last = E.items.filter((it) => t >= (it.m.at ?? a + 0.45)).pop(); if (last) sc += Math.max(0, last.top + last.h - sc - E.n37) * smooth(seg(t, na, na + 0.3)); } } // M37: room for the pill
         E.SC.setAttribute("transform", `translate(0,${(-sc).toFixed(1)})`);
       },
     },
@@ -2802,12 +2806,16 @@
     doors: {
       // two sliding glass panels inside an opening (x, y top-left, w, h); open: [[t, amount 0..1], …]
       // H2-E022: `opaque: true` = two steel leaves (no see-through; `fill` default #7b8288) sliding apart the same way
-      make: (g, o) => { const G = el("g", {}, g); const mk = () => el("rect", { y: o.y, width: o.w / 2, height: o.h, fill: o.fill || (o.opaque ? "#7b8288" : "#bfe3ea"), "fill-opacity": o.opaque ? 1 : 0.45, stroke: o.opaque ? "#3f454a" : "#3c5a62", "stroke-width": 3 }, G); return { G, a: mk(), b: mk() }; },
+      // 2026-11-23 (E018 backlog "glass doors draw semi-transparent leaves while opening": the plate's painted closed panels showed
+      // through the moving glass): `behind: "#hex"` fills the gap the leaves open (the room / dark beyond) and the plate under each
+      // leaf's travel; `glass: 0..1` = the panels' opacity (0.45)
+      make: (g, o) => { const G = el("g", {}, g); const gap = o.behind ? el("rect", { y: o.y, width: 0, height: o.h, fill: o.behind }, G) : null; const mk = () => el("rect", { y: o.y, width: o.w / 2, height: o.h, fill: o.fill || (o.opaque ? "#7b8288" : "#bfe3ea"), "fill-opacity": o.opaque ? 1 : o.glass ?? 0.45, stroke: o.opaque ? "#3f454a" : "#3c5a62", "stroke-width": 3 }, G); return { G, gap, a: mk(), b: mk() }; },
       draw: (E, o, t, on) => {
         const k = (o.open || [[0, 0]]); let v = k[0][1];
         for (let i = 0; i < k.length; i++) { if (t >= k[i][0]) { const nx = k[i + 1]; v = nx && t < nx[0] ? lerp(k[i][1], nx[1], smooth(seg(t, k[i][0], nx[0]))) : k[i][1]; } }
         const off = (o.w / 2) * v * 0.92;
         E.a.setAttribute("x", (o.x - off).toFixed(1)); E.b.setAttribute("x", (o.x + o.w / 2 + off).toFixed(1)); E.G.setAttribute("opacity", on ? 1 : 0);
+        if (E.gap) { E.gap.setAttribute("x", (o.x + o.w / 2 - off).toFixed(1)); E.gap.setAttribute("width", Math.max(0, 2 * off).toFixed(1)); }
       },
     },
     crack: {
@@ -3039,7 +3047,8 @@
     // fade it in over the lit one in one direction"): { plate: "<twin plate id: same camera, lights off>", at, dur, dir?:
     // "right" (default: the dark sweeps left → right) | "left" | "down" | "up", feather? (0..1 of the frame, 0.22: the soft edge),
     // beats? (n: the sweep moves in n pushes with pauses — district by district), to? (0..1, how far the sweep gets, default 1),
-    // region?: [[x, y], …] (only inside this polygon, stage px; e.g. the city behind the helipad, not the pad) }
+    // region?: [[x, y], …] (only inside this polygon, stage px; e.g. the city behind the helipad, not the pad), out?: t | { at, dur?, beats? }
+    // (2026-11-23: the twin pulls back the way it came — power back on; dur defaults to `dur`) }
     // The twin must be a `base` variant of the shot's plate (plate_lock keeps it aligned). The cut-out occluders of the shot get
     // the same fade. dur 0 = already out at `at`.
     plate_fade: {
@@ -3066,7 +3075,9 @@
         let u = d > 0 ? clamp((t - a) / d, 0, 1) : t >= a ? 1 : 0;
         if (n > 1 && u > 0 && u < 1) { const k = Math.min(n - 1, Math.floor(u * n)), f = u * n - k; u = (k + smooth(clamp(f / 0.45, 0, 1))) / n; } else u = smooth(u);
         // the soft edge travels from before the frame (nothing dark) to past it (all dark), stopping at `to`
-        const p = -fe + (1 + 2 * fe) * u * end + (end < 1 ? 0 : 0);
+        let p = -fe + (1 + 2 * fe) * u * end + (end < 1 ? 0 : 0);
+        // 2026-11-23: `out: t | { at, dur?, beats? }` — the twin pulls back the way it came (the lights come back on, last out first on)
+        if (o.out != null) { const O = typeof o.out === "number" ? { at: o.out } : o.out, od = O.dur ?? d, ob = O.beats || 0; let v = od > 0 ? clamp((t - (O.at ?? 0)) / od, 0, 1) : t >= (O.at ?? 0) ? 1 : 0; if (ob > 1 && v > 0 && v < 1) { const k = Math.min(ob - 1, Math.floor(v * ob)), f = v * ob - k; v = (k + smooth(clamp(f / 0.45, 0, 1))) / ob; } else v = smooth(v); p -= (p + fe) * v; }
         const o1 = clamp(p - fe / 2, 0, 1), o2 = clamp(p + fe / 2, 0, 1);
         E.st[1].setAttribute("offset", o1.toFixed(4)); E.st[2].setAttribute("offset", Math.max(o1, o2).toFixed(4));
         if (p - fe / 2 <= 0) E.st[0].setAttribute("stop-color", p + fe / 2 <= 0 ? "#000" : "#fff"); else E.st[0].setAttribute("stop-color", "#fff");
@@ -5959,6 +5970,7 @@
       S.m33 = !!((c32 && c32.motion >= 33) || (st && st.motion >= 33)); if (H.MATRIX) H.MATRIX._shot33 = S.m33; // motion 33: fight accuracy (M33S)
       S.m34 = !!((c32 && c32.motion >= 34) || (st && st.motion >= 34)); // motion 34: living gunmen (GUN34, a mount pre hook)
       S.m35 = !!((c32 && c32.motion >= 35) || (st && st.motion >= 35)); // motion 35: hand to hand (HAND35, a mount pre hook)
+      S.m37 = !!((c32 && c32.motion >= 37) || (st && st.motion >= 37)); if (H.MATRIX) H.MATRIX._shot37 = S.m37; S.m38 = !!((c32 && c32.motion >= 38) || (st && st.motion >= 38)); S.m39 = !!((c32 && c32.motion >= 39) || (st && st.motion >= 39)); /* motion 39: an animal walking along the depth turns head-on / away */ // motion 38: archery — a bow shot during a go shoots on the move; motion 37: backlog visual fixes 2026-11-23 (down / tumble slope by screen angle, pitchfork tips, …)
     }
     S.m15 = M15cast() || !!(st && st.motion >= 15); // M15: decided here, kept on the shot (S.m15) and its actors (A._m15)
     S.m17 = M17cast() || !!(st && st.motion >= 17); // M17 fire pass: decided here, read by objects (o._stage.m17), burning actors and crowds
@@ -5987,7 +5999,8 @@
     try { const ws = root.querySelectorAll ? [...root.querySelectorAll(".h2flashwrap")] : []; S.flashEls = ws.map((w) => ({ el: w, img: w.querySelector("img"), f: (st.flash || [])[+w.getAttribute("data-k")] || {} })); } catch (e) { S.flashEls = []; }
     const holes = (st.actors || []).flatMap((a) => (a.do || []).filter((q) => q.emerge && q.emerge.hole).map((q) => ({ type: "floor_hole", actor: a.key || a.who.split("@")[0], at: q.t - 0.3, until: q.emerge.hole.until ?? 1e9, ...(typeof q.emerge.hole === "object" ? q.emerge.hole : {}) })));
     for (const a of st.actors || []) if ((a.do || []).some((q) => q.wall_out) && !(st.objects || []).some((o) => o.type === "wall_hole" && o.actor === (a.key || a.who.split("@")[0]))) holes.push({ type: "wall_hole", actor: a.key || a.who.split("@")[0] }); // wall kit
-    (holes.length ? [...(st.objects || []), ...holes] : st.objects || []).forEach((o, k) => { const inActors = ["bike", "tractor", "vehicle", "hinge", "boat", "train", "mirror", "cablecar", "slidedoor", "handcart", "trolley", "robot_cam", "barrier", "fence", "shelf"].includes(o.type) || o.layer === "actors"; const isFront = o.front ?? (o.type === "rope" || o.type === "water" || o.type === "pour" || o.type === "tap" || o.type === "sparks" || o.type === "impact" || o.type === "trail" || o.type === "glint" || o.type === "gunfire" || o.type === "bullet_hit" || o.type === "glass_burst" || o.type === "lightning"); const g = el("g", {}, isFront ? front : inActors ? null : back); o._stage = S; const ob = { o, g, E: OBJ[o.type].make(g, o, `${shot.id}o${k}`), sortable: inActors }; S.objs.push(ob); });
+    (holes.length ? [...(st.objects || []), ...holes] : st.objects || []).forEach((o, k) => { const inActors = ["bike", "tractor", "vehicle", "hinge", "boat", "train", "mirror", "cablecar", "slidedoor", "handcart", "trolley", "robot_cam", "barrier", "fence", "shelf", "car_cabin"].includes(o.type) || o.layer === "actors"; const isFront = o.front ?? (o.type === "rope" || o.type === "water" || o.type === "pour" || o.type === "tap" || o.type === "sparks" || o.type === "impact" || o.type === "trail" || o.type === "glint" || o.type === "gunfire" || o.type === "bullet_hit" || o.type === "glass_burst" || o.type === "lightning"); const g = el("g", {}, isFront ? front : inActors ? null : back); o._stage = S; const ob = { o, g, E: OBJ[o.type].make(g, o, `${shot.id}o${k}`), sortable: inActors }; S.objs.push(ob); });
+    for (const C of st.crowd || []) for (const W of C.kill ? (Array.isArray(C.kill) ? C.kill : [C.kill]) : []) if (W && W.arrow && W.arrow.fire && W.burn == null) W.burn = typeof W.arrow.fire === "object" ? W.arrow.fire : true; // archery 2026-11-23: a fire volley sets the wave alight
     (st.crowd || []).forEach((C, k) => S.crowds.push({ C, m: buildCrowd(crowdL, C, S.plate, k) }));
     if (S.m17) for (const cw of S.crowds) Object.defineProperty(cw.C, "_m17", { value: true, configurable: true }); // M17: burning members draw the mantle
     if (S.m18) for (const cw of S.crowds) Object.defineProperty(cw.C, "_m18", { value: true, configurable: true }); // M18: crowd kills / reactions of the action-detail pass
@@ -6020,7 +6033,8 @@
         spec = { ...generic(cast, gm ? +gm[1] : a.seed ?? 900 + k) };
         if (a.dress) for (const f of ["hair", "headwear", "body", "face", "height", "kind"]) if (a.dress[f] !== undefined) spec[f] = a.dress[f];
         spec.id = (a.key || a.who) + ":" + (gm ? gm[1] : a.seed ?? k);
-      } else spec = resolve(cast, a.who, world, k);
+      } else if (/^animal:/.test(a.who || "")) spec = { kind: "animal", species: String(a.who).slice(7).split("@")[0], ...(a.dress || {}), id: (a.key || a.who) + ":" + k }; // animals pass 1 (2026-11-23): an animal with no cast entry (`dress` = its look: color, headColor, mane, blaze, tack, height)
+      else spec = resolve(cast, a.who, world, k);
       if (a.body_add || a.body_hide) spec = bodyEdit15(spec, a); // H2-E037 pass C: one shot's own body items (add / hide), any motion level
       const key = a.key || a.who.split("@")[0];
       const F = figure(actL, spec, { tag: `:${S.seed}:${k}` });
@@ -6069,9 +6083,11 @@
     if (S.m36) DEAD36.pre(S); // motion 36: a body killed earlier in the shot and struck again lies where it fell
     resolveAutoBlows(S); // fight matrix: strike `pose: "auto"` → the blow for the weapon in hand and the target's head height
     if (S.m33) M33S.place(S); // motion 33: a named weapon blow at a standing dead one is aimed and placed like `auto`
+    FIX18.afterAuto(S); // H2-E018 v13 fight fixes (99i, opt-in / exact): bayonet thrusts, fork fends, z_on_top targets, tiny goes, look_far walks
     if (H2_E026SW) H2_E026SW.pre(S); // H2-E026 sword kit: draw_sword / sheathe / blade_snap steps, sword smears
     if (H2_E029CQB) H2_E029CQB.pre(S); // H2-E029 CQB kit: knife / pistol draws, pump, dry fire, throw_over, drag, tumble knocks, blade strikes (hand, reach, turn)
     addStrikes(S); // COMBAT: strike / hit steps → wind-up, swing, hit-stop, recoil, fall, impact and camera
+    FIX18.afterStrikes(S); // H2-E018 v13 (99i): a pin's hold follows the body from where the landed thrust left him
     if (H2_E026SW) H2_E026SW.post(S); // H2-E026 sword kit: blade-on-blade clashes (spark, recoil, replica fold, the snap), kill puffs
     if (H2_E029CQB) H2_E029CQB.post(S); // H2-E029 CQB kit: a dust puff on every blade kill
     if (M13()) killPuffs13(S); // M13: the dry dust puff on every melee kill (the kits' own puffs kept, never doubled)
@@ -6079,6 +6095,7 @@
     if (M5()) autoTrails(S); // motion 5: smears on fast hand moves outside fights
     // pours tip the held container of their actor (pourTilt in actorState)
     for (const ob of S.objs) if (ob.o.type === "pour" && ob.o.actor && S.actors[ob.o.actor]) (S.actors[ob.o.actor].pours ||= []).push(ob.o);
+    if (H2_E024S && S._late38) H2_E024S.lateArchery(S); // archery 2026-11-23: a pull_arrow walks up to where the body really lies
     wear15(S); // H2-E037 pass C: `wear` steps / `body_off` (a worn item put back on, an item that starts off)
     if (OBJ.__sp01Bpost) OBJ.__sp01Bpost(S); // H2-SP01 pass B: robot cuts / falls / sparks (no-op without a security_robot actor)
     if (OBJ.__sp01Epost) OBJ.__sp01Epost(S); // H2-SP01 pass E: rounds on Nine spark (machine_hit), water_surge actor kills (no-op otherwise)
@@ -6324,9 +6341,10 @@
         if (ob && (A.rideOn || [[0, 1e9]]).some(([a, b]) => t >= a && t < b)) {
           const p = OBJ[ob.o.type].seat(ob.o, A.seat, t, S);
           cur.x = p.x; cur.y = p.y; cur.face = (p.face || 1) * (A.rideFace || 1); cur.rideS = p.s; cur.z = p.z; if (p.rot) cur.rideRot = p.rot; if (p.sink != null) cur.sink = p.sink; // H2-E037 pass B: an object seat may sink its rider (the airbag)
-          if (!A.do || !A.do.some((s2) => s2.pose && s2.t <= t)) cur.pose = p.pose || "stand";
+          if (OBJ[ob.o.type].seatCur) OBJ[ob.o.type].seatCur(ob.o, A, cur, t, S, p); else if (!A.do || !A.do.some((s2) => s2.pose && s2.t <= t)) cur.pose = p.pose || "stand"; // in-car scenes (2026-11-23): the cabin keeps a posed rider seated
         }
       }
+      if (A._mt39 && H2_ANIM39) H2_ANIM39.ride(S, A, cur, t); // animals pass 1 (2026-11-23): on horseback (ride an animal / mount / dismount)
       if (A.ride && !(Number.isFinite(cur.x) && Number.isFinite(cur.y))) cur.hidden = true; // H2-E022: a rider outside its rideOn window has no place: off stage
       if (cur.hidden) { A.F.g.setAttribute("opacity", 0); continue; }
       if (A._silEv !== null) applySilhouette(A, t, S); // H2-E030 engine pass F: silhouette (off unless the actor / a step asks)
@@ -6336,7 +6354,7 @@
       const s = cur.rideS || cur.sNow;
       if (A.spec.kind === "animal") {
         const ap = animalPoseAt(A, cur, t, s);
-        draw(A.F, { x: cur.x, y: cur.y, s, face: cur.face, pose: ap, t: t + (A.blinkOff || 0), alpha: cur.alpha ?? 1 });
+        draw(A.F, { x: cur.x, y: cur.y, s, face: cur.face, pose: ap, t: t + (A.blinkOff || 0), alpha: cur.alpha ?? 1, ...(H2_ANIM39 ? H2_ANIM39.view(S, A, cur, t) : {}) }); // animals: front / back view (99j)
         const hs = s * (A.spec.height || 1), hp = A.F.headPt || [0, -30];
         A.J = { head: { c: hp } }; A.headPx = [cur.x + cur.face * hp[0] * hs, cur.y + hp[1] * hs]; A.handPx = [A.headPx, A.headPx];
         continue;
@@ -6703,7 +6721,7 @@
 
   // ---- gunfire
   // { type: "gunfire", actor | vehicle: "<vehicle object id>", kind?: rifle|silenced|shotgun|pistol|hmg (default: the held gun's),
-  //   shots: [t…], bursts: [[t0, n, gap?]] (gap default: rifle 0.11, hmg 0.085), tracer?: true | [x, y] | false (hmg: every 3rd),
+  //   shots: [t…], bursts: [[t0, n, gap?]] (gap default: rifle 0.11, hmg 0.085), tracer?: true | [x, y] | false (hmg: every 3rd), tracerBack?: true (tracers behind the actors),
   //   brass?: false, floor?: y (where the brass lands; default the shooter's feet / the vehicle's wheels), recoil?: false,
   //   size?: 1 (flash), smoke?: false, brassLife?: s (2.5) }
   const FIRE = {
@@ -6744,7 +6762,10 @@
   function makeGunfire(g, o) {
     const E = { g };
     E.smoke = Array.from({ length: 8 }, () => el("circle", { fill: "#cfcac0", opacity: 0 }, g));
-    E.tr = Array.from({ length: 4 }, () => ({ o: el("path", { fill: "none", stroke: "#ffb347", "stroke-linecap": "round", opacity: 0 }, g), i: el("path", { fill: "none", stroke: "#fff6c8", "stroke-linecap": "round", opacity: 0 }, g) }));
+    // `tracerBack: true` (2026-11-23, E029 backlog): the tracers run in the BACK layer (behind every actor / occluder, e.g. rounds passing
+    // behind the people in the foreground) while the flash, smoke and brass stay with the gun
+    const tg = o.tracerBack && o._stage && o._stage.back ? el("g", {}, o._stage.back) : g;
+    E.tr = Array.from({ length: 4 }, () => ({ o: el("path", { fill: "none", stroke: "#ffb347", "stroke-linecap": "round", opacity: 0 }, tg), i: el("path", { fill: "none", stroke: "#fff6c8", "stroke-linecap": "round", opacity: 0 }, tg) }));
     E.brass = Array.from({ length: o.vehicle ? 60 : 26 }, () => el("rect", { fill: "#d9a63a", stroke: "#6b4a12", opacity: 0 }, g));
     E.halo = el("circle", { fill: "#ffd77a", opacity: 0 }, g);
     E.star = el("path", { fill: "#ffc23a", stroke: "#f07d1a", "stroke-width": 1, "stroke-linejoin": "round", opacity: 0 }, g);
@@ -6778,7 +6799,7 @@
       E.halo.setAttribute("cx", cx.toFixed(1)); E.halo.setAttribute("cy", cy.toFixed(1)); E.halo.setAttribute("r", (13 * sz).toFixed(1)); E.halo.setAttribute("opacity", (0.35 * (1 - age / fd)).toFixed(3));
     } else { E.star.setAttribute("opacity", 0); E.core.setAttribute("opacity", 0); E.halo.setAttribute("opacity", 0); }
     // H2-E022: the crossbow bolt in flight (dark shaft, white vanes): to the `tracer` point in 0.14 s, else 0.3 s straight on
-    if (F.bolt && last >= 0) {
+    if (F.bolt && last >= 0 && o.boltFly !== false) { // archery 2026-11-23: boltFly false = the bolt is an OBJ arrow (crossbow `shoot`)
       if (!E._bolt || E._bolt.i !== last) { let dv = [Math.cos(M.ang * D2R), Math.sin(M.ang * D2R)], L = 2400; if (Array.isArray(o.tracer)) { const dx = o.tracer[0] - M.p[0], dy = o.tracer[1] - M.p[1]; L = Math.hypot(dx, dy) || 1; dv = [dx / L, dy / L]; } E._bolt = { i: last, p0: M.p.slice(), dv, L, T: Array.isArray(o.tracer) ? 0.14 : 0.3 }; }
       const B = E._bolt, u = (t - ts[last]) / B.T;
       if (u >= 0 && u <= 1) {
@@ -7931,7 +7952,7 @@
   // and the actor's `scale` — the plate's main ground gave 10–20° errors on a sub-ground.
   // Gate: from H2-E030 on (h2/cast.json `episode` ≥ E030); gunfire `oneHand: true` opts an older episode in, `oneHand: false`
   // keeps the old long-gun stance.
-  const e30G = (o) => { if (o && o.oneHand === false) return false; if (o && o.oneHand === true) return true; const c = window.H2_DATA && window.H2_DATA.cast, m = c && /E(\d+)/.exec(c.episode || ""); return !!m && +m[1] >= 30; };
+  const e30G = (o) => { if (o && o.oneHand === false) return false; if (o && o.oneHand === true) return true; const c = window.H2_DATA && window.H2_DATA.cast, m = c && /E(\d+)/.exec(c.episode || ""); return (!!m && +m[1] >= 30) || !!(CUR && CUR.m37); }; // M37: every episode at motion 37 aims a one-hand gun by the scale on its OWN ground (was: id ≥ E030 only — a roof shooter aimed low)
   function groundBefore(A, T) { // the ground line an actor stands on at T (`ground` steps, a go that names its ground)
     let g = A.ground ?? null;
     for (const s of A.do || []) { if (s.t > T) break; if (s.ground !== undefined) g = s.ground; if (s.go && s.go.ground !== undefined) g = s.go.ground; }
@@ -10304,22 +10325,29 @@
     function arrowPath(o, S) {
       if (o._path) return o._path;
       const T0 = o.t ?? o.at ?? 0, F = o.flight ?? 0.3, T1 = T0 + F;
-      let P0, k0 = null, sty = o.style;
+      let P0, k0 = null, sty = o.style, v3 = null;
       const A = typeof o.from === "string" ? S.actors[o.from] : null;
       if (A) {
         const Z = actorAt(A, T0), pr = propObj(Z.st.prop) || propAt(A, T0);
         let q = Z.J.hand[0];
-        if (isBow(pr)) { const G = ARCH.bowGeo(Z.J, pr); q = add2(G.G, mul2(G.d, 4)); sty = sty || pr.arrow || ARCH.BOWS[pr.type].arrow; }
+        if (isBow(pr)) { const G = ARCH.bowGeo(Z.J, pr); q = add2(G.G, mul2(G.d, 4)); sty = sty || pr.arrow || ARCH.BOWS[pr.type].arrow; v3 = G.view3 || null; }
+        else if (o.style === "bolt" && pr && H.GUN[pr.type]) { const m = H.gunMuzzle(Z.J, pr); if (m) q = m.p; } // archery 2026-11-23: a bolt leaves the crossbow's muzzle
         P0 = Z.P(q); k0 = Z.hs;
       } else P0 = Array.isArray(o.from) ? o.from : [o.x ?? 0, o.y ?? 0];
       const B = o.to && !Array.isArray(o.to) && o.to.actor ? S.actors[o.to.actor] : null;
       let P1, tJ = null, tf = 1, part = null, k1 = null;
       if (B && B.spec.kind === "animal") { part = o.to.pt || "chest"; const st = actorState(B, T1 - 0.004, S.plate), sp = H.animalKit(B.spec.species).sp, hs = (st.sNow || 1) * (B.spec.height || 1), f = st.face || 1; P1 = [st.x + f * sp.bl * (part === "head" ? 0.62 : 0.3) * hs, st.y - (sp.legU + sp.legL + sp.bh * (part === "head" ? 1.4 : 0.4)) * hs]; k1 = hs * 2.6; }
       else if (B) { part = o.to.pt || "head"; const Z = actorAt(B, T1 - 0.004); P1 = Z.P(bodyPt(Z.J, part)); tJ = Z.J; tf = Z.f; k1 = Z.hs; }
-      else P1 = Array.isArray(o.to) ? o.to : [P0[0] + 900, P0[1]];
+      else P1 = Array.isArray(o.to) ? o.to : v3 === "toward" ? [P0[0] + 26, P0[1] + 34] : [P0[0] + 900, P0[1]]; // archery 2026-11-23: at the lens by default
       const dx = P1[0] - P0[0], dy = P1[1] - P0[1], Hh = (o.arc || 0) * Math.max(Math.abs(dx) * 0.95, 160);
       const k = o.s || k0 || k1 || scaleAt(S.plate, P1[1]);
-      Object.defineProperty(o, "_path", { value: { T0, T1, F, P0, P1, dx, dy, H: Hh, k, sty: sty || "hero", B, part, tJ, tf, A }, writable: true, configurable: true, enumerable: false }); // never serialised (validate stringifies the stage)
+      // archery 2026-11-23: an arrow along the DEPTH (from a bow seen from behind / in front, or `depth3` / `s1` on the object): its size runs
+      // from the bow's to the target's (shot away into the picture) or grows toward the lens (`s1`, default 3.2 x at the camera), its
+      // length foreshortened (`fore`, 0.4)
+      const d3 = o.s1 != null || o.depth3 || v3;
+      const kEnd = !d3 ? null : o.s1 ?? (v3 === "toward" ? k * 3.2 : k1 || scaleAt(S.plate, P1[1]));
+      const fore = o.fore ?? (d3 ? 0.4 : 1);
+      Object.defineProperty(o, "_path", { value: { T0, T1, F, P0, P1, dx, dy, H: Hh, k, kEnd, fore, v3: v3 || o.depth3 || null, sty: sty || "hero", B, part, tJ, tf, A }, writable: true, configurable: true, enumerable: false }); // never serialised (validate stringifies the stage)
       return o._path;
     }
     const add2 = (a, b) => [a[0] + b[0], a[1] + b[1]], mul2 = (a, s) => [a[0] * s, a[1] * s];
@@ -10327,7 +10355,7 @@
     const tanAt = (Q, u) => nrm2([Q.dx, Q.dy - 4 * Q.H * (1 - 2 * u)]);
     // one arrow drawing in its own group: local frame tip at 0, shaft along −x (units), placed by translate / rotate / scale
     function arrowGroup(g, sty) { const G = el("g", { opacity: 0 }, g); const E = ARCH.arrowEls(G, sty); ARCH.setArrow(E, [-(ARCH.ARROW[sty] || ARCH.ARROW.hero).L, 0], [1, 0], 1, true); return { G, E, sty }; }
-    function placeArrow(AG, p, v, k, show) { if (!show) { AG.G.setAttribute("opacity", 0); return; } AG.G.setAttribute("opacity", 1); AG.G.setAttribute("transform", `translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) rotate(${(Math.atan2(v[1], v[0]) / D2R).toFixed(2)}) scale(${k.toFixed(3)})`); }
+    function placeArrow(AG, p, v, k, show, fore) { if (!show) { AG.G.setAttribute("opacity", 0); return; } AG.G.setAttribute("opacity", 1); AG.G.setAttribute("transform", `translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) rotate(${(Math.atan2(v[1], v[0]) / D2R).toFixed(2)}) scale(${fore != null && fore !== 1 ? `${(k * fore).toFixed(3)},${k.toFixed(3)}` : k.toFixed(3)})`); }
     // the reel of a fishing bow an actor holds, in stage px (the line's start)
     function reelPx(A) {
       const q = A && A.F && A.F.prop && A.F.prop.g && A.F.prop.g.__geo && A.F.prop.g.__geo.reel;
@@ -10335,6 +10363,55 @@
       const hs = (A.cur.rideS || A.cur.sNow || 1) * (A.spec.height || 1);
       return [A.cur.x + (A.cur.face || 1) * q[0] * hs, A.cur.y + q[1] * hs];
     }
+    // archery 2026-11-23: a FIRE arrow (`fire: true` on the object / the shoot): a flame on the point from `lit` s before the release (on the
+    // nocked arrow at full draw), streaming back in flight, burning on where it sticks (wood / ground: `burnFor` s, 6) - in a body the body
+    // burns (actor burn, motion 17 mantle when the cast is at 17)
+    // an arrow coming straight at the camera: the point head-on (a steel diamond), the shaft a dot behind it, the vanes a cross round it
+    function noseOn38(E, p, k, show, sty) {
+      const N = E.nose || (E.nose = { g: el("g", { opacity: 0 }, E.g) });
+      if (!N.vane) { N.vane = el("path", { fill: "none", stroke: (ARCH.ARROW[sty] || ARCH.ARROW.hero).fletch || "#f2f2ee", "stroke-width": 1.3, "stroke-linecap": "round" }, N.g); N.shaft = el("circle", { r: 1.1, fill: (ARCH.ARROW[sty] || ARCH.ARROW.hero).shaft, stroke: INK, "stroke-width": 0.4 }, N.g); N.head = el("path", { d: "M0,-2.4 L1.8,0 L0,2.4 L-1.8,0 Z", fill: (ARCH.ARROW[sty] || ARCH.ARROW.hero).headC, stroke: INK, "stroke-width": 0.45, "stroke-linejoin": "round" }, N.g); N.vane.setAttribute("d", "M-3.2,-3.2 L3.2,3.2 M-3.2,3.2 L3.2,-3.2"); }
+      if (!show) { N.g.setAttribute("opacity", 0); return; }
+      N.g.setAttribute("opacity", 1); N.g.setAttribute("transform", `translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) scale(${k.toFixed(3)})`);
+    }
+    function fireArrow38(E, o, Q, t, tipP, stick, S) {
+      const F = E.fire || (E.fire = { glow: el("circle", { fill: "#ffb347", opacity: 0 }, E.g), out: el("path", { fill: "#ff7a1e", stroke: "#b8420e", "stroke-width": 0.4, opacity: 0 }, E.g), core: el("path", { fill: "#ffe27a", opacity: 0 }, E.g) });
+      const hide = () => { F.glow.setAttribute("opacity", 0); F.out.setAttribute("opacity", 0); F.core.setAttribute("opacity", 0); };
+      let p = null, dir = [0, -1], kk = Q.k;
+      const tau = t - Q.T0;
+      if (tau < 0) { // lit on the bow before the release: on the nocked point (bow) / the muzzle (crossbow)
+        if (tau < -(o.lit ?? 1.2) || !Q.A || !Q.A.cur || Q.A.cur.hidden) return hide();
+        const A = Q.A, hs = (A.cur.rideS || A.cur.sNow || 1) * (A.spec.height || 1), f = A.cur.face || 1, pg = A.F && A.F.prop && A.F.prop.g;
+        let q = pg && pg.__geo && pg.__geo.tip; if (!q && A.J && A.F.prop) { const m = H.gunMuzzle(A.J, A.F.prop); q = m && m.p; }
+        if (!q) return hide();
+        p = [A.cur.x + f * q[0] * hs, A.cur.y + q[1] * hs]; kk = hs;
+      } else if (tau < Q.F || stick === "none") { if (!tipP) return hide(); p = tipP; const v = tanAt(Q, Math.min(tau / Q.F, 1.6)); dir = [-v[0], -v[1] - 0.6]; }
+      else if (stick === "body" || stick === "water" || t > Q.T1 + (o.burnFor ?? 6)) return hide();
+      else { p = Q.P1; kk = Q.kEnd != null ? Q.kEnd : Q.k; }
+      flame38(F, p, dir, kk, t);
+    }
+    function flame38(F, p, dir, kk, t) {
+      const fl = 1 + 0.18 * Math.sin(t * 31 + 1.3) + 0.1 * Math.sin(t * 53), L = 6.5 * kk * fl, W = 2.2 * kk, l0 = Math.hypot(dir[0], dir[1]) || 1, d = [dir[0] / l0, dir[1] / l0], n = [-d[1], d[0]];
+      const at = (a, b) => `${(p[0] + d[0] * a + n[0] * b).toFixed(1)},${(p[1] + d[1] * a + n[1] * b).toFixed(1)}`;
+      F.out.setAttribute("d", `M${at(-W * 0.4, 0)} C${at(0, W)} ${at(L * 0.5, W * 0.9)} ${at(L, 0)} C${at(L * 0.5, -W * 0.9)} ${at(0, -W)} ${at(-W * 0.4, 0)} Z`); F.out.setAttribute("opacity", 0.95);
+      F.core.setAttribute("d", `M${at(-W * 0.2, 0)} C${at(0, W * 0.5)} ${at(L * 0.3, W * 0.45)} ${at(L * 0.6, 0)} C${at(L * 0.3, -W * 0.45)} ${at(0, -W * 0.5)} ${at(-W * 0.2, 0)} Z`); F.core.setAttribute("opacity", 1);
+      F.glow.setAttribute("cx", p[0].toFixed(1)); F.glow.setAttribute("cy", p[1].toFixed(1)); F.glow.setAttribute("r", (7 * kk * fl).toFixed(1)); F.glow.setAttribute("opacity", 0.22);
+    }
+    OBJ.xbow_ground = {
+      make: (g, o) => { const G = el("g", { opacity: 0 }, g); const P0 = el("g", {}, G); H.PROPS.crossbow(P0, { ...(o.prop || {}), type: "crossbow", empty: true, nostring: true }); const str = el("path", { fill: "none", stroke: "#d9d4c4", "stroke-width": 1, "stroke-linecap": "round", "stroke-linejoin": "round" }, g); return { G, P0, str }; },
+      draw: (E, o, t, on, S) => {
+        const A = S.actors[o.actor], show = on && t >= o.t0 && t < o.t1 && A && A.cur && A.J && !A.cur.hidden;
+        E.G.setAttribute("opacity", show ? 1 : 0); E.str.setAttribute("opacity", show ? 1 : 0); if (!show) return;
+        const f = A.cur.face || 1, hs = (A.cur.rideS || A.cur.sNow || 1) * (A.spec.height || 1), ox = A.cur.x + f * 16 * hs, oy = A.cur.y - 26 * hs;
+        o._z = A.cur.y + 1;
+        E.G.setAttribute("transform", `translate(${ox.toFixed(1)},${oy.toFixed(1)}) scale(${(f * hs).toFixed(3)},${hs.toFixed(3)}) rotate(90)`);
+        const fr = (q) => [ox + f * -q[1] * hs, oy + q[0] * hs]; // the crossbow frame (rotated 90°: x down) → stage px
+        const T1 = fr([17.6, -16.4]), T2 = fr([17.6, 8.6]);
+        let M;
+        if (t >= o.latch) M = fr([5.6, -4.2]);
+        else { const h0 = A.J.hand[0], h1 = A.J.hand[1]; M = [A.cur.x + f * (h0[0] + h1[0]) / 2 * hs, A.cur.y + (h0[1] + h1[1]) / 2 * hs]; }
+        E.str.setAttribute("d", `M${T1[0].toFixed(1)},${T1[1].toFixed(1)} L${M[0].toFixed(1)},${M[1].toFixed(1)} L${T2[0].toFixed(1)},${T2[1].toFixed(1)}`); E.str.setAttribute("stroke-width", (0.55 * hs).toFixed(2));
+      },
+    };
     OBJ.arrow = {
       make: (g, o) => {
         const S = o._stage; if (o.front !== false && S && S.front && g.parentNode !== S.front) S.front.appendChild(g);
@@ -10347,13 +10424,17 @@
         for (const kk in E.AG) if (kk !== sty) placeArrow(E.AG[kk], [0, 0], [1, 0], 1, false);
         const AG = E.AG[sty] || (E.AG[sty] = arrowGroup(E.g, sty));
         const tau = t - Q.T0, off = () => { placeArrow(AG, [0, 0], [1, 0], 1, false); E.streak.setAttribute("opacity", 0); E.line.setAttribute("opacity", 0); E.splash.forEach((p) => p.setAttribute("opacity", 0)); E.ring.setAttribute("opacity", 0); };
+        if (E.nose) noseOn38(E, [0, 0], 1, false);
         if (!on || tau < 0) return off();
         let tipP = null;
         const stick = o.stick || (Q.B ? "body" : "wood");
         if (tau < Q.F || stick === "none") {
           const u = tau / Q.F, p = pathAt(Q, u), v = tanAt(Q, Math.min(u, 1.6));
           if (stick === "none" && u > 3) return off();
-          placeArrow(AG, p, v, k, true); tipP = p;
+          const kd = Q.kEnd != null ? Q.k + (Q.kEnd - Q.k) * Math.min(u, 1.6) : k; // archery 2026-11-23: along the depth
+          if (Q.v3 === "toward") { placeArrow(AG, p, v, kd, false); noseOn38(E, p, kd, true, Q.sty); } // coming AT the lens: seen nose-on
+          else placeArrow(AG, p, v, kd, true, Q.fore);
+          tipP = p;
           const u0 = Math.max(0, u - 0.22), q0 = pathAt(Q, u0), tail = [p[0] - v[0] * A.L * k, p[1] - v[1] * A.L * k];
           E.streak.setAttribute("d", `M${q0[0].toFixed(1)},${q0[1].toFixed(1)} Q${pathAt(Q, (u0 + u) / 2).map((x) => x.toFixed(1)).join(",")} ${tail[0].toFixed(1)},${tail[1].toFixed(1)}`);
           E.streak.setAttribute("stroke-width", (0.7 * k).toFixed(2)); E.streak.setAttribute("opacity", u < 1 ? 0.32 : 0);
@@ -10370,9 +10451,10 @@
           } else { // stuck in wood / the ground / a tree: buried a little, a short quiver
             const wob = s2 < 0.5 ? 6 * Math.exp(-9 * s2) * Math.sin(s2 * 58) : 0, a = (Math.atan2(v[1], v[0]) / D2R + wob) * D2R, vv = [Math.cos(a), Math.sin(a)], dep = (o.depth ?? (stick === "ground" ? 7 : 4)) * k;
             const p = [Q.P1[0] + v[0] * dep - (vv[0] - v[0]) * 0, Q.P1[1] + v[1] * dep];
-            placeArrow(AG, p, vv, k, true); tipP = Q.P1;
+            placeArrow(AG, p, vv, Q.kEnd != null ? Q.kEnd : k, true, Q.fore); tipP = Q.P1;
           }
         }
+        if (o.fire) fireArrow38(E, o, Q, t, tipP, stick, S); // archery 2026-11-23: a lit arrow
         // the bowfishing line: from the reel of the bow that shot it to the arrow (sagging a little, humming once it is stuck)
         const lineOn = o.line ?? (sty === "fish" && !!Q.A);
         const R = lineOn && Q.A ? reelPx(Q.A) : null;
@@ -10399,7 +10481,7 @@
         const t = st && st.t != null ? st.t : 0;
         a.list.forEach((e, i) => {
           const E = oo.els[i] || (oo.els[i] = mkStuck(oo.g, e.style || "hero"));
-          if (t < (e.from ?? -1e9)) return setStuck(E, J, e.part, null);
+          if (t < (e.from ?? -1e9) || (e.until != null && t >= e.until)) return setStuck(E, J, e.part, null); // archery 2026-11-23: `until` = pulled out
           let ang;
           if (e.obj) {
             const Q = arrowPath(e.obj, e.obj._stage);
@@ -10427,9 +10509,12 @@
         if (on) for (const R of o._runs || []) {
           const tau = t - (R.T1 - R.F); if (tau < 0 || tau >= R.F) continue;
           const AG = E.pool[used] && E.pool[used].sty === R.sty ? E.pool[used] : (E.pool[used] = arrowGroup(E.g, R.sty));
-          const u = tau / R.F; placeArrow(AG, pathAt(R, u), tanAt(R, u), R.k, true); used++;
+          const u = tau / R.F, p = pathAt(R, u), v = tanAt(R, u), kk = R.kEnd != null ? R.k + (R.kEnd - R.k) * u : R.k; placeArrow(AG, p, v, kk, true, R.fore);
+          if (R.fire) { const F2 = (E.fl ||= [])[used] || (E.fl[used] = { glow: el("circle", { fill: "#ffb347", opacity: 0 }, E.g), out: el("path", { fill: "#ff7a1e", stroke: "#b8420e", "stroke-width": 0.4, opacity: 0 }, E.g), core: el("path", { fill: "#ffe27a", opacity: 0 }, E.g) }); flame38(F2, p, [-v[0], -v[1] - 0.6], kk, t + used * 0.37); }
+          used++;
         }
         for (let i = used; i < E.pool.length; i++) placeArrow(E.pool[i], [0, 0], [1, 0], 1, false);
+        if (E.fl) for (let i = 0; i < E.fl.length; i++) if (!E.fl[i]) continue; else if (i >= used || !(o._runs || []).some((R) => R.fire)) { E.fl[i].glow.setAttribute("opacity", 0); E.fl[i].out.setAttribute("opacity", 0); E.fl[i].core.setAttribute("opacity", 0); }
       },
     };
     // ---- a tree seat strapped to a pine 8 m up, and the harness tether. { x (trunk centre), y (seat top), s?, side? (1: the seat
@@ -10464,35 +10549,152 @@
     const DRAW2LOOSE = { bow_draw: "bow_loose", bow_hold: "bow_loose", bow_draw_down: "bow_loose_down", bow_draw_up: "bow_loose_up", bow_draw_kneel: "bow_loose_kneel", longbow_draw: "longbow_loose" };
     function lastPoseStep(A, T) { let p = null; for (const s of A.do || []) { if (s.t > T) break; if (s.pose) p = s; } return p; }
     function addObj24(S, o) { const g = el("g", {}, S.front); o._stage = S; const ob = { o, g, E: OBJ[o.type].make(g, o, `${S.shot.id}a${S.objs.length}`), sortable: false }; S.objs.push(ob); return ob; }
-    function flightOf(o, S) { const save = o.flight; o.flight = 0.3; o._path = null; const Q = arrowPath(o, S), dist = Math.hypot(Q.dx, Q.dy); o._path = null; o.flight = save; return clamp(dist / 1700 + (o.arc || 0) * 0.9, 0.1, 2.6); }
+    function flightOf(o, S) { const save = o.flight; o.flight = 0.3; o._path = null; const Q = arrowPath(o, S), dist = Math.hypot(Q.dx, Q.dy); o._path = null; o.flight = save; return clamp(dist / (o.style === "bolt" ? 2600 : 1700) + (o.arc || 0) * 0.9, o.style === "bolt" ? 0.06 : 0.1, 2.6); } // archery 2026-11-23: a bolt flies faster
+    // ================= archery pass 2026-11-23 (guide/archery.md "Archery pass 2026-11-23")
+    const movingAt38 = (A, T) => (A.do || []).some((q) => q.go && typeof q.t === "number" && q.t <= T && T < q.t + (q.go.dur ?? 1.5));
+    // the CROSSBOW shot: `shoot` with a crossbow (gun family, kind bolt) in hand = a silent gunfire for the aim (the engine turns the
+    // shooter and aims `aim` / `aim_ground` at a body on the floor; hit: false) + a `bolt` arrow from the muzzle that flies, sticks and
+    // hits like an arrow; the string goes forward (prop `empty`), a small kick, back to `ready`. Span it again with step `span`.
+    function xbowShoot38(S, A, K, T, pr, extra) {
+      const hold = K.hold ?? (K.quick ? 0.15 : 0.35), to = K.to, tgt = to && !Array.isArray(to) && to.actor ? to.actor : Array.isArray(to) ? to : null;
+      if (tgt != null && K.aimed !== false) (S._xg38 ||= []).push({ type: "gunfire", actor: A.key, shots: [T], target: tgt, pt: (to && to.pt) || "head", hit: false, boltFly: false, smoke: false, brass: false, lead: hold + 0.12, _xbow38: true });
+      const o = { type: "arrow", from: A.key, t: T, to, arc: K.arc ?? 0, flight: K.flight, style: "bolt", stick: K.stick, hit: K.hit, kill: K.kill, depth: K.depth, down: K.down, loose: false, front: K.front, _xbow: true };
+      for (const k of ["fire", "lit", "burnFor", "s1", "fore", "depth3"]) if (K[k] != null) o[k] = K[k];
+      S._arrows24.push(o);
+      const base = { ...pr }; delete base.span; delete base.latched;
+      extra.push({ t: T, prop: { ...base, empty: true }, jolt: { lean: -2, ht: -1.5, dur: 0.14 } });
+      if (K.recover !== false) extra.push({ t: T + (K.after ?? 0.7), pose: K.recover || "ready", blend: 0.4 });
+    }
+    // step `span: true | { dur? (2.4), rate? (crank turns / s, 1.8), quiver?: false, recover? }` — the crossbow spanned again: nose down,
+    // a foot in the stirrup, the crank turned at the butt (the string comes back in steps), latched, a bolt laid on the rail (one out of
+    // the quiver), up to `ready`. Step `pull_arrow: { target, part?, quiver?: false, recover? }` — bent over a body, the arrow yanked out
+    // (it leaves the body) and put back in the quiver (+1). Step `pick_arrow: { arrow?: "<arrow object id>", quiver?: false, recover? }` —
+    // crouched, an arrow / bolt stuck in the ground or wood near the archer picked up (the nearest, or that object).
+    function retrieve38(S, A, extra) {
+      for (const s of A.do || []) {
+        if (s.span && s.span !== true && s.span.by === "hand") { // spanned BY HAND: set down nose first, a foot in the stirrup, the string pulled up to the latch with both hands
+          const D = s.span, T = s.t, dur = Math.max(2.0, D.dur ?? 2.6), pr = propAt(A, T) || { type: "crossbow" };
+          const base = { ...pr }; delete base.empty; delete base.span; delete base.latched; delete base.nostring;
+          const tDown = T + 0.7, tUp0 = T + 0.95, tLatch = T + dur - 1.0, tLift = tLatch + 0.15; // a slow bend down (not a fall)
+          extra.push({ t: T, pose: "xbow_hand_low", blend: 0.85 }, { t: tDown, prop: null }, { t: tUp0, pose: "xbow_hand_up", blend: Math.max(0.3, tLatch - tUp0) });
+          extra.push({ t: tLift, prop: { ...base, latched: true } }, { t: tLift, pose: "xbow_load", blend: 0.35 });
+          if (D.quiver !== false) extra.push({ t: tLift + 0.1, _nockDec: true });
+          extra.push({ t: T + dur - 0.4, prop: { ...base } });
+          if (D.recover !== false) extra.push({ t: T + dur, pose: D.recover || "ready", blend: 0.35 });
+          (S._xg38g ||= []).push({ type: "xbow_ground", actor: A.key, t0: tDown, t1: tLift, latch: tLatch, prop: { ...base }, _xb38: true });
+          continue;
+        }
+        if (s.span) {
+          const D = s.span === true ? {} : s.span, T = s.t, dur = Math.max(1.4, D.dur ?? 2.4), pr = propAt(A, T) || { type: "crossbow" };
+          const base = { ...pr }; delete base.empty; delete base.span; delete base.latched;
+          const c0 = T + 0.35, c1 = T + dur - 0.95;
+          extra.push({ t: T, pose: "xbow_span", blend: 0.35 }, { t: T, prop: { ...base, empty: true } }, { t: c0, cycle: { name: "xbow_crank", rate: D.rate ?? 1.8 } });
+          extra.push({ t: c0 + (c1 - c0) * 0.34, prop: { ...base, span: 0.34 } }, { t: c0 + (c1 - c0) * 0.67, prop: { ...base, span: 0.67 } });
+          extra.push({ t: c1, prop: { ...base, latched: true } }, { t: c1, cycle: null, pose: "xbow_load", blend: 0.35 });
+          if (D.quiver !== false) extra.push({ t: c1 + 0.05, _nockDec: true });
+          extra.push({ t: T + dur - 0.4, prop: { ...base } });
+          if (D.recover !== false) extra.push({ t: T + dur, pose: D.recover || "ready", blend: 0.35 });
+        }
+        for (const key of ["pull_arrow", "pick_arrow"]) {
+          if (!s[key]) continue;
+          const P = s[key] === true ? {} : s[key], T = s.t, pick = key === "pick_arrow";
+          // the archer walks up first when it stands away from the body (`at: [x, y]` = where to stand; `approach: false` = it is there)
+          if (!pick && P.approach !== false && P.target && S.actors[P.target]) {
+            const B = S.actors[P.target], [bx, by] = posBefore(B, T), [ax0] = posBefore(A, T - 1.2), hs = (A.s || scaleAt(S.plate, by)) * (A.spec.height || 1);
+            const f = Math.sign(bx - ax0) || faceBefore(A, T - 1.2) || 1, to = Array.isArray(P.at) ? P.at : [bx - f * 34 * hs, by], d = Math.abs(to[0] - ax0);
+            if (d > 14 * hs) { const dur = clamp(d / (62 * hs), 0.5, 3), g = { t: Math.max(0, T - 0.5 - dur), go: { to, dur, gait: "walk", face: f } }; extra.push(g); if (!Array.isArray(P.at)) (S._late38 ||= []).push({ A, B, T, g, f, part: P.part }); }
+          }
+          // pick: the archer walks up to the arrow first (the nearest arrow / bolt stuck in the ground or wood before t, or `arrow`)
+          let arrowObj = null;
+          if (pick) {
+            const [ax0, ay0] = posBefore(A, T - 1.6), cands = [...(S._arrows24 || []), ...S.objs.map((ob) => ob.o)].filter((o) => o && o.type === "arrow" && Array.isArray(o.to) && (o.t ?? o.at ?? 0) < T - 0.2 && o.stick !== "none" && o.stick !== "water" && o.stick !== "body" && (!P.arrow || o.id === P.arrow));
+            let bd = Infinity; for (const o of cands) { const dd = Math.hypot(o.to[0] - ax0, o.to[1] - ay0); if (dd < bd) { bd = dd; arrowObj = o; } }
+            if (arrowObj && P.approach !== false) {
+              const hs = (A.s || scaleAt(S.plate, arrowObj.to[1])) * (A.spec.height || 1), f = Math.sign(arrowObj.to[0] - ax0) || faceBefore(A, T - 1.6) || 1;
+              const to = Array.isArray(P.at) ? P.at : [arrowObj.to[0] - f * 27 * hs, arrowObj.stick === "ground" ? arrowObj.to[1] : ay0], d = Math.abs(to[0] - ax0);
+              if (d > 14 * hs) { const dur = clamp(d / (62 * hs), 0.5, 3); extra.push({ t: Math.max(0, T - 1.05 - dur), go: { to, dur, gait: "walk", face: f } }); }
+            }
+          }
+          extra.push({ t: T - (pick ? 1.0 : 0.4), pose: pick ? "bow_pick" : "bow_reach_low", blend: pick ? 0.9 : 0.3 }, { t: T, pose: "bow_pull_up", blend: 0.14 }, { t: T + 0.5, pose: "bow_nock", blend: 0.25 }); // a slow crouch (not a fall)
+          if (P.quiver !== false) extra.push({ t: T + 0.8, _nockInc: true });
+          if (P.recover !== false) extra.push({ t: T + 1.1, pose: P.recover || "bow_rest", blend: 0.35 });
+          (S._ret38 ||= []).push({ A, T, pick, target: P.target, part: P.part, arrow: P.arrow, arrowObj });
+        }
+      }
+    }
+    function resolveRetrieve38(S) {
+      for (const R of S._ret38 || []) {
+        if (!R.pick) {
+          const B = R.target && S.actors[R.target]; if (!B || !B.F) continue;
+          const L = stuckOn(B.F).filter((e) => (e.from ?? -1e9) < R.T && e.until == null && (!R.part || e.part === R.part));
+          if (L.length) L[L.length - 1].until = R.T;
+          continue;
+        }
+        let best = R.arrowObj ? S.objs.find((ob) => ob.o === R.arrowObj) || null : null;
+        if (best) { best.o.until = R.T; continue; }
+        if (R.arrow) best = S.objs.find((ob) => ob.o.type === "arrow" && ob.o.id === R.arrow) || null;
+        else {
+          const Z = actorAt(R.A, R.T), me = [Z.st.x + Z.f * 24 * Z.hs, Z.st.y];
+          let bd = 140 * Z.hs;
+          for (const ob of S.objs) {
+            const o = ob.o; if (o.type !== "arrow" || o.until != null) continue;
+            const st = o.stick || (o.to && !Array.isArray(o.to) && o.to.actor ? "body" : "wood"); if (st === "body" || st === "none" || st === "water") continue;
+            const Q = arrowPath(o, S); o._path = null; if (Q.T1 > R.T) continue;
+            const d = Math.hypot(Q.P1[0] - me[0], Q.P1[1] - me[1]); if (d < bd) { bd = d; best = ob; }
+          }
+        }
+        if (best) best.o.until = R.T;
+      }
+      S._ret38 = null;
+    }
     function addArchery(S) {
       const prevCur = CUR; CUR = S;
       try {
         // 1) shoot steps → the bow beats + an arrow object
         for (const A of S.list) {
           const extra = [];
+          S._arrows24 = S._arrows24 || [];
           for (const s of A.do || []) {
             if (!s.shoot) continue;
-            const K = s.shoot, T = s.t, hold = K.hold ?? 0.5, nock = K.nock !== false, pr = propAt(A, T), longb = pr && pr.type === "longbow", kneel = K.stance === "kneel";
+            const pr0 = propAt(A, s.t);
+            if (pr0 && H.GUN[pr0.type] && H.GUN[pr0.type].kind === "bolt") { xbowShoot38(S, A, s.shoot, s.t, pr0, extra); continue; } // archery 2026-11-23: the crossbow
+            // archery 2026-11-23: `quick` (instinctive: no hold, a fast nock), `move` (on the move: the bow arms ride the walk / run — auto at
+            // motion 38 when a go is running), `view: "away" | "toward"` (the bow from behind / in front), `fire` (a lit arrow)
+            const K = s.shoot, T = s.t, quick = !!K.quick, qk = quick ? 0.62 : 1, hold = K.hold ?? (quick ? 0.12 : 0.5), nock = K.nock !== false, pr = pr0, longb = pr && pr.type === "longbow", kneel = K.stance === "kneel";
+            const view3 = K.view === "away" || K.view === "toward" ? K.view : null;
+            const move = K.move === true || (K.move !== false && !!S.m38 && !view3 && !kneel && movingAt38(A, T));
             const o = { type: "arrow", from: A.key, t: T, to: K.to, arc: K.arc ?? 0, flight: K.flight, style: K.style, stick: K.stick, hit: K.hit, kill: K.kill, line: K.line, depth: K.depth, down: K.down, loose: false, front: K.front };
+            for (const k of ["fire", "lit", "burnFor", "s1", "fore", "depth3"]) if (K[k] != null) o[k] = K[k];
+            if (view3 === "toward" && !K.stick && !(K.to && K.to.actor)) o.stick = "none"; // at the lens: it flies on out of the picture
             let aim = K.aim;
+            if (view3) aim = 0;
             if (aim == null) {
               const Z = actorAt(A, T), sp = [Z.st.x + Z.f * 6 * Z.hs, Z.st.y - 80 * Z.hs], F = o.flight ?? 0.35;
               let P1 = Array.isArray(K.to) ? K.to : null;
               if (!P1 && K.to && S.actors[K.to.actor]) { const Zb = actorAt(S.actors[K.to.actor], T + F); P1 = Zb.P(bodyPt(Zb.J, K.to.pt || "head")); }
               if (P1) { const dx = (P1[0] - sp[0]) * Z.f, dy = P1[1] - sp[1], Hh = (o.arc || 0) * Math.max(Math.abs(dx) * 0.95, 160); aim = clamp(Math.atan2(dy - 4 * Hh, Math.abs(dx)) / D2R, -75, 75); } else aim = 0;
             }
-            const drawP = kneel ? "bow_draw_kneel" : longb ? "longbow_draw" : "bow_draw", looseP = DRAW2LOOSE[drawP], setP = kneel ? "bow_set_kneel" : "bow_set";
-            const before = poseBefore(A, T - hold - (nock ? 1 : 0.5));
-            if (nock) extra.push({ t: T - hold - 0.95, pose: "bow_nock", blend: 0.3, _nockDec: true });
-            extra.push({ t: T - hold - (nock ? 0.5 : 0.45), pose: setP, arg: aim, blend: 0.25 });
-            extra.push({ t: T - hold - 0.22, pose: drawP, arg: aim, blend: 0.22 });
-            extra.push({ t: T, pose: looseP, arg: aim, blend: 0.05 });
-            if (K.recover !== false) extra.push({ t: T + (K.after ?? 0.6), pose: K.recover || (typeof before === "string" && before.startsWith("bow_") ? "bow_rest" : before), blend: 0.45 });
-            o._aim = aim; S._arrows24 = S._arrows24 || []; S._arrows24.push(o);
+            const drawP = view3 ? `bow_draw_${view3}` : kneel ? "bow_draw_kneel" : longb ? "longbow_draw" : "bow_draw", looseP = view3 ? `bow_loose_${view3}` : DRAW2LOOSE[drawP], setP = view3 ? `bow_set_${view3}` : kneel ? "bow_set_kneel" : "bow_set", nockP = view3 ? `bow_nock_${view3}` : "bow_nock";
+            const before = poseBefore(A, T - hold - (nock ? 1 : 0.5) * qk);
+            // on the move the bow poses go on the ARM layers (the legs keep walking / running); else plain pose steps
+            const put = (t, pose, arg, blend, more) => extra.push(move ? { t, arm0: { pose, aim: arg, blend }, arm1: { pose, aim: arg, blend }, ...(more || {}) } : { t, pose, ...(arg != null ? { arg } : {}), blend, ...(more || {}) });
+            if (nock) put(T - hold - 0.95 * qk, nockP, undefined, 0.3 * qk, { _nockDec: true });
+            put(T - hold - (nock ? 0.5 : 0.45) * qk, setP, aim, 0.25 * qk);
+            put(T - hold - 0.22 * qk, drawP, aim, 0.22 * qk);
+            put(T, looseP, aim, 0.05);
+            if (K.recover !== false) {
+              if (move) extra.push({ t: T + (K.after ?? 0.5), arm0: null, arm1: null, armBlend: 0.35 });
+              else extra.push({ t: T + (K.after ?? 0.6), pose: K.recover || (view3 ? (view3 === "away" ? "stand_back" : "stand_front") : typeof before === "string" && before.startsWith("bow_") ? "bow_rest" : before), blend: 0.45 });
+            }
+            o._aim = aim; S._arrows24.push(o);
           }
+          retrieve38(S, A, extra); // archery 2026-11-23: span (crossbow), pull_arrow, pick_arrow
           if (extra.length) A.do = [...A.do, ...extra].sort((a, b) => a.t - b.t);
         }
+        for (const o of S._xg38 || []) addObj24(S, o); // archery 2026-11-23: the crossbow's aim (a silent gunfire, no hit: the bolt hits)
+        S._xg38 = null;
+        for (const o of S._xg38g || []) { const ob = addObj24(S, o); ob.sortable = true; } // the crossbow on the ground while spanned by hand
+        S._xg38g = null;
         for (const o of S._arrows24 || []) addObj24(S, o);
         S._arrows24 = null;
         // 2) every arrow object: its flight, the shooter's release, the target's hit and the arrow stuck in the body
@@ -10507,14 +10709,16 @@
             const part = o.to.pt || "head", head = HEADISH.has(part) || o.kill, T1 = T0 + o.flight;
             if (o.hit !== false && B.spec.kind !== "animal") {
               const dir = Math.sign(((Array.isArray(o.from) ? -1e9 : 0) || 0) + 0) || 0; // set below from the path
-              (B.do ||= []).push({ t: T1, hit: { kind: "bullet", pt: part, weight: head ? "kill" : "light", down: head ? (o.down ?? "back") : false, ...(head ? {} : { stop: false }), fx: false, _arrow: o, ...(o.hit || {}) } });
+              (B.do ||= []).push({ t: T1, hit: { kind: "bullet", pt: part, weight: head ? "kill" : "light", down: head ? (o.down ?? "back") : false, ...(head ? {} : { stop: false }), fx: false, _arrow: o, ...(S.m38 || o._xbow ? lyingHit(B, T1, head) : {}), ...(o.hit || {}) } }); // archery 2026-11-23 (motion 38 / bolts): a body on the floor / crawling dies where it lies
               B.do.sort((a, b) => a.t - b.t);
             }
             if (B.spec.kind !== "animal" && o.stick !== "none") stuckOn(B.F).push({ obj: o, part, from: T1, style: o.style || null, len: o.len });
+            if (o.fire && B.spec.kind !== "animal" && o.hit !== false && !B.burn) B.burn = { at: T1 + 0.05, ...(typeof o.fire === "object" ? o.fire : {}) }; // archery 2026-11-23: a fire arrow sets the body alight
           }
         }
         // a hit's direction = the arrow's (so the body falls away from the shot)
         for (const A of S.list) for (const s of A.do || []) if (s.hit && s.hit._arrow) { const Q = arrowPath(s.hit._arrow, S); if (s.hit.dir == null) s.hit.dir = Math.sign(tanAt(Q, 1)[0]) || 1; const st = stuckOn(A.F).find((e) => e.obj === s.hit._arrow); if (st && !st.style) st.style = Q.sty; delete s.hit._arrow; }
+        resolveRetrieve38(S); // archery 2026-11-23: pulled arrows leave the body, picked ones leave the ground
         for (const ob of S.objs) if (ob.o.type === "arrow") ob.o._path = null; // recomputed at draw time with the strike holds in place
         // 3) the string snap, quiver counts, arrows already in bodies, bird perches
         for (const A of S.list) {
@@ -10524,7 +10728,7 @@
           if (typeof A.quiver === "number" || (A.do || []).some((s) => s.quiver != null)) {
             let n = typeof A.quiver === "number" ? A.quiver : null; const keys = [];
             if (n != null) keys.push([-1e9, n]);
-            for (const s of A.do || []) { if (s.quiver != null) { n = s.quiver; keys.push([s.t, n]); } else if (s._nockDec && n != null) { n = Math.max(0, n - 1); keys.push([s.t + 0.15, n]); } }
+            for (const s of A.do || []) { if (s.quiver != null) { n = s.quiver; keys.push([s.t, n]); } else if (s._nockDec && n != null) { n = Math.max(0, n - 1); keys.push([s.t + 0.15, n]); } else if (s._nockInc && n != null) { n = n + 1; keys.push([s.t, n]); } } // archery 2026-11-23: _nockInc = an arrow put back
             A.F._quiverKeys = keys;
           }
           if (Array.isArray(A.arrows) && A.spec.kind !== "animal") for (const a of A.arrows) stuckOn(A.F).push({ part: a.part || "chest", angle: a.angle ?? -20, world: !!a.world, style: a.style || "hero", len: a.len });
@@ -10547,6 +10751,7 @@
             for (const i of idx) { const part = C.arrows.part === "mix" ? (R() < 0.6 ? "head" : "chest") : C.arrows.part || "head", cnt = C.arrows.each || 1; for (let j = 0; j < cnt; j++) stuckOn(c.m[i].F).push({ part, angle: (C.arrows.angle ?? -70) + (R() - 0.5) * (C.arrows.spread ?? 30), world: C.arrows.world !== false, style: C.arrows.style || "ansel", len: C.arrows.len }); }
           }
           const waves = C.kill ? (Array.isArray(C.kill) ? C.kill : [C.kill]) : [];
+          for (const W of waves) if (W.arrow && W.arrow.fire && W.burn == null) W.burn = typeof W.arrow.fire === "object" ? W.arrow.fire : true; // archery 2026-11-23: a fire volley sets them alight
           if (waves.some((W) => W.arrow)) {
             const K = crowdKills(C, c.m), runs = [];
             c.m.forEach((m, i) => {
@@ -10555,6 +10760,7 @@
               const cs0 = crowdState(C, m, k.t), ms = scaleAt(S.plate, cs0.y, cs0.x, C.ground) * (C.scale || 1), f0 = cs0.mv && cs0.mv.u < 1 ? (cs0.mv.tx > cs0.mv.sx ? 1 : -1) : cs0.phased && cs0.P.face !== undefined ? phaseFace(cs0.P, cs0.x, m.face) : cs0.dir || m.face;
               const J0 = joints(C.kind === "zombie" ? POSE.z_stand() : POSE.stand()), part = W.arrow.part || "head", q = bodyPt(J0, part), P1 = [cs0.x + f0 * q[0] * ms, cs0.y + q[1] * ms];
               const from = W.arrow.from || [P1[0] - 600, P1[1] - 200], F = W.arrow.flight ?? 0.3, R0 = { P0: from, dx: P1[0] - from[0], dy: P1[1] - from[1], H: (W.arrow.arc ?? 0.12) * Math.max(Math.abs(P1[0] - from[0]) * 0.95, 160), T1: k.t, F, k: W.arrow.s || ms, sty: W.arrow.style || "hero" };
+              if (W.arrow.fire) R0.fire = true; if (W.arrow.s0 != null || W.arrow.depth3) { R0.k = W.arrow.s0 ?? R0.k * 2.4; R0.kEnd = ms; R0.fore = W.arrow.fore ?? 0.4; } // archery 2026-11-23: lit / along the depth (from near the lens)
               runs.push(R0);
               const v = tanAt(R0, 1), out = [-v[0] * f0, -v[1]];
               stuckOn(m.F).push({ out, seg0: segAng(J0, part), part, from: k.t, style: R0.sty });
@@ -10572,7 +10778,25 @@
       const Z = actorAt(H, t), q = Z.P(Z.J.hand[P.hand ?? 0]);
       cur.x = q[0]; cur.y = q[1] - 1.2 * Z.hs; cur.face = P.face ?? Z.f; cur.rideS = A.s || Z.hs; cur.moving = null;
     }
-    H2_E024S = { addArchery, perchNow, arrowPath };
+    // archery 2026-11-23: after addStrikes (the kill falls are steps now) — a pull's approach walk ends where the draw hand reaches the
+    // arrow's real point on the lying body (bow_reach_low: the hand 26 units ahead, 16 up)
+    function lateArchery(S) {
+      for (const R of S._late38 || []) {
+        const prev = CUR; CUR = S;
+        try {
+          const Zb = actorAt(R.B, R.T), e = stuckOn(R.B.F).filter((x) => x.until === R.T).pop(), part = (e && e.part) || R.part || "head";
+          const q = Zb.P(part === "head" || part === "face" ? Zb.J.head.c : bodyPt(Zb.J, part)), hs = (R.A.s || scaleAt(S.plate, Zb.st.y)) * (R.A.spec.height || 1);
+          // stand OFF the body, past the stuck end (never on it): the side of the point away from the hips, facing back at it
+          const [ax0] = posBefore(R.A, R.g.t), hip = Zb.P(Zb.J.hip), out = Math.sign(q[0] - hip[0]);
+          const f = Math.abs(q[0] - hip[0]) > 6 * hs ? -out : Math.sign(q[0] - ax0) || R.f;
+          R.g.go.to = [q[0] - f * 26 * hs, Zb.st.y]; R.g.go.face = f;
+          R.g.go.dur = clamp(Math.abs(R.g.go.to[0] - ax0) / (62 * hs), 0.5, 3); R.g.t = Math.max(0, R.T - 0.5 - R.g.go.dur);
+          R.A.do.sort((a, b) => a.t - b.t);
+        } finally { CUR = prev; }
+      }
+      S._late38 = null;
+    }
+    H2_E024S = { addArchery, perchNow, arrowPath, lateArchery };
   }
 
   // ================================================================ H2-E018 (teacher, Halverton Park Academy, 2026-11-02)
@@ -12748,6 +12972,13 @@
         out.elbow[i] = e; out.hand[i] = [e[0] + Math.cos(R.f) * LL, e[1] + Math.sin(R.f) * LL];
         out.cqb.blade[i] = R.bl; out.cqb.bw[i] = R.bw;
         if (i === 1) out.aim = R.aim; // a one-hand layer has no aim: a gun in hand 1 follows that forearm
+      }
+      // archery 2026-11-23 (shooting on the move): a bow pose on the arm layer carries its bow state (draw, the nocked arrow, the aim) —
+      // the nearer layer pose of arm 1 wins (its `from` until it is half blended in)
+      if (out && Ls && Ls[1] && !Ls[1].off && Ls[1].pose) {
+        const X = Ls[1], w = X.blend > 0 ? clamp((t - X.t0) / X.blend, 0, 1) : 1, Y = w >= 0.5 || !X.from || X.from.off ? X : X.from;
+        const JL = Y && Y.pose ? layerJ(Y.pose, Y.aim) : null;
+        if (JL && JL.bow) out.bow = JL.bow;
       }
       return out || J;
     }
@@ -40660,6 +40891,8 @@
         return r;
       }
       // ---------------- the pose at t (cached for the last t): camera, size, centre, heading, pitch / roll / steer, the body transform
+      // `cruise: units/s | [[t, units/s]]` (200 ≈ 13 km/h; + = forward): distance rolled by t (1/60 s steps) and the speed at t
+      function cruise37(o, t) { const c = o.cruise; if (typeof c === "number") return { d: c * t, v: c }; let d = 0; const n = Math.max(0, Math.floor(t * 60)); for (let i = 0; i < n; i++) d += keyAt(c, (i + 0.5) / 60, 0) / 60; const v = keyAt(c, t, 0); return { d: d + v * (t - n / 60), v }; }
       function pose(o, t) {
         const pz = o._pz24; if (pz && pz.t === t) return pz.P;
         const S = o._stage, K = KIND[kindOf(o)], C = camOf(o);
@@ -40679,7 +40912,8 @@
           for (const J of o.jump || []) { const u = (t - (J.at ?? 0)) / (J.dur ?? 1); if (u >= 0 && u <= 1) { const pr = J.pitch || [-8, 4]; pitch -= lerp(pr[0], pr[1], u); } }
           const roll = o.roll === false ? 0 : clamp(-v * wr * D2R * 0.0045, -3.2, 3.2) * (o.roll_k ?? 1);
           const steer = steerOn ? tlAt(TL.steer, t) : 0;
-          P = { C, kS, c: [w[0], g[2] / sCam, w[1] + K.halfW * kS], psi, pitch, roll, steer, dist: steerOn ? tlAt(TL.dist, t) : 0, v, acc, wr, ground: g };
+          const cz = o.cruise != null ? cruise37(o, t) : null; // in-car scenes (2026-11-23): `cruise` = wheels roll at a speed while the car holds its place (a tracking shot over plate_scroll)
+          P = { C, kS, c: [w[0], g[2] / sCam, w[1] + K.halfW * kS], psi, pitch, roll, steer, dist: (steerOn ? tlAt(TL.dist, t) : 0) + (cz ? cz.d : 0), v: v + (cz ? cz.v : 0), acc, wr, ground: g };
           if (K.twoW) tw27Dyn(o, t, P, K); // motion 27: lean into the turn, stand, wheelie / stoppie, skid, crash
         }
         finish(o, t, P, K, S);
@@ -41932,7 +42166,7 @@
       const vis = (n, c) => v3.dot(n, c) < 0;
       const face = (pts, n, fill) => { const c = pts.reduce((m, p) => v3.add(m, v3.mul(p, 1 / pts.length)), [0, 0, 0]); if (vis(n, c)) cmds.push({ d: PD(pts.map((p) => pj3(S, p))), fill, z: c[2] }); };
       const line = (a, b, w, stroke) => cmds.push({ d: PD([pj3(S, a), pj3(S, b)], false), stroke, sw: w, fill: "none", z: (a[2] + b[2]) / 2 - 0.01 });
-      if (sp.kind === "box") {
+      if (sp.draw) sp.draw({ S, sp, p0, p1, u, sd, up, len, sw, col, P3, face, line, vis, cmds, shade, v3 }); /* H2-E018 v13b: a load that draws itself (pair_carry bench, 99h_e018_v13b.js) */ else if (sp.kind === "box") {
         const hw = sp.w / 2, kt = sp.center ? sp.h / 2 : sp.h * 0.2, kb = sp.center ? -sp.h / 2 : -sp.h * 0.8;
         const C = (a, j, k) => P3(a === 0 ? p0 : p1, j * hw, k ? kt : kb);
         face([C(0, -1, 1), C(1, -1, 1), C(1, 1, 1), C(0, 1, 1)], up, shade(col, 0.2));
@@ -42136,8 +42370,10 @@
   }
   // ---- motion 31 pass: ATMOSPHERIC DEPTH TINT (stage, 2026-11-22; the handheld drift was removed 2026-11-23) — gated:
   // cast / stage motion ≥ 31, or opt-in at any motion level via `stage.atmos`.
-  //  1. ATMOSPHERIC DEPTH TINT (`stage.atmos`): softens very far actors & crowd members (screen height < near, 230 px → far, 50 px)
-  //     toward the plate's ambient air colour via 3 shared single-primitive <feColorMatrix> filters (alpha = 1, zero ghosting, zero
+  //  1. ATMOSPHERIC DEPTH TINT (`stage.atmos`): softens far actors & crowd members toward the plate's ambient air colour. How far =
+  //     DEPTH in the plate (2026-11-23): the figure's ground scale ÷ the plate's near foot line (`ground`'s bigger size) — none at
+  //     ≥ 0.7, full at ≤ 0.2 — so a wide shot no longer tints its foreground cast (they are < 230 px on screen there). A stage that
+  //     writes `near` / `far` (px) or a plate with no `ground` keeps the old screen-height rule (230 px → 50 px), via 3 shared single-primitive <feColorMatrix> filters (alpha = 1, zero ghosting, zero
   //     conflict with thermal / silhouette / M29 rim lights). `stage.atmos: false` = off; string = hex colour; `{ color?, strength?,
   //     near?, far? }` = tuned.
   //  2. (REMOVED 2026-11-23, owner: "camera rung và nghiêng trong chiến đấu ... không hợp lý, bỏ") — the organic handheld micro-drift +
@@ -42176,6 +42412,8 @@
       const str = clamp(typeof raw === "number" ? raw : (o.strength ?? defStr), 0, 0.72);
       if (str < 0.02) return (S._at31 = null);
       const near = o.near ?? 230, far = o.far ?? 50;
+      const pg = ((data().plates || {})[S.plate] || {}).ground;
+      const sRef = o.near == null && o.far == null && Array.isArray(pg) && pg.length >= 2 ? Math.max(...pg.map((q) => +q[1] || 0)) / 100 : 0;
       const D = S.sinkDefs || (S.sinkDefs = el("defs", {}, S.svg));
       const uid = String((S.root && S.root.id) || S.shot.id || "s").replace(/[^a-zA-Z0-9_-]/g, "");
       const ids = [""];
@@ -42192,7 +42430,7 @@
         el("feColorMatrix", { type: "matrix", values: m }, f);
         ids.push(`url(#${id})`);
       }
-      return (S._at31 = { ids, near, far });
+      return (S._at31 = { ids, near, far, sRef });
     }
     function atmos31(S, z) {
       const A = atmosCfg(S);
@@ -42201,8 +42439,8 @@
         if (!F || !F.g || !F._xy || F.g.getAttribute("opacity") === "0") return;
         const cur = F.g.getAttribute("filter") || "";
         if (cur && !/^url\(#at31_/.test(cur)) return;
-        const h = 100 * F._xy[3] * z;
-        const u = clamp((A.near - h) / Math.max(1, A.near - A.far), 0, 1);
+        const u = A.sRef > 0 ? clamp((0.7 - F._xy[3] / A.sRef) / 0.5, 0, 1) // depth in the plate (zoom-free)
+          : clamp((A.near - 100 * F._xy[3] * z) / Math.max(1, A.near - A.far), 0, 1); // screen height (px)
         const b = u < 0.2 ? 0 : u < 0.5 ? 1 : u < 0.8 ? 2 : 3;
         const want = A.ids[b];
         if (want === cur) return;
@@ -42748,5 +42986,1316 @@
     return { pre };
   })();
   // ---- motion 36 END (stage)
+
+  // ---- in-car scenes (engine pass 2026-11-23, owner: "seats inside the car and cars on the move, for the scenes inside the car")
+  // Guide: pipeline/h2/guide/car-interior.md. Additive (no motion gate): a new object type `car_cabin` (the inside of a moving car, drawn
+  // in code over an OUTSIDE plate, three camera set-ups, named seats with seated poses), `plate_scroll` (the plate slides past a vehicle held
+  // in frame: a tracking shot) and the vehicle key `cruise` (wheels roll at a speed without moving the car — block "motion 24" reads it).
+  //
+  // { type: "car_cabin", id, view: "side" | "front" | "rear", x? (960), y? (540), s? (px per rig unit: side 11, front 9.5, rear 10), face?
+  //   (side: 1 = nose to screen right), rhd?: true (wheel on the right), color? (body), trim? (inside panels), seat? (seat cloth), lining?
+  //   (headliner), speed?: 0..1.5 | [[t, v]] (0.8; 1 ≈ 50 km/h, 0 = standing), steer?: −1..1 | [[t, v]] (− = a left turn), bumps?: [t…],
+  //   rough?: 0..1 (road judder, 0.25), brake?: [t | [t, hold]], crash?: t | { at, power? }, run?: false (no idle shake), night?: true,
+  //   lamps?: true (night: street lamps pass → light sweeps through the cabin), rain?: true, wipers?: true | [[t0, t1]], crack?: t |
+  //   [{ at, u?, v? }], slap?: [{ t, win?, u?, dur? }], glare?: [[t0, t1]] (headlights from outside), flow?: false (outside stands still),
+  //   vp?: [x, y] (front / rear: where the road runs to, stage px), posts?: "pole" | "lamp" | "tree" | false, road?: { lane?: dx } (front /
+  //   rear: lane dashes from the vp), blur?: false, z? (3000) }
+  // Seats (ride: "<cabin id>", seat): driver, passenger, back (behind the driver), back2 (behind the passenger), back3 (middle).
+  {
+    const CABZ = 3000;
+    const r1 = (v) => (Math.round(v * 10) / 10).toString(), r2 = (v) => (Math.round(v * 100) / 100).toString(), r3 = (v) => (Math.round(v * 1000) / 1000).toString();
+    const kvC = (k, t, d0) => (k == null ? d0 : k === true ? 1 : k === false ? 0 : typeof k === "number" ? k : keyAt(k, t, d0));
+    const pthC = (par, d, fill, w, extra) => el("path", Object.assign({ d, fill: fill || "none", stroke: w === 0 ? "none" : INK, "stroke-width": w ?? 0.3, "stroke-linejoin": "round", "stroke-linecap": "round" }, extra || {}), par);
+    const ptsD = (P, close) => P.map((p, i) => `${i ? "L" : "M"}${r2(p[0])},${r2(p[1])}`).join(" ") + (close === false ? "" : " Z");
+    const rndD = (x0, y0, x1, y1, r) => `M${x0 + r},${y0} L${x1 - r},${y0} Q${x1},${y0} ${x1},${y0 + r} L${x1},${y1 - r} Q${x1},${y1} ${x1 - r},${y1} L${x0 + r},${y1} Q${x0},${y1} ${x0},${y1 - r} L${x0},${y0 + r} Q${x0},${y0} ${x0 + r},${y0} Z`;
+    const ellD = (cx, cy, rx, ry) => `M${r2(cx - rx)},${r2(cy)} a${r2(rx)},${r2(ry)} 0 1,0 ${r2(2 * rx)},0 a${r2(rx)},${r2(ry)} 0 1,0 ${r2(-2 * rx)},0 Z`;
+    const tone = (hex, k) => shadeHex(hex, k);
+    let UIDC = 0;
+    const plateHref = (S) => (data().plateUrl || "assets/img/h2/{id}.jpg").replace("{id}", S.plate);
+    const crashOf = (o) => (o.crash == null ? null : typeof o.crash === "number" ? { at: o.crash, power: 1 } : { at: o.crash.at ?? 0, power: o.crash.power ?? 1 });
+    const SEATS = ["driver", "passenger", "back", "back2", "back3"];
+    const cabS = (o) => o.s ?? ((o.view || "side") === "side" ? 6.2 : (o.view === "front" ? 9.5 : 10));
+    const cabXY = (o, s) => ((o.view || "side") === "side" ? [o.x ?? 960 - 14 * s * (o.face || 1), o.y ?? 528] : [o.x ?? 960, o.y ?? 540]); // side: the whole car centred
+
+    // ------------------------------------------------------------------ the drive: speed, distance, lurch, roll, bounce (pure functions of t)
+    function vAt(o, t) {
+      let v = Math.max(0, kvC(o.speed, t, 0.8));
+      const C = crashOf(o); if (C && t >= C.at) v *= Math.max(0, 1 - (t - C.at) / 0.12);
+      return v;
+    }
+    function tbl(o) { // cumulative distance (speed × s) at 1/60 s steps, cached on the object
+      if (o._cc37) return o._cc37;
+      const S = o._stage, T = Math.max(2, (S && S.shotDur) || 12) + 2, dt = 1 / 60, n = Math.ceil(T / dt) + 2, d = new Float64Array(n);
+      for (let i = 1; i < n; i++) d[i] = d[i - 1] + 0.5 * (vAt(o, (i - 1) * dt) + vAt(o, i * dt)) * dt;
+      Object.defineProperty(o, "_cc37", { value: { d, dt, n }, enumerable: false, configurable: true });
+      return o._cc37;
+    }
+    function distAt(o, t) { const T = tbl(o), u = Math.max(0, t) / T.dt, i = Math.min(T.n - 2, Math.floor(u)), f = Math.min(1, u - i); return T.d[i] + (T.d[i + 1] - T.d[i]) * f + (u > T.n - 1 ? (u - T.n + 1) * T.dt * vAt(o, t) : 0); }
+    // forward lurch (+ = the riders are thrown toward the nose): braking from the speed keys + brake pulses + the crash
+    function lurchAt(o, t) {
+      const h = 0.08, a = (vAt(o, t + h) - vAt(o, Math.max(0, t - h))) / (t > h ? 2 * h : h + Math.min(t, h));
+      let L = clamp(-a * 0.55, -0.8, 0.9);
+      for (const b of o.brake || []) {
+        const t0 = Array.isArray(b) ? b[0] : b, hold = Array.isArray(b) ? b[1] ?? 0.6 : 0.6;
+        if (t < t0) continue;
+        const up = smooth(clamp((t - t0) / 0.12, 0, 1)), rel = t - t0 - hold;
+        L += rel < 0 ? up : Math.exp(-rel * 7) * Math.cos(rel * 11);
+      }
+      const C = crashOf(o);
+      if (C && t >= C.at) { const u = t - C.at; L += C.power * (u < 0.07 ? 2.2 * u / 0.07 : 2.2 * Math.exp(-(u - 0.07) * 4.2) * Math.cos((u - 0.07) * 8)); }
+      return L;
+    }
+    const rollAt = (o, t) => clamp(-kvC(o.steer, t, 0) * Math.min(1.2, vAt(o, t) / 0.8), -1.4, 1.4); // + = thrown to the car's right
+    function bounceAt(o, t) { // + = down (local units)
+      let b = 0;
+      for (const tb of o.bumps || []) { const u = t - tb; if (u >= 0 && u < 1.2) b += 2.6 * Math.exp(-u * 6.5) * Math.sin(u * 21); }
+      const v = vAt(o, t), rough = kvC(o.rough, t, 0.25) * Math.min(1, v / 0.6);
+      b += rough * (Math.sin(t * 23.1) * 0.35 + Math.sin(t * 37.7 + 1.3) * 0.22 + Math.sin(t * 13.3 + 0.4) * 0.3);
+      if (o.run !== false) b += Math.sin(t * 71) * 0.08;
+      const C = crashOf(o); if (C && t >= C.at) { const u = t - C.at; b += C.power * 3.2 * Math.exp(-u * 5) * Math.sin(u * 31); }
+      return b;
+    }
+    const shakeAt = (o, t) => { const C = crashOf(o); if (!C || t < C.at) return [0, 0]; const u = t - C.at, k = C.power * 2.4 * Math.exp(-u * 4.5); return [k * Math.sin(u * 47), k * Math.cos(u * 39) * 0.6]; };
+
+    // ------------------------------------------------------------------ seated poses (rig units; side view faces right, feet at 0)
+    Object.assign(POSE, {
+      // side view, in a car seat: thighs forward, hands resting on the lap
+      car_sit: () => ({ lean: -10, bob: 24, legs: [{ ik: [30, -12], bend: "up" }, { ik: [28, -13], bend: "up" }], arms: [{ ik: [11, -30], elbow: "down" }, { ik: [13, -31], elbow: "down" }] }),
+      // front view (facing the camera) and back view in a car seat: knees forward, hands on the lap
+      car_front: () => ({ view: "front", bob: 34, ht: 2, legs: [{ ik: [-8, -24], bend: "up" }, { ik: [8, -24], bend: "up" }], arms: [{ ik: [-9, -20] }, { ik: [9, -20] }] }),
+      car_back: () => ({ view: "back", bob: 34, ht: 2, legs: [{ ik: [-8, -24], bend: "up" }, { ik: [8, -24], bend: "up" }], arms: [{ ik: [-11, -24] }, { ik: [11, -24] }] }),
+    });
+    const SIT_LEGS = { side: "car_sit", front: "car_front", rear: "car_back" };
+
+    // ------------------------------------------------------------------ geometry per view (local units = rig units, origin = o.x / o.y)
+    // seat → { x, y (the rider's root), k (scale), lane: "near" | "far" | "mid" }
+    function seatGeo(o, sk) {
+      const view = o.view || "side", rhd = !!o.rhd;
+      const lane = (q) => { const left = rhd ? q === "passenger" || q === "back2" : q === "driver" || q === "back"; return left ? "L" : "R"; };
+      if (view === "side") {
+        const nearSide = (o.face || 1) > 0 ? "L" : "R", row = sk === "driver" || sk === "passenger" ? 0 : 1;
+        const ln = sk === "back3" ? "mid" : lane(sk) === nearSide ? "near" : "far";
+        const x = row ? -40 : 16, dz = ln === "near" ? 0 : ln === "mid" ? 1 : 2;
+        return { x: x - 4.5 * dz, y: 34 - 1.8 * dz, k: 1 - 0.04 * dz, lane: ln, row }; // the far lane sits back / up a little so its face shows behind the near rider
+      }
+      if (view === "front") { // from the bonnet: the car's left (LHD driver) is on screen RIGHT
+        const sx = (q) => (lane(q) === "L" ? 1 : -1);
+        if (sk === "driver" || sk === "passenger") return { x: 17 * sx(sk), y: 36, k: 1, lane: "front", row: 0 };
+        if (sk === "back3") return { x: 0, y: 18, k: 0.8, lane: "back", row: 1 };
+        return { x: 27 * sx(sk), y: 20.5, k: 0.78, lane: "back", row: 1 };
+      }
+      // rear: from behind the back seat looking forward — the car's left is screen LEFT
+      const sx = (q) => (lane(q) === "L" ? -1 : 1);
+      if (sk === "driver" || sk === "passenger") return { x: 30 * sx(sk), y: 30, k: 1, lane: "front", row: 0 };
+      if (sk === "back3") return { x: 0, y: 100, k: 1.3, lane: "back", row: 1 };
+      return { x: 76 * sx(sk), y: 100, k: 1.05, lane: "back", row: 1 };
+    }
+    const wheelGeo = (o) => { // the steering wheel centre (local) for this view
+      const view = o.view || "side", g = seatGeo(o, "driver");
+      if (view === "side") return { c: [g.x + 17 * g.k, -8 - (34 - g.y)], k: g.k, lane: g.lane };
+      if (view === "front") return { c: [g.x, 1.5], k: 1 };
+      return { c: [g.x, -7], k: 1 };
+    };
+    // the windows of each view (local): holes in the cabin, where the outside shows
+    function sideWins() {
+      return {
+        front: [[-3.5, -8], [55, -8], [45, -41], [-2, -42.5]],
+        back: [[-10, -8], [-10, -42.5], [-54, -42], [-63, -8]],
+        quarter: [[-66, -10], [-57, -35], [-62, -35], [-72, -10]],
+        ahead: [[64.5, -5], [47.5, -45], [47.5, -80], [140, -80], [140, -2]],
+        behind: [[-69.5, -6], [-58.5, -45], [-58.5, -80], [-140, -80], [-140, -4]],
+      };
+    }
+    const FRONT = { win: [[-37, -35], [37, -35], [54, 6], [-54, 6]], rear: [[-30, -25], [30, -25], [34, -8], [-34, -8]] };
+    const REAR = { win: [[-56, -40], [56, -40], [64, -4], [-64, -4]], left: [[-72, -38], [-140, -46], [-140, 6], [-70, -2]], right: [[72, -38], [140, -46], [140, 6], [70, -2]] };
+
+    // ------------------------------------------------------------------ make
+    function makeCabin(g, o, id) {
+      const S = o._stage, view = o.view || "side", Z0 = o.z ?? CABZ, cid = String(id || "cc" + ++UIDC).replace(/[^a-zA-Z0-9_-]/g, "") + "c37";
+      if (o.z == null) o._z = Z0;
+      const col = o.color || "#5c7fa8", trim = o.trim || (o.night ? "#2a2e33" : "#3e444a"), seatC = o.seat || (o.night ? "#24282c" : "#33393f"), lining = o.lining || (o.night ? "#5a6066" : "#a7adb2"), dash = o.night ? "#1b1e21" : "#262a2e";
+      const E = { view, Z0, layers: [], local: [], col, cid };
+      const defs = el("defs", {}, g); E.defs = defs;
+      const L = (dz, local = true) => { const lg = el("g", {}, null); E.layers.push({ g: lg, z: Z0 + dz }); if (local) E.local.push(lg); return lg; };
+      E.g0 = g; E.local.push(g); // the object's own group = the frontmost layer (z = Z0)
+      // ---- the outside (stage coords): the plate sliding past (side) or flowing toward / away (front / rear), posts, road dashes
+      const OUT = L(-20, false);
+      E.blur = o.blur === false ? null : el("feGaussianBlur", { stdDeviation: "0 0" }, el("filter", { id: cid + "bl", x: "-5%", y: "-5%", width: "110%", height: "110%" }, defs));
+      const outIn = el("g", E.blur ? { filter: `url(#${cid}bl)` } : {}, OUT);
+      if (view === "side") { // strips of the plate slide at k × the speed (default one strip: the whole frame)
+        E.strips = (o.bands || [{ y: [0, 1080], k: 1 }]).map((B, j) => {
+          const cp = el("clipPath", { id: `${cid}b${j}` }, defs); el("rect", { x: -40, y: B.y[0], width: 2000, height: B.y[1] - B.y[0] }, cp);
+          const sg = el("g", { "clip-path": `url(#${cid}b${j})` }, outIn);
+          return { k: B.k ?? 1, tiles: [0, 1, 2].map(() => el("image", { href: plateHref(S), x: 0, y: 0, width: 1935, height: 1080, preserveAspectRatio: "none" }, sg)) };
+        });
+      } else {
+        E.flow = [0, 1].map(() => el("image", { href: plateHref(S), x: -7.5, y: 0, width: 1935, height: 1080, preserveAspectRatio: "none" }, outIn));
+      }
+      E.postG = el("g", {}, OUT); E.posts = Array.from({ length: 6 }, () => ({ g: el("g", { opacity: 0 }, E.postG) }));
+      const pk = o.posts ?? (view === "side" ? false : o.night ? "lamp" : "pole");
+      for (const P of E.posts) {
+        if (!pk) continue;
+        if (pk === "tree") { P.trunk = el("path", { fill: "#2b2620", stroke: INK, "stroke-width": 1.4 }, P.g); P.crown = el("path", { fill: "#2f4a33", stroke: INK, "stroke-width": 1.4 }, P.g); }
+        else { P.pole = el("path", { fill: pk === "lamp" ? "#3a3f44" : "#5b6168", stroke: INK, "stroke-width": 1.4 }, P.g); if (pk === "lamp") { P.head = el("path", { fill: "#3a3f44", stroke: INK, "stroke-width": 1.2 }, P.g); P.halo = el("circle", { fill: "#ffe2a6", opacity: 0 }, P.g); } }
+      }
+      E.pk = pk;
+      E.dashG = o.road && view !== "side" ? el("path", { fill: "#e9e4d2", opacity: 0.9 }, OUT) : null;
+      // ---- the cabin
+      const W = view === "side" ? sideWins() : null;
+      if (view === "side") buildSide(E, o, L, g, { col, trim, seatC, lining, dash, W, defs, cid });
+      else if (view === "front") buildFront(E, o, L, g, { col, trim, seatC, lining, dash, defs, cid });
+      else buildRear(E, o, L, g, { col, trim, seatC, lining, dash, defs, cid });
+      // ---- light over everything inside (stage coords): street-lamp sweeps, the glare of headlights, the dash glow at night
+      const FX = L(1, false);
+      E.sweep = el("rect", { x: -400, y: -100, width: 520, height: 1300, fill: `url(#${cid}sw)`, opacity: 0 }, FX);
+      { const lg = el("linearGradient", { id: cid + "sw", x1: 0, y1: 0, x2: 1, y2: 0 }, defs); [[0, 0], [0.45, 0.7], [0.55, 0.7], [1, 0]].forEach(([of, op]) => el("stop", { offset: of, "stop-color": "#ffe7b8", "stop-opacity": op }, lg)); }
+      if (o.glare) { const rg = el("radialGradient", { id: cid + "gl" }, defs); [[0, "#fffbea", 0.95], [0.25, "#fff2c8", 0.55], [1, "#fff2c8", 0]].forEach(([of, c, op]) => el("stop", { offset: of, "stop-color": c, "stop-opacity": op }, rg)); E.glare = el("ellipse", { fill: `url(#${cid}gl)`, opacity: 0 }, FX); }
+      if (o.night) E.nightWash = el("rect", { x: -200, y: -200, width: 2320, height: 1480, fill: "#081022", opacity: 0.18 }, FX);
+      return E;
+    }
+
+    // ---- side view: the car cut away on the camera side (a theatre-set section), nose to screen right (face 1), on a tracking shot:
+    // the plate slides past behind it. The far door, its windows (the outside shows), headliner, dash, seats; the near lower body, wheels.
+    const SIDE_SIL = [[138, -1], [143, 7], [144.5, 30], [141, 44], [116, 44], [68, 44], [-39, 44], [-87, 44], [-110, 44], [-114.5, 30], [-112.5, 1], [-108, -4.5], [-69.5, -6], [-58.5, -45], [-52, -48.5], [40, -48.5], [47.5, -45], [64.5, -5]];
+    const SIDE_AX = [92, -63], SIDE_WR = 19, SIDE_GROUND = 56;
+    function buildSide(E, o, L, g, K) {
+      const { col, trim, seatC, lining, dash, W } = K;
+      const FAR = L(-10), MIDSEAT = L(-7.4), NEARSEAT = L(-5), WHEEL = L(wheelGeo(o).lane === "near" ? -4.5 : -7.6);
+      E.glassL = L(-9.6); // rain / slaps on the far glass (over the outside, behind the riders)
+      // the ground shadow under the car
+      el("ellipse", { cx: 14, cy: SIDE_GROUND, rx: 132, ry: 4.2, fill: "#000", opacity: 0.32 }, FAR);
+      for (const cx of SIDE_AX) pthC(FAR, `M${cx + 24},44.5 A24,24 0 0,0 ${cx - 24},44.5 Z`, "#141618", 0); // dark wheel wells behind the tyres
+      // the cabin's far side: door trim with its windows cut out (the plate slides past behind)
+      const box = [[-69.5, -6], [-58.5, -45], [47.5, -45], [64.5, -5], [70, 44], [-70, 44]];
+      pthC(FAR, ptsD(box) + " " + ptsD(W.front) + " " + ptsD(W.back) + " " + ptsD(W.quarter), trim, 0.32, { "fill-rule": "evenodd" });
+      pthC(FAR, "M-6.5,-44 L-6.5,30 M-60,-6 L-63,30 M52,-6 L56,30", "none", 0.16, { stroke: tone(trim, 0.6) });
+      pthC(FAR, "M-6.5,-43 L-6.5,-8", "none", 2.6, { stroke: tone(trim, 1.25) });
+      pthC(FAR, "M-2,6 L46,6 L48,9 L-2,9 Z M-12,6 L-52,6 L-54,9 L-12,9 Z", tone(trim, 0.82), 0.18);
+      pthC(FAR, "M30,-2 L38,-2 M-24,-2 L-16,-2", "none", 0.5, { stroke: "#9aa1a7" });
+      // headliner strip, grab handles, the dome lamp
+      pthC(FAR, ptsD([[-58.5, -45], [47.5, -45], [46.6, -43], [-58, -43]]), lining, 0.2);
+      pthC(FAR, "M8,-43 Q12,-39.5 16,-43 M-30,-43 Q-26,-39.5 -22,-43", "none", 0.45, { stroke: tone(trim, 0.7) });
+      E.dome = pthC(FAR, "M-14,-43.2 L-6,-43.2 L-7,-41.6 L-13,-41.6 Z", "#d9dcd6", 0.12);
+      // the A / C pillar trims, the windscreen and rear glass edge-on
+      pthC(FAR, ptsD([[46, -45], [55, -8], [62, -8], [47.5, -45]]), tone(trim, 0.85), 0.2);
+      pthC(FAR, ptsD([[-54, -42], [-63, -8], [-57, -8], [-48, -42]]), tone(trim, 0.85), 0.2);
+      pthC(FAR, "M64.5,-5 L47.5,-45 M-69.5,-6 L-58.5,-45", "none", 0.9, { stroke: "#cfe3ea", opacity: 0.6 });
+      pthC(FAR, "M47,-42.5 L43,-40 M36,-41 L44,-41 L44,-37.5 L36,-37.5 Z", "#2a2e33", 0.2); // the rear-view mirror
+      // the dashboard (far part) + the radio glow
+      pthC(FAR, ptsD([[44, -7], [52, -11], [60, -8], [65, -5], [71, -1], [72, 10], [50, 10], [44, -2]]), dash, 0.3);
+      pthC(FAR, "M50,0 L62,-1", "none", 0.2, { stroke: tone(dash, 1.6) });
+      E.dashGlow = pthC(FAR, "M58,2 L64,1.6 L64,4 L58,4.4 Z", o.night ? "#6fd3c9" : "#38403f", 0.12);
+      // seats: far pair (offset back / up, smaller), the middle of the bench, the near pair
+      const seat = (par, x0, y0, k, rear) => {
+        const sk = (p) => [x0 + (p[0] - x0) * k, y0 + (p[1] - 34) * k];
+        const cush = rear ? [[x0 - 10, 11], [x0 + 22, 9.5], [x0 + 23, 16], [x0 - 10, 18]] : [[x0 - 8, 10.5], [x0 + 18, 8.5], [x0 + 20, 14.5], [x0 - 8, 16.5]];
+        const back = rear ? [[x0 - 16, 16], [x0 - 9, 11], [x0 - 13, -27], [x0 - 20, -26]] : [[x0 - 14, 15], [x0 - 7, 10.5], [x0 - 11, -29], [x0 - 18, -28]];
+        pthC(par, ptsD(back.map(sk)), seatC, 0.32);
+        pthC(par, ptsD(cush.map(sk)), tone(seatC, 1.12), 0.32);
+        pthC(par, ptsD([[x0 - 12.5, -10], [x0 - 7.8, -10.4]].map(sk), false), "none", 0.18, { stroke: tone(seatC, 1.5) });
+        const hc = sk([x0 - 15.5, rear ? -33 : -36]);
+        pthC(par, rndD(hc[0] - 4 * k, hc[1] - 4.5 * k, hc[0] + 4 * k, hc[1] + 4.5 * k, 2.5 * k), seatC, 0.3);
+        if (!rear) pthC(par, ptsD([[x0 - 4, 16.5], [x0 + 14, 15], [x0 + 12, 30], [x0 - 2, 30]].map(sk)), "#202326", 0.25);
+      };
+      const far0 = seatGeo(o, "passenger").lane === "far" ? seatGeo(o, "passenger") : seatGeo(o, "driver"), farR = seatGeo(o, "back").lane === "far" ? seatGeo(o, "back") : seatGeo(o, "back2"), mid = seatGeo(o, "back3");
+      seat(FAR, far0.x, far0.y, far0.k, false); seat(FAR, farR.x, farR.y, farR.k, true);
+      void mid;
+      seat(NEARSEAT, 16, 34, 1, false); seat(NEARSEAT, -40, 34, 1, true);
+      // the steering wheel (edge-on): column + rim (turns a little with `steer`)
+      const c = wheelGeo(o).c;
+      pthC(WHEEL, `M${r2(c[0])},${r2(c[1])} L${r2(c[0] + 16)},${r2(c[1] + 7)}`, "none", 2.2, { stroke: "#1d2023" });
+      E.wheelRim = pthC(WHEEL, "", "none", 1.25, { stroke: "#1b1e21" });
+      pthC(WHEEL, ellD(c[0] + 1, c[1], 1.6, 3), "#2b2f33", 0.2);
+      // ---- the body (front layer): roof skin, bonnet + boot sides, the near lower body under the seats, the near end of the dash, wheels, lamps
+      const hl = tone(col, 1.28), dk = tone(col, 0.78);
+      const lower = [[64.5, -5], [138, -1], [143, 7], [144.5, 30], [141, 44], [116, 44], [68, 44], [-39, 44], [-87, 44], [-110, 44], [-114.5, 30], [-112.5, 1], [-108, -4.5], [-69.5, -6], [-70, 30], [70, 30]];
+      const arch = (cx) => ` M${cx + 24},44.2 A24,24 0 0,0 ${cx - 24},44.2 Z`;
+      pthC(g, ptsD(lower) + arch(SIDE_AX[0]) + arch(SIDE_AX[1]), col, 0.36, { "fill-rule": "evenodd" });
+      pthC(g, ptsD([[-52, -48.5], [40, -48.5], [47.5, -45], [-58.5, -45]]), col, 0.32); // roof skin
+      pthC(g, "M-50,-47.4 L39,-47.4", "none", 0.5, { stroke: hl });
+      pthC(g, "M70,1.5 L137,3.5 M-71,1 L-108,0", "none", 0.5, { stroke: hl }); // shoulder shine
+      pthC(g, "M-108,33 L141,33", "none", 0.28, { stroke: dk }); // the sill crease
+      pthC(g, "M101,8 L104,30 M-80,8 L-84,30", "none", 0.2, { stroke: dk }); // panel seams (wing / quarter)
+      pthC(g, ptsD([[48, -2], [66, -4], [70, 0], [70, 30], [52, 30], [47, 10]]), dash, 0.3); // the near end of the dashboard (hides the feet)
+      pthC(g, "M140,9 L144,9.5 L144.5,17 L140,17 Z", "#f1f0e2", 0.25); // headlamp
+      E.tail = pthC(g, "M-113,4 L-110,4 L-110,13 L-113.5,13 Z", "#9b2a22", 0.25); // tail lamp
+      pthC(g, "M141,30 L145,30 L144.5,38 L141,38 Z M-114.5,30 L-110.5,30 L-110.5,38 L-114,38 Z", "#2a2d31", 0.22); // bumpers
+      E.wheels = SIDE_AX.map((cx) => {
+        const wg = el("g", {}, g);
+        pthC(wg, ellD(0, 0, SIDE_WR, SIDE_WR), "#1c1e20", 0.4);
+        pthC(wg, ellD(0, 0, 11, 11), "#9aa1a7", 0.3);
+        const sp = el("g", {}, wg); for (let k = 0; k < 5; k++) { const a = (k / 5) * 2 * Math.PI; pthC(sp, `M${r2(2.6 * Math.cos(a))},${r2(2.6 * Math.sin(a))} L${r2(10 * Math.cos(a))},${r2(10 * Math.sin(a))}`, "none", 1.4, { stroke: "#6c737a" }); }
+        pthC(wg, ellD(0, 0, 2.8, 2.8), "#c9ced2", 0.25);
+        return { wg, sp, cx };
+      });
+      E.beam = el("path", { d: "M144,12 L250,4 L250,26 Z", fill: "#fff4cf", opacity: 0 }, g);
+      E.W = W;
+    }
+
+    // ---- front view: from the bonnet, looking back in through the windscreen
+    function buildFront(E, o, L, g, K) {
+      const { col, trim, seatC, lining, dash } = K, sideD = o.rhd ? -1 : 1;
+      const BACK = L(-12), FSEAT = L(-8), WHEEL = L(-5), DASH = L(-4);
+      E.glassL = L(-2);
+      { const cp = el("clipPath", { id: K.cid + "fw" }, K.defs); el("path", { d: ptsD(FRONT.win) }, cp); for (const ly of [BACK, FSEAT, WHEEL, DASH]) ly.setAttribute("clip-path", `url(#${K.cid}fw)`); } // the inside shows only through the glass
+      // the inside seen through the glass: headliner, C-pillars, the rear window (outside shows), the parcel shelf, the rear bench
+      pthC(BACK, ptsD([[-60, -40], [60, -40], [62, 16], [-62, 16]]) + " " + ptsD(FRONT.rear), tone(trim, 1.05), 0.25, { "fill-rule": "evenodd" });
+      pthC(BACK, ptsD([[-60, -40], [60, -40], [44, -25], [-44, -25]]), lining, 0.25);
+      pthC(BACK, "M-34,-8 L34,-8 L36,-5.5 L-36,-5.5 Z", "#202326", 0.22);
+      pthC(BACK, "M-30,-25 L30,-25 L34,-8 L-34,-8 Z", "none", 0.9, { stroke: "#cfe3ea", opacity: 0.35 });
+      pthC(BACK, ptsD([[-42, -5.5], [42, -5.5], [44, 16], [-44, 16]]), seatC, 0.3);
+      for (const hx of [-21, 0, 21]) pthC(BACK, rndD(hx - 5, -11.5, hx + 5, -4.5, 2.2), tone(seatC, 1.1), 0.25);
+      pthC(BACK, "M-14,-5 L-14,16 M14,-5 L14,16", "none", 0.2, { stroke: tone(seatC, 0.7) });
+      // the front seat backs (behind the front riders) and their headrests
+      for (const sx of [-1, 1]) {
+        const x = 17 * sx;
+        pthC(FSEAT, rndD(x - 13, -21, x + 13, 18, 5), seatC, 0.32);
+        pthC(FSEAT, `M${x - 8},-17 L${x - 8},14 M${x + 8},-17 L${x + 8},14`, "none", 0.2, { stroke: tone(seatC, 1.4) });
+        pthC(FSEAT, `M${x - 3},-24 L${x - 3},-21 M${x + 3},-24 L${x + 3},-21`, "none", 0.6, { stroke: "#8f969c" });
+        pthC(FSEAT, rndD(x - 6.5, -33, x + 6.5, -23.5, 3), tone(seatC, 1.05), 0.3);
+      }
+      // the steering wheel (its back): column, rim, spokes (turn with `steer`)
+      const c = wheelGeo(o).c;
+      pthC(WHEEL, `M${c[0]},${c[1]} L${c[0]},${c[1] + 12}`, "none", 3, { stroke: "#1b1e21" });
+      E.wheelRim = pthC(WHEEL, ellD(c[0], c[1], 10.5, 9), "none", 1.6, { stroke: "#1b1e21" });
+      E.wheelSp = pthC(WHEEL, "", "none", 1.1, { stroke: "#25292d" });
+      E.wheelC = c;
+      // the dashboard across the bottom of the glass, the instrument hood on the driver's side, the mirror on the glass
+      pthC(DASH, `M-60,4.5 Q0,1.5 60,4.5 L62,20 L-62,20 Z`, dash, 0.32);
+      pthC(DASH, `M${17 * sideD - 10},4 Q${17 * sideD},-0.5 ${17 * sideD + 10},4`, dash, 0.3);
+      pthC(DASH, "M-8,7 L8,7 M-40,8 L-30,8 M30,8 L40,8", "none", 0.35, { stroke: tone(dash, 1.7) });
+      E.dashGlow = el("ellipse", { cx: 17 * sideD, cy: 0, rx: 14, ry: 7, fill: "#6fd3c9", opacity: o.night ? 0.16 : 0 }, DASH);
+      pthC(DASH, "M0,-35 L0,-31 M-7,-31.5 L7,-31.5 L6.5,-27.5 L-6.5,-27.5 Z", "#2a2e33", 0.25);
+      // the body (front layer): roof, A-pillars, the bonnet with its crease and shine, mirrors, the parked wipers
+      const sil = [[-40, -41.5], [0, -43], [40, -41.5], [44.5, -38], [63, 9.5], [71, 14], [73, 90], [-73, 90], [-71, 14], [-63, 9.5], [-44.5, -38]];
+      pthC(g, ptsD(sil) + " " + ptsD(FRONT.win), col, 0.34, { "fill-rule": "evenodd" });
+      pthC(g, ptsD([[-54, 6], [54, 6], [63, 9.5], [71, 14], [73, 90], [-73, 90], [-71, 14], [-63, 9.5]]), tone(col, 1.08), 0.32);
+      pthC(g, "M-20,10 Q-24,40 -30,90 M20,10 Q24,40 30,90", "none", 0.35, { stroke: tone(col, 0.82) });
+      pthC(g, "M-50,12 Q0,9 50,12", "none", 0.9, { stroke: tone(col, 1.3), opacity: 0.8 });
+      pthC(g, "M-40,-39 Q0,-41 40,-39", "none", 0.6, { stroke: tone(col, 1.35), opacity: 0.8 });
+      for (const sx of [-1, 1]) { pthC(g, `M${66 * sx},6 L${74 * sx},5 L${76 * sx},10 L${68 * sx},12 Z`, tone(col, 0.85), 0.25); pthC(g, `M${73 * sx},1 L${86 * sx},0 Q${89 * sx},4 ${86 * sx},9 L${74 * sx},10 Z`, col, 0.3); pthC(g, `M${76 * sx},2.5 L${85 * sx},2 L${86 * sx},7.5 L${76.5 * sx},8 Z`, "#9fb6c0", 0.2); }
+      // headlights + grille (seen when the camera pulls back)
+      for (const sx of [-1, 1]) pthC(g, `M${44 * sx},64 L${66 * sx},62 L${68 * sx},72 L${46 * sx},73 Z`, "#e8eef0", 0.3);
+      pthC(g, "M-38,66 L38,66 L38,76 L-38,76 Z", "#22262a", 0.3);
+      E.wipers = [-1, 1].map(() => pthC(E.glassL, "", "none", 0.9, { stroke: "#16191b" }));
+      { const cp = el("clipPath", { id: K.cid + "gw" }, K.defs); el("path", { d: ptsD(FRONT.win) }, cp); E.glassL.setAttribute("clip-path", `url(#${K.cid}gw)`); } // rain, cracks, wipers stay on the glass
+    }
+
+    // ---- rear view: from behind the back seat looking forward through the windscreen
+    function buildRear(E, o, L, g, K) {
+      const { col, trim, seatC, lining, dash } = K, sideD = o.rhd ? 1 : -1;
+      E.glassL = L(-15);
+      const SHELL = L(-12), FSEAT = L(-6);
+      void col;
+      pthC(SHELL, ptsD([[-150, -90], [150, -90], [150, 90], [-150, 90]]) + " " + ptsD(REAR.win) + " " + ptsD(REAR.left) + " " + ptsD(REAR.right), trim, 0.3, { "fill-rule": "evenodd" });
+      pthC(SHELL, ptsD([[-150, -90], [150, -90], [150, -48], [56, -40], [-56, -40], [-150, -48]]), lining, 0.3);
+      pthC(SHELL, "M-56,-40 L-64,-4 M56,-40 L64,-4", "none", 1.6, { stroke: tone(trim, 0.8) });
+      pthC(SHELL, ptsD([[-60, -41], [-72, -38], [-70, -2], [-64, -4]]) + " " + ptsD([[60, -41], [72, -38], [70, -2], [64, -4]]), tone(trim, 0.85), 0.25);
+      E.dome = pthC(SHELL, "M-6,-47 L6,-47 L5,-44 L-5,-44 Z", "#d9dcd6", 0.2);
+      // the dashboard, the instrument glow, the wheel (mostly behind the driver), the centre console + gear lever between the seats
+      pthC(SHELL, "M-66,-4 Q0,-7 66,-4 L70,16 L-70,16 Z", dash, 0.32);
+      pthC(SHELL, `M${30 * sideD - 11},-4.5 Q${30 * sideD},-9 ${30 * sideD + 11},-4.5`, dash, 0.3);
+      E.dashGlow = el("ellipse", { cx: 30 * sideD, cy: -5, rx: 12, ry: 4, fill: "#6fd3c9", opacity: o.night ? 0.3 : 0 }, SHELL);
+      pthC(SHELL, "M-8,0 L8,0 L8,6 L-8,6 Z", "#1c1f22", 0.25);
+      const c = wheelGeo(o).c;
+      E.wheelRim = pthC(SHELL, ellD(c[0], c[1], 10, 8), "none", 1.6, { stroke: "#1b1e21" }); E.wheelSp = pthC(SHELL, "", "none", 1, { stroke: "#25292d" }); E.wheelC = c;
+      pthC(SHELL, "M0,-40 L0,-36 M-8,-36 L8,-36 L7.5,-31.5 L-7.5,-31.5 Z", "#2a2e33", 0.25);
+      pthC(SHELL, "M-6.5,-35 L6.5,-35 L6,-32.5 L-6,-32.5 Z", "#8fa3ad", 0);
+      // the front seat backs (between the camera and the front riders), headrests on posts, the console
+      pthC(FSEAT, "M-11,14 L11,14 L13,70 L-13,70 Z", "#1e2124", 0.3);
+      pthC(FSEAT, "M-2,14 L-1.5,6 M1.5,6 L2,14", "none", 0.9, { stroke: "#121416" });
+      pthC(FSEAT, ellD(0, 5.5, 3, 2.2), "#2b2f33", 0.25);
+      for (const sx of [-1, 1]) {
+        const x = 30 * sx;
+        pthC(FSEAT, `M${x - 3},-10 L${x - 3},-5 M${x + 3},-10 L${x + 3},-5`, "none", 0.8, { stroke: "#8f969c" });
+        pthC(FSEAT, rndD(x - 6.5, -18.5, x + 6.5, -9.5, 3), seatC, 0.32);
+        pthC(FSEAT, `M${x - 18},1 Q${x - 18},-6 ${x - 10},-6 L${x + 10},-6 Q${x + 18},-6 ${x + 18},1 L${x + 19},80 L${x - 19},80 Z`, seatC, 0.34);
+        pthC(FSEAT, `M${x - 9},-2 L${x - 9},70 M${x + 9},-2 L${x + 9},70`, "none", 0.25, { stroke: tone(seatC, 1.45) });
+      }
+      // near frame (front layer): the near roof edge and the rear door pillars at the frame edges
+      pthC(g, ptsD([[-150, -90], [150, -90], [150, -56], [-150, -56]]), tone(lining, 0.86), 0.3);
+      pthC(g, ptsD([[-150, -60], [-98, -54], [-100, 90], [-150, 90]]) + " " + ptsD([[150, -60], [98, -54], [100, 90], [150, 90]]), tone(trim, 0.9), 0.32);
+      E.wipers = [-1, 1].map(() => pthC(E.glassL, "", "none", 1, { stroke: "#16191b" }));
+      { const cp = el("clipPath", { id: K.cid + "gw" }, K.defs); el("path", { d: [REAR.win, REAR.left, REAR.right].map((P) => ptsD(P)).join(" ") }, cp); E.glassL.setAttribute("clip-path", `url(#${K.cid}gw)`); }
+    }
+
+    // ------------------------------------------------------------------ draw
+    function drawCabin(E, o, t, on, S) {
+      const view = E.view, f = view === "side" ? o.face || 1 : 1, s = cabS(o);
+      const [X, Y] = cabXY(o, s), b = bounceAt(o, t), sh = shakeAt(o, t), v = vAt(o, t), dist = distAt(o, t);
+      const T = `translate(${r2(X + sh[0] * s)},${r2(Y + sh[1] * s + b * s * 0.5)}) scale(${r3(f * s)},${r3(s)})`;
+      for (const lg of E.local) lg.setAttribute("transform", T);
+      for (const ly of E.layers) ly.g.setAttribute("opacity", on ? 1 : 0); // the outside never shakes with the car
+      E.g0.setAttribute("opacity", on ? 1 : 0);
+      // motion blur on the outside: stronger in a side window
+      if (E.blur) E.blur.setAttribute("stdDeviation", o.flow === false ? "0 0" : view === "side" ? `${r2(Math.min(9, v * 7))} 0` : `${r2(Math.min(1.6, v * 1.2))} ${r2(Math.min(1.6, v * 1.2))}`);
+      const steer = kvC(o.steer, t, 0);
+      if (view === "side") {
+        // the plate slides past (world toward the tail): mirrored tiles so the seams match
+        const k = o.flow === false ? 0 : o.scroll ?? 520, Wd = 1935;
+        for (const St of E.strips) {
+          const d = dist * k * St.k * f, base = Math.floor(d / Wd), fr = d - base * Wd;
+          St.tiles.forEach((im, i) => { const gi = base + i - 1, x0 = (i - 1) * Wd - fr - 7.5, flip = ((gi % 2) + 2) % 2 === 1; im.setAttribute("transform", flip ? `translate(${r2(x0 + Wd)},0) scale(-1,1)` : `translate(${r2(x0)},0)`); });
+        }
+        // the wheels roll with the ground
+        const rot = ((dist * k) / (SIDE_WR * s)) / D2R;
+        E.wheels.forEach((W2) => { W2.wg.setAttribute("transform", `translate(${W2.cx},${SIDE_GROUND - SIDE_WR})`); W2.sp.setAttribute("transform", `rotate(${r1(rot % 360)})`); });
+        const lit = o.lights != null ? o.lights === true || inRanges(o.lights, t) : !!o.night;
+        E.beam.setAttribute("opacity", lit ? 0.35 : 0); E.tail.setAttribute("fill", lit || lurchAt(o, t) > 0.25 ? "#ff4a3a" : "#9b2a22");
+        // near posts (only when asked: `posts`) flick past in front of the car
+        const gap = 1500, dn = dist * k * 3.6;
+        E.posts.forEach((P, i) => {
+          if (!E.pk || o.flow === false || i > 2) { P.g.setAttribute("opacity", 0); return; }
+          const xw = ((i * gap - dn * f) % (gap * 3) + gap * 3) % (gap * 3) - gap * 0.6, w = 34, top = -300, bot = 1400;
+          P.g.setAttribute("opacity", 1);
+          if (P.pole) P.pole.setAttribute("d", `M${r1(xw - w / 2)},${top} L${r1(xw + w / 2)},${top} L${r1(xw + w / 2 + 4)},${bot} L${r1(xw - w / 2 - 4)},${bot} Z`);
+          if (P.trunk) { P.trunk.setAttribute("d", `M${r1(xw - 26)},300 L${r1(xw + 26)},300 L${r1(xw + 34)},${bot} L${r1(xw - 34)},${bot} Z`); P.crown.setAttribute("d", ellD(xw, 120, 260, 230)); }
+          if (P.head) { P.head.setAttribute("d", `M${r1(xw)},${top} L${r1(xw)},-40`); P.halo.setAttribute("opacity", 0); }
+        });
+        // night: street lamps overhead pass → a warm band sweeps through the car, nose to tail
+        if (o.night && o.lamps !== false) { const per = 1100, xw = ((-(dist * k * 1.6) * f) % per + per) % per, cx = X + f * (xw - per / 2) * 2.2; E.sweep.setAttribute("x", r1(cx - 260)); E.sweep.setAttribute("opacity", r3(0.3 * clamp(1 - Math.abs(cx - X) / 1100, 0, 1) * Math.min(1, v * 2))); }
+        else E.sweep.setAttribute("opacity", 0);
+      } else {
+        // the flow: two copies of the plate zooming (front: away, rear: toward) about the vp, cross-faded so the loop never jumps
+        const vp = o.vp || [960, 500], pan = (view === "front" ? 1 : -1) * steer * 160, k = o.flow === false ? 0 : 1;
+        const ph = ((dist * 0.42 * k) % 1 + 1) % 1, A = 0.28;
+        E.flow.forEach((im, i) => {
+          const p = (ph + i * 0.5) % 1, sc = view === "front" ? 1 + A * (1 - p) : 1 + A * p;
+          im.setAttribute("transform", `translate(${r2(vp[0] + pan)},${r2(vp[1])}) scale(${r3(sc)}) translate(${r2(-vp[0])},${r2(-vp[1])})`);
+          im.setAttribute("opacity", i === 0 ? 1 : r3(Math.abs(1 - 2 * ph)));
+        });
+        postsPersp(E, o, t, dist, vp, pan, view, v);
+      }
+      // the wheel turns with `steer`
+      if (E.wheelRim && view === "side") {
+        const WG = wheelGeo(o), c = WG.c, a = -16 * D2R, ry = 11 * WG.k, rx = 2.4 * WG.k, ca = Math.cos(a), sa = Math.sin(a);
+        const P = []; for (let i = 0; i <= 24; i++) { const q = (i / 24) * 2 * Math.PI, ex = rx * Math.cos(q), ey = ry * Math.sin(q); P.push([c[0] + ex * ca - ey * sa, c[1] + ex * sa + ey * ca]); }
+        E.wheelRim.setAttribute("d", ptsD(P));
+      }
+      if (E.wheelSp) {
+        const c = E.wheelC, a = steer * 120 * D2R * (view === "rear" ? 1 : -1), rx = view === "front" ? 10.5 : 10, ry = view === "front" ? 9 : 8;
+        let d = ""; for (const q of [0, Math.PI * 0.85, Math.PI * 1.15]) { const qq = q + a + Math.PI / 2; d += `M${r2(c[0])},${r2(c[1])} L${r2(c[0] + rx * Math.cos(qq))},${r2(c[1] + ry * Math.sin(qq))} `; }
+        E.wheelSp.setAttribute("d", d);
+      }
+      // wipers (front / rear views)
+      if (E.wipers) {
+        const wOn = o.wipers === true || (o.rain && o.wipers == null) || inRanges(Array.isArray(o.wipers) ? o.wipers : null, t);
+        const ph = wOn ? (1 - Math.cos(((t * 0.95) % 1) * 2 * Math.PI)) / 2 : 0, base = view === "front" ? 6 : -4.5, sgn = view === "front" ? -1 : -1;
+        E.wipers.forEach((wp, i) => { const px = view === "front" ? (i ? 14 : -30) : (i ? -14 : 30) * -1, len = view === "front" ? 34 : 38, a = (i ? 4 : 2) * D2R + ph * 1.75; const dir = view === "front" ? 1 : -1; wp.setAttribute("d", `M${px},${base} L${r2(px + dir * len * Math.cos(a))},${r2(base + sgn * len * Math.sin(a))}`); });
+      }
+      // dome light at night, the dash glow pulse
+      if (E.dashGlow && o.night && E.dashGlow.tagName === "ellipse") E.dashGlow.setAttribute("opacity", r3((view === "rear" ? 0.3 : 0.16) + 0.02 * Math.sin(t * 3)));
+      // glare: a pair of headlights flaring from outside (front view: from behind the car through the rear window; rear: ahead)
+      if (E.glare) {
+        const r = (o.glare || []).find(([a, b2]) => t >= a && t < b2);
+        if (r) { const u = (t - r[0]) / Math.max(0.1, r[1] - r[0]), k2 = Math.sin(Math.PI * u), vp = o.vp || [960, 500]; E.glare.setAttribute("cx", r1(vp[0] + (view === "side" ? (u - 0.5) * -1600 * f : 0))); E.glare.setAttribute("cy", r1(vp[1] + 20)); E.glare.setAttribute("rx", r1(220 + 900 * k2)); E.glare.setAttribute("ry", r1(160 + 600 * k2)); E.glare.setAttribute("opacity", r3(0.85 * k2)); }
+        else E.glare.setAttribute("opacity", 0);
+      }
+      glassFx(E, o, t, s, f, T);
+    }
+    // roadside posts (and lane dashes) in perspective from the vp: receding (front view) or coming at the camera (rear view)
+    function postsPersp(E, o, t, dist, vp, pan, view, v) {
+      const span = 6, gap = 1, Zn = 0.55, dw = dist * 2.2 * (o.flow === false ? 0 : 1), recede = view === "front";
+      const yB = 1080 - vp[1];
+      let sweepK = 0;
+      E.posts.forEach((P, i) => {
+        if (!E.pk) return;
+        const side = i % 2 ? 1 : -1, slot = Math.floor(i / 2);
+        let z = ((slot * 2 + (side > 0 ? 1 : 0)) * gap * 0.5 + (recede ? dw : -dw)) % (span * gap);
+        z = (z + span * gap) % (span * gap) + Zn;
+        const u = Zn / z, x = vp[0] + pan + side * 1500 * u, yG = vp[1] + yB * 1.1 * u, h = 1600 * u, w = Math.max(2, 46 * u);
+        const fade = clamp((1 - u) * 6, 0, 1) * clamp((u - 0.04) * 12, 0, 1);
+        P.g.setAttribute("opacity", r3(fade));
+        if (P.pole) P.pole.setAttribute("d", `M${r1(x - w / 2)},${r1(yG)} L${r1(x - w / 3)},${r1(yG - h)} L${r1(x + w / 3)},${r1(yG - h)} L${r1(x + w / 2)},${r1(yG)} Z`);
+        if (P.head) { const hx = x - side * 160 * u; P.head.setAttribute("d", `M${r1(x)},${r1(yG - h)} L${r1(hx)},${r1(yG - h - 18 * u)} L${r1(hx - side * 40 * u)},${r1(yG - h - 4 * u)}`); P.halo.setAttribute("cx", r1(hx - side * 20 * u)); P.halo.setAttribute("cy", r1(yG - h + 6 * u)); P.halo.setAttribute("r", r1(70 * u + 6)); P.halo.setAttribute("opacity", o.night ? r3(0.55 * fade) : 0); }
+        if (P.trunk) { P.trunk.setAttribute("d", `M${r1(x - w)},${r1(yG)} L${r1(x - w * 0.6)},${r1(yG - h * 0.6)} L${r1(x + w * 0.6)},${r1(yG - h * 0.6)} L${r1(x + w)},${r1(yG)} Z`); P.crown.setAttribute("d", ellD(x, yG - h * 0.75, 300 * u, 260 * u)); }
+        if (o.night && E.pk === "lamp") sweepK = Math.max(sweepK, fade * clamp((u - 0.55) * 2.5, 0, 1));
+      });
+      if (E.dashG) {
+        const lane = (o.road && o.road.lane) ?? 0; let d = "";
+        for (let j = 0; j < 9; j++) {
+          let z = ((j * 0.7 + (recede ? dw : -dw)) % 6.3 + 6.3) % 6.3 + Zn, z2 = z + 0.32; const u1 = Zn / z, u2 = Zn / z2;
+          const xa = vp[0] + pan + lane * u1, xb = vp[0] + pan + lane * u2, ya = vp[1] + yB * 1.1 * u1, yb = vp[1] + yB * 1.1 * u2, wa = 26 * u1, wb = 26 * u2;
+          d += `M${r1(xa - wa)},${r1(ya)} L${r1(xb - wb)},${r1(yb)} L${r1(xb + wb)},${r1(yb)} L${r1(xa + wa)},${r1(ya)} Z `;
+        }
+        E.dashG.setAttribute("d", d);
+      }
+      // a lamp overhead passing = the light slides along the cabin (front: up the screen, rear: down)
+      if (o.night && o.lamps !== false && E.pk === "lamp") { E.sweep.setAttribute("x", -200); E.sweep.setAttribute("width", 2320); E.sweep.setAttribute("opacity", r3(0.22 * sweepK)); }
+      else E.sweep.setAttribute("opacity", 0);
+      void v; void t;
+    }
+    // rain on the glass, cracks, dead hands slapping a window
+    function glassFx(E, o, t, s, f, T) {
+      const G = E.glassL; if (!G) return;
+      if (!E.fxMade) {
+        E.fxMade = true;
+        G.setAttribute("transform", T);
+        if (o.rain) { E.rain = pthC(G, "", "none", 0.22, { stroke: "#dfeef4", opacity: 0.7 }); E.drops = pthC(G, "", "#e8f3f7", 0, { opacity: 0.55 }); }
+        E.cracks = [].concat(o.crack == null ? [] : typeof o.crack === "number" ? [{ at: o.crack }] : o.crack).map((c) => ({ c, p: pthC(G, "", "none", 0.22, { stroke: "#f4fbfd", opacity: 0 }) }));
+        E.slaps = (o.slap || []).map((q) => ({ q, g: el("g", { opacity: 0 }, G) }));
+        for (const Sl of E.slaps) { // a grey-green forearm + open hand pressed on the glass from outside (clipped to that window)
+          Sl.cp = el("clipPath", { id: `${E.cid}sl${E.slaps.indexOf(Sl)}` }, E.defs); Sl.cpP = el("path", {}, Sl.cp); Sl.g.setAttribute("clip-path", `url(#${E.cid}sl${E.slaps.indexOf(Sl)})`);
+          Sl.smear = pthC(Sl.g, "", "#c8cfc2", 0, { opacity: 0.4 }); Sl.arm = pthC(Sl.g, "", "#8d9d7f", 0.32); Sl.fInk = pthC(Sl.g, "", "none", 2.1, { stroke: INK }); Sl.fCol = pthC(Sl.g, "", "none", 1.3, { stroke: "#9cad8c" }); Sl.palm = pthC(Sl.g, "", "#9cad8c", 0.32);
+        }
+      }
+      if (!E.local.includes(G)) G.setAttribute("transform", T);
+      const view = E.view, area = view === "side" ? E.W.front : view === "front" ? FRONT.win : REAR.win;
+      const bb = area.reduce((a, p) => [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[2], p[0]), Math.max(a[3], p[1])], [1e9, 1e9, -1e9, -1e9]);
+      if (E.rain) {
+        const v = vAt(o, t), rr = rng(hash("rain37" + (o.id || ""))); let d = "", dd = "";
+        const wins = view === "side" ? [E.W.front, E.W.back] : [area];
+        for (const Wp of wins) {
+          const B = Wp.reduce((a, p) => [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[2], p[0]), Math.max(a[3], p[1])], [1e9, 1e9, -1e9, -1e9]);
+          for (let i = 0; i < 26; i++) {
+            const x0 = B[0] + rr() * (B[2] - B[0]), y0 = B[1] + rr() * (B[3] - B[1]), sp = 0.6 + rr();
+            if (view === "side") { const len = 3 + v * 9, ph = (t * (14 + 30 * v) * sp + rr() * 40) % (B[2] - B[0]); const x = B[2] - ph; if (insidePoly(Wp, [x, y0])) d += `M${r2(x)},${r2(y0)} l${r2(len)},${r2(len * 0.12)} `; }
+            else { const ph = (t * 10 * sp + rr() * 40) % (B[3] - B[1]), y = B[1] + ph; if (insidePoly(Wp, [x0, y])) d += `M${r2(x0)},${r2(y)} l0,${r2(1.4 + 2 * sp)} `; }
+            const qx = B[0] + rr() * (B[2] - B[0]), qy = B[1] + rr() * (B[3] - B[1]); if (insidePoly(Wp, [qx, qy])) dd += ellD(qx, qy, 0.35, 0.35) + " ";
+          }
+        }
+        E.rain.setAttribute("d", d); E.drops.setAttribute("d", dd);
+      }
+      for (const C of E.cracks) {
+        const at = C.c.at ?? 0; if (t < at) { C.p.setAttribute("opacity", 0); continue; }
+        const cx = lerp(bb[0], bb[2], C.c.u ?? 0.62), cy = lerp(bb[1], bb[3], C.c.v ?? 0.4), u = clamp((t - at) / 0.18, 0, 1), rr = rng(hash("ck37" + at)); let d = "";
+        for (let i = 0; i < 9; i++) { const a = (i / 9) * 2 * Math.PI + rr() * 0.5, L1 = (8 + rr() * 12) * u, mx = cx + Math.cos(a) * L1 * 0.5 + (rr() - 0.5) * 1.5, my = cy + Math.sin(a) * L1 * 0.5 + (rr() - 0.5) * 1.5; d += `M${r2(cx)},${r2(cy)} L${r2(mx)},${r2(my)} L${r2(cx + Math.cos(a) * L1)},${r2(cy + Math.sin(a) * L1)} `; }
+        for (const rad of [2.2, 4.6]) { let first = true; for (let i = 0; i <= 9; i++) { const a = (i / 9) * 2 * Math.PI, rq = rad * u * (0.8 + 0.4 * rr()); d += `${first ? "M" : "L"}${r2(cx + Math.cos(a) * rq)},${r2(cy + Math.sin(a) * rq)} `; first = false; } }
+        C.p.setAttribute("d", d); C.p.setAttribute("opacity", 0.9);
+      }
+      for (const Sl of E.slaps) {
+        const q = Sl.q, dur = q.dur ?? 1.6, u = (t - q.t) / dur;
+        if (u < 0 || u > 1) { Sl.g.setAttribute("opacity", 0); continue; }
+        const Wp = view === "side" ? E.W[q.win === "back" ? "back" : "front"] : view === "front" ? FRONT.win : q.win === "left" ? REAR.left : q.win === "right" ? REAR.right : REAR.win;
+        const B0 = Wp.reduce((a, p) => [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[2], p[0]), Math.max(a[3], p[1])], [1e9, 1e9, -1e9, -1e9]), hw = 960 / s - 6, hh = 540 / s;
+        const B = [Math.max(B0[0], -hw), Math.max(B0[1], -hh), Math.min(B0[2], hw), Math.min(B0[3], hh)]; // only the part of the glass inside the frame
+        const px = lerp(B[0] + 4, B[2] - 4, q.u ?? 0.5), rise = smooth(clamp(u / 0.12, 0, 1)), drag = smooth(clamp((u - 0.55) / 0.45, 0, 1));
+        const py = lerp(B[3] + 10, B[1] + (B[3] - B[1]) * 0.42, rise) + drag * (B[3] - B[1]) * 0.7, k = view === "side" ? 1.1 : 0.95;
+        Sl.cpP.setAttribute("d", ptsD(Wp));
+        const sp = 0.25 + 0.75 * smooth(clamp((u - 0.1) / 0.08, 0, 1)), fx = (dx, dy) => `${r2(px + dx * k)},${r2(py + dy * k)}`; // the fingers spread as it slaps
+        Sl.arm.setAttribute("d", `M${fx(-2.4, 2)} L${fx(-3.4, 26)} L${fx(3.4, 26)} L${fx(2.6, 2)} Z`);
+        Sl.palm.setAttribute("d", `M${fx(-3.4, 3)} Q${fx(-4, -3)} ${fx(-2.6, -4.6)} L${fx(2.6, -4.6)} Q${fx(4, -3)} ${fx(3.4, 3)} Z`);
+        let fd = ""; [[-2.6, -1], [-0.9, -0.35], [0.9, 0.35], [2.6, 1]].forEach(([x0, a0]) => { const an = a0 * sp * 0.32, L1 = x0 === -2.6 || x0 === 2.6 ? 4.4 : 5.4; fd += `M${fx(x0, -4)} L${fx(x0 + Math.sin(an) * L1, -4 - Math.cos(an) * L1)} `; }); fd += `M${fx(3.3, 0.5)} L${fx(3.3 + 3.6 * sp, -1.6 - sp)} `;
+        Sl.fInk.setAttribute("d", fd); Sl.fCol.setAttribute("d", fd);
+        const sy = drag * (B[3] - B[1]) * 0.7;
+        Sl.smear.setAttribute("d", drag > 0 ? `M${fx(-3.6, -9 - sy / k)} L${fx(3.6, -9 - sy / k)} L${fx(3.4, 0)} L${fx(-3.4, 0)} Z` : "");
+        Sl.g.setAttribute("opacity", r3(1 - smooth(clamp((u - 0.85) / 0.15, 0, 1))));
+      }
+      void f;
+    }
+    function insidePoly(P, q) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < ((b[0] - a[0]) * (q[1] - a[1])) / (b[1] - a[1] + 1e-9) + a[0]) c = !c; } return c; }
+
+    // ------------------------------------------------------------------ riders: the seat (place, size, depth, default pose, sway)
+    function seatPose(o, sk, t) {
+      const view = o.view || "side", G = seatGeo(o, sk), steer = kvC(o.steer, t, 0);
+      if (sk !== "driver" || o.hands === false) return SIT_LEGS[view];
+      const W = wheelGeo(o), c = W.c, k = G.k;
+      if (view === "side") { // hands on the rim (edge-on): they ride up / down a little as it turns
+        const a = -16 * D2R, h = (q) => { const ex = 2.4 * Math.cos(q), ey = 11 * Math.sin(q); return [c[0] + ex * Math.cos(a) - ey * Math.sin(a), c[1] + ex * Math.sin(a) + ey * Math.cos(a)]; };
+        const q0 = -Math.PI / 2 - 0.5 + steer * 1.4, q1 = -Math.PI / 2 + 0.35 + steer * 1.4, H0 = h(q0), H1 = h(q1);
+        const rel = (p) => [(p[0] - G.x) / k, (p[1] - G.y) / k];
+        return { lean: -10, bob: 24, legs: [{ ik: [32, -12], bend: "up" }, { ik: [30, -13], bend: "up" }], arms: [{ ik: rel(H0), elbow: "down" }, { ik: rel(H1), elbow: "down" }] };
+      }
+      const rx = view === "front" ? 10.5 : 10, ry = view === "front" ? 9 : 8, a = steer * 120 * D2R * (view === "rear" ? 1 : -1);
+      const rim = (q) => [c[0] + rx * Math.cos(q + a), c[1] + ry * Math.sin(q + a)];
+      const rel = (p) => [(p[0] - G.x) / k, (p[1] - G.y) / k];
+      const H0 = rim(Math.PI + 0.45), H1 = rim(-0.45); // ten to two
+      if (view === "front") return { view: "front", bob: 34, ht: 2, legs: [{ ik: [-8, -24], bend: "up" }, { ik: [8, -24], bend: "up" }], arms: [{ ik: rel(H0) }, { ik: rel(H1) }] };
+      return { view: "back", bob: 34, ht: 2, legs: [{ ik: [-8, -24], bend: "up" }, { ik: [8, -24], bend: "up" }], arms: [{ ik: rel(H0) }, { ik: rel(H1) }] };
+    }
+    function seatAt(o, sk, t, S) {
+      sk = SEATS.includes(sk) ? sk : "driver";
+      const view = o.view || "side", G = seatGeo(o, sk), f = view === "side" ? o.face || 1 : 1, s0 = cabS(o);
+      const [X, Y] = cabXY(o, s0), Z0 = o.z ?? CABZ, sh = shakeAt(o, t);
+      const lag = 0.05, Lr = lurchAt(o, t - lag), R = rollAt(o, t - lag), Bv = bounceAt(o, t - lag * 0.8);
+      let lx = G.x, ly = G.y + Bv * 0.5 + Bv * 0.35, k = G.k, rot = 0;
+      if (view === "side") { lx += Lr * 2.2; rot = f * clamp(Lr, -0.6, 2.2) * 9; }
+      else if (view === "front") { ly += Lr * 1.6; k *= 1 + Lr * 0.025; rot = R * 7 * (G.row ? 0.8 : 1); lx += R * 1.6; }
+      else { ly -= Lr * 1.2; k *= 1 - Lr * 0.02; rot = -R * 7 * (G.row ? 0.6 : 1); lx -= R * 1.6 * (G.row ? 0.5 : 1); }
+      const z = view === "side" ? Z0 + (G.lane === "near" ? -4 : G.lane === "mid" ? -4.7 : -4.8) : view === "front" ? Z0 + (G.row ? -10 : -6) : Z0 + (G.row ? -3 : -9); // side: far / middle riders over the near seats (a cheat: their faces show behind the near riders)
+      return { x: X + (sh[0] + f * lx) * s0, y: Y + (sh[1] + ly + bounceAt(o, t) * 0.5 - Bv * 0.5) * s0, s: s0 * k, face: view === "rear" ? 1 : f, z, rot, pose: seatPose(o, sk, t) };
+    }
+    // a rider with its own pose steps keeps its seat: a named arm pose is mixed onto the seated legs (and the blend starts from the seat)
+    function seatCur(o, A, cur, t, S, p) {
+      const view = o.view || "side", legs = SIT_LEGS[view];
+      const mix = (q) => {
+        if (!q || q === "stand" || q === "z_stand") return p.pose;
+        if (typeof q === "string") { if (/^car_|^drive/.test(q) || q === legs) return q; return view === "side" ? { legs, arms: q } : { legs, arms: q, view: view === "front" ? "front" : "back" }; }
+        if (typeof q === "object" && !q.legs && (q.base || q.arms)) return { ...q, legs };
+        return q;
+      };
+      const posed = !!A.do && A.do.some((s2) => s2.pose && s2.t <= t);
+      if (posed) { cur.pose = mix(cur.pose); cur.prevPose = cur.prevPose === "__gait" ? p.pose : mix(cur.prevPose); }
+      else cur.pose = p.pose;
+    }
+
+    OBJ.car_cabin = {
+      make: (g, o, id) => makeCabin(g, o, id),
+      draw: (E, o, t, on, S) => drawCabin(E, o, t, on, S),
+      seat: (o, sk, t, S) => seatAt(o, sk, t, S),
+      seatCur: (o, A, cur, t, S, p) => seatCur(o, A, cur, t, S, p),
+      seats: SEATS,
+      keys: ["type", "id", "view", "x", "y", "s", "face", "rhd", "color", "trim", "seat", "lining", "speed", "steer", "bumps", "rough", "brake", "crash", "run", "night", "lamps", "rain", "wipers", "crack", "slap", "glare", "flow", "vp", "posts", "road", "blur", "hands", "oy", "z", "at", "until"],
+    };
+
+    // ------------------------------------------------------------------ plate_scroll: the plate slides past a vehicle held in frame
+    // { type: "plate_scroll", speed: px/s | [[t, px/s]] (+ = the world moves screen-left: a vehicle driving right), band?: [y0, y1] (only this
+    //   strip of the plate slides — e.g. the road + verge; the rest stands), bands?: [{ y: [y0, y1], k }] (several strips at k × speed: far
+    //   hills slow, the road fast = parallax), blur?: false }
+    // Drawn over the plate, under every actor / vehicle (it is a back-layer object). Mirrored tiles: no seam.
+    function makeScroll(g, o, id) {
+      const S = o._stage, cid = String(id || "ps" + ++UIDC).replace(/[^a-zA-Z0-9_-]/g, "") + "s37", defs = el("defs", {}, g), E = { strips: [] };
+      const bands = o.bands || [{ y: o.band || [0, 1080], k: 1 }];
+      bands.forEach((B, j) => {
+        const cp = el("clipPath", { id: `${cid}c${j}` }, defs); el("rect", { x: -20, y: B.y[0], width: 1960, height: B.y[1] - B.y[0] }, cp);
+        const bl = o.blur === false ? null : el("feGaussianBlur", { stdDeviation: "0 0" }, el("filter", { id: `${cid}f${j}`, x: "-5%", y: "-5%", width: "110%", height: "110%" }, defs));
+        const sg = el("g", { "clip-path": `url(#${cid}c${j})` }, g), ig = el("g", bl ? { filter: `url(#${cid}f${j})` } : {}, sg);
+        E.strips.push({ k: B.k ?? 1, bl, tiles: [0, 1, 2].map(() => el("image", { href: plateHref(S), x: 0, y: 0, width: 1935, height: 1080, preserveAspectRatio: "none" }, ig)) });
+      });
+      return E;
+    }
+    function scrollDist(o, t) { // ∫ speed dt (px), 1/60 s steps
+      if (typeof o.speed === "number" || o.speed == null) return (o.speed ?? 400) * t;
+      const n = Math.max(0, Math.floor(t * 60)); let d = 0; for (let i = 0; i < n; i++) d += keyAt(o.speed, (i + 0.5) / 60, 0) / 60; return d + keyAt(o.speed, t, 0) * (t - n / 60);
+    }
+    function drawScroll(E, o, t, on) {
+      const D = scrollDist(o, t), v = typeof o.speed === "number" ? o.speed : keyAt(o.speed || [[0, 400]], t, 0), Wd = 1935;
+      for (const St of E.strips) {
+        const d = D * St.k, base = Math.floor(d / Wd), fr = d - base * Wd;
+        St.tiles.forEach((im, i) => { const gi = base + i, x0 = i * Wd - fr - 7.5, flip = ((gi % 2) + 2) % 2 === 1; im.setAttribute("transform", flip ? `translate(${r2(x0 + Wd)},0) scale(-1,1)` : `translate(${r2(x0)},0)`); });
+        if (St.bl) St.bl.setAttribute("stdDeviation", `${r2(Math.min(10, Math.abs(v * St.k) / 260))} 0`);
+      }
+      E._on = on;
+    }
+    OBJ.plate_scroll = { make: (g, o, id) => makeScroll(g, o, id), draw: (E, o, t, on) => drawScroll(E, o, t, on) };
+    window.H2Stage.CAB37 = { seatGeo, wheelGeo, vAt, distAt, lurchAt, rollAt };
+  }
+  // ---- in-car scenes END
+
+  // ---- H2-E018 v13b pass (2026-11-23, the v13 weak-spot list). No motion level: every item is a NEW field / step / object, a shot
+  // without them renders as before. Guide: pipeline/h2/guide/cast-items.md "H2-E018 v13b items" (+ everyday-acting.md "Motion 25" for
+  // the pair_carry bench). Rig side: channel/h2/src/rig/97b_e018_v13b.js.
+  //  1. step `mag: false | true` — the held carbine / marksman's magazine out / back in (= a prop step with the same gun + `mag`).
+  //  2. prop fire_axe `carry: "shoulder"` — the holding arm takes the haft in front of the chest (IK), the rig lays it over the shoulder;
+  //     a one-arm gesture pose (point, hand_over_mouth, shush, raise_hand, wave …) or prop `free: true` moves the gesture to the other arm.
+  //     (motion ≥ 36) a low crawl (gait low_crawl) with a fire_axe in hand drags it (rig: lying flat in the leading hand).
+  //  3. (motion ≥ 36, cast or stage) step `drop` for ANY held prop (motion-21 `drop` takes weapons only): a prop that is not a weapon — and a fire_axe (it lay upright) —
+  //     leaves the hand at t, falls to the floor and lies there for the rest of the shot (OBJ v13_drop). `drop: true | { hand?, to?: [x, y],
+  //     ahead? (units, 12), dur? (0.42), rot? (its angle lying, deg), id? }`.
+  //  4. OBJ roll { kind: "drum" | "steel_drum" | "cooler_bottle", by?: "<actor>" (rolled ahead of that walker: he bends over it, both
+  //     hands on it), ahead? (units), from?: [x, y], to?: [x, y] (without `by`), at, dur?, until, r?, len? (units), color?, yaw? (deg, 24),
+  //     dir?: 1 | -1, z? } — a drum / water-cooler bottle on its side, turned by the distance it travels.
+  //  5. pair_carry `load: "bench"` — a steel lab bench (worktop + four legs + a foot rail), PC25.LOAD.bench + a draw hook (`sp.draw`).
+  //  6. smoke `area: [x0, y0, x1, y1]` (the motes form) — the source = the area's bottom edge, w = its width, h = its height.
+  //  7. weapon light: carbine / marksman `light: true | { len? (units, 260), spread? (deg, 9), color?, k? }` — a torch beam from the
+  //     gun's light that follows the gun, and a light on the figures it falls on (motion 29 rim).
+  {
+    const D2R13B = Math.PI / 180, sm13b = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const hid13b = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
+    const asP13b = (p) => (p ? (typeof p === "string" ? { type: p } : p) : null);
+    const WEAP13B = /knife|dagger|sword|katana|hatchet|machete|cleaver|crowbar|pry_bar|axe|hammer|halligan|_bar\b|^bar$|bat\b|club|baton|blade/; // = motion 21 isW21
+    const isW13b = (ty) => !!ty && ((H.isGun && H.isGun(ty)) || WEAP13B.test(ty));
+    const LIE13B = new Set(["fire_axe"]); // weapons whose motion-21 drop lay wrong: taken here
+    const GUNL13B = new Set(["carbine", "marksman"]);
+    const FREE13B = new Set(["point", "point_up", "raise_hand", "hand_over_mouth", "shush", "salute", "hold_phone", "beckon", "wipe_brow", "wave"]);
+    const hsOf13b = (A, st) => (st.rideS || st.sNow || 1) * (A.spec.height || 1);
+
+    // ---------------- 4. roll: geometry shared by the object and the pusher's joints
+    const ROLL13B = { drum: { r: 16, len: 26, color: "#2f6fd0" }, steel_drum: { r: 16, len: 26, color: "#7d858c" }, cooler_bottle: { r: 7.7, len: 26, color: "#9fd0ee" } };
+    const rollSpec13b = (o) => { const K = ROLL13B[o.kind] || ROLL13B.drum, r = o.r ?? K.r; return { K, r, len: o.len ?? K.len, ahead: o.ahead ?? r + 15, color: o.color || K.color }; };
+    const rollOn13b = (o, t) => t >= (o.at ?? 0) && (o.until == null || t < o.until);
+
+    // ---------------- mount: steps (mag, drop), roll pushers, weapon lights
+    function pre13b(S) {
+      const st = S.shot.stage || {};
+      const on36 = !!S.m36; // the drop of any prop + the crawl drag change what an old `drop` / crawl drew: on at motion ≥ 36 only (H2-E018 on)
+      for (const A of S.list) {
+        if (on36) hid13b(A, "_v13b", true);
+        const L = A.do || [];
+        if (L.some((q) => q && (typeof q.mag === "boolean" || (on36 && q.drop)))) {
+          let p1 = asP13b(A.prop), p0 = asP13b(A.prop2), changed = false;
+          const order = L.map((q, k) => [q, k]).filter(([q]) => q && typeof q.t === "number").sort((a, b) => a[0].t - b[0].t || a[1] - b[1]);
+          const out = L.slice();
+          for (const [q, k] of order) {
+            if (q.prop !== undefined) p1 = asP13b(q.prop);
+            if (q.prop2 !== undefined) p0 = asP13b(q.prop2);
+            if (typeof q.mag === "boolean" && q.prop === undefined && p1 && GUNL13B.has(p1.type)) {
+              const n = { ...q, prop: { ...p1, mag: q.mag } }; delete n.mag; out[k] = n; p1 = n.prop; changed = true; continue;
+            }
+            const D = !on36 ? null : q.drop === true ? {} : q.drop && typeof q.drop === "object" && !Array.isArray(q.drop) ? q.drop : null;
+            if (!D) continue;
+            const i = D.hand ?? (p1 ? 1 : p0 ? 0 : 1), P0 = i ? p1 : p0;
+            if (!P0 || (isW13b(P0.type) && !LIE13B.has(P0.type))) continue; // a weapon: the motion-21 drop
+            const n = { ...q, [i ? "prop" : "prop2"]: null }; delete n.drop; out[k] = n; changed = true;
+            if (i) p1 = null; else p0 = null;
+            const o = { type: "v13_drop", id: D.id || `${A.key}_drop13b_${k}`, actor: A.key, hand: i, item: { ...P0 }, at: q.t, dur: D.dur ?? 0.42, to: D.to || null, ahead: D.ahead ?? 12, rot: D.rot ?? null };
+            hid13b(o, "_stage", S); const g = el("g", {}); S.objs.push({ o, g, E: OBJ.v13_drop.make(g, o), sortable: true });
+          }
+          if (changed) A.do = out;
+        }
+        // 7. weapon light: any carbine / marksman with `light` this actor holds in the shot
+        const props = [A.prop, ...L.map((q) => q && q.prop)].map(asP13b).filter((p) => p && GUNL13B.has(p.type) && p.light);
+        if (props.length) {
+          const Lt = { x: NaN, y: NaN, color: "#e9f1ff", reach: 400, k: 0 };
+          const o = { type: "v13_wlight", actor: A.key, _L: Lt };
+          hid13b(o, "_stage", S); const g = el("g", {}, S.front); S.objs.push({ o, g, E: OBJ.v13_wlight.make(g, o), sortable: false });
+          const cfg = S.shot.stage.lights;
+          if (cfg !== false) {
+            const nc = Array.isArray(cfg) ? [...cfg, Lt] : cfg && typeof cfg === "object" ? { ...cfg, list: [...(cfg.list || []), Lt] } : [Lt];
+            S.shot = { ...S.shot, stage: { ...S.shot.stage, lights: nc } };
+          }
+        }
+      }
+      for (const ob of S.objs) {
+        if (ob.o.type !== "roll") continue;
+        ob.sortable = true;
+        const B = ob.o.by && S.actors[ob.o.by];
+        if (B) (B._roll13b || hid13b(B, "_roll13b", [])).push(ob.o);
+      }
+    }
+    HOOKS.onMount("v13b", { pre: (S) => { try { pre13b(S); } catch (e) { /* a broken opt-in field must not stop the shot */ } } });
+
+    // ---------------- joints: shoulder carry, the crawl drag marker, the drum pusher
+    function pushJ13b(A, st, J, o, t) {
+      const f = st.face || 1, R = rollSpec13b(o), C = [R.ahead, -R.r];
+      const top = [[C[0] - 0.22 * R.r, C[1] - 0.98 * R.r], [C[0] - 0.58 * R.r, C[1] - 0.8 * R.r]];
+      const crouch = o.crouch ?? (R.r < 11 ? 14 : 6), hip = [J.hip[0], J.hip[1] + crouch], phiMax = R.r < 11 ? 70 : 74;
+      let phi = 20;
+      for (; phi < phiMax; phi += 4) { const r = phi * D2R13B, sh = [hip[0] + 30 * Math.sin(r), hip[1] - 30 * Math.cos(r)]; if (Math.hypot(top[1][0] - sh[0], top[1][1] - sh[1]) <= 26.5) break; }
+      const r = phi * D2R13B, rot = (p) => { const x = p[0] - J.hip[0], y = p[1] - J.hip[1], c = Math.cos(r), s = Math.sin(r); return [hip[0] + x * c - y * s, hip[1] + x * s + y * c]; };
+      const out = { ...J, hip, neck: rot(J.neck), sh: rot(J.sh), up: [J.up[0] * Math.cos(r) - J.up[1] * Math.sin(r), J.up[0] * Math.sin(r) + J.up[1] * Math.cos(r)], head: { ...J.head, c: rot(J.head.c), ang: (J.head.ang || 0) + phi * 0.55 } };
+      out.knee = []; out.foot = []; out.toe = [];
+      for (let i = 0; i < J.foot.length; i++) { const [k, fo] = H.ik(hip, J.foot[i], H.L.thigh, H.L.shin, "fwd"); out.knee.push(k); out.foot.push(fo); out.toe.push([fo[0] + J.toe[i][0] - J.foot[i][0], fo[1] + J.toe[i][1] - J.foot[i][1]]); }
+      out.elbow = []; out.hand = [];
+      for (let i = 0; i < 2; i++) { const [e, h] = H.ik(out.sh, top[i], H.L.upper, H.L.lower, "down"); out.elbow.push(e); out.hand.push(h); }
+      delete out.aim;
+      return out;
+    }
+    const lerpJ13b = (a, b, u) => {
+      const L2 = (p, q) => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
+      return { ...b, hip: L2(a.hip, b.hip), neck: L2(a.neck, b.neck), sh: L2(a.sh, b.sh), up: L2(a.up, b.up), head: { ...b.head, c: L2(a.head.c, b.head.c), ang: a.head.ang + (b.head.ang - a.head.ang) * u },
+        knee: b.knee.map((p, i) => L2(a.knee[i], p)), foot: b.foot.map((p, i) => L2(a.foot[i], p)), toe: b.toe.map((p, i) => L2(a.toe[i], p)), elbow: b.elbow.map((p, i) => L2(a.elbow[i], p)), hand: b.hand.map((p, i) => L2(a.hand[i], p)) };
+    };
+    HOOKS.onJoints("v13b", (A, st, t, depth, J) => {
+      if (!A || !st || !J || !J.sh || !J.hand || (st.down && t >= st.down.t0)) return J;
+      const pr = asP13b(st.prop), side = !J.view || J.view === "side";
+      if (pr && pr.type === "fire_axe") {
+        if (A._v13b && st.moving && st.moving.gait === "low_crawl") return { ...J, _lc13b: true };
+        if (pr.carry === "shoulder" && J.aim == null) {
+          const i = pr.hand ?? 1, o2 = { ...J, elbow: J.elbow.slice(), hand: J.hand.slice() };
+          if (pr.free || (typeof st.pose === "string" && FREE13B.has(st.pose))) { o2.elbow[1 - i] = J.elbow[i]; o2.hand[1 - i] = J.hand[i]; if (J.front === i) o2.front = 1 - i; }
+          const u = J.up || [0, -1], fw = [-u[1], u[0]];
+          const G = side ? [J.sh[0] + fw[0] * 10.5 - u[0] * 3.2, J.sh[1] + fw[1] * 10.5 - u[1] * 3.2] : [J.sh[0] + (i ? 7 : -7), J.sh[1] + 4];
+          const [e, h] = H.ik(J.sh, G, H.L.upper, H.L.lower, "down"); o2.elbow[i] = e; o2.hand[i] = h;
+          return o2;
+        }
+      }
+      const RL = A._roll13b;
+      if (RL && side && CUR) {
+        for (const o of RL) {
+          const a = o.at ?? 0, b = o.until ?? 1e9, ramp = o.ramp ?? 0.25;
+          if (t < a - ramp || t >= b + ramp) continue;
+          const w = sm13b(Math.min((t - (a - ramp)) / ramp, (b + ramp - t) / ramp));
+          const P2 = pushJ13b(A, st, J, o, t);
+          return w >= 1 ? P2 : lerpJ13b(J, P2, w);
+        }
+      }
+      return J;
+    });
+
+    // ---------------- 3. OBJ v13_drop — a held prop let go: from the hand at `at` to the floor, then lying there
+    const DROPK13B = { // per type: how the falling drawing is held (c = its middle in its frame), its thickness lying (units), the drawing used
+      fire_axe: { c: [17, 0], th: 1.6, a0: (fa) => fa, lie: true },
+      fire_extinguisher: { c: [0, 10], th: 3.6, a0: () => 0, item: (P) => ({ type: "fire_extinguisher", color: P.color, band: P.band, hang: true }) },
+    };
+    OBJ.v13_drop = {
+      make(g, o) {
+        const K = DROPK13B[o.item.type] || {}, it = K.item ? K.item(o.item) : { ...o.item };
+        delete it.carry; delete it.rot; delete it.upright; delete it.hand; delete it.e32fwd;
+        const E = { F: el("g", { opacity: 0 }, g), R: el("g", { opacity: 0 }, g), K };
+        (H.PROPS[it.type] || H.PROPS.bottle)(E.F, it);
+        if (K.lie) { const yaw = o.rot ?? 8; H.V13B.lyingAxe(E.R, yaw, 17); }
+        return E;
+      },
+      draw(E, o, t, on, S) {
+        S = S || o._stage;
+        const off = () => { E.F.setAttribute("opacity", 0); E.R.setAttribute("opacity", 0); };
+        if (!on || !S || t < o.at) return off();
+        const A = S.actors[o.actor]; if (!A) return off();
+        if (!E.k) {
+          const st = actorState(A, o.at - 1e-3, S.plate, 1), J = actorJoints(A, st, o.at - 1e-3, 1);
+          if (!J || !J.hand || !Number.isFinite(st.x)) return off();
+          const f = st.face === -1 ? -1 : 1, s = hsOf13b(A, st), i = o.hand ?? 1, h = J.hand[i], e = J.elbow[i];
+          const fa = Math.atan2(h[1] - e[1], h[0] - e[0]) / D2R13B, K = E.K, up = H.PROP_UPRIGHT && H.PROP_UPRIGHT.has(o.item.type);
+          const a0 = K.a0 ? K.a0(fa) : up ? 0 : fa - 90, c = K.c || [0, 0];
+          const rc = (a) => { const r = a * D2R13B; return [c[0] * Math.cos(r) - c[1] * Math.sin(r), c[0] * Math.sin(r) + c[1] * Math.cos(r)]; };
+          const q0 = rc(a0), hp = [st.x + f * h[0] * s, st.y + h[1] * s];
+          const to = o.to || [st.x + f * o.ahead * s, st.y + 2];
+          // lying: the long axis level — +x for the axe's old frame (0 / 180), +y for every other drawing (±90), the nearest turn
+          const a1 = K.lie ? Math.round(a0 / 180) * 180 : o.rot != null ? o.rot : 90 + 180 * Math.round((a0 - 90) / 180);
+          E.k = { f, s, c, P0: [hp[0] + f * q0[0] * s, hp[1] + q0[1] * s], P1: [to[0], to[1] - (K.th ?? 2) * s], a0, a1, fy: to[1] };
+          o._z = to[1] + 1;
+        }
+        const k = E.k, dur = o.dur || 0.42, tau = t - o.at, u = clamp(tau / dur, 0, 1);
+        let x = lerp(k.P0[0], k.P1[0], u), y = k.P0[1] + (k.P1[1] - k.P0[1]) * u * u, ang = lerp(k.a0, k.a1, u);
+        const tb = tau - dur; if (tb > 0 && tb < 0.22) { const b = Math.sin(Math.PI * tb / 0.22) * (1 - tb / 0.22); y -= 3.2 * k.s * b; ang += 6 * b; }
+        if (E.K.lie && u >= 1) { // lying: the flat drawing (its origin = the middle of the haft on the floor)
+          E.F.setAttribute("opacity", 0);
+          E.R.setAttribute("transform", `translate(${x.toFixed(2)},${(k.fy - 0.4 * k.s).toFixed(2)}) scale(${(k.f * k.s).toFixed(4)},${k.s.toFixed(4)})`); E.R.setAttribute("opacity", 1);
+          return;
+        }
+        E.R.setAttribute("opacity", 0);
+        E.F.setAttribute("transform", `translate(${x.toFixed(2)},${y.toFixed(2)}) scale(${(k.f * k.s).toFixed(4)},${k.s.toFixed(4)}) rotate(${ang.toFixed(2)}) translate(${-k.c[0]},${-k.c[1]})`);
+        E.F.setAttribute("opacity", 1);
+      },
+    };
+
+    // ---------------- 4. OBJ roll
+    const PDs = (pts) => pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("") + "Z";
+    const ellD = (cx, cy, rx, ry) => `M${(cx - rx).toFixed(1)},${cy.toFixed(1)}a${rx.toFixed(1)},${ry.toFixed(1)} 0 1,0 ${(2 * rx).toFixed(1)},0a${rx.toFixed(1)},${ry.toFixed(1)} 0 1,0 ${(-2 * rx).toFixed(1)},0Z`;
+    const halfD = (cx, cy, rx, ry, d) => `M${cx.toFixed(1)},${(cy - ry).toFixed(1)}A${rx.toFixed(1)},${ry.toFixed(1)} 0 0,${d > 0 ? 1 : 0} ${cx.toFixed(1)},${(cy + ry).toFixed(1)}`;
+    const shd13b = (hex, k) => { const c = parseInt(String(hex).slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k)))); return "#" + [(c >> 16) & 255, (c >> 8) & 255, c & 255].map((v) => f(v).toString(16).padStart(2, "0")).join(""); };
+    OBJ.roll = {
+      make(g, o) {
+        const p = (attrs) => el("path", { stroke: "#141414", "stroke-linejoin": "round", "stroke-linecap": "round", ...attrs }, g);
+        return { sh: el("ellipse", { fill: "#000", opacity: 0 }, g), back: p({ fill: "none" }), body: p({}), wat: p({ stroke: "none" }), stripe: p({ fill: "none" }), rings: p({ fill: "none" }), neck: p({}), cap: p({}), face: p({}), rim: p({ fill: "none" }), wface: p({ stroke: "none" }), bung: p({}), vent: p({}), hi: p({ fill: "none", stroke: "#ffffff" }) };
+      },
+      draw(E, o, t, on, S) {
+        S = S || o._stage;
+        const parts = Object.values(E);
+        if (!on || !S) { parts.forEach((e) => e.setAttribute("opacity", 0)); return; }
+        const R = rollSpec13b(o);
+        let x, y, s, d = o.dir || 1, x0;
+        const B = o.by && S.actors[o.by];
+        if (B) {
+          if (!B.cur || !Number.isFinite(B.cur.x)) { parts.forEach((e) => e.setAttribute("opacity", 0)); return; }
+          const f = B.cur.face || 1; s = B.hsNow || hsOf13b(B, B.cur); x = B.cur.x + f * R.ahead * s; y = B.cur.y; d = o.dir || f;
+          if (E.x0 == null) { const s0 = actorState(B, o.at ?? 0, S.plate, 1), h0 = hsOf13b(B, s0); E.x0 = s0.x + (s0.face || 1) * R.ahead * h0; }
+          x0 = E.x0;
+        } else {
+          const a = o.from || [o.x ?? 960, o.y ?? 900], b = o.to || a, u = sm13b(((t - (o.at ?? 0)) / Math.max(0.05, o.dur ?? 2)));
+          const lin = o.ease === false ? clamp((t - (o.at ?? 0)) / Math.max(0.05, o.dur ?? 2), 0, 1) : u;
+          x = lerp(a[0], b[0], lin); y = lerp(a[1], b[1], lin); s = scaleAt(S.plate, y, x) * (o.scale ?? 1); x0 = a[0]; d = o.dir || (b[0] >= a[0] ? 1 : -1);
+        }
+        const r = R.r * s, L = R.len * s, yaw = (o.yaw ?? 24) * D2R13B, rx = r * Math.cos(yaw), ry = r;
+        const th = (x - x0) / Math.max(1, r) + (o.phase || 0) * D2R13B; // the turn: distance travelled / radius
+        const cf = [x, y - r], ob = [d * L * Math.sin(yaw), -L * 0.12], cb = [cf[0] + ob[0], cf[1] + ob[1]];
+        const col = R.color, bottle = o.kind === "cooler_bottle";
+        const vis = (e, v) => e.setAttribute("opacity", v);
+        E.sh.setAttribute("cx", ((cf[0] + cb[0]) / 2).toFixed(1)); E.sh.setAttribute("cy", (y - L * 0.06 + 0.02 * r).toFixed(1)); E.sh.setAttribute("rx", (Math.abs(ob[0]) / 2 + rx * 1.05).toFixed(1)); E.sh.setAttribute("ry", (r * 0.22).toFixed(1)); vis(E.sh, 0.22);
+        const sw = Math.max(1.1, 0.95 * s);
+        for (const e of [E.back, E.body, E.stripe, E.rings, E.neck, E.cap, E.face, E.rim, E.bung, E.vent]) e.setAttribute("stroke-width", sw.toFixed(2));
+        // the far end + the body between the two ends (a bottle narrows into its neck there)
+        const rb = bottle ? 0.82 : 1;
+        E.back.setAttribute("d", ellD(cb[0], cb[1], rx * rb, ry * rb)); E.back.setAttribute("fill", shd13b(col, -0.35)); vis(E.back, bottle ? 0 : 1);
+        E.body.setAttribute("d", PDs([[cf[0], cf[1] - ry], [cb[0], cb[1] - ry * rb], [cb[0] + d * rx * rb, cb[1]], [cb[0], cb[1] + ry * rb], [cf[0], cf[1] + ry]]));
+        E.body.setAttribute("fill", bottle ? col : shd13b(col, -0.12)); E.body.setAttribute("fill-opacity", bottle ? 0.6 : 1); vis(E.body, 1);
+        // the turn read on the body: a seam stripe running round it (on the near side only)
+        const sa = Math.sin(th), ca = Math.cos(th);
+        E.stripe.setAttribute("d", `M${cf[0].toFixed(1)},${(cf[1] + ry * sa).toFixed(1)}L${cb[0].toFixed(1)},${(cb[1] + ry * rb * sa).toFixed(1)}`);
+        E.stripe.setAttribute("stroke", bottle ? "#e8f6ff" : shd13b(col, -0.45)); vis(E.stripe, ca > 0.15 ? Math.min(1, ca * 1.6) * (bottle ? 0.9 : 0.85) : 0);
+        // rings round the body (barrel hoops / bottle ribs): the half on the far side of each
+        const ringAt = bottle ? [0.3, 0.55] : [0.33, 0.66];
+        E.rings.setAttribute("d", ringAt.map((k) => halfD(cf[0] + ob[0] * k, cf[1] + ob[1] * k, rx * (bottle ? 1 - 0.05 * k : 1), ry * (bottle ? 1 - 0.05 * k : 1), d)).join(""));
+        E.rings.setAttribute("stroke", bottle ? "#5d8fb0" : shd13b(col, -0.5)); vis(E.rings, 1);
+        if (bottle) { // the neck + cap at the far end (it stays on the axis: a bottle turns about it)
+          const nl = L * 0.16, nr = ry * 0.32, nc = [cb[0] + d * nl * 0.6, cb[1]];
+          E.neck.setAttribute("d", PDs([[cb[0], cb[1] - nr * 1.6], [nc[0], nc[1] - nr], [nc[0], nc[1] + nr], [cb[0], cb[1] + nr * 1.6]])); E.neck.setAttribute("fill", col); E.neck.setAttribute("fill-opacity", 0.75); vis(E.neck, 1);
+          E.cap.setAttribute("d", ellD(nc[0] + d * nr * 0.45, nc[1], nr * 0.55, nr * 1.05)); E.cap.setAttribute("fill", o.cap || "#2a64b8"); vis(E.cap, 1);
+          // the water inside stays at the bottom: a darker band in the lower part of the body + base
+          const wl = 0.25; E.wat.setAttribute("d", PDs([[cf[0] - rx * Math.sqrt(1 - wl * wl), cf[1] + ry * wl], [cb[0] - rx * 0.8 * Math.sqrt(1 - wl * wl), cb[1] + ry * rb * wl], [cb[0], cb[1] + ry * rb], [cf[0], cf[1] + ry]]));
+          E.wat.setAttribute("fill", "#3f8fd0"); vis(E.wat, 0.45);
+        } else { vis(E.neck, 0); vis(E.cap, 0); vis(E.wat, 0); }
+        // the near end: the face (a drum's lid with its bung + vent, a bottle's round base with its moulded ring), turning with th
+        E.face.setAttribute("d", ellD(cf[0], cf[1], rx, ry)); E.face.setAttribute("fill", bottle ? shd13b(col, 0.25) : shd13b(col, 0.12)); E.face.setAttribute("fill-opacity", bottle ? 0.75 : 1); vis(E.face, 1);
+        E.rim.setAttribute("d", ellD(cf[0], cf[1], rx * 0.84, ry * 0.84)); E.rim.setAttribute("stroke", bottle ? "#5d8fb0" : shd13b(col, -0.4)); vis(E.rim, 1);
+        if (bottle) { const wl = 0.25, ww = rx * 0.84 * Math.sqrt(1 - wl * wl); E.wface.setAttribute("d", `M${(cf[0] - ww).toFixed(1)},${(cf[1] + ry * 0.84 * wl).toFixed(1)}A${(rx * 0.84).toFixed(1)},${(ry * 0.84).toFixed(1)} 0 0,0 ${(cf[0] + ww).toFixed(1)},${(cf[1] + ry * 0.84 * wl).toFixed(1)}Z`); E.wface.setAttribute("fill", "#3f8fd0"); vis(E.wface, 0.5); } else vis(E.wface, 0);
+        const P1 = (k, a) => [cf[0] + rx * k * Math.cos(a), cf[1] + ry * k * Math.sin(a)];
+        const bp = P1(0.58, th), vp = P1(0.58, th + Math.PI * 0.85);
+        E.bung.setAttribute("d", ellD(bp[0], bp[1], rx * (bottle ? 0.1 : 0.15), ry * (bottle ? 0.1 : 0.15))); E.bung.setAttribute("fill", bottle ? "#e8f6ff" : shd13b(col, -0.3)); vis(E.bung, 1);
+        E.vent.setAttribute("d", ellD(vp[0], vp[1], rx * 0.08, ry * 0.08)); E.vent.setAttribute("fill", shd13b(col, -0.3)); vis(E.vent, bottle ? 0 : 1);
+        E.hi.setAttribute("d", `M${(cf[0] - rx * 0.55).toFixed(1)},${(cf[1] - ry * 0.55).toFixed(1)}A${(rx * 0.7).toFixed(1)},${(ry * 0.7).toFixed(1)} 0 0,1 ${(cf[0] - rx * 0.05).toFixed(1)},${(cf[1] - ry * 0.7).toFixed(1)}`); E.hi.setAttribute("stroke-width", (sw * 0.8).toFixed(2)); vis(E.hi, 0.5);
+        o._z = o.z ?? (B ? B.cur.y + 0.3 : y);
+      },
+    };
+
+    // ---------------- 7. OBJ v13_wlight — the weapon light's beam (made by the mount hook for an actor whose carbine has `light`)
+    OBJ.v13_wlight = {
+      make(g, o) {
+        const D = el("defs", {}, g), id = `wl13b_${hash(o.actor + (o._stage && o._stage.shot ? o._stage.shot.id : "")) % 999983}`;
+        const gr = el("linearGradient", { id, gradientUnits: "userSpaceOnUse", x1: 0, y1: 0, x2: 100, y2: 0 }, D);
+        const s0 = el("stop", { offset: 0, "stop-color": "#eef4ff", "stop-opacity": 0.55 }, gr), s1 = el("stop", { offset: 0.55, "stop-color": "#eef4ff", "stop-opacity": 0.2 }, gr); el("stop", { offset: 1, "stop-color": "#eef4ff", "stop-opacity": 0 }, gr);
+        const fl = el("filter", { id: id + "b", x: "-20%", y: "-60%", width: "140%", height: "220%" }, D); const blur = el("feGaussianBlur", { stdDeviation: 3 }, fl);
+        const G = el("g", { opacity: 0, style: "mix-blend-mode:screen" }, g);
+        const cone = el("path", { fill: `url(#${id})`, filter: `url(#${id}b)` }, G), core = el("path", { fill: `url(#${id})`, opacity: 0.8 }, G);
+        const hot = el("circle", { fill: "#ffffff", opacity: 0.9 }, g), halo = el("circle", { fill: "#eef4ff", opacity: 0 }, g);
+        return { G, cone, core, gr, s0, s1, blur, hot, halo };
+      },
+      draw(E, o, t, on, S) {
+        S = S || o._stage;
+        const L = o._L, off = () => { E.G.setAttribute("opacity", 0); E.hot.setAttribute("opacity", 0); E.halo.setAttribute("opacity", 0); if (L) L.k = 0; };
+        const A = S && S.actors[o.actor];
+        if (!on || !A || !A.cur || A.cur.hidden || !A.J) return off();
+        const pr = asP13b(A.cur.prop);
+        if (!pr || !GUNL13B.has(pr.type) || !pr.light) return off();
+        const J = A.J, i = pr.hand ?? 1, h = J.hand[i], e = J.elbow[i], f = A.cur.face || 1, hs = A.hsNow || hsOf13b(A, A.cur);
+        const ang = (J.aim != null && i === 1 ? J.aim : Math.atan2(h[1] - e[1], h[0] - e[0]) / D2R13B) + (pr.rot || 0), r = ang * D2R13B, sc = pr.scale || 1;
+        const LN = (H.V13B && H.V13B.LENS[pr.type]) || [22.2, 0.2], lx = h[0] + sc * (LN[0] * Math.cos(r) - LN[1] * Math.sin(r)), ly = h[1] + sc * (LN[0] * Math.sin(r) + LN[1] * Math.cos(r));
+        const P0 = [A.cur.x + f * lx * hs, A.cur.y + ly * hs], dir = [f * Math.cos(r), Math.sin(r)], sa = Math.atan2(dir[1], dir[0]) / D2R13B;
+        const cfg = typeof pr.light === "object" ? pr.light : {}, len = (cfg.len ?? 260) * hs, sp = Math.tan((cfg.spread ?? 9) * D2R13B), w0 = 1.6 * hs;
+        E.gr.setAttribute("x2", len.toFixed(1)); if (cfg.color) { E.s0.setAttribute("stop-color", cfg.color); E.s1.setAttribute("stop-color", cfg.color); }
+        E.blur.setAttribute("stdDeviation", (1.2 * hs).toFixed(2));
+        E.cone.setAttribute("d", `M0,${-w0.toFixed(1)}L${len.toFixed(1)},${(-len * sp - w0).toFixed(1)}L${len.toFixed(1)},${(len * sp + w0).toFixed(1)}L0,${w0.toFixed(1)}Z`);
+        E.core.setAttribute("d", `M0,${(-w0 * 0.6).toFixed(1)}L${(len * 0.7).toFixed(1)},${(-len * 0.7 * sp * 0.35).toFixed(1)}L${(len * 0.7).toFixed(1)},${(len * 0.7 * sp * 0.35).toFixed(1)}L0,${(w0 * 0.6).toFixed(1)}Z`);
+        E.G.setAttribute("transform", `translate(${P0[0].toFixed(1)},${P0[1].toFixed(1)}) rotate(${sa.toFixed(2)})`);
+        const k = cfg.k ?? 1, fl = 0.96 + 0.04 * Math.sin(t * 37 + 1.3);
+        E.G.setAttribute("opacity", (k * fl).toFixed(3));
+        E.hot.setAttribute("cx", P0[0].toFixed(1)); E.hot.setAttribute("cy", P0[1].toFixed(1)); E.hot.setAttribute("r", (1.6 * hs).toFixed(1)); E.hot.setAttribute("opacity", 0.95);
+        E.halo.setAttribute("cx", P0[0].toFixed(1)); E.halo.setAttribute("cy", P0[1].toFixed(1)); E.halo.setAttribute("r", (5 * hs).toFixed(1)); E.halo.setAttribute("opacity", 0.25);
+        if (L) { L.x = P0[0] + dir[0] * len * 0.38; L.y = P0[1] + dir[1] * len * 0.38; L.reach = len * 0.62; L.k = 1.1 * k; if (cfg.color) L.color = cfg.color; }
+      },
+    };
+
+    // ---------------- 5. pair_carry load "bench": worktop + 4 legs + a foot rail, drawn by the hook `sp.draw` in draw25
+    if (PC25 && PC25.LOAD && !PC25.LOAD.bench) {
+      PC25.LOAD.bench = { kind: "box", span: 70, over: 6, w: 30, h: 40, color: "#8d9399", top: "#2b2f33", draw: (X) => {
+        const { sp, p0, p1, u, sd, up, sw, P3, face, line, vis } = X, hw = sp.w / 2, kt = sp.h * 0.2, kb = -sp.h * 0.8, tt = Math.max(2.4, sp.h * 0.08), top = sp.top || "#2b2f33", leg = sp.color;
+        const sh = X.shade, C = (a, j, k) => P3(a === 0 ? p0 : p1, j * hw, k);
+        // the worktop slab (kt − tt … kt)
+        face([C(0, -1, kt), C(1, -1, kt), C(1, 1, kt), C(0, 1, kt)], up, sh(top, 0.18));
+        face([C(0, -1, kt - tt), C(0, 1, kt - tt), C(1, 1, kt - tt), C(1, -1, kt - tt)], X.v3.mul(up, -1), sh(top, -0.3));
+        face([C(0, 1, kt - tt), C(0, 1, kt), C(1, 1, kt), C(1, 1, kt - tt)], sd, top);
+        face([C(0, -1, kt - tt), C(1, -1, kt - tt), C(1, -1, kt), C(0, -1, kt)], X.v3.mul(sd, -1), sh(top, -0.08));
+        face([C(0, -1, kt - tt), C(0, -1, kt), C(0, 1, kt), C(0, 1, kt - tt)], X.v3.mul(u, -1), sh(top, -0.15));
+        face([C(1, -1, kt - tt), C(1, 1, kt - tt), C(1, 1, kt), C(1, -1, kt)], u, sh(top, -0.15));
+        // the steel frame: four legs, a rail round under the top, a foot rail low along both long sides
+        const inset = (a) => X.v3.add(a === 0 ? p0 : p1, X.v3.mul(u, a === 0 ? 2.2 : -2.2));
+        const LP = (a, j, k) => P3(inset(a), j * (hw - 2.2), k);
+        for (const a of [0, 1]) for (const j of [-1, 1]) { line(LP(a, j, kt - tt), LP(a, j, kb), sw * 2.4, "#141414"); line(LP(a, j, kt - tt), LP(a, j, kb), sw * 1.3, leg); }
+        for (const j of [-1, 1]) { const k = kb + 6; line(LP(0, j, k), LP(1, j, k), sw * 1.9, "#141414"); line(LP(0, j, k), LP(1, j, k), sw * 1, leg); }
+        for (const a of [0, 1]) { const k = kb + 6; line(LP(a, -1, k), LP(a, 1, k), sw * 1.9, "#141414"); line(LP(a, -1, k), LP(a, 1, k), sw * 1, leg); }
+        void vis;
+      } };
+    }
+    // ---------------- 6b. smoke: a gradient id with characters a url(#…) cannot carry (a shot id with a space / dot / #) is cleaned
+    { const mk0 = OBJ.smoke.make; OBJ.smoke.make = (g, o, id) => mk0(g, o, /[^A-Za-z0-9_-]/.test(String(id)) ? "sm13b_" + String(id).replace(/[^A-Za-z0-9_-]/g, "_") : id); }
+    // ---------------- 6. smoke `area: [x0, y0, x1, y1]` (an area like motes / dust): the puffs rise from its bottom edge over its height
+    { const sm0 = OBJ.smoke.draw; OBJ.smoke.draw = (E, o, t, on, S) => { if (o.area && o.x == null && Array.isArray(o.area)) { const [a0, b0, a1, b1] = o.area; return sm0(E, { ...o, x: (a0 + a1) / 2, y: Math.max(b0, b1), w: o.w ?? Math.abs(a1 - a0), h: o.h ?? Math.abs(b1 - b0) }, t, on, S); } return sm0(E, o, t, on, S); }; }
+  }
+  // ---- H2-E018 v13b pass END (stage)
+
+  // ---- H2-E018 v13 FIGHT FIXES (2026-11-23, engine agent; the v13 weak-spot list `episodes/H2-E018_teacher_zombie/h2/v13_weakspots.md`).
+  // No new motion level (37 / 38 belong to other passes): items 1 + 3 are OPT-IN (a new pose name / a new field, any level); the exact
+  // fixes 2 + 4 touch only a case whose output was clearly broken and apply at cast / shot motion ≥ 36 (H2-E018's level) or with the
+  // shot's `stage.fix18: true` — every episode rendered below 36 stays frame-identical. Guide: pipeline/h2/guide/fight-matrix.md "Bayonet thrusts", fight-variety.md "Motion 26" (pin hold /
+  // fork fend), set-pieces.md "Occluder jolts", fights-combat.md "v13 small fixes". Two one-line calls in 30_shot_runtime.js mountShot:
+  // FIX18.afterAuto(S) (after M33S.place, before addStrikes) and FIX18.afterStrikes(S) (right after addStrikes: tiny goes, pin holds).
+  //  1. BAYONET THRUSTS (opt-in): a strike `pose: "bayo"` — or `pose: "auto"` while hand 1 holds a `carbine` / rifle with `bayonet: true` —
+  //     is a bayonet thrust aimed and placed by the struck point like a motion-33 named blow: the rifle raised / lowered so the thrust is
+  //     LEVEL or a little raised at a head across a bench / cabinet top (never the steep `aim_up`), the blade's point ≈ 9 units INTO the
+  //     head / chest along the thrust; the attacker steps in (≤ 18 units from its feet) / back (≤ 24, the motion-13 caps) to that range,
+  //     or with `step: false` (a held spot: a bench, a doorway) the arms and the rifle make the reach from where he stands. Poses
+  //     `bayo_thrust~x..y..a..` / `bayo_wind~…` (made on first use; reach-check measures the blade by the `thrust` in the name). A body on
+  //     the floor = a downward thrust. Written `aim` / `aim_up` + `tool` strikes stay as they were.
+  //  2. PIN HOLD (exact fix, motion 26): the bearer of a `pin` follows the pinned body from where his landed thrust left him (the step-in /
+  //     step back of the blow was dropped: a fork stepped back 24 units then walked 70 px INTO the body) and holds the LANDED blow's pose
+  //     (it held the family's `staff_thrust`, not the fitted / auto blow that landed). A FORK FEND (pitchfork, tines-first frame) is
+  //     placed by the drawn tines, not along the forearm (it landed ~7 units deep).
+  //  3. OCCLUDER JOLTS (opt-in): a plate cut-out shakes / tilts a few px about its base — `stage.fg_fx: { <fg id>: { jolt: [[t, px, dur?
+  //     (0.35)]], rock: [[t, deg, dur? (0.7)]], pivot?: [x, y] } }`, or the same keys on a `stage.fg` piece of the shot.
+  //  4. Small fixes (exact): a `go` shorter than 20 px inside a blow's wind-up that left the striker facing AWAY at the contact keeps
+  //     facing the target; a blow at a dead one in
+  //     `z_on_top` (crouched over a body) is a standing blow placed from the attacker's own side (no walk round to the "head end" across
+  //     the body under it); a `go` while `look_far` is held keeps the shading hand up during the walk.
+  const FIX18 = (() => {
+    const TAU = 2 * Math.PI, BAYO_TIP = [40.4, -1.2]; // rig.js PROPS.carbine `bayonet`: the blade's point in the gun frame
+    const LONGGUN = new Set(["carbine", "rifle", "marksman", "shotgun", "ak", "smg"]);
+    const typeOf = (p) => (p ? (typeof p === "string" ? p : p.type) : null);
+    const heldObj = (A, h, T) => { let p = h === 0 ? A.prop2 : A.prop; for (const r of A.do || []) { if (r.t > T) break; if (h === 0 && r.prop2 !== undefined) p = r.prop2; if (h !== 0 && r.prop !== undefined) p = r.prop; } return p || null; };
+    const bayoHeld = (A, T) => { const p = heldObj(A, 1, T); return p && typeof p === "object" && p.bayonet && LONGGUN.has(p.type) && (p.hand ?? 1) === 1 ? p : null; };
+    const hid = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
+    // ---- 1. bayonet poses: the rifle at the cheek / chest / hip (hand 1 at x, y), the gun angle a (deg, + = muzzle down) about it
+    const LUNGE = [{ a: 24, k: 14 }, { a: -26, k: 4 }];
+    function bayoPose(x, y, a, wind) {
+      const P0 = POSE.aim(), low = y > -56;
+      return { ...P0, lean: wind ? -2 : low ? 14 : 8, ht: wind ? 0 : low ? 10 : 4, bob: low ? 8 : 0, legs: wind ? P0.legs : low ? [{ a: 30, k: 34 }, { a: -24, k: 10 }] : LUNGE, arms: [P0.arms[0], { ik: [x, y], elbow: "down" }], aim: a };
+    }
+    const reg = (kind, x, y, a) => {
+      const nm = `bayo_${kind}~x${x}y${y}a${a}`;
+      if (!POSE[nm]) POSE[nm] = () => bayoPose(x, y, a, kind === "wind");
+      return nm;
+    };
+    // a body on the floor: the rifle drives DOWN along the forearm (aim = the forearm's angle, `reachTip` 40.4 = the blade's point), so the
+    // ground-fight step-in (the striking point ON the head) places it — no 18-unit cap at a body lying along the floor
+    const foreAng = (x, y) => { const J = joints(bayoPose(x, y, 0, false)); return Math.atan2(J.hand[1][1] - J.elbow[1][1], J.hand[1][0] - J.elbow[1][0]) / D2R; };
+    const regDown = (x, y) => {
+      const nm = `bayo_down~x${x}y${y}`;
+      if (!POSE[nm]) { const a = +foreAng(x, y).toFixed(1); POSE[nm] = () => ({ ...bayoPose(x, y, a, false), reachTip: BAYO_TIP[0] }); }
+      return nm;
+    };
+    function solveDown(hy) {
+      let best = null;
+      for (let y = -66; y <= -30; y += 2) for (let x = 6; x <= 24; x += 2) {
+        const J = joints(bayoPose(x, y, 0, false)), h = J.hand[1], e = J.elbow[1], a = Math.atan2(h[1] - e[1], h[0] - e[0]);
+        if (a < 15 * D2R || a > 78 * D2R) continue;
+        const ty = h[1] + BAYO_TIP[0] * Math.sin(a), err = Math.abs(ty - (hy + 1)) + Math.abs(x - 14) * 0.08;
+        if (!best || err < best.err) best = { x, y, err };
+      }
+      return best;
+    }
+    if (!POSE.bayo) POSE.bayo = () => bayoPose(14, -80, 0, false); // the placeholder until the mount resolves it (a level thrust)
+    if (!POSE.bayo_thrust) POSE.bayo_thrust = () => bayoPose(14, -80, 0, false);
+    if (!POSE.bayo_wind) POSE.bayo_wind = () => bayoPose(2, -78, 0, true);
+    // the head (or pt) of B at T in A's units: height above A's feet (− = up) and the horizontal distance (as motion 33's aimAt)
+    function aimAt(S, A, B, T, pt) {
+      const [ax, ay] = posBefore(A, T), [bx, by] = posBefore(B, T);
+      const hs = M13() ? hsT13(S, A, T) : (A.s || scaleAt(S.plate, ay)) * (A.spec.height || 1), hb = M13() ? hsT13(S, B, T) : (B.s || scaleAt(S.plate, by)) * (B.spec.height || 1);
+      let Pb; try { Pb = poseOf(poseBefore(B, T)); } catch (e) { Pb = POSE.z_stand(); }
+      const kn = knockAt(S, B, T), Jb = kn && kn.J ? kn.J : joints(Pb);
+      const lying = !!(Pb.rot || Pb.squashY) || Jb.head.c[1] > -30;
+      const q = pt && pt !== "head" ? bodyPt(Jb, pt) : Jb.head.c;
+      const xh = bx + faceBefore(B, T) * q[0] * hb + (kn ? kn.dx || 0 : 0) + slidesBefore(B, T, hb), xa = ax + slidesBefore(A, T, hs);
+      return { y: ((by + q[1] * hb) - ay) / hs, lying, dist: Math.abs(xh - xa) / hs };
+    }
+    // solve the thrust for a struck point hy units above the feet; dist = the held distance (step: false) or null (he steps to range)
+    function solve(hy, dist) {
+      let x = 14, L = 31.4, a = 0, h = [x, 0], rel = 0;
+      const yT = clamp(Math.round(hy + 3), -88, -44);
+      for (let it = 0; it < 3; it++) {
+        const J = joints(bayoPose(x, yT, 0, false)); h = J.hand[1];
+        const dy = hy - h[1];
+        L = clamp(Math.max(L, Math.abs(dy) / 0.92), 24, 40);
+        const r = Math.hypot(L, BAYO_TIP[1]), phi = Math.atan2(-BAYO_TIP[1], L);
+        a = clamp((Math.asin(clamp(dy / r, -1, 1)) + phi) / D2R, -32, 72);
+        const ar = a * D2R; rel = h[0] + L * Math.cos(ar) - BAYO_TIP[1] * Math.sin(ar);
+        if (dist == null) break;
+        const miss = dist - rel; if (Math.abs(miss) < 0.6) break;
+        const nx = clamp(x + miss, 2, 24); L = clamp(L + (miss - (nx - x)), 24, 40.4); x = nx;
+      }
+      return { x: Math.round(x), y: yT, a: Math.round(a), rel, L };
+    }
+    function bayonets(S) {
+      for (const A of S.list) {
+        for (const q of A.do || []) {
+          const K = q.strike; if (!K || K.pose !== "bayo" || !K.target) continue;
+          const B = S.actors[K.target], T = q.t;
+          if (!B || !bayoHeld(A, T)) { (S._m26warn || []).push && S._m26warn && S._m26warn.push(`${A.key}: strike "bayo" at ${T} without a bayonet carbine in hand 1 — a level thrust`); continue; }
+          const aim = aimAt(S, A, B, T, K.pt || "head"), held = K.step === false;
+          if (aim.lying) { // a downward thrust at a body on the floor (placed by the ground step-in, or from the held spot)
+            const d = solveDown(aim.y); if (!d) continue;
+            const pose = regDown(d.x, d.y), { tool, hand, ...rest0 } = K;
+            q.strike = { ...rest0, pose, ...(K.wind === false ? {} : { wind: K.wind && K.wind !== "low_ready" ? K.wind : reg("wind", Math.max(0, d.x - 10), Math.max(-70, d.y - 12), 30) }), ground: true, vary: false, _kind: "down", _bayo18: [+aim.y.toFixed(1), +aim.dist.toFixed(1), "floor"] };
+            continue;
+          }
+          const sv = solve(aim.y, held ? aim.dist : null);
+          const pose = reg("thrust", sv.x, sv.y, sv.a), wind = K.wind === false ? false : K.wind && K.wind !== "bayo_wind" && K.wind !== "low_ready" ? K.wind : reg("wind", Math.max(0, sv.x - 12), sv.y + 2, sv.a);
+          const { tool, hand, ...rest } = K;
+          q.strike = { ...rest, pose, ...(wind ? { wind } : {}), ground: false, vary: false, _kind: "thrust", _place33: true, _sp: [sv.rel + 9, aim.y], _bayo18: [+aim.y.toFixed(1), +aim.dist.toFixed(1), sv.a] };
+        }
+      }
+    }
+    // the mount pre hook: an `auto` blow with a bayonet carbine in hand 1 is a bayonet thrust (resolved after the auto blows)
+    function markBayo(S) {
+      for (const A of S.list) for (const q of A.do || []) {
+        const K = q.strike; if (!K || K.pose !== "auto" || K.bayonet === false || !K.target) continue;
+        const h = K.hand ?? 1; if (h !== 1 || K.weapon) continue;
+        if (bayoHeld(A, q.t)) q.strike = { ...K, pose: "bayo", _bayoAuto: true };
+      }
+    }
+    HOOKS.onMount("fix18_bayo", { pre: markBayo });
+    // ---- 4a. a tiny go (< 20 px, no `face` written) that starts after the blow's turn to its target (inside the wind-up) left the striker
+    // facing AWAY at the contact: that go keeps facing the target (only where the contact facing is wrong; runs after addStrikes)
+    function tinyGo(S) {
+      for (const A of S.list) {
+        const L = A.do || [];
+        for (const s of L) {
+          const K = s.strike, B = K && K.target && S.actors[K.target]; if (!B || K.clash) continue;
+          const T = s.t, side = Math.sign(posBefore(B, T)[0] - posBefore(A, T)[0]); if (!side || faceBefore(A, T) === side) continue;
+          let gi = -1; for (let i = 0; i < L.length; i++) { const r = L[i]; if (r.t > T) break; if (r.face !== undefined) gi = -1; if (r.go && r.go.to) gi = r.go.face !== undefined ? -1 : i; }
+          if (gi < 0) continue;
+          const g = L[gi], dx = g.go.to[0] - posBefore(A, g.t - 1e-4)[0];
+          if (g.go.back || Math.abs(dx) <= 2 || Math.abs(dx) >= 20 || g.t < T - 1.2) continue;
+          L[gi] = { ...g, go: { ...g.go, face: side } };
+        }
+      }
+    }
+    // ---- 4c. a dead one in z_on_top (crouched over a body): not a body on the floor
+    function onTop(S) {
+      for (const A of S.list) for (const q of A.do || []) {
+        const K = q.strike, B = K && K.target && S.actors[K.target]; if (!B || K.ground !== undefined || K.step === false || poseBefore(B, q.t) !== "z_on_top") continue;
+        let Pa, Pk; try { Pa = poseOf(poseBefore(A, q.t)); Pk = poseOf(K.pose); } catch (e) { continue; }
+        if (Pa.rot || joints(Pa).head.c[1] > -60) continue; // the attacker on the floor (a kick off from under it): as written
+        if (Pk.ground || (M7() && targetLow(B, q.t))) q.strike = { ...K, ground: false, _onTop18: true }; // it would take the floor step-in
+      }
+    }
+    // ---- 4d. a go while look_far is held: the shading hand stays up (an arm-1 layer for the walk)
+    function lookFar(S) {
+      for (const A of S.list) {
+        if (A.spec.kind === "zombie" || !(A.do || []).some((q) => q.go)) continue;
+        const add = [];
+        for (const g of A.do) {
+          if (!g.go || g.go.pose || g.go.cycle || g.pose) continue;
+          const P = poseBefore(A, g.t);
+          if (!(P === "look_far" || (P && typeof P === "object" && P.arms === "look_far"))) continue;
+          if ((A.do || []).some((r) => r.arm1 !== undefined && r.t <= g.t + (g.go.dur || 0.5))) continue; // a layer of its own: as written
+          const dur = g.go.dur || 0.5;
+          add.push({ t: g.t, arm1: { pose: "look_far", blend: 0.01 } }, { t: g.t + dur, arm1: null, armBlend: 0.05 });
+        }
+        if (add.length) A.do = [...A.do, ...add].sort((a, b) => a.t - b.t);
+      }
+    }
+    // ---- 2b. the pitchfork (tines-first frame: cast motion ≥ 16 / `fight: true`) in a motion-26 FEND / PIN thrust: a fend's tines land ON
+    // the chest (2 units in, not the placed blows' 9: a shove, not a stab); too close for the fork (the placed step back is capped at 24
+    // units: the tines ran 40 units through the body) → a quick step back first, as the other long weapons' keepRange does
+    const isFend26 = (K) => !!(K.hit && K.hit.pose === "stagger" && K.hit.push === 0 && K.down === false && K.pt === "chest" && K.recover !== false);
+    const isPin26 = (K) => !!(K.hit && K.hit.pose === "z_pin_wall" && K.recover === false);
+    function forkThrusts(S) {
+      const c = window.H2_DATA && window.H2_DATA.cast;
+      for (const A of S.list) {
+        const add = [];
+        for (const q of A.do || []) {
+          const K = q.strike; if (!K || !K.target || K.step === false || !K._sp || !(K._place33 || K._auto) || K._fork18) continue;
+          const fend = isFend26(K), pin = isPin26(K); if (!fend && !pin) continue;
+          const pr = heldObj(A, 1, q.t); if (typeOf(pr) !== "pitchfork" || !((c && c.motion >= 16) || (pr && pr.fight))) continue;
+          const B = S.actors[K.target]; if (!B) continue;
+          let sp0 = K._sp[0];
+          if (fend) { // the drawn tine tips (rig.js PROPS.pitchfork fight frame: 70 past the fist along J.aim, 66 at motion 37) ON the body line
+            let P; try { P = poseOf(K.pose); } catch (e) { P = null; }
+            if (P && P.aim != null) {
+              const J = joints(P), tl = ((S.m37 ? 66 : 70) * ((pr && pr.scale) || 1)), ar = J.aim * D2R, tip = [J.hand[1][0] + tl * Math.cos(ar), J.hand[1][1] + tl * Math.sin(ar)];
+              let Pb; try { Pb = poseOf(poseBefore(B, q.t)); } catch (e) { Pb = POSE.z_stand(); }
+              const Jb = joints(Pb), cp = bodyPt(Jb, "chest"), u = clamp((tip[1] - Jb.neck[1]) / ((Jb.hip[1] - Jb.neck[1]) || 1), 0, 1), lx = Jb.neck[0] + (Jb.hip[0] - Jb.neck[0]) * u;
+              sp0 = tip[0] + 6 + (lx - cp[0]); // (+ 6: measured on the drawn frame — the tips on the line ± 1.5, the idle sway included)
+            }
+          }
+          q.strike = { ...K, _sp: [sp0, K._sp[1]], _fork18: true };
+          const aim = aimAt(S, A, B, q.t, K.pt || "chest"), back = sp0 - 9 - aim.dist;
+          if (back <= BACK13_STEP - 2) continue;
+          const t1 = q.t - 0.32, prev = (A.do || []).filter((r) => r !== q && r.t < q.t && (r.go || r.strike)).reduce((m, r) => Math.max(m, r.t + ((r.go && r.go.dur) || (r.strike ? 0.3 : 0))), 0);
+          const t0 = Math.max(prev, t1 - 0.3), dur = t1 - t0; if (dur < 0.12) continue;
+          const [ax, ay] = posBefore(A, t0), hs = M13() ? hsT13(S, A, t0) : (A.s || scaleAt(S.plate, ay)) * (A.spec.height || 1), dir = Math.sign(posBefore(B, q.t)[0] - ax) || faceBefore(A, q.t) || 1;
+          add.push({ t: t0, go: { to: [ax - dir * (back - 6) * hs, ay], dur, gait: "walk", face: dir } });
+        }
+        if (add.length) A.do = [...A.do, ...add].sort((a, b) => a.t - b.t);
+      }
+    }
+    // the exact fixes (tiny go, z_on_top, look_far walk, pin hold, fork fend / step back) apply at cast / shot motion ≥ 36 (the level
+    // H2-E018 is built at; every episode rendered below it stays frame-identical) or with the shot's `stage.fix18: true`
+    const ON = (S) => !!(S.m36 || (S.shot && S.shot.stage && S.shot.stage.fix18));
+    function afterAuto(S) {
+      bayonets(S);
+      if (!ON(S)) return;
+      onTop(S);
+      forkThrusts(S);
+      lookFar(S);
+    }
+    // ---- 2a. the pin hold (after addStrikes: the step-in slides are known)
+    function afterStrikes(S) {
+      if (!ON(S)) return;
+      tinyGo(S);
+      for (const A of S.list) {
+        const L = A.do || [];
+        for (const q of L) {
+          const K = q.strike; if (!K || !K.target || K.recover !== false || !K.hit || K.hit.pose !== "z_pin_wall") continue;
+          const T = q.t, gi = L.findIndex((r) => r.go && Math.abs(r.t - (T + 0.04)) < 1e-6 && r.go.dur === 0.22);
+          if (gi < 0) continue;
+          const g = L[gi], hs = hsStrike(S, A, T), B = S.actors[K.target];
+          // where the landed thrust left him: his spot (the last go before it) + the step-in slides after that go
+          const lastGo = L.filter((r) => r.go && r.t < T).reduce((m, r) => Math.max(m, r.t), -Infinity);
+          let sx = 0; for (const r of L) { if (r.t >= g.t) break; if (r.slide && r.t > lastGo) { const u = clamp((g.t - r.t) / (r.slide.dur ?? 0.35), 0, 1); sx += (r.slide.dir ?? faceBefore(A, r.t)) * (r.slide.d ?? 10) * hs * (1 - (1 - u) * (1 - u)); } }
+          const bg = B && (B.do || []).find((r) => r.go && r.go.pose === "z_pin_wall" && Math.abs(r.t - (T + 0.02)) < 1e-6);
+          const disp = bg ? bg.go.to[0] - posBefore(B, T)[0] : null;
+          const want = disp == null ? g.go.to[0] + sx : posBefore(A, T)[0] + sx + disp, sl = want - g.go.to[0];
+          const pose = K.pose, fixPose = typeof pose === "string" && g.go.pose !== pose;
+          if (Math.abs(sl) <= 2 && !fixPose) continue;
+          L[gi] = { ...g, go: { ...g.go, to: [g.go.to[0] + sl, g.go.to[1]], ...(fixPose ? { pose } : {}) } };
+          if (fixPose) { const pi = L.findIndex((r) => !r.go && !r.strike && typeof r.pose === "string" && Math.abs(r.t - (T + 0.27)) < 1e-6); if (pi >= 0) L[pi] = { ...L[pi], pose }; }
+          // a later step-in of his (the bearer's own head blow) was measured from the old hold spot: take the shift off it
+          if (Math.abs(sl) > 2) {
+            const nGo = L.findIndex((r, k) => k > gi && r.go);
+            const si = L.findIndex((r, k) => k > gi && (nGo < 0 || k < nGo) && r.slide);
+            if (si >= 0) { const s0 = L[si].slide, hs2 = hsStrike(S, A, L[si].t), d0 = (s0.dir ?? faceBefore(A, L[si].t)) * (s0.d ?? 10) * hs2, d1 = d0 - sl; L[si] = { ...L[si], slide: { ...s0, d: Math.abs(d1) / hs2, dir: Math.sign(d1) || 1 } }; }
+          }
+        }
+      }
+    }
+    // ---- 3. occluder jolts / rocks (a frame hook: a transform on the cut-out's group, none outside the keys' windows)
+    function fgList(S) {
+      const st = S.shot.stage || {}, FX = st.fg_fx || {};
+      const shotFg = st.fg || [];
+      if (!Object.keys(FX).length && !shotFg.some((f) => f.jolt || f.rock)) return null;
+      const off = new Set(st.fgOff || []);
+      const fgs = ((plateMeta(S.plate).fg || []).filter((f) => !off.has(f.id))).concat(shotFg);
+      const out = [];
+      fgs.forEach((f, k) => {
+        const own = shotFg.includes(f) ? f : {}, fx = (f.id && FX[f.id]) || {};
+        const jolt = [...(own.jolt || []), ...(fx.jolt || [])], rock = [...(own.rock || []), ...(fx.rock || [])];
+        if ((!jolt.length && !rock.length) || !S.fg[k]) return;
+        const ys = f.poly.map((p) => p[1]), xs = f.poly.map((p) => p[0]);
+        const pv = fx.pivot || own.pivot || [(Math.min(...xs) + Math.max(...xs)) / 2, Math.max(...ys)];
+        out.push({ g: S.fg[k].g, jolt, rock, pv, last: null });
+      });
+      return out.length ? out : null;
+    }
+    function fgAt(e, t) {
+      let x = 0, y = 0, r = 0, on = false;
+      for (const k of e.jolt) {
+        const [t0, amp, dur = 0.35, dir = 1] = k, tau = t - t0; if (tau < 0 || tau > dur) continue;
+        on = true; const u = tau / dur, d = amp * dir * Math.exp(-4 * u) * Math.cos(TAU * 7 * tau) * smooth(clamp(tau / 0.03, 0, 1)) * (1 - u);
+        x += d; y -= Math.abs(d) * 0.25; r += d * 0.12;
+      }
+      for (const k of e.rock) {
+        const [t0, deg, dur = 0.7] = k, tau = t - t0; if (tau < 0 || tau > dur) continue;
+        on = true; const u = tau / dur; r += 1.7 * deg * Math.exp(-3 * u) * Math.sin(TAU * 1.25 * u) * (1 - u * u);
+      }
+      if (!on) return null;
+      return `translate(${x.toFixed(2)},${y.toFixed(2)}) rotate(${r.toFixed(3)} ${e.pv[0].toFixed(1)} ${e.pv[1].toFixed(1)})`;
+    }
+    function fgFrame(S, t) {
+      if (!S || !S.fg || !S.fg.length) return;
+      let L = S._fx18fg; if (L === undefined) L = hid(S, "_fx18fg", fgList(S));
+      if (!L) return;
+      for (const e of L) { const tr = fgAt(e, t); if (tr === e.last) continue; e.last = tr; if (tr) e.g.setAttribute("transform", tr); else e.g.removeAttribute("transform"); } // t = the stage clock
+    }
+    HOOKS.onFrame("fix18_fgfx", fgFrame, 5);
+    return { afterAuto, afterStrikes, solve };
+  })();
+  // ---- H2-E018 v13 FIGHT FIXES END (stage)
+
+  // ================================================================ ANIMALS PASS 1, 2026-11-23 (owner: "làm gói 1 trước") — stage side
+  // Guide: pipeline/h2/guide/animals-farm-site.md "Animals pass 1 (2026-11-23)". All opt-in (new steps / a new species):
+  //  - a HORSE's go without dur / speed moves at a horse's pace (walk × 1.15, trot × 1.6, run × 1.9 of a person's)
+  //  - riders: actor `ride: "<animal key>"` (on it from the start) and steps `mount: { horse?, dur? (0.8) }` / `dismount: { dur? (0.7),
+  //    to?: [x, y] }`: the rider sits on the saddle point every frame (rising and dipping with the gait, tilting with a rear / buck),
+  //    `ride_horse` at a walk / trot, `ride_gallop` at a gallop; a named pose on the rider keeps the ride legs (aim poses too)
+  //  - dogs: steps `bite: { target, part?: "leg" | "arm", hold? (1.2), pull? (14 units), topple?: true, getup?, lunge?: false, after? }`,
+  //    `bark_at: { target, dur? (1.6), rate? }`, `knocked: { dir?, dist? (40), getup? (1.2) }`
+  let H2_ANIM39 = null;
+  {
+    const HORSE_PACE = { walk: 1.15, trot: 1.6, run: 1.9, sprint: 1.9 };
+    const isAnimal = (A) => !!(A && A.spec && A.spec.kind === "animal");
+    const hsOf39 = (S, A, y) => (A.s || scaleAt(S.plate, y)) * (A.spec.height || 1);
+    function pre(S) {
+      // 1) horses at a horse's pace
+      for (const A of S.list) if (isAnimal(A) && A.spec.species === "horse") for (const q of A.do || []) if (q.go && q.go.dur == null && q.go.speed == null) { const g = q.go.gait || "walk"; q.go = { ...q.go, speed: Math.round((SPEED[g] || 95) * (HORSE_PACE[g] || 1)) }; }
+      // 2) riders
+      for (const A of S.list) {
+        if (isAnimal(A)) continue;
+        const rideKey = typeof A.ride === "string" && isAnimal(S.actors[A.ride]) ? A.ride : null;
+        const steps = (A.do || []).filter((q) => typeof q.t === "number" && (q.mount || q.dismount)).sort((a, b) => a.t - b.t);
+        if (!steps.length && !rideKey) continue;
+        const M = { horse: rideKey, wins: [], up: [], down: [] };
+        let on = rideKey ? -1e9 : null;
+        for (const q of steps) {
+          if (q.mount) { const K = q.mount === true ? {} : q.mount; if (K.horse) M.horse = K.horse; M.up.push({ t: q.t, dur: K.dur ?? 0.8 }); on = q.t; }
+          if (q.dismount) { const K = q.dismount === true ? {} : q.dismount, dur = K.dur ?? 0.7; if (on != null) M.wins.push([on, q.t + dur]); M.down.push({ t: q.t, dur, to: K.to }); on = null; }
+        }
+        if (on != null) M.wins.push([on, 1e9]);
+        const H = M.horse && S.actors[M.horse]; if (!isAnimal(H)) continue;
+        const add = [];
+        for (const d of M.down) { // where it lands: beside the horse where it stands then; the rider's own walks carry on from there
+          const [hx, hy] = posBefore(H, d.t + d.dur), f = faceBefore(H, d.t) || 1, hs = hsOf39(S, H, hy);
+          d.land = Array.isArray(d.to) ? d.to : [hx - f * 20 * hs, hy];
+          add.push({ t: d.t + d.dur - 0.002, go: { to: d.land, dur: 0.001 } }, { t: d.t + d.dur - 0.001, pose: "stand", blend: 0.25 });
+        }
+        if (add.length) A.do = [...(A.do || []), ...add].sort((a, b) => a.t - b.t);
+        Object.defineProperty(A, "_mt39", { value: M, configurable: true, enumerable: false });
+      }
+      // 3) dogs
+      for (const D of S.list) {
+        if (!isAnimal(D)) continue;
+        const extra = [];
+        for (const q of D.do || []) {
+          if (typeof q.t !== "number") continue;
+          if (q.bite) bite39(S, D, q, extra);
+          if (q.bark_at) { const K = q.bark_at === true ? {} : q.bark_at, B = K.target && S.actors[K.target], T = q.t, dur = K.dur ?? 1.6, jaw = ["labrador", "terrier"].includes(D.spec.species);
+            if (B) { const [bx] = posBefore(B, T), [dx] = posBefore(D, T); extra.push({ t: T, face: Math.sign(bx - dx) || 1 }); }
+            extra.push({ t: T, cycle: { name: jaw ? "woof" : "bark", rate: K.rate ?? (jaw ? 1.6 : 2.5) } }, { t: T + dur, cycle: null, pose: "alert", blend: 0.2 }); }
+          if (q.knocked) { const K = q.knocked === true ? {} : q.knocked, T = q.t; let [dx, dy] = posBefore(D, T); const hs = hsOf39(S, D, dy), B = K.by && S.actors[K.by];
+            let dir = K.dir ?? -(faceBefore(D, T) || 1), fD = faceBefore(D, T) || 1;
+            if (B) { // weak-spot pass: knocked BY a figure — the dog is in its reach (it springs in first when it is not) and that figure swats
+              const [bx, by] = posBefore(B, T), side = Math.sign(dx - bx) || -1, reach = 30 * hsOf39(S, B, by);
+              if (Math.abs(dx - bx) > reach + 6 * hs) { const to = [bx + side * reach, by]; extra.push({ t: T - 0.4, go: { to, dur: 0.34, pose: "lunge", face: -side } }); dx = to[0]; dy = to[1]; }
+              fD = -side; if (K.dir == null) dir = side;
+              (B.do ||= []).push({ t: T - 0.2, pose: B.spec && B.spec.kind === "zombie" ? "z_reach_down" : "kick", blend: 0.14 }, { t: T + 0.45, pose: poseBefore(B, T - 0.25) || "stand", blend: 0.3 }); B.do.sort((a, b) => a.t - b.t);
+            }
+            const dist = (K.dist ?? 40) * hs;
+            extra.push({ t: T, go: { to: [dx + dir * dist, dy], dur: 0.32, pose: "fall", face: fD } }, { t: T + 0.33, pose: "lie", blend: 0.12 });
+            if (K.getup !== false) extra.push({ t: T + 0.33 + (K.getup ?? 1.2), pose: "stand", blend: 0.35 }); }
+        }
+        if (extra.length) D.do = [...(D.do || []), ...extra].sort((a, b) => a.t - b.t);
+      }
+    }
+    // a dog's bite: it lunges in (a leap, jaws open), shuts its jaws on the leg (or, reared up, the arm), braces back and tugs — the dead one
+    // jerks and is dragged toward it; `topple` pulls it down (a knockdown: it sits down hard and gets up). Never a kill (head blows kill).
+    function bite39(S, D, q, extra) {
+      const K = q.bite, T = q.t, B = S.actors[K.target]; if (!B) return;
+      const high = K.part === "arm" || K.part === "hand", hold = K.hold ?? 1.2, bp = high ? "bite_high" : "bite_pull";
+      const [bx, by] = posBefore(B, T), fb = faceBefore(B, T) || 1, hb = hsOf39(S, B, by);
+      const [dx0] = posBefore(D, T - 0.6), f = Math.sign(bx - dx0) || 1, hD = hsOf39(S, D, by);
+      const P = [bx + (high ? fb * 10 : -f * 3) * hb, by]; // the part's x (the near calf / the forearm reaching out)
+      const pts = window.H2.animalPts(D.spec, bp), spot = [P[0] - f * pts.mouth[0] * hD, by];
+      // weak-spot pass: an arm bite by a dog too small to reach it reared up — it leaps and HANGS off the forearm by its jaws (attached to the
+      // dead one, legs dangling, drawn in front of it), drops off at the end
+      if (high && by + pts.mouth[1] * hD > by - 40 * hb) {
+        const ph = window.H2.animalPts(D.spec, "bite_hang"), armY = by - 44 * hb, root = [P[0] - f * ph.mouth[0] * hD, armY - ph.mouth[1] * hD];
+        if (K.lunge !== false) { const d0 = Math.abs(root[0] - dx0), dur = clamp(d0 / 620, 0.2, 0.55); extra.push({ t: T - dur, go: { to: [root[0], by], dur, pose: "lunge", face: f } }); }
+        extra.push({ t: T, attach: { to: K.target, dx: root[0] - bx, dy: root[1] - by, blend: 0.1 }, pose: "bite_hang", blend: 0.08, face: f });
+        extra.push({ t: T + hold, attach: null }, { t: T + hold + 0.01, go: { to: [root[0], by], dur: 0.24, pose: "fall", face: f } }, { t: T + hold + 0.26, cycle: { name: "snarl", rate: 1.8 } }, { t: T + hold + 0.26 + (K.after ?? 1.4), cycle: null, pose: "alert", blend: 0.3 });
+        (D._hang39 ||= []).push([T, T + hold, K.target]);
+        (B.do ||= []).push({ t: T, struggle: { dur: hold, amp: 6, rate: 2.2, lean: 4 } });
+        if (K.topple) B.do.push({ t: T + hold, hit: { kind: "melee", weight: "heavy", pt: "chest", down: "back", getup: K.getup ?? 1.4, push: 8, dir: -f, fx: false } });
+        B.do.sort((a, b) => a.t - b.t);
+        return;
+      }
+      const dist = Math.abs(spot[0] - dx0), lunge = K.lunge !== false && dist > 6 * hD;
+      if (lunge) { const dur = clamp(dist / 620, 0.2, 0.55); extra.push({ t: T - dur, go: { to: spot, dur, pose: "lunge", face: f } }); }
+      else extra.push({ t: T - 0.15, face: f });
+      extra.push({ t: T, pose: bp, blend: 0.08 });
+      const pull = K.pull ?? 14;
+      if (pull > 0) { extra.push({ t: T + 0.12, go: { to: [spot[0] - f * pull * hb, spot[1]], dur: Math.max(0.3, hold - 0.12), pose: bp, face: f } }); (B.do ||= []).push({ t: T + 0.12, slide: { d: pull, dir: -f, dur: Math.max(0.3, hold - 0.12) } }); }
+      (B.do ||= []).push({ t: T, struggle: { dur: hold, amp: 4, rate: 2.6, lean: 3 } });
+      if (K.topple) B.do.push({ t: T + hold, hit: { kind: "melee", weight: "heavy", pt: "chest", down: "back", getup: K.getup ?? 1.4, push: 8, dir: -f, fx: false } });
+      B.do.sort((a, b) => a.t - b.t);
+      extra.push({ t: T + hold, cycle: { name: "snarl", rate: 1.8 } }, { t: T + hold + (K.after ?? 1.4), cycle: null, pose: "alert", blend: 0.3 }); // holding its ground, snapping
+    }
+    // weak-spot pass: an animal's VIEW now — `view: "front" | "back" | "side" | "auto"` on the actor, steps { t, view }, and at motion 39 (or
+    // view "auto") a walk / run mostly along the depth turns it head-on (coming down the screen) / from behind (going up it). Also the z of a
+    // dog hanging off an arm (in front of the one it hangs on).
+    function viewAt(S, A, cur, t) {
+      let v = A.view ?? null;
+      for (const q of A.do || []) { if (typeof q.t !== "number" || q.t > t) break; if (q.view !== undefined) v = q.view; }
+      if (v === "front" || v === "back") return v;
+      if (v === "side") return null;
+      if ((v === "auto" || S.m39) && cur.moving && cur.moving.from && cur.moving.to) { const dx = cur.moving.to[0] - cur.moving.from[0], dy = cur.moving.to[1] - cur.moving.from[1]; if (Math.abs(dy) > 1.2 * Math.abs(dx) && Math.abs(dy) > 8) return dy > 0 ? "front" : "back"; }
+      return null;
+    }
+    function view(S, A, cur, t) {
+      if (A._hang39) for (const [a, b, k] of A._hang39) if (t >= a && t < b && S.actors[k] && S.actors[k].cur) cur.z = S.actors[k].cur.y + 1;
+      const v = viewAt(S, A, cur, t);
+      return v ? { view: v } : {};
+    }
+    // the rider on the saddle (renderShot, after the rider's own state): every frame from the horse's own state and gait pose
+    function ride(S, A, cur, t) {
+      const M = A._mt39, H = S.actors[M.horse];
+      if (!H || !M.wins.some(([a, b]) => t >= a && t < b)) return;
+      const hc = actorState(H, aClock(H, t), S.plate), sH = hc.rideS || hc.sNow || 1, hsH = sH * (H.spec.height || 1), f = hc.face || 1;
+      const hv = viewAt(S, H, hc, t), ap = animalPoseAt(H, hc, t, sH), pts = window.H2.animalPts(H.spec, ap, hv);
+      let x = hc.x + (hv ? 0 : f * pts.saddle[0] * hsH), y = hc.y + pts.saddle[1] * hsH;
+      const gal = !!(hc.moving && /run|sprint/.test(hc.moving.gait || ""));
+      let base = hv === "front" ? "ride_front" : hv === "back" ? "ride_back" : gal ? "ride_gallop" : "ride_horse", tween = false;
+      for (const u of M.up) if (t >= u.t && t < u.t + u.dur) { const k = smooth((t - u.t) / u.dur); x = cur.x + (x - cur.x) * k; y = cur.y + (y - cur.y) * k - Math.sin(k * Math.PI) * 10 * hsH; base = k < 0.75 ? "horse_mount" : base; tween = true; }
+      for (const d of M.down) if (t >= d.t && t < d.t + d.dur) { const k = smooth((t - d.t) / d.dur); x = x + (d.land[0] - x) * k; y = y + (d.land[1] - y) * k - Math.sin(k * Math.PI) * 8 * hsH; base = k < 0.7 ? "horse_mount" : "stand"; tween = true; }
+      cur.x = x; cur.y = y; cur.face = f * (A.rideFace || 1); cur.rideS = sH; cur.z = hc.y + (hv === "front" ? -1 : 1); cur.moving = null; cur.cyc = null; // head-on: the rider sits behind the horse's head and neck
+      if (pts.tilt && !hv) cur.rideRot = f * pts.tilt * 0.85;
+      // the rider's own pose (after the last mount): a named pose keeps the ride legs
+      let own = null; const t0 = M.up.length ? Math.max(...M.up.filter((u) => u.t <= t).map((u) => u.t), -1e9) : -1e9;
+      for (const q of A.do || []) { if (q.t > t) break; if (q.pose && q.t >= t0 && !q.mount && !q.dismount) own = q; }
+      if (tween || hv || !own || typeof own.pose !== "string" || /^(ride_|horse_mount|stand$)/.test(own.pose)) cur.pose = base;
+      else cur.pose = AIM_POSES.has(own.pose) ? { base: own.pose, legs: base, ...(cur.poseArg != null ? { aim: cur.poseArg } : {}) } : { legs: base, arms: own.pose };
+    }
+    H2_ANIM39 = { ride, view };
+    HOOKS.onMount("animals39", { pre });
+  }
 
 })();

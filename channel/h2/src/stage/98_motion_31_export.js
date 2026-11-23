@@ -1,7 +1,9 @@
   // ---- motion 31 pass: ATMOSPHERIC DEPTH TINT (stage, 2026-11-22; the handheld drift was removed 2026-11-23) — gated:
   // cast / stage motion ≥ 31, or opt-in at any motion level via `stage.atmos`.
-  //  1. ATMOSPHERIC DEPTH TINT (`stage.atmos`): softens very far actors & crowd members (screen height < near, 230 px → far, 50 px)
-  //     toward the plate's ambient air colour via 3 shared single-primitive <feColorMatrix> filters (alpha = 1, zero ghosting, zero
+  //  1. ATMOSPHERIC DEPTH TINT (`stage.atmos`): softens far actors & crowd members toward the plate's ambient air colour. How far =
+  //     DEPTH in the plate (2026-11-23): the figure's ground scale ÷ the plate's near foot line (`ground`'s bigger size) — none at
+  //     ≥ 0.7, full at ≤ 0.2 — so a wide shot no longer tints its foreground cast (they are < 230 px on screen there). A stage that
+  //     writes `near` / `far` (px) or a plate with no `ground` keeps the old screen-height rule (230 px → 50 px), via 3 shared single-primitive <feColorMatrix> filters (alpha = 1, zero ghosting, zero
   //     conflict with thermal / silhouette / M29 rim lights). `stage.atmos: false` = off; string = hex colour; `{ color?, strength?,
   //     near?, far? }` = tuned.
   //  2. (REMOVED 2026-11-23, owner: "camera rung và nghiêng trong chiến đấu ... không hợp lý, bỏ") — the organic handheld micro-drift +
@@ -40,6 +42,8 @@
       const str = clamp(typeof raw === "number" ? raw : (o.strength ?? defStr), 0, 0.72);
       if (str < 0.02) return (S._at31 = null);
       const near = o.near ?? 230, far = o.far ?? 50;
+      const pg = ((data().plates || {})[S.plate] || {}).ground;
+      const sRef = o.near == null && o.far == null && Array.isArray(pg) && pg.length >= 2 ? Math.max(...pg.map((q) => +q[1] || 0)) / 100 : 0;
       const D = S.sinkDefs || (S.sinkDefs = el("defs", {}, S.svg));
       const uid = String((S.root && S.root.id) || S.shot.id || "s").replace(/[^a-zA-Z0-9_-]/g, "");
       const ids = [""];
@@ -56,7 +60,7 @@
         el("feColorMatrix", { type: "matrix", values: m }, f);
         ids.push(`url(#${id})`);
       }
-      return (S._at31 = { ids, near, far });
+      return (S._at31 = { ids, near, far, sRef });
     }
     function atmos31(S, z) {
       const A = atmosCfg(S);
@@ -65,8 +69,8 @@
         if (!F || !F.g || !F._xy || F.g.getAttribute("opacity") === "0") return;
         const cur = F.g.getAttribute("filter") || "";
         if (cur && !/^url\(#at31_/.test(cur)) return;
-        const h = 100 * F._xy[3] * z;
-        const u = clamp((A.near - h) / Math.max(1, A.near - A.far), 0, 1);
+        const u = A.sRef > 0 ? clamp((0.7 - F._xy[3] / A.sRef) / 0.5, 0, 1) // depth in the plate (zoom-free)
+          : clamp((A.near - 100 * F._xy[3] * z) / Math.max(1, A.near - A.far), 0, 1); // screen height (px)
         const b = u < 0.2 ? 0 : u < 0.5 ? 1 : u < 0.8 ? 2 : 3;
         const want = A.ids[b];
         if (want === cur) return;

@@ -22,8 +22,9 @@ The bar: `pipeline/h2/guide/action-detail.md` (owner 2026-11-19: "mass kills and
    (same ids + `_1/_2`, as the cut step does) and say so in the report.
 3. **Fight**: open WIDE/full so the space and every attacker read; the dead come at a RUN; first blow ≤ 0.8 s after the threat
    shows; beats at the level's density; every kill's contact on screen; nobody idle > 0.8 s; cut in only for a key blow, a rescue, a prop.
-   Every ARMED ally who stays in the scene fights in every shot it is in (blows / aimed rounds / reload / shove) unless it flees
-   (owner 2026-11-21; gate code ARMED; `nofight: "<reason>"` only for a real reason).
+   - **Real-time pacing & STILL camera**: trim verbose local fight narration (`% CUT` in local `source/script_final.md`, Drive read-only) rather than stretching action into slow-motion; keep routine fight shots real-time (`0` `slowmo` outside the part's 1–2 peak moments), `run >= 220 px/s`, `walk >= 120 px/s`, `0` cut diffs, STILL camera (no `handheld`, no blow shake — owner 2026-11-23).
+   - **Strict `Armed allies fight` (`nofight` discipline, owner 2026-11-21)**: every armed ally who stays in the scene fights in every shot it is in (blows / aimed rounds / reload / shove) unless it flees (gate code `ARMED`); NEVER use `nofight` to bypass `ARMED` unless literally unable to fight (wounded, driving/piloting, carrying someone, unarmed, explicit stealth hold-fire) — never "surprised" or "watching".
+   - **Melee mix & friendly fire (owner 2026-11-20/22)**: mix free hand/feet (shoves, kicks, elbows, knees) with weapons, and CQB / fire-on-the-move with guns; when allies fire near the hero, the hero visibly ducks/dives out of the line of fire; unarmed protected allies actively evade, never freeze.
 4. Write ONLY `h2/parts/_fight_<ID>.json` = `{ "part": N, "shots": [ …every shot id of your range… ] }` (+ a generator
    `h2/fights/<ID>_gen.mjs` — edit it and re-run, never the JSON by hand afterwards; + `h2/fights/<shot>.fight.json` for fight-gen;
    + `h2/inserts.d/<ID>.json`; + `diagram_art` for a RULE card in the range). Stages at the episode's motion level.

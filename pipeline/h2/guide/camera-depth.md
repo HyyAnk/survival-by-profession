@@ -111,8 +111,10 @@ the shot time where the mounted clock reaches it (and skips what comes after the
 
 Gated by `cast.motion >= 31` or `stage.motion >= 31`; `stage.atmos` also works opt-in at any motion level.
 
-- **Atmospheric depth tint (`stage.atmos`):** very far actors and crowd members (screen height below `near`, 230 px → `far`, 50 px)
-  soften progressively toward the plate's ambient air colour through 3 shared `<feColorMatrix>` filters (alpha stays 1 — zero
+- **Atmospheric depth tint (`stage.atmos`):** far actors and crowd members — how far = DEPTH in the plate (2026-11-23): the figure's ground
+  scale ÷ the plate's near foot line (`ground`'s bigger size), none at ≥ 0.7, full at ≤ 0.2 — so a wide shot keeps its foreground cast crisp
+  (by screen height every figure of a wide shot is small and was tinted, even the near ones; a stage that writes `near` / `far` px or a plate
+  with no `ground` keeps the old screen-height rule, 230 px → 50 px) — soften progressively toward the plate's ambient air colour through 3 shared `<feColorMatrix>` filters (alpha stays 1 — zero
   ghosting, never overwrites `thermal` or M29 `rf29_*` rim lights; near figures stay crisp black). Air colour is picked from any
   `fog_bank`, `stage.tint`, fire/smoke, or plate light (cool mist by day, muted violet at dusk, deep slate at night).
   Overrides: `stage.atmos: false` (off), `"#hex"` (colour), number (max strength 0–0.72), or `{ color?, strength?, near?, far? }`.

@@ -2076,9 +2076,12 @@
       const limbs = "M22,-7.4 C21.6,-11 19.4,-14.2 17.2,-16 C16.6,-16.6 17.4,-17.4 18.2,-16.8 M22,-0.4 C21.6,3.2 19.4,6.4 17.2,8.2 C16.6,8.8 17.4,9.6 18.2,9";
       el("path", { d: limbs, fill: "none", stroke: INK, "stroke-width": 2.6, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
       el("path", { d: limbs, fill: "none", stroke: "#3a3e42", "stroke-width": 1.2, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
-      // the string: drawn back to the latch (loaded) or straight between the tips (shot)
-      el("path", { d: empty ? "M17.6,-16.4 L17.6,8.6" : "M17.6,-16.4 L5.6,-4.2 L17.6,8.6", fill: "none", stroke: "#d9d4c4", "stroke-width": 0.55, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
-      if (!empty) { // the bolt on the rail: black shaft, white vanes at the back, steel point past the riser
+      // the string: drawn back to the latch (loaded) or straight between the tips (shot); archery pass 2026-11-23: `span: 0..1` = being
+      // cranked back (no bolt), `latched: true` = back on the latch with no bolt yet
+      const span38 = o && o.span != null ? Math.max(0, Math.min(1, +o.span)) : o && o.latched ? 1 : null;
+      const sx38 = span38 == null ? null : (17.6 + (5.6 - 17.6) * span38).toFixed(2), sy38 = span38 == null ? null : (-3.9 + (-4.2 + 3.9) * span38).toFixed(2);
+      if (!(o && o.nostring)) el("path", { d: span38 != null ? `M17.6,-16.4 L${sx38},${sy38} L17.6,8.6` : empty ? "M17.6,-16.4 L17.6,8.6" : "M17.6,-16.4 L5.6,-4.2 L17.6,8.6", fill: "none", stroke: "#d9d4c4", "stroke-width": 0.55, "stroke-linecap": "round", "stroke-linejoin": "round" }, g); // nostring: the stage draws it (spanned by hand)
+      if (!empty && span38 == null) { // the bolt on the rail: black shaft, white vanes at the back, steel point past the riser
         el("path", { d: "M5.6,-6 L25.4,-6", stroke: "#2b2b2b", "stroke-width": 0.9, "stroke-linecap": "round" }, g);
         gp(g, "M5.6,-6 L8.6,-6 L7.4,-7.8 L5.4,-7.6 Z", "#f2f2ee", 0.4);
         gp(g, "M25,-6.6 L27.4,-6 L25,-5.4 Z", "#c9ccd1", 0.4);

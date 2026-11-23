@@ -86,6 +86,8 @@ blows the same as the one before, with ≥ 5 blows), `TOP` (one blow > 45 %, wit
 `FALLS` (> 35 % of the kills falling like the one before). `--motion 7` vs `8` shows what motion 8 changed. Run it with
 `fight-tempo.mjs` on every fight part; reach-check now measures the engine's own steps (varied blows, set-ups), so a blow motion 8
 moved shows there too — fix it with `vary: false` / `finisher: false` on that strike.
+A shot whose only blows are motion-26 steps (`fend` / `pin` / `trip` / `takedown` / `clinch`) or a `muzzle_shove` is a fight shot too
+(2026-11-23, H2-E018 v13): the engine's strikes from them count, e.g. a pin's head kill by the bearer or the ally named in `kill`.
 
 ## Measured (E026–E029 at motion 8, the same reach-check result as at motion 7)
 
@@ -225,6 +227,15 @@ ignored, validate / the engine warn). Code: rig.js + stage.js blocks "motion 26 
   there), and a blow always turns him to its target first. A `go` written between blows is ABSOLUTE — he walks to that point from
   wherever the step-ins left him — so write it to where he should end up (after a floor finish: the head end of the body), or leave
   it out and let the next blow step in.
+
+- **Pin hold + fork fend fix (H2-E018 v13, 2026-11-23; cast / shot motion ≥ 36 or the shot's `stage.fix18: true` — older episodes draw as
+  rendered; `channel/h2/src/stage/99i_e018_fightfix.js`):** the bearer of a
+  `pin` now follows the pinned body from where the LANDED thrust left him (the step-in / step back of the blow, the keepRange step) and
+  holds the landed blow's own pose (fitted `~u6` / the pitchfork's auto pick) — before, he walked on from his pre-blow spot in the
+  family's `staff_thrust`, the shaft / tines up to 30 units through the body (E018 sh_s7_026, E038 `m26_pin`). The tines-first
+  **pitchfork**: a `fend` lands the drawn tine tips ON the chest line (≈ 1 unit short, a shove — not the placed blows' 9 units in), and a
+  fork fend / pin thrust at a dead one closer than the fork can reach with the capped step back (24 units) takes a quick step back
+  first (as `keepRange` does for staff / pole / sword). Demo `v13f_pin_fork`, `v13f_fend_fork` in `episodes/H2-E018_teacher_zombie/h2/_demo/v13f_fight.json`.
 
 Demo: `episodes/H2-E038_farmer_zombie/h2/_demo/m26_melee_gen.mjs` (the same crowbar fight at motion 25 / 26, a knife takedown of a dead
 one that first faces him + clinch, the same with the LEFT-hand knife beside a pistol, a staff pin to the barrier with the ally's kill + a

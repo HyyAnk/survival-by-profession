@@ -146,6 +146,8 @@ function staticPlan(st, dur) {
       if (d.throw_over || d.struggle || d.haul || d.pole_hold || d.drag) beats.push({ t, who: k, k: "grab" });
       // 2026-11-22: motion 26 steps (fend / pin / trip / takedown / clinch) are blows; a motion-35 slam is a grab + the kill of a dead one
       if (d.fend || d.pin || d.trip || d.takedown || d.clinch) beats.push({ t, who: k, k: "strike" });
+      // 2026-11-23 (H2-E018 v13, V04 back stair): a motion-22 `muzzle_shove` is a blow too (the engine turns it into an m22_shove strike) — ARMED / IDLE / DENSITY
+      if (d.muzzle_shove) beats.push({ t, who: k, k: "strike" });
       if (d.slam && d.slam.target) { beats.push({ t: t - 0.4, who: k, k: "grab" }, { t, who: k, k: "strike" }); const T0 = A.find((x) => keyOf(x) === d.slam.target); if (d.slam.kill ?? (T0 && isZombie(T0.who))) kill(d.slam.target, t, k, "slam"); }
       // the one a blow is aimed at answers it (motion 35 `defend`): his move
       if (d.strike && d.strike.defend && d.strike.defend !== "hit" && d.strike.target) beats.push({ t: t - 0.1, who: d.strike.target, k: "move" });
@@ -240,7 +242,7 @@ function sampleShot(s) {
     const t = i * DT, ts = toShotT(t);
     try { E.render(S, ts, (start || 0) + ts); } catch (e) { if (!frames.length) throw e; break; }
     const cam = camRect(S), figs = {};
-    for (const A of S.list) { if (A.cur && A.cur.hidden) continue; const f = figOf(A.F); if (f) { f.z = A.cur && A.cur.z != null ? A.cur.z : f.y; figs["a:" + A.key] = f; } }
+    for (const A of S.list) { if (A.cur && A.cur.hidden) continue; const f = figOf(A.F); if (f) { f.z = A.cur && A.cur.z != null ? A.cur.z : f.y; if (A.spec && A.spec.kind === "animal" && A.headPx) f.pts = [[f.x, f.y], A.headPx.slice()]; figs["a:" + A.key] = f; } } // animals pass 1 (2026-11-23): an animal's head moves (it has no rig joints)
     S.crowds.forEach((c, ci) => { if (c.C.kind === "animal") return; c.m.forEach((m, mi) => { const f = figOf(m.F); if (f) { f.z = c.C.z ?? m.cy ?? f.y; figs[`c${ci}:${mi}`] = f; } }); });
     frames.push({ t, cam, figs, veils: veilsOf(S), herd: animalsOf(S), beh: S.crowds.map((c) => behaviorAt(c.C, t)) });
   }

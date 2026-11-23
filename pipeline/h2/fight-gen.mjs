@@ -43,6 +43,7 @@ const FG = readJson(fightPath);
 const shotId = FG.shot || path.basename(fightPath).replace(/\.fight\.json$/, "");
 const errors = [], warns = [];
 const ERR = (m) => errors.push(m), WARN = (m) => warns.push(m);
+const NOTES = []; // changes fight-gen made to a written beat (printed, not warnings)
 
 // ---------------- the shot, its part file, its plate
 const plan = readJson(path.join(dir, "shots.json"), { shots: [] });
@@ -74,7 +75,7 @@ const STR0 = { light: { wind: 0.22, swing: 0.07, hold: 0.067, catch: 0.13 }, hea
 // in at a run and lunge straight into the blow. "tempo": "cinematic" in the fight file = the old held wind-up + long hit-stop.
 const TEMPO = FG.tempo || "fierce", FIERCE = TEMPO === "fierce";
 const STR = FIERCE ? Object.fromEntries(Object.entries(STR0).map(([k, w]) => [k, { wind: w.wind * 0.4, swing: w.swing, hold: Math.min(w.hold, 0.067), catch: w.catch * 0.4 }])) : STR0;
-const specOf = (who) => { try { return H.resolve(cast, who, world, 0); } catch (e) { ERR(`unknown character "${who}"`); return { height: 1, body: [] }; } };
+const specOf = (who) => { if (/^animal:/.test(who || "")) return { kind: "animal", species: String(who).slice(7).split("@")[0], height: 1 }; try { return H.resolve(cast, who, world, 0); } catch (e) { ERR(`unknown character "${who}"`); return { height: 1, body: [] }; } };
 
 // ---------------- ground lines (plates_meta ground / grounds in the engine's array form or the measure brief's { name: { ground, line } })
 const gList = Array.isArray(meta.grounds) ? meta.grounds.map((g) => ({ ...g, name: g.id })) : Object.entries(meta.grounds || {}).map(([name, g]) => ({ ...g, name }));
@@ -110,7 +111,7 @@ const KNIFE = { type: "combat_knife", color: sheath.color || "#17181b", ...(shea
 const PISTOL = { type: "pistol", halo: true };
 const handsOf = (h) => h === "twin" ? { 0: KNIFE, 1: KNIFE } : h === "knife_pistol" ? { 0: KNIFE, 1: PISTOL } : h === "pistol" ? { 1: PISTOL } : h === "knife" ? { 0: KNIFE } : h && typeof h === "object" ? h : {};
 const hero = mkActor({ who: "you", ...HERO }, "hero");
-{ const hd = handsOf(HERO.hands ?? "twin"); hero.prop = hd[1] ?? null; hero.prop2 = hd[0] ?? null; hero.pose ||= hero.prop && (hero.prop.type === "combat_knife" || hero.prop.type === "kunai") ? "twin_guard" : "stand"; }
+{ const hd = handsOf(HERO.hands ?? "twin"); hero.prop = hd[1] ?? null; hero.prop2 = hd[0] ?? null; hero.pose ||= hero.prop && (hero.prop.type === "combat_knife" || hero.prop.type === "kunai") ? "twin_guard" : hero.prop && /bow$/.test(hero.prop.type) ? "bow_ready" : hero.prop && hero.prop.type === "crossbow" ? "ready" : "stand"; } // archery 2026-11-23: a bow / crossbow at the ready
 for (const t of FG.team || []) { const a = mkActor(t, "team"); a.pose ||= "stand"; if (t.hands) { const hd = handsOf(t.hands); a.prop = hd[1] ?? null; a.prop2 = hd[0] ?? null; } }
 // motion 34 (2026-11-22, guide/gunmen.md): LIVING GUNMEN — guards / raiders who shoot back. `gunmen: [{ id, who, at, face?, gun?:
 // "pistol" | "carbine" | "shotgun" | … | prop, cover?: spot | [x, y] (he starts crouched there), pose?, expr? }]`; their beats:
@@ -164,6 +165,14 @@ for (const b of beats) if (b.kind === "shoot_down") { b.kind = b.by === hero.key
 KIND.pain = "pain"; // H2-E034 B1: the back-pain beat (handled before the blows)
 Object.assign(KIND, { enemy_fire: "efire", take_cover: "cover", fire_at: "fireat", surrender: "surr", reload: "reload" }); // motion 34: living gunmen
 Object.assign(KIND, { attack: "attack", slam: "slam" }); // motion 35: hand to hand
+// archery pass 2026-11-23 (guide/archery.md "Fight-gen archery beats"): `arrow` / `bolt` (a shoot at the dead one: bow / crossbow in hand —
+// quick?, fire?, pt?, kill?, move?), `span` (the crossbow spanned again: dur?, rate?), `pull_arrow` (the last dead one shot: its arrow
+// pulled out; target?)
+Object.assign(KIND, { arrow: "gun", bolt: "gun", span: "span", pull_arrow: "pull" });
+// animals pass 1 (2026-11-23, guide/animals-farm-site.md "Animals pass 1"): a DOG teammate (team `who: "dog"` cast entry or "animal:labrador")
+// — `dog_bite { t, by: <dog key>, target, part?: "leg" | "arm", hold? (1.2), topple?: true }` (it lunges in and holds the dead one: a hold,
+// never a kill — the hero finishes it), `dog_bark { t, by, target?, dur? (1.6) }`
+Object.assign(KIND, { dog_bite: "dogbite", dog_bark: "dogbark" });
 KIND.cleave = "cleave"; // H2-SP01 engine pass C: one level blade stroke through two or three dead (SPECIAL)
 KIND.miss_ring = "auto"; KIND.second_blow = "auto"; KIND.drag_free = "dragfree"; // H2-E016 A
 for (const b of beats) if (b.kind === "miss_ring") { b.kill = false; b._miss = b.ring === false ? true : "ring"; b.finisher = false; } else if (b.kind === "second_blow") { if (b.kill === undefined) b.kill = true; b.finisher = false; }
@@ -171,7 +180,7 @@ for (const b of beats) if (!KIND[b.kind]) ERR(`beat ${b.i}: unknown kind "${b.ki
 // the end of each beat (its blow + the fall / the drag) decides whether the fight fits
 const burnN = (b) => (b.kind === "burn" ? 1 : b.kind === "burn_pair" ? 2 : Array.isArray(b.targets) ? b.targets.length : clamp(b.n ?? 3, 2, 4));
 const burstOf = (b) => +(b.burst ?? 0.5 + 0.25 * (burnN(b) - 1));
-const endOf = (b) => KIND[b.kind] === "efire" || KIND[b.kind] === "fireat" ? b.t + (b.rounds ?? 2) * (b.gap ?? 0.2) + 0.6 : KIND[b.kind] === "reload" ? b.t + (b.dur ?? 1.4) : KIND[b.kind] === "burn" ? b.t + burstOf(b) + 0.5 : b.t + (KIND[b.kind] === "drag" || KIND[b.kind] === "dragfree" ? (b.dur ?? 2) + 0.5 : KIND[b.kind] === "throw" ? 1.6 : b.after === "tumble" ? 1.2 : 0.9);
+const endOf = (b) => KIND[b.kind] === "span" ? b.t + Math.max(1.4, b.dur ?? 2.4) : KIND[b.kind] === "pull" ? b.t + 1.2 : KIND[b.kind] === "efire" || KIND[b.kind] === "fireat" ? b.t + (b.rounds ?? 2) * (b.gap ?? 0.2) + 0.6 : KIND[b.kind] === "reload" ? b.t + (b.dur ?? 1.4) : KIND[b.kind] === "burn" ? b.t + burstOf(b) + 0.5 : b.t + (KIND[b.kind] === "drag" || KIND[b.kind] === "dragfree" ? (b.dur ?? 2) + 0.5 : KIND[b.kind] === "throw" ? 1.6 : b.after === "tumble" ? 1.2 : 0.9);
 {
   const span = Math.max(0, ...beats.map(endOf), ...(FG.grabs || []).map((g) => tOf(g.t) + 0.5));
   if (span > DUR) {
@@ -312,7 +321,7 @@ const sfx = [];
 // gunshots at their exact frame — the generic cues are not written (a body drop at T + 0.55 doubled the real fall); the special
 // ones stay (whiz, ricochet, graze, a gun shot apart, a head slammed into a wall, knife draws, pumps, drags …)
 const FOLEY_ON = cast.foley === 1 || cast.foley === true;
-const GENERIC_SFX = /^(pistol-shot-(indoor|outdoor)|rifle-shot|shotgun-blast(-indoor)?|body-drop-(carpet|concrete)|punch-body-thud|kick-body|punch-whoosh-miss|punch-block-forearm|knife-swish|knife-thrust|gun-club-thud|extinguisher-head-clang)$/;
+const GENERIC_SFX = /^(bow-release|crossbow-shot|arrow-hit|pistol-shot-(indoor|outdoor)|rifle-shot|shotgun-blast(-indoor)?|body-drop-(carpet|concrete)|punch-body-thud|kick-body|punch-whoosh-miss|punch-block-forearm|knife-swish|knife-thrust|gun-club-thud|extinguisher-head-clang)$/;
 const SFX = (name, at, desc, vol) => { if (FOLEY_ON && GENERIC_SFX.test(name)) return; sfx.push({ name, at: r3(Math.max(0, at)), desc, ...(vol ? { vol } : {}), gen: "fight" }); };
 const IN = FG.indoor !== false, FLOOR = FG.floor || (IN ? "carpet" : "concrete");
 const dropSfx = (t) => SFX(FLOOR === "water" ? "body-splash-water" : FLOOR === "concrete" ? "body-drop-concrete" : "body-drop-carpet", t, FLOOR === "carpet" ? "a heavy body dropping flat onto a carpeted floor, one dull muffled thud" : undefined);
@@ -344,6 +353,15 @@ for (const b of beats) {
     A.do.push({ t: r3(T), pose: pp, blend: 0.3, expr: b.expr || "worried" }, { t: r3(T + dur), pose: b.recover || A.pose || "stand", blend: 0.45, expr: A.expr || null });
     continue;
   }
+  if (kind === "dogbark") { A.do.push({ t: r3(T), bark_at: { ...(b.target && dead[b.target] ? { target: b.target } : {}), ...(b.dur != null ? { dur: b.dur } : {}) }, gen: 1 }); continue; } // animals pass 1
+  if (kind === "dogbite") { // animals pass 1: the dog's bite (the dead one keeps coming in like a shot one: it is met on its way)
+    if (!A.spec || A.spec.kind !== "animal") { ERR(`beat ${b.i} (dog_bite): by "${b.by}" is not an animal teammate`); continue; }
+    const z = pickZ(b, b.lane || "R"); if (!z) continue; z.taken = true; zSpec(z);
+    A.do.push({ t: r3(T), bite: { target: z.id, ...(b.part ? { part: b.part } : {}), ...(b.hold != null ? { hold: b.hold } : {}), ...(b.topple ? { topple: true } : {}), ...(b.pull != null ? { pull: b.pull } : {}) }, gen: 1 });
+    z.beats.push({ T, kind: "shot", by: A.key }); continue;
+  }
+  if (kind === "span") { A.do.push({ t: r3(T), span: b.dur != null || b.rate != null || b.by ? { ...(b.dur != null ? { dur: b.dur } : {}), ...(b.rate != null ? { rate: b.rate } : {}), ...(b.by ? { by: b.by } : {}) } : true, gen: 1 }); continue; } // archery 2026-11-23 (by: "hand" = spanned by hand)
+  if (kind === "pull") { const tg = b.target && b.target !== "auto" ? b.target : lastZ16[A.key]; if (!tg) { ERR(`beat ${b.i} (pull_arrow): no target and no dead one shot before it`); continue; } A.do.push({ t: r3(T), pull_arrow: { target: tg }, gen: 1 }); continue; }
   if (kind === "step") {
     const m = { pump: { pump: true }, dry: { dry_fire: b.hand != null ? { hand: b.hand } : true }, draw_knives: { draw_knives: b.hand != null ? { hand: b.hand, to: b.to } : b.to ? { to: b.to } : true }, draw_pistol: { draw_pistol: { hand: b.hand ?? 1, to: b.to || "pistol_low", ...(b.aim != null ? { aim: b.aim } : {}) } }, holster: { holster_pistol: b.hand != null ? { hand: b.hand } : true }, sheathe: { sheathe_knives: true } }[b.kind];
     A.do.push({ t: r3(T), ...m });
@@ -540,6 +558,27 @@ for (const b of beats) {
     continue;
   }
   if (kind === "gun") { // a round at a zombie: turn:false for the hero's one-hand gun (the arm aims), a teammate turns as usual
+    { // archery 2026-11-23: an `arrow` / `bolt` beat, or any shot with a bow / crossbow in hand = a `shoot` step (the engine nocks, draws,
+      // releases; a crossbow aims like a long gun); the arrow / bolt hits after its flight
+      const held = [heldBy(A, 1, T), heldBy(A, 0, T)].map(typeOf).find((ty) => /bow$|^longbow$|crossbow/.test(ty || ""));
+      if (b.kind === "arrow" || b.kind === "bolt" || held) {
+        if (!held) WARN(`beat ${b.i}: ${b.kind} with no bow / crossbow in hand`);
+        const xb = /crossbow/.test(held || "") || b.kind === "bolt";
+        const last = A._shoot38;
+        if (!xb && last != null && T - last < (b.quick ? 0.9 : 1.4) && b.nock !== false) WARN(`beat ${b.i}: a bow shot ${(T - last).toFixed(2)} s after the last — the nock needs ≥ ${b.quick ? 0.9 : 1.4} s (quick: true, or space it)`);
+        A._shoot38 = T;
+        A.do.push({ t: r3(T), shoot: { to: { actor: z.id, pt: b.pt || "head" }, ...(b.quick ? { quick: true } : {}), ...(b.fire ? { fire: true } : {}), ...(b.kill === false ? { kill: false } : {}), ...(b.move ? { move: true } : {}), ...(b.nock === false ? { nock: false } : {}), ...(b.recover === false ? { recover: false } : {}) }, gen: 1 });
+        SFX(xb ? "crossbow-shot" : "bow-release", T);
+        const fl = xb ? 0.12 : 0.3;
+        SFX("arrow-hit", T + fl);
+        z.beats.push({ T, kind: "shot", by: A.key, tier: "pistol" });
+        lastZ16[A.key] = z.id;
+        const head = ["head", "face", "neck"].includes(b.pt || "head");
+        killT[z.id] = b.kill === false || (!head && b.kill !== true) ? null : T + fl + 0.05;
+        if (killT[z.id] != null) dropSfx(T + fl + 0.7);
+        continue;
+      }
+    }
     const hd = b.hand ?? (heldBy(A, 1, T) && H.isGun(heldBy(A, 1, T).type) ? 1 : heldBy(A, 0, T) && H.isGun(heldBy(A, 0, T).type) ? 0 : 1);
     const gun = heldBy(A, hd, T), oneHand = gun && gun.type === "pistol";
     const turn = b.kind === "fire" ? b.turn ?? !oneHand : false;
@@ -553,6 +592,16 @@ for (const b of beats) {
     killT[z.id] = b.kill === false ? null : T + 0.05;
     if (b.kill !== false) dropSfx(T + 0.8);
     continue;
+  }
+  // 2026-11-23 (backlog H2-E029 sloped queue): a NAMED standing blow (thrust / slash / club …) at a dead one standing clearly higher or
+  // lower on a sloped lane (a stair flight) cannot reach its head — it becomes `hit` (the fight matrix picks the blow for that head height,
+  // the engine places it by the head). `exact: true` on the beat keeps the written blow.
+  if ((kind === "blade" || kind === "melee") && !b.exact && z && !z.state && L.ground) {
+    const g = gByName(L.ground);
+    if (g && g.line) {
+      const sxE = ax + side * 60 * A.h, dy = yOnGround(sxE, ay, L.ground) - ay;
+      if (Math.abs(dy) > 0.12 * A.h * 100) { NOTES.push(`beat ${b.i}: ${b.kind} → hit (${z.id} stands ${Math.round(dy)} px ${dy > 0 ? "lower" : "higher"} on ${L.ground}; exact: true keeps it)`); kind = "auto"; }
+    }
   }
   // blows: the pose, its reach, the target's spot on the attacker's ground line
   const turnNeeded = (facing[A.key] ?? A.face) !== side;
@@ -777,7 +826,8 @@ for (const L of Object.values(LANES)) {
   const order = [...L.list].sort((a, b) => (a.beats[0] ? a.beats[0].T : 1e9) - (b.beats[0] ? b.beats[0].T : 1e9));
   const front = order.find((z) => z.spot) || null, fx = front ? front.spot[0] : hero.x + L.side * 300, fy = front ? front.spot[1] : hero.y;
   const gapPx = (z) => L.gap * 100 * scaleAt(fx, fy, L.ground) * (z.spec ? z.spec.height || 1 : 1);
-  const from = L.from != null ? spotOf(L.from, fy) : [fx + L.side * 900, fy];
+  const onLane = (q) => [q[0], L.ground ? yOnGround(q[0], q[1], L.ground) : q[1]]; // 2026-11-23: an off-frame / default start stands on the lane's ground line (a stair queue)
+  const from = L.from != null ? (Array.isArray(L.from) ? L.from : onLane(spotOf(L.from, fy))) : onLane([fx + L.side * 900, fy]);
   order.forEach((z, i) => {
     zSpec(z);
     const hz = scaleAt(fx, fy, L.ground) * (z.spec.height || 1), A = { key: z.id, who: z.who, face: -L.side, pose: z.src.pose || "z_stand", expr: "zombie", do: [], gen: "fight" };
@@ -854,7 +904,7 @@ for (const L of Object.values(LANES)) {
       const s0 = i === 0 && z.spot ? z.spot : slot(i);
       if (L.from != null && !at) {
         // the queue walks in at the lane's gait, starting just far enough out to put its head on its spot by the first beat
-        const f0 = spotOf(L.from, fy), lead0 = order[0], sp0 = lead0.spot ? lead0.spot[0] : fx, a0 = lead0.beats[0] ? lead0.beats[0].arrive : 1;
+        const f0 = Array.isArray(L.from) ? L.from : onLane(spotOf(L.from, fy)), lead0 = order[0], sp0 = lead0.spot ? lead0.spot[0] : fx, a0 = lead0.beats[0] ? lead0.beats[0].arrive : 1;
         const d0 = Math.min(Math.abs(f0[0] - sp0), speed * Math.max(0.3, a0 - 0.05)), x0 = sp0 + L.side * d0;
         cur = [rx(x0 + L.side * i * gapPx(z)), rx(L.ground ? yOnGround(x0, f0[1], L.ground) : f0[1])];
         A.x = cur[0]; A.y = cur[1];
@@ -870,7 +920,7 @@ for (const L of Object.values(LANES)) {
       // open floor: straight in from `from`, starting just far enough out to arrive on time (in frame and moving from the start)
       const f0 = at || from, d0 = z.spot ? Math.abs(f0[0] - z.spot[0]) : 0, aT = beat && z.spot ? beat.arrive : null;
       const reach = aT != null ? Math.min(d0 + i * 0.08 * gapPx(z), speed * Math.max(0.3, aT - 0.05)) : d0; // later ones a touch further out, if there is time
-      cur = z.spot ? [rx(z.spot[0] + L.side * reach), z.spot[1]] : f0.slice();
+      cur = z.spot ? [rx(z.spot[0] + L.side * reach), rx(L.ground ? yOnGround(z.spot[0] + L.side * reach, z.spot[1], L.ground) : z.spot[1])] : f0.slice(); // 2026-11-23: on a stair lane it starts on the flight, not level with its spot
       if (at) cur = at.slice();
       A.x = cur[0]; A.y = cur[1];
     }
@@ -911,6 +961,9 @@ for (const L of Object.values(LANES)) {
           zActors.push(A); return;
         }
       }
+      // 2026-11-23 (archery pass): a queue slot behind where it stands (slot 1 for the front one, a narrow walk area) made the shot dead
+      // walk AWAY from the shooter — it comes on a few steps toward the hero instead
+      if ((to[0] - cur[0]) * L.side > 2) to = [rx(cur[0] - L.side * 40 * hz), cur[1]];
       goTo(t0, to, Math.max(0.6, (T - t0) / 0.8));
     } else if (!beat) {
       // the living queue: a slow shuffle and a sway, never frozen
@@ -976,8 +1029,24 @@ if (FG.cam !== "keep") {
   }
 }
 
+// ---------------- offWalk (2026-11-23, backlog H2-E029): a fighter on a named ground with a line (stair flight, wall top, roof) or whose
+// places in frame are mostly outside the plate's walk area gets `offWalk` (validate's "feet leave the walk area" — agents added it by hand)
+const offWalkN = [];
+{
+  const W = Array.isArray(meta.walk) && meta.walk[2] > meta.walk[0] ? meta.walk : null;
+  const out = (p) => W && (p[0] < W[0] - 60 || p[0] > W[2] + 60 || p[1] < W[1] - 25 || p[1] > W[3] + 25);
+  const mark = (A, src) => {
+    if (A.offWalk || (src && src.offWalk != null)) return;
+    const g = A.ground ? gByName(A.ground) : null;
+    const pts = [[A.x, A.y], ...(A.do || []).filter((q) => q.go && Array.isArray(q.go.to)).map((q) => q.go.to)].filter((p) => p[0] > -40 && p[0] < 1960);
+    if ((g && g.line) || (pts.length && pts.filter(out).length > pts.length / 2)) { A.offWalk = true; offWalkN.push(A.key); }
+  };
+  for (const a of Object.values(actors)) mark(a, a.src);
+  for (const A of zActors) mark(A, dead[A.key] && dead[A.key].src);
+}
+
 // ---------------- write the shot
-const actorOut = (a) => { const o = { who: a.who, key: a.key, x: rx(a.x), y: rx(a.y), face: a.face, pose: a.pose, gen: "fight" }; if (a.s && a.src.s) o.s = a.s; if (a.ground) o.ground = a.ground; if (a.prop) o.prop = a.prop; if (a.prop2) o.prop2 = a.prop2; if (a.src.expr || a.kind === "hero") o.expr = a.src.expr || "determined"; const d = a.do.map(({ gen, ...s }) => s).sort((p, q) => p.t - q.t); if (d.length) o.do = d; return o; };
+const actorOut = (a) => { const o = { who: a.who, key: a.key, x: rx(a.x), y: rx(a.y), face: a.face, pose: a.pose, gen: "fight" }; if (a.s && a.src.s) o.s = a.s; if (a.ground) o.ground = a.ground; if (a.prop) o.prop = a.prop; if (a.prop2) o.prop2 = a.prop2; if (a.offWalk || a.src.offWalk) o.offWalk = true; if (a.src.expr || a.kind === "hero") o.expr = a.src.expr || "determined"; const d = a.do.map(({ gen, ...s }) => s).sort((p, q) => p.t - q.t); if (d.length) o.do = d; return o; };
 const keep = (list) => (list || []).filter((x) => x.gen !== "fight");
 stage.actors = [...keep(stage.actors), ...Object.values(actors).map(actorOut), ...zActors.map((A) => ({ ...A, do: A.do.sort((p, q) => p.t - q.t) }))];
 stage.objects = [...keep(stage.objects), ...objects];
@@ -995,6 +1064,8 @@ if (args.dry || args.verbose) {
   for (const b of beats) { const z = Object.values(dead).find((q) => q.beats.some((x) => x.T === b.t && x.by === b.by)); line(`  ${b.t.toFixed(2).padStart(5)} s  ${String(b.by).padEnd(9)} ${String(b.kind).padEnd(10)}${b.hand != null ? ` h${b.hand}` : "   "}  → ${z ? `${z.id} at (${z.spot ? z.spot.join(", ") : "-"})${z.beats[0] && z.beats[0].arrive != null ? ` arrives ≤ ${z.beats[0].arrive.toFixed(2)} s` : ""}` : "-"}`); }
   for (const A of zActors) line(`  ${A.key.padEnd(5)} ${A.who.padEnd(16)} from (${A.x}, ${A.y}) · ${A.do.filter((s) => s.go).map((s) => `${s.t.toFixed(2)}→(${s.go.to.join(",")})`).join(" ") || "stays"}`);
 }
+for (const n of NOTES) line(`  · ${n}`);
+if (offWalkN.length) line(`  offWalk (stair / wall top / roof, or off the walk area): ${offWalkN.join(", ")}`);
 for (const w of warns) line(`  ! ${w}`);
 for (const e of errors) line(`  ERROR ${e}`);
 if (errors.length) { line(`${errors.length} error(s): nothing written`); process.exit(1); }

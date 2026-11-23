@@ -30,7 +30,10 @@ else if (args.part != null) {
   const f = path.join(dir, "h2", "parts", `p${String(args.part).padStart(2, "0")}.json`);
   shots = fs.existsSync(f) ? readJson(f).shots.map((s) => ({ ...byId[s.id], ...s })) : plan.shots.filter((s) => +s.part === +args.part);
 } else shots = plan.shots;
-shots = shots.filter((s) => s.stage && s.stage.look !== "recap" && (JSON.stringify(s.stage).match(/"(strike|combo)"/) || (s.stage.objects || []).some((o) => o.type === "flame_jet") || (s.stage.objects || []).some((o) => o.type === "gunfire" && (o.target || o.targets)))).sort((a, b) => (a.start || 0) - (b.start || 0));
+// 2026-11-23 (H2-E018 v13, sh_s7_026 Leo's pitchfork pin): a shot whose blows are only motion-26 steps (fend / pin / trip / takedown /
+// clinch, the engine turns them into strikes — a pin's head kill by the bearer or the ally in `kill`) or a motion-22 muzzle_shove is a fight shot
+const STEPBLOW = (s) => (s.stage.actors || []).some((a) => (a.do || []).some((q) => q && (q.fend || q.pin || q.trip || q.takedown || q.clinch || q.muzzle_shove)));
+shots = shots.filter((s) => s.stage && s.stage.look !== "recap" && (JSON.stringify(s.stage).match(/"(strike|combo)"/) || STEPBLOW(s) || (s.stage.objects || []).some((o) => o.type === "flame_jet") || (s.stage.objects || []).some((o) => o.type === "gunfire" && (o.target || o.targets)))).sort((a, b) => (a.start || 0) - (b.start || 0));
 const mmss = (t) => { const r = Math.max(0, t); return `${Math.floor(r / 60)}:${(r % 60).toFixed(1).padStart(4, "0")}`; };
 const base = (p) => (typeof p === "string" ? p.replace(/~[du]\d+/, "").replace(/__short$/, "") : p && typeof p === "object" ? "(pose " + (p.base || "") + [...JSON.stringify(p)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36).slice(0, 4) + ")" : "(pose)"); // a pose written as an object: by its content // a stance restyle (~s1) is a different-looking blow; a knee fit is not
 const seq = {}, kills = [];

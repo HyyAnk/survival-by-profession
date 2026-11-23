@@ -122,7 +122,8 @@ Owner 2026-11-21: "add carrying heavy / big things — and two people carrying o
   that read as a bare figure on a run away from the camera. Other back-view items were already drawn (only small front details —
   necktie, bow_tie, chest_radio, earpiece — are hidden from behind, as before).
 - **Two people — object `pair_carry`** `{ type: "pair_carry", id, a: <front bearer>, b: <back bearer>, load?: "crate" | "chest" | "box" |
-  "log" | "beam" | "plank" | "door" | "ladder" | "stretcher", len?, w?, h?, r?, color?, grip?: "low" | "shoulder", lift?: t, put?: t,
+  "log" | "beam" | "plank" | "door" | "ladder" | "stretcher" | "bench" (H2-E018 v13b: a steel lab bench, worktop + legs — cast-items.md
+  "H2-E018 v13b items"), len?, w?, h?, r?, color?, grip?: "low" | "shoulder", lift?: t, put?: t,
   liftDur? (1.0), spot?: [x, y], follow?: false, skew?: false | -1 | 1, place?: false, headFront?: true }` — the load is drawn in 3-D in the plate's
   perspective between the two pairs of hands every frame (across, toward / away from the camera, diagonal; the near bearer in front of
   it, the far one behind). Defaults: crate 44 units between the grips, chest 50, box 40, log 118 + 18 over each end (on the

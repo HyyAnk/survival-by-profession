@@ -371,3 +371,22 @@ Owner rule "every blow must reach", from the E038 / E018 backlog. h2/cast.json `
   the queue.
 - Demo + regress set: `episodes/H2-E038_farmer_zombie/h2/_demo/m33_gen.mjs [motion]` → `m33_demo_33.json`, set `m33_check`.
 
+
+## Bayonet thrusts (H2-E018 v13, 2026-11-23) — strike `pose: "bayo"`
+
+Any motion level, opt-in by name (no gate number: motion 37 / 38 belong to other passes). Engine: `channel/h2/src/stage/99i_e018_fightfix.js`.
+A carbine / rifle with `bayonet: true` in hand 1 (the shot's `prop`, not `prop2`).
+
+- **`{ t, strike: { target, pose: "bayo", weight, pt? ("head"), step? } }`** — or `pose: "auto"` while that bayonet rifle is in hand 1
+  (`bayonet: false` on the strike keeps the old butt / club auto blows). The thrust is aimed by the struck point like a motion-33 named
+  blow: the rifle is raised to the cheek / held at the chest / dropped to the hip so the thrust runs **level or a little raised** at the
+  head (never the steep `aim_up`: a head across a bench or a cabinet top is met straight on), the blade's point ≈ 9 units INTO the head
+  along the thrust; he steps in (to 18 units from its feet) or back (≤ 24) to that range. `step: false` (a held spot: behind a bench, in
+  a doorway, on a landing) — no step: the arms and the rifle make the reach from where he stands (the hand pulled back / pushed out ± 12).
+- A body on the floor (lying / prone / supine floor poses, `rot` poses): a **downward** thrust along the forearm (`bayo_down~x..y..`,
+  `reachTip` 40.4), placed by the ground-fight step-in on the head.
+- Drawn poses: `bayo_thrust~x<hand x>y<hand y>a<gun angle>` (contact), `bayo_wind~…` (drawn back, same angle), made on first use;
+  `bayo`, `bayo_thrust`, `bayo_wind` exist as level placeholders. The strike keeps `_bayo18: [height, distance, angle]` (attacker units).
+  reach-check measures the blade from its point (the `thrust` in the name). Written `aim` / `aim_up` + `tool` strikes are unchanged.
+- Kill falls: kind `thrust` (back / knees / thrown). Demo: `episodes/H2-E018_teacher_zombie/h2/_demo/v13f_gen.mjs` → `v13f_fight.json`
+  shots `v13f_bayo_open` (placed, `auto` = bayo, a crouched one, one on the floor), `v13f_bayo_bench` (`step: false` across a bench).

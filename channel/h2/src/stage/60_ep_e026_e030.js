@@ -294,6 +294,13 @@
         out.cqb.blade[i] = R.bl; out.cqb.bw[i] = R.bw;
         if (i === 1) out.aim = R.aim; // a one-hand layer has no aim: a gun in hand 1 follows that forearm
       }
+      // archery 2026-11-23 (shooting on the move): a bow pose on the arm layer carries its bow state (draw, the nocked arrow, the aim) —
+      // the nearer layer pose of arm 1 wins (its `from` until it is half blended in)
+      if (out && Ls && Ls[1] && !Ls[1].off && Ls[1].pose) {
+        const X = Ls[1], w = X.blend > 0 ? clamp((t - X.t0) / X.blend, 0, 1) : 1, Y = w >= 0.5 || !X.from || X.from.off ? X : X.from;
+        const JL = Y && Y.pose ? layerJ(Y.pose, Y.aim) : null;
+        if (JL && JL.bow) out.bow = JL.bow;
+      }
       return out || J;
     }
 

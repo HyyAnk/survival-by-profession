@@ -41,6 +41,7 @@ beats are where the medium shots go.
   a reload / dry click, a butt stroke or a shove when empty; the only exception is an ally who FLEES (runs off, leaves the frame).
   Never an armed ally standing guard, watching, or holding an aim with no round. An unarmed ally may hide / carry / open doors.
   Skip it only with `nofight: "<reason>"` on the actor (wounded, driving, carrying a child …) — a real reason, said in the report.
+  A motion-22 `muzzle_shove` step counts as a blow (2026-11-23, H2-E018 v13), like strikes, combos and the motion-26 steps.
 - **Reactions on both sides**: hit reactions vary (fight-variety), the next dead one is already coming, allies flinch and shout.
 - **Fog, smoke, night, dark plates** (FOG): the fighters must read — thin the fog / smoke over them (`smokeClear`, fog density by
   region) or move the fight; never a fight shot where the figures vanish.

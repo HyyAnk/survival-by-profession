@@ -1607,3 +1607,61 @@ _Names of this pass (props / body / poses / cycles):_ `headphones` · `coupling_
   bright green core, soft green halo when lit (no flame). On a floor / thrown: a free prop + a `glow` object for its light. (H2-E018 v11)
 - **`beaker`** `{ liquid? (#9fd3e6; null = empty), flask?: true }` — lab glassware held like `jar`: a clear beaker with a pouring lip
   and ticks (or a conical flask), liquid inside; a flaming beaker = the prop + a `fire` object at its mouth. (H2-E018 v11)
+
+## H2-E018 v13 items (2026-11-23)
+
+Code: `channel/h2/src/rig/96_e018_v13_items.js` (additive, no motion level). Test: `episodes/H2-E018_teacher_zombie/h2/_demo/v13items_demo.json`.
+- **PROP `retort_stand`** `{ color?, base?, carry?: true }` — a lab retort stand: steel rod, a boss-head clamp, a heavy cast-iron base plate
+  across the far end (an L, like the real stand). Swung "iron end up" in two hands: the **stand** family of the fight matrix (len 31, the same
+  frame and poses as the H2-E030 `coat_stand`: `stand_swing` / `stand_swing_hi` / `stand_ram` / `stand_low` / floor `stand_ground`, winds
+  `stand_*_wind`; strike `pose: "auto"` / fight-gen `hit` pick by the head). `carry: true` + actor prop `upright: true` + pose `stand_carry`
+  = carried upright at mid-rod, base low.
+- **BODY `gauntlets`** `{ color? (#1c1e21) }` — black elbow-length chemical gauntlets on both arms (a rubber sleeve from below the elbow,
+  rolled cuff, the fist covered). One solid colour. Story variant item (`body_add` or the `@gauntlets` variant), not part of a base look.
+
+## H2-E018 v13b items (2026-11-23)
+
+Code: rig `channel/h2/src/rig/97b_e018_v13b.js` + stage `channel/h2/src/stage/99h_e018_v13b.js` (mount pre hook / onJoints hook `v13b`).
+Every item is a new field / step / object (no motion level) except the two marked **motion ≥ 36** (cast or `stage.motion`: H2-E018 and later),
+which change what an existing `drop` step / crawl drew. Test: `episodes/H2-E018_teacher_zombie/h2/_demo/v13b_demo.json` + `v13b_close.json`
+(regress set `v13b_check`).
+- **Magazine out — carbine / marksman `mag: false`**: the gun drawn with an EMPTY magazine well (a dark slot). Step **`{ t, mag: false | true }`**
+  = the held gun's prop with `mag` changed (no redraw, any hold / aim); or write the prop step yourself. "Out → handed over → back in":
+  `mag: false` on the gun, the other actor holds `magazine` (prop) and gives it (`reach_forward` → `prop: null`), then `mag: true`. Also body
+  `rifle_slung { mag: false }` and loadout slots `{ slot, item: "carbine", mag: false }`.
+- **Weapon light — carbine / marksman `light: true | { len? (units, 260), spread? (deg, 9), color?, k? }`**: a black torch under the
+  handguard (pale lens) and a soft torch BEAM from the lens that follows the gun every frame (aim, lowered, swung), a hot spot at the lens; the
+  beam's light falls on the figures in it (motion 29 rim light, a light placed along the beam). Dark corridor / night plates; a prop step
+  without `light` turns it off.
+- **Fire axe on the shoulder — `prop: { type: "fire_axe", carry: "shoulder", edge?: "down", hand? }`**: the holding hand takes the haft in front
+  of the chest (the stage IKs that arm), the haft rests on the near shoulder, the head behind the back (blade up; `edge: "down"` = down the back).
+  Works under walk / run / idle / kneel / crouch without any pose workaround (no `carry_shoulder` + `upright` + `rot`). The OTHER arm is free:
+  a one-arm gesture pose (`point`, `point_up`, `raise_hand`, `hand_over_mouth`, `shush`, `salute`, `hold_phone`, `beckon`, `wipe_brow`, `wave`)
+  or prop `free: true` plays that gesture on the free arm. To swing it, a prop step without `carry`. Front / back views: the haft up over
+  the shoulder.
+- **Fire axe dragged in a low crawl (motion ≥ 36)**: gait `low_crawl` with a `fire_axe` in hand draws it lying flat in the leading hand, the
+  head forward, the haft trailing back under the body (it no longer pokes out along the forearm). (A `fire_axe` loadout slot on the back does
+  not exist: the axe is a belt `tool`.)
+- **Free lying axe — `{ type: "prop", prop: "fire_axe", x, y, lying: true, rot? }`**: flat on the floor (the head on its side, foreshortened),
+  `rot` = its HEADING on the floor (0 = haft across the screen, 90 = into the depth), origin = the middle of the haft; never upright any more.
+  Add `ground: true` for hand size.
+- **Step `drop` for any held prop (motion ≥ 36)**: `{ t, drop: true | { hand?, to?: [x, y], ahead? (units, 12), dur? (0.42), rot?, id? } }` —
+  a prop that is not a weapon (extinguisher, bottle, bag, radio …) or a `fire_axe` leaves the hand at t, falls (gravity, a small bounce) and
+  LIES on the floor for the rest of the shot: the extinguisher on its side, the axe flat (as above), other props with their long axis level
+  (`rot` = the lying angle). Weapons (guns, knives, bars …) keep the motion-21 drop. Pick it up again with a `prop` step.
+- **Rolling drum / bottle — object `roll`** (engine-made helpers, never written by a plan: `v13_drop` = a dropped prop, `v13_wlight` = the weapon light beam) `{ type: "roll", kind: "drum" (blue plastic barrel) | "steel_drum" | "cooler_bottle" (19 L water-cooler
+  bottle), by?: "<actor key>", ahead? (units in front of his feet, r + 15), at, until?, ramp? (0.25 s), crouch?, r? / len? (units), color?, cap?,
+  yaw? (deg, 24), dir?: 1 | -1, z? }` — a drum / bottle ON ITS SIDE, its end face toward the camera, turning by the distance it travels (the
+  lid's bung / the bottle's ring and a seam stripe run round; the water in the bottle stays at the bottom). **`by`**: it rolls in front of that
+  actor wherever his own `go` steps take him, and from `at` he bends over it with both hands on its top (hips down, back bent until the hands
+  reach; a bottle: lower) — write a slow walk (`dur`). Without `by`: `from: [x, y], to: [x, y], dur? (2), ease?: false` rolls it on its own
+  (a push and let go, a drum rolling down the yard). It appears at `at`.
+- **Water drum standing — prop `water_drum` `anchor: "base"`**: a free drum (`type: "prop"`) stands ON its origin (without it the drum hangs
+  below its origin like the carried one — kept for old shots).
+- **Bench carried by two — `pair_carry` `load: "bench"`** (everyday-acting.md "Motion 25"): a steel lab bench, dark worktop (`top`, #2b2f33),
+  steel legs + foot rail (`color`, #8d9399); default 70 units between the grips + 6 over each end, 30 deep, 40 high (legs hang 32 below the grips,
+  clear of the floor at a low grip); `lift` / `put` set it on its legs.
+- **Smoke `area: [x0, y0, x1, y1]`**: the motes / dust form is accepted (puffs rise from the area's bottom edge over its height); before, an
+  `area` smoke drew nothing. A smoke gradient id the shot id cannot carry in `url(#…)` is cleaned (the "hard white rectangle" of H2-E018 V04
+  was NOT reproduced: thick / front / area smoke on backstair_night under a still and a moving (parallax) camera and the store_night stove
+  smoke all draw soft puffs — if it shows again, note the shot + time).

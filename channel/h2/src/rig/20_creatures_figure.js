@@ -5,6 +5,7 @@
   // pose = a name (stand, graze, alert, lie, sit, crouch, look_back) or { legs:[fn,ff,hn,hf] {a,k}, neck (deg up from
   // forward, − = down), tilt, tail, lie } and the gait cycles in ANIMAL_CYCLE (walk, trot, run, limp, sneak).
   let H2_E038 = null; // H2-E038 engine pass A (cattle extras: bawling mouth, bell, wire) — set in its block
+  let H2_FB39 = null; // animals weak-spot pass (2026-11-23): front / back views of any four-legged animal — set in 98_animals39.js
   const SPECIES = {
     sheep: { legU: 9, legL: 9.5, bl: 30, bh: 19, lw: 2.5, body: "#f4f1e8", head: "#1c1c1c", neckLen: 9, neckW: 7.5, fluffy: true, stride: 30 },
     collie: { legU: 8, legL: 8.6, bl: 27, bh: 11, lw: 2.3, body: "#1b1b1b", head: "#1b1b1b", neckLen: 8.4, neckW: 5.6, stride: 34 },
@@ -116,6 +117,8 @@
   }
   function drawAnimal(F, st) {
     if (F.bird) return drawBird(F, st);
+    if (H2_FB39 && (st.view === "front" || st.view === "back")) return H2_FB39.draw(F, st); // seen head-on / from behind (98_animals39.js)
+    if (H2_FB39 && F._fb39on) H2_FB39.off(F);
     const sp = F.sp, ap = animalPose(st.pose), t = st.t || 0;
     const f = st.face === -1 ? -1 : 1, s = (st.s || 1) * (F.spec.height || 1);
     F.g.setAttribute("transform", `translate(${n2(st.x)},${n2(st.y)}) scale(${n2(f * s)},${n2(s)})`);
@@ -192,7 +195,7 @@
     if (F.collar) { const a1 = lerpP(nb, hc, 0.08), d = sub(hc, nb), L = Math.hypot(d[0], d[1]) || 1, nn = [-d[1] / L, d[0] / L], wq = sp.neckW / 2 + 1.2; F.collar.setAttribute("d", `M${P(add(a1, mul(nn, wq)))} L${P(add(lerpP(nb, hc, 0.5), mul(nn, wq)))} L${P(add(lerpP(nb, hc, 0.5), mul(nn, -wq)))} L${P(add(a1, mul(nn, -wq - 1.4)))} C${P(add(add(a1, mul(nn, -wq - 2)), [-1, 4]))} ${P(add(a1, [-3, 5.4]))} ${P(add(a1, [-4.4, 3.4]))} Z`); }
     // blink: the eye shuts for a moment
     const bl = blink(F.id, t);
-    if (F.eye) { F.eye.p.setAttribute("ry", n2(0.85 * (1 - (ap.dead ? 1 : bl) * 0.9))); F.eye.e.firstChild.setAttribute("opacity", n2(1 - bl)); }
+    if (F.eye) { F.eye.p.setAttribute("ry", n2(0.85 * (1 - (ap.dead && !ap.open ? 1 : bl) * 0.9))); F.eye.e.firstChild.setAttribute("opacity", n2(1 - bl)); } // ap.open: alive on its side (lie_side)
     F.shadow.setAttribute("cx", n2(c[0])); F.shadow.setAttribute("opacity", st.noShadow ? 0 : 0.2);
     if (F.e38) H2_E038.draw(F, ap, nb, hc, knees, feet, S, t); // H2-E038 pass A
     F.headPt = hc;
@@ -452,7 +455,7 @@
     // (H2-E014: the umbrella's `open` and the water drum's `back` redraw too)
     // (H2-E017: the gimbal phone`s `off` = dark screen redraws too)
     // (H2-E022: the crossbow's `empty` (bolt shot, string released) and the flight helmet's `up` (visor raised) redraw too)
-    if (F.prop && F.prop.type === (prop && prop.type) && ["wrapped", "open", "back", "off", "empty", "up", "cracked", "lying", "hooked", "e32fwd", "broken", "worn", "wrap"].every((k) => !!F.prop[k] === !!prop[k]) && (F.prop.wood || "") === (prop.wood || "") /* H2-E031 A: a bat breaking / another wood / the fox head taken off redraws */ && (F.prop.screen || "") === (prop.screen || "") && (F.prop.kind || "") === (prop.kind || "") && (F.prop.badge_light || "") === (prop.badge_light || "") /* H2-E033 O: the guard pistol LED */) { Object.assign(F.prop, prop, { g: F.prop.g }); return; }
+    if (F.prop && F.prop.type === (prop && prop.type) && ["wrapped", "open", "back", "off", "empty", "up", "cracked", "lying", "hooked", "e32fwd", "broken", "worn", "wrap"].every((k) => !!F.prop[k] === !!prop[k]) && (F.prop.wood || "") === (prop.wood || "") /* H2-E031 A: a bat breaking / another wood / the fox head taken off redraws */ && (F.prop.screen || "") === (prop.screen || "") && (F.prop.kind || "") === (prop.kind || "") && (F.prop.badge_light || "") === (prop.badge_light || "") /* H2-E033 O: the guard pistol LED */ && (F.prop.span ?? null) === (prop.span ?? null) && !!F.prop.latched === !!prop.latched /* archery 2026-11-23: the crossbow being spanned */) { Object.assign(F.prop, prop, { g: F.prop.g }); return; }
     if (F.prop && F.prop.g.__front && F.prop.g.__front.parentNode) F.prop.g.__front.parentNode.removeChild(F.prop.g.__front); // H2-E024: a bow's front layer (string, nocked arrow) sits outside propG
     while (F.propG.firstChild) F.propG.removeChild(F.propG.firstChild);
     F.prop = prop ? { ...prop, g: el("g", {}, F.propG) } : null;

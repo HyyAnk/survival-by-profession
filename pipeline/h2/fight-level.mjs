@@ -22,7 +22,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { stageEnd } from "./slowmo.mjs"; // H2-E018 v12 E6: a slow-motion shot is judged on its stage clock
-import { LIMITS, tierOf, isGunTier, maxTier, gunfireTier, limitFor, fmtMax, isBurnStrike, burnSchedule, actorBurn, jetBursts, loadoutSlots, withLoadout, m26Shot } from "./combat-tiers.mjs";
+import { LIMITS, tierOf, isGunTier, maxTier, gunfireTier, limitFor, fmtMax, isBurnStrike, burnSchedule, actorBurn, jetBursts, loadoutSlots, withLoadout, m26Shot, archShot } from "./combat-tiers.mjs";
 
 const args = process.argv.slice(2);
 const dir = args.find((a) => !a.startsWith("--"));
@@ -52,7 +52,7 @@ const files = FILE ? [FILE] : fs.readdirSync(path.join(dir, "h2", "parts")).filt
 const report = [];
 let fights = 0, noLevel = 0;
 for (const f of files) {
-  for (const s of (rj(path.isAbsolute(f) ? f : path.join(dir, f)).shots || []).map(m26Shot)) { // motion 26 macro steps → strikes
+  for (const s of (rj(path.isAbsolute(f) ? f : path.join(dir, f)).shots || []).map((x) => archShot(m26Shot(x)))) { // motion 26 macro steps → strikes; archery 2026-11-23: shoot / arrow → rounds
     const st = s.stage; if (!st || !st.actors || st.look === "recap") continue; // H2-E033 R: recap shots = the previous episode
     if ((st.motion || CAST_MOTION) < 10) continue; // no combat levels below motion 10
     const hero = st.actors.find((a) => String(a.who || "").split("@")[0] === HERO); if (!hero) continue;

@@ -165,3 +165,79 @@ broken_string: true }`). Then `{ t: +0.8, pose: "bow_rest", blend: 0.6 }` — "t
   green / brown tunics, anoraks, a blue fleece; variants `zgf_*`) and `valley` (the dale herd: street + country + fair + town).
 - Known limits: bows are side-view props (front / back views show them upright at the hand: fine for carrying, not for shooting
   face-on); the draw hand at the jaw is hidden by the head (the string and vanes show the anchor); `deer_shoulders` is approximate.
+
+## Archery pass 2026-11-23 (owner: "engine về bắn cung, bắn nỏ … làm cả 3 gói")
+
+Code: rig `channel/h2/src/rig/97_archery38.js` (bolt style, crossbow / retrieve / back-front poses, the bow drawn edge-on) + the archery block of
+`src/stage/50_ep_e019_e025.js` (shoot, arrow, span / pull / pick) + one line each in `60_ep_e026_e030.js` (a bow pose on the arm layers keeps
+its bow), `40_combat_tank.js` (gunfire `boltFly`), `00_core_joints.js` (blends keep `view3`). Everything is ADDITIVE (new keys / steps / poses:
+older shots draw the same, regress `arch_old`); only one thing waits for **motion 38** (h2-init writes it): a bow `shoot` while a `go` is
+running shoots ON THE MOVE by itself. Demos (not the video): `episodes/H2-E018_teacher_zombie/h2/_demo/arch38_demo.json`, `FG_arch.fight.json`,
+`FG_xbow.fight.json`; regress set `m38_check`.
+
+### The crossbow (the same `shoot` step)
+`{ t, shoot: { to: { actor, pt } | [x, y], hold? (0.35), quick?, fire?, stick?, kill?, recover? ("ready"), after? (0.7), aimed?: false } }` with
+`prop: { type: "crossbow" }` in hand: the engine turns the shooter and aims like a long gun (`aim`; `aim_ground` at a body on the floor or a
+crawler — it dies where it lies), a bolt (arrow style **`bolt`**: short dark shaft, white vanes) leaves the MUZZLE and flies ≈ 2600 px/s,
+sticks and hits like an arrow (a head shot kills), the string goes forward (prop `empty`), a small kick, back to `ready`.
+- **Step `span`** `true | { dur? (2.4, ≥ 1.4), rate? (crank turns / s, 1.8), quiver?: false, recover? }` — spanned again: nose down, a foot in
+  the stirrup (`xbow_span`), the support hand turning the crank at the butt (cycle `xbow_crank`), the string comes back in steps (prop `span:
+  0.34 / 0.67`, then `latched`), a bolt laid on the rail (`xbow_load`, one out of the quiver count), up to `ready`. validate warns on a shot
+  with no bolt on (two shots without a span between, or a prop with `empty`).
+- Prop keys (any level): `span: 0..1` (the string on its way back), `latched: true` (back, no bolt).
+- **Spanned BY HAND**: `span: { by: "hand", dur? (2.6, ≥ 2.0), quiver?, recover? }` — a slow bend down (0.85 s), the crossbow set down nose first at
+  the front foot (stage object `xbow_ground`, sorted with the actors), a foot in the stirrup, both hands at the string (`xbow_hand_low`) pulling
+  it up to the latch (`xbow_hand_up`: the string runs from the limb tips to the hands, clicks onto the latch 1 s before the end), picked up
+  latched, a bolt laid on (`xbow_load`), `ready`. Foley: the string creaking back (`xbow-hand`) + the latch click (`xbow-latch`). fight-gen:
+  beat `span { by: "hand" }`. Prop key `nostring: true` = the crossbow drawn with no string (the stage draws it).
+
+### The bow: quick, on the move, at a body on the floor
+- `shoot.quick: true` — instinctive: hold 0.12 s, the nock / set / draw at 0.62 × the usual times (two quick shots ≥ 0.9 s apart).
+- `shoot.move: true` (auto at motion 38 when a `go` runs at the release) — the bow poses ride the ARM layers (`arm0` / `arm1`), the legs keep
+  walking / running, the bow keeps its draw and nocked arrow. fight-level flags it below ELITE / SKILLED (ORDINARY stops to shoot).
+- A body on the floor / a crawler: `to: { actor, pt: "head" }` aims down by itself (the bow leans into it); at motion 38 (and every bolt) the
+  hit leaves the body where it lies (no jump).
+
+### Fire arrows
+`shoot.fire: true` (or `fire` on an `arrow` object; `fire: { … }` = actor `burn` fields): a flame on the point from `lit` s (1.2) before the
+release (the nocked arrow at full draw / the crossbow's muzzle), streaming back in flight; into a BODY it sets it alight (actor `burn` at the
+hit: flail / stagger, fall, char — the motion-17 mantle at cast motion ≥ 17); into wood / the ground it burns on `burnFor` s (6).
+
+### Retrieving arrows (the count goes up)
+- **`pull_arrow: { target, part?, at?: [x, y], approach?: false, quiver?: false, recover? }`** at t = the yank: the archer walks up first when
+  it stands away — the walk ends where the draw hand reaches the arrow's REAL point on the body as it lies (read after the falls are built),
+  OFF the body past the stuck end, facing back at it (or `at`) —, bends over it (`bow_reach_low` from t − 0.4), yanks the last arrow stuck in that body
+  (or that `part`) out — it leaves the body — (`bow_pull_up`, the arrow in the draw hand), back in the quiver (`bow_nock`, +1), `bow_rest`.
+- **`pick_arrow: { arrow?: "<arrow object id>", at?: [x, y], approach?: false, quiver?: false, recover? }`** — the archer walks up to the arrow
+  (the nearest arrow / bolt shot to a point and stuck in the ground or wood before t, or that object; it ends 27 units short of it by
+  t − 1.05), a slow crouch from t − 1.0 (`bow_pick`), picked up at t, back in the quiver.
+
+### From behind and in front (package 3)
+`shoot.view: "away"` — the archer seen from BEHIND shooting into the picture: poses `bow_nock_away` / `bow_set_away` / `bow_draw_away` /
+`bow_loose_away` (view back: the bow edge-on beside the head, the string to the jaw, the arrow along the depth); the arrow flies away
+shrinking to the target's size, foreshortened (`fore` 0.4). Put the archer low in frame, the target far up the floor.
+`shoot.view: "toward"` — the archer facing the CAMERA (poses `bow_nock_toward` / `bow_set_toward` / `bow_draw_toward` / `bow_loose_toward`,
+view front, the bow hand in front of the face, the point head-on): the arrow comes AT the
+lens nose-on (a steel diamond, the vanes a cross) growing to `s1` (3.2 × by default) and flies out of the picture (no `to` needed; stick none).
+Free `arrow` objects take the same depth keys: `depth3: true`, `s1` (end scale), `fore`.
+
+### Sound, gates, fight-gen
+- **Auto foley** (FOLEY_V 7): bow / crossbow release, arrow flight (> 0.22 s), the landing (body / wood / ground), the crank, an arrow pulled /
+  picked / drawn from the quiver, every other landing of a crowd arrow volley — kit groups `bow-release`, `xbow-shot`, `xbow-span`,
+  `arrow-flight`, `arrow-body`, `arrow-wood`, `arrow-ground`, `arrow-pull`, `quiver-draw` (pipeline/foley-kit.mjs). Never cue them by hand.
+- **Gates**: fight-tempo and fight-level read every `shoot` / actor `arrow` as a round (a kill = a head / neck shot or `kill: true`; tier pistol
+  for bows and crossbows) and the nock → release / the crank / a pull as busy (combat-tiers.mjs `archShot`); director-check counts arrow kills;
+  action-detail mounts the real steps.
+- **fight-gen** beats: `arrow` / `bolt` `{ t, target, pt?, quick?, fire?, kill?, move?, nock?: false, recover?: false }` (also any `shot` with a
+  bow / crossbow in hand), `span { t, dur?, rate? }`, `pull_arrow { t, target? (default: the last one this archer shot) }`; hands `{ "1":
+  { "type": "compound_bow" } }` start in `bow_ready`, a crossbow in `ready`. It warns on bow shots < 1.4 s apart (0.9 quick).
+
+### Crowd volleys (kill waves with `arrow`)
+`kill: { …, arrow: { from, style?: "bolt" | …, fire?: true | { burn fields }, s0? | depth3?: true, fore? } }` — `fire`: lit arrows streaming
+flame, every member it drops catches fire (the wave's `burn`, motion-17 mantle); `s0` / `depth3`: the arrows start big near the lens (s0,
+default 2.4 × the member's size) and shrink to the member (shot from behind the camera into the crowd), foreshortened (`fore` 0.4).
+
+### Known limits
+- Bows from behind / in front are drawn almost end-on (tapered limbs curving back with the draw, cams, string to the hand); the side view stays
+  the default, `view` shots are for a beat or two.
+- `pull_arrow` walks past a body lying across its path (it steps over it on the way to the stuck end).

@@ -115,7 +115,7 @@
 
   // ---- gunfire
   // { type: "gunfire", actor | vehicle: "<vehicle object id>", kind?: rifle|silenced|shotgun|pistol|hmg (default: the held gun's),
-  //   shots: [t…], bursts: [[t0, n, gap?]] (gap default: rifle 0.11, hmg 0.085), tracer?: true | [x, y] | false (hmg: every 3rd),
+  //   shots: [t…], bursts: [[t0, n, gap?]] (gap default: rifle 0.11, hmg 0.085), tracer?: true | [x, y] | false (hmg: every 3rd), tracerBack?: true (tracers behind the actors),
   //   brass?: false, floor?: y (where the brass lands; default the shooter's feet / the vehicle's wheels), recoil?: false,
   //   size?: 1 (flash), smoke?: false, brassLife?: s (2.5) }
   const FIRE = {
@@ -156,7 +156,10 @@
   function makeGunfire(g, o) {
     const E = { g };
     E.smoke = Array.from({ length: 8 }, () => el("circle", { fill: "#cfcac0", opacity: 0 }, g));
-    E.tr = Array.from({ length: 4 }, () => ({ o: el("path", { fill: "none", stroke: "#ffb347", "stroke-linecap": "round", opacity: 0 }, g), i: el("path", { fill: "none", stroke: "#fff6c8", "stroke-linecap": "round", opacity: 0 }, g) }));
+    // `tracerBack: true` (2026-11-23, E029 backlog): the tracers run in the BACK layer (behind every actor / occluder, e.g. rounds passing
+    // behind the people in the foreground) while the flash, smoke and brass stay with the gun
+    const tg = o.tracerBack && o._stage && o._stage.back ? el("g", {}, o._stage.back) : g;
+    E.tr = Array.from({ length: 4 }, () => ({ o: el("path", { fill: "none", stroke: "#ffb347", "stroke-linecap": "round", opacity: 0 }, tg), i: el("path", { fill: "none", stroke: "#fff6c8", "stroke-linecap": "round", opacity: 0 }, tg) }));
     E.brass = Array.from({ length: o.vehicle ? 60 : 26 }, () => el("rect", { fill: "#d9a63a", stroke: "#6b4a12", opacity: 0 }, g));
     E.halo = el("circle", { fill: "#ffd77a", opacity: 0 }, g);
     E.star = el("path", { fill: "#ffc23a", stroke: "#f07d1a", "stroke-width": 1, "stroke-linejoin": "round", opacity: 0 }, g);
@@ -190,7 +193,7 @@
       E.halo.setAttribute("cx", cx.toFixed(1)); E.halo.setAttribute("cy", cy.toFixed(1)); E.halo.setAttribute("r", (13 * sz).toFixed(1)); E.halo.setAttribute("opacity", (0.35 * (1 - age / fd)).toFixed(3));
     } else { E.star.setAttribute("opacity", 0); E.core.setAttribute("opacity", 0); E.halo.setAttribute("opacity", 0); }
     // H2-E022: the crossbow bolt in flight (dark shaft, white vanes): to the `tracer` point in 0.14 s, else 0.3 s straight on
-    if (F.bolt && last >= 0) {
+    if (F.bolt && last >= 0 && o.boltFly !== false) { // archery 2026-11-23: boltFly false = the bolt is an OBJ arrow (crossbow `shoot`)
       if (!E._bolt || E._bolt.i !== last) { let dv = [Math.cos(M.ang * D2R), Math.sin(M.ang * D2R)], L = 2400; if (Array.isArray(o.tracer)) { const dx = o.tracer[0] - M.p[0], dy = o.tracer[1] - M.p[1]; L = Math.hypot(dx, dy) || 1; dv = [dx / L, dy / L]; } E._bolt = { i: last, p0: M.p.slice(), dv, L, T: Array.isArray(o.tracer) ? 0.14 : 0.3 }; }
       const B = E._bolt, u = (t - ts[last]) / B.T;
       if (u >= 0 && u <= 1) {
@@ -1343,7 +1346,7 @@
   // and the actor's `scale` — the plate's main ground gave 10–20° errors on a sub-ground.
   // Gate: from H2-E030 on (h2/cast.json `episode` ≥ E030); gunfire `oneHand: true` opts an older episode in, `oneHand: false`
   // keeps the old long-gun stance.
-  const e30G = (o) => { if (o && o.oneHand === false) return false; if (o && o.oneHand === true) return true; const c = window.H2_DATA && window.H2_DATA.cast, m = c && /E(\d+)/.exec(c.episode || ""); return !!m && +m[1] >= 30; };
+  const e30G = (o) => { if (o && o.oneHand === false) return false; if (o && o.oneHand === true) return true; const c = window.H2_DATA && window.H2_DATA.cast, m = c && /E(\d+)/.exec(c.episode || ""); return (!!m && +m[1] >= 30) || !!(CUR && CUR.m37); }; // M37: every episode at motion 37 aims a one-hand gun by the scale on its OWN ground (was: id ≥ E030 only — a roof shooter aimed low)
   function groundBefore(A, T) { // the ground line an actor stands on at T (`ground` steps, a go that names its ground)
     let g = A.ground ?? null;
     for (const s of A.do || []) { if (s.t > T) break; if (s.ground !== undefined) g = s.ground; if (s.go && s.go.ground !== undefined) g = s.go.ground; }

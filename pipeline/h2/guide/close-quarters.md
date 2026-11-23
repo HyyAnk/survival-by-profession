@@ -182,6 +182,8 @@ identical). fight-gen writes it on every blow and runs lanes at `gait: "run"` un
 Spacing then: a kill every ≈ 0.45 s is possible (hold 0.067 + catch 0.11 + wind 0.17 + swing 0.1). Gate every fight with
 `node pipeline/h2/fight-tempo.mjs <ep dir> [--part N | --file <fragment>] --gap 0.4`: START (idle at the cut-in under threat), GAP,
 WAIT (guard held > 1 s before a blow), SITDUCK (shot at in the open), LATE (the dead close in, he fights only next shot).
+LATE counts as his action (2026-11-23, H2-E018 v13) also his extinguisher cloud (an `ext_blast` with `follow` / `actor` / `by` = him) and,
+under an ally's cover fire in the shot, getting a gun into his hands (`draw` / `draw_pistol` / `sling_front` / `swap`, a `prop` step to a gun).
 Pass 2F (H2-E033, 2026-11-11): START / GAP count only the time some dead one is LIVE — not after it is killed (a kill strike / round /
 dead `down`) and not while it SITS knocked down (strike `hit.getup`, `down { alive }` until its `rise`, a sitting start pose until it
 moves): a hero who kills one and lets a knocked-down one get up first is no longer a GAP (demo `h2/_demo/E2F_tempo.json`). A shot
@@ -215,6 +217,12 @@ replaced on every run, everything else in the shot (plate, occluders, a plate_fa
   slot 1 (with `from` the whole queue walks in first). `choke: false` = open floor: each comes straight in from `from`, starting just far
   enough out to arrive on time. `clear` = teammates take turns walking to each body and dragging it clear by the ankles to `clear_to`
   (≈ 3 s per body per teammate: two clearers keep up with one kill per ~1.5 s; the rest lie where they fell — warned).
+  **On a stair lane (2026-11-23):** with `ground` every queued slot, the off-frame / default `from` and an open-floor walk-in start stand on the
+  flight's line (an explicit `from: [x, y]` is kept as written). A NAMED standing blow (thrust / slash / club …) at a dead one more than ≈ 12 %
+  of a figure height above / below the attacker on that line becomes `hit` (the fight matrix picks the blow for its head; printed as
+  `· beat N: thrust → hit`); `exact: true` on the beat keeps the written blow. **`offWalk` is written by itself** for every fighter on a named
+  ground with a line (stair flight, wall top, roof) or whose places in frame are mostly outside the plate's walk area (printed as
+  `offWalk: …`); `offWalk: false` on the actor / dead entry keeps it off.
 - `dead` `[{ id, lane, who? (a world variant), enter?: "walk" | "climb", from?, pose? }]` (or just `lanes.<L>.n`; beats with `target:
   "auto"` take the next one in the lane). Zombies with no beat form the living queue (they shuffle and sway, never frozen).
 - `beats` `[{ t, by?: hero, kind, target?: "auto" | id, lane?, hand?: 0|1, kill?: true, wind?: false, after?: "fold" | "tumble" |
@@ -399,3 +407,21 @@ aim_move target / no long gun; muzzle_shove target; gunfire pb with no long gun;
 lean_on target; set_down surface without `to` / not above the floor; any of these below motion 22.
 Not built (still workarounds, brief §4): broken-gun pieces, pulling a person under a van, the crowd lifting him, hands pulling Sara
 through a gate; long-gun aim on the move is side view only.
+
+## Motion 37 (2026-11-23): backlog visual fixes
+`h2/cast.json → motion: 37` (h2-init writes it) or a shot's `stage.motion: 37`; every older episode draws exactly as before. Demos (not the
+video): `episodes/H2-E018_teacher_zombie/h2/_demo/tumble_lr_demo.json`, `phonenotice_demo.json`, `m37_misc_demo.json`; regress set `m37_check`.
+- **A body down / tumbling on a slope** (`down` / `tumble` with `slope: "auto"` or a number): lies ALONG the line whichever way it faces —
+  before, `face × slope` tipped a left-facing body the other flight's way (a right-hand flight stood it head-up against the rail) — tilted
+  at most 24° (a 50° flight stood it on its head) and turned about its hip, so it stays on the treads. Episodes ≥ E030 / flights with `steps`
+  still take the tread rest (`rest`, motion 11) where it applies.
+- **A one-hand gun** (`gunfire turn: false`) aims by the scale on the shooter's OWN ground in every episode (was: ids ≥ E030 only — a roof /
+  bus-roof shooter aimed low unless it carried a hand-tuned `s`).
+- **The pitchfork** in a fight pose draws its tine tips at 66 = the matrix's striking point (they reached 70: the tines passed the head).
+- **`phone_ui` `notice` over a thread** (`messages`): the pill sits just above the input bar and the chat scrolls up so the newest bubble ends
+  above it (it covered the middle of the thread).
+
+New keys at any level (additive): gunfire **`tracerBack: true`** — the tracers run in the BACK layer (behind every actor and occluder: rounds
+passing behind the people in the foreground) while the flash, smoke and brass stay with the gun; sliding **`doors`** **`behind: "#hex"`**
+(the gap the leaves open is filled — the room / dark beyond — so the plate's painted closed panels no longer show through the moving glass)
+and **`glass: 0..1`** (the panels' opacity, 0.45).

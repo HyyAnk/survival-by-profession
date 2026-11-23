@@ -205,6 +205,9 @@ ORDINARY); gun kills follow faster (long gun 0.3/0.45/0.8 s). Table: `guide/figh
 **Armed allies fight (owner 2026-11-21, every video):** a supporting character with a weapon (in hand, slung, on its loadout) who stays in a fight
 scene joins it in every shot — blows, aimed rounds, reload, shove — never stands watching; only an ally who flees is exempt. Gate: action-detail code
 ARMED (`nofight: "<reason>"` on the actor only for a real reason: wounded, driving, carrying a child).
+- **Strict `nofight` discipline (owner 2026-11-21):** NEVER use `nofight` as a shortcut to pass `action-detail` `ARMED` — only for a literal physical inability (wounded, driving/piloting, carrying someone, unarmed, or an explicit script hold-fire stealth beat), never "surprised" or "watching".
+- **Continuous fights, one agent per fight, local script trim (owner 2026-11-13):** every `[FIGHT]` scene and mass kill gets its own dedicated choreography agent (`h2/parts/_fight_<ID>.json`, `h2/fights/<ID>_gen.mjs`, `<ID>.handoff.md`); never pace a fight slow-motion line-by-line to narration — trim/merge verbose fight lines in local `source/script_final.md` (`% CUT`, Drive stays read-only) and re-voice affected lines so blows play relentless in real time (`run >= 220 px/s`, `walk >= 120 px/s`, `0` cut diffs).
+- **Melee martial-arts mix & friendly fire (owner 2026-11-20/22):** melee fights mix free hand and feet (shoves, kicks, elbows, knees) with the weapon, and unarmed or close-in gun windows use martial arts / CQB (butt stroke, muzzle shove, point-blank shot, fire on the move); unarmed protected allies actively evade or fight back, never freeze; when allies fire near the hero, the hero visibly ducks/dives out of the line of fire; never mask a bite/kill behind an extra crossing the lens (cut right before contact; perspective screens use `quad4`); never stroll or stand in the open beside live dead (`threat-check.mjs` clean).
 Every fight part: `node pipeline/h2/reach-check.mjs <ep dir> --file h2/parts/pNN.json` (owner 2026-10-31: no blow may land from out of
 reach; attacker and target on the same ground line).
 
@@ -258,7 +261,7 @@ explosion, burning body, torch, `stage.lights`) gets a rim + lit head + shadow a
 leaves (auto dust in warm lamps) · step `notice` (turn + startle + sting), `under_door` (no focus pull: removed 2026-11-22) · steps `embrace` /
 `help_up` / `shoulder` / `tend` (bandage) — `guide/camera-depth.md`, `guide/everyday-acting.md` "Motion 29", `m29_check`.
 **30 = H2-E018 v12 fixes** (3-D army_truck, `legs`, lightning, fuel_sheet, drag_under). **31 = atmosphere + cinema audio — owner TRIAL
-2026-11-22 ("tôi muốn thử nghiệm hiệu quả mới", h2-init writes 31)**: `stage.atmos` fades far figures (< 230 px) toward the plate's air colour,
+2026-11-22 ("tôi muốn thử nghiệm hiệu quả mới", h2-init writes 31)**: `stage.atmos` fades far figures (by depth in the plate since 2026-11-23: figure scale ÷ the plate's near foot line, so a wide shot keeps its foreground crisp) toward the plate's air colour,
 J-cut / L-cut ambience across scene cuts; opt out per shot with `atmos: false`. Report how they look to the owner after the first render — the
 trial is not yet a standard. Code: `src/stage/98_motion_31_export.js`. **The handheld camera drift + roll of the same trial is REMOVED (owner
 2026-11-23: shaking / tilting the camera in fights "không hợp lý, bỏ")**: no shot drifts or tilts on its own, a written `cam.handheld` is ignored
@@ -283,6 +286,22 @@ step `slam { target, into }` drives the head into a wall (the kill; slumps again
 pose), whoever stands in the jet takes the burst even with a `target`, `{ legs: "kneel", arms: "ext_*" }` = one composite pose (hands down with the body,
 nozzle / club kept), the bottle in hand 0 moves to hand 1; a body killed earlier in the shot and struck again LIES where it fell (auto = floor blow,
 no push, no second fall) — `guide/extinguisher.md` "Motion 36", regress `m36_check`. E018 rendered at 32: these reach it only if the owner raises it.
+**37 = backlog visual fixes** (2026-11-23, h2-init writes 37): a body down / tumbling on a slope lies along it whichever way it faces (≤ 24°, about
+the hip), one-hand guns aim by the scale on their own ground in every episode, pitchfork tine tips at the matrix point, `phone_ui` notice above the
+input bar over a thread; new keys at any level: gunfire `tracerBack`, sliding `doors` `behind` / `glass` — `guide/close-quarters.md` "Motion 37", regress `m37_check`.
+**Archery pass + 38** (owner 2026-11-23 "làm cả 3 gói", h2-init writes 38): the crossbow takes `shoot` (aimed like a long gun, a `bolt` from the muzzle that
+sticks / kills) + step `span` (crank, latch, load); bow `shoot.quick` / `move` (on the move — automatic at motion 38 during a go) / `fire` (lit arrows set bodies
+alight) / `view: "away" | "toward"` (from behind / at the lens); steps `pull_arrow` / `pick_arrow` (the count goes back up); auto foley for every release / flight /
+landing / crank / pull; fight-tempo / fight-level / director-check read shoot + arrows as rounds; fight-gen beats `arrow` / `bolt` / `span` / `pull_arrow` —
+`guide/archery.md` "Archery pass 2026-11-23", regress `m38_check` + `arch_old` (older archery byte-identical).
+**Animals pass 1** (owner 2026-11-23 "làm gói 1 trước", no motion level): species `horse` (tack, mane, rear / buck / spook) + riding (`ride: "<horse>"`,
+steps `mount` / `dismount`, the rider on the saddle every frame, aim poses from the saddle); dogs fight (`bite` lunge + hold + `topple`, never a kill;
+`bark_at`, `knocked`); `who: "animal:<species>"` for an animal with no cast entry; auto foley for hooves / whinny / bark / growl / yelp; fight-gen
+beats `dog_bite` / `dog_bark` — `guide/animals-farm-site.md` "Animals pass 1", regress `m39_check`.
+**Scenes inside a car** (owner 2026-11-23, no motion level): `car_cabin` (view `side` = the car cut away on a tracking shot, `front` =
+through the windscreen, `rear` = from the back seat; the PLATE is the outside with no car in it), seats `driver` / `passenger` / `back` / `back2` /
+`back3` (`ride` + `seat`; a posed rider stays seated), the drive `speed` / `steer` / `brake` / `bumps` / `crash` moves the riders; a car seen from
+outside held in frame = `plate_scroll` + vehicle `cruise` — `pipeline/h2/guide/car-interior.md`, regress `cab37_check`.
 **Auto foley + direction gate** (owner 2026-11-22): footfalls, body falls, blows + swings, rounds and door open / shut are heard from the
 engine's own events at the exact frame (`node pipeline/h2/foley.mjs <ep>` → `h2/foley.json`, run by h2-merge + build; kit `pipeline/foley-kit.mjs`
 → `channel/audio/foley_kit.json`; surface per plate `plates_meta.surface` / `indoor`; cast.json `foley: 1`, written by h2-init — older episodes only
@@ -290,7 +309,7 @@ on the owner's word) — planners never cue steps / blows / falls / plain gunsho
 <ep> --part N` clean (NOTICE / FEEL / SLOWMO / STILL / MOTES: the motion-28/29 tools where the narration asks; `dirOk` + `dirWhy`): `guide/director.md`,
 PLAN_BRIEF "Direction", REVIEW_BRIEF G.
 Every engine pass: `regress.mjs compare` sets `e029_pre` (motion 1), `m2_e029` (2), `m3_check` … `m10_check` (3–10) stay all identical, and
-`node pipeline/run.mjs h2-smoke` passes (real Chrome: the WebGL parallax, rim lights, atmos, handheld and lazy mount that the Node regress cannot see). An intended change that a set shows: read every diff, then `regress.mjs rebase --set <set> --src <source>` (accepts only that source; a diff from someone else stays visible).
+`node pipeline/run.mjs h2-smoke` passes (real Chrome: the WebGL parallax, rim lights, atmos, handheld and lazy mount that the Node regress cannot see; since 2026-11-23 it runs on the FROZEN fixture `pipeline/h2/fixtures/smoke/`, so a red smoke = the engine — `--live` / `--freeze` / `--engine <dir>` in `visual-smoke.mjs`). An intended change that a set shows: read every diff, then `regress.mjs rebase --set <set> --src <source>` (accepts only that source; a diff from someone else stays visible).
 fight-tempo also flags STALL (3+ blows in a row on one dead one without the kill; 4+ at ORDINARY, whose GAP limit is + 0.6 s); allies' fire at the dead is not SITDUCK.
 
 ## When the user says "dựng video E###" / "build E###" — start with `docs/episode-start.md`

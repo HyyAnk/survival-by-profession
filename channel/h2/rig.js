@@ -247,7 +247,7 @@
     }
     const W = u < 0.5 ? A : B; if (W.mag) J.mag = true; if (W.magOut) J.magOut = true;
     // H2-E024: a bow's draw / aim blend between poses (the nocked arrow and an arrow in the hand switch at the middle)
-    if (A.bow || B.bow) { const a = A.bow || {}, b = B.bow || {}; J.bow = { aim: a.aim != null && b.aim != null ? lerp(a.aim, b.aim, u) : (u < 0.5 ? a.aim : b.aim), draw: lerp(a.draw || 0, b.draw || 0, u), block: lerp(a.block || 0, b.block || 0, u), cant: lerp(a.cant || 0, b.cant || 0, u), arrow: u < 0.5 ? !!a.arrow : !!b.arrow, hand: u < 0.5 ? a.hand : b.hand }; }
+    if (A.bow || B.bow) { const a = A.bow || {}, b = B.bow || {}; J.bow = { aim: a.aim != null && b.aim != null ? lerp(a.aim, b.aim, u) : (u < 0.5 ? a.aim : b.aim), draw: lerp(a.draw || 0, b.draw || 0, u), block: lerp(a.block || 0, b.block || 0, u), cant: lerp(a.cant || 0, b.cant || 0, u), arrow: u < 0.5 ? !!a.arrow : !!b.arrow, hand: u < 0.5 ? a.hand : b.hand, ...(a.view3 || b.view3 ? { view3: u < 0.5 ? a.view3 : b.view3 } : {}) }; } // archery 2026-11-23: the bow seen from behind / in front survives a blend
     if (A.sw || B.sw || A.lefty || B.lefty) swordBlend(A, B, J, u); // H2-E026 sword kit
     if (A.cqb || B.cqb) J.cqb = cqbBlend(A.cqb, B.cqb, u); // H2-E029 CQB kit
     if (A.pend != null || B.pend != null) J.pend = lerp(A.pend || 0, B.pend || 0, u); // H2-E020 v05: light_pole end turn-round
@@ -1638,6 +1638,7 @@
   // pose = a name (stand, graze, alert, lie, sit, crouch, look_back) or { legs:[fn,ff,hn,hf] {a,k}, neck (deg up from
   // forward, − = down), tilt, tail, lie } and the gait cycles in ANIMAL_CYCLE (walk, trot, run, limp, sneak).
   let H2_E038 = null; // H2-E038 engine pass A (cattle extras: bawling mouth, bell, wire) — set in its block
+  let H2_FB39 = null; // animals weak-spot pass (2026-11-23): front / back views of any four-legged animal — set in 98_animals39.js
   const SPECIES = {
     sheep: { legU: 9, legL: 9.5, bl: 30, bh: 19, lw: 2.5, body: "#f4f1e8", head: "#1c1c1c", neckLen: 9, neckW: 7.5, fluffy: true, stride: 30 },
     collie: { legU: 8, legL: 8.6, bl: 27, bh: 11, lw: 2.3, body: "#1b1b1b", head: "#1b1b1b", neckLen: 8.4, neckW: 5.6, stride: 34 },
@@ -1749,6 +1750,8 @@
   }
   function drawAnimal(F, st) {
     if (F.bird) return drawBird(F, st);
+    if (H2_FB39 && (st.view === "front" || st.view === "back")) return H2_FB39.draw(F, st); // seen head-on / from behind (98_animals39.js)
+    if (H2_FB39 && F._fb39on) H2_FB39.off(F);
     const sp = F.sp, ap = animalPose(st.pose), t = st.t || 0;
     const f = st.face === -1 ? -1 : 1, s = (st.s || 1) * (F.spec.height || 1);
     F.g.setAttribute("transform", `translate(${n2(st.x)},${n2(st.y)}) scale(${n2(f * s)},${n2(s)})`);
@@ -1825,7 +1828,7 @@
     if (F.collar) { const a1 = lerpP(nb, hc, 0.08), d = sub(hc, nb), L = Math.hypot(d[0], d[1]) || 1, nn = [-d[1] / L, d[0] / L], wq = sp.neckW / 2 + 1.2; F.collar.setAttribute("d", `M${P(add(a1, mul(nn, wq)))} L${P(add(lerpP(nb, hc, 0.5), mul(nn, wq)))} L${P(add(lerpP(nb, hc, 0.5), mul(nn, -wq)))} L${P(add(a1, mul(nn, -wq - 1.4)))} C${P(add(add(a1, mul(nn, -wq - 2)), [-1, 4]))} ${P(add(a1, [-3, 5.4]))} ${P(add(a1, [-4.4, 3.4]))} Z`); }
     // blink: the eye shuts for a moment
     const bl = blink(F.id, t);
-    if (F.eye) { F.eye.p.setAttribute("ry", n2(0.85 * (1 - (ap.dead ? 1 : bl) * 0.9))); F.eye.e.firstChild.setAttribute("opacity", n2(1 - bl)); }
+    if (F.eye) { F.eye.p.setAttribute("ry", n2(0.85 * (1 - (ap.dead && !ap.open ? 1 : bl) * 0.9))); F.eye.e.firstChild.setAttribute("opacity", n2(1 - bl)); } // ap.open: alive on its side (lie_side)
     F.shadow.setAttribute("cx", n2(c[0])); F.shadow.setAttribute("opacity", st.noShadow ? 0 : 0.2);
     if (F.e38) H2_E038.draw(F, ap, nb, hc, knees, feet, S, t); // H2-E038 pass A
     F.headPt = hc;
@@ -2085,7 +2088,7 @@
     // (H2-E014: the umbrella's `open` and the water drum's `back` redraw too)
     // (H2-E017: the gimbal phone`s `off` = dark screen redraws too)
     // (H2-E022: the crossbow's `empty` (bolt shot, string released) and the flight helmet's `up` (visor raised) redraw too)
-    if (F.prop && F.prop.type === (prop && prop.type) && ["wrapped", "open", "back", "off", "empty", "up", "cracked", "lying", "hooked", "e32fwd", "broken", "worn", "wrap"].every((k) => !!F.prop[k] === !!prop[k]) && (F.prop.wood || "") === (prop.wood || "") /* H2-E031 A: a bat breaking / another wood / the fox head taken off redraws */ && (F.prop.screen || "") === (prop.screen || "") && (F.prop.kind || "") === (prop.kind || "") && (F.prop.badge_light || "") === (prop.badge_light || "") /* H2-E033 O: the guard pistol LED */) { Object.assign(F.prop, prop, { g: F.prop.g }); return; }
+    if (F.prop && F.prop.type === (prop && prop.type) && ["wrapped", "open", "back", "off", "empty", "up", "cracked", "lying", "hooked", "e32fwd", "broken", "worn", "wrap"].every((k) => !!F.prop[k] === !!prop[k]) && (F.prop.wood || "") === (prop.wood || "") /* H2-E031 A: a bat breaking / another wood / the fox head taken off redraws */ && (F.prop.screen || "") === (prop.screen || "") && (F.prop.kind || "") === (prop.kind || "") && (F.prop.badge_light || "") === (prop.badge_light || "") /* H2-E033 O: the guard pistol LED */ && (F.prop.span ?? null) === (prop.span ?? null) && !!F.prop.latched === !!prop.latched /* archery 2026-11-23: the crossbow being spanned */) { Object.assign(F.prop, prop, { g: F.prop.g }); return; }
     if (F.prop && F.prop.g.__front && F.prop.g.__front.parentNode) F.prop.g.__front.parentNode.removeChild(F.prop.g.__front); // H2-E024: a bow's front layer (string, nocked arrow) sits outside propG
     while (F.propG.firstChild) F.propG.removeChild(F.propG.firstChild);
     F.prop = prop ? { ...prop, g: el("g", {}, F.propG) } : null;
@@ -4600,9 +4603,12 @@
       const limbs = "M22,-7.4 C21.6,-11 19.4,-14.2 17.2,-16 C16.6,-16.6 17.4,-17.4 18.2,-16.8 M22,-0.4 C21.6,3.2 19.4,6.4 17.2,8.2 C16.6,8.8 17.4,9.6 18.2,9";
       el("path", { d: limbs, fill: "none", stroke: INK, "stroke-width": 2.6, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
       el("path", { d: limbs, fill: "none", stroke: "#3a3e42", "stroke-width": 1.2, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
-      // the string: drawn back to the latch (loaded) or straight between the tips (shot)
-      el("path", { d: empty ? "M17.6,-16.4 L17.6,8.6" : "M17.6,-16.4 L5.6,-4.2 L17.6,8.6", fill: "none", stroke: "#d9d4c4", "stroke-width": 0.55, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
-      if (!empty) { // the bolt on the rail: black shaft, white vanes at the back, steel point past the riser
+      // the string: drawn back to the latch (loaded) or straight between the tips (shot); archery pass 2026-11-23: `span: 0..1` = being
+      // cranked back (no bolt), `latched: true` = back on the latch with no bolt yet
+      const span38 = o && o.span != null ? Math.max(0, Math.min(1, +o.span)) : o && o.latched ? 1 : null;
+      const sx38 = span38 == null ? null : (17.6 + (5.6 - 17.6) * span38).toFixed(2), sy38 = span38 == null ? null : (-3.9 + (-4.2 + 3.9) * span38).toFixed(2);
+      if (!(o && o.nostring)) el("path", { d: span38 != null ? `M17.6,-16.4 L${sx38},${sy38} L17.6,8.6` : empty ? "M17.6,-16.4 L17.6,8.6" : "M17.6,-16.4 L5.6,-4.2 L17.6,8.6", fill: "none", stroke: "#d9d4c4", "stroke-width": 0.55, "stroke-linecap": "round", "stroke-linejoin": "round" }, g); // nostring: the stage draws it (spanned by hand)
+      if (!empty && span38 == null) { // the bolt on the rail: black shaft, white vanes at the back, steel point past the riser
         el("path", { d: "M5.6,-6 L25.4,-6", stroke: "#2b2b2b", "stroke-width": 0.9, "stroke-linecap": "round" }, g);
         gp(g, "M5.6,-6 L8.6,-6 L7.4,-7.8 L5.4,-7.6 Z", "#f2f2ee", 0.4);
         gp(g, "M25,-6.6 L27.4,-6 L25,-5.4 Z", "#c9ccd1", 0.4);
@@ -12989,16 +12995,26 @@
         o = o || {};
         const old = el("g", {}, g); fork0(old, o);
         if (o.hay) { const hg = el("g", { transform: "translate(0,-50) rotate(-90)" }, old); forkHay(hg, -2, 14); }
-        const nw = el("g", { opacity: 0 }, g);
-        line(nw, "M-34,0 L49,0", INK, 3.1); line(nw, "M-34,0 L49,0", (o && o.color) || "#9a6a3a", 1.7);
-        ink(nw, "M48.6,-1.3 L48.6,1.3 L52,1.1 L52,-1.1 Z", "#8e959b", 0.7);
-        const tn = "M70,-6.2 L57.4,-6.2 C54,-6.2 52,-3.6 52,0 C52,3.6 54,6.2 57.4,6.2 L70,6.2 M52,0 L70,0";
-        line(nw, tn, INK, 3); line(nw, tn, "#b8bfc5", 1.6);
-        if (o.hay) forkHay(nw, 54, 15);
+        // motion 37 (2026-11-23, E038 backlog "tines pass the head"): the tine TIPS at 66 = the matrix's striking point (they reached 70)
+        const mkFork = (dx) => {
+          const G = el("g", { opacity: 0 }, g);
+          line(G, `M-34,0 L${49 + dx},0`, INK, 3.1); line(G, `M-34,0 L${49 + dx},0`, (o && o.color) || "#9a6a3a", 1.7);
+          ink(G, `M${48.6 + dx},-1.3 L${48.6 + dx},1.3 L${52 + dx},1.1 L${52 + dx},-1.1 Z`, "#8e959b", 0.7);
+          const a = 52 + dx, b = 57.4 + dx, c = 54 + dx, e = 70 + dx;
+          const tn = `M${e},-6.2 L${b},-6.2 C${c},-6.2 ${a},-3.6 ${a},0 C${a},3.6 ${c},6.2 ${b},6.2 L${e},6.2 M${a},0 L${e},0`;
+          line(G, tn, INK, 3); line(G, tn, "#b8bfc5", 1.6);
+          if (o.hay) forkHay(G, 54 + dx, 15);
+          return G;
+        };
+        const nw16 = mkFork(0); let nw37 = null; // made on the first motion-37 frame only (an older episode's DOM stays byte-identical)
+        const M37 = () => { const c = window.H2_DATA && window.H2_DATA.cast; return !!((c && c.motion >= 37) || (H2_MATRIX && H2_MATRIX._shot37)); };
+        let nw = nw16;
         const want = () => !!o.fight || castMotion() >= 16;
         g.__place = (J, st, pr) => {
           const cur = pr || o, i = cur.hand ?? 1;
-          if (!(want() && J.aim != null && i === 1)) { old.setAttribute("opacity", 1); nw.setAttribute("opacity", 0); return false; }
+          if (!(want() && J.aim != null && i === 1)) { old.setAttribute("opacity", 1); nw16.setAttribute("opacity", 0); if (nw37) nw37.setAttribute("opacity", 0); return false; }
+          if (M37() && !nw37) nw37 = mkFork(-4);
+          nw = M37() ? nw37 : nw16; const off = nw === nw37 ? nw16 : nw37; if (off) off.setAttribute("opacity", 0);
           old.setAttribute("opacity", 0); nw.setAttribute("opacity", 1);
           const flip = cur.upright === false && Math.abs(((cur.rot || 0) % 360) - 180) < 1; // stage's old staff_ground flip: not needed here
           g.setAttribute("transform", `translate(${P(J.hand[1])}) rotate(${n2(J.aim + (flip ? 0 : cur.rot || 0))}) scale(${n2(cur.scale || 1)})`);
@@ -15075,5 +15091,547 @@
     window.H2.EXT32 = { LEN: EXT_LEN, BY_KIND: EXT_BY_KIND, POSES: Object.keys(XP), M32 };
   }
   // ---- motion 32 END (rig)
+
+  // ---- H2-E018 v13 items (2026-11-23, owner: "everyone on a long survival road ends up with a weapon"). Additive: new names only.
+  //  · PROP retort_stand { color? (#6f767c steel rod), base? (#2c3034 cast iron), carry?: true } — a lab retort stand: a plain steel
+  //    rod (≈ 40) screwed into a heavy flat cast-iron base plate (≈ 19 long, seen edge-on as a thick slab, the rod near one end), a
+  //    boss-head clamp left on the rod. Swung "iron end up" in two hands like the H2-E030 coat_stand: the SAME hand-tool frame
+  //    (+y = toward the base, the base's far face = STAND_TIP 31 past the striking fist, the other hand 8 behind it), so it takes
+  //    every `stand` family pose (stand_swing / _hi / ram / low / ground) and the fight matrix (H2.MATRIX.WEAPON.retort_stand).
+  //    `carry: true` = carried upright at mid-rod by one hand (actor prop `upright: true`, pose stand_carry), base low.
+  //  · BODY gauntlets { color? (#1c1e21) } — black elbow-length chemical gauntlets on both arms: a thick rubber sleeve from just
+  //    below the elbow to the hand, a rolled cuff at the top and a rounded rubber hand (covers the fist); one solid colour (H2 look rule: no stripes).
+  //    Guide: pipeline/h2/guide/cast-items.md "H2-E018 v13".
+  {
+    const STAND_TIP = 31;
+    PROPS.retort_stand = (g, o) => {
+      const c = (o && o.color) || "#6f767c", b = (o && o.base) || "#4b5157", T = STAND_TIP, k = el("g", {}, g);
+      // the rod: from the top (−9) down into the base plate, near its end (the plate runs to the −x side)
+      pole(k, `M0,-9.4 L0,${T - 2.4}`, c, 2.6, 1.35);
+      el("path", { d: `M0.35,-7.4 L0.35,${T - 4}`, stroke: "#d4d9dd", "stroke-width": 0.42, "stroke-linecap": "round", opacity: 0.85 }, k);
+      // a boss-head clamp left on the rod (a small block + its thumbscrew)
+      el("path", { d: "M-1.9,1.2 L1.9,1.2 L1.9,4.4 L-1.9,4.4 Z", fill: "#8d9399", stroke: INK, "stroke-width": 0.7, "stroke-linejoin": "round" }, k);
+      el("path", { d: "M1.9,2.8 L4.1,2.8", stroke: INK, "stroke-width": 1.1, "stroke-linecap": "round" }, k);
+      el("circle", { cx: 4.4, cy: 2.8, r: 0.85, fill: "#8d9399", stroke: INK, "stroke-width": 0.55 }, k);
+      // the cast-iron base plate edge-on: a heavy slab 18 long × 4.6 thick, the rod's foot near its +x end; chamfered top edge, a
+      // lighter top face so it reads on a dark plate
+      el("path", { d: `M-13.6,${T - 4.2} L4,${T - 4.2} L5,${T - 3.2} L5,${T + 0.4} L-14.4,${T + 0.4} L-14.4,${T - 3.4} Z`, fill: b, stroke: INK, "stroke-width": 1.1, "stroke-linejoin": "round" }, k);
+      el("path", { d: `M-13,${T - 3.3} L4.1,${T - 3.3}`, stroke: "#8a9197", "stroke-width": 0.8, "stroke-linecap": "round", opacity: 0.95 }, k);
+      el("path", { d: `M-1.5,${T - 4.2} L-1.5,${T - 5.6} L1.5,${T - 5.6} L1.5,${T - 4.2}`, fill: "#5b6167", stroke: INK, "stroke-width": 0.7, "stroke-linejoin": "round" }, k);
+      g.__place = (J, st, pr) => {
+        const cur = pr || o || {};
+        if (!cur.carry) return false;
+        const i = cur.hand ?? 1, h = J.hand[i], e = J.elbow[i], up = cur.upright ?? true;
+        const ang = (up ? 0 : Math.atan2(h[1] - e[1], h[0] - e[0]) / D2R - 90) + (cur.rot || 0);
+        g.setAttribute("transform", `translate(${P(h)}) rotate(${n2(ang)}) scale(${n2(cur.scale || 1)}) translate(0,-13)`);
+        return true;
+      };
+    };
+    if (H2_MATRIX) H2_MATRIX.WEAPON.retort_stand = { fam: "stand", len: STAND_TIP };
+
+    Object.assign(BODY, {
+      gauntlets: {
+        make: (F, a, g) => {
+          const col = a.color || "#1c1e21";
+          return {
+            s: [0, 1].map(() => thick(g, col, 6.4, 4.6)),
+            cuff: [0, 1].map(() => thick(g, col, 7.4, 5.6)),
+            h: [0, 1].map(() => el("circle", { r: 2.85, fill: col, stroke: INK, "stroke-width": 0.95 }, g)),
+          };
+        },
+        draw: (o, J) => [0, 1].forEach((i) => {
+          const e = J.elbow[i], h = J.hand[i];
+          setD(o.s[i], `M${P(lerpP(e, h, 0.1))} L${P(lerpP(e, h, 0.95))}`);
+          setD(o.cuff[i], `M${P(lerpP(e, h, 0.06))} L${P(lerpP(e, h, 0.15))}`);
+          o.h[i].setAttribute("cx", n2(h[0])); o.h[i].setAttribute("cy", n2(h[1]));
+        }),
+        over: true,
+      },
+    });
+  }
+  // ---- H2-E018 v13 items END (rig)
+
+  // ================================================================ ARCHERY PASS 2026-11-23 (owner: "engine về bắn cung, bắn nỏ … làm cả 3 gói")
+  // Rig side. Guide: pipeline/h2/guide/archery.md "Archery pass 2026-11-23". Every item is ADDITIVE: nothing here is drawn or created
+  // unless a shot uses it (the bow view wrapper makes its own elements on the first back / front draw only).
+  //  1. arrow style `bolt` (the crossbow bolt: short dark shaft, white vanes, steel point) — flies / sticks as OBJ arrow
+  //  2. crossbow poses: `xbow_span` (nose down, a foot in the stirrup, the support hand on the crank at the butt) + cycle `xbow_crank`,
+  //     `xbow_load` (the bolt laid on the rail); the prop's `span: 0..1` / `latched: true` draw the string on its way back
+  //  3. bow poses for retrieving arrows: `bow_reach_low` (bent to a body), `bow_pull_up` (the arrow yanked out, in the draw hand),
+  //     `bow_pick` (crouched, the hand to the ground)
+  //  4. bows seen from BEHIND (shooting away into the picture) and from the FRONT (at the camera): poses `bow_nock|set|draw|loose_away`
+  //     (view back) and `…_toward` (view front); J.bow.view3 → the bow drawn edge-on (a vertical stave), the string to the draw hand,
+  //     the arrow along the depth (a short shaft, vanes end-on); ARCH.bowGeo answers for those views (the stage's arrow starts there)
+  {
+    const A24 = H2_E024;
+    const nrm3 = (v) => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
+    // ---- 1) the bolt
+    A24.ARROW.bolt = { L: 22, shaft: "#2b2b2b", w: 1.0, fletch: "#f2f2ee", fl: 3.6, fh: 1.45, head: "bodkin", headC: "#c9ccd1" };
+    // ---- 2) crossbow: spanning with the crank, loading the bolt (gun frame: hand 1 on the pistol grip, `aim` = the bow's angle,
+    // `grip2` = the support hand's point in gun units)
+    const SPAN = (c) => ({ lean: 26, bob: 14, ht: 18, legs: [{ ik: [17, -5] }, { ik: [-13, 0] }], arms: [{ a: 40, e: 30 }, { ik: [16, -30], elbow: "down" }], aim: 88, grip2: c || [-16, -2], elbow2: "down" });
+    Object.assign(POSE, {
+      xbow_span: () => SPAN(),
+      xbow_load: () => ({ lean: 10, ht: 14, legs: [{ a: 10, k: 4 }, { a: -10, k: 2 }], arms: [{ a: 40, e: 30 }, { ik: [12, -50], elbow: "down" }], aim: 16, grip2: [9, -7.5] }),
+    });
+    // spanned BY HAND (step span { by: "hand" }): the crossbow on the ground nose down (a stage object), a foot in the stirrup, both hands
+    // down at the string (limb height) → pulled up to the latch
+    Object.assign(POSE, {
+      xbow_hand_low: () => ({ lean: 50, bob: 26, ht: 22, legs: [{ ik: [16, -2] }, { ik: [-14, 0] }], arms: [{ ik: [21, -9.5], elbow: "down" }, { ik: [19, -8.5], elbow: "down" }] }),
+      xbow_hand_up: () => ({ lean: 40, bob: 22, ht: 16, legs: [{ ik: [16, -2] }, { ik: [-14, 0] }], arms: [{ ik: [21, -21.5], elbow: "down" }, { ik: [19.5, -20.5], elbow: "down" }] }),
+    });
+    CYCLE.xbow_crank = (ph) => { const th = ph * 2 * Math.PI; return SPAN([-16 + 2.6 * Math.cos(th), -2 + 2.6 * Math.sin(th)]); };
+    // ---- 3) retrieving arrows (the bow held aside in hand 0)
+    const LOWL = [{ ik: [14, 0] }, { ik: [-10, 0] }];
+    Object.assign(POSE, {
+      bow_reach_low: () => ({ lean: 48, bob: 22, ht: 16, legs: LOWL, arms: [{ ik: [6, -40], elbow: "down" }, { ik: [26, -16], elbow: "down" }], bow: { aim: 62, draw: 0, arrow: false } }),
+      bow_pull_up: () => ({ lean: 30, bob: 14, ht: 8, legs: LOWL, arms: [{ ik: [6, -44], elbow: "down" }, { ik: [24, -50], elbow: "down" }], bow: { aim: 50, draw: 0, arrow: false, hand: -70 } }),
+      bow_pick: () => ({ lean: 52, bob: 30, ht: 18, legs: LOWL, arms: [{ ik: [6, -34], elbow: "down" }, { ik: [27, -5], elbow: "down" }], bow: { aim: 66, draw: 0, arrow: false } }),
+    });
+    // ---- 4) the bow from behind / in front (view back = shooting AWAY into the picture, view front = AT the camera)
+    const LEG3 = () => [{ a: 9, k: 2 }, { a: 9, k: 2 }];
+    const v3 = (view, w, arms, bow, ht) => () => ({ view, ht: ht || 0, legs: LEG3(), arms, bow: { view3: w, ...bow } });
+    // away: the bow arm reaches forward-left past the head (the bow beside it); toward: the bow hand in front of the face, so the arrow
+    // pointing at the lens is short (the point head-on at the grip)
+    for (const [w, view, bx] of [["away", "back", -16], ["toward", "front", -5]]) {
+      POSE[`bow_nock_${w}`] = v3(view, w, [{ ik: [-13, -62], elbow: "down" }, { ik: [8, -96], elbow: "down" }], { draw: 0, arrow: false, hand: true });
+      POSE[`bow_set_${w}`] = v3(view, w, [{ ik: [bx + 2, -72], elbow: "down" }, { ik: [bx + 9, -71], elbow: "down" }], { draw: 0, arrow: true }, 2);
+      POSE[`bow_draw_${w}`] = v3(view, w, [{ ik: [bx, -80], elbow: "down" }, { ik: [5, -81], elbow: "down" }], { draw: 1, arrow: true }, 4);
+      POSE[`bow_loose_${w}`] = v3(view, w, [{ ik: [bx, -80], elbow: "down" }, { ik: [11, -77], elbow: "down" }], { draw: 0, arrow: false }, 4);
+    }
+    // ARCH.bowGeo for those views (the stage's arrow object starts at the grip, heading from the draw hand through it)
+    const bowGeo0 = A24.bowGeo;
+    A24.bowGeo = (J, prop) => {
+      const B = J && J.bow;
+      if (!(B && B.view3)) return bowGeo0(J, prop);
+      const K = A24.BOWS[prop.type] || A24.BOWS.compound_bow, G = J.hand[0], Hd = J.hand[1], d = nrm3([G[0] - Hd[0], G[1] - Hd[1]]);
+      return { K, G, d, a: [0, -1], N: Hd, rest: G, pull: B.draw || 0, T1: [G[0], G[1] - K.half], T2: [G[0], G[1] + K.half], arrow: !!B.arrow, hand: null, Hd, view3: B.view3 };
+    };
+    const P3 = (p) => `${n2(p[0])},${n2(p[1])}`;
+    function mk3(g, type, o) {
+      const K = A24.BOWS[type], long = K.kind === "long", G = el("g", {}, g), F = el("g", {}, g);
+      const sty = (o && o.arrow) || K.arrow, AR = A24.ARROW[sty] || A24.ARROW.hero;
+      return { K, G, F, AR, on: false, hidden: null,
+        staveI: el("path", { fill: "none", stroke: INK, "stroke-width": long ? 4.2 : 3.4, "stroke-linecap": "round" }, G),
+        staveC: el("path", { fill: "none", stroke: (o && o.color) || K.color, "stroke-width": long ? 2.6 : 2, "stroke-linecap": "round" }, G),
+        grip: el("path", { fill: "none", stroke: INK, "stroke-width": 4.4, "stroke-linecap": "round" }, G),
+        cams: K.kind === "compound" ? [0, 1].map(() => el("circle", { r: 2.2, fill: "#383b40", stroke: INK, "stroke-width": 0.6 }, G)) : [],
+        str: el("path", { fill: "none", stroke: K.string, "stroke-width": 0.6, "stroke-linejoin": "round", "stroke-linecap": "round" }, F),
+        shaftI: el("path", { fill: "none", stroke: INK, "stroke-width": AR.w + 0.7, "stroke-linecap": "round" }, F),
+        shaft: el("path", { fill: "none", stroke: AR.shaft, "stroke-width": AR.w, "stroke-linecap": "round" }, F),
+        vane: el("path", { fill: "none", stroke: AR.fletch || AR.shaft, "stroke-width": 1.2, "stroke-linecap": "round" }, F),
+        head: el("path", { fill: AR.headC, stroke: INK, "stroke-width": 0.4, "stroke-linejoin": "round" }, F) };
+    }
+    function draw3(V, g, J, st, o) {
+      const pr = (st && st.prop) || o || {}, B = J.bow, G0 = J.hand[0], Hd = J.hand[1], away = B.view3 === "away";
+      if (!V.on) {
+        V.hidden = [...g.children].filter((c) => c !== V.G && c !== V.F);
+        for (const c of V.hidden) c.setAttribute("opacity", 0);
+        if (g.__front) g.__front.setAttribute("opacity", 0);
+        V.G.setAttribute("opacity", 1); V.F.setAttribute("opacity", 1); V.on = true;
+      }
+      g.setAttribute("transform", "");
+      const FG = g.parentNode && g.parentNode.parentNode; if (FG && V.F.parentNode !== FG) FG.appendChild(V.F);
+      const draw = clamp01(B.draw || 0), broken = !!(pr.broken_string || pr.broken), half = V.K.half * 0.92, side = Hd[0] >= G0[0] ? 1 : -1;
+      // seen almost end-on (a few degrees off the arrow line): the limbs curve back toward the archer as it draws, thick at the riser,
+      // thin at the tips; the riser a block at the grip
+      const bend = (2.2 + 6.5 * draw) * side, T1 = [G0[0] + bend, G0[1] - half * (1 - 0.06 * draw)], T2 = [G0[0] + bend * 0.85, G0[1] + half * (1 - 0.06 * draw)];
+      const C1 = [G0[0] - bend * 0.35, G0[1] - half * 0.55], C2 = [G0[0] - bend * 0.3, G0[1] + half * 0.55], W = V.K.kind === "long" ? 1.5 : 1.25;
+      const limb = (A, C, B, w) => { const n = [1, 0]; return `M${P3([A[0] - w, A[1]])} Q${P3([C[0] - w * 0.6, C[1]])} ${P3([B[0] - 0.2, B[1]])} L${P3([B[0] + 0.2, B[1]])} Q${P3([C[0] + w * 0.6, C[1]])} ${P3([A[0] + w, A[1]])} Z`; };
+      const sd = `${limb([G0[0], G0[1] - 3], C1, T1, W)} ${limb([G0[0], G0[1] + 3], C2, T2, W)}`;
+      V.staveI.setAttribute("d", sd); V.staveC.setAttribute("d", sd);
+      V.staveI.setAttribute("fill", INK); V.staveC.setAttribute("fill", V.staveC.getAttribute("stroke")); V.staveI.setAttribute("stroke-width", 1.2); V.staveC.setAttribute("stroke-width", 0.01);
+      V.grip.setAttribute("d", `M${P3([G0[0], G0[1] - 4])} L${P3([G0[0], G0[1] + 4])}`);
+      V.cams.forEach((c, i) => { const p = i ? T2 : T1; c.setAttribute("cx", n2(p[0])); c.setAttribute("cy", n2(p[1])); });
+      const M = [G0[0] + bend * 1.25, G0[1]];
+      V.str.setAttribute("d", broken ? "" : draw > 0.02 ? `M${P3(T1)} L${P3(Hd)} L${P3(T2)}` : `M${P3(T1)} L${P3(M)} L${P3(T2)}`);
+      let N = null, tip = null;
+      const onStr = B.arrow && !broken && !pr.empty;
+      if (onStr) {
+        N = draw > 0.02 ? Hd : M;
+        const dv = [G0[0] - N[0], G0[1] - N[1]];
+        if (away) { // the point runs on into the picture: a little past the grip, small
+          tip = [G0[0] + dv[0] * 0.14, G0[1] + dv[1] * 0.14];
+          const u = nrm3([tip[0] - N[0], tip[1] - N[1]]), nx = [-u[1], u[0]];
+          V.head.setAttribute("d", `M${P3([tip[0] + u[0] * 2.2, tip[1] + u[1] * 2.2])} L${P3([tip[0] + nx[0] * 0.9, tip[1] + nx[1] * 0.9])} L${P3([tip[0] - nx[0] * 0.9, tip[1] - nx[1] * 0.9])} Z`);
+        } else { // at the camera: the point head-on at the grip (a diamond), the shaft back to the hand
+          tip = G0;
+          V.head.setAttribute("d", `M${P3([G0[0], G0[1] - 2.2])} L${P3([G0[0] + 1.7, G0[1]])} L${P3([G0[0], G0[1] + 2.2])} L${P3([G0[0] - 1.7, G0[1]])} Z`);
+        }
+        const sh = `M${P3(N)} L${P3(tip)}`; V.shaftI.setAttribute("d", sh); V.shaft.setAttribute("d", sh);
+        const r = away ? 2.2 : 1.6; // the vanes seen end-on at the nock: a small cross
+        V.vane.setAttribute("d", `M${P3([N[0] - r, N[1] - r])} L${P3([N[0] + r, N[1] + r])} M${P3([N[0] - r, N[1] + r])} L${P3([N[0] + r, N[1] - r])}`);
+      } else if (B.hand && !broken) { // an arrow drawn from the quiver, upright in the draw hand
+        const a = Hd, b = [Hd[0] + 2, Hd[1] - V.AR.L * 0.55];
+        V.shaftI.setAttribute("d", `M${P3(a)} L${P3(b)}`); V.shaft.setAttribute("d", `M${P3(a)} L${P3(b)}`);
+        V.vane.setAttribute("d", `M${P3([a[0] - 1.4, a[1] + 1])} L${P3([a[0], a[1] - 3])} L${P3([a[0] + 1.4, a[1] + 1])}`); V.head.setAttribute("d", "");
+      } else { for (const e of [V.shaftI, V.shaft, V.vane, V.head]) e.setAttribute("d", ""); }
+      g.__geo = { G: G0, d: N ? nrm3([G0[0] - N[0], G0[1] - N[1]]) : [0, -1], N: N || M, reel: null, tip: tip || G0, pull: draw };
+      return true;
+    }
+    for (const type of ["compound_bow", "longbow", "fishing_bow"]) {
+      const orig = PROPS[type];
+      if (!orig) continue;
+      PROPS[type] = (g, o) => {
+        orig(g, o);
+        const place0 = g.__place; let V = null;
+        g.__place = (J, st) => {
+          const B = J && J.bow;
+          if (B && B.view3) { V = V || mk3(g, type, o || {}); return draw3(V, g, J, st, o); }
+          if (V && V.on) { for (const c of V.hidden || []) c.setAttribute("opacity", 1); if (g.__front) g.__front.setAttribute("opacity", 1); V.G.setAttribute("opacity", 0); V.F.setAttribute("opacity", 0); V.on = false; }
+          return place0(J, st);
+        };
+      };
+    }
+  }
+
+  // ---- H2-E018 v13b items (2026-11-23, from the v13 weak-spot list). Additive: new prop fields only — a prop without them draws as before.
+  //  · carbine / marksman `mag: false` — the magazine out: an empty magazine well (a dark slot under the receiver). Read every frame from
+  //    the prop the stage passes, so a step `{ t, prop: { type: "carbine", mag: false } }` (or the stage step `mag: false | true`) takes it
+  //    out / puts it back without a redraw. Also on body `rifle_slung { mag: false }` and on loadout slots (`{ slot, item, mag: false }`).
+  //  · carbine / marksman `light: true` — a weapon light: a black torch under the handguard with a pale lens (the beam + its light on the
+  //    figures = stage.js block "H2-E018 v13b", it follows the gun). H2.V13B.LENS = the lens point in the gun frame per gun type.
+  //  · fire_axe `carry: "shoulder"` — carried on the shoulder: the haft from the fist (in front of the chest, the stage IKs that arm) over the
+  //    near shoulder, the head behind the back. `edge: "down"` turns the blade down the back (default: up, away from the neck).
+  //    On a low crawl (the stage marks J._lc13b) the axe is DRAGGED in the leading hand: lying flat on the floor, the haft trailing back.
+  //  · fire_axe `lying: true` (+ `rot` = its heading on the floor, deg; 0 = handle along the screen) — a free / dropped axe lying flat
+  //    (the head on its side, foreshortened by the floor), origin = the middle of the haft on the floor; never drawn upright.
+  //  · water_drum `anchor: "base"` — a free drum standing ON its origin (origin = the bottom middle; without it the drum hangs below
+  //    its origin like the carried one).
+  //    Guide: pipeline/h2/guide/cast-items.md "H2-E018 v13b items".
+  {
+    const LENS13B = { carbine: [22.2, 0.2], marksman: [24.8, 0.2] }, WELL13B = { carbine: [4.6, 8.6], marksman: [4.8, 8.6] };
+    const TORCH13B = { carbine: 13.6, marksman: 16.2 };
+    // the empty well / the torch, made on first use (an old prop never gets them: its DOM stays identical)
+    const sync13b = (g, type, cur) => {
+      if (!cur) return;
+      if (cur.mag === false) {
+        if (!g.__mw13) { const w = WELL13B[type]; g.__mw13 = gp(g, `M${w[0]},-1.2 L${w[1]},-1.2 L${w[1] - 0.3},0.6 L${w[0] + 0.2},0.6 Z`, "#0b0c0d", 0.6); }
+        if (g.__mag) g.__mag.setAttribute("opacity", 0);
+        g.__mw13.setAttribute("opacity", 1);
+      } else if (g.__mw13) g.__mw13.setAttribute("opacity", 0);
+      if (cur.light) {
+        if (!g.__tl13) {
+          const x0 = TORCH13B[type], L = LENS13B[type], T = el("g", {}, g);
+          gp(T, `M${x0},-1.6 L${L[0] - 1.4},-1.6 L${L[0] - 1.4},2 L${x0},2 Z`, "#17191b", 0.6); // the torch body on the rail
+          gp(T, `M${L[0] - 1.6},-2.2 L${L[0] - 0.2},-2.2 L${L[0] - 0.2},2.6 L${L[0] - 1.6},2.6 Z`, "#3b3f44", 0.55); // the bezel
+          el("ellipse", { cx: L[0], cy: L[1], rx: 0.55, ry: 1.9, fill: "#f6f8e6", stroke: INK, "stroke-width": 0.4 }, T); // the lens
+          g.__tl13 = T;
+        }
+        g.__tl13.setAttribute("opacity", 1);
+      } else if (g.__tl13) g.__tl13.setAttribute("opacity", 0);
+    };
+    for (const type of ["carbine", "marksman"]) {
+      const g0 = PROPS[type];
+      PROPS[type] = (g, o) => {
+        g0(g, o);
+        sync13b(g, type, o);
+        const p0 = g.__place;
+        if (p0) g.__place = (J, st, pr) => { const r = p0(J, st, pr); sync13b(g, type, (st && st.prop) || pr || o); return r; };
+      };
+    }
+    { // rifle_slung { mag: false, light: true } (the drawing is made once: the item does not change during a shot)
+      const rs0 = BODY.rifle_slung;
+      BODY.rifle_slung = { ...rs0, make: (F, a, g) => { const o = rs0.make(F, a, g); if (o && o.g && a && (a.mag === false || a.light)) sync13b(o.g, LENS13B[a.gun] ? a.gun : "carbine", a); return o; } };
+    }
+
+    // ---- fire_axe: lying flat (free / dropped / dragged), carried on the shoulder
+    const FA_HEAD13B = [[32.4, -2.8], [32.6, -5.6], [30.4, -9.2], [28.4, -12.6], [33, -14.4], [39.4, -14.4], [44, -12.6], [42, -9.2], [39.8, -5.6], [40, -2.8], [40, 2.8], [37.6, 7.8], [34.8, 7.8], [32.4, 2.8]];
+    const FA_K13B = 0.36; // the floor's foreshortening (across the screen = 1, into the depth = 0.36)
+    // the axe lying on the floor, heading `yaw` (deg): handle -4 … 38 along the heading, the head flat on its side; origin = `at` along the
+    // handle (17 = the middle of the haft; 28 = just under the head: the grip of a dragged axe)
+    function lyingAxe13b(parent, yaw, at) {
+      const r = (yaw || 0) * D2R, c = Math.cos(r), s = Math.sin(r);
+      const pr = (x, y) => { const u = x - at; return [u * c - y * s, FA_K13B * (u * s + y * c)]; };
+      const G = el("g", {}, parent), Q = (p) => P(pr(p[0], p[1]));
+      el("ellipse", { cx: n2(pr(17, 0)[0]), cy: n2(pr(17, 0)[1] + 1.2), rx: n2(Math.abs(23 * c) + 6), ry: n2(2.6 + Math.abs(9 * s) * FA_K13B), fill: "#000", opacity: 0.16 }, G); // its shadow
+      pole(G, `M${Q([-4, 0])} L${Q([38, 0])}`, "#b9874e", 3.2, 1.9);
+      el("path", { d: "M" + FA_HEAD13B.map(Q).join(" L") + " Z", fill: "#c8102e", stroke: INK, "stroke-width": 1, "stroke-linejoin": "round" }, G);
+      el("path", { d: `M${Q([29.4, -11.8])} L${Q([36.2, -12.9])} L${Q([43, -11.8])}`, fill: "none", stroke: "#e4e8ea", "stroke-width": 1.1, "stroke-linecap": "round", "stroke-linejoin": "round" }, G);
+      return G;
+    }
+    const fa0 = PROPS.fire_axe;
+    PROPS.fire_axe = (g, o) => {
+      if (o && o.lying) { // free prop: OBJ.prop turns the group by `rot` — undo that, the heading is drawn into the floor instead
+        const inner = el("g", { transform: `rotate(${n2(-(o.rot || 0))})` }, g);
+        lyingAxe13b(inner, o.rot || 0, 17);
+        return;
+      }
+      fa0(g, o);
+      const p0 = g.__place;
+      g.__place = (J, st, pr) => {
+        const cur = (st && st.prop) || pr || o || {}, i = cur.hand ?? 1;
+        const lc = !!(J && J._lc13b), sh = !lc && cur.carry === "shoulder";
+        if (!lc && !sh) { // the usual hold: put back what a drag hid, then the old placement
+          if (g.__std13) { g.__std13.forEach((e) => e.removeAttribute("visibility")); g.__drag13.setAttribute("visibility", "hidden"); }
+          return p0 ? p0(J, st, pr) : false;
+        }
+        if (lc) { // dragged in the leading hand: lying flat, the haft trailing back along the floor
+          if (!g.__drag13) { g.__std13 = Array.from(g.children); g.__drag13 = lyingAxe13b(g, -8, 28); }
+          g.__std13.forEach((e) => e.setAttribute("visibility", "hidden")); g.__drag13.removeAttribute("visibility");
+          const h = J.hand[i];
+          g.setAttribute("transform", `translate(${n2(h[0])},${n2(Math.max(h[1], -2.6))}) scale(${n2(cur.scale || 1)})`);
+          return true;
+        }
+        if (g.__std13) { g.__std13.forEach((e) => e.removeAttribute("visibility")); g.__drag13.setAttribute("visibility", "hidden"); }
+        // on the shoulder: from the fist through the top of the near shoulder; the fist holds the haft 3 up from its butt
+        const h = J.hand[i], u = J.up || [0, -1], side = !J.view || J.view === "side";
+        const R = side ? [J.sh[0] + u[0] * 2.6 + u[1] * 2.2, J.sh[1] + u[1] * 2.6 - u[0] * 2.2] : [h[0] + (h[0] - J.sh[0]) * 0.2, h[1] - 12]; // front / back: the haft up over the shoulder
+        let a = Math.atan2(R[1] - h[1], R[0] - h[0]) / D2R;
+        if (Math.hypot(R[0] - h[0], R[1] - h[1]) < 2) a = -150;
+        const e32 = !!cur.e32fwd, flip = cur.edge === "down";
+        // e32fwd frame: the haft along +y (edge on −x); old frame: along +x (blade on −y)
+        const T = e32 ? `rotate(${n2(a - 90)})${flip ? " scale(-1,1)" : ""} translate(0,-3)` : `rotate(${n2(a)})${flip ? "" : " scale(1,-1)"} translate(-3,0)`;
+        g.setAttribute("transform", `translate(${P(h)}) ${T} scale(${n2(cur.scale || 1)})`);
+        return true;
+      };
+    };
+
+    // ---- water_drum `anchor: "base"`: the drum stands on its origin
+    const wd0 = PROPS.water_drum;
+    PROPS.water_drum = (g, o) => { if (o && o.anchor === "base" && !o.back) return wd0(el("g", { transform: "translate(1,-27.6)" }, g), o); return wd0(g, o); };
+
+    window.H2.V13B = { LENS: LENS13B, lyingAxe: lyingAxe13b };
+  }
+  // ---- H2-E018 v13b items END (rig)
+
+  // ================================================================ ANIMALS PASS 1, 2026-11-23 (owner: "Engine về động vật … làm gói 1 trước")
+  // Rig side. Guide: pipeline/h2/guide/animals-farm-site.md "Animals pass 1 (2026-11-23)". Additive: a species / pose nobody names
+  // draws nothing new; the horse's extras (mane, tack, reins) hook in through H2_E038.make / draw, only for `sp.horse`.
+  //  1. species `horse` (bay by default, `color` / `headColor` / `mane`): long legs, a deep barrel, a long neck with a mane, a long head
+  //     with pricked ears and a forelock, a long tail; `tack: false` = no saddle / bridle. Poses `rear` (up on the hind legs), `buck`
+  //     (hind legs kicked up, head down), `spook` (head flung up, braced back); every animal gait (walk / trot / run = the gallop).
+  //  2. dog fight poses (any dog: collie / terrier / spaniel / labrador): `bite_pull` (jaws shut on a leg, braced back, tugging),
+  //     `bite_high` (reared on the hind legs, jaws on an arm), `lunge` (a leap, legs stretched, jaws open), `snarl` (head low, teeth).
+  //  3. rider poses (people): `ride_horse` (astride, the actor's y = the HIP on the saddle), `ride_gallop` (up in the stirrups, crouched
+  //     forward), `horse_mount` (a leg swinging over).
+  //  4. H2.animalPts(spec, pose) → { saddle, head, mouth (figure units), tilt (deg) } — the stage seats riders and aims bites with it.
+  {
+    const sh3 = (c, k) => shadeC(c, k);
+    SPECIES.horse = { legU: 21, legL: 24, bl: 66, bh: 31, lw: 3.5, body: "#7a4a2a", head: "#7a4a2a", neckLen: 28, neckW: 12, stride: 92, waist: -1, horse: true, headScale: 1,
+      head2: (F, h, col, eye) => {
+        const ink = { stroke: INK, "stroke-width": 1.2, "stroke-linejoin": "round" }, mane = F.spec.mane || "#1e1611";
+        F.ears.push(el("path", { d: "M-1.6,-3.6 L-0.4,-12 L2.6,-4.6 Z", fill: col, ...ink }, h));
+        el("path", { d: "M-5,-3.4 C-1,-7.4 5,-6.2 9,-1.8 L18.4,6.6 C20.6,8.8 19.8,12.6 16.6,12.8 L12.4,12.6 C8.6,12.2 2.4,9 -2,5.2 C-5.4,2.4 -6.8,-1 -5,-3.4 Z", fill: col, ...ink }, h);
+        el("path", { d: "M14.8,8.2 C16.6,7.6 18.8,8.8 18.8,10.6 C18.6,12.2 16.8,12.8 15.2,12.4 Z", fill: sh3(col, 0.62), stroke: "none" }, h); // the dark muzzle
+        el("circle", { cx: 17.2, cy: 9.6, r: 0.75, fill: INK }, h);
+        el("path", { d: "M-1.8,-5.4 C0.4,-7 2.6,-6.4 3.8,-4.6 C2.6,-4.4 1.6,-3.2 1.2,-1.8 C0.2,-3 -0.8,-4.2 -1.8,-5.4 Z", fill: mane, stroke: INK, "stroke-width": 0.6, "stroke-linejoin": "round" }, h); // forelock
+        if (F.spec.blaze) el("path", { d: "M4.2,-3.6 C7.6,-0.8 11.6,3 15.2,7.4 C13,6.8 9.6,4 6.4,0.6 C5.2,-0.8 4.4,-2.2 4.2,-3.6 Z", fill: "#f2efe6", stroke: "none" }, h);
+        F.eye = eye(); F.eye.e.setAttribute("transform", "translate(3.2,-1.2) scale(1.05)");
+        if (F.spec.tack !== false) { // the bridle: browband, cheekpiece, noseband, the bit ring
+          el("path", { d: "M-0.6,-5.2 L2.2,-1.8 L5.6,4.4 M11.2,5.4 C13.6,3.6 16.4,4.2 18,6.4 M5.6,4.4 L12.6,9", fill: "none", stroke: "#3a2416", "stroke-width": 1.1, "stroke-linecap": "round" }, h);
+          el("circle", { cx: 13.4, cy: 10.4, r: 1, fill: "none", stroke: "#b8bfc5", "stroke-width": 0.6 }, h);
+        }
+      },
+      tail2: (F, tb, tsw, t) => {
+        const sway = 1.6 * Math.sin(t * 1.9 + hash(F.id) % 5) + tsw * 6, mane = F.spec.mane || "#1e1611";
+        if (!F._tail39) { F._tail39 = el("path", { fill: mane, stroke: INK, "stroke-width": 0.9, "stroke-linejoin": "round" }, null); F.g.insertBefore(F._tail39, F.tail); }
+        const a = add(tb, [0.4, -0.6]), m = add(tb, [-6 - sway * 0.4, 10]), e = add(tb, [-5 - sway, 28 - Math.abs(tsw) * 8]);
+        F._tail39.setAttribute("d", `M${P(a)} C${P(add(m, [3, -4]))} ${P(add(e, [3.4, -2]))} ${P(add(e, [1.6, 1]))} C${P(add(e, [-1.6, 1.2]))} ${P(add(m, [-3.2, 2]))} ${P(add(a, [-2.6, 1.2]))} Z`);
+        F.tail.setAttribute("d", ""); F.tailTip.setAttribute("d", "");
+      } };
+    // poses for the horse (any four-legged animal can use them)
+    Object.assign(APOSE, {
+      // leg angles turn with the body: a rear (body tilted 46° nose-up) stands the hind legs straight with a ≈ +46, folds the forelegs up
+      rear: () => ({ legs: [{ a: 128, k: 118 }, { a: 140, k: 128 }, { a: 40, k: -18 }, { a: 52, k: -10 }], neck: 54, tilt: -46, tail: -0.4, mouth: 0.4 }),
+      buck: () => ({ legs: [{ a: -26, k: 0 }, { a: -16, k: 4 }, { a: -92, k: -40 }, { a: -80, k: -30 }], neck: -22, tilt: 26, tail: 0.8 }),
+      spook: () => ({ legs: [{ a: 22, k: 10 }, { a: 14, k: 4 }, { a: -2, k: -30 }, { a: -10, k: -40 }], neck: 70, tilt: -8, tail: 0.7, mouth: 0.3 }),
+      // dogs
+      bite_pull: () => ({ legs: [{ a: 26, k: 8 }, { a: 18, k: 4 }, { a: -14, k: -50 }, { a: -22, k: -56 }], neck: 4, tilt: 8, tail: -0.2, mouth: 0.18 }),
+      bite_high: () => ({ legs: [{ a: 54, k: 96 }, { a: 64, k: 110 }, { a: 4, k: -24 }, { a: 12, k: -14 }], neck: 34, tilt: -50, tail: 0.3, mouth: 0.18 }),
+      lunge: () => ({ legs: [{ a: 64, k: 20 }, { a: 54, k: 14 }, { a: -58, k: -10 }, { a: -66, k: -14 }], neck: 22, tilt: -6, tail: 0.5, mouth: 0.9 }),
+      // a small dog hanging off an arm by its jaws: the body hangs below the head, legs dangling (attached to the target)
+      bite_hang: () => ({ legs: [{ a: 20, k: 30 }, { a: 10, k: 20 }, { a: -4, k: -30 }, { a: -14, k: -40 }], neck: 30, tilt: -64, tail: -0.5, mouth: 0.18 }),
+      // alive, lying on its side (legs out, eye open): the dog spent / the horse down
+      lie_side: () => ({ legs: [{ a: 0, k: 0 }, { a: 0, k: 0 }, { a: 0, k: 0 }, { a: 0, k: 0 }], neck: -4, lie: true, dead: true, open: true }),
+      snarl: () => ({ legs: [{ a: 22, k: 40 }, { a: 16, k: 34 }, { a: -8, k: -30 }, { a: -12, k: -34 }], neck: 8, tilt: 6, tail: -0.4, mouth: 0.42 }),
+    });
+    // a dog holding its ground after a bite / at a dead one: head pumping forward, jaws snapping, a half step in and back
+    ANIMAL_CYCLE.snarl = (ph) => { const th = ph * 2 * Math.PI, p = APOSE.snarl(), u = Math.max(0, Math.sin(th)); p.neck = 6 + 12 * u; p.mouth = 0.2 + 0.6 * u; p.tilt = 6 - 5 * u; p.legs = p.legs.map((L, i) => ({ a: L.a + (i < 2 ? 10 : -6) * u, k: L.k })); return p; };
+    // ---- the rider (people). Root = the HIP on the saddle (bob 46: the hip at the actor's y), legs down the flank, hands at the reins.
+    Object.assign(POSE, {
+      // both legs on one line: the far leg hangs on the far side of the horse, hidden behind it (weak-spot pass 2026-11-23)
+      ride_horse: () => ({ bob: 46, lean: 4, ht: 2, air: true, legs: [{ a: 32, k: 64 }, { a: 32, k: 64 }], arms: [{ ik: [15, -15], elbow: "down" }, { ik: [17, -13], elbow: "down" }] }),
+      ride_gallop: () => ({ bob: 40, lean: 26, ht: 10, air: true, legs: [{ a: 44, k: 90 }, { a: 44, k: 90 }], arms: [{ ik: [22, -16], elbow: "down" }, { ik: [24, -14], elbow: "down" }] }),
+      // seen from the front / from behind: astride, a leg down each side of the barrel
+      ride_front: () => ({ view: "front", bob: 46, ht: 2, air: true, legs: [{ ik: [-14, 34] }, { ik: [14, 34] }], arms: [{ ik: [-4, -12] }, { ik: [4, -12] }] }),
+      ride_back: () => ({ view: "back", bob: 46, ht: 2, air: true, legs: [{ ik: [-14, 34] }, { ik: [14, 34] }], arms: [{ ik: [-4, -12] }, { ik: [4, -12] }] }),
+      horse_mount: () => ({ bob: 30, lean: 18, ht: 4, air: true, legs: [{ a: -70, k: 20 }, { a: 10, k: 50 }], arms: [{ ik: [16, -30], elbow: "down" }, { ik: [10, -34], elbow: "down" }] }),
+    });
+    // ---- FRONT / BACK VIEWS (weak-spot pass 2026-11-23): any four-legged animal seen head-on (coming at the camera) or from behind
+    // (going away). drawAnimal hands over when st.view is "front" / "back" (the stage sets it: an animal's `view` / steps / motion 39 auto
+    // on a walk along the depth). Same units / root as the side view (the root = the ground under the middle); the gait cycles drive the legs
+    // (a bent knee in the side pose = that foot lifted); the head per kind (horse, dog, cattle, sheep, deer); the tail from behind.
+    const FBK = (sp, spec) => { const sk = spec.species || ""; return sp.horse ? "horse" : ["cow", "bullock", "calf"].includes(sk) ? "cattle" : sk === "sheep" ? "sheep" : sk === "deer_hind" ? "deer" : "dog"; };
+    const FBS = { horse: 1.6, cattle: 2.0, sheep: 1.3, deer: 1.4 };
+    function fbHeads(E, F, kind, col, body) {
+      const ink = { stroke: INK, "stroke-width": 1.1, "stroke-linejoin": "round" }, hF = E.headF, hB = E.headB, mane = F.spec.mane || "#1e1611";
+      const eyes = []; const eye = (x, y) => { const e = el("g", { transform: `translate(${x},${y})` }, hF); el("circle", { r: 1.1, fill: "#f4f1e8", stroke: INK, "stroke-width": 0.45 }, e); eyes.push(el("ellipse", { rx: 0.6, ry: 0.8, fill: INK }, e)); };
+      if (kind === "horse" || kind === "deer") {
+        const ear = kind === "deer" ? "M-2.6,-2 C-6.4,-6 -7.4,-9 -6,-10 C-4,-8.6 -2.8,-6 -1.6,-3 Z" : "M-2.8,-2.6 L-4,-9.6 L-1.2,-3.6 Z";
+        for (const sx of [1, -1]) { el("path", { d: ear, fill: col, ...ink, transform: `scale(${sx},1)` }, hF); el("path", { d: ear, fill: col, ...ink, transform: `scale(${sx},1)` }, hB); }
+        el("path", { d: "M-4.2,-1.4 C-4.4,-4.8 4.4,-4.8 4.2,-1.4 L2.9,14.6 C2.7,17.8 -2.7,17.8 -2.9,14.6 Z", fill: col, ...ink }, hF);
+        el("path", { d: "M-2.8,13 C-2.6,17.4 2.6,17.4 2.8,13 Z", fill: shadeC(col, 0.62), stroke: "none" }, hF);
+        el("circle", { cx: -1.3, cy: 15.6, r: 0.6, fill: INK }, hF); el("circle", { cx: 1.3, cy: 15.6, r: 0.6, fill: INK }, hF);
+        if (F.spec.blaze) el("path", { d: "M-1,-3.6 L1,-3.6 L1.3,12 L-1.3,12 Z", fill: "#f2efe6", stroke: "none" }, hF);
+        if (kind === "horse") { el("path", { d: "M-2.2,-4.6 C-1,-6.2 1,-6.2 2.2,-4.6 C1.2,-3.6 0.6,-2.2 0,-0.6 C-0.6,-2.2 -1.2,-3.6 -2.2,-4.6 Z", fill: mane, stroke: INK, "stroke-width": 0.5 }, hF); if (F.spec.tack !== false) el("path", { d: "M-3.9,1 L3.9,1 M-3.4,10.4 L3.4,10.4", fill: "none", stroke: "#3a2416", "stroke-width": 1 }, hF); }
+        eye(-3.6, 2.4); eye(3.6, 2.4);
+        el("path", { d: "M-4.2,-1 C-4.4,-4.8 4.4,-4.8 4.2,-1 L3.4,8 C1.6,9.4 -1.6,9.4 -3.4,8 Z", fill: col, ...ink }, hB); // the back of the head
+        if (kind === "horse") el("path", { d: "M-1.4,-3.6 L1.4,-3.6 L1,9 L-1,9 Z", fill: mane, stroke: "none" }, hB);
+      } else if (kind === "cattle") {
+        for (const sx of [1, -1]) { el("path", { d: "M-5.4,-0.6 C-9,-2.4 -11,-1 -10.6,0.6 C-9,1.6 -6.8,1 -5,0.6 Z", fill: col, ...ink, transform: `scale(${sx},1)` }, hF); el("path", { d: "M-5.4,-0.6 C-9,-2.4 -11,-1 -10.6,0.6 C-9,1.6 -6.8,1 -5,0.6 Z", fill: col, ...ink, transform: `scale(${sx},1)` }, hB); }
+        if (F.spec.species === "bullock") for (const sx of [1, -1]) el("path", { d: "M-4,-3.4 C-6,-6 -8.6,-6.4 -9.4,-4.6", fill: "none", stroke: "#e8e0c8", "stroke-width": 1.4, "stroke-linecap": "round", transform: `scale(${sx},1)` }, hF);
+        el("path", { d: "M-5.8,-2.2 C-5.8,-6 5.8,-6 5.8,-2.2 L4.4,10 C4.2,13.6 -4.2,13.6 -4.4,10 Z", fill: col, ...ink }, hF);
+        el("path", { d: "M-4.2,9 C-4,13.4 4,13.4 4.2,9 Z", fill: F.spec.species === "cow" ? "#e8b9b0" : "#6b6b6b", stroke: INK, "stroke-width": 0.7 }, hF);
+        eye(-3.8, 1.4); eye(3.8, 1.4);
+        el("path", { d: "M-5.8,-2.2 C-5.8,-6 5.8,-6 5.8,-2.2 L4.6,6 C2,8 -2,8 -4.6,6 Z", fill: col, ...ink }, hB);
+      } else if (kind === "sheep") {
+        for (const sx of [1, -1]) el("path", { d: "M-2.6,0 C-6,-1.4 -8,-0.2 -7.6,1 C-6.2,1.8 -4,1.4 -2.4,1.2 Z", fill: col, ...ink, transform: `scale(${sx},1)` }, hF);
+        el("path", { d: "M-3,-1 C-3,-4.6 3,-4.6 3,-1 L2,6.4 C1.6,8.4 -1.6,8.4 -2,6.4 Z", fill: col, ...ink }, hF);
+        el("path", { d: "M-4,-3.4 C-3,-6.2 3,-6.2 4,-3.4 C2.6,-2.6 -2.6,-2.6 -4,-3.4 Z", fill: body, stroke: INK, "stroke-width": 0.8 }, hF);
+        eye(-1.6, 0.6); eye(1.6, 0.6);
+        el("path", { d: ell(0, 0, 3.4, 3.6), fill: body, stroke: INK, "stroke-width": 1 }, hB);
+      } else { // dogs
+        const floppy = ["labrador", "spaniel"].includes(F.spec.species), earC = shadeC(col, floppy ? 1.4 : 1);
+        for (const sx of [1, -1]) { const d = floppy ? "M-3.6,-2.6 C-6.4,-2 -6.8,2.4 -5.4,4.6 C-4.6,5.6 -3.4,4.8 -3.2,3.4 Z" : "M-3,-3 L-4.6,-8.4 L-0.8,-4.4 Z"; el("path", { d, fill: earC, ...ink, transform: `scale(${sx},1)` }, hF); el("path", { d, fill: earC, ...ink, transform: `scale(${sx},1)` }, hB); }
+        el("path", { d: ell(0, 0, 4.6, 4.4), fill: col, ...ink }, hF);
+        el("path", { d: ell(0, 3.6, 2.8, 2.2), fill: shadeC(col, F.spec.species === "collie" ? 1 : 1.18), stroke: INK, "stroke-width": 0.8 }, hF);
+        if (F.spec.species === "collie") el("path", { d: "M-0.9,-4.2 L0.9,-4.2 L1.4,5 L-1.4,5 Z", fill: "#f4f1e8", stroke: "none" }, hF);
+        el("path", { d: ell(0, 2.6, 1.1, 0.8), fill: INK, stroke: "none" }, hF);
+        E.mouthF = el("path", { d: "M-1.6,5 C-0.6,6.4 0.6,6.4 1.6,5", fill: "#5a2424", stroke: INK, "stroke-width": 0.5, opacity: 0 }, hF);
+        eye(-2, -0.6); eye(2, -0.6);
+        el("path", { d: ell(0, 0, 4.6, 4.4), fill: col, ...ink }, hB);
+      }
+      E.eyes = eyes;
+    }
+    function fbMake(F) {
+      const sp = F.sp, kind = FBK(sp, F.spec), body = F.spec.color || sp.body, headC = F.spec.headColor || sp.head, lw = sp.lw, g = el("g", {}, F.g);
+      const leg = (w) => el("path", { fill: "none", stroke: INK, "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+      const E = { g, kind, shadow: el("ellipse", { cx: 0, cy: 0.5, fill: "#000", opacity: 0.2 }, g) };
+      E.farLegs = [leg(lw * 0.85), leg(lw * 0.85)];
+      E.neck = el("path", { fill: "none", stroke: INK, "stroke-width": sp.neckW + 2.4, "stroke-linecap": "round" }, g); E.neckC = el("path", { fill: "none", stroke: body, "stroke-width": sp.neckW, "stroke-linecap": "round" }, g);
+      E.headB = el("g", {}, g);
+      E.body = el("path", { fill: body, stroke: INK, "stroke-width": 2, "stroke-linejoin": "round" }, g);
+      E.tack = sp.horse && F.spec.tack !== false ? el("path", { fill: F.spec.saddleCloth || "#2f4a6a", stroke: INK, "stroke-width": 0.8, "stroke-linejoin": "round" }, g) : null;
+      E.tail = el("path", { fill: "none", stroke: INK, "stroke-width": lw * 0.9, "stroke-linecap": "round" }, g);
+      E.tailHair = el("path", { fill: F.spec.mane || "#1e1611", stroke: INK, "stroke-width": 0.8, "stroke-linejoin": "round" }, g);
+      E.nearLegs = [leg(lw), leg(lw)];
+      E.headF = el("g", {}, g);
+      fbHeads(E, F, kind, headC, body);
+      return E;
+    }
+    function fbDraw(F, st) {
+      const sp = F.sp, ap = animalPose(st.pose), t = st.t || 0, s = (st.s || 1) * (F.spec.height || 1), front = st.view === "front";
+      if (!F._fb39on) { F._fb39hid = [...F.g.children].filter((c) => !F.fb39 || c !== F.fb39.g); for (const c of F._fb39hid) c.setAttribute("opacity", 0); F._fb39on = true; }
+      const E = F.fb39 || (F.fb39 = fbMake(F)); E.g.setAttribute("opacity", 1);
+      F.g.setAttribute("transform", `translate(${n2(st.x)},${n2(st.y)}) scale(${n2(s)},${n2(s)})`);
+      if (st.alpha != null) F.g.setAttribute("opacity", n2(st.alpha));
+      // draw order: from the front the chest hides the hind legs and the head is in front; from behind the head is beyond the rump
+      if (E._front !== front) { const ord = front ? [E.shadow, ...E.farLegs, E.tail, E.tailHair, E.neck, E.neckC, E.headB, E.body, E.tack, ...E.nearLegs, E.headF] : [E.shadow, ...E.farLegs, E.neck, E.neckC, E.headB, E.headF, E.body, E.tack, E.tail, E.tailHair, ...E.nearLegs]; for (const e of ord) if (e) E.g.appendChild(e); E._front = front; }
+      E.headF.setAttribute("opacity", front ? 1 : 0); E.headB.setAttribute("opacity", front ? 0 : 1);
+      const legLen = sp.legU + sp.legL, wide = E.kind === "sheep" ? 0.62 : E.kind === "cattle" ? 0.5 : 0.42, W = sp.bh * wide, rear = Math.min(0, ap.tilt || 0), lift0 = -rear * 0.5;
+      const cy = (ap.lie ? -sp.bh * 0.45 : -(legLen + sp.bh * 0.5)) - (ap.bob || 0) - lift0, far = sp.bl * 0.07;
+      const legD = (L, x, top, foot, outward) => { const lift = clamp01((Math.abs(L.k || 0) - 4) / 80), fy = foot - lift * legLen * 0.32, ky = (top + fy) / 2, kx = x + outward * lift * 2.4; return `M${n2(x)},${n2(top)} L${n2(kx)},${n2(ky)} L${n2(x)},${n2(fy)}`; };
+      const legs = ap.legs || [{}, {}, {}, {}], fore = [legs[0], legs[1]], hind = [legs[2], legs[3]];
+      if (ap.lie) { [...E.farLegs, ...E.nearLegs].forEach((e) => e.setAttribute("d", "")); }
+      else {
+        const nearL = front ? fore : hind, farL = front ? hind : fore, nx = W * (front ? 0.5 : 0.56), fx2 = W * (front ? 0.62 : 0.4);
+        const rearUp = rear < -20 && front; // a rear seen head-on: the forelegs fold up in front of the chest
+        E.nearLegs.forEach((e, i) => { const sx = i ? -1 : 1; if (rearUp) { e.setAttribute("d", `M${n2(sx * nx)},${n2(cy + sp.bh * 0.2)} L${n2(sx * nx * 1.3)},${n2(cy + sp.bh * 0.55)} L${n2(sx * nx * 0.7)},${n2(cy + sp.bh * 0.7)}`); return; } e.setAttribute("d", legD(nearL[i] || {}, sx * nx, cy + sp.bh * 0.25, 0, sx)); });
+        E.farLegs.forEach((e, i) => { const sx = i ? -1 : 1; e.setAttribute("d", legD(farL[i] || {}, sx * fx2, cy + sp.bh * 0.15, -far, sx)); });
+      }
+      // body: the chest (front) / the haunches (behind); sheep: a fleece cloud
+      const ry = sp.bh * 0.52;
+      let bd;
+      if (sp.fluffy) { const n = 12; bd = ""; for (let i = 0; i <= n; i++) { const an = (i / n) * 2 * Math.PI, p = [Math.cos(an) * (W + 1), cy + Math.sin(an) * (ry + 0.6)]; bd += i === 0 ? `M${n2(p[0])},${n2(p[1])}` : ` A2.4,2.4 0 0 1 ${n2(p[0])},${n2(p[1])}`; } bd += " Z"; }
+      else if (front) bd = `M${n2(-W)},${n2(cy - ry * 0.2)} C${n2(-W)},${n2(cy - ry * 1.05)} ${n2(W)},${n2(cy - ry * 1.05)} ${n2(W)},${n2(cy - ry * 0.2)} C${n2(W * 1.02)},${n2(cy + ry * 0.7)} ${n2(W * 0.5)},${n2(cy + ry)} 0,${n2(cy + ry)} C${n2(-W * 0.5)},${n2(cy + ry)} ${n2(-W * 1.02)},${n2(cy + ry * 0.7)} ${n2(-W)},${n2(cy - ry * 0.2)} Z`;
+      else bd = `M0,${n2(cy - ry * 0.95)} C${n2(W * 0.9)},${n2(cy - ry * 1.1)} ${n2(W * 1.15)},${n2(cy + ry * 0.2)} ${n2(W * 0.85)},${n2(cy + ry * 0.85)} C${n2(W * 0.5)},${n2(cy + ry * 1.05)} ${n2(W * 0.08)},${n2(cy + ry * 0.7)} 0,${n2(cy + ry * 0.3)} C${n2(-W * 0.08)},${n2(cy + ry * 0.7)} ${n2(-W * 0.5)},${n2(cy + ry * 1.05)} ${n2(-W * 0.85)},${n2(cy + ry * 0.85)} C${n2(-W * 1.15)},${n2(cy + ry * 0.2)} ${n2(-W * 0.9)},${n2(cy - ry * 1.1)} 0,${n2(cy - ry * 0.95)} Z`;
+      E.body.setAttribute("d", bd);
+      if (E.tack) E.tack.setAttribute("d", `M${n2(-W * 1.06)},${n2(cy - ry * 0.75)} L${n2(-W * 0.5)},${n2(cy - ry * 1.02)} L${n2(W * 0.5)},${n2(cy - ry * 1.02)} L${n2(W * 1.06)},${n2(cy - ry * 0.75)} L${n2(W * 1.02)},${n2(cy - ry * 0.2)} L${n2(-W * 1.02)},${n2(cy - ry * 0.2)} Z`);
+      // neck + head: the poll above (or, grazing, below) the chest top; the head hangs from the poll, facing the camera / away
+      const k = FBS[E.kind] || clamp(sp.bh / 11.6, 0.7, 1.6), na = (ap.neck ?? 34) * D2R, top = cy - ry * 0.9, nl = sp.neckLen * (front ? 0.75 : 0.6);
+      const poll = [0, top - nl * Math.sin(na) - (front ? 0 : 2)], headY = poll[1] + (front ? 0 : -1);
+      E.neck.setAttribute("d", `M0,${n2(top + 2)} L0,${n2(poll[1])}`); E.neckC.setAttribute("d", `M0,${n2(top + 2)} L0,${n2(poll[1])}`);
+      const nod = 1 + 0.03 * Math.sin(t * 1.7 + hash(F.id) % 5), hk = (ap.neck ?? 34) < 0 ? 0.8 : 1;
+      E.headF.setAttribute("transform", `translate(0,${n2(headY)}) scale(${n2(k * nod)},${n2(k * hk)})`); E.headB.setAttribute("transform", `translate(0,${n2(headY)}) scale(${n2(k)},${n2(k)})`);
+      if (E.mouthF) E.mouthF.setAttribute("opacity", (ap.mouth || 0) > 0.15 ? 1 : 0);
+      const bl = blink(F.id, t); for (const e of E.eyes) e.setAttribute("ry", n2(0.8 * (1 - (ap.dead && !ap.open ? 1 : bl) * 0.9)));
+      // the tail from behind: the horse's long tail, a dog's tail up (wagging), a cow's switch; none from the front (hidden)
+      const tb = [0, cy - ry * 0.55], sw = Math.sin(t * (E.kind === "dog" ? 9 : 2) + hash(F.id) % 5);
+      if (front || E.kind === "sheep") { E.tail.setAttribute("d", ""); E.tailHair.setAttribute("d", ""); }
+      else if (E.kind === "horse") { E.tail.setAttribute("d", ""); E.tailHair.setAttribute("d", `M-1.6,${n2(tb[1])} C${n2(-3 + sw)},${n2(tb[1] + 12)} ${n2(-2 + sw * 2)},${n2(tb[1] + 24)} ${n2(sw * 2.4)},${n2(tb[1] + 30)} C${n2(2 + sw * 2)},${n2(tb[1] + 24)} ${n2(3 + sw)},${n2(tb[1] + 12)} 1.6,${n2(tb[1])} Z`); }
+      else if (E.kind === "dog") { E.tailHair.setAttribute("d", ""); E.tail.setAttribute("d", `M0,${n2(tb[1])} Q${n2(sw * 2)},${n2(tb[1] - 5)} ${n2(sw * 4)},${n2(tb[1] - 9)}`); }
+      else { E.tailHair.setAttribute("d", ""); E.tail.setAttribute("d", `M0,${n2(tb[1])} Q${n2(sw)},${n2(tb[1] + sp.legU)} ${n2(sw * 1.6)},${n2(tb[1] + sp.legU + 6)}`); }
+      E.shadow.setAttribute("rx", n2(W * 1.7)); E.shadow.setAttribute("ry", 2.4); E.shadow.setAttribute("opacity", st.noShadow ? 0 : 0.2);
+      F.headPt = [0, headY + 6 * k]; F.fbCy = cy;
+      return null;
+    }
+    function fbOff(F) { for (const c of F._fb39hid || []) c.setAttribute("opacity", 1); if (F.fb39) F.fb39.g.setAttribute("opacity", 0); F._fb39on = false; }
+    H2_FB39 = { draw: fbDraw, off: fbOff };
+    // ---- points on an animal for a pose (figure units, the animal facing right; × the actor's s · height in the stage):
+    // the saddle (the top of the back over the girth), the head (neck end), the mouth (the muzzle), the body tilt (deg)
+    function animalPts(spec, pose, view) {
+      const sp = Object.assign({}, SPECIES[spec.species] || SPECIES.sheep, spec.look || {});
+      const ap = typeof pose === "string" || !pose ? (APOSE[pose] || APOSE.stand)() : pose;
+      if (view === "front" || view === "back") { // the front / back drawing: the back's top over the middle, the head straight above
+        const legLen = sp.legU + sp.legL, rear = Math.min(0, ap.tilt || 0), cy = (ap.lie ? -sp.bh * 0.45 : -(legLen + sp.bh * 0.5)) - (ap.bob || 0) + rear * 0.5, top = cy - sp.bh * 0.52 * 0.95;
+        return { saddle: [0, top], head: [0, top - sp.neckLen * 0.6], mouth: [0, top - sp.neckLen * 0.4], tilt: 0, withers: [0, top], view };
+      }
+      const legLen = sp.legU + sp.legL, tilt = (ap.tilt || 0) * D2R, cy = ap.lie ? -sp.bh / 2 + 0.8 : -legLen - sp.bh * 0.2, C = [0, cy];
+      const R = (p) => rotP(p, C, tilt), jx = { f: sp.bl / 2 - sp.bl * 0.15, h: -sp.bl / 2 + sp.bl * 0.15 };
+      const jt = { fn: R([jx.f, cy + sp.bh * 0.2]), ff: R([jx.f - 1.6, cy + sp.bh * 0.2]), hn: R([jx.h, cy + sp.bh * 0.2]), hf: R([jx.h - 1.6, cy + sp.bh * 0.2]) };
+      let low = -1e9;
+      (ap.legs || []).forEach((L, i) => { const k = ["fn", "ff", "hn", "hf"][i], hind = k[0] === "h", a = ((L.a || 0) + (hind ? 9 : 0)) * D2R, b = ((L.a || 0) - (L.k || 0) * (hind ? -0.55 : 1) + (hind ? -10 : 0)) * D2R; const kn = add(jt[k], polar(sp.legU, a + tilt)), ft = add(kn, polar(sp.legL, b + tilt)); low = Math.max(low, ft[1]); });
+      const dy = ap.lie ? 0 : -low, S = (p) => [p[0], p[1] + dy], w = sp.bl / 2, hh = sp.bh / 2;
+      const saddle = S(R([C[0] - w * 0.06, C[1] - hh]));
+      const nb = S(R([C[0] + w * 0.72, C[1] - hh * 0.35])), na = (ap.neck ?? 34) * D2R - tilt, nl = sp.neckLen * (ap.lie ? 0.85 : 1);
+      const hc = [nb[0] + nl * Math.cos(na), nb[1] - nl * Math.sin(na)], hr = Math.max(-70, Math.min(40, -((ap.neck ?? 34) - 20) * 0.75)) * D2R;
+      const mq = sp.horse ? [17, 10] : [9.6, 1.2], mouth = [hc[0] + mq[0] * Math.cos(hr) - mq[1] * Math.sin(hr), hc[1] + mq[0] * Math.sin(hr) + mq[1] * Math.cos(hr)];
+      return { saddle, head: hc, mouth, tilt: ap.tilt || 0, withers: S(R([C[0] + w * 0.55, C[1] - hh * 1.02])) };
+    }
+    window.H2.animalPts = animalPts;
+    // ---- the horse's mane, saddle, girth, stirrup and reins (through the H2_E038 extras hook: only for sp.horse)
+    const e38 = H2_E038;
+    H2_E038 = { ...e38,
+      make(F, spec, sp) {
+        e38.make(F, spec, sp);
+        if (!sp.horse) return;
+        const E = { mane: el("path", { fill: spec.mane || "#1e1611", stroke: INK, "stroke-width": 0.8, "stroke-linejoin": "round" }, null) };
+        F.g.insertBefore(E.mane, F.head);
+        if (spec.tack !== false) {
+          E.cloth = el("path", { fill: spec.saddleCloth || "#2f4a6a", stroke: INK, "stroke-width": 0.8, "stroke-linejoin": "round" }, F.g);
+          E.saddle = el("path", { fill: spec.saddleColor || "#5a341c", stroke: INK, "stroke-width": 1, "stroke-linejoin": "round" }, F.g);
+          E.girth = el("path", { fill: "none", stroke: "#3a2416", "stroke-width": 2, "stroke-linecap": "round" }, F.g);
+          E.stir = el("path", { fill: "none", stroke: "#3a2416", "stroke-width": 1, "stroke-linecap": "round" }, F.g);
+          E.iron = el("path", { fill: "none", stroke: "#9aa1a6", "stroke-width": 1.1, "stroke-linejoin": "round" }, F.g);
+          E.reins = el("path", { fill: "none", stroke: "#3a2416", "stroke-width": 0.9, "stroke-linecap": "round" }, F.g);
+        }
+        F.h39 = E; if (!F.e38) F.e38 = { _h39: true };
+      },
+      draw(F, ap, nb, hc, knees, feet, S, t) {
+        if (F.e38 && !F.e38._h39) e38.draw(F, ap, nb, hc, knees, feet, S, t);
+        const E = F.h39; if (!E) return;
+        const sp = F.sp, tilt = (ap.tilt || 0) * D2R, rot = (v) => [v[0] * Math.cos(tilt) - v[1] * Math.sin(tilt), v[0] * Math.sin(tilt) + v[1] * Math.cos(tilt)];
+        const w = sp.bl / 2, hh = sp.bh / 2, at = (u, v) => add(nb, rot([u * w - 0.72 * w, v * hh + 0.35 * hh])); // body frame from the neck base
+        // mane: a ragged band on the top edge of the neck, base → poll
+        const d = sub(hc, nb), L0 = Math.hypot(d[0], d[1]) || 1, nn = [d[1] / L0, -d[0] / L0], up = nn[1] < 0 ? nn : [-nn[0], -nn[1]], nw = sp.neckW / 2;
+        let m = `M${P(add(nb, mul(up, nw - 1)))}`;
+        for (let i = 1; i <= 7; i++) { const u = i / 7, p = lerpP(nb, hc, u), out = nw + 3.4 - 1.2 * u + (i % 2 ? 1.4 : 0) + 0.6 * Math.sin(t * 3 + i); m += ` L${P(add(add(p, mul(up, out)), mul(d, -0.012)))}`; }
+        m += ` L${P(add(hc, mul(up, nw * 0.6)))} L${P(add(lerpP(nb, hc, 0.5), mul(up, nw - 1.2)))} Z`;
+        E.mane.setAttribute("d", m);
+        if (!E.saddle) return;
+        const s0 = at(0.42, -1.02), s1 = at(-0.18, -1.02);
+        E.cloth.setAttribute("d", `M${P(at(0.5, -1))} L${P(at(-0.3, -1))} L${P(at(-0.32, -0.25))} L${P(at(0.52, -0.25))} Z`);
+        E.saddle.setAttribute("d", `M${P(add(s1, rot([-3, -4])))} C${P(add(s1, rot([2, 1])))} ${P(add(s0, rot([-3, 1])))} ${P(add(s0, rot([1.4, -3.2])))} L${P(add(s0, rot([2.6, 0.6])))} L${P(add(s1, rot([-2.6, 0.8])))} Z`);
+        E.girth.setAttribute("d", `M${P(at(0.22, -0.95))} L${P(at(0.26, 1))}`);
+        const st0 = at(0.12, -0.8), st1 = at(0.12, 0.35);
+        E.stir.setAttribute("d", `M${P(st0)} L${P(st1)}`); E.iron.setAttribute("d", `M${P(add(st1, [-1.6, 0]))} L${P(add(st1, [1.6, 0]))} L${P(add(st1, [0.8, 1.6]))} L${P(add(st1, [-0.8, 1.6]))} Z`);
+        // reins: from the bit (the head's mouth corner) back to the pommel — a rider's hands sit there
+        const hr = Math.max(-70, Math.min(40, -((ap.neck ?? 34) - 20) * 0.75)) * D2R, bit = add(hc, [13.4 * Math.cos(hr) - 10.4 * Math.sin(hr), 13.4 * Math.sin(hr) + 10.4 * Math.cos(hr)]);
+        const pm = add(s0, rot([3, -3])), mid = add(lerpP(bit, pm, 0.5), [0, 4]);
+        E.reins.setAttribute("d", `M${P(bit)} Q${P(mid)} ${P(pm)}`);
+      },
+    };
+  }
 
 })();

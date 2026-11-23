@@ -752,3 +752,18 @@ pulled DOWN INTO THE CROWD — no gore, nothing left lying in the open. Gated: `
   crowd around it (keep that crowd `freeze` / `push` there, not all `flee`: an emptied yard leaves the heap alone in the open). The `% CAST`
   count still applies to cover actors (use dead already in the scene). Limits: no crowd member is steered onto the heap (only actors);
   a crowd `sink` on the same crowd overrides the per-member drag cut.
+
+## H2-E018 v13 small fight fixes (2026-11-23)
+
+Engine `channel/h2/src/stage/99i_e018_fightfix.js`; each one only touches a case that was drawn wrong, at cast / shot motion ≥ 36 (the
+level H2-E018 is built at) or with the shot's `stage.fix18: true` (an older episode's shot opting in) — below that, as rendered. Demo `v13f_small`, `v13f_ontop`
+in `episodes/H2-E018_teacher_zombie/h2/_demo/v13f_fight.json`.
+- **A tiny `go` in a wind-up** (< 20 px, no `face` written) that left the striker facing AWAY from the target at the contact (it started
+  after the blow's turn to the target: "a 3 px step right flips the facing of a fighter about to strike left") keeps facing the target
+  (a small step back / sideways). A go that turns him earlier, with the blow's own turn after it, is unchanged.
+- **A blow at a dead one in `z_on_top`** (crouched over someone) is a standing blow placed from the attacker's own side (`ground: false`):
+  never the floor step-in's walk round to the "head end", across the body under it. Its head is low (≈ −40): the matrix picks a low blow.
+- **`look_far` through a walk:** a `go` while `look_far` (or `{ arms: "look_far" }`) is held keeps the shading hand up for the walk
+  (an arm-1 layer; an actor with an `arm1` layer of its own keeps it as written).
+- Pin hold / fork fend: guide/fight-variety.md "Motion 26"; bayonet thrusts: guide/fight-matrix.md "Bayonet thrusts"; occluder jolts:
+  guide/set-pieces.md "Occluder jolts".

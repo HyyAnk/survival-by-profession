@@ -42,7 +42,7 @@ a new place opens wide; calm camera (SHOT_GUIDE §4), no shake on blows.
 **E. Fights and guns** (if any) — validate runs reach-check: fix every "out of reach" line; body blows knock down (`hit.getup` →
 `rise`), only head blows kill; rounds go AT a visible zombie and drop it (`gunfire` `target`); fights fast and dense. The bar is `guide/action-detail.md`
 (owner 2026-11-19): every kill's contact on screen, nobody idle > 0.8 s, varied deaths, heaps never a grid, a mass kill in four phases —
-`node pipeline/h2/action-detail.mjs <ep dir> --part N` clean.
+`node pipeline/h2/action-detail.mjs <ep dir> --part N` clean. Also check: no weak/abusive `nofight` excuses on armed allies (`ARMED`), hero visibly dodges out of allies' line of fire, real-time fight speeds (no slow-mo/treadmill bloat), STILL fight camera (no `handheld` or blow shake), and no lens-crossing extra hiding a key beat (`quad4` on perspective screens).
 **F. Sound** — the scene bed fits the place and the moment; a loop is cued once (or is the scene bed); one-shots land on the visible
 action, ≤ 3 at once; ids from `node pipeline/sfx-find.mjs <words>`; a new sound = `{ name, at, desc }`. Footfalls, falls, blows, rounds
 and doors are auto foley (`guide/foley.md`): delete hand cues that only repeat them (`footsteps-*`, `punch-*`, `body-fall-*`, plain

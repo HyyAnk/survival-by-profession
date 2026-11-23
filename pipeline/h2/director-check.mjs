@@ -18,6 +18,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { readJson, writeJson, parseArgs } from "../lib/common.mjs";
+import { archShot } from "./combat-tiers.mjs"; // archery 2026-11-23: shoot / arrow → rounds
 
 const args = parseArgs();
 const dir = path.resolve(args._[0] || "");
@@ -92,8 +93,9 @@ function threatKey(st) {
   return null;
 }
 function hasStep(st, k) { return (st.actors || []).some((a) => a[k] !== undefined || (a.do || []).some((q) => q[k] !== undefined && q[k] !== null && q[k] !== false)); }
-const fightIn = (st) => hasStep(st, "strike") || hasStep(st, "combo") || (st.objects || []).some((o) => o.type === "gunfire");
-function kills(st) {
+const fightIn = (st0) => { const st = archShot({ stage: st0 }).stage; return hasStep(st, "strike") || hasStep(st, "combo") || (st.objects || []).some((o) => o.type === "gunfire"); };
+function kills(st0) {
+  const st = archShot({ stage: st0 }).stage;
   let n = 0, t = null;
   for (const a of st.actors || []) for (const q of a.do || []) if (q.strike && (q.strike.weight === "kill") && typeof q.t === "number") { n++; if (t == null || q.t < t) t = q.t; }
   for (const o of st.objects || []) if (o.type === "gunfire" && o.kill !== false && (o.target || o.targets)) { const ts = (o.shots || []).filter((x) => typeof x === "number"); n += Math.max(1, (o.targets || []).length || ts.length / 2); if (ts.length && (t == null || ts[0] < t)) t = ts[0]; }

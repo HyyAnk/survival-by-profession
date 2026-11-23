@@ -237,3 +237,58 @@ Code: stage.js block "H2-E038 engine pass v08" (OBJ.hurdles is wrapped: a hurdle
   (avenue_pens_night). **Two show tractors backed against the fence posts** (Day 29 / 30) = two parked `tractor` objects at the posts
   (`face` toward the field, no `run`), drawn behind the fence's cut-out / `wire_fence` by their `y`; "the north fence bows over the
   tractors" = the `wire_fence` bulge (and `plate_fade` to the lean / gap twins as in pass B).
+
+## Animals pass 1 (2026-11-23): the horse, riding, dogs that fight, animal sound
+
+Owner: "Engine về động vật … làm gói 1 trước". Code: rig `channel/h2/src/rig/98_animals39.js` (the horse, horse / dog / rider poses,
+`H2.animalPts`), stage `channel/h2/src/stage/99j_animals39.js` (mount hook + `H2_ANIM39.ride`, one line in `30_shot_runtime.js`), foley
+(`pipeline/h2/foley.mjs` animals), fight-gen dog beats. All additive (no motion level). Demos (not the video):
+`episodes/H2-E018_teacher_zombie/h2/_demo/anim39_demo.json`, `anim39_close.json`, `FG_dog.fight.json` → `fg_dog_part.json`; regress `m39_check`.
+
+**An animal with no cast entry**: `who: "animal:<species>"` + `key` (+ `dress: { color, headColor, mane, blaze: true, tack: false, saddleCloth,
+saddleColor, height }`) — like `who: "generic"` for people. The story's own animals still go in cast.json (`kind: "animal", species`).
+
+### The horse — species `horse`
+Bay by default (`color`, `headColor`, `mane` (#1e1611), `blaze: true` = a white stripe down the face); a long head with pricked ears and a
+forelock, a mane along the neck, a long tail; tack by default (bridle + bit, saddle on a saddle cloth, girth, stirrup, reins to the pommel;
+`tack: false` = bare). Every animal pose and gait: `walk` / `trot` / `run` (the gallop) — a go with no `dur` / `speed` moves at a horse's pace
+(walk 1.15×, trot 1.6×, run 1.9× a person's). Poses `rear` (up on the hind legs, forelegs folded), `buck` (hind legs kicked up), `spook`
+(head flung up, braced back), `lie`, `fall`, `lie_dead`.
+
+### Riding
+- On it from the start: the rider actor `ride: "<horse key>"` (x / y ignored while riding).
+- Getting on / off: steps `{ t, mount: { horse: "<key>", dur? (0.8) } }` (the rider stands beside the horse first — walk it there) and
+  `{ t, dismount: { dur? (0.7), to?: [x, y] } }` (it lands beside the horse; its later walks start there).
+- Every frame the rider sits on the saddle point of the horse's own pose: rising and dipping with the walk / trot / gallop, tilting with a
+  `rear` / `buck`. Pose `ride_horse` at a walk / standing, `ride_gallop` (up in the stirrups, crouched forward) at a gallop, `horse_mount`
+  while getting on / off. A named pose on the rider keeps the ride legs: `point`, `wave`, an aim pose (`aim` / `pistol_aim` — gunfire from the
+  saddle). The rider is drawn in front of the horse (the near leg down its flank).
+- Sound: hooves by gait (below); `rear` / `spook` → a whinny, `buck` → a snort.
+
+### Dogs that fight (any dog: collie / terrier / spaniel / labrador)
+- **`bite: { target, part?: "leg" | "arm", hold? (1.2), pull? (14 units), topple?: true, getup? (1.4), lunge?: false, after? (1.4) }`** at t =
+  the jaws shut: the dog leaps in from where it is (`lunge`: legs stretched, jaws open; a short step when it is already close), shuts its jaws
+  on the near calf (`bite_pull`, braced back) or, reared up, the forearm (`bite_high` — a big dog), tugs (the dead one jerks — a `struggle`
+  — and is dragged `pull` units toward it), with `topple` drags it down at the end (a knockdown: it sits down hard and gets up after `getup`),
+  then holds its ground snarling (cycle `snarl`: head pumping, jaws snapping) for `after` s. A bite never kills: head blows kill — the hero
+  finishes it (a shot / a blow at the downed one).
+- **`bark_at: { target?, dur? (1.6), rate? }`** — turns to it and barks (`woof` for the labrador / terrier, the head-up `bark` for the others).
+- **`knocked: { dir?, dist? (40 units), getup? (1.2) | false }`** — swatted away: flung back, lands lying, gets up (put the dead one in reach:
+  this step does not move it).
+- Poses `bite_pull`, `bite_high`, `lunge`, `snarl` + cycle `snarl` for hand-written beats.
+- **fight-gen**: a dog teammate (`team: [{ "who": "animal:labrador" | "<cast dog>", "key": "dog", "at": [x, y] }]`) and beats
+  `dog_bite { t, by: "dog", target?, part?, hold?, topple?, pull? }` (the dead one comes in like a shot one and is met on its way) and
+  `dog_bark { t, by, target?, dur? }`. Follow a topple with the hero's `shot` / blow at that dead one.
+- Gates: action-detail reads an animal's head (it has no rig joints): a dog standing still near the dead is IDLE — keep it biting, barking or
+  snarling.
+
+### Sound (auto foley, FOLEY_V 8)
+Hooves while a horse / cow / deer moves (about one cue a second: `hoof-walk` / `hoof-trot` / `hoof-gallop` by its go gait), the whinny / snort
+above, a dog's barks through a bark / woof cycle (`dog-bark`, `dog-bark-small` for the terrier / spaniel), a growl when its jaws shut, a yelp
+when knocked. A rider's legs are never heard as steps. Kit groups in pipeline/foley-kit.mjs (sources generated 2026-11-23: horse-hooves-walk,
+horse-trot-dirt, horse-gallop-dirt, horse-whinny, horse-snort, dog-growl, dog-yelp).
+
+### Known limits
+- Side view only (front / back views and lying on the side: package 2). The rider is one figure drawn in front of the horse.
+- `knocked` does not check the dead one reaches the dog; `bite` puts the dog by the calf's x on the target's ground line (a much smaller dog
+  than the target bites below the knee whatever `part` says, a `bite_high` needs a big dog).

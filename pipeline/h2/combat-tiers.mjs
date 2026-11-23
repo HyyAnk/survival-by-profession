@@ -105,6 +105,32 @@ export function m27Shot(s) {
   }
   return { ...s, stage: { ...st, objects } };
 }
+// archery pass 2026-11-23: for the JSON gates (fight-tempo, fight-level) a `shoot` step (bow / crossbow) and an `arrow` object shot by an
+// actor read as one round of gunfire at its target (a kill = a head / neck shot or kill: true; an arrow in the body does not stop the dead),
+// and the archer is busy from the nock to the release (pose steps). Never fed to the engine (action-detail mounts the real steps).
+const HEAD_ARCH = new Set(["head", "face", "neck"]);
+export function archShot(s) {
+  const st = s && s.stage; if (!st || !Array.isArray(st.actors)) return s;
+  const has = st.actors.some((a) => (a.do || []).some((q) => q && (q.shoot || q.span || q.pull_arrow || q.pick_arrow))) || (st.objects || []).some((o) => o && o.type === "arrow" && typeof o.from === "string");
+  if (!has) return s;
+  const extra = [];
+  const round = (key, t, to, kill) => { const tgt = to && !Array.isArray(to) && to.actor ? to.actor : Array.isArray(to) ? to : null;
+    const k = kill === true || (kill !== false && !!to && !Array.isArray(to) && HEAD_ARCH.has(to.pt || "head"));
+    extra.push({ type: "gunfire", actor: key, shots: [t], ...(tgt != null ? { target: tgt } : {}), pt: (to && to.pt) || "head", ...(k ? {} : { kill: false }), kind: "bolt", _arch: true }); };
+  const actors = st.actors.map((a) => {
+    const sh = (a.do || []).filter((q) => q && q.shoot), busy = (a.do || []).filter((q) => q && typeof q.t === "number" && (q.span || q.pull_arrow || q.pick_arrow));
+    if (!sh.length && !busy.length) return a;
+    const key = a.key || String(a.who || "").split("@")[0], add = [];
+    for (const q of busy) { const d = q.span ? Math.max(1.4, (q.span && q.span.dur) || 2.4) : 1.1; for (let u = 0; u <= d + 1e-6; u += 0.4) add.push({ t: +(q.t + u).toFixed(3), pose: q.span ? "xbow_span" : "bow_reach_low", _arch: true }); } // cranking / pulling = busy
+    for (const q of sh) {
+      const K = q.shoot; round(key, q.t, K.to, K.kill);
+      if (typeof q.t === "number") { const hold = K.hold ?? (K.quick ? 0.12 : 0.5), qk = K.quick ? 0.62 : 1; add.push({ t: +(q.t - hold - 0.95 * qk).toFixed(3), pose: "bow_nock", _arch: true }, { t: +(q.t - hold - 0.22 * qk).toFixed(3), pose: "bow_draw", _arch: true }); }
+    }
+    return { ...a, do: [...(a.do || []), ...add].sort((p, r) => (+p.t || 0) - (+r.t || 0)) };
+  });
+  for (const o of st.objects || []) if (o && o.type === "arrow" && typeof o.from === "string") round(o.from, o.t ?? o.at ?? 0, o.to, o.kill);
+  return { ...s, stage: { ...st, actors, objects: [...(st.objects || []), ...extra] } };
+}
 export function m26Shot(s) {
   s = m27Shot(s);
   const st = s && s.stage; if (!st || !Array.isArray(st.actors) || !st.actors.some((a) => (a.do || []).some((q) => q.fend || q.pin || q.trip || q.takedown || q.clinch))) return s;

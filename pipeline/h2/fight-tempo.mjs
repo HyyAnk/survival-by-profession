@@ -26,7 +26,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isBurnStrike, burnSchedule, burnBurst, burnTargets, actorBurn, jetBursts, m26Shot } from "./combat-tiers.mjs";
+import { isBurnStrike, burnSchedule, burnBurst, burnTargets, actorBurn, jetBursts, m26Shot, archShot, tierOf, isGunTier } from "./combat-tiers.mjs";
 import { stageEnd } from "./slowmo.mjs"; // H2-E018 v12 E6: a slow-motion shot is judged on its stage clock
 
 const args = process.argv.slice(2);
@@ -93,7 +93,7 @@ const visWindows = (z, dur) => { const W = []; let on = !z.hidden, from = 0;
 const fightsIn = (s) => { const st = s && s.stage; if (!st || !st.actors || st.look === "recap") return false; /* H2-E033 R: recap shots are the previous episode, gated there */ const h = st.actors.find((a) => (a.who || "").split("@")[0] === HERO); if (!h) return false; const k = h.key || h.who; return (h.do || []).some((d) => d.strike || d.combo) || (st.objects || []).some((o) => (o.type === "gunfire" || o.type === "flame_jet") && o.actor === k); };
 for (const f of partFiles) {
   const part = rj(path.isAbsolute(f) ? f : path.join(dir, f));
-  const list = (part.shots || []).map(m26Shot); // motion 26 macro steps → strikes
+  const list = (part.shots || []).map((s) => archShot(m26Shot(s))); // motion 26 macro steps → strikes; archery 2026-11-23: shoot / arrow → rounds
   for (const [si, s] of list.entries()) {
     const st = s.stage; if (!st || !st.actors || st.look === "recap") continue;
     const m = meta.get(s.id) || {}, dur = stageEnd(st, s.dur || m.dur || 4), vt = m.start ?? m.t ?? null; // E6: stage clock (slowmo ends it early)
@@ -123,7 +123,12 @@ for (const f of partFiles) {
       const pts = all.filter(Array.isArray); if (pts.length && !tg.length) return pts.some((p) => Math.abs(p[0] - (hero.x ?? -1e4)) < 150 && p[1] <= (hero.y ?? 1e4) + 10);
       return !(tg.length && tg.every((x) => zKeys.has(x))); });
     // LATE: the dead close in (a go toward the hero) in a shot where the hero does not fight, and the next shot is the fight
-    if (!heroStrikes.length && !heroFire.length && !heroJets.length && threats.some((z) => (z.do || []).some((d) => d.go && d.go.to && Math.abs(d.go.to[0] - hero.x) < Math.abs((z.x ?? d.go.to[0]) - hero.x) - 20)) && fightsIn(list[si + 1]))
+    // 2026-11-23 (H2-E018 v13): his extinguisher cloud (an `ext_blast` following him) is his first action, and so is getting a gun
+    // into his hands (`draw` / `draw_pistol` / `sling_front` / `swap`, or a `prop` step that puts a gun in hand) under an ally's cover fire
+    const heroBlasts = objs.filter((o) => o.type === "ext_blast" && [o.follow, o.actor, o.by].includes(hk));
+    const allyCover = objs.some((o) => o.type === "gunfire" && o.actor !== hk && !hostileGuns.includes(o));
+    const heroArms = allyCover && (hero.do || []).some((d) => d.draw || d.draw_pistol || d.sling_front || d.swap || (d.prop && isGunTier(tierOf(d.prop.type || d.prop))));
+    if (!heroStrikes.length && !heroFire.length && !heroJets.length && !heroBlasts.length && !heroArms && threats.some((z) => (z.do || []).some((d) => d.go && d.go.to && Math.abs(d.go.to[0] - hero.x) < Math.abs((z.x ?? d.go.to[0]) - hero.x) - 20)) && fightsIn(list[si + 1]))
       report.push({ part: f, id: s.id, vt: m.start != null ? fmt(m.start) : "?", dur: +(+dur).toFixed(2), issues: [{ k: "LATE", t: 0, d: 0, msg: `the dead close in but the hero only fights in the next shot (${list[si + 1].id})` }] });
     const fight = heroStrikes.length || heroFire.length || heroJets.length || (threats.length && actors.some((a) => (a.do || []).some((d) => d.strike))) || hostileGuns.length;
     if (!fight) continue;

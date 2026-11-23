@@ -1724,16 +1724,26 @@
         o = o || {};
         const old = el("g", {}, g); fork0(old, o);
         if (o.hay) { const hg = el("g", { transform: "translate(0,-50) rotate(-90)" }, old); forkHay(hg, -2, 14); }
-        const nw = el("g", { opacity: 0 }, g);
-        line(nw, "M-34,0 L49,0", INK, 3.1); line(nw, "M-34,0 L49,0", (o && o.color) || "#9a6a3a", 1.7);
-        ink(nw, "M48.6,-1.3 L48.6,1.3 L52,1.1 L52,-1.1 Z", "#8e959b", 0.7);
-        const tn = "M70,-6.2 L57.4,-6.2 C54,-6.2 52,-3.6 52,0 C52,3.6 54,6.2 57.4,6.2 L70,6.2 M52,0 L70,0";
-        line(nw, tn, INK, 3); line(nw, tn, "#b8bfc5", 1.6);
-        if (o.hay) forkHay(nw, 54, 15);
+        // motion 37 (2026-11-23, E038 backlog "tines pass the head"): the tine TIPS at 66 = the matrix's striking point (they reached 70)
+        const mkFork = (dx) => {
+          const G = el("g", { opacity: 0 }, g);
+          line(G, `M-34,0 L${49 + dx},0`, INK, 3.1); line(G, `M-34,0 L${49 + dx},0`, (o && o.color) || "#9a6a3a", 1.7);
+          ink(G, `M${48.6 + dx},-1.3 L${48.6 + dx},1.3 L${52 + dx},1.1 L${52 + dx},-1.1 Z`, "#8e959b", 0.7);
+          const a = 52 + dx, b = 57.4 + dx, c = 54 + dx, e = 70 + dx;
+          const tn = `M${e},-6.2 L${b},-6.2 C${c},-6.2 ${a},-3.6 ${a},0 C${a},3.6 ${c},6.2 ${b},6.2 L${e},6.2 M${a},0 L${e},0`;
+          line(G, tn, INK, 3); line(G, tn, "#b8bfc5", 1.6);
+          if (o.hay) forkHay(G, 54 + dx, 15);
+          return G;
+        };
+        const nw16 = mkFork(0); let nw37 = null; // made on the first motion-37 frame only (an older episode's DOM stays byte-identical)
+        const M37 = () => { const c = window.H2_DATA && window.H2_DATA.cast; return !!((c && c.motion >= 37) || (H2_MATRIX && H2_MATRIX._shot37)); };
+        let nw = nw16;
         const want = () => !!o.fight || castMotion() >= 16;
         g.__place = (J, st, pr) => {
           const cur = pr || o, i = cur.hand ?? 1;
-          if (!(want() && J.aim != null && i === 1)) { old.setAttribute("opacity", 1); nw.setAttribute("opacity", 0); return false; }
+          if (!(want() && J.aim != null && i === 1)) { old.setAttribute("opacity", 1); nw16.setAttribute("opacity", 0); if (nw37) nw37.setAttribute("opacity", 0); return false; }
+          if (M37() && !nw37) nw37 = mkFork(-4);
+          nw = M37() ? nw37 : nw16; const off = nw === nw37 ? nw16 : nw37; if (off) off.setAttribute("opacity", 0);
           old.setAttribute("opacity", 0); nw.setAttribute("opacity", 1);
           const flip = cur.upright === false && Math.abs(((cur.rot || 0) % 360) - 180) < 1; // stage's old staff_ground flip: not needed here
           g.setAttribute("transform", `translate(${P(J.hand[1])}) rotate(${n2(J.aim + (flip ? 0 : cur.rot || 0))}) scale(${n2(cur.scale || 1)})`);

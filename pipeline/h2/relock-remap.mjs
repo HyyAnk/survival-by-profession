@@ -188,6 +188,10 @@ if (APPLY) {
   const vops = renames(path.join(dir, "voice", "lines"), [".wav"], "_gone");
   if (fs.existsSync(V)) { const v = readJson(V); const L = {}; for (const [k, e] of Object.entries(v.lines || {})) { const n = mapId(k); if (n === null) continue; L[n || k] = e; } v.lines = L; writeJson(V, v); }
   const iops = renames(path.join(dir, "images"), [".jpg", ".key"], "_gone");
+  // framing.mjs --fix takes h2/parts/_preframe/ as "the cameras as planned" by shot id: copies from the OLD lock would give the
+  // re-staged shots their old cameras (H2-E018 v13, 2026-11-23: 255 shots). Set them aside; the next --fix makes a fresh copy.
+  const pre = path.join(dir, "h2", "parts", "_preframe");
+  if (fs.existsSync(pre)) { const to = `${pre}_relock_${new Date().toISOString().slice(0, 10)}`; fs.renameSync(pre, fs.existsSync(to) ? `${to}_${Date.now()}` : to); summary.push(`h2/parts/_preframe set aside → ${path.basename(to)} (framing --fix must not start from the old lock's cameras)`); }
   summary.push(`applied: ${out.length} JSON files (${renamed} ids), ${vops.length} voice takes, ${iops.length} stills renamed / set aside; dropped keys of gone lines: ${droppedKeys.length}; stale string refs: ${[...new Set(staleRefs)].join(", ") || "none"}`);
 } else summary.push("dry run — nothing written but h2/remap.json; --apply to rename");
 for (const l of summary) log(l);

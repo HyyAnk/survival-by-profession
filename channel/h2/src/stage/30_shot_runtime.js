@@ -31,6 +31,7 @@
       S.m33 = !!((c32 && c32.motion >= 33) || (st && st.motion >= 33)); if (H.MATRIX) H.MATRIX._shot33 = S.m33; // motion 33: fight accuracy (M33S)
       S.m34 = !!((c32 && c32.motion >= 34) || (st && st.motion >= 34)); // motion 34: living gunmen (GUN34, a mount pre hook)
       S.m35 = !!((c32 && c32.motion >= 35) || (st && st.motion >= 35)); // motion 35: hand to hand (HAND35, a mount pre hook)
+      S.m37 = !!((c32 && c32.motion >= 37) || (st && st.motion >= 37)); if (H.MATRIX) H.MATRIX._shot37 = S.m37; S.m38 = !!((c32 && c32.motion >= 38) || (st && st.motion >= 38)); S.m39 = !!((c32 && c32.motion >= 39) || (st && st.motion >= 39)); /* motion 39: an animal walking along the depth turns head-on / away */ // motion 38: archery — a bow shot during a go shoots on the move; motion 37: backlog visual fixes 2026-11-23 (down / tumble slope by screen angle, pitchfork tips, …)
     }
     S.m15 = M15cast() || !!(st && st.motion >= 15); // M15: decided here, kept on the shot (S.m15) and its actors (A._m15)
     S.m17 = M17cast() || !!(st && st.motion >= 17); // M17 fire pass: decided here, read by objects (o._stage.m17), burning actors and crowds
@@ -59,7 +60,8 @@
     try { const ws = root.querySelectorAll ? [...root.querySelectorAll(".h2flashwrap")] : []; S.flashEls = ws.map((w) => ({ el: w, img: w.querySelector("img"), f: (st.flash || [])[+w.getAttribute("data-k")] || {} })); } catch (e) { S.flashEls = []; }
     const holes = (st.actors || []).flatMap((a) => (a.do || []).filter((q) => q.emerge && q.emerge.hole).map((q) => ({ type: "floor_hole", actor: a.key || a.who.split("@")[0], at: q.t - 0.3, until: q.emerge.hole.until ?? 1e9, ...(typeof q.emerge.hole === "object" ? q.emerge.hole : {}) })));
     for (const a of st.actors || []) if ((a.do || []).some((q) => q.wall_out) && !(st.objects || []).some((o) => o.type === "wall_hole" && o.actor === (a.key || a.who.split("@")[0]))) holes.push({ type: "wall_hole", actor: a.key || a.who.split("@")[0] }); // wall kit
-    (holes.length ? [...(st.objects || []), ...holes] : st.objects || []).forEach((o, k) => { const inActors = ["bike", "tractor", "vehicle", "hinge", "boat", "train", "mirror", "cablecar", "slidedoor", "handcart", "trolley", "robot_cam", "barrier", "fence", "shelf"].includes(o.type) || o.layer === "actors"; const isFront = o.front ?? (o.type === "rope" || o.type === "water" || o.type === "pour" || o.type === "tap" || o.type === "sparks" || o.type === "impact" || o.type === "trail" || o.type === "glint" || o.type === "gunfire" || o.type === "bullet_hit" || o.type === "glass_burst" || o.type === "lightning"); const g = el("g", {}, isFront ? front : inActors ? null : back); o._stage = S; const ob = { o, g, E: OBJ[o.type].make(g, o, `${shot.id}o${k}`), sortable: inActors }; S.objs.push(ob); });
+    (holes.length ? [...(st.objects || []), ...holes] : st.objects || []).forEach((o, k) => { const inActors = ["bike", "tractor", "vehicle", "hinge", "boat", "train", "mirror", "cablecar", "slidedoor", "handcart", "trolley", "robot_cam", "barrier", "fence", "shelf", "car_cabin"].includes(o.type) || o.layer === "actors"; const isFront = o.front ?? (o.type === "rope" || o.type === "water" || o.type === "pour" || o.type === "tap" || o.type === "sparks" || o.type === "impact" || o.type === "trail" || o.type === "glint" || o.type === "gunfire" || o.type === "bullet_hit" || o.type === "glass_burst" || o.type === "lightning"); const g = el("g", {}, isFront ? front : inActors ? null : back); o._stage = S; const ob = { o, g, E: OBJ[o.type].make(g, o, `${shot.id}o${k}`), sortable: inActors }; S.objs.push(ob); });
+    for (const C of st.crowd || []) for (const W of C.kill ? (Array.isArray(C.kill) ? C.kill : [C.kill]) : []) if (W && W.arrow && W.arrow.fire && W.burn == null) W.burn = typeof W.arrow.fire === "object" ? W.arrow.fire : true; // archery 2026-11-23: a fire volley sets the wave alight
     (st.crowd || []).forEach((C, k) => S.crowds.push({ C, m: buildCrowd(crowdL, C, S.plate, k) }));
     if (S.m17) for (const cw of S.crowds) Object.defineProperty(cw.C, "_m17", { value: true, configurable: true }); // M17: burning members draw the mantle
     if (S.m18) for (const cw of S.crowds) Object.defineProperty(cw.C, "_m18", { value: true, configurable: true }); // M18: crowd kills / reactions of the action-detail pass
@@ -92,7 +94,8 @@
         spec = { ...generic(cast, gm ? +gm[1] : a.seed ?? 900 + k) };
         if (a.dress) for (const f of ["hair", "headwear", "body", "face", "height", "kind"]) if (a.dress[f] !== undefined) spec[f] = a.dress[f];
         spec.id = (a.key || a.who) + ":" + (gm ? gm[1] : a.seed ?? k);
-      } else spec = resolve(cast, a.who, world, k);
+      } else if (/^animal:/.test(a.who || "")) spec = { kind: "animal", species: String(a.who).slice(7).split("@")[0], ...(a.dress || {}), id: (a.key || a.who) + ":" + k }; // animals pass 1 (2026-11-23): an animal with no cast entry (`dress` = its look: color, headColor, mane, blaze, tack, height)
+      else spec = resolve(cast, a.who, world, k);
       if (a.body_add || a.body_hide) spec = bodyEdit15(spec, a); // H2-E037 pass C: one shot's own body items (add / hide), any motion level
       const key = a.key || a.who.split("@")[0];
       const F = figure(actL, spec, { tag: `:${S.seed}:${k}` });
@@ -141,9 +144,11 @@
     if (S.m36) DEAD36.pre(S); // motion 36: a body killed earlier in the shot and struck again lies where it fell
     resolveAutoBlows(S); // fight matrix: strike `pose: "auto"` → the blow for the weapon in hand and the target's head height
     if (S.m33) M33S.place(S); // motion 33: a named weapon blow at a standing dead one is aimed and placed like `auto`
+    FIX18.afterAuto(S); // H2-E018 v13 fight fixes (99i, opt-in / exact): bayonet thrusts, fork fends, z_on_top targets, tiny goes, look_far walks
     if (H2_E026SW) H2_E026SW.pre(S); // H2-E026 sword kit: draw_sword / sheathe / blade_snap steps, sword smears
     if (H2_E029CQB) H2_E029CQB.pre(S); // H2-E029 CQB kit: knife / pistol draws, pump, dry fire, throw_over, drag, tumble knocks, blade strikes (hand, reach, turn)
     addStrikes(S); // COMBAT: strike / hit steps → wind-up, swing, hit-stop, recoil, fall, impact and camera
+    FIX18.afterStrikes(S); // H2-E018 v13 (99i): a pin's hold follows the body from where the landed thrust left him
     if (H2_E026SW) H2_E026SW.post(S); // H2-E026 sword kit: blade-on-blade clashes (spark, recoil, replica fold, the snap), kill puffs
     if (H2_E029CQB) H2_E029CQB.post(S); // H2-E029 CQB kit: a dust puff on every blade kill
     if (M13()) killPuffs13(S); // M13: the dry dust puff on every melee kill (the kits' own puffs kept, never doubled)
@@ -151,6 +156,7 @@
     if (M5()) autoTrails(S); // motion 5: smears on fast hand moves outside fights
     // pours tip the held container of their actor (pourTilt in actorState)
     for (const ob of S.objs) if (ob.o.type === "pour" && ob.o.actor && S.actors[ob.o.actor]) (S.actors[ob.o.actor].pours ||= []).push(ob.o);
+    if (H2_E024S && S._late38) H2_E024S.lateArchery(S); // archery 2026-11-23: a pull_arrow walks up to where the body really lies
     wear15(S); // H2-E037 pass C: `wear` steps / `body_off` (a worn item put back on, an item that starts off)
     if (OBJ.__sp01Bpost) OBJ.__sp01Bpost(S); // H2-SP01 pass B: robot cuts / falls / sparks (no-op without a security_robot actor)
     if (OBJ.__sp01Epost) OBJ.__sp01Epost(S); // H2-SP01 pass E: rounds on Nine spark (machine_hit), water_surge actor kills (no-op otherwise)
@@ -396,9 +402,10 @@
         if (ob && (A.rideOn || [[0, 1e9]]).some(([a, b]) => t >= a && t < b)) {
           const p = OBJ[ob.o.type].seat(ob.o, A.seat, t, S);
           cur.x = p.x; cur.y = p.y; cur.face = (p.face || 1) * (A.rideFace || 1); cur.rideS = p.s; cur.z = p.z; if (p.rot) cur.rideRot = p.rot; if (p.sink != null) cur.sink = p.sink; // H2-E037 pass B: an object seat may sink its rider (the airbag)
-          if (!A.do || !A.do.some((s2) => s2.pose && s2.t <= t)) cur.pose = p.pose || "stand";
+          if (OBJ[ob.o.type].seatCur) OBJ[ob.o.type].seatCur(ob.o, A, cur, t, S, p); else if (!A.do || !A.do.some((s2) => s2.pose && s2.t <= t)) cur.pose = p.pose || "stand"; // in-car scenes (2026-11-23): the cabin keeps a posed rider seated
         }
       }
+      if (A._mt39 && H2_ANIM39) H2_ANIM39.ride(S, A, cur, t); // animals pass 1 (2026-11-23): on horseback (ride an animal / mount / dismount)
       if (A.ride && !(Number.isFinite(cur.x) && Number.isFinite(cur.y))) cur.hidden = true; // H2-E022: a rider outside its rideOn window has no place: off stage
       if (cur.hidden) { A.F.g.setAttribute("opacity", 0); continue; }
       if (A._silEv !== null) applySilhouette(A, t, S); // H2-E030 engine pass F: silhouette (off unless the actor / a step asks)
@@ -408,7 +415,7 @@
       const s = cur.rideS || cur.sNow;
       if (A.spec.kind === "animal") {
         const ap = animalPoseAt(A, cur, t, s);
-        draw(A.F, { x: cur.x, y: cur.y, s, face: cur.face, pose: ap, t: t + (A.blinkOff || 0), alpha: cur.alpha ?? 1 });
+        draw(A.F, { x: cur.x, y: cur.y, s, face: cur.face, pose: ap, t: t + (A.blinkOff || 0), alpha: cur.alpha ?? 1, ...(H2_ANIM39 ? H2_ANIM39.view(S, A, cur, t) : {}) }); // animals: front / back view (99j)
         const hs = s * (A.spec.height || 1), hp = A.F.headPt || [0, -30];
         A.J = { head: { c: hp } }; A.headPx = [cur.x + cur.face * hp[0] * hs, cur.y + hp[1] * hs]; A.handPx = [A.headPx, A.headPx];
         continue;

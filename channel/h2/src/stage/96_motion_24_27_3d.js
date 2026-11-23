@@ -262,6 +262,8 @@
         return r;
       }
       // ---------------- the pose at t (cached for the last t): camera, size, centre, heading, pitch / roll / steer, the body transform
+      // `cruise: units/s | [[t, units/s]]` (200 ≈ 13 km/h; + = forward): distance rolled by t (1/60 s steps) and the speed at t
+      function cruise37(o, t) { const c = o.cruise; if (typeof c === "number") return { d: c * t, v: c }; let d = 0; const n = Math.max(0, Math.floor(t * 60)); for (let i = 0; i < n; i++) d += keyAt(c, (i + 0.5) / 60, 0) / 60; const v = keyAt(c, t, 0); return { d: d + v * (t - n / 60), v }; }
       function pose(o, t) {
         const pz = o._pz24; if (pz && pz.t === t) return pz.P;
         const S = o._stage, K = KIND[kindOf(o)], C = camOf(o);
@@ -281,7 +283,8 @@
           for (const J of o.jump || []) { const u = (t - (J.at ?? 0)) / (J.dur ?? 1); if (u >= 0 && u <= 1) { const pr = J.pitch || [-8, 4]; pitch -= lerp(pr[0], pr[1], u); } }
           const roll = o.roll === false ? 0 : clamp(-v * wr * D2R * 0.0045, -3.2, 3.2) * (o.roll_k ?? 1);
           const steer = steerOn ? tlAt(TL.steer, t) : 0;
-          P = { C, kS, c: [w[0], g[2] / sCam, w[1] + K.halfW * kS], psi, pitch, roll, steer, dist: steerOn ? tlAt(TL.dist, t) : 0, v, acc, wr, ground: g };
+          const cz = o.cruise != null ? cruise37(o, t) : null; // in-car scenes (2026-11-23): `cruise` = wheels roll at a speed while the car holds its place (a tracking shot over plate_scroll)
+          P = { C, kS, c: [w[0], g[2] / sCam, w[1] + K.halfW * kS], psi, pitch, roll, steer, dist: (steerOn ? tlAt(TL.dist, t) : 0) + (cz ? cz.d : 0), v: v + (cz ? cz.v : 0), acc, wr, ground: g };
           if (K.twoW) tw27Dyn(o, t, P, K); // motion 27: lean into the turn, stand, wheelie / stoppie, skid, crash
         }
         finish(o, t, P, K, S);
@@ -1534,7 +1537,7 @@
       const vis = (n, c) => v3.dot(n, c) < 0;
       const face = (pts, n, fill) => { const c = pts.reduce((m, p) => v3.add(m, v3.mul(p, 1 / pts.length)), [0, 0, 0]); if (vis(n, c)) cmds.push({ d: PD(pts.map((p) => pj3(S, p))), fill, z: c[2] }); };
       const line = (a, b, w, stroke) => cmds.push({ d: PD([pj3(S, a), pj3(S, b)], false), stroke, sw: w, fill: "none", z: (a[2] + b[2]) / 2 - 0.01 });
-      if (sp.kind === "box") {
+      if (sp.draw) sp.draw({ S, sp, p0, p1, u, sd, up, len, sw, col, P3, face, line, vis, cmds, shade, v3 }); /* H2-E018 v13b: a load that draws itself (pair_carry bench, 99h_e018_v13b.js) */ else if (sp.kind === "box") {
         const hw = sp.w / 2, kt = sp.center ? sp.h / 2 : sp.h * 0.2, kb = sp.center ? -sp.h / 2 : -sp.h * 0.8;
         const C = (a, j, k) => P3(a === 0 ? p0 : p1, j * hw, k ? kt : kb);
         face([C(0, -1, 1), C(1, -1, 1), C(1, 1, 1), C(0, 1, 1)], up, shade(col, 0.2));
