@@ -60,17 +60,9 @@
     if (!POSE.bayo) POSE.bayo = () => bayoPose(14, -80, 0, false); // the placeholder until the mount resolves it (a level thrust)
     if (!POSE.bayo_thrust) POSE.bayo_thrust = () => bayoPose(14, -80, 0, false);
     if (!POSE.bayo_wind) POSE.bayo_wind = () => bayoPose(2, -78, 0, true);
-    // the head (or pt) of B at T in A's units: height above A's feet (− = up) and the horizontal distance (as motion 33's aimAt)
-    function aimAt(S, A, B, T, pt) {
-      const [ax, ay] = posBefore(A, T), [bx, by] = posBefore(B, T);
-      const hs = M13() ? hsT13(S, A, T) : (A.s || scaleAt(S.plate, ay)) * (A.spec.height || 1), hb = M13() ? hsT13(S, B, T) : (B.s || scaleAt(S.plate, by)) * (B.spec.height || 1);
-      let Pb; try { Pb = poseOf(poseBefore(B, T)); } catch (e) { Pb = POSE.z_stand(); }
-      const kn = knockAt(S, B, T), Jb = kn && kn.J ? kn.J : joints(Pb);
-      const lying = !!(Pb.rot || Pb.squashY) || Jb.head.c[1] > -30;
-      const q = pt && pt !== "head" ? bodyPt(Jb, pt) : Jb.head.c;
-      const xh = bx + faceBefore(B, T) * q[0] * hb + (kn ? kn.dx || 0 : 0) + slidesBefore(B, T, hb), xa = ax + slidesBefore(A, T, hs);
-      return { y: ((by + q[1] * hb) - ay) / hs, lying, dist: Math.abs(xh - xa) / hs };
-    }
+    // the head (or pt) of B at T in A's units: height above A's feet (− = up) and the horizontal distance — motion 33's aimAt,
+    // without its "emerging counts as lying" rule (noEmerge), as this pass was rendered
+    const aimAt = (S, A, B, T, pt) => M33S.aimAt(S, A, B, T, pt, true);
     // solve the thrust for a struck point hy units above the feet; dist = the held distance (step: false) or null (he steps to range)
     function solve(hy, dist) {
       let x = 14, L = 31.4, a = 0, h = [x, 0], rel = 0;

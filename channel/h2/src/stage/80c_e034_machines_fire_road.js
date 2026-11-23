@@ -801,7 +801,7 @@
       const PF0 = OBJ.plate_fade;
       const extOf = (id) => { const m = ((data().plates || {})[id] || {}).ext, e = (Array.isArray(m) ? m : m > 0 ? [m, m, m, m] : [0, 0, 0, 0]).map((v) => Math.max(0, +v || 0)); return Math.max(...e) > 0 ? e : null; };
       if (PF0) OBJ.plate_fade = { ...PF0, make: (g, o, id) => {
-        const c0 = window.H2_DATA && window.H2_DATA.cast, mE = c0 && /E(\d+)/.exec(c0.episode || ""), on34 = !!mE && +mE[1] >= 34; // from H2-E034 on (cast.json `episode`); rendered episodes keep the old fade unless `ext: true`
+        const on34 = epSince("plateExt"); // from H2-E034 on (cast.json `episode`); rendered episodes keep the old fade unless `ext: true`
         const e = o.plate && o.ext !== false && (o.ext === true || on34) ? extOf(o.plate) : null; if (!e) return PF0.make(g, o, id);
         const uid = String(id).replace(/[^a-zA-Z0-9_-]/g, "") + "pf", defs = el("defs", {}, g), dir = o.dir || "right";
         const X0 = -7.5 - 1935 * e[0], Y0 = -1080 * e[1], W = 1935 * (1 + e[0] + e[2]), H = 1080 * (1 + e[1] + e[3]), X1 = X0 + W, Y1 = Y0 + H;

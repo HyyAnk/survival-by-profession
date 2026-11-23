@@ -169,8 +169,8 @@ broken_string: true }`). Then `{ t: +0.8, pose: "bow_rest", blend: 0.6 }` — "t
 ## Archery pass 2026-11-23 (owner: "engine về bắn cung, bắn nỏ … làm cả 3 gói")
 
 Code: rig `channel/h2/src/rig/97_archery38.js` (bolt style, crossbow / retrieve / back-front poses, the bow drawn edge-on) + the archery block of
-`src/stage/50_ep_e019_e025.js` (shoot, arrow, span / pull / pick) + one line each in `60_ep_e026_e030.js` (a bow pose on the arm layers keeps
-its bow), `40_combat_tank.js` (gunfire `boltFly`), `00_core_joints.js` (blends keep `view3`). Everything is ADDITIVE (new keys / steps / poses:
+`src/stage/50c_e024_hunter_archery.js` (shoot, arrow, span / pull / pick) + one line each in `60a_e026_sword_e029_cqb.js` (a bow pose on the arm layers keeps
+its bow), `40a_combat_gunfire.js` (gunfire `boltFly`), `00_core_joints.js` (blends keep `view3`). Everything is ADDITIVE (new keys / steps / poses:
 older shots draw the same, regress `arch_old`); only one thing waits for **motion 38** (h2-init writes it): a bow `shoot` while a `go` is
 running shoots ON THE MOVE by itself. Demos (not the video): `episodes/H2-E018_teacher_zombie/h2/_demo/arch38_demo.json`, `FG_arch.fight.json`,
 `FG_xbow.fight.json`; regress set `m38_check`.

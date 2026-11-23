@@ -814,7 +814,15 @@
   };
   // gate: from H2-E030 on (h2/cast.json `episode` >= E030) unless `stairs: false`; an older episode only with `stairs: true` — the
   // rendered episodes (bodies on E026 / E029 stairs) keep the old rigid slope tip, identical
-  const stairsOn = (flag) => { if (flag === false) return false; if (flag === true) return true; const c = window.H2_DATA && window.H2_DATA.cast, m = c && /E(\d+)/.exec(c.episode || ""); return !!m && +m[1] >= 30; };
+  // ---- Episode-id gates (2026-11-23): the few fixes that reached episodes from a given id on instead of a motion level, kept
+  // so the older renders stay identical. ONE table + one helper — a new fix takes a motion level, never a new id gate.
+  //   stairs      feet / rests / falls along the full stair line (stairsOn)                     — H2-E030
+  //   oneHandAim  a one-hand gun aims by the scale on its own ground (e30G; motion 37 opens it) — H2-E030
+  //   plateExt    plate_fade fades the painted margins of a plate with `ext` (80c_e034)           — H2-E034
+  const EP_SINCE = { stairs: 30, oneHandAim: 30, plateExt: 34 };
+  const epNum = () => { const c = window.H2_DATA && window.H2_DATA.cast, m = c && /E(\d+)/.exec(c.episode || ""); return m ? +m[1] : null; };
+  const epSince = (feature) => { const n = epNum(); return n != null && n >= EP_SINCE[feature]; };
+  const stairsOn = (flag) => { if (flag === false) return false; if (flag === true) return true; return epSince("stairs"); };
   function stairGround(plate, x, y, gid) { const G = groundEntry(plate, x, y, gid); return G && G.steps > 0 && G.line && G.line.length >= 2 ? G : null; }
   // the flight's profile: nose(x) = the step-nose line (flat past the ends), tread(x) = the tread under x (nose k's height)
   function stairProfile(plate, G) {
@@ -7952,7 +7960,7 @@
   // and the actor's `scale` — the plate's main ground gave 10–20° errors on a sub-ground.
   // Gate: from H2-E030 on (h2/cast.json `episode` ≥ E030); gunfire `oneHand: true` opts an older episode in, `oneHand: false`
   // keeps the old long-gun stance.
-  const e30G = (o) => { if (o && o.oneHand === false) return false; if (o && o.oneHand === true) return true; const c = window.H2_DATA && window.H2_DATA.cast, m = c && /E(\d+)/.exec(c.episode || ""); return (!!m && +m[1] >= 30) || !!(CUR && CUR.m37); }; // M37: every episode at motion 37 aims a one-hand gun by the scale on its OWN ground (was: id ≥ E030 only — a roof shooter aimed low)
+  const e30G = (o) => { if (o && o.oneHand === false) return false; if (o && o.oneHand === true) return true; return epSince("oneHandAim") || !!(CUR && CUR.m37); }; // M37: every episode at motion 37 aims a one-hand gun by the scale on its OWN ground (was: id ≥ E030 only — a roof shooter aimed low)
   function groundBefore(A, T) { // the ground line an actor stands on at T (`ground` steps, a go that names its ground)
     let g = A.ground ?? null;
     for (const s of A.do || []) { if (s.t > T) break; if (s.ground !== undefined) g = s.ground; if (s.go && s.go.ground !== undefined) g = s.go.ground; }
@@ -26727,7 +26735,7 @@
       const PF0 = OBJ.plate_fade;
       const extOf = (id) => { const m = ((data().plates || {})[id] || {}).ext, e = (Array.isArray(m) ? m : m > 0 ? [m, m, m, m] : [0, 0, 0, 0]).map((v) => Math.max(0, +v || 0)); return Math.max(...e) > 0 ? e : null; };
       if (PF0) OBJ.plate_fade = { ...PF0, make: (g, o, id) => {
-        const c0 = window.H2_DATA && window.H2_DATA.cast, mE = c0 && /E(\d+)/.exec(c0.episode || ""), on34 = !!mE && +mE[1] >= 34; // from H2-E034 on (cast.json `episode`); rendered episodes keep the old fade unless `ext: true`
+        const on34 = epSince("plateExt"); // from H2-E034 on (cast.json `episode`); rendered episodes keep the old fade unless `ext: true`
         const e = o.plate && o.ext !== false && (o.ext === true || on34) ? extOf(o.plate) : null; if (!e) return PF0.make(g, o, id);
         const uid = String(id).replace(/[^a-zA-Z0-9_-]/g, "") + "pf", defs = el("defs", {}, g), dir = o.dir || "right";
         const X0 = -7.5 - 1935 * e[0], Y0 = -1080 * e[1], W = 1935 * (1 + e[0] + e[2]), H = 1080 * (1 + e[1] + e[3]), X1 = X0 + W, Y1 = Y0 + H;
@@ -42657,12 +42665,13 @@
     // the item in hand h at T (the shot's prop / prop2 and every later swap step before T)
     const held = (A, h, T) => { let p = h === 0 ? A.prop2 : A.prop; for (const r of A.do || []) { if (r.t > T) break; if (h === 0 && r.prop2 !== undefined) p = r.prop2; if (h !== 0 && r.prop !== undefined) p = r.prop; } return (typeof p === "string" ? p : p && p.type) || null; };
     // the struck point's height in the ATTACKER's units (its own ground = 0) and how far its x is (as resolveAutoBlows' headOf)
-    function aimAt(S, A, B, T, pt) {
+    // noEmerge (99i FIX18): a body still climbing up (`emerge`) is not counted as lying
+    function aimAt(S, A, B, T, pt, noEmerge) {
       const [ax, ay] = posBefore(A, T), [bx, by] = posBefore(B, T);
       const hs = M13() ? hsT13(S, A, T) : (A.s || scaleAt(S.plate, ay)) * (A.spec.height || 1), hb = M13() ? hsT13(S, B, T) : (B.s || scaleAt(S.plate, by)) * (B.spec.height || 1);
       let Pb; try { Pb = poseOf(poseBefore(B, T)); } catch (e) { Pb = POSE.z_stand(); }
       const kn = knockAt(S, B, T), Jb = kn && kn.J ? kn.J : joints(Pb);
-      const lying = !!(Pb.rot || Pb.squashY) || Jb.head.c[1] > -30 || (B.do || []).some((r) => r.emerge && r.t <= T + 0.5);
+      const lying = !!(Pb.rot || Pb.squashY) || Jb.head.c[1] > -30 || (!noEmerge && (B.do || []).some((r) => r.emerge && r.t <= T + 0.5));
       const q = pt && pt !== "head" ? bodyPt(Jb, pt) : Jb.head.c;
       const y = ((by + q[1] * hb) - ay) / hs;
       const xh = bx + faceBefore(B, T) * q[0] * hb + (kn ? kn.dx || 0 : 0) + slidesBefore(B, T, hb), xa = ax + slidesBefore(A, T, hs);
@@ -42720,7 +42729,7 @@
         }
       }
     }
-    return { place, variant };
+    return { place, variant, aimAt };
   })();
   // ---- motion 33 END (stage)
 
@@ -43946,17 +43955,9 @@
     if (!POSE.bayo) POSE.bayo = () => bayoPose(14, -80, 0, false); // the placeholder until the mount resolves it (a level thrust)
     if (!POSE.bayo_thrust) POSE.bayo_thrust = () => bayoPose(14, -80, 0, false);
     if (!POSE.bayo_wind) POSE.bayo_wind = () => bayoPose(2, -78, 0, true);
-    // the head (or pt) of B at T in A's units: height above A's feet (− = up) and the horizontal distance (as motion 33's aimAt)
-    function aimAt(S, A, B, T, pt) {
-      const [ax, ay] = posBefore(A, T), [bx, by] = posBefore(B, T);
-      const hs = M13() ? hsT13(S, A, T) : (A.s || scaleAt(S.plate, ay)) * (A.spec.height || 1), hb = M13() ? hsT13(S, B, T) : (B.s || scaleAt(S.plate, by)) * (B.spec.height || 1);
-      let Pb; try { Pb = poseOf(poseBefore(B, T)); } catch (e) { Pb = POSE.z_stand(); }
-      const kn = knockAt(S, B, T), Jb = kn && kn.J ? kn.J : joints(Pb);
-      const lying = !!(Pb.rot || Pb.squashY) || Jb.head.c[1] > -30;
-      const q = pt && pt !== "head" ? bodyPt(Jb, pt) : Jb.head.c;
-      const xh = bx + faceBefore(B, T) * q[0] * hb + (kn ? kn.dx || 0 : 0) + slidesBefore(B, T, hb), xa = ax + slidesBefore(A, T, hs);
-      return { y: ((by + q[1] * hb) - ay) / hs, lying, dist: Math.abs(xh - xa) / hs };
-    }
+    // the head (or pt) of B at T in A's units: height above A's feet (− = up) and the horizontal distance — motion 33's aimAt,
+    // without its "emerging counts as lying" rule (noEmerge), as this pass was rendered
+    const aimAt = (S, A, B, T, pt) => M33S.aimAt(S, A, B, T, pt, true);
     // solve the thrust for a struck point hy units above the feet; dist = the held distance (step: false) or null (he steps to range)
     function solve(hy, dist) {
       let x = 14, L = 31.4, a = 0, h = [x, 0], rel = 0;

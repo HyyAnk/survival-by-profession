@@ -1,4 +1,47 @@
-# H2 backlog — after the first full H2 episode (new E001, 2026-10-17)
+# H2 backlog
+
+## OPEN — the whole list (kept current: move an item to its dated section below as DONE when a pass closes it)
+Collected 2026-11-23 from the dated sections below. The source episode / shot is in brackets.
+
+**Engine — drawing**
+- Animals packages 2 / 3 (owner's choice; front / back views + lying on the side DONE 2026-11-23, motion 39): gaze / tail / ear life, a
+  three-quarter animal view, a lead on a dog, people carrying small animals, more species (cat, goat, pig, chicken, feral dog / wolf),
+  the stiff rear view of galloping cattle [E005, E038 p05 sh_s5_021].
+- `look: "thermal"`: plate cut-outs grey differently (lighter patches with polygon edges), dead from a crowd `enter` phase not tinted cold,
+  the dead still read as faint grey figures [SP01 sh_s1_058].
+- `cam.roll` tilts the plate but barely the `pov_arms` layer — POV dutch angles read weak [SP01 sh_s1_002/003/007].
+- Robot cut halves are not carried across cuts [SP01 sh_s6_033 → 034].
+- `hill_sink` drags everything above the polygon (catwalk, back wall) down with the pile [E038 MK2].
+- Motion-18 flame mantle on lying bodies at close range thins to strips once dying; far `path_fire` lines a little saw-toothed [E038 sh_s10_029, sh_s5_018].
+- `stairRest` looks wrong on steep flights (≈ 50°: the body hangs head-down) — why the `stairs` gate stays on the episode id (`EP_SINCE`).
+- A painted half-open hinged door needs a plate variant; E001–E004 keep their box doors until rebuilt.
+
+**Engine — kit gaps**
+- `van` has no `door` option [E020 sh_s6_030]; `ob_truck` side view only (`box_truck` is 3-D since motion 24) [E020 sh_s5_023].
+- lamp_bar `clip` ride: `rideFace` cannot change over time [E020 sh_s2_012/014].
+- No visible trigger finger on a long gun in aim poses [E020 sh_s10_044].
+- `shape` scale is uniform only (a cloth unfurling on one axis) [E020 sh_s3_004].
+- `jerrycan` has no pour tilt; no two-can carry prop (rope `load` cannot offset from the hand); no lying pose for a 305 px bed; no glasses-off step [E018, E029].
+- Missing props: bowling ball, round fire bell, transport helicopter with a rear ramp [E018 v05].
+- `dance_ticket` `read: true` (unmirrored text) should become the default at the next motion level [E038].
+
+**Gates / tools**
+- action-detail SAMEDEATH counts every sink kill as "back" although motion 18 B draws clawing / falling-back variants [E038 sh_s8_028].
+- action-detail IDLE flags the kneeling legs of a waist-cut robot as an idle robot [SP01 sh_s6_067].
+- plate-extend / h2-merge should verify `plates_meta.ext` against the real `__ext.jpg` margins (a reused scalar stretched plates) [E018 v05].
+- regress `m34_check` (5 frames) differs since the motion-31 atmos-by-depth fix (2026-11-23): its baseline predates it — rebase after a look.
+
+**Engine hygiene** (2026-11-23 debt pass — done: LF bundle, module split, `EP_SINCE` table, motion-33 `aimAt` shared with 99i)
+- `actorAt` exists twice and differs: `50c_e024_hunter_archery.js` scales by `sNow`, `70a_e032_robots.js` by `rideS || sNow` — an arrow
+  from a rider (horse, motion-27 bike) may launch at the walking scale. Check with a demo before unifying (unifying changes pixels).
+- Small helpers copied per pass (`adopt`, `toFront`, `tlist`, `kv`, `sOf` in `60b` and `60c`; `propAt` in `50c` and `70a` with
+  different signatures). Harmless (each in its own IIFE); hoist only when a pass touches them.
+- Per-episode chunks still mix domains (a set-piece pass holds vehicles, props and fixes together): regroup by domain only section by
+  section, never by reordering the bundle blindly (later passes patch earlier ones — order matters).
+
+---
+
+# History — after the first full H2 episode (new E001, 2026-10-17)
 
 The first full build: 217 shots (210 stage + 5 status cards + scorecard + file card), 40 plates, 16.75 min. These are
 the gaps the six planning agents hit, grouped by where the fix belongs. Each one was worked around inside the shot JSON,

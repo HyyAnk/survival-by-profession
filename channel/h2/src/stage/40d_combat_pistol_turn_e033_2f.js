@@ -8,7 +8,7 @@
   // and the actor's `scale` — the plate's main ground gave 10–20° errors on a sub-ground.
   // Gate: from H2-E030 on (h2/cast.json `episode` ≥ E030); gunfire `oneHand: true` opts an older episode in, `oneHand: false`
   // keeps the old long-gun stance.
-  const e30G = (o) => { if (o && o.oneHand === false) return false; if (o && o.oneHand === true) return true; const c = window.H2_DATA && window.H2_DATA.cast, m = c && /E(\d+)/.exec(c.episode || ""); return (!!m && +m[1] >= 30) || !!(CUR && CUR.m37); }; // M37: every episode at motion 37 aims a one-hand gun by the scale on its OWN ground (was: id ≥ E030 only — a roof shooter aimed low)
+  const e30G = (o) => { if (o && o.oneHand === false) return false; if (o && o.oneHand === true) return true; return epSince("oneHandAim") || !!(CUR && CUR.m37); }; // M37: every episode at motion 37 aims a one-hand gun by the scale on its OWN ground (was: id ≥ E030 only — a roof shooter aimed low)
   function groundBefore(A, T) { // the ground line an actor stands on at T (`ground` steps, a go that names its ground)
     let g = A.ground ?? null;
     for (const s of A.do || []) { if (s.t > T) break; if (s.ground !== undefined) g = s.ground; if (s.go && s.go.ground !== undefined) g = s.go.ground; }

@@ -797,7 +797,15 @@
   };
   // gate: from H2-E030 on (h2/cast.json `episode` >= E030) unless `stairs: false`; an older episode only with `stairs: true` — the
   // rendered episodes (bodies on E026 / E029 stairs) keep the old rigid slope tip, identical
-  const stairsOn = (flag) => { if (flag === false) return false; if (flag === true) return true; const c = window.H2_DATA && window.H2_DATA.cast, m = c && /E(\d+)/.exec(c.episode || ""); return !!m && +m[1] >= 30; };
+  // ---- Episode-id gates (2026-11-23): the few fixes that reached episodes from a given id on instead of a motion level, kept
+  // so the older renders stay identical. ONE table + one helper — a new fix takes a motion level, never a new id gate.
+  //   stairs      feet / rests / falls along the full stair line (stairsOn)                     — H2-E030
+  //   oneHandAim  a one-hand gun aims by the scale on its own ground (e30G; motion 37 opens it) — H2-E030
+  //   plateExt    plate_fade fades the painted margins of a plate with `ext` (80c_e034)           — H2-E034
+  const EP_SINCE = { stairs: 30, oneHandAim: 30, plateExt: 34 };
+  const epNum = () => { const c = window.H2_DATA && window.H2_DATA.cast, m = c && /E(\d+)/.exec(c.episode || ""); return m ? +m[1] : null; };
+  const epSince = (feature) => { const n = epNum(); return n != null && n >= EP_SINCE[feature]; };
+  const stairsOn = (flag) => { if (flag === false) return false; if (flag === true) return true; return epSince("stairs"); };
   function stairGround(plate, x, y, gid) { const G = groundEntry(plate, x, y, gid); return G && G.steps > 0 && G.line && G.line.length >= 2 ? G : null; }
   // the flight's profile: nose(x) = the step-nose line (flat past the ends), tread(x) = the tread under x (nose k's height)
   function stairProfile(plate, G) {

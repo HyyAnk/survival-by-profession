@@ -5,8 +5,12 @@
 `channel/h2/rig.js` and `channel/h2/stage.js` remain classic single-IIFE browser/Node-VM bundles so every consumer (`build.mjs`, `preview.mjs`, `reel.mjs`, `sheets.mjs`, `engine-node.mjs`, `regress.mjs`, HyperFrames) loads them with zero runtime overhead.
 
 Their source-of-truth modules live under:
-- `channel/h2/src/rig/` (10 domain modules + `_header.js` / `_footer.js` / `manifest.json`)
-- `channel/h2/src/stage/` (16 domain modules + `_header.js` / `_footer.js` / `manifest.json`)
+- `channel/h2/src/rig/` (26 modules + `_header.js` / `_footer.js` / `manifest.json`)
+- `channel/h2/src/stage/` (62 modules + `_header.js` / `_footer.js` / `manifest.json`)
+
+The bundle is the modules concatenated **in manifest order** (not file-name order), joined by LF. Every module runs in the
+same outer scope, so ORDER MATTERS: a later pass may patch / wrap what an earlier one defined (`OBJ.x = { ...OBJ.x, … }`,
+`POSE.y = …`). Moving code between modules is only safe when the concatenation stays the same — `h2-bundle --stats` shows the sha.
 
 ### Workflow
 Edit the focused module inside `channel/h2/src/rig/` or `channel/h2/src/stage/`, then rebuild:
@@ -16,12 +20,36 @@ node pipeline/run.mjs h2-bundle          # rebuild rig.js & stage.js + node --ch
 node pipeline/run.mjs h2-bundle --check  # verify dist matches src byte-for-byte
 node pipeline/run.mjs h2-bundle --stats  # print module line/size breakdown
 ```
+Line endings: the bundler reads every module through CRLF → LF and writes LF (2026-11-23; tools on Windows had written some
+modules CRLF, some LF). `.gitattributes` keeps LF on checkout.
+
+### Module map (2026-11-23 split)
+The 12 biggest modules (each 180–760 KB, named by episode range) were split at their own section headers into chunks named by
+content, ORDER KEPT — the bundle came out byte-identical. A chunk name = `<old number><letter>_<what is in it>.js`; the section
+banner at the top of each chunk says which pass wrote it and which guide documents it. Find a feature by `grep` over `src/`,
+or by these names:
+
+| area | rig | stage |
+|---|---|---|
+| core | `00_core_joints`, `20_creatures_figure` | `00_core_timeline` (hooks, motion gates, episode-id gates), `30_shot_runtime` |
+| props / attire / crowds / objects | `10_attire_props`, `50_combat_kits` | `10_crowds_objects` (phone_ui apps) |
+| vehicles, boats, trains, doors | — | `20a_vehicles_road_bus_ambulance`, `20b_vehicles_boats_trains`, `20c_rail_projector_shunter`, `20d_doors_e014_objects`, `96_motion_24_27_3d`, `99f_car_cabin` |
+| combat | `30c_combat_e021_e022`, `95_motion_32_extinguisher`, `97_archery38` | `40a_combat_gunfire`, `40b_combat_e025_tank`, `40c_combat_strike_m14_m15`, `40d_combat_pistol_turn_e033_2f`, `60a_e026_sword_e029_cqb`, `99_motion_32_extinguisher`, `99b`–`99e` (motion 33–36), `99i_e018_fightfix` |
+| motion passes | `90_motion_21_30` | `75_recap_slowmo_plx28`, `85d_motion_18_action_detail`, `92_motion_19_23`, `94a_motion_28_30`, `98_motion_31_export` |
+| animals | `98_animals39` | `99j_animals39` |
+| per-episode kits / set pieces | `30a`–`30f` (E009–E024), `40_ep_e025_e029`, `60a`–`60e` (E030–E034), `70a`–`70c` (E035–E038, E019, E020), `80_robots_sp01_e016`, `96_e018_v13_items`, `97b_e018_v13b` | `50a`–`50f` (E019–E025), `60b`–`60h` (E026–E030), `70a`–`70e` (E031–E032), `80a`–`80f` (E033–E036), `85a`–`85c` (E037, E019, E038), `90a`–`90f` (SP01, E019 collapse), `94b_e038_v08`, `94c_e016_meridian`, `99h_e018_v13b` |
+
+### Gates: motion level first, episode id only for three old fixes
+A new behaviour that changes how an existing shot draws waits for a **motion level** (`cast.json → motion`, per shot
+`stage.motion`). Three older fixes were gated on the episode id instead; they now share ONE table in `00_core_timeline.js`:
+`EP_SINCE = { stairs: 30, oneHandAim: 30, plateExt: 34 }` read by `epSince(feature)` (`stairsOn`, `e30G`, the plate_fade margin
+fade). Never add a new id gate — take a motion level.
 
 ### Key Stage Modules
-- `00_core_timeline.js`: `HOOKS` registry, `M2..M30E` gates, `F13` fire, actor kinematics & `actorJoints` dispatcher
+- `00_core_timeline.js`: `HOOKS` registry, `M2..M30E` gates, `EP_SINCE` / `epSince` episode-id gates, `F13` fire, actor kinematics & `actorJoints` dispatcher
 - `30_shot_runtime.js`: `mountShot`, `renderShot`, LRU lazy mount/unmount `segment` (`MAX_INACTIVE = 1`, look-ahead: the next shot mounts 1 s before its cut so its `<image>`s are loaded at its first frame), minimal DOM z-order reconciliation
 - `75_recap_slowmo_plx28.js`: `H2R` time warp, `SLOWMO28`, `PLX28` WebGL plate parallax (camera-unchanged frame skip, resolution cap, `dispose`; `fire` / unfollowed `glow` shift by the depth map at their point — `mapK` / `setAt`)
-- `94_motion_28_30_e016.js`: Motion 28 feelings, Motion 29 figure rim lights / motes / suspense / two-people, Motion 30 crowd drag
+- `94a_motion_28_30.js`: Motion 28 feelings, Motion 29 figure rim lights / motes / suspense / two-people, Motion 30 crowd drag
 - `99_motion_32_extinguisher.js` (+ rig `95_motion_32_extinguisher.js`): Motion 32 fire extinguisher kit — `EXT32S.norm` (called in `mountShot`), the nozzle `ext_blast`, `m32_sprayMove` joints hook; rig: `grip: "auto"` prop, ext poses, matrix family `ext`, CQB field `nz`
 - `99b_motion_33_accuracy.js`: Motion 33 fight accuracy — `M33S.place` (called in `mountShot` right after `resolveAutoBlows`: named weapon blows get `_sp` + `_place33` and the auto step-in in `addStrikes`), `M33S.variant` (ungated, called by `poseOf`: `<blow>~d8 / ~u6 / ~s2` names)
 - `99c_motion_34_gunmen.js`: Motion 34 living gunmen — `GUN34.pre` as the mount pre hook `m34_gunmen` (gunfire `miss` → aimed points + `bullet_hit` impacts, `wound` / `disarm` → clutch + `drop` steps, before the motion-21 pass expands them)

@@ -40,12 +40,13 @@
     // the item in hand h at T (the shot's prop / prop2 and every later swap step before T)
     const held = (A, h, T) => { let p = h === 0 ? A.prop2 : A.prop; for (const r of A.do || []) { if (r.t > T) break; if (h === 0 && r.prop2 !== undefined) p = r.prop2; if (h !== 0 && r.prop !== undefined) p = r.prop; } return (typeof p === "string" ? p : p && p.type) || null; };
     // the struck point's height in the ATTACKER's units (its own ground = 0) and how far its x is (as resolveAutoBlows' headOf)
-    function aimAt(S, A, B, T, pt) {
+    // noEmerge (99i FIX18): a body still climbing up (`emerge`) is not counted as lying
+    function aimAt(S, A, B, T, pt, noEmerge) {
       const [ax, ay] = posBefore(A, T), [bx, by] = posBefore(B, T);
       const hs = M13() ? hsT13(S, A, T) : (A.s || scaleAt(S.plate, ay)) * (A.spec.height || 1), hb = M13() ? hsT13(S, B, T) : (B.s || scaleAt(S.plate, by)) * (B.spec.height || 1);
       let Pb; try { Pb = poseOf(poseBefore(B, T)); } catch (e) { Pb = POSE.z_stand(); }
       const kn = knockAt(S, B, T), Jb = kn && kn.J ? kn.J : joints(Pb);
-      const lying = !!(Pb.rot || Pb.squashY) || Jb.head.c[1] > -30 || (B.do || []).some((r) => r.emerge && r.t <= T + 0.5);
+      const lying = !!(Pb.rot || Pb.squashY) || Jb.head.c[1] > -30 || (!noEmerge && (B.do || []).some((r) => r.emerge && r.t <= T + 0.5));
       const q = pt && pt !== "head" ? bodyPt(Jb, pt) : Jb.head.c;
       const y = ((by + q[1] * hb) - ay) / hs;
       const xh = bx + faceBefore(B, T) * q[0] * hb + (kn ? kn.dx || 0 : 0) + slidesBefore(B, T, hb), xa = ax + slidesBefore(A, T, hs);
@@ -103,6 +104,6 @@
         }
       }
     }
-    return { place, variant };
+    return { place, variant, aimAt };
   })();
   // ---- motion 33 END (stage)
