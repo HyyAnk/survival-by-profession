@@ -40,6 +40,11 @@ import { ROOT, episodeDir, readJson, parseArgs, log } from "./lib/common.mjs";
 import { buildMethod } from "./h2/data.mjs";
 import { inheritH1Cast } from "./lib/inherit.mjs";
 
+// Dual-agent rule sync safety net: keep .agents/rules/claude_part*.md + .agents/skills.json fresh from CLAUDE.md
+try {
+  spawnSync("node", [path.join(ROOT, "pipeline", "sync-agent-rules.mjs"), "--hook-claude"], { stdio: "ignore", timeout: 3000 });
+} catch {}
+
 const args = parseArgs();
 const [stage, epArg] = args._;
 if (stage === "youtube") {

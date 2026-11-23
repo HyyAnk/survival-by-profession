@@ -1,0 +1,25 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node pipeline/sync-agent-rules.mjs --hook-claude"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node pipeline/sync-agent-rules.mjs --hook-claude"
+          }
+        ]
+      }
+    ]
+  }
+}

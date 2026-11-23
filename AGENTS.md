@@ -1,0 +1,17 @@
+# Agent Instructions (Shared Workspace: Claude Code <-> Antigravity)
+
+- **3-Layer Continuous Live Sync (`Claude Code <-> Antigravity`)**:
+  1. **System SSOT (`CLAUDE.md`) -> `.agents/rules/claude_part*.md`**: lossless splits of `CLAUDE.md` (each `<= 20 KB`, safely under Antigravity's 24 KB per-file cap), defining all system rules, H2 engine specs, script rules, and workflow contracts.
+  2. **Claude Project Owner Feedback (`~/.claude/projects/<slug>/memory/MEMORY.md` + `feedback-*.md`) -> `.agents/rules/claude_feedback_part*.md`**: auto-synced compact index of every `Owner rules (feedback)` entry (including newly added `feedback-*.md` files), so any rule taught in Claude Code immediately reaches Antigravity as an `always_on` rule.
+  3. **Live Skills (`.agents/skills.json`)**: mounts `~/.claude/skills` live (`hyperframes`, `hyperframes-cli`, `hyperframes-registry`, `media-use` + any future additions; picked up on every new Antigravity session start).
+  - Refreshed automatically on every `SessionStart`, `PreInvocation`, `PostToolUse` edit, and `pipeline/run.mjs` run by `pipeline/sync-agent-rules.mjs`.
+- **Bidirectional Sync Protocol & Subagent Rule (Strictly Enforced)**:
+  - NEVER edit `.agents/rules/claude_part*.md` or `.agents/rules/claude_feedback_part*.md` directly — any edits there will be overwritten.
+  - Whenever updating project rules for either agent, edit `CLAUDE.md` directly (system/engine rules) or Claude's project `memory/` (owner feedback rules) and let hooks refresh automatically (or run `node pipeline/sync-agent-rules.mjs`).
+  - Every custom subagent spawned by Antigravity (`h2-planner`, fight choreographer, reviewer) MUST read `.agents/rules/claude_part*.md` (or `CLAUDE.md`), `.agents/rules/claude_feedback_part*.md`, and its required brief (`PLAN_BRIEF.md` / `FIGHT_BRIEF.md` / `REVIEW_BRIEF.md`) before writing any stage JSON.
+- **Required Briefs Before H2 Work** (must read before planning, staging, or reviewing):
+  - Episode startup & Drive rules: `docs/episode-start.md`
+  - Part planning: `pipeline/h2/PLAN_BRIEF.md` & `pipeline/h2/H2_SHOT_GUIDE.md` & `pipeline/h2/ENGINE_INDEX.md`
+  - Fight choreography & continuous blocking maps: `pipeline/h2/FIGHT_BRIEF.md` & `pipeline/h2/guide/fights-combat.md` & `pipeline/h2/guide/action-detail.md`
+  - Shot review & quality gates: `pipeline/h2/REVIEW_BRIEF.md`
+  - Engine modular source rule: NEVER hand-edit `channel/h2/rig.js` or `channel/h2/stage.js`; edit `channel/h2/src/` and rebuild with `node pipeline/run.mjs h2-bundle`.

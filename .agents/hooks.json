@@ -1,0 +1,30 @@
+{
+  "sync-claude-rules": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ../pipeline/sync-agent-rules.mjs --hook-agy",
+        "timeout": 10
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ../pipeline/sync-agent-rules.mjs --hook-agy",
+        "timeout": 10
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ../pipeline/sync-agent-rules.mjs --hook-agy",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
