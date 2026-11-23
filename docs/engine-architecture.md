@@ -5,8 +5,8 @@
 `channel/h2/rig.js` and `channel/h2/stage.js` remain classic single-IIFE browser/Node-VM bundles so every consumer (`build.mjs`, `preview.mjs`, `reel.mjs`, `sheets.mjs`, `engine-node.mjs`, `regress.mjs`, HyperFrames) loads them with zero runtime overhead.
 
 Their source-of-truth modules live under:
-- `channel/h2/src/rig/` (26 modules + `_header.js` / `_footer.js` / `manifest.json`)
-- `channel/h2/src/stage/` (62 modules + `_header.js` / `_footer.js` / `manifest.json`)
+- `channel/h2/src/rig/` (35 modules + `_header.js` / `_footer.js` / `manifest.json`)
+- `channel/h2/src/stage/` (72 modules + `_header.js` / `_footer.js` / `manifest.json`)
 
 The bundle is the modules concatenated **in manifest order** (not file-name order), joined by LF. Every module runs in the
 same outer scope, so ORDER MATTERS: a later pass may patch / wrap what an earlier one defined (`OBJ.x = { ...OBJ.x, … }`,
@@ -39,6 +39,7 @@ or by these names:
 | animals | `98_animals39`, `98b_animals41` | `99j_animals39`, `99m_animals41` |
 | kit gaps (debt pass 4) | `99c_kit_gaps42` | `99l_kit_gaps42` (+ van doors in `96_motion_24_27_3d`) |
 | water (motion 43) | `99d_water43` | `99n_water43` (+ one line in `60f_e029_set_pieces` wade: `it.wlFn`) |
+| blasts / fire / smoke (motion 45) | `99e_blast45` | `99o_blast45` (+ the `S.m45` flag in `30_shot_runtime`) |
 | per-episode kits / set pieces | `30a`–`30f` (E009–E024), `40_ep_e025_e029`, `60a`–`60e` (E030–E034), `70a`–`70c` (E035–E038, E019, E020), `80_robots_sp01_e016`, `96_e018_v13_items`, `97b_e018_v13b` | `50a`–`50f` (E019–E025), `60b`–`60h` (E026–E030), `70a`–`70e` (E031–E032), `80a`–`80f` (E033–E036), `85a`–`85c` (E037, E019, E038), `90a`–`90f` (SP01, E019 collapse), `94b_e038_v08`, `94c_e016_meridian`, `99h_e018_v13b` |
 
 ### Gates: motion level first, episode id only for three old fixes
@@ -73,6 +74,16 @@ episode since debt pass 3 (2026-11-23, owner); `epSince()` stays as a no-op. Nev
   `water43` (installs `it.wlFn` on the wade lists 60f built: the level / depth per body, swimmers skipped), wrapped `OBJ.floodwater` / `OBJ.float_debris`
   draws (y from the level), joints hook (the climb out by phase, floating bodies bob), OBJ `puddle`; `H2Stage.W43` (surfNow / strokeNow / wadeDepth /
   rainOn / groundWet / climbs / rises) for `pipeline/h2/foley.mjs`. Guide `pipeline/h2/guide/water.md`, regress `m43_check`
+- `99o_blast45.js` (+ rig `99e_blast45.js`): blasts / fire / smoke, motion 45 (2026-11-23) — gate `S.m45` (set with its own line after m37..m43 in `30_shot_runtime.js`) for
+  the `explosion` look (wrapped `OBJ.explosion` make / draw: `fbMake` / `fbDraw` = an F17-layer fireball + tongues, shock / dust ring, landed debris,
+  `scorch`, lingering column; the look decided at make from `o._stage.m45`, else the cast's motion; `look45` forces it), the wrapped `door_blast` core,
+  mount post hook `blast45` (blasts on the living: `go` arc + `down` `blast_back` / `blast_fwd` (new DOWN / RISE rows) + `rise`, `sit` / `fwd` knock-downs,
+  `blast_kneel` / `shield_face` / `shield_duck` pose pairs; `fx.shake` / `fx.flash` added per bang; room-smoke reactions), joints hook `blast45` (the
+  thrown body turns about the hip in the air); opt-in at any level: mount pre hook `blast45` (`light_molotov` / `throw_molotov` / object `molotov` →
+  `carry_fire` on the rag + OBJ `__fly45` (the spinning bottle / canister) + `fuel_sheet` pool + OBJ `__burst45` (glass + splash + whoomp) + actor `burn` /
+  crowd burn waves; `throw_smoke` → `smoke_grenade`; `stage.aftermath` → `scorch` objects; explosions made sortable at their ground line), OBJ `scorch`,
+  `room_smoke`, `smoke_grenade`; `H2Stage.B45` (bangs / ignitions / fires / throws / smashes / smokes / coughs / scars / warn) for `foley.mjs` and
+  `carry.mjs` (carryAftermath). Guide `pipeline/h2/guide/blasts-smoke.md`, regress `m45_check`
 - `59_shared_utils.js`: `H2S_UTIL` (kv, tlist, sOf, adopt, toFront) shared by the set-piece modules 60b / 60c. Rig `99b_kit_props.js`: bowling_ball, fire_bell, the long-gun trigger finger.
 - `98_motion_31_export.js`: the `window.H2Stage` export only — motion 31 draws nothing any more (its atmospheric depth tint `stage.atmos` was removed 2026-11-23, owner: "bỏ tính năng làm mờ xa/gần"; its handheld micro-drift `cam.handheld` was removed 2026-11-23 too; a written `stage.atmos` / `cam.handheld` is ignored). Its J-cut / L-cut ambience lives in `pipeline/build.mjs`.
 

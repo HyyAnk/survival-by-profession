@@ -87512,6 +87512,440 @@
       "foley": "water-lap",
       "source": "sliced from water-lap-night (pipeline/foley-kit.mjs)",
       "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bang-near-1",
+      "type": "sfx",
+      "file": "sfx/foley/bang-near_1.mp3",
+      "tags": [
+        "foley",
+        "bang-near"
+      ],
+      "duration": 2.6,
+      "mix": "loud",
+      "foley": "bang-near",
+      "source": "sliced from quarry-blast-boom (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bang-near-2",
+      "type": "sfx",
+      "file": "sfx/foley/bang-near_2.mp3",
+      "tags": [
+        "foley",
+        "bang-near"
+      ],
+      "duration": 2.6,
+      "mix": "loud",
+      "foley": "bang-near",
+      "source": "sliced from bridge-blast (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bang-near-3",
+      "type": "sfx",
+      "file": "sfx/foley/bang-near_3.mp3",
+      "tags": [
+        "foley",
+        "bang-near"
+      ],
+      "duration": 2.6,
+      "mix": "loud",
+      "foley": "bang-near",
+      "source": "sliced from he-shell-impact (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bang-near-4",
+      "type": "sfx",
+      "file": "sfx/foley/bang-near_4.mp3",
+      "tags": [
+        "foley",
+        "bang-near"
+      ],
+      "duration": 2.6,
+      "mix": "loud",
+      "foley": "bang-near",
+      "source": "sliced from labs-gas-blast (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bang-in-1",
+      "type": "sfx",
+      "file": "sfx/foley/bang-in_1.mp3",
+      "tags": [
+        "foley",
+        "bang-in"
+      ],
+      "duration": 2.4,
+      "mix": "loud",
+      "foley": "bang-in",
+      "source": "sliced from grenade-blast-indoor (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bang-in-2",
+      "type": "sfx",
+      "file": "sfx/foley/bang-in_2.mp3",
+      "tags": [
+        "foley",
+        "bang-in"
+      ],
+      "duration": 2.4,
+      "mix": "loud",
+      "foley": "bang-in",
+      "source": "sliced from floor-charge-blast (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bang-in-3",
+      "type": "sfx",
+      "file": "sfx/foley/bang-in_3.mp3",
+      "tags": [
+        "foley",
+        "bang-in"
+      ],
+      "duration": 2.4,
+      "mix": "loud",
+      "foley": "bang-in",
+      "source": "sliced from store-burst-boom (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bang-far-1",
+      "type": "sfx",
+      "file": "sfx/foley/bang-far_1.mp3",
+      "tags": [
+        "foley",
+        "bang-far"
+      ],
+      "duration": 2.6,
+      "mix": "normal",
+      "foley": "bang-far",
+      "source": "sliced from mid-air-explosion (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bang-far-2",
+      "type": "sfx",
+      "file": "sfx/foley/bang-far_2.mp3",
+      "tags": [
+        "foley",
+        "bang-far"
+      ],
+      "duration": 2.6,
+      "mix": "normal",
+      "foley": "bang-far",
+      "source": "sliced from city-boom-roll (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bang-far-3",
+      "type": "sfx",
+      "file": "sfx/foley/bang-far_3.mp3",
+      "tags": [
+        "foley",
+        "bang-far"
+      ],
+      "duration": 2.6,
+      "mix": "normal",
+      "foley": "bang-far",
+      "source": "sliced from door-blast-far (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-debris-fall-1",
+      "type": "sfx",
+      "file": "sfx/foley/debris-fall_1.mp3",
+      "tags": [
+        "foley",
+        "debris-fall"
+      ],
+      "duration": 2.4,
+      "mix": "soft",
+      "foley": "debris-fall",
+      "source": "sliced from debris-settle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-ignite-1",
+      "type": "sfx",
+      "file": "sfx/foley/ignite_1.mp3",
+      "tags": [
+        "foley",
+        "ignite"
+      ],
+      "duration": 2,
+      "mix": "normal",
+      "foley": "ignite",
+      "source": "sliced from fire-whoosh-ignite (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-ignite-2",
+      "type": "sfx",
+      "file": "sfx/foley/ignite_2.mp3",
+      "tags": [
+        "foley",
+        "ignite"
+      ],
+      "duration": 2,
+      "mix": "normal",
+      "foley": "ignite",
+      "source": "sliced from petrol-water-ignite (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-ignite-3",
+      "type": "sfx",
+      "file": "sfx/foley/ignite_3.mp3",
+      "tags": [
+        "foley",
+        "ignite"
+      ],
+      "duration": 2,
+      "mix": "normal",
+      "foley": "ignite",
+      "source": "sliced from straw-fire-roar-up (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-ignite-small-1",
+      "type": "sfx",
+      "file": "sfx/foley/ignite-small_1.mp3",
+      "tags": [
+        "foley",
+        "ignite-small"
+      ],
+      "duration": 1.4,
+      "mix": "soft",
+      "foley": "ignite-small",
+      "source": "sliced from rag-catch (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-ignite-small-2",
+      "type": "sfx",
+      "file": "sfx/foley/ignite-small_2.mp3",
+      "tags": [
+        "foley",
+        "ignite-small"
+      ],
+      "duration": 0.578,
+      "mix": "soft",
+      "foley": "ignite-small",
+      "source": "sliced from lighter-strike (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-ignite-small-3",
+      "type": "sfx",
+      "file": "sfx/foley/ignite-small_3.mp3",
+      "tags": [
+        "foley",
+        "ignite-small"
+      ],
+      "duration": 1.4,
+      "mix": "soft",
+      "foley": "ignite-small",
+      "source": "sliced from fire-whoosh (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-glass-smash-1",
+      "type": "sfx",
+      "file": "sfx/foley/glass-smash_1.mp3",
+      "tags": [
+        "foley",
+        "glass-smash"
+      ],
+      "duration": 1.2,
+      "mix": "normal",
+      "foley": "glass-smash",
+      "source": "sliced from bottle-smash-glass-floor (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-glass-smash-2",
+      "type": "sfx",
+      "file": "sfx/foley/glass-smash_2.mp3",
+      "tags": [
+        "foley",
+        "glass-smash"
+      ],
+      "duration": 1.2,
+      "mix": "normal",
+      "foley": "glass-smash",
+      "source": "sliced from champagne-bottle-burst (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-throw-burn-1",
+      "type": "sfx",
+      "file": "sfx/foley/throw-burn_1.mp3",
+      "tags": [
+        "foley",
+        "throw-burn"
+      ],
+      "duration": 1,
+      "mix": "soft",
+      "foley": "throw-burn",
+      "source": "sliced from burning-bundle-whoosh (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-fire-bed-1",
+      "type": "sfx",
+      "file": "sfx/foley/fire-bed_1.mp3",
+      "tags": [
+        "foley",
+        "fire-bed"
+      ],
+      "duration": 2.9,
+      "mix": "soft",
+      "foley": "fire-bed",
+      "source": "sliced from fire-crackle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-fire-bed-2",
+      "type": "sfx",
+      "file": "sfx/foley/fire-bed_2.mp3",
+      "tags": [
+        "foley",
+        "fire-bed"
+      ],
+      "duration": 1.938,
+      "mix": "soft",
+      "foley": "fire-bed",
+      "source": "sliced from fire-crackle-close (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-fire-bed-3",
+      "type": "sfx",
+      "file": "sfx/foley/fire-bed_3.mp3",
+      "tags": [
+        "foley",
+        "fire-bed"
+      ],
+      "duration": 1.768,
+      "mix": "soft",
+      "foley": "fire-bed",
+      "source": "sliced from fire-crackle-pop (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-fire-roar-1",
+      "type": "sfx",
+      "file": "sfx/foley/fire-roar_1.mp3",
+      "tags": [
+        "foley",
+        "fire-roar"
+      ],
+      "duration": 2.9,
+      "mix": "soft",
+      "foley": "fire-roar",
+      "source": "sliced from fire-roar-deep (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-fire-roar-2",
+      "type": "sfx",
+      "file": "sfx/foley/fire-roar_2.mp3",
+      "tags": [
+        "foley",
+        "fire-roar"
+      ],
+      "duration": 1.748,
+      "mix": "soft",
+      "foley": "fire-roar",
+      "source": "sliced from barn-fire-roar (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-fire-roar-3",
+      "type": "sfx",
+      "file": "sfx/foley/fire-roar_3.mp3",
+      "tags": [
+        "foley",
+        "fire-roar"
+      ],
+      "duration": 1.598,
+      "mix": "soft",
+      "foley": "fire-roar",
+      "source": "sliced from water-fire-roar (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-smoke-hiss-1",
+      "type": "sfx",
+      "file": "sfx/foley/smoke-hiss_1.mp3",
+      "tags": [
+        "foley",
+        "smoke-hiss"
+      ],
+      "duration": 0.213,
+      "mix": "soft",
+      "foley": "smoke-hiss",
+      "source": "sliced from smoke-hiss (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-smoke-hiss-2",
+      "type": "sfx",
+      "file": "sfx/foley/smoke-hiss_2.mp3",
+      "tags": [
+        "foley",
+        "smoke-hiss"
+      ],
+      "duration": 1.198,
+      "mix": "soft",
+      "foley": "smoke-hiss",
+      "source": "sliced from car-floor-hiss (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cough-1",
+      "type": "sfx",
+      "file": "sfx/foley/cough_1.mp3",
+      "tags": [
+        "foley",
+        "cough"
+      ],
+      "duration": 1.143,
+      "mix": "soft",
+      "foley": "cough",
+      "source": "sliced from cough-muffled (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cough-2",
+      "type": "sfx",
+      "file": "sfx/foley/cough_2.mp3",
+      "tags": [
+        "foley",
+        "cough"
+      ],
+      "duration": 1.6,
+      "mix": "soft",
+      "foley": "cough",
+      "source": "sliced from cough-dry-young-man (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cough-3",
+      "type": "sfx",
+      "file": "sfx/foley/cough_3.mp3",
+      "tags": [
+        "foley",
+        "cough"
+      ],
+      "duration": 1.6,
+      "mix": "soft",
+      "foley": "cough",
+      "source": "sliced from cough-choke-burst (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
     }
   ]
 }

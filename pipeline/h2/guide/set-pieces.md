@@ -767,6 +767,7 @@ overlay; then the grid shows the SAME scenes small. The old pictogram feeds (`"r
   helicopter cabin) on the demo stage `E2_stage_ep` (`E2_setup.mjs`); sheets `_demo/E2_cams*.jpg`.
 
 ### Blasts for the fights (`door_blast`, `grenade_roll`, `collapse`, the blown footbridge)
+(At motion 45 every `explosion` / sub-explosion / the door_blast core draws the one fireball look and throws / knocks / flinches the living near it; molotov, room smoke, smoke grenades, aftermath — `blasts-smoke.md`.)
 - **`door_blast`** `{ type: "door_blast", door?: "<plates_meta door>" | quad?: [tl, tr, br, bl] | box?: [x0, y0, x1, y1], at, dir?: "in"
   (default: blown away from the camera into the dark) | "out" (at the camera) | "left" | "right" (side-on: it tumbles that way, lands
   flat and skids), charge?: true | [x, y] | false (the black charge with a blinking red light on the door from `chargeAt` till the
