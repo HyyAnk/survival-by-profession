@@ -429,7 +429,7 @@
     // insert: free prop scale 8–12); `text: false` = blank; `top: true` = words only on the front ticket (a fanned pair
     // never overlaps its text — H2-E038).
     PROPS.dance_ticket = (g, o) => {
-      o = o || {}; const c = o.color || "#f2a6c4", n = o.n ?? 2, G = o.lying ? el("g", { transform: "translate(0,-0.6) scale(1,0.45)" }, g) : g;
+      o = { read: true, ...(o || {}) }; /* debt pass 3: unmirrored words by default (`read: false` = the old mirrored drawing) */ const c = o.color || "#f2a6c4", n = o.n ?? 2, G = o.lying ? el("g", { transform: "translate(0,-0.6) scale(1,0.45)" }, g) : g;
       if (o.read && o.big) { // `big: true` with `read` (owner 2026-11-20, E038 8:11 "ticket words too small / back one blank"): the pair fanned
         // wider (22° apart), the words BIG on EVERY ticket (title 2.3, the back one's words peek out past the front), each in its own unmirror group
         const U = [];

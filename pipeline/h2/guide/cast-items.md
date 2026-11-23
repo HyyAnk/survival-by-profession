@@ -1676,3 +1676,10 @@ which change what an existing `drop` step / crawl drew. Test: `episodes/H2-E018_
   the occluder's z, or `front: true`, when the smoke must hang in front). `sort: false` / `layer: "back"` = the old back layer. Repro +
   check: `_demo/v13b_smoke2.json` (copy of sh_s4_032 + smoke; regress set `v13b2_check`). A smoke gradient id the shot id cannot carry in
   `url(#…)` is cleaned too.
+
+## Debt pass 3 kit (2026-11-23)
+- **Props `bowling_ball { color? }`** (held under the fingers, screen-up) and **`fire_bell { color?, brass? }`** (the round red alarm gong on a
+  wall plate; as a free prop `ring: [[t0, t1]]` shakes it with ring waves).
+- **The trigger finger**: carbine / marksman / shotgun draw the index finger along the trigger guard (`finger: false` on the prop = none).
+- **Cans pour**: `jerrycan` / `fuel_can` tip from their spout corner under a `pour` object (`POUR` table), like the jug and bottles.
+- **`dance_ticket`** is unmirrored by default (`read: false` = the old mirrored drawing).

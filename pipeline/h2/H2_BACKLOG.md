@@ -13,17 +13,13 @@ Collected 2026-11-23 from the dated sections below. The source episode / shot is
 - Robot cut halves are not carried across cuts [SP01 sh_s6_033 → 034].
 - `hill_sink` drags everything above the polygon (catwalk, back wall) down with the pile [E038 MK2].
 - Motion-18 flame mantle on lying bodies at close range thins to strips once dying; far `path_fire` lines a little saw-toothed [E038 sh_s10_029, sh_s5_018].
-- `stairRest` looks wrong on steep flights (≈ 50°: the body hangs head-down) — why the `stairs` gate stays on the episode id (`EP_SINCE`).
 - A painted half-open hinged door needs a plate variant; E001–E004 keep their box doors until rebuilt.
 
 **Engine — kit gaps**
 - `van` has no `door` option [E020 sh_s6_030]; `ob_truck` side view only (`box_truck` is 3-D since motion 24) [E020 sh_s5_023].
 - lamp_bar `clip` ride: `rideFace` cannot change over time [E020 sh_s2_012/014].
-- No visible trigger finger on a long gun in aim poses [E020 sh_s10_044].
-- `shape` scale is uniform only (a cloth unfurling on one axis) [E020 sh_s3_004].
-- `jerrycan` has no pour tilt; no two-can carry prop (rope `load` cannot offset from the hand); no lying pose for a 305 px bed; no glasses-off step [E018, E029].
-- Missing props: bowling ball, round fire bell, transport helicopter with a rear ramp [E018 v05].
-- `dance_ticket` `read: true` (unmirrored text) should become the default at the next motion level [E038].
+- No two-can carry prop (rope `load` cannot offset from the hand); no lying pose for a 305 px bed; no glasses-off step [E018, E029].
+- Missing props: transport helicopter with a rear ramp [E018 v05].
 
 **Gates / tools**
 
@@ -250,3 +246,18 @@ box doors until rebuilt.
 - DONE — action-detail: SAMEDEATH reads the motion-18 B sink variant (sink_claw / sink_back; E038 p08 clean now); IDLE skips what a motion-19
   laser cut leaves standing. SP01 sh_s6_067 is a REAL idle (robot r2 stands 1.9 s after its missed swing — no cut in today's data): a planning fix.
 - DONE — 78 working copies that were CRLF (the index was already LF) rewritten LF; regress `compare --dump <dir>`.
+
+## Engine debt pass 3 (2026-11-23, owner: "I don't care if old episodes change")
+- DONE — the episode-id gates are gone (`EP_SINCE` / `epNum` removed, `epSince()` = true): stairs (feet / rests / falls along the stair line),
+  the one-hand gun aim on its own ground and the plate_fade margin fade are on in EVERY episode.
+- DONE — `stairRestJ` on a flight steeper than 35° ON SCREEN (a steep stair side-on or one running up the screen): a rigid body tilted at
+  most 30° with the flight, joints draped onto the treads (never inside them) — the head-down hang is gone (demo `E018 _demo/stair_rest_d3.json`).
+- DONE — `H2.isMelee` (rig 90): WEAP_RE or any fight-matrix weapon except the extinguisher / burner — the motion-21 stow / draw / drop and the
+  v13b drop take staffs, pitchforks, maces, poles … as weapons.
+- DONE — the set-piece helpers copied word for word into 60b / 60c (`kv`, `tlist`, `sOf`, `adopt`, `toFront`) live once in
+  `src/stage/59_shared_utils.js` (`H2S_UTIL`).
+- DONE — kit gaps: the trigger finger on carbine / marksman / shotgun (`finger: false` = none), `shape` keys `scaleX` / `scaleY`, jerrycan /
+  fuel_can pour (POUR spout + tilt), `dance_ticket` unmirrored by default (`read: false` = old), props `bowling_ball` / `fire_bell`
+  (`src/rig/99b_kit_props.js`).
+- OPEN — `van` door (a 3-D swinging door part like the car's), the transport helicopter, a two-can carry, the 305 px bed lying pose,
+  glasses-off step; animals packages 2 / 3; the `look: "thermal"` / `cam.roll` POV / robot halves across cuts / hill_sink / flame-mantle items.

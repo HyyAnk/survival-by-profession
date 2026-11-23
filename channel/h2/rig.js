@@ -13073,7 +13073,7 @@
     // insert: free prop scale 8–12); `text: false` = blank; `top: true` = words only on the front ticket (a fanned pair
     // never overlaps its text — H2-E038).
     PROPS.dance_ticket = (g, o) => {
-      o = o || {}; const c = o.color || "#f2a6c4", n = o.n ?? 2, G = o.lying ? el("g", { transform: "translate(0,-0.6) scale(1,0.45)" }, g) : g;
+      o = { read: true, ...(o || {}) }; /* debt pass 3: unmirrored words by default (`read: false` = the old mirrored drawing) */ const c = o.color || "#f2a6c4", n = o.n ?? 2, G = o.lying ? el("g", { transform: "translate(0,-0.6) scale(1,0.45)" }, g) : g;
       if (o.read && o.big) { // `big: true` with `read` (owner 2026-11-20, E038 8:11 "ticket words too small / back one blank"): the pair fanned
         // wider (22° apart), the words BIG on EVERY ticket (title 2.3, the back one's words peek out past the front), each in its own unmirror group
         const U = [];
@@ -14678,6 +14678,9 @@
   // ONE list of the held melee weapons the loadout / drop kits handle (motion 21 isW21, the v13b drop — 2026-11-23 debt pass: was copied in
   // two stage modules). Pipeline mirror + check: pipeline/h2/weapon-kinds.mjs, node pipeline/h2/weapon-check.mjs.
   window.H2.WEAP_RE = /knife|dagger|sword|katana|hatchet|machete|cleaver|crowbar|pry_bar|axe|hammer|halligan|_bar\b|^bar$|bat\b|club|baton|blade/;
+  // debt pass 3 (2026-11-23): a held melee weapon = the list above OR any fight-matrix weapon (staff, pitchfork, mace, light_pole …), except
+  // the improvised things the kits treat as props (the extinguisher keeps its own drop / lying) and the burner wand
+  window.H2.isMelee = (ty) => !!ty && (window.H2.WEAP_RE.test(ty) || (() => { const W = H2_MATRIX && H2_MATRIX.WEAPON && H2_MATRIX.WEAPON[ty]; return !!W && !["longgun", "ext", "wand"].includes(W.fam); })());
   window.H2.morseOn = H2_E025.morseOn; window.H2.morseSeq = H2_E025.morseSeq; // H2-E025: Morse timing for lamps
   window.H2.LASER = H2_E027.LASER; // H2-E027: the laser measure's lens = H2.toolTip(J, H2.LASER.tip) (hand 1)
   window.H2.toolTip = toolTip; window.H2.SWORD = H2_E026SW; // H2-E026 sword kit: the striking point of a held tool, the sword helpers
@@ -15806,5 +15809,37 @@
     window.H2.RIOT40 = { POSES: Object.keys(RP), SHIELD_OWN: /^shield_|^robot_shield/, GUARD_IK: [15, -52] };
   }
   // ---- motion 40 END (rig)
+
+
+  // ================================================================ KIT PROPS (debt pass 3, 2026-11-23 — backlog "missing props", E018 v05)
+  //  · PROP bowling_ball { color? (#1f2a44) } — a heavy ball held in one hand under the fingers (≈ 22 cm): three finger holes, a glossy
+  //    highlight; screen-up (held, thrown with the throw poses, or a free prop on the floor).
+  //  · PROP fire_bell { color? (#c8102e), brass? (#d4a93a) } — the round fire-alarm bell: a red domed gong on a wall plate, the striker
+  //    under it; screen-up (a free prop on a wall: `{ type: "prop", prop: "fire_bell", x, y, scale }`; `ring: [[t0, t1]]` shakes it).
+  {
+    const ink = (g, d, fill, w) => el("path", { d, fill: fill ?? "none", stroke: INK, "stroke-width": w ?? 0.8, "stroke-linejoin": "round", "stroke-linecap": "round" }, g);
+    if (PROPS.bowling_ball || PROPS.fire_bell) throw new Error("H2 rig: kit prop name taken");
+    PROPS.bowling_ball = (g, o) => {
+      const c = (o && o.color) || "#1f2a44";
+      el("circle", { cx: 0, cy: 6.2, r: 6.2, fill: c, stroke: INK, "stroke-width": 1 }, g);
+      el("path", { d: "M-3.6,2.6 C-2.2,0.9 -0.2,0.4 1.6,0.9", fill: "none", stroke: "#ffffff", "stroke-width": 0.8, "stroke-linecap": "round", opacity: 0.55 }, g);
+      for (const [x, y] of [[-1.6, 3.6], [1.4, 3.4], [0, 6.4]]) el("circle", { cx: x, cy: y, r: 0.85, fill: "#0b0e16", stroke: "none" }, g);
+    };
+    PROPS.fire_bell = (g, o) => {
+      const c = (o && o.color) || "#c8102e", b = (o && o.brass) || "#d4a93a";
+      ink(g, "M-2.2,-1.4 L2.2,-1.4 L2.2,1.4 L-2.2,1.4 Z", "#5b6167", 0.6); // the wall plate behind the hub
+      ink(g, "M-9,6.4 C-9,-3.4 9,-3.4 9,6.4 C9,7.6 -9,7.6 -9,6.4 Z", c, 1.1); // the dome
+      el("path", { d: "M-6.4,1.4 C-4.8,-1.4 -1.6,-2.2 0.8,-2", fill: "none", stroke: "#ffffff", "stroke-width": 0.8, "stroke-linecap": "round", opacity: 0.45 }, g);
+      el("circle", { cx: 0, cy: 0.2, r: 1.5, fill: b, stroke: INK, "stroke-width": 0.6 }, g); // the hub
+      ink(g, "M0,7.2 L0,9.6", null, 0.8); el("circle", { cx: 0, cy: 10.4, r: 1.1, fill: b, stroke: INK, "stroke-width": 0.5 }, g); // the striker
+    };
+    ["bowling_ball", "fire_bell"].forEach((k) => PROP_UPRIGHT.add(k));
+    // the trigger finger (backlog "no visible trigger finger on a long gun in aim poses", E020): the index finger along the trigger guard of
+    // a carbine / marksman / shotgun (the gun frame's origin = the trigger hand); `finger: false` on the prop = none
+    for (const k of ["carbine", "marksman", "shotgun"]) {
+      const g0 = PROPS[k]; if (!g0) continue;
+      PROPS[k] = (g, o) => { const r = g0(g, o); if (!(o && o.finger === false)) el("path", { d: "M0.4,-0.9 C1.4,-1.2 2.4,-0.9 3,-0.2", fill: "none", stroke: INK, "stroke-width": 1.15, "stroke-linecap": "round" }, g); return r; };
+    }
+  }
 
 })();

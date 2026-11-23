@@ -2842,3 +2842,6 @@ hook; outside the keys' windows the piece has no transform: frame-identical).
   move uncovers is the same plate, so a small move reads right — a big one shows the doubled edge.
 - Pair it with the sound (`hit-metal` / `cabinet-thud`) and the dead's struggle behind it. Demo `v13f_fgjolt` (prep_cabinet_night's
   `cabinet`) in `episodes/H2-E018_teacher_zombie/h2/_demo/v13f_fight.json`.
+
+## Shape keys on one axis (debt pass 3, 2026-11-23)
+`shape` keys take `scaleX` / `scaleY` beside `scale` (about `origin`, default the path's start): a cloth unfurling, a banner dropping.

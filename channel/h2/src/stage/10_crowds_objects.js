@@ -1349,7 +1349,7 @@
       },
     },
     shape: {
-      // moving shapes (engine pass 5): keys: [[t, { x?, y?, rot?, scale?, alpha? }], …] (offsets from where `d` is drawn,
+      // moving shapes (engine pass 5): keys: [[t, { x?, y?, rot?, scale?, scaleX?, scaleY?, alpha? }], …] (offsets from where `d` is drawn,
       // rot/scale about `origin: [x, y]`, default the path's start point), eased between keys; `ease` per shape
       make: (g, o) => ({ p: el("path", { d: o.d, fill: o.fill || "none", stroke: o.stroke || "#141414", "stroke-width": o.w || 4, opacity: 0, "stroke-linejoin": "round", "stroke-linecap": "round" }, g) }),
       draw: (E, o, t, on) => {
@@ -1358,9 +1358,9 @@
           const K = o.keys, val = (i) => ({ ...tr, ...K[i][1] });
           if (t <= K[0][0]) tr = val(0);
           else if (t >= K[K.length - 1][0]) tr = val(K.length - 1);
-          else for (let i = 0; i < K.length - 1; i++) if (t >= K[i][0] && t < K[i + 1][0]) { const a = val(i), b = val(i + 1), u = EASE[o.ease || "inOut"](seg(t, K[i][0], K[i + 1][0])); tr = { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), rot: lerp(a.rot, b.rot, u), scale: lerp(a.scale, b.scale, u), alpha: lerp(a.alpha, b.alpha, u) }; break; }
+          else for (let i = 0; i < K.length - 1; i++) if (t >= K[i][0] && t < K[i + 1][0]) { const a = val(i), b = val(i + 1), u = EASE[o.ease || "inOut"](seg(t, K[i][0], K[i + 1][0])); tr = { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), rot: lerp(a.rot, b.rot, u), scale: lerp(a.scale, b.scale, u), alpha: lerp(a.alpha, b.alpha, u), ...(a.scaleX != null || b.scaleX != null ? { scaleX: lerp(a.scaleX ?? a.scale, b.scaleX ?? b.scale, u) } : {}), ...(a.scaleY != null || b.scaleY != null ? { scaleY: lerp(a.scaleY ?? a.scale, b.scaleY ?? b.scale, u) } : {}) }; break; }
           const m0 = /M\s*(-?[\d.]+)[ ,](-?[\d.]+)/.exec(o.d || ""), org = o.origin || (m0 ? [+m0[1], +m0[2]] : [0, 0]);
-          E.p.setAttribute("transform", `translate(${(tr.x + org[0]).toFixed(1)},${(tr.y + org[1]).toFixed(1)}) rotate(${tr.rot.toFixed(1)}) scale(${tr.scale.toFixed(3)}) translate(${-org[0]},${-org[1]})`);
+          E.p.setAttribute("transform", `translate(${(tr.x + org[0]).toFixed(1)},${(tr.y + org[1]).toFixed(1)}) rotate(${tr.rot.toFixed(1)}) scale(${tr.scaleX != null || tr.scaleY != null ? `${(tr.scaleX ?? tr.scale).toFixed(3)},${(tr.scaleY ?? tr.scale).toFixed(3)}` : tr.scale.toFixed(3)}) translate(${-org[0]},${-org[1]})`); // debt pass 3: keys may scale one axis (scaleX / scaleY: a cloth unfurling)
         }
         E.p.setAttribute("opacity", on ? tr.alpha : 0);
       },

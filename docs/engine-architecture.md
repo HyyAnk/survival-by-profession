@@ -41,12 +41,11 @@ or by these names:
 
 ### Gates: motion level first, episode id only for three old fixes
 A new behaviour that changes how an existing shot draws waits for a **motion level** (`cast.json → motion`, per shot
-`stage.motion`). Three older fixes were gated on the episode id instead; they now share ONE table in `00_core_timeline.js`:
-`EP_SINCE = { stairs: 30, oneHandAim: 30, plateExt: 34 }` read by `epSince(feature)` (`stairsOn`, `e30G`, the plate_fade margin
-fade). Never add a new id gate — take a motion level.
+`stage.motion`). The three older fixes that were gated on the episode id (stairs, one-hand aim, plate_fade margins) are on in every
+episode since debt pass 3 (2026-11-23, owner); `epSince()` stays as a no-op. Never add an id gate — take a motion level.
 
 ### Key Stage Modules
-- `00_core_timeline.js`: `HOOKS` registry, `M2..M30E` gates, `EP_SINCE` / `epSince` episode-id gates, `F13` fire, actor kinematics & `actorJoints` dispatcher
+- `00_core_timeline.js`: `HOOKS` registry, `M2..M30E` gates (the episode-id gates were removed in debt pass 3: `epSince()` = true), `F13` fire, actor kinematics & `actorJoints` dispatcher
 - `30_shot_runtime.js`: `mountShot`, `renderShot`, LRU lazy mount/unmount `segment` (`MAX_INACTIVE = 1`, look-ahead: the next shot mounts 1 s before its cut so its `<image>`s are loaded at its first frame), minimal DOM z-order reconciliation
 - `75_recap_slowmo_plx28.js`: `H2R` time warp, `SLOWMO28`, `PLX28` WebGL plate parallax (camera-unchanged frame skip, resolution cap, `dispose`; `fire` / unfollowed `glow` shift by the depth map at their point — `mapK` / `setAt`)
 - `94a_motion_28_30.js`: Motion 28 feelings, Motion 29 figure rim lights / motes / suspense / two-people, Motion 30 crowd drag
@@ -59,6 +58,7 @@ fade). Never add a new id gate — take a motion level.
 - `99h_e018_v13b.js` (+ rig `97b_e018_v13b.js`): H2-E018 v13b items (2026-11-23, no motion level except two parts at motion ≥ 36) — mount pre hook / onJoints hook `v13b`: step `mag`, fire_axe `carry: "shoulder"` arm IK + free-arm gestures, the low-crawl axe drag marker `J._lc13b`, `drop` of any prop (OBJ `v13_drop`), OBJ `roll` (drum / cooler bottle, pusher bend), weapon light (OBJ `v13_wlight` + a motion-29 light along the beam), `PC25.LOAD.bench` (drawn through the one-line `sp.draw` hook in `96_motion_24_27_3d.js` draw25), smoke `area` + depth-sorted smoke (motion ≥ 36); rig: the clear `reload` cycle (motion ≥ 36). Guide `pipeline/h2/guide/cast-items.md` "H2-E018 v13b items", regress set `v13b_check`
 - `99i_e018_fightfix.js`: H2-E018 v13 fight fixes (2026-11-23, no new motion level: bayonet `bayo` + `stage.fg_fx` opt-in at any level; the exact fixes only where the drawn result was wrong, at cast / shot motion ≥ 36 or `stage.fix18: true`) — `FIX18.afterAuto(S)` (one line in `mountShot` after `M33S.place`: bayonet thrusts `pose: "bayo"` / `auto` + bayonet → `bayo_thrust~x..y..a..` placed like motion 33 or `bayo_down~` by the ground step-in; pitchfork fend tines on the chest + fork step back; `z_on_top` targets `ground: false`; `look_far` kept through a go by an arm-1 layer), `FIX18.afterStrikes(S)` (one line right after `addStrikes`: a tiny go that left the striker facing away at the contact; a pin's hold follows from the landed spot in the landed pose), mount pre hook `fix18_bayo` (`auto` → `bayo`), frame hook `fix18_fgfx` (order 5: `stage.fg_fx` occluder jolt / rock transforms). Guides: fight-matrix.md "Bayonet thrusts", fight-variety.md "Motion 26" (pin hold + fork fend fix), set-pieces.md "Occluder jolts", fights-combat.md "H2-E018 v13 small fight fixes"; demo `episodes/H2-E018_teacher_zombie/h2/_demo/v13f_fight.json`
 - `99k_riot_axe40.js` (+ rig `99_riot_axe40.js`): Motion 40 riot kit + splitting axe — mount pre hook `riot40` (gate `S.m40`; steps `shield_take` / `shield_pin` / `split_wood`, shove → `shield_bash` + `_sh40` shield-face reach read by the step-in in `40d_combat_pistol_turn_e033_2f.js`, auto → `shield_rim`), onJoints `riot40_guard` (arm 0 holds the shield up, blended by the pose blend), OBJ `chop_block` / `woodpile`; rig: props `riot_baton` / `riot_shield { rim, lying }` / `splitting_axe`, poses, WEAPON riot_baton (bar 24) + splitting_axe (sledge 44), kinds table `VARIANTS.riot40`. Guide `pipeline/h2/guide/riot-axe.md`, regress `m40_check`
+- `59_shared_utils.js`: `H2S_UTIL` (kv, tlist, sOf, adopt, toFront) shared by the set-piece modules 60b / 60c. Rig `99b_kit_props.js`: bowling_ball, fire_bell, the long-gun trigger finger.
 - `98_motion_31_export.js`: Motion 31 Atmospheric Depth Tint (`stage.atmos`) + `window.H2Stage` export (the handheld micro-drift `cam.handheld` was removed 2026-11-23, owner)
 
 ---

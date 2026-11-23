@@ -76,6 +76,9 @@
   // ONE list of the held melee weapons the loadout / drop kits handle (motion 21 isW21, the v13b drop — 2026-11-23 debt pass: was copied in
   // two stage modules). Pipeline mirror + check: pipeline/h2/weapon-kinds.mjs, node pipeline/h2/weapon-check.mjs.
   window.H2.WEAP_RE = /knife|dagger|sword|katana|hatchet|machete|cleaver|crowbar|pry_bar|axe|hammer|halligan|_bar\b|^bar$|bat\b|club|baton|blade/;
+  // debt pass 3 (2026-11-23): a held melee weapon = the list above OR any fight-matrix weapon (staff, pitchfork, mace, light_pole …), except
+  // the improvised things the kits treat as props (the extinguisher keeps its own drop / lying) and the burner wand
+  window.H2.isMelee = (ty) => !!ty && (window.H2.WEAP_RE.test(ty) || (() => { const W = H2_MATRIX && H2_MATRIX.WEAPON && H2_MATRIX.WEAPON[ty]; return !!W && !["longgun", "ext", "wand"].includes(W.fam); })());
   window.H2.morseOn = H2_E025.morseOn; window.H2.morseSeq = H2_E025.morseSeq; // H2-E025: Morse timing for lamps
   window.H2.LASER = H2_E027.LASER; // H2-E027: the laser measure's lens = H2.toolTip(J, H2.LASER.tip) (hand 1)
   window.H2.toolTip = toolTip; window.H2.SWORD = H2_E026SW; // H2-E026 sword kit: the striking point of a held tool, the sword helpers

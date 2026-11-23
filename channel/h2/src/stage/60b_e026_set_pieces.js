@@ -12,12 +12,8 @@
     let N26 = 0; const id26 = (p) => `e26${p}${++N26}`;
     const P2 = (p) => `${f1(p[0])},${f1(p[1])}`;
     const MU = 57; // rig units per metre (a person = 100 units ≈ 1.75 m)
-    const kv = (v, t, d0) => (v == null ? d0 : v === true ? 1 : v === false ? 0 : typeof v === "number" ? v : keyAt(v, t, d0));
+    const { kv, tlist, sOf, adopt, toFront } = H2S_UTIL; // shared (59_shared_utils.js)
     const pth = (par, d, fill, w, extra) => el("path", { d, fill: fill || "none", stroke: w === 0 ? "none" : INK, "stroke-width": w ?? 3, "stroke-linejoin": "round", "stroke-linecap": "round", ...(extra || {}) }, par);
-    function adopt(E, o, S) { if (E._ad || !S) return; E._ad = true; if (o.layer === "back") return; const ob = S.objs.find((x) => x.E === E); if (ob) ob.sortable = true; }
-    function toFront(g, o) { const S = o._stage; if (S && S.front && g.parentNode !== S.front) S.front.appendChild(g); }
-    const tlist = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
-    const sOf = (o, S, y) => o.s || scaleAt(S.plate, y ?? o.y) * (o.scale || 1);
     const blob = (P) => { const n = P.length, m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let d = `M${P2(m(P[n - 1], P[0]))}`; for (let i = 0; i < n; i++) d += ` Q${P2(P[i])} ${P2(m(P[i], P[(i + 1) % n]))}`; return d + " Z"; };
     const inPoly = (P, q) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > q[1]) !== (P[j][1] > q[1]) && q[0] < ((P[j][0] - P[i][0]) * (q[1] - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
     const ptOf = (S, v, t) => { if (Array.isArray(v)) return v; if (v && v.actor && S.actors[v.actor] && S.actors[v.actor].handPx) return S.actors[v.actor].handPx[v.hand ?? 1]; if (v && v.obj && OBJ.__point) return OBJ.__point(S, v.obj, v.pt ?? v.at, t); return null; };

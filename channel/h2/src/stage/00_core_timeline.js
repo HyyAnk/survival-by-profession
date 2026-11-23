@@ -795,16 +795,12 @@
     for (let i = 1; i < P.length; i++) if (x <= P[i][0]) { const a = P[i - 1], b = P[i]; return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0] || 1); }
     return P[P.length - 1][1];
   };
-  // gate: from H2-E030 on (h2/cast.json `episode` >= E030) unless `stairs: false`; an older episode only with `stairs: true` — the
-  // rendered episodes (bodies on E026 / E029 stairs) keep the old rigid slope tip, identical
-  // ---- Episode-id gates (2026-11-23): the few fixes that reached episodes from a given id on instead of a motion level, kept
-  // so the older renders stay identical. ONE table + one helper — a new fix takes a motion level, never a new id gate.
-  //   stairs      feet / rests / falls along the full stair line (stairsOn)                     — H2-E030
-  //   oneHandAim  a one-hand gun aims by the scale on its own ground (e30G; motion 37 opens it) — H2-E030
-  //   plateExt    plate_fade fades the painted margins of a plate with `ext` (80c_e034)           — H2-E034
-  const EP_SINCE = { stairs: 30, oneHandAim: 30, plateExt: 34 };
-  const epNum = () => { const c = window.H2_DATA && window.H2_DATA.cast, m = c && /E(\d+)/.exec(c.episode || ""); return m ? +m[1] : null; };
-  const epSince = (feature) => { const n = epNum(); return n != null && n >= EP_SINCE[feature]; };
+  // stairs: on in every episode since debt pass 3 (2026-11-23, owner: "I don't care if old episodes change") unless `stairs: false`
+  // ---- Episode-id gates: REMOVED in debt pass 3 (2026-11-23, owner: "I don't care if old episodes change"). The three fixes that
+  // reached episodes from a given id on (stairs: feet / rests / falls along the stair line; oneHandAim: a one-hand gun aimed by the scale
+  // on its own ground; plateExt: plate_fade fades a plate's painted margins) are on in EVERY episode. epSince() stays as a no-op so the
+  // call sites read the same; a new fix takes a motion level, never an id gate.
+  const epSince = () => true;
   const stairsOn = (flag) => { if (flag === false) return false; if (flag === true) return true; return epSince("stairs"); };
   function stairGround(plate, x, y, gid) { const G = groundEntry(plate, x, y, gid); return G && G.steps > 0 && G.line && G.line.length >= 2 ? G : null; }
   // the flight's profile: nose(x) = the step-nose line (flat past the ends), tread(x) = the tread under x (nose k's height)
@@ -852,11 +848,24 @@
       for (let i = 0; i < 1200 && rem > 1e-6; i++) { const ny = P.nose(x + dir * 2) - P.nose(x), sl = Math.hypot(2, ny), k = Math.min(1, rem / sl); ux = 2 / sl; uy = (dir * ny) / sl; x += dir * 2 * k; rem -= sl * k; }
       return [x, P.nose(x) + d, ux, uy];
     };
-    const scr = (q, sag) => { // → screen [X, Y]
+    let scr = (q, sag) => { // → screen [X, Y]
       const [x, y, ux, uy] = walk(f * q[0] * hs), X = x - uy * q[1] * hs;
       return [X, y + ux * q[1] * hs + sag * Math.max(0, P.tread(X) - P.nose(X))];
     };
-    const ang = (q) => { const w = walk(f * q[0] * hs); return (f * Math.atan2(w[3], w[2])) / D2R; };
+    let ang = (q) => { const w = walk(f * q[0] * hs); return (f * Math.atan2(w[3], w[2])) / D2R; };
+    // 2026-11-23 (debt pass 3): a flight steep ON SCREEN (> 35°: a steep stair seen side-on, or one running up the screen into the depth)
+    // turned the body's length into a near-vertical drop — the body hung head-down. There it lies as a rigid body tilted at most 30° with
+    // the flight, its joints draped onto the treads (never inside the steps, pulled toward them by REST_SAG).
+    const fA = Math.atan2(Math.abs(P.L[1] - P.U[1]), Math.abs(P.L[0] - P.U[0]) + 1e-6) / D2R;
+    if (fA > 35) {
+      const ta = (f * Math.atan2(P.nose(X0 + f * 8) - n0, 8)) / D2R, th = clamp(ta, -30, 30) * D2R, c = Math.cos(th), sn = Math.sin(th), y0 = n0 + d;
+      scr = (q, sag) => {
+        const rx = q[0] * c - q[1] * sn, ry = q[0] * sn + q[1] * c, X = X0 + f * rx * hs; let Y = y0 + ry * hs;
+        const tr = P.tread(X) + d; Y = Y > tr ? tr : Y + sag * (tr - Y);
+        return [X, Y];
+      };
+      ang = () => th / D2R;
+    }
     const o = { ...J, head: { ...J.head } };
     for (const k of ["hip", "neck", "sh"]) o[k] = scr(J[k], REST_SAG[k]);
     for (const k of ["knee", "foot", "toe", "elbow", "hand"]) o[k] = J[k].map((q) => scr(q, REST_SAG[k]));
@@ -1496,7 +1505,8 @@
   // spout point in its own drawing units (origin = the hand; upright props drawn screen-up) and the default pour tilt (deg,
   // + = tips forward); per receiver the mouth point (origin = the prop object's x, y) and half its width
   const POUR = { jug: { spout: [9.4, -2.8], tilt: 72 }, teapot: { spout: [11.9, -4.3], tilt: 50 }, bottle_water: { spout: [0, -11.6], tilt: 118 },
-    steel_bottle: { spout: [0, -11.6], tilt: 118 }, mug: { spout: [2.8, -6], tilt: 96 } };
+    steel_bottle: { spout: [0, -11.6], tilt: 118 }, mug: { spout: [2.8, -6], tilt: 96 },
+    jerrycan: { spout: [4.6, 0.4], tilt: 84 }, fuel_can: { spout: [4.2, -2.2], tilt: 88 } }; // debt pass 3: the cans pour too (tipped, the stream from the spout corner)
   const MOUTH = { mug: [0, -6, 2.4], bottle_water: [0, -10.6, 0.9], steel_bottle: [0, -10.6, 0.9] };
   // the extra tilt of an actor's held prop from the pours it makes: up over `rise` from `at`, back down from `until`
   function pourTilt(A, t, prop) {

@@ -960,7 +960,7 @@
     const HID21 = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
     const asP21 = (p) => (p ? (typeof p === "string" ? { type: p } : p) : null);
     const WEAP21 = H.WEAP_RE; // the one list (rig 90_motion_21_30.js)
-    const isW21 = (ty) => !!ty && (isGun(ty) || WEAP21.test(ty));
+    const isW21 = (ty) => !!ty && (isGun(ty) || (H.isMelee ? H.isMelee(ty) : WEAP21.test(ty))); // debt pass 3: + every fight-matrix weapon
     const CLEAN21 = new Set(["hand", "m21", "hold", "rot", "upright", "swing", "g", "halo", "scale"]);
     const clean21 = (p) => { const o = {}; for (const k in p) if (!CLEAN21.has(k)) o[k] = p[k]; return o; };
     const MINE21 = (q) => !!(q.stow || q.draw || q.swap || q.sling_front || q.gun_hold || q.pick_up || q.drop || q.toss);

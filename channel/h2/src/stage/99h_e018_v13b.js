@@ -23,7 +23,7 @@
     const hid13b = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
     const asP13b = (p) => (p ? (typeof p === "string" ? { type: p } : p) : null);
     const WEAP13B = H.WEAP_RE; // = motion 21 isW21 (the one list, rig 90_motion_21_30.js)
-    const isW13b = (ty) => !!ty && ((H.isGun && H.isGun(ty)) || WEAP13B.test(ty));
+    const isW13b = (ty) => !!ty && ((H.isGun && H.isGun(ty)) || (H.isMelee ? H.isMelee(ty) : WEAP13B.test(ty))); // debt pass 3: = motion 21 isW21
     const LIE13B = new Set(["fire_axe"]); // weapons whose motion-21 drop lay wrong: taken here
     const GUNL13B = new Set(["carbine", "marksman"]);
     const FREE13B = new Set(["point", "point_up", "raise_hand", "hand_over_mouth", "shush", "salute", "hold_phone", "beckon", "wipe_brow", "wave"]);

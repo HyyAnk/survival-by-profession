@@ -812,16 +812,12 @@
     for (let i = 1; i < P.length; i++) if (x <= P[i][0]) { const a = P[i - 1], b = P[i]; return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0] || 1); }
     return P[P.length - 1][1];
   };
-  // gate: from H2-E030 on (h2/cast.json `episode` >= E030) unless `stairs: false`; an older episode only with `stairs: true` — the
-  // rendered episodes (bodies on E026 / E029 stairs) keep the old rigid slope tip, identical
-  // ---- Episode-id gates (2026-11-23): the few fixes that reached episodes from a given id on instead of a motion level, kept
-  // so the older renders stay identical. ONE table + one helper — a new fix takes a motion level, never a new id gate.
-  //   stairs      feet / rests / falls along the full stair line (stairsOn)                     — H2-E030
-  //   oneHandAim  a one-hand gun aims by the scale on its own ground (e30G; motion 37 opens it) — H2-E030
-  //   plateExt    plate_fade fades the painted margins of a plate with `ext` (80c_e034)           — H2-E034
-  const EP_SINCE = { stairs: 30, oneHandAim: 30, plateExt: 34 };
-  const epNum = () => { const c = window.H2_DATA && window.H2_DATA.cast, m = c && /E(\d+)/.exec(c.episode || ""); return m ? +m[1] : null; };
-  const epSince = (feature) => { const n = epNum(); return n != null && n >= EP_SINCE[feature]; };
+  // stairs: on in every episode since debt pass 3 (2026-11-23, owner: "I don't care if old episodes change") unless `stairs: false`
+  // ---- Episode-id gates: REMOVED in debt pass 3 (2026-11-23, owner: "I don't care if old episodes change"). The three fixes that
+  // reached episodes from a given id on (stairs: feet / rests / falls along the stair line; oneHandAim: a one-hand gun aimed by the scale
+  // on its own ground; plateExt: plate_fade fades a plate's painted margins) are on in EVERY episode. epSince() stays as a no-op so the
+  // call sites read the same; a new fix takes a motion level, never an id gate.
+  const epSince = () => true;
   const stairsOn = (flag) => { if (flag === false) return false; if (flag === true) return true; return epSince("stairs"); };
   function stairGround(plate, x, y, gid) { const G = groundEntry(plate, x, y, gid); return G && G.steps > 0 && G.line && G.line.length >= 2 ? G : null; }
   // the flight's profile: nose(x) = the step-nose line (flat past the ends), tread(x) = the tread under x (nose k's height)
@@ -869,11 +865,24 @@
       for (let i = 0; i < 1200 && rem > 1e-6; i++) { const ny = P.nose(x + dir * 2) - P.nose(x), sl = Math.hypot(2, ny), k = Math.min(1, rem / sl); ux = 2 / sl; uy = (dir * ny) / sl; x += dir * 2 * k; rem -= sl * k; }
       return [x, P.nose(x) + d, ux, uy];
     };
-    const scr = (q, sag) => { // → screen [X, Y]
+    let scr = (q, sag) => { // → screen [X, Y]
       const [x, y, ux, uy] = walk(f * q[0] * hs), X = x - uy * q[1] * hs;
       return [X, y + ux * q[1] * hs + sag * Math.max(0, P.tread(X) - P.nose(X))];
     };
-    const ang = (q) => { const w = walk(f * q[0] * hs); return (f * Math.atan2(w[3], w[2])) / D2R; };
+    let ang = (q) => { const w = walk(f * q[0] * hs); return (f * Math.atan2(w[3], w[2])) / D2R; };
+    // 2026-11-23 (debt pass 3): a flight steep ON SCREEN (> 35°: a steep stair seen side-on, or one running up the screen into the depth)
+    // turned the body's length into a near-vertical drop — the body hung head-down. There it lies as a rigid body tilted at most 30° with
+    // the flight, its joints draped onto the treads (never inside the steps, pulled toward them by REST_SAG).
+    const fA = Math.atan2(Math.abs(P.L[1] - P.U[1]), Math.abs(P.L[0] - P.U[0]) + 1e-6) / D2R;
+    if (fA > 35) {
+      const ta = (f * Math.atan2(P.nose(X0 + f * 8) - n0, 8)) / D2R, th = clamp(ta, -30, 30) * D2R, c = Math.cos(th), sn = Math.sin(th), y0 = n0 + d;
+      scr = (q, sag) => {
+        const rx = q[0] * c - q[1] * sn, ry = q[0] * sn + q[1] * c, X = X0 + f * rx * hs; let Y = y0 + ry * hs;
+        const tr = P.tread(X) + d; Y = Y > tr ? tr : Y + sag * (tr - Y);
+        return [X, Y];
+      };
+      ang = () => th / D2R;
+    }
     const o = { ...J, head: { ...J.head } };
     for (const k of ["hip", "neck", "sh"]) o[k] = scr(J[k], REST_SAG[k]);
     for (const k of ["knee", "foot", "toe", "elbow", "hand"]) o[k] = J[k].map((q) => scr(q, REST_SAG[k]));
@@ -1513,7 +1522,8 @@
   // spout point in its own drawing units (origin = the hand; upright props drawn screen-up) and the default pour tilt (deg,
   // + = tips forward); per receiver the mouth point (origin = the prop object's x, y) and half its width
   const POUR = { jug: { spout: [9.4, -2.8], tilt: 72 }, teapot: { spout: [11.9, -4.3], tilt: 50 }, bottle_water: { spout: [0, -11.6], tilt: 118 },
-    steel_bottle: { spout: [0, -11.6], tilt: 118 }, mug: { spout: [2.8, -6], tilt: 96 } };
+    steel_bottle: { spout: [0, -11.6], tilt: 118 }, mug: { spout: [2.8, -6], tilt: 96 },
+    jerrycan: { spout: [4.6, 0.4], tilt: 84 }, fuel_can: { spout: [4.2, -2.2], tilt: 88 } }; // debt pass 3: the cans pour too (tipped, the stream from the spout corner)
   const MOUTH = { mug: [0, -6, 2.4], bottle_water: [0, -10.6, 0.9], steel_bottle: [0, -10.6, 0.9] };
   // the extra tilt of an actor's held prop from the pours it makes: up over `rise` from `at`, back down from `until`
   function pourTilt(A, t, prop) {
@@ -3166,7 +3176,7 @@
       },
     },
     shape: {
-      // moving shapes (engine pass 5): keys: [[t, { x?, y?, rot?, scale?, alpha? }], …] (offsets from where `d` is drawn,
+      // moving shapes (engine pass 5): keys: [[t, { x?, y?, rot?, scale?, scaleX?, scaleY?, alpha? }], …] (offsets from where `d` is drawn,
       // rot/scale about `origin: [x, y]`, default the path's start point), eased between keys; `ease` per shape
       make: (g, o) => ({ p: el("path", { d: o.d, fill: o.fill || "none", stroke: o.stroke || "#141414", "stroke-width": o.w || 4, opacity: 0, "stroke-linejoin": "round", "stroke-linecap": "round" }, g) }),
       draw: (E, o, t, on) => {
@@ -3175,9 +3185,9 @@
           const K = o.keys, val = (i) => ({ ...tr, ...K[i][1] });
           if (t <= K[0][0]) tr = val(0);
           else if (t >= K[K.length - 1][0]) tr = val(K.length - 1);
-          else for (let i = 0; i < K.length - 1; i++) if (t >= K[i][0] && t < K[i + 1][0]) { const a = val(i), b = val(i + 1), u = EASE[o.ease || "inOut"](seg(t, K[i][0], K[i + 1][0])); tr = { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), rot: lerp(a.rot, b.rot, u), scale: lerp(a.scale, b.scale, u), alpha: lerp(a.alpha, b.alpha, u) }; break; }
+          else for (let i = 0; i < K.length - 1; i++) if (t >= K[i][0] && t < K[i + 1][0]) { const a = val(i), b = val(i + 1), u = EASE[o.ease || "inOut"](seg(t, K[i][0], K[i + 1][0])); tr = { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), rot: lerp(a.rot, b.rot, u), scale: lerp(a.scale, b.scale, u), alpha: lerp(a.alpha, b.alpha, u), ...(a.scaleX != null || b.scaleX != null ? { scaleX: lerp(a.scaleX ?? a.scale, b.scaleX ?? b.scale, u) } : {}), ...(a.scaleY != null || b.scaleY != null ? { scaleY: lerp(a.scaleY ?? a.scale, b.scaleY ?? b.scale, u) } : {}) }; break; }
           const m0 = /M\s*(-?[\d.]+)[ ,](-?[\d.]+)/.exec(o.d || ""), org = o.origin || (m0 ? [+m0[1], +m0[2]] : [0, 0]);
-          E.p.setAttribute("transform", `translate(${(tr.x + org[0]).toFixed(1)},${(tr.y + org[1]).toFixed(1)}) rotate(${tr.rot.toFixed(1)}) scale(${tr.scale.toFixed(3)}) translate(${-org[0]},${-org[1]})`);
+          E.p.setAttribute("transform", `translate(${(tr.x + org[0]).toFixed(1)},${(tr.y + org[1]).toFixed(1)}) rotate(${tr.rot.toFixed(1)}) scale(${tr.scaleX != null || tr.scaleY != null ? `${(tr.scaleX ?? tr.scale).toFixed(3)},${(tr.scaleY ?? tr.scale).toFixed(3)}` : tr.scale.toFixed(3)}) translate(${-org[0]},${-org[1]})`); // debt pass 3: keys may scale one axis (scaleX / scaleY: a cloth unfurling)
         }
         E.p.setAttribute("opacity", on ? tr.alpha : 0);
       },
@@ -12685,6 +12695,19 @@
     }
   }
   // ==== H2-E025 COAX+TURN END
+
+  // ---- small helpers shared by the set-piece modules (debt pass 3, 2026-11-23: they were copied word for word into 60b and 60c)
+  const H2S_UTIL = {
+    // a value or a keyframe track at t: true / false = 1 / 0, a number as is, [[t, v], …] eased
+    kv: (v, t, d0) => (v == null ? d0 : v === true ? 1 : v === false ? 0 : typeof v === "number" ? v : keyAt(v, t, d0)),
+    tlist: (v) => (v == null ? [] : Array.isArray(v) ? v : [v]),
+    // an object's figure scale: its own `s`, else the plate's scale at its foot line × its `scale`
+    sOf: (o, S, y) => o.s || scaleAt(S.plate, y ?? o.y) * (o.scale || 1),
+    // an object that sorts with the figures from its first draw on (unless it lies in the back layer)
+    adopt(E, o, S) { if (E._ad || !S) return; E._ad = true; if (o.layer === "back") return; const ob = S.objs.find((x) => x.E === E); if (ob) ob.sortable = true; },
+    toFront(g, o) { const S = o._stage; if (S && S.front && g.parentNode !== S.front) S.front.appendChild(g); },
+  };
+
   // ================================================================ H2-E026 sword kit (stage side, sculptor, 2026-11-03)
   // Steps: draw_sword (the draw from the back sheath), sheathe (slid home), blade_snap (the First breaks: the stump stays in the
   // hand, the blade spins away across the floor and lies). Strike `clash` (blade on blade: spark, both recoil, `bend` folds a
@@ -13245,12 +13268,8 @@
     let N26 = 0; const id26 = (p) => `e26${p}${++N26}`;
     const P2 = (p) => `${f1(p[0])},${f1(p[1])}`;
     const MU = 57; // rig units per metre (a person = 100 units ≈ 1.75 m)
-    const kv = (v, t, d0) => (v == null ? d0 : v === true ? 1 : v === false ? 0 : typeof v === "number" ? v : keyAt(v, t, d0));
+    const { kv, tlist, sOf, adopt, toFront } = H2S_UTIL; // shared (59_shared_utils.js)
     const pth = (par, d, fill, w, extra) => el("path", { d, fill: fill || "none", stroke: w === 0 ? "none" : INK, "stroke-width": w ?? 3, "stroke-linejoin": "round", "stroke-linecap": "round", ...(extra || {}) }, par);
-    function adopt(E, o, S) { if (E._ad || !S) return; E._ad = true; if (o.layer === "back") return; const ob = S.objs.find((x) => x.E === E); if (ob) ob.sortable = true; }
-    function toFront(g, o) { const S = o._stage; if (S && S.front && g.parentNode !== S.front) S.front.appendChild(g); }
-    const tlist = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
-    const sOf = (o, S, y) => o.s || scaleAt(S.plate, y ?? o.y) * (o.scale || 1);
     const blob = (P) => { const n = P.length, m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let d = `M${P2(m(P[n - 1], P[0]))}`; for (let i = 0; i < n; i++) d += ` Q${P2(P[i])} ${P2(m(P[i], P[(i + 1) % n]))}`; return d + " Z"; };
     const inPoly = (P, q) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > q[1]) !== (P[j][1] > q[1]) && q[0] < ((P[j][0] - P[i][0]) * (q[1] - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
     const ptOf = (S, v, t) => { if (Array.isArray(v)) return v; if (v && v.actor && S.actors[v.actor] && S.actors[v.actor].handPx) return S.actors[v.actor].handPx[v.hand ?? 1]; if (v && v.obj && OBJ.__point) return OBJ.__point(S, v.obj, v.pt ?? v.at, t); return null; };
@@ -14576,11 +14595,7 @@
     const P2 = (p) => `${f1(p[0])},${f1(p[1])}`;
     const MU = 57; // rig units per metre
     const pth = (par, d, fill, w, extra) => el("path", { d: d || "M0,0", fill: fill || "none", stroke: w === 0 ? "none" : INK, "stroke-width": w ?? 3, "stroke-linejoin": "round", "stroke-linecap": "round", ...(extra || {}) }, par);
-    const tlist = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
-    const sOf = (o, S, y) => o.s || scaleAt(S.plate, y ?? o.y) * (o.scale || 1);
-    const kv = (v, t, d0) => (v == null ? d0 : v === true ? 1 : v === false ? 0 : typeof v === "number" ? v : keyAt(v, t, d0));
-    function adopt(E, o, S) { if (E._ad || !S) return; E._ad = true; if (o.layer === "back") return; const ob = S.objs.find((x) => x.E === E); if (ob) ob.sortable = true; }
-    function toFront(g, o) { const S = o._stage; if (S && S.front && g.parentNode !== S.front) S.front.appendChild(g); }
+    const { kv, tlist, sOf, adopt, toFront } = H2S_UTIL; // shared (59_shared_utils.js)
     const ptOf = (S, v, t) => {
       if (Array.isArray(v)) return v;
       if (v && v.actor && S.actors[v.actor]) { const A = S.actors[v.actor]; const p = v.from === "head" ? A.headPx : (A.handPx || [])[v.hand ?? 1] || A.headPx; if (p) return [p[0] + (v.dx || 0), p[1] + (v.dy || 0)]; }
@@ -37362,7 +37377,7 @@
     const HID21 = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
     const asP21 = (p) => (p ? (typeof p === "string" ? { type: p } : p) : null);
     const WEAP21 = H.WEAP_RE; // the one list (rig 90_motion_21_30.js)
-    const isW21 = (ty) => !!ty && (isGun(ty) || WEAP21.test(ty));
+    const isW21 = (ty) => !!ty && (isGun(ty) || (H.isMelee ? H.isMelee(ty) : WEAP21.test(ty))); // debt pass 3: + every fight-matrix weapon
     const CLEAN21 = new Set(["hand", "m21", "hold", "rot", "upright", "swing", "g", "halo", "scale"]);
     const clean21 = (p) => { const o = {}; for (const k in p) if (!CLEAN21.has(k)) o[k] = p[k]; return o; };
     const MINE21 = (q) => !!(q.stow || q.draw || q.swap || q.sling_front || q.gun_hold || q.pick_up || q.drop || q.toss);
@@ -43606,7 +43621,7 @@
     const hid13b = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
     const asP13b = (p) => (p ? (typeof p === "string" ? { type: p } : p) : null);
     const WEAP13B = H.WEAP_RE; // = motion 21 isW21 (the one list, rig 90_motion_21_30.js)
-    const isW13b = (ty) => !!ty && ((H.isGun && H.isGun(ty)) || WEAP13B.test(ty));
+    const isW13b = (ty) => !!ty && ((H.isGun && H.isGun(ty)) || (H.isMelee ? H.isMelee(ty) : WEAP13B.test(ty))); // debt pass 3: = motion 21 isW21
     const LIE13B = new Set(["fire_axe"]); // weapons whose motion-21 drop lay wrong: taken here
     const GUNL13B = new Set(["carbine", "marksman"]);
     const FREE13B = new Set(["point", "point_up", "raise_hand", "hand_over_mouth", "shush", "salute", "hold_phone", "beckon", "wipe_brow", "wave"]);

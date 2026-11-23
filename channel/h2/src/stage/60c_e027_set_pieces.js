@@ -13,11 +13,7 @@
     const P2 = (p) => `${f1(p[0])},${f1(p[1])}`;
     const MU = 57; // rig units per metre
     const pth = (par, d, fill, w, extra) => el("path", { d: d || "M0,0", fill: fill || "none", stroke: w === 0 ? "none" : INK, "stroke-width": w ?? 3, "stroke-linejoin": "round", "stroke-linecap": "round", ...(extra || {}) }, par);
-    const tlist = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
-    const sOf = (o, S, y) => o.s || scaleAt(S.plate, y ?? o.y) * (o.scale || 1);
-    const kv = (v, t, d0) => (v == null ? d0 : v === true ? 1 : v === false ? 0 : typeof v === "number" ? v : keyAt(v, t, d0));
-    function adopt(E, o, S) { if (E._ad || !S) return; E._ad = true; if (o.layer === "back") return; const ob = S.objs.find((x) => x.E === E); if (ob) ob.sortable = true; }
-    function toFront(g, o) { const S = o._stage; if (S && S.front && g.parentNode !== S.front) S.front.appendChild(g); }
+    const { kv, tlist, sOf, adopt, toFront } = H2S_UTIL; // shared (59_shared_utils.js)
     const ptOf = (S, v, t) => {
       if (Array.isArray(v)) return v;
       if (v && v.actor && S.actors[v.actor]) { const A = S.actors[v.actor]; const p = v.from === "head" ? A.headPx : (A.handPx || [])[v.hand ?? 1] || A.headPx; if (p) return [p[0] + (v.dx || 0), p[1] + (v.dy || 0)]; }
