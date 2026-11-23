@@ -156,7 +156,8 @@ new engine pass goes into its module (or a new one listed in the core's table), 
 **Fights must read (owner 2026-11-23, H2-E018: "the fights look chaotic, figures move erratically"):** motion 44 (h2-init writes 44) —
 short steps keep the facing, `walk_back` sideways = backing off (`guide/everyday-acting.md` "Motion 44"); every fight part:
 `node pipeline/h2/fight-read.mjs <ep> --part N` clean (FLIP / SKATE / RUSH / OVERLAP / FIRE; `--check` reads the part files without a merge),
-fix brief `pipeline/h2/FIGHT_READ_BRIEF.md`.
+fix brief `pipeline/h2/FIGHT_READ_BRIEF.md`. h2-merge runs it on the whole episode (≈ 1 min; `! fight-read:` lines, list in
+`h2/fight_read.json`) — fix every line before `build`.
 
 **One place = one take (owner 2026-11-23, H2-E018 2:38: "same place, the story goes on, but it keeps jumping to a new shot and zooming
 in"):** consecutive shots of one scene on ONE plate never cut — h2-merge runs `pipeline/h2/carry.mjs` (cast.json `carry: 1`, written by h2-init;
