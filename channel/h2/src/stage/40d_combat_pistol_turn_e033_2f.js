@@ -608,7 +608,7 @@
           // H2-E026: a sword pose reaches along its blade (H.toolTip; the old forearm rule for every other tool)
           { const rt = poseOf(RP).reachTip; if (rt != null) xs.push(H.toolTip(J, rt, K.hand)[0] * fs); else if (K.tool) xs.push(H.toolTip(J, K.tool, K.hand ?? 1)[0] * fs); } // H2-E029 CQB kit: K.hand = the striking hand's blade; fight matrix: `tool` = the weapon's end
           const hs = hsStrike(S, A, T), hb = hsStrike(S, B, T);
-          const need = Math.max(...xs) * hs + 2 * hb - (K.clash && H2_E026SW ? H2_E026SW.clashBack(B, T, K.pose) * hb : 0) - (K._fin ? 3 * hb : 0), gap = Math.abs(xb - xa); // H2-E026: a clash stops at the other blade; motion 8: a set-up kick lands IN the body
+          const need = Math.max(...xs) * hs + 2 * hb + (K._sh40 || 0) * hs /* motion 40: a riot shield in hand 0 reaches ≈ 12 past the fist */ - (K.clash && H2_E026SW ? H2_E026SW.clashBack(B, T, K.pose) * hb : 0) - (K._fin ? 3 * hb : 0), gap = Math.abs(xb - xa); // H2-E026: a clash stops at the other blade; motion 8: a set-up kick lands IN the body
           if (gap - need > 4) {
             const t0 = T - W.swing - (K.wind ? W.wind * 0.5 : 0.14);
             extra.push({ t: t0, slide: { d: (gap - need) / hs, dir: side, dur: T - t0 } });

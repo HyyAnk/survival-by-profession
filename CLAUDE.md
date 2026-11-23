@@ -298,6 +298,11 @@ landing / crank / pull; fight-tempo / fight-level / director-check read shoot + 
 steps `mount` / `dismount`, the rider on the saddle every frame, aim poses from the saddle); dogs fight (`bite` lunge + hold + `topple`, never a kill;
 `bark_at`, `knocked`); `who: "animal:<species>"` for an animal with no cast entry; auto foley for hooves / whinny / bark / growl / yelp; fight-gen
 beats `dog_bite` / `dog_bark` — `guide/animals-farm-site.md` "Animals pass 1", regress `m39_check`.
+**40 = riot kit + splitting axe** (owner 2026-11-23 "Bổ sung engine dùi cui, khiên chống bạo động và rìu bổ củi", h2-init writes 40; first user H2-E039):
+props `riot_baton` (bar 24), `riot_shield { rim }` (clear, black edge band) / `lying`, `splitting_axe` (sledge 44: two-hand heavy blows, never a thrust);
+at motion 40 the shield in hand 0 stays UP through every blow / walk (guard), a written shove = `shield_bash` reaching to the shield face, auto kills
+alternate `shield_rim` (over the top edge); steps `shield_take` / `shield_pin` / `split_wood`, objects `chop_block` / `woodpile`, poses `baton_2h`
+("two hands, the head") / `baton_poke` (through bars) at any level — `guide/riot-axe.md`, regress `m40_check`, fight-matrix rows riot_baton / riot_shield / split_axe.
 **Scenes inside a car** (owner 2026-11-23, no motion level): `car_cabin` (view `side` = the car cut away on a tracking shot, `front` =
 through the windscreen, `rear` = from the back seat; the PLATE is the outside with no car in it), seats `driver` / `passenger` / `back` / `back2` /
 `back3` (`ride` + `seat`; a posed rider stays seated), the drive `speed` / `steer` / `brake` / `bumps` / `crash` moves the riders; a car seen from

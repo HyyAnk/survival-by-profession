@@ -202,6 +202,10 @@ for (const s of shots) {
         break;
       }
     }
+    // motion 40 (2026-11-23): a riot shield in hand 0 strikes with its FACE ≈ 12 units past the fist (shield_take / shield_bash / a shove
+    // by a shielded fighter — the engine's step-in stops there too: strike `_sh40`)
+    { const p2 = A.cur.prop2, t2 = p2 && (typeof p2 === "string" ? p2 : p2.type);
+      if (t2 === "riot_shield" && /shield_take|shield_bash|shove/.test(String(K.pose))) { const h0 = A.J.hand[0]; pts.push(["shield", [h0[0] + 13, h0[1]]]); } } // the drawn face: 13 past the handle
     const W = pts.map(([n, p]) => [n, world(A, p)]);
     // the struck part of the target: the head circle, the trunk (neck → hip) or the leg nearest the attacker (hip → knee → foot)
     const J = B.J, hsB = world(B, [0, 0])[2];
