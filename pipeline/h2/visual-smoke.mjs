@@ -4,7 +4,7 @@
 //   - WebGL PLX28 plate parallax canvas rendering
 //   - Motion 31 Atmospheric Depth Tint (`stage.atmos`) pixel effect vs Motion 30
 //   - Motion 29 rim light (`rf29_*`) + Motion 31 night `atmos` (`at31_*`) coexistence
-//   - Motion 31 organic handheld micro-drift + zero exposed black borders on all 4 edges
+//   - no handheld drift / roll on a combat shot (removed 2026-11-23, even when the shot writes cam.handheld) + zero exposed black borders
 //   - Lazy mount + LRU unmount cap (<= 2 live shots) + backward-seek pixel determinism
 //
 // Runs entirely inside `~/.cache/sbp/smoke/` — never writes into `episodes/`.
@@ -44,7 +44,7 @@ const data = {
   insertUrl: "assets/inserts/{id}.jpg",
 };
 
-// Pick curated shots covering: (1) day wide crowd + parallax, (2) night fire + rim lights, (3) combat + handheld, (4) distinct tail shot
+// Pick curated shots covering: (1) day wide crowd + parallax, (2) night fire + rim lights, (3) combat (no handheld), (4) distinct tail shot
 const stageShots = (plan.shots || []).filter((s) => s.stage && s.stage.plate);
 const hasKmap = (pl) => !!(data.plates[pl]?.depth && fs.existsSync(path.join(dir, "h2", "plates", `${pl}__kmap.png`)));
 const pickOr = (id, pred) => (byId[id] && byId[id].stage && pred(byId[id]) ? byId[id] : stageShots.find(pred) || stageShots[0]); // the curated id only while it still is that kind of shot (a re-cut changes it)
@@ -67,7 +67,7 @@ let shots = [
   cloneWith(shDay, `${shDay.id}_smoke_m30`, "day_m30", { motion: 30, atmos: false, parallax: true }),
   cloneWith(shDay, `${shDay.id}_smoke_m31`, "day_m31", { motion: 31, parallax: true, cam: { ...(shDay.stage.cam || {}), handheld: false } }),
   cloneWith(shNight, `${shNight.id}_smoke_night`, "night_m31", { motion: 31 }),
-  cloneWith(shCombat, `${shCombat.id}_smoke_combat`, "combat_m31", { motion: 31 }),
+  cloneWith(shCombat, `${shCombat.id}_smoke_combat`, "combat_m31", { motion: 31, cam: { ...(shCombat.stage.cam || {}), roll: undefined, handheld: "action" } }), // a written handheld must do nothing (2026-11-23)
   cloneWith(shTail, `${shTail.id}_smoke_tail`, "tail_shot", { motion: 31 }),
 ];
 

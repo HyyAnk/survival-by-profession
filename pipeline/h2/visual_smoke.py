@@ -8,7 +8,7 @@ timeline, and verifies:
   3. WebGL PLX28 plate parallax active with non-blank rendered canvas pixels
   4. Motion 31 Atmospheric Depth Tint (`stage.atmos`) shifts far pixels vs Motion 30
   5. Motion 29 rim lights (`rf29_*`) + Motion 31 night `atmos` (`at31_*`) coexist cleanly
-  6. Motion 31 handheld micro-drift changes camera roll/position with ZERO exposed black borders
+  6. No handheld drift / roll on a combat shot (removed 2026-11-23, cam.handheld is ignored) with ZERO exposed black borders
   7. Lazy mount + LRU unmount caps live mounted shots <= 2 and backward seek is pixel-identical
 """
 import sys
@@ -161,7 +161,7 @@ def run_smoke(work_dir, meta_path):
                 and len(hsum.get("mountPre", [])) >= 15
                 and len(hsum.get("mountPost", [])) >= 20
                 and len(hsum.get("joints", [])) >= 6
-                and "m31_handheld" in hsum.get("cam", [])
+                and "m31_handheld" not in hsum.get("cam", [])
                 and hsum.get("frame", []) == ["m29_lights", "m31_atmos", "plx28_frame"]
                 and "plx28_dispose" in hsum.get("unmount", [])
             )
@@ -222,7 +222,7 @@ def run_smoke(work_dir, meta_path):
                   night_dom["rf"] > 0 and night_dom["at"] > 0 and st_night["std"] > 12,
                   f"rf29={night_dom['rf']}, at31={night_dom['at']}, nightMean={st_night['mean']}, nightStd={st_night['std']}")
 
-            # 5. Shot 3 (combat_m31): Handheld micro-drift + zero black edges at 2 timestamps
+            # 5. Shot 3 (combat_m31, writes cam.handheld "action"): NO handheld roll (removed 2026-11-23) + zero black edges at 2 timestamps
             s_comb = by_role["combat_m31"]
             seek(s_comb["t0"] + s_comb["dur"] * 0.25)
             cam_a = page.evaluate("(sel) => document.querySelector(sel + ' .h2cam').style.transform", s_comb["sel"])
@@ -240,8 +240,8 @@ def run_smoke(work_dir, meta_path):
                 min(st_ca["edges"].values()) > 15 and min(st_cb["edges"].values()) > 15
                 and min(st_ca["corner_max"].values()) > 20 and min(st_cb["corner_max"].values()) > 20
             )
-            check("m31_handheld_edges",
-                  ("rotate(" in cam_a or "rotate(" in cam_b) and cam_a != cam_b and edges_ok,
+            check("m31_no_handheld_edges",
+                  "rotate(" not in cam_a and "rotate(" not in cam_b and edges_ok,
                   f"rotA={'rotate(' in cam_a}, rotB={'rotate(' in cam_b}, minEdge={min(min(st_ca['edges'].values()), min(st_cb['edges'].values()))}, minCorner={min(min(st_ca['corner_max'].values()), min(st_cb['corner_max'].values()))}")
 
             # 6. Shot 4 (tail_shot) + LRU unmount bound + backward seek pixel-exact determinism

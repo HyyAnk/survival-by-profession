@@ -520,7 +520,7 @@
     if (S.camMod) S.camMod(c, t); // H2-E029 B5: a scope's breathing sway / heartbeat / recoil moves the camera under the fixed scope
     if (S._smPush) c.z *= S._smPush; // motion 28: slow motion leans the camera in a touch (SLOWMO28)
     const cam31 = { roll: 0 };
-    HOOKS.runCam(S, C, c, t, cam31); // registered camera hooks (e.g. M31 handheld micro-drift)
+    HOOKS.runCam(S, C, c, t, cam31); // registered camera hooks (none today: the M31 handheld drift was removed 2026-11-23)
     // fx.punch = [[t, dur, amount]] — a quick push-in on a hit that eases back (zoom × (1 + amount))
     for (const [a, d, amt] of (st.fx && st.fx.punch) || []) if (t >= a && t < a + d) { const tau = t - a, k = tau < 0.07 ? smooth(tau / 0.07) : 1 - smooth((tau - 0.07) / Math.max(0.01, d - 0.07)); c.z *= 1 + (amt ?? 0.08) * k; }
     for (const [a, d, amp] of (st.fx && st.fx.shake) || []) if (t >= a && t < a + d) { const k = 1 - (t - a) / d; c.x += Math.sin(t * 71) * amp * k; c.y += Math.cos(t * 53) * amp * k; }

@@ -257,11 +257,12 @@ tense / anger / shock on top of any pose — `guide/camera-depth.md`, `guide/eve
 explosion, burning body, torch, `stage.lights`) gets a rim + lit head + shadow away from it · `motes` dust / ash / paper / moths / pollen /
 leaves (auto dust in warm lamps) · step `notice` (turn + startle + sting), `under_door` (no focus pull: removed 2026-11-22) · steps `embrace` /
 `help_up` / `shoulder` / `tend` (bandage) — `guide/camera-depth.md`, `guide/everyday-acting.md` "Motion 29", `m29_check`.
-**30 = H2-E018 v12 fixes** (3-D army_truck, `legs`, lightning, fuel_sheet, drag_under). **31 = atmosphere + handheld + cinema audio — owner TRIAL
+**30 = H2-E018 v12 fixes** (3-D army_truck, `legs`, lightning, fuel_sheet, drag_under). **31 = atmosphere + cinema audio — owner TRIAL
 2026-11-22 ("tôi muốn thử nghiệm hiệu quả mới", h2-init writes 31)**: `stage.atmos` fades far figures (< 230 px) toward the plate's air colour,
-`cam.handheld` auto micro-drift + small roll on combat / tense / run shots (the trial lets it run on fight shots; the blow itself still gets no
-shake), J-cut / L-cut ambience across scene cuts; opt out per shot with `atmos: false` / `cam.handheld: false`. Report how they look to the owner
-after the first render — the trial is not yet a standard. Code: `src/stage/98_motion_31_export.js`.
+J-cut / L-cut ambience across scene cuts; opt out per shot with `atmos: false`. Report how they look to the owner after the first render — the
+trial is not yet a standard. Code: `src/stage/98_motion_31_export.js`. **The handheld camera drift + roll of the same trial is REMOVED (owner
+2026-11-23: shaking / tilting the camera in fights "không hợp lý, bỏ")**: no shot drifts or tilts on its own, a written `cam.handheld` is ignored
+— never plan it; a still camera on fights stays the rule.
 **32 = the fire extinguisher** (owner 2026-11-22: "how to spray, how to hold it as a weapon — make it believable", h2-init writes 32): one hand on
 the carry handle always; spray = pin, the nozzle / CO2 horn in the free hand on a hose, the jet from the nozzle bursting on the first body
 (`ext_blast` `target` / `empty` / `kind`); weapon = both hands, the BASE hits (ext_ram / ext_smash / ext_hook / ext_upper / ext_ram_low /

@@ -1,62 +1,16 @@
-  // ---- motion 31 pass: ATMOSPHERIC DEPTH TINT & ORGANIC HANDHELD MICRO-DRIFT (stage, 2026-11-22) — gated:
-  // cast / stage motion ≥ 31, or opt-in at any motion level via `stage.atmos` / `cam.handheld`.
+  // ---- motion 31 pass: ATMOSPHERIC DEPTH TINT (stage, 2026-11-22; the handheld drift was removed 2026-11-23) — gated:
+  // cast / stage motion ≥ 31, or opt-in at any motion level via `stage.atmos`.
   //  1. ATMOSPHERIC DEPTH TINT (`stage.atmos`): softens very far actors & crowd members (screen height < near, 230 px → far, 50 px)
   //     toward the plate's ambient air colour via 3 shared single-primitive <feColorMatrix> filters (alpha = 1, zero ghosting, zero
   //     conflict with thermal / silhouette / M29 rim lights). `stage.atmos: false` = off; string = hex colour; `{ color?, strength?,
   //     near?, far? }` = tuned.
-  //  2. ORGANIC HANDHELD MICRO-DRIFT (`cam.handheld`): deterministic, seek-safe multi-harmonic camera breathe + micro-roll on tense /
-  //     combat shots (or `cam.handheld: true | "subtle" | "tense" | "action" | number | { amp?, roll?, rate? }`; `false` = off).
-  //     Adds a tiny zoom cushion and folds roll into the corner-safe auto-scale so plate edges never show.
+  //  2. (REMOVED 2026-11-23, owner: "camera rung và nghiêng trong chiến đấu ... không hợp lý, bỏ") — the organic handheld micro-drift +
+  //     micro-roll (`cam.handheld`) is gone: no shot shakes or tilts from it any more, at any motion level; a written `cam.handheld`
+  //     (H2-E040's parts) is ignored. Camera shake stays only where a plan writes it (fx.shake / hitshake on collapses, cam.roll).
   let H2_M31 = null;
   {
     const M31 = (S) => { const c = window.H2_DATA && window.H2_DATA.cast, st = S && S.shot && S.shot.stage; return !!((c && c.motion >= 31) || (st && st.motion >= 31)); };
     const hexRGB = (c) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c || "").trim()); if (!m) return null; const v = parseInt(m[1], 16); return [v >> 16, (v >> 8) & 255, v & 255]; };
-    const HH_PRESET = {
-      subtle: { amp: 3.2, roll: 0.12, rate: 0.75 },
-      tense: { amp: 5.8, roll: 0.22, rate: 1.15 },
-      action: { amp: 9.0, roll: 0.34, rate: 1.45 },
-      combat: { amp: 9.0, roll: 0.34, rate: 1.45 },
-    };
-    const TENSE_FEEL = /^(fear|tense|shock|panic|dread|alert|terrified)$/;
-    function hhCfg(S, C) {
-      if (S._hh31 !== undefined) return S._hh31;
-      const st = S.shot.stage || {}, raw = C && C.handheld;
-      if (raw === false) return (S._hh31 = null);
-      let cfg = null;
-      if (raw === true) cfg = { amp: 5.5, roll: 0.20, rate: 1.0 };
-      else if (typeof raw === "number" && raw > 0) cfg = { amp: raw, roll: raw * 0.036, rate: 1.0 };
-      else if (typeof raw === "string" && HH_PRESET[raw]) cfg = HH_PRESET[raw];
-      else if (raw && typeof raw === "object") cfg = { amp: raw.amp ?? 5.5, roll: raw.roll ?? (raw.amp ?? 5.5) * 0.036, rate: raw.rate ?? 1.0 };
-      else if (raw === undefined && M31(S)) {
-        const lk = st.look;
-        if (lk !== "recap" && lk !== "cold_open" && lk !== "cctv" && !S.camMod && C.roll == null && !S.objs.some((ob) => ob.o && ob.o.hud)) {
-          let combat = S.objs.some((ob) => ob.o && (ob.o.type === "gunfire" || ob.o.type === "explosion"));
-          let tense = false;
-          for (const A of S.list) {
-            if (A.feel && TENSE_FEEL.test(String(A.feel))) tense = true;
-            for (const q of A.do || []) {
-              if (q.strike || q.takedown || q.clinch || q.fend || q.pin || q.trip) combat = true;
-              if ((q.feel && TENSE_FEEL.test(String(q.feel))) || q.notice || (q.go && (q.go.gait === "run" || q.go.gait === "sprint"))) tense = true;
-            }
-          }
-          if (combat) cfg = { amp: 6.5, roll: 0.24, rate: 1.25 };
-          else if (tense) cfg = { amp: 4.0, roll: 0.14, rate: 0.90 };
-        }
-      }
-      if (!cfg || !(cfg.amp > 0)) return (S._hh31 = null);
-      const p0 = (hash(String(S.shot.id || S.plate || "h31")) % 1000) * 0.017;
-      return (S._hh31 = { amp: clamp(cfg.amp, 0.5, 24), roll: clamp(cfg.roll ?? 0, 0, 1.5), rate: clamp(cfg.rate ?? 1, 0.2, 4), p0 });
-    }
-    function handheld31(S, C, t) {
-      const Hh = hhCfg(S, C);
-      if (!Hh) return null;
-      const w = t * Hh.rate, p = Hh.p0;
-      const dx = Hh.amp * (0.55 * Math.sin(w * 1.13 + p) + 0.30 * Math.sin(w * 2.71 + p * 1.7 + 1.3) + 0.15 * Math.sin(w * 5.09 + p * 2.9 + 0.4));
-      const dy = Hh.amp * 0.72 * (0.55 * Math.cos(w * 0.89 + p * 1.3 + 0.7) + 0.30 * Math.sin(w * 2.17 + p * 2.1 + 2.4) + 0.15 * Math.cos(w * 4.31 + p * 0.9 + 1.1));
-      const dr = Hh.roll * (0.62 * Math.sin(w * 0.73 + p * 0.6 + 2.1) + 0.38 * Math.sin(w * 1.91 + p * 1.9 + 0.8));
-      return { dx, dy, dr, amp: Hh.amp };
-    }
-
     function atmosColor(S, raw) {
       if (typeof raw === "string") { const rgb = hexRGB(raw); if (rgb) return { rgb, defStr: 0.34 }; }
       if (raw && typeof raw === "object" && raw.color) { const rgb = hexRGB(raw.color); if (rgb) return { rgb, defStr: 0.34 }; }
@@ -122,8 +76,7 @@
       for (const ac of S.list) if (ac.F && ac.cur && !ac.cur.hidden) apply(ac.F);
       for (const cw of S.crowds) for (const m of cw.m || []) if (m && m.F) apply(m.F);
     }
-    H2_M31 = { handheld: handheld31, atmos: atmos31 };
-    HOOKS.onCam("m31_handheld", (S, C, c, t, out) => { const hh = handheld31(S, C, t); if (hh) { c.x += hh.dx; c.y += hh.dy; c.z *= 1 + (2.2 * hh.amp) / 1080; out.roll += hh.dr; } }, 20);
+    H2_M31 = { atmos: atmos31 };
     HOOKS.onFrame("m31_atmos", (S, t, z) => atmos31(S, z), 20);
   }
   window.H2Stage = { FIRE, DOWN, STRIKE, segment, mountShot, renderShot, scaleAt, OBJ, BIKE, TRACTOR, VEH, BOAT, TRAIN, CARRY, trainDebug, warp: H2R.warp, shotTimes, fireKind, hooks: HOOKS }; // warp: H2-E037 pass C4 (tools map a warped stage's clock); shotTimes / fireKind: pipeline/h2/foley.mjs (auto foley, 2026-11-22)
