@@ -528,7 +528,7 @@
       // SP01 v13b: stage.thermal = { dead?: "cold" (the dead run as cold as the night: near-invisible, only a very dark faint outline,
       // deadAlpha? 0.2 — 0 hides them) | "grey" (default: the old flat grey), plateDoors? (true: hinge / rolldoor / slidedoor / shutter_drop
       // take the plate grade, not the grey "cold" one — they are pieces of the plate) }; `thermal: {}` = only the exact cut-out grade.
-      const TH = st.thermal && typeof st.thermal === "object" ? st.thermal : null, deadCold = !!(TH && TH.dead === "cold");
+      const TH = st.thermal && typeof st.thermal === "object" ? st.thermal : look && S.m42 ? {} : null, deadCold = !!(TH && TH.dead === "cold"); // motion 42: the exact cut-out grade without writing `thermal: {}`
       if (TH) { const f = el("filter", { id: id + "plate", x: "-2%", y: "-2%", width: "104%", height: "104%", "color-interpolation-filters": "sRGB" }, defs);
         el("feColorMatrix", { type: "matrix", values: "0.105237 0.354024 0.035739 0 -0.05  0.105237 0.354024 0.035739 0 -0.05  0.105237 0.354024 0.035739 0 -0.05  0 0 0 1 0" }, f);
         el("feGaussianBlur", { stdDeviation: 1 }, f); }

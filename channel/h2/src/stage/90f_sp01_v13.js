@@ -131,12 +131,16 @@
         if (S && S.cam && S.cam.style && (o.bgBlur || o.bgDim)) S.cam.style.filter = on ? `${E.cam0 ? E.cam0 + " " : ""}blur(${f1(o.bgBlur || 0)}px) brightness(${f2(1 - (o.bgDim || 0))})` : E.cam0;
         if (!on) return;
         let sx = 0, sy = 0; for (const [a, d, amp] of o.shake || []) if (t >= a && t < a + d) { const k = 1 - (t - a) / d; sx += Math.sin((t - a) * 63) * amp * k; sy += Math.cos((t - a) * 51) * amp * k * 0.7; }
-        E.root.setAttribute("transform", `translate(${f1(sx)},${f1(sy)})`);
         const DG = deadGeom(o, t), w0 = o.w ?? 170, halo = Math.max(3, w0 * 0.055), ink = Math.max(3, w0 * 0.045);
         // SP01 v13b (2026-11-20): the view's roll. The dead man is in the world: he tilts with the plate under `cam.roll` (about the frame
         // centre, as the camera does); the forearms belong to the viewer — their roots stay under the frame, only the gripped point
         // (neck / collar) follows the tilted face. `roll: false` = the old screen-fixed layer; `roll: deg` = a fixed tilt of its own.
-        const rlV = o.roll === false ? 0 : typeof o.roll === "number" ? o.roll : (() => { const C = S && S.shot && S.shot.stage && S.shot.stage.cam; return C && C.roll != null ? (typeof C.roll === "number" ? C.roll : keyAt(C.roll, t, 0)) : 0; })();
+        const rlV0 = o.roll === false ? 0 : typeof o.roll === "number" ? o.roll : (() => { const C = S && S.shot && S.shot.stage && S.shot.stage.cam; return C && C.roll != null ? (typeof C.roll === "number" ? C.roll : keyAt(C.roll, t, 0)) : 0; })();
+        // kit 2026-11-23 (motion 42, or `roll: "all"`): the WHOLE first-person layer turns with cam.roll — the forearms tilt with the plate as the
+        // viewer's head does (the dutch angle reads); their roots sink further under the frame so the tilt never lifts them into view
+        const whole42 = o.roll === "all" || (o.roll == null && !!(S && S.m42)), rlRoot = whole42 ? rlV0 : 0, rlV = whole42 ? 0 : rlV0, R42 = whole42 ? 400 * Math.abs(Math.sin(rlRoot * D2R)) : 0;
+        E.root.setAttribute("transform", `translate(${f1(sx)},${f1(sy)})` + (rlRoot ? ` rotate(${f2(rlRoot)} 960 540)` : ""));
+        if (E.glass && (rlRoot || E._gl42)) { E.glass.setAttribute("transform", rlRoot ? `rotate(${f2(-rlRoot)} 960 540)` : ""); E._gl42 = !!rlRoot; } // the shards stay on the frame edges
         const rlA = rlV * D2R, rlP = (p) => (rlV ? [960 + (p[0] - 960) * Math.cos(rlA) - (p[1] - 540) * Math.sin(rlA), 540 + (p[0] - 960) * Math.sin(rlA) + (p[1] - 540) * Math.cos(rlA)] : p);
         if (E.dead && (rlV || E._rl)) { E.dead.g.setAttribute("transform", rlV ? `rotate(${f2(rlV)} 960 540)` : ""); E._rl = !!rlV; }
         // ---- the dead man
@@ -179,11 +183,11 @@
           const named = typeof X.wrist === "string" || (Array.isArray(X.wrist) && Array.isArray(X.wrist[0]) && X.wrist.some((q) => typeof q[1] === "string"));
           let wr, from = X.from || null;
           if (named) {
-            from = from || [(DG ? rlP(DG.neck)[0] : 960) + sg * 420, 1260];
+            from = from || [(DG ? rlP(DG.neck)[0] : 960) + sg * 420, 1260 + R42];
             const res = (v) => { const p = tgt(v); if (typeof v !== "string") return p; const dd = nrm2([p[0] - from[0], p[1] - from[1]]); return [p[0] - dd[0] * Lh0, p[1] - dd[1] * Lh0]; };
             if (typeof X.wrist === "string") wr = res(X.wrist);
             else { let prev = null, cur = X.wrist[0][1], tk = X.wrist[0][0]; for (const q of X.wrist) if (t >= q[0]) { prev = cur; cur = q[1]; tk = q[0]; } const p1 = res(cur); if (prev == null || prev === cur) wr = p1; else { const p0 = res(prev), u = smV(segV(t, tk, tk + 0.25)); wr = [lerp(p0[0], p1[0], u), lerp(p0[1], p1[1], u)]; } }
-          } else { wr = kPV(X.wrist, t, [960 + sg * 360, 820]); from = from || [wr[0] + sg * 300, 1260]; }
+          } else { wr = kPV(X.wrist, t, [960 + sg * 360, 820]); from = from || [wr[0] + sg * 300, 1260 + R42]; }
           let trem = 0; if (typeof X.tremble === "number") trem = X.tremble; else for (const [a, b, amp] of X.tremble || []) if (t >= a && t < b) trem = Math.max(trem, amp);
           if (trem) { const q = RV(side + "tr" + Math.floor(t * 30)); wr = [wr[0] + (q() - 0.5) * 2 * trem, wr[1] + (q() - 0.5) * 2 * trem]; }
           if (o.strain) { const q = RV(side + "st" + Math.floor(t * 20)); wr = [wr[0] + (q() - 0.5) * o.strain, wr[1] + (q() - 0.5) * o.strain]; }

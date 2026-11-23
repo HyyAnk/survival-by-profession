@@ -553,3 +553,12 @@ arm_laser with `pulses` + `bounce` at the first shield → red → `burn` → sp
 **Limits:** the shield is a flat plank (no curvature), drawn three-quarter in side view whatever the robot's turn; it does not block bullets
 or blades by itself (write the kills as usual); the reflection is stylised (no real mirror image of the scene); arm_laser bounce draws the
 return along the incoming line (a mirror square on to him) — for an angled ricochet use a second plain arm_laser / `gunfire` tracer.
+
+
+## Pieces across a cut (kit 2026-11-23, any level) — robot `was_cut`
+A security robot cut apart in one shot starts the next one already in pieces: actor `was_cut: "<cut>" | ["<cut>", …]` (cuts: waist, head, arm0, arm1)
+(+ `cut_dir`: ±1, the side the pieces fell; default behind it = −face). The pieces lie where the in-shot cut leaves them — the same fall, long
+over: the upper half on the floor beside the kneeling legs, the helmet past the neck, the arm behind it — and the lower half takes the fall's
+last pose (waist: the kneeling legs, head: crumpled) unless the actor writes its own `pose`. Copy x / y / face from the cut shot (SP01
+sh_s6_033 → 034 no longer needs `robot_wreck` stand-ins). Demo `episodes/H2-SP01_machine_zombie/h2/_demo/kit42_robots.json` (KW_ref = the cut
+shot, KW_after = the next one).

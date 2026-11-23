@@ -164,6 +164,7 @@
     // rb (optional): a ROUND bottom bw·rb deep — units stacked up a body join in scallops instead of flat-bottomed steps
     const drawU = (U, cx, base, bw, hh, t, s, sp, op, rb) => {
       if (hh < 0.6 || op <= 0.01) return hideU(U);
+      if (bw > hh * 0.8 && CUR && CUR.m42) { if (hh < 2.2) return hideU(U); bw = Math.max(hh * 0.8, bw * 0.3); if (rb) rb = Math.min(rb, 0.35); } // motion 42 (kit 2026-11-23): a dying / low unit shrinks into a small tongue, never a flat orange lens (lying bodies, low sheets)
       const nt = hh < 14 ? 2 : Math.min(3 + Math.floor(fr(s * 7.31) * 2.999), Math.max(2, Math.round((bw / hh) * 12))), O = path(cx, base, bw, hh, t, s, nt, sp, rb); // a tall narrow unit: fewer, fuller tongues (no needles)
       U.o.setAttribute("d", O.d); U.ol.setAttribute("d", O.d); U.ol.setAttribute("opacity", (0.97 * op).toFixed(3));
       U.m.setAttribute("d", path(cx + bw * 0.04, base, bw * 0.62, hh * 0.66, t * 1.1 + 0.7, fr(s * 3.7), Math.max(2, nt - 1), sp * 0.85, rb && rb * 0.8).d);

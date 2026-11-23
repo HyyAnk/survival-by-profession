@@ -303,6 +303,11 @@ beats `dog_bite` / `dog_bark`; weak-spot pass: front / back views for every four
 slanting walk draws the three-quarter view, a view step turns through it, the gallop head-on / from behind (stampede too) rolls and works its haunches;
 at any level: species `cat` / `goat` / `pig` / `wolf` / `feral_dog` / `chicken`, `view: "q_front" | "q_back"`, a person's `lead: "<dog>"` (heel, held at the
 lead's end), `holding` + steps `hold_animal` / `put_animal` — `guide/animals-farm-site.md` "Animals packages 2 + 3", regress `m41_check`.
+**Kit gaps + 42** (2026-11-23 debt pass 4, h2-init writes 42): at motion 42 `look: "thermal"` grades plate cut-outs exactly (no light patches), `cam.roll` turns the whole
+`pov_arms` layer, `hill_sink` sinks the pile inside its own outline (`hold` polygons stay; `drag: true` = old), a low / dying flame (lying bodies, low sheets) is a small tongue,
+far fire rows merge into a ragged band. Any level: van `door` / `doors[]` part `cab` / `side` / `rear`, vehicle `transport_heli` (rear `ramp`, seats on it), `prop: { type, pair: true }`
+(a can in each hand), steps `glasses_off` / `glasses_on`, OBJ `bed_line` (a figure lying fitted to a painted bed + pillow / blanket), robot `was_cut` (pieces carried
+across a cut) — guides vehicles / aircraft / cast-items / robots / set-pieces, regress `m42_check`.
 **40 = riot kit + splitting axe** (owner 2026-11-23 "Bổ sung engine dùi cui, khiên chống bạo động và rìu bổ củi", h2-init writes 40; first user H2-E039):
 props `riot_baton` (bar 24), `riot_shield { rim }` (clear, black edge band) / `lying`, `splitting_axe` (sledge 44: two-hand heavy blows, never a thrust);
 at motion 40 the shield in hand 0 stays UP through every blow / walk (guard), a written shove = `shield_bash` reaching to the shield face, auto kills
