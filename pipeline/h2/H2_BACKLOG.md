@@ -41,7 +41,7 @@ so nothing is blocking — they are the agenda for optimising H2.
 - **Shapes can't move or animate**; `footprints` colour fixed; `glow.follow` only tracks heads.
 - **`lie_*` poses** extend toward the back (face −1 needed); no "sleeping in bed" pose (head on pillow, blanket).
 - **Jump arcs shrink the figure** (scale follows the airborne y) → scale from the take-off ground y.
-- **`word`** can't be laid in perspective (roof paint); fonts: hand = Segoe Print (local), League Gothic bundled.
+- DONE 2026-11-23 (writing pass, guide/writing-text.md): `word.quad` lays the word in perspective; hand writing = OBJ `writing` in an engine single-stroke font (no font file). Still open: `label` / `paper` / `placard` text uses `H2Hand` = the local Segoe Print only (a render PC without it falls back to cursive).
 - **`water_ground`** (second ground line, e.g. figures on water, on a tower platform) is not read → support
   `grounds: [{area, ground}]` per plate.
 - `say` only flaps on quoted lines; whispers ("danger") get no mouth.

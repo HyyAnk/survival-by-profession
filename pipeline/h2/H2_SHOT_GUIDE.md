@@ -48,6 +48,7 @@ added to this table and to `pipeline/h2/engine-index.mjs`), never appended here;
 | `guide/everyday-acting.md` | Natural motion (motion 2/3: blends, overlap, anticipation, idle life, talk gestures, steps, turns, walk ramps, gaze, takes, zombie life) + everyday poses and cycles (attitudes, eat/drink, first aid, desk, sitting, sleep, beckon, nod, sob, scrub, fidget); E033 pass 2C crowds walking into a door / tunnel mouth and dimming away (`enter`), waiting crowds that live (`restless`); E034 hiding as a tight ball and the slow outer-edge walk — any part with people living, waiting, talking, working |
 | `guide/cast-items.md` | Rig items added per story for CAST DESIGN: hair (women's set v2), headwear, body items, facewear, props and poses of each story, W01 crowd mixes; two variants at once (`id@a+b`); pair carry, glasses_off / glasses_on, bed_line (kit 2026-11-23) |
 | `guide/cars.md` | Cars (E027: the four story cars + show cars): keys, motion, spin, jumps, objects and recipes for car shots |
+| `guide/writing-text.md` | Writing and signs in a scene (2026-11-23): `writing` — words written stroke by stroke in an engine hand font (no font file) on any surface in perspective (board, blackboard, wall, door, fridge, page on a desk, road, dusty window), tools pen / pencil / marker / chalk / brush / spray / finger / scratch, the writer's hand on the tool + side steps + stepping aside, marks (underline / strike / circle / box / tick / arrow), erase with a duster; `sign` — a card held in both hands, raised, turned to the camera (never mirrored); `word.quad`; legibility warning — any part where someone writes, marks or holds up words |
 | `guide/car-interior.md` | Scenes INSIDE a moving car (2026-11-23): the car cabin object in three set-ups (side = the car cut away on a tracking shot, front = through the windscreen from the bonnet, rear = from the back seat), named seats driver / passenger / back / back2 / back3 with seated poses (hands on the wheel, posed riders stay seated), the drive (speed, steer, brake, bumps, crash: riders lurch / lean / bounce), the outside sliding or flowing past, night lamps, rain + wipers, a cracked windscreen, dead hands on the glass; a car held in frame while the plate slides by (wheels rolling in place) — any part with people in a car on the move |
 | `guide/cranes.md` | Cranes (E028): crane_hook (wire ropes, swing, loads: beam, skip + riders, dragged road plate, girder, cage, bottles), jib (luffing, slew, bend, tear, cab drop), crane_tie, mobile_crane, hookcam, plate_patch, vehicle tip (bus onto its side) + recipes |
 | `guide/robots.md` | Robots (E032): floor turrets rising out of hatches, robot arms with guns or grippers unfolding from wall recesses (and a ceiling sculpture), gate / shore turret domes (rows, folding open), the robot dog (gaits, a dragging leg, stop, siren, carried), the drone (ringing, a dangling key card, burst), aimed fire that hunts a crowd, the turret tablet app; E033: the white rail cart (sliding door, riders) + its windscreen POV frame, the white harbour robot (brush, beacon, rolls off a quay) and the crowd phase where the dead trail a moving object (pass 2C `trail`: strung out along its path) — any part with turrets, robot arms, robot dogs, drones, the cart or the robot; was_cut pieces across a cut (kit 2026-11-23) |
@@ -132,8 +133,8 @@ fact the eye needs · `route {points,at,dur}` dashed path · `measure {x,y1,y2,t
 `prop {prop,x,y,scale,rot,go:{to,at,dur,arc,spin}}` a free object (cool bag on the steps, a thrown kickboard) ·
 `bike {x,y,with:"you",dx,face}` the e-bike (with = rolls along with that actor) · `phone_ui {from,text|photo,x,y,w,at,front:true}`
 the phone held up to camera with Zoe's message / photo · `doors {x,y,w,h,open:[[t,0..1],…]}` sliding glass ·
-`crack {x,y,w,h,at,dur}` glass cracking · `word {text,x,y,size,color,font,at,dur,skew}` paint / whiteboard
-writing revealed left→right · `splash {x,y,at}` · `footprints {points}` · `beam {follow,len,angle}` head-torch
+`crack {x,y,w,h,at,dur}` glass cracking · `word {text,x,y,size,color,font,at,dur,skew,quad}` paint / whiteboard
+writing revealed left→right (someone writing by hand on a surface, a held sign: `writing` / `sign`, guide/writing-text.md) · `splash {x,y,at}` · `footprints {points}` · `beam {follow,len,angle}` head-torch
 beam · `bubble {x,y,w,h,at,items:[{prop,dx,dy,at}]}` thought bubble with props (memories, plans) ·
 `shape {d,fill,stroke,w}` any SVG path (a locked door bar, a rope). All take `at` / `until` / `on`.
 
@@ -332,7 +333,7 @@ color?, alpha?, grow? (s to full density), front: true }` — falling hailstones
    is visible in the same frame when the line is about danger.
 5. **Content limits**: no gore, no bites shown, nobody killed on screen (a zombie lunges → cut away); death
    by absence; no children in danger. "Goes down under her" = the nurse is knocked out of frame, cut.
-6. **Text on screen** only via `label` / `word` / `phone_ui`, English, short. Never the episode code.
+6. **Text on screen** only via `label` / `word` / `writing` / `sign` / `phone_ui`, English, short. Never the episode code.
 7. **Sound**: list SFX the action makes on the shot (`sfx`), e.g. a slam on `doors` closing, `glass-break` on
    `crack`. Ambience per scene (`scenes[n].ambience`). Music only on a few `music_cues`.
 8. Calm camera, accents only on the hits (SHOT_GUIDE §4). Never two accents in a row.
