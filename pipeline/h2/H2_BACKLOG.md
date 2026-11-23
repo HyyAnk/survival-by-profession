@@ -31,7 +31,6 @@ Collected 2026-11-23 from the dated sections below. The source episode / shot is
 - action-detail SAMEDEATH counts every sink kill as "back" although motion 18 B draws clawing / falling-back variants [E038 sh_s8_028].
 - action-detail IDLE flags the kneeling legs of a waist-cut robot as an idle robot [SP01 sh_s6_067].
 - plate-extend / h2-merge should verify `plates_meta.ext` against the real `__ext.jpg` margins (a reused scalar stretched plates) [E018 v05].
-- regress `m34_check` (5 frames) differs since the motion-31 atmos-by-depth fix (2026-11-23): its baseline predates it — rebase after a look.
 
 **Engine hygiene** (2026-11-23 debt pass — done: LF bundle, module split, `EP_SINCE` table, motion-33 `aimAt` shared with 99i)
 - `actorAt` exists twice and differs: `50c_e024_hunter_archery.js` scales by `sNow`, `70a_e032_robots.js` by `rideS || sNow` — an arrow
@@ -234,6 +233,10 @@ box doors until rebuilt.
   (`span { by: "hand" }`); the bow from behind / in front has tapered limbs that bend with the draw.
 
 ## Animals pass 1 (2026-11-23)
+- DONE 2026-11-23 (regress review) — the animals pass's `Object.assign(POSE, …)` overwrote the old piggyback rider pose `ride_back` (H2-E030 Hazel,
+  H2-E018 reedbed: the child on the back drawn as a horse rider from behind; regress e033b_F + labpoint_e018all). The horse views are now
+  `ride_horse_front` / `ride_horse_back`, and a taken pose name throws. `m34_check` rebased (the only diff: one far figure's atmos level, the
+  motion-31 atmos-by-depth fix). `regress.mjs compare --dump <dir>` writes old / new SVG of each changed shot for a look.
 - DONE — the horse + riding (mount / dismount, gallop seat, aim from the saddle), dogs that bite / hold / topple / bark / get knocked, animal
   foley, fight-gen dog beats, `who: "animal:<species>"` (guide/animals-farm-site.md "Animals pass 1").
 - DONE 2026-11-23 (weak-spot pass) — animals in front / back views (motion 39 auto along the depth), riders head-on / from behind, lying on the side alive (`lie_side`), the rider's far leg hidden, `knocked { by }`, small dogs hanging off an arm.

@@ -4,7 +4,7 @@
 // shots, serialises the whole shot DOM (svg + camera / tint / flash styles) per frame and stores a hash per (shot, frame).
 //
 //   node pipeline/h2/regress.mjs baseline [--set <name>] [--eps H2-E021,H2-E023,H2-E026,H2-E027,H2-E028] [--per 40] [--frames 7] [--no-demos] [--demo a.json,b.json] [--shots id,id]
-//   node pipeline/h2/regress.mjs compare  [--set <name>] [--verbose] [--max 40]
+//   node pipeline/h2/regress.mjs compare  [--set <name>] [--verbose] [--max 40] [--dump <dir>]  (--dump: old + new SVG of each shot's first changed frame)
 //   node pipeline/h2/regress.mjs rebase   --set <name> [--src A,B]  (accept the current engine for that set / those sources, from its stored inputs)
 //   node pipeline/h2/regress.mjs list                        (the stored sets)
 //   --engine <dir> (baseline / compare): use the rig.js + stage.js in <dir> (a backup copy) instead of channel/h2
@@ -209,6 +209,8 @@ if (cmd === "compare") {
     console.log(`- ${c.it.src} ${c.it.file === "shots.json" ? "" : c.it.file + " "}${c.it.id} frames ${c.bad.map((j) => `${j}@${c.it.times[j]}s`).join(",")}`);
     console.log(`    old @${i}: ${show(a)}`);
     console.log(`    new @${i}: ${show(b)}`);
+    // --dump <dir> (2026-11-23): the first changed frame of each shot, old + new, for a full look (tag diff / a browser)
+    if (args.dump) { const d = path.resolve(String(args.dump)), nm = `${c.it.src.replace(/[\/]/g, "_")}_${c.it.id}_f${k}`; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, nm + ".old.svg"), a); fs.writeFileSync(path.join(d, nm + ".new.svg"), b); }
   }
   if (changed.length > MAX) console.log(`… ${changed.length - MAX} more shots (--verbose lists all)`);
   process.exit(nframes ? 1 : 0);

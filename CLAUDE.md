@@ -297,7 +297,7 @@ landing / crank / pull; fight-tempo / fight-level / director-check read shoot + 
 **Animals pass 1** (owner 2026-11-23 "làm gói 1 trước", no motion level): species `horse` (tack, mane, rear / buck / spook) + riding (`ride: "<horse>"`,
 steps `mount` / `dismount`, the rider on the saddle every frame, aim poses from the saddle); dogs fight (`bite` lunge + hold + `topple`, never a kill;
 `bark_at`, `knocked`); `who: "animal:<species>"` for an animal with no cast entry; auto foley for hooves / whinny / bark / growl / yelp; fight-gen
-beats `dog_bite` / `dog_bark`; weak-spot pass: front / back views for every four-legged animal (actor `view`, automatic along the depth at **motion 39**; h2-init writes 40 since the riot pass) with riders `ride_front` / `ride_back`, `knocked { by }`, a small dog hanging off an arm (`bite_hang`), `lie_side` — `guide/animals-farm-site.md` "Animals pass 1", regress `m39_check`.
+beats `dog_bite` / `dog_bark`; weak-spot pass: front / back views for every four-legged animal (actor `view`, automatic along the depth at **motion 39**; h2-init writes 40 since the riot pass) with riders `ride_horse_front` / `ride_horse_back`, `knocked { by }`, a small dog hanging off an arm (`bite_hang`), `lie_side` — `guide/animals-farm-site.md` "Animals pass 1", regress `m39_check`.
 **40 = riot kit + splitting axe** (owner 2026-11-23 "Bổ sung engine dùi cui, khiên chống bạo động và rìu bổ củi", h2-init writes 40; first user H2-E039):
 props `riot_baton` (bar 24), `riot_shield { rim }` (clear, black edge band) / `lying`, `splitting_axe` (sledge 44: two-hand heavy blows, never a thrust);
 at motion 40 the shield in hand 0 stays UP through every blow / walk (guard), a written shove = `shield_bash` reaching to the shield face, auto kills

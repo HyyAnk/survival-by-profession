@@ -52,15 +52,17 @@
     // a dog holding its ground after a bite / at a dead one: head pumping forward, jaws snapping, a half step in and back
     ANIMAL_CYCLE.snarl = (ph) => { const th = ph * 2 * Math.PI, p = APOSE.snarl(), u = Math.max(0, Math.sin(th)); p.neck = 6 + 12 * u; p.mouth = 0.2 + 0.6 * u; p.tilt = 6 - 5 * u; p.legs = p.legs.map((L, i) => ({ a: L.a + (i < 2 ? 10 : -6) * u, k: L.k })); return p; };
     // ---- the rider (people). Root = the HIP on the saddle (bob 46: the hip at the actor's y), legs down the flank, hands at the reins.
-    Object.assign(POSE, {
+    // (2026-11-23 regress review: Object.assign overwrote the old piggyback `ride_back` — the horse views are ride_horse_front / _back, and a
+    // name already taken now throws like every other pass)
+    for (const [k, f] of Object.entries({
       // both legs on one line: the far leg hangs on the far side of the horse, hidden behind it (weak-spot pass 2026-11-23)
       ride_horse: () => ({ bob: 46, lean: 4, ht: 2, air: true, legs: [{ a: 32, k: 64 }, { a: 32, k: 64 }], arms: [{ ik: [15, -15], elbow: "down" }, { ik: [17, -13], elbow: "down" }] }),
       ride_gallop: () => ({ bob: 40, lean: 26, ht: 10, air: true, legs: [{ a: 44, k: 90 }, { a: 44, k: 90 }], arms: [{ ik: [22, -16], elbow: "down" }, { ik: [24, -14], elbow: "down" }] }),
       // seen from the front / from behind: astride, a leg down each side of the barrel
-      ride_front: () => ({ view: "front", bob: 46, ht: 2, air: true, legs: [{ ik: [-14, 34] }, { ik: [14, 34] }], arms: [{ ik: [-4, -12] }, { ik: [4, -12] }] }),
-      ride_back: () => ({ view: "back", bob: 46, ht: 2, air: true, legs: [{ ik: [-14, 34] }, { ik: [14, 34] }], arms: [{ ik: [-4, -12] }, { ik: [4, -12] }] }),
+      ride_horse_front: () => ({ view: "front", bob: 46, ht: 2, air: true, legs: [{ ik: [-14, 34] }, { ik: [14, 34] }], arms: [{ ik: [-4, -12] }, { ik: [4, -12] }] }),
+      ride_horse_back: () => ({ view: "back", bob: 46, ht: 2, air: true, legs: [{ ik: [-14, 34] }, { ik: [14, 34] }], arms: [{ ik: [-4, -12] }, { ik: [4, -12] }] }),
       horse_mount: () => ({ bob: 30, lean: 18, ht: 4, air: true, legs: [{ a: -70, k: 20 }, { a: 10, k: 50 }], arms: [{ ik: [16, -30], elbow: "down" }, { ik: [10, -34], elbow: "down" }] }),
-    });
+       })) { if (POSE[k]) throw new Error("H2 rig: animals pose name taken: " + k); POSE[k] = f; }
     // ---- FRONT / BACK VIEWS (weak-spot pass 2026-11-23): any four-legged animal seen head-on (coming at the camera) or from behind
     // (going away). drawAnimal hands over when st.view is "front" / "back" (the stage sets it: an animal's `view` / steps / motion 39 auto
     // on a walk along the depth). Same units / root as the side view (the root = the ground under the middle); the gait cycles drive the legs

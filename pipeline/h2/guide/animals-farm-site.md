@@ -293,7 +293,7 @@ horse-trot-dirt, horse-gallop-dirt, horse-whinny, horse-snort, dog-growl, dog-ye
   `{ t, view }`; at **motion 39** (h2-init writes it) or `view: "auto"` an animal walking / running mostly along the depth turns head-on when it
   comes down the screen and shows its rump when it goes up it. Front = chest, forelegs in front, the face (eyes, muzzle, ears, blaze, bridle);
   back = haunches, hind legs, the tail (a horse's long tail, a dog's wagging, a cow's switch), the back of the head. The gait cycles still move
-  the legs (a lifted foot = shorter leg). A rider follows: `ride_front` / `ride_back` (astride, a leg down each side), behind the horse's head
+  the legs (a lifted foot = shorter leg). A rider follows: `ride_horse_front` / `ride_horse_back` (astride, a leg down each side), behind the horse's head
   head-on. Pose `lie_side` = alive on its side (eyes open; `lie_dead` closes them).
 - **The rider's far leg** is hidden behind the horse (both legs on one line in `ride_horse` / `ride_gallop`).
 - **`knocked: { by: "<key>" }`** — knocked BY that figure: the dog springs into its reach first (when it is not), that figure swats / kicks

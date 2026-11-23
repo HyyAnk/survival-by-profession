@@ -44293,7 +44293,7 @@
       const hv = viewAt(S, H, hc, t), ap = animalPoseAt(H, hc, t, sH), pts = window.H2.animalPts(H.spec, ap, hv);
       let x = hc.x + (hv ? 0 : f * pts.saddle[0] * hsH), y = hc.y + pts.saddle[1] * hsH;
       const gal = !!(hc.moving && /run|sprint/.test(hc.moving.gait || ""));
-      let base = hv === "front" ? "ride_front" : hv === "back" ? "ride_back" : gal ? "ride_gallop" : "ride_horse", tween = false;
+      let base = hv === "front" ? "ride_horse_front" : hv === "back" ? "ride_horse_back" : gal ? "ride_gallop" : "ride_horse", tween = false;
       for (const u of M.up) if (t >= u.t && t < u.t + u.dur) { const k = smooth((t - u.t) / u.dur); x = cur.x + (x - cur.x) * k; y = cur.y + (y - cur.y) * k - Math.sin(k * Math.PI) * 10 * hsH; base = k < 0.75 ? "horse_mount" : base; tween = true; }
       for (const d of M.down) if (t >= d.t && t < d.t + d.dur) { const k = smooth((t - d.t) / d.dur); x = x + (d.land[0] - x) * k; y = y + (d.land[1] - y) * k - Math.sin(k * Math.PI) * 8 * hsH; base = k < 0.7 ? "horse_mount" : "stand"; tween = true; }
       cur.x = x; cur.y = y; cur.face = f * (A.rideFace || 1); cur.rideS = sH; cur.z = hc.y + (hv === "front" ? -1 : 1); cur.moving = null; cur.cyc = null; // head-on: the rider sits behind the horse's head and neck
