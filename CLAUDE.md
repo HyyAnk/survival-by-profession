@@ -321,6 +321,14 @@ props `riot_baton` (bar 24), `riot_shield { rim }` (clear, black edge band) / `l
 at motion 40 the shield in hand 0 stays UP through every blow / walk (guard), a written shove = `shield_bash` reaching to the shield face, auto kills
 alternate `shield_rim` (over the top edge); steps `shield_take` / `shield_pin` / `split_wood`, objects `chop_block` / `woodpile`, poses `baton_2h`
 ("two hands, the head") / `baton_poke` (through bars) at any level — `guide/riot-axe.md`, regress `m40_check`, fight-matrix rows riot_baton / riot_shield / split_axe.
+**43 = water pass** (owner 2026-11-23 approved, h2-init writes 43): one water model shared by the old per-episode water items (wade / floodwater /
+float_debris / plunge / boats / precip — extended, never copied). At any level: surface swimmers `swim` (crawl) / `swim_breast` / `tow` / `towed` /
+`float_face` / `float_back` / `z_float` (the actor's y = the water line, cut there by itself + foam / strokes / wake), steps `climb_out` (onto a dock /
+deck / boat side / ladder), `tow` (rescue), `surface` (the dead rising out of the water), ONE level over time `stage.water { level | depth, area, ramp }`
+(+ per-object `level` / `depth` / `link`) read by wade / floodwater / float_debris, OBJ `puddle`, `stage.wet`, actor `dry` / `stage.dry`. At motion 43:
+wading arms over the water, splash crowns at footfalls + drips in the rain / on a wet plate, the hose mist in its core colour, water foley (wade steps,
+strokes, plunges, rising / climbing out, boats lapping; FOLEY_V 9) — `pipeline/h2/guide/water.md`, regress `m43_check`, fight-matrix rows `wade` /
+`water_waist` / `water_chest`.
 **Scenes inside a car** (owner 2026-11-23, no motion level): `car_cabin` (view `side` = the car cut away on a tracking shot, `front` =
 through the windscreen, `rear` = from the back seat; the PLATE is the outside with no car in it), seats `driver` / `passenger` / `back` / `back2` /
 `back3` (`ride` + `seat`; a posed rider stays seated), the drive `speed` / `steer` / `brake` / `bumps` / `crash` moves the riders; a car seen from

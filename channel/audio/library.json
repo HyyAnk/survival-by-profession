@@ -87148,6 +87148,370 @@
       "foley": "dog-bark-small",
       "source": "sliced from terrier-bark-once (pipeline/foley-kit.mjs)",
       "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wade-walk-1",
+      "type": "sfx",
+      "file": "sfx/foley/wade-walk_1.mp3",
+      "tags": [
+        "foley",
+        "wade-walk"
+      ],
+      "duration": 0.55,
+      "mix": "soft",
+      "foley": "wade-walk",
+      "source": "sliced from wade-knee-tunnel (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wade-walk-2",
+      "type": "sfx",
+      "file": "sfx/foley/wade-walk_2.mp3",
+      "tags": [
+        "foley",
+        "wade-walk"
+      ],
+      "duration": 0.55,
+      "mix": "soft",
+      "foley": "wade-walk",
+      "source": "sliced from wade-knee-tunnel (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wade-walk-3",
+      "type": "sfx",
+      "file": "sfx/foley/wade-walk_3.mp3",
+      "tags": [
+        "foley",
+        "wade-walk"
+      ],
+      "duration": 0.508,
+      "mix": "soft",
+      "foley": "wade-walk",
+      "source": "sliced from wade-knee-tunnel (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wade-walk-4",
+      "type": "sfx",
+      "file": "sfx/foley/wade-walk_4.mp3",
+      "tags": [
+        "foley",
+        "wade-walk"
+      ],
+      "duration": 0.55,
+      "mix": "soft",
+      "foley": "wade-walk",
+      "source": "sliced from ford-wade-pair (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wade-walk-5",
+      "type": "sfx",
+      "file": "sfx/foley/wade-walk_5.mp3",
+      "tags": [
+        "foley",
+        "wade-walk"
+      ],
+      "duration": 0.388,
+      "mix": "soft",
+      "foley": "wade-walk",
+      "source": "sliced from ford-wade-pair (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wade-walk-6",
+      "type": "sfx",
+      "file": "sfx/foley/wade-walk_6.mp3",
+      "tags": [
+        "foley",
+        "wade-walk"
+      ],
+      "duration": 0.488,
+      "mix": "soft",
+      "foley": "wade-walk",
+      "source": "sliced from ford-wade-pair (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wade-run-1",
+      "type": "sfx",
+      "file": "sfx/foley/wade-run_1.mp3",
+      "tags": [
+        "foley",
+        "wade-run"
+      ],
+      "duration": 0.408,
+      "mix": "soft",
+      "foley": "wade-run",
+      "source": "sliced from water-splash-wade (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wade-run-2",
+      "type": "sfx",
+      "file": "sfx/foley/wade-run_2.mp3",
+      "tags": [
+        "foley",
+        "wade-run"
+      ],
+      "duration": 0.45,
+      "mix": "soft",
+      "foley": "wade-run",
+      "source": "sliced from water-splash-wade (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-swim-stroke-1",
+      "type": "sfx",
+      "file": "sfx/foley/swim-stroke_1.mp3",
+      "tags": [
+        "foley",
+        "swim-stroke"
+      ],
+      "duration": 0.473,
+      "mix": "soft",
+      "foley": "swim-stroke",
+      "source": "sliced from swim-strokes-night (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-swim-stroke-2",
+      "type": "sfx",
+      "file": "sfx/foley/swim-stroke_2.mp3",
+      "tags": [
+        "foley",
+        "swim-stroke"
+      ],
+      "duration": 0.468,
+      "mix": "soft",
+      "foley": "swim-stroke",
+      "source": "sliced from swim-strokes-night (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-swim-stroke-3",
+      "type": "sfx",
+      "file": "sfx/foley/swim-stroke_3.mp3",
+      "tags": [
+        "foley",
+        "swim-stroke"
+      ],
+      "duration": 0.503,
+      "mix": "soft",
+      "foley": "swim-stroke",
+      "source": "sliced from swim-strokes-far (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-swim-stroke-4",
+      "type": "sfx",
+      "file": "sfx/foley/swim-stroke_4.mp3",
+      "tags": [
+        "foley",
+        "swim-stroke"
+      ],
+      "duration": 0.453,
+      "mix": "soft",
+      "foley": "swim-stroke",
+      "source": "sliced from swim-strokes-far (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-swim-stroke-5",
+      "type": "sfx",
+      "file": "sfx/foley/swim-stroke_5.mp3",
+      "tags": [
+        "foley",
+        "swim-stroke"
+      ],
+      "duration": 0.513,
+      "mix": "soft",
+      "foley": "swim-stroke",
+      "source": "sliced from swim-strokes-far (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-swim-stroke-6",
+      "type": "sfx",
+      "file": "sfx/foley/swim-stroke_6.mp3",
+      "tags": [
+        "foley",
+        "swim-stroke"
+      ],
+      "duration": 0.393,
+      "mix": "soft",
+      "foley": "swim-stroke",
+      "source": "sliced from swim-strokes-flood (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-swim-stroke-7",
+      "type": "sfx",
+      "file": "sfx/foley/swim-stroke_7.mp3",
+      "tags": [
+        "foley",
+        "swim-stroke"
+      ],
+      "duration": 0.598,
+      "mix": "soft",
+      "foley": "swim-stroke",
+      "source": "sliced from swim-strokes-flood (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-swim-stroke-8",
+      "type": "sfx",
+      "file": "sfx/foley/swim-stroke_8.mp3",
+      "tags": [
+        "foley",
+        "swim-stroke"
+      ],
+      "duration": 0.6,
+      "mix": "soft",
+      "foley": "swim-stroke",
+      "source": "sliced from swim-strokes-flood (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-swim-stroke-9",
+      "type": "sfx",
+      "file": "sfx/foley/swim-stroke_9.mp3",
+      "tags": [
+        "foley",
+        "swim-stroke"
+      ],
+      "duration": 0.6,
+      "mix": "soft",
+      "foley": "swim-stroke",
+      "source": "sliced from swim-strokes-flood (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-splash-body-1",
+      "type": "sfx",
+      "file": "sfx/foley/splash-body_1.mp3",
+      "tags": [
+        "foley",
+        "splash-body"
+      ],
+      "duration": 1.5,
+      "mix": "normal",
+      "foley": "splash-body",
+      "source": "sliced from body-splash-lock (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-splash-body-2",
+      "type": "sfx",
+      "file": "sfx/foley/splash-body_2.mp3",
+      "tags": [
+        "foley",
+        "splash-body"
+      ],
+      "duration": 1.5,
+      "mix": "normal",
+      "foley": "splash-body",
+      "source": "sliced from body-fall-splash-river (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-splash-small-1",
+      "type": "sfx",
+      "file": "sfx/foley/splash-small_1.mp3",
+      "tags": [
+        "foley",
+        "splash-small"
+      ],
+      "duration": 0.9,
+      "mix": "soft",
+      "foley": "splash-small",
+      "source": "sliced from water-arm-sweep (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-splash-small-2",
+      "type": "sfx",
+      "file": "sfx/foley/splash-small_2.mp3",
+      "tags": [
+        "foley",
+        "splash-small"
+      ],
+      "duration": 0.9,
+      "mix": "soft",
+      "foley": "splash-small",
+      "source": "sliced from cup-splash-sea (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-water-climb-1",
+      "type": "sfx",
+      "file": "sfx/foley/water-climb_1.mp3",
+      "tags": [
+        "foley",
+        "water-climb"
+      ],
+      "duration": 1.4,
+      "mix": "soft",
+      "foley": "water-climb",
+      "source": "sliced from water-arm-sweep (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-water-climb-2",
+      "type": "sfx",
+      "file": "sfx/foley/water-climb_2.mp3",
+      "tags": [
+        "foley",
+        "water-climb"
+      ],
+      "duration": 1.4,
+      "mix": "soft",
+      "foley": "water-climb",
+      "source": "sliced from fleece-wring-drip (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-water-lap-1",
+      "type": "sfx",
+      "file": "sfx/foley/water-lap_1.mp3",
+      "tags": [
+        "foley",
+        "water-lap"
+      ],
+      "duration": 0.693,
+      "mix": "soft",
+      "foley": "water-lap",
+      "source": "sliced from water-lap-posts (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-water-lap-2",
+      "type": "sfx",
+      "file": "sfx/foley/water-lap_2.mp3",
+      "tags": [
+        "foley",
+        "water-lap"
+      ],
+      "duration": 1.643,
+      "mix": "soft",
+      "foley": "water-lap",
+      "source": "sliced from water-lap (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-water-lap-3",
+      "type": "sfx",
+      "file": "sfx/foley/water-lap_3.mp3",
+      "tags": [
+        "foley",
+        "water-lap"
+      ],
+      "duration": 1.313,
+      "mix": "soft",
+      "foley": "water-lap",
+      "source": "sliced from water-lap-night (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
     }
   ]
 }

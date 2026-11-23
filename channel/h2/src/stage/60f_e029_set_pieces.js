@@ -315,6 +315,7 @@
           if (!on || hidden) { R.g.setAttribute("opacity", 0); return; }
           const x = +m[1], y = +m[2], s = Math.abs(+m[4]), f = Math.sign(+m[3]) || 1, h = F.spec.height || 1;
           let wy;
+          if (it.wlFn) it.wl = it.wlFn(x, y, s, h, t); // water pass (motion 43 module 99n): a level over time / a depth over the floor / a swimmer cut at its own y
           if (it.wl != null) { // the shared water line: cut the body exactly there
             const dep = (y - it.wl) / (100 * h * s);
             applySink(F, dep > 0 ? { depth: Math.min(dep, 1.05), edge: "water" } : null, t, S.sinkDefs, it.A ? `${sid}a${it.A.key}`.replace(/[^a-zA-Z0-9_-]/g, "") : `${sid}c${it.ci}m${it.mi}`);

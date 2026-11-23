@@ -5,7 +5,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { CHANNEL_DIR, readJson } from "../lib/common.mjs";
 
-export const FOLEY_V = 8; // v8: animals (hooves by gait, horse whinny / snort, dog bark / growl / yelp) — v7: archery (bow / crossbow release, arrow flight + landing, crank, pull / quiver) — v6: natural step cadence, root-speed gating (> 28 u/s), zombie/metal attenuation, max 2 steps/s (v5: motion 32 ext; v4: spatial)
+export const FOLEY_V = 9; // v9: water (motion 43: wade steps, swim strokes, plunges, rising / climbing out, boats lapping, wet steps in the rain) — v8: animals (hooves by gait, horse whinny / snort, dog bark / growl / yelp) — v7: archery (bow / crossbow release, arrow flight + landing, crank, pull / quiver) — v6: natural step cadence, root-speed gating (> 28 u/s), zombie/metal attenuation, max 2 steps/s (v5: motion 32 ext; v4: spatial)
 
 /** FFmpeg acoustic filter chain for spatial audio: distance low-pass + subtle indoor early reflections + constant-power stereo pan. */
 export function spatialFilter({ pan = 0, dist = 0, room = false } = {}) {
@@ -112,6 +112,10 @@ const PLAN_CLASS = [
   // other things); a whoosh / swish of a missed blow is the swing cue
   ["hit", /^head-slam/, /(?!)/],
   ["hoof", /^horse-(hooves|trot|gallop)|^hoof|cattle-gallop/, /(?!)/], // animals (2026-11-23)
+  ["wade", /wade|wading|^water-splash-wade/, /(?!)/], // water (motion 43, 2026-11-23): before "step" (a wade is not a dry footstep)
+  ["swim", /^swim-strokes?/, /(?!)/],
+  ["splash", /body-(fall-)?splash|splash-into|plunge|^water-arm-sweep|^water-climb|fold-into-water/, /bullet|cup|footsteps|tiles/],
+  ["lap", /^water-lap/, /(?!)/],
   ["animal", /^horse-(whinny|neigh|snort)|^dog-(bark|growl|yelp|whine)|terrier-bark/, /(?!)/],
   // archery (2026-11-23): an arrow / bolt landing is the hit; the release, the crank, an arrow pulled / drawn have their own classes
   ["hit", /^arrow-(hit|wood|grass)|^shuriken-thunk/, /(?!)/],
@@ -129,7 +133,7 @@ const PLAN_CLASS = [
   ["door", /(^|-)door(-|$)|shutter|hatch|latch|gate-(slam|creak|clang|shut|open)/, /pounding|fists|hammer|knock|rattle|strain|hands|bang-far|far/],
 ];
 export function planClass(name) { for (const [k, re, no] of PLAN_CLASS) if (re.test(name) && !no.test(name)) return k; return null; }
-const WIN = { swish: [-0.2, 0.15], step: [-0.05, 2.6], gun: [-0.25, 0.9], hit: [-0.2, 0.2], fall: [-0.3, 0.35], door: [-0.5, 0.6], spray: [-0.4, 1.0], pin: [-0.4, 0.4], bow: [-0.25, 0.3], whoosh: [-0.2, 0.3], crank: [-0.6, 1.4], apull: [-0.4, 0.5], hoof: [-0.1, 2.5], animal: [-0.4, 0.6] };
+const WIN = { swish: [-0.2, 0.15], step: [-0.05, 2.6], gun: [-0.25, 0.9], hit: [-0.2, 0.2], fall: [-0.3, 0.35], door: [-0.5, 0.6], spray: [-0.4, 1.0], pin: [-0.4, 0.4], bow: [-0.25, 0.3], whoosh: [-0.2, 0.3], crank: [-0.6, 1.4], apull: [-0.4, 0.5], hoof: [-0.1, 2.5], animal: [-0.4, 0.6], wade: [-0.05, 2.6], swim: [-0.05, 2.6], splash: [-0.3, 0.5], lap: [-0.2, 3.2] };
 /** the foley cues of one shot that a planned SFX does not already cover; `sfx` = the shot's planned cues (shot clock) */
 export function foleyFor(cues, sfx = [], shotDur = Infinity) {
   const planned = (sfx || []).map((c) => (typeof c === "string" ? { name: c, at: 0 } : c)).filter((c) => !c._m28 && !c._m29)

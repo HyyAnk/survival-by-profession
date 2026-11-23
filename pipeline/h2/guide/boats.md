@@ -133,6 +133,10 @@ Code: `channel/h2/stage.js` block `// ---- H2-E033 engine pass O (island items, 
   in = `go … gait "jump"` + `plunge`; under the surface = `underwater` (set-pieces.md). Give swimmers a bigger fixed `s` in a close (the
   channel is far on sluice_day). Weak: the grab reads mostly by the heads touching (the arms are under the line).
 
+**Water pass (motion 43, 2026-11-23):** swimmers AT the surface (`swim` / `swim_breast` cut at their own y — no sink), climbing out onto a
+dock / boat side (`climb_out`), towing (`tow`), floating bodies (`float_face` / `z_float`), the dead rising (`surface`), a rising flood level and
+water foley (boats lapping): `guide/water.md`.
+
 ## Hands above the water / in a grab — actor `keepHands` (H2-E033 engine pass 2C, 2026-11-11)
 
 Without it a raised `hands` target is lost while an actor sinks or is held: a vertical `go` (the sink move) becomes a depth walk whose

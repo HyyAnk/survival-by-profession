@@ -396,6 +396,7 @@ Demos (part B): `episodes/H2-E029_assassin_zombie/h2/_demo/sp_*.json` on the dem
   world event), `fx.flash`, sfx `city-boom-roll` + a new `glass-shards-rain` (h2-merge generates it), `rope-creak` for the rope.
 
 ### B2 — water (Day 45 lower town + the bus roof, Day 49 the underpass)
+(Water pass, motion 43: one level over time for `wade` / `floodwater` / `float_debris` — `stage.water`, surface swimmers, `climb_out`, `tow`, `surface`, rain on figures — `guide/water.md`.)
 - **The water line — two ways, both with `wade`**: (a) people WADING at different distances = each its own `sink: { depth, edge:
   "water" }` (chest 0.55, waist 0.45, knees 0.22) + `wade {}` → a foam ring where each body meets the water, two slow rings and a V
   wake when it moves (each ring sorts just in front of its own body); (b) one SURFACE LINE against a wall / a bus / a ladder = `wade {

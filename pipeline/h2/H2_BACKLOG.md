@@ -83,6 +83,7 @@ so nothing is blocking — they are the agenda for optimising H2.
 - Animals: climb / carried state (a dog pushed up a ladder, lowered on a strap), lying on the side, front/back views.
 - Animal crowds depth-sort with actors only when the plate has occluders (planners add a dummy `fg`): always sort crowds.
 - `water` ignores `color` (grain / diesel pours); no hose object; no kick pose; no hay-bale prop / carry pose.
+  - CHECKED 2026-11-23 (water pass): `water` reads `color` / `core` since engine pass 3 (grain / diesel pours, the hose jet); only the hose `spray` mist stayed white — motion 43 draws it in `core` (guide/water.md).
 - Movable vehicle bodies (recovery truck reversing, lorry ramp swinging up), opening gates (mart gates painted shut).
 - `phone_ui`: signal bars / "no service" state.
 - A shot carries one plate: no quick multi-plate memory flashes inside one narration line (split the cut instead).

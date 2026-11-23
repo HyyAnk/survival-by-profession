@@ -9,6 +9,9 @@
 //   door  — `hinge` / `rolldoor` opening (creak / rattle), closing (latch) and slamming (a fast shut)
 //   animal — (2026-11-23) hooves while a horse moves (walk / trot / gallop by its speed, about one cue a second), the horse's whinny on
 //           `rear` / `spook`, a snort on `buck`; a dog's barks through a bark / woof cycle, a growl on a bite, a yelp when knocked
+//   water — (motion 43, 2026-11-23) a step in water from the ankles up is a wade (walk / run), a surface swimmer's strokes (crawl: each
+//           arm, breaststroke / tow: each kick), a body dropping in (`plunge`), the dead / a body breaking the surface (step surface), climbing
+//           out (climb_out), boats on screen lapping (every ≈ 3.2 s); in the rain (or on a wet plate) steps take the wet set
 //   bow   — archery (2026-11-23): every arrow / bolt released (bow / crossbow), its flight (a whoosh when it flies > 0.22 s), where it lands
 //           (body / wood / ground: k "hit"), the crossbow crank (step span), an arrow pulled out / picked up, drawn from the quiver
 // Volume follows the size on screen (a figure of ≈ 35 % of the frame = 1), nothing off-frame is heard except rounds.
@@ -122,6 +125,9 @@ function runShot(s) {
   const cams = [];
   const frames = Math.ceil(dur * FPS);
   const t0 = Date.now();
+  const W43 = S.m43 && H2Stage.W43 ? H2Stage.W43 : null; // motion 43: the water pass (wade steps, strokes, splashes, laps)
+  const strokeTr = new Map(), wadeNow = new Map();
+  const climb43 = W43 ? W43.climbs(S) : [], inClimb = (key, t) => climb43.some((G) => G.key === key && t >= G.T && t < G.T + G.dur);
   const hoofTr = new Map(); // animals pass 1 (2026-11-23): a hoofed animal's track → hoof cues while it moves
   for (let k = 0; k <= frames; k++) {
     const t = Math.min(dur - 1e-3, k * DT);
@@ -137,6 +143,19 @@ function runShot(s) {
       const at = toShot(t); if (!Number.isFinite(at)) continue;
       const C = camRect(S), vis = A.headPx ? onFrame(A.headPx, C.r, 80) : true; if (!vis) continue;
       tr.last = t; add("hoof", g, at, 0.7 * clamp(sizeK(hs, C.z), 0.5, 1.1), `${A.key} ${g.slice(5)}`, A.key + Math.round(t * 10), { pan: panOf(A.cur.x, C), dist: distOf(hs, C.z) });
+    }
+    if (W43) for (const A of S.list) { // motion 43: how deep each actor stands now; a swimmer's strokes
+      if (!A.cur || A.cur.hidden || !A.spec || A.spec.kind === "animal") continue;
+      let dep = 0; try { dep = W43.surfNow(A) ? 1 : W43.wadeDepth(S, A, t); } catch (e) { dep = 0; }
+      wadeNow.set(A, dep);
+      const sk = W43.strokeNow(A, t); if (!sk) { strokeTr.delete(A); continue; }
+      const per = sk.kind === "crawl" ? 2 : 1, n = Math.floor(sk.ph * per + (sk.kind === "breast" ? 0.38 : 0)), tr = strokeTr.get(A);
+      strokeTr.set(A, n);
+      if (tr == null || n <= tr) continue;
+      const at = toShot(t); if (!Number.isFinite(at)) continue;
+      const C = camRect(S), hs = (A.cur.sNow || 1) * (A.spec.height || 1);
+      if (A.headPx && !onFrame(A.headPx, C.r, 80)) continue;
+      add("swim", "swim-stroke", at, (sk.kind === "tow" ? 0.55 : 0.72) * clamp(sizeK(hs, C.z), 0.5, 1.1), `${A.key} ${sk.kind} stroke`, A.key + n, { pan: panOf(A.cur.x, C), dist: distOf(hs, C.z) });
     }
     if (Date.now() - t0 > 60000) return { err: "over 60 s in the engine — skipped" };
     const C = camRect(S);
@@ -169,7 +188,9 @@ function runShot(s) {
                   const surfK = surface === "metal" ? 0.62 : 1;
                   const whoK = d.z ? 0.42 : w.key === "you" ? 1 : 0.72;
                   const vol = (run ? 0.85 : 0.68 * clamp(tr.peak[i] / 240, 0.55, 1)) * sizeK(d.s, C.z) * surfK * whoK;
-                  add("step", stepGroup(surface, run), t - DT * 0.5, vol, `${w.key} ${run ? "run" : "walk"} ${surface}`, `${w.key}${i}`, { pan: panOf(d.ft[i][0], C), dist: distOf(d.s, C.z), room: indoor });
+                  const wd = W43 && w.A ? wadeNow.get(w.A) || 0 : 0; if (wd >= 0.6 || (W43 && inClimb(w.key, t))) { tr.lastStep[i] = t; tr.swing[i] = false; tr.peak[i] = 0; continue; } // motion 43: chest-deep — no footfall heard
+                  const sg = wd >= 0.1 ? (run ? "wade-run" : "wade-walk") : W43 && surface !== "wet" && (W43.groundWet(S, t) > 0.3) ? stepGroup("wet", run) : stepGroup(surface, run);
+                  add(wd >= 0.1 ? "wade" : "step", sg, t - DT * 0.5, wd >= 0.1 ? vol * 1.15 : vol, `${w.key} ${run ? "run" : "walk"} ${wd >= 0.1 ? "in water" : surface}`, `${w.key}${i}`, { pan: panOf(d.ft[i][0], C), dist: distOf(d.s, C.z), room: indoor });
                   tr.lastStep[i] = t;
                 }
               }
@@ -181,7 +202,7 @@ function runShot(s) {
       } else { tr.ft = [d.ft[0], d.ft[1]]; tr.swing = [false, false]; tr.peak = [0, 0]; }
       // ---- falls: the head drops fast from standing / kneeling to the floor and stops
       const H = tr.hh, n = H.length;
-      if (n > 3 && t - tr.fell > 0.8) {
+      if (n > 3 && t - tr.fell > 0.8 && !(W43 && w.A && (wadeNow.get(w.A) || 0) >= 0.6)) { // motion 43: a swimmer / floating body lying down in the water is no fall
         const cur = H[n - 1], pv = H[n - 2], rate = (pv.hh - cur.hh) / DT;
         if (rate < 25 && cur.hh < 46) { // settled low: look back ≤ 1 s for a fast drop from high
           let top = null, peak = 0;
@@ -245,6 +266,16 @@ function runShot(s) {
       const sz = sizeOf(A, at); if (!sz.vis) continue;
       add("pin", "pin-ext", Math.max(0, at - 0.05), 0.7 * sz.k, `${A.key} pulls the pin`, A.key, { pan: sz.pan, dist: sz.dist });
     }
+  }
+  // ---- motion 43: water — a body dropping in, breaking the surface, climbing out; boats lapping
+  if (W43) {
+    for (const ob of S.objs || []) {
+      const o = ob.o; if (!o) continue;
+      if (o.type === "plunge") for (const T0 of [].concat(o.at ?? 0)) { const at = toShot(T0); if (!Number.isFinite(at) || at < 0 || at > dur) continue; const C = camAt(at); if (C && Number.isFinite(o.x) && !onFrame([o.x, o.y], C.r, 120)) continue; add("splash", "splash-body", at, 0.95 * clamp(o.size ?? 1, 0.5, 1.2), "a body drops into the water", "pl" + T0, { pan: Number.isFinite(o.x) ? panOf(o.x, C) : 0 }); }
+      if (o.type === "boat" && (o.bob ?? 1) > 0) for (let T0 = 0.4; T0 < dur - 0.6; T0 += 3.2) { const at = toShot(T0); if (!Number.isFinite(at)) continue; const C = camAt(at); if (C && Number.isFinite(o.x) && !onFrame([o.x, o.y], C.r, 200)) continue; add("lap", "water-lap", at, 0.5, `${o.kind || "boat"} lapping`, "lap" + (o.id || "") + T0.toFixed(1), { pan: Number.isFinite(o.x) ? panOf(o.x, C) : 0 }); }
+    }
+    for (const R of W43.rises(S)) { const A = S.actors[R.key], at = toShot(R.T + 0.12 * R.dur); if (!Number.isFinite(at)) continue; const sz = sizeOf(A, at); if (!sz.vis) continue; add("splash", "splash-small", at, 0.8 * sz.k, `${R.key} breaks the surface`, R.key + "rise", { pan: sz.pan, dist: sz.dist }); }
+    for (const G of W43.climbs(S)) { const A = S.actors[G.key], at = toShot(G.T + 0.3 * G.dur); if (!Number.isFinite(at)) continue; const sz = sizeOf(A, at); if (!sz.vis) continue; add("splash", "water-climb", at, 0.75 * sz.k, `${G.key} climbs out of the water`, G.key + "climb", { pan: sz.pan, dist: sz.dist }); }
   }
   // ---- rounds
   for (const ob of S.objs || []) {

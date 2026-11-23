@@ -62,6 +62,9 @@ const SITS = {
   emerge: { pose: "z_stand", emerge: true }, toward: { pose: "z_lie_toward_reach", lying: 1 },
   // H2-E020 v05 (only when named in --situations): a dead one standing ~1 m / ~1.75 m BELOW (a pile under a rail, the foot of a ladder)
   below: { pose: "z_stand", dy: 55, opt: true }, below2: { pose: "z_stand", dy: 100, opt: true },
+  // water pass (motion 43, 2026-11-23; only when named): a dead one IN the water — wading waist-deep on the hero's own floor, then standing in
+  // the water beside a dock / deck / boat the hero stands on (its feet ≈ 0.8 / 1.0 body heights below, cut waist / chest deep: `sink`)
+  wade: { pose: "z_stand", sink: 0.5, opt: true }, water_waist: { pose: "z_stand", dy: 80, sink: 0.5, opt: true }, water_chest: { pose: "z_stand", dy: 100, sink: 0.72, opt: true },
 };
 const wl = String(args.weapons || Object.keys(WEAPONS).filter((w) => !WEAPONS[w].minMotion || (cast.motion || 1) >= WEAPONS[w].minMotion).join(",")).split(",").filter((w) => WEAPONS[w]);
 const sl = String(args.situations || Object.keys(SITS).filter((k) => !SITS[k].opt).join(",")).split(",").filter((s) => SITS[s]);
@@ -72,6 +75,7 @@ for (const w of wl) for (const sit of sl) {
   const hero_ = { who: hero, key: "a", x: ax, y: Y, s: S, face: 1, pose: Wp.pose || "stand", ...(Wp.prop ? { prop: Wp.prop } : {}), ...(Wp.prop2 ? { prop2: Wp.prop2 } : {}), do: [] };
   const z = { who: ZW, key: "z", x: zx, y: Y + Math.round((St.dy || 0) * S), s: S, face: St.face || -1, pose: St.pose, offWalk: true, do: [] };
   if (St.emerge) z.do.push({ t: 0, emerge: { dur: 2.4, hole: true } });
+  if (St.sink) z.sink = { depth: St.sink, edge: "water" }; // water pass: cut at the water line (the body stands on the bed below)
   const stage = { plate, actors: [hero_, z], objects: [] };
   if (Wp.fire) stage.objects.push({ type: "gunfire", actor: "a", shots: [1.0], target: "z", pt: "head", ...(Wp.fire === "turn" ? { turn: false } : {}) });
   else hero_.do.push({ t: 1.0, strike: { target: "z", pose: "auto", weight: "kill", pt: "head", ...(Wp.hand != null ? { hand: Wp.hand } : {}) } });

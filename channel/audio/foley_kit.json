@@ -431,6 +431,46 @@
     ],
     "dog-yelp": [
       "fol-dog-yelp-1"
+    ],
+    "wade-walk": [
+      "fol-wade-walk-1",
+      "fol-wade-walk-2",
+      "fol-wade-walk-3",
+      "fol-wade-walk-4",
+      "fol-wade-walk-5",
+      "fol-wade-walk-6"
+    ],
+    "wade-run": [
+      "fol-wade-run-1",
+      "fol-wade-run-2"
+    ],
+    "swim-stroke": [
+      "fol-swim-stroke-1",
+      "fol-swim-stroke-2",
+      "fol-swim-stroke-3",
+      "fol-swim-stroke-4",
+      "fol-swim-stroke-5",
+      "fol-swim-stroke-6",
+      "fol-swim-stroke-7",
+      "fol-swim-stroke-8",
+      "fol-swim-stroke-9"
+    ],
+    "splash-body": [
+      "fol-splash-body-1",
+      "fol-splash-body-2"
+    ],
+    "splash-small": [
+      "fol-splash-small-1",
+      "fol-splash-small-2"
+    ],
+    "water-climb": [
+      "fol-water-climb-1",
+      "fol-water-climb-2"
+    ],
+    "water-lap": [
+      "fol-water-lap-1",
+      "fol-water-lap-2",
+      "fol-water-lap-3"
     ]
   },
   "updated": "2026-11-23"

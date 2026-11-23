@@ -99,6 +99,15 @@ const R = {
   "dog-bark-small": { mix: "normal", opt: ["--first", "--len", "0.5"], src: ["terrier-bark-once"] },
   "dog-growl": { mix: "normal", opt: ["--first", "--len", "1.6"], src: ["dog-growl"] },
   "dog-yelp": { mix: "normal", opt: ["--first", "--len", "0.8"], src: ["dog-yelp"] },
+  // water (motion 43, 2026-11-23): a step in water, a swimmer's stroke, a body dropping in, a small splash (breaking the surface), climbing out
+  // (water pouring off), water lapping at a hull
+  "wade-walk": { mix: "soft", opt: ["--len", "0.55", "--min-gap", "0.4", "--max", "4"], src: ["wade-knee-tunnel", "ford-wade-pair"] },
+  "wade-run": { mix: "soft", opt: ["--len", "0.45", "--min-gap", "0.3", "--max", "4"], src: ["water-splash-wade"] },
+  "swim-stroke": { mix: "soft", opt: ["--len", "0.6", "--min-gap", "0.4", "--max", "4"], src: ["swim-strokes-night", "swim-strokes-far", "swim-strokes-flood"] },
+  "splash-body": { mix: "normal", opt: ["--first", "--len", "1.5"], src: ["body-splash-lock", "body-fall-splash-river", "body-splash-water"] },
+  "splash-small": { mix: "soft", opt: ["--first", "--len", "0.9"], src: ["water-arm-sweep", "cup-splash-sea"] },
+  "water-climb": { mix: "soft", opt: ["--first", "--len", "1.4"], src: ["water-arm-sweep", "fleece-wring-drip"] },
+  "water-lap": { mix: "soft", opt: ["--first", "--len", "2.2"], src: ["water-lap-posts", "water-lap", "water-lap-night"] },
   // doors
   "door-open": { ...DOOR, src: ["door-creak-open", "door-wood-open", "door-creak-open-soft", "door-creak-push"] },
   "door-open-metal": { ...DOOR, src: ["door-open-metal", "door-creak-metal", "door-creak-steel"] },
