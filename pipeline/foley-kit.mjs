@@ -23,7 +23,7 @@ const DOOR = { mix: "normal", opt: ["--first", "--len", "1.6"] };
 const R = {
   // footsteps: walk / run per surface
   "step-concrete-walk": { ...STEP, src: ["footsteps-walk-concrete", "footsteps-concrete-slow", "footsteps-soft-concrete", "footsteps-out-concrete", "footsteps-concrete-night"] },
-  "step-concrete-run": { ...RUN, src: ["footsteps-running-concrete", "footsteps-run-concrete", "footsteps-concrete-quick"] },
+  "step-concrete-run": { ...RUN, src: ["footsteps-running-concrete", "footsteps-run-concrete"] }, // not footsteps-concrete-quick: a woman's "hah" in it (2026-11-22)
   "step-road-walk": { ...STEP, src: ["footsteps-walk-tarmac", "footsteps-road-slow"] },
   "step-road-run": { ...RUN, src: ["footsteps-running-tarmac", "footsteps-run-concrete"] },
   "step-wood-walk": { ...STEP, src: ["footsteps-planks-slow", "footsteps-wood-slow", "footsteps-wood-floor"] },
@@ -76,6 +76,29 @@ const R = {
   "gun-rifle-in": { ...GUN, src: ["carbine-crack-stair", "rifle-crack-wall", "rifle-shot-tunnel"] },
   "gun-shotgun": { ...GUN, src: ["shotgun-blast", "shotgun-boom-far-marsh"] },
   "gun-shotgun-in": { ...GUN, src: ["shotgun-blast-indoor", "shotgun-boom-hall-echo"] },
+  // archery (2026-11-23): the bow / crossbow release, the arrow in flight and where it lands, the crossbow's crank, an arrow pulled out /
+  // drawn from the quiver
+  "bow-release": { mix: "normal", opt: ["--first", "--len", "0.6"], src: ["bow-release"] },
+  "xbow-shot": { mix: "normal", opt: ["--first", "--len", "0.7"], src: ["crossbow-shot"] },
+  "xbow-span": { mix: "soft", opt: ["--first", "--len", "1.2"], src: ["crossbow-crank-ratchet", "crossbow-crank"] },
+  "xbow-hand": { mix: "soft", opt: ["--first", "--len", "1.0"], src: ["bow-draw", "longbow-creak"] }, // spanned by hand: the string creaking back
+  "xbow-latch": { mix: "soft", opt: ["--first", "--len", "0.4"], src: ["rifle-bolt-click", "rifle-bolt-cock"] },
+  "arrow-flight": { ...SWISH, src: ["arrow-flight", "arrow-hiss-sky"] },
+  "arrow-body": { ...HIT, src: ["arrow-hit"] },
+  "arrow-wood": { ...HIT, src: ["arrow-wood", "shuriken-thunk"] },
+  "arrow-ground": { ...HIT, src: ["arrow-grass"] },
+  "arrow-pull": { mix: "soft", opt: ["--first", "--len", "0.6"], src: ["arrow-pull"] },
+  "quiver-draw": { mix: "soft", opt: ["--first", "--len", "0.6"], src: ["quiver-draw"] },
+  // animals (2026-11-23): hooves by gait, the horse's whinny / snort, the dog's bark / growl / yelp
+  "hoof-walk": { mix: "soft", opt: ["--first", "--len", "1.2"], src: ["horse-hooves-walk"] },
+  "hoof-trot": { mix: "soft", opt: ["--first", "--len", "1.0"], src: ["horse-trot-dirt"] },
+  "hoof-gallop": { mix: "normal", opt: ["--first", "--len", "1.0"], src: ["horse-gallop-dirt", "cattle-gallop-grass"] },
+  "horse-whinny": { mix: "normal", opt: ["--first", "--len", "2.0"], src: ["horse-whinny"] },
+  "horse-snort": { mix: "soft", opt: ["--first", "--len", "1.2"], src: ["horse-snort"] },
+  "dog-bark": { mix: "normal", opt: ["--len", "0.55", "--min-gap", "0.3", "--max", "3"], src: ["dog-bark-frantic", "dog-bark-inside", "dog-bark"] },
+  "dog-bark-small": { mix: "normal", opt: ["--first", "--len", "0.5"], src: ["terrier-bark-once"] },
+  "dog-growl": { mix: "normal", opt: ["--first", "--len", "1.6"], src: ["dog-growl"] },
+  "dog-yelp": { mix: "normal", opt: ["--first", "--len", "0.8"], src: ["dog-yelp"] },
   // doors
   "door-open": { ...DOOR, src: ["door-creak-open", "door-wood-open", "door-creak-open-soft", "door-creak-push"] },
   "door-open-metal": { ...DOOR, src: ["door-open-metal", "door-creak-metal", "door-creak-steel"] },

@@ -7,6 +7,10 @@
 //           whoosh before it; a miss = the whoosh alone. Rounds (kind bullet) are heard as the shot, not as a hit.
 //   gun   — every round of every `gunfire` (kind by the gun: pistol / rifle / shotgun; indoor plates echo; silenced = none)
 //   door  — `hinge` / `rolldoor` opening (creak / rattle), closing (latch) and slamming (a fast shut)
+//   animal — (2026-11-23) hooves while a horse moves (walk / trot / gallop by its speed, about one cue a second), the horse's whinny on
+//           `rear` / `spook`, a snort on `buck`; a dog's barks through a bark / woof cycle, a growl on a bite, a yelp when knocked
+//   bow   — archery (2026-11-23): every arrow / bolt released (bow / crossbow), its flight (a whoosh when it flies > 0.22 s), where it lands
+//           (body / wood / ground: k "hit"), the crossbow crank (step span), an arrow pulled out / picked up, drawn from the quiver
 // Volume follows the size on screen (a figure of ≈ 35 % of the frame = 1), nothing off-frame is heard except rounds.
 // Writes h2/foley.json { v, engine, shots: { <id>: { sig, cues: [{ name, at, vol, k, why }] } } } — a shot is redone only when
 // its stage / length / plate surface or the engine changes. build.mjs places the cues (cast.json `foley: 1` or `--foley`), minus
@@ -118,10 +122,22 @@ function runShot(s) {
   const cams = [];
   const frames = Math.ceil(dur * FPS);
   const t0 = Date.now();
+  const hoofTr = new Map(); // animals pass 1 (2026-11-23): a hoofed animal's track → hoof cues while it moves
   for (let k = 0; k <= frames; k++) {
     const t = Math.min(dur - 1e-3, k * DT);
     drawn.length = 0;
     try { E.render(S, t); } catch (e) { return { err: `render t=${t.toFixed(2)}: ${e.message}` }; }
+    for (const A of S.list) {
+      if (!A.spec || A.spec.kind !== "animal" || !A.cur || A.cur.hidden || !["horse", "cow", "bullock", "calf", "deer_hind"].includes(A.spec.species)) continue;
+      const tr = hoofTr.get(A) || { x: A.cur.x, y: A.cur.y, last: -9 }; hoofTr.set(A, tr);
+      const hs = (A.cur.rideS || A.cur.sNow || 1) * (A.spec.height || 1), v = Math.hypot(A.cur.x - tr.x, A.cur.y - tr.y) / DT / hs; tr.x = A.cur.x; tr.y = A.cur.y;
+      if (k === 0 || v < 20) continue;
+      const mg = A.cur.moving && A.cur.moving.gait, g = mg === "run" || mg === "sprint" ? "hoof-gallop" : mg === "trot" ? "hoof-trot" : mg === "walk" ? "hoof-walk" : v < 140 ? "hoof-walk" : v < 330 ? "hoof-trot" : "hoof-gallop", gap = g === "hoof-walk" ? 1.15 : 0.95;
+      if (t - tr.last < gap) continue;
+      const at = toShot(t); if (!Number.isFinite(at)) continue;
+      const C = camRect(S), vis = A.headPx ? onFrame(A.headPx, C.r, 80) : true; if (!vis) continue;
+      tr.last = t; add("hoof", g, at, 0.7 * clamp(sizeK(hs, C.z), 0.5, 1.1), `${A.key} ${g.slice(5)}`, A.key + Math.round(t * 10), { pan: panOf(A.cur.x, C), dist: distOf(hs, C.z) });
+    }
     if (Date.now() - t0 > 60000) return { err: "over 60 s in the engine — skipped" };
     const C = camRect(S);
     cams.push({ t, C });
@@ -137,20 +153,25 @@ function runShot(s) {
       tr.root.push([t, d.x, d.y, d.s]);
       // ---- footfalls (actors only, upright): a foot that swung fast (and faster than the other one: not a slide / a jump of the
       // whole body) comes to a near stop = planted. The speed is the foot's own on the stage (side walks, depth walks, stairs alike).
-      if (w.kind === "actor" && hh > 55) {
+      const onHorse = w.kind === "actor" && w.A && w.A._mt39 && w.A._mt39.wins.some(([a, b]) => t >= a - 0.05 && t < b + 0.1); // animals pass 1: a rider's legs are not steps
+      if (w.kind === "actor" && hh > 55 && !onHorse) {
         const sp2 = [0, 1].map((i) => (tr.ft[i] ? Math.hypot(d.ft[i][0] - tr.ft[i][0], d.ft[i][1] - tr.ft[i][1]) / d.s / DT : 0));
         for (let i = 0; i < 2; i++) {
           const sp = sp2[i], other = sp2[1 - i];
           if (tr.ft[i]) {
             if (sp > 85 && sp > 1.8 * other) { tr.swing[i] = true; tr.peak[i] = Math.max(tr.peak[i] || 0, sp); }
             else if (tr.swing[i] && sp < Math.min(260, 0.4 * tr.peak[i])) { // a run's stance foot still slides back a little: relative to its swing
-              if (t - tr.lastStep[i] > 0.16 && vis && onFrame(d.ft[i], C.r)) {
+              if (t - tr.lastStep[i] > 0.24 && vis && onFrame(d.ft[i], C.r)) {
                 const rs = tr.root, a = rs[Math.max(0, rs.length - 8)], b = rs[rs.length - 1];
                 const rsp = rs.length > 1 ? Math.hypot(b[1] - a[1], b[2] - a[2]) / b[3] / Math.max(DT, b[0] - a[0]) : 0;
-                const run = rsp > 150 || tr.peak[i] > 420;
-                const vol = (run ? 1.0 : 0.8 * clamp(tr.peak[i] / 240, 0.55, 1)) * sizeK(d.s, C.z) * (d.z ? 0.8 : 1); // a short sneaking stride is softer
-                add("step", stepGroup(surface, run), t - DT * 0.5, vol, `${w.key} ${run ? "run" : "walk"} ${surface}`, `${w.key}${i}`, { pan: panOf(d.ft[i][0], C), dist: distOf(d.s, C.z), room: indoor });
-                tr.lastStep[i] = t;
+                if (rsp > 28) {
+                  const run = rsp > 150 || tr.peak[i] > 420;
+                  const surfK = surface === "metal" ? 0.62 : 1;
+                  const whoK = d.z ? 0.42 : w.key === "you" ? 1 : 0.72;
+                  const vol = (run ? 0.85 : 0.68 * clamp(tr.peak[i] / 240, 0.55, 1)) * sizeK(d.s, C.z) * surfK * whoK;
+                  add("step", stepGroup(surface, run), t - DT * 0.5, vol, `${w.key} ${run ? "run" : "walk"} ${surface}`, `${w.key}${i}`, { pan: panOf(d.ft[i][0], C), dist: distOf(d.s, C.z), room: indoor });
+                  tr.lastStep[i] = t;
+                }
               }
               tr.swing[i] = false; tr.peak[i] = 0;
             }
@@ -246,6 +267,58 @@ function runShot(s) {
       add("gun", g, at, vol, `${o.actor || o.vehicle || "gun"} ${kind}${indoor ? " indoors" : ""}`, o.actor || "v", spG); lastAt = at;
     }
   }
+  // ---- archery (2026-11-23): releases, flights, landings, the crank, arrows pulled / drawn
+  for (const ob of S.objs || []) {
+    const o = ob.o; if (!o || o.type !== "arrow") continue;
+    const T0 = o.t ?? o.at ?? 0, F = o.flight ?? 0.3, bolt = o.style === "bolt", A = typeof o.from === "string" ? S.actors[o.from] : null;
+    const at0 = toShot(T0);
+    if (Number.isFinite(at0) && at0 >= 0 && at0 <= dur) {
+      const sz = A ? sizeOf(A, at0) : { k: 0.7, vis: true, pan: Array.isArray(o.from) ? panOf(o.from[0], camAt(at0)) : 0, dist: 0 };
+      if (A && sz.vis) add("bow", bolt ? "xbow-shot" : "bow-release", at0, 0.85 * clamp(sz.k, 0.6, 1.1), `${o.from} ${bolt ? "crossbow" : "bow"} release`, `${o.from}${T0}`, { pan: sz.pan, dist: sz.dist });
+      if (F > 0.22) add("whoosh", "arrow-flight", at0 + 0.04, 0.45, `${bolt ? "bolt" : "arrow"} in flight`, `fl${T0}`, { pan: sz.pan, dist: sz.dist });
+    }
+    const stick = o.stick || (o.to && !Array.isArray(o.to) && o.to.actor ? "body" : "wood");
+    const g = stick === "body" ? "arrow-body" : stick === "ground" ? "arrow-ground" : stick === "wood" ? "arrow-wood" : null;
+    const at1 = toShot(T0 + F);
+    if (!g || !Number.isFinite(at1) || at1 < 0 || at1 > dur) continue;
+    const B = o.to && !Array.isArray(o.to) && o.to.actor ? S.actors[o.to.actor] : null;
+    const sz = B ? sizeOf(B, at1) : { k: 0.7, vis: true, pan: Array.isArray(o.to) ? panOf(o.to[0], camAt(at1)) : 0, dist: 0 };
+    if (sz.vis) add("hit", g, at1, 0.85 * clamp(sz.k, 0.6, 1.1), `${bolt ? "bolt" : "arrow"} into ${stick}${B ? " (" + B.key + ")" : ""}`, `ah${T0}`, { pan: sz.pan, dist: sz.dist, room: indoor });
+  }
+  for (const ob of S.objs || []) { // crowd kill waves with arrows: every other landing
+    const o = ob.o; if (!o || o.type !== "arrow_volley" || !Array.isArray(o._runs)) continue;
+    o._runs.forEach((R, i) => { if (i % 2) return; const at = toShot(R.T1); if (Number.isFinite(at) && at >= 0 && at <= dur) add("hit", "arrow-body", at, 0.6, "arrow volley lands", `av${i}`, { pan: panOf(R.P0[0] + R.dx, camAt(at)), room: indoor }); });
+  }
+  for (const A of S.list) for (const q of A.do || []) {
+    if (typeof q.t !== "number") continue;
+    let k = null, g = null, T = q.t, why = "";
+    if (q.span && q.span.by === "hand") { // spanned by hand: the string creaks back, clicks onto the latch
+      const dh = Math.max(2.0, q.span.dur ?? 2.6), atL = toShot(q.t + dh - 1.0);
+      if (Number.isFinite(atL) && atL >= 0 && atL <= dur) { const sz = sizeOf(A, atL); if (sz.vis) add("crank", "xbow-latch", atL, 0.6 * clamp(sz.k, 0.6, 1.1), `${A.key} latches the string`, `${A.key}latch${q.t}`, { pan: sz.pan, dist: sz.dist }); }
+      k = "crank"; g = "xbow-hand"; T = q.t + 0.6; why = "pulls the crossbow string back";
+    }
+    else if (q.span) { k = "crank"; g = "xbow-span"; T = q.t + 0.4; why = "cranks the crossbow"; }
+    else if (q.pull_arrow || q.pick_arrow) { k = "apull"; g = "arrow-pull"; why = q.pull_arrow ? "pulls an arrow out" : "picks an arrow up"; }
+    else if (q._nockDec && typeof q.pose === "string" && /^bow_nock/.test(q.pose)) { k = "apull"; g = "quiver-draw"; T = q.t + 0.12; why = "draws an arrow from the quiver"; }
+    if (!k) continue;
+    const at = toShot(T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+    const sz = sizeOf(A, at); if (!sz.vis) continue;
+    add(k, g, at, 0.6 * clamp(sz.k, 0.6, 1.1), `${A.key} ${why}`, `${A.key}${k}${T}`, { pan: sz.pan, dist: sz.dist });
+  }
+  // ---- animals (2026-11-23): voices from the animals' own steps (after the mount: bite / bark_at / knocked are steps now)
+  for (const A of S.list) {
+    if (!A.spec || A.spec.kind !== "animal") continue;
+    const steps = (A.do || []).filter((q) => typeof q.t === "number").sort((a, b) => a.t - b.t), small = ["terrier", "spaniel"].includes(A.spec.species);
+    const say = (g, T, why, vol = 0.8) => { const at = toShot(T); if (!Number.isFinite(at) || at < 0 || at > dur) return; const sz = sizeOf(A, at); add("animal", g, at, vol * clamp(sz.k, 0.55, 1.1), `${A.key} ${why}`, A.key + g + T.toFixed(2), { pan: sz.pan, dist: sz.dist, room: indoor }); };
+    steps.forEach((q, i) => {
+      const nm = q.cycle && typeof q.cycle === "object" ? q.cycle.name : null;
+      if (nm === "woof" || nm === "bark") { const end = (steps.slice(i + 1).find((r) => r.cycle !== undefined || r.pose) || { t: dur }).t, rate = q.cycle.rate || 1.6; let n = 0; for (let T = q.t + 0.1; T < end && n < 6; T += 1 / rate, n++) say(small || nm === "bark" ? "dog-bark-small" : "dog-bark", T, "barks"); }
+      if (q.pose === "bite_pull" || q.pose === "bite_high") say("dog-growl", q.t + 0.05, "growls, jaws shut");
+      if (q.knocked) say("dog-yelp", q.t + 0.04, "yelps");
+      if (q.pose === "rear" || q.pose === "spook") say("horse-whinny", q.t + 0.1, "whinnies");
+      if (q.pose === "buck") say("horse-snort", q.t + 0.05, "snorts", 0.6);
+    });
+  }
   // ---- doors: `hinge` / `rolldoor` keys
   const pm = E.plates[s.stage.plate] || {};
   for (const ob of S.objs || []) {
@@ -263,20 +336,20 @@ function runShot(s) {
       }
     }
   }
-  // thin out: steps closer than 70 ms (two feet / two actors) keep the louder; falls closer than 120 ms merge (louder)
+  // thin out: steps closer than 180 ms (two feet / two actors) keep the louder; falls closer than 120 ms merge (louder)
   cues.sort((a, b) => a.at - b.at);
   const out = [];
   for (const c of cues) {
-    const gap = c.k === "step" ? 0.07 : c.k === "fall" ? 0.12 : 0;
+    const gap = c.k === "step" ? 0.18 : c.k === "fall" ? 0.12 : 0;
     const p = gap ? [...out].reverse().find((x) => x.k === c.k && c.at - x.at < gap) : null;
     if (p) { if (c.vol > p.vol) Object.assign(p, c); else if (c.k === "fall") p.vol = r3(Math.min(1.2, p.vol + 0.15)); continue; }
     out.push(c);
   }
-  // a group running together is a patter, not a drum roll: ≤ 4 steps in any 1 s (the loudest = the nearest kept)
+  // a group running together is a patter, not a drum roll: ≤ 2 steps in any 1 s (the loudest = the nearest kept)
   const steps = out.filter((c) => c.k === "step"), drop = new Set();
   for (const c of steps) {
     const win = steps.filter((x) => !drop.has(x) && x.at >= c.at - 0.5 && x.at < c.at + 0.5);
-    if (win.length > 4) for (const x of win.sort((a, b) => a.vol - b.vol).slice(0, win.length - 4)) drop.add(x);
+    if (win.length > 2) for (const x of win.sort((a, b) => a.vol - b.vol).slice(0, win.length - 2)) drop.add(x);
   }
   return { cues: out.filter((c) => !drop.has(c)), surface, indoor };
 }

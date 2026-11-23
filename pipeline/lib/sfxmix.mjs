@@ -11,24 +11,27 @@ import crypto from "node:crypto";
 export const MIX = {
   loud: { gap: -23, under: -30 }, // alarms, sirens, horns, bells, screams, crashes, impacts, stampedes
   normal: { gap: -24, under: -30 },
-  soft: { gap: -27, under: -32 }, // clicks, ticks, steps, rustles, drips, beeps, keys
+  soft: { gap: -27, under: -32 }, // clicks, ticks, rustles, drips, beeps, keys
+  step: { gap: -35, under: -40 }, // footsteps: subtle grounded texture, well under narration (-23 LUFS)
   ambience: { gap: -33, under: -35 }, // scene loops run under everything
 };
 const LOUD = /alarm|siren|horn|bell|scream|stampede|horde|crash|glass-break|impact|hit-|explosion|gunshot|slam|bang|burst|roar|shatter|thud|clang|ram|gush/;
 const SOFT = /click|tick|step|footstep|tink|drip|rustle|beep|key|lock|paper|creak|whisper|breath|crunch|knock|spray/;
 
-/** Mix class of a library item: explicit `mix` field wins, else a name heuristic. */
+/** Mix class of a library item: auto-foley footsteps take dedicated `step` curve before explicit `mix`. */
 export function mixClass(item) {
+  if (/^fol-step-/.test(item.id)) return "step";
   if (item.mix) return item.mix;
   if (item.loop || /^amb-/.test(item.id)) return "ambience";
   if (LOUD.test(item.id)) return "loud";
+  if (/(^|-)footsteps?(-|$)|(^|-)steps?(-|$)/.test(item.id)) return "step";
   if (SOFT.test(item.id)) return "soft";
   return "normal";
 }
 
 const cachePath = (channelDir) => path.join(channelDir, "audio", "loudness_cache.json");
 let cache = null;
-/** Integrated loudness of a file (LUFS), cached by path + size. Very short/quiet files fall back to max momentary. */
+/** Integrated loudness of a file (LUFS), cached by path + size. Short transient clips (< 0.4 s) fall back to volumedetect instead of -40. */
 export function measureLufs(channelDir, file) {
   cache = cache || (fs.existsSync(cachePath(channelDir)) ? JSON.parse(fs.readFileSync(cachePath(channelDir), "utf8")) : {});
   const st = fs.statSync(file);
@@ -37,7 +40,18 @@ export function measureLufs(channelDir, file) {
   const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-af", "ebur128", "-f", "null", "-"], { encoding: "utf8" });
   const I = Number((r.stderr.match(/I:\s+(-?[\d.]+) LUFS/g) || []).pop()?.match(/-?[\d.]+/)?.[0]);
   const M = Math.max(...[...r.stderr.matchAll(/M:\s*(-?[\d.]+)/g)].map((m) => Number(m[1])).filter((x) => x > -70), -70);
-  const v = Number.isFinite(I) && I > -60 ? I : M > -70 ? M - 3 : -40;
+  let v;
+  if (Number.isFinite(I) && I > -60) {
+    v = I;
+  } else if (M > -70) {
+    v = M - 3;
+  } else {
+    const vd = spawnSync("ffmpeg", ["-hide_banner", "-i", file, "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" });
+    const mean = Number((vd.stderr.match(/mean_volume:\s*(-?[\d.]+)/) || [])[1]);
+    const max = Number((vd.stderr.match(/max_volume:\s*(-?[\d.]+)/) || [])[1]);
+    v = Number.isFinite(mean) && Number.isFinite(max) ? Math.max(mean, max - 12) : Number.isFinite(mean) ? mean : -20;
+    v = Number(v.toFixed(1));
+  }
   cache[key] = v;
   fs.writeFileSync(cachePath(channelDir), JSON.stringify(cache, null, 1));
   return v;
@@ -60,7 +74,7 @@ export function masteredSfx({ channelDir, projectDir, item, target, dur }) {
   const filters = [
     ...(tempo < 1 ? [`atempo=${tempo.toFixed(4)}`] : []),
     `volume=${gainDb.toFixed(1)}dB`,
-    ...(item.fit ? [] : ["highshelf=f=5000:g=-5"]), // take the edge off every SFX
+    ...(cls === "step" ? ["highshelf=f=3800:g=-7"] : item.fit ? [] : ["highshelf=f=5000:g=-5"]), // soften steps & take edge off every SFX
     ...(cls === "loud" ? ["lowpass=f=9000", "acompressor=threshold=-18dB:ratio=3:attack=5:release=120"] : []),
     "afade=t=in:d=0.015",
     `afade=t=out:st=${(d - fadeOut).toFixed(3)}:d=${fadeOut.toFixed(3)}`,

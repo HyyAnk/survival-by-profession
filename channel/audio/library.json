@@ -82150,118 +82150,6 @@
       "license": "ElevenLabs (account plan terms)"
     },
     {
-      "id": "fol-step-concrete-run-1",
-      "type": "sfx",
-      "file": "sfx/foley/step-concrete-run_1.mp3",
-      "tags": [
-        "foley",
-        "step-concrete-run"
-      ],
-      "duration": 0.28,
-      "mix": "soft",
-      "foley": "step-concrete-run",
-      "source": "sliced from footsteps-running-concrete (pipeline/foley-kit.mjs)",
-      "license": "ElevenLabs (account plan terms)"
-    },
-    {
-      "id": "fol-step-concrete-run-2",
-      "type": "sfx",
-      "file": "sfx/foley/step-concrete-run_2.mp3",
-      "tags": [
-        "foley",
-        "step-concrete-run"
-      ],
-      "duration": 0.248,
-      "mix": "soft",
-      "foley": "step-concrete-run",
-      "source": "sliced from footsteps-run-concrete (pipeline/foley-kit.mjs)",
-      "license": "ElevenLabs (account plan terms)"
-    },
-    {
-      "id": "fol-step-concrete-run-3",
-      "type": "sfx",
-      "file": "sfx/foley/step-concrete-run_3.mp3",
-      "tags": [
-        "foley",
-        "step-concrete-run"
-      ],
-      "duration": 0.233,
-      "mix": "soft",
-      "foley": "step-concrete-run",
-      "source": "sliced from footsteps-run-concrete (pipeline/foley-kit.mjs)",
-      "license": "ElevenLabs (account plan terms)"
-    },
-    {
-      "id": "fol-step-concrete-run-4",
-      "type": "sfx",
-      "file": "sfx/foley/step-concrete-run_4.mp3",
-      "tags": [
-        "foley",
-        "step-concrete-run"
-      ],
-      "duration": 0.243,
-      "mix": "soft",
-      "foley": "step-concrete-run",
-      "source": "sliced from footsteps-run-concrete (pipeline/foley-kit.mjs)",
-      "license": "ElevenLabs (account plan terms)"
-    },
-    {
-      "id": "fol-step-concrete-run-5",
-      "type": "sfx",
-      "file": "sfx/foley/step-concrete-run_5.mp3",
-      "tags": [
-        "foley",
-        "step-concrete-run"
-      ],
-      "duration": 0.218,
-      "mix": "soft",
-      "foley": "step-concrete-run",
-      "source": "sliced from footsteps-run-concrete (pipeline/foley-kit.mjs)",
-      "license": "ElevenLabs (account plan terms)"
-    },
-    {
-      "id": "fol-step-concrete-run-6",
-      "type": "sfx",
-      "file": "sfx/foley/step-concrete-run_6.mp3",
-      "tags": [
-        "foley",
-        "step-concrete-run"
-      ],
-      "duration": 0.28,
-      "mix": "soft",
-      "foley": "step-concrete-run",
-      "source": "sliced from footsteps-concrete-quick (pipeline/foley-kit.mjs)",
-      "license": "ElevenLabs (account plan terms)"
-    },
-    {
-      "id": "fol-step-concrete-run-7",
-      "type": "sfx",
-      "file": "sfx/foley/step-concrete-run_7.mp3",
-      "tags": [
-        "foley",
-        "step-concrete-run"
-      ],
-      "duration": 0.28,
-      "mix": "soft",
-      "foley": "step-concrete-run",
-      "source": "sliced from footsteps-concrete-quick (pipeline/foley-kit.mjs)",
-      "license": "ElevenLabs (account plan terms)"
-    },
-    {
-      "id": "fol-step-concrete-run-8",
-      "type": "sfx",
-      "file": "sfx/foley/step-concrete-run_8.mp3",
-      "tags": [
-        "foley",
-        "step-concrete-run"
-      ],
-      "duration": 0.28,
-      "mix": "soft",
-      "foley": "step-concrete-run",
-      "source": "sliced from footsteps-concrete-quick (pipeline/foley-kit.mjs)",
-      "license": "ElevenLabs (account plan terms)"
-    },
-    {
       "id": "fol-step-road-walk-1",
       "type": "sfx",
       "file": "sfx/foley/step-road-walk_1.mp3",
@@ -84978,76 +84866,6 @@
       "license": "ElevenLabs (account plan terms)"
     },
     {
-      "id": "fol-swish-heavy-1",
-      "type": "sfx",
-      "file": "sfx/foley/swish-heavy_1.mp3",
-      "tags": [
-        "foley",
-        "swish-heavy"
-      ],
-      "duration": 0.5,
-      "mix": "soft",
-      "foley": "swish-heavy",
-      "source": "sliced from bar-swing-whoosh (pipeline/foley-kit.mjs)",
-      "license": "ElevenLabs (account plan terms)"
-    },
-    {
-      "id": "fol-swish-heavy-2",
-      "type": "sfx",
-      "file": "sfx/foley/swish-heavy_2.mp3",
-      "tags": [
-        "foley",
-        "swish-heavy"
-      ],
-      "duration": 0.5,
-      "mix": "soft",
-      "foley": "swish-heavy",
-      "source": "sliced from swing-whoosh-heavy (pipeline/foley-kit.mjs)",
-      "license": "ElevenLabs (account plan terms)"
-    },
-    {
-      "id": "fol-swish-heavy-3",
-      "type": "sfx",
-      "file": "sfx/foley/swish-heavy_3.mp3",
-      "tags": [
-        "foley",
-        "swish-heavy"
-      ],
-      "duration": 0.5,
-      "mix": "soft",
-      "foley": "swish-heavy",
-      "source": "sliced from bat-swish (pipeline/foley-kit.mjs)",
-      "license": "ElevenLabs (account plan terms)"
-    },
-    {
-      "id": "fol-swish-heavy-4",
-      "type": "sfx",
-      "file": "sfx/foley/swish-heavy_4.mp3",
-      "tags": [
-        "foley",
-        "swish-heavy"
-      ],
-      "duration": 0.5,
-      "mix": "soft",
-      "foley": "swish-heavy",
-      "source": "sliced from blade-whoosh-heavy (pipeline/foley-kit.mjs)",
-      "license": "ElevenLabs (account plan terms)"
-    },
-    {
-      "id": "fol-swish-heavy-5",
-      "type": "sfx",
-      "file": "sfx/foley/swish-heavy_5.mp3",
-      "tags": [
-        "foley",
-        "swish-heavy"
-      ],
-      "duration": 0.5,
-      "mix": "soft",
-      "foley": "swish-heavy",
-      "source": "sliced from baton-swing-whoosh (pipeline/foley-kit.mjs)",
-      "license": "ElevenLabs (account plan terms)"
-    },
-    {
       "id": "fol-door-open-1",
       "type": "sfx",
       "file": "sfx/foley/door-open_1.mp3",
@@ -85736,6 +85554,1600 @@
       "source": "elevenlabs sound-generation take",
       "license": "ElevenLabs (account plan terms)",
       "prompt": "under a wooden pier at dawn: water slapping and sucking round the piles, a big fire roaring and crackling far above, embers hissing into the water, no voices"
+    },
+    {
+      "id": "fol-step-concrete-run-1",
+      "type": "sfx",
+      "file": "sfx/foley/step-concrete-run_1.mp3",
+      "tags": [
+        "foley",
+        "step-concrete-run"
+      ],
+      "duration": 0.28,
+      "mix": "soft",
+      "foley": "step-concrete-run",
+      "source": "sliced from footsteps-running-concrete (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-step-concrete-run-2",
+      "type": "sfx",
+      "file": "sfx/foley/step-concrete-run_2.mp3",
+      "tags": [
+        "foley",
+        "step-concrete-run"
+      ],
+      "duration": 0.248,
+      "mix": "soft",
+      "foley": "step-concrete-run",
+      "source": "sliced from footsteps-run-concrete (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-step-concrete-run-3",
+      "type": "sfx",
+      "file": "sfx/foley/step-concrete-run_3.mp3",
+      "tags": [
+        "foley",
+        "step-concrete-run"
+      ],
+      "duration": 0.233,
+      "mix": "soft",
+      "foley": "step-concrete-run",
+      "source": "sliced from footsteps-run-concrete (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-step-concrete-run-4",
+      "type": "sfx",
+      "file": "sfx/foley/step-concrete-run_4.mp3",
+      "tags": [
+        "foley",
+        "step-concrete-run"
+      ],
+      "duration": 0.243,
+      "mix": "soft",
+      "foley": "step-concrete-run",
+      "source": "sliced from footsteps-run-concrete (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-step-concrete-run-5",
+      "type": "sfx",
+      "file": "sfx/foley/step-concrete-run_5.mp3",
+      "tags": [
+        "foley",
+        "step-concrete-run"
+      ],
+      "duration": 0.218,
+      "mix": "soft",
+      "foley": "step-concrete-run",
+      "source": "sliced from footsteps-run-concrete (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-swish-heavy-1",
+      "type": "sfx",
+      "file": "sfx/foley/swish-heavy_1.mp3",
+      "tags": [
+        "foley",
+        "swish-heavy"
+      ],
+      "duration": 0.5,
+      "mix": "soft",
+      "foley": "swish-heavy",
+      "source": "sliced from bar-swing-whoosh (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-swish-heavy-2",
+      "type": "sfx",
+      "file": "sfx/foley/swish-heavy_2.mp3",
+      "tags": [
+        "foley",
+        "swish-heavy"
+      ],
+      "duration": 0.5,
+      "mix": "soft",
+      "foley": "swish-heavy",
+      "source": "sliced from bat-swish (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-swish-heavy-3",
+      "type": "sfx",
+      "file": "sfx/foley/swish-heavy_3.mp3",
+      "tags": [
+        "foley",
+        "swish-heavy"
+      ],
+      "duration": 0.5,
+      "mix": "soft",
+      "foley": "swish-heavy",
+      "source": "sliced from blade-whoosh-heavy (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-swish-heavy-4",
+      "type": "sfx",
+      "file": "sfx/foley/swish-heavy_4.mp3",
+      "tags": [
+        "foley",
+        "swish-heavy"
+      ],
+      "duration": 0.5,
+      "mix": "soft",
+      "foley": "swish-heavy",
+      "source": "sliced from baton-swing-whoosh (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "wedge-kick-in",
+      "type": "sfx",
+      "file": "sfx/el/wedge-kick-in.mp3",
+      "tags": [
+        "wedge-kick-in",
+        "wedge",
+        "kick",
+        "in"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a rubber wedge kicked in under a steel bench leg, a dull thud"
+    },
+    {
+      "id": "power-cut-thunk",
+      "type": "sfx",
+      "file": "sfx/el/power-cut-thunk.mp3",
+      "tags": [
+        "power-cut-thunk",
+        "power",
+        "cut",
+        "thunk"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "the mains power dying in a school building: a dull electrical thunk and the hum of the strip lights cutting out at once"
+    },
+    {
+      "id": "drink-gulp-small",
+      "type": "sfx",
+      "file": "sfx/el/drink-gulp-small.mp3",
+      "tags": [
+        "drink-gulp-small",
+        "drink",
+        "gulp",
+        "small"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "one small careful gulp of water from a glass flask, a quiet swallow"
+    },
+    {
+      "id": "door-heavy-open",
+      "type": "sfx",
+      "file": "sfx/el/door-heavy-open.mp3",
+      "tags": [
+        "door-heavy-open",
+        "door",
+        "heavy",
+        "open"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a heavy steel store-room door swung open slowly on its hinges, a low metal groan"
+    },
+    {
+      "id": "boots-running-concrete-stair",
+      "type": "sfx",
+      "file": "sfx/el/boots-running-concrete-stair.mp3",
+      "tags": [
+        "boots-running-concrete-stair",
+        "boots",
+        "running",
+        "concrete",
+        "stair"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "several people running up a narrow concrete stair in the dark, fast hard footfalls echoing"
+    },
+    {
+      "id": "glass-tap-fingers",
+      "type": "sfx",
+      "file": "sfx/el/glass-tap-fingers.mp3",
+      "tags": [
+        "glass-tap-fingers",
+        "glass",
+        "tap",
+        "fingers"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "dead fingertips dragging and tapping slowly on wired safety glass in a silent dark corridor"
+    },
+    {
+      "id": "zombie-crowd-snarl-run",
+      "type": "sfx",
+      "file": "sfx/el/zombie-crowd-snarl-run.mp3",
+      "tags": [
+        "zombie-crowd-snarl-run",
+        "zombie",
+        "crowd",
+        "snarl",
+        "run"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a pack of zombies snarling and running out of a stairwell onto a tiled corridor"
+    },
+    {
+      "id": "cabinet-set-down",
+      "type": "sfx",
+      "file": "sfx/el/cabinet-set-down.mp3",
+      "tags": [
+        "cabinet-set-down",
+        "cabinet",
+        "set",
+        "down"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a tall steel cabinet rocked down flat onto a vinyl floor against a wooden door: one dull hollow metal thump, its two doors rattling once, in a dark quiet room"
+    },
+    {
+      "id": "zombie-bang-door-thump",
+      "type": "sfx",
+      "file": "sfx/el/zombie-bang-door-thump.mp3",
+      "tags": [
+        "zombie-bang-door-thump",
+        "zombie",
+        "bang",
+        "door",
+        "thump"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "fists and bodies thumping into a closed steel double door from the other side, two heavy booms"
+    },
+    {
+      "id": "iron-base-clang-concrete",
+      "type": "sfx",
+      "file": "sfx/el/iron-base-clang-concrete.mp3",
+      "tags": [
+        "iron-base-clang-concrete",
+        "iron",
+        "base",
+        "clang",
+        "concrete"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a heavy cast-iron lab stand base slamming down onto a concrete step, a ringing clang"
+    },
+    {
+      "id": "metal-cabinet-rock",
+      "type": "sfx",
+      "file": "sfx/el/metal-cabinet-rock.mp3",
+      "tags": [
+        "metal-cabinet-rock",
+        "metal",
+        "cabinet",
+        "rock"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a tall steel cabinet rocking off a door and grinding back on the vinyl floor, a hollow metal boom and a scrape"
+    },
+    {
+      "id": "light-switch-flick",
+      "type": "sfx",
+      "file": "sfx/el/light-switch-flick.mp3",
+      "tags": [
+        "light-switch-flick",
+        "light",
+        "switch",
+        "flick"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a plastic wall light switch flicked, one small dry click, nothing happens"
+    },
+    {
+      "id": "fire-crackle-close",
+      "type": "sfx",
+      "file": "sfx/el/fire-crackle-close.mp3",
+      "tags": [
+        "fire-crackle-close",
+        "fire",
+        "crackle",
+        "close"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "fire crackle close, clean single sound effect, no music"
+    },
+    {
+      "id": "wedge-kick-door",
+      "type": "sfx",
+      "file": "sfx/el/wedge-kick-door.mp3",
+      "tags": [
+        "wedge-kick-door",
+        "wedge",
+        "kick",
+        "door"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a wooden door wedge kicked hard under a door with a boot, a sharp wooden knock and a short scrape on concrete"
+    },
+    {
+      "id": "powder-settling",
+      "type": "sfx",
+      "file": "sfx/el/powder-settling.mp3",
+      "tags": [
+        "powder-settling",
+        "powder",
+        "settling"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "fine dry powder settling in a silent dark room, a faint hiss and a soft cough far off"
+    },
+    {
+      "id": "metal-rod-whoosh",
+      "type": "sfx",
+      "file": "sfx/el/metal-rod-whoosh.mp3",
+      "tags": [
+        "metal-rod-whoosh",
+        "metal",
+        "rod",
+        "whoosh"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a heavy steel lab stand swung through the air, a deep whoosh"
+    },
+    {
+      "id": "rifle-shots-echo-yard",
+      "type": "sfx",
+      "file": "sfx/el/rifle-shots-echo-yard.mp3",
+      "tags": [
+        "rifle-shots-echo-yard",
+        "rifle",
+        "shots",
+        "echo",
+        "yard"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a short burst of rifle shots from inside a building rolling out across an empty moonlit school yard, a long fading echo off the walls"
+    },
+    {
+      "id": "metal-bench-rattle",
+      "type": "sfx",
+      "file": "sfx/el/metal-bench-rattle.mp3",
+      "tags": [
+        "metal-bench-rattle",
+        "metal",
+        "bench",
+        "rattle"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "steel lab benches stacked against a door rattling and clanking as bodies shove them from behind"
+    },
+    {
+      "id": "crowd-run-corridor-dead",
+      "type": "sfx",
+      "file": "sfx/el/crowd-run-corridor-dead.mp3",
+      "tags": [
+        "crowd-run-corridor-dead",
+        "crowd",
+        "run",
+        "corridor",
+        "dead"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a crowd of dead people running over a hard corridor floor, dozens of stumbling feet, benches knocked screeching, moans echoing"
+    },
+    {
+      "id": "wedge-kick-out",
+      "type": "sfx",
+      "file": "sfx/el/wedge-kick-out.mp3",
+      "tags": [
+        "wedge-kick-out",
+        "wedge",
+        "kick",
+        "out"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a rubber door wedge kicked out from under a steel fire door, a scuff and a small skitter on vinyl"
+    },
+    {
+      "id": "bench-scrape-steel",
+      "type": "sfx",
+      "file": "sfx/el/bench-scrape-steel.mp3",
+      "tags": [
+        "bench-scrape-steel",
+        "bench",
+        "scrape",
+        "steel"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a heavy steel bench shoved the last few centimetres across a vinyl floor against a steel door, a scrape and a clunk"
+    },
+    {
+      "id": "bayonet-thrust-dull",
+      "type": "sfx",
+      "file": "sfx/el/bayonet-thrust-dull.mp3",
+      "tags": [
+        "bayonet-thrust-dull",
+        "bayonet",
+        "thrust",
+        "dull"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a rifle bayonet driven hard into a head, a dull thunk, no gore"
+    },
+    {
+      "id": "zombie-groan-crowd-muffled",
+      "type": "sfx",
+      "file": "sfx/el/zombie-groan-crowd-muffled.mp3",
+      "tags": [
+        "zombie-groan-crowd-muffled",
+        "zombie",
+        "groan",
+        "crowd",
+        "muffled"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a crowd of the dead moaning and pressing on glass doors far down a dark corridor, muffled"
+    },
+    {
+      "id": "glass-shards-crunch",
+      "type": "sfx",
+      "file": "sfx/el/glass-shards-crunch.mp3",
+      "tags": [
+        "glass-shards-crunch",
+        "glass",
+        "shards",
+        "crunch"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "jagged glass shards grinding in a broken door frame as something pushes through, small crunches"
+    },
+    {
+      "id": "horde-roar-far-building",
+      "type": "sfx",
+      "file": "sfx/el/horde-roar-far-building.mp3",
+      "tags": [
+        "horde-roar-far-building",
+        "horde",
+        "roar",
+        "far",
+        "building"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a muffled roar of many dead somewhere upstairs in a dark school building, far off through walls"
+    },
+    {
+      "id": "kick-body-thud",
+      "type": "sfx",
+      "file": "sfx/el/kick-body-thud.mp3",
+      "tags": [
+        "kick-body-thud",
+        "kick",
+        "body",
+        "thud"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "kick body thud, clean single sound effect, no music"
+    },
+    {
+      "id": "zombie-screech-blind",
+      "type": "sfx",
+      "file": "sfx/el/zombie-screech-blind.mp3",
+      "tags": [
+        "zombie-screech-blind",
+        "zombie",
+        "screech",
+        "blind"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a zombie shrieking and choking in a cloud of white powder"
+    },
+    {
+      "id": "metal-bench-slam-door",
+      "type": "sfx",
+      "file": "sfx/el/metal-bench-slam-door.mp3",
+      "tags": [
+        "metal-bench-slam-door",
+        "metal",
+        "bench",
+        "slam",
+        "door"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a stack of heavy steel benches shoved back hard against a steel door, a deep clanking boom"
+    },
+    {
+      "id": "magazine-seat",
+      "type": "sfx",
+      "file": "sfx/el/magazine-seat.mp3",
+      "tags": [
+        "magazine-seat",
+        "magazine",
+        "seat"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a rifle magazine slapped home into a carbine, a soft metal click in a quiet dark room"
+    },
+    {
+      "id": "metal-rod-rattle-handles",
+      "type": "sfx",
+      "file": "sfx/el/metal-rod-rattle-handles.mp3",
+      "tags": [
+        "metal-rod-rattle-handles",
+        "metal",
+        "rod",
+        "rattle",
+        "handles"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a steel rod rattling hard in two door handles as the doors are shoved from behind, then holding"
+    },
+    {
+      "id": "woman-shout-reloading",
+      "type": "sfx",
+      "file": "sfx/el/woman-shout-reloading.mp3",
+      "tags": [
+        "woman-shout-reloading",
+        "woman",
+        "shout",
+        "reloading"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a woman snapping \"Empty!\" as she runs"
+    },
+    {
+      "id": "bell-ring-cut-dead",
+      "type": "sfx",
+      "file": "sfx/el/bell-ring-cut-dead.mp3",
+      "tags": [
+        "bell-ring-cut-dead",
+        "bell",
+        "ring",
+        "cut",
+        "dead"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "an electric school bell ringing that cuts off dead in the middle of a ring, one dying metallic buzz, then silence"
+    },
+    {
+      "id": "fists-on-glass-far",
+      "type": "sfx",
+      "file": "sfx/el/fists-on-glass-far.mp3",
+      "tags": [
+        "fists-on-glass-far",
+        "fists",
+        "on",
+        "glass",
+        "far"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "muffled fists drumming on a glass fire door far away down a corridor behind two closed doors"
+    },
+    {
+      "id": "metal-rod-through-handles",
+      "type": "sfx",
+      "file": "sfx/el/metal-rod-through-handles.mp3",
+      "tags": [
+        "metal-rod-through-handles",
+        "metal",
+        "rod",
+        "through",
+        "handles"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a heavy steel lab-stand rod rammed hard through two steel D handles of a double door, a scraping clang and a jolt"
+    },
+    {
+      "id": "girl-gasping",
+      "type": "sfx",
+      "file": "sfx/el/girl-gasping.mp3",
+      "tags": [
+        "girl-gasping",
+        "girl",
+        "gasping"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "girl gasping, clean single sound effect, no music"
+    },
+    {
+      "id": "boy-shout-panic",
+      "type": "sfx",
+      "file": "sfx/el/boy-shout-panic.mp3",
+      "tags": [
+        "boy-shout-panic",
+        "boy",
+        "shout",
+        "panic"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a teenage boy crying out in panic as he is grabbed from behind, short and choked"
+    },
+    {
+      "id": "lab-coat-thwack",
+      "type": "sfx",
+      "file": "sfx/el/lab-coat-thwack.mp3",
+      "tags": [
+        "lab-coat-thwack",
+        "lab",
+        "coat",
+        "thwack"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a heavy steel retort stand swung into a cotton lab coat hanging on a coat stand indoors: a short whoosh, a soft heavy cloth thwack, the stand rattling"
+    },
+    {
+      "id": "extinguisher-frame-clang",
+      "type": "sfx",
+      "file": "sfx/el/extinguisher-frame-clang.mp3",
+      "tags": [
+        "extinguisher-frame-clang",
+        "extinguisher",
+        "frame",
+        "clang"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a heavy steel fire extinguisher smashing into a wooden door frame: a jarring clang and a splintering crack"
+    },
+    {
+      "id": "pin-pull-click",
+      "type": "sfx",
+      "file": "sfx/el/pin-pull-click.mp3",
+      "tags": [
+        "pin-pull-click",
+        "pin",
+        "pull",
+        "click"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "pin pull click, clean single sound effect, no music"
+    },
+    {
+      "id": "zombie-choke-cough",
+      "type": "sfx",
+      "file": "sfx/el/zombie-choke-cough.mp3",
+      "tags": [
+        "zombie-choke-cough",
+        "zombie",
+        "choke",
+        "cough"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a dead thing choking and hacking in a cloud of dry powder, a raw rasping wheeze"
+    },
+    {
+      "id": "shout-down",
+      "type": "sfx",
+      "file": "sfx/el/shout-down.mp3",
+      "tags": [
+        "shout-down",
+        "shout",
+        "down"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a woman soldier bellowing one word DOWN! in a dark corridor, hard and urgent"
+    },
+    {
+      "id": "metal-cabinet-shove",
+      "type": "sfx",
+      "file": "sfx/el/metal-cabinet-shove.mp3",
+      "tags": [
+        "metal-cabinet-shove",
+        "metal",
+        "cabinet",
+        "shove"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a body slamming its back into a tall steel cabinet, a hollow metal boom and a creak"
+    },
+    {
+      "id": "zombie-cough-powder",
+      "type": "sfx",
+      "file": "sfx/el/zombie-cough-powder.mp3",
+      "tags": [
+        "zombie-cough-powder",
+        "zombie",
+        "cough",
+        "powder"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a zombie hacking and wheezing through a cloud of dry powder"
+    },
+    {
+      "id": "extinguisher-glance-clank",
+      "type": "sfx",
+      "file": "sfx/el/extinguisher-glance-clank.mp3",
+      "tags": [
+        "extinguisher-glance-clank",
+        "extinguisher",
+        "glance",
+        "clank"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a steel fire extinguisher glancing off a skull: a dull clank and a scrape"
+    },
+    {
+      "id": "body-thud-doorframe",
+      "type": "sfx",
+      "file": "sfx/el/body-thud-doorframe.mp3",
+      "tags": [
+        "body-thud-doorframe",
+        "body",
+        "thud",
+        "doorframe"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a body slammed back against a wooden door frame, a dull thud and a rattle"
+    },
+    {
+      "id": "axe-bite-doorframe",
+      "type": "sfx",
+      "file": "sfx/el/axe-bite-doorframe.mp3",
+      "tags": [
+        "axe-bite-doorframe",
+        "axe",
+        "bite",
+        "doorframe"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a heavy axe blade biting deep into a wooden door frame: a hard splintering thock, the frame shuddering"
+    },
+    {
+      "id": "iron-base-road-clang",
+      "type": "sfx",
+      "file": "sfx/el/iron-base-road-clang.mp3",
+      "tags": [
+        "iron-base-road-clang",
+        "iron",
+        "base",
+        "road",
+        "clang"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a heavy cast-iron lab stand base slammed onto a tarmac road, a dull iron clang and grit"
+    },
+    {
+      "id": "hatchet-swish-light",
+      "type": "sfx",
+      "file": "sfx/el/hatchet-swish-light.mp3",
+      "tags": [
+        "hatchet-swish-light",
+        "hatchet",
+        "swish",
+        "light"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a small hatchet swished through the air twice, two light quick whooshes"
+    },
+    {
+      "id": "door-bang-far-inside",
+      "type": "sfx",
+      "file": "sfx/el/door-bang-far-inside.mp3",
+      "tags": [
+        "door-bang-far-inside",
+        "door",
+        "bang",
+        "far",
+        "inside"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a stockroom door banging somewhere beyond an empty cafe, a hollow wooden thump, then a rattle of the handle"
+    },
+    {
+      "id": "garden-tools-clatter",
+      "type": "sfx",
+      "file": "sfx/el/garden-tools-clatter.mp3",
+      "tags": [
+        "garden-tools-clatter",
+        "garden",
+        "tools",
+        "clatter"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a steel garden rake and a spade falling off a wall rack and clattering loudly on a concrete floor, ringing in a quiet empty shop"
+    },
+    {
+      "id": "girl-gasp-effort",
+      "type": "sfx",
+      "file": "sfx/el/girl-gasp-effort.mp3",
+      "tags": [
+        "girl-gasp-effort",
+        "girl",
+        "gasp",
+        "effort"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a teenage girl gasping with effort as she swings and misses"
+    },
+    {
+      "id": "metal-rod-set-down",
+      "type": "sfx",
+      "file": "sfx/el/metal-rod-set-down.mp3",
+      "tags": [
+        "metal-rod-set-down",
+        "metal",
+        "rod",
+        "set",
+        "down"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a heavy iron lab retort stand laid down carefully on a concrete floor, a soft clank of the iron base"
+    },
+    {
+      "id": "tool-off-hook-soft",
+      "type": "sfx",
+      "file": "sfx/el/tool-off-hook-soft.mp3",
+      "tags": [
+        "tool-off-hook-soft",
+        "tool",
+        "off",
+        "hook",
+        "soft"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a long wooden garden fork lifted carefully off a steel wall hook, a soft scrape"
+    },
+    {
+      "id": "shelf-bump-pots",
+      "type": "sfx",
+      "file": "sfx/el/shelf-bump-pots.mp3",
+      "tags": [
+        "shelf-bump-pots",
+        "shelf",
+        "bump",
+        "pots"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a body backing hard into a metal shelf of clay pots, the pots rattling"
+    },
+    {
+      "id": "steel-drum-roll-wood",
+      "type": "sfx",
+      "file": "sfx/el/steel-drum-roll-wood.mp3",
+      "tags": [
+        "steel-drum-roll-wood",
+        "steel",
+        "drum",
+        "roll",
+        "wood"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "two steel drums rolled on their bottom rims along old wooden jetty planks, a heavy hollow rumble"
+    },
+    {
+      "id": "axe-wrench-free",
+      "type": "sfx",
+      "file": "sfx/el/axe-wrench-free.mp3",
+      "tags": [
+        "axe-wrench-free",
+        "axe",
+        "wrench",
+        "free"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "an axe wrenched out of a wooden door frame with a creak and a splintering crack"
+    },
+    {
+      "id": "bullet-splash-water",
+      "type": "sfx",
+      "file": "sfx/el/bullet-splash-water.mp3",
+      "tags": [
+        "bullet-splash-water",
+        "bullet",
+        "splash",
+        "water"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a rifle round smacking into a river surface, a sharp short water spout"
+    },
+    {
+      "id": "amb-building-night-hum",
+      "type": "sfx",
+      "file": "sfx/el/amb-building-night-hum.mp3",
+      "tags": [
+        "amb-building-night-hum",
+        "amb",
+        "building",
+        "night",
+        "hum"
+      ],
+      "loop": true,
+      "duration": 30,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "an empty school corridor at night, strip lights humming, nothing else"
+    },
+    {
+      "id": "fol-bow-release-1",
+      "type": "sfx",
+      "file": "sfx/foley/bow-release_1.mp3",
+      "tags": [
+        "foley",
+        "bow-release"
+      ],
+      "duration": 0.6,
+      "mix": "normal",
+      "foley": "bow-release",
+      "source": "sliced from bow-release (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-xbow-shot-1",
+      "type": "sfx",
+      "file": "sfx/foley/xbow-shot_1.mp3",
+      "tags": [
+        "foley",
+        "xbow-shot"
+      ],
+      "duration": 0.7,
+      "mix": "normal",
+      "foley": "xbow-shot",
+      "source": "sliced from crossbow-shot (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-xbow-span-1",
+      "type": "sfx",
+      "file": "sfx/foley/xbow-span_1.mp3",
+      "tags": [
+        "foley",
+        "xbow-span"
+      ],
+      "duration": 1.2,
+      "mix": "soft",
+      "foley": "xbow-span",
+      "source": "sliced from crossbow-crank-ratchet (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-xbow-span-2",
+      "type": "sfx",
+      "file": "sfx/foley/xbow-span_2.mp3",
+      "tags": [
+        "foley",
+        "xbow-span"
+      ],
+      "duration": 1.2,
+      "mix": "soft",
+      "foley": "xbow-span",
+      "source": "sliced from crossbow-crank (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-arrow-flight-1",
+      "type": "sfx",
+      "file": "sfx/foley/arrow-flight_1.mp3",
+      "tags": [
+        "foley",
+        "arrow-flight"
+      ],
+      "duration": 0.5,
+      "mix": "soft",
+      "foley": "arrow-flight",
+      "source": "sliced from arrow-flight (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-arrow-flight-2",
+      "type": "sfx",
+      "file": "sfx/foley/arrow-flight_2.mp3",
+      "tags": [
+        "foley",
+        "arrow-flight"
+      ],
+      "duration": 0.5,
+      "mix": "soft",
+      "foley": "arrow-flight",
+      "source": "sliced from arrow-hiss-sky (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-arrow-body-1",
+      "type": "sfx",
+      "file": "sfx/foley/arrow-body_1.mp3",
+      "tags": [
+        "foley",
+        "arrow-body"
+      ],
+      "duration": 0.55,
+      "mix": "normal",
+      "foley": "arrow-body",
+      "source": "sliced from arrow-hit (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-arrow-wood-1",
+      "type": "sfx",
+      "file": "sfx/foley/arrow-wood_1.mp3",
+      "tags": [
+        "foley",
+        "arrow-wood"
+      ],
+      "duration": 0.55,
+      "mix": "normal",
+      "foley": "arrow-wood",
+      "source": "sliced from arrow-wood (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-arrow-wood-2",
+      "type": "sfx",
+      "file": "sfx/foley/arrow-wood_2.mp3",
+      "tags": [
+        "foley",
+        "arrow-wood"
+      ],
+      "duration": 0.55,
+      "mix": "normal",
+      "foley": "arrow-wood",
+      "source": "sliced from shuriken-thunk (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-arrow-ground-1",
+      "type": "sfx",
+      "file": "sfx/foley/arrow-ground_1.mp3",
+      "tags": [
+        "foley",
+        "arrow-ground"
+      ],
+      "duration": 0.55,
+      "mix": "normal",
+      "foley": "arrow-ground",
+      "source": "sliced from arrow-grass (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-arrow-pull-1",
+      "type": "sfx",
+      "file": "sfx/foley/arrow-pull_1.mp3",
+      "tags": [
+        "foley",
+        "arrow-pull"
+      ],
+      "duration": 0.6,
+      "mix": "soft",
+      "foley": "arrow-pull",
+      "source": "sliced from arrow-pull (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-quiver-draw-1",
+      "type": "sfx",
+      "file": "sfx/foley/quiver-draw_1.mp3",
+      "tags": [
+        "foley",
+        "quiver-draw"
+      ],
+      "duration": 0.6,
+      "mix": "soft",
+      "foley": "quiver-draw",
+      "source": "sliced from quiver-draw (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-xbow-hand-1",
+      "type": "sfx",
+      "file": "sfx/foley/xbow-hand_1.mp3",
+      "tags": [
+        "foley",
+        "xbow-hand"
+      ],
+      "duration": 0.813,
+      "mix": "soft",
+      "foley": "xbow-hand",
+      "source": "sliced from bow-draw (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-xbow-hand-2",
+      "type": "sfx",
+      "file": "sfx/foley/xbow-hand_2.mp3",
+      "tags": [
+        "foley",
+        "xbow-hand"
+      ],
+      "duration": 1,
+      "mix": "soft",
+      "foley": "xbow-hand",
+      "source": "sliced from longbow-creak (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-xbow-latch-1",
+      "type": "sfx",
+      "file": "sfx/foley/xbow-latch_1.mp3",
+      "tags": [
+        "foley",
+        "xbow-latch"
+      ],
+      "duration": 0.4,
+      "mix": "soft",
+      "foley": "xbow-latch",
+      "source": "sliced from rifle-bolt-click (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-xbow-latch-2",
+      "type": "sfx",
+      "file": "sfx/foley/xbow-latch_2.mp3",
+      "tags": [
+        "foley",
+        "xbow-latch"
+      ],
+      "duration": 0.4,
+      "mix": "soft",
+      "foley": "xbow-latch",
+      "source": "sliced from rifle-bolt-cock (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "horse-hooves-walk",
+      "type": "sfx",
+      "file": "sfx/el/horse-hooves-walk.mp3",
+      "tags": [
+        "horse-hooves-walk",
+        "animal",
+        "foley"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a single horse walking slowly on packed dirt, four clear hoof clops in a steady rhythm, no other sounds"
+    },
+    {
+      "id": "horse-trot-dirt",
+      "type": "sfx",
+      "file": "sfx/el/horse-trot-dirt.mp3",
+      "tags": [
+        "horse-trot-dirt",
+        "animal",
+        "foley"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a single horse trotting on a dirt road, brisk two-beat hoof clops, no other sounds"
+    },
+    {
+      "id": "horse-gallop-dirt",
+      "type": "sfx",
+      "file": "sfx/el/horse-gallop-dirt.mp3",
+      "tags": [
+        "horse-gallop-dirt",
+        "animal",
+        "foley"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a single horse galloping fast on hard ground, a three-beat drumming of hooves passing, no other sounds"
+    },
+    {
+      "id": "horse-whinny",
+      "type": "sfx",
+      "file": "sfx/el/horse-whinny.mp3",
+      "tags": [
+        "horse-whinny",
+        "animal",
+        "foley"
+      ],
+      "loop": false,
+      "duration": 2.48,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a frightened horse rearing and whinnying loudly, one shrill neigh, no other sounds"
+    },
+    {
+      "id": "horse-snort",
+      "type": "sfx",
+      "file": "sfx/el/horse-snort.mp3",
+      "tags": [
+        "horse-snort",
+        "animal",
+        "foley"
+      ],
+      "loop": false,
+      "duration": 1.48,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a horse snorting and blowing through its nose once, nervous, no other sounds"
+    },
+    {
+      "id": "dog-growl",
+      "type": "sfx",
+      "file": "sfx/el/dog-growl.mp3",
+      "tags": [
+        "dog-growl",
+        "animal",
+        "foley"
+      ],
+      "loop": false,
+      "duration": 2.48,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a big dog growling low through clenched teeth while biting and pulling, a deep snarl, no other sounds"
+    },
+    {
+      "id": "dog-yelp",
+      "type": "sfx",
+      "file": "sfx/el/dog-yelp.mp3",
+      "tags": [
+        "dog-yelp",
+        "animal",
+        "foley"
+      ],
+      "loop": false,
+      "duration": 1.2,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a dog yelping sharply once as it is knocked away, a short high yelp, no other sounds"
+    },
+    {
+      "id": "fol-hoof-walk-1",
+      "type": "sfx",
+      "file": "sfx/foley/hoof-walk_1.mp3",
+      "tags": [
+        "foley",
+        "hoof-walk"
+      ],
+      "duration": 1.2,
+      "mix": "soft",
+      "foley": "hoof-walk",
+      "source": "sliced from horse-hooves-walk (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-hoof-trot-1",
+      "type": "sfx",
+      "file": "sfx/foley/hoof-trot_1.mp3",
+      "tags": [
+        "foley",
+        "hoof-trot"
+      ],
+      "duration": 1,
+      "mix": "soft",
+      "foley": "hoof-trot",
+      "source": "sliced from horse-trot-dirt (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-hoof-gallop-1",
+      "type": "sfx",
+      "file": "sfx/foley/hoof-gallop_1.mp3",
+      "tags": [
+        "foley",
+        "hoof-gallop"
+      ],
+      "duration": 1,
+      "mix": "normal",
+      "foley": "hoof-gallop",
+      "source": "sliced from horse-gallop-dirt (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-hoof-gallop-2",
+      "type": "sfx",
+      "file": "sfx/foley/hoof-gallop_2.mp3",
+      "tags": [
+        "foley",
+        "hoof-gallop"
+      ],
+      "duration": 1,
+      "mix": "normal",
+      "foley": "hoof-gallop",
+      "source": "sliced from cattle-gallop-grass (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-horse-whinny-1",
+      "type": "sfx",
+      "file": "sfx/foley/horse-whinny_1.mp3",
+      "tags": [
+        "foley",
+        "horse-whinny"
+      ],
+      "duration": 2,
+      "mix": "normal",
+      "foley": "horse-whinny",
+      "source": "sliced from horse-whinny (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-horse-snort-1",
+      "type": "sfx",
+      "file": "sfx/foley/horse-snort_1.mp3",
+      "tags": [
+        "foley",
+        "horse-snort"
+      ],
+      "duration": 1.2,
+      "mix": "soft",
+      "foley": "horse-snort",
+      "source": "sliced from horse-snort (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-dog-growl-1",
+      "type": "sfx",
+      "file": "sfx/foley/dog-growl_1.mp3",
+      "tags": [
+        "foley",
+        "dog-growl"
+      ],
+      "duration": 1.6,
+      "mix": "normal",
+      "foley": "dog-growl",
+      "source": "sliced from dog-growl (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-dog-yelp-1",
+      "type": "sfx",
+      "file": "sfx/foley/dog-yelp_1.mp3",
+      "tags": [
+        "foley",
+        "dog-yelp"
+      ],
+      "duration": 0.8,
+      "mix": "normal",
+      "foley": "dog-yelp",
+      "source": "sliced from dog-yelp (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-dog-bark-1",
+      "type": "sfx",
+      "file": "sfx/foley/dog-bark_1.mp3",
+      "tags": [
+        "foley",
+        "dog-bark"
+      ],
+      "duration": 0.55,
+      "mix": "normal",
+      "foley": "dog-bark",
+      "source": "sliced from dog-bark-frantic (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-dog-bark-2",
+      "type": "sfx",
+      "file": "sfx/foley/dog-bark_2.mp3",
+      "tags": [
+        "foley",
+        "dog-bark"
+      ],
+      "duration": 0.55,
+      "mix": "normal",
+      "foley": "dog-bark",
+      "source": "sliced from dog-bark-frantic (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-dog-bark-3",
+      "type": "sfx",
+      "file": "sfx/foley/dog-bark_3.mp3",
+      "tags": [
+        "foley",
+        "dog-bark"
+      ],
+      "duration": 0.55,
+      "mix": "normal",
+      "foley": "dog-bark",
+      "source": "sliced from dog-bark-frantic (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-dog-bark-4",
+      "type": "sfx",
+      "file": "sfx/foley/dog-bark_4.mp3",
+      "tags": [
+        "foley",
+        "dog-bark"
+      ],
+      "duration": 0.55,
+      "mix": "normal",
+      "foley": "dog-bark",
+      "source": "sliced from dog-bark-inside (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-dog-bark-5",
+      "type": "sfx",
+      "file": "sfx/foley/dog-bark_5.mp3",
+      "tags": [
+        "foley",
+        "dog-bark"
+      ],
+      "duration": 0.55,
+      "mix": "normal",
+      "foley": "dog-bark",
+      "source": "sliced from dog-bark-inside (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-dog-bark-small-1",
+      "type": "sfx",
+      "file": "sfx/foley/dog-bark-small_1.mp3",
+      "tags": [
+        "foley",
+        "dog-bark-small"
+      ],
+      "duration": 0.5,
+      "mix": "normal",
+      "foley": "dog-bark-small",
+      "source": "sliced from terrier-bark-once (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
     }
   ]
 }

@@ -22,10 +22,7 @@
       "fol-step-concrete-run-2",
       "fol-step-concrete-run-3",
       "fol-step-concrete-run-4",
-      "fol-step-concrete-run-5",
-      "fol-step-concrete-run-6",
-      "fol-step-concrete-run-7",
-      "fol-step-concrete-run-8"
+      "fol-step-concrete-run-5"
     ],
     "step-road-walk": [
       "fol-step-road-walk-1",
@@ -301,8 +298,7 @@
       "fol-swish-heavy-1",
       "fol-swish-heavy-2",
       "fol-swish-heavy-3",
-      "fol-swish-heavy-4",
-      "fol-swish-heavy-5"
+      "fol-swish-heavy-4"
     ],
     "gun-pistol": [
       "fol-gun-pistol-1",
@@ -365,7 +361,77 @@
     ],
     "pin-ext": [
       "fol-pin-ext-1"
+    ],
+    "bow-release": [
+      "fol-bow-release-1"
+    ],
+    "xbow-shot": [
+      "fol-xbow-shot-1"
+    ],
+    "xbow-span": [
+      "fol-xbow-span-1",
+      "fol-xbow-span-2"
+    ],
+    "arrow-flight": [
+      "fol-arrow-flight-1",
+      "fol-arrow-flight-2"
+    ],
+    "arrow-body": [
+      "fol-arrow-body-1"
+    ],
+    "arrow-wood": [
+      "fol-arrow-wood-1",
+      "fol-arrow-wood-2"
+    ],
+    "arrow-ground": [
+      "fol-arrow-ground-1"
+    ],
+    "arrow-pull": [
+      "fol-arrow-pull-1"
+    ],
+    "quiver-draw": [
+      "fol-quiver-draw-1"
+    ],
+    "xbow-hand": [
+      "fol-xbow-hand-1",
+      "fol-xbow-hand-2"
+    ],
+    "xbow-latch": [
+      "fol-xbow-latch-1",
+      "fol-xbow-latch-2"
+    ],
+    "hoof-walk": [
+      "fol-hoof-walk-1"
+    ],
+    "hoof-trot": [
+      "fol-hoof-trot-1"
+    ],
+    "hoof-gallop": [
+      "fol-hoof-gallop-1",
+      "fol-hoof-gallop-2"
+    ],
+    "horse-whinny": [
+      "fol-horse-whinny-1"
+    ],
+    "horse-snort": [
+      "fol-horse-snort-1"
+    ],
+    "dog-bark": [
+      "fol-dog-bark-1",
+      "fol-dog-bark-2",
+      "fol-dog-bark-3",
+      "fol-dog-bark-4",
+      "fol-dog-bark-5"
+    ],
+    "dog-bark-small": [
+      "fol-dog-bark-small-1"
+    ],
+    "dog-growl": [
+      "fol-dog-growl-1"
+    ],
+    "dog-yelp": [
+      "fol-dog-yelp-1"
     ]
   },
-  "updated": "2026-11-22"
+  "updated": "2026-11-23"
 }

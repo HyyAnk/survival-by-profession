@@ -5,7 +5,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { CHANNEL_DIR, readJson } from "../lib/common.mjs";
 
-export const FOLEY_V = 5; // v5 (motion 32): extinguisher hits / sprays / pin — older shots unchanged; // bump when the event rules change (v4: spatial pan, distance EQ, indoor room)
+export const FOLEY_V = 8; // v8: animals (hooves by gait, horse whinny / snort, dog bark / growl / yelp) — v7: archery (bow / crossbow release, arrow flight + landing, crank, pull / quiver) — v6: natural step cadence, root-speed gating (> 28 u/s), zombie/metal attenuation, max 2 steps/s (v5: motion 32 ext; v4: spatial)
 
 /** FFmpeg acoustic filter chain for spatial audio: distance low-pass + subtle indoor early reflections + constant-power stereo pan. */
 export function spatialFilter({ pan = 0, dist = 0, room = false } = {}) {
@@ -111,6 +111,14 @@ const PLAN_CLASS = [
   // 2026-11-22 (motion 35 fight-gen SFX): a head slammed into a wall IS the blow (the "wall" exclusion below is for doors / walls hit by
   // other things); a whoosh / swish of a missed blow is the swing cue
   ["hit", /^head-slam/, /(?!)/],
+  ["hoof", /^horse-(hooves|trot|gallop)|^hoof|cattle-gallop/, /(?!)/], // animals (2026-11-23)
+  ["animal", /^horse-(whinny|neigh|snort)|^dog-(bark|growl|yelp|whine)|terrier-bark/, /(?!)/],
+  // archery (2026-11-23): an arrow / bolt landing is the hit; the release, the crank, an arrow pulled / drawn have their own classes
+  ["hit", /^arrow-(hit|wood|grass)|^shuriken-thunk/, /(?!)/],
+  ["bow", /bow-release|bowstring|crossbow-shot|^bow-shot|arrow-release/, /(?!)/],
+  ["whoosh", /^arrow-(flight|hiss)/, /(?!)/],
+  ["crank", /crossbow-crank|crossbow-span/, /(?!)/],
+  ["apull", /^arrow-pull|quiver-draw/, /(?!)/],
   ["swish", /^punch-whoosh-miss$/, /(?!)/], // only this name: fire / throw / swing whooshes of built episodes keep their mix
   ["gun", /gunshot|gunfire|gun-shots?|shots?-|-shots?\b|shotgun-(blast|boom)|rifle-(shot|crack|burst|volley|pair|hip)|pistol-(shot|boom)|carbine-(crack|suppressed)|volley|muzzle-blast|hmg-|machine-gun/, /pump|rack|load|click|cock|mag|shell|break|drop|shove|flame|weeder|holster|draw|empty|dry|sling|clatter|pickup|wipe/],
   ["step", /footsteps?|(^|-)steps?(-|$)|stomp|stride|shuffle|stagger|sneak|(^|-)walk(ing)?(-|$)|(^|-)run(ning)?(-|$)/, /tap|water|engine|motor|treadmill|escalator|crowd|herd|stampede|horde|pack/],
@@ -121,7 +129,7 @@ const PLAN_CLASS = [
   ["door", /(^|-)door(-|$)|shutter|hatch|latch|gate-(slam|creak|clang|shut|open)/, /pounding|fists|hammer|knock|rattle|strain|hands|bang-far|far/],
 ];
 export function planClass(name) { for (const [k, re, no] of PLAN_CLASS) if (re.test(name) && !no.test(name)) return k; return null; }
-const WIN = { swish: [-0.2, 0.15], step: [-0.05, 2.6], gun: [-0.25, 0.9], hit: [-0.2, 0.2], fall: [-0.3, 0.35], door: [-0.5, 0.6], spray: [-0.4, 1.0], pin: [-0.4, 0.4] };
+const WIN = { swish: [-0.2, 0.15], step: [-0.05, 2.6], gun: [-0.25, 0.9], hit: [-0.2, 0.2], fall: [-0.3, 0.35], door: [-0.5, 0.6], spray: [-0.4, 1.0], pin: [-0.4, 0.4], bow: [-0.25, 0.3], whoosh: [-0.2, 0.3], crank: [-0.6, 1.4], apull: [-0.4, 0.5], hoof: [-0.1, 2.5], animal: [-0.4, 0.6] };
 /** the foley cues of one shot that a planned SFX does not already cover; `sfx` = the shot's planned cues (shot clock) */
 export function foleyFor(cues, sfx = [], shotDur = Infinity) {
   const planned = (sfx || []).map((c) => (typeof c === "string" ? { name: c, at: 0 } : c)).filter((c) => !c._m28 && !c._m29)
