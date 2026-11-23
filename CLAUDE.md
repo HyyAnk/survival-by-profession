@@ -342,6 +342,16 @@ FLINCH shielding the face (far), by distance in figure heights, through the knoc
 (FOLEY_V 10). Any level: steps `light_molotov` / `throw_molotov` (the pool is a `fuel_sheet`, the dead in it `burn`, crowds get a burn wave) /
 `throw_smoke`, objects `molotov`, `scorch`, `room_smoke` (a layer OVER the figures — never a depth fade), `smoke_grenade`, `stage.aftermath` (carry.mjs
 carries each blast's scorch / debris / column into the next shots on the same plate) — `pipeline/h2/guide/blasts-smoke.md`, regress `m45_check`.
+**46 = barricade pass** (owner 2026-11-23 approved, h2-init writes 46; 44 = the E018 fight-read fix, 45 = the parallel smoke / fire / explosion pass): one generic kit next to the
+one-off `door_hands` / `barricade` / `door_rack` / `porthole` (unchanged). At any level: OBJ `gap_arms` (the dead's arms through ANY gap — `shape`
+`slit` / `bars` / `boards` / `hole` / `car_window` / `under` / `over`; `faces`; `actors` behind drawn only inside the gap = stab / shoot a head through
+it as a normal strike target; `grab` wrist / collar / pack + `by` ally; `hits` / step `hit_arm { obj, chop }` — a chop is a dry dust puff, the forearm
+drops, never blood), OBJ `boards` (planks over a window / doorway in perspective, `by`: held up + hammered one by one at the board's height, `crack` /
+`off`), OBJ `furniture` (desk, table, wardrobe, fridge, sofa, bookshelf, cabinet, chair, mattress in 3-D: `yaw`, `lay`, `tilt` (a chair under a
+handle), `stack`, `moves[].by` pushed with push_walk, `topple`; pair_carry `load: "<kind>"`), OBJ `assault` (the door gives a finger's width per hit,
+`pieces` skid / shake / crack, `brace` actors jolt, `breach` opens a gap with arms, `collapse`), brace / pull / chop poses (`*46`), auto foley
+(nails, bangs, cracks, topples, chops). At motion 46: an arm by a written blow jerks back, a gap actor killed leaves its arms limp, a brace pose by an
+assault door jolts unnamed — `pipeline/h2/guide/barricades.md`, regress `m46_check`.
 **Scenes inside a car** (owner 2026-11-23, no motion level): `car_cabin` (view `side` = the car cut away on a tracking shot, `front` =
 through the windscreen, `rear` = from the back seat; the PLATE is the outside with no car in it), seats `driver` / `passenger` / `back` / `back2` /
 `back3` (`ride` + `seat`; a posed rider stays seated), the drive `speed` / `steer` / `brake` / `bumps` / `crash` moves the riders; a car seen from
