@@ -1,4 +1,4 @@
-# Barricade pass (motion 45)
+# Barricade pass (motion 46)
 
 Owner 2026-11-23 asked whether the engine should get better barricades and the dead's arms through gaps, and approved a pass. Barricade
 scenes are in almost every zombie story, but before this pass the engine only had one-off pieces built for one episode each:
@@ -13,26 +13,26 @@ scenes are in almost every zombie story, but before this pass the engine only ha
 | "You hack at the arm", "the hand drops to the floor" | actor step `hit_arm` (+ `chop: true`) — or `gap_arms` `hits` |
 | "You nail boards over the window" | `boards` with `by: "<actor>"` (each board held up + hammered, poses built for its height) |
 | "You shove the wardrobe across the door", "the two of you carry the table over" | `furniture` + `moves[].by` (push) / `pair_carry` with a furniture `load` |
-| "A chair jammed under the handle" | `furniture` `kind: "chair"` + `tilt` (+ pose `wedge45` for the one jamming it) |
+| "A chair jammed under the handle" | `furniture` `kind: "chair"` + `tilt` (+ pose `wedge46` for the one jamming it) |
 | "The door bangs, a finger's width each time, the wardrobe skids, the boards crack" | `assault` (the conductor: writes the keys onto the door / furniture / boards / door_rack / barricade) |
-| "You put your back against the door" | poses `brace_back45` / `brace_shoulder45` / `brace_low45` + `assault.brace` |
+| "You put your back against the door" | poses `brace_back46` / `brace_shoulder46` / `brace_low46` + `assault.brace` |
 | "The door gives — arms everywhere", "the whole barricade comes down" | `assault.breach` / `assault.collapse` |
 
-Engine: `channel/h2/src/rig/99e_barricade45.js` (poses) + `channel/h2/src/stage/99o_barricade45.js` (OBJ `gap_arms` / `boards` /
-`furniture` / `assault`, mount hook `barricade45`, the pair_carry furniture loads, `H2Stage.B45` for the tools). One line in
-`30_shot_runtime.js` (`S.m45`). Demos (engine check, not the video): `episodes/H2-E018_teacher_zombie/h2/_demo/barricade45_gaps.json`
+Engine: `channel/h2/src/rig/99f_barricade46.js` (poses) + `channel/h2/src/stage/99r_barricade46.js` (OBJ `gap_arms` / `boards` /
+`furniture` / `assault`, mount hook `barricade46`, the pair_carry furniture loads, `H2Stage.B46` for the tools). One line in
+`30_shot_runtime.js` (`S.m46`). Demos (engine check, not the video): `episodes/H2-E018_teacher_zombie/h2/_demo/barricade46_gaps.json`
 (bars + a stab through them, a grab + ally + chop, a door slit + hands under the door, a hole in a wall + a wall top, a car window),
-`barricade45_boards.json` (nailing a doorway shut, then the assault on the boards), `barricade45_furniture.json` (every kind, a push, a
-pair carry, a chair tilting), `barricade45_assault.json` (a door barricaded with furniture, a bracer, hits, breach, collapse); previews
-`node pipeline/h2/preview.mjs episodes/H2-E018_teacher_zombie --file h2/_demo/barricade45_<name>.json --tag b45_<name>`. Regress set
-`m45_check`.
+`barricade46_boards.json` (nailing a doorway shut, then the assault on the boards), `barricade46_furniture.json` (every kind, a push, a
+pair carry, a chair tilting), `barricade46_assault.json` (a door barricaded with furniture, a bracer, hits, breach, collapse); previews
+`node pipeline/h2/preview.mjs episodes/H2-E018_teacher_zombie --file h2/_demo/barricade46_<name>.json --tag b46_<name>`. Regress set
+`m46_check`.
 
-Everything NEW (objects, keys, steps, poses) works at any motion level. Only the automatic parts wait for **motion 45** (h2/cast.json
-`motion: 45` — h2-init writes it — or a shot's `stage.motion: 45`):
+Everything NEW (objects, keys, steps, poses) works at any motion level. Only the automatic parts wait for **motion 46** (h2/cast.json
+`motion: 46` — h2-init writes it — or a shot's `stage.motion: 46`):
 - an arm by a written blow jerks back by itself: any `strike` whose contact lands within ≈ 22 units of an arm's hand (a blow at a dead one
   standing at the gap, a swing that passes the arms) — no `hits` to write;
 - the dead named in `gap_arms.actors` own the arms whose roots are nearest them: when one is killed, its arms go limp and slide back in;
-- an actor in a brace pose (`brace_back45` / `brace_shoulder45` / `brace_low45`) by an `assault` door jolts with every hit without being
+- an actor in a brace pose (`brace_back46` / `brace_shoulder46` / `brace_low46`) by an `assault` door jolts with every hit without being
   named in `brace`.
 
 Cartoon, never gory: a chopped arm is a dry dust puff, the forearm and hand drop and lie still, the stump pulls back. No blood, ever.
@@ -68,13 +68,13 @@ on a wall; `[s_a, s_b]` = along the root line, a wall top running into the dista
 them). **Real dead**: `actors: ["<key>", …]` — dead actors standing behind the barrier (give them `pose: "z_front"` facing the camera, a
 floor y just behind the barrier line) are drawn ONLY inside the openings, every frame. Strike them through the gap like any target:
 `strike { target, pose: "auto", weight: "kill", pt: "head", step: false }` — reach-check and the fight matrix measure them as usual; the
-body falls behind the barrier (cut by the openings). At motion 45 their arms go limp when they die.
+body falls behind the barrier (cut by the openings). At motion 46 their arms go limp when they die.
 
 **Grabs**: `grab: [{ arm (index, 0), actor, at, part: "wrist" | "collar" | "pack", pull? (px toward the gap; default a third of the way,
 ≤ 16 units), free? (t: he breaks free; default the first hit on that arm, else at + 1.6), by?: "<ally>", after? ("alert"), steps?: false }]`
 — the arm's hand closes on his hand 0 / neck / back and follows it every frame (stretching up to 1.3 × its length). The engine writes his
-steps: he faces the gap (wrist) or away from it (collar / pack: `pulled_back45`), `pulled45` + a `go` toward the gap with a `struggle`, then
-at `free` he lurches back clear. `by`: the ally runs in behind him, both hands on his back (`help_pull45` + `grip`), and heaves him back
+steps: he faces the gap (wrist) or away from it (collar / pack: `pulled_back46`), `pulled46` + a `go` toward the gap with a `struggle`, then
+at `free` he lurches back clear. `by`: the ally runs in behind him, both hands on his back (`help_pull46` + `grip`), and heaves him back
 at `free`. A rider (`ride`) or `steps: false`: the arm only holds the point (write his acting yourself).
 
 **Hits / chops**: actor step `hit_arm: { obj: "<gap_arms id>", arm? (default the arm whose hand is nearest), chop?: true, pose?, wind?,
@@ -151,21 +151,21 @@ bias px), `z`.
 `creep` (0: added to `hold` per hit — "a finger's width more each time"), `pieces: ["<id>"]` (what takes the hits: `furniture` shakes and
 skids `skid` px (3) per hit along its `push`; `boards` jolt, every other hit cracks a board, the middle one springs off at the breach, all
 come off at the collapse; `door_rack` shakes + skids; the E032 `barricade` topples at the collapse), `brace: ["<actor>"]` (each hit jolts
-him off the door 3 units and he shoves back; at the collapse he is thrown clear into `brace_low45`), `breach: t | { at, open (0.16), arms
+him off the door 3 units and he shoves back; at the collapse he is thrown clear into `brace_low46`), `breach: t | { at, open (0.16), arms
 (4), faces?, actors?, side? }` (the door bursts to `open`; a `gap_arms` slit on that door is added), `collapse: t | { at, open (1), skid
 (40), dir, topple: false }` (the door flies open, furniture skids and topples, boards come off), `amp` (shake px, 3), `dust: false` (dust
 sifting off the door's top edge per hit). Pair with `fx.shake` on the big hits / the collapse and the bang SFX the auto foley adds.
 
 ## Poses (rig)
 
-`brace_shoulder45` (shoulder into the door ahead), `brace_back45` (back against the door behind him), `brace_low45` (slid down against it),
-`push_hold45`, `wedge45` (jamming a chair under a handle), `hold_board45`, `hammer_up45` → `hammer_hit45`, `pulled45` (grabbed by the
-wrist, leaning back), `pulled_back45` (grabbed from behind), `help_pull45` (the ally), `arm_chop45_wind` → `arm_chop45`, `arm_stab45`,
-`arm_bash45_wind` → `arm_bash45`. The nailing and `hit_arm` steps build their own poses for the height they work at.
+`brace_shoulder46` (shoulder into the door ahead), `brace_back46` (back against the door behind him), `brace_low46` (slid down against it),
+`push_hold46`, `wedge46` (jamming a chair under a handle), `hold_board46`, `hammer_up46` → `hammer_hit46`, `pulled46` (grabbed by the
+wrist, leaning back), `pulled_back46` (grabbed from behind), `help_pull46` (the ally), `arm_chop46_wind` → `arm_chop46`, `arm_stab46`,
+`arm_bash46_wind` → `arm_bash46`. The nailing and `hit_arm` steps build their own poses for the height they work at.
 
 ## Sound
 
-`H2Stage.B45.events(S)` → foley.mjs (no motion gate: only these objects make them): each nail (`hit-blunt`), each assault hit (`door-slam`
+`H2Stage.B46.events(S)` → foley.mjs (at motion 46, like the water foley at 43): each nail (`hit-blunt`), each assault hit (`door-slam`
 / `door-slam-metal` for a steel door), a board cracking / springing off and a piece toppling (`fall-wood`), the collapse, a chop
 (`hit-blade`), a blow at an arm (`hit-blunt`). Scrapes of furniture pushed have no kit sound yet (add an SFX cue).
 
