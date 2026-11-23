@@ -290,6 +290,7 @@ for (const s of shots) {
     for (const w of S._m23warn || []) W(s.id, `motion 23 tired / winded: ${w}`); // breath / tired / slide_down below motion 23, an unknown tired pose, slide_down not from lean_wall (stage.js "motion 23 pass")
     for (const w of S._m22warn || []) W(s.id, `motion 22 guns on the move / hand-overs: ${w}`); // give / grab_item / aim_move / throw_grenade / muzzle_shove / lean_on / gunfire pb fields, steps below motion 22 (stage.js "motion 22 pass")
     for (const w of S._m21warn || []) W(s.id, `motion 21 loadout: ${w}`); // draw from an empty slot, stow into a taken slot, two long guns in one slot, steps below motion 21 (stage.js "motion 21 pass: loadout")
+    for (const w of S._wrwarn || []) W(s.id, `writing / sign: ${w}`); // OBJ writing / sign (stage.js "writing + signs"): letters under 16 px on screen, an unknown writer / holder (guide/writing-text.md)
     const out = {};
     const N = 12;
     let nanHit = null;
