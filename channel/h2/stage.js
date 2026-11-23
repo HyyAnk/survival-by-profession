@@ -5978,7 +5978,7 @@
       S.m33 = !!((c32 && c32.motion >= 33) || (st && st.motion >= 33)); if (H.MATRIX) H.MATRIX._shot33 = S.m33; // motion 33: fight accuracy (M33S)
       S.m34 = !!((c32 && c32.motion >= 34) || (st && st.motion >= 34)); // motion 34: living gunmen (GUN34, a mount pre hook)
       S.m35 = !!((c32 && c32.motion >= 35) || (st && st.motion >= 35)); // motion 35: hand to hand (HAND35, a mount pre hook)
-      S.m37 = !!((c32 && c32.motion >= 37) || (st && st.motion >= 37)); if (H.MATRIX) H.MATRIX._shot37 = S.m37; S.m38 = !!((c32 && c32.motion >= 38) || (st && st.motion >= 38)); S.m39 = !!((c32 && c32.motion >= 39) || (st && st.motion >= 39)); /* motion 39: an animal walking along the depth turns head-on / away */ // motion 38: archery — a bow shot during a go shoots on the move; motion 37: backlog visual fixes 2026-11-23 (down / tumble slope by screen angle, pitchfork tips, …)
+      S.m37 = !!((c32 && c32.motion >= 37) || (st && st.motion >= 37)); if (H.MATRIX) H.MATRIX._shot37 = S.m37; S.m38 = !!((c32 && c32.motion >= 38) || (st && st.motion >= 38)); S.m39 = !!((c32 && c32.motion >= 39) || (st && st.motion >= 39)); S.m40 = !!((c32 && c32.motion >= 40) || (st && st.motion >= 40)); /* motion 40: riot kit (99k_riot_axe40.js) */ /* motion 39: an animal walking along the depth turns head-on / away */ // motion 38: archery — a bow shot during a go shoots on the move; motion 37: backlog visual fixes 2026-11-23 (down / tumble slope by screen angle, pitchfork tips, …)
     }
     S.m15 = M15cast() || !!(st && st.motion >= 15); // M15: decided here, kept on the shot (S.m15) and its actors (A._m15)
     S.m17 = M17cast() || !!(st && st.motion >= 17); // M17 fire pass: decided here, read by objects (o._stage.m17), burning actors and crowds
@@ -43596,6 +43596,9 @@
   //     dir?: 1 | -1, z? } — a drum / water-cooler bottle on its side, turned by the distance it travels.
   //  5. pair_carry `load: "bench"` — a steel lab bench (worktop + four legs + a foot rail), PC25.LOAD.bench + a draw hook (`sp.draw`).
   //  6. smoke `area: [x0, y0, x1, y1]` (the motes form) — the source = the area's bottom edge, w = its width, h = its height.
+  //     (motion ≥ 36, or `z` / `sort: true`) smoke is DEPTH-SORTED at its source line (`z` = override; `front: true` = over everything,
+  //     `sort: false` / `layer: "back"` = the old back layer under every figure and cut-out). Before, it lay UNDER every plate cut-out, so a
+  //     shot's occluder polygons (walls, a bench stack) cut it into hard straight-edged blocks — the H2-E018 V04 "white rectangle".
   //  7. weapon light: carbine / marksman `light: true | { len? (units, 260), spread? (deg, 9), color?, k? }` — a torch beam from the
   //     gun's light that follows the gun, and a light on the figures it falls on (motion 29 rim).
   {
@@ -43654,6 +43657,12 @@
             S.shot = { ...S.shot, stage: { ...S.shot.stage, lights: nc } };
           }
         }
+      }
+      for (const ob of S.objs) { // 6c. smoke sorted by depth (its source line) among the figures and the plate cut-outs
+        const o = ob.o; if (o.type !== "smoke" || o.front || o.layer === "back") continue;
+        if (!(typeof o.z === "number" || o.sort === true || (on36 && o.sort !== false))) continue;
+        ob.sortable = true;
+        if (typeof o.z !== "number" && o.y == null && Array.isArray(o.area)) hid13b(o, "_z", Math.max(o.area[1], o.area[3]));
       }
       for (const ob of S.objs) {
         if (ob.o.type !== "roll") continue;
@@ -44170,7 +44179,7 @@
   //    to?: [x, y] }`: the rider sits on the saddle point every frame (rising and dipping with the gait, tilting with a rear / buck),
   //    `ride_horse` at a walk / trot, `ride_gallop` at a gallop; a named pose on the rider keeps the ride legs (aim poses too)
   //  - dogs: steps `bite: { target, part?: "leg" | "arm", hold? (1.2), pull? (14 units), topple?: true, getup?, lunge?: false, after? }`,
-  //    `bark_at: { target, dur? (1.6), rate? }`, `knocked: { dir?, dist? (40), getup? (1.2) }`
+  //    `bark_at: { target, dur? (1.6), rate? }`, `knocked: { by?, dir?, dist? (70), getup? (1.2) }`
   let H2_ANIM39 = null;
   {
     const HORSE_PACE = { walk: 1.15, trot: 1.6, run: 1.9, sprint: 1.9 };
@@ -44215,14 +44224,14 @@
           if (q.knocked) { const K = q.knocked === true ? {} : q.knocked, T = q.t; let [dx, dy] = posBefore(D, T); const hs = hsOf39(S, D, dy), B = K.by && S.actors[K.by];
             let dir = K.dir ?? -(faceBefore(D, T) || 1), fD = faceBefore(D, T) || 1;
             if (B) { // weak-spot pass: knocked BY a figure — the dog is in its reach (it springs in first when it is not) and that figure swats
-              const [bx, by] = posBefore(B, T), side = Math.sign(dx - bx) || -1, reach = 30 * hsOf39(S, B, by);
+              const [bx, by] = posBefore(B, T), side = Math.sign(dx - bx) || -1, reach = 42 * hsOf39(S, B, by);
               if (Math.abs(dx - bx) > reach + 6 * hs) { const to = [bx + side * reach, by]; extra.push({ t: T - 0.4, go: { to, dur: 0.34, pose: "lunge", face: -side } }); dx = to[0]; dy = to[1]; }
               fD = -side; if (K.dir == null) dir = side;
               (B.do ||= []).push({ t: T - 0.2, pose: B.spec && B.spec.kind === "zombie" ? "z_reach_down" : "kick", blend: 0.14 }, { t: T + 0.45, pose: poseBefore(B, T - 0.25) || "stand", blend: 0.3 }); B.do.sort((a, b) => a.t - b.t);
             }
-            const dist = (K.dist ?? 40) * hs;
-            extra.push({ t: T, go: { to: [dx + dir * dist, dy], dur: 0.32, pose: "fall", face: fD } }, { t: T + 0.33, pose: "lie", blend: 0.12 });
-            if (K.getup !== false) extra.push({ t: T + 0.33 + (K.getup ?? 1.2), pose: "stand", blend: 0.35 }); }
+            const dist = (K.dist ?? 70) * hs;
+            extra.push({ t: T, go: { to: [dx + dir * dist, dy], dur: 0.42, pose: "fall", face: fD, arc: 22 * hs } }, { t: T + 0.43, pose: "lie", blend: 0.12 });
+            if (K.getup !== false) extra.push({ t: T + 0.43 + (K.getup ?? 1.2), pose: "stand", blend: 0.35 }); }
         }
         if (extra.length) D.do = [...(D.do || []), ...extra].sort((a, b) => a.t - b.t);
       }
@@ -44331,7 +44340,7 @@
     // ---------------- mount (pre hook): the gate, the guard flag, the steps, the over-the-rim blows
     function pre40(S) {
       const c = window.H2_DATA && window.H2_DATA.cast, st = S.shot.stage || {};
-      const m40 = hid40(S, "m40", !!((c && c.motion >= 40) || (st && st.motion >= 40)));
+      const m40 = S.m40 ?? !!((c && c.motion >= 40) || (st && st.motion >= 40)); // S.m40: set with m37..m39 in 30_shot_runtime.js
       const M = H.MATRIX;
       for (const ob of S.objs) if (ob.o.type === "chop_block") hid40(ob.o, "_sp40", []); // this mount's split_wood times (the shot's own object: never written to)
       for (const A of S.list) {

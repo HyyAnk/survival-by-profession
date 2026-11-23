@@ -68,7 +68,7 @@ lingered on. Stage every kill as a beat: wind-up → contact (impact / bullet_hi
   `aim_kneel` (motion ≥ 13, H2-E036: a real kneeling firing stance — rear knee ON the ground under the hip, its shin flat behind, front
   foot planted ahead with the thigh level and the shin upright, torso upright, gun shouldered; below 13 the old low squat-like pose) ·
   `aim_prone` (on the belly, propped on the elbows) · `hip_fire` · `ready` · `butt_wind` → `butt_strike` (the
-  stock driven forward at a head) · `butt_down` (at one on the ground). Cycle `reload` (rate ≈ 0.6: mag out, new mag from the
+  stock driven forward at a head) · `butt_down` (at one on the ground). Cycle `reload` (motion ≥ 36: the CLEAR reload — gun tipped, mag to the hip pouch, slap, charging handle, cast-items.md "H2-E018 v13b items"; rate ≈ 0.6: mag out, new mag from the
   chest pouch, slap, charging handle). Pass 2F (H2-E033): `cycle: { name: "reload", pose: "kneel" | "crouch" }` reloads on one knee /
   crouched (the hands follow the lower shoulder); `kind: "shells", n: 4` = the SHOTGUN shell feed (the trigger hand holds the gun at
   the chest, the support hand takes a red shell from the belt and thumbs it in under the receiver, n times, then racks the pump;

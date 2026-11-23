@@ -30,7 +30,7 @@
     // ---------------- mount (pre hook): the gate, the guard flag, the steps, the over-the-rim blows
     function pre40(S) {
       const c = window.H2_DATA && window.H2_DATA.cast, st = S.shot.stage || {};
-      const m40 = hid40(S, "m40", !!((c && c.motion >= 40) || (st && st.motion >= 40)));
+      const m40 = S.m40 ?? !!((c && c.motion >= 40) || (st && st.motion >= 40)); // S.m40: set with m37..m39 in 30_shot_runtime.js
       const M = H.MATRIX;
       for (const ob of S.objs) if (ob.o.type === "chop_block") hid40(ob.o, "_sp40", []); // this mount's split_wood times (the shot's own object: never written to)
       for (const A of S.list) {

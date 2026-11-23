@@ -13,6 +13,9 @@
   //     dir?: 1 | -1, z? } — a drum / water-cooler bottle on its side, turned by the distance it travels.
   //  5. pair_carry `load: "bench"` — a steel lab bench (worktop + four legs + a foot rail), PC25.LOAD.bench + a draw hook (`sp.draw`).
   //  6. smoke `area: [x0, y0, x1, y1]` (the motes form) — the source = the area's bottom edge, w = its width, h = its height.
+  //     (motion ≥ 36, or `z` / `sort: true`) smoke is DEPTH-SORTED at its source line (`z` = override; `front: true` = over everything,
+  //     `sort: false` / `layer: "back"` = the old back layer under every figure and cut-out). Before, it lay UNDER every plate cut-out, so a
+  //     shot's occluder polygons (walls, a bench stack) cut it into hard straight-edged blocks — the H2-E018 V04 "white rectangle".
   //  7. weapon light: carbine / marksman `light: true | { len? (units, 260), spread? (deg, 9), color?, k? }` — a torch beam from the
   //     gun's light that follows the gun, and a light on the figures it falls on (motion 29 rim).
   {
@@ -71,6 +74,12 @@
             S.shot = { ...S.shot, stage: { ...S.shot.stage, lights: nc } };
           }
         }
+      }
+      for (const ob of S.objs) { // 6c. smoke sorted by depth (its source line) among the figures and the plate cut-outs
+        const o = ob.o; if (o.type !== "smoke" || o.front || o.layer === "back") continue;
+        if (!(typeof o.z === "number" || o.sort === true || (on36 && o.sort !== false))) continue;
+        ob.sortable = true;
+        if (typeof o.z !== "number" && o.y == null && Array.isArray(o.area)) hid13b(o, "_z", Math.max(o.area[1], o.area[3]));
       }
       for (const ob of S.objs) {
         if (ob.o.type !== "roll") continue;

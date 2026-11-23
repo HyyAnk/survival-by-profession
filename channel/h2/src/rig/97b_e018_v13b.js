@@ -13,6 +13,7 @@
   //    its origin like the carried one).
   //    Guide: pipeline/h2/guide/cast-items.md "H2-E018 v13b items".
   {
+    const RL13 = { on: () => { const c = window.H2_DATA && window.H2_DATA.cast; return !!((c && c.motion >= 36) || (H2_MATRIX && H2_MATRIX._shot37)); } }; // the clear reload's gate (below)
     const LENS13B = { carbine: [22.2, 0.2], marksman: [24.8, 0.2] }, WELL13B = { carbine: [4.6, 8.6], marksman: [4.8, 8.6] };
     const TORCH13B = { carbine: 13.6, marksman: 16.2 };
     // the empty well / the torch, made on first use (an old prop never gets them: its DOM stays identical)
@@ -40,7 +41,38 @@
         g0(g, o);
         sync13b(g, type, o);
         const p0 = g.__place;
-        if (p0) g.__place = (J, st, pr) => { const r = p0(J, st, pr); sync13b(g, type, (st && st.prop) || pr || o); return r; };
+        if (p0) g.__place = (J, st, pr) => {
+          const r = p0(J, st, pr); sync13b(g, type, (st && st.prop) || pr || o);
+          if (J && J.mag && g.__hmag && !g.__hm13 && RL13.on()) { g.__hm13 = true; g.__hmag.setAttribute("fill", "#5a6169"); } // the clear reload: the magazine in the hand reads on a black glove
+          return r;
+        };
+      };
+    }
+    // ---- the CLEAR reload (owner weak spot "the reload freezes", H2-E018 v13b): the old cycle moves only the support hand ~10 units in front
+    // of the chest — with a black magazine on a black glove it reads as a figure holding one pose. On at motion ≥ 36 (cast, or a shot of its own
+    // at 37+) or cycle `clear: true` (`clear: false` = the old one): the muzzle tips up and the head looks down at the well while the magazine
+    // is out, the hand drops the old one to the belt pouch at the hip and comes back with the new one, a slap jolts the body, the charging
+    // handle is pulled back to the cheek; the held magazine is drawn grey with a highlight. Shotgun shells (`kind: "shells"`) are untouched.
+    {
+      const M36R = RL13.on;
+      const rl0 = CYCLE.reload;
+      CYCLE.reload = (ph, c) => {
+        const o = rl0(ph, c);
+        if (c && c.kind === "shells") return o;
+        if (!((c && c.clear === true) || (M36R() && !(c && c.clear === false)))) return o;
+        const p = ((ph % 1) + 1) % 1, cl = (v) => Math.max(0, Math.min(1, v));
+        const k = smooth(cl((p - 0.06) / 0.12)) * (1 - smooth(cl((p - 0.64) / 0.14))); // the gun tipped up / the head down while the mag is out
+        const slap = p > 0.58 && p < 0.7 ? Math.sin(Math.PI * (p - 0.58) / 0.12) : 0, rack = p > 0.74 && p < 0.9 ? Math.sin(Math.PI * (p - 0.74) / 0.16) : 0;
+        const arm1 = (o.arms && o.arms[1]) || { a: 20, e: 60 };
+        const out = { ...o, aim: (o.aim ?? 22) - 28 * k, ht: (o.ht || 0) + 12 * k + 4 * slap, lean: (o.lean || 0) + 5 * slap - 3 * rack };
+        if (p > 0.12 && p < 0.62) { // off the gun: well → belt pouch (hip, forward) → well, on the tipped gun
+          const J = joints({ ...out, grip2: false, arms: [{ a: 20, e: 40 }, arm1] }), ar = out.aim * D2R, h = J.hand[1];
+          const wp = [h[0] + 6.6 * Math.cos(ar) - 1 * Math.sin(ar), h[1] + 6.6 * Math.sin(ar) + 1 * Math.cos(ar)], pouch = [J.sh[0] + 9, J.sh[1] + 30];
+          const u1 = smooth(cl((p - 0.12) / 0.16)), u2 = smooth(cl((p - 0.44) / 0.16));
+          const T = p < 0.28 ? lerpP(wp, pouch, u1) : p < 0.44 ? [pouch[0] + 1.5 * Math.sin((p - 0.28) * 40), pouch[1]] : lerpP(pouch, wp, u2);
+          out.grip2 = false; out.arms = [{ ik: T, elbow: "down" }, arm1];
+        } else if (p >= 0.72 && p < 0.9) out.grip2 = lerpP([-1.6, -6.4], [-7.5, -6.6], rack); // the charging handle pulled back to the cheek
+        return out;
       };
     }
     { // rifle_slung { mag: false, light: true } (the drawing is made once: the item does not change during a shot)

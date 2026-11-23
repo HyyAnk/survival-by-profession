@@ -288,7 +288,20 @@ above, a dog's barks through a bark / woof cycle (`dog-bark`, `dog-bark-small` f
 when knocked. A rider's legs are never heard as steps. Kit groups in pipeline/foley-kit.mjs (sources generated 2026-11-23: horse-hooves-walk,
 horse-trot-dirt, horse-gallop-dirt, horse-whinny, horse-snort, dog-growl, dog-yelp).
 
+### Weak-spot pass (same day)
+- **Front / back views for every four-legged animal** (horse, dogs, cattle, sheep, deer): actor `view: "front" | "back" | "side" | "auto"` or steps
+  `{ t, view }`; at **motion 39** (h2-init writes it) or `view: "auto"` an animal walking / running mostly along the depth turns head-on when it
+  comes down the screen and shows its rump when it goes up it. Front = chest, forelegs in front, the face (eyes, muzzle, ears, blaze, bridle);
+  back = haunches, hind legs, the tail (a horse's long tail, a dog's wagging, a cow's switch), the back of the head. The gait cycles still move
+  the legs (a lifted foot = shorter leg). A rider follows: `ride_front` / `ride_back` (astride, a leg down each side), behind the horse's head
+  head-on. Pose `lie_side` = alive on its side (eyes open; `lie_dead` closes them).
+- **The rider's far leg** is hidden behind the horse (both legs on one line in `ride_horse` / `ride_gallop`).
+- **`knocked: { by: "<key>" }`** — knocked BY that figure: the dog springs into its reach first (when it is not), that figure swats / kicks
+  (`z_reach_down` for the dead, `kick` for people) and the dog is flung `dist` (70 units) away in an arc, lands lying, gets up.
+- **A small dog biting an arm** (`bite { part: "arm" }` by a dog too small to reach it reared up): it leaps and HANGS off the forearm by its
+  jaws (pose `bite_hang`, attached to the dead one, drawn in front of it, legs dangling) for `hold`, the dead one shaking it, then drops off
+  and keeps snarling (`topple` still pulls the dead one down).
+
 ### Known limits
-- Side view only (front / back views and lying on the side: package 2). The rider is one figure drawn in front of the horse.
-- `knocked` does not check the dead one reaches the dog; `bite` puts the dog by the calf's x on the target's ground line (a much smaller dog
-  than the target bites below the knee whatever `part` says, a `bite_high` needs a big dog).
+- Front / back views are drawn straight on (no three-quarter view between them and the side); a horse turning on the spot cuts from side to
+  front. Lying animals stay in the side view.

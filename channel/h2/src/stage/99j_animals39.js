@@ -5,7 +5,7 @@
   //    to?: [x, y] }`: the rider sits on the saddle point every frame (rising and dipping with the gait, tilting with a rear / buck),
   //    `ride_horse` at a walk / trot, `ride_gallop` at a gallop; a named pose on the rider keeps the ride legs (aim poses too)
   //  - dogs: steps `bite: { target, part?: "leg" | "arm", hold? (1.2), pull? (14 units), topple?: true, getup?, lunge?: false, after? }`,
-  //    `bark_at: { target, dur? (1.6), rate? }`, `knocked: { dir?, dist? (40), getup? (1.2) }`
+  //    `bark_at: { target, dur? (1.6), rate? }`, `knocked: { by?, dir?, dist? (70), getup? (1.2) }`
   let H2_ANIM39 = null;
   {
     const HORSE_PACE = { walk: 1.15, trot: 1.6, run: 1.9, sprint: 1.9 };
@@ -50,14 +50,14 @@
           if (q.knocked) { const K = q.knocked === true ? {} : q.knocked, T = q.t; let [dx, dy] = posBefore(D, T); const hs = hsOf39(S, D, dy), B = K.by && S.actors[K.by];
             let dir = K.dir ?? -(faceBefore(D, T) || 1), fD = faceBefore(D, T) || 1;
             if (B) { // weak-spot pass: knocked BY a figure — the dog is in its reach (it springs in first when it is not) and that figure swats
-              const [bx, by] = posBefore(B, T), side = Math.sign(dx - bx) || -1, reach = 30 * hsOf39(S, B, by);
+              const [bx, by] = posBefore(B, T), side = Math.sign(dx - bx) || -1, reach = 42 * hsOf39(S, B, by);
               if (Math.abs(dx - bx) > reach + 6 * hs) { const to = [bx + side * reach, by]; extra.push({ t: T - 0.4, go: { to, dur: 0.34, pose: "lunge", face: -side } }); dx = to[0]; dy = to[1]; }
               fD = -side; if (K.dir == null) dir = side;
               (B.do ||= []).push({ t: T - 0.2, pose: B.spec && B.spec.kind === "zombie" ? "z_reach_down" : "kick", blend: 0.14 }, { t: T + 0.45, pose: poseBefore(B, T - 0.25) || "stand", blend: 0.3 }); B.do.sort((a, b) => a.t - b.t);
             }
-            const dist = (K.dist ?? 40) * hs;
-            extra.push({ t: T, go: { to: [dx + dir * dist, dy], dur: 0.32, pose: "fall", face: fD } }, { t: T + 0.33, pose: "lie", blend: 0.12 });
-            if (K.getup !== false) extra.push({ t: T + 0.33 + (K.getup ?? 1.2), pose: "stand", blend: 0.35 }); }
+            const dist = (K.dist ?? 70) * hs;
+            extra.push({ t: T, go: { to: [dx + dir * dist, dy], dur: 0.42, pose: "fall", face: fD, arc: 22 * hs } }, { t: T + 0.43, pose: "lie", blend: 0.12 });
+            if (K.getup !== false) extra.push({ t: T + 0.43 + (K.getup ?? 1.2), pose: "stand", blend: 0.35 }); }
         }
         if (extra.length) D.do = [...(D.do || []), ...extra].sort((a, b) => a.t - b.t);
       }

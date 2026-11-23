@@ -24,6 +24,8 @@ Collected 2026-11-23 from the dated sections below. The source episode / shot is
 - `jerrycan` has no pour tilt; no two-can carry prop (rope `load` cannot offset from the hand); no lying pose for a 305 px bed; no glasses-off step [E018, E029].
 - Missing props: bowling ball, round fire bell, transport helicopter with a rear ramp [E018 v05].
 - `dance_ticket` `read: true` (unmirrored text) should become the default at the next motion level [E038].
+- Motion 40 riot kit: a long tool (splitting axe, fire axe) on the BACK is not drawn (the motion-21 back slots draw guns only) [E039 Day 57];
+  a dead one the planner walks into a raised shield is not forced behind it in z-order (only `shield_take` / `shield_pin` put it at y − 3 px).
 
 **Gates / tools**
 - action-detail SAMEDEATH counts every sink kill as "back" although motion 18 B draws clawing / falling-back variants [E038 sh_s8_028].
@@ -234,5 +236,6 @@ box doors until rebuilt.
 ## Animals pass 1 (2026-11-23)
 - DONE — the horse + riding (mount / dismount, gallop seat, aim from the saddle), dogs that bite / hold / topple / bark / get knocked, animal
   foley, fight-gen dog beats, `who: "animal:<species>"` (guide/animals-farm-site.md "Animals pass 1").
-- OPEN (package 2 / 3, owner's choice) — animals in front / back views and lying on the side (open since H2-E005), gaze / tail / ear life, a lead
+- DONE 2026-11-23 (weak-spot pass) — animals in front / back views (motion 39 auto along the depth), riders head-on / from behind, lying on the side alive (`lie_side`), the rider's far leg hidden, `knocked { by }`, small dogs hanging off an arm.
+- OPEN (package 2 / 3, owner's choice) — gaze / tail / ear life, a three-quarter animal view, a lead
   on a dog, people carrying small animals; more species (cat, goat, pig, chicken, feral dog / wolf); the stiff rear view of galloping cattle.

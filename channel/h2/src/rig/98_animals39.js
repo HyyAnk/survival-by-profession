@@ -132,19 +132,19 @@
       // draw order: from the front the chest hides the hind legs and the head is in front; from behind the head is beyond the rump
       if (E._front !== front) { const ord = front ? [E.shadow, ...E.farLegs, E.tail, E.tailHair, E.neck, E.neckC, E.headB, E.body, E.tack, ...E.nearLegs, E.headF] : [E.shadow, ...E.farLegs, E.neck, E.neckC, E.headB, E.headF, E.body, E.tack, E.tail, E.tailHair, ...E.nearLegs]; for (const e of ord) if (e) E.g.appendChild(e); E._front = front; }
       E.headF.setAttribute("opacity", front ? 1 : 0); E.headB.setAttribute("opacity", front ? 0 : 1);
-      const legLen = sp.legU + sp.legL, wide = E.kind === "sheep" ? 0.62 : E.kind === "cattle" ? 0.5 : 0.42, W = sp.bh * wide, rear = Math.min(0, ap.tilt || 0), lift0 = -rear * 0.5;
+      const legLen = sp.legU + sp.legL, wide = E.kind === "sheep" ? 0.62 : E.kind === "cattle" ? 0.58 : 0.46, W = sp.bh * wide, rear = Math.min(0, ap.tilt || 0), lift0 = -rear * 0.5;
       const cy = (ap.lie ? -sp.bh * 0.45 : -(legLen + sp.bh * 0.5)) - (ap.bob || 0) - lift0, far = sp.bl * 0.07;
       const legD = (L, x, top, foot, outward) => { const lift = clamp01((Math.abs(L.k || 0) - 4) / 80), fy = foot - lift * legLen * 0.32, ky = (top + fy) / 2, kx = x + outward * lift * 2.4; return `M${n2(x)},${n2(top)} L${n2(kx)},${n2(ky)} L${n2(x)},${n2(fy)}`; };
       const legs = ap.legs || [{}, {}, {}, {}], fore = [legs[0], legs[1]], hind = [legs[2], legs[3]];
       if (ap.lie) { [...E.farLegs, ...E.nearLegs].forEach((e) => e.setAttribute("d", "")); }
       else {
-        const nearL = front ? fore : hind, farL = front ? hind : fore, nx = W * (front ? 0.5 : 0.56), fx2 = W * (front ? 0.62 : 0.4);
+        const nearL = front ? fore : hind, farL = front ? hind : fore, nx = W * (front ? 0.56 : 0.6), fx2 = W * 0.24; // the far pair inside the near one: four legs read
         const rearUp = rear < -20 && front; // a rear seen head-on: the forelegs fold up in front of the chest
         E.nearLegs.forEach((e, i) => { const sx = i ? -1 : 1; if (rearUp) { e.setAttribute("d", `M${n2(sx * nx)},${n2(cy + sp.bh * 0.2)} L${n2(sx * nx * 1.3)},${n2(cy + sp.bh * 0.55)} L${n2(sx * nx * 0.7)},${n2(cy + sp.bh * 0.7)}`); return; } e.setAttribute("d", legD(nearL[i] || {}, sx * nx, cy + sp.bh * 0.25, 0, sx)); });
         E.farLegs.forEach((e, i) => { const sx = i ? -1 : 1; e.setAttribute("d", legD(farL[i] || {}, sx * fx2, cy + sp.bh * 0.15, -far, sx)); });
       }
       // body: the chest (front) / the haunches (behind); sheep: a fleece cloud
-      const ry = sp.bh * 0.52;
+      const ry = sp.bh * 0.6;
       let bd;
       if (sp.fluffy) { const n = 12; bd = ""; for (let i = 0; i <= n; i++) { const an = (i / n) * 2 * Math.PI, p = [Math.cos(an) * (W + 1), cy + Math.sin(an) * (ry + 0.6)]; bd += i === 0 ? `M${n2(p[0])},${n2(p[1])}` : ` A2.4,2.4 0 0 1 ${n2(p[0])},${n2(p[1])}`; } bd += " Z"; }
       else if (front) bd = `M${n2(-W)},${n2(cy - ry * 0.2)} C${n2(-W)},${n2(cy - ry * 1.05)} ${n2(W)},${n2(cy - ry * 1.05)} ${n2(W)},${n2(cy - ry * 0.2)} C${n2(W * 1.02)},${n2(cy + ry * 0.7)} ${n2(W * 0.5)},${n2(cy + ry)} 0,${n2(cy + ry)} C${n2(-W * 0.5)},${n2(cy + ry)} ${n2(-W * 1.02)},${n2(cy + ry * 0.7)} ${n2(-W)},${n2(cy - ry * 0.2)} Z`;
@@ -152,7 +152,7 @@
       E.body.setAttribute("d", bd);
       if (E.tack) E.tack.setAttribute("d", `M${n2(-W * 1.06)},${n2(cy - ry * 0.75)} L${n2(-W * 0.5)},${n2(cy - ry * 1.02)} L${n2(W * 0.5)},${n2(cy - ry * 1.02)} L${n2(W * 1.06)},${n2(cy - ry * 0.75)} L${n2(W * 1.02)},${n2(cy - ry * 0.2)} L${n2(-W * 1.02)},${n2(cy - ry * 0.2)} Z`);
       // neck + head: the poll above (or, grazing, below) the chest top; the head hangs from the poll, facing the camera / away
-      const k = FBS[E.kind] || clamp(sp.bh / 11.6, 0.7, 1.6), na = (ap.neck ?? 34) * D2R, top = cy - ry * 0.9, nl = sp.neckLen * (front ? 0.75 : 0.6);
+      const k = FBS[E.kind] || Math.min(1.6, Math.max(0.7, sp.bh / 11.6)), na = (ap.neck ?? 34) * D2R, top = cy - ry * 0.9, nl = sp.neckLen * (front ? 0.75 : 0.6);
       const poll = [0, top - nl * Math.sin(na) - (front ? 0 : 2)], headY = poll[1] + (front ? 0 : -1);
       E.neck.setAttribute("d", `M0,${n2(top + 2)} L0,${n2(poll[1])}`); E.neckC.setAttribute("d", `M0,${n2(top + 2)} L0,${n2(poll[1])}`);
       const nod = 1 + 0.03 * Math.sin(t * 1.7 + hash(F.id) % 5), hk = (ap.neck ?? 34) < 0 ? 0.8 : 1;
@@ -177,7 +177,7 @@
       const sp = Object.assign({}, SPECIES[spec.species] || SPECIES.sheep, spec.look || {});
       const ap = typeof pose === "string" || !pose ? (APOSE[pose] || APOSE.stand)() : pose;
       if (view === "front" || view === "back") { // the front / back drawing: the back's top over the middle, the head straight above
-        const legLen = sp.legU + sp.legL, rear = Math.min(0, ap.tilt || 0), cy = (ap.lie ? -sp.bh * 0.45 : -(legLen + sp.bh * 0.5)) - (ap.bob || 0) + rear * 0.5, top = cy - sp.bh * 0.52 * 0.95;
+        const legLen = sp.legU + sp.legL, rear = Math.min(0, ap.tilt || 0), cy = (ap.lie ? -sp.bh * 0.45 : -(legLen + sp.bh * 0.5)) - (ap.bob || 0) + rear * 0.5, top = cy - sp.bh * 0.6 * 0.95;
         return { saddle: [0, top], head: [0, top - sp.neckLen * 0.6], mouth: [0, top - sp.neckLen * 0.4], tilt: 0, withers: [0, top], view };
       }
       const legLen = sp.legU + sp.legL, tilt = (ap.tilt || 0) * D2R, cy = ap.lie ? -sp.bh / 2 + 0.8 : -legLen - sp.bh * 0.2, C = [0, cy];

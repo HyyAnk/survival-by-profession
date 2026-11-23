@@ -1658,10 +1658,21 @@ which change what an existing `drop` step / crawl drew. Test: `episodes/H2-E018_
   (a push and let go, a drum rolling down the yard). It appears at `at`.
 - **Water drum standing — prop `water_drum` `anchor: "base"`**: a free drum (`type: "prop"`) stands ON its origin (without it the drum hangs
   below its origin like the carried one — kept for old shots).
+- **The clear reload (motion ≥ 36, or cycle `clear: true`; `clear: false` = the old one)** — fights-combat.md "Combat": cycle `reload` read
+  as a FROZEN figure (only the support hand moved ~10 units in front of the chest, a black magazine on a black glove). Now: the muzzle tips up
+  and the head looks down at the well while the magazine is out, the hand takes the old one down to the belt pouch at the hip and comes
+  back with the new one (drawn grey), the slap jolts the body, the charging handle is pulled back to the cheek. Works with `pose: "kneel" |
+  "crouch"` and on the move; shells (`kind: "shells"`) unchanged. Repro: `_demo/v13b_reload.json`.
 - **Bench carried by two — `pair_carry` `load: "bench"`** (everyday-acting.md "Motion 25"): a steel lab bench, dark worktop (`top`, #2b2f33),
   steel legs + foot rail (`color`, #8d9399); default 70 units between the grips + 6 over each end, 30 deep, 40 high (legs hang 32 below the grips,
   clear of the floor at a low grip); `lift` / `put` set it on its legs.
 - **Smoke `area: [x0, y0, x1, y1]`**: the motes / dust form is accepted (puffs rise from the area's bottom edge over its height); before, an
-  `area` smoke drew nothing. A smoke gradient id the shot id cannot carry in `url(#…)` is cleaned (the "hard white rectangle" of H2-E018 V04
-  was NOT reproduced: thick / front / area smoke on backstair_night under a still and a moving (parallax) camera and the store_night stove
-  smoke all draw soft puffs — if it shows again, note the shot + time).
+  `area` smoke drew nothing.
+- **Smoke sorted by depth (motion ≥ 36, or `z` / `sort: true` at any level)**: the cause of the H2-E018 V04 "hard white rectangle" (plate
+  `backstair_benched_night`, sh_s4_032): smoke always lay in the BACK layer, under every plate cut-out, so the shot's occluder polygons (the
+  wall / slab rectangles round the bench stack, z 508) hid it everywhere except in their gaps and cut it into straight-edged white blocks.
+  Now a smoke is drawn among the figures and cut-outs at its SOURCE line (`y`; the `area`'s bottom edge; `z` = an explicit depth): a smoke in
+  front of a cut-out (source below its z) drifts over it softly; one behind it is hidden by it like a figure (expected — give `z` greater than
+  the occluder's z, or `front: true`, when the smoke must hang in front). `sort: false` / `layer: "back"` = the old back layer. Repro +
+  check: `_demo/v13b_smoke2.json` (copy of sh_s4_032 + smoke; regress set `v13b2_check`). A smoke gradient id the shot id cannot carry in
+  `url(#…)` is cleaned too.
