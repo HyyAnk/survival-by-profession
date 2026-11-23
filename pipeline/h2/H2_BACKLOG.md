@@ -210,6 +210,9 @@ box doors until rebuilt.
   frozen fixture `pipeline/h2/fixtures/smoke/` (`visual-smoke.mjs --freeze` to re-make it, `--live` for the old mode, `--engine <dir>` to bisect).
 - DONE — the motion-31 atmos tint measured "far" by screen height (230 px), so on a wide shot (every figure small) it tinted the foreground cast
   too; now by depth in the plate (scale ÷ the plate's near foot line). Found by the frozen smoke.
+- DONE 2026-11-23 (owner: "bỏ tính năng làm mờ xa/gần") — the motion-31 atmos depth tint is REMOVED everywhere (filters `at31_*`, frame hook
+  `m31_atmos`); a written `stage.atmos` is ignored; motion 31 keeps only the J-cut / L-cut ambience. Smoke checks `m31_no_depth_fade` /
+  `m29_rim_no_depth_tint` replace the atmos ones.
 - Note — several older fixes are gated on the episode id ≥ E030 (`stairsOn` tread rest, `e30G` one-hand aim) instead of a motion level; motion 37
   opened the aim one to every episode. The tread rest (`stairRest`) looks wrong on steep flights (≈ 50°: the body hangs head-down), so it stays gated.
 

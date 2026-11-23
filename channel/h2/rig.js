@@ -2178,7 +2178,7 @@
     F.J = J;
     const f = st.face === -1 ? -1 : 1, s = (st.s || 1) * (F.spec.height || 1);
     F.g.setAttribute("transform", `translate(${n2(st.x)},${n2(st.y)}) scale(${n2(f * s)},${n2(s)})`);
-    F._xy = [st.x, st.y, f, s]; // motion 29: where / how big it was drawn this frame (light, focus read it; no DOM change)
+    F._xy = [st.x, st.y, f, s]; // motion 29: where / how big it was drawn this frame (the M29 light reads it; no DOM change)
     if (st.alpha != null) F.g.setAttribute("opacity", n2(st.alpha));
     let d = `M${P(J.hip)} L${P(J.neck)}`;
     for (let i = 0; i < 2; i++) d += ` M${P(J.hip)} L${P(J.knee[i])} L${P(J.foot[i])} L${P(J.toe[i])}`;

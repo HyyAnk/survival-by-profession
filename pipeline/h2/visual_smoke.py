@@ -6,8 +6,8 @@ timeline, and verifies:
   1. Zero console errors, uncaught pageerrors, failed local requests, or external CDN hits
   2. Hook Registry (`H2Stage.hooks.summary()`) & local GSAP active
   3. WebGL PLX28 plate parallax active with non-blank rendered canvas pixels
-  4. Motion 31 Atmospheric Depth Tint (`stage.atmos`) shifts far pixels vs Motion 30
-  5. Motion 29 rim lights (`rf29_*`) + Motion 31 night `atmos` (`at31_*`) coexist cleanly
+  4. NO depth fade: the motion-31 atmos tint was removed 2026-11-23, so a motion-31 shot is pixel-identical to motion 30 (no `at31_*`)
+  5. Motion 29 rim lights (`rf29_*`) on a night shot, with no `at31_*` depth tint
   6. No handheld drift / roll on a combat shot (removed 2026-11-23, cam.handheld is ignored) with ZERO exposed black borders
   7. Lazy mount + LRU unmount caps live mounted shots <= 2 and backward seek is pixel-identical
 """
@@ -162,8 +162,9 @@ def run_smoke(work_dir, meta_path):
                 and len(hsum.get("mountPost", [])) >= 20
                 and len(hsum.get("joints", [])) >= 6
                 and "m31_handheld" not in hsum.get("cam", [])
-                # the three core frame hooks, in this order (other passes may add their own: H2-E018 v13 `fix18_fgfx`, order 5)
-                and [h for h in hsum.get("frame", []) if h in ("m29_lights", "m31_atmos", "plx28_frame")] == ["m29_lights", "m31_atmos", "plx28_frame"]
+                # the core frame hooks, in this order (other passes may add their own: H2-E018 v13 `fix18_fgfx`, order 5);
+                # `m31_atmos` (the depth tint) was removed 2026-11-23 and must not come back
+                and [h for h in hsum.get("frame", []) if h in ("m29_lights", "m31_atmos", "plx28_frame")] == ["m29_lights", "plx28_frame"]
                 and "plx28_dispose" in hsum.get("unmount", [])
             )
             check("boot_hooks_offline", hook_ok and not external_reqs,
@@ -189,7 +190,7 @@ def run_smoke(work_dir, meta_path):
                   plx_info["hasCv"] and plx_info["w"] > 0 and plx_info["h"] > 0 and plx_info["op"] == "1" and st_m30["std"] > 15,
                   f"canvas={plx_info.get('w',0)}x{plx_info.get('h',0)}, op={plx_info.get('op')}, imgStd={st_m30['std']}")
 
-            # 3. Shot 1 (day_m31): Motion 31 Atmospheric Depth Tint vs Motion 30
+            # 3. Shot 1 (day_m31): NO depth fade — motion 31 must render exactly like motion 30 (the atmos tint was removed 2026-11-23)
             s_m31 = by_role["day_m31"]
             seek(s_m31["t0"] + s_m31["dur"] * 0.45)
             p_m31 = os.path.join(snaps_dir, "day_m31.png")
@@ -200,14 +201,15 @@ def run_smoke(work_dir, meta_path):
                 const applied = root ? root.querySelectorAll('[filter^="url(#at31_"]').length : 0;
                 return { filters, applied };
             }""", s_m31["sel"])
-            # Compare upper half (distant zombies on hill/road) vs lower foreground (near crisp actors)
+            # far (distant figures on hill / road) must be unchanged vs motion 30; near (foreground actors) may differ only by the
+            # living details seeded by the shot id (muzzle flash, tracer, smoke puffs: the two clones have different ids), not a tint
             diff_far_mean, diff_far_max = region_diff(p_m30, p_m31, (550, 0, 1450, 480))
             diff_near_mean, diff_near_max = region_diff(p_m30, p_m31, (100, 680, 1820, 1020))
-            check("m31_atmos_render",
-                  plx_info["at"] == 0 and m31_dom["filters"] == 3 and m31_dom["applied"] > 0 and diff_far_max >= 12 and diff_near_mean < 1.0,
-                  f"m30_at={plx_info['at']}, m31_filters={m31_dom['filters']}, applied={m31_dom['applied']}, farDiff(mean={diff_far_mean}, max={diff_far_max}), nearDiff(mean={diff_near_mean})")
+            check("m31_no_depth_fade",
+                  plx_info["at"] == 0 and m31_dom["filters"] == 0 and m31_dom["applied"] == 0 and diff_far_max <= 8 and diff_near_mean < 0.5,
+                  f"m30_at={plx_info['at']}, m31_filters={m31_dom['filters']}, applied={m31_dom['applied']}, farDiff(mean={diff_far_mean}, max={diff_far_max}), nearDiff(mean={diff_near_mean}, max={diff_near_max})")
 
-            # 4. Shot 2 (night_m31): M29 rim lights + M31 night fire atmos coexistence
+            # 4. Shot 2 (night_m31): M29 rim lights still on, and no depth tint at night either
             s_night = by_role["night_m31"]
             seek(s_night["t0"] + s_night["dur"] * 0.5)
             p_night = os.path.join(snaps_dir, "night_m31.png")
@@ -216,11 +218,11 @@ def run_smoke(work_dir, meta_path):
             night_dom = page.evaluate("""(sel) => {
                 const root = document.querySelector(sel);
                 const rf = root ? root.querySelectorAll('[filter^="url(#rf29_"]').length : 0;
-                const at = root ? root.querySelectorAll('[filter^="url(#at31_"]').length : 0;
+                const at = root ? root.querySelectorAll('filter[id^="at31_"], [filter^="url(#at31_"]').length : 0;
                 return { rf, at };
             }""", s_night["sel"])
-            check("m29_m31_coexist",
-                  night_dom["rf"] > 0 and night_dom["at"] > 0 and st_night["std"] > 12,
+            check("m29_rim_no_depth_tint",
+                  night_dom["rf"] > 0 and night_dom["at"] == 0 and st_night["std"] > 12,
                   f"rf29={night_dom['rf']}, at31={night_dom['at']}, nightMean={st_night['mean']}, nightStd={st_night['std']}")
 
             # 5. Shot 3 (combat_m31, writes cam.handheld "action"): NO handheld roll (removed 2026-11-23) + zero black edges at 2 timestamps

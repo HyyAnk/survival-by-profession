@@ -2,8 +2,8 @@
 // Verifies the real browser rendering pipeline (things Node `regress.mjs` cannot see):
 //   - Offline local GSAP + Hook Registry + zero console/page/network errors
 //   - WebGL PLX28 plate parallax canvas rendering
-//   - Motion 31 Atmospheric Depth Tint (`stage.atmos`) pixel effect vs Motion 30
-//   - Motion 29 rim light (`rf29_*`) + Motion 31 night `atmos` (`at31_*`) coexistence
+//   - NO depth fade (the motion-31 atmos tint was removed 2026-11-23): a motion-31 shot renders pixel-identical to motion 30, no `at31_*`
+//   - Motion 29 rim light (`rf29_*`) on a night shot, still with no `at31_*` depth tint
 //   - no handheld drift / roll on a combat shot (removed 2026-11-23, even when the shot writes cam.handheld) + zero exposed black borders
 //   - Lazy mount + LRU unmount cap (<= 2 live shots) + backward-seek pixel determinism
 //
@@ -110,7 +110,7 @@ const cloneWith = (s, id, role, patch) => {
 
 let shots = [
   // parallax forced on (stage.parallax: true): the WebGL path is tested even when the curated day shot has a door / plate twin
-  cloneWith(shDay, `${shDay.id}_smoke_m30`, "day_m30", { motion: 30, atmos: false, parallax: true }),
+  cloneWith(shDay, `${shDay.id}_smoke_m30`, "day_m30", { motion: 30, atmos: false, parallax: true }), // a written atmos must do nothing (removed 2026-11-23)
   cloneWith(shDay, `${shDay.id}_smoke_m31`, "day_m31", { motion: 31, parallax: true, cam: { ...(shDay.stage.cam || {}), handheld: false } }),
   cloneWith(shNight, `${shNight.id}_smoke_night`, "night_m31", { motion: 31 }),
   cloneWith(shCombat, `${shCombat.id}_smoke_combat`, "combat_m31", { motion: 31, cam: { ...(shCombat.stage.cam || {}), roll: undefined, handheld: "action" } }), // a written handheld must do nothing (2026-11-23)
