@@ -5,7 +5,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { CHANNEL_DIR, readJson } from "../lib/common.mjs";
 
-export const FOLEY_V = 9; // v9: water (motion 43: wade steps, swim strokes, plunges, rising / climbing out, boats lapping, wet steps in the rain) — v8: animals (hooves by gait, horse whinny / snort, dog bark / growl / yelp) — v7: archery (bow / crossbow release, arrow flight + landing, crank, pull / quiver) — v6: natural step cadence, root-speed gating (> 28 u/s), zombie/metal attenuation, max 2 steps/s (v5: motion 32 ext; v4: spatial)
+export const FOLEY_V = 10; // v10: blasts / fire / smoke (motion 44: bangs near / indoors / far + debris, ignitions, molotov smash + throw, fire crackle / roar bed, smoke hiss, coughs) — v9: water (motion 43: wade steps, swim strokes, plunges, rising / climbing out, boats lapping, wet steps in the rain) — v8: animals (hooves by gait, horse whinny / snort, dog bark / growl / yelp) — v7: archery (bow / crossbow release, arrow flight + landing, crank, pull / quiver) — v6: natural step cadence, root-speed gating (> 28 u/s), zombie/metal attenuation, max 2 steps/s (v5: motion 32 ext; v4: spatial)
 
 /** FFmpeg acoustic filter chain for spatial audio: distance low-pass + subtle indoor early reflections + constant-power stereo pan. */
 export function spatialFilter({ pan = 0, dist = 0, room = false } = {}) {
@@ -108,6 +108,15 @@ export function hash01(s) { let h = 2166136261; for (const c of String(s)) { h ^
 // ---- planned SFX already cover an event: a cue of the same class near it (build drops the foley cue)
 // [class, matches, never (a handling / other sound that only shares a word: a pump rack is not a round, a tap running is not a step)]
 const PLAN_CLASS = [
+  // motion 44 (2026-11-23): blasts, fire, smoke — before "gun" / "hit" (a planned explosion / crackle covers the engine's own)
+  ["bang", /explosion|explode|(^|-)blast(-|$)|grenade-blast|he-shell|shell-(impact|burst)|(^|-)boom(-|$)|flashbang|charge-blast/, /shotgun|horn|door-slam|blast-door|gate|siren|bass|jerrycan|metal-boom|pistol|rifle|stage-boom|scaffold|ramp|ball|bay-door|fire-door|wave|sea/],
+  ["debris", /debris-(settle|fall)/, /(?!)/],
+  ["ignite", /ignite|fire-whoosh|rag-catch|catches-fire|roar-up/, /(?!)/],
+  ["smash", /bottle-(smash|burst)|champagne-bottle|glass-smash/, /(?!)/],
+  ["throwb", /burning-bundle-whoosh/, /(?!)/],
+  ["firebed", /fire-crackle|fire-roar|amb-.*fire|barn-fire|records-fire|water-fire-roar|fire-smoulder/, /alarm|station|pump|jets|door|bell/],
+  ["hiss", /smoke-hiss|smoke-boil/, /alarm/],
+  ["cough", /cough/, /engine|diesel|generator|launch/],
   // 2026-11-22 (motion 35 fight-gen SFX): a head slammed into a wall IS the blow (the "wall" exclusion below is for doors / walls hit by
   // other things); a whoosh / swish of a missed blow is the swing cue
   ["hit", /^head-slam/, /(?!)/],
@@ -133,7 +142,7 @@ const PLAN_CLASS = [
   ["door", /(^|-)door(-|$)|shutter|hatch|latch|gate-(slam|creak|clang|shut|open)/, /pounding|fists|hammer|knock|rattle|strain|hands|bang-far|far/],
 ];
 export function planClass(name) { for (const [k, re, no] of PLAN_CLASS) if (re.test(name) && !no.test(name)) return k; return null; }
-const WIN = { swish: [-0.2, 0.15], step: [-0.05, 2.6], gun: [-0.25, 0.9], hit: [-0.2, 0.2], fall: [-0.3, 0.35], door: [-0.5, 0.6], spray: [-0.4, 1.0], pin: [-0.4, 0.4], bow: [-0.25, 0.3], whoosh: [-0.2, 0.3], crank: [-0.6, 1.4], apull: [-0.4, 0.5], hoof: [-0.1, 2.5], animal: [-0.4, 0.6], wade: [-0.05, 2.6], swim: [-0.05, 2.6], splash: [-0.3, 0.5], lap: [-0.2, 3.2] };
+const WIN = { bang: [-0.4, 0.8], debris: [-0.6, 1.5], ignite: [-0.4, 0.6], smash: [-0.3, 0.3], throwb: [-0.3, 0.5], firebed: [-3, 30], hiss: [-1, 6], cough: [-0.5, 1], swish: [-0.2, 0.15], step: [-0.05, 2.6], gun: [-0.25, 0.9], hit: [-0.2, 0.2], fall: [-0.3, 0.35], door: [-0.5, 0.6], spray: [-0.4, 1.0], pin: [-0.4, 0.4], bow: [-0.25, 0.3], whoosh: [-0.2, 0.3], crank: [-0.6, 1.4], apull: [-0.4, 0.5], hoof: [-0.1, 2.5], animal: [-0.4, 0.6], wade: [-0.05, 2.6], swim: [-0.05, 2.6], splash: [-0.3, 0.5], lap: [-0.2, 3.2] };
 /** the foley cues of one shot that a planned SFX does not already cover; `sfx` = the shot's planned cues (shot clock) */
 export function foleyFor(cues, sfx = [], shotDur = Infinity) {
   const planned = (sfx || []).map((c) => (typeof c === "string" ? { name: c, at: 0 } : c)).filter((c) => !c._m28 && !c._m29)

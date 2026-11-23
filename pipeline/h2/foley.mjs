@@ -12,6 +12,8 @@
 //   water — (motion 43, 2026-11-23) a step in water from the ankles up is a wade (walk / run), a surface swimmer's strokes (crawl: each
 //           arm, breaststroke / tow: each kick), a body dropping in (`plunge`), the dead / a body breaking the surface (step surface), climbing
 //           out (climb_out), boats on screen lapping (every ≈ 3.2 s); in the rain (or on a wet plate) steps take the wet set
+//   blast — (motion 44, 2026-11-23) every explosion (near / indoors / far, debris after), fires catching, a molotov thrown + smashing, the
+//           crackle / roar of a fire on screen (one bed cue every 2.7 s), a smoke grenade hissing, coughs in room smoke
 //   bow   — archery (2026-11-23): every arrow / bolt released (bow / crossbow), its flight (a whoosh when it flies > 0.22 s), where it lands
 //           (body / wood / ground: k "hit"), the crossbow crank (step span), an arrow pulled out / picked up, drawn from the quiver
 // Volume follows the size on screen (a figure of ≈ 35 % of the frame = 1), nothing off-frame is heard except rounds.
@@ -26,7 +28,7 @@ import crypto from "node:crypto";
 import { CHANNEL_DIR, readJson, writeJson, parseArgs } from "../lib/common.mjs";
 import { loadEngine, camRect } from "./engine-node.mjs";
 import { BLADE } from "./weapon-kinds.mjs"; // the weapon class of a blow (blade / blunt): the one list
-import { FOLEY_V, plateInfo, stepGroup, fallGroup, pick, kit, foleySig } from "./foley-lib.mjs";
+import { FOLEY_V, plateInfo, stepGroup, fallGroup, pick, kit, foleySig, hash01 } from "./foley-lib.mjs";
 
 const args = parseArgs();
 const dir = path.resolve(args._[0] || "");
@@ -296,6 +298,45 @@ function runShot(s) {
       // a fast burst (rounds < 0.09 s apart) is heard as every other round, the rest under it
       if (at - lastAt < 0.09) { add("gun", g, at, vol * 0.6, `${o.actor || o.vehicle} ${kind} (burst)`, o.actor || "v", spG); lastAt = at; continue; }
       add("gun", g, at, vol, `${o.actor || o.vehicle || "gun"} ${kind}${indoor ? " indoors" : ""}`, o.actor || "v", spG); lastAt = at;
+    }
+  }
+  // ---- motion 44 (2026-11-23): blasts (near / indoors / far by the fireball's size on screen, debris after a big one), fires catching,
+  // a molotov thrown (whoosh) and smashing, the crackle / roar bed of a fire on screen, a smoke grenade's hiss, coughs in room smoke
+  const B44 = S.m44 && H2Stage.B44 ? H2Stage.B44 : null;
+  if (B44) {
+    const inDur = (at) => Number.isFinite(at) && at >= 0 && at <= dur;
+    for (const b of B44.bangs(S)) {
+      const at = toShot(b.t); if (!inDur(at)) continue;
+      const C = camAt(at), big = (b.R * (C ? C.z : 1)) / 1080, g = indoor ? "bang-in" : big < 0.045 ? "bang-far" : "bang-near";
+      add("bang", g, at, g === "bang-far" ? 0.8 : clamp(0.8 + big * 2.5, 0.8, 1.15), `${b.kind} bang${indoor ? " indoors" : big < 0.045 ? " (far)" : ""}`, `bg${b.t}`, { pan: panOf(b.x, C) });
+      if (!indoor && big >= 0.08 && b.kind !== "door" && inDur(at + 0.9)) add("debris", "debris-fall", at + 0.9, 0.55, "debris pattering down", `db${b.t}`, { pan: panOf(b.x, C) });
+    }
+    for (const q of B44.ignitions(S)) {
+      const at = toShot(q.t); if (!inDur(at)) continue;
+      const A = q.actor ? S.actors[q.actor] : null, sz = A ? sizeOf(A, at) : { k: 0.8, vis: true, pan: q.x != null ? panOf(q.x, camAt(at)) : 0, dist: 0 };
+      if (A && !sz.vis) continue;
+      const small = q.kind === "rag" || q.kind === "jet";
+      add("ignite", small ? "ignite-small" : "ignite", at, small ? 0.6 * clamp(sz.k, 0.6, 1.1) : q.w > 300 ? 1 : 0.8, `${q.kind === "rag" ? `${q.actor} lights the rag` : q.kind === "jet" ? `${q.actor || "jet"} fires` : `${q.kind === "molotov" ? "the molotov's fuel" : "the fuel"} catches`}`, `ig${q.t}`, { pan: sz.pan, dist: sz.dist, room: indoor });
+    }
+    for (const q of B44.throws(S)) { const at = toShot(q.t); if (inDur(at) && q.lit) add("throwb", "throw-burn", at, 0.6, "a burning bottle thrown", `th${q.t}`, { pan: panOf(q.x, camAt(at)) }); }
+    for (const q of B44.smashes(S)) { const at = toShot(q.t); if (inDur(at)) add("smash", "glass-smash", at, 0.85, "the bottle smashes", `sm${q.t}`, { pan: panOf(q.x, camAt(at)), room: indoor }); }
+    for (const q of B44.smokes(S)) for (let T0 = q.t, n = 0; T0 < q.t + q.dur && n < 8; T0 += 2.4, n++) { const at = toShot(T0); if (inDur(at)) add("hiss", "smoke-hiss", at, n ? 0.45 : 0.65, "the smoke grenade hisses", `sh${T0.toFixed(1)}`, { pan: panOf(q.x, camAt(at)), room: indoor }); }
+    const fires = B44.fires(S, dur);
+    if (fires.length) for (let at = 0.15; at < dur - 0.4; at += 2.7) {
+      const T0 = W(at), C = camAt(at); if (!C) continue;
+      let best = 0, px = 960;
+      for (const f of fires) { if (T0 < f.t0 || T0 > f.t1 || !onFrame([f.x, f.y], C.r, 160)) continue; const w = (f.w * C.z) / 1920; if (w > best) { best = w; px = f.x; } }
+      if (best < 0.05) continue;
+      add("firebed", best > 0.25 ? "fire-roar" : "fire-bed", at, clamp(0.4 + best, 0.4, 0.85), `a fire on screen (${Math.round(best * 100)} % of the width)`, `fb${at.toFixed(1)}`, { pan: panOf(px, C), room: indoor });
+    }
+    const coughN = {};
+    for (const q of B44.coughs(S)) {
+      const A = S.actors[q.key]; if (!A) continue;
+      for (let T0 = q.t + (q.k === "cover" ? 0.35 : 0.2); T0 < dur && (coughN[q.key] || 0) < 4; T0 += 2.6 + hash01(q.key + T0) * 1.2) {
+        const at = toShot(T0); if (!inDur(at)) break; const sz = sizeOf(A, at); if (!sz.vis) continue;
+        coughN[q.key] = (coughN[q.key] || 0) + 1; add("cough", "cough", at, 0.6 * clamp(sz.k, 0.6, 1.1), `${q.key} coughs in the smoke`, `co${q.key}${T0.toFixed(1)}`, { pan: sz.pan, dist: sz.dist, room: indoor });
+        if (q.k === "cover") break; // the crouch (if any) coughs on
+      }
     }
   }
   // ---- archery (2026-11-23): releases, flights, landings, the crank, arrows pulled / drawn

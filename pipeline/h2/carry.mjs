@@ -58,11 +58,30 @@ function inRect(r, x, y, h, m = 40) { return x > r[0] - m && x < r[2] + m && y >
 export function stripCarry(plan) {
   let n = 0;
   for (const t of plan.shots) {
+    if (t.stage && Array.isArray(t.stage.aftermath) && t.stage.aftermath.some((q) => q && q.auto)) { const own = t.stage.aftermath.filter((q) => !(q && q.auto)); if (own.length) t.stage.aftermath = own; else delete t.stage.aftermath; } // motion 44: the carried aftermath is re-made each run
     if (!t.stage || !t.stage.carry) continue;
     if (t.stage.carry.was) t.stage.actors = t.stage.carry.was.actors;
     delete t.stage.carry; n++;
   }
   return n;
+}
+
+// motion 44 (blast pass, 2026-11-23): what a blast / a molotov leaves on the ground (a scorch, debris lying, smoulder, a thin smoke column)
+// stays in every later shot of the same place — consecutive stage shots on the same plate in the same scene — as `stage.aftermath` entries
+// marked `auto` (age = seconds since it happened, so the smoke thins). Only with cast.json motion ≥ 44; a planner's own entries are kept.
+function carryAftermath(E, plan, cast, durOf, isStage, rep) {
+  if (!((cast.motion || 0) >= 44) || !E.H2Stage || !E.H2Stage.B44) return;
+  let scars = [], plate = null, scene = null, n = 0;
+  for (const s of plan.shots) {
+    if (!isStage(s)) continue;
+    if (s.stage.plate !== plate || s.scene !== scene) { scars = []; plate = s.stage.plate; scene = s.scene; }
+    const st0 = s.start ?? 0;
+    if (scars.length) { s.stage.aftermath = [...(s.stage.aftermath || []), ...scars.map((q) => ({ x: q.x, y: q.y, size: q.size, kind: q.kind, age: r1(Math.max(0, st0 - q.T)), auto: true }))]; n++; }
+    if (!/"(explosion|he_burst|main_gun|grenade_roll|molotov)"|throw_molotov|throw_grenade|"gunfire"[^}]*"main"/.test(JSON.stringify(s.stage))) continue; // nothing that scars the ground: no mount
+    let S; try { S = E.mountShot(s, durOf(s)); } catch (e) { continue; }
+    for (const q of E.H2Stage.B44.scars(S)) scars.push({ ...q, T: st0 + q.t });
+  }
+  if (rep) rep.aftermath = n;
 }
 
 export function applyCarry(dir, plan, opts = {}) {
@@ -241,6 +260,7 @@ export function applyCarry(dir, plan, opts = {}) {
       add("ERROR", prev, next, `engine error while carrying (${String(e && e.message || e).slice(0, 120)}) → stays a CUT`);
     }
   }
+  carryAftermath(E, plan, cast, durOf, isStage, rep);
   if (opts.report !== false) writeJson(path.join(dir, "h2", "carry_report.json"), rep);
   const by = {}; for (const it of rep.items) by[it.code] = (by[it.code] || 0) + 1;
   if (!opts.quiet) {

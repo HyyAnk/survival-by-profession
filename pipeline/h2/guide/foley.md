@@ -14,6 +14,7 @@ fall, blow, round and door is heard — and only those that are on screen.
 | swish | the swing before a weapon blow (0.11 s before contact); a MISS (engine `_miss` or `miss`) = the whoosh alone | heavy for bars / tools, light for blades and fists |
 | gun | every round of every `gunfire` (shots + bursts, the engine's own times) | pistol / rifle (carbine, hmg) / shotgun, the indoor set with an echo on indoor plates; `silenced` and the crossbow are silent; a burst faster than 0.09 s plays every round, the in-between ones softer |
 | door | `hinge` / `rolldoor` keys: opening from shut, closing (latch), a shut in < 0.35 s = a slam | wood or metal (rolldoor, or `door` / `material` naming steel / iron / shutter / gate) |
+| blast / fire / smoke (motion 44) | every explosion / door_blast / he_burst, fuel catching (molotov pools, sheets, path fires), a lit rag, a flame-jet burst, a burning bottle thrown + smashing, a fire on screen, a smoke grenade, people in room smoke | `bang-near` / `bang-in` / `bang-far` + `debris-fall`, `ignite` / `ignite-small`, `throw-burn`, `glass-smash`, `fire-bed` / `fire-roar` every 2.7 s, `smoke-hiss`, `cough` — `blasts-smoke.md` |
 
 Volume follows the figure's size on screen (√ of its height over 35 % of the frame, 0.45 … 1.15): a far figure is quieter, never
 lost under the scene bed. Nothing off frame is heard (rounds are, they carry). The usual mix still applies on top (lib/sfxmix: steps

@@ -329,6 +329,14 @@ deck / boat side / ladder), `tow` (rescue), `surface` (the dead rising out of th
 wading arms over the water, splash crowns at footfalls + drips in the rain / on a wet plate, the hose mist in its core colour, water foley (wade steps,
 strokes, plunges, rising / climbing out, boats lapping; FOLEY_V 9) — `pipeline/h2/guide/water.md`, regress `m43_check`, fight-matrix rows `wade` /
 `water_waist` / `water_chest`.
+**44 = blasts, fire, smoke** (owner 2026-11-23 approved, h2-init writes 44): one explosion look — the fireball in the F17 flame style (one mass, one
+outline, licking tongues), a shock ring + a dust ring rolling along the ground, debris that lands and lies, a scorch, a smoke column that lingers, sorted at
+its ground line (also every sub-explosion and the door_blast core); the living near a blast THROWN (near) / KNOCKED onto the backside or a knee (mid) /
+FLINCH shielding the face (far), by distance in figure heights, through the knock-down / rise kit (actor `blast: false | "flinch" | "knock"`, explosion
+`blast`); a real explosion shakes the camera + a short flash (never a blow); people in `room_smoke` cover the mouth / crouch; blast / fire / smoke foley
+(FOLEY_V 10). Any level: steps `light_molotov` / `throw_molotov` (the pool is a `fuel_sheet`, the dead in it `burn`, crowds get a burn wave) /
+`throw_smoke`, objects `molotov`, `scorch`, `room_smoke` (a layer OVER the figures — never a depth fade), `smoke_grenade`, `stage.aftermath` (carry.mjs
+carries each blast's scorch / debris / column into the next shots on the same plate) — `pipeline/h2/guide/blasts-smoke.md`, regress `m44_check`.
 **Scenes inside a car** (owner 2026-11-23, no motion level): `car_cabin` (view `side` = the car cut away on a tracking shot, `front` =
 through the windscreen, `rear` = from the back seat; the PLATE is the outside with no car in it), seats `driver` / `passenger` / `back` / `back2` /
 `back3` (`ride` + `seat`; a posed rider stays seated), the drive `speed` / `steer` / `brake` / `bumps` / `crash` moves the riders; a car seen from
