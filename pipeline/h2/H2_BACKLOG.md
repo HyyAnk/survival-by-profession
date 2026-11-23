@@ -4,9 +4,7 @@
 Collected 2026-11-23 from the dated sections below. The source episode / shot is in brackets.
 
 **Engine — drawing**
-- Animals packages 2 / 3 (owner's choice; front / back views + lying on the side DONE 2026-11-23, motion 39): gaze / tail / ear life, a
-  three-quarter animal view, a lead on a dog, people carrying small animals, more species (cat, goat, pig, chicken, feral dog / wolf),
-  the stiff rear view of galloping cattle [E005, E038 p05 sh_s5_021].
+- Animal sounds for the new species (meow / bleat / oink / cluck / howl: no foley-kit groups yet) [animals packages 2 + 3, 2026-11-23].
 - `look: "thermal"`: plate cut-outs grey differently (lighter patches with polygon edges), dead from a crowd `enter` phase not tinted cold,
   the dead still read as faint grey figures [SP01 sh_s1_058].
 - `cam.roll` tilts the plate but barely the `pov_arms` layer — POV dutch angles read weak [SP01 sh_s1_002/003/007].
@@ -232,8 +230,10 @@ box doors until rebuilt.
 - DONE — the horse + riding (mount / dismount, gallop seat, aim from the saddle), dogs that bite / hold / topple / bark / get knocked, animal
   foley, fight-gen dog beats, `who: "animal:<species>"` (guide/animals-farm-site.md "Animals pass 1").
 - DONE 2026-11-23 (weak-spot pass) — animals in front / back views (motion 39 auto along the depth), riders head-on / from behind, lying on the side alive (`lie_side`), the rider's far leg hidden, `knocked { by }`, small dogs hanging off an arm.
-- OPEN (package 2 / 3, owner's choice) — gaze / tail / ear life, a three-quarter animal view, a lead
-  on a dog, people carrying small animals; more species (cat, goat, pig, chicken, feral dog / wolf); the stiff rear view of galloping cattle.
+- DONE 2026-11-23 (packages 2 + 3, motion 41) — gaze / tail / ear life, three-quarter view (slanting walks, view turns, `q_front` / `q_back`),
+  a lead on a dog (heel, held at the end), people carrying small animals (`holding`, `hold_animal` / `put_animal`), species cat / goat / pig /
+  wolf / feral_dog / chicken, the gallop head-on / from behind + the stampede rear view (E038 sh_s5_021) — guide "Animals packages 2 + 3".
+  OPEN: sounds for the new species.
 
 ## Engine debt pass 2 (2026-11-23)
 - DONE — one weapon list: the engine's loadout / drop list is `H2.WEAP_RE` (rig 90_motion_21_30.js; the stage's isW21 + the v13b drop read it,
@@ -263,4 +263,4 @@ box doors until rebuilt.
   fuel_can pour (POUR spout + tilt), `dance_ticket` unmirrored by default (`read: false` = old), props `bowling_ball` / `fire_bell`
   (`src/rig/99b_kit_props.js`).
 - OPEN — `van` door (a 3-D swinging door part like the car's), the transport helicopter, a two-can carry, the 305 px bed lying pose,
-  glasses-off step; animals packages 2 / 3; the `look: "thermal"` / `cam.roll` POV / robot halves across cuts / hill_sink / flame-mantle items.
+  glasses-off step; the `look: "thermal"` / `cam.roll` POV / robot halves across cuts / hill_sink / flame-mantle items.

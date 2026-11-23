@@ -299,6 +299,10 @@ landing / crank / pull; fight-tempo / fight-level / director-check read shoot + 
 steps `mount` / `dismount`, the rider on the saddle every frame, aim poses from the saddle); dogs fight (`bite` lunge + hold + `topple`, never a kill;
 `bark_at`, `knocked`); `who: "animal:<species>"` for an animal with no cast entry; auto foley for hooves / whinny / bark / growl / yelp; fight-gen
 beats `dog_bite` / `dog_bark`; weak-spot pass: front / back views for every four-legged animal (actor `view`, automatic along the depth at **motion 39**; h2-init writes 40 since the riot pass) with riders `ride_horse_front` / `ride_horse_back`, `knocked { by }`, a small dog hanging off an arm (`bite_hang`), `lie_side` — `guide/animals-farm-site.md` "Animals pass 1", regress `m39_check`.
+**Animals packages 2 + 3 = motion 41** (2026-11-23, h2-init writes 41): idle animals look at who is near (ears flick, tails swish / wag, alarm at the dead), a
+slanting walk draws the three-quarter view, a view step turns through it, the gallop head-on / from behind (stampede too) rolls and works its haunches;
+at any level: species `cat` / `goat` / `pig` / `wolf` / `feral_dog` / `chicken`, `view: "q_front" | "q_back"`, a person's `lead: "<dog>"` (heel, held at the
+lead's end), `holding` + steps `hold_animal` / `put_animal` — `guide/animals-farm-site.md` "Animals packages 2 + 3", regress `m41_check`.
 **40 = riot kit + splitting axe** (owner 2026-11-23 "Bổ sung engine dùi cui, khiên chống bạo động và rìu bổ củi", h2-init writes 40; first user H2-E039):
 props `riot_baton` (bar 24), `riot_shield { rim }` (clear, black edge band) / `lying`, `splitting_axe` (sledge 44: two-hand heavy blows, never a thrust);
 at motion 40 the shield in hand 0 stays UP through every blow / walk (guard), a written shove = `shield_bash` reaching to the shield face, auto kills

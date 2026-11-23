@@ -67,11 +67,12 @@
     // (going away). drawAnimal hands over when st.view is "front" / "back" (the stage sets it: an animal's `view` / steps / motion 39 auto
     // on a walk along the depth). Same units / root as the side view (the root = the ground under the middle); the gait cycles drive the legs
     // (a bent knee in the side pose = that foot lifted); the head per kind (horse, dog, cattle, sheep, deer); the tail from behind.
-    const FBK = (sp, spec) => { const sk = spec.species || ""; return sp.horse ? "horse" : ["cow", "bullock", "calf"].includes(sk) ? "cattle" : sk === "sheep" ? "sheep" : sk === "deer_hind" ? "deer" : "dog"; };
+    const FBK = (sp, spec) => { const sk = spec.species || ""; return sp.fbKind ? sp.fbKind : sp.horse ? "horse" : ["cow", "bullock", "calf"].includes(sk) ? "cattle" : sk === "sheep" ? "sheep" : sk === "deer_hind" ? "deer" : "dog"; };
     const FBS = { horse: 1.6, cattle: 2.0, sheep: 1.3, deer: 1.4 };
     function fbHeads(E, F, kind, col, body) {
       const ink = { stroke: INK, "stroke-width": 1.1, "stroke-linejoin": "round" }, hF = E.headF, hB = E.headB, mane = F.spec.mane || "#1e1611";
       const eyes = []; const eye = (x, y) => { const e = el("g", { transform: `translate(${x},${y})` }, hF); el("circle", { r: 1.1, fill: "#f4f1e8", stroke: INK, "stroke-width": 0.45 }, e); eyes.push(el("ellipse", { rx: 0.6, ry: 0.8, fill: INK }, e)); };
+      if (F.sp.fbHead) { F.sp.fbHead({ E, F, col, body, eye, ink, hF, hB, mane }); E.eyes = eyes; return; } // animals 41: a species' own head-on / from-behind head
       if (kind === "horse" || kind === "deer") {
         const ear = kind === "deer" ? "M-2.6,-2 C-6.4,-6 -7.4,-9 -6,-10 C-4,-8.6 -2.8,-6 -1.6,-3 Z" : "M-2.8,-2.6 L-4,-9.6 L-1.2,-3.6 Z";
         for (const sx of [1, -1]) { el("path", { d: ear, fill: col, ...ink, transform: `scale(${sx},1)` }, hF); el("path", { d: ear, fill: col, ...ink, transform: `scale(${sx},1)` }, hB); }
@@ -134,7 +135,7 @@
       // draw order: from the front the chest hides the hind legs and the head is in front; from behind the head is beyond the rump
       if (E._front !== front) { const ord = front ? [E.shadow, ...E.farLegs, E.tail, E.tailHair, E.neck, E.neckC, E.headB, E.body, E.tack, ...E.nearLegs, E.headF] : [E.shadow, ...E.farLegs, E.neck, E.neckC, E.headB, E.headF, E.body, E.tack, E.tail, E.tailHair, ...E.nearLegs]; for (const e of ord) if (e) E.g.appendChild(e); E._front = front; }
       E.headF.setAttribute("opacity", front ? 1 : 0); E.headB.setAttribute("opacity", front ? 0 : 1);
-      const legLen = sp.legU + sp.legL, wide = E.kind === "sheep" ? 0.62 : E.kind === "cattle" ? 0.58 : 0.46, W = sp.bh * wide, rear = Math.min(0, ap.tilt || 0), lift0 = -rear * 0.5;
+      const legLen = sp.legU + sp.legL, wide = sp.fbWide || (E.kind === "sheep" ? 0.62 : E.kind === "cattle" ? 0.58 : 0.46), W = sp.bh * wide, rear = Math.min(0, ap.tilt || 0), lift0 = -rear * 0.5;
       const cy = (ap.lie ? -sp.bh * 0.45 : -(legLen + sp.bh * 0.5)) - (ap.bob || 0) - lift0, far = sp.bl * 0.07;
       const legD = (L, x, top, foot, outward) => { const lift = clamp01((Math.abs(L.k || 0) - 4) / 80), fy = foot - lift * legLen * 0.32, ky = (top + fy) / 2, kx = x + outward * lift * 2.4; return `M${n2(x)},${n2(top)} L${n2(kx)},${n2(ky)} L${n2(x)},${n2(fy)}`; };
       const legs = ap.legs || [{}, {}, {}, {}], fore = [legs[0], legs[1]], hind = [legs[2], legs[3]];
@@ -154,7 +155,7 @@
       E.body.setAttribute("d", bd);
       if (E.tack) E.tack.setAttribute("d", `M${n2(-W * 1.06)},${n2(cy - ry * 0.75)} L${n2(-W * 0.5)},${n2(cy - ry * 1.02)} L${n2(W * 0.5)},${n2(cy - ry * 1.02)} L${n2(W * 1.06)},${n2(cy - ry * 0.75)} L${n2(W * 1.02)},${n2(cy - ry * 0.2)} L${n2(-W * 1.02)},${n2(cy - ry * 0.2)} Z`);
       // neck + head: the poll above (or, grazing, below) the chest top; the head hangs from the poll, facing the camera / away
-      const k = FBS[E.kind] || Math.min(1.6, Math.max(0.7, sp.bh / 11.6)), na = (ap.neck ?? 34) * D2R, top = cy - ry * 0.9, nl = sp.neckLen * (front ? 0.75 : 0.6);
+      const k = sp.fbScale || FBS[E.kind] || Math.min(1.6, Math.max(0.7, sp.bh / 11.6)), na = (ap.neck ?? 34) * D2R, top = cy - ry * 0.9, nl = sp.neckLen * (front ? 0.75 : 0.6);
       const poll = [0, top - nl * Math.sin(na) - (front ? 0 : 2)], headY = poll[1] + (front ? 0 : -1);
       E.neck.setAttribute("d", `M0,${n2(top + 2)} L0,${n2(poll[1])}`); E.neckC.setAttribute("d", `M0,${n2(top + 2)} L0,${n2(poll[1])}`);
       const nod = 1 + 0.03 * Math.sin(t * 1.7 + hash(F.id) % 5), hk = (ap.neck ?? 34) < 0 ? 0.8 : 1;
@@ -162,13 +163,14 @@
       if (E.mouthF) E.mouthF.setAttribute("opacity", (ap.mouth || 0) > 0.15 ? 1 : 0);
       const bl = blink(F.id, t); for (const e of E.eyes) e.setAttribute("ry", n2(0.8 * (1 - (ap.dead && !ap.open ? 1 : bl) * 0.9)));
       // the tail from behind: the horse's long tail, a dog's tail up (wagging), a cow's switch; none from the front (hidden)
-      const tb = [0, cy - ry * 0.55], sw = Math.sin(t * (E.kind === "dog" ? 9 : 2) + hash(F.id) % 5);
-      if (front || E.kind === "sheep") { E.tail.setAttribute("d", ""); E.tailHair.setAttribute("d", ""); }
-      else if (E.kind === "horse") { E.tail.setAttribute("d", ""); E.tailHair.setAttribute("d", `M-1.6,${n2(tb[1])} C${n2(-3 + sw)},${n2(tb[1] + 12)} ${n2(-2 + sw * 2)},${n2(tb[1] + 24)} ${n2(sw * 2.4)},${n2(tb[1] + 30)} C${n2(2 + sw * 2)},${n2(tb[1] + 24)} ${n2(3 + sw)},${n2(tb[1] + 12)} 1.6,${n2(tb[1])} Z`); }
-      else if (E.kind === "dog") { E.tailHair.setAttribute("d", ""); E.tail.setAttribute("d", `M0,${n2(tb[1])} Q${n2(sw * 2)},${n2(tb[1] - 5)} ${n2(sw * 4)},${n2(tb[1] - 9)}`); }
+      const tk = sp.fbTail || E.kind, tb = [0, cy - ry * 0.55], sw = Math.sin(t * (tk === "dog" ? 9 : 2) + hash(F.id) % 5);
+      if (front || tk === "sheep" || tk === "none") { E.tail.setAttribute("d", ""); E.tailHair.setAttribute("d", ""); }
+      else if (tk === "horse") { E.tail.setAttribute("d", ""); E.tailHair.setAttribute("d", `M-1.6,${n2(tb[1])} C${n2(-3 + sw)},${n2(tb[1] + 12)} ${n2(-2 + sw * 2)},${n2(tb[1] + 24)} ${n2(sw * 2.4)},${n2(tb[1] + 30)} C${n2(2 + sw * 2)},${n2(tb[1] + 24)} ${n2(3 + sw)},${n2(tb[1] + 12)} 1.6,${n2(tb[1])} Z`); }
+      else if (tk === "dog") { E.tailHair.setAttribute("d", ""); E.tail.setAttribute("d", `M0,${n2(tb[1])} Q${n2(sw * 2)},${n2(tb[1] - 5)} ${n2(sw * 4)},${n2(tb[1] - 9)}`); }
       else { E.tailHair.setAttribute("d", ""); E.tail.setAttribute("d", `M0,${n2(tb[1])} Q${n2(sw)},${n2(tb[1] + sp.legU)} ${n2(sw * 1.6)},${n2(tb[1] + sp.legU + 6)}`); }
       E.shadow.setAttribute("rx", n2(W * 1.7)); E.shadow.setAttribute("ry", 2.4); E.shadow.setAttribute("opacity", st.noShadow ? 0 : 0.2);
       F.headPt = [0, headY + 6 * k]; F.fbCy = cy;
+      if (st.g41 && H2_A41) H2_A41.fbGait(F, E, st, ap, { cy, ry, W, front, t }); // animals 41: the body rolls / bobs / the haunches work with the gait
       return null;
     }
     function fbOff(F) { for (const c of F._fb39hid || []) c.setAttribute("opacity", 1); if (F.fb39) F.fb39.g.setAttribute("opacity", 0); F._fb39on = false; }
@@ -191,7 +193,7 @@
       const saddle = S(R([C[0] - w * 0.06, C[1] - hh]));
       const nb = S(R([C[0] + w * 0.72, C[1] - hh * 0.35])), na = (ap.neck ?? 34) * D2R - tilt, nl = sp.neckLen * (ap.lie ? 0.85 : 1);
       const hc = [nb[0] + nl * Math.cos(na), nb[1] - nl * Math.sin(na)], hr = Math.max(-70, Math.min(40, -((ap.neck ?? 34) - 20) * 0.75)) * D2R;
-      const mq = sp.horse ? [17, 10] : [9.6, 1.2], mouth = [hc[0] + mq[0] * Math.cos(hr) - mq[1] * Math.sin(hr), hc[1] + mq[0] * Math.sin(hr) + mq[1] * Math.cos(hr)];
+      const mq = sp.mouthPt || (sp.horse ? [17, 10] : [9.6, 1.2]), mouth = [hc[0] + mq[0] * Math.cos(hr) - mq[1] * Math.sin(hr), hc[1] + mq[0] * Math.sin(hr) + mq[1] * Math.cos(hr)];
       return { saddle, head: hc, mouth, tilt: ap.tilt || 0, withers: S(R([C[0] + w * 0.55, C[1] - hh * 1.02])) };
     }
     window.H2.animalPts = animalPts;
