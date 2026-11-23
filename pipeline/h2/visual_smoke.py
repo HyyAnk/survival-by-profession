@@ -162,7 +162,8 @@ def run_smoke(work_dir, meta_path):
                 and len(hsum.get("mountPost", [])) >= 20
                 and len(hsum.get("joints", [])) >= 6
                 and "m31_handheld" not in hsum.get("cam", [])
-                and hsum.get("frame", []) == ["m29_lights", "m31_atmos", "plx28_frame"]
+                # the three core frame hooks, in this order (other passes may add their own: H2-E018 v13 `fix18_fgfx`, order 5)
+                and [h for h in hsum.get("frame", []) if h in ("m29_lights", "m31_atmos", "plx28_frame")] == ["m29_lights", "m31_atmos", "plx28_frame"]
                 and "plx28_dispose" in hsum.get("unmount", [])
             )
             check("boot_hooks_offline", hook_ok and not external_reqs,

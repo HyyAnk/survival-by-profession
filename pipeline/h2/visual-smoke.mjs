@@ -9,8 +9,17 @@
 //
 // Runs entirely inside `~/.cache/sbp/smoke/` — never writes into `episodes/`.
 //
+// Data (2026-11-23): by DEFAULT the smoke runs on a FROZEN fixture, `pipeline/h2/fixtures/smoke/` (fixture.json + plates/), so an
+// episode being re-cut by another session can no longer turn the gate red — a red smoke now means the engine changed.
+//
 // Usage:
-//   node pipeline/h2/visual-smoke.mjs [episodes/H2-E018_teacher_zombie] [--keep]
+//   node pipeline/h2/visual-smoke.mjs [--keep]                        the frozen fixture (what `run.mjs h2-smoke` runs)
+//   node pipeline/h2/visual-smoke.mjs --live [<ep dir>] [--keep]      pick the curated shots from a live episode (default H2-E018)
+//   node pipeline/h2/visual-smoke.mjs --freeze [<ep dir>] [--parts <dir>]   re-freeze the fixture from an episode (its shots.json,
+//       stages from h2/parts; --parts = another folder of part files, e.g. h2/parts/_bak, whose stages win), then run the smoke on it.
+//   --day / --night / --combat / --tail <shot id>   (live / freeze) another curated shot for that role (it must still be that kind)
+//   --engine <dir>   run with rig.js + stage.js from <dir> (bisecting: is a red check the engine or the data?)
+//       Re-freeze only on purpose (the fixture lost a feature the checks need), and only from a state that passes.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -21,38 +30,75 @@ import { loadPlatesMeta } from "./data.mjs";
 import { stageIndex, resolveFeeds, feedPlates } from "./feeds.mjs";
 
 const args = parseArgs();
-const epArg = args._[0] || path.join(EPISODES_DIR, "H2-E018_teacher_zombie");
-const dir = path.isAbsolute(epArg) ? epArg : path.resolve(epArg);
-if (!fs.existsSync(path.join(dir, "shots.json"))) {
-  console.error(`visual-smoke: missing shots.json in ${dir}`);
-  process.exit(1);
+const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "smoke");
+const DEFAULT_EP = path.join(EPISODES_DIR, "H2-E018_teacher_zombie");
+const MODE = args.freeze ? "freeze" : (args.live || args._[0]) ? "live" : "fixture";
+const absDir = (d) => (path.isAbsolute(d) ? d : path.resolve(d));
+
+let epId, worldId, data, plateDir, shDay, shNight, shCombat, shTail, epDirName = "";
+if (MODE === "fixture") {
+  const fx = readJson(path.join(FIX, "fixture.json"), null);
+  if (!fx) { console.error(`visual-smoke: no fixture at ${FIX} (make one: --freeze <ep dir>)`); process.exit(1); }
+  epId = `fixture ${fx.source} @ ${fx.frozen}`;
+  worldId = fx.world;
+  plateDir = path.join(FIX, "plates");
+  data = {
+    cast: fx.cast,
+    world: readJson(path.join(CHANNEL_DIR, "h2", "worlds", `${worldId}.json`)),
+    plates: fx.plates,
+    env: fx.env || null,
+    plateUrl: "assets/plates/{id}.jpg",
+    insertUrl: "assets/inserts/{id}.jpg",
+  };
+  ({ day: shDay, night: shNight, combat: shCombat, tail: shTail } = fx.shots);
+} else {
+  const dir = absDir((typeof args.freeze === "string" && args.freeze) || (typeof args.live === "string" && args.live) || args._[0] || DEFAULT_EP);
+  if (!fs.existsSync(path.join(dir, "shots.json"))) {
+    console.error(`visual-smoke: missing shots.json in ${dir}`);
+    process.exit(1);
+  }
+  epDirName = path.basename(dir);
+  const ep = readJson(path.join(dir, "episode.json"));
+  epId = ep.episode_id;
+  worldId = ep.front.world.id;
+  const plan = readJson(path.join(dir, "shots.json"));
+  // a shots.json mid re-cut (no stage on its shots yet): take each shot's stage from the part files
+  { const pd = path.join(dir, "h2", "parts"), st = {};
+    if (fs.existsSync(pd)) for (const f of fs.readdirSync(pd).filter((f) => /^p\d+\.json$/.test(f))) for (const s of readJson(path.join(pd, f)).shots || []) if (s.stage) st[s.id] = s.stage;
+    for (const s of plan.shots || []) if (!s.stage && st[s.id]) s.stage = st[s.id]; }
+  // --parts <dir> (freeze): those part files' stages WIN (an older backup of the parts, when the live episode lost the curated shots)
+  if (MODE === "freeze" && typeof args.parts === "string") {
+    const pd = absDir(args.parts), st = {};
+    for (const f of fs.readdirSync(pd).filter((f) => /^p\d+.*\.json$/.test(f)).sort()) for (const s of readJson(path.join(pd, f)).shots || []) if (s.stage) st[s.id] = s.stage;
+    for (const s of plan.shots || []) if (st[s.id]) s.stage = st[s.id];
+  }
+  const byId = Object.fromEntries((plan.shots || []).map((s) => [s.id, s]));
+  plateDir = path.join(dir, "h2", "plates");
+  data = {
+    cast: readJson(path.join(dir, "h2", "cast.json")),
+    world: readJson(path.join(CHANNEL_DIR, "h2", "worlds", `${worldId}.json`)),
+    plates: loadPlatesMeta(dir, { depth: true }),
+    env: readJson(path.join(dir, "h2", "env.json"), null),
+    plateUrl: "assets/plates/{id}.jpg",
+    insertUrl: "assets/inserts/{id}.jpg",
+  };
+  // Pick curated shots covering: (1) day wide crowd + parallax, (2) night fire + rim lights, (3) combat (no handheld), (4) distinct tail shot
+  const stageShots = (plan.shots || []).filter((s) => s.stage && s.stage.plate);
+  const hasKm = (pl) => !!(data.plates[pl]?.depth && fs.existsSync(path.join(plateDir, `${pl}__kmap.png`)));
+  const pickOr = (id, pred) => (byId[id] && byId[id].stage && pred(byId[id]) ? byId[id] : stageShots.find(pred) || stageShots[0]); // the curated id only while it still is that kind of shot (a re-cut changes it)
+  const pickId = (role, id) => (typeof args[role] === "string" ? args[role] : id); // --day / --night / --combat / --tail <shot id>
+  shDay = pickOr(pickId("day", "sh_s1_023"), (s) => hasKm(s.stage.plate) && s.stage.cam?.from && (s.stage.crowd || []).length > 0);
+  shNight = pickOr(pickId("night", "sh_s5_028"), (s) => /(night|dark)/.test(s.stage.plate) && (s.stage.objects || []).some((o) => o.type === "fire" || o.type === "bonfire" || o.type === "glow"));
+  shCombat = pickOr(pickId("combat", "sh_s1_034"), (s) => (s.stage.objects || []).some((o) => o.type === "gunfire") || (s.stage.actors || []).some((a) => (a.do || []).some((q) => q.strike)));
+  shTail = pickOr(pickId("tail", "sh_s1_025"), (s) => s.id !== shDay.id && s.id !== shNight.id && s.id !== shCombat.id);
+  // camera feeds resolved here, so a frozen shot needs no other shots of the episode
+  const idx = stageIndex(dir);
+  [shDay, shNight, shCombat, shTail] = [shDay, shNight, shCombat, shTail].map((s) => {
+    const r = resolveFeeds(s.stage, idx, s.id);
+    return { id: s.id, start: s.start, end: s.end, stage: r.stage };
+  });
 }
-
-const ep = readJson(path.join(dir, "episode.json"));
-const plan = readJson(path.join(dir, "shots.json"));
-// a shots.json mid re-cut (no stage on its shots yet): take each shot's stage from the part files
-{ const pd = path.join(dir, "h2", "parts"), st = {};
-  if (fs.existsSync(pd)) for (const f of fs.readdirSync(pd).filter((f) => /^p\d+\.json$/.test(f))) for (const s of readJson(path.join(pd, f)).shots || []) if (s.stage) st[s.id] = s.stage;
-  for (const s of plan.shots || []) if (!s.stage && st[s.id]) s.stage = st[s.id]; }
-const byId = Object.fromEntries((plan.shots || []).map((s) => [s.id, s]));
-const data = {
-  cast: readJson(path.join(dir, "h2", "cast.json")),
-  world: readJson(path.join(CHANNEL_DIR, "h2", "worlds", `${ep.front.world.id}.json`)),
-  plates: loadPlatesMeta(dir, { depth: true }),
-  env: readJson(path.join(dir, "h2", "env.json"), null),
-  plateUrl: "assets/plates/{id}.jpg",
-  insertUrl: "assets/inserts/{id}.jpg",
-};
-
-// Pick curated shots covering: (1) day wide crowd + parallax, (2) night fire + rim lights, (3) combat (no handheld), (4) distinct tail shot
-const stageShots = (plan.shots || []).filter((s) => s.stage && s.stage.plate);
-const hasKmap = (pl) => !!(data.plates[pl]?.depth && fs.existsSync(path.join(dir, "h2", "plates", `${pl}__kmap.png`)));
-const pickOr = (id, pred) => (byId[id] && byId[id].stage && pred(byId[id]) ? byId[id] : stageShots.find(pred) || stageShots[0]); // the curated id only while it still is that kind of shot (a re-cut changes it)
-
-const shDay = pickOr("sh_s1_023", (s) => hasKmap(s.stage.plate) && s.stage.cam?.from && (s.stage.crowd || []).length > 0);
-const shNight = pickOr("sh_s5_028", (s) => /(night|dark)/.test(s.stage.plate) && (s.stage.objects || []).some((o) => o.type === "fire" || o.type === "bonfire" || o.type === "glow"));
-const shCombat = pickOr("sh_s1_034", (s) => (s.stage.objects || []).some((o) => o.type === "gunfire") || (s.stage.actors || []).some((a) => (a.do || []).some((q) => q.strike)));
-const shTail = pickOr("sh_s1_025", (s) => s.id !== shDay.id && s.id !== shNight.id && s.id !== shCombat.id);
+const hasKmap = (pl) => !!(data.plates[pl]?.depth && fs.existsSync(path.join(plateDir, `${pl}__kmap.png`)));
 
 const cloneWith = (s, id, role, patch) => {
   const c = structuredClone(s);
@@ -71,16 +117,11 @@ let shots = [
   cloneWith(shTail, `${shTail.id}_smoke_tail`, "tail_shot", { motion: 31 }),
 ];
 
-// Resolve camera feeds if any
-const idx = stageIndex(dir);
-shots = shots.map((s) => {
-  const r = resolveFeeds(s.stage, idx, s.id);
-  return r.stage === s.stage ? s : { ...s, stage: r.stage };
-});
-
 const workDir = path.join(os.homedir(), ".cache", "sbp", "smoke", `run_${Date.now()}`);
 ensureDir(path.join(workDir, "assets", "plates"));
-for (const f of ["rig.js", "stage.js"]) fs.copyFileSync(path.join(CHANNEL_DIR, "h2", f), path.join(workDir, "assets", f));
+// --engine <dir>: rig.js + stage.js from another folder (bisect an older engine, e.g. `git show <rev>:channel/h2/stage.js`)
+const engDir = typeof args.engine === "string" ? absDir(args.engine) : path.join(CHANNEL_DIR, "h2");
+for (const f of ["rig.js", "stage.js"]) fs.copyFileSync(path.join(engDir, f), path.join(workDir, "assets", f));
 const gsapLocal = path.join(CHANNEL_DIR, "vendor", "gsap.min.js");
 if (!fs.existsSync(gsapLocal)) {
   console.error("visual-smoke: missing local channel/vendor/gsap.min.js");
@@ -90,7 +131,7 @@ fs.copyFileSync(gsapLocal, path.join(workDir, "assets", "gsap.min.js"));
 fs.writeFileSync(path.join(workDir, "assets", "data.js"), `window.H2_DATA = ${JSON.stringify(data)};\n`);
 
 const cpPlate = (name) => {
-  const src = path.join(dir, "h2", "plates", name);
+  const src = path.join(plateDir, name);
   const dst = path.join(workDir, "assets", "plates", name);
   if (fs.existsSync(src) && !fs.existsSync(dst)) fs.copyFileSync(src, dst);
 };
@@ -100,7 +141,7 @@ const plateTag = (id) => {
   const m = (data.plates[id] || {}).ext;
   const e = Array.isArray(m) ? m : [m, m, m, m];
   let mainTag;
-  if (Math.max(...e) > 0 && fs.existsSync(path.join(dir, "h2", "plates", `${id}__ext.jpg`))) {
+  if (Math.max(...e) > 0 && fs.existsSync(path.join(plateDir, `${id}__ext.jpg`))) {
     cpPlate(`${id}__ext.jpg`);
     mainTag = `<img class="h2plate" src="assets/plates/${id}__ext.jpg" alt="" style="left:${(-7.5 - 1935 * e[0]).toFixed(2)}px;top:${(-1080 * e[1]).toFixed(2)}px;width:${(1935 * (1 + e[0] + e[2])).toFixed(2)}px;height:${(1080 * (1 + e[1] + e[3])).toFixed(2)}px">`;
   } else {
@@ -167,7 +208,26 @@ window.__seek(0);
 </script></body></html>`);
 
 const metaPath = path.join(workDir, "meta.json");
-fs.writeFileSync(metaPath, JSON.stringify({ episode: ep.episode_id, shots: metaShots }, null, 2));
+fs.writeFileSync(metaPath, JSON.stringify({ episode: epId, shots: metaShots }, null, 2));
+
+// --freeze: the plates this run copied + the four shots, cast, the used plates' meta and env → pipeline/h2/fixtures/smoke/
+if (MODE === "freeze") {
+  const used = fs.readdirSync(path.join(workDir, "assets", "plates"));
+  const ids = new Set(used.map((f) => f.replace(/(__[a-z]+)?\.(jpg|png)$/, "")));
+  fs.rmSync(path.join(FIX, "plates"), { recursive: true, force: true });
+  ensureDir(path.join(FIX, "plates"));
+  for (const f of used) fs.copyFileSync(path.join(workDir, "assets", "plates", f), path.join(FIX, "plates", f));
+  const fx = {
+    note: "Frozen data for pipeline/h2/visual-smoke.mjs (run.mjs h2-smoke). Never edit by hand; re-freeze with --freeze.",
+    source: epDirName, frozen: new Date().toISOString().slice(0, 10), world: worldId,
+    shots: { day: shDay, night: shNight, combat: shCombat, tail: shTail },
+    cast: data.cast,
+    plates: Object.fromEntries(Object.entries(data.plates).filter(([k]) => ids.has(k))),
+    env: data.env,
+  };
+  fs.writeFileSync(path.join(FIX, "fixture.json"), JSON.stringify(fx) + "\n");
+  console.log(`visual-smoke: froze ${epDirName} (${[shDay, shNight, shCombat, shTail].map((s) => s.id).join(", ")}; ${used.length} plate files) → ${FIX}`);
+}
 
 const pyScript = path.join(path.dirname(fileURLToPath(import.meta.url)), "visual_smoke.py");
 const r = spawnSync("python", [pyScript, workDir, metaPath], { encoding: "utf8" });
@@ -180,7 +240,7 @@ if (!r.stdout.trim()) {
 
 const res = JSON.parse(r.stdout.trim());
 const passed = res.results.filter((x) => x.ok).length;
-console.log(`H2 Chrome Visual Smoke (${ep.episode_id}) — ${passed}/${res.results.length} passed in ${res.elapsed_s}s`);
+console.log(`H2 Chrome Visual Smoke (${epId}) — ${passed}/${res.results.length} passed in ${res.elapsed_s}s`);
 for (const item of res.results) {
   console.log(`  [${item.ok ? "PASS" : "FAIL"}] ${item.name.padEnd(22)} ${item.detail}`);
 }
