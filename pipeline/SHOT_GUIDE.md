@@ -130,7 +130,8 @@ face or a threat, vignette) land. Pick the camera for what the line should make 
 Rules:
 1. **Wide first, then closer.** A new place opens wide (it shows where the danger is), then cuts in —
    with a **new drawing** (a closer angle), not a zoom into the wide.
-2. **Never the same picture twice in a row.** No `image` reframe of the shot just before, and no clause
+2. **Never the same picture twice in a row.** (H2: two shots on ONE plate are one continuous take — the camera moves, it never re-cuts the same
+   picture: H2_SHOT_GUIDE §3 rule 2 "One place = one take", owner 2026-11-23.) No `image` reframe of the shot just before, and no clause
    piece that only zooms into the previous piece. If the second half of a sentence has no new thing to
    show, keep the sentence whole (`cut_rules.whole: ["<line id>"]`) and let one picture hold. Exception: at most 3 per
    episode, a `punch` into the previous frame on a `[DANGER]`/`[TWIST]`/`[CLIFF]` hit.

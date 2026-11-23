@@ -13,6 +13,7 @@ import { readJson, writeJson, log } from "../lib/common.mjs";
 import { resolveFeeds } from "./feeds.mjs"; // H2-E032 engine pass 2: camera feeds showing other shots
 import { srcSig } from "./cold-sig.mjs"; // cold open (owner 2026-11-18): stale re-staged shots
 import { slowPlan, stageToShot } from "./slowmo.mjs"; // motion 28: slow motion re-times the shot's SFX
+import { applyCarry } from "./carry.mjs"; // owner 2026-11-23: one place = one take (cast.json `carry: 1`)
 
 const dir = path.resolve(process.argv[2]);
 const pdir = path.join(dir, "h2", "parts");
@@ -29,7 +30,7 @@ for (const f of files) {
   for (const s of P.shots || []) {
     const t = byId[s.id];
     if (!t) { problems.push(`${f}: unknown shot ${s.id}`); continue; }
-    for (const k of ["stage", "sfx", "fx", "focus", "motion", "marks", "foley"]) if (s[k] !== undefined) t[k] = s[k]; // foley: false = no auto foley (guide/foley.md)
+    for (const k of ["stage", "sfx", "fx", "focus", "motion", "marks", "foley", "cut"]) if (s[k] !== undefined) t[k] = s[k]; // foley: false = no auto foley (guide/foley.md)
     // SFX cue times may be "40%" of the shot like stage times: resolved against the current (voiced) length
     const dur = (t.end ?? 0) - (t.start ?? 0);
     const pc = (v) => (typeof v === "string" && /^-?[\d.]+%$/.test(v) ? +((parseFloat(v) / 100) * dur).toFixed(3) : v);
@@ -108,6 +109,9 @@ for (const f of files) {
 }
 plan.music_cues = (plan.music_cues || []).filter((c, i, a) => a.findIndex((x) => JSON.stringify(x) === JSON.stringify(c)) === i).sort((a, b) => plan.shots.findIndex((s) => s.lines.includes(a.from)) - plan.shots.findIndex((s) => s.lines.includes(b.from)));
 if (ep.format === "v5" && plan.facts) delete plan.facts;
+// one place = one take (owner 2026-11-23, H2-E018): same-plate cuts run on — the camera glides from the last frame, people carry over
+// (pipeline/h2/carry.mjs; on with cast.json `carry: 1`; a re-merge first restores the planned actors kept in stage.carry.was)
+applyCarry(dir, plan);
 writeJson(sp, plan);
 // FILE NOTE pages written per part (h2/filenotes.d/pNN.json → { pages }) merge into h2/filenotes.json, so parallel
 // part planners never write one shared file (script system v5: one page per part)

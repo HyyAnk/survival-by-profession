@@ -153,6 +153,14 @@ new engine pass goes into its module (or a new one listed in the core's table), 
     twin: `run.mjs build` writes `video_clean/` after premix (`pipeline/clean-twin.mjs`) → `node pipeline/render.mjs E###
     --clean --gpu --workers 4` → `renders/E###_clean.mp4` before `shorts` (owner: native 9:16, text off the picture).
 
+**One place = one take (owner 2026-11-23, H2-E018 2:38: "same place, the story goes on, but it keeps jumping to a new shot and zooming
+in"):** consecutive shots of one scene on ONE plate never cut — h2-merge runs `pipeline/h2/carry.mjs` (cast.json `carry: 1`, written by h2-init;
+older episodes only on the owner's word): the next shot opens on the previous shot's last frame, the camera glides into its framing (engine hook
+`carry_take`, `stage.carry`), figures start where they stood / in the pose they had, a falling body keeps falling, people left out stay put. A
+real cut in one place = another plate, a time skip in the line, or `"cut": "<reason>"` on the shot. A plan that breaks continuity keeps a hard
+cut and is reported (POP / JUMP / STATE, `h2/carry_report.json`); planners / reviewers: `node pipeline/h2/carry.mjs <ep> --check --parts N` → 0,
+fix pass brief `pipeline/h2/CARRY_BRIEF.md`; H2_SHOT_GUIDE §3 rule 2.
+
 **Kills on screen (Drive README 2026-10-29, from H2-E021):** every video has ≥ 2 rescue kills (he puts down one or two of the
 dead to save someone) and, from H2-E022 / H1-E007, one job-based mass kill (frontmatter `mass_kill: { day, how, cost }`, metadata
 only — build it as a big set piece, it is not a `[FIGHT]`). Cartoon, never gory: a dry dust puff, the body drops and lies still

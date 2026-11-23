@@ -23,6 +23,10 @@ once (contact sheet first, single frames only where a shot looks wrong) → fix 
 mass kill meets `guide/action-detail.md` (owner 2026-11-19: contact on screen, no idle figures, natural heaps, four mass-kill phases). Every
 winded / hurt / sick beat: the rest the line says + a breath (`guide/everyday-acting.md` "Tired, winded, hurt (motion 23)"; never hands_on_knees
 by default) — `tired-check.mjs <ep> --part N` clean. Long output `| tail -n 40`.
+**One place = one take (owner 2026-11-23)** — H2_SHOT_GUIDE §3 rule 2: shots of one scene on one plate play as ONE continuous take
+(h2-merge's carry.mjs: the camera glides from the last frame, people carry over). Plan them as a take: each shot starts where the one
+before ends (same people, spots, `ground`, props, the dead still down), newcomers enter from off-frame / a door, framing changes are camera
+moves; `node pipeline/h2/carry.mjs <ep> --check --parts N` → 0 POP / JUMP / STATE.
 **Direction (owner 2026-11-22: the tools only make the video better when the plan uses them)** — `guide/director.md`: the moment
 someone hears / sees the threat = a `notice` step; a line that says how someone feels = `feel` on THAT person (fear / grief / relief /
 tense / anger / shock); the part's peak kill or the mass kill = one `stage.slowmo` (one or two per part); a fire- or lamp-lit scene

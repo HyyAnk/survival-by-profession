@@ -197,7 +197,9 @@
       },
       draw(E, o, t, on, S) {
         S = S || o._stage;
-        const parts = Object.values(E);
+        // the SVG parts only: E also caches the start x (`E.x0`, a number) — hiding "every value" after `until` threw
+        // `e.setAttribute is not a function` (2026-11-23, found in the H2-E018 carry pass: a drum rolled `by` a walker with `until`)
+        const parts = Object.values(E).filter((e) => e && typeof e.setAttribute === "function");
         if (!on || !S) { parts.forEach((e) => e.setAttribute("opacity", 0)); return; }
         const R = rollSpec13b(o);
         let x, y, s, d = o.dir || 1, x0;

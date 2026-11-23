@@ -323,9 +323,24 @@ color?, alpha?, grow? (s to full density), front: true }` — falling hailstones
 
 1. **One idea per shot, staged so a viewer gets it in one second** — who, where, what changes. Show the
    ACTION of the line (the reference never just holds a pretty picture: someone moves, turns, reacts).
-2. **Continuity**: consecutive shots in one place keep positions, facing and props; a new place opens wider,
-   then cuts closer (new `cam`, not the same framing twice in a row). Characters keep their cast look; story
-   variants (`@headtorch`, `@cut_hand`, `@engaged`) only in the parts listed in cast.json.
+2. **Continuity — ONE PLACE = ONE TAKE (owner 2026-11-23, H2-E018 2:38: "same place, the story goes on, but it keeps jumping to a
+   new shot and zooming in")**: a plate is ONE painted camera angle, so a cut between two shots on the same plate can only re-zoom the
+   same picture = a jump cut. With `cast.json → carry: 1` (h2-init writes it) h2-merge runs `pipeline/h2/carry.mjs`: consecutive shots
+   of one scene on one plate become one continuous take — the next shot opens on the exact frame the previous one ended on and the
+   camera GLIDES into its own framing (push-in / pull-back / pan, `stage.carry.glide` ≈ 0.6–1.4 s), every figure starts where it stood,
+   facing the same way, in the pose it had (a short walk / turn / pose blend brings it to your planned start), a body still falling keeps
+   falling, and anyone visible at the end of the previous shot whom you left out stays where they were. So PLAN THE PLACE AS A TAKE:
+   - each shot starts where the one before ends — same people, same spots (same `ground`), same props in hand, the dead still down;
+   - nobody appears out of nothing: a newcomer enters from off-frame / through a door, or is already in the shot before;
+   - the people in the room stay in the room: a medium / close shot that leaves someone out must frame AWAY from where they stand;
+   - framing changes are camera MOVES (wide → push in on the beat → ease back), never a new set-up of the same picture;
+   - a real cut in one place only with a reason: another plate of the place (another angle), a time skip in the line ("At noon…",
+     "Later…" — detected), or `"cut": "<reason>"` on the shot in the part file.
+   A boundary that breaks these stays a hard cut and is reported: `node pipeline/h2/carry.mjs <ep> --check --parts N` (read-only,
+   reads the part files) → POP (appears from nothing), JUMP (more than a step away at the seam / changes ground / a left-out figure
+   fills the new framing), STATE (knocked down → standing: give it a rise), plus notes PROP (holds something else: `stow` / `draw` /
+   `swap`), DEAD_IDLE (a live dead one kept standing: give it its move). Report after h2-merge: `h2/carry_report.json`.
+   Characters keep their cast look; story variants (`@headtorch`, `@cut_hand`, `@engaged`) only in the parts listed in cast.json.
 3. **Scale & ground**: feet on the plate's ground line inside `walk`; nobody floats or stands in a wall. In a
    close-up, zoom the camera — do not blow the figure up past the plate.
 4. **Faces read**: in a crowd scene the protagonist is nearest the camera or clearly separated; the threat
