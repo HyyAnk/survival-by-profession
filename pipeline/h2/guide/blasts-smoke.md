@@ -1,4 +1,4 @@
-# Blasts, fire, smoke (motion 44)
+# Blasts, fire, smoke (motion 45)
 
 Owner 2026-11-23 asked whether smoke / fire / explosions need work and approved a pass. Before it: fire was mature (motion 17 flame unit
 F17, motion 30 / 42 fixes — `fire`, `fuel_sheet`, `path_fire`, `bonfire`, `flame_jet`, `carry_fire`, `embers`, actor `burn`, crowd kill
@@ -7,16 +7,16 @@ F17, motion 30 / 42 fixes — `fire`, `fuel_sheet`, `path_fire`, `bonfire`, `fla
 foley for bangs / fire; smoke only as scattered patches (`smoke`, `smoke_wall`, `ceiling_smoke`). This pass EXTENDS those (the F17 flame
 unit, `fuel_sheet`, actor `burn`, crowd kill `fire`, the knock-down / getup kit) — no parallel copies.
 
-Engine: `channel/h2/src/rig/99e_blast44.js` (props `molotov` / `smoke_can`, poses) + `channel/h2/src/stage/99o_blast44.js` (the explosion
-look, mount hook `blast44`, joints hook `blast44`, OBJ `scorch` / `room_smoke` / `smoke_grenade` / `molotov`, `H2Stage.B44` for the tools).
-`pipeline/h2/carry.mjs` carries the aftermath, `pipeline/h2/foley.mjs` hears it (FOLEY_V 10). Regress set `m44_check` (demos
-`episodes/H2-E018_teacher_zombie/h2/_demo/blast44_bang.json`, `blast44_molotov.json`, `blast44_smoke.json`, `blast44_after.json`,
-`blast44_carry.json`; contact sheets `h2/preview/b44*`).
+Engine: `channel/h2/src/rig/99e_blast45.js` (props `molotov` / `smoke_can`, poses) + `channel/h2/src/stage/99o_blast45.js` (the explosion
+look, mount hook `blast45`, joints hook `blast45`, OBJ `scorch` / `room_smoke` / `smoke_grenade` / `molotov`, `H2Stage.B45` for the tools).
+`pipeline/h2/carry.mjs` carries the aftermath, `pipeline/h2/foley.mjs` hears it (FOLEY_V 10). Regress set `m45_check` (demos
+`episodes/H2-E018_teacher_zombie/h2/_demo/blast45_bang.json`, `blast45_molotov.json`, `blast45_smoke.json`, `blast45_after.json`,
+`blast45_carry.json`; contact sheets `h2/preview/b45*`).
 
 **Owner rule 2026-11-23: never a distance fade / tint / blur on figures.** Smoke is a real layer drawn over or around them.
 
-Everything NEW (steps, objects, keys) works at any motion level. Only what changes a shot already built waits for **motion 44**
-(h2/cast.json `motion: 44` — h2-init writes it — or a shot's `stage.motion: 44`):
+Everything NEW (steps, objects, keys) works at any motion level. Only what changes a shot already built waits for **motion 45**
+(h2/cast.json `motion: 45` — h2-init writes it — or a shot's `stage.motion: 45`):
 - the `explosion` look (and every sub-explosion: `grenade_roll`, `throw_grenade`, the tank's HE bursts, the blown stair flight) and
   the fire core of `door_blast`;
 - the living near a blast thrown / knocked down / flinching;
@@ -27,7 +27,7 @@ Everything NEW (steps, objects, keys) works at any motion level. Only what chang
 ## One explosion look
 
 `explosion { x, y (the burst centre), at, size? (fireball radius px, 160), debris? (12), ring?, smoke? (s, 6), seed?, kill? }` keeps every
-field. At motion 44 it draws:
+field. At motion 45 it draws:
 - a white flash, then ONE burning mass with ONE outline — the F17 layers: the outline of the ball and of six licking tongues sit under
   all the fills, so it reads as one fire (no stacked circles); white-hot core, orange middle, dark-red edge;
 - it rises and cools into a grey smoke ball, then a smoke column that thins but lingers for the rest of the shot (`linger`, 0.3; false =
@@ -37,11 +37,11 @@ field. At motion 44 it draws:
   embers (`scorch: false` = none);
 - sorted with the figures at its ground line (`ground`, default y + 0.45 × size): a figure nearer the camera stands in front of it
   (`front: true` = over everything, as before).
-New keys: `ground`, `scorch`, `linger`, `wind`, `shake: false`, `flash: false`, `blast` (below), `look44: true | false` (force the look on
+New keys: `ground`, `scorch`, `linger`, `wind`, `shake: false`, `flash: false`, `blast` (below), `look45: true | false` (force the look on
 / off for one explosion). `door_blast` keeps everything; only its round core / flash at the charge becomes a small fireball of the same
 look. `floor_charge` stays a white blast (no fire, by design); `facade_blast` is unchanged.
 
-## Blasts on the living (motion 44, automatic)
+## Blasts on the living (motion 45, automatic)
 
 Every explosion / door_blast / he_burst sorts the actors by distance in FIGURE HEIGHTS at the blast's depth (depth × 2.2 — the ground is
 foreshortened):
@@ -54,12 +54,12 @@ foreshortened):
   the head (`shield_duck`, behind). Standing people only; a walker keeps walking (the motion-4 flinch already jerks it); the dead don't.
 
 Poses (also by hand): `blast_air` (thrown back, arched), `blast_air_fwd` (thrown forward), `blast_kneel`, `shield_face`, `shield_duck`.
-Internal objects the steps add: `__fly44` (the flying bottle / canister), `__burst44` (the smash).
+Internal objects the steps add: `__fly45` (the flying bottle / canister), `__burst45` (the smash).
 
 Opt out / limit: actor `blast: false` (untouched) | `"flinch"` | `"knock"` (the most it takes); explosion `blast: false` or
 `blast: { r1, r2, r3 (heights), stay: true (the thrown stay down) }`. An actor with its own `hit` / `down` / `fall` / `strike` / `burn`
 near the bang is left as written. One whose later `go` / `pose` steps fall inside its knock-down is reported by validate ("blast /
-molotov / smoke (motion 44)") — move them after the `rise`. Crowds: the explosion's crowd `kill: { r, r2 }` as before (tanks-rail.md).
+molotov / smoke (motion 45)") — move them after the `rise`. Crowds: the explosion's crowd `kill: { r, r2 }` as before (tanks-rail.md).
 
 ## Molotov
 
@@ -81,7 +81,7 @@ Props: `molotov { color? ("#5f7f4a" green glass, "#8a5a2a" brown), rag?, fill? }
 - **`room_smoke { box: [x0, y0 (ceiling), x1, y1 (floor line)], at?, fill? (s, 8), low? (y of its lower edge at the end; 0.55 down the
   box), from?: [x, y] (it runs along the ceiling from there first), color? ("#4f4b47"), alpha? (0.74), haze? (0.28), roll? (px/s 18),
   clear?: [t, dur], react?: false, layer?: "back" }`** — a dark layer with a billowing lower edge that comes down from the ceiling, drawn
-  OVER the figures (a real layer, not a fade). At motion 44 each standing person it reaches covers the mouth and nose (`smoke_cover`) when
+  OVER the figures (a real layer, not a fade). At motion 45 each standing person it reaches covers the mouth and nose (`smoke_cover`) when
   the edge reaches the face, and crouches under it (`smoke_crouch`) when it comes below the chest; they cough (foley). A walker keeps its
   gait — write a low gait yourself (`crawl`, `sneak`, `low_crawl`); actor `smoke: false` = no reaction.
 - **`smoke_grenade { x, y (where the canister lies), at, dur? (12 s of pouring), color? ("#d8d6d0"; coloured "#d06a3a" / "#6a8fd0"),
@@ -96,11 +96,11 @@ Props: `molotov { color? ("#5f7f4a" green glass, "#8a5a2a" brown), rag?, fill? }
   age? (s since it happened: wisps / embers / column thin out over ≈ 60–90 s), grow? }`** — on the ground behind the figures.
 - **`stage.aftermath: [{ x, y (ground), size (the blast's fireball px / the fire's width), kind?: "blast" | "fire", age?, debris?,
   column? }]`** — a scorch per entry (debris lying for a blast, the thin column while young). **h2-merge's carry pass writes it** (cast
-  motion ≥ 44): every explosion / molotov pool of a shot is carried into the next stage shots on the same plate in the same scene (entries
+  motion ≥ 45): every explosion / molotov pool of a shot is carried into the next stage shots on the same plate in the same scene (entries
   marked `auto`, re-made each run; your own entries are kept). Another plate of the same place (another angle) or a later scene: write it
   yourself.
 
-## Foley (motion 44, FOLEY_V 10)
+## Foley (motion 45, FOLEY_V 10)
 
 Heard from the engine's own events (no hand cues): every blast (`bang-near` / `bang-in` on indoor plates / `bang-far` when the fireball
 is small on screen) + `debris-fall` after a big outdoor one; a fire catching (`ignite` for a pool / sheet, `ignite-small` for a lit rag or

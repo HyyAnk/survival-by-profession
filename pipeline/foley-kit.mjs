@@ -108,7 +108,7 @@ const R = {
   "splash-small": { mix: "soft", opt: ["--first", "--len", "0.9"], src: ["water-arm-sweep", "cup-splash-sea"] },
   "water-climb": { mix: "soft", opt: ["--first", "--len", "1.4"], src: ["water-arm-sweep", "fleece-wring-drip"] },
   "water-lap": { mix: "soft", opt: ["--first", "--len", "2.2"], src: ["water-lap-posts", "water-lap", "water-lap-night"] },
-  // blasts, fire, smoke (motion 44, 2026-11-23): a bang near / indoors / far, debris pattering down after a big one, a fire catching (big /
+  // blasts, fire, smoke (motion 45, 2026-11-23): a bang near / indoors / far, debris pattering down after a big one, a fire catching (big /
   // small), a bottle smashing, a burning bottle thrown, the crackle bed of a fire on screen (small / big), a smoke grenade's hiss, a cough
   "bang-near": { mix: "loud", opt: ["--first", "--len", "2.6"], src: ["quarry-blast-boom", "bridge-blast", "he-shell-impact", "labs-gas-blast"] },
   "bang-in": { mix: "loud", opt: ["--first", "--len", "2.4"], src: ["grenade-blast-indoor", "floor-charge-blast", "store-burst-boom"] },

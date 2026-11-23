@@ -5,7 +5,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { CHANNEL_DIR, readJson } from "../lib/common.mjs";
 
-export const FOLEY_V = 10; // v10: blasts / fire / smoke (motion 44: bangs near / indoors / far + debris, ignitions, molotov smash + throw, fire crackle / roar bed, smoke hiss, coughs) — v9: water (motion 43: wade steps, swim strokes, plunges, rising / climbing out, boats lapping, wet steps in the rain) — v8: animals (hooves by gait, horse whinny / snort, dog bark / growl / yelp) — v7: archery (bow / crossbow release, arrow flight + landing, crank, pull / quiver) — v6: natural step cadence, root-speed gating (> 28 u/s), zombie/metal attenuation, max 2 steps/s (v5: motion 32 ext; v4: spatial)
+export const FOLEY_V = 10; // v10: blasts / fire / smoke (motion 45: bangs near / indoors / far + debris, ignitions, molotov smash + throw, fire crackle / roar bed, smoke hiss, coughs) — v9: water (motion 43: wade steps, swim strokes, plunges, rising / climbing out, boats lapping, wet steps in the rain) — v8: animals (hooves by gait, horse whinny / snort, dog bark / growl / yelp) — v7: archery (bow / crossbow release, arrow flight + landing, crank, pull / quiver) — v6: natural step cadence, root-speed gating (> 28 u/s), zombie/metal attenuation, max 2 steps/s (v5: motion 32 ext; v4: spatial)
 
 /** FFmpeg acoustic filter chain for spatial audio: distance low-pass + subtle indoor early reflections + constant-power stereo pan. */
 export function spatialFilter({ pan = 0, dist = 0, room = false } = {}) {
@@ -108,7 +108,7 @@ export function hash01(s) { let h = 2166136261; for (const c of String(s)) { h ^
 // ---- planned SFX already cover an event: a cue of the same class near it (build drops the foley cue)
 // [class, matches, never (a handling / other sound that only shares a word: a pump rack is not a round, a tap running is not a step)]
 const PLAN_CLASS = [
-  // motion 44 (2026-11-23): blasts, fire, smoke — before "gun" / "hit" (a planned explosion / crackle covers the engine's own)
+  // motion 45 (2026-11-23): blasts, fire, smoke — before "gun" / "hit" (a planned explosion / crackle covers the engine's own)
   ["bang", /explosion|explode|(^|-)blast(-|$)|grenade-blast|he-shell|shell-(impact|burst)|(^|-)boom(-|$)|flashbang|charge-blast/, /shotgun|horn|door-slam|blast-door|gate|siren|bass|jerrycan|metal-boom|pistol|rifle|stage-boom|scaffold|ramp|ball|bay-door|fire-door|wave|sea/],
   ["debris", /debris-(settle|fall)/, /(?!)/],
   ["ignite", /ignite|fire-whoosh|rag-catch|catches-fire|roar-up/, /(?!)/],
