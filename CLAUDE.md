@@ -153,6 +153,11 @@ new engine pass goes into its module (or a new one listed in the core's table), 
     twin: `run.mjs build` writes `video_clean/` after premix (`pipeline/clean-twin.mjs`) → `node pipeline/render.mjs E###
     --clean --gpu --workers 4` → `renders/E###_clean.mp4` before `shorts` (owner: native 9:16, text off the picture).
 
+**Fights must read (owner 2026-11-23, H2-E018: "the fights look chaotic, figures move erratically"):** motion 44 (h2-init writes 44) —
+short steps keep the facing, `walk_back` sideways = backing off (`guide/everyday-acting.md` "Motion 44"); every fight part:
+`node pipeline/h2/fight-read.mjs <ep> --part N` clean (FLIP / SKATE / RUSH / OVERLAP / FIRE; `--check` reads the part files without a merge),
+fix brief `pipeline/h2/FIGHT_READ_BRIEF.md`.
+
 **One place = one take (owner 2026-11-23, H2-E018 2:38: "same place, the story goes on, but it keeps jumping to a new shot and zooming
 in"):** consecutive shots of one scene on ONE plate never cut — h2-merge runs `pipeline/h2/carry.mjs` (cast.json `carry: 1`, written by h2-init;
 older episodes only on the owner's word): the next shot opens on the previous shot's last frame, the camera glides into its framing (engine hook

@@ -23,6 +23,9 @@ once (contact sheet first, single frames only where a shot looks wrong) → fix 
 mass kill meets `guide/action-detail.md` (owner 2026-11-19: contact on screen, no idle figures, natural heaps, four mass-kill phases). Every
 winded / hurt / sick beat: the rest the line says + a breath (`guide/everyday-acting.md` "Tired, winded, hurt (motion 23)"; never hands_on_knees
 by default) — `tired-check.mjs <ep> --part N` clean. Long output `| tail -n 40`.
+**Fights read (owner 2026-11-23)** — `fight-read.mjs <ep> --check --part N` clean: one facing per beat (`back: true` to back off, never
+gait walk_back across the screen), each fighter on its own spot (no two living figures inside each other), in reach before a blow (no
+slides), no round through an ally.
 **One place = one take (owner 2026-11-23)** — H2_SHOT_GUIDE §3 rule 2: shots of one scene on one plate play as ONE continuous take
 (h2-merge's carry.mjs: the camera glides from the last frame, people carry over). Plan them as a take: each shot starts where the one
 before ends (same people, spots, `ground`, props, the dead still down), newcomers enter from off-frame / a door, framing changes are camera

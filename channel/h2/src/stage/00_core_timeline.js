@@ -1358,7 +1358,7 @@
           else if (prev25.view !== nv25) moving.turn25 = { from: prev25.view, gait: prev25.gait, ph: prev25.ph || 0, dur: rev25 ? TURN25[gait] ?? 0.45 : 0.22, rev: rev25 };
         }
         st.ground = g1;
-        if (g.face === undefined && Math.abs(to[0] - from[0]) > 2) st.face = to[0] > from[0] ? 1 : -1;
+        if (g.face === undefined && Math.abs(to[0] - from[0]) > 2 && !g._k44) st.face = to[0] > from[0] ? 1 : -1; // motion 44: a marked short step keeps the facing (99o_motion44_steps.js)
         else if (g.face !== undefined) st.face = g.face;
         // finished — unless a later go / attach / down cuts in before the end (then that step takes off from mid-move)
         const cut = A.do.some((q) => q !== s && q.t > s.t && q.t < s.t + dur && q.t <= t && (q.go || q.attach || q.down));

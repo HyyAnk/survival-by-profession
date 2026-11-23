@@ -1375,7 +1375,7 @@
           else if (prev25.view !== nv25) moving.turn25 = { from: prev25.view, gait: prev25.gait, ph: prev25.ph || 0, dur: rev25 ? TURN25[gait] ?? 0.45 : 0.22, rev: rev25 };
         }
         st.ground = g1;
-        if (g.face === undefined && Math.abs(to[0] - from[0]) > 2) st.face = to[0] > from[0] ? 1 : -1;
+        if (g.face === undefined && Math.abs(to[0] - from[0]) > 2 && !g._k44) st.face = to[0] > from[0] ? 1 : -1; // motion 44: a marked short step keeps the facing (99o_motion44_steps.js)
         else if (g.face !== undefined) st.face = g.face;
         // finished — unless a later go / attach / down cuts in before the end (then that step takes off from mid-move)
         const cut = A.do.some((q) => q !== s && q.t > s.t && q.t < s.t + dur && q.t <= t && (q.go || q.attach || q.down));
@@ -5989,7 +5989,7 @@
       S.m33 = !!((c32 && c32.motion >= 33) || (st && st.motion >= 33)); if (H.MATRIX) H.MATRIX._shot33 = S.m33; // motion 33: fight accuracy (M33S)
       S.m34 = !!((c32 && c32.motion >= 34) || (st && st.motion >= 34)); // motion 34: living gunmen (GUN34, a mount pre hook)
       S.m35 = !!((c32 && c32.motion >= 35) || (st && st.motion >= 35)); // motion 35: hand to hand (HAND35, a mount pre hook)
-      S.m37 = !!((c32 && c32.motion >= 37) || (st && st.motion >= 37)); if (H.MATRIX) H.MATRIX._shot37 = S.m37; S.m38 = !!((c32 && c32.motion >= 38) || (st && st.motion >= 38)); S.m39 = !!((c32 && c32.motion >= 39) || (st && st.motion >= 39)); S.m40 = !!((c32 && c32.motion >= 40) || (st && st.motion >= 40)); S.m41 = !!((c32 && c32.motion >= 41) || (st && st.motion >= 41)); /* motion 41: animals packages 2 + 3 (99m_animals41.js) — idle life, three-quarter views, turns, gallop from behind */ S.m42 = !!((c32 && c32.motion >= 42) || (st && st.motion >= 42)); /* motion 42: kit-gap drawing fixes (99l_kit_gaps42.js header) */ S.m43 = !!((c32 && c32.motion >= 43) || (st && st.motion >= 43)); /* motion 43: water pass (99n_water43.js header) */ /* motion 40: riot kit (99k_riot_axe40.js) */ /* motion 39: an animal walking along the depth turns head-on / away */ // motion 38: archery — a bow shot during a go shoots on the move; motion 37: backlog visual fixes 2026-11-23 (down / tumble slope by screen angle, pitchfork tips, …)
+      S.m37 = !!((c32 && c32.motion >= 37) || (st && st.motion >= 37)); if (H.MATRIX) H.MATRIX._shot37 = S.m37; S.m38 = !!((c32 && c32.motion >= 38) || (st && st.motion >= 38)); S.m39 = !!((c32 && c32.motion >= 39) || (st && st.motion >= 39)); S.m40 = !!((c32 && c32.motion >= 40) || (st && st.motion >= 40)); S.m41 = !!((c32 && c32.motion >= 41) || (st && st.motion >= 41)); /* motion 41: animals packages 2 + 3 (99m_animals41.js) — idle life, three-quarter views, turns, gallop from behind */ S.m42 = !!((c32 && c32.motion >= 42) || (st && st.motion >= 42)); /* motion 42: kit-gap drawing fixes (99l_kit_gaps42.js header) */ S.m43 = !!((c32 && c32.motion >= 43) || (st && st.motion >= 43)); S.m44 = !!((c32 && c32.motion >= 44) || (st && st.motion >= 44)); /* motion 44: steps keep the facing (99o_motion44_steps.js) */ /* motion 43: water pass (99n_water43.js header) */ /* motion 40: riot kit (99k_riot_axe40.js) */ /* motion 39: an animal walking along the depth turns head-on / away */ // motion 38: archery — a bow shot during a go shoots on the move; motion 37: backlog visual fixes 2026-11-23 (down / tumble slope by screen angle, pitchfork tips, …)
     }
     S.m15 = M15cast() || !!(st && st.motion >= 15); // M15: decided here, kept on the shot (S.m15) and its actors (A._m15)
     S.m17 = M17cast() || !!(st && st.motion >= 17); // M17 fire pass: decided here, read by objects (o._stage.m17), burning actors and crowds
@@ -46044,6 +46044,69 @@
       rises: (S) => S.list.flatMap((A) => (A._sf43 || []).map((R) => ({ key: A.key, T: R.T, dur: R.dur }))),
     };
     window.H2Stage.W43 = W43S;
+  }
+
+
+  // ================================================================ MOTION 44 — STEPS KEEP THE FACING (2026-11-23, owner on H2-E018: "the fights look chaotic,
+  // the figures move erratically, not like a normal fight"). Measured on E018: 1,208 short `go`s (a half step, a shuffle, a back-off of
+  // 5–60 px) — 564 of them turned the figure round to face the way it slid (the core turns a figure to ANY go longer than 2 px), so in a
+  // fight the dead and the living spun left / right every second; and 27 sideways `go`s written with gait walk_back / run_back /
+  // shamble_back (the BACK-VIEW depth walk: the figure showed its back while backing off across the screen).
+  // At motion ≥ 44 (cast or stage.motion), in the mount pre hook:
+  //  · a ground `go` whose sideways distance is under 0.35 × the figure's height (≈ one step) and that names no `face` keeps the
+  //    facing it has at that moment (whatever set it: a face step, a blow, an aim) — it steps / shuffles / hops back without turning;
+  //  · a `go` with gait walk_back / run_back / shamble_back that moves mostly ACROSS the screen = backing off: the side gait (walk /
+  //    run / shamble) keeping the facing (along the depth it stays the back-view walk it names);
+  //  · `face` on the go still wins; long moves turn as before; crawls, climbs, slides, flights, rides are untouched.
+  // The mark is a hidden `_k44` on a copy of the go (the shot's own data is never written to); the one line that reads it is the go
+  // facing line in 00_core_timeline.js. Guide: pipeline/h2/guide/everyday-acting.md "Motion 44".
+  {
+    const NOTURN44 = /^(jump|fly|climb|climb_back|slide|crawl|low_crawl|z_crawl|traverse|tuck_roll|swim|wade|fast_rope|rope)/;
+    const BACK44 = { walk_back: "walk", run_back: "run", shamble_back: "shamble" };
+    const hid44 = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
+    // the actor's next blow / round / grab within 1.2 s after this step: is its target on the side the step goes to?
+    const ACT44 = ["strike", "combo", "fend", "pin", "trip", "takedown", "clinch", "slam", "shoot", "gunfire", "grip", "kick", "stab", "shove", "attack", "bite", "muzzle_shove"];
+    function towardNext44(S, A, L, q, x1, dx) {
+      const t0 = q.t ?? 0;
+      for (const r of L) {
+        if (typeof r.t !== "number" || r.t < t0 || r.t > t0 + (q.go.dur || 0.5) + 1.2) continue;
+        const k = ACT44.find((k) => r[k]); if (!k) continue;
+        const v = r[k], tg = typeof v === "string" ? v : v && (v.target || (Array.isArray(v.targets) ? v.targets[0] : null) || v.actor);
+        const B = typeof tg === "string" && S.actors[tg]; if (!B) continue;
+        const bx = Number.isFinite(B.x) ? B.x : null; if (bx == null) continue;
+        return Math.sign(bx - x1) === Math.sign(dx) || Math.abs(bx - x1) < 4;
+      }
+      return false;
+    }
+    function pre44(S) {
+      if (!S.m44) return;
+      for (const A of S.list) {
+        if (!A || !A.spec || A.spec.kind === "animal" || A.ride || A.seat || !Array.isArray(A.do)) continue;
+        let x = Number.isFinite(A.x) ? A.x : null, y = Number.isFinite(A.y) ? A.y : null, changed = false;
+        const L = A.do.slice().sort((p, q) => (p.t ?? 0) - (q.t ?? 0)), out = new Map();
+        for (const q of L) {
+          const g = q.go;
+          if (!g || !Array.isArray(g.to)) continue;
+          const fx = x ?? g.to[0], fy = y ?? g.to[1], dx = g.to[0] - fx, dy = g.to[1] - fy;
+          x = g.to[0]; y = g.to[1];
+          if (g.face !== undefined || g.cycle || g.pose || g.back) continue;
+          const gait = g.gait || "walk";
+          if (NOTURN44.test(gait)) continue;
+          let ng = null;
+          if (BACK44[gait] && Math.abs(dx) >= Math.abs(dy)) ng = { ...g, gait: BACK44[gait], depth: false };
+          else if (towardNext44(S, A, L, q, g.to[0], dx)) continue; // a step in toward the one it is about to hit / shoot turns to it, as before
+          else {
+            const h = 100 * (scaleAt(S.plate, fy, fx) || 1) * ((A.spec && A.spec.height) || 1);
+            if (Math.abs(dx) > 2 && Math.abs(dx) < 0.35 * h && Math.abs(dy) < 0.5 * h) ng = { ...g };
+          }
+          if (!ng) continue;
+          hid44(ng, "_k44", true);
+          out.set(q, { ...q, go: ng }); changed = true;
+        }
+        if (changed) A.do = A.do.map((q) => out.get(q) || q);
+      }
+    }
+    HOOKS.onMount("m44_steps", { pre: pre44 });
   }
 
 })();

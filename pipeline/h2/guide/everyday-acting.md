@@ -508,3 +508,18 @@ a standing figure turned −90° about the feet, so its front faces the sky: an 
 a coloured post in a `jacket` / coat sleeve. At motion ≥ 30 (cast) `sleep_curl` lays its front arm along the body (hand on the hip) and
 `lie_side` rests both (the back arm along the floor under the head, the front one on the hip); legs unchanged. Crowds `behavior: "lie"`
 and the bodies that use `lie_side` get the resting arms too. Older episodes keep their drawing.
+
+## Motion 44 (2026-11-23) — steps keep the facing (fights read)
+
+Owner on H2-E018: "the fights look chaotic, the figures move erratically". The core turned a figure to ANY `go` longer than 2 px: a
+5–60 px shuffle, half step or back-off spun it round (E018: 564 such turns; 113 figures turning round twice within 1.2 s in its fights).
+At motion ≥ 44 (cast or `stage.motion`), nothing to write:
+- a ground `go` whose sideways distance is under 0.35 × the figure's height (≈ one step) and that names no `face` keeps the facing the
+  figure has at that moment (set by a face step, a blow, an aim…) — it steps / shuffles / hops back without turning;
+- a `go` with gait `walk_back` / `run_back` / `shamble_back` that moves mostly ACROSS the screen = backing off: the side gait, facing
+  kept (those names are the BACK-VIEW depth walk; along the depth they stay that);
+- `face` on the go still wins; long moves turn as before; crawls, climbs, slides, jumps, flights, riders, animals untouched.
+Gate for the blocking that is left: `node pipeline/h2/fight-read.mjs <ep> [--check] --part N` — FLIP (turns round twice in 1.2 s),
+SKATE (slides > 0.45 × its height without stepping), RUSH (faster than a sprint), OVERLAP (two living figures inside each other),
+FIRE (a round through an ally). Fix brief: `pipeline/h2/FIGHT_READ_BRIEF.md`. Module `src/stage/99o_motion44_steps.js`.
+
