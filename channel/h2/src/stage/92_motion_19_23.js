@@ -959,7 +959,7 @@
     const M21cast = () => { const c = window.H2_DATA && window.H2_DATA.cast; return !!(c && c.motion >= 21); };
     const HID21 = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
     const asP21 = (p) => (p ? (typeof p === "string" ? { type: p } : p) : null);
-    const WEAP21 = /knife|dagger|sword|katana|hatchet|machete|cleaver|crowbar|pry_bar|axe|hammer|halligan|_bar\b|^bar$|bat\b|club|baton|blade/;
+    const WEAP21 = H.WEAP_RE; // the one list (rig 90_motion_21_30.js)
     const isW21 = (ty) => !!ty && (isGun(ty) || WEAP21.test(ty));
     const CLEAN21 = new Set(["hand", "m21", "hold", "rot", "upright", "swing", "g", "halo", "scale"]);
     const clean21 = (p) => { const o = {}; for (const k in p) if (!CLEAN21.has(k)) o[k] = p[k]; return o; };

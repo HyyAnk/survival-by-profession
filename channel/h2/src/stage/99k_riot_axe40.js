@@ -65,7 +65,25 @@
         }
         if (add.length) A.do = [...L, ...add].sort((a, b) => a.t - b.t);
       }
+      // (motion ≥ 40) a dead one pressed onto a raised shield draws BEHIND it: an invisible helper object, drawn after the figures and before
+      // the depth sort, moves its sort depth a hair up the screen while it stands on the shield's line within its reach (2026-11-23 debt pass)
+      if (m40 && S.list.some((A) => A._g40)) { const o = { type: "riot40_z", _stage: S }; S.objs.push({ o, g: el("g", {}, S.front), E: {}, sortable: false }); }
     }
+    OBJ.riot40_z = {
+      make: () => ({}),
+      draw(E, o, t, on, S) {
+        S = S || o._stage; if (!S) return;
+        for (const A of S.list) {
+          const c = A.cur; if (!A._g40 || !c || ty40(c.prop2) !== "riot_shield" || (c.down && t >= c.down.t0)) continue;
+          const f = c.face || 1, s = (c.rideS || c.sNow || 1) * ((A.spec && A.spec.height) || 1), za = c.z ?? c.y;
+          for (const B of S.list) {
+            const d = B.cur; if (B === A || !d || !B.spec || B.spec.kind !== "zombie") continue;
+            const dx = (d.x - c.x) * f;
+            if (dx > -1 * s && dx < 56 * s && Math.abs(d.y - c.y) < 4) d.z = Math.min(d.z ?? d.y, za - 0.5);
+          }
+        }
+      },
+    };
 
     // `shield_take: true | { target?, push? (12 units), slide? (5), close?: true, guard?: true }` — the charge taken on the shield at t
     function take40(S, A, q, add) {

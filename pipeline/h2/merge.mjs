@@ -141,3 +141,9 @@ for (const p of problems) log(`  ! ${p}`);
   if (tc.status) { for (const l of lines.filter((l) => /^sh_|^  (NEAR|HERD|FROZEN|SLOW)/.test(l))) log(`  ! threat: ${l.trim()}`); log(`  ! threat: ${lines[lines.length - 1]} → restage (H2_SHOT_GUIDE §3 rule 11, guide/threat-staging.md) or stage.nearOk where the script wants the closeness`); }
   else log(`  threat: ${lines[lines.length - 1] || "?"}`);
 }
+// plate margins (2026-11-23 debt pass, backlog: a reused plates_meta.ext stretched plates, H2-E018 v05): ext-check.mjs
+{
+  const { checkExt } = await import("./ext-check.mjs");
+  try { const rows = checkExt(dir), bad = rows.filter((r) => r.bad), wn = rows.filter((r) => r.warn); for (const r of [...bad, ...wn]) log(`  ${r.bad ? "!" : "?"} plate margin ${r.id}: ${r.msg}`); log(`  plate margins: ${rows.length} plate(s) with ext · ${bad.length} wrong · ${wn.length} to look at`); }
+  catch (e) { log(`  ! plate margins: ext-check failed (${e.message})`); }
+}

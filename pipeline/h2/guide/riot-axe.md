@@ -34,6 +34,8 @@ the shield (`shield_aim` keeps the gun on its top edge).
   `prop2: { "type": "riot_shield", "guard": false }` = the old drawing (the arm follows the pose).
 - **Shield bash** — a written `shove` by a shielded fighter IS the shield punched out (`shield_bash`), and every body blow of his reaches to
   the shield's FACE (≈ 12 past the fist): the engine's step-in stops there — the dead never end up inside the shield.
+- **Behind the shield** — a dead one standing on his line within the shield's reach draws BEHIND the shield (its reaching arms hidden),
+  whoever planned it there.
 - **Over the rim** — a shielded fighter's `pose: "auto"` kills at a standing head with a bar-family weapon alternate `shield_rim` (the baton
   chopped down over the shield's top edge) with the matrix's own pick (first one over the rim). Heads low / on the floor keep the matrix blow.
 
@@ -78,5 +80,6 @@ Kinds for the variety / falls (blowKind): shield_rim, baton_2h, axe_split = down
 - Through the bars of a chained gate: the dead on the far side, `baton_poke` / auto blows from this side; the bars are the plate (or a
   `fence` / occluder) — the poke reaches 24 + its arm.
 - Doc's "stout stick" cut at the woodpile = a `split_wood` with n 1 at the block, then `prop: "walking_stick"` handed over (`give`).
-- "Splitting axe on your back" (Day 57): the motion-21 loadout draws long GUNS in the back slots; for the axe use `carry` in hand or the
-  belt `tool` slot — an axe on the back is not drawn yet (backlog).
+- "Splitting axe on your back" (Day 57): BODY item **`axe_back { tool?: "splitting_axe" | "fire_axe" }`** — slung across the back on a
+  strap, the head up behind the shoulder; hidden while that tool is in a hand. One shot: actor `body_add: [{ "type": "axe_back" }]`; for good:
+  the cast variant's `body`.

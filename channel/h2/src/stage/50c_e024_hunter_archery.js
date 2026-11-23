@@ -27,7 +27,7 @@
     const segBase = (part) => (HEADISH.has(part) ? 0 : -90);
     // an actor at shot time T, pure (its own hit-stop clock): state, joints, px per unit, a figure-unit → stage-px mapper
     function actorAt(A, T) {
-      const ta = aClock(A, T), st = actorState(A, ta, CUR ? CUR.plate : null), J = actorJoints(A, st, ta, 1), hs = (st.sNow || 1) * (A.spec.height || 1), f = st.face || 1;
+      const ta = aClock(A, T), st = actorState(A, ta, CUR ? CUR.plate : null), J = actorJoints(A, st, ta, 1), hs = (st.rideS || st.sNow || 1) * (A.spec.height || 1), f = st.face || 1; // rideS: a rider (horse, bike, vehicle seat) is drawn at the scale of what it rides — the arrow leaves its real bow (2026-11-23 debt pass; = 70d actorAt)
       return { st, J, hs, f, P: (q) => [st.x + f * q[0] * hs, st.y + q[1] * hs] };
     }
     function propAt(A, T) { let p = A.prop || null; for (const s of A.do || []) { if (s.t > T) break; if (s.prop !== undefined) p = s.prop; } return propObj(p); }

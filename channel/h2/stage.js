@@ -10324,7 +10324,7 @@
     const segBase = (part) => (HEADISH.has(part) ? 0 : -90);
     // an actor at shot time T, pure (its own hit-stop clock): state, joints, px per unit, a figure-unit → stage-px mapper
     function actorAt(A, T) {
-      const ta = aClock(A, T), st = actorState(A, ta, CUR ? CUR.plate : null), J = actorJoints(A, st, ta, 1), hs = (st.sNow || 1) * (A.spec.height || 1), f = st.face || 1;
+      const ta = aClock(A, T), st = actorState(A, ta, CUR ? CUR.plate : null), J = actorJoints(A, st, ta, 1), hs = (st.rideS || st.sNow || 1) * (A.spec.height || 1), f = st.face || 1; // rideS: a rider (horse, bike, vehicle seat) is drawn at the scale of what it rides — the arrow leaves its real bow (2026-11-23 debt pass; = 70d actorAt)
       return { st, J, hs, f, P: (q) => [st.x + f * q[0] * hs, st.y + q[1] * hs] };
     }
     function propAt(A, T) { let p = A.prop || null; for (const s of A.do || []) { if (s.t > T) break; if (s.prop !== undefined) p = s.prop; } return propObj(p); }
@@ -37361,7 +37361,7 @@
     const M21cast = () => { const c = window.H2_DATA && window.H2_DATA.cast; return !!(c && c.motion >= 21); };
     const HID21 = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
     const asP21 = (p) => (p ? (typeof p === "string" ? { type: p } : p) : null);
-    const WEAP21 = /knife|dagger|sword|katana|hatchet|machete|cleaver|crowbar|pry_bar|axe|hammer|halligan|_bar\b|^bar$|bat\b|club|baton|blade/;
+    const WEAP21 = H.WEAP_RE; // the one list (rig 90_motion_21_30.js)
     const isW21 = (ty) => !!ty && (isGun(ty) || WEAP21.test(ty));
     const CLEAN21 = new Set(["hand", "m21", "hold", "rot", "upright", "swing", "g", "halo", "scale"]);
     const clean21 = (p) => { const o = {}; for (const k in p) if (!CLEAN21.has(k)) o[k] = p[k]; return o; };
@@ -43605,7 +43605,7 @@
     const D2R13B = Math.PI / 180, sm13b = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
     const hid13b = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
     const asP13b = (p) => (p ? (typeof p === "string" ? { type: p } : p) : null);
-    const WEAP13B = /knife|dagger|sword|katana|hatchet|machete|cleaver|crowbar|pry_bar|axe|hammer|halligan|_bar\b|^bar$|bat\b|club|baton|blade/; // = motion 21 isW21
+    const WEAP13B = H.WEAP_RE; // = motion 21 isW21 (the one list, rig 90_motion_21_30.js)
     const isW13b = (ty) => !!ty && ((H.isGun && H.isGun(ty)) || WEAP13B.test(ty));
     const LIE13B = new Set(["fire_axe"]); // weapons whose motion-21 drop lay wrong: taken here
     const GUNL13B = new Set(["carbine", "marksman"]);
@@ -44375,7 +44375,25 @@
         }
         if (add.length) A.do = [...L, ...add].sort((a, b) => a.t - b.t);
       }
+      // (motion ≥ 40) a dead one pressed onto a raised shield draws BEHIND it: an invisible helper object, drawn after the figures and before
+      // the depth sort, moves its sort depth a hair up the screen while it stands on the shield's line within its reach (2026-11-23 debt pass)
+      if (m40 && S.list.some((A) => A._g40)) { const o = { type: "riot40_z", _stage: S }; S.objs.push({ o, g: el("g", {}, S.front), E: {}, sortable: false }); }
     }
+    OBJ.riot40_z = {
+      make: () => ({}),
+      draw(E, o, t, on, S) {
+        S = S || o._stage; if (!S) return;
+        for (const A of S.list) {
+          const c = A.cur; if (!A._g40 || !c || ty40(c.prop2) !== "riot_shield" || (c.down && t >= c.down.t0)) continue;
+          const f = c.face || 1, s = (c.rideS || c.sNow || 1) * ((A.spec && A.spec.height) || 1), za = c.z ?? c.y;
+          for (const B of S.list) {
+            const d = B.cur; if (B === A || !d || !B.spec || B.spec.kind !== "zombie") continue;
+            const dx = (d.x - c.x) * f;
+            if (dx > -1 * s && dx < 56 * s && Math.abs(d.y - c.y) < 4) d.z = Math.min(d.z ?? d.y, za - 0.5);
+          }
+        }
+      },
+    };
 
     // `shield_take: true | { target?, push? (12 units), slide? (5), close?: true, guard?: true }` — the charge taken on the shield at t
     function take40(S, A, q, add) {

@@ -73,6 +73,9 @@
     CYCLE.guard_step = (ph, o) => M26.guardStep(ph, (o && o.ready) || "bar_ready");
   }
   window.H2 = { F2: H2_E033F, ARCH: H2_E024, GUN, GUN_HOLD, isGun, gunMuzzle, resolve, generic, version: "0.1", INK, L, el, P, add, sub, mul, lerp, lerpP, seg, smooth, clamp01, rng, hash, ik, joints, blendJ, blendJ2, PROP_HANG, depthWalk, depthWalk3, ik3: ik3leg, M26, MATRIX: H2_MATRIX, figure, draw, setProp, POSE, CYCLE, EXPR, HAIR, HEADWEAR, FACEWEAR, BODY, PROPS, blink, tremble, breathe, PROP_UPRIGHT, SPECIES, APOSE, ANIMAL_CYCLE, animalPose, BIRD_POSE, BIRD_CYCLE, birdPose, animalKit };
+  // ONE list of the held melee weapons the loadout / drop kits handle (motion 21 isW21, the v13b drop — 2026-11-23 debt pass: was copied in
+  // two stage modules). Pipeline mirror + check: pipeline/h2/weapon-kinds.mjs, node pipeline/h2/weapon-check.mjs.
+  window.H2.WEAP_RE = /knife|dagger|sword|katana|hatchet|machete|cleaver|crowbar|pry_bar|axe|hammer|halligan|_bar\b|^bar$|bat\b|club|baton|blade/;
   window.H2.morseOn = H2_E025.morseOn; window.H2.morseSeq = H2_E025.morseSeq; // H2-E025: Morse timing for lamps
   window.H2.LASER = H2_E027.LASER; // H2-E027: the laser measure's lens = H2.toolTip(J, H2.LASER.tip) (hand 1)
   window.H2.toolTip = toolTip; window.H2.SWORD = H2_E026SW; // H2-E026 sword kit: the striking point of a held tool, the sword helpers

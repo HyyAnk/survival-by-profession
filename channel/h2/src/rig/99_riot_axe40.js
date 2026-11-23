@@ -106,6 +106,30 @@
       // WEAPON names it, so the variety engine never draws from it (riot_baton varies inside `bar`, splitting_axe inside `sledge`)
       if (M.VARIANTS && !M.VARIANTS.riot40) M.VARIANTS.riot40 = [["shield_rim", "shield_rim_wind", "down"], ["baton_2h", "baton_2h_wind", "down"], ["baton_poke", "baton_poke_wind", "thrust"], ["shield_poke", "shield_rim_wind", "thrust"], ["shield_take", "shield_brace", "thrust"], ["axe_split", "axe_split_wind", "down"]];
     }
+    // ---------------------------------------------------------------- 6. BODY axe_back { tool?: "splitting_axe" (default) | "fire_axe", color?, head? }
+    // (2026-11-23 debt pass: "splitting axe on your back", E039 Day 57 — the motion-21 back slots draw guns only) a long axe slung across the
+    // back on a strap, the head up behind the shoulder, the haft down to the far hip; hidden while that tool is in either hand (draw it,
+    // drop it: the body item stays). Add it in cast.json `body` or with the motion-15 step `body_add` / `body_off`.
+    if (BODY.axe_back) throw new Error("H2 rig: motion-40 body item taken: axe_back");
+    BODY.axe_back = {
+      behind: true,
+      make: (F, a, g) => {
+        const ty = a.tool === "fire_axe" ? "fire_axe" : "splitting_axe", gg = el("g", {}, g);
+        PROPS[ty](gg, ty === "fire_axe" ? { e32fwd: true } : { color: a.color, head: a.head });
+        return { g: gg, ty, s: el("path", { fill: "none", stroke: "#3a2c20", "stroke-width": 0.9, "stroke-linecap": "round" }, g) };
+      },
+      draw: (o, J, a, st, F) => {
+        const held = F && [F.prop, F.prop2].some((p) => p && (typeof p === "string" ? p : p.type) === o.ty);
+        if (held) { o.g.setAttribute("opacity", 0); o.s.setAttribute("d", ""); return; }
+        o.g.setAttribute("opacity", 1);
+        const u = J.up, perp = [-u[1], u[0]], side = !J.view || J.view === "side";
+        const c = add(lerpP(J.sh, J.hip, 0.5), mul(perp, side ? -3.4 : 0));
+        const upA = Math.atan2(u[1], u[0]) / D2R, dirA = upA + (side ? -22 : J.view === "front" ? 28 : -28); // +y of the drawing = up and back
+        o.g.setAttribute("transform", `translate(${P(c)}) rotate(${n40(dirA - 90)}) translate(0,-19)`);
+        const s0 = add(J.sh, mul(perp, 1.2)), s1 = add(c, mul(u, -12));
+        o.s.setAttribute("d", `M${P(s0)} L${P(s1)}`);
+      },
+    };
     window.H2.RIOT40 = { POSES: Object.keys(RP), SHIELD_OWN: /^shield_|^robot_shield/, GUARD_IK: [15, -52] };
   }
   // ---- motion 40 END (rig)

@@ -21,7 +21,7 @@ export const LIMITS = {
 const HEAVY = /hmg|coax|machine_?gun|\blmg|minigun|gatling|mounted_gun|belt_mg/; // H2-E036 A: belt_mg = the belt-fed gun on its tripod
 const LONG = /carbine|rifle|marksman|shotgun|sniper|smg|assault|musket|weeder_wand|flame_?weeder|flamethrower/;
 const PISTOL = /pistol|revolver|handgun|crossbow|longbow|\bbow\b|^bow$|flare_gun|nail_gun|taser/;
-const MELEE = /laser_?blade|knife|dagger|sword|katana|axe|hatchet|_bar\b|^bar$|crowbar|halligan|bat\b|cricket_bat|hammer|sledge|baton|club|machete|spear|pitchfork|staff|pole|podger|lab_point|coat_stand|pallet_stand|shovel|pickaxe|wrench|pipe|cleaver|scythe|sickle|slasher|billhook|trident|harpoon|nunchaku|tonfa|bo\b/;
+import { MELEE } from "./weapon-kinds.mjs"; // the one list (weapon-check.mjs checks it against the engine)
 // one prop type / gunfire kind → tier ("" / unknown = bare)
 export const tierOf = (name) => {
   const s = String(name || "").toLowerCase();

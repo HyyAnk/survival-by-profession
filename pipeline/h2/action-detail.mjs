@@ -249,9 +249,12 @@ function sampleShot(s) {
   // crowd kill events the engine scheduled (crowd clock → shot clock through its freeze intervals)
   const ckills = [];
   S.crowds.forEach((c, ci) => { const K = c.C._kills; if (!K) return; K.forEach((k, mi) => { if (!k || !Number.isFinite(k.t) || k.t < -0.05 || (k.t <= 0.1 && (k.dur ?? 0.8) <= 0.1)) return; /* killed before the shot / laid down at frame 0 (fall ≈ 0) = bodies */ let t = Math.max(0, k.t); for (const [a, b] of c.C.freeze || []) if (t > a) t += b - a;
-    ckills.push({ key: `c${ci}:${mi}`, t, style: k._r2F || k.style || (k.burn ? "burn" : "fold"), crowd: ci, trample: !!((k._b38 && k._b38.kind === "trample") || [].concat(c.C.kill || []).some((W) => W && W.trample)) }); }); });
+    const q18 = c.m[mi] && c.m[mi]._sq18; /* 2026-11-23: a motion-18 B sink draws its own variant (clawing up / falling back) — count that, not "back" */
+    ckills.push({ key: `c${ci}:${mi}`, t, style: q18 ? (q18.claw ? "sink_claw" : "sink_back") : k._r2F || k.style || (k.burn ? "burn" : "fold"), crowd: ci, trample: !!((k._b38 && k._b38.kind === "trample") || [].concat(c.C.kill || []).some((W) => W && W.trample)) }); }); });
   const tint = S.tintEl ? { a: +(S.tintEl.style.opacity ?? 0), c: S.tintEl.style.background } : null;
-  return { dur, frames, meta, ckills, fgs, tint, crowds: S.crowds.map((c) => c.C), toShot: toShotT };
+  // 2026-11-23: a laser cut (motion 19) leaves the victim's lower half standing / kneeling — not an idle figure after the cut
+  const cuts = {}; for (const ob of S.objs) if ((ob.o.type === "lcut19_fx" || ob.o.type === "lcut19_piece") && ob.o._B && ob.o._B.key != null) { const k = "a:" + ob.o._B.key, at = ob.o.at; /* stage clock, like the frames */ cuts[k] = Math.min(cuts[k] ?? 1e9, at); }
+  return { dur, frames, meta, ckills, fgs, tint, crowds: S.crowds.map((c) => c.C), toShot: toShotT, cuts };
 }
 
 // ---------------------------------------------------------------- per-shot measures
@@ -331,6 +334,7 @@ function analyseShot(s) {
     const fighter = M.key && P.beats.some((b) => b.who === M.key && /strike|combo|grab|burn/.test(b.k)); // hand to hand (an ally covering with a gun may hold its aim)
     const elig = F.map((fr, i) => { const f = fr.figs[key]; if (!f || !upright(f) || f.op < 0.5) return false; if ((deathT.get(key) ?? 1e9) <= fr.t + 0.3) return false;
       if (M.crowd != null && (STATICB.test(fr.beh[M.crowd] || "") || (R.crowds[M.crowd].freeze || []).some(([a, b]) => fr.t >= a && fr.t <= b))) return false;
+      if (R.cuts && (R.cuts[key] ?? 1e9) <= fr.t + 0.05) return false; // what a laser cut left standing (motion 19)
       if (M.cat === "zact" && STATICP.test(String(M.pose || ""))) return false; // a pose meant to be held (banging at a door, reaching up a wall, lying)
       if (!visAt(fr, f) || screenH(fr, f) < TH.idleMinH) return false;
       // the figures that carry the action: the hero near a live dead one; an ally who fights in the shot or has a dead one at arm's

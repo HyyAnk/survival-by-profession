@@ -24,17 +24,10 @@ Collected 2026-11-23 from the dated sections below. The source episode / shot is
 - `jerrycan` has no pour tilt; no two-can carry prop (rope `load` cannot offset from the hand); no lying pose for a 305 px bed; no glasses-off step [E018, E029].
 - Missing props: bowling ball, round fire bell, transport helicopter with a rear ramp [E018 v05].
 - `dance_ticket` `read: true` (unmirrored text) should become the default at the next motion level [E038].
-- Motion 40 riot kit: a long tool (splitting axe, fire axe) on the BACK is not drawn (the motion-21 back slots draw guns only) [E039 Day 57];
-  a dead one the planner walks into a raised shield is not forced behind it in z-order (only `shield_take` / `shield_pin` put it at y − 3 px).
 
 **Gates / tools**
-- action-detail SAMEDEATH counts every sink kill as "back" although motion 18 B draws clawing / falling-back variants [E038 sh_s8_028].
-- action-detail IDLE flags the kneeling legs of a waist-cut robot as an idle robot [SP01 sh_s6_067].
-- plate-extend / h2-merge should verify `plates_meta.ext` against the real `__ext.jpg` margins (a reused scalar stretched plates) [E018 v05].
 
 **Engine hygiene** (2026-11-23 debt pass — done: LF bundle, module split, `EP_SINCE` table, motion-33 `aimAt` shared with 99i)
-- `actorAt` exists twice and differs: `50c_e024_hunter_archery.js` scales by `sNow`, `70a_e032_robots.js` by `rideS || sNow` — an arrow
-  from a rider (horse, motion-27 bike) may launch at the walking scale. Check with a demo before unifying (unifying changes pixels).
 - Small helpers copied per pass (`adopt`, `toFront`, `tlist`, `kv`, `sOf` in `60b` and `60c`; `propAt` in `50c` and `70a` with
   different signatures). Harmless (each in its own IIFE); hoist only when a pass touches them.
 - Per-episode chunks still mix domains (a set-piece pass holds vehicles, props and fixes together): regroup by domain only section by
@@ -242,3 +235,18 @@ box doors until rebuilt.
 - DONE 2026-11-23 (weak-spot pass) — animals in front / back views (motion 39 auto along the depth), riders head-on / from behind, lying on the side alive (`lie_side`), the rider's far leg hidden, `knocked { by }`, small dogs hanging off an arm.
 - OPEN (package 2 / 3, owner's choice) — gaze / tail / ear life, a three-quarter animal view, a lead
   on a dog, people carrying small animals; more species (cat, goat, pig, chicken, feral dog / wolf); the stiff rear view of galloping cattle.
+
+## Engine debt pass 2 (2026-11-23)
+- DONE — one weapon list: the engine's loadout / drop list is `H2.WEAP_RE` (rig 90_motion_21_30.js; the stage's isW21 + the v13b drop read it,
+  byte-identical); the pipeline's tier / foley lists live in `pipeline/h2/weapon-kinds.mjs` (combat-tiers.mjs, foley.mjs import it);
+  `node pipeline/h2/weapon-check.mjs` checks every fight-matrix weapon (found kunai / boat_hook / bat_handle counted as bare hands — fixed;
+  the improvised / burner ones are listed with their reason in NOT_MELEE). 22 matrix weapons stay outside H2.WEAP_RE on purpose (widening it
+  would change old shots' motion-21 drops) — `weapon-check --all` lists them.
+- DONE — the archery `actorAt` scales a rider by `rideS` like 70d (an arrow from a horse / bike seat leaves the real bow; no old shot changed).
+- DONE — motion 40: BODY `axe_back` (a long axe slung on the back, hidden while held) and a dead one pressed onto a raised shield draws behind it.
+- DONE — `pipeline/h2/ext-check.mjs` (run by h2-merge): plates_meta.ext vs the real __ext.jpg — a different scale per axis = error, a uniform
+  scale = a warning. All episodes clean except 5 uniform-scale warnings in H2-E030 (alley_arches_day, corridor_day, interview_day, kitchen_day,
+  potwash_day: × 0.57-0.80, aspect exact — most likely resized files; E030 is rendered: look before re-using those metas).
+- DONE — action-detail: SAMEDEATH reads the motion-18 B sink variant (sink_claw / sink_back; E038 p08 clean now); IDLE skips what a motion-19
+  laser cut leaves standing. SP01 sh_s6_067 is a REAL idle (robot r2 stands 1.9 s after its missed swing — no cut in today's data): a planning fix.
+- DONE — 78 working copies that were CRLF (the index was already LF) rewritten LF; regress `compare --dump <dir>`.

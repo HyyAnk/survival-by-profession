@@ -22,6 +22,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { CHANNEL_DIR, readJson, writeJson, parseArgs } from "../lib/common.mjs";
 import { loadEngine, camRect } from "./engine-node.mjs";
+import { BLADE } from "./weapon-kinds.mjs"; // the weapon class of a blow (blade / blunt): the one list
 import { FOLEY_V, plateInfo, stepGroup, fallGroup, pick, kit, foleySig } from "./foley-lib.mjs";
 
 const args = parseArgs();
@@ -63,7 +64,6 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 const shotSig = (s) => foleySig(s, plates);
 // the weapon class an attacker hits with at stage time T
-const BLADE = /knife|machete|sword|katana|cleaver|axe|blade|kunai|bayonet|sickle|scythe|spear|pitchfork|scissors|shard|glass/;
 const KICK = /kick|knee|stomp|heel|sweep|shin/;
 function propAt(A, T, hand) {
   const key = hand === 0 ? "prop2" : "prop";

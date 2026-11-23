@@ -22,7 +22,7 @@
     const D2R13B = Math.PI / 180, sm13b = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
     const hid13b = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
     const asP13b = (p) => (p ? (typeof p === "string" ? { type: p } : p) : null);
-    const WEAP13B = /knife|dagger|sword|katana|hatchet|machete|cleaver|crowbar|pry_bar|axe|hammer|halligan|_bar\b|^bar$|bat\b|club|baton|blade/; // = motion 21 isW21
+    const WEAP13B = H.WEAP_RE; // = motion 21 isW21 (the one list, rig 90_motion_21_30.js)
     const isW13b = (ty) => !!ty && ((H.isGun && H.isGun(ty)) || WEAP13B.test(ty));
     const LIE13B = new Set(["fire_axe"]); // weapons whose motion-21 drop lay wrong: taken here
     const GUNL13B = new Set(["carbine", "marksman"]);

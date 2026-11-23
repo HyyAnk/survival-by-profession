@@ -315,7 +315,7 @@ on the owner's word) — planners never cue steps / blows / falls / plain gunsho
 PLAN_BRIEF "Direction", REVIEW_BRIEF G.
 Every engine pass: `regress.mjs compare` sets `e029_pre` (motion 1), `m2_e029` (2), `m3_check` … `m10_check` (3–10) stay all identical, and
 `node pipeline/run.mjs h2-smoke` passes (real Chrome: the WebGL parallax, rim lights, atmos, handheld and lazy mount that the Node regress cannot see; since 2026-11-23 it runs on the FROZEN fixture `pipeline/h2/fixtures/smoke/`, so a red smoke = the engine — `--live` / `--freeze` / `--engine <dir>` in `visual-smoke.mjs`). An intended change that a set shows: read every diff, then `regress.mjs rebase --set <set> --src <source>` (accepts only that source; a diff from someone else stays visible).
-fight-tempo also flags STALL (3+ blows in a row on one dead one without the kill; 4+ at ORDINARY, whose GAP limit is + 0.6 s); allies' fire at the dead is not SITDUCK.
+A new weapon / prop type that fights: `node pipeline/h2/weapon-check.mjs` (one list: rig `H2.WEAP_RE` + `pipeline/h2/weapon-kinds.mjs`). fight-tempo also flags STALL (3+ blows in a row on one dead one without the kill; 4+ at ORDINARY, whose GAP limit is + 0.6 s); allies' fire at the dead is not SITDUCK.
 
 ## When the user says "dựng video E###" / "build E###" — start with `docs/episode-start.md`
 
