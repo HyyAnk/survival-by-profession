@@ -649,7 +649,44 @@
       "fol-cough-1",
       "fol-cough-2",
       "fol-cough-3"
+    ],
+    "rs-cuff-click": [
+      "fol-rs-cuff-click-1",
+      "fol-rs-cuff-click-2"
+    ],
+    "rs-cuff-ratchet": [
+      "fol-rs-cuff-ratchet-1",
+      "fol-rs-cuff-ratchet-2"
+    ],
+    "rs-zip": [
+      "fol-rs-zip-1",
+      "fol-rs-zip-2"
+    ],
+    "rs-rope-creak": [
+      "fol-rs-rope-creak-1",
+      "fol-rs-rope-creak-2"
+    ],
+    "rs-chain-clank": [
+      "fol-rs-chain-clank-1",
+      "fol-rs-chain-clank-2",
+      "fol-rs-chain-clank-3"
+    ],
+    "rs-padlock": [
+      "fol-rs-padlock-1",
+      "fol-rs-padlock-2"
+    ],
+    "rs-lock-pick": [
+      "fol-rs-lock-pick-1",
+      "fol-rs-lock-pick-2"
+    ],
+    "rs-key": [
+      "fol-rs-key-1",
+      "fol-rs-key-2"
+    ],
+    "rs-rope-cut": [
+      "fol-rs-rope-cut-1",
+      "fol-rs-rope-cut-2"
     ]
   },
-  "updated": "2026-11-23"
+  "updated": "2026-11-24"
 }
