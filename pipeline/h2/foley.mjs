@@ -315,6 +315,39 @@ function runShot(s) {
       add(voice ? "inj47v" : "inj47", g, at, vol, `${e.key} ${e.kind.replace("_", " ")}${e.at ? " (" + e.at + ")" : ""}`, e.key + e.kind + e.t, { pan: sz.pan, dist: sz.dist, room: indoor });
     }
   }
+  // ---- locks pass (2026-11-24, no motion level: only shots with a lock have events): keys, the key turning / missing, bolts, padlocks,
+  // a locked door / chained gate rattling under a strain, a round off a padlock, the jamb splintering, a crowbar, picks, a keypad, a bar
+  if (H2Stage.LOCKS) {
+    let ev = []; try { ev = H2Stage.LOCKS.events(S); } catch (e) { ev = []; }
+    const GL = { jingle: ["lk-jingle", 0.55], turn: ["lk-turn", 0.6], fumble: ["lk-fumble", 0.55], keys_drop: ["lk-keys-drop", 0.7], bolt: ["lk-bolt", 0.7], snap: ["lk-snap", 0.65],
+      unsnap: ["lk-unsnap", 0.55], chain: ["chain-rattle", 0.6], rattle: ["lk-rattle", 0.75], ricochet: ["lk-ricochet", 0.9], splinter: ["lk-splinter", 0.95], pry: ["lk-pry", 0.75],
+      pick: ["lk-pick", 0.45], beep: ["lk-beep", 0.45], ok: ["lk-ok", 0.55], bad: ["lk-bad", 0.6], maglock: ["lk-maglock", 0.5], bar: ["lk-bar", 0.8], fall: ["lk-fall", 0.6],
+      cut: ["chain-cut", 0.9], snip: ["lk-snap", 0.55], bang: ["door-slam", 0.95] };
+    for (const e of ev) {
+      const g = GL[e.kind]; if (!g) continue;
+      const at = toShot(e.t); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      let grp = g[0];
+      if (e.kind === "rattle" && e.chain) grp = "lk-gate-rattle";
+      if (e.kind === "bang" && e.metal) grp = "door-slam-metal";
+      if (e.kind === "fall" && e.chain) grp = "chain-release";
+      const vol = g[1] * (e.soft ? 0.6 : 1) * (e.kind === "rattle" ? Math.min(1.2, 0.8 + 0.25 * (e.force || 1)) : 1);
+      add("lock", grp, at, vol, `lock ${e.kind}${e.door ? ` (${e.door})` : ""}`, "lk" + e.kind + e.t, { pan: Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0, room: indoor });
+    }
+  }
+  // ---- restraints pass (2026-11-24, no motion level: only shots with bound actors / restraint steps have events): cuffs clicking on and
+  // off, zip ties, rope knots / creaks, chains rattling / clanking taut at their end, padlocks, picks, keys, cuts (H2Stage.RST.events)
+  if (H2Stage.RST) {
+    let ev = []; try { ev = H2Stage.RST.events(S); } catch (e) { ev = []; }
+    const GR = { cuff_click: ["rs-cuff-click", 0.7], cuff_open: ["rs-cuff-click", 0.6], cuff_ratchet: ["rs-cuff-ratchet", 0.5], zip: ["rs-zip", 0.6], zip_pull: ["rs-zip", 0.5],
+      zip_snap: ["rs-rope-cut", 0.55], rope_creak: ["rs-rope-creak", 0.45], rope_knot: ["rope-tie", 0.55], rope_cut: ["rs-rope-cut", 0.7], rope_snap: ["rs-rope-cut", 0.7],
+      chain_rattle: ["chain-rattle", 0.5], chain_clank: ["rs-chain-clank", 0.8], padlock: ["rs-padlock", 0.7], lock_pick: ["rs-lock-pick", 0.5], key_jingle: ["rs-key", 0.5], bolt_cut: ["chain-cut", 0.9] };
+    for (const e of ev) {
+      const g = GR[e.kind]; if (!g) continue;
+      const at = toShot(e.t); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const A = S.actors[e.key], sz = A ? sizeOf(A, at) : { pan: Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0, dist: 0, vis: true };
+      add("rst", g[0], at, g[1] * (e.soft ? 0.7 : 1), `restraint ${e.kind} (${e.key})`, e.kind + e.key + e.t.toFixed(2), { pan: sz.pan, dist: sz.dist, room: indoor });
+    }
+  }
   // ---- rounds
   for (const ob of S.objs || []) {
     const o = ob.o; if (!o || o.type !== "gunfire") continue;

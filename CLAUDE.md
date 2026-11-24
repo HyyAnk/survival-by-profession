@@ -370,6 +370,23 @@ crush|strain }` (jolt, clutch, knee, cry — no blood) and step `treat { how: to
 an ally's `tend`; the dressing appears when it ends); fight-gen / fight-level read a hurt hero as a handicap; foley FOLEY_V 11; gate
 `node pipeline/h2/injury-check.mjs <ep> --part N` clean (SIDE / RUN / TWOHAND / HAND / KICK / POP / GONE / ITEM / LOW; h2-merge runs it) —
 `pipeline/h2/guide/injuries.md`, regress `m47_check`. Index 0 = left / support side, 1 = right / the prop hand.
+**Locks** (2026-11-24, no motion level, opt-in): any measured door / gate / shutter gets `lock { kind: padlock_hasp | chain_padlock | bolt |
+deadbolt | door_chain | crossbar | zip_handles | keypad, state, side, with, len, at, size, strain, arms, painted }` (door object or
+`doors[name].lock`) — hardware drawn on the painted door, the door held at the lock's limit (a `strain` = the dead pushing: it rattles, the
+chain goes taut, `arms` through the gap; unlocked while pushed = it bursts), a lock painted on the plate covered by `painted.patch`; steps
+`try_door`, `unlock` / `lock` (`fumble`, `drop`), `slide_bolt`, `chain_up`, `bar_door`, `keypad`, `pick_lock`, `cut_lock`, `shoot_lock`,
+`pry`, `kick_in`, `shoulder_door`; lock foley from engine events; state carried to the next shot of the place (`stage.lock_carry`, carry.mjs);
+gate `node pipeline/h2/lock-check.mjs <ep> --part N` clean (OPEN / STATE / KIND / THRU / GAP / STEP, run by h2-merge) —
+`pipeline/h2/guide/locks.md`, regress `lk_check`.
+**Restraints** (2026-11-24, no motion level): ONE persistent `bound` state per actor — the shot actor's `bound`, else `stage.bound.<key>`, else the
+cast / variant's `bound` (`{ hands: front | back | none, by: rope | cuffs | zip | chain, ankles?, to?: { anchor: chair | post | pipe | bed | wall | vehicle |
+<obj id> | "actor:<key>", point, base?, len (m), at: wrist | ankle | neck | waist, pole? }, gag?, blindfold?, hood? }`): wrists together front / behind in
+every pose, nothing in the hands, shackled ankles shuffle (`rs_shackle`), a chain clips goes at its end (jolt + strain, taut line, clank), a chair
+holds the seat. Steps `cuff` / `zip_tie` / `tie_hands { how: stand | seat | chair | post }` / `chain_to` / `lead_prisoner` / `free { by: key | knife |
+bolt_cutter | pick | break }` / `struggle` (bound only) / `slip_out` / `step_through`; a chained or pole-held dead one lunges and snaps short; tied
+hands fight with joined fists / kicks (front) or head / kicks / shoulder (back) — mapped by the engine and fight-gen; every chain / rope / lead is OBJ `chain_line` (reusable: 2+ points or threaded `via`, slack ↔ taut by `len` / keyframes, `padlock`, `shake`, `H2Stage.RST.chain`); foley from the engine
+(FOLEY_V 12, kit `rs-*`); gate `node pipeline/h2/bound-check.mjs <ep> --part N` (PROP / CHAIN / FREE / SWITCH / BLOW / SPEED, run by h2-merge) —
+`pipeline/h2/guide/restraints.md`, regress `rs_check`. Cartoon: a hood is a plain sack, never torture or degrading framing.
 **Scenes inside a car** (owner 2026-11-23, no motion level): `car_cabin` (view `side` = the car cut away on a tracking shot, `front` =
 through the windscreen, `rear` = from the back seat; the PLATE is the outside with no car in it), seats `driver` / `passenger` / `back` / `back2` /
 `back3` (`ride` + `seat`; a posed rider stays seated), the drive `speed` / `steer` / `brake` / `bumps` / `crash` moves the riders; a car seen from

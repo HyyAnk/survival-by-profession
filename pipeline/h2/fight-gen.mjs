@@ -1058,7 +1058,26 @@ const offWalkN = [];
 }
 
 // ---------------- write the shot
-const actorOut = (a) => { const o = { who: a.who, key: a.key, x: rx(a.x), y: rx(a.y), face: a.face, pose: a.pose, gen: "fight" }; if (a.s && a.src.s) o.s = a.s; if (a.ground) o.ground = a.ground; if (a.prop) o.prop = a.prop; if (a.prop2) o.prop2 = a.prop2; if (a.offWalk || a.src.offWalk) o.offWalk = true; if (a.src.expr || a.kind === "hero") o.expr = a.src.expr || "determined"; const d = a.do.map(({ gen, ...s }) => s).sort((p, q) => p.t - q.t); if (d.length) o.do = d; return o; };
+// restraints pass (2026-11-24, guide/restraints.md "Fighting bound"): a fighter written with `bound` (hero / team / opponent) keeps it in
+// the shot, holds nothing (hands / props dropped, warned), and its blows are what tied hands allow — a hand / weapon blow is written as the
+// engine draws it: front-tied → rs_hammer (the joined fists, the head) / front_kick; back-tied → rs_headbutt / front_kick / shoulder_ram; a
+// body on the floor → stomp_head (a kill is always the head blow)
+const RS_OK = /kick|knee|stomp|sweep|headbutt|shoulder_ram|stand_ram|^rs_hammer|^rs_headbutt/;
+for (const a of Object.values(actors)) {
+  const B = a.src && a.src.bound; if (!B || a.kind === "dead") continue;
+  const hands = typeof B === "string" ? B : B.hands || "front"; if (hands === "none") continue;
+  if (a.prop || a.prop2) { WARN(`${a.key} is bound (hands ${hands}) — its props are dropped`); a.prop = null; a.prop2 = null; }
+  let n = 0;
+  for (const q of a.do) {
+    if (!q.strike) continue;
+    const K = q.strike, base = typeof K.pose === "string" ? K.pose.split("~")[0] : "";
+    if (RS_OK.test(base) && !(hands === "back" && /^rs_hammer/.test(base))) { K.vary = false; continue; }
+    const low = K.ground || /^(lie|z_prone|z_crawl|knocked)/.test(String(K.state || "")), kill = K.weight === "kill", k = n++;
+    const [pose, wind, pt] = low ? ["stomp_head", undefined, "head"] : hands === "front" ? (kill || k % 2 === 0 ? ["rs_hammer", "rs_hammer_wind", "head"] : ["front_kick", "front_kick_load", "chest"]) : kill || k % 3 === 0 ? ["rs_headbutt", "headbutt_load", "head"] : k % 3 === 1 ? ["front_kick", "front_kick_load", "chest"] : ["shoulder_ram", "shoulder_ram_wind", "chest"];
+    q.strike = { ...K, pose, ...(wind ? { wind } : {}), pt, vary: false, finisher: false };
+  }
+}
+const actorOut = (a) => { const o = { who: a.who, key: a.key, x: rx(a.x), y: rx(a.y), face: a.face, pose: a.pose, gen: "fight" }; if (a.s && a.src.s) o.s = a.s; if (a.ground) o.ground = a.ground; if (a.prop) o.prop = a.prop; if (a.prop2) o.prop2 = a.prop2; if (a.offWalk || a.src.offWalk) o.offWalk = true; if (a.src && a.src.bound !== undefined) o.bound = a.src.bound; if (a.src.expr || a.kind === "hero") o.expr = a.src.expr || "determined"; const d = a.do.map(({ gen, ...s }) => s).sort((p, q) => p.t - q.t); if (d.length) o.do = d; return o; };
 const keep = (list) => (list || []).filter((x) => x.gen !== "fight");
 stage.actors = [...keep(stage.actors), ...Object.values(actors).map(actorOut), ...zActors.map((A) => ({ ...A, do: A.do.sort((p, q) => p.t - q.t) }))];
 stage.objects = [...keep(stage.objects), ...objects];

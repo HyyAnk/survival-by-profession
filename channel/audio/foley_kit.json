@@ -692,6 +692,125 @@
     "drink-gulp": [
       "fol-drink-gulp-1",
       "fol-drink-gulp-2"
+    ],
+    "lk-jingle": [
+      "fol-lk-jingle-1",
+      "fol-lk-jingle-2",
+      "fol-lk-jingle-3",
+      "fol-lk-jingle-4"
+    ],
+    "lk-turn": [
+      "fol-lk-turn-1",
+      "fol-lk-turn-2",
+      "fol-lk-turn-3",
+      "fol-lk-turn-4"
+    ],
+    "lk-fumble": [
+      "fol-lk-fumble-1",
+      "fol-lk-fumble-2"
+    ],
+    "lk-keys-drop": [
+      "fol-lk-keys-drop-1",
+      "fol-lk-keys-drop-2"
+    ],
+    "lk-bolt": [
+      "fol-lk-bolt-1",
+      "fol-lk-bolt-2",
+      "fol-lk-bolt-3",
+      "fol-lk-bolt-4"
+    ],
+    "lk-snap": [
+      "fol-lk-snap-1",
+      "fol-lk-snap-2",
+      "fol-lk-snap-3"
+    ],
+    "lk-unsnap": [
+      "fol-lk-unsnap-1",
+      "fol-lk-unsnap-2"
+    ],
+    "lk-rattle": [
+      "fol-lk-rattle-1",
+      "fol-lk-rattle-2",
+      "fol-lk-rattle-3"
+    ],
+    "lk-gate-rattle": [
+      "fol-lk-gate-rattle-1",
+      "fol-lk-gate-rattle-2",
+      "fol-lk-gate-rattle-3"
+    ],
+    "lk-ricochet": [
+      "fol-lk-ricochet-1"
+    ],
+    "lk-splinter": [
+      "fol-lk-splinter-1",
+      "fol-lk-splinter-2",
+      "fol-lk-splinter-3"
+    ],
+    "lk-pry": [
+      "fol-lk-pry-1",
+      "fol-lk-pry-2"
+    ],
+    "lk-pick": [
+      "fol-lk-pick-1",
+      "fol-lk-pick-2"
+    ],
+    "lk-beep": [
+      "fol-lk-beep-1",
+      "fol-lk-beep-2"
+    ],
+    "lk-ok": [
+      "fol-lk-ok-1",
+      "fol-lk-ok-2"
+    ],
+    "lk-bad": [
+      "fol-lk-bad-1"
+    ],
+    "lk-maglock": [
+      "fol-lk-maglock-1"
+    ],
+    "lk-bar": [
+      "fol-lk-bar-1"
+    ],
+    "lk-fall": [
+      "fol-lk-fall-1",
+      "fol-lk-fall-2"
+    ],
+    "rs-cuff-click": [
+      "fol-rs-cuff-click-1",
+      "fol-rs-cuff-click-2"
+    ],
+    "rs-cuff-ratchet": [
+      "fol-rs-cuff-ratchet-1",
+      "fol-rs-cuff-ratchet-2"
+    ],
+    "rs-zip": [
+      "fol-rs-zip-1",
+      "fol-rs-zip-2"
+    ],
+    "rs-rope-creak": [
+      "fol-rs-rope-creak-1",
+      "fol-rs-rope-creak-2"
+    ],
+    "rs-chain-clank": [
+      "fol-rs-chain-clank-1",
+      "fol-rs-chain-clank-2",
+      "fol-rs-chain-clank-3"
+    ],
+    "rs-padlock": [
+      "fol-rs-padlock-1",
+      "fol-rs-padlock-2"
+    ],
+    "rs-lock-pick": [
+      "fol-rs-lock-pick-1",
+      "fol-rs-lock-pick-2"
+    ],
+    "rs-key": [
+      "fol-rs-key-1",
+      "fol-rs-key-2"
+    ],
+    "rs-rope-cut": [
+      "fol-rs-rope-cut-1",
+      "fol-rs-rope-cut-2"
     ]
   },
   "updated": "2026-11-24"

@@ -65,6 +65,7 @@ or by these names:
 | blasts / fire / smoke (motion 45) | `99e_blast45` | `99o_blast45` (+ the `S.m45` flag in `30_shot_runtime`) |
 | barricades (motion 46) | `99f_barricade46` | `99r_barricade46` |
 | injuries (motion 47) | `99t_injury47` | `99t_injury47` (+ one line in `30_shot_runtime` after `FIX18.afterAuto`: `INJ47.afterAuto`) |
+| locks on doors / gates / shutters (no motion level) | — | `99v_locks` (wraps the draw of hinge / slidedoor / rolldoor; guide/locks.md) |
 | per-episode kits / set pieces | `30a`–`30f` (E009–E024), `40_ep_e025_e029`, `60a`–`60e` (E030–E034), `70a`–`70c` (E035–E038, E019, E020), `80_robots_sp01_e016`, `96_e018_v13_items`, `97b_e018_v13b` | `50a`–`50f` (E019–E025), `60b`–`60h` (E026–E030), `70a`–`70e` (E031–E032), `80a`–`80f` (E033–E036), `85a`–`85c` (E037, E019, E038), `90a`–`90f` (SP01, E019 collapse), `94b_e038_v08`, `94c_e016_meridian`, `99h_e018_v13b` |
 
 ### Gates: motion level first, episode id only for three old fixes
@@ -120,6 +121,7 @@ episode since debt pass 3 (2026-11-23, owner); `epSince()` stays as a no-op. Nev
   `skid`, barricade `topple`, bracers' `slide` jolts, a breach `gap_arms`; originals kept in `_orig46` so a re-mount rebuilds them), steps `hit_arm`
   (poses built for the arm's height: `blowPose46`), nailing (`nailPose46`), grabs (victim go / struggle / ally grip); `H2Stage.B46.events(S)` →
   `pipeline/h2/foley.mjs`; `S._b46warn` → validate. Guide `pipeline/h2/guide/barricades.md`, regress `m46_check`
+- `99u_restraints.js` (+ rig `99u_restraints.js`): the restraints pass (2026-11-24, no motion level: new keys / steps only) — mount pre hook `restraints` (registered last → runs first: the bound state per actor from the actor / `stage.bound` / the cast, the steps cuff / zip_tie / tie_hands (new form) / chain_to / lead_prisoner / free / slip_out / step_through / a bound actor's struggle → the actors' own steps + hand keyframes; fixed-anchor goes clipped at the chain's end (jolt + strain); shackled gaits → `rs_shackle`; blows of tied hands mapped), onJoints `restraints` (wrists to the tied point, struggle wrench, ankles close, `F._rsNow` for the rig item), `actorState` wrapped (props out of tied hands, actor-anchor leads / catch pole), OBJ `__rst_chain` (the line from the anchor, taut / sagging); rig: BODY `rs_bind` (wrists / ankles / chair turns / gag / blindfold / hood), `rs_*` poses, cycles `rs_shackle` / `rs_strain` / `rs_rock`; `H2Stage.RST.events / summary / state` → `pipeline/h2/foley.mjs`, `pipeline/h2/bound-check.mjs`; `S._rswarn` → validate. Guide `pipeline/h2/guide/restraints.md`, regress `rs_check`
 - `59_shared_utils.js`: `H2S_UTIL` (kv, tlist, sOf, adopt, toFront) shared by the set-piece modules 60b / 60c. Rig `99b_kit_props.js`: bowling_ball, fire_bell, the long-gun trigger finger.
 - `98_motion_31_export.js`: the `window.H2Stage` export only — motion 31 draws nothing any more (its atmospheric depth tint `stage.atmos` was removed 2026-11-23, owner: "bỏ tính năng làm mờ xa/gần"; its handheld micro-drift `cam.handheld` was removed 2026-11-23 too; a written `stage.atmos` / `cam.handheld` is ignored). Its J-cut / L-cut ambience lives in `pipeline/build.mjs`.
 

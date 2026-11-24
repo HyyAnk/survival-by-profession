@@ -59,6 +59,7 @@ export function stripCarry(plan) {
   let n = 0;
   for (const t of plan.shots) {
     if (t.stage && Array.isArray(t.stage.aftermath) && t.stage.aftermath.some((q) => q && q.auto)) { const own = t.stage.aftermath.filter((q) => !(q && q.auto)); if (own.length) t.stage.aftermath = own; else delete t.stage.aftermath; } // motion 45: the carried aftermath is re-made each run
+    if (t.stage && t.stage.lock_carry && t.stage.lock_carry._auto) delete t.stage.lock_carry; // locks pass: re-made each run
     if (!t.stage || !t.stage.carry) continue;
     if (t.stage.carry.was) t.stage.actors = t.stage.carry.was.actors;
     delete t.stage.carry; n++;
@@ -82,6 +83,24 @@ function carryAftermath(E, plan, cast, durOf, isStage, rep) {
     for (const q of E.H2Stage.B45.scars(S)) scars.push({ ...q, T: st0 + q.t });
   }
   if (rep) rep.aftermath = n;
+}
+
+// locks pass (2026-11-24, guide/locks.md): a door's lock keeps its state from one shot to the next of the same place (same plate, same
+// scene): the state each locked door ENDED the previous shot in is written as `stage.lock_carry: { <door>: state, _auto: true }` (the engine
+// starts the door there unless the shot writes its own lock.state). Chains through the run of shots, so a door unlocked in shot 3 is open in 4, 5 …
+function carryLocks(E, plan, durOf, isStage, rep) {
+  const L = E.H2Stage && E.H2Stage.LOCKS; if (!L) return;
+  let last = null, plate = null, scene = null, n = 0;
+  for (const s of plan.shots) {
+    if (!isStage(s)) continue;
+    if (s.stage.plate !== plate || s.scene !== scene || s.stage.cut || s.cut) { last = null; plate = s.stage.plate; scene = s.scene; }
+    if (last && Object.keys(last).length) { s.stage.lock_carry = { ...last, _auto: true }; n++; }
+    const meta = (E.plates[s.stage.plate] || {}).doors || {};
+    if (!/"lock"|unlock|slide_bolt|chain_up|bar_door|cut_lock|shoot_lock|"pry"|kick_in|shoulder_door|pick_lock|"keypad"|try_door/.test(JSON.stringify(s.stage)) && !Object.values(meta).some((d) => d && d.lock)) continue;
+    let S; try { S = E.mountShot(s, durOf(s)); } catch (e) { continue; }
+    const sum = L.summary(S); last = { ...(last || {}) }; for (const [name, d] of Object.entries(sum)) last[name] = d.end;
+  }
+  if (rep) rep.locks = n;
 }
 
 export function applyCarry(dir, plan, opts = {}) {
@@ -269,6 +288,7 @@ export function applyCarry(dir, plan, opts = {}) {
     }
   }
   carryAftermath(E, plan, cast, durOf, isStage, rep);
+  carryLocks(E, plan, durOf, isStage, rep);
   if (opts.report !== false) writeJson(path.join(dir, "h2", "carry_report.json"), rep);
   const by = {}; for (const it of rep.items) by[it.code] = (by[it.code] || 0) + 1;
   if (!opts.quiet) {
