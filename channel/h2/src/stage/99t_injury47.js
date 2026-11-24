@@ -130,8 +130,10 @@
               const tat = { leg: "leg", arm: "arm", hand: "arm", shoulder: "arm", side: "side", head: "head" }[e.part];
               ally.do = [...(ally.do || []), { t, tend: { target: A.key, at: tat, dur: td, bandage: false } }].sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
             } else {
-              const cur = String(poseAt47(A, t)), low = LOW47.test(cur), tp = e.part === "leg" && how !== "pills" && how !== "water" ? (low && /^sit_/.test(cur) ? "sit_treat47" : "sit_treat47") : low ? null : how === "pills" ? "pill47" : "treat47_stand";
-              if (tp && tp !== "pill47") { add.push({ t, pose: tp, blend: 0.5 }); if (!steps.some((r) => r !== q && (r.t ?? 0) > t && (r.t ?? 0) < t1 + 0.3 && r.pose !== undefined)) add.push({ t: t1, pose: e.part === "leg" ? cur : cur, blend: 0.6 }); }
+              // a leg is treated sitting on the floor; anything else standing (a low pose stays low); pills / water keep the pose
+              const cur = String(poseAt47(A, t)), low = LOW47.test(cur), pw = how === "pills" || how === "water";
+              const tp = pw ? null : e.part === "leg" ? "sit_treat47" : low ? null : "treat47_stand";
+              if (tp) { add.push({ t, pose: tp, blend: 0.5 }); if (!steps.some((r) => r !== q && (r.t ?? 0) > t && (r.t ?? 0) < t1 + 0.3 && r.pose !== undefined)) add.push({ t: t1, pose: cur, blend: 0.6 }); }
               if (tp === "sit_treat47" && e.idx === 1) I.swap.push([t, t1 + 0.6]);
               if (how === "water" && !propAt47(A, t, "prop2")) add.push({ t, prop2: { type: "bottle_water" } }, { t: t1, prop2: null });
               const hand = e.part === "arm" || e.part === "hand" || e.part === "shoulder" ? 1 - e.idx : propAt47(A, t, "prop") ? 0 : 1;
@@ -148,7 +150,7 @@
         for (const e of L) {
           const from = Number.isFinite(e.t0) ? e.t0 : -Infinity;
           if (e.part === "leg") {
-            const bad = e.sev === "bad" || e.k >= 0.85;
+            const bad = e.sev === "bad"; // a light leg keeps a soft limp inside the walk (fading with k), never the full limp
             if (bad) I.legBad = { idx: e.idx, from, k: e.k }; else if (!I.legBad) I.legLight = { idx: e.idx, from, k: e.k };
             if (bad || e.k >= 0.5) I.noKick = Math.min(I.noKick ?? Infinity, from);
             doL = doL.map((q) => {

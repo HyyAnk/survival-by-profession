@@ -102,7 +102,7 @@ for (const s of shots) {
     }
     for (const q of steps) if (q.go && q.go.gait === "limp" && q.go.leg != null && legs.length && !legs.some((e) => e.idx === q.go.leg)) add("SIDE", s, key, `go at ${tOf(q.t, dur).toFixed(2)} s limps on leg ${q.go.leg} but the injury is ${legs.map((e) => e.at).join(", ")}`);
     // RUN
-    const badLeg = legs.find((e) => e.sev === "bad" || e.k >= 0.85), lightLeg = legs.find((e) => e !== badLeg);
+    const badLeg = legs.find((e) => e.sev === "bad"), lightLeg = legs.find((e) => e !== badLeg);
     let x = a.x ?? 960, y = a.y ?? 900;
     for (const q of steps) {
       if (!q.go || !Array.isArray(q.go.to)) continue;
