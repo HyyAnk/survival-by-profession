@@ -7,6 +7,7 @@
 //   RUSH    a living figure covers more than 3.2 × its height per second (faster than a sprint) — reads as a teleport
 //   OVERLAP two living figures stand inside each other (feet < 0.12 × height apart, ≥ 0.35 s) when neither grips / carries / embraces
 //           the other — a blow or a step through an ally
+//   SLOW    a dead one in a fight runs slower than 1.8 x its height / s, or creeps (owner 2026-11-24, H2-E018 27:50)
 //   JITTER  a living figure fidgets while it waits: short gos back and forth (3+ reversals in ≈ 3 s, no blow between) or a pose rocking
 //           A-B-A-B (owner 2026-11-24, H2-E018 13:40) — write a `brace` (pipeline/h2/brace.mjs); unjig.mjs converts them
 //   FIRE    a round (gunfire / shoot target) travels through a living ally's body on its way to the target
@@ -71,6 +72,22 @@ for (const s of plan.shots) {
     // JITTER (owner 2026-11-24, H2-E018 13:40): fidgeting while waiting for the dead — short gos back and forth or a pose rocking between
     // two values; a waiting figure holds a steady ready stance (step `brace`, pipeline/h2/brace.mjs; auto fix: unjig.mjs)
     if (living(A)) for (const c of jitterChains(A, L[Math.floor(L.length / 2)].h)) add("JITTER", k, c.t0, c.kind === "look" ? `head snaps left / right ${c.steps.length + 1}× in ${(c.t1 - c.t0).toFixed(1)} s — one look at what matters` : c.kind === "steps" ? c.inPlace ? `walks in place ${c.steps.length}× (gos to the spot it stands on) — hold still or step for real` : `steps back and forth ${c.steps.length}× in ${(c.t1 - c.t0).toFixed(1)} s with no blow between — hold a steady ready stance (brace)` : `rocks between two poses ${c.steps.length + 1}× in ${(c.t1 - c.t0).toFixed(1)} s — hold one pose (brace)`);
+    // SLOW (owner 2026-11-24, H2-E018 27:50: "the zombies move far too slowly"): a dead one in a fight whose RUN / SPRINT / LUNGE `go`
+    // covers less than 1.8 x its height per second (the legs pump, the body drifts: a slow-motion run), or that CREEPS (a shamble / walk
+    // `go` of 0.8 s or more at under 0.3 x its height per second) — the dead charge at a run (CLAUDE.md "Fights are relentless")
+    if (!living(A) && A.spec && A.spec.kind !== "animal") {
+      // speed in heights / s measured on the DRAWN frames (each step over the figure's own height there: a run toward the camera grows)
+      const speed = (t0, t1) => { let sum = 0; for (let i = 1; i < L.length; i++) { const p = L[i - 1], q = L[i]; if (q.t <= t0 || p.t >= t1 || p.dead || q.dead) continue; sum += Math.hypot(q.x - p.x, q.y - p.y) / ((p.h + q.h) / 2); } return sum / Math.max(0.05, t1 - t0); };
+      let said = 0, px = Number.isFinite(A.x) ? A.x : null, py = Number.isFinite(A.y) ? A.y : null;
+      for (const q of (A.do || []).slice().sort((x, y) => (x.t ?? 0) - (y.t ?? 0))) {
+        const g = q.go; if (!g || !Array.isArray(g.to) || typeof q.t !== "number") continue;
+        const fx = px ?? g.to[0], fy = py ?? g.to[1], dpx = Math.hypot(g.to[0] - fx, g.to[1] - fy); px = g.to[0]; py = g.to[1];
+        const du = Math.max(0.05, g.dur || 0.6), gait = g.gait || "walk", t1 = Math.min(d, q.t + du); if (t1 - q.t < 0.3) continue;
+        const v = speed(q.t, t1);
+        if (said < 2 && /^(run|sprint|lunge|charge)/.test(gait) && v * (t1 - q.t) > 0.5 && v < 1.6) { add("SLOW", k, q.t, `${gait} at ${v.toFixed(1)} x its height / s over ${du.toFixed(2)} s — a dead one charges at ≥ 2 x: a shorter dur`); said++; }
+        else if (said < 2 && /^(shamble|walk)/.test(gait) && du >= 0.8 && v < 0.25 && dpx > 2) { add("SLOW", k, q.t, `creeps (${v.toFixed(2)} x its height / s for ${du.toFixed(2)} s, ${gait}) — keep it coming: a lunge / a step in, or hold a pose`); said++; }
+      }
+    }
     // SKATE / RUSH: runs of movement
     let i0 = null;
     for (let i = 1; i <= L.length; i++) {

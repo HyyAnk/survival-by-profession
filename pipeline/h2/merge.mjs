@@ -160,7 +160,7 @@ for (const p of problems) log(`  ! ${p}`);
   const fj = path.join(dir, "h2", "fight_read.json");
   const fx = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "fight-read.mjs"), dir, "--report", "--json", fj], { encoding: "utf8", maxBuffer: 1 << 26 });
   const lines = (fx.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^fight-read:/.test(l)) || `fight-read: failed (${(fx.stderr || "").trim().split("\n").pop() || fx.status})`;
-  const rows = lines.filter((l) => /^(FLIP|SKATE|RUSH|OVERLAP|FIRE|JITTER)\s/.test(l));
+  const rows = lines.filter((l) => /^(FLIP|SKATE|RUSH|OVERLAP|FIRE|JITTER|SLOW)\s/.test(l));
   for (const l of rows.slice(0, 25)) log(`  ! fight-read: ${l}`);
   if (rows.length > 25) log(`  ! fight-read: … ${rows.length - 25} more in h2/fight_read.json`);
   log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → fix the part files (pipeline/h2/FIGHT_READ_BRIEF.md; node pipeline/h2/fight-read.mjs <ep dir> --check --part N)` : `  ${sum}`);
@@ -225,6 +225,15 @@ for (const p of problems) log(`  ! ${p}`);
   const rows = lines.filter((l) => /^[A-Z_]{4,}\s/.test(l));
   for (const l of rows.slice(0, 25)) log(`  ! fire-check: ${l}`);
   log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → fix the part files (guide/small-fires.md; node pipeline/h2/fire-check.mjs <ep dir> --part N)` : `  ${sum}`);
+}
+// nobody pops in / vanishes mid-picture (owner 2026-11-24, H2-E018 27:58): pop-check.mjs — POPIN / VANISH
+{
+  const pc = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "pop-check.mjs"), dir, "--report", "--json", path.join(dir, "h2", "pop_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const lines = (pc.stdout || "").trim().split(/\r?\n/).filter(Boolean), sum = lines.find((l) => /^pop-check:/.test(l)) || `pop-check: failed (${(pc.stderr || "").trim().split(/\r?\n/).pop() || pc.status})`;
+  const rows = lines.filter((l) => /^(POPIN|VANISH)\s/.test(l));
+  for (const l of rows.slice(0, 25)) log(`  ! pop: ${l}`);
+  if (rows.length > 25) log(`  ! pop: … ${rows.length - 25} more in h2/pop_check.json`);
+  log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → bring them in / out (walk, a door, get_out / get_in, emerge, fade — pipeline/h2/pop-check.mjs header)` : `  ${sum}`);
 }
 // plate margins (2026-11-23 debt pass, backlog: a reused plates_meta.ext stretched plates, H2-E018 v05): ext-check.mjs
 {
