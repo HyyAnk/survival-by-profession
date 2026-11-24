@@ -54937,19 +54937,21 @@
           if (key && ((mat.skip && mat.skip.includes(key)) || (mat.skipRe && mat.skipRe.test(key)))) continue;
           const poly0 = M.f[fi].map((i) => P[i]);
           let n = newell(poly0); const fc = cen(poly0);
-          if (v3.dot(n, v3.sub(fc, cw)) < 0 && !mat.open) n = v3.mul(n, -1);
+          const open = mat.open || M.twoSided; if (v3.dot(n, v3.sub(fc, cw)) < 0 && !open) n = v3.mul(n, -1);
           const ln = v3.len(n); if (ln < 1e-9) continue; n = v3.mul(n, 1 / ln);
           let poly = poly0, cut = null;
           { const r = clipPlane(poly, (p) => p[1] - wl); poly = r.out; cut = mat.noClip ? null : r.cut; if (poly.length < 3) continue; }
           if (poly.some((p) => p[2] < C.dmin)) { poly = clipPlane(poly, (p) => p[2] - C.dmin).out; if (poly.length < 3) continue; }
           const vd = v3.norm(v3.sub(D.cam, fc)), dv = v3.dot(n, vd), km = (key && mat.keys && mat.keys[key]) || null, q = poly.map((p) => PJ(C, p));
-          const front = mat.open ? true : dv > 0.002;
+          const front = open ? true : dv > 0.002;
           if (front) {
             let tgt = out;
+            if (D.split && !toBack) { tgt = { z: v3.dot(fc, [0, 0, 1]), dMin: 1e9, cmds: [], verts: [], tag }; D.front.push(tgt); }
             if (km && km.glass) tgt.cmds.push({ d: polyD(q), fill: mat.glassFill || "#9cc3d3", fo: mat.glassA ?? 0.45, stroke: INK, sw: Math.max(0.6, 1.1 * pxu) });
-            else { const base = (km && km.fill) || mat.fill, nn = mat.open && dv < 0 ? v3.mul(n, -1) : n, k = mat.flat ? 1 : (mat.amb ?? 0.62) + 0.46 * Math.max(0, v3.dot(nn, LIT)) + 0.08 * Math.abs(dv), fill = shadeHex(base, k); tgt.cmds.push({ d: polyD(q), fill, stroke: mat.smooth ? fill : shadeHex(base, k * 0.62), sw: mat.smooth ? 0.4 : swS, op: mat.op }); }
+            else { const base = (km && km.fill) || mat.fill, nn = open && dv < 0 ? v3.mul(n, -1) : n, k = mat.flat ? 1 : (mat.amb ?? 0.62) + 0.46 * Math.max(0, v3.dot(nn, LIT)) + 0.08 * Math.abs(dv), fill = shadeHex(base, k); tgt.cmds.push({ d: polyD(q), fill, stroke: tgt !== out ? INK : mat.smooth ? fill : M.soft ? shadeHex(base, k * 0.9) : shadeHex(base, k * 0.62), sw: tgt !== out ? Math.max(0.6, 0.9 * pxu) : mat.smooth ? 0.4 : M.soft ? Math.max(0.3, 0.32 * pxu) : swS, op: mat.op }); }
             for (const p of q) tgt.verts.push(p);
-            for (const p of poly) if (p[2] < tgt.dMin) tgt.dMin = p[2];
+            for (const p of poly) if (p[2] < tgt.dMin) { tgt.dMin = p[2]; tgt.dPt = p; }
+            if (tgt !== out) for (const p of poly) if (p[2] < out.dMin) { out.dMin = p[2]; out.dPt = p; }
             if (cut && cut.length === 2 && !toBack && !mat.noFoam) D.foam.push([PJ(C, cut[0]), PJ(C, cut[1]), pxu]);
           } else if (mat.inner) {
             const base = (km && km.inFill) || mat.innerFill || "#2c3035", k = 0.74 + 0.3 * Math.max(0, -v3.dot(n, LIT));
@@ -54959,7 +54961,7 @@
           }
         }
         if (decs) for (const dc of decs) if (dc) decalW(D, T, dc, dc.back ? bk : out, pxu);
-        if (mat.ink !== false && hull2) {
+        if (mat.ink !== false && hull2 && !D.split) {
           if (out.verts.length > 2) out.cmds.push({ d: polyD(hull2(out.verts)), fill: "none", stroke: mat.inkCol || INK, sw: Math.max(0.9, (mat.lw ?? 2.2) * pxu) });
           if (out !== bk && bk.verts.length > 2 && mat.inkInner !== false) { const all = bk.verts.concat(out.verts); bk.cmds.push({ d: polyD(hull2(all)), fill: "none", stroke: mat.inkCol || INK, sw: Math.max(0.9, (mat.lw ?? 2.2) * pxu) }); }
         }
@@ -54992,10 +54994,14 @@
           if (cur.length > 1) segs.push(cur);
         }
         const ok = segs.filter((s) => s.length > 1 && s.every((p) => p[2] >= D.C.dmin)); if (!ok.length) return;
-        let zs = 0, nz = 0, dMin = 1e9; for (const L of ok) for (const p of L) { zs += p[2]; nz++; if (p[2] < dMin) dMin = p[2]; }
+        let zs = 0, nz = 0, dMin = 1e9, dPt = null; for (const L of ok) for (const p of L) { zs += p[2]; nz++; if (p[2] < dMin) { dMin = p[2]; dPt = p; } }
         const zm = zs / nz, pxu = (T.k * D.C.F) / zm; let d = "";
         for (const L of ok) d += polyD(L.map((p) => PJ(D.C, p)), false) + " ";
-        const part = { z: zm + (st.z || 0) * T.k, dMin: st.dMin != null ? st.dMin : dMin, cmds: [], tag, back: st.layer === "back" };
+        if (D.split && st.layer !== "back") { // deck scenes: each segment of a rail / a line sorts on its own
+          for (const L of ok) for (let i = 0; i < L.length - 1; i++) { const a = L[i], b = L[i + 1], pt = a[2] < b[2] ? a : b, dd = polyD([PJ(D.C, a), PJ(D.C, b)], false), px2 = (T.k * D.C.F) / Math.max(D.C.dmin, (a[2] + b[2]) / 2); D.front.push({ z: (a[2] + b[2]) / 2, dMin: pt[2], dPt: pt, tag, cmds: [...(st.ink !== false ? [{ d: dd, fill: "none", stroke: INK, sw: Math.max(0.9, (st.w + (st.inkW ?? 1.5)) * px2), op: st.op }] : []), { d: dd, fill: "none", stroke: st.col, sw: Math.max(0.5, st.w * px2), op: st.op }] }); }
+          return;
+        }
+        const part = { z: zm + (st.z || 0) * T.k, dMin: st.dMin != null ? st.dMin : dMin, dPt, cmds: [], tag, back: st.layer === "back" };
         if (st.ink !== false) part.cmds.push({ d, fill: "none", stroke: INK, sw: Math.max(0.9, (st.w + (st.inkW ?? 1.5)) * pxu), op: st.op });
         part.cmds.push({ d, fill: "none", stroke: st.col, sw: Math.max(0.5, st.w * pxu), op: st.op });
         (part.back ? D.back : D.front).push(part);
@@ -55006,7 +55012,7 @@
       //   start, 0..1), se (stern taper end), bp (bow taper power), rake (stem overhang, local units), flare (0..0.3), cw (chine width),
       //   ch (chine depth fraction), n (stations), flat (barge ends) }
       function hullRings(H) {
-        const n = H.n || 12, rings = [], sheer = [];
+        const n = H.n || 18, rings = [], sheer = [];
         for (let i = 0; i <= n; i++) {
           const u = i / n, x = -H.L / 2 + u * H.L, bs = H.bs ?? 0.52, se = H.se ?? 0.18, tr = H.tr ?? 0.86;
           let bw = 1;
@@ -55027,7 +55033,7 @@
         return { rings, sheer, H };
       }
       const HN = ["sS", "kS", "cS", "cP", "kP", "sP", "deck"];
-      const hullM = (HR) => loft(HR.rings, HN, true);
+      const hullM = (HR) => { const M = loft(HR.rings, HN, true); M.soft = true; return M; }; // soft seams: the station lines read as panels, not a cage
       // the deck over the sheer (decked boats): a crowned surface; a cockpit hole { x0, x1, w (half width) } leaves the open well
       function deckM(HR, crown = 6, hole = null, lift = 0) {
         const v = [], f = [], fk = [], S = HR.sheer, n = S.length;
@@ -55037,14 +55043,14 @@
           if (hole && xm > hole.x0 && xm < hole.x1) continue;
           f.push([a, b, b + 1, a + 1]); fk.push("dS" + i); f.push([a + 1, b + 1, b + 2, a + 2]); fk.push("dP" + i);
         }
-        return mkM(v, f, fk);
+        const M = mkM(v, f, fk); M.twoSided = true; return M; // a thin surface: drawn whichever side the camera sees
       }
       // the inside of an open boat: a flat sole (floor) at y between the stations' chines
       function soleM(HR, y, k = 0.72, x0 = -1e9, x1 = 1e9) {
         const v = [], f = [], fk = [], S = HR.sheer.filter((s) => s.x >= x0 && s.x <= x1);
         S.forEach((s) => { v.push([s.x, y, s.b * k]); v.push([s.x, y, -s.b * k]); });
         for (let i = 0; i < S.length - 1; i++) { f.push([i * 2, (i + 1) * 2, (i + 1) * 2 + 1, i * 2 + 1]); fk.push("sole" + i); }
-        return mkM(v, f, fk);
+        const M = mkM(v, f, fk); M.twoSided = true; return M;
       }
       const sheerAt = (HR, x) => { const S = HR.sheer; for (let i = 0; i < S.length - 1; i++) if (x >= S[i].x && x <= S[i + 1].x) { const u = (x - S[i].x) / (S[i + 1].x - S[i].x || 1); return { y: lerp(S[i].hs, S[i + 1].hs, u), b: lerp(S[i].b, S[i + 1].b, u) }; } const e = x < S[0].x ? S[0] : S[S.length - 1]; return { y: e.hs, b: e.b }; };
       // the sheer line on one side (+1 starboard / −1 port) lifted by dy, inset by dz (rails, rubbing strakes, tubes)
@@ -55478,7 +55484,7 @@
       function pose(o, t) {
         const pz = o._pz49; if (pz && pz.t === t) return pz.P;
         const S = o._stage, K = KB[kindOf(o)], C = camB(o), g = scrAt(o, t), w = toW(C, g[0], g[1]), sCam = C.F / w[1], sReq = o.s || scaleAt(S.plate, g[1], M13() ? g[0] : undefined), kS = sReq / sCam;
-        const TL = tline(o), sea = seaOf(o), ph = fr49(o.id || o.kind || "b") * 6.28, L = K.L;
+        const TL = tline(o), sea = seaOf(o), ph = fr49(o.id || o.kind || "b") * 6.28, L = K.L, wl = o.deck ? -(K.H.fs + (o.deckY ?? 0)) * kS : 0;
         const psi = tlAt(TL.yaw, t), v = tlAt(TL.v, t) / kS, wr = tlAt(TL.wr, t), acc = tlAt(TL.acc, t) / kS, rev = tlAt(TL.rev, t) > 0.5;
         const k = clamp(Math.abs(v) / K.vMax, 0, 1.3), size = clamp(Math.pow(260 / L, 0.6), 0.05, 1.3), amp = sea.a * (o.bob ?? 1) * (K.sway ?? 1) * size, wv = sea.w * (K.big ? 0.6 : 1);
         let heave = amp * (3.2 * Math.sin(wv * t + ph) + 1.4 * Math.sin(wv * 1.7 * t + 2.1 * ph)) * Math.min(3, L / 380);
@@ -55514,7 +55520,7 @@
         if (o.tilt) pitch -= keyAt(o.tilt, t, 0) * (Math.cos(psi * D2R) >= 0 ? 1 : -1); // the old screen tilt (+ = clockwise: bow down when the bow is to the right)
         const run = inR(o.run, t) || inR(o._run49, t), vib = run ? Math.sin(t * 70) * 0.35 * size : 0;
         const steer = clamp(wr * 0.5, -35, 35); // for the outboard / rudder / wheel: from the yaw rate
-        const P = { C, kS, psi, pitch, roll, heave: heave + vib, v, k, wr, acc, rev, steer, slam, boom, belly, sea, K, run, sunk: Z, under, sailDown: o.sail === false, dist: tlAt(TL.dist, t) / kS, g };
+        const P = { C, kS, wl, psi, pitch, roll, heave: heave + vib, v, k, wr, acc, rev, steer, slam, boom, belly, sea, K, run, sunk: Z, under, sailDown: o.sail === false, dist: tlAt(TL.dist, t) / kS, g };
         finish(o, t, P, w);
         hid(o, "_pz49", { t, P });
         return P;
@@ -55522,16 +55528,16 @@
       function finish(o, t, P, w) {
         const K = P.K, ps = P.psi * D2R, cy = Math.cos(ps), sy = Math.sin(ps), fwd = [cy, 0, -sy], rgt = [-sy, 0, -cy];
         const Ry = [fwd[0], 0, rgt[0], 0, 1, 0, fwd[2], 0, rgt[2]], Mb = MM(RX(P.roll * D2R), RZ(P.pitch * D2R));
-        const c = [w[0], P.heave * P.kS, w[1]], R = MM(Ry, Mb);
+        const da = o.deck && o.deckAt ? o.deckAt * P.kS : 0, c = [w[0] - fwd[0] * da, P.wl + P.heave * P.kS, w[1] - fwd[2] * da], R = MM(Ry, Mb); // deck scenes: `deckAt` = the boat-local x of the deck point x, y
         P.T = { R: R.map((x) => x * P.kS), t: c, k: P.kS }; P.fwd = fwd; P.rgt = rgt; P.c = c; P.Rn = R;
         const C = P.C, p0 = PJ(C, c), p1 = PJ(C, v3.add(c, v3.mul(fwd, 60 * P.kS))), dx = p1[0] - p0[0], dl = Math.hypot(dx, p1[1] - p0[1]) || 1;
         P.fwdS = dx / dl; P.face = Math.abs(dx) > 1e-6 ? Math.sign(dx) : cy >= 0 ? 1 : -1; P.toCam = fwd[2] < 0;
         const hb = K.halfB; let zy = -1e9;
-        for (const [x, z] of [[-K.L / 2, hb], [-K.L / 2, -hb], [K.L / 2, 0], [0, hb], [0, -hb], [K.L * 0.3, hb * 0.8], [K.L * 0.3, -hb * 0.8]]) { const q = PJ(C, [w[0] + P.kS * (x * fwd[0] + z * rgt[0]), 0, w[1] + P.kS * (x * fwd[2] + z * rgt[2])]); if (q[1] > zy) zy = q[1]; }
+        for (const [x, z] of [[-K.L / 2, hb], [-K.L / 2, -hb], [K.L / 2, 0], [0, hb], [0, -hb], [K.L * 0.3, hb * 0.8], [K.L * 0.3, -hb * 0.8]]) { const q = PJ(C, [w[0] + P.kS * (x * fwd[0] + z * rgt[0]), P.wl, w[1] + P.kS * (x * fwd[2] + z * rgt[2])]); if (q[1] > zy) zy = q[1]; }
         P.z = o.z ?? zy; P.px = p0; P.s = (P.kS * C.F) / Math.max(C.dmin, w[1]);
         P.spt = (q) => PJ(C, TPt(P.T, q));
         P.wpt = (q) => TPt(P.T, q);
-        P.gw = (x, z) => [w[0] + P.kS * (x * fwd[0] + z * rgt[0]), 0, w[1] + P.kS * (x * fwd[2] + z * rgt[2])];
+        P.gw = (x, z) => [w[0] + P.kS * (x * fwd[0] + z * rgt[0]), P.wl, w[1] + P.kS * (x * fwd[2] + z * rgt[2])];
         P.gpt = (x, z) => PJ(C, P.gw(x, z));
         o._z = P.z;
       }
@@ -55562,6 +55568,7 @@
           let mode = "seat", local = sp.p;
           if (B.under && t >= B.under.t) mode = "under";
           else if (B.board) mode = "board";
+          else if (B.climb && t < B.climb.t1) mode = "climb";
           const jumps = (B.jumps || []).filter((j) => t >= j.t0 && t < j.t1);
           const w = P.wpt(local);
           L.push({ A, key: A.key, sp, mode, w, d: w[2], jump: jumps[0] || null });
@@ -55588,11 +55595,12 @@
         cur.leanGy = null; cur.boatId = o.id; cur.boatSeat = R.sp.name; cur.cutHoles = null;
         if (R.mode === "board") return boarder(o, A, cur, t, S, P, R, B.board);
         if (R.mode === "under") return underNow(o, A, cur, t, S, P, B.under);
+        if (R.mode === "climb") return climbNow(o, A, cur, t, S, P, R, B.climb);
         const sp = R.sp, w = R.w, q = PJ(P.C, w), aft = !!(sp.opt.aft || (K.faceAft || []).includes(sp.name)) !== (A.rideFace === -1);
         cur.x = q[0]; cur.y = q[1]; cur.rideS = (P.kS * P.C.F) / Math.max(P.C.dmin, w[2]);
         cur.face = P.face * (aft ? -1 : 1);
         { const up = v3.norm(MV(P.Rn, [0, 1, 0])), b = PJ(P.C, v3.add(w, v3.mul(up, 30 * P.kS))); cur.rideRot = Math.atan2(b[0] - q[0], -(b[1] - q[1])) / D2R; }
-        cur.z = riderZ(P, RL.n, R.i ?? 0);
+        cur.z = o.deck ? cur.y : riderZ(P, RL.n, R.i ?? 0);
         const posed = hasStep(A, t), endOn = Math.abs(P.fwdS) < 0.45 && A.riderView !== false;
         const J = R.jump; if (J) { jumpNow(o, A, cur, t, S, P, R, J); return; }
         R.prop = null;
@@ -55716,6 +55724,20 @@
         cur.sink = phase === "in" || phase === "over" ? null : { depth: below, edge: "water" };
         if (gone) cur.hidden = true;
       }
+      // ---- up the hull side on a ladder / a net: from the water (cut at the line) hand over hand to the rail, then over onto the deck seat
+      function climbNow(o, A, cur, t, S, P, R, Cl) {
+        const K = P.K, HR = o._HR49, LD = Cl.ld, x = LD.x + (Cl.dx || 0), top = sheerAt(HR, x).y, u = clamp((t - Cl.t0) / (Cl.t1 - Cl.t0), 0, 1), hgt = 100 * (A.spec.height || 1);
+        const nearSide = v3.dot(P.rgt, [0, 0, -1]) > 0 ? 1 : -1, near = LD.side === nearSide, endOn = Math.abs(P.fwdS) < 0.45;
+        let local, over = u > 0.82;
+        if (!over) { const k = u / 0.82, fy = lerp(-hgt * 0.55, top - hgt * 0.55, k); local = [x, fy, hullZ(HR, x, Math.max(0, fy + hgt * 0.5), LD.side, 12)]; cur.sink = fy < 0 ? { depth: clamp(-fy / hgt, 0, 1.2), edge: "water" } : null; }
+        else { const k = smooth((u - 0.82) / 0.18), a = [x, top - hgt * 0.55, hullZ(HR, x, top, LD.side, 12)], b = R.sp.p; local = [lerp(a[0], b[0], k), lerp(a[1], b[1], k) + 30 * Math.sin(Math.PI * k), lerp(a[2], b[2], k)]; cur.sink = null; }
+        const w = P.wpt(local), q = PJ(P.C, w), sN = (P.kS * P.C.F) / Math.max(P.C.dmin, w[2]), kb = smooth(seg(t, Cl.t0, Cl.t0 + 0.45)); // swims the last bit to the ladder foot
+        cur.x = lerp(cur.x, q[0], kb); cur.y = lerp(cur.y, q[1], kb); cur.rideS = lerp(cur.sNow || sN, sN, kb); cur.rideRot = 0; cur.hands = null;
+        if (!over) { cur.face = endOn ? Math.sign(P.px[0] - q[0]) || 1 : P.face; cur.cyc = { name: near && !endOn ? "climb_back" : "climb", t0: Cl.t0, rate: 1.3 }; cur.pose = near && !endOn ? "stand_back" : "stand"; }
+        else { cur.cyc = null; cur.pose = "crouch"; cur.face = P.face; }
+        cur.z = over ? riderZ(P, Math.max(1, RLn(o, t, S)), 0) : near ? P.z + 0.6 : P.z - 2.4;
+        if (o.deck) cur.z = cur.y;
+      }
       // ---- run down by the hull: shoved along the heading and under (bubbles drawn by the boat), never gore
       function underNow(o, A, cur, t, S, P, Un) {
         const u = clamp((t - Un.t) / 0.9, 0, 1);
@@ -55736,9 +55758,13 @@
         const E = { b49: true, g, back: el("g", {}, null), K, id: String(id || "b").replace(/[^a-zA-Z0-9_-]/g, "") };
         E.GB = el("g", {}, E.back); E.GF = el("g", {}, g); E.GX = el("g", {}, g);
         { // the wake lies on the water: clipped to the plate's water area when one is measured (plates_meta.water.area / .poly, stage.water.area)
-          const st = (S && S.shot && S.shot.stage) || {}, pm = (S && plateMeta(S.plate)) || {}, wa = (st.water && st.water.area) || (pm.water && (pm.water.poly || pm.water.area)) || null;
+          const wa = waterArea(o, S), dry = dryAreas(S);
           let attrs = { class: "b49wake" };
-          if (Array.isArray(wa) && wa.length) { const cid = `${String(id || "b").replace(/[^a-zA-Z0-9_-]/g, "")}b49w`, d = el("defs", {}, S && S.back ? S.back : g), cp = el("clipPath", { id: cid }, d); if (Array.isArray(wa[0])) el("path", { d: polyD(wa) }, cp); else el("rect", { x: wa[0], y: wa[1], width: wa[2] - wa[0], height: wa[3] - wa[1] }, cp); attrs["clip-path"] = `url(#${cid})`; }
+          if ((Array.isArray(wa) && wa.length) || dry.length) {
+            const cid = `${String(id || "b").replace(/[^a-zA-Z0-9_-]/g, "")}b49w`, d = el("defs", {}, S && S.back ? S.back : g), cp = el("clipPath", { id: cid }, d);
+            const outer = Array.isArray(wa) && wa.length ? (Array.isArray(wa[0]) ? polyD(wa) : polyD([[wa[0], wa[1]], [wa[2], wa[1]], [wa[2], wa[3]], [wa[0], wa[3]]])) : "M-4000,-4000H6000V6000H-4000Z";
+            el("path", { d: outer + dry.map((q) => polyD(q)).join(""), "clip-rule": "evenodd" }, cp); attrs["clip-path"] = `url(#${cid})`;
+          }
           E.W = el("g", attrs, S && S.back ? S.back : g);
         }
         E.pB = []; E.pF = []; E.pX = []; E.pW = []; E.xl = {};
@@ -55752,13 +55778,17 @@
         });
         return E;
       }
+      // the water a wake may lie on: the boat's `waterArea`, stage.water.area, plates_meta.water (.poly / .area); the painted dry ground it must
+      // never lap onto: plates_meta.grounds polygons that are not water (a jetty, a landing, a quay)
+      function waterArea(o, S) { const st = (S && S.shot && S.shot.stage) || {}, pm = (S && plateMeta(S.plate)) || {}; return o.waterArea || (st.water && st.water.area) || (pm.water && (pm.water.poly || pm.water.area)) || null; }
+      function dryAreas(S) { const pm = (S && plateMeta(S.plate)) || {}; return (pm.grounds || []).filter((g) => g && Array.isArray(g.poly) && g.poly.length > 2 && !/water|shallow|sea|river|lake|flood/i.test(String(g.id || "") + " " + String(g.note || "").slice(0, 40))).map((g) => g.poly); }
       const hideAll = (E) => { for (const x of [E.g, E.back, E.W]) x.setAttribute("opacity", 0); for (const L of Object.values(E.xl)) L.g.setAttribute("opacity", 0); };
       function draw49(E, o, t, on, S) {
         S = S || o._stage;
         if (!on || !S) { hideAll(E); return; }
         for (const x of [E.g, E.back, E.W]) x.setAttribute("opacity", 1);
         const P = pose(o, t), K = E.K; P.HR = o._HR49;
-        const D = { C: P.C, cam: [0, P.C.Hc, 0], wl: 0, front: [], back: [], fx: [], foam: [], lit: inR(o.lights, t), wake: [] };
+        const D = { C: P.C, cam: [0, P.C.Hc, 0], wl: P.wl, front: [], back: [], fx: [], foam: [], lit: inR(o.lights, t), wake: [], split: !!o.deck };
         const m = E.m;
         for (const pt of m.parts) {
           if (pt.when && !pt.when(o, t, P)) continue;
@@ -55773,6 +55803,12 @@
         for (const L of m.lines || []) { if (L.when && !L.when(o, t, P)) continue; const T = L.T ? T2(P.T, L.T(o, t, P)) : P.T; linesW(D, T, typeof L.pts === "function" ? L.pts(o, t, P) : L.pts, L.st); }
         // the helm wheel (turning with the steer)
         if (K.wheel) { const [wx, wy, wz, r] = K.wheel, a0 = clamp(P.steer * 4, -150, 150) * D2R, ring = [], sp = []; for (let i = 0; i <= 16; i++) { const a = (i / 16) * 2 * Math.PI; ring.push([wx, wy + r * Math.cos(a), wz + r * Math.sin(a)]); } for (let i = 0; i < 3; i++) { const a = a0 + (i / 3) * 2 * Math.PI; sp.push([[wx, wy, wz], [wx, wy + r * Math.cos(a), wz + r * Math.sin(a)]]); } linesW(D, P.T, [ring], { w: 1.8, col: "#2b2f33", inkW: 0.9 }); linesW(D, P.T, sp, { w: 1.2, col: "#5a5f63", inkW: 0.6 }); }
+        // ladders / scrambling nets on the hull side
+        for (const LD of ladders49(o)) {
+          const HR = o._HR49, top = sheerAt(HR, LD.x).y + 4, bot = -K.H.D * 0.4, Lns = [], col = LD.color || (LD.net ? "#c9b38a" : "#8a9096");
+          if (LD.net) { for (let dx = -LD.w; dx <= LD.w + 0.1; dx += 10) { const pts = []; for (let y = bot; y <= top + 0.1; y += (top - bot) / 8) pts.push([LD.x + dx, y, hullZ(HR, LD.x + dx, y, LD.side, 3)]); Lns.push(pts); } for (let y = bot; y <= top + 0.1; y += 12) { const pts = []; for (let dx = -LD.w; dx <= LD.w + 0.1; dx += 10) pts.push([LD.x + dx, y + 2 * Math.sin(dx * 0.3), hullZ(HR, LD.x + dx, y, LD.side, 3)]); Lns.push(pts); } linesW(D, P.T, Lns, { w: 1.3, col, inkW: 0.7 }); }
+          else { for (const dx of [-LD.w, LD.w]) { const pts = []; for (let y = bot; y <= top + 0.1; y += (top - bot) / 6) pts.push([LD.x + dx, y, hullZ(HR, LD.x + dx, y, LD.side, 3)]); Lns.push(pts); } const R2 = []; for (let y = bot + 6; y < top; y += 14) R2.push([[LD.x - LD.w, y, hullZ(HR, LD.x - LD.w, y, LD.side, 3)], [LD.x + LD.w, y, hullZ(HR, LD.x + LD.w, y, LD.side, 3)]]); linesW(D, P.T, Lns, { w: 2.2, col, inkW: 1.1 }); linesW(D, P.T, R2, { w: 1.6, col, inkW: 0.8 }); }
+        }
         // rider props: oars, paddles, the tiller, the pull cord
         const RL = ridersAt(o, t, S), Tw = { R: I3, t: [0, 0, 0], k: P.kS };
         for (const R of RL.L) {
@@ -55790,13 +55826,24 @@
         for (const r of o._ram49 || []) bubbles(D, P, t - r.t, r.w, 0.6, 6, o.id + r.t);
         // fires aboard
         for (const F of E.fires) {
-          const where = F.f.where, loc = Array.isArray(where) ? where : where === "bow" ? [K.L * 0.36, K.H.fs + 6, 0] : where === "mid" ? [0, K.H.fs + 6, 0] : where === "cabin" ? [K.L * 0.1, K.H.fs * 1.6, 0] : [-K.L * 0.38, K.H.fs + 4, 0];
-          const wp = P.wpt(loc), sp = PJ(P.C, wp), pxu = (P.kS * P.C.F) / Math.max(P.C.dmin, wp[2]), live = wp[1] > -4 && t >= (F.f.at ?? 0) && (F.f.until == null || t < F.f.until);
+          const loc = fireLoc(K, F.f.where);
+          const wp = P.wpt(loc), sp = PJ(P.C, wp), pxu = (P.kS * P.C.F) / Math.max(P.C.dmin, wp[2]), live = wp[1] > P.wl - 4 && t >= (F.f.at ?? 0) && (F.f.until == null || t < F.f.until);
           F.gi.setAttribute("transform", `translate(${r1(sp[0])},${r1(sp[1])}) scale(${(pxu).toFixed(4)})`); F.gs.setAttribute("transform", F.gi.getAttribute("transform"));
           try { if (F.FE) OBJ.fire.draw(F.FE, F.fo, t, live, S); if (F.SE) OBJ.smoke.draw(F.SE, F.so, t, live || (F.f.until != null && t < F.f.until + 3), S); } catch (e) { /* skip */ }
         }
         wake(E, P, K, t, o, S);
         // bucket the boat's parts against its riders (by each part's nearest point)
+        if (o.deck) { // a deck scene: the deck / interiors behind everyone; every other part at the deck point under its nearest point (riders + free actors sort by their feet)
+          const byZ0 = (L) => L.sort((a, b) => b.z - a.z).flatMap((p) => p.cmds);
+          E.layers = []; flush(E.pB, E.GB, []); flush(E.pF, E.GF, []);
+          const BL = E.xl.back || (E.xl.back = { g: el("g", {}, null), pool: [] }); BL.g.setAttribute("opacity", 1); flush(BL.pool, BL.g, byZ0(D.back)); E.layers.push({ g: BL.g, z: -1e5 });
+          const parts = D.front.slice().sort((a, b) => b.z - a.z); let i = 0;
+          for (const pp of parts) { const q = pp.dPt ? PJ(P.C, [pp.dPt[0], 0, pp.dPt[2]]) : [0, P.z]; const L = E.xl["d" + i] || (E.xl["d" + i] = { g: el("g", {}, null), pool: [] }); L.g.setAttribute("opacity", 1); flush(L.pool, L.g, pp.cmds); E.layers.push({ g: L.g, z: q[1] }); i++; }
+          for (const [k, L] of Object.entries(E.xl)) if (/^d\d+$/.test(k) && +k.slice(1) >= i) flush(L.pool, L.g, []);
+          let fd0 = ""; let fw0 = 0; for (const [a, b, pxu] of D.foam) { fd0 += `M${r1(a[0])},${r1(a[1])}L${r1(b[0])},${r1(b[1])}`; fw0 = Math.max(fw0, pxu); }
+          const fx0 = D.fx.slice(); if (fd0) fx0.unshift({ d: fd0, fill: "none", stroke: "#eef6f8", sw: Math.max(1, (1.6 + 2.6 * P.k) * fw0), op: 0.9 }); flush(E.pX, E.GX, fx0);
+          o._z = 1e5; return;
+        }
         const n = RL.n, ds = RL.inn.map((r) => r.d), eps = 4 * P.kS, slots = Array.from({ length: n + 1 }, () => []);
         for (const p of D.front) { let j = 0; while (j < n && ds[j] > p.dMin + eps) j++; slots[j].push(p); }
         const byZ = (L) => L.sort((a, b) => b.z - a.z).flatMap((p) => p.cmds), backCmds = byZ(D.back);
@@ -55812,6 +55859,18 @@
         const fx = D.fx.slice(); if (fd) fx.unshift({ d: fd, fill: "none", stroke: "#eef6f8", sw: Math.max(1, (1.6 + 2.6 * P.k) * fw), op: 0.9 });
         flush(E.pX, E.GX, fx);
         hid(o, "_last49", { t, n });
+      }
+      const fireLoc = (K, where) => (Array.isArray(where) ? where : where === "bow" ? [K.L * 0.36, K.H.fs + 6, 0] : where === "mid" ? [0, K.H.fs + 6, 0] : where === "cabin" ? [K.L * 0.1, K.H.fs * 1.6, 0] : [-K.L * 0.38, K.H.fs + 4, 0]);
+      // motion 29 (light on figures): a fire aboard lights the figures near it like a bonfire, flickering; dies under the water
+      function light49(o, t, S) {
+        if (!o._b49 || !o.fire) return null; const out = [];
+        for (const f of [].concat(o.fire)) {
+          if (!f || typeof f !== "object" || t < (f.at ?? 0) || (f.until != null && t >= f.until)) continue;
+          const P = pose(o, t), wp = P.wpt(fireLoc(P.K, f.where)); if (wp[1] < P.wl - 4 || wp[2] < P.C.dmin) continue;
+          const q = PJ(P.C, wp), pxu = (P.kS * P.C.F) / wp[2], g = clamp((t - (f.at ?? 0)) / (f.grow ?? 1.2), 0.2, 1), fl = 0.85 + 0.15 * Math.sin(t * 11 + (f.at ?? 0)) * Math.sin(t * 7.3);
+          out.push({ x: q[0], y: q[1] - 40 * pxu * (f.size ?? 1), c: "#ff9a4a", r: Math.max(220, 520 * pxu * (f.size ?? 1)), k: 1.1 * g * fl });
+        }
+        return out;
       }
       function triBlade(a, b, w) { const d = v3.sub(b, a), up = [0, 1, 0], s = v3.norm(v3.cross(d, up)), q = v3.mul(s, w / 2); return mkM([v3.add(a, v3.mul(q, 0.5)), v3.add(b, q), v3.sub(b, q), v3.sub(a, v3.mul(q, 0.5))], [[0, 1, 2, 3]], ["blade"]); }
       // ---- water effects (world plane y = 0; polygons projected; sorted by their nearest point)
@@ -55840,14 +55899,14 @@
       }
       function bubbles(D, P, age, w, dur, n, seed) {
         if (age < 0 || age > dur + 1.2 || !w) return;
-        for (let i = 0; i < n; i++) { const f = fr49(seed + "b" + i), a = age - f * dur; if (a < 0 || a > 1.2) continue; const p = [w[0] + (f - 0.5) * 60 * P.kS, 0, w[2] + (fr49(seed + "z" + i) - 0.5) * 40 * P.kS]; if (p[2] < D.C.dmin) continue; const q = PJ(D.C, p), pxu = (P.kS * D.C.F) / p[2], r = (3 + 10 * a) * pxu; D.fx.push({ d: `M${r1(q[0] - r)},${r1(q[1])}a${r1(r)},${r1(r * 0.35)} 0 1,0 ${r1(2 * r)},0a${r1(r)},${r1(r * 0.35)} 0 1,0 ${r1(-2 * r)},0Z`, fill: "none", stroke: "#e8f4f8", sw: Math.max(0.6, 1.4 * pxu), op: 0.8 * (1 - a / 1.2) }); D.fx.push({ d: circD([q[0] + r * 0.2, q[1] - 2 * pxu], Math.max(0.6, 1.8 * pxu)), fill: "#f4fafc", op: 0.8 * (1 - a / 1.2), stroke: "none", sw: 0 }); }
+        for (let i = 0; i < n; i++) { const f = fr49(seed + "b" + i), a = age - f * dur; if (a < 0 || a > 1.2) continue; const p = [w[0] + (f - 0.5) * 60 * P.kS, P.wl, w[2] + (fr49(seed + "z" + i) - 0.5) * 40 * P.kS]; if (p[2] < D.C.dmin) continue; const q = PJ(D.C, p), pxu = (P.kS * D.C.F) / p[2], r = (3 + 10 * a) * pxu; D.fx.push({ d: `M${r1(q[0] - r)},${r1(q[1])}a${r1(r)},${r1(r * 0.35)} 0 1,0 ${r1(2 * r)},0a${r1(r)},${r1(r * 0.35)} 0 1,0 ${r1(-2 * r)},0Z`, fill: "none", stroke: "#e8f4f8", sw: Math.max(0.6, 1.4 * pxu), op: 0.8 * (1 - a / 1.2) }); D.fx.push({ d: circD([q[0] + r * 0.2, q[1] - 2 * pxu], Math.max(0.6, 1.8 * pxu)), fill: "#f4fafc", op: 0.8 * (1 - a / 1.2), stroke: "none", sw: 0 }); }
       }
       function sinkFx(D, P, K, t, o) {
         const Z = P.sunk, el0 = t - Z.t0, w = P.gw(0, 0);
         if (Z.u > 0.3) bubbles(D, { ...P }, el0 - Z.dur * 0.3, w, Z.dur * 0.7, 14, (o.id || "b") + "sink");
         if (Z.u > 0.45) { // debris drifting out: planks, a cushion, a lifebuoy, a jerry can
           const items = ["#9a6b43", "#c9a06a", "#f26b1d", "#2f5f8a", "#b5432c", "#d9d4c4"];
-          for (let i = 0; i < items.length; i++) { const f = fr49((o.id || "") + "deb" + i), a = Math.max(0, el0 - Z.dur * (0.45 + 0.08 * f)), ang = f * 6.28, r = Math.min(K.L * 0.7, 30 + a * 22) * P.kS, c = [w[0] + Math.cos(ang) * r, 0, w[2] + Math.sin(ang) * r * 0.8]; if (c[2] < D.C.dmin || a <= 0) continue; const q = PJ(D.C, c), pxu = (P.kS * D.C.F) / c[2], bob = Math.sin(t * 2 + i) * 1.5 * pxu, ln = (i === 2 ? 9 : 14 + 10 * f) * pxu, wd = (i === 2 ? 9 : 4) * pxu;
+          for (let i = 0; i < items.length; i++) { const f = fr49((o.id || "") + "deb" + i), a = Math.max(0, el0 - Z.dur * (0.45 + 0.08 * f)), ang = f * 6.28, r = Math.min(K.L * 0.7, 30 + a * 22) * P.kS, c = [w[0] + Math.cos(ang) * r, P.wl, w[2] + Math.sin(ang) * r * 0.8]; if (c[2] < D.C.dmin || a <= 0) continue; const q = PJ(D.C, c), pxu = (P.kS * D.C.F) / c[2], bob = Math.sin(t * 2 + i) * 1.5 * pxu, ln = (i === 2 ? 9 : 14 + 10 * f) * pxu, wd = (i === 2 ? 9 : 4) * pxu;
             D.fx.push(i === 2 ? { d: `M${r1(q[0] - ln)},${r1(q[1] + bob)}a${r1(ln)},${r1(ln * 0.4)} 0 1,0 ${r1(2 * ln)},0a${r1(ln)},${r1(ln * 0.4)} 0 1,0 ${r1(-2 * ln)},0Z`, fill: "none", stroke: items[i], sw: Math.max(1, 3.5 * pxu), op: 1 } : { d: polyD([[q[0] - ln, q[1] + bob], [q[0] + ln, q[1] + bob - wd * 0.3], [q[0] + ln, q[1] + bob + wd * 0.5], [q[0] - ln, q[1] + bob + wd * 0.6]]), fill: items[i], stroke: INK, sw: Math.max(0.6, 1.2 * pxu), op: 1 }); }
         }
       }
@@ -55856,14 +55915,14 @@
       function anchor(D, P, K, t, o, Tw) {
         const A = o.anchor; if (!A || A.drop == null || t < A.drop) return;
         const hl = (K.cleats && K.cleats[A.at || "bow"]) || [K.L * 0.45, K.H.fs, 0], hw = P.wpt(hl);
-        if (!o._anc49) { const P0 = pose(o, A.drop + 0.5), h0 = P0.wpt(hl); hid(o, "_anc49", [h0[0], 0, h0[2]]); }
+        if (!o._anc49) { const P0 = pose(o, A.drop + 0.5), h0 = P0.wpt(hl); hid(o, "_anc49", [h0[0], P0.wl, h0[2]]); }
         let entry = o._anc49; const hz = A.haul != null && t > A.haul ? smooth(seg(t, A.haul, A.haul + 2.6)) : 0;
-        if (hz > 0) entry = v3.lerp(entry, [hw[0], 0, hw[2]], hz);
+        if (hz > 0) entry = v3.lerp(entry, [hw[0], P.wl, hw[2]], hz);
         const fall = smooth(seg(t, A.drop, A.drop + 0.5)), up = A.haul != null ? smooth(seg(t, A.haul + 2.6, A.haul + 3.3)) : 0;
-        const anc = fall < 1 ? v3.lerp(hw, [hw[0], -10 * P.kS, hw[2]], fall) : up > 0 ? v3.lerp([entry[0], -10 * P.kS, entry[2]], v3.add(hw, [0, -6 * P.kS, 0]), up) : null;
-        const chainEnd = anc && anc[1] > 0 ? anc : entry;
+        const anc = fall < 1 ? v3.lerp(hw, [hw[0], P.wl - 10 * P.kS, hw[2]], fall) : up > 0 ? v3.lerp([entry[0], P.wl - 10 * P.kS, entry[2]], v3.add(hw, [0, -6 * P.kS, 0]), up) : null;
+        const chainEnd = anc && anc[1] > P.wl ? anc : entry;
         linesW(D, Tw, [[hw, chainEnd]], { w: 1.8 / P.kS * P.kS, col: "#8a9096", inkW: 0.8 });
-        if (anc && anc[1] > -4) { const q = PJ(D.C, anc), pxu = (P.kS * D.C.F) / Math.max(D.C.dmin, anc[2]); D.fx.push({ d: `M${r1(q[0])},${r1(q[1] - 10 * pxu)}L${r1(q[0])},${r1(q[1] + 8 * pxu)}M${r1(q[0] - 8 * pxu)},${r1(q[1] + 2 * pxu)}Q${r1(q[0])},${r1(q[1] + 14 * pxu)} ${r1(q[0] + 8 * pxu)},${r1(q[1] + 2 * pxu)}M${r1(q[0] - 5 * pxu)},${r1(q[1] - 6 * pxu)}L${r1(q[0] + 5 * pxu)},${r1(q[1] - 6 * pxu)}`, fill: "none", stroke: "#3a3f44", sw: Math.max(1, 2.4 * pxu), op: 1 }); }
+        if (anc && anc[1] > P.wl - 4) { const q = PJ(D.C, anc), pxu = (P.kS * D.C.F) / Math.max(D.C.dmin, anc[2]); D.fx.push({ d: `M${r1(q[0])},${r1(q[1] - 10 * pxu)}L${r1(q[0])},${r1(q[1] + 8 * pxu)}M${r1(q[0] - 8 * pxu)},${r1(q[1] + 2 * pxu)}Q${r1(q[0])},${r1(q[1] + 14 * pxu)} ${r1(q[0] + 8 * pxu)},${r1(q[1] + 2 * pxu)}M${r1(q[0] - 5 * pxu)},${r1(q[1] - 6 * pxu)}L${r1(q[0] + 5 * pxu)},${r1(q[1] - 6 * pxu)}`, fill: "none", stroke: "#3a3f44", sw: Math.max(1, 2.4 * pxu), op: 1 }); }
         if (t - A.drop > 0.45 && t - A.drop < 1.4) bubbles(D, P, t - A.drop - 0.45, o._anc49, 0.3, 5, (o.id || "") + "anc");
       }
       // the wake: prop wash + a Kelvin V laid on the water plane along the stern's own track (age 0 … ≈ 5 s), widening and fading
@@ -55875,7 +55934,7 @@
           let x = lerp(TL.X[i], TL.X[i + 1], kk), d = lerp(TL.Dp[i], TL.Dp[i + 1], kk); const y = tlAt(TL.yaw, ti) * D2R, v = tlAt(TL.v, ti);
           if (tt < 0) { x += Math.cos(y) * v * tt; d += -Math.sin(y) * v * tt; }
           const fw = [Math.cos(y), 0, -Math.sin(y)], rg = [-Math.sin(y), 0, -Math.cos(y)], kS = P.kS;
-          return { p: [x + fw[0] * xs * kS, 0, d + fw[2] * xs * kS], rg, v: Math.abs(v) / kS, act: inR(o.run, ti) || inR(o._run49, ti) || inR(o.row, ti) || inR(o.paddle, ti) || kindOf(o) === "sailboat" };
+          return { p: [x + fw[0] * xs * kS, P.wl, d + fw[2] * xs * kS], rg, v: Math.abs(v) / kS, act: inR(o.run, ti) || inR(o._run49, ti) || inR(o.row, ti) || inR(o.paddle, ti) || kindOf(o) === "sailboat" };
         };
         const H = []; for (let i = 0; i <= N; i++) { const a = (i / N) * A; H.push({ a, ...st(t - a) }); }
         for (let i = 0; i < N; i++) {
@@ -55904,14 +55963,57 @@
       function inWater(A, cur) { if (A.sink && (A.sink.edge === "water" || A.water)) return true; if (cur && cur.sink && cur.sink.edge === "water") return true; const p = cur && (typeof cur.pose === "string" ? cur.pose : ""); return WATERY.test(p || "") || WATERY.test(String(A.pose || "")) || !!A.water; }
       function footprint(P, K, grow = 1) { const L = K.L / 2, b = K.halfB * grow; return [[-L, b], [L * 0.55, b], [L * 1.02, 0], [L * 0.55, -b], [-L, -b]].map(([x, z]) => P.gpt(x, z)); }
       const inPoly = (pt, Q) => { let c = false; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) { const a = Q[i], b = Q[j]; if ((a[1] > pt[1]) !== (b[1] > pt[1]) && pt[0] < ((b[0] - a[0]) * (pt[1] - a[1])) / (b[1] - a[1] || 1e-9) + a[0]) c = !c; } return c; };
+      // actor `sink: { depth, edge: "water", line: true }` → its `y` (and its go targets' y) are the WATER LINE, not the feet: the feet go
+      // depth × its height under it (the figure's size follows the feet), so the cut lands exactly on the painted / boat water line
+      function sinkLine(S) {
+        const sc = (x, y) => scaleAt(S.plate, y, M13() ? x : undefined);
+        const feet = (A, x, line, d) => line + d * 100 * sc(x, line) * (A.scale0 ?? A.scale ?? 1) * (A.spec.height || 1); // the size of a body at the line
+        for (const A of S.list) {
+          const sk = A.sink; if (!sk || sk.line == null || sk.edge !== "water" || A._b49line) continue;
+          const d = sk.depth ?? 0.5; hid(A, "_b49line", true);
+          const line0 = typeof sk.line === "number" ? sk.line : A.y;
+          if (Number.isFinite(line0)) { hid(A, "scale0", A.scale ?? 1); A.y = feet(A, A.x, line0, d); A.scale = (A.scale0) * sc(A.x, line0) / sc(A.x, A.y); } // drawn at the line's size, not the size its sunk feet would have
+          if (A.do) A.do = A.do.map((q) => (q.go && Array.isArray(q.go.to) ? { ...q, go: { ...q.go, to: [q.go.to[0], feet(A, q.go.to[0], q.go.to[1], d)] } } : q));
+        }
+      }
+      // the dead of a CROWD in the water run down (members the hull passes over): drawn by the crowd member hook (C._e25, chained), shoved
+      // along the bow and pulled under (the body sinks under the crowd's own water cut), then gone
+      function drawUnder49(C, m, e, tz) {
+        const u = clamp((tz - e.tz) / 0.9, 0, 1);
+        if (u >= 1) { m.F.g.setAttribute("opacity", 0); m.F._b49hid = true; return true; }
+        if (m.F._b49hid) { m.F.g.setAttribute("opacity", 1); m.F._b49hid = false; }
+        const k = smooth(u), J = joints({ lean: -30 + 10 * k, bob: 120 * k, legs: [{ a: 20, k: 10 }, { a: -14, k: 20 }], arms: [{ a: 150, e: 10 }, { a: 120 - 30 * k, e: 20 }] });
+        draw(m.F, { x: e.x + e.dx * k, y: e.y + e.dy * k, s: e.s, face: e.face, joints: J, expr: "zombie", t: tz });
+        return true;
+      }
+      function crowdHook49(C) {
+        if (C._e25 && C._e25.__b49) return;
+        const prev = C._e25 || null;
+        const hook = (C2, m, mi, tz, plate, z) => {
+          const e = C2._b49ev && C2._b49ev[mi];
+          if (e && tz >= e.tz) return drawUnder49(C2, m, e, tz);
+          if (m.F._b49hid) { m.F.g.setAttribute("opacity", 1); m.F._b49hid = false; }
+          return prev ? prev(C2, m, mi, tz, plate, z) : null;
+        };
+        hid(hook, "__b49", true); hid(hook, "__prev", prev); C._e25 = hook;
+      }
+      // ladders / scrambling nets on the hull side (boat key `ladders`), resolved to a fixed side at mount
+      function ladders49(o) {
+        if (o._ld49) return o._ld49;
+        const P0 = pose(o, 0), K = P0.K, nearSide = v3.dot(P0.rgt, [0, 0, -1]) > 0 ? 1 : -1;
+        return hid(o, "_ld49", (o.ladders || []).map((L) => { const side = L.side === "far" ? -nearSide : L.side === "port" ? -1 : L.side === "starboard" ? 1 : typeof L.side === "number" ? L.side : nearSide; const x = lerp(-K.L / 2, K.L / 2, L.at ?? 0.5); return { ...L, side, x, net: !!L.net, w: L.w ?? (L.net ? 40 : 9) }; }));
+      }
+      const hullZ = (HR, x, y, side, out = 2) => { const sa = sheerAt(HR, x), fl = HR.H.flare ?? 0.06; return side * (sa.b * (1 - fl * clamp((sa.y - y) / Math.max(1, sa.y), 0, 1)) + out); };
       function mount49(S) {
+        sinkLine(S);
+        for (const cw of S.crowds || []) if (cw.C && cw.C._b49ev !== undefined) hid(cw.C, "_b49ev", undefined);
         const boats = (S.objs || []).filter((ob) => ob.o.type === "boat" && ob.o._b49);
         const st = S.shot.stage || {}, dur = S.shotDur || st.dur || 8;
         for (const A of S.list) { if (A._b49 !== undefined) hid(A, "_b49", undefined); }
         const B49of = (A) => A._b49 || hid(A, "_b49", {});
         for (const ob of boats) {
           const o = ob.o, K = KB[kindOf(o)];
-          if (o._ram49 !== undefined) hid(o, "_ram49", undefined); if (o._run49 !== undefined) hid(o, "_run49", undefined);
+          if (o._ram49 !== undefined) hid(o, "_ram49", undefined); if (o._run49 !== undefined) hid(o, "_run49", undefined); if (o._ld49 !== undefined) hid(o, "_ld49", undefined);
           // boarders
           (o.boarders || []).forEach((bd, i) => {
             const A = S.actors[bd.actor]; if (!A) return;
@@ -55935,6 +56037,13 @@
               const r0 = (A.rideOn && A.rideOn[0]) || [0, 1e9]; A.rideOn = [[r0[0], s.t + d]];
               A.do = (A.do || []).concat([{ t: s.t + d - 0.02, go: { to, dur: 0.01 } }]).sort((a, b) => a.t - b.t);
             }
+            if (s.climb_aboard && (s.climb_aboard.boat || A.ride) === o.id) { // up a ladder / a scrambling net on the hull side, over the rail onto a deck seat
+              const c = s.climb_aboard, LD = ladders49(o)[c.ladder ?? 0]; if (!LD) continue;
+              const HR = o._HR49, top = sheerAt(HR, LD.x).y, hgt = top + K.H.D * 0.35 + 40, dur = c.dur ?? Math.max(1.2, (hgt / 100) * 1.1 + 0.6);
+              const seat = c.seat || Object.keys(K.seats).find((n) => K.seats[n][3] === "stand") || Object.keys(K.seats)[0];
+              const B = B49of(A); B.climb = { t0: s.t, t1: s.t + dur, ld: LD, seat };
+              A.ride = o.id; A.seat = seat; A.rideOn = [[s.t, 1e9]];
+            }
             if (s.pull_start && A.ride === o.id) {
               const B = B49of(A), n = s.pull_start.pulls ?? 2; (B.pulls ||= []).push({ t: s.t, pulls: n });
               if (s.pull_start.catch !== false && !(o.run && o.run.length)) hid(o, "_run49", [[s.t + n * 0.7 - 0.15, 1e9]]);
@@ -55957,7 +56066,27 @@
                 break;
               }
             }
-            if (hits.length) hid(o, "_ram49", hits);
+            // the dead of a crowd in the water (crowd `sink` with edge "water", or `water: true`)
+            for (const [ci, cw] of (S.crowds || []).entries()) {
+              const C = cw.C; if (!C || C.kind !== "zombie" || !Array.isArray(cw.m) || (want && !want.has("crowd"))) continue;
+              const sk = C.sink && C.sink.edge === "water" ? C.sink : null; if (!sk && !C.water) continue;
+              const dep = sk ? sk.depth ?? 0.5 : 0, evs = C._b49ev || [];
+              cw.m.forEach((m, mi) => {
+                if (evs[mi]) return;
+                for (let t = 0.05; t < dur; t += 1 / 15) {
+                  const P = pose(o, t); if (Math.abs(P.v) < K.vMax * 0.2) continue;
+                  const tz = crowdClock(C, t), cs = crowdState(C, m, tz); if (!cs || !Number.isFinite(cs.x) || !Number.isFinite(cs.y)) continue;
+                  const ms = scaleAt(S.plate, cs.y, cs.x, C.ground) * (C.scale || 1), h = 100 * ms * ((m.F && m.F.spec && m.F.spec.height) || 1), sy = cs.y - dep * h;
+                  if (!inPoly([cs.x, sy], footprint(P, K, 0.8))) continue;
+                  const ahead = v3.mul(P.fwd, Math.sign(P.v) * Math.min(80, Math.abs(P.v) * 0.25) * P.kS), w0 = toW(P.C, cs.x, sy), q = PJ(P.C, [w0[0] + ahead[0], P.wl, w0[1] + ahead[2]]);
+                  evs[mi] = { tz, t, x: cs.x, y: cs.y, dx: q[0] - cs.x, dy: q[1] - sy, s: ms, face: cs.dir || m.face || 1 };
+                  hits.push({ t, key: `crowd${ci}#${mi}`, w: [w0[0], P.wl, w0[1]] });
+                  break;
+                }
+              });
+              if (evs.some(Boolean)) { hid(C, "_b49ev", evs); crowdHook49(C); }
+            }
+            if (hits.length) hid(o, "_ram49", hits.sort((a, b) => a.t - b.t));
           }
         }
       }
@@ -56027,6 +56156,7 @@
         const F = OBJ.boat, m0 = F.make, d0 = F.draw;
         F.make = (g, o, id) => { if (!eligible(o)) { if (o._b49) hid(o, "_b49", false); return m0(g, o, id); } return make49(g, o, id); };
         F.draw = (E, o, t, on, S) => (E && E.b49 ? draw49(E, o, t, on, S) : d0(E, o, t, on, S));
+        const l0 = F.light29; F.light29 = (o, t, S) => (o && o._b49 ? light49(o, t, S) : l0 ? l0(o, t, S) : null);
       }
 
       // ================================================================ events (pipeline/h2/foley.mjs, FOLEY_V 15) — sampled at 15 fps
@@ -56082,6 +56212,8 @@
             }
             // LAND: the hull's water footprint outside the plate's water area
             if (wa) { let bad = null; for (let t = 0; t <= D; t += 0.25) { const P = pose(o, t); if (P.under > K.H.fs) continue; const Q = footprint(P, K, 0.9).filter((p) => p[0] > 0 && p[0] < 1920 && p[1] > 0 && p[1] < 1080 && !inWaterArea(p)); /* off the plate = not judged */ if (Q.length >= 2) { bad = t; break; } } if (bad != null) out.push({ code: "LAND", obj: id, t: bad, msg: `${id} sits outside the water area (${pm.water ? "plates_meta.water" : "stage.water.area"}) at ${bad.toFixed(2)} s — move it onto the water` }); }
+            // NOMASK: a moving powered boat on a plate with no measured water and no painted-ground polygons: its wake may lap onto a quay
+            if (!waterArea(o, S) && !dryAreas(S).length) { let mv = null; for (let t = 0; t <= D; t += 0.25) if (vAt(t) > K.vMax * 0.15 && (inR(o.run, t) || inR(o._run49, t))) { mv = t; break; } if (mv != null) out.push({ code: "NOMASK", obj: id, t: mv, msg: `${id} lays a wake on ${S.plate}, which has no measured water (plates_meta.water) or ground polygons (plates_meta.grounds) — the wake can lap onto painted ground: measure plates_meta.water, or give the boat \`waterArea\` (poly | [x0, y0, x1, y1])` }); }
             // MOOR: checked with the lines below
           } else {
             // WAKE: the old drawing draws a wake whenever `run` is on — a boat holding still with its engine on shows a wake with no speed

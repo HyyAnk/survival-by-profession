@@ -252,8 +252,27 @@ OFFBOARD (a rider gets on / off a moving boat with no `board` / `ashore`), LAND 
 { "type": "buoy_throw", "by": "you", "at": 0.9, "target": "leo", "haul": [2.4, 5] }
 ```
 
-Weak spots (2026-11-24): the camera roll / horizon tilt at sea is NOT added (owner rule: the camera stays still — ask before any); hulls are
-low-poly (station seams show close up); the near-side boarder is side-on, a back view would read as a black blob; crowd members in the water
-are not run down; the wake is clipped only where the plate has a measured water area (else it can lap onto a painted quay); boats are not
-obstacles for the climbing pass (a ship's ladder / net: use `climb` on a measured plate obstacle or a `ladder` object); `fire` aboard has no
-motion-29 light; a sunk figure's water line comes from its own `sink` depth (place swimmers with the water43 surface poses for exact lines).
+**Weak-spot pass (2026-11-24 b)** — same level 49, new keys:
+- **Deck scenes**: boat `deck: true` = its `x, y` is a point ON THE DECK, so the plate's ground is the deck (the water plane lies the freeboard
+  below; `deckAt` = the boat-local x of that point, `deckY` = a raised deck). The deck moves under a still camera (heave / pitch / roll by the
+  sea — never a camera roll); riders and FREE actors standing on the plate stand on the deck and sort by their feet against every rail /
+  wheelhouse face (each face / line segment sorts on its own in a deck scene). E.g. the aft deck of a patrol boat looking forward:
+  `{ "type": "boat", "kind": "patrol_boat", "deck": true, "deckAt": -330, "x": 960, "y": 1000, "view": "rear", "bob": 0.7 }`.
+- **Ladders / scrambling nets**: boat `ladders: [{ at (0 stern … 1 bow), side: "near" | "far" | "port" | "starboard", net?: true, w?, color? }]`
+  drawn on the hull side; actor step `climb_aboard: { boat, ladder (index, 0), seat?, dur? }` — it swims to the ladder foot, climbs hand over
+  hand (seen from behind on the near side, cut at the water line while in it), goes over the rail and rides `seat` (default the first standing
+  seat). For a ship's ladder / net up a big hull.
+- **The dead of a CROWD run down**: a zombie crowd in the water (`sink` with `edge: "water"`, or `water: true`) — the members the hull passes
+  over are shoved along the bow and pulled under (crowd member hook, chained); `ram: false` = never, `ram: [keys…]` (add `"crowd"` for crowds).
+- **Fire aboard lights the figures** (motion 29 light): a flickering warm light at the fire, riders and people near it get the rim / lit head.
+- **The wake keeps off painted ground**: besides the water area, every `plates_meta.grounds` polygon that is not water (a jetty, a landing, a
+  quay) is cut out of the wake; a boat's own `waterArea: poly | [x0, y0, x1, y1]` sets the water for a plate with none. Gate code **NOMASK**: a
+  moving powered 3-D boat on a plate with no water area and no ground polygons (its wake can lap onto a painted quay).
+- **Water line for a sunk figure**: actor `sink: { depth, edge: "water", line: true | y }` — its `y` (and its go targets' y) is the WATER LINE:
+  the feet go `depth` × its height under it and the figure is drawn at the size a body at the line has (a figure near the camera no longer
+  floats above the painted water).
+- Hulls have more stations and soft panel seams (no wire cage close up).
+
+Still open: no horizon roll at sea (owner rule: the camera stays still — ask first); the near-side boarder is drawn side-on (a back view reads as a
+black blob); a ship's ladder works on a boat lying still or slow (no climbing a fast-moving hull); crowd members with `sink` near the camera
+still have to be placed by their feet (`sink.line` is for actors).
