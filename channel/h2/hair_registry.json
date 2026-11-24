@@ -821,12 +821,36 @@
         "episode": "H2-E016"
       }
     },
-    "H2-E040": {
-      "mara": {
-        "name": "Mara Cole",
-        "style": "dutch_plait",
-        "color": "#1e1612",
-        "episode": "H2-E040"
+    "H2-E039": {
+      "nora_quinn_officer_quinn": {
+        "name": "Nora Quinn (Officer Quinn)",
+        "style": "stick_bun",
+        "color": "#141414",
+        "episode": "H2-E039"
+      },
+      "four_b_block_men": {
+        "name": "Four B Block men",
+        "style": "crop",
+        "color": "#3b2a20",
+        "episode": "H2-E039"
+      },
+      "mother": {
+        "name": "The mother",
+        "style": "tousled_pixie",
+        "color": "#6b4a2f",
+        "episode": "H2-E039"
+      },
+      "girl_yellow": {
+        "name": "Girl in a yellow coat",
+        "style": "twin_buns",
+        "color": "#6b4a2f",
+        "episode": "H2-E039"
+      },
+      "officers": {
+        "name": "Officers",
+        "style": "crop",
+        "color": "#2b2b2b",
+        "episode": "H2-E039"
       }
     }
   }

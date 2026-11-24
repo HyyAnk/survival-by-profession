@@ -87512,6 +87512,1717 @@
       "foley": "water-lap",
       "source": "sliced from water-lap-night (pipeline/foley-kit.mjs)",
       "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-arc-crackle-1",
+      "type": "sfx",
+      "file": "sfx/foley/arc-crackle_1.mp3",
+      "tags": [
+        "foley",
+        "arc-crackle"
+      ],
+      "duration": 0.313,
+      "mix": "normal",
+      "foley": "arc-crackle",
+      "source": "sliced from electric-arc-crackle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-arc-crackle-2",
+      "type": "sfx",
+      "file": "sfx/foley/arc-crackle_2.mp3",
+      "tags": [
+        "foley",
+        "arc-crackle"
+      ],
+      "duration": 1.6,
+      "mix": "normal",
+      "foley": "arc-crackle",
+      "source": "sliced from welding-arc-crackle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-zap-1",
+      "type": "sfx",
+      "file": "sfx/foley/zap_1.mp3",
+      "tags": [
+        "foley",
+        "zap"
+      ],
+      "duration": 0.9,
+      "mix": "normal",
+      "foley": "zap",
+      "source": "sliced from zap-spark-burn (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-zap-2",
+      "type": "sfx",
+      "file": "sfx/foley/zap_2.mp3",
+      "tags": [
+        "foley",
+        "zap"
+      ],
+      "duration": 0.9,
+      "mix": "normal",
+      "foley": "zap",
+      "source": "sliced from cable-snip-spark (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-zap-3",
+      "type": "sfx",
+      "file": "sfx/foley/zap_3.mp3",
+      "tags": [
+        "foley",
+        "zap"
+      ],
+      "duration": 0.9,
+      "mix": "normal",
+      "foley": "zap",
+      "source": "sliced from drone-hit-sparks (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-gen-start-1",
+      "type": "sfx",
+      "file": "sfx/foley/gen-start_1.mp3",
+      "tags": [
+        "foley",
+        "gen-start"
+      ],
+      "duration": 0.213,
+      "mix": "loud",
+      "foley": "gen-start",
+      "source": "sliced from generator-start (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-gen-start-2",
+      "type": "sfx",
+      "file": "sfx/foley/gen-start_2.mp3",
+      "tags": [
+        "foley",
+        "gen-start"
+      ],
+      "duration": 2.453,
+      "mix": "loud",
+      "foley": "gen-start",
+      "source": "sliced from generator-start-shed (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-gen-start-3",
+      "type": "sfx",
+      "file": "sfx/foley/gen-start_3.mp3",
+      "tags": [
+        "foley",
+        "gen-start"
+      ],
+      "duration": 0.298,
+      "mix": "loud",
+      "foley": "gen-start",
+      "source": "sliced from generator-roar (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-gen-stop-1",
+      "type": "sfx",
+      "file": "sfx/foley/gen-stop_1.mp3",
+      "tags": [
+        "foley",
+        "gen-stop"
+      ],
+      "duration": 0.738,
+      "mix": "normal",
+      "foley": "gen-stop",
+      "source": "sliced from generator-stop (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-gen-stop-2",
+      "type": "sfx",
+      "file": "sfx/foley/gen-stop_2.mp3",
+      "tags": [
+        "foley",
+        "gen-stop"
+      ],
+      "duration": 2.4,
+      "mix": "normal",
+      "foley": "gen-stop",
+      "source": "sliced from generator-cough (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-switch-throw-1",
+      "type": "sfx",
+      "file": "sfx/foley/switch-throw_1.mp3",
+      "tags": [
+        "foley",
+        "switch-throw"
+      ],
+      "duration": 0.7,
+      "mix": "normal",
+      "foley": "switch-throw",
+      "source": "sliced from breaker-lever-clunk (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-switch-throw-2",
+      "type": "sfx",
+      "file": "sfx/foley/switch-throw_2.mp3",
+      "tags": [
+        "foley",
+        "switch-throw"
+      ],
+      "duration": 0.7,
+      "mix": "normal",
+      "foley": "switch-throw",
+      "source": "sliced from amp-switch-clunk (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-switch-throw-3",
+      "type": "sfx",
+      "file": "sfx/foley/switch-throw_3.mp3",
+      "tags": [
+        "foley",
+        "switch-throw"
+      ],
+      "duration": 0.7,
+      "mix": "normal",
+      "foley": "switch-throw",
+      "source": "sliced from light-switch-clunk (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-gas-hiss-1",
+      "type": "sfx",
+      "file": "sfx/foley/gas-hiss_1.mp3",
+      "tags": [
+        "foley",
+        "gas-hiss"
+      ],
+      "duration": 1.193,
+      "mix": "normal",
+      "foley": "gas-hiss",
+      "source": "sliced from gas-tap-hiss (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-gas-hiss-2",
+      "type": "sfx",
+      "file": "sfx/foley/gas-hiss_2.mp3",
+      "tags": [
+        "foley",
+        "gas-hiss"
+      ],
+      "duration": 0.213,
+      "mix": "normal",
+      "foley": "gas-hiss",
+      "source": "sliced from gas-hiss-many-taps (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-can-roll-1",
+      "type": "sfx",
+      "file": "sfx/foley/can-roll_1.mp3",
+      "tags": [
+        "foley",
+        "can-roll"
+      ],
+      "duration": 1.4,
+      "mix": "soft",
+      "foley": "can-roll",
+      "source": "sliced from tin-roll (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-can-roll-2",
+      "type": "sfx",
+      "file": "sfx/foley/can-roll_2.mp3",
+      "tags": [
+        "foley",
+        "can-roll"
+      ],
+      "duration": 1.4,
+      "mix": "soft",
+      "foley": "can-roll",
+      "source": "sliced from empty-tin-roll (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-grate-clang-1",
+      "type": "sfx",
+      "file": "sfx/foley/grate-clang_1.mp3",
+      "tags": [
+        "foley",
+        "grate-clang"
+      ],
+      "duration": 1.2,
+      "mix": "loud",
+      "foley": "grate-clang",
+      "source": "sliced from steel-bar-clatter-grate (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-grate-clang-2",
+      "type": "sfx",
+      "file": "sfx/foley/grate-clang_2.mp3",
+      "tags": [
+        "foley",
+        "grate-clang"
+      ],
+      "duration": 1.2,
+      "mix": "loud",
+      "foley": "grate-clang",
+      "source": "sliced from metal-bar-drop-concrete (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cans-ring-1",
+      "type": "sfx",
+      "file": "sfx/foley/cans-ring_1.mp3",
+      "tags": [
+        "foley",
+        "cans-ring"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "cans-ring",
+      "source": "sliced from can-rattle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cans-ring-2",
+      "type": "sfx",
+      "file": "sfx/foley/cans-ring_2.mp3",
+      "tags": [
+        "foley",
+        "cans-ring"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "cans-ring",
+      "source": "sliced from tin-rattle-empty (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-chain-rattle-1",
+      "type": "sfx",
+      "file": "sfx/foley/chain-rattle_1.mp3",
+      "tags": [
+        "foley",
+        "chain-rattle"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "chain-rattle",
+      "source": "sliced from chain-rattle-padlock (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-chain-rattle-2",
+      "type": "sfx",
+      "file": "sfx/foley/chain-rattle_2.mp3",
+      "tags": [
+        "foley",
+        "chain-rattle"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "chain-rattle",
+      "source": "sliced from chain-rattle-lock (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-chain-rattle-3",
+      "type": "sfx",
+      "file": "sfx/foley/chain-rattle_3.mp3",
+      "tags": [
+        "foley",
+        "chain-rattle"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "chain-rattle",
+      "source": "sliced from chain-link-rattle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-chain-cut-1",
+      "type": "sfx",
+      "file": "sfx/foley/chain-cut_1.mp3",
+      "tags": [
+        "foley",
+        "chain-cut"
+      ],
+      "duration": 1.2,
+      "mix": "loud",
+      "foley": "chain-cut",
+      "source": "sliced from bolt-cutters-chain (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-gate-roll-1",
+      "type": "sfx",
+      "file": "sfx/foley/gate-roll_1.mp3",
+      "tags": [
+        "foley",
+        "gate-roll"
+      ],
+      "duration": 2.6,
+      "mix": "normal",
+      "foley": "gate-roll",
+      "source": "sliced from gate-rail (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cam-servo-1",
+      "type": "sfx",
+      "file": "sfx/foley/cam-servo_1.mp3",
+      "tags": [
+        "foley",
+        "cam-servo"
+      ],
+      "duration": 0.188,
+      "mix": "soft",
+      "foley": "cam-servo",
+      "source": "sliced from cctv-servo-turn (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cam-servo-2",
+      "type": "sfx",
+      "file": "sfx/foley/cam-servo_2.mp3",
+      "tags": [
+        "foley",
+        "cam-servo"
+      ],
+      "duration": 1.2,
+      "mix": "soft",
+      "foley": "cam-servo",
+      "source": "sliced from cctv-servo-whirr (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cam-servo-3",
+      "type": "sfx",
+      "file": "sfx/foley/cam-servo_3.mp3",
+      "tags": [
+        "foley",
+        "cam-servo"
+      ],
+      "duration": 0.573,
+      "mix": "soft",
+      "foley": "cam-servo",
+      "source": "sliced from cctv-motor-whir (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cough-gas-1",
+      "type": "sfx",
+      "file": "sfx/foley/cough-gas_1.mp3",
+      "tags": [
+        "foley",
+        "cough-gas"
+      ],
+      "duration": 1.3,
+      "mix": "normal",
+      "foley": "cough-gas",
+      "source": "sliced from cough-choke-burst (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-gun-dry-1",
+      "type": "sfx",
+      "file": "sfx/foley/gun-dry_1.mp3",
+      "tags": [
+        "foley",
+        "gun-dry"
+      ],
+      "duration": 0.5,
+      "mix": "normal",
+      "foley": "gun-dry",
+      "source": "sliced from rifle-bolt-click (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-belt-feed-1",
+      "type": "sfx",
+      "file": "sfx/foley/belt-feed_1.mp3",
+      "tags": [
+        "foley",
+        "belt-feed"
+      ],
+      "duration": 0.528,
+      "mix": "normal",
+      "foley": "belt-feed",
+      "source": "sliced from rifle-bolt-cock (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-belt-feed-2",
+      "type": "sfx",
+      "file": "sfx/foley/belt-feed_2.mp3",
+      "tags": [
+        "foley",
+        "belt-feed"
+      ],
+      "duration": 0.8,
+      "mix": "normal",
+      "foley": "belt-feed",
+      "source": "sliced from rifle-bolt-click (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-tap-pipe-1",
+      "type": "sfx",
+      "file": "sfx/foley/tap-pipe_1.mp3",
+      "tags": [
+        "foley",
+        "tap-pipe"
+      ],
+      "duration": 0.5,
+      "mix": "soft",
+      "foley": "tap-pipe",
+      "source": "sliced from bin-clang (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-tap-pipe-2",
+      "type": "sfx",
+      "file": "sfx/foley/tap-pipe_2.mp3",
+      "tags": [
+        "foley",
+        "tap-pipe"
+      ],
+      "duration": 0.5,
+      "mix": "soft",
+      "foley": "tap-pipe",
+      "source": "sliced from cloth-tap-dull (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fence-wire-twang",
+      "type": "sfx",
+      "file": "sfx/el/fence-wire-twang.mp3",
+      "tags": [
+        "fence-wire-twang",
+        "fence",
+        "wire",
+        "twang"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "fence wire twang, clean single sound effect, no music"
+    },
+    {
+      "id": "distant-muffled-thuds",
+      "type": "sfx",
+      "file": "sfx/el/distant-muffled-thuds.mp3",
+      "tags": [
+        "distant-muffled-thuds",
+        "distant",
+        "muffled",
+        "thuds"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "muffled underwater thunder of distant rifle shots heard beneath river surface, low sub-bass thuds and rushing water"
+    },
+    {
+      "id": "amb-underwater-tunnel--take3",
+      "type": "sfx",
+      "file": "sfx/el/amb-underwater-tunnel--take3.mp3",
+      "tags": [
+        "amb-underwater-tunnel",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-underwater-tunnel",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "underwater inside a flooded rock tunnel: a deep muffled pressure hum, slow bubbles, faint knocks of stone, no voices, seamless ambience"
+    },
+    {
+      "id": "amb-apron-night--take6",
+      "type": "sfx",
+      "file": "sfx/el/amb-apron-night--take6.mp3",
+      "tags": [
+        "amb-apron-night",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-apron-night",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a vast empty airport apron at night: low wind, a far generator hum, distant faint moans"
+    },
+    {
+      "id": "amb-industrial-estate--take5",
+      "type": "sfx",
+      "file": "sfx/el/amb-industrial-estate--take5.mp3",
+      "tags": [
+        "amb-industrial-estate",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-industrial-estate",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "an empty industrial estate in daytime: wind rattling a loose chain-link fence, a loose metal sheet tapping now and then, distant crows, no traffic"
+    },
+    {
+      "id": "amb-underwater-tunnel--take4",
+      "type": "sfx",
+      "file": "sfx/el/amb-underwater-tunnel--take4.mp3",
+      "tags": [
+        "amb-underwater-tunnel",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-underwater-tunnel",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "underwater inside a flooded rock tunnel: a deep muffled pressure hum, slow bubbles, faint knocks of stone, no voices, seamless ambience"
+    },
+    {
+      "id": "amb-pier-dusk--take3",
+      "type": "sfx",
+      "file": "sfx/el/amb-pier-dusk--take3.mp3",
+      "tags": [
+        "amb-pier-dusk",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-pier-dusk",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "the shore end of an old timber pier at dusk: small waves washing around iron pier legs and over sand, light wind, a far gull, a faint low murmur of many zombie groans up on a promenade, clean recording, no hiss"
+    },
+    {
+      "id": "amb-weir-roar--take5",
+      "type": "sfx",
+      "file": "sfx/el/amb-weir-roar--take5.mp3",
+      "tags": [
+        "amb-weir-roar",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-weir-roar",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a wide river weir roaring, white water pouring over a long concrete crest, constant heavy rushing, outdoors at dusk"
+    },
+    {
+      "id": "amb-apron-night--take5",
+      "type": "sfx",
+      "file": "sfx/el/amb-apron-night--take5.mp3",
+      "tags": [
+        "amb-apron-night",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-apron-night",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a vast empty airport apron at night: low wind, a far generator hum, distant faint moans"
+    },
+    {
+      "id": "amb-dead-harbour-boat--take4",
+      "type": "sfx",
+      "file": "sfx/el/amb-dead-harbour-boat--take4.mp3",
+      "tags": [
+        "amb-dead-harbour-boat",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-dead-harbour-boat",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a dead silent harbour heard from a small motor launch circling slowly on calm water on a grey morning: a small diesel engine puttering low and steady, water lapping on the hull, the faint far crackle of a smouldering burnt building, very faint distant moans carried across the water, no gulls, no traffic, no music, clean recording, no hiss"
+    },
+    {
+      "id": "amb-dead-harbour-boat--take3",
+      "type": "sfx",
+      "file": "sfx/el/amb-dead-harbour-boat--take3.mp3",
+      "tags": [
+        "amb-dead-harbour-boat",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-dead-harbour-boat",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a dead silent harbour heard from a small motor launch circling slowly on calm water on a grey morning: a small diesel engine puttering low and steady, water lapping on the hull, the faint far crackle of a smouldering burnt building, very faint distant moans carried across the water, no gulls, no traffic, no music, clean recording, no hiss"
+    },
+    {
+      "id": "amb-storm-downpour--take3",
+      "type": "sfx",
+      "file": "sfx/el/amb-storm-downpour--take3.mp3",
+      "tags": [
+        "amb-storm-downpour",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-storm-downpour",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a heavy summer downpour hammering on grass, gravel and iron railings, a dense steady roar of rain with wind gusts, outdoors, no thunder, seamless loop"
+    },
+    {
+      "id": "amb-weir-roar--take4",
+      "type": "sfx",
+      "file": "sfx/el/amb-weir-roar--take4.mp3",
+      "tags": [
+        "amb-weir-roar",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-weir-roar",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a wide river weir roaring, white water pouring over a long concrete crest, constant heavy rushing, outdoors at dusk"
+    },
+    {
+      "id": "fol-stack-groan-1",
+      "type": "sfx",
+      "file": "sfx/foley/stack-groan_1.mp3",
+      "tags": [
+        "foley",
+        "stack-groan"
+      ],
+      "duration": 1.8,
+      "mix": "normal",
+      "foley": "stack-groan",
+      "source": "sliced from steel-walkway-groan (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-stack-groan-2",
+      "type": "sfx",
+      "file": "sfx/foley/stack-groan_2.mp3",
+      "tags": [
+        "foley",
+        "stack-groan"
+      ],
+      "duration": 1.188,
+      "mix": "normal",
+      "foley": "stack-groan",
+      "source": "sliced from metal-door-strain (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-stack-crash-1",
+      "type": "sfx",
+      "file": "sfx/foley/stack-crash_1.mp3",
+      "tags": [
+        "foley",
+        "stack-crash"
+      ],
+      "duration": 2.4,
+      "mix": "loud",
+      "foley": "stack-crash",
+      "source": "sliced from shed-roof-collapse (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-stack-crash-2",
+      "type": "sfx",
+      "file": "sfx/foley/stack-crash_2.mp3",
+      "tags": [
+        "foley",
+        "stack-crash"
+      ],
+      "duration": 1.678,
+      "mix": "loud",
+      "foley": "stack-crash",
+      "source": "sliced from roof-collapse (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-stack-crash-3",
+      "type": "sfx",
+      "file": "sfx/foley/stack-crash_3.mp3",
+      "tags": [
+        "foley",
+        "stack-crash"
+      ],
+      "duration": 2.4,
+      "mix": "loud",
+      "foley": "stack-crash",
+      "source": "sliced from cage-wall-collapse (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-dust-rumble-1",
+      "type": "sfx",
+      "file": "sfx/foley/dust-rumble_1.mp3",
+      "tags": [
+        "foley",
+        "dust-rumble"
+      ],
+      "duration": 2.2,
+      "mix": "soft",
+      "foley": "dust-rumble",
+      "source": "sliced from dust-falling-ceiling (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-dust-rumble-2",
+      "type": "sfx",
+      "file": "sfx/foley/dust-rumble_2.mp3",
+      "tags": [
+        "foley",
+        "dust-rumble"
+      ],
+      "duration": 1,
+      "mix": "soft",
+      "foley": "dust-rumble",
+      "source": "sliced from bridge-collapse (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cabin-crash-1",
+      "type": "sfx",
+      "file": "sfx/foley/cabin-crash_1.mp3",
+      "tags": [
+        "foley",
+        "cabin-crash"
+      ],
+      "duration": 2.2,
+      "mix": "loud",
+      "foley": "cabin-crash",
+      "source": "sliced from shed-roof-collapse (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cabin-crash-2",
+      "type": "sfx",
+      "file": "sfx/foley/cabin-crash_2.mp3",
+      "tags": [
+        "foley",
+        "cabin-crash"
+      ],
+      "duration": 2.2,
+      "mix": "loud",
+      "foley": "cabin-crash",
+      "source": "sliced from truck-crane-hits-brick (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cabin-crash-3",
+      "type": "sfx",
+      "file": "sfx/foley/cabin-crash_3.mp3",
+      "tags": [
+        "foley",
+        "cabin-crash"
+      ],
+      "duration": 1.678,
+      "mix": "loud",
+      "foley": "cabin-crash",
+      "source": "sliced from roof-collapse (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-chain-release-1",
+      "type": "sfx",
+      "file": "sfx/foley/chain-release_1.mp3",
+      "tags": [
+        "foley",
+        "chain-release"
+      ],
+      "duration": 1.2,
+      "mix": "normal",
+      "foley": "chain-release",
+      "source": "sliced from chain-drop-far (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-chain-release-2",
+      "type": "sfx",
+      "file": "sfx/foley/chain-release_2.mp3",
+      "tags": [
+        "foley",
+        "chain-release"
+      ],
+      "duration": 1.2,
+      "mix": "normal",
+      "foley": "chain-release",
+      "source": "sliced from winch-cable-run (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-crane-slew-1",
+      "type": "sfx",
+      "file": "sfx/foley/crane-slew_1.mp3",
+      "tags": [
+        "foley",
+        "crane-slew"
+      ],
+      "duration": 1.8,
+      "mix": "soft",
+      "foley": "crane-slew",
+      "source": "sliced from crane-slew (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-crane-slew-2",
+      "type": "sfx",
+      "file": "sfx/foley/crane-slew_2.mp3",
+      "tags": [
+        "foley",
+        "crane-slew"
+      ],
+      "duration": 1,
+      "mix": "soft",
+      "foley": "crane-slew",
+      "source": "sliced from crane-creak (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-forklift-hydraulic-1",
+      "type": "sfx",
+      "file": "sfx/foley/forklift-hydraulic_1.mp3",
+      "tags": [
+        "foley",
+        "forklift-hydraulic"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "forklift-hydraulic",
+      "source": "sliced from crane-hydraulic-lift (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-forklift-hydraulic-2",
+      "type": "sfx",
+      "file": "sfx/foley/forklift-hydraulic_2.mp3",
+      "tags": [
+        "foley",
+        "forklift-hydraulic"
+      ],
+      "duration": 0.808,
+      "mix": "normal",
+      "foley": "forklift-hydraulic",
+      "source": "sliced from hydraulic-jack-pump (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-forklift-hydraulic-3",
+      "type": "sfx",
+      "file": "sfx/foley/forklift-hydraulic_3.mp3",
+      "tags": [
+        "foley",
+        "forklift-hydraulic"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "forklift-hydraulic",
+      "source": "sliced from ramp-hydraulics-rise (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rung-snap-1",
+      "type": "sfx",
+      "file": "sfx/foley/rung-snap_1.mp3",
+      "tags": [
+        "foley",
+        "rung-snap"
+      ],
+      "duration": 0.8,
+      "mix": "loud",
+      "foley": "rung-snap",
+      "source": "sliced from bolt-snap-steel (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rung-snap-2",
+      "type": "sfx",
+      "file": "sfx/foley/rung-snap_2.mp3",
+      "tags": [
+        "foley",
+        "rung-snap"
+      ],
+      "duration": 0.8,
+      "mix": "loud",
+      "foley": "rung-snap",
+      "source": "sliced from boot-slip-rung (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rope-tie-1",
+      "type": "sfx",
+      "file": "sfx/foley/rope-tie_1.mp3",
+      "tags": [
+        "foley",
+        "rope-tie"
+      ],
+      "duration": 1.2,
+      "mix": "soft",
+      "foley": "rope-tie",
+      "source": "sliced from rope-creak-soft (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rope-tie-2",
+      "type": "sfx",
+      "file": "sfx/foley/rope-tie_2.mp3",
+      "tags": [
+        "foley",
+        "rope-tie"
+      ],
+      "duration": 0.598,
+      "mix": "soft",
+      "foley": "rope-tie",
+      "source": "sliced from rope-zip (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-boost-grunt-1",
+      "type": "sfx",
+      "file": "sfx/foley/boost-grunt_1.mp3",
+      "tags": [
+        "foley",
+        "boost-grunt"
+      ],
+      "duration": 0.8,
+      "mix": "soft",
+      "foley": "boost-grunt",
+      "source": "sliced from stack-shove-grunt (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-paper-flip-1",
+      "type": "sfx",
+      "file": "sfx/foley/paper-flip_1.mp3",
+      "tags": [
+        "foley",
+        "paper-flip"
+      ],
+      "duration": 0.7,
+      "mix": "soft",
+      "foley": "paper-flip",
+      "source": "sliced from paper-flip (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-paper-flip-2",
+      "type": "sfx",
+      "file": "sfx/foley/paper-flip_2.mp3",
+      "tags": [
+        "foley",
+        "paper-flip"
+      ],
+      "duration": 0.7,
+      "mix": "soft",
+      "foley": "paper-flip",
+      "source": "sliced from page-turn (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-water-boil-1",
+      "type": "sfx",
+      "file": "sfx/foley/water-boil_1.mp3",
+      "tags": [
+        "foley",
+        "water-boil"
+      ],
+      "duration": 1.868,
+      "mix": "soft",
+      "foley": "water-boil",
+      "source": "sliced from water-simmer-tin (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-water-boil-2",
+      "type": "sfx",
+      "file": "sfx/foley/water-boil_2.mp3",
+      "tags": [
+        "foley",
+        "water-boil"
+      ],
+      "duration": 2,
+      "mix": "soft",
+      "foley": "water-boil",
+      "source": "sliced from pot-boil-bubbles (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-forklift-engine-1",
+      "type": "sfx",
+      "file": "sfx/foley/forklift-engine_1.mp3",
+      "tags": [
+        "foley",
+        "forklift-engine"
+      ],
+      "duration": 0.213,
+      "mix": "soft",
+      "foley": "forklift-engine",
+      "source": "sliced from plough-engine-idle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-forklift-engine-2",
+      "type": "sfx",
+      "file": "sfx/foley/forklift-engine_2.mp3",
+      "tags": [
+        "foley",
+        "forklift-engine"
+      ],
+      "duration": 1.803,
+      "mix": "soft",
+      "foley": "forklift-engine",
+      "source": "sliced from amb-idle-diesel (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "twig-snap-small",
+      "type": "sfx",
+      "file": "sfx/el/twig-snap-small.mp3",
+      "tags": [
+        "twig-snap-small",
+        "twig",
+        "snap",
+        "small"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "one dry twig snapped and dropped onto a tiny fire outdoors, a small crisp snap"
+    },
+    {
+      "id": "rice-grains-trickle",
+      "type": "sfx",
+      "file": "sfx/el/rice-grains-trickle.mp3",
+      "tags": [
+        "rice-grains-trickle",
+        "rice",
+        "grains",
+        "trickle"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a few dry rice grains trickling out of a slit sack onto a concrete floor, tiny ticks, very close, a silent room"
+    },
+    {
+      "id": "van-engine-idle",
+      "type": "sfx",
+      "file": "sfx/el/van-engine-idle.mp3",
+      "tags": [
+        "van-engine-idle",
+        "van",
+        "engine",
+        "idle"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a van engine idling and pulling away, then braking and idling"
+    },
+    {
+      "id": "man-sleep-mumble",
+      "type": "sfx",
+      "file": "sfx/el/man-sleep-mumble.mp3",
+      "tags": [
+        "man-sleep-mumble",
+        "man",
+        "sleep",
+        "mumble"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "an old man mumbling feverishly in his sleep, unclear words, a frightened murmur, close and quiet"
+    },
+    {
+      "id": "lever-clunk-heavy",
+      "type": "sfx",
+      "file": "sfx/el/lever-clunk-heavy.mp3",
+      "tags": [
+        "lever-clunk-heavy",
+        "lever",
+        "clunk",
+        "heavy"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a heavy main power switch lever thrown down on a steel wall box, a big clunk and a relay bang, small concrete room"
+    },
+    {
+      "id": "prison-chime-one",
+      "type": "sfx",
+      "file": "sfx/el/prison-chime-one.mp3",
+      "tags": [
+        "prison-chime-one",
+        "prison",
+        "chime",
+        "one"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "one single soft electronic two-tone chime ringing through a huge empty concrete prison cell block at night, a long hollow echo after it, nothing else"
+    },
+    {
+      "id": "vent-grate-clang",
+      "type": "sfx",
+      "file": "sfx/el/vent-grate-clang.mp3",
+      "tags": [
+        "vent-grate-clang",
+        "vent",
+        "grate",
+        "clang"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a steel vent grate yanked off a wall and clanging down onto a concrete floor, one bounce, a small low room"
+    },
+    {
+      "id": "pipe-tap-single",
+      "type": "sfx",
+      "file": "sfx/el/pipe-tap-single.mp3",
+      "tags": [
+        "pipe-tap-single",
+        "pipe",
+        "tap",
+        "single"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a single spanner tap on a steel water pipe, ringing short, far down a concrete corridor"
+    },
+    {
+      "id": "yard-cam-servo-whirr",
+      "type": "sfx",
+      "file": "sfx/el/yard-cam-servo-whirr.mp3",
+      "tags": [
+        "yard-cam-servo-whirr",
+        "yard",
+        "cam",
+        "servo",
+        "whirr"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a small outdoor security camera motor whirring as it pans on its pole, short electric servo whine, no music"
+    },
+    {
+      "id": "fire-stick-sparks",
+      "type": "sfx",
+      "file": "sfx/el/fire-stick-sparks.mp3",
+      "tags": [
+        "fire-stick-sparks",
+        "fire",
+        "stick",
+        "sparks"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a stick dropped onto a small campfire at night, a soft woody crunch and a burst of crackling sparks"
+    },
+    {
+      "id": "voices-through-bars",
+      "type": "sfx",
+      "file": "sfx/el/voices-through-bars.mp3",
+      "tags": [
+        "voices-through-bars",
+        "voices",
+        "through",
+        "bars"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a man's tired voice muffled behind a steel bar gate answering 'electrician — I wired power plants', then another man answering 'cook', in a hollow concrete corridor"
+    },
+    {
+      "id": "prison-gate-buzzer",
+      "type": "sfx",
+      "file": "sfx/el/prison-gate-buzzer.mp3",
+      "tags": [
+        "prison-gate-buzzer",
+        "prison",
+        "gate",
+        "buzzer"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a harsh electric prison gate buzzer sounding outdoors for one second, then a chain-link gate clanking open, no music"
+    },
+    {
+      "id": "duct-taps-light",
+      "type": "sfx",
+      "file": "sfx/el/duct-taps-light.mp3",
+      "tags": [
+        "duct-taps-light",
+        "duct",
+        "taps",
+        "light"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "light quick little taps and soft scuffs travelling along a thin steel air duct overhead at night, something small moving carefully, hollow ringing metal"
+    },
+    {
+      "id": "steel-panel-knock",
+      "type": "sfx",
+      "file": "sfx/el/steel-panel-knock.mp3",
+      "tags": [
+        "steel-panel-knock",
+        "steel",
+        "panel",
+        "knock"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "two hard knuckle knocks on the steel housing of a big diesel generator, a hollow metal knock, small concrete room"
+    },
+    {
+      "id": "rifle-rail-knock",
+      "type": "sfx",
+      "file": "sfx/el/rifle-rail-knock.mp3",
+      "tags": [
+        "rifle-rail-knock",
+        "rifle",
+        "rail",
+        "knock"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a rifle's steel barrel knocking once against a steel watchtower railing, a sharp ringing clank carrying in the cold dawn air"
+    },
+    {
+      "id": "bars-knock-voices",
+      "type": "sfx",
+      "file": "sfx/el/bars-knock-voices.mp3",
+      "tags": [
+        "bars-knock-voices",
+        "bars",
+        "knock",
+        "voices"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "four men banging fists on a chained steel bar gate at the end of a concrete prison corridor and calling out muffled 'hey! we're alive! open up!', heard from the near side"
+    },
+    {
+      "id": "gate-roll-metal",
+      "type": "sfx",
+      "file": "sfx/el/gate-roll-metal.mp3",
+      "tags": [
+        "gate-roll-metal",
+        "gate",
+        "roll",
+        "metal"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a heavy barred steel gate dragged open by hand on a rusty rail, grinding and squealing"
+    },
+    {
+      "id": "hose-scrape-concrete",
+      "type": "sfx",
+      "file": "sfx/el/hose-scrape-concrete.mp3",
+      "tags": [
+        "hose-scrape-concrete",
+        "hose",
+        "scrape",
+        "concrete"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a stiff rubber hose dragged over a concrete floor and knocked against a steel tank rim, close, a big echoing room"
+    },
+    {
+      "id": "wrapper-crinkle",
+      "type": "sfx",
+      "file": "sfx/el/wrapper-crinkle.mp3",
+      "tags": [
+        "wrapper-crinkle",
+        "wrapper",
+        "crinkle"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a chocolate bar wrapper crinkled slowly in nervous fingers, close, a quiet echoing cell block in the evening"
+    },
+    {
+      "id": "prison-alarm-far",
+      "type": "sfx",
+      "file": "sfx/el/prison-alarm-far.mp3",
+      "tags": [
+        "prison-alarm-far",
+        "prison",
+        "alarm",
+        "far"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a prison's wailing alarm siren heard far away through concrete walls, muffled, steady rising and falling"
+    },
+    {
+      "id": "knife-drop-dirt",
+      "type": "sfx",
+      "file": "sfx/el/knife-drop-dirt.mp3",
+      "tags": [
+        "knife-drop-dirt",
+        "knife",
+        "drop",
+        "dirt"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a steel knife slipping out of a limp hand and dropping onto packed dirt at night, one dull soft thud"
+    },
+    {
+      "id": "hand-clasp-grip",
+      "type": "sfx",
+      "file": "sfx/el/hand-clasp-grip.mp3",
+      "tags": [
+        "hand-clasp-grip",
+        "hand",
+        "clasp",
+        "grip"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "two big rough hands clasping in a firm handshake, a dry slap of palms, close, a quiet concrete room"
+    },
+    {
+      "id": "suspense-sting-low",
+      "type": "sfx",
+      "file": "sfx/el/suspense-sting-low.mp3",
+      "tags": [
+        "suspense-sting-low",
+        "suspense",
+        "sting",
+        "low"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a single low dark synth swell with a faint metallic shimmer, a realisation sting, short"
+    },
+    {
+      "id": "ladder-foot-slip",
+      "type": "sfx",
+      "file": "sfx/el/ladder-foot-slip.mp3",
+      "tags": [
+        "ladder-foot-slip",
+        "ladder",
+        "foot",
+        "slip"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a boot slipping off a steel ladder rung with a sharp scrape and a clang, hands gripping, a grunt, outdoors in wind"
+    },
+    {
+      "id": "collar-grab-struggle",
+      "type": "sfx",
+      "file": "sfx/el/collar-grab-struggle.mp3",
+      "tags": [
+        "collar-grab-struggle",
+        "collar",
+        "grab",
+        "struggle"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a fist grabbing a cotton shirt collar hard, fabric yanked tight, a man straining and grunting, close, no music"
+    },
+    {
+      "id": "tap-glass-vending",
+      "type": "sfx",
+      "file": "sfx/el/tap-glass-vending.mp3",
+      "tags": [
+        "tap-glass-vending",
+        "tap",
+        "glass",
+        "vending"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "knuckles tapping twice on the thick glass front of a vending machine full of snacks, its fridge hum behind, a quiet empty room"
+    },
+    {
+      "id": "tank-knock-steel",
+      "type": "sfx",
+      "file": "sfx/el/tank-knock-steel.mp3",
+      "tags": [
+        "tank-knock-steel",
+        "tank",
+        "knock",
+        "steel"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "two knuckle knocks on the side of a big empty steel wash tank, a deep hollow boom, a big echoing concrete laundry room"
+    },
+    {
+      "id": "coats-rustle-hangers",
+      "type": "sfx",
+      "file": "sfx/el/coats-rustle-hangers.mp3",
+      "tags": [
+        "coats-rustle-hangers",
+        "coats",
+        "rustle",
+        "hangers"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "heavy coats pushed aside on wire hangers in a wooden cupboard, a cloth rustle and a hanger scrape"
+    },
+    {
+      "id": "bench-body-thud",
+      "type": "sfx",
+      "file": "sfx/el/bench-body-thud.mp3",
+      "tags": [
+        "bench-body-thud",
+        "bench",
+        "body",
+        "thud"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a heavy man falling face first across a padded steel weight bench outdoors, a dull thud and a metal creak, no music"
+    },
+    {
+      "id": "zap-burn-crowd",
+      "type": "sfx",
+      "file": "sfx/el/zap-burn-crowd.mp3",
+      "tags": [
+        "zap-burn-crowd",
+        "zap",
+        "burn",
+        "crowd"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a dozen loud high-voltage electric zaps and crackles at once along a long wire fence at dusk, fizzing sparks, no voices"
+    },
+    {
+      "id": "switch-click-panel",
+      "type": "sfx",
+      "file": "sfx/el/switch-click-panel.mp3",
+      "tags": [
+        "switch-click-panel",
+        "switch",
+        "click",
+        "panel"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "one heavy toggle switch flipped on an old prison control panel, a solid click and a faint relay clack, quiet room"
+    },
+    {
+      "id": "wet-choke-gasp",
+      "type": "sfx",
+      "file": "sfx/el/wet-choke-gasp.mp3",
+      "tags": [
+        "wet-choke-gasp",
+        "wet",
+        "choke",
+        "gasp"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a big man's sudden wet choking gasp, his breath catching in his throat, close, no music"
+    },
+    {
+      "id": "amb-building-night-hum--take3",
+      "type": "sfx",
+      "file": "sfx/el/amb-building-night-hum--take3.mp3",
+      "tags": [
+        "amb-building-night-hum",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-building-night-hum",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "an empty school corridor at night, strip lights humming, nothing else"
+    },
+    {
+      "id": "amb-country-road-morning--take3",
+      "type": "sfx",
+      "file": "sfx/el/amb-country-road-morning--take3.mp3",
+      "tags": [
+        "amb-country-road-morning",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-country-road-morning",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a grey morning on an empty two-lane country road between fields: a light wind in the hedges and the wire fence, a far rook, no traffic"
+    },
+    {
+      "id": "amb-building-night-hum--take2",
+      "type": "sfx",
+      "file": "sfx/el/amb-building-night-hum--take2.mp3",
+      "tags": [
+        "amb-building-night-hum",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-building-night-hum",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "an empty school corridor at night, strip lights humming, nothing else"
+    },
+    {
+      "id": "amb-fields-dusk-wind--take4",
+      "type": "sfx",
+      "file": "sfx/el/amb-fields-dusk-wind--take4.mp3",
+      "tags": [
+        "amb-fields-dusk-wind",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-fields-dusk-wind",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a light evening wind moving through long grass on huge empty playing fields, total silence otherwise, no birds, no voices, no music"
+    },
+    {
+      "id": "amb-lane-afternoon--take3",
+      "type": "sfx",
+      "file": "sfx/el/amb-lane-afternoon--take3.mp3",
+      "tags": [
+        "amb-lane-afternoon",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-lane-afternoon",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "an overcast autumn afternoon in open farm country: a light wind in a tall hedge, a few far crows, very quiet"
+    },
+    {
+      "id": "amb-barn-dawn--take3",
+      "type": "sfx",
+      "file": "sfx/el/amb-barn-dawn--take3.mp3",
+      "tags": [
+        "amb-barn-dawn",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-barn-dawn",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "inside an old timber barn at first light: a cold wind through the plank cracks, loose straw stirring, one far rook outside, no lantern"
+    },
+    {
+      "id": "amb-country-road-morning--take4",
+      "type": "sfx",
+      "file": "sfx/el/amb-country-road-morning--take4.mp3",
+      "tags": [
+        "amb-country-road-morning",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-country-road-morning",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a grey morning on an empty two-lane country road between fields: a light wind in the hedges and the wire fence, a far rook, no traffic"
+    },
+    {
+      "id": "amb-ridgepark-moan--take3",
+      "type": "sfx",
+      "file": "sfx/el/amb-ridgepark-moan--take3.mp3",
+      "tags": [
+        "amb-ridgepark-moan",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-ridgepark-moan",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a vast low moan of tens of thousands of zombies far away around a dark hilltop racing circuit at night, soft wind, a dense wash, no distinct screams"
     }
   ]
 }

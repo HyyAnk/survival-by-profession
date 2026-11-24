@@ -73,7 +73,11 @@
     "99l_writing.js",
     "99l_carry_take.js",
     "99n_water43.js",
-    "99o_motion44_steps.js"
+    "99o_motion44_steps.js",
+    "99p_e039_humvee.js",
+    "99q_e039_prison.js",
+    "99r_e039_scrapyard.js",
+    "99s_e039_passC.js"
   ],
   "footer": "_footer.js"
 }

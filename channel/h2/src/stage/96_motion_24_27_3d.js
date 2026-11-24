@@ -1371,6 +1371,7 @@
       if (VEH.cattle_trailer) { const pa1 = VEH.cattle_trailer.posAt; VEH.cattle_trailer.posAt = (o, t, x, y) => { if (o._v24 && o.tow && (objOf(o._stage, o.tow) || {})._v24) { const P = pose(o, t); if (!P.ground) return PJ(P.C, [P.c[0], 0, P.c[2] - KIND.cattle_trailer.halfW * P.kS]); } return pa1 ? pa1(o, t, x, y) : [x, y]; }; }
       for (const k of Object.keys(KIND)) if (VEH[k]) { const sk = KIND[k].seats; Object.defineProperty(VEH[k], "m24seats", { value: Object.keys(sk), enumerable: false, configurable: true }); }
       V24 = { isMesh: (o) => !!(o && o._v24), eligible, rider, pathXY, pose, hv, swGeo, climbPts, point: point24, KIND };
+      V24.kit = { v3, MV, MM, TT2, TPt, Tl, Tpiv, RYl, RZl, RXl, PJ, toW, loft, box, ring8, N8, circ, cylX, cylY, cylZ, tyre, plateXY, shift, mkM, onBand, quadOn, cab, interior, wheelSet, mirrorArm, lampQ, faceZ, addFlat, archPts, addPart, addLines, sortZ, flush, polyD, circD, ellD, doorVP, doorSideP, doorsOf, hid, PLASTIC, CHROME, TYRE, INT }; // H2-E039 engine pass A: the builders for a kind defined in a later module (99p_e039_humvee.js)
     }
   }
   // ---- motion 24 pass: 3-D vehicles END (stage)

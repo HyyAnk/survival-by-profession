@@ -471,6 +471,129 @@
       "fol-water-lap-1",
       "fol-water-lap-2",
       "fol-water-lap-3"
+    ],
+    "arc-crackle": [
+      "fol-arc-crackle-1",
+      "fol-arc-crackle-2"
+    ],
+    "zap": [
+      "fol-zap-1",
+      "fol-zap-2",
+      "fol-zap-3"
+    ],
+    "gen-start": [
+      "fol-gen-start-1",
+      "fol-gen-start-2",
+      "fol-gen-start-3"
+    ],
+    "gen-stop": [
+      "fol-gen-stop-1",
+      "fol-gen-stop-2"
+    ],
+    "switch-throw": [
+      "fol-switch-throw-1",
+      "fol-switch-throw-2",
+      "fol-switch-throw-3"
+    ],
+    "gas-hiss": [
+      "fol-gas-hiss-1",
+      "fol-gas-hiss-2"
+    ],
+    "can-roll": [
+      "fol-can-roll-1",
+      "fol-can-roll-2"
+    ],
+    "grate-clang": [
+      "fol-grate-clang-1",
+      "fol-grate-clang-2"
+    ],
+    "tap-pipe": [
+      "fol-tap-pipe-1",
+      "fol-tap-pipe-2"
+    ],
+    "cans-ring": [
+      "fol-cans-ring-1",
+      "fol-cans-ring-2"
+    ],
+    "chain-rattle": [
+      "fol-chain-rattle-1",
+      "fol-chain-rattle-2",
+      "fol-chain-rattle-3"
+    ],
+    "chain-cut": [
+      "fol-chain-cut-1"
+    ],
+    "gate-roll": [
+      "fol-gate-roll-1"
+    ],
+    "cam-servo": [
+      "fol-cam-servo-1",
+      "fol-cam-servo-2",
+      "fol-cam-servo-3"
+    ],
+    "cough-gas": [
+      "fol-cough-gas-1"
+    ],
+    "gun-dry": [
+      "fol-gun-dry-1"
+    ],
+    "belt-feed": [
+      "fol-belt-feed-1",
+      "fol-belt-feed-2"
+    ],
+    "stack-groan": [
+      "fol-stack-groan-1",
+      "fol-stack-groan-2"
+    ],
+    "stack-crash": [
+      "fol-stack-crash-1",
+      "fol-stack-crash-2",
+      "fol-stack-crash-3"
+    ],
+    "dust-rumble": [
+      "fol-dust-rumble-1",
+      "fol-dust-rumble-2"
+    ],
+    "cabin-crash": [
+      "fol-cabin-crash-1",
+      "fol-cabin-crash-2",
+      "fol-cabin-crash-3"
+    ],
+    "chain-release": [
+      "fol-chain-release-1",
+      "fol-chain-release-2"
+    ],
+    "crane-slew": [
+      "fol-crane-slew-1",
+      "fol-crane-slew-2"
+    ],
+    "forklift-hydraulic": [
+      "fol-forklift-hydraulic-1",
+      "fol-forklift-hydraulic-2",
+      "fol-forklift-hydraulic-3"
+    ],
+    "forklift-engine": [
+      "fol-forklift-engine-1",
+      "fol-forklift-engine-2"
+    ],
+    "rung-snap": [
+      "fol-rung-snap-1",
+      "fol-rung-snap-2"
+    ],
+    "rope-tie": [
+      "fol-rope-tie-1",
+      "fol-rope-tie-2"
+    ],
+    "boost-grunt": [
+      "fol-boost-grunt-1"
+    ],
+    "paper-flip": [
+      "fol-paper-flip-1",
+      "fol-paper-flip-2"
+    ],
+    "water-boil": [
+      "fol-water-boil-1",
+      "fol-water-boil-2"
     ]
   },
   "updated": "2026-11-23"

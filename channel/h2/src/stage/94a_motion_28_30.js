@@ -285,6 +285,7 @@
       if (!auto) return out;
       for (const ob of S.objs) {
         const o = ob.o; if (!onAt(o, t)) continue;
+        if (OBJ[o.type] && OBJ[o.type].light29) { try { const L = OBJ[o.type].light29(o, t, S); if (L) out.push(...L); } catch (e) { /* an opt-in object's light */ } continue; } // H2-E039 pass A: an object that lights the figures itself (fence_wire, generator, bin_fire, torch_flash)
         if (o.type === "glow") {
           const A = o.follow ? S.actors[o.follow] : null, p = A ? at(A, o.from) : [o.x, o.y]; if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) continue;
           const k = (o.alpha ?? 0.8) * (o.flicker ? flick(t, (o.x || 0) % 97) : 1) * (o.pulse ? 0.75 + 0.25 * Math.sin(t * 2 * Math.PI * (o.pulse === true ? 1 : o.pulse)) : 1);

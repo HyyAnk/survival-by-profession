@@ -779,6 +779,7 @@ for (const n of segNums) {
       const fx = s.fx ? focusFx(`${sid}-fx`, { x: s.focus?.x ?? 0.5, y: s.focus?.y ?? 0.5, ...s.fx, lines: false }, t, dur) : null;
       // a door opening that shows another plate of the same camera (hinge `insidePlate`, H2-E010) needs that plate too
       (s.stage.objects || []).forEach((o) => { if (o.insidePlate) plateImg(o.insidePlate); });
+      (s.stage.objects || []).forEach((o) => { if (o.type === "plate_tip" || o.type === "plate_piece") for (const tp of [o.plate, o.cover, o.land]) if (tp) plateImg(tp); }); // H2-E039 pass C: painted falls (source + clean twin)
       (s.stage.objects || []).forEach((o) => { if (o.type === "hinge" && o.interior && o.interior.plate) plateImg(o.interior.plate); }); // H2-E037 pass C: hinge `interior.plate`
       (s.stage.objects || []).forEach((o) => { if (o.type === "hinge" && o.twin) plateImg(typeof o.twin === "string" ? o.twin : o.twin.plate); }); // H2-E033 pass 2C: hinge `twin`
       for (const fp of feedPlates(s.stage)) plateTag(fp); // H2-E032 engine pass 2: the camera-feed scenes' plates (+ painted margin)
