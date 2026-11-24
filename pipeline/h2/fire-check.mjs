@@ -8,7 +8,8 @@
 //   STEAM_COLD   a vessel that boils on a stove / fire that is not lit then
 //   HOT_HANDLE   a hot vessel taken with `cloth: false`
 //   NOTARGET / NOFIRE  a step's target (fire / pot / candle …) is not in the shot
-//   STATE        the same fire / stove / candle / lantern / pot changes state across a cut of one place (same plate, same scene: the end of
+//   LIGHT_FAR    a torch dipped into a ground fire from too near / too far (the rag would miss the flames) or facing away
+//   STATE       the same fire / stove / candle / lantern / pot changes state across a cut of one place (same plate, same scene: the end of
 //                one shot vs the start of the next) with no action at the start of the next shot and no time skip in its line — carry.mjs
 //                carries it (cast.json carry: 1), or write the state the line means
 // Exit 1 on any of them. h2-merge runs it on the whole episode (h2/fire_check.json).
@@ -34,7 +35,7 @@ else if (args.part != null) {
 } else shots = plan.shots;
 shots = shots.filter((s) => s && s.stage && s.stage.plate && s.stage.look !== "recap");
 const TYPES = new Set(SF.TYPES), STEPS = SF.STEPS;
-const mine = (s) => (s.stage.objects || []).some((o) => o && TYPES.has(o.type)) || (s.stage.actors || []).some((a) => a && (a.lamp || (a.do || []).some((q) => SF.isStep(q))));
+const mine = (s) => (s.stage.objects || []).some((o) => o && TYPES.has(o.type)) || (s.stage.actors || []).some((a) => a && (a.lamp || (a.prop && a.prop.type === "rag_torch" && a.prop.lit) || (a.do || []).some((q) => SF.isStep(q))));
 const TIME_SKIP = /^\W*(at (noon|dawn|dusk|sunset|sunrise|nightfall|midnight|first light|daybreak|\d)|later\b|much later|by (noon|dawn|dusk|nightfall|night|evening|morning|midday|afternoon|sunset|the time|then)|(an?|one|two|three|four|five|six|several|some|a few) (minutes?|hours?|days?)\b.*\blater|(hours?|minutes?|days?) later|that (night|evening|afternoon|morning)|the next (morning|day|night)|next (morning|day)|overnight|in the (morning|afternoon|evening|night)|after (dark|noon|midnight|an hour|two hours)|when (night|dawn|dusk) )/i;
 const mmss = (t) => { const r = Math.max(0, t || 0); return `${Math.floor(r / 60)}:${(r % 60).toFixed(1).padStart(4, "0")}`; };
 const issues = [];

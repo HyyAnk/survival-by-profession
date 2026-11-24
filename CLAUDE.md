@@ -371,9 +371,10 @@ wood_stove), `candle`, `lantern` (+ actor `lamp` for a held one); steps `gather_
 ferro sparks) / `light` (needs a flame: strike first or `from` a lit fire) / `blow` / `fan` / `add_wood` / `poke` / `douse` (water / dirt /
 stomp / blanket) / `blow_out` / `stir` / `take_pot` / `put_pot` / `pour_hot`; `pot` / `kettle` / `pan` / `can` sit on a fire with `on_fire`
 (NEVER `on` / `at`: the engine's time windows) and heat → simmer → boil (steam, lid rattle, spout jet, sizzle); `roast_stick`; `burn_item`
-(paper / letter / photo / map / rag / book / cloth, `lit`, held + `drop` into a fire); a `rag_torch` lit at the rag. Carried across cuts of
+(paper / letter / photo / map / rag / book / cloth, `lit`, held + `drop` into a fire); a `rag_torch` lit at the rag (lit `from` a campfire the
+step dips it and raises it, a walk keeps it up, `lit: true` = burning from the shot start). Small cooking things drawn ×1.25 (`read`). Carried across cuts of
 one place by carry.mjs (dies down over a time skip); gate `node pipeline/h2/fire-check.mjs <ep> --part N` clean (LIGHT_NOSRC / LIT_NOSTEP /
-STEAM_OFF / STEAM_COLD / HOT_HANDLE / STATE; h2-merge runs it); auto foley FOLEY_V 11 — `pipeline/h2/guide/small-fires.md`, regress `sf_check`.
+STEAM_OFF / STEAM_COLD / HOT_HANDLE / LIGHT_FAR / STATE; h2-merge runs it); auto foley FOLEY_V 11 — `pipeline/h2/guide/small-fires.md`, regress `sf_check`.
 **Auto foley + direction gate** (owner 2026-11-22): footfalls, body falls, blows + swings, rounds and door open / shut are heard from the
 engine's own events at the exact frame (`node pipeline/h2/foley.mjs <ep>` → `h2/foley.json`, run by h2-merge + build; kit `pipeline/foley-kit.mjs`
 → `channel/audio/foley_kit.json`; surface per plate `plates_meta.surface` / `indoor`; cast.json `foley: 1`, written by h2-init — older episodes only
