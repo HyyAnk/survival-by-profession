@@ -31,8 +31,9 @@ a fire that is **built, grows, is tended and dies**, cooking with steam, small t
   itself (laid → smoke → flame → blaze), so a planner usually writes only `"state": "laid"` and the steps.
 - `ring: false` (no stones), `wood: "teepee" | "log" | "pile" | false` (teepee), `wind` (px/s, 18: smoke / sparks drift), `smoke: false`,
   `glow: false` (the light pool on the ground behind the figures), `shimmer: true | false`, `grill: true` (a pot seat higher), `seed`.
-- `signal: t | [[t0, t1]]` — green leaves on it: a THICK WHITE smoke column rising high and drifting (the signal fire). Pair it with an
-  `add_wood` step at t ("he throws the green branches on").
+- `signal: t | [[t0, t1]]` — green leaves on it: a THICK WHITE smoke column (ONE body: it opens out as it climbs, bends downwind, sways,
+  billows roll up its edges and it fades out high up; it builds over ≈ 1.2 s and thins out ≈ 3 s after `t1`). Pair it with an `add_wood`
+  step at t ("he throws the green branches on").
 - The sticks char and collapse as it burns (the teepee's apex sinks), sparks rise off the flames, the ember bed pulses, the wood glows at
   its edges. Dousing (below) adds steam / dirt / a blanket and puts it out.
 
@@ -41,6 +42,8 @@ a fire that is **built, grows, is tended and dies**, cooking with steam, small t
 - `stove { kind: "camp_gas" | "hob" | "wood_stove", x, y (its foot / the hob's middle), lit?: true | false | [[t0, t1]], door?: [[t, 0..1]]
   (wood stove), pipe? (units, 60), color? }` — gas: a canister + burner, a ring of small BLUE tongues; hob: a grate disc with the ring; wood
   stove: a cast-iron box, the window glowing, F17 flames inside when the door is open, smoke off the flue. Pots `on_fire` it sit on its top.
+  The camp stove / hob and every pot / kettle / pan / can are drawn ×1.25 life size so they read in a full / wide frame (`read: 1` = true
+  size, `read: 1.5` bigger).
 - `candle { x, y (its foot), h? (7), lit?: true | false | [[t0, t1]], blown?: t, holder?: "tin" | "saucer" | "bottle" | false, color? }` — a
   teardrop flame with a blue base, a halo; `blown` (or a `blow_out` step): the flame bends away and goes, the wick glows a moment, a smoke
   curl rises.
@@ -64,7 +67,7 @@ figure's hands are ≈ 25–30 units ahead of it — a campfire's middle ≈ 40 
 | `fan: { fire, dur? (2), rate? }` | kneeling, fanning with a hand (cycle `fan_fire`); the flames lift |
 | `add_wood: { fire, n? (1) }` | crouches and sets a stick on (`feed_fire` + prop `firewood`); sparks burst, the fire grows, the wood builds back |
 | `poke: { fire, n? (2), rot? }` | a stick driven into the fire (`poke_fire` + prop `poke_stick`), sparks fly up at each poke |
-| `douse: { fire, with: "water" \| "dirt" \| "stomp" \| "blanket", prop? }` | water: a bucket tipped (`douse_pour`), a stream, a burst of STEAM, out fast; dirt: scooped and flung twice, clods land, a dust puff, out; stomp: stamping the embers (cycle `stomp_fire`), sparks; blanket: pressed over it (`smother_fire`), the blanket stays |
+| `douse: { fire, with: "water" \| "dirt" \| "stomp" \| "blanket", prop?, n? (stomp: 4), then? }` | water: a bucket tipped (`douse_pour`), a stream, a burst of STEAM, out fast; dirt: scooped and flung twice, clods land, a dust puff, out; stomp: `n` stamps, 2 a second (cycle `stomp_fire`: knee high, a fast stamp down) — each one squashes the flames flat, kicks up sparks + an ash puff and is heard on the heel; blanket: pressed over it (`smother_fire`), the blanket stays |
 | `blow_out: { target: "<candle / lantern id>", pose?: false }` | bends to it, lips pursed (`blow_candle`); the candle goes out with a smoke curl |
 | `stir: { pot, dur? (2.5), rot? }` | crouched, a wooden spoon circling in the pot (cycle `stir_pot` + prop `spoon`) |
 | `take_pot: { pot, hand?, cloth? (true) }` | lifts the pot / kettle / pan off the fire by its handle (`pot_lift`), a cloth round the handle (`cloth: false` on a hot one = gate `HOT_HANDLE`) |
@@ -77,9 +80,13 @@ Props: `kettle { cloth? }`, `ferro_rod`, `flint_steel`, `poke_stick`, `firewood`
 `match_box`, `water_bottle_sf` (POUR spouts are the props' own; the old `match` prop always draws a flame — the struck match of `strike` is
 the stage's own drawing).
 
-**A rag torch.** Prop `{ "type": "rag_torch", "rot": … }` in hand 1 + `light: { target: "torch", from: "<fire>" }` (or after a strike). The
-flame sits ON THE RAG (read from the prop as the rig drew it). Dip it into the fire: pose `poke_fire` + `rot: 118`; raised: pose
-`torch_light` + `rot: -10`; walking with it raised: `{ t, arm1: { pose: "torch_light", blend: 0.3 } }` (else the walk swings it level).
+**A rag torch.** Prop `{ "type": "rag_torch" }` in hand 1 + `light: { target: "torch", from: "<fire>" }` (or after a strike). The flame sits
+ON THE RAG (read from the prop as the rig drew it). Lit `from` a campfire, the step DIPS it by itself: crouch (`poke_fire`, the torch
+pointing down into the flames, `rot` 118), then at +1 s raised (`torch_light` / `then`, `rot` -10). Stand the actor 21–37 units from the
+fire's middle, facing it (≈ 29 is best; gate `LIGHT_FAR` prints where to stand). Any pose / prop / cycle step of yours in [t, t + 2] or
+`dip: false` = you pose it yourself. Walking after it lights: the torch arm stays UP by itself (an `arm1: torch_light` layer from the first
+`go`; a written `arm1` wins). A torch already burning at the shot's start (lit in an earlier shot): `"prop": { "type": "rag_torch", "rot":
+-10, "lit": true }`.
 
 ## Cooking: pot / kettle / pan / can / roast_stick
 
@@ -109,7 +116,9 @@ flame sits ON THE RAG (read from the prop as the rig drew it). Dip it into the f
   book 14). `from: "corner"` (default) | `"edge"` (a front rising from the bottom edge).
 - Held: `actor` (+ `hand`, `angle`) — its top corner in the fist; the fire starts at the far corner, so it burns TOWARD the hand. `drop: t`
   = let go: it flutters down, still burning, to the ground in front of the holder or onto the `into` fire. Lying: `x, y` (flat on the ground).
-- The flame front: a charred brown band, a glowing orange rim, small F17 flames along it, black ash flakes drifting up; it ends as flakes.
+- The flame front: a charred brown band, a glowing orange rim, the edge just ahead CURLING up (its back shows as a darker lip), the sheet
+  buckling as it burns, small F17 flames along it, black ash flakes drifting up; it ends as flakes. Lying on the ground from the start it
+  is drawn ×1.35 and less flattened so it reads in a full frame (`read: 1` = true size).
 - Lighting a held paper: `strike` (the flame goes to hand 0, pose `light_held`) → `light: { target: "<its id>" }` → he holds it out
   (`hold_out`) as it burns.
 
@@ -129,6 +138,7 @@ steps and prints `CODE shot (mm:ss) message`; exit 1 on any:
 - `LIT_NOSTEP` — a campfire catches (laid / out → smoke / flame / blaze) inside the shot with no `light` step on it.
 - `STEAM_OFF` — a vessel simmers / boils on nothing (no `on_fire`, not held). `STEAM_COLD` — it boils on a stove / fire that is not lit.
 - `HOT_HANDLE` — a hot pot taken with `cloth: false`. `NOTARGET` / `NOFIRE` — a step's target is not in the shot.
+- `LIGHT_FAR` — a torch dipped into a ground fire from too near / too far, or facing away (the message says where to stand).
 - `STATE` — a fire / stove / candle / lantern / pot changes state across a cut of one place with no action and no time skip.
 h2-merge runs it on the whole episode (`h2/fire_check.json`); validate also lists the engine's notes.
 
@@ -136,7 +146,8 @@ h2-merge runs it on the whole episode (`h2/fire_check.json`); validate also list
 
 Heard from the engine's own events (`H2Stage.SF.events`) — never cue them by hand: match strike / flare, lighter flick, ferro scrape (each
 stroke), sticks picked / laid / dropped on, sparks poked, a blow, the crackle bed by size (tiny / small / camp) and ember ticks, a gas
-burner's hiss, boiling, a lid rattling, a kettle whistling (once), a pan sizzling, the hiss of a doused fire, dirt flung, embers stamped, a
+burner's hiss, boiling (from the first simmer), a lid rattling (each rattle burst the drawing shows), a kettle whistling (from the frame it
+boils, again every 2.2 s while it stays on the heat — off the heat / poured: it stops), a pan sizzling, the hiss of a doused fire, dirt flung, embers stamped, a
 blanket thrown, a candle out, stirring, a pot lifted / set down, hot water poured, paper catching / burning. A planned `fire-crackle` cue
 covers the crackle bed (class `firebed`). Groups in `pipeline/foley-kit.mjs` ("small fire / cooking"); `kettle-whistle`, `pot-lid-rattle`,
 `ferro-rod-scrape` were made for this pass (ElevenLabs, library.json).

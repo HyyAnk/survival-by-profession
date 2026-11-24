@@ -25,6 +25,10 @@
     const circS = (c, r) => `M${q1(c[0] - r)},${q1(c[1])} a${q1(r)},${q1(r)} 0 1,0 ${q1(2 * r)},0 a${q1(r)},${q1(r)} 0 1,0 ${q1(-2 * r)},0 Z`;
     const ellS = (cx, cy, rx, ry) => `M${q1(cx - rx)},${q1(cy)} a${q1(rx)},${q1(ry)} 0 1,0 ${q1(2 * rx)},0 a${q1(rx)},${q1(ry)} 0 1,0 ${q1(-2 * rx)},0 Z`;
     const winS = (w, t) => (w === true ? true : w === false || w == null ? false : Array.isArray(w) ? w.some((p) => Array.isArray(p) ? t >= p[0] && (p[1] == null || t < p[1]) : t >= p) : typeof w === "number" ? t >= w : false);
+    // a signal fire's strength at t: number t0 (from then on), [[t0, t1]] windows (1.2 s to build, 3 s to thin out after t1), true
+    const sigLv = (w, t) => { if (w === true) return 1; if (typeof w === "number") return smS((t - w) / 1.2); if (!Array.isArray(w)) return 0; let v = 0; for (const p of w) { const a = Array.isArray(p) ? p[0] : p, b = Array.isArray(p) ? p[1] : null; if (t < a) continue; v = Math.max(v, smS((t - a) / 1.2) * (b == null ? 1 : 1 - smS((t - b) / 3))); } return v; };
+    // a closed smooth outline through points (quadratic curves through the mid points)
+    const smoothClosed = (P) => { const n = P.length; if (n < 3) return "M0,0"; const m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; let s = m(P[n - 1], P[0]), d = `M${q1(s[0])},${q1(s[1])}`; for (let i = 0; i < n; i++) { const e = m(P[i], P[(i + 1) % n]); d += ` Q${q1(P[i][0])},${q1(P[i][1])} ${q1(e[0])},${q1(e[1])}`; } return d + " Z"; };
     const guardS = (k) => { if (OBJ[k]) throw new Error("H2 stage: small-fire object name taken: " + k); };
     const sOf = (S, o) => (o.s ?? scaleAt(S ? S.plate : null, o.y, o.x)) * (o.scale ?? 1); // px per figure unit at the object's foot
     const putS = (A, ...q) => { A.do = [...(A.do || []), ...q].sort((a, b) => a.t - b.t); };
@@ -69,6 +73,7 @@
       let boost = 0; for (const b of sf.boosts || []) { const u = t - b.t; if (u > 0) boost += b.k * (u < 0.18 ? u / 0.18 : Math.exp(-(u - 0.18) / (b.d ?? 0.9))); }
       const live = Math.max(L.e, L.f * 1.5); L.f = Math.min(1.18, L.f + boost * Math.min(1, live * 1.6)); if (boost > 0) L.e = Math.min(1, L.e + boost * 0.3 * live);
       for (const w of sf.wood || []) if (t >= w.t) L.w = Math.min(1, L.w + w.k * smS((t - w.t) / 0.4));
+      for (const h of sf.stomps || []) if (t >= h - 0.06) { const u = t - h, k = u < 0 ? 1 - (-u / 0.06) * 0.5 : Math.exp(-u / 0.22); L.f *= 1 - 0.75 * k; L.e *= 1 - 0.3 * k; } // a stamp squashes the flames flat for a moment
       if (sf.lay) L.w *= t >= sf.lay[0] ? smS((t - sf.lay[0]) / Math.max(0.2, sf.lay[1] - sf.lay[0])) : 0;
       return L;
     }
@@ -98,7 +103,13 @@
         E.spk = Array.from({ length: 26 }, (_, i) => ({ e: el("circle", { fill: i % 3 ? "#ffd36a" : "#ff8a2a", opacity: 0 }, E.G), s: r(), s2: r() }));
         E.sh = Array.from({ length: 4 }, () => el("path", { fill: "none", stroke: "#fff1c8", "stroke-width": 1.6, "stroke-linecap": "round", opacity: 0 }, E.G));
         E.wisp = Array.from({ length: 3 }, (_, i) => ({ e: el("path", { fill: "none", stroke: "#9a958e", "stroke-width": 2, "stroke-linecap": "round", opacity: 0 }, E.G), s: r() + i }));
-        E.puff = Array.from({ length: o.signal != null ? 20 : 12 }, (_, i) => ({ e: el("path", { fill: "#8d8882", stroke: "#5e5a55", "stroke-width": 1, "stroke-opacity": 0.4, opacity: 0 }, E.G), i, s: r() }));
+        if (o.signal != null) { // the signal column: ONE body of white smoke (fill + edge fade to nothing up high), billows riding up its edges
+          const gF = el("linearGradient", { id: sid + "scf", gradientUnits: "userSpaceOnUse", x1: 0, y1: 0, x2: 0, y2: -100 }, defs), gS = el("linearGradient", { id: sid + "scs", gradientUnits: "userSpaceOnUse", x1: 0, y1: 0, x2: 0, y2: -100 }, defs);
+          [[0, 0.96], [0.5, 0.88], [0.82, 0.45], [1, 0]].forEach(([of, a]) => { el("stop", { offset: of, "stop-color": "#f2f0ea", "stop-opacity": a }, gF); el("stop", { offset: of, "stop-color": "#9d988f", "stop-opacity": a * 0.8 }, gS); });
+          E.colGr = [gF, gS]; E.col = el("path", { fill: `url(#${sid}scf)`, stroke: `url(#${sid}scs)`, "stroke-width": 1.4, "stroke-linejoin": "round", opacity: 0 }, E.G);
+          E.colSh = el("path", { fill: `url(#${sid}scs)`, opacity: 0 }, E.G);
+        }
+        E.puff = Array.from({ length: o.signal != null ? 14 : 12 }, (_, i) => ({ e: el("path", { fill: "#8d8882", stroke: "#5e5a55", "stroke-width": 1, "stroke-opacity": 0.4, opacity: 0 }, E.G), i, s: r() }));
         E.steam = Array.from({ length: 10 }, (_, i) => ({ e: el("path", { fill: "#eef1f2", stroke: "#b9c0c4", "stroke-width": 1, opacity: 0 }, E.G), i, s: r() }));
         E.dirt = Array.from({ length: 14 }, () => ({ e: el("circle", { fill: "#6b5236", opacity: 0 }, E.G), s: r(), s2: r() }));
         E.blk = el("path", { fill: o.blanketColor || "#7a4a3a", stroke: INK, "stroke-width": 1.6, "stroke-linejoin": "round", opacity: 0 }, E.G);
@@ -161,14 +172,33 @@
           P.e.setAttribute("cx", q1(px)); P.e.setAttribute("cy", q1(py)); P.e.setAttribute("r", q2(Math.max(0.6, pr))); opS(P.e, pa * (0.6 + 0.4 * Math.sin(t * 19 + P.s * 40)));
         });
         // smoke: thin wisps while it smokes / smoulders, soft puffs off a blaze; a signal fire = a thick white column
-        const sig = o.signal != null && winS(o.signal, t) && L.f > 0.15;
-        E.wisp.forEach((P, j) => { const k = L.s * (L.f < 0.5 || L.e > 0.5 ? 1 : 0.4); if (k < 0.02 || sig) return opS(P.e, 0); setDS(P.e, wispS(x + (j - 1) * W * 0.1, y - H * (0.1 + L.f * 0.6), H * (1.6 + j * 0.5), t, P.s, wind)); P.e.setAttribute("stroke-width", q2(Math.max(1, W * 0.04))); opS(P.e, k * 0.55 * (0.7 + 0.3 * Math.sin(t * 0.8 + j))); });
+        const sgl = o.signal != null ? sigLv(o.signal, t) * smS((L.f - 0.1) / 0.2) : 0, sig = sgl > 0.02;
+        E.wisp.forEach((P, j) => { const k = L.s * (L.f < 0.5 || L.e > 0.5 ? 1 : 0.4) * (1 - sgl); if (k < 0.02) return opS(P.e, 0); setDS(P.e, wispS(x + (j - 1) * W * 0.1, y - H * (0.1 + L.f * 0.6), H * (1.6 + j * 0.5), t, P.s, wind)); P.e.setAttribute("stroke-width", q2(Math.max(1, W * 0.04))); opS(P.e, k * 0.55 * (0.7 + 0.3 * Math.sin(t * 0.8 + j))); });
+        // the signal column: a centre line that bends downwind and sways, a width that opens out as it climbs, lobes that travel up its edges
+        let colC = null;
+        if (E.col) {
+          if (!sig) { opS(E.col, 0); opS(E.colSh, 0); }
+          else {
+            const rise = H * 15 * (0.3 + 0.7 * sgl), y0 = y - H * 0.75, N = 26, Lp = [], Rp = [], Sp = [];
+            colC = (u) => [x + wind * 6.5 * Math.pow(u, 1.5) + Math.sin(u * 4.2 - t * 0.7 + seed * 9) * W * 0.32 * u, y0 - rise * u];
+            const hwAt = (u) => W * (0.16 + 1.25 * Math.pow(u, 0.85));
+            for (let i = 0; i <= N; i++) { const u = i / N, c = colC(u), hw = hwAt(u), lb = (ph) => 1 + 0.17 * Math.sin(u * 15 - t * 1.5 + ph) + 0.07 * Math.sin(u * 33 - t * 2.4 + ph * 2), dn = colC(Math.min(1, u + 0.02)), tx = dn[0] - c[0], ty = dn[1] - c[1], tl = Math.hypot(tx, ty) || 1, nx = -ty / tl, ny = tx / tl;
+              Lp.push([c[0] - nx * hw * lb(1.3), c[1] - ny * hw * lb(1.3)]); Rp.push([c[0] + nx * hw * lb(4.1), c[1] + ny * hw * lb(4.1)]); Sp.push([c[0] + nx * hw * (0.25 + 0.12 * Math.sin(u * 11 - t * 1.2)), c[1] + ny * hw * 0.25]); }
+            const top = colC(1), cap = hwAt(1);
+            setDS(E.col, smoothClosed([...Lp, [top[0] - cap * 0.4, top[1] - cap * 0.5], [top[0] + cap * 0.4, top[1] - cap * 0.45], ...Rp.slice().reverse()]));
+            setDS(E.colSh, smoothClosed([...Sp, ...Rp.slice().reverse()]));
+            for (const G of E.colGr) { G.setAttribute("x1", q1(x)); G.setAttribute("y1", q1(y0)); G.setAttribute("x2", q1(top[0])); G.setAttribute("y2", q1(top[1] - cap * 0.5)); }
+            E.col.setAttribute("stroke-width", q2(Math.max(1, W * 0.03))); opS(E.col, sgl); opS(E.colSh, sgl * 0.32);
+          }
+        }
         E.puff.forEach((P) => {
-          const big = sig, life = big ? 6.5 : 3.6, age = frS(t / life + P.i / E.puff.length), base = big ? 1 : L.f > 0.5 && o.smoke !== false ? 0.55 * L.s : 0;
+          const big = sig, life = big ? 7 : 3.6, age = frS(t / life + P.i / E.puff.length), base = big ? sgl : L.f > 0.5 && o.smoke !== false ? 0.55 * L.s : 0;
           if (base < 0.02 || (!big && P.i > 6)) return opS(P.e, 0);
-          const rise = big ? H * 14 : H * 4.5, cx = x + wind * age * life * (big ? 1.2 : 0.8) + Math.sin(t * 0.4 + P.s * 9) * W * 0.15 * age, cy = y - H * 0.9 - rise * age, rr = (big ? W * (0.35 + 1.5 * age) : W * (0.15 + 0.5 * age));
-          setDS(P.e, puffD(cx, cy, rr, t * 0.5, P.s, 5)); P.e.setAttribute("fill", big ? (P.i % 3 ? "#f1efe9" : "#dedad2") : "#8d8882"); P.e.setAttribute("stroke", big ? "#a9a49b" : "#5e5a55");
-          opS(P.e, base * (big ? 0.92 : 0.34) * Math.min(1, age * 6) * (1 - age * (big ? 0.55 : 1)));
+          let cx, cy, rr;
+          if (big && colC) { const c = colC(age), side = P.i % 2 ? 1 : -1; cx = c[0] + side * W * (0.16 + 1.25 * Math.pow(age, 0.85)) * (0.55 + 0.25 * P.s); cy = c[1]; rr = W * (0.22 + 0.75 * age) * (0.8 + 0.4 * P.s); } // billows on the column's edges
+          else { const rise = H * 4.5; cx = x + wind * age * life * 0.8 + Math.sin(t * 0.4 + P.s * 9) * W * 0.15 * age; cy = y - H * 0.9 - rise * age; rr = W * (0.15 + 0.5 * age); }
+          setDS(P.e, puffD(cx, cy, rr, t * 0.5, P.s, 5)); P.e.setAttribute("fill", big ? (P.i % 3 ? "#f1efe9" : "#e2ded6") : "#8d8882"); P.e.setAttribute("stroke", big ? "#aaa59c" : "#5e5a55");
+          opS(P.e, base * (big ? 0.85 : 0.34) * Math.min(1, age * 6) * (1 - age * (big ? 0.9 : 1)));
         });
         // douses: steam burst (water), dirt landing (dirt), a blanket pressed on (blanket)
         const dz = ((o._sf && o._sf.douse) || []);
@@ -193,6 +223,9 @@
     //   Pots / kettles / pans `on` it sit on its top (OBJ.stove.top).
     guardS("stove");
     const STOVE = { camp_gas: { w: 9, top: 11 }, hob: { w: 12, top: 1.2 }, wood_stove: { w: 30, top: 30 } };
+    // small cooking things are drawn a little bigger than life so they read in a full / wide frame (`read: 1` = true size): camp stove,
+    // hob, pots, kettles, pans, cans ×1.25 (owner standard: phones / screens / props must read)
+    const READ = 1.25, rdS = (o) => (o.kind === "wood_stove" ? 1 : o.read ?? READ);
     const stoveLit = (o, t) => { const v = o._sf && o._sf.lit != null ? o._sf.lit : o.lit ?? true; return v === true ? 1 : v === false ? 0 : Array.isArray(v) && Array.isArray(v[0]) ? (v.some(([a, b]) => t >= a && (b == null || t < b)) ? smS(Math.min(...v.filter(([a, b]) => t >= a && (b == null || t < b)).map(([a]) => (t - a) / 0.25))) : 0) : winS(v, t) ? 1 : 0; };
     OBJ.stove = {
       make(g, o, id) {
@@ -226,7 +259,7 @@
       },
       draw(E, o, t, on, S) {
         S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) { if (E.U) E.U.forEach((u) => F17.hideU(u.U)); return; }
-        const s = sOf(S, o), lit = stoveLit(o, t), tr = `translate(${q1(o.x)},${q1(o.y)}) scale(${q3(s)})`;
+        const s = sOf(S, o) * rdS(o), lit = stoveLit(o, t), tr = `translate(${q1(o.x)},${q1(o.y)}) scale(${q3(s)})`;
         E.body.setAttribute("transform", tr); E.top.setAttribute("transform", tr);
         if (E.ring) { const top = E.kind === "camp_gas" ? -10.8 : -0.4, rx = E.kind === "camp_gas" ? 2.4 : 3, ry = rx * 0.3; E.fl.setAttribute("transform", tr);
           E.ring.forEach((R) => { const px = Math.cos(R.a) * rx, py = top + Math.sin(R.a) * ry, h = (1.3 + 0.35 * Math.sin(t * 23 + R.s * 30)) * lit, w = 0.42; if (h < 0.05) { opS(R.o, 0); opS(R.c, 0); return; }
@@ -240,7 +273,7 @@
           E.smk.forEach((P) => { const life = 4, age = frS(t / life + P.i / 6); if (lit < 0.05) return opS(P.e, 0); const pipe = o.pipe ?? 60; setDS(P.e, puffD(o.x + 10.5 * s + age * 30 * s, o.y - (32 + pipe) * s - age * 80 * s, (2 + 7 * age) * s, t * 0.5, P.i * 0.37, 5)); opS(P.e, 0.45 * lit * (1 - age) * Math.min(1, age * 5)); });
         }
       },
-      top(o, S) { const s = sOf(S, o); return [o.x, o.y - (STOVE[o.kind || "camp_gas"] || STOVE.camp_gas).top * s]; },
+      top(o, S) { const s = sOf(S, o) * rdS(o); return [o.x, o.y - (STOVE[o.kind || "camp_gas"] || STOVE.camp_gas).top * s]; },
       light29(o, t, S) { const lit = stoveLit(o, t); if (lit < 0.05) return null; if ((o.kind || "camp_gas") !== "wood_stove") return [{ x: o.x, y: OBJ.stove.top(o, S)[1], c: "#9fc8ff", r: 130, k: 0.35 * lit }]; return [{ x: o.x, y: o.y - 16 * sOf(S, o), c: "#ff8a3a", r: 240, k: 0.6 * lit * flkS(t, 5) }]; },
     };
 
@@ -377,12 +410,13 @@
     function vesselPos(o, t, S) { // → { x, y (base), s, held: take|null, tilt (deg) }
       const sf = o._sf || {}, H0 = heldAt(o, t);
       let tilt = 0; const P = sf.pour; if (P && t >= P.t) { const u = smS((t - P.t) / 0.5) * (1 - smS((t - (P.until ?? P.t + 2)) / 0.4)); tilt = u * (o.type === "kettle" ? 52 : o.type === "pan" ? 30 : 70); }
-      if (H0) { const A = S.actors[H0.actor]; if (A && A.handPx && A.cur && !A.cur.hidden) { const hs = A.hsNow || 1, h = A.handPx[H0.hand ?? 1], sz = o.size ?? VSIZE[o.type]; return { x: h[0] + (o.type === "pan" ? (A.cur.face || 1) * sz * 0.8 * hs : 0), y: h[1] + (o.type === "kettle" ? 14.6 : o.type === "pan" ? 2 : sz * 1.05) * hs, s: hs, held: H0, tilt: tilt * (A.cur.face || 1), face: A.cur.face || 1 }; } }
+      const rd = o.read ?? READ;
+      if (H0) { const A = S.actors[H0.actor]; if (A && A.handPx && A.cur && !A.cur.hidden) { const hs = (A.hsNow || 1) * rd, h = A.handPx[H0.hand ?? 1], sz = o.size ?? VSIZE[o.type]; return { x: h[0] + (o.type === "pan" ? (A.cur.face || 1) * sz * 0.8 * hs : 0), y: h[1] + (o.type === "kettle" ? 14.6 : o.type === "pan" ? 2 : sz * 1.05) * hs, s: hs, held: H0, tilt: tilt * (A.cur.face || 1), face: A.cur.face || 1 }; } }
       let x = o.x, y = o.y; const lastPut = (sf.put || []).filter((q) => t >= q.t).pop();
       if (lastPut) { if (lastPut.on_fire && S._sfIdx[lastPut.on_fire]) { const p = seatOf(S, lastPut.on_fire); if (p) { x = p[0]; y = p[1]; } } else if (lastPut.x != null) { x = lastPut.x; y = lastPut.y; } }
       else if (o.on_fire && S._sfIdx && S._sfIdx[o.on_fire]) { const p = seatOf(S, o.on_fire); if (p) { x = p[0]; y = p[1]; } }
       const seatF = !lastPut && o.on_fire && S._sfIdx[o.on_fire] && S._sfIdx[o.on_fire].o.type === "campfire" ? S._sfIdx[o.on_fire].o : null;
-      return { x, y, s: Number.isFinite(x) && Number.isFinite(y) ? scaleAt(S.plate, seatF ? seatF.y : y, x) * (o.scale ?? 1) : 1, held: null, tilt: tilt * (o.face ?? 1), face: o.face ?? 1, zFire: seatF ? seatF.y : null };
+      return { x, y, s: Number.isFinite(x) && Number.isFinite(y) ? scaleAt(S.plate, seatF ? seatF.y : y, x) * (o.scale ?? 1) * rd : 1, held: null, tilt: tilt * (o.face ?? 1), face: o.face ?? 1, zFire: seatF ? seatF.y : null };
     }
     function seatOf(S, id) { const ob = S._sfIdx[id]; if (!ob) return null; const o = ob.o; if (o.type === "stove") return OBJ.stove.top(o, S); if (o.type === "campfire") { const s = sOf(S, o), sz = SIZE[o.size] || SIZE.small; return [o.x, o.y - (o.grill || o.ring !== false ? 0.17 : 0.05) * (o.w ?? sz.w) * s]; } return [o.x, o.y]; }
     const vesselMake = (type) => (g, o, id) => {
@@ -500,7 +534,8 @@
           if (k === "map") { el("path", { d: `M${w * 0.1},${h * 0.2} Q${w * 0.3},${h * 0.1} ${w * 0.45},${h * 0.35} T${w * 0.85},${h * 0.3} L${w * 0.85},${h * 0.6} Q${w * 0.5},${h * 0.7} ${w * 0.1},${h * 0.55} Z`, fill: "#a8c98a" }, E.item); el("path", { d: `M${w * 0.6},${h * 0.1} Q${w * 0.55},${h * 0.5} ${w * 0.7},${h * 0.95}`, fill: "none", stroke: "#5a9ad8", "stroke-width": 0.6 }, E.item); el("path", { d: `M${w * 0.15},${h * 0.85} L${w * 0.4},${h * 0.6} L${w * 0.55},${h * 0.7} L${w * 0.8},${h * 0.4}`, fill: "none", stroke: "#c8322a", "stroke-width": 0.5, "stroke-dasharray": "1 0.8" }, E.item); el("path", { d: `M${w / 2},0 L${w / 2},${h} M0,${h / 2} L${w},${h / 2}`, stroke: "#b8a882", "stroke-width": 0.3 }, E.item); }
           if (k === "rag" || k === "cloth") el("path", { d: `M${w * 0.2},0 Q${w * 0.3},${h * 0.5} ${w * 0.15},${h} M${w * 0.6},0 Q${w * 0.5},${h * 0.5} ${w * 0.65},${h}`, fill: "none", stroke: shadeHexS(c, 0.75), "stroke-width": 0.5 }, E.item); }
         const bc = el("g", { "clip-path": `url(#${sid}c)` }, E.B);
-        E.band = el("path", { fill: "none", stroke: "#3a2416", "stroke-linejoin": "round", opacity: 0 }, bc); E.rim = el("path", { fill: "none", stroke: "#ff8a2a", "stroke-linejoin": "round", opacity: 0 }, bc);
+        E.lip = el("path", { fill: mixC(c, "#8a6038", 0.5), stroke: INK, "stroke-width": 0.35, "stroke-linejoin": "round", opacity: 0 }, bc); // the edge curling up ahead of the flame (its back shows)
+        E.band =el("path", { fill: "none", stroke: "#3a2416", "stroke-linejoin": "round", opacity: 0 }, bc); E.rim = el("path", { fill: "none", stroke: "#ff8a2a", "stroke-linejoin": "round", opacity: 0 }, bc);
         E.K = F13.kit(defs, sid + "k"); E.L = F17.layers(el("g", {}, E.G), E.K); E.U = [0, 1, 2].map((i) => ({ U: F17.unit(E.L, E.K), s: r(), i }));
         E.ash = Array.from({ length: 10 }, () => ({ e: el("path", { fill: "#2a2624", opacity: 0 }, E.G), s: r(), s2: r() }));
         E.r = r; return E;
@@ -514,21 +549,23 @@
         const ground = () => { const F = o.into && S._sfIdx[o.into] ? S._sfIdx[o.into].o : null; if (F) return [F.x, F.y - 2]; if (A && A.cur) return [A.cur.x + (A.cur.face || 1) * 18 * (A.hsNow || 1), A.cur.y + 2]; return [o.x, o.y]; };
         if (A && A.handPx && A.cur && !A.cur.hidden && (dr == null || t < dr)) { const hh = A.handPx[o.hand ?? 1]; X = hh[0]; Y = hh[1]; sc = A.hsNow || 1; ang = (o.angle ?? 18) * (A.cur.face || 1); hidS(o, "_hold", [X, Y, sc, ang]); }
         else if (A && dr != null && t >= dr && o._hold) { const [hx, hy, hs, ha] = o._hold, gp = ground(), u = clamp((t - dr) / 0.9, 0, 1); X = lerpS(hx, gp[0] - w * hs * 0.5, u) + Math.sin(u * 9) * 8 * hs * (1 - u); Y = lerpS(hy, gp[1] - h * hs * 0.2, u * u); sc = hs; ang = lerpS(ha, 0, u) + Math.sin(u * 11) * 25 * (1 - u); flat = u; }
-        else if (!A) { X = o.x - w * sOf(S, o) * 0.5; Y = o.y - h * sOf(S, o) * 0.2; sc = sOf(S, o); flat = 1; }
+        else if (!A) { const k = sOf(S, o) * (o.read ?? 1.35); X = o.x - w * k * 0.5; Y = o.y - h * k * 0.27; sc = k; flat = 1; } // lying on the ground from the start: drawn a little big (it reads in a wide frame; `read: 1` = true size)
         else { E.G.setAttribute("opacity", 0); hideF(); return; }
         E.G.setAttribute("opacity", p >= 1.15 ? 0 : 1); hidS(o, "_px", [X + w * sc * 0.5, Y]); hidS(o, "_z", A && A.cur && (dr == null || t < dr) ? A.cur.y + 1 : Y + h * sc * 0.3);
-        const sy = 1 - 0.72 * flat, curl = 1 - 0.12 * clamp(p, 0, 1);
-        E.B.setAttribute("transform", `translate(${q1(X)},${q1(Y)}) rotate(${q1(ang)}) scale(${q3(sc * curl)},${q3(sc * sy * curl)})`);
+        const pc = clamp(p, 0, 1), sy = 1 - 0.55 * flat, curl = 1 - 0.12 * pc, warp = pc > 0 && pc < 1 ? pc * (-9 + 3 * Math.sin(t * 2.3 + (o.seed ?? 0))) * (1 - flat * 0.6) : 0; // the sheet buckles as it burns
+        E.B.setAttribute("transform", `translate(${q1(X)},${q1(Y)}) rotate(${q1(ang)}) scale(${q3(sc * curl)},${q3(sc * sy * curl)})${warp ? ` skewY(${q2(warp)})` : ""}`);
         // the burnt region: a wobbly disc from the far corner (held: the bottom-right corner, away from the fist) / a band up from the bottom edge
         const corner = (o.from || "corner") === "corner", O = corner ? [w, h] : [w / 2, h + 2], R = p * Math.hypot(w, h) * (corner ? 1.15 : 0.9) + (corner ? 0 : 0);
-        let d = "";
-        if (p > 0) { const n = 22; for (let i = 0; i <= n; i++) { const a = corner ? Math.PI + (i / n) * (Math.PI / 2) - 0.1 + (i / n) * 0.2 : Math.PI + (i / n) * Math.PI, rr = R * (0.9 + 0.12 * Math.sin(i * 2.3 + t * 3 + (o.seed ?? 0)) + 0.06 * Math.sin(i * 5.1 - t * 5)), x = corner ? O[0] + Math.cos(a) * rr : lerpS(-2, w + 2, i / n), y = corner ? O[1] + Math.sin(a) * rr : h + 2 - rr * (0.95 + 0.1 * Math.sin(i * 1.9 + t * 4)); d += (i ? " L" : "M") + q2(x) + "," + q2(y); } }
+        let d = ""; const lipO = [];
+        if (p > 0) { const n = 22, cw = Math.min(w, h) * 0.16 * (0.6 + 0.4 * Math.sin(Math.PI * pc)); for (let i = 0; i <= n; i++) { const a = corner ? Math.PI + (i / n) * (Math.PI / 2) - 0.1 + (i / n) * 0.2 : Math.PI + (i / n) * Math.PI, wob = 0.9 + 0.12 * Math.sin(i * 2.3 + t * 3 + (o.seed ?? 0)) + 0.06 * Math.sin(i * 5.1 - t * 5), rr = R * wob, x = corner ? O[0] + Math.cos(a) * rr : lerpS(-2, w + 2, i / n), y = corner ? O[1] + Math.sin(a) * rr : h + 2 - rr * (0.95 + 0.1 * Math.sin(i * 1.9 + t * 4)); d += (i ? " L" : "M") + q2(x) + "," + q2(y);
+          const c2 = cw * (0.8 + 0.22 * Math.sin(i * 0.55 + t * 2.6) + 0.08 * Math.sin(i * 1.7 - t * 3.1)); lipO.push(corner ? [O[0] + Math.cos(a) * (rr + c2), O[1] + Math.sin(a) * (rr + c2)] : [x, y - c2]); } }
         const front = d; setDS(E.cut, p > 0 ? front + (corner ? ` L${O[0] + 4},${O[1] + 4} Z` : ` L${w + 4},${h + 6} L-4,${h + 6} Z`) : "M0,0");
+        setDS(E.lip, p > 0 && pc < 1 ? front + " L" + lipO.reverse().map((q) => q2(q[0]) + "," + q2(q[1])).join(" L") + " Z" : "M0,0"); opS(E.lip, p > 0.01 && pc < 0.98 ? 1 : 0);
         setDS(E.band, front); E.band.setAttribute("stroke-width", q2(2.2)); opS(E.band, p > 0 && p < 1 ? 1 : 0);
         setDS(E.rim, front); E.rim.setAttribute("stroke-width", q2(0.7)); opS(E.rim, p > 0 && p < 1 ? 0.7 + 0.3 * Math.sin(t * 17) : 0);
         // small flames along the front (in the scene's px: the front's points through the item's transform)
         const big = o.kind === "rag" || o.kind === "cloth" ? 1.6 : o.kind === "book" ? 1.3 : 1, ca = Math.cos((ang * Math.PI) / 180), sa = Math.sin((ang * Math.PI) / 180);
-        const toPx = (u, v) => [X + (u * ca - v * sy * sa) * sc * curl, Y + (u * sa + v * sy * ca) * sc * curl];
+        const tw = Math.tan((warp * Math.PI) / 180), toPx = (u, v0) => { const v = v0 + u * tw; return [X + (u * ca - v * sy * sa) * sc * curl, Y + (u * sa + v * sy * ca) * sc * curl]; };
         E.U.forEach((Q) => { if (!(p > 0.02 && p < 0.97)) return F17.hideU(Q.U); const a = corner ? Math.PI + (0.2 + Q.i * 0.3) * (Math.PI / 2) : null, pt = corner ? [O[0] + Math.cos(a) * R, O[1] + Math.sin(a) * R] : [w * (0.2 + 0.3 * Q.i), h + 2 - R]; if (pt[0] < -0.5 || pt[0] > w + 0.5 || pt[1] < -0.5 || pt[1] > h + 0.5) return F17.hideU(Q.U); const px = toPx(pt[0], pt[1]), fh = (3 + 2.4 * Math.sin(Q.s * 9 + t * 2)) * sc * big * (0.55 + 0.45 * Math.sin(Math.PI * clamp(p, 0, 1))); F17.drawU(Q.U, px[0], px[1], 1.3 * sc * big, fh, t + Q.i * 0.5, Q.s, 0.1, 1); });
         // ash flakes drifting up off the front
         E.ash.forEach((P) => { if (!(p > 0.05)) return opS(P.e, 0); const life = 1.8, age = frS(t / life + P.s), pt = corner ? (() => { const a = Math.PI + P.s2 * (Math.PI / 2); return [O[0] + Math.cos(a) * R * (1 - age * 0.2), O[1] + Math.sin(a) * R]; })() : [w * P.s2, h + 2 - R]; const px = toPx(clamp(pt[0], 0, w), clamp(pt[1], 0, h)), z = sc * (0.6 + 0.6 * P.s), x = px[0] + Math.sin(t * 3 + P.s * 20) * 5 * sc + age * 10 * sc, y = px[1] - age * 30 * sc; setDS(P.e, `M${q1(x - z)},${q1(y)} L${q1(x)},${q1(y - z * 0.6)} L${q1(x + z)},${q1(y + z * 0.2)} Z`); opS(P.e, (p < 1 ? 0.9 : Math.max(0, 1 - (p - 1) * 6)) * (1 - age)); });
@@ -545,6 +582,8 @@
     const FIRE_TOOLS = new Set(["match", "lighter", "ferro_rod", "ferro", "flint"]);
     const fireStrike = (v) => (typeof v === "string" ? FIRE_TOOLS.has(v) : !!(v && typeof v === "object" && FIRE_TOOLS.has(v.tool)));
     const isStepSF = (q) => !!q && STEP_KEYS.some((k) => q[k] !== undefined && (k !== "strike" || fireStrike(q[k])));
+    const litTorch = (A) => !!(A && A.prop && typeof A.prop === "object" && A.prop.type === "rag_torch" && A.prop.lit != null && A.prop.lit !== false);
+    const TORCH_REACH = [21, 37, 29]; // figure units from the actor's x to a ground fire for the poke_fire dip (lo, hi, best)
     const objOf = (S, id) => (id && S._sfIdx[id] ? S._sfIdx[id].o : null);
     const nearFire = (S, A, t, types) => { const [ax, ay] = posBefore(A, t); let best = null, bd = 1e9; for (const ob of S.objs) { const o = ob.o; if (!types.includes(o.type) || !Number.isFinite(o.x)) continue; const d = Math.hypot(o.x - ax, (o.y - ay) * 2); if (d < bd) { bd = d; best = o; } } return best; };
     function expandSteps(S) {
@@ -554,7 +593,7 @@
       let n = 0;
       for (const A of S.list) {
         const steps = (A.do || []).filter((q) => q && typeof q.t === "number" && isStepSF(q)).sort((a, b) => a.t - b.t);
-        if (!steps.length && !A.lamp) continue;
+        if (!steps.length && !A.lamp && !litTorch(A)) continue;
         const nextT = (q) => { const r = (A.do || []).filter((x) => x && typeof x.t === "number" && x.t > q.t + 1e-6 && (x.pose !== undefined || x.cycle !== undefined || x.go || x.strike !== undefined || isStepSF(x))).sort((a, b) => a.t - b.t)[0]; return r ? r.t : null; };
         for (const q of steps) {
           const t = q.t;
@@ -579,7 +618,18 @@
             const held = (flames[A.key] || []).some(([a, b]) => t >= a - 0.3 && t <= b + 0.1), from = D.from ? objOf(S, D.from) : null, fromLit = from && from.type === "campfire" ? levelAt(from, t).f > 0.2 : from && from.type === "candle" ? candleLit(from, t) > 0 : !!from;
             if (!held && !fromLit) warnS(S, "LIGHT_NOSRC", `${A.key} light at ${t}: no flame in hand (strike a match / lighter / ferro first) and no lit \`from\``);
             const T = t + (D.delay ?? 0.3);
-            if (D.target === "torch" || D.target === "rag") { const pr = A.prop || ((A.do || []).filter((x) => x.t <= t && x.prop !== undefined).pop() || {}).prop, rot = pr && typeof pr === "object" ? pr.rot : 0; addObjS(S, { type: "__flame_sf", actor: A.key, hand: 1, t0: tFix(T), t1: D.until, kind: "torch", rot }, null, true); addFlame(A, T, D.until ?? 1e9, "torch"); hidS(A, "_sfTorch", T); evS(S, { T, g: "ignite-small", why: `${A.key}'s torch catches`, actor: A.key }); }
+            if (D.target === "torch" || D.target === "rag") { const pr = ((A.do || []).filter((x) => x.t <= t && x.prop !== undefined).pop() || {}).prop ?? A.prop, base = pr && typeof pr === "object" ? { ...pr } : { type: "rag_torch" };
+              // lit from a fire on the ground: the rag is dipped into it (crouch, the torch pointing down at the flames), then raised —
+              // unless the planner poses the actor here itself (any pose / prop / cycle step in [t, t + 2]) or writes `dip: false`
+              const own = (A.do || []).some((x) => x && typeof x.t === "number" && x.t >= t - 0.05 && x.t <= t + 2 && (x.pose !== undefined || x.prop !== undefined || x.cycle !== undefined));
+              let rot = base.rot ?? 0;
+              if (from && from.type === "campfire" && !own && D.dip !== false) {
+                rot = 118; putS(A, { t: tFix(t - 0.01), prop: { ...base, rot: 118 } }, { t, pose: "poke_fire", blend: 0.35 }, { t: tFix(T + 0.7), pose: D.then || "torch_light", blend: 0.4 }, { t: tFix(T + 0.7), prop: { ...base, rot: -10 } });
+                const [ax] = posBefore(A, t), du = Math.abs(from.x - ax) / Math.max(0.05, scaleAt(S.plate, from.y, from.x)), face = from.x >= ax ? 1 : -1;
+                if (du < TORCH_REACH[0] || du > TORCH_REACH[1]) warnS(S, "LIGHT_FAR", `${A.key} dips the torch into ${from.id || "the fire"} at ${t} from ${Math.round(du)} units away (the rag reaches it from ${TORCH_REACH[0]}–${TORCH_REACH[1]}: stand at x ≈ ${Math.round(from.x - face * TORCH_REACH[2] * scaleAt(S.plate, from.y, from.x))})`);
+                if (A.face != null && Math.sign(A.face) !== face && !(A.do || []).some((x) => x.t <= t && x.face !== undefined)) warnS(S, "LIGHT_FAR", `${A.key} dips the torch at ${t} facing away from ${from.id || "the fire"} (face: ${face})`);
+              }
+              addObjS(S, { type: "__flame_sf", actor: A.key, hand: 1, t0: tFix(T), t1: D.until, kind: "torch", rot }, null, true); addFlame(A, T, D.until ?? 1e9, "torch"); hidS(A, "_sfTorch", T); evS(S, { T, g: "ignite-small", why: `${A.key}'s torch catches`, actor: A.key }); }
             else if (!tg) warnS(S, "NOTARGET", `${A.key} light at ${t}: target ${D.target || "(nearest)"} not in the shot`);
             else { lightOf(tg).push(T);
               if (tg.type === "campfire") { const K = tg._sf.keys, own = K.some((k) => k.t > t - 0.05 && ["smoke", "flame", "blaze"].includes(k.s)); if (!own) { tg._sf.keys = [...K.filter((k) => k.t < t), { t: T, s: "smoke", r: 0.4 }, { t: T + (D.catch ?? 0.9), s: "flame", r: 0.9 }, { t: T + (D.catch ?? 0.9) + (D.grow ?? 2.6), s: "blaze" }].sort((a, b) => a.t - b.t); } evS(S, { T: T + 0.6, g: "ignite-small", why: `the ${tg.id || "campfire"} catches`, x: tg.x, vol: 0.6 }); }
@@ -606,7 +656,7 @@
             let tOut = t + 0.5, r = 0.9;
             if (w === "water") { putS(A, { t: tFix(t - 0.01), prop: D.prop || "bucket_full" }, { t, pose: "douse_pour", blend: 0.35 }); addObjS(S, { type: "water", from: fr, to: [F.x, F.y - 4], at: tFix(t + 0.3), until: tFix(t + 1.3), w: 9 * hsA, arc: 20 * hsA, color: "#9fc8dc", core: "#e9f6fb" }, "front"); tOut = t + 0.45; r = 0.8; evS(S, { T: t + 0.45, g: "douse-hiss", why: "the fire hisses out", x: F.x, vol: 0.9 }); }
             else if (w === "dirt") { for (let k = 0; k < 2; k++) { const tk = t + k * 0.9; putS(A, { t: tFix(tk), pose: "scoop_dirt", blend: 0.3 }, { t: tFix(tk + 0.45), pose: "throw_dirt", blend: 0.15 }); F._sf.douse.push({ t: tk + 0.75, with: "dirt", from: fr }); evS(S, { T: tk + 0.7, g: "dirt-throw", why: `${A.key} throws dirt on the fire`, actor: A.key, vol: 0.7 }); } tOut = t + 1.0; r = 1.6; }
-            else if (w === "stomp") { putS(A, { t, cycle: { name: "stomp_fire", rate: 1 } }, { t: tFix(t + 2), pose: "stand", blend: 0.3 }); for (let k = 0; k < 4; k++) { F._sf.sparks.push({ t: t + 0.25 + k * 0.5, k: 0.8 }); evS(S, { T: t + 0.25 + k * 0.5, g: "stomp-embers", why: `${A.key} stamps out the embers`, actor: A.key, vol: 0.7 }); } tOut = t + 0.3; r = 1.8; }
+            else if (w === "stomp") { const nS = D.n ?? 4; putS(A, { t, cycle: { name: "stomp_fire", rate: 1 } }, { t: tFix(t + nS * 0.5 + 0.05), pose: D.then || "stand", blend: 0.3 }); for (let k = 0; k < nS; k++) { const th = t + 0.5 + k * 0.5; F._sf.sparks.push({ t: th, k: 0.9 }); F._sf.stomps.push(th); F._sf.douse.push({ t: th, with: "stomp_hit" }); evS(S, { T: th, g: "stomp-embers", why: `${A.key} stamps out the embers`, actor: A.key, vol: 0.8 }); } tOut = t + 0.5; r = nS * 0.5; } // each stamp lands on the heel (cycle ph 0.5 / 1.0): flames squashed, sparks + ash kicked up
             else if (w === "blanket") { putS(A, { t: tFix(t - 0.01), prop: null }, { t, pose: "smother_fire", blend: 0.4 }); tOut = t + 0.45; r = 0.6; evS(S, { T: t + 0.4, g: "smother", why: `${A.key} smothers the fire with a blanket`, actor: A.key, vol: 0.6 }); }
             F._sf.douse.push({ t: tOut, with: w, from: fr }); F._sf.keys = [...F._sf.keys.filter((k) => k.t < tOut), { t: tOut, s: "out", r }]; }
           if (q.blow_out !== undefined) { const D = typeof q.blow_out === "string" ? { target: q.blow_out } : q.blow_out === true ? {} : q.blow_out, tg = objOf(S, D.target) || nearFire(S, A, t, ["candle", "lantern"]);
@@ -627,6 +677,12 @@
             if (!heldAtMount(V, t)) V._sf.take.push({ t: t - 0.4, actor: A.key, hand: 1, cloth: true });
             V._sf.pour = { t, until: t + (D.dur ?? 2), to: D.to, into: D.into }; putS(A, { t, pose: D.pose || "cup_hold", blend: 0.4 }); evS(S, { T: t + 0.4, g: "pour-hot", why: `${A.key} pours hot water`, actor: A.key, vol: 0.55 }); }
         }
+        // a torch already burning at the shot's start (prop `{ type: "rag_torch", lit: true }`: lit in an earlier shot)
+        if (litTorch(A) && A._sfTorch == null) { addObjS(S, { type: "__flame_sf", actor: A.key, hand: 1, t0: 0, t1: typeof A.prop.lit === "number" ? A.prop.lit : undefined, kind: "torch", rot: A.prop.rot ?? 0 }, null, true); addFlame(A, -1, 1e9, "torch"); hidS(A, "_sfTorch", 0); }
+        // walking with a lit torch: the torch arm stays up (an arm1 layer from the first walk after it lights) — unless the planner writes its own arm1
+        if (A._sfTorch != null) { const T0 = A._sfTorch, go = (A.do || []).filter((x) => x && x.go && x.t >= T0 - 0.01).sort((a, b) => a.t - b.t)[0];
+          if (go && !(A.do || []).some((x) => x && x.arm1 !== undefined && x.t >= T0 - 0.01)) { const tg = tFix(Math.max(T0 + 0.05, go.t - 0.15)); putS(A, { t: tg, arm1: { pose: "torch_light", blend: 0.3 } });
+            const pr = ((A.do || []).filter((x) => x.t <= tg && x.prop !== undefined).pop() || {}).prop ?? A.prop; if (pr && typeof pr === "object" && (pr.rot ?? 0) > 60) putS(A, { t: tg, prop: { ...pr, rot: -10 } }); } }
         if (A.lamp) addObjS(S, { type: "__lamp_sf", actor: A.key, hand: 1, state: A.lamp }, null, true);
       }
       hidS(S, "_sfFlames", flames);
@@ -637,10 +693,10 @@
     function pre(S) {
       try {
         const mine = S.objs.filter((ob) => ob.o && SF_TYPES.has(ob.o.type));
-        const hasSteps = S.list.some((A) => A.lamp || (A.do || []).some(isStepSF));
+        const hasSteps = S.list.some((A) => A.lamp || litTorch(A) || (A.do || []).some(isStepSF));
         if (!mine.length && !hasSteps) return;
         hidS(S, "_sfIdx", {}); hidS(S, "_sfwarn", []); hidS(S, "_sfev", []);
-        for (const ob of mine) { const o = ob.o; if (o.id) S._sfIdx[o.id] = ob; hidS(o, "_sf", { boosts: [], sparks: [], douse: [], wood: [], take: [...(o.take || [])], put: [...(o.put || [])], pour: o.pour || null });
+        for (const ob of mine) { const o = ob.o; if (o.id) S._sfIdx[o.id] = ob; hidS(o, "_sf", { boosts: [], sparks: [], douse: [], wood: [], stomps: [], take: [...(o.take || [])], put: [...(o.put || [])], pour: o.pour || null });
           const cy = o.sf_carry; if (cy) { if (o.type === "candle" && o.lit === undefined) o._sf.lit = cy.state === "lit"; if (o.type === "lantern" && o.state == null) o._sf.state = cy.state; if (o.type === "stove" && o.lit === undefined) o._sf.lit = cy.state === "lit"; }
           if (o.type === "campfire") { const c = o.sf_carry; o._sf.keys = c && ST[c.state] && !(o.state ?? o.stage) && o.lit === undefined ? [{ t: 0, s: c.state }, ...(c.next || []).filter((k) => Array.isArray(k) && ST[k[1]]).map((k) => ({ t: +k[0], s: k[1], r: k[2] }))] : fireKeys(o); }
           // sorted with the figures at its ground line (a held thing: just in front of its holder)
@@ -678,7 +734,13 @@
           if (o.type === "campfire") { const sz = SIZE[o.size] || SIZE.small; for (let T = 0.2; T < dur; T += 2.6) { const L = levelAt(o, T); if (L.f < 0.15 && L.e < 0.5) continue; out.push({ T, k: "firebed", g: L.f > 0.15 ? (o.size === "camp" ? "crackle-camp" : "crackle-small") : "embers-tick", why: `${o.id || "campfire"} ${stateAt(o, T)}`, x: o.x, vol: (o.size === "tiny" ? 0.35 : o.size === "camp" ? 0.7 : 0.5) * Math.min(1, 0.4 + L.f), key: `cf${o.x}${T.toFixed(1)}` }); }
             for (const b of o._sf.sparks) if (b.k >= 0.9 && !out.some((e) => Math.abs(e.T - b.t) < 0.2)) out.push({ T: b.t, g: "poke-sparks", why: "sparks", x: o.x, vol: 0.4, key: `sp${b.t}` }); }
           if (o.type === "stove") for (let T = 0.2; T < dur; T += 2.8) { if (stoveLit(o, T) < 0.5) continue; out.push({ T, g: (o.kind || "camp_gas") === "wood_stove" ? "crackle-small" : "gas-burner", why: `${o.kind || "camp_gas"} stove burning`, x: o.x, vol: 0.35, key: `st${o.x}${T.toFixed(1)}` }); }
-          if (VSIZE[o.type]) { let whistled = false; for (let T = 0.3; T < dur; T += 2.2) { const v = vesselTemp(o, T); if (o.type === "pan") { if (v > 0.45 && o.fry !== false) out.push({ T, g: "sizzle", why: "the pan sizzles", x: o.x, vol: 0.5, key: `sz${o.x}${T.toFixed(1)}` }); continue; } if (v > 0.5) out.push({ T, g: "water-boil", why: `${o.type} ${v > 0.85 ? "boiling" : "simmering"}`, x: o.x, vol: v > 0.85 ? 0.55 : 0.35, key: `bo${o.x}${T.toFixed(1)}` }); if (o.lid && v > 0.85) out.push({ T: T + 0.4, g: "lid-rattle", why: "the lid rattles", x: o.x, vol: 0.4, key: `lr${o.x}${T.toFixed(1)}` }); if (o.type === "kettle" && o.whistle !== false && v > 0.85 && !whistled) { whistled = true; out.push({ T, g: "kettle-whistle", why: "the kettle whistles", x: o.x, vol: 0.6, key: `kw${o.x}${T.toFixed(1)}` }); } } }
+          if (VSIZE[o.type]) { // the boil bed from the first simmer; the lid's rattle in time with the drawing's bursts; the kettle's whistle from the moment it boils, again
+            // every 2.2 s (its clip) while it stays on the heat at a boil — taken off / poured / cooled: it stops
+            const hot = (T) => vesselTemp(o, T), onHeat = (T) => !heldAt(o, T) && !(o._sf.pour && T >= o._sf.pour.t - 0.2), on0 = (T) => T >= 0 && T < dur;
+            let T1 = null; for (let T = 0; T < dur; T += 0.1) if (hot(T) > (o.type === "pan" ? 0.45 : 0.5)) { T1 = +T.toFixed(2); break; }
+            if (T1 != null) for (let T = Math.max(0.3, T1); T < dur; T += 2.2) { const v = hot(T); if (o.type === "pan") { if (v > 0.45 && o.fry !== false) out.push({ T, g: "sizzle", why: "the pan sizzles", x: o.x, vol: 0.5, key: `sz${o.x}${T.toFixed(1)}` }); continue; } if (v > 0.5) out.push({ T, g: "water-boil", why: `${o.type} ${v > 0.85 ? "boiling" : "simmering"}`, x: o.x, vol: v > 0.85 ? 0.55 : 0.35, key: `bo${o.x}${T.toFixed(1)}` }); }
+            if (o.lid && o.type !== "pan" && o.type !== "can" && o.type !== "kettle") for (let k = 0; k / 0.7 < dur; k++) { const T = +(k / 0.7 + 0.02).toFixed(3); if (on0(T) && hot(T) > 0.85 && onHeat(T)) out.push({ T, g: "lid-rattle", why: "the lid rattles", x: o.x, vol: 0.4, key: `lr${o.x}${T.toFixed(2)}` }); }
+            if (o.type === "kettle" && o.whistle !== false) { let Tw = null; for (let T = 0; T < dur; T += 0.05) { if (hot(T) > 0.85 && onHeat(T)) { if (Tw == null || T >= Tw + 2.2) { Tw = +T.toFixed(2); out.push({ T: Tw, g: "kettle-whistle", why: "the kettle whistles", x: o.x, vol: 0.6, key: `kw${o.x}${Tw.toFixed(2)}` }); } } else if (Tw != null && T > Tw + 2.2) Tw = null; } } }
           if (o.type === "burn_item") { const at = o._sf.at ?? o.lit; if (at != null) { const d = o.dur ?? (BURN[o.kind] || BURN.paper).dur; for (let T = at + 0.4; T < Math.min(dur, at + d); T += 2.4) out.push({ T, g: "paper-burn", why: `the ${o.kind || "paper"} burning`, actor: o.actor, x: o.x, vol: 0.4, key: `pb${at}${T.toFixed(1)}` }); } }
           if (o.type === "candle" && o.blown != null && !(S._sfev || []).some((e) => e.g === "candle-out")) out.push({ T: o.blown + 0.2, g: "candle-out", why: "the candle goes out", x: o.x, vol: 0.5, key: `co${o.blown}` });
         }

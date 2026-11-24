@@ -16721,7 +16721,10 @@
     SF.fan = (ph) => { const s = Math.sin(ph * 2 * Math.PI); return { lean: 40, bob: 22, ht: 12, legs: KN(), arms: [{ ik: [22, -10], elbow: "down" }, { ik: [24 + 4 * s, -24 + 6 * s], elbow: "down" }] }; };
     SF.stir = (ph) => { const a = ph * 2 * Math.PI; return { lean: 30, bob: 16, ht: 14, legs: CR(), arms: [{ ik: [18, -22], elbow: "down" }, { ik: [24 + 3 * Math.cos(a), -27 + 1.2 * Math.sin(a)], elbow: "down" }] }; };
     SF.ferro = (ph) => { const u = (ph * 3) % 1, k = u < 0.35 ? u / 0.35 : 1 - (u - 0.35) / 0.65; const A = POSE.ferro_up(), B = POSE.ferro_down(); return { ...A, lean: lerp(A.lean, B.lean, k), arms: [A.arms[0], { ik: lerpP(A.arms[1].ik, B.arms[1].ik, k), elbow: "down" }] }; };
-    SF.stomp = (ph) => { const u = (ph * 2) % 1, up = Math.max(0, Math.sin(u * Math.PI)), w = Math.floor(ph * 2) % 2; const L = [{ a: 6, k: 4 }, { a: -6, k: 2 }]; L[w] = { a: 24 * up, k: 50 * up }; return { lean: 12, ht: 16, legs: L, arms: [{ a: 20, e: 30 }, { a: -10, e: 30 }] }; };
+    // stomp: two stamps a cycle (rate 1 = 2 a second), the heel lands at ph 0.5 / 1.0 — knee driven high, a slow lift, a fast stamp down, the body
+    // dropping into it and the arms thrown out for balance
+    SF.stomp = (ph) => { const u = (ph * 2) % 1, w = (Math.floor(ph * 2) + 1) % 2, up = u < 0.1 ? 0 : u < 0.62 ? Math.sin(((u - 0.1) / 0.52) * Math.PI / 2) : u < 0.8 ? 1 : Math.cos(((u - 0.8) / 0.2) * Math.PI / 2), slam = u < 0.12 ? 1 - u / 0.12 : 0;
+      const L = [{ a: 8, k: 6 + 10 * slam }, { a: -8, k: 4 + 10 * slam }]; L[w] = { a: 40 * up, k: 78 * up }; return { lean: 14 + 6 * slam, bob: 4 * slam, ht: 18 - 8 * up, legs: L, arms: [{ a: 34 + 16 * up, e: 40 }, { a: -24 - 14 * up, e: 36 }] }; };
     Object.assign(CYCLE, { fan_fire: SF.fan, stir_pot: SF.stir, ferro: SF.ferro, stomp_fire: SF.stomp });
     // where the hands meet the work (stage reads these): the lit end of a match / lighter flame above the fist in each pose family
     SF.FLAME_ABOVE = { match: 7.2, lighter: 5.4 };
