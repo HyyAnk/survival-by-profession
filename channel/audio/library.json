@@ -93283,6 +93283,38 @@
       "foley": "boat-gurgle",
       "source": "sliced from boat-sink-gurgle (pipeline/foley-kit.mjs)",
       "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "crowd-panic-run",
+      "type": "sfx",
+      "file": "sfx/el/crowd-panic-run.mp3",
+      "tags": [
+        "crowd-panic-run",
+        "crowd",
+        "panic",
+        "run"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a handful of men running hard across concrete at night, panting and shouting, far away, under a zombie horde's moans"
+    },
+    {
+      "id": "barbell-off-rack",
+      "type": "sfx",
+      "file": "sfx/el/barbell-off-rack.mp3",
+      "tags": [
+        "barbell-off-rack",
+        "barbell",
+        "off",
+        "rack"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a long steel barbell bar yanked off a metal weight rack outdoors, a scrape and a hard metallic ring, no music"
     }
   ]
 }
