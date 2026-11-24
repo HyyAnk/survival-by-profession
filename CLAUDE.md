@@ -430,6 +430,19 @@ cleat, to, cast_off, by, bollard }` (key `cleat`, never `at`), OBJ `buoy_throw {
 camera stays still, never plan one). Weak-spot pass: deck scenes (`deck: true` + `deckAt`: the plate's ground is the deck), hull `ladders` + step `climb_aboard`,
 crowds of the dead in the water run down, fire aboard lights figures, the wake cut off `plates_meta.grounds` (+ boat `waterArea`, gate NOMASK), actor
 `sink.line` (placed by the water line) — `pipeline/h2/guide/boats.md` "Boats 3-D (motion 49)", regress `b49_check`.
+**Weather** (2026-11-24, no motion level, opt-in): ONE `stage.weather { kind: clear | drizzle | rain | storm | snow | blizzard | hail |
+sandstorm | fog, intensity?, wind: speed | { dir, speed, gust }, ramp: [[t, v, w?]], indoor? / window? / cover?, strikes?, debris?, settle?,
+front?, sway? }` per scene drives everything: precipitation in perspective (far drops land on their foot line + splash rings, near ones over
+the figures, the slant from the wind now), the plate's grade + ONE haze layer (the place fades, never a figure), wind on the cast (lean into a
+headwind, gust stagger, forearm over the face in hail / sand / blizzard / storm, hair / coats streaming via motion 3, headwind walks slower),
+the dead leaning, debris skipping across, pushables pressed over (crowd push), painted trees / grass in `sway` regions (plates_meta) bending,
+lightning `strikes` (thunder after dist × 2.94 s, a flash that lights the figures, `hit` splits a tree / drops a branch / lights a fire), OBJ
+`whirlwind` (knocks the living down, flings the dead, topples pushables), a sandstorm `front` wall, snow `settle` + footprints, step `blown`
+(umbrella inside out, a map torn away); rain douses campfires, masks noise / shortens sight for stealth, wets the water pass, sets boats' `sea`.
+Write it ONCE per scene: h2-merge (carry.mjs) carries the end state into the next shots (`weather_carry`, thunder still due → `thunder_carry`);
+change it only by a `ramp`, a time skip or `change: "<reason>"`. A stormy state needs a stormy plate variant (h2-light / plates.json `base`).
+Gate `node pipeline/h2/weather-check.mjs <ep> --part N` clean (JUMP / INDOOR / THUNDER / STILL / PLATE; SWAY notes; h2-merge runs it); foley
+FOLEY_V 17 (`wx-*` beds / gusts / thunder / debris / flaps) — `pipeline/h2/guide/weather.md`, regress `wx_check`. No camera shake / roll for wind.
 **Scenes inside a car** (owner 2026-11-23, no motion level): `car_cabin` (view `side` = the car cut away on a tracking shot, `front` =
 through the windscreen, `rear` = from the back seat; the PLATE is the outside with no car in it), seats `driver` / `passenger` / `back` / `back2` /
 `back3` (`ride` + `seat`; a posed rider stays seated), the drive `speed` / `steer` / `brake` / `bumps` / `crash` moves the riders; a car seen from

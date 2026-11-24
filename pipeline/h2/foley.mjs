@@ -16,6 +16,9 @@
 //           crackle / roar of a fire on screen (one bed cue every 2.7 s), a smoke grenade hissing, coughs in room smoke
 //   bow   — archery (2026-11-23): every arrow / bolt released (bow / crossbow), its flight (a whoosh when it flies > 0.22 s), where it lands
 //           (body / wood / ground: k "hit"), the crossbow crank (step span), an arrow pulled out / picked up, drawn from the quiver
+//   weather — (2026-11-24, FOLEY_V 17) H2Stage.WX.events: rain / wind / sand / blizzard / whirl / hail beds (a cue every ≈ 3.2 s while it lasts,
+//           muffled / on the roof under cover), gusts, thunder near / far, hail on metal, blown debris, a sign / shutter banging, cloth flapping,
+//           a tree split by lightning, rain on a fire, an umbrella turned inside out; beds and thunder are heard whatever is on screen
 // Volume follows the size on screen (a figure of ≈ 35 % of the frame = 1), nothing off-frame is heard except rounds.
 // Writes h2/foley.json { v, engine, shots: { <id>: { sig, cues: [{ name, at, vol, k, why }] } } } — a shot is redone only when
 // its stage / length / plate surface or the engine changes. build.mjs places the cues (cast.json `foley: 1` or `--foley`), minus
@@ -28,7 +31,7 @@ import crypto from "node:crypto";
 import { CHANNEL_DIR, readJson, writeJson, parseArgs } from "../lib/common.mjs";
 import { loadEngine, camRect } from "./engine-node.mjs";
 import { BLADE } from "./weapon-kinds.mjs"; // the weapon class of a blow (blade / blunt): the one list
-import { FOLEY_V, plateInfo, stepGroup, fallGroup, pick, kit, foleySig, hash01 } from "./foley-lib.mjs";
+import { FOLEY_V, plateInfo, stepGroup, fallGroup, pick, kit, foleySig, hash01, weatherClass } from "./foley-lib.mjs";
 
 // injury pass (motion 47): a woman's voice for a pained grunt / wince — her hair is one of the women's styles the channel has used
 // (channel/h2/hair_registry.json), or the cast entry says `voice: "f"` / `"m"`
@@ -402,6 +405,22 @@ function runShot(s) {
       if (Number.isFinite(e.x)) { pan = panOf(e.x, C); if (C && !onFrame([e.x, e.y], C.r, 160)) v *= e.kind === "land" || e.kind === "snarl" ? 0.8 : 0.5; }
       else if (A) { const sz = sizeOf(A, at); pan = sz.pan; }
       add("st49", g[0], at, v, `stealth ${e.kind}${e.sub ? " " + e.sub : ""} (${e.key})`, e.kind + e.key + e.t.toFixed(2), { pan, room: indoor });
+    }
+  }
+  // ---- weather pass (2026-11-24, FOLEY_V 17; no motion level: only shots with weather make events): beds every ≈ 3.2 s (rain light / steady /
+  // heavy / on the roof / muffled, wind breeze / strong / gale / muffled, sand, blizzard, whirlwind, hail), gusts, thunder near / far, hail on
+  // metal, debris skipping / skittering, a loose sign / shutter banging, cloth flapping, a tree split by lightning, rain hissing on a fire, an
+  // umbrella snapping inside out. The cue's class = its kit group's (foley-lib weatherClass: rain / wind / thunder … — a planned SFX of that
+  // class covers it). Beds and thunder are heard whatever is on screen; a one-shot placed off frame is softer.
+  if (H2Stage.WX && H2Stage.WX.events) {
+    let ev = []; try { ev = H2Stage.WX.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      if (!e || !e.g) continue;
+      const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const C = camAt(at), k = weatherClass(e.g), bed = /^(rain|wind|sandst|blizzard|whirl|hail)$/.test(k) && e.g !== "wx-hail-metal";
+      let vol = e.vol ?? 0.6;
+      if (!bed && k !== "thunder" && C && Number.isFinite(e.x) && Number.isFinite(e.y) && !onFrame([e.x, e.y], C.r, 160)) vol *= 0.6;
+      add(k, e.g, at, vol, e.why || e.g, e.key || `${e.g}${e.T}`, { pan: Number.isFinite(e.x) ? panOf(e.x, C) : 0, dist: 0, room: e.room ?? indoor });
     }
   }
   // ---- rounds

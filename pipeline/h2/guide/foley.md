@@ -99,3 +99,11 @@ wall of cars going over, steel on steel), "forklift-diesel-idle" (bed), "cage-me
 `plate_tip` → `stack-groan` (the first block's creak), `stack-crash` (each landing ≥ 0.4 s apart), `dust-rumble` (after the last);
 `plate_piece` with `drop` → `chain-release` + `cabin-crash` at the contact; a squash with no drop → `dust-rumble`. Read through
 `H2Stage.E039B.events` (pass C chains its `H2Stage.E039C.events` into it) — foley.mjs is unchanged.
+
+## Weather pass (2026-11-24, FOLEY_V 17)
+`H2Stage.WX.events(S)` → `foley.mjs` (block "weather"): beds every ≈ 3.2 s — `wx-rain-light` / `wx-rain` / `wx-rain-heavy` / `wx-rain-roof` /
+`wx-rain-muffled`, `wx-wind-breeze` / `-strong` / `-gale` / `-muffled`, `wx-sand`, `wx-blizzard`, `wx-whirl`, `wx-hail` (4 s slices, 0.6 s fades,
+`foley_kit.py --bed`, mix soft) — and one-shots `wx-gust`, `wx-thunder-near` / `-far`, `wx-hail-metal`, `wx-debris-clatter` / `-soft`, `wx-bang`,
+`wx-flap`, `wx-tree-split`, `wx-fire-hiss`, `wx-umbrella`. A cue's class is its group's (rain / wind / sandst / blizzard / whirl / hail / gust /
+thunder …, `foley-lib.weatherClass`): a planned rain / wind / thunder cue covers it (a loop or `amb-` bed: the rest of the shot; a `storm` bed
+covers rain + wind); `foleyFor(cues, sfx, dur, beds)` also drops weather beds of a class the scene's own bed already plays (`beds` = its names).

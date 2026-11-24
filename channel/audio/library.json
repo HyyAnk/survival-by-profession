@@ -93283,6 +93283,1307 @@
       "foley": "boat-gurgle",
       "source": "sliced from boat-sink-gurgle (pipeline/foley-kit.mjs)",
       "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "wx-drizzle",
+      "type": "sfx",
+      "file": "sfx/el/wx-drizzle.mp3",
+      "tags": [
+        "wx-drizzle",
+        "wx",
+        "rain",
+        "drizzle"
+      ],
+      "loop": false,
+      "duration": 12,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "light drizzle pattering softly on pavement, leaves and small puddles outdoors, gentle steady fine rain, clean, no hiss or static, no wind, no thunder, no voices, no music"
+    },
+    {
+      "id": "wx-rain-steady",
+      "type": "sfx",
+      "file": "sfx/el/wx-rain-steady.mp3",
+      "tags": [
+        "wx-rain-steady",
+        "wx",
+        "rain",
+        "steady"
+      ],
+      "loop": false,
+      "duration": 12,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "steady moderate rain falling outdoors on a street and rooftops, even continuous rain with soft splashes, clean, no hiss or static, no thunder, no voices, no music"
+    },
+    {
+      "id": "wx-gale-howl",
+      "type": "sfx",
+      "file": "sfx/el/wx-gale-howl.mp3",
+      "tags": [
+        "wx-gale-howl",
+        "wx",
+        "wind",
+        "gale",
+        "howl"
+      ],
+      "loop": false,
+      "duration": 12,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a violent gale howling outdoors, deep roaring wind with rising and falling howls whistling past buildings, clean, no rain, no voices, no music"
+    },
+    {
+      "id": "wx-blizzard",
+      "type": "sfx",
+      "file": "sfx/el/wx-blizzard.mp3",
+      "tags": [
+        "wx-blizzard",
+        "wx",
+        "blizzard",
+        "snow",
+        "wind"
+      ],
+      "loop": false,
+      "duration": 12,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a blizzard: a freezing howling wind full of driving snow hissing across open ground, steady and harsh, clean, no voices, no music"
+    },
+    {
+      "id": "wx-whirlwind",
+      "type": "sfx",
+      "file": "sfx/el/wx-whirlwind.mp3",
+      "tags": [
+        "wx-whirlwind",
+        "wx",
+        "whirlwind",
+        "wind"
+      ],
+      "loop": false,
+      "duration": 12,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a whirlwind roaring close by: a deep spinning roar of wind with debris whirling and rumbling, continuous, clean, no voices, no music"
+    },
+    {
+      "id": "wx-hail-ground",
+      "type": "sfx",
+      "file": "sfx/el/wx-hail-ground.mp3",
+      "tags": [
+        "wx-hail-ground",
+        "wx",
+        "hail"
+      ],
+      "loop": false,
+      "duration": 12,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "hail falling hard on grass, leaves and soft ground outdoors, a dense clattering patter of ice pellets, clean, no metal roof, no thunder, no voices, no music"
+    },
+    {
+      "id": "wx-thunder-crack-a",
+      "type": "sfx",
+      "file": "sfx/el/wx-thunder-crack-a.mp3",
+      "tags": [
+        "wx-thunder-crack-a",
+        "wx",
+        "thunder",
+        "near"
+      ],
+      "loop": false,
+      "duration": 6,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a lightning strike very close: one huge sharp thunder crack overhead, then a long deep rolling rumble fading away, outdoors, no rain, no music"
+    },
+    {
+      "id": "wx-thunder-crack-b",
+      "type": "sfx",
+      "file": "sfx/el/wx-thunder-crack-b.mp3",
+      "tags": [
+        "wx-thunder-crack-b",
+        "wx",
+        "thunder",
+        "near"
+      ],
+      "loop": false,
+      "duration": 6,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a nearby thunderclap: a ripping tearing crack and a heavy boom that rolls and grumbles away into the distance, outdoors, no rain, no music"
+    },
+    {
+      "id": "wx-thunder-far",
+      "type": "sfx",
+      "file": "sfx/el/wx-thunder-far.mp3",
+      "tags": [
+        "wx-thunder-far",
+        "wx",
+        "thunder",
+        "far"
+      ],
+      "loop": false,
+      "duration": 6,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "distant thunder: a low soft rumble rolling slowly across the sky far away, no sharp crack, no rain, no music"
+    },
+    {
+      "id": "wx-leaves-skitter",
+      "type": "sfx",
+      "file": "sfx/el/wx-leaves-skitter.mp3",
+      "tags": [
+        "wx-leaves-skitter",
+        "wx",
+        "leaves",
+        "debris"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a gust blowing dry leaves and scraps of paper skittering and tumbling across a pavement, short and light, clean, no voices, no music"
+    },
+    {
+      "id": "wx-rain-on-fire",
+      "type": "sfx",
+      "file": "sfx/el/wx-rain-on-fire.mp3",
+      "tags": [
+        "wx-rain-on-fire",
+        "wx",
+        "rain",
+        "fire",
+        "hiss"
+      ],
+      "loop": false,
+      "duration": 5,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "raindrops hissing and spitting on a small campfire, steam sizzling over crackling embers, close, clean, no voices, no music"
+    },
+    {
+      "id": "wx-umbrella-flip",
+      "type": "sfx",
+      "file": "sfx/el/wx-umbrella-flip.mp3",
+      "tags": [
+        "wx-umbrella-flip",
+        "wx",
+        "umbrella"
+      ],
+      "loop": false,
+      "duration": 2.48,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "an umbrella snapping inside out in a strong wind gust: a sudden nylon fabric whump and its thin metal ribs clacking, close, no voices, no music"
+    },
+    {
+      "id": "wx-rain-tin-roof",
+      "type": "sfx",
+      "file": "sfx/el/wx-rain-tin-roof.mp3",
+      "tags": [
+        "wx-rain-tin-roof",
+        "wx",
+        "rain",
+        "roof"
+      ],
+      "loop": false,
+      "duration": 12,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "heavy rain drumming on a corrugated metal roof heard from right underneath it, a dense steady rattling patter overhead, clean, no hiss or static, no thunder, no voices, no music"
+    },
+    {
+      "id": "fol-wx-rain-light-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-light_1.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-light"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-light",
+      "source": "sliced from wx-drizzle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-light-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-light_2.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-light"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-light",
+      "source": "sliced from wx-drizzle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain_1.mp3",
+      "tags": [
+        "foley",
+        "wx-rain"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain",
+      "source": "sliced from wx-rain-steady (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain_2.mp3",
+      "tags": [
+        "foley",
+        "wx-rain"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain",
+      "source": "sliced from wx-rain-steady (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-heavy-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-heavy_1.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-heavy"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-heavy",
+      "source": "sliced from amb-storm-downpour (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-heavy-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-heavy_2.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-heavy"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-heavy",
+      "source": "sliced from amb-storm-downpour (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-heavy-3",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-heavy_3.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-heavy"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-heavy",
+      "source": "sliced from amb-storm-downpour--take2 (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-heavy-4",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-heavy_4.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-heavy"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-heavy",
+      "source": "sliced from amb-storm-downpour--take2 (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-heavy-5",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-heavy_5.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-heavy"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-heavy",
+      "source": "sliced from amb-downpour-river (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-heavy-6",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-heavy_6.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-heavy"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-heavy",
+      "source": "sliced from amb-downpour-river (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-heavy-7",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-heavy_7.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-heavy"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-heavy",
+      "source": "sliced from amb-rain-heavy-night (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-heavy-8",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-heavy_8.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-heavy"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-heavy",
+      "source": "sliced from amb-rain-heavy-night (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-roof-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-roof_1.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-roof"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-roof",
+      "source": "sliced from wx-rain-tin-roof (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-roof-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-roof_2.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-roof"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-roof",
+      "source": "sliced from wx-rain-tin-roof (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-roof-3",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-roof_3.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-roof"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-roof",
+      "source": "sliced from wx-rain-tin-roof (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-roof-4",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-roof_4.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-roof"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-roof",
+      "source": "sliced from rain-on-tarp-night (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-muffled-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-muffled_1.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-muffled"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-muffled",
+      "source": "sliced from amb-rain-window (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-muffled-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-muffled_2.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-muffled"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-muffled",
+      "source": "sliced from amb-rain-window (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-muffled-3",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-muffled_3.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-muffled"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-muffled",
+      "source": "sliced from amb-rain-window--take2 (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-muffled-4",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-muffled_4.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-muffled"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-muffled",
+      "source": "sliced from amb-rain-window--take2 (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-rain-muffled-5",
+      "type": "sfx",
+      "file": "sfx/foley/wx-rain-muffled_5.mp3",
+      "tags": [
+        "foley",
+        "wx-rain-muffled"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-rain-muffled",
+      "source": "sliced from wx-rain-steady (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-wind-breeze-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-wind-breeze_1.mp3",
+      "tags": [
+        "foley",
+        "wx-wind-breeze"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-wind-breeze",
+      "source": "sliced from amb-motorway-day-wind (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-wind-breeze-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-wind-breeze_2.mp3",
+      "tags": [
+        "foley",
+        "wx-wind-breeze"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-wind-breeze",
+      "source": "sliced from amb-motorway-day-wind (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-wind-breeze-3",
+      "type": "sfx",
+      "file": "sfx/foley/wx-wind-breeze_3.mp3",
+      "tags": [
+        "foley",
+        "wx-wind-breeze"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-wind-breeze",
+      "source": "sliced from night-wind-yard (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-wind-breeze-4",
+      "type": "sfx",
+      "file": "sfx/foley/wx-wind-breeze_4.mp3",
+      "tags": [
+        "foley",
+        "wx-wind-breeze"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-wind-breeze",
+      "source": "sliced from wind-day-high (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-wind-strong-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-wind-strong_1.mp3",
+      "tags": [
+        "foley",
+        "wx-wind-strong"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-wind-strong",
+      "source": "sliced from amb-wind (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-wind-strong-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-wind-strong_2.mp3",
+      "tags": [
+        "foley",
+        "wx-wind-strong"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-wind-strong",
+      "source": "sliced from amb-wind (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-wind-strong-3",
+      "type": "sfx",
+      "file": "sfx/foley/wx-wind-strong_3.mp3",
+      "tags": [
+        "foley",
+        "wx-wind-strong"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-wind-strong",
+      "source": "sliced from amb-wind--take2 (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-wind-strong-4",
+      "type": "sfx",
+      "file": "sfx/foley/wx-wind-strong_4.mp3",
+      "tags": [
+        "foley",
+        "wx-wind-strong"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-wind-strong",
+      "source": "sliced from amb-wind--take2 (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-wind-strong-5",
+      "type": "sfx",
+      "file": "sfx/foley/wx-wind-strong_5.mp3",
+      "tags": [
+        "foley",
+        "wx-wind-strong"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-wind-strong",
+      "source": "sliced from amb-moor-wind (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-wind-strong-6",
+      "type": "sfx",
+      "file": "sfx/foley/wx-wind-strong_6.mp3",
+      "tags": [
+        "foley",
+        "wx-wind-strong"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-wind-strong",
+      "source": "sliced from amb-moor-wind (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-wind-gale-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-wind-gale_1.mp3",
+      "tags": [
+        "foley",
+        "wx-wind-gale"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-wind-gale",
+      "source": "sliced from wx-gale-howl (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-wind-gale-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-wind-gale_2.mp3",
+      "tags": [
+        "foley",
+        "wx-wind-gale"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-wind-gale",
+      "source": "sliced from wx-gale-howl (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-wind-gale-3",
+      "type": "sfx",
+      "file": "sfx/foley/wx-wind-gale_3.mp3",
+      "tags": [
+        "foley",
+        "wx-wind-gale"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-wind-gale",
+      "source": "sliced from wx-gale-howl (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-wind-gale-4",
+      "type": "sfx",
+      "file": "sfx/foley/wx-wind-gale_4.mp3",
+      "tags": [
+        "foley",
+        "wx-wind-gale"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-wind-gale",
+      "source": "sliced from wind-high-balcony (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-wind-muffled-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-wind-muffled_1.mp3",
+      "tags": [
+        "foley",
+        "wx-wind-muffled"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-wind-muffled",
+      "source": "sliced from wx-gale-howl (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-wind-muffled-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-wind-muffled_2.mp3",
+      "tags": [
+        "foley",
+        "wx-wind-muffled"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-wind-muffled",
+      "source": "sliced from wx-gale-howl (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-wind-muffled-3",
+      "type": "sfx",
+      "file": "sfx/foley/wx-wind-muffled_3.mp3",
+      "tags": [
+        "foley",
+        "wx-wind-muffled"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-wind-muffled",
+      "source": "sliced from wx-gale-howl (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-wind-muffled-4",
+      "type": "sfx",
+      "file": "sfx/foley/wx-wind-muffled_4.mp3",
+      "tags": [
+        "foley",
+        "wx-wind-muffled"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-wind-muffled",
+      "source": "sliced from wind-high-balcony (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-sand-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-sand_1.mp3",
+      "tags": [
+        "foley",
+        "wx-sand"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-sand",
+      "source": "sliced from amb-dust-storm (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-sand-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-sand_2.mp3",
+      "tags": [
+        "foley",
+        "wx-sand"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-sand",
+      "source": "sliced from amb-dust-storm (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-sand-3",
+      "type": "sfx",
+      "file": "sfx/foley/wx-sand_3.mp3",
+      "tags": [
+        "foley",
+        "wx-sand"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-sand",
+      "source": "sliced from amb-dust-storm--take2 (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-sand-4",
+      "type": "sfx",
+      "file": "sfx/foley/wx-sand_4.mp3",
+      "tags": [
+        "foley",
+        "wx-sand"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-sand",
+      "source": "sliced from amb-dust-storm--take2 (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-blizzard-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-blizzard_1.mp3",
+      "tags": [
+        "foley",
+        "wx-blizzard"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-blizzard",
+      "source": "sliced from wx-blizzard (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-blizzard-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-blizzard_2.mp3",
+      "tags": [
+        "foley",
+        "wx-blizzard"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-blizzard",
+      "source": "sliced from wx-blizzard (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-blizzard-3",
+      "type": "sfx",
+      "file": "sfx/foley/wx-blizzard_3.mp3",
+      "tags": [
+        "foley",
+        "wx-blizzard"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-blizzard",
+      "source": "sliced from wx-blizzard (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-whirl-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-whirl_1.mp3",
+      "tags": [
+        "foley",
+        "wx-whirl"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-whirl",
+      "source": "sliced from wx-whirlwind (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-whirl-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-whirl_2.mp3",
+      "tags": [
+        "foley",
+        "wx-whirl"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-whirl",
+      "source": "sliced from wx-whirlwind (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-hail-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-hail_1.mp3",
+      "tags": [
+        "foley",
+        "wx-hail"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-hail",
+      "source": "sliced from wx-hail-ground (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-hail-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-hail_2.mp3",
+      "tags": [
+        "foley",
+        "wx-hail"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-hail",
+      "source": "sliced from wx-hail-ground (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-hail-3",
+      "type": "sfx",
+      "file": "sfx/foley/wx-hail_3.mp3",
+      "tags": [
+        "foley",
+        "wx-hail"
+      ],
+      "duration": 4,
+      "mix": "soft",
+      "foley": "wx-hail",
+      "source": "sliced from wx-hail-ground (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-gust-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-gust_1.mp3",
+      "tags": [
+        "foley",
+        "wx-gust"
+      ],
+      "duration": 2.8,
+      "mix": "soft",
+      "foley": "wx-gust",
+      "source": "sliced from wind-gust-low (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-gust-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-gust_2.mp3",
+      "tags": [
+        "foley",
+        "wx-gust"
+      ],
+      "duration": 2.5,
+      "mix": "soft",
+      "foley": "wx-gust",
+      "source": "sliced from pine-gust (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-gust-3",
+      "type": "sfx",
+      "file": "sfx/foley/wx-gust_3.mp3",
+      "tags": [
+        "foley",
+        "wx-gust"
+      ],
+      "duration": 2.5,
+      "mix": "soft",
+      "foley": "wx-gust",
+      "source": "sliced from wind-ridge-gust (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-gust-4",
+      "type": "sfx",
+      "file": "sfx/foley/wx-gust_4.mp3",
+      "tags": [
+        "foley",
+        "wx-gust"
+      ],
+      "duration": 2.5,
+      "mix": "soft",
+      "foley": "wx-gust",
+      "source": "sliced from wind-cold-gust (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-gust-5",
+      "type": "sfx",
+      "file": "sfx/foley/wx-gust_5.mp3",
+      "tags": [
+        "foley",
+        "wx-gust"
+      ],
+      "duration": 2.5,
+      "mix": "soft",
+      "foley": "wx-gust",
+      "source": "sliced from wind-high-gust (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-thunder-near-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-thunder-near_1.mp3",
+      "tags": [
+        "foley",
+        "wx-thunder-near"
+      ],
+      "duration": 5.478,
+      "mix": "loud",
+      "foley": "wx-thunder-near",
+      "source": "sliced from wx-thunder-crack-a (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-thunder-near-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-thunder-near_2.mp3",
+      "tags": [
+        "foley",
+        "wx-thunder-near"
+      ],
+      "duration": 3.203,
+      "mix": "loud",
+      "foley": "wx-thunder-near",
+      "source": "sliced from wx-thunder-crack-b (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-thunder-far-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-thunder-far_1.mp3",
+      "tags": [
+        "foley",
+        "wx-thunder-far"
+      ],
+      "duration": 5,
+      "mix": "soft",
+      "foley": "wx-thunder-far",
+      "source": "sliced from wx-thunder-far (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-thunder-far-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-thunder-far_2.mp3",
+      "tags": [
+        "foley",
+        "wx-thunder-far"
+      ],
+      "duration": 3.5,
+      "mix": "soft",
+      "foley": "wx-thunder-far",
+      "source": "sliced from thunder-distant (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-hail-metal-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-hail-metal_1.mp3",
+      "tags": [
+        "foley",
+        "wx-hail-metal"
+      ],
+      "duration": 2.2,
+      "mix": "normal",
+      "foley": "wx-hail-metal",
+      "source": "sliced from hail-clatter-metal (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-hail-metal-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-hail-metal_2.mp3",
+      "tags": [
+        "foley",
+        "wx-hail-metal"
+      ],
+      "duration": 2.2,
+      "mix": "normal",
+      "foley": "wx-hail-metal",
+      "source": "sliced from amb-hail-storm (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-debris-clatter-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-debris-clatter_1.mp3",
+      "tags": [
+        "foley",
+        "wx-debris-clatter"
+      ],
+      "duration": 1.4,
+      "mix": "soft",
+      "foley": "wx-debris-clatter",
+      "source": "sliced from empty-tin-roll (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-debris-clatter-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-debris-clatter_2.mp3",
+      "tags": [
+        "foley",
+        "wx-debris-clatter"
+      ],
+      "duration": 1.4,
+      "mix": "soft",
+      "foley": "wx-debris-clatter",
+      "source": "sliced from tin-roll (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-debris-soft-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-debris-soft_1.mp3",
+      "tags": [
+        "foley",
+        "wx-debris-soft"
+      ],
+      "duration": 1.6,
+      "mix": "soft",
+      "foley": "wx-debris-soft",
+      "source": "sliced from wx-leaves-skitter (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-debris-soft-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-debris-soft_2.mp3",
+      "tags": [
+        "foley",
+        "wx-debris-soft"
+      ],
+      "duration": 1.6,
+      "mix": "soft",
+      "foley": "wx-debris-soft",
+      "source": "sliced from leaves-dry-scrape (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-debris-soft-3",
+      "type": "sfx",
+      "file": "sfx/foley/wx-debris-soft_3.mp3",
+      "tags": [
+        "foley",
+        "wx-debris-soft"
+      ],
+      "duration": 1.6,
+      "mix": "soft",
+      "foley": "wx-debris-soft",
+      "source": "sliced from paper-flutter-draft (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-bang-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-bang_1.mp3",
+      "tags": [
+        "foley",
+        "wx-bang"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "wx-bang",
+      "source": "sliced from wind-gust-sign (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-bang-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-bang_2.mp3",
+      "tags": [
+        "foley",
+        "wx-bang"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "wx-bang",
+      "source": "sliced from window-bang-far (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-bang-3",
+      "type": "sfx",
+      "file": "sfx/foley/wx-bang_3.mp3",
+      "tags": [
+        "foley",
+        "wx-bang"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "wx-bang",
+      "source": "sliced from window-casement-bang (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-bang-4",
+      "type": "sfx",
+      "file": "sfx/foley/wx-bang_4.mp3",
+      "tags": [
+        "foley",
+        "wx-bang"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "wx-bang",
+      "source": "sliced from steel-shutter-rattle-wind (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-flap-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-flap_1.mp3",
+      "tags": [
+        "foley",
+        "wx-flap"
+      ],
+      "duration": 0.8,
+      "mix": "soft",
+      "foley": "wx-flap",
+      "source": "sliced from tarp-flap (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-flap-2",
+      "type": "sfx",
+      "file": "sfx/foley/wx-flap_2.mp3",
+      "tags": [
+        "foley",
+        "wx-flap"
+      ],
+      "duration": 1.6,
+      "mix": "soft",
+      "foley": "wx-flap",
+      "source": "sliced from sheets-snap-wind (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-flap-3",
+      "type": "sfx",
+      "file": "sfx/foley/wx-flap_3.mp3",
+      "tags": [
+        "foley",
+        "wx-flap"
+      ],
+      "duration": 1.6,
+      "mix": "soft",
+      "foley": "wx-flap",
+      "source": "sliced from netting-wind-flap (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-flap-4",
+      "type": "sfx",
+      "file": "sfx/foley/wx-flap_4.mp3",
+      "tags": [
+        "foley",
+        "wx-flap"
+      ],
+      "duration": 1.6,
+      "mix": "soft",
+      "foley": "wx-flap",
+      "source": "sliced from tarp-shake-out (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-tree-split-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-tree-split_1.mp3",
+      "tags": [
+        "foley",
+        "wx-tree-split"
+      ],
+      "duration": 2.833,
+      "mix": "loud",
+      "foley": "wx-tree-split",
+      "source": "sliced from willow-split-crash (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-fire-hiss-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-fire-hiss_1.mp3",
+      "tags": [
+        "foley",
+        "wx-fire-hiss"
+      ],
+      "duration": 2.6,
+      "mix": "soft",
+      "foley": "wx-fire-hiss",
+      "source": "sliced from wx-rain-on-fire (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wx-umbrella-1",
+      "type": "sfx",
+      "file": "sfx/foley/wx-umbrella_1.mp3",
+      "tags": [
+        "foley",
+        "wx-umbrella"
+      ],
+      "duration": 1.6,
+      "mix": "soft",
+      "foley": "wx-umbrella",
+      "source": "sliced from wx-umbrella-flip (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
     }
   ]
 }

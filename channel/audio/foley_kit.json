@@ -1114,6 +1114,132 @@
     ],
     "boat-gurgle": [
       "fol-boat-gurgle-1"
+    ],
+    "wx-rain-light": [
+      "fol-wx-rain-light-1",
+      "fol-wx-rain-light-2"
+    ],
+    "wx-rain": [
+      "fol-wx-rain-1",
+      "fol-wx-rain-2"
+    ],
+    "wx-rain-heavy": [
+      "fol-wx-rain-heavy-1",
+      "fol-wx-rain-heavy-2",
+      "fol-wx-rain-heavy-3",
+      "fol-wx-rain-heavy-4",
+      "fol-wx-rain-heavy-5",
+      "fol-wx-rain-heavy-6",
+      "fol-wx-rain-heavy-7",
+      "fol-wx-rain-heavy-8"
+    ],
+    "wx-rain-roof": [
+      "fol-wx-rain-roof-1",
+      "fol-wx-rain-roof-2",
+      "fol-wx-rain-roof-3",
+      "fol-wx-rain-roof-4"
+    ],
+    "wx-rain-muffled": [
+      "fol-wx-rain-muffled-1",
+      "fol-wx-rain-muffled-2",
+      "fol-wx-rain-muffled-3",
+      "fol-wx-rain-muffled-4",
+      "fol-wx-rain-muffled-5"
+    ],
+    "wx-wind-breeze": [
+      "fol-wx-wind-breeze-1",
+      "fol-wx-wind-breeze-2",
+      "fol-wx-wind-breeze-3",
+      "fol-wx-wind-breeze-4"
+    ],
+    "wx-wind-strong": [
+      "fol-wx-wind-strong-1",
+      "fol-wx-wind-strong-2",
+      "fol-wx-wind-strong-3",
+      "fol-wx-wind-strong-4",
+      "fol-wx-wind-strong-5",
+      "fol-wx-wind-strong-6"
+    ],
+    "wx-wind-gale": [
+      "fol-wx-wind-gale-1",
+      "fol-wx-wind-gale-2",
+      "fol-wx-wind-gale-3",
+      "fol-wx-wind-gale-4"
+    ],
+    "wx-wind-muffled": [
+      "fol-wx-wind-muffled-1",
+      "fol-wx-wind-muffled-2",
+      "fol-wx-wind-muffled-3",
+      "fol-wx-wind-muffled-4"
+    ],
+    "wx-sand": [
+      "fol-wx-sand-1",
+      "fol-wx-sand-2",
+      "fol-wx-sand-3",
+      "fol-wx-sand-4"
+    ],
+    "wx-blizzard": [
+      "fol-wx-blizzard-1",
+      "fol-wx-blizzard-2",
+      "fol-wx-blizzard-3"
+    ],
+    "wx-whirl": [
+      "fol-wx-whirl-1",
+      "fol-wx-whirl-2"
+    ],
+    "wx-hail": [
+      "fol-wx-hail-1",
+      "fol-wx-hail-2",
+      "fol-wx-hail-3"
+    ],
+    "wx-gust": [
+      "fol-wx-gust-1",
+      "fol-wx-gust-2",
+      "fol-wx-gust-3",
+      "fol-wx-gust-4",
+      "fol-wx-gust-5"
+    ],
+    "wx-thunder-near": [
+      "fol-wx-thunder-near-1",
+      "fol-wx-thunder-near-2"
+    ],
+    "wx-thunder-far": [
+      "fol-wx-thunder-far-1",
+      "fol-wx-thunder-far-2"
+    ],
+    "wx-hail-metal": [
+      "fol-wx-hail-metal-1",
+      "fol-wx-hail-metal-2"
+    ],
+    "wx-debris-clatter": [
+      "fol-wx-debris-clatter-1",
+      "fol-wx-debris-clatter-2"
+    ],
+    "wx-debris-soft": [
+      "fol-wx-debris-soft-1",
+      "fol-wx-debris-soft-2",
+      "fol-wx-debris-soft-3"
+    ],
+    "wx-bang": [
+      "fol-wx-bang-1",
+      "fol-wx-bang-2",
+      "fol-wx-bang-3",
+      "fol-wx-bang-4"
+    ],
+    "wx-flap": [
+      "fol-wx-flap-1",
+      "fol-wx-flap-2",
+      "fol-wx-flap-3",
+      "fol-wx-flap-4"
+    ],
+    "wx-tree-split": [
+      "fol-wx-tree-split-1"
+    ],
+    "wx-fire-hiss": [
+      "fol-wx-fire-hiss-1"
+    ],
+    "wx-umbrella": [
+      "fol-wx-umbrella-1"
     ]
   },
   "updated": "2026-11-24"

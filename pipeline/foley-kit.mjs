@@ -20,6 +20,7 @@ const HIT = { mix: "normal", opt: ["--first", "--len", "0.55"] };
 const SWISH = { mix: "soft", opt: ["--first", "--len", "0.5"] };
 const GUN = { mix: "loud", opt: ["--first", "--len", "1.1"] };
 const DOOR = { mix: "normal", opt: ["--first", "--len", "1.6"] };
+const WXBED = { mix: "soft", opt: ["--bed", "--len", "4", "--fade", "0.6", "--max", "3"] }; // weather beds (the last two options = the count)
 const R = {
   // footsteps: walk / run per surface
   "step-concrete-walk": { ...STEP, src: ["footsteps-walk-concrete", "footsteps-concrete-slow", "footsteps-soft-concrete", "footsteps-out-concrete", "footsteps-concrete-night"] },
@@ -295,6 +296,38 @@ const R = {
   "boat-ship-horn": { mix: "loud", opt: ["--first", "--len", "2.8", "--allow-voice"], src: ["boat-ship-horn"] },
   "boat-thud": { mix: "normal", opt: ["--first", "--len", "1.4"], src: ["boat-hull-thud"] },
   "boat-gurgle": { mix: "normal", opt: ["--first", "--len", "2.6"], src: ["boat-sink-gurgle"] },
+  // weather pass (2026-11-24; engine H2Stage.WX.events → pipeline/h2/foley.mjs, FOLEY_V 17). BEDS (rain / wind / sand / snow / whirl / hail): the
+  // engine cues one every ≈ 3.2 s while the weather lasts → 4 s slices of the steadiest stretches, 0.6 s equal-power fades, levelled (foley_kit.py
+  // --bed), mix "soft" (sfxmix never cuts a soft cue at the next line, it only ducks it). `wx-*` sources = ElevenLabs takes made for this pass
+  // (audio-lib gen-sfx, 2026-11-24); the bright EL rain / hail takes are low-passed (--lp) against hiss (their hf share 0.58–0.78). A source
+  // written [id, [opts]] adds its own slicer options (a gale low-passed = heard from indoors; a clipped source declipped with --af).
+  "wx-rain-light": { ...WXBED, src: [["wx-drizzle", ["--lp", "7500"]]] },
+  "wx-rain": { ...WXBED, src: [["wx-rain-steady", ["--lp", "7500"]]] },
+  "wx-rain-heavy": { ...WXBED, opt: [...WXBED.opt.slice(0, -2), "--max", "2"], src: ["amb-storm-downpour", "amb-storm-downpour--take2", "amb-downpour-river", "amb-rain-heavy-night"] },
+  "wx-rain-roof": { ...WXBED, src: ["wx-rain-tin-roof", "rain-on-tarp-night"] }, // rain-heavy-roof left out: clipped source (0.28 % of samples)
+  "wx-rain-muffled": { ...WXBED, opt: [...WXBED.opt.slice(0, -2), "--max", "2"], src: ["amb-rain-window", "amb-rain-window--take2", ["wx-rain-steady", ["--lp", "900", "--max", "1"]]] },
+  "wx-wind-breeze": { ...WXBED, opt: [...WXBED.opt.slice(0, -2), "--max", "2"], src: ["amb-motorway-day-wind", "night-wind-yard", "wind-day-high"] }, // not amb-fields-dusk-wind: 80 % of it is > 5 kHz hiss
+  "wx-wind-strong": { ...WXBED, opt: [...WXBED.opt.slice(0, -2), "--max", "2"], src: ["amb-wind", "amb-wind--take2", "amb-moor-wind"] },
+  "wx-wind-gale": { ...WXBED, src: ["wx-gale-howl", "wind-high-balcony"] },
+  "wx-wind-muffled": { ...WXBED, src: [["wx-gale-howl", ["--lp", "650"]], ["wind-high-balcony", ["--lp", "650"]]] },
+  "wx-sand": { ...WXBED, opt: [...WXBED.opt.slice(0, -2), "--max", "2"], src: ["amb-dust-storm", "amb-dust-storm--take2"] },
+  "wx-blizzard": { ...WXBED, src: ["wx-blizzard"] },
+  "wx-whirl": { ...WXBED, src: ["wx-whirlwind"] },
+  "wx-hail": { ...WXBED, src: [["wx-hail-ground", ["--lp", "9000"]]] },
+  // one-shots: a gust swelling and passing (one window around its loudest moment), thunder (near = the crack at the start; far = the roll
+  // around its peak, soft so it rides under a line), hail on metal, debris, a banging sign / window, flapping cloth, a tree split by lightning,
+  // rain hissing on a fire, an umbrella turned inside out
+  "wx-gust": { mix: "soft", opt: ["--bed", "--peak", "--len", "2.8", "--pre", "1.3", "--fade", "0.5", "--fade-out", "0.8"], src: ["wind-gust-low", "pine-gust", "wind-ridge-gust", ["wind-cold-gust", ["--af", "volume=-6dB,adeclip"]], ["wind-high-gust", ["--af", "volume=-6dB,adeclip"]]] },
+  "wx-thunder-near": { mix: "loud", opt: ["--first", "--len", "5.5"], src: [["wx-thunder-crack-a", ["--af", "volume=-6dB,adeclip"]], "wx-thunder-crack-b"] },
+  "wx-thunder-far": { mix: "soft", opt: ["--bed", "--peak", "--len", "5", "--pre", "2", "--fade", "0.3", "--fade-out", "1.2"], src: ["wx-thunder-far", ["thunder-distant", ["--af", "volume=-6dB,adeclip"]]] },
+  "wx-hail-metal": { mix: "normal", opt: ["--bed", "--peak", "--len", "2.2", "--pre", "0.3", "--fade", "0.15", "--fade-out", "0.5"], src: ["hail-clatter-metal", "amb-hail-storm"] },
+  "wx-debris-clatter": { mix: "soft", opt: ["--first", "--len", "1.4", "--af", "volume=-6dB,adeclip"], src: ["empty-tin-roll", "tin-roll"] },
+  "wx-debris-soft": { mix: "soft", opt: ["--bed", "--peak", "--len", "1.6", "--pre", "0.3", "--fade", "0.05", "--fade-out", "0.4", "--lp", "10000"], src: ["wx-leaves-skitter", "leaves-dry-scrape", "paper-flutter-draft"] },
+  "wx-bang": { mix: "normal", opt: ["--first", "--len", "1.4"], src: ["wind-gust-sign", "window-bang-far", "window-casement-bang", "steel-shutter-rattle-wind"] },
+  "wx-flap": { mix: "soft", opt: ["--bed", "--peak", "--len", "1.6", "--pre", "0.3", "--fade", "0.05", "--fade-out", "0.4"], src: [["tarp-flap", ["--af", "volume=-6dB,adeclip"]], "sheets-snap-wind", "netting-wind-flap", "tarp-shake-out"] },
+  "wx-tree-split": { mix: "loud", opt: ["--first", "--len", "2.9", "--af", "volume=-6dB,adeclip"], src: ["willow-split-crash"] }, // its source clips (2.2 % of samples)
+  "wx-fire-hiss": { mix: "soft", opt: ["--bed", "--len", "2.6", "--max", "2", "--fade", "0.25", "--lp", "9000"], src: ["wx-rain-on-fire"] },
+  "wx-umbrella": { mix: "soft", opt: ["--first", "--len", "1.6"], src: ["wx-umbrella-flip"] },
 };
 
 const libP = path.join(CHANNEL_DIR, "audio", "library.json"), kitP = path.join(CHANNEL_DIR, "audio", "foley_kit.json");
@@ -311,11 +344,13 @@ for (const [g, r] of Object.entries(R)) {
   // drop the old items of this group
   lib.items = lib.items.filter((x) => x.foley !== g);
   const ids = [];
-  for (const sid of r.src) {
+  const qcs = [];
+  for (const src of r.src) {
+    const [sid, xo] = Array.isArray(src) ? src : [src, []]; // [id, [options of this source]] — first in the list, so they win
     const it = byId[sid];
     if (!it) { log(`  ! ${g}: source ${sid} not in the library`); continue; }
     const pre = path.join(tmp, `${g}__${sid}`);
-    const p = spawnSync("python", [py, path.join(CHANNEL_DIR, "audio", it.file), pre, ...r.opt], { encoding: "utf8" });
+    const p = spawnSync("python", [py, path.join(CHANNEL_DIR, "audio", it.file), pre, ...xo, ...r.opt], { encoding: "utf8" });
     if (p.status) { log(`  ! ${g}: ${sid} failed ${(p.stderr || "").slice(-200)}`); continue; }
     for (const s of JSON.parse(p.stdout || "[]")) {
       if (s.lead_db > -14 && !r.opt.includes("--first")) continue; // the slice starts inside the tail of the previous hit
@@ -324,11 +359,12 @@ for (const [g, r] of Object.entries(R)) {
       if (q.status) { log(`  ! ${id}: ${q.stderr}`); continue; }
       lib.items.push({ id, type: "sfx", file: rel, tags: ["foley", g], duration: s.dur, mix: r.mix, foley: g, source: `sliced from ${sid} (pipeline/foley-kit.mjs)`, license: it.license || "" });
       ids.push(id);
+      if (s.hf != null) qcs.push(`${s.dur}s hf ${s.hf} clip ${s.clip}`);
     }
   }
   kit.groups[g] = ids;
   made += ids.length;
-  log(`${g}: ${ids.length} hit(s)`);
+  log(`${g}: ${ids.length} hit(s)${g.startsWith("wx-") && qcs.length ? ` · ${qcs.join(" | ")}` : ""}`); // weather pass: the slicer's measurement (hf = energy share > 5 kHz, clip = |x| > 0.98)
 }
 kit.updated = new Date().toISOString().slice(0, 10);
 writeJson(kitP, kit);

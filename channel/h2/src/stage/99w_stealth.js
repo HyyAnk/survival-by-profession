@@ -295,7 +295,7 @@
         g.plan = g.A ? g.A.do : null;
       }
       const ev = (g, t, kind, extra) => g.ev.push({ t, kind, ...(extra || {}) });
-      const sightR = (g, t, tg) => { let d = dark; if (tg && lights.some((o) => Math.hypot((o.x ?? 0) - tg.x, (o.y ?? 0) - tg.y) < (o.r || 160) * 1.2)) d *= 0.3; return (g.cfg.sight ?? 9) * (1 - 0.6 * d) * (smokeAt(t) ? 0.4 : 1); };
+      const sightR = (g, t, tg) => { let d = dark; if (tg && lights.some((o) => Math.hypot((o.x ?? 0) - tg.x, (o.y ?? 0) - tg.y) < (o.r || 160) * 1.2)) d *= 0.3; return (g.cfg.sight ?? 9) * (1 - 0.6 * d) * (smokeAt(t) ? 0.4 : 1) * (S._wxSight ? S._wxSight(t) : 1); }; // weather pass: haze / rain / a storm's dark shorten sight
       const cosHalf = (g) => Math.cos((((g.cfg.cone ?? 110) / 2) * Math.PI) / 180);
       const stepTo = (S2, p, goal, v) => { const d = dM(S2, p, goal); if (d < 1e-4) return [goal[0], goal[1], true]; const f = Math.min(1, (v * DT49) / d); return [p[0] + (goal[0] - p[0]) * f, p[1] + (goal[1] - p[1]) * f, f >= 1]; };
       const R = (g, salt) => rng(hash(`st49r:${S.seed}:${g.id}:${salt}`))();
@@ -345,7 +345,7 @@
             for (const n of allN) {
               if (n.t > t) break; if (n.t <= t - DT49 - 1e-6) continue;
               if (n.self === g.id || n.self === g.key || (n.src === g.id) || n.heard.includes(g.id)) continue;
-              const d = dM(S, P, [n.x, n.y]), thr = n.r * (cfg.hear ?? 1) * ((b && b.beh === "still") ? 0.5 : 1);
+              const d = dM(S, P, [n.x, n.y]), thr = n.r * (cfg.hear ?? 1) * ((b && b.beh === "still") ? 0.5 : 1) * (S._wxHear ? S._wxHear(n.t) : 1); // weather pass: rain / wind mask the noise
               if (d > thr) continue;
               n.heard.push(g.id);
               const loud = d <= 0.7 * thr || /stone|bottle|can|clatter|glass|gunshot|bang|slam|shout|snarl|crash|land|burst/.test(n.kind);

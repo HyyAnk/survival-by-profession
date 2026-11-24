@@ -5,7 +5,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { CHANNEL_DIR, readJson } from "../lib/common.mjs";
 
-export const FOLEY_V = 16; // v16 (merge 2026-11-24): the stealth pass and the boats 3-D pass (motion 49) each bumped to 15 on their own branch — one shared bump; boats: engines by throttle, pull cord, slams / slaps, paddles, anchor chain, horn, hull thuds — v15 (2026-11-24): stealth pass — throws / landings / missteps, the dead growling / sniffing / snarling, heartbeat + breath out, hush windows (H2Stage.STEALTH.events / hush). v14 (merge 2026-11-24): the injury (11), restraints (12), locks (13), small fire / cooking, climb / cross and crowd-push passes landed together — their branches each bumped to 11–13 on their own, so one shared bump recomputes every episode once. v13: locks pass (keys, bolts, padlocks, rattles, ricochet, splinter, keypad — H2Stage.LOCKS.events; 11 = injury, 12 = restraints (cuffs / zip / rope / chains / padlocks, H2Stage.RST.events): on a merge take the max) — v10: blasts / fire / smoke (motion 45: bangs near / indoors / far + debris, ignitions, molotov smash + throw, fire crackle / roar bed, smoke hiss, coughs) — v9: water (motion 43: wade steps, swim strokes, plunges, rising / climbing out, boats lapping, wet steps in the rain) — v8: animals (hooves by gait, horse whinny / snort, dog bark / growl / yelp) — v7: archery (bow / crossbow release, arrow flight + landing, crank, pull / quiver) — v6: natural step cadence, root-speed gating (> 28 u/s), zombie/metal attenuation, max 2 steps/s (v5: motion 32 ext; v4: spatial)
+export const FOLEY_V = 17; // v17 (2026-11-24): weather pass — rain / wind / sand / snow / whirl / hail beds every ≈ 3.2 s, gusts, thunder near / far, hail on metal, blown debris, bangs, flaps, a tree split, rain on a fire, an umbrella (H2Stage.WX.events; groups wx-*) — v16 (merge 2026-11-24): the stealth pass and the boats 3-D pass (motion 49) each bumped to 15 on their own branch — one shared bump; boats: engines by throttle, pull cord, slams / slaps, paddles, anchor chain, horn, hull thuds — v15 (2026-11-24): stealth pass — throws / landings / missteps, the dead growling / sniffing / snarling, heartbeat + breath out, hush windows (H2Stage.STEALTH.events / hush). v14 (merge 2026-11-24): the injury (11), restraints (12), locks (13), small fire / cooking, climb / cross and crowd-push passes landed together — their branches each bumped to 11–13 on their own, so one shared bump recomputes every episode once. v13: locks pass (keys, bolts, padlocks, rattles, ricochet, splinter, keypad — H2Stage.LOCKS.events; 11 = injury, 12 = restraints (cuffs / zip / rope / chains / padlocks, H2Stage.RST.events): on a merge take the max) — v10: blasts / fire / smoke (motion 45: bangs near / indoors / far + debris, ignitions, molotov smash + throw, fire crackle / roar bed, smoke hiss, coughs) — v9: water (motion 43: wade steps, swim strokes, plunges, rising / climbing out, boats lapping, wet steps in the rain) — v8: animals (hooves by gait, horse whinny / snort, dog bark / growl / yelp) — v7: archery (bow / crossbow release, arrow flight + landing, crank, pull / quiver) — v6: natural step cadence, root-speed gating (> 28 u/s), zombie/metal attenuation, max 2 steps/s (v5: motion 32 ext; v4: spatial)
 
 /** FFmpeg acoustic filter chain for spatial audio: distance low-pass + subtle indoor early reflections + constant-power stereo pan. */
 export function spatialFilter({ pan = 0, dist = 0, room = false } = {}) {
@@ -108,6 +108,24 @@ export function hash01(s) { let h = 2166136261; for (const c of String(s)) { h ^
 // ---- planned SFX already cover an event: a cue of the same class near it (build drops the foley cue)
 // [class, matches, never (a handling / other sound that only shares a word: a pump rack is not a round, a tap running is not a step)]
 const PLAN_CLASS = [
+  // weather pass (2026-11-24, FOLEY_V 17): first — "thunder-boom" is no blast, "hail-clatter" no hit, "rain-on-tarp" no flap. Beds (rain / wind /
+  // storm / sand / snow / whirl / hail) cover the foley beds of their class for the planned cue's length (a loop / an amb- bed: the rest of the
+  // shot); "storm" covers rain + wind (WX_COVER). Weather words that are something else stay out (brass-rain, drain, windmill, wind-down …).
+  ["thunder", /thunder|lightning-(crack|strike)/, /crowd-feet|thunder-roll-city|hooves|stampede|train|feet/],
+  ["treesplit", /(tree|willow|oak|trunk)-(split|crack)|lightning-split/, /(?!)/],
+  ["hail", /(^|-)hail(storm)?(-|$)|hailstones?/, /coins/],
+  ["sandst", /sand-?storm|dust-storm|grit-hiss/, /(?!)/],
+  ["blizzard", /blizzard|snow-?storm|sleet-wind|winter-wind/, /(?!)/],
+  ["whirl", /whirlwind|tornado|twister|dust-devil/, /(?!)/],
+  ["storm", /(^|-)storm(-|$)|hurricane|typhoon|monsoon|tempest/, /brainstorm|^trailer|lamp|shout|voice|door|gate/],
+  ["firehiss", /rain-(on-)?fire|fire-rain-hiss|embers-rain/, /(?!)/],
+  ["umbrella", /umbrella-(snap|flip|inside-out|invert|whump)/, /(?!)/],
+  ["rain", /(^|-)rain(-|$)|downpour|drizzle|rainfall/, /brass-rain|glass|shards|bodies-rain|coins|whisper|swarm|^trailer|rain-cut|ballast|stops|last-drops|thinning|drip|door|gate/],
+  ["gust", /(^|-)gusts?(-|$)/, /door|corridor|window|sign/],
+  ["flap", /tarp-flap|flag-(flap|snap)|sheets-snap-wind|netting-wind-flap|cloth-flap|wind-flap/, /(?!)/],
+  ["wxbang", /wind-gust-sign|wind-bang|sign-bang|window-bang|casement-bang|shutter-rattle-wind/, /(?!)/],
+  ["wxdebris", /leaves-(skitter|blow|scatter|scrape)|debris-(skitter|blow|clatter)|paper-(skitter|flutter)|wind-debris/, /(?!)/],
+  ["wind", /(^|-)winds?(-|$)|(^|-)windy(-|$)|breeze|(^|-)gale(-|$)|howl(ing)?-wind|draught/, /wind-down|windmill|wind-chime|clock-wind|dial-wind|siren-wind|glide-wind|unwind|rewind|apu|turbine|fan-wind|corridor|door|gate|bandage|radio|voice|laugh|shout|scream/],
   // motion 45 (2026-11-23): blasts, fire, smoke — before "gun" / "hit" (a planned explosion / crackle covers the engine's own)
   ["bang", /explosion|explode|(^|-)blast(-|$)|grenade-blast|he-shell|shell-(impact|burst)|(^|-)boom(-|$)|flashbang|charge-blast/, /shotgun|horn|door-slam|blast-door|gate|siren|bass|jerrycan|metal-boom|pistol|rifle|stage-boom|scaffold|ramp|ball|bay-door|fire-door|wave|sea/],
   ["debris", /debris-(settle|fall)/, /(?!)/],
@@ -142,15 +160,36 @@ const PLAN_CLASS = [
   ["door", /(^|-)door(-|$)|shutter|hatch|latch|gate-(slam|creak|clang|shut|open)/, /pounding|fists|hammer|knock|rattle|strain|hands|bang-far|far/],
 ];
 export function planClass(name) { for (const [k, re, no] of PLAN_CLASS) if (re.test(name) && !no.test(name)) return k; return null; }
-const WIN = { bang: [-0.4, 0.8], debris: [-0.6, 1.5], ignite: [-0.4, 0.6], smash: [-0.3, 0.3], throwb: [-0.3, 0.5], firebed: [-3, 30], hiss: [-1, 6], cough: [-0.5, 1], swish: [-0.2, 0.15], step: [-0.05, 2.6], gun: [-0.25, 0.9], hit: [-0.2, 0.2], fall: [-0.3, 0.35], door: [-0.5, 0.6], spray: [-0.4, 1.0], pin: [-0.4, 0.4], bow: [-0.25, 0.3], whoosh: [-0.2, 0.3], crank: [-0.6, 1.4], apull: [-0.4, 0.5], hoof: [-0.1, 2.5], animal: [-0.4, 0.6], wade: [-0.05, 2.6], swim: [-0.05, 2.6], splash: [-0.3, 0.5], lap: [-0.2, 3.2] };
-/** the foley cues of one shot that a planned SFX does not already cover; `sfx` = the shot's planned cues (shot clock) */
-export function foleyFor(cues, sfx = [], shotDur = Infinity) {
+// weather pass: a kit group → the foley class of its cue (foley.mjs add(k)); a planned cue of WX_COVER[class] also covers it
+const WX_CLASS = { "wx-rain-light": "rain", "wx-rain": "rain", "wx-rain-heavy": "rain", "wx-rain-roof": "rain", "wx-rain-muffled": "rain",
+  "wx-wind-breeze": "wind", "wx-wind-strong": "wind", "wx-wind-gale": "wind", "wx-wind-muffled": "wind", "wx-sand": "sandst", "wx-blizzard": "blizzard",
+  "wx-whirl": "whirl", "wx-hail": "hail", "wx-hail-metal": "hail", "wx-gust": "gust", "wx-thunder-near": "thunder", "wx-thunder-far": "thunder",
+  "wx-debris-clatter": "wxdebris", "wx-debris-soft": "wxdebris", "wx-bang": "wxbang", "wx-flap": "flap", "wx-tree-split": "treesplit",
+  "wx-fire-hiss": "firehiss", "wx-umbrella": "umbrella" };
+export function weatherClass(group) { return WX_CLASS[group] || "weather"; }
+const WX_COVER = { storm: ["rain", "wind", "gust"], sandst: ["wind", "gust"], blizzard: ["wind", "gust"], whirl: ["wind", "gust"], wind: ["gust"] };
+const WX_BED = new Set(["rain", "wind", "storm", "sandst", "blizzard", "whirl", "hail"]); // planned beds: a cue covers its own length
+const covers = (pk, qk) => pk === qk || !!(WX_COVER[pk] && WX_COVER[pk].includes(qk));
+const WIN = { bang: [-0.4, 0.8], debris: [-0.6, 1.5], ignite: [-0.4, 0.6], smash: [-0.3, 0.3], throwb: [-0.3, 0.5], firebed: [-3, 30], hiss: [-1, 6], cough: [-0.5, 1], swish: [-0.2, 0.15], step: [-0.05, 2.6], gun: [-0.25, 0.9], hit: [-0.2, 0.2], fall: [-0.3, 0.35], door: [-0.5, 0.6], spray: [-0.4, 1.0], pin: [-0.4, 0.4], bow: [-0.25, 0.3], whoosh: [-0.2, 0.3], crank: [-0.6, 1.4], apull: [-0.4, 0.5], hoof: [-0.1, 2.5], animal: [-0.4, 0.6], wade: [-0.05, 2.6], swim: [-0.05, 2.6], splash: [-0.3, 0.5], lap: [-0.2, 3.2],
+  // weather pass: beds (a planned one-shot of a bed class with no dur covers ≈ its own 4.5 s; a loop / amb- bed / dur: see foleyFor)
+  rain: [-0.5, 4.5], wind: [-0.5, 4.5], sandst: [-0.5, 4.5], blizzard: [-0.5, 4.5], whirl: [-0.5, 4.5], hail: [-0.5, 4.5], gust: [-0.6, 2.5],
+  thunder: [-1.0, 4.0], treesplit: [-0.6, 1.0], firehiss: [-1.0, 3.0], umbrella: [-0.4, 0.5], flap: [-0.5, 1.2], wxbang: [-0.4, 0.6], wxdebris: [-0.4, 1.0] };
+/** the foley cues of one shot that a planned SFX does not already cover; `sfx` = the shot's planned cues (shot clock). `beds` (weather pass,
+ *  optional) = names of the looped beds running under the whole shot (the scene's ambience, a loop cued on an earlier shot of the scene): a
+ *  bed of a weather class drops this shot's foley weather beds of that class (a planned "amb-storm-downpour" = no auto rain / wind on top). */
+export function foleyFor(cues, sfx = [], shotDur = Infinity, beds = []) {
   const planned = (sfx || []).map((c) => (typeof c === "string" ? { name: c, at: 0 } : c)).filter((c) => !c._m28 && !c._m29)
-    .map((c) => ({ k: planClass(String(c.name || "")), at: +c.at || 0, dur: c.dur != null && Number.isFinite(+c.dur) ? +c.dur : null }));
+    .map((c) => {
+      const name = String(c.name || ""), k = planClass(name), dur = c.dur != null && Number.isFinite(+c.dur) ? +c.dur : null;
+      // a weather bed planned as a loop / an amb- bed with no length runs on past this shot: it covers the rest of it
+      return { k, at: +c.at || 0, dur: dur ?? (WX_BED.has(k) && (c.loop || /^amb-/.test(name)) ? Infinity : null) };
+    });
+  const bedK = [].concat(beds || []).map((b) => planClass(String(b || ""))).filter((k) => WX_BED.has(k));
   return (cues || []).filter((q) => {
     if (q.at < 0 || q.at > shotDur + 0.05) return false;
+    if (WX_BED.has(q.k) && bedK.some((k) => covers(k, q.k))) return false;
     const w = WIN[q.k];
     if (!w) return true;
-    return !planned.some((p) => p.k === q.k && q.at >= p.at + w[0] && q.at <= p.at + (q.k === "step" && p.dur ? p.dur : w[1]));
+    return !planned.some((p) => covers(p.k, q.k) && q.at >= p.at + w[0] && q.at <= p.at + ((q.k === "step" || WX_BED.has(p.k)) && p.dur ? p.dur : w[1]));
   });
 }

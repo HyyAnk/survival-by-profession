@@ -63,6 +63,8 @@ export function stripCarry(plan) {
     for (const o of (t.stage && t.stage.objects) || []) if (o && o.sf_carry && o.sf_carry.auto) delete o.sf_carry; // small fires: the carried state is re-made each run
     if (t.stage && t.stage.pushDownAuto) { delete t.stage.pushDown; delete t.stage.pushDownAuto; } // motion 48: the carried pushables are re-made each run
     if (t.stage && t.stage.hide_carry && t.stage.hide_carry._auto) delete t.stage.hide_carry; // stealth pass: re-made each run
+    if (t.stage && t.stage.weather_carry && t.stage.weather_carry._auto) delete t.stage.weather_carry; // weather pass: re-made each run
+    if (t.stage && Array.isArray(t.stage.thunder_carry) && t.stage.thunder_carry.some((q) => q && q._auto)) delete t.stage.thunder_carry; // weather pass: thunder heard after the cut
     if (!t.stage || !t.stage.carry) continue;
     if (t.stage.carry.was) t.stage.actors = t.stage.carry.was.actors;
     delete t.stage.carry; n++;
@@ -185,8 +187,39 @@ function carryPush(E, plan, durOf, isStage, rep) {
   if (rep) rep.pushDown = n;
 }
 
+// weather pass (2026-11-24, guide/weather.md "One weather per scene"): ONE weather state runs through a scene — every stage shot of the same scene
+// that does not write its own `stage.weather` gets `stage.weather_carry` = the state the previous weather shot ENDED on (its kind, the intensity /
+// wind after its ramp, the snow lying so far, lightning on / off), so the rain never stops at a cut. A shot that writes its own weather starts a new
+// state (weather-check.mjs flags it as JUMP when it differs from the carried one without a ramp). Runs for every episode (cast.json `carry` not needed):
+// shots without weather are never mounted. A time skip in the line keeps the weather (the gate allows a change there).
+export function carryWeather(dir, plan, E0, rep) {
+  const shots = plan.shots.filter((s) => s && s.stage && s.stage.plate && (!s.layout || s.layout === "full"));
+  if (!shots.some((s) => s.stage.weather != null)) return 0;
+  const E = E0 || loadEngine(dir), WX = E.H2Stage && E.H2Stage.WX; if (!WX) return 0;
+  const durOf = (s) => Math.max(0.2, (s.end ?? 0) - (s.start ?? 0));
+  let scene = null, cur = null, n = 0, pend = [];
+  for (const s of shots) {
+    if (s.scene !== scene) { scene = s.scene; cur = null; pend = []; }
+    if (pend.length) { s.stage.thunder_carry = pend.map((q) => ({ ...q, _auto: true })); pend = []; }
+    if (s.stage.weather === false) { cur = null; continue; }
+    if (s.stage.weather == null) { if (cur) { s.stage.weather_carry = { ...cur, from_shot: cur.from_shot, _auto: true }; n++; } else continue; }
+    let S; try { S = E.mountShot(s, durOf(s)); } catch (e) { continue; }
+    const m = WX.summary(S); if (!m) continue;
+    const dd = durOf(s); pend = (m.pending || []).filter((q) => q.T > 0).map((q) => ({ T: q.T, dist: q.dist, x: q.x })); void dd;
+    const W = WX.state(S), c = W.c, d = durOf(s);
+    const settle = c.settle != null || m.p === "snow" ? (() => { const st = c.settle, from = typeof st === "number" ? st : st && typeof st === "object" ? st.from ?? 0.4 : m.p === "snow" ? 0.35 : 0, rate = st && typeof st === "object" ? st.rate ?? 0 : m.p === "snow" ? 0.01 * m.intensity : 0; return +Math.min(1, from + rate * d).toFixed(3); })() : undefined;
+    cur = { kind: m.kind, intensity: m.intensity, wind: { dir: m.dir, speed: m.windEnd, ...(c.wind && typeof c.wind === "object" && c.wind.gust != null && !Array.isArray(c.wind.gust) ? { gust: c.wind.gust } : {}) },
+      ...(settle != null ? { settle: { from: settle, rate: c.settle && typeof c.settle === "object" ? c.settle.rate ?? 0 : undefined } } : {}),
+      ...(c.lightning !== undefined && !Array.isArray(c.strikes) ? { lightning: c.lightning } : {}), ...(c.debris !== undefined ? { debris: c.debris } : {}), ...(c.night !== undefined ? { night: c.night } : {}),
+      from_shot: s.stage.weather != null ? s.id : (cur && cur.from_shot) };
+  }
+  if (rep) rep.weather = n;
+  return n;
+}
+
 export function applyCarry(dir, plan, opts = {}) {
   stripCarry(plan);
+  try { carryWeather(dir, plan, null, null); } catch (e) { /* weather carry must never stop the merge: weather-check reports a broken state */ }
   const cast = readJson(path.join(dir, "h2", "cast.json"), {});
   if (!cast.carry) return null;
   const E = loadEngine(dir);
