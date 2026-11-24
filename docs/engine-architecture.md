@@ -64,6 +64,7 @@ or by these names:
 | water (motion 43) | `99d_water43` | `99n_water43` (+ one line in `60f_e029_set_pieces` wade: `it.wlFn`) |
 | blasts / fire / smoke (motion 45) | `99e_blast45` | `99o_blast45` (+ the `S.m45` flag in `30_shot_runtime`) |
 | barricades (motion 46) | `99f_barricade46` | `99r_barricade46` |
+| locks on doors / gates / shutters (no motion level) | — | `99v_locks` (wraps the draw of hinge / slidedoor / rolldoor; guide/locks.md) |
 | per-episode kits / set pieces | `30a`–`30f` (E009–E024), `40_ep_e025_e029`, `60a`–`60e` (E030–E034), `70a`–`70c` (E035–E038, E019, E020), `80_robots_sp01_e016`, `96_e018_v13_items`, `97b_e018_v13b` | `50a`–`50f` (E019–E025), `60b`–`60h` (E026–E030), `70a`–`70e` (E031–E032), `80a`–`80f` (E033–E036), `85a`–`85c` (E037, E019, E038), `90a`–`90f` (SP01, E019 collapse), `94b_e038_v08`, `94c_e016_meridian`, `99h_e018_v13b` |
 
 ### Gates: motion level first, episode id only for three old fixes

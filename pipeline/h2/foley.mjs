@@ -291,6 +291,25 @@ function runShot(s) {
       add("b46", grp, at, g[1], `barricade ${e.kind}`, e.kind + (e.by || "") + e.t, { pan: Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0, room: indoor });
     }
   }
+  // ---- locks pass (2026-11-24, no motion level: only shots with a lock have events): keys, the key turning / missing, bolts, padlocks,
+  // a locked door / chained gate rattling under a strain, a round off a padlock, the jamb splintering, a crowbar, picks, a keypad, a bar
+  if (H2Stage.LOCKS) {
+    let ev = []; try { ev = H2Stage.LOCKS.events(S); } catch (e) { ev = []; }
+    const GL = { jingle: ["lk-jingle", 0.55], turn: ["lk-turn", 0.6], fumble: ["lk-fumble", 0.55], keys_drop: ["lk-keys-drop", 0.7], bolt: ["lk-bolt", 0.7], snap: ["lk-snap", 0.65],
+      unsnap: ["lk-unsnap", 0.55], chain: ["chain-rattle", 0.6], rattle: ["lk-rattle", 0.75], ricochet: ["lk-ricochet", 0.9], splinter: ["lk-splinter", 0.95], pry: ["lk-pry", 0.75],
+      pick: ["lk-pick", 0.45], beep: ["lk-beep", 0.45], ok: ["lk-ok", 0.55], bad: ["lk-bad", 0.6], maglock: ["lk-maglock", 0.5], bar: ["lk-bar", 0.8], fall: ["lk-fall", 0.6],
+      cut: ["chain-cut", 0.9], snip: ["lk-snap", 0.55], bang: ["door-slam", 0.95] };
+    for (const e of ev) {
+      const g = GL[e.kind]; if (!g) continue;
+      const at = toShot(e.t); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      let grp = g[0];
+      if (e.kind === "rattle" && e.chain) grp = "lk-gate-rattle";
+      if (e.kind === "bang" && e.metal) grp = "door-slam-metal";
+      if (e.kind === "fall" && e.chain) grp = "chain-release";
+      const vol = g[1] * (e.soft ? 0.6 : 1) * (e.kind === "rattle" ? Math.min(1.2, 0.8 + 0.25 * (e.force || 1)) : 1);
+      add("lock", grp, at, vol, `lock ${e.kind}${e.door ? ` (${e.door})` : ""}`, "lk" + e.kind + e.t, { pan: Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0, room: indoor });
+    }
+  }
   // ---- rounds
   for (const ob of S.objs || []) {
     const o = ob.o; if (!o || o.type !== "gunfire") continue;

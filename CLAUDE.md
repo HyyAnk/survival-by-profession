@@ -361,6 +361,14 @@ handle), `stack`, `moves[].by` pushed with push_walk, `topple`; pair_carry `load
 `pieces` skid / shake / crack, `brace` actors jolt, `breach` opens a gap with arms, `collapse`), brace / pull / chop poses (`*46`), auto foley
 (nails, bangs, cracks, topples, chops). At motion 46: an arm by a written blow jerks back, a gap actor killed leaves its arms limp, a brace pose by an
 assault door jolts unnamed — `pipeline/h2/guide/barricades.md`, regress `m46_check`.
+**Locks** (2026-11-24, no motion level, opt-in): any measured door / gate / shutter gets `lock { kind: padlock_hasp | chain_padlock | bolt |
+deadbolt | door_chain | crossbar | zip_handles | keypad, state, side, with, len, at, size, strain, arms, painted }` (door object or
+`doors[name].lock`) — hardware drawn on the painted door, the door held at the lock's limit (a `strain` = the dead pushing: it rattles, the
+chain goes taut, `arms` through the gap; unlocked while pushed = it bursts), a lock painted on the plate covered by `painted.patch`; steps
+`try_door`, `unlock` / `lock` (`fumble`, `drop`), `slide_bolt`, `chain_up`, `bar_door`, `keypad`, `pick_lock`, `cut_lock`, `shoot_lock`,
+`pry`, `kick_in`, `shoulder_door`; lock foley from engine events; state carried to the next shot of the place (`stage.lock_carry`, carry.mjs);
+gate `node pipeline/h2/lock-check.mjs <ep> --part N` clean (OPEN / STATE / KIND / THRU / GAP / STEP, run by h2-merge) —
+`pipeline/h2/guide/locks.md`, regress `lk_check`.
 **Scenes inside a car** (owner 2026-11-23, no motion level): `car_cabin` (view `side` = the car cut away on a tracking shot, `front` =
 through the windscreen, `rear` = from the back seat; the PLATE is the outside with no car in it), seats `driver` / `passenger` / `back` / `back2` /
 `back3` (`ride` + `seat`; a posed rider stays seated), the drive `speed` / `steer` / `brake` / `bumps` / `crash` moves the riders; a car seen from

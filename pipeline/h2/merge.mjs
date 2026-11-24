@@ -164,6 +164,14 @@ for (const p of problems) log(`  ! ${p}`);
   for (const l of rows.slice(0, 25)) log(`  ! text-fit: ${l}`);
   log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → move / resize the note, phone or screen (node pipeline/h2/text-fit.mjs <ep dir> --part N)` : `  ${sum}`);
 }
+// locks (locks pass 2026-11-24, guide/locks.md): lock-check.mjs — OPEN / STATE / KIND / THRU / GAP / STEP
+{
+  const lx = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "lock-check.mjs"), dir, "--report", "--json", path.join(dir, "h2", "lock_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const lines = (lx.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^lock-check:/.test(l)) || `lock-check: failed (${(lx.stderr || "").trim().split("\n").pop() || lx.status})`;
+  const rows = lines.filter((l) => /^(OPEN|STATE|KIND|THRU|GAP|STEP)\s/.test(l));
+  for (const l of rows.slice(0, 25)) log(`  ! lock-check: ${l}`);
+  log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → fix the part files (guide/locks.md; node pipeline/h2/lock-check.mjs <ep dir> --part N)` : `  ${sum}`);
+}
 // plate margins (2026-11-23 debt pass, backlog: a reused plates_meta.ext stretched plates, H2-E018 v05): ext-check.mjs
 {
   const { checkExt } = await import("./ext-check.mjs");

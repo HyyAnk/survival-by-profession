@@ -649,7 +649,89 @@
       "fol-cough-1",
       "fol-cough-2",
       "fol-cough-3"
+    ],
+    "lk-jingle": [
+      "fol-lk-jingle-1",
+      "fol-lk-jingle-2",
+      "fol-lk-jingle-3",
+      "fol-lk-jingle-4"
+    ],
+    "lk-turn": [
+      "fol-lk-turn-1",
+      "fol-lk-turn-2",
+      "fol-lk-turn-3",
+      "fol-lk-turn-4"
+    ],
+    "lk-fumble": [
+      "fol-lk-fumble-1",
+      "fol-lk-fumble-2"
+    ],
+    "lk-keys-drop": [
+      "fol-lk-keys-drop-1",
+      "fol-lk-keys-drop-2"
+    ],
+    "lk-bolt": [
+      "fol-lk-bolt-1",
+      "fol-lk-bolt-2",
+      "fol-lk-bolt-3",
+      "fol-lk-bolt-4"
+    ],
+    "lk-snap": [
+      "fol-lk-snap-1",
+      "fol-lk-snap-2",
+      "fol-lk-snap-3"
+    ],
+    "lk-unsnap": [
+      "fol-lk-unsnap-1",
+      "fol-lk-unsnap-2"
+    ],
+    "lk-rattle": [
+      "fol-lk-rattle-1",
+      "fol-lk-rattle-2",
+      "fol-lk-rattle-3"
+    ],
+    "lk-gate-rattle": [
+      "fol-lk-gate-rattle-1",
+      "fol-lk-gate-rattle-2",
+      "fol-lk-gate-rattle-3"
+    ],
+    "lk-ricochet": [
+      "fol-lk-ricochet-1"
+    ],
+    "lk-splinter": [
+      "fol-lk-splinter-1",
+      "fol-lk-splinter-2",
+      "fol-lk-splinter-3"
+    ],
+    "lk-pry": [
+      "fol-lk-pry-1",
+      "fol-lk-pry-2"
+    ],
+    "lk-pick": [
+      "fol-lk-pick-1",
+      "fol-lk-pick-2"
+    ],
+    "lk-beep": [
+      "fol-lk-beep-1",
+      "fol-lk-beep-2"
+    ],
+    "lk-ok": [
+      "fol-lk-ok-1",
+      "fol-lk-ok-2"
+    ],
+    "lk-bad": [
+      "fol-lk-bad-1"
+    ],
+    "lk-maglock": [
+      "fol-lk-maglock-1"
+    ],
+    "lk-bar": [
+      "fol-lk-bar-1"
+    ],
+    "lk-fall": [
+      "fol-lk-fall-1",
+      "fol-lk-fall-2"
     ]
   },
-  "updated": "2026-11-23"
+  "updated": "2026-11-24"
 }
