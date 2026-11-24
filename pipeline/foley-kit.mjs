@@ -263,6 +263,21 @@ const R = {
   "cp-cart-rattle": { mix: "normal", opt: ["--first", "--len", "1.4"], src: ["trolley-rattle-run", "cart-rattle", "trolley-squeak"] },
   "cp-plastic": { ...HIT, opt: ["--first", "--len", "0.7"], src: ["cable-drum-rattle", "bottles-bounce-concourse"] },
   "cp-cloth": { mix: "soft", opt: ["--first", "--len", "1.0"], src: ["tent-pole-snap", "tarp-flap", "tent-canvas-flap"] },
+  // stealth pass (2026-11-24): a thrown thing (whoosh, clatter / smash), a misstep (glass crunch, a can kicked, a board creak, a twig), the
+  // dead sniffing (a wet rasping breath — the library has no true sniff) / growling as they hear / snarling as they spot, the held breath's
+  // heartbeat and the shaky breath out after it
+  "sl-throw": { ...SWISH, opt: ["--first", "--len", "0.6"], src: ["throw-whoosh-soft", "whoosh-throw"] },
+  "sl-clatter-stone": { mix: "normal", opt: ["--first", "--len", "1.2"], src: ["loose-stones-tumble", "metal-clatter-small"] },
+  "sl-clatter-can": { mix: "normal", opt: ["--first", "--len", "1.4"], src: ["empty-tin-roll", "can-rattle"] },
+  "sl-bottle-smash": { mix: "loud", opt: ["--first", "--len", "1.5"], src: ["bottle-smash-glass-floor", "glass-break"] },
+  "sl-glass-crunch": { mix: "normal", opt: ["--first", "--len", "0.9"], src: ["glass-crunch-step", "glass-crunch"] },
+  "sl-board-creak": { mix: "normal", opt: ["--first", "--len", "1.2"], src: ["floorboard-creak", "floorboard-creak-inside"] },
+  "sl-twig": { mix: "normal", opt: ["--first", "--len", "0.7"], src: ["twig-snap", "branch-snap", "twig-snap-small"] },
+  "sl-sniff": { mix: "soft", opt: ["--first", "--len", "1.3"], src: ["dead-breath-tunnel", "breath-behind-door", "dead-wake-rasp"] },
+  "sl-growl": { mix: "normal", opt: ["--first", "--len", "1.5"], src: ["zombie-growl-close", "zombie-groan-low", "turned-nurse-rasp"] },
+  "sl-snarl": { mix: "loud", opt: ["--first", "--len", "1.4"], src: ["zombie-snarl-close", "zombie-snarl-lunge"] },
+  "sl-heartbeat": { mix: "soft", opt: ["--first", "--len", "2.8"], src: ["heartbeat-tense", "heartbeat-slow"] },
+  "sl-breath-out": { mix: "soft", opt: ["--first", "--len", "1.6"], src: ["exhale-relief", "breath-slow-out"] },
 };
 
 const libP = path.join(CHANNEL_DIR, "audio", "library.json"), kitP = path.join(CHANNEL_DIR, "audio", "foley_kit.json");

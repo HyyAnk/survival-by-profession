@@ -1017,6 +1017,55 @@
       "fol-cp-cloth-1",
       "fol-cp-cloth-2",
       "fol-cp-cloth-3"
+    ],
+    "sl-throw": [
+      "fol-sl-throw-1"
+    ],
+    "sl-clatter-stone": [
+      "fol-sl-clatter-stone-1",
+      "fol-sl-clatter-stone-2"
+    ],
+    "sl-clatter-can": [
+      "fol-sl-clatter-can-1",
+      "fol-sl-clatter-can-2"
+    ],
+    "sl-bottle-smash": [
+      "fol-sl-bottle-smash-1",
+      "fol-sl-bottle-smash-2"
+    ],
+    "sl-glass-crunch": [
+      "fol-sl-glass-crunch-1",
+      "fol-sl-glass-crunch-2"
+    ],
+    "sl-board-creak": [
+      "fol-sl-board-creak-1",
+      "fol-sl-board-creak-2"
+    ],
+    "sl-twig": [
+      "fol-sl-twig-1",
+      "fol-sl-twig-2",
+      "fol-sl-twig-3"
+    ],
+    "sl-sniff": [
+      "fol-sl-sniff-1",
+      "fol-sl-sniff-2",
+      "fol-sl-sniff-3"
+    ],
+    "sl-growl": [
+      "fol-sl-growl-1",
+      "fol-sl-growl-2"
+    ],
+    "sl-snarl": [
+      "fol-sl-snarl-1",
+      "fol-sl-snarl-2"
+    ],
+    "sl-heartbeat": [
+      "fol-sl-heartbeat-1",
+      "fol-sl-heartbeat-2"
+    ],
+    "sl-breath-out": [
+      "fol-sl-breath-out-1",
+      "fol-sl-breath-out-2"
     ]
   },
   "updated": "2026-11-24"

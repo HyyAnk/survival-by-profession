@@ -299,6 +299,7 @@ for (const s of shots) {
     for (const w of S._lkwarn || []) W(s.id, `lock: ${w}`); // locks pass (stage.js 99v_locks.js, guide/locks.md): an unknown kind / door, a lock step on a door without a lock, a long walk to the lock
     for (const w of S._rswarn || []) W(s.id, `restraints: ${w}`); // bound actors (stage.js "RESTRAINTS PASS", guide/restraints.md): a go past a chain, blows mapped for tied hands, a free without a binding, front ↔ back without step_through
     for (const w of S._clwarn || []) W(s.id, `climb: ${w}`); // cross / climb / press (stage.js "CLIMB / CROSS PASS", guide/climbing.md): an unknown obstacle, a climb the injury forbids, too high alone, a long gun with no sling, the dead climbing — the full gate is pipeline/h2/cross-check.mjs
+    for (const w of S._st49warn || []) W(s.id, `stealth: ${w}`); // hide / sneak_to / misstep / distract / near_miss (stage.js "STEALTH PASS", guide/stealth.md): an unknown spot, a missing obj / target, a watcher that never looked away — the full gate is pipeline/h2/stealth-check.mjs
     const out = {};
     const N = 12;
     let nanHit = null;

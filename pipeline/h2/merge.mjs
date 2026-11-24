@@ -192,6 +192,15 @@ for (const p of problems) log(`  ! ${p}`);
   if (rows.length > 25) log(`  ! push-check: … ${rows.length - 25} more in h2/push_check.json`);
   if (rows.length || !/clean|nothing to push/.test(sum)) log(`  ! ${sum} → fix the part files (guide/crowd-push.md; node pipeline/h2/push-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
 }
+// hiding from the dead (stealth pass 2026-11-24, guide/stealth.md): stealth-check.mjs — SEEN / SPOTTED / UNHEARD / NOSPOT / BODIES / WARN
+{
+  const sc = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "stealth-check.mjs"), dir, "--report", "--json", path.join(dir, "h2", "stealth_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const lines = (sc.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^stealth-check:/.test(l)) || `stealth-check: failed (${(sc.stderr || "").trim().split("\n").pop() || sc.status})`;
+  const rows = lines.filter((l) => !/^stealth-check:/.test(l));
+  for (const l of rows.slice(0, 25)) log(`  ! stealth-check: ${l}`);
+  if (rows.length > 25) log(`  ! stealth-check: … ${rows.length - 25} more in h2/stealth_check.json`);
+  if (rows.length || !/clean|no stealth/.test(sum)) log(`  ! ${sum} → fix the part files (guide/stealth.md; node pipeline/h2/stealth-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
+}
 // text fits the frame and reads in time (owner 2026-11-24, H2-E018 25:05 / 5:47 / 5:31): text-fit.mjs — CROP / LATE / SQUEEZE
 {
   const tx = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "text-fit.mjs"), dir, "--report", "--json", path.join(dir, "h2", "text_fit.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
