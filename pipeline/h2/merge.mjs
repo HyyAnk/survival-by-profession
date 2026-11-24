@@ -192,6 +192,15 @@ for (const p of problems) log(`  ! ${p}`);
   if (rows.length > 25) log(`  ! push-check: … ${rows.length - 25} more in h2/push_check.json`);
   if (rows.length || !/clean|nothing to push/.test(sum)) log(`  ! ${sum} → fix the part files (guide/crowd-push.md; node pipeline/h2/push-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
 }
+// boats (boats 3-D pass, motion 49, guide/boats.md "Boats 3-D (motion 49)"): boat-check.mjs — OFFBOARD / LAND / WAKE / MOOR
+{
+  const bc = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "boat-check.mjs"), dir, "--json", path.join(dir, "h2", "boat_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const lines = (bc.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^boat-check:/.test(l)) || `boat-check: failed (${(bc.stderr || "").trim().split("\n").pop() || bc.status})`;
+  const rows = lines.filter((l) => !/^boat-check:/.test(l));
+  for (const l of rows.slice(0, 25)) log(`  ! boat-check: ${l}`);
+  if (rows.length > 25) log(`  ! boat-check: … ${rows.length - 25} more in h2/boat_check.json`);
+  if (rows.length || !/clean|no boats/.test(sum)) log(`  ! ${sum} → fix the part files (guide/boats.md; node pipeline/h2/boat-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
+}
 // text fits the frame and reads in time (owner 2026-11-24, H2-E018 25:05 / 5:47 / 5:31): text-fit.mjs — CROP / LATE / SQUEEZE
 {
   const tx = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "text-fit.mjs"), dir, "--report", "--json", path.join(dir, "h2", "text_fit.json")], { encoding: "utf8", maxBuffer: 1 << 26 });

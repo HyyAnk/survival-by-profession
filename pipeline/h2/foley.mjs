@@ -539,6 +539,39 @@ function runShot(s) {
       add("climb", e.g, at, (e.vol ?? 0.7) * (sz ? clamp(sz.k, 0.6, 1.1) : 1), e.why, e.key, { pan, dist: sz ? sz.dist : 0, room: indoor && !/collapse|strain/.test(e.g) });
     }
   }
+  // ---- boats 3-D pass (motion 49, 2026-11-24; FOLEY_V 15): outboard / inboard / ship / jet-ski engines by throttle (a cue per ≈ 2.4 s of a run),
+  // the pull cord + the catch, hull slams in a sea, slaps at rest in a chop, oar / paddle strokes, the anchor chain out / in, horns, thuds against a
+  // dock / a body run down, splashes (the dead struck off, a lifebuoy landing), a sinking boat gurgling, a mooring line creaking (H2Stage.B49.events;
+  // only 3-D boats — motion 49 or the new kinds — and mooring / buoy_throw objects make events)
+  if (H2Stage.B49 && H2Stage.B49.events) {
+    let ev = []; try { ev = H2Stage.B49.events(S, dur) || []; } catch (e) { ev = []; }
+    const ENG = { outboard: "boat-outboard", inboard: "boat-inboard", ship: "boat-ship", jetski: "boat-jetski" };
+    for (const e of ev) {
+      const at = toShot(e.t); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      let g = null, v = 0.6;
+      if (e.kind === "motor") { g = ENG[e.engine] || "boat-inboard"; v = 0.35 + 0.5 * clamp(e.k || 0, 0, 1); }
+      else if (e.kind === "catch" || e.kind === "start") { g = e.engine === "outboard" || e.kind === "catch" ? "boat-start" : ENG[e.engine] || "boat-inboard"; v = 0.75; }
+      else if (e.kind === "cord") { g = "boat-cord"; v = 0.7; }
+      else if (e.kind === "slam") { g = "boat-slam"; v = 0.6 + 0.35 * clamp(e.k || 1, 0, 1.2); }
+      else if (e.kind === "slap") { g = "boat-slap"; v = 0.35; }
+      else if (e.kind === "oar") { g = "boat-oar"; v = 0.45; }
+      else if (e.kind === "paddle") { g = "boat-paddle"; v = 0.4; }
+      else if (e.kind === "anchor_drop") { g = "boat-anchor-drop"; v = 0.85; }
+      else if (e.kind === "anchor_haul") { g = "boat-anchor-haul"; v = 0.75; }
+      else if (e.kind === "horn") { g = "boat-horn"; v = 0.9; }
+      else if (e.kind === "ship_horn") { g = "boat-ship-horn"; v = 1; }
+      else if (e.kind === "thud" || e.kind === "land_deck") { g = "boat-thud"; v = e.kind === "thud" ? 0.8 : 0.5; }
+      else if (e.kind === "land_shore") { g = "step-wood-walk"; v = 0.6; }
+      else if (e.kind === "splash") { g = (e.size ?? 0.6) >= 0.75 ? "splash-body" : "splash-small"; v = 0.5 + 0.4 * (e.size ?? 0.6); }
+      else if (e.kind === "grab") { g = "splash-small"; v = 0.4; }
+      else if (e.kind === "gurgle") { g = "boat-gurgle"; v = 0.75; }
+      else if (e.kind === "rope" || e.kind === "rope_throw") { g = "rs-rope-creak"; v = e.kind === "rope" ? 0.3 : 0.5; }
+      if (!g) continue;
+      const C = camAt(at), off = C && Number.isFinite(e.x) && Number.isFinite(e.y) && !onFrame([e.x, e.y], C.r, 260);
+      const far = Number.isFinite(e.s) ? clamp(Math.sqrt(e.s / 0.9), 0.45, 1.1) : 1;
+      add("boat49", g, at, v * far * (off ? 0.6 : 1), `${e.boat || e.obj || "boat"} ${e.kind}`, `${e.boat || e.obj}${e.kind}${e.t.toFixed(2)}`, { pan: Number.isFinite(e.x) && C ? panOf(e.x, C) : 0, dist: Number.isFinite(e.s) ? clamp((0.5 - e.s) / 0.45, 0, 1) : 0 });
+    }
+  }
   // ---- doors: `hinge` / `rolldoor` keys
   const pm = E.plates[s.stage.plate] || {};
   for (const ob of S.objs || []) {
