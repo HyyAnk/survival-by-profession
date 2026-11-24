@@ -62,6 +62,7 @@ export function stripCarry(plan) {
     if (t.stage && t.stage.lock_carry && t.stage.lock_carry._auto) delete t.stage.lock_carry; // locks pass: re-made each run
     for (const o of (t.stage && t.stage.objects) || []) if (o && o.sf_carry && o.sf_carry.auto) delete o.sf_carry; // small fires: the carried state is re-made each run
     if (t.stage && t.stage.pushDownAuto) { delete t.stage.pushDown; delete t.stage.pushDownAuto; } // motion 48: the carried pushables are re-made each run
+    if (t.stage && t.stage.hide_carry && t.stage.hide_carry._auto) delete t.stage.hide_carry; // stealth pass: re-made each run
     if (!t.stage || !t.stage.carry) continue;
     if (t.stage.carry.was) t.stage.actors = t.stage.carry.was.actors;
     delete t.stage.carry; n++;
@@ -134,6 +135,31 @@ function carrySmallFire(E, plan, durOf, isStage, rep) {
     const d = durOf(s); prevEnd = SF.stateAt(S, d).map((q) => ({ ...q, next: q.type === "campfire" ? SF.nextKeys(S, q.id, d) : null }));
   }
   if (rep) rep.smallfire = n;
+}
+
+// stealth pass (2026-11-24, guide/stealth.md "Across cuts"): someone still hiding when a shot ends (in the closet, under the table, behind the counter,
+// playing dead …) is still hiding in the next shots of the same place (same plate, same scene, no `cut`) that do not start their own hiding:
+// `stage.hide_carry: { <actor key>: { spot, x, y, obj?, pose?, face? }, _auto: true }` — the engine puts him there from t 0 (no walk, a closet's
+// door already shut) and makes the dead aware. Only shots with stealth in them are mounted.
+const ST_RE = /"(sneak_to|play_dead|hold_breath|near_miss|misstep|distract|peek|aware|hide_carry|pov_mask|noises)"|"hide":\s*\{/;
+function carryHide(E, plan, durOf, isStage, rep) {
+  const STL = E.H2Stage && E.H2Stage.STEALTH; if (!STL) return;
+  let last = null, plate = null, scene = null, n = 0;
+  for (const s of plan.shots) {
+    if (!isStage(s)) continue;
+    if (s.stage.plate !== plate || s.scene !== scene || s.stage.cut || s.cut) { last = null; plate = s.stage.plate; scene = s.scene; }
+    if (last && Object.keys(last).length && !s.stage.hide_carry) {
+      const keys = new Set((s.stage.actors || []).map((a) => a.key || String(a.who || "").split("@")[0]));
+      const hc = {}; for (const [k, v] of Object.entries(last)) if (keys.has(k)) hc[k] = v;
+      if (Object.keys(hc).length) { s.stage.hide_carry = { ...hc, _auto: true }; n++; }
+    }
+    if (!ST_RE.test(JSON.stringify(s.stage))) { last = null; continue; }
+    let S; try { S = E.mountShot(s, durOf(s)); } catch (e) { last = null; continue; }
+    const d = durOf(s), now = {};
+    for (const w of STL.hides(S)) if (w.t1 >= d - 0.05 && w.t0 < d) now[w.key] = { spot: w.kind, x: Math.round(w.x), y: Math.round(w.y), ...(w.obj && w.obj !== "auto" && !/^(hide_box|vehicle|furniture)$/.test(w.obj) ? { obj: w.obj } : {}), ...(w.pose ? { pose: w.pose } : {}) };
+    last = now;
+  }
+  if (rep) rep.hide = n;
 }
 
 // crowd-push pass (motion 48, guide/crowd-push.md): what a crowd / a shove / a vehicle knocked over (or rolled / shoved away) stays so in every
@@ -347,6 +373,7 @@ export function applyCarry(dir, plan, opts = {}) {
   carryLocks(E, plan, durOf, isStage, rep);
   carrySmallFire(E, plan, durOf, isStage, rep);
   carryPush(E, plan, durOf, isStage, rep);
+  carryHide(E, plan, durOf, isStage, rep);
   if (opts.report !== false) writeJson(path.join(dir, "h2", "carry_report.json"), rep);
   const by = {}; for (const it of rep.items) by[it.code] = (by[it.code] || 0) + 1;
   if (!opts.quiet) {

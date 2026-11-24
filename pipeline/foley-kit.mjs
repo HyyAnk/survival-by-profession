@@ -273,7 +273,7 @@ const R = {
   "sl-glass-crunch": { mix: "normal", opt: ["--first", "--len", "0.9"], src: ["glass-crunch-step", "glass-crunch"] },
   "sl-board-creak": { mix: "normal", opt: ["--first", "--len", "1.2"], src: ["floorboard-creak", "floorboard-creak-inside"] },
   "sl-twig": { mix: "normal", opt: ["--first", "--len", "0.7"], src: ["twig-snap", "branch-snap", "twig-snap-small"] },
-  "sl-sniff": { mix: "soft", opt: ["--first", "--len", "1.3"], src: ["dead-breath-tunnel", "breath-behind-door", "dead-wake-rasp"] },
+  "sl-sniff": { mix: "soft", opt: ["--first", "--len", "1.6"], src: ["zombie-sniff-close", "zombie-sniff-low"] },
   "sl-growl": { mix: "normal", opt: ["--first", "--len", "1.5"], src: ["zombie-growl-close", "zombie-groan-low", "turned-nurse-rasp"] },
   "sl-snarl": { mix: "loud", opt: ["--first", "--len", "1.4"], src: ["zombie-snarl-close", "zombie-snarl-lunge"] },
   "sl-heartbeat": { mix: "soft", opt: ["--first", "--len", "2.8"], src: ["heartbeat-tense", "heartbeat-slow"] },

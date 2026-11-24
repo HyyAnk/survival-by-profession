@@ -42,6 +42,8 @@
     POSE.st_creep = () => CYCLE.st_creep(0.25);
     CYCLE.st_lowrun = (ph) => { const p = CYCLE.run(ph, { lean: 34 }); return { ...p, bob: (p.bob || 0) + 12, ht: 6, arms: p.arms.map((a, i) => ({ a: a.a * 0.55 + 18, e: 96 + 6 * i })) }; };
 
+    // a stone in the hand (distract): a small grey lump held in the fist
+    PROPS.st_stone = (g) => { el("path", { d: "M-2.2,0 Q-2,-2 0,-2.3 Q2.1,-2 2.3,0 Q2,2 0,2.1 Q-2,2 -2.2,0 Z", fill: "#8d8a82", stroke: INK, "stroke-width": 0.7 }, g); };
     // ---- the dead
     // sniffing the air: the head tipped up and forward, the arms half down (the reach dropped), weight forward
     POSE.z_sniff = () => ({ lean: 12, ht: -20, legs: [{ a: 9, k: 6 }, { a: -7, k: 3 }], arms: [{ a: 50, e: -6 }, { a: 42, e: -10 }] });

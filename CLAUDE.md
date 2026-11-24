@@ -405,12 +405,14 @@ LONGGUN / DEAD / NOOB; h2-merge runs it); foley FOLEY_V 12 — `pipeline/h2/guid
 metres (footfalls by gait × the plate surface, `misstep`, a thrown thing landing, talk / `shout`, gunfire, doors, glass, blasts, lock / push events,
 an actor's `noise { r }`, `stage.noises`) and see in a cone (blocked in 3-D by plate cut-outs / solid obstacles between them, darkness, smoke; a
 crouched / prone / still / hidden figure is hard to see; a suspicion meter) → hear / investigate (stopping at the first counter) / sniff / search /
-lose interest and wander back into their plan, or spot / snarl / charge — simulated once at mount (actors get steps, crowd members a track).
+lose interest and wander back into their plan, or spot / snarl / charge (walking round counters: `aware.path: false` = stop at the first one),
+idle heads glance back over the shoulder — simulated once at mount (actors get steps, crowd members a track); a hider still hidden at a cut is
+carried into the next shot of the place (carry.mjs `stage.hide_carry`).
 Hero steps: `hide: { spot: behind | under_table | under_bed | under_car | closet | locker | in_vehicle | among_bodies | tall_grass | water, at?, obj? }`
 (an OBJECT — `hide: true` keeps "off stage"; closets / lockers get an engine `hide_box` with louvres, OBJ `tall_grass`), `play_dead`, `hold_breath`
 (cheeks, heartbeat, hush), `sneak_to { to, via, gait (st_creep default), dash }` (freezes while a head is turned this way, dashes when all look
 away), `misstep`, `distract { throw: stone | bottle | can, to }`, `peek`; the dead: `near_miss { target }`, `sniff`, `search`; `aware { sight, cone,
-hear, spot: false | t, return, … }`; `stage.pov_mask` (slats / keyhole / gap). Hide him BEFORE the dead come in; behind a counter right against it.
+hear, spot: false | t, return, … }`; `stage.pov_mask` (slats / keyhole / gap). Hide him BEFORE the dead come in (`behind` snaps him against the nearest cover).
 Gate `node pipeline/h2/stealth-check.mjs <ep> --part N` clean (SEEN / SPOTTED / UNHEARD / NOSPOT / BODIES; h2-merge runs it); threat-check counts a
 hidden / sneaking unspotted hero as in cover and flags OPEN (in the open beside aware dead, unseen by luck); foley FOLEY_V 15 (`sl-*`, hush windows
 → duck_fx.py) — `pipeline/h2/guide/stealth.md`, regress `st_check`, debug `pipeline/h2/stealth-debug.mjs`.

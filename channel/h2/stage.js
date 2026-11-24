@@ -54930,7 +54930,7 @@
     function active(S) {
       if (S._st49on != null) return S._st49on;
       const st = S.shot.stage || {};
-      let on = !!(st.stealth || st.aware || Array.isArray(st.noises) || st.pov_mask);
+      let on = !!(st.stealth || st.aware || Array.isArray(st.noises) || st.pov_mask || (isObj(st.hide_carry) && Object.keys(st.hide_carry).some((k) => k !== "_auto")));
       if (!on) on = S.list.some((A) => (A.aware != null && A.aware !== false) || (A.do || []).some(stealthStep));
       if (!on) on = (st.crowd || []).some((C) => C && C.aware != null && C.aware !== false);
       return hid(S, "_st49on", on);
@@ -55115,6 +55115,33 @@
       }
       return g;
     }
+    // path finding round counters (2026-11-24 b): the straight line to the goal crosses the depth line of a cut-out / solid obstacle inside its
+    // x-span → walk along its own side to the nearer end (0.45 m clear of it, inside the plate's walk band), cross there, go on to the goal; up to
+    // four in a row. No end inside the walk band, or a detour longer than `aware.detour` (12 m) more than the straight line → it stops at the
+    // counter and sniffs over it (keepSide). `aware.path: false` = always stop at the first counter (the scripted near miss over a counter).
+    function routeTo(S, P, goal, cfg) {
+      if (cfg && cfg.path === false) return [keepSide(S, P, goal)];
+      const wk = (plateMeta(S.plate) || {}).walk || [-200, 0, 2120, 1080], pts = [];
+      let cur = P.slice(); const g = goal.slice();
+      for (let guard = 0; guard < 4; guard++) {
+        let hit = null, hu = 2;
+        for (const B of blockers(S)) {
+          if (B.grass || (cur[1] < B.z) === (g[1] < B.z) || Math.abs(g[1] - cur[1]) < 1e-6) continue;
+          const u = (B.z - cur[1]) / (g[1] - cur[1]), x = cur[0] + u * (g[0] - cur[0]), xs = B.poly.map((p) => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs);
+          if (x < x0 - 4 || x > x1 + 4 || u >= hu) continue;
+          hu = u; hit = { B, x0, x1 };
+        }
+        if (!hit) break;
+        const { B, x0, x1 } = hit, k = sAt49(S, cur[0], B.z), m = (0.45 / MU) * k, sideY = cur[1] < B.z ? B.z - 10 : B.z + 10, farY = cur[1] < B.z ? B.z + 10 : B.z - 10;
+        const ends = [x0 - m, x1 + m].filter((x) => x >= wk[0] - 40 && x <= wk[2] + 40);
+        const cost = (x) => dM(S, cur, [x, sideY]) + dM(S, [x, sideY], [x, farY]) + dM(S, [x, farY], g);
+        ends.sort((a, b) => cost(a) - cost(b));
+        if (!ends.length || cost(ends[0]) > ((cfg && cfg.detour) ?? 12) + dM(S, cur, g)) { pts.push(keepSide(S, cur, g)); return pts; }
+        pts.push([ends[0], sideY], [ends[0], farY]); cur = [ends[0], farY];
+      }
+      pts.push(g);
+      return pts;
+    }
     // ---------------------------------------------------------------- 6. the simulation (once per mount, 0.1 s grid)
     function simulate(S) {
       const agents = agentsOf(S), targets = targetsOf(S), D = S.shotDur || 4, N = Math.max(1, Math.ceil(D / DT49) + 1);
@@ -55144,20 +55171,22 @@
       const cosHalf = (g) => Math.cos((((g.cfg.cone ?? 110) / 2) * Math.PI) / 180);
       const stepTo = (S2, p, goal, v) => { const d = dM(S2, p, goal); if (d < 1e-4) return [goal[0], goal[1], true]; const f = Math.min(1, (v * DT49) / d); return [p[0] + (goal[0] - p[0]) * f, p[1] + (goal[1] - p[1]) * f, f >= 1]; };
       const R = (g, salt) => rng(hash(`st49r:${S.seed}:${g.id}:${salt}`))();
+      // walk along the route (s.route), the last point = the goal; true when the goal is reached
+      const follow = (s, P, v) => { while (s.route && s.route.length > 1 && dM(S, P, s.route[0]) < 0.12) s.route.shift(); const goal = s.route && s.route.length ? s.route[0] : P; const r = stepTo(S, P, goal, v); if (r[2] && s.route && s.route.length > 1) { s.route.shift(); r[2] = false; } return { x: r[0], y: r[1], done: r[2] && (!s.route || s.route.length <= 1), dir: goal[0] - P[0] }; };
       for (let i = 0; i < N; i++) {
         const t = i * DT49;
         for (const g of agents) {
           const s = g.s, cfg = g.cfg, scripted = s.scr.some(([a, b]) => t >= a && t < b);
-          let b = null;
+          let b = null; s.lookF = null;
           if (s.mode === "idle" || scripted) {
             b = g.base(t);
             s.pos = [b.x, b.y]; s.gait = b.moving ? "plan" : null;
             s.face = b.face; s.view = b.view; s.pose = null; s.gaze = 0;
-            if (!b.moving && !scripted && inWin(g.glance, t) && !b.down && !b.bang) { s.face = -b.face; s.view = "side"; s.pose = "z_listen"; }
+            if (!b.moving && !scripted && inWin(g.glance, t) && !b.down && !b.bang && b.view !== "back" && b.view !== "front") s.lookF = -b.face; // the head turns to look back (the body stays)
             if (b.down || b.bang || b.hidden) { g.track[i] = { t, x: s.pos[0], y: s.pos[1], face: s.face, mode: "off", plan: true }; continue; }
           }
           const P = s.pos;
-          const fv = s.view === "back" ? [0, 1] : s.view === "front" ? [0, -1] : [s.face, 0];
+          const fv = s.lookF != null ? [s.lookF, 0] : s.view === "back" ? [0, 1] : s.view === "front" ? [0, -1] : [s.face, 0];
           // ---- sight → the suspicion meter per target
           if (!(cfg.blind) && s.mode !== "charge" && s.mode !== "spot" && (cfg.offscreen || (P[0] > -20 && P[0] < 1940))) {
             for (const A of targets) {
@@ -55201,15 +55230,15 @@
             s.next = (n.kind === "step" && n.r < 2) ? "search" : (n.kind === "step" ? (dM(S, P, [n.x, n.y]) < n.r * 0.6 ? "investigate" : "search") : "investigate");
             if (!/stone|bottle|can|clatter|glass|gunshot|bang|slam|shout|snarl|crash|land|burst|misstep/.test(n.kind) && !(n.kind === "step") && dM(S, P, [n.x, n.y]) > n.r * 0.7) s.next = "search";
             const j = [(R(g, "jx" + i) - 0.5) * 1.2, (R(g, "jy" + i) - 0.5) * 0.6], k = sAt49(S, n.x, n.y) / MU;
-            s.goalN = keepSide(S, P, [n.x + j[0] * k, n.y + j[1] * k * 0.35]);
+            s.goalN = [n.x + j[0] * k, n.y + j[1] * k * 0.35];
             ev(g, t, "hear", { nk: n.kind, src: n.src, x: n.x, y: n.y });
           }
           // ---- the state machine
           if (!scripted) switch (s.mode) {
-            case "hear": if (t >= s.until) { if (s.next === "investigate" && cfg.investigate !== false) { s.mode = "investigate"; s.goal = s.goalN; ev(g, t, "investigate"); } else { s.mode = "search"; s.until = t + 1.4 + 0.6 * R(g, "se" + i); s.goal = null; } } break;
+            case "hear": if (t >= s.until) { if (s.next === "investigate" && cfg.investigate !== false) { s.mode = "investigate"; s.goal = s.goalN; s.route = routeTo(S, P, s.goalN, cfg); ev(g, t, "investigate"); } else { s.mode = "search"; s.until = t + 1.4 + 0.6 * R(g, "se" + i); s.goal = null; } } break;
             case "investigate": {
-              const [x, y, done] = stepTo(S, P, s.goal, cfg.speed ?? M_SPD.shamble); s.pos = [x, y]; s.gait = "shamble"; s.pose = null;
-              if (Math.abs(s.goal[0] - P[0]) > 1) s.face = Math.sign(s.goal[0] - P[0]);
+              const { x, y, done, dir } = follow(s, P, cfg.speed ?? M_SPD.shamble); s.pos = [x, y]; s.gait = "shamble"; s.pose = null;
+              if (Math.abs(dir) > 1) s.face = Math.sign(dir);
               if (done) { s.mode = "sniff"; s.until = t + 1.4 + 0.5 * R(g, "sn" + i); s.gait = null; s.pose = "z_sniff"; ev(g, t, "sniff"); }
               break;
             }
@@ -55220,20 +55249,23 @@
               break;
             }
             case "back": { // wander back into its own plan (where it would be now: its post, or its walk further on) and carry on with it
-              const bb = g.base(t), goal = [bb.x, bb.y], [x, y, done] = stepTo(S, P, goal, (cfg.speed ?? M_SPD.shamble) * 1.15); s.pos = [x, y]; s.gait = "shamble"; s.pose = null; if (Math.abs(goal[0] - P[0]) > 1) s.face = Math.sign(goal[0] - P[0]);
-              if (done || dM(S, s.pos, goal) < 0.3) { s.mode = "idle"; s.gait = null; s.post = null; ev(g, t, "rejoin"); }
+              const bb = g.base(t), goal = [bb.x, bb.y];
+              if (!s.route || !s.rgoal || dM(S, s.rgoal, goal) > 0.4) { s.route = routeTo(S, P, goal, cfg); s.rgoal = goal; }
+              const { x, y, dir } = follow(s, P, (cfg.speed ?? M_SPD.shamble) * 1.15); s.pos = [x, y]; s.gait = "shamble"; s.pose = null; if (Math.abs(dir) > 1) s.face = Math.sign(dir);
+              if (dM(S, s.pos, goal) < 0.3) { s.route = null; s.rgoal = null; s.mode = "idle"; s.gait = null; s.post = null; ev(g, t, "rejoin"); }
               break; }
-            case "lost": s.gait = null; s.pose = inWin(g.glance, t) ? "z_listen" : null; break;
+            case "lost": s.gait = null; s.pose = null; if (inWin(g.glance, t)) s.lookF = -s.face; break;
             case "spot": { const q = T[s.target][i]; if (q) s.face = Math.sign(q.x - P[0]) || s.face; s.view = "side"; s.pose = "z_stand"; s.gait = null; if (t >= s.until) { s.mode = "charge"; ev(g, t, "charge", { target: s.target }); } break; }
             case "charge": {
               const q = T[s.target][i]; if (!q) { s.gait = null; break; }
               const k = sAt49(S, q.x, q.y) / MU, side = Math.sign(P[0] - q.x) || 1, goal = [q.x + side * 0.55 * k, q.y];
               if (cfg.chase === false) { s.gait = null; break; }
-              const [x, y, done] = stepTo(S, P, goal, cfg.charge ?? M_SPD.sprint); s.pos = [x, y]; s.gait = done ? null : "sprint"; s.pose = "z_stand"; s.face = -side;
+              if (!s.route || !s.rgoal || dM(S, s.rgoal, goal) > 0.5) { s.route = routeTo(S, P, goal, cfg); s.rgoal = goal; }
+              const { x, y, done, dir } = follow(s, P, cfg.charge ?? M_SPD.sprint); s.pos = [x, y]; s.gait = done ? null : "sprint"; s.pose = "z_stand"; s.face = done || s.route.length <= 1 ? -side : Math.sign(dir) || -side;
               break;
             }
           }
-          g.track[i] = { t, x: s.pos[0], y: s.pos[1], face: s.face, view: s.view, mode: s.mode, gait: s.gait, pose: s.pose, gaze: s.gaze, plan: s.mode === "idle" || scripted };
+          g.track[i] = { t, x: s.pos[0], y: s.pos[1], face: s.face, view: s.view, mode: s.mode, gait: s.gait, pose: s.pose, gaze: s.gaze, lb: s.lookF != null ? 1 : 0, plan: s.mode === "idle" || scripted };
         }
       }
       // what heard each noise but did not react (deaf / scripted / charging: listed for the gate)
@@ -55249,10 +55281,9 @@
       for (const [a, b] of g.glance) {
         if (a >= (S.shotDur || 4) - 0.2) continue;
         const ba = g.base(a), bb = g.base(b);
-        if (ba.moving || bb.moving || ba.down || ba.hidden || s.scr.some(([x, y]) => a < y && b > x)) continue;
-        const pz = stAt(S, A, b, g.plan).pose;
-        gl.push({ t: a, face: -ba.face, pose: "z_listen", blend: 0.35, _st49: 1 });
-        gl.push({ t: b, face: ba.face, pose: pz || "z_stand", blend: 0.35, _st49: 1 });
+        if (ba.moving || bb.moving || ba.down || ba.hidden || ba.view !== "side" || s.scr.some(([x, y]) => a < y && b > x)) continue;
+        // the HEAD turns to look back over the shoulder (the CQB kit's lookBack; at motion 28 it turns through the front view), the body stays
+        gl.push({ t: a, lookBack: true, _st49: 1 }, { t: b, lookBack: false, _st49: 1 });
       }
       // the runs where the simulation took it over (between them it follows its own plan again)
       const runs = []; let cur = null;
@@ -55293,7 +55324,7 @@
     // ---------------------------------------------------------------- 8. crowd members drawn from their tracks (chained C._e25)
     function hookCrowds(S, agents) {
       const by = new Map();
-      for (const g of agents) if (g.kind === "crowd" && (g.s.taken != null || g.track.some((q) => q && q.plan && q.pose === "z_listen"))) { if (!by.has(g.C)) by.set(g.C, []); by.get(g.C)[g.mi] = g; }
+      for (const g of agents) if (g.kind === "crowd" && (g.s.taken != null || g.track.some((q) => q && q.plan && q.lb))) { if (!by.has(g.C)) by.set(g.C, []); by.get(g.C)[g.mi] = g; }
       for (const [C, list] of by) {
         const prev = C._e25;
         const fn = (C2, m, mi, tz, plate, z) => {
@@ -55302,20 +55333,37 @@
           const tr = g.track;
           // the sample at this crowd-clock time (the track keeps the crowd clock of each sample)
           let lo = 0, hi = tr.length - 1; while (lo < hi) { const md = (lo + hi + 1) >> 1; if ((tr[md].tz ?? tr[md].t) <= tz + 1e-6) lo = md; else hi = md - 1; }
-          const q = tr[lo]; if (!q || (q.plan && q.pose !== "z_listen")) return prev ? prev(C2, m, mi, tz, plate, z) : null;
-          const K = C.kill ? (crowdKills(C, S.crowds[g.ci].m) || [])[mi] : null; if (K && tz >= K.t) return prev ? prev(C2, m, mi, tz, plate, z) : null;
+          const q = tr[lo]; if (!q) return prev ? prev(C2, m, mi, tz, plate, z) : null;
+          const K = C.kill ? (crowdKills(C, S.crowds[g.ci].m) || [])[mi] : null;
+          if (K && tz >= K.t) { // killed: falls where the TRACK had it at the kill (not where its plan would have been)
+            let kl = 0, kh = tr.length - 1; while (kl < kh) { const md = (kl + kh + 1) >> 1; if ((tr[md].tz ?? tr[md].t) <= K.t + 1e-6) kl = md; else kh = md - 1; }
+            const qk = tr[kl];
+            if (!qk || qk.plan || K.burn) return prev ? prev(C2, m, mi, tz, plate, z) : null;
+            const tau = tz - K.t, J0k = joints(POSE.z_stand()), ms0 = scaleAt(plate, qk.y, qk.x, C.ground) * (C.scale || 1), cSty = C.rest ? H2_E033F.crowdStyle(C, m, K) : K.style, J = downJ(cSty, tau, J0k, K.dur);
+            if (m.F._dust) m.F._dust.setAttribute("opacity", 0);
+            m.cy = qk.y;
+            draw(m.F, { x: qk.x, y: qk.y, s: ms0, face: qk.face || 1, joints: J, expr: "zombie", exprOver: downExpr(tau, K.dur), t: tz, noShadow: false });
+            bodyPuff(m.F, J, tau, K.fx);
+            return true;
+          }
+          if (q.plan && !q.lb) return prev ? prev(C2, m, mi, tz, plate, z) : null;
           const n = tr[Math.min(tr.length - 1, lo + 1)], u = n && n !== q ? clamp(((tz) - (q.tz ?? q.t)) / Math.max(1e-3, (n.tz ?? n.t) - (q.tz ?? q.t)), 0, 1) : 0;
           const x = lerp(q.x, n.x, u), y = lerp(q.y, n.y, u), ms = scaleAt(plate, y, x, C.ground) * (C.scale || 1);
           let pose;
           if (q.gait) { const gt = GAIT[q.gait] || GAIT.shamble; pose = CYCLE[gt.cyc]((q.dist + Math.hypot(x - q.x, y - q.y)) / strideAt(q.gait, ms) + m.ph); }
           else { const sw = Math.sin((tz / m.per) * 2 * Math.PI + m.ph); pose = POSE[q.pose || "z_stand"](); pose.sway = (pose.sway || 0) + 1.6 * sw; }
           m.cy = y;
-          draw(m.F, { x, y, s: ms, face: q.face || 1, pose, expr: "zombie", exprOver: q.gaze ? { gaze: [q.gaze, 0] } : null, t: tz, noShadow: false });
+          const lb = q.lbU || 0; // the head turning back (idle glance): through the front view, then over the shoulder
+          draw(m.F, { x, y, s: ms, face: q.face || 1, pose, expr: "zombie", exprOver: q.gaze ? { gaze: [q.gaze, 0] } : null, t: tz, noShadow: false, ...(lb >= 1 ? { lookBack: true } : lb > 0 ? { lookTurn: lb } : {}) });
           return true;
         };
         Object.defineProperty(C, "_e25", { value: fn, writable: true, configurable: true, enumerable: false });
         // walk distance + crowd clock per sample (the gait cycle's phase)
-        for (const g of list) if (g) { let acc = 0; g.track.forEach((q, i) => { if (!q) return; const p = g.track[i - 1]; if (p && q.gait) acc += Math.hypot(q.x - p.x, q.y - p.y); q.dist = acc; q.tz = crowdClock(C, q.t); }); }
+        for (const g of list) if (g) {
+          let acc = 0; g.track.forEach((q, i) => { if (!q) return; const p = g.track[i - 1]; if (p && q.gait) acc += Math.hypot(q.x - p.x, q.y - p.y); q.dist = acc; q.tz = crowdClock(C, q.t); });
+          // the glance's head turn: 0 → 1 over 0.3 s at its start, back at its end
+          const T2 = g.track; for (let i = 0; i < T2.length; i++) { const q = T2[i]; if (!q || !q.lb) continue; let a = 0, b = 0; while (T2[i - a - 1] && T2[i - a - 1].lb) a++; while (T2[i + b + 1] && T2[i + b + 1].lb) b++; q.lbU = Math.min(1, ((a + 0.5) * DT49) / 0.3, ((b + 0.5) * DT49) / 0.3); }
+        }
       }
     }
 
@@ -55446,7 +55494,8 @@
       // (sneak_to reads the dead as they will move, near misses included); objects a pass made are dropped before it runs again
       const orig = new Map(S.list.map((A) => [A, (A.do || []).slice().sort(byT)]));
       const made = [];
-      const living = S.list.filter((x) => !isDead(x) && orig.get(x).some(stealthStep)), deadL = S.list.filter((x) => isDead(x) && orig.get(x).some(stealthStep));
+      const hcK = isObj(S.shot.stage.hide_carry) ? S.shot.stage.hide_carry : {};
+      const living = S.list.filter((x) => !isDead(x) && (orig.get(x).some(stealthStep) || hcK[x.key])), deadL = S.list.filter((x) => isDead(x) && orig.get(x).some(stealthStep));
       for (const A of living) one(A);
       for (const A of deadL) one(A);
       if (living.some((A) => orig.get(A).some((q) => q.sneak_to))) {
@@ -55454,14 +55503,16 @@
         for (const A of living) one(A);
       }
       function one(A) {
-        const src = orig.get(A);
+        let src = orig.get(A);
+        const hc = isObj(S.shot.stage.hide_carry) ? S.shot.stage.hide_carry[A.key] : null;
+        if (hc && !src.some((q) => q.t < 0.1 && ((isObj(q.hide) && q.hide.spot) || q.play_dead || q.sneak_to))) { A.x = hc.x; A.y = hc.y; src = [{ t: 0, hide: { spot: hc.spot, at: [hc.x, hc.y], ...(hc.obj ? { obj: hc.obj } : {}), ...(hc.pose ? { pose: hc.pose } : {}), ...(hc.face != null ? { face: hc.face } : {}), snap: false, carried: true } }, ...src.filter((q) => !(q._carry && q.pose && q.t < 0.05))]; } // the carry's blend back to the shot's own pose would pull him out
         const out = [];
         const H = [], Pk = [], Bw = [], Sw = [], Nz = [];
         const nowAt = (t) => stAt(S, A, t, out.slice().sort(byT));
         const moveTime = (a, b, gait) => Math.max(0.25, dM(S, a, b) / (M_SPD[gait] || 0.7));
         for (let qi = 0; qi < src.length; qi++) {
           const q = src[qi];
-          if (!stealthStep(q)) { out.push(q); if (H.length && H[H.length - 1].t1 == null && (q.go || q.cycle || (q.pose && !/^st_|peek|crouch/.test(poseName(q.pose))))) closeHide(H[H.length - 1], q.t); continue; }
+          if (!stealthStep(q)) { out.push(q); if (H.length && H[H.length - 1].t1 == null && !q._carry && (q.go || q.cycle || (q.pose && !/^st_|peek|crouch/.test(poseName(q.pose))))) closeHide(H[H.length - 1], q.t); continue; }
           const rest = { ...q }; for (const k of ["hide", "noise", ...STEP_KEYS]) if (k === "hide" ? isObj(q.hide) : k === "noise" ? isObj(q.noise) : true) delete rest[k];
           if (Object.keys(rest).some((k) => k !== "t")) out.push(rest);
           const t = q.t, c = nowAt(t), here = [c.x, c.y];
@@ -55473,19 +55524,33 @@
             let P = spotXY(S, h.at), obj = null;
             if (h.obj) { const ob = S.objs.find((x) => x.o.id === h.obj); if (ob) { obj = ob.o; if (!P) { const p = /vehicle|tractor/.test(obj.type) ? tractorAt(obj, t) : [obj.x, obj.y]; P = [p[0] + (h.dx || 0), p[1] + (h.dy || 0)]; } } else warn(S, `hide: no object "${h.obj}" (${A.key})`); }
             if (!P) P = here;
+            // behind: right against the nearest cut-out / solid obstacle within 1.5 m whose span covers him, on the side away from the dead
+            // (a counter only hides a crouched figure whose feet are at its foot line) — `snap: false` keeps the spot as written
+            if (kind === "behind" && !obj && h.snap !== false) {
+              const nd = nearestDead(P, t) || (agentsOf(S)[0] ? (() => { const b0 = agentsOf(S)[0].base(t); return { x: b0.x, y: b0.y }; })() : null);
+              let best = null, bd = 1.5;
+              for (const B of blockers(S)) {
+                if (B.grass) continue;
+                const xs = B.poly.map((p) => p[0]); if (P[0] < Math.min(...xs) + 6 || P[0] > Math.max(...xs) - 6) continue;
+                const d = Math.abs(dM(S, [P[0], B.z], P)); if (d < bd) { bd = d; best = B; }
+              }
+              if (best) { const side = nd ? (nd.y < best.z ? 1 : -1) : P[1] >= best.z ? 1 : -1, k0 = sAt49(S, P[0], best.z); P = [P[0], best.z + side * Math.max(4, 3 * k0)]; }
+            }
             // lying under something (a bed, a car, a table, prone in grass): the figure's x is its feet — shift it back so the body lies under it
             const nd0 = kind === "closet" || kind === "locker" || kind === "among_bodies" ? null : nearestDead(P, t), fH = h.face ?? (nd0 ? Math.sign(nd0.x - P[0]) || c.face || 1 : null);
             if (obj && /under_bed|under_car/.test(kind) && h.at == null) { const f0 = fH ?? c.face ?? 1, k0 = sAt49(S, P[0], P[1]); P = [P[0] - f0 * 42 * k0, P[1] - (kind === "under_car" ? 8 * k0 : 0)]; }
             // closet / locker without an object: one drawn there (unless box: false = a painted closet the plate already has)
-            if ((kind === "closet" || kind === "locker") && !obj && h.box !== false) { const ob = addObj(S, { type: "hide_box", kind, x: P[0], y: P[1], color: h.color, w: h.w, h: h.h, _auto49: true }, true); made.push(ob); obj = ob.o; }
+            if ((kind === "closet" || kind === "locker") && !obj && h.box !== false) { if (h.carried) P = [h.at[0], h.at[1]]; const ob = addObj(S, { type: "hide_box", kind, x: P[0], y: P[1], color: h.color, w: h.w, h: h.h, _auto49: true }, true); made.push(ob); obj = ob.o; }
             const gait = h.gait || (/under_bed|under_car/.test(kind) ? "crawl" : "sneak");
             let ta = t;
             if (Math.hypot(P[0] - here[0], P[1] - here[1]) > 6) {
               if (obj && obj.type === "hide_box") { const front = [P[0], P[1] + 14 * sAt49(S, P[0], P[1])], d1 = moveTime(here, front, "sneak"); out.push({ t, go: { to: front, dur: d1, gait: "sneak" }, _st49: 1 }); hid(obj, "_door49", [[t + d1 - 0.45, 0], [t + d1 - 0.05, 1]]); out.push({ t: t + d1, go: { to: P, dur: 0.45, gait: "walk" }, _st49: 1 }); ta = t + d1 + 0.45; out.push({ t: ta, face: h.face ?? c.face, _st49: 1 }); obj._door49.push([ta + 0.15, 1], [ta + 0.6, 0]); }
               else { const dur = h.dur || moveTime(here, P, gait); out.push({ t, go: { to: P, dur, gait }, _st49: 1 }); ta = t + dur; }
-            } else if (obj && obj.type === "hide_box") hid(obj, "_door49", [[t, 0.9], [t + 0.5, 0]]);
-            const pose = h.pose || SPOT_POSE[kind];
-            out.push({ t: ta, pose, blend: h.blend ?? 0.35, _st49: 1 });
+            } else if (obj && obj.type === "hide_box") hid(obj, "_door49", h.carried ? [[0, 0]] : [[t, 0.9], [t + 0.5, 0]]);
+            let pose = h.pose || SPOT_POSE[kind];
+            // under a table: the tucked head must stay under the top (the furniture's height in figure units) — else he lies under it
+            if (kind === "under_table" && !h.pose && obj && obj.type === "furniture") { const FUR = (W49().B46 || {}).FUR || {}, Ht = (FUR[obj.kind] || {}).H; if (Ht && heightsOf("st_tuck")[0] * 100 > Ht - 5) pose = "st_prone"; }
+            out.push({ t: ta, pose, blend: h.carried ? 0 : h.blend ?? 0.35, _st49: 1 });
             if (fH != null) out.push({ t: ta, face: fH, _st49: 1 });
             if (obj && (obj.type === "hide_box" || /vehicle|tractor|furniture|bed_line/.test(obj.type))) { // drawn behind every part of it (3-D vehicles sort their parts by their own depths)
               const ob = S.objs.find((x) => x.o === obj), lz = ob && ob.E && Array.isArray(ob.E.layers) ? ob.E.layers.map((l) => l.z).filter(Number.isFinite) : [];
@@ -55545,6 +55610,8 @@
             else {
               const low = LOW_RE.test(poseName(c.pose)) || PRONE_RE.test(poseName(c.pose)), pv = c.pose || "stand", s0 = sAt49(S, here[0], here[1]), f = Math.sign(to[0] - here[0]) || c.face || 1;
               out.push({ t, face: f, pose: low ? "st_throw_wind" : "throw_wind", blend: 0.18, _st49: 1 }, { t: t + 0.32, pose: low ? "st_throw_release" : "throw_release", blend: 0.08, _st49: 1 }, { t: t + 0.85, pose: pv, blend: 0.35, _st49: 1 });
+              // the stone / can / bottle in hand 1 from just before the wind-up until it leaves the hand
+              if (ds.hand !== false) out.push({ t: Math.max(0, t - 0.25), prop: { type: kind === "stone" ? "st_stone" : kind === "can" ? "tin" : "bottle", hand: 1 }, _st49: 1 }, { t: t + 0.34, prop: c.prop ?? null, _st49: 1 });
               const from = [here[0] + f * 10 * s0, here[1] - (low ? 58 : 84) * s0], dm = dM(S, here, to), flight = clamp(0.35 + 0.09 * dm, 0.45, 1.3), t0 = t + 0.34;
               made.push(addObj(S, { type: "__st49_throw", kind, from, to, fy: here[1] + 1, t0, flight, arc: (40 + 18 * dm) * Math.min(1, s0 * 1.6 + 0.3), s: sAt49(S, to[0], to[1]) * 1.4, at: t0 - 0.01 }, true));
               Nz.push({ t: t0 + flight, x: to[0], y: to[1], r: ds.r ?? THROW_R[kind], kind: "land_" + kind, src: A.key, sub: kind, thrown: true, t0 });
@@ -55599,7 +55666,7 @@
       for (const g of ws) {
         const q = g.track[clamp(Math.round(t / DT49), 0, g.track.length - 1)];
         if (!q || q.mode === "off" || q.mode === "spot" || q.mode === "charge") continue;
-        const b = { x: q.x, y: q.y }, fv = q.view === "back" ? [0, 1] : q.view === "front" ? [0, -1] : [q.face || 1, 0];
+        const b = { x: q.x, y: q.y }, fv = q.lb ? [-(q.face || 1), 0] : q.view === "back" ? [0, 1] : q.view === "front" ? [0, -1] : [q.face || 1, 0];
         const d = dM(S, [b.x, b.y], p); if (d > (g.cfg.sight ?? 9) * (1 - 0.6 * darkOf(S))) continue;
         const a = flo(S, b.x, b.y), c = flo(S, p[0], p[1]), v = [c[0] - a[0], c[1] - a[1]], L = Math.hypot(v[0], v[1]) || 1;
         if ((v[0] * fv[0] + v[1] * fv[1]) / L < 0.2) continue;

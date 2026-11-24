@@ -41,7 +41,7 @@ const KEYS = ["sneak_to", "misstep", "distract", "peek", "play_dead", "hold_brea
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const stealthy = (s) => {
   const st = s.stage;
-  if (st.stealth || st.aware || Array.isArray(st.noises) || st.pov_mask) return true;
+  if (st.stealth || st.aware || Array.isArray(st.noises) || st.pov_mask || st.hide_carry) return true;
   if ((st.crowd || []).some((C) => C && C.aware != null && C.aware !== false)) return true;
   return (st.actors || []).some((a) => (a.aware != null && a.aware !== false) || (a.do || []).some((q) => (isObj(q.hide) && q.hide.spot) || isObj(q.noise) || KEYS.some((k) => q[k] != null && q[k] !== false)));
 };

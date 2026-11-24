@@ -7,7 +7,7 @@ where they were — or they see someone, snarl and charge. The hero gets the hid
 breath, sneaking that freezes when a head turns this way, a misstep, a thrown distraction, peeking, a POV through slats.
 
 Engine: `channel/h2/src/stage/99w_stealth.js` + `src/rig/99w_stealth.js` (poses). Gate: `pipeline/h2/stealth-check.mjs` (run by
-h2-merge). Demos: `episodes/H2-E018_teacher_zombie/h2/_demo/stealth_hide.json`, `stealth_spots.json`, `stealth_more.json`;
+h2-merge). Demos: `episodes/H2-E018_teacher_zombie/h2/_demo/stealth_hide.json`, `stealth_spots.json`, `stealth_more.json`, `stealth_carry.json`;
 regress set `st_check`. Debug: `node pipeline/h2/stealth-debug.mjs <ep dir> <file.json> [--shots a,b]` prints what every dead one did
 (hear / investigate / sniff / suspect / lost / rejoin / spot / charge) and the hero's state every 0.5 s.
 
@@ -15,7 +15,7 @@ regress set `st_check`. Debug: `node pipeline/h2/stealth-debug.mjs <ep dir> <fil
 
 Only in a shot that asks for it — every other shot mounts and draws exactly as before (no motion level):
 - any stealth step on an actor (below), or
-- an actor / crowd `aware: true | { … }`, or `stage.aware`, `stage.stealth`, `stage.noises`, `stage.pov_mask`.
+- an actor / crowd `aware: true | { … }`, or `stage.aware`, `stage.stealth`, `stage.noises`, `stage.pov_mask`, `stage.hide_carry`.
 
 In such a shot EVERY dead one (zombie actors and zombie crowd members) is aware unless it says `aware: false`. Lying / slumped /
 banging / swarming crowd members and hidden actors take no part.
@@ -24,15 +24,15 @@ banging / swarming crowd members and hidden actors take no part.
 
 | state | what it looks like | from → to |
 |---|---|---|
-| idle | its own plan (planned walk / pose); standing still, it now and then turns to look the other way (`z_listen`, ≈ 1–2 s every 3–5 s; crowds: 60 % of the members) | → hear / suspect / spot |
+| idle | its own plan (planned walk / pose); standing still, it now and then turns its HEAD to look back over the shoulder (the body stays; ≈ 1–2 s every 3–5 s; crowds: 60 % of the members, side views only) — it sees behind it then | → hear / suspect / spot |
 | hear | turns its head to the sound, freezes listening (0.2–0.5 s reaction) | → investigate (a loud or near noise: thrown thing, glass, shout, gunshot, a misstep close by) or search (a far / quiet one) |
-| investigate | shambles to the sound (0.75 m/s), **stopping at the first counter / wall / obstacle in the way** (no path finding: it comes up to the counter and sniffs over it — the near miss) | → sniff |
+| investigate | shambles to the sound (0.75 m/s), **walking round a counter / wall / obstacle in the way** (to its nearer end, 0.45 m clear, inside the plate's `walk` band); no way round, or a detour longer than `aware.detour` (12 m) more than the straight line → it stops at the counter and sniffs over it; `aware.path: false` = always stop at the first counter (the scripted near miss over a counter) | → sniff |
 | sniff | head up sniffing (`z_sniff`), bent low over a hiding place (`z_sniff_low`) | → search |
 | search | sniff / look about, the gaze swinging | → back |
 | back | wanders back into its own plan (to its post, or catches up with its planned walk) and carries on | → idle |
 | suspect | something half-seen: stops, faces it, sniffs (1.6 s); then cools off for 4 s | → search / spot |
 | spot | snaps round at the target, snarls (heard by the dead within 8 m) | → charge |
-| charge | runs at the target and stops at arm's length — the fight / flight is yours to plan | — |
+| charge | runs at the target (round counters the same way) and stops at arm's length — the fight / flight is yours to plan | — |
 
 **Hearing.** Every noise has a radius in metres; a dead one within it hears it (`aware.hear` scales it, a crowd behaviour `still` hears
 at half). Sources: footfalls by gait × the plate surface (st_creep 0.8, sneak 1.1, crawl 0.6, walk 3.5, run 8, sprint 10 m; carpet / grass
@@ -53,7 +53,8 @@ mistake (moving, peeking, a noise) gives him away. A hider who breathes within 1
 Dead outside the plate (x < 0 or > 1920) see nothing (`aware.offscreen: true` = they do).
 
 ### `aware` keys (actor / crowd / `stage.aware` for all)
-`sight` (m, 9) · `cone` (deg, 110) · `hear` (× 1) · `react` (s) · `speed` (investigate m/s, 0.75) · `charge` (m/s, 4.6) · `return: false` (stays
+`sight` (m, 9) · `cone` (deg, 110) · `hear` (× 1) · `react` (s) · `speed` (investigate m/s, 0.75) · `charge` (m/s, 4.6) · `path: false` /
+`detour` (m, 12) · `return: false` (stays
 where it lost interest) · `investigate: false` (turns and searches, never walks over) · `deaf` · `blind` · `glance: false | [[t0, t1] …]` ·
 `glanceShare` (crowd, 0.6) · `spot: false` (never spots: suspicion only — a planned miss) · `spot: <t>` (spots at t — "it saw you") with
 `target: "<key>"` · `chase: false` (snarls, does not run) · `offscreen: true`.
@@ -70,8 +71,8 @@ lasts until its next go / hide / sneak_to / standing pose (or `until`).
 
 | spot | pose | what hides him (gate NOSPOT checks it) |
 |---|---|---|
-| `behind` | `st_crouch` (head ≈ 0.45 of his height — under a counter's top) | a plate cut-out / solid obstacle / tall_grass between him and the dead — put him RIGHT against it (≤ 0.2 m), or the top of his head shows over a counter |
-| `under_table` | `st_tuck` (knees up, head down) | a `furniture` table (`obj`) or a painted one with a cut-out over him |
+| `behind` | `st_crouch` (head ≈ 0.45 of his height — under a counter's top) | a plate cut-out / solid obstacle between him and the dead: the engine SNAPS him right against the nearest one within 1.5 m whose span covers him, on the side away from the dead (`snap: false` = as written) |
+| `under_table` | `st_tuck` (knees up, head down); under a `furniture` table too low for the tucked head (its height in figure units) → `st_prone` | a `furniture` table (`obj`) or a painted one with a cut-out over him |
 | `under_bed` / `under_car` | `st_prone` (the body is shifted back so it lies under the obj — x is the FEET) | `obj` (bed_line / vehicle), drawn in front of him |
 | `closet` / `locker` | `st_closet` | an engine `hide_box` is drawn at `at` (louvred door: he shows in thin strips; the door opens for him, shuts, opens when he leaves) — `box: false` for a closet painted in the plate |
 | `in_vehicle` | `st_duck` | `obj` (vehicle) |
@@ -93,8 +94,8 @@ looks away holds him 5 s, then he goes anyway (a warning; the gate says if he wa
 He stops, the foot comes down on it (`st_misstep`: jerk back, arms out), a scared face, a look at the nearest dead one, then back to his low
 pose and a tremble; the thing is drawn on the floor (shards / a can rolling away / a cracked board); a noise at his feet → the dead turn.
 
-### `distract: { throw: "stone" | "bottle" | "can", to: [x, y] | spot, r? }`
-Wind-up and release (crouched variants when he is low), the thing flies in an arc (sorted by depth along its flight), lands — stone and can
+### `distract: { throw: "stone" | "bottle" | "can", to: [x, y] | spot, r?, hand? }`
+The thing is in his hand from 0.25 s before the wind-up until it leaves it (props `st_stone` / `tin` / `bottle`; `hand: false` = none). Wind-up and release (crouched variants when he is low), the thing flies in an arc (sorted by depth along its flight), lands — stone and can
 bounce / roll, a bottle bursts into shards — and the noise there pulls the dead over. Aim it where the dead can walk (they stop at counters).
 
 ### `peek: { dur?: 1.2, how?: "over" | "around" | "under" }` · `hold_breath: { dur: 3, heartbeat?: true, shake?: true, under?: false, after?, hush? }`
@@ -112,6 +113,12 @@ turns its head away, then turns and walks on to `to` (default 3 m past him). Dur
 - actor step `noise: { r, kind? }` — a noise at the actor's feet (a dropped tray, a phone buzzing). (A NUMBER `noise` elsewhere keeps its
   old meanings — screen noise on SP01 objects.)
 - `stage.noises: [{ t, at: [x, y] | spot, r, kind } | { t, actor, r, kind }]` — off-screen bangs, a car alarm, a voice down the corridor.
+
+## Across cuts (carry.mjs)
+Someone still hiding when a shot ends (closet, under the table, behind the counter, playing dead …) is still hiding in the next shots of the same
+place (same plate, same scene, no `cut`) that do not start their own hiding: carry.mjs writes `stage.hide_carry: { <key>: { spot, x, y, obj?, pose },
+_auto: true }` and the engine puts him there from t 0 (no walk, a closet / locker drawn with its door shut) and makes the dead aware. The table /
+vehicle / bed he hides under must be in the next shot too (same object id). Write `stage.hide_carry` yourself for a hiding place that starts a scene.
 
 ## Objects
 - `hide_box { kind: "closet" | "locker", x, y (front floor middle), w?, h?, color?, door?: [[t, 0..1] …] }` — usually made by `hide`; sorted with
@@ -136,17 +143,16 @@ expressions `held_breath` `play_dead` `z_search`.
 
 ## Planning tips
 - Hide him BEFORE the dead come in (or keep them off the plate): walking to a hiding place in front of an aware dead one gets him spotted.
-- Behind a counter: feet just behind its foot line (y a few px below the cut-out's z on the hider's side), `st_crouch` or `st_back_cover`.
+- Behind a counter: `hide: { spot: "behind" }` near it snaps him against it; `st_crouch` (default) or `st_back_cover`.
 - A stone / bottle pulls the dead to where it lands; they stop at the first counter. Sneak the other way while they walk.
 - A near miss: `near_miss` on the dead one + `hold_breath` on the hider at the same t; or let the simulation make one (a breathing hider
   within 1 m is smelled; a misstep near the counter brings them to it).
 - Being found is a beat too: `aware.spot: t` (or let it happen) and plan the run / fight from there (SPOTTED needs a reaction within 1.5 s).
 
 ## Weak spots (honest)
-- No path finding: the dead walk straight lines and stop at the first obstacle; they never walk round a counter to the hider's side.
-- Crowd members who are killed by a crowd `kill` wave while investigating are drawn by the kill from their PLANNED place (a jump).
-- Facing is side-view only (left / right, or a crowd member's back / front view); there is no head-only turn for crowds in their idle
-  glance — the whole figure turns.
-- Thrown things are a plain stone / can / bottle; nothing is shown in the hand before the release.
-- The library has no true sniff: `sl-sniff` uses wet rasping zombie breaths.
-- Under a 3-D table the hider's head can show over the near top edge in a high camera — check the frame.
+- Path finding goes round one cut-out / obstacle at a time by its x-ends (up to four in a row); it does not know painted walls without a cut-out,
+  doors, or the plate's furniture that is not cut out — a dead one may walk through those.
+- A crowd member killed by a `kill` wave while the simulation moves it falls where it was; the wave's aiming (gunfire tracers, arrows) still
+  aims at its PLANNED place.
+- Thrown things are a plain stone / can / bottle.
+- The planner still places the hider's table / vehicle / bed in the next shot for a carried hiding place.

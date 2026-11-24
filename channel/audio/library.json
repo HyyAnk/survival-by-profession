@@ -92621,48 +92621,6 @@
       "license": "ElevenLabs (account plan terms)"
     },
     {
-      "id": "fol-sl-sniff-1",
-      "type": "sfx",
-      "file": "sfx/foley/sl-sniff_1.mp3",
-      "tags": [
-        "foley",
-        "sl-sniff"
-      ],
-      "duration": 1.3,
-      "mix": "soft",
-      "foley": "sl-sniff",
-      "source": "sliced from dead-breath-tunnel (pipeline/foley-kit.mjs)",
-      "license": "ElevenLabs (account plan terms)"
-    },
-    {
-      "id": "fol-sl-sniff-2",
-      "type": "sfx",
-      "file": "sfx/foley/sl-sniff_2.mp3",
-      "tags": [
-        "foley",
-        "sl-sniff"
-      ],
-      "duration": 1.3,
-      "mix": "soft",
-      "foley": "sl-sniff",
-      "source": "sliced from breath-behind-door (pipeline/foley-kit.mjs)",
-      "license": "ElevenLabs (account plan terms)"
-    },
-    {
-      "id": "fol-sl-sniff-3",
-      "type": "sfx",
-      "file": "sfx/foley/sl-sniff_3.mp3",
-      "tags": [
-        "foley",
-        "sl-sniff"
-      ],
-      "duration": 1.3,
-      "mix": "soft",
-      "foley": "sl-sniff",
-      "source": "sliced from dead-wake-rasp (pipeline/foley-kit.mjs)",
-      "license": "ElevenLabs (account plan terms)"
-    },
-    {
       "id": "fol-sl-growl-1",
       "type": "sfx",
       "file": "sfx/foley/sl-growl_1.mp3",
@@ -92772,6 +92730,66 @@
       "mix": "soft",
       "foley": "sl-breath-out",
       "source": "sliced from breath-slow-out (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "zombie-sniff-close",
+      "type": "sfx",
+      "file": "sfx/el/zombie-sniff-close.mp3",
+      "tags": [
+        "zombie-sniff-close",
+        "zombie",
+        "sniff",
+        "dead"
+      ],
+      "loop": false,
+      "duration": 2,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "one zombie sniffing the air hard: three short wet snuffling sniffs through the nose, close, no growl, no music"
+    },
+    {
+      "id": "zombie-sniff-low",
+      "type": "sfx",
+      "file": "sfx/el/zombie-sniff-low.mp3",
+      "tags": [
+        "zombie-sniff-low",
+        "zombie",
+        "sniff",
+        "dead"
+      ],
+      "loop": false,
+      "duration": 2.48,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a zombie bent low sniffing at something on the floor: slow wet snuffling sniffs through the nose and a faint rasp, close, no music"
+    },
+    {
+      "id": "fol-sl-sniff-1",
+      "type": "sfx",
+      "file": "sfx/foley/sl-sniff_1.mp3",
+      "tags": [
+        "foley",
+        "sl-sniff"
+      ],
+      "duration": 0.818,
+      "mix": "soft",
+      "foley": "sl-sniff",
+      "source": "sliced from zombie-sniff-close (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-sniff-2",
+      "type": "sfx",
+      "file": "sfx/foley/sl-sniff_2.mp3",
+      "tags": [
+        "foley",
+        "sl-sniff"
+      ],
+      "duration": 1.6,
+      "mix": "soft",
+      "foley": "sl-sniff",
+      "source": "sliced from zombie-sniff-low (pipeline/foley-kit.mjs)",
       "license": "ElevenLabs (account plan terms)"
     }
   ]
