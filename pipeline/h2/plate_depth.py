@@ -87,7 +87,19 @@ def main():
             v = np.clip((np.log2(s / 100.0) - L0) / (L1 - L0), 0, 1)
             # thin near things (poles, rails) over a far background: grow the near side a little, then soften the map, so the
             # background beside them is carried along (a slight bend) instead of a ghost copy of the pole (backward warp)
-            km = Image.fromarray((v * 255 + 0.5).astype(np.uint8), "L").filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(2))
+            # 2026-11-24 (owner on H2-E018 40:31: "railings / barriers bend with the camera"): a railing's bars over a far river came
+            # out of the model as a patchwork of near / far blocks, and the warp twisted every bar into a squiggle. Where the map is
+            # BUSY (its local range, max − min over 9 px averaged over 21, is high: bars, fences, lattices, mesh, foliage against
+            # sky) it is replaced by a big CLOSING (grow the near side 41 px of the 960 map, shrink back 25): the whole railing moves
+            # as ONE near band and the water seen through it rides along. Calm areas keep their depth. Old maps stay until re-run
+            # (`node pipeline/h2/plate-depth.mjs <ep> --force --only <plates>`).
+            def _f(a, flt):
+                return np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8), "L").filter(flt), dtype=np.float64) / 255.0
+            busy = _f(_f(v, ImageFilter.MaxFilter(9)) - _f(v, ImageFilter.MinFilter(9)), ImageFilter.BoxBlur(10))
+            closed = _f(_f(v, ImageFilter.MaxFilter(41)), ImageFilter.MinFilter(25))
+            wgt = _f(np.clip((busy - 0.08) / 0.10, 0, 1), ImageFilter.GaussianBlur(8))
+            v = v * (1 - wgt) + np.maximum(v, closed) * wgt
+            km = Image.fromarray((np.clip(v, 0, 1) * 255 + 0.5).astype(np.uint8), "L").filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(3))
             km.save(J["out"])
             print(json.dumps({"id": J["id"], "ok": True, "L0": L0, "L1": L1, "w": w, "h": h, "fit": {"a": float(a), "b": float(b), "rmse": round(rmse, 2), "n": int(keep.sum())}, "src": J.get("src"), "note": note}), flush=True)
         except Exception as e:  # one bad plate never stops the rest
