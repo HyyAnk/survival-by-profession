@@ -2,6 +2,7 @@
 
 Road and airport vehicles: jet, minibus, forklift, airstairs, police car, school bus, tow truck, sinking, riders (seatDx/seatDy), air ambulance; mirror, glint, ladder; scooter (E030); reach truck (E031; buried heap of racking, pass 2B); car door + tyre colour (E031 pass 2B); combine + cattle trailer (E038 v08); **motion 24: 3-D vehicles** (combine, tractor, cattle trailer, car, saloon, police car, pickup, van, box truck, lorry — real volumes in any heading, heading from the path, `path` curves).
 Part of `pipeline/h2/H2_SHOT_GUIDE.md` (read the core first; names → modules in `pipeline/h2/ENGINE_INDEX.md`).
+**Getting on / off** any vehicle (car / van / truck / bus doors, a pickup bed, a roof, airstairs, a helicopter door or skid, an APC / tank hatch, a queue, a crash spill, dragged out, a jump onto / off a moving one): steps `board` / `alight` — `guide/boarding.md` (the old `get_in` / `get_out` still draw as before).
 
 **Engine pass (H2-E009, 2026-10-22 — pilot, airport):**
 - **Jet** `{ type: "vehicle", kind: "jet", id, x, y (wheels on the ground), s, face?, tail? (fin colour, default navy), shade: [[t,

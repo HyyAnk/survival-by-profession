@@ -295,6 +295,26 @@ const R = {
   "boat-ship-horn": { mix: "loud", opt: ["--first", "--len", "2.8", "--allow-voice"], src: ["boat-ship-horn"] },
   "boat-thud": { mix: "normal", opt: ["--first", "--len", "1.4"], src: ["boat-hull-thud"] },
   "boat-gurgle": { mix: "normal", opt: ["--first", "--len", "2.6"], src: ["boat-sink-gurgle"] },
+  // boarding pass (2026-11-24, FOLEY_V 17): doors of every kind of vehicle, the threshold, the landing, rotors, the winch, the escape slide
+  "bd-car-open": { mix: "normal", opt: ["--first", "--len", "1.0"], src: ["car-door-open-old", "van-door-night-yard"] },
+  "bd-car-close": { mix: "normal", opt: ["--first", "--len", "0.9"], src: ["car-door-close", "van-door-soft"] },
+  "bd-car-slam": { mix: "loud", opt: ["--first", "--len", "0.9"], src: ["car-door-slam", "car-door-thunk"] },
+  "bd-truck-open": { mix: "normal", opt: ["--first", "--len", "1.1"], src: ["truck-door-open"] },
+  "bd-truck-slam": { mix: "loud", opt: ["--first", "--len", "1.0"], src: ["truck-door-slam"] },
+  "bd-slide-door": { mix: "normal", opt: ["--first", "--len", "1.4"], src: ["helicopter-door-slide", "metro-door-hand-open", "metro-door-hand-slam"] },
+  "bd-bus-door": { mix: "normal", opt: ["--first", "--len", "1.6"], src: ["bus-door-fold-creak", "bus-air-brake-release"] },
+  "bd-train-door": { mix: "normal", opt: ["--first", "--len", "1.8"], src: ["train-door-slide", "train-doors-close"] },
+  "bd-train-chime": { mix: "soft", opt: ["--first", "--len", "1.6", "--allow-voice"], src: ["train-door-alarm-far", "pa-chime"] },
+  "bd-ramp": { mix: "loud", opt: ["--first", "--len", "1.8"], src: ["ramp-slam", "ramp-hydraulics-rise"] },
+  "bd-tailgate": { mix: "normal", opt: ["--first", "--len", "1.0"], src: ["tailgate-climb", "boots-land-steel-tailgate"] },
+  "bd-hatch": { mix: "normal", opt: ["--first", "--len", "1.0"], src: ["hatch-release", "hatch-ladder-climb"] },
+  "bd-land-metal": { mix: "normal", opt: ["--first", "--len", "0.9"], src: ["boots-land-steel-tailgate"] },
+  "bd-roll": { mix: "normal", opt: ["--first", "--len", "1.0"], src: ["body-roll-tarmac", "body-roll-concrete", "gravel-landing-roll"] },
+  "bd-rotor": { mix: "loud", opt: ["--first", "--len", "2.6"], src: ["rotor-heavy", "helicopter-idle-close"] },
+  "bd-winch": { mix: "normal", opt: ["--first", "--len", "2.6"], src: ["winch-motor-haul"] },
+  "bd-slide": { mix: "loud", opt: ["--first", "--len", "1.8"], src: ["slide-inflate-bang"] },
+  "bd-slide-down": { mix: "normal", opt: ["--first", "--len", "1.4"], src: ["slide-drag"] },
+  "bd-bang": { mix: "normal", opt: ["--first", "--len", "0.7"], src: ["car-door-thud-pushed", "van-door-kick", "door-thump"] },
 };
 
 const libP = path.join(CHANNEL_DIR, "audio", "library.json"), kitP = path.join(CHANNEL_DIR, "audio", "foley_kit.json");

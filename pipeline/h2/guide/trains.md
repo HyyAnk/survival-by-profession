@@ -2,6 +2,7 @@
 
 Trains (diesel, express, sleeper, commuter, freight, shunter, stone wagons), perspective tracks, flood, rail trolley, railway props, station crowd mixes.
 Part of `pipeline/h2/H2_SHOT_GUIDE.md` (read the core first; names → modules in `pipeline/h2/ENGINE_INDEX.md`).
+**Getting on / off a train** (a car door `car:N:W` that slides open on screen, between carriages `gap:N`, onto the roof `roof:N`, the passenger gone `inside`): steps `board` / `alight` — `guide/boarding.md`.
 
 **Engine pass (H2-E011, 2026-10-24 — train conductor, trains):**
 - **Train** `{ type: "train", id, kind: "diesel"|"express"|"sleeper"|"commuter"|"freight_loco", view?: "side"|"front", x, y (the RAIL

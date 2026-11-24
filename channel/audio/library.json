@@ -93283,6 +93283,496 @@
       "foley": "boat-gurgle",
       "source": "sliced from boat-sink-gurgle (pipeline/foley-kit.mjs)",
       "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-car-open-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-car-open_1.mp3",
+      "tags": [
+        "foley",
+        "bd-car-open"
+      ],
+      "duration": 1,
+      "mix": "normal",
+      "foley": "bd-car-open",
+      "source": "sliced from car-door-open-old (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-car-open-2",
+      "type": "sfx",
+      "file": "sfx/foley/bd-car-open_2.mp3",
+      "tags": [
+        "foley",
+        "bd-car-open"
+      ],
+      "duration": 1,
+      "mix": "normal",
+      "foley": "bd-car-open",
+      "source": "sliced from van-door-night-yard (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-car-close-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-car-close_1.mp3",
+      "tags": [
+        "foley",
+        "bd-car-close"
+      ],
+      "duration": 0.9,
+      "mix": "normal",
+      "foley": "bd-car-close",
+      "source": "sliced from car-door-close (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-car-close-2",
+      "type": "sfx",
+      "file": "sfx/foley/bd-car-close_2.mp3",
+      "tags": [
+        "foley",
+        "bd-car-close"
+      ],
+      "duration": 0.9,
+      "mix": "normal",
+      "foley": "bd-car-close",
+      "source": "sliced from van-door-soft (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-car-slam-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-car-slam_1.mp3",
+      "tags": [
+        "foley",
+        "bd-car-slam"
+      ],
+      "duration": 0.9,
+      "mix": "loud",
+      "foley": "bd-car-slam",
+      "source": "sliced from car-door-slam (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-car-slam-2",
+      "type": "sfx",
+      "file": "sfx/foley/bd-car-slam_2.mp3",
+      "tags": [
+        "foley",
+        "bd-car-slam"
+      ],
+      "duration": 0.9,
+      "mix": "loud",
+      "foley": "bd-car-slam",
+      "source": "sliced from car-door-thunk (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-truck-open-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-truck-open_1.mp3",
+      "tags": [
+        "foley",
+        "bd-truck-open"
+      ],
+      "duration": 1.1,
+      "mix": "normal",
+      "foley": "bd-truck-open",
+      "source": "sliced from truck-door-open (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-truck-slam-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-truck-slam_1.mp3",
+      "tags": [
+        "foley",
+        "bd-truck-slam"
+      ],
+      "duration": 1,
+      "mix": "loud",
+      "foley": "bd-truck-slam",
+      "source": "sliced from truck-door-slam (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-slide-door-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-slide-door_1.mp3",
+      "tags": [
+        "foley",
+        "bd-slide-door"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "bd-slide-door",
+      "source": "sliced from helicopter-door-slide (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-slide-door-2",
+      "type": "sfx",
+      "file": "sfx/foley/bd-slide-door_2.mp3",
+      "tags": [
+        "foley",
+        "bd-slide-door"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "bd-slide-door",
+      "source": "sliced from metro-door-hand-open (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-slide-door-3",
+      "type": "sfx",
+      "file": "sfx/foley/bd-slide-door_3.mp3",
+      "tags": [
+        "foley",
+        "bd-slide-door"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "bd-slide-door",
+      "source": "sliced from metro-door-hand-slam (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-bus-door-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-bus-door_1.mp3",
+      "tags": [
+        "foley",
+        "bd-bus-door"
+      ],
+      "duration": 1.6,
+      "mix": "normal",
+      "foley": "bd-bus-door",
+      "source": "sliced from bus-door-fold-creak (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-bus-door-2",
+      "type": "sfx",
+      "file": "sfx/foley/bd-bus-door_2.mp3",
+      "tags": [
+        "foley",
+        "bd-bus-door"
+      ],
+      "duration": 1.6,
+      "mix": "normal",
+      "foley": "bd-bus-door",
+      "source": "sliced from bus-air-brake-release (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-train-door-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-train-door_1.mp3",
+      "tags": [
+        "foley",
+        "bd-train-door"
+      ],
+      "duration": 1.133,
+      "mix": "normal",
+      "foley": "bd-train-door",
+      "source": "sliced from train-door-slide (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-train-door-2",
+      "type": "sfx",
+      "file": "sfx/foley/bd-train-door_2.mp3",
+      "tags": [
+        "foley",
+        "bd-train-door"
+      ],
+      "duration": 1.8,
+      "mix": "normal",
+      "foley": "bd-train-door",
+      "source": "sliced from train-doors-close (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-train-chime-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-train-chime_1.mp3",
+      "tags": [
+        "foley",
+        "bd-train-chime"
+      ],
+      "duration": 1.6,
+      "mix": "soft",
+      "foley": "bd-train-chime",
+      "source": "sliced from train-door-alarm-far (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-train-chime-2",
+      "type": "sfx",
+      "file": "sfx/foley/bd-train-chime_2.mp3",
+      "tags": [
+        "foley",
+        "bd-train-chime"
+      ],
+      "duration": 1,
+      "mix": "soft",
+      "foley": "bd-train-chime",
+      "source": "sliced from pa-chime (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-ramp-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-ramp_1.mp3",
+      "tags": [
+        "foley",
+        "bd-ramp"
+      ],
+      "duration": 1.8,
+      "mix": "loud",
+      "foley": "bd-ramp",
+      "source": "sliced from ramp-slam (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-ramp-2",
+      "type": "sfx",
+      "file": "sfx/foley/bd-ramp_2.mp3",
+      "tags": [
+        "foley",
+        "bd-ramp"
+      ],
+      "duration": 1.8,
+      "mix": "loud",
+      "foley": "bd-ramp",
+      "source": "sliced from ramp-hydraulics-rise (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-tailgate-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-tailgate_1.mp3",
+      "tags": [
+        "foley",
+        "bd-tailgate"
+      ],
+      "duration": 1,
+      "mix": "normal",
+      "foley": "bd-tailgate",
+      "source": "sliced from tailgate-climb (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-tailgate-2",
+      "type": "sfx",
+      "file": "sfx/foley/bd-tailgate_2.mp3",
+      "tags": [
+        "foley",
+        "bd-tailgate"
+      ],
+      "duration": 1,
+      "mix": "normal",
+      "foley": "bd-tailgate",
+      "source": "sliced from boots-land-steel-tailgate (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-hatch-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-hatch_1.mp3",
+      "tags": [
+        "foley",
+        "bd-hatch"
+      ],
+      "duration": 1,
+      "mix": "normal",
+      "foley": "bd-hatch",
+      "source": "sliced from hatch-release (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-hatch-2",
+      "type": "sfx",
+      "file": "sfx/foley/bd-hatch_2.mp3",
+      "tags": [
+        "foley",
+        "bd-hatch"
+      ],
+      "duration": 1,
+      "mix": "normal",
+      "foley": "bd-hatch",
+      "source": "sliced from hatch-ladder-climb (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-land-metal-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-land-metal_1.mp3",
+      "tags": [
+        "foley",
+        "bd-land-metal"
+      ],
+      "duration": 0.9,
+      "mix": "normal",
+      "foley": "bd-land-metal",
+      "source": "sliced from boots-land-steel-tailgate (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-roll-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-roll_1.mp3",
+      "tags": [
+        "foley",
+        "bd-roll"
+      ],
+      "duration": 1,
+      "mix": "normal",
+      "foley": "bd-roll",
+      "source": "sliced from body-roll-tarmac (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-roll-2",
+      "type": "sfx",
+      "file": "sfx/foley/bd-roll_2.mp3",
+      "tags": [
+        "foley",
+        "bd-roll"
+      ],
+      "duration": 0.528,
+      "mix": "normal",
+      "foley": "bd-roll",
+      "source": "sliced from body-roll-concrete (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-roll-3",
+      "type": "sfx",
+      "file": "sfx/foley/bd-roll_3.mp3",
+      "tags": [
+        "foley",
+        "bd-roll"
+      ],
+      "duration": 1,
+      "mix": "normal",
+      "foley": "bd-roll",
+      "source": "sliced from gravel-landing-roll (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-rotor-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-rotor_1.mp3",
+      "tags": [
+        "foley",
+        "bd-rotor"
+      ],
+      "duration": 0.933,
+      "mix": "loud",
+      "foley": "bd-rotor",
+      "source": "sliced from rotor-heavy (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-rotor-2",
+      "type": "sfx",
+      "file": "sfx/foley/bd-rotor_2.mp3",
+      "tags": [
+        "foley",
+        "bd-rotor"
+      ],
+      "duration": 0.978,
+      "mix": "loud",
+      "foley": "bd-rotor",
+      "source": "sliced from helicopter-idle-close (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-winch-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-winch_1.mp3",
+      "tags": [
+        "foley",
+        "bd-winch"
+      ],
+      "duration": 1.323,
+      "mix": "normal",
+      "foley": "bd-winch",
+      "source": "sliced from winch-motor-haul (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-slide-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-slide_1.mp3",
+      "tags": [
+        "foley",
+        "bd-slide"
+      ],
+      "duration": 1,
+      "mix": "loud",
+      "foley": "bd-slide",
+      "source": "sliced from slide-inflate-bang (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-slide-down-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-slide-down_1.mp3",
+      "tags": [
+        "foley",
+        "bd-slide-down"
+      ],
+      "duration": 1.083,
+      "mix": "normal",
+      "foley": "bd-slide-down",
+      "source": "sliced from slide-drag (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-bang-1",
+      "type": "sfx",
+      "file": "sfx/foley/bd-bang_1.mp3",
+      "tags": [
+        "foley",
+        "bd-bang"
+      ],
+      "duration": 0.7,
+      "mix": "normal",
+      "foley": "bd-bang",
+      "source": "sliced from car-door-thud-pushed (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-bang-2",
+      "type": "sfx",
+      "file": "sfx/foley/bd-bang_2.mp3",
+      "tags": [
+        "foley",
+        "bd-bang"
+      ],
+      "duration": 0.7,
+      "mix": "normal",
+      "foley": "bd-bang",
+      "source": "sliced from van-door-kick (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-bd-bang-3",
+      "type": "sfx",
+      "file": "sfx/foley/bd-bang_3.mp3",
+      "tags": [
+        "foley",
+        "bd-bang"
+      ],
+      "duration": 0.7,
+      "mix": "normal",
+      "foley": "bd-bang",
+      "source": "sliced from door-thump (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
     }
   ]
 }

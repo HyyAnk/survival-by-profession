@@ -16,6 +16,8 @@
 //           crackle / roar of a fire on screen (one bed cue every 2.7 s), a smoke grenade hissing, coughs in room smoke
 //   bow   — archery (2026-11-23): every arrow / bolt released (bow / crossbow), its flight (a whoosh when it flies > 0.22 s), where it lands
 //           (body / wood / ground: k "hit"), the crossbow crank (step span), an arrow pulled out / picked up, drawn from the quiver
+//   board — (boarding pass 2026-11-24) vehicle doors opened / shut by board / alight steps (car, truck, sliding, bus, train + chime, ramp), the
+//           threshold (cab step, tailgate, hatch, stair / ramp treads), landings / rolls, rotor wash, the winch, the escape slide, bangs on a shut door
 // Volume follows the size on screen (a figure of ≈ 35 % of the frame = 1), nothing off-frame is heard except rounds.
 // Writes h2/foley.json { v, engine, shots: { <id>: { sig, cues: [{ name, at, vol, k, why }] } } } — a shot is redone only when
 // its stage / length / plate surface or the engine changes. build.mjs places the cues (cast.json `foley: 1` or `--foley`), minus
@@ -598,6 +600,45 @@ function runShot(s) {
       const C = camAt(at), off = C && Number.isFinite(e.x) && Number.isFinite(e.y) && !onFrame([e.x, e.y], C.r, 260);
       const far = Number.isFinite(e.s) ? clamp(Math.sqrt(e.s / 0.9), 0.45, 1.1) : 1;
       add("boat49", g, at, v * far * (off ? 0.6 : 1), `${e.boat || e.obj || "boat"} ${e.kind}`, `${e.boat || e.obj}${e.kind}${e.t.toFixed(2)}`, { pan: Number.isFinite(e.x) && C ? panOf(e.x, C) : 0, dist: Number.isFinite(e.s) ? clamp((0.5 - e.s) / 0.45, 0, 1) : 0 });
+    }
+  }
+  // ---- boarding pass (2026-11-24, FOLEY_V 17): the doors a board / alight step opens and shuts (car / truck hinged doors, sliding doors, the bus's
+  // folding door, a train's doors + their chime, a helicopter's ramp), the threshold (a cab step, a tailgate, a hatch, airstair / ramp treads), a
+  // landing / a roll, the rotor wash at a helicopter's door, the winch, the escape slide, the dead banging a door that just shut, a haul grunt
+  // (H2Stage.BOARD.events; nothing unless a shot boards / alights)
+  if (H2Stage.BOARD && H2Stage.BOARD.events) {
+    let ev = []; try { ev = H2Stage.BOARD.events(S) || []; } catch (e) { ev = []; }
+    const TRUCK = /^(box_truck|lorry|army_truck|humvee|fire_engine|apc|ambulance|riot_van|swat_truck|security_truck|tow_truck|tractor|tank)$/;
+    for (const e of ev) {
+      const at = toShot(e.t); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const truck = TRUCK.test(e.vk || ""), slideD = e.et === "slide" || e.door === "side" || e.fam === "train";
+      let g = null, v = 0.6;
+      if (e.kind === "open" || e.kind === "close" || e.kind === "slam") {
+        if (e.door === "ramp") { g = "bd-ramp"; v = 0.75; }
+        else if (e.fam === "train") { g = "bd-train-door"; v = 0.65; if (e.kind === "open") { const ca = at - 0.25; if (ca >= 0) add("board", "bd-train-chime", ca, 0.45, `${e.ob} door chime`, `${e.ob}chime${e.t.toFixed(2)}`, { pan: 0 }); } }
+        else if (e.et === "fold") { g = "bd-bus-door"; v = 0.7; }
+        else if (slideD) { g = "bd-slide-door"; v = e.kind === "slam" ? 0.9 : 0.65; }
+        else if (e.kind === "open") { g = truck ? "bd-truck-open" : "bd-car-open"; v = 0.6; }
+        else if (e.kind === "slam") { g = truck ? "bd-truck-slam" : "bd-car-slam"; v = 0.95; }
+        else { g = truck ? "bd-truck-slam" : "bd-car-close"; v = truck ? 0.55 : 0.65; }
+      }
+      else if (e.kind === "climb") { g = "climb-metal"; v = 0.5; }
+      else if (e.kind === "tailgate") { g = "bd-tailgate"; v = 0.65; }
+      else if (e.kind === "hatch") { g = "bd-hatch"; v = 0.65; }
+      else if (e.kind === "stair_step" || e.kind === "ramp_step") { g = "step-metal-walk"; v = 0.45; }
+      else if (e.kind === "land") { g = "land-feet"; v = 0.7; }
+      else if (e.kind === "land_on") { g = "bd-land-metal"; v = 0.75; }
+      else if (e.kind === "roll" || e.kind === "dive") { g = "bd-roll"; v = e.kind === "dive" ? 0.55 : 0.75; }
+      else if (e.kind === "rotor") { g = "bd-rotor"; v = 0.6; }
+      else if (e.kind === "winch") { g = "bd-winch"; v = 0.6; }
+      else if (e.kind === "slide_inflate") { g = "bd-slide"; v = 0.9; }
+      else if (e.kind === "slide_down") { g = "bd-slide-down"; v = 0.6; }
+      else if (e.kind === "bang") { g = "bd-bang"; v = 0.55; }
+      else if (e.kind === "grunt") { g = "boost-grunt"; v = 0.5; }
+      if (!g) continue;
+      const C = camAt(at), off = C && Number.isFinite(e.x) && Number.isFinite(e.y) && !onFrame([e.x, e.y], C.r, 200);
+      const far = Number.isFinite(e.s) ? clamp(Math.sqrt(e.s / 1.4), 0.45, 1.1) : 1;
+      add("board", g, at, v * far * (off ? 0.6 : 1), `${e.key || e.ob} ${e.kind}${e.door ? " " + e.door : ""}`, `${e.ob}${e.key || ""}${e.kind}${e.t.toFixed(2)}`, { pan: Number.isFinite(e.x) && C ? panOf(e.x, C) : 0, dist: Number.isFinite(e.s) ? clamp((1.0 - e.s) / 0.8, 0, 1) : 0, room: indoor && /door|slam|bang/.test(e.kind) });
     }
   }
   // ---- doors: `hinge` / `rolldoor` keys

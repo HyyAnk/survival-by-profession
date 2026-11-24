@@ -430,6 +430,17 @@ cleat, to, cast_off, by, bollard }` (key `cleat`, never `at`), OBJ `buoy_throw {
 camera stays still, never plan one). Weak-spot pass: deck scenes (`deck: true` + `deckAt`: the plate's ground is the deck), hull `ladders` + step `climb_aboard`,
 crowds of the dead in the water run down, fire aboard lights figures, the wake cut off `plates_meta.grounds` (+ boat `waterArea`, gate NOMASK), actor
 `sink.line` (placed by the water line) — `pipeline/h2/guide/boats.md` "Boats 3-D (motion 49)", regress `b49_check`.
+**Boarding: on / off every vehicle** (2026-11-24, no motion level, after H2-E018 27:58 "the engine forgets people or makes them pop in"): ONE actor
+per person — a rider rides its seat and the steps `board { vehicle, entry?, seat?, how?, by?, help?, side?, close? }` / `alight { vehicle, entry?,
+to?, how?, by?, help? }` hand him between the seat and the ground at the entry's threshold (never `hide` a rider and `show` a twin on foot). Entries per
+kind in the kind's own frame (3-D car / pickup / van / truck doors, rear door, window, bed, tailgate, roof; bus folding door; train `car:N:W` / `gap:N` /
+`roof:N` (seat `inside` = gone in); jet airstairs / jet bridge / overwing / escape slide, fighter ladder; helicopter door / skid / ramp / winch `hoist`;
+APC / tank hatch); the step opens and shuts the vehicle's own door key on screen (leaves drawn for kinds that had none) unless the plan wrote it;
+`how` walk / step / climb / duck (rotor) / dive (slam, `arms` at the window) / moving / jump (onto / off, landing roll) / pulled + `by` (hauled in) /
+hop / slide / dragged + `by` / helped + `help` (motion-47 bad leg) / hoist / spill; vehicle keys `boarding` (a queue at one door, the last pulled in as
+it shuts), `alighting` (a group / a crash spill), `pile` (the dead at a shut door); boats / bikes / horses / the combine route to their own steps;
+`get_in` / `get_out` keep their drawing. Gate `node pipeline/h2/board-check.mjs <ep> --part N` clean (SEATPOP / LEFT / TWIN / SEAT / NODOOR / MOVING /
+HALF; h2-merge runs it); foley FOLEY_V 17 (`bd-*`) — `pipeline/h2/guide/boarding.md`, regress `bd_check`.
 **Scenes inside a car** (owner 2026-11-23, no motion level): `car_cabin` (view `side` = the car cut away on a tracking shot, `front` =
 through the windscreen, `rear` = from the back seat; the PLATE is the outside with no car in it), seats `driver` / `passenger` / `back` / `back2` /
 `back3` (`ride` + `seat`; a posed rider stays seated), the drive `speed` / `steer` / `brake` / `bumps` / `crash` moves the riders; a car seen from
