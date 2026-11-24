@@ -410,8 +410,8 @@ Riders sorted part by part (inside the gunwale, behind a wheelhouse), balance on
 kayak + canoe paddling (`paddle: [[t0, t1]]`) / jetski; steps `board` / `ashore` (jumps), `pull_start`; boat `boarders` (the dead at the gunwale: hang,
 `climb`, `aboard`, `off` = struck off, a strike sets it); the dead in the water run down by a moving hull (they go under, never gore); OBJ `mooring { boat,
 cleat, to, cast_off, by, bollard }` (key `cleat`, never `at`), OBJ `buoy_throw { by, at, target, haul }`. Foley FOLEY_V 15 (kit `boat-*`); gate
-`node pipeline/h2/boat-check.mjs <ep> --part N` clean (OFFBOARD / LAND / WAKE / MOOR; h2-merge runs it). No horizon roll at sea (still-camera rule: ask the
-owner first). Weak-spot pass: deck scenes (`deck: true` + `deckAt`: the plate's ground is the deck), hull `ladders` + step `climb_aboard`,
+`node pipeline/h2/boat-check.mjs <ep> --part N` clean (OFFBOARD / LAND / WAKE / MOOR; h2-merge runs it). No horizon roll at sea (owner 2026-11-24: "giữ yên" — the
+camera stays still, never plan one). Weak-spot pass: deck scenes (`deck: true` + `deckAt`: the plate's ground is the deck), hull `ladders` + step `climb_aboard`,
 crowds of the dead in the water run down, fire aboard lights figures, the wake cut off `plates_meta.grounds` (+ boat `waterArea`, gate NOMASK), actor
 `sink.line` (placed by the water line) — `pipeline/h2/guide/boats.md` "Boats 3-D (motion 49)", regress `b49_check`.
 **Scenes inside a car** (owner 2026-11-23, no motion level): `car_cabin` (view `side` = the car cut away on a tracking shot, `front` =

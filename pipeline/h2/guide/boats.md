@@ -273,6 +273,6 @@ OFFBOARD (a rider gets on / off a moving boat with no `board` / `ashore`), LAND 
   floats above the painted water).
 - Hulls have more stations and soft panel seams (no wire cage close up).
 
-Still open: no horizon roll at sea (owner rule: the camera stays still — ask first); the near-side boarder is drawn side-on (a back view reads as a
+No horizon roll at sea — owner 2026-11-24: "Không, giữ yên" (the camera stays still; the sea moves the boats, never the frame). Still open: the near-side boarder is drawn side-on (a back view reads as a
 black blob); a ship's ladder works on a boat lying still or slow (no climbing a fast-moving hull); crowd members with `sink` near the camera
 still have to be placed by their feet (`sink.line` is for actors).
