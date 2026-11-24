@@ -60,6 +60,7 @@ export function stripCarry(plan) {
   for (const t of plan.shots) {
     if (t.stage && Array.isArray(t.stage.aftermath) && t.stage.aftermath.some((q) => q && q.auto)) { const own = t.stage.aftermath.filter((q) => !(q && q.auto)); if (own.length) t.stage.aftermath = own; else delete t.stage.aftermath; } // motion 45: the carried aftermath is re-made each run
     if (t.stage && t.stage.lock_carry && t.stage.lock_carry._auto) delete t.stage.lock_carry; // locks pass: re-made each run
+    for (const o of (t.stage && t.stage.objects) || []) if (o && o.sf_carry && o.sf_carry.auto) delete o.sf_carry; // small fires: the carried state is re-made each run
     if (!t.stage || !t.stage.carry) continue;
     if (t.stage.carry.was) t.stage.actors = t.stage.carry.was.actors;
     delete t.stage.carry; n++;
@@ -101,6 +102,37 @@ function carryLocks(E, plan, durOf, isStage, rep) {
     const sum = L.summary(S); last = { ...(last || {}) }; for (const [name, d] of Object.entries(sum)) last[name] = d.end;
   }
   if (rep) rep.locks = n;
+}
+
+// small fire / cooking (2026-11-24, guide/small-fires.md "Continuity"): a campfire / stove / candle / lantern / pot carries its state into the next
+// shots of the same place (same plate, same scene) when the next shot does not write one itself: `sf_carry: { state, next?, temp?, auto: true }`
+// on the object with the same id (or the same type within 80 px). After a time skip in the line ("Later, …") a fire left burning has died down
+// (H2Stage.SF.decay: blaze → embers after ~20 min). Runs whenever carry runs; shots without these objects are never mounted.
+const SF_RE = /"type":\s*"(campfire|stove|candle|lantern|pot|kettle|pan|can)"/;
+function carrySmallFire(E, plan, durOf, isStage, rep) {
+  const SF = E.H2Stage && E.H2Stage.SF; if (!SF) return;
+  let prevEnd = null, plate = null, scene = null, n = 0;
+  for (const s of plan.shots) {
+    if (!isStage(s)) continue;
+    if (s.stage.plate !== plate || s.scene !== scene) { prevEnd = null; plate = s.stage.plate; scene = s.scene; }
+    const js = JSON.stringify(s.stage.objects || []);
+    if (!SF_RE.test(js)) { continue; }
+    if (prevEnd && prevEnd.length) {
+      const skip = TIME_SKIP.test(String(s.narration || "")) ? (/hours?|night|morning|dawn|overnight|next/i.test(String(s.narration || "")) ? 7200 : 1500) : 0;
+      for (const o of s.stage.objects) {
+        if (!o || !SF.TYPES.includes(o.type) || o.type === "roast_stick" || o.type === "burn_item") continue;
+        const own = o.type === "campfire" ? o.state != null || o.stage != null || o.lit !== undefined : o.type === "candle" ? o.lit !== undefined || o.blown != null : o.type === "lantern" ? o.state != null : o.type === "stove" ? o.lit !== undefined : o.temp != null || o.boil != null;
+        if (own) continue;
+        const m = prevEnd.find((q) => q.type === o.type && (o.id ? q.id === o.id : Math.hypot((q.x ?? 0) - (o.x ?? 0), (q.y ?? 0) - (o.y ?? 0)) < 80));
+        if (!m) continue;
+        const st = o.type === "campfire" ? SF.decay(m.state, skip) : m.state;
+        o.sf_carry = { state: st, ...(m.temp != null ? { temp: skip ? 0 : m.temp } : {}), ...(o.type === "campfire" && !skip && m.next && m.next.length ? { next: m.next } : {}), auto: true }; n++;
+      }
+    }
+    let S; try { S = E.mountShot(s, durOf(s)); } catch (e) { prevEnd = null; continue; }
+    const d = durOf(s); prevEnd = SF.stateAt(S, d).map((q) => ({ ...q, next: q.type === "campfire" ? SF.nextKeys(S, q.id, d) : null }));
+  }
+  if (rep) rep.smallfire = n;
 }
 
 export function applyCarry(dir, plan, opts = {}) {
@@ -289,6 +321,7 @@ export function applyCarry(dir, plan, opts = {}) {
   }
   carryAftermath(E, plan, cast, durOf, isStage, rep);
   carryLocks(E, plan, durOf, isStage, rep);
+  carrySmallFire(E, plan, durOf, isStage, rep);
   if (opts.report !== false) writeJson(path.join(dir, "h2", "carry_report.json"), rep);
   const by = {}; for (const it of rep.items) by[it.code] = (by[it.code] || 0) + 1;
   if (!opts.quiet) {

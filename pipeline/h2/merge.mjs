@@ -199,6 +199,15 @@ for (const p of problems) log(`  ! ${p}`);
   for (const l of rows.slice(0, 25)) log(`  ! bound-check: ${l}`);
   if (rows.length || !/clean \(0 shot/.test(sum)) log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → fix the part files (guide/restraints.md; node pipeline/h2/bound-check.mjs <ep dir> --check --part N)` : `  ${sum}`);
 }
+// small fires / cooking (2026-11-24, guide/small-fires.md): fire-check.mjs — LIGHT_NOSRC / LIT_NOSTEP / STEAM_OFF / STEAM_COLD / HOT_HANDLE /
+// NOTARGET / STATE (a fire, stove, candle, lantern or pot that changes state across a cut of one place with no action); only shots with them are mounted
+{
+  const fx = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "fire-check.mjs"), dir, "--json", path.join(dir, "h2", "fire_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const lines = (fx.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^fire-check:/.test(l)) || `fire-check: failed (${(fx.stderr || "").trim().split("\n").pop() || fx.status})`;
+  const rows = lines.filter((l) => /^[A-Z_]{4,}\s/.test(l));
+  for (const l of rows.slice(0, 25)) log(`  ! fire-check: ${l}`);
+  log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → fix the part files (guide/small-fires.md; node pipeline/h2/fire-check.mjs <ep dir> --part N)` : `  ${sum}`);
+}
 // plate margins (2026-11-23 debt pass, backlog: a reused plates_meta.ext stretched plates, H2-E018 v05): ext-check.mjs
 {
   const { checkExt } = await import("./ext-check.mjs");

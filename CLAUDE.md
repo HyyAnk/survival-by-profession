@@ -391,6 +391,15 @@ hands fight with joined fists / kicks (front) or head / kicks / shoulder (back) 
 through the windscreen, `rear` = from the back seat; the PLATE is the outside with no car in it), seats `driver` / `passenger` / `back` / `back2` /
 `back3` (`ride` + `seat`; a posed rider stays seated), the drive `speed` / `steer` / `brake` / `bumps` / `crash` moves the riders; a car seen from
 outside held in frame = `plate_scroll` + vehicle `cruise` — `pipeline/h2/guide/car-interior.md`, regress `cab37_check`.
+**Small fires + cooking** (2026-11-24, no motion level, F17 flames + motion-29 light): OBJ `campfire` (`size` tiny / small / camp, `state`
+laid → smoke → flame → blaze → embers → out over time, stones, teepee wood, glow pool, `signal` white column), `stove` (camp_gas / hob /
+wood_stove), `candle`, `lantern` (+ actor `lamp` for a held one); steps `gather_wood` / `lay_fire` / `strike` (match burns down, lighter,
+ferro sparks) / `light` (needs a flame: strike first or `from` a lit fire) / `blow` / `fan` / `add_wood` / `poke` / `douse` (water / dirt /
+stomp / blanket) / `blow_out` / `stir` / `take_pot` / `put_pot` / `pour_hot`; `pot` / `kettle` / `pan` / `can` sit on a fire with `on_fire`
+(NEVER `on` / `at`: the engine's time windows) and heat → simmer → boil (steam, lid rattle, spout jet, sizzle); `roast_stick`; `burn_item`
+(paper / letter / photo / map / rag / book / cloth, `lit`, held + `drop` into a fire); a `rag_torch` lit at the rag. Carried across cuts of
+one place by carry.mjs (dies down over a time skip); gate `node pipeline/h2/fire-check.mjs <ep> --part N` clean (LIGHT_NOSRC / LIT_NOSTEP /
+STEAM_OFF / STEAM_COLD / HOT_HANDLE / STATE; h2-merge runs it); auto foley FOLEY_V 11 — `pipeline/h2/guide/small-fires.md`, regress `sf_check`.
 **Auto foley + direction gate** (owner 2026-11-22): footfalls, body falls, blows + swings, rounds and door open / shut are heard from the
 engine's own events at the exact frame (`node pipeline/h2/foley.mjs <ep>` → `h2/foley.json`, run by h2-merge + build; kit `pipeline/foley-kit.mjs`
 → `channel/audio/foley_kit.json`; surface per plate `plates_meta.surface` / `indoor`; cast.json `foley: 1`, written by h2-init — older episodes only

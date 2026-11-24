@@ -66,6 +66,7 @@ or by these names:
 | barricades (motion 46) | `99f_barricade46` | `99r_barricade46` |
 | injuries (motion 47) | `99t_injury47` | `99t_injury47` (+ one line in `30_shot_runtime` after `FIX18.afterAuto`: `INJ47.afterAuto`) |
 | locks on doors / gates / shutters (no motion level) | — | `99v_locks` (wraps the draw of hinge / slidedoor / rolldoor; guide/locks.md) |
+| small fires / cooking (no motion level, 2026-11-24) | `99t_smallfire` | `99t_smallfire` (mount pre hook `smallfire`, `H2Stage.SF`) |
 | per-episode kits / set pieces | `30a`–`30f` (E009–E024), `40_ep_e025_e029`, `60a`–`60e` (E030–E034), `70a`–`70c` (E035–E038, E019, E020), `80_robots_sp01_e016`, `96_e018_v13_items`, `97b_e018_v13b` | `50a`–`50f` (E019–E025), `60b`–`60h` (E026–E030), `70a`–`70e` (E031–E032), `80a`–`80f` (E033–E036), `85a`–`85c` (E037, E019, E038), `90a`–`90f` (SP01, E019 collapse), `94b_e038_v08`, `94c_e016_meridian`, `99h_e018_v13b` |
 
 ### Gates: motion level first, episode id only for three old fixes
