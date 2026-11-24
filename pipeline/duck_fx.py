@@ -36,6 +36,17 @@ for i in range(len(voiced)):
         v2[i] = True
 
 LINES = [e for e in json.load(open(os.path.join(E, "timeline.json"), encoding="utf-8"))["entries"] if e["kind"] == "narration"]
+# stealth pass (2026-11-24): a held breath ducks the background a touch (h2/foley.json → shots.<id>.hush [{at, dur, db}], shot time)
+HUSH = []
+try:
+    _fol = json.load(open(os.path.join(E, "h2", "foley.json"), encoding="utf-8"))
+    _sh = {x["id"]: x for x in json.load(open(os.path.join(E, "shots.json"), encoding="utf-8")).get("shots", [])}
+    for _id, _v in (_fol.get("shots") or {}).items():
+        for _h in _v.get("hush") or []:
+            if _id in _sh and _sh[_id].get("start") is not None:
+                HUSH.append((_sh[_id]["start"] + _h["at"], _sh[_id]["start"] + _h["at"] + _h["dur"], float(_h.get("db", 4))))
+except Exception:
+    HUSH = []
 idx = open(os.path.join(V, "index.html"), encoding="utf-8").read()
 report = []
 for m in re.finditer(r'<audio id="fx-(seg\d+)" src="([^"]+)" data-start="([\d.]+)"', idx):
@@ -74,6 +85,10 @@ for m in re.finditer(r'<audio id="fx-(seg\d+)" src="([^"]+)" data-start="([\d.]+
             j = h0 + i
             if 0 <= j < len(v2) and v2[j]:
                 g[i] = max(-a.max, min(0.0, vdb[j] - a.gap - fdb[i]))
+    for (_a, _b, _db) in HUSH:
+        i0, i1 = max(0, int(_a * SR / HOP) - h0), min(n, int(_b * SR / HOP) - h0)
+        if i1 > i0:
+            g[i0:i1] = np.minimum(g[i0:i1], -abs(_db))
     # smoothing: attack 60 ms (fall), release 450 ms (rise)
     sm = np.zeros(n)
     cur = 0.0

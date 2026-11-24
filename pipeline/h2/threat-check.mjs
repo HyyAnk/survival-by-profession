@@ -21,6 +21,10 @@
 // the hero sneaking / crouched past dead who stand still or pass by (stealth: HERD skipped, NEAR only for dead closing on him),
 // the hero hard at work (push / brace / carry / climb / run: HERD skipped), the dead on another level (another ground that is not
 // a stair, or the same drawn size > 2.2 m up / down the screen: a cut-away's other floor).
+// Stealth pass (2026-11-24, guide/stealth.md): in a shot with AWARE dead (a stealth step / `aware`) the engine simulates what they see and
+// hear — the hero hidden / playing dead / sneaking / crouched still and NOT spotted counts as in cover (NEAR / HERD skipped), and
+//   - OPEN: the hero in the open (standing / walking, no hiding place) within --near m of aware dead for ≥ 0.5 s without being spotted —
+//           unseen only because they look away: sneak_to / creep, hide, or let them spot him.
 // Usage: node pipeline/h2/threat-check.mjs <ep dir> [--part N | --file h2/parts/pNN.json] [--shots a,b] [--near 5] [--herd 20] [--debug]
 // Exit 1 when any issue is found. Guide: pipeline/h2/guide/threat-staging.md.
 import fs from "node:fs";
@@ -94,12 +98,14 @@ for (const s of shots) {
   const heroDo = (heroA.do || []).map((d) => ({ ...d, t: pct(d.t, dur) })).filter((d) => Number.isFinite(d.t)).sort((a, b) => a.t - b.t);
   const modeAt = (t) => { let pose = heroA.pose, gait = null; for (const d of heroDo) { if (d.t > t) break; if (d.pose) pose = d.pose; if (d.go && t <= d.t + (d.go.dur || 0.5)) gait = d.go.gait || "walk"; }
     const pn = typeof pose === "string" ? pose : (pose && (pose.base || pose.legs)) || ""; return { pose: pn, gait }; };
-  const STEALTH = /sneak|crawl|crouch|creep|tiptoe|low|prone|hide|kneel/;
+  const STEALTH = /sneak|crawl|crouch|creep|tiptoe|low|prone|hide|kneel|^st_|tuck|duck|play_dead|closet/;
   // hard at work on something (a door, a rack, a load): busy surviving, not strolling — HERD does not count it
   const EXERT = /push|pull|brace|shove|carry|drag|haul|slam|hold|lift|bar_|heave|wedge|reach_up|climb|run|sprint/;
   const STAIRG = /stair|flight|landing|ramp|step|slope/;
   let S;
   try { S = E.mountShot({ id: s.id, stage: st }, dur); } catch (e) { console.log(`${s.id}: engine error ${e.message}`); continue; }
+  // stealth pass (2026-11-24, guide/stealth.md): a shot with aware dead — the engine knows whether the hero is hidden / sneaking unseen
+  const STL = E.H2Stage.STEALTH && E.H2Stage.STEALTH.on(S) && E.H2Stage.STEALTH.report(S) ? E.H2Stage.STEALTH : null;
   // hero action times (a step = doing something for its length)
   const act = [];
   for (const d of heroA.do || []) { const t = pct(d.t, dur); if (!Number.isFinite(t)) continue;
@@ -140,21 +146,24 @@ for (const s of shots) {
     };
     for (const k of actorsZ) { const A = S.actors[k]; if (A && A.F) take("a:" + k, A.F, A.cur && A.cur.z != null ? A.cur.z : A.z, A.cur && A.cur.ground); }
     S.crowds.forEach((c, ci) => { if (c.C.kind !== "zombie" || behaviorAt(c.C, t) === "bang") return; c.m.forEach((m, mi) => take(`c${ci}:${mi}`, m.F, c.C.z, c.C.ground)); }); // bang = pressing on a door / glass: held back
-    samples.push({ t, cover, heroV, hm, dead, stealth, exert });
+    const sh = STL ? STL.heroAt(S, hk, t) : null;
+    const st49 = !!(sh && !sh.spotted && sh.mode !== "open" && sh.mode !== "off"), open49 = !!(sh && !sh.spotted && sh.mode === "open");
+    samples.push({ t, cover: cover || st49, heroV, hm, dead, stealth: stealth || st49, exert, open49, st49, sp49: !!(sh && sh.spotted) });
     prevHero = hm;
   }
   const issues = [];
   const okWhy = st.nearOk;
   if (!fight) {
     // NEAR
-    let run = 0, worst = 99, t0 = null;
+    let run = 0, worst = 99, t0 = null, open = false, sp = false;
     for (const q of samples) {
       const near = q && !q.cover && q.dead.filter((d) => d.d < NEAR && !(q.stealth && (d.v < 0.3 || d.dd >= -0.02)));
       const flee = q && q.heroV >= 0.8 && near && near.every((d) => d.away > 0);
-      if (near && near.length && !flee) { if (!run) t0 = q.t; run += DT; worst = Math.min(worst, ...near.map((d) => d.d)); }
+      if (near && near.length && !flee) { if (!run) { t0 = q.t; open = false; sp = false; } run += DT; worst = Math.min(worst, ...near.map((d) => d.d)); open = open || q.open49; sp = sp || q.sp49; }
       else { if (run >= 0.5) break; run = 0; worst = 99; }
     }
-    if (run >= 0.5) issues.push({ k: "NEAR", msg: `a live dead one ${worst.toFixed(1)} m from the hero for ${run.toFixed(1)} s from ${t0.toFixed(1)} s — he neither fights, flees nor hides` });
+    if (run >= 0.5 && open && !sp) issues.push({ k: "OPEN", msg: `in the open ${worst.toFixed(1)} m from AWARE dead for ${run.toFixed(1)} s from ${t0.toFixed(1)} s, unseen only by luck (they look away) — sneak_to / creep, hide, or let them spot him` });
+    else if (run >= 0.5) issues.push({ k: "NEAR", msg: `a live dead one ${worst.toFixed(1)} m from the hero for ${run.toFixed(1)} s from ${t0.toFixed(1)} s — he neither fights, flees nor hides` });
     // HERD
     run = 0; let most = 0; t0 = null; let best = 0, bestT = 0, bestN = 0;
     for (const q of samples) {
@@ -167,7 +176,7 @@ for (const s of shots) {
     let idle = 0, from = null, worstIdle = 0, worstFrom = 0;
     for (const q of samples) {
       const closing = q && q.dead.filter((d) => d.d < 15 && d.dd < -0.02).length >= 3;
-      if (closing && !busy(q.t) && q.heroV < 0.4) { if (!idle) from = q.t; idle += DT; if (idle > worstIdle) { worstIdle = idle; worstFrom = from; } }
+      if (closing && !busy(q.t) && q.heroV < 0.4 && !q.st49 /* stealth: hidden and unseen = still on purpose */) { if (!idle) from = q.t; idle += DT; if (idle > worstIdle) { worstIdle = idle; worstFrom = from; } }
       else idle = 0;
     }
     if (worstIdle > 1.2) issues.push({ k: "FROZEN", msg: `the dead close in and the hero does nothing for ${worstIdle.toFixed(1)} s from ${worstFrom.toFixed(1)} s` });

@@ -92423,6 +92423,374 @@
       "foley": "cp-cloth",
       "source": "sliced from tent-canvas-flap (pipeline/foley-kit.mjs)",
       "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-throw-1",
+      "type": "sfx",
+      "file": "sfx/foley/sl-throw_1.mp3",
+      "tags": [
+        "foley",
+        "sl-throw"
+      ],
+      "duration": 0.6,
+      "mix": "soft",
+      "foley": "sl-throw",
+      "source": "sliced from throw-whoosh-soft (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-clatter-stone-1",
+      "type": "sfx",
+      "file": "sfx/foley/sl-clatter-stone_1.mp3",
+      "tags": [
+        "foley",
+        "sl-clatter-stone"
+      ],
+      "duration": 1.2,
+      "mix": "normal",
+      "foley": "sl-clatter-stone",
+      "source": "sliced from loose-stones-tumble (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-clatter-stone-2",
+      "type": "sfx",
+      "file": "sfx/foley/sl-clatter-stone_2.mp3",
+      "tags": [
+        "foley",
+        "sl-clatter-stone"
+      ],
+      "duration": 1.2,
+      "mix": "normal",
+      "foley": "sl-clatter-stone",
+      "source": "sliced from metal-clatter-small (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-clatter-can-1",
+      "type": "sfx",
+      "file": "sfx/foley/sl-clatter-can_1.mp3",
+      "tags": [
+        "foley",
+        "sl-clatter-can"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "sl-clatter-can",
+      "source": "sliced from empty-tin-roll (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-clatter-can-2",
+      "type": "sfx",
+      "file": "sfx/foley/sl-clatter-can_2.mp3",
+      "tags": [
+        "foley",
+        "sl-clatter-can"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "sl-clatter-can",
+      "source": "sliced from can-rattle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-bottle-smash-1",
+      "type": "sfx",
+      "file": "sfx/foley/sl-bottle-smash_1.mp3",
+      "tags": [
+        "foley",
+        "sl-bottle-smash"
+      ],
+      "duration": 1.5,
+      "mix": "loud",
+      "foley": "sl-bottle-smash",
+      "source": "sliced from bottle-smash-glass-floor (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-bottle-smash-2",
+      "type": "sfx",
+      "file": "sfx/foley/sl-bottle-smash_2.mp3",
+      "tags": [
+        "foley",
+        "sl-bottle-smash"
+      ],
+      "duration": 1.5,
+      "mix": "loud",
+      "foley": "sl-bottle-smash",
+      "source": "sliced from glass-break (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-glass-crunch-1",
+      "type": "sfx",
+      "file": "sfx/foley/sl-glass-crunch_1.mp3",
+      "tags": [
+        "foley",
+        "sl-glass-crunch"
+      ],
+      "duration": 0.9,
+      "mix": "normal",
+      "foley": "sl-glass-crunch",
+      "source": "sliced from glass-crunch-step (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-glass-crunch-2",
+      "type": "sfx",
+      "file": "sfx/foley/sl-glass-crunch_2.mp3",
+      "tags": [
+        "foley",
+        "sl-glass-crunch"
+      ],
+      "duration": 0.828,
+      "mix": "normal",
+      "foley": "sl-glass-crunch",
+      "source": "sliced from glass-crunch (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-board-creak-1",
+      "type": "sfx",
+      "file": "sfx/foley/sl-board-creak_1.mp3",
+      "tags": [
+        "foley",
+        "sl-board-creak"
+      ],
+      "duration": 1.123,
+      "mix": "normal",
+      "foley": "sl-board-creak",
+      "source": "sliced from floorboard-creak (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-board-creak-2",
+      "type": "sfx",
+      "file": "sfx/foley/sl-board-creak_2.mp3",
+      "tags": [
+        "foley",
+        "sl-board-creak"
+      ],
+      "duration": 1.2,
+      "mix": "normal",
+      "foley": "sl-board-creak",
+      "source": "sliced from floorboard-creak-inside (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-twig-1",
+      "type": "sfx",
+      "file": "sfx/foley/sl-twig_1.mp3",
+      "tags": [
+        "foley",
+        "sl-twig"
+      ],
+      "duration": 0.7,
+      "mix": "normal",
+      "foley": "sl-twig",
+      "source": "sliced from twig-snap (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-twig-2",
+      "type": "sfx",
+      "file": "sfx/foley/sl-twig_2.mp3",
+      "tags": [
+        "foley",
+        "sl-twig"
+      ],
+      "duration": 0.7,
+      "mix": "normal",
+      "foley": "sl-twig",
+      "source": "sliced from branch-snap (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-twig-3",
+      "type": "sfx",
+      "file": "sfx/foley/sl-twig_3.mp3",
+      "tags": [
+        "foley",
+        "sl-twig"
+      ],
+      "duration": 0.7,
+      "mix": "normal",
+      "foley": "sl-twig",
+      "source": "sliced from twig-snap-small (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-growl-1",
+      "type": "sfx",
+      "file": "sfx/foley/sl-growl_1.mp3",
+      "tags": [
+        "foley",
+        "sl-growl"
+      ],
+      "duration": 1.5,
+      "mix": "normal",
+      "foley": "sl-growl",
+      "source": "sliced from zombie-growl-close (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-growl-2",
+      "type": "sfx",
+      "file": "sfx/foley/sl-growl_2.mp3",
+      "tags": [
+        "foley",
+        "sl-growl"
+      ],
+      "duration": 1.5,
+      "mix": "normal",
+      "foley": "sl-growl",
+      "source": "sliced from zombie-groan-low (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-snarl-1",
+      "type": "sfx",
+      "file": "sfx/foley/sl-snarl_1.mp3",
+      "tags": [
+        "foley",
+        "sl-snarl"
+      ],
+      "duration": 0.578,
+      "mix": "loud",
+      "foley": "sl-snarl",
+      "source": "sliced from zombie-snarl-close (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-snarl-2",
+      "type": "sfx",
+      "file": "sfx/foley/sl-snarl_2.mp3",
+      "tags": [
+        "foley",
+        "sl-snarl"
+      ],
+      "duration": 1.4,
+      "mix": "loud",
+      "foley": "sl-snarl",
+      "source": "sliced from zombie-snarl-lunge (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-heartbeat-1",
+      "type": "sfx",
+      "file": "sfx/foley/sl-heartbeat_1.mp3",
+      "tags": [
+        "foley",
+        "sl-heartbeat"
+      ],
+      "duration": 1.453,
+      "mix": "soft",
+      "foley": "sl-heartbeat",
+      "source": "sliced from heartbeat-tense (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-heartbeat-2",
+      "type": "sfx",
+      "file": "sfx/foley/sl-heartbeat_2.mp3",
+      "tags": [
+        "foley",
+        "sl-heartbeat"
+      ],
+      "duration": 2.8,
+      "mix": "soft",
+      "foley": "sl-heartbeat",
+      "source": "sliced from heartbeat-slow (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-breath-out-1",
+      "type": "sfx",
+      "file": "sfx/foley/sl-breath-out_1.mp3",
+      "tags": [
+        "foley",
+        "sl-breath-out"
+      ],
+      "duration": 0.48,
+      "mix": "soft",
+      "foley": "sl-breath-out",
+      "source": "sliced from exhale-relief (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-breath-out-2",
+      "type": "sfx",
+      "file": "sfx/foley/sl-breath-out_2.mp3",
+      "tags": [
+        "foley",
+        "sl-breath-out"
+      ],
+      "duration": 1.6,
+      "mix": "soft",
+      "foley": "sl-breath-out",
+      "source": "sliced from breath-slow-out (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "zombie-sniff-close",
+      "type": "sfx",
+      "file": "sfx/el/zombie-sniff-close.mp3",
+      "tags": [
+        "zombie-sniff-close",
+        "zombie",
+        "sniff",
+        "dead"
+      ],
+      "loop": false,
+      "duration": 2,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "one zombie sniffing the air hard: three short wet snuffling sniffs through the nose, close, no growl, no music"
+    },
+    {
+      "id": "zombie-sniff-low",
+      "type": "sfx",
+      "file": "sfx/el/zombie-sniff-low.mp3",
+      "tags": [
+        "zombie-sniff-low",
+        "zombie",
+        "sniff",
+        "dead"
+      ],
+      "loop": false,
+      "duration": 2.48,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a zombie bent low sniffing at something on the floor: slow wet snuffling sniffs through the nose and a faint rasp, close, no music"
+    },
+    {
+      "id": "fol-sl-sniff-1",
+      "type": "sfx",
+      "file": "sfx/foley/sl-sniff_1.mp3",
+      "tags": [
+        "foley",
+        "sl-sniff"
+      ],
+      "duration": 0.818,
+      "mix": "soft",
+      "foley": "sl-sniff",
+      "source": "sliced from zombie-sniff-close (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-sl-sniff-2",
+      "type": "sfx",
+      "file": "sfx/foley/sl-sniff_2.mp3",
+      "tags": [
+        "foley",
+        "sl-sniff"
+      ],
+      "duration": 1.6,
+      "mix": "soft",
+      "foley": "sl-sniff",
+      "source": "sliced from zombie-sniff-low (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
     }
   ]
 }

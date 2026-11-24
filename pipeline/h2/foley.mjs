@@ -376,6 +376,34 @@ function runShot(s) {
       add("cp48", g, at, v, `${e.obj} ${e.kind}`, `${e.obj}${e.kind}${e.t}`, { pan: Number.isFinite(e.x) ? panOf(e.x, C) : 0, room: indoor });
     }
   }
+  // ---- stealth pass (2026-11-24, no motion level: only shots with stealth steps / aware dead have events): a thrown thing whooshing off
+  // and landing (stone / can clatter, bottle smash), a misstep (glass crunch, a can kicked, a board creak, a twig), the dead growling as they
+  // hear, sniffing as they search / pass a hider, snarling as they spot; a held breath's heartbeat (every 2.8 s) and the breath out after it;
+  // hush windows (the ambience ducked a touch while the breath is held) go to the shot's `hush` for pipeline/duck_fx.py
+  let hush49 = [];
+  if (H2Stage.STEALTH && H2Stage.STEALTH.on(S)) {
+    let ev = []; try { ev = H2Stage.STEALTH.events(S); hush49 = H2Stage.STEALTH.hush(S); } catch (e) { ev = []; }
+    const LAND = { stone: ["sl-clatter-stone", 0.8], can: ["sl-clatter-can", 0.85], bottle: ["sl-bottle-smash", 1] };
+    const MISS = { glass: ["sl-glass-crunch", 0.85], bottle: ["sl-glass-crunch", 0.85], can: ["sl-clatter-can", 0.8], board: ["sl-board-creak", 0.75], branch: ["sl-twig", 0.8], gravel: ["sl-glass-crunch", 0.5] };
+    for (const e of ev) {
+      let g = null;
+      if (e.kind === "throw") g = ["sl-throw", 0.55];
+      else if (e.kind === "land") g = LAND[e.sub] || LAND.stone;
+      else if (e.kind === "misstep") g = MISS[e.sub] || MISS.glass;
+      else if (e.kind === "growl") g = ["sl-growl", 0.6];
+      else if (e.kind === "sniff") g = ["sl-sniff", 0.55];
+      else if (e.kind === "snarl") g = ["sl-snarl", 0.95];
+      else if (e.kind === "heartbeat") g = ["sl-heartbeat", 0.7];
+      else if (e.kind === "breath_out") g = ["sl-breath-out", 0.6];
+      if (!g) continue;
+      const at = toShot(e.t); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const C = camAt(at), A = S.actors[e.key];
+      let v = g[1], pan = 0;
+      if (Number.isFinite(e.x)) { pan = panOf(e.x, C); if (C && !onFrame([e.x, e.y], C.r, 160)) v *= e.kind === "land" || e.kind === "snarl" ? 0.8 : 0.5; }
+      else if (A) { const sz = sizeOf(A, at); pan = sz.pan; }
+      add("st49", g[0], at, v, `stealth ${e.kind}${e.sub ? " " + e.sub : ""} (${e.key})`, e.kind + e.key + e.t.toFixed(2), { pan, room: indoor });
+    }
+  }
   // ---- rounds
   for (const ob of S.objs || []) {
     const o = ob.o; if (!o || o.type !== "gunfire") continue;
@@ -571,7 +599,8 @@ function runShot(s) {
     const win = steps.filter((x) => !drop.has(x) && x.at >= c.at - 0.5 && x.at < c.at + 0.5);
     if (win.length > 2) for (const x of win.sort((a, b) => a.vol - b.vol).slice(0, win.length - 2)) drop.add(x);
   }
-  return { cues: out.filter((c) => !drop.has(c)), surface, indoor };
+  const hush = (hush49 || []).map((h) => ({ at: r3(Math.max(0, toShot(h.t0))), dur: r3(Math.max(0.1, toShot(h.t1) - toShot(h.t0))), db: h.db })).filter((h) => Number.isFinite(h.at) && Number.isFinite(h.dur));
+  return { cues: out.filter((c) => !drop.has(c)), surface, indoor, ...(hush.length ? { hush } : {}) };
 }
 
 // --force with --file / --shots redoes only the selection: the other shots' cache stays (2026-11-22: a filtered --force that matched
@@ -586,7 +615,7 @@ for (const s of shots) {
   let r;
   try { r = runShot(s); } catch (e) { r = { err: `mount: ${e.message}` }; }
   if (r.err) { errs.push(`${s.id}: ${r.err}`); res.shots[s.id] = { sig, cues: [], err: r.err }; continue; }
-  res.shots[s.id] = { sig, surface: r.surface, ...(r.indoor ? { indoor: true } : {}), cues: r.cues };
+  res.shots[s.id] = { sig, surface: r.surface, ...(r.indoor ? { indoor: true } : {}), cues: r.cues, ...(r.hush ? { hush: r.hush } : {}) };
   done++;
 }
 // shots no longer in the plan go
