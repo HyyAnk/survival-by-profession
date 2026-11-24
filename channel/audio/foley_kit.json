@@ -649,7 +649,113 @@
       "fol-cough-1",
       "fol-cough-2",
       "fol-cough-3"
+    ],
+    "match-strike": [
+      "fol-match-strike-1"
+    ],
+    "lighter-flick": [
+      "fol-lighter-flick-1",
+      "fol-lighter-flick-2"
+    ],
+    "ferro-scrape": [
+      "fol-ferro-scrape-1",
+      "fol-ferro-scrape-2"
+    ],
+    "wood-pick": [
+      "fol-wood-pick-1",
+      "fol-wood-pick-2"
+    ],
+    "wood-place": [
+      "fol-wood-place-1"
+    ],
+    "wood-drop-fire": [
+      "fol-wood-drop-fire-1",
+      "fol-wood-drop-fire-2"
+    ],
+    "poke-sparks": [
+      "fol-poke-sparks-1",
+      "fol-poke-sparks-2",
+      "fol-poke-sparks-3"
+    ],
+    "blow-embers": [
+      "fol-blow-embers-1",
+      "fol-blow-embers-2",
+      "fol-blow-embers-3"
+    ],
+    "crackle-small": [
+      "fol-crackle-small-1",
+      "fol-crackle-small-2",
+      "fol-crackle-small-3"
+    ],
+    "crackle-camp": [
+      "fol-crackle-camp-1",
+      "fol-crackle-camp-2",
+      "fol-crackle-camp-3"
+    ],
+    "embers-tick": [
+      "fol-embers-tick-1",
+      "fol-embers-tick-2"
+    ],
+    "gas-burner": [
+      "fol-gas-burner-1",
+      "fol-gas-burner-2"
+    ],
+    "gas-light": [
+      "fol-gas-light-1",
+      "fol-gas-light-2"
+    ],
+    "lid-rattle": [
+      "fol-lid-rattle-1"
+    ],
+    "kettle-whistle": [
+      "fol-kettle-whistle-1"
+    ],
+    "sizzle": [
+      "fol-sizzle-1"
+    ],
+    "douse-hiss": [
+      "fol-douse-hiss-1",
+      "fol-douse-hiss-2",
+      "fol-douse-hiss-3"
+    ],
+    "dirt-throw": [
+      "fol-dirt-throw-1",
+      "fol-dirt-throw-2"
+    ],
+    "stomp-embers": [
+      "fol-stomp-embers-1"
+    ],
+    "smother": [
+      "fol-smother-1",
+      "fol-smother-2"
+    ],
+    "candle-out": [
+      "fol-candle-out-1"
+    ],
+    "stir": [
+      "fol-stir-1",
+      "fol-stir-2",
+      "fol-stir-3"
+    ],
+    "pot-lift": [
+      "fol-pot-lift-1",
+      "fol-pot-lift-2"
+    ],
+    "pot-set": [
+      "fol-pot-set-1",
+      "fol-pot-set-2"
+    ],
+    "pour-hot": [
+      "fol-pour-hot-1",
+      "fol-pour-hot-2"
+    ],
+    "paper-catch": [
+      "fol-paper-catch-1",
+      "fol-paper-catch-2"
+    ],
+    "paper-burn": [
+      "fol-paper-burn-1"
     ]
   },
-  "updated": "2026-11-23"
+  "updated": "2026-11-24"
 }

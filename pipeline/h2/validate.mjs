@@ -292,6 +292,7 @@ for (const s of shots) {
     for (const w of S._m21warn || []) W(s.id, `motion 21 loadout: ${w}`); // draw from an empty slot, stow into a taken slot, two long guns in one slot, steps below motion 21 (stage.js "motion 21 pass: loadout")
     for (const w of S._wrwarn || []) W(s.id, `writing / sign: ${w}`); // OBJ writing / sign (stage.js "writing + signs"): letters under 16 px on screen, an unknown writer / holder (guide/writing-text.md)
     for (const w of S._b45warn || []) W(s.id, `blast / molotov / smoke (motion 45): ${w}`); // a blast throwing / knocking down an actor whose own steps fall inside it, throw_molotov without `to` (stage.js "BLAST / FIRE / SMOKE PASS", guide/blasts-smoke.md)
+    for (const w of S._sfwarn || []) W(s.id, `small fire / cooking: ${w.code} ${w.msg}`); // a light without a flame, a fire catching with no light step, steam off the fire, a target not in the shot (stage.js "SMALL FIRE / COOKING PASS", guide/small-fires.md; gate fire-check.mjs)
     for (const w of S._b46warn || []) W(s.id, `barricade (motion 46): ${w}`); // gap_arms / boards / furniture / assault (stage.js "BARRICADE PASS", guide/barricades.md): an unknown door / actor / piece, a pushed piece or nailed boards without an id
     const out = {};
     const N = 12;
