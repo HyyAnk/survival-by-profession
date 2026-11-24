@@ -278,6 +278,23 @@ const R = {
   "sl-snarl": { mix: "loud", opt: ["--first", "--len", "1.4"], src: ["zombie-snarl-close", "zombie-snarl-lunge"] },
   "sl-heartbeat": { mix: "soft", opt: ["--first", "--len", "2.8"], src: ["heartbeat-tense", "heartbeat-slow"] },
   "sl-breath-out": { mix: "soft", opt: ["--first", "--len", "1.6"], src: ["exhale-relief", "breath-slow-out"] },
+  // boats 3-D pass (motion 49, FOLEY_V 15; engine H2Stage.B49.events → pipeline/h2/foley.mjs)
+  "boat-outboard": { mix: "normal", opt: ["--first", "--len", "2.6"], src: ["boat-outboard-run"] },
+  "boat-inboard": { mix: "normal", opt: ["--first", "--len", "2.6"], src: ["boat-inboard-run"] },
+  "boat-ship": { mix: "soft", opt: ["--first", "--len", "2.8"], src: ["boat-ship-engine"] },
+  "boat-jetski": { mix: "normal", opt: ["--first", "--len", "2.6"], src: ["boat-jetski-run"] },
+  "boat-start": { mix: "normal", opt: ["--first", "--len", "2.8"], src: ["boat-outboard-start"] },
+  "boat-cord": { mix: "normal", opt: ["--first", "--len", "1.2"], src: ["boat-pull-cord"] },
+  "boat-slam": { mix: "loud", opt: ["--first", "--len", "1.4"], src: ["boat-slam"] },
+  "boat-slap": { mix: "soft", opt: ["--first", "--len", "1.2"], src: ["boat-slap", "water-lap"] },
+  "boat-oar": { mix: "soft", opt: ["--first", "--len", "1.3", "--allow-voice"], src: ["boat-oar"] },
+  "boat-paddle": { mix: "soft", opt: ["--first", "--len", "1.1"], src: ["boat-paddle"] },
+  "boat-anchor-drop": { mix: "loud", opt: ["--first", "--len", "2.6"], src: ["boat-anchor-drop"] },
+  "boat-anchor-haul": { mix: "normal", opt: ["--first", "--len", "2.6"], src: ["boat-anchor-haul"] },
+  "boat-horn": { mix: "loud", opt: ["--first", "--len", "1.8", "--allow-voice"], src: ["boat-horn"] },
+  "boat-ship-horn": { mix: "loud", opt: ["--first", "--len", "2.8", "--allow-voice"], src: ["boat-ship-horn"] },
+  "boat-thud": { mix: "normal", opt: ["--first", "--len", "1.4"], src: ["boat-hull-thud"] },
+  "boat-gurgle": { mix: "normal", opt: ["--first", "--len", "2.6"], src: ["boat-sink-gurgle"] },
 };
 
 const libP = path.join(CHANNEL_DIR, "audio", "library.json"), kitP = path.join(CHANNEL_DIR, "audio", "foley_kit.json");

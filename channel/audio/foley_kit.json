@@ -1065,6 +1065,55 @@
     "sl-breath-out": [
       "fol-sl-breath-out-1",
       "fol-sl-breath-out-2"
+    ],
+    "boat-outboard": [
+      "fol-boat-outboard-1"
+    ],
+    "boat-inboard": [
+      "fol-boat-inboard-1"
+    ],
+    "boat-ship": [
+      "fol-boat-ship-1"
+    ],
+    "boat-jetski": [
+      "fol-boat-jetski-1"
+    ],
+    "boat-start": [
+      "fol-boat-start-1"
+    ],
+    "boat-cord": [
+      "fol-boat-cord-1"
+    ],
+    "boat-slam": [
+      "fol-boat-slam-1"
+    ],
+    "boat-slap": [
+      "fol-boat-slap-1",
+      "fol-boat-slap-2"
+    ],
+    "boat-oar": [
+      "fol-boat-oar-1"
+    ],
+    "boat-paddle": [
+      "fol-boat-paddle-1"
+    ],
+    "boat-anchor-drop": [
+      "fol-boat-anchor-drop-1"
+    ],
+    "boat-anchor-haul": [
+      "fol-boat-anchor-haul-1"
+    ],
+    "boat-horn": [
+      "fol-boat-horn-1"
+    ],
+    "boat-ship-horn": [
+      "fol-boat-ship-horn-1"
+    ],
+    "boat-thud": [
+      "fol-boat-thud-1"
+    ],
+    "boat-gurgle": [
+      "fol-boat-gurgle-1"
     ]
   },
   "updated": "2026-11-24"

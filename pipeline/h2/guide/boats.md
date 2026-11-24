@@ -148,3 +148,131 @@ part is under the water). With it a vertical `go` while the actor uses `sink` is
 null` gives the arms back to the pose. Use it for a swimmer going under with a hand reaching out, the hero grabbed from behind in
 the channel clawing at the air, a hand reaching up out of a hole. Demo `episodes/H2-E033_commando_zombie_part2/h2/_demo/E2C_keephands.json`
 (A / C = the P9 shots as built, B / D = the same with keepHands).
+
+
+## Boats 3-D (motion 49)
+
+Boats pass 2026-11-24 (code `channel/h2/src/stage/99w_boats49.js`, block "boats 3-D pass (motion 49)"; one hook line in `30_shot_runtime.js`'s
+boat-ride branch). Boats are real 3-D volumes in the PLATE's perspective, built with the motion-24 kit (vehicles.md "Motion 24: 3-D vehicles"):
+the same plate camera (horizon + camera height from `plates_meta.ground`, focal `plates_meta.focal ?? 1800`), a lofted hull (stations stern →
+bow, flat-shaded faces, one bold ink silhouette per part) **cut at the water plane in 3-D** — every face is clipped at the water, so a hull heading
+into depth is cut along its own perspective water line, with a foam line where it meets the water. Cabins, wheelhouses, funnels, masts, sails,
+containers are solids on it.
+
+**Which boats.** An EXISTING kind (`launch`, `cruiser`, `lifeboat`, `rowboat`, `skiff`, `trawler`, `ferry`, `houseboat`) is redrawn only at
+motion ≥ 49 (cast.json `motion`, the shot's `stage.motion`) or with its own `mesh: true`; `mesh: false` keeps the old drawing at any level, and so
+do a davit `hang` and a houseboat line `count` > 1. The NEW kinds exist only in 3-D (any level): `canoe`, `kayak` (`tandem: true` = two
+cockpits), `speedboat` (`motors: 1 | 2`), `rib` (`tube` colour), `jetski`, `sailboat`, `yacht`, `tug`, `barge` (`cargo: coal | sand | gravel |
+containers | empty`, `pusher: false`), `patrol_boat`, `cargo_ship`, `container_ship`. `rowboat` takes `motor: true` (an outboard on the transom).
+Size: the plate's scale at the waterline (or `s`); a 200 m container ship at the far side of a harbour wants a small `s` (≈ 0.02–0.05); close
+up it becomes a hull wall filling the frame.
+
+**Where and which way.** `x, y` = the waterline under the hull's middle. Motion: `moves` (as before), `path: { points, speed | dur, at?, ease? }`
+(a smooth curve laid on the water — true arcs into depth; the motion-24 `path`), `circle` (as before; now a real turn with the heel), `drift:
+true | { dir: [px/s, px/s], yaw (deg wander, 14), from?, until? }` (no power: it creeps and the bow wanders; no wake). The heading FOLLOWS THE
+TRACK when the boat is powered (`run`, `row`, `paddle`, a sailboat) or on a `path` / `circle`; a written `face` + a `moves` step against it =
+going astern (backing off keeps the bow); `reverse: [[t0, t1]]` forces astern, `steer: false` keeps `face` / `yaw` / `view` (`front`, `rear`,
+`three_quarter`, `rear_quarter`). The old `turn: [[t, ±1]]` is now a real 180° swing with the bow through the near side (`turnVia: "far"` = away).
+
+**Sea and speed.** `sea: calm | chop | swell | storm` (boat or `stage.sea`): heave, pitch and roll by the sea, smaller on big hulls (`bob` still
+scales it, 0 = still). Speed comes from the track: planing kinds (`skiff`, `launch`, `cruiser`, `speedboat`, `rib`, `jetski`, `yacht`,
+`patrol_boat`) rise onto the plane (a bow-up hump near 40 % of top speed, then flatter), every boat squats / lifts on acceleration and heels into
+its turns (planing kinds inward, displacement hulls a little outward). Driving hard into a `chop` / `swell` / `storm` = **slams** (the bow lifts
+off a crest and drops, spray sheets thrown off both sides; `slam: false` = never, `slams: [t…]` by hand). Spray sheets at the planing step,
+a bow wave by speed, prop wash + a **perspective Kelvin V** laid on the water along the stern's own track (curved through turns, capped so a fast
+small boat never draws a wedge wider than ≈ its length; drawn in the stage's back layer — under every figure — and clipped to
+`plates_meta.water.area / .poly` or `stage.water.area` when the plate has one), exhaust puffs while `run`. Keys `pitch` / `roll: [[t, deg]]`;
+the old `tilt` is mapped to pitch (bow down for +).
+
+**Sail.** `sailboat`: mast, boom, mainsail (a belly to leeward) and jib; `wind: { from: "left" | "right" | "front" | "back" | deg, k: 0..1 }`
+(or `stage.wind`) heels the hull to leeward and sets the boom out; `gybe: [t…]` swings the boom across; `sail: false` = sails down.
+
+**Sinking, capsizing, fire.** `sink: { at, dur (7), how: "stern" (bow up, goes under) | "bow" | "settle" (swamped, level) | "capsize" (+ `then:
+"sink"`, `dir`) }` in stages (settle + list → bow up → slides under), bubbles and ripple rings where it went down, debris drifting out (planks,
+a cushion, a lifebuoy, a jerry can). `fire: { at, until?, where: "stern" | "mid" | "bow" | "cabin" | [x, y, z], size } | [ … ]` — the M17 flames
++ a smoke column riding the boat (they go out under water). `lights: [[t0, t1]]` lights every window warm.
+
+**Riders.** `ride: "<boat id>"` + `seat` as before (existing seat names kept: `helm`, `bow`, `stern`, `sit1`, `mid1`…, `row1`, `lean`, `wheel`,
+`deck1`…; old aliases work). The seat is placed in 3-D (size by its own depth, the figure rotated with the deck's up vector) and **every part of
+the boat is sorted against every rider by its nearest point** — a rider stands inside, behind the near gunwale / a wheelhouse front, in front of
+the far side, the interior, the deck. End-on (bow or stern to the camera) unposed riders turn into front / back figures. Seat types: `stand`
+(BALANCE: knees bend with the sea / speed / roll, the body leans against the pitch, a hand to the rail when it rolls — `rail` points on cruiser,
+sailboat, trawler, patrol_boat), `sit`, `helm` (hands on the wheel, which turns with the steer), `tiller` (hand on the outboard's tiller or a
+sailboat / narrowboat tiller swinging with the steer), `row` (both oars in 3-D through the rowlocks while the boat's `row` runs; blades dip under
+the water line), `kayak` (the double paddle while `paddle: [[t0, t1]]` runs, `paddleRate` 0.85), `floor` (canoe: the single paddle on one side,
+switching every `switch` strokes (5); bow and stern paddle on opposite sides), `jetski` (straddling, hands on the bars). A written pose step
+takes the rider over (as before). Seat names per kind: `H2Stage.B49.seats(kind)`; `seats: { name: [x, y, z, type] }` on the boat adds your own.
+
+Steps:
+- `board: { boat, seat, dur? (0.7) }` — a jump from where the actor stands to the seat (the arc lands on the seat as it moves); it rides from there.
+- `ashore: { to: [x, y], dur? }` — a jump off the seat to the shore point; it stands there afterwards.
+- `pull_start: { pulls?: 2, catch?: true }` — a rider at an outboard yanks the cord (the cord drawn from the cowling); with `catch` and no
+  `run` written the engine starts at the last pull (`run` from there).
+
+**Lines.**
+- OBJ `mooring { boat, cleat?: "bow" | "stern" | "mid" | [x, y, z], to: [x, y] | "<plates_meta spot>" | { obj, dx?, dy? }, len? (m; default the
+  distance at t 0 × 1.08), cast_off?: t, by?: "<actor>" (gets a crouch + throw), drop?: true (cast into the water instead), bollard?: true,
+  color? }` — the rope from the boat's cleat (it rides the boat) sagging or taut (the restraints `chain_line` rope); cast off = the shore end
+  thrown aboard. NOT `at` (that is every object's start time).
+- Boat key `anchor: { drop: t, haul?: t, at?: "bow" | "stern" }` — the anchor falls from the hawse with a splash and bubbles, the chain stays
+  slanted to where it went in as the boat swings; hauled, the chain comes back under the bow and the anchor rises dripping.
+- OBJ `buoy_throw { by, at (release), target?: "<actor>" | to?: [x, y], line?: true, grab?: t, haul?: [t0, t1], flight? (0.8) }` — the thrower
+  winds up and throws (auto pose steps when it has none there), the ring flies spinning, lands with a splash, bobs; the target holds it from
+  `grab`; the line from the thrower's hand sags, taut while `haul` (move the swimmer with its own `go` / `tow`).
+
+**The dead and boats.**
+- Boat key `boarders: [{ actor, at (0 stern … 1 bow, 0.5), side: "near" | "far" | "port" | "starboard", from?, grab?, climb?, aboard?, off? }]`
+  — the actor swims in from where it was (`from` = `grab − 0.8`), hangs with both hands on the gunwale (cut at the water line, clawing), hauls its
+  chest over at `climb`, tumbles in at `aboard` (then it is aboard: give it steps), or at `off` lets go, falls back and goes under (a splash).
+  A `strike` at it with no `off` written takes its contact time as `off` — the hero's oar / boathook / gaff blow (`prop: "oar"`) knocks it off.
+  Near side: drawn in front of the hull, side-on; far side: peering over the far gunwale behind the boat.
+- Run down: a 3-D boat moving faster than 20 % of its top speed whose hull passes over a DEAD actor in the water (`sink` with `edge: "water"`,
+  or a surface pose `swim` / `float_face` / `z_float` / `tread`) shoves it along the bow and under (it flails, goes under, bubbles, gone; the
+  hull rides up with a thump) — never gore. `ram: false` = never, `ram: ["key"…]` = these actors too. Crowd members are NOT run down (weak spot).
+- The dead aboard a drifting boat: zombie actors riding it (`pose: "z_stand"`), the boat on `drift`.
+
+**Foley** (FOLEY_V 15, `pipeline/h2/foley.mjs` from `H2Stage.B49.events`): outboard / inboard / ship / jet-ski engines by throttle (a cue per ≈ 2.4 s
+of a run), the pull cord + the catch, slams, slaps at rest in a chop, oar and paddle strokes, the anchor chain out / in, horns (`horn: [t…]`,
+a ship's horn on big hulls), hull thuds (`thud: [t…]` against a dock, a body run down), splashes, a sinking boat's gurgle, a mooring line
+creaking. Kit groups `boat-*` (foley-kit.mjs; library `boat-*` sounds, ElevenLabs 2026-11-24).
+
+**Gate** `node pipeline/h2/boat-check.mjs <ep dir> [--part N | --file <part>]` (h2-merge runs it → `h2/boat_check.json`):
+OFFBOARD (a rider gets on / off a moving boat with no `board` / `ashore`), LAND (a 3-D boat's footprint outside the plate's water area), WAKE
+(an old-drawing boat with `run` on while holding still: it lays a wake with no speed), MOOR (a boat drifting farther than its line before
+`cast_off`). Demos `episodes/H2-E018_teacher_zombie/h2/_demo/boat3d_kinds.json` · `boat3d_people.json`,
+`episodes/H2-E030_unemployed_zombie/h2/_demo/boat3d_dead.json` · `boat3d_sea.json` · `boat3d_gate.json` (gate findings on purpose); regress set
+`b49_check`.
+
+```json
+{ "type": "boat", "kind": "speedboat", "id": "sb", "x": 1750, "y": 900, "face": -1, "sea": "chop", "run": [[0, 9]],
+  "path": { "points": [[1750, 900], [1450, 720], [1250, 600]], "speed": 320 } },
+{ "type": "boat", "kind": "rowboat", "id": "rb", "x": 900, "y": 990, "face": 1, "row": [[0, 1.4]],
+  "boarders": [ { "actor": "z1", "at": 0.24, "side": "near", "grab": 1.2, "climb": 2.3 } ] },
+{ "type": "mooring", "boat": "sk", "cleat": "bow", "to": [1080, 730], "cast_off": 2.4, "by": "you", "bollard": true },
+{ "type": "buoy_throw", "by": "you", "at": 0.9, "target": "leo", "haul": [2.4, 5] }
+```
+
+**Weak-spot pass (2026-11-24 b)** — same level 49, new keys:
+- **Deck scenes**: boat `deck: true` = its `x, y` is a point ON THE DECK, so the plate's ground is the deck (the water plane lies the freeboard
+  below; `deckAt` = the boat-local x of that point, `deckY` = a raised deck). The deck moves under a still camera (heave / pitch / roll by the
+  sea — never a camera roll); riders and FREE actors standing on the plate stand on the deck and sort by their feet against every rail /
+  wheelhouse face (each face / line segment sorts on its own in a deck scene). E.g. the aft deck of a patrol boat looking forward:
+  `{ "type": "boat", "kind": "patrol_boat", "deck": true, "deckAt": -330, "x": 960, "y": 1000, "view": "rear", "bob": 0.7 }`.
+- **Ladders / scrambling nets**: boat `ladders: [{ at (0 stern … 1 bow), side: "near" | "far" | "port" | "starboard", net?: true, w?, color? }]`
+  drawn on the hull side; actor step `climb_aboard: { boat, ladder (index, 0), seat?, dur? }` — it swims to the ladder foot, climbs hand over
+  hand (seen from behind on the near side, cut at the water line while in it), goes over the rail and rides `seat` (default the first standing
+  seat). For a ship's ladder / net up a big hull.
+- **The dead of a CROWD run down**: a zombie crowd in the water (`sink` with `edge: "water"`, or `water: true`) — the members the hull passes
+  over are shoved along the bow and pulled under (crowd member hook, chained); `ram: false` = never, `ram: [keys…]` (add `"crowd"` for crowds).
+- **Fire aboard lights the figures** (motion 29 light): a flickering warm light at the fire, riders and people near it get the rim / lit head.
+- **The wake keeps off painted ground**: besides the water area, every `plates_meta.grounds` polygon that is not water (a jetty, a landing, a
+  quay) is cut out of the wake; a boat's own `waterArea: poly | [x0, y0, x1, y1]` sets the water for a plate with none. Gate code **NOMASK**: a
+  moving powered 3-D boat on a plate with no water area and no ground polygons (its wake can lap onto a painted quay).
+- **Water line for a sunk figure**: actor `sink: { depth, edge: "water", line: true | y }` — its `y` (and its go targets' y) is the WATER LINE:
+  the feet go `depth` × its height under it and the figure is drawn at the size a body at the line has (a figure near the camera no longer
+  floats above the painted water).
+- Hulls have more stations and soft panel seams (no wire cage close up).
+
+No horizon roll at sea — owner 2026-11-24: "Không, giữ yên" (the camera stays still; the sea moves the boats, never the frame). Still open: the near-side boarder is drawn side-on (a back view reads as a
+black blob); a ship's ladder works on a boat lying still or slow (no climbing a fast-moving hull); crowd members with `sink` near the camera
+still have to be placed by their feet (`sink.line` is for actors).

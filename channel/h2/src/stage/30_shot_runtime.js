@@ -391,6 +391,7 @@
               cur.z = (ob.o.z ?? bp.wy) + 0.5; cur.leanGy = (M.gun(M.seats[sk][0]) - M.seats[sk][1]) / (A.spec.height || 1);
             }
           }
+          if (ob.o._b49 && B49) B49.rider(ob.o, A.seat, A, cur, t, S); // motion 49: the seat in 3-D (block "boats 3-D pass (motion 49)", 99w_boats49.js)
         }
       }
       if (A.ride && typeof A.ride === "string") { // H2-E011 trains: seat cab / rear_cab / door (side), cab / cab2 (front view)
