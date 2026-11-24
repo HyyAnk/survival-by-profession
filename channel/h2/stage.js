@@ -50711,7 +50711,7 @@
       }
       // actor steps press { obj }: 1.5 each while pressing
       for (const A of S.list || []) for (const q of A.do || []) {
-        if (!q || !q.press || typeof q.press !== "object" || q.press.obj !== it.o.id) continue;
+        if (!q || !q.press || typeof q.press !== "object" || !(q.press.obj === it.o.id || (it.obstacle && (q.press.obstacle === it.obstacle || q.press.obj === it.obstacle)))) continue; // the climbing pass's `press { obstacle }` counts too
         const t0 = +q.t || 0, t1 = q.press.until ?? (t0 + (q.press.dur ?? 1e9)), p = (() => { try { return posBefore(A, t0); } catch (e) { return null; } })();
         const d = p ? awayFrom(S, it, p) : dirWord(S, it, "front", true), w = q.press.n ?? 1.5;
         for (let i = 0; i < N; i++) { const t = i * DT; if (t < t0 || t > t1) continue; const ramp = clamp((t - t0) / 0.3, 0, 1); n[i] += w * ramp; dx[i] += d[0] * w * ramp; dz[i] += d[1] * w * ramp; }
