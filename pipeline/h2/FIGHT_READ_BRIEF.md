@@ -11,6 +11,9 @@ stops figures spinning on short steps (`guide/everyday-acting.md` "Motion 44"). 
 - **SKATE** a figure glides > 0.45 × its height without stepping (a held pose moved by a go with `pose`, a long `slide`, a step-in from
   too far) → put the figure in reach before the blow, or walk it there (a gait `go`), never slide it.
 - **RUSH** faster than a sprint → longer `dur`, or start closer.
+- **JITTER** a figure fidgets while it waits (gos back and forth, walking in place, one pose whose aim rocks, the head flipping side to
+  side) → ONE `brace` step (steady ready stance) or a real reaction (raise the weapon, flinch back once, step in to line up the blow);
+  `node pipeline/h2/unjig.mjs <ep> --parts N --write` converts the runs (guide/everyday-acting.md "Brace").
 - **FIRE** a round passes through an ally → move the ally out of the line or the shooter to another angle (CLAUDE.md: the hero ducks
   out of allies' fire).
 

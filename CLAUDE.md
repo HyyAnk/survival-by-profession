@@ -155,7 +155,7 @@ new engine pass goes into its module (or a new one listed in the core's table), 
 
 **Fights must read (owner 2026-11-23, H2-E018: "the fights look chaotic, figures move erratically"):** motion 44 (h2-init writes 44) —
 short steps keep the facing, `walk_back` sideways = backing off (`guide/everyday-acting.md` "Motion 44"); every fight part:
-`node pipeline/h2/fight-read.mjs <ep> --part N` clean (FLIP / SKATE / RUSH / OVERLAP / FIRE; `--check` reads the part files without a merge),
+`node pipeline/h2/fight-read.mjs <ep> --part N` clean (FLIP / SKATE / RUSH / OVERLAP / FIRE / JITTER; `--check` reads the part files without a merge),
 fix brief `pipeline/h2/FIGHT_READ_BRIEF.md`. h2-merge runs it on the whole episode (≈ 1 min; `! fight-read:` lines, list in
 `h2/fight_read.json`) — fix every line before `build`.
 
@@ -185,7 +185,9 @@ kick smear — `guide/fights-combat.md` "Martial arts kit"; catalog + fights `h2
 **Fights are relentless (owner 2026-11-06, H2-E029):** never a held guard waiting, never idle > 0.4 s under threat, the first blow
 as soon as the line brings the dead in, blows chained 0.45–0.65 s (strikes `tempo: "fierce"`, fight-gen's default), the dead charge
 at a run, under fire the hero dodges / rolls into cover and fires back, motion and positions carry across cuts — ACTIVELY rewrite the
-choreography, not only follow the plan. Gate: `node pipeline/h2/fight-tempo.mjs <ep dir> [--part N | --file <fragment>]` clean
+choreography, not only follow the plan. "Relentless" never means fidgeting (owner 2026-11-24, H2-E018 13:40): a figure waiting for
+the charge holds a steady ready stance — step `brace` (counts as ready for the gates) — never short gos back and forth, an aim rocking or
+the head snapping side to side (fight-read JITTER; `pipeline/h2/unjig.mjs` converts them; `guide/everyday-acting.md` "Brace"). Gate: `node pipeline/h2/fight-tempo.mjs <ep dir> [--part N | --file <fragment>]` clean
 (START/GAP/WAIT/SITDUCK/LATE). Brief template `episodes/H2-E029_assassin_zombie/h2/refight_brief.md`.
 Fight rule (owner 2026-10-31): body blows only knock the dead down — `hit.getup` (driven back, sits down hard, eyes open, step `rise` climbs back up; never lies flat like a kill);
 only head blows kill. Crowbar poses `bar_*`; fight demo generator `h2/_demo/fight_demo_gen.mjs` (`guide/fights-combat.md` "Knocked down").

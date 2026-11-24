@@ -44,6 +44,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { readJson, parseArgs } from "../lib/common.mjs";
 import { loadEngine, camRect, figureBox } from "./engine-node.mjs";
+import { braceOn, BRACE_NEAR } from "./brace.mjs"; // owner 2026-11-24: a steady ready stance while the dead are still coming is not IDLE
 import { isBurnStrike, burnSchedule, burnTargets, actorBurn, jetBursts, heldAt, tierOf, NOKILL, m26Shot } from "./combat-tiers.mjs";
 
 const args = parseArgs();
@@ -340,6 +341,9 @@ function analyseShot(s) {
       // the figures that carry the action: the hero near a live dead one; an ally who fights in the shot or has a dead one at arm's
       // reach; a dead one killed in this shot (waiting for it) or at arm's reach of a living one; a crowd being killed / near the hero
       const g = toM(f), d = (L) => Math.min(99, ...L.map((q) => Math.hypot(q[0] - g[0], q[1] - g[1])));
+      // brace (owner 2026-11-24, H2-E018 13:40): a steady ready stance (or an aim held for a clear lane) while the dead are still coming is not idle —
+      // until one is on the figure (BRACE_NEAR)
+      if (M.spec && braceOn(M.spec, fr.t, dur) && d(pos[i].dead) >= BRACE_NEAR) return false;
       if (live[i]) { const near = M.cat === "hero" ? d(pos[i].dead) < TH.idleNearHero : M.cat === "ally" ? fighter || d(pos[i].dead) < TH.idleArm : M.cat === "crowdH" ? d(pos[i].dead) < TH.idleArm
           : zed ? victim || d(M.cat === "crowdZ" ? pos[i].hero : pos[i].alive) < (M.cat === "crowdZ" ? TH.idleNear : TH.idleArm) : false;
         if (near) return "t"; }

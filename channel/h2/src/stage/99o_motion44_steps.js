@@ -58,5 +58,22 @@
         if (changed) A.do = A.do.map((q) => out.get(q) || q);
       }
     }
-    HOOKS.onMount("m44_steps", { pre: pre44 });
+    // BRACE (owner 2026-11-24, H2-E018 13:40: "waiting for the dead to charge, the figures twitch non-stop — a ready stance holds"), any
+    // motion level (a new key): { t, brace: <s> | true | { dur, breath, pose } } = take the pose (if given) and hold it, feet planted,
+    // breathing hard (or `breath`) — the gates read it as ready, not idle (pipeline/h2/brace.mjs). Written as the steps the core knows.
+    function preBrace(S) {
+      for (const A of S.list) {
+        if (!A || !Array.isArray(A.do) || !A.do.some((q) => q && q.brace !== undefined && q.brace !== false && q.brace !== null)) continue;
+        const add = [];
+        A.do = A.do.map((q) => {
+          if (!q || q.brace === undefined || q.brace === false || q.brace === null) return q;
+          const b = q.brace && typeof q.brace === "object" ? q.brace : {}, { brace, ...rest } = q;
+          if (b.pose && rest.pose === undefined) { rest.pose = b.pose; if (rest.blend === undefined) rest.blend = b.blend ?? 0.35; }
+          const br = b.breath === undefined ? "hard" : b.breath;
+          if (br && rest.breath === undefined && !A.do.some((r) => r && r.breath !== undefined && Math.abs((r.t ?? 0) - (q.t ?? 0)) < 0.6)) rest.breath = br;
+          return rest;
+        });
+      }
+    }
+    HOOKS.onMount("m44_steps", { pre: (S) => { preBrace(S); pre44(S); } });
   }

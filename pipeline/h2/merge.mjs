@@ -146,12 +146,12 @@ for (const p of problems) log(`  ! ${p}`);
   else log(`  threat: ${lines[lines.length - 1] || "?"}`);
 }
 // fights must read (owner 2026-11-23, H2-E018 "the fights look chaotic, figures move erratically"): fight-read.mjs on every fight shot —
-// FLIP / SKATE / RUSH / OVERLAP / FIRE, the list in h2/fight_read.json; fix brief pipeline/h2/FIGHT_READ_BRIEF.md
+// FLIP / SKATE / RUSH / OVERLAP / FIRE / JITTER, the list in h2/fight_read.json; fix brief pipeline/h2/FIGHT_READ_BRIEF.md
 {
   const fj = path.join(dir, "h2", "fight_read.json");
   const fx = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "fight-read.mjs"), dir, "--report", "--json", fj], { encoding: "utf8", maxBuffer: 1 << 26 });
   const lines = (fx.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^fight-read:/.test(l)) || `fight-read: failed (${(fx.stderr || "").trim().split("\n").pop() || fx.status})`;
-  const rows = lines.filter((l) => /^(FLIP|SKATE|RUSH|OVERLAP|FIRE)\s/.test(l));
+  const rows = lines.filter((l) => /^(FLIP|SKATE|RUSH|OVERLAP|FIRE|JITTER)\s/.test(l));
   for (const l of rows.slice(0, 25)) log(`  ! fight-read: ${l}`);
   if (rows.length > 25) log(`  ! fight-read: … ${rows.length - 25} more in h2/fight_read.json`);
   log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → fix the part files (pipeline/h2/FIGHT_READ_BRIEF.md; node pipeline/h2/fight-read.mjs <ep dir> --check --part N)` : `  ${sum}`);

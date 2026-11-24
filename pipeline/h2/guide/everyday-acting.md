@@ -521,5 +521,22 @@ At motion ≥ 44 (cast or `stage.motion`), nothing to write:
 - `face` on the go still wins; long moves turn as before; crawls, climbs, slides, jumps, flights, riders, animals untouched.
 Gate for the blocking that is left: `node pipeline/h2/fight-read.mjs <ep> [--check] --part N` — FLIP (turns round twice in 1.2 s),
 SKATE (slides > 0.45 × its height without stepping), RUSH (faster than a sprint), OVERLAP (two living figures inside each other),
-FIRE (a round through an ally). Fix brief: `pipeline/h2/FIGHT_READ_BRIEF.md`. Module `src/stage/99o_motion44_steps.js`.
+FIRE (a round through an ally), JITTER (below). Fix brief: `pipeline/h2/FIGHT_READ_BRIEF.md`. Module `src/stage/99o_motion44_steps.js`.
+
+### Brace — waiting for the charge (owner 2026-11-24, H2-E018 13:40)
+"Waiting for the dead to charge, the figures twitch non-stop — getting into position they must be steady; even scared, a ready stance
+holds, it does not jerk and flail (the schoolboy above all)." E018 had 35 runs of FAKE activity, written to pass the idle gates: short
+`go`s back and forth every 0.6 s (a walk cycle starting and stopping, arms swinging off the weapon), an `aim_kneel` whose aim / lean
+rocked ±7 every 0.6 s, the head snapping left / right every 0.5 s.
+- A figure that waits for the dead to come (a ready stance, a weapon up, an aim held for a clear lane) writes ONE step:
+  `{ t, brace: <s> | true | { dur, breath: "light" | "hard" | "spent" | false, pose } }` (any motion level) — the pose taken and held,
+  feet planted, breathing (hard by default); the engine's idle life / auto gaze / `feel` on top. `fight-tempo` (GAP / WAIT) and
+  `action-detail` (IDLE) read it as ready, not idle — for at most 4 s and only while no dead one is within 1.5 m (then it acts).
+- Life while waiting = `breath`, `tremble`, `feel: "fear"`, ONE `look` at what matters, a `jolt` on a bang, a single step back when one
+  comes close — never a loop. A real reaction (raise the weapon to guard, flinch back into a doorway, step in to line up the blow) beats a brace.
+- fight-read code **JITTER**: short gos reversing 3+ times in ≈ 3 s (or in / back / in within 2.4 s not ending in a blow), gos to the
+  spot the figure stands on (walking in place), ONE pose whose aim / lean rocks A-B-A-B, the head flipping side 3+ times in 3 s — with no
+  blow / round / grab between. Fix by hand, or `node pipeline/h2/unjig.mjs <ep dir> [--parts N] [--write]` (turns each run into a brace,
+  drops it outright where no dead is in the shot; backups `h2/parts/_bak_unjig_pNN.json`). Two different poses repeated (wind / blow,
+  pull / reach) are work done twice — never a jitter. Helpers `pipeline/h2/brace.mjs`.
 

@@ -21,7 +21,9 @@ The bar: `pipeline/h2/guide/action-detail.md` (owner 2026-11-19: "mass kills and
    end in natural heaps. If the scene's shot range has too few shots for the phases, split shots at the narrator's clauses
    (same ids + `_1/_2`, as the cut step does) and say so in the report.
 3. **Fight**: open WIDE/full so the space and every attacker read; the dead come at a RUN; first blow ≤ 0.8 s after the threat
-   shows; beats at the level's density; every kill's contact on screen; nobody idle > 0.8 s; cut in only for a key blow, a rescue, a prop.
+   shows; beats at the level's density; every kill's contact on screen; nobody idle > 0.8 s; cut in only for a key blow, a rescue, a prop. "Not idle" is never a fidget
+   loop: a figure waiting for the charge writes ONE `brace` step (steady ready stance, counts as ready for the gates) — no helper that
+   steps back and forth / rocks the aim / flips the look every 0.6 s (fight-read JITTER; owner 2026-11-24, H2-E018 13:40).
    - **Real-time pacing & STILL camera**: trim verbose local fight narration (`% CUT` in local `source/script_final.md`, Drive read-only) rather than stretching action into slow-motion; keep routine fight shots real-time (`0` `slowmo` outside the part's 1–2 peak moments), `run >= 220 px/s`, `walk >= 120 px/s`, `0` cut diffs, STILL camera (no `handheld`, no blow shake — owner 2026-11-23).
    - **Strict `Armed allies fight` (`nofight` discipline, owner 2026-11-21)**: every armed ally who stays in the scene fights in every shot it is in (blows / aimed rounds / reload / shove) unless it flees (gate code `ARMED`); NEVER use `nofight` to bypass `ARMED` unless literally unable to fight (wounded, driving/piloting, carrying someone, unarmed, explicit stealth hold-fire) — never "surprised" or "watching".
    - **Melee mix & friendly fire (owner 2026-11-20/22)**: mix free hand/feet (shoves, kicks, elbows, knees) with weapons, and CQB / fire-on-the-move with guns; when allies fire near the hero, the hero visibly ducks/dives out of the line of fire; unarmed protected allies actively evade, never freeze.

@@ -7,12 +7,15 @@
 //   RUSH    a living figure covers more than 3.2 × its height per second (faster than a sprint) — reads as a teleport
 //   OVERLAP two living figures stand inside each other (feet < 0.12 × height apart, ≥ 0.35 s) when neither grips / carries / embraces
 //           the other — a blow or a step through an ally
+//   JITTER  a living figure fidgets while it waits: short gos back and forth (3+ reversals in ≈ 3 s, no blow between) or a pose rocking
+//           A-B-A-B (owner 2026-11-24, H2-E018 13:40) — write a `brace` (pipeline/h2/brace.mjs); unjig.mjs converts them
 //   FIRE    a round (gunfire / shoot target) travels through a living ally's body on its way to the target
 // Each line: code, shot, mm:ss, who, detail. Exit 1 when any is found (unless --report).
 //   node pipeline/h2/fight-read.mjs <ep dir> [--check] [--part N] [--from s --to s] [--shots a,b] [--all] [--report] [--json out.json]
 import fs from "node:fs";
 import path from "node:path";
 import { loadEngine } from "./engine-node.mjs";
+import { jitterChains } from "./brace.mjs";
 
 const args = process.argv.slice(2), dir = path.resolve(args.find((a) => !a.startsWith("--")) || ".");
 const opt = (k) => { const i = args.indexOf("--" + k); return i >= 0 ? args[i + 1] : undefined; };
@@ -65,6 +68,9 @@ for (const s of plan.shots) {
     // FLIP: two facing changes within 1.2 s
     const flips = []; for (let i = 1; i < L.length; i++) if ((L[i].face === 1 || L[i].face === -1) && (L[i - 1].face === 1 || L[i - 1].face === -1) && L[i].face !== L[i - 1].face && !L[i].dead) flips.push(L[i].t);
     for (let i = 1; i < flips.length; i++) if (flips[i] - flips[i - 1] < 1.2) { add("FLIP", k, flips[i - 1], `turns round ${flips.length}× in the shot (${flips[i - 1].toFixed(2)} s and ${flips[i].toFixed(2)} s)`); break; }
+    // JITTER (owner 2026-11-24, H2-E018 13:40): fidgeting while waiting for the dead — short gos back and forth or a pose rocking between
+    // two values; a waiting figure holds a steady ready stance (step `brace`, pipeline/h2/brace.mjs; auto fix: unjig.mjs)
+    if (living(A)) for (const c of jitterChains(A, L[Math.floor(L.length / 2)].h)) add("JITTER", k, c.t0, c.kind === "look" ? `head snaps left / right ${c.steps.length + 1}× in ${(c.t1 - c.t0).toFixed(1)} s — one look at what matters` : c.kind === "steps" ? c.inPlace ? `walks in place ${c.steps.length}× (gos to the spot it stands on) — hold still or step for real` : `steps back and forth ${c.steps.length}× in ${(c.t1 - c.t0).toFixed(1)} s with no blow between — hold a steady ready stance (brace)` : `rocks between two poses ${c.steps.length + 1}× in ${(c.t1 - c.t0).toFixed(1)} s — hold one pose (brace)`);
     // SKATE / RUSH: runs of movement
     let i0 = null;
     for (let i = 1; i <= L.length; i++) {

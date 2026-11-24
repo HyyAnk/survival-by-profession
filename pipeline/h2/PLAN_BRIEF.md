@@ -25,7 +25,8 @@ winded / hurt / sick beat: the rest the line says + a breath (`guide/everyday-ac
 by default) — `tired-check.mjs <ep> --part N` clean. Long output `| tail -n 40`.
 **Fights read (owner 2026-11-23)** — `fight-read.mjs <ep> --check --part N` clean: one facing per beat (`back: true` to back off, never
 gait walk_back across the screen), each fighter on its own spot (no two living figures inside each other), in reach before a blow (no
-slides), no round through an ally.
+slides), no round through an ally, no JITTER: a figure waiting for the charge writes ONE `brace` step (steady ready stance) — never gos
+back and forth, an aim rocking or looks flipping side to side to look busy (`guide/everyday-acting.md` "Brace").
 **One place = one take (owner 2026-11-23)** — H2_SHOT_GUIDE §3 rule 2: shots of one scene on one plate play as ONE continuous take
 (h2-merge's carry.mjs: the camera glides from the last frame, people carry over). Plan them as a take: each shot starts where the one
 before ends (same people, spots, `ground`, props, the dead still down), newcomers enter from off-frame / a door, framing changes are camera

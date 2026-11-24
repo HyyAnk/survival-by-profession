@@ -3,7 +3,8 @@
 // relentless and continuous". Measures dead time in every fight shot of an H2 episode:
 //   - START: a fight shot whose hero does nothing for the first N s while a threat is on screen
 //   - GAP:   the hero idle (no strike / move / shot / pose change) for > --gap s between actions while threats are on screen
-//   - WAIT:  the hero holds a guard / aim pose (twin_guard, *_aim, ready) > 1 s before the blow lands
+//   - WAIT:  the hero holds a guard / aim pose (twin_guard, *_aim, ready) > 1 s before the blow lands (not inside a `brace`:
+//            a steady ready stance while the dead charge, owner 2026-11-24 — pipeline/h2/brace.mjs)
 //   - SITDUCK: hostile gunfire at the hero while the hero neither moves nor takes cover (stands and eats rounds); 2026-11-22: cower /
 //     duck_slip / peek = cover; the living who fight him are threats; spraying, slams, motion-26 steps and his defends are action
 //   - LATE:  threats close in on the hero during the shot but the hero only fights in the NEXT shot (owner: when the narration
@@ -27,6 +28,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isBurnStrike, burnSchedule, burnBurst, burnTargets, actorBurn, jetBursts, m26Shot, archShot, tierOf, isGunTier } from "./combat-tiers.mjs";
+import { braceSpans } from "./brace.mjs"; // owner 2026-11-24 (H2-E018 13:40): a steady ready stance while the dead come = not idle
 import { stageEnd } from "./slowmo.mjs"; // H2-E018 v12 E6: a slow-motion shot is judged on its stage clock
 
 const args = process.argv.slice(2);
@@ -171,6 +173,7 @@ for (const f of partFiles) {
       if (d.cycle) iv.push([d.t, d.t + (d.dur || 0.6)]);
       if (d.struggle) iv.push([d.t, d.t + (d.struggle.dur || 0.5)]);
       if (d.jolt) iv.push([d.t, d.t + (d.jolt.dur || 0.2)]);
+      if (d.brace !== undefined) for (const sp of braceSpans({ do: [d] }, dur)) iv.push(sp); // brace: ready, feet planted, breathing
       if (d.step || d.draw || d.pump || d.holster || d.sheathe || d.draw_knives || d.sheathe_knives || d.holster_pistol || d.draw_pistol || d.throw_over || d.drag) iv.push([d.t, d.t + 0.45]);
       if (d.prop !== undefined || d.prop2 !== undefined) iv.push([d.t, d.t + 0.25]);
       if (d.arm1 !== undefined) iv.push([d.t, d.t + 0.25]); // raising / tracking / lowering the gun arm
@@ -205,7 +208,7 @@ for (const f of partFiles) {
     let guardT = null;
     for (const d of hero.do || []) {
       if (d.pose && WAITPOSE.test(d.pose)) guardT = d.t;
-      else if (d.strike || d.combo) { if (guardT !== null && d.t - guardT > 1.0) issues.push({ k: "WAIT", t: guardT, d: +(d.t - guardT).toFixed(2), msg: `held ${d.pose || "guard"} ${(d.t - guardT).toFixed(2)} s before the blow at ${d.t}` }); guardT = null; }
+      else if (d.strike || d.combo) { if (guardT !== null && d.t - guardT > 1.0 && !braceSpans(hero, dur).some(([a, b]) => a <= guardT + 0.3 && b >= d.t - 0.6)) issues.push({ k: "WAIT", t: guardT, d: +(d.t - guardT).toFixed(2), msg: `held ${d.pose || "guard"} ${(d.t - guardT).toFixed(2)} s before the blow at ${d.t}` }); guardT = null; }
       else if (d.pose || d.go) guardT = null;
     }
     // SITDUCK: hostile fire while the hero does not move
