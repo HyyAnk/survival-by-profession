@@ -27,6 +27,7 @@ if (args.includes("--check")) {
 const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 const SAFE = /^(get_out|get_in|emerge|wall_out|surface|climb_out|climb_cab|mount|dismount|rope|fast_rope|abseil|drop_in|enter|exit)$/;
 const E = loadEngine(dir), out = [];
+const META = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, "h2", "plates_meta.json"), "utf8")); } catch { return {}; } })();
 for (const s of plan.shots) {
   const st = s.stage; if (!st || !st.plate || (s.layout && s.layout !== "full") || !Array.isArray(st.actors)) continue;
   if (part && s.story_part !== part) continue;
@@ -52,8 +53,18 @@ for (const s of plan.shots) {
     // a far speck (under 4 % of the frame height) is not seen popping; a door that opens / shuts within 0.8 s right where he is = he
     // comes through it
     const fh = 100 * (A.hsNow || c.sNow || 1) * ((A.spec && A.spec.height) || 1); if (fh < 0.04 * h) continue;
-    const doorNear = (st.objects || []).some((o) => /^(hinge|rolldoor|slidedoor|doors|shutter|door_hands|oak_doors|fire_door|lift_car)$/.test(o.type) &&
-      (Array.isArray(o.open) ? o.open : []).some((kk) => Array.isArray(kk) && Math.abs(kk[0] - e.t) < 0.8)); // a door in the shot moves right then
+    // a door that moves within 0.8 s AND whose opening is where he is (measured plates_meta door quad, or the object's own x / w)
+    const doorNear = (st.objects || []).some((o) => {
+      if (!/^(hinge|rolldoor|slidedoor|doors|shutter|door_hands|oak_doors|fire_door|lift_car)$/.test(o.type)) return false;
+      if (!(Array.isArray(o.open) ? o.open : []).some((kk) => Array.isArray(kk) && Math.abs(kk[0] - e.t) < 0.8)) return false;
+      let x0 = null, x1 = null;
+      const D = typeof o.door === "string" && META[st.plate] && META[st.plate].doors && META[st.plate].doors[o.door];
+      if (D && Array.isArray(D.quad)) { const xs = D.quad.map((q) => q[0]); x0 = Math.min(...xs); x1 = Math.max(...xs); }
+      else if (Number.isFinite(o.x)) { x0 = o.x; x1 = o.x + (Number.isFinite(o.w) ? o.w : 0); }
+      if (x0 == null) return true; // a door we cannot place: give it the benefit
+      const pad = Math.max(0.6 * (x1 - x0), 0.5 * fh);
+      return c.x > x0 - pad && c.x < x1 + pad;
+    });
     if (doorNear) continue;
     out.push({ xy: [c.x, c.y], h: fh, code: e.code, id: s.id, t: s.start + e.t, who: e.k, msg: e.code === "POPIN" ? `appears inside the picture at ${e.t.toFixed(2)} s (${Math.round(c.x)}, ${Math.round(c.y)}) — bring him in (walk in, a door, get_out, emerge …)` : `disappears inside the picture at ${e.t.toFixed(2)} s — walk him out / through a door, get_in, or fade` });
   }
