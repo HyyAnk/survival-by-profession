@@ -45,7 +45,9 @@ function branchRegistries() {
   const out = [];
   const refs = git("for-each-ref", "--format=%(refname:short)", "refs/heads");
   if (refs.status !== 0) return out;
+  const head = git("symbolic-ref", "--quiet", "--short", "HEAD").stdout.trim(); // this checkout's own branch = the file itself
   for (const b of refs.stdout.split(/\r?\n/).filter(Boolean)) {
+    if (b === head) continue;
     const r = git("show", `${b}:${REG_REL}`);
     if (r.status === 0) out.push({ branch: b, rows: parseRegistry(r.stdout) });
   }
