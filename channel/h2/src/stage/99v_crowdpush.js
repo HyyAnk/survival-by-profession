@@ -130,7 +130,7 @@
       return it;
     }
     // plates_meta[plate].pushables[name] (measured once per plate, every light variant) — or the geometry written on the object itself (a one-off)
-    const PM_KEYS = ["quad", "poly", "depth", "kind", "mass", "fall", "spill", "glass", "twin", "patch", "side", "fg", "mode", "stumble"];
+    const PM_KEYS = ["quad", "poly", "depth", "kind", "mass", "fall", "spill", "glass", "twin", "patch", "side", "fg", "mode", "stumble", "see", "color", "cell"];
     function paintedMeta(S, o) {
       const M = o.name ? ((plateMeta(S.plate) || {}).pushables || {})[o.name] : null;
       if (!M && !o.quad && !o.poly) return null;
@@ -690,6 +690,7 @@
         const ug = el("g", { "clip-path": `url(#${id}u)` }, E.under);
         if (P.twin || o.twin) plateImage(S, ug, {}, P.twin || o.twin);
         else if (P.patch && P.patch.from) plateImage(S, ug, { transform: `translate(${-P.patch.from[0]},${-P.patch.from[1]})` });
+        else if (P.see) { const fl = el("filter", { id: `${id}bl`, x: "-5%", y: "-5%", width: "110%", height: "110%" }, ud); el("feGaussianBlur", { stdDeviation: 10 }, fl); plateImage(S, el("g", { filter: `url(#${id}bl)` }, ug), {}); }
         else { const fl = el("filter", { id: `${id}bl`, x: "-20%", y: "-20%", width: "140%", height: "140%" }, ud); el("feGaussianBlur", { stdDeviation: 18 }, fl); plateImage(S, el("g", { filter: `url(#${id}bl)` }, ug), { transform: "translate(0,-26)" }); el("polygon", { points: out, fill: "#1d1a16", opacity: 0.38 }, ug); }
         const tint = S.shot.stage.tint; if (tint) { const r = el("rect", { x: 0, y: 0, width: 1920, height: 1080, fill: tint.color || "#06142a", opacity: tint.alpha ?? 0.35 }, ug); S.fgTint.push(r); E.tintR = el("polygon", { points: "0,0", fill: tint.color || "#06142a", opacity: tint.alpha ?? 0.35 }, E.texG); S.fgTint.push(E.tintR); }
         return E;
@@ -707,6 +708,7 @@
         E.G.setAttribute("opacity", moving ? 1 : 0);
         if (!moving) { o._z = o.z ?? it.y; return; }
         const G0 = vadd(g3(S, it.x, it.y), [it.n3[0] * it.D / 2, 0, it.n3[1] * it.D / 2]), X = xformOf(S, it, st, G0), sw = CMD_SW(it.s);
+        if (E.Pm.see) { seeCmds(S, E, it, R, st, X, G0, sw, t); o._z = o.z ?? (st.ang > 45 ? lyingZ(S, it, st, X, G0) : it.y) + (o.zb ?? 0); return; }
         // the box minus its front: flat colour, split into the faces behind / in front of the textured front
         const D = it.D, W = it.W, H = Math.max(it.hL, it.hR), side = E.Pm.side || o.side || "#3c4246";
         const hl0 = it.flipX ? it.hR : it.hL, hr0 = it.flipX ? it.hL : it.hR;
@@ -745,6 +747,22 @@
         o._z = o.z ?? (st.ang > 45 ? lyingZ(S, it, st, X, G0) : it.y) + (o.zb ?? 0);
       },
     };
+    // a painted SEE-THROUGH thing (a chain-link fence, bars: `see` "mesh" | "bars", or a climbing obstacle that is see-through) cannot be cut
+    // out (its picture is mostly what lies behind it): once it moves it is drawn in code — the frame (posts + top / bottom rail) and the mesh
+    // diamonds or the bars over its face, in its `color` — and the gap is the plate blurred (the thin painted wires melt into what is behind)
+    function seeCmds(S, E, it, R, st, X, G0, sw, t) {
+      E.pieces.forEach((pc) => pc.g.setAttribute("opacity", 0)); if (E.tintR) E.tintR.setAttribute("points", "0,0"); if (E.ol) E.ol.setAttribute("points", "0,0");
+      const col = E.Pm.color || it.o.color || "#6f787f", cell = E.Pm.cell || 6, P = (u, v) => X(faceLocal(it, u, v)), cmds = [];
+      const tube = (a, b, w, c) => { const pa = pj(S, a), pb = pj(S, b), m = vmul(vadd(a, b), 0.5), z = Math.hypot(m[0], m[1], m[2]); cmds.push({ d: `M${P48(pa)} L${P48(pb)}`, fill: "none", stroke: INK, sw: w + 1.6, z: z + 0.02 }, { d: `M${P48(pa)} L${P48(pb)}`, fill: "none", stroke: c, sw: w, z: z + 0.01 }); };
+      const k = kAt(G0), wP = Math.max(1.4, 2.2 * k * 0.6), nP = Math.max(2, Math.round(it.W / 80));
+      for (let i = 0; i <= nP; i++) tube(P(i / nP, 0), P(i / nP, 1), wP, shade(col, 0.15));
+      tube(P(0, 0), P(1, 0), wP * 0.8, shade(col, 0.15)); tube(P(0, 0.97), P(1, 0.97), wP * 0.7, shade(col, 0.15));
+      if (E.Pm.see === "bars") { const nb = Math.max(6, Math.round(it.W / 9)); let d = ""; for (let i = 1; i < nb; i++) { const a = pj(S, P(i / nb, 0.02)), b = pj(S, P(i / nb, 0.97)); d += `M${P48(a)} L${P48(b)}`; } cmds.push({ d, fill: "none", stroke: col, sw: Math.max(1, sw * 0.9), z: 0 }); }
+      else { const nu = Math.max(8, Math.round(it.W / cell / 2.2)), nv = Math.max(6, Math.round(Math.max(it.hL, it.hR) / cell / 2.2)); let d = ""; for (let i = -nv; i <= nu; i++) { const a = [i / nu, 0], b = [(i + nv) / nu, 1]; const c0 = Math.max(0, -a[0] / (b[0] - a[0])), c1 = Math.min(1, (1 - a[0]) / (b[0] - a[0])); if (c1 <= c0) continue; const A = [a[0] + (b[0] - a[0]) * c0, c0], B = [a[0] + (b[0] - a[0]) * c1, c1]; d += `M${P48(pj(S, P(A[0], 0.03 + 0.94 * A[1])))} L${P48(pj(S, P(B[0], 0.03 + 0.94 * B[1])))}`; d += `M${P48(pj(S, P(1 - A[0], 0.03 + 0.94 * A[1])))} L${P48(pj(S, P(1 - B[0], 0.03 + 0.94 * B[1])))}`; } cmds.push({ d, fill: "none", stroke: col, sw: Math.max(0.7, sw * 0.45), z: 0, op: 0.85 }); }
+      if (!E.seeE) E.seeE = { P: [] }; pool(E.seeE, E.frontG, cmds);
+      if (!E.backE) { E.backE = { P: [] }; E.frontE = { P: [] }; } pool(E.backE, E.backG, []); pool(E.frontE, E.frontG, []);
+      puffs(E, E.DG, puffList(S, it, R, X), t);
+    }
     // a painted glass pane does not tip: its cut-out stays put; the cracks / burst draw over it (`moving` stays false → draw the cracks on the plate)
     { const d0 = OBJ.pushable.draw; OBJ.pushable.draw = (E, o, t, on, S) => {
       S = S || o._stage; const R = o._cp48;
@@ -790,9 +808,9 @@
     }; };
     const nowN = (R, t) => R.pr.n[clamp(Math.floor(t / DT), 0, R.pr.N - 1)];
     // E020 barrier: lean (deg, + toward the camera) + push (the judder 0..1)
-    wrapKeys("barrier", (R, o, t) => { const st = stateAt(R.it, R, t), sg = st.d[1] < 0 ? 1 : -1, out = {}; if (o.lean == null) out.lean = [[0, sg * st.ang]]; if (o.push == null) out.push = [[0, clamp(nowN(R, t) / (R.it.M.base + 3), 0, 1)]]; return out; });
+    wrapKeys("barrier", (R, o, t) => { if (R.clDriven) return {}; const st = stateAt(R.it, R, t), sg = st.d[1] < 0 ? 1 : -1, out = {}; if (o.lean == null) out.lean = [[0, sg * st.ang]]; if (o.push == null) out.push = [[0, clamp(nowN(R, t) / (R.it.M.base + 3), 0, 1)]]; return out; });
     // E020 fence (the climbing pass also wraps it: its bulge adds on top of these): lean 0..1 (55°) from the wobble, fall [[t0, 0], [t1, 1]], dir
-    wrapKeys("fence", (R, o, t) => { const out = {}, d = R.fall ? R.fall.d : R.dirW; if (o.dir == null) out.dir = d[1] < 0 ? 1 : -1; if (o.fall == null && R.fall) out.fall = [[R.fall.at, 0], [R.fall.at + R.fall.dur, 1]]; if (o.lean == null) { const w = R.wob[clamp(Math.floor(t / DT), 0, R.pr.N - 1)]; out.lean = [[0, clamp((w / 55) * (0.6 + 0.4 * Math.sin(t * 5.3)), 0, 1)]]; } return out; });
+    wrapKeys("fence", (R, o, t) => { if (R.clDriven) return {}; const out = {}, d = R.fall ? R.fall.d : R.dirW; if (o.dir == null) out.dir = d[1] < 0 ? 1 : -1; if (o.fall == null && R.fall) out.fall = [[R.fall.at, 0], [R.fall.at + R.fall.dur, 1]]; if (o.lean == null) { const w = R.wob[clamp(Math.floor(t / DT), 0, R.pr.N - 1)]; out.lean = [[0, clamp((w / 55) * (0.6 + 0.4 * Math.sin(t * 5.3)), 0, 1)]]; } return out; });
     // E020 shelf: tilt 0..1 (+ dir: the way it falls on screen in side view)
     wrapKeys("shelf", (R, o, t) => { const st = stateAt(R.it, R, t), out = {}; if (o.tilt == null) out.tilt = [[0, clamp(st.ang / 90, 0, 1)]]; if (o.dir == null && Math.abs(st.d[0]) > 0.2) out.dir = st.d[0] > 0 ? 1 : -1; return out; });
     // E019 tent: sag (a collapse) + shake (the wobble)
@@ -808,6 +826,36 @@
     }
     HOOKS.onFrame && HOOKS.onFrame("crowdpush48_card", (S, t) => { if (!S._cp48items) return; for (const x of S._cp48items) cardTip(null, x.it.o, t, S); }, 6);
     // furniture `pushable`: the topple via its own key (_top46: front / back / left / right of ITS sides)
+    // an engine-drawn fence / barrier with `pushable`, when the climbing pass is in the engine: ITS response decides (H2Stage.CLIMB, guide/
+    // climbing.md "The response"): our count goes in as its `pressure` keys (0..1: the net push over hold + 4), its pressers add theirs,
+    // its give (0.85 held 0.8 s) finds the fall; a shove / topple / vehicle / give_at of ours = its hidden `_clFall` keys. Its wrapped draw
+    // bulges, judders and drops the fence; we only read the result back (crowds held / released, events). The plan's own keys are restored
+    // at every mount (hidden copy), so a re-mount never takes ours for the plan's.
+    const CL_KEYS = ["pressure", "dir"];
+    function climbRestore(S) {
+      for (const ob of S.objs) { const o = ob.o, own = o && o._cp48own; if (!own) continue; for (const k of CL_KEYS) { if (own[k] === undefined) delete o[k]; else o[k] = own[k]; } delete o._clFall; delete o._clResp; }
+    }
+    function climbDrive(S, it, R) {
+      const CL = window.H2Stage && window.H2Stage.CLIMB, o = it.o;
+      if (!CL || !CL.fenceState || !(it.type === "fence" || it.type === "barrier") || !o.from || it.down0) return false;
+      if (!o._cp48own) hid(o, "_cp48own", Object.fromEntries(CL_KEYS.map((k) => [k, o[k]])));
+      const N = R.pr.N, keys = [];
+      for (let i = 0; i < N; i += 3) keys.push([+(i * DT).toFixed(3), +clamp(R.pr.net[i] / (it.M.base + 4), 0, 1.2).toFixed(3)]);
+      const ours = R.cause && R.cause.kind !== "press" && R.fall ? R.fall : null, d = ours ? ours.d : fallDir(it, it.fall ? dirWord(S, it, it.fall) : R.dirW);
+      if (o.pressure == null) o.pressure = keys;
+      if (o.dir == null) o.dir = d[1] < 0 ? 1 : -1;
+      if (ours && !(Array.isArray(o.fall) && o.fall.length)) hid(o, "_clFall", [[ours.at, 0], [ours.at + ours.dur, 1]]);
+      delete o._clResp;
+      let st = null; try { st = CL.fenceState(o, 0); } catch (e) { st = null; }
+      if (!st) return false;
+      const fd = Array.isArray(st.fallKeys) && st.fallKeys.length > 1 ? st.fallKeys[st.fallKeys.length - 1][0] - st.fallKeys[0][0] : 0.7;
+      R.kick = null;
+      if (st.fallT == null) { R.fall = null; R.give = null; R.cause = null; }
+      else { R.fall = { at: st.fallT, dur: fd, d: o.dir === 1 ? [0, -1] : [0, 1], ang: 90 }; R.give = st.fallT; R.cause = ours ? R.cause : { kind: "press" }; if (!it.thin) R.fall.d = fallDir(it, R.fall.d); else R.fall.d = (it.n3[1] >= 0) === (o.dir !== 1) ? it.n3.slice() : [-it.n3[0], -it.n3[1]]; }
+      R.clDriven = true;
+      S._cp48ev = (S._cp48ev || []).filter((e) => e.obj !== (o.id || it.kind)); eventsOf(S, it, R);
+      return true;
+    }
     function furnTopple(it, R) {
       if (!R.fall || it.o.topple) return;
       const yaw = (it.o.yaw ?? 0) * D2R, d = R.fall.d, fx = d[0] * Math.cos(yaw) - d[1] * Math.sin(yaw), fz = d[0] * Math.sin(yaw) + d[1] * Math.cos(yaw);
@@ -1025,7 +1073,8 @@
       if (!items.length) return;
       const byId = new Set(items.map((x) => x.it.o.id).filter(Boolean));
       actorSteps(S, byId);
-      for (const x of items) { x.R = respond(S, x.it); hid(x.it.o, "_cp48", x.R); if (x.it.type === "furniture") furnTopple(x.it, x.R); }
+      climbRestore(S);
+      for (const x of items) { x.R = respond(S, x.it); hid(x.it.o, "_cp48", x.R); if (x.it.type === "furniture") furnTopple(x.it, x.R); else climbDrive(S, x.it, x.R); }
       const plans = installHooks(S, items);
       for (const x of items) { knockActors(S, x.it, x.R); knockMembers(S, x.it, x.R, plans); }
       // knocked members of crowds that had no hold record yet: install the hook for them too
@@ -1050,12 +1099,13 @@
         if (!pv && !(S.m48 || all)) continue;
         if (!pv && !HOLD_KINDS.test(ob.kind)) continue;
         const [A, B] = ob.line, [TA, TB] = ob.top, quad = A[0] <= B[0] ? [TA, TB, B, A] : [TB, TA, A, B];
-        const o = { type: "pushable", id: `__ob48_${name}`, quad, depth: ob.w ?? 6, mass: "heavy", ...(typeof pv === "object" ? pv : {}), pin: !pv, _obstacle: name };
+        const o = { type: "pushable", id: `__ob48_${name}`, quad, depth: ob.w ?? 6, mass: "heavy", see: ob.see || undefined, color: ob.color, cell: ob.cell, ...(typeof pv === "object" ? pv : {}), pin: !pv, _obstacle: name };
         o._stage = S;
         let obj = { o, g: null, E: null };
         if (pv) { const g = el("g", {}, null); obj = { o, g, E: OBJ.pushable.make(g, o, `${sid(S.shot.id)}cpo_${S.objs.length}`), sortable: true }; S.objs.push(obj); }
         const it = itemOf(S, obj); if (!it) continue;
         it.gaps = ob.gaps; it.obstacle = name;
+        if (pv && obj.E && obj.E.Pm && ob.see && !obj.E.Pm.see) obj.E.Pm.see = ob.see; // its mesh / bars drawn in code once it moves
         out.push({ it, ob: obj });
       }
       return out;

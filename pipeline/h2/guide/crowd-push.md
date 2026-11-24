@@ -62,13 +62,19 @@ under its middle), `yaw` (deg, 0 = its front to the camera), `color`, `w` / `h` 
 - Every light variant of the place gets the same `pushables` (and its own twin).
 
 **Obstacles of the climbing pass** (`plates_meta[plate].obstacles`, guide/climbing.md: `line` = foot line, `top` = painted top edge):
-an obstacle with `pushable: true | { mass, fall, … }` is a painted pushable cut along its face (line → top). At motion 48 every solid
+an obstacle with `pushable: true | { mass, fall, … }` is a painted pushable cut along its face (line → top). A SEE-THROUGH one (chain-link,
+bars: the obstacle's `see`, or `see: "mesh" | "bars"` on a painted pushable) cannot be cut out — its picture is mostly what lies behind it —
+so once it moves it is drawn in code (posts, rails, the mesh diamonds or the bars in its `color` / `cell`) and the gap is the plate blurred;
+without a twin the painted posts still show as a soft smear: give a see-through painted fence its `twin`. At motion 48 every solid
 obstacle (fence_chain, fence_bars, gate, barrier, wall, crate, car) holds crowds at its face even without `pushable` (pinned: it never
 moves); `gaps` (open spans) let them through. Read through `H2Stage.CLIMB.obstacles(S)` — nothing is copied.
 
 **Older objects** with `pushable: true | { mass, fall, … }` are driven through their own keys (only keys the plan left empty):
-`furniture` (topple via `_top46`, skid, shake), `crush_rail` (`push` judder, `buckle`), E020 `barrier` (`lean`, `push`), E020 `fence`
-(`lean`, `fall`, `dir` — the climbing pass's bulge adds on top), E020 `shelf` (`tilt`, `dir`), E019 `tent` (`sag`, `shake`), and any
+`furniture` (topple via `_top46`, skid, shake), `crush_rail` (`push` judder, `buckle`), engine-drawn `fence` / `barrier` with `from` / `to`
+— through the CLIMBING PASS'S RESPONSE (guide/climbing.md "The response"): our count goes in as its `pressure` keys (net push ÷ (hold +
+4), 0..1), its own pressers add theirs, ITS give (0.85 held 0.8 s) decides when it goes; a shove / topple / vehicle / `give_at` of ours
+becomes its fall keys; its wrapped draw bulges, judders and drops it, we read the result back (crowds held / released, sound). Without the
+climbing pass in the engine: E020 barrier `lean` / `push`, fence `lean` / `fall` / `dir` from our own timeline; E020 `shelf` (`tilt`, `dir`), E019 `tent` (`sag`, `shake`), and any
 other type with `x, y` (E030 `scaffold`, …): tipped as a flat card about its foot (`pushable: { w, h }` in units).
 
 ## The press
@@ -146,7 +152,8 @@ Below 48 nothing happens unless the shot names a pushable / uses a kit type — 
 `down: true`), `push_painted.json` (the painted cabinet of prep_cabinet_night pushed over through the door + its twin; the hero shoving it
 onto two dead), `push_street.json` (a panicking crowd through a market; the dead bursting a glass panel, a shelf of tins, a scaffold that
 only rocks), `push_vehicle.json` (a car through cones / bin / barriers / a concrete barrier / a cart), `push_hero.json` (shove_obj, kick,
-press + topple), `push_gate.json` (the gate's own CROSS / HEAVY / STAND cases). Preview:
+press + topple), `push_fence.json` (an engine-drawn fence through the climbing response; a painted chain-link obstacle pushed over; motion
+48 holding the dead at an obstacle), `push_gate.json` (the gate's own CROSS / HEAVY / STAND cases). Preview:
 `node pipeline/h2/preview.mjs episodes/H2-E018_teacher_zombie --file h2/_demo/push_<name>.json --tag cp_<name>`. Regress set `cp48_check`.
 
 ## Limits (honest)
