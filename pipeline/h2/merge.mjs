@@ -183,6 +183,15 @@ for (const p of problems) log(`  ! ${p}`);
   if (rows.length > 25) log(`  ! cross-check: … ${rows.length - 25} more in h2/cross_check.json`);
   if (rows.length || !/clean/.test(sum)) log(`  ! ${sum} → fix the part files (guide/climbing.md; node pipeline/h2/cross-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
 }
+// things knocked over carry on (crowd-push pass, motion 48, guide/crowd-push.md): push-check.mjs — CROSS / STAND / HEAVY / WARN
+{
+  const pc = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "push-check.mjs"), dir, "--report", "--json", path.join(dir, "h2", "push_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const lines = (pc.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^push-check:/.test(l)) || `push-check: failed (${(pc.stderr || "").trim().split("\n").pop() || pc.status})`;
+  const rows = lines.filter((l) => !/^push-check:/.test(l));
+  for (const l of rows.slice(0, 25)) log(`  ! push-check: ${l}`);
+  if (rows.length > 25) log(`  ! push-check: … ${rows.length - 25} more in h2/push_check.json`);
+  if (rows.length || !/clean|nothing to push/.test(sum)) log(`  ! ${sum} → fix the part files (guide/crowd-push.md; node pipeline/h2/push-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
+}
 // text fits the frame and reads in time (owner 2026-11-24, H2-E018 25:05 / 5:47 / 5:31): text-fit.mjs — CROP / LATE / SQUEEZE
 {
   const tx = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "text-fit.mjs"), dir, "--report", "--json", path.join(dir, "h2", "text_fit.json")], { encoding: "utf8", maxBuffer: 1 << 26 });

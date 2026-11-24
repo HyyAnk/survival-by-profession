@@ -11,6 +11,7 @@ import { CHANNEL_DIR, episodeDir, loadConfig, readJson, writeJson, parseArgs, en
 import { MIX, mixClass, measureLufs, masteredSfx, placeCue } from "./lib/sfxmix.mjs";
 import { foleyOn, foleyFor, foleySig, plateInfo } from "./h2/foley-lib.mjs";
 import { loadPlatesMeta } from "./h2/data.mjs";
+import { pushTwins } from "./h2/push-lib.mjs"; // crowd-push pass (motion 48)
 import { stageIndex, resolveFeeds, feedPlates } from "./h2/feeds.mjs"; // H2-E032 engine pass 2
 import { H2CARDS_CSS, fileNotePage } from "./lib/h2cards.mjs";
 import { cleanTwin } from "./clean-twin.mjs";
@@ -782,6 +783,7 @@ for (const n of segNums) {
       (s.stage.objects || []).forEach((o) => { if (o.type === "plate_tip" || o.type === "plate_piece") for (const tp of [o.plate, o.cover, o.land]) if (tp) plateImg(tp); }); // H2-E039 pass C: painted falls (source + clean twin)
       (s.stage.objects || []).forEach((o) => { if (o.type === "hinge" && o.interior && o.interior.plate) plateImg(o.interior.plate); }); // H2-E037 pass C: hinge `interior.plate`
       (s.stage.objects || []).forEach((o) => { if (o.type === "hinge" && o.twin) plateImg(typeof o.twin === "string" ? o.twin : o.twin.plate); }); // H2-E033 pass 2C: hinge `twin`
+      for (const tp of pushTwins(s.stage, (PLATE_META ||= loadPlatesMeta(dir, { depth: DEPTH28 })))) plateImg(tp); // crowd-push pass: a painted pushable's twin (the gap it leaves)
       for (const fp of feedPlates(s.stage)) plateTag(fp); // H2-E032 engine pass 2: the camera-feed scenes' plates (+ painted margin)
       // motion layer (shake, rings, puffs, glow, tint, marks): image marks ride the stage camera, screen marks stay put
       const mv = motionLayer({ ...s, transition: null }, { sid, t, dur, prevImg: null, icon: (k) => icon(iconSlug(k)) || "" });

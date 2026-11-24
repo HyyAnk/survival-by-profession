@@ -11,6 +11,7 @@ import { stageIndex, resolveFeeds, feedPlates } from "./feeds.mjs"; // H2-E032 e
 import { SEGMENT_CSS, seriesOpenCard } from "../lib/overlays.mjs"; // H2-E033 engine pass R: the sequel opening card
 import { seriesOf, prevFileCard, seriesOpenTimes } from "../lib/sequel.mjs";
 import { castHasInjury, dayOfBar } from "./injury-lib.mjs"; // injury pass (motion 47)
+import { pushTwins } from "./push-lib.mjs"; // crowd-push pass (motion 48)
 import { loadConfig } from "../lib/common.mjs";
 
 const args = parseArgs();
@@ -96,6 +97,7 @@ for (const s of shots) {
   if (fs.existsSync(iron)) fs.copyFileSync(iron, path.join(P, "assets", "plates", `${plate}__iron.png`));
   for (const o of s.stage.objects || []) if (o.type === "hinge" && o.interior && o.interior.plate) { const ip = path.join(dir, "h2", "plates", `${o.interior.plate}.jpg`); if (fs.existsSync(ip)) fs.copyFileSync(ip, path.join(P, "assets", "plates", `${o.interior.plate}.jpg`)); } // H2-E037 pass C: hinge `interior.plate`
   for (const o of s.stage.objects || []) if (o.type === "plate_tip" || o.type === "plate_piece") for (const tp of [o.plate, o.cover, o.land]) { const ip = tp && path.join(dir, "h2", "plates", `${tp}.jpg`); if (ip && fs.existsSync(ip)) fs.copyFileSync(ip, path.join(P, "assets", "plates", `${tp}.jpg`)); } // H2-E039 pass C: painted falls ship their source + clean twin
+  for (const tp of pushTwins(s.stage, data.plates)) { const ip = path.join(dir, "h2", "plates", `${tp}.jpg`); if (fs.existsSync(ip)) fs.copyFileSync(ip, path.join(P, "assets", "plates", `${tp}.jpg`)); } // crowd-push pass: a painted pushable's twin (the gap it leaves)
   for (const o of s.stage.objects || []) if (o.insidePlate) { const ip = path.join(dir, "h2", "plates", `${o.insidePlate}.jpg`); if (fs.existsSync(ip)) fs.copyFileSync(ip, path.join(P, "assets", "plates", `${o.insidePlate}.jpg`)); }
   for (const o of s.stage.objects || []) if (o.type === "hinge" && o.twin) { const tp = typeof o.twin === "string" ? o.twin : o.twin.plate, ip = tp && path.join(dir, "h2", "plates", `${tp}.jpg`); if (ip && fs.existsSync(ip)) fs.copyFileSync(ip, path.join(P, "assets", "plates", `${tp}.jpg`)); const ir = tp && path.join(dir, "h2", "plates", `${tp}__iron.png`); if (ir && fs.existsSync(ir)) fs.copyFileSync(ir, path.join(P, "assets", "plates", `${tp}__iron.png`)); } // H2-E033 pass 2C: hinge `twin` ships its twin plate (+ __iron.png)
   for (const o0 of (s.stage.objects || []).filter((x) => x.type === "plate_fade" || x.reveal_plate)) { const o = { plate: o0.type === "plate_fade" ? o0.plate : o0.reveal_plate }; const fs3 = path.join(dir, "h2", "plates", `${o.plate}.jpg`); if (fs.existsSync(fs3)) fs.copyFileSync(fs3, path.join(P, "assets", "plates", `${o.plate}.jpg`)); const fx3 = path.join(dir, "h2", "plates", `${o.plate}__ext.jpg`); if (fs.existsSync(fx3)) fs.copyFileSync(fx3, path.join(P, "assets", "plates", `${o.plate}__ext.jpg`)); } // rack_fold reveal_plate ships its twin too (2026-11-10); H2-E034 B2: + the twin's painted margin

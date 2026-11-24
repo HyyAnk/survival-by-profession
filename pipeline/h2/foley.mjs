@@ -348,6 +348,34 @@ function runShot(s) {
       add("rst", g[0], at, g[1] * (e.soft ? 0.7 : 1), `restraint ${e.kind} (${e.key})`, e.kind + e.key + e.t.toFixed(2), { pan: sz.pan, dist: sz.dist, room: indoor });
     }
   }
+  // ---- crowd-push pass (motion 48, 2026-11-24): things knocked over by a crowd / the dead / a shove / a vehicle — the engine's own events
+  // (H2Stage.PUSH.events): a rattle / creak as it starts to give, the scrape of a skid, the crash where it lands (by material: metal clang,
+  // wood crash, a shelf of tins, a scaffold), glass cracking then bursting, cans rolling, a cart rattling away, a tent folding. Not gated: only
+  // shots with pushables have events (all new objects / keys).
+  if (H2Stage.PUSH) {
+    let ev = []; try { ev = H2Stage.PUSH.events(S); } catch (e) { ev = []; }
+    const MAT = (e, by) => by[e.mat] || by.def;
+    for (const e of ev) {
+      let g = null, v = 0.6;
+      if (e.kind === "wobble") [g, v] = MAT(e, { metal: ["cp-rattle-metal", 0.45], wood: ["cp-creak", 0.4], cloth: ["cp-cloth", 0.3], def: [null, 0] });
+      else if (e.kind === "scrape") [g, v] = MAT(e, { wood: ["cp-creak", 0.55], def: ["cp-scrape-metal", 0.7] });
+      else if (e.kind === "tip") [g, v] = MAT(e, { metal: ["cp-creak", 0.45], wood: ["cp-creak", 0.6], def: [null, 0] });
+      else if (e.kind === "land") [g, v] = /shelf/.test(e.kindOf) ? ["cp-crash-shelf", 1] : /scaffold/.test(e.kindOf) ? ["cp-crash-scaffold", 1] : MAT(e, { metal: ["cp-clang", e.big ? 1 : 0.85], wood: ["cp-crash-wood", e.big ? 1 : 0.85], plastic: ["cp-plastic", 0.75], cloth: ["cp-cloth", 0.55], concrete: ["fall-concrete", 0.9], def: ["cp-crash-wood", 0.8] });
+      else if (e.kind === "kick") [g, v] = MAT(e, { metal: ["cp-clang", 0.55], wood: ["cp-crash-wood", 0.45], def: ["cp-plastic", 0.6] });
+      else if (e.kind === "shoved") [g, v] = ["cp-scrape-metal", 0.9];
+      else if (e.kind === "crack") [g, v] = ["cp-glass-crack", 0.8];
+      else if (e.kind === "burst") [g, v] = ["cp-glass-burst", 1];
+      else if (e.kind === "collapse") [g, v] = ["cp-cloth", 0.7];
+      else if (e.kind === "buckle") [g, v] = ["cp-clang", 0.9];
+      else if (e.kind === "cart") [g, v] = ["cp-cart-rattle", 0.7];
+      else if (e.kind === "vehicle_hit") [g, v] = MAT(e, { glass: ["cp-glass-burst", 1], cloth: ["cp-cloth", 0.7], def: ["cp-clang", 1] });
+      else if (e.kind === "spill") [g, v] = /cans|bottles|fruit/.test(e.spill || "") ? ["cp-cans-roll", 0.6] : /tubes/.test(e.spill || "") ? ["cp-clang", 0.6] : /rubbish|boxes/.test(e.spill || "") ? ["cp-plastic", 0.4] : [null, 0];
+      if (!g) continue;
+      const at = toShot(e.t); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const C = camAt(at); if (C && Number.isFinite(e.x) && !onFrame([e.x, e.y], C.r, 160)) v *= 0.6;
+      add("cp48", g, at, v, `${e.obj} ${e.kind}`, `${e.obj}${e.kind}${e.t}`, { pan: Number.isFinite(e.x) ? panOf(e.x, C) : 0, room: indoor });
+    }
+  }
   // ---- rounds
   for (const ob of S.objs || []) {
     const o = ob.o; if (!o || o.type !== "gunfire") continue;

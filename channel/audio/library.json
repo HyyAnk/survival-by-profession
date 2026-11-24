@@ -91975,6 +91975,454 @@
       "foley": "fence-collapse",
       "source": "sliced from fence-crash (pipeline/foley-kit.mjs)",
       "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-scrape-metal-1",
+      "type": "sfx",
+      "file": "sfx/foley/cp-scrape-metal_1.mp3",
+      "tags": [
+        "foley",
+        "cp-scrape-metal"
+      ],
+      "duration": 1.2,
+      "mix": "normal",
+      "foley": "cp-scrape-metal",
+      "source": "sliced from crowd-barrier-scrape (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-scrape-metal-2",
+      "type": "sfx",
+      "file": "sfx/foley/cp-scrape-metal_2.mp3",
+      "tags": [
+        "foley",
+        "cp-scrape-metal"
+      ],
+      "duration": 1,
+      "mix": "normal",
+      "foley": "cp-scrape-metal",
+      "source": "sliced from skip-scrape (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-scrape-metal-3",
+      "type": "sfx",
+      "file": "sfx/foley/cp-scrape-metal_3.mp3",
+      "tags": [
+        "foley",
+        "cp-scrape-metal"
+      ],
+      "duration": 1.2,
+      "mix": "normal",
+      "foley": "cp-scrape-metal",
+      "source": "sliced from counter-shove-scrape (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-rattle-metal-1",
+      "type": "sfx",
+      "file": "sfx/foley/cp-rattle-metal_1.mp3",
+      "tags": [
+        "foley",
+        "cp-rattle-metal"
+      ],
+      "duration": 0.978,
+      "mix": "soft",
+      "foley": "cp-rattle-metal",
+      "source": "sliced from fence-rattle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-rattle-metal-2",
+      "type": "sfx",
+      "file": "sfx/foley/cp-rattle-metal_2.mp3",
+      "tags": [
+        "foley",
+        "cp-rattle-metal"
+      ],
+      "duration": 1.1,
+      "mix": "soft",
+      "foley": "cp-rattle-metal",
+      "source": "sliced from cart-rattle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-clang-1",
+      "type": "sfx",
+      "file": "sfx/foley/cp-clang_1.mp3",
+      "tags": [
+        "foley",
+        "cp-clang"
+      ],
+      "duration": 0.893,
+      "mix": "loud",
+      "foley": "cp-clang",
+      "source": "sliced from bin-clang (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-clang-2",
+      "type": "sfx",
+      "file": "sfx/foley/cp-clang_2.mp3",
+      "tags": [
+        "foley",
+        "cp-clang"
+      ],
+      "duration": 1,
+      "mix": "loud",
+      "foley": "cp-clang",
+      "source": "sliced from pot-crash (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-clang-3",
+      "type": "sfx",
+      "file": "sfx/foley/cp-clang_3.mp3",
+      "tags": [
+        "foley",
+        "cp-clang"
+      ],
+      "duration": 1,
+      "mix": "loud",
+      "foley": "cp-clang",
+      "source": "sliced from ladder-crash-tiles (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-creak-1",
+      "type": "sfx",
+      "file": "sfx/foley/cp-creak_1.mp3",
+      "tags": [
+        "foley",
+        "cp-creak"
+      ],
+      "duration": 0.798,
+      "mix": "soft",
+      "foley": "cp-creak",
+      "source": "sliced from door-creak (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-creak-2",
+      "type": "sfx",
+      "file": "sfx/foley/cp-creak_2.mp3",
+      "tags": [
+        "foley",
+        "cp-creak"
+      ],
+      "duration": 1.168,
+      "mix": "soft",
+      "foley": "cp-creak",
+      "source": "sliced from cases-creak-lean (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-creak-3",
+      "type": "sfx",
+      "file": "sfx/foley/cp-creak_3.mp3",
+      "tags": [
+        "foley",
+        "cp-creak"
+      ],
+      "duration": 1.3,
+      "mix": "soft",
+      "foley": "cp-creak",
+      "source": "sliced from scaffold-groan (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-crash-wood-1",
+      "type": "sfx",
+      "file": "sfx/foley/cp-crash-wood_1.mp3",
+      "tags": [
+        "foley",
+        "cp-crash-wood"
+      ],
+      "duration": 1,
+      "mix": "loud",
+      "foley": "cp-crash-wood",
+      "source": "sliced from wood-splinter (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-crash-wood-2",
+      "type": "sfx",
+      "file": "sfx/foley/cp-crash-wood_2.mp3",
+      "tags": [
+        "foley",
+        "cp-crash-wood"
+      ],
+      "duration": 1.2,
+      "mix": "loud",
+      "foley": "cp-crash-wood",
+      "source": "sliced from cartons-crash (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-crash-shelf-1",
+      "type": "sfx",
+      "file": "sfx/foley/cp-crash-shelf_1.mp3",
+      "tags": [
+        "foley",
+        "cp-crash-shelf"
+      ],
+      "duration": 1,
+      "mix": "loud",
+      "foley": "cp-crash-shelf",
+      "source": "sliced from shelves-crash (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-crash-shelf-2",
+      "type": "sfx",
+      "file": "sfx/foley/cp-crash-shelf_2.mp3",
+      "tags": [
+        "foley",
+        "cp-crash-shelf"
+      ],
+      "duration": 1.8,
+      "mix": "loud",
+      "foley": "cp-crash-shelf",
+      "source": "sliced from tins-tumble (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-crash-scaffold-1",
+      "type": "sfx",
+      "file": "sfx/foley/cp-crash-scaffold_1.mp3",
+      "tags": [
+        "foley",
+        "cp-crash-scaffold"
+      ],
+      "duration": 2.2,
+      "mix": "loud",
+      "foley": "cp-crash-scaffold",
+      "source": "sliced from scaffold-fold-crash (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-crash-scaffold-2",
+      "type": "sfx",
+      "file": "sfx/foley/cp-crash-scaffold_2.mp3",
+      "tags": [
+        "foley",
+        "cp-crash-scaffold"
+      ],
+      "duration": 2.2,
+      "mix": "loud",
+      "foley": "cp-crash-scaffold",
+      "source": "sliced from scaffold-flight-crash (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-glass-crack-1",
+      "type": "sfx",
+      "file": "sfx/foley/cp-glass-crack_1.mp3",
+      "tags": [
+        "foley",
+        "cp-glass-crack"
+      ],
+      "duration": 1,
+      "mix": "normal",
+      "foley": "cp-glass-crack",
+      "source": "sliced from glass-crack (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-glass-crack-2",
+      "type": "sfx",
+      "file": "sfx/foley/cp-glass-crack_2.mp3",
+      "tags": [
+        "foley",
+        "cp-glass-crack"
+      ],
+      "duration": 1,
+      "mix": "normal",
+      "foley": "cp-glass-crack",
+      "source": "sliced from glass-crack-strain (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-glass-burst-1",
+      "type": "sfx",
+      "file": "sfx/foley/cp-glass-burst_1.mp3",
+      "tags": [
+        "foley",
+        "cp-glass-burst"
+      ],
+      "duration": 1.6,
+      "mix": "loud",
+      "foley": "cp-glass-burst",
+      "source": "sliced from glass-shatter-big (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-glass-burst-2",
+      "type": "sfx",
+      "file": "sfx/foley/cp-glass-burst_2.mp3",
+      "tags": [
+        "foley",
+        "cp-glass-burst"
+      ],
+      "duration": 1.6,
+      "mix": "loud",
+      "foley": "cp-glass-burst",
+      "source": "sliced from glass-break (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-cans-roll-1",
+      "type": "sfx",
+      "file": "sfx/foley/cp-cans-roll_1.mp3",
+      "tags": [
+        "foley",
+        "cp-cans-roll"
+      ],
+      "duration": 1.4,
+      "mix": "soft",
+      "foley": "cp-cans-roll",
+      "source": "sliced from can-rattle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-cans-roll-2",
+      "type": "sfx",
+      "file": "sfx/foley/cp-cans-roll_2.mp3",
+      "tags": [
+        "foley",
+        "cp-cans-roll"
+      ],
+      "duration": 1.4,
+      "mix": "soft",
+      "foley": "cp-cans-roll",
+      "source": "sliced from empty-tin-roll (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-cans-roll-3",
+      "type": "sfx",
+      "file": "sfx/foley/cp-cans-roll_3.mp3",
+      "tags": [
+        "foley",
+        "cp-cans-roll"
+      ],
+      "duration": 1.4,
+      "mix": "soft",
+      "foley": "cp-cans-roll",
+      "source": "sliced from tins-tumble (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-cart-rattle-1",
+      "type": "sfx",
+      "file": "sfx/foley/cp-cart-rattle_1.mp3",
+      "tags": [
+        "foley",
+        "cp-cart-rattle"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "cp-cart-rattle",
+      "source": "sliced from trolley-rattle-run (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-cart-rattle-2",
+      "type": "sfx",
+      "file": "sfx/foley/cp-cart-rattle_2.mp3",
+      "tags": [
+        "foley",
+        "cp-cart-rattle"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "cp-cart-rattle",
+      "source": "sliced from cart-rattle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-cart-rattle-3",
+      "type": "sfx",
+      "file": "sfx/foley/cp-cart-rattle_3.mp3",
+      "tags": [
+        "foley",
+        "cp-cart-rattle"
+      ],
+      "duration": 1.233,
+      "mix": "normal",
+      "foley": "cp-cart-rattle",
+      "source": "sliced from trolley-squeak (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-plastic-1",
+      "type": "sfx",
+      "file": "sfx/foley/cp-plastic_1.mp3",
+      "tags": [
+        "foley",
+        "cp-plastic"
+      ],
+      "duration": 0.7,
+      "mix": "normal",
+      "foley": "cp-plastic",
+      "source": "sliced from cable-drum-rattle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-plastic-2",
+      "type": "sfx",
+      "file": "sfx/foley/cp-plastic_2.mp3",
+      "tags": [
+        "foley",
+        "cp-plastic"
+      ],
+      "duration": 0.7,
+      "mix": "normal",
+      "foley": "cp-plastic",
+      "source": "sliced from bottles-bounce-concourse (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-cloth-1",
+      "type": "sfx",
+      "file": "sfx/foley/cp-cloth_1.mp3",
+      "tags": [
+        "foley",
+        "cp-cloth"
+      ],
+      "duration": 1,
+      "mix": "soft",
+      "foley": "cp-cloth",
+      "source": "sliced from tent-pole-snap (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-cloth-2",
+      "type": "sfx",
+      "file": "sfx/foley/cp-cloth_2.mp3",
+      "tags": [
+        "foley",
+        "cp-cloth"
+      ],
+      "duration": 1,
+      "mix": "soft",
+      "foley": "cp-cloth",
+      "source": "sliced from tarp-flap (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cp-cloth-3",
+      "type": "sfx",
+      "file": "sfx/foley/cp-cloth_3.mp3",
+      "tags": [
+        "foley",
+        "cp-cloth"
+      ],
+      "duration": 1,
+      "mix": "soft",
+      "foley": "cp-cloth",
+      "source": "sliced from tent-canvas-flap (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
     }
   ]
 }
