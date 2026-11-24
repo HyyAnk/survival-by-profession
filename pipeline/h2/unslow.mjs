@@ -3,8 +3,8 @@
 // (speed measured on the drawn frames, each step over the figure's own height there) and fixes the part files:
 //   · a RUN / SPRINT / LUNGE / CHARGE go under 1.6 heights / s → its `dur` shrinks to reach ≈ 2.4 heights / s (same start, same
 //     end spot: it arrives sooner and the steps after it keep their times);
-//   · a CREEP (a shamble / walk go of ≥ 0.8 s at under 0.25 heights / s) → a short lunge (0.45 s) to the same spot, then a `snap`
-//     (agitated twitch) for the rest of the old duration — the dead one keeps pressing instead of drifting in slow motion.
+//   · a CREEP (a shamble / walk go of ≥ 0.8 s at under 0.25 heights / s) → a short lunge (0.45 s) to the same spot, then a `struggle`
+//     (it strains forward, swaying) for the rest of the old duration — the dead one keeps pressing instead of drifting in slow motion.
 //   node pipeline/h2/unslow.mjs <ep dir> [--parts 1,6] [--write]      (no --write = the list only; backups h2/parts/_bak_unslow_pNN.json)
 // Then: h2-merge (fight-read / carry / reach / tempo gates), look at the fights.
 import fs from "node:fs";
@@ -29,12 +29,12 @@ for (const o of rows) {
   const m = /at ([\d.]+) x its height/.exec(o.msg) || /\(([\d.]+) x its height/.exec(o.msg), v = m ? +m[1] : 0, du = q.go.dur || 0.6;
   if (/creeps/.test(o.msg)) {
     const lead = 0.45; q.go = { ...q.go, gait: "lunge", dur: lead };
-    if (du - lead > 0.3) A.do.push({ t: +(q.t + lead).toFixed(2), snap: { dur: +(du - lead).toFixed(2), rate: 2.6, amp: 11 } });
+    if (du - lead > 0.3) A.do.push({ t: +(q.t + lead).toFixed(2), struggle: { dur: +(du - lead).toFixed(2), amp: 0, lean: 10, rate: 1.4 } });
     n.creep++; console.log(`${o.id.padEnd(14)} ${o.who.padEnd(8)} creep → lunge 0.45 s + snap`);
   } else if (v > 0.05) {
     const nd = Math.max(0.25, +(du * v / 2.4).toFixed(2)); q.go = { ...q.go, dur: nd };
-    // it arrives sooner: the time saved is spent pressing in place (agitated twitch), never standing idle beside the living
-    if (du - nd > 0.35) A.do.push({ t: +(q.t + nd).toFixed(2), snap: { dur: +(du - nd).toFixed(2), rate: 2.6, amp: 11 } });
+    // it arrives sooner: the time saved is spent pressing in place (it strains forward, swaying), never standing idle beside the living
+    if (du - nd > 0.35) A.do.push({ t: +(q.t + nd).toFixed(2), struggle: { dur: +(du - nd).toFixed(2), amp: 0, lean: 10, rate: 1.4 } });
     n.run++; console.log(`${o.id.padEnd(14)} ${o.who.padEnd(8)} ${q.go.gait} ${du}s → ${nd}s (${v} → 2.4 x height / s)`);
   }
   A.do.sort((a, b) => (a.t ?? 0) - (b.t ?? 0));

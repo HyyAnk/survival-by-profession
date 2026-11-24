@@ -8,7 +8,7 @@
 //           water (`surface`), down a rope … or start him in the shot from t 0
 //   VANISH  he disappears inside the picture without leaving it — walk him out of frame / through a door, `get_in` a vehicle, or `fade`
 // A show / hide at the same moment on two copies of one person (a rider ↔ his twin on foot) is the vehicle case: use `get_out` / `get_in`.
-//   node pipeline/h2/pop-check.mjs <ep dir> [--part N] [--report] [--json out.json]      exit 1 when any (unless --report)
+//   node pipeline/h2/pop-check.mjs <ep dir> [--check] [--part N] [--report] [--json out.json]   (--check = the part files as they are now)      exit 1 when any (unless --report)
 import fs from "node:fs";
 import path from "node:path";
 import { loadEngine, camRect } from "./engine-node.mjs";
@@ -16,6 +16,14 @@ import { loadEngine, camRect } from "./engine-node.mjs";
 const args = process.argv.slice(2), dir = path.resolve(args.find((a) => !a.startsWith("--")) || ".");
 const opt = (k) => { const i = args.indexOf("--" + k); return i >= 0 ? args[i + 1] : undefined; };
 const plan = JSON.parse(fs.readFileSync(path.join(dir, "shots.json"), "utf8")), part = opt("part") ? +opt("part") : null;
+// --check: the part files' CURRENT stages over shots.json in memory (+ the carry pass) — writes nothing, for agents fixing parts in parallel
+if (args.includes("--check")) {
+  const byId = Object.fromEntries(plan.shots.map((t) => [t.id, t])), pdir = path.join(dir, "h2", "parts");
+  for (const f of fs.readdirSync(pdir).filter((f) => /^p\d+\.json$/.test(f))) for (const q of JSON.parse(fs.readFileSync(path.join(pdir, f), "utf8")).shots || []) {
+    const t = byId[q.id]; if (!t) continue; if (q.stage !== undefined) t.stage = q.stage; if (q.cut !== undefined) t.cut = q.cut; else delete t.cut;
+  }
+  const { applyCarry } = await import("./carry.mjs"); applyCarry(dir, plan, { report: false, quiet: true });
+}
 const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 const SAFE = /^(get_out|get_in|emerge|wall_out|surface|climb_out|climb_cab|mount|dismount|rope|fast_rope|abseil|drop_in|enter|exit)$/;
 const E = loadEngine(dir), out = [];
@@ -47,12 +55,16 @@ for (const s of plan.shots) {
     const doorNear = (st.objects || []).some((o) => /^(hinge|rolldoor|slidedoor|doors|shutter|door_hands|oak_doors|fire_door|lift_car)$/.test(o.type) &&
       (Array.isArray(o.open) ? o.open : []).some((kk) => Array.isArray(kk) && Math.abs(kk[0] - e.t) < 0.8)); // a door in the shot moves right then
     if (doorNear) continue;
-    out.push({ code: e.code, id: s.id, t: s.start + e.t, who: e.k, msg: e.code === "POPIN" ? `appears inside the picture at ${e.t.toFixed(2)} s (${Math.round(c.x)}, ${Math.round(c.y)}) — bring him in (walk in, a door, get_out, emerge …)` : `disappears inside the picture at ${e.t.toFixed(2)} s — walk him out / through a door, get_in, or fade` });
+    out.push({ xy: [c.x, c.y], h: fh, code: e.code, id: s.id, t: s.start + e.t, who: e.k, msg: e.code === "POPIN" ? `appears inside the picture at ${e.t.toFixed(2)} s (${Math.round(c.x)}, ${Math.round(c.y)}) — bring him in (walk in, a door, get_out, emerge …)` : `disappears inside the picture at ${e.t.toFixed(2)} s — walk him out / through a door, get_in, or fade` });
   }
 }
+// a SWAP (one copy hides as the other shows, at the same moment and the same spot: a jumper becoming a stander) is seamless
+const swapped = new Set();
+for (const a of out) for (const b of out) if (a !== b && a.id === b.id && a.code === "VANISH" && b.code === "POPIN" && Math.abs(a.t - b.t) < 0.06 && a.xy && b.xy && Math.hypot(a.xy[0] - b.xy[0], a.xy[1] - b.xy[1]) < 0.35 * (a.h || 100)) { swapped.add(a); swapped.add(b); }
+for (let i = out.length - 1; i >= 0; i--) if (swapped.has(out[i])) out.splice(i, 1);
 out.sort((a, b) => a.t - b.t);
 for (const o of out) console.log(`${o.code.padEnd(7)} ${o.id.padEnd(14)} ${mmss(o.t)}  ${String(o.who).padEnd(10)} ${o.msg}`);
 const by = {}; for (const o of out) by[o.code] = (by[o.code] || 0) + 1;
 console.log(`pop-check: ${out.length ? Object.entries(by).map(([k, v]) => `${k} ${v}`).join(" · ") : "clean"}`);
-if (opt("json")) fs.writeFileSync(opt("json"), JSON.stringify(out, null, 1));
+if (opt("json")) fs.writeFileSync(opt("json"), JSON.stringify(out.map(({ xy, h, ...o }) => o), null, 1));
 process.exit(out.length && !args.includes("--report") ? 1 : 0);
