@@ -59,6 +59,7 @@ export function stripCarry(plan) {
   let n = 0;
   for (const t of plan.shots) {
     if (t.stage && Array.isArray(t.stage.aftermath) && t.stage.aftermath.some((q) => q && q.auto)) { const own = t.stage.aftermath.filter((q) => !(q && q.auto)); if (own.length) t.stage.aftermath = own; else delete t.stage.aftermath; } // motion 45: the carried aftermath is re-made each run
+    if (t.stage && t.stage.pushDownAuto) { delete t.stage.pushDown; delete t.stage.pushDownAuto; } // motion 48: the carried pushables are re-made each run
     if (!t.stage || !t.stage.carry) continue;
     if (t.stage.carry.was) t.stage.actors = t.stage.carry.was.actors;
     delete t.stage.carry; n++;
@@ -82,6 +83,29 @@ function carryAftermath(E, plan, cast, durOf, isStage, rep) {
     for (const q of E.H2Stage.B45.scars(S)) scars.push({ ...q, T: st0 + q.t });
   }
   if (rep) rep.aftermath = n;
+}
+
+// crowd-push pass (motion 48, guide/crowd-push.md): what a crowd / a shove / a vehicle knocked over (or rolled / shoved away) stays so in every
+// later shot of the same place — consecutive stage shots on the same plate in the same scene — as `stage.pushDown: [{ key, ang, d, off, spin }]`
+// (key = the object's id / the plates_meta pushable's name; the engine starts it in that state). A shot that writes its own `pushDown` keeps it.
+function carryPush(E, plan, durOf, isStage, rep) {
+  if (!E.H2Stage || !E.H2Stage.PUSH) return;
+  let left = new Map(), plate = null, scene = null, n = 0;
+  for (const s of plan.shots) {
+    if (!isStage(s)) continue;
+    if (s.stage.plate !== plate || s.scene !== scene) { left = new Map(); plate = s.stage.plate; scene = s.scene; }
+    if (left.size && !s.stage.pushDown) { s.stage.pushDown = [...left.values()]; s.stage.pushDownAuto = true; n++; }
+    const txt = JSON.stringify(s.stage);
+    if (!/"(pushable|crowd_barrier|road_barrier|cone|bin|cart|street_sign|stall|shop_shelf|scaffold_tower|glass_pane|camp_tent)"|"pushable":/.test(txt) && !(s.stage.motion >= 48)) continue;
+    let S; try { S = E.mountShot(s, durOf(s)); } catch (e) { continue; }
+    for (const r of E.H2Stage.PUSH.report(S)) {
+      const key = r.obj || r.name; if (!key || !r.end) continue;
+      const e = r.end, moved = e.ang > 45 || e.burst || e.collapse || Math.hypot(e.off[0], e.off[1]) > 2 || Math.abs(e.spin) > 4;
+      if (!moved) { left.delete(key); continue; }
+      left.set(key, { key, ang: e.burst || e.collapse ? 90 : e.ang, d: e.d, off: e.off, spin: e.spin });
+    }
+  }
+  if (rep) rep.pushDown = n;
 }
 
 export function applyCarry(dir, plan, opts = {}) {
@@ -269,6 +293,7 @@ export function applyCarry(dir, plan, opts = {}) {
     }
   }
   carryAftermath(E, plan, cast, durOf, isStage, rep);
+  carryPush(E, plan, durOf, isStage, rep);
   if (opts.report !== false) writeJson(path.join(dir, "h2", "carry_report.json"), rep);
   const by = {}; for (const it of rep.items) by[it.code] = (by[it.code] || 0) + 1;
   if (!opts.quiet) {

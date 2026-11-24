@@ -692,6 +692,64 @@
     "drink-gulp": [
       "fol-drink-gulp-1",
       "fol-drink-gulp-2"
+    ],
+    "cp-scrape-metal": [
+      "fol-cp-scrape-metal-1",
+      "fol-cp-scrape-metal-2",
+      "fol-cp-scrape-metal-3"
+    ],
+    "cp-rattle-metal": [
+      "fol-cp-rattle-metal-1",
+      "fol-cp-rattle-metal-2"
+    ],
+    "cp-clang": [
+      "fol-cp-clang-1",
+      "fol-cp-clang-2",
+      "fol-cp-clang-3"
+    ],
+    "cp-creak": [
+      "fol-cp-creak-1",
+      "fol-cp-creak-2",
+      "fol-cp-creak-3"
+    ],
+    "cp-crash-wood": [
+      "fol-cp-crash-wood-1",
+      "fol-cp-crash-wood-2"
+    ],
+    "cp-crash-shelf": [
+      "fol-cp-crash-shelf-1",
+      "fol-cp-crash-shelf-2"
+    ],
+    "cp-crash-scaffold": [
+      "fol-cp-crash-scaffold-1",
+      "fol-cp-crash-scaffold-2"
+    ],
+    "cp-glass-crack": [
+      "fol-cp-glass-crack-1",
+      "fol-cp-glass-crack-2"
+    ],
+    "cp-glass-burst": [
+      "fol-cp-glass-burst-1",
+      "fol-cp-glass-burst-2"
+    ],
+    "cp-cans-roll": [
+      "fol-cp-cans-roll-1",
+      "fol-cp-cans-roll-2",
+      "fol-cp-cans-roll-3"
+    ],
+    "cp-cart-rattle": [
+      "fol-cp-cart-rattle-1",
+      "fol-cp-cart-rattle-2",
+      "fol-cp-cart-rattle-3"
+    ],
+    "cp-plastic": [
+      "fol-cp-plastic-1",
+      "fol-cp-plastic-2"
+    ],
+    "cp-cloth": [
+      "fol-cp-cloth-1",
+      "fol-cp-cloth-2",
+      "fol-cp-cloth-3"
     ]
   },
   "updated": "2026-11-24"

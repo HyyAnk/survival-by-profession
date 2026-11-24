@@ -175,6 +175,20 @@ const R = {
   "door-close": { ...DOOR, src: ["door-close-soft", "door-handle-click"] },
   "door-slam": { ...DOOR, mix: "loud", src: ["door-slam-wood", "door-slam", "door-slam-oak"] },
   "door-slam-metal": { ...DOOR, mix: "loud", src: ["door-slam-metal"] },
+  // crowd-push pass (motion 48, FOLEY_V 13): things knocked over by a crowd / the dead (H2Stage.PUSH.events)
+  "cp-scrape-metal": { mix: "normal", opt: ["--first", "--len", "1.2"], src: ["crowd-barrier-scrape", "skip-scrape", "counter-shove-scrape"] },
+  "cp-rattle-metal": { mix: "soft", opt: ["--first", "--len", "1.1"], src: ["fence-rattle", "cart-rattle"] },
+  "cp-clang": { ...HIT, mix: "loud", opt: ["--first", "--len", "1.0"], src: ["metal-clang", "bin-clang", "pot-crash", "ladder-crash-tiles"] },
+  "cp-creak": { mix: "soft", opt: ["--first", "--len", "1.3"], src: ["door-creak", "cases-creak-lean", "scaffold-groan"] },
+  "cp-crash-wood": { mix: "loud", opt: ["--first", "--len", "1.2"], src: ["wood-splinter", "cartons-crash"] },
+  "cp-crash-shelf": { mix: "loud", opt: ["--first", "--len", "1.8"], src: ["shelves-crash", "tins-tumble"] },
+  "cp-crash-scaffold": { mix: "loud", opt: ["--first", "--len", "2.2"], src: ["scaffold-fold-crash", "scaffold-flight-crash"] },
+  "cp-glass-crack": { mix: "normal", opt: ["--first", "--len", "1.0"], src: ["glass-crack", "glass-crack-strain"] },
+  "cp-glass-burst": { mix: "loud", opt: ["--first", "--len", "1.6"], src: ["glass-shatter-big", "glass-break"] },
+  "cp-cans-roll": { mix: "soft", opt: ["--first", "--len", "1.4"], src: ["can-rattle", "empty-tin-roll", "tins-tumble"] },
+  "cp-cart-rattle": { mix: "normal", opt: ["--first", "--len", "1.4"], src: ["trolley-rattle-run", "cart-rattle", "trolley-squeak"] },
+  "cp-plastic": { ...HIT, opt: ["--first", "--len", "0.7"], src: ["cable-drum-rattle", "bottles-bounce-concourse"] },
+  "cp-cloth": { mix: "soft", opt: ["--first", "--len", "1.0"], src: ["tent-pole-snap", "tarp-flap", "tent-canvas-flap"] },
 };
 
 const libP = path.join(CHANNEL_DIR, "audio", "library.json"), kitP = path.join(CHANNEL_DIR, "audio", "foley_kit.json");
