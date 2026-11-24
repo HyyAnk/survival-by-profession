@@ -177,6 +177,18 @@ const R = {
   "fire-roar": { mix: "soft", opt: ["--first", "--len", "2.9"], src: ["fire-roar-deep", "barn-fire-roar", "water-fire-roar"] },
   "smoke-hiss": { mix: "soft", opt: ["--first", "--len", "2.6"], src: ["smoke-hiss", "car-floor-hiss"] },
   "cough": { mix: "soft", opt: ["--first", "--len", "1.6"], src: ["cough-dust-man", "cough-muffled", "cough-dry-young-man", "cough-choke-burst"] },
+  // restraints pass (2026-11-24; engine H2Stage.RST.events → pipeline/h2/foley.mjs, FOLEY_V 12): a handcuff click / its ratchet, a zip tie
+  // zipped and pulled, a rope worked into a knot / creaking, a chain clanking taut at its end, a padlock snapped shut, a lock picked, a key in
+  // a cuff, a rope / zip cut or snapped (chain-rattle, chain-cut, rope-tie are the E039 groups, reused)
+  "rs-cuff-click": { mix: "normal", opt: ["--first", "--len", "0.45"], src: ["cuff-click-open", "lock-click"] },
+  "rs-cuff-ratchet": { mix: "soft", opt: ["--first", "--len", "0.6"], src: ["tower-clock-wind", "seatbelt-clicks"] },
+  "rs-zip": { mix: "soft", opt: ["--first", "--len", "0.55"], src: ["bag-zip", "plastic-bag-knot"] },
+  "rs-rope-creak": { mix: "soft", opt: ["--first", "--len", "0.9"], src: ["rope-creak", "laces-knot-tug"] },
+  "rs-chain-clank": { mix: "normal", opt: ["--first", "--len", "0.8"], src: ["chain-snap-gate", "pier-chain-clink", "chain-frozen-clink"] },
+  "rs-padlock": { mix: "normal", opt: ["--first", "--len", "0.9"], src: ["chain-padlock-snap-shut", "lock-click"] },
+  "rs-lock-pick": { mix: "soft", opt: ["--first", "--len", "0.7"], src: ["key-miss-lock", "combo-lock-dial"] },
+  "rs-key": { mix: "soft", opt: ["--first", "--len", "0.9"], src: ["keys-jingle-small", "key-lock-turn"] },
+  "rs-rope-cut": { mix: "normal", opt: ["--first", "--len", "0.5"], src: ["rope-cut-snap", "axe-chop-rope"] },
   // doors
   "door-open":{ ...DOOR, src: ["door-creak-open", "door-wood-open", "door-creak-open-soft", "door-creak-push"] },
   "door-open-metal": { ...DOOR, src: ["door-open-metal", "door-creak-metal", "door-creak-steel"] },

@@ -90273,6 +90273,272 @@
       "foley": "lk-ok",
       "source": "sliced from scanner-beep (pipeline/foley-kit.mjs)",
       "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-cuff-click-1",
+      "type": "sfx",
+      "file": "sfx/foley/rs-cuff-click_1.mp3",
+      "tags": [
+        "foley",
+        "rs-cuff-click"
+      ],
+      "duration": 0.45,
+      "mix": "normal",
+      "foley": "rs-cuff-click",
+      "source": "sliced from cuff-click-open (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-cuff-click-2",
+      "type": "sfx",
+      "file": "sfx/foley/rs-cuff-click_2.mp3",
+      "tags": [
+        "foley",
+        "rs-cuff-click"
+      ],
+      "duration": 0.358,
+      "mix": "normal",
+      "foley": "rs-cuff-click",
+      "source": "sliced from lock-click (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-cuff-ratchet-1",
+      "type": "sfx",
+      "file": "sfx/foley/rs-cuff-ratchet_1.mp3",
+      "tags": [
+        "foley",
+        "rs-cuff-ratchet"
+      ],
+      "duration": 0.6,
+      "mix": "soft",
+      "foley": "rs-cuff-ratchet",
+      "source": "sliced from tower-clock-wind (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-cuff-ratchet-2",
+      "type": "sfx",
+      "file": "sfx/foley/rs-cuff-ratchet_2.mp3",
+      "tags": [
+        "foley",
+        "rs-cuff-ratchet"
+      ],
+      "duration": 0.6,
+      "mix": "soft",
+      "foley": "rs-cuff-ratchet",
+      "source": "sliced from seatbelt-clicks (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-zip-1",
+      "type": "sfx",
+      "file": "sfx/foley/rs-zip_1.mp3",
+      "tags": [
+        "foley",
+        "rs-zip"
+      ],
+      "duration": 0.55,
+      "mix": "soft",
+      "foley": "rs-zip",
+      "source": "sliced from bag-zip (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-zip-2",
+      "type": "sfx",
+      "file": "sfx/foley/rs-zip_2.mp3",
+      "tags": [
+        "foley",
+        "rs-zip"
+      ],
+      "duration": 0.55,
+      "mix": "soft",
+      "foley": "rs-zip",
+      "source": "sliced from plastic-bag-knot (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-rope-creak-1",
+      "type": "sfx",
+      "file": "sfx/foley/rs-rope-creak_1.mp3",
+      "tags": [
+        "foley",
+        "rs-rope-creak"
+      ],
+      "duration": 0.9,
+      "mix": "soft",
+      "foley": "rs-rope-creak",
+      "source": "sliced from rope-creak (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-rope-creak-2",
+      "type": "sfx",
+      "file": "sfx/foley/rs-rope-creak_2.mp3",
+      "tags": [
+        "foley",
+        "rs-rope-creak"
+      ],
+      "duration": 0.778,
+      "mix": "soft",
+      "foley": "rs-rope-creak",
+      "source": "sliced from laces-knot-tug (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-chain-clank-1",
+      "type": "sfx",
+      "file": "sfx/foley/rs-chain-clank_1.mp3",
+      "tags": [
+        "foley",
+        "rs-chain-clank"
+      ],
+      "duration": 0.8,
+      "mix": "normal",
+      "foley": "rs-chain-clank",
+      "source": "sliced from chain-snap-gate (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-chain-clank-2",
+      "type": "sfx",
+      "file": "sfx/foley/rs-chain-clank_2.mp3",
+      "tags": [
+        "foley",
+        "rs-chain-clank"
+      ],
+      "duration": 0.8,
+      "mix": "normal",
+      "foley": "rs-chain-clank",
+      "source": "sliced from pier-chain-clink (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-chain-clank-3",
+      "type": "sfx",
+      "file": "sfx/foley/rs-chain-clank_3.mp3",
+      "tags": [
+        "foley",
+        "rs-chain-clank"
+      ],
+      "duration": 0.8,
+      "mix": "normal",
+      "foley": "rs-chain-clank",
+      "source": "sliced from chain-frozen-clink (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-padlock-1",
+      "type": "sfx",
+      "file": "sfx/foley/rs-padlock_1.mp3",
+      "tags": [
+        "foley",
+        "rs-padlock"
+      ],
+      "duration": 0.9,
+      "mix": "normal",
+      "foley": "rs-padlock",
+      "source": "sliced from chain-padlock-snap-shut (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-padlock-2",
+      "type": "sfx",
+      "file": "sfx/foley/rs-padlock_2.mp3",
+      "tags": [
+        "foley",
+        "rs-padlock"
+      ],
+      "duration": 0.358,
+      "mix": "normal",
+      "foley": "rs-padlock",
+      "source": "sliced from lock-click (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-lock-pick-1",
+      "type": "sfx",
+      "file": "sfx/foley/rs-lock-pick_1.mp3",
+      "tags": [
+        "foley",
+        "rs-lock-pick"
+      ],
+      "duration": 0.688,
+      "mix": "soft",
+      "foley": "rs-lock-pick",
+      "source": "sliced from key-miss-lock (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-lock-pick-2",
+      "type": "sfx",
+      "file": "sfx/foley/rs-lock-pick_2.mp3",
+      "tags": [
+        "foley",
+        "rs-lock-pick"
+      ],
+      "duration": 0.7,
+      "mix": "soft",
+      "foley": "rs-lock-pick",
+      "source": "sliced from combo-lock-dial (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-key-1",
+      "type": "sfx",
+      "file": "sfx/foley/rs-key_1.mp3",
+      "tags": [
+        "foley",
+        "rs-key"
+      ],
+      "duration": 0.9,
+      "mix": "soft",
+      "foley": "rs-key",
+      "source": "sliced from keys-jingle-small (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-key-2",
+      "type": "sfx",
+      "file": "sfx/foley/rs-key_2.mp3",
+      "tags": [
+        "foley",
+        "rs-key"
+      ],
+      "duration": 0.878,
+      "mix": "soft",
+      "foley": "rs-key",
+      "source": "sliced from key-lock-turn (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-rope-cut-1",
+      "type": "sfx",
+      "file": "sfx/foley/rs-rope-cut_1.mp3",
+      "tags": [
+        "foley",
+        "rs-rope-cut"
+      ],
+      "duration": 0.5,
+      "mix": "normal",
+      "foley": "rs-rope-cut",
+      "source": "sliced from rope-cut-snap (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-rs-rope-cut-2",
+      "type": "sfx",
+      "file": "sfx/foley/rs-rope-cut_2.mp3",
+      "tags": [
+        "foley",
+        "rs-rope-cut"
+      ],
+      "duration": 0.5,
+      "mix": "normal",
+      "foley": "rs-rope-cut",
+      "source": "sliced from axe-chop-rope (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
     }
   ]
 }

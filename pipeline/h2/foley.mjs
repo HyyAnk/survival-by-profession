@@ -310,6 +310,20 @@ function runShot(s) {
       add("lock", grp, at, vol, `lock ${e.kind}${e.door ? ` (${e.door})` : ""}`, "lk" + e.kind + e.t, { pan: Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0, room: indoor });
     }
   }
+  // ---- restraints pass (2026-11-24, no motion level: only shots with bound actors / restraint steps have events): cuffs clicking on and
+  // off, zip ties, rope knots / creaks, chains rattling / clanking taut at their end, padlocks, picks, keys, cuts (H2Stage.RST.events)
+  if (H2Stage.RST) {
+    let ev = []; try { ev = H2Stage.RST.events(S); } catch (e) { ev = []; }
+    const GR = { cuff_click: ["rs-cuff-click", 0.7], cuff_open: ["rs-cuff-click", 0.6], cuff_ratchet: ["rs-cuff-ratchet", 0.5], zip: ["rs-zip", 0.6], zip_pull: ["rs-zip", 0.5],
+      zip_snap: ["rs-rope-cut", 0.55], rope_creak: ["rs-rope-creak", 0.45], rope_knot: ["rope-tie", 0.55], rope_cut: ["rs-rope-cut", 0.7], rope_snap: ["rs-rope-cut", 0.7],
+      chain_rattle: ["chain-rattle", 0.5], chain_clank: ["rs-chain-clank", 0.8], padlock: ["rs-padlock", 0.7], lock_pick: ["rs-lock-pick", 0.5], key_jingle: ["rs-key", 0.5], bolt_cut: ["chain-cut", 0.9] };
+    for (const e of ev) {
+      const g = GR[e.kind]; if (!g) continue;
+      const at = toShot(e.t); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const A = S.actors[e.key], sz = A ? sizeOf(A, at) : { pan: Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0, dist: 0, vis: true };
+      add("rst", g[0], at, g[1] * (e.soft ? 0.7 : 1), `restraint ${e.kind} (${e.key})`, e.kind + e.key + e.t.toFixed(2), { pan: sz.pan, dist: sz.dist, room: indoor });
+    }
+  }
   // ---- rounds
   for (const ob of S.objs || []) {
     const o = ob.o; if (!o || o.type !== "gunfire") continue;

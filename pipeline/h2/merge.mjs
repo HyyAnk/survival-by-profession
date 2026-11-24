@@ -172,6 +172,15 @@ for (const p of problems) log(`  ! ${p}`);
   for (const l of rows.slice(0, 25)) log(`  ! lock-check: ${l}`);
   log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → fix the part files (guide/locks.md; node pipeline/h2/lock-check.mjs <ep dir> --part N)` : `  ${sum}`);
 }
+// restraints (2026-11-24, restraints pass): bound-check.mjs on the shots with a bound actor / a restraint step — PROP / CHAIN / FREE / SWITCH /
+// BLOW / SPEED, the list in h2/bound_check.json (guide/restraints.md); no output line for an episode without restraints
+{
+  const bx = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "bound-check.mjs"), dir, "--report", "--json", path.join(dir, "h2", "bound_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const lines = (bx.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^bound-check:/.test(l)) || `bound-check: failed (${(bx.stderr || "").trim().split("\n").pop() || bx.status})`;
+  const rows = lines.filter((l) => /^(PROP|CHAIN|FREE|SWITCH|BLOW|SPEED|ERROR)\s/.test(l));
+  for (const l of rows.slice(0, 25)) log(`  ! bound-check: ${l}`);
+  if (rows.length || !/clean \(0 shot/.test(sum)) log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → fix the part files (guide/restraints.md; node pipeline/h2/bound-check.mjs <ep dir> --check --part N)` : `  ${sum}`);
+}
 // plate margins (2026-11-23 debt pass, backlog: a reused plates_meta.ext stretched plates, H2-E018 v05): ext-check.mjs
 {
   const { checkExt } = await import("./ext-check.mjs");

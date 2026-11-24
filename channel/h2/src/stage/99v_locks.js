@@ -545,8 +545,12 @@
       const kh = R(0, 5.6); cmds.push({ d: `M${PL(kh)}L${PL(R(0, 6.9))}`, stroke: "#2a2216", sw: 0.7 * s, op });
       cmds.push({ d: `M${PL(R(-2.2, 4.2))}L${PL(R(-2.2, 7.8))}`, stroke: "#f3d27a", sw: 0.45 * s, op });
     }
-    function chainD(cmds, d, w, op = 1, col = STEEL) {
-      cmds.push({ d, sw: w + 1.1, op, cap: "round" }, { d, stroke: col, sw: w, op, dash: `${qL(1.7 * w)} ${qL(0.8 * w)}`, cap: "butt" });
+    // the chain look is the restraints pass's (H2Stage.RST.CHAIN: steel colour, link dash, ink rim; one span = RST.chainD), so a chained
+    // gate and a chained prisoner are the same chain; `w` = the link width in px, `col` overrides the steel
+    const RSTc = () => (window.H2Stage && window.H2Stage.RST) || null;
+    function chainD(cmds, d, w, op = 1, col) {
+      const C = (RSTc() && RSTc().CHAIN) || { col: STEEL, dash: [1.7, 0.8], ink: 1.1 }, u = w / ((C.width || 1.35) || 1);
+      cmds.push({ d, sw: w + C.ink, op, cap: "round" }, { d, stroke: col || C.col, sw: w, op, dash: `${qL(C.dash[0] * u)} ${qL(C.dash[1] * u)}`, cap: "butt" });
     }
     // a loop round two points a, b (a wrapped chain / tie): an ellipse along a→b, rx past the points, ry its depth, `drop` sags it
     function loopD(a, b, ex, ry, drop) {
@@ -565,8 +569,8 @@
       const G = geomOf(r.D, r.o, t), GB = r.pair ? geomOf(r.pair.D, r.pair.o, t) : null;
       const [e0, w0] = frameOf(r), Wcm = DST(G.cf[0], G.ch[0]) / k, Hcm = DST(G.cf[0], G.cf[1]) / k;
       const at = (G0, ecm, wcm, closed) => ptG(G0, e0 + ecm / Wcm, w0 + wcm / Hcm, closed); // cm from the lock point: + toward the hinge, + down
-      const floorY = Math.max(G.cf[0][1], G.cf[1][1]) + 3 * k;
-      const cmds = [], op = L.side === "in" ? (r.o.seeThrough || L.see ? 0.6 : 0) : 1, metalW = Math.max(1, 1.1 * s);
+      const floorY = Math.max(G.cf[0][1], G.cf[1][1]) + 3 * k, frac = clamp(G.v / Math.max(1e-4, limitOf(S, r)), 0, 1);
+      const cmds = [], op = L.side === "in" ? (r.o.seeThrough || L.see ? 0.6 : 0) : 1, metalW = Math.max(1, ((RSTc() && RSTc().CHAIN && RSTc().CHAIN.width) || 1.35) * k * 1.8 * (SZ / 2) * 0.9);
       const act = (name) => r.acts.find((a) => a.act === name && t >= a.t0 - 0.6 && t <= (a.t1 ?? a.t0) + 99);
       const broken = st === "broken" ? r.acts.find((a) => a.tb != null && a.tb <= t + 1e-6) : null;
       const shakeA = (r.o.shake || []).reduce((acc, [a, d, amp]) => acc + (t >= a && t < a + d ? Math.sin((t - a) * 40) * 0.12 * (1 - (t - a) / d) * Math.min(2, amp) : 0), 0);
@@ -590,7 +594,7 @@
       } else if (kind === "chain_padlock" || kind === "zip_handles") {
         const tie = kind === "zip_handles", A0 = ptG(G, Math.max(0, e0) + (tie ? 0.0 : 0), w0), B0 = GB ? ptG(GB, Math.max(0, e0), w0) : at(G, -3, 0, true);
         const gapCm = (DST(A0, B0) - DST(ptG(G, Math.max(0, e0), w0, true), GB ? ptG(GB, Math.max(0, e0), w0, true) : at(G, -3, 0, true))) / k, lenCm = L.len != null ? L.len * 100 : KIND[kind].gap;
-        const taut = clamp(gapCm / Math.max(1, lenCm), 0, 1), col = tie ? ({ rope: "#b9a27a", belt: "#5a3b22" })[L.by] || "#1d1d1f" : L.color || STEEL;
+        const taut = Math.max(frac, clamp(gapCm / Math.max(1, lenCm), 0, 1)), col = tie ? ({ rope: "#b9a27a", belt: "#5a3b22" })[L.by] || "#1d1d1f" : L.color || STEEL;
         const wrap = act("wrap"), off = act("chain_off"), n = tie ? (L.by === "belt" ? 1 : 2) : 3;
         let p = 1; if (wrap && t < wrap.t1) p = clamp((t - wrap.t0) / (wrap.t1 - wrap.t0), 0, 1); else if (st !== "locked" && !broken && !(off && t < off.t1) && r.tl.every((e) => e.t <= -1e8 || e.state !== "locked" || e.t > t)) p = st === "locked" ? 1 : r.tl[0].state === "locked" || wrap ? 1 : 0;
         const freeAt = st !== "locked" ? (broken ? broken.tb + (broken.act === "shot" ? 0.03 : 0.05) : off ? off.t0 : null) : null;
@@ -603,7 +607,7 @@
               const ry = (tie ? 1.2 : 1.6 + 0.45 * i) * s * (1 - 0.6 * taut), ex = (tie ? 1.8 : 2.2) * s * (1 - 0.5 * taut);
               const lp = loopD(A0, B0, ex, ry, (i * 1.0 - (n - 1) * 0.5) * s * 0.9 + 0.8 * s);
               if (tie) { cmds.push({ d: lp.d, sw: (L.by === "belt" ? 1.6 : 0.8) * s + 1.1, op }, { d: lp.d, stroke: col, sw: (L.by === "belt" ? 1.6 : 0.8) * s, op }); }
-              else chainD(cmds, lp.d, metalW, op, col);
+              else chainD(cmds, lp.d, metalW, op, L.color || null);
             }
             if (wrap && t < wrap.t1) { const Hd = S.actors[wrap.by], hp = Hd && Hd.handPx && Hd.handPx[1]; if (hp) chainD(cmds, `M${PL(LL(A0, B0, 0.5))}Q${PL(ADD(LL(LL(A0, B0, 0.5), hp, 0.5), [0, 6 * s]))} ${PL(hp)}`, metalW, op, col); }
             const bot = ADD(mid, [0, (1.6 + 0.45 * (n - 1)) * s * (1 - 0.6 * taut) + 2 * s]);
@@ -649,8 +653,8 @@
         else { const sw0 = Math.sin(t * 5) * 0.08 * Math.exp(-Math.max(0, t - (r.tl[r.tl.length - 1].t || 0)) * 2); end = ADD(pl, [Math.sin(sw0) * lenCm * k, Math.cos(sw0) * lenCm * k]); }
         if (torn) end = ADD(pl, [0, lenCm * k]);
         if (end) {
-          const d = DST(pl, end), len = lenCm * k, sag = d < len * 0.97 ? Math.sqrt((3 * Math.max(1, d) * (len - d)) / 8) : 0, mid = ADD(LL(pl, end, 0.5), [0, 2 * sag]);
-          chainD(cmds, `M${PL(pl)}Q${PL(mid)} ${PL(end)}`, metalW * 0.8, op);
+          const dd = DST(pl, end), len = st === "locked" ? dd + (lenCm * k - dd) * Math.max(0, 1 - frac / 0.8) ** 1.5 : lenCm * k, CD = RSTc() && RSTc().chainD ? RSTc().chainD(pl, end, len) : null;
+          chainD(cmds, CD ? CD.d : `M${PL(pl)}L${PL(end)}`, metalW * 0.8, op);
           cmds.push({ d: `M${PL(ADD(end, [-0.8 * s, 0]))}A${qL(0.8 * s)},${qL(0.8 * s)} 0 1,0 ${PL(ADD(end, [0.8 * s, 0]))}A${qL(0.8 * s)},${qL(0.8 * s)} 0 1,0 ${PL(ADD(end, [-0.8 * s, 0]))}`, fill: "#c9cdd1", sw: 0.4 * s + 0.6, op });
         } else { const h1 = ADD(pl, [0, 3 * s]), h2 = ADD(kb, [0, 3 * s]); chainD(cmds, `M${PL(pl)}L${PL(h1)}M${PL(kb)}L${PL(h2)}`, metalW * 0.8, op); }
       } else if (kind === "crossbar") {

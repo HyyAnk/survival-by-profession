@@ -18,7 +18,8 @@ a lock with hardware drawn on it, a limit it opens to, the steps that work it an
 
 Engine: `channel/h2/src/stage/99v_locks.js` (mount hooks `locks`, wraps the draw of OBJ `hinge` / `slidedoor` / `rolldoor`,
 `H2Stage.LOCKS`). No rig module (poses are built for the lock's height; props `key_ring`, `bolt_cutters`, `crowbar` / `halligan`, `pistol`
-exist). Reuses: the barricade pass's `gap_arms` (arms through the gap), E034's `keypad` object (the legible keypad), `gunfire` + `bullet_hit`
+exist). Reuses: the restraints pass's chain (`H2Stage.RST.CHAIN` look, `RST.chainD` for the door chain's span — a chained gate and a
+chained prisoner are the same chain; this branch merges claude/engine-restraints), the barricade pass's `gap_arms` (arms through the gap), E034's `keypad` object (the legible keypad), `gunfire` + `bullet_hit`
 (the round at the padlock). **Everything is opt-in at any motion level: a door without a lock draws exactly as before.**
 
 ## The lock
@@ -41,7 +42,8 @@ exist). Reuses: the barricade pass's `gap_arms` (arms through the gap), E034's `
   on a see-through gate with `see: true` / `seeThrough`). The lock still holds either way.
 - `with` — the other leaf of a double door / gate (chain_padlock, zip_handles, crossbar): both leaves are held, both rattle.
 - `len` (m) — the chain's / tie's slack: how far it lets the door open (chain_padlock 0.14, door_chain 0.10, zip 0.04). The other kinds have
-  a fixed play of a few mm (the door only jolts).
+  a fixed play of a few mm (the door only jolts). The chain hangs slack while the door is shut and goes taut as the door reaches that limit
+  (measured by how far the door is into its play, not by screen distance).
 - `at: [e, w]` — where the hardware sits on the leaf: `e` = fraction of the leaf's width from its FREE edge (negative = past it, on the jamb),
   `w` = fraction of its height down the free edge. Defaults per kind (padlock / bolt about the middle, door_chain at a third, crossbar the
   middle). **Put it at chest / hand height of the figures on that plate** (a 3.5 m painted gate needs `w` ≈ 0.68, not 0.5).
