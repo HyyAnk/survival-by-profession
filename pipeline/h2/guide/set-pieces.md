@@ -2863,3 +2863,199 @@ At cast / shot `motion: 42` (h2-init writes 42; older levels keep the old drawin
 - **Low and dying flames** (the F17 unit: the motion-18 mantle on a lying body, a low-burning `fuel_sheet` / `path_fire`, a dying `fire`) shrink
   into small tongues instead of flattening into orange lenses / strips; **far fire rows** (motion-30 sheet rows whose flames are under 60 px)
   merge into a ragged band — higher valleys, wider licks — instead of a row of saw teeth. Demo `E038 _demo/kit42_fire.json`.
+
+## H2-E039 items: the prison kit (engine pass A, 2026-11-23)
+Code: `channel/h2/src/stage/99q_e039_prison.js` (+ one line in `94a_motion_28_30.js`: an object type with `OBJ[type].light29` lights the figures
+itself — motion 29). Opt-in by name; no motion level. Demo `episodes/H2-E039_arms-dealer_zombie/h2/_demo/e039_A_gen.mjs` → `e039_A_demo.json`
+(copy in `H2-E018_teacher_zombie/h2/_demo`; shots `B_*` fence / generator, `C_*` tear gas, `D_*` vents, `E_*` prison bits).
+### The electrified fence (Day 14, Day 30)
+- **`fence_wire`** `{ id, from, to (the FOOT line under the wires), h? (m, 2.6: the top strand), low? (m, 0.35), strands? (5), posts? (n, every
+  ≈ 3 m), color?, insul?, live?: [[t0, t1]] (fed: jagged blue arcs crawl along the strands and jump between them, a hum glow, blue light on the
+  figures near it), arcs? (4 at once), across?: false (no jumps), bow?: [[t, m]] (the run bows toward the camera — the crowd leaning on it —,
+  `u` (0.5) / `w` (0.5) where / how wide, `dir: -1` = away), touch?: [[t, u]] (extra sparks), auto?: false (else every crowd member killed with
+  style `"shock"` in the shot sparks and spits fire where it touches the wire, then smokes `smoke` s, 3), smokeColor?, glow?: false, z? }` — steel
+  strands on insulator posts (white knobs), drawn over the plate's painted fence, sorted at its foot (the dead pressed on it from outside stay
+  behind it). Lights out = end the `live` window; the floodlights dying = `floodlights { keys: [[t, 1], [t2, 0]] }` (existing).
+- **Crowd kill style `"shock"`** — `kill: { at, dur, n, order, style: "shock", fall? (1.3) }`: the body stiffens, arms jerked out, shudders,
+  then drops back flat (cartoon, no burns); with a `fence_wire` in the shot each one sparks + smokes. (Kill key `shock: "<surge id>"` is the
+  SP01 water surge — a different thing.) "The rest fall back as if bitten" = a later crowd phase `move` away from the wire.
+- **Crowd phase `climb_over`** `{ at, behavior: "climb_over", go: { to, dur, arc? (46 px), gait? (shamble), spread } }` = a `move` whose path
+  arcs up over the fallen (the next rank climbing over the front one).
+- **`body_pile`** `{ id, from, to (its foot line, along the gate / wire), h?: m | [[t, m]] (its height — it grows with the kills: "a second wall"
+  up to ≈ 5 m), depth? (m, 1.4), burnt?: false, smoke?: false, seed?, climb?: false, z? }` — a mound of tangled bodies (heads, bent arms and
+  legs at every angle, more as it rises), charred grey with smoke wisps. With `id` it adds a stage ground of that id: a crowd / actor with
+  `ground: "<id>"` keeps the pile foot's size while it climbs it (crowd phase `climb_over` / `move` with `go.to` up the heap to the rail).
+### The generator (Day 14, Day 30)
+- **`generator`** `{ id, x, y (the front bottom edge's middle, on the floor), w? (m, 2.6), color? ("#e2b322"), face? (1: the control panel + the
+  main switch at the right end), lever?: [[t, 0 | 1]], run?: [[t0, t1]] (none = while the lever is on, from 0.3 s after it, with a black cough),
+  cables?: [[x, y], …] (a heavy cable run from the box — to the fence), dead?: t (it dies mid-breath: a last black cough, the shake stops) }` —
+  a big yellow standby generator on skids: louvres (glowing a little while it runs), an exhaust stack (grey puffs while running), a panel with
+  a green lamp, the red main-switch handle; running, it shakes. Point `switch` / `lever` = the handle.
+- **Step `switch: "<generator id>" | { obj, to?: "on" | "off" (default: the other way), dur? (0.55) }`** — the actor reaches up, both hands
+  on the handle (IK while it moves), throws it (`lever_up` → `lever_down`); the generator's lever key lands at t + 0.6 × dur. Stand the actor
+  ≈ 0.6 m from the panel end. "Hal lies face down, the main switch pulled" = a later `switch … to: "off"` (or `lever` keys) + `dead`.
+### Tear gas (Day 30)
+- **`tear_gas`** `{ id, x, y (where the canister lies) | roll: { from, to, at?, dur? (0.9) } (rolled in through the bars, tumbling), hiss? (t;
+  default the roll's end), area?: [x0, y0, x1, y1] (the corridor: the cloud fills it in `fill` s (4) and stays inside) | r? (m, 4), density?
+  (0.82), color?, clear?: t (thins away over 6 s), canister?: false, s? }` — the grey canister spinning on the floor, a white jet puffing out of
+  its head, a soft white cloud rolling out low and filling the space, drawn over the figures in it.
+- Steps **`pull_pin: true | { roll?: "<tear_gas id>" }`** and **`gassed: true | { until?, cough?: false }`** (cast-items.md "H2-E039 items").
+  The rinse ("Eli tips a water bottle over your face") = the existing `pour { actor, to: <the face> }` with `bottle_water` in the pourer's hand
+  (pose `pour_over`, `slap_away` beats) over a figure lying back (`lie_back`) or sat with the face up (`face_up`) and `expr: "gassed"`.
+### The vents (Day 21, 27, 30)
+- **`duct`** `{ id, from, to | points: [[x, y], …] (the duct's FLOOR line inside, on screen; bends = more points), h? (px: its inside height —
+  0.62 m at the floor's size), wall? (px), color? ("#a3abb2"), inside? ("#4a5258"), seams? (px), torch?: "<actor key>" (a torch beam inside from
+  that actor's head along the duct, clipped to it), grates?: [{ u (0..1 along), w? (px), open?: [[t, 0..1]] }], z? }` — the duct cut away
+  along its length: the inside, the far wall's seams, the top and bottom walls in section; the crawler sits between the far wall and the near
+  cut edge. The child: an actor with gait `low_crawl` along the floor line, sized so its standing height ≈ 2.2 × `h` (`s`), `offWalk: true`,
+  prop `torch { mouth: true }`; after the crawl a still prone pose (`lie_front`). Taps back at a bend = step `tap` (rings + sound, no arm pose
+  while crawling).
+- **`vent_grate`** `{ id, quad: [tl, tr, br, bl] | x, y, w, h (the painted vent opening), bars? (7), color?, hole? (what shows behind), open?:
+  [[t, 0..1]] (lifted on its top edge), fall?: t (clangs down: drops, lands flat on `floor`, one bounce, a small skid), floor?: y, z? }` — a
+  steel vent grate with its frame and screws over a dark hole.
+- **Step `drop_down: { to: [x, y], hang? (0.35), dur? (0.42) }`** — write the actor at its hanging place (feet below the opening by its
+  hanging length; hide it until the grate is gone: `hidden: true` + a `show` step): it hangs by both hands (`hang_grip`), lets go at t, falls
+  to `to`, lands in a crouch and stands; it keeps the landing spot's size. A boy dragged out of a low vent by his ankle = the existing
+  `drag { target, at: "ankle", alive: true, to }` (close-quarters.md).
+- **Step `tap: n | { n?, gap? (0.3), low?: true, hard?: true, rings?: false, at?: [x, y] }`** — n knocks of the near hand (`tap_up` /
+  `tap_hit` up at a pipe overhead, `tap_low_up` / `tap_low` at a low pipe), small sound rings at the hand, the foley `tap-pipe`. With a
+  `spanner` in the hand: tapping a water pipe; once / twice = left / right.
+### Prison bits
+- **`camera_pole`** `{ id, x, y (the pole's foot), h? (m, 6), s?, pan?: deg | [[t, deg]] (0 = the lens at the camera, ±90 = side-on), tilt?
+  (16), arm? (m, 0.7), side? (1), size? (1), color?, rec?: false }` — the yard camera on its tall pole turning away and back (its motor heard).
+- **`cell_doors`** `{ doors: ["<plates_meta slide door>", …], open: [[t, 0..1]] | at + dur? (0.9), stagger? (0: every door at once), order?:
+  "right", insidePlate? }` — one key for a whole tier of measured sliding cell doors (one `slidedoor` each, sorted at its own foot); the
+  chime itself is a planned SFX. The guard station's wall of camera screens going black one by one = the existing `screen { app: "cams",
+  black: [[i, t]] }` (above, "Tablets and the camera grid").
+- **`bar_chain`** `{ id, a, b (the two bars / posts it is wrapped round, at the wrap height), wraps? (2), slack? (px, 14), lock?: false |
+  { color? }, rattle?: [[t0, t1]] | [t…], cut?: t (a link snaps with sparks at `u` (0.5), both ends drop and swing, the padlock falls to
+  `floor`), floor?: y, color?, size? (px a link), z? }` — a heavy chain looped round two bars with a brass padlock. Bolt cutters = prop
+  `bolt_cutters` + pose `snip_cut` on the cut beat. Rolling sally-port gates = the measured `slidedoor` (hauled by hand: `pull` poses on its beat).
+- **`noise_trap`** `{ id, from, to (the wire's ends across the road), cans? (7), chains? (2), sag?, ring?: [[t0, t1]] | [t…] (everything swings
+  and clatters, small ring arcs), s?, color? }` — tin cans and lengths of chain strung on a wire across the road.
+- **`bin_fire`** `{ id, x, y (the drum's foot), s?, lit?: true | [[t0, t1]], spit?: false, birds? (2), at? / cook? (s, 30: the birds brown),
+  turn?: false, color? }` — a fire in a steel drum (glowing holes, flames over the rim, sparks), a rod on two forks with the chickens roasting;
+  warm light on the figures near it.
+- **`torch_flash`** `{ actor (the torch's holder) | x, y, at? (0), n? (3), on? (0.25), off? (0.25), every?: s (repeat), color?, size? }` — torch
+  signal flashes (a white star + halo at the torch head), n at a time; lights the figures near it.
+- Reused, unchanged: `floodlights` keys (die on cue), `smoke`, `chain_gate { bend, hands }` (a chain-link section bowing under a crowd),
+  `wire_fence { bulge }`, `slidedoor`, `padlock_snap`, `beam` (a torch beam from the hand / head), `glow`, `stage.lights`.
+
+## H2-E039 pass B: the scrapyard + Act 2 (engine pass B, 2026-11-23)
+Code: `channel/h2/src/stage/99r_e039_scrapyard.js` (rig: `src/rig/99f_e039_act2.js`). Opt-in by name; no motion level. Demo
+`episodes/H2-E039_arms-dealer_zombie/h2/_demo/e039_B_gen.mjs` → `e039_B_demo.json` (on the episode's own plates; shots `F_*` scrapyard, `G_*` Act 2
+bits). The plates were not measured when it was made: every demo shot carries its own `grounds` — use plates_meta once it exists.
+**Pass A fixes (same pass):** `tear_gas` is translucent and wispy by default (two soft layers, thicker at the floor; the figures read through at
+≈ 50 %; `density` still scales it); `body_pile` is a heap of lying stick bodies (W01 heads, orange overalls, charred when `burnt`) over a thin dark
+base; `generator` takes the room's light (`light` 0..1, 0.5 — 1 = daylight yellow): shaded body, end wall, louvre vents, a lit panel + gauge;
+the Humvee seen from behind shows its tyres under a slimmer rear bumper and the ring gunner's elbows out to the grips.
+### Day 49 — the stacks fall (mass kill)
+- **`car_stack`** `{ id, from, to (the foot of the stack's LANE face, on screen — lay it on the painted wall's foot), h? (m, 7.5), n? (5 layers),
+  cols? (1: cars side by side per layer along the lane face), depth? (m, 4.3: the cars lie ACROSS the lane — their sides face the camera on the near
+  end, their noses the lane, as the plates paint the walls), dir? (−1 | 1: the lane side; default toward the frame's middle), colors?, shade? (0.78:
+  the night on it; 0.5 for predawn), seed?, eye? (m, 1.7), show?: "tip" (drawn only once it starts to go — over a painted wall the painted stack
+  stays until then; recommended), tip?: { t, lean? (0.7 s creak + shudder), dur? (1.3 s topple, gravity), reach? (m, = h: where the top lands
+  across), dir?, away?: true (it goes over AWAY from its lane face: the forklift's side) }, fade?: [t, dur], dust?: s (4.5) | false, dustColor?, z? }`
+  — boxes in the plate's perspective, one car per layer cell (body, glasshouse, wheels, dents; noses + lamps on the lane face). Going over: it
+  creaks and leans, the column topples into the lane, past ≈ 50° the cars break loose and flop flat (wheels down or on the roof) spread across the
+  lane two deep, bounce once; dust billows + a low skirt roll off the heap. Points `top`, `mid`, `far`.
+- **`stack_fall`** `{ id, stacks: ["<car_stack id>", …] (falling order: the forklift's stack first), start, gap? (0.05: the next stack starts when
+  the one before is 35 % of its way down + gap ≈ 0.7 s apart — they knock each other over), lean? (0.9) / lean2? (0.25) / dur? (1.25), shake?: px
+  (5: a camera rumble on every landing — collapses only) | false, fade?: { at, dur? (1.2) } (every code stack fades: pair it with a `plate_fade`
+  to the fallen twin at the same at / dur, under the dust) }` — writes each stack's tip time (a stack's own `tip.t` wins).
+- Crowd kill wave **`crush: "<stack_fall id>" | true`** (`kill: [{ crush: "sf" }]`, with other waves or alone; `style` (crush), `fall` (0.42),
+  `fx`) — every member standing under a stack that goes over is flattened as its top comes down past head height (DOWN style `crush`: knees
+  buckle, flat on the face, a dry dust puff); the rest stay up. Pack the lane with crowds per depth band (`look` at the shout).
+- Recipe (Day 49, camera Q `scrapyard_lane_predawn`): stacks along both walls (sections of 2–3 cars, `show: "tip"`), the first = the tallest at
+  the lane's middle on the south (right) wall; crowds per band `look: [{ at, to: <the forklift side> }]` + `kill: [{ crush: "sf" }]`; `stack_fall`
+  with `fade` and a `plate_fade` to `scrapyard_lane_fallen` at the same time (the twin is a different size — fine, it is scaled). The forklift
+  shot (`F_forklift`): a `car_stack` side-on with `tip: { away: true }` over the forks.
+### Day 47 — the crane drop
+- **`site_cabin`** `{ id, x, y (the front wall's foot, middle), w? (m, 6), h? (m, 2.6), d? (m, 2.4), side? (1 | −1: the end wall seen on that side),
+  color? ("#8f8170"), roof?, trim?, shade? (0.72), door?: u (0.18), windows?: false, lit?: true | [[t0, t1]], crush?: t (roof caves in a V, the walls
+  fold out flat in 0.36 s, glass bursts, dust, a short jolt — `shake: false`), cover?: { box | region, from: [dx, dy], feather?, at? (crush + 0.1) }
+  (the PAINTED cabin wiped with the plate's own texture under the dust, drawn inside the object under the code cabin — a free `plate_patch`
+  sits above sorted objects and would hide the wreck too), dust?: false, z? }` — an old portable site cabin, three-quarter. Over a painted cabin:
+  lay it on it (+ `cover`), or hand off to the crushed twin (`crane_cabin_crushed_night`) with a `plate_fade` under the dust. Points `door`, `roof`.
+- **`car_drop`** `{ id, hook: "<crane_hook id>" (a crane_hook WITHOUT a load), pt? ("hook"), drop?: t, onto?: "<site_cabin id>" (lands on its roof:
+  the cabin's crush = the impact) | land?: y, w? (m, 4.2), h? (m, 1.0), color?, shade?, chains? (m, 1.4), dust?: false, z? }` — a crushed car slab
+  on four chains under the hook (swinging with it); let go it falls (gravity), lands, bounces, settles on the wreck.
+  **`view: "top"`** (the POV from the crane cab): `{ from: [x, y] (where it hangs on screen), to: [x, y] (the cabin roof's middle), size? (px at the
+  start: big — it hangs just under the window, 1100), d0? (m, 4.5) / d1? (m, 20) (lens → car / lens → roof), drop, yaw? }` — the car seen from
+  above shrinking away with gravity onto the roof, a dust burst. Pair the POV with the twin `crane_pov_crushed_night` (plate_fade at the landing).
+- **`crane_levers`** `{ id, x, y (the console's front top edge), s?, l?: [[t, −1..1]], r?: [[t, −1..1]], color? }` + step **`levers: "<id>" |
+  { obj, until? }`** on the seated operator (pose `lever_sit`): both hands ride the joysticks (red release button on the right one). Points `l`, `r`.
+  `crane_pov_night` paints its own levers: there the POV needs no figure.
+### Day 47 — the cage
+- **`cage`** `{ id, hang: [x, y] (where its chain hangs: the post's hook), ground?: y (sizes it; hang.y + 300), len? (m, 0.8: chain to the roof —
+  scrapgate_night's hook is high: 2.2), w? (1.5) / h? (1.7) / d? (1.1) m, color?, mesh?, riders?: ["<key>", …] (the people inside, written standing on
+  its floor (y = the floor line) with a fixed `s` + `offWalk`: they swing with it), rattle?: [[t0, t1]] | [t…] (the crew shaking it), open?: [[t, 0..1]]
+  (the door — the front's left half — swings out), lock?: false, sway? (deg, 1.2) }` — a steel mesh box on a chain: back + floor drawn behind the
+  people, the front mesh + frame in front (thin lines: faces read through). Point `lock` / `door` (for `padlock_snap` + the axe), `floor`.
+### Smaller Act 2 objects
+- **`rung_snap`** `{ x, y (the rung's middle), w? (px, 44), at, floor? (y), color?, s? }` — a rung drawn over the painted one snaps: both halves
+  jerk down, one tears free and falls, a spark. The climber: a short `go` down (gait jump) + step `fall: { style: "back" }` (ground-fights.md).
+- **`tin_fire`** `{ x, y, s?, lit?, boil?: t (bubbles + steam), water?: false }` — a fire no bigger than a hand between two stones, a tin on them.
+- **`wall_calendar`** `{ x, y (its nail), w? (56), h? (78), turn?: t (flips over on its nail to the blank back), mark?: [col, row], color?, art? }`.
+- **`cast_shadow`** `{ actor, to?: [dx, dy] (where the head's shadow falls per unit of height: [0.55, −0.16] long and sideways; a shadow straight
+  up-screen hides behind the walker — frame it side-on), alpha? (0.34), color?, from?, until? }` — the actor's own shadow from its real joints
+  (drawn after the actors each frame; it walks with them).
+- Reused, unchanged: `crane_hook` (cranes.md), `padlock_snap` (the axe on the cage lock), `bonfire` (campfire), `pour` (bottle into the funnel),
+  `tent` / `screen`, `plate_fade`, `plate_patch`, gunmen kit (motion 34) for Dutch / Vance, `gun_club` (the empty shotgun as a club, Day 31),
+  `split_wood` + `chop_block` (motion 40), crowd `look`, `fall` / `lie_gasp`.
+
+## H2-E039 pass C: painted falls (engine pass C, 2026-11-24)
+
+Owner's bar for the Day 49 stacks / the Day 47 crane drop: "it must look like the painted world, not flat clip-art over it". So the thing
+that falls IS the painting: a piece of the plate (or of a twin) is cut along a traced outline and moved in the plate's own 3-D camera; a CLEAN
+twin (same camera, the thing removed) shows where it stood; the FALLEN / CRUSHED twin paints the result. Module
+`channel/h2/src/stage/99s_e039_passC.js` (no motion level: opt-in by name). Prefer these over pass B's code `car_stack` / `car_drop` /
+`site_cabin` whenever the thing is painted on the plate. Demo: `episodes/H2-E039_arms-dealer_zombie/h2/_demo/e039_C_gen.mjs`.
+
+**The outlines — `pipeline/h2/plate_cutout.py`** (the difference between a plate and its twin = the outline, in stage px):
+`python pipeline/h2/plate_cutout.py <plate.jpg> <twin.jpg> <out.json> --region "x,y;x,y;…" [--foot "x,y;x,y"] [--keep 1] [--fill] [--thresh 30]
+[--preview <png>] [--seam <twin out.jpg> [--seam-onto <img>]]`. `--foot` = the thing's foot line: the difference finds only its TOP silhouette
+cleanly (against the sky), every column is filled down to the foot (a wall's low cars look like the twin's stubs). `--seam` writes the twin
+Poisson-blended onto the plate inside the cut (+15 px) so the clean twin has no colour step at the outline — do it once per twin, keep the raw
+one in `h2/_rejected/`. LOOK at every `--preview`. E039 outlines: `h2/cutouts/lane_L.json`, `lane_R.json`, `tallstack.json`, `cc_car.json`, `pov_car.json`.
+
+**Twins to paint** (`h2/plates.json` base twins, `node pipeline/run.mjs h2-plates <ep> --only <id>`): a CLEAN twin (the walls / the stack gone,
+nothing in their place but low stubs and what is behind) and a FALLEN / CRUSHED twin (the heap). Paint the fallen twin with `base` = the CLEAN
+twin, so everything but the heap is identical to it (the platelock keeps it). Check lamps: the model lights lamps that were off — patch them.
+
+### OBJ plate_tip — a painted wall / stack tips over its foot line
+`{ type: "plate_tip", id, poly | polys (outline), foot: [[x, y] near, [x, y] far] (its foot line on the ground: the edge it tips over),
+cover: "<clean twin>", land?: "<fallen twin>", h? (m, 5: the layer bands — read the painted height), layers? (5), block? (m, 4.5) | blocks?,
+t, order?: "far" | "near" | [i…], gap? (s, 0.2), lean? (0.55), dur? (1.05), angle? (84), brk? (28), away?: m (tips AWAY from the lens about its
+back edge: pushed from the front), dir?, rest? (30), landAt? (62), heap? (2.6), landReach? (m), stub? (2.2), landFeather? (16), reveal?: [{ t? |
+after?, poly, dur?, drop? }], dust? (s, 5) | false, dustColor?, dustMax? (230), dustBlur? (12), veil? (0.3 | false), shake? (4) | false,
+fade?: [t, dur], shade? (0.3), keep?, horizon? / eye? / focal? }`
+- The wall is cut into blocks along the foot line (`block` m) × `layers` bands; each piece is the painting itself, mapped through the plate's
+  camera (horizon + camera height from the ground scale) as it rotates about the foot line: no line art is added. Past `brk` the layers come
+  apart (up the column, out toward the fall, a little spin); the run goes block after block (`order: "far"` = it comes at the camera).
+- `land`: each block's footprint (across the lane `landReach` m, `heap` m high, + where it stood up to `stub` m) shows the fallen twin's
+  painted heap from its landing (soft edge, a small settle) and the block's pieces fade out from `landAt`° — a painted face lying flat reads as
+  a smear; the twin paints the wrecks in volume. `reveal` shows more of the twin (the caved shed roof right after the last landing).
+- Dust: grit off the top at the creak, billows + a skirt rolling along the floor at every landing, grit flung; `veil` thickens over the `fade`.
+  Pair `fade` with a `plate_fade` to the fallen twin at the same time. Camera shake on landings ≥ 0.32 s apart (collapses only).
+- Crowd kill wave `crush: "<plate_tip id>" | true` (with others: `kill: [{ crush: "wallR" }, { crush: "wallL" }]`): a member under a block is
+  flattened when the block's top passes head height and vanishes under it (`bury: false` keeps the body).
+- The wall's own plate occluders: switch them off with `fgOff` when the cut overlaps one (`h2/fg/<plate>.json`), or the occluder stays standing.
+
+### OBJ plate_piece — a painted thing on the hook / a painted cabin folding
+`{ type: "plate_piece", id, poly, plate? (the picture it is cut from: the CRUSHED twin for the car that lands — it ends exactly where the twin
+paints it), cover? (shown under the outline once it moves), from?: [dx, dy, s?, rot?] (its pose while it hangs, relative to the painted place),
+drop?: t | { t, onto?: "<plate_piece id>", contact?: px (where its bottom meets the roof, relative to the painted place) }, pov?: { d0? (m, 5),
+d1? (m, 24), contact? (m) } (from the cab: it shrinks with perspective as it falls away), hang?: { at: [x, y], k?, hook?, chains?: false },
+sway? (1.2), squash?: { t?, dur? (0.32), to? (0.3), base: [x, y], dir? ([0, 1]), bulge? (0.1) } (a drop `onto` it sets `t` = the contact),
+fade?, dust? (s, 3.2) | false, dustColor?, dustBlur?, shake? (5) | false, z? }`
+- Side view (`C_crane_drop`): cabin = plate_piece of the shot plate with `cover` = the crushed twin, `squash`, `fgOff: ["cabin"]`; car =
+  plate_piece of the crushed twin with `from` (up under the jib), `drop.onto: "cabin"`, `hang`; `plate_fade` to the crushed twin + `fade` on both
+  pieces ≈ 0.35 s after the contact (`H2Stage.E039C.piece(o, S, t).tc` gives it).
+- From the cab (`C_crane_pov`): only the car piece with `pov`, no squash; plate_fade right at the contact, under the dust.
+- `crane_levers` `console: false`: only the two joysticks (over a painted console — `crane_cab_inside_night`).
+
+### The forklift in 3-D
+`{ type: "vehicle", kind: "forklift", mesh: true, … }` = a motion-24 3-D forklift (yellow body, black counterweight band, overhead guard on
+four posts, seat + wheel inside the guard, two-rail mast + carriage + forks, tilt rams) at any heading / held `view` + `yaw`; `lift` /
+`mast` / pass-B `fork_lift` / `fork_tilt` drive it; seat `driver`. Without `mesh: true` a forklift keeps its flat drawing at every level.

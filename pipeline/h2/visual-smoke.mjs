@@ -162,6 +162,7 @@ for (const s of shots) {
   const pl = s.stage.plate;
   for (const o of s.stage.objects || []) {
     if (o.insidePlate) cpPlate(`${o.insidePlate}.jpg`);
+    if ((o.type === "plate_tip" || o.type === "plate_piece")) for (const tp of [o.plate, o.cover, o.land]) if (tp) cpPlate(`${tp}.jpg`); // H2-E039 pass C
     if (o.type === "hinge" && o.interior?.plate) cpPlate(`${o.interior.plate}.jpg`);
     if (o.type === "hinge" && o.twin) { const tp = typeof o.twin === "string" ? o.twin : o.twin.plate; if (tp) { cpPlate(`${tp}.jpg`); cpPlate(`${tp}__iron.png`); } }
     if (o.type === "plate_fade" && o.plate) { cpPlate(`${o.plate}.jpg`); cpPlate(`${o.plate}__ext.jpg`); }

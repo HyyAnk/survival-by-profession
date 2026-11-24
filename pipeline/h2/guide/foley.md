@@ -62,6 +62,15 @@ Plan by hand only what the engine cannot hear: the dead's snarls and groans, scr
   <demo.json> <out.wav> --video <silent render.mp4> --out <with sound.mp4>`. Demo: `episodes/H2-E038_farmer_zombie/h2/_demo/foley_gen.mjs`
   → `h2/preview/foley_demo.mp4`.
 
+## H2-E039 prison kit (2026-11-23)
+`H2Stage.E039.events(S)` lists the kit's own events and `foley.mjs` places them (older shots hear nothing new): `arc-crackle` (a `fence_wire`
+going live, then every ≈ 1.6 s while live), `zap` (each body touching it), `switch-throw` + `gen-start` / `gen-stop` (a `generator`'s lever /
+`run` / `dead`), `can-roll` + `gas-hiss` (`tear_gas`), `pin-ext` (step `pull_pin`), `cough-gas` (step `gassed`), `grate-clang` (`vent_grate`
+`fall` landing), `chain-rattle` / `chain-cut` (`bar_chain`), `cans-ring` (`noise_trap` `ring`, every 1.2 s), `cam-servo` (`camera_pole` turning),
+`gate-roll` (`cell_doors`), `gun-dry` + `belt-feed` (the `humvee` roof gun's dry clack / a fed belt), `tap-pipe` (step `tap`). Kit recipes in
+`pipeline/foley-kit.mjs` (cut from the library; `tap-pipe` would be better from a dedicated single "pipe-tap-single" SFX). The generator's
+running roar, the fence hum, the cell-door chime and the gas-filled corridor stay planned beds / cues.
+
 ## Limits
 
 - Animals (hooves) and vehicles (tyres, brakes) are not heard yet; crowd members' steps are not heard (a crowd is a bed).
@@ -76,3 +85,16 @@ With h2/cast.json `foley: 1`, fight-gen writes NO generic cue — plain gunshots
 engine hears them at the exact frame (a body drop written at T + 0.55 doubled the real fall). The special ones stay: `bullet-whiz-ear`,
 `bullet-ricochet`, `bullet-graze-grunt`, `gun-knocked-from-hand`, `head-slam-wall` (it covers the blow's own cue), draws, pumps, drags, rolls.
 PLAN_CLASS: `kick-body` = a blow, `head-slam*` = a blow, `punch-whoosh-miss` = the swing (a hand-written one covers the foley swish).
+
+## H2-E039 pass B (2026-11-23)
+`H2Stage.E039B.events(S)` → `foley.mjs` (block "e039b"): `stack-groan` (a `car_stack` starting to go) + `stack-crash` + `dust-rumble` (its landing),
+`cabin-crash` (a `site_cabin` crushed; a `car_drop` landing elsewhere / in the POV), `chain-release` (`car_drop` let go), `crane-slew`
+(`crane_levers` pushed), `forklift-hydraulic` (`fork_lift` / `fork_tilt`), `forklift-engine` (a forklift with `run`), `chain-rattle` + `gate-roll`
+(`cage` rattled / its door), `rung-snap`, `rope-tie` (`tie_hands`), `boost-grunt` (`boost`), `paper-flip` (`wall_calendar` turned), `water-boil`
+(`tin_fire` `boil`). Recipes in `pipeline/foley-kit.mjs` (cut from the library). Missing / better SFX for the fill: "car-stack-collapse-long" (a
+wall of cars going over, steel on steel), "forklift-diesel-idle" (bed), "cage-mesh-rattle".
+
+## H2-E039 pass C (2026-11-24)
+`plate_tip` → `stack-groan` (the first block's creak), `stack-crash` (each landing ≥ 0.4 s apart), `dust-rumble` (after the last);
+`plate_piece` with `drop` → `chain-release` + `cabin-crash` at the contact; a squash with no drop → `dust-rumble`. Read through
+`H2Stage.E039B.events` (pass C chains its `H2Stage.E039C.events` into it) — foley.mjs is unchanged.

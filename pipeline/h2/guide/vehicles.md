@@ -539,3 +539,49 @@ The motion-24 `van` opens its doors as 3-D parts (like the car's front door). `d
   dark load space shows. Seen side-on only their edges show — use `view: "rear_quarter"` / `"rear"` to see them.
 Points for actors: `door` (cab), `side_door`, `rear_door` (176 units behind the centre). Closed doors draw exactly as before.
 Demo `episodes/H2-E018_teacher_zombie/h2/_demo/kit42_van.json` (KV_cab / KV_side / KV_rear).
+
+## H2-E039 items: the Humvee (engine pass A, 2026-11-23)
+Code: `channel/h2/src/stage/99p_e039_humvee.js` (+ the one export line `V24.kit` in `96_motion_24_27_3d.js`). Opt-in by its kind; no motion
+level. Demo `episodes/H2-E039_arms-dealer_zombie/h2/_demo/e039_A_gen.mjs` → `e039_A_demo.json` (copy in `H2-E018_teacher_zombie/h2/_demo`),
+shots `A_hmv_run`, `A_hmv_rear_feed`, `A_hmv_hatch_oil`, `A_hmv_toward`, `A_van_bus`.
+- **Vehicle `humvee`** `{ type: "vehicle", kind: "humvee", id, x, y | path | legs | moves, s?, face?, view?, color? ("#c2a878" sand), run, lights,
+  brake, door / doors (part `"cab"` = the front doors, `"rear"` = the rear doors, as the van), smoke, gun?: false | [[t, elev]] (− = up, −4),
+  pan?: deg | [[t, deg]] (the ring's traverse: 0 = over the nose, + = toward the right side, ±180 = over the tail), shield?: true (a plain gun
+  shield + wings on the ring), belt?: n (rounds in the belt; none = endless), feeds?: [[t, n]] (a new belt of n at t), dry?: t (the dry clack;
+  automatic at the first round past the belt), glow? | barrel_glow?: [[t, 0..1]] | "auto" (the barrel heating dull red; `auto` = with the rounds
+  fired), hatch?: 0..1 | [[t, v]] (the roof hatch lid; default open while someone rides `ring` / `hatch`), oil?: t | { at, rate? (1), steam?:
+  true } (a round in the engine: oil runs from under the bonnet into a spreading black pool, steam out of the grille) }` — ALWAYS drawn in 3-D
+  (the motion-24 kit; `mesh: true` is implied): a wide, low, boxy sand-coloured body — flat bonnet with an upright-slot grille between round
+  lamps, a square glass cab with two doors a side, a hard top over the cargo bay, olive bumpers, big lugged tyres in dark wheel arches, mirrors,
+  a whip aerial, the ring mount on the roof (a steel drum, the dark hatch opening, the lid hinged at the back) and the heavy machine gun on its
+  pintle (receiver, perforated jacket, barrel, muzzle brake, spade grips, an olive ammo can on its left, a brass belt that runs out).
+  It turns, drives a `path`, rolls / pitches, rolls its wheels like the other 3-D kinds; `view: "rear" | "front" | "three_quarter"` hold it.
+- **Seats**: `driver` / `passenger` / `back` / `back2` (inside, behind the glass) · **`ring`** = the gunner standing in the roof hatch, cut at the
+  hatch rim (waist up), turning with the ring: side-on to the gun (facing its way), seen from the front / from behind when the bore points at /
+  away from the lens; both hands on the spade grips by themselves unless a `pose` step is written · **`hatch`** = the same place, any pose (a
+  man standing in the hatch with a shotgun: `pose: "aim"`; `face` steps turn him) · `roof` (standing on the roof deck behind the ring).
+  Points: `nose`, `tail`, `roof`, `hatch`, `engine`, `feed` (the belt side of the gun, left), `door`, `rear_door`.
+- **The roof gun**: `gunfire { vehicle: "<id>", kind: "hmg", bursts: [[t0, n, gap?]], target | targets }` — rounds past the belt (+ fed belts) do
+  not fire, the dry clack at the first missing one, the tracers go AT the targets, a heavier flash (`size` 1.5), brass onto the roof, the gun
+  kicks back with each round; drop the dead with crowd `kill` waves on the same beats ("it hammers the first rank flat").
+- **Step `feed_belt: "<humvee id>" | { veh, n? (100), dur? (1.4) }`** (an actor standing at the vehicle's side, by the gun's left): a full
+  `belt_box` lifted up (pose `feed_up`, both hands IK on the gun's feed point), the new belt in at t + 0.6 × dur (the vehicle's `feeds`).
+- "It ploughs down the hill road through the dead" = a `path` through a crowd + the existing run-down (vehicles run down the dead).
+- The white prison transport van = `van { color: "#f4f5f2" }` (no text: draw nothing on it), the staff bus = `bus` (both checked; the 2-D bus
+  takes `moves`, not `path`).
+- Limits: the gunner's cut is a straight line at the rim (seen from very low, his waist may show a little above the rim edge); the gun layer
+  sorts in front of the gunner only while the bore comes toward the lens; no radio / interior detail (Day 23's radio = an insert or `screen`).
+
+## H2-E039 pass B: the forklift tips a stack (2026-11-23)
+- Forklift **`mast: [[t, deg]]`** — the forks tipped (− back / up, + forward / down) about the mast foot; any forklift.
+- Steps on its driver (`ride: "<forklift>"`, or `veh` on anyone): **`fork_lift: { to? (1), dur? (1.2) }`** (keys `lift`) and **`fork_tilt: { deg? (−8),
+  dur? (0.8) }`** (keys `mast`); foley `forklift-hydraulic` on each, `forklift-engine` with `run`. The stack on the forks = `car_stack` with
+  `tip: { t, away: true }` timed on the lift (set-pieces.md "H2-E039 pass B"). Give the forklift a night colour in dark plates (`color: "#a07e22"`).
+- Humvee (pass A) fixes: a slimmer rear bumper at the body line (the tyres show under it from behind), the ring gunner seen from behind / in
+  front holds the grips with his elbows out.
+
+## H2-E039 pass C: the 3-D forklift (2026-11-24)
+`kind: "forklift"` + `mesh: true` draws it in 3-D with the motion-24 kit (any level; without `mesh: true` the old flat side view stays, every
+level): body, counterweight, overhead guard, seat + wheel, mast (tilts about its foot: `mast` / `fork_tilt`), carriage + forks (`lift` /
+`fork_lift`, 1 = 2.7 m), tilt rams; `beacon: [[t0, t1]]` (a range list, not `true`). E039 Day 49: `view: "rear", yaw: 32` under the tall stack
+(plate_tip `away`: set-pieces.md "H2-E039 pass C").

@@ -350,6 +350,31 @@ function runShot(s) {
       if (q.pose === "buck") say("horse-snort", q.t + 0.05, "snorts", 0.6);
     });
   }
+  // ---- H2-E039 prison kit (2026-11-23): fence arcs / zaps, the generator's switch / start / stop, tear gas (roll, hiss, coughs), a grate
+  // clanging down, chains (rattle, cut), the noise trap's cans, the yard camera's motor, cell doors, the roof gun's dry clack + belt feed,
+  // taps on a pipe / duct — the engine lists them (H2Stage.E039.events: only these new object types / steps, so older shots hear nothing new)
+  if (H2Stage.E039 && H2Stage.E039.events) {
+    let ev = []; try { ev = H2Stage.E039.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const A = e.actor ? S.actors[e.actor] : null, sz = A ? sizeOf(A, at) : null;
+      if (sz && !sz.vis) continue;
+      const pan = sz ? sz.pan : Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0;
+      add("e039", e.g, at, (e.vol ?? 0.8) * (sz ? clamp(sz.k, 0.6, 1.1) : 1), e.why, e.key, { pan, dist: sz ? sz.dist : 0, room: indoor && e.g !== "gun-dry" });
+    }
+  }
+  // ---- H2-E039 pass B (2026-11-23): car stacks groaning / crashing / dust, the cabin crushed, the crane's release + slew, the forklift's
+  // hydraulics + engine, the cage rattled / opened, a rung snapping, hands tied, boosts, a calendar turned, a tin boiling (H2Stage.E039B.events)
+  if (H2Stage.E039B && H2Stage.E039B.events) {
+    let ev = []; try { ev = H2Stage.E039B.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const A = e.actor ? S.actors[e.actor] : null, sz = A ? sizeOf(A, at) : null;
+      if (sz && !sz.vis) continue;
+      const pan = sz ? sz.pan : Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0;
+      add("e039b", e.g, at, (e.vol ?? 0.8) * (sz ? clamp(sz.k, 0.6, 1.1) : 1), e.why, e.key, { pan, dist: sz ? sz.dist : 0, room: indoor && !/crash|rumble/.test(e.g) });
+    }
+  }
   // ---- doors: `hinge` / `rolldoor` keys
   const pm = E.plates[s.stage.plate] || {};
   for (const ob of S.objs || []) {

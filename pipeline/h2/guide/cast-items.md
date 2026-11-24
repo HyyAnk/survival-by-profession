@@ -1701,3 +1701,44 @@ which change what an existing `drop` step / crawl drew. Test: `episodes/H2-E018_
   false, blanket?: "#hex" | false ("#7d8fa6"), cover? (0.62: how far up from the feet — 0.45 waist … 0.8 shoulders), drape? (units over the
   near side, 9), z?, layer? }`; the rider `{ who, ride: "<id>", seat: "lie" | "lie_side" | "lie_front" }` lies along the line, scaled to fit it,
   head on the pillow (behind the rider, sorted just behind him), the blanket drawn over him. A written `pose` step still wins (sit up …). Demo KC_bed.
+
+## H2-E039 items (engine pass A, 2026-11-23)
+Rig: `channel/h2/src/rig/99e_e039_prison.js` (the steps in `src/stage/99q_e039_prison.js`). Opt-in names; no motion level. Demo
+`episodes/H2-E039_arms-dealer_zombie/h2/_demo/e039_A_demo.json` (shots `C_teargas`, `C_rinse`, `D_duct`, `B_generator`).
+- **Prop `gas_canister`** `{ color? ("#8f969c"), pin?: false (the ring pulled), lever?: false, centered?: true (a free rolling prop), hiss?: true
+  (a thin white jet from its head) }` — the grey tear-gas canister (a dark band, no text), upright in the fist.
+- **Prop `torch { mouth: true }`** — the plain torch held crosswise in the teeth (both hands free), pointing the way the face looks; any
+  other torch draws as before. Its beam inside a duct = `duct { torch: "<key>" }`, elsewhere `beam { follow, from: "head" }`.
+- **Poses** (side view, facing right): `pull_pin_a` (the canister in both hands at the chest) → `pull_pin` (hand 0 yanks the ring out) ·
+  `lever_up` → `lever_down` (both hands on a high handle, thrown down) · `tap_up` → `tap_hit` (a knock up at a pipe overhead) · `tap_low_up`
+  → `tap_low` (a knock at a low pipe) · `hang_grip` (hanging by both hands from an edge overhead) · `eyes_shut_hold` (hunched, both palms
+  over the eyes) · `face_up` (sat on the floor, leaning back on a hand, the face turned up) · `pour_over` (bent over a face, the bottle
+  high) · `slap_away` (hand 0 swiping someone's hands off their face) · `feed_up` (both hands up at roof height, lifting a box).
+- **Cycles**: `eye_rub` (rate ≈ 2: both hands grinding at the eyes) · `cough` (rate ≈ 1.4: bent forward, a fist at the mouth, jerking) · `gag`
+  (rate ≈ 1.1: on the knees, retching).
+- **Expressions**: `gassed` (eyes screwed shut and streaming, mouth open) · `squint_hurt` (eyes half shut and wet).
+- **Step `pull_pin: true | { roll?: "<tear_gas id>" }`** — the canister in hand, the ring yanked out at t + 0.35 (the pin sound), then with
+  `roll` a low underarm roll (`grenade_roll_wind` → `grenade_roll`): the canister leaves the hand at t + 1.1 and that `tear_gas`'s roll starts.
+- **Step `gassed: true | { until?, cough?: false }`** — `expr: "gassed"`, `eyes_shut_hold`, then `eye_rub` with a coughing fit every ≈ 2.6 s
+  (the `cough-gas` foley); rinse, never rub = a later `pour` + `face_up` / `lie_back` (set-pieces.md "Tear gas").
+
+## H2-E039 pass B items (engine pass B, 2026-11-23)
+Code: `channel/h2/src/rig/99f_e039_act2.js` (props / poses) + `src/stage/99r_e039_scrapyard.js` (steps). Opt-in by name; no motion level. Demo
+`episodes/H2-E039_arms-dealer_zombie/h2/_demo/e039_B_demo.json`.
+- PROP **`cloth_funnel`** `{ color? (#3f6fb5) }` — Eli's hoodie folded into a cone, mouth up (hold it in hand 0 / `prop2` under a `pour`).
+- POSES (facing right): `tie_kneel` / `tie_kneel2` · `lie_front_tied` · `boost_low` → `boost_high` · `boost_step` (a child) · `catch_one_hand` ·
+  `aim1_long` (a long gun one-handed from the hip, the other arm down — with `limp_arm` / a sling) · `check_chamber` · `choke_hold` · `lever_sit` ·
+  `offer` · `coat_over_arm` · `raise_hand_back` / `raise_hand_back_l` (seen from BEHIND walking away, one hand raised) · `reach_wall` ·
+  `strain_pour` · `sit_fire`.
+- Step **`tie_hands: { target, dur? (2.2) }`** — kneels at a man lying face down (tie_kneel ↔ tie_kneel2), his hands go behind his back
+  (`lie_front_tied`) and a `wrist_rope` shows at 60 %. Write the tier beside the target.
+- Step **`boost: { target, dur? (1.1), to?: [x, y] (the child's foot on a rung; 0.8 m up), climb?: [x, y] (then on up, gait climb_back) }`** — the
+  hands cupped at the ladder's foot, the child stepped up to the rungs.
+- Step **`catch_one: { target, drop? (px, 40) }`** — the child slips down `drop`, his free arm shoots up and grips her hand (she hangs: hang_grip).
+- Step **`check_gun: true | { dur? (1.8) }`** — a long gun checked by feel: tipped up (check_chamber), `pump`, sighted (aim), ready.
+- Step **`hand_over: { to, prop? (the giver's prop), dur? (0.9) }`** — arm out (offer), the receiver's hand comes up, the prop changes hands.
+- Step **`takedown: { target, how: "choke" | "haft", turn?: false }`** — a LIVING man taken from behind with no blade (the motion-26 knife takedown
+  is unchanged without `how`): the sneak, a hand over his mouth, then `choke` = the arm round his neck, a short struggle, he sags and is lowered
+  (eyes closed, no puff, no blood) · `haft` = one butt / haft blow to the head, he drops. Works at any motion level.
+- Step **`fork_lift: { to? (1), dur? (1.2), veh? }`** / **`fork_tilt: { deg? (−8), dur? (0.8), veh? }`** on a forklift's driver (vehicles.md).
+- Body items already in the kit for these beats: `arm_sling` (Day 57–60), `limp_arm { hand }` (the arm hanging useless), `wrist_rope` prop.

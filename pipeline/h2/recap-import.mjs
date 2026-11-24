@@ -71,7 +71,7 @@ const prevPlates = readJson(path.join(pdir, "h2", "plates.json"), { plates: {} }
 const prevMeta = readJson(path.join(pdir, "h2", "plates_meta.json"), {});
 const rename = {}; // prev plate id → id here
 const plateAdds = new Set(), insertAdds = new Set(), insertRename = {};
-const PLATE_KEYS = new Set(["plate", "insidePlate", "reveal_plate", "twin"]); // twin: H2-E033 pass 2C hinge `twin` (a string; the object form names `plate`)
+const PLATE_KEYS = new Set(["plate", "insidePlate", "reveal_plate", "twin", "cover", "land"]); // twin: H2-E033 pass 2C hinge `twin` (a string; the object form names `plate`)
 const INSERT_KEYS = new Set(["insert", "clip", "photo"]);
 function plateIdHere(id) {
   if (rename[id]) return rename[id];
