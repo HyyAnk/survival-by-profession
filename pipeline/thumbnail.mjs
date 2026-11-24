@@ -32,6 +32,10 @@ if (!T.hook || !T.headline) {
   process.exit(2);
 }
 const scenes = (Array.isArray(T.scenes) ? T.scenes : [T.scene]).filter(Boolean);
+// Writing Rules v6 A6 (2026-11-22; owner 2026-11-24 on H2-E018): 3–4 hooks (`hooks`), chosen from ≥ 6 brainstormed, spread over the
+// variants — a scene without its own `hook` takes the next one in turn; each hook 2–4 words, ≤ 20 characters, capitals
+const HOOKS = (Array.isArray(T.hooks) && T.hooks.length ? T.hooks : [T.hook]).filter(Boolean);
+for (const h of HOOKS) { const w = String(h).trim().split(/\s+/).length; if (w < 2 || w > 4 || String(h).length > 20) log(`! thumbnail hook "${h}": Writing Rules v6 wants 2–4 words, ≤ 20 characters`); }
 // channel rule (owner 2026-10-25, every episode H1 + H2): always SIX variants A–F, so the owner has more to choose from (and
 // can A/B test three of them on YouTube); thumbnail.json → "variants" may ask for 3–20 (letters A–T)
 const VARIANTS = Math.min(20, Math.max(3, Number(T.variants) || 6)); // 2026-11-14 (H2-E034): up to 12 when the owner asks for a second set beside the first
@@ -65,7 +69,9 @@ const LAYOUT = (name, sc = {}) => {
     art = art.replace("seen from the waist up", "his whole body in frame from head to feet");
     big = big.replace("seen from the waist up and fills about 40–50% of the frame height", "seen whole, head to feet, mid-strike, and fills about 70–85% of the frame height");
   }
-  return `YouTube thumbnail composition: dramatic, high contrast, saturated, instantly readable at small size. ${art} ${big} ${HERO} No text, no letters, no logos in the image.`;
+  // owner 2026-11-24 (H2-E018): "a chemistry teacher" made the model add a stereotype old scientist in glasses and a white coat who
+  // did the hero's action — the people in the picture are exactly the cast sheets given, stick figures, nobody else
+  return `YouTube thumbnail composition: dramatic, high contrast, saturated, instantly readable at small size. ${art} ${big} ${HERO} The living people are ONLY the ones named, drawn exactly like their reference sheets (simple stick figures with round white heads and dot eyes) — never an extra person, never a realistic person. No text, no letters, no logos, no posters or signs with writing in the image.`;
 };
 // three variants = three different text sides (of left/right/top/bottom), rotating with the episode number so
 // neighbouring episodes differ too; left/right alternate between "label on top" and "sticker label under"
@@ -81,7 +87,8 @@ const letters = "ABCDEFGHIJKLMNOPQRST";
 const want = args.only ? new Set(String(args.only).split(",")) : null;
 const jobs = scenes
   .map((sc, i) => {
-    const scene = typeof sc === "string" ? { prompt: sc } : sc;
+    const scene = typeof sc === "string" ? { prompt: sc } : { ...sc, prompt: sc.prompt || sc.scene };
+    if (!scene.hook && HOOKS.length) scene.hook = HOOKS[i % HOOKS.length];
     return { key: letters[i], scene, layout: layoutFor(i, scene) };
   })
   .filter((j) => !want || want.has(j.key));

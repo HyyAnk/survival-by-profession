@@ -536,12 +536,18 @@ export function parseScript(md) {
   if (!th) warnings.push("No `thumbnail` in the frontmatter (hook / headline / scene) — the thumbnail text will need writing by hand");
   else {
     if (!th.hook || !th.headline) warnings.push("thumbnail needs both `hook` and `headline`");
-    const hookWords = th.hook ? th.hook.trim().split(/\s+/).length : 0;
-    if (hookWords > 5) warnings.push(`thumbnail.hook is ${hookWords} words — keep it to 2–5`);
+    // Writing Rules v6 A6 (2026-11-22): every hook 2–4 words, ≤ 20 characters, in capitals; a script may give 3–4 (`hooks`)
+    const hookList = [...(th.hook ? [th.hook] : []), ...(Array.isArray(th.hooks) ? th.hooks : [])];
+    for (const h of new Set(hookList)) {
+      const w = String(h).trim().split(/\s+/).length, n = String(h).trim().length;
+      if (w < 2 || w > 4) warnings.push(`thumbnail hook "${h}" is ${w} word(s) — Writing Rules v6: 2–4`);
+      if (n > 20) warnings.push(`thumbnail hook "${h}" is ${n} characters — Writing Rules v6: ≤ 20`);
+      if (String(h) !== String(h).toUpperCase()) warnings.push(`thumbnail hook "${h}" is not in capitals (Writing Rules v6)`);
+    }
     const job = String(front.profession?.name || "").toLowerCase();
     if (th.hook && job && new RegExp(`\\b(the|a|an)\\s+${job}\\b`, "i").test(th.hook)) warnings.push(`thumbnail.hook names the job ("${th.hook}") — address the viewer as "you" instead`);
     const nScenes = Array.isArray(th.scenes) ? th.scenes.length : th.scene ? 1 : 0;
-    if (nScenes < 3) warnings.push(`thumbnail has ${nScenes}/3 scenes — Claude will write the missing ${3 - nScenes} (every episode gets 3 thumbnail variants)`);
+    if (nScenes < 6) warnings.push(`thumbnail has ${nScenes}/6 scenes — Claude will write the missing ${6 - nScenes} in thumbnail.json (every episode gets 6 variants A–F; docs/thumbnails.md)`);
   }
   if (partHeads.length && lines.some((l) => l.part == null)) warnings.push(`${lines.filter((l) => l.part == null).length} line(s) come before the first "### Part" heading and belong to no part`);
   const count = (k) => lines.filter((l) => l.kind === k).length;

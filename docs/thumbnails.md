@@ -4,6 +4,16 @@ Moved out of CLAUDE.md on 2026-11-06 (CLAUDE.md is loaded into every agent's con
 
 ## Thumbnails ("tạo thumbnail E###", and part of every finished episode)
 
+**Writing Rules v6 A6 (2026-11-22; system updated 2026-11-24 on H2-E018, owner: "the thumbnails follow the old script — redo them"):**
+the picture carries only the red hook label and the white headline `YOU'RE A/AN <JOB>` (the full job: "YOU'RE A CHEMISTRY TEACHER").
+Every hook is 2–4 words, ≤ 20 characters, in capitals. Brainstorm ≥ 6 hooks (`thumbnail.json → hooks_brainstorm`), keep the best 3–4
+(`hooks`), and spread them over the six variants (`scenes[k].hook`, or round-robin from `hooks` when a scene has none). Scenes come from
+the LOCKED script's current version (a re-locked script = a new set: copy the old one to `renders/thumbnails/v<N>_<why>/` first).
+Name the hero by his LOOK in the prompt ("the hero: orange hair, goggles, teal coat"), never only by the job word — "a chemistry teacher"
+made the model add a stereotype old scientist in glasses and a white coat who did the hero's action; list exactly who is in the picture
+(`cast` + "the ONLY living people are …"), and ask for bare walls (painted posters came back with words). ingest warns on a hook that
+breaks v6; `thumbnail.mjs` warns too.
+
 `node pipeline/run.mjs thumbnail E###` → `renders/thumbnails/E###_thumb_{A,B,C}.jpg` (1280×720) + `_preview.jpg`
 (full size + phone-feed size). Channel formula: the protagonist BIG, terrified, in danger from the world's own
 threat; a red label = the hook; a big white outlined headline = "YOU'RE A <JOB>!". The ARRANGEMENT varies (owner:
