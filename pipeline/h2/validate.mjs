@@ -297,6 +297,7 @@ for (const s of shots) {
     for (const w of S._i47warn || []) W(s.id, `injury (motion 47): ${w}`); // hurt / treat below motion 47, an unknown place, a treat with no injury there, a kick on a hurt leg at the floor (stage.js "INJURY PASS", guide/injuries.md)
     for (const w of S._lkwarn || []) W(s.id, `lock: ${w}`); // locks pass (stage.js 99v_locks.js, guide/locks.md): an unknown kind / door, a lock step on a door without a lock, a long walk to the lock
     for (const w of S._rswarn || []) W(s.id, `restraints: ${w}`); // bound actors (stage.js "RESTRAINTS PASS", guide/restraints.md): a go past a chain, blows mapped for tied hands, a free without a binding, front ↔ back without step_through
+    for (const w of S._clwarn || []) W(s.id, `climb: ${w}`); // cross / climb / press (stage.js "CLIMB / CROSS PASS", guide/climbing.md): an unknown obstacle, a climb the injury forbids, too high alone, a long gun with no sling, the dead climbing — the full gate is pipeline/h2/cross-check.mjs
     const out = {};
     const N = 12;
     let nanHit = null;
@@ -328,9 +329,9 @@ for (const s of shots) {
     for (const [k, o] of Object.entries(out)) {
       if (o.off > o.n * 0.6) W(s.id, `${k} is outside the camera frame for most of the shot`);
       const spec = (st.actors || []).find((a) => (a.key || a.who.split("@")[0]) === k);
-      if (o.walk > o.n * 0.5 && !spec?.offWalk && !spec?.ride) W(s.id, `${k}'s feet leave the plate's walk area (add "offWalk": true if intended)`);
+      if (o.walk > o.n * 0.5 && !spec?.offWalk && !spec?.ride && !(spec?.do || []).some((q) => q && (q.cross || q.climb))) W(s.id, `${k}'s feet leave the plate's walk area (add "offWalk": true if intended)`);
     }
-    const late = JSON.stringify(S.shot.stage, (k, v) => (k === "_stage" || k === "_e25ev" || k === "_e25" ? undefined : v)).match(/"(t|at)":(\d+(\.\d+)?)/g) || [];
+    const late = JSON.stringify(S.shot.stage, (k, v) => (k === "_stage" || k === "_e25ev" || k === "_e25" ? undefined : (k === "cross" || k === "climb" || k === "press") && v && typeof v === "object" ? { ...v, at: undefined } : v)).match(/"(t|at)":(\d+(\.\d+)?)/g) || [];
     const endT = st.time ? (st.time.dur || dur) : dur; // H2-E033 R: a re-staged (time-warped) stage keeps the source shot's times
     for (const x of late) { const v = parseFloat(x.split(":")[1]); if (v > endT + 0.01) { W(s.id, `${x} is past the shot end (${endT.toFixed(2)} s)`); break; } }
     if (args.verbose) console.log(`ok ${s.id} (${dur.toFixed(1)} s, ${S.list.length} actors, ${S.crowds.reduce((a, c) => a + c.m.length, 0)} crowd, ${S.objs.length} objects)`);

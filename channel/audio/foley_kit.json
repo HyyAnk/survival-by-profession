@@ -917,6 +917,48 @@
     ],
     "paper-burn": [
       "fol-paper-burn-1"
+    ],
+    "climb-fence": [
+      "fol-climb-fence-1",
+      "fol-climb-fence-2",
+      "fol-climb-fence-3"
+    ],
+    "climb-metal": [
+      "fol-climb-metal-1",
+      "fol-climb-metal-2",
+      "fol-climb-metal-3"
+    ],
+    "climb-wall": [
+      "fol-climb-wall-1",
+      "fol-climb-wall-2",
+      "fol-climb-wall-3"
+    ],
+    "climb-rope": [
+      "fol-climb-rope-1",
+      "fol-climb-rope-2",
+      "fol-climb-rope-3"
+    ],
+    "land-feet": [
+      "fol-land-feet-1",
+      "fol-land-feet-2",
+      "fol-land-feet-3",
+      "fol-land-feet-4"
+    ],
+    "fence-rattle": [
+      "fol-fence-rattle-1",
+      "fol-fence-rattle-2"
+    ],
+    "fence-hit": [
+      "fol-fence-hit-1"
+    ],
+    "fence-strain": [
+      "fol-fence-strain-1",
+      "fol-fence-strain-2",
+      "fol-fence-strain-3"
+    ],
+    "fence-collapse": [
+      "fol-fence-collapse-1",
+      "fol-fence-collapse-2"
     ]
   },
   "updated": "2026-11-24"

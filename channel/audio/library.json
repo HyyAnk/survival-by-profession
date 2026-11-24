@@ -91639,6 +91639,342 @@
       "foley": "paper-burn",
       "source": "sliced from paper-burning (pipeline/foley-kit.mjs)",
       "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-climb-fence-1",
+      "type": "sfx",
+      "file": "sfx/foley/climb-fence_1.mp3",
+      "tags": [
+        "foley",
+        "climb-fence"
+      ],
+      "duration": 0.9,
+      "mix": "normal",
+      "foley": "climb-fence",
+      "source": "sliced from fence-rattle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-climb-fence-2",
+      "type": "sfx",
+      "file": "sfx/foley/climb-fence_2.mp3",
+      "tags": [
+        "foley",
+        "climb-fence"
+      ],
+      "duration": 0.9,
+      "mix": "normal",
+      "foley": "climb-fence",
+      "source": "sliced from wire-fence-twang (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-climb-fence-3",
+      "type": "sfx",
+      "file": "sfx/foley/climb-fence_3.mp3",
+      "tags": [
+        "foley",
+        "climb-fence"
+      ],
+      "duration": 0.9,
+      "mix": "normal",
+      "foley": "climb-fence",
+      "source": "sliced from fence-wire-rattle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-climb-metal-1",
+      "type": "sfx",
+      "file": "sfx/foley/climb-metal_1.mp3",
+      "tags": [
+        "foley",
+        "climb-metal"
+      ],
+      "duration": 0.9,
+      "mix": "normal",
+      "foley": "climb-metal",
+      "source": "sliced from climb-scramble-metal (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-climb-metal-2",
+      "type": "sfx",
+      "file": "sfx/foley/climb-metal_2.mp3",
+      "tags": [
+        "foley",
+        "climb-metal"
+      ],
+      "duration": 0.9,
+      "mix": "normal",
+      "foley": "climb-metal",
+      "source": "sliced from climb-steel-lattice (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-climb-metal-3",
+      "type": "sfx",
+      "file": "sfx/foley/climb-metal_3.mp3",
+      "tags": [
+        "foley",
+        "climb-metal"
+      ],
+      "duration": 0.9,
+      "mix": "normal",
+      "foley": "climb-metal",
+      "source": "sliced from boots-climb-truck (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-climb-wall-1",
+      "type": "sfx",
+      "file": "sfx/foley/climb-wall_1.mp3",
+      "tags": [
+        "foley",
+        "climb-wall"
+      ],
+      "duration": 0.9,
+      "mix": "soft",
+      "foley": "climb-wall",
+      "source": "sliced from brick-set-down (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-climb-wall-2",
+      "type": "sfx",
+      "file": "sfx/foley/climb-wall_2.mp3",
+      "tags": [
+        "foley",
+        "climb-wall"
+      ],
+      "duration": 0.9,
+      "mix": "soft",
+      "foley": "climb-wall",
+      "source": "sliced from boxes-climb-scramble (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-climb-wall-3",
+      "type": "sfx",
+      "file": "sfx/foley/climb-wall_3.mp3",
+      "tags": [
+        "foley",
+        "climb-wall"
+      ],
+      "duration": 0.9,
+      "mix": "soft",
+      "foley": "climb-wall",
+      "source": "sliced from body-slide-wall (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-climb-rope-1",
+      "type": "sfx",
+      "file": "sfx/foley/climb-rope_1.mp3",
+      "tags": [
+        "foley",
+        "climb-rope"
+      ],
+      "duration": 0.9,
+      "mix": "soft",
+      "foley": "climb-rope",
+      "source": "sliced from rope-creak (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-climb-rope-2",
+      "type": "sfx",
+      "file": "sfx/foley/climb-rope_2.mp3",
+      "tags": [
+        "foley",
+        "climb-rope"
+      ],
+      "duration": 0.9,
+      "mix": "soft",
+      "foley": "climb-rope",
+      "source": "sliced from rope-creak-wind (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-climb-rope-3",
+      "type": "sfx",
+      "file": "sfx/foley/climb-rope_3.mp3",
+      "tags": [
+        "foley",
+        "climb-rope"
+      ],
+      "duration": 0.9,
+      "mix": "soft",
+      "foley": "climb-rope",
+      "source": "sliced from rope-ladder-climb (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-land-feet-1",
+      "type": "sfx",
+      "file": "sfx/foley/land-feet_1.mp3",
+      "tags": [
+        "foley",
+        "land-feet"
+      ],
+      "duration": 0.8,
+      "mix": "normal",
+      "foley": "land-feet",
+      "source": "sliced from jump-land-tarmac (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-land-feet-2",
+      "type": "sfx",
+      "file": "sfx/foley/land-feet_2.mp3",
+      "tags": [
+        "foley",
+        "land-feet"
+      ],
+      "duration": 0.8,
+      "mix": "normal",
+      "foley": "land-feet",
+      "source": "sliced from boots-land-concrete (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-land-feet-3",
+      "type": "sfx",
+      "file": "sfx/foley/land-feet_3.mp3",
+      "tags": [
+        "foley",
+        "land-feet"
+      ],
+      "duration": 0.8,
+      "mix": "normal",
+      "foley": "land-feet",
+      "source": "sliced from boots-land-stone (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-land-feet-4",
+      "type": "sfx",
+      "file": "sfx/foley/land-feet_4.mp3",
+      "tags": [
+        "foley",
+        "land-feet"
+      ],
+      "duration": 0.8,
+      "mix": "normal",
+      "foley": "land-feet",
+      "source": "sliced from drop-land-concrete (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-fence-rattle-1",
+      "type": "sfx",
+      "file": "sfx/foley/fence-rattle_1.mp3",
+      "tags": [
+        "foley",
+        "fence-rattle"
+      ],
+      "duration": 0.978,
+      "mix": "normal",
+      "foley": "fence-rattle",
+      "source": "sliced from fence-rattle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-fence-rattle-2",
+      "type": "sfx",
+      "file": "sfx/foley/fence-rattle_2.mp3",
+      "tags": [
+        "foley",
+        "fence-rattle"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "fence-rattle",
+      "source": "sliced from fence-wire-rattle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-fence-hit-1",
+      "type": "sfx",
+      "file": "sfx/foley/fence-hit_1.mp3",
+      "tags": [
+        "foley",
+        "fence-hit"
+      ],
+      "duration": 1.6,
+      "mix": "loud",
+      "foley": "fence-hit",
+      "source": "sliced from zombies-hit-mesh-fence (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-fence-strain-1",
+      "type": "sfx",
+      "file": "sfx/foley/fence-strain_1.mp3",
+      "tags": [
+        "foley",
+        "fence-strain"
+      ],
+      "duration": 2.483,
+      "mix": "normal",
+      "foley": "fence-strain",
+      "source": "sliced from chain-link-fence-strain (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-fence-strain-2",
+      "type": "sfx",
+      "file": "sfx/foley/fence-strain_2.mp3",
+      "tags": [
+        "foley",
+        "fence-strain"
+      ],
+      "duration": 2.583,
+      "mix": "normal",
+      "foley": "fence-strain",
+      "source": "sliced from fence-wire-sing (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-fence-strain-3",
+      "type": "sfx",
+      "file": "sfx/foley/fence-strain_3.mp3",
+      "tags": [
+        "foley",
+        "fence-strain"
+      ],
+      "duration": 2.558,
+      "mix": "normal",
+      "foley": "fence-strain",
+      "source": "sliced from fence-sing (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-fence-collapse-1",
+      "type": "sfx",
+      "file": "sfx/foley/fence-collapse_1.mp3",
+      "tags": [
+        "foley",
+        "fence-collapse"
+      ],
+      "duration": 2.4,
+      "mix": "loud",
+      "foley": "fence-collapse",
+      "source": "sliced from chain-link-fence-collapse (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-fence-collapse-2",
+      "type": "sfx",
+      "file": "sfx/foley/fence-collapse_2.mp3",
+      "tags": [
+        "foley",
+        "fence-collapse"
+      ],
+      "duration": 2.4,
+      "mix": "loud",
+      "foley": "fence-collapse",
+      "source": "sliced from fence-crash (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
     }
   ]
 }
