@@ -8,7 +8,8 @@ Their source-of-truth modules live under:
 - `channel/h2/src/rig/` (35 modules + `_header.js` / `_footer.js` / `manifest.json`)
 - `channel/h2/src/stage/` (72 modules + `_header.js` / `_footer.js` / `manifest.json`)
 
-The bundle is the modules concatenated **in manifest order** (not file-name order), joined by LF. Every module runs in the
+The bundle is the modules concatenated **in manifest order** (not file-name order), then any module the manifest does not
+list in file-name order (see "Working on the engine without merge conflicts"), joined by LF. Every module runs in the
 same outer scope, so ORDER MATTERS: a later pass may patch / wrap what an earlier one defined (`OBJ.x = { ...OBJ.x, … }`,
 `POSE.y = …`). Moving code between modules is only safe when the concatenation stays the same — `h2-bundle --stats` shows the sha.
 
@@ -22,6 +23,28 @@ node pipeline/run.mjs h2-bundle --stats  # print module line/size breakdown
 ```
 Line endings: the bundler reads every module through CRLF → LF and writes LF (2026-11-23; tools on Windows had written some
 modules CRLF, some LF). `.gitattributes` keeps LF on checkout.
+
+### Working on the engine without merge conflicts (infra pass 2026-11-24)
+Episode sessions and engine passes run at the same time, and every one of them used to edit the same few files (manifest last
+line, the `S.m<n>` flag line, the motion number in `init.mjs`, the two dists, ENGINE_INDEX) — git stopped on all of them at every
+merge, and two passes once took the same motion number. Now:
+- **A new module is a new file, never a manifest edit.** The bundler appends every `<digits>…` `.js` file of the folder that
+  `manifest.json` does not list, in file-name order, after the listed ones. Name it to sort last (`99t_<pass>.js`, `99u_…`); the
+  manifest only keeps the order of the modules it already lists (that order is not alphabetical — never re-sort it).
+- **A new motion level comes from the registry:** `node pipeline/h2/motion-level.mjs reserve "<pass name>" --guide <file>` picks
+  the next number free in this checkout, on every local branch and in the machine-wide reservations
+  (`~/.cache/sbp/motion_reserve.json`), and appends its line to `channel/h2/motion_levels.txt`. `h2-init` writes the highest line;
+  `S.m37 … S.m99` already exist (`30_shot_runtime.js` makes them in a loop) — read `S.m<n>`, add nothing there. h2-bundle runs
+  `motion-level.mjs check` and STOPs on a number used twice (a union merge keeps both lines, so a clash shows right away).
+- **Generated files never conflict:** `.gitattributes` marks `rig.js`, `stage.js` and `ENGINE_INDEX.md` `merge=h2gen` (git keeps
+  our copy; driver registered once per clone with `node pipeline/h2/merge-generated.mjs --setup`). After any engine merge:
+  `node pipeline/run.mjs h2-after-merge` (bundle + engine-index + motion check), then regress + h2-smoke, then commit. `run.mjs
+  build` / `h2-merge` STOP while the dists differ from src/, so a forgotten regenerate cannot reach a render. ENGINE_INDEX carries
+  content hashes, not file times, so the same engine always gives the same index.
+- **Engine edits happen on a branch / worktree, also while building an episode.** An episode session that needs a new engine item
+  makes it in a worktree (or a branch) and merges it, instead of leaving engine modules uncommitted in the main checkout — a dirty
+  main checkout blocks every other merge (H2-E039, 2026-11-24). Episode files (`episodes/`) are gitignored and unaffected.
+- The module-map table below is optional: a pass describes its module in the module's own banner; add a row only for a new area.
 
 ### Module map (2026-11-23 split)
 The 12 biggest modules (each 180–760 KB, named by episode range) were split at their own section headers into chunks named by

@@ -62,6 +62,16 @@ if (stage === "h2-bundle") {
   const r = spawnSync("node", [path.join(ROOT, "pipeline", "h2", "bundle-engine.mjs"), ...process.argv.slice(3)], { stdio: "inherit" });
   process.exit(r.status ?? 0);
 }
+if (stage === "h2-after-merge") {
+  // after merging engine branches (infra pass 2026-11-24): git kept our rig.js / stage.js / ENGINE_INDEX.md (merge=h2gen) —
+  // rebuild them from the merged src/ + guides, then check the motion-level registry for a number used twice
+  for (const [script, ...rest] of [["bundle-engine.mjs"], ["engine-index.mjs", ...process.argv.slice(3)]]) {
+    const r = spawnSync("node", [path.join(ROOT, "pipeline", "h2", script), ...rest], { stdio: "inherit" });
+    if (r.status) process.exit(r.status);
+  }
+  console.log("h2-after-merge: done — now regress (regress.mjs compare) + h2-smoke before committing the merge");
+  process.exit(0);
+}
 if (stage === "h2-smoke") {
   // real-Chrome visual smoke test (Playwright + local assets + WebGL PLX28 + M29/M31 + LRU)
   const r = spawnSync("node", [path.join(ROOT, "pipeline", "h2", "visual-smoke.mjs"), ...process.argv.slice(3)], { stdio: "inherit" });

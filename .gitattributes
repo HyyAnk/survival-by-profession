@@ -10,3 +10,10 @@
 *.mp3 binary
 *.wav binary
 *.mp4 binary
+# Generated engine files (infra pass 2026-11-24): a merge keeps our copy (driver h2gen, set up once with
+# `node pipeline/h2/merge-generated.mjs --setup`); regenerate after the merge with `node pipeline/run.mjs h2-after-merge`.
+channel/h2/rig.js merge=h2gen
+channel/h2/stage.js merge=h2gen
+pipeline/h2/ENGINE_INDEX.md merge=h2gen
+# The motion-level registry is one line per level: a merge keeps both sides' lines (motion-level.mjs check flags a number used twice).
+channel/h2/motion_levels.txt merge=union

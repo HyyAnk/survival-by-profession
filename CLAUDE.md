@@ -71,6 +71,11 @@ and ask the owner (the old procedures are archived in `docs/h1-runbook.md` and `
 `node pipeline/run.mjs h2-bundle` rebuilds `rig.js` / `stage.js` — NEVER edit the two dists by hand (the next bundle wipes it; `run.mjs build`
 and `h2-merge` STOP when dist ≠ src). New passes hook in through the `HOOKS` registry (onMount / onJoints / onCam / onFrame / onUnmount),
 never by wrapping `H2_E025.mount` / `actorJoints`. Map + workflow: `docs/engine-architecture.md`.**
+**No merge conflicts (infra pass 2026-11-24):** a new module = a new file that sorts last (`99t_<pass>.js`), never a manifest edit
+(the bundler appends unlisted modules by name); a new motion level = `node pipeline/h2/motion-level.mjs reserve "<pass>"` (registry
+`channel/h2/motion_levels.txt`, h2-init writes its highest line, `S.m<n>` already exists — never max + 1 by hand); engine edits happen
+on a branch / worktree, also during an episode build (never uncommitted engine modules in the main checkout); after an engine merge
+`node pipeline/run.mjs h2-after-merge` (git keeps our `rig.js` / `stage.js` / ENGINE_INDEX: `merge=h2gen`) → regress + h2-smoke.
 Engine `channel/h2/rig.js` (puppets: FK/IK, views, hair/headwear/face/body libraries, props, expressions with
 auto-blink and talking mouth, POSE/CYCLE) + `channel/h2/stage.js` (stage shots, crowds, occluders, objects, camera);
 world kits `channel/h2/worlds/W##.json`; shot format `pipeline/h2/H2_SHOT_GUIDE.md` = the CORE (read it before planning) + topic modules `pipeline/h2/guide/*.md` (cars,
