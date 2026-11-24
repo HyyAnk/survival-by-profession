@@ -5,10 +5,11 @@
 `channel/h2/rig.js` and `channel/h2/stage.js` remain classic single-IIFE browser/Node-VM bundles so every consumer (`build.mjs`, `preview.mjs`, `reel.mjs`, `sheets.mjs`, `engine-node.mjs`, `regress.mjs`, HyperFrames) loads them with zero runtime overhead.
 
 Their source-of-truth modules live under:
-- `channel/h2/src/rig/` (26 modules + `_header.js` / `_footer.js` / `manifest.json`)
-- `channel/h2/src/stage/` (62 modules + `_header.js` / `_footer.js` / `manifest.json`)
+- `channel/h2/src/rig/` (35 modules + `_header.js` / `_footer.js` / `manifest.json`)
+- `channel/h2/src/stage/` (72 modules + `_header.js` / `_footer.js` / `manifest.json`)
 
-The bundle is the modules concatenated **in manifest order** (not file-name order), joined by LF. Every module runs in the
+The bundle is the modules concatenated **in manifest order** (not file-name order), then any module the manifest does not
+list in file-name order (see "Working on the engine without merge conflicts"), joined by LF. Every module runs in the
 same outer scope, so ORDER MATTERS: a later pass may patch / wrap what an earlier one defined (`OBJ.x = { ...OBJ.x, … }`,
 `POSE.y = …`). Moving code between modules is only safe when the concatenation stays the same — `h2-bundle --stats` shows the sha.
 
@@ -22,6 +23,28 @@ node pipeline/run.mjs h2-bundle --stats  # print module line/size breakdown
 ```
 Line endings: the bundler reads every module through CRLF → LF and writes LF (2026-11-23; tools on Windows had written some
 modules CRLF, some LF). `.gitattributes` keeps LF on checkout.
+
+### Working on the engine without merge conflicts (infra pass 2026-11-24)
+Episode sessions and engine passes run at the same time, and every one of them used to edit the same few files (manifest last
+line, the `S.m<n>` flag line, the motion number in `init.mjs`, the two dists, ENGINE_INDEX) — git stopped on all of them at every
+merge, and two passes once took the same motion number. Now:
+- **A new module is a new file, never a manifest edit.** The bundler appends every `<digits>…` `.js` file of the folder that
+  `manifest.json` does not list, in file-name order, after the listed ones. Name it to sort last (`99t_<pass>.js`, `99u_…`); the
+  manifest only keeps the order of the modules it already lists (that order is not alphabetical — never re-sort it).
+- **A new motion level comes from the registry:** `node pipeline/h2/motion-level.mjs reserve "<pass name>" --guide <file>` picks
+  the next number free in this checkout, on every local branch and in the machine-wide reservations
+  (`~/.cache/sbp/motion_reserve.json`), and appends its line to `channel/h2/motion_levels.txt`. `h2-init` writes the highest line;
+  `S.m37 … S.m99` already exist (`30_shot_runtime.js` makes them in a loop) — read `S.m<n>`, add nothing there. h2-bundle runs
+  `motion-level.mjs check` and STOPs on a number used twice (a union merge keeps both lines, so a clash shows right away).
+- **Generated files never conflict:** `.gitattributes` marks `rig.js`, `stage.js` and `ENGINE_INDEX.md` `merge=h2gen` (git keeps
+  our copy; driver registered once per clone with `node pipeline/h2/merge-generated.mjs --setup`). After any engine merge:
+  `node pipeline/run.mjs h2-after-merge` (bundle + engine-index + motion check), then regress + h2-smoke, then commit. `run.mjs
+  build` / `h2-merge` STOP while the dists differ from src/, so a forgotten regenerate cannot reach a render. ENGINE_INDEX carries
+  content hashes, not file times, so the same engine always gives the same index.
+- **Engine edits happen on a branch / worktree, also while building an episode.** An episode session that needs a new engine item
+  makes it in a worktree (or a branch) and merges it, instead of leaving engine modules uncommitted in the main checkout — a dirty
+  main checkout blocks every other merge (H2-E039, 2026-11-24). Episode files (`episodes/`) are gitignored and unaffected.
+- The module-map table below is optional: a pass describes its module in the module's own banner; add a row only for a new area.
 
 ### Module map (2026-11-23 split)
 The 12 biggest modules (each 180–760 KB, named by episode range) were split at their own section headers into chunks named by
@@ -39,6 +62,8 @@ or by these names:
 | animals | `98_animals39`, `98b_animals41` | `99j_animals39`, `99m_animals41` |
 | kit gaps (debt pass 4) | `99c_kit_gaps42` | `99l_kit_gaps42` (+ van doors in `96_motion_24_27_3d`) |
 | water (motion 43) | `99d_water43` | `99n_water43` (+ one line in `60f_e029_set_pieces` wade: `it.wlFn`) |
+| blasts / fire / smoke (motion 45) | `99e_blast45` | `99o_blast45` (+ the `S.m45` flag in `30_shot_runtime`) |
+| barricades (motion 46) | `99f_barricade46` | `99r_barricade46` |
 | per-episode kits / set pieces | `30a`–`30f` (E009–E024), `40_ep_e025_e029`, `60a`–`60e` (E030–E034), `70a`–`70c` (E035–E038, E019, E020), `80_robots_sp01_e016`, `96_e018_v13_items`, `97b_e018_v13b` | `50a`–`50f` (E019–E025), `60b`–`60h` (E026–E030), `70a`–`70e` (E031–E032), `80a`–`80f` (E033–E036), `85a`–`85c` (E037, E019, E038), `90a`–`90f` (SP01, E019 collapse), `94b_e038_v08`, `94c_e016_meridian`, `99h_e018_v13b` |
 
 ### Gates: motion level first, episode id only for three old fixes
@@ -73,6 +98,27 @@ episode since debt pass 3 (2026-11-23, owner); `epSince()` stays as a no-op. Nev
   `water43` (installs `it.wlFn` on the wade lists 60f built: the level / depth per body, swimmers skipped), wrapped `OBJ.floodwater` / `OBJ.float_debris`
   draws (y from the level), joints hook (the climb out by phase, floating bodies bob), OBJ `puddle`; `H2Stage.W43` (surfNow / strokeNow / wadeDepth /
   rainOn / groundWet / climbs / rises) for `pipeline/h2/foley.mjs`. Guide `pipeline/h2/guide/water.md`, regress `m43_check`
+- `99o_blast45.js` (+ rig `99e_blast45.js`): blasts / fire / smoke, motion 45 (2026-11-23) — gate `S.m45` (set with its own line after m37..m43 in `30_shot_runtime.js`) for
+  the `explosion` look (wrapped `OBJ.explosion` make / draw: `fbMake` / `fbDraw` = an F17-layer fireball + tongues, shock / dust ring, landed debris,
+  `scorch`, lingering column; the look decided at make from `o._stage.m45`, else the cast's motion; `look45` forces it), the wrapped `door_blast` core,
+  mount post hook `blast45` (blasts on the living: `go` arc + `down` `blast_back` / `blast_fwd` (new DOWN / RISE rows) + `rise`, `sit` / `fwd` knock-downs,
+  `blast_kneel` / `shield_face` / `shield_duck` pose pairs; `fx.shake` / `fx.flash` added per bang; room-smoke reactions), joints hook `blast45` (the
+  thrown body turns about the hip in the air); opt-in at any level: mount pre hook `blast45` (`light_molotov` / `throw_molotov` / object `molotov` →
+  `carry_fire` on the rag + OBJ `__fly45` (the spinning bottle / canister) + `fuel_sheet` pool + OBJ `__burst45` (glass + splash + whoomp) + actor `burn` /
+  crowd burn waves; `throw_smoke` → `smoke_grenade`; `stage.aftermath` → `scorch` objects; explosions made sortable at their ground line), OBJ `scorch`,
+  `room_smoke`, `smoke_grenade`; `H2Stage.B45` (bangs / ignitions / fires / throws / smashes / smokes / coughs / scars / warn) for `foley.mjs` and
+  `carry.mjs` (carryAftermath). Guide `pipeline/h2/guide/blasts-smoke.md`, regress `m45_check`
+- `99r_barricade46.js` (+ rig `99f_barricade46.js`): the barricade pass, motion 46 (2026-11-23) — gate `S.m46` (its own line in `30_shot_runtime.js`)
+  for the automatic parts (an arm by a strike's contact jerks back, the arms of a killed `gap_arms.actors` dead go limp, brace poses by an `assault` door
+  jolt); opt-in at any level: OBJ `gap_arms` (`openings46`: one opening model per shape — slit (door_hands' leaf edges, re-implemented as `leafEdge46`;
+  `door_hands` itself untouched) / bars / boards / hole / car_window / under / over; door_hands' two-bone arm + hand generalised: `armAt46` / `solve46` /
+  `handD46`; actors behind clipped to the openings like `porthole`), OBJ `boards` (`boardsCfg46`, `boardGaps46` = the openings for gap_arms, `gripPt` =
+  the board being held), OBJ `furniture` (box model `FUR` drawn in 3-D with the pair_carry projection `g3` / `pj46`, `orient46` lay / tilt / topple,
+  `furPos46` moves / stack / skid / shake, `gripPt` = the push face) + `PC25.LOAD.<kind>` furniture loads for `pair_carry`, OBJ `assault` (the conductor:
+  mount pre hook `barricade46` writes hinge `open` / `shake`, furniture `_sk46` / `_sh46` / `_top46`, boards `crack` / `off`, door_rack `shake` /
+  `skid`, barricade `topple`, bracers' `slide` jolts, a breach `gap_arms`; originals kept in `_orig46` so a re-mount rebuilds them), steps `hit_arm`
+  (poses built for the arm's height: `blowPose46`), nailing (`nailPose46`), grabs (victim go / struggle / ally grip); `H2Stage.B46.events(S)` →
+  `pipeline/h2/foley.mjs`; `S._b46warn` → validate. Guide `pipeline/h2/guide/barricades.md`, regress `m46_check`
 - `59_shared_utils.js`: `H2S_UTIL` (kv, tlist, sOf, adopt, toFront) shared by the set-piece modules 60b / 60c. Rig `99b_kit_props.js`: bowling_ball, fire_bell, the long-gun trigger finger.
 - `98_motion_31_export.js`: the `window.H2Stage` export only — motion 31 draws nothing any more (its atmospheric depth tint `stage.atmos` was removed 2026-11-23, owner: "bỏ tính năng làm mờ xa/gần"; its handheld micro-drift `cam.handheld` was removed 2026-11-23 too; a written `stage.atmos` / `cam.handheld` is ignored). Its J-cut / L-cut ambience lives in `pipeline/build.mjs`.
 

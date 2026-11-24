@@ -1,0 +1,52 @@
+# H2 motion levels — ONE line per level:  <n> | <date> | <what the level turns on> | <where it is documented>
+# h2-init writes the HIGHEST n of this file into a new cast.json (pipeline/h2/init.mjs reads it; never a hand-typed number).
+# A NEW level: `node pipeline/h2/motion-level.mjs reserve "<pass name>" [--guide <file>]` — it looks at every local branch and the
+# machine-wide reservations (~/.cache/sbp/motion_reserve.json) and appends the line here; never max + 1 by hand (two sessions working
+# at once took the same 44 on 2026-11-23). git merges this file line by line (.gitattributes merge=union); after a merge
+# `node pipeline/h2/motion-level.mjs check` (run by h2-bundle) STOPs on a number used twice — renumber one pass.
+# The engine reads `S.m<n>` (src/stage/30_shot_runtime.js makes one flag per level, nothing to add there).
+2 | 2026-11-06 | bone-length blends, overlap, anticipation, idle life, talk gestures | guide/everyday-acting.md
+3 | 2026-11-06 | feet stepping, turns, walk ramps, auto gaze, takes / blinks, zombie life, hair / coat / scarf / backpack swing | guide/everyday-acting.md
+4 | 2026-11-06 | front / back depth walks, pose→walk ease, look-back, flinch at bangs, mood / load walks | guide/everyday-acting.md
+5 | 2026-11-07 | feet on stairs / slopes, mouth shapes, snappy-move smears | guide/everyday-acting.md
+6 | 2026-11-07 | feet on the treads (steps), mouth shapes from the voice, foot / jump smears, flinch dies out with distance | guide/everyday-acting.md
+7 | 2026-11-07 | ground-fight kit automatic parts (low-target blows, aim_ground, rounds at a body down) | guide/ground-fights.md
+8 | 2026-11-07 | fight variety: written blows varied by kind, falls follow the blow | guide/fight-variety.md
+9 | 2026-11-07 | body blows vary (shove → shield bash / shoulder ram / push kick) | guide/fight-variety.md
+10 | 2026-11-08 | combat levels ELITE / SKILLED / ORDINARY | guide/fight-levels.md
+11 | 2026-11-11 | E033 pass 2F: stair blows, hand-0 pistol aim, rest shapes, tumbles down a flight | guide/fight-matrix.md "On a stair"
+12 | 2026-11-15 | E035 pass B: the cleaver in the fight matrix | guide/fight-matrix.md "Motion 12: the cleaver"
+13 | 2026-11-16 | E036 pass: level decks, fall_off, seat fire, climbers / runners shot, fuel char, shutter insidePlate | guide modules "Motion 13"
+14 | 2026-11-18 | E036 melee pass: halligan blows, kicks as knockdowns, kick set-ups | guide/fight-variety.md "Motion 14"
+15 | 2026-11-19 | E037 pass C: blows at a body after fall_off / tumble, seated cycles, slipped-item colour, recorder top | guide modules "Motion 15"
+16 | 2026-11-20 | E038 pass A: the pitchfork tines-first | guide/fight-matrix.md
+17 | 2026-11-19 | fire pass: slender flames, body flame mantle + char, jet licks, bonfire over a painted fire | guide/set-pieces.md "Fire (motion 17)"
+18 | 2026-11-19 | action detail: trample contact, herd gallop, body heaps, held-pose life, crowd reactions | guide/action-detail.md
+19 | 2026-11-20 | laser cut | guide/fights-combat.md "Laser cut (motion 19)"
+20 | 2026-11-20 | carry: lift / set_down / support | guide/everyday-acting.md "Carry, lift, set down, support"
+21 | 2026-11-20 | loadout slots, holds, stow / draw / swap | guide/cast-items.md "Loadout, slings, swaps (motion 21)"
+22 | 2026-11-20 | guns on the move + hand-overs | guide/close-quarters.md "Guns on the move, hand-overs (motion 22)"
+23 | 2026-11-20 | tired / winded: breath layer, step tired, slide_down | guide/everyday-acting.md "Tired, winded, hurt (motion 23)"
+24 | 2026-11-21 | 3-D vehicles | guide/vehicles.md "Motion 24: 3-D vehicles"
+25 | 2026-11-21 | depth gait in 3-D, pair_carry | guide/everyday-acting.md "Motion 25"
+26 | 2026-11-21 | melee methods: fend / pin / trip / takedown / clinch / stuck | guide/fight-variety.md "Motion 26"
+27 | 2026-11-21 | two-wheelers | guide/vehicles.md "Motion 27: two-wheelers"
+28 | 2026-11-21 | plate parallax, slow motion, head turns, feel | guide/camera-depth.md
+29 | 2026-11-21 | light on figures, motes, notice, two-person steps | guide/camera-depth.md + guide/everyday-acting.md "Motion 29"
+30 | 2026-11-22 | H2-E018 v12 fixes: 3-D army_truck, legs, lightning, fuel_sheet, drag_under | guide modules "Motion 30"
+31 | 2026-11-22 | J-cut / L-cut ambience (depth tint + handheld removed 2026-11-23) | src/stage/98_motion_31_export.js
+32 | 2026-11-22 | the fire extinguisher kit | guide/extinguisher.md
+33 | 2026-11-22 | fight accuracy: named blows aimed + placed like auto | guide/fight-matrix.md "Motion 33"
+34 | 2026-11-22 | living gunmen | guide/gunmen.md
+35 | 2026-11-22 | hand to hand | guide/hand-to-hand.md
+36 | 2026-11-22 | extinguisher fixes + a blow at a body already down | guide/extinguisher.md "Motion 36"
+37 | 2026-11-23 | backlog visual fixes: slope lie, own-ground aim, pitchfork tips, phone notice | guide/close-quarters.md "Motion 37"
+38 | 2026-11-23 | archery: a bow shot during a go shoots on the move | guide/archery.md "Archery pass 2026-11-23"
+39 | 2026-11-23 | animals: depth walks turn head-on / away | guide/animals-farm-site.md "Weak-spot pass"
+40 | 2026-11-23 | riot kit + splitting axe: shield guard, shield_bash, over the rim | guide/riot-axe.md
+41 | 2026-11-23 | animals packages 2 + 3: life / gaze, three-quarter views, gallop rear view | guide/animals-farm-site.md "Animals packages 2 + 3"
+42 | 2026-11-23 | kit gaps: thermal cut-outs, pov roll, hill_sink outline, small flames | guide/set-pieces.md "Motion 42"
+43 | 2026-11-23 | water pass: wading arms, splash crowns, drips, water foley | guide/water.md
+44 | 2026-11-23 | fights read: short steps keep the facing, walk_back sideways = back off | guide/everyday-acting.md "Motion 44"
+45 | 2026-11-23 | blasts / fire / smoke: fireball, throw / knock / flinch, molotov, room_smoke | guide/blasts-smoke.md
+46 | 2026-11-23 | barricades: gap_arms / boards / furniture / assault | guide/barricades.md

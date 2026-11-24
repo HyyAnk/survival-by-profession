@@ -142,6 +142,20 @@ const R = {
   "boost-grunt": { mix: "soft", opt: ["--first", "--len", "0.8"], src: ["grunt-haul", "stack-shove-grunt"] },
   "paper-flip": { mix: "soft", opt: ["--first", "--len", "0.7"], src: ["paper-flip", "page-turn"] },
   "water-boil": { mix: "soft", opt: ["--first", "--len", "2.0"], src: ["water-simmer-tin", "pot-boil-bubbles"] },
+  // blasts, fire, smoke (motion 45, 2026-11-23): a bang near / indoors / far, debris pattering down after a big one, a fire catching (big /
+  // small), a bottle smashing, a burning bottle thrown, the crackle bed of a fire on screen (small / big), a smoke grenade's hiss, a cough
+  "bang-near": { mix: "loud", opt: ["--first", "--len", "2.6"], src: ["quarry-blast-boom", "bridge-blast", "he-shell-impact", "labs-gas-blast"] },
+  "bang-in": { mix: "loud", opt: ["--first", "--len", "2.4"], src: ["grenade-blast-indoor", "floor-charge-blast", "store-burst-boom"] },
+  "bang-far": { mix: "normal", opt: ["--first", "--len", "2.6"], src: ["mid-air-explosion", "city-boom-roll", "door-blast-far"] },
+  "debris-fall": { mix: "soft", opt: ["--first", "--len", "2.4"], src: ["debris-settle"] },
+  "ignite": { mix: "normal", opt: ["--first", "--len", "2.0"], src: ["fire-whoosh-ignite", "petrol-water-ignite", "straw-fire-roar-up"] },
+  "ignite-small": { mix: "soft", opt: ["--first", "--len", "1.4"], src: ["rag-catch", "lighter-strike", "fire-whoosh"] },
+  "glass-smash": { mix: "normal", opt: ["--first", "--len", "1.2"], src: ["bottle-smash-glass-floor", "champagne-bottle-burst"] },
+  "throw-burn": { mix: "soft", opt: ["--first", "--len", "1.0"], src: ["burning-bundle-whoosh"] },
+  "fire-bed": { mix: "soft", opt: ["--first", "--len", "2.9"], src: ["fire-crackle", "fire-crackle-close", "fire-crackle-pop", "fire-crackle-distant"] },
+  "fire-roar": { mix: "soft", opt: ["--first", "--len", "2.9"], src: ["fire-roar-deep", "barn-fire-roar", "water-fire-roar"] },
+  "smoke-hiss": { mix: "soft", opt: ["--first", "--len", "2.6"], src: ["smoke-hiss", "car-floor-hiss"] },
+  "cough": { mix: "soft", opt: ["--first", "--len", "1.6"], src: ["cough-dust-man", "cough-muffled", "cough-dry-young-man", "cough-choke-burst"] },
   // doors
   "door-open":{ ...DOOR, src: ["door-creak-open", "door-wood-open", "door-creak-open-soft", "door-creak-push"] },
   "door-open-metal": { ...DOOR, src: ["door-open-metal", "door-creak-metal", "door-creak-steel"] },

@@ -77,7 +77,9 @@
     "99p_e039_humvee.js",
     "99q_e039_prison.js",
     "99r_e039_scrapyard.js",
-    "99s_e039_passC.js"
+    "99s_e039_passC.js",
+    "99o_blast45.js",
+    "99r_barricade46.js"
   ],
   "footer": "_footer.js"
 }

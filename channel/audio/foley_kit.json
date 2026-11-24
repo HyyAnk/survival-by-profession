@@ -594,6 +594,61 @@
     "water-boil": [
       "fol-water-boil-1",
       "fol-water-boil-2"
+    ],
+    "bang-near": [
+      "fol-bang-near-1",
+      "fol-bang-near-2",
+      "fol-bang-near-3",
+      "fol-bang-near-4"
+    ],
+    "bang-in": [
+      "fol-bang-in-1",
+      "fol-bang-in-2",
+      "fol-bang-in-3"
+    ],
+    "bang-far": [
+      "fol-bang-far-1",
+      "fol-bang-far-2",
+      "fol-bang-far-3"
+    ],
+    "debris-fall": [
+      "fol-debris-fall-1"
+    ],
+    "ignite": [
+      "fol-ignite-1",
+      "fol-ignite-2",
+      "fol-ignite-3"
+    ],
+    "ignite-small": [
+      "fol-ignite-small-1",
+      "fol-ignite-small-2",
+      "fol-ignite-small-3"
+    ],
+    "glass-smash": [
+      "fol-glass-smash-1",
+      "fol-glass-smash-2"
+    ],
+    "throw-burn": [
+      "fol-throw-burn-1"
+    ],
+    "fire-bed": [
+      "fol-fire-bed-1",
+      "fol-fire-bed-2",
+      "fol-fire-bed-3"
+    ],
+    "fire-roar": [
+      "fol-fire-roar-1",
+      "fol-fire-roar-2",
+      "fol-fire-roar-3"
+    ],
+    "smoke-hiss": [
+      "fol-smoke-hiss-1",
+      "fol-smoke-hiss-2"
+    ],
+    "cough": [
+      "fol-cough-1",
+      "fol-cough-2",
+      "fol-cough-3"
     ]
   },
   "updated": "2026-11-23"

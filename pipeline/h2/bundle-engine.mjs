@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { CHANNEL_DIR, parseArgs } from "../lib/common.mjs";
 
 const H2_DIR = path.join(CHANNEL_DIR, "h2");
@@ -42,7 +43,13 @@ export function assembleTarget({ srcDir }) {
     parts.push(h);
     stats.push({ file: mf.header, lines: h.split(/\r?\n/).length, bytes: Buffer.byteLength(h, "utf8") });
   }
-  for (const mod of mf.modules) {
+  // Modules NOT in the manifest (infra pass 2026-11-24): every `<digits>…` .js file of the folder that the manifest does not
+  // list is appended after the listed ones, in file-name order. A new pass drops its module in (a prefix that sorts last, e.g.
+  // 99t_<pass>.js) and never edits manifest.json — two sessions appending to its last line was a conflict on every merge.
+  // The manifest keeps the order of the modules it lists (that order is not alphabetical and must not change).
+  const listed = new Set(mf.modules);
+  const extra = fs.readdirSync(srcDir).filter((f) => /^\d.*\.js$/.test(f) && !listed.has(f)).sort();
+  for (const mod of [...mf.modules, ...extra]) {
     const mp = path.join(srcDir, mod);
     const body = read(mp);
     parts.push(body);
@@ -55,7 +62,7 @@ export function assembleTarget({ srcDir }) {
     stats.push({ file: mf.footer, lines: f.split(/\r?\n/).length, bytes: Buffer.byteLength(f, "utf8") });
   }
   const joined = parts.join(eol);
-  return { code: joined, stats, hash: sha(joined) };
+  return { code: joined, stats, hash: sha(joined), extra };
 }
 
 function main() {
@@ -93,8 +100,13 @@ function main() {
         console.error(`SYNTAX ERROR in ${T.outFile}:\n${chk.stderr}`);
         process.exit(1);
       }
-      console.log(`built channel/h2/${T.name}.js (${res.stats.length} modules, ${res.code.split(/\r?\n/).length} lines, sha1:${res.hash})${cur === res.code ? " [unchanged]" : ""}`);
+      console.log(`built channel/h2/${T.name}.js (${res.stats.length} modules${res.extra.length ? ` — ${res.extra.length} not in the manifest, appended by name: ${res.extra.join(", ")}` : ""}, ${res.code.split(/\r?\n/).length} lines, sha1:${res.hash})${cur === res.code ? " [unchanged]" : ""}`);
     }
+  }
+  if (!args.stats) {
+    const ml = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "motion-level.mjs"), "check"], { encoding: "utf8" });
+    process.stdout.write(ml.stdout || ""); process.stderr.write(ml.stderr || "");
+    if (ml.status !== 0) process.exit(1);
   }
   if (args.check && stale) process.exit(1);
   if (!args.check && !args.stats) console.log(`bundle-engine: done in ${Date.now() - t0} ms`);

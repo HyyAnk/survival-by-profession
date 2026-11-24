@@ -71,6 +71,11 @@ and ask the owner (the old procedures are archived in `docs/h1-runbook.md` and `
 `node pipeline/run.mjs h2-bundle` rebuilds `rig.js` / `stage.js` — NEVER edit the two dists by hand (the next bundle wipes it; `run.mjs build`
 and `h2-merge` STOP when dist ≠ src). New passes hook in through the `HOOKS` registry (onMount / onJoints / onCam / onFrame / onUnmount),
 never by wrapping `H2_E025.mount` / `actorJoints`. Map + workflow: `docs/engine-architecture.md`.**
+**No merge conflicts (infra pass 2026-11-24):** a new module = a new file that sorts last (`99t_<pass>.js`), never a manifest edit
+(the bundler appends unlisted modules by name); a new motion level = `node pipeline/h2/motion-level.mjs reserve "<pass>"` (registry
+`channel/h2/motion_levels.txt`, h2-init writes its highest line, `S.m<n>` already exists — never max + 1 by hand); engine edits happen
+on a branch / worktree, also during an episode build (never uncommitted engine modules in the main checkout); after an engine merge
+`node pipeline/run.mjs h2-after-merge` (git keeps our `rig.js` / `stage.js` / ENGINE_INDEX: `merge=h2gen`) → regress + h2-smoke.
 Engine `channel/h2/rig.js` (puppets: FK/IK, views, hair/headwear/face/body libraries, props, expressions with
 auto-blink and talking mouth, POSE/CYCLE) + `channel/h2/stage.js` (stage shots, crowds, occluders, objects, camera);
 world kits `channel/h2/worlds/W##.json`; shot format `pipeline/h2/H2_SHOT_GUIDE.md` = the CORE (read it before planning) + topic modules `pipeline/h2/guide/*.md` (cars,
@@ -338,6 +343,24 @@ deck / boat side / ladder), `tow` (rescue), `surface` (the dead rising out of th
 wading arms over the water, splash crowns at footfalls + drips in the rain / on a wet plate, the hose mist in its core colour, water foley (wade steps,
 strokes, plunges, rising / climbing out, boats lapping; FOLEY_V 9) — `pipeline/h2/guide/water.md`, regress `m43_check`, fight-matrix rows `wade` /
 `water_waist` / `water_chest`.
+**45 = blasts, fire, smoke** (owner 2026-11-23 approved; renumbered from 44 — 44 = the E018 fight-read steps fix; h2-init writes 45): one explosion look — the fireball in the F17 flame style (one mass, one
+outline, licking tongues), a shock ring + a dust ring rolling along the ground, debris that lands and lies, a scorch, a smoke column that lingers, sorted at
+its ground line (also every sub-explosion and the door_blast core); the living near a blast THROWN (near) / KNOCKED onto the backside or a knee (mid) /
+FLINCH shielding the face (far), by distance in figure heights, through the knock-down / rise kit (actor `blast: false | "flinch" | "knock"`, explosion
+`blast`); a real explosion shakes the camera + a short flash (never a blow); people in `room_smoke` cover the mouth / crouch; blast / fire / smoke foley
+(FOLEY_V 10). Any level: steps `light_molotov` / `throw_molotov` (the pool is a `fuel_sheet`, the dead in it `burn`, crowds get a burn wave) /
+`throw_smoke`, objects `molotov`, `scorch`, `room_smoke` (a layer OVER the figures — never a depth fade), `smoke_grenade`, `stage.aftermath` (carry.mjs
+carries each blast's scorch / debris / column into the next shots on the same plate) — `pipeline/h2/guide/blasts-smoke.md`, regress `m45_check`.
+**46 = barricade pass** (owner 2026-11-23 approved, h2-init writes 46; 44 = the E018 fight-read fix, 45 = the parallel smoke / fire / explosion pass): one generic kit next to the
+one-off `door_hands` / `barricade` / `door_rack` / `porthole` (unchanged). At any level: OBJ `gap_arms` (the dead's arms through ANY gap — `shape`
+`slit` / `bars` / `boards` / `hole` / `car_window` / `under` / `over`; `faces`; `actors` behind drawn only inside the gap = stab / shoot a head through
+it as a normal strike target; `grab` wrist / collar / pack + `by` ally; `hits` / step `hit_arm { obj, chop }` — a chop is a dry dust puff, the forearm
+drops, never blood), OBJ `boards` (planks over a window / doorway in perspective, `by`: held up + hammered one by one at the board's height, `crack` /
+`off`), OBJ `furniture` (desk, table, wardrobe, fridge, sofa, bookshelf, cabinet, chair, mattress in 3-D: `yaw`, `lay`, `tilt` (a chair under a
+handle), `stack`, `moves[].by` pushed with push_walk, `topple`; pair_carry `load: "<kind>"`), OBJ `assault` (the door gives a finger's width per hit,
+`pieces` skid / shake / crack, `brace` actors jolt, `breach` opens a gap with arms, `collapse`), brace / pull / chop poses (`*46`), auto foley
+(nails, bangs, cracks, topples, chops). At motion 46: an arm by a written blow jerks back, a gap actor killed leaves its arms limp, a brace pose by an
+assault door jolts unnamed — `pipeline/h2/guide/barricades.md`, regress `m46_check`.
 **Scenes inside a car** (owner 2026-11-23, no motion level): `car_cabin` (view `side` = the car cut away on a tracking shot, `front` =
 through the windscreen, `rear` = from the back seat; the PLATE is the outside with no car in it), seats `driver` / `passenger` / `back` / `back2` /
 `back3` (`ride` + `seat`; a posed rider stays seated), the drive `speed` / `steer` / `brake` / `bumps` / `crash` moves the riders; a car seen from
