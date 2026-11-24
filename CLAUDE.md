@@ -107,7 +107,8 @@ new engine pass goes into its module (or a new one listed in the core's table), 
    zoom 1 (owner 2026-11-01); a plate measured much bigger gets a painted margin (`plate-extend.mjs`, framing below).
    Every painted door, shutter, gate or ramp that a shot opens or shuts is measured into `plates_meta[plate].doors`
    (`pipeline/h2/plate_zoom.py`; H2_SHOT_GUIDE "Doors that move") — owner 2026-10-21: the moving door must match the painted
-   door's shape, angle and look; shots name it (`rolldoor`/`hinge` `door`), never a guessed box.
+   door's shape, angle and look; shots name it (`rolldoor`/`hinge` `door`), never a guessed box. Every painted fence / wall / gate / roof edge a
+   figure crosses or climbs is measured the same way into `plates_meta[plate].obstacles` (`obstacle_zoom.py`; guide/climbing.md).
 6. **Plan**: one `h2/parts/pNN.json` per script part (H2_SHOT_GUIDE §2–§5; detailed motion on every action line — fight/mocap
    poses, small acting, living crowds: §3 rule 10, owner 2026-11-02; parallel agents, 1–2 parts each; each
    validates + previews its shots: `node pipeline/h2/validate.mjs <dir> --file h2/parts/pNN.json`,
@@ -370,6 +371,17 @@ crush|strain }` (jolt, clutch, knee, cry — no blood) and step `treat { how: to
 an ally's `tend`; the dressing appears when it ends); fight-gen / fight-level read a hurt hero as a handicap; foley FOLEY_V 11; gate
 `node pipeline/h2/injury-check.mjs <ep> --part N` clean (SIDE / RUN / TWOHAND / HAND / KICK / POP / GONE / ITEM / LOW; h2-merge runs it) —
 `pipeline/h2/guide/injuries.md`, regress `m47_check`. Index 0 = left / support side, 1 = right / the prop hand.
+**Climbing / crossing** (2026-11-24, no motion level): every fence / wall / gate / barrier / sill / roof edge / crate / car / pipe / rope / ladder a
+figure gets over or onto is MEASURED like a door — `plates_meta[plate].obstacles[name] = { kind, line (foot line), top (the painted top edge, line[0]
+under top[0]), w?, see_through?, gaps?, holds? }` (`python pipeline/h2/obstacle_zoom.py <ep> <plate> box out.png --line … --top … --name … --write`;
+engine-drawn fence / barrier / ladder / rope / site_cabin objects with an id are obstacles by themselves). Then ONE step: `cross { obstacle, at?, how?,
+to?, boost?, pass?, grab? }` (auto vault / step / mantle / scramble / climb_over / pull_up by the height in the actor's figure units, its combat level and
+its injury — ELITE vaults, ORDINARY scrambles, a bad leg never vaults, a bad arm needs a boost; hands ON the painted top, feet on the face, the body over,
+the landing, a roll from high; a solid painted obstacle hides the body behind it by a plate cut-out, a see-through one draws its mesh / bars over it; a
+long gun is slung for the climb with a loadout slot) and `climb { obstacle, dir: up|down, how?: mantle|pull_up|ladder|pipe|rope|holds|jump|hang_drop,
+help?: "<ally on top>" }`; the dead `press` against it (fingers through mesh, arms through bars, drawn fences bulge, `collapse`), never climb.
+Never walk a figure through a measured obstacle: gate `node pipeline/h2/cross-check.mjs <ep> --part N` clean (THROUGH / HANDS / INJURY / HIGH /
+LONGGUN / DEAD / NOOB; h2-merge runs it); foley FOLEY_V 12 — `pipeline/h2/guide/climbing.md`, regress `climb_check`.
 **48 = crowd push** (2026-11-24, h2-init writes 48): things knocked over by a crowd / the dead / a shove / a vehicle — 3-D kit `crowd_barrier` / `road_barrier` / `cone` / `bin` / `cart` / `street_sign` / `stall` / `shop_shelf` / `scaffold_tower` / `glass_pane` / `camp_tent` (pushable by default), a PAINTED thing cut out of the plate (OBJ `pushable { name }` from `plates_meta[plate].pushables` — front `quad` + `poly` + `twin` painted without it, or the keys inline), `pushable: true | {…}` on furniture / crush_rail / barrier / fence / shelf / tent / any object, climbing-pass obstacles with `pushable`. At any level: pressure by count + push direction (crowd members' paths, runners harder, actors, `press` keys, opposite sides cancel) → wobble → skid → tip → bounce → rest, `mass` light (kicked aside by one body) / medium / heavy (only rocks), spills (`spill` cans / bottles / papers / boxes / fruit / rubbish / tubes), glass cracks then bursts, carts roll, post signs swing, tents fold; crowd members HELD at a standing thing until it gives, then flood over it (some stumble / fall and get up); steps `press { obj }`, `shove_obj { obj, kick? }` (knocks the dead under it down — never a kill), `topple { obj, dir }`; keys `give_at`, `topple`, `down`, `pin`, `fall`; vehicles knock pushables by themselves; carry.mjs writes `stage.pushDown` into the next shots of the place. At motion 48: every plates_meta pushable is live unnamed and every solid obstacle holds crowds. Gate `node pipeline/h2/push-check.mjs <ep> --part N` clean (CROSS / STAND / HEAVY; h2-merge runs it); foley FOLEY_V 13 (`cp-*`) — `pipeline/h2/guide/crowd-push.md`, regress `cp48_check`.
 **Scenes inside a car** (owner 2026-11-23, no motion level): `car_cabin` (view `side` = the car cut away on a tracking shot, `front` =
 through the windscreen, `rear` = from the back seat; the PLATE is the outside with no car in it), seats `driver` / `passenger` / `back` / `back2` /

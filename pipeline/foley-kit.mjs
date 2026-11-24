@@ -169,6 +169,17 @@ const R = {
   "dress-strap": { mix: "soft", opt: ["--first", "--len", "1.4"], src: ["cloth-strip-tear", "tape-rip-wrap"] },
   "pills": { mix: "soft", opt: ["--first", "--len", "1.1"], src: ["pills-shake", "pill-box-rattle"] },
   "drink-gulp": { mix: "soft", opt: ["--first", "--len", "1.2"], src: ["drink-gulp-small", "bottle-gulp"] },
+  // climbing / crossing (climb pass 2026-11-24): hands and boots on a chain-link fence / steel / a wall / a rope, a landing on both feet,
+  // a fence shaken by a climber, hit and strained by the dead, coming down
+  "climb-fence": { mix: "normal", opt: ["--first", "--len", "0.9"], src: ["fence-rattle", "wire-fence-twang", "fence-wire-rattle"] },
+  "climb-metal": { mix: "normal", opt: ["--first", "--len", "0.9"], src: ["climb-scramble-metal", "climb-steel-lattice", "boots-climb-truck"] },
+  "climb-wall": { mix: "soft", opt: ["--first", "--len", "0.9"], src: ["brick-set-down", "boxes-climb-scramble", "body-slide-wall"] },
+  "climb-rope": { mix: "soft", opt: ["--first", "--len", "0.9"], src: ["rope-creak", "rope-creak-wind", "rope-ladder-climb"] },
+  "land-feet": { mix: "normal", opt: ["--first", "--len", "0.8"], src: ["jump-land-tarmac", "boots-land-concrete", "boots-land-stone", "drop-land-concrete"] },
+  "fence-rattle": { mix: "normal", opt: ["--first", "--len", "1.4"], src: ["fence-rattle", "fence-wire-rattle"] },
+  "fence-hit": { mix: "loud", opt: ["--first", "--len", "1.6"], src: ["zombies-hit-mesh-fence"] },
+  "fence-strain": { mix: "normal", opt: ["--first", "--len", "2.6"], src: ["chain-link-fence-strain", "fence-wire-sing", "fence-sing"] },
+  "fence-collapse": { mix: "loud", opt: ["--first", "--len", "2.4"], src: ["chain-link-fence-collapse", "fence-crash"] },
   // doors
   "door-open":{ ...DOOR, src: ["door-creak-open", "door-wood-open", "door-creak-open-soft", "door-creak-push"] },
   "door-open-metal": { ...DOOR, src: ["door-open-metal", "door-creak-metal", "door-creak-steel"] },

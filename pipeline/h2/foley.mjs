@@ -480,6 +480,18 @@ function runShot(s) {
       add("e039b", e.g, at, (e.vol ?? 0.8) * (sz ? clamp(sz.k, 0.6, 1.1) : 1), e.why, e.key, { pan, dist: sz ? sz.dist : 0, room: indoor && !/crash|rumble/.test(e.g) });
     }
   }
+  // ---- climb / cross pass (2026-11-24): hands and boots on a fence / bars / a wall / a rope, a grunt on the pull, the landing, a chain-link
+  // fence rattling under a climber, the dead hitting / straining it, a fence going down (H2Stage.CLIMB.events; nothing unless a shot crosses)
+  if (H2Stage.CLIMB && H2Stage.CLIMB.events) {
+    let ev = []; try { ev = H2Stage.CLIMB.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const A = e.actor ? S.actors[e.actor] : null, sz = A ? sizeOf(A, at) : null;
+      if (sz && !sz.vis) continue;
+      const pan = sz ? sz.pan : Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0;
+      add("climb", e.g, at, (e.vol ?? 0.7) * (sz ? clamp(sz.k, 0.6, 1.1) : 1), e.why, e.key, { pan, dist: sz ? sz.dist : 0, room: indoor && !/collapse|strain/.test(e.g) });
+    }
+  }
   // ---- doors: `hinge` / `rolldoor` keys
   const pm = E.plates[s.stage.plate] || {};
   for (const ob of S.objs || []) {
