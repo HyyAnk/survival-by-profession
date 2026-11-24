@@ -156,6 +156,14 @@ for (const p of problems) log(`  ! ${p}`);
   if (rows.length > 25) log(`  ! fight-read: … ${rows.length - 25} more in h2/fight_read.json`);
   log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → fix the part files (pipeline/h2/FIGHT_READ_BRIEF.md; node pipeline/h2/fight-read.mjs <ep dir> --check --part N)` : `  ${sum}`);
 }
+// text fits the frame and reads in time (owner 2026-11-24, H2-E018 25:05 / 5:47 / 5:31): text-fit.mjs — CROP / LATE / SQUEEZE
+{
+  const tx = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "text-fit.mjs"), dir, "--report", "--json", path.join(dir, "h2", "text_fit.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const lines = (tx.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^text-fit:/.test(l)) || `text-fit: failed (${(tx.stderr || "").trim().split("\n").pop() || tx.status})`;
+  const rows = lines.filter((l) => /^(CROP|LATE|SQUEEZE)\s/.test(l));
+  for (const l of rows.slice(0, 25)) log(`  ! text-fit: ${l}`);
+  log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → move / resize the note, phone or screen (node pipeline/h2/text-fit.mjs <ep dir> --part N)` : `  ${sum}`);
+}
 // plate margins (2026-11-23 debt pass, backlog: a reused plates_meta.ext stretched plates, H2-E018 v05): ext-check.mjs
 {
   const { checkExt } = await import("./ext-check.mjs");

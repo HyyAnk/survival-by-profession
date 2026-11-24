@@ -76,4 +76,66 @@
       }
     }
     HOOKS.onMount("m44_steps", { pre: (S) => { preBrace(S); pre44(S); } });
+
+    // A PLATE DOOR GOES WITH ITS PLATE (owner 2026-11-24, H2-E018 14:43: "the door of the scene before is still drawn in the next").
+    // A `plate_fade` to ANOTHER place (the back stair → the biology prep room inside one shot) swept the new picture in, but a moving
+    // door measured on the old plate (hinge / rolldoor / slidedoor / shutter { door }) is cut from the OLD painting and stayed on top —
+    // a stair-landing door floating over the prep room's cabinets. At motion ≥ 44 such a door fades out under the same sweep, at
+    // its own spot (the mask's coverage at the door's centre), when the faded-in plate has no door of that name in plates_meta
+    // (a lights-off twin of the same camera keeps its doors: the door stays, as before). Region-limited fades are left alone.
+    const covAt44 = (P, x, y) => {
+      const E = P.E, o = P.o; if (!E || !E.st || !E.img || E.img.getAttribute("opacity") === "0") return 0;
+      if (E.st[0].getAttribute("stop-color") === "#000") return 0;
+      const o1 = +E.st[1].getAttribute("offset") || 0, o2 = Math.max(o1, +E.st[2].getAttribute("offset") || 0), dir = o.dir || "right";
+      const s = dir === "left" ? 1 - x / 1920 : dir === "down" ? y / 1080 : dir === "up" ? 1 - y / 1080 : x / 1920;
+      if (s <= o1) return 1; if (s >= o2) return 0; return 1 - (s - o1) / Math.max(1e-6, o2 - o1);
+    };
+    // TEXT READS BEFORE THE VOICE ENDS, AND FITS (owner 2026-11-24, H2-E018 25:05: "the paper's text comes up far slower than the voice —
+    // it should be written before the voice finishes"; 5:47: "notes cropped, the content does not all show"). At motion ≥ 44:
+    //  · paper (plain or `fit`) / screen rows: the last row is written by 70 % of the shot (the narration reads them; a reveal that
+    //    started late gets until 85 %) — `step` shrinks to fit (never under 0.3 s a row); an earlier plan stays as written;
+    //  · word (painted / written word): its reveal ends by 75 % of the shot;
+    //  · a plain paper whose rows do not fit its height / width (title + lines at the 46 px pitch) is drawn with the auto-fit layout
+    //    (`fit: true`, H2-E033: smaller hand, wrapped lines) instead of running off the sheet.
+    // Copies only (the shot's data stays as written); the draw reads the copy. Guide: pipeline/h2/guide/everyday-acting.md "Motion 44 also".
+    {
+      const fitEnd44 = (at, n, step, dur, tail) => {
+        if (!(dur > 0) || !(n > 0)) return step;
+        const T = at > 0.5 * dur ? Math.max(at + 0.3 + n * 0.3, 0.85 * dur) : 0.7 * dur, end = at + 0.3 + (n - 0.1) * step + (tail || 0);
+        return end <= T ? step : Math.max(0.3, (T - at - 0.3 - (tail || 0)) / (n - 0.1));
+      };
+      const wrap44 = (name, fix) => {
+        const P0 = OBJ[name]; if (!P0) return;
+        OBJ[name] = { ...P0, make: (g, o, id) => { const S = o && o._stage; if (!S || !S.m44) return P0.make(g, o, id); const o2 = fix({ ...o }, S); const E = P0.make(g, o2, id); if (E && typeof E === "object") E._o44 = o2; return E; },
+          draw: (E, o, t, on, S) => P0.draw(E, (E && E._o44) || o, t, on, S) };
+      };
+      wrap44("paper", (o, S) => {
+        if (o.chalk) return o;
+        const n = (o.lines || []).length + (o.title ? 1 : 0), w = o.w || 520, h = o.h || 380, at = +o.at || 0;
+        const longest = Math.max(0, ...(o.lines || []).map((s) => String(s).length * 32 * 0.56), o.title ? String(o.title).length * 32 * 0.62 : 0);
+        if (!o.fit && (60 + (n - 1) * 46 + 22 > h || longest > w - (o.notebook ? 80 : 50))) o.fit = true;
+        o.step = fitEnd44(at, n, o.step || 0.6, S.shotDur, 0);
+        return o;
+      });
+      wrap44("screen", (o, S) => { const n = (o.lines || []).length; if (n) o.step = fitEnd44(+o.at || 0, n, o.step || 0.35, S.shotDur, 0); return o; });
+      wrap44("word", (o, S) => { const at = +o.at || 0, d = o.dur || 1.5, dur = S.shotDur; if (dur > 0 && at + d > 0.75 * dur && at < 0.6 * dur) o.dur = Math.max(0.5, 0.75 * dur - at); return o; });
+    }
+
+    HOOKS.onFrame("m44_door_fade", (S) => {
+      if (!S.m44 || !S.objs) return;
+      const fades = S.objs.filter((ob) => ob.o && ob.o.type === "plate_fade" && !ob.o.region && ob.o.plate && ob.o.plate !== S.plate);
+      if (!fades.length) return;
+      for (const ob of S.objs) {
+        const E = ob.E; if (!E || !E.plateDoor || !E.D || !E.G || typeof ob.o.door !== "string") continue;
+        const Q = E.D.quad || []; if (!Q.length) continue;
+        const cx = Q.reduce((a, p) => a + p[0], 0) / Q.length, cy = Q.reduce((a, p) => a + p[1], 0) / Q.length;
+        let keep = 1;
+        for (const P of fades) {
+          const m = typeof plateMeta === "function" ? plateMeta(P.o.plate) : (data().plates || {})[P.o.plate];
+          if (m && m.doors && m.doors[ob.o.door]) continue; // the new picture has this door too
+          keep = Math.min(keep, 1 - covAt44(P, cx, cy));
+        }
+        if (keep < 0.999) { E.G.style.opacity = keep.toFixed(3); E._pf44 = true; } else if (E._pf44) { E.G.style.opacity = ""; E._pf44 = false; }
+      }
+    }, 5);
   }

@@ -91,6 +91,48 @@ anywhere. The riders lurch, bounce and lean with the drive by themselves — no 
 - vehicle `cruise: units/s | [[t, v]]` (3-D vehicles: motion ≥ 24 or `mesh: true`) — the wheels roll and the speed effects run while the
   car holds its `x, y` (no `moves`). Match it to the scroll: wheels look right at cruise ≈ scroll speed ÷ the car's `s`.
 
+## Army-truck cab (`body: "truck"`, engine pass 2026-11-24)
+
+Owner on H2-E018 (24:38–26:47): "the scene inside the truck is not reasonable" — painted cab plates with stick figures on guessed chairs and
+props hanging in the air. Code: `channel/h2/src/stage/99g_truck_cab.js` (registers `CAB37.BODIES.truck`; `99f_car_cabin.js` dispatches to
+it). Additive, no motion level: a cabin without `body` draws exactly as before. Demo: `episodes/H2-E018_teacher_zombie/h2/_demo/truckcab_gen.mjs`
+→ `truckcab_demo.json` (`preview.mjs … --file h2/_demo/truckcab_demo.json --tag truckcab`). Built in E018 p05 / p06 (sh_s5_055 … sh_s6_019).
+
+```json
+{ "type": "car_cabin", "id": "cab", "body": "truck", "view": "side", "speed": 0.7,
+  "fit": { "radio": { "talk": [[0.4, 5]] }, "rack": "rifle", "extinguishers": 2, "box": { "out": [[0.2, 0], [0.85, 1]], "open": [[0.9, 0], [1.5, 1]] },
+           "can": true, "lap": [{ "seat": "back" }, { "seat": "back2" }] } }
+```
+A forward-control (cab-over) military truck cab with a crew row, olive like the exterior `army_truck`: flat upright two-pane windscreen,
+steel dashboard with gauges, a near-horizontal wheel, gear lever, ribbed floor. **Right-hand drive by default** (British Army; `rhd: false` =
+wheel on the left). Every rider sits ON a bench (hip on the cushion, thighs level, feet flat on the floor — pose `truck_sit`).
+- **Seats**: `driver`, `mid`, `passenger` (front bench) + `back` (behind the driver), `back2` (behind the passenger), `back3` (middle) on the
+  crew bench. `fit.crew: false` = a short two-door cab (no crew row; the rear wall right behind the front bench).
+- **Views**: `side` (s 5.6) = the near wall cut away like a set section: roof / front face / floor slab cut edges, benches, feet on the floor,
+  the box under the passenger place, the front wheel under the cab turning, the canvas-covered bed behind. `face: 1` (nose right) shows the
+  truck's LEFT side (passenger + back2 near), `face: -1` the driver's side. Wheels on stage y ≈ 1037 by default — `ground: <y>` puts them on a
+  plate's road. `front` (s 9, the cab face low in frame) = from ahead through the two panes: front bench, the crew peeking between, the rack
+  on the rear wall; a `mid` rider sits behind the centre pillar (use it in side / rear). `rear` (s 9) = from the crew bench: the front bench
+  back with its extinguishers, the dashboard radio, the windscreen + door windows with the road coming at you; crew riders are big
+  over-the-shoulder figures in the corners.
+- **`fit`** — the fittings are part of the drawing (they sit on their surfaces and ride with the cab; never loose `prop` objects in a cab):
+  `radio: true | { talk: [[t0, t1]] }` (a set on the dashboard; talk = lamp blinks + rings from the speaker; side + rear, its back in front);
+  `rack: "rifle" | "empty" | { gun: true, until: t }` (rear wall above the passenger-side crew place; `until` = lifted out at t — pair it with
+  the rider's `wear: "rifle_slung"`; front view, an edge-on stub in side view); `extinguishers: 0..2` (+ `band`) clipped to the back of the
+  front bench (side + rear); `box: true | { out, open, mags: 6, rations: true }` (the steel box under the passenger place slides forward and
+  opens — magazines + a rations crate; side view); `can: true | "#hex"` (10 L water can on the floor between the rows; side);
+  `lap: [{ seat, item: "retort_stand" | "carbine", rot, dx }]` (a long thing across a seated rider's thighs, rides with them; side view);
+  `card: { at, to: "passenger", off: 0.8 }` (the driver's free hand leaves the rim `off` s before `at`, reaches across and lets a laminated
+  card go at `at` — it drops into that lap; any view).
+- **Rider poses** (every cabin, not only the truck): an arms ARRAY works on the seated legs (`{ arms: [{ ik: [-24, -40] }, { ik: [12, -27] }] }`);
+  `"wheel"` in it = that hand keeps the seat's grip (`{ arms: ["wheel", { a: 60, e: 60 }] }` = one hand on the rim); a full pose object with
+  its own `legs` (e.g. `lean: 30` to reach down into the box) is kept as written.
+- **Plates**: side = a lateral plate with its ground near the wheel line (`meadow_dawn`, `primary_x_day`, `layby_dusk`); front / rear = a plate
+  along a road with `vp` (`hillroad_day` [950, 250], `highstreet_day` [1460, 580]); dawn on a day plate = `light: "dawn"` + a cool tint.
+- **Truck limits**: laps, box and can draw only in the side view; in the side view the far-lane rider sits behind the near one (the driver is
+  mostly hidden behind the passenger with `face: 1` — use `face: -1` or the front view for her); the rack rifle in the front view sits high on
+  the rear wall (it can read as "on the roof" at a glance); the front view is mostly the flat cab face — push the camera in to the panes.
+
 ## Known limits
 
 - The front / rear flow is a cross-faded zoom of one plate: fine in motion, it can look doubled on a plate with big sharp shapes close to the

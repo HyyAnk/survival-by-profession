@@ -25,8 +25,10 @@
     const plateHref = (S) => (data().plateUrl || "assets/img/h2/{id}.jpg").replace("{id}", S.plate);
     const crashOf = (o) => (o.crash == null ? null : typeof o.crash === "number" ? { at: o.crash, power: 1 } : { at: o.crash.at ?? 0, power: o.crash.power ?? 1 });
     const SEATS = ["driver", "passenger", "back", "back2", "back3"];
-    const cabS = (o) => o.s ?? ((o.view || "side") === "side" ? 6.2 : (o.view === "front" ? 9.5 : 10));
-    const cabXY = (o, s) => ((o.view || "side") === "side" ? [o.x ?? 960 - 14 * s * (o.face || 1), o.y ?? 528] : [o.x ?? 960, o.y ?? 540]); // side: the whole car centred
+    // 2026-11-24 truck cab pass: other cabin bodies register here (`body: "truck"` → 99g_truck_cab.js); no body = the saloon below, unchanged
+    const BODIES = {}, TB = (o) => (o.body && BODIES[o.body]) || null;
+    const cabS = (o) => o.s ?? (TB(o) ? TB(o).s[o.view || "side"] : (o.view || "side") === "side" ? 6.2 : (o.view === "front" ? 9.5 : 10));
+    const cabXY = (o, s) => (TB(o) ? TB(o).xy(o, s) : (o.view || "side") === "side" ? [o.x ?? 960 - 14 * s * (o.face || 1), o.y ?? 528] : [o.x ?? 960, o.y ?? 540]); // side: the whole car centred
 
     // ------------------------------------------------------------------ the drive: speed, distance, lurch, roll, bounce (pure functions of t)
     function vAt(o, t) {
@@ -81,6 +83,7 @@
     // ------------------------------------------------------------------ geometry per view (local units = rig units, origin = o.x / o.y)
     // seat → { x, y (the rider's root), k (scale), lane: "near" | "far" | "mid" }
     function seatGeo(o, sk) {
+      if (TB(o)) return TB(o).seatGeo(o, sk);
       const view = o.view || "side", rhd = !!o.rhd;
       const lane = (q) => { const left = rhd ? q === "passenger" || q === "back2" : q === "driver" || q === "back"; return left ? "L" : "R"; };
       if (view === "side") {
@@ -102,6 +105,7 @@
       return { x: 76 * sx(sk), y: 100, k: 1.05, lane: "back", row: 1 };
     }
     const wheelGeo = (o) => { // the steering wheel centre (local) for this view
+      if (TB(o)) return TB(o).wheelGeo(o);
       const view = o.view || "side", g = seatGeo(o, "driver");
       if (view === "side") return { c: [g.x + 17 * g.k, -8 - (34 - g.y)], k: g.k, lane: g.lane };
       if (view === "front") return { c: [g.x, 1.5], k: 1 };
@@ -153,7 +157,8 @@
       E.dashG = o.road && view !== "side" ? el("path", { fill: "#e9e4d2", opacity: 0.9 }, OUT) : null;
       // ---- the cabin
       const W = view === "side" ? sideWins() : null;
-      if (view === "side") buildSide(E, o, L, g, { col, trim, seatC, lining, dash, W, defs, cid });
+      if (TB(o)) { E.body = TB(o); TB(o).build(E, o, L, g, { defs, cid }); }
+      else if (view === "side") buildSide(E, o, L, g, { col, trim, seatC, lining, dash, W, defs, cid });
       else if (view === "front") buildFront(E, o, L, g, { col, trim, seatC, lining, dash, defs, cid });
       else buildRear(E, o, L, g, { col, trim, seatC, lining, dash, defs, cid });
       // ---- light over everything inside (stage coords): street-lamp sweeps, the glare of headlights, the dash glow at night
@@ -349,8 +354,8 @@
           St.tiles.forEach((im, i) => { const gi = base + i - 1, x0 = (i - 1) * Wd - fr - 7.5, flip = ((gi % 2) + 2) % 2 === 1; im.setAttribute("transform", flip ? `translate(${r2(x0 + Wd)},0) scale(-1,1)` : `translate(${r2(x0)},0)`); });
         }
         // the wheels roll with the ground
-        const rot = ((dist * k) / (SIDE_WR * s)) / D2R;
-        E.wheels.forEach((W2) => { W2.wg.setAttribute("transform", `translate(${W2.cx},${SIDE_GROUND - SIDE_WR})`); W2.sp.setAttribute("transform", `rotate(${r1(rot % 360)})`); });
+        const rot = ((dist * k) / ((E.wheelR ?? SIDE_WR) * s)) / D2R;
+        E.wheels.forEach((W2) => { W2.wg.setAttribute("transform", `translate(${W2.cx},${W2.cy ?? SIDE_GROUND - SIDE_WR})`); W2.sp.setAttribute("transform", `rotate(${r1(rot % 360)})`); });
         const lit = o.lights != null ? o.lights === true || inRanges(o.lights, t) : !!o.night;
         E.beam.setAttribute("opacity", lit ? 0.35 : 0); E.tail.setAttribute("fill", lit || lurchAt(o, t) > 0.25 ? "#ff4a3a" : "#9b2a22");
         // near posts (only when asked: `posts`) flick past in front of the car
@@ -379,20 +384,20 @@
       }
       // the wheel turns with `steer`
       if (E.wheelRim && view === "side") {
-        const WG = wheelGeo(o), c = WG.c, a = -16 * D2R, ry = 11 * WG.k, rx = 2.4 * WG.k, ca = Math.cos(a), sa = Math.sin(a);
+        const WG = wheelGeo(o), c = WG.c, a = (WG.tilt ?? -16) * D2R, ry = (WG.ry ?? 11) * WG.k, rx = (WG.rx ?? 2.4) * WG.k, ca = Math.cos(a), sa = Math.sin(a);
         const P = []; for (let i = 0; i <= 24; i++) { const q = (i / 24) * 2 * Math.PI, ex = rx * Math.cos(q), ey = ry * Math.sin(q); P.push([c[0] + ex * ca - ey * sa, c[1] + ex * sa + ey * ca]); }
         E.wheelRim.setAttribute("d", ptsD(P));
       }
       if (E.wheelSp) {
-        const c = E.wheelC, a = steer * 120 * D2R * (view === "rear" ? 1 : -1), rx = view === "front" ? 10.5 : 10, ry = view === "front" ? 9 : 8;
+        const c = E.wheelC, a = steer * 120 * D2R * (view === "rear" ? 1 : -1), rx = E.wheelRx ?? (view === "front" ? 10.5 : 10), ry = E.wheelRy ?? (view === "front" ? 9 : 8);
         let d = ""; for (const q of [0, Math.PI * 0.85, Math.PI * 1.15]) { const qq = q + a + Math.PI / 2; d += `M${r2(c[0])},${r2(c[1])} L${r2(c[0] + rx * Math.cos(qq))},${r2(c[1] + ry * Math.sin(qq))} `; }
         E.wheelSp.setAttribute("d", d);
       }
       // wipers (front / rear views)
       if (E.wipers) {
         const wOn = o.wipers === true || (o.rain && o.wipers == null) || inRanges(Array.isArray(o.wipers) ? o.wipers : null, t);
-        const ph = wOn ? (1 - Math.cos(((t * 0.95) % 1) * 2 * Math.PI)) / 2 : 0, base = view === "front" ? 6 : -4.5, sgn = view === "front" ? -1 : -1;
-        E.wipers.forEach((wp, i) => { const px = view === "front" ? (i ? 14 : -30) : (i ? -14 : 30) * -1, len = view === "front" ? 34 : 38, a = (i ? 4 : 2) * D2R + ph * 1.75; const dir = view === "front" ? 1 : -1; wp.setAttribute("d", `M${px},${base} L${r2(px + dir * len * Math.cos(a))},${r2(base + sgn * len * Math.sin(a))}`); });
+        const ph = wOn ? (1 - Math.cos(((t * 0.95) % 1) * 2 * Math.PI)) / 2 : 0, base = E.wipe ? E.wipe.base : view === "front" ? 6 : -4.5, sgn = view === "front" ? -1 : -1;
+        E.wipers.forEach((wp, i) => { const px = E.wipe ? E.wipe.px[i] : view === "front" ? (i ? 14 : -30) : (i ? -14 : 30) * -1, len = E.wipe ? E.wipe.len : view === "front" ? 34 : 38, a = (i ? 4 : 2) * D2R + ph * 1.75; const dir = view === "front" ? 1 : -1; wp.setAttribute("d", `M${px},${base} L${r2(px + dir * len * Math.cos(a))},${r2(base + sgn * len * Math.sin(a))}`); });
       }
       // dome light at night, the dash glow pulse
       if (E.dashGlow && o.night && E.dashGlow.tagName === "ellipse") E.dashGlow.setAttribute("opacity", r3((view === "rear" ? 0.3 : 0.16) + 0.02 * Math.sin(t * 3)));
@@ -402,6 +407,7 @@
         if (r) { const u = (t - r[0]) / Math.max(0.1, r[1] - r[0]), k2 = Math.sin(Math.PI * u), vp = o.vp || [960, 500]; E.glare.setAttribute("cx", r1(vp[0] + (view === "side" ? (u - 0.5) * -1600 * f : 0))); E.glare.setAttribute("cy", r1(vp[1] + 20)); E.glare.setAttribute("rx", r1(220 + 900 * k2)); E.glare.setAttribute("ry", r1(160 + 600 * k2)); E.glare.setAttribute("opacity", r3(0.85 * k2)); }
         else E.glare.setAttribute("opacity", 0);
       }
+      if (E.body) E.body.draw(E, o, t, on, S, T);
       glassFx(E, o, t, s, f, T);
     }
     // roadside posts (and lane dashes) in perspective from the vp: receding (front view) or coming at the camera (rear view)
@@ -451,7 +457,7 @@
         }
       }
       if (!E.local.includes(G)) G.setAttribute("transform", T);
-      const view = E.view, area = view === "side" ? E.W.front : view === "front" ? FRONT.win : REAR.win;
+      const view = E.view, FW = E.FW || FRONT, RW = E.RW || REAR, area = view === "side" ? E.W.front : view === "front" ? FW.win : RW.win;
       const bb = area.reduce((a, p) => [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[2], p[0]), Math.max(a[3], p[1])], [1e9, 1e9, -1e9, -1e9]);
       if (E.rain) {
         const v = vAt(o, t), rr = rng(hash("rain37" + (o.id || ""))); let d = "", dd = "";
@@ -477,7 +483,7 @@
       for (const Sl of E.slaps) {
         const q = Sl.q, dur = q.dur ?? 1.6, u = (t - q.t) / dur;
         if (u < 0 || u > 1) { Sl.g.setAttribute("opacity", 0); continue; }
-        const Wp = view === "side" ? E.W[q.win === "back" ? "back" : "front"] : view === "front" ? FRONT.win : q.win === "left" ? REAR.left : q.win === "right" ? REAR.right : REAR.win;
+        const Wp = view === "side" ? E.W[q.win === "back" ? "back" : "front"] : view === "front" ? FW.win : q.win === "left" ? RW.left : q.win === "right" ? RW.right : RW.win;
         const B0 = Wp.reduce((a, p) => [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[2], p[0]), Math.max(a[3], p[1])], [1e9, 1e9, -1e9, -1e9]), hw = 960 / s - 6, hh = 540 / s;
         const B = [Math.max(B0[0], -hw), Math.max(B0[1], -hh), Math.min(B0[2], hw), Math.min(B0[3], hh)]; // only the part of the glass inside the frame
         const px = lerp(B[0] + 4, B[2] - 4, q.u ?? 0.5), rise = smooth(clamp(u / 0.12, 0, 1)), drag = smooth(clamp((u - 0.55) / 0.45, 0, 1));
@@ -498,6 +504,7 @@
 
     // ------------------------------------------------------------------ riders: the seat (place, size, depth, default pose, sway)
     function seatPose(o, sk, t) {
+      if (TB(o)) return TB(o).seatPose(o, sk, t);
       const view = o.view || "side", G = seatGeo(o, sk), steer = kvC(o.steer, t, 0);
       if (sk !== "driver" || o.hands === false) return SIT_LEGS[view];
       const W = wheelGeo(o), c = W.c, k = G.k;
@@ -515,7 +522,7 @@
       return { view: "back", bob: 34, ht: 2, legs: [{ ik: [-8, -24], bend: "up" }, { ik: [8, -24], bend: "up" }], arms: [{ ik: rel(H0) }, { ik: rel(H1) }] };
     }
     function seatAt(o, sk, t, S) {
-      sk = SEATS.includes(sk) ? sk : "driver";
+      sk = (TB(o) ? TB(o).seats : SEATS).includes(sk) ? sk : "driver";
       const view = o.view || "side", G = seatGeo(o, sk), f = view === "side" ? o.face || 1 : 1, s0 = cabS(o);
       const [X, Y] = cabXY(o, s0), Z0 = o.z ?? CABZ, sh = shakeAt(o, t);
       const lag = 0.05, Lr = lurchAt(o, t - lag), R = rollAt(o, t - lag), Bv = bounceAt(o, t - lag * 0.8);
@@ -528,12 +535,21 @@
     }
     // a rider with its own pose steps keeps its seat: a named arm pose is mixed onto the seated legs (and the blend starts from the seat)
     function seatCur(o, A, cur, t, S, p) {
-      const view = o.view || "side", legs = SIT_LEGS[view];
+      const view = o.view || "side", legs = (TB(o) ? TB(o).legs : SIT_LEGS)[view];
       const mix = (q) => {
         if (!q || q === "stand" || q === "z_stand") return p.pose;
-        if (typeof q === "string") { if (/^car_|^drive/.test(q) || q === legs) return q; return view === "side" ? { legs, arms: q } : { legs, arms: q, view: view === "front" ? "front" : "back" }; }
-        if (typeof q === "object" && !q.legs && (q.base || q.arms)) return { ...q, legs };
+        if (typeof q === "string") { if (/^car_|^drive|^truck_/.test(q) || q === legs) return q; return view === "side" ? { legs, arms: q } : { legs, arms: q, view: view === "front" ? "front" : "back" }; }
+        if (typeof q === "object" && !q.legs && (q.base || q.arms)) return wheelArms({ ...q, legs });
         return q;
+      };
+      const wheelArms = (q) => { // 2026-11-24: per-arm `arms: [{ ik }, …]` on the seated legs (the pose mixer only takes a NAMED arms pose);
+        // "wheel" in it = that hand keeps the seat's grip (driver: on the rim), the other does the pose
+        if (!Array.isArray(q.arms)) return q;
+        const sp = typeof p.pose === "string" ? (POSE[p.pose] ? POSE[p.pose]() : {}) : p.pose || {};
+        const lp = typeof q.legs === "string" && POSE[q.legs] ? POSE[q.legs]() : {};
+        const out = { ...lp, ...q, legs: lp.legs || q.legs, arms: q.arms.map((a, i) => (a === "wheel" ? (sp.arms && sp.arms[i]) || { a: 30, e: 36 } : a)), view: q.view || lp.view || sp.view };
+        if (typeof q.bob !== "number" && lp.bob != null) out.bob = lp.bob;
+        return out;
       };
       const posed = !!A.do && A.do.some((s2) => s2.pose && s2.t <= t);
       if (posed) { cur.pose = mix(cur.pose); cur.prevPose = cur.prevPose === "__gait" ? p.pose : mix(cur.prevPose); }
@@ -546,7 +562,8 @@
       seat: (o, sk, t, S) => seatAt(o, sk, t, S),
       seatCur: (o, A, cur, t, S, p) => seatCur(o, A, cur, t, S, p),
       seats: SEATS,
-      keys: ["type", "id", "view", "x", "y", "s", "face", "rhd", "color", "trim", "seat", "lining", "speed", "steer", "bumps", "rough", "brake", "crash", "run", "night", "lamps", "rain", "wipers", "crack", "slap", "glare", "flow", "vp", "posts", "road", "blur", "hands", "oy", "z", "at", "until"],
+      seatsFor: (o) => (TB(o) ? TB(o).seats : SEATS), // validate: the seats of this cabin's body
+      keys: ["type", "id", "view", "x", "y", "s", "face", "rhd", "color", "trim", "seat", "lining", "speed", "steer", "bumps", "rough", "brake", "crash", "run", "night", "lamps", "rain", "wipers", "crack", "slap", "glare", "flow", "vp", "posts", "road", "blur", "hands", "oy", "z", "at", "until", "body", "fit", "ground"],
     };
 
     // ------------------------------------------------------------------ plate_scroll: the plate slides past a vehicle held in frame
@@ -579,6 +596,6 @@
       E._on = on;
     }
     OBJ.plate_scroll = { make: (g, o, id) => makeScroll(g, o, id), draw: (E, o, t, on) => drawScroll(E, o, t, on) };
-    window.H2Stage.CAB37 = { seatGeo, wheelGeo, vAt, distAt, lurchAt, rollAt };
+    window.H2Stage.CAB37 = { seatGeo, wheelGeo, vAt, distAt, lurchAt, rollAt, bounceAt, seatAt, BODIES, U: { pthC, ptsD, rndD, ellD, tone, r1, r2, r3, kvC, insidePoly, CABZ } };
   }
   // ---- in-car scenes END

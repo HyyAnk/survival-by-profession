@@ -174,6 +174,14 @@ export function applyCarry(dir, plan, opts = {}) {
       }
       steps.sort((p, q) => (p.t ?? 0) - (q.t ?? 0));
     }
+    // the SAME person in this shot riding / seated / hidden (2026-11-24, owner on H2-E018 24:23 "why is the woman soldier left behind
+    // when everyone drives off?": Cass at the cab step in the shot before, `ride: "trk"` here — she was not matched (riders are
+    // skipped above) and a standing copy `cass_c` was kept in the yard while the truck drove away). Boarding a vehicle / taking a seat /
+    // being hidden on purpose is that person, never "left out": no copy is kept.
+    for (const a of acts) {
+      if (!(a.ride || a.seat || a.rideOn || a.hidden)) continue;
+      const A = prevList.find((P) => idOf(P) === idOf(a) && !used.has(P)); if (A) used.add(A);
+    }
     // visible at the end of the previous shot, left out of this one → kept where they stood
     for (const A of prevList) {
       if (used.has(A) || !shown(A) || !Number.isFinite(A.cur.x) || A.ride || A.seat || A.rideOn) continue;

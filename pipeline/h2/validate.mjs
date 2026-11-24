@@ -101,7 +101,7 @@ for (const s of shots) {
     const OB = H2Stage.OBJ[o.type];
     if (OB && OB.keys) for (const k of Object.keys(o)) if (!OB.keys.includes(k) && !k.startsWith("_")) W(s.id, `${o.type} ${o.id || ""}: unknown field "${k}" (guide/car-interior.md)`);
     if (o.type === "car_cabin" && o.view && !["side", "front", "rear"].includes(o.view)) W(s.id, `car_cabin ${o.id || ""}: view "${o.view}" — use side / front / rear`);
-    if (o.type === "car_cabin") { const taken = {}; for (const a of st.actors || []) if (a.ride === o.id) { const sk = a.seat || "driver"; if (!OB.seats.includes(sk)) W(s.id, `${a.who} rides car_cabin ${o.id}: seat "${sk}" — use ${OB.seats.join(" / ")}`); else if (taken[sk] && !(a.rideOn || taken[sk].rideOn)) W(s.id, `car_cabin ${o.id}: ${taken[sk].who} and ${a.who} both sit in "${sk}"`); taken[sk] = a; } }
+    if (o.type === "car_cabin") { const taken = {}, SEATS = OB.seatsFor ? OB.seatsFor(o) : OB.seats; if (o.body && o.body !== "truck") W(s.id, `car_cabin ${o.id || ""}: body "${o.body}" — use "truck" (or none = the saloon)`); for (const a of st.actors || []) if (a.ride === o.id) { const sk = a.seat || "driver"; if (!SEATS.includes(sk)) W(s.id, `${a.who} rides car_cabin ${o.id}: seat "${sk}" — use ${SEATS.join(" / ")}`); else if (taken[sk] && !(a.rideOn || taken[sk].rideOn)) W(s.id, `car_cabin ${o.id}: ${taken[sk].who} and ${a.who} both sit in "${sk}"`); taken[sk] = a; } }
   }
   // archery pass 2026-11-23: a crossbow shot needs a loaded crossbow (a `span` step between two shots; a prop with `empty` starts unloaded);
   // a bow shot needs ≈ 1.5 s from the last (the nock) unless quick / nock: false; pull_arrow names its body

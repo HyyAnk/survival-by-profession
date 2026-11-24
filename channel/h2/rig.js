@@ -15120,21 +15120,35 @@
       // the rod: from the top (−9) down into the base plate, near its end (the plate runs to the −x side)
       pole(k, `M0,-9.4 L0,${T - 2.4}`, c, 2.6, 1.35);
       el("path", { d: `M0.35,-7.4 L0.35,${T - 4}`, stroke: "#d4d9dd", "stroke-width": 0.42, "stroke-linecap": "round", opacity: 0.85 }, k);
-      // a boss-head clamp left on the rod (a small block + its thumbscrew)
-      el("path", { d: "M-1.9,1.2 L1.9,1.2 L1.9,4.4 L-1.9,4.4 Z", fill: "#8d9399", stroke: INK, "stroke-width": 0.7, "stroke-linejoin": "round" }, k);
-      el("path", { d: "M1.9,2.8 L4.1,2.8", stroke: INK, "stroke-width": 1.1, "stroke-linecap": "round" }, k);
-      el("circle", { cx: 4.4, cy: 2.8, r: 0.85, fill: "#8d9399", stroke: INK, "stroke-width": 0.55 }, k);
-      // the cast-iron base plate edge-on: a heavy slab 18 long × 4.6 thick, the rod's foot near its +x end; chamfered top edge, a
-      // lighter top face so it reads on a dark plate
-      el("path", { d: `M-13.6,${T - 4.2} L4,${T - 4.2} L5,${T - 3.2} L5,${T + 0.4} L-14.4,${T + 0.4} L-14.4,${T - 3.4} Z`, fill: b, stroke: INK, "stroke-width": 1.1, "stroke-linejoin": "round" }, k);
-      el("path", { d: `M-13,${T - 3.3} L4.1,${T - 3.3}`, stroke: "#8a9197", "stroke-width": 0.8, "stroke-linecap": "round", opacity: 0.95 }, k);
-      el("path", { d: `M-1.5,${T - 4.2} L-1.5,${T - 5.6} L1.5,${T - 5.6} L1.5,${T - 4.2}`, fill: "#5b6167", stroke: INK, "stroke-width": 0.7, "stroke-linejoin": "round" }, k);
+      // 2026-11-24 (owner on E018: "the two students' weapons look odd" — edge-on, the base read as a hammer head / a mop): the two
+      // things that say "lab retort stand" at a glance — the RETORT RING on its arm near the top, and a flat base PLATE seen a little
+      // from above (its top face shows) with the rod screwed into one end.
+      // the retort ring: a boss head on the rod, a short arm out to the −x side, the open ring seen almost edge-on
+      el("path", { d: "M-1.9,-6.2 L1.9,-6.2 L1.9,-3.2 L-1.9,-3.2 Z", fill: "#8d9399", stroke: INK, "stroke-width": 0.7, "stroke-linejoin": "round" }, k);
+      el("path", { d: "M1.9,-4.7 L3.8,-4.7", stroke: INK, "stroke-width": 1.1, "stroke-linecap": "round" }, k);
+      el("circle", { cx: 4.1, cy: -4.7, r: 0.8, fill: "#8d9399", stroke: INK, "stroke-width": 0.55 }, k);
+      el("path", { d: "M-1.9,-4.7 L-4.4,-4.7", stroke: INK, "stroke-width": 1.5, "stroke-linecap": "round" }, k);
+      el("path", { d: "M-1.9,-4.7 L-4.4,-4.7", stroke: c, "stroke-width": 0.6, "stroke-linecap": "round" }, k);
+      el("ellipse", { cx: -8.6, cy: -4.7, rx: 4.3, ry: 1.45, fill: "none", stroke: INK, "stroke-width": 1.6 }, k);
+      el("ellipse", { cx: -8.6, cy: -4.7, rx: 4.3, ry: 1.45, fill: "none", stroke: c, "stroke-width": 0.65 }, k);
+      // a second boss-head clamp lower down (the small block + thumbscrew)
+      el("path", { d: "M-1.7,6.2 L1.7,6.2 L1.7,8.8 L-1.7,8.8 Z", fill: "#8d9399", stroke: INK, "stroke-width": 0.65, "stroke-linejoin": "round" }, k);
+      el("path", { d: "M1.7,7.5 L3.6,7.5", stroke: INK, "stroke-width": 1, "stroke-linecap": "round" }, k);
+      // the cast-iron base plate: a flat plate 19 long, its top face seen a little from above (lighter), its front edge 2.8 thick,
+      // the rod's foot (a screw boss) near its +x end
+      el("path", { d: `M-14.2,${T - 2.6} L5.2,${T - 2.6} L7.4,${T - 5.4} L-12,${T - 5.4} Z`, fill: "#6d747b", stroke: INK, "stroke-width": 1, "stroke-linejoin": "round" }, k);
+      el("path", { d: `M-14.2,${T - 2.6} L5.2,${T - 2.6} L5.2,${T + 0.4} L-14.2,${T + 0.4} Z`, fill: b, stroke: INK, "stroke-width": 1.1, "stroke-linejoin": "round" }, k);
+      el("path", { d: `M7.4,${T - 5.4} L7.4,${T - 2.4} L5.2,${T + 0.4} L5.2,${T - 2.6} Z`, fill: shadeOf(b, 0.8), stroke: INK, "stroke-width": 0.9, "stroke-linejoin": "round" }, k);
+      el("path", { d: `M-12.6,${T - 3.6} L5.6,${T - 3.6}`, stroke: "#9aa1a7", "stroke-width": 0.6, "stroke-linecap": "round", opacity: 0.9 }, k);
+      el("ellipse", { cx: 0.6, cy: T - 4.1, rx: 2, ry: 0.9, fill: "#5b6167", stroke: INK, "stroke-width": 0.7 }, k);
       g.__place = (J, st, pr) => {
         const cur = pr || o || {};
         if (!cur.carry) return false;
         const i = cur.hand ?? 1, h = J.hand[i], e = J.elbow[i], up = cur.upright ?? true;
         const ang = (up ? 0 : Math.atan2(h[1] - e[1], h[0] - e[0]) / D2R - 90) + (cur.rot || 0);
-        g.setAttribute("transform", `translate(${P(h)}) rotate(${n2(ang)}) scale(${n2(cur.scale || 1)}) translate(0,-13)`);
+        // 2026-11-24: carried by the TOP of the rod (fist just under the ring), the heavy base hanging near the ankle — before, the
+        // fist held mid-rod and the plate floated at mid-shin
+        g.setAttribute("transform", `translate(${P(h)}) rotate(${n2(ang)}) scale(${n2(cur.scale || 1)}) translate(0,${up ? 1.5 : -13})`);
         return true;
       };
     };

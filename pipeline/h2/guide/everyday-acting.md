@@ -523,6 +523,18 @@ Gate for the blocking that is left: `node pipeline/h2/fight-read.mjs <ep> [--che
 SKATE (slides > 0.45 × its height without stepping), RUSH (faster than a sprint), OVERLAP (two living figures inside each other),
 FIRE (a round through an ally), JITTER (below). Fix brief: `pipeline/h2/FIGHT_READ_BRIEF.md`. Module `src/stage/99o_motion44_steps.js`.
 
+### Motion 44 also: text in time and in frame, plate doors (owner 2026-11-24, H2-E018 25:05 / 5:47 / 5:31 / 14:43)
+- **Text reads before the voice ends.** paper / screen rows: the last row is written by 70 % of the shot (85 % when the reveal starts after
+  half the shot) — `step` shrinks by itself (≥ 0.3 s a row); a `word` reveal ends by 75 %. Write `at` early (the note shows while the line
+  reads it); the narration never waits for the pen.
+- **Text fits.** A plain paper whose rows do not fit its sheet (title + lines at the 46 px pitch, or a line wider than the sheet) is drawn
+  with the auto-fit layout (`fit: true`: smaller hand, wrapped) instead of running off the bottom.
+- **Text stays in the frame.** Gate `node pipeline/h2/text-fit.mjs <ep dir> [--part N]` (h2-merge runs it): CROP = a paper / phone / screen
+  leaves the camera frame while it is on (move it in, make it smaller, frame wider); LATE / SQUEEZE for older motion levels.
+- **A plate door goes with its plate.** A `plate_fade` to ANOTHER place inside one shot fades out the moving doors measured on the old plate
+  (hinge / rolldoor / slidedoor / shutter `{ door }`) under the same sweep — unless the new plate has a door of that name (a lights-off twin).
+  Module `src/stage/99o_motion44_steps.js` (helpers in the same file).
+
 ### Brace — waiting for the charge (owner 2026-11-24, H2-E018 13:40)
 "Waiting for the dead to charge, the figures twitch non-stop — getting into position they must be steady; even scared, a ready stance
 holds, it does not jerk and flail (the schoolboy above all)." E018 had 35 runs of FAKE activity, written to pass the idle gates: short

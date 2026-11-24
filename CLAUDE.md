@@ -228,7 +228,8 @@ Every fight part: `node pipeline/h2/reach-check.mjs <ep dir> --file h2/parts/pNN
 reach; attacker and target on the same ground line).
 
 H2 standards (owner 2026-10-17): occlusion only through plate cut-outs; phones/monitors/boards/notes always
-legible (`phone_ui` chat, `screen`, `paper`, inserts) — never an empty box; no FILE NOTE, no full-frame
+legible (`phone_ui` chat, `screen`, `paper`, inserts) — never an empty box; written BEFORE the voice ends and never cropped by the
+frame (owner 2026-11-24: motion 44 times / fits them, gate `pipeline/h2/text-fit.mjs`, run by h2-merge); no FILE NOTE, no full-frame
 page over a shot; SURVIVAL RULE card = big illustration + rule; no picture < 1 s (FLASH CUT); calm camera (SHOT_GUIDE §4). Open ideas and plate corrections: `pipeline/h2/H2_BACKLOG.md`.
 Natural motion (engine passes 2026-11-06/07): `h2/cast.json → motion: 15` (written by `h2-init` since 2026-11-19; 2 = bone-length blends, overlap,
 anticipation, idle life, talk gestures; 3 adds feet stepping, turns, walk ramps, auto gaze, takes/blinks, zombie life, hair/coat/scarf/backpack swing;
