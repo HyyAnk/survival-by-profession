@@ -89657,6 +89657,328 @@
       "foley": "cough",
       "source": "sliced from cough-choke-burst (pipeline/foley-kit.mjs)",
       "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-dress-tear-1",
+      "type": "sfx",
+      "file": "sfx/foley/dress-tear_1.mp3",
+      "tags": [
+        "foley",
+        "dress-tear"
+      ],
+      "duration": 1.2,
+      "mix": "soft",
+      "foley": "dress-tear",
+      "source": "sliced from cloth-wrap-tear (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-dress-tear-2",
+      "type": "sfx",
+      "file": "sfx/foley/dress-tear_2.mp3",
+      "tags": [
+        "foley",
+        "dress-tear"
+      ],
+      "duration": 1.2,
+      "mix": "soft",
+      "foley": "dress-tear",
+      "source": "sliced from cloth-tear (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-dress-tear-3",
+      "type": "sfx",
+      "file": "sfx/foley/dress-tear_3.mp3",
+      "tags": [
+        "foley",
+        "dress-tear"
+      ],
+      "duration": 1.2,
+      "mix": "soft",
+      "foley": "dress-tear",
+      "source": "sliced from tape-rip (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-dress-strap-1",
+      "type": "sfx",
+      "file": "sfx/foley/dress-strap_1.mp3",
+      "tags": [
+        "foley",
+        "dress-strap"
+      ],
+      "duration": 1.4,
+      "mix": "soft",
+      "foley": "dress-strap",
+      "source": "sliced from cloth-strip-tear (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-dress-strap-2",
+      "type": "sfx",
+      "file": "sfx/foley/dress-strap_2.mp3",
+      "tags": [
+        "foley",
+        "dress-strap"
+      ],
+      "duration": 0.473,
+      "mix": "soft",
+      "foley": "dress-strap",
+      "source": "sliced from tape-rip-wrap (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-pills-1",
+      "type": "sfx",
+      "file": "sfx/foley/pills_1.mp3",
+      "tags": [
+        "foley",
+        "pills"
+      ],
+      "duration": 1.058,
+      "mix": "soft",
+      "foley": "pills",
+      "source": "sliced from pills-shake (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-pills-2",
+      "type": "sfx",
+      "file": "sfx/foley/pills_2.mp3",
+      "tags": [
+        "foley",
+        "pills"
+      ],
+      "duration": 0.668,
+      "mix": "soft",
+      "foley": "pills",
+      "source": "sliced from pill-box-rattle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-drink-gulp-1",
+      "type": "sfx",
+      "file": "sfx/foley/drink-gulp_1.mp3",
+      "tags": [
+        "foley",
+        "drink-gulp"
+      ],
+      "duration": 1.2,
+      "mix": "soft",
+      "foley": "drink-gulp",
+      "source": "sliced from drink-gulp-small (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-drink-gulp-2",
+      "type": "sfx",
+      "file": "sfx/foley/drink-gulp_2.mp3",
+      "tags": [
+        "foley",
+        "drink-gulp"
+      ],
+      "duration": 1.2,
+      "mix": "soft",
+      "foley": "drink-gulp",
+      "source": "sliced from bottle-gulp (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-hurt-m-1",
+      "type": "sfx",
+      "file": "sfx/foley/hurt-m_1.mp3",
+      "tags": [
+        "foley",
+        "hurt-m"
+      ],
+      "duration": 1,
+      "mix": "normal",
+      "foley": "hurt-m",
+      "source": "sliced from pain-grunt-man (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-hurt-m-2",
+      "type": "sfx",
+      "file": "sfx/foley/hurt-m_2.mp3",
+      "tags": [
+        "foley",
+        "hurt-m"
+      ],
+      "duration": 0.968,
+      "mix": "normal",
+      "foley": "hurt-m",
+      "source": "sliced from man-gasp-pain (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-hurt-m-3",
+      "type": "sfx",
+      "file": "sfx/foley/hurt-m_3.mp3",
+      "tags": [
+        "foley",
+        "hurt-m"
+      ],
+      "duration": 0.638,
+      "mix": "normal",
+      "foley": "hurt-m",
+      "source": "sliced from man-cry-pain-short (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-hurt-bad-m-1",
+      "type": "sfx",
+      "file": "sfx/foley/hurt-bad-m_1.mp3",
+      "tags": [
+        "foley",
+        "hurt-bad-m"
+      ],
+      "duration": 1.6,
+      "mix": "normal",
+      "foley": "hurt-bad-m",
+      "source": "sliced from man-cry-pain (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-hurt-bad-m-2",
+      "type": "sfx",
+      "file": "sfx/foley/hurt-bad-m_2.mp3",
+      "tags": [
+        "foley",
+        "hurt-bad-m"
+      ],
+      "duration": 1.6,
+      "mix": "normal",
+      "foley": "hurt-bad-m",
+      "source": "sliced from groan-pain-young-man (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-hurt-bad-m-3",
+      "type": "sfx",
+      "file": "sfx/foley/hurt-bad-m_3.mp3",
+      "tags": [
+        "foley",
+        "hurt-bad-m"
+      ],
+      "duration": 1.6,
+      "mix": "normal",
+      "foley": "hurt-bad-m",
+      "source": "sliced from muscle-cramp-groan (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-hurt-f-1",
+      "type": "sfx",
+      "file": "sfx/foley/hurt-f_1.mp3",
+      "tags": [
+        "foley",
+        "hurt-f"
+      ],
+      "duration": 0.768,
+      "mix": "normal",
+      "foley": "hurt-f",
+      "source": "sliced from woman-pain-gasp (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-hurt-f-2",
+      "type": "sfx",
+      "file": "sfx/foley/hurt-f_2.mp3",
+      "tags": [
+        "foley",
+        "hurt-f"
+      ],
+      "duration": 1,
+      "mix": "normal",
+      "foley": "hurt-f",
+      "source": "sliced from woman-gasp-pain (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-hurt-bad-f-1",
+      "type": "sfx",
+      "file": "sfx/foley/hurt-bad-f_1.mp3",
+      "tags": [
+        "foley",
+        "hurt-bad-f"
+      ],
+      "duration": 1.5,
+      "mix": "normal",
+      "foley": "hurt-bad-f",
+      "source": "sliced from woman-cry-pain-water (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-hurt-bad-f-2",
+      "type": "sfx",
+      "file": "sfx/foley/hurt-bad-f_2.mp3",
+      "tags": [
+        "foley",
+        "hurt-bad-f"
+      ],
+      "duration": 1.5,
+      "mix": "normal",
+      "foley": "hurt-bad-f",
+      "source": "sliced from woman-cry-ankle-tear (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wince-m-1",
+      "type": "sfx",
+      "file": "sfx/foley/wince-m_1.mp3",
+      "tags": [
+        "foley",
+        "wince-m"
+      ],
+      "duration": 0.9,
+      "mix": "soft",
+      "foley": "wince-m",
+      "source": "sliced from breath-pain-hiss (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wince-m-2",
+      "type": "sfx",
+      "file": "sfx/foley/wince-m_2.mp3",
+      "tags": [
+        "foley",
+        "wince-m"
+      ],
+      "duration": 0.9,
+      "mix": "soft",
+      "foley": "wince-m",
+      "source": "sliced from breath-pain-low (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wince-f-1",
+      "type": "sfx",
+      "file": "sfx/foley/wince-f_1.mp3",
+      "tags": [
+        "foley",
+        "wince-f"
+      ],
+      "duration": 0.768,
+      "mix": "soft",
+      "foley": "wince-f",
+      "source": "sliced from woman-pain-gasp (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wince-f-2",
+      "type": "sfx",
+      "file": "sfx/foley/wince-f_2.mp3",
+      "tags": [
+        "foley",
+        "wince-f"
+      ],
+      "duration": 0.8,
+      "mix": "soft",
+      "foley": "wince-f",
+      "source": "sliced from gasp-behind-hand (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
     }
   ]
 }

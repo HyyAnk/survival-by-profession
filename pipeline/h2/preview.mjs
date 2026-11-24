@@ -10,6 +10,7 @@ import { loadPlatesMeta } from "./data.mjs";
 import { stageIndex, resolveFeeds, feedPlates } from "./feeds.mjs"; // H2-E032 engine pass 2
 import { SEGMENT_CSS, seriesOpenCard } from "../lib/overlays.mjs"; // H2-E033 engine pass R: the sequel opening card
 import { seriesOf, prevFileCard, seriesOpenTimes } from "../lib/sequel.mjs";
+import { castHasInjury, dayOfBar } from "./injury-lib.mjs"; // injury pass (motion 47)
 import { loadConfig } from "../lib/common.mjs";
 
 const args = parseArgs();
@@ -27,6 +28,10 @@ if (args.shots) {
   shots = want.map((id) => shots.find((s) => s.id === id) || byId[id]).filter((s) => s && (s.stage || s.layout === "series_open"));
 }
 if (!shots.length) { console.error("no stage shots to preview"); process.exit(1); }
+// injury pass (motion 47, guide/injuries.md): a part-file shot carries no stage.day (h2-merge writes it) — give it its scene's day so
+// the cast's injuries (from / heal days) show in the preview as they will in the build
+{ const c47 = readJson(path.join(dir, "h2", "cast.json"), { characters: {} });
+  if (castHasInjury(c47)) shots = shots.map((s) => { if (!s.stage || s.stage.day != null) return s; const d = dayOfBar(s.bar || ((plan.scenes || {})[s.scene] || {}).bar); return d == null ? s : { ...s, stage: { ...s.stage, day: d } }; }); }
 // H2-E032 engine pass 2: camera feeds `{ shot: "<id>" }` → that shot's stage (the episode's shots / part files, and this --file's own)
 { const idx = stageIndex(dir);
   if (args.file) for (const s of readJson(path.resolve(dir, args.file)).shots || []) if (s.stage && s.id) idx[s.id] = { stage: s.stage, dur: Math.max(0.5, ((byId[s.id] || s).end ?? 0) - ((byId[s.id] || s).start ?? 0)) || 4 };

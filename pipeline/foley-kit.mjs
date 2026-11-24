@@ -156,6 +156,19 @@ const R = {
   "fire-roar": { mix: "soft", opt: ["--first", "--len", "2.9"], src: ["fire-roar-deep", "barn-fire-roar", "water-fire-roar"] },
   "smoke-hiss": { mix: "soft", opt: ["--first", "--len", "2.6"], src: ["smoke-hiss", "car-floor-hiss"] },
   "cough": { mix: "soft", opt: ["--first", "--len", "1.6"], src: ["cough-dust-man", "cough-muffled", "cough-dry-young-man", "cough-choke-burst"] },
+  // injury pass (motion 47, 2026-11-24; engine H2Stage.INJ47.events → pipeline/h2/foley.mjs): a pained grunt / cry on a hurt (man / woman,
+  // light / bad), a sharp breath through the teeth on a wince (a tourniquet pulled, a stitch, the ribs after a fight), cloth torn for a
+  // dressing, a strap pulled tight, pills shaken out, a gulp of water
+  "hurt-m": { mix: "normal", opt: ["--allow-voice", "--first", "--len", "1.0"], src: ["pain-grunt-man", "man-gasp-pain", "man-cry-pain-short"] },
+  "hurt-bad-m": { mix: "normal", opt: ["--allow-voice", "--first", "--len", "1.6"], src: ["man-cry-pain", "groan-pain-young-man", "muscle-cramp-groan"] },
+  "hurt-f": { mix: "normal", opt: ["--allow-voice", "--first", "--len", "1.0"], src: ["woman-pain-gasp", "woman-gasp-pain"] },
+  "hurt-bad-f": { mix: "normal", opt: ["--allow-voice", "--first", "--len", "1.5"], src: ["woman-cry-pain-water", "woman-cry-ankle-tear"] },
+  "wince-m": { mix: "soft", opt: ["--allow-voice", "--first", "--len", "0.9"], src: ["breath-pain-hiss", "breath-pain-low"] },
+  "wince-f": { mix: "soft", opt: ["--allow-voice", "--first", "--len", "0.8"], src: ["woman-pain-gasp", "gasp-behind-hand"] },
+  "dress-tear": { mix: "soft", opt: ["--first", "--len", "1.2"], src: ["cloth-wrap-tear", "cloth-tear", "tape-rip"] },
+  "dress-strap": { mix: "soft", opt: ["--first", "--len", "1.4"], src: ["cloth-strip-tear", "tape-rip-wrap"] },
+  "pills": { mix: "soft", opt: ["--first", "--len", "1.1"], src: ["pills-shake", "pill-box-rattle"] },
+  "drink-gulp": { mix: "soft", opt: ["--first", "--len", "1.2"], src: ["drink-gulp-small", "bottle-gulp"] },
   // doors
   "door-open":{ ...DOOR, src: ["door-creak-open", "door-wood-open", "door-creak-open-soft", "door-creak-push"] },
   "door-open-metal": { ...DOOR, src: ["door-open-metal", "door-creak-metal", "door-creak-steel"] },

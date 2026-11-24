@@ -50,3 +50,4 @@
 44 | 2026-11-23 | fights read: short steps keep the facing, walk_back sideways = back off | guide/everyday-acting.md "Motion 44"
 45 | 2026-11-23 | blasts / fire / smoke: fireball, throw / knock / flinch, molotov, room_smoke | guide/blasts-smoke.md
 46 | 2026-11-23 | barricades: gap_arms / boards / furniture / assault | guide/barricades.md
+47 | 2026-11-24 | injury pass: persistent injury state, hurt / treatment steps, injured fighting | guide/injuries.md

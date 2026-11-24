@@ -361,6 +361,15 @@ handle), `stack`, `moves[].by` pushed with push_walk, `topple`; pair_carry `load
 `pieces` skid / shake / crack, `brace` actors jolt, `breach` opens a gap with arms, `collapse`), brace / pull / chop poses (`*46`), auto foley
 (nails, bangs, cracks, topples, chops). At motion 46: an arm by a written blow jerks back, a gap actor killed leaves its arms limp, a brace pose by an
 assault door jolts unnamed — `pipeline/h2/guide/barricades.md`, regress `m46_check`.
+**47 = injury pass** (2026-11-24, h2-init writes 47): ONE injury state per character — cast.json `injury: [{ at: leg_l|leg_r|arm_l|arm_r|hand_l|hand_r|
+side|shoulder(_l|_r)|head, sev: light|bad, from?, heal?, item?, treated? }]` (or a variant's; per shot actor `injury` / `stage.injury.<key>`; h2-merge
+writes each shot's `stage.day`) → in every shot the engine draws the dressing on THAT limb (wrap / splint / tq / mitt / patch / ribs / head band / sling;
+never hand-write bandage_leg / arm_sling for an injury), a bad leg limps on its own leg (the old limp favoured leg 0) with no kick / run, a bad arm
+stays in its sling (one-hand blows, `aim1_long`), ribs clutch + breathe hard after exertion, a head winces; step `hurt { at, by: graze|cut|fall|blast|
+crush|strain }` (jolt, clutch, knee, cry — no blood) and step `treat { how: tourniquet|splint|sling|bandage|stitch|pills|water, by? }` (self one-handed or
+an ally's `tend`; the dressing appears when it ends); fight-gen / fight-level read a hurt hero as a handicap; foley FOLEY_V 11; gate
+`node pipeline/h2/injury-check.mjs <ep> --part N` clean (SIDE / RUN / TWOHAND / HAND / KICK / POP / GONE / ITEM / LOW; h2-merge runs it) —
+`pipeline/h2/guide/injuries.md`, regress `m47_check`. Index 0 = left / support side, 1 = right / the prop hand.
 **Scenes inside a car** (owner 2026-11-23, no motion level): `car_cabin` (view `side` = the car cut away on a tracking shot, `front` =
 through the windscreen, `rear` = from the back seat; the PLATE is the outside with no car in it), seats `driver` / `passenger` / `back` / `back2` /
 `back3` (`ride` + `seat`; a posed rider stays seated), the drive `speed` / `steer` / `brake` / `bumps` / `crash` moves the riders; a car seen from

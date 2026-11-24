@@ -649,7 +649,50 @@
       "fol-cough-1",
       "fol-cough-2",
       "fol-cough-3"
+    ],
+    "hurt-m": [
+      "fol-hurt-m-1",
+      "fol-hurt-m-2",
+      "fol-hurt-m-3"
+    ],
+    "hurt-bad-m": [
+      "fol-hurt-bad-m-1",
+      "fol-hurt-bad-m-2",
+      "fol-hurt-bad-m-3"
+    ],
+    "hurt-f": [
+      "fol-hurt-f-1",
+      "fol-hurt-f-2"
+    ],
+    "hurt-bad-f": [
+      "fol-hurt-bad-f-1",
+      "fol-hurt-bad-f-2"
+    ],
+    "wince-m": [
+      "fol-wince-m-1",
+      "fol-wince-m-2"
+    ],
+    "wince-f": [
+      "fol-wince-f-1",
+      "fol-wince-f-2"
+    ],
+    "dress-tear": [
+      "fol-dress-tear-1",
+      "fol-dress-tear-2",
+      "fol-dress-tear-3"
+    ],
+    "dress-strap": [
+      "fol-dress-strap-1",
+      "fol-dress-strap-2"
+    ],
+    "pills": [
+      "fol-pills-1",
+      "fol-pills-2"
+    ],
+    "drink-gulp": [
+      "fol-drink-gulp-1",
+      "fol-drink-gulp-2"
     ]
   },
-  "updated": "2026-11-23"
+  "updated": "2026-11-24"
 }

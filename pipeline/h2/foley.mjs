@@ -30,6 +30,11 @@ import { loadEngine, camRect } from "./engine-node.mjs";
 import { BLADE } from "./weapon-kinds.mjs"; // the weapon class of a blow (blade / blunt): the one list
 import { FOLEY_V, plateInfo, stepGroup, fallGroup, pick, kit, foleySig, hash01 } from "./foley-lib.mjs";
 
+// injury pass (motion 47): a woman's voice for a pained grunt / wince — her hair is one of the women's styles the channel has used
+// (channel/h2/hair_registry.json), or the cast entry says `voice: "f"` / `"m"`
+const WOMEN47 = (() => { try { const r = JSON.parse(fs.readFileSync(path.join(CHANNEL_DIR, "h2", "hair_registry.json"), "utf8")); return new Set(Object.values(r.stories || {}).flatMap((s) => Object.values(s || {}).map((w) => w && w.style)).filter(Boolean)); } catch { return new Set(); } })();
+const female47 = (A) => { const sp = (A && A.spec) || {}; if (sp.voice === "f") return true; if (sp.voice === "m") return false; return WOMEN47.has(sp.hair && sp.hair.style); };
+
 const args = parseArgs();
 const dir = path.resolve(args._[0] || "");
 if (!args._[0]) { console.error("usage: foley.mjs <ep dir> [--shots a,b] [--file h2/parts/pNN.json] [--force] [--report]"); process.exit(2); }
@@ -289,6 +294,25 @@ function runShot(s) {
       const at = toShot(e.t); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
       const grp = e.kind === "bang" && e.metal ? "door-slam-metal" : g[0];
       add("b46", grp, at, g[1], `barricade ${e.kind}`, e.kind + (e.by || "") + e.t, { pan: Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0, room: indoor });
+    }
+  }
+  // ---- injury pass (motion 47, 2026-11-24): a pained grunt / cry on a hurt (bad / a fall / a blast: the cry), a sharp breath through the
+  // teeth on a wince (a tourniquet pulled, a stitch, the ribs after a fight, a head that aches), cloth torn for a dressing, a strap
+  // pulled tight, pills shaken out, a gulp — the engine's own events (H2Stage.INJ47.events); a woman's voice for the women of the cast
+  // (channel/h2/hair_registry.json styles, or cast `voice: "f"`); winces at most one per 2.5 s per actor
+  if (S.m47 && H2Stage.INJ47) {
+    let ev = []; try { ev = H2Stage.INJ47.events(S); } catch (e) { ev = []; }
+    const lastW = {};
+    for (const e of ev) {
+      const A = S.actors[e.key]; if (!A) continue;
+      const at = toShot(e.t); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const sz = sizeOf(A, at); if (!sz.vis) continue;
+      const fem = female47(A), voice = e.kind === "hurt" || e.kind === "hurt_bad" || e.kind === "wince";
+      if (e.kind === "wince") { if (at - (lastW[e.key] ?? -9) < 2.5) continue; lastW[e.key] = at; }
+      const g = { hurt: fem ? "hurt-f" : "hurt-m", hurt_bad: fem ? "hurt-bad-f" : "hurt-bad-m", wince: fem ? "wince-f" : "wince-m", tear: "dress-tear", strap: "dress-strap", pills: "pills", drink: "drink-gulp" }[e.kind];
+      if (!g) continue;
+      const vol = (e.kind === "hurt_bad" ? 0.85 : e.kind === "hurt" ? 0.7 : e.kind === "wince" ? (e.soft ? 0.38 : 0.5) : 0.5) * clamp(sz.k, 0.6, 1.1);
+      add(voice ? "inj47v" : "inj47", g, at, vol, `${e.key} ${e.kind.replace("_", " ")}${e.at ? " (" + e.at + ")" : ""}`, e.key + e.kind + e.t, { pan: sz.pan, dist: sz.dist, room: indoor });
     }
   }
   // ---- rounds

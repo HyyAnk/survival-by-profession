@@ -7,6 +7,7 @@
 //   - FAST:     two kills closer than the level × weapon allows (melee ELITE 0.45 s · SKILLED 0.7 s · ORDINARY 1.2 s; two gun kills
 //               in a row: the gun's gap, e.g. long gun 0.3 / 0.45 / 0.8 s)
 //   - KIT:      a move above the level (two weapons at once or a `combo` below ELITE; firing on the move at ORDINARY)
+//   - HURT:     (motion 47, guide/injuries.md) a kick on a hurt leg; a hurt hero (injury on the shot's day) gets COUNT × 0.7 / 0.9 and FAST × 1.3 / 1.12
 //   - SURROUND: ORDINARY attacked from both sides within 1.5 s (an ORDINARY fighter is never surrounded: one side or a choke)
 //   - H2-SP01 pass C: a strike's `cleave: [keys]` (one stroke through two or three) — each named dead one is a kill (COUNT), the stroke's
 //     kills are ONE blow for FAST (measured from the stroke to the next blow)
@@ -21,6 +22,7 @@
 // Usage: node pipeline/h2/fight-level.mjs <ep dir> [--part N | --file h2/parts/pNN.json] [--json]
 import fs from "node:fs";
 import path from "node:path";
+import { active as injActive, handicap as injHandicap, dayOfBar } from "./injury-lib.mjs"; // injury pass (motion 47): a hurt hero fights below its level
 import { stageEnd } from "./slowmo.mjs"; // H2-E018 v12 E6: a slow-motion shot is judged on its stage clock
 import { LIMITS, tierOf, isGunTier, maxTier, gunfireTier, limitFor, fmtMax, isBurnStrike, burnSchedule, actorBurn, jetBursts, loadoutSlots, withLoadout, m26Shot, archShot } from "./combat-tiers.mjs";
 
@@ -71,7 +73,12 @@ for (const f of files) {
     const heldT = held.map(tierOf), gunHeld = held.find((p) => isGunTier(tierOf(p)));
     const meleeT = maxTier(heldT.map((t) => (isGunTier(t) ? "melee" : t))); // a gun's butt / a stock is a real weapon
     guns.forEach((o) => { o._tier = gunfireTier(o, gunHeld); });
-    const shotT = maxTier([meleeT, ...guns.map((o) => o._tier), ...(strikes.some((x) => x.burn) || jets.length ? ["long"] : [])]), L = limitFor(lvl, shotT);
+    const shotT = maxTier([meleeT, ...guns.map((o) => o._tier), ...(strikes.some((x) => x.burn) || jets.length ? ["long"] : [])]), L0 = limitFor(lvl, shotT);
+    // injury pass (motion 47, guide/injuries.md): HURT — the hero's injuries on this shot's day are a handicap: fewer dead at once
+    // (× 0.7 bad / × 0.9 light), kills further apart (× 1.3 / × 1.12); a hurt leg never kicks (the engine makes it a shove)
+    const HC = (st.motion || CAST_MOTION) >= 47 ? injHandicap(injActive(castJ, hero, st, dayOfBar(m.bar || ((shotsJ.scenes || {})[m.scene] || {}).bar))) : { gapMul: 1, maxMul: 1, any: false };
+    const L = HC.any && L0.max != null ? { ...L0, max: Math.max(1, Math.floor(L0.max * HC.maxMul)) } : L0;
+    const gapOf = (lv, tier) => limitFor(lv, tier).gap * (HC.gapMul || 1);
     const zx = Object.fromEntries(st.actors.filter((a) => isZ(a.who)).map((a) => [a.key || String(a.who).split("@")[0], a.x]));
     // kills: a kill blow, or the first round at a dead one
     const kills = [], tg = new Set();
@@ -90,9 +97,10 @@ for (const f of files) {
     for (let i = 1; i < kills.length; i++) {
       const a = kills[i - 1], b = kills[i]; if (a.burst != null && a.burst === b.burst) continue; // one burst = one burn
       if (a.stroke && a.stroke === b.stroke) continue; // H2-SP01 pass C: one cleave stroke = one blow
-      const gap = a.gun && b.gun ? Math.max(limitFor(lvl, a.tier).gap, limitFor(lvl, b.tier).gap) : limitFor(lvl, meleeT).gap;
+      const gap = a.gun && b.gun ? Math.max(gapOf(lvl, a.tier), gapOf(lvl, b.tier)) : gapOf(lvl, meleeT);
       if (b.t - a.t < gap - 0.02) { issues.push({ k: "FAST", t: a.t, msg: `kills at ${a.t.toFixed(2)} and ${b.t.toFixed(2)} s — ${lvl} ${a.gun && b.gun ? (a.burst != null && b.burst != null ? "burning (flame weeder, long-gun tier)" : "firing a " + b.tier + " gun") : "by hand"} needs ≥ ${gap} s between kills` }); break; }
     }
+    if (HC.noKick) for (const x of strikes) { const ps = typeof x.K.pose === "string" ? x.K.pose : ""; if (/kick|knee|sweep/.test(ps)) issues.push({ k: "HURT", t: x.t, msg: `a ${ps} at ${x.t.toFixed(2)} s on a hurt leg (${HC.sum}) — the engine makes it a shove; write a hand blow` }); }
     if (lvl !== "ELITE" && lvl !== "SPECIAL") { // SPECIAL (H2-SP01) has the whole kit
       let p1 = typeOf(hero.prop), p0 = typeOf(hero.prop2), twin = WEAPON.test(p1) && WEAPON.test(p0);
       for (const d of hdo) { if (d.prop !== undefined) p1 = typeOf(d.prop); if (d.prop2 !== undefined) p0 = typeOf(d.prop2); if (WEAPON.test(p1) && WEAPON.test(p0)) twin = true; }

@@ -6,6 +6,7 @@
 // Only these fields are written; ids must already exist in shots.json (the cut). Music cues of a part replace
 // earlier cues that start inside that part.
 import fs from "node:fs";
+import { castHasInjury, dayOfBar } from "./injury-lib.mjs"; // injury pass (motion 47)
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -88,6 +89,14 @@ for (const f of files) {
     }
   }
   if (na) log(`combat arc: ${na} actor(s) in shots set to their day's level (stage.combat)`); }
+// injury pass (motion 47, guide/injuries.md): characters with `injury` entries (cast.json characters.<id>.injury or a variant's, with
+// from / heal days) — every shot gets its Situation Bar day as stage.day, so the engine knows which injuries a shot shows (a day the
+// part file sets wins). Nothing is written when no character has an injury.
+{ const cast = readJson(path.join(dir, "h2", "cast.json"), { characters: {} });
+  if (castHasInjury(cast)) { let nd = 0;
+    for (const t of plan.shots) { if (!t.stage || !t.stage.actors || t.stage.day != null || ((t.stage.motion || cast.motion || 1) < 47)) continue;
+      const d = dayOfBar(t.bar || (plan.scenes[t.scene] || {}).bar); if (d == null) continue; t.stage.day = d; nd++; }
+    if (nd) log(`injury: ${nd} shot(s) given their day (stage.day) for the cast's injuries`); } }
 // H2-E032 engine pass 2 (2026-11-09): camera feeds `{ shot: "<id>" }` (tablet_ui / screen app "cams") → that shot's stage copied into
 // `scene` (+ its length), so the tile shows the same scene as the full shot (pipeline/h2/feeds.mjs; the part files keep the reference)
 { const idx = Object.fromEntries(plan.shots.filter((t) => t.stage).map((t) => [t.id, { stage: t.stage, dur: Math.max(0.5, (t.end ?? 0) - (t.start ?? 0)) || 4 }]));
@@ -155,6 +164,15 @@ for (const p of problems) log(`  ! ${p}`);
   for (const l of rows.slice(0, 25)) log(`  ! fight-read: ${l}`);
   if (rows.length > 25) log(`  ! fight-read: … ${rows.length - 25} more in h2/fight_read.json`);
   log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → fix the part files (pipeline/h2/FIGHT_READ_BRIEF.md; node pipeline/h2/fight-read.mjs <ep dir> --check --part N)` : `  ${sum}`);
+}
+// injuries carry on (injury pass, motion 47, guide/injuries.md): injury-check.mjs — SIDE / RUN / TWOHAND / KICK / POP / ITEM / HAND
+{
+  const ij = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "injury-check.mjs"), dir, "--report", "--json", path.join(dir, "h2", "injury_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const lines = (ij.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^injury-check:/.test(l)) || `injury-check: failed (${(ij.stderr || "").trim().split("\n").pop() || ij.status})`;
+  const rows = lines.filter((l) => !/^injury-check:/.test(l));
+  for (const l of rows.slice(0, 25)) log(`  ! injury-check: ${l}`);
+  if (rows.length > 25) log(`  ! injury-check: … ${rows.length - 25} more in h2/injury_check.json`);
+  if (rows.length || !/clean|no injuries/.test(sum)) log(`  ! ${sum} → fix the part files (guide/injuries.md; node pipeline/h2/injury-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
 }
 // text fits the frame and reads in time (owner 2026-11-24, H2-E018 25:05 / 5:47 / 5:31): text-fit.mjs — CROP / LATE / SQUEEZE
 {

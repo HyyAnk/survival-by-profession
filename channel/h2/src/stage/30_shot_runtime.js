@@ -147,6 +147,7 @@
     if (S.m36) DEAD36.pre(S); // motion 36: a body killed earlier in the shot and struck again lies where it fell
     resolveAutoBlows(S); // fight matrix: strike `pose: "auto"` → the blow for the weapon in hand and the target's head height
     if (S.m33) M33S.place(S); // motion 33: a named weapon blow at a standing dead one is aimed and placed like `auto`
+    if (S.m47 && INJ47) INJ47.afterAuto(S); // injury pass (motion 47, 99t_injury47.js): a kick / lunge picked for a fighter on a hurt leg → the written blow / a shove
     FIX18.afterAuto(S); // H2-E018 v13 fight fixes (99i, opt-in / exact): bayonet thrusts, fork fends, z_on_top targets, tiny goes, look_far walks
     if (H2_E026SW) H2_E026SW.pre(S); // H2-E026 sword kit: draw_sword / sheathe / blade_snap steps, sword smears
     if (H2_E029CQB) H2_E029CQB.pre(S); // H2-E029 CQB kit: knife / pistol draws, pump, dry fire, throw_over, drag, tumble knocks, blade strikes (hand, reach, turn)

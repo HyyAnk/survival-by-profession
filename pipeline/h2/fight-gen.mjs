@@ -25,6 +25,7 @@
 // (an ally pulls someone out from under / away: step `drag { …, alive: true }`). A baton / bar / bat in hand 1 makes `stab_up` the swing
 // up from the floor (`supine_swing`); a bar of len ≥ 55 (track_bar) makes `chop_down` the end rammed down (`tbar_ground`).
 import fs from "node:fs";
+import { active as injActive, handicap as injHandicap } from "./injury-lib.mjs"; // injury pass (motion 47, guide/injuries.md)
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -143,6 +144,15 @@ const levelOf = (A) => {
   return { level, gun: LVL[gun] ? gun : level, ...LVL[level] };
 };
 for (const A of Object.values(actors)) A.lv = levelOf(A);
+// injury pass (motion 47, guide/injuries.md): a fighter hurt on this day fights below its level — kills spaced × 1.3 (bad) / × 1.12
+// (light), fewer dead at once (× 0.7 / × 0.9); a hurt leg never kicks or sweeps (the beat becomes a shove, said below)
+for (const A of Object.values(actors)) {
+  if (Math.max(cast.motion || 1, FG.motion || 0, (stage && stage.motion) || 0, ((planShot.stage || {}).motion) || 0) < 47) break;
+  A.inj = injActive(cast, { ...(A.src || {}), key: A.key, who: A.who }, { ...(planShot.stage || {}), ...(stage || {}) }, DAY);
+  if (!A.inj.length) continue;
+  A.hc = injHandicap(A.inj);
+  if (A.lv) A.lv = { ...A.lv, gap: +(A.lv.gap * A.hc.gapMul).toFixed(2), max: Math.max(1, Math.floor(A.lv.max * A.hc.maxMul)), fin: A.hc.legBad ? Math.min(A.lv.fin, 2) : A.lv.fin, hurt: A.hc.sum };
+}
 if ((cast.motion || 1) >= 10 && !hero.lv) WARN(`the hero has no combat level (cast.json characters.${String(hero.who).split("@")[0]}.combat) — the fight is staged as before motion 10`);
 if (hero.lv && hero.lv.level !== "ELITE" && hero.lv.level !== "SPECIAL" && ["twin", "knife_pistol"].includes(HERO.hands ?? "twin")) WARN(`hands "${HERO.hands ?? "twin"}" (two weapons) is an ELITE kit — ${hero.lv.level} fights with one weapon (hands "knife" / "pistol" / { "1": prop })`);
 
@@ -162,6 +172,7 @@ const KIND = { thrust: "blade", hook: "blade", up: "blade", slash: "blade", low:
 let beats = (FG.beats || []).map((b, i) => ({ ...b, i, t: tOf(b.t), by: b.by || hero.key }));
 for (const b of beats) if (b.kind === "pole_hold" && !(FG.beats[b.i] || {}).by) { const c = Object.values(actors).find((a) => a.kind === "team" && [a.prop, a.prop2].some((p) => typeOf(p) === "catch_pole")); if (c) b.by = c.key; } // H2-E038 A: the teammate with the catch pole
 for (const b of beats) if (b.kind === "shoot_down") { b.kind = b.by === hero.key ? "shot" : "fire"; b._down = true; } // ground-fight kit
+for (const b of beats) { const A = actors[b.by]; if (A && A.hc && A.hc.noKick && (b.kind === "kick" || b.kind === "sweep" || b.kind === "kick_off")) { WARN(`beat ${b.i} (${b.kind}): ${A.key} fights on a hurt leg (${A.hc.sum}) — no kicks: a shove instead (guide/injuries.md)`); b.kind = b.kind === "kick_off" ? "push_off" : "shove"; } } // injury pass (motion 47)
 KIND.pain = "pain"; // H2-E034 B1: the back-pain beat (handled before the blows)
 Object.assign(KIND, { enemy_fire: "efire", take_cover: "cover", fire_at: "fireat", surrender: "surr", reload: "reload" }); // motion 34: living gunmen
 Object.assign(KIND, { attack: "attack", slam: "slam" }); // motion 35: hand to hand
@@ -999,12 +1010,13 @@ for (const A of Object.values(actors)) {
   const heldT = [A.prop, A.prop2, ...A.do.flatMap((d) => [d.prop, d.prop2])].filter(Boolean).map((p) => tierOf(typeof p === "string" ? p : p.type));
   const meleeT = maxTier(heldT.map((t) => (isGunTier(t) ? "melee" : t)));
   const gunT = Object.values(dead).flatMap((z) => z.beats.filter((x) => x.by === A.key && x.tier).map((x) => x.tier));
-  const shotT = maxTier([meleeT, ...gunT]), LT = limitFor(L.level, shotT);
-  if (LT.max != null && nDead > LT.max) WARN(`${A.key} (${L.level}, ${shotT}) fights ${nDead} dead in this shot — the level with this weapon takes at most ${fmtMax(LT.max)} (guide/fight-levels.md): split the fight, add a choke, an ally or an escape`);
+  const HM = (A.hc && A.hc.maxMul) || 1, HG = (A.hc && A.hc.gapMul) || 1; // injury pass (motion 47): a hurt fighter takes fewer, slower
+  const shotT = maxTier([meleeT, ...gunT]), LT0 = limitFor(L.level, shotT), LT = LT0.max != null && HM < 1 ? { ...LT0, max: Math.max(1, Math.floor(LT0.max * HM)) } : LT0;
+  if (LT.max != null && nDead > LT.max) WARN(`${A.key} (${L.level}${A.hc ? ", hurt: " + A.hc.sum : ""}, ${shotT}) fights ${nDead} dead in this shot — the level with this weapon takes at most ${fmtMax(LT.max)} (guide/fight-levels.md): split the fight, add a choke, an ally or an escape`);
   const kills = Object.values(dead).map((z) => z.beats.filter((x) => x.by === A.key && x.kind !== "pole_hold")).filter((x) => x.length).map((x) => x.reduce((p, q) => (q.T >= p.T ? q : p))).sort((p, q) => p.T - q.T); // H2-E038 A: a pole hold is no kill
   for (let i = 1; i < kills.length; i++) {
     const a = kills[i - 1], b = kills[i]; if (a.burstId != null && a.burstId === b.burstId) continue; // one burst = one burn
-    const gap = a.tier && b.tier ? Math.max(limitFor(L.level, a.tier).gap, limitFor(L.level, b.tier).gap) : limitFor(L.level, meleeT).gap;
+    const gap = +((a.tier && b.tier ? Math.max(limitFor(L.level, a.tier).gap, limitFor(L.level, b.tier).gap) : limitFor(L.level, meleeT).gap) * HG).toFixed(2);
     if (b.T - a.T < gap - 0.02) { WARN(`${A.key} (${L.level}) kills at ${a.T.toFixed(2)} and ${b.T.toFixed(2)} s — ${L.level} ${a.tier && b.tier ? "firing a " + b.tier + " gun" : "by hand"} needs ≥ ${gap} s between kills`); break; }
   }
   if (L.level === "ORDINARY") {
