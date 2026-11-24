@@ -114,7 +114,8 @@ chains, a gate held shut by a chain that pulls taut when the dead push):
 Slack ↔ taut is by distance: the spans sag (a parabola of about the chain's arc length) while the points are closer than `len`, and run
 straight once they are 97 % of it apart (`o._taut` is set every frame). From code: `H2Stage.RST.chain.make(g)` → elements, `.draw(P, pts,
 { len, k, rope?, color?, link?, ring?, padlock?, alpha? })` → `{ d, taut, tot }`, `.hide(P)`, `.geom(pts, len)`, `.end(S, spec, t)` (a point spec
-above → px). The bound actors' chains (`__rst_chain`) are drawn by the same calls. Demo `restraint_chainline.json` (a padlocked gate chain
+above → px); one span as a pure helper: `H2Stage.RST.chainD(a, b, lenPx)` → `{ d, sag, taut }` and the look `H2Stage.RST.CHAIN` = `{ col, rope,
+brass, dash: [1.7, 0.8] (× k), ink: +1.1, width: 1.35 (× k), ropeWidth: 1.1 (× k) }`. The bound actors' chains (`__rst_chain`) are drawn by the same calls. Demo `restraint_chainline.json` (a padlocked gate chain
 pulled taut and rattling as a dead one pushes, a slack chain with a ring and a padlock).
 
 ## Fighting bound

@@ -50714,7 +50714,10 @@
       for (const R of S._rsList || []) out[R.A.key] = { start: pub(stateAt(R, 0)), end: pub(stateAt(R, (dur ?? S.shotDur ?? 99) + 1)), snaps: R.snaps.map((s) => s.t), free: R.segs.filter((s) => s.t > -1e8).map((s) => ({ t: s.t, B: pub(s.B) })) };
       return out;
     }
-    RST = { events, summary, state: (A, t) => (A && A._rs ? pub(stateAt(A._rs, t)) : null), normB, OK_BLOW, chain: { geom: chainGeom, make: chainMake, draw: chainDraw, hide: chainHide, end: endPx } };
+    RST = { events, summary, state: (A, t) => (A && A._rs ? pub(stateAt(A._rs, t)) : null), normB, OK_BLOW, chain: { geom: chainGeom, make: chainMake, draw: chainDraw, hide: chainHide, end: endPx },
+      // pure span helper for other passes (the locks pass): one span a → b of a chain lenPx long → { d (path), sag (px), taut } + the look
+      chainD: (a, b, lenPx) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), G = chainGeom([a, b], Math.max(1, lenPx)); return { d: G.d, sag: G.taut ? 0 : Math.sqrt((3 * Math.max(1, d) * (Math.max(1, lenPx) - d)) / 8), taut: G.taut }; },
+      CHAIN: { col: CH.steel, rope: CH.rope, brass: CH.brass, dash: [1.7, 0.8], ink: 1.1, width: 1.35, ropeWidth: 1.1 } };
     window.H2Stage && (window.H2Stage.RST = RST);
   }
 
