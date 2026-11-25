@@ -295,6 +295,18 @@ const R = {
   "boat-ship-horn": { mix: "loud", opt: ["--first", "--len", "2.8", "--allow-voice"], src: ["boat-ship-horn"] },
   "boat-thud": { mix: "normal", opt: ["--first", "--len", "1.4"], src: ["boat-hull-thud"] },
   "boat-gurgle": { mix: "normal", opt: ["--first", "--len", "2.6"], src: ["boat-sink-gurgle"] },
+  // H2-E040 engine pass B (2026-11-25): the tide gates, the swept herd, the brake wheel, flares, tunnels, the float, the radio
+  "e40-brake-clunk": { mix: "loud", opt: ["--first", "--len", "1.4"], src: ["machine-jolt-groan", "gate-grind-stone"] },
+  "e40-gate-groan": { mix: "normal", opt: ["--first", "--len", "2.8"], src: ["iron-gate-groan", "iron-gate-groan-crowd", "gate-grind-stone"] },
+  "e40-gate-slam": { mix: "loud", opt: ["--first", "--len", "2.2"], src: ["sluice-gate-thud", "machine-jolt-groan"] },
+  "e40-river-roar": { mix: "normal", opt: ["--first", "--len", "2.8"], src: ["flood-water-rush", "lock-water-rush", "river-ford-rush"] },
+  "e40-herd-swept": { mix: "loud", opt: ["--first", "--len", "2.8"], src: ["horde-splash-into-water", "flood-water-rush"] },
+  "e40-ratchet": { mix: "soft", opt: ["--first", "--len", "0.5"], src: ["crossbow-crank-ratchet", "cuffs-ratchet"] },
+  "e40-oar-knock": { mix: "soft", opt: ["--first", "--len", "1.0"], src: ["boat-oar", "oars-creak"] },
+  "e40-flare-pop": { mix: "loud", opt: ["--first", "--len", "1.2"], src: ["flare-pop"] },
+  "e40-flare-hiss": { mix: "normal", opt: ["--first", "--len", "2.6"], src: ["flare-ignite-fizz"] },
+  "e40-tunnel-scrape": { mix: "soft", opt: ["--first", "--len", "1.0"], src: ["crawl-brick-scrape", "boot-scrape-grate"] },
+  "e40-radio-static": { mix: "soft", opt: ["--first", "--len", "2.0"], src: ["radio-static-short", "radio-static"] },
 };
 
 const libP = path.join(CHANNEL_DIR, "audio", "library.json"), kitP = path.join(CHANNEL_DIR, "audio", "foley_kit.json");

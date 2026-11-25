@@ -3060,3 +3060,28 @@ fade?, dust? (s, 3.2) | false, dustColor?, dustBlur?, shake? (5) | false, z? }`
 `{ type: "vehicle", kind: "forklift", mesh: true, … }` = a motion-24 3-D forklift (yellow body, black counterweight band, overhead guard on
 four posts, seat + wheel inside the guard, two-rail mast + carriage + forks, tilt rams) at any heading / held `view` + `yaw`; `lift` /
 `mast` / pass-B `fork_lift` / `fork_tilt` drive it; seat `driver`. Without `mesh: true` a forklift keeps its flat drawing at every level.
+
+
+## H2-E040 items (pass B, 2026-11-25) — the flare, the rope raid, the drain
+
+Code `channel/h2/src/stage/99y_e040b_d_escape.js`; rig poses in `channel/h2/src/rig/99y_e040b_water.js`. New names only, no motion level. Demos
+`episodes/H2-E040_navy-seal_citadel_zombie/h2/_engine_B/B_escape.json`; regress set `e040_B`.
+- **OBJ `sky_flare`** — a signal flare fired high over the yard: `{ type: "sky_flare", from: [x, y] | actor: "<key>", apex: [x, y], at, rise? (1.3 s),
+  hang? (9 s burning), drift? ([60, 220] px: it sinks on its smoke), color? ("#ff3b2a"), size? (9 px), light?: false | { reach? (1500 px), k? (1.25) },
+  tint? (0.16: a red wash over the frame), seed? }` — the trail of smoke puffs, a pop at the top, the burning star with its halo drifting down; every
+  figure gets the red rim / lit head (motion-29 light list, via the object's own `light29`). The dead turning to it = crowd `look: [{ at: <the pop>,
+  to: <apex>, spread: 0.6 }]`; the bell = an SFX. The flare pistol in hand = `prop: { type: "pistol", kind: "flare" }` (cast-items.md).
+- **Step `pulled_off`** — `{ t, pulled_off: { to: [x, y] (where it lands among them), dur? (0.75), by?: ["<dead key>", …], hide?: t } }` — a climber on a
+  rope (`abseil` / climbing) or a wall: one boot yanked (pose `rope_hang_ankle`, a jolt), the fall backward (`pulled_down`) onto `to`, a sprawl
+  (`lie_back`), hidden under the dead at `hide` (default 0.9 s after landing); `by` reach up just before (`z_reach_up`) and stoop over him after
+  (`z_crouch_over`). Cartoon: no blood. Foley `fall-dirt`.
+- **OBJ `drain_tunnel`** — an old brick storm drain / a dug crawl tunnel cut away along its length (a section like `duct`): `{ id, from: [x, y], to:
+  [x, y] (the floor line inside), h? (px inside height at `from`, 90: crawl height ≈ 0.5 of a standing figure), style?: "brick" | "dug", trickle?:
+  true (water running toward `to`; `flow: -1` = toward `from`), hatch?: { u (0..1), w? (60 px), open?: [[t, 0..1]] (the grate lifts), light? },
+  dark? (0.5), torch?: ["<actor key>" …] (beams from their heads the way they face), color?, z? }` — brick courses, the vault's shadow, a few dark
+  bricks, the roof and the floor slab in section, the hatch opening in the roof. The crawlers: gait `low_crawl` along the floor line (`offWalk`,
+  fixed `s`); the dead through the hatch: `hidden` + `show` + step `drop_down` (set-pieces "Prison bits"); the fight in it: knife strikes,
+  `stab_up` from the floor (ground-fights.md). The drain mouth into the canal: a painted mouth + the actors' `go` out of it into `stage.water`
+  knee-deep (`depth` 0.25). Foley: `e40-tunnel-scrape` (crawls), `grate-clang` (the hatch).
+- Day 33 (poles passed up the wall) = the existing `give` step + `scaffold_tube` / `track_bar` props; Day 41 (the rope down the
+  south side) = `rope` + `abseil` (archery.md) + `pulled_off`.

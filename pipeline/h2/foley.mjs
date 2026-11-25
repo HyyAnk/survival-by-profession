@@ -600,6 +600,19 @@ function runShot(s) {
       add("boat49", g, at, v * far * (off ? 0.6 : 1), `${e.boat || e.obj || "boat"} ${e.kind}`, `${e.boat || e.obj}${e.kind}${e.t.toFixed(2)}`, { pan: Number.isFinite(e.x) && C ? panOf(e.x, C) : 0, dist: Number.isFinite(e.s) ? clamp((0.5 - e.s) / 0.45, 0, 1) : 0 });
     }
   }
+  // ---- H2-E040 engine pass B (2026-11-25): tide gates (brake clunks, leaves groaning open, the stop, the river roaring out), the herd swept, a
+  // brake wheel's ratchet, rope creaks (a rope walk, a rope ladder), bodies going under, the oar float knocking, flares, tunnel scrapes, a
+  // hatch grate, the hospital ship's horn, radio static (H2Stage.E040B.events; nothing unless a shot uses those names)
+  if (H2Stage.E040B && H2Stage.E040B.events) {
+    let ev = []; try { ev = H2Stage.E040B.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const A = e.actor ? S.actors[e.actor] : null, sz = A ? sizeOf(A, at) : null;
+      if (sz && !sz.vis) continue;
+      const pan = sz ? sz.pan : Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0;
+      add("e040b", e.g, at, (e.vol ?? 0.6) * (sz ? clamp(sz.k, 0.6, 1.1) : 1), e.why, e.key, { pan, dist: sz ? sz.dist : 0, room: indoor });
+    }
+  }
   // ---- doors: `hinge` / `rolldoor` keys
   const pm = E.plates[s.stage.plate] || {};
   for (const ob of S.objs || []) {

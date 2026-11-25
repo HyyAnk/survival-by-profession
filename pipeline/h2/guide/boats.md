@@ -276,3 +276,30 @@ OFFBOARD (a rider gets on / off a moving boat with no `board` / `ashore`), LAND 
 No horizon roll at sea — owner 2026-11-24: "Không, giữ yên" (the camera stays still; the sea moves the boats, never the frame). Still open: the near-side boarder is drawn side-on (a back view reads as a
 black blob); a ship's ladder works on a boat lying still or slow (no climbing a fast-moving hull); crowd members with `sink` near the camera
 still have to be placed by their feet (`sink.line` is for actors).
+
+
+## H2-E040 items (pass B, 2026-11-25) — the fishing boat, the hospital ship, rope ladders
+
+Code `channel/h2/src/stage/99y_e040b_c_ships.js` (+ two lines in `99w_boats49.js`: `B49.kit` = the hull builders for later modules, and a ladder
+entry with `rope: true` is skipped by the rigid-ladder drawing). New names only, no motion level (3-D boats as before: motion ≥ 49 or `mesh: true`;
+the new kind exists only in 3-D). Demos `episodes/H2-E040_navy-seal_citadel_zombie/h2/_engine_B/B_ships.json`; regress set `e040_B`.
+- **Boat kind `hospital_ship`** — ≈ 130 m (L 7200): a white hull with a green band and RED CROSSES on both sides (a symbol on a hull — never on
+  clothing), a dark boot, three white decks of windows (`lights: [[t0, t1]]` = warm), a white funnel with a red band, masts, rails. Keys:
+  `color`, `band`, `boot`, `glass`, `crosses: [x …]` (boat units along the hull, default two). Seats `bridge`, `bow`, `deck1`…`deck4` (+ `pack`).
+  Far silhouette: a small `s` (0.05–0.15); a hull wall alongside: `s` 0.25–0.4 with the camera on the ladder.
+- **Boat key `pack: n | { n, x0?, x1? (boat units along the deck), y? (the deck), zs? (0.8 of the half beam), rows? }`** — n standing seats `p1`…`pN`
+  packed on the deck (jittered rows): "29 people standing on the deck" = 29 riders `{ who, ride: "<boat>", seat: "p7" }`. Works for any 3-D kind;
+  the trawler's default range is its aft deck.
+- **Trawler (the script's fishing boat)**: `color: "#2f5f8a"` (blue hull), `nets: true | "#colour"` (a heaped net with orange floats on the stern),
+  `deckColor`, `house` (the wheelhouse colour). The radio = an actor at the `wheel` seat with prop `handset` + step `radio_call: true` (a foley cue:
+  `e40-radio-static`).
+- **Rope ladders**: boat `ladders: [{ at, side, rope: true, sway?, color? }]` — drawn swaying by an automatic OBJ `rope_ladder` (two side ropes +
+  wooden rungs from the rail down into the water, sorted just in front of the near hull side); climbing it = the motion-49 step `climb_aboard: {
+  boat, ladder, seat?, dur }` (one at a time, children first). **OBJ `rope_ladder`** stands alone too: `{ top: [x, y], len (px) | bottom: [x, y],
+  w? (26 px), rungs? (22 px), sway? (1), color?, rung?, water?: y, layer? }`.
+- Day 57 (the shallows): the dead at the stern rail = motion-49 `boarders` struck `off` with the boat hook (`prop: "boat_hook"`); oars at the
+  gunwale = strikes with `prop: "oar"`. Day 60: the boat `drift: true`, the ship `moves` toward it, `horn`, the rail lined with faces = riders on
+  `pack` seats of the ship.
+- Foley: `boat-ship-horn` (a far hospital ship without its own `horn`), `rs-rope-creak` (rope ladders), `e40-radio-static` (`radio_call`).
+- Limits: the rope ladder hangs straight down the hull side (no slack loop on the water); `pack` riders are actors (29 actors in one shot is fine);
+  the cross is a flat decal on the hull side, seen only from that side.

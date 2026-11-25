@@ -156,3 +156,74 @@ SFX of the class (`wade…`, `swim-strokes…`, `body-splash…`, `water-lap…`
 - Towing grips the chest under the surface: the rescuer's arm is mostly hidden; the two heads + one foam trail carry it.
 - No waves on the cut line beyond the small wobble of `edge: "water"`; big swell = the boat `bob` + `current`.
 - Crowds do not swim; a crowd in a flood wades (`sink` / the level). The dead floating in numbers = several `z_float` actors.
+
+
+## H2-E040 items (pass B, 2026-11-25) — the tide, the barrier, the flooded underpass
+
+Code `channel/h2/src/stage/99y_e040b_a_tide.js` (+ `99y_e040b_b_rescue.js`), rig `channel/h2/src/rig/99y_e040b_water.js`. New names only, **no motion
+level** (nothing already built draws differently). Demos `episodes/H2-E040_navy-seal_citadel_zombie/h2/_engine_B/` (copies in the stand-in episodes'
+`h2/_demo/e040B_E033.json` · `e040B_E030.json` · `e040B_E039.json`); regress set `e040_B`.
+
+**OBJ `tidal_gate`** — a row of steel gate leaves in 3-D in the plate's perspective (the motion-24 camera from `plates_meta.ground`), concrete piers,
+a walkway, a control house; each gate's hand brake lets go at its own time and the river's weight swings its leaves open.
+`{ type: "tidal_gate", id, from: [x, y], to: [x, y] (the gate row's FOOT on the water, left → right), n? (4), h? (m above the water, 9), pier? (m, 4.5),
+pierDepth? (m, 5.5), toward?: true (the leaves open toward the camera = the sea side; false = away), mitre?: true (two leaves per bay; false = one),
+brakes?: [t, …] (gate i's brake let go), swing? (s closed → open, 9), maxAng? (76), head?: m | [[t, m]] (the river above the sea; default 1.6 m, falling
+as the gates open), deck?: true | { w? (m, 3.2), rail?: false }, house?: { at (pier index), w? (6 m), h? (3.2 m), color?, roof?, doorColor? },
+ladders?: [pier index …] (rung ladders down the piers' sea faces into the water), patch?: true | { sky, water, far } (paint over gates painted SHUT on
+the plate so an open bay shows the river), color? ("#71818a"), pierColor?, deckColor?, rust?: true, spill?: true, layer? }`.
+A leaf opens: a jolt at the brake, a slow start, gathering, a judder against its stop; an open bay pours white water (a tongue from the river level
+down to the sea, streaks, a standing wave, foam fanning out). It sorts with the figures (piers / leaves at their feet, the deck behind the walkers,
+the near rail in front). Climbers on the sea face (the dead up the pier ladders) are in front of it: give them `z` (e.g. 2000) or keep them below
+the deck. `H2Stage.E040B.tide.openAt(o, i, t)` → `{ k (0..1), a (deg) }`, `.gateGeom(o, S)`.
+- The brakes from the control house: `brakes` by hand, or **step `wind_wheel`** with `release: { gate, i }` (that gate's brake goes when the
+  winding ends).
+
+**OBJ `tide_flow`** — the river's surface running out. `{ type: "tide_flow", area: [x0, y0, x1, y1] | [[x, y], …], gate?: "<tidal_gate id>" (streaks
+head for the open bays, by their opening) | to?: [x, y] | dir?: [dx, dy], speed?: px/s | [[t, v]] (180), n? (70), len? (46 px at scale 1), color?,
+alpha? (0.7), foam?: true, debris?: n (planks / branches tumbling along), seed? }`. A second one below the gates (`dir: [0, 1]`) = the sea side.
+
+**Crowd key `swept`** — the herd in the water (crowd `kind: "zombie"`; do NOT give it `sink`): wading chest-deep (cut at `depth`), then torn off
+the bed (lifted, tumbling, arms up), carried through the open bays and out, pulled under past the deep-water line (a ring + bubbles) and never back.
+`swept: { depth? (0.66), gate?: "<tidal_gate id>" (each member goes through the nearest bay that opens, after it opens) | via?: [x, y], at?: t
+(release; default the first brake + 1.2 s), spread? (s, 2.5: by distance to the bay), speed? (px/s at scale 1, 300), out?: [x, y] (where the stream
+fans out past the gates), fan? (px, 260), under: y | [[x, y], [x, y]] (the deep-water line), lift? (0.2), tumble?: true, keep?: [i …] }`. Before the
+release the crowd moves by its own phases (`move` toward the gates). Its foam / rings sort with each body (overlay `__sw40`, depth buckets).
+`H2Stage.E040B.tide.swPlan / swState` for tools (each member's release `tr` and going-under `tu`). 2,000 dead = several crowds of 150–250 on wide
+plates (one crowd per band of depth); the far ones only heads.
+
+**Step `wind_wheel`** — `{ t, wind_wheel: { wheel: "<sluice_wheel id>", dur? (6), rate? (0.8), release?: { gate, i } | [ … ], pose? ("stand") } }` —
+the actor stands in front of the wheel (feet below it; the wheel's `z` lower so the figure is in front); both hands ride the rim and re-grip every
+quarter turn, the body pumps into each pull (cycle `wheel_wind`); the wheel gets `turn` keys over the winding when it has none. Ratchet clicks.
+
+**Recipes (Day 49–53).** The dead climbing out onto the walkway = `climb_out { lip: <deck y>, how: "ladder" }` at a pier ladder's x (+ actor `z`);
+the walkway fight = the usual strikes (knife, steel pole `pole_*`); Cruz bars the control house = the lock kit (`lock { kind: "crossbar" }` on a
+`hinge` door at the house's door point `o._house40.door`, step `bar_door`) + the dead hammering (`assault` / cycle `bang`); "the river drops" =
+`stage.water.level` keys or a darker `plate_fade` twin; "the heads go under one by one" = the `swept` crowd's `under` line in a wide.
+
+**OBJ `oar_float`** — two oars lashed into a float. `{ type: "oar_float", id, x, y (the water line under its middle), s?, face? (1 = blades right),
+len? (m, 2.8), gap? (m, 0.42), color?, blade?, lash?, bob? (1), moves?: [{ at, dur, to, ease }], along?: { rope: "<rope id>", u: [[t, u]] (0..1
+from the rope's `from` end), water?: y (the line it floats on) | drop? (px under the rope, 24) } }`. Riders `ride: "<id>"` + seat `sit` (pose
+`float_sit`), `sit2`, `hold` (in the water at the back end, `float_hold`), `push` (swimming behind it, `swim_push`). Pushing it while swimming =
+the float's `moves` + the swimmer's own `go { cycle: "swim_push" }` alongside (or `ride … seat: "push"`). Hauled across = `along` a `rope` + the
+haulers' cycle `haul_line`.
+
+**Step `rope_walk`** — `{ t, rope_walk: { rope: "<rope id>" (array ends), to: [x, y] (feet on the bottom), dur? | speed? (45 px/s at scale 1),
+rate? (0.7) } }` — hand over hand along a rope while wading: a go in the cycle `rope_wade`, both hands ON the rope (each grips and holds while the
+body passes, then re-grips ahead). Put the rope at about shoulder height (the feet ≈ 0.75 body heights below it).
+
+**OBJ `wash_line`** `{ from: [x, y], to: [x, y], amp? (3 px), w? (2.6), color?, slosh? (1), flow? (px/s), alpha? }` — foam where water meets a
+solid (a bus side, a wall, a gate face). **OBJ `sink_bubbles`** `{ x, y (the water line), at, dur? (2.2), n? (7), r? (4) }` and **step `go_under: true |
+{ dur?, r? }`** (on the victim, at the kill: a ring + bubbles at its spot, at the water line of `stage.water` / its own sink).
+
+**The bus half-sunk** = the existing vehicle key `water: y` (a 2-D `bus` / `school_bus`, or a 3-D kind: the body clipped at that screen line) +
+`wash_line` along it + riders on `roof` / `roof2` (children `scale` 0.6). The dead wading round it = actors cut by `stage.water` (+ `wade {}`).
+
+**Rig (any level):** cycles / poses `wheel_wind`, `swim_push` (at the surface: in `H2.WATER43.SURF`), `rope_wade`; poses `float_sit`, `float_hold`
+(surface), `rope_hang_ankle`, `pulled_down`, `ladder_back`.
+
+Foley (`H2Stage.E040B.events` → `pipeline/h2/foley.mjs`): `e40-brake-clunk`, `e40-gate-groan` (×2 per leaf), `e40-gate-slam` (the stop),
+`e40-river-roar` (every 2.6 s once a gate is open), `e40-herd-swept`, `splash-small` (every third member going under), `e40-ratchet` (quarter turns),
+`rs-rope-creak` (rope walks), `splash-body` (go_under), `e40-oar-knock`. Limits: the leaves have no water cut of their own (they stand on the sea's
+line); the swept herd is drawn by the crowd hook (no fight-gen / kill counting — a mass kill by the tide is metadata); `rope_walk` needs a rope
+with array ends.

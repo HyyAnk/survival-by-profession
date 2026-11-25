@@ -932,6 +932,7 @@
         if (K.wheel) { const [wx, wy, wz, r] = K.wheel, a0 = clamp(P.steer * 4, -150, 150) * D2R, ring = [], sp = []; for (let i = 0; i <= 16; i++) { const a = (i / 16) * 2 * Math.PI; ring.push([wx, wy + r * Math.cos(a), wz + r * Math.sin(a)]); } for (let i = 0; i < 3; i++) { const a = a0 + (i / 3) * 2 * Math.PI; sp.push([[wx, wy, wz], [wx, wy + r * Math.cos(a), wz + r * Math.sin(a)]]); } linesW(D, P.T, [ring], { w: 1.8, col: "#2b2f33", inkW: 0.9 }); linesW(D, P.T, sp, { w: 1.2, col: "#5a5f63", inkW: 0.6 }); }
         // ladders / scrambling nets on the hull side
         for (const LD of ladders49(o)) {
+          if (LD.rope) continue; // H2-E040 pass B: a rope ladder (`rope: true`) is drawn swaying by OBJ rope_ladder (99y_e040b_c_ships.js)
           const HR = o._HR49, top = sheerAt(HR, LD.x).y + 4, bot = -K.H.D * 0.4, Lns = [], col = LD.color || (LD.net ? "#c9b38a" : "#8a9096");
           if (LD.net) { for (let dx = -LD.w; dx <= LD.w + 0.1; dx += 10) { const pts = []; for (let y = bot; y <= top + 0.1; y += (top - bot) / 8) pts.push([LD.x + dx, y, hullZ(HR, LD.x + dx, y, LD.side, 3)]); Lns.push(pts); } for (let y = bot; y <= top + 0.1; y += 12) { const pts = []; for (let dx = -LD.w; dx <= LD.w + 0.1; dx += 10) pts.push([LD.x + dx, y + 2 * Math.sin(dx * 0.3), hullZ(HR, LD.x + dx, y, LD.side, 3)]); Lns.push(pts); } linesW(D, P.T, Lns, { w: 1.3, col, inkW: 0.7 }); }
           else { for (const dx of [-LD.w, LD.w]) { const pts = []; for (let y = bot; y <= top + 0.1; y += (top - bot) / 6) pts.push([LD.x + dx, y, hullZ(HR, LD.x + dx, y, LD.side, 3)]); Lns.push(pts); } const R2 = []; for (let y = bot + 6; y < top; y += 14) R2.push([[LD.x - LD.w, y, hullZ(HR, LD.x - LD.w, y, LD.side, 3)], [LD.x + LD.w, y, hullZ(HR, LD.x + LD.w, y, LD.side, 3)]]); linesW(D, P.T, Lns, { w: 2.2, col, inkW: 1.1 }); linesW(D, P.T, R2, { w: 1.6, col, inkW: 0.8 }); }
@@ -1359,6 +1360,7 @@
       }
 
       B49 = { eligible, pose, rider, events, check, ridersAt, KB, kinds: Object.keys(KB), seats: (k) => (KB[k] ? Object.keys(KB[k].seats).concat(Object.keys(KB[k].alias || {})) : []), isMesh: (o) => !!(o && o._b49) };
+      B49.kit = { hullRings, hullM, deckM, house, houseWin, bandDec, sheerLine, sheerAt, hullZ, boxM, shiftM, cylYM, cylZM, linesW, ladders49, NEWK, HULLC }; // H2-E040 pass B: the hull builders for kinds defined in a later module (99y_e040b_c_ships.js)
       if (window.H2Stage) window.H2Stage.B49 = B49;
     }
   }

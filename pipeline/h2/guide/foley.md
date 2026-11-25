@@ -99,3 +99,13 @@ wall of cars going over, steel on steel), "forklift-diesel-idle" (bed), "cage-me
 `plate_tip` → `stack-groan` (the first block's creak), `stack-crash` (each landing ≥ 0.4 s apart), `dust-rumble` (after the last);
 `plate_piece` with `drop` → `chain-release` + `cabin-crash` at the contact; a squash with no drop → `dust-rumble`. Read through
 `H2Stage.E039B.events` (pass C chains its `H2Stage.E039C.events` into it) — foley.mjs is unchanged.
+
+## H2-E040 engine pass B (2026-11-25)
+`H2Stage.E040B.events(S)` → one block in foley.mjs (kind `e040b`; nothing unless a shot uses the pass's names): tide gates `e40-brake-clunk` /
+`e40-gate-groan` / `e40-gate-slam` / `e40-river-roar`, the swept herd `e40-herd-swept` + `splash-small`, `wind_wheel` → `e40-ratchet`, `rope_walk` /
+rope ladders → `rs-rope-creak`, `go_under` → `splash-body`, `oar_float` → `e40-oar-knock`, `sky_flare` → `e40-flare-pop` + `e40-flare-hiss`,
+`drain_tunnel` crawls → `e40-tunnel-scrape`, its hatch → `grate-clang`, `pulled_off` → `fall-dirt`, a far `hospital_ship` → `boat-ship-horn`,
+`radio_call` → `e40-radio-static`. Kit recipes in `pipeline/foley-kit.mjs` (`node pipeline/foley-kit.mjs --only e40-`). Two sources are not in the
+library yet — generate them with the SFX fill: `sluice-gate-thud` ("a huge steel river-barrier gate leaf swinging hard against its concrete stop:
+a deep booming clang and a long metal shudder") and `crawl-brick-scrape` ("knees, elbows and boots scraping along a wet brick storm drain, someone
+crawling slowly"); until then those groups use their other sources. FOLEY_V unchanged (the engine signature already re-runs foley).
