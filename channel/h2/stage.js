@@ -50145,6 +50145,1035 @@
   }
   // ---- barricade pass (motion 46) END (stage)
 
+  // ================================================================ H2-E040 ENGINE PASS A · THE NIGHT DROP + NIGHT VISION (stage, 2026-11-25)
+  // Guide: pipeline/h2/guide/aircraft.md "H2-E040 items". Opt-in by name only (no motion level): new object types, a new key on the old
+  // parachute (`cut`), a new stage look alias. A shot that names none of them draws exactly as before.
+  //   OBJ canopy_pov · OBJ canopy_snag · parachute `cut` · stage `look: "nvg"` (+ `nvg: { … }` = the nvg_view keys)
+  {
+    const f1 = (v) => (Math.round(v * 10) / 10).toString(), pt = (p) => f1(p[0]) + "," + f1(p[1]);
+    const hidA = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
+    const kvA = (k, t, d0) => (k == null ? d0 : typeof k === "number" ? k : Array.isArray(k) ? keyAt(k, t, d0) : d0);
+    const winA = (w, t) => (w === true ? true : Array.isArray(w) ? w.some(([a, b]) => t >= a && t < (b ?? 1e9)) : false);
+    const smA = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const rndA = (s) => (hash(String(s)) % 100003) / 100003;
+    const pathA = (parent, attrs) => el("path", Object.assign({ fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" }, attrs || {}), parent);
+    const INKA = typeof INK !== "undefined" ? INK : "#141414";
+    const atA = (S, A, T) => { const prev = CUR; CUR = S; try { const ta = aClock(A, T), st = actorState(A, ta, S.plate), J = actorJoints(A, st, ta, 1), hs = (st.rideS || st.sNow || (A.s || scaleAt(S.plate, st.y)) || 1) * (A.spec.height || 1), f = st.face || 1; return { st, J, hs, f, P: (q) => [st.x + f * q[0] * hs, st.y + q[1] * hs] }; } finally { CUR = prev; } };
+
+    // ---------------------------------------------------------------- canopy_pov — the POV under your own square canopy, falling
+    // { type: "canopy_pov", at?, until?, color? ("#2c3136"), cells? (9), sway? (1: the canopy swings a little), bank?: deg | [[t, deg]] (a
+    //   turn: the canopy and the risers tilt, the toggle on the inside pulled down), flare?: [[t0, t1]] (both toggles pulled down to the
+    //   waist, the leading edge lifts: the landing), hands?: true (gloved fists on the toggles in the bottom corners), glove? ("#2a2d31"),
+    //   sleeve? ("#3a3f44" charcoal), rim? ("#ffb46a": the city's glow on the canopy's underside; null = none), lines? ("#c9cdd1"),
+//   edge? (px, 120: the leading edge's height at the frame's middle — keep the [WIDE]'s far things under it) }
+    // — frame-fixed (drawn in front): the underside of the canopy's front across the top of the frame (cell ribs running up into it,
+    // the open cell mouths along its leading edge), the suspension lines fanning down to the four risers, the risers to the shoulders
+    // out of frame, the steering lines to the toggles in your fists. Under it: the city plate with a slow `cam` drift (and plate
+    // parallax when the plate has a depth map). Bridges blowing far away = small `explosion`s (look45) on the plate.
+    OBJ.canopy_pov = {
+      make(g, o) {
+        const S = o._stage; o.hud = true; if (S && S.front) try { S.front.appendChild(g); } catch (e) { /* validator */ }
+        const E = { G: el("g", {}, g) };
+        E.lines = pathA(E.G, { stroke: o.lines || "#c9cdd1", "stroke-width": 1.3, opacity: 0.75 });
+        E.under = el("path", { fill: o.color || "#2c3136", stroke: INKA, "stroke-width": 3, "stroke-linejoin": "round" }, E.G);
+        E.shade = el("path", { fill: "#000", opacity: 0.28, stroke: "none" }, E.G);
+        E.rim = el("path", { fill: o.rim === null ? "none" : o.rim || "#ffb46a", opacity: 0.16, stroke: "none" }, E.G);
+        E.ribs = pathA(E.G, { stroke: INKA, "stroke-width": 1.6, opacity: 0.8 });
+        E.mouths = el("path", { fill: "#121417", stroke: INKA, "stroke-width": 1.4 }, E.G);
+        E.risers = pathA(E.G, { stroke: "#2b2f33", "stroke-width": 9 }); E.risers2 = pathA(E.G, { stroke: "#4a5056", "stroke-width": 5 });
+        E.toggles = pathA(E.G, { stroke: o.lines || "#c9cdd1", "stroke-width": 2 });
+        E.arms = [0, 1].map(() => ({ sl: pathA(E.G, { stroke: INKA, "stroke-width": 34 }), sl2: pathA(E.G, { stroke: o.sleeve || "#3a3f44", "stroke-width": 28 }), fist: el("circle", { fill: o.glove || "#2a2d31", stroke: INKA, "stroke-width": 3 }, E.G), tog: el("rect", { fill: "#d9772b", stroke: INKA, "stroke-width": 2, rx: 4 }, E.G) }));
+        return E;
+      },
+      draw(E, o, t, on) {
+        E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const n = o.cells ?? 9, sw = (o.sway ?? 1), bank = kvA(o.bank, t, 0) + sw * (2.2 * Math.sin(t * 0.9) + 1.1 * Math.sin(t * 2.3 + 1));
+        let fl = 0; for (const [a, b] of o.flare || []) { if (t >= a) fl = Math.max(fl, smA((t - a) / 0.5) * (t < b ? 1 : 1 - smA((t - b) / 0.6))); }
+        const lift = fl * 70 + 6 * Math.sin(t * 1.7), turnIn = clamp(kvA(o.bank, t, 0) / 25, -1, 1);
+        const c = Math.cos(bank * D2R), s = Math.sin(bank * D2R), R = (p) => { const x = p[0] - 960, y = p[1] - 1500; return [960 + x * c - y * s, 1500 + x * s + y * c]; };
+        // the leading edge: an arc across the top third, its ends curving down out of the frame (the canopy's anhedral)
+        const e0 = o.edge ?? 120, LE = (u) => { const x = -260 + 2440 * u, a = (u - 0.5) * 2; return [x, e0 - lift + 230 * a * a * a * a + 50 * a * a]; };
+        const N = 40, top = [], le = [];
+        for (let i = 0; i <= N; i++) { const u = i / N; le.push(R(LE(u))); top.push(R([-700 + 3320 * u, -900])); }
+        E.under.setAttribute("d", "M" + le.map(pt).join("L") + "L" + top.slice().reverse().map(pt).join("L") + "Z");
+        // shading toward the ends + the warm city glow along the leading edge
+        const sh = []; for (let i = 0; i <= N; i++) { const u = i / N, d = Math.abs(u - 0.5) * 2, p = LE(u); sh.push(R([p[0], p[1] - 40 - 160 * (1 - d * d)])); }
+        E.shade.setAttribute("d", "M" + sh.map(pt).join("L") + "L" + top.slice().reverse().map(pt).join("L") + "Z");
+        const rm = []; for (let i = 0; i <= N; i++) { const u = i / N, p = LE(u); rm.push(R([p[0], p[1] - 22])); }
+        E.rim.setAttribute("d", "M" + le.map(pt).join("L") + "L" + rm.slice().reverse().map(pt).join("L") + "Z");
+        // ribs run up toward a vanishing point above the frame; a cell mouth between two ribs along the leading edge
+        let rb = "", md = "", ld = "";
+        const vp = R([960, -1400]);
+        for (let i = 0; i <= n; i++) { const u = 0.04 + (0.92 * i) / n, p = R(LE(u)); rb += `M${pt(p)} L${pt([p[0] + (vp[0] - p[0]) * 0.32, p[1] + (vp[1] - p[1]) * 0.32])} `; }
+        for (let i = 0; i < n; i++) { const u0 = 0.04 + (0.92 * i) / n, u1 = 0.04 + (0.92 * (i + 1)) / n, a = R(LE(u0 + 0.008)), b = R(LE(u1 - 0.008)), m = R(LE((u0 + u1) / 2)), h = 26 + 10 * Math.abs(Math.sin(t * 3 + i)); md += `M${pt(a)} Q${pt([m[0], m[1] - h * 1.6])} ${pt(b)} Q${pt([m[0], m[1] - h * 0.5])} ${pt(a)} Z `; }
+        E.ribs.setAttribute("d", rb); E.mouths.setAttribute("d", md);
+        // risers (four, two per shoulder) out of the bottom corners; lines fan from the ribs' feet to the riser tops
+        const sL = R([250, 1180 - fl * 20]), sR = R([1670, 1180 - fl * 20]), rTop = [R([380, 760 - lift * 0.4]), R([470, 790 - lift * 0.4]), R([1450, 790 - lift * 0.4]), R([1540, 760 - lift * 0.4])];
+        let rd = ""; rd += `M${pt(sL)} L${pt(rTop[0])} M${pt(sL)} L${pt(rTop[1])} M${pt(sR)} L${pt(rTop[2])} M${pt(sR)} L${pt(rTop[3])}`;
+        E.risers.setAttribute("d", rd); E.risers2.setAttribute("d", rd);
+        for (let i = 0; i <= n; i++) { const u = 0.04 + (0.92 * i) / n, p = R(LE(u)), tgt = rTop[u < 0.5 ? (u < 0.25 ? 0 : 1) : u < 0.75 ? 2 : 3]; ld += `M${pt(p)} L${pt(tgt)} `; const p2 = R(LE(Math.min(0.97, u + 0.05))); ld += `M${pt(p2)} L${pt(tgt)} `; }
+        E.lines.setAttribute("d", ld);
+        // hands on the toggles: pulled down for the flare and on the turn's inside
+        let td = "";
+        E.arms.forEach((A, k) => {
+          const side = k ? 1 : -1, pull = clamp(fl + (side * turnIn > 0 ? Math.abs(turnIn) * 0.8 : 0), 0, 1), hx = 960 + side * (560 - 60 * pull), hy = 760 + 300 * pull, fist = R([hx, hy]), elbow = R([960 + side * 860, 1180]), tail = R([960 + side * 1240, -60]);
+          if (o.hands === false) { [A.sl, A.sl2, A.fist, A.tog].forEach((e) => e.setAttribute("opacity", 0)); return; }
+          A.sl.setAttribute("d", `M${pt(elbow)} L${pt(fist)}`); A.sl2.setAttribute("d", `M${pt(elbow)} L${pt(fist)}`);
+          A.fist.setAttribute("cx", f1(fist[0])); A.fist.setAttribute("cy", f1(fist[1])); A.fist.setAttribute("r", 30);
+          A.tog.setAttribute("x", f1(fist[0] - 10)); A.tog.setAttribute("y", f1(fist[1] - 52)); A.tog.setAttribute("width", 20); A.tog.setAttribute("height", 34); A.tog.setAttribute("transform", `rotate(${f1(bank)},${f1(fist[0])},${f1(fist[1])})`);
+          td += `M${pt([fist[0], fist[1] - 50])} L${pt(tail)} `;
+        });
+        E.toggles.setAttribute("d", td);
+      },
+    };
+
+    // ---------------------------------------------------------------- canopy_snag — a canopy caught on a streetlight / pole, hanging
+    // { type: "canopy_snag", x, y (the hook point: the lamp arm), s? (figure scale there), color? ("#f1f1ec" white), size? (1 ≈ 3.6 m wide
+    //   draped), drop? (m, 2.6: how far the cloth hangs), sway? (1), lines?: true (a bundle hanging below it), len? (m, 4.5), to?: "<actor key>"
+    //   (the lines run down to that actor's shoulders: still clipped on), cut?: t (the lines cut: they drop and swing free), wind? (±1) }
+    // — a deflated canopy draped over the arm: two lobes hanging either side with vertical folds, a ragged hem, the cell seams, swinging
+    // in the air; the suspension lines hang in a bundle below it. Drawn sorted at `y` + the drop (behind / in front of figures by depth).
+    OBJ.canopy_snag = {
+      make(g, o) { const E = { G: el("g", {}, g) }; E.lines = pathA(E.G, { stroke: o.lineColor || "#c9cdd1", "stroke-width": 1.2, opacity: 0.85 }); E.back = el("path", { fill: shadeHex(o.color || "#f1f1ec", 0.78), stroke: INKA, "stroke-linejoin": "round" }, E.G); E.cloth = el("path", { fill: o.color || "#f1f1ec", stroke: INKA, "stroke-linejoin": "round" }, E.G); E.folds = pathA(E.G, { stroke: shadeHex(o.color || "#f1f1ec", 0.62) }); E.seams = pathA(E.G, { stroke: shadeHex(o.color || "#f1f1ec", 0.8) }); return E; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const s = o.s || scaleAt(S.plate, o.y + 300, o.x) * 0.9, U = (m) => (m * 100) / 1.8 * s, sz = o.size ?? 1, W = U(3.6) * sz, Hd = U(o.drop ?? 2.6) * sz;
+        if (!o._sorted) { const ob = S.objs.find((x) => x.o === o); if (ob) { ob.sortable = true; if (ob.g.parentNode) try { ob.g.parentNode.removeChild(ob.g); } catch (e) { /* */ } } hidA(o, "_sorted", true); hidA(o, "_z", o.z ?? o.y + Hd + U(0.6)); }
+        const sw = (o.sway ?? 1) * (Math.sin(t * 1.3) * 0.06 + Math.sin(t * 2.9 + 1) * 0.025) + (o.wind ?? 0) * 0.08, x0 = o.x, y0 = o.y;
+        const R = (dx, dy) => [x0 + dx * Math.cos(sw) - dy * Math.sin(sw), y0 + dx * Math.sin(sw) + dy * Math.cos(sw)];
+        // draped over the arm by its middle: a peak at the hook, the two halves falling away and down in scalloped lobes (the cells), a
+        // ragged hem; fold panels radiate from the hook (every other one in shade); the far half shows behind, darker
+        const lob = 5, flut = (u) => 0.05 * Math.sin(u * 17 + t * 2.4) + 0.03 * Math.sin(u * 31 - t * 3.1);
+        const hem = (u) => Hd * (0.74 + 0.2 * Math.abs(Math.sin(Math.PI * lob * u)) + flut(u)) * (1 - 0.3 * Math.pow(Math.abs(u - 0.5) * 2, 3));
+        const edgeX = (u) => (u - 0.5) * W * (1 - 0.12 * Math.cos(Math.PI * (u - 0.5)));
+        const N = 40, front = [R(0, -U(0.1))];
+        front.push(R(-W * 0.18, U(0.05))); front.push(R(-W * 0.44, U(0.4)));
+        for (let i = 0; i <= N; i++) { const u = i / N; front.push(R(edgeX(u) * 0.9, hem(u))); }
+        front.push(R(W * 0.44, U(0.38))); front.push(R(W * 0.18, U(0.04)));
+        E.cloth.setAttribute("d", "M" + front.map(pt).join("L") + "Z"); E.cloth.setAttribute("stroke-width", f1(Math.max(1.2, 2.4 * s)));
+        const back = [R(-W * 0.12, 0)]; for (let i = 0; i <= N; i++) { const u = i / N; back.push(R(edgeX(u) * 0.62 - W * 0.05, hem(1 - u) * 0.5 + U(0.1))); } back.push(R(W * 0.1, 0));
+        E.back.setAttribute("d", "M" + back.map(pt).join("L") + "Z"); E.back.setAttribute("stroke-width", f1(Math.max(1, 2 * s)));
+        let fd = "", sd = "";
+        for (let k = 0; k < lob * 2; k++) { const u0 = k / (lob * 2), u1 = (k + 1) / (lob * 2); if (k % 2) continue; fd += `M${pt(R(0, U(0.02)))} L${pt(R(edgeX(u0) * 0.9, hem(u0)))} L${pt(R(edgeX(u1) * 0.9, hem(u1)))} Z `; }
+        for (let k = 1; k < lob; k++) { const u = k / lob; sd += `M${pt(R(0, U(0.02)))} Q${pt(R(edgeX(u) * 0.55, hem(u) * 0.45))} ${pt(R(edgeX(u) * 0.9, hem(u) * 0.96))} `; }
+        E.folds.setAttribute("d", fd); E.folds.setAttribute("fill", shadeHex(o.color || "#f1f1ec", 0.84)); E.folds.setAttribute("stroke", "none");
+        E.seams.setAttribute("d", sd); E.seams.setAttribute("stroke-width", f1(Math.max(0.6, 1.2 * s)));
+        // the lines: a bundle from the hem down (free: swinging, ending loose; `to`: to that actor's shoulders)
+        let ld = "";
+        if (o.lines !== false) {
+          const cutT = o.cut, A = o.to && S.actors ? S.actors[o.to] : null; let end = null;
+          if (A && !(cutT != null && t >= cutT)) { const Z = atA(S, A, t); if (Z && Z.J && !Z.st.hidden) end = Z.P(Z.J.sh); }
+          for (let k = 0; k < 8; k++) {
+            const u = 0.15 + 0.7 * (k / 7), a = R((u - 0.5) * W * 0.85, hem(u) * 0.8);
+            let b; if (end) b = [end[0] + (k - 3.5) * 2 * s, end[1]]; else { const L = U(o.len ?? 4.5) * (cutT != null && t >= cutT ? 0.55 : 1) * (0.85 + 0.15 * rndA("ln" + k)), ph = Math.sin(t * 1.6 + k * 0.4) * 0.12; b = [a[0] + Math.sin(sw * 2 + ph) * L * 0.4 + (k - 3.5) * 3 * s, a[1] + L * Math.cos(ph)]; }
+            const m = [(a[0] + b[0]) / 2 + Math.sin(t * 2 + k) * 6 * s, (a[1] + b[1]) / 2 + (end ? U(0.4) : 0)]; ld += `M${pt(a)} Q${pt(m)} ${pt(b)} `;
+          }
+        }
+        E.lines.setAttribute("d", ld);
+      },
+    };
+
+    // ---------------------------------------------------------------- parachute `cut`: cut away — the canopy collapses and blows off
+    // parachute { …, cut?: t (the jumper cuts it loose: from t its lines go slack, it crumples and the wind carries it off — up, away,
+    //   tumbling, gone by t + 2.2), cutDir? (±1: where the wind takes it; default behind the jumper) } — before `cut` it draws as before.
+    if (OBJ.parachute && !OBJ.parachute._cut40) {
+      const P0 = OBJ.parachute;
+      OBJ.parachute = {
+        ...P0, _cut40: true,
+        make(g, o, id) { const E = P0.make(g, o, id); if (o.cut != null) { E.c40 = { G: el("g", {}, g) }; E.c40.cloth = el("path", { fill: o.color || "#3a3e44", stroke: INKA, "stroke-linejoin": "round" }, E.c40.G); E.c40.lines = pathA(E.c40.G, { stroke: o.line || "#c9cdd1", "stroke-width": 1, opacity: 0.8 }); } return E; },
+        draw(E, o, t, on, S) {
+          S = S || o._stage;
+          if (o.cut == null || !E.c40) return P0.draw(E, o, t, on, S);
+          if (t < o.cut) { E.c40.G.setAttribute("opacity", 0); return P0.draw(E, o, t, on, S); }
+          P0.draw(E, o, t, false, S); // the original hides itself
+          const C = E.c40, A = S.actors[o.follow], u = (t - o.cut) / 2.2; if (!on || !A || u >= 1) { C.G.setAttribute("opacity", 0); return; }
+          if (!E.c40.base) { const Z = atA(S, A, o.cut); if (!Z || !Z.J) { C.G.setAttribute("opacity", 0); return; } const sh = Z.P(Z.J.sh); E.c40.base = { cx: sh[0], cy: sh[1] - 165 * Z.hs * (o.size || 1), hs: Z.hs, f: Z.f }; }
+          const B = E.c40.base, dir = o.cutDir ?? -B.f, W = 250 * B.hs * (o.size || 1), e = smA(u), cx = B.cx + dir * W * 1.4 * u + 30 * B.hs * Math.sin(u * 7), cy = B.cy - 120 * B.hs * u + 40 * B.hs * Math.sin(u * 4), sc = 1 - 0.55 * e, rot = dir * 140 * u, wk = (1 - 0.6 * smA(u * 2.5)) * sc;
+          const R = (x, y) => { const a = rot * D2R, X = x * Math.cos(a) - y * Math.sin(a), Y = x * Math.sin(a) + y * Math.cos(a); return [cx + X, cy + Y]; };
+          const N = 18, pts = []; for (let i = 0; i <= N; i++) { const v = i / N, x = (v - 0.5) * W * wk, y = -Math.sin(Math.PI * v) * 30 * B.hs * sc + Math.sin(v * 17 + t * 9) * 8 * B.hs * sc * (0.4 + u); pts.push(R(x, y)); } for (let i = N; i >= 0; i--) { const v = i / N, x = (v - 0.5) * W * wk * 0.92, y = 12 * B.hs * sc + Math.sin(v * 13 + t * 7) * 10 * B.hs * sc * (0.3 + u); pts.push(R(x, y)); }
+          C.cloth.setAttribute("d", "M" + pts.map(pt).join("L") + "Z"); C.cloth.setAttribute("stroke-width", f1(Math.max(1, 1.2 * B.hs))); C.G.setAttribute("opacity", f1(1 - smA((u - 0.7) / 0.3)));
+          let ld = ""; for (let k = 0; k < 6; k++) { const a = R((k / 5 - 0.5) * W * wk * 0.8, 12 * B.hs * sc), L = 120 * B.hs * sc; ld += `M${pt(a)} Q${pt([a[0] - dir * L * 0.3, a[1] + L * 0.5])} ${pt([a[0] - dir * L * 0.6 + Math.sin(t * 5 + k) * 8 * B.hs, a[1] + L * 0.9])} `; }
+          C.lines.setAttribute("d", ld);
+        },
+      };
+    }
+
+    // ---------------------------------------------------------------- stage look "nvg": the night-vision POV (an nvg_view with the stage's `nvg` keys)
+    HOOKS.onMount("e040a_air", {
+      pre(S) {
+        const st = (S.shot && S.shot.stage) || {};
+        if (st.look === "nvg" && OBJ.nvg_view && !S.objs.some((ob) => ob.o.type === "nvg_view")) {
+          const o = { type: "nvg_view", ...(st.nvg || {}) }; o._stage = S; const g = el("g", {}, S.front);
+          try { S.objs.push({ o, g, E: OBJ.nvg_view.make(g, o, `${S.shot.id}nvg40`), sortable: false }); } catch (e) { /* validator */ }
+        }
+      },
+    });
+  }
+
+  // ================================================================ H2-E040 ENGINE PASS A · THE HEAVY TWIN-ROTOR HELICOPTER (stage, 2026-11-25)
+  // Navy SEAL × Zombie (the Northgate Citadel). Guide: pipeline/h2/guide/aircraft.md "H2-E040 items". Opt-in by name only (no motion level):
+  // a NEW object type `tandem_heli`; a shot that does not name it draws exactly as before. Builders come from V24.kit (the motion-24 3-D kit).
+  // OBJ tandem_heli { id, x, y (the GROUND point under it, stage px), s? (figure scale there; default the plate's), alt?: m | [[t, m]] (height
+  //   of the wheels above that ground), moves?: [{ at, dur?, to: [x, y], ease? }] (the ground point travels), yaw?: deg | [[t, deg]] (0 = nose
+  //   to screen right, 90 = nose at the camera, 180 = left, −90 = away; none = the way it moves, else `face`), face? (±1), pitch? / roll?: deg |
+  //   keys (added), hover?: true | { bob (px units, 5), rate } (a gentle bob while airborne — automatic above 0.5 m), color? ("#5a6066" grey),
+  //   rotor?: false (stopped) | run?: [[t0, t1]] (spin-up 4 s / wind-down 8 s; none = turning the whole shot), ramp?: 0..1 | [[t, v]] | { at,
+  //   dur? (2.2), open? (1), close? }, door?: 0..1 | [[t, v]] (the crew door, right front), cabinLight?: "red" | "white" | "off", beacon? (true:
+  //   red anti-collision lights flash while the rotors turn; false), lights?: [[t0, t1]] (landing lights: white beams to the ground), wash?: true |
+  //   { r? (m, 17), dust? (colour) } (rotor downwash below 28 m: dust rings rolling out, grit, figures near it lean into it, `tent`s shake), overload?:
+  //   { at, dur? } (strain: nose-down wobble, rotor discs coned up, black exhaust), smoke?: true | [[t0, t1]] (a black smoke trail from the rear
+  //   engines, left in the air behind it), fall?: { at, dur? (3.2), spin? (1.6 turns), blast?: true, size? } (falls out of the sky spinning, a
+  //   blast where it hits), crash?: { at (the tail clips), wall?: [x, y] (where the tail strikes: sparks + debris there), tip? (deg, 62: it tips
+  //   back), dur? (1.25 to the ground), to?: [x, y] (the ground point it lands on), side? (±1), explode?: true, size? (px), fire?: { line: [[x, y],
+  //   …] | paths, speed?, at? } (its fuel runs through the tents: a path_fire), burn? (s, 40) }, wreck?: true | { side? (−1: lying on its left side),
+  //   broken?: true, smoke?: true, fire?: true } (crashed on its side; `ramp` still opens the hold), z? }
+  // Seats (actor `ride: "<id>", seat`): pilot / copilot (cockpit glass) · door (standing in the crew door) · cabL1…cabL5 / cabR1…cabR5 (troop
+  // seats along the left / right walls, facing in) · aisle1…aisle6 (standing in the hold, packed) · ramp / ramp2 (standing on the open ramp, up /
+  // low end, drawn in front). Step `board: "<heli id>" | { heli, seat?, dur? }` — the actor walks to the ramp lip, up the ramp and into the seat
+  // (a free one when none is given; the hold fills from the front), then sits / stands there for the rest of the shot.
+  // H2Stage.E040H: { pose, point (local name → stage px), events } for the foley.
+  {
+    const K3 = (typeof V24 !== "undefined" && V24 && V24.kit) || null;
+    if (K3 && !OBJ.tandem_heli) {
+      const { v3, MV, MM, TPt, Tl, RYl, RZl, RXl, PJ, toW, loft, box, cylX, cylY, tyre, plateXY, shift, addPart, addLines, sortZ, flush, polyD, circD } = K3;
+      const U40 = 100 / 1.8, f1 = (v) => (Math.round(v * 10) / 10).toString();
+      const hid40 = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
+      const kv40 = (k, t, d0) => (k == null ? d0 : typeof k === "number" ? k : Array.isArray(k) ? keyAt(k, t, d0) : d0);
+      const win40 = (w, t) => (w === true ? true : Array.isArray(w) ? w.some(([a, b]) => t >= a && t < (b ?? 1e9)) : false);
+      const rnd40 = (s) => (hash(String(s)) % 100003) / 100003;
+      const sm40 = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+      const wrap40 = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
+      const cen3 = (P) => { let x = 0, y = 0, z = 0; for (const p of P) { x += p[0]; y += p[1]; z += p[2]; } return [x / P.length, y / P.length, z / P.length]; };
+      const nrmQ = (q, c) => { const a = v3.sub(q[1], q[0]), b = v3.sub(q[q.length - 1], q[0]); let n = v3.norm(v3.cross ? v3.cross(a, b) : [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]); if (c && v3.dot(n, v3.sub(cen3(q), c)) < 0) n = v3.mul(n, -1); return n; };
+      const INK40 = typeof INK !== "undefined" ? INK : "#141414";
+      // ---------------------------------------------------------------- geometry (local: x = nose, y = up, z = the right side; rig units, 100 = 1.8 m)
+      const G = { yb: 28, yt: 212, w: 100, ch: 40, x0: -330, x1: 300, hinge: [-330, 28], rampEnd: [-445, 148], hubF: [300, 296, 0], hubR: [-402, 342, 0], R: 470, rps: 1.4 };
+      const RAMP_L = Math.hypot(G.rampEnd[0] - G.hinge[0], G.rampEnd[1] - G.hinge[1]), A_CLOSED = Math.atan2(G.rampEnd[1] - G.hinge[1], G.rampEnd[0] - G.hinge[0]);
+      const A_OPEN = Math.PI + Math.asin(G.hinge[1] / RAMP_L); // the lip on the ground (y 0)
+      // a rounded-rectangle cross-section at x (12 points: each corner in two facets); faces: 0 bottom, 3 right side, 6 top, 9 left side
+      const ringX = (x, yb, yt, w, r) => { const k = 0.293 * r; return [[x, yb, -w + r], [x, yb, w - r], [x, yb + k, w - k], [x, yb + r, w], [x, yt - r, w], [x, yt - k, w - k], [x, yt, w - r], [x, yt, -w + r], [x, yt - k, -w + k], [x, yt - r, -w], [x, yb + r, -w], [x, yb + k, -w + k]]; };
+      const NX = ["BOT", "BRa", "BRb", "R", "TRa", "TRb", "TOP", "TLa", "TLb", "L", "BLa", "BLb"], FR = 3, FL = 9;
+      const onB = (rA, rB, i, u, v) => { const N = rA.length, a = v3.lerp(rA[i], rA[(i + 1) % N], u), b = v3.lerp(rB[i], rB[(i + 1) % N], u); return v3.lerp(a, b, v); };
+      const qOn = (rA, rB, i, u0, u1, v0, v1) => [onB(rA, rB, i, u0, v0), onB(rA, rB, i, u1, v0), onB(rA, rB, i, u1, v1), onB(rA, rB, i, u0, v1)];
+      const BODY_A = ringX(G.x0, G.yb, G.yt, G.w, G.ch), BODY_B = ringX(G.x1, G.yb, G.yt, G.w, G.ch);
+      const NOSE = [BODY_B, ringX(352, 30, 204, 98, 52), ringX(402, 38, 184, 88, 58), ringX(436, 52, 156, 70, 52), ringX(456, 72, 126, 42, 26)];
+      const AFT_B = ringX(-448, 148, 222, 84, 30);
+      const MID = [0, 120, 0];
+      const HULL_PTS = [[-448, 148, 84], [-448, 148, -84], [-330, 28, 90], [-330, 28, -90], [300, 28, 90], [300, 28, -90], [456, 72, 40], [456, 72, -40], [-474, 214, 0], [-470, 286, 0], [-392, 334, 0],
+        [0, 212, 100], [0, 212, -100], [0, 120, 100], [0, 120, -100], [-256, 40, 146], [-256, 40, -146], [192, 40, 146], [192, 40, -146], [272, 0, 58], [272, 0, -58], [-196, 0, 126], [-196, 0, -126], [-400, 262, 105], [-400, 262, -105]];
+      // seats: [x, floor y, z]; cab seats face in (z sign), aisle = standing, ramp seats ride the ramp
+      const SEATS = { pilot: [372, 64, 34], copilot: [372, 64, -34], door: [232, G.yb, 70] };
+      [-250, -165, -80, 5, 90].forEach((x, i) => { SEATS["cabL" + (i + 1)] = [x, G.yb, -76]; SEATS["cabR" + (i + 1)] = [x, G.yb, 76]; });
+      [-290, -205, -120, -35, 50, 135].forEach((x, i) => { SEATS["aisle" + (i + 1)] = [x, G.yb, (i % 2 ? 14 : -14)]; });
+      const FILL = ["aisle1", "cabL1", "cabR1", "aisle2", "cabL2", "cabR2", "aisle3", "cabL3", "cabR3", "aisle4", "cabL4", "cabR4", "aisle5", "cabL5", "cabR5", "aisle6"].reverse(); // the hold fills from the front
+      // ---------------------------------------------------------------- the camera (as the motion-24 kit: the plate's horizon + camera height)
+      function cam40(o) {
+        if (o._c40) return o._c40;
+        const S = o._stage, m = (S && plateMeta(S.plate)) || {}, F = o.focal ?? m.focal ?? 1800, g = m.ground, x0 = o.x ?? 960, y0 = o.y ?? 900;
+        let yh = null;
+        if (Array.isArray(g) && g.length >= 2 && Array.isArray(g[0])) { const [[ya, pa], [yb, pb]] = g; if (Math.abs(pb - pa) >= 0.5 && Math.abs(yb - ya) > 1) { const k = (pb - pa) / (yb - ya), h = m.horizon ?? ya - pa / k; if (k > 0 && y0 - h > 0.03 * F && y0 - h < 2.5 * F) yh = h; } }
+        if (yh == null) yh = m.horizon ?? y0 - F * Math.tan(12 * D2R);
+        const s0 = Math.max(0.02, o.s0 || (S ? scaleAt(S.plate, y0, x0) : 1));
+        return hid40(o, "_c40", { F, yh, Hc: (y0 - yh) / s0, dmin: 30 });
+      }
+      // ---------------------------------------------------------------- time keys
+      function rampV(o, t) {
+        const r = o.ramp; if (r == null) return 0; if (typeof r === "number" || Array.isArray(r)) return clamp(kv40(r, t, 0), 0, 1);
+        const a = r.at ?? 0, du = r.dur ?? 2.2, op = r.open ?? 1; let v = op * sm40((t - a) / du);
+        if (r.close != null) v *= 1 - sm40((t - r.close) / du);
+        return v;
+      }
+      function spin40(o, t) { // { v: 0..1 speed, rev: turns so far }
+        if (o.rotor === false || (o.wreck && !o.crash)) return { v: 0, rev: 0 };
+        const UP = 4, DN = 8, cr = o.crash, fl = o.fall;
+        const dead = cr ? (cr.at ?? 0) + (cr.dur ?? 1.25) : fl ? (fl.at ?? 0) + (fl.dur ?? 3.2) : null;
+        const runs = o.run || [[-1e3, 1e9]];
+        const sp = (tt) => { let v = 0; for (const [a, b] of runs) { if (tt < a) continue; const tau = tt - a; if (tt <= b) v = Math.max(v, a < -100 ? 1 : Math.min(1, tau / UP)); else { const vb = a < -100 ? 1 : Math.min(1, (b - a) / UP); v = Math.max(v, vb * Math.max(0, 1 - (tt - b) / DN)); } } if (dead != null && tt >= dead) v *= Math.max(0, 1 - (tt - dead) / 0.6); return v; };
+        const v = sp(t); let rev = 0; const dt = 1 / 30;
+        if (!o.run && dead == null) rev = t * G.rps;
+        else { const t0 = Math.min(0, ...runs.map((r) => Math.max(-30, r[0]))); for (let tt = t0; tt < t; tt += dt) rev += sp(tt + Math.min(dt, t - tt) / 2) * Math.min(dt, t - tt) * G.rps; }
+        return { v, rev };
+      }
+      function groundAt(o, t) {
+        let x = o.x ?? 960, y = o.y ?? 900;
+        for (const m of o.moves || []) { if (t < (m.at ?? 0)) break; const u = (EASE[m.ease || "inOut"] || EASE.inOut)(seg(t, m.at ?? 0, (m.at ?? 0) + (m.dur || 3))); x = lerp(x, m.to[0], u); y = lerp(y, m.to[1], u); if (u < 1) break; }
+        const cr = o.crash; if (cr && cr.to && t > cr.at) { const u = sm40((t - cr.at) / (cr.dur ?? 1.25)), p0 = groundAt({ ...o, crash: null }, cr.at); x = lerp(p0[0], cr.to[0], u); y = lerp(p0[1], cr.to[1], u); }
+        const fl = o.fall; if (fl && fl.to && t > fl.at) { const u = clamp((t - fl.at) / (fl.dur ?? 3.2), 0, 1), p0 = groundAt({ ...o, fall: null }, fl.at); x = lerp(p0[0], fl.to[0], u); y = lerp(p0[1], fl.to[1], u); }
+        return [x, y];
+      }
+      function altAt(o, t) { // metres
+        let a = Math.max(0, kv40(o.alt, t, 0));
+        const cr = o.crash; if (cr && t > cr.at) { const a0 = Math.max(0, kv40(o.alt, cr.at, 0)), u = clamp((t - cr.at) / (cr.dur ?? 1.25), 0, 1); a = a0 * (1 - u * u); }
+        const fl = o.fall; if (fl && t > fl.at) { const a0 = Math.max(0, kv40(o.alt, fl.at, 0)), u = clamp((t - fl.at) / (fl.dur ?? 3.2), 0, 1); a = a0 * (1 - u * u); }
+        return a;
+      }
+      // the heading: explicit yaw, else the direction of the move it is on (blended across move boundaries), else face
+      function yawAt(o, t) {
+        if (o.yaw != null) return kv40(o.yaw, t, 0);
+        const base = (o.face ?? 1) < 0 ? 180 : 0, mv = o.moves || [];
+        if (!mv.length) return base;
+        const C = cam40(o); let p = [o.x ?? 960, o.y ?? 900]; const hd = [];
+        for (const m of mv) { const a = toW(C, p[0], p[1]), b = toW(C, m.to[0], m.to[1]), dx = b[0] - a[0], dd = b[1] - a[1]; hd.push(Math.hypot(dx, dd) > 20 ? Math.atan2(-dd, dx) / D2R : null); p = m.to; }
+        let cur = hd.find((h) => h != null); if (cur == null) return base;
+        for (let i = 0; i < mv.length; i++) { const h = hd[i]; if (h == null) continue; const a = mv[i].at ?? 0; if (t < a - 0.9) break; const u = sm40((t - (a - 0.9)) / 1.8); cur = cur + wrap40(h - cur) * u; }
+        return cur;
+      }
+      function pose40(o, t) {
+        const pz = o._pz40; if (pz && pz.t === t) return pz.P;
+        const S = o._stage, C = cam40(o), g = groundAt(o, t), w = toW(C, g[0], g[1]), sCam = C.F / w[1], sReq = o.s || scaleAt(S.plate, g[1], g[0]), kS = sReq / sCam;
+        let alt = altAt(o, t) * U40, psi = yawAt(o, t), pitch = 0, roll = 0, lift = 0;
+        // dynamics from the ground track: nose down to speed up / cruise, up to brake; bank into turns
+        if ((o.moves || []).length && o.dyn !== false) {
+          const sp = (tt) => { const a = toW(C, ...groundAt(o, tt - 0.1)), b = toW(C, ...groundAt(o, tt + 0.1)); return Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.2 / Math.max(0.05, kS); };
+          const v0 = sp(t), acc = (sp(t + 0.25) - sp(t - 0.25)) / 0.5;
+          pitch += -clamp(acc * 0.012, -9, 9) - clamp(v0 * 0.006, 0, 5) * (alt > 40 ? 1 : alt / 40);
+          const yr = wrap40(yawAt(o, t + 0.2) - yawAt(o, t - 0.2)) / 0.4; roll += clamp(yr * v0 * 0.0009, -14, 14);
+        }
+        pitch += kv40(o.pitch, t, 0); roll += kv40(o.roll, t, 0);
+        if (alt > 28 && o.hover !== false && !o.wreck) { const H = o.hover && o.hover !== true ? o.hover : {}, ph = rnd40(o.id || "h") * 6, r = H.rate ?? 1; alt += (H.bob ?? 5) * (Math.sin(t * 1.4 * r + ph) * 0.7 + Math.sin(t * 0.63 * r + ph * 2) * 0.4) * clamp((alt - 28) / 60, 0, 1); roll += 0.6 * Math.sin(t * 0.9 + ph); }
+        const ov = o.overload; if (ov && t >= ov.at && t < ov.at + (ov.dur ?? 6)) { const u = t - ov.at, e = Math.min(1, u / 0.6) * Math.min(1, (ov.at + (ov.dur ?? 6) - t) / 0.8); pitch += e * (-6 + 2.4 * Math.sin(u * 5.3) + 1.2 * Math.sin(u * 11.7)); roll += e * 2.2 * Math.sin(u * 3.1 + 1); psi += e * 1.5 * Math.sin(u * 2.2); }
+        const cr = o.crash;
+        if (cr && t >= cr.at) { // the tail strikes the wall top: a jolt, it tips back (tail down, nose up), swings and drops onto its back / side
+          const u = clamp((t - cr.at) / (cr.dur ?? 1.25), 0, 1), e = u * u, side = cr.side ?? 1, tip = cr.tip ?? 62;
+          pitch += tip * sm40(u * 1.15) + (u < 0.12 ? 6 * Math.sin(u / 0.12 * Math.PI) : 0); roll += side * 38 * e; psi += side * 24 * e;
+          if (u >= 1) { const v = clamp((t - cr.at - (cr.dur ?? 1.25)) / 0.5, 0, 1); pitch = lerp(pitch, tip * 0.3 + kv40(o.pitch, t, 0), sm40(v)); roll = lerp(roll, side * 88, sm40(v)); }
+        }
+        const fl = o.fall;
+        if (fl && t >= fl.at) { const u = clamp((t - fl.at) / (fl.dur ?? 3.2), 0, 1); psi += (fl.dir ?? 1) * 360 * (fl.spin ?? 1.6) * u * u; pitch += -22 * sm40(u * 2); roll += 18 * Math.sin(u * 9); }
+        if (o.wreck && !cr) { const W = o.wreck === true ? {} : o.wreck; roll += (W.side ?? (Math.cos(psi * D2R) >= 0 ? 1 : -1)) * 88; pitch += W.pitch ?? 4; } // default: the side away from the camera down (the roof, windows and pylons face the lens)
+        const ps = psi * D2R, fwd = [Math.cos(ps), 0, -Math.sin(ps)], rgt = [-Math.sin(ps), 0, -Math.cos(ps)];
+        const Ry = [fwd[0], 0, rgt[0], 0, 1, 0, fwd[2], 0, rgt[2]], Mb = MM(RXl(roll * D2R), RZl(pitch * D2R));
+        // ground clearance: nothing of the airframe goes under the ground (a tipped / lying body rests on its lowest point)
+        { const pv0 = MID; let lo = 0; for (const q of HULL_PTS) { const r = MV(Mb, v3.sub(q, pv0)); lo = Math.min(lo, pv0[1] + r[1]); } lift = Math.max(0, -lo - alt); }
+        const c = [w[0], (alt + lift) * kS, w[1]], pv = MID, R = MM(Ry, Mb);
+        const tt = v3.add(c, v3.mul(MV(Ry, v3.sub(pv, MV(Mb, pv))), kS));
+        const T = { R: R.map((x) => x * kS), t: tt, k: kS };
+        const p0 = PJ(C, TPt(T, [0, 120, 0])), p1 = PJ(C, TPt(T, [120, 120, 0])), dx = p1[0] - p0[0], dl = Math.hypot(dx, p1[1] - p0[1]) || 1;
+        const P = { C, kS, T, psi, pitch, roll, alt: alt / U40, g, w, c, fwd, rgt, fwdS: dx / dl, face: Math.abs(dx) > 1e-6 ? Math.sign(dx) : 1, z: o.z ?? g[1] };
+        P.spt = (q) => PJ(C, TPt(T, q));
+        P.gpt = (x, z) => PJ(C, [c[0] + kS * (x * fwd[0] + z * rgt[0]), 0, c[2] + kS * (x * fwd[2] + z * rgt[2])]);
+        P.sAt = (q) => (kS * C.F) / Math.max(C.dmin, TPt(T, q)[2]);
+        hid40(o, "_pz40", { t, P });
+        return P;
+      }
+      // ---------------------------------------------------------------- mesh (built once per object)
+      function build40(o) {
+        const col = o.color || "#5f666b", dk = shadeHex(col, 0.7), lite = shadeHex(col, 1.14), cabIn = o.cabinLight === "white" ? "#9aa0a3" : o.cabinLight === "red" ? "#5a2c2a" : "#2a2e32";
+        const glass = { fill: "#1d262d", stroke: INK40, sw: 0.9 }, parts = [], xv = (x) => (x - G.x0) / (G.x1 - G.x0);
+        // the hold (open at the back: its rear cap and its junction with the nose skipped; the inside drawn behind the riders)
+        const bodyDec = [];
+        for (const [i, s] of [[FR, 1], [FL, -1]]) {
+          for (const x of [-250, -165, -80, 5, 90, 150]) { if (s > 0 && x > 140) continue; bodyDec.push({ p: qOn(BODY_A, BODY_B, i, 0.52, 0.76, xv(x - 13), xv(x + 13)), n: [0, 0, s], win: true, stroke: INK40, sw: 0.8 }); }
+          bodyDec.push({ p: [onB(BODY_A, BODY_B, i, 0.2, 0.02), onB(BODY_A, BODY_B, i, 0.2, 0.98)], n: [0, 0, s], open: true, stroke: dk, sw: 1.2 });
+          for (const x of [-200, -40, 120]) bodyDec.push({ p: [onB(BODY_A, BODY_B, i, 0.03, xv(x)), onB(BODY_A, BODY_B, i, 0.97, xv(x))], n: [0, 0, s], open: true, stroke: dk, sw: 0.7 });
+          bodyDec.push({ p: [onB(BODY_A, BODY_B, i, 0.9, 0.02), onB(BODY_A, BODY_B, i, 0.9, 0.98)], n: [0, 0, s], open: true, stroke: lite, sw: 1.4 });
+        }
+        bodyDec.push({ p: qOn(BODY_A, BODY_B, FR, 0.0, 0.88, xv(205), xv(252)), n: [0, 0, 1], door: true, stroke: INK40, sw: 1 });
+        bodyDec.push({ p: qOn(BODY_A, BODY_B, 6, 0.05, 0.95, 0.03, 0.97), n: [0, 1, 0], fill: lite, stroke: "none", fo: 0.5 });
+        // the inside: troop-seat webbing along both walls, the floor's tie-down rows (behind the riders)
+        for (const s of [-1, 1]) { bodyDec.push({ p: [[-322, 92, s * (G.w - 3)], [260, 92, s * (G.w - 3)]], open: true, back: true, stroke: "#b9372e", sw: 2.2 }); bodyDec.push({ p: [[-322, 58, s * (G.w - 3)], [260, 58, s * (G.w - 3)]], open: true, back: true, stroke: "#8e2a24", sw: 1.4 }); for (let x = -300; x < 260; x += 40) bodyDec.push({ p: [[x, 58, s * (G.w - 3)], [x, 92, s * (G.w - 3)]], open: true, back: true, stroke: "#7a2420", sw: 1.2 }); }
+        for (let x = -300; x < 260; x += 70) bodyDec.push({ p: [[x, G.yb + 1, -40], [x, G.yb + 1, 40]], open: true, back: true, stroke: "#1a1d20", sw: 1 });
+        parts.push({ M: loft([BODY_A, BODY_B], NX), mat: { fill: col, inner: true, innerFill: cabIn, skip: ["bot", "top"] }, dec: bodyDec });
+        // the nose: a rounded cockpit — windscreen, eyebrow and side panes, chin windows
+        const nDec = [];
+        for (const i of [5, 6, 7]) nDec.push({ p: qOn(NOSE[2], NOSE[3], i, 0.04, 0.96, 0.06, 0.92), glass: true });
+        for (const i of [4, 8]) nDec.push({ p: qOn(NOSE[1], NOSE[2], i, 0.1, 0.9, 0.25, 0.92), glass: true });
+        for (const [i, s] of [[FR, 1], [FL, -1]]) { nDec.push({ p: qOn(NOSE[1], NOSE[2], i, 0.5, 0.94, 0.1, 0.9), glass: true, n: [0.35, 0, s] }); nDec.push({ p: qOn(NOSE[0], NOSE[1], i, 0.54, 0.9, 0.3, 0.85), glass: true, n: [0.1, 0, s] }); }
+        for (const i of [0, 1, 11]) nDec.push({ p: qOn(NOSE[3], NOSE[4], i, 0.1, 0.9, 0.1, 0.8), glass: true });
+        nDec.push({ p: qOn(NOSE[0], NOSE[1], 6, 0.05, 0.95, 0.05, 0.95), n: [0, 1, 0], fill: lite, stroke: "none", fo: 0.5 });
+        parts.push({ M: loft(NOSE, NX), mat: { fill: col, skip: ["bot"], inner: true, innerFill: "#22272b" }, dec: nDec });
+        // the aft section over the ramp (its bottom faces ARE the shut ramp; skipped once it opens)
+        parts.push({ M: loft([BODY_A.map((p) => [p[0] - 0.5, p[1], p[2]]), AFT_B], NX), mat: { fill: col, inner: true, innerFill: cabIn, skip: ["bot"] }, aft: true,
+          dec: [{ p: qOn(BODY_A, AFT_B, 6, 0.1, 0.9, 0.1, 0.9).map((p) => [p[0], p[1] + 0.5, p[2]]), n: [0, 1, 0], fill: lite, stroke: "none", fo: 0.5 }] });
+        // sponsons (fuel pods) low along both sides
+        for (const s of [-1, 1]) { const zc = s * (G.w + 18), R = (x, yb, yt, w, r) => ringX(x, yb, yt, w, r).map((p) => [p[0], p[1], p[2] + zc]); parts.push({ M: loft([R(-256, 40, 84, 10, 8), R(-232, 26, 94, 24, 18), R(160, 26, 94, 24, 18), R(192, 40, 84, 10, 8)], NX), mat: { fill: shadeHex(col, 0.95) }, dec: [{ p: [[-226, 60, zc + s * 24.5], [154, 60, zc + s * 24.5]], n: [0, 0, s], open: true, stroke: dk, sw: 0.8 }] }); }
+        // the forward pylon hump over the cockpit roof, the tall aft pylon (its front a slope), the engine pods on its sides, the masts
+        { const r1 = ringX(262, 200, 256, 44, 18), r2 = ringX(330, 200, 262, 42, 18); parts.push({ M: loft([ringX(214, 200, 216, 36, 10), r1, r2, ringX(386, 172, 196, 26, 10)], NX), mat: { fill: col }, dec: [{ p: qOn(r1, r2, 6, 0.1, 0.9, 0.1, 0.9), n: [0, 1, 0], fill: lite, stroke: "none", fo: 0.5 }] }); }
+        parts.push({ M: loft([ringX(-196, 200, 216, 38, 10), ringX(-300, 200, 300, 46, 20), ringX(-392, 200, 334, 44, 20), ringX(-458, 200, 314, 34, 16), ringX(-474, 214, 286, 22, 10)], NX), mat: { fill: col },
+          dec: [{ p: [[-300, 290, 46.5], [-458, 300, 34.5]], n: [0, 0, 1], open: true, stroke: dk, sw: 0.8 }, { p: [[-300, 290, -46.5], [-458, 300, -34.5]], n: [0, 0, -1], open: true, stroke: dk, sw: 0.8 }] });
+        for (const s of [-1, 1]) parts.push({ M: shift(cylX(27, -452, -322, 14), [0, 262, s * 78]), mat: { fill: shadeHex(col, 0.84), smooth: true }, dec: [{ p: [[-321, 289.5, s * 78], [-321, 262, s * 105.5], [-321, 234.5, s * 78], [-321, 262, s * 50.5]], n: [1, 0, 0], fill: "#22262a", stroke: INK40, sw: 0.7 }] });
+        parts.push({ M: shift(cylY(11, 258, 300, 8), [G.hubF[0], 0, 0]), mat: { fill: "#3a3e42" } });
+        parts.push({ M: shift(cylY(12, 330, 350, 8), [G.hubR[0], 0, 0]), mat: { fill: "#3a3e42" } });
+        // wheels + struts
+        const wheels = [[272, 19, 58], [272, 19, -58], [-196, 22, 126], [-196, 22, -126]];
+        for (const [x, r, z] of wheels) parts.push({ M: shift(tyre(r, 14, 14), [x, r, z]), mat: { fill: "#25282a", smooth: true, lw: 1.5 } });
+        const struts = wheels.map(([x, r, z]) => [[x, r, z], [x, G.yb + 10, z * 0.7]]);
+        return { parts, struts, col, dk, lite, cabIn, glass };
+      }
+      // ---------------------------------------------------------------- make / draw
+      function make40(g, o, id) {
+        hid40(o, "_h40", true);
+        const E = { g, back: el("g", {}, null), m: build40(o), id: String(id || "th").replace(/[^a-zA-Z0-9_-]/g, "") };
+        E.GB = el("g", {}, E.back); E.GF = el("g", {}, g); E.GX = el("g", {}, g); E.pB = []; E.pF = []; E.pX = [];
+        return E;
+      }
+      const lamp40 = (o, t, sp) => (r) => {
+        const bc = o.beacon !== false && sp.v > 0.2 && !o.wreck, fl = (t * 1.3 + (r === "beacon2" ? 0.5 : 0)) % 1 < 0.12;
+        if (r === "beacon" || r === "beacon2") return bc && fl ? { fill: "#ff5040", halo: 2.2, col: "#ff3020", a: 0.55 } : { fill: "#7a201a" };
+        if (r === "land") return win40(o.lights, t) ? { fill: "#fffbe6", halo: 1.6, col: "#fff4c4", a: 0.45 } : { fill: "#c9cdd0" };
+        return null;
+      };
+      function draw40(E, o, t, on, S) {
+        S = S || o._stage;
+        if (!on || !S) { E.g.setAttribute("opacity", 0); E.back.setAttribute("opacity", 0); return; }
+        E.g.setAttribute("opacity", 1); E.back.setAttribute("opacity", 1);
+        const P = pose40(o, t), C = P.C, sp = spin40(o, t), rv = rampV(o, t), m = E.m;
+        hid40(o, "_z", P.z);
+        const D = { C, cam: [0, C.Hc, 0], front: [], back: [], fx: [], bg: [], lamp: lamp40(o, t, sp), cabD: TPt(P.T, MID)[2] };
+        const doorOpen = clamp(kv40(o.door, t, 0), 0, 1) > 0.5, nightWin = o.cabinLight === "white" || o.cabinLight === "red";
+        // ground shadow (stays on the ground), fading with height
+        { const a = P.alt, k = clamp(1 - a / 45, 0, 1); if (k > 0.02 && !o.wreck && !(o.crash && t > o.crash.at + (o.crash.dur ?? 1.25))) { const q = [[452, 112], [452, -112], [-470, -130], [-470, 130]].map(([x, z]) => P.gpt(x, z)); D.bg.push({ d: polyD(q), fill: "#000", op: 0.16 * k, stroke: "none", sw: 0 }); const q2 = [[380, 70], [380, -70], [-400, -80], [-400, 80]].map(([x, z]) => P.gpt(x, z)); D.bg.push({ d: polyD(q2), fill: "#000", op: 0.14 * k, stroke: "none", sw: 0 }); } }
+        // landing lights: white cones onto the ground
+        if (win40(o.lights, t) && !o.wreck) { const a = P.spt([300, G.yb, 0]), gq = [P.gpt(380, -90), P.gpt(560, -170), P.gpt(560, 170), P.gpt(380, 90)]; D.bg.push({ d: polyD([a, gq[1], gq[2]]), fill: "#fff4c4", op: 0.1, stroke: "none", sw: 0 }); D.bg.push({ d: polyD(gq), fill: "#fff4c4", op: 0.16, stroke: "none", sw: 0 }); }
+        // rotor wash on the ground (below 28 m)
+        const W = washAt(o, t, P, sp);
+        if (W > 0.02) {
+          const Rr = (o.wash && o.wash.r ? o.wash.r * U40 : 17 * U40), dust = (o.wash && o.wash.dust) || "#8f8574", pxc = (P.kS * C.F) / Math.max(C.dmin, P.c[2]);
+          for (let k = 0; k < 3; k++) { const ph = (t * 0.55 + k / 3) % 1, r = Rr * (0.35 + 0.95 * ph), ring = []; for (let i = 0; i < 36; i++) { const a = (i / 36) * 2 * Math.PI, rr = r * (1 + 0.06 * Math.sin(a * 5 + k * 2 + t)); ring.push(PJ(C, [P.c[0] + Math.cos(a) * rr * P.kS, 0, P.c[2] + Math.sin(a) * rr * P.kS])); } D.bg.push({ d: polyD(ring), fill: dust, fo: 0.12 * W * (1 - ph), stroke: dust, sw: Math.max(1.5, 14 * pxc) * (1 - ph * 0.7), op: 0.75 * W * (1 - ph) }); }
+          for (let i = 0; i < 26; i++) { const a = rnd40("gs" + i) * 2 * Math.PI, ph = (t * 1.1 + rnd40("gp" + i)) % 1, r0 = Rr * (0.3 + 0.9 * ph), r1 = r0 + Rr * 0.22; const p0 = PJ(C, [P.c[0] + Math.cos(a) * r0 * P.kS, 2 * P.kS, P.c[2] + Math.sin(a) * r0 * P.kS]), p1 = PJ(C, [P.c[0] + Math.cos(a) * r1 * P.kS, 2 * P.kS, P.c[2] + Math.sin(a) * r1 * P.kS]); D.bg.push({ d: `M${f1(p0[0])},${f1(p0[1])} L${f1(p1[0])},${f1(p1[1])}`, fill: "none", stroke: dust, sw: Math.max(0.8, 2.2 * pxc), op: 0.55 * W * (1 - ph) }); }
+          for (let i = 0; i < 30; i++) { const a = rnd40("wa" + i) * 2 * Math.PI, ph = (t * (0.6 + 0.5 * rnd40("ws" + i)) + rnd40("wp" + i)) % 1, r = Rr * (0.25 + 1.05 * ph), wp = [P.c[0] + Math.cos(a) * r * P.kS, (8 + 50 * ph * rnd40("wh" + i)) * P.kS, P.c[2] + Math.sin(a) * r * P.kS], q = PJ(C, wp), pxu = (P.kS * C.F) / Math.max(C.dmin, wp[2]); (wp[2] > P.c[2] ? D.bg : D.fx).push({ d: circD(q, (5 + 16 * ph) * pxu), fill: dust, op: 0.42 * W * (1 - ph) * (0.5 + 0.5 * rnd40("wo" + i)), stroke: "none", sw: 0 }); }
+        }
+        // the mesh
+        for (const pt of m.parts) {
+          let mat = pt.mat, dec = pt.dec;
+          if (pt.aft && rv > 0.02) mat = { ...mat, skip: ["bot", "BOT0", "BRa0", "BRb0", "BLa0", "BLb0"] };
+          if (dec) dec = dec.map((dc) => (dc.win ? { ...dc, fill: nightWin ? (o.cabinLight === "white" ? "#e8ecd8" : "#d2685a") : "#1c242b", fo: 1 } : dc.door ? (doorOpen ? { ...dc, fill: "#16191c" } : { ...dc, fill: "none", stroke: m.dk, sw: 0.9 }) : dc.glass ? { ...dc, ...m.glass, n: dc.n || null } : dc));
+          if (dec) dec = dec.map((dc) => { if (!dc.glass || dc.n) return dc; return { ...dc, n: nrmQ(dc.p, [200, 110, 0]) }; });
+          addPart(D, pt.M, P.T, mat, dec);
+        }
+        addLines(D, P.T, m.struts, { col: "#3a3e42", w: 4 });
+        // the rear ramp (lowered about its hinge; tread face up)
+        if (rv > 0.02) {
+          const a = lerp(A_CLOSED, A_OPEN, rv), h = G.hinge, e = [h[0] + Math.cos(a) * RAMP_L, h[1] + Math.sin(a) * RAMP_L];
+          const M = plateXY(h, e, 9, -G.w + 8, G.w - 8), tread = [];
+          for (let k = 1; k < 8; k++) { const u = k / 8, p = [lerp(h[0], e[0], u), lerp(h[1], e[1], u)]; tread.push({ p: [[p[0], p[1] + 0.6, -G.w + 16], [p[0], p[1] + 0.6, G.w - 16]], open: true, stroke: "#1c1f22", sw: 1.4 }); }
+          addPart(D, M, P.T, { fill: m.col, keys: { a0: { fill: "#3b4044" } }, inner: false }, tread);
+        }
+        // rotors: a blurred disc + three blade streaks each (front clockwise, rear the other way); stopped = drooping blades
+        const rot = (o.wreck && !o.crash) || (o.crash && t > o.crash.at + (o.crash.dur ?? 1.25)) ? "broken" : sp.v > 0.04 ? "spin" : "stop";
+        for (const [hub, dir] of [[G.hubF, 1], [G.hubR, -1]]) {
+          const cone = (o.overload && t >= o.overload.at && t < o.overload.at + (o.overload.dur ?? 6) ? 22 : 8) * sp.v - 16 * (1 - sp.v), Rr = G.R;
+          const rimL = (a) => [hub[0] + Math.cos(a) * Rr, hub[1] + cone, hub[2] + Math.sin(a) * Rr];
+          const hubW = TPt(P.T, hub), pxu = (P.kS * C.F) / Math.max(C.dmin, hubW[2]), hubS = PJ(C, hubW);
+          if (rot === "spin") {
+            const ring = []; for (let i = 0; i < 36; i++) ring.push(P.spt(rimL((i / 36) * 2 * Math.PI)));
+            D.fx.push({ d: polyD(ring), fill: "#2a2f33", fo: 0.1 + 0.12 * sp.v, stroke: "#2a2f33", sw: Math.max(0.5, 0.8 * pxu), op: 0.55 });
+            const th0 = dir * sp.rev * 2 * Math.PI;
+            for (let b = 0; b < 3; b++) { const th = th0 + (b * 2 * Math.PI) / 3, sw = 0.5 * Math.min(1, sp.v * 1.4), pts = [hubS]; for (let i = 0; i <= 6; i++) pts.push(P.spt(rimL(th - dir * sw * (i / 6)))); D.fx.push({ d: polyD(pts), fill: "#1b1e21", fo: 0.32 * (1 - 0.4 * sp.v) + 0.1, stroke: "none", sw: 0 }); }
+          } else {
+            const th0 = dir * sp.rev * 2 * Math.PI + (dir > 0 ? 0.4 : 1.1);
+            for (let b = 0; b < 3; b++) {
+              const th = th0 + (b * 2 * Math.PI) / 3, L = rot === "broken" ? Rr * (0.22 + 0.25 * rnd40(o.id + "bb" + b + hub[0])) : Rr, c = Math.cos(th), s = Math.sin(th), n = [-s, 0, c], wd = 14;
+              const tip = [hub[0] + c * L, hub[1] - (rot === "broken" ? 30 : 18) * (L / Rr), hub[2] + s * L];
+              const q = [v3.add(hub, v3.mul(n, wd)), v3.add(tip, v3.mul(n, wd * 0.8)), v3.sub(tip, v3.mul(n, wd * 0.8)), v3.sub(hub, v3.mul(n, wd))].map((p) => P.spt(p));
+              D.front.push({ z: TPt(P.T, v3.lerp(hub, tip, 0.5))[2] - 4 * P.kS, cmds: [{ d: polyD(q), fill: "#2c3034", stroke: INK40, sw: Math.max(0.6, 1.2 * pxu) }], gk: 0 });
+            }
+          }
+          D.fx.push({ d: circD(hubS, Math.max(1.5, 12 * pxu)), fill: "#2e3236", stroke: INK40, sw: Math.max(0.6, 1 * pxu) });
+        }
+        // beacons (top of the rear pylon + the belly), the landing-light lens
+        for (const [r, p] of [["beacon", [-420, 326, 0]], ["beacon2", [0, G.yb - 2, 0]], ["land", [330, G.yb - 1, 0]]]) { const L = D.lamp(r); if (!L) continue; const q = P.spt(p), pxu = P.sAt(p); if (L.halo) D.fx.push({ d: circD(q, Math.max(3, 9 * pxu * L.halo)), fill: L.col, op: L.a, stroke: "none", sw: 0 }); D.fx.push({ d: circD(q, Math.max(1.2, 5 * pxu)), fill: L.fill, stroke: INK40, sw: Math.max(0.4, 0.6 * pxu) }); }
+        // exhaust: heat shimmer, black under strain / burning engines; the smoke trail left in the air
+        exhaust40(o, t, P, D, sp);
+        trail40(o, t, P, D, S);
+        // the tail strike at the wall top: sparks + debris thrown, a scrape of dust
+        if (o.crash && o.crash.wall) { const u = t - o.crash.at; if (u >= 0 && u < 1.2) { const wp = o.crash.wall, s0 = scaleAt(S.plate, wp[1], wp[0]); for (let i = 0; i < 16; i++) { const a = -Math.PI * (0.15 + 0.7 * rnd40("cs" + i)), v = (180 + 260 * rnd40("cv" + i)) * s0, x = wp[0] + Math.cos(a) * v * u, y = wp[1] + Math.sin(a) * v * u + 500 * s0 * u * u; D.fx.push({ d: `M${f1(x)},${f1(y)} L${f1(x - Math.cos(a) * 14 * s0)},${f1(y - Math.sin(a) * 14 * s0)}`, fill: "none", stroke: i % 3 ? "#ffd27a" : "#fff6d8", sw: Math.max(1, 2.2 * s0), op: Math.max(0, 1 - u / 0.7) }); } for (let i = 0; i < 6; i++) { const ph = clamp(u / 1.2, 0, 1), x = wp[0] + (rnd40("cd" + i) - 0.5) * 120 * s0 * (0.4 + ph), y = wp[1] - 40 * s0 * ph * rnd40("ch" + i); D.fx.push({ d: circD([x, y], (10 + 40 * ph) * s0), fill: "#8a8478", op: 0.5 * (1 - ph), stroke: "none", sw: 0 }); } } }
+        flush(E.pB, E.GB, D.bg.concat(sortZ(D.back)));
+        flush(E.pF, E.GF, sortZ(D.front));
+        flush(E.pX, E.GX, D.fx);
+      }
+      function washAt(o, t, P, sp) {
+        if (!o.wash || o.wreck) return 0; if (o.crash && t > o.crash.at) return 0;
+        return clamp(sp.v, 0, 1) * clamp(1 - P.alt / 28, 0, 1);
+      }
+      function exhaust40(o, t, P, D, sp) {
+        if (sp.v < 0.15 && !(o.wreck && o.wreck.smoke !== false)) return;
+        const ov = o.overload && t >= o.overload.at && t < o.overload.at + (o.overload.dur ?? 6), C = P.C;
+        for (const s of [-1, 1]) {
+          const base = TPt(P.T, [-470, 266, s * 74]);
+          for (let k = 0; k < 6; k++) {
+            const age = (t * 1.6 + k / 6) % 1, w = v3.add(base, v3.mul(v3.sub(TPt(P.T, [-560, 280, s * 80]), base), age * 1.6)), q = PJ(C, w), pxu = (P.kS * C.F) / Math.max(C.dmin, w[2]);
+            D.fx.push({ d: circD(q, (5 + 14 * age) * pxu), fill: ov ? "#1e1e1e" : "#8a8e90", op: (ov ? 0.55 : 0.14) * (1 - age) * sp.v, stroke: "none", sw: 0 });
+          }
+        }
+      }
+      // smoke trail: puffs dropped every 0.07 s at the rear engines' place then, growing and drifting, for 4 s
+      function trail40(o, t, P, D, S) {
+        const on = (tt) => o.smoke === true || win40(o.smoke, tt) || (o.fall && tt >= o.fall.at) || (o.crash && tt >= o.crash.at && tt < o.crash.at + (o.crash.dur ?? 1.25)) || (o.wreck && o.wreck !== true && o.wreck.smoke);
+        if (!o.smoke && !o.fall && !o.crash) return;
+        const C = P.C, dt = 0.07, life = 4;
+        for (let i = 0; i < life / dt; i++) {
+          const te = Math.floor(t / dt) * dt - i * dt; if (te < 0) break; if (!on(te)) continue;
+          const age = t - te; if (age > life) continue;
+          const Pe = pose40c(o, te), w0 = TPt(Pe.T, [-440, 270, 0]), w = [w0[0] + (o.wind ?? 14) * age * Pe.kS, w0[1] + 30 * age * Pe.kS, w0[2]], q = PJ(C, w), pxu = (Pe.kS * C.F) / Math.max(C.dmin, w[2]);
+          D.fx.push({ d: circD(q, (16 + 70 * age) * pxu), fill: age < 0.25 ? "#3a2a20" : "#262628", op: 0.5 * (1 - age / life) * (0.8 + 0.2 * rnd40("tr" + i)), stroke: "none", sw: 0 });
+          if (age < 0.18 && (o.fall || o.crash || o.fireTrail)) D.fx.push({ d: circD(q, (12 + 30 * age) * pxu), fill: "#ff8a2a", op: 0.7 * (1 - age / 0.18), stroke: "none", sw: 0 });
+        }
+      }
+      // a pose at another time without disturbing the per-frame cache
+      function pose40c(o, tt) { const keep = o._pz40, P = pose40(o, tt); hid40(o, "_pz40", keep); return P; }
+
+      // ---------------------------------------------------------------- riders
+      function seatPt(o, sk, t) {
+        if (sk === "ramp" || sk === "ramp2") { const rv = rampV(o, t), a = lerp(A_CLOSED, A_OPEN, rv), u = sk === "ramp" ? 0.3 : 0.75; return [G.hinge[0] + Math.cos(a) * RAMP_L * u, G.hinge[1] + Math.sin(a) * RAMP_L * u + 6, 0]; }
+        return SEATS[sk] || SEATS.aisle3;
+      }
+      function rideRot40(P, q) { const a = P.spt(q), b = P.spt([q[0], q[1] + 60, q[2]]); return Math.atan2(b[0] - a[0], a[1] - b[1]) / D2R; }
+      function seat40(o, sk, t, S) {
+        if (!o._h40 || !S) return { x: NaN, y: NaN };
+        const P = pose40(o, t), q = seatPt(o, sk, t), p = P.spt(q), s = P.sAt(q), isRamp = /^ramp/.test(sk);
+        const cabin = /^cab[LR]/.test(sk), cock = sk === "pilot" || sk === "copilot";
+        let face = P.face, pose = cock || cabin ? "sit_chair" : "stand";
+        if (cabin) { // facing across the hold: side-on to the camera = front / back view sitting; tail / nose-on = profile facing in
+          const zin = sk[3] === "L" ? 1 : -1, inW = v3.sub(TPt(P.T, [0, 0, zin]), TPt(P.T, [0, 0, 0])), sx = PJ(P.C, v3.add(TPt(P.T, q), v3.mul(inW, 60)))[0] - p[0];
+          if (Math.abs(P.fwdS) > 0.5) pose = { view: inW[2] < 0 ? "front" : "back", bob: 34, ht: 2, legs: [{ ik: [-8, -24], bend: "up" }, { ik: [8, -24], bend: "up" }], arms: [{ ik: [-9, -18] }, { ik: [9, -18] }] };
+          else face = sx >= 0 ? 1 : -1;
+        }
+        const z = isRamp ? P.z + 0.6 : P.z - 1;
+        return { x: p[0], y: p[1], s, face, z, pose, rot: rideRot40(P, q) };
+      }
+      // boarding: walk up the ramp and into the seat (a seatCur override while A._bd40 runs)
+      function seatCur40(o, A, cur, t, S, p) {
+        const B = A._bd40 && A._bd40.find((b) => b.heli === o.id && t >= b.t0);
+        const posed = !!A.do && A.do.some((s2) => s2.pose && s2.t <= t);
+        if (!B) { if (!posed) cur.pose = p.pose || "stand"; return; }
+        const P = pose40(o, t), rv = rampV(o, t), a = lerp(A_CLOSED, A_OPEN, rv), lip = [G.hinge[0] + Math.cos(a) * RAMP_L, G.hinge[1] + Math.sin(a) * RAMP_L + 4, 0], top = [G.hinge[0] - 4, G.yb, 0];
+        const sq = seatPt(o, B.seat, t), mid = [sq[0], G.yb, 0], path = [lip, top, mid, sq], L = [0]; for (let i = 1; i < path.length; i++) L.push(L[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1], path[i][2] - path[i - 1][2]));
+        const tot = L[L.length - 1] || 1, spd = B.speed || 150, d = Math.min(tot, (t - B.t0) * spd);
+        if (d >= tot - 0.5) { if (!posed) cur.pose = p.pose || "stand"; return; }
+        let i = 1; while (i < L.length - 1 && L[i] < d) i++;
+        const u = (d - L[i - 1]) / Math.max(1e-6, L[i] - L[i - 1]), q = v3.lerp(path[i - 1], path[i], u), sp2 = P.spt(q), ahead = P.spt(v3.lerp(path[i - 1], path[i], Math.min(1, u + 0.05)));
+        cur.x = sp2[0]; cur.y = sp2[1]; cur.rideS = P.sAt(q); cur.z = i === 1 ? P.z + 0.6 : P.z - 1;
+        const dx = ahead[0] - sp2[0]; if (Math.abs(dx) > 0.3) cur.face = dx > 0 ? 1 : -1;
+        cur.pose = CYCLE[(GAIT[B.gait || "walk"] || GAIT.walk).cyc](d / ((GAIT[B.gait || "walk"] || GAIT.walk).stride || 176));
+      }
+      OBJ.tandem_heli = { make: make40, draw: draw40, seat: seat40, seatCur: seatCur40 };
+
+      // ---------------------------------------------------------------- mount: sortable, boarding steps, crash / fall spawns, wash on tents
+      function lipStage(o, t) { const P = pose40c(o, t), rv = Math.max(rampV(o, t), 1), a = lerp(A_CLOSED, A_OPEN, rv); return P.spt([G.hinge[0] + Math.cos(a) * (RAMP_L + 26), 0, 0]); }
+      const addObj40 = (S, o, front) => { o._stage = S; const g = el("g", {}, front ? S.front : S.back || S.front); const ob = { o, g, E: OBJ[o.type].make(g, o, `${S.shot.id}h40_${S.objs.length}`), sortable: false }; S.objs.push(ob); return ob; };
+      function pre40(S) {
+        const helis = S.objs.filter((ob) => ob.o.type === "tandem_heli");
+        if (!helis.length) return;
+        for (const ob of helis) { ob.sortable = true; if (ob.g.parentNode) try { ob.g.parentNode.removeChild(ob.g); } catch (e) { /* validator */ } ob.o._stage = S; const P = pose40(ob.o, 0); hid40(ob.o, "_z", P.z); }
+        const byId = (id) => { const ob = helis.find((x) => x.o.id === id); return ob ? ob.o : null; };
+        // boarding steps
+        const used = {};
+        for (const A of S.list) {
+          for (const q of A.do || []) {
+            if (!q || !q.board || typeof q.t !== "number") continue;
+            const B = typeof q.board === "string" ? { heli: q.board } : q.board, o = byId(B.heli); if (!o) continue;
+            const taken = (used[o.id] ||= new Set()); let seat = B.seat; if (!seat) seat = FILL.find((k) => !taken.has(k)) || "aisle3"; taken.add(seat);
+            const lip = lipStage(o, q.t + 1), st0 = A.x != null ? [A.x, A.y] : lip, sA = scaleAt(S.plate, st0[1], st0[0]), dist = Math.hypot(lip[0] - st0[0], lip[1] - st0[1]);
+            const walk = B.dur ?? clamp(dist / Math.max(20, 150 * sA), 0.3, 12);
+            (A.do = A.do.slice()).push({ t: q.t, go: { to: lip, dur: walk, gait: B.gait || "walk" } });
+            const t0 = q.t + walk; A.ride = o.id; A.seat = seat; A.rideOn = [...(Array.isArray(A.rideOn) ? A.rideOn : []), [t0, 1e9]];
+            (A._bd40 || hid40(A, "_bd40", [])).push({ heli: o.id, t0, seat, speed: B.speed, gait: B.gait });
+          }
+        }
+        // crash / fall: the explosion where it lands, the wreck burning, the fuel fire through the tents
+        for (const ob of helis) {
+          const o = ob.o, cr = o.crash, fl = o.fall;
+          if (cr && cr.explode !== false && !o._sp40) {
+            hid40(o, "_sp40", true);
+            const T1 = cr.at + (cr.dur ?? 1.25), P = pose40c(o, T1 + 0.6), gp = P.g, s0 = scaleAt(S.plate, gp[1], gp[0]);
+            addObj40(S, { type: "explosion", x: gp[0], y: gp[1] - 60 * s0, at: T1, size: cr.size ?? 300 * s0, look45: true, ground: gp[1] + 10 * s0, smoke: 10, linger: 0.5, seed: 40 }, true);
+            for (let k = 0; k < 3; k++) { const p = P.spt([-260 + k * 260, 120, 0]); addObj40(S, { type: "fire", x: p[0], y: Math.max(p[1], gp[1] - 10 * s0), w: 150 * s0, h: (200 + 60 * rnd40("wf" + k)) * s0, at: T1 + 0.15 + 0.2 * k, until: T1 + (cr.burn ?? 40) }, false); }
+            if (cr.fire && (cr.fire.line || cr.fire.paths)) addObj40(S, { type: "path_fire", id: (o.id || "heli") + "_fuel", ...(cr.fire.line ? { line: cr.fire.line } : { paths: cr.fire.paths }), from: cr.fire.from || [gp[0], gp[1]], at: cr.fire.at ?? T1 + 0.4, speed: cr.fire.speed ?? 180, width: cr.fire.width ?? 2.4, h: cr.fire.h ?? 1.6 }, false);
+          }
+          if (fl && fl.blast !== false && !o._sp40) {
+            hid40(o, "_sp40", true);
+            const T1 = fl.at + (fl.dur ?? 3.2), P = pose40c(o, T1), gp = P.g, s0 = o.s || scaleAt(S.plate, gp[1], gp[0]);
+            addObj40(S, { type: "explosion", x: gp[0], y: gp[1] - 20 * s0, at: T1, size: fl.size ?? 260 * s0, look45: true, smoke: 12, linger: 0.6, shake: false, blast: false, seed: 41 }, true);
+          }
+          if (o.wreck && o.wreck !== true && (o.wreck.fire || o.wreck.smoke) && !o._sp40) {
+            hid40(o, "_sp40", true); const P = pose40c(o, 0), s0 = P.sAt([0, 0, 0]);
+            if (o.wreck.fire) { const p = P.spt([-380, 260, 0]); addObj40(S, { type: "fire", x: p[0], y: p[1] + 30 * s0, w: 110 * s0, h: 150 * s0 }, false); }
+            if (o.wreck.smoke) { const p = P.spt([-380, 300, 0]); addObj40(S, { type: "smoke", x: p[0], y: p[1], w: 120 * s0, h: 700 * s0, n: 7, color: "#2e2e30", alpha: 0.5, drift: 120 * s0 }, false); }
+          }
+        }
+        // rotor wash shakes the tents near it
+        for (const tb of S.objs) {
+          const to = tb.o; if (to.type !== "tent" || to._wash40) continue;
+          for (const ob of helis) { const o = ob.o; if (!o.wash) continue; const P = pose40c(o, 0), Rr = (o.wash.r || 17) * U40 * P.sAt([0, 0, 0]); if (Math.hypot((to.x ?? 0) - P.g[0], ((to.y ?? 0) - P.g[1]) * 2.5) < Rr * 1.4) { hid40(to, "_wash40", true); const ws = []; for (let tt = 0; tt < (S.shotDur || 10); tt += 0.5) if (washAt(o, tt, pose40c(o, tt), spin40(o, tt)) > 0.2) ws.push([tt, 0.5]); if (ws.length) to.shake = [...(to.shake || []), ...ws]; } }
+        }
+      }
+      HOOKS.onMount("e040a_heli", { pre: pre40 });
+      // figures near the downwash lean into it (up to ≈ 9°, a flutter); riders and the dead lying down are left alone
+      HOOKS.onJoints("e040a_wash", (A, st, t, depth, J) => {
+        const S = (typeof CUR !== "undefined" && CUR) || null; if (!S || !J || !J.hip || A.ride || !S.objs) return J;
+        let best = 0, dir = 0;
+        for (const ob of S.objs) { const o = ob.o; if (o.type !== "tandem_heli" || !o.wash || !o._h40) continue; const sp = spin40(o, t), P = pose40(o, t), W = washAt(o, t, P, sp); if (W < 0.05) continue; const cur = A.cur || st; if (!cur || cur.x == null) continue; const Rr = (o.wash.r || 17) * U40 * P.sAt([0, 0, 0]), d = Math.hypot(cur.x - P.g[0], (cur.y - P.g[1]) * 2.5) / Math.max(1, Rr); if (d > 1.6) continue; const k = W * clamp(1.6 - d, 0, 1); if (k > best) { best = k; dir = Math.sign(P.g[0] - cur.x) || 1; } }
+        if (best < 0.03 || (st && st.down)) return J;
+        const f = (A.cur && A.cur.face) || st.face || 1, ang = dir * f * (10 + 2.5 * Math.sin(t * 9 + (A.key || "").length)) * best;
+        return rotJ(J, [0, 0], ang);
+      });
+      // foley / tools
+      function events40(S) {
+        const ev = [];
+        for (const ob of S.objs || []) {
+          const o = ob.o; if (o.type !== "tandem_heli") continue; const P = pose40c(o, 0), x = P.g[0];
+          for (const [a, b] of o.run || []) { ev.push({ t: a, kind: "rotor_start", x }); if (b < 1e8) ev.push({ t: b, kind: "rotor_stop", x }); }
+          if (!o.run && o.rotor !== false && !o.wreck) ev.push({ t: 0, kind: "rotor_loop", x, until: S.shotDur || 10, alt: P.alt });
+          const r = o.ramp; if (r && typeof r === "object" && !Array.isArray(r)) { ev.push({ t: r.at ?? 0, kind: "ramp_motor", x, dur: r.dur ?? 2.2 }); if (r.close != null) ev.push({ t: r.close, kind: "ramp_motor", x, dur: r.dur ?? 2.2 }); }
+          else if (Array.isArray(r)) for (let i = 1; i < r.length; i++) if (r[i][1] !== r[i - 1][1]) ev.push({ t: r[i - 1][0], kind: "ramp_motor", x, dur: r[i][0] - r[i - 1][0] });
+          if (o.wash) ev.push({ t: 0, kind: "rotor_wash", x, until: S.shotDur || 10 });
+          if (o.overload) ev.push({ t: o.overload.at, kind: "rotor_strain", x, dur: o.overload.dur ?? 6 });
+          if (o.crash) { ev.push({ t: o.crash.at, kind: "heli_tail_strike", x }); ev.push({ t: o.crash.at + (o.crash.dur ?? 1.25), kind: "heli_impact", x }); }
+          if (o.fall) ev.push({ t: o.fall.at, kind: "heli_fall_whine", x, dur: o.fall.dur ?? 3.2 });
+        }
+        return ev;
+      }
+      window.H2Stage = window.H2Stage || {};
+      H2Stage.E040H = { pose: pose40c, seatPt, rampV, spin: spin40, events: events40, lip: lipStage, SEATS, cam: cam40 };
+    }
+  }
+
+  // ================================================================ H2-E040 ENGINE PASS A · THE CONTAINER WALL, THE RAMP, THE GUNS, CITADEL BITS (stage, 2026-11-25)
+  // Guide: pipeline/h2/guide/set-pieces.md "H2-E040 items" (+ fights-combat.md for lane_fire / mg_post). Opt-in by name only (no motion
+  // level): new object types and step keys; a shot that names none of them draws exactly as before.
+  //   OBJ container · OBJ body_ramp · OBJ wall_pour · OBJ razor_wire · OBJ sandbags · OBJ mg_post · OBJ lane_fire · OBJ horn_speaker ·
+  //   OBJ plank_bridge (+ the joints hook that bows a crosser) · step pole_push · H2Stage.E040A.events(S) (foley)
+  {
+    const f1 = (v) => (Math.round(v * 10) / 10).toString(), pt = (p) => f1(p[0]) + "," + f1(p[1]);
+    const hidW = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
+    const kvW = (k, t, d0) => (k == null ? d0 : typeof k === "number" ? k : Array.isArray(k) ? keyAt(k, t, d0) : d0);
+    const winW = (w, t) => (w === true ? true : Array.isArray(w) ? w.some(([a, b]) => t >= a && t < (b ?? 1e9)) : false);
+    const smW = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const rndW = (s) => (hash(String(s)) % 100003) / 100003;
+    const lerpP = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+    const pxM = (S, x, y, m) => ((m * 100) / 1.8) * scaleAt(S ? S.plate : null, y, x);
+    const pathW = (parent, attrs) => el("path", Object.assign({ fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" }, attrs || {}), parent);
+    const INKW = typeof INK !== "undefined" ? INK : "#141414";
+    const sortW = (S, o, z) => { if (!S) return; if (!o._srtW) { const ob = S.objs.find((x) => x.o === o); if (ob) { ob.sortable = true; if (ob.g.parentNode) try { ob.g.parentNode.removeChild(ob.g); } catch (e) { /* */ } } hidW(o, "_srtW", true); } hidW(o, "_z", z); };
+    const guardW = (k) => { if (OBJ[k]) throw new Error("H2 stage: E040 object name taken: " + k); };
+    const circ = (c, r) => `M${f1(c[0] - r)},${f1(c[1])} a${f1(r)},${f1(r)} 0 1,0 ${f1(2 * r)},0 a${f1(r)},${f1(r)} 0 1,0 ${f1(-2 * r)},0 Z`;
+    const deadCols = ["#6d7580", "#7b6a58", "#5d6b7a", "#8a8f93", "#55614f", "#9a8a6e", "#4f5a66", "#a29486", "#6a5f74", "#c9c3b4"];
+    // a lying stick body (the body_pile glyph in W01 clothes): head, trunk, bent limbs; k = px per unit
+    function bodyGlyph(list, c, k, an, seed, col, burnt) {
+      const r1 = rndW(seed + "a"), r2 = rndW(seed + "b"), r3 = rndW(seed + "c"), fl = r1 > 0.5 ? 1 : -1, ca = Math.cos(an), sa = Math.sin(an), P = (x, y) => [c[0] + (fl * x * ca - y * sa) * k, c[1] + (fl * x * sa + y * ca) * k];
+      const limbs = `M${pt(P(-18, 0))} L${pt(P(-8 + 12 * r1, -12 + 4 * r2))} L${pt(P(2 + 14 * r2, -18 + 10 * r3))} M${pt(P(-18, 0))} L${pt(P(-10 + 10 * r3, 10))} L${pt(P(-2 + 8 * r1, 16 - 6 * r2))} M${pt(P(2, 0))} L${pt(P(16, -4 + 8 * r3))} L${pt(P(32, -2 + 10 * r1 - 5))} M${pt(P(2, 0))} L${pt(P(17, 5))} L${pt(P(30 + 4 * r2, 10 + 6 * r3))}`;
+      const head = burnt ? "#5a5f55" : "#a9b89a";
+      list.push({ d: limbs, stroke: INKW, sw: 3.2 * k }, { d: limbs, stroke: burnt ? "#3a3a36" : "#7d8a74", sw: 1.5 * k }, { d: `M${pt(P(-22, 0))} L${pt(P(2, 0))}`, stroke: INKW, sw: 7.4 * k }, { d: `M${pt(P(-22, 0))} L${pt(P(2, 0))}`, stroke: burnt ? shadeHex(col, 0.5) : col, sw: 5.2 * k }, { d: circ(P(-30, 0), 6.8 * k), fill: head, stroke: INKW, sw: 1.4 * k });
+    }
+    function poolDraw(E, key, G, cmds) {
+      const pool = (E[key] ||= []); let i = 0;
+      for (const c of cmds) { let e = pool[i]; if (!e) { e = el("path", { "stroke-linejoin": "round", "stroke-linecap": "round" }, G); pool.push(e); } e.setAttribute("d", c.d); e.setAttribute("fill", c.fill || "none"); e.setAttribute("stroke", c.stroke || "none"); e.setAttribute("stroke-width", f1(Math.max(0.3, c.sw || 0))); e.setAttribute("opacity", c.op == null ? 1 : (+c.op).toFixed(3)); if (c.fo != null) e.setAttribute("fill-opacity", (+c.fo).toFixed(3)); else e.removeAttribute("fill-opacity"); i++; }
+      for (; i < pool.length; i++) pool[i].setAttribute("d", "");
+    }
+
+    // ================================================================ 1. container — ISO shipping containers in 3-D (a box, a row, a stack)
+    // { type: "container", id, x, y (the ground point under the middle of the row's footprint), s? (figure scale there), yaw? (deg: 0 = the long
+    //   side faces the camera, 90 = an end faces it; ± turns), len? (m, 6.1: 20 ft | 12.2: 40 ft), n? (1: boxes end to end), gap? (m, 0), stack?
+    //   (1: tiers), colors? (["#a3402f", "#2f5f8f", "#5b7f4a", "#8c8f91", "#b36b2c"], cycled box by box), rust? (0.5), doors?: { end? (1: the +x end,
+    //   the right end at yaw 0; −1 the other), box? (index along the row, 0), tier? (0), open?: 0..1 | [[t, v]] | { at, dur? (0.6), open? (1),
+    //   close? (t: slammed shut, 0.25 s) }, leaves?: "both" | "left" | "right" }, tip?: { at, dur? (1.5), tier? (0 = the whole stack goes; 1 = only
+    //   the top tier), side?: "near" | "far" (it falls toward / away from the camera), boxes?: [i…] (which boxes of the row; all), dust?: true,
+    //   shake?: 4 | false }, z? }
+    // The doors open outward about their corner posts (the dark inside shows); a tip rocks, goes over about its bottom edge and lands on its
+    // side with a bounce and a dust burst (a top tier drops down to the ground). Points: `door` (the doorway's middle, on the ground).
+    guardW("container");
+    const U = 100 / 1.8;
+    const CT = { W: 2.44 * U, H: 2.59 * U };
+    function ctCam(o) { const C = H2Stage.E040H && H2Stage.E040H.cam; return C ? C(o) : null; }
+    function ctBase(o, S) {
+      const K3 = V24 && V24.kit; if (!K3) return null; const C = ctCam(o); if (!C) return null;
+      const w = K3.toW(C, o.x ?? 960, o.y ?? 900), sCam = C.F / w[1], sReq = o.s || scaleAt(S.plate, o.y ?? 900, o.x ?? 960), kS = sReq / sCam, ps = (o.yaw ?? 0) * D2R;
+      const fwd = [Math.cos(ps), 0, -Math.sin(ps)], rgt = [-Math.sin(ps), 0, -Math.cos(ps)];
+      return { C, kS, c: [w[0], 0, w[1]], Ry: [fwd[0], 0, rgt[0], 0, 1, 0, fwd[2], 0, rgt[2]], fwd, rgt };
+    }
+    const ctLen = (o) => (o.len ?? 6.1) * U, ctGap = (o) => (o.gap ?? 0) * U;
+    function doorV(o, t) {
+      const d = o.doors && o.doors.open; if (d == null) return 0; if (typeof d === "number" || Array.isArray(d)) return clamp(kvW(d, t, 0), 0, 1.4);
+      let v = (d.open ?? 1) * smW((t - (d.at ?? 0)) / (d.dur ?? 0.6)); if (d.close != null && t >= d.close) v *= Math.max(0, 1 - (t - d.close) / 0.22); return v;
+    }
+    function tipT(o, B, tier, box) { // the extra transform of a tipping box (local, about its edge), + its drop
+      const T = o.tip; if (!T || tier < (T.tier ?? 0) || (T.boxes && !T.boxes.includes(box))) return null;
+      return T;
+    }
+    OBJ.container = {
+      make(g, o) { const E = { G: el("g", {}, g) }; E.GB = el("g", {}, E.G); E.GF = el("g", {}, E.G); E.GX = el("g", {}, E.G); return E; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const K3 = V24 && V24.kit, B = ctBase(o, S); if (!K3 || !B) return;
+        const { v3, MV, MM, TT2, TPt, Tl, RXl, PJ, box, addPart, addLines, sortZ } = K3;
+        sortW(S, o, o.z ?? (o.y ?? 900) + 2);
+        const L = ctLen(o), gp = ctGap(o), n = o.n ?? 1, st = o.stack ?? 1, tot = n * L + (n - 1) * gp, cols = o.colors || ["#a3402f", "#2f5f8f", "#5b7f4a", "#8c8f91", "#b36b2c"];
+        const T0 = { R: B.Ry.map((x) => x * B.kS), t: B.c, k: B.kS }, D = { C: B.C, cam: [0, B.C.Hc, 0], front: [], back: [], fx: [], bg: [], lamp: () => null, cabD: null };
+        const toCam = v3.sub(D.cam, B.c), nearSide = v3.dot(B.rgt, toCam) >= 0 ? 1 : -1;
+        const tp = o.tip, tu = tp ? clamp((t - tp.at) / (tp.dur ?? 1.5), 0, 1) : 0, tside = tp ? (tp.side === "far" ? -nearSide : nearSide) : 1;
+        let landed = false;
+        for (let j = 0; j < st; j++) for (let i = 0; i < n; i++) {
+          const x0 = -tot / 2 + i * (L + gp), x1 = x0 + L, y0 = j * CT.H, y1 = y0 + CT.H, hw = CT.W / 2, col = cols[(i + j * 3) % cols.length];
+          let T = T0;
+          const TP = tipT(o, B, j, i);
+          if (TP && t > TP.at) { // rock, then over about the bottom edge on the falling side; a top tier drops down to the ground
+            const lean = tu < 0.18 ? 6 * Math.sin((tu / 0.18) * Math.PI) * 0.5 : 0, a = (tu < 0.18 ? lean : 3 + 87 * Math.pow((tu - 0.18) / 0.82, 1.6)) * D2R * tside;
+            const j0 = TP.tier ?? 0, e0 = j0 * CT.H, pv = [0, e0, tside * hw], drop = j0 > 0 ? e0 * smW((tu - 0.55) / 0.45) : 0, bounce = tu >= 1 ? 0 : 0;
+            const Rx = RXl(-a), tl = v3.sub(pv, MV(Rx, pv));
+            T = TT2(T0, { R: Rx, t: [tl[0], tl[1] - drop - bounce, tl[2] + (j0 > 0 ? tside * hw * 0.6 * smW((tu - 0.5) / 0.5) : 0)], k: 1 });
+            if (tu >= 1) landed = true;
+          }
+          const hasDoor = o.doors && (o.doors.box ?? 0) === i && (o.doors.tier ?? 0) === j, end = (o.doors && o.doors.end) ?? 1, dv = hasDoor ? doorV(o, t) : 0;
+          const skip = dv > 0.02 ? [end > 0 ? "F0" : "B0"] : [];
+          const dec = [], dk = shadeHex(col, 0.62), lt = shadeHex(col, 1.18);
+          for (const s of [-1, 1]) {
+            for (let x = x0 + 14; x < x1 - 10; x += 18) dec.push({ p: [[x, y0 + 8, s * (hw + 0.5)], [x, y1 - 8, s * (hw + 0.5)]], n: [0, 0, s], open: true, stroke: (Math.round((x - x0) / 18) % 2 ? dk : lt), sw: 1.1 });
+            dec.push({ p: [[x0 + 4, y1 - 6, s * (hw + 0.6)], [x1 - 4, y1 - 6, s * (hw + 0.6)]], n: [0, 0, s], open: true, stroke: dk, sw: 2 }, { p: [[x0 + 4, y0 + 6, s * (hw + 0.6)], [x1 - 4, y0 + 6, s * (hw + 0.6)]], n: [0, 0, s], open: true, stroke: dk, sw: 2 });
+            if ((o.rust ?? 0.5) > 0) for (let k = 0; k < 3; k++) { const rx = x0 + L * (0.15 + 0.7 * rndW(o.id + "r" + i + j + s + k)), ry = y0 + CT.H * (0.2 + 0.6 * rndW(o.id + "q" + i + j + s + k)); dec.push({ p: [[rx, ry, s * (hw + 0.7)], [rx + 8, ry + 14, s * (hw + 0.7)], [rx - 3, ry + 30, s * (hw + 0.7)]], n: [0, 0, s], fill: "#7a3e22", op: 0.35 * (o.rust ?? 0.5) }); }
+          }
+          for (const ex of [x0, x1]) { const sx = ex === x1 ? 1 : -1; if (hasDoor && sx === end && dv > 0.02) continue; for (const z of [-hw + 12, -hw / 3, hw / 3, hw - 12]) dec.push({ p: [[ex + sx * 0.5, y0 + 10, z], [ex + sx * 0.5, y1 - 10, z]], n: [sx, 0, 0], open: true, stroke: dk, sw: hasDoor && sx === end ? 2.2 : 1 }); if (hasDoor && sx === end) dec.push({ p: [[ex + sx * 0.5, y0 + 4, 0], [ex + sx * 0.5, y1 - 4, 0]], n: [sx, 0, 0], open: true, stroke: INKW, sw: 1.4 }); }
+          addPart(D, box(x0, x1, y0, y1, -hw, hw), T, { fill: col, inner: dv > 0.02, innerFill: "#1a1c1e", skip, lw: 2.4 }, dec);
+          if (hasDoor && dv > 0.02) { // two leaves hinged at the end's corner posts, swinging out
+            const ex = end > 0 ? x1 : x0, ang = Math.min(1, dv) * 172 * D2R;
+            for (const s of [-1, 1]) {
+              if (o.doors.leaves === "left" && s > 0) continue; if (o.doors.leaves === "right" && s < 0) continue;
+              const hz = s * hw, fe = [ex + end * Math.sin(ang) * hw, hz - s * Math.cos(ang) * hw], nrm = [end * Math.cos(ang) * 2, -s * -Math.sin(ang) * 2 * 0];
+              const q = [[ex, y0 + 3, hz], [fe[0], y0 + 3, fe[1]], [fe[0], y1 - 3, fe[1]], [ex, y1 - 3, hz]];
+              const off = (p) => [p[0] + nrm[0], p[1], p[2] + s * Math.sin(ang) * 2];
+              const M = { v: [...q, ...q.map(off)], f: [[0, 1, 2, 3], [4, 7, 6, 5], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]], fk: ["a", "b", "c", "d", "e", "f"] }; M.c = [(ex + fe[0]) / 2, (y0 + y1) / 2, (hz + fe[1]) / 2];
+              const ld = []; for (const u of [0.3, 0.7]) ld.push({ p: [v3.lerp(q[0], q[1], u), v3.lerp(q[3], q[2], u)], open: true, stroke: "#2a2c2e", sw: 1.8 });
+              addPart(D, M, T, { fill: shadeHex(col, 0.92), lw: 1.6 }, ld);
+            }
+          }
+        }
+        if (tp && o.tip.dust !== false) { const u = (t - tp.at - (tp.dur ?? 1.5) * 0.85) / 2.2; if (u > 0 && u < 1) { const cg = PJ(B.C, TPt(T0, [0, 0, tside * CT.H])), s0 = (B.kS * B.C.F) / Math.max(30, TPt(T0, [0, 0, tside * CT.H])[2]); for (let k = 0; k < 16; k++) { const a = rndW(o.id + "d" + k), b = rndW(o.id + "h" + k), x = cg[0] + (a - 0.5) * tot * s0 * (0.6 + 0.8 * u) * (0.7 + 0.6 * b), y = cg[1] - (10 + 90 * b) * s0 * u; D.fx.push({ d: circ([x, y], (14 + (40 + 40 * b) * u) * s0), fill: k % 3 ? "#a89c86" : "#8c826f", op: (0.35 + 0.25 * b) * (1 - u), stroke: "none", sw: 0 }); } } }
+        void landed; void addLines; void MM; void Tl;
+        poolDraw(E, "pB", E.GB, sortZ(D.back).map((c) => ({ ...c, fo: c.fo })));
+        poolDraw(E, "pF", E.GF, sortZ(D.front));
+        poolDraw(E, "pX", E.GX, D.fx);
+      },
+    };
+
+    // ================================================================ 2. body_ramp — the slope of bodies against the outside of a wall, growing by day
+    // { type: "body_ramp", id, foot: [[x, y], [x, y]] (the wall's foot line on the ground), toe?: [[x, y], [x, y]] (where the slope meets the
+    //   ground; default the foot line moved toward the camera by 0.7 × the wall's height in px), wall? (m, 5.2: the wall's height), h: 0..1 |
+    //   [[t, v]] (the ramp's height at the wall as a part of it: 0.5 = halfway, 0.92 = a body's length from the top, 1 = over the top), burnt?:
+    //   [[t, 0..1]] | true (charred where it burned), smoke?: true, seed?, density? (1), climb?: true (a stage ground of `id`: a crowd / actor
+    //   with `ground: "<id>"` keeps the toe's size while it walks up the slope), z? }
+    // — a long mound of tangled bodies (heads, bent arms and legs every which way, W01 clothes), a dark mass under them, rising from the toe
+    // to the wall (a slight concave profile); at h ≥ 1 its crest spills over the wall's top line.
+    guardW("body_ramp");
+    function rampGeo(o, S, t) {
+      const f = o.foot || [[400, 800], [1500, 800]], mid = lerpP(f[0], f[1], 0.5), Hw = pxM(S, mid[0], mid[1], o.wall ?? 5.2), h = clamp(kvW(o.h, t, 0.5), 0, 1.08);
+      const toe = o.toe || f.map((p) => [p[0], p[1] + 0.7 * Hw]);
+      return { f, toe, Hw, h, mid };
+    }
+    OBJ.body_ramp = {
+      make(g) { const E = { G: el("g", {}, g) }; E.mass = el("path", { stroke: "none", fill: "#1c1b18" }, E.G); E.bod = el("g", {}, E.G); E.sm = el("g", {}, E.G); return E; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const R = rampGeo(o, S, t), { f, toe, Hw, h } = R; sortW(S, o, o.z ?? Math.min(f[0][1], f[1][1]) + 1); // behind whoever stands on it (sorted at the wall's foot)
+        if (h < 0.01) { poolDraw(E, "pb", E.bod, []); E.mass.setAttribute("d", ""); return; }
+        // the surface: rows from the toe (v 0) up to the crest at the wall (v 1); its height there = h × wall; a soft concave profile
+        const ht = h * Hw, prof = (v) => Math.pow(v, 1.25), surf = (u, v) => { const a = lerpP(toe[0], toe[1], u), b = lerpP(f[0], f[1], u), g = lerpP(a, b, v), wob = 0.04 * Math.sin(u * 19 + (o.seed || 0)) * ht; return [g[0], g[1] - ht * prof(v) * (1 - 0.18 * Math.pow(Math.abs(u - 0.5) * 2, 6)) - wob * v]; };
+        const top = [], bot = []; for (let i = 0; i <= 30; i++) { const u = i / 30; top.push(surf(u, 1)); bot.push(lerpP(toe[0], toe[1], u)); }
+        const edgeL = [], edgeR = []; for (let k = 0; k <= 10; k++) { edgeL.push(surf(0, k / 10)); edgeR.push(surf(1, k / 10)); }
+        E.mass.setAttribute("d", "M" + bot.map(pt).join("L") + "L" + edgeR.map(pt).join("L") + "L" + top.slice().reverse().map(pt).join("L") + "L" + edgeL.slice().reverse().map(pt).join("L") + "Z"); E.mass.setAttribute("opacity", 0.72);
+        const burnt = o.burnt === true ? 1 : kvW(o.burnt, t, 0), cmds = [], ms = scaleAt(S.plate, R.mid[1], R.mid[0]);
+        const dens = o.density ?? 0.7, len = Math.hypot(f[1][0] - f[0][0], f[1][1] - f[0][1]), rows = Math.max(3, Math.round((ht + Math.abs(toe[0][1] - f[0][1])) / (9 * ms) * dens));
+        const items = [];
+        for (let r = 0; r < rows; r++) {
+          const v = (r + 0.5) / rows, ya = surf(0.5, v)[1], kk = scaleAt(S.plate, Math.max(ya, f[0][1]), R.mid[0]) * 0.95, per = Math.max(2, Math.round(len / (40 * kk) * dens));
+          for (let i = 0; i < per; i++) { const seed = (o.seed || 0) + "r" + r + "_" + i, u = (i + 0.2 + 0.6 * rndW(seed + "u")) / per, p = surf(u, v); items.push({ p, v, k: kk * (0.9 + 0.2 * rndW(seed + "k")), an: (rndW(seed + "a") - 0.5) * 1.3 + (rndW(seed + "b") > 0.8 ? 1.4 : 0), seed, col: deadCols[Math.floor(rndW(seed + "c") * deadCols.length * 0.999)] }); }
+        }
+        items.sort((a, b) => a.v - b.v).reverse(); // the crest first, the toe (nearest) last
+        for (const it of items) bodyGlyph(cmds, it.p, it.k, it.an, it.seed, it.col, burnt > rndW(it.seed + "x"));
+        poolDraw(E, "pb", E.bod, cmds);
+        // smoke off a burnt ramp
+        const sm = []; if ((o.smoke ?? burnt > 0) && burnt > 0) for (let k = 0; k < 12; k++) { const u = rndW("rs" + k), p = surf(0.1 + 0.8 * u, 0.6), age = (t * 0.18 + rndW("ra" + k)) % 1; sm.push({ d: circ([p[0] + 40 * age * ms, p[1] - 260 * age * ms], (14 + 50 * age) * ms), fill: "#4a4c4e", op: 0.45 * (1 - age) * burnt }); }
+        poolDraw(E, "ps", E.sm, sm);
+      },
+    };
+
+    // ================================================================ 3. wall_pour — the dead pouring over a wall's top like a breaking wave
+    // { type: "wall_pour", top: [[x, y], [x, y]] (the wall's top line, on screen), foot: [[x, y], [x, y]] (its foot line on our side), at?, until?,
+    //   rate? (per second, 14), run?: [x, y] (where they run on to after the drop: the lane toward the camera), runFor? (s, 1.6), size? (1), seed? }
+    // — glyph dead (W01 heads, clothes, arms forward) heaving up over the top edge, toppling, dropping down the face, landing in a crouch and
+    // running on toward `run`; cheap (hundreds). Pair with crowds that start where they land for the near rows.
+    guardW("wall_pour");
+    OBJ.wall_pour = {
+      make(g) { const E = { G: el("g", {}, g) }; return E; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const tp = o.top || [[700, 600], [1200, 600]], ft = o.foot || tp.map((p) => [p[0], p[1] + 300]), a0 = o.at ?? 0, rate = o.rate ?? 14, cmds = [], until = o.until ?? 1e9, run = o.run, runFor = o.runFor ?? 1.6;
+        const N = Math.ceil((Math.min(t, until) - a0) * rate);
+        for (let i = Math.max(0, N - Math.ceil(rate * (2.6 + runFor))); i < N; i++) {
+          const born = a0 + i / rate, tau = t - born; if (tau < 0) continue; const seed = (o.seed || 0) + "p" + i, u = rndW(seed + "u"), T0 = lerpP(tp[0], tp[1], u), F0 = lerpP(ft[0], ft[1], u), ms = scaleAt(S.plate, F0[1], F0[0]) * (o.size ?? 1) * (0.9 + 0.2 * rndW(seed + "s"));
+          let x, y, rot, pose;
+          if (tau < 0.35) { const e = tau / 0.35; x = T0[0]; y = T0[1] + (1 - e) * 30 * ms; rot = -30 * e; pose = "up"; }
+          else if (tau < 0.95) { const e = (tau - 0.35) / 0.6; x = T0[0] + (F0[0] - T0[0]) * e + Math.sin(e * Math.PI) * 14 * ms; y = T0[1] + (F0[1] - T0[1]) * e * e; rot = -30 - 200 * e * (rndW(seed + "r") > 0.5 ? 1 : 0.4); pose = "fall"; }
+          else if (tau < 1.2) { x = F0[0]; y = F0[1]; rot = 0; pose = "crouch"; }
+          else { const e = clamp((tau - 1.2) / runFor, 0, 1); if (!run || e >= 1) { if (e >= 1 && run) continue; x = F0[0]; y = F0[1]; pose = "crouch"; rot = 0; } else { const tg = [run[0] + (u - 0.5) * 300 * ms, run[1]]; x = F0[0] + (tg[0] - F0[0]) * e; y = F0[1] + (tg[1] - F0[1]) * e; pose = "run"; rot = 0; } }
+          const k = ms * (pose === "run" ? 1 + 0.6 * clamp((tau - 1.2) / runFor, 0, 1) * (run ? Math.max(0, (run[1] - F0[1]) / 400) : 0) : 1), ph = tau * 7 + u * 9, col = deadCols[Math.floor(rndW(seed + "c") * deadCols.length * 0.999)];
+          const R = (dx, dy) => { const r = rot * D2R; return [x + (dx * Math.cos(r) - dy * Math.sin(r)) * k, y + (dx * Math.sin(r) + dy * Math.cos(r)) * k]; };
+          const legA = pose === "run" ? 26 * Math.sin(ph) : pose === "crouch" ? 30 : 10, armY = pose === "up" ? -96 : -62;
+          const body = `M${pt(R(0, -78))} L${pt(R(0, -40))} M${pt(R(0, -40))} L${pt(R(Math.sin(legA * D2R) * 40, -40 + Math.cos(legA * D2R) * 40 * (pose === "crouch" ? 0.6 : 1)))} M${pt(R(0, -40))} L${pt(R(-Math.sin(legA * D2R) * 40, -40 + Math.cos(legA * D2R) * 40 * (pose === "crouch" ? 0.6 : 1)))} M${pt(R(0, -70))} L${pt(R(22, armY))} M${pt(R(0, -70))} L${pt(R(26, armY + 6))}`;
+          cmds.push({ d: body, stroke: INKW, sw: 4.2 * k }, { d: `M${pt(R(0, -76))} L${pt(R(0, -44))}`, stroke: col, sw: 3 * k }, { d: circ(R(0, -88), 9 * k), fill: "#a9b89a", stroke: INKW, sw: 1.6 * k });
+        }
+        poolDraw(E, "pp", E.G, cmds);
+      },
+    };
+
+    // ================================================================ 4. razor_wire — concertina coils on steel stakes along a foot line
+    // { type: "razor_wire", id, from, to (the foot line), h? (m, 0.9: a coil's height), rows? (1 | 2: two side by side + one on top), stakes?
+    //   (m between stakes, 3), color? ("#a7b0b6"), glint?: true (the floodlights catch the blades), bury?: 0..1 | [[t, v]] (bodies piled over
+    //   it: the coils sink under a band of bodies), shake?: [[t0, t1]] (the dead pressing on it: it trembles), z? }
+    guardW("razor_wire");
+    OBJ.razor_wire = {
+      make(g) { const E = { G: el("g", {}, g) }; E.gb = el("g", {}, E.G); E.gw = el("g", {}, E.G); return E; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const a = o.from || [400, 900], b = o.to || [1500, 900], mid = lerpP(a, b, 0.5), Hc = pxM(S, mid[0], mid[1], o.h ?? 0.9), L = Math.hypot(b[0] - a[0], b[1] - a[1]); sortW(S, o, o.z ?? Math.max(a[1], b[1]) + 1);
+        const col = o.color || "#a7b0b6", shake = winW(o.shake, t) ? 1.6 * Math.sin(t * 47) : 0, bury = clamp(kvW(o.bury, t, 0), 0, 1), cmds = [], bodies = [];
+        const coils = (o.rows ?? 1) >= 2 ? [[-0.55, 0, 1], [0.55, 0, 1], [0, 0.82, 0.92]] : [[0, 0, 1]];
+        const nLoops = Math.max(4, Math.round(L / (Hc * 0.42)));
+        for (const [dz, dy, sc] of coils) {
+          const r = (Hc / 2) * sc, back = [], front = [];
+          for (let i = 0; i <= nLoops * 16; i++) { const s = i / 16, u = s / nLoops, an = s * 2 * Math.PI, p = lerpP(a, b, u), cx = p[0] + dz * r * 0.6, cy = p[1] - r - dy * 2 * r + dz * r * 0.25 + shake; const q = [cx + Math.sin(an) * r * 0.32, cy - Math.cos(an) * r]; (Math.cos(an) > 0 ? back : front).push([q, i]); }
+          let db = "", df = "", last = -9; for (const [q, i] of back) { db += (i === last + 1 ? "L" : "M") + pt(q); last = i; } last = -9; for (const [q, i] of front) { df += (i === last + 1 ? "L" : "M") + pt(q); last = i; }
+          const sw = Math.max(0.7, Hc * 0.012);
+          cmds.push({ d: db, stroke: shadeHex(col, 0.55), sw }, { d: df, stroke: INKW, sw: sw * 2.1 }, { d: df, stroke: col, sw: sw * 1.1 });
+          let bd = ""; for (let i = 0; i < nLoops * 6; i++) { const s = (i + 0.5) / 6, u = s / nLoops, an = s * 2 * Math.PI, p = lerpP(a, b, u), cx = p[0] + dz * r * 0.6, cy = p[1] - r - dy * 2 * r + dz * r * 0.25, q = [cx + Math.sin(an) * r * 0.32, cy - Math.cos(an) * r], tk = r * 0.09; bd += `M${pt([q[0] - tk, q[1] - tk * 0.4])} L${pt([q[0] + tk, q[1] + tk * 0.4])} `; }
+          cmds.push({ d: bd, stroke: col, sw: sw * 1.2 });
+          if (o.glint !== false) for (let k = 0; k < Math.round(nLoops / 2); k++) { const ph = (t * 0.6 + rndW("gl" + k + dz)) % 1; if (ph > 0.12) continue; const u = rndW("gu" + k + dz), p = lerpP(a, b, u); cmds.push({ d: circ([p[0], p[1] - r * (1 + Math.sin(k)) - dy * 2 * r], r * 0.08 * (1 - ph / 0.12) + 0.8), fill: "#ffffff", op: 0.9 }); }
+        }
+        const nSt = Math.max(2, Math.round(L / pxM(S, mid[0], mid[1], o.stakes ?? 3))); let sd = "";
+        for (let i = 0; i <= nSt; i++) { const p = lerpP(a, b, i / nSt); sd += `M${pt(p)} L${pt([p[0], p[1] - Hc * ((o.rows ?? 1) >= 2 ? 1.7 : 1.05)])} `; }
+        cmds.unshift({ d: sd, stroke: INKW, sw: Math.max(1, Hc * 0.05) }, { d: sd, stroke: "#5e6366", sw: Math.max(0.6, Hc * 0.03) });
+        if (bury > 0.01) { const per = Math.max(3, Math.round(L / (pxM(S, mid[0], mid[1], 0.9)))), rws = Math.max(1, Math.round(bury * 4)); for (let r = 0; r < rws; r++) for (let i = 0; i < per; i++) { const sd2 = "bw" + r + "_" + i, u = (i + rndW(sd2)) / per, p = lerpP(a, b, u), k = scaleAt(S.plate, p[1], p[0]) * 0.9; bodyGlyph(bodies, [p[0], p[1] - (r + 0.5) * Hc * 0.42 * bury - 4 * k], k, (rndW(sd2 + "a") - 0.5) * 1.2, sd2, deadCols[i % deadCols.length], false); } }
+        poolDraw(E, "pw", E.gw, cmds); poolDraw(E, "pb", E.gb, []); poolDraw(E, "pb2", E.G, bodies);
+      },
+    };
+
+    // ================================================================ 5. sandbags — a sandbag wall along a line, or a ring (an MG pit)
+    // { type: "sandbags", id, from, to (the foot line) | ring?: { x, y, r (m, 1.5), open? (deg gap toward the camera: 0) }, h? (m, 1.0), color?
+    //   ("#b9a57a"), z? } — rows of rounded bags laid like bricks in the plate's perspective (bigger near), each row a little in from the one under it.
+    guardW("sandbags");
+    OBJ.sandbags = {
+      make(g) { return { G: el("g", {}, g) }; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const col = o.color || "#b9a57a", cmds = []; let pts;
+        if (o.ring) { // a ring (or its far / near half: `half`), one bag per segment
+          const R0 = o.ring, rr = R0.r ?? 1.5, gap = (R0.open ?? 0) * D2R, cx = R0.x, cy = R0.y, rx = pxM(S, cx, cy, rr), ry = rx * (R0.flat ?? 0.32);
+          // screen y = cy + sin(a)·ry: the near half is a ∈ (0, π), the far half (π, 2π); the opening is centred on a = π/2 (toward the camera)
+          const arcs = R0.half === "far" ? [[Math.PI, 2 * Math.PI]] : R0.half === "near" ? (gap > 0 ? [[0, Math.PI / 2 - gap / 2], [Math.PI / 2 + gap / 2, Math.PI]] : [[0, Math.PI]]) : [[Math.PI / 2 + gap / 2, Math.PI / 2 + 2 * Math.PI - gap / 2]];
+          const arcPts = ([a0, a1]) => { const nSeg = Math.max(1, Math.round(((a1 - a0) * rr) / 0.72)), q = []; for (let i = 0; i <= nSeg; i++) { const a = a0 + (a1 - a0) * (i / nSeg); q.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); } return q; };
+          pts = arcPts(arcs[0]); hidW(o, "_pts2", arcs[1] ? arcPts(arcs[1]) : null);
+          sortW(S, o, o.z ?? (R0.half === "far" ? cy - 8 : cy + ry));
+        }
+        else { const a = o.from || [600, 900], b = o.to || [1300, 900]; pts = [a, b]; sortW(S, o, o.z ?? Math.max(a[1], b[1]) + 1); }
+        const segs = []; for (let i = 0; i < pts.length - 1; i++) segs.push([pts[i], pts[i + 1]]); if (o._pts2) for (let i = 0; i < o._pts2.length - 1; i++) segs.push([o._pts2[i], o._pts2[i + 1]]);
+        const ref = pts[Math.floor(pts.length / 2)], hpx = pxM(S, ref[0], ref[1], o.h ?? 1.0), rows = Math.max(2, Math.round((o.h ?? 1.0) / 0.2));
+        const bags = [];
+        for (let r = 0; r < rows; r++) for (const [p, q] of segs) {
+          const k = scaleAt(S.plate, p[1], p[0]), bl = pxM(S, p[0], p[1], 0.62), L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.round(L / bl)), off = r % 2 && !o.ring ? 0.5 : 0;
+          for (let i = 0; i < n; i++) { const u0 = (i + off) / n, u1 = Math.min(1, (i + off + 1) / n); if (u0 >= 1) continue; const c0 = lerpP(p, q, u0), c1 = lerpP(p, q, u1), y = -(r + 0.5) * (hpx / rows); bags.push({ c0: [c0[0], c0[1] + y], c1: [c1[0], c1[1] + y], th: hpx / rows, r, k, yy: (c0[1] + c1[1]) / 2 }); }
+        }
+        bags.sort((x, y) => x.r - y.r || x.yy - y.yy);
+        for (const g of bags) { const dx = g.c1[0] - g.c0[0], dy = g.c1[1] - g.c0[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, h = g.th * 0.62, sh = Math.min(L * 0.22, h); const A = [g.c0[0] + dx * 0.04, g.c0[1] + dy * 0.04], B = [g.c1[0] - dx * 0.04, g.c1[1] - dy * 0.04]; const d = `M${pt([A[0] + sh * dx / L, A[1] - h + sh * dy / L])} L${pt([B[0] - sh * dx / L, B[1] - h - sh * dy / L])} Q${pt([B[0] + dx * 0.02, B[1] - h])} ${pt([B[0], B[1] - h * 0.1])} Q${pt([B[0] + dx * 0.02, B[1] + h * 0.6])} ${pt([B[0] - sh * dx / L, B[1] + h * 0.55])} L${pt([A[0] + sh * dx / L, A[1] + h * 0.55])} Q${pt([A[0] - dx * 0.02, A[1] + h * 0.6])} ${pt([A[0], A[1] - h * 0.1])} Q${pt([A[0] - dx * 0.02, A[1] - h])} Z`; void nx; void ny; cmds.push({ d, fill: shadeHex(col, 0.86 + 0.14 * rndW("sb" + g.r + g.yy)), stroke: INKW, sw: Math.max(0.8, 1.6 * g.k) }); cmds.push({ d: `M${pt([A[0] + sh * dx / L, A[1] - h * 0.55])} L${pt([B[0] - sh * dx / L, B[1] - h * 0.55])}`, stroke: shadeHex(col, 1.15), sw: Math.max(0.6, 1.4 * g.k) }); }
+        poolDraw(E, "pc", E.G, cmds);
+      },
+    };
+
+    // ================================================================ 6. mg_post — a machine gun on a tripod behind sandbags (a wall top, a tower)
+    // { type: "mg_post", id, x, y (the gun's foot), s?, face? (±1), aim?: [x, y] | [[t, [x, y]]] (where it points), ring?: true | { r, open }
+    //   (a sandbag ring round it), fire?: [[t0, t1]] (bursts), rate? (rounds/s, 11), tracer? (every 4th), dry?: t (the belt runs out: a click, the
+    //   bursts stop), feed?: [[t, dur]] (a new belt: the gun is silent while the gunner feeds it), kill?: true | [crowd index…] (rounds drop the
+    //   crowd members nearest the aim point), spread? (px, 50), impacts?: true, z? } — seat `gunner` (an actor `ride: "<id>", seat: "gunner"`:
+    //   kneeling behind it, hands on the grips). A gun firing from off the frame (over the lens, from the towers behind the camera) = lane_fire.
+    // ================================================================ 7. lane_fire — machine-gun fire into a lane from guns on or off the frame
+    // { type: "lane_fire", guns: [{ from: [x, y] (the muzzle; may be off the frame: tracers come over the lens) | post: "<mg_post id>", walk?:
+    //   [[t, [x, y]]] (the aim point walking: the radio calls), aim?: [x, y], fire?: [[t0, t1]], rate? (11), dry?: t, feed?: [[t, dur]], spread?
+    //   (px, 60), color? (tracer "#ffd27a") }], kill?: true | [crowd index…] (every round has a chance to drop the member nearest its impact:
+    //   kill waves written for you), killRate? (0.45: kills per round), impacts?: true, z? }
+    // Tracers (every 4th round) streak from the muzzle to the impact; impacts = dust kicks + sparks on the ground round the aim point; brass
+    // and the flash at a muzzle on the frame; `dry` stops a gun (a click), `feed` silences it for the feed.
+    guardW("mg_post"); guardW("lane_fire");
+    function gunRounds(G, t0, t1) { // round times in [t0, t1] (absolute) honouring fire / dry / feed
+      const rate = G.rate ?? 11, out = [];
+      for (const [a, b] of G.fire || [[0, 1e9]]) { for (let k = 0; ; k++) { const tr = a + k / rate; if (tr >= b || tr > t1) break; if (tr < t0) continue; if (G.dry != null && tr >= G.dry && !(G.feed || []).some(([f, d]) => tr >= f + (d ?? 1.6) && f >= G.dry)) continue; if ((G.feed || []).some(([f, d]) => tr >= f && tr < f + (d ?? 1.6))) continue; out.push(tr); } }
+      return out;
+    }
+    const aimOf = (G, t) => { if (!G.walk && (G._self || G._post)) return aimPt(G._post || G, t); if (G.walk) { let p = G.walk[0][1]; for (let i = 0; i < G.walk.length; i++) { const [k, q] = G.walk[i]; if (t >= k) { const nx = G.walk[i + 1]; p = nx && t < nx[0] ? lerpP(q, nx[1], smW((t - k) / (nx[0] - k))) : q; } } return p; } return G.aim || [960, 700]; };
+    const impactOf = (G, tr, k) => { const p = aimOf(G, tr), sp = G.spread ?? 60; return [p[0] + (rndW("ix" + k + tr.toFixed(3)) - 0.5) * 2 * sp, p[1] + (rndW("iy" + k + tr.toFixed(3)) - 0.5) * sp * 0.5]; };
+    function mgMuzzle(o, t, S) { const s = o.s || scaleAt(S.plate, o.y, o.x), A = aimPt(o, t), an = Math.atan2(A[1] - (o.y - 46 * s), A[0] - o.x), L = 62 * s; return { p: [o.x + Math.cos(an) * L, o.y - 46 * s + Math.sin(an) * L], an, s, f: Math.cos(an) >= 0 ? 1 : -1 }; }
+    function aimPt(o, t) { if (Array.isArray(o.aim) && Array.isArray(o.aim[0]) && Array.isArray(o.aim[0][1])) return aimOf({ walk: o.aim }, t); return o.aim || [o.x + (o.face ?? 1) * 600, o.y + 40]; }
+    function gunsOf(o, S) {
+      if (o.type === "mg_post") return [{ ...o, post: o.id, _self: true }];
+      return (o.guns || []).map((G) => { if (!G.post) return G; const ob = S.objs.find((x) => x.o.id === G.post && x.o.type === "mg_post"); return ob ? { ...ob.o, ...G, _post: ob.o } : G; });
+    }
+    function gunFrom(G, t, S) { if (G._self || G._post) { const P = G._post || G; return mgMuzzle(P, t, S).p; } return G.from || [960, 1300]; }
+    function fireDraw(E, o, t, S, cmds, fx) {
+      const guns = gunsOf(o, S);
+      guns.forEach((G, gi) => {
+        const rs = gunRounds(G, t - 0.4, t), from = gunFrom(G, t, S), col = G.color || "#ffd27a", tr = G.tracer ?? 4;
+        rs.forEach((tr0, k) => {
+          const age = t - tr0, idx = Math.round(tr0 * (G.rate ?? 11)), imp = impactOf(G, tr0, gi), fly = 0.12;
+          if (idx % tr === 0 && age < fly) { // a tracer: thick and bright near the muzzle (the lens), a thin streak at the far end
+            const u0 = Math.max(0, age / fly - 0.4), u1 = Math.min(1, age / fly + 0.06), p0 = lerpP(from, imp, u0), p1 = lerpP(from, imp, u1), near = 1 - 0.7 * u0, w0 = (G.width ?? 7) * near;
+            cmds.push({ d: `M${pt(p0)} L${pt(p1)}`, stroke: col, sw: w0 * 2.2, op: 0.25 }, { d: `M${pt(p0)} L${pt(p1)}`, stroke: col, sw: w0, op: 0.95 }, { d: `M${pt(p0)} L${pt(p1)}`, stroke: "#fff6dc", sw: w0 * 0.4, op: 1 });
+          }
+          if (o.impacts !== false && age >= fly && age < fly + 0.4) { const u = (age - fly) / 0.4, ks = scaleAt(S.plate, imp[1], imp[0]), j = (k % 3) - 1; fx.push({ d: circ([imp[0] + j * 6 * ks, imp[1] - 26 * ks * u], (7 + 26 * u) * ks), fill: "#b3a68e", op: 0.75 * (1 - u) }, { d: circ([imp[0] - j * 9 * ks, imp[1] - 12 * ks * u], (5 + 16 * u) * ks), fill: "#8f8573", op: 0.6 * (1 - u) }); if (u < 0.3) fx.push({ d: `M${pt([imp[0] - 10 * ks, imp[1] - 2])} L${pt([imp[0] + 10 * ks, imp[1] - 22 * ks])} M${pt([imp[0] + 8 * ks, imp[1] - 1])} L${pt([imp[0] - 6 * ks, imp[1] - 24 * ks])} M${pt([imp[0], imp[1]])} L${pt([imp[0] + 2 * ks, imp[1] - 28 * ks])}`, stroke: "#ffe7a0", sw: 2 * ks, op: 1 - u * 3.3 }); }
+          if ((G._self || G._post) && age < 0.05) { const P = G._post || G, m = mgMuzzle(P, t, S), r = 26 * m.s; cmds.push({ d: `M${pt(m.p)} L${pt([m.p[0] + Math.cos(m.an) * r * 1.6, m.p[1] + Math.sin(m.an) * r * 1.6])} L${pt([m.p[0] + Math.cos(m.an + 0.5) * r * 0.7, m.p[1] + Math.sin(m.an + 0.5) * r * 0.7])} Z M${pt(m.p)} L${pt([m.p[0] + Math.cos(m.an - 0.5) * r * 0.7, m.p[1] + Math.sin(m.an - 0.5) * r * 0.7])} L${pt([m.p[0] + Math.cos(m.an) * r, m.p[1] + Math.sin(m.an) * r])} Z`, fill: "#ffd66a", stroke: "#fff3c4", sw: 1, op: 1 }); }
+        });
+      });
+    }
+    OBJ.mg_post = {
+      make(g) { const E = { G: el("g", {}, g) }; E.gun = el("g", {}, E.G); E.fx = el("g", {}, E.G); return E; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        sortW(S, o, o.z ?? o.y + 1);
+        const m = mgMuzzle(o, t, S), s = m.s, base = [o.x, o.y - 46 * s], an = m.an, cmds = [], fx = [];
+        const rs = gunRounds(o, t - 0.06, t), kick = rs.length ? -3 * s : 0, ca = Math.cos(an), sa = Math.sin(an), P = (x, y) => [base[0] + (x + kick) * ca - y * sa, base[1] + (x + kick) * sa + y * ca];
+        // tripod legs, the receiver, the barrel + flash hider, the grips, the belt box + a belt hanging
+        cmds.push({ d: `M${pt([o.x, o.y - 44 * s])} L${pt([o.x - 26 * s, o.y])} M${pt([o.x, o.y - 44 * s])} L${pt([o.x + 24 * s, o.y])} M${pt([o.x, o.y - 44 * s])} L${pt([o.x - 4 * s, o.y + 6 * s])}`, stroke: INKW, sw: 3.2 * s });
+        cmds.push({ d: `M${pt(P(-26, -7))} L${pt(P(16, -7))} L${pt(P(16, 7))} L${pt(P(-26, 7))} Z`, fill: "#2a2d30", stroke: INKW, sw: 1.4 * s });
+        cmds.push({ d: `M${pt(P(16, 0))} L${pt(P(62, 0))}`, stroke: INKW, sw: 6 * s }, { d: `M${pt(P(16, 0))} L${pt(P(62, 0))}`, stroke: "#3a3e42", sw: 3.6 * s }, { d: `M${pt(P(-26, 2))} L${pt(P(-36, 12))}`, stroke: INKW, sw: 3.4 * s });
+        const dry = o.dry != null && t >= o.dry && !(o.feed || []).some(([f, d]) => t >= f + (d ?? 1.6) && f >= o.dry);
+        cmds.push({ d: `M${pt(P(-8, 8))} L${pt(P(6, 8))} L${pt(P(6, 26))} L${pt(P(-8, 26))} Z`, fill: "#4a5236", stroke: INKW, sw: 1.2 * s });
+        if (!dry) cmds.push({ d: `M${pt(P(-4, 7))} Q${pt(P(-14, 22))} ${pt(P(-6, 30))}`, stroke: "#c9a24a", sw: 3 * s });
+        if (o.ring) { /* a sandbag ring is its own sandbags object (mount writes it) */ }
+        // brass: little bright flicks to the side for each recent round
+        for (const tr0 of gunRounds(o, t - 0.35, t)) { const u = (t - tr0) / 0.35, k = Math.round(tr0 * 37) % 5; fx.push({ d: `M${pt([base[0] + (8 - 30 * u) * s * (o.face ?? 1), base[1] - (20 - 60 * u * u) * s + k])} l${f1(3 * s)},${f1(1.5 * s)}`, stroke: "#e0b050", sw: 2 * s, op: 1 - u }); }
+        fireDraw(E, o, t, S, fx, fx);
+        poolDraw(E, "pg", E.gun, cmds); poolDraw(E, "pf", E.fx, fx);
+      },
+      seat(o, sk, t, S) { S = S || o._stage; const s = o.s || scaleAt(S.plate, o.y, o.x), f = (aimPt(o, t)[0] >= o.x ? 1 : -1); return { x: o.x - f * 46 * s, y: o.y + 2, s, face: f, z: (o.z ?? o.y) + 0.5, pose: "mg_kneel" }; },
+    };
+    OBJ.lane_fire = {
+      make(g, o) { const S = o._stage; if (S && S.front) try { S.front.appendChild(g); } catch (e) { /* */ } const E = { G: el("g", {}, g) }; E.a = el("g", {}, E.G); E.b = el("g", {}, E.G); return E; },
+      draw(E, o, t, on, S) { S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return; const cmds = [], fx = []; fireDraw(E, o, t, S, cmds, fx); poolDraw(E, "pa", E.a, fx); poolDraw(E, "pb", E.b, cmds); },
+    };
+
+    // ================================================================ 8. horn_speaker — grey civil-defence horn speakers on a pole / a tower
+    // { type: "horn_speaker", id, x, y (the pole's foot; with h: 0 the cluster itself), h? (m, 6), s?, horns? (3), face? (1 | −1 | 0: the
+    //   cluster's turn), talk?: [[t0, t1]] (the PA is on: the horn mouths pulse, sound rings go out), color? ("#8e959a"), z? } — "Proceed to the
+    //   northeast evacuation point." = a `talk` window + the voice line / SFX `pa-evac-loop`; silent = no window.
+    guardW("horn_speaker");
+    OBJ.horn_speaker = {
+      make(g) { return { G: el("g", {}, g) }; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const s = o.s || scaleAt(S.plate, o.y, o.x), Hp = ((o.h ?? 6) * 100) / 1.8 * s, top = [o.x, o.y - Hp], col = o.color || "#8e959a", cmds = [], n = o.horns ?? 3, f = o.face ?? 1;
+        sortW(S, o, o.z ?? o.y);
+        if (Hp > 1) cmds.push({ d: `M${pt([o.x, o.y])} L${pt(top)}`, stroke: INKW, sw: 6 * s }, { d: `M${pt([o.x, o.y])} L${pt(top)}`, stroke: "#6e7478", sw: 3.6 * s });
+        const talk = winW(o.talk, t), pulse = talk ? 1 + 0.06 * Math.sin(t * 38) : 1;
+        for (let i = 0; i < n; i++) {
+          const a = (n === 1 ? 0 : (i / (n - 1) - 0.5) * 2.2) + (f === 0 ? 0 : f < 0 ? Math.PI : 0), dir = [Math.cos(a), Math.sin(a) * 0.35 - 0.12], L = 34 * s, R0 = 4 * s, R1 = 14 * s * pulse;
+          const b = [top[0] + dir[0] * 6 * s, top[1] + dir[1] * 6 * s - 4 * s * i % 2], e = [b[0] + dir[0] * L, b[1] + dir[1] * L], nx = -dir[1], ny = dir[0];
+          cmds.push({ d: `M${pt([b[0] + nx * R0, b[1] + ny * R0])} L${pt([e[0] + nx * R1, e[1] + ny * R1])} L${pt([e[0] - nx * R1, e[1] - ny * R1])} L${pt([b[0] - nx * R0, b[1] - ny * R0])} Z`, fill: col, stroke: INKW, sw: 1.6 * s });
+          cmds.push({ d: `M${pt([e[0] + nx * R1, e[1] + ny * R1])} Q${pt([e[0] + dir[0] * 4 * s, e[1] + dir[1] * 4 * s])} ${pt([e[0] - nx * R1, e[1] - ny * R1])}`, stroke: shadeHex(col, 0.55), sw: 2.2 * s });
+          if (talk) for (let k = 0; k < 3; k++) { const ph = (t * 1.6 + k / 3) % 1, rr = (16 + 90 * ph) * s, c = [e[0] + dir[0] * rr * 0.6, e[1] + dir[1] * rr * 0.6]; cmds.push({ d: `M${pt([c[0] + nx * rr * 0.5, c[1] + ny * rr * 0.5])} Q${pt([c[0] + dir[0] * rr * 0.4, c[1] + dir[1] * rr * 0.4])} ${pt([c[0] - nx * rr * 0.5, c[1] - ny * rr * 0.5])}`, stroke: "#e8edf0", sw: 1.6 * s, op: 0.6 * (1 - ph) }); }
+        }
+        cmds.push({ d: circ(top, 6 * s), fill: "#5e6468", stroke: INKW, sw: 1.4 * s });
+        poolDraw(E, "ph", E.G, cmds);
+      },
+    };
+
+    // ================================================================ 9. plank_bridge — a plank across a gap between two roofs, bowing under whoever is on it
+    // { type: "plank_bridge", id, from, to (its two rest points on the edges, on screen), w? (m, 0.3), color? ("#a7834f"), load?: ["<actor key>",
+    //   …] (they cross it: it bows under each, `sag` m at the middle per person (0.14)), bounce?: true, drop?: t (it slides off and falls: gone
+    //   below), z? } — a thick board in perspective (top face, the near edge, the grain) with a dark gap shadow under it. A crosser: an actor
+    //   walking / crawling `go` from `from` to `to` (+ `load`): his feet follow the bowed board.
+    guardW("plank_bridge");
+    function plankSag(o, S, t, u) { // px down at u (0..1) along the plank
+      if (!o.load || !S || !S.actors) return 0; let d = 0; const a = o.from, b = o.to, L2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1;
+      for (const k of o.load) { const A = S.actors[k]; if (!A || !A.cur || A.cur.x == null) continue; const v = clamp(((A.cur.x - a[0]) * (b[0] - a[0]) + (A.cur.y - a[1]) * (b[1] - a[1])) / L2, 0, 1); if (v <= 0.01 || v >= 0.99) continue; const mid = lerpP(a, b, 0.5), sg = pxM(S, mid[0], mid[1], o.sag ?? 0.14) * Math.sin(Math.PI * v) * (1 + (o.bounce !== false ? 0.15 * Math.sin(t * 9) : 0)); d += sg * (u <= v ? u / v : (1 - u) / (1 - v)); }
+      return d;
+    }
+    OBJ.plank_bridge = {
+      make(g) { return { G: el("g", {}, g) }; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const a = o.from || [700, 700], b = o.to || [1200, 700], mid = lerpP(a, b, 0.5), wpx = pxM(S, mid[0], mid[1], o.w ?? 0.3), th = Math.max(3, wpx * 0.28), col = o.color || "#a7834f", cmds = [];
+        sortW(S, o, o.z ?? Math.max(a[1], b[1]) - 0.5);
+        let dropY = 0, rot = 0; if (o.drop != null && t >= o.drop) { const u = t - o.drop; dropY = 900 * u * u; rot = 30 * u; }
+        const N = 16, topE = [], botE = [], under = [];
+        for (let i = 0; i <= N; i++) { const u = i / N, p = lerpP(a, b, u), sg = plankSag(o, S, t, u) + dropY; topE.push([p[0], p[1] + sg - wpx * 0.35]); botE.push([p[0], p[1] + sg + wpx * 0.35 * 0]); under.push([p[0], p[1] + sg + th]); }
+        void rot;
+        cmds.push({ d: "M" + botE.map(pt).join("L") + "L" + under.slice().reverse().map(pt).join("L") + "Z", fill: shadeHex(col, 0.66), stroke: INKW, sw: 1.6 });
+        cmds.push({ d: "M" + topE.map(pt).join("L") + "L" + botE.slice().reverse().map(pt).join("L") + "Z", fill: col, stroke: INKW, sw: 2 });
+        for (let k = 1; k < 3; k++) { const g2 = topE.map((p, i) => lerpP(p, botE[i], k / 3)); cmds.push({ d: "M" + g2.map(pt).join("L"), stroke: shadeHex(col, 0.78), sw: 1 }); }
+        poolDraw(E, "pp", E.G, cmds);
+      },
+    };
+    // a crosser's feet follow the bowed plank (joints moved down by the sag at his place)
+    HOOKS.onJoints("e040a_plank", (A, st, t, depth, J) => {
+      const S = (typeof CUR !== "undefined" && CUR) || null; if (!S || !J || !J.hip || !S.objs) return J;
+      for (const ob of S.objs) { const o = ob.o; if (o.type !== "plank_bridge" || !o.load || !o.load.includes(A.key)) continue; const a = o.from, b = o.to, L2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1, v = clamp(((st.x - a[0]) * (b[0] - a[0]) + (st.y - a[1]) * (b[1] - a[1])) / L2, 0, 1); if (v <= 0.01 || v >= 0.99) continue; const sg = plankSag(o, S, t, v), hs = (st.sNow || 1) * (A.spec.height || 1); if (!(hs > 0)) continue; const dy = sg / hs, mv = (q) => [q[0], q[1] + dy]; return { ...J, hip: mv(J.hip), neck: mv(J.neck), sh: mv(J.sh), up: mv(J.up), knee: J.knee.map(mv), foot: J.foot.map(mv), toe: J.toe.map(mv), elbow: J.elbow.map(mv), hand: J.hand.map(mv), head: { ...J.head, c: mv(J.head.c) } }; }
+      return J;
+    });
+
+    // ================================================================ mount: lane / mg kill waves, mg rings, pole_push steps, ramp grounds
+    // step `pole_push: "<target key>" | { target, dur? (0.5), fall?: { to?: [x, y] | null, drop? (px, 900), dur? (0.9), spin? } }` — the actor (a
+    //   `light_pole` in both hands) cocks it back, drives the steel end into the climber's chest at t, recovers; the climber goes over backward off
+    //   the wall top (`fall_off`: down the ramp / out of the frame).
+    HOOKS.onMount("e040a_wall", {
+      pre(S) {
+        const st = (S.shot && S.shot.stage) || {};
+        // the ramp grounds (climbers keep the toe's size)
+        for (const ob of S.objs) { const o = ob.o; if (o.type === "body_ramp" && o.climb !== false && o.id) { const R = rampGeo(o, S, 0), m = lerpP(R.toe[0], R.toe[1], 0.5), px = scaleAt(S.plate, m[1], m[0]) * 100; st.grounds = (st.grounds || []).concat([{ id: o.id, only: true, ground: [[0, px], [2000, px]] }]); STAGE_GROUNDS = st.grounds; } }
+        // sandbag rings round mg posts
+        for (const ob of S.objs.slice()) { const o = ob.o; if (o.type !== "mg_post" || !o.ring || o._ring40) continue; hidW(o, "_ring40", true); const R = o.ring === true ? {} : o.ring; for (const half of ["far", "near"]) { const so = { type: "sandbags", ring: { x: o.x - (o.face ?? 1) * 10, y: o.y + 4, r: R.r ?? 1.4, open: R.open ?? 0, half }, h: R.h ?? 0.6, color: R.color }; so._stage = S; const g = el("g", {}, null); S.objs.push({ o: so, g, E: OBJ.sandbags.make(g, so), sortable: true }); } }
+        // kills: every round of a gun with `kill` has a chance to drop the crowd member nearest its impact → crowd kill waves
+        for (const ob of S.objs) {
+          const o = ob.o; if ((o.type !== "lane_fire" && o.type !== "mg_post") || !o.kill || o._kw40) continue; hidW(o, "_kw40", true);
+          const idx = o.kill === true ? S.crowds.map((c, i) => i).filter((i) => S.crowds[i].C.kind !== "human") : o.kill; const kr = o.killRate ?? 0.45;
+          for (const [gi, G] of gunsOf(o, S).entries()) {
+            const rounds = gunRounds(G, 0, S.shotDur || 12); let acc = 0;
+            for (let k = 0; k < rounds.length; k += 6) { const tr = rounds[k], n = Math.floor((acc += kr * Math.min(6, rounds.length - k))); acc -= n; if (n < 1) continue; const imp = impactOf(G, tr, gi);
+              for (const ci of idx) { const C = S.crowds[ci] && S.crowds[ci].C; if (!C) continue; const W = { at: tr + 0.12, dur: 6 / (G.rate ?? 11), n: Math.max(1, Math.round(n / idx.length)), order: "near", from: imp, jitter: 0.05 }; C.kill = (C.kill ? (Array.isArray(C.kill) ? C.kill : [C.kill]) : []).concat([W]); hidW(C, "_kills", null); } }
+          }
+        }
+        // an mg_post's gunner feeds the belt during each `feed` window (mg_feed), kneels on the gun again after
+        for (const A of S.list) { if (!A.ride || A._mgf40) continue; const ob = S.objs.find((x) => x.o.id === A.ride && x.o.type === "mg_post"); if (!ob || !(ob.o.feed || []).length) continue; hidW(A, "_mgf40", true); const add = []; for (const [f, d] of ob.o.feed) add.push({ t: f, pose: "mg_feed", blend: 0.2 }, { t: f + (d ?? 1.6), pose: "mg_kneel", blend: 0.25 }); A.do = (A.do || []).concat(add).sort((x, y) => (x.t ?? 0) - (y.t ?? 0)); }
+        // pole_push steps
+        for (const A of S.list) {
+          const L = A.do || []; if (!L.some((q) => q && q.pole_push)) continue; const add = [];
+          for (const q of L) {
+            if (!q || !q.pole_push || typeof q.t !== "number") continue; const P = typeof q.pole_push === "string" ? { target: q.pole_push } : q.pole_push, T = q.t, du = P.dur ?? 0.5;
+            add.push({ t: T - 0.32, pose: "pole_thrust_wind", blend: 0.16 }, { t: T, pose: "pole_mid", blend: 0.07 }, { t: T + du, pose: "pole_ready", blend: 0.3 });
+            const V = S.actors[P.target]; if (V) { const F = P.fall || {}; (V.do = (V.do || []).slice()).push({ t: T + 0.02, fall_off: { to: F.to ?? null, drop: F.drop ?? 900, dur: F.dur ?? 0.9, spin: F.spin ?? 0.35 } }); V.do.sort((x, y) => (x.t ?? 0) - (y.t ?? 0)); }
+            (A._pp40 || hidW(A, "_pp40", [])).push(T);
+          }
+          A.do = L.concat(add).sort((x, y) => (x.t ?? 0) - (y.t ?? 0));
+        }
+      },
+    });
+
+    // ================================================================ foley events (pipeline/h2/foley.mjs reads H2Stage.E040A.events(S))
+    function eventsW(S) {
+      const ev = [];
+      for (const ob of S.objs || []) {
+        const o = ob.o;
+        if (o.type === "container") { const d = o.doors && o.doors.open; if (d && typeof d === "object" && !Array.isArray(d)) { ev.push({ t: d.at ?? 0, kind: "container_door_open", x: o.x }); if (d.close != null) ev.push({ t: d.close + 0.2, kind: "container_door_slam", x: o.x }); } if (o.tip) { ev.push({ t: o.tip.at, kind: "container_creak", x: o.x }); ev.push({ t: o.tip.at + (o.tip.dur ?? 1.5) * 0.95, kind: "container_crash", x: o.x }); } }
+        if (o.type === "mg_post" || o.type === "lane_fire") for (const G of gunsOf(o, S)) { for (const [a, b] of G.fire || []) ev.push({ t: a, kind: "mg_burst", x: (G.from || [o.x ?? 960])[0], dur: Math.min(b, 60) - a, rate: G.rate ?? 11, far: !G._self && !G._post }); if (G.dry != null) ev.push({ t: G.dry, kind: "mg_dry_click", x: o.x ?? 960 }); for (const [f, d] of G.feed || []) ev.push({ t: f, kind: "mg_belt_feed", x: o.x ?? 960, dur: d ?? 1.6 }); }
+        if (o.type === "horn_speaker") for (const [a, b] of o.talk || []) ev.push({ t: a, kind: "pa_speaker", x: o.x, dur: Math.min(b, 60) - a });
+        if (o.type === "wall_pour") ev.push({ t: o.at ?? 0, kind: "horde_pour", x: (o.top || [[960]])[0][0], dur: (o.until ?? 8) - (o.at ?? 0) });
+        if (o.type === "plank_bridge" && o.load) ev.push({ t: 0, kind: "plank_creak", x: o.from[0] });
+        if (o.type === "canopy_pov") ev.push({ t: o.at ?? 0, kind: "canopy_flap_loop", x: 960 });
+        if (o.type === "parachute" && o.cut != null) ev.push({ t: o.cut, kind: "canopy_cut", x: 960 });
+      }
+      for (const A of S.list || []) for (const T of A._pp40 || []) ev.push({ t: T, kind: "pole_shove", x: A.x ?? 960 });
+      const H = H2Stage.E040H; if (H && H.events) ev.push(...H.events(S));
+      // → the foley format { T, g (kit group), x, vol, why, key }; loops / long bursts become a cue every ≈ 2.4 s
+      const G = { rotor_start: "heli-spinup", rotor_stop: "heli-winddown", rotor_loop: "heli-rotor", ramp_motor: "heli-ramp", rotor_wash: "heli-wash", rotor_strain: "heli-strain", heli_tail_strike: "heli-tail-strike", heli_impact: "heli-crash", heli_fall_whine: "heli-fall",
+        container_door_open: "container-door", container_door_slam: "container-slam", container_creak: "stack-groan", container_crash: "container-crash", mg_burst: "mg-burst", mg_dry_click: "gun-dry", mg_belt_feed: "belt-feed", pa_speaker: "pa-call",
+        horde_pour: "horde-pour", plank_creak: "plank-creak", canopy_flap_loop: "canopy-flap", canopy_cut: "canopy-cut", pole_shove: "pole-shove" };
+      const LOOP = { rotor_loop: 1, rotor_wash: 1, mg_burst: 1, pa_speaker: 1, horde_pour: 1, canopy_flap_loop: 1, rotor_strain: 1 }, out = [];
+      for (const e of ev) {
+        const g = G[e.kind]; if (!g) continue; const vol = e.far ? 0.55 : e.kind === "rotor_wash" || e.kind === "canopy_flap_loop" ? 0.5 : 0.85;
+        if (LOOP[e.kind]) { const end = Math.min(e.until ?? e.t + (e.dur ?? 2.4), e.t + 60); for (let T = e.t, k = 0; T < end - 0.2; T += 2.4, k++) out.push({ T, g, x: e.x, vol, why: e.kind.replace(/_/g, " "), key: `e40${e.kind}${k}_${Math.round(e.x || 0)}` }); }
+        else out.push({ T: e.t, g, x: e.x, vol, why: e.kind.replace(/_/g, " "), key: `e40${e.kind}_${Math.round((e.t || 0) * 100)}_${Math.round(e.x || 0)}` });
+      }
+      return out.sort((a, b) => a.T - b.T);
+    }
+    window.H2Stage = window.H2Stage || {};
+    H2Stage.E040A = { events: eventsW, gunRounds, rampGeo, plankSag };
+  }
+
 
   // ================================================================ GET IN / GET OUT of a car, van or truck (2026-11-24, owner on H2-E018 27:58:
   // "the schoolboy and a dead one suddenly appear — why does the engine so often forget people or make them pop in?"). Only the combine

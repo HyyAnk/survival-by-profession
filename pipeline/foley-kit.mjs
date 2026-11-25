@@ -138,6 +138,30 @@ const R = {
   "forklift-hydraulic": { mix: "normal", opt: ["--first", "--len", "1.4"], src: ["crane-hydraulic-lift", "hydraulic-jack-pump", "ramp-hydraulics-rise"] },
   "forklift-engine": { mix: "soft", opt: ["--first", "--len", "2.6"], src: ["forklift-motor", "plough-engine-idle", "amb-idle-diesel"] },
   "rung-snap": { mix: "loud", opt: ["--first", "--len", "0.8"], src: ["bolt-snap-steel", "boot-slip-rung"] },
+  // H2-E040 pass A (2026-11-25; engine H2Stage.E040A.events → pipeline/h2/foley.mjs): the tandem helicopter (rotor beat, spin-up / wind-down,
+  // ramp, wash, strain, tail strike, crash, fall), containers (doors, slam, tip), machine guns (bursts, dry click, belt feed — the E039 groups
+  // reused), the PA speakers, the horde pouring over a wall, the canopy (flap, cut away), the plank, the pole shove. SFX fill wanted (missing
+  // sources, add them to the library then re-run this kit): heli-tandem-rotor-loop, heli-overload-strain, canopy-cutaway-snap,
+  // steel-pole-shove-thud, container-tip-crash, pa-evac-loop ("Proceed to the northeast evacuation point." through a horn speaker).
+  "heli-rotor": { mix: "normal", opt: ["--first", "--len", "2.8"], src: ["rotor-heavy", "helicopter-idle-close", "rotor-thud-far"] },
+  "heli-spinup": { mix: "normal", opt: ["--first", "--len", "2.8"], src: ["heli-landing-close", "helicopter-idle-close"] },
+  "heli-winddown": { mix: "normal", opt: ["--first", "--len", "2.8"], src: ["helicopter-wind-down"] },
+  "heli-ramp": { mix: "normal", opt: ["--first", "--len", "2.2"], src: ["ramp-hydraulics-rise", "crane-hydraulic-lift"] },
+  "heli-wash": { mix: "soft", opt: ["--first", "--len", "2.6"], src: ["cloth-flap-wind", "helicopter-river-pass"] },
+  "heli-strain": { mix: "normal", opt: ["--first", "--len", "2.6"], src: ["helicopter-lurch-far", "helicopter-lift-away"] },
+  "heli-tail-strike": { mix: "loud", opt: ["--first", "--len", "1.4"], src: ["tail-rotor-strike-steel"] },
+  "heli-crash": { mix: "loud", opt: ["--first", "--len", "2.4"], src: ["heli-crash-slam"] },
+  "heli-fall": { mix: "normal", opt: ["--first", "--len", "2.8"], src: ["helicopter-lurch-far", "helicopter-lift-away"] },
+  "container-door": { mix: "normal", opt: ["--first", "--len", "1.4"], src: ["container-door", "steel-door-creak-open"] },
+  "container-slam": { mix: "loud", opt: ["--first", "--len", "1.2"], src: ["steel-door-slam", "container-clang-set", "door-steel-slam"] },
+  "container-crash": { mix: "loud", opt: ["--first", "--len", "2.4"], src: ["container-grind-concrete", "shed-roof-collapse"] },
+  "mg-burst": { mix: "loud", opt: ["--first", "--len", "2.4"], src: ["hmg-burst", "mg-burst", "mg-long", "hmg-burst-short"] },
+  "pa-call": { mix: "normal", opt: ["--first", "--len", "2.8", "--allow-voice"], src: ["pa-voice-muffled-man", "megaphone-voice-distant", "speaker-voice-echo"] },
+  "horde-pour": { mix: "loud", opt: ["--first", "--len", "2.8", "--allow-voice"], src: ["horde-pour-stairs", "horde-surge-roar", "horde-run-approach"] },
+  "canopy-flap": { mix: "soft", opt: ["--first", "--len", "2.6"], src: ["cloth-flap-wind"] },
+  "canopy-cut": { mix: "normal", opt: ["--first", "--len", "1.2"], src: ["canopy-crack-open", "cloth-flap-wind"] },
+  "plank-creak": { mix: "soft", opt: ["--first", "--len", "1.6"], src: ["timber-creak-load", "rope-creak", "wood-creak-soft"] },
+  "pole-shove": { mix: "normal", opt: ["--first", "--len", "0.7"], src: ["pole-grip-creak", "body-slam-steel-door"] },
   // locks pass (2026-11-24; engine H2Stage.LOCKS.events → pipeline/h2/foley.mjs): keys, a key turning / missing, bolts, padlocks, a locked
   // door / a chained gate rattling, a round off a padlock, a jamb splintering, a crowbar, picks, a keypad, a bar dropped into its brackets
   "lk-jingle": { mix: "soft", opt: ["--first", "--len", "0.7"], src: ["keys-jingle", "key-ring-jingle", "keys-jingle-small", "keys-jingle-soft"] },

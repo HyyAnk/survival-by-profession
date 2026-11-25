@@ -87,6 +87,16 @@ engine hears them at the exact frame (a body drop written at T + 0.55 doubled th
 `bullet-ricochet`, `bullet-graze-grunt`, `gun-knocked-from-hand`, `head-slam-wall` (it covers the blow's own cue), draws, pumps, drags, rolls.
 PLAN_CLASS: `kick-body` = a blow, `head-slam*` = a blow, `punch-whoosh-miss` = the swing (a hand-written one covers the foley swish).
 
+## H2-E040 pass A (2026-11-25)
+`H2Stage.E040A.events(S)` (only its new objects / steps make events; older shots hear nothing new): `tandem_heli` — `heli-rotor` (a cue
+every 2.4 s while it turns), `heli-spinup` / `heli-winddown` (its `run` window), `heli-ramp`, `heli-wash`, `heli-strain` (`overload`),
+`heli-tail-strike` + `heli-crash` (`crash`; the explosion itself is the motion-45 bang), `heli-fall`; containers — `container-door`,
+`container-slam`, `stack-groan` + `container-crash` (tip); `mg_post` / `lane_fire` — `mg-burst`, `gun-dry`, `belt-feed`; `horn_speaker` — `pa-call`;
+`wall_pour` — `horde-pour`; `plank_bridge` — `plank-creak`; `canopy_pov` — `canopy-flap`; parachute `cut` — `canopy-cut`; step `pole_push` —
+`pole-shove`. Groups in `pipeline/foley-kit.mjs` (run `node pipeline/foley-kit.mjs --only heli` etc. in the main checkout after the merge:
+the worktree has no audio). SFX fill wanted: `heli-tandem-rotor-loop`, `heli-overload-strain`, `canopy-cutaway-snap`, `steel-pole-shove-thud`,
+`container-tip-crash`, `pa-evac-loop`.
+
 ## H2-E039 pass B (2026-11-23)
 `H2Stage.E039B.events(S)` → `foley.mjs` (block "e039b"): `stack-groan` (a `car_stack` starting to go) + `stack-crash` + `dust-rumble` (its landing),
 `cabin-crash` (a `site_cabin` crushed; a `car_drop` landing elsewhere / in the POV), `chain-release` (`car_drop` let go), `crane-slew`

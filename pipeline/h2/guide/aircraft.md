@@ -275,3 +275,75 @@ two engine pods on the rear pylon, fixed wheels, a row of cabin windows, the cre
   `ramp` / `ramp2` (standing ON the ramp, up / low end — they follow it as it lowers; drawn in front). Walk people off with a `go` from the
   ramp lip once it is down.
 Demo `episodes/H2-E018_teacher_zombie/h2/_demo/kit42_heli.json` (KH_ramp / KH_hover / KH_zoom).
+
+## H2-E040 items: the night drop, the heavy helicopter in 3-D (engine pass A, 2026-11-25)
+Code: `channel/h2/src/stage/99t_e040a_heli.js` (`tandem_heli`), `99t_e040a_air.js` (`canopy_pov`, `canopy_snag`, parachute `cut`, look `nvg`);
+foley `H2Stage.E040A.events` (set-pieces.md "H2-E040 items"). No motion level: every piece is a new name / an opt-in key. Demo
+`episodes/H2-E040_navy-seal_citadel_zombie/h2/_engine_A/e040A_gen.mjs` → `e040A_demo.json` (stage episode `_engine_A/stage_ep/`; shots `D_*`, `H_*`).
+
+### `tandem_heli` — the big grey twin-rotor transport, in 3-D in the plate's perspective
+`{ type: "tandem_heli", id, x, y (the GROUND point under it), s? (the figure scale there; default the plate's), alt?: m | [[t, m]] (the wheels
+above that ground), moves?: [{ at, dur?, to: [x, y], ease? }] (the ground point travels), yaw?: deg | [[t, deg]] (0 = nose to screen right,
+90 = nose at the camera, 180 = left, −90 = away; none = the way it moves, else `face` ±1), pitch? / roll?: deg | keys (added), hover?: true |
+{ bob, rate } (a bob above 0.5 m — automatic above 28 rig units), color? ("#5f666b"), rotor?: false (stopped) | run?: [[t0, t1]] (spin-up 4 s,
+wind-down 8 s; none = turning all shot), ramp?: 0..1 | [[t, v]] | { at, dur? (2.2), open? (1), close? }, door?: 0..1 | [[t, v]] (crew door, right
+front), cabinLight?: "red" | "white" (the windows lit, the hold's inside tinted; default dark), beacon? (false), lights?: [[t0, t1]] (landing
+lights: cones on the ground), wash?: true | { r? (m, 17), dust? } , overload?: { at, dur? }, smoke?: true | [[t0, t1]], fall?: { at, dur? (3.2),
+spin? (1.6 turns), dir? (±1), to?: [x, y], blast?: true, size? (px) }, crash?: { at, wall?: [x, y], tip? (deg, 62), dur? (1.25), to?: [x, y],
+side? (±1), explode?: true, size? (px, 300 × s), fire?: { line | paths, from?, at?, speed? (180), width? (2.4), h? }, burn? (s, 40) }, wreck?: true
+| { side? (±1; default the side away from the camera down, so the roof / windows face the lens), pitch?, smoke?: true, fire?: true }, dyn?: false
+(no automatic nose-down / bank from the ground track), z? }`
+- ≈ 16 m long (15.5 m fuselage = 860 rig units), the rotor discs 17 m across; the rounded fuselage, the cockpit glass (windscreen, eyebrow,
+  side and chin panes), the forward pylon hump, the tall aft pylon with an engine pod on each side, sponsons, four wheels. Lit by the
+  motion-24 shading (flat faces, ink silhouettes). The ground under it keeps a soft shadow that fades with height.
+- **Flight**: write the ground point's `moves` + `alt` keys; the nose follows the move it is on (blended over 1.8 s across moves) and pitches
+  nose-down to speed up / up to brake, banking in turns. A far one (over the sea, over the city): a ground point just under the horizon +
+  `s` small (0.1–0.3) — `alt` lifts it from there (keep `alt` modest: 20 m at s 0.16 is already a third of the frame up).
+- **Rotors**: two blurred discs (front clockwise, rear the other way) with three blade streaks each; spinning down they slow to drooping
+  blades; `overload` cones them up, adds a nose-down wobble and black exhaust (the climb is the planner's: slow `alt` keys).
+- **Ramp + hold**: the ramp lowers about its hinge until its lip is on the ground (ridged tread up); the hold's inside (troop-seat webbing,
+  a floor) shows through the open back; riders sit / stand between the inside and the outer skin. Seats (actor `ride: "<id>", seat`): `pilot` /
+  `copilot` (behind the glass) · `door` (standing in the crew door) · `cabL1`…`cabL5` / `cabR1`…`cabR5` (troop seats along the left / right
+  wall, facing in: front / back sitting views when the camera sees the side, profiles when it sees the tail) · `aisle1`…`aisle6` (standing,
+  packed) · `ramp` / `ramp2` (on the ramp, drawn in front). Riders tilt with the airframe.
+- **Step `board: "<heli id>" | { heli, seat?, dur?, gait?, speed? (150 rig units/s) }`** — the actor walks to the ramp lip (the walk's `dur`
+  from the distance, or `dur`), up the ramp and along the hold into the seat (a free one, the hold filling from the front, when none is
+  given), then sits / stands there. Write one per person, staggered (a line of refugees up the ramp). Getting OFF: `rideOn` ends + a `go`
+  from the lip (`H2Stage.E040H.lip(o, t)` gives it).
+- **Wash** (below 28 m): dust rings rolling out on the ground, grit streaks, figures within ≈ 1.6 × `r` lean into it (a flutter; riders and
+  bodies down are left alone), every `tent` object near it gets `shake` windows while the wash blows.
+- **`crash`** (Day 30): from `at` the tail strikes the wall top at `wall` (sparks, scraped dust), it tips back (`tip`°, tail down), swings
+  (`side`) and drops in `dur` onto its side at `to`; then an `explosion` (motion-45 look) where it lands, three `fire`s on the wreck burning for
+  `burn` s, and `fire.line` / `fire.paths` = a `path_fire` that runs the fuel through the tent rows (a crowd `kill: { fire: "<id>_fuel" }` works
+  on it). The wreck stays (rotors broken, no wash). Frame it WIDE (owner rule), the wall top's screen point as `wall`.
+- **`fall`** (Day 25 "drops out of the sky"): spinning (`spin` turns), nose down, a smoke + fire trail left in the air behind it (puffs that
+  grow and drift with `wind`), a distant `explosion` + column where it hits. `smoke` alone = an engine on fire (the trail only).
+- **`wreck`** (Day 27 crash site): lying on its side, broken blades, the ramp still opens the hold (`ramp: 1`); `pilot` seat behind the
+  glass; `smoke` / `fire` on the engines. Pair a dark hold = the plate's empty street + this; if the plate agent painted the wreck, use
+  `hinge` / measured openings instead.
+- Not done: the rotor wash does not move hair / coats separately (the lean only); no crew chief at the door gun; the occluder routing of
+  the motion-24 vehicles (a near plate cut-out in front of the airframe) is not wired — put it on the far side of painted things.
+
+### The night drop: `canopy_pov`, parachute `cut`, `canopy_snag`, far bridges blowing
+- **`canopy_pov`** `{ type: "canopy_pov", at?, until?, color? ("#2c3136"), cells? (9), edge? (px, 120: the leading edge's height in the
+  middle), sway? (1), bank?: deg | [[t, deg]] (a turn: everything tilts, the inside toggle pulled), flare?: [[t0, t1]] (both toggles down to the
+  waist, the leading edge lifts), hands?: false, glove?, sleeve?, rim? ("#ffb46a": the city glow on its underside; null = none), lines? }` —
+  frame-fixed (in front): the underside of your square dark canopy across the top of the frame (cell ribs, open cell mouths along the leading
+  edge), suspension lines to the four risers, your fists on the toggles in the bottom corners. Under it: the city plate (`city_drop_night`)
+  with a slow `cam` drift. Keep the [WIDE]'s far things (the floodlit citadel, the bridges) below `edge`.
+- **Bridges blowing far away**: small `explosion`s on the painted bridges, `look45: true, size: 40–55, shake: false, flash: false, blast:
+  false, debris: 3–4, smoke: 8`, staggered 0.9–1.2 s apart along the river (demo `D_pov`).
+- **Landing run-out** (Day 0 "hits the gravel running"): parachute `{ follow, open: -5 }` + the jumper (`offWalk`, `s` fixed) `chute_hang` →
+  a `go` down (`ease: "in"`) → `chute_flare` 0.4 s before touchdown → a short `go` with `gait: "run"` (0.6 s) → the knife pose; then
+  **parachute `cut: t`** — cut away: from `t` the lines go slack, the canopy crumples and the wind takes it up and away, tumbling, gone by t +
+  2.2 (`cutDir` ±1: the wind's side; default behind the jumper). The other four canopies = more `parachute`s on actors coming down behind
+  (`collapse` when they land). Demo `D_land`.
+- **`canopy_snag`** `{ type: "canopy_snag", x, y (the hook: the streetlight's arm), s?, color? ("#f1f1ec" white), size? (1 ≈ 3.6 m wide),
+  drop? (m, 2.6), sway? (1), wind? (±1: leans), lines?: false, len? (m, 4.5), to?: "<actor key>" (the lines run to that actor's shoulders:
+  still clipped on), cut?: t (the lines cut: they shorten and swing free) }` — a deflated canopy draped over the arm by its middle, the halves
+  hanging in scalloped cell lobes, fold panels, a ragged hem, swinging; the lines in a bundle below. Sorted by depth at its hem. Demo `D_snag`.
+
+### Night vision: stage `look: "nvg"`
+`stage.look: "nvg"` (+ `stage.nvg: { … }` = any `nvg_view` key: `tubes`, `r`, `gap`, `grain`, `bloom`, `tint`, `at`, `until`) puts an
+`nvg_view` on the shot (green phosphor over the whole picture, grain, the tube vignette, bright muzzle flashes bloom). Use it on the Day 35 /
+Day 41 POV shots; the actor's helmet NVG flipped down = the `nvg_flip` step (cast-items.md). Demo `W_nvg`.

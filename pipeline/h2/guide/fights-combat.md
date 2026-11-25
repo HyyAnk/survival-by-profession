@@ -753,6 +753,24 @@ pulled DOWN INTO THE CROWD — no gore, nothing left lying in the open. Gated: `
   count still applies to cover actors (use dead already in the scene). Limits: no crowd member is steered onto the heap (only actors);
   a crowd `sink` on the same crowd overrides the per-member drag cut.
 
+## H2-E040 items: machine guns on the walls and the kill lane (engine pass A, 2026-11-25)
+Code `channel/h2/src/stage/99t_e040a_wall.js`; no motion level. Demo `episodes/H2-E040_navy-seal_citadel_zombie/h2/_engine_A/e040A_demo.json`
+(`W_mg`, `W_lane`).
+- **`mg_post`** `{ type: "mg_post", id, x, y (the tripod's foot), s?, aim?: [x, y] | [[t, [x, y]]], ring?: true | { r? (m, 1.4), open?, h? (m,
+  0.6), color? } (a sandbag pit round it: a far half behind the gunner, a near half in front), fire?: [[t0, t1]], rate? (rounds/s, 11), tracer?
+  (every 4th), dry?: t (the belt runs out: the click, it stops), feed?: [[t, dur? (1.6)]] (a new belt: silent while fed; firing again after),
+  kill?: true | [crowd index…], killRate? (0.45), spread? (px, 60), impacts?: true, z? }` — a belt-fed gun on a tripod (the belt hanging from the
+  box, brass flicking, a muzzle flash, kick), tracers to dust kicks round the aim point. Seat `gunner` (actor `ride: "<id>", seat: "gunner"`:
+  kneeling behind it). The feed's hands = the gunner's `mg_feed` pose on the `feed` window.
+- **`lane_fire`** `{ type: "lane_fire", guns: [{ from: [x, y] (the muzzle; off the frame = from behind / above the camera: the tracers come
+  over the lens, thick near it) | post: "<mg_post id>", walk?: [[t, [x, y]]] (the aim point walked by the radio call), aim?, fire?: [[t0, t1]],
+  rate?, dry?, feed?, spread?, color?, width? (px, 7) }], kill?: true | [crowd index…] (rounds drop the members nearest their impacts: kill waves
+  written for you, ≈ `killRate` per round), killRate? (0.45), impacts?: true }` — Day 30: every gun on the inner wall and both towers into the
+  lane = 3–5 guns with `from` below / above the frame, `walk` keys at the radio lines ("Left tower, far end. Cruz, the middle."), one `dry` + a
+  `feed` (the middle surges: a crowd phase `move` faster there), the front rows fall in rows (motion-18 heaps pile in the lane). Mounted MGs
+  are unlimited (fight-levels.md) but they run dry: write the `dry`.
+- Foley: bursts (`mg-burst`, a cue per 2.4 s of fire, quieter for off-frame guns), `gun-dry`, `belt-feed` (foley.md "H2-E040").
+
 ## H2-E018 v13 small fight fixes (2026-11-23)
 
 Engine `channel/h2/src/stage/99i_e018_fightfix.js`; each one only touches a case that was drawn wrong, at cast / shot motion ≥ 36 (the
