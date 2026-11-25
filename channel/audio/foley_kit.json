@@ -1114,7 +1114,123 @@
     ],
     "boat-gurgle": [
       "fol-boat-gurgle-1"
+    ],
+    "heli-rotor": [
+      "fol-heli-rotor-1",
+      "fol-heli-rotor-2",
+      "fol-heli-rotor-3"
+    ],
+    "heli-spinup": [
+      "fol-heli-spinup-1",
+      "fol-heli-spinup-2"
+    ],
+    "heli-winddown": [
+      "fol-heli-winddown-1"
+    ],
+    "heli-ramp": [
+      "fol-heli-ramp-1",
+      "fol-heli-ramp-2"
+    ],
+    "heli-wash": [
+      "fol-heli-wash-1",
+      "fol-heli-wash-2"
+    ],
+    "heli-strain": [
+      "fol-heli-strain-1"
+    ],
+    "heli-tail-strike": [
+      "fol-heli-tail-strike-1"
+    ],
+    "heli-crash": [
+      "fol-heli-crash-1"
+    ],
+    "heli-fall": [
+      "fol-heli-fall-1"
+    ],
+    "container-door": [
+      "fol-container-door-1"
+    ],
+    "container-slam": [
+      "fol-container-slam-1",
+      "fol-container-slam-2",
+      "fol-container-slam-3"
+    ],
+    "container-crash": [
+      "fol-container-crash-1",
+      "fol-container-crash-2"
+    ],
+    "mg-burst": [
+      "fol-mg-burst-1",
+      "fol-mg-burst-2",
+      "fol-mg-burst-3",
+      "fol-mg-burst-4"
+    ],
+    "pa-call": [
+      "fol-pa-call-1",
+      "fol-pa-call-2",
+      "fol-pa-call-3"
+    ],
+    "horde-pour": [
+      "fol-horde-pour-1",
+      "fol-horde-pour-2",
+      "fol-horde-pour-3"
+    ],
+    "canopy-flap": [
+      "fol-canopy-flap-1"
+    ],
+    "canopy-cut": [
+      "fol-canopy-cut-1",
+      "fol-canopy-cut-2"
+    ],
+    "plank-creak": [
+      "fol-plank-creak-1",
+      "fol-plank-creak-2",
+      "fol-plank-creak-3"
+    ],
+    "pole-shove": [
+      "fol-pole-shove-1",
+      "fol-pole-shove-2"
+    ],
+    "e40-brake-clunk": [
+      "fol-e40-brake-clunk-1",
+      "fol-e40-brake-clunk-2"
+    ],
+    "e40-gate-groan": [
+      "fol-e40-gate-groan-1",
+      "fol-e40-gate-groan-2"
+    ],
+    "e40-gate-slam": [
+      "fol-e40-gate-slam-1"
+    ],
+    "e40-river-roar": [
+      "fol-e40-river-roar-1",
+      "fol-e40-river-roar-2",
+      "fol-e40-river-roar-3"
+    ],
+    "e40-herd-swept": [
+      "fol-e40-herd-swept-1",
+      "fol-e40-herd-swept-2"
+    ],
+    "e40-ratchet": [
+      "fol-e40-ratchet-1",
+      "fol-e40-ratchet-2"
+    ],
+    "e40-oar-knock": [
+      "fol-e40-oar-knock-1"
+    ],
+    "e40-flare-pop": [
+      "fol-e40-flare-pop-1"
+    ],
+    "e40-flare-hiss": [
+      "fol-e40-flare-hiss-1"
+    ],
+    "e40-tunnel-scrape": [
+      "fol-e40-tunnel-scrape-1"
+    ],
+    "e40-radio-static": [
+      "fol-e40-radio-static-1",
+      "fol-e40-radio-static-2"
     ]
   },
-  "updated": "2026-11-24"
+  "updated": "2026-11-25"
 }
