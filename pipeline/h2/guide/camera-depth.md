@@ -6,6 +6,8 @@ Demo: `episodes/H2-E038_farmer_zombie/h2/_demo/m28_gen.mjs` → `m28_demo.json` 
 
 ## Plate parallax (motion 28, automatic)
 
+**Never on a climb** (owner 2026-11-25): a ladder / tower / wall / rope climb is one still WIDE shot with `stage.parallax: false` (guide/climbing.md). Known engine traps (H2_BACKLOG 2026-11-25): the focus is the median foot-y at the shot start — far figures pull it away and near walls double (pin `parallax: { focus: y }`); a cam planned past the plate edge still drives the parallax (use a cam inside the plate or `parallax: false`).
+
 A camera move over a flat plate slides the whole picture like a photo. With a depth map the plate is redrawn every frame: near
 things sweep past, far things lag behind — on a truck / pan AND on a push-in (the floor near the lens spreads faster than the back
 wall). Nothing to write in the shot.

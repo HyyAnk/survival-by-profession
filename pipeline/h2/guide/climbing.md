@@ -1,5 +1,7 @@
 # Climbing and crossing — fences, walls, gates, roofs, ladders (climb pass, 2026-11-24)
 
+**Camera for every climb (owner 2026-11-25, H2-E039 7:58: "cảnh trèo lên chỉ nên là 1 cảnh wide có người leo lên thay vì paralax làm cảnh méo"):** a climb (ladder, tower, wall, fence, rope, pipe, a heap) is ONE steady WIDE shot — a still camera with the whole climb, foot to top, in frame — and `stage.parallax: false`; every shot of the same climb on that plate keeps the same still camera (carry runs them as one take). Never push in / tilt up after the climber or zoom to 1.5–2 on the ladder: the plate parallax warps the painted ladder / tower / wall.
+
 Before this pass climbing existed only in pieces (the ladder gaits `climb` / `climb_back`, climb_cab, climb_sill, the E039 boost /
 drop_down, haul, water climb_out, hang / ledge poses) and **nothing measured a fence / wall / car / roof edge**: planners placed hands
 by eye and figures walked straight through painted fences. Now an obstacle is measured once per plate (like a door), and ONE step
