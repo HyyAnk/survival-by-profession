@@ -541,6 +541,17 @@ function runShot(s) {
       add("e039b", e.g, at, (e.vol ?? 0.8) * (sz ? clamp(sz.k, 0.6, 1.1) : 1), e.why, e.key, { pan, dist: sz ? sz.dist : 0, room: indoor && !/crash|rumble/.test(e.g) });
     }
   }
+  // ---- H2-E040 pass A (2026-11-25, no motion level: only its new object types / steps make events): the tandem helicopter (rotor beat,
+  // spin-up / wind-down, ramp, wash, strain, tail strike, crash, fall), containers (doors, slam, tip), machine guns (bursts, dry, feed), PA
+  // horn speakers, the horde pouring over a wall, the canopy (flap, cut away), the plank, the pole shove (H2Stage.E040A.events)
+  if (H2Stage.E040A && H2Stage.E040A.events) {
+    let ev = []; try { ev = H2Stage.E040A.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const pan = Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0;
+      add("e040a", e.g, at, e.vol ?? 0.8, e.why, e.key, { pan, dist: 0, room: indoor && !/heli|mg-burst|horde/.test(e.g) });
+    }
+  }
   // ---- small fire / cooking (2026-11-24, no motion level: only the new object types / steps make events): a match struck, a lighter flicked, a
   // ferro rod scraped, sticks laid / dropped on, sparks poked up, a blow, the crackle bed by the fire's size, gas burners, boiling, a lid
   // rattling, a kettle whistling, a pan sizzling, the hiss of a doused fire, dirt thrown, embers stamped, a candle out, stirring, pots lifted /

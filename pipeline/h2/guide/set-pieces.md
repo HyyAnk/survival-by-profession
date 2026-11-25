@@ -2942,6 +2942,56 @@ itself — motion 29). Opt-in by name; no motion level. Demo `episodes/H2-E039_a
 - Reused, unchanged: `floodlights` keys (die on cue), `smoke`, `chain_gate { bend, hands }` (a chain-link section bowing under a crowd),
   `wire_fence { bulge }`, `slidedoor`, `padlock_snap`, `beam` (a torch beam from the hand / head), `glow`, `stage.lights`.
 
+## H2-E040 items: the container wall, the ramp, the citadel (engine pass A, 2026-11-25)
+Code: `channel/h2/src/stage/99t_e040a_wall.js` (+ the helicopter / drop pieces in `99t_e040a_heli.js` / `99t_e040a_air.js`: aircraft.md
+"H2-E040 items"; the guns: fights-combat.md "H2-E040 items"). Opt-in by name; no motion level. Demo `episodes/H2-E040_navy-seal_citadel_zombie/
+h2/_engine_A/e040A_gen.mjs` → `e040A_demo.json` (shots `W_*`). The E040 plates were not measured when it was made: measure them, never copy the
+demo's hand-written scales.
+### Containers in 3-D (`container`)
+`{ type: "container", id, x, y (the ground point under the middle of the footprint), s?, yaw? (deg: 0 = the long side faces the camera, 90 =
+an end), len? (m, 6.1 | 12.2), n? (boxes end to end, 1), gap? (m), stack? (tiers, 1), colors? (cycled box by box), rust? (0.5), doors?: { end?
+(1 | −1), box? (0), tier? (0), open?: 0..1 | [[t, v]] | { at, dur? (0.6), open? (1), close? (slammed shut in 0.22 s) }, leaves?: "both" | "left"
+| "right" }, tip?: { at, dur? (1.5), tier? (0 = the whole stack; 1 = only the top tier), boxes?: [i…], side?: "near" | "far", dust?: true },
+z? }` — corrugated steel boxes in the plate's perspective (the motion-24 kit: ribs, rails, corner posts, rust streaks); the doors swing out
+about their corner posts (the dark inside shows); a tip rocks, goes over about its bottom edge, a top tier drops to the ground, lands on its
+side, dust bursts. Use it for code containers the story moves (the Day 17 stack that tips inward when not painted, the container Cruz
+holds open — `doors.open: { at, close }` = the dead slam it on him; stand him in the doorway), the kill lane's rows (`yaw: 90`, `n: 8`) when
+not painted. A PAINTED stack going over = `plate_tip` (below); a painted door = a measured `hinge` door. One `container` object = one
+box, a row or a stack; each `container` sorts with the figures at its ground point; a `container` door's foley and a `container` tip's crash
+are automatic (foley.md).
+### The ramp of bodies (`body_ramp`) and the wave over the top (`wall_pour`)
+- **`body_ramp`** `{ type: "body_ramp", id, foot: [[x, y], [x, y]] (the wall's foot line), toe?: [[x, y], [x, y]] (where the slope meets the
+  ground; default 0.7 × the wall's height in px nearer), wall? (m, 5.2), h: 0..1 | [[t, v]] (its height at the wall as a part of the wall:
+  Day 21 = 0.5, Day 29 = 0.9, Day 30 = 1), burnt?: true | [[t, 0..1]], smoke?, density? (0.7), seed?, climb?: true (stage ground `id`: crowds /
+  actors with `ground: "<id>"` keep the toe's size walking up), z? }` — a slope of lying stick bodies in W01 clothes over a dark mass, sorted at
+  the wall's foot (whoever stands on it draws over it). Day 25's burn: `burnt` keys + a `fuel_sheet` / `path_fire` up the slope + the smoke
+  column (`smoke` object).
+- **`wall_pour`** `{ type: "wall_pour", top: [[x, y], [x, y]] (the wall's top line), foot: [[x, y], [x, y]] (its foot on our side), at?, until?,
+  rate? (14 /s), run?: [x, y] (they run on toward it), runFor? (s, 1.6), size?, seed? }` — cheap glyph dead heaving over the top, toppling,
+  dropping down the face, landing, running on: "the dead pour over the top like a breaking wave". The near rows = real crowds starting where
+  they land (`kill` waves from `lane_fire`). Demo `W_lane`.
+### Razor wire, sandbags, speakers, a plank
+- **`razor_wire`** `{ type: "razor_wire", id, from, to (foot line), h? (m, 0.9), rows? (1 | 2: two coils + one on top), stakes? (m, 3), color?,
+  glint?: true, bury?: 0..1 | [[t, v]] (bodies piled over it), shake?: [[t0, t1]], z? }` — concertina coils (helix loops with barbs, the back
+  loops thinner) on stakes; floodlights catch the blades. The front ranks held at it = crowds whose `go` stops at its line (+ `press`).
+- **`sandbags`** `{ type: "sandbags", id, from, to | ring: { x, y, r (m, 1.5), open? (deg gap toward the camera), half?: "far" | "near",
+  flat? (0.32) }, h? (m, 1.0), color? ("#b9a57a"), z? }` — rows of rounded bags laid like bricks in perspective; the lane's mouth (Day 30).
+- **`horn_speaker`** `{ type: "horn_speaker", id, x, y (pole foot), h? (m, 6; 0 = mounted: x, y = the cluster), s?, horns? (3), face? (±1 | 0),
+  talk?: [[t0, t1]] (the PA on: mouths pulse, sound rings), color? ("#8e959a") }` — the grey civil-defence horns ("Proceed to the northeast
+  evacuation point." = a `talk` window + the voice / SFX `pa-evac-loop`); heads turning to them = crowd `look`. Silent from Day 30 = no window.
+- **`plank_bridge`** `{ type: "plank_bridge", id, from, to (its rest points on the two roof edges), w? (m, 0.3), color?, load?: ["<actor>"…],
+  sag? (m, 0.14 per person), bounce?: true, drop?: t, z? }` — a board in perspective that bows under the people in `load` (their feet follow
+  the bow); she crosses on her knees = a `go` from `from` to `to` with a low gait. Demo `W_plank`.
+### Step `pole_push`
+`pole_push: "<target key>" | { target, dur? (0.5), fall?: { to?: [x, y] | null, drop? (px, 900), dur? (0.9), spin? } }` — the actor (a
+`light_pole` in both hands, `color: "#9aa3a8"` for steel) cocks back (`pole_thrust_wind`), drives the steel end into the climber's chest at t
+(`pole_mid`), recovers (`pole_ready`); the climber goes over backward off the wall top (`fall_off`: down the ramp / out of frame). Day 21+.
+### Reused for E040 (no new code)
+Floodlights white on the wire / dying Day 35 = `floodlights { keys }`; swinging onto the tents = `searchlight { sweep }`; the flight board =
+OBJ `writing` (writing-text.md: lines added / crossed out); the door stretcher (Day 1) = `pair_carry { load: "door" }` + the rider `seat: "bed"`
+(everyday-acting.md; demo `W_stretcher`); a painted container stack tipping inward = `plate_tip`; the crowd climbing over the fallen steel =
+crowd phase `climb_over`; heads turning to the rotors = crowd `look` at the helicopter.
+
 ## H2-E039 pass B: the scrapyard + Act 2 (engine pass B, 2026-11-23)
 Code: `channel/h2/src/stage/99r_e039_scrapyard.js` (rig: `src/rig/99f_e039_act2.js`). Opt-in by name; no motion level. Demo
 `episodes/H2-E039_arms-dealer_zombie/h2/_demo/e039_B_gen.mjs` → `e039_B_demo.json` (on the episode's own plates; shots `F_*` scrapyard, `G_*` Act 2
