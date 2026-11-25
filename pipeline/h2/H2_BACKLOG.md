@@ -282,3 +282,5 @@ box doors until rebuilt.
 - A gate OBJ hides figures standing behind it even when shut; the armoury bars cut-out covers the gate leaf (people vanish through the open gate) — E039 split it per shot.
 - push-check doesn't recognise a `climb` step onto a toppled pushable.
 - Parallax (motion 28) is driven by the PLANNED camera before the plate-edge clamp (`30_shot_runtime.js` ~531 passes `c` unclamped) while the picture uses the clamped camera: a cam pointing past the plate edge slides near layers with no visible camera move (E039 sh_s8_019 → `parallax: false`). Also the focus = median foot-y at shot start: far figures pull it away and near walls / occluders double (E039 27:43, armoury gate) — consider focusing on the nearest group / occluders.
+- OBJ `shape` without `d` draws `d="undefined"` (11 console errors, `hyperframes check` fails) — validate should require `d` (E039 sh_s3_044 shell marks).
+- A written `go` before a `strike` on the same actor throws off the strike's step-in (a 146 px lunge instead of ~43) — `40c_combat_strike_m14_m15.js` ~226–238 (E039 sh_s3_034_2).
