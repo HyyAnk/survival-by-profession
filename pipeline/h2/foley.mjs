@@ -292,7 +292,7 @@ function runShot(s) {
     for (const e of ev) {
       const g = G46[e.kind]; if (!g) continue;
       const at = toShot(e.t); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
-      const grp = e.kind === "bang" && e.metal ? "door-slam-metal" : g[0];
+      const grp = e.kind === "bang" && e.metal ? "door-slam-metal" : (e.kind === "topple" || e.kind === "crash") && e.metal ? "fall-metal" : g[0]; // a steel piece (gun_rack) toppling = a clang
       add("b46", grp, at, g[1], `barricade ${e.kind}`, e.kind + (e.by || "") + e.t, { pan: Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0, room: indoor });
     }
   }

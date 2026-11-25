@@ -121,7 +121,7 @@ after the last nail, "stand"), `color`, `s`, `z`. Without `at` a board is up fro
 Drawn in 3-D in the plate's perspective (the pair_carry projection: one unit at its floor point = the plate scale there), solid colours,
 bold black edges, sorted with the actors at its floor y. Kinds (units, 100 = a figure ≈ 1.8 m): `desk` (78 × 40 × 42, drawer pedestal),
 `table` (90 × 50 × 42), `wardrobe` (56 × 33 × 110, two doors), `fridge` (33 × 36 × 100), `sofa` (105 × 50 × 47), `bookshelf` (50 × 17 × 105,
-books), `cabinet` (filing, 26 × 36 × 74, four drawers), `chair` (25 × 25, back 50), `mattress` (75 × 106 × 12, quilted).
+books), `cabinet` (filing, 26 × 36 × 74, four drawers), `chair` (25 × 25, back 50), `mattress` (75 × 106 × 12, quilted), `gun_rack` (67 × 25 × 105.5, below).
 
 Keys: `x, y` (the floor under its middle), `yaw` (deg: 0 = its front to the camera, 90 = its front to the right), `color` / `top`,
 `lay: "side" | "side_r" | "back" | "front" | "stand"` (on its side / on its back, front up / face down / a mattress or table stood on end),
@@ -130,14 +130,44 @@ Keys: `x, y` (the floor under its middle), `yaw` (deg: 0 = its front to the came
 [x, y], yaw?, ease?, by?: "<actor>" | ["<a>", "<b>"], rate?, after? }]` (it slides, rocking a little), `skid: [[t, px]]` + `push: [dx, dy]`
 (screen direction of the skid; default toward the camera), `shake: [[t, dur, amp]]`, `topple: { at, dur? (0.7), dir: "front" | "back" |
 "left" | "right" (its own sides: front = toward the camera at yaw 0) }` (falls over about that bottom edge, a bounce, dust), `zb` (sort
-bias px), `z`.
+bias px), `z`, `sink` (units, stacked pieces: how far it settles into the piece under it; default the kind's — 0 for all but `gun_rack`).
 
 - **Pushed**: `moves[].by` — the pusher walks to the far side of it (away from where it goes), both hands on it (`grip: { obj }` at the
   middle of that face, hand height), `push_walk` along with it, `after` ("stand"). It needs an `id`. Two pushers: `by: ["you", "cass"]`
   (side by side; only the first has his hands placed). Write the move on the furniture only.
+- **Dragged**: `moves[].drag: true` (with `by`) — he stands on the side it moves TOWARD, facing it, both hands on that face (an upright of
+  a rack), leaning back, and walks backward with it (the CQB body-drag pose + its backward walk cycle, close-quarters.md); his head looks over his shoulder where he goes.
 - **Carried by two**: `pair_carry { load: "table" | "desk" | "chair" | "mattress" | "sofa" | "bookshelf" | "filing_cabinet" | "wardrobe" |
   "fridge" }` — the same drawing between the bearers, its longer side along the carry (everyday-acting.md "Motion 25").
 - A heavy piece over a door: put it a hand's width in front of the door's floor line with `push` pointing the way the door opens.
+
+### `gun_rack` (2026-11-25, H2-E039 Day 30; no motion level)
+
+A free-standing EMPTY armoury rack: an open steel frame — two uprights on floor runners, top bar, back rail, bottom bar, and two cradle
+bars held forward of the uprights (barrels high, butts low), each with a row of six empty U cradles. ≈ 1.2 m × 0.45 m × 1.9 m (67 × 25 ×
+105.5 units), steel grey (`color` default `#6f7780`; `top` the lighter bars). Everything above works on it: `yaw`, `lay` ("back" = lying
+on its back, cradles up, 25 high; "side" = on one upright, 67 high), `tilt`, `moves[].by` (push or `drag: true`), `topple` (lands with a
+metal clang: foley `fall-metal`, motion ≥ 46 like every barricade sound), `stack` (a rack on a rack settles 10 units into the open frame:
+`sink`), assault `pieces`, crowd push `pushable`. Engine: `channel/h2/src/stage/99x_gunrack.js` (+ `drag` / `sink` / the export in
+`99r_barricade46.js`).
+
+**A climbing obstacle by itself**: a gun_rack with an `id` (any furniture with `obstacle: true`; `obstacle: false` turns a rack off) is a
+climbing-pass obstacle of kind `gun_rack` (stand on top, metal climbing sounds) in a shot whose `cross` / `climb` / `press` step names
+it — measured in 3-D at the time of the first step that names it: the foot line = the near bottom edge of its whole HEAP (the piece + what
+it is stacked on / what is stacked on it), under the named piece's span; the top = the named piece's highest bars / uprights (not the
+runner tips or prongs) at each end — a standing rack's top bar, a lying rack's side, the upper rack of a heap. Climb the TOP piece:
+
+```json
+{ "type": "furniture", "id": "r1", "kind": "gun_rack", "x": 700, "y": 1000, "yaw": 90, "lay": "back" },
+{ "type": "furniture", "id": "r2", "kind": "gun_rack", "x": 700, "y": 1000, "yaw": 96, "lay": "back", "stack": "r1", "dx": 60, "dy": 4, "tilt": 4 }
+… actor "do": [{ "t": 0.6, "climb": { "obstacle": "r2", "how": "mantle", "at": 0.55 } }]
+```
+
+A lying rack's origin is its old FLOOR point (lay rotates about it): `lay: "back"` + `yaw: 90` runs from `x` to the right ≈ 105 units —
+place the stacked one with `dx`. Toppling one onto another is two shots (the topple, then the heap stacked) or a cut on the landing.
+Demo `pipeline/h2/fixtures/gun_rack/gun_rack_demo.json` (standing / yawed / lying racks; one dragged off the wall and toppled; the heap
+climbed under the vent) on H2-E039's `armoury_gassed_night`: `node pipeline/h2/preview.mjs episodes/H2-E039_arms-dealer_zombie --file
+<abs path of the demo> --tag gun_rack`.
 
 ## `assault` — a barricade under attack (the conductor)
 

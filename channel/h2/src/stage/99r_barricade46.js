@@ -499,7 +499,7 @@
         if (u < 1) break;
       }
       let lift = 0;
-      if (o.stack && (depth || 0) < 4) { const B = objById(S, o.stack); if (B && B.o.type === "furniture") { const P = furPos46(S, B.o, t, (depth || 0) + 1), KB = furSpec(B.o), OB = orient46(B.o, KB, t); x = P.x + (o.dx ?? 0); y = P.y + (o.dy ?? 0); lift = P.lift + OB.H; const tp = topAt46(B.o, t); if (tp && !o.topple) { const fall = smooth(clamp((t - tp.at - 0.1) / 0.45, 0, 1)); lift *= 1 - fall; x += (tp.sx || 0) * 40 * fall; y += (tp.sy || 18) * fall; } } }
+      if (o.stack && (depth || 0) < 4) { const B = objById(S, o.stack); if (B && B.o.type === "furniture") { const P = furPos46(S, B.o, t, (depth || 0) + 1), KB = furSpec(B.o), OB = orient46(B.o, KB, t); x = P.x + (o.dx ?? 0); y = P.y + (o.dy ?? 0); lift = P.lift + OB.H - (o.sink ?? furSpec(o).sink ?? 0); const tp = topAt46(B.o, t); if (tp && !o.topple) { const fall = smooth(clamp((t - tp.at - 0.1) / 0.45, 0, 1)); lift *= 1 - fall; x += (tp.sx || 0) * 40 * fall; y += (tp.sy || 18) * fall; } } }
       // skid (pushed by the hits) along `push` (screen px per px of skid; default toward the camera) + shake
       const sk = kv46(o.skid, t, 0) + (o._sk46 ? kv46(o._sk46, t, 0) : 0), pd = o.push || [0, 1], pl = Math.hypot(pd[0], pd[1]) || 1;
       x += (sk * pd[0]) / pl; y += (sk * pd[1]) / pl;
@@ -557,6 +557,7 @@
         let dir = [0, 0, -1];
         if (mv) { const a = g3(S, mv._from ? mv._from[0] : Gm.P.x, mv._from ? mv._from[1] : Gm.P.y), b = g3(S, mv.to[0], mv.to[1]); const d = vsub(b, a); d[1] = 0; if (Math.hypot(d[0], d[2]) > 1) dir = vnorm(d); }
         const hx = Math.abs(dir[0] * Gm.cy - dir[2] * Gm.sy) * (Gm.OR.bx[1] - Gm.OR.bx[0]) / 2 + Math.abs(dir[0] * Gm.sy + dir[2] * Gm.cy) * (Gm.OR.bz[1] - Gm.OR.bz[0]) / 2;
+        if (mv && mv.drag) dir = vmul(dir, -1); // dragged (moves[].drag, 2026-11-25 gun_rack pass): his hands on the face toward the move — he walks backward ahead of it
         const h = Math.min(Gm.OR.H * 0.78, 52), p = vsub(vadd(Gm.G0, [0, -h - Gm.P.lift, 0]), vmul(dir, hx));
         return pj46(S, p);
       },
@@ -743,9 +744,19 @@
           by.forEach((key, j) => {
             const A = S.actors[key]; if (!A) { warn46(S, `furniture ${o.id}: no pusher "${key}"`); return; }
             const side = by.length > 1 ? (j ? 1 : -1) * (Gm.OR.bx[1] - Gm.OR.bx[0]) * 0.22 : 0, perp = [-dir[2], 0, dir[0]];
-            const back = hx + 21, s0 = pj46(S, vadd(vsub(a3, vmul(dir, back)), vmul(perp, side))), s1 = pj46(S, vadd(vsub(b3, vmul(dir, back)), vmul(perp, side)));
-            const fc = Math.abs(m.to[0] - from[0]) > 4 ? Math.sign(m.to[0] - from[0]) : (A.face || 1), dur = m.dur ?? 1.5, here = posBefore(A, m.at - 0.5);
+            const dr = m.drag ? -1 : 1; // dragged: he stands on the side it moves toward, facing it, and walks backward (pose drag_back, cycle cqb_drag)
+            const back = (hx + 21) * dr, s0 = pj46(S, vadd(vsub(a3, vmul(dir, back)), vmul(perp, side))), s1 = pj46(S, vadd(vsub(b3, vmul(dir, back)), vmul(perp, side)));
+            const fc = (Math.abs(m.to[0] - from[0]) > 4 ? Math.sign(m.to[0] - from[0]) : (A.face || 1)) * dr, dur = m.dur ?? 1.5, here = posBefore(A, m.at - 0.5);
             const add = [];
+            if (m.drag) {
+              if (Math.hypot(here[0] - s0[0], here[1] - s0[1]) > 3) add.push({ t: m.at - 0.5, go: { to: [Math.round(s0[0] * 10) / 10, Math.round(s0[1] * 10) / 10], dur: 0.42, gait: "walk" }, _b46: 1 });
+              add.push({ t: m.at - 0.08, face: fc, _b46: 1 }, { t: m.at - 0.06, pose: "drag_back", blend: 0.15, _b46: 1 });
+              if (j === 0) add.push({ t: m.at - 0.06, grip: { obj: o.id, hand: "both" }, _b46: 1 });
+              add.push({ t: m.at, go: { to: [Math.round(s1[0] * 10) / 10, Math.round(s1[1] * 10) / 10], dur, cycle: "cqb_drag", rate: m.rate ?? 1.1, face: fc }, _b46: 1 });
+              if (j === 0) add.push({ t: m.at + dur + 0.05, grip: null, _b46: 1 });
+              add.push({ t: m.at + dur + 0.06, pose: m.after || "stand", blend: 0.3, _b46: 1 });
+              A.do = [...(A.do || []), ...add]; sortDo(A); return;
+            }
             if (Math.hypot(here[0] - s0[0], here[1] - s0[1]) > 3) add.push({ t: m.at - 0.5, go: { to: [Math.round(s0[0] * 10) / 10, Math.round(s0[1] * 10) / 10], dur: 0.42, gait: "walk" }, _b46: 1 });
             add.push({ t: m.at - 0.08, face: fc, _b46: 1 }, { t: m.at - 0.06, pose: "push_hold46", blend: 0.15, _b46: 1 });
             if (j === 0) add.push({ t: m.at - 0.06, grip: { obj: o.id, hand: "both" }, _b46: 1 });
@@ -756,7 +767,7 @@
           });
           S._b46.ev.push({ t: m.at, kind: "scrape", dur: m.dur ?? 1.5, x: from[0], y: from[1] });
         }
-        if (o.topple) S._b46.ev.push({ t: o.topple.at + (o.topple.dur ?? 0.7), kind: "topple", x: o.x, y: o.y });
+        if (o.topple) S._b46.ev.push({ t: o.topple.at + (o.topple.dur ?? 0.7), kind: "topple", x: o.x, y: o.y, ...(FUR[o.kind] && FUR[o.kind].metal ? { metal: true } : {}) }); // metal: a steel kind (gun_rack) lands with a clang
       }
       // 6d. grabs: the victim is pulled toward the gap (struggling), then breaks free (or an ally pulls him back)
       for (const ob of gaps) {
@@ -823,6 +834,6 @@
     HOOKS.onMount("barricade46", { pre: pre46 });
     // the per-shot events foley.mjs turns into sounds (H2Stage.B46.events(S)): nail, bang (+ metal), crack, board_off, topple, crash, chop, hit_arm, grab, scrape
     window.H2Stage = window.H2Stage || {};
-    window.H2Stage.B46 = { events: (S) => (S && S._b46 ? S._b46.ev.slice().sort((a, b) => a.t - b.t) : []), openings: openings46, FUR };
+    window.H2Stage.B46 = { events: (S) => (S && S._b46 ? S._b46.ev.slice().sort((a, b) => a.t - b.t) : []), openings: openings46, FUR, geom: furGeom46, g3, pj: pj46 }; // geom / g3 / pj: the gun_rack obstacle (99x_gunrack.js)
   }
   // ---- barricade pass (motion 46) END (stage)

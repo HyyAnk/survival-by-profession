@@ -1,0 +1,203 @@
+{
+ "note": "gun_rack furniture kind (2026-11-25, guide/barricades.md 'gun_rack'): standing / yawed / lying racks, one dragged off the wall and toppled, the heap (one leaning on the other) climbed under the ceiling vent. Plate armoury_gassed_night of H2-E039 (preview against that episode dir, or a copy of its episode.json + h2/cast.json + h2/plates_meta.json + h2/fg + the plate jpg).",
+ "shots": [
+  {
+   "id": "GR_kinds",
+   "start": 0,
+   "end": 3,
+   "stage": {
+    "framing": "wide",
+    "motion": 46,
+    "plate": "armoury_gassed_night",
+    "objects": [
+     {
+      "type": "furniture",
+      "id": "k1",
+      "kind": "gun_rack",
+      "x": 560,
+      "y": 900,
+      "yaw": 0
+     },
+     {
+      "type": "furniture",
+      "id": "k2",
+      "kind": "gun_rack",
+      "x": 1330,
+      "y": 905,
+      "yaw": -35
+     },
+     {
+      "type": "furniture",
+      "id": "k3",
+      "kind": "gun_rack",
+      "x": 820,
+      "y": 1040,
+      "yaw": 90,
+      "lay": "back"
+     },
+     {
+      "type": "furniture",
+      "id": "k4",
+      "kind": "gun_rack",
+      "x": 1380,
+      "y": 1050,
+      "yaw": 0,
+      "lay": "side"
+     }
+    ],
+    "actors": [
+     {
+      "who": "you",
+      "key": "you",
+      "x": 990,
+      "y": 880,
+      "face": -1,
+      "pose": "stand"
+     }
+    ]
+   }
+  },
+  {
+   "id": "GR_drag",
+   "start": 0,
+   "end": 6,
+   "stage": {
+    "framing": "wide",
+    "motion": 46,
+    "plate": "armoury_gassed_night",
+    "objects": [
+     {
+      "type": "furniture",
+      "id": "r1",
+      "kind": "gun_rack",
+      "x": 470,
+      "y": 900,
+      "yaw": 0,
+      "moves": [
+       {
+        "at": 0.8,
+        "dur": 2.6,
+        "to": [
+         880,
+         920
+        ],
+        "by": "you",
+        "drag": true
+       }
+      ],
+      "topple": {
+       "at": 4.4,
+       "dur": 0.7,
+       "dir": "back"
+      }
+     }
+    ],
+    "actors": [
+     {
+      "who": "you",
+      "key": "you",
+      "x": 1100,
+      "y": 960,
+      "face": -1,
+      "pose": "stand",
+      "expr": "determined",
+      "do": [
+       {
+        "t": 3.7,
+        "go": {
+         "to": [
+          1060,
+          1010
+         ],
+         "dur": 0.5
+        }
+       },
+       {
+        "t": 4.15,
+        "pose": "push_hold46",
+        "face": -1,
+        "blend": 0.2
+       },
+       {
+        "t": 4.8,
+        "pose": "stand",
+        "blend": 0.3
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "GR_heap",
+   "start": 0,
+   "end": 6,
+   "stage": {
+    "framing": "wide",
+    "motion": 46,
+    "plate": "armoury_gassed_night",
+    "objects": [
+     {
+      "type": "furniture",
+      "id": "r1",
+      "kind": "gun_rack",
+      "x": 700,
+      "y": 1000,
+      "yaw": 90,
+      "lay": "back"
+     },
+     {
+      "type": "furniture",
+      "id": "r2",
+      "kind": "gun_rack",
+      "x": 700,
+      "y": 1000,
+      "yaw": 96,
+      "lay": "back",
+      "stack": "r1",
+      "dx": 60,
+      "dy": 4,
+      "tilt": 4
+     }
+    ],
+    "actors": [
+     {
+      "who": "you",
+      "key": "you",
+      "x": 1330,
+      "y": 1030,
+      "face": -1,
+      "pose": "stand",
+      "do": [
+       {
+        "t": 0.6,
+        "climb": {
+         "obstacle": "r2",
+         "how": "mantle",
+         "at": 0.55
+        }
+       },
+       {
+        "t": 4.6,
+        "pose": {
+         "lean": -6,
+         "arms": [
+          {
+           "a": 166,
+           "e": 24
+          },
+          {
+           "a": 176,
+           "e": 8
+          }
+         ]
+        },
+        "blend": 0.35
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
