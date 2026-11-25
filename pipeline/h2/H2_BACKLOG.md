@@ -273,3 +273,11 @@ box doors until rebuilt.
 - DONE (motion 42, or `drag: false`) — `hill_sink` sinks the pile inside its own outline; `hold` polygons (a catwalk deck) stay [E038 MK2].
 - DONE (motion 42) — a low / dying F17 flame unit is a small tongue, never a flat lens (lying-body mantle, low sheets); far fire rows merge
   into a ragged band [E038 sh_s10_029, sh_s5_018]. All in guide/set-pieces.md "Motion 42".
+
+## 2026-11-25 (H2-E039 v08b)
+- furniture topple `front` / `back` draws the piece sunk ~60 px below the floor (`orient46`, `99r_barricade46.js`); `left` / `right` are right.
+- `stack` stacks on the lower piece's `lay` shape, not its toppled shape: a toppled rack can't carry another (V30 used a tilt lean instead).
+- cross-check measures a furniture obstacle where it lies at the climb step for the whole shot (walks near it before it falls are checked against the fallen pose).
+- threat-check treats every world variant (incl. living `zbrl_*` inmates) as the dead (`WVAR.has(id)` in `pipeline/h2/threat-check.mjs`).
+- A gate OBJ hides figures standing behind it even when shut; the armoury bars cut-out covers the gate leaf (people vanish through the open gate) — E039 split it per shot.
+- push-check doesn't recognise a `climb` step onto a toppled pushable.
