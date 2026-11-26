@@ -257,7 +257,10 @@ def compose(bg, out, hook, headline, layout="left", seed=0, protect=None, debug=
     # a bigger headline only when it covers (almost) nothing more than a smaller one
     best = None
     # 4 lines only for a long headline (4+ words, H2-E032 "YOU'RE SPECIAL FORCE COMMANDO", 2026-11-09): stacks narrow enough for one side
-    for lines in {(tuple(head.split()) if len(head.split()) == 4 else tuple(wrap(head, 4))) if n == 4 else tuple(wrap(head, n)) for n in ((1, 2, 3, 4) if len(head.split()) >= 4 else (1, 2, 3))}:
+    # never a 4-line stack with a 1-2 letter line ("YOU'RE / A / NAVY / SEAL", owner 2026-11-26 on H2-E040 B/E): such a headline stays at 1-3 lines
+    stacks = {(tuple(head.split()) if len(head.split()) == 4 else tuple(wrap(head, 4))) if n == 4 else tuple(wrap(head, n)) for n in ((1, 2, 3, 4) if len(head.split()) >= 4 else (1, 2, 3))}
+    stacks = {l for l in stacks if len(l) < 4 or min(len(w) for w in l) > 2}
+    for lines in stacks:
         for size in range(176, 79, -8):
             f = font(size)
             sw = max(4, int(size * 0.085))
