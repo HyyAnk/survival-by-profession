@@ -9,10 +9,11 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { CHANNEL_DIR, episodeDir, loadConfig, readJson, writeJson, parseArgs, ensureDir, sha, log } from "./lib/common.mjs";
 import { MIX, mixClass, measureLufs, masteredSfx, placeCue } from "./lib/sfxmix.mjs";
-import { foleyOn, foleyFor, foleySig, plateInfo } from "./h2/foley-lib.mjs";
+import { foleyOn, foleyFor, foleySig, foleySigMap, plateInfo } from "./h2/foley-lib.mjs";
 import { loadPlatesMeta } from "./h2/data.mjs";
 import { pushTwins } from "./h2/push-lib.mjs"; // crowd-push pass (motion 48)
 import { stageIndex, resolveFeeds, feedPlates } from "./h2/feeds.mjs"; // H2-E032 engine pass 2
+import { isTakeMaster, isTakeFollower, masterStageForRender } from "./h2/takes.mjs"; // owner 2026-11-27: master take (single DOM mount across consecutive same-plate shots)
 import { H2CARDS_CSS, fileNotePage } from "./lib/h2cards.mjs";
 import { cleanTwin } from "./clean-twin.mjs";
 import { motionLayer, MOTION_CSS, timerLayer, timerBar } from "./lib/motion.mjs";
@@ -42,6 +43,7 @@ const CINEMA_AUDIO = (CAST_CFG.motion >= 31) || !!CAST_CFG.cinema_audio || !!arg
 // episode that takes it (cast.json `foley: 1`, written by h2-init; `--foley` for a one-off) — older builds stay identical
 const FOLEY = foleyOn(dir) || args.foley ? readJson(path.join(dir, "h2", "foley.json"), null) : null;
 const FOLEY_PL = FOLEY ? plateInfo(dir) : null;
+const FOLEY_SIGS = FOLEY ? foleySigMap(plan.shots || [], FOLEY_PL) : null; // Master Take (round 3): take shots carry the take's signature (foley-lib foleySigMap)
 const foleyStat = { cues: 0, stale: [], missing: 0 };
 // Flashback (owner 2026-11-17, H2-E036 only so far): episode.json → flashback = { day: 0, label: "YESTERDAY", grade?: { hold: 4, fade: 3 } }.
 // The first scene of that day (the one with its day card) opens a flashback: the day card and every "DAY <day> · …" situation bar read
@@ -777,17 +779,34 @@ for (const n of segNums) {
       js.push(camera(`#${sid} .kb`, "static", t, dur, s.id));
       (s.panels || []).forEach((_, k) => addSfx("whoosh-short", t + k * 0.18, 0.5));
     } else if (s.stage) {
-      const fx = s.fx ? focusFx(`${sid}-fx`, { x: s.focus?.x ?? 0.5, y: s.focus?.y ?? 0.5, ...s.fx, lines: false }, t, dur) : null;
+      // Master Take (owner 2026-11-27): consecutive shots sharing one continuous H2Stage mount ONCE as a single <div class="h2shot">
+      // spanning the whole take — follower shots (take.idx > 0) skip emitting a duplicate stage DOM while keeping their own SFX / foley / cards.
+      if (isTakeFollower(s)) {
+        // its own focus fx is drawn inside the master's clip (round 3: a bare overlay div outside any clip stayed in the composition)
+      } else {
+      let stageDur = dur, renderStage = s.stage;
+      if (isTakeMaster(s)) {
+        const masterId = s.stage.take.master;
+        const takeShots = shots.filter((x) => x.stage && x.stage.take && x.stage.take.master === masterId);
+        const takeEnd = Math.max(...takeShots.map((x) => x.end ?? s.end));
+        stageDur = Math.max(dur, L(takeEnd) - t);
+        renderStage = masterStageForRender(s.stage);
+      }
+      const fx0 = s.fx ? focusFx(`${sid}-fx`, { x: s.focus?.x ?? 0.5, y: s.focus?.y ?? 0.5, ...s.fx, lines: false }, t, dur) : null;
+      // Master Take (round 3): each shot of the take keeps its own focus fx over its own window, all inside the one master clip
+      const fxTake = isTakeMaster(s) ? shots.filter((x) => x !== s && x.fx && x.stage && x.stage.take && x.stage.take.master === s.stage.take.master)
+        .map((x) => focusFx(`${cid}-${x.id.replace(/_/g, "-")}-fx`, { x: x.focus?.x ?? 0.5, y: x.focus?.y ?? 0.5, ...x.fx, lines: false }, L(x.start), x.end - x.start)) : [];
+      const fx = fx0 || fxTake.length ? { html: [fx0, ...fxTake].filter(Boolean).map((q) => q.html).join(""), js: [fx0, ...fxTake].filter(Boolean).map((q) => q.js).join("\n") } : null;
       // a door opening that shows another plate of the same camera (hinge `insidePlate`, H2-E010) needs that plate too
-      (s.stage.objects || []).forEach((o) => { if (o.insidePlate) plateImg(o.insidePlate); });
-      (s.stage.objects || []).forEach((o) => { if (o.type === "plate_tip" || o.type === "plate_piece") for (const tp of [o.plate, o.cover, o.land]) if (tp) plateImg(tp); }); // H2-E039 pass C: painted falls (source + clean twin)
-      (s.stage.objects || []).forEach((o) => { if (o.type === "hinge" && o.interior && o.interior.plate) plateImg(o.interior.plate); }); // H2-E037 pass C: hinge `interior.plate`
-      (s.stage.objects || []).forEach((o) => { if (o.type === "hinge" && o.twin) plateImg(typeof o.twin === "string" ? o.twin : o.twin.plate); }); // H2-E033 pass 2C: hinge `twin`
-      for (const tp of pushTwins(s.stage, (PLATE_META ||= loadPlatesMeta(dir, { depth: DEPTH28 })))) plateImg(tp); // crowd-push pass: a painted pushable's twin (the gap it leaves)
-      for (const fp of feedPlates(s.stage)) plateTag(fp); // H2-E032 engine pass 2: the camera-feed scenes' plates (+ painted margin)
+      (renderStage.objects || []).forEach((o) => { if (o.insidePlate) plateImg(o.insidePlate); });
+      (renderStage.objects || []).forEach((o) => { if (o.type === "plate_tip" || o.type === "plate_piece") for (const tp of [o.plate, o.cover, o.land]) if (tp) plateImg(tp); }); // H2-E039 pass C: painted falls (source + clean twin)
+      (renderStage.objects || []).forEach((o) => { if (o.type === "hinge" && o.interior && o.interior.plate) plateImg(o.interior.plate); }); // H2-E037 pass C: hinge `interior.plate`
+      (renderStage.objects || []).forEach((o) => { if (o.type === "hinge" && o.twin) plateImg(typeof o.twin === "string" ? o.twin : o.twin.plate); }); // H2-E033 pass 2C: hinge `twin`
+      for (const tp of pushTwins(renderStage, (PLATE_META ||= loadPlatesMeta(dir, { depth: DEPTH28 })))) plateImg(tp); // crowd-push pass: a painted pushable's twin (the gap it leaves)
+      for (const fp of feedPlates(renderStage)) plateTag(fp); // H2-E032 engine pass 2: the camera-feed scenes' plates (+ painted margin)
       // motion layer (shake, rings, puffs, glow, tint, marks): image marks ride the stage camera, screen marks stay put
-      const mv = motionLayer({ ...s, transition: null }, { sid, t, dur, prevImg: null, icon: (k) => icon(iconSlug(k)) || "" });
-      html.push(`<div id="${sid}" class="clip shot h2shot" data-start="${t.toFixed(3)}" data-duration="${dur.toFixed(3)}" data-track-index="0"><div class="sk"><div class="h2cam cam">${plateTag(s.stage.plate)}${(s.stage.objects || []).filter((o) => o.type === "plate_fade" || o.reveal_plate).map((o) => { const tp = o.type === "plate_fade" ? o.plate : o.reveal_plate, tx = path.join(dir, "h2", "plates", `${tp}__ext.jpg`); plateImg(tp); if (fs.existsSync(tx)) place(tx, `assets/img/h2/${tp}__ext.jpg`); return ""; }).join("")}<div class="h2tint"></div><svg class="h2svg" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg"></svg>${mv.camInner}</div><div class="h2flash"></div>${(s.stage.flash || []).map((f, k) => `<div class="h2flashwrap" data-k="${k}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;opacity:0;${f.look === "memory" ? "filter:sepia(0.62) saturate(0.55) contrast(0.94) brightness(1.06);" : ""}"><img class="h2flashplate" src="${plateImg(f.plate)}" alt="" data-layout-allow-overflow style="position:absolute;left:-7.5px;top:0;width:1935px;height:1080px;transform-origin:0 0">${f.look === "memory" ? `<div style="position:absolute;inset:0;box-shadow:inset 0 0 260px 90px rgba(40,24,8,0.78), inset 0 0 0 14px rgba(239,230,210,0.85)"></div>` : ""}</div>`).join("")}${fx ? fx.html : ""}${mv.skInner}</div></div>`);
+      const mv = motionLayer({ ...s, transition: null }, { sid, t, dur: stageDur, prevImg: null, icon: (k) => icon(iconSlug(k)) || "" });
+      html.push(`<div id="${sid}" class="clip shot h2shot" data-start="${t.toFixed(3)}" data-duration="${stageDur.toFixed(3)}" data-track-index="0"><div class="sk"><div class="h2cam cam">${plateTag(renderStage.plate)}${(renderStage.objects || []).filter((o) => o.type === "plate_fade" || o.reveal_plate).map((o) => { const tp = o.type === "plate_fade" ? o.plate : o.reveal_plate, tx = path.join(dir, "h2", "plates", `${tp}__ext.jpg`); plateImg(tp); if (fs.existsSync(tx)) place(tx, `assets/img/h2/${tp}__ext.jpg`); return ""; }).join("")}<div class="h2tint"></div><svg class="h2svg" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg"></svg>${mv.camInner}</div><div class="h2flash"></div>${(renderStage.flash || []).map((f, k) => `<div class="h2flashwrap" data-k="${k}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;opacity:0;${f.look === "memory" ? "filter:sepia(0.62) saturate(0.55) contrast(0.94) brightness(1.06);" : ""}"><img class="h2flashplate" src="${plateImg(f.plate)}" alt="" data-layout-allow-overflow style="position:absolute;left:-7.5px;top:0;width:1935px;height:1080px;transform-origin:0 0">${f.look === "memory" ? `<div style="position:absolute;inset:0;box-shadow:inset 0 0 260px 90px rgba(40,24,8,0.78), inset 0 0 0 14px rgba(239,230,210,0.85)"></div>` : ""}</div>`).join("")}${fx ? fx.html : ""}${mv.skInner}</div></div>`);
       if (fx) js.push(fx.js);
       js.push(...mv.js);
       for (const c of mv.sfx) addSfx(c.name, c.at, c.vol, c.dur);
@@ -799,10 +818,11 @@ for (const n of segNums) {
         }
       }
       { // H2-E033 engine pass R: a riser that peaks as the recap grade finishes wiping off (stage.transition "recap_wipe")
-        const tr = s.stage.transition && (typeof s.stage.transition === "string" ? { type: s.stage.transition } : s.stage.transition);
+        const tr = renderStage.transition && (typeof renderStage.transition === "string" ? { type: renderStage.transition } : renderStage.transition);
         if (tr && tr.type === "recap_wipe" && tr.riser !== false) { const end = t + (tr.at ?? 0) + (tr.dur ?? 0.7); addSfx(pick("riser-short", "riser"), Math.max(0, end - 2.2), 0.55, 2.2); }
       }
-      h2shots.push({ sel: `#${sid}`, t0: +t.toFixed(3), dur: +dur.toFixed(3), g0: +s.start.toFixed(3), shot: { id: s.id, stage: stageForRender(s.stage) } });
+      h2shots.push({ sel: `#${sid}`, t0: +t.toFixed(3), dur: +stageDur.toFixed(3), g0: +s.start.toFixed(3), shot: { id: s.id, stage: stageForRender(renderStage) } });
+      }
     } else if (s.layout === "peephole") {
       html.push(`<div id="${sid}" class="clip shot peep" data-start="${t.toFixed(3)}" data-duration="${dur.toFixed(3)}" data-track-index="0"><div class="lens"><img class="kb" src="${img(s.id)}" alt="" data-layout-allow-overflow></div><div class="rim"></div></div>`);
       js.push(camera(`#${sid} .kb`, s.camera, t, dur, s.id, s.focus));
@@ -857,7 +877,7 @@ for (const n of segNums) {
     if (FOLEY && s.stage && s.foley !== false) {
       const fx = FOLEY.shots && FOLEY.shots[s.id];
       if (!fx) foleyStat.missing++;
-      else if (fx.sig !== foleySig(s, FOLEY_PL)) foleyStat.stale.push(s.id);
+      else if (fx.sig !== (FOLEY_SIGS && FOLEY_SIGS.get(s.id)) && fx.sig !== foleySig(s, FOLEY_PL)) foleyStat.stale.push(s.id);
       else for (const c of foleyFor(fx.cues, s.sfx, dur)) {
         const at = t + c.at;
         if (inCold && at >= coldCut - 0.05) continue;
@@ -939,8 +959,16 @@ for (const n of segNums) {
     // straight from the card (white display: weapons list, turning body outline, POWER → the gauge, damage words → red warnings, the rest → log lines)
     // the card's derived fields fill in what a planner-written stage.hud leaves out (the planner's fields win)
     if (s.hud_card) s.stage = { ...(s.stage || {}), hud: { ...hudFromCard(s.hud_card, s.id), ...((s.stage && s.stage.hud) || {}) } };
-    if (s.stage && s.stage.hud) {
-      const hd = s.stage.hud, ha = Math.max(0, +hd.at || 0), hdur = Math.max(1.2, Math.min(dur - ha, hd.dur != null ? +hd.dur : dur - ha));
+    // Master Take (round 3): the take's stage (and its stage.hud) is shared — the HUD boots once on the master and runs to the end of the
+    // take; a follower draws its own only when its own @ HUD card changes the readout
+    if (s.stage && s.stage.hud && (!isTakeFollower(s) || s.hud_card)) {
+      let hudSpan = dur;
+      if (isTakeMaster(s) || isTakeFollower(s)) { // run on through the take's next shots until one brings its own @ HUD card
+        const mates = shots.filter((x) => x.stage && x.stage.take && x.stage.take.master === s.stage.take.master && x.start > s.start).sort((p, q) => p.start - q.start);
+        let end = s.end; for (const x of mates) { if (x.hud_card) break; end = x.end ?? end; }
+        hudSpan = Math.max(dur, L(end) - t);
+      }
+      const hd = s.stage.hud, ha = Math.max(0, +hd.at || 0), hdur = Math.max(1.2, Math.min(hudSpan - ha, hd.dur != null ? +hd.dur : hudSpan - ha));
       const o = machineHud(`${sid}-hud`, hd, t + ha, hdur);
       html.push(o.html); js.push(o.js);
       textLayer.push({ kind: "hud", id: `${sid}-hud`, text: [...(hd.warn || []), ...(hd.log || [])].join(" | ") || "hud", start: +(S0 + t + ha).toFixed(3), dur: +hdur.toFixed(3) });

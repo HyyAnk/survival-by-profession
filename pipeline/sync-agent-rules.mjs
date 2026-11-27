@@ -1,9 +1,9 @@
 // Continuous Live Sync (3 layers):
 //   1. CLAUDE.md (SSOT) -> .agents/rules/claude_part*.md (lossless, <= 20 KB each)
 //   2. Claude project memory (MEMORY.md Owner rules + feedback-*.md) -> .agents/rules/claude_feedback_part*.md
-//   3. ~/.claude/skills -> .agents/skills.json (live mount)
+//   3. ~/.claude/skills (+ .claude/skills) -> .agents/skills/<name>/ (native Windows-safe mirror)
 // Shared automatically between Claude Code (SessionStart / PostToolUse) and Antigravity (SessionStart / PreInvocation / PostToolUse),
-// plus a fast guard at pipeline/run.mjs startup. Never edit generated files in .agents/rules/.
+// plus a fast guard at pipeline/run.mjs startup. Never edit generated files in .agents/rules/ or .agents/skills/.
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -15,6 +15,7 @@ export const ROOT = path.resolve(HERE, "..");
 
 const AGENTS_DIR = path.join(ROOT, ".agents");
 const RULES_DIR = path.join(AGENTS_DIR, "rules");
+const SKILLS_DIR = path.join(AGENTS_DIR, "skills");
 const STATE_PATH = path.join(RULES_DIR, ".claude_sync.json");
 const SKILLS_JSON_PATH = path.join(AGENTS_DIR, "skills.json");
 
@@ -155,11 +156,8 @@ function writeChunkedParts({ rawText, sourceLabel, prefix, hashHex }) {
 }
 
 function desiredSkillsConfig() {
-  const entries = [{ path: "~/.claude/skills", exclude: ["\\.trash", "synced"] }];
-  if (fs.existsSync(path.join(ROOT, ".claude", "skills"))) {
-    entries.push({ path: "../.claude/skills", exclude: ["\\.trash", "synced"] });
-  }
-  return { entries };
+  // Skills are mirrored directly into .agents/skills/<name>/ for native Antigravity discovery on Windows.
+  return { entries: [] };
 }
 
 function listMountedClaudeSkills() {
@@ -168,18 +166,90 @@ function listMountedClaudeSkills() {
   if (fs.existsSync(projSkills)) roots.push(projSkills);
 
   const exclude = new Set([".trash", "synced"]);
-  const found = [];
+  const byName = new Map();
   for (const dir of roots) {
     if (!fs.existsSync(dir)) continue;
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
       if (!ent.isDirectory() || exclude.has(ent.name)) continue;
-      const skillFile = path.join(dir, ent.name, "SKILL.md");
+      const skillDir = path.join(dir, ent.name);
+      const skillFile = path.join(skillDir, "SKILL.md");
       if (fs.existsSync(skillFile)) {
-        found.push({ name: ent.name, root: dir });
+        // Later root (project .claude/skills) overrides user ~/.claude/skills on name conflict.
+        byName.set(ent.name, { name: ent.name, root: dir, srcDir: skillDir });
       }
     }
   }
-  return found.sort((a, b) => a.name.localeCompare(b.name));
+  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function walkSkillStats(dir, relPrefix = "", acc = []) {
+  const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+  for (const ent of entries) {
+    if (ent.name === ".DS_Store" || ent.name === "Thumbs.db") continue;
+    const full = path.join(dir, ent.name);
+    const rel = relPrefix ? `${relPrefix}/${ent.name}` : ent.name;
+    if (ent.isDirectory()) {
+      walkSkillStats(full, rel, acc);
+    } else if (ent.isFile()) {
+      const st = safeStat(full);
+      acc.push(`${rel}:${st.size}:${st.mtimeMs}`);
+    }
+  }
+  return acc;
+}
+
+function skillsFingerprint(skills) {
+  const parts = [];
+  for (const sk of skills) {
+    const files = walkSkillStats(sk.srcDir);
+    parts.push(`${sk.name}@${sk.srcDir}|${files.join(",")}`);
+  }
+  return sha256(parts.join("\n"));
+}
+
+function allMirroredSkillsPresent(skills) {
+  if (!fs.existsSync(SKILLS_DIR)) return skills.length === 0;
+  const want = new Set(skills.map((s) => s.name));
+  for (const ent of fs.readdirSync(SKILLS_DIR, { withFileTypes: true })) {
+    if (!ent.isDirectory() || !want.has(ent.name)) return false;
+  }
+  for (const sk of skills) {
+    if (!fs.existsSync(path.join(SKILLS_DIR, sk.name, "SKILL.md"))) return false;
+  }
+  return true;
+}
+
+function syncSkillsMirror({ force, prevMeta }) {
+  const skills = listMountedClaudeSkills();
+  const names = skills.map((s) => s.name);
+  const fingerprint = skillsFingerprint(skills);
+
+  if (
+    !force &&
+    prevMeta?.fingerprint === fingerprint &&
+    allMirroredSkillsPresent(skills)
+  ) {
+    return { names, count: skills.length, fingerprint, changed: false };
+  }
+
+  fs.mkdirSync(SKILLS_DIR, { recursive: true });
+  const keep = new Set(names);
+  for (const ent of fs.readdirSync(SKILLS_DIR, { withFileTypes: true })) {
+    if (!keep.has(ent.name)) {
+      fs.rmSync(path.join(SKILLS_DIR, ent.name), { recursive: true, force: true });
+    }
+  }
+
+  for (const sk of skills) {
+    const dest = path.join(SKILLS_DIR, sk.name);
+    const tmp = path.join(SKILLS_DIR, `.${sk.name}.${process.pid}.tmp`);
+    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.cpSync(sk.srcDir, tmp, { recursive: true, force: true });
+    fs.rmSync(dest, { recursive: true, force: true });
+    fs.renameSync(tmp, dest);
+  }
+
+  return { names, count: skills.length, fingerprint, changed: true };
 }
 
 export function resolveClaudeMemoryDir(rootDir = ROOT) {
@@ -423,8 +493,13 @@ export function syncAll({ force = false } = {}) {
     prevMeta: state?.memory || null,
   });
 
+  const skillsMirror = syncSkillsMirror({
+    force,
+    prevMeta: state?.skillsMirror || null,
+  });
+
   const skillsWant = JSON.stringify(desiredSkillsConfig(), null, 2) + "\n";
-  let skillsChanged = false;
+  let skillsChanged = skillsMirror.changed;
   const skillsCur = fs.existsSync(SKILLS_JSON_PATH) ? fs.readFileSync(SKILLS_JSON_PATH, "utf8") : null;
   if (force || skillsCur !== skillsWant) {
     writeAtomic(SKILLS_JSON_PATH, skillsWant);
@@ -448,12 +523,17 @@ export function syncAll({ force = false } = {}) {
         feedbackCount: memoryRes.feedbackCount,
         unlinkedCount: memoryRes.unlinkedCount,
       },
+      skillsMirror: {
+        count: skillsMirror.count,
+        names: skillsMirror.names,
+        fingerprint: skillsMirror.fingerprint,
+      },
       syncedAt: new Date().toISOString(),
     };
     writeAtomic(STATE_PATH, JSON.stringify(nextState, null, 2) + "\n");
   }
 
-  return { project: projectRes, user: userRes, memory: memoryRes, skillsChanged };
+  return { project: projectRes, user: userRes, memory: memoryRes, skillsMirror, skillsChanged };
 }
 
 function stripFourHeaderLines(text) {
@@ -527,6 +607,17 @@ export function checkAll() {
   }
 
   const skills = listMountedClaudeSkills();
+  if (!allMirroredSkillsPresent(skills)) {
+    issues.push(`.agents/skills/ mirror is missing or out of sync (expected: ${skills.map((s) => s.name).join(", ") || "(none)"})`);
+  } else {
+    for (const sk of skills) {
+      const srcFiles = walkSkillStats(sk.srcDir).map((s) => s.split(":").slice(0, 2).join(":"));
+      const dstFiles = walkSkillStats(path.join(SKILLS_DIR, sk.name)).map((s) => s.split(":").slice(0, 2).join(":"));
+      if (srcFiles.join(",") !== dstFiles.join(",")) {
+        issues.push(`.agents/skills/${sk.name} file list/sizes differ from ${sk.srcDir}`);
+      }
+    }
+  }
 
   let totalBytes = 0;
   const agentsMd = path.join(ROOT, "AGENTS.md");
@@ -574,7 +665,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       } else {
         console.log("INFO: No Claude project memory/MEMORY.md found for this workspace");
       }
-      console.log(`OK: ~/.claude/skills live mount — ${res.skills.length} skill(s): ${res.skills.map((s) => s.name).join(", ") || "(none)"}`);
+      console.log(`OK: .agents/skills/ mirror — ${res.skills.length} skill(s): ${res.skills.map((s) => s.name).join(", ") || "(none)"}`);
       console.log(`OK: Always-on rules budget — ${res.budget.totalBytes} B (~${res.budget.estTokens} est tokens / 20,000 cap)`);
       process.exit(0);
     }
@@ -583,7 +674,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.log(
       `[sync-agent-rules] CLAUDE.md: ${res.project.parts} parts (${res.project.changed ? "updated" : "up to date"}), ` +
       `memory feedback: ${res.memory.parts} parts/${res.memory.feedbackCount} files (${res.memory.changed ? "updated" : "up to date"}), ` +
-      `skills.json: ${res.skillsChanged ? "updated" : "up to date"}`
+      `skills mirror: ${res.skillsMirror.count} skills (${res.skillsChanged ? "updated" : "up to date"})`
     );
   } catch (err) {
     if (isAgy) {

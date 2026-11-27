@@ -8,8 +8,9 @@
 //
 //   node pipeline/render-chunks.mjs <EP> seed   [--clean] [--block 90]   cut the existing final (it must show the current
 //                                                build) at its keyframes into blocks: the cache starts full
-//   node pipeline/render-chunks.mjs <EP> render [--clean] [--dry-run] [--keep-old] [--ignore-global]   re-render only the
-//                                                changed blocks (--ignore-global: an engine edit this episode does not use)
+//   node pipeline/render-chunks.mjs <EP> render [--clean] [--dry-run] [--keep-old] [--ignore-global] [--only-blocks 5,6]   re-render only the
+//                                                changed blocks (--ignore-global: an engine edit this episode does not use;
+//                                                --only-blocks: keep cached mp4s for all other blocks with identical [f0,f1])
 //        [--remote [--remote-workers 8]]          render those blocks on the rented PC (pipeline/remote/remote-blocks.mjs);
 //                                                sound + join stay here
 //   (= node pipeline/run.mjs chunks <EP> seed|render …; render.mjs uses it automatically when a cache exists)
@@ -143,9 +144,24 @@ if (args["ignore-global"]) {
   M.global = man.global;
 }
 const blocks = plan(man?.anchors);
+const onlyBlocks = args["only-blocks"] ? new Set(String(args["only-blocks"]).split(",").map((x) => Number(x.trim())).filter(Boolean)) : null;
+// When --only-blocks is used after a timing shift (e.g. trimming Block 1), a ±1 frame rounding flip on an untouched anchor
+// splits a pair of unchanged blocks into (len+1, len-1). Snap that internal boundary back by ±1 frame so BOTH cached MP4s match
+// their exact frame counts with zero total-frame drift.
+if (onlyBlocks && man?.blocks && man.blocks.length === blocks.length) {
+  for (let i = 0; i < blocks.length - 1; i++) {
+    if (onlyBlocks.has(i + 1) || onlyBlocks.has(i + 2)) continue;
+    const d0 = (blocks[i].f1 - blocks[i].f0) - (man.blocks[i].f1 - man.blocks[i].f0);
+    const d1 = (blocks[i + 1].f1 - blocks[i + 1].f0) - (man.blocks[i + 1].f1 - man.blocks[i + 1].f0);
+    if (Math.abs(d0) === 1 && d0 === -d1) {
+      blocks[i].f1 -= d0;
+      blocks[i + 1].f0 -= d0;
+    }
+  }
+}
 // exact hash first; else a cached block whose signature differs only by timeline rounding (sigMatch, ±4 ms) — linked in
 const sigs = fs.existsSync(CACHE) ? fs.readdirSync(CACHE).filter((f) => f.endsWith(".sig.txt")).map((f) => ({ h: f.slice(0, -8), lines: fs.readFileSync(path.join(CACHE, f), "utf8").split("\n") })).filter((x) => fs.existsSync(fileOf(x.h))) : [];
-for (const b of blocks) {
+for (const [bi, b] of blocks.entries()) {
   b.sig = [];
   b.hash = blockHash(M, b.f0, b.f1, b.t0, b.sig);
   b.cached = fs.existsSync(fileOf(b.hash));
@@ -155,10 +171,17 @@ for (const b of blocks) {
   // missed although no pixel of this episode moved. The template is global like the engine: under --ignore-global a block whose
   // signature matches once its "comp …" lines are dropped (every timed element, tween, stage shot, plate and voice line equal) is reused.
   if (!b.cached && args["ignore-global"]) { const strip = (L) => L.filter((l) => !/^comp /.test(l)); const m = sigs.find((x) => sigMatch(strip(x.lines), strip(b.sig))); if (m) { b.cached = true; b.from = m.h; b.tpl = true; } }
+  // --only-blocks: when fixing a targeted scene, reuse the previous rendered mp4 for every other block with matching duration
+  if (!b.cached && onlyBlocks && !onlyBlocks.has(bi + 1)) {
+    const prev = (man?.blocks?.[bi] && (man.blocks[bi].f1 - man.blocks[bi].f0) === (b.f1 - b.f0) && fs.existsSync(fileOf(man.blocks[bi].hash)))
+      ? man.blocks[bi]
+      : man?.blocks?.find((p) => p.f0 === b.f0 && p.f1 === b.f1 && fs.existsSync(fileOf(p.hash)));
+    if (prev) { b.cached = true; b.hash = prev.hash; b.keptPrev = true; }
+  }
 }
 const todo = blocks.filter((b) => !b.cached), audioCached = fs.existsSync(audioOf(M.audio));
 console.log(`\n${EP} ${kind} — ${blocks.length} blocks, ${mmss(total / fps)} (${total} frames)`);
-for (const [i, b] of blocks.entries()) console.log(`  ${String(i + 1).padStart(2)} ${mmss(b.f0 / fps)} – ${mmss(b.f1 / fps)}  ${b.cached ? (b.tpl ? "cached (template edit ignored)" : b.from ? "cached (≈ timing)" : "cached") : "RENDER"}`);
+for (const [i, b] of blocks.entries()) console.log(`  ${String(i + 1).padStart(2)} ${mmss(b.f0 / fps)} – ${mmss(b.f1 / fps)}  ${b.cached ? (b.keptPrev ? "cached (--only-blocks)" : b.tpl ? "cached (template edit ignored)" : b.from ? "cached (≈ timing)" : "cached") : "RENDER"}`);
 const secs = todo.reduce((a, b) => a + (b.f1 - b.f0) / fps, 0);
 console.log(`  sound: ${audioCached ? "cached" : "re-mix (audio-only pass + loudness)"}\n  to render: ${secs.toFixed(1)} s of ${(total / fps).toFixed(0)} s (${((100 * secs) / (total / fps)).toFixed(1)} %)\n`);
 if (args["dry-run"]) process.exit(0);

@@ -24,9 +24,11 @@ const cfg = readJson(path.join(here, "..", "..", "channel", "channel.config.json
 const py = (cfg.voice && cfg.voice.chatterbox && cfg.voice.chatterbox.python) ? cfg.voice.chatterbox.python.replace(/^~/, os.homedir()) : path.join(os.homedir(), ".cache", "sbp", "chatterbox", "venv", "Scripts", "python.exe");
 
 const jobs = [];
+let skippedOff = 0;
 for (const [id, m] of Object.entries(meta)) {
   if (only && !only.has(id)) continue;
   const base = path.join(pdir, `${id}.jpg`); if (!fs.existsSync(base)) continue;
+  if (m.parallax === false && !args.force) { skippedOff++; if (only) log(`${id}: parallax: false in plates_meta — skipped (--force to map anyway)`); continue; }
   if (!Array.isArray(m.ground) || m.ground.length < 2 || !Array.isArray(m.walk)) { if (only) log(`${id}: no ground / walk in plates_meta — skipped`); continue; }
   const e0 = m.ext, e = Array.isArray(e0) ? e0 : [e0 || 0, e0 || 0, e0 || 0, e0 || 0], extP = path.join(pdir, `${id}__ext.jpg`);
   const useExt = Math.max(...e) > 0 && fs.existsSync(extP), img = useExt ? extP : base;
@@ -37,7 +39,7 @@ for (const [id, m] of Object.entries(meta)) {
   jobs.push({ id, img, out, box, ground: m.ground, walk: m.walk, src: useExt ? "ext" : "base", sig });
 }
 if (!args.sheet) {
-  log(`plate-depth: ${jobs.length} plate(s) to map${jobs.length ? " (CPU, ≈ 3–6 s each; the model downloads once, ≈ 390 MB)" : ""}`);
+  log(`plate-depth: ${jobs.length} plate(s) to map${skippedOff ? ` (${skippedOff} skipped: parallax: false)` : ""}${jobs.length ? " (CPU, ≈ 3–6 s each; the model downloads once, ≈ 390 MB)" : ""}`);
   if (jobs.length) {
     const jf = path.join(os.tmpdir(), `sbp_depth_${process.pid}.json`); fs.writeFileSync(jf, JSON.stringify(jobs));
     const r = spawnSync(py, [path.join(here, "plate_depth.py"), jf, ...(args.model ? [String(args.model)] : [])], { encoding: "utf8", maxBuffer: 64 << 20, env: { ...process.env, CUDA_VISIBLE_DEVICES: "", HF_HUB_DISABLE_TELEMETRY: "1" } });

@@ -14,6 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { readJson, parseArgs } from "../lib/common.mjs";
+import { takeView, takeIdAt } from "./takes.mjs"; // Master Take (round 3): a take is checked once, on its own clock
 import { isBurnStrike, burnSchedule, actorBurn } from "./combat-tiers.mjs";
 
 const args = parseArgs();
@@ -30,6 +31,7 @@ else if (args.part != null) {
   const f = path.join(dir, "h2", "parts", `p${String(args.part).padStart(2, "0")}.json`);
   shots = fs.existsSync(f) ? readJson(f).shots.map((s) => ({ ...byId[s.id], ...s })) : plan.shots.filter((s) => +s.part === +args.part);
 } else shots = plan.shots;
+shots = takeView(shots, byId);
 // 2026-11-23 (H2-E018 v13, sh_s7_026 Leo's pitchfork pin): a shot whose blows are only motion-26 steps (fend / pin / trip / takedown /
 // clinch, the engine turns them into strikes — a pin's head kill by the bearer or the ally in `kill`) or a motion-22 muzzle_shove is a fight shot
 const STEPBLOW = (s) => (s.stage.actors || []).some((a) => (a.do || []).some((q) => q && (q.fend || q.pin || q.trip || q.takedown || q.clinch || q.muzzle_shove)));

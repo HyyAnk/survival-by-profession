@@ -3,10 +3,10 @@
 - **3-Layer Continuous Live Sync (`Claude Code <-> Antigravity`)**:
   1. **System SSOT (`CLAUDE.md`) -> `.agents/rules/claude_part*.md`**: lossless splits of `CLAUDE.md` (each `<= 20 KB`, safely under Antigravity's 24 KB per-file cap), defining all system rules, H2 engine specs, script rules, and workflow contracts.
   2. **Claude Project Owner Feedback (`~/.claude/projects/<slug>/memory/MEMORY.md` + `feedback-*.md`) -> `.agents/rules/claude_feedback_part*.md`**: auto-synced compact index of every `Owner rules (feedback)` entry (including newly added `feedback-*.md` files), so any rule taught in Claude Code immediately reaches Antigravity as an `always_on` rule.
-  3. **Live Skills (`.agents/skills.json`)**: mounts `~/.claude/skills` live (`hyperframes`, `hyperframes-cli`, `hyperframes-registry`, `media-use` + any future additions; picked up on every new Antigravity session start).
+  3. **Live Skills (`.agents/skills/` + `.agents/skills.json`)**: auto-mirrors `~/.claude/skills` (and `.claude/skills` if present) directly into `.agents/skills/<name>/` (native Antigravity workspace discovery on Windows — `hyperframes`, `hyperframes-cli`, `hyperframes-registry`, `media-use` + any future additions; picked up on every new Antigravity session start).
   - Refreshed automatically on every `SessionStart`, `PreInvocation`, `PostToolUse` edit, and `pipeline/run.mjs` run by `pipeline/sync-agent-rules.mjs`.
 - **Bidirectional Sync Protocol & Subagent Rule (Strictly Enforced)**:
-  - NEVER edit `.agents/rules/claude_part*.md` or `.agents/rules/claude_feedback_part*.md` directly — any edits there will be overwritten.
+  - NEVER edit `.agents/rules/claude_part*.md`, `.agents/rules/claude_feedback_part*.md`, or `.agents/skills/` directly — any edits there will be overwritten.
   - Whenever updating project rules for either agent, edit `CLAUDE.md` directly (system/engine rules) or Claude's project `memory/` (owner feedback rules) and let hooks refresh automatically (or run `node pipeline/sync-agent-rules.mjs`).
   - Every custom subagent spawned by Antigravity (`h2-planner`, fight choreographer, reviewer) MUST read `.agents/rules/claude_part*.md` (or `CLAUDE.md`), `.agents/rules/claude_feedback_part*.md`, and its required brief (`PLAN_BRIEF.md` / `FIGHT_BRIEF.md` / `REVIEW_BRIEF.md`) before writing any stage JSON.
 - **Required Briefs Before H2 Work** (must read before planning, staging, or reviewing):

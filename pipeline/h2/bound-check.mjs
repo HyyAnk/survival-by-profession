@@ -17,6 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadEngine } from "./engine-node.mjs";
+import { takeView, takeIdAt } from "./takes.mjs"; // Master Take (round 3): a take is checked once, on its own clock
 
 const args = process.argv.slice(2), dir = path.resolve(args.find((a) => !a.startsWith("--")) || ".");
 const opt = (k) => { const i = args.indexOf("--" + k); return i >= 0 ? args[i + 1] : undefined; };
@@ -39,16 +40,16 @@ const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart
 const E = loadEngine(dir), CAST = E.ctx.H2_DATA.cast || {};
 const out = [], ends = []; // ends: per shot in order { s, sum, keys }
 let n = 0;
-for (const s of shots) {
+for (const s of takeView(shots, byId)) {
   if (!s.stage || !s.stage.plate || (s.layout && s.layout !== "full")) continue;
-  if (only && !only.has(s.id)) continue;
+  if (only && !(s.takeShots ? s.takeShots.some((x) => only.has(x.id)) : only.has(s.id))) continue;
   if (part && s.story_part !== part) continue;
   const keys = new Set((s.stage.actors || []).map((a) => a.key || String(a.who || "").split("@")[0]));
   if (!has(s)) { ends.push({ s, sum: {}, keys }); continue; }
   n++;
   const d = Math.max(0.2, (s.end ?? 4) - (s.start ?? 0));
   let S; try { S = E.mountShot(s, d); } catch (e) { out.push({ code: "ERROR", id: s.id, t: s.start || 0, who: "", msg: String(e.message).slice(0, 120) }); continue; }
-  const add = (code, who, t, msg) => out.push({ code, id: s.id, t: (s.start || 0) + (t || 0), who, msg });
+  const add = (code, who, t, msg) => out.push({ code, id: t != null ? takeIdAt(s, t) : s.id, t: (s.start || 0) + (t || 0), who, msg });
   for (const w of S._rswarn || []) {
     const m = /^(CHAIN|FREE|BLOW|SPEED) (\S+?):\s*(.*)$/.exec(w), tm = /at ([\d.]+)/.exec(w);
     if (m) add(m[1], m[2], tm ? +tm[1] : 0, m[3]);

@@ -28,7 +28,8 @@ import crypto from "node:crypto";
 import { CHANNEL_DIR, readJson, writeJson, parseArgs } from "../lib/common.mjs";
 import { loadEngine, camRect } from "./engine-node.mjs";
 import { BLADE } from "./weapon-kinds.mjs"; // the weapon class of a blow (blade / blunt): the one list
-import { FOLEY_V, plateInfo, stepGroup, fallGroup, pick, kit, foleySig, hash01 } from "./foley-lib.mjs";
+import { FOLEY_V, plateInfo, stepGroup, fallGroup, pick, kit, foleySig, foleySigMap, hash01 } from "./foley-lib.mjs";
+import { collapseTakes } from "./takes.mjs"; // Master Take (round 3, 2026-11-27): one engine run per take, cues split per shot
 
 // injury pass (motion 47): a woman's voice for a pained grunt / wince — her hair is one of the women's styles the channel has used
 // (channel/h2/hair_registry.json), or the cast entry says `voice: "f"` / `"m"`
@@ -131,13 +132,13 @@ function runShot(s) {
   const T = new Map(); // F → track
   const cams = [];
   const frames = Math.ceil(dur * FPS);
-  const t0 = Date.now();
+  const t0 = Date.now(), LIMIT_MS = Math.max(60000, dur * 5000); // a Master Take runs its whole length once
   const W43 = S.m43 && H2Stage.W43 ? H2Stage.W43 : null; // motion 43: the water pass (wade steps, strokes, splashes, laps)
   const strokeTr = new Map(), wadeNow = new Map();
   const climb43 = W43 ? W43.climbs(S) : [], inClimb = (key, t) => climb43.some((G) => G.key === key && t >= G.T && t < G.T + G.dur);
   const hoofTr = new Map(); // animals pass 1 (2026-11-23): a hoofed animal's track → hoof cues while it moves
   for (let k = 0; k <= frames; k++) {
-    const t = Math.min(dur - 1e-3, k * DT);
+    const t = Math.min(dur - 1e-3, k * DT), tS = W(t); // t = the shot clock (cues), tS = the stage clock (the engine's state helpers)
     drawn.length = 0;
     try { E.render(S, t); } catch (e) { return { err: `render t=${t.toFixed(2)}: ${e.message}` }; }
     for (const A of S.list) {
@@ -147,24 +148,24 @@ function runShot(s) {
       if (k === 0 || v < 20) continue;
       const mg = A.cur.moving && A.cur.moving.gait, g = mg === "run" || mg === "sprint" ? "hoof-gallop" : mg === "trot" ? "hoof-trot" : mg === "walk" ? "hoof-walk" : v < 140 ? "hoof-walk" : v < 330 ? "hoof-trot" : "hoof-gallop", gap = g === "hoof-walk" ? 1.15 : 0.95;
       if (t - tr.last < gap) continue;
-      const at = toShot(t); if (!Number.isFinite(at)) continue;
+      const at = t; // round 3: t is already the shot clock (toShot(t) was NaN on a warped / take clock)
       const C = camRect(S), vis = A.headPx ? onFrame(A.headPx, C.r, 80) : true; if (!vis) continue;
       tr.last = t; add("hoof", g, at, 0.7 * clamp(sizeK(hs, C.z), 0.5, 1.1), `${A.key} ${g.slice(5)}`, A.key + Math.round(t * 10), { pan: panOf(A.cur.x, C), dist: distOf(hs, C.z) });
     }
     if (W43) for (const A of S.list) { // motion 43: how deep each actor stands now; a swimmer's strokes
       if (!A.cur || A.cur.hidden || !A.spec || A.spec.kind === "animal") continue;
-      let dep = 0; try { dep = W43.surfNow(A) ? 1 : W43.wadeDepth(S, A, t); } catch (e) { dep = 0; }
+      let dep = 0; try { dep = W43.surfNow(A) ? 1 : W43.wadeDepth(S, A, tS); } catch (e) { dep = 0; }
       wadeNow.set(A, dep);
-      const sk = W43.strokeNow(A, t); if (!sk) { strokeTr.delete(A); continue; }
+      const sk = W43.strokeNow(A, tS); if (!sk) { strokeTr.delete(A); continue; }
       const per = sk.kind === "crawl" ? 2 : 1, n = Math.floor(sk.ph * per + (sk.kind === "breast" ? 0.38 : 0)), tr = strokeTr.get(A);
       strokeTr.set(A, n);
       if (tr == null || n <= tr) continue;
-      const at = toShot(t); if (!Number.isFinite(at)) continue;
+      const at = t;
       const C = camRect(S), hs = (A.cur.sNow || 1) * (A.spec.height || 1);
       if (A.headPx && !onFrame(A.headPx, C.r, 80)) continue;
       add("swim", "swim-stroke", at, (sk.kind === "tow" ? 0.55 : 0.72) * clamp(sizeK(hs, C.z), 0.5, 1.1), `${A.key} ${sk.kind} stroke`, A.key + n, { pan: panOf(A.cur.x, C), dist: distOf(hs, C.z) });
     }
-    if (Date.now() - t0 > 60000) return { err: "over 60 s in the engine — skipped" };
+    if (Date.now() - t0 > LIMIT_MS) return { err: `over ${Math.round(LIMIT_MS / 1000)} s in the engine — skipped` };
     const C = camRect(S);
     cams.push({ t, C });
     const seen = new Set();
@@ -179,7 +180,7 @@ function runShot(s) {
       tr.root.push([t, d.x, d.y, d.s]);
       // ---- footfalls (actors only, upright): a foot that swung fast (and faster than the other one: not a slide / a jump of the
       // whole body) comes to a near stop = planted. The speed is the foot's own on the stage (side walks, depth walks, stairs alike).
-      const onHorse = w.kind === "actor" && w.A && w.A._mt39 && w.A._mt39.wins.some(([a, b]) => t >= a - 0.05 && t < b + 0.1); // animals pass 1: a rider's legs are not steps
+      const onHorse = w.kind === "actor" && w.A && w.A._mt39 && w.A._mt39.wins.some(([a, b]) => tS >= a - 0.05 && tS < b + 0.1); // animals pass 1: a rider's legs are not steps
       if (w.kind === "actor" && hh > 55 && !onHorse) {
         const sp2 = [0, 1].map((i) => (tr.ft[i] ? Math.hypot(d.ft[i][0] - tr.ft[i][0], d.ft[i][1] - tr.ft[i][1]) / d.s / DT : 0));
         for (let i = 0; i < 2; i++) {
@@ -195,8 +196,8 @@ function runShot(s) {
                   const surfK = surface === "metal" ? 0.62 : 1;
                   const whoK = d.z ? 0.42 : w.key === "you" ? 1 : 0.72;
                   const vol = (run ? 0.85 : 0.68 * clamp(tr.peak[i] / 240, 0.55, 1)) * sizeK(d.s, C.z) * surfK * whoK;
-                  const wd = W43 && w.A ? wadeNow.get(w.A) || 0 : 0; if (wd >= 0.6 || (W43 && inClimb(w.key, t))) { tr.lastStep[i] = t; tr.swing[i] = false; tr.peak[i] = 0; continue; } // motion 43: chest-deep — no footfall heard
-                  const sg = wd >= 0.1 ? (run ? "wade-run" : "wade-walk") : W43 && surface !== "wet" && (W43.groundWet(S, t) > 0.3) ? stepGroup("wet", run) : stepGroup(surface, run);
+                  const wd = W43 && w.A ? wadeNow.get(w.A) || 0 : 0; if (wd >= 0.6 || (W43 && inClimb(w.key, tS))) { tr.lastStep[i] = t; tr.swing[i] = false; tr.peak[i] = 0; continue; } // motion 43: chest-deep — no footfall heard
+                  const sg = wd >= 0.1 ? (run ? "wade-run" : "wade-walk") : W43 && surface !== "wet" && (W43.groundWet(S, tS) > 0.3) ? stepGroup("wet", run) : stepGroup(surface, run);
                   add(wd >= 0.1 ? "wade" : "step", sg, t - DT * 0.5, wd >= 0.1 ? vol * 1.15 : vol, `${w.key} ${run ? "run" : "walk"} ${wd >= 0.1 ? "in water" : surface}`, `${w.key}${i}`, { pan: panOf(d.ft[i][0], C), dist: distOf(d.s, C.z), room: indoor });
                   tr.lastStep[i] = t;
                 }
@@ -666,7 +667,35 @@ const onlyForced = args.force && (args.file || args.shots) && prev.v === FOLEY_V
 const res = { v: FOLEY_V, engine: engineSig, kit: kitSig, shots: (fresh && !onlyForced) || args.demo ? {} : { ...prev.shots } };
 let done = 0, kept = 0;
 const errs = [], t0 = Date.now();
+// Master Take (round 3, 2026-11-27): the shots of one take share ONE continuous stage. Each follower used to mount the whole take and
+// sample only its own window, with stage-clock helpers fed the shot clock (hooves / strokes / wade depth / fires / coughs / barks / boat
+// events went silent past the first shot) and the take mounted once per shot. Now: the collapsed take runs once on its own clock and
+// its cues are dealt out to the shots by their window [offset, offset + dur).
+const takeOf = (s) => s.stage && s.stage.take && s.stage.take.master ? s.stage.take.master : null;
+const allTake = new Map(); // master → every shot of the take in the plan (a --shots / --file selection still runs the whole take)
+for (const s of (plan.shots || [])) { const m = takeOf(s); if (m) { if (!allTake.has(m)) allTake.set(m, []); allTake.get(m).push(s); } }
+const doneTakes = new Set();
 for (const s of shots) {
+  const tm = args.demo ? null : takeOf(s);
+  if (tm && allTake.has(tm)) {
+    if (doneTakes.has(tm)) continue;
+    doneTakes.add(tm);
+    const members = allTake.get(tm).slice().sort((a, b) => a.stage.take.idx - b.stage.take.idx);
+    const whole = collapseTakes(members)[0];
+    const sigs = foleySigMap(members, plates), sigOf = (x) => sigs.get(x.id); // the one signature build.mjs checks
+    if (!fresh && members.every((x) => prev.shots[x.id] && prev.shots[x.id].sig === sigOf(x))) { kept += members.length; continue; }
+    let r;
+    try { r = runShot(whole); } catch (e) { r = { err: `mount: ${e.message}` }; }
+    members.forEach((x, k) => {
+      if (r.err) { if (k === 0) errs.push(`${tm} (take of ${members.length}): ${r.err}`); res.shots[x.id] = { sig: sigOf(x), cues: [], err: r.err }; return; }
+      const a = x.stage.take.offset, b = k === members.length - 1 ? Infinity : members[k + 1].stage.take.offset;
+      const cues = r.cues.filter((c) => c.at >= a - 1e-4 && c.at < b - 1e-4).map((c) => ({ ...c, at: r3(Math.max(0, c.at - a)) }));
+      const hush = (r.hush || []).filter((h) => h.at < b && h.at + h.dur > a).map((h) => { const h0 = Math.max(a, h.at), h1 = Math.min(b, h.at + h.dur); return { ...h, at: r3(h0 - a), dur: r3(Math.max(0.1, h1 - h0)) }; });
+      res.shots[x.id] = { sig: sigOf(x), surface: r.surface, ...(r.indoor ? { indoor: true } : {}), cues, ...(hush.length ? { hush } : {}), take: tm };
+      done++;
+    });
+    continue;
+  }
   const sig = shotSig(s);
   if (!fresh && !args.demo && prev.shots[s.id] && prev.shots[s.id].sig === sig) { kept++; continue; }
   let r;

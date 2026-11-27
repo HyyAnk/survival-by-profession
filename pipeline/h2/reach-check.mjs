@@ -27,15 +27,16 @@ import vm from "node:vm";
 import { CHANNEL_DIR, readJson, parseArgs } from "../lib/common.mjs";
 import { loadPlatesMeta } from "./data.mjs";
 import { isBurnStrike, burnSchedule, BURN_REACH } from "./combat-tiers.mjs";
+import { expandTakes, collapseTakes } from "./takes.mjs";
 
 const args = parseArgs();
 const dir = path.resolve(args._[0]);
 const ep = readJson(path.join(dir, "episode.json"));
 const plan = readJson(path.join(dir, "shots.json"));
 const byId = Object.fromEntries(plan.shots.map((s) => [s.id, s]));
-let shots = args.file ? readJson(path.resolve(dir, args.file)).shots.map((s) => ({ ...byId[s.id], ...s })) : plan.shots;
+let shots = args.file ? expandTakes(readJson(path.resolve(dir, args.file)).shots, byId).map((s) => ({ ...byId[s.id], ...s })) : plan.shots;
 if (args.shots) { const w = new Set(String(args.shots).split(",")); shots = shots.filter((s) => w.has(s.id)); }
-shots = shots.filter((s) => s.stage && s.stage.look !== "recap" && (JSON.stringify(s.stage).match(/"(strike|combo|pole_hold|fend|pin|trip|takedown|clinch)"/) || (s.stage.objects || []).some((o) => o.type === "gunfire" && (o.turn === false || (args.guns && o.target)))));
+shots = collapseTakes(shots).filter((s) => s.stage && s.stage.look !== "recap" && (JSON.stringify(s.stage).match(/"(strike|combo|pole_hold|fend|pin|trip|takedown|clinch)"/) || (s.stage.objects || []).some((o) => o.type === "gunfire" && (o.turn === false || (args.guns && o.target)))));
 const MAXGAP = Number(args.gap ?? 6);
 const TIP = { halligan: 34, cake_knife: 20.2, pruning_shears: 7.4, pry_bar: 33, wheel_brace: 32, wheel_brace_l: 26, light_clamp: 26, light_pole: 150, boat_hook: 150, sling_shackle: 33, weeder_wand: 40, catch_pole: 86, hedge_slasher: 46 }; // + H2-E020 v05 (pole poses name their own reachTip) // rig units a held tool reaches past the fist (H2_SHOT_GUIDE crowbar)
 const HEAD_R = 9.5;

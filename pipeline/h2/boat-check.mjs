@@ -13,6 +13,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadEngine } from "./engine-node.mjs";
+import { takeView, takeIdAt } from "./takes.mjs"; // Master Take (round 3): a take is checked once, on its own clock
 
 const args = process.argv.slice(2);
 const dir = args.find((a) => !a.startsWith("--") && !/^\d+$/.test(a) && !/\.json$/.test(a)) || args[0];
@@ -29,6 +30,7 @@ if (PART || FILE) {
   const files = FILE ? [FILE] : fs.readdirSync(path.join(dir, "h2", "parts")).filter((f) => /^p\d+\.json$/.test(f) && +f.slice(1, 3) === +PART).map((f) => path.join("h2", "parts", f));
   shots = files.flatMap((f) => (rj(path.isAbsolute(f) ? f : path.join(dir, f), { shots: [] }).shots || []).map((s) => ({ ...(meta.get(s.id) || {}), ...s })));
 } else shots = (plan.shots || []).slice();
+shots = takeView(shots, Object.fromEntries(meta));
 const todo = shots.filter((s) => s.stage && s.stage.plate && s.stage.look !== "recap" && (s.stage.objects || []).some((o) => o && (o.type === "boat" || o.type === "mooring")));
 if (!todo.length) { console.log("boat-check: no boats"); if (JOUT) fs.writeFileSync(JOUT, "[]"); process.exit(0); }
 
@@ -41,7 +43,7 @@ for (const s of todo) {
   const B = E.H2Stage.B49; if (!B) { console.log("boat-check: the engine has no boats 3-D pass (H2Stage.B49)"); process.exit(1); }
   let probs = [];
   try { E.render(S, 0); probs = B.check(S, durOf(s)); } catch (e) { probs = [{ code: "WARN", obj: "-", msg: `check error: ${String((e && e.message) || e).slice(0, 140)}` }]; }
-  for (const p of probs) rows.push({ code: p.code, id: s.id, vt: fmt((s.start ?? 0) + (p.t || 0)), obj: p.obj, msg: p.msg });
+  for (const p of probs) rows.push({ code: p.code, id: p.t != null ? takeIdAt(s, p.t) : s.id, vt: fmt((s.start ?? 0) + (p.t || 0)), obj: p.obj, msg: p.msg });
 }
 if (JOUT) fs.writeFileSync(JOUT, JSON.stringify(rows, null, 1));
 const by = {}; for (const r of rows) by[r.code] = (by[r.code] || 0) + 1;

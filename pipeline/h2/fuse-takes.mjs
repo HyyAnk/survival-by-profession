@@ -1,0 +1,927 @@
+#!/usr/bin/env node
+// H2 — AUTOMATIC MASTER TAKE COMPILER (owner 2026-11-27):
+// Fuses consecutive same-plate, same-scene shots (≥ 2 shots with no cut / time skip / look change) into ONE continuous
+// H2Stage Master Take (`stage.take` + `stage.time = { offset, dur }` + `stage.vseed`).
+//
+// Why: authoring ~4 s per-sentence stages and patching cuts with carry.mjs causes stop-start runs, gait-phase resets,
+// micro-skate carry walks, frozen left-out zombies (`KEPT_FROZEN`), and background crowd seed teleports every 4 s.
+// Compiling a same-plate run into ONE deterministic H2Stage eliminates every cut-boundary artifact at the root, while
+// `build.mjs` mounts each Master Take as ONE single `<div class="h2shot">` DOM element spanning the entire run.
+//
+// Hand-authored Master Takes (`stage.take` already present) are preserved untouched.
+// Every candidate fused take is verified in the Node engine (mount + NaN scan); any take that fails rolls back cleanly.
+// POP guard (audit 2026-11-27): a boundary where a figure or a static prop would first appear inside the view, where any other
+// stage field changes (water, combat, light …) or the crowd slots change keeps its cut; the run is fused on each side of it
+// (report `splits`). Rules in docs/h2-engine-passes.md "Master Take".
+//
+// Usage:
+//   node pipeline/h2/fuse-takes.mjs <ep dir> [--dry] [--min 3] [--parts 1,2]
+// Also invoked automatically by `merge.mjs` (before `applyCarry`) when `h2/cast.json` has `"fuse_takes": 1`.
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { readJson, writeJson, log } from "../lib/common.mjs";
+import { loadEngine, camRect, figureBox } from "./engine-node.mjs";
+import { active, dayOfBar } from "./injury-lib.mjs";
+
+const TIME_SKIP = /^\W*(at (noon|dawn|dusk|sunset|sunrise|nightfall|midnight|first light|daybreak|\d)|later\b|much later|by (noon|dawn|dusk|nightfall|night|evening|morning|midday|afternoon|sunset|the time|then)|(an?|one|two|three|four|five|six|several|some|a few) (minutes?|hours?|days?)\b.*\blater|(hours?|minutes?|days?) later|that (night|evening|afternoon|morning)|the next (morning|day|night)|next (morning|day)|overnight|in the (morning|afternoon|evening|night)|after (dark|noon|midnight|an hour|two hours)|when (night|dawn|dusk) )/i;
+const SKIP_SCENE = /cold\s+open|previously|recap/i;
+
+// Object types that are NOT safe to blindly time-merge across shots (complex custom episode hooks or per-shot ride geometry)
+const UNSAFE_OBJ_TYPES = new Set([
+  "car_cabin", "transport_plane", "canopy_pov", "plate_scroll", "plate_tip", "plate_piece",
+  "train", "cablecar", "crane_hook", "mobile_crane",
+]);
+
+// Persistent static or keyframed world props that can be deduplicated across consecutive shots
+const PERSISTENT_TYPES = new Set([
+  "motes", "glow", "mg_post", "tent", "smoke", "fire", "shape", "wade", "crowd_sea",
+  "sink_bubbles", "wash_line", "razor_wire", "beam", "sandbags", "body_ramp", "body_pile",
+  "canopy_snag", "gap_arms", "tide_flow", "dead_sea", "drain_tunnel", "tidal_gate",
+  "horn_speaker", "searchlight", "precip", "embers", "current", "water", "plate_patch",
+  "prop", "furniture", "cart", "scaffold_tower", "cargo_box", "oar_float", "float_debris",
+  "blink_lights", "plank_bridge", "rope", "chain_line", "mooring", "sluice_wheel",
+  "barrier", "fence", "shelf", "campfire", "stove", "candle", "lantern", "pot", "kettle",
+  "pan", "can", "barricade", "loose_cap", "rifle_sling", "writing", "paper", "sign", "vehicle", "boat",
+]);
+
+// Doors whose `open: [[t, v], ...]` keyframes merge cleanly across shots
+const DOOR_TYPES = new Set(["hinge", "rolldoor", "slidedoor"]);
+
+// Event / one-shot / time-windowed objects whose internal times shift cleanly by +off
+const EVENT_TYPES = new Set([
+  "gunfire", "bullet_hit", "explosion", "he_burst", "ringwaves", "sparks", "impact",
+  "glass_burst", "glass_slap", "trail", "glint", "dust_puffs", "dust_billow", "splash",
+  "bell_ring", "sky_flare", "pour", "tap", "flame_jet", "ext_blast", "writing", "paper",
+  "sign", "fuel_gauge", "plate_fade", "fuel_sheet", "path_fire", "lane_fire", "wall_pour",
+  "carry_fire", "route", "parachute", "phone_ui", "screen", "tablet_ui", "board",
+  "pair_carry", "tandem_heli", "vehicle", "boat", "tractor",
+]);
+
+const clone = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
+const r1 = (v) => Math.round(v * 10) / 10;
+const r2 = (v) => Math.round(v * 100) / 100;
+const r3 = (v) => Math.round(v * 1000) / 1000;
+const idOf = (a) => a.key || String(a.who || "").split("@")[0];
+const baseOf = (w) => String(w || "").split("@")[0];
+const poseStr = (p) => (typeof p === "string" ? p : p && typeof p.base === "string" ? p.base : null);
+const numFace = (f) => (f === 1 || f === -1 ? f : null);
+
+function resolvePct(node, dur) {
+  if (Array.isArray(node)) return node.map((v) => resolvePct(v, dur));
+  if (node && typeof node === "object") {
+    const o = {};
+    for (const k of Object.keys(node)) o[k] = resolvePct(node[k], dur);
+    return o;
+  }
+  if (typeof node === "string" && /^-?[\d.]+%$/.test(node)) {
+    return r3((parseFloat(node) / 100) * dur);
+  }
+  return node;
+}
+
+// A cast character decides by its own kind (a human called "zoe" / "zack" is never a zombie); ids outside the cast fall back to names.
+function isZombieActor(a, castChars, worldVars) {
+  const w = String(a.who || "");
+  const id = baseOf(w);
+  if (/zombie/.test(String(a.expr || "")) || /@dead\b/.test(w)) return true;
+  const c = castChars[id];
+  if (c) return c.kind === "zombie";
+  if (worldVars.has(id)) return true;
+  return /^W\d+|zombie|^dead|^z[_\d]/i.test(id) || /zombie|^dead|^z[_\d]/i.test(String(a.key || ""));
+}
+
+// Stage fields fuseRun merges itself (or checks explicitly in canFusePair); gate-only fields stay per shot (applyFuseTakes).
+const HANDLED_KEYS = new Set(["plate", "cam", "actors", "objects", "crowd", "fx", "carry", "vseed", "cut", "transition", "time", "take"]);
+const GATE_ONLY_KEYS = new Set(["framing", "nearOk", "dirOk", "dirWhy", "note"]);
+const crowdSig = (st) => (st.crowd || []).map((C) => `${C.kind || ""}|${C.mix || ""}|${C.layer || ""}`).join(",");
+// Frame-wide ambience a planner wrote on only some shots of the place: it runs through the whole take (no pop, no cut)
+const AMBIENT_TYPES = new Set(["motes", "precip"]);
+// planned hidden at its shot's start (`hidden`, or a `hide` step at 0): the planned `show` later is its entry, never a pop
+const startsHidden = (a) => !!a.hidden || (a.do || []).some((q) => q && q.hide && (q.t ?? 0) <= 0.02);
+// round 3 (E040 sh_s2_041 fam_dad / mom / k1): planned `hidden` + a `show` in the shot's first 0.1 s is visible from the cut — standalone a
+// cut hides that, inside a take it pops in mid-picture: the POP guard treats it as shown at the start
+const earlyShow = (a) => (a.do || []).some((q) => q && q.show && (q.t ?? 0) <= 0.1);
+const hiddenAtCut = (a) => startsHidden(a) && !earlyShow(a);
+const hasMarks =(s) => (Array.isArray(s.marks) ? s.marks.length > 0 : !!s.marks) || !!s.motion;
+// JUMP guard (round 3): poses a figure cannot walk out of — a bridge `go` would slide the body along the floor
+const GROUNDED = /^(sit|lie|lying|kneel|prone|crawl|low_crawl|slump|dead|down|knocked|squat|crouch_low|bound|on_back|on_side|curl|fetal)/;
+// a bad leg (cast / variant / stage.injury / the actor's own `injury`, or a `hurt` on a leg already written into the take) cannot run a gap
+function hasBadLeg(M, a, m) {
+  const st = m.s.stage || {};
+  const day = st.day != null ? +st.day : dayOfBar(m.s.bar);
+  let list = [];
+  try { list = active(m.cast, a, st, day); } catch { list = []; }
+  if (list.some((e) => e.part === "leg" && e.sev === "bad")) return true;
+  return (M.actor.do || []).some((q) => q && q.hurt && typeof q.t === "number" && q.t <= m.off + 1e-3 && /leg|foot|ankle|knee/.test(JSON.stringify(q.hurt)) && !/"sev":"light"/.test(JSON.stringify(q.hurt)));
+}
+
+function downAt(A, T) {
+  let down = null;
+  for (const q of A.do || []) {
+    if (typeof q.t !== "number" || q.t > T + 1e-4) continue;
+    if (q.down !== undefined) down = q.down ? { ...(typeof q.down === "object" ? q.down : { style: q.down === true ? "back" : q.down }), _t: q.t } : null;
+    else if (q.hit && q.hit.weight === "kill" && !down) down = { style: typeof q.hit.down === "string" ? q.hit.down : "back", _t: q.t + 0.12 };
+    if (q.rise || q.getup || q.emerge) down = null;
+  }
+  return down;
+}
+
+function startsDown(a) {
+  return (a.do || []).some((q) => q.down && (q.t ?? 0) <= 0.06) || /^lie|^dead_/.test(poseStr(a.pose) || "");
+}
+
+function shown(A) {
+  return !!(A && A.cur && !A.cur.hidden && !(A.F && A.F.g && A.F.g.attrs && A.F.g.attrs.opacity === "0") && (A.cur.alpha ?? 1) > 0.05);
+}
+
+function inRect(r, x, y, h, m = 45) {
+  return x > r[0] - m && x < r[2] + m && y > r[1] - m && y - h < r[3] + m;
+}
+
+function findNaN(n) {
+  const st = [n];
+  while (st.length) {
+    const e = st.pop();
+    for (const [k, v] of Object.entries(e.attrs || {})) if (/NaN/.test(v)) return `<${e.tagName}> ${k}="${String(v).slice(0, 50)}"`;
+    if (e.style && typeof e.style.transform === "string" && /NaN/.test(e.style.transform)) return `<${e.tagName}> transform=${e.style.transform.slice(0, 50)}`;
+    st.push(...(e.children || []));
+  }
+  return null;
+}
+
+function remapActorRefs(node, map) {
+  if (!map || !map.size || node == null || typeof node !== "object") return node;
+  if (Array.isArray(node)) return node.map((v) => remapActorRefs(v, map));
+  const out = {};
+  for (const [k, v] of Object.entries(node)) {
+    if ((k === "target" || k === "actor" || k === "follow" || k === "to" || k === "by" || k === "victim" || k === "who") && typeof v === "string" && map.has(v)) {
+      out[k] = map.get(v);
+    } else if ((k === "targets" || k === "cleave" || k === "actors") && Array.isArray(v)) {
+      out[k] = v.map((x) => (typeof x === "string" && map.has(x) ? map.get(x) : remapActorRefs(x, map)));
+    } else if (k === "hits" && Array.isArray(v)) {
+      out[k] = v.map((h) => (h && typeof h === "object" ? remapActorRefs(h, map) : h));
+    } else {
+      out[k] = remapActorRefs(v, map);
+    }
+  }
+  return out;
+}
+
+// Shift all time-bearing fields inside an object by +off, clamping shot-local windows to [off, off + dur]
+function shiftObject(rawObj, off, dur, keyMap, clampWindow = false) {
+  const o = remapActorRefs(resolvePct(clone(rawObj), dur), keyMap);
+  if (typeof o.at === "number") o.at = r3(o.at + off);
+  else if (Array.isArray(o.at)) o.at = o.at.map((v) => (typeof v === "number" ? r3(v + off) : v));
+  else if (clampWindow && off > 0) o.at = r3(off);
+
+  if (typeof o.until === "number") o.until = r3(o.until + off);
+  else if (clampWindow) o.until = r3(off + dur);
+
+  if (Array.isArray(o.on)) o.on = o.on.map(([a, b]) => [r3(a + off), r3(b + off)]);
+  if (Array.isArray(o.shots)) o.shots = o.shots.map((x) => (typeof x === "number" ? r3(x + off) : x && typeof x === "object" && typeof x.t === "number" ? { ...x, t: r3(x.t + off) } : x));
+  if (Array.isArray(o.bursts)) o.bursts = o.bursts.map((b) => (Array.isArray(b) && typeof b[0] === "number" ? [r3(b[0] + off), ...b.slice(1)] : b));
+  if (Array.isArray(o.moves)) o.moves = o.moves.map((m) => (m && typeof m === "object" && typeof m.at === "number" ? { ...m, at: r3(m.at + off) } : m));
+  if (Array.isArray(o.keys)) o.keys = o.keys.map((k) => (Array.isArray(k) && typeof k[0] === "number" ? [r3(k[0] + off), ...k.slice(1)] : k));
+  if (Array.isArray(o.open)) o.open = o.open.map((k) => (Array.isArray(k) && typeof k[0] === "number" ? [r3(k[0] + off), ...k.slice(1)] : k));
+  if (Array.isArray(o.spray)) o.spray = o.spray.map(([a, b]) => [r3(a + off), r3(b + off)]);
+  if (Array.isArray(o.shake)) o.shake = o.shake.map((k) => (Array.isArray(k) && typeof k[0] === "number" ? [r3(k[0] + off), ...k.slice(1)] : k));
+  if (Array.isArray(o.flicker)) o.flicker = o.flicker.map((k) => (Array.isArray(k) && typeof k[0] === "number" ? [r3(k[0] + off), ...k.slice(1)] : k));
+  if (Array.isArray(o.sink)) o.sink = o.sink.map((k) => (Array.isArray(k) && typeof k[0] === "number" ? [r3(k[0] + off), ...k.slice(1)] : k));
+  if (Array.isArray(o.turn)) o.turn = o.turn.map((k) => (Array.isArray(k) && typeof k[0] === "number" ? [r3(k[0] + off), ...k.slice(1)] : k));
+  if (Array.isArray(o.row)) o.row = o.row.map(([a, b, ...rest]) => [r3(a + off), r3(b + off), ...rest]);
+  if (o.drop && typeof o.drop === "object" && typeof o.drop.at === "number") o.drop.at = r3(o.drop.at + off);
+  if (o.burn && typeof o.burn === "object" && typeof o.burn.at === "number") o.burn.at = r3(o.burn.at + off);
+  if (o.fade && typeof o.fade === "object" && typeof o.fade.at === "number") o.fade.at = r3(o.fade.at + off);
+  if (o.ignite && typeof o.ignite === "object" && typeof o.ignite.at === "number") o.ignite.at = r3(o.ignite.at + off);
+  if (typeof o.ignite === "number") o.ignite = r3(o.ignite + off);
+  if (o.from && o.to && typeof o.dur === "number" && o.at == null && off > 0) o.at = r3(off);
+  return o;
+}
+
+// the shot a shifted step came from (by its offset): the second remap pass touches only that shot's own steps (round 3: a time window
+// of ±0.03 s around the shot could reach the previous shot's last step and rename its target with the wrong shot's key map)
+const STEP_SRC = new WeakMap();
+function shiftStep(rawStep, off, dur, keyMap) {
+  const q = remapActorRefs(resolvePct(clone(rawStep), dur), keyMap);
+  if (typeof q.t === "number") q.t = r3(q.t + off);
+  delete q._carry;
+  STEP_SRC.set(q, off);
+  return q;
+}
+
+// Can shot `b` safely fuse onto the same Master Take as shot `a`?
+function canFusePair(a, b, plan) {
+  if (!a || !b || !a.stage || !b.stage) return { ok: false, why: "no stage" };
+  if ((a.layout && a.layout !== "full") || (b.layout && b.layout !== "full")) return { ok: false, why: "layout" };
+  if (a.stage.take || b.stage.take) return { ok: false, why: "already take" };
+  if (a.stage.plate !== b.stage.plate) return { ok: false, why: "plate" };
+  if (a.scene !== b.scene || a.segment !== b.segment) return { ok: false, why: "scene" };
+  if (Math.abs((b.start ?? 0) - (a.end ?? 0)) > 0.12) return { ok: false, why: "gap" };
+
+  const bar = String(b.bar || (plan.scenes && plan.scenes[b.scene] && plan.scenes[b.scene].bar) || "");
+  if (SKIP_SCENE.test(bar)) return { ok: false, why: "cold/recap" };
+  if (b.cut || b.stage.cut || b.transition || b.stage.transition) return { ok: false, why: "explicit cut" };
+  if (TIME_SKIP.test(String(b.narration || b.clause || ""))) return { ok: false, why: "time skip" };
+  if (a.stage.feed || b.stage.feed) return { ok: false, why: "feed" };
+  if (a.stage.look || b.stage.look) return { ok: false, why: "look" };
+  if (a.stage.slowmo || b.stage.slowmo || a.stage.time || b.stage.time) return { ok: false, why: "time/slowmo" };
+  if (a.stage.cam?.follow || b.stage.cam?.follow) return { ok: false, why: "cam.follow" };
+  if (a.stage.flash?.length || b.stage.flash?.length) return { ok: false, why: "flash" };
+  if (JSON.stringify(a.stage.tint || null) !== JSON.stringify(b.stage.tint || null)) return { ok: false, why: "tint" };
+  if (JSON.stringify(a.stage.fgOff || null) !== JSON.stringify(b.stage.fgOff || null)) return { ok: false, why: "fgOff" };
+  if (JSON.stringify(a.stage.grounds || null) !== JSON.stringify(b.stage.grounds || null)) return { ok: false, why: "grounds" };
+  // Every other stage-level field (water, combat, light, lights, day, motion, parallax, fg, wet, nvg, stealth …) is taken from the
+  // first shot only — a change across the boundary keeps the cut (2026-11-27 audit: E040 sh_s8_032 water level was dropped).
+  for (const k of new Set([...Object.keys(a.stage), ...Object.keys(b.stage)])) {
+    if (HANDLED_KEYS.has(k) || GATE_ONLY_KEYS.has(k)) continue;
+    if (JSON.stringify(a.stage[k] ?? null) !== JSON.stringify(b.stage[k] ?? null)) return { ok: false, why: `stage.${k}` };
+  }
+  // Crowds are merged slot by slot: a crowd that changes kind / count across the boundary keeps the cut (E040 sh_s1_085 lost 3 crowds).
+  if (crowdSig(a.stage) !== crowdSig(b.stage)) return { ok: false, why: "crowd-change" };
+  // build.mjs draws only the master's motion layer over the whole take: shot-level marks / motion keep their own shot.
+  if (hasMarks(a) || hasMarks(b)) return { ok: false, why: "marks" };
+
+  // Check for unsafe object types or moving vehicle/boat rides crossing the boundary
+  const movingIds = new Set();
+  for (const st of [a.stage, b.stage]) {
+    for (const o of st.objects || []) {
+      if (UNSAFE_OBJ_TYPES.has(o.type)) return { ok: false, why: `obj:${o.type}` };
+      if ((o.type === "vehicle" || o.type === "boat" || o.type === "tandem_heli") && (o.from || o.to || o.keys || o.moves || o.path)) {
+        return { ok: false, why: `moving:${o.type}` };
+      }
+      if (o.type === "phone_ui" || o.type === "screen" || o.type === "tablet_ui") {
+        return { ok: false, why: `ui:${o.type}` };
+      }
+      if (o.id && (o.type === "vehicle" || o.type === "boat" || o.type === "tandem_heli")) movingIds.add(o.id);
+    }
+  }
+  // Riders: static mg_post gunners or unchanged static seats fuse cleanly; block only if an actor boards/exits/changes ride or uses rideOn windows
+  const rideMap = (st) => new Map((st.actors || []).filter((x) => x.ride || x.rideOn || x.seat).map((x) => [idOf(x), JSON.stringify({ r: x.ride, s: x.seat, on: x.rideOn })]));
+  const rA = rideMap(a.stage), rB = rideMap(b.stage);
+  for (const [k, v] of rA) if (/\"on\":/.test(v) || (rB.has(k) && rB.get(k) !== v)) return { ok: false, why: "rider-change" };
+  for (const [k, v] of rB) if (/\"on\":/.test(v)) return { ok: false, why: "rider-window" };
+  // Block if someone is riding a vehicle/boat/heli that only exists in one of the two shots
+  for (const st of [a.stage, b.stage]) {
+    for (const x of st.actors || []) {
+      if (x.ride && typeof x.ride === "string" && movingIds.has(x.ride)) {
+        const other = st === a.stage ? b.stage : a.stage;
+        if (!(other.actors || []).some((y) => idOf(y) === idOf(x) && y.ride === x.ride)) return { ok: false, why: "rider-board" };
+      }
+    }
+  }
+  const shotHasMelee = (st) => (st.actors || []).some((x) => (x.do || []).some((q) => q.strike || q.combo || q.fend || q.pin || q.trip || q.takedown || q.clinch || q.slam));
+  // Pre-computed melee strike reach assumes exact shot-start positions (no accumulated step-ins/slides from previous shots):
+  // keep any boundary entering a melee strike shot clean unless hand-authored as a Master Take.
+  if (shotHasMelee(b.stage)) {
+    return { ok: false, why: "melee-reach" };
+  }
+  return { ok: true };
+}
+
+function fuseRun(E, runShots, cast, worldVars) {
+  const castChars = cast.characters || {};
+  const t0 = runShots[0].start;
+  const t1 = runShots[runShots.length - 1].end;
+  const totalDur = Math.max(0.5, r3(t1 - t0));
+  const masterId = runShots[0].id;
+  const firstSt = clone(runShots[0].stage);
+  const durOf = (s) => Math.max(0.2, (s.end ?? 0) - (s.start ?? 0));
+
+  // 1. Mount and measure EVERY shot in the run individually first so we know exact start/end camera & actor states
+  const measured = [];
+  for (let j = 0; j < runShots.length; j++) {
+    const s = runShots[j];
+    const d = durOf(s);
+    const off = r3(s.start - t0);
+    const S = E.mountShot(s, d);
+    E.render(S, 0, s.start);
+    const cam0 = camRect(S);
+    const startSnap = new Map();
+    for (const A of S.list) {
+      if (A.cur) { const bx = figureBox(A.F); startSnap.set(idOf(A), { x: A.cur.x, y: A.cur.y, face: numFace(A.cur.face) || 1, pose: poseStr(A.cur.pose), prop: A.cur.prop, expr: A.cur.expr, ground: A.cur.ground, hidden: !!A.cur.hidden, shown: shown(A), h: bx ? bx.h : 200 }); }
+    }
+    E.render(S, Math.max(0, d - 1 / 30), s.start + Math.max(0, d - 1 / 30));
+    const cam1 = camRect(S);
+    const endSnap = new Map();
+    for (const A of S.list) {
+      if (A.cur) {
+        const bx = figureBox(A.F);
+        endSnap.set(idOf(A), {
+          x: A.cur.x, y: A.cur.y, face: numFace(A.cur.face) || 1, pose: poseStr(A.cur.pose),
+          prop: A.cur.prop, expr: A.cur.expr, ground: A.cur.ground, hidden: !!A.cur.hidden,
+          shown: shown(A), h: bx ? bx.h : 200, dead: downAt(A, d),
+          inFrame: inRect(cam1.r, A.cur.x, A.cur.y, bx ? bx.h : 200),
+        });
+      }
+    }
+    measured.push({ s, j, d, off, S, cam0, cam1, startSnap, endSnap, cast });
+  }
+
+  // POP guard (2026-11-27 audit: 23 figures appeared out of nowhere inside E040 takes): at boundary j the viewer sees the previous
+  // shot's last framing gliding into shot j's first one — anything that would first appear inside either view keeps the cut there.
+  const splits = new Map(); // j -> [why]
+  const addSplit = (j, why) => { if (!splits.has(j)) splits.set(j, []); splits.get(j).push(why); };
+  const seenAt = (j, x, y, h) => {
+    if (j <= 0 || x == null || y == null) return false;
+    const rs = [measured[j - 1].cam1.r, measured[j].cam0.r];
+    return rs.some((r) => x > r[0] - 0.2 * h && x < r[2] + 0.2 * h && y > r[1] + 4 && y - h < r[3] - 4);
+  };
+  const objSeenAt = (j, o) => {
+    if (j <= 0) return false;
+    if (o.x == null || o.y == null) return true; // frame-wide (smoke, precip, glow …): a new one is a visible change
+    const rs = [measured[j - 1].cam1.r, measured[j].cam0.r];
+    return rs.some((r) => o.x > r[0] - 60 && o.x < r[2] + 60 && o.y > r[1] - 60 && o.y < r[3] + 260);
+  };
+
+  // 2. Camera spline (`cam.keys`) — silky continuous curve across the whole run, smoothly bridging any cut delta
+  const camKeys = [];
+  const pushCam = (t, c) => {
+    const pt = [r1(c.x), r1(c.y), +c.z.toFixed(4)];
+    if (camKeys.length && Math.abs(camKeys[camKeys.length - 1][0] - t) < 0.04) {
+      camKeys[camKeys.length - 1] = [r2(t), pt];
+    } else {
+      camKeys.push([r2(t), pt]);
+    }
+  };
+  for (const m of measured) {
+    const C = m.s.stage.cam || {};
+    if (m.j === 0) {
+      pushCam(0, m.cam0);
+    } else {
+      const prev = camKeys[camKeys.length - 1][1];
+      const dist = Math.hypot(m.cam0.x - prev[0], m.cam0.y - prev[1]);
+      const zr = Math.abs(Math.log((m.cam0.z || 1) / (prev[2] || 1)));
+      // If shot j starts at a different framing than shot j-1 ended on, glide smoothly over 0.7s instead of jumping!
+      if (dist > 6 || zr > 0.015) {
+        // calm camera (SHOT_GUIDE §4): a big re-frame glides longer (0.75 s → 1.3 s) instead of whipping across the plate
+        const fw = Math.max(200, (m.cam0.r && m.cam0.r[2] - m.cam0.r[0]) || 1920);
+        const big = Math.min(1, dist / fw + zr / 0.6);
+        const glideT = Math.min(m.off + 0.75 + 0.55 * big, m.off + m.d * 0.45);
+        pushCam(glideT, m.cam0);
+      }
+    }
+    // Preserve any internal mid-shot cam.keys
+    if (Array.isArray(C.keys) && C.keys.length > 2) {
+      for (let ki = 1; ki < C.keys.length - 1; ki++) {
+        const kt = typeof C.keys[ki][0] === "string" ? (parseFloat(C.keys[ki][0]) / 100) * m.d : C.keys[ki][0];
+        if (kt > 0.1 && kt < m.d - 0.1) {
+          const kv = C.keys[ki][1];
+          pushCam(m.off + kt, { x: kv[0], y: kv[1], z: kv[2] || 1 });
+        }
+      }
+    }
+    pushCam(m.off + m.d, m.cam1);
+  }
+
+  // 3. Actors — fuse persistent actors, chain adjacent `go` steps seamlessly, deduplicate corpses, rename reused zombie keys
+  const masterActors = []; // [{ actor, key, who, base, isZ, dead, lastEnd, lastShotJ, lastGoEnd, hidden }]
+  const byKey = new Map();
+  const usedKeys = new Set();
+  const keyMaps = measured.map(() => new Map()); // per-shot oldKey -> newKey
+
+  const allocKey = (wanted, j) => {
+    if (!usedKeys.has(wanted)) { usedKeys.add(wanted); return wanted; }
+    let k = `${wanted}__s${j}`;
+    let n = 2;
+    while (usedKeys.has(k)) k = `${wanted}__s${j}_${n++}`;
+    usedKeys.add(k);
+    return k;
+  };
+
+  for (const m of measured) {
+    const rawActors = m.s.stage.actors || [];
+    const matchedThisShot = new Set();
+    const kmap = keyMaps[m.j];
+
+    for (const rawA of rawActors) {
+      const a = resolvePct(clone(rawA), m.d);
+      const rawKey = idOf(a);
+      const isZ = isZombieActor(a, castChars, worldVars);
+      const aStartsDown = startsDown(a);
+      const stSnap = m.startSnap.get(rawKey);
+      const enSnap = m.endSnap.get(rawKey);
+
+      // Try matching an existing master actor
+      let M = byKey.get(rawKey);
+      if (M && matchedThisShot.has(M)) M = null;
+      if (!M && !isZ) {
+        // Non-zombie unique cast match by base `who`
+        const cands = masterActors.filter((x) => !matchedThisShot.has(x) && x.base === baseOf(a.who) && !x.dead);
+        if (cands.length === 1 && rawActors.filter((r) => baseOf(r.who) === baseOf(a.who)).length === 1) M = cands[0];
+      }
+
+      // Case 1: Existing master actor is ALREADY DEAD
+      if (M && M.dead) {
+        if (aStartsDown) {
+          // Shot j just copy-pasted the dead corpse from shot j-1 — skip duplicating it!
+          matchedThisShot.add(M);
+          continue;
+        }
+        // Planner reused the key (e.g. "z1") for a BRAND NEW live zombie! Allocate a fresh key and remap refs in shot j!
+        M = null;
+      }
+
+      // Also check if `aStartsDown` is a corpse copy matching ANY already-dead zombie within 95 px (even if renamed)
+      if (!M && isZ && aStartsDown) {
+        const nearDead = masterActors.find((x) => x.dead && x.isZ && !matchedThisShot.has(x) && x.lastEnd && Math.hypot(x.lastEnd.x - a.x, x.lastEnd.y - a.y) < 95);
+        if (nearDead) {
+          matchedThisShot.add(nearDead);
+          if (rawKey !== nearDead.key) kmap.set(rawKey, nearDead.key);
+          continue;
+        }
+      }
+
+      if (!M) {
+        // Brand new actor entering in shot j — inside the view it would pop in: keep the cut
+        if (m.j > 0 && !hiddenAtCut(a) && stSnap && (stSnap.shown || earlyShow(a)) && seenAt(m.j, stSnap.x, stSnap.y, stSnap.h)) addSplit(m.j, `pop:${rawKey}`);
+        const finalKey = allocKey(rawKey, m.j);
+        if (finalKey !== rawKey) kmap.set(rawKey, finalKey);
+        const actorObj = { ...a, key: finalKey };
+        const shiftedDo = (a.do || []).map((q) => shiftStep(q, m.off, m.d, kmap));
+        if (m.j > 0) {
+          // a later entrant stays hidden until its boundary (a planned hidden start keeps only its own `show`: no 1-frame flash)
+          actorObj.hidden = true;
+          if (!startsHidden(a)) shiftedDo.unshift({ t: r3(Math.max(0, m.off - 0.02)), show: true });
+        }
+        actorObj.do = shiftedDo.sort((p, q) => (p.t ?? 0) - (q.t ?? 0));
+        const rec = {
+          actor: actorObj, key: finalKey, who: a.who, base: baseOf(a.who), isZ,
+          // NEVER mark a living human lying/wounded (e.g. tanner on a stretcher) as dead — only dead zombies!
+          dead: isZ && (!!(enSnap && enSnap.dead && !enSnap.dead.alive) || aStartsDown),
+          lastEnd: enSnap, lastShotJ: m.j, hidden: !!(enSnap && enSnap.hidden),
+          lastGoEnd: lastGoEndTime(actorObj.do),
+        };
+        masterActors.push(rec);
+        byKey.set(finalKey, rec);
+        matchedThisShot.add(rec);
+        continue;
+      }
+
+      // Case 2: Continuing an EXISTING live actor M into shot j!
+      matchedThisShot.add(M);
+      if (rawKey !== M.key) kmap.set(rawKey, M.key);
+
+      const prevEnd = M.lastEnd || { x: M.actor.x, y: M.actor.y, face: M.actor.face || 1, pose: poseStr(M.actor.pose), prop: M.actor.prop, expr: M.actor.expr, ground: M.actor.ground };
+      const curStart = stSnap || { x: a.x, y: a.y, face: a.face || 1, pose: poseStr(a.pose), prop: a.prop, expr: a.expr, ground: a.ground };
+      const newSteps = [];
+
+      // If M was hidden at end of previous shot and now appears, show it
+      if (M.hidden && !hiddenAtCut(a)) {
+        if (stSnap && (stSnap.shown || earlyShow(a)) && seenAt(m.j, stSnap.x, stSnap.y, stSnap.h)) addSplit(m.j, `pop:${M.key}`);
+        newSteps.push({ t: r3(m.off), show: true });
+        M.hidden = false;
+      }
+
+      // Ground change
+      if ((a.ground || null) !== (prevEnd.ground || null) && a.ground !== undefined) {
+        newSteps.push({ t: r3(m.off), ground: a.ground });
+      }
+      // Prop change
+      if (JSON.stringify(a.prop ?? null) !== JSON.stringify(prevEnd.prop ?? null) && a.prop !== undefined) {
+        newSteps.push({ t: r3(m.off), prop: a.prop });
+      }
+      // Expression change
+      if (a.expr && a.expr !== prevEnd.expr) {
+        newSteps.push({ t: r3(m.off), expr: a.expr });
+      }
+      // Facing change — NEVER emit if actor has a go / strike / combo / gunfire / face step within 1.25 s (avoids FLIP)
+      const shiftedDo = (a.do || []).map((q) => shiftStep(q, m.off, m.d, kmap));
+      // round 3 (E040 fight-read FLIP: mercer sh_s1_021 8.48 → 9.53, you sh_s3_018 2.80 → 3.69): a cut used to hide a turn back at the
+      // start of the next shot; inside a take two turns within 1.2 s are a spin on the spot. Hold the planned turn until 1.25 s after the
+      // last one when that still lands before the figure's next action in this shot.
+      {
+        const lastFace = [...M.actor.do].reverse().find((q) => q && typeof q.t === "number" && q.t <= m.off + 1e-3 && numFace(q.face));
+        const ft = shiftedDo.find((q) => typeof q.t === "number" && q.t <= m.off + 1.2 && numFace(q.face));
+        if (lastFace && ft && numFace(ft.face) !== numFace(lastFace.face) && ft.t - lastFace.t < 1.25) {
+          const want = r3(lastFace.t + 1.25);
+          const nextAct = shiftedDo.find((q) => q !== ft && typeof q.t === "number" && q.t > ft.t && (q.go || q.strike || q.combo || q.shove || q.kick || q.aim || q.fire));
+          const shoots = (m.s.stage.objects || []).some((o) => o.type === "gunfire" && o.actor === rawKey && (o.shots || []).some((x) => typeof x === "number" && x + m.off < want + 0.1));
+          if (want < m.off + m.d - 0.2 && (!nextAct || nextAct.t > want + 0.05) && !shoots) ft.t = want;
+        }
+      }
+      // a dead one's first move in this shot that only nudges it back (≤ 0.4 figure heights / 12 px from where it stands) turns it round for a
+      // moment (E040 sh_s4_005 z20: 13 px back, then the charge) — fold it into the next move, which then starts when it did
+      if (isZ) {
+        const gs = shiftedDo.filter((q) => q.go && Array.isArray(q.go.to) && typeof q.t === "number").sort((p, q) => p.t - q.t);
+        const g0 = gs[0], g1 = gs[1], hh = Math.max(40, (prevEnd && prevEnd.h) || 200);
+        if (g0 && g1 && g0.t <= m.off + 0.3 && Math.hypot(g0.go.to[0] - prevEnd.x, (g0.go.to[1] ?? prevEnd.y) - prevEnd.y) < Math.max(12, 0.4 * hh) && g1.t - (g0.t + (g0.go.dur || 0.6)) < 0.15) {
+          g1.go = { ...g1.go, dur: r2((g1.go.dur || 0.6) + (g1.t - g0.t)) }; g1.t = g0.t;
+          shiftedDo.splice(shiftedDo.indexOf(g0), 1);
+        }
+      }
+      const firstGo = shiftedDo.find((q) => q.go && typeof q.t === "number");
+      const ACT = /^(strike|fend|pin|combo|shoot|gunfire|trip|takedown|clinch|slam|grip|grab|kick|stab|shove|push|attack)$/;
+      const hasEarlyTurnOrAct = shiftedDo.some((q) => typeof q.t === "number" && q.t <= m.off + 1.25 && (q.go || q.face !== undefined || Object.keys(q).some((k) => ACT.test(k))))
+        || (m.s.stage.objects || []).some((o) => o.type === "gunfire" && o.actor === rawKey);
+      if (numFace(a.face) && numFace(prevEnd.face) && numFace(a.face) !== numFace(prevEnd.face)) {
+        if (!hasEarlyTurnOrAct) newSteps.push({ t: r3(m.off + 0.02), face: a.face });
+      }
+
+      // Skip position-reconciliation walk for seated / riding actors (mg_post gunners, seated drivers)
+      const isRider = !!(a.ride || a.seat || M.actor.ride || M.actor.seat);
+      const keepY = !(a.ground || prevEnd.ground);
+      const dist = Math.hypot(curStart.x - prevEnd.x, keepY ? curStart.y - prevEnd.y : 0);
+      const hasMeleeInShot = shiftedDo.some((q) => q.strike || q.combo || q.fend || q.pin || q.trip || q.takedown || q.clinch || q.slam);
+      // Check if any OTHER living actor in shot j starts/moves near prevEnd — if so, reconcile cleanly so allies never overlap!
+      const nearOtherLiving = !isZ && rawActors.some((o) => idOf(o) !== rawKey && !isZombieActor(o, castChars, worldVars) && Math.hypot((o.x ?? 0) - prevEnd.x, (o.y ?? 0) - prevEnd.y) < 65);
+
+      if (isRider) {
+        // Keep rider steps cleanly shifted; never inject a walk
+      } else if (!isZ && M.lastGoEnd != null && firstGo && Math.abs(m.off - M.lastGoEnd) <= 0.25 && firstGo.t - m.off <= 0.25) {
+        // CONTINUOUS MOTION: snap living actor's next `go` right onto `M.lastGoEnd` (0.00 s gap) so `actorState` preserves speed & walk phase!
+        firstGo.t = r3(Math.min(firstGo.t, M.lastGoEnd));
+      } else if (isZ && firstGo && firstGo.go && Array.isArray(firstGo.go.to)) {
+        // Keep zombie charge speed exact when starting from prevEnd instead of curStart (avoids fight-read SLOW)
+        const origDist = Math.hypot(firstGo.go.to[0] - curStart.x, (firstGo.go.to[1] ?? curStart.y) - curStart.y);
+        const actualDist = Math.hypot(firstGo.go.to[0] - prevEnd.x, (firstGo.go.to[1] ?? prevEnd.y) - prevEnd.y);
+        if (origDist > 10 && actualDist > 10 && firstGo.go.dur != null) {
+          firstGo.go.dur = r2(Math.max(0.25, firstGo.go.dur * (actualDist / origDist)));
+        }
+      } else {
+        // Position reconciliation: reconcile if real drift > 24 px (or > 6 px before melee / near another ally) and no early `go` already moves them
+        const minDrift = (hasMeleeInShot || nearOtherLiving) ? 6 : 24;
+        if (dist > minDrift && !(firstGo && firstGo.t <= m.off + 0.6)) {
+          const firstAct = shiftedDo.find((q) => typeof q.t === "number" && Object.keys(q).some((k) => ACT.test(k)));
+          let dur = Math.min(1.0, Math.max(0.25, dist / (dist > 170 ? 310 : 150)));
+          const lim = Math.min(firstGo ? firstGo.t - m.off - 0.06 : 99, firstAct ? firstAct.t - m.off - 0.08 : 99);
+          dur = Math.min(dur, lim);
+          // JUMP guard (round 3, 2026-11-27: E040 sh_s1_040..044 Tanner, a bad right leg, sat on the floor and slid 361 px in 0.56 s):
+          // a bridge walk is only for someone who can walk there believably — on their feet, no bad leg, not bound, at a human pace.
+          // Seated / lying / bound / bad-leg figures always keep the cut (the camera may pan onto them later in the shot); a bridge that
+          // is only too fast keeps the cut when the viewer can see it, off-frame it stays an invisible walk.
+          const h = Math.max(40, prevEnd.h || curStart.h || 200);
+          const why = [];
+          const wasHidden = !!prevEnd.hidden || prevEnd.shown === false; // nobody saw where it ended: a re-entry, not a slide
+          if (GROUNDED.test(prevEnd.pose || "") || GROUNDED.test(curStart.pose || "")) why.push("pose");
+          if (a.bound || M.actor.bound || hasBadLeg(M, a, m)) why.push("injury");
+          const fast = dur < 0.4 || dist / Math.max(0.05, dur) > 3.0 * h;
+          const visible = seenAt(m.j, prevEnd.x, prevEnd.y, h) || seenAt(m.j, curStart.x, curStart.y, h);
+          if (fast && visible) why.push("speed");
+          if (why.length && !wasHidden) addSplit(m.j, `jump:${M.key}(${why.join("+")})`);
+          else if (wasHidden) {
+            // hidden at the end of the shot before: move it to its planned start while still hidden (it shows at m.off) — a walk after the
+            // show would slide it across the picture
+            newSteps.push({ t: r3(Math.max(0, m.off - 0.05)), go: { to: [Math.round(curStart.x), keepY ? Math.round(curStart.y) : Math.round(prevEnd.y)], gait: "walk", dur: 0.03 } });
+          } else if (dur >= 0.16 && dist / dur <= 750) {
+            newSteps.push({ t: r3(m.off + 0.01), go: { to: [Math.round(curStart.x), keepY ? Math.round(curStart.y) : Math.round(prevEnd.y)], gait: dist / dur > 230 ? "run" : "walk", dur: r2(dur) } });
+          }
+        }
+      }
+
+      // Pose transition (only when pose string genuinely changed and not immediately overwritten within 0.85 s — avoids JITTER)
+      const np = poseStr(a.pose), pp = poseStr(prevEnd.pose);
+      const hasEarlyPose = shiftedDo.some((q) => typeof q.t === "number" && q.t <= m.off + 0.85 && (q.pose || q.brace || q.cycle || q.go || Object.keys(q).some((k) => ACT.test(k))));
+      if (np && np !== pp && !hasEarlyPose) {
+        newSteps.push({ t: r3(m.off), pose: np, blend: 0.28 });
+      }
+
+      M.actor.do.push(...newSteps, ...shiftedDo);
+      M.actor.do.sort((p, q) => (p.t ?? 0) - (q.t ?? 0));
+      M.lastEnd = enSnap || M.lastEnd;
+      M.lastShotJ = m.j;
+      M.hidden = !!(enSnap && enSnap.hidden);
+      if (isZ && enSnap && enSnap.dead && !enSnap.dead.alive) M.dead = true;
+      M.lastGoEnd = lastGoEndTime(M.actor.do);
+    }
+
+    // Any live actor from an earlier shot NOT present in shot j: if off-frame, hide cleanly at off_j
+    for (const M of masterActors) {
+      if (matchedThisShot.has(M) || M.dead || M.hidden) continue;
+      if (M.lastEnd && !M.lastEnd.inFrame) {
+        M.actor.do.push({ t: r3(m.off), hide: true });
+        M.hidden = true;
+      }
+    }
+  }
+
+  // Second pass: remap any cross-actor references inside steps that targeted an actor renamed later in the same shot
+  // (already done per-shot via `kmap` for actors processed before; do a quick pass on each shot's steps if needed — handled cleanly by remapping AFTER collecting kmap!)
+  // Wait: let's guarantee every shot j's steps & objects see the COMPLETE kmap[j] by building kmap[j] BEFORE shifting!
+  // (Since zombie waves are usually listed AFTER heroes in actors[], let's run a lightweight remap on steps added in shot j!)
+  for (const m of measured) {
+    const kmap = keyMaps[m.j];
+    if (!kmap.size) continue;
+    for (const M of masterActors) {
+      M.actor.do = M.actor.do.map((q) => (q && STEP_SRC.get(q) === m.off ? remapActorRefs(q, kmap) : q));
+    }
+  }
+
+  // 4. Crowds — merge matching crowds across shots into ONE continuous crowd with `phases` and shifted `kill` waves (ZERO seed teleports!)
+  const masterCrowds = [];
+  for (const m of measured) {
+    const cList = m.s.stage.crowd || [];
+    for (let ci = 0; ci < cList.length; ci++) {
+      const C = resolvePct(clone(cList[ci]), m.d);
+      if (m.j === 0 || ci >= masterCrowds.length) {
+        // First appearance of this crowd slot
+        if (m.j > 0) {
+          // Shift its own phases/kills by +off
+          if (Array.isArray(C.phases)) C.phases = C.phases.map((p) => ({ ...p, at: r3((p.at || 0) + m.off) }));
+          if (C.kill) {
+            const ks = Array.isArray(C.kill) ? C.kill : [C.kill];
+            C.kill = ks.map((W) => ({ ...W, at: r3((W.at || 0) + m.off) }));
+          }
+          if (C.at == null) C.at = r3(m.off);
+        }
+        masterCrowds.push(C);
+      } else {
+        const MC = masterCrowds[ci];
+        if (MC.kind === C.kind && (MC.mix || "") === (C.mix || "") && (MC.layer || "") === (C.layer || "")) {
+          // Merge shot j's movement into MC.phases (keeping MC's original seed & members — ZERO teleport!)
+          const phase = { at: r3(m.off), behavior: C.behavior || MC.behavior || "still" };
+          if (C.go) phase.go = C.go;
+          if (C.face) phase.face = C.face;
+          if (C.gait) phase.gait = C.gait;
+          (MC.phases ||= []).push(phase);
+          if (Array.isArray(C.phases)) {
+            for (const p of C.phases) MC.phases.push({ ...p, at: r3((p.at || 0) + m.off) });
+          }
+          if (C.kill) {
+            const ks = Array.isArray(C.kill) ? C.kill : [C.kill];
+            const prevK = MC.kill ? (Array.isArray(MC.kill) ? MC.kill : [MC.kill]) : [];
+            MC.kill = [...prevK, ...ks.map((W) => ({ ...W, at: r3((W.at || 0) + m.off) }))];
+          }
+        }
+      }
+    }
+  }
+
+  // 5. Objects — deduplicate static props, merge door keyframes, time-shift gunfire & events
+  const masterObjects = [];
+  const doorsByKey = new Map();
+  const staticObjs = [];
+
+  for (const m of measured) {
+    const kmap = keyMaps[m.j];
+    for (const rawO of m.s.stage.objects || []) {
+      const t = rawO.type;
+      if (DOOR_TYPES.has(t)) {
+        const dk = `${t}:${rawO.door || rawO.id || "d"}`;
+        const o = shiftObject(rawO, m.off, m.d, kmap, false);
+        const existing = doorsByKey.get(dk);
+        if (!existing) {
+          doorsByKey.set(dk, o);
+          masterObjects.push(o);
+        } else if (Array.isArray(o.open) && o.open.length) {
+          existing.open = [...(existing.open || []), ...o.open].sort((a, b) => a[0] - b[0]);
+          // Deduplicate colliding timestamps
+          const dedup = [];
+          for (const k of existing.open) {
+            if (dedup.length && Math.abs(dedup[dedup.length - 1][0] - k[0]) < 0.04) dedup[dedup.length - 1] = k;
+            else dedup.push(k);
+          }
+          existing.open = dedup;
+        }
+        continue;
+      }
+
+      if (PERSISTENT_TYPES.has(t)) {
+        // Check if this exact static prop already exists in masterObjects
+        const hasAnim = !!(rawO.moves || rawO.keys || rawO.drop || rawO.open || rawO.ignite || rawO.at != null || rawO.until != null || (t === "writing" && rawO.dur != null));
+        if (!hasAnim) {
+          const match = staticObjs.find((x) => x.type === t && (
+            (rawO.id && x.id === rawO.id) ||
+            (t === "writing" && JSON.stringify(rawO) === JSON.stringify(x._raw)) ||
+            (t !== "writing" && rawO.x != null && x.x != null && Math.hypot(rawO.x - x.x, (rawO.y || 0) - (x.y || 0)) < 8 && (rawO.kind || "") === (x.kind || "") && (rawO.prop || "") === (x.prop || "")) ||
+            (rawO.x == null && x.x == null && JSON.stringify(rawO) === JSON.stringify(x._raw))
+          ));
+          if (match) {
+            if (match.until != null) match.until = r3(m.off + m.d);
+            continue;
+          }
+          const o = shiftObject(rawO, m.off, m.d, kmap, t === "writing" || t === "paper" || t === "sign");
+          if (m.j > 0 && !AMBIENT_TYPES.has(t)) {
+            // a static prop first planned in a later shot starts there (before: drawn from the take's first frame) …
+            if (o.at == null) o.at = r3(m.off);
+            // … and appearing in view mid-take is a pop: keep the cut
+            if (objSeenAt(m.j, o)) addSplit(m.j, `prop:${t}`);
+          }
+          Object.defineProperty(o, "_raw", { value: rawO, enumerable: false });
+          staticObjs.push(o);
+          masterObjects.push(o);
+          continue;
+        }
+        // Animated persistent prop (e.g. rifle_sling drop, loose_cap moves, animated writing)
+        masterObjects.push(shiftObject(rawO, m.off, m.d, kmap, true));
+        continue;
+      }
+
+      // Event / gunfire / FX objects: shift all times by +off
+      const clampWin = !["gunfire", "bullet_hit", "explosion", "he_burst", "ringwaves", "sparks", "impact", "dust_puffs", "splash"].includes(t);
+      masterObjects.push(shiftObject(rawO, m.off, m.d, kmap, clampWin));
+    }
+  }
+
+  // 6. Stage FX (shake, hitshake, punch, flash)
+  let masterFx = null;
+  for (const m of measured) {
+    const fx = m.s.stage.fx;
+    if (!fx) continue;
+    masterFx ||= {};
+    for (const k of ["punch", "shake", "hitshake", "flash"]) {
+      if (!Array.isArray(fx[k])) continue;
+      (masterFx[k] ||= []).push(...fx[k].map((row) => [r3(row[0] + m.off), ...row.slice(1)]));
+    }
+  }
+
+  // Also avoid fusing a non-fight shot with a fight shot when it would pull slow background zombies into fight-read SLOW
+  const FIGHT_OBJ = (st) => (st.objects || []).some((o) => o.type === "gunfire") || (st.actors || []).some((x) => (x.do || []).some((q) => q.strike || q.combo || q.hit));
+  // If any zombie in a fused fight stage has a creeping shamble/slow run, keep zombie charge pace brisk (handled below in fuseRun).
+  const runHasFight = runShots.some((s) => FIGHT_OBJ(s.stage));
+  if (runHasFight) {
+    const pm = E.plates[firstSt.plate] || {};
+    const gr = pm.ground || [[540, 120], [1080, 260]];
+    const hAt = (y) => {
+      const u = (y - gr[0][0]) / ((gr[1][0] - gr[0][0]) || 1);
+      return Math.max(40, gr[0][1] + (gr[1][1] - gr[0][1]) * u);
+    };
+    for (const M of masterActors) {
+      if (!M.isZ) continue;
+      let cx = M.actor.x, cy = M.actor.y;
+      for (const q of M.actor.do || []) {
+        if (!q || !q.go || !Array.isArray(q.go.to)) continue;
+        const tx = q.go.to[0], ty = q.go.to[1] ?? cy;
+        const dpx = Math.hypot(tx - cx, ty - cy);
+        const h = Math.max(hAt((cy + ty) / 2), (M.lastEnd && M.lastEnd.h) || 0);
+        const gait = q.go.gait || "walk";
+        const du = q.go.dur || 0.6;
+        if (/^(run|sprint|lunge|charge)/.test(gait) && dpx > 0.4 * h && (dpx / Math.max(0.05, du)) < 2.2 * h) {
+          q.go.dur = r2(Math.max(0.22, dpx / (2.55 * h)));
+        } else if (/^(shamble|walk)/.test(gait) && du >= 0.8 && dpx > 2 && (dpx / Math.max(0.05, du)) < 0.45 * h) {
+          q.go.gait = "run";
+          q.go.dur = r2(Math.max(0.22, dpx / (2.4 * h)));
+        }
+        cx = tx; cy = ty;
+      }
+    }
+  }
+
+  if (splits.size) {
+    return { ok: false, splits: [...splits.entries()].sort((p, q) => p[0] - q[0]).map(([j, why]) => ({ j, why: why.join(" ") })) };
+  }
+
+  // Assemble the Master Stage
+  const masterStage = {
+    ...firstSt,
+    vseed: firstSt.vseed || masterId,
+    cam: { ease: (firstSt.cam && firstSt.cam.ease) || "inOut", keys: camKeys },
+    actors: masterActors.map((x) => x.actor),
+    objects: masterObjects,
+  };
+  if (masterCrowds.length) masterStage.crowd = masterCrowds;
+  else delete masterStage.crowd;
+  if (masterFx) masterStage.fx = masterFx;
+  else delete masterStage.fx;
+  delete masterStage.carry;
+  delete masterStage.time;
+  delete masterStage.take;
+  // threat-check reads the collapsed take (the master's stage): every shot's own `nearOk` reason covers the whole take
+  const nearWhy = [...new Set(runShots.map((s) => s.stage.nearOk).filter(Boolean))];
+  if (nearWhy.length) masterStage.nearOk = nearWhy.join(" · ");
+
+  // 7. Self-verification in Node engine: mount + sample 12 points across 0..totalDur for zero throws & zero NaNs!
+  try {
+    const S = E.mountShot({ id: masterId, stage: masterStage }, totalDur);
+    const nSamples = Math.min(24, Math.max(8, Math.ceil(totalDur / 2.0)));
+    for (let k = 0; k <= nSamples; k++) {
+      const tt = Math.min(totalDur - 0.01, (totalDur * k) / nSamples);
+      E.render(S, tt, t0 + tt);
+      const nan = findNaN(S.svg);
+      if (nan) return { ok: false, err: `NaN at t=${tt.toFixed(2)}s: ${nan}` };
+    }
+  } catch (e) {
+    return { ok: false, err: `engine error: ${String(e && e.message || e).slice(0, 120)}` };
+  }
+
+  return { ok: true, masterId, totalDur, masterStage, ids: runShots.map((s) => s.id) };
+}
+
+function lastGoEndTime(doList) {
+  let best = null;
+  for (const q of doList || []) {
+    if (q && q.go && typeof q.t === "number") {
+      const end = q.t + (q.go.dur || 0.8);
+      if (best == null || end > best) best = end;
+    }
+  }
+  return best;
+}
+
+export function applyFuseTakes(dir, plan, opts = {}) {
+  const cast = readJson(path.join(dir, "h2", "cast.json"), {});
+  if (!opts.force && !cast.fuse_takes) return null;
+  const minLen = opts.minLen ?? 2;
+  const onlyParts = opts.parts ? new Set(opts.parts) : null;
+  const E = loadEngine(dir);
+  const worldVars = new Set(Object.keys((E.ctx.H2_DATA.world || {}).variants || {}));
+
+  const shots = plan.shots || [];
+  const byIdStart = new Map(shots.map((s) => [s.id, s.start ?? 0]));
+  // Strip any previously auto-fused takes first? merge.mjs starts fresh from part files, so part files' hand-authored
+  // `stage.take` (with `_autoFuse` absent) are preserved automatically!
+  const runs = [];
+  let cur = [];
+  for (let i = 0; i < shots.length; i++) {
+    const s = shots[i];
+    if (!s.stage || !s.stage.plate || (s.layout && s.layout !== "full") || s.stage.take) {
+      if (cur.length >= minLen) runs.push(cur);
+      cur = [];
+      continue;
+    }
+    if (onlyParts && !onlyParts.has(s.story_part)) {
+      if (cur.length >= minLen) runs.push(cur);
+      cur = [];
+      continue;
+    }
+    if (!cur.length) {
+      cur = [s];
+    } else {
+      const chk = canFusePair(cur[cur.length - 1], s, plan);
+      if (chk.ok) cur.push(s);
+      else {
+        if (cur.length >= minLen) runs.push(cur);
+        cur = [s];
+      }
+    }
+  }
+  if (cur.length >= minLen) runs.push(cur);
+
+  const rep = { runs: runs.length, fused: 0, shotsFused: 0, failed: [], splits: [], items: [] };
+  const queue = [...runs];
+  while (queue.length) {
+    const run = queue.shift();
+    const res = fuseRun(E, run, cast, worldVars);
+    if (!res.ok && res.splits) {
+      // keep a real cut at every POP boundary and fuse the pieces on each side (carry.mjs handles those cuts as before)
+      let from = 0;
+      for (const sp of res.splits) {
+        rep.splits.push({ at: run[sp.j].id, part: run[sp.j].story_part, plate: run[0].stage.plate, why: sp.why });
+        if (sp.j - from >= minLen) queue.push(run.slice(from, sp.j));
+        from = sp.j;
+      }
+      if (run.length - from >= minLen) queue.push(run.slice(from));
+      continue;
+    }
+    if (!res.ok) {
+      rep.failed.push({ id: run[0].id, count: run.length, plate: run[0].stage.plate, err: res.err });
+      continue;
+    }
+    const t0 = run[0].start;
+    for (let k = 0; k < run.length; k++) {
+      const s = run[k];
+      const own = s.stage;
+      const off = Math.max(0, r3(s.start - t0));
+      const st = clone(res.masterStage);
+      st.time = { offset: off, dur: res.totalDur };
+      st.take = { master: res.masterId, idx: k, count: run.length, offset: off, dur: res.totalDur, ids: res.ids, auto: true };
+      // gate-only fields stay the shot's own (framing band, director / threat notes); the master keeps the take-wide nearOk
+      for (const g of GATE_ONLY_KEYS) {
+        if (k === 0 && g === "nearOk") continue;
+        if (own[g] !== undefined) st[g] = clone(own[g]);
+        else delete st[g];
+      }
+      s.stage = st;
+    }
+    rep.fused++;
+    rep.shotsFused += run.length;
+    rep.items.push({
+      master: res.masterId,
+      last: run[run.length - 1].id,
+      part: run[0].story_part,
+      plate: run[0].stage.plate,
+      shots: run.length,
+      dur: r1(res.totalDur),
+      actors: res.masterStage.actors.length,
+      crowds: (res.masterStage.crowd || []).length,
+    });
+  }
+
+  rep.items.sort((p, q) => (byIdStart.get(p.master) ?? 0) - (byIdStart.get(q.master) ?? 0));
+  if (opts.report !== false) writeJson(path.join(dir, "h2", "fuse_report.json"), rep);
+  if (!opts.quiet) {
+    log(`fuse-takes (Master Take compiler): ${rep.fused} takes (${rep.shotsFused} shots → ${rep.fused} continuous stages) from ${rep.runs} runs${rep.splits.length ? ` · ${rep.splits.length} cut(s) kept against pop-ins` : ""}${rep.failed.length ? ` · ${rep.failed.length} skipped` : ""}${opts.report === false ? "" : " → h2/fuse_report.json"}`);
+    for (const f of rep.failed) log(`  ! SKIP ${f.id} (${f.count}sh ${f.plate}): ${f.err}`);
+  }
+  return rep;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2);
+  const dir = path.resolve(args.find((a) => !a.startsWith("--")) || ".");
+  const dry = args.includes("--dry");
+  const mi = args.indexOf("--min");
+  const minLen = mi >= 0 ? Number(args[mi + 1]) || 2 : 2;
+  const pi = args.indexOf("--parts");
+  const parts = pi >= 0 ? String(args[pi + 1]).split(",").map(Number).filter(Boolean) : null;
+  const sp = path.join(dir, "shots.json");
+  const plan = readJson(sp);
+  const rep = applyFuseTakes(dir, plan, { force: true, minLen, parts, report: !dry });
+  if (!dry) writeJson(sp, plan);
+  if (dry && rep) {
+    for (const it of rep.items) {
+      console.log(`  P${String(it.part).padStart(2, "0")} ${it.master}..${it.last} (${it.shots}sh, ${it.dur}s, ${it.plate}) actors=${it.actors} crowds=${it.crowds}`);
+    }
+  }
+}

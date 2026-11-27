@@ -17,6 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { readJson, writeJson, parseArgs } from "../lib/common.mjs";
+import { takeView, takeIdAt } from "./takes.mjs"; // Master Take (round 3): a take is checked once, on its own clock
 
 const args = parseArgs();
 const dir = path.resolve(args._[0] || ".");
@@ -32,6 +33,7 @@ else if (args.part != null) {
   const f = path.join(dir, "h2", "parts", `p${String(args.part).padStart(2, "0")}.json`);
   shots = fs.existsSync(f) ? readJson(f).shots.map((s) => ({ ...byId[s.id], ...s })) : plan.shots.filter((s) => +s.story_part === +args.part);
 } else shots = plan.shots;
+shots = takeView(shots, byId);
 shots = shots.filter((s) => s && s.stage && s.stage.plate && s.stage.look !== "recap");
 const L = E.H2Stage.LOCKS;
 if (!L) { console.log("lock-check: the engine has no locks pass (rebuild: node pipeline/run.mjs h2-bundle)"); process.exit(args.report ? 0 : 1); }

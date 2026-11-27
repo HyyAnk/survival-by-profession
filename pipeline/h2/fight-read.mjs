@@ -17,6 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadEngine } from "./engine-node.mjs";
 import { jitterChains } from "./brace.mjs";
+import { expandTakes, collapseTakes } from "./takes.mjs";
 
 const args = process.argv.slice(2), dir = path.resolve(args.find((a) => !a.startsWith("--")) || ".");
 const opt = (k) => { const i = args.indexOf("--" + k); return i >= 0 ? args[i + 1] : undefined; };
@@ -26,7 +27,7 @@ const plan = JSON.parse(fs.readFileSync(path.join(dir, "shots.json"), "utf8"));
 if (args.includes("--check")) {
   const byId = Object.fromEntries(plan.shots.map((t) => [t.id, t]));
   const pdir = path.join(dir, "h2", "parts");
-  for (const f of fs.readdirSync(pdir).filter((f) => /^p\d+\.json$/.test(f))) for (const q of JSON.parse(fs.readFileSync(path.join(pdir, f), "utf8")).shots || []) {
+  for (const f of fs.readdirSync(pdir).filter((f) => /^p\d+\.json$/.test(f))) for (const q of expandTakes(JSON.parse(fs.readFileSync(path.join(pdir, f), "utf8")).shots || [], byId)) {
     const t = byId[q.id]; if (!t) continue; if (q.stage !== undefined) t.stage = q.stage; if (q.cut !== undefined) t.cut = q.cut; else delete t.cut;
   }
   const { applyCarry } = await import("./carry.mjs");
@@ -42,7 +43,7 @@ const living = (A) => A.spec && A.spec.kind !== "zombie" && A.spec.kind !== "ani
 const ROUND = /^(gunfire|shoot)$/;
 const CYC = /walk|run|sprint|shamble|sneak|limp|trot|crawl|climb|lunge|stagger|swim|wade|jump/;
 const out = [];
-for (const s of plan.shots) {
+for (const s of collapseTakes(plan.shots)) {
   if (!s.stage || !s.stage.plate || (s.layout && s.layout !== "full")) continue;
   if (only && !only.has(s.id)) continue;
   if (part && s.story_part !== part) continue;
@@ -103,10 +104,11 @@ for (const s of plan.shots) {
         const near = (q) => typeof q.t === "number" && q.t <= ms + 0.05 && q.t >= a.t - 1.6;
         const passive = (A.do || []).some((q) => (q.sink || q.support || q.on || q.attach || q.grip || q.draped || q.lift) && typeof q.t === "number" && q.t <= ms + 0.05) || A.sink != null ||
           (A.do || []).some((q) => near(q) && (q.climb || q.emerge || q.vault || q.fall || q.tumble || q.fall_off || q.down || q.hit || q.slam || q.knocked || q.wall_out)) ||
+          (S._clPlans || []).some((C) => C.A === A && ms >= C.tA - 0.15 && ms <= C.t1 + 0.8) ||
           S.list.some((B) => B !== A && (B.do || []).some((q) => (q.support || q.lift || q.carry || q.grip || q.drag) && JSON.stringify(q).includes(`"${k}"`)));
         const legs = !!(go && CYC.test(go.go.gait || "walk")) || passive;
         if (!legs && dist > 0.45 * h) add("SKATE", k, a.t, `slides ${Math.round(dist)} px (${(dist / h).toFixed(2)} × its height) in ${dt.toFixed(2)} s without stepping (pose ${b.pose || "?"})`);
-        if (living(A) && dist / dt > 3.2 * h && dist > 0.8 * h) add("RUSH", k, a.t, `${Math.round(dist / dt)} px/s = ${(dist / dt / h).toFixed(1)} × its height per second`);
+        if (!passive && living(A) && dist / dt > 3.2 * h && dist > 0.8 * h) add("RUSH", k, a.t, `${Math.round(dist / dt)} px/s = ${(dist / dt / h).toFixed(1)} × its height per second`);
         i0 = null;
       }
     }

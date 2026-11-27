@@ -4,6 +4,7 @@
 import path from "node:path";
 import crypto from "node:crypto";
 import { CHANNEL_DIR, readJson } from "../lib/common.mjs";
+import { collapseTakes } from "./takes.mjs";
 
 export const FOLEY_V = 16; // v16 (merge 2026-11-24): the stealth pass and the boats 3-D pass (motion 49) each bumped to 15 on their own branch — one shared bump; boats: engines by throttle, pull cord, slams / slaps, paddles, anchor chain, horn, hull thuds — v15 (2026-11-24): stealth pass — throws / landings / missteps, the dead growling / sniffing / snarling, heartbeat + breath out, hush windows (H2Stage.STEALTH.events / hush). v14 (merge 2026-11-24): the injury (11), restraints (12), locks (13), small fire / cooking, climb / cross and crowd-push passes landed together — their branches each bumped to 11–13 on their own, so one shared bump recomputes every episode once. v13: locks pass (keys, bolts, padlocks, rattles, ricochet, splinter, keypad — H2Stage.LOCKS.events; 11 = injury, 12 = restraints (cuffs / zip / rope / chains / padlocks, H2Stage.RST.events): on a merge take the max) — v10: blasts / fire / smoke (motion 45: bangs near / indoors / far + debris, ignitions, molotov smash + throw, fire crackle / roar bed, smoke hiss, coughs) — v9: water (motion 43: wade steps, swim strokes, plunges, rising / climbing out, boats lapping, wet steps in the rain) — v8: animals (hooves by gait, horse whinny / snort, dog bark / growl / yelp) — v7: archery (bow / crossbow release, arrow flight + landing, crank, pull / quiver) — v6: natural step cadence, root-speed gating (> 28 u/s), zombie/metal attenuation, max 2 steps/s (v5: motion 32 ext; v4: spatial)
 
@@ -73,6 +74,27 @@ export function plateInfo(dir, cache = {}) {
 export function foleySig(s, plates) {
   const pl = plates[s.stage && s.stage.plate] || {};
   return crypto.createHash("sha1").update(JSON.stringify([s.stage, (s.end ?? 0) - (s.start ?? 0), pl.surface, pl.indoor])).digest("hex").slice(0, 12);
+}
+/**
+ * Master Take (round 3, 2026-11-27): every shot's foley signature in one pass — a take's shots share the signature of the collapsed
+ * take (foley.mjs runs it once) + their own window; plain shots keep foleySig. foley.mjs writes these, build.mjs checks them: call it on
+ * the plan's shots BEFORE anything edits a stage (build adds stage.hud from @ HUD cards).
+ */
+export function foleySigMap(shots, plates) {
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  const out = new Map(), takes = new Map();
+  for (const s of shots || []) {
+    if (!s || !s.stage) continue;
+    const tk = s.stage.take;
+    if (tk && tk.master) { if (!takes.has(tk.master)) takes.set(tk.master, []); takes.get(tk.master).push(s); }
+    else out.set(s.id, foleySig(s, plates));
+  }
+  for (const members of takes.values()) {
+    members.sort((a, b) => a.stage.take.idx - b.stage.take.idx);
+    const tsig = foleySig(collapseTakes(members)[0], plates);
+    for (const x of members) out.set(x.id, `${tsig}:${x.stage.take.offset}:${r3((x.end ?? 0) - (x.start ?? 0))}`);
+  }
+  return out;
 }
 /** the episode takes foley: cast.json `foley` (h2-init writes 1) */
 export function foleyOn(dir) { return !!readJson(path.join(dir, "h2", "cast.json"), {}).foley; }

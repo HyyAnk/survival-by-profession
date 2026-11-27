@@ -213,49 +213,98 @@
     }
     return { time, plan, k, push, look };
   })();
-  // ---- motion 28 PLATE PARALLAX (2026-11-21): the painted plate gets depth as the camera moves. Gate: cast / stage motion ≥ 28 AND
-  // the plate has a depth map (pipeline/h2/plate-depth.mjs → h2/plates/<id>__kmap.png = figure height per pixel, calibrated to the
-  // measured ground) AND the camera moves (from → to, frame, keys; not `follow`) AND every object of the shot is a free one
-  // (gunfire, rounds, vehicles, smoke …: nothing drawn to match a painted feature — doors, screens, plate twins stay exact) AND no
-  // look / flash. `stage.parallax`: false = off · true = on even with other objects · number = gain (0.45) · { gain?, focus? (y) }.
-  // A truck / pan by Δ moves a thing at depth k (= its figure height ÷ the focus height − 1) by −gain·k·Δ more than the focus plane;
-  // a push-in (zoom × m) spreads it by gain·k·(m − 1) about the frame centre — near things sweep past, far ones lag. The focus plane
-  // (k = 0) sits at the actors' feet (median of their start y), so the people the shot is about never slide. Drawn in WebGL (a
-  // canvas over the plate img, seek-safe: a pure function of the camera); occluders, actors, crowd members and sortable objects are
-  // moved by the same rule at their foot line (one wrapper <g> each). No WebGL / no map / a load error: the shot renders as before.
+  // ---- motion 28 PLATE PARALLAX (2026-11-21; 2026-11-27 safety + accuracy pass): the painted plate gets depth as the camera moves.
+  // Gate: cast / stage motion ≥ 28 AND depth map (`plate-depth.mjs` → `<id>__kmap.png`) AND moving camera (clamped to the plate) AND
+  // no `follow` / `look` / `flash` AND only FREE objects AND not a warp-prone plate / shot (stairs, painted bars / mesh / railings,
+  // ladders / climbs — auto-off unless forced). Control:
+  //   - `plates_meta[plate].parallax`: false = off for every shot on this plate · true = bypass plate-geometry auto-off · number = default gain · { gain?, focus?, force? }
+  //   - `stage.parallax`: false = off · true = force on (even on stairs / bars / non-free objects) · number = gain · { gain?, focus?, force? }
+  // Defaults: gain 0.45 outdoors, 0.28 indoors (`plates_meta.indoor === true`). Focus anchors on foreground living humans (70th pct
+  // scale, never pulled away by far hordes); actors/crowds/objects use their own ground scale `(x, y, gid)` clamped to [-0.9, 1.6] and
+  // ±70 px; `fg` cut-outs read their median depth directly from `__kmap.png` inside `f.poly` so near walls / bars never double.
   // Guide: guide/camera-depth.md; maps: pipeline/h2/plate-depth.mjs.
   const PLX28 = (() => {
     const FREE = new Set(["gunfire", "bullet_hit", "vehicle", "tractor", "bike", "precip", "prop", "smoke", "sparks", "embers", "path_fire", "bonfire", "fire", "glow", "fog_bank", "ringwaves", "explosion", "splash", "flies"]);
+    const STAIR_ID = /(?:^|_)(stair|flight|tier\d|catwalk)/i;
+    const SEE_KIND = /^(fence_chain|fence_bars|gate|barrier|ladder)$/;
+    const BAR_FG = /(?:^|_)(bars?|grate|grille|rail(?:ing|s)?|cage|mesh|fence_?bars?|gate_?mesh)(?:$|_|\d)/i;
     const VS = "attribute vec2 a; varying vec2 v; void main(){ v = vec2(a.x * 0.5 + 0.5, 0.5 - a.y * 0.5); gl_Position = vec4(a, 0.0, 1.0); }";
     const FS = "precision highp float; uniform sampler2D uP; uniform sampler2D uK; uniform vec4 uBox; uniform vec2 uD; uniform vec2 uC; uniform float uM; uniform float uG; uniform float uSF; uniform float uL0; uniform float uL1; uniform float uLim; varying vec2 v;" +
       "float kAt(vec2 q){ vec2 uv = clamp((q - uBox.xy) / uBox.zw, 0.0, 1.0); float t = texture2D(uK, uv).r; return exp2(mix(uL0, uL1, t)) * 100.0 / uSF - 1.0; }" +
       "void main(){ vec2 p = uBox.xy + v * uBox.zw; vec2 q = p; vec2 lo = (p - uBox.xy) * 0.92; vec2 hi = (uBox.xy + uBox.zw - p) * 0.92; for (int i = 0; i < 4; i++) { float k = clamp(kAt(q), -0.9, 1.6); vec2 d = uG * k * (uM * (q - uC) - uD); d = clamp(d, vec2(-uLim), vec2(uLim)); d = clamp(d, -hi, lo); q = p - d; } gl_FragColor = texture2D(uP, clamp((q - uBox.xy) / uBox.zw, 0.0, 1.0)); }";
+    function clampCam(S, c) {
+      const ext = plateExt(S), z = Math.max(zMinExt(ext), (c && c.z) || 1);
+      const X0 = -1920 * ext[0] + 960 / z, X1 = 1920 * (1 + ext[2]) - 960 / z;
+      const Y0 = -1080 * ext[1] + 540 / z, Y1 = 1080 * (1 + ext[3]) - 540 / z;
+      return { x: clamp(c.x, X0, X1), y: clamp(c.y, Y0, Y1), z };
+    }
     function camAt(C, t, dur, S) { // the planned camera (no fx), as renderShot computes it
       if (C.keys && C.keys.length) { const K = C.keys; let a = K[0], b = K[0]; for (let i = 0; i < K.length; i++) if (t >= K[i][0]) { a = K[i]; b = K[i + 1] || K[i]; } const u = b === a ? 0 : EASE[C.ease || "inOut"](clamp((t - a[0]) / Math.max(0.01, b[0] - a[0]), 0, 1)); return { x: lerp(a[1][0], b[1][0], u), y: lerp(a[1][1], b[1][1], u), z: lerp(a[1][2] || 1, b[1][2] || 1, u) }; }
       if (C.frame) { const f = (S._frame ||= frameCam(S, C)), u = EASE[C.ease || "inOut"](dur ? clamp(t / dur, 0, 1) : 0); return { x: lerp(f[0][0], f[1][0], u), y: lerp(f[0][1], f[1][1], u), z: lerp(f[0][2], f[1][2], u) }; }
       if (C.from) { const u = EASE[C.ease || "none"](dur ? clamp(t / dur, 0, 1) : 0), a = C.from, b = C.to || C.from; return { x: lerp(a[0], b[0], u), y: lerp(a[1], b[1], u), z: lerp(a[2] || 1, b[2] || 1, u) }; }
       return { x: 960, y: 540, z: 1 };
     }
+    function plateRisk(S, pm) {
+      const st = S.shot.stage || {};
+      const gs = (pm.grounds || []).concat(st.grounds || []);
+      if (gs.some((g) => g && (g.steps > 0 || STAIR_ID.test(String(g.id || ""))))) return "stairs";
+      const obsOf = (o) => (Array.isArray(o) ? o : o && typeof o === "object" ? Object.values(o) : []);
+      const obs = obsOf(pm.obstacles).concat(obsOf(st.obstacles));
+      if (obs.some((o) => o && (o.see_through === true || typeof o.see_through === "string" || (o.see_through !== false && SEE_KIND.test(String(o.kind || "")))))) return "bars_or_ladder";
+      const fgs = S.fg || ((pm.fg || []).filter((f) => !(st.fgOff || []).includes(f.id)).concat(st.fg || []));
+      if (fgs.some((f) => f && BAR_FG.test(String(f.id || "")))) return "bars_fg";
+      const hasClimb = (list) => (list || []).some((a) => a && (a.do || []).some((q) => q && (q.climb || q.cross || (q.go && (/^climb/.test(String(q.go.gait || "")) || /^climb/.test(String(q.go.cycle || "")))))));
+      if (hasClimb(st.actors) || hasClimb(S.list)) return "climb";
+      return null;
+    }
+    function focusScale(S, pm, P, PM) {
+      const fy = (P && Number.isFinite(P.focus)) ? P.focus : (PM && Number.isFinite(PM.focus)) ? PM.focus : null;
+      if (fy != null) return 100 * scaleAt(S.plate, fy);
+      const list = (S.list && S.list.length ? S.list : (S.shot.stage && S.shot.stage.actors) || []).filter((a) => a && Number.isFinite(a.y) && !a.ride && !a.hidden);
+      const scOf = (a) => 100 * scaleAt(S.plate, a.y, a.x, a.ground || null);
+      const humans = list.filter((a) => a.spec ? (a.spec.kind !== "zombie" && a.spec.kind !== "animal") : !/^z\d|^zombie|^animal:/.test(String(a.who || "")));
+      const pool = (humans.length ? humans : list).map(scOf).filter(Number.isFinite).sort((p, q) => p - q);
+      const midWalk = Array.isArray(pm.walk) ? 100 * scaleAt(S.plate, (pm.walk[1] + pm.walk[3]) / 2) : null;
+      if (!pool.length) return midWalk || 100 * scaleAt(S.plate, 860);
+      // 70th percentile anchors on the foreground group so far hordes / distant figures never pull focus away and double near walls
+      const s = pool[Math.floor((pool.length - 1) * 0.7)];
+      return midWalk ? Math.max(s, midWalk * 0.65) : s;
+    }
     function want(S) {
+      const off = (reason) => { S._plxInfo = { on: false, reason }; return null; };
       const st = S.shot.stage || {}, P = st.parallax, c = window.H2_DATA && window.H2_DATA.cast;
-      if (P === false || !((c && c.motion >= 28) || st.motion >= 28)) return null;
-      const pm = plateMeta(S.plate) || {}; if (!pm.depth || !Array.isArray(pm.ground)) return null;
-      const C = st.cam || {}; if (C.follow || (st.look && st.look !== "none") || (st.flash && st.flash.length)) return null;
-      if (P !== true && !(P && P.force) && (st.objects || []).some((o) => !FREE.has(o.type))) return null;
-      const dur = (st.time && st.time.dur) || S.shotDur || 4, c0 = camAt(C, 0, dur, S), c1 = camAt(C, dur, dur, S);
-      if (Math.hypot(c1.x - c0.x, c1.y - c0.y) < 4 && Math.abs(c1.z / c0.z - 1) < 0.008 && !(C.keys && C.keys.length > 2)) return null;
+      if (P === false) return off("shot_off");
+      if (!((c && c.motion >= 28) || st.motion >= 28)) return off("motion");
+      const pm = plateMeta(S.plate) || {}, PM = pm.parallax;
+      if (!pm.depth || !Array.isArray(pm.ground)) return off("no_map");
+      const C = st.cam || {}; if (C.follow || (st.look && st.look !== "none") || (st.flash && st.flash.length)) return off("cam_or_look");
+      const shotForce = P === true || !!(P && P.force);
+      const plateForce = PM === true || !!(PM && PM.force);
+      if (PM === false && !shotForce) return off("plate_off");
+      if (!shotForce && !plateForce) { const rk = plateRisk(S, pm); if (rk) return off(rk); }
+      if (!shotForce && (st.objects || []).some((o) => !FREE.has(o.type))) return off("non_free_obj");
+      const dur = (st.time && st.time.dur) || S.shotDur || 4;
+      const c0 = clampCam(S, camAt(C, 0, dur, S)), c1 = clampCam(S, camAt(C, dur, dur, S));
+      let moved = Math.hypot(c1.x - c0.x, c1.y - c0.y) >= 4 || Math.abs(c1.z / c0.z - 1) >= 0.008;
       let maxZ = Math.max(c0.z, c1.z);
-      if (C.keys && C.keys.length) for (const k of C.keys) maxZ = Math.max(maxZ, (k[1] && k[1][2]) || 1);
-      const ys = (st.actors || []).filter((a) => Number.isFinite(a.y) && !a.ride && !a.hidden).map((a) => a.y).sort((p, q) => p - q);
-      const fy = (P && Number.isFinite(P.focus)) ? P.focus : ys.length ? ys[Math.floor(ys.length / 2)] : Array.isArray(pm.walk) ? (pm.walk[1] + pm.walk[3]) / 2 : 860;
-      let g = typeof P === "number" ? P : (P && P.gain) ?? 0.45;
+      if (C.keys && C.keys.length) for (const k of C.keys) {
+        const ck = clampCam(S, { x: (k[1] && k[1][0]) ?? 960, y: (k[1] && k[1][1]) ?? 540, z: (k[1] && k[1][2]) || 1 });
+        maxZ = Math.max(maxZ, ck.z);
+        if (!moved && (Math.hypot(ck.x - c0.x, ck.y - c0.y) >= 4 || Math.abs(ck.z / c0.z - 1) >= 0.008)) moved = true;
+      }
+      if (!moved) return off("still_cam");
+      const sF = focusScale(S, pm, P, PM);
+      const baseG = typeof P === "number" ? P : (P && Number.isFinite(P.gain)) ? P.gain : typeof PM === "number" ? PM : (PM && Number.isFinite(PM.gain)) ? PM.gain : (pm.indoor === true ? 0.28 : 0.45);
+      let g = Math.max(0, baseG);
+      if (g < 0.005) return off("zero_gain");
       // the painted margin the move leaves at the frame edges (the plate image round the view, both ends of the move): a near thing
-      // (k ≤ 1.6) is never pulled in from beyond the image — the gain drops until it fits (floor 0.2; the shader squeezes the rest)
+      // (k ≤ 1.6) is never pulled in from beyond the image — the gain drops until it fits (floor min(g, 0.2); the shader squeezes the rest)
       { const e = plateExt(S), bx = [-1920 * e[0], -1080 * e[1], 1920 * (1 + e[2]), 1080 * (1 + e[3])];
-        const mg = Math.min(...[c0, c1].flatMap((c) => [c.x - 960 / c.z - bx[0], bx[2] - (c.x + 960 / c.z), c.y - 540 / c.z - bx[1], bx[3] - (c.y + 540 / c.z)]));
+        const mg = Math.min(...[c0, c1].flatMap((cc) => [cc.x - 960 / cc.z - bx[0], bx[2] - (cc.x + 960 / cc.z), cc.y - 540 / cc.z - bx[1], bx[3] - (cc.y + 540 / cc.z)]));
         const need = 1.6 * (Math.hypot(c1.x - c0.x, c1.y - c0.y) + Math.abs(c1.z / c0.z - 1) * 960);
-        if (need > 1 && g * need > mg) g = Math.max(0.2, Math.min(g, mg / need)); }
-      return { c0, maxZ, sF: 100 * scaleAt(S.plate, fy), g, d: pm.depth };
+        if (need > 1 && g * need > mg) g = Math.max(Math.min(g, 0.2), Math.min(g, mg / need)); }
+      S._plxInfo = { on: true, reason: "on", gain: g, sF };
+      return { c0, maxZ, sF, g, d: pm.depth };
     }
     // ONE WebGL context for the whole page (Chrome keeps ≈ 16; an episode has dozens of moving shots): it draws into its own canvas,
     // each shot copies the result into its 2-D canvas; plate textures live in a small LRU (a lost context = the flat plate)
@@ -300,7 +349,7 @@
         cv.className = "h2plx"; cv.setAttribute("data-layout-allow-overflow", ""); cv.setAttribute("style", (img.getAttribute("style") || "") + ";position:absolute;opacity:0;pointer-events:none;");
         if (!/left:/.test(img.getAttribute("style") || "")) { cv.style.left = "-7.5px"; cv.style.top = "0px"; cv.style.width = "1935px"; cv.style.height = "1080px"; }
         img.parentNode.insertBefore(cv, img.nextSibling);
-        return { ...W, cv, ctx, img, ki, ready: false, wraps: new Map(), on: false, lastSig: null };
+        return { ...W, cv, ctx, img, ki, ready: false, wraps: new Map(), fgK: new Map(), on: false, lastSig: null };
       } catch (e) { return null; }
     }
     function ready(X) {
@@ -318,8 +367,9 @@
       return true;
     }
     const S_KEY = (X) => String(X.box);
-    // the shift of a thing standing at foot line z: p → σ·p + τ
-    function affine(S, X, z) { if (!X.on || !Number.isFinite(z)) return null; const k = (100 * scaleAt(S.plate, z)) / X.sF - 1, gk = X.g * k; return { s: 1 + gk * X.M, tx: -gk * (X.M * X.C[0] + X.D[0]), ty: -gk * (X.M * X.C[1] + X.D[1]) }; }
+    function affineK(X, k) { const gk = X.g * clamp(k, -0.9, 1.6); return { s: 1 + gk * X.M, tx: -gk * (X.M * X.C[0] + X.D[0]), ty: -gk * (X.M * X.C[1] + X.D[1]) }; }
+    // the shift of a thing standing at (x, z) on ground gid (or known pixel height sPx): p → σ·p + τ, clamped to the shader's k range
+    function affine(S, X, z, x, gid, sPx) { if (!X.on || (!Number.isFinite(z) && !Number.isFinite(sPx))) return null; const sc = Number.isFinite(sPx) ? sPx : 100 * scaleAt(S.plate, z, x, gid); return affineK(X, sc / X.sF - 1); }
     // the depth k the shader gives the plate at stage point (x, y), read from the same depth map on the CPU (one read per shot,
     // seek-safe). Fix 2026-11-22: a lamp `glow` / a `fire` sits ON a painted feature (window, roof, car) — the ground model of its
     // base line gave it the wrong depth and it slid off that feature during a move. null = the map cannot be read.
@@ -338,9 +388,45 @@
       const L0 = X.d.L0 ?? -5, L1 = X.d.L1 ?? 3;
       return clamp((Math.pow(2, L0 + (L1 - L0) * t) * 100) / X.sF - 1, -0.9, 1.6);
     }
+    function ptInPoly(px, py, poly) {
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+        if (((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / (yj - yi) + xi)) inside = !inside;
+      }
+      return inside;
+    }
+    // 2026-11-27 fix (E039 27:43 doubling): an `fg` plate cut-out IS a piece of the painted plate, so sample its median depth directly
+    // from `__kmap.png` over interior points of `f.poly` (cached once per shot) instead of extrapolating `scaleAt(f.z)` (which blows up
+    // on sort-order hacks like z = 1081 / 2000 or disagrees with the depth AI)
+    function fgDepthK(S, X, f) {
+      if (X.fgK.has(f)) return X.fgK.get(f);
+      const poly = f && Array.isArray(f.poly) && f.poly.length >= 3 ? f.poly : null;
+      let res = null;
+      if (poly) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, sx = 0, sy = 0;
+        for (const p of poly) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); sx += p[0]; sy += p[1]; }
+        const cx = sx / poly.length, cy = sy / poly.length;
+        const ks = []; let mx = 0, my = 0, n = 0;
+        for (const u of [0.15, 0.35, 0.5, 0.65, 0.85]) for (const v of [0.15, 0.35, 0.5, 0.65, 0.85]) {
+          const px = x0 + (x1 - x0) * u, py = y0 + (y1 - y0) * v;
+          if (!ptInPoly(px, py, poly)) continue;
+          const k = mapK(X, px, py);
+          if (k != null) { ks.push(k); mx += px; my += py; n++; }
+        }
+        if (!ks.length) { // ultra-thin sliver (e.g. 4 px bar): sample centroid + inset vertices
+          const kc = mapK(X, cx, cy); if (kc != null) { ks.push(kc); mx += cx; my += cy; n++; }
+          for (let i = 0; i < Math.min(poly.length, 6); i++) { const px = lerp(poly[i][0], cx, 0.2), py = lerp(poly[i][1], cy, 0.2), k = mapK(X, px, py); if (k != null) { ks.push(k); mx += px; my += py; n++; } }
+        }
+        if (ks.length) { ks.sort((a, b) => a - b); res = { a: [mx / n, my / n], k: ks[Math.floor(ks.length / 2)] }; }
+        else res = { a: [cx, cy], k: clamp((100 * scaleAt(S.plate, clamp(f.z, 0, 1080), cx)) / X.sF - 1, -0.9, 1.6) };
+      }
+      X.fgK.set(f, res);
+      return res;
+    }
     // the shift of a thing pinned to plate point a (depth from the map), the shader's own rule and ±70 px limit, scaled about a
     function setAt(g, X, a, k) {
-      const gk = X.g * k, s = 1 + gk * X.M;
+      const gk = X.g * clamp(k, -0.9, 1.6), s = 1 + gk * X.M;
       const dx = clamp(gk * (X.M * (a[0] - X.C[0]) - X.D[0]), -70, 70), dy = clamp(gk * (X.M * (a[1] - X.C[1]) - X.D[1]), -70, 70);
       setW(g, { s, tx: a[0] + dx - s * a[0], ty: a[1] + dy - s * a[1] });
     }
@@ -370,7 +456,21 @@
       X.on = ready(X) && draw(X);
       if (!X.on) { X.cv.style.opacity = "0"; X.img.style.visibility = ""; }
       else { X.cv.style.opacity = "1"; X.img.style.visibility = "hidden"; }
-      for (const it of S._plxSort || []) setW(it.w, affine(S, X, it.z));
+      for (const it of S._plxSort || []) {
+        if (!X.on) { setW(it.w, null); continue; }
+        if (it.fg) {
+          const info = fgDepthK(S, X, it.fg);
+          if (info) setAt(it.w, X, info.a, info.k);
+          else setW(it.w, affine(S, X, clamp(it.z, 0, 1080)));
+          continue;
+        }
+        const py = it.py ?? it.z;
+        const sc = Number.isFinite(it.sPx) ? it.sPx : Number.isFinite(py) ? 100 * scaleAt(S.plate, py, it.px, it.gid) : null;
+        if (sc == null) { setW(it.w, null); continue; }
+        const k = clamp(sc / X.sF - 1, -0.9, 1.6);
+        if (Number.isFinite(it.px) && Number.isFinite(py)) setAt(it.w, X, [it.px, py], k);
+        else setW(it.w, affineK(X, k));
+      }
       // non-sortable floor fires + actor-followed glows / ringwaves track their depth plane
       for (const ob of S.objs || []) {
         if (ob.sortable || !ob.g || ob.o.hud) continue;
@@ -378,8 +478,15 @@
         if ((o.type === "fire" || (o.type === "glow" && !o.follow)) && Number.isFinite(o.x) && Number.isFinite(o.y)) {
           const k = X.on ? mapK(X, o.x, o.y) : null;
           if (k != null) setAt(ob.g, X, [o.x, o.y], k);
-          else setW(ob.g, o.type === "fire" ? affine(S, X, o.y) : null);
-        } else if ((o.type === "glow" || o.type === "ringwaves") && o.follow) { const A = S.actors && S.actors[o.follow]; if (A && A.cur && Number.isFinite(A.cur.y)) setW(ob.g, affine(S, X, A.cur.y)); }
+          else setW(ob.g, o.type === "fire" ? affine(S, X, o.y, o.x, o.ground) : null);
+        } else if ((o.type === "glow" || o.type === "ringwaves") && o.follow) {
+          const A = S.actors && S.actors[o.follow];
+          if (A && A.cur && Number.isFinite(A.cur.y)) {
+            const sPx = Number.isFinite(A.cur.rideS || A.cur.sNow) ? 100 * (A.cur.rideS || A.cur.sNow) : null;
+            if (X.on && Number.isFinite(A.cur.x)) setAt(ob.g, X, [A.cur.x, A.cur.y], clamp((sPx ?? 100 * scaleAt(S.plate, A.cur.y, A.cur.x, A.cur.ground)) / X.sF - 1, -0.9, 1.6));
+            else setW(ob.g, affine(S, X, A.cur.y, A.cur.x, A.cur.ground, sPx));
+          }
+        }
       }
     }
     function dispose(S) {
@@ -388,9 +495,10 @@
       if (X.cv) { X.cv.width = 0; X.cv.height = 0; if (X.cv.parentNode) X.cv.parentNode.removeChild(X.cv); }
       if (X.img) X.img.style.visibility = "";
       if (X.wraps) X.wraps.clear();
+      if (X.fgK) X.fgK.clear();
       S._plx = null; S._plxSort = null;
     }
-    const api = { setup, frame, wrap, dispose, FREE };
+    const api = { setup, frame, wrap, dispose, FREE, want, clampCam, plateRisk };
     HOOKS.onFrame("plx28_frame", (S, t, z, cB28) => { if (cB28) frame(S, cB28); }, 30);
     HOOKS.onUnmount("plx28_dispose", dispose, 10);
     return api;

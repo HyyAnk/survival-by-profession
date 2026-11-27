@@ -46,6 +46,7 @@ import { readJson, parseArgs } from "../lib/common.mjs";
 import { loadEngine, camRect, figureBox } from "./engine-node.mjs";
 import { braceOn, BRACE_NEAR } from "./brace.mjs"; // owner 2026-11-24: a steady ready stance while the dead are still coming is not IDLE
 import { isBurnStrike, burnSchedule, burnTargets, actorBurn, jetBursts, heldAt, tierOf, NOKILL, m26Shot } from "./combat-tiers.mjs";
+import { expandTakes, collapseTakes } from "./takes.mjs";
 
 const args = parseArgs();
 if (!args._[0]) { console.error("usage: action-detail.mjs <ep dir> [--part N | --file <json> | --shots a,b | --from id --to id] [--all] [--verbose] [--json out.json]"); process.exit(1); }
@@ -86,11 +87,11 @@ const durOf = (s) => { const d = (s.end ?? 0) - (s.start ?? 0); return d > 0.3 ?
 let base, explicit = false;
 if (args.file || args.part) {
   const f = args.file ? path.resolve(dir, args.file) : path.join(dir, "h2", "parts", `p${String(args.part).padStart(2, "0")}.json`);
-  base = (readJson(f).shots || []).map((s) => ({ ...(byId[s.id] || {}), ...s, stage: s.stage || (byId[s.id] || {}).stage }));
+  base = expandTakes(readJson(f).shots || [], byId).map((s) => ({ ...(byId[s.id] || {}), ...s, stage: s.stage || (byId[s.id] || {}).stage }));
   explicit = !!args.file;
 } else base = plan.shots.slice();
 if (args.shots) { const w = new Set(String(args.shots).split(",")); base = base.filter((s) => w.has(s.id)); explicit = true; }
-base = base.map(m26Shot); // motion 26: fend / pin / trip / takedown / clinch read as the strikes they become
+base = collapseTakes(base).map(m26Shot); // motion 26 + Master Take collapse
 if (args.from || args.to) { const a = args.from ? order[args.from] ?? -1 : -1, b = args.to ? order[args.to] ?? 1e9 : 1e9; base = base.filter((s) => (order[s.id] ?? -1) >= a && (order[s.id] ?? 1e9) <= b); explicit = true; }
 base = base.filter((s) => s.stage && s.stage.plate && s.stage.look !== "recap" && s.stage.look !== "memory");
 base.sort((a, b) => (order[a.id] ?? 1e9) - (order[b.id] ?? 1e9));
@@ -466,7 +467,7 @@ for (const [sc, L] of scenes) {
   { const eng = RS.reduce((a, r) => a + r.engagedS, 0), nc = RS.reduce((a, r) => a + r.nContact, 0), lv = RS.length ? RS[0].lv : "SKILLED", need = 1 / (INTERVAL[lv] * TH.sceneK);
     if (VERB && eng > 0) console.log(`  scene ${sc}: ${nc} contact beats over ${eng.toFixed(1)} s engaged (${(nc / eng).toFixed(2)}/s), level ${lv}`);
     const f0 = RS.find((r) => r.engagedS > 0);
-    if (eng >= TH.sceneMinS && nc / eng < need) sceneIssues.push({ k: "DENSITY", sc, id: f0.s.id, vt: f0.s.start, msg: `scene ${sc}: ${nc} blows / rounds / kills in ${eng.toFixed(1)} s with the dead engaged (${(nc / eng).toFixed(2)}/s; ${lv} fights need ≥ ${need.toFixed(2)}/s) — more contact, fewer standing holds` }); }
+    if (actScenes.has(sc) && eng >= TH.sceneMinS && nc / eng < need) sceneIssues.push({ k: "DENSITY", sc, id: f0.s.id, vt: f0.s.start, msg: `scene ${sc}: ${nc} blows / rounds / kills in ${eng.toFixed(1)} s with the dead engaged (${(nc / eng).toFixed(2)}/s; ${lv} fights need ≥ ${need.toFixed(2)}/s) — more contact, fewer standing holds` }); }
   // SAMEDEATH
   const D = RS.flatMap((r) => r.deathRest);
   if (D.length >= TH.sameMin) {

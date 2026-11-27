@@ -84,7 +84,7 @@
       if (f.tint) el("rect", { x: 0, y: 0, width: 1920, height: 1080, fill: f.tint, opacity: f.tintAlpha ?? 0.25 }, g);
       // the shot's own grade (night / memory tint) is an HTML layer under the svg: repeat it on the cut-out
       if (st.tint) S.fgTint.push(el("rect", { x: 0, y: 0, width: 1920, height: 1080, fill: st.tint.color || "#06142a", opacity: st.tint.alpha ?? 0.35 }, g));
-      return { g, z: f.z, img };
+      return { g, z: f.z, img, id: f.id, poly: f.poly };
     });
     const cast = data().cast, world = data().world;
     (st.actors || []).forEach((a, k) => {
@@ -502,10 +502,10 @@
       });
     });
     for (const ob of S.objs) { const o = ob.o, on = t >= (o.at ?? 0) - (o.lead ?? 0) && (o.until == null || t < o.until) && (!o.on || o.on.some(([a, b]) => t >= a && t < b)); OBJ[o.type].draw(ob.E, o, t, on, S); }
-    const sortables = S.list.filter((A) => A.cur).map((A) => ({ g: A.F.g, z: A.cur.z ?? A.z ?? A.cur.y })).concat(S.fg.map((f) => ({ g: f.g, z: f.z })))
-      .concat(S.crowds.filter((c) => c.C.layer !== "back").flatMap((c) => c.m.map((m) => ({ g: m.F.g, z: (c.C.z ?? m.cy ?? m.y) })))).concat(S.objs.filter((ob) => ob.sortable).flatMap((ob) => { const z = ob.o.z ?? ob.o._z ?? ob.o.y ?? 0; return (ob.E && ob.E.back ? [{ g: ob.g, z }, { g: ob.E.back, z: z - 2 }] : [{ g: ob.g, z }]).concat((ob.E && ob.E.layers) || []); })); // H2-E014: a vehicle's back layer (cabin interior) sorts behind its riders; motion 24: E.layers = parts sorted behind plate occluders
+    const sortables = S.list.filter((A) => A.cur).map((A) => ({ g: A.F.g, z: A.cur.z ?? A.z ?? A.cur.y, px: A.cur.x, py: A.cur.y, gid: A.cur.ground || null, sPx: Number.isFinite(A.cur.rideS || A.cur.sNow) ? 100 * (A.cur.rideS || A.cur.sNow) : null })).concat(S.fg.map((f) => ({ g: f.g, z: f.z, fg: f })))
+      .concat(S.crowds.filter((c) => c.C.layer !== "back").flatMap((c) => c.m.map((m) => ({ g: m.F.g, z: (c.C.z ?? m.cy ?? m.y), px: m.cx ?? m.x, py: m.cy ?? m.y, gid: c.C.ground || null })))).concat(S.objs.filter((ob) => ob.sortable).flatMap((ob) => { const z = ob.o.z ?? ob.o._z ?? ob.o.y ?? 0, px = ob.o.x, py = ob.o.y ?? z, gid = ob.o.ground || null; return (ob.E && ob.E.back ? [{ g: ob.g, z, px, py, gid }, { g: ob.E.back, z: z - 2, px, py, gid }] : [{ g: ob.g, z, px, py, gid }]).concat(((ob.E && ob.E.layers) || []).map((L) => ({ ...L, px: L.px ?? px, py: L.py ?? py, gid: L.gid ?? gid }))); })); // H2-E014: a vehicle's back layer (cabin interior) sorts behind its riders; motion 24: E.layers = parts sorted behind plate occluders
     sortables.sort((a, b) => a.z - b.z);
-    const nodes = S._plx ? (() => { const X = S._plx; S._plxSort = []; return sortables.map((x) => { const w = PLX28.wrap(S, X, x.g); S._plxSort.push({ w, z: x.z }); return w; }); })() : sortables.map((x) => x.g);
+    const nodes = S._plx ? (() => { const X = S._plx; S._plxSort = []; return sortables.map((x) => { const w = PLX28.wrap(S, X, x.g); S._plxSort.push({ w, z: x.z, px: x.px, py: x.py, gid: x.gid, sPx: x.sPx, fg: x.fg }); return w; }); })() : sortables.map((x) => x.g);
     const ch = actL.children;
     const off = ch ? ch.length - nodes.length : -1;
     let same = off >= 0;
@@ -528,7 +528,7 @@
     }
     else if (C.frame) { const f = (S._frame ||= frameCam(S, C)), u = EASE[C.ease || "inOut"](S.dur ? clamp(t / S.dur, 0, 1) : 0); c = { x: lerp(f[0][0], f[1][0], u), y: lerp(f[0][1], f[1][1], u), z: lerp(f[0][2], f[1][2], u) }; }
     else if (C.from) { const u = EASE[C.ease || "none"](S.dur ? clamp(t / S.dur, 0, 1) : 0), a = C.from, b = C.to || C.from; c = { x: lerp(a[0], b[0], u), y: lerp(a[1], b[1], u), z: lerp(a[2] || 1, b[2] || 1, u) }; }
-    const cB28 = S._plx ? { x: c.x, y: c.y, z: c.z } : null; // motion 28: the planned camera (before scope sway, slow-motion lean, fx) drives the parallax
+    const cB28 = S._plx ? PLX28.clampCam(S, c) : null; // motion 28 (2026-11-27 fix): the CLAMPED planned camera (before scope sway, slow-motion lean, fx) drives parallax so a cam past the plate edge never slides near layers while the picture stands still
     if (S.camMod) S.camMod(c, t); // H2-E029 B5: a scope's breathing sway / heartbeat / recoil moves the camera under the fixed scope
     if (S._smPush) c.z *= S._smPush; // motion 28: slow motion leans the camera in a touch (SLOWMO28)
     const cam31 = { roll: 0 };

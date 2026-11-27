@@ -19,6 +19,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadEngine, figureBox } from "./engine-node.mjs";
+import { takeView, takeIdAt } from "./takes.mjs"; // Master Take (round 3): a take is checked once, on its own clock
 
 const args = process.argv.slice(2);
 const dir = args.find((a) => !a.startsWith("--") && !/^\d+$/.test(a) && !/\.json$/.test(a)) || args[0];
@@ -35,6 +36,7 @@ if (PART || FILE) {
   const files = FILE ? [FILE] : fs.readdirSync(path.join(dir, "h2", "parts")).filter((f) => /^p\d+\.json$/.test(f) && +f.slice(1, 3) === +PART).map((f) => path.join("h2", "parts", f));
   shots = files.flatMap((f) => (rj(path.isAbsolute(f) ? f : path.join(dir, f), { shots: [] }).shots || []).map((s) => ({ ...(meta.get(s.id) || {}), ...s })));
 } else shots = (plan.shots || []).slice();
+shots = takeView(shots, Object.fromEntries(meta));
 shots = shots.filter((s) => s.stage && s.stage.plate && s.stage.look !== "recap");
 
 const KEYS = ["sneak_to", "misstep", "distract", "peek", "play_dead", "hold_breath", "near_miss", "sniff", "search"];
@@ -51,7 +53,7 @@ if (!todo.length) { console.log("stealth-check: no stealth in these shots"); if 
 const E = loadEngine(dir);
 const ST = E.H2Stage.STEALTH;
 const rows = [];
-const add = (code, s, who, t, msg) => rows.push({ code, id: s.id, vt: fmt((s.start ?? 0) + (t || 0)), who, t: t == null ? null : +t.toFixed(1), msg });
+const add = (code, s, who, t, msg) => rows.push({ code, id: t != null ? takeIdAt(s, t) : s.id, vt: fmt((s.start ?? 0) + (t || 0)), who, t: t == null ? null : +t.toFixed(1), msg });
 const durOf = (s) => Math.max(0.2, (s.end ?? 0) - (s.start ?? 0)) || 4;
 const DT = 0.1, FOC = 1700, FIG = 1.75;
 const toM = (b) => { const z = (FOC * FIG) / Math.max(1, b.h); return { x: ((b.x - 960) * z) / FOC, z }; };

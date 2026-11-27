@@ -17,6 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { readJson, writeJson, parseArgs } from "../lib/common.mjs";
+import { takeView, takeIdAt } from "./takes.mjs"; // Master Take (round 3): a take is checked once, on its own clock
 
 const args = parseArgs();
 const dir = path.resolve(args._[0] || ".");
@@ -33,6 +34,7 @@ else if (args.part != null) {
   const f = path.join(dir, "h2", "parts", `p${String(args.part).padStart(2, "0")}.json`);
   shots = fs.existsSync(f) ? readJson(f).shots.map((s) => ({ ...byId[s.id], ...s })) : plan.shots.filter((s) => +s.story_part === +args.part);
 } else shots = plan.shots;
+shots = takeView(shots, byId);
 shots = shots.filter((s) => s && s.stage && s.stage.plate && s.stage.look !== "recap");
 const TYPES = new Set(SF.TYPES), STEPS = SF.STEPS;
 const mine = (s) => (s.stage.objects || []).some((o) => o && TYPES.has(o.type)) || (s.stage.actors || []).some((a) => a && (a.lamp || (a.prop && a.prop.type === "rag_torch" && a.prop.lit) || (a.do || []).some((q) => SF.isStep(q))));

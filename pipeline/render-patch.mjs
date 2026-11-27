@@ -106,7 +106,15 @@ const stale = inputs.filter((f) => fs.existsSync(f) && fs.statSync(f).mtimeMs > 
 if (stale.length && !args.src) stop(2, `the build is older than ${stale.map((f) => path.relative(dir, f)).slice(0, 4).join(", ")} — run \`node pipeline/run.mjs build ${EP}\` first.`);
 
 const cur = fingerprint(SRC, dir);
-const forced = args.shots ? String(args.shots).split(",").map((s) => s.trim()).filter(Boolean) : [];
+let forced = args.shots ? String(args.shots).split(",").map((s) => s.trim()).filter(Boolean) : [];
+// Master Take (round 3, 2026-11-27): a take's follower shots have no clip of their own — the whole take is ONE clip under the master's id
+{
+  let plan0 = { shots: [] }; try { plan0 = JSON.parse(fs.readFileSync(path.join(dir, "shots.json"), "utf8")); } catch {}
+  const masterOf = new Map((plan0.shots || []).filter((x) => x.stage && x.stage.take && x.stage.take.idx > 0).map((x) => [x.id, x.stage.take.master]));
+  const mapped = forced.filter((id) => masterOf.has(id));
+  if (mapped.length) log(`--shots: ${mapped.map((id) => `${id} → ${masterOf.get(id)}`).join(", ")} (take followers re-render with their take's one clip)`);
+  forced = [...new Set(forced.map((id) => masterOf.get(id) || id))];
+}
 const D = diffStates(old, cur, { shots: forced });
 if (args["ignore-env"]) { const n = D.spans.length; D.spans = D.spans.filter((x) => x[2] !== "narration level (talking mouths)"); if (n !== D.spans.length) log(`! ignoring ${n - D.spans.length} narration-level (talking mouth) span(s) (--ignore-env)`); }
 if (D.unknownShots.length) stop(2, `--shots: no clip in the build for ${D.unknownShots.join(", ")}`);

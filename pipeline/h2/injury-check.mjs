@@ -19,6 +19,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { active, castList, castHasInjury, norm, kinds, handicap, dayOfBar, HOWS } from "./injury-lib.mjs";
+import { takeView, takeIdAt } from "./takes.mjs"; // Master Take (round 3): a take is checked once, on its own clock
 
 const args = process.argv.slice(2);
 const dir = args.find((a) => !a.startsWith("--") && !/^\d+$/.test(a) && !/\.json$/.test(a)) || args[0];
@@ -41,7 +42,7 @@ if (PART || FILE) {
   const files = FILE ? [FILE] : fs.readdirSync(path.join(dir, "h2", "parts")).filter((f) => /^p\d+\.json$/.test(f) && +f.slice(1, 3) === +PART).map((f) => path.join("h2", "parts", f));
   shots = files.flatMap((f) => (rj(path.isAbsolute(f) ? f : path.join(dir, f), { shots: [] }).shots || []).map((s) => ({ ...(meta.get(s.id) || {}), ...s })));
 } else shots = (plan.shots || []).slice();
-shots = shots.filter((s) => s.stage && Array.isArray(s.stage.actors) && s.stage.look !== "recap").sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
+shots = takeView(shots, Object.fromEntries(meta)).filter((s) => s.stage && Array.isArray(s.stage.actors) && s.stage.look !== "recap").sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
 
 const anyInjury = castHasInjury(cast) || shots.some((s) => s.stage.injury || s.stage.actors.some((a) => a.injury || (a.do || []).some((q) => q && (q.hurt || q.treat))));
 if (!anyInjury) { console.log("injury-check: no injuries"); if (JOUT) fs.writeFileSync(JOUT, "[]"); process.exit(0); }
@@ -54,7 +55,7 @@ const LONG_GUN = /^(carbine|marksman|shotgun|rifle|smg|lmg|hunting_rifle|air_rif
 const KICKP = /kick|knee|sweep/;
 
 const rows = [];
-const add = (code, s, key, msg) => rows.push({ code, id: s.id, vt: fmt(s.start), key, msg });
+const add = (code, s, key, msg, t) => rows.push({ code, id: t != null ? takeIdAt(s, t) : s.id, vt: fmt((s.start ?? 0) + (t || 0)), key, msg });
 // per actor: the state left at the end of its last shot (scene, entries by at → kinds)
 const last = new Map();
 let nShots = 0;
@@ -73,7 +74,7 @@ for (const s of shots) {
     counted = true;
     if (motion < 47) { add("LOW", s, key, `injuries / hurt / treat at motion ${motion} — the engine draws them from motion 47 (stage.motion: 47 or cast.json motion)`); }
     // the state at the start (entries + their dressings) and at the end (after the shot's hurts / treats)
-    const start = new Map(L0.map((e) => [e.at, { e, kinds: e.treated === false ? [] : kinds(e).slice().sort().join("+") }]));
+    const start = new Map(L0.map((e) => [e.at, { e, kinds: e.treated === false ? "" : kinds(e).slice().sort().join("+") }]));
     const end = new Map(start);
     for (const h of hurts) end.set(h.n.at, { e: { ...h.n, k: 1 }, kinds: "", hurtT: h.t });
     for (const r of treats) { const at = r.at || [...end.keys()].find((k) => !end.get(k).kinds) || [...end.keys()][0]; const x = end.get(at); if (!x) continue; const kn = kinds(x.e, r.how); if (kn) end.set(at, { ...x, kinds: (r.how === "sling" ? [...new Set([...x.kinds.split("+").filter(Boolean).filter((k) => k !== "patch"), ...kn])] : kn).slice().sort().join("+") }); }
@@ -83,7 +84,7 @@ for (const s of shots) {
       for (const [at, x] of start) {
         if (hurts.some((h) => h.n.at === at && h.t < 0.05)) continue;
         const p = prev.L.get(at);
-        if (!p) add("POP", s, key, `${at} is there from the first frame but was not at the end of the shot before (same scene) — add a \`hurt\` step there, or move the injury's \`from\` day`);
+        if (p === undefined) add("POP", s, key, `${at} is there from the first frame but was not at the end of the shot before (same scene) — add a \`hurt\` step there, or move the injury's \`from\` day`);
         else if (p !== x.kinds && !treats.some((r) => !r.at || r.at === at)) add("ITEM", s, key, `${at} shows ${x.kinds || "no dressing"}, the shot before ended with ${p || "no dressing"} — a \`treat\` step, or the cast entry's \`item\``);
       }
       for (const at of prev.L.keys()) if (!start.has(at)) add("GONE", s, key, `${at} was there at the end of the shot before (same scene) and is gone — heal it between scenes (\`heal\` day)`);
@@ -109,8 +110,8 @@ for (const s of shots) {
       const t0 = tOf(q.t, dur), d = Math.hypot(q.go.to[0] - x, q.go.to[1] - y), h = hAt(st.plate, (y + q.go.to[1]) / 2), v = d / Math.max(0.05, q.go.dur || 1) / h;
       x = q.go.to[0]; y = q.go.to[1];
       const g = q.go.gait || "walk"; if (/crawl|climb|slide|swim|jump|fly|rope|roll/.test(g)) continue;
-      if (badLeg && t0 + (q.go.dur || 1) > badLeg.from && v > 0.8) add("RUN", s, key, `go at ${t0.toFixed(2)} s moves ${v.toFixed(2)} figure heights / s on a bad leg (${badLeg.at}) — a hobble is ≤ 0.8: give the go more time or a shorter way`);
-      else if (!badLeg && lightLeg && t0 + (q.go.dur || 1) > lightLeg.from && g === "sprint") add("RUN", s, key, `a sprint at ${t0.toFixed(2)} s on a hurt leg (${lightLeg.at}) — the engine runs it; write run`);
+      if (badLeg && t0 + (q.go.dur || 1) > badLeg.from && v > 0.8) add("RUN", s, key, `go at ${t0.toFixed(2)} s moves ${v.toFixed(2)} figure heights / s on a bad leg (${badLeg.at}) — a hobble is ≤ 0.8: give the go more time or a shorter way`, t0);
+      else if (!badLeg && lightLeg && t0 + (q.go.dur || 1) > lightLeg.from && g === "sprint") add("RUN", s, key, `a sprint at ${t0.toFixed(2)} s on a hurt leg (${lightLeg.at}) — the engine runs it; write run`, t0);
       if (arms.some((e) => e.sev === "bad") && /climb/.test(g)) add("TWOHAND", s, key, `a ladder climb at ${t0.toFixed(2)} s with a bad arm (${arms.map((e) => e.at).join(", ")})`);
     }
     // TWOHAND + HAND

@@ -163,3 +163,11 @@ After any engine change:
    It runs on the FROZEN fixture `pipeline/h2/fixtures/smoke/` (fixture.json + the plates it needs; 2026-11-23 — on the live H2-E018 another
    session's re-cut turned it red with no engine change). `--live [<ep>]` = the old mode, `--freeze [<ep>] [--parts <dir>] [--night <id> …]`
    re-makes the fixture (only on purpose, from a state that passes), `--engine <dir>` runs an older rig.js + stage.js (bisect: engine or data?).
+4. **Docs + dual-agent sync check (`Claude Code <-> Antigravity`)**:
+   - Write full pass details in `docs/h2-engine-passes.md` and the topic guide (`pipeline/h2/guide/*.md`), regenerate `pipeline/h2/ENGINE_INDEX.md` (`node pipeline/h2/engine-index.mjs`), and add only a **1-line summary** (plus any new hard prohibition / gate) to `CLAUDE.md` so the always-on rule budget stays under Antigravity's 18,000-token threshold (20,000 hard cap).
+   - Never edit `.agents/rules/` or `.agents/skills/` directly (auto-synced by hooks).
+   - Run:
+     ```bash
+     node pipeline/sync-agent-rules.mjs --check
+     ```
+     Confirm `OK` across `CLAUDE.md` lossless sync, Claude memory feedback, `.agents/skills/` mirror, and always-on token budget.

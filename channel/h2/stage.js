@@ -6042,7 +6042,7 @@
       if (f.tint) el("rect", { x: 0, y: 0, width: 1920, height: 1080, fill: f.tint, opacity: f.tintAlpha ?? 0.25 }, g);
       // the shot's own grade (night / memory tint) is an HTML layer under the svg: repeat it on the cut-out
       if (st.tint) S.fgTint.push(el("rect", { x: 0, y: 0, width: 1920, height: 1080, fill: st.tint.color || "#06142a", opacity: st.tint.alpha ?? 0.35 }, g));
-      return { g, z: f.z, img };
+      return { g, z: f.z, img, id: f.id, poly: f.poly };
     });
     const cast = data().cast, world = data().world;
     (st.actors || []).forEach((a, k) => {
@@ -6460,10 +6460,10 @@
       });
     });
     for (const ob of S.objs) { const o = ob.o, on = t >= (o.at ?? 0) - (o.lead ?? 0) && (o.until == null || t < o.until) && (!o.on || o.on.some(([a, b]) => t >= a && t < b)); OBJ[o.type].draw(ob.E, o, t, on, S); }
-    const sortables = S.list.filter((A) => A.cur).map((A) => ({ g: A.F.g, z: A.cur.z ?? A.z ?? A.cur.y })).concat(S.fg.map((f) => ({ g: f.g, z: f.z })))
-      .concat(S.crowds.filter((c) => c.C.layer !== "back").flatMap((c) => c.m.map((m) => ({ g: m.F.g, z: (c.C.z ?? m.cy ?? m.y) })))).concat(S.objs.filter((ob) => ob.sortable).flatMap((ob) => { const z = ob.o.z ?? ob.o._z ?? ob.o.y ?? 0; return (ob.E && ob.E.back ? [{ g: ob.g, z }, { g: ob.E.back, z: z - 2 }] : [{ g: ob.g, z }]).concat((ob.E && ob.E.layers) || []); })); // H2-E014: a vehicle's back layer (cabin interior) sorts behind its riders; motion 24: E.layers = parts sorted behind plate occluders
+    const sortables = S.list.filter((A) => A.cur).map((A) => ({ g: A.F.g, z: A.cur.z ?? A.z ?? A.cur.y, px: A.cur.x, py: A.cur.y, gid: A.cur.ground || null, sPx: Number.isFinite(A.cur.rideS || A.cur.sNow) ? 100 * (A.cur.rideS || A.cur.sNow) : null })).concat(S.fg.map((f) => ({ g: f.g, z: f.z, fg: f })))
+      .concat(S.crowds.filter((c) => c.C.layer !== "back").flatMap((c) => c.m.map((m) => ({ g: m.F.g, z: (c.C.z ?? m.cy ?? m.y), px: m.cx ?? m.x, py: m.cy ?? m.y, gid: c.C.ground || null })))).concat(S.objs.filter((ob) => ob.sortable).flatMap((ob) => { const z = ob.o.z ?? ob.o._z ?? ob.o.y ?? 0, px = ob.o.x, py = ob.o.y ?? z, gid = ob.o.ground || null; return (ob.E && ob.E.back ? [{ g: ob.g, z, px, py, gid }, { g: ob.E.back, z: z - 2, px, py, gid }] : [{ g: ob.g, z, px, py, gid }]).concat(((ob.E && ob.E.layers) || []).map((L) => ({ ...L, px: L.px ?? px, py: L.py ?? py, gid: L.gid ?? gid }))); })); // H2-E014: a vehicle's back layer (cabin interior) sorts behind its riders; motion 24: E.layers = parts sorted behind plate occluders
     sortables.sort((a, b) => a.z - b.z);
-    const nodes = S._plx ? (() => { const X = S._plx; S._plxSort = []; return sortables.map((x) => { const w = PLX28.wrap(S, X, x.g); S._plxSort.push({ w, z: x.z }); return w; }); })() : sortables.map((x) => x.g);
+    const nodes = S._plx ? (() => { const X = S._plx; S._plxSort = []; return sortables.map((x) => { const w = PLX28.wrap(S, X, x.g); S._plxSort.push({ w, z: x.z, px: x.px, py: x.py, gid: x.gid, sPx: x.sPx, fg: x.fg }); return w; }); })() : sortables.map((x) => x.g);
     const ch = actL.children;
     const off = ch ? ch.length - nodes.length : -1;
     let same = off >= 0;
@@ -6486,7 +6486,7 @@
     }
     else if (C.frame) { const f = (S._frame ||= frameCam(S, C)), u = EASE[C.ease || "inOut"](S.dur ? clamp(t / S.dur, 0, 1) : 0); c = { x: lerp(f[0][0], f[1][0], u), y: lerp(f[0][1], f[1][1], u), z: lerp(f[0][2], f[1][2], u) }; }
     else if (C.from) { const u = EASE[C.ease || "none"](S.dur ? clamp(t / S.dur, 0, 1) : 0), a = C.from, b = C.to || C.from; c = { x: lerp(a[0], b[0], u), y: lerp(a[1], b[1], u), z: lerp(a[2] || 1, b[2] || 1, u) }; }
-    const cB28 = S._plx ? { x: c.x, y: c.y, z: c.z } : null; // motion 28: the planned camera (before scope sway, slow-motion lean, fx) drives the parallax
+    const cB28 = S._plx ? PLX28.clampCam(S, c) : null; // motion 28 (2026-11-27 fix): the CLAMPED planned camera (before scope sway, slow-motion lean, fx) drives parallax so a cam past the plate edge never slides near layers while the picture stands still
     if (S.camMod) S.camMod(c, t); // H2-E029 B5: a scope's breathing sway / heartbeat / recoil moves the camera under the fixed scope
     if (S._smPush) c.z *= S._smPush; // motion 28: slow motion leans the camera in a touch (SLOWMO28)
     const cam31 = { roll: 0 };
@@ -24575,49 +24575,98 @@
     }
     return { time, plan, k, push, look };
   })();
-  // ---- motion 28 PLATE PARALLAX (2026-11-21): the painted plate gets depth as the camera moves. Gate: cast / stage motion ≥ 28 AND
-  // the plate has a depth map (pipeline/h2/plate-depth.mjs → h2/plates/<id>__kmap.png = figure height per pixel, calibrated to the
-  // measured ground) AND the camera moves (from → to, frame, keys; not `follow`) AND every object of the shot is a free one
-  // (gunfire, rounds, vehicles, smoke …: nothing drawn to match a painted feature — doors, screens, plate twins stay exact) AND no
-  // look / flash. `stage.parallax`: false = off · true = on even with other objects · number = gain (0.45) · { gain?, focus? (y) }.
-  // A truck / pan by Δ moves a thing at depth k (= its figure height ÷ the focus height − 1) by −gain·k·Δ more than the focus plane;
-  // a push-in (zoom × m) spreads it by gain·k·(m − 1) about the frame centre — near things sweep past, far ones lag. The focus plane
-  // (k = 0) sits at the actors' feet (median of their start y), so the people the shot is about never slide. Drawn in WebGL (a
-  // canvas over the plate img, seek-safe: a pure function of the camera); occluders, actors, crowd members and sortable objects are
-  // moved by the same rule at their foot line (one wrapper <g> each). No WebGL / no map / a load error: the shot renders as before.
+  // ---- motion 28 PLATE PARALLAX (2026-11-21; 2026-11-27 safety + accuracy pass): the painted plate gets depth as the camera moves.
+  // Gate: cast / stage motion ≥ 28 AND depth map (`plate-depth.mjs` → `<id>__kmap.png`) AND moving camera (clamped to the plate) AND
+  // no `follow` / `look` / `flash` AND only FREE objects AND not a warp-prone plate / shot (stairs, painted bars / mesh / railings,
+  // ladders / climbs — auto-off unless forced). Control:
+  //   - `plates_meta[plate].parallax`: false = off for every shot on this plate · true = bypass plate-geometry auto-off · number = default gain · { gain?, focus?, force? }
+  //   - `stage.parallax`: false = off · true = force on (even on stairs / bars / non-free objects) · number = gain · { gain?, focus?, force? }
+  // Defaults: gain 0.45 outdoors, 0.28 indoors (`plates_meta.indoor === true`). Focus anchors on foreground living humans (70th pct
+  // scale, never pulled away by far hordes); actors/crowds/objects use their own ground scale `(x, y, gid)` clamped to [-0.9, 1.6] and
+  // ±70 px; `fg` cut-outs read their median depth directly from `__kmap.png` inside `f.poly` so near walls / bars never double.
   // Guide: guide/camera-depth.md; maps: pipeline/h2/plate-depth.mjs.
   const PLX28 = (() => {
     const FREE = new Set(["gunfire", "bullet_hit", "vehicle", "tractor", "bike", "precip", "prop", "smoke", "sparks", "embers", "path_fire", "bonfire", "fire", "glow", "fog_bank", "ringwaves", "explosion", "splash", "flies"]);
+    const STAIR_ID = /(?:^|_)(stair|flight|tier\d|catwalk)/i;
+    const SEE_KIND = /^(fence_chain|fence_bars|gate|barrier|ladder)$/;
+    const BAR_FG = /(?:^|_)(bars?|grate|grille|rail(?:ing|s)?|cage|mesh|fence_?bars?|gate_?mesh)(?:$|_|\d)/i;
     const VS = "attribute vec2 a; varying vec2 v; void main(){ v = vec2(a.x * 0.5 + 0.5, 0.5 - a.y * 0.5); gl_Position = vec4(a, 0.0, 1.0); }";
     const FS = "precision highp float; uniform sampler2D uP; uniform sampler2D uK; uniform vec4 uBox; uniform vec2 uD; uniform vec2 uC; uniform float uM; uniform float uG; uniform float uSF; uniform float uL0; uniform float uL1; uniform float uLim; varying vec2 v;" +
       "float kAt(vec2 q){ vec2 uv = clamp((q - uBox.xy) / uBox.zw, 0.0, 1.0); float t = texture2D(uK, uv).r; return exp2(mix(uL0, uL1, t)) * 100.0 / uSF - 1.0; }" +
       "void main(){ vec2 p = uBox.xy + v * uBox.zw; vec2 q = p; vec2 lo = (p - uBox.xy) * 0.92; vec2 hi = (uBox.xy + uBox.zw - p) * 0.92; for (int i = 0; i < 4; i++) { float k = clamp(kAt(q), -0.9, 1.6); vec2 d = uG * k * (uM * (q - uC) - uD); d = clamp(d, vec2(-uLim), vec2(uLim)); d = clamp(d, -hi, lo); q = p - d; } gl_FragColor = texture2D(uP, clamp((q - uBox.xy) / uBox.zw, 0.0, 1.0)); }";
+    function clampCam(S, c) {
+      const ext = plateExt(S), z = Math.max(zMinExt(ext), (c && c.z) || 1);
+      const X0 = -1920 * ext[0] + 960 / z, X1 = 1920 * (1 + ext[2]) - 960 / z;
+      const Y0 = -1080 * ext[1] + 540 / z, Y1 = 1080 * (1 + ext[3]) - 540 / z;
+      return { x: clamp(c.x, X0, X1), y: clamp(c.y, Y0, Y1), z };
+    }
     function camAt(C, t, dur, S) { // the planned camera (no fx), as renderShot computes it
       if (C.keys && C.keys.length) { const K = C.keys; let a = K[0], b = K[0]; for (let i = 0; i < K.length; i++) if (t >= K[i][0]) { a = K[i]; b = K[i + 1] || K[i]; } const u = b === a ? 0 : EASE[C.ease || "inOut"](clamp((t - a[0]) / Math.max(0.01, b[0] - a[0]), 0, 1)); return { x: lerp(a[1][0], b[1][0], u), y: lerp(a[1][1], b[1][1], u), z: lerp(a[1][2] || 1, b[1][2] || 1, u) }; }
       if (C.frame) { const f = (S._frame ||= frameCam(S, C)), u = EASE[C.ease || "inOut"](dur ? clamp(t / dur, 0, 1) : 0); return { x: lerp(f[0][0], f[1][0], u), y: lerp(f[0][1], f[1][1], u), z: lerp(f[0][2], f[1][2], u) }; }
       if (C.from) { const u = EASE[C.ease || "none"](dur ? clamp(t / dur, 0, 1) : 0), a = C.from, b = C.to || C.from; return { x: lerp(a[0], b[0], u), y: lerp(a[1], b[1], u), z: lerp(a[2] || 1, b[2] || 1, u) }; }
       return { x: 960, y: 540, z: 1 };
     }
+    function plateRisk(S, pm) {
+      const st = S.shot.stage || {};
+      const gs = (pm.grounds || []).concat(st.grounds || []);
+      if (gs.some((g) => g && (g.steps > 0 || STAIR_ID.test(String(g.id || ""))))) return "stairs";
+      const obsOf = (o) => (Array.isArray(o) ? o : o && typeof o === "object" ? Object.values(o) : []);
+      const obs = obsOf(pm.obstacles).concat(obsOf(st.obstacles));
+      if (obs.some((o) => o && (o.see_through === true || typeof o.see_through === "string" || (o.see_through !== false && SEE_KIND.test(String(o.kind || "")))))) return "bars_or_ladder";
+      const fgs = S.fg || ((pm.fg || []).filter((f) => !(st.fgOff || []).includes(f.id)).concat(st.fg || []));
+      if (fgs.some((f) => f && BAR_FG.test(String(f.id || "")))) return "bars_fg";
+      const hasClimb = (list) => (list || []).some((a) => a && (a.do || []).some((q) => q && (q.climb || q.cross || (q.go && (/^climb/.test(String(q.go.gait || "")) || /^climb/.test(String(q.go.cycle || "")))))));
+      if (hasClimb(st.actors) || hasClimb(S.list)) return "climb";
+      return null;
+    }
+    function focusScale(S, pm, P, PM) {
+      const fy = (P && Number.isFinite(P.focus)) ? P.focus : (PM && Number.isFinite(PM.focus)) ? PM.focus : null;
+      if (fy != null) return 100 * scaleAt(S.plate, fy);
+      const list = (S.list && S.list.length ? S.list : (S.shot.stage && S.shot.stage.actors) || []).filter((a) => a && Number.isFinite(a.y) && !a.ride && !a.hidden);
+      const scOf = (a) => 100 * scaleAt(S.plate, a.y, a.x, a.ground || null);
+      const humans = list.filter((a) => a.spec ? (a.spec.kind !== "zombie" && a.spec.kind !== "animal") : !/^z\d|^zombie|^animal:/.test(String(a.who || "")));
+      const pool = (humans.length ? humans : list).map(scOf).filter(Number.isFinite).sort((p, q) => p - q);
+      const midWalk = Array.isArray(pm.walk) ? 100 * scaleAt(S.plate, (pm.walk[1] + pm.walk[3]) / 2) : null;
+      if (!pool.length) return midWalk || 100 * scaleAt(S.plate, 860);
+      // 70th percentile anchors on the foreground group so far hordes / distant figures never pull focus away and double near walls
+      const s = pool[Math.floor((pool.length - 1) * 0.7)];
+      return midWalk ? Math.max(s, midWalk * 0.65) : s;
+    }
     function want(S) {
+      const off = (reason) => { S._plxInfo = { on: false, reason }; return null; };
       const st = S.shot.stage || {}, P = st.parallax, c = window.H2_DATA && window.H2_DATA.cast;
-      if (P === false || !((c && c.motion >= 28) || st.motion >= 28)) return null;
-      const pm = plateMeta(S.plate) || {}; if (!pm.depth || !Array.isArray(pm.ground)) return null;
-      const C = st.cam || {}; if (C.follow || (st.look && st.look !== "none") || (st.flash && st.flash.length)) return null;
-      if (P !== true && !(P && P.force) && (st.objects || []).some((o) => !FREE.has(o.type))) return null;
-      const dur = (st.time && st.time.dur) || S.shotDur || 4, c0 = camAt(C, 0, dur, S), c1 = camAt(C, dur, dur, S);
-      if (Math.hypot(c1.x - c0.x, c1.y - c0.y) < 4 && Math.abs(c1.z / c0.z - 1) < 0.008 && !(C.keys && C.keys.length > 2)) return null;
+      if (P === false) return off("shot_off");
+      if (!((c && c.motion >= 28) || st.motion >= 28)) return off("motion");
+      const pm = plateMeta(S.plate) || {}, PM = pm.parallax;
+      if (!pm.depth || !Array.isArray(pm.ground)) return off("no_map");
+      const C = st.cam || {}; if (C.follow || (st.look && st.look !== "none") || (st.flash && st.flash.length)) return off("cam_or_look");
+      const shotForce = P === true || !!(P && P.force);
+      const plateForce = PM === true || !!(PM && PM.force);
+      if (PM === false && !shotForce) return off("plate_off");
+      if (!shotForce && !plateForce) { const rk = plateRisk(S, pm); if (rk) return off(rk); }
+      if (!shotForce && (st.objects || []).some((o) => !FREE.has(o.type))) return off("non_free_obj");
+      const dur = (st.time && st.time.dur) || S.shotDur || 4;
+      const c0 = clampCam(S, camAt(C, 0, dur, S)), c1 = clampCam(S, camAt(C, dur, dur, S));
+      let moved = Math.hypot(c1.x - c0.x, c1.y - c0.y) >= 4 || Math.abs(c1.z / c0.z - 1) >= 0.008;
       let maxZ = Math.max(c0.z, c1.z);
-      if (C.keys && C.keys.length) for (const k of C.keys) maxZ = Math.max(maxZ, (k[1] && k[1][2]) || 1);
-      const ys = (st.actors || []).filter((a) => Number.isFinite(a.y) && !a.ride && !a.hidden).map((a) => a.y).sort((p, q) => p - q);
-      const fy = (P && Number.isFinite(P.focus)) ? P.focus : ys.length ? ys[Math.floor(ys.length / 2)] : Array.isArray(pm.walk) ? (pm.walk[1] + pm.walk[3]) / 2 : 860;
-      let g = typeof P === "number" ? P : (P && P.gain) ?? 0.45;
+      if (C.keys && C.keys.length) for (const k of C.keys) {
+        const ck = clampCam(S, { x: (k[1] && k[1][0]) ?? 960, y: (k[1] && k[1][1]) ?? 540, z: (k[1] && k[1][2]) || 1 });
+        maxZ = Math.max(maxZ, ck.z);
+        if (!moved && (Math.hypot(ck.x - c0.x, ck.y - c0.y) >= 4 || Math.abs(ck.z / c0.z - 1) >= 0.008)) moved = true;
+      }
+      if (!moved) return off("still_cam");
+      const sF = focusScale(S, pm, P, PM);
+      const baseG = typeof P === "number" ? P : (P && Number.isFinite(P.gain)) ? P.gain : typeof PM === "number" ? PM : (PM && Number.isFinite(PM.gain)) ? PM.gain : (pm.indoor === true ? 0.28 : 0.45);
+      let g = Math.max(0, baseG);
+      if (g < 0.005) return off("zero_gain");
       // the painted margin the move leaves at the frame edges (the plate image round the view, both ends of the move): a near thing
-      // (k ≤ 1.6) is never pulled in from beyond the image — the gain drops until it fits (floor 0.2; the shader squeezes the rest)
+      // (k ≤ 1.6) is never pulled in from beyond the image — the gain drops until it fits (floor min(g, 0.2); the shader squeezes the rest)
       { const e = plateExt(S), bx = [-1920 * e[0], -1080 * e[1], 1920 * (1 + e[2]), 1080 * (1 + e[3])];
-        const mg = Math.min(...[c0, c1].flatMap((c) => [c.x - 960 / c.z - bx[0], bx[2] - (c.x + 960 / c.z), c.y - 540 / c.z - bx[1], bx[3] - (c.y + 540 / c.z)]));
+        const mg = Math.min(...[c0, c1].flatMap((cc) => [cc.x - 960 / cc.z - bx[0], bx[2] - (cc.x + 960 / cc.z), cc.y - 540 / cc.z - bx[1], bx[3] - (cc.y + 540 / cc.z)]));
         const need = 1.6 * (Math.hypot(c1.x - c0.x, c1.y - c0.y) + Math.abs(c1.z / c0.z - 1) * 960);
-        if (need > 1 && g * need > mg) g = Math.max(0.2, Math.min(g, mg / need)); }
-      return { c0, maxZ, sF: 100 * scaleAt(S.plate, fy), g, d: pm.depth };
+        if (need > 1 && g * need > mg) g = Math.max(Math.min(g, 0.2), Math.min(g, mg / need)); }
+      S._plxInfo = { on: true, reason: "on", gain: g, sF };
+      return { c0, maxZ, sF, g, d: pm.depth };
     }
     // ONE WebGL context for the whole page (Chrome keeps ≈ 16; an episode has dozens of moving shots): it draws into its own canvas,
     // each shot copies the result into its 2-D canvas; plate textures live in a small LRU (a lost context = the flat plate)
@@ -24662,7 +24711,7 @@
         cv.className = "h2plx"; cv.setAttribute("data-layout-allow-overflow", ""); cv.setAttribute("style", (img.getAttribute("style") || "") + ";position:absolute;opacity:0;pointer-events:none;");
         if (!/left:/.test(img.getAttribute("style") || "")) { cv.style.left = "-7.5px"; cv.style.top = "0px"; cv.style.width = "1935px"; cv.style.height = "1080px"; }
         img.parentNode.insertBefore(cv, img.nextSibling);
-        return { ...W, cv, ctx, img, ki, ready: false, wraps: new Map(), on: false, lastSig: null };
+        return { ...W, cv, ctx, img, ki, ready: false, wraps: new Map(), fgK: new Map(), on: false, lastSig: null };
       } catch (e) { return null; }
     }
     function ready(X) {
@@ -24680,8 +24729,9 @@
       return true;
     }
     const S_KEY = (X) => String(X.box);
-    // the shift of a thing standing at foot line z: p → σ·p + τ
-    function affine(S, X, z) { if (!X.on || !Number.isFinite(z)) return null; const k = (100 * scaleAt(S.plate, z)) / X.sF - 1, gk = X.g * k; return { s: 1 + gk * X.M, tx: -gk * (X.M * X.C[0] + X.D[0]), ty: -gk * (X.M * X.C[1] + X.D[1]) }; }
+    function affineK(X, k) { const gk = X.g * clamp(k, -0.9, 1.6); return { s: 1 + gk * X.M, tx: -gk * (X.M * X.C[0] + X.D[0]), ty: -gk * (X.M * X.C[1] + X.D[1]) }; }
+    // the shift of a thing standing at (x, z) on ground gid (or known pixel height sPx): p → σ·p + τ, clamped to the shader's k range
+    function affine(S, X, z, x, gid, sPx) { if (!X.on || (!Number.isFinite(z) && !Number.isFinite(sPx))) return null; const sc = Number.isFinite(sPx) ? sPx : 100 * scaleAt(S.plate, z, x, gid); return affineK(X, sc / X.sF - 1); }
     // the depth k the shader gives the plate at stage point (x, y), read from the same depth map on the CPU (one read per shot,
     // seek-safe). Fix 2026-11-22: a lamp `glow` / a `fire` sits ON a painted feature (window, roof, car) — the ground model of its
     // base line gave it the wrong depth and it slid off that feature during a move. null = the map cannot be read.
@@ -24700,9 +24750,45 @@
       const L0 = X.d.L0 ?? -5, L1 = X.d.L1 ?? 3;
       return clamp((Math.pow(2, L0 + (L1 - L0) * t) * 100) / X.sF - 1, -0.9, 1.6);
     }
+    function ptInPoly(px, py, poly) {
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+        if (((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / (yj - yi) + xi)) inside = !inside;
+      }
+      return inside;
+    }
+    // 2026-11-27 fix (E039 27:43 doubling): an `fg` plate cut-out IS a piece of the painted plate, so sample its median depth directly
+    // from `__kmap.png` over interior points of `f.poly` (cached once per shot) instead of extrapolating `scaleAt(f.z)` (which blows up
+    // on sort-order hacks like z = 1081 / 2000 or disagrees with the depth AI)
+    function fgDepthK(S, X, f) {
+      if (X.fgK.has(f)) return X.fgK.get(f);
+      const poly = f && Array.isArray(f.poly) && f.poly.length >= 3 ? f.poly : null;
+      let res = null;
+      if (poly) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, sx = 0, sy = 0;
+        for (const p of poly) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); sx += p[0]; sy += p[1]; }
+        const cx = sx / poly.length, cy = sy / poly.length;
+        const ks = []; let mx = 0, my = 0, n = 0;
+        for (const u of [0.15, 0.35, 0.5, 0.65, 0.85]) for (const v of [0.15, 0.35, 0.5, 0.65, 0.85]) {
+          const px = x0 + (x1 - x0) * u, py = y0 + (y1 - y0) * v;
+          if (!ptInPoly(px, py, poly)) continue;
+          const k = mapK(X, px, py);
+          if (k != null) { ks.push(k); mx += px; my += py; n++; }
+        }
+        if (!ks.length) { // ultra-thin sliver (e.g. 4 px bar): sample centroid + inset vertices
+          const kc = mapK(X, cx, cy); if (kc != null) { ks.push(kc); mx += cx; my += cy; n++; }
+          for (let i = 0; i < Math.min(poly.length, 6); i++) { const px = lerp(poly[i][0], cx, 0.2), py = lerp(poly[i][1], cy, 0.2), k = mapK(X, px, py); if (k != null) { ks.push(k); mx += px; my += py; n++; } }
+        }
+        if (ks.length) { ks.sort((a, b) => a - b); res = { a: [mx / n, my / n], k: ks[Math.floor(ks.length / 2)] }; }
+        else res = { a: [cx, cy], k: clamp((100 * scaleAt(S.plate, clamp(f.z, 0, 1080), cx)) / X.sF - 1, -0.9, 1.6) };
+      }
+      X.fgK.set(f, res);
+      return res;
+    }
     // the shift of a thing pinned to plate point a (depth from the map), the shader's own rule and ±70 px limit, scaled about a
     function setAt(g, X, a, k) {
-      const gk = X.g * k, s = 1 + gk * X.M;
+      const gk = X.g * clamp(k, -0.9, 1.6), s = 1 + gk * X.M;
       const dx = clamp(gk * (X.M * (a[0] - X.C[0]) - X.D[0]), -70, 70), dy = clamp(gk * (X.M * (a[1] - X.C[1]) - X.D[1]), -70, 70);
       setW(g, { s, tx: a[0] + dx - s * a[0], ty: a[1] + dy - s * a[1] });
     }
@@ -24732,7 +24818,21 @@
       X.on = ready(X) && draw(X);
       if (!X.on) { X.cv.style.opacity = "0"; X.img.style.visibility = ""; }
       else { X.cv.style.opacity = "1"; X.img.style.visibility = "hidden"; }
-      for (const it of S._plxSort || []) setW(it.w, affine(S, X, it.z));
+      for (const it of S._plxSort || []) {
+        if (!X.on) { setW(it.w, null); continue; }
+        if (it.fg) {
+          const info = fgDepthK(S, X, it.fg);
+          if (info) setAt(it.w, X, info.a, info.k);
+          else setW(it.w, affine(S, X, clamp(it.z, 0, 1080)));
+          continue;
+        }
+        const py = it.py ?? it.z;
+        const sc = Number.isFinite(it.sPx) ? it.sPx : Number.isFinite(py) ? 100 * scaleAt(S.plate, py, it.px, it.gid) : null;
+        if (sc == null) { setW(it.w, null); continue; }
+        const k = clamp(sc / X.sF - 1, -0.9, 1.6);
+        if (Number.isFinite(it.px) && Number.isFinite(py)) setAt(it.w, X, [it.px, py], k);
+        else setW(it.w, affineK(X, k));
+      }
       // non-sortable floor fires + actor-followed glows / ringwaves track their depth plane
       for (const ob of S.objs || []) {
         if (ob.sortable || !ob.g || ob.o.hud) continue;
@@ -24740,8 +24840,15 @@
         if ((o.type === "fire" || (o.type === "glow" && !o.follow)) && Number.isFinite(o.x) && Number.isFinite(o.y)) {
           const k = X.on ? mapK(X, o.x, o.y) : null;
           if (k != null) setAt(ob.g, X, [o.x, o.y], k);
-          else setW(ob.g, o.type === "fire" ? affine(S, X, o.y) : null);
-        } else if ((o.type === "glow" || o.type === "ringwaves") && o.follow) { const A = S.actors && S.actors[o.follow]; if (A && A.cur && Number.isFinite(A.cur.y)) setW(ob.g, affine(S, X, A.cur.y)); }
+          else setW(ob.g, o.type === "fire" ? affine(S, X, o.y, o.x, o.ground) : null);
+        } else if ((o.type === "glow" || o.type === "ringwaves") && o.follow) {
+          const A = S.actors && S.actors[o.follow];
+          if (A && A.cur && Number.isFinite(A.cur.y)) {
+            const sPx = Number.isFinite(A.cur.rideS || A.cur.sNow) ? 100 * (A.cur.rideS || A.cur.sNow) : null;
+            if (X.on && Number.isFinite(A.cur.x)) setAt(ob.g, X, [A.cur.x, A.cur.y], clamp((sPx ?? 100 * scaleAt(S.plate, A.cur.y, A.cur.x, A.cur.ground)) / X.sF - 1, -0.9, 1.6));
+            else setW(ob.g, affine(S, X, A.cur.y, A.cur.x, A.cur.ground, sPx));
+          }
+        }
       }
     }
     function dispose(S) {
@@ -24750,9 +24857,10 @@
       if (X.cv) { X.cv.width = 0; X.cv.height = 0; if (X.cv.parentNode) X.cv.parentNode.removeChild(X.cv); }
       if (X.img) X.img.style.visibility = "";
       if (X.wraps) X.wraps.clear();
+      if (X.fgK) X.fgK.clear();
       S._plx = null; S._plxSort = null;
     }
-    const api = { setup, frame, wrap, dispose, FREE };
+    const api = { setup, frame, wrap, dispose, FREE, want, clampCam, plateRisk };
     HOOKS.onFrame("plx28_frame", (S, t, z, cB28) => { if (cB28) frame(S, cB28); }, 30);
     HOOKS.onUnmount("plx28_dispose", dispose, 10);
     return api;
@@ -42465,7 +42573,7 @@
   //  2. (REMOVED 2026-11-23, owner: "camera rung và nghiêng trong chiến đấu ... không hợp lý, bỏ") — the organic handheld micro-drift +
   //     micro-roll (`cam.handheld`) is gone: no shot shakes or tilts from it any more, at any motion level; a written `cam.handheld`
   //     (H2-E040's parts) is ignored. Camera shake stays only where a plan writes it (fx.shake / hitshake on collapses, cam.roll).
-  window.H2Stage = { FIRE, DOWN, STRIKE, segment, mountShot, renderShot, scaleAt, OBJ, BIKE, TRACTOR, VEH, BOAT, TRAIN, CARRY, trainDebug, warp: H2R.warp, shotTimes, fireKind, hooks: HOOKS }; // warp: H2-E037 pass C4 (tools map a warped stage's clock); shotTimes / fireKind: pipeline/h2/foley.mjs (auto foley, 2026-11-22)
+  window.H2Stage = { FIRE, DOWN, STRIKE, segment, mountShot, renderShot, scaleAt, OBJ, BIKE, TRACTOR, VEH, BOAT, TRAIN, CARRY, trainDebug, warp: H2R.warp, shotTimes, fireKind, hooks: HOOKS, PLX28 }; // warp: H2-E037 pass C4 (tools map a warped stage's clock); shotTimes / fireKind: pipeline/h2/foley.mjs (auto foley, 2026-11-22); PLX28: plate parallax diagnostics / tests (2026-11-27)
   // ---- motion 32 (2026-11-22): the FIRE EXTINGUISHER KIT, stage side (rig side: src/rig/95_motion_32_extinguisher.js; guide:
   // pipeline/h2/guide/extinguisher.md). Gate: cast motion ≥ 32 or the shot's `stage.motion: 32` (S.m32, decided in mountShot).
   //  1. EXT32.norm(stage) — runs in mountShot on the shot's own copy, before anything is built. For an actor while it holds a
@@ -50972,7 +51080,7 @@
           for (let i = 0; i < n; i++) { const u0 = (i + off) / n, u1 = Math.min(1, (i + off + 1) / n); if (u0 >= 1) continue; const c0 = lerpP(p, q, u0), c1 = lerpP(p, q, u1), y = -(r + 0.5) * (hpx / rows); bags.push({ c0: [c0[0], c0[1] + y], c1: [c1[0], c1[1] + y], th: hpx / rows, r, k, yy: (c0[1] + c1[1]) / 2 }); }
         }
         bags.sort((x, y) => x.r - y.r || x.yy - y.yy);
-        for (const g of bags) { const dx = g.c1[0] - g.c0[0], dy = g.c1[1] - g.c0[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, h = g.th * 0.62, sh = Math.min(L * 0.22, h); const A = [g.c0[0] + dx * 0.04, g.c0[1] + dy * 0.04], B = [g.c1[0] - dx * 0.04, g.c1[1] - dy * 0.04]; const d = `M${pt([A[0] + sh * dx / L, A[1] - h + sh * dy / L])} L${pt([B[0] - sh * dx / L, B[1] - h - sh * dy / L])} Q${pt([B[0] + dx * 0.02, B[1] - h])} ${pt([B[0], B[1] - h * 0.1])} Q${pt([B[0] + dx * 0.02, B[1] + h * 0.6])} ${pt([B[0] - sh * dx / L, B[1] + h * 0.55])} L${pt([A[0] + sh * dx / L, A[1] + h * 0.55])} Q${pt([A[0] - dx * 0.02, A[1] + h * 0.6])} ${pt([A[0], A[1] - h * 0.1])} Q${pt([A[0] - dx * 0.02, A[1] - h])} Z`; void nx; void ny; cmds.push({ d, fill: shadeHex(col, 0.86 + 0.14 * rndW("sb" + g.r + g.yy)), stroke: INKW, sw: Math.max(0.8, 1.6 * g.k) }); cmds.push({ d: `M${pt([A[0] + sh * dx / L, A[1] - h * 0.55])} L${pt([B[0] - sh * dx / L, B[1] - h * 0.55])}`, stroke: shadeHex(col, 1.15), sw: Math.max(0.6, 1.4 * g.k) }); }
+        for (const g of bags) { const dx = g.c1[0] - g.c0[0], dy = g.c1[1] - g.c0[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, h = g.th * 0.62, sh = Math.min(L * 0.22, h); const A = [g.c0[0] + dx * 0.04, g.c0[1] + dy * 0.04], B = [g.c1[0] - dx * 0.04, g.c1[1] - dy * 0.04]; const d = `M${pt([A[0] + sh * dx / L, A[1] - h + sh * dy / L])} L${pt([B[0] - sh * dx / L, B[1] - h - sh * dy / L])} Q${pt([B[0] + dx * 0.02, B[1] - h])} ${pt([B[0], B[1] - h * 0.1])} Q${pt([B[0] + dx * 0.02, B[1] + h * 0.6])} ${pt([B[0] - sh * dx / L, B[1] + h * 0.55])} L${pt([A[0] + sh * dx / L, A[1] + h * 0.55])} Q${pt([A[0] - dx * 0.02, A[1] + h * 0.6])} ${pt([A[0], A[1] - h * 0.1])} Q${pt([A[0] - dx * 0.02, A[1] - h])} ${pt([A[0] + sh * dx / L, A[1] - h + sh * dy / L])} Z`; void nx; void ny; cmds.push({ d, fill: shadeHex(col, 0.86 + 0.14 * rndW("sb" + g.r + g.yy)), stroke: INKW, sw: Math.max(0.8, 1.6 * g.k) }); cmds.push({ d: `M${pt([A[0] + sh * dx / L, A[1] - h * 0.55])} L${pt([B[0] - sh * dx / L, B[1] - h * 0.55])}`, stroke: shadeHex(col, 1.15), sw: Math.max(0.6, 1.4 * g.k) }); }
         poolDraw(E, "pc", E.G, cmds);
       },
     };
@@ -51099,10 +51207,10 @@
         poolDraw(E, "pp", E.G, cmds);
       },
     };
-    // a crosser's feet follow the bowed plank (joints moved down by the sag at his place)
+    // a crosser's feet follow the bowed plank (joints moved down by the sag at his place — NEVER shift unit vector `up`!)
     HOOKS.onJoints("e040a_plank", (A, st, t, depth, J) => {
       const S = (typeof CUR !== "undefined" && CUR) || null; if (!S || !J || !J.hip || !S.objs) return J;
-      for (const ob of S.objs) { const o = ob.o; if (o.type !== "plank_bridge" || !o.load || !o.load.includes(A.key)) continue; const a = o.from, b = o.to, L2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1, v = clamp(((st.x - a[0]) * (b[0] - a[0]) + (st.y - a[1]) * (b[1] - a[1])) / L2, 0, 1); if (v <= 0.01 || v >= 0.99) continue; const sg = plankSag(o, S, t, v), hs = (st.sNow || 1) * (A.spec.height || 1); if (!(hs > 0)) continue; const dy = sg / hs, mv = (q) => [q[0], q[1] + dy]; return { ...J, hip: mv(J.hip), neck: mv(J.neck), sh: mv(J.sh), up: mv(J.up), knee: J.knee.map(mv), foot: J.foot.map(mv), toe: J.toe.map(mv), elbow: J.elbow.map(mv), hand: J.hand.map(mv), head: { ...J.head, c: mv(J.head.c) } }; }
+      for (const ob of S.objs) { const o = ob.o; if (o.type !== "plank_bridge" || !o.load || !o.load.includes(A.key)) continue; const a = o.from, b = o.to, L2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1, v = clamp(((st.x - a[0]) * (b[0] - a[0]) + (st.y - a[1]) * (b[1] - a[1])) / L2, 0, 1); if (v <= 0.01 || v >= 0.99) continue; const sg = plankSag(o, S, t, v), hs = (st.sNow || 1) * (A.spec.height || 1); if (!(hs > 0)) continue; const dy = sg / hs, mv = (q) => [q[0], q[1] + dy]; return { ...J, hip: mv(J.hip), neck: mv(J.neck), sh: mv(J.sh), knee: J.knee.map(mv), foot: J.foot.map(mv), toe: J.toe.map(mv), elbow: J.elbow.map(mv), hand: J.hand.map(mv), head: { ...J.head, c: mv(J.head.c) } }; }
       return J;
     });
 
@@ -59210,5 +59318,288 @@
     });
   }
   // ---- H2-E040 engine pass B: escape bits END
+
+  // ================================================================ H2-E040 v09 ENGINE EXTRAS · TRANSPORT PLANE, PARACHUTE SWARM, SLING, CAP (stage, 2026-11-26)
+  // Opt-in by OBJ type only (zero effect on existing regress/smoke sets):
+  //   OBJ transport_plane · OBJ chute_wave · OBJ rifle_sling · OBJ loose_cap
+  {
+    const f1 = (v) => (Math.round(v * 10) / 10).toString(), pt = (p) => f1(p[0]) + "," + f1(p[1]);
+    const INKV = typeof INK !== "undefined" ? INK : "#141414";
+    const rndV = (s) => (hash(String(s)) % 100003) / 100003;
+    const smV = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+
+    OBJ.transport_plane = {
+      make(g, o) {
+        const E = { G: el("g", {}, g), c: o.color || "#6d747a" };
+        E.wingF = el("path", { fill: shadeHex(E.c, 0.8), stroke: INKV, "stroke-width": 1.4, "stroke-linejoin": "round" }, E.G);
+        E.tail = el("path", { fill: shadeHex(E.c, 0.86), stroke: INKV, "stroke-width": 1.6, "stroke-linejoin": "round" }, E.G);
+        E.ramp = el("path", { fill: shadeHex(E.c, 0.65), stroke: INKV, "stroke-width": 1.4, "stroke-linejoin": "round" }, E.G);
+        E.hold = el("path", { fill: "#5a1410", stroke: INKV, "stroke-width": 1.1 }, E.G);
+        E.holdGlow = el("ellipse", { cx: -162, cy: 4, rx: 22, ry: 9, fill: "#ff5a36", opacity: 0 }, E.G);
+        E.fuse = el("path", { fill: E.c, stroke: INKV, "stroke-width": 1.8, "stroke-linejoin": "round" }, E.G);
+        E.shade = el("path", { fill: shadeHex(E.c, 0.68), stroke: "none", opacity: 0.7 }, E.G);
+        E.rim = el("path", { fill: "#ff9d4a", stroke: "none", opacity: 0.24 }, E.G);
+        E.glass = el("path", { fill: "#1b2430", stroke: INKV, "stroke-width": 1.2 }, E.G);
+        E.wingN = el("path", { fill: shadeHex(E.c, 1.06), stroke: INKV, "stroke-width": 1.6, "stroke-linejoin": "round" }, E.G);
+        E.engs = el("path", { fill: shadeHex(E.c, 0.72), stroke: INKV, "stroke-width": 1.2 }, E.G);
+        E.props = el("path", { fill: "none", stroke: "#d4dce3", "stroke-width": 1.4, opacity: 0.65, "stroke-linecap": "round" }, E.G);
+        E.strobe = el("circle", { r: 6, fill: "#ffffff", opacity: 0 }, E.G);
+        E.nav = el("circle", { r: 3.5, fill: "#ff4433", opacity: 0.9 }, E.G);
+        E.drops = el("g", {}, g);
+        E.pool = [];
+        E.jpool = [];
+        return E;
+      },
+      draw(E, o, t, on) {
+        const T = t + (o.tOffset ?? 0);
+        const s = o.s ?? 0.55, fc = o.face ?? 1, t0 = o.at ?? 0, du = Math.max(0.2, o.dur ?? 8);
+        const planeVis = on && (!o.hideOff || (T >= t0 - 0.15 && T <= t0 + du + 0.35));
+        E.G.setAttribute("opacity", planeVis ? 1 : 0);
+        E.drops.setAttribute("opacity", on ? 1 : 0);
+        if (!on) return;
+        let x = o.x ?? 420, y = o.y ?? 120;
+        if (o.from && o.to) {
+          const u = clamp((T - t0) / du, 0, 1);
+          x = o.from[0] + (o.to[0] - o.from[0]) * u;
+          y = o.from[1] + (o.to[1] - o.from[1]) * u;
+        }
+        const rOpen = Array.isArray(o.ramp) ? keyAt(o.ramp, T, 1) : (o.ramp ?? 1);
+        if (planeVis) {
+          const pitch = Math.sin(T * 1.1) * 0.6, bob = Math.sin(T * 1.7) * 1.8;
+          E.G.setAttribute("transform", `translate(${f1(x)},${f1(y + bob)}) scale(${f1(s * fc)},${f1(s)}) rotate(${f1(pitch)})`);
+          E.wingF.setAttribute("d", "M-20,-34 L120,-62 L180,-56 L30,-22 Z");
+          E.tail.setAttribute("d", "M-175,-28 L-232,-128 L-264,-128 L-230,-20 Z M-220,-124 L-284,-136 L-296,-126 L-236,-110 Z M-188,-32 L-252,-42 L-262,-32 L-198,-20 Z");
+          E.fuse.setAttribute("d", "M-220,-18 C-214,-34 -180,-40 -120,-42 L130,-42 C188,-42 224,-34 246,-14 C252,-6 248,6 232,10 C196,18 120,20 30,20 L-120,20 C-152,20 -184,12 -214,-2 Z");
+          E.shade.setAttribute("d", "M-150,2 C-100,12 100,12 232,4 C226,12 180,18 30,20 L-120,20 C-150,20 -180,12 -204,2 Z");
+          E.rim.setAttribute("d", "M-160,12 Q40,22 228,10 L216,16 Q40,24 -150,18 Z");
+          if (rOpen > 0.05) {
+            E.hold.setAttribute("d", "M-142,2 L-192,-10 L-172,12 L-138,16 Z");
+            E.holdGlow.setAttribute("opacity", f1(0.45 * clamp(rOpen, 0, 1)));
+            E.ramp.setAttribute("d", `M-142,16 L${f1(-142 - 68 * rOpen)},${f1(16 + 22 * rOpen)} L${f1(-134 - 66 * rOpen)},${f1(22 + 24 * rOpen)} L-134,18 Z`);
+          } else {
+            E.hold.setAttribute("d", ""); E.holdGlow.setAttribute("opacity", 0); E.ramp.setAttribute("d", "");
+          }
+          E.glass.setAttribute("d", "M204,-32 L236,-22 L242,-12 L202,-14 Z M184,-32 L198,-32 L198,-14 L184,-14 Z");
+          E.wingN.setAttribute("d", "M-55,-38 L78,-38 L-90,14 L-156,10 Z");
+          E.engs.setAttribute("d", "M18,-20 L58,-20 L58,-2 L18,-2 Z M-46,-4 L-10,-4 L-10,12 L-46,12 Z");
+          const ph = (T * 28) % (Math.PI * 2), p1 = 18 * Math.abs(Math.sin(ph)), p2 = 16 * Math.abs(Math.cos(ph));
+          E.props.setAttribute("d", `M60,${f1(-11 - p1)} L60,${f1(-11 + p1)} M-8,${f1(4 - p2)} L-8,${f1(4 + p2)}`);
+          const stOn = ((T * 1.1) % 1) < 0.14;
+          E.strobe.setAttribute("cx", "-244"); E.strobe.setAttribute("cy", "-128"); E.strobe.setAttribute("opacity", stOn ? 0.95 : 0);
+          E.nav.setAttribute("cx", "-136"); E.nav.setAttribute("cy", "11");
+        }
+        const dr = o.drops;
+        let idx = 0, jIdx = 0;
+        if (dr && dr.n > 0 && dr.beacon) {
+          // Enhanced continuous drop stream with glowing yellow/red chem-light beacons + crisp stick jumpers & canopies
+          const n = dr.n, rate = dr.rate ?? 7.2, seed = dr.seed || "dp", rim = dr.rim || "#ffb85c";
+          const maxAge = dr.maxAge ?? 58, openT = dr.openDelay ?? 0.48, scMul = dr.scale ?? 1.32;
+          const colors = (dr.beacon && Array.isArray(dr.beacon.colors)) ? dr.beacon.colors : ["#ffe14d", "#ff4b3a"];
+          const teamSize = dr.teamSize ?? 5, vy = dr.vy ?? 19, spread = dr.spread ?? 22;
+          const getJ = () => {
+            let J = E.jpool[jIdx];
+            if (!J) {
+              const jg = el("g", {}, E.drops);
+              J = {
+                g: jg,
+                halo: el("circle", { stroke: "none" }, jg),
+                lines: el("path", { fill: "none", "stroke-linecap": "round" }, jg),
+                canopy: el("path", { "stroke-linejoin": "round" }, jg),
+                body: el("path", { fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, jg),
+                head: el("circle", { fill: "#f4f1ea", stroke: INKV }, jg),
+                dot: el("circle", { stroke: "none" }, jg),
+                core: el("circle", { fill: "#fffbe8", stroke: "none" }, jg),
+              };
+              E.jpool.push(J);
+            }
+            jIdx++; return J;
+          };
+          for (let i = 0; i < n; i++) {
+            const lane = i % 2 ? 1 : -1;
+            const dt = (dr.start ?? dr.at ?? 0) + i / rate + rndV(seed + i) * 0.14;
+            const age = T - dt;
+            if (age < 0 || age > maxAge) continue;
+            const uRel = (o.from && o.to) ? clamp((dt - t0) / du, 0, 1) : 0;
+            const rx = o.from && o.to ? o.from[0] + (o.to[0] - o.from[0]) * uRel : x;
+            const ry = o.from && o.to ? o.from[1] + (o.to[1] - o.from[1]) * uRel : y;
+            const lipX = rx + fc * (-180 * s), lipY = ry + (32 + lane * 4) * s;
+            const team = Math.floor(i / teamSize);
+            const tDrift = (rndV(seed + "td" + team) - 0.5) * spread * 1.25;
+            const iDrift = (rndV(seed + "dx" + i) - 0.5) * spread * 0.85 + lane * 6;
+            const rs = rndV(seed + "rs" + i);
+            const openA = Math.max(0, age - openT);
+            // Smooth perspective descent: brisk initial drop, eases gently so canopies stay visible over the city
+            const effA = Math.min(openA, 16) + Math.max(0, openA - 16) * 0.34;
+            const freeFallY = Math.min(age, openT);
+            const swayX = openA > 0 ? Math.sin(T * (0.85 + rs * 0.55) + i * 1.37) * 8.5 * Math.min(1, openA / 0.8) : 0;
+            const jx = lipX + (tDrift + iDrift) * (effA * 0.55) - fc * (10 * Math.min(age, 1.4)) + swayX;
+            const vyMul = 0.68 + 0.68 * rndV(seed + "vy" + team) + 0.18 * rs;
+            const jy = lipY + (56 * freeFallY * freeFallY + 20 * freeFallY) + vy * vyMul * effA;
+            if (jy > 1120 || jx < -80 || jx > 2000) continue;
+            const openK = age < openT ? 0 : smV((age - openT) / 0.36);
+            const depthBoost = 0.85 + 0.38 * clamp((jy - 180) / 720, 0, 1);
+            const ps = s * scMul * (0.76 + 0.36 * rndV(seed + "s" + i)) * depthBoost;
+            const colIdx = (team + (i % 3 === 0 ? 1 : 0)) % colors.length;
+            const col = colors[colIdx];
+            const isRed = colIdx === 1;
+            const pulse = 0.86 + 0.24 * Math.sin(T * (3.6 + rs * 2.2) + i * 1.9);
+            const J = getJ();
+            J.g.setAttribute("opacity", 1);
+            // Soft beacon glow halo around the paratrooper
+            J.halo.setAttribute("cx", f1(jx)); J.halo.setAttribute("cy", f1(jy + 2 * ps));
+            J.halo.setAttribute("r", f1((openK > 0.2 ? 10.5 : 8.2) * ps * pulse));
+            J.halo.setAttribute("fill", col);
+            J.halo.setAttribute("opacity", f1((isRed ? 0.44 : 0.4) * (0.85 + 0.15 * pulse)));
+            // Stick-figure jumper (white head + dark limbs)
+            J.body.setAttribute("d", `M${f1(jx)},${f1(jy + 2 * ps)} L${f1(jx)},${f1(jy + 10.5 * ps)} M${f1(jx - 3.2 * ps)},${f1(jy + 4.8 * ps)} L${f1(jx + 3.2 * ps)},${f1(jy + 4.8 * ps)} M${f1(jx)},${f1(jy + 10.5 * ps)} L${f1(jx - 2.2 * ps)},${f1(jy + 14 * ps)} M${f1(jx)},${f1(jy + 10.5 * ps)} L${f1(jx + 2.2 * ps)},${f1(jy + 14 * ps)}`);
+            J.body.setAttribute("stroke", INKV); J.body.setAttribute("stroke-width", f1(1.9 * ps));
+            J.head.setAttribute("cx", f1(jx)); J.head.setAttribute("cy", f1(jy));
+            J.head.setAttribute("r", f1(2.2 * ps)); J.head.setAttribute("stroke-width", f1(1.0 * ps));
+            // Bright yellow/red chem-light marker dot on chest/pack + white-hot core
+            J.dot.setAttribute("cx", f1(jx + 2.2 * ps)); J.dot.setAttribute("cy", f1(jy + 4.6 * ps));
+            J.dot.setAttribute("r", f1(3.1 * ps * (0.92 + 0.12 * pulse))); J.dot.setAttribute("fill", col); J.dot.setAttribute("opacity", 0.96);
+            J.core.setAttribute("cx", f1(jx + 2.2 * ps)); J.core.setAttribute("cy", f1(jy + 4.6 * ps));
+            J.core.setAttribute("r", f1(1.35 * ps)); J.core.setAttribute("opacity", 0.92);
+            // Blooming canopy + crisp lines
+            if (openK > 0.04) {
+              const w = 21 * ps * openK, h = 8.2 * ps * openK, cy = jy - 15.5 * ps;
+              J.canopy.setAttribute("d", `M${f1(jx - w)},${f1(cy + h)} Q${f1(jx)},${f1(cy - h * 1.05)} ${f1(jx + w)},${f1(cy + h)} L${f1(jx + w * 0.86)},${f1(cy + h + 3 * ps)} Q${f1(jx)},${f1(cy + 0.5 * ps)} ${f1(jx - w * 0.86)},${f1(cy + h + 3 * ps)} Z`);
+              J.canopy.setAttribute("fill", "#2e3540"); J.canopy.setAttribute("stroke", rim);
+              J.canopy.setAttribute("stroke-width", f1(1.7 * ps)); J.canopy.setAttribute("opacity", f1(0.96 * openK));
+              J.lines.setAttribute("d", `M${f1(jx - w * 0.86)},${f1(cy + h + 2.5 * ps)} L${f1(jx)},${f1(jy + 1 * ps)} M${f1(jx + w * 0.86)},${f1(cy + h + 2.5 * ps)} L${f1(jx)},${f1(jy + 1 * ps)}`);
+              J.lines.setAttribute("stroke", "#d5dce3"); J.lines.setAttribute("stroke-width", f1(0.8 * ps)); J.lines.setAttribute("opacity", f1(0.75 * openK));
+            } else {
+              J.canopy.setAttribute("opacity", 0); J.lines.setAttribute("opacity", 0);
+            }
+          }
+        } else if (dr && dr.n > 0) {
+          const n = dr.n, rate = dr.rate ?? 4.5, seed = dr.seed || "dp", rim = dr.rim || "#ff9a48";
+          const getEl = () => {
+            let p = E.pool[idx];
+            if (!p) { p = el("path", { "stroke-linecap": "round", "stroke-linejoin": "round" }, E.drops); E.pool.push(p); }
+            idx++; return p;
+          };
+          for (let i = 0; i < n; i++) {
+            const dt = (dr.at ?? -2) + i / rate + rndV(seed + i) * 0.15;
+            const age = T - dt;
+            if (age < 0 || age > 12) continue;
+            const uRel = (o.from && o.to) ? clamp((dt - t0) / du, 0, 1) : clamp((T - t0) / du, 0, 1);
+            const rx = o.from && o.to ? o.from[0] + (o.to[0] - o.from[0]) * uRel : x;
+            const ry = o.from && o.to ? o.from[1] + (o.to[1] - o.from[1]) * uRel : y;
+            const lipX = rx + fc * (-180 * s), lipY = ry + 32 * s;
+            const openT = dr.openDelay ?? 0.55;
+            const driftX = (rndV(seed + "dx" + i) - 0.5) * 44 * Math.max(0, age - openT) - fc * (12 * age);
+            const jx = lipX + driftX, jy = lipY + (age < openT ? 58 * age * age + 18 * age : 58 * openT * openT + 18 * openT + 26 * (age - openT));
+            const openK = age < openT ? 0 : smV((age - openT) / 0.35);
+            const ps = s * (0.7 + 0.5 * rndV(seed + "s" + i));
+            const jp = getEl();
+            jp.setAttribute("d", `M${f1(jx)},${f1(jy)} L${f1(jx)},${f1(jy + 9 * ps)} M${f1(jx - 3 * ps)},${f1(jy + 3 * ps)} L${f1(jx + 3 * ps)},${f1(jy + 3 * ps)}`);
+            jp.setAttribute("stroke", "#141414"); jp.setAttribute("stroke-width", f1(2 * ps)); jp.setAttribute("fill", "none"); jp.setAttribute("opacity", 1);
+            if (openK > 0.05) {
+              const w = 18 * ps * openK, h = 7 * ps * openK, cy = jy - 14 * ps;
+              const cp = getEl();
+              cp.setAttribute("d", `M${f1(jx - w)},${f1(cy + h)} Q${f1(jx)},${f1(cy - h)} ${f1(jx + w)},${f1(cy + h)} L${f1(jx + w * 0.85)},${f1(cy + h + 2.5 * ps)} Q${f1(jx)},${f1(cy)} ${f1(jx - w * 0.85)},${f1(cy + h + 2.5 * ps)} Z`);
+              cp.setAttribute("fill", "#272b30"); cp.setAttribute("stroke", rim); cp.setAttribute("stroke-width", f1(1.3 * ps)); cp.setAttribute("opacity", f1(0.95 * openK));
+              const lp = getEl();
+              lp.setAttribute("d", `M${f1(jx - w * 0.85)},${f1(cy + h + 2 * ps)} L${f1(jx)},${f1(jy)} M${f1(jx + w * 0.85)},${f1(cy + h + 2 * ps)} L${f1(jx)},${f1(jy)}`);
+              lp.setAttribute("stroke", "#9ca2a8"); lp.setAttribute("stroke-width", f1(0.6 * ps)); lp.setAttribute("fill", "none"); lp.setAttribute("opacity", f1(0.65 * openK));
+            }
+          }
+        }
+        for (; idx < E.pool.length; idx++) E.pool[idx].setAttribute("opacity", 0);
+        for (; jIdx < E.jpool.length; jIdx++) E.jpool[jIdx].g.setAttribute("opacity", 0);
+      },
+    };
+
+    OBJ.chute_wave = {
+      make(g, o) {
+        const E = { G: el("g", {}, g), items: [] };
+        const n = o.n ?? 90, seed = o.seed || "cw";
+        const [x0, y0, x1, y1] = o.area || [120, 130, 1780, 620];
+        const [s0, s1] = o.s || [0.32, 0.9];
+        const bColors = (o.beacon && Array.isArray(o.beacon.colors)) ? o.beacon.colors : ["#ffe14d", "#ff4b3a"];
+        for (let i = 0; i < n; i++) {
+          const rx = rndV(seed + "x" + i), ry = rndV(seed + "y" + i), rs = rndV(seed + "z" + i);
+          const sc = s0 + (s1 - s0) * (0.25 + 0.75 * ry);
+          const bx = x0 + (x1 - x0) * rx, by = y0 + (y1 - y0) * ry;
+          const isHero = o.heroIdx != null && i === o.heroIdx;
+          const ig = el("g", {}, E.G);
+          let halo = null;
+          if (o.beacon) {
+            const col = isHero ? "#ffe45e" : bColors[i % bColors.length];
+            halo = el("circle", { cx: 0, cy: f1(10 * sc), r: f1((isHero ? 15 : 11.5) * sc), fill: col, opacity: isHero ? 0.52 : 0.42 }, ig);
+          }
+          el("path", { d: `M${f1(-16 * sc)},${f1(-8 * sc)} L0,${f1(7 * sc)} M${f1(16 * sc)},${f1(-8 * sc)} L0,${f1(7 * sc)}`, stroke: o.beacon ? "#dce2e8" : "#b7bdc4", "stroke-width": f1(0.9 * sc), opacity: o.beacon ? 0.78 : 0.65 }, ig);
+          el("path", { d: `M0,${f1(7 * sc)} L0,${f1(16 * sc)} M${f1(-3.2 * sc)},${f1(10 * sc)} L${f1(3.2 * sc)},${f1(10 * sc)}`, stroke: INKV, "stroke-width": f1(2.2 * sc), "stroke-linecap": "round" }, ig);
+          if (o.beacon) {
+            const col = isHero ? "#ffe45e" : bColors[i % bColors.length];
+            el("circle", { cx: 0, cy: f1(6 * sc), r: f1(2.4 * sc), fill: "#f4f1ea", stroke: INKV, "stroke-width": f1(1.1 * sc) }, ig);
+            el("circle", { cx: f1(2.4 * sc), cy: f1(10 * sc), r: f1((isHero ? 4.2 : 3.2) * sc), fill: col, opacity: 0.96 }, ig);
+            el("circle", { cx: f1(2.4 * sc), cy: f1(10 * sc), r: f1((isHero ? 1.8 : 1.4) * sc), fill: "#fffbe8", opacity: 0.95 }, ig);
+          }
+          el("path", { d: `M${f1(-18 * sc)},${f1(-8 * sc)} Q0,${f1(-16 * sc)} ${f1(18 * sc)},${f1(-8 * sc)} L${f1(15 * sc)},${f1(-5 * sc)} Q0,${f1(-10 * sc)} ${f1(-15 * sc)},${f1(-5 * sc)} Z`, fill: isHero ? "#232830" : "#2d3238", stroke: o.rim || (o.beacon ? "#ffb85c" : "#ff9a48"), "stroke-width": f1((isHero ? 2.4 : o.beacon ? 1.8 : 1.3) * sc) }, ig);
+          E.items.push({ ig, halo, bx, by, sc, rx, ry, rs, isHero });
+        }
+        return E;
+      },
+      draw(E, o, t, on) {
+        E.G.setAttribute("opacity", on ? 1 : 0);
+        if (!on) return;
+        const spd = o.speed ?? 12;
+        for (const it of E.items) {
+          const dx = Math.sin(t * (0.7 + it.rs * 0.6) + it.rx * 6.28) * 10 * it.sc + spd * t * (0.15 + 0.1 * it.rs);
+          const dy = t * spd * (0.45 + 0.35 * it.sc);
+          it.ig.setAttribute("transform", `translate(${f1(it.bx + dx)},${f1(it.by + dy)})`);
+          if (it.halo) {
+            const p = 0.85 + 0.25 * Math.sin(t * (3.8 + it.rs * 2) + it.rx * 12);
+            it.halo.setAttribute("r", f1((it.isHero ? 15 : 11.5) * it.sc * p));
+          }
+        }
+      },
+    };
+
+    OBJ.rifle_sling = {
+      make(g, o) {
+        const E = { G: el("g", {}, g) };
+        E.ink = el("path", { fill: "none", stroke: INKV, "stroke-width": 7, "stroke-linecap": "round" }, E.G);
+        E.str = el("path", { fill: "none", stroke: o.color || "#2c3035", "stroke-width": 4.2, "stroke-linecap": "round" }, E.G);
+        E.clip = el("path", { fill: "#6e767d", stroke: INKV, "stroke-width": 1.3 }, E.G);
+        return E;
+      },
+      draw(E, o, t, on) {
+        E.G.setAttribute("opacity", on ? 1 : 0);
+        if (!on) return;
+        const dr = o.drop ? smV((t - (o.drop.at ?? 0)) / Math.max(0.15, o.drop.dur ?? 0.6)) : 1;
+        const L = (o.len ?? 190) * dr, sw = (o.sway ?? 1) * Math.sin(t * 2.1) * 9 * dr;
+        const x0 = o.x ?? 960, y0 = o.y ?? 200, x1 = x0 + sw, y1 = y0 + L;
+        const mx = (x0 + x1) * 0.5 - sw * 0.35, my = (y0 + y1) * 0.5;
+        const d = `M${f1(x0)},${f1(y0)} Q${f1(mx)},${f1(my)} ${f1(x1)},${f1(y1)}`;
+        E.ink.setAttribute("d", d); E.str.setAttribute("d", d);
+        E.clip.setAttribute("d", `M${f1(x1 - 5)},${f1(y1)} L${f1(x1 + 5)},${f1(y1)} L${f1(x1 + 3)},${f1(y1 + 14)} L${f1(x1 - 3)},${f1(y1 + 14)} Z`);
+      },
+    };
+
+    OBJ.loose_cap = {
+      make(g, o) {
+        const E = { G: el("g", {}, g) };
+        el("path", { d: "M-12,2 C-13,-7 -7,-11 0,-11 C7,-10 12,-7 15,-4 L18,-2 C18,1 13,2 10,1 L-12,2 Z", fill: o.color || "#5c4a38", stroke: INKV, "stroke-width": 1.6, "stroke-linejoin": "round" }, E.G);
+        return E;
+      },
+      draw(E, o, t, on) {
+        E.G.setAttribute("opacity", on ? 1 : 0);
+        if (!on) return;
+        let x = o.x ?? 960, y = o.y ?? 600, r = o.rot ?? 18;
+        for (const m of o.moves || []) {
+          if (t >= m.at) {
+            const u = smV((t - m.at) / Math.max(0.1, m.dur ?? 1));
+            x = x + (m.to[0] - x) * u; y = y + (m.to[1] - y) * u;
+            if (m.rot != null) r = r + (m.rot - r) * u;
+          }
+        }
+        const s = o.s ?? 1.2;
+        E.G.setAttribute("transform", `translate(${f1(x)},${f1(y)}) rotate(${f1(r)}) scale(${f1(s)})`);
+      },
+    };
+  }
 
 })();

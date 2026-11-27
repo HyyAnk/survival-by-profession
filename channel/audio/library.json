@@ -93315,6 +93315,1284 @@
       "source": "elevenlabs sound-generation",
       "license": "ElevenLabs (account plan terms)",
       "prompt": "a long steel barbell bar yanked off a metal weight rack outdoors, a scrape and a hard metallic ring, no music"
+    },
+    {
+      "id": "boy-call-down-duct",
+      "type": "sfx",
+      "file": "sfx/el/boy-call-down-duct.mp3",
+      "tags": [
+        "boy-call-down-duct",
+        "boy",
+        "call",
+        "down",
+        "duct"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a ten-year-old boy calling down urgently in a hushed voice through a steel air duct, a short hollow echo, no words clear"
+    },
+    {
+      "id": "fol-heli-rotor-1",
+      "type": "sfx",
+      "file": "sfx/foley/heli-rotor_1.mp3",
+      "tags": [
+        "foley",
+        "heli-rotor"
+      ],
+      "duration": 0.933,
+      "mix": "normal",
+      "foley": "heli-rotor",
+      "source": "sliced from rotor-heavy (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-heli-rotor-2",
+      "type": "sfx",
+      "file": "sfx/foley/heli-rotor_2.mp3",
+      "tags": [
+        "foley",
+        "heli-rotor"
+      ],
+      "duration": 0.978,
+      "mix": "normal",
+      "foley": "heli-rotor",
+      "source": "sliced from helicopter-idle-close (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-heli-rotor-3",
+      "type": "sfx",
+      "file": "sfx/foley/heli-rotor_3.mp3",
+      "tags": [
+        "foley",
+        "heli-rotor"
+      ],
+      "duration": 1.868,
+      "mix": "normal",
+      "foley": "heli-rotor",
+      "source": "sliced from rotor-thud-far (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-heli-spinup-1",
+      "type": "sfx",
+      "file": "sfx/foley/heli-spinup_1.mp3",
+      "tags": [
+        "foley",
+        "heli-spinup"
+      ],
+      "duration": 2.8,
+      "mix": "normal",
+      "foley": "heli-spinup",
+      "source": "sliced from heli-landing-close (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-heli-spinup-2",
+      "type": "sfx",
+      "file": "sfx/foley/heli-spinup_2.mp3",
+      "tags": [
+        "foley",
+        "heli-spinup"
+      ],
+      "duration": 0.978,
+      "mix": "normal",
+      "foley": "heli-spinup",
+      "source": "sliced from helicopter-idle-close (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-heli-winddown-1",
+      "type": "sfx",
+      "file": "sfx/foley/heli-winddown_1.mp3",
+      "tags": [
+        "foley",
+        "heli-winddown"
+      ],
+      "duration": 2.8,
+      "mix": "normal",
+      "foley": "heli-winddown",
+      "source": "sliced from helicopter-wind-down (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-heli-ramp-1",
+      "type": "sfx",
+      "file": "sfx/foley/heli-ramp_1.mp3",
+      "tags": [
+        "foley",
+        "heli-ramp"
+      ],
+      "duration": 2.2,
+      "mix": "normal",
+      "foley": "heli-ramp",
+      "source": "sliced from ramp-hydraulics-rise (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-heli-ramp-2",
+      "type": "sfx",
+      "file": "sfx/foley/heli-ramp_2.mp3",
+      "tags": [
+        "foley",
+        "heli-ramp"
+      ],
+      "duration": 2.2,
+      "mix": "normal",
+      "foley": "heli-ramp",
+      "source": "sliced from crane-hydraulic-lift (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-heli-wash-1",
+      "type": "sfx",
+      "file": "sfx/foley/heli-wash_1.mp3",
+      "tags": [
+        "foley",
+        "heli-wash"
+      ],
+      "duration": 1.973,
+      "mix": "soft",
+      "foley": "heli-wash",
+      "source": "sliced from cloth-flap-wind (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-heli-wash-2",
+      "type": "sfx",
+      "file": "sfx/foley/heli-wash_2.mp3",
+      "tags": [
+        "foley",
+        "heli-wash"
+      ],
+      "duration": 2.098,
+      "mix": "soft",
+      "foley": "heli-wash",
+      "source": "sliced from helicopter-river-pass (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-heli-strain-1",
+      "type": "sfx",
+      "file": "sfx/foley/heli-strain_1.mp3",
+      "tags": [
+        "foley",
+        "heli-strain"
+      ],
+      "duration": 2.343,
+      "mix": "normal",
+      "foley": "heli-strain",
+      "source": "sliced from helicopter-lift-away (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-heli-tail-strike-1",
+      "type": "sfx",
+      "file": "sfx/foley/heli-tail-strike_1.mp3",
+      "tags": [
+        "foley",
+        "heli-tail-strike"
+      ],
+      "duration": 1.4,
+      "mix": "loud",
+      "foley": "heli-tail-strike",
+      "source": "sliced from tail-rotor-strike-steel (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-heli-crash-1",
+      "type": "sfx",
+      "file": "sfx/foley/heli-crash_1.mp3",
+      "tags": [
+        "foley",
+        "heli-crash"
+      ],
+      "duration": 2.4,
+      "mix": "loud",
+      "foley": "heli-crash",
+      "source": "sliced from heli-crash-slam (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-heli-fall-1",
+      "type": "sfx",
+      "file": "sfx/foley/heli-fall_1.mp3",
+      "tags": [
+        "foley",
+        "heli-fall"
+      ],
+      "duration": 2.343,
+      "mix": "normal",
+      "foley": "heli-fall",
+      "source": "sliced from helicopter-lift-away (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-container-door-1",
+      "type": "sfx",
+      "file": "sfx/foley/container-door_1.mp3",
+      "tags": [
+        "foley",
+        "container-door"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "container-door",
+      "source": "sliced from steel-door-creak-open (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-container-slam-1",
+      "type": "sfx",
+      "file": "sfx/foley/container-slam_1.mp3",
+      "tags": [
+        "foley",
+        "container-slam"
+      ],
+      "duration": 1.2,
+      "mix": "loud",
+      "foley": "container-slam",
+      "source": "sliced from steel-door-slam (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-container-slam-2",
+      "type": "sfx",
+      "file": "sfx/foley/container-slam_2.mp3",
+      "tags": [
+        "foley",
+        "container-slam"
+      ],
+      "duration": 1.2,
+      "mix": "loud",
+      "foley": "container-slam",
+      "source": "sliced from container-clang-set (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-container-slam-3",
+      "type": "sfx",
+      "file": "sfx/foley/container-slam_3.mp3",
+      "tags": [
+        "foley",
+        "container-slam"
+      ],
+      "duration": 1.2,
+      "mix": "loud",
+      "foley": "container-slam",
+      "source": "sliced from door-steel-slam (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-container-crash-1",
+      "type": "sfx",
+      "file": "sfx/foley/container-crash_1.mp3",
+      "tags": [
+        "foley",
+        "container-crash"
+      ],
+      "duration": 1.763,
+      "mix": "loud",
+      "foley": "container-crash",
+      "source": "sliced from container-grind-concrete (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-container-crash-2",
+      "type": "sfx",
+      "file": "sfx/foley/container-crash_2.mp3",
+      "tags": [
+        "foley",
+        "container-crash"
+      ],
+      "duration": 2.4,
+      "mix": "loud",
+      "foley": "container-crash",
+      "source": "sliced from shed-roof-collapse (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-mg-burst-1",
+      "type": "sfx",
+      "file": "sfx/foley/mg-burst_1.mp3",
+      "tags": [
+        "foley",
+        "mg-burst"
+      ],
+      "duration": 2.4,
+      "mix": "loud",
+      "foley": "mg-burst",
+      "source": "sliced from hmg-burst (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-mg-burst-2",
+      "type": "sfx",
+      "file": "sfx/foley/mg-burst_2.mp3",
+      "tags": [
+        "foley",
+        "mg-burst"
+      ],
+      "duration": 2.4,
+      "mix": "loud",
+      "foley": "mg-burst",
+      "source": "sliced from mg-burst (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-mg-burst-3",
+      "type": "sfx",
+      "file": "sfx/foley/mg-burst_3.mp3",
+      "tags": [
+        "foley",
+        "mg-burst"
+      ],
+      "duration": 2.4,
+      "mix": "loud",
+      "foley": "mg-burst",
+      "source": "sliced from mg-long (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-mg-burst-4",
+      "type": "sfx",
+      "file": "sfx/foley/mg-burst_4.mp3",
+      "tags": [
+        "foley",
+        "mg-burst"
+      ],
+      "duration": 2.4,
+      "mix": "loud",
+      "foley": "mg-burst",
+      "source": "sliced from hmg-burst-short (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-pa-call-1",
+      "type": "sfx",
+      "file": "sfx/foley/pa-call_1.mp3",
+      "tags": [
+        "foley",
+        "pa-call"
+      ],
+      "duration": 2.503,
+      "mix": "normal",
+      "foley": "pa-call",
+      "source": "sliced from pa-voice-muffled-man (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-pa-call-2",
+      "type": "sfx",
+      "file": "sfx/foley/pa-call_2.mp3",
+      "tags": [
+        "foley",
+        "pa-call"
+      ],
+      "duration": 2.028,
+      "mix": "normal",
+      "foley": "pa-call",
+      "source": "sliced from megaphone-voice-distant (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-pa-call-3",
+      "type": "sfx",
+      "file": "sfx/foley/pa-call_3.mp3",
+      "tags": [
+        "foley",
+        "pa-call"
+      ],
+      "duration": 2.8,
+      "mix": "normal",
+      "foley": "pa-call",
+      "source": "sliced from speaker-voice-echo (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-horde-pour-1",
+      "type": "sfx",
+      "file": "sfx/foley/horde-pour_1.mp3",
+      "tags": [
+        "foley",
+        "horde-pour"
+      ],
+      "duration": 1.823,
+      "mix": "loud",
+      "foley": "horde-pour",
+      "source": "sliced from horde-pour-stairs (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-horde-pour-2",
+      "type": "sfx",
+      "file": "sfx/foley/horde-pour_2.mp3",
+      "tags": [
+        "foley",
+        "horde-pour"
+      ],
+      "duration": 2.8,
+      "mix": "loud",
+      "foley": "horde-pour",
+      "source": "sliced from horde-surge-roar (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-horde-pour-3",
+      "type": "sfx",
+      "file": "sfx/foley/horde-pour_3.mp3",
+      "tags": [
+        "foley",
+        "horde-pour"
+      ],
+      "duration": 2.8,
+      "mix": "loud",
+      "foley": "horde-pour",
+      "source": "sliced from horde-run-approach (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-canopy-flap-1",
+      "type": "sfx",
+      "file": "sfx/foley/canopy-flap_1.mp3",
+      "tags": [
+        "foley",
+        "canopy-flap"
+      ],
+      "duration": 1.973,
+      "mix": "soft",
+      "foley": "canopy-flap",
+      "source": "sliced from cloth-flap-wind (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-canopy-cut-1",
+      "type": "sfx",
+      "file": "sfx/foley/canopy-cut_1.mp3",
+      "tags": [
+        "foley",
+        "canopy-cut"
+      ],
+      "duration": 1.2,
+      "mix": "normal",
+      "foley": "canopy-cut",
+      "source": "sliced from canopy-crack-open (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-canopy-cut-2",
+      "type": "sfx",
+      "file": "sfx/foley/canopy-cut_2.mp3",
+      "tags": [
+        "foley",
+        "canopy-cut"
+      ],
+      "duration": 1.2,
+      "mix": "normal",
+      "foley": "canopy-cut",
+      "source": "sliced from cloth-flap-wind (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-plank-creak-1",
+      "type": "sfx",
+      "file": "sfx/foley/plank-creak_1.mp3",
+      "tags": [
+        "foley",
+        "plank-creak"
+      ],
+      "duration": 1.6,
+      "mix": "soft",
+      "foley": "plank-creak",
+      "source": "sliced from timber-creak-load (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-plank-creak-2",
+      "type": "sfx",
+      "file": "sfx/foley/plank-creak_2.mp3",
+      "tags": [
+        "foley",
+        "plank-creak"
+      ],
+      "duration": 0.998,
+      "mix": "soft",
+      "foley": "plank-creak",
+      "source": "sliced from rope-creak (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-plank-creak-3",
+      "type": "sfx",
+      "file": "sfx/foley/plank-creak_3.mp3",
+      "tags": [
+        "foley",
+        "plank-creak"
+      ],
+      "duration": 1.6,
+      "mix": "soft",
+      "foley": "plank-creak",
+      "source": "sliced from wood-creak-soft (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-pole-shove-1",
+      "type": "sfx",
+      "file": "sfx/foley/pole-shove_1.mp3",
+      "tags": [
+        "foley",
+        "pole-shove"
+      ],
+      "duration": 0.7,
+      "mix": "normal",
+      "foley": "pole-shove",
+      "source": "sliced from pole-grip-creak (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-pole-shove-2",
+      "type": "sfx",
+      "file": "sfx/foley/pole-shove_2.mp3",
+      "tags": [
+        "foley",
+        "pole-shove"
+      ],
+      "duration": 0.7,
+      "mix": "normal",
+      "foley": "pole-shove",
+      "source": "sliced from body-slam-steel-door (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e40-brake-clunk-1",
+      "type": "sfx",
+      "file": "sfx/foley/e40-brake-clunk_1.mp3",
+      "tags": [
+        "foley",
+        "e40-brake-clunk"
+      ],
+      "duration": 1.4,
+      "mix": "loud",
+      "foley": "e40-brake-clunk",
+      "source": "sliced from machine-jolt-groan (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e40-brake-clunk-2",
+      "type": "sfx",
+      "file": "sfx/foley/e40-brake-clunk_2.mp3",
+      "tags": [
+        "foley",
+        "e40-brake-clunk"
+      ],
+      "duration": 1.4,
+      "mix": "loud",
+      "foley": "e40-brake-clunk",
+      "source": "sliced from gate-grind-stone (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e40-gate-groan-1",
+      "type": "sfx",
+      "file": "sfx/foley/e40-gate-groan_1.mp3",
+      "tags": [
+        "foley",
+        "e40-gate-groan"
+      ],
+      "duration": 2.263,
+      "mix": "normal",
+      "foley": "e40-gate-groan",
+      "source": "sliced from iron-gate-groan-crowd (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e40-gate-groan-2",
+      "type": "sfx",
+      "file": "sfx/foley/e40-gate-groan_2.mp3",
+      "tags": [
+        "foley",
+        "e40-gate-groan"
+      ],
+      "duration": 2.8,
+      "mix": "normal",
+      "foley": "e40-gate-groan",
+      "source": "sliced from gate-grind-stone (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e40-gate-slam-1",
+      "type": "sfx",
+      "file": "sfx/foley/e40-gate-slam_1.mp3",
+      "tags": [
+        "foley",
+        "e40-gate-slam"
+      ],
+      "duration": 2.2,
+      "mix": "loud",
+      "foley": "e40-gate-slam",
+      "source": "sliced from machine-jolt-groan (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e40-river-roar-1",
+      "type": "sfx",
+      "file": "sfx/foley/e40-river-roar_1.mp3",
+      "tags": [
+        "foley",
+        "e40-river-roar"
+      ],
+      "duration": 2.353,
+      "mix": "normal",
+      "foley": "e40-river-roar",
+      "source": "sliced from flood-water-rush (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e40-river-roar-2",
+      "type": "sfx",
+      "file": "sfx/foley/e40-river-roar_2.mp3",
+      "tags": [
+        "foley",
+        "e40-river-roar"
+      ],
+      "duration": 2.8,
+      "mix": "normal",
+      "foley": "e40-river-roar",
+      "source": "sliced from lock-water-rush (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e40-river-roar-3",
+      "type": "sfx",
+      "file": "sfx/foley/e40-river-roar_3.mp3",
+      "tags": [
+        "foley",
+        "e40-river-roar"
+      ],
+      "duration": 0.698,
+      "mix": "normal",
+      "foley": "e40-river-roar",
+      "source": "sliced from river-ford-rush (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e40-herd-swept-1",
+      "type": "sfx",
+      "file": "sfx/foley/e40-herd-swept_1.mp3",
+      "tags": [
+        "foley",
+        "e40-herd-swept"
+      ],
+      "duration": 0.883,
+      "mix": "loud",
+      "foley": "e40-herd-swept",
+      "source": "sliced from horde-splash-into-water (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e40-herd-swept-2",
+      "type": "sfx",
+      "file": "sfx/foley/e40-herd-swept_2.mp3",
+      "tags": [
+        "foley",
+        "e40-herd-swept"
+      ],
+      "duration": 2.353,
+      "mix": "loud",
+      "foley": "e40-herd-swept",
+      "source": "sliced from flood-water-rush (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e40-ratchet-1",
+      "type": "sfx",
+      "file": "sfx/foley/e40-ratchet_1.mp3",
+      "tags": [
+        "foley",
+        "e40-ratchet"
+      ],
+      "duration": 0.5,
+      "mix": "soft",
+      "foley": "e40-ratchet",
+      "source": "sliced from crossbow-crank-ratchet (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e40-ratchet-2",
+      "type": "sfx",
+      "file": "sfx/foley/e40-ratchet_2.mp3",
+      "tags": [
+        "foley",
+        "e40-ratchet"
+      ],
+      "duration": 0.5,
+      "mix": "soft",
+      "foley": "e40-ratchet",
+      "source": "sliced from cuffs-ratchet (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e40-oar-knock-1",
+      "type": "sfx",
+      "file": "sfx/foley/e40-oar-knock_1.mp3",
+      "tags": [
+        "foley",
+        "e40-oar-knock"
+      ],
+      "duration": 1,
+      "mix": "soft",
+      "foley": "e40-oar-knock",
+      "source": "sliced from oars-creak (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e40-flare-pop-1",
+      "type": "sfx",
+      "file": "sfx/foley/e40-flare-pop_1.mp3",
+      "tags": [
+        "foley",
+        "e40-flare-pop"
+      ],
+      "duration": 1.2,
+      "mix": "loud",
+      "foley": "e40-flare-pop",
+      "source": "sliced from flare-pop (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e40-flare-hiss-1",
+      "type": "sfx",
+      "file": "sfx/foley/e40-flare-hiss_1.mp3",
+      "tags": [
+        "foley",
+        "e40-flare-hiss"
+      ],
+      "duration": 2.6,
+      "mix": "normal",
+      "foley": "e40-flare-hiss",
+      "source": "sliced from flare-ignite-fizz (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e40-tunnel-scrape-1",
+      "type": "sfx",
+      "file": "sfx/foley/e40-tunnel-scrape_1.mp3",
+      "tags": [
+        "foley",
+        "e40-tunnel-scrape"
+      ],
+      "duration": 1,
+      "mix": "soft",
+      "foley": "e40-tunnel-scrape",
+      "source": "sliced from boot-scrape-grate (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e40-radio-static-1",
+      "type": "sfx",
+      "file": "sfx/foley/e40-radio-static_1.mp3",
+      "tags": [
+        "foley",
+        "e40-radio-static"
+      ],
+      "duration": 0.348,
+      "mix": "soft",
+      "foley": "e40-radio-static",
+      "source": "sliced from radio-static-short (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e40-radio-static-2",
+      "type": "sfx",
+      "file": "sfx/foley/e40-radio-static_2.mp3",
+      "tags": [
+        "foley",
+        "e40-radio-static"
+      ],
+      "duration": 0.278,
+      "mix": "soft",
+      "foley": "e40-radio-static",
+      "source": "sliced from radio-static (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "children-cough-cellblock",
+      "type": "sfx",
+      "file": "sfx/el/children-cough-cellblock.mp3",
+      "tags": [
+        "children-cough-cellblock",
+        "children",
+        "cough",
+        "cellblock"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "several young children coughing hollowly in a damp echoing concrete prison hall at night, soft and dry, no crying"
+    },
+    {
+      "id": "zombie-groan-crowd",
+      "type": "sfx",
+      "file": "sfx/el/zombie-groan-crowd.mp3",
+      "tags": [
+        "zombie-groan-crowd",
+        "zombie",
+        "groan",
+        "crowd"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "zombie groan crowd, clean single sound effect, no music"
+    },
+    {
+      "id": "boots-gravel-landing-run",
+      "type": "sfx",
+      "file": "sfx/el/boots-gravel-landing-run.mp3",
+      "tags": [
+        "boots-gravel-landing-run",
+        "boots",
+        "gravel",
+        "landing",
+        "run"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a paratrooper's boots slamming onto a gravel roof at a run, gravel spraying, harness rattling, close, no music"
+    },
+    {
+      "id": "pa-evac-loop",
+      "type": "sfx",
+      "file": "sfx/el/pa-evac-loop.mp3",
+      "tags": [
+        "pa-evac-loop",
+        "pa",
+        "evac",
+        "loop"
+      ],
+      "loop": false,
+      "duration": 4,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "distant echoing civil-defence horn loudspeaker on a city street pole repeating a metallic distorted evacuation announcement in wind"
+    },
+    {
+      "id": "canopies-thump-gravel",
+      "type": "sfx",
+      "file": "sfx/el/canopies-thump-gravel.mp3",
+      "tags": [
+        "canopies-thump-gravel",
+        "canopies",
+        "thump",
+        "gravel"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "three parachutists landing hard one after another on a gravel roof at night, boots thumping, canopies collapsing with a soft cloth whump, no music"
+    },
+    {
+      "id": "car-fire-crackle-far",
+      "type": "sfx",
+      "file": "sfx/el/car-fire-crackle-far.mp3",
+      "tags": [
+        "car-fire-crackle-far",
+        "car",
+        "fire",
+        "crackle",
+        "far"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a car burning in a street far below at night, low crackle and pops, a faint wind, no music"
+    },
+    {
+      "id": "fist-on-metal-bang",
+      "type": "sfx",
+      "file": "sfx/el/fist-on-metal-bang.mp3",
+      "tags": [
+        "fist-on-metal-bang",
+        "fist",
+        "on",
+        "metal",
+        "bang"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "fist on metal bang, clean single sound effect, no music"
+    },
+    {
+      "id": "canopy-flutter-night",
+      "type": "sfx",
+      "file": "sfx/el/canopy-flutter-night.mp3",
+      "tags": [
+        "canopy-flutter-night",
+        "canopy",
+        "flutter",
+        "night"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a square parachute canopy flapping and rippling in the wind high over a city at night, steady rushing air, risers creaking, no music"
+    },
+    {
+      "id": "amb-island-harbour--take3",
+      "type": "sfx",
+      "file": "sfx/el/amb-island-harbour--take3.mp3",
+      "tags": [
+        "amb-island-harbour",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-island-harbour",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a small island fishing harbour on a calm morning: gentle waves lapping a stone slipway, gulls calling, a distant murmur of many people talking in a village, no engines, no music, clean, no hiss"
+    },
+    {
+      "id": "amb-open-sea--take6",
+      "type": "sfx",
+      "file": "sfx/el/amb-open-sea--take6.mp3",
+      "tags": [
+        "amb-open-sea",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-open-sea",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "open sea heard from a small boat: steady wind, waves slapping the hull, a long swell, no gulls, no engine, no voices, clean, no hiss"
+    },
+    {
+      "id": "amb-open-sea--take4",
+      "type": "sfx",
+      "file": "sfx/el/amb-open-sea--take4.mp3",
+      "tags": [
+        "amb-open-sea",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-open-sea",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "open sea heard from a small boat: steady wind, waves slapping the hull, a long swell, no gulls, no engine, no voices, clean, no hiss"
+    },
+    {
+      "id": "amb-drowned-street--take4",
+      "type": "sfx",
+      "file": "sfx/el/amb-drowned-street--take4.mp3",
+      "tags": [
+        "amb-drowned-street",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-drowned-street",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a drowned town street at dawn: still floodwater lapping softly against brick walls, a few drips, a distant bird, a far low moan, no wind, no music"
+    },
+    {
+      "id": "amb-open-sea--take5",
+      "type": "sfx",
+      "file": "sfx/el/amb-open-sea--take5.mp3",
+      "tags": [
+        "amb-open-sea",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-open-sea",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "open sea heard from a small boat: steady wind, waves slapping the hull, a long swell, no gulls, no engine, no voices, clean, no hiss"
+    },
+    {
+      "id": "amb-night-city-far--take2",
+      "type": "sfx",
+      "file": "sfx/el/amb-night-city-far--take2.mp3",
+      "tags": [
+        "amb-night-city-far",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-night-city-far",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "amb night city far, clean single sound effect, no music"
+    },
+    {
+      "id": "amb-flyover-dawn--take3",
+      "type": "sfx",
+      "file": "sfx/el/amb-flyover-dawn--take3.mp3",
+      "tags": [
+        "amb-flyover-dawn",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-flyover-dawn",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "under a concrete motorway flyover at dawn in a dead city: a hollow low wind under the deck, a pigeon flutter high up, far crows, no traffic at all"
+    },
+    {
+      "id": "amb-flyover-dawn--take4",
+      "type": "sfx",
+      "file": "sfx/el/amb-flyover-dawn--take4.mp3",
+      "tags": [
+        "amb-flyover-dawn",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-flyover-dawn",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "under a concrete motorway flyover at dawn in a dead city: a hollow low wind under the deck, a pigeon flutter high up, far crows, no traffic at all"
+    },
+    {
+      "id": "amb-barracks-dawn--take4",
+      "type": "sfx",
+      "file": "sfx/el/amb-barracks-dawn--take4.mp3",
+      "tags": [
+        "amb-barracks-dawn",
+        "take"
+      ],
+      "loop": true,
+      "takeOf": "amb-barracks-dawn",
+      "duration": 30,
+      "source": "elevenlabs sound-generation take",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a cold grey dawn over an empty army barracks in open country: thin wind across wet concrete, a loose chain-link gate ticking against its post, a far crow, no voices"
+    },
+    {
+      "id": "wire-rattle-soft",
+      "type": "sfx",
+      "file": "sfx/el/wire-rattle-soft.mp3",
+      "tags": [
+        "wire-rattle-soft",
+        "wire",
+        "rattle",
+        "soft"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "wire rattle soft, clean single sound effect, no music"
+    },
+    {
+      "id": "metal-gate-creak-close",
+      "type": "sfx",
+      "file": "sfx/el/metal-gate-creak-close.mp3",
+      "tags": [
+        "metal-gate-creak-close",
+        "metal",
+        "gate",
+        "creak",
+        "close"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "metal gate creak close, clean single sound effect, no music"
+    },
+    {
+      "id": "body-thud-ground",
+      "type": "sfx",
+      "file": "sfx/el/body-thud-ground.mp3",
+      "tags": [
+        "body-thud-ground",
+        "body",
+        "thud",
+        "ground"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "body thud ground, clean single sound effect, no music"
+    },
+    {
+      "id": "helicopter-distant",
+      "type": "sfx",
+      "file": "sfx/el/helicopter-distant.mp3",
+      "tags": [
+        "helicopter-distant",
+        "helicopter",
+        "distant"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "helicopter distant, clean single sound effect, no music"
+    },
+    {
+      "id": "truck-engine-pullout",
+      "type": "sfx",
+      "file": "sfx/el/truck-engine-pullout.mp3",
+      "tags": [
+        "truck-engine-pullout",
+        "truck",
+        "engine",
+        "pullout"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "truck engine pullout, clean single sound effect, no music"
+    },
+    {
+      "id": "helicopter-distant-approach",
+      "type": "sfx",
+      "file": "sfx/el/helicopter-distant-approach.mp3",
+      "tags": [
+        "helicopter-distant-approach",
+        "helicopter",
+        "distant",
+        "approach"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "helicopter distant approach, clean single sound effect, no music"
+    },
+    {
+      "id": "crash-thud-distant",
+      "type": "sfx",
+      "file": "sfx/el/crash-thud-distant.mp3",
+      "tags": [
+        "crash-thud-distant",
+        "crash",
+        "thud",
+        "distant"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "crash thud distant, clean single sound effect, no music"
+    },
+    {
+      "id": "ammo-box-scrape",
+      "type": "sfx",
+      "file": "sfx/el/ammo-box-scrape.mp3",
+      "tags": [
+        "ammo-box-scrape",
+        "ammo",
+        "box",
+        "scrape"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "ammo box scrape, clean single sound effect, no music"
+    },
+    {
+      "id": "engine-cough-pop",
+      "type": "sfx",
+      "file": "sfx/el/engine-cough-pop.mp3",
+      "tags": [
+        "engine-cough-pop",
+        "engine",
+        "cough",
+        "pop"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "engine cough pop, clean single sound effect, no music"
+    },
+    {
+      "id": "truck-cab-idle-hum",
+      "type": "sfx",
+      "file": "sfx/el/truck-cab-idle-hum.mp3",
+      "tags": [
+        "truck-cab-idle-hum",
+        "truck",
+        "cab",
+        "idle",
+        "hum"
+      ],
+      "loop": false,
+      "duration": 6.16,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "truck cab idle hum, clean single sound effect, no music"
+    },
+    {
+      "id": "plane-engines-high-night",
+      "type": "sfx",
+      "file": "sfx/el/plane-engines-high-night.mp3",
+      "tags": [
+        "plane-engines-high-night",
+        "plane",
+        "engines",
+        "high",
+        "night"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "heavy four-engine military transport turboprop droning overhead in night wind, deep prop hum, no music"
+    },
+    {
+      "id": "heavy-steel-door-slam",
+      "type": "sfx",
+      "file": "sfx/el/heavy-steel-door-slam.mp3",
+      "tags": [
+        "heavy-steel-door-slam",
+        "heavy",
+        "steel",
+        "door",
+        "slam"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "heavy steel door slam, clean single sound effect, no music"
+    },
+    {
+      "id": "gate-metal-groan",
+      "type": "sfx",
+      "file": "sfx/el/gate-metal-groan.mp3",
+      "tags": [
+        "gate-metal-groan",
+        "gate",
+        "metal",
+        "groan"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "gate metal groan, clean single sound effect, no music"
     }
   ]
 }

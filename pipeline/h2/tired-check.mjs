@@ -16,6 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { readJson, parseArgs } from "../lib/common.mjs";
+import { takeView, takeIdAt } from "./takes.mjs"; // Master Take (round 3): a take is checked once, on its own clock
 
 const args = parseArgs();
 const dir = path.resolve(args._[0] || ".");
@@ -35,7 +36,7 @@ else if (args.part != null) {
   const parts = fs.existsSync(pd) ? fs.readdirSync(pd).filter((f) => /^p\d+\.json$/.test(f)).sort() : [];
   shots = parts.length ? parts.flatMap((f) => readJson(path.join(pd, f)).shots.map((s) => ({ ...byId[s.id], ...s, _part: f }))) : plan.shots;
 }
-shots = shots.filter((s) => s.stage && s.stage.look !== "recap");
+shots = takeView(shots, byId).filter((s) => s.stage && s.stage.look !== "recap");
 const castMotion = (E.ctx.H2_DATA.cast && E.ctx.H2_DATA.cast.motion) || 1;
 const mmss = (t) => { const r = Math.max(0, t); return `${Math.floor(r / 60)}:${(r % 60).toFixed(1).padStart(4, "0")}`; };
 // rest poses that MEAN winded / hurt / sick (lean_wall, sit_wall, sit_slump, lie_back … also mean other things: counted only with a breath)
@@ -57,7 +58,7 @@ const beats = [], issues = [];
 for (const s of shots) {
   const dur = Math.max(0.5, (s.end ?? 0) - (s.start ?? 0));
   let S; try { S = E.mountShot(s, dur); } catch (e) { issues.push({ kind: "MOUNT", shot: s.id, msg: e.message }); continue; }
-  const m23 = castMotion >= 23 || (s.stage.motion || 0) >= 23, clause = String(s.clause || s.narration || "");
+  const m23 = castMotion >= 23 || (s.stage.motion || 0) >= 23, clause = String(s.takeClause || s.clause || s.narration || ""); // a take: every shot's words
   const shotBeats = [];
   for (const A of S.list) {
     if (A.spec.kind === "zombie" || A.spec.kind === "animal") continue;

@@ -13,6 +13,7 @@ import { seriesOf, prevFileCard, seriesOpenTimes } from "../lib/sequel.mjs";
 import { castHasInjury, dayOfBar } from "./injury-lib.mjs"; // injury pass (motion 47)
 import { pushTwins } from "./push-lib.mjs"; // crowd-push pass (motion 48)
 import { loadConfig } from "../lib/common.mjs";
+import { expandTakes } from "./takes.mjs";
 
 const args = parseArgs();
 const dir = path.resolve(args._[0]);
@@ -22,7 +23,7 @@ const byId = Object.fromEntries(plan.shots.map((s) => [s.id, s]));
 let shots = [];
 if (args.file) {
   const part = readJson(path.resolve(dir, args.file));
-  shots = part.shots.filter((s) => s.stage || s.layout === "series_open").map((s) => ({ ...byId[s.id], ...s })); // H2-E033 R: + the series_open card
+  shots = expandTakes(part.shots, byId).filter((s) => s.stage || s.layout === "series_open").map((s) => ({ ...byId[s.id], ...s })); // H2-E033 R + Master Take
 }
 if (args.shots) {
   const want = String(args.shots).split(",");

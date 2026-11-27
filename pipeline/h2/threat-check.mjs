@@ -31,6 +31,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { readJson, parseArgs } from "../lib/common.mjs";
 import { loadEngine, figureBox } from "./engine-node.mjs";
+import { expandTakes, collapseTakes } from "./takes.mjs";
 
 const args = parseArgs();
 const dir = path.resolve(args._[0] || "");
@@ -41,10 +42,10 @@ const byId = Object.fromEntries(plan.shots.map((s) => [s.id, s]));
 let shots;
 if (args.file || args.part) {
   const f = args.file ? path.resolve(dir, args.file) : path.join(dir, "h2", "parts", `p${String(args.part).padStart(2, "0")}.json`);
-  shots = readJson(f).shots.map((s) => ({ ...byId[s.id], ...s }));
+  shots = expandTakes(readJson(f).shots, byId).map((s) => ({ ...byId[s.id], ...s }));
 } else shots = plan.shots;
 if (args.shots) { const w = new Set(String(args.shots).split(",")); shots = shots.filter((s) => w.has(s.id)); }
-shots = shots.filter((s) => s.stage && s.stage.plate && s.stage.look !== "recap" && ((s.stage.actors || []).length || (s.stage.crowd || []).length));
+shots = collapseTakes(shots).filter((s) => s.stage && s.stage.plate && s.stage.look !== "recap" && ((s.stage.actors || []).length || (s.stage.crowd || []).length));
 
 const cast = readJson(path.join(dir, "h2", "cast.json")).characters || {};
 const HERO = Object.entries(cast).find(([, c]) => c.role === "protagonist")?.[0] || "you";
@@ -80,7 +81,7 @@ for (const s of shots) {
   const clause = s.clause || s.narration || "";
   // fight shots: the fight gates own them
   const actorsZ = (st.actors || []).filter((a) => isZombie(a.who)).map((a) => a.key || String(a.who).split("@")[0]);
-  const fight = (heroA.do || []).some((d) => d.strike || d.combo || d.throw_over || d.struggle)
+  const fight = (heroA.do || []).some((d) => d.strike || d.combo || d.throw_over || d.struggle || d.takedown)
     || (st.objects || []).some((o) => o.type === "gunfire" && (o.actor === hk || o.target === hk))
     || (st.actors || []).some((a) => (a.do || []).some((d) => (d.strike && d.strike.target === hk) || d.grab || d.bite))
     || (st.actors || []).some((a) => isZombie(a.who) && (a.do || []).some((d) => d.hit)) // a dead one is hit (a door slammed on it, a thrown thing)

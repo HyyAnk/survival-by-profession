@@ -23,6 +23,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readJson, writeJson, log } from "../lib/common.mjs";
 import { loadEngine, camRect, figureBox } from "./engine-node.mjs";
+import { sameTake } from "./takes.mjs";
+
+const poseStr = (p) => (typeof p === "string" ? p : p && typeof p.base === "string" ? p.base : null);
 
 const TIME_SKIP = /^\W*(at (noon|dawn|dusk|sunset|sunrise|nightfall|midnight|first light|daybreak|\d)|later\b|much later|by (noon|dawn|dusk|nightfall|night|evening|morning|midday|afternoon|sunset|the time|then)|(an?|one|two|three|four|five|six|several|some|a few) (minutes?|hours?|days?)\b.*\blater|(hours?|minutes?|days?) later|that (night|evening|afternoon|morning)|the next (morning|day|night)|next (morning|day)|overnight|in the (morning|afternoon|evening|night)|after (dark|noon|midnight|an hour|two hours)|when (night|dawn|dusk) )/i;
 const SKIP_SCENE = /cold\s+open|previously|recap/i;
@@ -199,6 +202,7 @@ export function applyCarry(dir, plan, opts = {}) {
   for (let i = 1; i < shots.length; i++) {
     const prev = shots[i - 1], next = shots[i];
     if (!isStage(prev) || !isStage(next)) continue;
+    if (sameTake(prev, next)) { rep.boundaries++; rep.carried++; continue; } // Master Take (owner 2026-11-27): already ONE continuous stage
     if (prev.stage.plate !== next.stage.plate || prev.scene !== next.scene || prev.segment !== next.segment) continue;
     if (Math.abs((next.start ?? 0) - (prev.end ?? 0)) > 0.12) continue;
     rep.boundaries++;
@@ -260,7 +264,11 @@ export function applyCarry(dir, plan, opts = {}) {
       const steps = (a.do ||= []);
       const firstGo = steps.filter((q) => q.go && typeof q.t === "number").sort((p, q) => p.t - q.t)[0];
       const plannedFace = numFace(a.face), prevFace = numFace(P.face);
-      if (d > 4) {
+      if (d > 4 && d <= 24) {
+        // Tiny coordinate drift (≤ 24 px): snap cleanly to the previous shot's end position without injecting a jarring 0.25 s micro-skate
+        a.x = Math.round(P.x); if (keepY) a.y = Math.round(P.y);
+        changed++;
+      } else if (d > 24) {
         const tx = Math.round(Q.x), ty = Math.round(Q.y);
         a.x = Math.round(P.x); if (keepY) a.y = Math.round(P.y);
         if (!(firstGo && firstGo.t <= 0.7)) {
@@ -284,7 +292,7 @@ export function applyCarry(dir, plan, opts = {}) {
         if (!(firstGo && firstGo.t <= 0.5) && !steps.some((q) => q._carry && q.face)) steps.push({ t: 0.18, face: plannedFace, _carry: 1 });
         changed++;
       }
-      const pp = P.pose, np = Q.pose;
+      const pp = poseStr(P.pose), np = poseStr(Q.pose);
       if (pp && np && pp !== np && !A.cur.cyc) {
         const early = steps.filter((q) => q.pose && typeof q.t === "number" && q.t <= 0.35);
         a.pose = pp;
@@ -311,7 +319,7 @@ export function applyCarry(dir, plan, opts = {}) {
       let key = A.key || A.who; while (acts.some((q) => idOf(q) === key)) key += "_c";
       const keep = { who: A.who, key };
       for (const k of ["prop", "prop2", "loadout", "body_add", "body_hide", "body_off", "s", "scale", "dress", "head", "view", "offWalk", "ground", "sink", "z", "nofight"]) if (raw[k] !== undefined) keep[k] = JSON.parse(JSON.stringify(raw[k]));
-      Object.assign(keep, { x: Math.round(A.cur.x), y: Math.round(A.cur.y), face: numFace(A.cur.face) || 1, pose: A.cur.pose || "stand", expr: dead && !dead.alive ? "eyes_closed" : A.cur.expr || raw.expr, do: dead ? [fallStep(dead, pd)] : [], _carry: 1 });
+      Object.assign(keep, { x: Math.round(A.cur.x), y: Math.round(A.cur.y), face: numFace(A.cur.face) || 1, pose: poseStr(A.cur.pose) || "stand", expr: dead && !dead.alive ? "eyes_closed" : A.cur.expr || raw.expr, do: dead ? [fallStep(dead, pd)] : [], _carry: 1 });
       if (dead) keep.idle = false;
       acts.push(keep); kept.push(keep.key); changed++;
       const zombie = /zombie/.test(String(keep.expr || "")) || /^(dead|zombie|z_)/.test(base(A.who));
@@ -390,18 +398,19 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   // writes nothing — for planners fixing continuity while others work (h2-merge applies it for real)
   const ai = process.argv.indexOf("--parts");
   if (process.argv.includes("--check")) {
+    const { expandTakes } = await import("./takes.mjs");
     const want = ai > 0 ? new Set(String(process.argv[ai + 1]).split(",").map(Number)) : null;
     const byId = Object.fromEntries(plan.shots.map((t) => [t.id, t]));
     const pdir = path.join(dir, "h2", "parts");
-    for (const f of fs.readdirSync(pdir).filter((f) => /^p\d+\.json$/.test(f))) for (const q of readJson(path.join(pdir, f)).shots || []) {
+    for (const f of fs.readdirSync(pdir).filter((f) => /^p\d+\.json$/.test(f))) for (const q of expandTakes(readJson(path.join(pdir, f)).shots || [], byId)) {
       const t = byId[q.id]; if (!t) continue;
       if (q.stage !== undefined) t.stage = q.stage; if (q.cut !== undefined) t.cut = q.cut; else delete t.cut;
     }
     const partOf = (id) => (byId[id] && byId[id].story_part) || 0;
     const rep = applyCarry(dir, plan, { report: false, only: (x) => !want || want.has(partOf(x.next)) });
     if (!rep) { console.error("carry is off: h2/cast.json has no `carry: 1`"); process.exit(1); }
-    const mine = rep.items.filter((x) => (!want || want.has(partOf(x.next))) && ["POP", "JUMP", "STATE", "ERROR"].includes(x.code));
-    console.log(`${mine.length} boundary problem(s) (POP / JUMP / STATE / ERROR) in ${want ? "part(s) " + [...want].join(",") : "the episode"}`);
+    const mine = rep.items.filter((x) => (!want || want.has(partOf(x.next))) && ["POP", "JUMP", "STATE", "DEAD_IDLE", "ERROR"].includes(x.code));
+    console.log(`${mine.length} boundary problem(s) (POP / JUMP / STATE / DEAD_IDLE / ERROR) in ${want ? "part(s) " + [...want].join(",") : "the episode"}`);
     process.exit(0);
   }
   if (process.argv.includes("--off")) { log(`carry removed from ${stripCarry(plan)} shot(s)`); writeJson(sp, plan); process.exit(0); }

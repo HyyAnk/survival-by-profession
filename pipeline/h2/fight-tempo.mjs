@@ -30,6 +30,7 @@ import { fileURLToPath } from "node:url";
 import { isBurnStrike, burnSchedule, burnBurst, burnTargets, actorBurn, jetBursts, m26Shot, archShot, tierOf, isGunTier } from "./combat-tiers.mjs";
 import { braceSpans } from "./brace.mjs"; // owner 2026-11-24 (H2-E018 13:40): a steady ready stance while the dead come = not idle
 import { stageEnd } from "./slowmo.mjs"; // H2-E018 v12 E6: a slow-motion shot is judged on its stage clock
+import { expandTakes, collapseTakes } from "./takes.mjs";
 
 const args = process.argv.slice(2);
 const dir = args.find((a) => !a.startsWith("--"));
@@ -93,9 +94,10 @@ const visWindows = (z, dur) => { const W = []; let on = !z.hidden, from = 0;
   if (on) W.push([from, Infinity]);
   return W; };
 const fightsIn = (s) => { const st = s && s.stage; if (!st || !st.actors || st.look === "recap") return false; /* H2-E033 R: recap shots are the previous episode, gated there */ const h = st.actors.find((a) => (a.who || "").split("@")[0] === HERO); if (!h) return false; const k = h.key || h.who; return (h.do || []).some((d) => d.strike || d.combo) || (st.objects || []).some((o) => (o.type === "gunfire" || o.type === "flame_jet") && o.actor === k); };
+const metaObj = Object.fromEntries(meta);
 for (const f of partFiles) {
   const part = rj(path.isAbsolute(f) ? f : path.join(dir, f));
-  const list = (part.shots || []).map((s) => archShot(m26Shot(s))); // motion 26 macro steps → strikes; archery 2026-11-23: shoot / arrow → rounds
+  const list = collapseTakes(expandTakes(part.shots || [], metaObj)).map((s) => archShot(m26Shot(s))); // motion 26 + Master Take collapse
   for (const [si, s] of list.entries()) {
     const st = s.stage; if (!st || !st.actors || st.look === "recap") continue;
     const m = meta.get(s.id) || {}, dur = stageEnd(st, s.dur || m.dur || 4), vt = m.start ?? m.t ?? null; // E6: stage clock (slowmo ends it early)

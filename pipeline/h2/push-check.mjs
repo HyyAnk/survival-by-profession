@@ -16,6 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadEngine } from "./engine-node.mjs";
 import { isPushable, pushKey } from "./push-lib.mjs";
+import { takeView, takeIdAt } from "./takes.mjs"; // Master Take (round 3): a take is checked once, on its own clock
 
 const args = process.argv.slice(2);
 const dir = args.find((a) => !a.startsWith("--") && !/^\d+$/.test(a) && !/\.json$/.test(a)) || args[0];
@@ -34,6 +35,7 @@ if (PART || FILE) {
   const files = FILE ? [FILE] : fs.readdirSync(path.join(dir, "h2", "parts")).filter((f) => /^p\d+\.json$/.test(f) && +f.slice(1, 3) === +PART).map((f) => path.join("h2", "parts", f));
   shots = files.flatMap((f) => (rj(path.isAbsolute(f) ? f : path.join(dir, f), { shots: [] }).shots || []).map((s) => ({ ...(meta.get(s.id) || {}), ...s })));
 } else shots = (plan.shots || []).slice();
+shots = takeView(shots, Object.fromEntries(meta));
 shots = shots.filter((s) => s.stage && s.stage.plate && s.stage.look !== "recap").sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
 
 const SOLID = /^(furniture|crush_rail|barrier|fence)$/;

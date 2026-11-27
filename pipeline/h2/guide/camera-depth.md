@@ -4,36 +4,45 @@ Owner 2026-11-21: "make the videos more gripping". Two camera tools: the painted
 (parallax), and a key beat can play in slow motion. Engine: `channel/h2/stage.js` blocks `PLX28` and `SLOWMO28` (next to pass R).
 Demo: `episodes/H2-E038_farmer_zombie/h2/_demo/m28_gen.mjs` → `m28_demo.json` (regress set `m28_check`).
 
-## Plate parallax (motion 28, automatic)
+## Plate parallax (motion 28, automatic; upgraded 2026-11-27)
 
-**Never on a climb** (owner 2026-11-25): a ladder / tower / wall / rope climb is one still WIDE shot with `stage.parallax: false` (guide/climbing.md). Known engine traps (H2_BACKLOG 2026-11-25): the focus is the median foot-y at the shot start — far figures pull it away and near walls double (pin `parallax: { focus: y }`); a cam planned past the plate edge still drives the parallax (use a cam inside the plate or `parallax: false`).
+**Never on a climb, stairs, or painted bars/railings** (owner 2026-11-25 / 2026-11-27): a ladder / tower / wall / rope climb is one still WIDE shot with `stage.parallax: false` (guide/climbing.md). As of **2026-11-27**, `PLX28` automatically turns parallax OFF on warp-prone plates/shots unless explicitly forced (`stage.parallax: true` or `plates_meta[plate].parallax: true`):
+- **Stairs / multi-tier plates:** any ground in `plates_meta.grounds` / `stage.grounds` with `steps > 0` or an id matching `stair` / `flight` / `tier<n>` / `catwalk`.
+- **Painted bars, railings, cages, grates, mesh, ladders:** any painted obstacle in `obstacles` with `kind` in `fence_chain | fence_bars | gate | barrier | ladder` (or `see_through`), OR any active `fg` cut-out whose `id` matches `bar(s)` / `grate` / `grille` / `rail(ing/s)` / `cage` / `mesh` / `fence_bars` / `gate_mesh`. (For a hero barred-gate shot that genuinely wants parallax, paint the plate WITHOUT bars and draw the bars as an engine SVG object so they glide cleanly as a rigid plane.)
+- **Climb / cross shots:** any actor with a `climb` / `cross` step or a `climb*` gait/cycle.
 
 A camera move over a flat plate slides the whole picture like a photo. With a depth map the plate is redrawn every frame: near
 things sweep past, far things lag behind — on a truck / pan AND on a push-in (the floor near the lens spreads faster than the back
 wall). Nothing to write in the shot.
 
 **Set-up per episode (once, after plates_meta has `ground` + `walk` for each plate):**
-`node pipeline/h2/plate-depth.mjs <ep dir> [--only id,id] [--force]` → `h2/plates/<id>__kmap.png` + `h2/plates/depth.json`.
+`node pipeline/h2/plate-depth.mjs <ep dir> [--only id,id] [--force]` → `h2/plates/<id>__kmap.png` + `h2/plates/depth.json` (plates with `plates_meta[id].parallax: false` are skipped unless `--force`).
 Depth Anything V2 (Base, on the CPU — no GPU lock), ≈ 5 s a plate; the model (≈ 390 MB) downloads once. The map is fitted to the
 measured ground (figure height at the two foot lines) — the report gives the fit (`rmse` in px; > 18 % of a figure = "loose fit":
 look at the plate). A plate re-painted / re-extended later is redone on the next run (its image signature changed).
 Look at the maps: `node pipeline/h2/plate-depth.mjs <ep dir> --sheet` → `h2/grids/depth_sheet.jpg` (plate | map; bright = near).
 
-**When it runs:** cast / stage motion ≥ 28, the plate has a map, the camera moves (`from → to`, `frame`, `keys`; not `follow`),
-no `look` / `flash`, and every object of the shot is a free one: `gunfire`, `bullet_hit`, `vehicle`, `tractor`, `bike`, `precip`,
-`prop`, `smoke`, `sparks`, `embers`, `path_fire`, `bonfire`, `fire`, `glow`, `fog_bank`, `ringwaves`, `motes`, `under_door`,
-`explosion`, `splash`, `flies`. Any other object (a door, a screen,
-a plate twin, a hole …) is drawn to match a painted feature → the shot stays flat (exact). `stage.parallax: true` forces it on.
+**When it runs:** cast / stage motion ≥ 28, the plate has a map, `plates_meta[plate].parallax !== false`, the plate/shot passes the
+stairs/bars/climb guard above, the **clamped** camera actually moves (`from → to`, `frame`, `keys`; not `follow`; a camera pinned
+past the plate edge stays flat), no `look` / `flash`, and every object of the shot is a free one: `gunfire`, `bullet_hit`, `vehicle`,
+`tractor`, `bike`, `precip`, `prop`, `smoke`, `sparks`, `embers`, `path_fire`, `bonfire`, `fire`, `glow`, `fog_bank`, `ringwaves`,
+`motes`, `under_door`, `explosion`, `splash`, `flies`. Any other object (a door, a screen, a plate twin, a hole …) is drawn to match
+a painted feature → the shot stays flat (exact). `stage.parallax: true` forces it on.
 A `fire` and a `glow` without `follow` move with the plate pixel under their (x, y) — the depth is read from the same map (fix 2026-11-22),
 so a lamp glow on a window / a fire on a roof stays on it; put that (x, y) ON the painted lamp / roof / car, not beside it.
 
-**How it moves:** the FOCUS plane (k = 0) is the actors' feet (median start y) — the people the shot is about never slide.
-A thing at depth k (its figure height ÷ the focus height − 1) moves −gain·k·Δ more than the focus plane on a pan of Δ px, and
-spreads by gain·k·(zoom − 1) about the frame centre on a push-in. Occluders, actors, crowd members and vehicles move by the same
-rule at their foot line. Gain 0.45 by default; it drops by itself (floor 0.2) when the move leaves too little painted margin round
-the view (no smeared edge).
+**How it moves:** the FOCUS plane (k = 0) anchors on the foreground living humans (70th percentile of their perspective height, floored
+against tiny distant silhouettes so far hordes never pull focus away and double near walls; override with `focus: y`).
+A thing at depth k (clamped to [-0.9, 1.6], matching the shader) moves −gain·k·Δ more than the focus plane on a pan of Δ px, and
+spreads by gain·k·(zoom − 1) about the frame centre on a push-in (clamped to ±70 px like the shader).
+- **Actors / crowds / sortable objects** use their own ground scale `(x, y, ground)` (and live `sNow`/`rideS` for actors), so figures on decks/hills/stairs never slide off their ground plane.
+- **`fg` plate cut-outs** sample their median depth directly from `__kmap.png` over interior points of `f.poly` (cached once per shot, fix 2026-11-27), so near walls/columns stay locked to the WebGL plate instead of doubling even when `f.z` is a sort-order override like `1081` or `2000`.
+- **Gain defaults:** `0.45` outdoors, `0.28` indoors (`plates_meta[plate].indoor === true`); auto-caps when painted margin round the view is tight (floor `min(gain, 0.2)`).
 
-`stage.parallax`: `false` = off · `true` = on with any objects · a number = the gain · `{ gain?, focus?: y }`.
+**Controls:**
+- `plates_meta[plate].parallax`: `false` (off for every shot on this plate) · `true` (bypass plate-geometry auto-off) · number (plate default gain) · `{ gain?, focus?: y, force? }`.
+- `stage.parallax`: `false` = off · `true` = force on (overrides plate off / auto-off / non-free objects) · number = gain · `{ gain?, focus?: y, force? }` (overrides plate settings field-by-field).
+- Diagnostics: `S._plxInfo` (`{ on, reason, gain?, sF? }`) and `H2Stage.PLX28.want(S)`.
 
 **Plan for it:** the slow drifts (≈ 45 % of shots) now read as depth — prefer a small truck (40–140 px) or a push-in
 (≤ 1.16) across a plate with a near foreground (fences, tables, posts, bales). A static camera has no parallax.

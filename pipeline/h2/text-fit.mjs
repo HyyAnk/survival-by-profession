@@ -11,6 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadEngine, camRect } from "./engine-node.mjs";
+import { collapseTakes, takeIdAt } from "./takes.mjs"; // Master Take (round 3): a take is checked once, on its own clock
 
 const args = process.argv.slice(2), dir = path.resolve(args.find((a) => !a.startsWith("--")) || ".");
 const opt = (k) => { const i = args.indexOf("--" + k); return i >= 0 ? args[i + 1] : undefined; };
@@ -33,22 +34,25 @@ function boxOf(o) {
   return null;
 }
 const E = loadEngine(dir), out = [];
-for (const s of plan.shots) {
+for (const s of collapseTakes(plan.shots)) {
   if (!s.stage || !s.stage.plate || (s.layout && s.layout !== "full")) continue;
-  if (only && !only.has(s.id)) continue;
+  if (only && !(s.takeShots ? s.takeShots.some((x) => only.has(x.id)) : only.has(s.id))) continue;
   if (part && s.story_part !== part) continue;
   const objs = (s.stage.objects || []).filter((o) => TEXT.has(o.type)); if (!objs.length) continue;
   const dur = Math.max(0.2, s.end - s.start), m44 = (cast.motion || 0) >= 44 || (s.stage.motion || 0) >= 44;
-  const add = (code, t, what, msg) => out.push({ code, id: s.id, t: s.start + t, what, msg });
+  const add = (code, t, what, msg) => out.push({ code, id: takeIdAt(s, t), t: s.start + t, what, msg });
+  // the window of the shot a text starts in (a take: that shot's own [off, off + dur), not the whole take) — LATE reads against it
+  const winOf = (t) => { const L = s.takeShots; if (!L) return [0, dur]; let k = 0; for (let i = 0; i < L.length; i++) if (t >= L[i].off - 1e-4) k = i; return [L[k].off, L[k].off + ((L[k].end ?? 0) - (L[k].start ?? 0))]; };
   for (const o of objs) {
     const at = num(o.at, dur), until = o.until != null ? num(o.until, dur) : dur, what = o.title || o.from || (o.lines && o.lines[0]) || o.text || o.type;
     // LATE / SQUEEZE (what the engine will draw: motion 44 fixes both by itself)
     if (!m44 && (o.type === "paper" || o.type === "screen")) {
       const n = (o.lines || []).length + (o.title ? 1 : 0), step = o.step || (o.type === "paper" ? 0.6 : 0.35), end = at + 0.3 + (n - 0.1) * step;
-      if (n && end > 0.8 * dur) add("LATE", at, what, `the last line is written at ${end.toFixed(1)} s of ${dur.toFixed(1)} s — step ${step} → ≤ ${Math.max(0.3, (0.7 * dur - at - 0.3) / (n - 0.1)).toFixed(2)}`);
+      const [w0, w1] = winOf(at), wd = w1 - w0;
+      if (n && end - w0 > 0.8 * wd) add("LATE", at, what, `the last line is written at ${(end - w0).toFixed(1)} s of ${wd.toFixed(1)} s — step ${step} → ≤ ${Math.max(0.3, (0.7 * wd - (at - w0) - 0.3) / (n - 0.1)).toFixed(2)}`);
       if (o.type === "paper" && !o.fit && 60 + (n - 1) * 46 + 22 > (o.h || 380)) add("SQUEEZE", at, what, `${n} rows need ${60 + (n - 1) * 46 + 22} px, the sheet is ${o.h || 380} — fit: true or a taller sheet`);
     }
-    if (!m44 && o.type === "word" && at + (o.dur || 1.5) > 0.85 * dur) add("LATE", at, what, `written until ${(at + (o.dur || 1.5)).toFixed(1)} s of ${dur.toFixed(1)} s`);
+    if (!m44 && o.type === "word") { const [w0, w1] = winOf(at); if (at + (o.dur || 1.5) - w0 > 0.85 * (w1 - w0)) add("LATE", at, what, `written until ${(at + (o.dur || 1.5) - w0).toFixed(1)} s of ${(w1 - w0).toFixed(1)} s`); }
     // CROP: sample the camera while the object is on
     const B = boxOf(o); if (!B) continue;
     let S; try { S = E.mountShot(s, dur); } catch { continue; }

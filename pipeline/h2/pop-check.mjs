@@ -12,6 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadEngine, camRect } from "./engine-node.mjs";
+import { collapseTakes, takeIdAt } from "./takes.mjs"; // Master Take (round 3): a take is checked once, on its own clock
 
 const args = process.argv.slice(2), dir = path.resolve(args.find((a) => !a.startsWith("--")) || ".");
 const opt = (k) => { const i = args.indexOf("--" + k); return i >= 0 ? args[i + 1] : undefined; };
@@ -28,7 +29,7 @@ const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart
 const SAFE = /^(get_out|get_in|emerge|wall_out|surface|climb_out|climb_cab|mount|dismount|rope|fast_rope|abseil|drop_in|enter|exit)$/;
 const E = loadEngine(dir), out = [];
 const META = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, "h2", "plates_meta.json"), "utf8")); } catch { return {}; } })();
-for (const s of plan.shots) {
+for (const s of collapseTakes(plan.shots)) {
   const st = s.stage; if (!st || !st.plate || (s.layout && s.layout !== "full") || !Array.isArray(st.actors)) continue;
   if (part && s.story_part !== part) continue;
   const dur = Math.max(0.2, s.end - s.start), ev = [];
@@ -66,7 +67,8 @@ for (const s of plan.shots) {
       return c.x > x0 - pad && c.x < x1 + pad;
     });
     if (doorNear) continue;
-    out.push({ xy: [c.x, c.y], h: fh, code: e.code, id: s.id, t: s.start + e.t, who: e.k, msg: e.code === "POPIN" ? `appears inside the picture at ${e.t.toFixed(2)} s (${Math.round(c.x)}, ${Math.round(c.y)}) — bring him in (walk in, a door, get_out, emerge …)` : `disappears inside the picture at ${e.t.toFixed(2)} s — walk him out / through a door, get_in, or fade` });
+    const sidT = takeIdAt(s, e.t), lt = e.t - ((s.takeShots || []).find((x) => x.id === sidT) || { off: 0 }).off; // a take: the shot's own clock in the message
+    out.push({ xy: [c.x, c.y], h: fh, code: e.code, id: sidT, t: s.start + e.t, who: e.k, msg: e.code === "POPIN" ? `appears inside the picture at ${lt.toFixed(2)} s (${Math.round(c.x)}, ${Math.round(c.y)}) — bring him in (walk in, a door, get_out, emerge …)` : `disappears inside the picture at ${lt.toFixed(2)} s — walk him out / through a door, get_in, or fade` });
   }
 }
 // a SWAP (one copy hides as the other shows, at the same moment and the same spot: a jumper becoming a stander) is seamless

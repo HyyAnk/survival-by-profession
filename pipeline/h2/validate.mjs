@@ -15,15 +15,16 @@ import { fileURLToPath } from "node:url";
 import { CHANNEL_DIR, readJson, parseArgs } from "../lib/common.mjs";
 import { loadPlatesMeta } from "./data.mjs";
 import { slowPlan } from "./slowmo.mjs"; // motion 28 slow motion
+import { expandTakes, collapseTakes } from "./takes.mjs";
 
 const args = parseArgs();
 const dir = path.resolve(args._[0]);
 const ep = readJson(path.join(dir, "episode.json"));
 const plan = readJson(path.join(dir, "shots.json"));
 const byId = Object.fromEntries(plan.shots.map((s) => [s.id, s]));
-let shots = args.file ? readJson(path.resolve(dir, args.file)).shots.map((s) => ({ ...byId[s.id], ...s })) : plan.shots;
+let shots = args.file ? expandTakes(readJson(path.resolve(dir, args.file)).shots, byId).map((s) => ({ ...byId[s.id], ...s })) : plan.shots;
 if (args.shots) { const w = new Set(String(args.shots).split(",")); shots = shots.filter((s) => w.has(s.id)); }
-shots = shots.filter((s) => s.stage);
+shots = collapseTakes(shots.filter((s) => s.stage));
 
 class E {
   constructor(tag) { this.tagName = tag; this.attrs = {}; this.children = []; this.parentNode = null; this.style = {}; }
@@ -73,6 +74,21 @@ for (const s of shots) {
       if (late.length) W(s.id, `slowmo eats ${P.lag.toFixed(2)} s: the stage clock ends at ${end.toFixed(2)} — steps at ${[...new Set(late)].slice(0, 4).join(", ")} never play (move them earlier or shorten the slow stretch)`); } }
   const meta = metas[st.plate];
   if (!meta) W(s.id, `plate "${st.plate}" has no entry in plates_meta.json`);
+  // motion 28 parallax field check (2026-11-27): accept boolean | number (0..1.5) | { gain?, focus?, force? } on shot or plate
+  const chkPlx = (v, who) => {
+    if (v === undefined || typeof v === "boolean") return;
+    if (typeof v === "number") { if (!Number.isFinite(v) || v < 0 || v > 1.5) W(s.id, `${who}.parallax gain ${v} out of range (0..1.5)`); return; }
+    if (v && typeof v === "object" && !Array.isArray(v)) {
+      const bad = Object.keys(v).filter((k) => !["gain", "focus", "force"].includes(k));
+      if (bad.length) W(s.id, `${who}.parallax unknown key(s) ${bad.join(", ")} (use gain / focus / force)`);
+      if (v.gain !== undefined && (!Number.isFinite(v.gain) || v.gain < 0 || v.gain > 1.5)) W(s.id, `${who}.parallax.gain ${v.gain} out of range (0..1.5)`);
+      if (v.focus !== undefined && !Number.isFinite(v.focus)) W(s.id, `${who}.parallax.focus must be a y number`);
+      return;
+    }
+    W(s.id, `${who}.parallax must be boolean, gain number, or { gain?, focus?, force? }`);
+  };
+  chkPlx(st.parallax, "stage");
+  if (meta) chkPlx(meta.parallax, `plates_meta["${st.plate}"]`);
   // owner 2026-10-21: a door that moves is the plate's painted door, measured once in plates_meta doors (never a guessed box)
   for (const o of st.objects || []) if (o.type === "slidedoor" && !(o.door && meta && meta.doors && meta.doors[o.door] && meta.doors[o.door].kind === "slide")) W(s.id, `slidedoor needs "door" = a plates_meta["${st.plate}"].doors entry of kind "slide" (quad, dir, travel?)`);
   // H2-E022: fighter variants, the tow link, cable cars

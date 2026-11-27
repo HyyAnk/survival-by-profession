@@ -11,15 +11,16 @@
 import path from "node:path";
 import { readJson, parseArgs } from "../lib/common.mjs";
 import { El, loadEngine } from "./engine-node.mjs";
+import { expandTakes, collapseTakes } from "./takes.mjs";
 
 const args = parseArgs();
 const dir = path.resolve(args._[0] || "");
 if (!args._[0]) { console.error("usage: nan-scan.mjs <ep dir> [--file h2/parts/pNN.json] [--shots a,b]"); process.exit(2); }
 const plan = readJson(path.join(dir, "shots.json"));
 const byId = Object.fromEntries((plan.shots || []).map((s) => [s.id, s]));
-let shots = args.file ? readJson(path.resolve(dir, args.file)).shots.map((s) => ({ ...byId[s.id], ...s })) : plan.shots || [];
+let shots = args.file ? expandTakes(readJson(path.resolve(dir, args.file)).shots, byId).map((s) => ({ ...byId[s.id], ...s })) : plan.shots || [];
 if (args.shots) { const w = new Set(String(args.shots).split(",")); shots = shots.filter((s) => w.has(s.id)); }
-shots = shots.filter((s) => s.stage);
+shots = collapseTakes(shots.filter((s) => s.stage));
 
 const { H2Stage } = loadEngine(dir);
 const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
