@@ -214,6 +214,15 @@ for (const p of problems) log(`  ! ${p}`);
   if (rows.length > 25) log(`  ! weather-check: … ${rows.length - 25} more in h2/weather_check.json`);
   if (bad.length || !/clean|no weather/.test(sum)) log(`  ! ${sum} → fix the part files (guide/weather.md; node pipeline/h2/weather-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
 }
+// darkness + light beams (darkness pass 2026-11-28, guide/darkness.md): dark-check.mjs — NOLIGHT / UNSEEN / HERO / PLATE / WARN
+{
+  const dc = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "dark-check.mjs"), dir, "--json", path.join(dir, "h2", "dark_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const lines = (dc.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^dark-check:/.test(l)) || `dark-check: failed (${(dc.stderr || "").trim().split("\n").pop() || dc.status})`;
+  const rows = lines.filter((l) => !/^dark-check:/.test(l));
+  for (const l of rows.slice(0, 25)) log(`  ! dark-check: ${l}`);
+  if (rows.length > 25) log(`  ! dark-check: … ${rows.length - 25} more in h2/dark_check.json`);
+  if (rows.length || !/clean|no dark/.test(sum)) log(`  ! ${sum} → fix the part files (guide/darkness.md; node pipeline/h2/dark-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
+}
 // boats (boats 3-D pass, motion 49, guide/boats.md "Boats 3-D (motion 49)"): boat-check.mjs — OFFBOARD / LAND / WAKE / MOOR
 {
   const bc = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "boat-check.mjs"), dir, "--json", path.join(dir, "h2", "boat_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
