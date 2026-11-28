@@ -574,6 +574,17 @@ function runShot(s) {
       add("e040a", e.g, at, e.vol ?? 0.8, e.why, e.key, { pan, dist: 0, room: indoor && !/heli|mg-burst|horde/.test(e.g) });
     }
   }
+  // ---- trap kit (2026-11-29, no motion level: only trap objects + set_trap make events): a trap set (rope tie), a tripwire's cans / bells,
+  // the dead pounding on stakes, a pit cover giving way + the drop (H2Stage.TRAPS.events)
+  if (H2Stage.TRAPS && H2Stage.TRAPS.events) {
+    let ev = []; try { ev = H2Stage.TRAPS.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const A = e.actor ? S.actors[e.actor] : null, sz = A ? sizeOf(A, at) : null;
+      const pan = sz ? sz.pan : Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0;
+      add("trap", e.g, at, (e.vol ?? 0.7) * (sz ? clamp(sz.k, 0.6, 1.1) : 1), e.why, e.key, { pan, dist: sz ? sz.dist : 0, room: indoor });
+    }
+  }
   // ---- scavenge kit (2026-11-28, no motion level: only stash objects + rummage / unpack / count_items make events): a thing picked up, into a
   // bag / the pack (cloth), laid on a table, tossed / knocked off and landing (can clatter, plastic, glass) — H2Stage.SCAV.events
   if (H2Stage.SCAV && H2Stage.SCAV.events) {

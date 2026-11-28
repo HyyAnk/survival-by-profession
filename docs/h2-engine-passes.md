@@ -140,3 +140,16 @@ Each level is also a per-shot field for an older level — `guide/everyday-actin
 - **Pipeline**: build.mjs + preview.mjs ship the variant plates (+ `__ext`) like plate_fade twins; carry.mjs cuts into / out of a
   time-lapse shot ("time-lapse"); fuse-takes keeps its cut (a stage field of its own). validate prints `timelapse:` warnings.
 - Guide `pipeline/h2/guide/timelapse.md`; demo `episodes/H2-E030_unemployed_zombie/h2/_demo/timelapse_demo.json`.
+
+## Trap kit (2026-11-29, no motion level, opt-in)
+
+- **Engine** `channel/h2/src/stage/99zg_traps.js`: OBJ `trap` (kinds wire / stakes / pit / lure). Mount PRE hook `traps`: `set_trap` steps
+  (go + kneel + `A._trSet` hand windows, `o._setT`), the wires' alarm noise from the planned paths, written `trip` times, the lures' beats —
+  noise only into a shot that already has aware dead (else the stealth pass would take over every dead one's walk). Mount POST hook `traps`
+  (after stealth and every other pass): crossings on the FINAL paths (sampled every 0.05 s) → wire: `down: "fwd"` + `rise` + the walk
+  resumed; stakes: a short go to short of the points + `z_bang`, pounding beats; pit: a go to the hole + `A._trPit` + `hide`; the dead one's
+  later walks dropped; `o._trig`, `S._trEv` (foley), `S._trwarn` (living actors walking into a trap). Joints hook `traps`: the setter's hand
+  at the anchor, the pit victim dropped below the near rim (`st.y`, `st.z`). The pit adds a plate cut-out (with the `__ext` margins) of the
+  floor in front of it to `S.fg`.
+- **Foley** `foley.mjs` block `trap` (rope-tie, cans-ring, fence-rattle, cp-crash-wood, fall-wood). validate prints `trap:` warnings.
+- Guide `pipeline/h2/guide/traps.md`; demo `episodes/H2-E030_unemployed_zombie/h2/_demo/traps_demo.json`.
