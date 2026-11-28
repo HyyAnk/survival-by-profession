@@ -114,3 +114,16 @@ Each level is also a per-shot field for an older level — `guide/everyday-actin
   summary. A shot without `stage.dark` is untouched (every hook returns at once), so the regress sets stay identical.
 - **Gate** `pipeline/h2/dark-check.mjs` (h2-merge, `h2/dark_check.json`): NOLIGHT / UNSEEN / HERO / PLATE / WARN; validate prints `dark:` mount
   warnings. Guide `pipeline/h2/guide/darkness.md`; demo `episodes/H2-E030_unemployed_zombie/h2/_demo/dark_demo.json`.
+
+## Scavenge kit (2026-11-28, no motion level, opt-in)
+
+- **Engine** `channel/h2/src/stage/99ze_scavenge.js`: OBJ `stash` (kinds painted / shelf / table / crate / box / duffel / backpack; `items`
+  laid on its lines at mount — `KINDS` = 18 things drawn in metres, solid colour + band, non-scaling outline; drawn floor kinds are moved to
+  the sorted actor layer). Mount pre hook `scavenge`: steps `rummage` / `unpack` / `count_items` → per thing a side-step `go` when out of reach
+  (beside a floor container, never in it), a body pose by the thing's height (crouch < 0.62 m, reach_down < 1.0 m), and the hand segments
+  `A._scH` (pose → thing → destination → pose); item events grab / into / place / fall on each thing, `S._scEv` for foley, `S._scwarn` for
+  validate. Joints hook `scavenge`: 2-bone IK from the shoulder to the segment's target (side view), the fling arc on a toss. The drawn
+  thing follows `A.handPx` while held (moved to the front layer), shrinks into a bag mouth, lies where laid, falls with a bounce.
+- **Foley** `foley.mjs` block `scav` (H2Stage.SCAV.events: wood-pick / cp-plastic on a pick, cp-cloth into a bag or the pack, wood-place on a
+  table, sl-clatter-can / cp-plastic / sl-bottle-smash on landing) — only the new objects / steps make events.
+- Guide `pipeline/h2/guide/scavenge.md`; demo `episodes/H2-E030_unemployed_zombie/h2/_demo/scavenge_demo.json`.
