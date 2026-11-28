@@ -361,6 +361,23 @@ export function applyCarry(dir, plan, opts = {}) {
       }
     }
     if ((prev.stage.crowds || []).length && (next.stage.crowds || []).length) add("CROWD", prev, next, "crowds on both sides of the cut are not carried — check they continue");
+    // POP_VEHICLE (owner 2026-11-28, H2-E040 20:06): flag heavy vehicles / machines / containers that pop into the live frame on a same-plate
+    // continuation without entering in the previous shot — planners should look ahead 1–2 shots and pre-roll heavy entries smoothly.
+    {
+      const HEAVY = /^(vehicle|mobile_crane|tandem_heli|helicopter|boat|cargo_box|tractor|forklift|tank|apc|bulldozer)$/;
+      const prevIds = new Set((prev.stage.objects || []).filter((o) => o && HEAVY.test(o.type)).map((o) => o.id || `${o.type}:${Math.round(o.x || 0)},${Math.round(o.y || 0)}`));
+      const prevTypes = new Set((prev.stage.objects || []).filter((o) => o && HEAVY.test(o.type)).map((o) => o.type));
+      for (const o of next.stage.objects || []) {
+        if (!o || !HEAVY.test(o.type) || (o.at ?? 0) > 0.25) continue;
+        const k = o.id || `${o.type}:${Math.round(o.x || 0)},${Math.round(o.y || 0)}`;
+        if (prevIds.has(k) || (!o.id && prevTypes.has(o.type))) continue;
+        const ox = Array.isArray(o.path?.points) ? o.path.points[0][0] : o.x;
+        const oy = Array.isArray(o.path?.points) ? o.path.points[0][1] : o.y;
+        if (Number.isFinite(ox) && Number.isFinite(oy) && inRect(pc.r, ox, oy, 120, -40)) {
+          add("POP_VEHICLE", prev, next, `heavy object ${o.type}${o.id ? ":" + o.id : ""} appears inside frame at ${next.id} without entering in ${prev.id} — look ahead 1–2 shots and pre-roll its entry`);
+        }
+      }
+    }
     // camera: from the frame the previous shot ended on into this shot's own
     const camOK = !(next.stage.cam && next.stage.cam.follow) && !next.stage.time; // slow motion: the glide runs on the stage clock (a touch longer on screen)
     const zr = Math.abs(Math.log((nc.z || 1) / (pc.z || 1))), dist = Math.hypot(nc.x - pc.x, nc.y - pc.y);

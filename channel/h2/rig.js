@@ -2409,6 +2409,8 @@
     sing_out: () => ({ lean: -8, ht: -14, legs: [{ a: 8, k: 2 }, { a: -7, k: 1 }], arms: [{ a: -128, e: -8 }, { a: 132, e: -6 }] }),
     carry_back: () => ({ lean: 20, ht: 4, legs: [{ a: 12, k: 16 }, { a: -9, k: 10 }], arms: [{ a: -24, e: -46 }, { a: -18, e: -40 }] }),
     ride_back: () => ({ lean: 14, ht: 6, legs: [{ a: 72, k: 86 }, { a: 62, k: 90 }], arms: [{ a: 92, e: 34 }, { a: 84, e: 38 }] }),
+    ride_back_climb: () => ({ view: "back", lean: 4, ht: -4, legs: [{ ik: [-14, -22] }, { ik: [14, -22] }], arms: [{ ik: [-10, -76] }, { ik: [10, -76] }] }),
+    reach_down: () => ({ lean: 36, bob: 8, ht: 18, legs: [{ a: 10, k: 18 }, { a: -12, k: 12 }], arms: [{ a: 42, e: 8 }, { a: 50, e: 12 }] }),
     // H2-E010: the dead standing still (no longer hearing): arms hanging by the sides, a slight slump, head low
     z_still: () => ({ lean: 9, ht: 12, legs: [{ a: 6, k: 4 }, { a: -5, k: 2 }], arms: [{ a: 7, e: 7 }, { a: -3, e: 9 }] }),
     z_back: () => ({ view: "back", ht: 4, legs: [{ a: 7, k: 0 }, { a: 7, k: 0 }], arms: [{ a: 24, e: -14 }, { a: 24, e: -14 }] }),

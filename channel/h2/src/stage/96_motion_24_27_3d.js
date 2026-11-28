@@ -432,7 +432,7 @@
         if (K.twoW) return tw27Rider(o, sk, A, cur, t, S, pose(o, t), K); // motion 27
         const P = pose(o, t), seats = K.seatsOf ? K.seatsOf(o) : K.seats, st = seats[sk] || seats.driver || [0, 30, 0], front = (K.front || []).includes(sk);
         const q = [st[0] + (A.seatDx || 0), st[1] - (A.seatDy || 0), st[2] + (A.seatDz || 0)], w = TPt(P.T, q), sp = PJ(P.C, w);
-        cur.x = sp[0]; cur.y = sp[1]; cur.rideS = (P.kS * P.C.F) / Math.max(P.C.dmin, w[2]); cur.face = P.face;
+        cur.x = sp[0]; cur.y = sp[1]; cur.rideS = (P.kS * P.C.F) / Math.max(P.C.dmin, w[2]); cur.face = A.rideFace ? P.face * A.rideFace : P.face;
         cur.rideRot = -P.face * P.pitch * Math.abs(P.fwdS);
         const posed = !!A.do && A.do.some((s) => s.pose && s.t <= t);
         if (!posed) { cur.pose = (K.seatPose && K.seatPose[sk]) || (front ? "stand" : "sit_chair"); if (!front && Math.abs(P.fwdS) < 0.45 && A.riderView !== false) cur.pose = viewPose(P, sk); }
@@ -1166,7 +1166,7 @@
         const cr = o.crash, tc = cr ? cr.at ?? 0 : Infinity;
         if (t >= tc && cr.throw !== false) return tw27Thrown(o, sk2, A, cur, t, S, K, h);
         const w = TPt(P.T, [h[0] + (A.seatDx || 0), h[1] - (A.seatDy || 0), 0]), sp = PJ(P.C, w), up = PJ(P.C, TPt(P.T, [h[0], h[1] + 40, 0]));
-        cur.x = sp[0]; cur.y = sp[1]; cur.rideS = (P.kS * P.C.F) / Math.max(P.C.dmin, w[2]); cur.face = P.face;
+        cur.x = sp[0]; cur.y = sp[1]; cur.rideS = (P.kS * P.C.F) / Math.max(P.C.dmin, w[2]); cur.face = A.rideFace ? P.face * A.rideFace : P.face;
         cur.rideRot = Math.atan2(up[0] - sp[0], -(up[1] - sp[1])) / D2R; // the machine's up axis on screen (lean, wheelie, pitch)
         const still = Math.abs(P.v) < 8, footDown = still && !pil && !P.crashed && o.footDown !== false && !(o.stand === true);
         const side = Math.abs(P.fwdS) >= 0.45 || A.riderView === false;

@@ -655,7 +655,18 @@
     // carrier ≈ 11 m (x −330 … 322), wheels r 30, boom pivot (−250, −230), base boom 600 (≈ 10.5 m)
     const MC = { pivot: [-250, -230], L0: 600, wheels: [270, 190, -130, -215], out: [120, -300] };
     function mcState(o, t) { const out = clamp(kv(o.outriggers, t, 0), 0, 1), lift = 7 * smooth(seg(out, 0.85, 1)), ang = kv(o.boom, t, 0), ext = clamp(kv(o.ext, t, 0), 0, 1), Lmax = (o.max ?? 40) * MU; return { out, lift, ang, ext, e: ext * Math.max(0, Lmax - MC.L0) / 3 }; }
-    function mcLocal(o, t, p, S) { const s = o.s || scaleAt(S.plate, o.y) * (o.scale || 1), f = o.face || 1; return [o.x + f * p[0] * s, o.y + p[1] * s]; }
+    function mcPos(o, t) {
+      let x = o.x, y = o.y, dist = 0;
+      for (const m of o.moves || []) {
+        if (t >= m.at) {
+          const u = smooth(seg(t, m.at, m.at + Math.max(0.05, m.dur || 1)));
+          const dx = (m.to[0] - x) * u, dy = (m.to[1] - y) * u;
+          dist += Math.hypot(dx, dy); x += dx; y += dy;
+        }
+      }
+      return [x, y, dist];
+    }
+    function mcLocal(o, t, p, S) { const [ox, oy] = mcPos(o, t), s = o.s || scaleAt(S.plate, oy) * (o.scale || 1), f = o.face || 1; return [ox + f * p[0] * s, oy + p[1] * s]; }
     function mcBoomPt(o, t, bx, by) { const st = mcState(o, t), q = rot2([bx, by], -st.ang * D2R); return [MC.pivot[0] + q[0], MC.pivot[1] - st.lift + q[1]]; }
     function makeMC(g, o) {
       const E = { G: el("g", {}, g) }, W = o.color || "#f2f2ee", GR = "#9aa1a7", glass = "#3c5a72";
@@ -691,10 +702,11 @@
     }
     function drawMC(E, o, t, on, S) {
       adopt28(E, o, S);
-      const s = o.s || scaleAt(S.plate, o.y) * (o.scale || 1), f = o.face || 1, st = mcState(o, t);
-      for (const gg of [E.G, E.back]) { gg.setAttribute("transform", `translate(${f1(o.x)},${f1(o.y)}) scale(${f3(f * s)},${f3(s)})`); gg.setAttribute("opacity", on ? 1 : 0); }
+      const [ox, oy, dist] = mcPos(o, t), s = o.s || scaleAt(S.plate, oy) * (o.scale || 1), f = o.face || 1, st = mcState(o, t);
+      for (const gg of [E.G, E.back]) { gg.setAttribute("transform", `translate(${f1(ox)},${f1(oy)}) scale(${f3(f * s)},${f3(s)})`); gg.setAttribute("opacity", on ? 1 : 0); }
       const up = `translate(0,${f1(-st.lift)})`; E.body.setAttribute("transform", up); E.op.setAttribute("transform", up); E.bk.setAttribute("transform", up);
-      E.wh.forEach((w) => w.w.setAttribute("transform", `translate(${w.x},-30)`));
+      const wrot = dist ? (dist / Math.max(1, 30 * s)) * (180 / Math.PI) : 0;
+      E.wh.forEach((w) => w.w.setAttribute("transform", wrot ? `translate(${w.x},-30) rotate(${f1(wrot)})` : `translate(${w.x},-30)`));
       const u1 = smooth(seg(st.out, 0, 0.5)), u2 = smooth(seg(st.out, 0.5, 1));
       E.legP.forEach((L) => { const y0 = -64 - st.lift, yb = y0 + 16 * u1, padY = lerp(yb + 4, 5, u2); L.beam.setAttribute("d", `M${L.x - 12},${f1(y0 - 30)} L${L.x + 12},${f1(y0 - 30)} L${L.x + 12},${f1(yb)} L${L.x - 12},${f1(yb)} Z`); const jd = `M${L.x},${f1(yb)} L${L.x},${f1(padY)}`; L.jack.setAttribute("d", st.out > 0.5 ? jd : "M0,0"); L.jc.setAttribute("d", st.out > 0.5 ? jd : "M0,0"); L.pad.setAttribute("d", st.out > 0.02 ? `M${L.x - 18},${f1(padY)} L${L.x + 18},${f1(padY)} L${L.x + 18},${f1(padY + 6)} L${L.x - 18},${f1(padY + 6)} Z` : "M0,0"); });
       E.boom.setAttribute("transform", `translate(${MC.pivot[0]},${f1(MC.pivot[1] - st.lift)}) rotate(${f1(-st.ang)})`);
@@ -714,7 +726,7 @@
         if (Array.isArray(name)) return mcLocal(o, t, name, S);
         return mcLocal(o, t, [0, 0], S);
       },
-      seat(o, sk, t, S) { const s = o.s || scaleAt(S.plate, o.y) * (o.scale || 1), st = mcState(o, t), q = sk === "driver" ? [262, -70 - st.lift] : [-122, -112 - st.lift], p = mcLocal(o, t, q, S); return { x: p[0], y: p[1], s, z: (o.z ?? o.y) - 1, face: o.face || 1, pose: "sit_chair" }; } };
+      seat(o, sk, t, S) { const [ox, oy] = mcPos(o, t), s = o.s || scaleAt(S.plate, oy) * (o.scale || 1), st = mcState(o, t), q = sk === "driver" ? [262, -70 - st.lift] : [-122, -112 - st.lift], p = mcLocal(o, t, q, S); return { x: p[0], y: p[1], s, z: (o.z ?? oy) - 1, face: o.face || 1, pose: "sit_chair" }; } };
 
     // ================================================================ hookcam: the cab monitor's view down the hook
     function makeHC(g, o, id) {

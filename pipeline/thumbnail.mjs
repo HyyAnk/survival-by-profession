@@ -107,7 +107,11 @@ await pool(jobs, 3, async (j) => {
   // scene says (owner 2026-10-24, H2-E010: "old v4 B, but with far more zombies")
   if (j.scene.base) refs.unshift({ path: path.join(dir, j.scene.base), role: "plate", name: "earlier version" });
   const shot = { id: `thumb_${j.key}`, segment: j.scene.segment || 2, scene: null, cast, shot_type: "close", prompt: `${j.scene.prompt} ${LAYOUT(j.layout, j.scene)}`, location: j.scene.location ?? "" };
-  const prompt = (n) => buildShotPrompt(shot, { world: F.world?.id, castMeta, scenes: {}, refs: refs.slice(0, n) });
+  const prompt = (n) => {
+    let p = buildShotPrompt(shot, { world: F.world?.id, castMeta, scenes: {}, refs: refs.slice(0, n) });
+    if (j.scene.allow_wall_blood) p = p.replace(/\b[Nn]o blood,\s*/g, "");
+    return p;
+  };
   const out = path.join(dir, "images", `thumb_bg_${j.key}.jpg`);
   const hash = sha(prompt(refs.length) + refs.map((r) => r.path).join());
   if (!args.force && manifest[j.key] === hash && fs.existsSync(out)) return;

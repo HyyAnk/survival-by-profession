@@ -32,11 +32,11 @@
             parts[0].dec.push({ p: P, n: [0, 0, side], fill: RED, stroke: "none" });
           }
           parts.push({ M: deckM(HR, 10), mat: { fill: "#c9c6bc", layer: "back", noClip: true, lw: 2 } });
-          const hw = K.B / 2 - 40, deckH = [[-2700, 2100, fs, fs + 300, hw, { wt: hw - 10, rk: 160, ra: 40, n: 14 }], [-2300, 1600, fs + 300, fs + 560, hw - 40, { wt: hw - 50, rk: 140, ra: 40, n: 11 }], [800, 1700, fs + 560, fs + 780, hw - 120, { wt: hw - 130, rk: 90, ra: 20, n: 4 }]];
+          const hw = K.B / 2 - 40, deckH = [[-2700, 2100, fs, fs + 300, hw - 105, { wt: hw - 115, rk: 160, ra: 40, n: 14 }], [-2300, 1600, fs + 300, fs + 560, hw - 145, { wt: hw - 155, rk: 140, ra: 40, n: 11 }], [800, 1700, fs + 560, fs + 780, hw - 210, { wt: hw - 220, rk: 90, ra: 20, n: 4 }]];
           for (const [x0, x1, y0, y1, w, O] of deckH) parts.push({ M: house(x0, x1, y0, y1, w, O), mat: { fill: col, lw: 3 }, dec: houseWin(x0, x1, y0, y1, w, { ...O, a: 0.38, b: 0.72, glass }) });
           parts.push({ M: shiftM(cylYM(170, fs + 560, fs + 1020, 12, 150), [-1500, 0, 0]), mat: { fill: col, smooth: true, lw: 2.6 }, dec: [] });
           parts.push({ M: shiftM(cylYM(174, fs + 900, fs + 960, 12, 160), [-1500, 0, 0]), mat: { fill: RED, smooth: true, lw: 1.6 } });
-          const lines = [{ pts: [sheerLine(HR, 1, 50, 8), sheerLine(HR, -1, 50, 8)], st: { w: 3, col: "#cfd5da", inkW: 1.4 } },
+          const lines = [{ pts: [sheerLine(HR, 1, 50, 8), sheerLine(HR, -1, 50, 8), sheerLine(HR, 1, 24, 8), sheerLine(HR, -1, 24, 8)], st: { w: 3, col: "#cfd5da", inkW: 1.4 } },
             { pts: [[[1300, fs + 780, 0], [1300, fs + 1400, 0]], [[1180, fs + 1250, 0], [1420, fs + 1250, 0]], [[-2900, fs, 0], [-2900, fs + 820, 0]]], st: { w: 6, col: "#d9dcde", inkW: 2 } }];
           return { parts, lines, HR };
         } };
@@ -76,12 +76,25 @@
       }
 
       // ================================================================ OBJ rope_ladder
-      const ladderD = (top, bot, w, gap, sw, tw) => { // two side ropes (slightly sagging, swaying) + rungs
-        const L = Math.hypot(bot[0] - top[0], bot[1] - top[1]) || 1, n = Math.max(2, Math.floor(L / gap)), P = (u, side) => { const s = Math.sin(Math.PI * u) * sw * u, x = lerp(top[0], bot[0], u) + s + side * (w / 2) * (1 - 0.35 * Math.abs(tw) * u), y = lerp(top[1], bot[1], u); return [x, y]; };
+      // Supports animated `drop: { at, dur }` (unrolls smoothly rung-by-rung from top to bottom with whip + water splash!).
+      const ladderD = (top, bot, w, gap, sw, tw, frac = 1) => {
+        const L = Math.hypot(bot[0] - top[0], bot[1] - top[1]) || 1, n = Math.max(2, Math.floor(L / gap));
+        const bNow = [lerp(top[0], bot[0], frac), lerp(top[1], bot[1], frac)];
+        const P = (u, side) => {
+          const s = Math.sin(Math.PI * u) * sw * u;
+          const x = lerp(top[0], bNow[0], u) + s + side * (w / 2) * (1 - 0.3 * Math.abs(tw) * u);
+          const y = lerp(top[1], bNow[1], u);
+          return [x, y];
+        };
         let ropes = "", rungs = "";
-        for (const side of [-1, 1]) { let d = ""; for (let i = 0; i <= 12; i++) { const p = P(i / 12, side); d += `${i ? "L" : "M"}${r1(p[0])},${r1(p[1])}`; } ropes += d; }
-        for (let i = 1; i <= n; i++) { const u = i / (n + 0.4), a = P(u, -1), b = P(u, 1); rungs += `M${r1(a[0])},${r1(a[1] + tw * 2 * u)}L${r1(b[0])},${r1(b[1] - tw * 2 * u)}`; }
-        return { ropes, rungs };
+        for (const side of [-1, 1]) { let d = ""; for (let i = 0; i <= 14; i++) { const p = P(i / 14, side); d += `${i ? "L" : "M"}${r1(p[0])},${r1(p[1])}`; } ropes += d; }
+        for (let i = 1; i <= n; i++) {
+          const uFull = i / (n + 0.4);
+          if (uFull > frac) break;
+          const u = uFull / Math.max(0.01, frac), a = P(u, -1), b = P(u, 1);
+          rungs += `M${r1(a[0])},${r1(a[1] + tw * 2 * u)}L${r1(b[0])},${r1(b[1] - tw * 2 * u)}`;
+        }
+        return { ropes, rungs, bNow };
       };
       OBJ.rope_ladder = {
         make(g, o) { const E = { G: el("g", {}, g) }; E.ri = el("path", { fill: "none", stroke: INK, "stroke-linecap": "round" }, E.G); E.r = el("path", { fill: "none", stroke: o.color || "#d8cfb4", "stroke-linecap": "round" }, E.G); E.gi = el("path", { fill: "none", stroke: INK, "stroke-linecap": "round" }, E.G); E.g2 = el("path", { fill: "none", stroke: o.rung || "#9a6b43", "stroke-linecap": "round" }, E.G); E.f = el("path", { fill: "none", stroke: "#eef4f2", opacity: 0.8 }, E.G); return E; },
@@ -93,14 +106,34 @@
             const topL = [LD.x, sheerAt(HR, LD.x).y + 6, hullZ(HR, LD.x, sheerAt(HR, LD.x).y, LD.side, 4)], botL = [LD.x, -6, hullZ(HR, LD.x, 0, LD.side, 10)];
             top = V.PJ(P.C, P.wpt(topL)); bot = V.PJ(P.C, P.wpt(botL)); k = (P.kS * P.C.F) / Math.max(P.C.dmin, P.wpt(topL)[2]);
             o._z = P.z + 0.55; // just in front of the near hull side (a climber on it sorts at P.z + 0.6)
-          } else { if (!top) { E.G.setAttribute("opacity", 0); return; } if (!bot) bot = [top[0], top[1] + (o.len ?? 300)]; k = o.s || scaleAt(S.plate, bot[1]); if (o.water != null) bot = [bot[0], Math.min(bot[1], o.water + 4)]; }
+          } else {
+            if (!top) { E.G.setAttribute("opacity", 0); return; }
+            if (!bot) bot = [top[0], top[1] + (o.len ?? 300)];
+            k = o.s != null ? o.s : scaleAt(S.plate, bot[1]);
+            if (o.water != null) bot = [bot[0], Math.min(bot[1], o.water + 4)];
+            if (o.z != null) o._z = o.z;
+          }
           if (!on) { E.G.setAttribute("opacity", 0); return; }
+          let frac = 1, dropWhip = 0;
+          if (o.drop) {
+            const da = o.drop.at ?? 0, dd = Math.max(0.2, o.drop.dur ?? 1.4);
+            if (t < da) { E.G.setAttribute("opacity", 0); return; }
+            const u = Math.min(1, (t - da) / dd);
+            frac = 0.04 + 0.96 * (u * u * (3 - 2 * u));
+            dropWhip = u < 1 ? Math.sin(u * Math.PI * 3.5) * 14 * (1 - u * 0.4) : Math.sin((t - da - dd) * 7) * 9 * Math.exp(-(t - da - dd) * 2.4);
+          }
           E.G.setAttribute("opacity", 1);
-          const w = (o.w ?? (o.boat ? 30 : 26)) * k, gap = (o.rungs ?? 22) * k, sw = (o.sway ?? 1) * 6 * k * Math.sin(t * 1.4 + (o.seed ?? 0)), tw = (o.sway ?? 1) * 0.4 * Math.sin(t * 0.9 + 1.3);
-          const D = ladderD(top, bot, w, gap, sw, tw), lw = Math.max(1.2, 2.2 * k);
-          E.ri.setAttribute("d", D.ropes); E.ri.setAttribute("stroke-width", r1(lw + 2)); E.r.setAttribute("d", D.ropes); E.r.setAttribute("stroke-width", r1(lw));
-          E.gi.setAttribute("d", D.rungs); E.gi.setAttribute("stroke-width", r1(lw * 1.5 + 2)); E.g2.setAttribute("d", D.rungs); E.g2.setAttribute("stroke-width", r1(lw * 1.5));
-          E.f.setAttribute("d", `M${r1(bot[0] - w)},${r1(bot[1])}a${r1(w)},${r1(w * 0.25)} 0 1,0 ${r1(2 * w)},0a${r1(w)},${r1(w * 0.25)} 0 1,0 ${r1(-2 * w)},0Z`); E.f.setAttribute("stroke-width", r1(Math.max(1, 1.4 * k)));
+          const w = (o.w ?? (o.boat ? 30 : 26)) * k, gap = (o.rungs ?? 22) * k;
+          const sw = ((o.sway ?? 1) * 6 * k * Math.sin(t * 1.4 + (o.seed ?? 0))) + dropWhip * k;
+          const tw = (o.sway ?? 1) * 0.4 * Math.sin(t * 0.9 + 1.3);
+          const D = ladderD(top, bot, w, gap, sw, tw, frac), lw = Math.max(1.4, (o.lw ?? 2.6) * k);
+          E.ri.setAttribute("d", D.ropes); E.ri.setAttribute("stroke-width", r1(lw + 2.4)); E.r.setAttribute("d", D.ropes); E.r.setAttribute("stroke-width", r1(lw));
+          E.gi.setAttribute("d", D.rungs); E.gi.setAttribute("stroke-width", r1(lw * 1.65 + 2.4)); E.g2.setAttribute("d", D.rungs); E.g2.setAttribute("stroke-width", r1(lw * 1.65));
+          const splashOn = !o.drop || frac >= 0.94;
+          const sRad = o.drop && splashOn ? w * (0.9 + 0.55 * Math.min(1, (t - (o.drop.at ?? 0) - (o.drop.dur ?? 1.4) + 0.1) / 0.8)) : w;
+          E.f.setAttribute("opacity", splashOn ? "0.75" : "0");
+          E.f.setAttribute("d", `M${r1(D.bNow[0] - sRad)},${r1(D.bNow[1])}a${r1(sRad)},${r1(sRad * 0.25)} 0 1,0 ${r1(2 * sRad)},0a${r1(sRad)},${r1(sRad * 0.25)} 0 1,0 ${r1(-2 * sRad)},0Z`);
+          E.f.setAttribute("stroke-width", r1(Math.max(1.2, 1.6 * k)));
         },
       };
 
@@ -108,7 +141,7 @@
         for (const ob of (S.objs || []).slice()) {
           const o = ob.o; if (o.type !== "boat") continue;
           if (o.pack) packSeats(o);
-          (o.ladders || []).forEach((L, i) => { if (!L || !L.rope) return; const lo = { type: "rope_ladder", boat: o.id, ladder: i, sway: L.sway, color: L.color, _stage: S }, g = el("g", {}, null); S.objs.push({ o: lo, g, E: OBJ.rope_ladder.make(g, lo), sortable: true }); });
+          (o.ladders || []).forEach((L, i) => { if (!L || !L.rope) return; const lo = { type: "rope_ladder", boat: o.id, ladder: i, sway: L.sway, color: L.color, drop: L.drop, _stage: S }, g = el("g", {}, null); S.objs.push({ o: lo, g, E: OBJ.rope_ladder.make(g, lo), sortable: true }); });
         }
         for (const ob of S.objs || []) if (ob.o.type === "rope_ladder" && !ob.o.boat && ob.o.layer !== "back") ob.sortable = true;
       } });

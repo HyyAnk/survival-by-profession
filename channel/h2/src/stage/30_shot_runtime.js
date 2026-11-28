@@ -560,8 +560,9 @@
       const k = Math.max(1, (960 * cs + 540 * sn) / (z * Math.max(1, ax)), (960 * sn + 540 * cs) / (z * Math.max(1, ay)));
       rollT = `translate(960px, 540px) rotate(${rd.toFixed(3)}deg) scale(${k.toFixed(4)}) translate(-960px, -540px) `;
     }
+    S._camNow = { x, y, z };
     S.cam.style.transform = `${rollT}translate(${(960 - x * z).toFixed(2)}px, ${(540 - y * z).toFixed(2)}px) scale(${z.toFixed(4)})`;
-    HOOKS.runFrame(S, t, z, cB28); // registered frame hooks (M29 lights → PLX28 parallax)
+    HOOKS.runFrame(S, t, z, cB28); // registered frame hooks (M29 lights → PLX28 parallax → M44 text clamp)
     for (const ob of S.objs) if (ob.o.hud) ob.g.setAttribute("transform", `translate(${(x - 960 / z).toFixed(2)},${(y - 540 / z).toFixed(2)}) scale(${(1 / z).toFixed(4)})`); // H2-E027 fix: `hud: true` = fixed on screen (a POV dashboard while the camera pushes in)
     const fl = S.flashEl !== undefined ? S.flashEl : (S.flashEl = S.cam.parentNode.querySelector(".h2flash"));
     if (fl) { let v = 0, col = "#fff"; for (const [a, d, cc, al] of (st.fx && st.fx.flash) || []) if (t >= a && t < a + d) { v = Math.max(v, (1 - (t - a) / d) * (al ?? 1)); col = cc || col; } fl.style.opacity = v.toFixed(3); fl.style.background = col; }

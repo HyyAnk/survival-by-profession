@@ -332,8 +332,7 @@ color?, alpha?, grow? (s to full density), front: true }` — falling hailstones
 
 ## 3. Rules
 
-1. **One idea per shot, staged so a viewer gets it in one second** — who, where, what changes. Show the
-   ACTION of the line (the reference never just holds a pretty picture: someone moves, turns, reacts).
+1. **One idea per shot, staged so a viewer gets it in one second — and ACT WHILE NARRATING (owner 2026-11-27, H2-E040)** — who, where, what changes. Show the ACTION of the line continuously **while the voice is speaking** (never pause/freeze waiting for a line or clause to finish before starting the next move, weapon draw, or blow; chain compound actions seamlessly across beats and cuts).
 2. **Continuity — ONE PLACE = ONE TAKE (owner 2026-11-23, H2-E018 2:38: "same place, the story goes on, but it keeps jumping to a
    new shot and zooming in")**: a plate is ONE painted camera angle, so a cut between two shots on the same plate can only re-zoom the
    same picture = a jump cut. With `cast.json → carry: 1` (h2-init writes it) h2-merge runs `pipeline/h2/carry.mjs`: consecutive shots

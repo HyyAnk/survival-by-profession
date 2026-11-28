@@ -38,8 +38,8 @@ hurt arm / side / knee, lying gasping), breathes (`breath` / `tired`, `calm` aft
 rest pose — `node pipeline/h2/tired-check.mjs <ep dir> --part N` clean (`guide/everyday-acting.md` "Tired, winded, hurt (motion 23)").
 **D. Framing and camera** — bands by figure height: wide ≤ 25 %, full 25–45 %, medium 45–60 %, close > 60 % only on marked key beats ≤ 12 % of
 shots; up to ≈ 50 % of a part's shots WIDE is fine (owner 2026-11-09 likes many wides — don't push in to lower it, only where a figure is too small to read);
-a new place opens wide; calm camera (SHOT_GUIDE §4), no shake on blows. One place = one take (owner 2026-11-23, §3 rule 2):
-`node pipeline/h2/carry.mjs <ep dir> --check --parts N` → 0 POP / JUMP / STATE (fixes: `pipeline/h2/CARRY_BRIEF.md`); fights:
+a new place opens wide; calm camera (SHOT_GUIDE §4), no shake on blows. One place = one take + Lookahead pre-roll (owner 2026-11-23/28, §3 rule 2):
+`node pipeline/h2/carry.mjs <ep dir> --check --parts N` → 0 POP / POP_VEHICLE / JUMP / STATE (verify heavy vehicles/cranes/containers enter smoothly 1–2 shots ahead, and long talk stretches ≥ 15–20 s use `tactical_card` motion graphics or visual cutaways; fixes: `pipeline/h2/CARRY_BRIEF.md`); fights:
 `node pipeline/h2/fight-read.mjs <ep dir> --check --part N` clean (fixes: `pipeline/h2/FIGHT_READ_BRIEF.md`).
 **E. Fights and guns** (if any) — validate runs reach-check: fix every "out of reach" line; body blows knock down (`hit.getup` →
 `rise`), only head blows kill; rounds go AT a visible zombie and drop it (`gunfire` `target`); fights fast and dense. The bar is `guide/action-detail.md`

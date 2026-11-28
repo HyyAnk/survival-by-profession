@@ -99,10 +99,10 @@
     //    (`fit: true`, H2-E033: smaller hand, wrapped lines) instead of running off the sheet.
     // Copies only (the shot's data stays as written); the draw reads the copy. Guide: pipeline/h2/guide/everyday-acting.md "Motion 44 also".
     {
-      const fitEnd44 = (at, n, step, dur, tail) => {
+      const fitEnd44 = (at, n, step, dur, tail, minStep = 0.3) => {
         if (!(dur > 0) || !(n > 0)) return step;
-        const T = at > 0.5 * dur ? Math.max(at + 0.3 + n * 0.3, 0.85 * dur) : 0.7 * dur, end = at + 0.3 + (n - 0.1) * step + (tail || 0);
-        return end <= T ? step : Math.max(0.3, (T - at - 0.3 - (tail || 0)) / (n - 0.1));
+        const T = at > 0.5 * dur ? Math.max(at + 0.3 + n * minStep, 0.85 * dur) : 0.7 * dur, end = at + 0.3 + (n - 0.1) * step + (tail || 0);
+        return end <= T ? step : Math.max(minStep, (T - at - 0.3 - (tail || 0)) / (n - 0.1));
       };
       const wrap44 = (name, fix) => {
         const P0 = OBJ[name]; if (!P0) return;
@@ -114,12 +114,71 @@
         const n = (o.lines || []).length + (o.title ? 1 : 0), w = o.w || 520, h = o.h || 380, at = +o.at || 0;
         const longest = Math.max(0, ...(o.lines || []).map((s) => String(s).length * 32 * 0.56), o.title ? String(o.title).length * 32 * 0.62 : 0);
         if (!o.fit && (60 + (n - 1) * 46 + 22 > h || longest > w - (o.notebook ? 80 : 50))) o.fit = true;
-        o.step = fitEnd44(at, n, o.step || 0.6, S.shotDur, 0);
+        // Master Take / timed-window fix (2026-11-27): when `until` ends well before S.shotDur, fit the writing inside its own visible window [at, until]
+        const winEnd = o.until != null && +o.until > at && +o.until < S.shotDur - 0.05 ? +o.until : null;
+        o.step = winEnd != null ? fitEnd44(0, n, o.step || 0.6, winEnd - at, 0, 0.22) : fitEnd44(at, n, o.step || 0.6, S.shotDur, 0);
         return o;
       });
-      wrap44("screen", (o, S) => { const n = (o.lines || []).length; if (n) o.step = fitEnd44(+o.at || 0, n, o.step || 0.35, S.shotDur, 0); return o; });
-      wrap44("word", (o, S) => { const at = +o.at || 0, d = o.dur || 1.5, dur = S.shotDur; if (dur > 0 && at + d > 0.75 * dur && at < 0.6 * dur) o.dur = Math.max(0.5, 0.75 * dur - at); return o; });
+      wrap44("screen", (o, S) => {
+        const n = (o.lines || []).length, at = +o.at || 0;
+        if (n) {
+          const winEnd = o.until != null && +o.until > at && +o.until < S.shotDur - 0.05 ? +o.until : null;
+          o.step = winEnd != null ? fitEnd44(0, n, o.step || 0.35, winEnd - at, 0, 0.2) : fitEnd44(at, n, o.step || 0.35, S.shotDur, 0);
+        }
+        return o;
+      });
+      wrap44("word", (o, S) => {
+        const at = +o.at || 0, d = o.dur || 1.5, dur = S.shotDur;
+        const winEnd = o.until != null && +o.until > at && +o.until < dur - 0.05 ? +o.until : null;
+        if (winEnd != null) { const wd = winEnd - at; if (d > 0.75 * wd) o.dur = Math.max(0.4, 0.75 * wd); }
+        else if (dur > 0 && at + d > 0.75 * dur && at < 0.6 * dur) o.dur = Math.max(0.5, 0.75 * dur - at);
+        return o;
+      });
     }
+
+    // FLOATING NOTES / PAPER / PHONE_UI NEVER CROP OUTSIDE THE LIVE VIEWPORT (owner 2026-11-27, H2-E040: "note text frequently cropped off screen").
+    // At motion ≥ 44, after camera clamping, any active floating `paper` or `phone_ui` (not `hud`, `pin`, `chalk`, `quad`, `quad4`) whose
+    // bounding box would cross outside the visible viewport + 24 px screen margin is nudged (and gently scaled only if larger than the
+    // viewport) cleanly inside the frame so text is never clipped by a camera pan or zoom. Well-placed notes inside the frame are untouched.
+    HOOKS.onFrame("m44_text_clamp", (S) => {
+      if (!S.m44 || !S.objs || !S._camNow) return;
+      const { x, y, z } = S._camNow;
+      if (!(z > 0)) return;
+      const pad = 24 / z;
+      const vx0 = x - 960 / z + pad, vx1 = x + 960 / z - pad;
+      const vy0 = y - 540 / z + pad, vy1 = y + 540 / z - pad;
+      const maxW = Math.max(80 / z, vx1 - vx0), maxH = Math.max(80 / z, vy1 - vy0);
+      for (const ob of S.objs) {
+        const o = ob && ob.o;
+        if (!o || !ob.g || o.hud || o.pin || o.chalk || o.quad || o.quad4) continue;
+        if (o.type !== "paper" && o.type !== "phone_ui") continue;
+        let cx, cy, bw, bh;
+        if (o.type === "paper") {
+          cx = +o.x; cy = +o.y;
+          const w = (+o.w || 520) + 12, h = (+o.h || 380) + 14;
+          const rad = ((+o.rot || 0) * Math.PI) / 180, cs = Math.abs(Math.cos(rad)), sn = Math.abs(Math.sin(rad));
+          bw = w * cs + h * sn; bh = w * sn + h * cs;
+        } else {
+          cx = o.x != null ? +o.x : 1380; cy = o.y != null ? +o.y : 560;
+          const w = +o.w || 430;
+          bw = w + 12; bh = w * 2.02 + 12;
+        }
+        if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue;
+        const sc = Math.min(1, maxW / Math.max(1, bw), maxH / Math.max(1, bh));
+        const hw = (bw * sc) / 2, hh = (bh * sc) / 2;
+        const nx = clamp(cx, vx0 + hw, vx1 - hw), ny = clamp(cy, vy0 + hh, vy1 - hh);
+        const dx = nx - cx, dy = ny - cy;
+        if (sc < 0.999 || Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+          ob.g.setAttribute("transform", sc < 0.999
+            ? `translate(${nx.toFixed(2)},${ny.toFixed(2)}) scale(${sc.toFixed(4)}) translate(${(-cx).toFixed(2)},${(-cy).toFixed(2)})`
+            : `translate(${dx.toFixed(2)},${dy.toFixed(2)})`);
+          ob._tc44 = true;
+        } else if (ob._tc44) {
+          if (ob.g.removeAttribute) ob.g.removeAttribute("transform"); else ob.g.setAttribute("transform", "");
+          ob._tc44 = false;
+        }
+      }
+    }, 8);
 
     HOOKS.onFrame("m44_door_fade", (S) => {
       if (!S.m44 || !S.objs) return;

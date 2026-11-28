@@ -27,10 +27,10 @@ by default) — `tired-check.mjs <ep> --part N` clean. Long output `| tail -n 40
 gait walk_back across the screen), each fighter on its own spot (no two living figures inside each other), in reach before a blow (no
 slides), no round through an ally, no JITTER: a figure waiting for the charge writes ONE `brace` step (steady ready stance) — never gos
 back and forth, an aim rocking or looks flipping side to side to look busy (`guide/everyday-acting.md` "Brace").
-**One place = one take (owner 2026-11-23)** — H2_SHOT_GUIDE §3 rule 2: shots of one scene on one plate play as ONE continuous take
+**One place = one take (owner 2026-11-23), Act while narrating (2026-11-27) & Lookahead pre-roll (2026-11-28)** — H2_SHOT_GUIDE §3 rules 1–2: animation runs **simultaneously while narration speaks** (start motion immediately at `t = 0–0.25 s`, chain moves/switches/blows seamlessly, never pause or freeze waiting for a line/clause to finish); **look ahead 1–2 shots** for upcoming vehicles, cranes, heavy machinery, reinforcements, or big physical setups and pre-roll their approach/setup smoothly in the preceding shot(s) so they arrive on cue instead of popping into frame (`POP_VEHICLE`); break long talk-only stretches (≥ 15–20 s) with animated `tactical_card` motion graphics or visual cutaways; shots of one scene on one plate play as ONE continuous take
 (h2-merge's carry.mjs: the camera glides from the last frame, people carry over). Plan them as a take: each shot starts where the one
 before ends (same people, spots, `ground`, props, the dead still down), newcomers enter from off-frame / a door, framing changes are camera
-moves; `node pipeline/h2/carry.mjs <ep> --check --parts N` → 0 POP / JUMP / STATE.
+moves; `node pipeline/h2/carry.mjs <ep> --check --parts N` → 0 POP / POP_VEHICLE / JUMP / STATE.
 **Direction (owner 2026-11-22: the tools only make the video better when the plan uses them)** — `guide/director.md`: the moment
 someone hears / sees the threat = a `notice` step; a line that says how someone feels = `feel` on THAT person (fear / grief / relief /
 tense / anger / shock); the part's peak kill or the mass kill = one `stage.slowmo` (one or two per part); a fire- or lamp-lit scene

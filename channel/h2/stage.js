@@ -6518,8 +6518,9 @@
       const k = Math.max(1, (960 * cs + 540 * sn) / (z * Math.max(1, ax)), (960 * sn + 540 * cs) / (z * Math.max(1, ay)));
       rollT = `translate(960px, 540px) rotate(${rd.toFixed(3)}deg) scale(${k.toFixed(4)}) translate(-960px, -540px) `;
     }
+    S._camNow = { x, y, z };
     S.cam.style.transform = `${rollT}translate(${(960 - x * z).toFixed(2)}px, ${(540 - y * z).toFixed(2)}px) scale(${z.toFixed(4)})`;
-    HOOKS.runFrame(S, t, z, cB28); // registered frame hooks (M29 lights → PLX28 parallax)
+    HOOKS.runFrame(S, t, z, cB28); // registered frame hooks (M29 lights → PLX28 parallax → M44 text clamp)
     for (const ob of S.objs) if (ob.o.hud) ob.g.setAttribute("transform", `translate(${(x - 960 / z).toFixed(2)},${(y - 540 / z).toFixed(2)}) scale(${(1 / z).toFixed(4)})`); // H2-E027 fix: `hud: true` = fixed on screen (a POV dashboard while the camera pushes in)
     const fl = S.flashEl !== undefined ? S.flashEl : (S.flashEl = S.cam.parentNode.querySelector(".h2flash"));
     if (fl) { let v = 0, col = "#fff"; for (const [a, d, cc, al] of (st.fx && st.fx.flash) || []) if (t >= a && t < a + d) { v = Math.max(v, (1 - (t - a) / d) * (al ?? 1)); col = cc || col; } fl.style.opacity = v.toFixed(3); fl.style.background = col; }
@@ -16090,7 +16091,18 @@
     // carrier ≈ 11 m (x −330 … 322), wheels r 30, boom pivot (−250, −230), base boom 600 (≈ 10.5 m)
     const MC = { pivot: [-250, -230], L0: 600, wheels: [270, 190, -130, -215], out: [120, -300] };
     function mcState(o, t) { const out = clamp(kv(o.outriggers, t, 0), 0, 1), lift = 7 * smooth(seg(out, 0.85, 1)), ang = kv(o.boom, t, 0), ext = clamp(kv(o.ext, t, 0), 0, 1), Lmax = (o.max ?? 40) * MU; return { out, lift, ang, ext, e: ext * Math.max(0, Lmax - MC.L0) / 3 }; }
-    function mcLocal(o, t, p, S) { const s = o.s || scaleAt(S.plate, o.y) * (o.scale || 1), f = o.face || 1; return [o.x + f * p[0] * s, o.y + p[1] * s]; }
+    function mcPos(o, t) {
+      let x = o.x, y = o.y, dist = 0;
+      for (const m of o.moves || []) {
+        if (t >= m.at) {
+          const u = smooth(seg(t, m.at, m.at + Math.max(0.05, m.dur || 1)));
+          const dx = (m.to[0] - x) * u, dy = (m.to[1] - y) * u;
+          dist += Math.hypot(dx, dy); x += dx; y += dy;
+        }
+      }
+      return [x, y, dist];
+    }
+    function mcLocal(o, t, p, S) { const [ox, oy] = mcPos(o, t), s = o.s || scaleAt(S.plate, oy) * (o.scale || 1), f = o.face || 1; return [ox + f * p[0] * s, oy + p[1] * s]; }
     function mcBoomPt(o, t, bx, by) { const st = mcState(o, t), q = rot2([bx, by], -st.ang * D2R); return [MC.pivot[0] + q[0], MC.pivot[1] - st.lift + q[1]]; }
     function makeMC(g, o) {
       const E = { G: el("g", {}, g) }, W = o.color || "#f2f2ee", GR = "#9aa1a7", glass = "#3c5a72";
@@ -16126,10 +16138,11 @@
     }
     function drawMC(E, o, t, on, S) {
       adopt28(E, o, S);
-      const s = o.s || scaleAt(S.plate, o.y) * (o.scale || 1), f = o.face || 1, st = mcState(o, t);
-      for (const gg of [E.G, E.back]) { gg.setAttribute("transform", `translate(${f1(o.x)},${f1(o.y)}) scale(${f3(f * s)},${f3(s)})`); gg.setAttribute("opacity", on ? 1 : 0); }
+      const [ox, oy, dist] = mcPos(o, t), s = o.s || scaleAt(S.plate, oy) * (o.scale || 1), f = o.face || 1, st = mcState(o, t);
+      for (const gg of [E.G, E.back]) { gg.setAttribute("transform", `translate(${f1(ox)},${f1(oy)}) scale(${f3(f * s)},${f3(s)})`); gg.setAttribute("opacity", on ? 1 : 0); }
       const up = `translate(0,${f1(-st.lift)})`; E.body.setAttribute("transform", up); E.op.setAttribute("transform", up); E.bk.setAttribute("transform", up);
-      E.wh.forEach((w) => w.w.setAttribute("transform", `translate(${w.x},-30)`));
+      const wrot = dist ? (dist / Math.max(1, 30 * s)) * (180 / Math.PI) : 0;
+      E.wh.forEach((w) => w.w.setAttribute("transform", wrot ? `translate(${w.x},-30) rotate(${f1(wrot)})` : `translate(${w.x},-30)`));
       const u1 = smooth(seg(st.out, 0, 0.5)), u2 = smooth(seg(st.out, 0.5, 1));
       E.legP.forEach((L) => { const y0 = -64 - st.lift, yb = y0 + 16 * u1, padY = lerp(yb + 4, 5, u2); L.beam.setAttribute("d", `M${L.x - 12},${f1(y0 - 30)} L${L.x + 12},${f1(y0 - 30)} L${L.x + 12},${f1(yb)} L${L.x - 12},${f1(yb)} Z`); const jd = `M${L.x},${f1(yb)} L${L.x},${f1(padY)}`; L.jack.setAttribute("d", st.out > 0.5 ? jd : "M0,0"); L.jc.setAttribute("d", st.out > 0.5 ? jd : "M0,0"); L.pad.setAttribute("d", st.out > 0.02 ? `M${L.x - 18},${f1(padY)} L${L.x + 18},${f1(padY)} L${L.x + 18},${f1(padY + 6)} L${L.x - 18},${f1(padY + 6)} Z` : "M0,0"); });
       E.boom.setAttribute("transform", `translate(${MC.pivot[0]},${f1(MC.pivot[1] - st.lift)}) rotate(${f1(-st.ang)})`);
@@ -16149,7 +16162,7 @@
         if (Array.isArray(name)) return mcLocal(o, t, name, S);
         return mcLocal(o, t, [0, 0], S);
       },
-      seat(o, sk, t, S) { const s = o.s || scaleAt(S.plate, o.y) * (o.scale || 1), st = mcState(o, t), q = sk === "driver" ? [262, -70 - st.lift] : [-122, -112 - st.lift], p = mcLocal(o, t, q, S); return { x: p[0], y: p[1], s, z: (o.z ?? o.y) - 1, face: o.face || 1, pose: "sit_chair" }; } };
+      seat(o, sk, t, S) { const [ox, oy] = mcPos(o, t), s = o.s || scaleAt(S.plate, oy) * (o.scale || 1), st = mcState(o, t), q = sk === "driver" ? [262, -70 - st.lift] : [-122, -112 - st.lift], p = mcLocal(o, t, q, S); return { x: p[0], y: p[1], s, z: (o.z ?? oy) - 1, face: o.face || 1, pose: "sit_chair" }; } };
 
     // ================================================================ hookcam: the cab monitor's view down the hook
     function makeHC(g, o, id) {
@@ -41222,7 +41235,7 @@
         if (K.twoW) return tw27Rider(o, sk, A, cur, t, S, pose(o, t), K); // motion 27
         const P = pose(o, t), seats = K.seatsOf ? K.seatsOf(o) : K.seats, st = seats[sk] || seats.driver || [0, 30, 0], front = (K.front || []).includes(sk);
         const q = [st[0] + (A.seatDx || 0), st[1] - (A.seatDy || 0), st[2] + (A.seatDz || 0)], w = TPt(P.T, q), sp = PJ(P.C, w);
-        cur.x = sp[0]; cur.y = sp[1]; cur.rideS = (P.kS * P.C.F) / Math.max(P.C.dmin, w[2]); cur.face = P.face;
+        cur.x = sp[0]; cur.y = sp[1]; cur.rideS = (P.kS * P.C.F) / Math.max(P.C.dmin, w[2]); cur.face = A.rideFace ? P.face * A.rideFace : P.face;
         cur.rideRot = -P.face * P.pitch * Math.abs(P.fwdS);
         const posed = !!A.do && A.do.some((s) => s.pose && s.t <= t);
         if (!posed) { cur.pose = (K.seatPose && K.seatPose[sk]) || (front ? "stand" : "sit_chair"); if (!front && Math.abs(P.fwdS) < 0.45 && A.riderView !== false) cur.pose = viewPose(P, sk); }
@@ -41956,7 +41969,7 @@
         const cr = o.crash, tc = cr ? cr.at ?? 0 : Infinity;
         if (t >= tc && cr.throw !== false) return tw27Thrown(o, sk2, A, cur, t, S, K, h);
         const w = TPt(P.T, [h[0] + (A.seatDx || 0), h[1] - (A.seatDy || 0), 0]), sp = PJ(P.C, w), up = PJ(P.C, TPt(P.T, [h[0], h[1] + 40, 0]));
-        cur.x = sp[0]; cur.y = sp[1]; cur.rideS = (P.kS * P.C.F) / Math.max(P.C.dmin, w[2]); cur.face = P.face;
+        cur.x = sp[0]; cur.y = sp[1]; cur.rideS = (P.kS * P.C.F) / Math.max(P.C.dmin, w[2]); cur.face = A.rideFace ? P.face * A.rideFace : P.face;
         cur.rideRot = Math.atan2(up[0] - sp[0], -(up[1] - sp[1])) / D2R; // the machine's up axis on screen (lean, wheelie, pitch)
         const still = Math.abs(P.v) < 8, footDown = still && !pil && !P.crashed && o.footDown !== false && !(o.stand === true);
         const side = Math.abs(P.fwdS) >= 0.45 || A.riderView === false;
@@ -46726,10 +46739,10 @@
     //    (`fit: true`, H2-E033: smaller hand, wrapped lines) instead of running off the sheet.
     // Copies only (the shot's data stays as written); the draw reads the copy. Guide: pipeline/h2/guide/everyday-acting.md "Motion 44 also".
     {
-      const fitEnd44 = (at, n, step, dur, tail) => {
+      const fitEnd44 = (at, n, step, dur, tail, minStep = 0.3) => {
         if (!(dur > 0) || !(n > 0)) return step;
-        const T = at > 0.5 * dur ? Math.max(at + 0.3 + n * 0.3, 0.85 * dur) : 0.7 * dur, end = at + 0.3 + (n - 0.1) * step + (tail || 0);
-        return end <= T ? step : Math.max(0.3, (T - at - 0.3 - (tail || 0)) / (n - 0.1));
+        const T = at > 0.5 * dur ? Math.max(at + 0.3 + n * minStep, 0.85 * dur) : 0.7 * dur, end = at + 0.3 + (n - 0.1) * step + (tail || 0);
+        return end <= T ? step : Math.max(minStep, (T - at - 0.3 - (tail || 0)) / (n - 0.1));
       };
       const wrap44 = (name, fix) => {
         const P0 = OBJ[name]; if (!P0) return;
@@ -46741,12 +46754,71 @@
         const n = (o.lines || []).length + (o.title ? 1 : 0), w = o.w || 520, h = o.h || 380, at = +o.at || 0;
         const longest = Math.max(0, ...(o.lines || []).map((s) => String(s).length * 32 * 0.56), o.title ? String(o.title).length * 32 * 0.62 : 0);
         if (!o.fit && (60 + (n - 1) * 46 + 22 > h || longest > w - (o.notebook ? 80 : 50))) o.fit = true;
-        o.step = fitEnd44(at, n, o.step || 0.6, S.shotDur, 0);
+        // Master Take / timed-window fix (2026-11-27): when `until` ends well before S.shotDur, fit the writing inside its own visible window [at, until]
+        const winEnd = o.until != null && +o.until > at && +o.until < S.shotDur - 0.05 ? +o.until : null;
+        o.step = winEnd != null ? fitEnd44(0, n, o.step || 0.6, winEnd - at, 0, 0.22) : fitEnd44(at, n, o.step || 0.6, S.shotDur, 0);
         return o;
       });
-      wrap44("screen", (o, S) => { const n = (o.lines || []).length; if (n) o.step = fitEnd44(+o.at || 0, n, o.step || 0.35, S.shotDur, 0); return o; });
-      wrap44("word", (o, S) => { const at = +o.at || 0, d = o.dur || 1.5, dur = S.shotDur; if (dur > 0 && at + d > 0.75 * dur && at < 0.6 * dur) o.dur = Math.max(0.5, 0.75 * dur - at); return o; });
+      wrap44("screen", (o, S) => {
+        const n = (o.lines || []).length, at = +o.at || 0;
+        if (n) {
+          const winEnd = o.until != null && +o.until > at && +o.until < S.shotDur - 0.05 ? +o.until : null;
+          o.step = winEnd != null ? fitEnd44(0, n, o.step || 0.35, winEnd - at, 0, 0.2) : fitEnd44(at, n, o.step || 0.35, S.shotDur, 0);
+        }
+        return o;
+      });
+      wrap44("word", (o, S) => {
+        const at = +o.at || 0, d = o.dur || 1.5, dur = S.shotDur;
+        const winEnd = o.until != null && +o.until > at && +o.until < dur - 0.05 ? +o.until : null;
+        if (winEnd != null) { const wd = winEnd - at; if (d > 0.75 * wd) o.dur = Math.max(0.4, 0.75 * wd); }
+        else if (dur > 0 && at + d > 0.75 * dur && at < 0.6 * dur) o.dur = Math.max(0.5, 0.75 * dur - at);
+        return o;
+      });
     }
+
+    // FLOATING NOTES / PAPER / PHONE_UI NEVER CROP OUTSIDE THE LIVE VIEWPORT (owner 2026-11-27, H2-E040: "note text frequently cropped off screen").
+    // At motion ≥ 44, after camera clamping, any active floating `paper` or `phone_ui` (not `hud`, `pin`, `chalk`, `quad`, `quad4`) whose
+    // bounding box would cross outside the visible viewport + 24 px screen margin is nudged (and gently scaled only if larger than the
+    // viewport) cleanly inside the frame so text is never clipped by a camera pan or zoom. Well-placed notes inside the frame are untouched.
+    HOOKS.onFrame("m44_text_clamp", (S) => {
+      if (!S.m44 || !S.objs || !S._camNow) return;
+      const { x, y, z } = S._camNow;
+      if (!(z > 0)) return;
+      const pad = 24 / z;
+      const vx0 = x - 960 / z + pad, vx1 = x + 960 / z - pad;
+      const vy0 = y - 540 / z + pad, vy1 = y + 540 / z - pad;
+      const maxW = Math.max(80 / z, vx1 - vx0), maxH = Math.max(80 / z, vy1 - vy0);
+      for (const ob of S.objs) {
+        const o = ob && ob.o;
+        if (!o || !ob.g || o.hud || o.pin || o.chalk || o.quad || o.quad4) continue;
+        if (o.type !== "paper" && o.type !== "phone_ui") continue;
+        let cx, cy, bw, bh;
+        if (o.type === "paper") {
+          cx = +o.x; cy = +o.y;
+          const w = (+o.w || 520) + 12, h = (+o.h || 380) + 14;
+          const rad = ((+o.rot || 0) * Math.PI) / 180, cs = Math.abs(Math.cos(rad)), sn = Math.abs(Math.sin(rad));
+          bw = w * cs + h * sn; bh = w * sn + h * cs;
+        } else {
+          cx = o.x != null ? +o.x : 1380; cy = o.y != null ? +o.y : 560;
+          const w = +o.w || 430;
+          bw = w + 12; bh = w * 2.02 + 12;
+        }
+        if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue;
+        const sc = Math.min(1, maxW / Math.max(1, bw), maxH / Math.max(1, bh));
+        const hw = (bw * sc) / 2, hh = (bh * sc) / 2;
+        const nx = clamp(cx, vx0 + hw, vx1 - hw), ny = clamp(cy, vy0 + hh, vy1 - hh);
+        const dx = nx - cx, dy = ny - cy;
+        if (sc < 0.999 || Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+          ob.g.setAttribute("transform", sc < 0.999
+            ? `translate(${nx.toFixed(2)},${ny.toFixed(2)}) scale(${sc.toFixed(4)}) translate(${(-cx).toFixed(2)},${(-cy).toFixed(2)})`
+            : `translate(${dx.toFixed(2)},${dy.toFixed(2)})`);
+          ob._tc44 = true;
+        } else if (ob._tc44) {
+          if (ob.g.removeAttribute) ob.g.removeAttribute("transform"); else ob.g.setAttribute("transform", "");
+          ob._tc44 = false;
+        }
+      }
+    }, 8);
 
     HOOKS.onFrame("m44_door_fade", (S) => {
       if (!S.m44 || !S.objs) return;
@@ -59091,11 +59163,11 @@
             parts[0].dec.push({ p: P, n: [0, 0, side], fill: RED, stroke: "none" });
           }
           parts.push({ M: deckM(HR, 10), mat: { fill: "#c9c6bc", layer: "back", noClip: true, lw: 2 } });
-          const hw = K.B / 2 - 40, deckH = [[-2700, 2100, fs, fs + 300, hw, { wt: hw - 10, rk: 160, ra: 40, n: 14 }], [-2300, 1600, fs + 300, fs + 560, hw - 40, { wt: hw - 50, rk: 140, ra: 40, n: 11 }], [800, 1700, fs + 560, fs + 780, hw - 120, { wt: hw - 130, rk: 90, ra: 20, n: 4 }]];
+          const hw = K.B / 2 - 40, deckH = [[-2700, 2100, fs, fs + 300, hw - 105, { wt: hw - 115, rk: 160, ra: 40, n: 14 }], [-2300, 1600, fs + 300, fs + 560, hw - 145, { wt: hw - 155, rk: 140, ra: 40, n: 11 }], [800, 1700, fs + 560, fs + 780, hw - 210, { wt: hw - 220, rk: 90, ra: 20, n: 4 }]];
           for (const [x0, x1, y0, y1, w, O] of deckH) parts.push({ M: house(x0, x1, y0, y1, w, O), mat: { fill: col, lw: 3 }, dec: houseWin(x0, x1, y0, y1, w, { ...O, a: 0.38, b: 0.72, glass }) });
           parts.push({ M: shiftM(cylYM(170, fs + 560, fs + 1020, 12, 150), [-1500, 0, 0]), mat: { fill: col, smooth: true, lw: 2.6 }, dec: [] });
           parts.push({ M: shiftM(cylYM(174, fs + 900, fs + 960, 12, 160), [-1500, 0, 0]), mat: { fill: RED, smooth: true, lw: 1.6 } });
-          const lines = [{ pts: [sheerLine(HR, 1, 50, 8), sheerLine(HR, -1, 50, 8)], st: { w: 3, col: "#cfd5da", inkW: 1.4 } },
+          const lines = [{ pts: [sheerLine(HR, 1, 50, 8), sheerLine(HR, -1, 50, 8), sheerLine(HR, 1, 24, 8), sheerLine(HR, -1, 24, 8)], st: { w: 3, col: "#cfd5da", inkW: 1.4 } },
             { pts: [[[1300, fs + 780, 0], [1300, fs + 1400, 0]], [[1180, fs + 1250, 0], [1420, fs + 1250, 0]], [[-2900, fs, 0], [-2900, fs + 820, 0]]], st: { w: 6, col: "#d9dcde", inkW: 2 } }];
           return { parts, lines, HR };
         } };
@@ -59135,12 +59207,25 @@
       }
 
       // ================================================================ OBJ rope_ladder
-      const ladderD = (top, bot, w, gap, sw, tw) => { // two side ropes (slightly sagging, swaying) + rungs
-        const L = Math.hypot(bot[0] - top[0], bot[1] - top[1]) || 1, n = Math.max(2, Math.floor(L / gap)), P = (u, side) => { const s = Math.sin(Math.PI * u) * sw * u, x = lerp(top[0], bot[0], u) + s + side * (w / 2) * (1 - 0.35 * Math.abs(tw) * u), y = lerp(top[1], bot[1], u); return [x, y]; };
+      // Supports animated `drop: { at, dur }` (unrolls smoothly rung-by-rung from top to bottom with whip + water splash!).
+      const ladderD = (top, bot, w, gap, sw, tw, frac = 1) => {
+        const L = Math.hypot(bot[0] - top[0], bot[1] - top[1]) || 1, n = Math.max(2, Math.floor(L / gap));
+        const bNow = [lerp(top[0], bot[0], frac), lerp(top[1], bot[1], frac)];
+        const P = (u, side) => {
+          const s = Math.sin(Math.PI * u) * sw * u;
+          const x = lerp(top[0], bNow[0], u) + s + side * (w / 2) * (1 - 0.3 * Math.abs(tw) * u);
+          const y = lerp(top[1], bNow[1], u);
+          return [x, y];
+        };
         let ropes = "", rungs = "";
-        for (const side of [-1, 1]) { let d = ""; for (let i = 0; i <= 12; i++) { const p = P(i / 12, side); d += `${i ? "L" : "M"}${r1(p[0])},${r1(p[1])}`; } ropes += d; }
-        for (let i = 1; i <= n; i++) { const u = i / (n + 0.4), a = P(u, -1), b = P(u, 1); rungs += `M${r1(a[0])},${r1(a[1] + tw * 2 * u)}L${r1(b[0])},${r1(b[1] - tw * 2 * u)}`; }
-        return { ropes, rungs };
+        for (const side of [-1, 1]) { let d = ""; for (let i = 0; i <= 14; i++) { const p = P(i / 14, side); d += `${i ? "L" : "M"}${r1(p[0])},${r1(p[1])}`; } ropes += d; }
+        for (let i = 1; i <= n; i++) {
+          const uFull = i / (n + 0.4);
+          if (uFull > frac) break;
+          const u = uFull / Math.max(0.01, frac), a = P(u, -1), b = P(u, 1);
+          rungs += `M${r1(a[0])},${r1(a[1] + tw * 2 * u)}L${r1(b[0])},${r1(b[1] - tw * 2 * u)}`;
+        }
+        return { ropes, rungs, bNow };
       };
       OBJ.rope_ladder = {
         make(g, o) { const E = { G: el("g", {}, g) }; E.ri = el("path", { fill: "none", stroke: INK, "stroke-linecap": "round" }, E.G); E.r = el("path", { fill: "none", stroke: o.color || "#d8cfb4", "stroke-linecap": "round" }, E.G); E.gi = el("path", { fill: "none", stroke: INK, "stroke-linecap": "round" }, E.G); E.g2 = el("path", { fill: "none", stroke: o.rung || "#9a6b43", "stroke-linecap": "round" }, E.G); E.f = el("path", { fill: "none", stroke: "#eef4f2", opacity: 0.8 }, E.G); return E; },
@@ -59152,14 +59237,34 @@
             const topL = [LD.x, sheerAt(HR, LD.x).y + 6, hullZ(HR, LD.x, sheerAt(HR, LD.x).y, LD.side, 4)], botL = [LD.x, -6, hullZ(HR, LD.x, 0, LD.side, 10)];
             top = V.PJ(P.C, P.wpt(topL)); bot = V.PJ(P.C, P.wpt(botL)); k = (P.kS * P.C.F) / Math.max(P.C.dmin, P.wpt(topL)[2]);
             o._z = P.z + 0.55; // just in front of the near hull side (a climber on it sorts at P.z + 0.6)
-          } else { if (!top) { E.G.setAttribute("opacity", 0); return; } if (!bot) bot = [top[0], top[1] + (o.len ?? 300)]; k = o.s || scaleAt(S.plate, bot[1]); if (o.water != null) bot = [bot[0], Math.min(bot[1], o.water + 4)]; }
+          } else {
+            if (!top) { E.G.setAttribute("opacity", 0); return; }
+            if (!bot) bot = [top[0], top[1] + (o.len ?? 300)];
+            k = o.s != null ? o.s : scaleAt(S.plate, bot[1]);
+            if (o.water != null) bot = [bot[0], Math.min(bot[1], o.water + 4)];
+            if (o.z != null) o._z = o.z;
+          }
           if (!on) { E.G.setAttribute("opacity", 0); return; }
+          let frac = 1, dropWhip = 0;
+          if (o.drop) {
+            const da = o.drop.at ?? 0, dd = Math.max(0.2, o.drop.dur ?? 1.4);
+            if (t < da) { E.G.setAttribute("opacity", 0); return; }
+            const u = Math.min(1, (t - da) / dd);
+            frac = 0.04 + 0.96 * (u * u * (3 - 2 * u));
+            dropWhip = u < 1 ? Math.sin(u * Math.PI * 3.5) * 14 * (1 - u * 0.4) : Math.sin((t - da - dd) * 7) * 9 * Math.exp(-(t - da - dd) * 2.4);
+          }
           E.G.setAttribute("opacity", 1);
-          const w = (o.w ?? (o.boat ? 30 : 26)) * k, gap = (o.rungs ?? 22) * k, sw = (o.sway ?? 1) * 6 * k * Math.sin(t * 1.4 + (o.seed ?? 0)), tw = (o.sway ?? 1) * 0.4 * Math.sin(t * 0.9 + 1.3);
-          const D = ladderD(top, bot, w, gap, sw, tw), lw = Math.max(1.2, 2.2 * k);
-          E.ri.setAttribute("d", D.ropes); E.ri.setAttribute("stroke-width", r1(lw + 2)); E.r.setAttribute("d", D.ropes); E.r.setAttribute("stroke-width", r1(lw));
-          E.gi.setAttribute("d", D.rungs); E.gi.setAttribute("stroke-width", r1(lw * 1.5 + 2)); E.g2.setAttribute("d", D.rungs); E.g2.setAttribute("stroke-width", r1(lw * 1.5));
-          E.f.setAttribute("d", `M${r1(bot[0] - w)},${r1(bot[1])}a${r1(w)},${r1(w * 0.25)} 0 1,0 ${r1(2 * w)},0a${r1(w)},${r1(w * 0.25)} 0 1,0 ${r1(-2 * w)},0Z`); E.f.setAttribute("stroke-width", r1(Math.max(1, 1.4 * k)));
+          const w = (o.w ?? (o.boat ? 30 : 26)) * k, gap = (o.rungs ?? 22) * k;
+          const sw = ((o.sway ?? 1) * 6 * k * Math.sin(t * 1.4 + (o.seed ?? 0))) + dropWhip * k;
+          const tw = (o.sway ?? 1) * 0.4 * Math.sin(t * 0.9 + 1.3);
+          const D = ladderD(top, bot, w, gap, sw, tw, frac), lw = Math.max(1.4, (o.lw ?? 2.6) * k);
+          E.ri.setAttribute("d", D.ropes); E.ri.setAttribute("stroke-width", r1(lw + 2.4)); E.r.setAttribute("d", D.ropes); E.r.setAttribute("stroke-width", r1(lw));
+          E.gi.setAttribute("d", D.rungs); E.gi.setAttribute("stroke-width", r1(lw * 1.65 + 2.4)); E.g2.setAttribute("d", D.rungs); E.g2.setAttribute("stroke-width", r1(lw * 1.65));
+          const splashOn = !o.drop || frac >= 0.94;
+          const sRad = o.drop && splashOn ? w * (0.9 + 0.55 * Math.min(1, (t - (o.drop.at ?? 0) - (o.drop.dur ?? 1.4) + 0.1) / 0.8)) : w;
+          E.f.setAttribute("opacity", splashOn ? "0.75" : "0");
+          E.f.setAttribute("d", `M${r1(D.bNow[0] - sRad)},${r1(D.bNow[1])}a${r1(sRad)},${r1(sRad * 0.25)} 0 1,0 ${r1(2 * sRad)},0a${r1(sRad)},${r1(sRad * 0.25)} 0 1,0 ${r1(-2 * sRad)},0Z`);
+          E.f.setAttribute("stroke-width", r1(Math.max(1.2, 1.6 * k)));
         },
       };
 
@@ -59167,7 +59272,7 @@
         for (const ob of (S.objs || []).slice()) {
           const o = ob.o; if (o.type !== "boat") continue;
           if (o.pack) packSeats(o);
-          (o.ladders || []).forEach((L, i) => { if (!L || !L.rope) return; const lo = { type: "rope_ladder", boat: o.id, ladder: i, sway: L.sway, color: L.color, _stage: S }, g = el("g", {}, null); S.objs.push({ o: lo, g, E: OBJ.rope_ladder.make(g, lo), sortable: true }); });
+          (o.ladders || []).forEach((L, i) => { if (!L || !L.rope) return; const lo = { type: "rope_ladder", boat: o.id, ladder: i, sway: L.sway, color: L.color, drop: L.drop, _stage: S }, g = el("g", {}, null); S.objs.push({ o: lo, g, E: OBJ.rope_ladder.make(g, lo), sortable: true }); });
         }
         for (const ob of S.objs || []) if (ob.o.type === "rope_ladder" && !ob.o.boat && ob.o.layer !== "back") ob.sortable = true;
       } });
@@ -59561,21 +59666,247 @@
     OBJ.rifle_sling = {
       make(g, o) {
         const E = { G: el("g", {}, g) };
-        E.ink = el("path", { fill: "none", stroke: INKV, "stroke-width": 7, "stroke-linecap": "round" }, E.G);
-        E.str = el("path", { fill: "none", stroke: o.color || "#2c3035", "stroke-width": 4.2, "stroke-linecap": "round" }, E.G);
-        E.clip = el("path", { fill: "#6e767d", stroke: INKV, "stroke-width": 1.3 }, E.G);
+        E.ink = el("path", { fill: "none", stroke: INKV, "stroke-width": 7.5, "stroke-linecap": "round" }, E.G);
+        E.str = el("path", { fill: "none", stroke: o.color || "#3a3f36", "stroke-width": 4.4, "stroke-linecap": "round" }, E.G);
+        E.stitch = el("path", { fill: "none", stroke: "#596054", "stroke-width": 1.3, "stroke-dasharray": "5 5", "stroke-linecap": "round" }, E.G);
+        E.clip = el("path", { fill: "#7a828a", stroke: INKV, "stroke-width": 1.4, "stroke-linejoin": "round" }, E.G);
         return E;
       },
       draw(E, o, t, on) {
         E.G.setAttribute("opacity", on ? 1 : 0);
         if (!on) return;
         const dr = o.drop ? smV((t - (o.drop.at ?? 0)) / Math.max(0.15, o.drop.dur ?? 0.6)) : 1;
-        const L = (o.len ?? 190) * dr, sw = (o.sway ?? 1) * Math.sin(t * 2.1) * 9 * dr;
+        const rt = o.retract ? 1 - smV((t - (o.retract.at ?? 1e9)) / Math.max(0.15, o.retract.dur ?? 0.8)) : 1;
+        const ext = Math.max(0.02, dr * rt);
+        let tug = 0;
+        if (o.brush && t >= o.brush.at && t <= o.brush.at + (o.brush.dur ?? 1.2)) {
+          const u = (t - o.brush.at) / (o.brush.dur ?? 1.2);
+          tug = Math.sin(u * Math.PI * 5) * (1 - u) * 14;
+        }
+        const L = (o.len ?? 190) * ext;
+        const sw = ((o.sway ?? 1) * Math.sin(t * 2.3) * 10 + tug) * ext;
         const x0 = o.x ?? 960, y0 = o.y ?? 200, x1 = x0 + sw, y1 = y0 + L;
-        const mx = (x0 + x1) * 0.5 - sw * 0.35, my = (y0 + y1) * 0.5;
+        const mx = (x0 + x1) * 0.5 - sw * 0.45 + Math.cos(t * 1.9) * 4 * ext, my = (y0 + y1) * 0.5;
         const d = `M${f1(x0)},${f1(y0)} Q${f1(mx)},${f1(my)} ${f1(x1)},${f1(y1)}`;
-        E.ink.setAttribute("d", d); E.str.setAttribute("d", d);
-        E.clip.setAttribute("d", `M${f1(x1 - 5)},${f1(y1)} L${f1(x1 + 5)},${f1(y1)} L${f1(x1 + 3)},${f1(y1 + 14)} L${f1(x1 - 3)},${f1(y1 + 14)} Z`);
+        E.ink.setAttribute("d", d); E.str.setAttribute("d", d); E.stitch.setAttribute("d", d);
+        E.clip.setAttribute("d", `M${f1(x1 - 5.5)},${f1(y1 - 2)} L${f1(x1 + 5.5)},${f1(y1 - 2)} L${f1(x1 + 4)},${f1(y1 + 13)} Q${f1(x1)},${f1(y1 + 17)} ${f1(x1 - 4)},${f1(y1 + 13)} Z`);
+      },
+    };
+
+    // Motion-detector / tactical target tracking bracket following one or more live actors in a crowd
+    // { type: "track_box", targets: ["fam_dad", ...], label?: "FAMILY (4)", color?: "#56f5a8", at?: t0, until?: t1, pad?: [18, 16] }
+    OBJ.track_box = {
+      make(g, o) {
+        const col = o.color || "#56f5a8";
+        const E = { G: el("g", {}, g), col };
+        E.fill = el("rect", { fill: col, "fill-opacity": 0.08, stroke: col, "stroke-width": 1.1, "stroke-opacity": 0.45, "stroke-dasharray": "6 5", rx: 2 }, E.G);
+        E.corners = el("path", { fill: "none", stroke: col, "stroke-width": 2.8, "stroke-linecap": "square" }, E.G);
+        E.tagBg = el("rect", { fill: "#0a1014", "fill-opacity": 0.78, stroke: col, "stroke-width": 1.2, rx: 3 }, E.G);
+        E.dot = el("circle", { r: 3.4, fill: col }, E.G);
+        E.lbl = el("text", { fill: col, "font-family": "'IBM Plex Mono', monospace", "font-weight": 700, "font-size": 13, "letter-spacing": "0.06em" }, E.G);
+        E.lbl.textContent = o.label || "TRACK";
+        return E;
+      },
+      draw(E, o, t, on, S) {
+        if (!on) { E.G.setAttribute("opacity", 0); return; }
+        const keys = Array.isArray(o.targets) ? o.targets : (o.target ? [o.target] : []);
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, found = 0;
+        for (const k of keys) {
+          const A = S && S.actors && S.actors[k];
+          if (!A || !A.cur || A.cur.hidden || (A.cur.alpha ?? 1) < 0.08 || !Number.isFinite(A.cur.x)) continue;
+          const sc = (A.cur.rideS || A.cur.sNow || 1) * ((A.spec && A.spec.height) || 1);
+          const h = 112 * sc, w = 24 * sc;
+          const ax = A.cur.x, ay = A.cur.y;
+          x0 = Math.min(x0, ax - w); x1 = Math.max(x1, ax + w);
+          y0 = Math.min(y0, ay - h); y1 = Math.max(y1, ay + 8 * sc);
+          found++;
+        }
+        if (!found) { E.G.setAttribute("opacity", 0); return; }
+        const camZ = (S && S._camNow && S._camNow.z) || 1;
+        const inv = 1 / Math.max(0.5, camZ);
+        const padX = (o.pad && o.pad[0] != null ? o.pad[0] : 18) * inv;
+        const padY = (o.pad && o.pad[1] != null ? o.pad[1] : 14) * inv;
+        x0 -= padX; x1 += padX; y0 -= padY; y1 += padY * 0.65;
+        const minW = 54 * inv, minH = 68 * inv;
+        if (x1 - x0 < minW) { const cx = (x0 + x1) * 0.5; x0 = cx - minW * 0.5; x1 = cx + minW * 0.5; }
+        if (y1 - y0 < minH) { const cy = (y0 + y1) * 0.5; y0 = cy - minH * 0.5; y1 = cy + minH * 0.5; }
+        const w = x1 - x0, h = y1 - y0, cLen = Math.min(18 * inv, w * 0.3, h * 0.3);
+        const fi = o.at != null ? smV((t - o.at) / 0.25) : 1;
+        const fo = o.until != null ? 1 - smV((t - (o.until - 0.25)) / 0.25) : 1;
+        E.G.setAttribute("opacity", f1(Math.max(0, Math.min(1, fi * fo))));
+        E.fill.setAttribute("x", f1(x0)); E.fill.setAttribute("y", f1(y0));
+        E.fill.setAttribute("width", f1(w)); E.fill.setAttribute("height", f1(h));
+        E.fill.setAttribute("stroke-width", f1(1.1 * inv));
+        E.fill.setAttribute("stroke-dasharray", `${f1(6 * inv)} ${f1(5 * inv)}`);
+        const d = `M${f1(x0)},${f1(y0 + cLen)} L${f1(x0)},${f1(y0)} L${f1(x0 + cLen)},${f1(y0)} ` +
+          `M${f1(x1 - cLen)},${f1(y0)} L${f1(x1)},${f1(y0)} L${f1(x1)},${f1(y0 + cLen)} ` +
+          `M${f1(x0)},${f1(y1 - cLen)} L${f1(x0)},${f1(y1)} L${f1(x0 + cLen)},${f1(y1)} ` +
+          `M${f1(x1 - cLen)},${f1(y1)} L${f1(x1)},${f1(y1)} L${f1(x1)},${f1(y1 - cLen)}`;
+        E.corners.setAttribute("d", d);
+        E.corners.setAttribute("stroke-width", f1(2.8 * inv));
+        const txt = o.label || "TRACK";
+        const fs = 12.5 * inv, tw = (txt.length * 7.8 + 24) * inv, th = 21 * inv;
+        const tx = x0, ty = y0 - th - 5 * inv;
+        E.tagBg.setAttribute("x", f1(tx)); E.tagBg.setAttribute("y", f1(ty));
+        E.tagBg.setAttribute("width", f1(tw)); E.tagBg.setAttribute("height", f1(th));
+        E.tagBg.setAttribute("stroke-width", f1(1.2 * inv)); E.tagBg.setAttribute("rx", f1(3 * inv));
+        E.dot.setAttribute("cx", f1(tx + 9 * inv)); E.dot.setAttribute("cy", f1(ty + th * 0.5));
+        E.dot.setAttribute("r", f1(3.2 * inv));
+        E.dot.setAttribute("opacity", Math.sin(t * 7.5) > -0.25 ? "1" : "0.25");
+        E.lbl.setAttribute("x", f1(tx + 17 * inv)); E.lbl.setAttribute("y", f1(ty + th * 0.72));
+        E.lbl.setAttribute("font-size", f1(fs));
+      },
+    };
+
+    // Animated tactical motion-graphic briefing panel (owner 2026-11-28: break up long talk-only scenes with visual diagrams/callouts)
+    // { type: "tactical_card", hud?: true, mode: "ramp_chart"|"compare"|"countdown"|"signal_map", x, y, w, h, at?, until?, title?, ... }
+    OBJ.tactical_card = {
+      make(g, o) {
+        const W = o.w ?? 520, H = o.h ?? 310, mode = o.mode || "ramp_chart";
+        const acc = o.accent || (mode === "signal_map" ? "#ff6b57" : mode === "countdown" ? "#56f5a8" : "#ffcf48");
+        const E = { G: el("g", {}, g), W, H, mode, acc };
+        el("rect", { x: 6, y: 8, width: W, height: H, rx: 8, fill: "#000", "fill-opacity": 0.42 }, E.G);
+        el("rect", { x: 0, y: 0, width: W, height: H, rx: 7, fill: "#0e151d", "fill-opacity": 0.92, stroke: acc, "stroke-width": 2.2 }, E.G);
+        el("rect", { x: 0, y: 0, width: W, height: 40, rx: 7, fill: "#182430" }, E.G);
+        el("line", { x1: 0, y1: 40, x2: W, y2: 40, stroke: acc, "stroke-width": 1.4, "stroke-opacity": 0.65 }, E.G);
+        E.dot = el("circle", { cx: 20, cy: 20, r: 5, fill: acc }, E.G);
+        const ttl = el("text", { x: 34, y: 26, fill: "#f2f6fa", "font-family": "'IBM Plex Mono', monospace", "font-weight": 700, "font-size": 16, "letter-spacing": "0.06em" }, E.G);
+        ttl.textContent = o.title || "TACTICAL BRIEF";
+
+        if (mode === "ramp_chart") {
+          // Wall cross-section on right + animated rising body-ramp slope + day ticks
+          const gx = 30, gy = 68, gw = W - 60, gh = H - 118;
+          el("line", { x1: gx, y1: gy + gh, x2: gx + gw, y2: gy + gh, stroke: "#6c7f92", "stroke-width": 2 }, E.G);
+          el("line", { x1: gx, y1: gy, x2: gx + gw - 74, y2: gy, stroke: "#ff5c4d", "stroke-width": 1.6, "stroke-dasharray": "6 5" }, E.G);
+          const topL = el("text", { x: gx + 4, y: gy - 6, fill: "#ff7d70", "font-family": "'IBM Plex Mono', monospace", "font-weight": 700, "font-size": 12.5 }, E.G);
+          topL.textContent = "WALL CREST · 10 m (BREACH LINE)";
+          // Stacked containers on right
+          const wx = gx + gw - 72;
+          const cols = ["#4b6978", "#6d453d", "#486552"];
+          for (let i = 0; i < 3; i++) {
+            const cy = gy + i * (gh / 3);
+            el("rect", { x: wx, y: cy + 2, width: 70, height: gh / 3 - 4, fill: cols[i], stroke: "#0b0f13", "stroke-width": 2 }, E.G);
+            for (let k = 1; k < 5; k++) el("line", { x1: wx + k * 14, y1: cy + 5, x2: wx + k * 14, y2: cy + gh / 3 - 5, stroke: "#0b0f13", "stroke-width": 1, "stroke-opacity": 0.45 }, E.G);
+          }
+          // Animated ramp polygon + stroke + readout
+          E.rampFill = el("polygon", { fill: "#d67a3e", "fill-opacity": 0.45 }, E.G);
+          E.rampLine = el("polyline", { fill: "none", stroke: "#ffcf48", "stroke-width": 3.4, "stroke-linecap": "round" }, E.G);
+          E.bars = [];
+          const nDays = 9;
+          for (let i = 0; i < nDays; i++) {
+            const bx = gx + 12 + i * ((wx - gx - 26) / nDays);
+            const r = el("rect", { x: f1(bx), y: f1(gy + gh), width: 18, height: 0, fill: i >= 7 ? "#ff5c4d" : "#ffcf48", "fill-opacity": 0.85, rx: 2 }, E.G);
+            E.bars.push({ r, bx, gy, gh, frac: (0.48 + (i + 1) * (0.52 / nDays)) });
+          }
+          E.meter = el("text", { x: gx, y: H - 18, fill: "#ffcf48", "font-family": "'IBM Plex Mono', monospace", "font-weight": 700, "font-size": 15 }, E.G);
+          E.gx = gx; E.gy = gy; E.wx = wx; E.gh = gh;
+        } else if (mode === "compare") {
+          const hw = (W - 44) / 2, topY = 58, bh = H - 78;
+          E.boxL = el("g", {}, E.G);
+          el("rect", { x: 16, y: topY, width: hw, height: bh, rx: 6, fill: "#2a1215", stroke: "#ff5c4d", "stroke-width": 2 }, E.boxL);
+          const hl = el("text", { x: 28, y: topY + 30, fill: "#ff786b", "font-family": "'IBM Plex Mono', monospace", "font-weight": 700, "font-size": 16 }, E.boxL);
+          hl.textContent = o.leftTitle || "STOP FIRING";
+          (o.leftLines || ["BREACH TONIGHT", "Wall falls in hours", "Civilians overrun"]).forEach((ln, i) => {
+            const tx = el("text", { x: 28, y: topY + 66 + i * 32, fill: i === 0 ? "#ffffff" : "#d8c0c0", "font-family": "'Inter', sans-serif", "font-weight": i === 0 ? 700 : 500, "font-size": i === 0 ? 15.5 : 14 }, E.boxL);
+            tx.textContent = "• " + ln;
+          });
+          E.boxR = el("g", {}, E.G);
+          const rx = 28 + hw;
+          el("rect", { x: rx, y: topY, width: hw, height: bh, rx: 6, fill: "#262010", stroke: "#ffcf48", "stroke-width": 2 }, E.boxR);
+          const hr = el("text", { x: rx + 12, y: topY + 30, fill: "#ffcf48", "font-family": "'IBM Plex Mono', monospace", "font-weight": 700, "font-size": 16 }, E.boxR);
+          hr.textContent = o.rightTitle || "KEEP FIRING";
+          (o.rightLines || ["RAMP +1 m / NIGHT", "Breach in 9–10 days", "Buys evacuation time"]).forEach((ln, i) => {
+            const tx = el("text", { x: rx + 12, y: topY + 66 + i * 32, fill: i === 0 ? "#ffffff" : "#e5dec8", "font-family": "'Inter', sans-serif", "font-weight": i === 0 ? 700 : 500, "font-size": i === 0 ? 15.5 : 14 }, E.boxR);
+            tx.textContent = "• " + ln;
+          });
+        } else if (mode === "countdown") {
+          const big = el("text", { x: 24, y: 94, fill: "#56f5a8", "font-family": "'IBM Plex Mono', monospace", "font-weight": 800, "font-size": 31, "letter-spacing": "0.02em" }, E.G);
+          big.textContent = o.headline || "9 NIGHTS TO LAST LIFT";
+          const sub = el("text", { x: 24, y: 126, fill: "#d4e3ee", "font-family": "'IBM Plex Mono', monospace", "font-size": 14.5 }, E.G);
+          sub.textContent = o.sub || "DAY 21  →  FINAL FLIGHT: DAY 30";
+          const bx = 24, by = 152, bw = W - 48, bh = 28;
+          el("rect", { x: bx, y: by, width: bw, height: bh, rx: 4, fill: "#1a2733", stroke: "#476075", "stroke-width": 1.5 }, E.G);
+          E.prog = el("rect", { x: bx + 2, y: by + 2, width: 0, height: bh - 4, rx: 3, fill: "#56f5a8" }, E.G);
+          E.bw = bw - 4;
+          E.foot = el("text", { x: 24, y: by + 60, fill: "#ffcf48", "font-family": "'IBM Plex Mono', monospace", "font-weight": 700, "font-size": 15 }, E.G);
+          E.foot.textContent = o.footer || "EACH NIGHT HELD = +3,000 EVACUATED";
+        } else if (mode === "signal_map") {
+          const cx = W * 0.5, cy = 40 + (H - 76) * 0.52, maxR = Math.min(W * 0.4, (H - 82) * 0.46);
+          E.cx = cx; E.cy = cy; E.maxR = maxR;
+          // Subtle radar grid
+          for (const f of [0.35, 0.68, 1.0]) el("circle", { cx: f1(cx), cy: f1(cy), r: f1(maxR * f), fill: "none", stroke: "#31495c", "stroke-width": 1.1, "stroke-dasharray": "4 4" }, E.G);
+          el("line", { x1: f1(cx - maxR), y1: f1(cy), x2: f1(cx + maxR), y2: f1(cy), stroke: "#283d4e", "stroke-width": 1 }, E.G);
+          el("line", { x1: f1(cx), y1: f1(cy - maxR), x2: f1(cx), y2: f1(cy + maxR), stroke: "#283d4e", "stroke-width": 1 }, E.G);
+          E.rings = [0, 1, 2].map(() => el("circle", { cx: f1(cx), cy: f1(cy), r: 10, fill: "none", stroke: "#ffcf48", "stroke-width": 2 }, E.G));
+          el("rect", { x: f1(cx - 10), y: f1(cy - 10), width: 20, height: 20, rx: 3, fill: "#ffcf48", stroke: "#0a0e12", "stroke-width": 2 }, E.G);
+          const ct = el("text", { x: f1(cx + 15), y: f1(cy + 4), fill: "#ffcf48", "font-family": "'IBM Plex Mono', monospace", "font-weight": 700, "font-size": 12 }, E.G);
+          ct.textContent = "CITADEL PA";
+          // Converging dead dots (red) + optional survivor dots (emerald)
+          const mkDots = (n, col, seedOff) => Array.from({ length: n }, (_, i) => {
+            const ang = (i / n) * Math.PI * 2 + seedOff;
+            const r0 = maxR * (0.72 + ((i * 37) % 28) / 100);
+            return { el: el("circle", { r: 4.2, fill: col, stroke: "#0a0e12", "stroke-width": 1 }, E.G), ang, r0, sp: 0.14 + (i % 4) * 0.04 };
+          });
+          E.deadDots = mkDots(14, "#ff5c4d", 0.2);
+          E.liveDots = mkDots(7, "#56f5a8", 0.65);
+          // Legend at bottom
+          el("circle", { cx: 24, cy: H - 19, r: 4.5, fill: "#ff5c4d" }, E.G);
+          const l1 = el("text", { x: 35, y: H - 14, fill: "#ff9d94", "font-family": "'IBM Plex Mono', monospace", "font-weight": 700, "font-size": 12.5 }, E.G);
+          l1.textContent = "DEAD DRAWN IN";
+          E.liveLeg = el("g", {}, E.G);
+          el("circle", { cx: W * 0.48, cy: H - 19, r: 4.5, fill: "#56f5a8" }, E.liveLeg);
+          const l2 = el("text", { x: W * 0.48 + 11, y: H - 14, fill: "#56f5a8", "font-family": "'IBM Plex Mono', monospace", "font-weight": 700, "font-size": 12.5 }, E.liveLeg);
+          l2.textContent = "SURVIVORS GUIDED IN";
+        }
+        return E;
+      },
+      draw(E, o, t, on) {
+        if (!on) { E.G.setAttribute("opacity", 0); return; }
+        const t0 = o.at ?? 0, dt = Math.max(0, t - t0);
+        const fi = smV(dt / 0.35), fo = o.until != null ? 1 - smV((t - (o.until - 0.3)) / 0.3) : 1;
+        E.G.setAttribute("opacity", f1(Math.max(0, Math.min(1, fi * fo))));
+        const slideY = (1 - fi) * 18;
+        E.G.setAttribute("transform", `translate(${f1(o.x ?? 1320)},${f1((o.y ?? 70) + slideY)})`);
+        E.dot.setAttribute("opacity", Math.sin(t * 7) > -0.2 ? "1" : "0.3");
+        if (E.mode === "ramp_chart") {
+          const p = smV(dt / (o.animDur ?? 3.6));
+          const curTopY = E.gy + E.gh * (1 - (0.48 + 0.52 * p));
+          E.rampFill.setAttribute("points", `${f1(E.gx)},${f1(E.gy + E.gh)} ${f1(E.wx)},${f1(curTopY)} ${f1(E.wx)},${f1(E.gy + E.gh)}`);
+          E.rampLine.setAttribute("points", `${f1(E.gx)},${f1(E.gy + E.gh)} ${f1(E.wx)},${f1(curTopY)}`);
+          E.bars.forEach((b, i) => {
+            const bp = smV((p * E.bars.length - i) / 1.2);
+            const h = E.gh * b.frac * bp;
+            b.r.setAttribute("y", f1(b.gy + E.gh - h));
+            b.r.setAttribute("height", f1(Math.max(0, h)));
+          });
+          const m = (5.0 + 5.0 * p).toFixed(1), day = Math.round(21 + 9 * p);
+          E.meter.textContent = `DAY ${day}  ·  RAMP: ${m} m / 10.0 m  (+1 m/NIGHT)`;
+        } else if (E.mode === "compare") {
+          const ph = o.phase ?? 2;
+          E.boxL.setAttribute("opacity", f1(smV(dt / 0.35)));
+          E.boxR.setAttribute("opacity", ph >= 2 ? f1(smV((dt - (o.rightAt ?? 0.45)) / 0.4)) : "0.18");
+        } else if (E.mode === "countdown") {
+          const p = smV(dt / (o.animDur ?? 2.8));
+          E.prog.setAttribute("width", f1(E.bw * (0.2 + 0.8 * p)));
+        } else if (E.mode === "signal_map") {
+          E.rings.forEach((r, i) => {
+            const u = ((t * 0.55 + i / 3) % 1);
+            r.setAttribute("r", f1(12 + u * E.maxR * 0.96));
+            r.setAttribute("stroke-opacity", f1((1 - u) * 0.78));
+          });
+          const moveDots = (arr, show) => arr.forEach((d) => {
+            d.el.setAttribute("opacity", show ? "0.95" : "0");
+            if (!show) return;
+            const prog = (dt * d.sp) % 0.78;
+            const rr = Math.max(18, d.r0 * (1 - prog * 0.72));
+            d.el.setAttribute("cx", f1(E.cx + Math.cos(d.ang) * rr));
+            d.el.setAttribute("cy", f1(E.cy + Math.sin(d.ang) * rr));
+          });
+          moveDots(E.deadDots, true);
+          const showLive = o.showSurvivors === true || (typeof o.showSurvivors === "number" && dt >= o.showSurvivors);
+          moveDots(E.liveDots, showLive);
+          E.liveLeg.setAttribute("opacity", showLive ? "1" : "0.2");
+        }
       },
     };
 
@@ -59600,6 +59931,195 @@
         E.G.setAttribute("transform", `translate(${f1(x)},${f1(y)}) rotate(${f1(r)}) scale(${f1(s)})`);
       },
     };
+
+    // =========================================================================
+    // OBJ.ship_hull_board — Close-alongside Hospital Ship + Fishing Trawler boarding set
+    // (owner 2026-11-28, H2-E040 ending rescue): crisp layered marine-steel hospital ship
+    // hull, glowing portholes, green band, iconic Red Crosses, warm overhead deck floodlights,
+    // open main-deck boarding gate (x=920..1040, deck y=335) with 3-bar safety rail, AND
+    // foreground blue fishing trawler tucked flush alongside the hull (deck y=858) with
+    // rubber fenders, taut mooring rope, wheelhouse, heaped nets, and gentle ocean swell!
+    // Use 4 sortable layers so actors sit accurately behind rails & inside the trawler:
+    //   part: "hull" (z=330) | "ship_rail" (z=348) | "trawler_back" (z=845) | "trawler_front" (z=878)
+    // =========================================================================
+    OBJ.ship_hull_board = {
+      make(g, o) {
+        const part = o.part || "hull";
+        const E = { G: el("g", {}, g), part };
+        const I = INKV;
+        const deckY = o.deckY ?? 335;
+        const wlY = o.wlY ?? 925;
+        const gateL = o.gateL ?? 920, gateR = o.gateR ?? 1040;
+        const tDeckY = o.tDeckY ?? 858;
+        if (part === "hull") {
+          // 1. Recessed white hospital superstructure & warm ward windows behind main weather deck (y = 0..deckY)
+          el("rect", { x: 430, y: 185, width: 1550, height: deckY - 185, fill: "#dfe4e0", stroke: I, "stroke-width": 3 }, E.G);
+          el("rect", { x: 540, y: 65, width: 1440, height: 122, fill: "#e8ece8", stroke: I, "stroke-width": 2.8 }, E.G);
+          // Funnel stack on far right
+          el("path", { d: "M1685,68 L1700,-18 L1820,-18 L1835,68 Z", fill: "#eef0ec", stroke: I, "stroke-width": 3 }, E.G);
+          el("path", { d: "M1696,6 L1824,6 L1828,32 L1692,32 Z", fill: "#c8322a", stroke: I, "stroke-width": 2 }, E.G);
+          // Warm lit hospital ward & bridge windows
+          for (let wx = 480; wx <= 1880; wx += 92) {
+            el("rect", { x: wx, y: 215, width: 62, height: 34, rx: 3, fill: "#ffd984", stroke: I, "stroke-width": 2 }, E.G);
+            el("line", { x1: wx + 31, y1: 215, x2: wx + 31, y2: 249, stroke: "#6c5930", "stroke-width": 1.4 }, E.G);
+          }
+          for (let wx = 590; wx <= 1600; wx += 110) {
+            el("rect", { x: wx, y: 98, width: 78, height: 38, rx: 3, fill: "#ffdf95", stroke: I, "stroke-width": 2 }, E.G);
+          }
+          // Watertight cabin doors on promenade bulkhead
+          for (const dx of [730, 1235, 1650]) {
+            el("rect", { x: dx, y: 230, width: 46, height: deckY - 235, rx: 4, fill: "#c5ccc8", stroke: I, "stroke-width": 2.2 }, E.G);
+            el("circle", { cx: dx + 23, cy: 254, r: 9, fill: "#ffd984", stroke: I, "stroke-width": 1.6 }, E.G);
+          }
+          // Overhead promenade overhang shadow & weather deck floor strip
+          el("rect", { x: 430, y: 185, width: 1550, height: 14, fill: "#28333c", opacity: 0.32 }, E.G);
+          el("rect", { x: 240, y: deckY - 14, width: 1740, height: 22, fill: "#b5b8b0", stroke: I, "stroke-width": 2 }, E.G);
+
+          // 2. Massive white steel hull side (sweeping naval bow curve on left x=240..325, stretching off-screen right)
+          el("path", { d: `M240,${deckY} L1980,${deckY} L1980,${wlY} L325,${wlY} Q272,${(deckY + wlY) * 0.52} 240,${deckY} Z`, fill: "#edf0eb", stroke: I, "stroke-width": 3.6, "stroke-linejoin": "round" }, E.G);
+          // Subtle hull shading gradient near waterline & below sheer
+          el("path", { d: `M244,${deckY + 2} L1980,${deckY + 2} L1980,${deckY + 34} L248,${deckY + 34} Z`, fill: "#30404d", opacity: 0.14 }, E.G);
+          // Dark red anti-fouling boot stripe at waterline
+          el("path", { d: `M314,${wlY - 52} L1980,${wlY - 52} L1980,${wlY} L325,${wlY} Z`, fill: "#8c2b26", stroke: I, "stroke-width": 2.8 }, E.G);
+          // Emerald green hospital stripe
+          el("path", { d: "M279,635 L1980,635 L1980,685 L286,685 Z", fill: "#398856", stroke: I, "stroke-width": 2.6 }, E.G);
+          // Subtle welded marine steel plate seams (horizontal & vertical)
+          for (const sy of [460, 560, 770]) {
+            el("line", { x1: 268 + (sy - 335) * 0.12, y1: sy, x2: 1980, y2: sy, stroke: "#b8c0bc", "stroke-width": 1.4, opacity: 0.7 }, E.G);
+          }
+          for (let sx = 420; sx <= 1900; sx += 180) {
+            el("line", { x1: sx, y1: deckY + 6, x2: sx, y2: wlY - 54, stroke: "#b8c0bc", "stroke-width": 1.2, opacity: 0.5 }, E.G);
+          }
+          // Giant iconic Red Crosses on white hull (clear of rope ladder at x=980!)
+          const drawCross = (cx, cy, a, b) => {
+            const d = `M${cx - b},${cy - a} H${cx + b} V${cy - b} H${cx + a} V${cy + b} H${cx + b} V${cy + a} H${cx - b} V${cy + b} H${cx - a} V${cy - b} H${cx - b} Z`;
+            el("path", { d, fill: "#c82e26", stroke: I, "stroke-width": 2.4, "stroke-linejoin": "round" }, E.G);
+          };
+          drawCross(1450, 505, 88, 30);
+          drawCross(565, 505, 62, 22);
+          // Warm glowing hull portholes
+          for (const px of [415, 725, 835, 1140, 1255, 1655, 1775, 1890]) {
+            el("circle", { cx: px, cy: 425, r: 16, fill: "#5a6369", stroke: I, "stroke-width": 2.4 }, E.G);
+            el("circle", { cx: px, cy: 425, r: 11, fill: "#f4cf7a", stroke: I, "stroke-width": 1.4 }, E.G);
+          }
+          // Heavy boarding-gate steel cleats where rope ladder ties off
+          for (const cx of [gateL + 35, gateR - 35]) {
+            el("rect", { x: cx - 10, y: deckY - 12, width: 20, height: 14, rx: 3, fill: "#40484e", stroke: I, "stroke-width": 2 }, E.G);
+          }
+          // Soft warm overhead deck floodlight cones illuminating the boarding gate & ladder
+          el("polygon", { points: `${gateL + 60},190 ${gateL - 120},${wlY} ${gateR + 120},${wlY}`, fill: "#ffe7a3", opacity: 0.11 }, E.G);
+          el("circle", { cx: gateL + 60, cy: 194, r: 9, fill: "#fff4cf", stroke: I, "stroke-width": 1.8 }, E.G);
+          // Animated waterline sea foam along the ship hull
+          E.foam = el("path", { fill: "none", stroke: "#d9e8e6", "stroke-width": 5, "stroke-linecap": "round", opacity: 0.72 }, E.G);
+          E.wlY = wlY;
+        } else if (part === "ship_rail") {
+          // 3-bar white naval safety railing IN FRONT of people on weather deck (open boarding gate x=gateL..gateR!)
+          const drawSeg = (x0, x1) => {
+            for (const ry of [deckY - 68, deckY - 45, deckY - 22]) {
+              el("line", { x1: x0, y1: ry, x2: x1, y2: ry, stroke: I, "stroke-width": 5.5, "stroke-linecap": "round" }, E.G);
+              el("line", { x1: x0, y1: ry, x2: x1, y2: ry, stroke: "#eef2ef", "stroke-width": 2.8, "stroke-linecap": "round" }, E.G);
+            }
+            for (let x = x0; x <= x1; x += 78) {
+              el("line", { x1: x, y1: deckY - 70, x2: x, y2: deckY + 2, stroke: I, "stroke-width": 5 }, E.G);
+              el("line", { x1: x, y1: deckY - 70, x2: x, y2: deckY + 2, stroke: "#e2e7e4", "stroke-width": 2.4 }, E.G);
+            }
+            // End gate post
+            for (const ex of [x0, x1]) {
+              el("line", { x1: ex, y1: deckY - 74, x2: ex, y2: deckY + 4, stroke: I, "stroke-width": 7 }, E.G);
+              el("line", { x1: ex, y1: deckY - 74, x2: ex, y2: deckY + 4, stroke: "#eef2ef", "stroke-width": 3.4 }, E.G);
+            }
+          };
+          drawSeg(242, gateL);
+          drawSeg(gateR, 1978);
+          // Orange/white life rings hung on the rail right beside the open boarding gate
+          for (const rx of [gateL - 62, gateR + 62]) {
+            el("circle", { cx: rx, cy: deckY - 38, r: 20, fill: "none", stroke: I, "stroke-width": 11 }, E.G);
+            el("circle", { cx: rx, cy: deckY - 38, r: 20, fill: "none", stroke: "#e35d2c", "stroke-width": 7.2 }, E.G);
+            el("circle", { cx: rx, cy: deckY - 38, r: 20, fill: "none", stroke: "#f7f5ee", "stroke-width": 7.2, "stroke-dasharray": "9 22" }, E.G);
+          }
+          // Swung-open boarding gate panel angled slightly inward on left post
+          el("path", { d: `M${gateL},${deckY - 68} L${gateL - 26},${deckY - 78} L${gateL - 26},${deckY - 12} L${gateL},${deckY - 4} Z`, fill: "none", stroke: I, "stroke-width": 4.2 }, E.G);
+          el("path", { d: `M${gateL},${deckY - 68} L${gateL - 26},${deckY - 78} L${gateL - 26},${deckY - 12} L${gateL},${deckY - 4} Z`, fill: "none", stroke: "#eef2ef", "stroke-width": 2 }, E.G);
+        } else if (part === "trawler_back") {
+          // Fishing trawler cabin, mast, heaped fishing net, and wooden deck surface BEHIND crew standing on deck!
+          E.B = el("g", {}, E.G);
+          // Stern net mound with orange floats
+          el("path", { d: `M108,${tDeckY} Q130,${tDeckY - 68} 175,${tDeckY - 64} Q215,${tDeckY - 58} 228,${tDeckY} Z`, fill: "#2c5746", stroke: I, "stroke-width": 3 }, E.B);
+          for (const [fx, fy] of [[135, tDeckY - 46], [158, tDeckY - 58], [182, tDeckY - 56], [202, tDeckY - 44]]) {
+            el("circle", { cx: fx, cy: fy, r: 6, fill: "#e89c36", stroke: I, "stroke-width": 1.8 }, E.B);
+          }
+          // Weathered white trawler wheelhouse (left side x=215..415)
+          el("path", { d: `M215,${tDeckY} L215,${tDeckY - 185} L398,${tDeckY - 185} L420,${tDeckY - 105} L420,${tDeckY} Z`, fill: "#dddcd4", stroke: I, "stroke-width": 3.4, "stroke-linejoin": "round" }, E.B);
+          el("rect", { x: 205, y: tDeckY - 196, width: 204, height: 14, rx: 3, fill: "#2b4f73", stroke: I, "stroke-width": 2.6 }, E.B);
+          // Warm wheelhouse windows
+          el("rect", { x: 238, y: tDeckY - 165, width: 58, height: 48, rx: 3, fill: "#f4cf7a", stroke: I, "stroke-width": 2.2 }, E.B);
+          el("polygon", { points: `312,${tDeckY - 165} 382,${tDeckY - 165} 398,${tDeckY - 117} 312,${tDeckY - 117}`, fill: "#f4cf7a", stroke: I, "stroke-width": 2.2 }, E.B);
+          // Wheelhouse mast & warm deck lamp
+          el("line", { x1: 285, y1: tDeckY - 196, x2: 285, y2: tDeckY - 295, stroke: I, "stroke-width": 6 }, E.B);
+          el("line", { x1: 285, y1: tDeckY - 196, x2: 285, y2: tDeckY - 295, stroke: "#c4c8cc", "stroke-width": 2.8 }, E.B);
+          el("line", { x1: 250, y1: tDeckY - 255, x2: 320, y2: tDeckY - 255, stroke: I, "stroke-width": 4 }, E.B);
+          el("circle", { cx: 285, cy: tDeckY - 298, r: 5.5, fill: "#fff2a8", stroke: I, "stroke-width": 1.6 }, E.B);
+          // Far wooden gunwale & planked deck strip (x=100..952)
+          el("path", { d: `M100,${tDeckY - 14} L946,${tDeckY - 18} L956,${tDeckY + 14} L106,${tDeckY + 14} Z`, fill: "#7a6750", stroke: I, "stroke-width": 2.4 }, E.B);
+          // Taut mooring rope tying trawler bow to hospital ship hull ring
+          el("line", { x1: 938, y1: tDeckY - 24, x2: 1068, y2: 752, stroke: I, "stroke-width": 6.2, "stroke-linecap": "round" }, E.B);
+          el("line", { x1: 938, y1: tDeckY - 24, x2: 1068, y2: 752, stroke: "#d4c49e", "stroke-width": 3.2, "stroke-linecap": "round" }, E.B);
+          el("circle", { cx: 1068, cy: 752, r: 8, fill: "#465058", stroke: I, "stroke-width": 2.2 }, E.B);
+        } else if (part === "trawler_front") {
+          // Blue fishing trawler near gunwale bulwark + rubber fenders + ocean foam IN FRONT of ankles on deck!
+          E.B = el("g", {}, E.G);
+          // Main blue steel hull + wooden cap rail (x=88..958, y=tDeckY-30..965)
+          el("path", { d: `M92,${tDeckY - 26} L958,${tDeckY - 36} Q945,${tDeckY + 55} 902,962 L126,962 Q94,905 92,${tDeckY - 26} Z`, fill: "#2c5a84", stroke: I, "stroke-width": 3.8, "stroke-linejoin": "round" }, E.B);
+          // White upper sheer stripe & timber rub-rail
+          el("path", { d: `M92,${tDeckY - 26} L958,${tDeckY - 36} L956,${tDeckY - 18} L93,${tDeckY - 8} Z`, fill: "#8c6947", stroke: I, "stroke-width": 2.4 }, E.B);
+          el("path", { d: `M95,${tDeckY + 16} L946,${tDeckY + 8} L942,${tDeckY + 24} L98,${tDeckY + 32} Z`, fill: "#dde2e6", stroke: I, "stroke-width": 2 }, E.B);
+          // Dark red waterline boot on trawler
+          el("path", { d: "M116,932 L916,932 L902,962 L126,962 Z", fill: "#7a2c28", stroke: I, "stroke-width": 2.4 }, E.B);
+          // Heavy black rubber ship fenders squeezed between trawler bow and white ship hull!
+          for (const [fx, fy] of [[918, tDeckY + 8], [948, tDeckY + 4]]) {
+            el("line", { x1: fx, y1: tDeckY - 32, x2: fx, y2: fy - 18, stroke: I, "stroke-width": 3.2 }, E.B);
+            el("rect", { x: fx - 12, y: fy - 18, width: 24, height: 54, rx: 11, fill: "#1e2328", stroke: I, "stroke-width": 2.6 }, E.B);
+            el("line", { x1: fx - 5, y1: fy - 8, x2: fx - 5, y2: fy + 24, stroke: "#475059", "stroke-width": 2.4, "stroke-linecap": "round" }, E.B);
+          }
+          // Animated bow & hull sea foam
+          E.foam = el("path", { fill: "none", stroke: "#d9eae8", "stroke-width": 5, "stroke-linecap": "round", opacity: 0.78 }, E.B);
+        }
+        return E;
+      },
+      draw(E, o, t, on) {
+        E.G.setAttribute("opacity", on ? 1 : 0);
+        if (!on) return;
+        const zMap = { hull: 330, ship_rail: 348, trawler_back: 845, trawler_front: 878 };
+        o._z = o.z ?? zMap[E.part] ?? 330;
+        if (E.part === "hull" && E.foam) {
+          const y = E.wlY + 3, ph = t * 1.9;
+          let d = "";
+          for (let x = 315; x <= 1940; x += 110) {
+            const dy = Math.sin(ph + x * 0.015) * 3.2;
+            d += `M${x},${f1(y + dy)} Q${x + 42},${f1(y - 4 + dy)} ${x + 84},${f1(y + dy)} `;
+          }
+          E.foam.setAttribute("d", d);
+        } else if ((E.part === "trawler_back" || E.part === "trawler_front") && E.B) {
+          // Gentle ocean swell bob on trawler (±2.8 px vertical, ±0.35° pitch) — subtle & grounded!
+          const bob = Math.sin(t * 1.55) * 2.8, pitch = Math.sin(t * 1.15 + 0.6) * 0.32;
+          E.B.setAttribute("transform", `translate(0,${f1(bob)}) rotate(${f1(pitch)},520,900)`);
+          if (E.foam) {
+            const ph = t * 2.2;
+            let d = "";
+            for (let x = 115; x <= 905; x += 95) {
+              const dy = Math.sin(ph + x * 0.02) * 2.8;
+              d += `M${x},${f1(962 + dy)} Q${x + 36},${f1(957 + dy)} ${x + 72},${f1(962 + dy)} `;
+            }
+            E.foam.setAttribute("d", d);
+          }
+        }
+      },
+    };
+    HOOKS.onMount("e040_ship_board", {
+      pre: (S) => {
+        for (const ob of S.objs || []) if (ob.o.type === "ship_hull_board") ob.sortable = true;
+      },
+    });
   }
 
 })();
