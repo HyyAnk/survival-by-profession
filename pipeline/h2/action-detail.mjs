@@ -74,7 +74,7 @@ const cast = castJ.characters || {};
 const HERO = Object.entries(cast).find(([, c]) => c.role === "protagonist")?.[0] || "you";
 const MOTION = castJ.motion || 1, LV0 = cast[HERO] && cast[HERO].combat;
 const E = loadEngine(dir);
-const WVAR = new Set(Object.keys((E.ctx.H2_DATA.world || {}).variants || {}));
+const WVAR = new Set(Object.entries((E.ctx.H2_DATA.world || {}).variants || {}).filter(([, v]) => (v && v.kind) !== "human").map(([k]) => k)); // living world variants (kind "human") are people
 const isZombie = (who) => { if (!who) return false; const id = String(who).split("@")[0]; const c = cast[id]; return (c && c.kind === "zombie") || WVAR.has(id) || /@dead|^W\d+|zombie|^dead/.test(who); };
 const isHero = (who) => String(who || "").split("@")[0] === HERO;
 const fmt = (t) => (Number.isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : "?");

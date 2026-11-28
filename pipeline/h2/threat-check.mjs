@@ -50,7 +50,7 @@ shots = collapseTakes(shots).filter((s) => s.stage && s.stage.plate && s.stage.l
 const cast = readJson(path.join(dir, "h2", "cast.json")).characters || {};
 const HERO = Object.entries(cast).find(([, c]) => c.role === "protagonist")?.[0] || "you";
 const E = loadEngine(dir);
-const WVAR = new Set(Object.keys((E.ctx.H2_DATA.world || {}).variants || {}));
+const WVAR = new Set(Object.entries((E.ctx.H2_DATA.world || {}).variants || {}).filter(([, v]) => (v && v.kind) !== "human").map(([k]) => k)); // living world variants (E039 `zbrl_*` inmates, kind "human") are people, not the dead
 const isZombie = (who) => { if (!who) return false; const id = String(who).split("@")[0]; const c = cast[id]; return (c && c.kind === "zombie") || WVAR.has(id) || /@dead|^W\d+|zombie|^dead/.test(who); };
 const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 const URGENT = /\b(pour|pours|poured|pouring|surge|surges|charge|charges|rush|rushes|stream|streams|flood|floods|swarm|swarms|stampede|race|races|burst|bursts|pound|pounds|chase|chases|lunge|lunges|run|runs|sprint|sprints|come at|pile)\b/i;

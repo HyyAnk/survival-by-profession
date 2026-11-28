@@ -12,6 +12,7 @@ each part against its clauses and prints, per beat, the shot · video time · cl
 | SLOWMO | a part with no slow motion at all, on its biggest kill moment (≥ 3 kills in one shot) or the mass kill (frontmatter `mass_kill.day`) | `stage.slowmo: { at, dur: 0.6 }` at the peak contact — one or two per part, never on every kill |
 | STILL | a shot ≥ 6 s with a still camera and nothing moving: no step that moves a body, no moving crowd, object or air | a slow drift (cam from → to, zoom + 4–8 %), small acting with a purpose, `motes`, or two shots |
 | MOTES | a scene lit by fire or a night lamp (bonfire / fire / torch / `stage.lights`) with no air anywhere (a warm `glow` with r ≥ 30 has its own dust: not flagged) | `{ type: "motes", kind: "ash", area }` by a fire; `dust` / `moths` with `light` in a lamp |
+| TALK | (owner 2026-11-28, E040 18:20) ≥ 18 s of one scene on one plate where people only talk: no fight, nobody walks or works, no visual aid (`briefing`, `tactical_card`, paper, screen, phone, sign, writing), no insert layout and no cutaway plate | OBJ `briefing` showing what they talk about (guide/briefing.md: bars / trend / compare / progress / radar / route / checklist), a cutaway to the thing on another plate, or real action while they talk |
 
 Not flagged: memory and recap shots, a person who is only talked about (absent from the stage), dialogue lines for NOTICE, a word
 about animals ("frightened cattle").

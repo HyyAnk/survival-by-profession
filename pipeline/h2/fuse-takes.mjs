@@ -876,7 +876,7 @@ export function applyFuseTakes(dir, plan, opts = {}) {
   const minLen = opts.minLen ?? 2;
   const onlyParts = opts.parts ? new Set(opts.parts) : null;
   const E = loadEngine(dir);
-  const worldVars = new Set(Object.keys((E.ctx.H2_DATA.world || {}).variants || {}));
+  const worldVars = new Set(Object.entries((E.ctx.H2_DATA.world || {}).variants || {}).filter(([, v]) => (v && v.kind) !== "human").map(([k]) => k)); // living variants (kind "human") are people
 
   const shots = plan.shots || [];
   const byIdStart = new Map(shots.map((s) => [s.id, s.start ?? 0]));
