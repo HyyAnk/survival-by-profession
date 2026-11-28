@@ -15,7 +15,10 @@
 // (report `splits`). Rules in docs/h2-engine-passes.md "Master Take".
 //
 // Usage:
-//   node pipeline/h2/fuse-takes.mjs <ep dir> [--dry] [--min 3] [--parts 1,2]
+//   node pipeline/h2/fuse-takes.mjs <ep dir> [--dry] [--min 3] [--parts 1,2] [--preroll]
+// Pre-roll (2026-11-28, opt-in: cast.json `fuse_preroll: 1` or --preroll): a bridge walk between two shots of a take starts in the idle
+// tail of the shot before and arrives as the next line starts, instead of eating the head of that line. Try it on a short window first:
+//   node pipeline/h2/take-lab.mjs <ep dir> --from <shot id> --to <shot id>
 // Also invoked automatically by `merge.mjs` (before `applyCarry`) when `h2/cast.json` has `"fuse_takes": 1`.
 
 import fs from "node:fs";
@@ -280,7 +283,8 @@ function canFusePair(a, b, plan) {
   return { ok: true };
 }
 
-function fuseRun(E, runShots, cast, worldVars) {
+function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
+  const preroll = !!fopts.preroll, trace = fopts.trace || null;
   const castChars = cast.characters || {};
   const t0 = runShots[0].start;
   const t1 = runShots[runShots.length - 1].end;
@@ -519,6 +523,7 @@ function fuseRun(E, runShots, cast, worldVars) {
         if (!hasEarlyTurnOrAct) newSteps.push({ t: r3(m.off + 0.02), face: a.face });
       }
 
+      let bridged = false;
       // Skip position-reconciliation walk for seated / riding actors (mg_post gunners, seated drivers)
       const isRider = !!(a.ride || a.seat || M.actor.ride || M.actor.seat);
       const keepY = !(a.ground || prevEnd.ground);
@@ -547,6 +552,7 @@ function fuseRun(E, runShots, cast, worldVars) {
           let dur = Math.min(1.0, Math.max(0.25, dist / (dist > 170 ? 310 : 150)));
           const lim = Math.min(firstGo ? firstGo.t - m.off - 0.06 : 99, firstAct ? firstAct.t - m.off - 0.08 : 99);
           dur = Math.min(dur, lim);
+          let tStart = m.off + 0.01, pre = 0, absorb = false;
           // JUMP guard (round 3, 2026-11-27: E040 sh_s1_040..044 Tanner, a bad right leg, sat on the floor and slid 361 px in 0.56 s):
           // a bridge walk is only for someone who can walk there believably — on their feet, no bad leg, not bound, at a human pace.
           // Seated / lying / bound / bad-leg figures always keep the cut (the camera may pan onto them later in the shot); a bridge that
@@ -554,19 +560,49 @@ function fuseRun(E, runShots, cast, worldVars) {
           const h = Math.max(40, prevEnd.h || curStart.h || 200);
           const why = [];
           const wasHidden = !!prevEnd.hidden || prevEnd.shown === false; // nobody saw where it ended: a re-entry, not a slide
-          if (GROUNDED.test(prevEnd.pose || "") || GROUNDED.test(curStart.pose || "")) why.push("pose");
-          if (a.bound || M.actor.bound || hasBadLeg(M, a, m)) why.push("injury");
-          const fast = dur < 0.4 || dist / Math.max(0.05, dur) > 3.0 * h;
+          const grounded = GROUNDED.test(prevEnd.pose || "") || GROUNDED.test(curStart.pose || "");
+          const tied = !!(a.bound || M.actor.bound), badLeg = !tied && hasBadLeg(M, a, m);
+          if (grounded) why.push("pose");
+          if (tied || badLeg) why.push("injury");
+          let idle = null;
+          if (preroll && !wasHidden) {
+            // BRIDGE v2 (opt-in `fuse_preroll`, 2026-11-28; take-lab on E040: most "jump" cuts were 8–45 px drifts, cut only because a
+            // 0.25 s correction counted as "fast"):
+            //  · a drift ≤ 0.1 figure heights is absorbed — the figure stays where it stood (nobody sees 14 px; a slide would show);
+            //  · a drift ≤ 0.3 figure heights by someone on their feet is a step — a bad leg limps it, no cut;
+            //  · PRE-ROLL: the walk sets off in the idle tail of the shot before (after its last step there has finished) and arrives
+            //    as the next line starts, instead of eating the head of that line (the action written for the clause came late);
+            //  · "fast" means fast: over 3 figure heights / s, or a long way in under 0.4 s.
+            const tiny = Math.max(14, 0.1 * h), small = 0.3 * h;
+            if (dist <= tiny) { absorb = true; why.length = 0; }
+            else if (dist <= small && !grounded && !tied) why.length = 0;
+            if (!absorb && !why.length) {
+              idle = idleFrom(M, m, measured, keyMaps);
+              const pace = badLeg ? 90 : dist > 170 ? 260 : 150;
+              const natural = Math.min(1.6, Math.max(0.35, dist / pace));
+              const earliest = Math.max(idle + 0.12, m.off - PREROLL_MAX, m.off - (m.j > 0 ? measured[m.j - 1].d : 0) + 0.3);
+              // arrive as the line starts when the tail allows it, at the latest 0.3 s in (and before the shot's first action)
+              const arriveBy = Math.min(Math.max(earliest + natural, m.off + 0.05), m.off + Math.max(0, Math.min(lim, 0.3)));
+              const st = Math.max(earliest, arriveBy - natural);
+              if (arriveBy - st > dur) { tStart = Math.min(st, m.off + 0.01); dur = arriveBy - tStart; pre = Math.max(0, m.off - tStart); }
+            }
+          }
+          const speed = dist / Math.max(0.05, dur);
+          const fast = preroll ? speed > 3.0 * h || (dur < 0.4 && dist > 0.3 * h) : dur < 0.4 || speed > 3.0 * h;
           const visible = seenAt(m.j, prevEnd.x, prevEnd.y, h) || seenAt(m.j, curStart.x, curStart.y, h);
-          if (fast && visible) why.push("speed");
-          if (why.length && !wasHidden) addSplit(m.j, `jump:${M.key}(${why.join("+")})`);
+          if (fast && visible && !absorb) why.push("speed");
+          if (absorb) {
+            // stays put: the next shot's steps start from where it stood
+          } else if (why.length && !wasHidden) addSplit(m.j, `jump:${M.key}(${why.join("+")})`);
           else if (wasHidden) {
             // hidden at the end of the shot before: move it to its planned start while still hidden (it shows at m.off) — a walk after the
             // show would slide it across the picture
             newSteps.push({ t: r3(Math.max(0, m.off - 0.05)), go: { to: [Math.round(curStart.x), keepY ? Math.round(curStart.y) : Math.round(prevEnd.y)], gait: "walk", dur: 0.03 } });
           } else if (dur >= 0.16 && dist / dur <= 750) {
-            newSteps.push({ t: r3(m.off + 0.01), go: { to: [Math.round(curStart.x), keepY ? Math.round(curStart.y) : Math.round(prevEnd.y)], gait: dist / dur > 230 ? "run" : "walk", dur: r2(dur) } });
+            newSteps.push({ t: r3(tStart), go: { to: [Math.round(curStart.x), keepY ? Math.round(curStart.y) : Math.round(prevEnd.y)], gait: dist / dur > 230 ? "run" : "walk", dur: r2(dur) } });
+            bridged = true;
           }
+          if (trace) trace.push({ at: m.s.id, key: M.key, dist: Math.round(dist), dur: r2(dur), pre: r2(pre), speedH: r2(speed / h), lim: r2(Math.min(lim, 99)), split: why.length && !wasHidden && !absorb ? why.join("+") : null, absorb, idle: idle == null ? null : r2(idle - m.off), dropped: !absorb && !why.length && !wasHidden && !(dur >= 0.16 && dist / dur <= 750) });
         }
       }
 
@@ -574,7 +610,9 @@ function fuseRun(E, runShots, cast, worldVars) {
       const np = poseStr(a.pose), pp = poseStr(prevEnd.pose);
       const hasEarlyPose = shiftedDo.some((q) => typeof q.t === "number" && q.t <= m.off + 0.85 && (q.pose || q.brace || q.cycle || q.go || Object.keys(q).some((k) => ACT.test(k))));
       if (np && np !== pp && !hasEarlyPose) {
-        newSteps.push({ t: r3(m.off), pose: np, blend: 0.28 });
+        // pre-roll: an idle figure settles into the new pose as the line before ends, so it holds it when the next line starts
+        const pt = preroll && !bridged && !M.hidden ? Math.max(m.off - 0.28, idleFrom(M, m, measured, keyMaps) + 0.05) : m.off;
+        newSteps.push({ t: r3(Math.min(m.off, pt)), pose: np, blend: 0.28 });
       }
 
       M.actor.do.push(...newSteps, ...shiftedDo);
@@ -759,7 +797,7 @@ function fuseRun(E, runShots, cast, worldVars) {
   }
 
   if (splits.size) {
-    return { ok: false, splits: [...splits.entries()].sort((p, q) => p[0] - q[0]).map(([j, why]) => ({ j, why: why.join(" ") })) };
+    return { ok: false, splits: [...splits.entries()].sort((p, q) => p[0] - q[0]).map(([j, why]) => ({ j, why: why.join(" ") })), bridges: trace };
   }
 
   // Assemble the Master Stage
@@ -795,7 +833,30 @@ function fuseRun(E, runShots, cast, worldVars) {
     return { ok: false, err: `engine error: ${String(e && e.message || e).slice(0, 120)}` };
   }
 
-  return { ok: true, masterId, totalDur, masterStage, ids: runShots.map((s) => s.id) };
+  return { ok: true, masterId, totalDur, masterStage, ids: runShots.map((s) => s.id), bridges: trace };
+}
+
+// PRE-ROLL (2026-11-28): how far back into the shot before a bridge walk may start, and when a figure's last step there is over
+const PREROLL_MAX = 1.2;
+const STEP_BUSY = /^(strike|fend|pin|combo|shoot|trip|takedown|clinch|slam|grip|grab|kick|stab|shove|push|attack|aim|fire|reload|lift|set_down|support|carry|treat|hurt|draw|stow|swap|notice|embrace|help_up|tend|climb|cross|rise|getup|emerge|throw|pour|tap|write|use|hit)$/;
+function stepEnd(q) {
+  if (q.go) return q.t + (q.go.dur || 0.8);
+  if (q.cycle) return q.dur != null ? q.t + q.dur : Infinity; // a running cycle (shuffle, talk …) owns the figure
+  if (q.combo) return q.t + 0.5 * Math.max(2, Array.isArray(q.combo) ? q.combo.length : (q.combo.moves || []).length || 2);
+  if (q.reload) return q.t + 1.6;
+  const busy = Object.keys(q).find((k) => STEP_BUSY.test(k));
+  if (busy) return q.t + (typeof q[busy] === "object" && q[busy] && q[busy].dur ? q[busy].dur : 0.9);
+  if (q.pose) return q.t + (q.blend || 0.3);
+  return q.t + 0.3;
+}
+function idleFrom(M, m, measured, keyMaps) {
+  let end = -Infinity;
+  for (const q of M.actor.do || []) if (q && typeof q.t === "number" && q.t < m.off) end = Math.max(end, stepEnd(q));
+  for (let k = 0; k < m.j; k++) for (const o of measured[k].s.stage.objects || []) {
+    if (o.type !== "gunfire" || (keyMaps[k].get(o.actor) || o.actor) !== M.key) continue;
+    for (const x of o.shots || []) { const t = typeof x === "number" ? x : x && x.t; if (typeof t === "number") end = Math.max(end, measured[k].off + t + 0.35); }
+  }
+  return end;
 }
 
 function lastGoEndTime(doList) {
@@ -848,14 +909,19 @@ export function applyFuseTakes(dir, plan, opts = {}) {
   }
   if (cur.length >= minLen) runs.push(cur);
 
+  // pre-roll bridge walks into the shot before (2026-11-28): opt-in per episode (cast.json `fuse_preroll: 1`) or by the caller
+  const preroll = opts.preroll ?? !!cast.fuse_preroll;
   const rep = { runs: runs.length, fused: 0, shotsFused: 0, failed: [], splits: [], items: [] };
+  if (opts.trace) rep.bridges = [];
   const queue = [...runs];
   while (queue.length) {
     const run = queue.shift();
-    const res = fuseRun(E, run, cast, worldVars);
+    const trace = opts.trace ? [] : null;
+    const res = fuseRun(E, run, cast, worldVars, { preroll, trace });
     if (!res.ok && res.splits) {
       // keep a real cut at every POP boundary and fuse the pieces on each side (carry.mjs handles those cuts as before)
       let from = 0;
+      if (rep.bridges && res.bridges) rep.splitBridges = (rep.splitBridges || []).concat(res.bridges.filter((x) => x.split));
       for (const sp of res.splits) {
         rep.splits.push({ at: run[sp.j].id, part: run[sp.j].story_part, plate: run[0].stage.plate, why: sp.why });
         if (sp.j - from >= minLen) queue.push(run.slice(from, sp.j));
@@ -885,6 +951,7 @@ export function applyFuseTakes(dir, plan, opts = {}) {
       s.stage = st;
     }
     rep.fused++;
+    if (rep.bridges && res.bridges) rep.bridges.push(...res.bridges);
     rep.shotsFused += run.length;
     rep.items.push({
       master: res.masterId,
@@ -917,7 +984,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const parts = pi >= 0 ? String(args[pi + 1]).split(",").map(Number).filter(Boolean) : null;
   const sp = path.join(dir, "shots.json");
   const plan = readJson(sp);
-  const rep = applyFuseTakes(dir, plan, { force: true, minLen, parts, report: !dry });
+  const rep = applyFuseTakes(dir, plan, { force: true, minLen, parts, report: !dry, ...(args.includes("--preroll") ? { preroll: true } : {}) });
   if (!dry) writeJson(sp, plan);
   if (dry && rep) {
     for (const it of rep.items) {
