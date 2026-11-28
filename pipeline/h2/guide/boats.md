@@ -2,6 +2,7 @@
 
 Boats (launch, cruiser, lifeboat, trawler, ferry, rowboat, houseboat): riders, wakes, waves, sea dead; captain props and headwear.
 Part of `pipeline/h2/H2_SHOT_GUIDE.md` (read the core first; names → modules in `pipeline/h2/ENGINE_INDEX.md`).
+**One step for every vehicle**: `board { vehicle: "<boat id>" }` / `alight { vehicle, to }` on a boat run as this module's `board { boat }` / `ashore { to }` (`guide/boarding.md`).
 
 **Engine pass (H2-E006, 2026-10-21):**
 - **Boats**: `{ type: "boat", id, kind: "launch"|"cruiser"|"lifeboat"|"trawler"|"ferry", x, y (the WATERLINE under the hull's middle), s?,

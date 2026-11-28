@@ -4,7 +4,7 @@
 // actor (`show: true`, or an actor that starts `hidden`) or HIDES one (`hide: true`) mid-shot makes him appear / disappear on the spot.
 // For every such step this mounts the shot and looks at the frame just after it:
 //   POPIN   he shows up inside the picture (more than 6 % in from every edge) — bring him in: walk / run in from off-frame, out of a door
-//           (a hinge / rolldoor), out of a vehicle (`get_out`), up through the floor (`emerge`), out of a wall (`wall_out`), out of the
+//           (a hinge / rolldoor), out of a vehicle (`alight` / `get_out`), up through the floor (`emerge`), out of a wall (`wall_out`), out of the
 //           water (`surface`), down a rope … or start him in the shot from t 0
 //   VANISH  he disappears inside the picture without leaving it — walk him out of frame / through a door, `get_in` a vehicle, or `fade`
 // A show / hide at the same moment on two copies of one person (a rider ↔ his twin on foot) is the vehicle case: use `get_out` / `get_in`.
@@ -26,7 +26,7 @@ if (args.includes("--check")) {
   const { applyCarry } = await import("./carry.mjs"); applyCarry(dir, plan, { report: false, quiet: true });
 }
 const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
-const SAFE = /^(get_out|get_in|emerge|wall_out|surface|climb_out|climb_cab|mount|dismount|rope|fast_rope|abseil|drop_in|enter|exit)$/;
+const SAFE = /^(board|alight|get_out|get_in|emerge|wall_out|surface|climb_out|climb_cab|mount|dismount|rope|fast_rope|abseil|drop_in|enter|exit)$/;
 const E = loadEngine(dir), out = [];
 const META = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, "h2", "plates_meta.json"), "utf8")); } catch { return {}; } })();
 for (const s of collapseTakes(plan.shots)) {

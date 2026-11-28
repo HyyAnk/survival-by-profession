@@ -2,6 +2,7 @@
 
 Flying: fighter jets, cockpit/pilot's-eye shots, airflow, missiles, flight feel (E022).
 Part of `pipeline/h2/H2_SHOT_GUIDE.md` (read the core first; names → modules in `pipeline/h2/ENGINE_INDEX.md`).
+**Getting on / off aircraft and helicopters** (airstairs / a jet bridge / the escape slide / a cockpit ladder, a helicopter door or skid under the rotor, the rear ramp, the winch hoist): steps `board` / `alight` — `guide/boarding.md`.
 
 ## H2-E022 engine pass (fighter pilot)
 

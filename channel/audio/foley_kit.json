@@ -1356,6 +1356,79 @@
     ],
     "wx-umbrella": [
       "fol-wx-umbrella-1"
+    ],
+    "bd-car-open": [
+      "fol-bd-car-open-1",
+      "fol-bd-car-open-2"
+    ],
+    "bd-car-close": [
+      "fol-bd-car-close-1",
+      "fol-bd-car-close-2"
+    ],
+    "bd-car-slam": [
+      "fol-bd-car-slam-1",
+      "fol-bd-car-slam-2"
+    ],
+    "bd-truck-open": [
+      "fol-bd-truck-open-1"
+    ],
+    "bd-truck-slam": [
+      "fol-bd-truck-slam-1"
+    ],
+    "bd-slide-door": [
+      "fol-bd-slide-door-1",
+      "fol-bd-slide-door-2",
+      "fol-bd-slide-door-3"
+    ],
+    "bd-bus-door": [
+      "fol-bd-bus-door-1",
+      "fol-bd-bus-door-2"
+    ],
+    "bd-train-door": [
+      "fol-bd-train-door-1",
+      "fol-bd-train-door-2"
+    ],
+    "bd-train-chime": [
+      "fol-bd-train-chime-1",
+      "fol-bd-train-chime-2"
+    ],
+    "bd-ramp": [
+      "fol-bd-ramp-1",
+      "fol-bd-ramp-2"
+    ],
+    "bd-tailgate": [
+      "fol-bd-tailgate-1",
+      "fol-bd-tailgate-2"
+    ],
+    "bd-hatch": [
+      "fol-bd-hatch-1",
+      "fol-bd-hatch-2"
+    ],
+    "bd-land-metal": [
+      "fol-bd-land-metal-1"
+    ],
+    "bd-roll": [
+      "fol-bd-roll-1",
+      "fol-bd-roll-2",
+      "fol-bd-roll-3"
+    ],
+    "bd-rotor": [
+      "fol-bd-rotor-1",
+      "fol-bd-rotor-2"
+    ],
+    "bd-winch": [
+      "fol-bd-winch-1"
+    ],
+    "bd-slide": [
+      "fol-bd-slide-1"
+    ],
+    "bd-slide-down": [
+      "fol-bd-slide-down-1"
+    ],
+    "bd-bang": [
+      "fol-bd-bang-1",
+      "fol-bd-bang-2",
+      "fol-bd-bang-3"
     ]
   },
   "updated": "2026-11-25"
