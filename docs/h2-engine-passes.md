@@ -127,3 +127,16 @@ Each level is also a per-shot field for an older level — `guide/everyday-actin
 - **Foley** `foley.mjs` block `scav` (H2Stage.SCAV.events: wood-pick / cp-plastic on a pick, cp-cloth into a bag or the pack, wood-place on a
   table, sl-clatter-can / cp-plastic / sl-bottle-smash on landing) — only the new objects / steps make events.
 - Guide `pipeline/h2/guide/scavenge.md`; demo `episodes/H2-E030_unemployed_zombie/h2/_demo/scavenge_demo.json`.
+
+## Time-lapse (2026-11-28, no motion level, opt-in)
+
+- **Engine** `channel/h2/src/stage/99zf_timelapse.js`: `stage.timelapse` → a day clock p (0 first light … 0.1 day … 0.62 sun going … 0.74
+  night) running `days` times over the shot. Frame hook `timelapse` (order 3): the light variants (`plates.day/night/dusk/dawn`, each placed
+  with its own `__ext` margins) cross-fade in a group at the bottom of the back layer + inside every plate cut-out; a tint rect (the whole
+  cycle over one plate, or only the dusk orange over the variants); the `sun` patch (blurred polygon, screen blend) sliding by `shift`; the
+  chalk `tally` (marks before the shot + one drawn on at each first light inside it). Mount pre hook `timelapse`: actor `routine` / `night` →
+  ordinary go / pose / prop / cycle steps per day; `S._tlwarn` (missing variant plate, < 1.2 s a day, unknown spot). `H2Stage.TLAPSE` =
+  phase / dayK / plates / summary.
+- **Pipeline**: build.mjs + preview.mjs ship the variant plates (+ `__ext`) like plate_fade twins; carry.mjs cuts into / out of a
+  time-lapse shot ("time-lapse"); fuse-takes keeps its cut (a stage field of its own). validate prints `timelapse:` warnings.
+- Guide `pipeline/h2/guide/timelapse.md`; demo `episodes/H2-E030_unemployed_zombie/h2/_demo/timelapse_demo.json`.
