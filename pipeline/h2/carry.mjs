@@ -241,7 +241,7 @@ export function applyCarry(dir, plan, opts = {}) {
     rep.boundaries++;
     const bar = String(next.bar || (plan.scenes && plan.scenes[next.scene] && plan.scenes[next.scene].bar) || "");
     const why = SKIP_SCENE.test(bar) ? "cold open / recap" : next.cut ? `cut: ${next.cut}` : next.stage.cut ? `cut: ${next.stage.cut}` : next.transition || next.stage.transition ? "transition" :
-      TIME_SKIP.test(String(next.narration || "")) ? "time skip in the line" : next.stage.feed || prev.stage.feed ? "feed" : null;
+      TIME_SKIP.test(String(next.narration || "")) ? "time skip in the line" : next.stage.feed || prev.stage.feed ? "feed" : next.stage.timelapse || prev.stage.timelapse ? "time-lapse" : null;
     if (why) { rep.cut++; add("SKIP", prev, next, why); continue; }
     const was = JSON.parse(JSON.stringify(next.stage.actors || []));
     try {
