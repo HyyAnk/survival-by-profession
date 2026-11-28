@@ -78,6 +78,7 @@ for (const s of shots) {
         const u = segX(q, p, ob.line[0], ob.line[1]); if (u == null) continue;
         if ((ob.gaps || []).some(([a, b]) => u >= a && u <= b)) continue;
         if (C.stands && !C.stands(ob, t)) continue; // a drawn fence that has gone down
+        if (pushDown(S, ob, t)) continue; // E039 backlog: a plates_meta pushable / pushable object of the same name pushed over earlier in the shot
         if (plans.some((P) => P.A === A && P.ob.name === ob.name && t >= P.tA - 0.25 && t <= P.t1 + 0.35)) continue;
         if (c.down || c.haul) continue;
         const k = A.key + "|" + ob.name; if (said.has(k)) continue; said.add(k);
@@ -86,6 +87,12 @@ for (const s of shots) {
     }
   }
   for (const r of C.check(S)) add(r.code, s, r.actor, r.msg.replace(/^[^:]+:\s*/, ""));
+}
+// the crowd-push pass's state of a pushable sharing the obstacle's name (motion 48: it can be pushed over mid-shot): down = tipped past 45°
+function pushDown(S, ob, t) {
+  const P = E.H2Stage.PUSH; if (!P || !P.state) return false;
+  for (const x of S._cp48items || []) { const it = x.it, o = it && it.o; if (!o || !(it.obstacle === ob.name || o.name === ob.name || o.id === ob.name)) continue; const st = P.state(o, t); if (st && st.ang > 45) return true; }
+  return false;
 }
 const report = args.includes("--report");
 for (const r of rows) console.log(`${r.code.padEnd(8)} ${r.id}  ${r.vt}  ${r.key}  ${r.msg}`);

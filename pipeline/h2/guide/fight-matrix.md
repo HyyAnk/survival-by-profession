@@ -390,3 +390,11 @@ A carbine / rifle with `bayonet: true` in hand 1 (the shot's `prop`, not `prop2`
   reach-check measures the blade from its point (the `thrust` in the name). Written `aim` / `aim_up` + `tool` strikes are unchanged.
 - Kill falls: kind `thrust` (back / knees / thrown). Demo: `episodes/H2-E018_teacher_zombie/h2/_demo/v13f_gen.mjs` → `v13f_fight.json`
   shots `v13f_bayo_open` (placed, `auto` = bayo, a crouched one, one on the floor), `v13f_bayo_bench` (`step: false` across a bench).
+
+## Motion 50 — a go before a strike (2026-11-28, E039 backlog)
+
+At motion ≥ 50 a long step-in (> 14 units) right after a finished `go` is folded into that go (engine `99zb_fix50.js`): the attacker
+walks straight to the spot the blow needs instead of stopping where the plan guessed and lunging the rest in the swing (E039
+sh_s3_034_2: a back-off go, then a 146 px lunge in 0.25 s). The contact spot is the same. A walk that would have to hurry becomes a
+run / sprint; a back-off that would now have to reverse becomes a plain walk facing the blow. Plans can still write the go to a
+rough spot — but a go that is still walking when the blow's swing starts is left as it was (end the go before the wind-up).

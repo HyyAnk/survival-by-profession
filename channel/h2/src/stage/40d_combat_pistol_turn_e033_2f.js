@@ -553,7 +553,7 @@
           K = { ...K, pose: fb[0], wind: fb[1] || undefined, step: false, ...(fb[3] && M10() ? { tool: fb[3] } : {}) }; s.strike = K;
           if (M14() && KICK14[fb[0]] && K.hit && K.hit.push) { K = { ...K, hit: { ...K.hit, push: 18, pose: "hit_gut" } }; s.strike = K; } // M14: the set-up kick drives it back a step (folded), the kill steps in // motion 10: the long weapon's end is the striking point
           if (Math.abs(fb[2]) > 0.5) { const sd = Math.sign(spotBefore(B, T).x - (spotBefore(A, T).x + shifted)) || faceBefore(A, T), hsf = hsStrike(S, A, T), t0 = T - W.swing - (K.wind ? W.wind * 0.5 : 0.14);
-            extra.push({ t: t0, slide: { d: Math.abs(fb[2]), dir: sd * Math.sign(fb[2]), dur: T - t0 } });
+            extra.push({ t: t0, slide: { d: Math.abs(fb[2]), dir: sd * Math.sign(fb[2]), dur: T - t0, ...(strictFin ? {} : { _si: T }) } });
             if (strictFin) extra.push({ t: T + W.hold + 0.02, slide: { d: Math.abs(fb[2]), dir: -sd * Math.sign(fb[2]), dur: 0.16 } }); // back out to the held spot
             else shifted += sd * Math.sign(fb[2]) * Math.abs(fb[2]) * hsf; }
         }
@@ -578,7 +578,7 @@
           const side = kn26 && sp[0] > 75 ? Math.sign(xHead - xa) || sa.f : bodyDir ? bodyDir : Math.sign(xHead - xa) || sa.f;
           const want = xHead - side * (sp[0] + (kn26 && kn26.J ? 5 : 0)) * hs, dx = want - xa, t0 = T - W.swing - (K.wind ? W.wind * 0.5 : 0.14); // motion 26: a knocked-down body — a step clear of its head
           if (side !== sa.f) extra.push({ t: T - W.swing - (K.wind ? W.wind : 0) - 0.06, face: side });
-          if (Math.abs(dx) > 2) { extra.push({ t: t0, slide: { d: Math.abs(dx) / hs, dir: Math.sign(dx), dur: T - t0 } }); shifted += dx; }
+          if (Math.abs(dx) > 2) { extra.push({ t: t0, slide: { d: Math.abs(dx) / hs, dir: Math.sign(dx), dur: T - t0, _si: T } }); shifted += dx; }
           if (Pb.squashY) { K = { ...K, hit: { lean: 0, ht: 0, push: 0, ...(K.hit || {}) } }; if (K.down === undefined) K.down = "still"; } // lying along the depth
           else if (Pb.rot) { // a body already on the floor: the blow drives the head DOWN (no throw back, no slide), then it goes still where it lies
             K = { ...K, hit: { lean: Pb.rot > 0 ? 6 : 0, ht: Pb.rot > 0 ? 10 : 0, push: 0, ...(K.hit || {}) } };
@@ -598,7 +598,7 @@
           let tB13 = t0; // M13: a step back starts with the wind-up (a half step out, not a jump in the swing's 2–3 frames)
           if (M13()) { if (dx * side < 0) { dx = -side * Math.min(Math.abs(dx), BACK13_STEP * hs); tB13 = T - Math.max(W.swing + (K.wind ? W.wind : 0.2), 0.28); } else { const room = Math.max(0, Math.abs(xb13 + (M14() && kn ? kn.dx : 0) - xa) - 18 * hb); dx = side * Math.min(Math.abs(dx), room); } want = xa + dx; }
           if (side !== sa.f) extra.push({ t: T - W.swing - (K.wind ? W.wind : 0) - 0.06, face: side });
-          if (Math.abs(dx) > 2) { extra.push({ t: tB13, slide: { d: Math.abs(dx) / hs, dir: Math.sign(dx), dur: T - tB13 } }); shifted += dx; }
+          if (Math.abs(dx) > 2) { extra.push({ t: tB13, slide: { d: Math.abs(dx) / hs, dir: Math.sign(dx), dur: T - tB13, _si: T } }); shifted += dx; }
         } else if (B && K.pose && K.step !== false) {
           const xa = spotBefore(A, T).x + shifted, xb = spotBefore(B, T).x + (M8() && K._afterFin ? ((knockAt(S, B, T) || {}).dx || 0) : 0), side = Math.sign(xb - xa) || 1, fs = side * faceBefore(A, T); // motion 8: where a set-up blow pushed it
           const RP = M8() && K._varied && !K._noAlign ? K._varied : K.pose; // motion 8: a varied blow steps in as the written one, then _dx eases it
@@ -611,7 +611,7 @@
           const need = Math.max(...xs) * hs + 2 * hb + (K._sh40 || 0) * hs /* motion 40: a riot shield in hand 0 reaches ≈ 12 past the fist */ - (K.clash && H2_E026SW ? H2_E026SW.clashBack(B, T, K.pose) * hb : 0) - (K._fin ? 3 * hb : 0), gap = Math.abs(xb - xa); // H2-E026: a clash stops at the other blade; motion 8: a set-up kick lands IN the body
           if (gap - need > 4) {
             const t0 = T - W.swing - (K.wind ? W.wind * 0.5 : 0.14);
-            extra.push({ t: t0, slide: { d: (gap - need) / hs, dir: side, dur: T - t0 } });
+            extra.push({ t: t0, slide: { d: (gap - need) / hs, dir: side, dur: T - t0, _si: T } }); // _si: a step-in for the blow at T (motion 50 folds a long one into the go before it)
             shifted += side * (gap - need);
           }
         }

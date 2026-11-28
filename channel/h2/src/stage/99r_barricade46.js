@@ -483,7 +483,7 @@
           let q = Rs.reduce((r, [ax, d]) => rot(r, ax, d), p); q = [q[0], q[1] - minY, q[2]];
           if (tilt) { const c = [0, 0, bz[1]], d = [q[0] - c[0], q[1] - c[1], q[2] - c[2]], r = rot(d, "x", tilt); q = [r[0] + c[0], r[1] + c[1], r[2] + c[2]]; } // leaning back about the rear-bottom edge
           if (TP && TP.a) { const e = TP.edge, c = e === "front" ? [0, 0, bz[0]] : e === "back" ? [0, 0, bz[1]] : e === "left" ? [bx[0], 0, 0] : [bx[1], 0, 0], d = [q[0] - c[0], q[1] - c[1], q[2] - c[2]];
-            const r = e === "front" ? rot(d, "x", TP.a) : e === "back" ? rot(d, "x", -TP.a) : e === "left" ? rot(d, "z", TP.a) : rot(d, "z", -TP.a); q = [r[0] + c[0], r[1] + c[1], r[2] + c[2]]; }
+            const fb50 = FIX50.on(o) ? -1 : 1; /* motion 50: front / back turned the wrong way (sank ~60 px through the floor) */ const r = e === "front" ? rot(d, "x", fb50 * TP.a) : e === "back" ? rot(d, "x", -fb50 * TP.a) : e === "left" ? rot(d, "z", TP.a) : rot(d, "z", -TP.a); q = [r[0] + c[0], r[1] + c[1], r[2] + c[2]]; }
           return q;
         },
       };
@@ -499,13 +499,21 @@
         if (u < 1) break;
       }
       let lift = 0;
-      if (o.stack && (depth || 0) < 4) { const B = objById(S, o.stack); if (B && B.o.type === "furniture") { const P = furPos46(S, B.o, t, (depth || 0) + 1), KB = furSpec(B.o), OB = orient46(B.o, KB, t); x = P.x + (o.dx ?? 0); y = P.y + (o.dy ?? 0); lift = P.lift + OB.H - (o.sink ?? furSpec(o).sink ?? 0); const tp = topAt46(B.o, t); if (tp && !o.topple) { const fall = smooth(clamp((t - tp.at - 0.1) / 0.45, 0, 1)); lift *= 1 - fall; x += (tp.sx || 0) * 40 * fall; y += (tp.sy || 18) * fall; } } }
+      if (o.stack && (depth || 0) < 4) { const B = objById(S, o.stack); if (B && B.o.type === "furniture") { const P = furPos46(S, B.o, t, (depth || 0) + 1), KB = furSpec(B.o), OB = orient46(B.o, KB, t); x = P.x + (o.dx ?? 0); y = P.y + (o.dy ?? 0); lift = P.lift + OB.H - (o.sink ?? furSpec(o).sink ?? 0); const tp = topAt46(B.o, t);
+        // motion 50: a piece stacked on one that is already DOWN when the shot starts (topple.at ≤ 0) sits on its toppled shape
+        const down50 = tp && FIX50.on(o) && tp.at + (tp.dur ?? 0.7) <= 0;
+        if (down50) { const L50 = topH50(B.o, KB, tp), cy = Math.cos((P.yaw ?? 0) * D2R), sy = Math.sin((P.yaw ?? 0) * D2R), G0 = g3(S, P.x, P.y), Q = pj46(S, [G0[0] + L50.cx * cy + L50.cz * sy, G0[1], G0[2] - L50.cx * sy + L50.cz * cy]);
+          x = Q[0] + (o.dx ?? 0); y = Q[1] + (o.dy ?? 0); lift = P.lift + L50.h - (o.sink ?? furSpec(o).sink ?? 0); } // on top of the lying body, not over its old footprint
+        if (tp && !o.topple && !down50) { const fall = smooth(clamp((t - tp.at - 0.1) / 0.45, 0, 1)); lift *= 1 - fall; x += (tp.sx || 0) * 40 * fall; y += (tp.sy || 18) * fall; } } }
       // skid (pushed by the hits) along `push` (screen px per px of skid; default toward the camera) + shake
       const sk = kv46(o.skid, t, 0) + (o._sk46 ? kv46(o._sk46, t, 0) : 0), pd = o.push || [0, 1], pl = Math.hypot(pd[0], pd[1]) || 1;
       x += (sk * pd[0]) / pl; y += (sk * pd[1]) / pl;
       let jx = 0, jy = 0; for (const [a, d, amp] of [...(o.shake || []), ...(o._sh46 || [])]) if (t >= a && t < a + d) { const k = 1 - (t - a) / d; jx += Math.sin((t - a) * 63) * (amp ?? 3) * k; jy += Math.cos((t - a) * 47) * (amp ?? 3) * 0.3 * k; }
       return { x, y, yaw, lift, jx, jy, rock: mv * Math.sin(t * 11) * 1.2 };
     }
+    // motion 50: a piece lying where its topple left it — its height and the middle of its body in its own floor frame (x across, z back)
+    function topH50(o, K, T) { const OR = orient46(o, K, 0, { topple: { a: 90, edge: T.dir || "front" } }), Q = []; for (const P of K.parts) for (const dx of [-0.5, 0.5]) for (const dy of [0, 1]) for (const dz of [-0.5, 0.5]) Q.push(OR.f([P.c[0] + dx * P.s[0], P.c[1] + dy * P.s[1], P.c[2] + dz * P.s[2]]));
+      const mx = (i, f) => f(...Q.map((q) => q[i])); return { h: mx(1, Math.max) - Math.max(0, -mx(1, Math.min)), cx: (mx(0, Math.min) + mx(0, Math.max)) / 2, cz: (mx(2, Math.min) + mx(2, Math.max)) / 2 }; }
     function topAt46(o, t) { const T = o.topple || o._top46; if (!T || t < T.at) return null; return T; }
     function furGeom46(S, o, t) {
       const K = furSpec(o), P = furPos46(S, o, t), T = topAt46(o, t);

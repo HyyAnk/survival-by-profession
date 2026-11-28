@@ -212,6 +212,8 @@ for (const s of shots) {
     if (o.type === "shape" && /^#0[0-9a-f]{5}$/i.test(o.fill || "") && [o.alpha, ...(o.keys || []).map((k) => k[1] && k[1].alpha)].some((v) => v != null && v > 0.15 && v < 0.88)) W(s.id, "a dark shape faded over the plate looks like a fake blackout — draw the lights-off twin plate and use plate_fade");
     if (o.type === "shape" && /^#1[0-9a-f]{5}$/i.test(o.fill || "") && /Q/.test(o.d || "") && (st.actors || []).some((a) => JSON.stringify(a).includes('"phone"'))) W(s.id, 'a phone drawn from shapes — use phone_ui (chat, or app: "weather" | "alarm")');
     if (o.type === "plate_fade" && !o.plate) W(s.id, "plate_fade needs plate (the lights-off twin)");
+    // H2-E039 sh_s3_044 (backlog 2026-11-25): a shape without `d` draws d="undefined" (console errors, `hyperframes check` fails)
+    if (o.type === "shape" && (typeof o.d !== "string" || !/^\s*[Mm]/.test(o.d))) { errors++; console.log(`ERROR ${s.id}: shape object without a path — give it \`d\` (an SVG path starting with M), e.g. "M100,100 L200,100 Z"`); }
   }
   // H2-E013: road vehicles — a known kind, and riders on a seat that kind has (a typo would put them in the default seat)
   const vehicles = {};

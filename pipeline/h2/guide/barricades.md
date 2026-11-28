@@ -206,3 +206,11 @@ wrist, leaning back), `pulled_back46` (grabbed from behind), `help_pull46` (the 
 - Arms are 2-D strokes: an arm reaching straight at the camera reads as a shorter arm; give `toward` for a door on a side wall.
 - `over` arms are cut at the top edge (none hang down the near side of the wall).
 - A painted barricade / painted furniture is still occluded by plate cut-outs; this kit does not move painted things.
+
+## Motion 50 — furniture topple front / back, stacks on a fallen piece (2026-11-28)
+
+At motion ≥ 50: `topple: { dir: "front" | "back" }` falls forward (toward the camera side of the piece) / backward onto the floor —
+below 50 it turned the wrong way and sank ~60 px through the floor (E039 used a `tilt` lean instead). A piece `stack`ed on one that is
+already down when the shot starts (its topple ends at ≤ 0 s: `topple: { at: -1, dir }`) sits on top of the lying body, over its
+middle; a piece stacked on one that topples DURING the shot still slides off it as before. `dx` / `dy` on the stacked piece still
+nudge it.

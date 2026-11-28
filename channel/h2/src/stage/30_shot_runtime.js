@@ -153,6 +153,7 @@
     if (H2_E029CQB) H2_E029CQB.pre(S); // H2-E029 CQB kit: knife / pistol draws, pump, dry fire, throw_over, drag, tumble knocks, blade strikes (hand, reach, turn)
     addStrikes(S); // COMBAT: strike / hit steps → wind-up, swing, hit-stop, recoil, fall, impact and camera
     FIX18.afterStrikes(S); // H2-E018 v13 (99i): a pin's hold follows the body from where the landed thrust left him
+    FIX50.afterStrikes(S); // motion 50 (99zb_fix50.js): a long step-in right after a finished go is folded into that go
     if (H2_E026SW) H2_E026SW.post(S); // H2-E026 sword kit: blade-on-blade clashes (spark, recoil, replica fold, the snap), kill puffs
     if (H2_E029CQB) H2_E029CQB.post(S); // H2-E029 CQB kit: a dust puff on every blade kill
     if (M13()) killPuffs13(S); // M13: the dry dust puff on every melee kill (the kits' own puffs kept, never doubled)

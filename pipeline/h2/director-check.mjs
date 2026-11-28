@@ -9,6 +9,10 @@
 //           add `stage.slowmo: { at }` at its peak (one or two per part, never on every kill)
 //   STILL   a shot ≥ 6 s where nothing moves: a still camera, no step that moves a body, no moving crowd / object / air — give it a
 //           drift (`cam` from → to), idle life with a purpose, air (`motes`), or cut it in two
+//   TALK    (owner 2026-11-28, E040 18:20) ≥ TALK_S (18) s of one scene on one plate where people only talk: no fight, nobody moving,
+//           no visual aid (a `briefing` / `tactical_card` motion graphic, a paper / screen / phone, an insert) and no cutaway plate —
+//           break it up with OBJ `briefing` (bars / trend / compare / progress / radar / route / checklist, guide/briefing.md), a cutaway
+//           to what they talk about, or real action while they talk
 //   MOTES   a scene lit by fire or a night lamp (bonfire / fire / torch / stage.lights) with no air anywhere — `motes` ash near a fire,
 //           dust / moths in a lamp (a warm `glow` of r ≥ 30 already has its own dust, so it is not flagged)
 // A shot answers a code it should not get with `dirOk: ["NOTICE", …]` (or `dirOk: true`) in the part file, with a reason in `dirWhy`.
@@ -103,6 +107,17 @@ function kills(st0) {
   for (const o of st.objects || []) if (/stampede|crowd_sea|dead_sea|explosion/.test(o.type) && (o.kill || o.crush || o.type === "explosion")) { n += 6; if (typeof o.at === "number" && (t == null || o.at < t)) t = o.at; }
   return { n, t };
 }
+const TALK_S = 18;
+const AID_OBJ = new Set(["briefing", "tactical_card", "paper", "screen", "phone_ui", "tablet_ui", "notes", "word", "writing", "sign", "map", "chart", "photo"]);
+const TALK_PASSIVE = new Set([...PASSIVE, "pose", "face", "notice", "brace", "sit", "lean"]);
+// a shot where people only talk (nothing a viewer can watch but faces): no fight, nobody walks / works, no aid on screen, a full-frame layout
+function talkOnly(s) {
+  const st = s.stage; if ((s.layout && s.layout !== "full") || fightIn(st) || st.slowmo) return false;
+  for (const a of st.actors || []) { if (a.cycle || a.go || a.ride) return false; for (const q of a.do || []) if (Object.keys(q).some((k) => !TALK_PASSIVE.has(k))) return false; }
+  for (const C of st.crowd || []) if (C.go || C.kill || (C.behavior && !/^(still|stand|idle|sit|seated|mill|listen)$/.test(C.behavior))) return false;
+  for (const o of st.objects || []) if (AID_OBJ.has(o.type) || /^(vehicle|train|boat|helicopter|plane|explosion|gunfire|stampede|fire_spread)$/.test(o.type)) return false;
+  return true;
+}
 const LIGHT_OBJ = new Set(["bonfire", "fire", "path_fire", "fire_torch", "lantern", "torch", "flame_jet"]);
 
 const issues = [];
@@ -143,6 +158,11 @@ for (const f of files) {
     if (mk && mk.day != null) for (const s of shots) { const bar = (plan.scenes[s.scene] || {}).bar || ""; const m = /DAY\s+(\d+)/i.exec(bar); if (m && +m[1] === +mk.day) { const k = kills(s.stage); if (k.n >= 3 && (!best || k.n >= best.k.n)) best = { s, k, mass: true }; } }
     if (best) flag("SLOWMO", best.s, `${best.k.n} kills${best.mass ? " (the mass kill)" : ""} and no slow motion in the part`, `stage.slowmo: { at: ${best.k.t != null ? (best.k.t + 0.05).toFixed(2) : "<the peak>"}, dur: 0.6 } on this shot (guide/camera-depth.md)`);
   }
+  // TALK: a run of talk-only shots of one scene on one plate (a cutaway plate, an aid or any action breaks it)
+  { let run = [];
+    const close = () => { const t = run.reduce((m, x) => m + x.dur, 0); if (run.length && t >= TALK_S && !run.every((x) => ok(x, "TALK"))) flag("TALK", run[0], `${t.toFixed(0)} s of talk only (${run.length} shot${run.length > 1 ? "s" : ""} to ${mmss(run[run.length - 1].start + run[run.length - 1].dur)})`, "a `briefing` motion graphic of what they say (guide/briefing.md), a cutaway to it, or action while they talk"); run = []; };
+    for (const s of shots) { const prev = run[run.length - 1]; if (prev && (prev.scene !== s.scene || prev.stage.plate !== s.stage.plate)) close(); if (talkOnly(s)) run.push(s); else close(); }
+    close(); }
   // MOTES per scene
   const scenes = {};
   for (const s of shots) (scenes[s.scene] ||= []).push(s);

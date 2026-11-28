@@ -45,7 +45,7 @@ const meta = new Map((shotsJ.shots || shotsJ).map((s) => [s.id, s]));
 const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 
 // W01 world variants (zlab_coat, zo_office_shirt …) are the dead too (fix 2026-11-09, H2-E032: Calder's fire at them read as SITDUCK)
-const WVAR = (() => { try { return new Set(Object.keys(rj(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "channel", "h2", "worlds", "W01.json")).variants || {})); } catch { return new Set(); } })();
+const WVAR = (() => { try { return new Set(Object.entries(rj(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "channel", "h2", "worlds", "W01.json")).variants || {}).filter(([, v]) => (v && v.kind) !== "human").map(([k]) => k)); /* living variants (kind "human") are people */ } catch { return new Set(); } })();
 const isZombie = (who) => { if (!who) return false; const id = who.split("@")[0]; const c = cast[id]; return (c && c.kind === "zombie") || WVAR.has(id) || /@dead|^W\d+|zombie|^dead/.test(who); };
 const HERO = Object.entries(cast).find(([, c]) => c.role === "protagonist")?.[0] || "you";
 // combat levels (motion 10, guide/fight-levels.md): a slower level leaves longer gaps between blows — the engine fills them (set-up
