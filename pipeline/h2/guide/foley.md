@@ -119,3 +119,10 @@ rope ladders → `rs-rope-creak`, `go_under` → `splash-body`, `oar_float` → 
 library yet — generate them with the SFX fill: `sluice-gate-thud` ("a huge steel river-barrier gate leaf swinging hard against its concrete stop:
 a deep booming clang and a long metal shudder") and `crawl-brick-scrape` ("knees, elbows and boots scraping along a wet brick storm drain, someone
 crawling slowly"); until then those groups use their other sources. FOLEY_V unchanged (the engine signature already re-runs foley).
+## Weather pass (2026-11-24, FOLEY_V 17)
+`H2Stage.WX.events(S)` → `foley.mjs` (block "weather"): beds every ≈ 3.2 s — `wx-rain-light` / `wx-rain` / `wx-rain-heavy` / `wx-rain-roof` /
+`wx-rain-muffled`, `wx-wind-breeze` / `-strong` / `-gale` / `-muffled`, `wx-sand`, `wx-blizzard`, `wx-whirl`, `wx-hail` (4 s slices, 0.6 s fades,
+`foley_kit.py --bed`, mix soft) — and one-shots `wx-gust`, `wx-thunder-near` / `-far`, `wx-hail-metal`, `wx-debris-clatter` / `-soft`, `wx-bang`,
+`wx-flap`, `wx-tree-split`, `wx-fire-hiss`, `wx-umbrella`. A cue's class is its group's (rain / wind / sandst / blizzard / whirl / hail / gust /
+thunder …, `foley-lib.weatherClass`): a planned rain / wind / thunder cue covers it (a loop or `amb-` bed: the rest of the shot; a `storm` bed
+covers rain + wind); `foleyFor(cues, sfx, dur, beds)` also drops weather beds of a class the scene's own bed already plays (`beds` = its names).

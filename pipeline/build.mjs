@@ -878,7 +878,7 @@ for (const n of segNums) {
       const fx = FOLEY.shots && FOLEY.shots[s.id];
       if (!fx) foleyStat.missing++;
       else if (fx.sig !== (FOLEY_SIGS && FOLEY_SIGS.get(s.id)) && fx.sig !== foleySig(s, FOLEY_PL)) foleyStat.stale.push(s.id);
-      else for (const c of foleyFor(fx.cues, s.sfx, dur)) {
+      else for (const c of foleyFor(fx.cues, s.sfx, dur, [plan.scenes?.[String(s.scene)]?.ambience].filter(Boolean))) { // weather pass: a rain / wind scene ambience already covers the auto weather beds
         const at = t + c.at;
         if (inCold && at >= coldCut - 0.05) continue;
         const sp = (c.pan != null || c.dist != null || c.room) ? { pan: c.pan, dist: c.dist, room: !!c.room } : null;

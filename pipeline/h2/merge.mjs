@@ -205,6 +205,15 @@ for (const p of problems) log(`  ! ${p}`);
   if (rows.length > 25) log(`  ! stealth-check: … ${rows.length - 25} more in h2/stealth_check.json`);
   if (rows.length || !/clean|no stealth/.test(sum)) log(`  ! ${sum} → fix the part files (guide/stealth.md; node pipeline/h2/stealth-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
 }
+// the weather of each scene (weather pass 2026-11-24, guide/weather.md): weather-check.mjs — JUMP / INDOOR / THUNDER / STILL / PLATE / WARN (+ SWAY notes)
+{
+  const wc = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "weather-check.mjs"), dir, "--report", "--json", path.join(dir, "h2", "weather_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const lines = (wc.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^weather-check:/.test(l)) || `weather-check: failed (${(wc.stderr || "").trim().split("\n").pop() || wc.status})`;
+  const rows = lines.filter((l) => !/^weather-check:/.test(l)), bad = rows.filter((l) => !/^SWAY\b/.test(l));
+  for (const l of rows.slice(0, 25)) log(`  ${/^SWAY\b/.test(l) ? "·" : "!"} weather-check: ${l}`);
+  if (rows.length > 25) log(`  ! weather-check: … ${rows.length - 25} more in h2/weather_check.json`);
+  if (bad.length || !/clean|no weather/.test(sum)) log(`  ! ${sum} → fix the part files (guide/weather.md; node pipeline/h2/weather-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
+}
 // boats (boats 3-D pass, motion 49, guide/boats.md "Boats 3-D (motion 49)"): boat-check.mjs — OFFBOARD / LAND / WAKE / MOOR
 {
   const bc = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "boat-check.mjs"), dir, "--json", path.join(dir, "h2", "boat_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });

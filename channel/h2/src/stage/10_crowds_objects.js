@@ -212,6 +212,7 @@
         if (lk.front) { if (lk.u > 0.5) pose = z ? POSE.z_front() : m._cyc ? CYCLE[m._cyc.name](m._cyc.ph, { view: "front" }) : POSE.stand_front(); }
         else { pose = { ...pose, ht: lerp(pose.ht || 0, lk.ht, lk.u), lean: lk.lean != null ? lerp(pose.lean || 0, lk.lean, lk.u) : pose.lean }; exprOver = { gaze: lk.gaze.map((v) => v * lk.u) }; if (lk.face && lk.u > 0.5 && !(beh === "move" || beh === "pour")) face = lk.face; }
       }
+      if (C._wx) { const q = C._wx(C, m, tz, x, y, face, pose); if (q) pose = q; } // weather pass (99x_weather.js): the dead lean / stagger in the wind
       const csec = M3() && cs.mv ? secCrowd(cs.mv, tz, ms, Math.hypot(x - cs.mv.sx, y - cs.mv.sy) / strideAt(cs.mv.gait || (z ? "shamble" : "walk"), ms * 1) + m.ph) : null; // motion 3
       draw(m.F, { x, y, s: ms, face, pose, joints: riseJ || undefined, expr: z ? "zombie" : P.expr || "worried", exprOver, t: tz, noShadow: false, freeArm: m._cyc ? "both" : undefined, ...(csec ? { sec: csec } : {}) });
     }
