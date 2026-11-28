@@ -574,6 +574,18 @@ function runShot(s) {
       add("e040a", e.g, at, e.vol ?? 0.8, e.why, e.key, { pan, dist: 0, room: indoor && !/heli|mg-burst|horde/.test(e.g) });
     }
   }
+  // ---- scavenge kit (2026-11-28, no motion level: only stash objects + rummage / unpack / count_items make events): a thing picked up, into a
+  // bag / the pack (cloth), laid on a table, tossed / knocked off and landing (can clatter, plastic, glass) — H2Stage.SCAV.events
+  if (H2Stage.SCAV && H2Stage.SCAV.events) {
+    let ev = []; try { ev = H2Stage.SCAV.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const A = e.actor ? S.actors[e.actor] : null, sz = A ? sizeOf(A, at) : null;
+      if (sz && !sz.vis) continue;
+      const pan = sz ? sz.pan : Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0;
+      add("scav", e.g, at, (e.vol ?? 0.6) * (sz ? clamp(sz.k, 0.6, 1.1) : 1), e.why, e.key, { pan, dist: sz ? sz.dist : 0, room: indoor });
+    }
+  }
   // ---- small fire / cooking (2026-11-24, no motion level: only the new object types / steps make events): a match struck, a lighter flicked, a
   // ferro rod scraped, sticks laid / dropped on, sparks poked up, a blow, the crackle bed by the fire's size, gas burners, boiling, a lid
   // rattling, a kettle whistling, a pan sizzling, the hiss of a doused fire, dirt thrown, embers stamped, a candle out, stirring, pots lifted /
