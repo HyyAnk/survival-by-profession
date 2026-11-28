@@ -81,7 +81,8 @@
     function darkOf(S) {
       if (S._st49dark != null) return S._st49dark;
       const st = S.shot.stage || {}, sc = isObj(st.stealth) ? st.stealth : {};
-      let d = sc.dark != null ? +sc.dark : (st.tint ? clamp(((st.tint.alpha ?? 0.35) - 0.15) * 1.4, 0, 0.5) : 0) + (/night|dark|dusk/.test(S.plate || "") ? 0.3 : 0);
+      const dk = st.dark == null || st.dark === false ? null : st.dark === true ? 0.9 : typeof st.dark === "number" ? st.dark : isObj(st.dark) ? st.dark.k ?? 0.9 : null; // darkness pass (99zd_dark.js): a dark shot is dark for the dead too
+      let d = sc.dark != null ? +sc.dark : dk != null ? 0.7 * dk : (st.tint ? clamp(((st.tint.alpha ?? 0.35) - 0.15) * 1.4, 0, 0.5) : 0) + (/night|dark|dusk/.test(S.plate || "") ? 0.3 : 0);
       return hid(S, "_st49dark", clamp(d, 0, 0.7));
     }
     function surfK(S) {

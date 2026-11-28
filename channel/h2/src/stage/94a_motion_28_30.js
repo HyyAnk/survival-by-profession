@@ -475,7 +475,7 @@
     if (PLX28 && PLX28.FREE) PLX28.FREE.add("under_door"); // sortable at its foot line (mount29): the parallax moves it with the painted door
 
     // ================================================================ hooks
-    H2_M29 = { frame(S, t) { if (!S.m29) return; try { light29(S, t); } catch (e) { /* validator DOM */ } } };
+    H2_M29 = { frame(S, t) { if (!S.m29) return; try { light29(S, t); } catch (e) { /* validator DOM */ } }, lights: (S, t) => lights29(S, t) }; // lights: the darkness pass (99zd_dark.js) opens a pool at every light this pass knows
     HOOKS.onFrame("m29_lights", (S, t) => H2_M29.frame(S, t), 10);
     HOOKS.onMount("m29_lightAir", { pre: pre29, post: (S) => { if (S.m29) autoMotes29(S); for (const ob of S.objs) if (ob.o.type === "under_door") ob.sortable = true; } });
   }

@@ -100,3 +100,17 @@ Each level is also a per-shot field for an older level — `guide/everyday-actin
   radar / route / checklist, every word from the JSON, HUD by default, `scale` 1.2. Guide `pipeline/h2/guide/briefing.md`; demo
   `episodes/H2-E039_arms-dealer_zombie/h2/_demo/briefing_demo.json`. Gate: director-check **TALK** (≥ 18 s of talk only on one plate,
   guide/director.md).
+
+## Darkness + light beams (2026-11-28, no motion level, opt-in)
+
+- **Engine** `channel/h2/src/stage/99zd_dark.js` (+ one export line in `94a_motion_28_30.js`: `H2_M29.lights` = the motion-29 light list,
+  one line in `99w_stealth.js` darkOf: `stage.dark` → the dead's darkness 0.7 × k). `stage.dark` lays one darkness layer (`g.h2-dark`, the
+  last child of the stage svg) over plate + figures + objects, masked by every light this frame: beams (cones with a radial fall-off) and
+  pools (radial), all blurred by `soft`; beam haze + lens glows above it in screen blend. Mount pre hook `dark`: carriers (prop `torch`,
+  `phone` `torch`, headwear `headtorch`) → OBJ `light_beam`; the old drawn-cone OBJ `beam` in a dark shot → `light_beam` (its own cone off);
+  `aim` → `A._dkAim`, read by the joints hook `dark_aim` (the torch arm straightened toward the aim, side view). Frame hook `dark` (order 20,
+  after m29_lights): lights = light_beams + `dark.pools` (a lamp above the walk area = a down cone + floor pool; `stutter` / `fail` / `flicker`
+  / `keys`) + the motion-29 lights × `pool` + a muzzle-flash burst down each `gunfire` line. `H2Stage.DARK` = cfg / litAt / lights / level /
+  summary. A shot without `stage.dark` is untouched (every hook returns at once), so the regress sets stay identical.
+- **Gate** `pipeline/h2/dark-check.mjs` (h2-merge, `h2/dark_check.json`): NOLIGHT / UNSEEN / HERO / PLATE / WARN; validate prints `dark:` mount
+  warnings. Guide `pipeline/h2/guide/darkness.md`; demo `episodes/H2-E030_unemployed_zombie/h2/_demo/dark_demo.json`.
