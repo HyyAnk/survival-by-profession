@@ -163,6 +163,32 @@ const R = {
   "canopy-cut": { mix: "normal", opt: ["--first", "--len", "1.2"], src: ["canopy-crack-open", "cloth-flap-wind"] },
   "plank-creak": { mix: "soft", opt: ["--first", "--len", "1.6"], src: ["timber-creak-load", "rope-creak", "wood-creak-soft"] },
   "pole-shove": { mix: "normal", opt: ["--first", "--len", "0.7"], src: ["pole-grip-creak", "body-slam-steel-door"] },
+  // H2-E037 pass A (2026-11-29; engine H2Stage.E037A.events → pipeline/h2/foley.mjs): the scissor lift, the bale wall, the baler, the garden
+  // lights, the switch + arcs + power down, sprinklers, tyre cage, floor chain, pallet jack, singing toy, heater. SFX fill wanted (missing
+  // sources): lift-estop-clunk (a red mushroom stop slammed), bale-thud (a pressed cardboard bale dropping), baler-press (a hydraulic baler
+  // ram), toy-song-tinny (a plush toy's tinny jingle — no melody that exists), lights-blaze-hum (rows of lights clicking on with a hum).
+  "lift-motor-hum": { mix: "soft", opt: ["--first", "--len", "2.8"], src: ["scissor-lift-whine", "service-lift-hum", "hoist-motor"] },
+  "lift-estop-clunk": { mix: "loud", opt: ["--first", "--len", "0.8"], src: ["button-slam", "lift-button-punch", "breaker-clunk-big"] },
+  "lift-jolt-clank": { mix: "loud", opt: ["--first", "--len", "1.2"], src: ["lift-scrape", "barrier-step-clank", "crate-clank-steel-deck"] },
+  "rail-rattle": { mix: "normal", opt: ["--first", "--len", "1.2"], src: ["fence-rattle", "cart-rattle", "cage-rattle"] },
+  "bale-drag-scrape": { mix: "normal", opt: ["--first", "--len", "2.4"], src: ["hay-bale-drag", "sacks-drag-floor", "sack-heavy-drag"] },
+  "bale-thud": { mix: "normal", opt: ["--first", "--len", "0.8"], src: ["hay-bale-drop", "cardboard-box-bump", "throw-bag-thud"] },
+  "wire-twist": { mix: "soft", opt: ["--first", "--len", "1.6"], src: ["wire-twist-tight", "wire-twist-snip"] },
+  "bale-wall-creak": { mix: "normal", opt: ["--first", "--len", "1.0"], src: ["door-pressure-oak", "cardboard-box-shake", "rack-lift-creak"] },
+  "bale-wall-collapse": { mix: "loud", opt: ["--first", "--len", "2.6"], src: ["cage-wall-collapse", "shed-roof-collapse", "frame-collapse"] },
+  "fire-catch": { mix: "normal", opt: ["--first", "--len", "2.0"], src: ["fire-whoosh", "fire-crackle-pop"] },
+  "baler-press": { mix: "soft", opt: ["--first", "--len", "2.8"], src: ["hydraulic-jack-pump", "crane-hydraulic-lift"] },
+  "baler-eject": { mix: "normal", opt: ["--first", "--len", "1.4"], src: ["hay-bale-drag", "ramp-hydraulics-rise"] },
+  "lights-blaze-hum": { mix: "soft", opt: ["--first", "--len", "2.4"], src: ["electric-buzz-flicker", "light-switch-clunk"] },
+  "switch-throw-clunk": { mix: "loud", opt: ["--first", "--len", "0.9"], src: ["master-switch-on-clunk", "breaker-clunk-big", "master-switch-clunk"] },
+  "arc-crackle-big": { mix: "loud", opt: ["--first", "--len", "2.6"], src: ["electric-surge-water", "electric-arc-crackle", "zap-burn-crowd"] },
+  "power-down-thunk": { mix: "normal", opt: ["--first", "--len", "1.6"], src: ["power-cut-thunk", "power-down-hum", "power-down"] },
+  "sprinkler-burst": { mix: "normal", opt: ["--first", "--len", "2.8"], src: ["sprinklers-indoor-burst", "sprinklers-hiss-pitch"] },
+  "cage-roll-rattle": { mix: "normal", opt: ["--first", "--len", "2.4"], src: ["cage-trolley", "trolley-rattle-run", "cage-rattle"] },
+  "chain-snap-taut": { mix: "normal", opt: ["--first", "--len", "0.9"], src: ["hand-chain-rattle", "chain-snap-gate"] },
+  "jack-crack": { mix: "loud", opt: ["--first", "--len", "1.0"], src: ["pallet-jack", "glass-crack-strain", "bridge-crack"] },
+  "toy-song-tinny": { mix: "soft", opt: ["--first", "--len", "2.8"], src: ["song-phone-in-van", "phone-alarm-song"] },
+  "heater-hiss": { mix: "soft", opt: ["--first", "--len", "2.8"], src: ["camp-stove-hiss", "heater-hum-room"] },
   // locks pass (2026-11-24; engine H2Stage.LOCKS.events → pipeline/h2/foley.mjs): keys, a key turning / missing, bolts, padlocks, a locked
   // door / a chained gate rattling, a round off a padlock, a jamb splintering, a crowbar, picks, a keypad, a bar dropped into its brackets
   "lk-jingle": { mix: "soft", opt: ["--first", "--len", "0.7"], src: ["keys-jingle", "key-ring-jingle", "keys-jingle-small", "keys-jingle-soft"] },
