@@ -70,6 +70,8 @@
     "engine_id": "chatterbox",
     "chatterbox": {
       "model": "original",
+      "dtype": "bf16",
+      "watermark": true,
       "python": "~/.cache/sbp/chatterbox/venv/Scripts/python.exe",
       "reference": "channel/voice/ref_narrator.wav",
       "reference_note": "14.6 s narrator sample (Kokoro am_michael, Apache-2.0) used as the voice to clone; owner picked this sound on 2026-10-15 (test clip D).",
@@ -81,7 +83,8 @@
         "min_wps": 1.6,
         "max_wps": 3.8,
         "max_line_s_per_word": 0.75,
-        "retries": 2
+        "retries": 2,
+        "asr_device": "cpu"
       }
     },
     "ending_hold_s": 2.6,

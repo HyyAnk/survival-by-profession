@@ -64,6 +64,8 @@ def main():
     # cut, the plan and the images can start while the (slow) expressive voice is still being recorded.
     ap.add_argument("--estimate", action="store_true")
     ap.add_argument("--keep-timing", action="store_true")
+    ap.add_argument("--dtype", choices=["bf16", "fp32"], default=None)
+    ap.add_argument("--asr-device", choices=["cpu", "cuda"], default=None)
     a = ap.parse_args()
 
     cfg = load_json(os.path.join(ROOT, "channel", "channel.config.json"))["voice"]
@@ -90,7 +92,14 @@ def main():
         import subprocess
         cb = cfg.get("chatterbox", {})
         py = os.path.expanduser(cb.get("python", "~/.cache/sbp/chatterbox/venv/Scripts/python.exe"))
-        cmd = [py, os.path.join(ROOT, "pipeline", "tts_chatterbox.py"), ep_dir] + (["--force"] if a.force else []) + (["--only", a.only] if a.only else []) + (["--keep-timing"] if a.keep_timing else [])
+        cmd = (
+            [py, os.path.join(ROOT, "pipeline", "tts_chatterbox.py"), ep_dir]
+            + (["--force"] if a.force else [])
+            + (["--only", a.only] if a.only else [])
+            + (["--keep-timing"] if a.keep_timing else [])
+            + (["--dtype", a.dtype] if a.dtype else [])
+            + (["--asr-device", a.asr_device] if a.asr_device else [])
+        )
         # one GPU job at a time, machine-wide (owner 2026-10-24 / 2026-11-05): lib/gpu-guard.mjs waits for a running render
         # or another voice run (any session, IDE or terminal), holds the GPU lock while Chatterbox runs, then frees it
         guard = os.path.join(ROOT, "pipeline", "lib", "gpu-guard.mjs")

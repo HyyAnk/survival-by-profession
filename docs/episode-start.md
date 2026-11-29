@@ -56,7 +56,7 @@ Stop and report at any STOP.
 2b. **Voice + cut:** `node pipeline/run.mjs voice E###` → narration, `timeline.json`,
    skeleton `cast.json` + `shots.json`. Engine = `channel.config.json → voice.engine_id`: `kokoro` (flat,
    fast) or `chatterbox` (expressive; own Python 3.11 venv at `~/.cache/sbp/chatterbox/venv`, run by
-   `pipeline/tts_chatterbox.py`; per-line emotion from the script tags). Check the reported length and any line the QC flags (`! QC`) — listen, then fix with a `say`/`exaggeration` override and `--only <ids>` (after a render: add `--keep-timing`, then `run.mjs patch` — step 9 of the H2 runbook).
+   `pipeline/tts_chatterbox.py` + `pipeline/chatterbox_opt.py`: selective `bf16` on T3 & S3Gen flow estimator, offloaded conditioning encoders, Static KV Cache + CUDA Graph decoder, dynamic runaway cap, async CPU Whisper QC — ~2.2 GB VRAM, ~0.55× RTF on RTX 3050; per-line emotion from the script tags). Check the reported length and any line the QC flags (`! QC`) — listen, then fix with a `say`/`exaggeration` override and `--only <ids>` (after a render: add `--keep-timing`, then `run.mjs patch` — step 9 of the H2 runbook).
 5. **Sound:** `node pipeline/audio-lib.mjs fill E###` generates (ElevenLabs sound-generation) every
    SFX cue the plan names that the channel library lacks, from the cue's `desc`, and adds it to the
    library for future episodes. Music beds come from the channel kit (`audio-lib.mjs seed`, once).
