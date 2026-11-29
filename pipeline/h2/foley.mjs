@@ -574,6 +574,18 @@ function runShot(s) {
       add("e040a", e.g, at, e.vol ?? 0.8, e.why, e.key, { pan, dist: 0, room: indoor && !/heli|mg-burst|horde/.test(e.g) });
     }
   }
+  // ---- H2-E037 pass A (2026-11-29, no motion level: only its new object types / the switch step on a big_switch / breaker make events): the
+  // scissor lift (motor, stop, jolt, rail rattle), the bale wall (drag, thud, wiring, creak, collapse, catching), the baler, the garden-center
+  // lights blazing, the switch throw + the arcs + the power dying, the sprinklers bursting, the tyre cage, the floor chain, a pallet jack
+  // cracking, the singing toy, the heater (H2Stage.E037A.events)
+  if (H2Stage.E037A && H2Stage.E037A.events) {
+    let ev = []; try { ev = H2Stage.E037A.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const pan = Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0;
+      add("e037a", e.g, at, e.vol ?? 0.8, e.why, e.key, { pan, dist: 0, room: indoor && !/collapse|arc-crackle/.test(e.g) });
+    }
+  }
   // ---- trap kit (2026-11-29, no motion level: only trap objects + set_trap make events): a trap set (rope tie), a tripwire's cans / bells,
   // the dead pounding on stakes, a pit cover giving way + the drop (H2Stage.TRAPS.events)
   if (H2Stage.TRAPS && H2Stage.TRAPS.events) {

@@ -87,6 +87,17 @@ engine hears them at the exact frame (a body drop written at T + 0.55 doubled th
 `bullet-ricochet`, `bullet-graze-grunt`, `gun-knocked-from-hand`, `head-slam-wall` (it covers the blow's own cue), draws, pumps, drags, rolls.
 PLAN_CLASS: `kick-body` = a blow, `head-slam*` = a blow, `punch-whoosh-miss` = the swing (a hand-written one covers the foley swish).
 
+## H2-E037 pass A (2026-11-29)
+`H2Stage.E037A.events(S)` → foley.mjs (one block, after E040 pass A). Groups (pipeline/foley-kit.mjs): `scissor_lift` height moving →
+`lift-motor-hum`, `estop` → `lift-estop-clunk`, `jolt` → `lift-jolt-clank`, `sway` / `shake` → `rail-rattle` (also `lift_pov`); `bale_wall`
+gap out / back → `bale-drag-scrape` + `bale-thud`, `wired` → `wire-twist`, `hits` → `bale-wall-creak`, `break` → `bale-wall-collapse`, `burn.at`
+→ `fire-catch`; `baler` → `baler-press` / `baler-eject`; `yard_lights.blaze` → `lights-blaze-hum`; a `big_switch` / `breaker` state change →
+`switch-throw-clunk`; `arc_run` → `arc-crackle-big`; `stage.dark` keys jumping dark / a battery screen going black → `power-down-thunk`;
+`sprinkler.spray` start → `sprinkler-burst`; `tyre_cage` moves → `cage-roll-rattle`; `floor_chain.jerk` → `chain-snap-taut`;
+`pallet_jack.crack` → `jack-crack`; `singing_toy.sing` → `toy-song-tinny`; `propane_heater` → `heater-hiss`. FOLEY_V not bumped (only new
+objects make events). SFX fill wanted: `lift-estop-clunk`, `bale-thud`, `baler-press`, `toy-song-tinny`, `lights-blaze-hum` (stand-in
+sources are listed in the kit). Build the kit in the main checkout after the merge: `node pipeline/foley-kit.mjs`.
+
 ## H2-E040 pass A (2026-11-25)
 `H2Stage.E040A.events(S)` (only its new objects / steps make events; older shots hear nothing new): `tandem_heli` — `heli-rotor` (a cue
 every 2.4 s while it turns), `heli-spinup` / `heli-winddown` (its `run` window), `heli-ramp`, `heli-wash`, `heli-strain` (`overload`),

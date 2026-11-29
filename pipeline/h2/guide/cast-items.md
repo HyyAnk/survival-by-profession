@@ -1702,6 +1702,16 @@ which change what an existing `drop` step / crawl drew. Test: `episodes/H2-E018_
   near side, 9), z?, layer? }`; the rider `{ who, ride: "<id>", seat: "lie" | "lie_side" | "lie_front" }` lies along the line, scaled to fit it,
   head on the pillow (behind the rider, sorted just behind him), the blanket drawn over him. A written `pose` step still wins (sit up …). Demo KC_bed.
 
+## H2-E037 items (engine pass A, 2026-11-29) — store props
+Rig `channel/h2/src/rig/99z_e037a_props.js` (no motion level: new names only).
+- **`buster_bar`** — THE PALLET BUSTER `{ color?, grip?, lying? }`: a long steel bar, black rubber grip at the fist, a forked iron head (a
+  crossbar, two hooked claws on −x) 44 past the fist. WEAPON `buster_bar` = sledge, 46: two-hand blows like the splitting axe (`axe_split_wind`
+  → `axe_split`, strikes `pose: "auto"`); named `…_bar` so every weapon list counts it as a hand weapon (weapon-check).
+- **`conduit_staff`** `{ color?, lying? }` — a length of galvanised conduit used as a staff (Boyd's drills). WEAPON `conduit_staff` = staff, 68.
+- **`car_jack`** `{ color? ("#c8322a"), open? (0..1) }` — a scissor car jack carried by its base (`carry_front`); a tool, not a weapon.
+- The bolt cutters on the lift (Day 0) are the existing `bolt_cutters` (not a matrix weapon): give the strikes a named `pose` + `wind`
+  (`bar_swing` / `bar_chop` and their `_wind`).
+
 ## H2-E039 items (engine pass A, 2026-11-23)
 Rig: `channel/h2/src/rig/99e_e039_prison.js` (the steps in `src/stage/99q_e039_prison.js`). Opt-in names; no motion level. Demo
 `episodes/H2-E039_arms-dealer_zombie/h2/_demo/e039_A_demo.json` (shots `C_teargas`, `C_rinse`, `D_duct`, `B_generator`).

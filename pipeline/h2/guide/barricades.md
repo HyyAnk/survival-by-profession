@@ -193,6 +193,22 @@ sifting off the door's top edge per hit). Pair with `fx.shake` on the big hits /
 wrist, leaning back), `pulled_back46` (grabbed from behind), `help_pull46` (the ally), `arm_chop46_wind` → `arm_chop46`, `arm_stab46`,
 `arm_bash46_wind` → `arm_bash46`. The nailing and `hit_arm` steps build their own poses for the height they work at.
 
+## H2-E037 items (engine pass A, 2026-11-29, no motion level) — the bale wall, the baler
+Code `channel/h2/src/stage/99z_e037a_bales.js`. The furniture kinds are household pieces, so the pressed-cardboard bale is its own object.
+- **`bale_wall`** `{ id, from: [x, y], to: [x, y] (the floor line under the wall's face, across the doors), rows? (2), bale?: { w? (m, 1.5),
+  h? (1.1), d? (1.0) }, color? ("#b08657"), wire? (band colour), wired?: true | { at, dur? (3) } (bands appear bale by bale — Sol wires them),
+  gap?: { col (0 = the `from` end), row? (0), out?: m | [[t, m]] (pulled out toward the camera: ≈ 1.2 = a gap one body wide), side? (−1),
+  gone?: t }, bow?: m | [[t, m]] (the middle bows toward the camera and holds), hits?: [t…] (shoves from behind: a pulse + dust off the seams),
+  break?: { at, dir? (−1), spread? (0.8) } (the top row tips first, then the bottom row: they lie on their faces, the dead pour through),
+  burn?: { smoke?: t, at?: t, spread? (4), h? } (smoke curls from the seams, then `fire` along the top column by column) }` — fridge-sized bales
+  of pressed cardboard (crushed layers in three browns, slivers of printed box, ragged flaps), steel bands. Points `gap` / `mid` / `top`;
+  gripPt = the gap bale's face (hauling it out: `grip: { obj, hand: "both" }` + `walk_back` over the `out` keys; heaving it back: `push`).
+  The dead one at a time through the gap: actors walking through `point("gap")` after `out` is ≈ 1.2.
+- **`baler`** `{ id, x, y, yaw?, color? ("#3f7a52"), press?: [[t0, t1]] (the platen pumps behind the barred gate), eject?: t (a finished bale
+  slides out), bale? }` — the store's vertical baler (Day 8, small).
+- Demo `episodes/H2-E037_electrician_zombie/h2/_engine_A/` shots `B_gap`, `B_bow`, `B_break`, `B_burn` (the H2-E020 dock door as a stand-in:
+  4.5 m = 3 columns; the E037 swing doors are 12 m = 8).
+
 ## Sound
 
 `H2Stage.B46.events(S)` → foley.mjs (at motion 46, like the water foley at 43): each nail (`hit-blunt`), each assault hit (`door-slam`

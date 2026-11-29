@@ -60830,6 +60830,1063 @@
   }
   // ---- H2-E040 engine pass B: escape bits END
 
+  // ================================================================ H2-E037 ENGINE PASS A — shared helpers (2026-11-29, no motion level)
+  // The store pieces of H2-E037 (Electrician × Zombie, Walmart) live in the 99z_e037a_* modules; this one holds what they share:
+  //   E37A  — the 3-D frame (the barricade pass's projection: one figure unit at a floor point = the plate scale there; 100 units = a figure
+  //           ≈ 1.75 m), a back-to-front path pool, box / bar painters, keyed values, dust puffs, colour helpers.
+  //   CODE37 — THE SIGNAL CODE shared by every light / needle / knock that "spells" something (pass A: the panel meter's needle; pass B:
+  //           the streetlights, the church porch light, the knocks on the powerhouse door). Morse timing: a dot = 1 unit on, a dash = 3,
+  //           1 unit off inside a letter, 3 between letters, 7 before the code repeats. S-O-L = "... --- .-.." (three short, three long,
+  //           one short one long two short), H-E-R-E = ".... . .-. .".
+  //   CODE37.seq(code, opt) → { on: [[t0, t1], …] (one pass, from 0), period }   ·   CODE37.at(code, t, opt) → 0..1 (1 = on; soft edges)
+  //   CODE37.times(code, opt, t0, t1) → every on-window inside [t0, t1] (for foley: one tick per on)   ·   CODE37.morse(code) → ". . ." text
+  //   code: "SOL" (letters → Morse) | "... --- .-.." (dots / dashes, spaces between letters, " / " between words)
+  //   opt: { unit? (0.22 s), dash? (3), gap? (1), letter? (3), word? (7), rest? (7: units after the last letter before it repeats),
+  //          at? (start time), until?, loop? (true), edge? (0.03 s: the soft on / off ramp) }
+  const CODE37 = (() => {
+    const MORSE = { A: ".-", B: "-...", C: "-.-.", D: "-..", E: ".", F: "..-.", G: "--.", H: "....", I: "..", J: ".---", K: "-.-", L: ".-..", M: "--", N: "-.", O: "---", P: ".--.", Q: "--.-", R: ".-.", S: "...", T: "-", U: "..-", V: "...-", W: ".--", X: "-..-", Y: "-.--", Z: "--..", 0: "-----", 1: ".----", 2: "..---", 3: "...--", 4: "....-", 5: ".....", 6: "-....", 7: "--...", 8: "---..", 9: "----." };
+    const cache = new Map();
+    function morse(code) {
+      const s = String(code || "SOL").trim();
+      if (/^[.\-\s/·—]+$/.test(s)) return s.replace(/·/g, ".").replace(/—/g, "-");
+      return s.toUpperCase().split(/\s+/).map((w) => w.replace(/[^A-Z0-9]/g, "").split("").map((c) => MORSE[c] || "").filter(Boolean).join(" ")).join(" / ");
+    }
+    function seq(code, opt) {
+      opt = opt || {};
+      const key = JSON.stringify([code, opt.unit, opt.dash, opt.gap, opt.letter, opt.word, opt.rest]);
+      if (cache.has(key)) return cache.get(key);
+      const u = opt.unit ?? 0.22, D = opt.dash ?? 3, G = opt.gap ?? 1, Lg = opt.letter ?? 3, Wd = opt.word ?? 7, R = opt.rest ?? 7;
+      const on = []; let t = 0;
+      const words = morse(code).split("/").map((w) => w.trim()).filter(Boolean);
+      words.forEach((w, wi) => {
+        const letters = w.split(/\s+/).filter(Boolean);
+        letters.forEach((L, li) => {
+          [...L].forEach((ch, ci) => { const d = ch === "-" ? D : 1; on.push([t, t + d * u]); t += d * u; if (ci < L.length - 1) t += G * u; });
+          if (li < letters.length - 1) t += Lg * u;
+        });
+        if (wi < words.length - 1) t += Wd * u;
+      });
+      const out = { on, period: t + R * u, len: t };
+      cache.set(key, out); return out;
+    }
+    function at(code, t, opt) {
+      opt = opt || {};
+      const t0 = opt.at ?? 0; if (t < t0 || (opt.until != null && t >= opt.until)) return 0;
+      const Q = seq(code, opt); let tt = t - t0;
+      if (opt.loop === false) { if (tt > Q.period) return 0; } else tt = ((tt % Q.period) + Q.period) % Q.period;
+      const e = opt.edge ?? 0.03;
+      for (const [a, b] of Q.on) if (tt >= a - e && tt <= b + e) return Math.min(1, (tt - a + e) / (2 * e || 1), (b + e - tt) / (2 * e || 1));
+      return 0;
+    }
+    function times(code, opt, t0, t1) {
+      opt = opt || {}; const Q = seq(code, opt), st = opt.at ?? 0, out = [];
+      const end = Math.min(t1, opt.until ?? 1e9);
+      for (let c = 0; ; c++) { const base = st + c * Q.period; if (base > end) break; for (const [a, b] of Q.on) { if (base + a >= t0 && base + a < end) out.push([base + a, base + b]); } if (opt.loop === false) break; if (c > 500) break; }
+      return out;
+    }
+    return { MORSE, morse, seq, at, times };
+  })();
+
+  const E37A = (() => {
+    const hid = (o, k, v) => { Object.defineProperty(o, k, { value: v, configurable: true, enumerable: false, writable: true }); return v; };
+    const f1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString(), f2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 0).toString(), f3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const sm = (u) => { const x = clamp(u, 0, 1); return x * x * (3 - 2 * x); };
+    // keyed values: a number, or [[t, v], …] eased (smooth) between keys
+    const kv = (k, t, d0) => { if (typeof k === "number") return k; if (!Array.isArray(k) || !k.length) return d0; if (t <= k[0][0]) return k[0][1]; for (let i = 0; i < k.length - 1; i++) { const a = k[i], b = k[i + 1]; if (t < b[0]) return lerp(a[1], b[1], sm((t - a[0]) / Math.max(1e-3, b[0] - a[0]))); } return k[k.length - 1][1]; };
+    // keyed values, linear (a level rising at a steady rate)
+    const kvL = (k, t, d0) => { if (typeof k === "number") return k; if (!Array.isArray(k) || !k.length) return d0; if (t <= k[0][0]) return k[0][1]; for (let i = 0; i < k.length - 1; i++) { const a = k[i], b = k[i + 1]; if (t < b[0]) return lerp(a[1], b[1], (t - a[0]) / Math.max(1e-3, b[0] - a[0])); } return k[k.length - 1][1]; };
+    const win = (w, t) => { if (w == null) return true; if (w === true) return true; if (typeof w === "number") return t >= w; return w.some(([a, b]) => t >= a && t < (b ?? 1e9)); };
+    const hex2 = (h) => { const c = parseInt(String(h || "#888888").slice(1), 16); return [(c >> 16) & 255, (c >> 8) & 255, c & 255]; };
+    const rgb = (r, g, b) => "#" + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+    const shade = (hex, k) => { const [r, g, b] = hex2(hex), f = (v) => (k >= 0 ? v + (255 - v) * k : v * (1 + k)); return rgb(f(r), f(g), f(b)); };
+    const mix = (a, b, u) => { const A = hex2(a), B = hex2(b); return rgb(lerp(A[0], B[0], u), lerp(A[1], B[1], u), lerp(A[2], B[2], u)); };
+    const UPM = 100 / 1.75; // figure units per metre
+    // ---------------------------------------------------------------- the 3-D frame (the pair_carry / barricade projection)
+    const F = 1700, CX = 960;
+    function hz(S) {
+      if (S._hz37a != null) return S._hz37a;
+      const m = plateMeta(S.plate); let h = -2500;
+      if (m.horizon != null) h = m.horizon;
+      else { const g = m.ground; if (Array.isArray(g) && g.length >= 2 && Array.isArray(g[0])) { const [[y1, p1], [y2, p2]] = g; if (Math.abs(p2 - p1) > 0.5) h = y1 - (p1 * (y2 - y1)) / (p2 - p1); } }
+      return hid(S, "_hz37a", h);
+    }
+    // a floor point (screen) → 3-D (units; y down, z = depth); pj: 3-D → screen; sAt: the figure scale at a 3-D point
+    const g3 = (S, x, y) => { const k = scaleAt(S.plate, y, x); return [(x - CX) / k, (y - hz(S)) / k, F / k]; };
+    const pj = (S, p) => { const k = F / Math.max(1, p[2]); return [CX + p[0] * k, hz(S) + p[1] * k]; };
+    const sAt = (p) => F / Math.max(1, p[2]);
+    // a local frame on the floor: origin = a floor point (screen), yaw (deg: 0 = the local x runs to screen right, 90 = toward the camera)
+    // local (x along, y UP, z across: + = away from the camera at yaw 0) in METRES → 3-D units
+    function frame(S, x, y, yaw) {
+      const G0 = g3(S, x, y), c = Math.cos((yaw || 0) * D2R), s = Math.sin((yaw || 0) * D2R);
+      const W = (p) => [G0[0] + (p[0] * c - p[2] * s) * UPM, G0[1] - p[1] * UPM, G0[2] + (p[0] * s + p[2] * c) * UPM];
+      return { G0, c, s, W, P: (p) => pj(S, W(p)) };
+    }
+    const vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], vadd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], vmul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+    const vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const vnorm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+    const polyD = (Q) => "M" + Q.map((p) => f1(p[0]) + "," + f1(p[1])).join(" L") + " Z";
+    // a pool of paths drawn back to front. cmd = { d, fill?, stroke?, sw?, z (bigger = farther), op?, cap? }
+    function pool(E, G, cmds, key) {
+      key = key || "P"; const L = E[key] || (E[key] = []);
+      cmds.sort((a, b) => b.z - a.z);
+      while (L.length < cmds.length) L.push(el("path", { "stroke-linejoin": "round", "stroke-linecap": "round" }, G));
+      L.forEach((p, i) => {
+        const c = cmds[i]; if (!c) { p.setAttribute("d", "M0,0"); p.setAttribute("opacity", 0); return; }
+        p.setAttribute("d", c.d); p.setAttribute("fill", c.fill || "none"); p.setAttribute("stroke", c.stroke || (c.stroke === null ? "none" : INK)); p.setAttribute("stroke-width", f2(c.sw ?? 1.4)); p.setAttribute("opacity", c.op ?? 1);
+      });
+    }
+    // light: a face's shade from its 3-D normal (top lit, the camera-facing side a little darker, the far side darker)
+    const lightK = (n) => (n[1] < -0.5 ? 0.14 : n[1] > 0.5 ? -0.4 : n[0] > 0.3 ? -0.18 : n[0] < -0.3 ? -0.05 : -0.08);
+    // a box from local corner a to b (metres, via W) → its visible faces as cmds; col = colour or { top, side, front }
+    function box(S, cmds, W, a, b, col, sw, zb, det) {
+      const [x0, y0, z0] = a, [x1, y1, z1] = b;
+      const L = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], V = L.map(W);
+      const ctr = V.reduce((m, p) => vadd(m, vmul(p, 1 / 8)), [0, 0, 0]);
+      const FACES = [["front", [0, 1, 2, 3]], ["back", [5, 4, 7, 6]], ["left", [4, 0, 3, 7]], ["right", [1, 5, 6, 2]], ["top", [3, 2, 6, 7]], ["bottom", [4, 5, 1, 0]]];
+      const out = [];
+      for (const [name, ix] of FACES) {
+        const Fc = ix.map((k) => V[k]), fc = Fc.reduce((m, p) => vadd(m, vmul(p, 0.25)), [0, 0, 0]);
+        let n = vnorm(vcross(vsub(Fc[1], Fc[0]), vsub(Fc[3], Fc[0])));
+        if (vdot(n, vsub(fc, ctr)) < 0) n = vmul(n, -1);
+        if (vdot(n, fc) >= -1e-6) continue;
+        const base = typeof col === "string" ? col : (name === "top" ? col.top : name === "front" || name === "back" ? col.front : col.side) || col.front || "#888888";
+        const Q = Fc.map((p) => pj(S, p)), z = Math.hypot(fc[0], fc[1], fc[2]) + (zb || 0);
+        cmds.push({ d: polyD(Q), fill: shade(base, (col.flat ? 0 : lightK(n))), sw, z });
+        out.push({ name, Q, z, n });
+      }
+      return out;
+    }
+    // a thick bar between two local points (metres): w = thickness in metres; drawn as a quad facing the camera + an ink edge
+    function bar(S, cmds, W, a, b, w, col, sw, zb) {
+      const A = W(a), B = W(b), PA = pj(S, A), PB = pj(S, B), sA = sAt(A), sB = sAt(B), dx = PB[0] - PA[0], dy = PB[1] - PA[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+      const hA = (w * UPM * sA) / 2, hB = (w * UPM * sB) / 2, z = (Math.hypot(...A) + Math.hypot(...B)) / 2 + (zb || 0);
+      cmds.push({ d: polyD([[PA[0] + nx * hA, PA[1] + ny * hA], [PB[0] + nx * hB, PB[1] + ny * hB], [PB[0] - nx * hB, PB[1] - ny * hB], [PA[0] - nx * hA, PA[1] - ny * hA]]), fill: col, sw, z });
+      return z;
+    }
+    // a line in 3-D (thin: a wire, a rail edge)
+    function line3(S, cmds, W, pts, col, w, zb) {
+      const P = pts.map((p) => W(p)), Q = P.map((p) => pj(S, p)), z = P.reduce((m, p) => m + Math.hypot(...p), 0) / P.length + (zb || 0);
+      cmds.push({ d: "M" + Q.map((p) => f1(p[0]) + "," + f1(p[1])).join(" L"), fill: "none", stroke: col, sw: w, z });
+      return z;
+    }
+    // dust puffs (a dry grey puff) — pooled circles, a pure function of t. P = { t, x, y, r, dur?, seed?, color? }
+    function puffs(E, G, list, t, key) {
+      key = key || "D"; const Lp = E[key] || (E[key] = []), live = [];
+      for (const P of list) { const a = t - P.t; if (a < 0 || a > (P.dur ?? 0.7)) continue; live.push([P, a]); }
+      const need = live.length * 5;
+      while (Lp.length < need) Lp.push(el("circle", { r: 1, fill: "#bdb6a8", stroke: "none", opacity: 0 }, G));
+      Lp.forEach((c, i) => {
+        const Lv = live[Math.floor(i / 5)]; if (!Lv) { c.setAttribute("opacity", 0); return; }
+        const [P, a] = Lv, j = i % 5, u = a / (P.dur ?? 0.7), an = (j / 5) * 6.283 + (P.seed || 0), r = (P.r || 8) * (0.5 + 0.9 * Math.sqrt(u));
+        c.setAttribute("cx", f1(P.x + Math.cos(an) * r * 0.9)); c.setAttribute("cy", f1(P.y + Math.sin(an) * r * 0.5 - u * (P.r || 8) * (P.rise ?? 0.8))); c.setAttribute("r", f1(r * 0.7));
+        c.setAttribute("fill", P.color || "#bdb6a8"); c.setAttribute("opacity", f3((P.op ?? 0.75) * (1 - u)));
+      });
+    }
+    const objById = (S, id) => { const ob = S.objs.find((x) => x.o.id === id); return ob ? ob.o : null; };
+    const withCur = (S, fn) => { const pc = CUR; CUR = S; try { return fn(); } finally { CUR = pc; } };
+    // make an object sort with the actors (z = o._z), once
+    const sortWith = (S, o, E) => { if (!S || E._srt37) return; E._srt37 = true; const ob = S.objs.find((x) => x.o === o); if (ob && !ob.sortable) { ob.sortable = true; if (ob.g.parentNode) try { ob.g.parentNode.removeChild(ob.g); } catch (e) { /* */ } } };
+    const guard = (k) => { if (OBJ[k]) throw new Error("H2 stage: E037 pass A object name taken: " + k); };
+    // events for foley (read by pipeline/h2/foley.mjs through H2Stage.E037A.events)
+    const EV = [];
+    const keys = (...k) => ["type", "id", "at", "until", "on", "front", "layer", "z", "hud", "fgOff", "seed", ...k];
+    return { keys, hid, f1, f2, f3, sm, kv, kvL, win, shade, mix, hex2, UPM, F, CX, hz, g3, pj, sAt, frame, vsub, vadd, vmul, vdot, vcross, vnorm, polyD, pool, box, bar, line3, puffs, objById, withCur, sortWith, guard, lightK, EV };
+  })();
+
+  // ================================================================ H2-E037 pass A · 2. THE BALE WALL + THE BALER (2026-11-29, no motion level) — guide/barricades.md "H2-E037 items"
+  // The barricade kit has no pressed-cardboard bale (furniture kinds are household pieces): a new object.
+  // OBJ bale_wall { id, from: [x, y], to: [x, y] (the FLOOR line under the wall's face, across the swing doors), rows? (2), bale?: { w? (m, 1.5),
+  //   h? (1.1), d? (1.0) }, color? ("#b08657" pressed cardboard), wire? ("#a9b0b5" the steel bands), wired?: true | { at, dur? (3) } (the bands
+  //   appear bale by bale — Sol wires them), gap?: { col (0 = the `from` end), row? (0), out?: m | [[t, m], …] (how far that bale is pulled
+  //   out toward the camera: 0 = in the wall, ≈ 1.2 = clear of it — "one bale out = a gap one body wide"), side? (−1 toward the camera | 1
+  //   away), gone?: t (dragged off: hidden from t) }, bow?: m | [[t, m], …] (the middle bows toward the camera — "the wall BOWS and holds"),
+  //   hits?: [t, …] (each a shove from behind: a pulse through the wall + dust off the seams), break?: { at, dir? (−1 toward the camera),
+  //   spread? (0.8 s from the middle out) } (the bales topple inward and lie on the floor: the dead pour through), burn?: { smoke?: t (smoke
+  //   curls from the seams), at?: t (flames along the top, column by column), spread? (4 s), h? (px flame height) }, z? }
+  //   Points: "gap" (the floor in the gap), "mid" (the floor at the wall's middle), "top" (the top edge's middle); gripPt = the gap bale's face
+  //   at hand height (actor `grip: { obj: "<wall id>", hand: "both" }` + walk_back = hauling it out; push = heaving it back).
+  //   Hands through the wall / pounding over the top: reuse `gap_arms` (guide/barricades.md) — shape "over" along the top line.
+  // OBJ baler { id, x, y (the floor under its front middle), yaw?, color? ("#3f7a52" machine green), press?: [[t0, t1], …] (the platen
+  //   pumps down / up behind the window), eject?: t (the door swings, a finished bale slides out onto the floor), bale? (the colour) }
+  //   H2Stage.E037A.events → bale-drag-scrape, bale-thud, wire-twist, bale-wall-creak, bale-wall-collapse, fire-catch, baler-press, baler-eject.
+  {
+    const X = E37A, { f1, sm, kv, shade, UPM } = X;
+    X.guard("bale_wall"); X.guard("baler");
+    const BC = ["#b08657", "#a67c4c", "#bb9466", "#9f7748", "#b78c5c"];
+    function wallFrame(S, o) {
+      const A = o.from || [700, 800], B = o.to || [1300, 800], A3 = X.g3(S, A[0], A[1]), B3 = X.g3(S, B[0], B[1]);
+      const yaw = Math.atan2(B3[2] - A3[2], B3[0] - A3[0]) / D2R, Lm = Math.hypot(B3[0] - A3[0], B3[2] - A3[2]) / UPM;
+      const bw = (o.bale && o.bale.w) || 1.5, bh = (o.bale && o.bale.h) || 1.1, bd = (o.bale && o.bale.d) || 1.0, n = Math.max(1, Math.round(Lm / bw)), w = Lm / n;
+      return { Fm: X.frame(S, A[0], A[1], yaw), Lm, n, w, bh, bd, rows: o.rows ?? 2, yaw };
+    }
+    // one bale's local transform at t: { dz (toward −z = the camera), drop, rot (deg about its bottom camera-side edge), hide }
+    function baleState(o, G, c, r, t) {
+      let dz = 0, rot = 0, drop = 0, hide = false;
+      const n = G.n, u = (c + 0.5) / n, bow = kv(o.bow, t, 0);
+      dz -= bow * Math.sin(Math.PI * u) * (r === 0 ? 0.75 : 1.15);
+      for (const h of o.hits || []) { const a = t - h; if (a >= 0 && a < 0.5) dz -= 0.09 * Math.sin(Math.PI * u) * Math.exp(-a * 7) * Math.cos(a * 30) * (r ? 1.2 : 0.8); }
+      const gp = o.gap; if (gp && gp.col === c && (gp.row ?? 0) === r) { dz += (gp.side ?? -1) * kv(gp.out, t, 0); if (gp.gone != null && t >= gp.gone) hide = true; }
+      const bk = o.break; if (bk) {
+        // the top row tips first and lands beyond the bottom row's fall (each lies on its face, its height now along the floor)
+        const mid = (n - 1) / 2, t0 = bk.at + (Math.abs(c - mid) / Math.max(1, mid)) * (bk.spread ?? 0.8) * 0.6 + (r === 0 ? 0.18 : 0) + ((c * 7 + r * 3) % 5) * 0.03, a = t - t0;
+        if (a > 0) { const D = 0.55, q = Math.min(1, a / D), e = q * q; rot = 90 * e; if (a > D) rot = 90 - 7 * Math.exp(-(a - D) * 10) * Math.abs(Math.sin((a - D) * 26)); if (r > 0) { drop = G.bh * r * e; dz -= (G.bh + 0.08) * r * e; } }
+      }
+      return { dz, rot, drop, hide, dir: (bk && bk.dir) || -1 };
+    }
+    function baleW(G, o, c, r, t) {
+      const B = baleState(o, G, c, r, t), x0 = c * G.w + 0.02, x1 = (c + 1) * G.w - 0.02, y0 = r * G.bh, z0 = -G.bd / 2, z1 = G.bd / 2;
+      const piv = [0, y0 - B.drop, B.dir < 0 ? z0 : z1], a = B.rot * D2R * (B.dir < 0 ? 1 : -1), ca = Math.cos(a), sa = Math.sin(a);
+      const W = (p) => { let dy = p[1] - y0, dz = p[2] - piv[2]; const y = piv[1] + dy * ca + dz * sa, z = piv[2] - dy * sa + dz * ca + B.dz; return G.Fm.W([p[0], y, z]); };
+      return { W, x0, x1, y0, y1: y0 + G.bh, z0, z1, B };
+    }
+    OBJ.bale_wall = {
+      keys: X.keys("from", "to", "rows", "bale", "color", "wire", "wired", "gap", "bow", "hits", "break", "burn"),
+      make(g, o, id) { const E = { G: el("g", {}, g) }; E.BG = el("g", {}, E.G); E.DG = el("g", {}, E.G); return E; },
+      point(E, o, name, t, S) {
+        S = S || o._stage; const G = wallFrame(S, o); t = t ?? 0;
+        if (name === "gap" && o.gap) return G.Fm.P([(o.gap.col + 0.5) * G.w, 0, -G.bd / 2 - 0.3]);
+        if (name === "top") return G.Fm.P([G.Lm / 2, G.rows * G.bh, 0]);
+        return G.Fm.P([G.Lm / 2, 0, -G.bd / 2 - 0.3]);
+      },
+      gripPt(o, t, S) { S = S || o._stage; const G = wallFrame(S, o), c = o.gap ? o.gap.col : Math.floor(G.n / 2), r = o.gap ? o.gap.row ?? 0 : 0, b = baleW(G, o, c, r, t); return X.pj(S, b.W([(b.x0 + b.x1) / 2, Math.min(b.y0 + 0.95, b.y1 - 0.1), b.z0])); },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; if (!S) return;
+        X.sortWith(S, o, E); E.G.setAttribute("opacity", on ? 1 : 0);
+        const G = wallFrame(S, o), zf = Math.max(o.from[1], o.to[1]); X.hid(o, "_z", o.z ?? zf + 2);
+        if (!on) return;
+        const s0 = scaleAt(S.plate, zf, (o.from[0] + o.to[0]) / 2), sw = clamp(1.0 * s0, 0.9, 2.6), cmds = [], wireC = o.wire || "#a9b0b5";
+        const wd = o.wired === true || o.wired == null ? null : o.wired;
+        for (let r = 0; r < G.rows; r++) for (let c = 0; c < G.n; c++) {
+          const b = baleW(G, o, c, r, t); if (b.B.hide) continue;
+          const col = o.color ? shade(o.color, ((c * 5 + r * 3) % 5 - 2) * 0.04) : BC[(c * 3 + r * 2) % BC.length];
+          const F = X.box(S, cmds, b.W, [b.x0, b.y0, b.z0], [b.x1, b.y1, b.z1], { top: shade(col, 0.06), side: shade(col, -0.1), front: col }, sw, 0);
+          const face = F.find((f) => f.name === "front" || f.name === "back"); if (!face) continue;
+          const zf2 = face.name === "front" ? b.z0 - 0.005 : b.z1 + 0.005, zz = face.z - 0.02, r1 = rng(hash(`bale${o.id}${c}${r}`));
+          // the pressed layers: crushed sheets in bands of three browns with wavy edges, a dark seam between them
+          const NB = 11, wy = (k, j) => b.y0 + 0.02 + (k / NB) * (b.y1 - b.y0 - 0.04) + Math.sin(j * 1.9 + k * 2.3 + c * 1.1 + r) * 0.016;
+          for (let k = 0; k < NB; k++) {
+            const top = [], bot = []; for (let j = 0; j <= 6; j++) { const x = lerp(b.x0 + 0.01, b.x1 - 0.01, j / 6); bot.push([x, wy(k, j), zf2]); top.push([x, wy(k + 1, j), zf2]); }
+            const tone = [0.07, -0.08, 0.0, -0.15, 0.12][(k + c * 2 + r) % 5], Q = [...bot, ...top.reverse()].map((p) => X.pj(S, b.W(p)));
+            cmds.push({ d: X.polyD(Q), fill: shade(col, tone), stroke: null, sw: 0, z: zz - 0.002 });
+            if (k) X.line3(S, cmds, b.W, bot, shade(col, -0.42), Math.max(0.5, 0.5 * sw), zz - face.z - 0.004);
+          }
+          // a few thin slivers of printed box caught in the layers (white, faded red, blue) — long and thin: sheet edges, never labels
+          for (let k = 0; k < 4; k++) { const kk = 1 + Math.floor(r1() * (NB - 2)), px = lerp(b.x0 + 0.05, b.x1 - 0.45, r1()), pw = 0.18 + r1() * 0.25, py = wy(kk, 2) + 0.006, ph = 0.012 + r1() * 0.008, pc = ["#ddd6c6", "#b95a48", "#4f78a8", "#d8c08a"][(k + c) % 4];
+            const Q = [[px, py, zf2], [px + pw, py + 0.004, zf2], [px + pw, py + ph, zf2], [px, py + ph, zf2]].map((p) => X.pj(S, b.W(p))); cmds.push({ d: X.polyD(Q), fill: pc, stroke: null, sw: 0, z: zz - 0.005 }); }
+          // ragged flaps along the top front edge
+          for (let k = 0; k < 4; k++) { const px = lerp(b.x0 + 0.08, b.x1 - 0.2, (k + r1() * 0.6) / 4), pw = 0.07 + r1() * 0.08, Q = [[px, b.y1 - 0.01, zf2], [px + pw * 0.4, b.y1 + 0.035 + r1() * 0.03, zf2], [px + pw, b.y1 - 0.01, zf2]].map((p) => X.pj(S, b.W(p))); cmds.push({ d: X.polyD(Q), fill: shade(col, 0.1), sw: 0.5 * sw, z: zz - 0.006 }); }
+          // the steel bands: down the face and over the top
+          const wOn = !wd ? 1 : sm((t - (wd.at + (c / G.n) * (wd.dur ?? 3))) / 0.4);
+          if (wOn > 0) for (const bx of [0.18, 0.5, 0.82]) { const x = lerp(b.x0, b.x1, bx), yTop = b.y0 + (b.y1 - b.y0) * wOn; X.line3(S, cmds, b.W, [[x, b.y0, zf2], [x, yTop, zf2]], wireC, Math.max(0.9, 0.8 * sw), zz - face.z - 0.02); if (wOn >= 1) X.line3(S, cmds, b.W, [[x, b.y1 + 0.004, zf2], [x, b.y1 + 0.004, face.name === "front" ? b.z1 : b.z0]], wireC, Math.max(0.9, 0.8 * sw), -0.5); }
+        }
+        X.pool(E, E.BG, cmds);
+        // dust off the seams on each hit, off the floor where the bales land
+        const puffs = [];
+        for (const h of o.hits || []) for (let c = 1; c < G.n; c += 2) { const p = G.Fm.P([c * G.w, G.rows * G.bh * (0.4 + ((c * 3) % 4) * 0.15), -G.bd / 2]); puffs.push({ t: h, x: p[0], y: p[1], r: 9 * s0, dur: 0.6, seed: c, color: "#c9b48e" }); }
+        if (o.break) for (let c = 0; c < G.n; c++) { const p = G.Fm.P([(c + 0.5) * G.w, 0, -G.bd * 1.6]), mid = (G.n - 1) / 2; puffs.push({ t: o.break.at + 0.55 + (Math.abs(c - mid) / Math.max(1, mid)) * (o.break.spread ?? 0.8) * 0.6, x: p[0], y: p[1], r: 22 * s0, dur: 0.9, seed: c, color: "#c9b48e" }); }
+        X.puffs(E, E.DG, puffs, t);
+      },
+    };
+    // burning: smoke out of the seams, then fire along the top — the existing `smoke` / `fire` objects, added at mount (sorted with the wall)
+    HOOKS.onMount("e037a_bales", {
+      pre(S) {
+        for (const ob of S.objs.slice()) {
+          const o = ob.o; if (o.type !== "bale_wall" || !o.burn || o._burn37) continue; X.hid(o, "_burn37", true);
+          const G = wallFrame(S, o), B = o.burn, zf = Math.max(o.from[1], o.to[1]), s0 = scaleAt(S.plate, zf, (o.from[0] + o.to[0]) / 2);
+          const add = (o2, front) => { o2._stage = S; const g = el("g", {}, front ? S.front : null); try { const E2 = OBJ[o2.type].make(g, o2, `${S.shot.id}bw${S.objs.length}`); S.objs.push({ o: o2, g, E: E2, sortable: !front }); } catch (e) { /* */ } };
+          if (B.smoke != null) for (const u of [0.25, 0.55, 0.8]) { const p = G.Fm.P([G.Lm * u, G.rows * G.bh, 0]); add({ type: "smoke", x: p[0], y: p[1], w: 60 * s0, h: 420 * s0, n: 8, drift: 90 * s0, alpha: 0.55, at: B.smoke + u * 1.5, z: zf + 3 }); }
+          if (B.at != null) { const nF = Math.max(2, Math.round(G.n * 0.75)); for (let k = 0; k < nF; k++) { const u = (k + 0.5) / nF, p = G.Fm.P([G.Lm * u, G.rows * G.bh, 0]), d = Math.abs(u - 0.4); add({ type: "fire", x: p[0], y: p[1] + 4 * s0, w: (G.w * UPM * 1.2) * s0, h: B.h ?? 120 * s0, grow: 1.6, at: B.at + d * (B.spread ?? 4), z: zf + 3 }); } }
+        }
+      },
+    });
+    // ---------------------------------------------------------------- the baler
+    OBJ.baler = {
+      keys: X.keys("x", "y", "yaw", "color", "press", "eject", "bale"),
+      make(g, o, id) { const E = { G: el("g", {}, g) }; E.BG = el("g", {}, E.G); return E; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; if (!S) return; X.sortWith(S, o, E); X.hid(o, "_z", o.z ?? o.y); E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const Fm = X.frame(S, o.x, o.y, o.yaw ?? 0), W = Fm.W, col = o.color || "#3f7a52", s0 = scaleAt(S.plate, o.y, o.x), sw = clamp(s0, 0.9, 2.4), cmds = [];
+        let ph = 0; for (const [a, b] of o.press || []) if (t >= a && t < b) ph = 0.5 - 0.5 * Math.cos((t - a) * Math.PI * 2 / 3.2);
+        const run = (o.press || []).some(([a, b]) => t >= a && t < b), jit = run ? 0.006 * Math.sin(t * 50) : 0;
+        X.box(S, cmds, (p) => W([p[0] + jit, p[1], p[2]]), [-0.9, 0, -0.6], [0.9, 2.9, 0.6], { top: shade(col, 0.1), side: shade(col, -0.15), front: col }, sw, 0);
+        X.box(S, cmds, W, [-0.35, 2.9, -0.2], [0.35, 3.5, 0.2], { top: "#55606a", side: "#3c444b", front: "#47515a" }, sw, 0); // the ram cylinder head
+        // the chamber window (dark), the platen inside it (pumping), the cardboard under it
+        const win = [[-0.7, 0.55, -0.61], [0.7, 0.55, -0.61], [0.7, 2.2, -0.61], [-0.7, 2.2, -0.61]].map((p) => X.pj(S, W(p))); cmds.push({ d: X.polyD(win), fill: "#1d2226", sw, z: -1e3 });
+        const py = 2.15 - 0.9 * ph, pl = [[-0.66, py, -0.62], [0.66, py, -0.62], [0.66, py - 0.16, -0.62], [-0.66, py - 0.16, -0.62]].map((p) => X.pj(S, W(p))); cmds.push({ d: X.polyD(pl), fill: "#8d969d", sw: sw * 0.8, z: -1e3 - 1 });
+        const fill = [[-0.66, 0.58, -0.62], [0.66, 0.58, -0.62], [0.66, Math.min(py - 0.17, 1.25), -0.62], [-0.66, Math.min(py - 0.17, 1.35), -0.62]].map((p) => X.pj(S, W(p))); cmds.push({ d: X.polyD(fill), fill: o.bale || "#b08657", sw: sw * 0.6, z: -1e3 - 0.5 });
+        // the chamber gate's steel bars over the window, its frame and handle; the control box on the side
+        for (let k = 1; k < 7; k++) { const x = -0.7 + (1.4 * k) / 7; X.line3(S, cmds, W, [[x, 0.55, -0.625], [x, 2.2, -0.625]], "#9aa3aa", Math.max(1, 1.6 * s0), -5000); }
+        X.line3(S, cmds, W, [[-0.74, 0.5, -0.63], [0.74, 0.5, -0.63], [0.74, 2.25, -0.63], [-0.74, 2.25, -0.63], [-0.74, 0.5, -0.63]], shade(col, -0.35), Math.max(1.4, 2.4 * s0), -5001);
+        X.line3(S, cmds, W, [[0.62, 1.2, -0.66], [0.62, 1.55, -0.66]], "#202326", Math.max(2, 3.4 * s0), -5002);
+        X.box(S, cmds, W, [0.92, 1.2, -0.45], [1.08, 1.75, -0.05], { top: "#4a525a", side: "#3a4148", front: "#434b52" }, sw * 0.8, 0);
+        // the warning lamp
+        const lp = X.pj(S, W([0.75, 2.75, -0.61])); cmds.push({ d: `M${f1(lp[0] - 4 * s0)},${f1(lp[1])} a${f1(4 * s0)},${f1(4 * s0)} 0 1,0 ${f1(8 * s0)},0 a${f1(4 * s0)},${f1(4 * s0)} 0 1,0 ${f1(-8 * s0)},0`, fill: run && Math.sin(t * 8) > 0 ? "#ffb43a" : "#6a4a1c", sw: sw * 0.6, z: -1e3 - 2 });
+        // the finished bale sliding out
+        if (o.eject != null && t >= o.eject) { const e = sm((t - o.eject) / 1.2), bz = -0.6 - 1.15 * e; X.box(S, cmds, W, [-0.72, 0, bz - 1.0], [0.72, 1.05, bz], { top: shade(o.bale || "#b08657", 0.06), side: shade(o.bale || "#b08657", -0.1), front: o.bale || "#b08657" }, sw, -0.4); }
+        X.pool(E, E.BG, cmds);
+      },
+    };
+    X.baleEvents = (S) => {
+      const ev = [];
+      for (const ob of S.objs || []) {
+        const o = ob.o;
+        if (o.type === "bale_wall") {
+          if (o.gap && Array.isArray(o.gap.out)) for (let i = 1; i < o.gap.out.length; i++) { const a = o.gap.out[i - 1], b = o.gap.out[i]; if (Math.abs(b[1] - a[1]) > 0.2) ev.push({ T: a[0], g: "bale-drag-scrape", why: b[1] > a[1] ? "a bale hauled out of the wall" : "the bale heaved back in", dur: +(b[0] - a[0]).toFixed(2), x: o.from[0] }, { T: b[0], g: "bale-thud", why: "the bale settles", x: o.from[0] }); }
+          if (o.wired && o.wired !== true) ev.push({ T: o.wired.at, g: "wire-twist", why: "the bales wired together", dur: o.wired.dur ?? 3 });
+          for (const h of o.hits || []) ev.push({ T: h, g: "bale-wall-creak", why: "the wall bows under a shove", x: o.from[0] });
+          if (o.break) ev.push({ T: o.break.at, g: "bale-wall-collapse", why: "the bale wall goes", x: o.from[0] });
+          if (o.burn && o.burn.at != null) ev.push({ T: o.burn.at, g: "fire-catch", why: "the bales catch", x: o.from[0] });
+        }
+        if (o.type === "baler") { for (const [a, b] of o.press || []) ev.push({ T: a, g: "baler-press", why: "the baler presses", dur: +(b - a).toFixed(2), x: o.x }); if (o.eject != null) ev.push({ T: o.eject, g: "baler-eject", why: "a bale slides out", x: o.x }); }
+      }
+      return ev;
+    };
+  }
+
+  // ================================================================ H2-E037 pass A · 5. THE BATTERY SCREEN + THE METER · 6. SMALL STORE BITS (2026-11-29, no motion level)
+  // guide/set-pieces.md "H2-E037 items". New:
+  // screen app "battery" — `screen { app: "battery", quad | quad4, battery: [[t, "detected" | "lost" | "pct" | "black"], …], pct?: 26 |
+  //   [[t, v]], title? ("BATTERY STORAGE") }` — the store's battery panel screen: GRID DETECTED (green, a charging bar filling), GRID LOST
+  //   (red, a warning triangle blinking), the percentage (amber, the battery bar at that level), black (the screen dead: no glow).
+  // OBJ panel_meter { x, y (the dial's centre), floor? (y of the floor under it: its size; default y + 160), s?, color? ("#f2c424"), clips?:
+  //   [[x, y], [x, y]] (where the red / black leads clip onto the panel), needle?: number 0..1 | [[t, v], …] | { code: "SOL" (CODE37),
+  //   unit?, at?, until?, loop?, lo? (0.06), hi? (0.9) } — the needle jumps on / off in the code with a meter's swing and overshoot }
+  //   — a yellow analog test meter clipped to the panel (Day 21–25). Point "dial".
+  // OBJ tyre_cage { id, x, y, yaw?, w? (m, 1.3), d? (0.8), h? (1.7), tyres? (6), color? ("#7e868c"), moves?: [{ at, dur?, to: [x, y], yaw?,
+  //   drag?: true (pulled: the hands on the face toward the move) }], shake?: [[t, dur, px]] } — the steel wheeled tyre cage (mesh sides,
+  //   castors, tyres stacked inside). gripPt = the face to push / pull (actor `grip: { obj, hand: "both" }` + a walk / walk_back with it).
+  // OBJ floor_chain { from: [x, y] (the roller door's bottom rail), to: [x, y] (the floor anchor), sag? (px, 22), taut?: [[t, 0..1]] (1 =
+  //   pulled tight), jerk?: [t, …] (the door heaves: the chain snaps tight, rattles, settles), padlock?: true, color? ("#8e959b"), s? } —
+  //   a tow chain run through the door's rail, padlocked to a ring bolted in the floor (Sol, Day 0).
+  // OBJ pallet_jack { id, x, y (the floor under its middle), yaw? (0: forks to screen right), color? ("#d8a21c"), handle? (deg from upright,
+  //   0), lift? (m, 0: the forks raised), crack?: t (the frame gives: the forks buckle down, a snap, the handle springs back), z? } — the
+  //   hand pallet jack; two of them wedged under the shutter's edge (Day 26), one cracking (Day 29).
+  // OBJ tv_stack { x, y, yaw?, cols? (3), rows? (4), w? (m, 1.25), h? (0.8), d? (0.18), color? ("#c7a26a"), fall?: { at, dir? (−1 toward
+  //   the camera) } } — boxed TVs stood on edge in a stack behind the shutter (a dark screen-shaped panel on each box, no text).
+  // OBJ singing_toy { x, y (where it sits), s?, kind?: "bear" | "robot", sing?: [[t0, t1]] (its tummy light pulses, notes float up, sound
+  //   rings), color? } — the toy that starts singing on a low shelf (Day 7).
+  // OBJ propane_heater { x, y (the floor), s?, lit?: true | [[t0, t1]], glow? (1) } — a patio-style tank heater, its radiant head glowing
+  //   orange (Day 3), a warm pool on the floor; a light for stage.dark (light29).
+  // Reused (no new code): the dock's inspection flap = a measured `hinge` door (plates_meta doors, the flap's own quad); the front glass
+  // exploding inward = `glass_burst`; the shelving wall rocking / tilting / crashing = `plate_tip` (painted) or `pushable shop_shelf` rows;
+  // the shutter tearing out of its rails = `plate_tip` on the painted shutter (+ `dust_billow`); emergency blankets = `foil_blanket`.
+  //   H2Stage.E037A.events → cage-roll-rattle, chain-snap-taut, jack-crack, toy-song-tinny, heater-hiss.
+  {
+    const X = E37A, { f1, f2, f3, sm, kv, shade, UPM } = X;
+    for (const k of ["panel_meter", "tyre_cage", "floor_chain", "pallet_jack", "tv_stack", "singing_toy", "propane_heater"]) X.guard(k);
+    const P2 = (x, y) => f1(x) + "," + f1(y);
+    const circ = (x, y, r) => `M${f1(x - r)},${f1(y)} a${f1(r)},${f1(r)} 0 1,0 ${f1(2 * r)},0 a${f1(r)},${f1(r)} 0 1,0 ${f1(-2 * r)},0`;
+    // ---------------------------------------------------------------- screen app "battery"
+    const APPS = OBJ.__tabApps;
+    if (APPS && !APPS.battery) {
+      const MONO = "IBM Plex Mono, Consolas, monospace";
+      const stateAt = (o, t) => { let s = "detected"; for (const [k, v] of o.battery || []) if (t >= k) s = v; return s; };
+      APPS.battery = {
+        make(G, W, H, o, id) {
+          const E = { G }, txt = (s, a) => { const e = el("text", Object.assign({ "font-family": MONO, "font-weight": 700, fill: "#d8e6ea" }, a), G); e.textContent = s; return e; };
+          el("rect", { x: 0, y: 0, width: W, height: H, fill: "#0a0f13" }, G);
+          el("rect", { x: 0, y: 0, width: W, height: 34, fill: "#121a20" }, G);
+          E.title = txt(o.title || "BATTERY STORAGE", { x: 14, y: 23, "font-size": 16, fill: "#7d8e96" });
+          E.big = txt("", { x: W / 2, y: H * 0.5, "font-size": 42, "text-anchor": "middle" });
+          E.sub = txt("", { x: W / 2, y: H * 0.5 + 34, "font-size": 18, "text-anchor": "middle", fill: "#7d8e96" });
+          E.bat = el("rect", { x: W * 0.2, y: H * 0.72, width: W * 0.6, height: 34, rx: 4, fill: "none", stroke: "#7d8e96", "stroke-width": 3 }, G);
+          el("rect", { x: W * 0.8, y: H * 0.72 + 10, width: 8, height: 14, fill: "#7d8e96" }, G);
+          E.fill = el("rect", { x: W * 0.2 + 5, y: H * 0.72 + 5, width: 0, height: 24, rx: 2, fill: "#59e08a" }, G);
+          E.warn = el("path", { d: `M${W / 2 - 22},${H * 0.3} L${W / 2},${H * 0.3 - 38} L${W / 2 + 22},${H * 0.3} Z M${W / 2 - 2},${H * 0.3 - 26} L${W / 2 + 2},${H * 0.3 - 26} L${W / 2 + 1.5},${H * 0.3 - 10} L${W / 2 - 1.5},${H * 0.3 - 10} Z M${W / 2 - 2.5},${H * 0.3 - 6} L${W / 2 + 2.5},${H * 0.3 - 6} L${W / 2 + 2.5},${H * 0.3 - 2} L${W / 2 - 2.5},${H * 0.3 - 2} Z`, fill: "#ff4a3a", "fill-rule": "evenodd", opacity: 0 }, G);
+          E.plug = el("path", { d: `M${W / 2 - 16},${H * 0.3 - 30} L${W / 2 + 4},${H * 0.3 - 30} L${W / 2 - 4},${H * 0.3 - 14} L${W / 2 + 14},${H * 0.3 - 14} L${W / 2 - 10},${H * 0.3 + 6} L${W / 2 - 4},${H * 0.3 - 8} L${W / 2 - 20},${H * 0.3 - 8} Z`, fill: "#59e08a", opacity: 0 }, G);
+          E.black = el("rect", { x: 0, y: 0, width: W, height: H, fill: "#000000", opacity: 0 }, G);
+          E.W = W; E.H = H; return E;
+        },
+        draw(E, o, t) {
+          const s = stateAt(o, t), W = E.W, pct = clamp(kv(o.pct, t, 26), 0, 100);
+          E.black.setAttribute("opacity", s === "black" || s === "off" ? 1 : 0);
+          let big = "", sub = "", col = "#d8e6ea", fillW = 0, fc = "#59e08a";
+          if (s === "detected") { big = "GRID DETECTED"; sub = "CHARGING"; col = "#59e08a"; fillW = ((t * 0.35) % 1) * (W * 0.6 - 10); }
+          else if (s === "lost") { big = "GRID LOST"; sub = "ON BATTERY"; col = "#ff4a3a"; fillW = (pct / 100) * (W * 0.6 - 10); fc = "#ffb43a"; }
+          else if (s === "pct") { big = `${Math.round(pct)} %`; sub = "BATTERY"; col = pct < 30 ? "#ffb43a" : "#59e08a"; fillW = (pct / 100) * (W * 0.6 - 10); fc = col; }
+          E.big.textContent = big; E.big.setAttribute("fill", col); E.sub.textContent = sub;
+          E.fill.setAttribute("width", f1(fillW)); E.fill.setAttribute("fill", fc);
+          E.warn.setAttribute("opacity", s === "lost" && Math.sin(t * 5) > -0.2 ? 1 : 0); E.plug.setAttribute("opacity", s === "detected" ? 0.9 : 0);
+        },
+      };
+      // the dead screen gives no glow
+      const sd = OBJ.screen.draw; OBJ.screen.draw = (E, o, t, on, S) => { sd(E, o, t, on, S); if (o.app === "battery" && E && E.glow) { let s = "detected"; for (const [k, v] of o.battery || []) if (t >= k) s = v; if (s === "black" || s === "off") E.glow.setAttribute("opacity", 0); } };
+    }
+    // ---------------------------------------------------------------- panel_meter
+    function needleAt(o, t) {
+      const N = o.needle; if (N == null) return 0.05; if (typeof N === "number" || Array.isArray(N)) return kv(N, t, 0);
+      const lo = N.lo ?? 0.06, hi = N.hi ?? 0.9, target = (tt) => CODE37.at(N.code || "SOL", tt, { ...N, edge: 0.001 });
+      // a meter movement: each change swings over with an overshoot and settles (a pure function of t: the step responses of the last 0.6 s)
+      const dt = 1 / 120; let tr = 0, prev = target(t - 0.6);
+      for (let k = Math.round(0.6 / dt); k >= 0; k--) { const tt = t - k * dt, cur = target(tt); if (cur !== prev) { const tau = k * dt; tr += (hi - lo) * (cur - prev) * (-Math.exp(-tau / 0.035) * Math.cos(tau * 38)); prev = cur; } }
+      return clamp(lo + (hi - lo) * target(t) + tr, -0.05, 1.05);
+    }
+    OBJ.panel_meter = {
+      keys: X.keys("x", "y", "floor", "s", "color", "clips", "needle"),
+      make(g, o, id) { return { G: el("g", {}, g), P: [] }; },
+      point(E, o, name) { return [o.x, o.y]; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on || !S) return;
+        const s = o.s ?? scaleAt(S.plate, o.floor ?? o.y + 160, o.x), col = o.color || "#f2c424", cmds = [], u = s * 1.0;
+        const bw = 15 * u, bh = 22 * u, x0 = o.x - bw / 2, y0 = o.y - bh * 0.36;
+        // the leads first (behind the body), with crocodile clips at the panel
+        (o.clips || [[o.x - 12 * u, o.y + 24 * u], [o.x + 12 * u, o.y + 26 * u]]).forEach((c, i) => {
+          const a = [o.x + (i ? 3 : -3) * u, y0 + bh], m = [(a[0] + c[0]) / 2, Math.max(a[1], c[1]) + 10 * u], d = `M${P2(a[0], a[1])} Q${P2(m[0], m[1])} ${P2(c[0], c[1])}`;
+          cmds.push({ d, fill: "none", stroke: INK, sw: 2.6 * u, z: 9 }, { d, fill: "none", stroke: i ? "#2a2c2f" : "#d63a2e", sw: 1.6 * u, z: 8.9 });
+          cmds.push({ d: `M${P2(c[0] - 2.4 * u, c[1] - 1)} L${P2(c[0] + 2.4 * u, c[1] - 1)} L${P2(c[0] + 1.2 * u, c[1] + 4 * u)} L${P2(c[0] - 1.2 * u, c[1] + 4 * u)} Z`, fill: "#b8bec2", sw: 0.8 * u, z: 8.8 });
+        });
+        cmds.push({ d: `M${P2(x0, y0)} L${P2(x0 + bw, y0)} L${P2(x0 + bw, y0 + bh)} L${P2(x0, y0 + bh)} Z`, fill: shade(col, -0.05), sw: 1.6 * u, z: 5 });
+        cmds.push({ d: `M${P2(x0 + 1.4 * u, y0 + 1.4 * u)} L${P2(x0 + bw - 1.4 * u, y0 + 1.4 * u)} L${P2(x0 + bw - 1.4 * u, y0 + bh - 1.4 * u)} L${P2(x0 + 1.4 * u, y0 + bh - 1.4 * u)} Z`, fill: "none", stroke: shade(col, -0.3), sw: 0.7 * u, z: 4.9 });
+        // the dial window: a cream face, an arc scale with ticks, the red needle on its pivot
+        const dc = [o.x, y0 + bh * 0.52], R = 6 * u;
+        cmds.push({ d: `M${P2(x0 + 2.2 * u, y0 + 2.4 * u)} L${P2(x0 + bw - 2.2 * u, y0 + 2.4 * u)} L${P2(x0 + bw - 2.2 * u, y0 + bh * 0.6)} L${P2(x0 + 2.2 * u, y0 + bh * 0.6)} Z`, fill: "#f1ecd8", sw: 0.9 * u, z: 4.8 });
+        let tk = ""; for (let k = 0; k <= 10; k++) { const a = (-140 + (100 * k) / 10) * D2R, r0 = R * (k % 5 ? 0.86 : 0.78); tk += `M${P2(dc[0] + Math.cos(a) * r0, dc[1] + Math.sin(a) * r0)} L${P2(dc[0] + Math.cos(a) * R, dc[1] + Math.sin(a) * R)} `; }
+        cmds.push({ d: tk, fill: "none", stroke: "#2a2a2a", sw: 0.45 * u, z: 4.7 });
+        cmds.push({ d: `M${P2(dc[0] + Math.cos(-120 * D2R) * R * 1.02, dc[1] + Math.sin(-120 * D2R) * R * 1.02)} A${f1(R)},${f1(R)} 0 0,1 ${P2(dc[0] + Math.cos(-40 * D2R) * R * 1.02, dc[1] + Math.sin(-40 * D2R) * R * 1.02)}`, fill: "none", stroke: "#d63a2e", sw: 0.8 * u, z: 4.69 });
+        const nv = needleAt(o, t), na = (-140 + 100 * nv) * D2R;
+        cmds.push({ d: `M${P2(dc[0], dc[1])} L${P2(dc[0] + Math.cos(na) * R * 0.95, dc[1] + Math.sin(na) * R * 0.95)}`, fill: "none", stroke: "#d0261c", sw: 0.75 * u, z: 4.6 }, { d: circ(dc[0], dc[1], 0.9 * u), fill: "#222", sw: 0.3 * u, z: 4.5 });
+        // the rotary knob and two jacks
+        cmds.push({ d: circ(o.x, y0 + bh * 0.78, 2.6 * u), fill: "#2a2c2f", sw: 0.8 * u, z: 4.4 }, { d: `M${P2(o.x, y0 + bh * 0.78)} L${P2(o.x + 1.8 * u, y0 + bh * 0.78 - 1.4 * u)}`, fill: "none", stroke: "#e8e8e8", sw: 0.6 * u, z: 4.3 });
+        X.pool(E, E.G, cmds);
+      },
+    };
+    // ---------------------------------------------------------------- tyre_cage
+    function cagePos(o, t) { let x = o.x, y = o.y, yaw = o.yaw ?? 0, mv = 0; for (const m of o.moves || []) { if (t < m.at) break; const u = sm(clamp((t - m.at) / Math.max(0.01, m.dur ?? 1.5), 0, 1)); if (u > 0 && u < 1) mv = 1; x = lerp(x, m.to[0], u); y = lerp(y, m.to[1], u); if (m.yaw != null) yaw = lerp(yaw, m.yaw, u); if (u < 1) break; } let jx = 0; for (const [a, d, amp] of o.shake || []) if (t >= a && t < a + d) jx += Math.sin((t - a) * 60) * (amp ?? 3) * (1 - (t - a) / d); return { x: x + jx + (mv ? Math.sin(t * 40) * 0.8 : 0), y, yaw, mv }; }
+    OBJ.tyre_cage = {
+      keys: X.keys("x", "y", "yaw", "w", "d", "h", "tyres", "color", "moves", "shake"),
+      make(g, o, id) { return { G: el("g", {}, g), P: [] }; },
+      gripPt(o, t, S) {
+        S = S || o._stage; const p = cagePos(o, t), Fm = X.frame(S, p.x, p.y, p.yaw), w = o.w ?? 1.3, d = o.d ?? 0.8;
+        const mv = (o.moves || []).find((m) => t >= m.at - 0.8 && t <= m.at + (m.dur ?? 1.5) + 0.3) || (o.moves || [])[0];
+        let sx = 1; if (mv) { const a = X.pj(S, Fm.W([0, 0, 0])), dirx = mv.to[0] - p.x; sx = Math.sign(dirx || 1) * (mv.drag ? 1 : -1); const b = X.pj(S, Fm.W([1, 0, 0])); if (Math.sign(b[0] - a[0]) < 0) sx = -sx; }
+        return Fm.P([sx * w / 2, 1.05, -d * 0.2]);
+      },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; if (!S) return; X.sortWith(S, o, E); const p = cagePos(o, t); X.hid(o, "_z", o.z ?? p.y); E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const Fm = X.frame(S, p.x, p.y, p.yaw), W = Fm.W, w = o.w ?? 1.3, d = o.d ?? 0.8, h = o.h ?? 1.7, col = o.color || "#7e868c", s0 = scaleAt(S.plate, p.y, p.x), sw = clamp(s0, 0.8, 2.4), cmds = [];
+        // tyres inside (stacked flat), drawn first so the mesh is over them
+        const nT = o.tyres ?? 6; for (let k = 0; k < nT; k++) { const y0 = 0.2 + k * ((h - 0.35) / Math.max(1, nT)), c3 = W([0, y0 + 0.11, 0]), c = X.pj(S, c3), sc = X.sAt(c3) * UPM, rx = 0.5 * Math.min(w, d * 1.4) * sc, ry = 0.13 * sc;
+          cmds.push({ d: `M${f1(c[0] - rx)},${f1(c[1])} a${f1(rx)},${f1(ry * 1.4)} 0 1,0 ${f1(2 * rx)},0 a${f1(rx)},${f1(ry * 1.4)} 0 1,0 ${f1(-2 * rx)},0`, fill: "#1f2124", sw, z: Math.hypot(...c3) + 0.5 }); cmds.push({ d: `M${f1(c[0] - rx * 0.5)},${f1(c[1] - ry * 0.3)} a${f1(rx * 0.5)},${f1(ry * 0.6)} 0 1,0 ${f1(rx)},0 a${f1(rx * 0.5)},${f1(ry * 0.6)} 0 1,0 ${f1(-rx)},0`, fill: "#3a3d41", sw: sw * 0.5, z: Math.hypot(...c3) + 0.4 }); }
+        // the frame: 4 posts, top / bottom rails, mesh lines on the visible faces
+        const corners = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
+        for (const [cx, cz] of corners) X.bar(S, cmds, W, [cx, 0.12, cz], [cx, h, cz], 0.04, col, sw * 0.8, cz < 0 ? -2 : 2);
+        for (const y of [0.14, h]) for (let i = 0; i < 4; i++) { const a = corners[i], b = corners[(i + 1) % 4]; X.bar(S, cmds, W, [a[0], y, a[1]], [b[0], y, b[1]], 0.035, shade(col, -0.1), sw * 0.7, (a[1] + b[1]) < 0 ? -2 : 2); }
+        const mesh = (a, b) => { for (let k = 1; k < 7; k++) { const u = k / 7; X.line3(S, cmds, W, [[lerp(a[0], b[0], u), 0.14, lerp(a[1], b[1], u)], [lerp(a[0], b[0], u), h, lerp(a[1], b[1], u)]], shade(col, 0.15), Math.max(0.5, 0.5 * sw), (a[1] + b[1]) < 0 ? -1.5 : 1.5); } for (let k = 1; k < 9; k++) { const y = 0.14 + (k / 9) * (h - 0.14); X.line3(S, cmds, W, [[a[0], y, a[1]], [b[0], y, b[1]]], shade(col, 0.15), Math.max(0.5, 0.5 * sw), (a[1] + b[1]) < 0 ? -1.5 : 1.5); } };
+        for (let i = 0; i < 4; i++) mesh(corners[i], corners[(i + 1) % 4]);
+        for (const [cx, cz] of corners) { const c3 = W([cx, 0.06, cz]), c = X.pj(S, c3), r = 0.06 * UPM * X.sAt(c3); cmds.push({ d: circ(c[0], c[1], r), fill: "#24272a", sw: sw * 0.6, z: Math.hypot(...c3) - 1 }); }
+        X.pool(E, E.G, cmds);
+      },
+    };
+    // ---------------------------------------------------------------- floor_chain
+    OBJ.floor_chain = {
+      keys: X.keys("from", "to", "sag", "taut", "jerk", "padlock", "color", "s"),
+      make(g, o, id) { return { G: el("g", {}, g), P: [] }; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on || !S) return;
+        const a = o.from, b = o.to, s = o.s ?? scaleAt(S.plate, b[1], b[0]), col = o.color || "#8e959b", cmds = [];
+        let taut = kv(o.taut, t, 0), rat = 0; for (const j of o.jerk || []) { const q = t - j; if (q >= 0 && q < 0.9) { taut = Math.max(taut, q < 0.12 ? q / 0.12 : Math.max(0, 1 - (q - 0.12) * 1.6)); rat += Math.exp(-q * 6) * Math.sin(q * 50) * 3 * s; } }
+        const sag = (o.sag ?? 22) * (1 - taut) * s, L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(4, Math.round(L / (5.5 * s)));
+        // the anchor: a ring on a bolt plate in the floor
+        cmds.push({ d: `M${P2(b[0] - 7 * s, b[1] + 1.5 * s)} L${P2(b[0] + 7 * s, b[1] + 1.5 * s)} L${P2(b[0] + 5 * s, b[1] - 1 * s)} L${P2(b[0] - 5 * s, b[1] - 1 * s)} Z`, fill: "#4a4f55", sw: 0.8 * s, z: 9 });
+        cmds.push({ d: `M${f1(b[0] - 3.4 * s)},${f1(b[1] - 1)} a${f1(3.4 * s)},${f1(4 * s)} 0 1,1 ${f1(6.8 * s)},0`, fill: "none", stroke: INK, sw: 2.4 * s, z: 8.9 });
+        // the links: alternate flat ovals and edge-on bars along the sagging line
+        for (let k = 0; k < n; k++) {
+          const u = (k + 0.5) / n, x = lerp(a[0], b[0], u), y = lerp(a[1], b[1], u) + sag * 4 * u * (1 - u) + rat * Math.sin(u * Math.PI), ang = Math.atan2(b[1] - a[1] + sag * 4 * (1 - 2 * u), b[0] - a[0]) / D2R;
+          const lw = 3.6 * s, lh = k % 2 ? 1.1 * s : 2.2 * s;
+          cmds.push({ d: `M${f1(x - lw)},${f1(y)} a${f1(lw)},${f1(lh)} 0 1,0 ${f1(2 * lw)},0 a${f1(lw)},${f1(lh)} 0 1,0 ${f1(-2 * lw)},0`, fill: k % 2 ? col : "none", stroke: k % 2 ? INK : col, sw: (k % 2 ? 0.7 : 1.4) * s, z: 5 - k * 0.001, rot: ang, cx: x, cy: y });
+        }
+        if (o.padlock !== false) { const pu = 0.86, x = lerp(a[0], b[0], pu), y = lerp(a[1], b[1], pu) + sag * 4 * pu * (1 - pu) + 2 * s; cmds.push({ d: `M${f1(x - 2.2 * s)},${f1(y)} a${f1(2.2 * s)},${f1(2.6 * s)} 0 1,1 ${f1(4.4 * s)},0`, fill: "none", stroke: "#b9c0c6", sw: 1.1 * s, z: 2 }, { d: `M${P2(x - 3.2 * s, y)} L${P2(x + 3.2 * s, y)} L${P2(x + 3 * s, y + 5 * s)} L${P2(x - 3 * s, y + 5 * s)} Z`, fill: "#c9a43a", sw: 0.8 * s, z: 1.9 }); }
+        // the link rotation: draw through the pool, then rotate the paths that asked for it
+        X.pool(E, E.G, cmds); cmds.forEach((c, i) => { const p = E.P[i]; if (!p) return; if (c.rot != null) p.setAttribute("transform", `rotate(${f1(c.rot)} ${f1(c.cx)} ${f1(c.cy)})`); else p.removeAttribute("transform"); });
+      },
+    };
+    // ---------------------------------------------------------------- pallet_jack
+    OBJ.pallet_jack = {
+      keys: X.keys("x", "y", "yaw", "color", "handle", "lift", "crack"),
+      make(g, o, id) { return { G: el("g", {}, g), P: [], DG: el("g", {}, g) }; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; if (!S) return; X.sortWith(S, o, E); X.hid(o, "_z", o.z ?? o.y); E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const col = o.color || "#d8a21c", s0 = scaleAt(S.plate, o.y, o.x), sw = clamp(s0, 0.8, 2.2), cmds = [];
+        const cr = o.crack != null && t >= o.crack ? sm((t - o.crack) / 0.18) : 0, lift = kv(o.lift, t, 0) * (1 - cr * 0.8), bend = cr * 0.09;
+        const Fm = X.frame(S, o.x, o.y, o.yaw ?? 0), W = (p) => Fm.W([p[0], p[1] + (p[0] > 0 ? lift - bend * p[0] : lift * 0.3), p[2]]);
+        for (const fz of [-0.28, 0.28]) X.box(S, cmds, W, [-0.1, 0.05, fz - 0.08], [1.1, 0.13, fz + 0.08], { top: shade(col, 0.08), side: shade(col, -0.15), front: col }, sw, 0);
+        X.box(S, cmds, W, [-0.42, 0.05, -0.36], [-0.05, 0.42, 0.36], { top: shade(col, 0.05), side: shade(col, -0.2), front: col }, sw, 0); // the pump body
+        const ha = ((o.handle ?? 0) + cr * 38 * Math.exp(-(t - (o.crack ?? 0)) * 2) * Math.cos((t - (o.crack ?? 0)) * 9)) * D2R, hp = [-0.24, 0.42, 0], ht = [hp[0] - Math.sin(ha) * 1.05, hp[1] + Math.cos(ha) * 1.05, 0];
+        X.bar(S, cmds, Fm.W, hp, ht, 0.045, "#2b2d30", sw * 0.8, -1);
+        const loop = [[ht[0] - 0.12, ht[1], -0.12], [ht[0] - 0.12, ht[1] + 0.16, -0.12], [ht[0] + 0.12, ht[1] + 0.16, 0.12], [ht[0] + 0.12, ht[1], 0.12]]; X.line3(S, cmds, Fm.W, loop, "#2b2d30", Math.max(1.2, 2 * sw), -1.2);
+        for (const [wx, wz] of [[-0.25, -0.3], [-0.25, 0.3], [1.0, -0.28], [1.0, 0.28]]) { const c3 = W([wx, 0.05, wz]), c = X.pj(S, c3), r = 0.05 * UPM * X.sAt(c3); cmds.push({ d: circ(c[0], c[1], r), fill: "#24272a", sw: sw * 0.5, z: Math.hypot(...c3) - 0.8 }); }
+        X.pool(E, E.G, cmds);
+        const sp = []; if (o.crack != null && t >= o.crack && t < o.crack + 0.5) { const c = X.pj(S, W([0.5, 0.15, -0.3])); sp.push({ t: o.crack, x: c[0], y: c[1], r: 10 * s0, dur: 0.5, color: "#d8d2c4" }); }
+        X.puffs(E, E.DG, sp, t);
+      },
+    };
+    // ---------------------------------------------------------------- tv_stack
+    OBJ.tv_stack = {
+      keys: X.keys("x", "y", "yaw", "cols", "rows", "w", "h", "d", "color", "fall"),
+      make(g, o, id) { return { G: el("g", {}, g), P: [] }; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; if (!S) return; X.sortWith(S, o, E); X.hid(o, "_z", o.z ?? o.y); E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const Fm = X.frame(S, o.x, o.y, o.yaw ?? 0), cols = o.cols ?? 3, rows = o.rows ?? 4, w = o.w ?? 1.25, h = o.h ?? 0.8, d = o.d ?? 0.18, col = o.color || "#c7a26a", s0 = scaleAt(S.plate, o.y, o.x), sw = clamp(s0, 0.8, 2.2), cmds = [];
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+          let rot = 0, drop = 0, dz = 0; const F = o.fall; if (F && t >= F.at) { const a = t - F.at - r * 0.05 - c * 0.07; if (a > 0) { const e = Math.min(1, a / 0.5) ** 2; rot = 80 * e; drop = r * h * e; dz = -(r * h * 0.9 + 0.2) * e; } }
+          const x0 = (c - cols / 2) * (w + 0.02), y0 = r * h, piv = [0, y0 - drop, -d / 2], ca = Math.cos(rot * D2R), sa = Math.sin(rot * D2R);
+          const W = (p) => { const dy = p[1] - y0, dzz = p[2] - piv[2]; return Fm.W([p[0], piv[1] + dy * ca + dzz * sa, piv[2] - dy * sa + dzz * ca + dz]); };
+          const F2 = X.box(S, cmds, W, [x0, y0, -d / 2], [x0 + w, y0 + h - 0.01, d / 2], { top: shade(col, 0.08), side: shade(col, -0.12), front: shade(col, ((c + r) % 3 - 1) * 0.04) }, sw, 0);
+          const fr = F2.find((f) => f.name === "front"); if (fr) { const Q = [[x0 + 0.12, y0 + 0.14, -d / 2 - 0.003], [x0 + w - 0.12, y0 + 0.14, -d / 2 - 0.003], [x0 + w - 0.12, y0 + h - 0.16, -d / 2 - 0.003], [x0 + 0.12, y0 + h - 0.16, -d / 2 - 0.003]].map((p) => X.pj(S, W(p))); cmds.push({ d: X.polyD(Q), fill: "#2a3440", stroke: null, sw: 0, z: fr.z - 0.01 }); }
+        }
+        X.pool(E, E.G, cmds);
+      },
+    };
+    // ---------------------------------------------------------------- singing_toy
+    OBJ.singing_toy = {
+      keys: X.keys("x", "y", "s", "kind", "sing", "color"),
+      make(g, o, id) { return { G: el("g", {}, g), P: [] }; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on || !S) return;
+        const s = o.s ?? scaleAt(S.plate, o.y, o.x), u = s * 0.55, col = o.color || (o.kind === "robot" ? "#9aa6b0" : "#b98552"), x = o.x, y = o.y, cmds = [];
+        const singing = (o.sing || []).some(([a, b]) => t >= a && t < b), beat = singing ? 0.5 + 0.5 * Math.sin(t * 8.4) : 0, bob = singing ? Math.sin(t * 8.4) * 0.8 * u : 0;
+        if (o.kind === "robot") {
+          cmds.push({ d: `M${P2(x - 8 * u, y)} L${P2(x + 8 * u, y)} L${P2(x + 8 * u, y - 16 * u)} L${P2(x - 8 * u, y - 16 * u)} Z`, fill: col, sw: 1 * u, z: 5 }, { d: `M${P2(x - 6 * u, y - 17 * u + bob)} L${P2(x + 6 * u, y - 17 * u + bob)} L${P2(x + 6 * u, y - 28 * u + bob)} L${P2(x - 6 * u, y - 28 * u + bob)} Z`, fill: shade(col, 0.15), sw: 1 * u, z: 4.9 });
+          cmds.push({ d: circ(x - 2.5 * u, y - 23 * u + bob, 1.3 * u) + " " + circ(x + 2.5 * u, y - 23 * u + bob, 1.3 * u), fill: singing ? "#7fe7ff" : "#3a4a52", sw: 0.3 * u, z: 4.8 });
+        } else {
+          cmds.push({ d: circ(x, y - 9 * u, 9 * u), fill: col, sw: 1.1 * u, z: 5 }, { d: circ(x - 6 * u, y - 1 * u, 3.4 * u) + " " + circ(x + 6 * u, y - 1 * u, 3.4 * u), fill: shade(col, -0.08), sw: 0.9 * u, z: 5.1 });
+          cmds.push({ d: circ(x, y - 22 * u + bob, 7 * u), fill: col, sw: 1.1 * u, z: 4.9 }, { d: circ(x - 5.4 * u, y - 28 * u + bob, 2.6 * u) + " " + circ(x + 5.4 * u, y - 28 * u + bob, 2.6 * u), fill: shade(col, -0.1), sw: 0.9 * u, z: 4.95 });
+          cmds.push({ d: circ(x - 2.4 * u, y - 23 * u + bob, 0.9 * u) + " " + circ(x + 2.4 * u, y - 23 * u + bob, 0.9 * u), fill: "#141414", stroke: null, sw: 0, z: 4.8 }, { d: circ(x, y - 20 * u + bob, 2.2 * u), fill: shade(col, 0.3), sw: 0.5 * u, z: 4.85 });
+        }
+        // the tummy light, pulsing on the beat, and its glow
+        const hc = [x, o.kind === "robot" ? y - 8 * u : y - 9 * u];
+        cmds.push({ d: circ(hc[0], hc[1], 3 * u), fill: singing ? "#ffd86a" : shade(col, -0.2), sw: 0.6 * u, z: 4.7 });
+        if (singing) cmds.push({ d: circ(hc[0], hc[1], (8 + 6 * beat) * u), fill: "#ffd86a", stroke: null, sw: 0, z: 6, op: 0.18 + 0.2 * beat });
+        // notes floating up
+        if (singing) for (let k = 0; k < 4; k++) { const a = ((t * 0.7 + k * 0.25) % 1), nx = x + (8 + Math.sin(k * 2 + t) * 6) * u * (k % 2 ? 1 : -1), ny = y - 30 * u - a * 40 * u, r = 1.8 * u; cmds.push({ d: `M${f1(nx - r)},${f1(ny)} a${f1(r)},${f1(r * 0.8)} 0 1,0 ${f1(2 * r)},0 a${f1(r)},${f1(r * 0.8)} 0 1,0 ${f1(-2 * r)},0 M${f1(nx + r)},${f1(ny)} L${f1(nx + r)},${f1(ny - 7 * u)} L${f1(nx + r + 3 * u)},${f1(ny - 5 * u)}`, fill: "#fff3c8", stroke: "#fff3c8", sw: 0.7 * u, z: 1, op: 1 - a }); }
+        X.pool(E, E.G, cmds);
+      },
+      light29(o, t, S) { if (!(o.sing || []).some(([a, b]) => t >= a && t < b)) return null; const s = scaleAt(S.plate, o.y, o.x); return [{ x: o.x, y: o.y - 6 * s, c: "#ffd86a", r: 60 * s, k: 0.4 }]; },
+    };
+    // ---------------------------------------------------------------- propane_heater
+    const heatOn = (o, t) => (o.lit == null || o.lit === true ? true : Array.isArray(o.lit) ? o.lit.some(([a, b]) => t >= a && t < b) : !!o.lit);
+    OBJ.propane_heater = {
+      keys: X.keys("x", "y", "s", "lit", "glow"),
+      make(g, o, id) { const E = { G: el("g", {}, g), P: [], uid: String(id).replace(/[^a-zA-Z0-9_-]/g, "") + "ph" }; const gr = el("radialGradient", { id: E.uid }, el("defs", {}, E.G)); el("stop", { offset: 0, "stop-color": "#ffb05a", "stop-opacity": 0.55 }, gr); el("stop", { offset: 1, "stop-color": "#ff7a2a", "stop-opacity": 0 }, gr); E.halo = el("ellipse", { fill: `url(#${E.uid})`, opacity: 0 }, E.G); E.pool = el("ellipse", { fill: `url(#${E.uid})`, opacity: 0 }, E.G); E.B = el("g", {}, E.G); return E; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; if (!S) return; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const s = o.s ?? scaleAt(S.plate, o.y, o.x), u = s, x = o.x, y = o.y, lit = heatOn(o, t), fl = lit ? 0.85 + 0.15 * Math.sin(t * 13) * Math.sin(t * 5.1) : 0, gk = o.glow ?? 1, cmds = [];
+        cmds.push({ d: `M${P2(x - 9 * u, y)} L${P2(x + 9 * u, y)} L${P2(x + 9 * u, y - 18 * u)} Q${P2(x, y - 24 * u)} ${P2(x - 9 * u, y - 18 * u)} Z`, fill: "#e9ecee", sw: 1.2 * u, z: 5 }); // the tank
+        cmds.push({ d: `M${P2(x - 9 * u, y - 7 * u)} L${P2(x + 9 * u, y - 7 * u)}`, fill: "none", stroke: "#b9c0c6", sw: 0.8 * u, z: 4.9 });
+        cmds.push({ d: `M${P2(x - 1.2 * u, y - 21 * u)} L${P2(x + 1.2 * u, y - 21 * u)} L${P2(x + 1.2 * u, y - 27 * u)} L${P2(x - 1.2 * u, y - 27 * u)} Z`, fill: "#8d969c", sw: 0.8 * u, z: 4.8 });
+        const hy = y - 31 * u; // the radiant head: a grille dish facing the camera, glowing
+        cmds.push({ d: `M${P2(x - 12 * u, hy + 4 * u)} Q${P2(x, hy - 10 * u)} ${P2(x + 12 * u, hy + 4 * u)} L${P2(x + 9 * u, hy + 6 * u)} Q${P2(x, hy - 4 * u)} ${P2(x - 9 * u, hy + 6 * u)} Z`, fill: "#5a6168", sw: 1 * u, z: 4.7 });
+        cmds.push({ d: `M${P2(x - 8.4 * u, hy + 4.6 * u)} Q${P2(x, hy - 3 * u)} ${P2(x + 8.4 * u, hy + 4.6 * u)} Q${P2(x, hy + 9 * u)} ${P2(x - 8.4 * u, hy + 4.6 * u)} Z`, fill: lit ? "#ff7a2a" : "#3a3f44", sw: 0.8 * u, z: 4.6 });
+        if (lit) { let gl = ""; for (let k = 1; k < 5; k++) gl += `M${P2(x - 8 * u + k * 3.2 * u, hy + 1 * u)} L${P2(x - 8 * u + k * 3.2 * u, hy + 7 * u)} `; cmds.push({ d: gl, fill: "none", stroke: "#ffd86a", sw: 0.9 * u, z: 4.5, op: fl }); }
+        X.pool(E, E.B, cmds);
+        E.halo.setAttribute("cx", f1(x)); E.halo.setAttribute("cy", f1(hy + 3 * u)); E.halo.setAttribute("rx", f1(60 * u)); E.halo.setAttribute("ry", f1(50 * u)); E.halo.setAttribute("opacity", f3(0.8 * fl * gk));
+        E.pool.setAttribute("cx", f1(x)); E.pool.setAttribute("cy", f1(y)); E.pool.setAttribute("rx", f1(70 * u)); E.pool.setAttribute("ry", f1(14 * u)); E.pool.setAttribute("opacity", f3(0.7 * fl * gk));
+      },
+      light29(o, t, S) { if (!heatOn(o, t)) return null; const s = scaleAt(S.plate, o.y, o.x); return [{ x: o.x, y: o.y - 30 * s, c: "#ff9a4a", r: 220 * s, k: 0.5 }]; },
+    };
+    X.bitsEvents = (S) => {
+      const ev = [];
+      for (const ob of S.objs || []) {
+        const o = ob.o;
+        if (o.type === "tyre_cage") for (const m of o.moves || []) ev.push({ T: m.at, g: "cage-roll-rattle", why: "the tyre cage rolled across", dur: m.dur ?? 1.5, x: o.x });
+        if (o.type === "floor_chain") for (const j of o.jerk || []) ev.push({ T: j, g: "chain-snap-taut", why: "the chain snaps taut", x: o.to[0] });
+        if (o.type === "pallet_jack" && o.crack != null) ev.push({ T: o.crack, g: "jack-crack", why: "a pallet jack cracks", x: o.x });
+        if (o.type === "singing_toy") for (const [a, b] of o.sing || []) ev.push({ T: a, g: "toy-song-tinny", why: "the toy starts singing", dur: +(b - a).toFixed(2), x: o.x });
+        if (o.type === "propane_heater" && o.lit !== false) ev.push({ T: Array.isArray(o.lit) ? o.lit[0][0] : 0, g: "heater-hiss", why: "the propane heater hisses", x: o.x });
+        if (o.type === "screen" && o.app === "battery") for (const [k, v] of o.battery || []) if (v === "black" || v === "off") ev.push({ T: k, g: "power-down-thunk", why: "the battery screen dies" });
+      }
+      return ev;
+    };
+  }
+
+  // ================================================================ H2-E037 pass A · 4. THE FLOOD + THE SWITCH (mass kill 1, Day 30) (2026-11-29, no motion level) — guide/set-pieces.md "H2-E037 items"
+  // Reused as they are: `sprinkler` (every head bursts), `stage.water` depth keys + a translucent `floodwater` + `wade` (the water covers the
+  // concrete and rises shin-deep; bodies cut at the level), a crowd `move` toward Boyd (wading), `gunfire` up into the ceiling, `water_surge`
+  // + crowd kill `{ shock: "<surge id>" }` (white light across the water, each dead one folding into it as the front reaches its feet),
+  // `stage.dark` keys + `light_beam` (lights out, Sol's torch on still water), `screen` (the battery screen — app "battery", module bits).
+  // New here:
+  // OBJ big_switch { id, x, y (the lever's PIVOT on the box's side), floor? (y of the floor / walkway the box stands over: its size; default
+  //   y + 90), s?, face? (1: the lever on the box's right side), state?: 0 | 1 | [[t, 0 | 1], …] (1 = thrown: lever DOWN, contacts closed;
+  //   each change snaps in 0.16 s with an overshoot), color? ("#8d969c" grey steel), handle? ("#2a2c2f"), lamp?: true (red off → green on),
+  //   conduit?: [[x, y], …] (a fat cable run from the box's foot — along the rail, down a leg), flash?: true (blue-white light out of the seams
+  //   at each throw), post?: true (a rail post the box is bolted to, down to `floor`), layer?: "actors" }
+  //   gripPt / point "handle" = the grip. Step `switch: "<big_switch | breaker id>" | { obj, to?: "on" | "off", dur? (0.55) }` — reach up,
+  //   both hands on the handle (IK while it moves), throw it (lever_up → lever_down); the switch's state key lands at t + 0.6 × dur. (The
+  //   generator's own `switch` step is unchanged; this adds the two other switch objects.)
+  // OBJ arc_run { lines: [[[x, y], …] | { pts, delay? }, …] (polylines along the sprinkler pipes, the shelf rails…), at (the throw), speed?
+  //   (px/s, 1700: the light running along each line), dur? (s, 1.2: how long a line crackles after the run reaches its end), color?
+  //   ("#e6f7ff"), glow? ("#57b6ff"), width? (px, 3), drops?: { y (the water line under the lines) | ys: [y…] per line, every? (px, 240),
+  //   rate? (8 /s flicker) } (bolts jumping from the line down into the water), sparks? (true: spitting at the running head), flash? (0.35:
+  //   a blue wash over the frame at the throw; 0 = none), seed? } — blue-white light cracking along every line at once, forking, jumping to
+  //   the water. Give `front: true` for lines in front of the crowd. Pair with `water_surge` (+ the crowd's kill shock) for the kill itself.
+  // float_debris item kind "vest" (a floating store vest, flat on the water — Boyd's): `{ kind: "vest", x, y, color? ("#1f6fc4") }`.
+  //   H2Stage.E037A.events → switch-throw-clunk, arc-crackle-big, power-down-thunk (dark keys), sprinkler-burst (sprinkler spray start).
+  {
+    const X = E37A, { f1, f2, f3, sm, kv, shade } = X;
+    X.guard("big_switch"); X.guard("arc_run");
+    function swVal(o, t) {
+      const K = typeof o.state === "number" ? [[0, o.state]] : Array.isArray(o.state) ? o.state : [[0, 0]];
+      let v = K[0][1], from = v, at = -1e9;
+      for (const [k, s] of K) if (t >= k) { from = v; v = s; at = k; }
+      const u = (t - at) / 0.16; if (u < 1) return lerp(from, v, sm(u));
+      if (u < 3 && from !== v) return v + (v - from) * 0.07 * Math.exp(-(u - 1) * 3) * Math.sin((u - 1) * 9);
+      return v;
+    }
+    function swGeo(S, o, t) {
+      const s = o.s ?? scaleAt(S.plate, o.floor ?? o.y + 90, o.x), f = o.face ?? 1, v = swVal(o, t), a = lerp(-72, 58, v) * D2R, L = 34 * s;
+      const tip = [o.x + f * Math.cos(a) * L, o.y + Math.sin(a) * L];
+      return { s, f, v, a, L, tip, grip: [o.x + f * Math.cos(a) * L * 0.9, o.y + Math.sin(a) * L * 0.9] };
+    }
+    OBJ.big_switch = {
+      keys: X.keys("x", "y", "floor", "s", "face", "state", "color", "handle", "lamp", "conduit", "flash", "post"),
+      make(g, o, id) { const E = { G: el("g", {}, g) }; E.P = []; return E; },
+      gripPt(o, t, S) { return swGeo(S || o._stage, o, t).grip; },
+      point(E, o, name, t, S) { const Q = swGeo(S || o._stage, o, t ?? 0); return name === "pivot" ? [o.x, o.y] : Q.grip; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; if (!S) return; if (o.layer === "actors") { X.sortWith(S, o, E); X.hid(o, "_z", o.z ?? (o.floor ?? o.y + 90)); }
+        E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const Q = swGeo(S, o, t), s = Q.s, f = Q.f, col = o.color || "#8d969c", cmds = [], P = (x, y) => f1(x) + "," + f1(y);
+        const bw = 26 * s, bh = 38 * s, dp = 9 * s, bx = o.x - f * bw * 0.5, by = o.y, x0 = bx - bw / 2, x1 = bx + bw / 2, y0 = by - bh * 0.5, y1 = by + bh * 0.5;
+        const rect = (a, b, c, d, fill, sw, z) => cmds.push({ d: `M${P(a, b)} L${P(c, b)} L${P(c, d)} L${P(a, d)} Z`, fill, sw, z });
+        if (o.post !== false) { const fy = o.floor ?? o.y + 90; rect(bx - 2.4 * s, y1 - 4, bx + 2.4 * s, fy, shade(col, -0.35), Math.max(1, 1.6 * s), 9); }
+        if (o.conduit && o.conduit.length) { const d = `M${P(bx - f * bw * 0.25, y1)} ` + o.conduit.map((p) => "L" + P(p[0], p[1])).join(" "); cmds.push({ d, fill: "none", stroke: INK, sw: 7 * s, z: 8 }); cmds.push({ d, fill: "none", stroke: "#3a3e42", sw: 4.6 * s, z: 7.9 }); }
+        // the box: a side face for depth (away from the lever), the front, a lid lip, a door seam, four bolts, a hinge column
+        const sx = -f; cmds.push({ d: `M${P(sx > 0 ? x1 : x0, y0)} L${P((sx > 0 ? x1 : x0) + sx * dp, y0 - dp * 0.55)} L${P((sx > 0 ? x1 : x0) + sx * dp, y1 - dp * 0.55)} L${P(sx > 0 ? x1 : x0, y1)} Z`, fill: shade(col, -0.32), sw: Math.max(1.2, 2 * s), z: 6 });
+        cmds.push({ d: `M${P(x0, y0)} L${P(x0 + sx * dp, y0 - dp * 0.55)} L${P(x1 + sx * dp, y0 - dp * 0.55)} L${P(x1, y0)} Z`, fill: shade(col, 0.18), sw: Math.max(1.2, 2 * s), z: 5.9 });
+        rect(x0, y0, x1, y1, col, Math.max(1.4, 2.4 * s), 5);
+        rect(x0 + 3 * s, y0 + 3 * s, x1 - 3 * s, y1 - 3 * s, shade(col, -0.06), Math.max(0.8, 1.1 * s), 4.9);
+        for (const [u, w] of [[0.18, 0.12], [0.82, 0.12], [0.18, 0.88], [0.82, 0.88]]) cmds.push({ d: `M${P(lerp(x0, x1, u) - 1.4 * s, lerp(y0, y1, w))} a${f1(1.4 * s)},${f1(1.4 * s)} 0 1,0 ${f1(2.8 * s)},0 a${f1(1.4 * s)},${f1(1.4 * s)} 0 1,0 ${f1(-2.8 * s)},0`, fill: "#4a5056", sw: 0.8 * s, z: 4.8 });
+        // the lever's slot on the side + the hub; the heavy handle; the black grip
+        const hubR = 4.4 * s; cmds.push({ d: `M${P(o.x - hubR, o.y)} a${f1(hubR)},${f1(hubR)} 0 1,0 ${f1(2 * hubR)},0 a${f1(hubR)},${f1(hubR)} 0 1,0 ${f1(-2 * hubR)},0`, fill: "#5a6168", sw: 1.6 * s, z: 3 });
+        const ux = f * Math.cos(Q.a), uy = Math.sin(Q.a), nx = -uy, ny = ux, hw = 2.6 * s, g0 = [Q.tip[0] - ux * 11 * s, Q.tip[1] - uy * 11 * s];
+        cmds.push({ d: `M${P(o.x + nx * hw, o.y + ny * hw)} L${P(g0[0] + nx * hw, g0[1] + ny * hw)} L${P(g0[0] - nx * hw, g0[1] - ny * hw)} L${P(o.x - nx * hw, o.y - ny * hw)} Z`, fill: shade(col, -0.18), sw: 1.6 * s, z: 2.9 });
+        const gw = 3.6 * s; cmds.push({ d: `M${P(g0[0] + nx * gw, g0[1] + ny * gw)} L${P(Q.tip[0] + nx * gw, Q.tip[1] + ny * gw)} Q${P(Q.tip[0] + ux * gw * 1.4, Q.tip[1] + uy * gw * 1.4)} ${P(Q.tip[0] - nx * gw, Q.tip[1] - ny * gw)} L${P(g0[0] - nx * gw, g0[1] - ny * gw)} Z`, fill: o.handle || "#2a2c2f", sw: 1.4 * s, z: 2.8 });
+        if (o.lamp !== false) { const lp = [bx, y0 + bh * 0.24], lit = Q.v > 0.5; cmds.push({ d: `M${P(lp[0] - 2.4 * s, lp[1])} a${f1(2.4 * s)},${f1(2.4 * s)} 0 1,0 ${f1(4.8 * s)},0 a${f1(2.4 * s)},${f1(2.4 * s)} 0 1,0 ${f1(-4.8 * s)},0`, fill: lit ? "#5dff7a" : "#ff4a3a", sw: 0.8 * s, z: 2.7 }); }
+        // the throw: blue-white light out of the seams + a spark at the hub
+        let fu = -1; if (o.flash !== false && Array.isArray(o.state)) for (let i = 1; i < o.state.length; i++) if (o.state[i][1] !== o.state[i - 1][1]) { const a = t - o.state[i][0] - 0.1; if (a >= 0 && a < 0.45) fu = a / 0.45; }
+        if (fu >= 0) { const k = 1 - fu; cmds.push({ d: `M${P(x0, y0)} L${P(x1, y0)} L${P(x1, y1)} L${P(x0, y1)} Z`, fill: "none", stroke: "#bfe6ff", sw: (3 + 6 * k) * s, z: 1, op: 0.9 * k }); let d = ""; for (let i = 0; i < 8; i++) { const an = i * 0.785 + fu * 2, r0 = 4 * s, r1 = (8 + 16 * fu) * s * (i % 2 ? 1 : 0.6); d += `M${P(o.x + Math.cos(an) * r0, o.y + Math.sin(an) * r0)} L${P(o.x + Math.cos(an) * r1, o.y + Math.sin(an) * r1)} `; } cmds.push({ d, fill: "none", stroke: "#e8f7ff", sw: 1.6 * s, z: 0.9, op: k }); }
+        X.pool(E, E.G, cmds);
+      },
+    };
+    // ---------------------------------------------------------------- step `switch` on a big_switch / breaker (the generator keeps its own)
+    const SWT = new Set(["big_switch", "breaker"]);
+    HOOKS.onMount("e037a_switch", {
+      pre(S) {
+        const objOf = (id) => { const ob = S.objs.find((x) => x.o.id === id); return ob ? ob.o : null; };
+        for (const ob of S.objs) { const o = ob.o; if (SWT.has(o.type) && o._st37set) o.state = o._st37; } // a re-mount rebuilds from the written value
+        for (const A of S.list) {
+          const L = A.do || []; if (!L.some((q) => q && q.switch)) continue;
+          const add = []; X.hid(A, "_sw37", []);
+          for (const q of L) {
+            if (!q || !q.switch || typeof q.t !== "number") continue;
+            const W = typeof q.switch === "string" ? { obj: q.switch } : q.switch, o = objOf(W.obj); if (!o || !SWT.has(o.type)) continue;
+            if (!o._st37set) { X.hid(o, "_st37", o.state); X.hid(o, "_st37set", true); }
+            const keys = typeof o.state === "number" ? [[0, o.state]] : Array.isArray(o.state) ? o.state.slice() : [[0, 0]];
+            const T = q.t, dur = W.dur ?? 0.55, cur = keys.filter(([k]) => k <= T).pop(), to = W.to === "on" ? 1 : W.to === "off" ? 0 : cur && cur[1] >= 0.5 ? 0 : 1;
+            keys.push([+(T + 0.6 * dur).toFixed(3), to]); keys.sort((a, b) => a[0] - b[0]); o.state = keys;
+            A._sw37.push({ t: T, dur, o });
+            // big_switch: ON = lever DOWN (pull down); breaker: ON = handle UP (shove up)
+            const down = o.type === "big_switch" ? to === 1 : to === 0;
+            add.push({ t: T, pose: down ? "lever_up" : "lever_down", blend: 0.2 }, { t: T + 0.6 * dur, pose: down ? "lever_down" : "lever_up", blend: 0.12 }, { t: T + dur + 0.5, pose: "stand", blend: 0.5 });
+          }
+          if (add.length) A.do = [...L, ...add].sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+        }
+      },
+    });
+    HOOKS.onJoints("e037a_switch", (A, st, t, depth, J) => {
+      if (!A || !A._sw37 || !A._sw37.length || !st || !J || !J.sh || (J.view && J.view !== "side")) return J;
+      const S = CUR; if (!S) return J;
+      for (const w of A._sw37) {
+        if (t < w.t + 0.05 || t > w.t + w.dur + 0.35) continue;
+        const kb = OBJ[w.o.type].gripPt(w.o, t, S), hs = (st.rideS || st.sNow || 1) * ((A.spec && A.spec.height) || 1), f = st.face || 1, G = [(kb[0] - st.x) / (hs * f), (kb[1] - st.y) / hs];
+        const out = { ...J, elbow: J.elbow.slice(), hand: J.hand.slice() }; for (const i of [0, 1]) { const [e, h] = H.ik(J.sh, [G[0] + (i ? 1.5 : -1.5), G[1]], H.L.upper, H.L.lower, "down"); out.elbow[i] = e; out.hand[i] = h; }
+        return out;
+      }
+      return J;
+    });
+    // ---------------------------------------------------------------- arc_run: blue light cracking along every line
+    function lineOf(L) { const pts = Array.isArray(L) ? L : L.pts || [], cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, cum, len: cum[cum.length - 1] || 1, delay: (L && L.delay) || 0 }; }
+    function ptAt(Ln, d) { const { pts, cum } = Ln; if (d <= 0) return pts[0]; for (let i = 1; i < pts.length; i++) if (d <= cum[i]) { const u = (d - cum[i - 1]) / Math.max(1e-3, cum[i] - cum[i - 1]); return [lerp(pts[i - 1][0], pts[i][0], u), lerp(pts[i - 1][1], pts[i][1], u)]; } return pts[pts.length - 1]; }
+    OBJ.arc_run = {
+      keys: X.keys("lines", "speed", "dur", "color", "glow", "width", "drops", "sparks", "flash"),
+      make(g, o, id) {
+        const E = { G: el("g", {}, g), L: (o.lines || []).map(lineOf) };
+        E.wash = el("rect", { x: -400, y: -400, width: 2720, height: 1880, fill: o.glow || "#57b6ff", opacity: 0 }, E.G);
+        E.gl = el("path", { fill: "none", stroke: o.glow || "#57b6ff", "stroke-linecap": "round", "stroke-linejoin": "round", opacity: 0 }, E.G);
+        E.gl2 = el("path", { fill: "none", stroke: o.glow || "#57b6ff", "stroke-linecap": "round", "stroke-linejoin": "round", opacity: 0 }, E.G);
+        E.core = el("path", { fill: "none", stroke: o.color || "#e6f7ff", "stroke-linecap": "round", "stroke-linejoin": "round", opacity: 0 }, E.G);
+        E.head = el("path", { fill: "#ffffff", stroke: "none", opacity: 0 }, E.G);
+        E.sp = el("path", { fill: "none", stroke: "#fff6d0", "stroke-linecap": "round", opacity: 0 }, E.G);
+        return E;
+      },
+      draw(E, o, t, on, S) {
+        const at = o.at ?? 0, age = t - at, sp = o.speed ?? 1700, dur = o.dur ?? 1.2;
+        const endAll = Math.max(0, ...E.L.map((L) => L.delay + L.len / sp)) + dur;
+        const live = on && age >= 0 && age < endAll + 0.4; E.G.setAttribute("opacity", live ? 1 : 0); if (!live) return;
+        const fade = age > endAll ? 1 - (age - endAll) / 0.4 : 1, fr = Math.floor(t * 20), w = o.width ?? 3;
+        let core = "", hd = "", spd = "";
+        E.L.forEach((Ln, li) => {
+          const a = age - Ln.delay; if (a < 0) return; const front = Math.min(Ln.len, a * sp), r = rng(hash(`ar${o.seed ?? 1}${li}${fr}`));
+          if (a * sp > Ln.len + dur * sp) return;
+          // the jagged arc along the lit part: points every ≈ 18 px, thrown off the line, re-drawn 20 times a second; a fork now and then
+          let d = "", n = Math.max(2, Math.round(front / 18));
+          for (let k = 0; k <= n; k++) { const p = ptAt(Ln, (front * k) / n), j = k === 0 || k === n ? 0 : (r() - 0.5) * 9; d += (k ? "L" : "M") + f1(p[0] + j * 0.4) + "," + f1(p[1] + j); if (k && k < n && r() < 0.08) { let fx = p[0], fy = p[1]; const fd = r() < 0.5 ? -1 : 1; let fk = `M${f1(fx)},${f1(fy)}`; for (let m = 0; m < 3; m++) { fx += (r() - 0.5) * 22; fy += fd * (6 + r() * 12); fk += `L${f1(fx)},${f1(fy)}`; } d += fk + `M${f1(p[0])},${f1(p[1])}`; } }
+          core += d + " ";
+          if (front < Ln.len) { const p = ptAt(Ln, front); hd += `M${f1(p[0] - 7)},${f1(p[1])} a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 `; if (o.sparks !== false) for (let m = 0; m < 5; m++) { const an = r() * 6.28, rr = 8 + r() * 20; spd += `M${f1(p[0])},${f1(p[1])} l${f1(Math.cos(an) * rr)},${f1(Math.sin(an) * rr * 0.7 + 4)} `; } }
+          // bolts down into the water
+          const D = o.drops; if (D) { const wy = Array.isArray(D.ys) ? D.ys[li] ?? D.y : D.y, ev = D.every ?? 240; if (wy != null) for (let x = ev * 0.5; x < front; x += ev) { if (rng(hash(`dr${li}${Math.round(x)}${Math.floor(t * (D.rate ?? 8))}`))() < 0.45) continue; const p = ptAt(Ln, x); let bx = p[0], by = p[1], bd = `M${f1(bx)},${f1(by)}`; const steps = 6; for (let m = 1; m <= steps; m++) { bx = p[0] + (r() - 0.5) * 26; by = lerp(p[1], wy, m / steps); bd += `L${f1(bx)},${f1(by)}`; } core += bd + " "; hd += `M${f1(bx - 10)},${f1(wy)} a10,4 0 1,0 20,0 a10,4 0 1,0 -20,0 `; } }
+        });
+        const fl = (0.6 + 0.4 * Math.abs(Math.sin(t * 37) * Math.sin(t * 11.3 + 1))) * fade;
+        E.core.setAttribute("d", core); E.core.setAttribute("stroke-width", f2(w)); E.core.setAttribute("opacity", f3(fl));
+        E.gl.setAttribute("d", core); E.gl.setAttribute("stroke-width", f2(w * 4)); E.gl.setAttribute("opacity", f3(0.45 * fl));
+        E.gl2.setAttribute("d", core); E.gl2.setAttribute("stroke-width", f2(w * 11)); E.gl2.setAttribute("opacity", f3(0.16 * fl));
+        E.head.setAttribute("d", hd); E.head.setAttribute("opacity", f3(fl));
+        E.sp.setAttribute("d", spd); E.sp.setAttribute("stroke-width", f2(Math.max(1, w * 0.6))); E.sp.setAttribute("opacity", f3(fl));
+        const fw = o.flash ?? 0.35; E.wash.setAttribute("opacity", f3(fw * Math.max(0, 1 - age / 0.5) * (Math.sin(t * 45) > -0.3 ? 1 : 0.4) + 0.08 * fw * fl));
+      },
+    };
+    // ---------------------------------------------------------------- float_debris kind "vest": a store vest floating flat
+    if (OBJ.float_debris && !OBJ.float_debris.__v37) {
+      const fd0 = OBJ.float_debris;
+      OBJ.float_debris = { ...fd0, make(g, o, id) {
+        const E = fd0.make(g, o, id);
+        (E.it || []).forEach((I) => { if (I.it.kind !== "vest") return; while (I.body.firstChild) I.body.removeChild(I.body.firstChild); const c = I.it.color || o.color || "#1f6fc4";
+          el("path", { d: "M-26,-3 C-22,-8 -10,-9 -6,-6 L-3,-9 L3,-9 L6,-6 C10,-9 22,-8 26,-3 C24,1 14,3 0,3 C-14,3 -24,1 -26,-3 Z", fill: c, stroke: INK, "stroke-width": 1.4, "stroke-linejoin": "round" }, I.body);
+          el("path", { d: "M-6,-6 C-4,-2 4,-2 6,-6 M-14,-1 L-12,-5 M14,-1 L12,-5", fill: "none", stroke: shade(c, -0.35), "stroke-width": 1.1 }, I.body);
+          el("path", { d: "M-22,-4 C-16,-7 -10,-7 -7,-5", fill: "none", stroke: shade(c, 0.4), "stroke-width": 1 }, I.body); });
+        return E;
+      } };
+      Object.defineProperty(OBJ.float_debris, "__v37", { value: true, enumerable: false });
+    }
+    X.floodEvents = (S) => {
+      const ev = [], st = (S.shot && S.shot.stage) || {};
+      for (const ob of S.objs || []) {
+        const o = ob.o;
+        if (SWT.has(o.type) && Array.isArray(o.state)) for (let i = 1; i < o.state.length; i++) if (o.state[i][1] !== o.state[i - 1][1]) ev.push({ T: o.state[i][0], g: "switch-throw-clunk", why: `${o.id || o.type} thrown`, x: o.x });
+        if (o.type === "big_switch" && typeof o.state !== "object") void 0;
+        if (o.type === "arc_run") ev.push({ T: o.at ?? 0, g: "arc-crackle-big", why: "blue light cracks along the lines", dur: (o.dur ?? 1.2) + 1 });
+        if (o.type === "sprinkler" && Array.isArray(o.spray)) for (const [a] of o.spray) ev.push({ T: a, g: "sprinkler-burst", why: "the sprinkler heads burst" });
+      }
+      const dk = st.dark && typeof st.dark === "object" && Array.isArray(st.dark.keys) ? st.dark.keys : null;
+      if (dk) for (let i = 1; i < dk.length; i++) if (dk[i][1] - dk[i - 1][1] > 0.4 && dk[i][0] - dk[i - 1][0] < 0.6) ev.push({ T: dk[i - 1][0], g: "power-down-thunk", why: "the lights die" });
+      return ev;
+    };
+  }
+
+  // ================================================================ H2-E037 pass A · 1. THE SCISSOR LIFT (2026-11-29, no motion level) — guide/set-pieces.md "H2-E037 items"
+  // OBJ scissor_lift { id, x, y (the floor point under the middle of its base), yaw? (deg, 0: its long side faces the camera, the platform's
+  //   +x end to screen right; 90: end-on), len? (m, 2.6: the platform), wide? (m, 1.15), height?: m | [[t, m], …] (the DECK's height above the
+  //   floor; folded 1.3; Day 0 = 9 — keys ease: a rise / a sink, the scissor arms fold), stages? (scissor pairs; default from the top height),
+  //   color? ("#f2b51c" yellow), deck? ("#5f646a"), rail? (the rail colour; default color), sway?: [[t, amp (m, 0.25), dur? (2.6)], …] (a sway
+  //   impulse: the platform rocks along its length and settles; bigger the higher it is), shake?: [[t0, t1, amp? (m, 0.04)]] (a fight on it:
+  //   a rattle), jolt?: t | [t, …] (the emergency stop: the platform JOLTS — a hard dip, a bounce, a lurch), estop?: t (the red mushroom on
+  //   the control box goes down + the amber beacon stops), beacon?: true (an amber beacon flashing while it moves), ctrl?: 1 | -1 (the end
+  //   with the control box: +x end default), z? }
+  //   Seats (actor `ride: "<lift id>", seat`): "deck" | "deck@u" | "deck@u@v" (standing on the platform: u along it 0..1, v across 0 near rail
+  //   .. 1 far rail; default 0.5 / 0.5), "end" / "end0" (folded over the +x / −x end rail, hips on the top rail: pose slump_over — "he
+  //   folds across the rail"; "end@v" = across). Riders move with the platform (rise / sink / sway / jolt) and sort between
+  //   its far half and its near rail. A rider's `deck: [[t, u], …]` slides it along the platform (a lunge), `deckV` across.
+  //   Points / gripPt: "ctrl" (the control box's lever: grip: { obj: "<lift id>", hand: 1 } = the hand on the controls), "estop".
+  // OBJ lift_pov { at?, until?, rail?: true (the platform's guard rail across the bottom of the frame: top rail, mid rail, posts, toe board),
+  //   color? (rail, "#f2b51c"), sink?: { at, dur? (6), by? (px, 280: how far the store slides up), zoom? (0.1: the push as the floor comes up) },
+  //   drop?: [[t, 0..1]] (instead of sink: the sink progress keyed), sway?: [[t, deg (2.5), dur? (2.6)]], jolt?: t, hum?: true }
+  //   — camera A ON the platform: the rail fixed in the foreground, the store sliding up past you as the lift sinks (a camera move down the
+  //   plate: give the shot cam zoom ≥ 1.3 so the plate has room), the sway as a roll, the jolt as a hard dip. Frame-fixed (hud).
+  //   H2Stage.E037A.liftEvents(S) → foley (lift-motor-hum, lift-estop-clunk, lift-jolt-clank, rail-rattle).
+  {
+    const X = E37A, { f1, f3, sm, kv, shade, UPM } = X;
+    X.guard("scissor_lift"); X.guard("lift_pov");
+    const LIFT = {
+      geo(S, o, t) {
+        const len = o.len ?? 2.6, wide = o.wide ?? 1.15;
+        let H = Math.max(1.0, kv(o.height, t, 1.3));
+        const hMax = Math.max(1.3, ...(Array.isArray(o.height) ? o.height.map((k) => k[1]) : [typeof o.height === "number" ? o.height : 1.3]));
+        const n = o.stages ?? clamp(Math.ceil((hMax - 0.6) / 1.7), 2, 7);
+        // jolt: a hard dip (0.14 m) + a bounce; sway: impulses along the length (amp grows with the height)
+        let dip = 0, sx = 0, sz = 0;
+        for (const tj of [].concat(o.jolt ?? [])) { const a = t - tj; if (a >= 0 && a < 1.2) dip += 0.16 * Math.exp(-a * 5) * Math.cos(a * 26) * (a < 0.04 ? a / 0.04 : 1); }
+        const hk = clamp(H / 9, 0.15, 1.2);
+        const sw = [...(o.sway || []), ...[].concat(o.jolt ?? []).map((tj) => [tj, 0.22, 2.2])];
+        for (const [a0, amp, dur] of sw) { const a = t - a0, D = dur ?? 2.6; if (a < 0 || a > D) continue; const env = Math.sin(Math.min(1, a / 0.25) * Math.PI / 2) * (1 - a / D) ** 1.5; sx += (amp ?? 0.25) * hk * env * Math.sin(a * 2 * Math.PI * 0.85); sz += (amp ?? 0.25) * 0.35 * hk * env * Math.sin(a * 2 * Math.PI * 0.6 + 1); }
+        for (const [a0, a1, amp] of o.shake || []) if (t >= a0 && t < a1) { sx += (amp ?? 0.04) * Math.sin(t * 37) * hk; sz += (amp ?? 0.04) * 0.6 * Math.cos(t * 29) * hk; }
+        // moving: a little motor tremble
+        const dH = Math.abs(kv(o.height, t + 0.05, H) - kv(o.height, t - 0.05, H)) / 0.1, mv = dH > 0.02;
+        if (mv) sx += 0.006 * Math.sin(t * 61);
+        H = H - dip;
+        const Fm = X.frame(S, o.x, o.y, o.yaw ?? 0);
+        // a point at local (x, y, z) metres, with the sway sheared in by its height
+        const W = (p) => { const k = clamp(p[1] / Math.max(1, H), 0, 1.2); return Fm.W([p[0] + sx * k, p[1], p[2] + sz * k]); };
+        return { len, wide, H, n, Fm, W, mv, dH, sx, sz, deckY: H, ctrl: o.ctrl ?? 1 };
+      },
+      deckPt(S, o, t, u, v, G) { G = G || LIFT.geo(S, o, t); const lx = (u - 0.5) * (G.len - 0.5), lz = (v - 0.5) * (G.wide - 0.35); const P3 = G.W([lx, G.H, lz]); return { P: X.pj(S, P3), s: X.sAt(P3), P3 }; },
+      dirX(S, o, t, G) { G = G || LIFT.geo(S, o, t); const a = X.pj(S, G.W([0, G.H, 0])), b = X.pj(S, G.W([1, G.H, 0])); return Math.sign(b[0] - a[0]) || 1; },
+      ctrlPt(S, o, t, G) { G = G || LIFT.geo(S, o, t); const ex = G.ctrl * (G.len / 2 - 0.12); return X.pj(S, G.W([ex, G.H + 1.02, -G.wide * 0.18])); },
+    };
+    OBJ.scissor_lift = {
+      keys: X.keys("x", "y", "yaw", "len", "wide", "height", "stages", "color", "deck", "rail", "sway", "shake", "jolt", "estop", "beacon", "ctrl"),
+      make(g, o, id) { const E = { G: el("g", {}, g), back: el("g", {}, null) }; E.FG = el("g", {}, E.G); E.BG = el("g", {}, E.back); E.fx = el("g", {}, E.G); return E; },
+      seat(o, name, t, S) {
+        S = S || o._stage; const G = LIFT.geo(S, o, t), nm = String(name || "deck"), parts = nm.split("@"), z0 = (o.z ?? o.y);
+        const dx = LIFT.dirX(S, o, t, G);
+        if (parts[0] === "end" || parts[0] === "end0") {
+          // the hips ON the top rail (1.1 m: slump_over is built for a hip-high top ≈ 46 units) — the feet come off the deck a little
+          const e = parts[0] === "end" ? 1 : -1, v = parts[1] != null ? +parts[1] : 0.5, lx = e * (G.len / 2 - 0.2), lz = (v - 0.5) * (G.wide - 0.35), P3 = G.W([lx, G.H, lz]), P = X.pj(S, P3), s = X.sAt(P3);
+          return { x: P[0], y: P[1] - (1.1 * UPM - 48) * s, s, z: z0, face: e * dx, pose: "slump_over" };
+        }
+        const u = parts[1] != null ? +parts[1] : 0.5, v = parts[2] != null ? +parts[2] : 0.5, D = LIFT.deckPt(S, o, t, u, v, G);
+        return { x: D.P[0], y: D.P[1], s: D.s, z: z0 - 0.2 * v, face: dx, pose: "stand" };
+      },
+      seatCur(o, A, cur, t, S, p) {
+        if (A.deck || A.deckV) { // sliding along the platform (a lunge, a step back)
+          const nm = String(A.seat || "deck").split("@"); if (nm[0] !== "deck") return;
+          const u = X.kv(A.deck, t, nm[1] != null ? +nm[1] : 0.5), v = X.kv(A.deckV, t, nm[2] != null ? +nm[2] : 0.5), D = LIFT.deckPt(S, o, t, u, v);
+          cur.x = D.P[0]; cur.y = D.P[1]; cur.rideS = D.s;
+        }
+        const posed = A.do && A.do.some((s2) => (s2.pose || s2.strike || s2.cycle) && s2.t <= t);
+        if (!posed) cur.pose = p.pose || "stand";
+        if ((p.pose === "slump_over") && !posed) { cur.pose = "slump_over"; cur.expr = cur.expr || "dead"; }
+      },
+      gripPt(o, t, S) { S = S || o._stage; return LIFT.ctrlPt(S, o, t); },
+      point(E, o, name, t, S) { S = S || o._stage; if (name === "ctrl" || name === "estop") return LIFT.ctrlPt(S, o, t ?? 0); return null; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; if (!S) return;
+        X.sortWith(S, o, E); E.G.setAttribute("opacity", on ? 1 : 0); E.back.setAttribute("opacity", on ? 1 : 0);
+        X.hid(o, "_z", (o.z ?? o.y) + 1);
+        if (!on) return;
+        const G = LIFT.geo(S, o, t), W = G.W, col = o.color || "#f2b51c", deckC = o.deck || "#5f646a", railC = o.rail || col;
+        const s0 = scaleAt(S.plate, o.y, o.x), sw = clamp(1.1 * s0, 0.9, 3), back = [], front = [];
+        const L2 = G.len / 2, Wd2 = G.wide / 2, bl = 2.3 / 2, bw = Math.min(Wd2, 0.58);
+        // --- the base (chassis), wheels, the pothole guard
+        X.box(S, back, W, [-bl, 0.14, -bw], [bl, 0.52, bw], { top: shade(col, -0.05), side: shade(col, -0.18), front: col }, sw, 0);
+        X.box(S, back, W, [-bl + 0.1, 0.52, -bw + 0.12], [-bl + 0.62, 0.86, bw - 0.12], { top: "#3d4247", side: "#2c3034", front: "#34393e" }, sw, 0); // battery / pump box
+        for (const ex of [-bl + 0.32, bl - 0.32]) for (const ez of [-bw - 0.02, bw + 0.02]) {
+          const c3 = W([ex, 0.17, ez]), c = X.pj(S, c3), r = 0.17 * UPM * X.sAt(c3);
+          back.push({ d: `M${f1(c[0] - r)},${f1(c[1])} a${f1(r)},${f1(r * 0.98)} 0 1,0 ${f1(2 * r)},0 a${f1(r)},${f1(r * 0.98)} 0 1,0 ${f1(-2 * r)},0`, fill: "#1d1f22", sw, z: Math.hypot(...c3) - 0.5 });
+          back.push({ d: `M${f1(c[0] - r * 0.45)},${f1(c[1])} a${f1(r * 0.45)},${f1(r * 0.45)} 0 1,0 ${f1(r * 0.9)},0 a${f1(r * 0.45)},${f1(r * 0.45)} 0 1,0 ${f1(-r * 0.9)},0`, fill: "#8d9399", sw: sw * 0.6, z: Math.hypot(...c3) - 0.6 });
+        }
+        // --- the scissor arms: n stages, both sides; the rear pins fixed, the front pins slide (the stack folds as it sinks)
+        const yb = 0.52, yt = G.H - 0.14, hs = Math.max(0.02, (yt - yb) / G.n), La = Math.min(2.1, G.len - 0.3), wx = Math.sqrt(Math.max(0.04, La * La - hs * hs)), xr = -wx / 2;
+        const armC = shade(col, -0.04), armW = 0.11;
+        for (const ez of [bw - 0.06, -bw + 0.06]) {
+          for (let i = 0; i < G.n; i++) {
+            const y0 = yb + i * hs, y1 = y0 + hs;
+            X.bar(S, back, W, [xr, y0, ez], [xr + wx, y1, ez], armW, armC, sw, -0.2);
+            X.bar(S, back, W, [xr + wx, y0, ez], [xr, y1, ez], armW, shade(armC, -0.12), sw, 0.2);
+            const pc3 = W([0, y0 + hs / 2, ez]), pc = X.pj(S, pc3), pr = 0.05 * UPM * X.sAt(pc3);
+            back.push({ d: `M${f1(pc[0] - pr)},${f1(pc[1])} a${f1(pr)},${f1(pr)} 0 1,0 ${f1(2 * pr)},0 a${f1(pr)},${f1(pr)} 0 1,0 ${f1(-2 * pr)},0`, fill: "#2b2e31", sw: sw * 0.6, z: Math.hypot(...pc3) - 1 });
+          }
+        }
+        // cross tubes between the two sides at each pin row
+        for (let i = 0; i <= G.n; i++) { const y = yb + i * hs; for (const ex of [xr, xr + wx]) X.bar(S, back, W, [ex, y, -bw + 0.06], [ex, y, bw - 0.06], 0.06, shade(col, -0.3), sw * 0.7, 0.4); }
+        // --- the platform deck + the guard rails (far half behind the riders, the near long rail in front of them)
+        const dk = X.box(S, back, W, [-L2, G.H - 0.16, -Wd2], [L2, G.H, Wd2], { top: deckC, side: shade(col, -0.1), front: col }, sw, 0);
+        void dk;
+        const rh = 1.1, posts = Math.max(3, Math.round(G.len / 0.8) + 1), rw = 0.045 * 1, railW = 0.05;
+        const rail = (arr, a, b, w, c) => X.bar(S, arr, W, a, b, w, c, sw * 0.8);
+        // near long side (z = −Wd2): in front
+        for (let i = 0; i < posts; i++) { const ex = -L2 + 0.04 + (i * (G.len - 0.08)) / (posts - 1); rail(front, [ex, G.H, -Wd2 + 0.03], [ex, G.H + rh, -Wd2 + 0.03], rw, railC); rail(back, [ex, G.H, Wd2 - 0.03], [ex, G.H + rh, Wd2 - 0.03], rw, shade(railC, -0.18)); }
+        for (const [hy, w] of [[rh, railW], [rh * 0.52, railW * 0.8]]) { rail(front, [-L2 + 0.04, G.H + hy, -Wd2 + 0.03], [L2 - 0.04, G.H + hy, -Wd2 + 0.03], w, railC); rail(back, [-L2 + 0.04, G.H + hy, Wd2 - 0.03], [L2 - 0.04, G.H + hy, Wd2 - 0.03], w, shade(railC, -0.18)); for (const ex of [-L2 + 0.04, L2 - 0.04]) rail(back, [ex, G.H + hy, -Wd2 + 0.03], [ex, G.H + hy, Wd2 - 0.03], w, shade(railC, -0.08)); }
+        for (const ex of [-L2 + 0.04, L2 - 0.04]) rail(back, [ex, G.H, 0], [ex, G.H + rh, 0], rw, shade(railC, -0.08));
+        X.box(S, front, W, [-L2 + 0.02, G.H, -Wd2 + 0.01], [L2 - 0.02, G.H + 0.15, -Wd2 + 0.05], { front: shade(col, -0.06), top: col, side: col }, sw * 0.8, 0); // toe board
+        // --- the control box on the ctrl end rail: grey box, black lever, the red emergency-stop mushroom
+        const ce = G.ctrl * (L2 - 0.12);
+        X.box(S, back, W, [ce - 0.12, G.H + 0.86, -Wd2 * 0.36 - 0.12], [ce + 0.12, G.H + 1.06, -Wd2 * 0.36 + 0.12], { top: "#3a3f44", side: "#2b2f33", front: "#33383d" }, sw * 0.8, -2);
+        const ep3 = W([ce, G.H + 1.1, -Wd2 * 0.36 + 0.05]), ep = X.pj(S, ep3), er = 0.05 * UPM * X.sAt(ep3), pushed = o.estop != null && t >= o.estop;
+        back.push({ d: `M${f1(ep[0] - er)},${f1(ep[1] + (pushed ? er * 0.5 : 0))} a${f1(er)},${f1(er * 0.7)} 0 1,0 ${f1(2 * er)},0 a${f1(er)},${f1(er * 0.7)} 0 1,0 ${f1(-2 * er)},0`, fill: pushed ? "#a3241c" : "#e0362a", sw: sw * 0.7, z: Math.hypot(...ep3) - 3 });
+        // --- the amber beacon on the base (flashing while it moves, until the stop)
+        const bc3 = W([G.ctrl * (bl - 0.2), 0.62, -bw + 0.1]), bc = X.pj(S, bc3), br = 0.06 * UPM * X.sAt(bc3), lit = (o.beacon !== false) && G.mv && !pushed && Math.sin(t * 9) > 0;
+        back.push({ d: `M${f1(bc[0] - br)},${f1(bc[1])} a${f1(br)},${f1(br)} 0 1,0 ${f1(2 * br)},0 a${f1(br)},${f1(br)} 0 1,0 ${f1(-2 * br)},0`, fill: lit ? "#ffbe3a" : "#8a5a1a", sw: sw * 0.6, z: Math.hypot(...bc3) - 2 });
+        X.pool(E, E.BG, back, "PB"); X.pool(E, E.FG, front, "PF");
+        // the stop's spark of light + the jolt dust off the base
+        const fx = [];
+        if (pushed && t - o.estop < 0.25) fx.push({ t: o.estop, x: ep[0], y: ep[1], r: er * 4, dur: 0.25, color: "#ffe0c0", op: 0.6, rise: 0 });
+        for (const tj of [].concat(o.jolt ?? [])) { const b0 = X.pj(S, W([0, 0.1, -bw])); fx.push({ t: tj, x: b0[0] - 30 * s0, y: b0[1], r: 12 * s0, dur: 0.6 }, { t: tj + 0.03, x: b0[0] + 34 * s0, y: b0[1], r: 10 * s0, dur: 0.6, seed: 2 }); }
+        X.puffs(E, E.fx, fx, t);
+      },
+    };
+    // ---------------------------------------------------------------- POV: the rail in the foreground, the store sliding up
+    function povU(o, t) { if (o.drop) return X.kv(o.drop, t, 0); const K = o.sink; if (!K) return 0; const a = K.at ?? 0, d = K.dur ?? 6; return sm((t - a) / d); }
+    OBJ.lift_pov = {
+      keys: X.keys("rail", "color", "sink", "drop", "sway", "jolt", "hum"),
+      make(g, o, id) {
+        const S = o._stage; o.hud = true; if (S && S.front) try { S.front.appendChild(g); } catch (e) { /* validator */ }
+        const E = { G: el("g", {}, g) }; E.P = []; return E;
+      },
+      draw(E, o, t, on, S) {
+        E.G.setAttribute("opacity", on ? 1 : 0); if (!on || o.rail === false) return;
+        const col = o.color || "#f2b51c", cmds = [];
+        // jolt: the rail jumps with the frame (the camera hook moves the plate; the rail shakes against it)
+        let jy = 0; if (o.jolt != null) { const a = t - o.jolt; if (a >= 0 && a < 1) jy = 26 * Math.exp(-a * 6) * Math.cos(a * 24); }
+        const sway = (o.sway || []).reduce((m, [a0, amp, dur]) => { const a = t - a0, D = dur ?? 2.6; return a < 0 || a > D ? m : m + (amp ?? 2.5) * (1 - a / D) ** 1.5 * Math.sin(a * 2 * Math.PI * 0.85); }, 0);
+        E.G.setAttribute("transform", `translate(0,${f1(jy)}) rotate(${f3(-sway * 0.4)} 960 1080)`);
+        const top = 868, mid = 990, toe = 1060, P = (x, y) => f1(x) + "," + f1(y);
+        const tube = (x0, y0, x1, y1, w, c) => { const n = [-(y1 - y0), x1 - x0], L = Math.hypot(...n) || 1, nx = (n[0] / L) * w / 2, ny = (n[1] / L) * w / 2; cmds.push({ d: `M${P(x0 + nx, y0 + ny)} L${P(x1 + nx, y1 + ny)} L${P(x1 - nx, y1 - ny)} L${P(x0 - nx, y0 - ny)} Z`, fill: c, sw: 3, z: 0 }); cmds.push({ d: `M${P(x0 + nx * 0.4, y0 + ny * 0.4 - w * 0.18)} L${P(x1 + nx * 0.4, y1 + ny * 0.4 - w * 0.18)}`, fill: "none", stroke: shade(c, 0.45), sw: Math.max(1.5, w * 0.16), z: -0.1 }); };
+        // the deck edge (grey diamond plate) at the very bottom, the toe board, two posts, the mid rail, the top rail (the thickest, nearest)
+        cmds.push({ d: `M-40,${toe} L1960,${toe} L1960,1140 L-40,1140 Z`, fill: "#4d5257", sw: 3, z: 3 });
+        cmds.push({ d: `M-40,${toe - 34} L1960,${toe - 34} L1960,${toe + 4} L-40,${toe + 4} Z`, fill: shade(col, -0.12), sw: 3, z: 2 });
+        for (const px of [250, 1690]) tube(px, top - 10, px + (px < 960 ? -18 : 18), toe - 30, 38, shade(col, -0.08));
+        tube(-40, mid, 1960, mid + 6, 30, shade(col, -0.05));
+        tube(-40, top, 1960, top - 8, 52, col);
+        X.pool(E, E.G, cmds);
+      },
+    };
+    HOOKS.onCam("e037a_lift_pov", (S, C, c, t, out) => {
+      const ob = S.objs && S.objs.find((x) => x.o.type === "lift_pov"); if (!ob) return;
+      const o = ob.o; if (!X.win(o.on, t) || (o.at != null && t < o.at) || (o.until != null && t >= o.until)) return;
+      const u = povU(o, t), K = o.sink || {}, by = K.by ?? 280;
+      c.y -= by * (1 - u) / Math.max(1, c.z); c.z *= 1 + (K.zoom ?? 0.1) * u;
+      if (o.jolt != null) { const a = t - o.jolt; if (a >= 0 && a < 1) c.y -= 14 * Math.exp(-a * 6) * Math.cos(a * 24) / Math.max(1, c.z); }
+      for (const [a0, amp, dur] of o.sway || []) { const a = t - a0, D = dur ?? 2.6; if (a >= 0 && a < D) out.roll += (amp ?? 2.5) * (1 - a / D) ** 1.5 * Math.sin(a * 2 * Math.PI * 0.85); }
+      const dU = Math.abs(povU(o, t + 0.05) - povU(o, t - 0.05)); if (dU > 0.002) { c.x += Math.sin(t * 57) * 0.8; c.y += Math.cos(t * 49) * 0.6; } // the motor's tremble while it sinks
+    }, 6);
+    // foley: the lift's own events
+    function liftEvents(S) {
+      const ev = [], D = S.shotDur || 10;
+      for (const ob of S.objs || []) {
+        const o = ob.o;
+        if (o.type === "scissor_lift") {
+          let moving = false, t0 = 0;
+          for (let t = 0; t <= D + 1e-6; t += 0.1) { const h0 = X.kv(o.height, t - 0.05, 1), h1 = X.kv(o.height, t + 0.05, 1), m = Math.abs(h1 - h0) > 0.002; if (m && !moving) { moving = true; t0 = t; } if ((!m || t >= D - 0.05) && moving) { moving = false; ev.push({ T: t0, g: "lift-motor-hum", why: `${o.id || "lift"} ${kv(o.height, t, 1) > kv(o.height, t0, 1) ? "rises" : "sinks"}`, dur: +(t - t0).toFixed(2), x: o.x }); } }
+          if (o.estop != null) ev.push({ T: o.estop, g: "lift-estop-clunk", why: "the emergency stop slammed", x: o.x });
+          for (const tj of [].concat(o.jolt ?? [])) ev.push({ T: tj, g: "lift-jolt-clank", why: "the platform jolts to a halt", x: o.x });
+          for (const [a] of o.sway || []) ev.push({ T: a, g: "rail-rattle", why: "the platform sways", x: o.x });
+          for (const [a] of o.shake || []) ev.push({ T: a, g: "rail-rattle", why: "the fight shakes the platform", x: o.x });
+        }
+        if (o.type === "lift_pov") {
+          const K = o.sink; if (K) ev.push({ T: K.at ?? 0, g: "lift-motor-hum", why: "the lift sinks (POV)", dur: K.dur ?? 6 });
+          if (o.jolt != null) ev.push({ T: o.jolt, g: "lift-jolt-clank", why: "the platform jolts (POV)" });
+          for (const [a] of o.sway || []) ev.push({ T: a, g: "rail-rattle", why: "the platform sways (POV)" });
+        }
+      }
+      return ev;
+    }
+    X.LIFT = LIFT; X.liftEvents = liftEvents;
+  }
+
+  // ================================================================ H2-E037 pass A · 3. GARDEN-CENTER LIGHTS (2026-11-29, no motion level) — guide/set-pieces.md "H2-E037 items"
+  // OBJ yard_lights { rows?: [{ from: [x, y], to: [x, y] (a floor line), n, kind?: "reindeer" | "tree" | "mix" ("mix"), size? (m: reindeer
+  //   1.35, tree 2.2), face?: 1 | -1 | "mix" }], items?: [{ kind, x, y, size?, face?, graze? }], blaze?: t (they blaze on — a wave from each row's
+  //   `from` end, each one blinking twice then steady; NOT `on`: that is every object's visibility), stagger? (s, 1.6: how long the wave takes), out?: t (all off), color? ("#ffe6a6" warm; "#eef6ff"
+  //   cold white), colors?: true (the trees in mixed bulbs), twinkle? (true), glow? (1: the halo over the plate and the pools on the floor;
+  //   0 = none), dark? (0.65: how dark the unlit plastic reads), dazzle?: true | [crowd index, …] (those crowds: the heads snap up at `blaze`, then
+  //   they drift slowly in among the lights, `dazzleDur` (12 s) — a slow shamble with a wide spread), seed? }
+  //   Light-up wire reindeer (a white frame, bulbs along every wire: body, legs, neck, head, antlers; some grazing, head down) and lit
+  //   Christmas trees (three tiers, bulbs along a spiral garland, a star). Every piece sorts on its own foot line: the dead walk between them.
+  //   Unlit (before `blaze`) = the plastic frames / dark trees, barely seen. H2Stage.E037A.events → lights-blaze-hum (the click-hum of the blaze).
+  {
+    const X = E37A, { f1, f2, f3, sm, shade, UPM } = X;
+    X.guard("yard_lights");
+    // a reindeer (side view, facing +x), metres from the feet midpoint: polylines (each one wire of bulbs)
+    const DEER = (graze) => {
+      const hd = graze ? [[0.36, 0.86], [0.55, 0.55], [0.66, 0.42], [0.72, 0.48], [0.6, 0.6], [0.5, 0.62]] : [[0.36, 0.9], [0.5, 1.2], [0.68, 1.18], [0.72, 1.12], [0.55, 1.07], [0.46, 1.1]];
+      const ant = graze ? [[[0.6, 0.62], [0.62, 0.85], [0.56, 0.95]], [[0.61, 0.76], [0.72, 0.84]], [[0.55, 0.6], [0.5, 0.82], [0.44, 0.88]]] : [[[0.53, 1.22], [0.47, 1.44], [0.39, 1.52]], [[0.48, 1.37], [0.6, 1.47]], [[0.47, 1.2], [0.38, 1.39], [0.3, 1.43]], [[0.4, 1.33], [0.47, 1.43]]];
+      return [
+        [[-0.5, 0.62], [-0.53, 0.8], [-0.36, 0.95], [0.24, 0.95], [0.4, 0.88], [0.45, 0.68], [0.3, 0.6], [-0.35, 0.6], [-0.5, 0.62]],
+        hd, ...ant,
+        [[0.3, 0.62], [0.34, 0.3], [0.32, 0]], [[0.4, 0.66], [0.47, 0.3], [0.46, 0]], [[-0.36, 0.62], [-0.39, 0.3], [-0.37, 0]], [[-0.27, 0.6], [-0.23, 0.3], [-0.25, 0]],
+        [[-0.52, 0.84], [-0.6, 0.9]],
+      ];
+    };
+    const D_UP = DEER(false), D_GRAZE = DEER(true);
+    // a tree: three tiers (outline polygons) + the garland spiral (bulb wire) + a trunk
+    function treeGeo() {
+      const tiers = [[0.62, 0.25, 1.0], [0.48, 0.85, 1.55], [0.32, 1.35, 2.05]]; // [half width, bottom y, top y]
+      const outl = tiers.map(([w, y0, y1]) => [[-w, y0], [w, y0], [w * 0.12, y1], [-w * 0.12, y1]]);
+      const sp = []; for (let k = 0; k <= 60; k++) { const u = k / 60, y = 0.3 + u * 1.65, w = (0.6 - u * 0.48) * Math.cos(u * Math.PI * 2 * 3.2); sp.push([w, y]); }
+      return { outl, sp, trunk: [[-0.07, 0], [0.07, 0], [0.07, 0.27], [-0.07, 0.27]] };
+    }
+    const TREE = treeGeo();
+    const bulbsOn = (pl, step) => { const out = []; for (const L of pl) { for (let i = 0; i < L.length - 1; i++) { const a = L[i], b = L[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(d / step)); for (let k = 0; k < n; k++) out.push([lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n)]); } out.push(L[L.length - 1]); } return out; };
+    const D_UPB = bulbsOn(D_UP, 0.075), D_GRB = bulbsOn(D_GRAZE, 0.075), TR_B = bulbsOn([TREE.sp], 0.07);
+    function itemsOf(o) {
+      if (o._it37) return o._it37;
+      const r = rng(hash("yl" + (o.seed ?? 1))), out = [];
+      for (const R of o.rows || []) { const n = R.n ?? 6; for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0.5, kind = R.kind === "tree" || R.kind === "reindeer" ? R.kind : r() < 0.62 ? "reindeer" : "tree", face = R.face === 1 || R.face === -1 ? R.face : r() < 0.5 ? 1 : -1; out.push({ kind, x: lerp(R.from[0], R.to[0], u) + (r() - 0.5) * 14, y: lerp(R.from[1], R.to[1], u) + (r() - 0.5) * 6, size: R.size, face, graze: kind === "reindeer" && r() < 0.33, wave: u, ph: r() * 6.28 }); } }
+      for (const it of o.items || []) out.push({ wave: 0.5, ph: r() * 6.28, face: 1, ...it });
+      return X.hid(o, "_it37", out);
+    }
+    // 0..1 lit level of item i at t (the wave + two blinks)
+    function litK(o, it, t) {
+      if (o.blaze == null) return 0; if (o.out != null && t >= o.out) return 0;
+      const t0 = o.blaze + it.wave * (o.stagger ?? 1.6) + ((it.ph * 7) % 1) * 0.18, a = t - t0;
+      if (a < 0) return 0; if (a < 0.08) return 1; if (a < 0.16) return 0.15; if (a < 0.26) return 1; if (a < 0.33) return 0.3; return 1;
+    }
+    OBJ.yard_lights = {
+      keys: X.keys("rows", "items", "blaze", "stagger", "out", "color", "colors", "twinkle", "glow", "dark", "dazzle", "dazzleDur"),
+      make(g, o, id) {
+        const E = { G: el("g", {}, g), layers: [], uid: String(id).replace(/[^a-zA-Z0-9_-]/g, "") + "yl" }, defs = el("defs", {}, E.G);
+        const gr = el("radialGradient", { id: E.uid + "h" }, defs); el("stop", { offset: 0, "stop-color": o.color || "#ffe6a6", "stop-opacity": 0.55 }, gr); el("stop", { offset: 0.45, "stop-color": o.color || "#ffe6a6", "stop-opacity": 0.18 }, gr); el("stop", { offset: 1, "stop-color": o.color || "#ffe6a6", "stop-opacity": 0 }, gr);
+        E.HG = el("g", {}, E.G); // halos + floor pools (behind everything: z −1e6)
+        E.halo = []; E.pool = [];
+        for (const it of itemsOf(o)) {
+          const L = { g: el("g", {}, null), z: it.y, px: it.x, py: it.y }; E.layers.push(L);
+          it._e = { frame: el("path", { fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, L.g), fill: el("path", { stroke: "#0d1a12", "stroke-width": 1 }, L.g), glow: el("path", { fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round", opacity: 0 }, L.g), bulbs: el("path", { fill: "none", "stroke-linecap": "round" }, L.g), bulbs2: el("path", { fill: "none", "stroke-linecap": "round" }, L.g), star: el("path", { stroke: "none" }, L.g) };
+          E.pool.push(el("ellipse", { fill: `url(#${E.uid}h)`, opacity: 0 }, E.HG)); E.halo.push(el("ellipse", { fill: `url(#${E.uid}h)`, opacity: 0 }, E.HG));
+        }
+        return E;
+      },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; if (!S) return; X.sortWith(S, o, E); X.hid(o, "_z", -1e6);
+        E.G.setAttribute("opacity", on ? 1 : 0); for (const L of E.layers) L.g.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const warm = o.color || "#ffe6a6", gk = o.glow ?? 1, dk = o.dark ?? 0.65, MC = ["#ff5a4a", "#ffd24a", "#5ad26a", "#5aa8ff", warm];
+        itemsOf(o).forEach((it, i) => {
+          const s = scaleAt(S.plate, it.y, it.x), k = s * UPM, f = it.face || 1, Ee = it._e, lit = litK(o, it, t);
+          const sz = (it.size ?? (it.kind === "tree" ? 2.2 : 1.35)) / (it.kind === "tree" ? 2.05 : 1.35), K = k * sz;
+          const P = (p) => [it.x + f * p[0] * K, it.y - p[1] * K], pd = (L, close) => "M" + L.map((p) => { const q = P(p); return f1(q[0]) + "," + f1(q[1]); }).join(" L") + (close ? " Z" : "");
+          const tw = o.twinkle === false ? 1 : 0.82 + 0.18 * Math.sin(t * 5.3 + it.ph * 3) * Math.sin(t * 2.1 + it.ph);
+          const bw = Math.max(1.6, 0.034 * K), lv = lit * tw;
+          let wires, bulbs;
+          if (it.kind === "tree") {
+            Ee.fill.setAttribute("d", TREE.outl.map((L) => pd(L, true)).join(" ") + " " + pd(TREE.trunk, true)); Ee.fill.setAttribute("fill", lit ? "#1f4a2c" : shade("#1d3a26", -dk * 0.6)); Ee.fill.setAttribute("stroke-width", f2(Math.max(0.8, 0.012 * K)));
+            wires = [TREE.sp]; bulbs = TR_B; Ee.frame.setAttribute("d", "");
+            const st = P([0, 2.12]), sr = 0.09 * K; Ee.star.setAttribute("d", `M${f1(st[0])},${f1(st[1] - sr)} L${f1(st[0] + sr * 0.3)},${f1(st[1] - sr * 0.3)} L${f1(st[0] + sr)},${f1(st[1])} L${f1(st[0] + sr * 0.3)},${f1(st[1] + sr * 0.3)} L${f1(st[0])},${f1(st[1] + sr)} L${f1(st[0] - sr * 0.3)},${f1(st[1] + sr * 0.3)} L${f1(st[0] - sr)},${f1(st[1])} L${f1(st[0] - sr * 0.3)},${f1(st[1] - sr * 0.3)} Z`); Ee.star.setAttribute("fill", lit ? "#fff2b0" : "#6a6448"); Ee.star.setAttribute("opacity", f3(lit ? 0.6 + 0.4 * lv : 0.6));
+          } else {
+            wires = it.graze ? D_GRAZE : D_UP; bulbs = it.graze ? D_GRB : D_UPB; Ee.fill.setAttribute("d", ""); Ee.star.setAttribute("d", "");
+            Ee.frame.setAttribute("d", wires.map((L) => pd(L)).join(" ")); Ee.frame.setAttribute("stroke", lit ? "#fffaf0" : shade("#d8d6cc", -dk)); Ee.frame.setAttribute("stroke-width", f2(Math.max(1, 0.022 * K)));
+          }
+          // the glow along the wires (wide, soft), then the bulbs (round dots: one path, two passes so the trees get mixed colours)
+          Ee.glow.setAttribute("d", wires.map((L) => pd(L)).join(" ")); Ee.glow.setAttribute("stroke", warm); Ee.glow.setAttribute("stroke-width", f2(Math.max(4, 0.16 * K))); Ee.glow.setAttribute("opacity", f3(0.32 * lv * gk));
+          let b1 = "", b2 = ""; bulbs.forEach((b, j) => { const q = P(b), seg2 = `M${f1(q[0])},${f1(q[1])} l0.01,0 `; if (it.kind === "tree" && o.colors !== false && j % 2) b2 += seg2; else b1 += seg2; });
+          Ee.bulbs.setAttribute("d", b1); Ee.bulbs.setAttribute("stroke-width", f2(bw)); Ee.bulbs.setAttribute("stroke", lit ? "#fffdf2" : shade("#b9b6a8", -dk)); Ee.bulbs.setAttribute("opacity", f3(lit ? 0.55 + 0.45 * lv : 0.5));
+          Ee.bulbs2.setAttribute("d", b2); Ee.bulbs2.setAttribute("stroke-width", f2(bw)); Ee.bulbs2.setAttribute("stroke", lit ? MC[(i + Math.floor(t * 1.3)) % 4] : shade("#8a8670", -dk)); Ee.bulbs2.setAttribute("opacity", f3(lit ? 0.6 + 0.4 * lv : 0.45));
+          // the halo round it and the pool on the floor
+          const hc = P([0, it.kind === "tree" ? 1.1 : 0.8]), hr = (it.kind === "tree" ? 1.6 : 1.3) * K;
+          E.halo[i].setAttribute("cx", f1(hc[0])); E.halo[i].setAttribute("cy", f1(hc[1])); E.halo[i].setAttribute("rx", f1(hr)); E.halo[i].setAttribute("ry", f1(hr * 0.9)); E.halo[i].setAttribute("opacity", f3(0.55 * lv * gk));
+          E.pool[i].setAttribute("cx", f1(it.x)); E.pool[i].setAttribute("cy", f1(it.y)); E.pool[i].setAttribute("rx", f1(1.4 * K)); E.pool[i].setAttribute("ry", f1(0.32 * K)); E.pool[i].setAttribute("opacity", f3(0.7 * lv * gk));
+        });
+      },
+      // motion 29 / darkness: each lit piece is a light (stage.dark auto finds glow objects; these are listed for it)
+      light29(o, t, S) { const out = []; for (const it of itemsOf(o)) { const lk = litK(o, it, t); if (lk > 0.5) out.push({ x: it.x, y: it.y - 60 * scaleAt(S.plate, it.y, it.x), c: o.color || "#ffe6a6", r: 160 * scaleAt(S.plate, it.y, it.x), k: 0.35 }); } return out.slice(0, 24); },
+    };
+    // dazzle: the named crowds' heads snap up at the blaze, then they drift in among the lights, slowly
+    HOOKS.onMount("e037a_lights", {
+      pre(S) {
+        for (const ob of S.objs) {
+          const o = ob.o; if (o.type !== "yard_lights" || !o.dazzle || o.blaze == null) continue;
+          const its = itemsOf(o); if (!its.length) continue;
+          const cx = its.reduce((m, it) => m + it.x, 0) / its.length, cy = its.reduce((m, it) => m + it.y, 0) / its.length;
+          S.crowds.forEach((cw, ci) => {
+            if (!(o.dazzle === true || (Array.isArray(o.dazzle) && o.dazzle.includes(ci)))) return;
+            const C = cw.C; if (C.kind !== "zombie" || C._dz37) return; X.hid(C, "_dz37", true);
+            C.jerk = [...(C.jerk || []), o.blaze + 0.15];
+            const ph = Array.isArray(C.phases) ? C.phases : (C.phases = []);
+            ph.push({ at: o.blaze + 0.9, behavior: "move", go: { to: [Math.round(cx), Math.round(cy)], dur: o.dazzleDur ?? 12, gait: "shamble", spread: 1.6 }, face: [Math.round(cx), Math.round(cy - 200)] });
+            ph.sort((a, b) => (a.at ?? 0) - (b.at ?? 0)); X.hid(C, "_kills", null);
+          });
+        }
+      },
+    });
+    X.lightEvents = (S) => { const ev = []; for (const ob of S.objs || []) { const o = ob.o; if (o.type === "yard_lights" && o.blaze != null) ev.push({ T: o.blaze, g: "lights-blaze-hum", why: "the garden-center lights blaze on", dur: (o.stagger ?? 1.6) + 1 }); } return ev; };
+  }
+
+  // ================================================================ H2-E037 pass A — export (foley / tools): H2Stage.E037A
+  // events(S) → [{ T (stage s), g (foley kit group), why, x?, dur? }] for pipeline/h2/foley.mjs; CODE37 = the shared signal code (pass B too).
+  window.H2Stage.E037A = {
+    events(S) { const out = []; for (const f of [E37A.liftEvents, E37A.baleEvents, E37A.lightEvents, E37A.floodEvents, E37A.bitsEvents]) if (f) try { out.push(...f(S)); } catch (e) { /* a broken opt-in field must not stop foley */ } return out; },
+    CODE: CODE37, X: E37A,
+  };
+  window.H2Stage.CODE37 = CODE37;
+
   // ================================================================ H2-E040 v09 ENGINE EXTRAS · TRANSPORT PLANE, PARACHUTE SWARM, SLING, CAP (stage, 2026-11-26)
   // Opt-in by OBJ type only (zero effect on existing regress/smoke sets):
   //   OBJ transport_plane · OBJ chute_wave · OBJ rifle_sling · OBJ loose_cap

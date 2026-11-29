@@ -2441,6 +2441,93 @@ not full figures; `mouth_blast` balls are cartoon lobes — on a close, wide mou
 rest; `arm_laser` does not cut by itself (write the robot's `hit { cut }` at the sweep); phones in a façade grid are evenly spaced (use a
 `windows` list of boxes for an irregular painted façade).
 
+## H2-E037 items (Walmart, engine pass A — the store, 2026-11-29)
+Code: `channel/h2/src/stage/99z_e037a_*.js` (0core · lift · bales · lights · flood · bits · zz_export) + rig `99z_e037a_props.js`. **No motion
+level**: new object types, one new screen app, the `switch` step on two more objects, one new `float_debris` kind — a shot that names none of
+them draws as before. Demo (stand-in W01 plates, the E037 plates were not painted yet): `episodes/H2-E037_electrician_zombie/h2/_engine_A/`
+(`e037A_gen.mjs` → `e037A_demo.json`, 15 shots; sheets `stage_ep/h2/preview/e037A/snaps/contact-sheet-*.jpg`). The bale wall + baler are in
+`guide/barricades.md` "H2-E037 items", the props in `guide/cast-items.md` "H2-E037 items", the sounds in `guide/foley.md` "H2-E037 pass A".
+
+### The signal code — `CODE37` (shared with pass B: the streetlights, the porch light, the knocks)
+Every light / needle / knock that "spells" something reads ONE helper (global `CODE37` in the stage bundle, also `H2Stage.CODE37`): Morse
+timing — a dot = 1 unit on, a dash = 3, 1 unit off inside a letter, 3 between letters, 7 before it repeats. `code: "SOL"` (letters) or
+`"... --- .-.."` (dots / dashes). S-O-L = three short, three long, one short one long two short; H-E-R-E = `.... . .-. .`. Options on any
+object that takes a code: `unit` (0.22 s), `dash` (3), `gap` (1), `letter` (3), `word` (7), `rest` (7), `at`, `until`, `loop` (true).
+`CODE37.at(code, t, opt)` → 0..1 · `CODE37.seq(code, opt)` → `{ on: [[t0, t1]…], period }` · `CODE37.times(code, opt, t0, t1)` (foley ticks).
+
+### The scissor lift (Day 0)
+- **`scissor_lift`** `{ id, x, y (the floor under the middle of its base), yaw? (0: long side to the camera, the +x end to screen right),
+  len? (m, 2.6), wide? (1.15), height?: m | [[t, m]] (the DECK height; folded 1.3, Day 0 = 9 — keys ease: rise / sink, the arms fold),
+  stages?, color? ("#f2b51c"), deck?, rail?, sway?: [[t, amp m (0.25), dur? (2.6)]] (rocks along its length, more the higher it is), shake?:
+  [[t0, t1, amp?]] (a fight on it), jolt?: t | [t…] (the emergency stop: a hard dip, a bounce, a lurch), estop?: t (the red mushroom goes
+  down, the beacon stops), beacon? (amber, flashing while it moves), ctrl?: ±1 (the control-box end) }` — a 3-D yellow lift: base, castors,
+  the scissor stack (rear pins fixed, front pins sliding), the deck, guard rails (top / mid / toe board), the control box.
+- **Seats** (actor `ride: "<lift id>"`): `"deck"` / `"deck@u"` / `"deck@u@v"` (u along 0..1, v across 0 near rail .. 1 far rail) — the rider
+  stands ON the deck and rises / sinks / sways / jolts with it, sorted between the far rails and the near rail; `"end"` / `"end0"` (`@v`) =
+  folded over the +x / −x end rail, hips on the top rail (`slump_over`, eyes closed) — "he folds across the rail" and rides down with it.
+  A rider's `deck: [[t, u]]` / `deckV` slides it along the platform (the lunge). Two copies for "turns, fights, folds": the standing one
+  `rideOn: [[0, t]]`, the draped one `rideOn: [[t, 99]]`. Strikes between riders play their poses (give `pose` + `wind`; reach-check passes
+  at u 0.3 ↔ 0.58).
+- Hands on the controls: `grip: { obj: "<lift id>", hand: 1 }` (gripPt = the lever; point `"ctrl"` / `"estop"`) + `push` at `estop`.
+- **`lift_pov`** `{ rail?: true, color?, sink?: { at, dur? (6), by? (px, 280), zoom? (0.1) } | drop?: [[t, 0..1]], sway?: [[t, deg (2.5), dur?]],
+  jolt?: t }` — camera A ON the platform: the rail fixed across the bottom of the frame (hud), the store sliding UP past you as the lift
+  sinks (a camera move down the plate — give the shot cam zoom ≥ 1.3 so the plate has room), the sway as a roll, the jolt as a dip.
+- Recipe Day 0: `L_fight` (sway at Danny's lunge, `estop` + `jolt` 0.05 s later, `shake` through the swings, the draped copy), `L_sink`
+  (`height: [[t0, 9], [t1, 1.3]]`, the crowd running in below), `L_pov` (camera A).
+
+### Garden-center lights (Day 27)
+- **`yard_lights`** `{ rows?: [{ from, to (a floor line), n, kind?: "reindeer" | "tree" | "mix", size? (m: 1.35 / 2.2), face?: ±1 | "mix" }],
+  items?: [{ kind, x, y, size?, face?, graze? }], blaze?: t (they blaze on in a wave from each row's `from`, each blinking twice then
+  steady — NOT `on`, that is every object's visibility), stagger? (1.6 s), out?: t, color? ("#ffe6a6" warm | "#eef6ff"), colors? (mixed
+  bulbs on the trees), twinkle?, glow? (1), dark? (0.65: the unlit plastic), dazzle?: true | [crowd i…], dazzleDur? (12), seed? }` — wire
+  light-up reindeer (bulbs along every wire; a third grazing, head down) and lit Christmas trees (tiers, a garland spiral, a star), each on
+  its own foot line (the dead walk BETWEEN them), a glow along the wires, a halo + a floor pool each. `dazzle`: the zombie crowds' heads snap
+  up at the blaze, then they drift in among the lights at a slow shamble. Give a dark plate / `tint`; the grille dropping behind them =
+  `shutter_drop` / a measured `rolldoor`.
+
+### The flood + the switch (mass kill 1, Day 30) — reuse first
+- Pump + sprinklers: `sprinkler { heads, spray: [[t, …]], floor, front: true }` (19:04). The water: `stage.water { depth: [[t, d]] (0 → 0.2 =
+  shin), area, ramp: 0 }` + `floodwater { y (the floor's far edge), alpha: 0.42, z: 600 }` + `wade {}` (guide/water.md). Boyd in the middle:
+  `gunfire { actor, targets: [[x, ceiling y]] }`; the dead wading to him: crowd `move { to: Boyd }` with `jerk` at the shots.
+- **`big_switch`** `{ id, x, y (the lever's PIVOT), floor? (the walkway under it: its size), s?, face? (1: lever on the right), state?: 0 | 1 |
+  [[t, v]] (1 = thrown: lever DOWN; snaps with an overshoot), color? ("#8d969c"), handle?, lamp? (red → green), conduit?: [[x, y]…], flash?
+  (blue-white light out of the seams at a throw), post? (a rail post down to `floor`), layer?: "actors" }` — the big grey switch bolted to the
+  mezzanine rail. **Step `switch: "<big_switch | breaker id>" | { obj, to?: "on" | "off", dur? (0.55) }`** — both hands on the handle (IK),
+  the throw, the state key at t + 0.6 × dur (the generator's own `switch` is unchanged). Stand the actor ≈ 0.5 m from the lever side.
+- **`arc_run`** `{ lines: [[[x, y]…] | { pts, delay? }…] (the sprinkler pipe through its heads, the steel shelf rails), at, speed? (1700 px/s),
+  dur? (1.2), color?, glow?, width? (3), drops?: { y | ys: [y per line], every? (240), rate? (8) } (bolts from the line into the water),
+  sparks?, flash? (0.35 blue wash), seed?, front? }` — blue light cracking along every line, forking, jumping down to the water.
+- The kill: `water_surge { id, from: Boyd, area: the floor, at: just after arc_run.at }` + crowd `kill: { shock: "<surge id>" }` (every dead
+  one in the water folds as the light front reaches it — SP01 pass E). Boyd dies inside the flash: `hide` at the surge (no body).
+- Lights out: `stage.dark { k: 0.94, keys: [[t, 0], [t + 0.2, 1]], beams: false }`; Sol's torch on still water: `light_beam { follow: "sol",
+  from: "hand", aim }` (or `x, y, dir, aim`); the battery screen goes black (`screen { app: "battery" }` state `black`).
+- **`float_debris` kind `"vest"`** — `{ kind: "vest", x, y (the water line), color? ("#1f6fc4") }`: a store vest floating flat (`at` = after the
+  flash). Demo `F_pump`, `F_kill`, `F_switch`.
+
+### The battery screen + your meter (Day 14 – 30)
+- **`screen { app: "battery", quad | quad4, battery: [[t, "detected" | "lost" | "pct" | "black"]…], pct?: n | [[t, v]], title? }`** — GRID
+  DETECTED (green, a charging bar, a plug icon), GRID LOST (red, a blinking warning triangle), the percentage (amber under 30, the battery
+  bar), black (dead, no glow). The words are from the script (layout M); nothing else is printed.
+- **`panel_meter`** `{ x, y (the dial's centre), floor? (its size; y + 160), s?, color? ("#f2c424"), clips?: [[x, y], [x, y]] (red / black
+  leads to the panel), needle?: 0..1 | [[t, v]] | { code: "SOL", unit?, at?, until?, loop?, lo? (0.06), hi? (0.9) } }` — a yellow analog
+  test meter clipped to the panel; with a `code` the needle swings ON / OFF in the CODE37 pattern with a meter's overshoot. Demo `M_panel`, `M_meter`.
+
+### Small store bits
+- **`tyre_cage`** `{ id, x, y, yaw?, w? (1.3), d? (0.8), h? (1.7), tyres? (6), color?, moves?: [{ at, dur?, to, yaw?, drag? }], shake? }` — the
+  steel wheeled tyre cage (mesh, castors, tyres stacked); gripPt = the face to push / pull: `grip: { obj, hand: "both" }` + walk / walk_back.
+- **`floor_chain`** `{ from (the roller door's bottom rail), to (the floor ring), sag? (22 px), taut?: [[t, 0..1]], jerk?: [t…] (the door heaves:
+  snaps taut, rattles), padlock?: true, color?, s? }` — the tow chain run through the rail, padlocked to a floor ring (Sol, Day 0).
+- **`pallet_jack`** `{ id, x, y, yaw? (0: forks to screen right), color? ("#d8a21c"), handle? (deg), lift? (m), crack?: t (the forks buckle, a
+  snap, the handle springs back) }` — two wedged under the shutter's edge (Day 26), one cracking (Day 29).
+- **`tv_stack`** `{ x, y, yaw?, cols? (3), rows? (4), w? (1.25), h? (0.8), d? (0.18), color?, fall?: { at } }` — boxed TVs stood on edge (a dark
+  screen panel on each box, no text), behind the shutter; `fall` = they topple toward the camera.
+- **`singing_toy`** `{ x, y, s?, kind?: "bear" | "robot", sing?: [[t0, t1]], color? }` — the tummy light pulses, notes float up (Day 7).
+- **`propane_heater`** `{ x, y, s?, lit?: true | [[t0, t1]], glow? }` — the radiant head glowing orange, a warm pool; a light for stage.dark.
+- Reused, no new code: the dock's inspection flap = a measured `hinge` door (its own small quad in `plates_meta.doors`); the front glass
+  exploding inward = `glass_burst`; the shelving wall rocking / tilting / crashing = `plate_tip` (painted) or `pushable` `shop_shelf` rows
+  (guide/crowd-push.md); the shutter tearing out of its rails = `plate_tip` on the painted shutter (+ `dust_billow`); the silver emergency
+  blankets = `foil_blanket`; hands pounding over the bale wall = `gap_arms`.
+
 ## H2-SP01 v13 (engine pass v13, 2026-11-20) — the POV, the shutters, the floor charge, the grey footage, the valve sound system
 Code: `channel/h2/stage.js` block "H2-SP01 engine pass v13" (after pass E) + `channel/h2/rig.js` block of the same name (the shield, the
 warm shell, three poses — robots.md "H2-SP01 v13", cast-items.md "H2-SP01 machine items"). OPT-IN: new object names (`pov_arms`,
