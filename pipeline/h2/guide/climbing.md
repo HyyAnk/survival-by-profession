@@ -188,3 +188,12 @@ with a cross / climb / press), drawn by the engine at 10 fps. h2-merge runs it (
 - `pass` hands the item from top edge to hand; it does not fly. A thrown bag over the wall = motion 21 toss.
 - A grab during `climb` up a ladder / pipe / rope is not supported (crosses and wall climbs only).
 - Under PLX28 parallax (motion 28 WebGL plate) the mesh mask follows the figure, not its parallax wrapper — check a moving camera.
+
+## Head-on steps (H2-E037 pass C, 2026-11-29)
+The stair model (`grounds[].line` + `steps`, motion 6) is SIDE-ON: the treads' height is read along screen x. A flight seen head-on (porch
+steps going up INTO the picture: its line nearly vertical on screen) breaks it — off the few-px-wide line the feet height extrapolates by
+hundreds of px, and any foot within 60 px of the line takes it (figures in the yard beside the church porch drew ~150 px low, legs
+stretched). The engine warns (validate: `climb: <id>: STAIRS — the flight's line runs into the picture`) on a `steps` line with
+|dx| < 0.5·|dy|. Measure a head-on flight as an `area` (or `poly`) ground with its own size line and NO `line` / `steps`:
+`{ "id": "porch_steps", "area": [x0, y0, x1, y1], "ground": [[y_top, px], [y_bottom, px]] }` — the root walks up the screen as he climbs and
+the size follows. Shots keep `ground: "porch_steps"` on their `go`s. Module `99z_e037c_kit.js`; demo `_engine_C` `C6_steps_old` / `C6_steps`.

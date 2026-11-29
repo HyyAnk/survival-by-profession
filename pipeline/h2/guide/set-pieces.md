@@ -3298,3 +3298,36 @@ At cast / shot motion ≥ 51 (`99zh_integration51.js`; full notes docs/h2-engine
   `legs: [...]` like the 3-D vehicles (guide/vehicles.md); one `face` for the shot (the first leg's direction unless you write it). Below
   motion 51 the path is ignored — use `moves`.
 - OBJ `body_pile` takes `s` / `ground` (any level).
+
+## H2-E037 pass C (2026-11-29) — doors and windows, roll-door slats, small breakers, shock_stiff, the lift fight
+No motion level (new keys; the doors that drew nothing now draw). Modules `99z_e037c_doors.js`, `99z_e037c_fixes.js`, `99z_e037c_kit.js`.
+Demo `episodes/H2-E037_electrician_zombie/h2/_engine_C/e037C_demo.json` (`C3_*`, `C4_bays`, `C5_*`, `C8_shock`, `C9_lift`).
+- **Hinged leaves that had no effect.** A measured `leaf` without `open` corners (the lodge window) threw in the draw, a leaf painted OPEN
+  without `open` / `patch` threw in make: the `hinge` silently did nothing. Now `hinge { door, open, … }` also takes
+  `swing?: "in" | "out"` (no measured `open`: the 90° corners are estimated edge-on beside the hinge — "in" (default) away from the camera,
+  "out" toward it: a casement, a shutter, a gate toward us);
+  `fix?: { quad?, hinge?, open?, painted?, flat?, painted_quad?, patch? }` merged over the plates_meta door for this shot (corrected numbers
+  until plates_meta is fixed); `flat: true` = the leaf is painted standing open FLAT against the wall (180°, a shutter folded back):
+  `painted_quad` = where it is painted (default the closed quad mirrored about the hinge edge), `open` runs 0 … 2 (0 shut over the opening,
+  1 = 90°, 2 = flat as painted), the painted leaf's place is covered with the wall beyond it while the leaf is away;
+  `paint?: { color?, style?: "boards" | "panels" | "glass" | "plain", knob?: false }` = the leaf drawn in code (flat colour, ink edges, planks
+  / panels / panes) instead of the plate's pixels — use it on a painted-open leaf seen edge-on (no usable texture). Doors that already
+  worked draw exactly as before. (`sash` — a sash window slid up — exists: guide set-pieces "sash".)
+- **`rolldoor` `slat?: "top" | n`** (or `src.slat` on the door): the code curtain repeats that painted slat of `src.quad` (0 = the top one)
+  instead of the LOWEST one — the lowest is often behind what stands in front of the door (Auto Care: the tyre rack, the car on its lift),
+  and every moving slat copied that car / rack (the lift posts / car of a night bay painted shut). Use `slat: "top"` on every Auto Care bay
+  door (and any door with a car / rack in front). `paint: true | { color? ("#5d6a73"), line? }` = the curtain drawn in code instead (flat
+  steel slats, a seam each, a darker bottom rail) on exactly the pieces the copy would show — for a door whose whole painted curtain is
+  hidden (autocare_night bay 2 behind its shelving: there a plate_patch thump stays the better lean).
+- **`breaker` `box: false`** (a handle on a painted panel): the grip, hub and lever width scale with the handle's length (a 12 px handle
+  carried a 9 px black grip = a black blob); the grip takes the handle colour, darkened, unless `grip` is set.
+- **Kill style `"shock_stiff"`** — crowd kill waves (`kill: { …, style: "shock_stiff", fall: 1.3 }`, the water_surge wave `{ shock, style }`
+  too) and an actor's `down: { style: "shock_stiff" }`: the body jerks rigid (arms out, legs locked, a fast tremble), a small blue crackle
+  runs over it, it topples stiff and lies; a wisp of smoke rises ~2.5 s. In a wet shot (`stage.water` / `wade` / `floodwater`) the lying
+  body sinks under the water line. `dead_sea { …, shock: "<surge>", style: "shock_stiff" }`: each far figure stiffens arms-out with a blue
+  flicker, folds under, smokes. Foley: `arc-crackle` (H2Stage.E037C.events).
+- **`scissor_lift` fight**: lift `knock: true | { d? (m, 0.3), dur? (0.28) }` — every `strike` on a rider standing on it slides him along the
+  deck away from the striker at the contact (clamped inside the end rails; the striker steps in with his own `deck` keys for the next
+  blow — reach-check sees the new distance). Rider step `knock: { d?, dir? (+1 toward the +x end), dur? }` once. Rider step
+  `over_rail: { end?: "end" | "end0" (default: the end he moves toward / is nearer), dur? (0.45), dead?: true }` — he stumbles into the end
+  rail and folds over it (the lift's own `end` seat, slump_over), one actor. Foley `rail-rattle`.
