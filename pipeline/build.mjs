@@ -55,6 +55,16 @@ const barLabel = (b0) => { const b = b0 ? String(b0).replace(/^\s*cold\s+open\s*
 // H2-E032 engine pass 2: camera feeds `{ shot: "<id>" }` still unresolved (shots.json from an older merge) → that shot's stage
 { const idx = stageIndex(dir); for (const s of plan.shots) if (s.stage) { const r = resolveFeeds(s.stage, idx, s.id); s.stage = r.stage; } }
 const lib = readJson(path.join(CHANNEL_DIR, "audio", "library.json"));
+// 2026-11-29 (H2-E037): an entry whose file is gone (the 11-28 worktree-junction wipe lost every SFX made after 11-16) must never be
+// picked — drop it here so every lookup below falls back to an item that exists; `node pipeline/audio-regen-missing.mjs` re-makes them.
+{
+  const lost = lib.items.filter((x) => x.file && !fs.existsSync(path.join(CHANNEL_DIR, "audio", x.file)));
+  if (lost.length) {
+    console.warn(`! audio library: ${lost.length} item(s) without a file skipped (${lost.slice(0, 8).map((x) => x.id).join(", ")}${lost.length > 8 ? " …" : ""}) — node pipeline/audio-regen-missing.mjs --ids …`);
+    const gone = new Set(lost);
+    lib.items = lib.items.filter((x) => !gone.has(x));
+  }
+}
 const bgmMap = readJson(path.join(CHANNEL_DIR, "audio", "bgm_map.json"));
 const F = ep.front;
 const V5 = ep.format === "v5"; // script system v5 (Drive README 2026-10-17)
