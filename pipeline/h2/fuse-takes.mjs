@@ -771,7 +771,9 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
           doorsByKey.set(dk, o);
           masterObjects.push(o);
         } else if (Array.isArray(o.open) && o.open.length) {
-          existing.open = [...(existing.open || []), ...o.open].sort((a, b) => a[0] - b[0]);
+          // a door written with a static `open: <0..1>` (no keys) holds that value from the take's start (H2-E037, 2026-11-29)
+          const prevOpen = Array.isArray(existing.open) ? existing.open : Number.isFinite(existing.open) ? [[0, existing.open]] : [];
+          existing.open = [...prevOpen, ...o.open].sort((a, b) => a[0] - b[0]);
           // Deduplicate colliding timestamps
           const dedup = [];
           for (const k of existing.open) {
