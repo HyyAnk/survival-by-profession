@@ -3222,3 +3222,61 @@ Code `channel/h2/src/stage/99y_e040b_d_escape.js`; rig poses in `channel/h2/src/
   knee-deep (`depth` 0.25). Foley: `e40-tunnel-scrape` (crawls), `grate-clang` (the hatch).
 - Day 33 (poles passed up the wall) = the existing `give` step + `scaffold_tube` / `track_bar` props; Day 41 (the rope down the
   south side) = `rope` + `abseil` (archery.md) + `pulled_off`.
+
+## H2-E037 pass B items (2026-11-29) — the road + the dam
+
+Electrician × Zombie, Act 2. Engine: `channel/h2/src/stage/99z_e037b_road.js`, `99z_e037b_dam.js` (+ the truck: vehicles.md "H2-E037 pass B"),
+rig `channel/h2/src/rig/99z_e037b_props.js`. **No motion level**: every piece is a new object / step / key; a shot without them draws as
+before. Demo: `episodes/H2-E037_electrician_zombie/h2/_engine_B/e037B_gen.mjs` (13 shots, W01 plates of other episodes).
+
+**The code (one helper for every light, knock and needle of the story)** — `H2Stage.E037B.code`: `marks(code, wpm)`, `duration(code, wpm)`,
+`level(spec, t, delay?)` (0..1), `times(code, wpm, at)` (`[{ t, long, end }]`). `code` = letters in real Morse (`"SOL"` = · · · / — — — /
+· — · ·, `"HERE"` = · · · · / · / · — · / ·) or an explicit pattern (`".../---/.-.."`: `.` short, `-` long, `/` between letters, `//` between
+words). PARIS timing, `wpm` 5 by default (dot 0.24 s, dash 0.72 s: SOL ≈ 6.0 s, HERE ≈ 5.8 s). spec = `{ code, wpm?, at?, until?, repeat?
+(gap s before it starts again, 2.4; false = once), attack? (0.04), decay? (0.12), dim? (0) }`. (`morse_lamp`, tanks-rail.md, stays the
+signal-lamp object with its own 8 wpm timing.)
+
+- **`code_light`** — streetlights / a porch light flashing the code: `{ x, y | points: [[x, y, s?], …] | line: "<power_line id>", code?: "SOL" |
+  spec, wpm?, at?, until?, repeat?, chain? (s per lamp: 0 = together, > 0 = the code travels lamp to lamp), lit?: true | [[t0, t1]] (steady on
+  outside the code), head?: "porch" | "street" | "none" (default "porch"; "none" = the plate's painted lamp is the head), color? ("#ffd59a"),
+  r?, halo? (70 × scale), cone? (street: a soft cone down), drop? (m to the ground: 7 street / 2.4 porch), pool? (true), reach? (380), s? }`.
+  Each lit lamp lights the figures (motion-29 light) and opens a pool in `stage.dark`. **On a plate with its lamps painted lit** (Alder's
+  street) put `stage.dark { k ≈ 0.6 }` over it so the painted glow drops between flashes (better: a lamps-off twin plate, owner rule "lights
+  out = twin plate") and `head: "none"` points on the painted heads.
+- **`power_line`** — the line of tall poles beside the road: `{ id, poles: [[x, y], …] (each pole's FOOT) | from, to, n? (6: feet evenly spaced
+  in depth along a straight line), h? (m, 12), arm? (2.6 m crossarm), wires? (3), sag? (m, 1.1), beyond? (true: the wires run off the frame
+  past the end poles; [near, far]), color? (pole wood), wire?, wind? (0.4 sway), lamps?: true | [pole i…] (streetlight arms + cobra heads),
+  lampSide? (±1; default toward the frame's middle), lampH? (8 m), lampColor?, code?: spec (+ chain), lit?, fallen?: { pole, wire? (0 left / 1
+  middle / 2 right), ground: [[x, y], …] (where it lies, first point = touch-down), live?: true | [[t0, t1]] (crackle + blue glow at its end),
+  gone? (true: that span's wire is missing) }, front? }`. Far poles are drawn first; the line sits on the plate behind the cast (`front: true`
+  = over it). Day 39's dead line across the tarmac = `fallen` (no `live`); at nine = `live: [[t, …]]`. `H2Stage.E037B.lampPts(S, id)`.
+- **The dead turn toward the light** — reuse: the crowd's `look: [{ at, to: [lamp x, y], spread }]` + `phases: [{ at, behavior: "move", go: {
+  to, gait: "shamble" } }]` timed to the first mark (`code.at`); the far herd = `dead_sea { toward }`.
+- **`glow { morse }`** — any glow flashes the code (visual only; a lamp that lights figures = `code_light`). **`thuds { code, wpm?, at? }`** —
+  one bang per mark.
+- **Step `knock_code`** — `{ t, knock_code: { code ("SOL"), wpm? (5), at?: [x, y] (the struck point; default ahead of the hand at head
+  height), hand?, size?, endPose?, answer?: { bolts?: n | [t…], after? (2 s) } } }` — knuckles up (`knock_up`), a quick tap per dot, a slow
+  heavy knock per dash (`knock_hit`), impact marks on the door; `answer.bolts` = bolts heard sliding back inside (foley `lk-bolt`). Stand the
+  knocker at the door's edge, side-on.
+- **`dead_sea { faces: true, look: [{ at, to: "up" | "camera", dur?, spread? }] }`** — eye dots on every head; "thousands of faces turn up"
+  row by row. **`dead_sea { die: t }`** — every head folds at t (a packed far yard killed by the flash; no water rings unless `water: true`).
+- **`arc_flash`** — Day 55's "one white sun": `{ x, y (the yard's middle), at, size? (420 px), hold? (0.4 s white), fade? (2.4 s), pre? (0.25 s
+  blue crackle before), whiteout? (true: the whole frame white, frame-fixed; false = only the sun + bloom), window?: [tl, tr, br, bl] (seen
+  through this glass from inside: the glass flares a frame early, the room washes white, then the panes rattle), rattle?, shake? (px, 16; a
+  world event — allowed; false = none), fires?: [[x, y, size?], …] (catch at at + 0.5: `fire` + a black `smoke` column each), smoke?,
+  afterimage? (a violet blot while the eyes clear), glow? (an orange glow over the yard after) }`. The dead in the yard: crowd `kill: { at,
+  dur: 0.2, n: 99, style: "shock", fall: 1.1 }` (stiffen, drop, lie still) + the far mass `dead_sea { die: at }`; the burnt yard after =
+  `plate_fade` to a burnt twin. Camera R = `window` on the control-room plate; camera Q = the open yard, `whiteout` on.
+- **`ground_cables`** — `{ cables: [{ from, to, sag?, at? (clamped on), by?: { actor, hand?, from? } (before `at` the loose end is in that
+  hand) }], w? (6 px), color?, clamp?, fault?: t (white-hot, then gone in sparks — give it the flash's `at`) }`. The hanger: prop `cable_coil`
+  (carried), `ground_clamp` (in the hand), pose `clamp_up` (both hands up at the bar), `coil_carry`.
+- **`yard_hum`** — `{ points: [[x, y, r?], …], at?, until?, k? (0.55), color? ("#9fd8ff"), pulse? (1.1 s), crackle? }`: the transformers' cold
+  glow at nine (+ light on the figures).
+- **`logbook_open`** — `{ quad: [tl, tr, br, bl] (the open book, both pages), cover?, left?: { text, write?, done?, hand?: "adult" | "child",
+  size?, ink?, writer? }, right?: { … }, front?, z? }` — cover, two ruled pages, the spine; the words are `writing` objects made by it
+  (`write: [t0, t1]` writes Theo's capitals on). A close insert: camera ≥ 3× on the desk.
+- **Reused, no code**: the big breaker on the panel = `breaker { box: "board", state }` + Theo's `grip` (both hands: two grip steps) +
+  `raise_hand`; Ray's hard hat = free `prop { prop: "hat", kind: "hard_hat", color: "#f2c230", lying: true, scale }` + `writing { text: "RAY",
+  tool: "marker", quad on the crown }` (the one allowed text: a prop); the powerhouse door's bolts = locks.md `bolt` / `slide_bolt` (or the
+  knock's `answer`); the spillway panel's dust = `writing { surface: "window" }` finger marks / a grey `screen`.
+- Rig: props `cable_coil`, `ground_clamp`; poses `knock_up`, `knock_hit`, `bucket_ctrl` (hands on the bucket levers), `clamp_up`, `coil_carry`.

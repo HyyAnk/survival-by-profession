@@ -586,3 +586,23 @@ shots `A_hmv_run`, `A_hmv_rear_feed`, `A_hmv_hatch_oil`, `A_hmv_toward`, `A_van_
 level): body, counterweight, overhead guard, seat + wheel, mast (tilts about its foot: `mast` / `fork_tilt`), carriage + forks (`lift` /
 `fork_lift`, 1 = 2.7 m), tilt rams; `beacon: [[t0, t1]]` (a range list, not `true`). E039 Day 49: `view: "rear", yaw: 32` under the tall stack
 (plate_tip `away`: set-pieces.md "H2-E039 pass C").
+
+## H2-E037 pass B: the line truck (2026-11-29)
+
+A power company bucket truck, always 3-D (the motion-24 kit; `channel/h2/src/stage/99z_e037b_truck.js`). Opt-in by its kind name.
+`{ type: "vehicle", kind: "line_truck", id, x, y | moves | path, s?, face?, yaw?, color? (white), boomColor? / bucketColor? ("#e7b923"),
+innerColor?, run?, lights?, beacon? (amber roof beacon), boom?: { slew?: deg | keys (0 = stowed over the tail, 90 = out to its right side,
+−90 left, 180 over the cab), elev?: deg | keys (−3 = on its rest, 70 = up), ext?: 0..1 | keys (the upper section telescopes +4 m) },
+rattle?: [[t0, t1]] (boom + bucket shake: a thrashing dead lineman), swing? (true: the bucket lags on a slew), lanyard? (a harness strap tip →
+bucket), bonnet?: 0..1 | keys | { at, dur?, close? } (lifts at the front, the engine + battery show), bins?: 0..1 | keys | { at, dur?, close?,
+side? } (the tool compartments' doors swing up: an axe, coiled cables inside), outriggers?: 0..1 | keys, start?: t | { at, cough? (1.1) } (cranks,
+two black coughs + jolts, catches: runs from then on unless `run` is written), dead? (flat battery: no lights) }`.
+Seats: `driver` / `passenger` (cab), `bucket` / `bucket2` (standing in the level bucket, cut at its rim, riding the boom — a dead lineman =
+the `dead_lineman` cast + `cycle: { name: "z_strain" }` + `rattle` + `lanyard`), `bed` (on the body deck). Boarding: `board { vehicle, entry:
+"bucket" }` (the stowed bucket behind the tail) / `entry: "front"`. Points: `engine`, `bonnet`, `battery` (Sol's hands on the battery swap),
+`bin_l` / `bin_r`, `step`, `door`. Helpers: `H2Stage.E037B.truck.bucketPt(S, id, t)` / `tipPt` / `boom(o, t)`.
+Recipes — Day 39: across the road, `boom { slew: 60, elev: 40, ext: 0.3 }`, `rattle`, `lanyard`, `outriggers: 1`, `bins { at }` for the raid
+(the axe / gloves / coil = props taken out). Day 47: `bonnet` up, a `car_battery` prop carried from a verge car, `start { at }`; the fight round the
+cab; both riders `seat: "bucket" / "bucket2"` (`bucket_ctrl` on the operator), boom keys up → slew over the `dead_sea { faces, look: up }` →
+down onto the deck; `alight` / a `go` onto the deck plate. The truck is big: keep it ≥ 1/3 frame away or the raised bucket leaves the top.
+Foley: engine-crank / engine-catch, forklift-hydraulic (the boom moving), boom-rattle, bonnet-open / bonnet-slam, bin-latch.

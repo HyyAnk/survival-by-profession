@@ -586,6 +586,17 @@ function runShot(s) {
       add("e037a", e.g, at, e.vol ?? 0.8, e.why, e.key, { pan, dist: 0, room: indoor && !/collapse|arc-crackle/.test(e.g) });
     }
   }
+  // ---- H2-E037 pass B (2026-11-29, no motion level: only its new object types / steps make events): the code knocked on a door + bolts,
+  // the line truck (starter, catch, boom hydraulics, rattle, bonnet, bins, outriggers), the arc flash (crackle, boom, glass, fires), the
+  // switchyard hum, cables clamped on, streetlights buzzing on, a live line crackling (H2Stage.E037B.events)
+  if (H2Stage.E037B && H2Stage.E037B.events) {
+    let ev = []; try { ev = H2Stage.E037B.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const pan = Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0;
+      add("e037b", e.g, at, e.vol ?? 0.7, e.why, e.key, { pan, dist: 0, room: indoor && !/arc-flash|engine/.test(e.g) });
+    }
+  }
   // ---- trap kit (2026-11-29, no motion level: only trap objects + set_trap make events): a trap set (rope tie), a tripwire's cans / bells,
   // the dead pounding on stakes, a pit cover giving way + the drop (H2Stage.TRAPS.events)
   if (H2Stage.TRAPS && H2Stage.TRAPS.events) {

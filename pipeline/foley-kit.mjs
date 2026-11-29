@@ -189,6 +189,24 @@ const R = {
   "jack-crack": { mix: "loud", opt: ["--first", "--len", "1.0"], src: ["pallet-jack", "glass-crack-strain", "bridge-crack"] },
   "toy-song-tinny": { mix: "soft", opt: ["--first", "--len", "2.8"], src: ["song-phone-in-van", "phone-alarm-song"] },
   "heater-hiss": { mix: "soft", opt: ["--first", "--len", "2.8"], src: ["camp-stove-hiss", "heater-hum-room"] },
+  // H2-E037 pass B (2026-11-29; engine H2Stage.E037B.events → pipeline/h2/foley.mjs): the code knocked on a steel door (taps / heavy knocks),
+  // the line truck (starter, catch, boom rattle, bonnet, tool bins — its boom hydraulics = forklift-hydraulic), the arc flash (crackle =
+  // arc-crackle, the boom, the glass rattling, fires = fire-roar), the switchyard's hum, a cable clamped on, streetlights buzzing on (bolts
+  // sliding back = lk-bolt). SFX fill wanted (missing sources): knuckle-tap-steel-door, arc-flash-whiteout-boom, bucket-truck-boom-whine,
+  // sodium-streetlight-strike-buzz.
+  "knock-tap": { mix: "soft", opt: ["--first", "--len", "0.4"], src: ["knock-steel-hatch", "steel-panel-knock", "knock-two-steel-stair"] },
+  "knock-heavy": { mix: "normal", opt: ["--first", "--len", "0.6"], src: ["fists-on-steel-door-far", "steel-door-pounded", "door-thump"] },
+  "engine-crank": { mix: "normal", opt: ["--first", "--len", "1.4"], src: ["diesel-crank", "diesel-crank-cough", "van-starter-click-dead"] },
+  "engine-catch": { mix: "loud", opt: ["--first", "--len", "2.6"], src: ["truck-engine-start", "diesel-start", "generator-cough-catch"] },
+  "boom-rattle": { mix: "normal", opt: ["--first", "--len", "2.2"], src: ["crane-creak", "cage-rattle", "steel-ladder-rattle"] },
+  "bonnet-open": { mix: "soft", opt: ["--first", "--len", "1.0"], src: ["hood-push-back", "steel-door-creak-open"] },
+  "bonnet-slam": { mix: "normal", opt: ["--first", "--len", "0.8"], src: ["car-bonnet-slam", "bonnet-slam"] },
+  "bin-latch": { mix: "soft", opt: ["--first", "--len", "0.7"], src: ["door-lock-click", "tool-rack-rattle"] },
+  "arc-flash-boom": { mix: "loud", opt: ["--first", "--len", "2.9"], src: ["fuel-explosion-big", "bridge-blast", "electric-surge-water"] },
+  "glass-rattle": { mix: "normal", opt: ["--first", "--len", "1.6"], src: ["window-rattle", "window-thump"] },
+  "yard-hum": { mix: "soft", opt: ["--first", "--len", "2.8"], src: ["amb-substation-hum-night", "transformer-hum-rise"] },
+  "clamp-on": { mix: "soft", opt: ["--first", "--len", "0.7"], src: ["cable-clamp-terminal", "battery-clamp-on"] },
+  "lamp-buzz": { mix: "soft", opt: ["--first", "--len", "1.6"], src: ["streetlights-on-hum", "lamp-click-buzz", "electric-buzz-flicker"] },
   // locks pass (2026-11-24; engine H2Stage.LOCKS.events → pipeline/h2/foley.mjs): keys, a key turning / missing, bolts, padlocks, a locked
   // door / a chained gate rattling, a round off a padlock, a jamb splintering, a crowbar, picks, a keypad, a bar dropped into its brackets
   "lk-jingle": { mix: "soft", opt: ["--first", "--len", "0.7"], src: ["keys-jingle", "key-ring-jingle", "keys-jingle-small", "keys-jingle-soft"] },
