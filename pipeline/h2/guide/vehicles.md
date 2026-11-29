@@ -606,3 +606,8 @@ Recipes — Day 39: across the road, `boom { slew: 60, elev: 40, ext: 0.3 }`, `r
 cab; both riders `seat: "bucket" / "bucket2"` (`bucket_ctrl` on the operator), boom keys up → slew over the `dead_sea { faces, look: up }` →
 down onto the deck; `alight` / a `go` onto the deck plate. The truck is big: keep it ≥ 1/3 frame away or the raised bucket leaves the top.
 Foley: engine-crank / engine-catch, forklift-hydraulic (the boom moving), boom-rattle, bonnet-open / bonnet-slam, bin-latch.
+
+## Motion 51: a `path` on a 2-D vehicle (2026-11-29)
+A road vehicle without a 3-D mesh (bus, ob_truck, lorry, minibus …) takes `path` / `legs` at motion ≥ 51: the curve is laid out in stage px
+and driven as `moves` (same `dur` / `speed` + `ramp` / `ease` keys as motion 24; one `face` per shot = the first leg's direction unless written;
+a vehicle with both `moves` and `path` keeps its moves and validate-time warns). Below 51 a 2-D vehicle ignores `path`. Notes: set-pieces.md "Motion 51".

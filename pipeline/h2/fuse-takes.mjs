@@ -15,7 +15,11 @@
 // (report `splits`). Rules in docs/h2-engine-passes.md "Master Take".
 //
 // Usage:
-//   node pipeline/h2/fuse-takes.mjs <ep dir> [--dry] [--min 3] [--parts 1,2] [--preroll]
+//   node pipeline/h2/fuse-takes.mjs <ep dir> [--dry] [--min 3] [--parts 1,2] [--preroll] [--action]
+// Action fusing (integration pass 2026-11-29, opt-in: cast.json `fuse_action: 1` - h2-init writes it - or --action): a boundary with a moving
+// road vehicle / tractor (one object per id, its moves / path legs / timed keys joined; a jump > 30 px, a 2-D face flip, a path / moves mix or a
+// fixed key that changes keeps the cut) or entering a shot with blows (MELEE GUARD: each blow's attacker -> target offset at the contact in the
+// fused take within max(8 px, 0.06 figure heights) of the shot's own render, else the cut stays) is fused like any other.
 // Pre-roll (2026-11-28, opt-in: cast.json `fuse_preroll: 1` or --preroll): a bridge walk between two shots of a take starts in the idle
 // tail of the shot before and arrives as the next line starts, instead of eating the head of that line. Try it on a short window first:
 //   node pipeline/h2/take-lab.mjs <ep dir> --from <shot id> --to <shot id>
@@ -101,6 +105,11 @@ const GATE_ONLY_KEYS = new Set(["framing", "nearOk", "dirOk", "dirWhy", "note"])
 const crowdSig = (st) => (st.crowd || []).map((C) => `${C.kind || ""}|${C.mix || ""}|${C.layer || ""}`).join(",");
 // Frame-wide ambience a planner wrote on only some shots of the place: it runs through the whole take (no pop, no cut)
 const AMBIENT_TYPES = new Set(["motes", "precip"]);
+// action fusing (integration pass 2026-11-29): vehicle kinds merged into one object per take, and how their timed keys shift
+const VEH_FUSE = new Set(["vehicle", "tractor"]);
+const VEH_RANGES = new Set(["run", "reverse", "beacon", "lights", "brake", "smoke", "on", "siren", "horn", "hazard", "wipers"]); // [[t0, t1]] windows
+const VEH_FREE = new Set(["x", "y", "moves", "path", "legs", "face", "at", "until", "z"]); // merged by position / time, not compared
+const MELEE_KEYS = ["strike", "combo", "fend", "pin", "trip", "takedown", "clinch", "slam"];
 // planned hidden at its shot's start (`hidden`, or a `hide` step at 0): the planned `show` later is its entry, never a pop
 const startsHidden = (a) => !!a.hidden || (a.do || []).some((q) => q && q.hide && (q.t ?? 0) <= 0.02);
 // round 3 (E040 sh_s2_041 fam_dad / mom / k1): planned `hidden` + a `show` in the shot's first 0.1 s is visible from the cut — standalone a
@@ -215,7 +224,7 @@ function shiftStep(rawStep, off, dur, keyMap) {
 }
 
 // Can shot `b` safely fuse onto the same Master Take as shot `a`?
-function canFusePair(a, b, plan) {
+function canFusePair(a, b, plan, action = false) {
   if (!a || !b || !a.stage || !b.stage) return { ok: false, why: "no stage" };
   if ((a.layout && a.layout !== "full") || (b.layout && b.layout !== "full")) return { ok: false, why: "layout" };
   if (a.stage.take || b.stage.take) return { ok: false, why: "already take" };
@@ -251,8 +260,11 @@ function canFusePair(a, b, plan) {
   for (const st of [a.stage, b.stage]) {
     for (const o of st.objects || []) {
       if (UNSAFE_OBJ_TYPES.has(o.type)) return { ok: false, why: `obj:${o.type}` };
-      if ((o.type === "vehicle" || o.type === "boat" || o.type === "tandem_heli") && (o.from || o.to || o.keys || o.moves || o.path)) {
-        return { ok: false, why: `moving:${o.type}` };
+      if ((o.type === "vehicle" || o.type === "boat" || o.type === "tandem_heli") && (o.from || o.to || o.keys || o.moves || o.path || (action && o.legs))) {
+        // action fusing (integration pass 2026-11-29, cast.json `fuse_action: 1`): a moving road vehicle / tractor with an id is ONE object
+        // across the take (its moves / path legs / timed keys merged in fuseRun, which keeps the cut on a jump, a face flip or a key it
+        // cannot merge); boats / helicopters keep the cut
+        if (!(action && VEH_FUSE.has(o.type) && o.id && !o.from && !o.to && !o.keys)) return { ok: false, why: `moving:${o.type}` };
       }
       if (o.type === "phone_ui" || o.type === "screen" || o.type === "tablet_ui") {
         return { ok: false, why: `ui:${o.type}` };
@@ -277,14 +289,15 @@ function canFusePair(a, b, plan) {
   const shotHasMelee = (st) => (st.actors || []).some((x) => (x.do || []).some((q) => q.strike || q.combo || q.fend || q.pin || q.trip || q.takedown || q.clinch || q.slam));
   // Pre-computed melee strike reach assumes exact shot-start positions (no accumulated step-ins/slides from previous shots):
   // keep any boundary entering a melee strike shot clean unless hand-authored as a Master Take.
-  if (shotHasMelee(b.stage)) {
+  // action fusing: the boundary is allowed and fuseRun measures every blow of the entered shot against its solo render (melee guard)
+  if (shotHasMelee(b.stage) && !action) {
     return { ok: false, why: "melee-reach" };
   }
   return { ok: true };
 }
 
 function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
-  const preroll = !!fopts.preroll, trace = fopts.trace || null;
+  const preroll = !!fopts.preroll, trace = fopts.trace || null, action = !!fopts.action;
   const castChars = cast.characters || {};
   const t0 = runShots[0].start;
   const t1 = runShots[runShots.length - 1].end;
@@ -686,15 +699,70 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
     }
   }
 
+  // action fusing: ONE vehicle object per id across the take - moves / path legs / timed keys shifted and joined; a jump between the end of
+  // one shot and the start of the next, a 2-D face flip, a path / moves mix or a fixed key that changes keeps the cut (addSplit)
+  const vehStart = (q) => (q.legs && q.legs.length && q.legs[0].points ? q.legs[0].points[0] : q.path && q.path.points ? q.path.points[0] : [q.x, q.y]);
+  const vehEnd = (q) => { const L = q.legs && q.legs.length ? q.legs[q.legs.length - 1] : q.path; if (L && L.points && L.points.length) return L.points[L.points.length - 1]; const mv = (q.moves || []).filter((x) => x && Array.isArray(x.to)); return mv.length ? mv[mv.length - 1].to : [q.x, q.y]; };
+  const pathy = (q) => !!((q.path && q.path.points) || (q.legs && q.legs.length));
+  function shiftVeh(rawO, off, dur) {
+    const o = clone(rawO);
+    for (const [k, v] of Object.entries(o)) {
+      if (VEH_FREE.has(k) && k !== "moves") continue;
+      if (VEH_RANGES.has(k) && v === true) { o[k] = [[r3(off), r3(off + dur)]]; continue; }
+      if (!Array.isArray(v) || !v.length) continue;
+      if (Array.isArray(v[0]) && typeof v[0][0] === "number") o[k] = v.map((e) => (VEH_RANGES.has(k) && typeof e[1] === "number" ? [r3(e[0] + off), r3(e[1] + off), ...e.slice(2)] : [r3(e[0] + off), ...e.slice(1)]));
+      else if (v[0] && typeof v[0] === "object" && !Array.isArray(v[0])) o[k] = v.map((e) => (e && typeof e === "object" ? { ...e, ...(typeof e.at === "number" ? { at: r3(e.at + off) } : {}), ...(typeof e.t === "number" ? { t: r3(e.t + off) } : {}) } : e));
+    }
+    if (o.path && o.path.points) o.path = { ...o.path, at: r3((o.path.at ?? 0) + off) };
+    if (Array.isArray(o.legs)) o.legs = o.legs.map((g) => ({ ...g, at: r3((g.at ?? 0) + off) }));
+    if (typeof o.until === "number") o.until = r3(o.until + off);
+    if (typeof o.at === "number") o.at = r3(o.at + off);
+    return o;
+  }
+  function mergeVehicle(rawO, m) {
+    const vk = `${rawO.type}:${rawO.id}`, o = shiftVeh(rawO, m.off, m.d), V = vehByKey.get(vk);
+    if (!V) {
+      if (m.j > 0) { if (o.at == null) o.at = r3(m.off); if (objSeenAt(m.j, { x: vehStart(o)[0], y: vehStart(o)[1] })) addSplit(m.j, `prop:${rawO.type}`); }
+      vehByKey.set(vk, { o, end: vehEnd(o), j: m.j });
+      masterObjects.push(o);
+      return;
+    }
+    const X = V.o, why = [];
+    const arr = (v) => Array.isArray(v) && (!v.length || Array.isArray(v[0]) || (v[0] && typeof v[0] === "object"));
+    const tOf = (e) => (Array.isArray(e) ? e[0] : (e && (e.at ?? e.t)) ?? 0);
+    for (const k of new Set([...Object.keys(X), ...Object.keys(o)])) {
+      if (VEH_FREE.has(k)) continue;
+      const a = X[k], b = o[k];
+      if (arr(a) || arr(b)) {
+        // timed keys: a scalar on one side is a constant key from that shot's start
+        const norm = (v, off) => (v == null ? [] : arr(v) ? v : typeof v === "number" ? [[r3(off), v]] : null);
+        const A = norm(a, 0), B = norm(b, m.off);
+        if (!A || !B) { why.push(k); continue; }
+        X[k] = [...A, ...B].sort((p, q) => tOf(p) - tOf(q));
+      } else if (JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)) why.push(k);
+    }
+    const s0 = vehStart(o), drift = Math.hypot(s0[0] - V.end[0], s0[1] - V.end[1]);
+    if (pathy(X) !== pathy(o) && ((X.moves && X.moves.length) || (o.moves && o.moves.length) || pathy(X) || pathy(o))) why.push("path/moves");
+    if (drift > 30) why.push(`jump ${Math.round(drift)}px`);
+    if (!pathy(o) && (o.face ?? 1) !== (X.face ?? 1)) why.push("face");
+    if (why.length) { addSplit(m.j, `vehicle:${rawO.id}(${why.join(",")})`); V.end = vehEnd(o); V.j = m.j; return; }
+    if (pathy(o)) { X.legs = [...(X.legs || (X.path ? [X.path] : [])), ...(o.legs || [o.path])]; delete X.path; }
+    else if (o.moves && o.moves.length) X.moves = [...(X.moves || []), ...(drift > 0.5 ? [{ at: r3(m.off), dur: 0.12, to: [o.x, o.y], ease: "inOut" }] : []), ...o.moves];
+    if (o.until != null) X.until = o.until;
+    V.end = vehEnd(o); V.j = m.j;
+  }
+
   // 5. Objects — deduplicate static props, merge door keyframes, time-shift gunfire & events
   const masterObjects = [];
   const doorsByKey = new Map();
   const staticObjs = [];
+  const vehByKey = new Map(); // action fusing: "type:id" -> { o, end: [x, y], j }
 
   for (const m of measured) {
     const kmap = keyMaps[m.j];
     for (const rawO of m.s.stage.objects || []) {
       const t = rawO.type;
+      if (action && VEH_FUSE.has(t) && rawO.id) { mergeVehicle(rawO, m); continue; }
       if (DOOR_TYPES.has(t)) {
         const dk = `${t}:${rawO.door || rawO.id || "d"}`;
         const o = shiftObject(rawO, m.off, m.d, kmap, false);
@@ -750,6 +818,14 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
       const clampWin = !["gunfire", "bullet_hit", "explosion", "he_burst", "ringwaves", "sparks", "impact", "dust_puffs", "splash"].includes(t);
       masterObjects.push(shiftObject(rawO, m.off, m.d, kmap, clampWin));
     }
+  }
+
+  // action fusing: a vehicle planned in an earlier shot but not in a later one stays only while nobody sees it go
+  for (const [vk, V] of vehByKey) {
+    if (V.j >= measured.length - 1) continue;
+    const mj = measured[V.j], e = V.end;
+    if (objSeenAt(V.j + 1, { x: e[0], y: e[1] })) addSplit(V.j + 1, `vehicle-gone:${vk.split(":")[1]}`);
+    else V.o.until = r3(mj.off + mj.d);
   }
 
   // 6. Stage FX (shake, hitshake, punch, flash)
@@ -822,6 +898,29 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
   // 7. Self-verification in Node engine: mount + sample 12 points across 0..totalDur for zero throws & zero NaNs!
   try {
     const S = E.mountShot({ id: masterId, stage: masterStage }, totalDur);
+    // action fusing - MELEE GUARD: every blow of a shot entered across a boundary must meet its target where the shot's own render has it
+    // (attacker -> target offset at the contact within max(8 px, 0.06 figure heights)); a drift keeps the cut at that boundary
+    if (action) {
+      const bad = new Map();
+      for (const m of measured) {
+        if (m.j === 0) continue;
+        for (const a of m.s.stage.actors || []) for (const q0 of a.do || []) {
+          const k = MELEE_KEYS.find((kk) => q0 && q0[kk]); if (!k) continue;
+          const q = resolvePct(clone(q0), m.d), W = q[k], tgt = W && typeof W === "object" ? (W.target || W.on || W.who) : typeof W === "string" ? W : null;
+          if (typeof q.t !== "number" || typeof tgt !== "string") continue;
+          const tc = Math.min(m.d - 0.01, q.t + 0.0005), aKey = idOf(a), kmap = keyMaps[m.j];
+          E.render(m.S, tc, m.s.start + tc);
+          const sa = m.S.list.find((x) => idOf(x) === aKey), sb = m.S.list.find((x) => idOf(x) === tgt);
+          if (!sa || !sb || !sa.cur || !sb.cur) continue;
+          E.render(S, m.off + tc, t0 + m.off + tc);
+          const fa = S.list.find((x) => idOf(x) === (kmap.get(aKey) || aKey)), fb = S.list.find((x) => idOf(x) === (kmap.get(tgt) || tgt));
+          if (!fa || !fb || !fa.cur || !fb.cur) { bad.set(m.j, `melee-lost:${aKey}`); continue; }
+          const d = Math.hypot((fa.cur.x - fb.cur.x) - (sa.cur.x - sb.cur.x), (fa.cur.y - fb.cur.y) - (sa.cur.y - sb.cur.y)), h = (figureBox(sa.F) || { h: 200 }).h;
+          if (d > Math.max(8, 0.06 * h)) bad.set(m.j, `melee-reach:${aKey}>${tgt}(${Math.round(d)}px)`);
+        }
+      }
+      if (bad.size) return { ok: false, splits: [...bad.entries()].sort((p, q) => p[0] - q[0]).map(([j, why]) => ({ j, why })), bridges: trace };
+    }
     const nSamples = Math.min(24, Math.max(8, Math.ceil(totalDur / 2.0)));
     for (let k = 0; k <= nSamples; k++) {
       const tt = Math.min(totalDur - 0.01, (totalDur * k) / nSamples);
@@ -882,6 +981,9 @@ export function applyFuseTakes(dir, plan, opts = {}) {
   const byIdStart = new Map(shots.map((s) => [s.id, s.start ?? 0]));
   // Strip any previously auto-fused takes first? merge.mjs starts fresh from part files, so part files' hand-authored
   // `stage.take` (with `_autoFuse` absent) are preserved automatically!
+  // action fusing (integration pass 2026-11-29): moving vehicles + blows across boundaries, opt-in per episode (cast.json `fuse_action: 1`,
+  // written by h2-init from motion 51) or by the caller - an episode already rendered keeps its takes
+  const action = opts.action ?? !!cast.fuse_action;
   const runs = [];
   let cur = [];
   for (let i = 0; i < shots.length; i++) {
@@ -899,7 +1001,7 @@ export function applyFuseTakes(dir, plan, opts = {}) {
     if (!cur.length) {
       cur = [s];
     } else {
-      const chk = canFusePair(cur[cur.length - 1], s, plan);
+      const chk = canFusePair(cur[cur.length - 1], s, plan, action);
       if (chk.ok) cur.push(s);
       else {
         if (cur.length >= minLen) runs.push(cur);
@@ -917,7 +1019,7 @@ export function applyFuseTakes(dir, plan, opts = {}) {
   while (queue.length) {
     const run = queue.shift();
     const trace = opts.trace ? [] : null;
-    const res = fuseRun(E, run, cast, worldVars, { preroll, trace });
+    const res = fuseRun(E, run, cast, worldVars, { preroll, trace, action });
     if (!res.ok && res.splits) {
       // keep a real cut at every POP boundary and fuse the pieces on each side (carry.mjs handles those cuts as before)
       let from = 0;
@@ -984,7 +1086,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const parts = pi >= 0 ? String(args[pi + 1]).split(",").map(Number).filter(Boolean) : null;
   const sp = path.join(dir, "shots.json");
   const plan = readJson(sp);
-  const rep = applyFuseTakes(dir, plan, { force: true, minLen, parts, report: !dry, ...(args.includes("--preroll") ? { preroll: true } : {}) });
+  const rep = applyFuseTakes(dir, plan, { force: true, minLen, parts, report: !dry, ...(args.includes("--preroll") ? { preroll: true } : {}), ...(args.includes("--action") ? { action: true } : {}) });
   if (!dry) writeJson(sp, plan);
   if (dry && rep) {
     for (const it of rep.items) {

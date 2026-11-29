@@ -277,10 +277,21 @@ box doors until rebuilt.
 ## 2026-11-25 (H2-E039 v08b)
 - DONE 2026-11-28 (motion 50) — furniture topple `front` / `back` draws the piece sunk ~60 px below the floor (`orient46`, `99r_barricade46.js`); `left` / `right` are right.
 - DONE 2026-11-28 (motion 50, when the lower piece is down at the shot's start) — `stack` stacks on the lower piece's `lay` shape, not its toppled shape: a toppled rack can't carry another (V30 used a tilt lean instead).
-- cross-check measures a furniture obstacle where it lies at the climb step for the whole shot (walks near it before it falls are checked against the fallen pose).
+- DONE 2026-11-29 (integration pass, `H2Stage.GUNRACK.obAt`) — cross-check measures a furniture obstacle where it lies at the climb step for the whole shot (walks near it before it falls are checked against the fallen pose).
 - DONE 2026-11-28 (also action-detail, fight-tempo, fuse-takes) — threat-check treats every world variant (incl. living `zbrl_*` inmates) as the dead (`WVAR.has(id)` in `pipeline/h2/threat-check.mjs`).
-- A gate OBJ hides figures standing behind it even when shut; the armoury bars cut-out covers the gate leaf (people vanish through the open gate) — E039 split it per shot.
-- PARTLY DONE 2026-11-28 — push-check doesn't recognise a `climb` step onto a toppled pushable. (push-check CROSS now skips a toppled / fallen furniture / barrier / fence and cross-check THROUGH a pushed-over pushable; a climb step ONTO a lying pushable still needs a repro shot.)
+- DONE 2026-11-29 (motion 51) — A gate OBJ hides figures standing behind it even when shut; the armoury bars cut-out covers the gate leaf (people vanish through the open gate) — E039 split it per shot.
+- DONE 2026-11-29 (furniture `lay` side / back / front = down from the start; actors with a cross / climb step were already skipped) — push-check doesn't recognise a `climb` step onto a toppled pushable. (push-check CROSS now skips a toppled / fallen furniture / barrier / fence and cross-check THROUGH a pushed-over pushable; a climb step ONTO a lying pushable still needs a repro shot.)
 - DONE 2026-11-27 (PLX28 safety + accuracy pass, guide/camera-depth.md) — Parallax (motion 28) is driven by the PLANNED camera before the plate-edge clamp (`30_shot_runtime.js` ~531 passes `c` unclamped) while the picture uses the clamped camera; far figures pull focus away and near walls / occluders double (E039 27:43). Now: clamped `cB28` + `want` keys, foreground-human 70th-pct focus, `fg` cut-outs read median `kmap` depth inside `f.poly`, `(x, y, gid)` / `sNow` scale per sortable, `plates_meta[plate].parallax` control + auto-off on stairs / painted bars & railings / climbs, indoor default gain `0.28`.
 - DONE 2026-11-28 (validate ERROR) — OBJ `shape` without `d` draws `d="undefined"` (11 console errors, `hyperframes check` fails) — validate should require `d` (E039 sh_s3_044 shell marks).
 - DONE 2026-11-28 (motion 50, 99zb_fix50.js) — A written `go` before a `strike` on the same actor throws off the strike's step-in (a 146 px lunge instead of ~43) — `40c_combat_strike_m14_m15.js` ~226–238 (E039 sh_s3_034_2).
+
+## 2026-11-29 integration pass (motion 51 + action fusing) — docs/h2-engine-passes.md "Motion 51"
+- DONE (motion 51) — E039 engine report: a painted-open slidedoor crashed makePlateDoor; the 2-D bus had no `path`; `body_pile` had no `s` / `ground`.
+- DONE (cast.json `fuse_action: 1`) — fuse-takes kept every cut at a moving vehicle and before any blow; now fused with the vehicle merge + melee guard.
+- Open: top-down heads (a view from above for figures) — not built; needs its own pass when a script asks for it.
+- Open: boats / helicopters still keep the take cut when they move (their seats / water need their own merge).
+- Open: the melee guard keeps the cut when fuse's position bridge moved a fighter (E039: 17 boundaries, 22–218 px) — a bridge that lands each
+  fighter on its own blow's spot before the first blow would fuse those too.
+- Open: a swinging plate leaf is an opaque copy of the painted leaf (a barred leaf hides who is right behind it while it swings) — auto
+  `seeThrough` when the plate has `__iron.png` would fix it.
+

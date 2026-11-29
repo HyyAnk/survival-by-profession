@@ -1139,6 +1139,7 @@
     // when a code-drawn solid thing is down (furniture / barrier `topple` or the barricade pass's `_top46`, a fence's `fall` keys): from then on
     // a path over it is a scramble across the heap, not a walk through a standing thing (push-check CROSS); null = it stands all shot
     function downAt48(o) {
+      if (o.type === "furniture" && ["side", "side_r", "back", "front"].includes(o.lay)) return -1; // integration pass 2026-11-29: a piece lying from the start never stands (a climb onto / over it is not a walk through)
       const T = o.topple ?? o._top46; if (typeof T === "number") return T + 0.3; if (T && typeof T === "object" && T.at != null) return T.at + (T.dur ?? 0.7) * 0.6;
       if (Array.isArray(o.fall)) { const k = o.fall.find((q) => Array.isArray(q) && q[1] > 0.5); if (k) return k[0]; }
       return null;

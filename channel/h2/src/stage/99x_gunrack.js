@@ -73,5 +73,9 @@
         for (const x of want) if (!obs[x.o.id] || obs[x.o.id].src === "obj") { const ob = rackOb(S, x.o, first[x.o.id], C.KIND.gun_rack); if (ob) obs[x.o.id] = ob; }
       } catch (e) { (S._clwarn || hidG(S, "_clwarn", [])).push("gun_rack obstacle: " + (e && e.message)); }
     } });
+    // integration pass 2026-11-29: the heap measured at any time (cross-check reads the foot line frame by frame — before the topple the piece
+    // stands where it stood, not where it will lie at the climb step)
+    window.H2Stage = window.H2Stage || {};
+    window.H2Stage.GUNRACK = { obAt: (S, o, T) => { const C = window.H2Stage.CLIMB; if (!C || !window.H2Stage.B46 || !window.H2Stage.B46.geom) return null; try { return rackOb(S, o, T, C.KIND.gun_rack || { w: 25, stand: true, snd: "metal" }); } catch (e) { return null; } } };
   }
   // ---- gun rack END
