@@ -611,3 +611,23 @@ Foley: engine-crank / engine-catch, forklift-hydraulic (the boom moving), boom-r
 A road vehicle without a 3-D mesh (bus, ob_truck, lorry, minibus …) takes `path` / `legs` at motion ≥ 51: the curve is laid out in stage px
 and driven as `moves` (same `dur` / `speed` + `ramp` / `ease` keys as motion 24; one `face` per shot = the first leg's direction unless written;
 a vehicle with both `moves` and `path` keeps its moves and validate-time warns). Below 51 a 2-D vehicle ignores `path`. Notes: set-pieces.md "Motion 51".
+
+## H2-E037 pass C: in / out of the bucket where it is (2026-11-29)
+No motion level (opt-in keys). Module `channel/h2/src/stage/99z_e037c_bucket.js`. One actor throughout — never `hide` a rider + `show` a ground
+twin (board-check TWIN). board-check and cross-check stay clean.
+- **Out of a raised bucket**: rider step `{ t, alight: { vehicle, from: "bucket", to?: [x, y] | "<plates_meta spot>", how?: "step_over" | "hop",
+  via?: [[x, y] | "<spot>", …], over?: "front" | "left" | "right" | "back", dur?, ground?: "<ground id>" | "plate" } }`. At `t` he lets go,
+  turns to the rim (hands on it), a knee up, pushes up, crouches ON the rim at the bucket's CURRENT boom pose, then steps down (step_over,
+  1.7 s) or hops (1.35 s) to `to` — through each `via` point first (a crash barrier's top: `via: ["barrier"]`, +0.25 s each). The wall he
+  crosses = `over`, else the one nearest `to` (front / left / right; the boom side only when named). His legs stay behind the bucket wall
+  (a clip by the bucket's own silhouette below the rim) until he is on the rim; over a wall the camera cannot see he stays behind the bucket
+  and lands behind it. Default `to` = just outside that wall at the bucket floor's level (a bucket resting on a deck). His size carries on
+  from the bucket (a constant stage ground) unless `ground` names one (`"plate"` = the plate's lines) or the actor has `s`.
+- **Into a lowered bucket**: `{ t, board: { vehicle, entry: "bucket", how: "step_over" | "hop", seat?: "bucket" | "bucket2", over?, dur?,
+  pose? ("stand"; "bucket_ctrl" = hands on the controls), gait? } }` on a bucket that is NOT stowed (or any bucket with `how` step_over / hop):
+  he walks to the wall nearest him and climbs over the rim into the bucket where it is (lower it to the road with a negative `elev`, e.g.
+  `boom: { slew: -90, elev: -21 }` = the bucket floor on the road beside the truck); he rides from the climb's start. A stowed bucket with
+  no `how` keeps pass B's tail entry.
+- `H2Stage.E037B.bucketWalls(S, id, t, seat?)` → `{ front|back|left|right: { rim, out, seen } }` (screen points) to place `to` / `via`.
+- Foley: the climb + the landing ride the boarding events (`climb`, `land`). Demo `episodes/H2-E037_electrician_zombie/h2/_engine_C/`
+  shots `C1_out` (sh_s8_029 rebuilt: both of them over the rim, via the barrier top, onto the deck) and `C1_in`.

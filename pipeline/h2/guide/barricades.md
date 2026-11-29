@@ -230,3 +230,23 @@ below 50 it turned the wrong way and sank ~60 px through the floor (E039 used a 
 already down when the shot starts (its topple ends at ≤ 0 s: `topple: { at: -1, dir }`) sits on top of the lying body, over its
 middle; a piece stacked on one that topples DURING the shot still slides off it as before. `dx` / `dy` on the stacked piece still
 nudge it.
+
+## H2-E037 pass C (2026-11-29) — a bale gap that reads, the heap, fire on the fallen, the hauler, TV pallets
+No motion level. Modules `99z_e037c_bales.js`, `99z_e037c_kit.js`. Demo `episodes/H2-E037_electrician_zombie/h2/_engine_C/` `C2_side`,
+`C2_tip`, `C2_heap`, `C7_pallets`.
+- `bale_wall` `gap.dir?: "out"` (default, as before: straight toward the camera — from a camera in front of the wall the bale hides its own
+  hole) | `"left"` / `"right"` (out by the bale's depth + 0.1 m, then sideways along the wall toward the `from` / `to` end, in front of its
+  neighbour: the hole shows; `out` = metres travelled, ≈ depth + width, e.g. `[[1.2, 0], [4.6, 2.5]]` for a 1.3 m bale) | `"tip"` (out 0.25 m,
+  then it tips toward the camera onto its face; `out` 1.2 = flat: the hole opens ABOVE it). `gripPt` follows (the camera face during the
+  pull, the end face during a sideways slide, the top edge on a tip).
+- Actor step `{ t, haul_bale: { wall: "<bale_wall id>", stand? (m off the face, 0.55), gait? } }` — he walks to the bale, takes it in both
+  hands at the first `gap.out` key after `t`, walks back with it (heaving it back in: forward) keeping `stand` off the face he holds, steps
+  round to the end face for a sideways slide, lets go at the last key. Foley = pass A's drag / thud from the `out` keys.
+- `break.heap: true` — the toppled wall lands as a heap: each bale its own throw, spin and lean, a few stay up or rest half tipped, top-row
+  bales land ON the fallen ones or roll beyond — never one low row.
+- `burn` after a `break` (`break.at` ≤ `burn.smoke` / `burn.at`): the smoke and the flames sit ON the fallen bales (their top faces once
+  settled), not in the air where the wall stood (a fix: MK1 sh_s5_051–052_1 can drop their separate fire objects).
+- `furniture` kinds `tv_pallet` (a wooden pallet, deck boards on three runners, piled with flat TV boxes on edge, five deep, two tiers ≈ 1.6 m;
+  plain cardboard, no print) and `tv_pallet_low` (one tier ≈ 0.95 m) — every furniture key works: `moves[].by` push / `drag`, `skid`, `assault`
+  jolts, `topple`, `stack`, `pushable`. "TV pallets dragged across the swing doors" (F03) = `{ type: "furniture", kind: "tv_pallet", yaw: 90,
+  moves: [{ at, dur, to, by: ["you", "sol"] }] }`.

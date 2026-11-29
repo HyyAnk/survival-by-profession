@@ -146,3 +146,8 @@ move, `boom-rattle`, `bonnet-open` / `bonnet-slam`, `bin-latch`), the arc flash 
 coming on), `arc-crackle` (a `live` fallen line). New groups in `pipeline/foley-kit.mjs` — build the kit in the main checkout after the merge
 (`node pipeline/foley-kit.mjs`). SFX fill wanted: knuckle-tap-steel-door, arc-flash-whiteout-boom, bucket-truck-boom-whine,
 sodium-streetlight-strike-buzz.
+
+## H2-E037 pass C (2026-11-29)
+`H2Stage.E037C.events(S)` → one block in `pipeline/h2/foley.mjs` (tag `e037c`), existing groups only: `rail-rattle` (a scissor-lift rider
+knocked against the rail / folding over it), `arc-crackle` (a `shock_stiff` body, one per 0.25 s). The bucket climbs ride the boarding
+events (`climb` / `land`), the bale haul pass A's drag / thud, the heap's fire pass A's `fire-catch`. No new kit group, no FOLEY_V bump.
