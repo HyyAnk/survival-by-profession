@@ -264,7 +264,7 @@ page over a shot; SURVIVAL RULE card = big illustration + rule; no picture < 1 s
 engine's own events at the exact frame (`node pipeline/h2/foley.mjs <ep>` → `h2/foley.json`, run by h2-merge + build; kit `pipeline/foley-kit.mjs`
 → `channel/audio/foley_kit.json`; surface per plate `plates_meta.surface` / `indoor`; cast.json `foley: 1`, written by h2-init — older episodes only
 on the owner's word) — planners never cue steps / blows / falls / plain gunshots by hand: `guide/foley.md`. `node pipeline/h2/director-check.mjs
-<ep> --part N` clean (NOTICE / FEEL / SLOWMO / STILL / MOTES: the motion-28/29 tools where the narration asks; `dirOk` + `dirWhy`): `guide/director.md`,
+<ep> --part N` clean (NOTICE / FEEL / SLOWMO / STILL / MOTES / TALK + the scene kits DARK / LOOT / DAYS / TRAP: the tools where the narration asks; `dirOk` + `dirWhy`): `guide/director.md`,
 PLAN_BRIEF "Direction", REVIEW_BRIEF G.
 Every engine pass: `regress.mjs compare` sets `e029_pre` (motion 1), `m2_e029` (2), `m3_check` … `m10_check` (3–10) stay all identical, and
 `node pipeline/run.mjs h2-smoke` passes (real Chrome: the WebGL parallax, rim lights, no depth tint, no handheld and lazy mount that the Node regress cannot see; since 2026-11-23 it runs on the FROZEN fixture `pipeline/h2/fixtures/smoke/`, so a red smoke = the engine — `--live` / `--freeze` / `--engine <dir>` in `visual-smoke.mjs`). An intended change that a set shows: read every diff, then `regress.mjs rebase --set <set> --src <source>` (accepts only that source; a diff from someone else stays visible).

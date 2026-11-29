@@ -15,6 +15,14 @@
 //           to what they talk about, or real action while they talk
 //   MOTES   a scene lit by fire or a night lamp (bonfire / fire / torch / stage.lights) with no air anywhere — `motes` ash near a fire,
 //           dust / moths in a lamp (a warm `glow` of r ≥ 30 already has its own dust, so it is not flagged)
+//   DARK    (2026-11-29, the darkness kit) a scene whose lines say it is dark / the power is out / a torch or flashlight is on and no shot
+//           of it uses `stage.dark` — the dark itself + the light that cuts it (guide/darkness.md)
+//   LOOT    (2026-11-29, the scavenge kit) a scene whose lines loot / pack / ration / count supplies and no `stash` in it — the things on a
+//           shelf / in a crate and the `rummage` / `unpack` / `count_items` steps (guide/scavenge.md)
+//   DAYS    (2026-11-29, the time-lapse) a scene whose lines let days pass at one place ("days pass", "Day 12. 13. 14.", "every morning")
+//           and no `stage.timelapse` shot — one still shot of the days going by (guide/timelapse.md)
+//   TRAP    (2026-11-29, the trap kit) a scene whose lines set or spring a trap (tripwire, cans on a wire, stakes, a pit, a lure / bait)
+//           and no `trap` object (nor an older tripwire / noise_trap) — OBJ `trap` + `set_trap` (guide/traps.md)
 // A shot answers a code it should not get with `dirOk: ["NOTICE", …]` (or `dirOk: true`) in the part file, with a reason in `dirWhy`.
 // Exit 1 on any open code. Report lines: CODE shot · mm:ss — "clause" — the fix.
 //   node pipeline/h2/director-check.mjs <ep dir> [--part N | --file h2/parts/pNN.json] [--json out.json] [--quiet]
@@ -107,6 +115,24 @@ function kills(st0) {
   for (const o of st.objects || []) if (/stampede|crowd_sea|dead_sea|explosion/.test(o.type) && (o.kill || o.crush || o.type === "explosion")) { n += 6; if (typeof o.at === "number" && (t == null || o.at < t)) t = o.at; }
   return { n, t };
 }
+// the kits' cues (2026-11-29): words in a scene's lines that a kit exists for
+const KIT_CUES = [
+  // DARK: the light itself (a torch, the power gone), or "in the dark" INSIDE a place (stairs, a hold, a basement …) — never the
+  // figurative "guessing in the dark" nor a night outside
+  { code: "DARK", re: /\b(pitch[- ](black|dark)|total darkness|black ?out|blacked out|power (is |goes |went |has gone )?(out|dead|cut|dies|died)|lights? (go|goes|went|are|cut) out|the lights die|flashlights?|torchlight|by torch\w*|torch (on|beam)|beam of (the |his |her |your )?(torch|flashlight)|head ?torch|(in the dark\w*|darkness)\b[^.;]{0,60}\b(stairs?|stairwell|floors?|hold|basement|cellar|tunnel|corridor|shaft|store ?room|stockroom|bunker|hall|landing|sewer|vault)|(stairs?|stairwell|floors|hold|basement|cellar|tunnel|corridor|shaft|store ?room|stockroom|bunker|hall|landing|sewer|vault)\b[^.;]{0,40}\bin the dark)\b/i,
+    has: (st) => darkOn(st.dark) || (st.objects || []).some((o) => o.type === "plate_fade"), fix: "stage.dark { k, pools } on the scene's shots + the light that cuts it: a carried torch / headtorch, a `light_beam`, lamps, fire (guide/darkness.md)" },
+  // LOOT: taking / packing / counting things — a verb on the things, never a can or a battery only mentioned
+  { code: "LOOT", re: /\b(loot(s|ed|ing)?|scaveng\w*|rummag\w*|ransack\w*|raid(s|ed|ing)? (the )?(pantry|shelves|store|stores|cupboards?|kitchen|pharmacy|supermarket|stockroom)|(fill|fills|filled|stuff|stuffs|stuffed|pack|packs|packed|load|loads|loaded) (the |a |his |her |their |your |my |two |three )?(bags?|backpacks?|packs?|sacks?|duffels?)|(grab|grabs|grabbed|take|takes|took|find|finds|found|dig|digs|dug|pull|pulls|pulled|split|splits|share|shares|shared|count|counts|counted|sort|sorts|sorted|stack|stacks|stacked|haul|hauls|hauled)\b[^.;:]{0,40}\b(tins|cans|canned food|bottled water|water jugs|batteries|medicine|meds|supplies|rations|food(?! lift| court| truck| chain)|ammunition|ammo))\b/i,
+    has: (st) => (st.objects || []).some((o) => o.type === "stash"), fix: "OBJ `stash` (painted shelves or a drawn shelf / crate / bag) with the things + `rummage` / `unpack` / `count_items` (guide/scavenge.md)" },
+  // DAYS: days going by at one place — "For two days, …" opening the line, "days pass", "every morning you …"
+  { code: "DAYS", re: /(\b(days? (pass|passed|go by|went by|blur)|weeks? (pass|passed|go by|went by)|day (after|by) day|the (next|following) (two|three|four|five|six|seven|few) days|every (morning|day|night) (he|she|you|they|we)\b|day \d+[.,!]? (day )?\d+)\b|^\s*for (two|three|four|five|six|seven|ten|\d+) (days|nights)\b)/i,
+    has: (st) => !!st.timelapse, fix: "one still shot with stage.timelapse { days, plates: { day, night }, tally } + the cast's `routine` / `night` (guide/timelapse.md)" },
+  // TRAP: a trap set / sprung, a wire / pit / stakes, a lure for the dead — never "trap" as a verb ("they trap warm air") nor a line
+  // in quotes ("If it's a trap …")
+  { code: "TRAP", quoted: false, re: /\b(trip ?wires?|(set|sets|setting|lay|lays|laid|rig|rigs|rigged|build|builds|built|spring|springs|sprang|sprung|bait|baits|baited|check|checks) (a |the |his |her |their |your |two |three )?(traps?|snares?)|snares?\b|booby[- ]trap\w*|cans? (and \w+ )?(on|across) (a |the )?(wire|string|line|road)|string (cans|bells)|alarm (line|wire)|sharpened stakes|spiked? (pit|stakes)|punji|(dig|digs|dug|digging) (a |the )?pit|pit trap|lures? (them|the dead|it|the herd)|lure the dead)\b/i,
+    has: (st) => (st.objects || []).some((o) => /^(trap|tripwire|noise_trap)$/.test(o.type)), fix: "OBJ `trap` (wire / stakes / pit / lure) where the line sets or springs it + `set_trap` (guide/traps.md)" },
+];
+const darkOn = (d) => d != null && d !== false && d !== 0;
 const TALK_S = 18;
 const AID_OBJ = new Set(["briefing", "tactical_card", "paper", "screen", "phone_ui", "tablet_ui", "notes", "word", "writing", "sign", "map", "chart", "photo"]);
 const TALK_PASSIVE = new Set([...PASSIVE, "pose", "face", "notice", "brace", "sit", "lean"]);
@@ -174,6 +200,13 @@ for (const f of files) {
     const s = lit.sort((a, b) => b.dur - a.dur)[0];
     const fire = (s.stage.objects || []).some((o) => /fire|bonfire|flame/.test(o.type));
     flag("MOTES", s, `a ${fire ? "fire" : "lamp"}-lit scene with no air`, fire ? '{ type: "motes", kind: "ash", area: [x0, y0, x1, y1] } over the fire side' : '{ type: "motes", kind: "dust", light: { x, y, r } } in the lamp (or "moths")');
+  }
+  // the kits (DARK / LOOT / DAYS / TRAP): once per scene, on the first shot whose own line asks for the kit (a quoted line counts too: "Get the cans")
+  for (const L of Object.values(scenes)) for (const K of KIT_CUES) {
+    if (L.some((s) => K.has(s.stage))) continue;
+    const s = L.find((x) => K.re.test(clauseOf(x)) && !(K.quoted === false && quoted(clauseOf(x)))); if (!s) continue;
+    const m = K.re.exec(clauseOf(s));
+    flag(K.code, s, `"${m[0]}" and no shot of the scene uses the kit`, K.fix);
   }
 }
 const open = issues;
