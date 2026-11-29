@@ -36,6 +36,11 @@ someone hears / sees the threat = a `notice` step; a line that says how someone 
 tense / anger / shock); the part's peak kill or the mass kill = one `stage.slowmo` (one or two per part); a fire- or lamp-lit scene
 gets air (`motes` ash / dust / moths); no shot ≥ 6 s where nothing moves. `director-check.mjs <ep> --part N` clean (or `dirOk` +
 `dirWhy` on a shot where the code does not fit).
+**Scene kits (2026-11-29)** — when a scene's lines ask for one, use the kit (open only its guide; director-check DARK / LOOT / DAYS / TRAP):
+the dark, a torch / flashlight, the power gone, stairs or a hold "in the dark" → `guide/darkness.md` (`stage.dark` + the light that cuts it);
+looting, filling bags, splitting / counting supplies → `guide/scavenge.md` (`stash` + `rummage` / `unpack` / `count_items`); days going by at
+one place ("For two days …", "every night you …") → `guide/timelapse.md` (one still `stage.timelapse` shot); a tripwire, cans on a wire,
+stakes, a pit, a lure → `guide/traps.md` (`trap` + `set_trap`). Name the kit's module in your report's "Read" line.
 **Sound** — footfalls, body falls, blows (+ the swing's whoosh), rounds and door open / shut are AUTO FOLEY (`guide/foley.md`: the
 engine's events, frame-exact, by the plate's surface and the weapon) — never cue them by hand. Plan `sfx` only for what the engine
 cannot hear: voices of the dead (snarls, groans), screams, engines, alarms, fire, glass, impacts on things, the scene bed, stings. A

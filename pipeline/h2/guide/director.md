@@ -14,6 +14,13 @@ each part against its clauses and prints, per beat, the shot · video time · cl
 | MOTES | a scene lit by fire or a night lamp (bonfire / fire / torch / `stage.lights`) with no air anywhere (a warm `glow` with r ≥ 30 has its own dust: not flagged) | `{ type: "motes", kind: "ash", area }` by a fire; `dust` / `moths` with `light` in a lamp |
 | TALK | (owner 2026-11-28, E040 18:20) ≥ 18 s of one scene on one plate where people only talk: no fight, nobody walks or works, no visual aid (`briefing`, `tactical_card`, paper, screen, phone, sign, writing), no insert layout and no cutaway plate | OBJ `briefing` showing what they talk about (guide/briefing.md: bars / trend / compare / progress / radar / route / checklist), a cutaway to the thing on another plate, or real action while they talk |
 
+| DARK | (2026-11-29) a scene whose lines say it is dark inside a place (stairs, a hold, a basement, a corridor … "in the dark"), the power is gone, or a torch / flashlight is on — and no shot of the scene has `stage.dark` (or a `plate_fade` lights-out) | `stage.dark { k, pools }` + the light that cuts it: a carried torch / headtorch, `light_beam`, lamps, fire — `guide/darkness.md` |
+| LOOT | (2026-11-29) a scene whose lines take / pack / split / count things ("fill two bags", "split the tins", "loot", "rummage") and no `stash` in it | OBJ `stash` with the things + `rummage` / `unpack` / `count_items` — `guide/scavenge.md` |
+| DAYS | (2026-11-29) a scene whose lines let days pass at one place ("For two days, …" opening the line, "days pass", "every night you …", "Day 12. 13.") and no `stage.timelapse` shot | one still time-lapse shot (`days`, `plates: { day, night }`, `tally`) + the cast's `routine` / `night` — `guide/timelapse.md` |
+| TRAP | (2026-11-29) a scene whose lines set or spring a trap (a tripwire, cans on a wire, stakes, a pit, "lure the dead"; not a quoted line, not "trap" as a verb) and no `trap` (nor an older `tripwire` / `noise_trap`) | OBJ `trap` (wire / stakes / pit / lure) + `set_trap` — `guide/traps.md` |
+
+The four kit codes are flagged once per scene, on the first shot whose line asks for the kit; one shot of the scene using the kit answers it.
+
 Not flagged: memory and recap shots, a person who is only talked about (absent from the stage), dialogue lines for NOTICE, a word
 about animals ("frightened cattle").
 

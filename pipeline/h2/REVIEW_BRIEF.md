@@ -53,6 +53,8 @@ is reported (plates_meta `surface` is a shared file).
 **G. Direction** — `node pipeline/h2/director-check.mjs <ep dir> --part N` clean (`guide/director.md`): `notice` where someone sees /
 hears the threat, `feel` on the person the line says feels it, one slow-motion peak per part, air in fire / lamp light, nothing frozen
 for 6 s. Judge each one in the frames: the startle reads, the feeling shows in the body, the slow motion lands on the contact.
+Scene kits (DARK / LOOT / DAYS / TRAP): the dark scene shows its light cutting the dark (the face lit, every contact lit), the looting
+shows the hand taking each thing, the days-pass shot reads the days (light + tally + chores), the trap is set on screen and then springs.
 
 ## Fix, then report
 Edit only `h2/parts/pNN.json` (and `h2/inserts.d/pNN.json` for its inserts). Never shared files (rig.js, stage.js, cast.json,
