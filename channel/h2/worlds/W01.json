@@ -7495,6 +7495,512 @@
           "color": "#5f6b45"
         }
       ]
+    },
+    "zcb_coat_brown": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "hair": {
+        "style": "messy_short",
+        "color": "#3b2a20"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#7a5a3a",
+          "length": "coat"
+        }
+      ]
+    },
+    "zcb_coat_red": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "hair": {
+        "style": "bob",
+        "color": "#2b2b2b"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#8a2f2f",
+          "length": "coat"
+        }
+      ]
+    },
+    "zcb_coat_grey": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "hair": {
+        "style": "ponytail",
+        "color": "#5a3a22"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#5a5f6a",
+          "length": "coat"
+        }
+      ]
+    },
+    "zcb_coat_camel": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "hair": {
+        "style": "slick_back",
+        "color": "#5a4a3a"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#a3845a",
+          "length": "coat"
+        }
+      ]
+    },
+    "zcb_puffer_navy": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "headwear": [
+        {
+          "type": "beanie",
+          "color": "#6a2a2a"
+        }
+      ],
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#2b3f5a"
+        }
+      ]
+    },
+    "zcb_puffer_plum": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "hair": {
+        "style": "long_straggly",
+        "color": "#3b2a20"
+      },
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#5e3f6a"
+        }
+      ]
+    },
+    "zcb_puffer_black": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "hair": {
+        "style": "strands",
+        "color": "#4a423b"
+      },
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#2a2b2e"
+        }
+      ]
+    },
+    "zcb_jacket_teal": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "headwear": [
+        {
+          "type": "cap",
+          "color": "#3a3d42"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#3f6a7a",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zcb_staff": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "hair": {
+        "style": "messy_short",
+        "color": "#2b2b2b"
+      },
+      "body": [
+        {
+          "type": "tabard",
+          "color": "#1f6fc4"
+        }
+      ]
+    },
+    "zcb_staff_b": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "hair": {
+        "style": "ponytail",
+        "color": "#3b2a20"
+      },
+      "body": [
+        {
+          "type": "tabard",
+          "color": "#1f6fc4"
+        }
+      ]
+    },
+    "zcb_staff_cap": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "headwear": [
+        {
+          "type": "cap",
+          "color": "#22304a"
+        }
+      ],
+      "body": [
+        {
+          "type": "tabard",
+          "color": "#1f6fc4"
+        }
+      ]
+    },
+    "zcb_trucker_red": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "headwear": [
+        {
+          "type": "cap",
+          "color": "#3a3d42"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#a33a2a",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zcb_trucker_brown": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "hair": {
+        "style": "messy_short",
+        "color": "#6b4a2f"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#5a4a32",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zcb_trucker_cap": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "headwear": [
+        {
+          "type": "cap",
+          "color": "#8a2f2f"
+        }
+      ],
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#4a5a3a"
+        }
+      ]
+    },
+    "zcb_hivis": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "headwear": [
+        {
+          "type": "cap",
+          "color": "#2b2b2b"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#5a5f6a",
+          "length": "jacket"
+        },
+        {
+          "type": "tabard",
+          "color": "#e2702a"
+        }
+      ]
+    },
+    "zcb_farmer": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "hair": {
+        "style": "bald",
+        "color": ""
+      },
+      "body": [
+        {
+          "type": "overalls",
+          "color": "#6b5236"
+        }
+      ]
+    },
+    "zcb_town_coat": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "hair": {
+        "style": "strands",
+        "color": "#9a978f"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#4a5a6a",
+          "length": "coat"
+        }
+      ]
+    },
+    "zcb_town_woman": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "hair": {
+        "style": "bob",
+        "color": "#6b4a2f"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#7a6a52",
+          "length": "coat"
+        }
+      ]
+    },
+    "zcb_town_beanie": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "headwear": [
+        {
+          "type": "beanie",
+          "color": "#4a6a4a"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#6a4a5a",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zcb_hardhat_yellow": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "headwear": [
+        {
+          "type": "hard_hat",
+          "color": "#e3c23a"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#5a6470",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zcb_hardhat_orange": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "copperbend",
+      "headwear": [
+        {
+          "type": "hard_hat",
+          "color": "#e2702a"
+        }
+      ],
+      "body": [
+        {
+          "type": "overalls",
+          "color": "#6f747a"
+        }
+      ]
+    },
+    "zcbv_coat_brown": {
+      "kind": "human",
+      "where": "copperbend",
+      "hair": {
+        "style": "messy_short",
+        "color": "#3b2a20"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#7a5a3a",
+          "length": "coat"
+        }
+      ]
+    },
+    "zcbv_coat_red": {
+      "kind": "human",
+      "where": "copperbend",
+      "hair": {
+        "style": "bob",
+        "color": "#2b2b2b"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#8a2f2f",
+          "length": "coat"
+        }
+      ]
+    },
+    "zcbv_coat_grey": {
+      "kind": "human",
+      "where": "copperbend",
+      "hair": {
+        "style": "ponytail",
+        "color": "#c99a52"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#5a5f6a",
+          "length": "coat"
+        }
+      ]
+    },
+    "zcbv_coat_camel": {
+      "kind": "human",
+      "where": "copperbend",
+      "hair": {
+        "style": "slick_back",
+        "color": "#5a4a3a"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#a3845a",
+          "length": "coat"
+        }
+      ]
+    },
+    "zcbv_puffer_navy": {
+      "kind": "human",
+      "where": "copperbend",
+      "headwear": [
+        {
+          "type": "beanie",
+          "color": "#7a3b3b"
+        }
+      ],
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#2b3f5a"
+        }
+      ]
+    },
+    "zcbv_puffer_plum": {
+      "kind": "human",
+      "where": "copperbend",
+      "hair": {
+        "style": "curly",
+        "color": "#1b1b1b"
+      },
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#5e3f6a"
+        }
+      ]
+    },
+    "zcbv_puffer_black": {
+      "kind": "human",
+      "where": "copperbend",
+      "headwear": [
+        {
+          "type": "cap",
+          "color": "#3b5f8a"
+        }
+      ],
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#2a2b2e"
+        }
+      ]
+    },
+    "zcbv_jacket_teal": {
+      "kind": "human",
+      "where": "copperbend",
+      "hair": {
+        "style": "messy_short",
+        "color": "#6b4a2f"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#3f6a7a",
+          "length": "jacket"
+        },
+        {
+          "type": "shoulder_bag",
+          "color": "#3b2a1f"
+        }
+      ]
+    },
+    "zcbv_beanie_grey": {
+      "kind": "human",
+      "where": "copperbend",
+      "headwear": [
+        {
+          "type": "beanie",
+          "color": "#8e9399"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#6a4a5a",
+          "length": "coat"
+        }
+      ]
+    },
+    "zcbv_grey_hair": {
+      "kind": "human",
+      "where": "copperbend",
+      "hair": {
+        "style": "long_straggly",
+        "color": "#a8a59e"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#4a5a6a",
+          "length": "coat"
+        }
+      ]
     }
   },
   "crowd_mix": {
@@ -8656,6 +9162,74 @@
       "zclv_soldier_rig",
       "zclv_soldier",
       "zclv_soldier_bare"
+    ],
+    "copperbend_store": [
+      "zcb_coat_brown",
+      "zcb_coat_red",
+      "zcb_coat_grey",
+      "zcb_coat_camel",
+      "zcb_puffer_navy",
+      "zcb_puffer_plum",
+      "zcb_puffer_black",
+      "zcb_jacket_teal",
+      "zcb_staff",
+      "zcb_coat_brown",
+      "zcb_puffer_navy",
+      "zcb_staff_b",
+      "z_plain",
+      "zcb_coat_red",
+      "zcb_staff_cap"
+    ],
+    "copperbend_town": [
+      "zcb_trucker_red",
+      "zcb_trucker_brown",
+      "zcb_trucker_cap",
+      "zcb_hivis",
+      "zcb_farmer",
+      "zcb_town_coat",
+      "zcb_town_woman",
+      "zcb_town_beanie",
+      "zcb_coat_brown",
+      "zcb_puffer_navy",
+      "zcb_coat_grey",
+      "zcb_staff",
+      "z_plain",
+      "zcb_trucker_red"
+    ],
+    "copperbend_dam": [
+      "zcb_town_coat",
+      "zcb_town_woman",
+      "zcb_town_beanie",
+      "zcb_farmer",
+      "zcb_hardhat_yellow",
+      "zcb_hardhat_orange",
+      "zcb_trucker_brown",
+      "zcb_coat_camel",
+      "zcb_puffer_black",
+      "zcb_hardhat_yellow",
+      "zcb_hivis",
+      "z_plain"
+    ],
+    "copperbend_stockers": [
+      "zcb_staff",
+      "zcb_staff_b",
+      "zcb_staff_cap",
+      "zcb_staff",
+      "zcb_staff_b"
+    ],
+    "blackfriday_shoppers": [
+      "zcbv_coat_brown",
+      "zcbv_coat_red",
+      "zcbv_coat_grey",
+      "zcbv_coat_camel",
+      "zcbv_puffer_navy",
+      "zcbv_puffer_plum",
+      "zcbv_puffer_black",
+      "zcbv_jacket_teal",
+      "zcbv_beanie_grey",
+      "zcbv_grey_hair",
+      "zcbv_coat_brown",
+      "zcbv_puffer_navy"
     ]
   },
   "motion": {
@@ -8696,5 +9270,6 @@
   "note_merrick": "H2-E019 (CEO, 2026-11-18): zmg_* = the dead of the Merrick Grand opening day (mix \"merrick\": shoppers in a plain PAPER PARTY HAT (headwear party_hat, gold / red / blue / silver cone, no pattern) + one coat colour, guests in suits (+ a dark necktie) / party dresses, shop staff in teal / black polos with a lanyard, food-hall cooks in a black apron, plain dead); \"merrick_dock\" = the two Day 0 delivery drivers in brown overalls (one with a brown cap). At most three items each, solid colours, no text.",
   "note_show": "H2-E038 (farmer, 2026-11-20): zsh_* = the dead of the Marlow County Show on its closing night (mix \"show\": showgoers in summer polos / t-shirts (polo) with shorts or wellies (boots), summer dresses with wellies, stall holders in a solid apron (blue / maroon, a burger-van cook in a white paper_cap + black apron), stewards in the long white steward's coat (jacket length coat #f2efe6, a grey flat_cap or grey slick hair), a few in a frayed straw_hat (#d9b96a) or a navy / red cap (never olive-green: the hero's cap); plain dead). \"show_living\" = the LIVING show crowd (zshl_*, kind human, white heads: families in summer clothes and wellies, mums in ponytail / bob / long_straight / curly hair, a gran (grey bun) and grandads (flat_cap + brown jacket, bucket_hat), teens; zshl_kid_boy / zshl_kid_girl height 0.6 — only far away, never in danger) for a NON-zombie crowd with mix \"show_living\". zco_* = Act 2's dead of the farms and the market town of Marlow (mix \"county\": farm folk in denim / olive / brown work jackets or blue / green / brown overalls with caps, flat caps and wellies, farm-supply shop workers in a green polo + black apron, townspeople in plain navy / camel coats, a dress, a shirt under a torn jacket; plain dead). At most three items each (hair counts), solid colours, no text, no belly.",
   "note_blackridge": "H2-E039 (arms dealer, 2026-11-23): zbr_* = the dead of Black Ridge State Penitentiary — inmates in orange jumpsuits (overalls + jacket, or rolled sleeves = work_shirt rolled, or tied at the waist = orange trousers only; bald / buzz / messy / curly / slick hair, a grey beanie) and officers in a blue-black uniform (jacket + trousers; one with a black stab vest, one woman with a low bun). Mix \"blackridge\" (≈ 3/4 inmates) inside the prison; \"carver\" = the hill road / valley / farms / Halden fence (Carver Falls townspeople + some escaped inmates + a few National Guard zo_soldier); \"ashford\" = the town (street + county town dead). \"blackridge_living\" = the LIVING inmates (zbrl_*, kind human, white heads) for the yard crowds. At most three items each, solid colours, no numbers / text / stripes.",
-  "note_calloway": "H2-E040 (Navy SEAL, Northgate Citadel, 2026-11-25): zcl_* = the dead of Calloway — office shirts + torn ties, nightwear (robe, pyjamas, nightdress), solid orange / yellow work vests (tabard), garrison soldiers in solid olive (no camo), refugees in coats / blankets / bags; zcl_wet_* = the same dripping with weed (river bed, canal, flooded underpass, shallows). Mixes \"calloway_city\" (the city), \"calloway_citadel\" (the walls, ramp, kill lane, tents, yards), \"calloway_water\" (in the water). zclv_* = the LIVING (kind human, white heads): \"calloway_refugees\" (the tent city, the lines at the landing zones) and \"calloway_garrison\" (olive soldiers). At most three items each, solid colours, no text / badges / stripes."
+  "note_calloway": "H2-E040 (Navy SEAL, Northgate Citadel, 2026-11-25): zcl_* = the dead of Calloway — office shirts + torn ties, nightwear (robe, pyjamas, nightdress), solid orange / yellow work vests (tabard), garrison soldiers in solid olive (no camo), refugees in coats / blankets / bags; zcl_wet_* = the same dripping with weed (river bed, canal, flooded underpass, shallows). Mixes \"calloway_city\" (the city), \"calloway_citadel\" (the walls, ramp, kill lane, tents, yards), \"calloway_water\" (in the water). zclv_* = the LIVING (kind human, white heads): \"calloway_refugees\" (the tent city, the lines at the landing zones) and \"calloway_garrison\" (olive soldiers). At most three items each, solid colours, no text / badges / stripes.",
+  "note_copperbend": "H2-E037 v02 (Electrician, Walmart Supercenter #2217, Copper Bend, 2026-11-29): zcb_* = the dead of Copper Bend — Black Friday shoppers in solid winter coats / puffers, store staff in the plain solid BLUE vest (tabard, no text / logo / name tag), townspeople, truckers in solid colours (no plaid), solid orange hi-vis (no stripes), farmers in overalls, dam workers in YELLOW / ORANGE hard hats (never white = You). Mixes \"copperbend_store\" (the store, Day 0–30), \"copperbend_town\" (the river road, Alder, the overpass, the interstate), \"copperbend_dam\" (the dam, switchyard, powerhouse), \"copperbend_stockers\" (the five night stockers in receiving, Day 7). zcbv_* = the LIVING (kind human, white heads): \"blackfriday_shoppers\" (the Day 0 crowd in the lot / at the doors). At most three items each, solid colours."
 }

@@ -617,56 +617,6 @@
         "episode": "H2-E036"
       }
     },
-    "H2-E037": {
-      "you": {
-        "name": "You",
-        "style": "crop",
-        "color": "#2b2b2b",
-        "episode": "H2-E037"
-      },
-      "nell": {
-        "name": "Nell",
-        "style": "tousled_pixie",
-        "color": "#b5532a",
-        "episode": "H2-E037"
-      },
-      "hollis": {
-        "name": "Hollis",
-        "style": "swept_crop",
-        "color": "#e8e6df",
-        "episode": "H2-E037"
-      },
-      "lumo": {
-        "name": "Lumo",
-        "style": "crop",
-        "color": "#2b2b2b",
-        "episode": "H2-E037"
-      },
-      "two_park_guards_at_the_h": {
-        "name": "Two park guards at the hatch",
-        "style": "crop",
-        "color": "#2b2b2b",
-        "episode": "H2-E037"
-      },
-      "lifeguard": {
-        "name": "Lifeguard",
-        "style": "dutch_plait",
-        "color": "#c99a52",
-        "episode": "H2-E037"
-      },
-      "housekeeper": {
-        "name": "Housekeeper",
-        "style": "swept_crop",
-        "color": "#b8b8b2",
-        "episode": "H2-E037"
-      },
-      "pryce": {
-        "name": "Pryce",
-        "style": "crop",
-        "color": "#8d8d88",
-        "episode": "H2-E037"
-      }
-    },
     "H2-E020": {
       "juno": {
         "name": "Juno",
@@ -949,6 +899,14 @@
         "style": "high_ponytail",
         "color": "#4e3629",
         "episode": "H2-E040"
+      }
+    },
+    "H2-E037": {
+      "marisol_sol_vega": {
+        "name": "Marisol 'Sol' Vega",
+        "style": "twin_braids",
+        "color": "#141414",
+        "episode": "H2-E037"
       }
     }
   }
