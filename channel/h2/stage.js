@@ -61887,6 +61887,778 @@
   };
   window.H2Stage.CODE37 = CODE37;
 
+  // ================================================================ H2-E037 ENGINE PASS B · 3. THE DAM: the arc flash, cables, hum, logbook (stage, 2026-11-29)
+  // Guide: pipeline/h2/guide/set-pieces.md "H2-E037 pass B items". Opt-in by name only (no motion level): NEW object types `arc_flash`,
+  // `ground_cables`, `yard_hum`, `logbook_open`, NEW key `dead_sea.die`. A shot that names none of them draws exactly as before.
+  //   OBJ arc_flash { x, y (the source: the middle of the switchyard on the plate), at, size? (px, 420: the sun's core at its peak), hold?
+  //     (s, 0.4: the frame stays white), fade? (s, 2.4: the white drains away), whiteout? (true: the whole frame goes white; false = only the
+  //     sun + its bloom: a far view), window?: [[x, y] ×4] (seen through this glass from inside: the glass flares first, the room is washed
+  //     white, then the glass rattles), shake?: px (16; false = none — a world event: shake allowed), rattle? (true with `window`), pre? (s,
+  //     0.25: a blue-white crackle at the source before the bang), fires?: [[x, y, size?(px, 140)], …] (they catch at at + 0.5 and burn: OBJ
+  //     fire + a black smoke column each), afterimage? (true: a dark violet blot at the source while the eyes clear), glow? (true: a low
+  //     orange glow over the yard after) } — "the whole yard turns into one white sun, and the boom shakes the glass". Pair the dead in the
+  //     yard with crowd `kill: { at, dur: 0.2, n: 999, style: "shock" }` and/or `dead_sea { die: at }`; then `plate_fade` to a burnt twin.
+  //   OBJ ground_cables { cables: [{ from: [x, y], to: [x, y], sag? (px, 0.12 × span), at? (clamped on at: before it the loose end is in the
+  //     hand of `by`), by?: { actor, hand? (1), from? (t: picked up) } }], w? (px, 6), color? ("#1b1c1e"), clamp? ("#b8742f"), fault?: t (the
+  //     arc: the cables flash white-hot and are gone in sparks), z? } — thick grounding cables hung between the yard's steel frames.
+  //   OBJ yard_hum { points: [[x, y, r?], …] (transformers / bushings), at?, until?, k? (0.55), color? ("#9fd8ff"), pulse? (s, 1.1),
+  //     crackle? (true: tiny arcs now and then) } — the switchyard humming at nine: a cold glow on each transformer.
+  //   OBJ logbook_open { quad: [tl, tr, br, bl] (the open book on the desk, both pages), cover? ("#2c3e63"), left?: { text, write?, done?,
+  //     hand?: "adult" | "child" ("child": big careful capitals), size? }, right?: { … }, front?, z? } — the dam logbook lying open: cover,
+  //     two ruled pages, the spine; the pages' words are OBJ `writing` (made by this object, so `write: [t0, t1]` writes them on).
+  //   dead_sea { …, die: t } — every head folds into a lump at t (a far packed yard killed by the flash).
+  {
+    const f1d = (v) => (Math.round(v * 10) / 10).toString(), f3d = (v) => (Math.round(v * 1000) / 1000).toString();
+    const hidD = (o, k, v) => { Object.defineProperty(o, k, { value: v, configurable: true, enumerable: false, writable: true }); return v; };
+    const guardD = (k) => { if (OBJ[k]) throw new Error("H2 stage: E037B object name taken: " + k); };
+    const smD = (u) => { const x = clamp(u, 0, 1); return x * x * (3 - 2 * x); };
+    const rndD = (s) => (hash(String(s)) % 100003) / 100003;
+    const E037B = (window.H2Stage.E037B = window.H2Stage.E037B || {}), EVB = E037B._ev || (E037B._ev = []);
+    const sidD = (id) => String(id).replace(/[^a-zA-Z0-9_-]/g, "");
+    const polyDd = (q) => "M" + q.map((p) => f1d(p[0]) + "," + f1d(p[1])).join("L") + "Z";
+
+    // ---------------------------------------------------------------- 1. arc_flash
+    // the light level of the flash at t: 0..1 (white), with the pre-crackle and the long tail
+    function flashK(o, t) {
+      const a = o.at ?? 1, h = o.hold ?? 0.4, f = o.fade ?? 2.4, u = t - a;
+      if (u < 0) return 0;
+      if (u < 0.05) return u / 0.05;
+      if (u < h) return 1;
+      const v = (u - h) / f; return v >= 1 ? 0 : Math.pow(1 - v, 2.2);
+    }
+    guardD("arc_flash");
+    OBJ.arc_flash = {
+      make(g, o, id) {
+        const E = { G: el("g", {}, g), id: sidD(id) + "af" }, defs = el("defs", {}, E.G), sz = o.size ?? 420;
+        const rg = el("radialGradient", { id: E.id + "s" }, defs);
+        [[0, "#ffffff", 1], [0.25, "#ffffff", 1], [0.45, "#eaf6ff", 0.85], [0.7, "#bfe3ff", 0.4], [1, "#9fd0ff", 0]].forEach(([u, c, a]) => el("stop", { offset: u, "stop-color": c, "stop-opacity": a }, rg));
+        const wg = el("radialGradient", { id: E.id + "w" }, defs);
+        [[0, "#ffb050", 0.5], [0.6, "#ff7a2a", 0.18], [1, "#ff6a1a", 0]].forEach(([u, c, a]) => el("stop", { offset: u, "stop-color": c, "stop-opacity": a }, wg));
+        E.warm = el("ellipse", { cx: o.x, cy: o.y, rx: sz * 2.2, ry: sz * 0.9, fill: `url(#${E.id}w)`, opacity: 0 }, E.G);
+        E.after = el("ellipse", { cx: o.x, cy: o.y, rx: sz * 0.32, ry: sz * 0.24, fill: "#3a2250", opacity: 0 }, E.G);
+        E.sun = el("circle", { cx: o.x, cy: o.y, r: sz, fill: `url(#${E.id}s)`, opacity: 0 }, E.G);
+        E.streak = el("ellipse", { cx: o.x, cy: o.y, rx: sz * 2.6, ry: sz * 0.05, fill: `url(#${E.id}s)`, opacity: 0 }, E.G);
+        E.arc = el("path", { fill: "none", stroke: "#e8f8ff", "stroke-width": 2.4, "stroke-linecap": "round", opacity: 0 }, E.G);
+        E.arcG = el("circle", { cx: o.x, cy: o.y, r: 60, fill: `url(#${E.id}s)`, opacity: 0 }, E.G);
+        return E;
+      },
+      draw(E, o, t, on) {
+        E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const a = o.at ?? 1, k = flashK(o, t), sz = o.size ?? 420, pre = o.pre ?? 0.25, u = t - a;
+        // the crackle before: jagged blue-white arcs at the source
+        if (u >= -pre && u < 0.05) { const r = (j) => rndD("af" + Math.floor(t * 30) + ":" + j); let d = ""; for (let b = 0; b < 4; b++) { let x = o.x, y = o.y; d += `M${f1d(x)},${f1d(y)}`; for (let i = 0; i < 6; i++) { x += (r(b * 9 + i) - 0.5) * 70; y += (r(b * 9 + i + 50) - 0.6) * 40; d += `L${f1d(x)},${f1d(y)}`; } } E.arc.setAttribute("d", d); E.arc.setAttribute("opacity", 0.95); E.arcG.setAttribute("r", f1d(60 + 120 * clamp((u + pre) / pre, 0, 1))); E.arcG.setAttribute("opacity", 0.9); }
+        else { E.arc.setAttribute("opacity", 0); E.arcG.setAttribute("opacity", 0); }
+        const grow = u < 0 ? 0 : u < 0.08 ? 0.3 + 0.7 * (u / 0.08) : 1 + 0.25 * Math.min(1, u);
+        E.sun.setAttribute("r", f1d(sz * grow)); E.sun.setAttribute("opacity", f3d(k));
+        E.streak.setAttribute("rx", f1d(sz * 2.6 * grow)); E.streak.setAttribute("opacity", f3d(Math.pow(k, 3)));
+        const ga = o.glow === false ? 0 : u < 0.3 ? 0 : clamp((u - 0.3) / 1.2, 0, 1) * (0.55 + 0.1 * Math.sin(t * 5));
+        E.warm.setAttribute("opacity", f3d(ga));
+        const af = o.afterimage === false ? 0 : u < (o.hold ?? 0.4) ? 0 : clamp(1 - (u - (o.hold ?? 0.4)) / ((o.fade ?? 2.4) + 1.6), 0, 1) * 0.4;
+        E.after.setAttribute("opacity", f3d(af));
+      },
+      light29(o, t) { const k = flashK(o, t), u = t - (o.at ?? 1); const L = []; if (k > 0.01) L.push({ x: o.x, y: o.y, c: "#eef8ff", r: 2400, k: 1.6 * k }); if (u > 0.3 && o.glow !== false) L.push({ x: o.x, y: o.y, c: "#ff9a4a", r: 1400, k: 0.6 }); return L; },
+    };
+    // the frame-fixed white (+ the window): a companion object made at mount
+    guardD("__af37_hud");
+    OBJ.__af37_hud = {
+      make(g, o) {
+        const S = o._stage; o.hud = true; if (S && S.front) try { S.front.appendChild(g); } catch (e) { /* validator */ }
+        const E = { G: el("g", {}, g) };
+        E.white = el("rect", { x: -40, y: -40, width: 2000, height: 1160, fill: "#ffffff", opacity: 0 }, E.G);
+        E.tint = el("rect", { x: -40, y: -40, width: 2000, height: 1160, fill: "#cfe8ff", opacity: 0 }, E.G);
+        return E;
+      },
+      draw(E, o, t, on) {
+        const F = o._af; E.G.setAttribute("opacity", on && F ? 1 : 0); if (!on || !F) return;
+        const k = flashK(F, t), u = t - (F.at ?? 1);
+        const win = Array.isArray(F.window) && F.window.length >= 3;
+        const wk = F.whiteout === false ? 0 : win ? Math.min(1, k * 0.92) : k;
+        E.white.setAttribute("opacity", f3d(wk));
+        E.tint.setAttribute("opacity", f3d(u > 0 && k > 0 && k < 1 ? 0.25 * k * (1 - k) * 4 : 0));
+      },
+    };
+    // the window's own flare + rattle drawn in stage space (moves with the camera like the painted glass)
+    guardD("__af37_win");
+    OBJ.__af37_win = {
+      make(g, o) { const S = o._stage; if (S && S.front) try { S.front.appendChild(g); } catch (e) { /* validator */ } const E = { G: el("g", {}, g) }; E.glass = el("path", { fill: "#ffffff", opacity: 0 }, E.G); E.lines = el("path", { fill: "none", stroke: "#ffffff", "stroke-width": 2.2, "stroke-linecap": "round", opacity: 0 }, E.G); return E; },
+      draw(E, o, t, on) {
+        const F = o._af; E.G.setAttribute("opacity", on && F ? 1 : 0); if (!on || !F) return;
+        const q = F.window, k = flashK(F, t), u = t - (F.at ?? 1), pre = clamp((u + 0.08) / 0.08, 0, 1);
+        E.glass.setAttribute("d", polyDd(q)); E.glass.setAttribute("opacity", f3d(Math.max(k, u > -0.08 && u < 0.05 ? pre : 0)));
+        // the rattle: thin bright lines shivering along the glass for ~1.6 s after the boom (0.2 s after the flash)
+        const r0 = u - 0.2; if (F.rattle !== false && r0 > 0 && r0 < 1.8) {
+          const amp = 3.2 * (1 - r0 / 1.8), j = Math.sin(t * 90) * amp; let d = "";
+          for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length]; d += `M${f1d(a[0] + j)},${f1d(a[1] - j * 0.5)}L${f1d(b[0] + j)},${f1d(b[1] - j * 0.5)}`; }
+          for (const v of [0.33, 0.66]) { const a = [lerp(q[0][0], q[1][0], v), lerp(q[0][1], q[1][1], v)], b = [lerp(q[3][0], q[2][0], v), lerp(q[3][1], q[2][1], v)]; d += `M${f1d(a[0] - j)},${f1d(a[1])}L${f1d(b[0] - j)},${f1d(b[1])}`; }
+          E.lines.setAttribute("d", d); E.lines.setAttribute("opacity", f3d(0.55 * (1 - r0 / 1.8)));
+        } else E.lines.setAttribute("opacity", 0);
+      },
+    };
+    HOOKS.onMount("e037b_flash", {
+      pre(S) {
+        for (const ob of S.objs.slice()) {
+          const o = ob.o; if (o.type !== "arc_flash" || o._af37) continue; hidD(o, "_af37", true);
+          const at = o.at ?? 1;
+          const mk = (type, extra) => { const q = { type, ...extra, _stage: S }; hidD(q, "_af", o); const g = el("g", {}, S.front); S.objs.push({ o: q, g, E: OBJ[type].make(g, q, (S.shot.id || "s") + type + S.objs.length), sortable: false }); return q; };
+          if (o.whiteout !== false) mk("__af37_hud", {});
+          if (Array.isArray(o.window) && o.window.length >= 3) mk("__af37_win", {});
+          for (const [i, f] of (o.fires || []).entries()) {
+            const sz = f[2] ?? 140, fo = { type: "fire", x: f[0], y: f[1], w: sz, h: sz * 1.25, at: at + 0.5 + 0.15 * i, grow: 1.2, _stage: S };
+            const g = el("g", {}, S.back); S.objs.push({ o: fo, g, E: OBJ.fire.make(g, fo, (S.shot.id || "s") + "aff" + i), sortable: false });
+            if (o.smoke !== false) { const so = { type: "smoke", x: f[0], y: f[1] - sz * 0.6, w: sz * 0.8, h: sz * 4, drift: 120, at: at + 0.9 + 0.15 * i, color: "#2a2a2e", _stage: S }; const g2 = el("g", {}, S.back); S.objs.push({ o: so, g: g2, E: OBJ.smoke.make(g2, so, (S.shot.id || "s") + "afs" + i), sortable: false }); }
+          }
+        }
+        // dead_sea { die }: a phantom surge (no veins, no sheet) that reaches every head at once
+        for (const ob of S.objs.slice()) {
+          const o = ob.o; if (o.type !== "dead_sea" || o.die == null || o.shock) continue;
+          const id = "__die37_" + S.objs.length, so = { type: "water_surge", id, from: [960, 540], area: [[-4000, -4000], [6000, -4000], [6000, 6000], [-4000, 6000]], at: o.die, speed: 1e7, veins: 0, sheet: 0, dur: 0.1, _stage: S };
+          const g = el("g", {}, S.back); S.objs.push({ o: so, g, E: OBJ.water_surge.make(g, so, id), sortable: false }); hidD(o, "shock", id); if (o.water == null) hidD(o, "water", false);
+        }
+      },
+    });
+    HOOKS.onCam("e037b_flash", (S, C, c, t) => {
+      for (const ob of S.objs) {
+        const o = ob.o; if (o.type !== "arc_flash" || o.shake === false) continue;
+        const u = t - (o.at ?? 1) - 0.12, d = 1.6; if (u < 0 || u > d) continue;
+        const amp = (typeof o.shake === "number" ? o.shake : 16) * Math.pow(1 - u / d, 1.6); c.x += Math.sin(t * 71) * amp; c.y += Math.cos(t * 53) * amp * 0.7;
+      }
+    }, 60);
+
+    // ---------------------------------------------------------------- 2. ground_cables
+    guardD("ground_cables");
+    const handOf = (S, by, t) => { const A = by && S && S.actors[by.actor]; if (!A || !A.handPx || !A.cur || A.cur.hidden) return null; return A.handPx[by.hand ?? 1]; };
+    OBJ.ground_cables = {
+      make(g, o) {
+        const E = { G: el("g", {}, g), C: [] };
+        for (let i = 0; i < (o.cables || []).length; i++) E.C.push({ ink: el("path", { fill: "none", stroke: INK, "stroke-linecap": "round" }, E.G), p: el("path", { fill: "none", stroke: o.color || "#1b1c1e", "stroke-linecap": "round" }, E.G), hot: el("path", { fill: "none", stroke: "#fff4d0", "stroke-linecap": "round", opacity: 0 }, E.G), cl: [0, 1].map(() => el("path", { fill: o.clamp || "#b8742f", stroke: INK, "stroke-linejoin": "round" }, E.G)) });
+        E.sp = el("path", { fill: "none", stroke: "#fff3c4", "stroke-width": 1.6, "stroke-linecap": "round", opacity: 0 }, E.G);
+        return E;
+      },
+      draw(E, o, t, on, S0) {
+        const S = S0 || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const w = o.w ?? 6, fa = o.fault, fu = fa != null ? t - fa : -1, gone = fu > 0.32;
+        let sd = "";
+        (o.cables || []).forEach((cb, i) => {
+          const q = E.C[i]; if (!q) return;
+          let a = cb.from, b = cb.to, show = true;
+          if (cb.at != null && t < cb.at) { const h = cb.by && t >= (cb.by.from ?? -1e9) ? handOf(S, cb.by, t) : null; if (h) b = h; else show = false; }
+          if (!show || gone || !a || !b) { for (const e of [q.ink, q.p, q.hot, ...q.cl]) e.setAttribute("opacity", 0); return; }
+          const span = Math.hypot(b[0] - a[0], b[1] - a[1]), sag = cb.sag ?? Math.max(10, span * 0.12), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + sag], c = [2 * m[0] - (a[0] + b[0]) / 2, 2 * m[1] - (a[1] + b[1]) / 2];
+          const d = `M${f1d(a[0])},${f1d(a[1])}Q${f1d(c[0])},${f1d(c[1])} ${f1d(b[0])},${f1d(b[1])}`;
+          for (const e of [q.ink, q.p, q.hot]) e.setAttribute("d", d);
+          q.ink.setAttribute("stroke-width", f1d(w + 2.4)); q.p.setAttribute("stroke-width", f1d(w)); q.ink.setAttribute("opacity", 1); q.p.setAttribute("opacity", 1);
+          q.hot.setAttribute("stroke-width", f1d(w * 1.8)); q.hot.setAttribute("opacity", fu >= 0 ? f3d(1 - fu / 0.32) : 0);
+          [a, b].forEach((p, j) => { const dir = j ? Math.atan2(b[1] - c[1], b[0] - c[0]) : Math.atan2(a[1] - c[1], a[0] - c[0]), k = w / 6, cs = Math.cos(dir), sn = Math.sin(dir), P = (x, y) => [p[0] + (x * cs - y * sn) * k, p[1] + (x * sn + y * cs) * k];
+            const pts = [P(-6, -5), P(4, -6), P(7, -2), P(7, 2), P(4, 6), P(-6, 5)]; q.cl[j].setAttribute("d", polyDd(pts)); q.cl[j].setAttribute("stroke-width", f1d(Math.max(0.6, k))); q.cl[j].setAttribute("opacity", cb.at != null && t < cb.at && j === 1 ? 0.95 : 1); });
+          if (fu >= 0 && fu < 0.6) for (const p of [a, m, b]) { const r = (j) => rndD("gc" + i + Math.floor(t * 24) + ":" + j); for (let j = 0; j < 5; j++) { const an = r(j) * 6.283, L = w * (3 + 8 * r(j + 9)) * (1 - fu); sd += `M${f1d(p[0])},${f1d(p[1])}L${f1d(p[0] + Math.cos(an) * L)},${f1d(p[1] + Math.sin(an) * L)}`; } }
+        });
+        E.sp.setAttribute("d", sd); E.sp.setAttribute("opacity", sd ? 1 : 0);
+      },
+    };
+
+    // ---------------------------------------------------------------- 3. yard_hum
+    guardD("yard_hum");
+    const humK = (o, t, i) => { if (o.at != null && t < o.at) return 0; if (o.until != null && t >= o.until) return 0; const ramp = o.at != null ? smD((t - o.at) / 0.8) : 1, P = o.pulse ?? 1.1; return ramp * (o.k ?? 0.55) * (0.78 + 0.22 * Math.sin((t / P) * 6.283 + i * 1.3)) * (0.94 + 0.06 * Math.sin(t * 120 + i)); };
+    OBJ.yard_hum = {
+      make(g, o, id) {
+        const E = { G: el("g", {}, g), id: sidD(id) + "yh", P: [] }, defs = el("defs", {}, E.G), col = o.color || "#9fd8ff", rg = el("radialGradient", { id: E.id + "g" }, defs);
+        [[0, 0.85], [0.35, 0.4], [1, 0]].forEach(([u, a]) => el("stop", { offset: u, "stop-color": col, "stop-opacity": a }, rg));
+        for (const p of o.points || []) E.P.push({ p, e: el("ellipse", { cx: p[0], cy: p[1], rx: p[2] ?? 70, ry: (p[2] ?? 70) * 0.75, fill: `url(#${E.id}g)`, opacity: 0 }, E.G) });
+        E.arc = el("path", { fill: "none", stroke: "#eaf8ff", "stroke-width": 1.6, "stroke-linecap": "round", opacity: 0 }, E.G);
+        return E;
+      },
+      draw(E, o, t, on) {
+        E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        let d = "";
+        E.P.forEach((q, i) => { const k = humK(o, t, i); q.e.setAttribute("opacity", f3d(k)); if (o.crackle !== false && k > 0.1) { const n = Math.floor(t * 9 + i * 3.7); if (rndD("yh" + i + ":" + n) < 0.12) { const r = (j) => rndD("yha" + i + n + ":" + j), R = (q.p[2] ?? 70) * 0.5; let x = q.p[0] + (r(1) - 0.5) * R, y = q.p[1] - R * 0.6; d += `M${f1d(x)},${f1d(y)}`; for (let j = 0; j < 4; j++) { x += (r(j + 3) - 0.5) * R * 0.5; y += (r(j + 9) - 0.3) * R * 0.3; d += `L${f1d(x)},${f1d(y)}`; } } } });
+        E.arc.setAttribute("d", d); E.arc.setAttribute("opacity", d ? 0.9 : 0);
+      },
+      light29(o, t) { return (o.points || []).map((p, i) => ({ x: p[0], y: p[1], c: o.color || "#9fd8ff", r: (p[2] ?? 70) * 4, k: humK(o, t, i) })).filter((L) => L.k > 0.05).slice(0, 8); },
+    };
+
+    // ---------------------------------------------------------------- 4. logbook_open
+    guardD("logbook_open");
+    const lerpP = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
+    const bil = (Q, u, v) => lerpP(lerpP(Q[0], Q[1], u), lerpP(Q[3], Q[2], u), v); // Q = [tl, tr, br, bl]
+    function pagesOf(o) { const Q = o.quad, L = [bil(Q, 0.02, 0.04), bil(Q, 0.48, 0.02), bil(Q, 0.48, 0.97), bil(Q, 0.02, 0.96)], R = [bil(Q, 0.52, 0.02), bil(Q, 0.98, 0.04), bil(Q, 0.98, 0.96), bil(Q, 0.52, 0.97)]; return { L, R }; }
+    OBJ.logbook_open = {
+      make(g, o) {
+        const E = { G: el("g", {}, g) }, Q = o.quad; if (!Array.isArray(Q) || Q.length < 4) return E;
+        const S = o._stage; if (o.front && S && S.front) try { S.front.appendChild(g); } catch (e) { /* validator */ }
+        const cv = [bil(Q, -0.03, -0.05), bil(Q, 1.03, -0.05), bil(Q, 1.03, 1.06), bil(Q, -0.03, 1.06)], sw = Math.max(0.8, Math.hypot(Q[1][0] - Q[0][0], Q[1][1] - Q[0][1]) / 260);
+        el("path", { d: polyDd(cv.map((p) => [p[0] + 6 * sw, p[1] + 7 * sw])), fill: "#000", opacity: 0.25 }, E.G);
+        el("path", { d: polyDd(cv), fill: o.cover || "#2c3e63", stroke: INK, "stroke-width": f1d(1.6 * sw), "stroke-linejoin": "round" }, E.G);
+        const { L, R } = pagesOf(o);
+        for (const P of [L, R]) {
+          el("path", { d: polyDd(P), fill: "#f1ead6", stroke: INK, "stroke-width": f1d(1.1 * sw), "stroke-linejoin": "round" }, E.G);
+          let d = ""; for (let i = 1; i < 14; i++) { const v = 0.1 + (i / 14) * 0.86, a = lerpP(P[0], P[3], v), b = lerpP(P[1], P[2], v); d += `M${f1d(a[0])},${f1d(a[1])}L${f1d(b[0])},${f1d(b[1])}`; }
+          el("path", { d, stroke: "#9fb8d0", "stroke-width": f1d(0.6 * sw), opacity: 0.7 }, E.G);
+        }
+        // the spine: a soft shadow down the gutter + the page edges stacked under the outer sides
+        const g0 = bil(Q, 0.5, 0.0), g1 = bil(Q, 0.5, 1.0);
+        el("path", { d: `M${f1d(g0[0])},${f1d(g0[1])}L${f1d(g1[0])},${f1d(g1[1])}`, stroke: "#5a4a32", "stroke-width": f1d(5 * sw), opacity: 0.35, "stroke-linecap": "round" }, E.G);
+        el("path", { d: `M${f1d(g0[0])},${f1d(g0[1])}L${f1d(g1[0])},${f1d(g1[1])}`, stroke: INK, "stroke-width": f1d(1 * sw) }, E.G);
+        for (const [P, s] of [[L, 0], [R, 1]]) { const a = s ? P[1] : P[0], b = s ? P[2] : P[3]; for (let k = 1; k <= 3; k++) el("path", { d: `M${f1d(a[0] + (s ? 1 : -1) * k * 1.6 * sw)},${f1d(a[1] + k * 1.2 * sw)}L${f1d(b[0] + (s ? 1 : -1) * k * 1.6 * sw)},${f1d(b[1] + k * 1.2 * sw)}`, stroke: "#c9bfa4", "stroke-width": f1d(0.9 * sw) }, E.G); }
+        return E;
+      },
+      draw(E, o, t, on) { E.G.setAttribute("opacity", on ? 1 : 0); },
+    };
+    HOOKS.onMount("e037b_logbook", {
+      pre(S) {
+        for (const ob of S.objs.slice()) {
+          const o = ob.o; if (o.type !== "logbook_open" || o._lb37 || !Array.isArray(o.quad)) continue; hidD(o, "_lb37", true);
+          const P = pagesOf(o);
+          for (const [side, Q] of [["left", P.L], ["right", P.R]]) {
+            const W = o[side]; if (!W || !W.text) continue;
+            const child = W.hand === "child", inset = (A, B, C, D) => [bil([A, B, C, D], 0.08, 0.1), bil([A, B, C, D], 0.94, 0.1), bil([A, B, C, D], 0.94, 0.95), bil([A, B, C, D], 0.08, 0.95)];
+            const wo = { type: "writing", surface: "paper", bg: false, shadow: false, ruled: false, text: W.text, quad: inset(...Q), tool: "pen", ink: W.ink || (child ? "#22314f" : "#1d2430"), jitter: W.jitter ?? (child ? 1.25 : 0.35), slant: W.slant ?? (child ? -3 : 6), lead: child ? 1.45 : 1.55, done: W.done ?? (W.write == null), at: o.at, front: o.front, z: o.z, _stage: S };
+            if (W.write != null) wo.write = W.write; if (W.size != null) wo.size = W.size; if (W.writer) wo.writer = W.writer;
+            const g = el("g", {}, o.front ? S.front : S.back); S.objs.push({ o: wo, g, E: OBJ.writing.make(g, wo, (S.shot.id || "s") + "lb" + side), sortable: false });
+          }
+        }
+      },
+    });
+
+    // ---------------------------------------------------------------- foley events
+    EVB.push((S) => {
+      const out = [];
+      for (const ob of S.objs) {
+        const o = ob.o;
+        if (o.type === "arc_flash") { const a = o.at ?? 1; out.push({ T: a - (o.pre ?? 0.25), g: "arc-crackle", x: o.x, vol: 0.8, why: "arc crackles", key: `af37c_${Math.round(a * 100)}` }, { T: a, g: "arc-flash-boom", x: o.x, vol: 1, why: "arc flash", key: `af37b_${Math.round(a * 100)}` }); if (Array.isArray(o.window) && o.rattle !== false) out.push({ T: a + 0.2, g: "glass-rattle", x: o.x, vol: 0.8, why: "glass rattles", key: `af37g_${Math.round(a * 100)}` }); if ((o.fires || []).length) out.push({ T: a + 0.5, g: "fire-roar", x: o.x, vol: 0.8, why: "the yard catches fire", key: `af37f_${Math.round(a * 100)}` }); }
+        else if (o.type === "yard_hum") { const a = o.at ?? 0; out.push({ T: Math.max(0, a), g: "yard-hum", x: (o.points && o.points[0] && o.points[0][0]) || 960, vol: 0.55, why: "switchyard hums", key: `yh37_${Math.round(a * 100)}` }); }
+        else if (o.type === "ground_cables") { for (const [i, cb] of (o.cables || []).entries()) if (cb.at != null) out.push({ T: cb.at, g: "clamp-on", x: cb.to ? cb.to[0] : 960, vol: 0.6, why: "cable clamped", key: `gc37_${i}_${Math.round(cb.at * 100)}` }); }
+        else if (o.type === "power_line" && o.fallen && o.fallen.live != null) { const L = o.fallen.live === true ? [[0, 1e9]] : o.fallen.live; for (const [a] of L) out.push({ T: Math.max(0, a), g: "arc-crackle", x: o.fallen.ground[o.fallen.ground.length - 1][0], vol: 0.6, why: "live line crackles", key: `pl37_${Math.round(a * 100)}` }); }
+        else if ((o.type === "code_light" || o.type === "power_line") && (o.code || o.lit)) { const C = typeof o.code === "string" ? { code: o.code, at: o.at } : o.code; const a = C ? C.at ?? 0 : 0; out.push({ T: Math.max(0, a), g: "lamp-buzz", x: o.x ?? 960, vol: 0.4, why: "streetlights buzz on", key: `cl37_${Math.round(a * 100)}_${o.id || ""}` }); }
+      }
+      return out;
+    });
+  }
+  // ---- H2-E037 engine pass B · 3. the dam END
+
+  // ================================================================ H2-E037 ENGINE PASS B · 1. THE ROAD: the power line + the code (stage, 2026-11-29)
+  // Electrician × Zombie, Act 2 (Day 31–60). Guide: pipeline/h2/guide/set-pieces.md "H2-E037 pass B items". Opt-in by name only (no motion
+  // level): NEW object types `power_line`, `code_light`, a NEW step `knock_code`, NEW keys `glow.morse`, `thuds.code`, `dead_sea.faces` /
+  // `dead_sea.look`. A shot that names none of them draws exactly as before.
+  //   The CODE (one helper for every light / knock / needle of the story): H2Stage.E037B.code = { marks(code, wpm), level(spec, t, delay?),
+  //     duration(code, wpm), times(code, wpm, at) } — `code` = letters ("SOL", "HERE": real Morse, S = · · ·, O = — — —, L = · — · ·,
+  //     H = · · · ·, E = ·, R = · — ·) or an explicit pattern (".../---/.-..": `.` short, `-` long, `/` or a space between letters, `//` between
+  //     words). PARIS timing: dot = 1.2 / wpm s (wpm 5 → 0.24 s), dash 3 dots, 1 dot between marks, 3 between letters, 7 between words.
+  //     spec = { code, wpm? (5), at? (0), until?, repeat? (gap s before it starts again, 2.4; false = once), attack? (0.04 s), decay? (0.12 s:
+  //     a streetlight's glow dies a little slower than it comes), dim? (0: the level between marks) }.
+  //   OBJ code_light { x, y | points: [[x, y], …] | line: "<power_line id>" (that line's lamp heads), code?: "SOL" | spec keys inline (wpm,
+  //     at, until, repeat, chain), chain? (s per lamp: 0 = all together; > 0 = the code travels along the points), lit?: true | [[t0, t1]]
+  //     (steady on outside the code), head?: "porch" | "street" | "none" ("none": the painted lamp is the head), color? ("#ffd59a" sodium
+  //     warm), r? (core px at that lamp, 6 × its scale), halo? (px, 70 × scale), cone? (true for street heads: a soft cone down to the
+  //     ground), drop? (m, the lamp's height over the ground for the pool: 7 street / 2.4 porch), pool? (true), reach? (px the light falls on
+  //     the figures, 380) } — the lamps flicker the code over and over; figures nearby catch it (motion-29 light), `stage.dark` opens a pool
+  //     at each lit lamp.
+  //   OBJ power_line { id, poles: [[x, y], …] (each pole's FOOT on the ground, any order) | from: [x, y], to: [x, y], n? (6) (feet along a
+  //     straight line, spaced evenly in depth), h? (m, 12: pole height), arm? (m, 2.6: crossarm), wires? (3), sag? (m, 1.1 at mid span),
+  //     beyond?: true | [near, far] (the wires run on off the frame past the end poles; default true), color? (pole "#6a5034" creosote
+  //     wood), wire? ("#16181b"), lamps?: true | [pole index…] (streetlight arms + heads on those poles), lampSide? (±1: the way the arms reach,
+  //     toward the road; default toward the frame's middle), lampH? (m, 8), code?: spec (the lamps flash it: code / wpm / at / until / repeat /
+  //     chain), lit?: true | [[t0, t1]] (lamps steady on), fallen?: { pole (index), wire? (0 left, 1 middle, 2 right), ground: [[x, y], …]
+  //     (where it lies, the first point = where it touches down), live?: true | [[t0, t1]] (crackles + a blue glow at its end), gone?: true
+  //     (that span's wire is missing: it is the one lying) }, wind? (0.4: the wires sway), z? } — wooden poles in perspective, a crossarm with
+  //     three insulators, three thick sagging wires pole to pole (far poles first, near poles last). Drawn on the plate behind the cast
+  //     (`front: true` = over them).
+  //   glow { …, morse: "SOL" | spec } — any glow flashes the code (the visual only; a lamp that must light the figures = code_light).
+  //   thuds { …, code: "SOL", wpm?, at? } — one bang per mark at its start (knocks on a door in the code).
+  //   step knock_code: { code ("SOL"), wpm? (5), at?: [x, y] (the struck point on the door; default 0.42 m ahead of the hand at head
+  //     height), hand? (1), answer?: { bolts?: n | [t…] (bolts sliding back inside: heard, default 2 s after the last knock, 0.45 s apart) } } —
+  //     the actor raps the code on a door: knuckles up, a quick tap on each dot, a slow heavy knock on each dash; impact marks on the door.
+  //   dead_sea { …, faces?: true (eye dots on every head), look?: [{ at, to: "up" | "camera", dur? (0.5), spread? (1.2 s: row by row) }] } —
+  //     "thousands of faces turn up toward the bucket".
+  //   H2Stage.E037B: { code, events(S) (foley), lampPts(S, id) } — the road block; the truck / dam blocks add to it.
+  {
+    const f1b = (v) => (Math.round(v * 10) / 10).toString(), f3b = (v) => (Math.round(v * 1000) / 1000).toString();
+    const hidB = (o, k, v) => { Object.defineProperty(o, k, { value: v, configurable: true, enumerable: false, writable: true }); return v; };
+    const guardB = (k) => { if (OBJ[k]) throw new Error("H2 stage: E037B object name taken: " + k); };
+    const ppmB = (S, x, y) => (scaleAt(S.plate, y, x) * 100) / 1.75;
+    const winB = (w, t) => w === true || (Array.isArray(w) && w.some((r) => Array.isArray(r) && t >= r[0] && t < (r[1] ?? 1e9)));
+    const isObjB = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+    const smB = (u) => { const x = clamp(u, 0, 1); return x * x * (3 - 2 * x); };
+    const rndB = (s) => (hash(String(s)) % 100003) / 100003;
+    const E037B = (window.H2Stage.E037B = window.H2Stage.E037B || {});
+    const EVB = E037B._ev || (E037B._ev = []); // event collectors (each block pushes a fn(S) → [{ T, g, x, vol, why, key }]; the modules load dam → road → truck)
+    E037B.events = (S) => { const out = []; for (const fn of EVB) { try { out.push(...(fn(S) || [])); } catch (e) { /* one block's events must not stop the others */ } } return out; };
+
+    // ---------------------------------------------------------------- 1. the code
+    const MORSE37 = { A: ".-", B: "-...", C: "-.-.", D: "-..", E: ".", F: "..-.", G: "--.", H: "....", I: "..", J: ".---", K: "-.-", L: ".-..", M: "--", N: "-.", O: "---", P: ".--.", Q: "--.-", R: ".-.", S: "...", T: "-", U: "..-", V: "...-", W: ".--", X: "-..-", Y: "-.--", Z: "--..", 0: "-----", 1: ".----", 2: "..---", 3: "...--", 4: "....-", 5: ".....", 6: "-....", 7: "--...", 8: "---..", 9: "----." };
+    const MK = new Map();
+    function codeMarks(code, wpm) {
+      const key = String(code) + "|" + (wpm || 5); if (MK.has(key)) return MK.get(key);
+      const d = 1.2 / (wpm || 5), s = String(code || "").trim();
+      let words; // [[letter codes…], …]
+      if (/^[.\-\s/|·—]+$/.test(s)) words = s.replace(/·/g, ".").replace(/—/g, "-").split(/\/\/|\|\||\s{2,}/).map((w) => w.split(/[\s/|]+/).filter(Boolean));
+      else words = s.toUpperCase().split(/\s+/).filter(Boolean).map((w) => [...w.replace(/[^A-Z0-9]/g, "")].map((c) => MORSE37[c]).filter(Boolean));
+      const marks = []; let t = 0;
+      words.forEach((wd, wi) => { wd.forEach((cd, ci) => { [...cd].forEach((m, mi) => { const len = m === "-" ? 3 * d : d; marks.push([t, t + len, m === "-" ? 1 : 0]); t += len + (mi < cd.length - 1 ? d : 0); }); if (ci < wd.length - 1) t += 3 * d; }); if (wi < words.length - 1) t += 7 * d; });
+      const R = { marks, dur: t, d }; MK.set(key, R); return R;
+    }
+    const specB = (c, o) => (c == null ? null : typeof c === "string" ? { code: c, wpm: o && o.wpm, at: o && o.at, until: o && o.until, repeat: o && o.repeat, chain: o && o.chain } : isObjB(c) ? c : null);
+    function codeLevel(C, t, delay) {
+      if (!C || !C.code) return 0;
+      if (C.until != null && t >= C.until) return 0;
+      const M = codeMarks(C.code, C.wpm), dim = C.dim ?? 0, at = (C.at ?? 0) + (delay || 0); let a = t - at;
+      if (a < 0) return 0;
+      if (C.repeat !== false) { const per = M.dur + (+C.repeat > 0 ? +C.repeat : 2.4); a %= per; } else if (a > M.dur + 0.5) return dim;
+      const atk = C.attack ?? 0.04, dec = C.decay ?? 0.12;
+      for (const [m0, m1] of M.marks) { if (a < m0) break; if (a <= m1 + dec) { const up = clamp((a - m0) / atk, 0, 1), dn = a > m1 ? 1 - (a - m1) / dec : 1; return Math.max(dim, Math.min(up, dn)); } }
+      return dim;
+    }
+    E037B.code = {
+      marks: (code, wpm) => codeMarks(code, wpm).marks.map((m) => [m[0], m[1]]),
+      duration: (code, wpm) => codeMarks(code, wpm).dur,
+      level: (spec, t, delay) => codeLevel(typeof spec === "string" ? { code: spec } : spec, t, delay),
+      times: (code, wpm, at) => codeMarks(code, wpm).marks.map((m) => ({ t: (at || 0) + m[0], long: !!m[2], end: (at || 0) + m[1] })),
+      MORSE: MORSE37,
+    };
+
+    // ---------------------------------------------------------------- 2. code_light — a porch light / streetlights flashing the code
+    function lampsOf(S, o) {
+      if (o.line) { const L = S && S.objs.find((q) => q.o.type === "power_line" && q.o.id === o.line); if (L && L.E && L.E.lamps) return L.E.lamps.map((p) => ({ x: p.x, y: p.y, s: p.s, foot: p.foot, i: p.i })); return []; }
+      const P = Array.isArray(o.points) ? o.points : o.x != null ? [[o.x, o.y]] : [];
+      const drop = o.drop ?? (o.head === "street" ? 7 : 2.4);
+      return P.map((p, i) => {
+        if (Array.isArray(p) && p[2] != null) return { x: p[0], y: p[1], s: Math.max(0.05, p[2]), i };
+        if (o.s != null) return { x: p[0], y: p[1], s: o.s, i };
+        let yg = p[1] + 60; if (S) for (let k = 0; k < 8; k++) yg = p[1] + drop * ((scaleAt(S.plate, yg, p[0]) * 100) / 1.75); // the ground under the lamp: drop metres below it
+        return { x: p[0], y: p[1], s: Math.max(0.05, S ? scaleAt(S.plate, yg, p[0]) : 1), foot: [p[0], yg], i };
+      });
+    }
+    function lampLv(o, t, i, n) {
+      const C = specB(o.code, o), ch = o.chain ?? (C && C.chain) ?? 0;
+      let lv = 0;
+      if (C) { const inWin = t >= (C.at ?? 0) && (C.until == null || t < C.until); if (inWin) lv = codeLevel(C, t, ch * i); else if (winB(o.lit, t)) lv = 1; }
+      else if (o.lit == null || winB(o.lit, t)) lv = 1;
+      if (lv > 0 && o.buzz !== false) lv *= 0.92 + 0.08 * Math.sin(t * 61 + i * 1.7);
+      return clamp(lv, 0, 1);
+    }
+    guardB("code_light");
+    OBJ.code_light = {
+      make(g, o, id) {
+        const E = { G: el("g", {}, g), id: String(id).replace(/[^a-zA-Z0-9_-]/g, "") + "cl", L: [] }, defs = el("defs", {}, E.G), col = o.color || "#ffd59a";
+        const rg = el("radialGradient", { id: E.id + "h" }, defs);
+        [[0, 0.95], [0.2, 0.55], [0.55, 0.16], [1, 0]].forEach(([u, a]) => el("stop", { offset: u, "stop-color": col, "stop-opacity": a }, rg));
+        const cg = el("linearGradient", { id: E.id + "c", x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+        el("stop", { offset: 0, "stop-color": col, "stop-opacity": 0.42 }, cg); el("stop", { offset: 1, "stop-color": col, "stop-opacity": 0 }, cg);
+        const pg = el("radialGradient", { id: E.id + "p" }, defs);
+        el("stop", { offset: 0, "stop-color": col, "stop-opacity": 0.5 }, pg); el("stop", { offset: 1, "stop-color": col, "stop-opacity": 0 }, pg);
+        E.pools = el("g", {}, E.G); E.cones = el("g", {}, E.G); E.heads = el("g", {}, E.G); E.halos = el("g", {}, E.G);
+        E.make1 = () => ({
+          pool: el("ellipse", { fill: `url(#${E.id}p)`, opacity: 0 }, E.pools), cone: el("path", { fill: `url(#${E.id}c)`, opacity: 0 }, E.cones),
+          head: el("path", { fill: "#2a2d30", stroke: INK, "stroke-linejoin": "round", opacity: 0 }, E.heads), lens: el("path", { fill: "#e9e2c8", opacity: 0 }, E.heads),
+          halo: el("circle", { fill: `url(#${E.id}h)`, opacity: 0 }, E.halos), core: el("circle", { fill: "#fffaf0", opacity: 0 }, E.halos),
+        });
+        return E;
+      },
+      draw(E, o, t, on, S0) {
+        const S = S0 || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const L = lampsOf(S, o), head = o.head || (o.line ? "none" : "porch");
+        while (E.L.length < L.length) E.L.push(E.make1());
+        E.L.forEach((q, k) => {
+          const p = L[k]; if (!p) { for (const e of Object.values(q)) e.setAttribute("opacity", 0); return; }
+          const lv = lampLv(o, t, p.i ?? k, L.length), sc = p.s, ppm = (sc * 100) / 1.75;
+          const drop = (o.drop ?? (head === "street" || o.line ? 7 : 2.4)) * ppm, fy = p.foot ? p.foot[1] : p.y + drop;
+          if (head === "porch") { const w = 0.16 * ppm, h = 0.24 * ppm; q.head.setAttribute("d", `M${f1b(p.x - w)},${f1b(p.y - h)} L${f1b(p.x + w)},${f1b(p.y - h)} L${f1b(p.x + w * 0.7)},${f1b(p.y + h * 0.5)} L${f1b(p.x - w * 0.7)},${f1b(p.y + h * 0.5)} Z`); q.head.setAttribute("stroke-width", f1b(Math.max(0.8, 0.03 * ppm))); q.head.setAttribute("opacity", 1); q.lens.setAttribute("d", `M${f1b(p.x - w * 0.55)},${f1b(p.y - h * 0.55)} L${f1b(p.x + w * 0.55)},${f1b(p.y - h * 0.55)} L${f1b(p.x + w * 0.45)},${f1b(p.y + h * 0.3)} L${f1b(p.x - w * 0.45)},${f1b(p.y + h * 0.3)} Z`); q.lens.setAttribute("fill", lv > 0.05 ? "#fff6dc" : "#8d8a7a"); q.lens.setAttribute("opacity", 1); }
+          else if (head === "street") { const w = 0.38 * ppm, h = 0.12 * ppm; q.head.setAttribute("d", `M${f1b(p.x - w)},${f1b(p.y)} Q${f1b(p.x)},${f1b(p.y - h * 2.4)} ${f1b(p.x + w)},${f1b(p.y)} Z`); q.head.setAttribute("stroke-width", f1b(Math.max(0.8, 0.03 * ppm))); q.head.setAttribute("opacity", 1); q.lens.setAttribute("d", `M${f1b(p.x - w * 0.7)},${f1b(p.y)} Q${f1b(p.x)},${f1b(p.y + h * 1.1)} ${f1b(p.x + w * 0.7)},${f1b(p.y)} Z`); q.lens.setAttribute("fill", lv > 0.05 ? "#fff6dc" : "#77786e"); q.lens.setAttribute("opacity", 1); }
+          else { q.head.setAttribute("opacity", 0); q.lens.setAttribute("opacity", 0); }
+          if (lv <= 0.01) { for (const e of [q.pool, q.cone, q.halo, q.core]) e.setAttribute("opacity", 0); return; }
+          const hR = (o.halo ?? 70) * sc * (0.75 + 0.25 * lv), r = Math.max(1.4, (o.r ?? 6) * sc);
+          q.halo.setAttribute("cx", f1b(p.x)); q.halo.setAttribute("cy", f1b(p.y)); q.halo.setAttribute("r", f1b(hR)); q.halo.setAttribute("opacity", f3b(lv));
+          q.core.setAttribute("cx", f1b(p.x)); q.core.setAttribute("cy", f1b(p.y + (head === "street" || o.line ? r * 0.3 : 0))); q.core.setAttribute("r", f1b(r)); q.core.setAttribute("opacity", f3b(lv));
+          const cone = o.cone ?? (head === "street" || !!o.line);
+          if (cone) { const hw = 0.3 * ppm, bw = Math.max(0.8 * ppm, (fy - p.y) * 0.42); q.cone.setAttribute("d", `M${f1b(p.x - hw)},${f1b(p.y)} L${f1b(p.x + hw)},${f1b(p.y)} L${f1b(p.x + bw)},${f1b(fy)} L${f1b(p.x - bw)},${f1b(fy)} Z`); q.cone.setAttribute("opacity", f3b(0.75 * lv)); } else q.cone.setAttribute("opacity", 0);
+          if (o.pool !== false) { const px = p.foot ? p.foot[0] : p.x, rx = Math.max(1.2 * ppm, (fy - p.y) * (cone ? 0.6 : 0.9)); q.pool.setAttribute("cx", f1b(px)); q.pool.setAttribute("cy", f1b(fy)); q.pool.setAttribute("rx", f1b(rx)); q.pool.setAttribute("ry", f1b(rx * 0.28)); q.pool.setAttribute("opacity", f3b(0.8 * lv)); } else q.pool.setAttribute("opacity", 0);
+        });
+      },
+      light29(o, t, S) {
+        const L = lampsOf(S, o), out = [];
+        L.forEach((p, k) => { const lv = lampLv(o, t, p.i ?? k, L.length); if (lv > 0.05) out.push({ x: p.x, y: p.y, c: o.color || "#ffd59a", r: o.reach ?? 380 * clamp(p.s * 1.4, 0.4, 1.6), k: 0.95 * lv }); });
+        return out.sort((a, b) => b.k - a.k).slice(0, 8);
+      },
+    };
+    E037B.lampPts = (S, id) => { const L = S && S.objs.find((q) => q.o.type === "power_line" && q.o.id === id); return L && L.E && L.E.lamps ? L.E.lamps.map((p) => [p.x, p.y]) : []; };
+
+    // ---------------------------------------------------------------- 3. power_line — tall poles, three thick wires, streetlight arms
+    function feetOf(S, o) {
+      if (Array.isArray(o.poles) && o.poles.length) return o.poles.map((p) => [p[0], p[1]]);
+      const a = o.from, b = o.to, n = Math.max(2, o.n ?? 6); if (!a || !b) return [];
+      const xAt = (y) => (Math.abs(b[1] - a[1]) < 1e-3 ? lerp(a[0], b[0], 0.5) : lerp(a[0], b[0], (y - a[1]) / (b[1] - a[1])));
+      const sA = scaleAt(S.plate, a[1], a[0]), sB = scaleAt(S.plate, b[1], b[0]); if (!(sA > 0) || !(sB > 0)) return [a, b];
+      const out = [];
+      for (let i = 0; i < n; i++) { // even steps in depth = even steps in 1 / scale
+        const target = 1 / lerp(1 / sA, 1 / sB, i / (n - 1)); let lo = a[1], hi = b[1];
+        for (let k = 0; k < 28; k++) { const m = (lo + hi) / 2, sm = scaleAt(S.plate, m, xAt(m)); if ((sm > target) === (sA > sB)) lo = m; else hi = m; }
+        const y = (lo + hi) / 2; out.push([xAt(y), y]);
+      }
+      return out;
+    }
+    function lineGeo(S, o) {
+      const feet = feetOf(S, o).map((f, i) => ({ f, i, s: Math.max(0.05, scaleAt(S.plate, f[1], f[0])) }));
+      const midX = 960, H = o.h ?? 12, ARM = o.arm ?? 2.6;
+      const P = feet.map((q) => {
+        const ppm = (q.s * 100) / 1.75, top = [q.f[0], q.f[1] - H * ppm], side = o.lampSide ?? (q.f[0] < midX ? 1 : -1);
+        const ins = [[-ARM * 0.42, -0.08], [0, -0.55], [ARM * 0.42, -0.08]].map(([dx, dy]) => [top[0] + dx * ppm, top[1] + 0.3 * ppm + dy * ppm]);
+        return { ...q, ppm, top, ins, side };
+      });
+      return P;
+    }
+    guardB("power_line");
+    OBJ.power_line = {
+      make(g, o, id) {
+        const S = o._stage, E = { G: el("g", {}, g), id: String(id).replace(/[^a-zA-Z0-9_-]/g, "") + "pl" };
+        if (o.front && S && S.front) try { S.front.appendChild(g); } catch (e) { /* validator */ }
+        E.P = S ? lineGeo(S, o) : [];
+        const order = E.P.slice().sort((a, b) => a.f[1] - b.f[1]); // far (small y) first
+        const wcol = o.wire || "#16181b", pcol = o.color || "#6a5034";
+        E.wiresBack = el("g", {}, E.G); E.poles = el("g", {}, E.G); E.wiresFront = el("g", {}, E.G);
+        // poles + crossarms + insulators (static)
+        E.lamps = [];
+        const lampOn = (i) => o.lamps === true || (Array.isArray(o.lamps) && o.lamps.includes(i));
+        for (const q of order) {
+          const { f, top, ppm, ins } = q, w0 = 0.17 * ppm, w1 = 0.11 * ppm, sw = Math.max(0.9, 0.035 * ppm);
+          const pg = el("g", {}, E.poles);
+          el("path", { d: `M${f1b(f[0] - w0)},${f1b(f[1])} L${f1b(top[0] - w1)},${f1b(top[1])} L${f1b(top[0] + w1)},${f1b(top[1])} L${f1b(f[0] + w0)},${f1b(f[1])} Z`, fill: pcol, stroke: INK, "stroke-width": f1b(sw), "stroke-linejoin": "round" }, pg);
+          el("path", { d: `M${f1b(f[0] + w0 * 0.3)},${f1b(f[1] - 0.2 * ppm)} L${f1b(top[0] + w1 * 0.35)},${f1b(top[1] + 0.4 * ppm)}`, stroke: shadeHex(pcol, 1.35), "stroke-width": f1b(Math.max(0.6, 0.03 * ppm)), opacity: 0.6 }, pg);
+          const ay = top[1] + 0.3 * ppm, ax = (o.arm ?? 2.6) / 2 * ppm;
+          el("path", { d: `M${f1b(top[0] - ax)},${f1b(ay - 0.06 * ppm)} L${f1b(top[0] + ax)},${f1b(ay - 0.06 * ppm)} L${f1b(top[0] + ax)},${f1b(ay + 0.08 * ppm)} L${f1b(top[0] - ax)},${f1b(ay + 0.08 * ppm)} Z`, fill: shadeHex(pcol, 0.9), stroke: INK, "stroke-width": f1b(sw * 0.8) }, pg);
+          el("path", { d: `M${f1b(top[0] - ax * 0.55)},${f1b(ay + 0.08 * ppm)} L${f1b(top[0] - w1)},${f1b(ay + 0.7 * ppm)} M${f1b(top[0] + ax * 0.55)},${f1b(ay + 0.08 * ppm)} L${f1b(top[0] + w1)},${f1b(ay + 0.7 * ppm)}`, stroke: INK, "stroke-width": f1b(Math.max(0.6, sw * 0.5)) }, pg);
+          for (const p of ins) el("path", { d: `M${f1b(p[0] - 0.05 * ppm)},${f1b(p[1])} L${f1b(p[0] + 0.05 * ppm)},${f1b(p[1])} L${f1b(p[0] + 0.07 * ppm)},${f1b(p[1] + 0.26 * ppm)} L${f1b(p[0] - 0.07 * ppm)},${f1b(p[1] + 0.26 * ppm)} Z`, fill: "#9db3b8", stroke: INK, "stroke-width": f1b(Math.max(0.5, sw * 0.5)) }, pg);
+          // a dark ground line at the foot (where it goes into the verge)
+          el("ellipse", { cx: f1b(f[0]), cy: f1b(f[1]), rx: f1b(w0 * 2.2), ry: f1b(w0 * 0.6), fill: "#000", opacity: 0.25 }, pg);
+          if (lampOn(q.i)) {
+            const lh = (o.lampH ?? 8) * ppm, side = q.side, by = f[1] - lh, reach = 1.9 * ppm, hx = f[0] + side * reach, hy = by - 0.35 * ppm;
+            el("path", { d: `M${f1b(f[0])},${f1b(by + 0.5 * ppm)} Q${f1b(f[0] + side * reach * 0.2)},${f1b(by - 0.5 * ppm)} ${f1b(hx)},${f1b(hy)}`, fill: "none", stroke: INK, "stroke-width": f1b(Math.max(1.2, 0.09 * ppm)), "stroke-linecap": "round" }, pg);
+            el("path", { d: `M${f1b(f[0])},${f1b(by + 0.5 * ppm)} Q${f1b(f[0] + side * reach * 0.2)},${f1b(by - 0.5 * ppm)} ${f1b(hx)},${f1b(hy)}`, fill: "none", stroke: "#8a9096", "stroke-width": f1b(Math.max(0.5, 0.05 * ppm)), "stroke-linecap": "round" }, pg);
+            const hw = 0.42 * ppm;
+            el("path", { d: `M${f1b(hx - side * hw * 0.2)},${f1b(hy)} Q${f1b(hx + side * hw * 0.6)},${f1b(hy - 0.28 * ppm)} ${f1b(hx + side * hw * 1.1)},${f1b(hy + 0.04 * ppm)} L${f1b(hx - side * hw * 0.2)},${f1b(hy + 0.1 * ppm)} Z`, fill: "#3a3e42", stroke: INK, "stroke-width": f1b(Math.max(0.6, 0.03 * ppm)), "stroke-linejoin": "round" }, pg);
+            const lens = [hx + side * hw * 0.45, hy + 0.08 * ppm];
+            E.lamps.push({ x: lens[0], y: lens[1], s: q.s, foot: [lens[0], f[1] + 0.2 * ppm], i: q.i, lens: el("ellipse", { cx: f1b(lens[0]), cy: f1b(lens[1]), rx: f1b(hw * 0.55), ry: f1b(0.06 * ppm), fill: "#77786e", stroke: INK, "stroke-width": f1b(Math.max(0.4, 0.015 * ppm)) }, pg) });
+          }
+        }
+        E.lamps.sort((a, b) => a.i - b.i);
+        // wires: one path per wire per span (+ the runs off the frame)
+        E.W = [];
+        const nW = Math.min(3, o.wires ?? 3), byIdx = E.P.slice().sort((a, b) => a.i - b.i);
+        const spans = []; for (let i = 0; i < byIdx.length - 1; i++) spans.push([byIdx[i], byIdx[i + 1]]);
+        const bey = o.beyond ?? true, first = byIdx[0], last = byIdx[byIdx.length - 1];
+        const ext = (q, r) => { const k = 1.15; return { ins: q.ins.map((p, w) => [p[0] + (p[0] - r.ins[w][0]) * k, p[1] + (p[1] - r.ins[w][1]) * k]), ppm: q.ppm * 1.4, off: true }; };
+        if (bey && byIdx.length >= 2) { if (bey === true || bey[0]) spans.unshift([ext(first, byIdx[1]), first]); if (bey === true || bey[1]) spans.push([last, ext(last, byIdx[byIdx.length - 2])]); }
+        for (const [a, b] of spans) for (let w = 0; w < nW; w++) {
+          const wi = nW === 3 ? w : w === 0 ? 0 : 2;
+          if (o.fallen && o.fallen.gone !== false && a.i === o.fallen.pole && (o.fallen.wire ?? 1) === wi) continue;
+          const nearer = Math.max(a.ppm, b.ppm), sw = Math.max(1, 0.045 * nearer);
+          E.W.push({ a: a.ins[wi], b: b.ins[wi], sag: (o.sag ?? 1.1) * (a.ppm + b.ppm) / 2, ph: rndB(E.id + w + a.i) * 6.283, e: el("path", { fill: "none", stroke: wcol, "stroke-width": f1b(sw), "stroke-linecap": "round" }, E.wiresBack) });
+        }
+        // the fallen wire
+        if (o.fallen && Array.isArray(o.fallen.ground) && o.fallen.ground.length) {
+          const q = byIdx.find((p) => p.i === o.fallen.pole) || byIdx[0], wi = o.fallen.wire ?? 1, a = q.ins[wi], gr = o.fallen.ground, sw = Math.max(1.3, 0.05 * q.ppm);
+          const g0 = gr[0], c1 = [a[0] + (g0[0] - a[0]) * 0.15, a[1] + (g0[1] - a[1]) * 0.55];
+          let d = `M${f1b(a[0])},${f1b(a[1])} Q${f1b(c1[0])},${f1b(c1[1])} ${f1b(g0[0])},${f1b(g0[1])}`;
+          const r = (k) => rndB(E.id + "fl" + k);
+          for (let k = 1; k < gr.length; k++) { const p0 = gr[k - 1], p1 = gr[k], m = [(p0[0] + p1[0]) / 2 + (r(k) - 0.5) * 18, (p0[1] + p1[1]) / 2 + (r(k + 9) - 0.5) * 6]; d += ` Q${f1b(m[0])},${f1b(m[1])} ${f1b(p1[0])},${f1b(p1[1])}`; }
+          const end = gr[gr.length - 1], prev = gr.length > 1 ? gr[gr.length - 2] : a, dir = Math.atan2(end[1] - prev[1], end[0] - prev[0]), cr = 0.35 * ((scaleAt(S.plate, end[1], end[0]) * 100) / 1.75);
+          d += ` q${f1b(Math.cos(dir) * cr)},${f1b(Math.sin(dir) * cr * 0.4)} ${f1b(Math.cos(dir + 2) * cr * 0.6)},${f1b(Math.sin(dir + 2) * cr * 0.3)}`; // a curl at the end
+          E.fallGlow = el("path", { d, fill: "none", stroke: "#7fd3ff", "stroke-width": f1b(sw * 4), "stroke-linecap": "round", opacity: 0 }, E.wiresFront);
+          E.fallShadow = el("path", { d, fill: "none", stroke: "#000", "stroke-width": f1b(sw * 1.6), opacity: 0.3, transform: `translate(${f1b(sw * 0.8)},${f1b(sw * 0.9)})` }, E.wiresFront);
+          E.fall = el("path", { d, fill: "none", stroke: o.wire || "#141618", "stroke-width": f1b(sw), "stroke-linecap": "round", "stroke-linejoin": "round" }, E.wiresFront);
+          E.fallEnd = [end[0] + Math.cos(dir) * cr * 0.4, end[1]]; E.fallSw = sw;
+          E.spark = el("path", { fill: "none", stroke: "#e8f8ff", "stroke-width": f1b(Math.max(1, sw * 0.7)), "stroke-linecap": "round", opacity: 0 }, E.wiresFront);
+          E.sparkG = el("circle", { fill: "#7fd3ff", opacity: 0 }, E.wiresFront);
+        }
+        // the lamps' light (a code_light of this line's heads, drawn by this object)
+        if (E.lamps.length && (o.code || o.lit)) { E.cl = { type: "code_light", line: null, points: E.lamps.map((p) => [p.x, p.y, p.s]), head: "none", code: o.code, lit: o.lit, chain: isObjB(o.code) ? o.code.chain : o.chain, color: o.lampColor, cone: true, drop: o.lampH ?? 8, _stage: S }; E.clE = OBJ.code_light.make(el("g", {}, E.G), E.cl, id + "c"); E.cl.points = E.lamps.map((p) => [p.x, p.y, p.s]); }
+        return E;
+      },
+      draw(E, o, t, on, S0) {
+        const S = S0 || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const wind = o.wind ?? 0.4;
+        for (const w of E.W) {
+          const sway = Math.sin(t * 0.9 + w.ph) * 0.12 * w.sag * wind, m = [(w.a[0] + w.b[0]) / 2 + sway * 0.3, (w.a[1] + w.b[1]) / 2 + w.sag + sway];
+          // quadratic through the mid sag point: control = 2m − (a + b) / 2
+          const c = [2 * m[0] - (w.a[0] + w.b[0]) / 2, 2 * m[1] - (w.a[1] + w.b[1]) / 2];
+          w.e.setAttribute("d", `M${f1b(w.a[0])},${f1b(w.a[1])} Q${f1b(c[0])},${f1b(c[1])} ${f1b(w.b[0])},${f1b(w.b[1])}`);
+        }
+        if (E.fall) {
+          const live = o.fallen.live != null && winB(o.fallen.live === true ? true : o.fallen.live, t);
+          const fl = live ? 0.55 + 0.45 * Math.abs(Math.sin(t * 37) * Math.sin(t * 13 + 1)) : 0;
+          E.fallGlow.setAttribute("opacity", f3b(0.35 * fl));
+          if (live) {
+            const [x, y] = E.fallEnd, k = Math.floor(t * 18), r = (j) => rndB("fs" + k + ":" + j); let d = "";
+            for (let j = 0; j < 7; j++) { const a = -Math.PI * r(j), L = E.fallSw * (4 + 9 * r(j + 20)); d += `M${f1b(x)},${f1b(y)} L${f1b(x + Math.cos(a) * L)},${f1b(y + Math.sin(a) * L)} `; }
+            E.spark.setAttribute("d", d); E.spark.setAttribute("opacity", f3b(fl)); E.sparkG.setAttribute("cx", f1b(x)); E.sparkG.setAttribute("cy", f1b(y)); E.sparkG.setAttribute("r", f1b(E.fallSw * 7)); E.sparkG.setAttribute("opacity", f3b(0.45 * fl));
+          } else { E.spark.setAttribute("opacity", 0); E.sparkG.setAttribute("opacity", 0); }
+        }
+        for (const p of E.lamps) { const lv = E.cl ? lampLv(E.cl, t, p.i, E.lamps.length) : 0; p.lens.setAttribute("fill", lv > 0.05 ? "#fff6dc" : "#77786e"); }
+        if (E.clE) OBJ.code_light.draw(E.clE, E.cl, t, on, S);
+      },
+      light29(o, t, S) {
+        const ob = S && S.objs.find((q) => q.o === o); if (!ob || !ob.E || !ob.E.cl) { if (ob && ob.E && ob.E.fall && o.fallen.live != null && winB(o.fallen.live, t)) return [{ x: ob.E.fallEnd[0], y: ob.E.fallEnd[1], c: "#9fdcff", r: 260, k: 0.5 }]; return null; }
+        const L = OBJ.code_light.light29(ob.E.cl, t, S) || [];
+        if (ob.E.fall && o.fallen.live != null && winB(o.fallen.live, t)) L.push({ x: ob.E.fallEnd[0], y: ob.E.fallEnd[1], c: "#9fdcff", r: 260, k: 0.5 });
+        return L;
+      },
+    };
+
+    // ---------------------------------------------------------------- 4. glow `morse`, thuds `code`
+    { const g0 = OBJ.glow.draw; OBJ.glow.draw = (E, o, t, on, S) => { g0(E, o, t, on, S); if (o.morse && on && E && E.e) { const C = specB(o.morse, o.morseAt != null ? { at: o.morseAt } : o); const k = codeLevel({ ...C, at: C.at ?? o.at ?? 0 }, t, 0), op = parseFloat(E.e.getAttribute("opacity")) || 0; E.e.setAttribute("opacity", f3b(op * k)); } }; }
+    if (OBJ.thuds) { const t0 = OBJ.thuds; OBJ.thuds = { ...t0, make: (g, o, id) => { if (o.code && o.times == null) hidB(o, "times", E037B.code.times(o.code, o.wpm, o.at ?? 0).map((m) => m.t)); return t0.make(g, o, id); } }; }
+
+    // ---------------------------------------------------------------- 5. step knock_code (+ the bolts answering)
+    const KNOCK = new WeakMap();
+    HOOKS.onMount("e037b_knock", {
+      pre(S) {
+        if (!S.list.some((A) => (A.do || []).some((q) => q && q.knock_code))) return;
+        const ev = hidB(S, "_kc37", []);
+        for (const A of S.list) {
+          const L = A.do || []; if (!L.some((q) => q && q.knock_code)) continue;
+          const add = [];
+          for (const q of L) {
+            if (!q || !q.knock_code || typeof q.t !== "number") continue;
+            const K = typeof q.knock_code === "string" ? { code: q.knock_code } : q.knock_code, code = K.code || "SOL", wpm = K.wpm ?? 5;
+            const pc = CUR; CUR = S; let c0; try { c0 = actorState(A, q.t, S.plate); } finally { CUR = pc; }
+            const hs = (A.s || scaleAt(S.plate, c0.y, c0.x)) * ((A.spec && A.spec.height) || 1), f = c0.face || 1;
+            const pt = Array.isArray(K.at) ? K.at : [c0.x + f * 34 * hs, c0.y - 84 * hs];
+            const marks = E037B.code.times(code, wpm, q.t + 0.35);
+            add.push({ t: +(q.t).toFixed(3), pose: "knock_up", blend: 0.25 });
+            for (const m of marks) {
+              const c = m.t, hold = m.long ? 0.26 : 0.1;
+              add.push({ t: +(c - (m.long ? 0.22 : 0.09)).toFixed(3), pose: "knock_up", blend: m.long ? 0.16 : 0.08 }, { t: +c.toFixed(3), pose: "knock_hit", blend: m.long ? 0.07 : 0.05 }, { t: +(c + hold).toFixed(3), pose: "knock_up", blend: 0.12 });
+              ev.push({ T: c, g: m.long ? "knock-heavy" : "knock-tap", x: pt[0], vol: m.long ? 0.85 : 0.6, why: "knock " + code + (m.long ? " long" : " short"), key: `kc37_${A.key}_${Math.round(c * 100)}` });
+            }
+            const lastT = marks.length ? marks[marks.length - 1].t : q.t;
+            add.push({ t: +(lastT + 0.5).toFixed(3), pose: K.endPose || "stand", blend: 0.35 });
+            // impact marks on the door at each knock
+            const th = { type: "thuds", points: [pt], times: marks.map((m) => m.t), size: Math.max(10, 16 * hs * (K.size ?? 1)), dents: false, color: "#fff6e0", _stage: S };
+            const g = el("g", {}, S.front); S.objs.push({ o: th, g, E: OBJ.thuds.make(g, th, (S.shot.id || "s") + "kc" + A.key), sortable: false });
+            const ans = K.answer; if (ans) { const n = typeof ans.bolts === "number" ? ans.bolts : Array.isArray(ans.bolts) ? ans.bolts.length : 2; const ts = Array.isArray(ans.bolts) ? ans.bolts : Array.from({ length: n }, (_, i) => lastT + (ans.after ?? 2) + i * 0.45); ts.forEach((tb, i) => ev.push({ T: tb, g: "lk-bolt", x: pt[0], vol: 0.7, why: "bolt slides back", key: `kc37b_${A.key}_${i}` })); }
+          }
+          A.do = [...L, ...add].sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+        }
+      },
+    });
+    EVB.push((S) => (S._kc37 || []).slice());
+
+    // ---------------------------------------------------------------- 6. dead_sea faces / looking up
+    if (OBJ.dead_sea) {
+      const d0 = OBJ.dead_sea;
+      const lookAt = (o, t, y01) => { let up = 0, cam = o.faces ? 1 : 0; for (const L of o.look || []) { const st = (L.at ?? 0) + (L.spread ?? 1.2) * (1 - y01), u = smB((t - st) / (L.dur ?? 0.5)); if (u <= 0) continue; if (L.to === "up") { up = Math.max(up, u); cam = Math.max(cam, u); } else { cam = Math.max(cam, u); up *= 1 - u; } } return { up, cam }; };
+      OBJ.dead_sea = {
+        ...d0,
+        make(g, o, id) { const E = d0.make(g, o, id); if (o.faces || o.look) { E.faceUp = el("path", { fill: "#b5c3a2", stroke: "none", opacity: 0.9 }, E.G); E.eyes = el("path", { fill: "#141414", stroke: "none" }, E.G); } return E; },
+        draw(E, o, t, on, S) {
+          d0.draw(E, o, t, on, S);
+          if (!E.eyes || !on) return;
+          const tw = o.toward, sp = o.speed ?? 14, tt = Math.max(0, t - (o.at ?? 0)), ys = E.P.map((P) => P.y), y0 = Math.min(...ys), y1 = Math.max(...ys);
+          let ed = "", fd = "";
+          for (const P of E.P) {
+            if (o.shock && P._tk != null && t >= P._tk) continue;
+            const s = P.sz; let x = P.x, y = P.y;
+            if (tw) { const dx = tw[0] - x, dy = tw[1] - y, L = Math.hypot(dx, dy) || 1, d = Math.min(L * 0.9, sp * (s / ((o.size && o.size[1]) || s)) * tt * (0.7 + 0.6 * P.w)); x += (dx / L) * d; y += (dy / L) * d * 0.5; }
+            const sway = Math.sin(t * 2.4 + P.ph) * s * 0.025, bob = Math.abs(Math.sin(t * 2.4 + P.ph)) * s * 0.02, hd = s * 0.62, hr = s * 0.1;
+            const top = [x + sway, y - bob - hd];
+            const L = lookAt(o, t, y1 > y0 ? (P.y - y0) / (y1 - y0) : 1); if (L.cam <= 0.02) continue;
+            const er = Math.max(0.35, hr * 0.17), dy = -hr * 0.42 * L.up, gap = hr * 0.36;
+            if (L.up > 0.35) { const fy = top[1] - hr * 0.38 * L.up, fx = hr * 0.66, fyR = hr * 0.36; fd += `M${f1b(top[0] - fx)},${f1b(fy)}a${f1b(fx)},${f1b(fyR)} 0 1,1 ${f1b(2 * fx)},0a${f1b(fx)},${f1b(fyR)} 0 1,1 ${f1b(-2 * fx)},0`; } // the face tipped up: a paler oval on the crown
+            for (const sx of [-1, 1]) ed += `M${f1b(top[0] + sx * gap - er)},${f1b(top[1] + dy)}a${f1b(er)},${f1b(er)} 0 1,0 ${f1b(2 * er)},0a${f1b(er)},${f1b(er)} 0 1,0 ${f1b(-2 * er)},0`;
+          }
+          E.faceUp.setAttribute("d", fd); E.eyes.setAttribute("d", ed);
+        },
+      };
+    }
+  }
+  // ---- H2-E037 engine pass B · 1. the road END
+
+  // ================================================================ H2-E037 ENGINE PASS B · 2. THE LINE TRUCK (stage, 2026-11-29)
+  // Guide: pipeline/h2/guide/vehicles.md "H2-E037 pass B: the line truck". A new 3-D vehicle kind (the motion-24 kit; a line_truck written
+  // without `mesh` gets mesh: true), so it turns, drives a `path` / `moves`, rolls and pitches like the other 3-D kinds. Opt-in by its name.
+  // { type: "vehicle", kind: "line_truck", id, x, y | moves | path, s?, face?, yaw?, color? ("#eceee9" white body), boomColor? ("#e7b923"),
+  //   bucketColor? ("#e7b923"), run?, lights?, beacon? (amber roof beacon flashing: [[t0, t1]]),
+  //   boom?: { slew?: deg | [[t, deg]] (0 = stowed over the tail, 90 = out to the right side, −90 = left, 180 = over the cab), elev?: deg |
+  //     keys (−3 stowed on its rest; 70 = up), ext?: 0..1 | keys (the upper section telescoping out: +4 m) } — the bucket stays level,
+  //   rattle?: [[t0, t1]] (the boom rattles and the bucket shakes: a thrashing dead lineman), swing? (true: the bucket lags a little on a slew),
+  //   lanyard?: true (a harness strap from the boom tip into the bucket: someone strapped in),
+  //   bonnet?: 0..1 | keys | { at, dur? (0.8), close? } (the bonnet lifts at its front, hinged at the windscreen: the engine shows),
+  //   bins?: 0..1 | keys | { at, dur?, close?, side?: "left" | "right" | "both" } (the side tool compartments' doors swing up, tools inside),
+  //   outriggers?: 0..1 | keys (the two rear stabiliser legs come down to the road),
+  //   start?: t | { at, cough? (1.1 s) } (the starter cranks, the engine coughs twice — black puffs + jolts — and catches: it runs from then
+  //     on unless `run` is written), dead?: true (a flat battery: no lamps, no run) }
+  // Seats (actor `ride`, `seat`): driver / passenger (cab) · bucket / bucket2 (standing in the bucket, cut at its rim, riding the boom;
+  //   default pose stand — `bucket_ctrl` = hands on the controls) · bed (standing on the body deck). Boarding: `board { vehicle, entry:
+  //   "bucket" }` (from behind the tail, stowed bucket), `entry: "front"` (the cab door).
+  // H2Stage.E037B.truck: { bucketPt(S, id, t) (the bucket floor centre on screen), tipPt, boom(o, t) }.
+  {
+    if (V24 && V24.kit && !V24.KIND.line_truck) {
+      const K3 = V24.kit, { v3, MV, TT2, TPt, Tl, Tpiv, RYl, RZl, RXl, PJ, loft, box, ring8, N8, cylY, shift, onBand, quadOn, cab, interior, wheelSet, mirrorArm, lampQ, faceZ, addFlat, archPts, circD, hid, PLASTIC, TYRE } = K3;
+      const E037B = (window.H2Stage.E037B = window.H2Stage.E037B || {}), EVB = E037B._ev || (E037B._ev = []);
+      const WH = "#eceee9", YEL = "#e7b923", DARK = "#15181b";
+      const W2 = 62, PX = 30, PY = 162, L_OUT = 262, EXT = 220, L_IN = 238, BODY = [-228, 64], BTOP = 120;
+      const hidT = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
+      const kvT = (k, t, d0) => (k == null ? d0 : typeof k === "number" ? k : Array.isArray(k) ? keyAt(k, t, d0) : d0);
+      const winT = (w, t) => w === true || (Array.isArray(w) && w.some((r) => Array.isArray(r) && t >= r[0] && t < (r[1] ?? 1e9)));
+      const smT = (u) => { const x = clamp(u, 0, 1); return x * x * (3 - 2 * x); };
+      const isLT = (o) => !!(o && o.type === "vehicle" && o.kind === "line_truck");
+      // an opening key: v | keys | { at, dur, close }
+      const openV = (k, t, du0) => { if (k == null) return 0; if (typeof k === "number" || Array.isArray(k)) return clamp(kvT(k, t, 0), 0, 1); const a = k.at ?? 0, du = k.dur ?? du0; let v = smT((t - a) / du); if (k.close != null) v *= 1 - smT((t - k.close) / du); return v; };
+      // ---------------------------------------------------------------- the boom state at t (cached per t)
+      function boomAt(o, t) {
+        const c = o._bm37; if (c && c.t === t) return c.B;
+        const b = o.boom || {}; let slew = kvT(b.slew, t, 0), elev = kvT(b.elev, t, -3), ext = clamp(kvT(b.ext, t, 0), 0, 1), roll = 0, pitch = 0;
+        if (winT(o.rattle, t)) { slew += 1.1 * Math.sin(t * 23) * Math.sin(t * 7.1); elev += 0.9 * Math.sin(t * 19 + 1); roll += 4 * Math.sin(t * 17) * Math.sin(t * 5.3 + 0.4); pitch += 3 * Math.sin(t * 13 + 2); }
+        if (o.swing !== false) { const dt = 0.2, v1 = kvT(b.slew, t, 0) - kvT(b.slew, Math.max(0, t - dt), 0), v0 = kvT(b.slew, Math.max(0, t - dt), 0) - kvT(b.slew, Math.max(0, t - 2 * dt), 0); roll += clamp((v0 - v1) * 1.6 - v1 * 0.4, -9, 9); const e1 = kvT(b.elev, t, -3) - kvT(b.elev, Math.max(0, t - dt), -3); pitch += clamp(-e1 * 0.8, -6, 6); }
+        const yawR = (180 + slew) * D2R, Bm = TT2(Tl([PX, PY, 0], RYl(yawR)), Tl([0, 0, 0], RZl(elev * D2R)));
+        const tipX = 10 + ext * EXT + L_IN, tip = TPt(Bm, [tipX, 0, 0]);
+        const Bk = TT2(Tl(tip, RYl(yawR)), TT2(Tpiv(RXl(roll * D2R), [0, 0, 0]), Tpiv(RZl(pitch * D2R), [0, 0, 0])));
+        const B = { slew, elev, ext, yawR, Bm, Bk, tip, tipX, In: TT2(Bm, Tl([10 + ext * EXT, 0, 0])) };
+        hidT(o, "_bm37", { t, B }); return B;
+      }
+      const SEATB = { bucket: [28, -70, -14], bucket2: [28, -70, 14] };
+      // ---------------------------------------------------------------- the 3-D kind
+      const BIN_X = [[-222, -150], [-146, -74], [-70, 2]];
+      V24.KIND.line_truck = { L: 450, W: 2 * W2, halfW: W2, foot: [-228, 224, -W2, W2], wb: 288, pivot: [0, 0, 0], vib: 0.55, sinkDepth: 20, color: WH,
+        seats: { driver: [112, 50, -28], passenger: [112, 50, 28], bucket: [-250, 70, -14], bucket2: [-250, 70, 14], bed: [-120, BTOP, 0] },
+        seatPose: { driver: "drive", bucket: "stand", bucket2: "stand", bed: "stand" }, front: ["bucket", "bucket2", "bed"], cabin: [110, 100, 0],
+        points: { nose: [224, 60, 0], tail: [-228, 60, 0], engine: [184, 96, 0], bonnet: [214, 100, 0], battery: [196, 88, -28], roof: [110, 172, 0], door: (o) => [112, 0, ((o._f0 ?? 1) > 0 ? 1 : -1) * (W2 + 14)],
+          bin_l: [-110, 70, -W2 - 18], bin_r: [-110, 70, W2 + 18], step: [-232, 30, 0] },
+        exhaust: { p: [64, 186, W2 - 8], back: 10, up: 1.6, col: "#6a6a6e" }, beam: [224, 60], smokeAt: [190, 100, 0], hitch: [-232, 30, 0],
+        build(o) {
+          const col = o.color || WH, parts = [], lines = [], sh = shadeHex(col, 0.62), bcol = o.boomColor || YEL, kcol = o.bucketColor || YEL;
+          // chassis rails + fuel tank + step
+          parts.push({ M: box(-228, 222, 22, 36, -40, 40), mat: { fill: "#2a2c2f", lw: 1.4 } });
+          parts.push({ M: box(10, 64, 26, 46, W2 - 2, W2 + 8, 4, 4), mat: { fill: "#8d9398", lw: 1.3 } });
+          // the bonnet block (engine bay): closed = whole; open = no lid, the engine in the bay
+          const nA = ring8(150, 222, -W2 + 4, W2 - 4, 36, 10, 0), nB = ring8(150, 222, -W2 + 4, W2 - 4, 92, 10, 0), nC = ring8(150, 214, -W2 + 8, W2 - 8, 104, 14, 0);
+          const nDec = [
+            { p: quadOn(nA, nB, 0, 0.06, 0.24, 0.55, 0.85), n: [1, 0, 0], role: "head", halo: 15, stroke: INK, sw: 0.7 }, { p: quadOn(nA, nB, 0, 0.76, 0.94, 0.55, 0.85), n: [1, 0, 0], role: "head", halo: 15, stroke: INK, sw: 0.7 },
+            { p: quadOn(nA, nB, 0, 0.28, 0.72, 0.25, 0.95), n: [1, 0, 0], fill: "#1d2124", stroke: INK, sw: 0.7 }, ...[0.38, 0.5, 0.62, 0.74, 0.86].map((v) => ({ p: [onBand(nA, nB, 0, 0.3, v), onBand(nA, nB, 0, 0.7, v)], n: [1, 0, 0], open: true, stroke: "#9ba1a6", sw: 1.1 })),
+            { p: quadOn(nA, nB, 1, 0.2, 0.8, 0.5, 0.7), n: [0.7, 0, -0.7], role: "ind", halo: 7 }, { p: quadOn(nA, nB, 7, 0.2, 0.8, 0.5, 0.7), n: [0.7, 0, 0.7], role: "ind", halo: 7 },
+            ...[[2, -1], [6, 1]].map(([i, s]) => ({ p: [onBand(nA, nB, i, 0.05, 0.8), onBand(nA, nB, i, 0.95, 0.8)], n: [0, 0, s], open: true, stroke: sh, sw: 0.7 }))];
+          const bon = (o2, t) => openV(o2.bonnet, t, 0.8);
+          parts.push({ when: (o2, t) => bon(o2, t) <= 0.02, M: loft([nA, nB, nC], N8), mat: { fill: col, keys: { B0: { innerOnly: true }, B1: { innerOnly: true } } }, dec: nDec });
+          parts.push({ when: (o2, t) => bon(o2, t) > 0.02, M: loft([nA, nB, nC], N8), mat: { fill: col, inner: true, innerFill: "#25282b", skip: ["top"], keys: { B0: { innerOnly: true }, B1: { innerOnly: true } } }, dec: nDec });
+          parts.push({ when: (o2, t) => bon(o2, t) > 0.02, M: box(158, 208, 50, 96, -38, 38, 6, 6), mat: { fill: "#4a4f55", lw: 1.3, layer: "front" }, dec: [
+            { p: [[176, 96.3, -34], [206, 96.3, -34], [206, 96.3, -18], [176, 96.3, -18]], n: [0, 1, 0], fill: "#1f2124", stroke: INK, sw: 0.5 }, // the battery
+            { p: [[180, 96.5, -31], [184, 96.5, -31], [184, 96.5, -28], [180, 96.5, -28]], n: [0, 1, 0], fill: "#c8102e" },
+            { p: [[198, 96.5, -31], [202, 96.5, -31], [202, 96.5, -28], [198, 96.5, -28]], n: [0, 1, 0], fill: "#9aa0a6" },
+            { p: [[164, 96.3, 6], [200, 96.3, 6], [200, 96.3, 30], [164, 96.3, 30]], n: [0, 1, 0], fill: "#6b7178", stroke: INK, sw: 0.4 }] });
+          parts.push({ when: (o2, t) => bon(o2, t) > 0.02, M: box(150, 214, 102, 106, -W2 + 8, W2 - 8, 10, 0), T: (o2, t) => Tpiv(RZl(bon(o2, t) * 62 * D2R), [150, 104, 0]), mat: { fill: col, lw: 1.8 } });
+          // the crew cab
+          cab(parts, o, { x0: 70, x1: 150, w: W2, y0: 36, belt: 106, roof: 172, xr: 138, tum: 4, col, door: [78, 146], mull: [], rearGlass: true, gcf: 6, gcr: 2 });
+          parts.push({ M: box(96, 124, 172, 178, -20, 20, 3, 3), mat: { fill: "#c98a2e", lw: 1.2 }, dec: [{ p: [[124.2, 173, -14], [124.2, 173, 14], [124.2, 177, 14], [124.2, 177, -14]], n: [1, 0, 0], role: "beacon", halo: 16 }, { p: [[95.8, 173, -14], [95.8, 173, 14], [95.8, 177, 14], [95.8, 177, -14]], n: [-1, 0, 0], role: "beacon", halo: 16 }] });
+          parts.push({ M: box(60, 68, 120, 190, W2 - 12, W2 - 4), mat: { fill: "#5a5e63", lw: 1.1 } }); // the exhaust stack
+          for (const s of [-1, 1]) mirrorArm(parts, 140, 112, W2 + 4, s, PLASTIC);
+          interior(o, parts, lines, { rows: [{ x: 104 }], sz: 26, sw: 28, y0: 56, h: 36, dx0: 136, dx1: 148, dy: 104, dz: W2 - 4 });
+          // the utility body: three tool compartments a side, a deck on top
+          const bA = ring8(BODY[0], BODY[1], -W2, W2, 38), bB = ring8(BODY[0], BODY[1], -W2, W2, BTOP);
+          const uB = (x, i) => (i === 2 ? (BODY[1] - x) / (BODY[1] - BODY[0]) : (x - BODY[0]) / (BODY[1] - BODY[0]));
+          const binV = (o2, t, s) => { const b = o2.bins; if (b == null) return 0; const side = typeof b === "object" && !Array.isArray(b) ? b.side || "both" : "both"; if (side !== "both" && (side === "left") !== (s < 0)) return 0; return openV(b, t, 0.6); };
+          const bDec = (o2, t) => {
+            const out = [lampQ(BODY[0] - 0.3, 52, 70, -W2 + 2, -W2 + 12, -1, "tail", 10), lampQ(BODY[0] - 0.3, 52, 70, W2 - 12, W2 - 2, -1, "tail", 10), lampQ(BODY[0] - 0.3, 44, 50, -W2 + 2, -W2 + 12, -1, "ind", 5), lampQ(BODY[0] - 0.3, 44, 50, W2 - 12, W2 - 2, -1, "rev", 5)];
+            for (const [i, s] of [[2, -1], [6, 1]]) {
+              const op = binV(o2, t, s);
+              for (const [a, b] of BIN_X) {
+                const q = quadOn(bA, bB, i, Math.min(uB(a + 2, i), uB(b - 2, i)), Math.max(uB(a + 2, i), uB(b - 2, i)), 0.1, 0.92);
+                if (op > 0.02) { out.push({ p: q.map((p) => [p[0], p[1], p[2] * 1.002]), n: [0, 0, s], fill: "#1c1f22", stroke: INK, sw: 0.6 });
+                  const m = (b + a) / 2, z = s * (W2 + 0.4); out.push({ p: [[m - 20, 60, z], [m + 18, 104, z]], n: [0, 0, s], open: true, stroke: "#8a5a32", sw: 2.2 }, { p: [[m + 14, 98, z], [m + 22, 106, z], [m + 26, 98, z]], n: [0, 0, s], open: true, stroke: "#9aa0a6", sw: 2 });
+                  for (let k = 0; k < 3; k++) out.push({ p: Array.from({ length: 12 }, (_, j) => { const an = (j / 12) * 2 * Math.PI; return [a + 16 + 7 * Math.cos(an), 58 + k * 2 + 9 * Math.sin(an), z]; }), n: [0, 0, s], fill: "none", stroke: "#202224", sw: 1.6 }); }
+                else { out.push({ p: q, n: [0, 0, s], fill: "none", stroke: sh, sw: 0.8 }); const hx = (a + b) / 2; out.push({ p: quadOn(bA, bB, i, Math.min(uB(hx - 5, i), uB(hx + 5, i)), Math.max(uB(hx - 5, i), uB(hx + 5, i)), 0.78, 0.84), n: [0, 0, s], fill: "#2a2d30" }); }
+              }
+            }
+            return out;
+          };
+          parts.push({ M: loft([bA, bB], N8), mat: { fill: col, keys: { top: { fill: shadeHex(col, 0.9) } } }, dec: bDec });
+          // the bin doors swung open (hinged at their front edge, outward 100°: a door standing out from the body)
+          for (const s of [-1, 1]) for (const [a, b] of BIN_X) parts.push({ when: (o2, t) => binV(o2, t, s) > 0.02, M: box(a + 2, b - 2, 46, 113, -1.2, 1.2), T: (o2, t) => TT2(Tl([0, 0, s * (W2 + 1.5)]), Tpiv(RYl(s * binV(o2, t, s) * 100 * D2R), [b - 2, 0, 0])), mat: { fill: shadeHex(col, 0.94), lw: 1.5 }, dec: [{ p: [[a + 6, 74, 0], [a + 12, 74, 0], [a + 12, 86, 0], [a + 6, 86, 0]].map((p) => [p[0], p[1], s * 1.3]), n: [0, 0, s], fill: "#2a2d30" }] });
+          // the deck rail + the boom rest at the tail
+          lines.push({ pts: [[[BODY[0] + 4, BTOP + 12, -W2 + 3], [BODY[1] - 4, BTOP + 12, -W2 + 3]], [[BODY[0] + 4, BTOP + 12, W2 - 3], [BODY[1] - 4, BTOP + 12, W2 - 3]], ...[-210, -140, -70, 0, 56].flatMap((x) => [[[x, BTOP, -W2 + 3], [x, BTOP + 12, -W2 + 3]], [[x, BTOP, W2 - 3], [x, BTOP + 12, W2 - 3]]])], st: { col: "#8d9398", w: 1.2, inkW: 0.8 } });
+          parts.push({ M: box(-206, -194, BTOP, 150, -14, 14), mat: { fill: "#5a5e63", lw: 1.3 } });
+          // the outriggers
+          const outV = (o2, t) => clamp(kvT(o2.outriggers, t, 0), 0, 1);
+          for (const s of [-1, 1]) {
+            parts.push({ M: box(-212, -188, 40, 76, s > 0 ? W2 : -W2 - 10, s > 0 ? W2 + 10 : -W2), mat: { fill: "#4a4f55", lw: 1.4 } });
+            parts.push({ M: box(-206, -194, 0, 44, -5, 5), T: (o2, t) => Tl([0, lerp(40, 0, outV(o2, t)), s * (W2 + 5)]), mat: { fill: bcol, lw: 1.4 } });
+            parts.push({ M: box(-214, -186, -2, 3, -10, 10), T: (o2, t) => Tl([0, lerp(40, 0, outV(o2, t)), s * (W2 + 5)]), mat: { fill: "#2a2c2f", lw: 1.2 } });
+          }
+          // the pedestal + turntable, the boom (outer + telescoping inner), the bucket
+          parts.push({ M: shift(cylY(19, BTOP, 150, 14), [PX, 0, 0]), mat: { fill: "#5a5e63", lw: 1.5 } });
+          parts.push({ M: cylY(25, -12, -2, 16), T: (o2, t) => Tl([PX, PY, 0], RYl(boomAt(o2, t).yawR)), mat: { fill: bcol, lw: 1.5 } });
+          parts.push({ M: box(-22, 22, -26, -6, -14, 14), T: (o2, t) => Tl([PX, PY, 0], RYl(boomAt(o2, t).yawR)), mat: { fill: shadeHex(bcol, 0.85), lw: 1.4 } });
+          parts.push({ M: box(-16, L_OUT, -10, 10, -10, 10, 0, 0), T: (o2, t) => boomAt(o2, t).Bm, mat: { fill: bcol, lw: 1.9 }, dec: [{ p: [[20, 10.3, -6], [L_OUT - 10, 10.3, -6], [L_OUT - 10, 10.3, 6], [20, 10.3, 6]], n: [0, 1, 0], fill: shadeHex(bcol, 1.08) }] });
+          parts.push({ M: box(0, L_IN, -7, 7, -7, 7), T: (o2, t) => boomAt(o2, t).In, mat: { fill: o.innerColor || "#f1efe4", lw: 1.6 }, dec: [{ p: [[L_IN - 24, 7.3, -7], [L_IN - 4, 7.3, -7], [L_IN - 4, 7.3, 7], [L_IN - 24, 7.3, 7]], n: [0, 1, 0], fill: bcol }] });
+          // the bucket (level): two-man fibreglass box, a darker rim, the control box on its lip, the hanger bracket
+          parts.push({ M: box(4, 50, -70, -8, -32, 32, 4, 4), T: (o2, t) => boomAt(o2, t).Bk, mat: { fill: kcol, lw: 2 }, dec: [
+            ...[[0, 1], [0, -1]].map(([, s]) => ({ p: [[6, -16, s * 32.3], [48, -16, s * 32.3], [48, -10, s * 32.3], [6, -10, s * 32.3]], n: [0, 0, s], fill: shadeHex(kcol, 0.72) })),
+            { p: [[50.3, -16, -30], [50.3, -16, 30], [50.3, -10, 30], [50.3, -10, -30]], n: [1, 0, 0], fill: shadeHex(kcol, 0.72) }, { p: [[3.7, -16, -30], [3.7, -16, 30], [3.7, -10, 30], [3.7, -10, -30]], n: [-1, 0, 0], fill: shadeHex(kcol, 0.72) },
+            { p: [[6, -7.7, -30], [48, -7.7, -30], [48, -7.7, 30], [6, -7.7, 30]], n: [0, 1, 0], fill: "#1a1c1e", stroke: INK, sw: 0.6 }] });
+          parts.push({ M: box(-6, 8, -14, 4, -8, 8), T: (o2, t) => boomAt(o2, t).Bk, mat: { fill: "#4a4f55", lw: 1.4 } });
+          parts.push({ M: box(4, 14, -6, 4, -22, -6), T: (o2, t) => boomAt(o2, t).Bk, mat: { fill: "#2a2c2f", lw: 1.1 } }); // the controls
+          // the lift ram (pedestal → under the outer boom) + the lanyard
+          lines.push({ pts: (o2, t) => { const B = boomAt(o2, t), a = TPt(Tl([PX, 0, 0], RYl(B.yawR)), [-30, 132, 0]), b = TPt(B.Bm, [92, -10, 0]); return [[a, b]]; }, st: { col: "#c7ccd0", w: 4.2, inkW: 1.2 } });
+          lines.push({ when: (o2) => !!o2.lanyard, pts: (o2, t) => { const B = boomAt(o2, t), a = TPt(B.Bm, [B.tipX - 4, -6, 0]), b = TPt(B.Bk, [26, -26, 0]); return [[a, v3.lerp(a, b, 0.5).map((v, i) => (i === 1 ? v - 4 : v)), b]]; }, st: { col: "#d24a1c", w: 1.6, inkW: 0.6 } });
+          const wheels = wheelSet([{ x: 176, r: 26, w: 22, z: W2 - 12, steer: 1, lug: true, spokes: 8 }, { x: 176, r: 26, w: 22, z: -W2 + 12, steer: 1, lug: true, spokes: 8 }, { x: -116, r: 26, w: 20, z: W2 - 22, dual: true, lug: true, spokes: 8 }, { x: -116, r: 26, w: 20, z: -W2 + 22, dual: true, lug: true, spokes: 8 }], o.tyre || TYRE, o.rims || "#c3c8cc");
+          const extra = (E, o2, t, P, D) => {
+            for (const w of wheels) { const s = Math.sign(w.z); addFlat(D, P.T, [{ p: archPts(w.x, w.r, w.r * 1.25, 22, s * (W2 + 0.3)), n: [0, 0, s], fill: "#17191b", stroke: INK, sw: 0.8 }], [w.x, w.r, w.z], 3); }
+            exhaust37(o2, t, P, D);
+          };
+          return { parts, lines, wheels, extra, ownExhaust: true };
+        } };
+      // the exhaust: grey puffs while running, black coughs while starting
+      function startOf(o) { if (o.start == null) return null; const S0 = typeof o.start === "number" ? { at: o.start } : o.start; return { at: S0.at ?? 0, cough: S0.cough ?? 1.1 }; }
+      function exhaust37(o, t, P, D) {
+        const K = V24.KIND.line_truck, ex = K.exhaust, base = TPt(P.T, ex.p), st = startOf(o);
+        const puff = (age, k, size, colr, op) => { const w = v3.add(base, [0, age * 46 * P.kS, 0]), q = PJ(P.C, w), pxu = (P.kS * P.C.F) / Math.max(P.C.dmin, w[2]); D.fx.push({ d: circD([q[0] + (k % 2 ? 3 : -3) * pxu * age, q[1]], (3 + age * size) * pxu), fill: colr, op: op * (1 - age), stroke: "none", sw: 0 }); };
+        if (st && t >= st.at && t < st.at + st.cough + 1.6) for (const b of [st.at + 0.35, st.at + 0.75, st.at + st.cough]) { const age = (t - b) / 1.4; if (age >= 0 && age < 1) for (let k = 0; k < 3; k++) puff(clamp(age + k * 0.08, 0, 0.99), k, 22, "#1f2022", 0.75); }
+        if (P.run) for (let k = 0; k < 5; k++) { const age = (t * 1.3 + k / 5) % 1; puff(age, k, 10, ex.col, 0.45); }
+      }
+      // ---------------------------------------------------------------- 2-D table (seats for the runtime; the drawing is always 3-D)
+      VEH.line_truck = { L: 450, color: WH, wheels: [[-116, 26], [176, 26]], seats: { driver: [112, -50], passenger: [112, -50], bucket: [-250, -70], bucket2: [-250, -70], bed: [-120, -BTOP] },
+        seatPose: { driver: "drive", bucket: "stand", bucket2: "stand", bed: "stand" }, front: ["bucket", "bucket2", "bed"],
+        body: "M-228,-38 L-228,-120 L64,-120 L70,-172 L138,-172 L150,-106 L214,-104 L222,-92 L222,-36 Z", glass: "M76,-166 L136,-166 L146,-110 L76,-110 Z", glassFill: "#1b2026", glassAlpha: 0.85,
+        light: [222, -60], exhaust: [64, -190],
+        riderCut(o, sk) { return /^bucket/.test(sk) ? { y: -70 - 62 } : null; } };
+      Object.defineProperty(VEH.line_truck, "m24seats", { value: Object.keys(V24.KIND.line_truck.seats), enumerable: false, configurable: true });
+      // every line truck is 3-D; `start` = runs after the cough; bonnet etc. need nothing more
+      { const F = OBJ.vehicle, mk = F.make; F.make = (g, o, id) => { if (isLT(o)) { if (o.mesh == null) hidT(o, "mesh", true); const st = startOf(o); if (st && o.run == null && !o.dead) hidT(o, "run", [[st.at + st.cough, 1e9]]); if (st && !o._bump37) { hidT(o, "_bump37", true); hidT(o, "bump", [...(o.bump || []), st.at + 0.35, st.at + 0.75, st.at + st.cough]); } if (o.dead) { hidT(o, "lights", null); } } return mk(g, o, id); }; }
+      // ---------------------------------------------------------------- the bucket riders: ride the boom (V24.rider wrapped for this kind)
+      const bucketW = (o, sk, A, t) => { const P = V24.pose(o, t), B = boomAt(o, t), st = SEATB[sk] || SEATB.bucket, q = [st[0] + (A ? A.seatDx || 0 : 0), st[1] - (A ? A.seatDy || 0 : 0), st[2] + (A ? A.seatDz || 0 : 0)]; return { P, B, w: TPt(TT2(P.T, B.Bk), q) }; };
+      { const r0 = V24.rider; V24.rider = function (o, sk, A, cur, t, S) {
+        r0.call(this, o, sk, A, cur, t, S);
+        if (!isLT(o) || !/^bucket/.test(String(sk || ""))) return;
+        const { P, B, w } = bucketW(o, sk, A, t), sp = PJ(P.C, w);
+        cur.x = sp[0]; cur.y = sp[1]; cur.rideS = (P.kS * P.C.F) / Math.max(P.C.dmin, w[2]); cur.rideRot = 0;
+        const out = TPt(TT2(P.T, B.Bk), [80, -70, 0]), so = PJ(P.C, out); cur.face = (A.rideFace || 1) * (Math.sign(so[0] - sp[0]) || P.face || 1);
+        cur.z = w[2] < P.c[2] ? P.z + 1 : P.z - 2;
+      }; }
+      const BOARD = window.H2Stage.BOARD;
+      if (BOARD && BOARD.E24 && !BOARD.E24.line_truck) BOARD.E24.line_truck = () => ({ front: { type: "door", x: 112, y: 36, part: "cab", leaf: [78, 146, 36, 106], high: true, seats: ["driver", "passenger"] }, bucket: { type: "step", x: -250, y: 70, end: -1, high: true, seats: ["bucket", "bucket2"], stand: true }, bed: { type: "step", x: -150, y: BTOP, end: -1, high: true, seats: ["bed"], stand: true } });
+      // ---------------------------------------------------------------- planners' helpers + foley
+      const ltOf = (S, id) => { const ob = S && S.objs.find((x) => isLT(x.o) && x.o.id === id); return ob ? ob.o : null; };
+      E037B.truck = {
+        boom: (o, t) => { const B = boomAt(o, t); return { slew: B.slew, elev: B.elev, ext: B.ext }; },
+        bucketPt: (S, id, t) => { const o = ltOf(S, id); if (!o || !o._v24) return null; const { P, w } = bucketW(o, "bucket", null, t), sp = PJ(P.C, [w[0], w[1], w[2]]); const c = PJ(P.C, TPt(TT2(P.T, boomAt(o, t).Bk), [28, -70, 0])); void sp; return c; },
+        tipPt: (S, id, t) => { const o = ltOf(S, id); if (!o || !o._v24) return null; const P = V24.pose(o, t); return PJ(P.C, TPt(P.T, boomAt(o, t).tip)); },
+        SEATB,
+      };
+      EVB.push((S) => {
+        const out = [];
+        for (const ob of S.objs) {
+          const o = ob.o; if (!isLT(o)) continue; const x = o.x ?? 960, D = S.shotDur || 10, k = (n, t) => `lt37_${o.id || "lt"}_${n}_${Math.round(t * 100)}`;
+          const st = startOf(o); if (st) { out.push({ T: st.at, g: "engine-crank", x, vol: 0.8, why: "starter cranks", key: k("crank", st.at) }, { T: st.at + st.cough, g: "engine-catch", x, vol: 0.85, why: "engine catches", key: k("catch", st.at) }); }
+          // the boom moving: the hydraulics whine at the start of every change of slew / elev / ext
+          const b = o.boom || {}; let was = false;
+          for (let t = 0; t <= D; t += 0.1) { const mv = ["slew", "elev", "ext"].some((n) => Array.isArray(b[n]) && Math.abs(kvT(b[n], t + 0.1, 0) - kvT(b[n], t, 0)) > 0.01); if (mv && !was) out.push({ T: +t.toFixed(2), g: "forklift-hydraulic", x, vol: 0.7, why: "boom hydraulics", key: k("boom", t) }); was = mv; }
+          for (const [a] of Array.isArray(o.rattle) ? o.rattle : []) out.push({ T: a, g: "boom-rattle", x, vol: 0.75, why: "boom rattles", key: k("rattle", a) });
+          const edge = (key, g1, g0, du) => { const v = o[key]; if (v == null) return; let p = openV(v, 0, du); for (let t = 0.05; t <= D; t += 0.05) { const c = openV(v, t, du); if (c > 0.05 && p <= 0.05) out.push({ T: +t.toFixed(2), g: g1, x, vol: 0.6, why: key + " opens", key: k(key + "o", t) }); if (c < 0.05 && p >= 0.05 && g0) out.push({ T: +t.toFixed(2), g: g0, x, vol: 0.7, why: key + " shuts", key: k(key + "c", t) }); p = c; } };
+          edge("bonnet", "bonnet-open", "bonnet-slam", 0.8); edge("bins", "bin-latch", "bin-latch", 0.6); edge("outriggers", "forklift-hydraulic", null, 1);
+        }
+        return out;
+      });
+    }
+  }
+  // ---- H2-E037 engine pass B · 2. the line truck END
+
   // ================================================================ H2-E040 v09 ENGINE EXTRAS · TRANSPORT PLANE, PARACHUTE SWARM, SLING, CAP (stage, 2026-11-26)
   // Opt-in by OBJ type only (zero effect on existing regress/smoke sets):
   //   OBJ transport_plane · OBJ chute_wave · OBJ rifle_sling · OBJ loose_cap
