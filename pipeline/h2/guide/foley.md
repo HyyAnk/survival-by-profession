@@ -126,3 +126,12 @@ crawling slowly"); until then those groups use their other sources. FOLEY_V unch
 `wx-flap`, `wx-tree-split`, `wx-fire-hiss`, `wx-umbrella`. A cue's class is its group's (rain / wind / sandst / blizzard / whirl / hail / gust /
 thunder …, `foley-lib.weatherClass`): a planned rain / wind / thunder cue covers it (a loop or `amb-` bed: the rest of the shot; a `storm` bed
 covers rain + wind); `foleyFor(cues, sfx, dur, beds)` also drops weather beds of a class the scene's own bed already plays (`beds` = its names).
+
+## H2-E037 pass B (2026-11-29)
+`H2Stage.E037B.events(S)` (one block in foley.mjs, no FOLEY_V bump: only the new objects / steps make events): `knock-tap` / `knock-heavy` (step
+`knock_code`, one per mark) + `lk-bolt` (its `answer.bolts`), the line truck (`engine-crank`, `engine-catch`, `forklift-hydraulic` at each boom
+move, `boom-rattle`, `bonnet-open` / `bonnet-slam`, `bin-latch`), the arc flash (`arc-crackle` before, `arc-flash-boom`, `glass-rattle` with a
+`window`, `fire-roar` when the fires catch), `yard-hum`, `clamp-on` (each `ground_cables` cable's `at`), `lamp-buzz` (a code / lit lamp line
+coming on), `arc-crackle` (a `live` fallen line). New groups in `pipeline/foley-kit.mjs` — build the kit in the main checkout after the merge
+(`node pipeline/foley-kit.mjs`). SFX fill wanted: knuckle-tap-steel-door, arc-flash-whiteout-boom, bucket-truck-boom-whine,
+sodium-streetlight-strike-buzz.
