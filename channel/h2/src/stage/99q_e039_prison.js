@@ -123,9 +123,9 @@
     OBJ.body_pile = {
       make(g, o) { const E = { G: el("g", {}, g) }; E.mound = el("path", { stroke: "none" }, E.G); E.base = el("path", { stroke: "none" }, E.G); E.bodies = el("g", {}, E.G); E.smoke = Array.from({ length: 14 }, () => el("circle", { fill: "#55585b", opacity: 0 }, E.G)); return E; },
       draw(E, o, t, on, S) {
-        S = S || o._stage; const a = o.from || [600, 800], b = o.to || [1300, 800], burnt = o.burnt !== false, mid = lerpP(a, b, 0.5), ms = scaleAt(S.plate, mid[1], mid[0]);
+        S = S || o._stage; const a = o.from || [600, 800], b = o.to || [1300, 800], burnt = o.burnt !== false, mid = lerpP(a, b, 0.5), ms = o.s ?? scaleAt(S.plate, mid[1], mid[0], o.ground); // motion 51 pass: `s` / `ground` (a named stage ground) set the pile's size
         sortQ(S, o, o.z ?? Math.max(a[1], b[1]) + 2); E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
-        const H = pxM(S, mid[0], mid[1], Math.max(0, kvQ(o.h, t, 1.2))), Dp = pxM(S, mid[0], mid[1], o.depth ?? 1.4) * 0.35, N = 28, top = [], bot = [], mid30 = [];
+        const H = (Math.max(0, kvQ(o.h, t, 1.2)) * 100 / 1.8) * ms, Dp = ((o.depth ?? 1.4) * 100 / 1.8) * ms * 0.35, N = 28, top = [], bot = [], mid30 = [];
         const envAt = (u) => Math.pow(Math.sin(Math.PI * clamp(u * 1.08 - 0.04, 0, 1)), 0.55);
         for (let i = 0; i <= N; i++) { const u = i / N, f = lerpP(a, b, u), env = envAt(u), bump = 1 + 0.08 * Math.sin(u * 23 + (o.seed || 1)) + 0.05 * Math.sin(u * 51); top.push([f[0], f[1] - H * env * bump]); bot.push([f[0], f[1] + Dp * env]); mid30.push([f[0], f[1] - H * env * 0.22]); }
         // pass B (owner: "a brown mud mound with dots"): only a dark shadow inside the heap (the gaps between the bodies) and a thin dark base;
@@ -505,7 +505,7 @@
       // crowd phase climb_over → move with an arc (members spilling over the fallen)
       for (const cw of S.crowds) { const C = cw.C; for (const P of Array.isArray(C.phases) ? C.phases : []) if (P && P.behavior === "climb_over" && !P._co39) { hidQ(P, "_co39", true); P.behavior = "move"; P.go = { gait: "shamble", arc: P.arc ?? 46, ...(P.go || {}) }; if (P.go.arc == null) P.go.arc = 46; } if (C.behavior === "climb_over") { C.behavior = "move"; C.go = { gait: "shamble", arc: C.arc ?? 46, ...(C.go || {}) }; } hidQ(C, "_kills", null); }
       // body_pile climb grounds
-      for (const ob of S.objs) { const o = ob.o; if (o.type === "body_pile" && o.climb !== false && o.id) { const a = o.from || [600, 800], b = o.to || [1300, 800], m = lerpP(a, b, 0.5), px = scaleAt(S.plate, m[1], m[0]) * 100; st.grounds = (st.grounds || []).concat([{ id: o.id, only: true, ground: [[0, px], [2000, px]] }]); STAGE_GROUNDS = st.grounds; } } // S.shot.stage is the shot's own copy (pct)
+      for (const ob of S.objs) { const o = ob.o; if (o.type === "body_pile" && o.climb !== false && o.id) { const a = o.from || [600, 800], b = o.to || [1300, 800], m = lerpP(a, b, 0.5), px = (o.s ?? scaleAt(S.plate, m[1], m[0], o.ground)) * 100; st.grounds = (st.grounds || []).concat([{ id: o.id, only: true, ground: [[0, px], [2000, px]] }]); STAGE_GROUNDS = st.grounds; } } // S.shot.stage is the shot's own copy (pct)
       // cell_doors → one slidedoor per name
       for (const ob of S.objs.slice()) {
         const o = ob.o; if (o.type !== "cell_doors" || !Array.isArray(o.doors) || !OBJ.slidedoor) continue;

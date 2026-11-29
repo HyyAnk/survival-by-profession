@@ -67,7 +67,7 @@ for (const s of shots) {
   // walking through: the feet of every actor sampled at 10 fps, against every obstacle's foot line
   const obs = Object.values(C.obstacles(S)).filter((o) => !o.K.vert && o.kind !== "roof_edge");
   const plans = S._clPlans || [];
-  const prev = {}, said = new Set();
+  const prev = {}, said = new Set(), lineAt = new Map();
   for (let t = 0; t <= dur + 1e-6; t += 0.1) {
     try { E.render(S, t); } catch (e) { add("WARN", s, "-", `render failed at ${t.toFixed(1)} s: ${e.message}`); break; }
     for (const A of S.list) {
@@ -75,7 +75,11 @@ for (const s of shots) {
       const p = [c.x, c.y], q = prev[A.key]; prev[A.key] = p;
       if (!q || (typeof c.ground === "string" && c.ground.startsWith("ob:"))) continue;
       for (const ob of obs) {
-        const u = segX(q, p, ob.line[0], ob.line[1]); if (u == null) continue;
+        // integration pass 2026-11-29: a furniture heap (gun_rack / `obstacle: true`) is measured at the climb step; earlier frames read its
+        // foot line where the piece is at that frame (it may still stand elsewhere before it is dragged / toppled)
+        let line = ob.line;
+        if (ob.src === "obj" && ob.obj && ob.obj.type === "furniture" && E.H2Stage.GUNRACK) { const k = ob.name + "@" + t.toFixed(1); if (!lineAt.has(k)) { const r = E.H2Stage.GUNRACK.obAt(S, ob.obj, t); lineAt.set(k, r && r.line); } line = lineAt.get(k) || ob.line; }
+        const u = segX(q, p, line[0], line[1]); if (u == null) continue;
         if ((ob.gaps || []).some(([a, b]) => u >= a && u <= b)) continue;
         if (C.stands && !C.stands(ob, t)) continue; // a drawn fence that has gone down
         if (pushDown(S, ob, t)) continue; // E039 backlog: a plates_meta pushable / pushable object of the same name pushed over earlier in the shot

@@ -3280,3 +3280,21 @@ signal-lamp object with its own 8 wpm timing.)
   tool: "marker", quad on the crown }` (the one allowed text: a prop); the powerhouse door's bolts = locks.md `bolt` / `slide_bolt` (or the
   knock's `answer`); the spillway panel's dust = `writing { surface: "window" }` finger marks / a grey `screen`.
 - Rig: props `cable_coil`, `ground_clamp`; poses `knock_up`, `knock_hit`, `bucket_ctrl` (hands on the bucket levers), `clamp_up`, `coil_carry`.
+
+## Motion 51 (2026-11-29) — plate doors that stop hiding people, 2-D vehicle paths
+
+At cast / shot motion ≥ 51 (`99zh_integration51.js`; full notes docs/h2-engine-passes.md "Motion 51"):
+- **A shut plate door draws nothing.** A `hinge` / `slidedoor` with `door` (leaf or slide, painted closed) at `open` 0 and not shaking leaves the
+  plate as painted — someone standing behind a barred gate shows between the bars. No plan change: put the figure behind the gate (feet above
+  the door's z) and the plate's bar cut-out covers them where the bars are.
+- **An open door cuts its occluder.** While it is open, the plate occluder in the door's plane loses the closed quad (people stand in / walk
+  through the open gate in front of the opening, not behind painted bars that have swung away). Name the occluders yourself with
+  `cuts: ["rail_bars"]` on the object (or in plates_meta `doors[name].cuts`); `cuts: false` keeps them whole; `cutZ` (40 px) widens the plane.
+  The swinging leaf itself is still an opaque copy of the painted leaf (a barred leaf hides who is right behind it while it swings: let them
+  wait until it is open, or use `seeThrough` with the plate's `__iron.png`).
+- **Painted-open slide doors** (any level): `kind: "slide"`, `painted: "open"` in plates_meta — the leaf slides back over the opening as `open`
+  goes 1 → 0 (default 1 = as painted); the wall it leaves is copied from one leaf further along the wall (`patch: { from: [dx, dy] }` overrides).
+- **2-D vehicles drive a `path`** (bus, ob_truck, lorry … — any kind without a 3-D mesh): `path: { points, dur | speed, ramp?, ease? }` or
+  `legs: [...]` like the 3-D vehicles (guide/vehicles.md); one `face` for the shot (the first leg's direction unless you write it). Below
+  motion 51 the path is ignored — use `moves`.
+- OBJ `body_pile` takes `s` / `ground` (any level).

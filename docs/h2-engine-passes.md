@@ -101,6 +101,35 @@ Each level is also a per-shot field for an older level — `guide/everyday-actin
   `episodes/H2-E039_arms-dealer_zombie/h2/_demo/briefing_demo.json`. Gate: director-check **TALK** (≥ 18 s of talk only on one plate,
   guide/director.md).
 
+## Motion 51 (2026-11-29, integration pass: E039 / E040 backlog) + action fusing (opt-in)
+
+- **Motion 51** (`channel/h2/src/stage/99zh_integration51.js`, gate `S.m51`; wrapped OBJ `hinge` / `slidedoor` / `rolldoor` draws + mount hooks
+  `doors51` (post) / `path2d51` (pre)): (1) **a shut plate door draws nothing** — a leaf / slide door painted CLOSED, at `open` ≈ 0 and not
+  shaking, no longer lays its opaque copy of the plate (the painted bars AND what is painted behind them) at the door's z, so someone standing
+  behind a barred gate shows between the bars (the plate's own bar cut-out does the rest). (2) **an open door cuts its occluder** — while the
+  door is open, a plate occluder in the door's plane (`|f.z − door z| ≤ cutZ` (40 px) that covers the closed quad; or the ids in the door's /
+  object's `cuts: [...]`) gets the closed quad masked out, and a door painted on its occluder (`E.cover`, 20d) puts its opening back under the
+  actors — people standing in / walking through the open gate no longer vanish behind the painted bars of a leaf that has swung away
+  (E039 armoury gate). `cuts: false` keeps the occluders whole; `seeThrough` doors are left as they were. (3) **2-D vehicle `path` / `legs`**
+  — a vehicle without a 3-D mesh (bus, ob_truck, lorry …) lays its path out as a smooth curve in stage px and drives it as `moves` (`dur` eased
+  or `speed` + `ramp`, like motion 24); one `face` per shot (the first leg's direction unless written). Before, the path was ignored.
+- **No level (crashed before / opt-in keys):** a `kind: "slide"` door with `painted: "open"` works (it threw in makePlateDoor): the leaf is cut from
+  where it stands painted (the quad moved `dir × travel` along the wall), slides back over the opening as `open` goes 1 → 0 (default 1 = as
+  painted), the wall it uncovers is the plate one leaf further along (or `patch.from`). OBJ `body_pile` takes `s` (scale) and `ground` (a named
+  stage ground), also for its climb ground.
+- **Gates:** cross-check reads a furniture heap obstacle (gun_rack / `obstacle: true`) frame by frame (`H2Stage.GUNRACK.obAt`): a walk through
+  the rack while it still stands is THROUGH, a walk over where it will only lie later is not. push-check: a furniture piece with `lay` side /
+  side_r / back / front is down from the start (no CROSS for a path over it).
+- **Action fusing** (`pipeline/h2/fuse-takes.mjs`, opt-in: cast.json `fuse_action: 1` — h2-init writes it — or `--action`; episodes already
+  rendered keep their takes): (a) a boundary with a moving road vehicle / tractor (with an `id`) fuses — ONE vehicle object per id across the take:
+  `moves` joined (a ≤ 30 px drift gets a 0.12 s bridge), `path` → `legs`, timed keys shifted (`run` / `lights` / `beacon` / `brake` / `smoke` / `on` …
+  as windows, `[[t, v]]` keys by their time, a scalar = a constant key from that shot's start); the cut stays on a jump > 30 px, a 2-D face flip,
+  a path / moves mix, a fixed key that changes (`vehicle:<id>(why)`) or a vehicle that leaves while in view (`vehicle-gone`); boats / helicopters
+  keep the cut. (b) a boundary into a shot with blows fuses under the **melee guard**: after the take is built, every blow of each entered shot
+  (strike / combo / fend / pin / trip / takedown / clinch / slam with a `target`) is rendered at its contact in the shot's own render and in the
+  take; an attacker → target offset that moved more than max(8 px, 0.06 figure heights) keeps the cut at that boundary
+  (`melee-reach:<a>><t>(<px>)`). E039 trial: 302 → 318 shots fused, 17 melee boundaries kept by the guard.
+
 ## Darkness + light beams (2026-11-28, no motion level, opt-in)
 
 - **Engine** `channel/h2/src/stage/99zd_dark.js` (+ one export line in `94a_motion_28_30.js`: `H2_M29.lights` = the motion-29 light list,
