@@ -207,6 +207,16 @@ const R = {
   "yard-hum": { mix: "soft", opt: ["--first", "--len", "2.8"], src: ["amb-substation-hum-night", "transformer-hum-rise"] },
   "clamp-on": { mix: "soft", opt: ["--first", "--len", "0.7"], src: ["cable-clamp-terminal", "battery-clamp-on"] },
   "lamp-buzz": { mix: "soft", opt: ["--first", "--len", "1.6"], src: ["streetlights-on-hum", "lamp-click-buzz", "electric-buzz-flicker"] },
+  // H2-E037 pass E (2026-11-30; engine H2Stage.E037E.events, heard through pass B's E037B block in pipeline/h2/foley.mjs): the yard's hum
+  // rising (yard_corona), each arc jump of an arc_chain, the grounding cables whipping / burning through, the arc flash's shockwave thump,
+  // hot steel ticking as it cools (yard_burn). Existing groups reused: arc-crackle, arc-crackle-big, lamp-buzz, cp-glass-crack, fire-roar;
+  // the transformer bursts are motion-45 explosions (their bangs come from the blast foley). SFX fill wanted (missing sources):
+  // arc-jump-zap-big, cable-burn-through-snap, shockwave-thump-low, hot-steel-cooling-ticks.
+  "hum-rise": { mix: "soft", opt: ["--first", "--len", "2.8"], src: ["transformer-hum-rise", "charge-hum-rise", "amb-substation-hum-night"] },
+  "arc-zap": { mix: "loud", opt: ["--first", "--len", "1.2"], src: ["arc-jump-zap-big", "electric-arc-crackle", "welding-arc-crackle", "zap-burn-crowd"] },
+  "cable-whip-snap": { mix: "normal", opt: ["--first", "--len", "1.4"], src: ["cable-burn-through-snap", "winch-cable-snap", "chain-snap-gate"] },
+  "shock-thump": { mix: "loud", opt: ["--first", "--len", "2.2"], src: ["shockwave-thump-low", "bridge-blast", "fuel-explosion-big"] },
+  "metal-cool-tick": { mix: "soft", opt: ["--first", "--len", "2.6"], src: ["hot-steel-cooling-ticks", "brake-cool-tick", "metal-creak-settle"] },
   // locks pass (2026-11-24; engine H2Stage.LOCKS.events → pipeline/h2/foley.mjs): keys, a key turning / missing, bolts, padlocks, a locked
   // door / a chained gate rattling, a round off a padlock, a jamb splintering, a crowbar, picks, a keypad, a bar dropped into its brackets
   "lk-jingle": { mix: "soft", opt: ["--first", "--len", "0.7"], src: ["keys-jingle", "key-ring-jingle", "keys-jingle-small", "keys-jingle-soft"] },
