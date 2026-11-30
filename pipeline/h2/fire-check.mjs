@@ -69,4 +69,4 @@ for (const i of bad) console.log(`${i.code.padEnd(11)} ${i.shot} (${i.at}) ${i.m
 const sum = bad.length ? `fire-check: ${bad.length} problem(s) in ${n} small-fire shot(s) (${[...new Set(bad.map((i) => i.code))].join(" / ")})` : `fire-check: clean (${n} small-fire shot(s))`;
 console.log(sum);
 if (args.json) writeJson(path.resolve(String(args.json)), { summary: sum, issues: bad });
-process.exit(bad.length ? 1 : 0);
+process.exit(bad.length && !args.report ? 1 : 0);

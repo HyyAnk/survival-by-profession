@@ -124,4 +124,4 @@ const issues = rows.filter((r) => r.code !== "INFO");
 for (const r of rows) console.log(`${r.code} ${r.id} · ${r.vt}${r.t != null ? ` (+${r.t}s)` : ""} · ${r.who}: ${r.msg}`);
 console.log(issues.length ? `stealth-check: ${issues.length} issue(s) in ${todo.length} stealth shot(s)` : `stealth-check: clean (${todo.length} stealth shot(s))`);
 if (JOUT) fs.writeFileSync(JOUT, JSON.stringify(rows, null, 1));
-process.exit(issues.length ? 1 : 0);
+process.exit(issues.length && !args.includes("--report") ? 1 : 0);

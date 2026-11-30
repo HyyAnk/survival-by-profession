@@ -138,4 +138,4 @@ const lines = rows.map((r) => `${r.code.padEnd(7)} ${r.id} · ${r.vt} · ${r.key
 if (args.includes("--report") || rows.length <= 60) for (const l of lines) console.log(l); else { for (const l of lines.slice(0, 60)) console.log(l); console.log(`… ${rows.length - 60} more (--report)`); }
 const cnt = {}; for (const r of rows) cnt[r.code] = (cnt[r.code] || 0) + 1;
 console.log(`injury-check: ${nShots} shot(s) with injuries · ${rows.length ? Object.entries(cnt).map(([k, v]) => `${k} ${v}`).join(" · ") : "clean"}`);
-process.exit(rows.length ? 1 : 0);
+process.exit(rows.length && !args.includes("--report") ? 1 : 0);

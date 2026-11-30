@@ -77,4 +77,4 @@ for (const r of rows) console.log(`${r.code.padEnd(8)} ${r.id} ${r.vt}${r.who ? 
 const byCode = rows.reduce((m, r) => ((m[r.code] = (m[r.code] || 0) + 1), m), {});
 console.log(`dark-check: ${todo.length} dark shot(s) — ${rows.length ? Object.entries(byCode).map(([k, v]) => `${k} ${v}`).join(" · ") : "clean"}`);
 if (JOUT) fs.writeFileSync(JOUT, JSON.stringify(rows, null, 1));
-process.exit(rows.length ? 1 : 0);
+process.exit(rows.length && !args.includes("--report") ? 1 : 0);

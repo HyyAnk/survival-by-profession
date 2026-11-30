@@ -2,15 +2,18 @@
 // H2 — Pre-render QA Gate (2026-11-30 P0).
 // Summarizes every h2/*_check.json + build_report.json before burning GPU render time:
 //   - Tier 1 (BLOCK): high-confidence mechanical / visual defects (text crop, skate/flip/slow, pose pop, seat pop,
-//     missing assets, dark unlit contact, broken locks/restraints/fire/boat/injury, armed ally idle).
-//     Must be fixed, or explicitly waived per shot/code with a recorded reason in h2/qa_waivers.json.
-//   - Tier 2 (REVIEW): heuristic / context-sensitive checks (pop-check, cross-check, push-check, threat-check,
-//     fight-read RUSH, action-detail non-ARMED, fight-tempo/level/variety, tired-check, stealth, weather, framing).
+//     mid-frame pop-in/vanish, missing assets, dark unlit contact, broken locks/restraints/fire/boat/injury, armed
+//     ally idle, crashed gate). Must be fixed, or explicitly waived ONE SHOT AT A TIME (`--waive gate:code:shot_id
+//     --reason "..."`; wildcards `*` and `--waive-gate` are forbidden for BLOCK codes; `CRASH` is unwaivable).
+//   - Tier 2 (REVIEW): heuristic / context-sensitive checks (cross-check, push-check, threat-check, fight-read RUSH,
+//     action-detail non-ARMED, fight-tempo/level/variety, tired-check, stealth, weather, framing).
 //     Must be fixed OR acknowledged with a recorded reason in h2/qa_waivers.json (per shot, code, or gate).
-//   - Waivers bind to each shot's stage hash (`shot_hash` / `shots_hashes` / `plan_hash`) so editing a shot
-//     automatically expires its waiver and forces re-inspection.
-//   - Enforcement in render.mjs / render-chunks.mjs is opt-in via `cast.json` `gate: 1` (written by h2-init for new
-//     episodes) or `--gate`, so already-rendered legacy episodes remain patchable.
+//   - Freshness: stale reports (any report older than shots.json, `--no-gates`, or plan/plates_meta/fg/cast/engine
+//     changed since last `h2-merge`) ALWAYS block render (`ok: false`).
+//   - Waivers bind to each shot's hash (stage + duration + plate meta/fg + cast + engine) so editing a shot, re-measuring
+//     a plate, editing cast, or rebuilding the engine automatically expires affected waivers.
+//   - Enforcement in render.mjs / render-chunks.mjs / render-patch.mjs is opt-in via `cast.json` `gate: 1` (written by
+//     h2-init for new episodes) or `--gate`, so already-rendered legacy episodes remain patchable.
 //   - INFO: soft advisories (SWAY, SLOWBLOW, NOBREATH, framing openers, uniform ext warnings, dropped loop cues).
 //
 // Usage:
@@ -18,11 +21,12 @@
 //   node pipeline/h2/h2-gate.mjs <EP | dir> --waive <gate>:<code|*>:<shot|*> --reason "<why>"
 //   node pipeline/h2/h2-gate.mjs <EP | dir> --waive-gate <gate> --reason "<why>"
 //   node pipeline/h2/h2-gate.mjs <EP | dir> --clear-waivers
-// Exit 0 when clean (all blockers & review items resolved or waived), exit 3 otherwise.
+// Exit 0 when clean (fresh reports, all blockers & review items resolved or waived), exit 3 otherwise.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { episodeDir, readJson, writeJson, parseArgs, log } from "../lib/common.mjs";
+import { CHANNEL_DIR, episodeDir, readJson, writeJson, parseArgs, log } from "../lib/common.mjs";
+import { loadPlatesMeta } from "./data.mjs";
 
 // Tier 1 (reliable, near-zero false-positive codes) — map of gate -> Set of codes ("*" = all codes of that gate)
 const BLOCK_CODES = {
@@ -39,6 +43,7 @@ const BLOCK_CODES = {
   "fire-check": new Set(["LIGHT_NOSRC", "LIT_NOSTEP", "STATE"]),
   "injury-check": new Set(["SIDE", "RUN", "TWOHAND", "KICK", "POP"]),
   "action-detail": new Set(["ARMED"]),
+  "pop-check": new Set(["POPIN", "VANISH"]),
 };
 
 // Soft info codes (never block, shown in summary only)
@@ -52,6 +57,7 @@ const INFO_CODES = {
 };
 
 function tierOf(gate, code) {
+  if (code === "CRASH") return "block";
   if (INFO_CODES[gate]?.has(code)) return "info";
   if (BLOCK_CODES[gate]?.has("*") || BLOCK_CODES[gate]?.has(code)) return "block";
   return "review";
@@ -79,17 +85,15 @@ function normArray(gate, data) {
 function loadGateItems(dir) {
   const h2 = path.join(dir, "h2");
   const j = (f) => path.join(h2, f);
-  const exists = (f) => fs.existsSync(j(f));
   const items = [];
   const presentReports = [];
-  let newestReportMs = 0;
+  const reportMtimes = [];
 
   const track = (f) => {
     const p = j(f);
     if (!fs.existsSync(p)) return false;
     presentReports.push(f);
-    const mt = fs.statSync(p).mtimeMs;
-    if (mt > newestReportMs) newestReportMs = mt;
+    reportMtimes.push([f, fs.statSync(p).mtimeMs]);
     return true;
   };
 
@@ -174,6 +178,28 @@ function loadGateItems(dir) {
     for (const x of d.warn || []) items.push({ gate: "ext-check", code: "EXT_WARN", id: String(x.id || "-"), vt: "", msg: String(x.msg || "") });
   }
 
+  // Gate crash records written by merge.mjs when a gate throws or fails to emit valid JSON
+  let crashCount = 0;
+  const crashPath = j("gate_crashes.json");
+  if (fs.existsSync(crashPath)) {
+    try {
+      const crashes = readJson(crashPath, []);
+      for (const c of Array.isArray(crashes) ? crashes : []) {
+        crashCount++;
+        items.push({
+          gate: String(c.gate || "gate"),
+          code: "CRASH",
+          id: "-",
+          vt: "",
+          msg: String(c.msg || "gate crashed during h2-merge"),
+        });
+      }
+    } catch (e) {
+      crashCount++;
+      items.push({ gate: "merge", code: "CRASH", id: "-", vt: "", msg: `invalid gate_crashes.json: ${e.message}` });
+    }
+  }
+
   // build_report.json anomalies
   const brPath = path.join(dir, "build_report.json");
   if (fs.existsSync(brPath)) {
@@ -189,12 +215,16 @@ function loadGateItems(dir) {
     }
   }
 
-  // Freshness check vs shots.json
+  // Freshness check vs shots.json: compare EVERY present report (oldest first) + h2/gates_meta.json
   const shotsPath = path.join(dir, "shots.json");
   const shotsMs = fs.existsSync(shotsPath) ? fs.statSync(shotsPath).mtimeMs : 0;
-  const stale = presentReports.length > 0 && shotsMs > newestReportMs + 15000;
+  const staleReports = shotsMs
+    ? reportMtimes.filter(([, mt]) => mt < shotsMs - 1000).sort((a, b) => a[1] - b[1]).map(([f]) => f)
+    : [];
+  const gatesMeta = fs.existsSync(j("gates_meta.json")) ? readJson(j("gates_meta.json"), null) : null;
+  const hasGateReports = presentReports.some((f) => f !== "ext_check.json") || crashCount > 0;
 
-  return { items, presentReports, stale };
+  return { items, presentReports, hasGateReports, staleReports, gatesMeta };
 }
 
 function canon(v) {
@@ -205,16 +235,54 @@ function canon(v) {
 }
 const sha12 = (s) => crypto.createHash("sha256").update(s).digest("hex").slice(0, 12);
 
-/** Deterministic per-shot stage hash + whole-plan hash from shots.json so waivers auto-expire when a shot changes. */
+let _engineHashCache = null;
+function currentEngineHash() {
+  const files = [path.join(CHANNEL_DIR, "h2", "rig.js"), path.join(CHANNEL_DIR, "h2", "stage.js")];
+  const statKey = files.map((f) => {
+    try { const st = fs.statSync(f); return `${st.size}:${Math.floor(st.mtimeMs)}`; } catch { return "0:0"; }
+  }).join("|");
+  if (_engineHashCache && _engineHashCache.key === statKey) return _engineHashCache.hash;
+  const h = crypto.createHash("sha256");
+  for (const f of files) {
+    try { h.update(fs.readFileSync(f)); } catch {}
+    h.update("\0");
+  }
+  const hash = h.digest("hex").slice(0, 12);
+  _engineHashCache = { key: statKey, hash };
+  return hash;
+}
+
+/** Deterministic per-shot hash (stage + duration + plate meta/fg + cast + engine) + whole-plan hash
+ *  so waivers auto-expire when a shot, its plate measurements/fg, cast, or engine changes. */
 export function computeShotHashes(dir) {
   const plan = readJson(path.join(dir, "shots.json"), { shots: [] });
+  const castRaw = readJson(path.join(dir, "h2", "cast.json"), null);
+  let castForHash = null;
+  if (castRaw && typeof castRaw === "object") {
+    const { gate: _ignoredGateFlag, ...rest } = castRaw;
+    castForHash = rest;
+  }
+  const castHash = sha12(canon(castForHash));
+  const engineHash = currentEngineHash();
+  let platesMeta = {};
+  try { platesMeta = loadPlatesMeta(dir); } catch {}
+  const plateHashCache = new Map();
+  const plateHashOf = (p) => {
+    if (!p) return null;
+    if (!plateHashCache.has(p)) plateHashCache.set(p, sha12(canon(platesMeta[p] ?? null)));
+    return plateHashCache.get(p);
+  };
+
   const shotHashes = new Map();
   for (const s of plan.shots || []) {
     if (!s || !s.id) continue;
     const durCs = Math.round(((s.end ?? 0) - (s.start ?? 0)) * 100);
-    shotHashes.set(s.id, sha12(canon({ stage: s.stage ?? null, layout: s.layout ?? null, dur: durCs })));
+    const pHash = plateHashOf(s.stage?.plate);
+    shotHashes.set(s.id, sha12(canon({ stage: s.stage ?? null, layout: s.layout ?? null, dur: durCs, plate: pHash, cast: castHash, engine: engineHash })));
   }
-  const planHash = sha12([...shotHashes.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => `${k}:${v}`).join("\n"));
+  const planHash = sha12(
+    [`cast:${castHash}`, `engine:${engineHash}`, ...[...shotHashes.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => `${k}:${v}`)].join("\n")
+  );
   return { shotHashes, planHash };
 }
 
@@ -225,9 +293,14 @@ function loadWaivers(dir) {
 }
 
 function matchWaiver(item, waivers, shotHashes, planHash) {
+  if (item.code === "CRASH") return null; // crashed gates are never waivable
   let expired = null;
   for (const w of waivers) {
     if (!w || !w.reason || !String(w.reason).trim()) continue;
+    // Tier 1 BLOCK items forbid wildcard waivers (* in gate, code, or id) — must match one exact item
+    if (item.tier === "block") {
+      if (w.gate === "*" || !w.code || w.code === "*" || !w.id || w.id === "*") continue;
+    }
     const gOk = w.gate === "*" || w.gate === item.gate;
     const cOk = !w.code || w.code === "*" || String(w.code).toUpperCase() === item.code;
     const idOk = !w.id || w.id === "*" || w.id === item.id;
@@ -255,14 +328,33 @@ function matchWaiver(item, waivers, shotHashes, planHash) {
   return expired;
 }
 
-export function evaluateH2Gate(dir) {
-  const { items, presentReports, stale } = loadGateItems(dir);
+export function evaluateH2Gate(dir, { onlyShots = null } = {}) {
+  const { items, presentReports, hasGateReports, staleReports, gatesMeta } = loadGateItems(dir);
   const { shotHashes, planHash } = computeShotHashes(dir);
   const waivers = loadWaivers(dir);
+  const scope = onlyShots ? new Set(onlyShots) : null;
+
+  const staleReasons = [];
+  if (gatesMeta?.skipped === true) staleReasons.push("last h2-merge ran with --no-gates — re-run h2-merge without --no-gates");
+  else if (gatesMeta?.plan_hash && gatesMeta.plan_hash !== planHash) staleReasons.push(`shots.json / plates_meta / cast / engine changed since last h2-merge (${gatesMeta.plan_hash} → ${planHash})`);
+  if (staleReports.length) staleReasons.push(`${staleReports.length} report(s) older than shots.json (${staleReports.slice(0, 4).join(", ")}${staleReports.length > 4 ? "…" : ""})`);
+  const stale = staleReasons.length > 0;
+  const noReports = !hasGateReports;
+
   const blockers = [], review = [], info = [], waived = [], expiredWaivers = [];
   for (const raw of items) {
     const tier = tierOf(raw.gate, raw.code);
     const it = { ...raw, tier };
+    if (scope) {
+      const alwaysKeep = it.code === "CRASH" || (tier === "block" && (it.gate === "build" || it.gate === "ext-check"));
+      if (!alwaysKeep) {
+        if (it.id && it.id !== "-") {
+          if (!scope.has(it.id)) continue;
+        } else {
+          if (tier !== "block") continue; // skip unrelated episode-wide review advisories during a targeted patch
+        }
+      }
+    }
     if (tier === "info") { info.push(it); continue; }
     const m = matchWaiver(it, waivers, shotHashes, planHash);
     if (m && m.ok) { waived.push({ ...it, waiver: m.waiver.reason }); continue; }
@@ -271,9 +363,12 @@ export function evaluateH2Gate(dir) {
     else review.push(it);
   }
   return {
-    ok: presentReports.length > 0 && blockers.length === 0 && review.length === 0,
-    noReports: presentReports.length === 0,
+    ok: !noReports && !stale && blockers.length === 0 && review.length === 0,
+    noReports,
     stale,
+    staleReasons,
+    staleReports,
+    scopedShots: scope ? scope.size : null,
     presentReports,
     blockers,
     review,
@@ -301,17 +396,22 @@ export function formatH2GateSummary(epId, res, { verbose = false } = {}) {
     return [...map.values()].sort((a, b) => b.n - a.n);
   };
 
+  const scopeNote = res.scopedShots != null ? `, patch scope: ${res.scopedShots} shot(s)` : "";
   const expNote = res.expiredWaivers?.length ? ` · ${res.expiredWaivers.length} expired waiver(s)` : "";
-  lines.push(`h2-gate ${epId} (${res.presentReports.length} reports${res.stale ? ", STALE vs shots.json — re-run h2-merge" : ""}): ${res.blockers.length} blocker(s) · ${res.review.length} review item(s) · ${res.waived.length} waived${expNote} · ${res.info.length} info`);
+  lines.push(`h2-gate ${epId} (${res.presentReports.length} reports${scopeNote}${res.stale ? ", STALE — BLOCKED" : ""}): ${res.blockers.length} blocker(s) · ${res.review.length} review item(s) · ${res.waived.length} waived${expNote} · ${res.info.length} info`);
+  if (res.stale) {
+    lines.push("  [STALE — reports out of date; re-run `node pipeline/run.mjs h2-merge " + epId + "` before render]:");
+    for (const r of res.staleReasons || []) lines.push(`    ✗ ${r}`);
+  }
   if (res.expiredWaivers?.length) {
-    lines.push("  [EXPIRED WAIVERS — shot changed since waiver was recorded; re-inspect or fix]:");
+    lines.push("  [EXPIRED WAIVERS — shot/plate/cast/engine changed since waiver was recorded; re-inspect or fix]:");
     for (const g of groupCounts(res.expiredWaivers)) {
       lines.push(`    ↻ ${g.gate} ${g.code} (${g.n})`);
       for (const s of g.sample.slice(0, verbose ? 10 : 3)) lines.push(`        ${s.id}: hash ${s.expected} → ${s.actual} (was: "${s.waiver}")`);
     }
   }
   if (res.blockers.length) {
-    lines.push("  [BLOCK — reliable defects; fix before render, or record per-item waiver with --reason]:");
+    lines.push("  [BLOCK — reliable defects; fix before render, or waive ONE shot at a time with --waive <gate>:<code>:<shot_id> --reason \"<why>\" (wildcards forbidden)]:");
     for (const g of groupCounts(res.blockers)) {
       lines.push(`    ✗ ${g.gate} ${g.code} (${g.n})`);
       for (const s of g.sample) lines.push(`        ${s.id}${s.vt ? " · " + s.vt : ""}: ${s.msg.slice(0, 140)}`);
@@ -361,10 +461,29 @@ if (process.argv[1] && path.basename(process.argv[1]) === "h2-gate.mjs") {
     const [gate, code = "*", id = "*"] = spec.split(":");
     if (!gate) { console.error("STOP: invalid waiver spec (expected gate:code:shot)"); process.exit(2); }
     const normCode = code === "*" ? "*" : code.toUpperCase();
+    if (normCode === "CRASH") {
+      console.error("STOP: CRASH items cannot be waived — fix the crashing gate and re-run h2-merge");
+      process.exit(2);
+    }
+    const isWildcard = Boolean(args["waive-gate"] || gate === "*" || normCode === "*" || id === "*");
+    if (isWildcard && normCode !== "*" && tierOf(gate, normCode) === "block") {
+      console.error(`STOP: wildcard waiver (* / --waive-gate) is forbidden for Tier 1 BLOCK code ${gate}:${normCode} — fix each issue or waive individually per shot: --waive ${gate}:${normCode}:<shot_id> --reason "<why>"`);
+      process.exit(2);
+    }
+
     const { shotHashes, planHash } = computeShotHashes(dir);
     const entry = { gate, code: normCode, id, reason, at: new Date().toISOString() };
     let pinNote = "";
     if (id !== "*" && id !== "-") {
+      if (isWildcard) {
+        // e.g. gate:*:sh_s1_001 — make sure it doesn't cover a BLOCK item on that shot
+        const { items } = loadGateItems(dir);
+        const hitBlock = items.filter((it) => it.id === id && (gate === "*" || it.gate === gate) && tierOf(it.gate, it.code) === "block");
+        if (hitBlock.length) {
+          console.error(`STOP: wildcard code/gate is forbidden for Tier 1 BLOCK item(s) on ${id} (${[...new Set(hitBlock.map((x) => `${x.gate}:${x.code}`))].join(", ")}) — specify exact gate:code:${id}`);
+          process.exit(2);
+        }
+      }
       const h = shotHashes.get(id);
       if (!h) {
         console.error(`STOP: shot "${id}" not found in shots.json — cannot bind shot_hash`);
@@ -373,6 +492,10 @@ if (process.argv[1] && path.basename(process.argv[1]) === "h2-gate.mjs") {
       entry.shot_hash = h;
       pinNote = `shot_hash=${h}`;
     } else if (id === "-") {
+      if (isWildcard) {
+        console.error(`STOP: wildcard code/gate is forbidden on plan-level waiver — specify exact gate:code:-`);
+        process.exit(2);
+      }
       entry.plan_hash = planHash;
       pinNote = `plan_hash=${planHash}`;
     } else {
@@ -381,6 +504,12 @@ if (process.argv[1] && path.basename(process.argv[1]) === "h2-gate.mjs") {
         tierOf(it.gate, it.code) !== "info"
         && (gate === "*" || it.gate === gate)
         && (normCode === "*" || it.code === normCode));
+      const matchedBlocks = matched.filter((it) => tierOf(it.gate, it.code) === "block");
+      if (matchedBlocks.length) {
+        const list = [...new Set(matchedBlocks.map((x) => `${x.gate}:${x.code}`))].join(", ");
+        console.error(`STOP: wildcard waiver (* / --waive-gate) is forbidden for Tier 1 BLOCK code(s): ${list} (${matchedBlocks.length} item(s)) — fix them or waive individually per shot: --waive <gate>:<code>:<shot_id> --reason "<why>"`);
+        process.exit(2);
+      }
       if (!matched.length) {
         console.error(`STOP: no active issues match ${gate}:${normCode}:* — cannot pre-waive future issues`);
         process.exit(2);
