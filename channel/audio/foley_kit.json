@@ -1449,7 +1449,37 @@
     ],
     "lamp-buzz": [
       "fol-lamp-buzz-1"
+    ],
+    "cat-meow": [
+      "fol-cat-meow-1"
+    ],
+    "cat-hiss": [
+      "fol-cat-hiss-1"
+    ],
+    "goat-bleat": [
+      "fol-goat-bleat-1"
+    ],
+    "goat-butt": [
+      "fol-goat-butt-1"
+    ],
+    "pig-oink": [
+      "fol-pig-oink-1"
+    ],
+    "pig-squeal": [
+      "fol-pig-squeal-1"
+    ],
+    "chicken-cluck": [
+      "fol-chicken-cluck-1"
+    ],
+    "chicken-squawk": [
+      "fol-chicken-squawk-1"
+    ],
+    "wolf-howl": [
+      "fol-wolf-howl-1"
+    ],
+    "wolf-growl": [
+      "fol-wolf-growl-1"
     ]
   },
-  "updated": "2026-11-29"
+  "updated": "2026-11-30"
 }

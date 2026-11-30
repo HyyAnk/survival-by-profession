@@ -50,8 +50,42 @@ const plan = readJson(path.join(dir, "shots.json"));
 const outP = path.join(dir, "h2", "foley.json");
 const prev = readJson(outP, { shots: {} });
 const engineSig = crypto.createHash("sha1").update(["rig.js", "stage.js"].map((f) => fs.readFileSync(path.join(CHANNEL_DIR, "h2", f))).join("")).digest("hex").slice(0, 12);
-const kitSig = crypto.createHash("sha1").update(JSON.stringify(kit())).digest("hex").slice(0, 8);
-const fresh = args.force || prev.v !== FOLEY_V || prev.engine !== engineSig || prev.kit !== kitSig;
+const kitMap = kit();
+const kitSig = crypto.createHash("sha1").update(JSON.stringify(kitMap)).digest("hex").slice(0, 8);
+const kitGroupSigs = Object.fromEntries(Object.entries(kitMap).map(([g, ids]) => [g, crypto.createHash("sha1").update(JSON.stringify(ids)).digest("hex").slice(0, 8)]));
+const kitValidItems = new Set(Object.values(kitMap).flat());
+const kitItemGroup = new Map();
+for (const [g, ids] of Object.entries(kitMap)) for (const id of ids) kitItemGroup.set(id, g);
+const castChars = readJson(path.join(dir, "h2", "cast.json"), {}).characters || {};
+const NEW_ANIMAL_SP = new Set(["cat", "goat", "pig", "chicken", "wolf"]);
+const shotUsesNewAnimals = (s) => {
+  const st = s && s.stage;
+  if (!st) return false;
+  for (const a of st.actors || []) {
+    const w = String(a && a.who || "");
+    if (w.startsWith("animal:") && NEW_ANIMAL_SP.has(w.slice(7).split("@")[0])) return true;
+    const sp = castChars[w.split("@")[0]] && castChars[w.split("@")[0]].species;
+    if (sp && NEW_ANIMAL_SP.has(sp)) return true;
+  }
+  return false;
+};
+const changedKitGroups = prev.kit_groups
+  ? new Set(Object.keys({ ...prev.kit_groups, ...kitGroupSigs }).filter((g) => prev.kit_groups[g] !== kitGroupSigs[g]))
+  : null;
+const shotKitValid = (s, prevShot) => {
+  if (!prevShot) return false;
+  if (prev.kit === kitSig) return true;
+  // Purely additive kit additions (e.g. new animal groups without bumping FOLEY_V) must NOT wipe or recompute unaffected shots.
+  if (shotUsesNewAnimals(s)) return false;
+  for (const c of prevShot.cues || []) {
+    if (!kitValidItems.has(c.name)) return false;
+    const g = kitItemGroup.get(c.name);
+    if (changedKitGroups && g && changedKitGroups.has(g)) return false;
+  }
+  return true;
+};
+const hardFresh = args.force || prev.v !== FOLEY_V || prev.engine !== engineSig;
+const fresh = hardFresh || (prev.kit !== kitSig && !Object.keys(prev.shots || {}).length);
 let shots = (plan.shots || []).filter((s) => s.stage && (!s.layout || s.layout === "full"));
 // --demo <file>: the shots of a demo file (their own start / end); written only to --json, never to h2/foley.json
 if (args.demo) shots = readJson(path.resolve(args.demo)).shots.filter((s) => s.stage);
@@ -525,19 +559,60 @@ function runShot(s) {
     const sz = sizeOf(A, at); if (!sz.vis) continue;
     add(k, g, at, 0.6 * clamp(sz.k, 0.6, 1.1), `${A.key} ${why}`, `${A.key}${k}${T}`, { pan: sz.pan, dist: sz.dist });
   }
-  // ---- animals (2026-11-23): voices from the animals' own steps (after the mount: bite / bark_at / knocked are steps now)
+  // ---- animals (2026-11-23 + P1-5 2026-11-30): voices from the animals' own steps (after the mount: bite / bark_at / knocked are steps now)
   for (const A of S.list) {
     if (!A.spec || A.spec.kind !== "animal") continue;
-    const steps = (A.do || []).filter((q) => typeof q.t === "number").sort((a, b) => a.t - b.t), small = ["terrier", "spaniel"].includes(A.spec.species);
-    const say = (g, T, why, vol = 0.8) => { const at = toShot(T); if (!Number.isFinite(at) || at < 0 || at > dur) return; const sz = sizeOf(A, at); add("animal", g, at, vol * clamp(sz.k, 0.55, 1.1), `${A.key} ${why}`, A.key + g + T.toFixed(2), { pan: sz.pan, dist: sz.dist, room: indoor }); };
-    steps.forEach((q, i) => {
+    const sp = A.spec.species || "";
+    const steps = (A.do || []).filter((q) => typeof q.t === "number").sort((a, b) => a.t - b.t), small = ["terrier", "spaniel"].includes(sp);
+    const lastSay = {};
+    const say = (g, T, why, vol = 0.8, minGap = 0) => {
+      const at = toShot(T); if (!Number.isFinite(at) || at < 0 || at > dur) return;
+      if (minGap > 0 && at - (lastSay[g] ?? -9) < minGap) return;
+      lastSay[g] = at;
+      const sz = sizeOf(A, at); add("animal", g, at, vol * clamp(sz.k, 0.55, 1.1), `${A.key} ${why}`, A.key + g + T.toFixed(2), { pan: sz.pan, dist: sz.dist, room: indoor });
+    };
+    const emitVoice = (q, i) => {
       const nm = q.cycle && typeof q.cycle === "object" ? q.cycle.name : null;
-      if (nm === "woof" || nm === "bark") { const end = (steps.slice(i + 1).find((r) => r.cycle !== undefined || r.pose) || { t: dur }).t, rate = q.cycle.rate || 1.6; let n = 0; for (let T = q.t + 0.1; T < end && n < 6; T += 1 / rate, n++) say(small || nm === "bark" ? "dog-bark-small" : "dog-bark", T, "barks"); }
+      const nextT = (steps.slice(i + 1).find((r) => r.cycle !== undefined || r.pose) || { t: dur }).t;
+      if (sp === "cat") {
+        if (q.pose === "hiss" || q.pose === "snarl" || nm === "snarl" || q.pose === "lunge" || q.knocked) say("cat-hiss", q.t + 0.04, "hisses", 0.78, 0.7);
+        else if (nm === "call" || nm === "bark") { const rate = (q.cycle && q.cycle.rate) || 0.7; for (let T = q.t + 0.08, n = 0; T < nextT && n < 4; T += 1 / rate, n++) say("cat-meow", T, "meows", 0.72, 0.7); }
+        else if (q.pose === "call" || q.pose === "bawl" || q.pose === "bark" || q.meow) say("cat-meow", q.t + 0.08, "meows", 0.72, 0.7);
+        return;
+      }
+      if (sp === "goat") {
+        if (q.pose === "butt" || q.pose === "slam" || nm === "slam") say("goat-butt", q.t + 0.08, "butts", 0.82, 0.7);
+        else if (nm === "bawl" || nm === "call") { const rate = (q.cycle && q.cycle.rate) || 0.6; for (let T = q.t + 0.08, n = 0; T < nextT && n < 4; T += 1 / rate, n++) say("goat-bleat", T, "bleats", 0.8, 0.8); }
+        else if (q.pose === "bawl" || q.pose === "call" || q.pose === "bark" || q.bleat) say("goat-bleat", q.t + 0.08, "bleats", 0.8, 0.8);
+        return;
+      }
+      if (sp === "pig") {
+        if (q.knocked || q.pose === "spook" || q.pose === "lunge" || q.squeal || (q.go && /run|sprint/.test(q.go.gait || ""))) say("pig-squeal", q.t + 0.05, "squeals", 0.85, 0.9);
+        else if (nm === "bawl" || nm === "call") { const rate = (q.cycle && q.cycle.rate) || 0.65; for (let T = q.t + 0.08, n = 0; T < nextT && n < 4; T += 1 / rate, n++) say("pig-oink", T, "oinks", 0.68, 0.8); }
+        else if (q.pose === "graze" || q.pose === "bawl" || q.pose === "call" || q.oink) say("pig-oink", q.t + 0.08, q.pose === "graze" ? "roots, oinks" : "oinks", q.pose === "graze" ? 0.55 : 0.68, 1.2);
+        return;
+      }
+      if (sp === "chicken") {
+        if (q.pose === "flap" || nm === "flap" || q.pose === "fly" || q.knocked || (q.go && /fly|run/.test(q.go.gait || ""))) say("chicken-squawk", q.t + 0.05, "squawks", 0.8, 0.9);
+        else if (nm === "call") { const rate = (q.cycle && q.cycle.rate) || 0.75; for (let T = q.t + 0.08, n = 0; T < nextT && n < 4; T += 1 / rate, n++) say("chicken-cluck", T, "clucks", 0.62, 0.7); }
+        else if (q.pose === "call" || q.pose === "peck" || q.cluck) say("chicken-cluck", q.t + 0.08, q.pose === "peck" ? "pecks, clucks" : "clucks", q.pose === "peck" ? 0.5 : 0.62, 1.1);
+        return;
+      }
+      if (sp === "wolf") {
+        if (q.pose === "howl" || nm === "howl" || q.howl) say("wolf-howl", q.t + 0.08, "howls", 0.88, 2.0);
+        if (q.pose === "bite_pull" || q.pose === "bite_high" || q.pose === "snarl" || nm === "snarl" || q.pose === "lunge") say("wolf-growl", q.t + 0.05, "growls", 0.84, 1.2);
+        if (nm === "woof" || nm === "bark") { const rate = q.cycle.rate || 1.6; let n = 0; for (let T = q.t + 0.1; T < nextT && n < 6; T += 1 / rate, n++) say("dog-bark", T, "barks"); }
+        if (q.knocked) say("dog-yelp", q.t + 0.04, "yelps");
+        return;
+      }
+      if (nm === "woof" || nm === "bark") { const rate = q.cycle.rate || 1.6; let n = 0; for (let T = q.t + 0.1; T < nextT && n < 6; T += 1 / rate, n++) say(small || nm === "bark" ? "dog-bark-small" : "dog-bark", T, "barks"); }
       if (q.pose === "bite_pull" || q.pose === "bite_high") say("dog-growl", q.t + 0.05, "growls, jaws shut");
       if (q.knocked) say("dog-yelp", q.t + 0.04, "yelps");
       if (q.pose === "rear" || q.pose === "spook") say("horse-whinny", q.t + 0.1, "whinnies");
       if (q.pose === "buck") say("horse-snort", q.t + 0.05, "snorts", 0.6);
-    });
+    };
+    if (NEW_ANIMAL_SP.has(sp) && A.pose && !steps.some((q) => q.t < 0.2 && q.pose)) emitVoice({ t: 0, pose: A.pose }, -1);
+    steps.forEach((q, i) => emitVoice(q, i));
   }
   // ---- H2-E039 prison kit (2026-11-23): fence arcs / zaps, the generator's switch / start / stop, tear gas (roll, hiss, coughs), a grate
   // clanging down, chains (rattle, cut), the noise trap's cans, the yard camera's motor, cell doors, the roof gun's dry clack + belt feed,
@@ -779,9 +854,9 @@ function runShot(s) {
 }
 
 // --force with --file / --shots redoes only the selection: the other shots' cache stays (2026-11-22: a filtered --force that matched
-// nothing wiped the whole episode's foley.json). A changed version / engine / kit still starts clean.
-const onlyForced = args.force && (args.file || args.shots) && prev.v === FOLEY_V && prev.engine === engineSig && prev.kit === kitSig;
-const res = { v: FOLEY_V, engine: engineSig, kit: kitSig, shots: (fresh && !onlyForced) || args.demo ? {} : { ...prev.shots } };
+// nothing wiped the whole episode's foley.json). Additive kit groups (no FOLEY_V bump) preserve unaffected shots via shotKitValid.
+const onlyForced = args.force && (args.file || args.shots) && prev.v === FOLEY_V && prev.engine === engineSig;
+const res = { v: FOLEY_V, engine: engineSig, kit: kitSig, kit_groups: kitGroupSigs, shots: (fresh && !onlyForced) || args.demo ? {} : { ...prev.shots } };
 let done = 0, kept = 0;
 const errs = [], t0 = Date.now();
 // Master Take (round 3, 2026-11-27): the shots of one take share ONE continuous stage. Each follower used to mount the whole take and
@@ -800,7 +875,7 @@ for (const s of shots) {
     const members = allTake.get(tm).slice().sort((a, b) => a.stage.take.idx - b.stage.take.idx);
     const whole = collapseTakes(members)[0];
     const sigs = foleySigMap(members, plates), sigOf = (x) => sigs.get(x.id); // the one signature build.mjs checks
-    if (!fresh && members.every((x) => prev.shots[x.id] && prev.shots[x.id].sig === sigOf(x))) { kept += members.length; continue; }
+    if (!hardFresh && members.every((x) => prev.shots[x.id] && prev.shots[x.id].sig === sigOf(x) && shotKitValid(x, prev.shots[x.id]))) { kept += members.length; continue; }
     let r;
     try { r = runShot(whole); } catch (e) { r = { err: `mount: ${e.message}` }; }
     members.forEach((x, k) => {
@@ -814,7 +889,7 @@ for (const s of shots) {
     continue;
   }
   const sig = shotSig(s);
-  if (!fresh && !args.demo && prev.shots[s.id] && prev.shots[s.id].sig === sig) { kept++; continue; }
+  if (!hardFresh && !args.demo && prev.shots[s.id] && prev.shots[s.id].sig === sig && shotKitValid(s, prev.shots[s.id])) { kept++; continue; }
   let r;
   try { r = runShot(s); } catch (e) { r = { err: `mount: ${e.message}` }; }
   if (r.err) { errs.push(`${s.id}: ${r.err}`); res.shots[s.id] = { sig, cues: [], err: r.err }; continue; }

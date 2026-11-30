@@ -96271,6 +96271,309 @@
       "foley": "bd-truck-open",
       "source": "sliced from truck-door-open (pipeline/foley-kit.mjs)",
       "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "cat-meow",
+      "type": "sfx",
+      "file": "sfx/el/cat-meow.mp3",
+      "tags": [
+        "cat-meow",
+        "cat",
+        "meow",
+        "animal"
+      ],
+      "loop": false,
+      "duration": 1.6,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a domestic cat giving one clear short meow, clean close recording, no background hiss or music, no other sounds"
+    },
+    {
+      "id": "cat-hiss",
+      "type": "sfx",
+      "file": "sfx/el/cat-hiss.mp3",
+      "tags": [
+        "cat-hiss",
+        "cat",
+        "hiss",
+        "animal"
+      ],
+      "loop": false,
+      "duration": 1.36,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a frightened cat hissing sharply once defensively, short fierce spit-hiss, clean close recording, no background hiss or music, no other sounds"
+    },
+    {
+      "id": "goat-bleat",
+      "type": "sfx",
+      "file": "sfx/el/goat-bleat.mp3",
+      "tags": [
+        "goat-bleat",
+        "goat",
+        "bleat",
+        "animal"
+      ],
+      "loop": false,
+      "duration": 1.76,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a farm goat giving one clear nasal bleat, clean close recording, no background hiss or music, no other sounds"
+    },
+    {
+      "id": "goat-butt",
+      "type": "sfx",
+      "file": "sfx/el/goat-butt.mp3",
+      "tags": [
+        "goat-butt",
+        "goat",
+        "butt",
+        "animal"
+      ],
+      "loop": false,
+      "duration": 1.36,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a goat snorting sharply and slamming its horns forward with a short dull impact thud, clean close recording, no background noise, no other sounds"
+    },
+    {
+      "id": "pig-oink",
+      "type": "sfx",
+      "file": "sfx/el/pig-oink.mp3",
+      "tags": [
+        "pig-oink",
+        "pig",
+        "oink",
+        "animal"
+      ],
+      "loop": false,
+      "duration": 1.76,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a farm pig giving two low grunting oinks while rooting, clean close recording, no background hiss or music, no other sounds"
+    },
+    {
+      "id": "pig-squeal",
+      "type": "sfx",
+      "file": "sfx/el/pig-squeal.mp3",
+      "tags": [
+        "pig-squeal",
+        "pig",
+        "squeal",
+        "animal"
+      ],
+      "loop": false,
+      "duration": 1.76,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a startled farm pig letting out one sharp panicked squeal as it bolts, clean close recording, no background hiss or music, no other sounds"
+    },
+    {
+      "id": "chicken-cluck",
+      "type": "sfx",
+      "file": "sfx/el/chicken-cluck.mp3",
+      "tags": [
+        "chicken-cluck",
+        "chicken",
+        "cluck",
+        "hen",
+        "animal"
+      ],
+      "loop": false,
+      "duration": 1.76,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a domestic hen clucking gently twice while pecking, clean close recording, no background hiss or music, no other sounds"
+    },
+    {
+      "id": "chicken-squawk",
+      "type": "sfx",
+      "file": "sfx/el/chicken-squawk.mp3",
+      "tags": [
+        "chicken-squawk",
+        "chicken",
+        "squawk",
+        "hen",
+        "animal"
+      ],
+      "loop": false,
+      "duration": 1.76,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a startled chicken letting out one frantic squawk with a brief flutter of wings, clean close recording, no background hiss or music, no other sounds"
+    },
+    {
+      "id": "wolf-howl",
+      "type": "sfx",
+      "file": "sfx/el/wolf-howl.mp3",
+      "tags": [
+        "wolf-howl",
+        "wolf",
+        "howl",
+        "animal"
+      ],
+      "loop": false,
+      "duration": 3.2,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a lone grey wolf lifting its head and letting out one long mournful howl, clean outdoor recording, no wind hiss or music, no other sounds"
+    },
+    {
+      "id": "wolf-growl",
+      "type": "sfx",
+      "file": "sfx/el/wolf-growl.mp3",
+      "tags": [
+        "wolf-growl",
+        "wolf",
+        "growl",
+        "snarl",
+        "animal"
+      ],
+      "loop": false,
+      "duration": 2.4,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a wild grey wolf snarling and growling deeply with bared teeth, fierce low predator growl, clean close recording, no background hiss or music, no other sounds"
+    },
+    {
+      "id": "fol-cat-meow-1",
+      "type": "sfx",
+      "file": "sfx/foley/cat-meow_1.mp3",
+      "tags": [
+        "foley",
+        "cat-meow"
+      ],
+      "duration": 1.4,
+      "mix": "soft",
+      "foley": "cat-meow",
+      "source": "sliced from cat-meow (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cat-hiss-1",
+      "type": "sfx",
+      "file": "sfx/foley/cat-hiss_1.mp3",
+      "tags": [
+        "foley",
+        "cat-hiss"
+      ],
+      "duration": 1.2,
+      "mix": "normal",
+      "foley": "cat-hiss",
+      "source": "sliced from cat-hiss (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-goat-bleat-1",
+      "type": "sfx",
+      "file": "sfx/foley/goat-bleat_1.mp3",
+      "tags": [
+        "foley",
+        "goat-bleat"
+      ],
+      "duration": 0.768,
+      "mix": "normal",
+      "foley": "goat-bleat",
+      "source": "sliced from goat-bleat (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-goat-butt-1",
+      "type": "sfx",
+      "file": "sfx/foley/goat-butt_1.mp3",
+      "tags": [
+        "foley",
+        "goat-butt"
+      ],
+      "duration": 0.348,
+      "mix": "normal",
+      "foley": "goat-butt",
+      "source": "sliced from goat-butt (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-pig-oink-1",
+      "type": "sfx",
+      "file": "sfx/foley/pig-oink_1.mp3",
+      "tags": [
+        "foley",
+        "pig-oink"
+      ],
+      "duration": 0.843,
+      "mix": "soft",
+      "foley": "pig-oink",
+      "source": "sliced from pig-oink (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-pig-squeal-1",
+      "type": "sfx",
+      "file": "sfx/foley/pig-squeal_1.mp3",
+      "tags": [
+        "foley",
+        "pig-squeal"
+      ],
+      "duration": 1.6,
+      "mix": "normal",
+      "foley": "pig-squeal",
+      "source": "sliced from pig-squeal (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-chicken-cluck-1",
+      "type": "sfx",
+      "file": "sfx/foley/chicken-cluck_1.mp3",
+      "tags": [
+        "foley",
+        "chicken-cluck"
+      ],
+      "duration": 0.778,
+      "mix": "soft",
+      "foley": "chicken-cluck",
+      "source": "sliced from chicken-cluck (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-chicken-squawk-1",
+      "type": "sfx",
+      "file": "sfx/foley/chicken-squawk_1.mp3",
+      "tags": [
+        "foley",
+        "chicken-squawk"
+      ],
+      "duration": 1.143,
+      "mix": "normal",
+      "foley": "chicken-squawk",
+      "source": "sliced from chicken-squawk (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wolf-howl-1",
+      "type": "sfx",
+      "file": "sfx/foley/wolf-howl_1.mp3",
+      "tags": [
+        "foley",
+        "wolf-howl"
+      ],
+      "duration": 3,
+      "mix": "normal",
+      "foley": "wolf-howl",
+      "source": "sliced from wolf-howl (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-wolf-growl-1",
+      "type": "sfx",
+      "file": "sfx/foley/wolf-growl_1.mp3",
+      "tags": [
+        "foley",
+        "wolf-growl"
+      ],
+      "duration": 2.158,
+      "mix": "normal",
+      "foley": "wolf-growl",
+      "source": "sliced from wolf-growl (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
     }
   ]
 }
