@@ -10,8 +10,9 @@
 //     Must be fixed OR acknowledged with a recorded reason in h2/qa_waivers.json (per shot, code, or gate).
 //   - Freshness: stale reports (any report older than shots.json, `--no-gates`, or plan/plates_meta/fg/cast/engine
 //     changed since last `h2-merge`) ALWAYS block render (`ok: false`).
-//   - Waivers bind to each shot's hash (stage + duration + plate meta/fg + cast + engine) so editing a shot, re-measuring
-//     a plate, editing cast, or rebuilding the engine automatically expires affected waivers.
+//   - Waivers bind to each shot's hash (stage + duration + plate meta/fg) so editing a shot or re-measuring its plate
+//     expires its waiver. Engine / cast changes do NOT expire waivers (the engine is rebundled almost daily): they make
+//     the reports stale instead, so h2-merge must re-run the gates, which re-report anything still wrong.
 //   - Enforcement in render.mjs / render-chunks.mjs / render-patch.mjs is opt-in via `cast.json` `gate: 1` (written by
 //     h2-init for new episodes) or `--gate`, so already-rendered legacy episodes remain patchable.
 //   - INFO: soft advisories (SWAY, SLOWBLOW, NOBREATH, framing openers, uniform ext warnings, dropped loop cues).
@@ -252,8 +253,14 @@ function currentEngineHash() {
   return hash;
 }
 
-/** Deterministic per-shot hash (stage + duration + plate meta/fg + cast + engine) + whole-plan hash
- *  so waivers auto-expire when a shot, its plate measurements/fg, cast, or engine changes. */
+/** Two kinds of hash (2026-11-30 review fix):
+ *  - shotHashes (waivers): stage + layout + duration + the shot's plate meta/fg — what decides whether an inspected issue is
+ *    still the same issue. Engine and cast are left out on purpose: the engine is rebundled almost daily, and a waiver that
+ *    expired on every rebundle would have to be re-entered one shot at a time (BLOCK codes allow no wildcard).
+ *  - waiverPlanHash (plan-level waivers, id "-"): the shot hashes only, same reasoning.
+ *  - planHash (staleness, h2/gates_meta.json): shot hashes + cast + engine — any of these changing since the last h2-merge
+ *    means the gate reports may be out of date, so h2-gate blocks until h2-merge re-runs the gates; the re-run then
+ *    re-reports whatever is still wrong, and unchanged shots keep their waivers. */
 export function computeShotHashes(dir) {
   const plan = readJson(path.join(dir, "shots.json"), { shots: [] });
   const castRaw = readJson(path.join(dir, "h2", "cast.json"), null);
@@ -269,7 +276,10 @@ export function computeShotHashes(dir) {
   const plateHashCache = new Map();
   const plateHashOf = (p) => {
     if (!p) return null;
-    if (!plateHashCache.has(p)) plateHashCache.set(p, sha12(canon(platesMeta[p] ?? null)));
+    if (!plateHashCache.has(p)) {
+      const { depth: _derivedDepth, ...pm } = platesMeta[p] || {}; // depth.json is derived (plate-depth.mjs runs after merge.mjs), never a hand measurement
+      plateHashCache.set(p, sha12(canon(platesMeta[p] ? pm : null)));
+    }
     return plateHashCache.get(p);
   };
 
@@ -278,12 +288,12 @@ export function computeShotHashes(dir) {
     if (!s || !s.id) continue;
     const durCs = Math.round(((s.end ?? 0) - (s.start ?? 0)) * 100);
     const pHash = plateHashOf(s.stage?.plate);
-    shotHashes.set(s.id, sha12(canon({ stage: s.stage ?? null, layout: s.layout ?? null, dur: durCs, plate: pHash, cast: castHash, engine: engineHash })));
+    shotHashes.set(s.id, sha12(canon({ stage: s.stage ?? null, layout: s.layout ?? null, dur: durCs, plate: pHash })));
   }
-  const planHash = sha12(
-    [`cast:${castHash}`, `engine:${engineHash}`, ...[...shotHashes.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => `${k}:${v}`)].join("\n")
-  );
-  return { shotHashes, planHash };
+  const shotLines = [...shotHashes.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => `${k}:${v}`);
+  const waiverPlanHash = sha12(shotLines.join("\n"));
+  const planHash = sha12([`cast:${castHash}`, `engine:${engineHash}`, ...shotLines].join("\n"));
+  return { shotHashes, planHash, waiverPlanHash };
 }
 
 function loadWaivers(dir) {
@@ -292,7 +302,7 @@ function loadWaivers(dir) {
   return Array.isArray(data.waivers) ? data.waivers : [];
 }
 
-function matchWaiver(item, waivers, shotHashes, planHash) {
+function matchWaiver(item, waivers, shotHashes, waiverPlanHash) {
   if (item.code === "CRASH") return null; // crashed gates are never waivable
   let expired = null;
   for (const w of waivers) {
@@ -321,8 +331,8 @@ function matchWaiver(item, waivers, shotHashes, planHash) {
       }
       expired = { ok: false, expired: true, waiver: w, expected: "(unhashed)", actual: cur || "missing" };
     } else {
-      if (w.plan_hash && w.plan_hash === planHash) return { ok: true, waiver: w };
-      expired = { ok: false, expired: true, waiver: w, expected: w.plan_hash || "(unhashed)", actual: planHash };
+      if (w.plan_hash && w.plan_hash === waiverPlanHash) return { ok: true, waiver: w };
+      expired = { ok: false, expired: true, waiver: w, expected: w.plan_hash || "(unhashed)", actual: waiverPlanHash };
     }
   }
   return expired;
@@ -330,7 +340,7 @@ function matchWaiver(item, waivers, shotHashes, planHash) {
 
 export function evaluateH2Gate(dir, { onlyShots = null } = {}) {
   const { items, presentReports, hasGateReports, staleReports, gatesMeta } = loadGateItems(dir);
-  const { shotHashes, planHash } = computeShotHashes(dir);
+  const { shotHashes, planHash, waiverPlanHash } = computeShotHashes(dir);
   const waivers = loadWaivers(dir);
   const scope = onlyShots ? new Set(onlyShots) : null;
 
@@ -356,7 +366,7 @@ export function evaluateH2Gate(dir, { onlyShots = null } = {}) {
       }
     }
     if (tier === "info") { info.push(it); continue; }
-    const m = matchWaiver(it, waivers, shotHashes, planHash);
+    const m = matchWaiver(it, waivers, shotHashes, waiverPlanHash);
     if (m && m.ok) { waived.push({ ...it, waiver: m.waiver.reason }); continue; }
     if (m && m.expired) expiredWaivers.push({ ...it, waiver: m.waiver.reason, expected: m.expected, actual: m.actual });
     if (tier === "block") blockers.push(it);
@@ -471,7 +481,7 @@ if (process.argv[1] && path.basename(process.argv[1]) === "h2-gate.mjs") {
       process.exit(2);
     }
 
-    const { shotHashes, planHash } = computeShotHashes(dir);
+    const { shotHashes, waiverPlanHash } = computeShotHashes(dir);
     const entry = { gate, code: normCode, id, reason, at: new Date().toISOString() };
     let pinNote = "";
     if (id !== "*" && id !== "-") {
@@ -496,8 +506,8 @@ if (process.argv[1] && path.basename(process.argv[1]) === "h2-gate.mjs") {
         console.error(`STOP: wildcard code/gate is forbidden on plan-level waiver — specify exact gate:code:-`);
         process.exit(2);
       }
-      entry.plan_hash = planHash;
-      pinNote = `plan_hash=${planHash}`;
+      entry.plan_hash = waiverPlanHash;
+      pinNote = `plan_hash=${waiverPlanHash}`;
     } else {
       const { items } = loadGateItems(dir);
       const matched = items.filter((it) =>
@@ -526,8 +536,8 @@ if (process.argv[1] && path.basename(process.argv[1]) === "h2-gate.mjs") {
       }
       const nShots = Object.keys(shotsHashes).length;
       if (nShots) entry.shots_hashes = shotsHashes;
-      if (hasPlanLevel) entry.plan_hash = planHash;
-      pinNote = [nShots ? `${nShots} shot hash(es)` : "", hasPlanLevel ? `plan_hash=${planHash}` : ""].filter(Boolean).join(" + ");
+      if (hasPlanLevel) entry.plan_hash = waiverPlanHash;
+      pinNote = [nShots ? `${nShots} shot hash(es)` : "", hasPlanLevel ? `plan_hash=${waiverPlanHash}` : ""].filter(Boolean).join(" + ");
     }
     const cur = readJson(wFile, { waivers: [] });
     cur.waivers = Array.isArray(cur.waivers) ? cur.waivers : [];
