@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { episodeDir, readJson, parseArgs, ensureDir, log, ROOT, loadConfig } from "../lib/common.mjs";
+import { episodeDir, readJson, parseArgs, ensureDir, log, ROOT, loadConfig, HF_RENDER } from "../lib/common.mjs";
 import { makeTrimmer } from "../lib/trim-comp.mjs";
 import { acquireGpu } from "../lib/gpu-guard.mjs";
 
@@ -17,7 +17,7 @@ const EP = readJson(path.join(dir, "episode.json")).episode_id;
 const SRC = path.join(dir, "video");
 const OUT = path.resolve(ROOT, args.out || "remote-render/bench-kit");
 const PROJ = path.join(OUT, "project");
-const HF = process.env.HF_PKG || "hyperframes@0.9.28";
+const HF = HF_RENDER;
 const QUALITY = loadConfig().video.render_quality;
 
 const st = readJson(path.join(dir, "renders", ".render_state.json")).final;

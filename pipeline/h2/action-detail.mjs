@@ -511,4 +511,4 @@ const count = {}; for (const i of all) count[i.k] = (count[i.k] || 0) + 1;
 console.log(all.length ? `\n${all.length} action-detail problem(s) in ${results.length} shots · ` + Object.entries(count).map(([k, v]) => `${k} ${v}`).join(" · ") : `action detail clean (${results.length} shots)`);
 if (VERB) console.log(`(${((Date.now() - t0) / 1000).toFixed(0)} s)`);
 if (args.json) fs.writeFileSync(path.resolve(String(args.json)), JSON.stringify({ counts: count, problems: all, shots: results.map((r) => ({ id: r.s.id, start: r.s.start, dur: r.dur, level: r.lv, mass: r.mass, beats: r.nBeats, density: r.density, kills: r.deaths.length, readableKills: r.visKills.length, heroMax: r.heroMax, bodies: [r.bodies0, r.bodies1], grid: r.grid, fog: r.fog })) }, null, 1));
-process.exit(all.length ? 1 : 0);
+process.exit(all.length && !args.report ? 1 : 0);

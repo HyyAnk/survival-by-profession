@@ -30,7 +30,11 @@ const args = process.argv.slice(2);
 const dir = args.find((a) => !a.startsWith("--"));
 if (!dir) { console.error("usage: fight-level.mjs <ep dir> [--part N | --file <part file>] [--json]"); process.exit(1); }
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
-const PART = opt("--part", null), FILE = opt("--file", null), JSONOUT = args.includes("--json");
+const jIdx = args.indexOf("--json");
+const JSONFILE = jIdx >= 0 && args[jIdx + 1] && !args[jIdx + 1].startsWith("--") ? args[jIdx + 1] : null;
+const JSONOUT = jIdx >= 0 && !JSONFILE;
+const REPORT = args.includes("--report");
+const PART = opt("--part", null), FILE = opt("--file", null);
 const rj = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
 const castJ = rj(path.join(dir, "h2", "cast.json")), cast = castJ.characters || {};
 const CAST_MOTION = castJ.motion || 1; // a shot's stage.motion ≥ 10 turns the levels on for that shot (H2-E030 v06: cast at 9, new shots at 23)
@@ -119,6 +123,8 @@ for (const f of files) {
   }
 }
 if (JSONOUT) { console.log(JSON.stringify(report, null, 1)); process.exit(0); }
+if (JSONFILE) fs.writeFileSync(path.resolve(JSONFILE), JSON.stringify(report, null, 1));
 for (const r of report) console.log(`${r.id} · ${r.vt} · ${r.level}/${r.tier}  ` + r.issues.map((i) => `${i.k} ${i.msg}`).join(" | "));
 const count = {}; for (const r of report) for (const i of r.issues) count[i.k] = (count[i.k] || 0) + 1;
 console.log(`fight-level · ${fights} fight shots${noLevel ? ` (${noLevel} without a level: cast.json characters.${HERO}.combat)` : ""} · ${report.length} with issues${report.length ? " · " + Object.entries(count).map(([k, v]) => `${k} ${v}`).join(" · ") : ""}`);
+process.exit(report.length && !REPORT ? 1 : 0);

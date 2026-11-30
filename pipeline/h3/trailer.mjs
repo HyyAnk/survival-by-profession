@@ -15,7 +15,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { ROOT, episodeDir, readJson, writeJson, parseArgs, pool, log, ensureDir, sleep, loadConfig, seriesTitle } from "../lib/common.mjs";
+import { ROOT, episodeDir, readJson, writeJson, parseArgs, pool, log, ensureDir, sleep, loadConfig, seriesTitle, HF_RENDER } from "../lib/common.mjs";
 import { generateImageMuse, museLanes } from "../lib/muse.mjs";
 import { generateImage } from "../lib/imgstudio.mjs";
 import { generateVideoMuse } from "../lib/muse-video.mjs";
@@ -196,7 +196,7 @@ async function render() {
   await acquireGpu(`trailer ${EP}`);
   ensureDir(path.dirname(OUT));
   const workers = Math.min(4, Number(args.workers) || 4);
-  const r = spawnSync("npx", ["hyperframes", "render", ".", "-o", `"${OUT}"`, "--quality", "high", "--workers", String(workers), "--gpu"], { stdio: "inherit", cwd: V, shell: true });
+  const r = spawnSync("npx", ["--yes", HF_RENDER, "render", ".", "-o", `"${OUT}"`, "--quality", "high", "--workers", String(workers), "--gpu"], { stdio: "inherit", cwd: V, shell: true });
   if (r.status !== 0) process.exit(r.status || 1);
   // the render's own audio pass lands ~1.3 LU under the −14 LUFS premix (H2-E021, 2026-11-01): put the premix back on the picture
   const mix = path.join(V, "assets", "mix.wav"), tmp = OUT.replace(/\.mp4$/, "_mux.mp4");

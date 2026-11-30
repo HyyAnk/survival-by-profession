@@ -6,11 +6,13 @@
 // Only these fields are written; ids must already exist in shots.json (the cut). Music cues of a part replace
 // earlier cues that start inside that part.
 import fs from "node:fs";
+import os from "node:os";
 import { castHasInjury, dayOfBar } from "./injury-lib.mjs"; // injury pass (motion 47)
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { readJson, writeJson, log } from "../lib/common.mjs";
+import { readJson, writeJson, pool, log } from "../lib/common.mjs";
+import { loadPlatesMeta } from "./data.mjs";
 import { resolveFeeds } from "./feeds.mjs"; // H2-E032 engine pass 2: camera feeds showing other shots
 import { srcSig } from "./cold-sig.mjs"; // cold open (owner 2026-11-18): stale re-staged shots
 import { slowPlan, stageToShot } from "./slowmo.mjs"; // motion 28: slow motion re-times the shot's SFX
@@ -18,9 +20,14 @@ import { applyCarry } from "./carry.mjs"; // owner 2026-11-23: one place = one t
 import { expandTakes } from "./takes.mjs"; // owner 2026-11-27: master take (one continuous H2Stage spanning multiple consecutive shots)
 import { applyFuseTakes } from "./fuse-takes.mjs"; // owner 2026-11-27: automatic Master Take compiler (cast.json `fuse_takes: 1`)
 
-const dir = path.resolve(process.argv[2]);
+const rawArgs = process.argv.slice(2);
+const noGates = rawArgs.includes("--no-gates");
+const wIdx = rawArgs.indexOf("--workers");
+const optWorkers = wIdx >= 0 ? Number(rawArgs[wIdx + 1]) : null;
+const posArgs = rawArgs.filter((a, i) => !a.startsWith("--") && (wIdx < 0 || i !== wIdx + 1));
+const dir = path.resolve(posArgs[0]);
 const pdir = path.join(dir, "h2", "parts");
-const files = process.argv.slice(3).length ? process.argv.slice(3) : fs.readdirSync(pdir).filter((f) => /^p\d+\.json$/.test(f)).sort();
+const files = posArgs.slice(1).length ? posArgs.slice(1) : fs.readdirSync(pdir).filter((f) => /^p\d+\.json$/.test(f)).sort();
 const sp = path.join(dir, "shots.json");
 const plan = readJson(sp);
 const ep = readJson(path.join(dir, "episode.json"));
@@ -144,149 +151,277 @@ if (noArt.length) problems.push(`SURVIVAL RULE card(s) without an illustration: 
 const missing = plan.shots.filter((s) => (!s.layout || s.layout === "full") && !s.stage).map((s) => s.id);
 log(`merged ${n} shots from ${files.length} part file(s); ${missing.length} full shots still without a stage`);
 for (const p of problems) log(`  ! ${p}`);
-// shot sizes + composition (owner 2026-11-01: too many close shots; H2_SHOT_GUIDE "Shot sizes"): the summary of framing.mjs
-{
-  const fr = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "framing.mjs"), dir], { encoding: "utf8" });
-  const out = (fr.stdout || "").trim().split("\n").filter((l) => !/measured in/.test(l));
-  for (const l of out) log(`  framing: ${l.length > 400 ? l.slice(0, 400) + " …" : l}`);
-  if (fr.status) log("  ! framing: close shots over 12 % of the time or composition breaks → node pipeline/h2/framing.mjs <ep dir> --fix (H2_SHOT_GUIDE §3 rule 9)");
+// ---------------------------------------------------------------- parallel QA gate suite (2026-11-30 P0)
+// Runs all 22 read-only H2 QA gates concurrently (capped at 4 workers; auto-throttled to 2 when free RAM < 4 GB or a GPU
+// render holds ~/.cache/sbp/gpu.lock). Mutating passes (fuse-takes, carry, shots.json write, filenotes) ran sequentially
+// above; foley runs sequentially afterwards in run.mjs. Feature-specific gates whose features are absent are skipped
+// (writing a clean empty JSON report so h2-gate.mjs never reads stale files from an older merge).
+if (!noGates) {
+  const HERE = path.dirname(fileURLToPath(import.meta.url));
+  const H2D = path.join(dir, "h2");
+  const castObj = readJson(path.join(H2D, "cast.json"), { characters: {} });
+  const pmeta = loadPlatesMeta(dir);
+  const stageShots = (plan.shots || []).filter((s) => s && s.stage && (!s.layout || s.layout === "full"));
+  const stageBlob = stageShots.map((s) => JSON.stringify(s.stage)).join("\n");
+  const metaVals = Object.values(pmeta || {});
+  const feat = {
+    fight: /"(strike|combo|gunfire|flame_jet|burn|kill|swarm|fend|pin|trip|takedown|clinch|slam|bite|shoot|arrow|grenade|molotov|explosion|he_burst|drone_swarm)"/.test(stageBlob),
+    injury: castHasInjury(castObj) || /"(hurt|treat|injury)"/.test(stageBlob),
+    cross: metaVals.some((m) => m && m.obstacles && (Array.isArray(m.obstacles) ? m.obstacles.length : Object.keys(m.obstacles).length)) || /"(cross|climb|press|obstacles)"/.test(stageBlob),
+    push: metaVals.some((m) => m && m.pushables && (Array.isArray(m.pushables) ? m.pushables.length : Object.keys(m.pushables).length)) || /"(pushable|shove_obj|topple|furniture|barrier|fence|shelf|barricade)"/.test(stageBlob),
+    stealth: /"(aware|hide_box|tall_grass|sneak_to|misstep|distract|near_miss|play_dead|st_creep|st_lowrun)"/.test(stageBlob),
+    weather: /"(weather|weather_carry|whirlwind|precip|downpour|blown)"/.test(stageBlob),
+    dark: /"(dark|light_beam)"/.test(stageBlob),
+    boat: /"type":"boat"|"mooring"|"buoy_throw"/.test(stageBlob),
+    board: /"(ride|board|alight|get_in|get_out|boarding|alighting|pile)"/.test(stageBlob),
+    text: /"type":"(phone_ui|screen|paper|tablet_ui|writing|sign|label|placard|briefing|tactical_card|word|wall_notes|notebook_page|logbook_open|log_screen|licence_card)"/.test(stageBlob),
+    lock: metaVals.some((m) => Object.values((m && m.doors) || {}).some((d) => d && d.lock)) || /"(lock|unlock|pick_lock|cut_lock|try_door|bar_door|slide_bolt|fumble)"/.test(stageBlob),
+    bound: /"(bound|cuff|zip_tie|tie_hands|chain_to|chain_line|lead_prisoner|rs_bind|slip_out|step_through)"/.test(stageBlob),
+    fire: /"type":"(campfire|stove|candle|lantern|pot|kettle|pan|can|roast_stick|camp_stove)"|"on_fire"|"gather_wood"|"light_held"/.test(stageBlob),
+    showHide: /"(show|hide)"/.test(stageBlob),
+    lie: /lie_/.test(stageBlob),
+    tired: /"(tired|breath|pant|hands_on_knees|lean_wall|sit_wall|slide_down|kneel_spent|clutch_|retch|lie_gasp|sit_slump|sit_elbows_knees|all_fours|hips_bent|bent_hold)"/.test(stageBlob),
+  };
+
+  const runAsync = (script, args) =>
+    new Promise((resolve) => {
+      const t0 = Date.now();
+      const child = spawn(process.execPath, [path.join(HERE, script), ...args], { stdio: ["ignore", "pipe", "pipe"] });
+      let stdout = "", stderr = "";
+      child.stdout.on("data", (d) => { stdout += d; });
+      child.stderr.on("data", (d) => { stderr += d; });
+      child.on("close", (status) => resolve({ status: status ?? 1, stdout, stderr, ms: Date.now() - t0 }));
+      child.on("error", (err) => resolve({ status: 1, stdout, stderr: err.message, ms: Date.now() - t0 }));
+    });
+
+  const stdPrint = (label, sumRe, rowRe, okRe, hint, jsonName, skipMsg) => (res) => {
+    if (res.skipped) { log(`  ${label}: ${skipMsg} (skipped)`); return; }
+    const lines = (res.stdout || "").trim().split(/\r?\n/).filter(Boolean);
+    const sum = lines.find((l) => sumRe.test(l)) || `${label}: failed (${(res.stderr || "").trim().split(/\r?\n/).pop() || res.status})`;
+    const rows = rowRe ? lines.filter((l) => rowRe.test(l)) : lines.filter((l) => !sumRe.test(l));
+    for (const l of rows.slice(0, 25)) log(`  ! ${label}: ${l}`);
+    if (rows.length > 25) log(`  ! ${label}: … ${rows.length - 25} more in h2/${jsonName}`);
+    if (rows.length || !okRe.test(sum)) log(`  ! ${sum}${hint ? ` → ${hint}` : ""}`);
+    else log(`  ${sum}`);
+  };
+
+  const j = (name) => path.join(H2D, name);
+  const GATES = [
+    {
+      name: "framing", script: "framing.mjs", json: j("framing_check.json"), empty: { shots: 0, closeShare: 0, composition: [], openers: [], closeRuns: [] },
+      on: stageShots.length > 0, args: [dir, "--report", "--json", j("framing_check.json")],
+      print: (res) => {
+        if (res.skipped) return;
+        const out = (res.stdout || "").trim().split(/\r?\n/).filter((l) => l && !/measured in/.test(l));
+        for (const l of out) log(`  framing: ${l.length > 400 ? l.slice(0, 400) + " …" : l}`);
+        try {
+          const d = readJson(j("framing_check.json"), {});
+          if (d.closeShare > 0.12 || (d.composition || []).length) log("  ! framing: close shots over 12 % of the time or composition breaks → node pipeline/h2/framing.mjs <ep dir> --fix (H2_SHOT_GUIDE §3 rule 9)");
+        } catch {}
+      },
+    },
+    {
+      name: "threat-check", script: "threat-check.mjs", json: j("threat_check.json"), empty: [],
+      on: stageShots.length > 0, args: [dir, "--report", "--json", j("threat_check.json")],
+      print: (res) => {
+        if (res.skipped) return;
+        const lines = (res.stdout || "").trim().split(/\r?\n/).filter(Boolean);
+        const bad = lines.filter((l) => /^sh_|^  (NEAR|HERD|FROZEN|SLOW|OPEN)/.test(l));
+        if (bad.length) {
+          for (const l of bad.slice(0, 30)) log(`  ! threat: ${l.trim()}`);
+          if (bad.length > 30) log(`  ! threat: … more in h2/threat_check.json`);
+          log(`  ! threat: ${lines[lines.length - 1]} → restage (H2_SHOT_GUIDE §3 rule 11, guide/threat-staging.md) or stage.nearOk`);
+        } else log(`  threat: ${lines[lines.length - 1] || "?"}`);
+      },
+    },
+    {
+      name: "fight-read", script: "fight-read.mjs", json: j("fight_read.json"), empty: [],
+      on: feat.fight, args: [dir, "--report", "--json", j("fight_read.json")],
+      print: stdPrint("fight-read", /^fight-read:/, /^(FLIP|SKATE|RUSH|OVERLAP|FIRE|JITTER|SLOW)\s/, /clean/, "fix the part files (pipeline/h2/FIGHT_READ_BRIEF.md; node pipeline/h2/fight-read.mjs <ep dir> --check --part N)", "fight_read.json", "no fight shots"),
+    },
+    {
+      name: "action-detail", script: "action-detail.mjs", json: j("action_detail.json"), empty: { counts: {}, problems: [], shots: [] },
+      on: feat.fight, args: [dir, "--report", "--json", j("action_detail.json")],
+      print: (res) => {
+        if (res.skipped) { log("  action-detail: no fight shots (skipped)"); return; }
+        const lines = (res.stdout || "").trim().split(/\r?\n/).filter(Boolean);
+        const sum = lines.find((l) => /action detail clean|action-detail problem/.test(l)) || `action-detail: failed (${(res.stderr || "").trim().split(/\r?\n/).pop() || res.status})`;
+        const rows = lines.filter((l) => /^sh_|^scene /.test(l));
+        for (const l of rows.slice(0, 25)) log(`  ! action-detail: ${l}`);
+        if (rows.length > 25) log(`  ! action-detail: … ${rows.length - 25} more in h2/action_detail.json`);
+        log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → fix fight detail (guide/action-detail.md; node pipeline/h2/action-detail.mjs <ep dir> --part N)` : `  ${sum}`);
+      },
+    },
+    {
+      name: "fight-tempo", script: "fight-tempo.mjs", json: j("fight_tempo.json"), empty: [],
+      on: feat.fight, args: [dir, "--report", "--json", j("fight_tempo.json")],
+      print: (res) => {
+        if (res.skipped) { log("  fight-tempo: no fight shots (skipped)"); return; }
+        const lines = (res.stdout || "").trim().split(/\r?\n/).filter(Boolean);
+        const sum = lines.find((l) => /fight shots with issues/.test(l)) || `fight-tempo: failed (${(res.stderr || "").trim().split(/\r?\n/).pop() || res.status})`;
+        const rows = lines.filter((l) => /^sh_/.test(l));
+        for (const l of rows.slice(0, 20)) log(`  ! fight-tempo: ${l}`);
+        if (rows.length > 20) log(`  ! fight-tempo: … ${rows.length - 20} more in h2/fight_tempo.json`);
+        log(/^0 fight shots with issues/.test(sum) ? `  fight-tempo: clean` : `  ! fight-tempo: ${sum}`);
+      },
+    },
+    {
+      name: "fight-level", script: "fight-level.mjs", json: j("fight_level.json"), empty: [],
+      on: feat.fight, args: [dir, "--report", "--json", j("fight_level.json")],
+      print: (res) => {
+        if (res.skipped) { log("  fight-level: no fight shots (skipped)"); return; }
+        const lines = (res.stdout || "").trim().split(/\r?\n/).filter(Boolean);
+        const sum = lines.find((l) => /^fight-level/.test(l)) || `fight-level: failed (${(res.stderr || "").trim().split(/\r?\n/).pop() || res.status})`;
+        const rows = lines.filter((l) => /^sh_/.test(l));
+        for (const l of rows.slice(0, 20)) log(`  ! fight-level: ${l}`);
+        if (rows.length > 20) log(`  ! fight-level: … ${rows.length - 20} more in h2/fight_level.json`);
+        log(rows.length ? `  ! ${sum} → guide/fight-levels.md` : `  ${sum}`);
+      },
+    },
+    {
+      name: "fight-variety", script: "fight-variety.mjs", json: j("fight_variety.json"), empty: { attackers: {}, falls: null, fails: [] },
+      on: feat.fight, args: [dir, "--report", "--json", j("fight_variety.json")],
+      print: (res) => {
+        if (res.skipped) { log("  fight-variety: no fight shots (skipped)"); return; }
+        const lines = (res.stdout || "").trim().split(/\r?\n/).filter(Boolean);
+        const fails = lines.filter((l) => /^\s*!\s/.test(l));
+        for (const l of fails) log(`  ! fight-variety: ${l.replace(/^\s*!\s*/, "")}`);
+        const sum = lines.find((l) => /^fight variety/.test(l)) || "fight-variety";
+        log(fails.length ? `  ! ${sum} (${fails.length} fail(s) in h2/fight_variety.json)` : `  ${sum} · clean`);
+      },
+    },
+    {
+      name: "tired-check", script: "tired-check.mjs", json: j("tired_check.json"), empty: { beats: [], issues: [] },
+      on: feat.tired, args: [dir, "--report", "--json", j("tired_check.json")],
+      print: stdPrint("tired-check", /^tired-check:/, /^(REPEAT|TOP|CLAUSE|FOG|MOUNT)\s/, /clean/, "guide/everyday-acting.md (node pipeline/h2/tired-check.mjs <ep dir> --part N)", "tired_check.json", "no tired beats"),
+    },
+    {
+      name: "pose-pops", script: "pose-pops.mjs", json: j("pose_pops.json"), empty: [],
+      on: feat.lie, args: [dir, "--report", "--json", j("pose_pops.json")],
+      print: stdPrint("pose-pops", /^pose-pops:/, /^(POSEPOP|ERR)\s/, /clean/, "lying figure pops upright mid-shot (node pipeline/h2/pose-pops.mjs <ep dir> --part N)", "pose_pops.json", "no lying shots"),
+    },
+    {
+      name: "injury-check", script: "injury-check.mjs", json: j("injury_check.json"), empty: [],
+      on: feat.injury, args: [dir, "--report", "--json", j("injury_check.json")],
+      print: stdPrint("injury-check", /^injury-check:/, null, /clean|no injuries/, "fix the part files (guide/injuries.md; node pipeline/h2/injury-check.mjs <ep dir> --part N)", "injury_check.json", "no injuries"),
+    },
+    {
+      name: "cross-check", script: "cross-check.mjs", json: j("cross_check.json"), empty: [],
+      on: feat.cross, args: [dir, "--report", "--json", j("cross_check.json")],
+      print: stdPrint("cross-check", /^cross-check:/, null, /clean/, "fix the part files (guide/climbing.md; node pipeline/h2/cross-check.mjs <ep dir> --part N)", "cross_check.json", "no obstacles / climbs"),
+    },
+    {
+      name: "push-check", script: "push-check.mjs", json: j("push_check.json"), empty: [],
+      on: feat.push, args: [dir, "--report", "--json", j("push_check.json")],
+      print: stdPrint("push-check", /^push-check:/, null, /clean|nothing to push/, "fix the part files (guide/crowd-push.md; node pipeline/h2/push-check.mjs <ep dir> --part N)", "push_check.json", "nothing to push"),
+    },
+    {
+      name: "stealth-check", script: "stealth-check.mjs", json: j("stealth_check.json"), empty: [],
+      on: feat.stealth, args: [dir, "--report", "--json", j("stealth_check.json")],
+      print: stdPrint("stealth-check", /^stealth-check:/, null, /clean|no stealth/, "fix the part files (guide/stealth.md; node pipeline/h2/stealth-check.mjs <ep dir> --part N)", "stealth_check.json", "no stealth"),
+    },
+    {
+      name: "weather-check", script: "weather-check.mjs", json: j("weather_check.json"), empty: { summary: "no weather", issues: [], notes: [] },
+      on: feat.weather, args: [dir, "--report", "--json", j("weather_check.json")],
+      print: (res) => {
+        if (res.skipped) { log("  weather-check: no weather (skipped)"); return; }
+        const lines = (res.stdout || "").trim().split(/\r?\n/).filter(Boolean);
+        const sum = lines.find((l) => /^weather-check:/.test(l)) || `weather-check: failed (${(res.stderr || "").trim().split(/\r?\n/).pop() || res.status})`;
+        const rows = lines.filter((l) => !/^weather-check:/.test(l)), bad = rows.filter((l) => !/^SWAY\b/.test(l));
+        for (const l of rows.slice(0, 25)) log(`  ${/^SWAY\b/.test(l) ? "·" : "!"} weather-check: ${l}`);
+        if (rows.length > 25) log("  ! weather-check: … more in h2/weather_check.json");
+        if (bad.length || !/clean|no weather/.test(sum)) log(`  ! ${sum} → fix the part files (guide/weather.md; node pipeline/h2/weather-check.mjs <ep dir> --part N)`);
+        else log(`  ${sum}`);
+      },
+    },
+    {
+      name: "dark-check", script: "dark-check.mjs", json: j("dark_check.json"), empty: [],
+      on: feat.dark, args: [dir, "--json", j("dark_check.json")],
+      print: stdPrint("dark-check", /^dark-check:/, null, /clean|no dark/, "fix the part files (guide/darkness.md; node pipeline/h2/dark-check.mjs <ep dir> --part N)", "dark_check.json", "no dark shots"),
+    },
+    {
+      name: "boat-check", script: "boat-check.mjs", json: j("boat_check.json"), empty: [],
+      on: feat.boat, args: [dir, "--json", j("boat_check.json")],
+      print: stdPrint("boat-check", /^boat-check:/, null, /clean|no boats/, "fix the part files (guide/boats.md; node pipeline/h2/boat-check.mjs <ep dir> --part N)", "boat_check.json", "no boats"),
+    },
+    {
+      name: "board-check", script: "board-check.mjs", json: j("board_check.json"), empty: [],
+      on: feat.board, args: [dir, "--report", "--json", j("board_check.json")],
+      print: stdPrint("board-check", /^board-check:/, null, /clean|no riders/, "fix the part files (guide/boarding.md; node pipeline/h2/board-check.mjs <ep dir> --part N)", "board_check.json", "no riders"),
+    },
+    {
+      name: "text-fit", script: "text-fit.mjs", json: j("text_fit.json"), empty: [],
+      on: feat.text, args: [dir, "--report", "--json", j("text_fit.json")],
+      print: stdPrint("text-fit", /^text-fit:/, /^(CROP|LATE|SQUEEZE)\s/, /clean/, "move / resize the note, phone or screen (node pipeline/h2/text-fit.mjs <ep dir> --part N)", "text_fit.json", "no readable text objects"),
+    },
+    {
+      name: "lock-check", script: "lock-check.mjs", json: j("lock_check.json"), empty: { issues: [] },
+      on: feat.lock, args: [dir, "--report", "--json", j("lock_check.json")],
+      print: stdPrint("lock-check", /^lock-check:/, /^(OPEN|STATE|KIND|THRU|GAP|STEP)\s/, /clean/, "fix the part files (guide/locks.md; node pipeline/h2/lock-check.mjs <ep dir> --part N)", "lock_check.json", "no locks"),
+    },
+    {
+      name: "bound-check", script: "bound-check.mjs", json: j("bound_check.json"), empty: [],
+      on: feat.bound, args: [dir, "--report", "--json", j("bound_check.json")],
+      print: (res) => {
+        if (res.skipped) return;
+        const lines = (res.stdout || "").trim().split(/\r?\n/).filter(Boolean);
+        const sum = lines.find((l) => /^bound-check:/.test(l)) || `bound-check: failed (${(res.stderr || "").trim().split(/\r?\n/).pop() || res.status})`;
+        const rows = lines.filter((l) => /^(PROP|CHAIN|FREE|SWITCH|BLOW|SPEED|ERROR)\s/.test(l));
+        for (const l of rows.slice(0, 25)) log(`  ! bound-check: ${l}`);
+        if (rows.length || !/clean \(0 shot/.test(sum)) log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → fix the part files (guide/restraints.md; node pipeline/h2/bound-check.mjs <ep dir> --check --part N)` : `  ${sum}`);
+      },
+    },
+    {
+      name: "fire-check", script: "fire-check.mjs", json: j("fire_check.json"), empty: { summary: "no small fires", issues: [] },
+      on: feat.fire, args: [dir, "--json", j("fire_check.json")],
+      print: stdPrint("fire-check", /^fire-check:/, /^[A-Z_]{4,}\s/, /clean/, "fix the part files (guide/small-fires.md; node pipeline/h2/fire-check.mjs <ep dir> --part N)", "fire_check.json", "no small fires"),
+    },
+    {
+      name: "pop-check", script: "pop-check.mjs", json: j("pop_check.json"), empty: [],
+      on: feat.showHide, args: [dir, "--report", "--json", j("pop_check.json")],
+      print: stdPrint("pop", /^pop-check:/, /^(POPIN|VANISH)\s/, /clean/, "bring them in / out (walk, a door, get_out / get_in, emerge, fade — pipeline/h2/pop-check.mjs header)", "pop_check.json", "no mid-shot show/hide"),
+    },
+  ];
+
+  // Schedule heavy whole-episode probes first (fight-read, threat-check, action-detail, framing, pose-pops, pop-check)
+  // while keeping console output in the stable GATES order.
+  const HEAVY_ORDER = ["fight-read", "threat-check", "action-detail", "framing", "pose-pops", "pop-check"];
+  const rank = (name) => { const i = HEAVY_ORDER.indexOf(name); return i >= 0 ? i : 99; };
+
+  // Hard cap at 4 workers (each read-only worker loads the 8.5 MB H2 engine + mounts shots);
+  // auto-throttle to 2 when free RAM < 4 GB or an active GPU render/TTS holds ~/.cache/sbp/gpu.lock.
+  const freeGb = os.freemem() / 1024 ** 3;
+  let gpuBusy = false;
+  try {
+    const lockPath = process.env.SBP_GPU_LOCK_FILE || path.join(os.homedir(), ".cache", "sbp", "gpu.lock");
+    if (fs.existsSync(lockPath)) {
+      const lk = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+      if (lk && Number.isInteger(lk.pid)) { try { process.kill(lk.pid, 0); gpuBusy = true; } catch {} }
+    }
+  } catch {}
+  let maxConc = 4;
+  let throttleWhy = "";
+  if (freeGb < 2) { maxConc = 1; throttleWhy = `low RAM ${freeGb.toFixed(1)} GB free`; }
+  else if (freeGb < 4 || gpuBusy) { maxConc = 2; throttleWhy = gpuBusy ? "GPU render active" : `low RAM ${freeGb.toFixed(1)} GB free`; }
+  const reqConc = optWorkers || Number(process.env.SBP_QA_WORKERS) || maxConc;
+  const CONC = Math.max(1, Math.min(4, maxConc, reqConc));
+
+  const tGates = Date.now();
+  const active = GATES.filter((g) => g.on).sort((a, b) => rank(a.name) - rank(b.name));
+  for (const g of GATES) if (!g.on && g.json) writeJson(g.json, g.empty);
+  const resList = await pool(active, CONC, (g) => runAsync(g.script, g.args));
+  const resByName = new Map(active.map((g, i) => [g.name, resList[i]]));
+  for (const g of GATES) g.print(resByName.get(g.name) || { skipped: true, status: 0, stdout: "", stderr: "", ms: 0 });
+  log(`  gates: ${active.length} ran, ${GATES.length - active.length} skipped in ${((Date.now() - tGates) / 1000).toFixed(1)} s (${CONC} worker${CONC === 1 ? "" : "s"}${throttleWhy ? `, throttled: ${throttleWhy}` : ""}, ${freeGb.toFixed(1)} GB RAM free at start)`);
 }
-// the hero beside the dead (owner 2026-11-16, H2-E035: strolls among the herd, slow dead on "pour"): threat-check.mjs, every shot listed
-{
-  const tc = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "threat-check.mjs"), dir], { encoding: "utf8", maxBuffer: 1 << 26 });
-  const lines = (tc.stdout || "").trim().split("\n").filter(Boolean);
-  if (tc.status) { for (const l of lines.filter((l) => /^sh_|^  (NEAR|HERD|FROZEN|SLOW)/.test(l))) log(`  ! threat: ${l.trim()}`); log(`  ! threat: ${lines[lines.length - 1]} → restage (H2_SHOT_GUIDE §3 rule 11, guide/threat-staging.md) or stage.nearOk where the script wants the closeness`); }
-  else log(`  threat: ${lines[lines.length - 1] || "?"}`);
-}
-// fights must read (owner 2026-11-23, H2-E018 "the fights look chaotic, figures move erratically"): fight-read.mjs on every fight shot —
-// FLIP / SKATE / RUSH / OVERLAP / FIRE / JITTER, the list in h2/fight_read.json; fix brief pipeline/h2/FIGHT_READ_BRIEF.md
-{
-  const fj = path.join(dir, "h2", "fight_read.json");
-  const fx = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "fight-read.mjs"), dir, "--report", "--json", fj], { encoding: "utf8", maxBuffer: 1 << 26 });
-  const lines = (fx.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^fight-read:/.test(l)) || `fight-read: failed (${(fx.stderr || "").trim().split("\n").pop() || fx.status})`;
-  const rows = lines.filter((l) => /^(FLIP|SKATE|RUSH|OVERLAP|FIRE|JITTER|SLOW)\s/.test(l));
-  for (const l of rows.slice(0, 25)) log(`  ! fight-read: ${l}`);
-  if (rows.length > 25) log(`  ! fight-read: … ${rows.length - 25} more in h2/fight_read.json`);
-  log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → fix the part files (pipeline/h2/FIGHT_READ_BRIEF.md; node pipeline/h2/fight-read.mjs <ep dir> --check --part N)` : `  ${sum}`);
-}
-// injuries carry on (injury pass, motion 47, guide/injuries.md): injury-check.mjs — SIDE / RUN / TWOHAND / KICK / POP / ITEM / HAND
-{
-  const ij = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "injury-check.mjs"), dir, "--report", "--json", path.join(dir, "h2", "injury_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
-  const lines = (ij.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^injury-check:/.test(l)) || `injury-check: failed (${(ij.stderr || "").trim().split("\n").pop() || ij.status})`;
-  const rows = lines.filter((l) => !/^injury-check:/.test(l));
-  for (const l of rows.slice(0, 25)) log(`  ! injury-check: ${l}`);
-  if (rows.length > 25) log(`  ! injury-check: … ${rows.length - 25} more in h2/injury_check.json`);
-  if (rows.length || !/clean|no injuries/.test(sum)) log(`  ! ${sum} → fix the part files (guide/injuries.md; node pipeline/h2/injury-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
-}
-// climbing / crossing (climb pass 2026-11-24, guide/climbing.md): cross-check.mjs — THROUGH / HANDS / INJURY / HIGH / LONGGUN / DEAD / NOOB
-{
-  const cx = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "cross-check.mjs"), dir, "--report", "--json", path.join(dir, "h2", "cross_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
-  const lines = (cx.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^cross-check:/.test(l)) || `cross-check: failed (${(cx.stderr || "").trim().split("\n").pop() || cx.status})`;
-  const rows = lines.filter((l) => !/^cross-check:/.test(l));
-  for (const l of rows.slice(0, 25)) log(`  ! cross-check: ${l}`);
-  if (rows.length > 25) log(`  ! cross-check: … ${rows.length - 25} more in h2/cross_check.json`);
-  if (rows.length || !/clean/.test(sum)) log(`  ! ${sum} → fix the part files (guide/climbing.md; node pipeline/h2/cross-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
-}
-// things knocked over carry on (crowd-push pass, motion 48, guide/crowd-push.md): push-check.mjs — CROSS / STAND / HEAVY / WARN
-{
-  const pc = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "push-check.mjs"), dir, "--report", "--json", path.join(dir, "h2", "push_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
-  const lines = (pc.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^push-check:/.test(l)) || `push-check: failed (${(pc.stderr || "").trim().split("\n").pop() || pc.status})`;
-  const rows = lines.filter((l) => !/^push-check:/.test(l));
-  for (const l of rows.slice(0, 25)) log(`  ! push-check: ${l}`);
-  if (rows.length > 25) log(`  ! push-check: … ${rows.length - 25} more in h2/push_check.json`);
-  if (rows.length || !/clean|nothing to push/.test(sum)) log(`  ! ${sum} → fix the part files (guide/crowd-push.md; node pipeline/h2/push-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
-}
-// hiding from the dead (stealth pass 2026-11-24, guide/stealth.md): stealth-check.mjs — SEEN / SPOTTED / UNHEARD / NOSPOT / BODIES / WARN
-{
-  const sc = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "stealth-check.mjs"), dir, "--report", "--json", path.join(dir, "h2", "stealth_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
-  const lines = (sc.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^stealth-check:/.test(l)) || `stealth-check: failed (${(sc.stderr || "").trim().split("\n").pop() || sc.status})`;
-  const rows = lines.filter((l) => !/^stealth-check:/.test(l));
-  for (const l of rows.slice(0, 25)) log(`  ! stealth-check: ${l}`);
-  if (rows.length > 25) log(`  ! stealth-check: … ${rows.length - 25} more in h2/stealth_check.json`);
-  if (rows.length || !/clean|no stealth/.test(sum)) log(`  ! ${sum} → fix the part files (guide/stealth.md; node pipeline/h2/stealth-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
-}
-// the weather of each scene (weather pass 2026-11-24, guide/weather.md): weather-check.mjs — JUMP / INDOOR / THUNDER / STILL / PLATE / WARN (+ SWAY notes)
-{
-  const wc = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "weather-check.mjs"), dir, "--report", "--json", path.join(dir, "h2", "weather_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
-  const lines = (wc.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^weather-check:/.test(l)) || `weather-check: failed (${(wc.stderr || "").trim().split("\n").pop() || wc.status})`;
-  const rows = lines.filter((l) => !/^weather-check:/.test(l)), bad = rows.filter((l) => !/^SWAY\b/.test(l));
-  for (const l of rows.slice(0, 25)) log(`  ${/^SWAY\b/.test(l) ? "·" : "!"} weather-check: ${l}`);
-  if (rows.length > 25) log(`  ! weather-check: … ${rows.length - 25} more in h2/weather_check.json`);
-  if (bad.length || !/clean|no weather/.test(sum)) log(`  ! ${sum} → fix the part files (guide/weather.md; node pipeline/h2/weather-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
-}
-// darkness + light beams (darkness pass 2026-11-28, guide/darkness.md): dark-check.mjs — NOLIGHT / UNSEEN / HERO / PLATE / WARN
-{
-  const dc = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "dark-check.mjs"), dir, "--json", path.join(dir, "h2", "dark_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
-  const lines = (dc.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^dark-check:/.test(l)) || `dark-check: failed (${(dc.stderr || "").trim().split("\n").pop() || dc.status})`;
-  const rows = lines.filter((l) => !/^dark-check:/.test(l));
-  for (const l of rows.slice(0, 25)) log(`  ! dark-check: ${l}`);
-  if (rows.length > 25) log(`  ! dark-check: … ${rows.length - 25} more in h2/dark_check.json`);
-  if (rows.length || !/clean|no dark/.test(sum)) log(`  ! ${sum} → fix the part files (guide/darkness.md; node pipeline/h2/dark-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
-}
-// boats (boats 3-D pass, motion 49, guide/boats.md "Boats 3-D (motion 49)"): boat-check.mjs — OFFBOARD / LAND / WAKE / MOOR
-{
-  const bc = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "boat-check.mjs"), dir, "--json", path.join(dir, "h2", "boat_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
-  const lines = (bc.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^boat-check:/.test(l)) || `boat-check: failed (${(bc.stderr || "").trim().split("\n").pop() || bc.status})`;
-  const rows = lines.filter((l) => !/^boat-check:/.test(l));
-  for (const l of rows.slice(0, 25)) log(`  ! boat-check: ${l}`);
-  if (rows.length > 25) log(`  ! boat-check: … ${rows.length - 25} more in h2/boat_check.json`);
-  if (rows.length || !/clean|no boats/.test(sum)) log(`  ! ${sum} → fix the part files (guide/boats.md; node pipeline/h2/boat-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
-}
-// boarding (boarding pass 2026-11-24, guide/boarding.md): board-check.mjs — SEATPOP / LEFT / TWIN / SEAT / NODOOR / MOVING / HALF / NOTIN
-{
-  const bd = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "board-check.mjs"), dir, "--report", "--json", path.join(dir, "h2", "board_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
-  const lines = (bd.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^board-check:/.test(l)) || `board-check: failed (${(bd.stderr || "").trim().split("\n").pop() || bd.status})`;
-  const rows = lines.filter((l) => !/^board-check:/.test(l));
-  for (const l of rows.slice(0, 25)) log(`  ! board-check: ${l}`);
-  if (rows.length > 25) log(`  ! board-check: … ${rows.length - 25} more in h2/board_check.json`);
-  if (rows.length || !/clean|no riders/.test(sum)) log(`  ! ${sum} → fix the part files (guide/boarding.md; node pipeline/h2/board-check.mjs <ep dir> --part N)`); else log(`  ${sum}`);
-}
-// text fits the frame and reads in time (owner 2026-11-24, H2-E018 25:05 / 5:47 / 5:31): text-fit.mjs — CROP / LATE / SQUEEZE
-{
-  const tx = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "text-fit.mjs"), dir, "--report", "--json", path.join(dir, "h2", "text_fit.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
-  const lines = (tx.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^text-fit:/.test(l)) || `text-fit: failed (${(tx.stderr || "").trim().split("\n").pop() || tx.status})`;
-  const rows = lines.filter((l) => /^(CROP|LATE|SQUEEZE)\s/.test(l));
-  for (const l of rows.slice(0, 25)) log(`  ! text-fit: ${l}`);
-  log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → move / resize the note, phone or screen (node pipeline/h2/text-fit.mjs <ep dir> --part N)` : `  ${sum}`);
-}
-// locks (locks pass 2026-11-24, guide/locks.md): lock-check.mjs — OPEN / STATE / KIND / THRU / GAP / STEP
-{
-  const lx = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "lock-check.mjs"), dir, "--report", "--json", path.join(dir, "h2", "lock_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
-  const lines = (lx.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^lock-check:/.test(l)) || `lock-check: failed (${(lx.stderr || "").trim().split("\n").pop() || lx.status})`;
-  const rows = lines.filter((l) => /^(OPEN|STATE|KIND|THRU|GAP|STEP)\s/.test(l));
-  for (const l of rows.slice(0, 25)) log(`  ! lock-check: ${l}`);
-  log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → fix the part files (guide/locks.md; node pipeline/h2/lock-check.mjs <ep dir> --part N)` : `  ${sum}`);
-}
-// restraints (2026-11-24, restraints pass): bound-check.mjs on the shots with a bound actor / a restraint step — PROP / CHAIN / FREE / SWITCH /
-// BLOW / SPEED, the list in h2/bound_check.json (guide/restraints.md); no output line for an episode without restraints
-{
-  const bx = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "bound-check.mjs"), dir, "--report", "--json", path.join(dir, "h2", "bound_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
-  const lines = (bx.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^bound-check:/.test(l)) || `bound-check: failed (${(bx.stderr || "").trim().split("\n").pop() || bx.status})`;
-  const rows = lines.filter((l) => /^(PROP|CHAIN|FREE|SWITCH|BLOW|SPEED|ERROR)\s/.test(l));
-  for (const l of rows.slice(0, 25)) log(`  ! bound-check: ${l}`);
-  if (rows.length || !/clean \(0 shot/.test(sum)) log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → fix the part files (guide/restraints.md; node pipeline/h2/bound-check.mjs <ep dir> --check --part N)` : `  ${sum}`);
-}
-// small fires / cooking (2026-11-24, guide/small-fires.md): fire-check.mjs — LIGHT_NOSRC / LIT_NOSTEP / STEAM_OFF / STEAM_COLD / HOT_HANDLE /
-// NOTARGET / STATE (a fire, stove, candle, lantern or pot that changes state across a cut of one place with no action); only shots with them are mounted
-{
-  const fx = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "fire-check.mjs"), dir, "--json", path.join(dir, "h2", "fire_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
-  const lines = (fx.stdout || "").trim().split("\n").filter(Boolean), sum = lines.find((l) => /^fire-check:/.test(l)) || `fire-check: failed (${(fx.stderr || "").trim().split("\n").pop() || fx.status})`;
-  const rows = lines.filter((l) => /^[A-Z_]{4,}\s/.test(l));
-  for (const l of rows.slice(0, 25)) log(`  ! fire-check: ${l}`);
-  log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → fix the part files (guide/small-fires.md; node pipeline/h2/fire-check.mjs <ep dir> --part N)` : `  ${sum}`);
-}
-// nobody pops in / vanishes mid-picture (owner 2026-11-24, H2-E018 27:58): pop-check.mjs — POPIN / VANISH
-{
-  const pc = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "pop-check.mjs"), dir, "--report", "--json", path.join(dir, "h2", "pop_check.json")], { encoding: "utf8", maxBuffer: 1 << 26 });
-  const lines = (pc.stdout || "").trim().split(/\r?\n/).filter(Boolean), sum = lines.find((l) => /^pop-check:/.test(l)) || `pop-check: failed (${(pc.stderr || "").trim().split(/\r?\n/).pop() || pc.status})`;
-  const rows = lines.filter((l) => /^(POPIN|VANISH)\s/.test(l));
-  for (const l of rows.slice(0, 25)) log(`  ! pop: ${l}`);
-  if (rows.length > 25) log(`  ! pop: … ${rows.length - 25} more in h2/pop_check.json`);
-  log(rows.length || !/clean/.test(sum) ? `  ! ${sum} → bring them in / out (walk, a door, get_out / get_in, emerge, fade — pipeline/h2/pop-check.mjs header)` : `  ${sum}`);
-}
+
 // plate margins (2026-11-23 debt pass, backlog: a reused plates_meta.ext stretched plates, H2-E018 v05): ext-check.mjs
 {
   const { checkExt } = await import("./ext-check.mjs");
-  try { const rows = checkExt(dir), bad = rows.filter((r) => r.bad), wn = rows.filter((r) => r.warn); for (const r of [...bad, ...wn]) log(`  ${r.bad ? "!" : "?"} plate margin ${r.id}: ${r.msg}`); log(`  plate margins: ${rows.length} plate(s) with ext · ${bad.length} wrong · ${wn.length} to look at`); }
-  catch (e) { log(`  ! plate margins: ext-check failed (${e.message})`); }
+  try {
+    const rows = checkExt(dir), bad = rows.filter((r) => r.bad), wn = rows.filter((r) => r.warn);
+    writeJson(path.join(dir, "h2", "ext_check.json"), { checked: rows.length, bad, warn: wn });
+    for (const r of [...bad, ...wn]) log(`  ${r.bad ? "!" : "?"} plate margin ${r.id}: ${r.msg}`);
+    log(`  plate margins: ${rows.length} plate(s) with ext · ${bad.length} wrong · ${wn.length} to look at`);
+  } catch (e) { log(`  ! plate margins: ext-check failed (${e.message})`); }
 }

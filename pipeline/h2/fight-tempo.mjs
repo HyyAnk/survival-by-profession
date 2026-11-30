@@ -36,7 +36,11 @@ const args = process.argv.slice(2);
 const dir = args.find((a) => !a.startsWith("--"));
 if (!dir) { console.error("usage: fight-tempo.mjs <ep dir> [--part N] [--gap 0.6] [--json]"); process.exit(1); }
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
-const GAP = +opt("--gap", 0.6), PART = opt("--part", null), JSONOUT = args.includes("--json");
+const jIdx = args.indexOf("--json");
+const JSONFILE = jIdx >= 0 && args[jIdx + 1] && !args[jIdx + 1].startsWith("--") ? args[jIdx + 1] : null;
+const JSONOUT = jIdx >= 0 && !JSONFILE;
+const REPORT = args.includes("--report");
+const GAP = +opt("--gap", 0.6), PART = opt("--part", null);
 
 const rj = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
 const cast = rj(path.join(dir, "h2", "cast.json")).characters || {};
@@ -237,7 +241,10 @@ for (const f of partFiles) {
   }
 }
 if (JSONOUT) { console.log(JSON.stringify(report, null, 1)); process.exit(0); }
+if (JSONFILE) fs.writeFileSync(path.resolve(JSONFILE), JSON.stringify(report, null, 1));
 const count = {};
 for (const r of report) for (const i of r.issues) count[i.k] = (count[i.k] || 0) + 1;
 for (const r of report) console.log(`${r.id} · ${r.vt} · ${r.dur}s  ` + r.issues.filter((i) => i.k !== "SLOWBLOW").map((i) => `${i.k} ${i.msg}`).join(" | "));
 console.log(`\n${report.length} fight shots with issues · ` + Object.entries(count).map(([k, v]) => `${k} ${v}`).join(" · "));
+const realBad = report.some((r) => r.issues.some((i) => i.k !== "SLOWBLOW"));
+process.exit(realBad && !REPORT ? 1 : 0);

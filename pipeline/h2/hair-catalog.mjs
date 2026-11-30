@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { CHANNEL_DIR, ROOT, readJson, ensureDir, log } from "../lib/common.mjs";
+import { CHANNEL_DIR, ROOT, readJson, ensureDir, log, HF_SNAP } from "../lib/common.mjs";
 
 export const WOMEN_STYLES = ["pixie", "sleek_bob", "high_ponytail", "top_bun", "long_wavy", "curly_cloud", "twin_braids", "side_plait", "short_curls", "long_straight", "twin_buns", "crop", "long_braid", "swept_crop", "curly_puff", "curly_bun", "soft_crop", "blunt_bob", "tight_curls", "side_shave", "dutch_plait", "fringe_pixie", "fringe_bob", "low_bun", "curly_topknot", "tousled_pixie", "stick_bun"]; // H2-E023: curly_bun (Ines), soft_crop (Agnes); H2-E027: dutch_plait (Nina); H2-E028: fringe_pixie (Lily)
 const COLORS = ["#2b2b2b", "#5b3a24", "#8a3b1e", "#d9cfc2", "#c99a52", "#3b2a20", "#6b4a2f", "#1b1b1b"];
@@ -55,7 +55,7 @@ fs.writeFileSync(path.join(P, "index.html"), `<!doctype html>
   const tl = gsap.timeline({ paused: true }); window.__timelines["main"] = tl;
 </script></body></html>
 `);
-execFileSync("npx", ["hyperframes", "snapshot", "--at", "0.5"], { cwd: P, stdio: "pipe", shell: process.platform === "win32" });
+execFileSync("npx", ["--yes", HF_SNAP, "snapshot", "--at", "0.5"], { cwd: P, stdio: "pipe", shell: process.platform === "win32" });
 const snaps = path.join(P, ".hyperframes", "artifacts", "snapshots");
 const last = fs.readdirSync(snaps).map((d) => path.join(snaps, d)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
 const png = fs.readdirSync(last).find((f) => f.startsWith("frame-") && f.endsWith(".png"));

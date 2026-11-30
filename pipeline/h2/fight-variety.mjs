@@ -74,7 +74,8 @@ if (kills.length >= 2) {
   out.falls = { kills: kills.length, distinct: Object.keys(cnt).length, repeat: rep / (kills.length - 1), styles: cnt };
   if (kills.length >= 6 && out.falls.repeat > 0.35) out.fails.push(`FALLS: ${Math.round(out.falls.repeat * 100)} % of the kills fall like the one before`);
 }
-if (args.json) { console.log(JSON.stringify(out, null, 1)); process.exit(out.fails.length ? 1 : 0); }
+if (args.json === true) { console.log(JSON.stringify(out, null, 1)); process.exit(out.fails.length && !args.report ? 1 : 0); }
+if (typeof args.json === "string") fs.writeFileSync(path.resolve(args.json), JSON.stringify(out, null, 1));
 const motion = E.ctx.H2_DATA.cast.motion ?? 1;
 console.log(`fight variety · ${path.basename(dir)} · motion ${motion} · ${shots.length} fight shots${burnSkip ? ` · ${burnSkip} burn strikes (not counted as blows)` : ""}`);
 for (const [who, r] of Object.entries(out.attackers)) {
@@ -84,4 +85,4 @@ for (const [who, r] of Object.entries(out.attackers)) {
 if (out.falls) console.log(`  kills ${out.falls.kills} · ${out.falls.distinct} falls · same as before ${Math.round(out.falls.repeat * 100)} % · ${Object.entries(out.falls.styles).map(([k, v]) => `${k} ${v}`).join(", ")}`);
 for (const f of out.fails) console.log("  ! " + f);
 if (!out.fails.length) console.log("  varied: no REPEAT / TOP / FALLS");
-process.exit(out.fails.length ? 1 : 0);
+process.exit(out.fails.length && !args.report ? 1 : 0);
