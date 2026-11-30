@@ -191,7 +191,11 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: #000; 
 .h2shot .h2tint { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; opacity: 0; }
 .h2shot .h2svg { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; }
 .h2shot .h2flash { position: absolute; inset: 0; opacity: 0; }
+@font-face { font-family: "H2Hand"; src: local("Segoe Print Bold"), local("SegoePrint-Bold"), local("Segoe Print"); font-weight: 700; }
+@font-face { font-family: "H2Hand"; src: local("Segoe Print"), local("SegoePrint"); font-weight: 400; }
+.h2fontload { position: absolute; left: -9999px; top: 0; opacity: 0; font-family: "H2Hand", cursive; }
 </style></head><body>
+<div class="h2fontload" aria-hidden="true"><span style="font-weight:400">Aa</span><span style="font-weight:700">Aa</span></div>
 <div id="main">${html.join("\n")}</div>
 <script>
 const __shots = ${JSON.stringify(list)};
