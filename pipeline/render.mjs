@@ -108,6 +108,11 @@ if (!args["notes-only"] && !args.full && !args.resume && (kind === "final" || ki
   log(`loudness ${meas.input_i} LUFS → ${target} LUFS`);
   // seed the block cache from this render (a stream-copy cut, no re-render) so later fixes re-render only their blocks
   if (state) { const r = spawnSync("node", [fileURLToPath(new URL("./render-chunks.mjs", import.meta.url)), dir, "seed", ...(args.clean ? ["--clean"] : [])], { stdio: "inherit" }); if (r.status !== 0) log("! block cache not seeded (render-chunks.mjs seed) — the next render will be a full one"); }
+  // post-render MP4 QC (2026-11-30 P1-3, read-only, report-only: never blocks render or re-encodes final)
+  if (kind === "final" && !args["no-qc"]) {
+    const rQc = spawnSync("node", [fileURLToPath(new URL("./qc-mp4.mjs", import.meta.url)), dir, "--json"], { stdio: "inherit" });
+    if (rQc.status !== 0) log(`! qc-mp4 reported status ${rQc.status} (non-blocking)`);
+  }
 }
 
 if (args.tag || args.clean) process.exit(0); // test render: leave the upload notes alone

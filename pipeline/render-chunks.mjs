@@ -17,6 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { episodeDir, loadConfig, readJson, parseArgs, ensureDir, log, HF_RENDER } from "./lib/common.mjs";
 import { fingerprint, readState, writeState, diffStates, mmss } from "./lib/render-state.mjs";
 import { measureLoudness, loudnormArgs } from "./lib/loudness.mjs";
@@ -262,3 +263,8 @@ if (!args["keep-old"]) fs.rmSync(prevF, { force: true });
 writeState(out, kind, fingerprint(SRC, dir), final, { render: st?.render || { quality: CFG.video.render_quality, gpu: true }, chunks: true });
 writeMan(blocks);
 log(`chunks: ${todo.length}/${blocks.length} block(s) rendered (${secs.toFixed(1)} s)${audioCached ? "" : " + sound re-mixed"} in ${((Date.now() - t0) / 60000).toFixed(1)} min → ${final}`);
+// post-render MP4 QC (2026-11-30 P1-3, read-only, report-only: never blocks render or re-encodes final)
+if (kind === "final" && !args["no-qc"]) {
+  const rQc = spawnSync("node", [fileURLToPath(new URL("./qc-mp4.mjs", import.meta.url)), dir, "--json"], { stdio: "inherit" });
+  if (rQc.status !== 0) log(`! qc-mp4 reported status ${rQc.status} (non-blocking)`);
+}
