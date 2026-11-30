@@ -24,7 +24,7 @@ Moved out of CLAUDE.md on 2026-11-06 (CLAUDE.md is loaded into every agent's con
    envelope counts only inside `say` windows, and a `<hash>.sig.txt` per block lets a block whose timings differ only by ±4 ms
    rounding reuse its file ("cached (≈ timing)"). Since 2026-11-30 (P2-2), `render-patch.mjs` automatically re-seeds
    `.chunks/<kind>/` whenever a cache already exists (`--no-reseed` to opt out); manual `chunks E### seed` is only needed
-   if auto re-seed was skipped or failed.
+   if auto re-seed was skipped or failed. It never runs after `--ignore-global` or `--audio-only`: the unpatched frames still show the old build, and seeding them under the current build's block hashes would let a later plain `render` reuse old pixels as up to date (seed by hand only when every frame of the final shows this build).
    Small in-place fixes: `patch` (smaller ranges); timing changes: the cache. Say which and how long BEFORE rendering.
    **2026-11-13 (owner: "a fix in the first block re-rendered everything — only the edited part may re-render"):** three leaks
    fixed so a block whose content only MOVED is reused: (1) `envelope.py` stores its normalisation (`env.json → norm`: the 95th-
