@@ -54,6 +54,15 @@ const PERSISTENT_TYPES = new Set([
   "pan", "can", "barricade", "loose_cap", "rifle_sling", "writing", "paper", "sign", "vehicle", "boat",
 ]);
 
+// Text props that REPLACE each other between shots (engine pass G, owner on H2-E037 41:19: ten logbook pages of one take drew stacked):
+// the same type at about the same place with other words hands over at the boundary — the earlier one ends there, the next one starts
+// there, no pop cut — instead of being dropped as a duplicate (paper) or drawn over the earlier one for the rest of the take (writing).
+// (Windowed types — screen, phone_ui, logbook_open, wall_notes … — are already clamped to their own shot below.)
+const REPLACE_TYPES = new Set(["writing", "paper", "sign"]);
+const placeOf = (o) => (Array.isArray(o.quad) && o.quad.length >= 3 ? [o.quad.reduce((a, p) => a + p[0], 0) / o.quad.length, o.quad.reduce((a, p) => a + p[1], 0) / o.quad.length] : Number.isFinite(o.x) ? [o.x, o.y || 0] : null);
+const samePlace = (a, b) => { const p = placeOf(a), q = placeOf(b); return !!(p && q && Math.hypot(p[0] - q[0], p[1] - q[1]) < 40); };
+const contentKey = (o) => JSON.stringify({ ...o, at: undefined, until: undefined, id: undefined, note: undefined });
+
 // Doors whose `open: [[t, v], ...]` keyframes merge cleanly across shots
 const DOOR_TYPES = new Set(["hinge", "rolldoor", "slidedoor"]);
 
@@ -210,6 +219,13 @@ function shiftObject(rawObj, off, dur, keyMap, clampWindow = false) {
   if (o.ignite && typeof o.ignite === "object" && typeof o.ignite.at === "number") o.ignite.at = r3(o.ignite.at + off);
   if (typeof o.ignite === "number") o.ignite = r3(o.ignite + off);
   if (o.from && o.to && typeof o.dur === "number" && o.at == null && off > 0) o.at = r3(off);
+  // engine pass G: a loupe's content keeps its own times (page turns, write-on windows, the redrawn objects' windows)
+  if (o.type === "loupe" && o.content && typeof o.content === "object" && off) {
+    const C = o.content, sh = (v) => (typeof v === "number" ? r3(v + off) : v), shW = (P) => { if (P && Array.isArray(P.write)) P.write = P.write.map(sh); };
+    if (Array.isArray(C.flip)) C.flip = C.flip.map(sh); else if (typeof C.flip === "number") C.flip = sh(C.flip);
+    shW(C); shW(C.left); shW(C.right); for (const sp of C.spreads || C.then || []) { shW(sp.left); shW(sp.right); }
+    for (const q of C.objects || []) { if (typeof q.at === "number") q.at = sh(q.at); if (typeof q.until === "number") q.until = sh(q.until); }
+  }
   return o;
 }
 
@@ -790,7 +806,8 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
         // Check if this exact static prop already exists in masterObjects
         const hasAnim = !!(rawO.moves || rawO.keys || rawO.drop || rawO.open || rawO.ignite || rawO.at != null || rawO.until != null || (t === "writing" && rawO.dur != null));
         if (!hasAnim) {
-          const match = staticObjs.find((x) => x.type === t && (
+          const rep = REPLACE_TYPES.has(t), open = (x) => x.until == null || x.until >= m.off - 0.01;
+          const match = staticObjs.find((x) => x.type === t && (!rep || (open(x) && contentKey(rawO) === contentKey(x._raw))) && (
             (rawO.id && x.id === rawO.id) ||
             (t === "writing" && JSON.stringify(rawO) === JSON.stringify(x._raw)) ||
             (t !== "writing" && rawO.x != null && x.x != null && Math.hypot(rawO.x - x.x, (rawO.y || 0) - (x.y || 0)) < 8 && (rawO.kind || "") === (x.kind || "") && (rawO.prop || "") === (x.prop || "")) ||
@@ -801,11 +818,14 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
             continue;
           }
           const o = shiftObject(rawO, m.off, m.d, kmap, t === "writing" || t === "paper" || t === "sign");
+          // engine pass G: a page / note / sign with other words at the same place takes over from the one still showing there
+          const prev = rep && m.j > 0 ? staticObjs.find((x) => x.type === t && open(x) && samePlace(x, rawO)) : null;
+          if (prev) { prev.until = r3(m.off); o.at = r3(m.off); }
           if (m.j > 0 && !AMBIENT_TYPES.has(t)) {
             // a static prop first planned in a later shot starts there (before: drawn from the take's first frame) …
             if (o.at == null) o.at = r3(m.off);
-            // … and appearing in view mid-take is a pop: keep the cut
-            if (objSeenAt(m.j, o)) addSplit(m.j, `prop:${t}`);
+            // … and appearing in view mid-take is a pop: keep the cut (a hand-over at the same place is not)
+            if (!prev && objSeenAt(m.j, o)) addSplit(m.j, `prop:${t}`);
           }
           Object.defineProperty(o, "_raw", { value: rawO, enumerable: false });
           staticObjs.push(o);

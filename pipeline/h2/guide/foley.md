@@ -160,3 +160,10 @@ lamps), `arc-crackle-big` + `arc-zap` (every other jump of an `arc_chain`) + `ca
 transformer bursts are motion-45 explosions: their bangs come from the blast foley. New groups in `pipeline/foley-kit.mjs` (build the kit in
 the main checkout after the merge: `node pipeline/foley-kit.mjs --only hum-rise` … or all). SFX fill wanted: arc-jump-zap-big,
 cable-burn-through-snap, shockwave-thump-low, hot-steel-cooling-ticks.
+
+## Engine pass G — the loupe (2026-11-30)
+`H2Stage.LOUPE.events(S)` → one block in `pipeline/h2/foley.mjs` (tag "loupe", no FOLEY_V bump: only the zoom bubble makes events): "loupe-pop" (a
+soft paper pop at `at`), "paper-flip" (each `content.flip`), "loupe-write" (each write-on window), "loupe-out" (`until − out`). New groups
+"loupe-pop" / "loupe-write" / "loupe-out" in `pipeline/foley-kit.mjs` from existing library sounds (paper-flutter-draft, paper-touch-soft,
+pen-write-paper, pencil-scratch-paper, paper-slide, paper-rustle-soft) — build the kit in the main checkout after the merge
+(`node pipeline/foley-kit.mjs`); until then only the page turns are heard.

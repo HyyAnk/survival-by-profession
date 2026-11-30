@@ -41,6 +41,9 @@ the dark, a torch / flashlight, the power gone, stairs or a hold "in the dark" �
 looting, filling bags, splitting / counting supplies → `guide/scavenge.md` (`stash` + `rummage` / `unpack` / `count_items`); days going by at
 one place ("For two days …", "every night you …") → `guide/timelapse.md` (one still `stage.timelapse` shot); a tripwire, cans on a wire,
 stakes, a pit, a lure → `guide/traps.md` (`trap` + `set_trap`). Name the kit's module in your report's "Read" line.
+**Reading small writing (engine pass G, 2026-11-30)** — when the voice reads a page / logbook / label / gauge / phone that is small in the
+plate, keep the camera on the scene (never push past ≈ ×2.5 just to read: the plate goes blocky) and pop a `loupe` out of it
+(`guide/writing-text.md` "Loupe": a sharp redrawn page, page turns, lines writing on); text-fit's SMALL / PUSH lines print it ready.
 **Sound** — footfalls, body falls, blows (+ the swing's whoosh), rounds and door open / shut are AUTO FOLEY (`guide/foley.md`: the
 engine's events, frame-exact, by the plate's surface and the weapon) — never cue them by hand. Plan `sfx` only for what the engine
 cannot hear: voices of the dead (snarls, groans), screams, engines, alarms, fire, glass, impacts on things, the scene bed, stings. A

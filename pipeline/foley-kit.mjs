@@ -252,6 +252,11 @@ const R = {
   "rope-tie": { mix: "soft", opt: ["--first", "--len", "1.2"], src: ["rope-creak-soft", "rope-zip"] },
   "boost-grunt": { mix: "soft", opt: ["--first", "--len", "0.8"], src: ["grunt-haul", "stack-shove-grunt"] },
   "paper-flip": { mix: "soft", opt: ["--first", "--len", "0.7"], src: ["paper-flip", "page-turn"] },
+  // engine pass G (2026-11-30, additive without bumping FOLEY_V): the zoom bubble (OBJ loupe) — a soft paper pop as it opens, a pen
+  // scratching while its lines write on, a soft slide as it closes (its page turns use "paper-flip")
+  "loupe-pop": { mix: "soft", opt: ["--first", "--len", "0.6"], src: ["paper-flutter-draft", "paper-touch-soft"] },
+  "loupe-write": { mix: "soft", opt: ["--first", "--len", "1.6"], src: ["pen-write-paper", "pencil-scratch-paper"] },
+  "loupe-out": { mix: "soft", opt: ["--first", "--len", "0.5"], src: ["paper-slide", "paper-rustle-soft"] },
   "water-boil": { mix: "soft", opt: ["--first", "--len", "2.0"], src: ["water-simmer-tin", "pot-boil-bubbles"] },
   // blasts, fire, smoke (motion 45, 2026-11-23): a bang near / indoors / far, debris pattering down after a big one, a fire catching (big /
   // small), a bottle smashing, a burning bottle thrown, the crackle bed of a fire on screen (small / big), a smoke grenade's hiss, a cough

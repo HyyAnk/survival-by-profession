@@ -683,6 +683,15 @@ function runShot(s) {
       add("e037c", e.g, at, e.vol ?? 0.7, e.why, e.key, { pan, dist: 0, room: indoor && !/arc-crackle/.test(e.g) });
     }
   }
+  // ---- engine pass G (2026-11-30, no motion level: only OBJ loupe makes events): the zoom bubble pops open (soft paper), its page turns,
+  // its lines write on (a pen), it closes (H2Stage.LOUPE.events)
+  if (H2Stage.LOUPE && H2Stage.LOUPE.events) {
+    let ev = []; try { ev = H2Stage.LOUPE.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      add("loupe", e.g, at, e.vol ?? 0.5, e.why, e.key, { pan: Number.isFinite(e.x) ? panOf(e.x, camAt(at)) * 0.5 : 0, dist: 0, room: false });
+    }
+  }
   // ---- trap kit (2026-11-29, no motion level: only trap objects + set_trap make events): a trap set (rope tie), a tripwire's cans / bells,
   // the dead pounding on stakes, a pit cover giving way + the drop (H2Stage.TRAPS.events)
   if (H2Stage.TRAPS && H2Stage.TRAPS.events) {
