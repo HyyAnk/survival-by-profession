@@ -18,6 +18,7 @@
 //        [--ignore-env]            ignore "narration level (talking mouths)" changes (a voice retake re-levels the whole narration,
 //                                  so every talking second differs by a hair — invisible; H2-E022 2026-10-31)
 //        [--merge-gap 2]           join ranges closer than this (s) · [--workers N] (≤ 4) · [--keep-old] keep <EP>_final.prepatch.mp4
+//        [--no-reseed]             do not automatically re-seed renders/.chunks/<kind>/ after patching (default: auto re-seed when a cache exists)
 //        [--force]                 patch although the final changed since its state was saved
 //   node pipeline/render-patch.mjs <EP> --baseline [--force] the existing render matches the current build: record it as the
 //                                  baseline (for a render made before render.mjs saved states)
@@ -35,10 +36,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { episodeDir, loadConfig, readJson, parseArgs, ensureDir, log, HF_RENDER } from "./lib/common.mjs";
 import { buildMethod } from "./h2/data.mjs";
 import { fingerprint, readState, writeState, diffStates, rangesFromSpans, mmss } from "./lib/render-state.mjs";
 import { measureLoudness, loudnormArgs } from "./lib/loudness.mjs";
+import { makeTrimmer } from "./lib/trim-comp.mjs";
 import { acquireGpu } from "./lib/gpu-guard.mjs";
 import { segmentEnv, workersOf } from "./lib/segments.mjs";
 
@@ -167,8 +170,11 @@ function alignUp(f) {
   return total;
 }
 // main-level clips (fade in/out) are shifted, not cut: a range never starts inside one
-const mainClips = [...fs.readFileSync(path.join(SRC, "index.html"), "utf8").matchAll(/<div\b(?![^>]*data-composition-)[^>]*\bdata-start="([^"]*)"[^>]*\bdata-duration="([^"]*)"/g)]
+const T = makeTrimmer(SRC, "_patch_");
+const mainClips = [...T.index.matchAll(/<div\b(?![^>]*data-composition-)[^>]*\bdata-start="([^"]*)"[^>]*\bdata-duration="([^"]*)"/g)]
   .map((m) => [Number(m[1]), Number(m[1]) + Number(m[2])]);
+const chunkMan = path.join(out, ".chunks", kind, "manifest.json");
+const hasChunkCache = () => !args.src && !args["state-dir"] && fs.existsSync(chunkMan);
 const ranges = [];
 for (const r of rangesFromSpans(D.spans, cur, { mergeGap: Number(args["merge-gap"] ?? 2) })) {
   let f1 = Math.floor(r.start * fps + 1e-6);
@@ -196,6 +202,7 @@ for (const [i, r] of ranges.entries()) {
   console.log(`      why:   ${why.slice(0, 4).join(" · ")}${why.length > 4 ? ` · +${why.length - 4} more` : ""}`);
 }
 console.log(`  sound: ${D.audio ? "changed → full re-mix (audio-only pass) + loudness" : "unchanged → old track copied"}`);
+if (hasChunkCache()) console.log(`  cache: ${args["no-reseed"] ? `existing .chunks/${kind}/ kept untouched (--no-reseed)` : `will auto re-seed .chunks/${kind}/ after patch`}`);
 console.log(`  to render: ${secs.toFixed(1)} s of ${cur.duration.toFixed(0)} s (${((100 * secs) / cur.duration).toFixed(1)} %)\n`);
 if (args["dry-run"] && SHIFT === null) process.exit(0);
 if (!ranges.length && !D.audio && SHIFT === null) {
@@ -243,67 +250,26 @@ if (!args["dry-run"] && !args["skip-qa"] && !(args["audio-only"] && !ranges.leng
 // ---- owner rule: one GPU job at a time, machine-wide — wait for a running render / voice (owner 2026-11-05: never STOP) ----
 if (!args["dry-run"]) await acquireGpu(`patch ${EP} ${kind}`);
 
-// ---- trimmed compositions ----
-const index = fs.readFileSync(path.join(SRC, "index.html"), "utf8");
-const tmp = ensureDir(path.join(out, `.patch_${kind}`));
-const fix = (v) => (Math.abs(v) < 5e-10 ? 0 : v).toFixed(9).replace(/\.?0+$/, "");
-/** A copy of a segment composition that starts `o` s into it (HyperFrames clamps a negative host start to 0, so the
- *  segment is shifted inside): its clips move by −o (cut at 0; gone ones parked after the end, H2Stage still finds them)
- *  and its timeline is driven through tl.tweenFromTo(o, o + len) — every tween and H2Stage shot keeps its own times. */
-function shiftedSegment(file, id, o, len) {
-  let h = fs.readFileSync(path.join(SRC, file), "utf8");
-  h = h.replace(/<div\b[^>]*>/g, (tag) => {
-    if (new RegExp(`data-composition-id="${id}"`).test(tag)) return tag.replace(/data-duration="[^"]*"/, `data-duration="${fix(len)}"`);
-    if (!/\bclass="(?:[^"]*\s)?clip(?:\s[^"]*)?"/.test(tag) || !/data-start="/.test(tag)) return tag;
-    const s = Number(tag.match(/data-start="([^"]*)"/)[1]), d = Number(tag.match(/data-duration="([^"]*)"/)?.[1] ?? 0);
-    if (s + d <= o) return tag.replace(/data-start="[^"]*"/, `data-start="${fix(len + 10)}"`);
-    if (s >= o) return tag.replace(/data-start="[^"]*"/, `data-start="${fix(s - o)}"`);
-    return tag.replace(/data-start="[^"]*"/, 'data-start="0"').replace(/data-duration="[^"]*"/, `data-duration="${fix(s + d - o)}"`);
-  });
-  const reg = `window.__timelines["${id}"] = tl;`;
-  if (!h.includes(reg)) stop(6, `${file}: no \`${reg}\` line — cannot shift this segment`);
-  h = h.replace(reg, `const __patch = gsap.timeline({ paused: true });\n        __patch.add(tl.tweenFromTo(${fix(o)}, ${fix(o + len)}, { ease: "none" }), 0);\n        window.__timelines["${id}"] = __patch;`);
-  return h;
-}
-/** index.html cut to [t0, t0 + len): hosts and main-level clips/tweens shifted (a segment that began earlier → a shifted
- *  copy, shiftedSegment), those outside dropped; picture only (no <audio>) — or `audioOnly`: the full timeline, only <audio> */
-function trimmed(t0, len, audioOnly = false, tag = "") {
-  let h = index.replace(/(<div\b[^>]*data-composition-id="main"[^>]*data-duration=")([^"]*)(")/, (m, a, v, b) => a + (audioOnly ? v : fix(len)) + b);
-  const dropped = new Set();
-  h = h.replace(/<div\b[^>]*\bdata-start="[^"]*"[^>]*>(?:\s*<\/div>)?/g, (el) => {
-    if (/data-composition-id="main"/.test(el)) return el;
-    const s = Number(el.match(/data-start="([^"]*)"/)[1]), d = Number(el.match(/data-duration="([^"]*)"/)?.[1] ?? Infinity);
-    const id = el.match(/\bid="([^"]*)"/)?.[1];
-    if (audioOnly || s + d <= t0 || s >= t0 + len) {
-      if (id) dropped.add(id);
-      return "";
-    }
-    const src = el.match(/data-composition-src="([^"]*)"/)?.[1];
-    if (src && s < t0) {
-      const cid = el.match(/data-composition-id="([^"]*)"/)[1];
-      const name = `compositions/_patch_${tag}${cid}.html`;
-      const l = Math.min(s + d, t0 + len) - t0;
-      comp(name, shiftedSegment(src, cid, t0 - s, l));
-      return el.replace(src, name).replace(/data-start="[^"]*"/, 'data-start="0"').replace(/data-duration="[^"]*"/, `data-duration="${fix(l)}"`);
-    }
-    return el.replace(/data-start="[^"]*"/, `data-start="${fix(s - t0)}"`);
-  });
-  if (!audioOnly) h = h.replace(/<audio\b[^>]*>(?:\s*<\/audio>)?/g, "");
-  // main timeline tweens: `tl.xxx("#id", …, <position>);` — shift, or drop with their element
-  h = h.replace(/^(\s*tl\.\w+\(\s*"#([\w-]+)"[^\n]*,\s*)([-\d.]+)(\s*\);\s*)$/gm, (m, a, id, pos, b) => (dropped.has(id) ? "" : a + fix(Number(pos) - t0) + b));
-  return h;
-}
+// ---- trimmed compositions (shared lib/trim-comp.mjs) ----
+const tmp = path.join(out, `.patch_${kind}`);
+if (!args["dry-run"]) ensureDir(tmp);
 const flags = ["--quality", old.render?.quality || CFG.video.render_quality, "--workers", String(Math.min(Number(args.workers) || MAX_WORKERS, MAX_WORKERS)), ...((old.render?.gpu ?? true) ? ["--gpu"] : [])];
-const comp = (name, html) => {
-  const f = path.join(SRC, name);
-  fs.writeFileSync(f, html);
-  return f;
+const comp = (name, html) => T.comp(name, html);
+const trimmed = (...a) => {
+  try { return T.trimmed(...a); } catch (e) { stop(6, e.message); }
 };
-const cleanup = () => {
-  for (const d of [SRC, path.join(SRC, "compositions")])
-    if (fs.existsSync(d)) for (const f of fs.readdirSync(d)) if (/^_patch_.*\.html$/.test(f)) fs.rmSync(path.join(d, f), { force: true });
-};
-process.on("exit", cleanup);
+process.on("exit", () => T.cleanup());
+
+/** Keep renders/.chunks/<kind>/ in sync with the patched final so the next block render reuses every patched range. */
+function reseedChunks() {
+  T.cleanup();
+  if (args["no-reseed"] || !hasChunkCache()) return;
+  log(`re-seeding .chunks/${kind}/ from patched ${path.basename(final)}…`);
+  const r = spawnSync("node", [fileURLToPath(new URL("./render-chunks.mjs", import.meta.url)), dir, "seed", ...(args.clean ? ["--clean"] : [])], { stdio: "inherit" });
+  if (r.status !== 0) {
+    log(`! block cache not re-seeded (render-chunks.mjs seed exited ${r.status}) — run \`node pipeline/run.mjs chunks ${EP} seed${args.clean ? " --clean" : ""}\` before the next block render`);
+  }
+}
 
 /** PSNR (dB, 99 = identical) of one frame of a at ta s against one frame of b at tb s */
 function psnr(a, ta, b, tb) {
@@ -344,6 +310,7 @@ function shiftPatch() {
   const K = alignUp(Math.ceil(endOld * fps - 1e-6)), H = K + df;
   if (K >= total) stop(4, `--shift-at: no keyframe of the old render after ${mmss(endOld)} — full render`);
   log(`shift ${D2.toFixed(3)} s (${df} frames) from ${mmss(SHIFT)}: head 0 – ${mmss(H / fps)} rendered fresh (${H} frames), old ${mmss(K / fps)} – end appended`);
+  if (hasChunkCache()) log(`cache: ${args["no-reseed"] ? `existing .chunks/${kind}/ kept untouched (--no-reseed)` : `will auto re-seed .chunks/${kind}/ after patch`}`);
   if (args["dry-run"]) process.exit(0); // (the GPU lock was taken above, before shiftPatch runs)
   const head = path.join(tmp, "head.mp4");
   comp("_patch_head.html", trimmed(0, H / fps, false, "h_"));
@@ -393,6 +360,7 @@ function shiftPatch() {
   fs.rmSync(tmp, { recursive: true, force: true });
   writeState(stateDir, kind, cur, final, { render: old.render, patches: [...(old.patches || []), { at: new Date().toISOString(), shift: { at: SHIFT, frames: df }, head: [0, H], from: old.created }] });
   log(`shift-patched: ${(H / fps).toFixed(1)} s head re-rendered + old tail from ${mmss(K / fps)} + sound re-mixed in ${((Date.now() - t0) / 60000).toFixed(1)} min → ${final} (${mmss(cur.frames / fps)})`);
+  reseedChunks();
 }
 for (const [i, r] of ranges.entries()) {
   r.file = path.join(tmp, `range${i + 1}.mp4`);
@@ -506,5 +474,6 @@ writeState(stateDir, kind, cur, final, {
   patches: [...(old.patches || []), { at: new Date().toISOString(), ranges: ranges.map((r) => [r.k1, r.k2]), audio: D.audio, from: old.created }],
 });
 log(`patched ${ranges.length} range(s), ${secs.toFixed(1)} s re-rendered${D.audio ? " + sound re-mixed" : ""} in ${((Date.now() - t0) / 60000).toFixed(1)} min → ${final}`);
+reseedChunks();
 if (args["keep-old"]) log(`old render kept: ${prev}`);
 if (kind === "final" && fs.existsSync(path.join(out, "shorts"))) log(`! Shorts are cut from the final: re-cut the parts that contain the patched ranges if needed`);

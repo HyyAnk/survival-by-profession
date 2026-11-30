@@ -120,7 +120,11 @@ if (cmd === "seed") {
   const blocks = edges.map((f0, i) => ({ f0, f1: edges[i + 1] ?? total }));
   const tmp = ensureDir(path.join(CACHE, "_seed"));
   log(`seed: ${blocks.length} blocks from ${path.basename(final)} (keyframes, ~${TARGET} s)`);
-  run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", final, "-map", "0:v:0", "-c", "copy", "-f", "segment", "-segment_frames", edges.slice(1).join(","), "-reset_timestamps", "1", path.join(tmp, "p%03d.mp4")]);
+  if (edges.length === 1) {
+    run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", final, "-map", "0:v:0", "-c", "copy", path.join(tmp, "p000.mp4")]);
+  } else {
+    run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", final, "-map", "0:v:0", "-c", "copy", "-f", "segment", "-segment_frames", edges.slice(1).join(","), "-reset_timestamps", "1", path.join(tmp, "p%03d.mp4")]);
+  }
   for (const [i, b] of blocks.entries()) {
     const p = path.join(tmp, `p${String(i).padStart(3, "0")}.mp4`), n = nframes(p);
     if (n !== b.f1 - b.f0) stop(6, `seed piece ${i} has ${n} frames, expected ${b.f1 - b.f0}`);
