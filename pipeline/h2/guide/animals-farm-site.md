@@ -360,6 +360,6 @@ regress `m41_check`.
   dog its own goes only when it should leave the holder's side (a pull, a lunge at a dead one: it stops at the lead's end).
 
 ### Known limits (motion 41)
-- Sound: no meow / bleat / oink / cluck / howl foley yet (the kit has no such groups); wolves / feral dogs bark and growl as dogs.
+- Sound (added 2026-11-30, P1-5, additive without bumping `FOLEY_V`): `cat-meow` / `cat-hiss`, `goat-bleat` / `goat-butt`, `pig-oink` / `pig-squeal`, `chicken-cluck` / `chicken-squawk`, `wolf-howl` / `wolf-growl` auto-foley groups are in `channel/audio/foley_kit.json` and triggered by `pipeline/h2/foley.mjs` on those 5 species' poses/steps (`hiss`, `call`, `bawl`, `butt`, `graze`/run, `peck`/`flap`/fly, `howl`/`snarl`/`bite_*`). Feral dogs continue to bark and growl as dogs.
 - Lying animals and birds stay in the side view; birds have no idle life.
 - The three-quarter view is the side drawing turned (a skew), not a drawn 3/4 head; at a steep slant it reads best small / mid frame.

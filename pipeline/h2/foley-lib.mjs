@@ -165,7 +165,7 @@ const PLAN_CLASS = [
   ["swim", /^swim-strokes?/, /(?!)/],
   ["splash", /body-(fall-)?splash|splash-into|plunge|^water-arm-sweep|^water-climb|fold-into-water/, /bullet|cup|footsteps|tiles/],
   ["lap", /^water-lap/, /(?!)/],
-  ["animal", /^horse-(whinny|neigh|snort)|^dog-(bark|growl|yelp|whine)|terrier-bark/, /(?!)/],
+  ["animal", /^horse-(whinny|neigh|snort)|^dog-(bark|growl|yelp|whine)|terrier-bark|^cat-(meow|hiss|yowl)|^goat-(bleat|butt)|^pig-(oink|grunt|squeal)|^(chicken|hen)-(cluck|squawk|flap)|^wolf-(howl|growl|snarl)/, /(?!)/],
   // archery (2026-11-23): an arrow / bolt landing is the hit; the release, the crank, an arrow pulled / drawn have their own classes
   ["hit", /^arrow-(hit|wood|grass)|^shuriken-thunk/, /(?!)/],
   ["bow", /bow-release|bowstring|crossbow-shot|^bow-shot|arrow-release/, /(?!)/],
