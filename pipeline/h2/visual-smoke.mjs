@@ -28,8 +28,18 @@ import { fileURLToPath } from "node:url";
 import { CHANNEL_DIR, EPISODES_DIR, readJson, ensureDir, parseArgs } from "../lib/common.mjs";
 import { loadPlatesMeta } from "./data.mjs";
 import { stageIndex, resolveFeeds, feedPlates } from "./feeds.mjs";
+import { gpuStatus } from "../lib/gpu-guard.mjs";
 
 const args = parseArgs();
+// Do not launch headless Chrome when another render/TTS holds the shared GPU (owner rule + P1-4)
+if (!args["force-gpu"]) {
+  const gs = gpuStatus();
+  if (gs.holder || (gs.jobs && gs.jobs.length)) {
+    const who = gs.holder ? `${gs.holder.what} (pid ${gs.holder.pid})` : gs.jobs[0];
+    console.error(`visual-smoke: GPU is currently busy (${who}) — skipping Chrome smoke to avoid colliding with active render (pass --force-gpu to override)`);
+    process.exit(2);
+  }
+}
 const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "smoke");
 const DEFAULT_EP = path.join(EPISODES_DIR, "H2-E018_teacher_zombie");
 const MODE = args.freeze ? "freeze" : (args.live || args._[0]) ? "live" : "fixture";
@@ -117,6 +127,23 @@ let shots = [
   cloneWith(shTail, `${shTail.id}_smoke_tail`, "tail_shot", { motion: 31 }),
 ];
 
+// P1-4 (2026-11-30): additive motion 32-51 + opt-in kit smoke scenes (weather, darkness, 3-D boats, briefing,
+// small fire/scavenge/traps, Master Take + motion 51 door cut-out). Only loaded in fixture mode so --live stays clean.
+const m32File = path.join(FIX, "m32_51.json");
+const baselinesDir = path.join(FIX, "baselines");
+let extraRoles = [];
+if (MODE === "fixture" && fs.existsSync(m32File)) {
+  const m32 = readJson(m32File, { shots: [] });
+  for (const s of m32.shots || []) {
+    const c = structuredClone(s);
+    c._role = s.role || s.id;
+    c._sampleAt = s.sample_at ?? 0.5;
+    c._masterTake = Boolean(s.master_take);
+    shots.push(c);
+    extraRoles.push(c._role);
+  }
+}
+
 const workDir = path.join(os.homedir(), ".cache", "sbp", "smoke", `run_${Date.now()}`);
 ensureDir(path.join(workDir, "assets", "plates"));
 // --engine <dir>: rig.js + stage.js from another folder (bisect an older engine, e.g. `git show <rev>:channel/h2/stage.js`)
@@ -171,7 +198,7 @@ for (const s of shots) {
   const sid = "sm-" + s.id.replace(/[^a-zA-Z0-9-]/g, "-");
   html.push(`<div id="${sid}" class="shot h2shot"><div class="h2cam">${plateTag(pl)}<div class="h2tint"></div><svg class="h2svg" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg"></svg></div><div class="h2flash"></div></div>`);
   list.push({ sel: `#${sid}`, t0: +t.toFixed(3), dur, g0: +(s.start ?? 0).toFixed(3), shot: { id: s.id, stage: s.stage } });
-  metaShots.push({ id: s.id, sel: `#${sid}`, t0: +t.toFixed(3), dur, role: s._role });
+  metaShots.push({ id: s.id, sel: `#${sid}`, t0: +t.toFixed(3), dur, role: s._role, sample_at: s._sampleAt ?? 0.5, master_take: !!s._masterTake });
   t = +(t + dur).toFixed(3);
 }
 
@@ -213,7 +240,13 @@ window.__seek(0);
 </script></body></html>`);
 
 const metaPath = path.join(workDir, "meta.json");
-fs.writeFileSync(metaPath, JSON.stringify({ episode: epId, shots: metaShots }, null, 2));
+fs.writeFileSync(metaPath, JSON.stringify({
+  episode: epId,
+  shots: metaShots,
+  extra_roles: extraRoles,
+  baselines_dir: baselinesDir,
+  freeze_extra: Boolean(args["freeze-m32-51"]),
+}, null, 2));
 
 // --freeze: the plates this run copied + the four shots, cast, the used plates' meta and env → pipeline/h2/fixtures/smoke/
 if (MODE === "freeze") {

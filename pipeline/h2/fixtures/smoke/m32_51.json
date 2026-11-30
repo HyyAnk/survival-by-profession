@@ -1,0 +1,169 @@
+{
+  "note": "Motion 32-51 + opt-in kit smoke scenes (P1-4, 2026-11-30). Additive to fixture.json — reuses existing frozen plates/cast without modifying m29-m31 baselines.",
+  "version": 1,
+  "shots": [
+    {
+      "id": "m51_weather_rain",
+      "role": "m51_weather_rain",
+      "sample_at": 0.45,
+      "start": 0,
+      "end": 4.0,
+      "stage": {
+        "motion": 51,
+        "plate": "yard_wide_shut_day",
+        "weather": {
+          "kind": "storm",
+          "intensity": 0.9,
+          "wind": { "dir": "right", "speed": 17 },
+          "strikes": [{ "t": 1.6, "x": 1120 }]
+        },
+        "actors": [
+          {
+            "who": "you", "key": "you", "x": 520, "y": 930, "face": 1,
+            "do": [{ "t": 0.1, "go": { "to": [1080, 930], "gait": "walk", "dur": 3.6 } }]
+          },
+          {
+            "who": "dead", "key": "z1", "x": 1460, "y": 910, "face": -1,
+            "do": [{ "t": 0.1, "go": { "to": [1160, 915], "gait": "shamble", "dur": 3.6 } }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "m51_dark_beam",
+      "role": "m51_dark_beam",
+      "sample_at": 0.5,
+      "start": 0,
+      "end": 4.0,
+      "stage": {
+        "motion": 51,
+        "plate": "mainroof_blown_night",
+        "dark": {
+          "k": 0.88,
+          "pools": [{ "x": 1520, "y": 420, "r": 3.5 }]
+        },
+        "actors": [
+          {
+            "who": "you", "key": "you", "x": 1540, "y": 560, "face": -1, "prop": "torch",
+            "do": [{ "t": 0.2, "pose": "stand" }]
+          },
+          {
+            "who": "dead", "key": "z1", "x": 1160, "y": 490, "face": 1,
+            "do": [{ "t": 0.2, "go": { "to": [1320, 520], "gait": "shamble", "dur": 3.5 } }]
+          }
+        ],
+        "objects": [
+          {
+            "type": "light_beam", "follow": "you", "from": "hand", "angle": 32, "m": 8,
+            "aim": [[0, [1160, 440]], [2.0, [1220, 455]], [3.8, [1300, 470]]]
+          }
+        ]
+      }
+    },
+    {
+      "id": "m51_boat3d_water",
+      "role": "m51_boat3d_water",
+      "sample_at": 0.5,
+      "start": 0,
+      "end": 4.0,
+      "stage": {
+        "motion": 51,
+        "plate": "yard_truck_day",
+        "actors": [
+          { "who": "you", "key": "you", "ride": "sb", "seat": "helm" },
+          { "who": "cass", "key": "cass", "ride": "sb", "seat": "sit1" }
+        ],
+        "objects": [
+          {
+            "type": "boat", "kind": "speedboat", "id": "sb",
+            "x": 1460, "y": 820, "face": -1, "sea": "chop",
+            "run": [[0, 4.0]],
+            "path": { "points": [[1500, 830], [1080, 800], [660, 780]], "speed": 220 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "m51_briefing_hud",
+      "role": "m51_briefing_hud",
+      "sample_at": 0.6,
+      "start": 0,
+      "end": 4.0,
+      "stage": {
+        "motion": 51,
+        "plate": "yard_truck_day",
+        "actors": [
+          { "who": "you", "key": "you", "x": 460, "y": 840, "face": 1, "pose": "point" },
+          { "who": "cass", "key": "cass", "x": 660, "y": 840, "face": -1, "pose": "stand" }
+        ],
+        "objects": [
+          {
+            "type": "briefing", "mode": "bars", "title": "PERIMETER STATUS · DAY 12",
+            "at": 0.1, "until": 4.0, "x": 1060, "y": 70, "w": 640, "scale": 1.2,
+            "accent": "#ffcf48", "anim": 1.2,
+            "bars": [
+              { "label": "NORTH GATE", "value": 82, "color": "#4dd17a" },
+              { "label": "SOUTH WALL", "value": 34, "color": "#ff5c5c" },
+              { "label": "FUEL RESERVE", "value": 58, "color": "#ffcf48" }
+            ],
+            "max": 100, "unit": "%",
+            "mark": { "value": 40, "label": "BREACH" },
+            "footer": "HOLD NORTH · REINFORCE SOUTH"
+          }
+        ]
+      }
+    },
+    {
+      "id": "m51_trap_fire_scav",
+      "role": "m51_trap_fire_scav",
+      "sample_at": 0.55,
+      "start": 0,
+      "end": 4.0,
+      "stage": {
+        "motion": 51,
+        "plate": "gate_side_shut_day",
+        "actors": [
+          {
+            "who": "you", "key": "you", "x": 640, "y": 985, "face": 1,
+            "do": [{ "t": 0.1, "rummage": { "stash": "st1", "take": 3, "into": "back", "pace": "rush" } }]
+          },
+          {
+            "who": "dead", "key": "z1", "x": 1540, "y": 975, "face": -1,
+            "do": [{ "t": 0.1, "go": { "to": [1040, 975], "gait": "run", "dur": 3.0 } }]
+          }
+        ],
+        "objects": [
+          { "type": "campfire", "id": "cf1", "x": 420, "y": 970, "state": "flame" },
+          { "type": "stash", "id": "st1", "kind": "crate", "x": 760, "y": 985, "items": ["can*3", "bottle*2", "med_kit", "battery*2"] },
+          { "type": "trap", "id": "tr1", "kind": "wire", "from": [1230, 920], "to": [1290, 1035], "owner": "you", "alarm": "cans" }
+        ]
+      }
+    },
+    {
+      "id": "m51_master_take",
+      "role": "m51_master_take",
+      "sample_at": 0.45,
+      "master_take": true,
+      "start": 0,
+      "end": 4.0,
+      "stage": {
+        "motion": 51,
+        "plate": "gate_side_shut_day",
+        "vseed": "m51_master_take",
+        "take": { "master": "m51_master_take", "idx": 0, "count": 2, "offset": 0, "dur": 4.0, "ids": ["m51_take_a", "m51_take_b"] },
+        "actors": [
+          {
+            "who": "you", "key": "you", "x": 420, "y": 985, "face": 1,
+            "do": [{ "t": 0.1, "go": { "to": [1160, 985], "gait": "walk", "dur": 3.7 } }]
+          },
+          {
+            "who": "cass", "key": "cass", "x": 1360, "y": 955, "face": -1, "pose": "stand"
+          }
+        ],
+        "objects": [
+          { "type": "hinge", "door": "gate", "open": [[0, 0.85], [4.0, 0.85]] }
+        ]
+      }
+    }
+  ]
+}
