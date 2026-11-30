@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { CHANNEL_DIR, episodeDir, loadConfig, readJson, writeJson, parseArgs, ensureDir, sha, log } from "./lib/common.mjs";
+import { CHANNEL_DIR, episodeDir, loadConfig, readJson, writeJson, parseArgs, ensureDir, sha, log, HF_RENDER } from "./lib/common.mjs";
 import { MIX, mixClass, measureLufs, masteredSfx, placeCue } from "./lib/sfxmix.mjs";
 import { foleyOn, foleyFor, foleySig, foleySigMap, plateInfo } from "./h2/foley-lib.mjs";
 import { loadPlatesMeta } from "./h2/data.mjs";
@@ -1249,11 +1249,10 @@ ${bgmTags.join("\n")}
 `;
 fs.writeFileSync(path.join(V, "index.html"), index);
 
-const HF = "0.8.156";
 if (!fs.existsSync(path.join(V, "hyperframes.json")))
   writeJson(path.join(V, "hyperframes.json"), { $schema: "https://hyperframes.heygen.com/schema/hyperframes.json", registry: "https://raw.githubusercontent.com/heygen-com/hyperframes/main/registry", paths: { blocks: "compositions", components: "compositions/components", assets: "assets" }, media: { autoProxy: true } });
 if (!fs.existsSync(path.join(V, "package.json")))
-  writeJson(path.join(V, "package.json"), { name: `${EP.toLowerCase()}-video`, private: true, type: "module", scripts: { dev: `npx --yes hyperframes@${HF} preview`, check: `npx --yes hyperframes@${HF} check`, render: `npx --yes hyperframes@${HF} render` } });
+  writeJson(path.join(V, "package.json"), { name: `${EP.toLowerCase()}-video`, private: true, type: "module", scripts: { dev: `npx --yes ${HF_RENDER} preview`, check: `npx --yes ${HF_RENDER} check`, render: `npx --yes ${HF_RENDER} render` } });
 
 // ---------- text-free twin for Shorts (H1 and H2: owner 2026-10-17, Shorts set the text in the 9:16 bands) ----------
 // video_clean/ = the same project with the text layer hidden (assets hard-linked, so it costs no disk);

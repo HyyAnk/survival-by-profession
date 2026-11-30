@@ -12,7 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { episodeDir, loadConfig, readJson, parseArgs, ensureDir, log, seriesTitle } from "./lib/common.mjs";
+import { episodeDir, loadConfig, readJson, parseArgs, ensureDir, log, seriesTitle, HF_RENDER } from "./lib/common.mjs";
 import { fingerprint, writeState } from "./lib/render-state.mjs";
 import { measureLoudness, loudnormArgs } from "./lib/loudness.mjs";
 import { acquireGpu } from "./lib/gpu-guard.mjs";
@@ -53,14 +53,31 @@ const run = (cmd, a, opts = {}) => {
   }
 };
 
-// image QA gate (owner 2026-10-17): no render while a picture has not been checked since it was drawn
-if (!args["notes-only"] && !args["skip-qa"] && !args.tag && fs.existsSync(path.join(dir, "images"))) {
-  const { qaPending } = await import("./qa-gate.mjs");
-  const { pending } = qaPending(dir);
-  if (pending.length) {
-    console.error(`STOP: ${pending.length} picture(s) not QA-checked since they were drawn (anatomy: 2 arms + 2 legs, limb length, cast): ${pending.join(", ")}
+// image QA gate (owner 2026-10-17): H1 checks picture anatomy; H2 checks pre-render QA gate (2026-11-30 P0, opt-in via cast.json gate: 1 or --gate)
+if (!args["notes-only"] && !args["skip-qa"] && !args.tag && !args.draft) {
+  const castPath = path.join(dir, "h2", "cast.json");
+  if (fs.existsSync(castPath)) {
+    const cast = readJson(castPath, {});
+    if (cast.gate || args.gate) {
+      const { evaluateH2Gate, formatH2GateSummary } = await import("./h2/h2-gate.mjs");
+      const g = evaluateH2Gate(dir);
+      if (!g.ok) {
+        for (const l of formatH2GateSummary(EP, g)) console.error(l);
+        console.error(`STOP: H2 pre-render gate failed — fix the issues above or record inspected waivers via \`node pipeline/run.mjs h2-gate ${EP} --waive ... --reason "..."\` (or --skip-qa for a test render)`);
+        process.exit(3);
+      }
+      log(`h2-gate: OK (${g.presentReports.length} reports${g.waived.length ? `, ${g.waived.length} waived` : ""})`);
+    } else {
+      log(`h2-gate: skipped (legacy episode without cast.gate — pass --gate to enforce)`);
+    }
+  } else if (fs.existsSync(path.join(dir, "images"))) {
+    const { qaPending } = await import("./qa-gate.mjs");
+    const { pending } = qaPending(dir);
+    if (pending.length) {
+      console.error(`STOP: ${pending.length} picture(s) not QA-checked since they were drawn (anatomy: 2 arms + 2 legs, limb length, cast): ${pending.join(", ")}
 Check them, then: node pipeline/qa-gate.mjs ${EP} --pass <ids>  (or --skip-qa for a test render)`);
-    process.exit(3);
+      process.exit(3);
+    }
   }
 }
 // --notes-only: rewrite the upload notes without rendering again
@@ -68,7 +85,7 @@ Check them, then: node pipeline/qa-gate.mjs ${EP} --pass <ids>  (or --skip-qa fo
 // content changed (render-chunks.mjs) — `--full` forces the old single-pass render (which re-seeds the cache afterwards)
 const chunkMan = path.join(out, ".chunks", kind, "manifest.json");
 if (!args["notes-only"] && !args.full && !args.resume && (kind === "final" || kind === "clean") && fs.existsSync(chunkMan)) {
-  const r = spawnSync("node", [fileURLToPath(new URL("./render-chunks.mjs", import.meta.url)), dir, "render", ...(args.clean ? ["--clean"] : []), ...(args.workers ? ["--workers", String(args.workers)] : []), ...(args["ignore-global"] ? ["--ignore-global"] : [])], { stdio: "inherit" });
+  const r = spawnSync("node", [fileURLToPath(new URL("./render-chunks.mjs", import.meta.url)), dir, "render", "--skip-qa", ...(args.clean ? ["--clean"] : []), ...(args.workers ? ["--workers", String(args.workers)] : []), ...(args["ignore-global"] ? ["--ignore-global"] : [])], { stdio: "inherit" });
   if (r.status !== 0) process.exit(r.status || 1);
 } else if (!args["notes-only"]) {
   // one GPU job at a time, machine-wide: wait for a running render / Chatterbox voice (any session or IDE) to finish
@@ -78,7 +95,7 @@ if (!args["notes-only"] && !args.full && !args.resume && (kind === "final" || ki
   const gpu = !!(args.gpu || CFG.video.gpu_encode);
   const state = kind === "final" || kind === "clean" ? fingerprint(SRC, dir) : null;
   const t0 = Date.now();
-  run("npx", [process.env.HF_PKG || "hyperframes@0.9.28", /* pinned 2026-11-10: unpinned npx pulled 0.9.30, which dies at capture */ "render", `"${SRC}"`, "-o", `"${raw}"`, "--quality", quality, "--workers", String(Math.min(Number(args.workers) || MAX_WORKERS, MAX_WORKERS)), ...(gpu ? ["--gpu"] : []), ...(args.resume ? ["--resume"] : [])]);
+  run("npx", ["--yes", HF_RENDER, "render", `"${SRC}"`, "-o", `"${raw}"`, "--quality", quality, "--workers", String(Math.min(Number(args.workers) || MAX_WORKERS, MAX_WORKERS)), ...(gpu ? ["--gpu"] : []), ...(args.resume ? ["--resume"] : [])]);
   const renderMin = (Date.now() - t0) / 60000;
 
   // Loudness: measure, then one linear-normalized pass to the channel target (video stream copied).

@@ -73,6 +73,7 @@ const pct = (v, dur) => (typeof v === "string" && /%$/.test(v) ? (parseFloat(v) 
 
 let nIssues = 0;
 const okList = [];
+const jsonIssues = [];
 for (const s of shots) {
   const st = s.stage, dur = Math.max(0.5, (s.end ?? 0) - (s.start ?? 0)) || s.dur || 4;
   const heroA = (st.actors || []).find((a) => String(a.who || "").split("@")[0] === HERO);
@@ -192,8 +193,13 @@ for (const s of shots) {
   if (args.debug) { const near = samples.filter(Boolean).map((q) => q.dead.length ? Math.min(...q.dead.map((d) => d.d)) : 99); console.log(`  ${s.id} fight=${!!fight} min dist ${Math.min(...near, 99).toFixed(1)} m · dead max ${Math.max(0, ...samples.filter(Boolean).map((q) => q.dead.length))}`); }
   const real = okWhy ? issues.filter((i) => i.k === "SLOW") : issues;
   if (okWhy && issues.length !== real.length) okList.push(`${s.id} · ${fmt(s.start || 0)} nearOk: ${okWhy}`);
-  if (real.length) { nIssues += real.length; console.log(`${s.id} · ${fmt(s.start || 0)} · "${clause.slice(0, 70)}"\n  ` + real.map((i) => `${i.k} ${i.msg}`).join("\n  ")); }
+  if (real.length) {
+    nIssues += real.length;
+    for (const i of real) jsonIssues.push({ code: i.k, id: s.id, t: +(s.start || 0).toFixed(2), vt: fmt(s.start || 0), msg: i.msg });
+    console.log(`${s.id} · ${fmt(s.start || 0)} · "${clause.slice(0, 70)}"\n  ` + real.map((i) => `${i.k} ${i.msg}`).join("\n  "));
+  }
 }
 if (okList.length && args.verbose) console.log("\naccepted (nearOk):\n  " + okList.join("\n  "));
 console.log(nIssues ? `\n${nIssues} threat-staging issue(s) in ${shots.length} shots` : `threat staging clean (${shots.length} shots)`);
-process.exit(nIssues ? 1 : 0);
+if (typeof args.json === "string") fs.writeFileSync(path.resolve(args.json), JSON.stringify(jsonIssues, null, 1));
+process.exit(nIssues && !args.report ? 1 : 0);

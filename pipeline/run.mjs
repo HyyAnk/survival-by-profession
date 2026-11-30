@@ -36,7 +36,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { spawnSync } from "node:child_process";
-import { ROOT, episodeDir, readJson, parseArgs, log } from "./lib/common.mjs";
+import { ROOT, episodeDir, readJson, parseArgs, log, HF_RENDER } from "./lib/common.mjs";
 import { buildMethod } from "./h2/data.mjs";
 import { inheritH1Cast } from "./lib/inherit.mjs";
 
@@ -94,7 +94,7 @@ if (stage === "h1-inherit" && METHOD !== "H1") {
   console.error(`STOP: h1-inherit is an H1 stage (H2 inherits in h2-init), and this episode is ${METHOD}.`);
   process.exit(2);
 }
-if (["h2-init", "h2-cast", "h2-plates", "h2-merge", "h2-light", "stills"].includes(stage) && METHOD !== "H2") {
+if (["h2-init", "h2-cast", "h2-plates", "h2-merge", "h2-light", "h2-gate", "stills"].includes(stage) && METHOD !== "H2") {
   console.error(`STOP: ${stage} is an H2 stage, and this episode is ${METHOD}.`);
   process.exit(2);
 }
@@ -239,9 +239,12 @@ switch (stage) {
   case "h2-light": // plate light vs scene time: --scenes before writing plates.json, plain after planning
     sh("node", [P("h2/lightcheck.mjs"), dir, ...extra]);
     break;
+  case "h2-gate": // pre-render H2 QA gate (2026-11-30 P0): summarizes all h2/*_check.json + waivers
+    sh("node", [P("h2/h2-gate.mjs"), dir, ...extra]);
+    break;
   case "h2-merge":
     engineGuard();
-    sh("node", [P("h2/merge.mjs"), dir]);
+    sh("node", [P("h2/merge.mjs"), dir, ...extra]);
     sh("node", [P("h2/validate.mjs"), dir]);
     sh("node", [P("h2/lightcheck.mjs"), dir]); // plate light vs scene time (report)
     sh("node", [P("h2/inserts.mjs"), dir]);
@@ -252,6 +255,8 @@ switch (stage) {
     if (readJson(path.join(dir, "h2", "cast.json"), {}).foley) sh("node", [P("h2/foley.mjs"), dir], { allowFail: true });
     // direction gate (2026-11-22, guide/director.md): notice / feel / slow motion / air / frozen shots against the narration (report)
     sh("node", [P("h2/director-check.mjs"), dir, "--quiet"], { allowFail: true });
+    // pre-render gate summary (report-only during merge; render.mjs / render-chunks.mjs enforce it)
+    sh("node", [P("h2/h2-gate.mjs"), dir], { allowFail: true });
     break;
   case "stills":
     if (METHOD !== "H2") { console.error("stills is an H2 stage (H1 draws its images with `images`)"); process.exit(1); }
@@ -285,10 +290,10 @@ switch (stage) {
     sh("node", [P("premix.mjs"), dir]);
     sh("python", [P("duck_fx.py"), dir, "--per-line", "--gap", "14.5", "--max", "12"]);
     sh("node", [P("clean-twin.mjs"), dir]); // text-free twin for Shorts, from the premixed project
-    sh("npx", ["hyperframes", "check", "--timeout", "120000", "--samples", "4"], { cwd: path.join(dir, "video") }); // 9 samples of a 27-min H2 episode overrun check's own deadline (H2-E005, 2026-10-21)
+    sh("npx", ["--yes", HF_RENDER, "check", "--timeout", "120000", "--samples", "4"], { cwd: path.join(dir, "video") }); // 9 samples of a 27-min H2 episode overrun check's own deadline (H2-E005, 2026-10-21)
     break;
   case "preview":
-    sh("npx", ["hyperframes", "preview"], { cwd: path.join(dir, "video") });
+    sh("npx", ["--yes", HF_RENDER, "preview"], { cwd: path.join(dir, "video") });
     break;
   case "render": {
     // H2: Chrome capture on the GPU + NVENC; 4 workers (owner 2026-10-24: 4 at most — 6 froze the PC; each H2 worker ≈ 1.4 GB)
@@ -331,7 +336,7 @@ switch (stage) {
       process.exit(5);
     }
     H3("build");
-    sh("npx", ["hyperframes", "check"], { cwd: path.join(dir, "trailer", "video") });
+    sh("npx", ["--yes", HF_RENDER, "check"], { cwd: path.join(dir, "trailer", "video") });
     H3("render", args.workers ? ["--workers", String(args.workers)] : []);
     H3("cover");
     H3("notes");
@@ -345,14 +350,14 @@ switch (stage) {
       sh("node", [P("premix.mjs"), dir]);
       sh("python", [P("duck_fx.py"), dir, "--per-line", "--gap", "14.5", "--max", "12"]);
       sh("node", [P("clean-twin.mjs"), dir]); // text-free twin for Shorts, from the premixed project
-      sh("npx", ["hyperframes", "check", "--timeout", "120000", "--samples", "4"], { cwd: path.join(dir, "video") }); // 9 samples of a 27-min H2 episode overrun check's own deadline (H2-E005, 2026-10-21)
+      sh("npx", ["--yes", HF_RENDER, "check", "--timeout", "120000", "--samples", "4"], { cwd: path.join(dir, "video") }); // 9 samples of a 27-min H2 episode overrun check's own deadline (H2-E005, 2026-10-21)
       sh("node", [P("render.mjs"), dir, ...extra, ...(args.gpu ? [] : ["--gpu"]), ...(args.workers ? [] : ["--workers", "4"])]);
       break;
     }
     sh("node", [P("images.mjs"), dir]);
     sh("node", [P("review.mjs"), dir]);
     sh("node", [P("build.mjs"), dir]);
-    sh("npx", ["hyperframes", "check"], { cwd: path.join(dir, "video") });
+    sh("npx", ["--yes", HF_RENDER, "check"], { cwd: path.join(dir, "video") });
     sh("node", [P("render.mjs"), dir, ...extra]);
     break;
   default:

@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { CHANNEL_DIR, readJson, ensureDir, parseArgs, log } from "../lib/common.mjs";
+import { CHANNEL_DIR, readJson, ensureDir, parseArgs, log, HF_SNAP } from "../lib/common.mjs";
 import { loadPlatesMeta } from "./data.mjs";
 import { stageIndex, resolveFeeds, feedPlates } from "./feeds.mjs"; // H2-E032 engine pass 2
 import { SEGMENT_CSS, seriesOpenCard } from "../lib/overlays.mjs"; // H2-E033 engine pass R: the sequel opening card
@@ -141,7 +141,7 @@ window.__timelines["main"] = tl;
 const outRel = "snaps";
 // the snapshot's progress output stays out of the console (planner agents read every line); only a failure prints its tail
 try {
-  execFileSync("npx", ["--yes", "hyperframes@0.8.156", "snapshot", "--at", at.join(","), "--no-end", "-o", outRel], { cwd: P, encoding: "utf8", shell: true, stdio: ["ignore", "pipe", "pipe"] });
+  execFileSync("npx", ["--yes", HF_SNAP, "snapshot", "--at", at.join(","), "--no-end", "-o", outRel], { cwd: P, encoding: "utf8", shell: true, stdio: ["ignore", "pipe", "pipe"] });
 } catch (e) {
   console.error(`${e.stdout || ""}${e.stderr || ""}`.trim().split("\n").slice(-15).join("\n"));
   console.error(`snapshot failed (exit ${e.status}) in ${P}`);

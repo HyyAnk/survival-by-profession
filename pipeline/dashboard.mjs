@@ -16,7 +16,7 @@ import http from "node:http";
 import net from "node:net";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { EPISODES_DIR, CHANNEL_DIR, loadConfig, readJson, writeJson, parseArgs, seriesTitle, sha, ensureDir } from "./lib/common.mjs";
+import { EPISODES_DIR, CHANNEL_DIR, loadConfig, readJson, writeJson, parseArgs, seriesTitle, sha, ensureDir, HF_RENDER } from "./lib/common.mjs";
 import { qaPending } from "./qa-gate.mjs";
 import { parseYoutubeMd, parseShortsMd, parseTrailerMd } from "./lib/upload-notes.mjs";
 import * as youtube from "./youtube.mjs";
@@ -441,7 +441,7 @@ async function openStudio(id, which) {
   const taken = new Set([...studios.values()].map((x) => x.port));
   let port = 3101;
   while (taken.has(port) || (await portOpen(port))) port++;
-  const proc = spawn("npx", ["hyperframes", "preview", "--no-open", "--port", String(port)], { cwd: proj, shell: process.platform === "win32", stdio: "ignore", windowsHide: true });
+  const proc = spawn("npx", ["--yes", HF_RENDER, "preview", "--no-open", "--port", String(port)], { cwd: proj, shell: process.platform === "win32", stdio: "ignore", windowsHide: true });
   studios.set(key, { port, proc });
   for (let i = 0; i < 180 && !(await portOpen(port)); i++) await new Promise((r) => setTimeout(r, 500));
   if (!(await portOpen(port))) throw new Error("Studio không khởi động được sau 90 giây");

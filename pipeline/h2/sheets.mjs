@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { CHANNEL_DIR, ROOT, episodeDir, readJson, writeJson, ensureDir, log } from "../lib/common.mjs";
+import { CHANNEL_DIR, ROOT, episodeDir, readJson, writeJson, ensureDir, log, HF_SNAP } from "../lib/common.mjs";
 
 const arg = process.argv[2];
 const dir = episodeDir(arg);
@@ -63,7 +63,7 @@ log(`cast book project → ${path.relative(ROOT, P)}`);
 if (process.argv.includes("--no-snap")) process.exit(0);
 const out = ensureDir(path.join(P, "png"));
 const at = names.map((_, i) => (i + 0.5).toFixed(1)).join(",");
-const res = execFileSync("npx", ["--yes", "hyperframes@0.8.156", "snapshot", "--at", at, "--no-end", "-o", "png"], { cwd: P, encoding: "utf8", shell: true });
+const res = execFileSync("npx", ["--yes", HF_SNAP, "snapshot", "--at", at, "--no-end", "-o", "png"], { cwd: P, encoding: "utf8", shell: true });
 const pngs = fs.readdirSync(out).filter((f) => /^frame-\d+/.test(f)).sort();
 pngs.forEach((f, i) => fs.renameSync(path.join(out, f), path.join(out, `${String(i + 1).padStart(2, "0")}_${names[i]}.png`)));
 log(`${pngs.length} pages → ${path.relative(ROOT, out)}`);

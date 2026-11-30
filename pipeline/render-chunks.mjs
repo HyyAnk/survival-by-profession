@@ -17,7 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { episodeDir, loadConfig, readJson, parseArgs, ensureDir, log } from "./lib/common.mjs";
+import { episodeDir, loadConfig, readJson, parseArgs, ensureDir, log, HF_RENDER } from "./lib/common.mjs";
 import { fingerprint, readState, writeState, diffStates, mmss } from "./lib/render-state.mjs";
 import { measureLoudness, loudnormArgs } from "./lib/loudness.mjs";
 import { buildModel, blockHash, sigMatch } from "./lib/chunk-hash.mjs";
@@ -135,6 +135,20 @@ if (cmd === "seed") {
 
 // ---------------------------------------------------------------- render: only the blocks the cache lacks
 if (cmd !== "render") stop(2, `unknown command ${cmd} (seed | render)`);
+if (!args["dry-run"] && !args["skip-qa"] && fs.existsSync(path.join(dir, "h2", "cast.json"))) {
+  const cast = readJson(path.join(dir, "h2", "cast.json"), {});
+  if (cast.gate || args.gate) {
+    const { evaluateH2Gate, formatH2GateSummary } = await import("./h2/h2-gate.mjs");
+    const g = evaluateH2Gate(dir);
+    if (!g.ok) {
+      for (const l of formatH2GateSummary(EP, g)) console.error(l);
+      stop(3, `H2 pre-render gate failed — fix the issues above or record inspected waivers via \`node pipeline/run.mjs h2-gate ${EP} --waive ... --reason "..."\` (or --skip-qa for a test render)`);
+    }
+    log(`h2-gate: OK (${g.presentReports.length} reports${g.waived.length ? `, ${g.waived.length} waived` : ""})`);
+  } else {
+    log(`h2-gate: skipped (legacy episode without cast.gate — pass --gate to enforce)`);
+  }
+}
 const man = readMan();
 // --ignore-global: an engine/cast edit that cannot touch this episode (e.g. a new stage.js feature it does not use) keeps
 // the cached blocks — they hash with the global of the cached set, the blocks that DO change render on the new engine
@@ -201,7 +215,7 @@ if (args.remote && todo.length) {
   try {
     await renderBlocksRemote({
       EP, SRC, blocks: rb, fps, quality: flags[qi + 1], gpu: flags.includes("--gpu"), workers: Number(args["remote-workers"]) || 8,
-      hf: process.env.HF_PKG || "hyperframes@0.9.28", nframes, dlDir: CACHE,
+      hf: HF_RENDER, nframes, dlDir: CACHE,
       store: (b, file) => { fs.renameSync(file, fileOf(b.hash)); writeSig(b.hash, b.sig); },
     });
   } catch (e) { stop(7, `remote render: ${e.message} — blocks already back stay cached; run again to finish`); }
@@ -211,7 +225,7 @@ for (const [i, b] of (args.remote ? [] : todo).entries()) {
   const name = `_chunk_${i}.html`, tmpf = path.join(CACHE, `_${b.hash}.mp4`);
   T.comp(name, T.trimmed(b.f0 / fps, (b.f1 - b.f0) / fps, false, `b${i}_`));
   log(`block ${i + 1}/${todo.length}: ${mmss(b.f0 / fps)} – ${mmss(b.f1 / fps)} (${b.f1 - b.f0} frames)`);
-  run("npx", [process.env.HF_PKG || "hyperframes@0.9.28", /* pinned 2026-11-10: unpinned npx pulled 0.9.30, which dies at capture */ "render", `"${SRC}"`, "--composition", name, "-o", `"${tmpf}"`, ...flags], segmentEnv(ENV, b.f1 - b.f0, workersOf(flags))); // one segment per worker (2026-11-19)
+  run("npx", ["--yes", HF_RENDER, "render", `"${SRC}"`, "--composition", name, "-o", `"${tmpf}"`, ...flags], segmentEnv(ENV, b.f1 - b.f0, workersOf(flags))); // one segment per worker (2026-11-19)
   const n = nframes(tmpf);
   if (n !== b.f1 - b.f0) stop(6, `block ${mmss(b.f0 / fps)} rendered ${n} frames, expected ${b.f1 - b.f0}`);
   fs.renameSync(tmpf, fileOf(b.hash));
@@ -221,7 +235,7 @@ if (!audioCached) {
   const araw = path.join(CACHE, "_audio_raw.mp4");
   T.comp("_chunk_audio.html", T.trimmed(0, M.duration, true));
   log("sound: audio-only pass of the full timeline (1 fps picture)");
-  run("npx", [process.env.HF_PKG || "hyperframes@0.9.28", /* pinned 2026-11-10: unpinned npx pulled 0.9.30, which dies at capture */ "render", `"${SRC}"`, "--composition", "_chunk_audio.html", "-o", `"${araw}"`, "--fps", "1", "--quality", "draft", "--workers", "1"]);
+  run("npx", ["--yes", HF_RENDER, "render", `"${SRC}"`, "--composition", "_chunk_audio.html", "-o", `"${araw}"`, "--fps", "1", "--quality", "draft", "--workers", "1"]);
   const meas = measureLoudness(araw, CFG.audio.final_lufs);
   run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", araw, "-vn", "-t", (total / fps).toFixed(6), ...loudnormArgs(meas, CFG.audio.final_lufs), audioOf(M.audio)]);
   fs.rmSync(araw, { force: true });

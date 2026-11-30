@@ -90,9 +90,10 @@ for (const [part, L0] of Object.entries(byPart)) {
   if (L.length >= 4) { const cnt = {}; for (const b of L) cnt[b.pose] = (cnt[b.pose] || 0) + 1; const [tp, n] = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; if (n / L.length > 0.5) issues.push({ kind: "TOP", shot: String(part), at: "", msg: `${tp} = ${n} of ${L.length} rest beats in ${part}` }); }
 }
 const fails = issues.filter((i) => ["REPEAT", "TOP", "CLAUSE", "FOG", "MOUNT"].includes(i.kind));
-if (args.json) { console.log(JSON.stringify({ beats, issues }, null, 1)); process.exit(fails.length ? 1 : 0); }
+if (args.json === true) { console.log(JSON.stringify({ beats, issues }, null, 1)); process.exit(fails.length && !args.report ? 1 : 0); }
+if (typeof args.json === "string") fs.writeFileSync(path.resolve(args.json), JSON.stringify({ beats, issues }, null, 1));
 if (args.verbose) for (const b of beats) console.log(`  beat ${mmss(b.t)} ${b.shot} ${b.key} ${b.pose}${b.br ? " · breath " + b.br.level + (b.br.fog ? " fog" : "") : ""}`);
 for (const i of issues) console.log(`${i.kind.padEnd(8)} ${i.shot}${i.at ? " " + i.at : ""} — ${i.msg}`);
 const cnt = {}; for (const b of beats) cnt[b.pose] = (cnt[b.pose] || 0) + 1;
 console.log(`tired-check: ${shots.length} shots · ${beats.length} rest beats (${Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([p, n]) => `${p} ${n}`).join(", ") || "none"}) · ${fails.length ? fails.length + " problem(s)" : "clean"}${issues.length - fails.length ? ` · ${issues.length - fails.length} note(s)` : ""}`);
-process.exit(fails.length ? 1 : 0);
+process.exit(fails.length && !args.report ? 1 : 0);

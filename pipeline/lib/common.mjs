@@ -8,6 +8,12 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 export const CHANNEL_DIR = path.join(ROOT, "channel");
 export const EPISODES_DIR = path.join(ROOT, "episodes");
 
+// Pinned HyperFrames packages (2026-11-30): every CLI call imports one of these two constants — never run unpinned
+// `npx hyperframes` (on 2026-11-10 unpinned npx pulled 0.9.30 which died at capture). Keep HF_SNAP on 0.8.156 until
+// snapshot diffs on 0.9.28 are audited so preview / cast sheets / stills stay visually identical.
+export const HF_RENDER = process.env.HF_PKG || "hyperframes@0.9.28";
+export const HF_SNAP = process.env.HF_SNAP_PKG || "hyperframes@0.8.156";
+
 export function loadConfig() {
   return readJson(path.join(CHANNEL_DIR, "channel.config.json"));
 }

@@ -277,5 +277,14 @@ if (args.fix) {
   if (openers.length) console.log(`new place not opened wide (> 25 %): ${openers.map((r) => r.id).join(", ")}`);
   if (runs.length) console.log(`two close shots in a row, reaching: ${runs.join(", ")}`);
   if (args.list) for (const r of rows) console.log(`  ${r.id.padEnd(14)} ${sizeOf(r.h || 0)} ${Math.round((r.h || 0) * 100)}%${r.opener ? " (new place)" : ""}`);
-  process.exit(closeShare > 0.12 || bad.length ? 1 : 0);
+  if (typeof args.json === "string") {
+    fs.writeFileSync(path.resolve(args.json), JSON.stringify({
+      shots: rows.length,
+      closeShare: +closeShare.toFixed(4),
+      composition: bad.map((r) => ({ code: "COMPO", id: r.id, msg: r.flags.join(", ") })),
+      openers: openers.map((r) => ({ code: "OPENER", id: r.id, h: +r.h.toFixed(3) })),
+      closeRuns: runs.map((id) => ({ code: "CLOSERUN", id })),
+    }, null, 1));
+  }
+  process.exit((closeShare > 0.12 || bad.length) && !args.report ? 1 : 0);
 }

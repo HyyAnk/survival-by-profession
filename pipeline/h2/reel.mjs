@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { CHANNEL_DIR, ROOT, readJson, ensureDir, log } from "../lib/common.mjs";
+import { CHANNEL_DIR, ROOT, readJson, ensureDir, log, HF_SNAP } from "../lib/common.mjs";
 
 const dir = path.resolve(process.argv[2]);
 const ep = readJson(path.join(dir, "episode.json"));
@@ -45,5 +45,5 @@ fs.writeFileSync(path.join(P, "index.html"), `<!doctype html>
 `);
 log(`reel project → ${path.relative(ROOT, P)}`);
 if (process.argv.includes("--no-render")) process.exit(0);
-execFileSync("npx", ["--yes", "hyperframes@0.8.156", "render", "--output", "cast_reel.mp4"], { cwd: P, stdio: "inherit", shell: true });
+execFileSync("npx", ["--yes", HF_SNAP, "render", "--output", "cast_reel.mp4"], { cwd: P, stdio: "inherit", shell: true });
 log(`reel → ${path.relative(ROOT, path.join(P, "cast_reel.mp4"))}`);

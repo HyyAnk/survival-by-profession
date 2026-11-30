@@ -104,9 +104,15 @@ function main() {
     }
   }
   if (!args.stats) {
-    const ml = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "motion-level.mjs"), "check"], { encoding: "utf8" });
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const ml = spawnSync(process.execPath, [path.join(here, "motion-level.mjs"), "check"], { encoding: "utf8" });
     process.stdout.write(ml.stdout || ""); process.stderr.write(ml.stderr || "");
     if (ml.status !== 0) process.exit(1);
+    if (!args.check) {
+      const wc = spawnSync(process.execPath, [path.join(here, "weapon-check.mjs")], { encoding: "utf8" });
+      process.stdout.write(wc.stdout || ""); process.stderr.write(wc.stderr || "");
+      if (wc.status !== 0) process.exit(1);
+    }
   }
   if (args.check && stale) process.exit(1);
   if (!args.check && !args.stats) console.log(`bundle-engine: done in ${Date.now() - t0} ms`);

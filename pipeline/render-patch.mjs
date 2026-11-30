@@ -35,7 +35,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { episodeDir, loadConfig, readJson, parseArgs, ensureDir, log } from "./lib/common.mjs";
+import { episodeDir, loadConfig, readJson, parseArgs, ensureDir, log, HF_RENDER } from "./lib/common.mjs";
 import { buildMethod } from "./h2/data.mjs";
 import { fingerprint, readState, writeState, diffStates, rangesFromSpans, mmss } from "./lib/render-state.mjs";
 import { measureLoudness, loudnormArgs } from "./lib/loudness.mjs";
@@ -310,7 +310,7 @@ function shiftPatch() {
   if (args["dry-run"]) process.exit(0); // (the GPU lock was taken above, before shiftPatch runs)
   const head = path.join(tmp, "head.mp4");
   comp("_patch_head.html", trimmed(0, H / fps, false, "h_"));
-  run("npx", [process.env.HF_PKG || "hyperframes@0.9.28", /* pinned 2026-11-10: unpinned npx pulled 0.9.30, which dies at capture */ "render", `"${SRC}"`, "--composition", "_patch_head.html", "-o", `"${head}"`, ...flags], { env: segmentEnv(ENV, H, workersOf(flags)) });
+  run("npx", ["--yes", HF_RENDER, "render", `"${SRC}"`, "--composition", "_patch_head.html", "-o", `"${head}"`, ...flags], { env: segmentEnv(ENV, H, workersOf(flags)) });
   const n = Number(probe(["-select_streams", "v:0", "-show_entries", "stream=nb_frames", "-of", "csv=p=0", head]).trim());
   if (n !== H) stop(6, `head rendered ${n} frames, expected ${H} — nothing replaced.`);
   const p = psnr(head, (H - 1) / fps, final, (K - 1) / fps + vStart);
@@ -320,7 +320,7 @@ function shiftPatch() {
   const target = CFG.audio.final_lufs, araw = path.join(tmp, "audio_raw.mp4"), am = path.join(tmp, "audio.m4a");
   comp("_patch_audio.html", trimmed(0, cur.duration, true));
   log("sound: audio-only pass of the full timeline (1 fps picture)");
-  run("npx", [process.env.HF_PKG || "hyperframes@0.9.28", /* pinned 2026-11-10: unpinned npx pulled 0.9.30, which dies at capture */ "render", `"${SRC}"`, "--composition", "_patch_audio.html", "-o", `"${araw}"`, "--fps", "1", "--quality", "draft", "--workers", "1"]);
+  run("npx", ["--yes", HF_RENDER, "render", `"${SRC}"`, "--composition", "_patch_audio.html", "-o", `"${araw}"`, "--fps", "1", "--quality", "draft", "--workers", "1"]);
   const meas = measureLoudness(araw, target);
   run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", araw, "-vn", "-t", (cur.frames / fps).toFixed(6), ...loudnormArgs(meas, target), am]);
   log(`loudness ${meas.input_i} LUFS → ${target} LUFS`);
@@ -362,7 +362,7 @@ for (const [i, r] of ranges.entries()) {
   const name = `_patch_range${i + 1}.html`;
   comp(name, trimmed(r.k1 / fps, (r.k2 - r.k1) / fps, false, `r${i + 1}_`));
   log(`range #${i + 1}: ${mmss(r.k1 / fps)} – ${mmss(r.k2 / fps)} (${r.k2 - r.k1} frames)`);
-  run("npx", [process.env.HF_PKG || "hyperframes@0.9.28", /* pinned 2026-11-10: unpinned npx pulled 0.9.30, which dies at capture */ "render", `"${SRC}"`, "--composition", name, "-o", `"${r.file}"`, ...flags], { env: segmentEnv(ENV, r.k2 - r.k1, workersOf(flags)) }); // one segment per worker (2026-11-19)
+  run("npx", ["--yes", HF_RENDER, "render", `"${SRC}"`, "--composition", name, "-o", `"${r.file}"`, ...flags], { env: segmentEnv(ENV, r.k2 - r.k1, workersOf(flags)) }); // one segment per worker (2026-11-19)
   const n = Number(probe(["-select_streams", "v:0", "-show_entries", "stream=nb_frames", "-of", "csv=p=0", r.file]).trim());
   if (n !== r.k2 - r.k1) stop(6, `range #${i + 1} rendered ${n} frames, expected ${r.k2 - r.k1} — nothing replaced.`);
   // line-up check: the padding between the keyframe and the change was not changed, so the new render must match the old
@@ -383,7 +383,7 @@ if (D.audio) {
   const araw = path.join(tmp, "audio_raw.mp4");
   comp(name, trimmed(0, cur.duration, true));
   log("sound changed: audio-only pass of the full timeline (1 fps picture)");
-  run("npx", [process.env.HF_PKG || "hyperframes@0.9.28", /* pinned 2026-11-10: unpinned npx pulled 0.9.30, which dies at capture */ "render", `"${SRC}"`, "--composition", name, "-o", `"${araw}"`, "--fps", "1", "--quality", "draft", "--workers", "1"]);
+  run("npx", ["--yes", HF_RENDER, "render", `"${SRC}"`, "--composition", name, "-o", `"${araw}"`, "--fps", "1", "--quality", "draft", "--workers", "1"]);
   const meas = measureLoudness(araw, target);
   const am = path.join(tmp, "audio.m4a");
   run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", araw, "-vn", "-t", (total / fps).toFixed(6), ...loudnormArgs(meas, target), am]);
