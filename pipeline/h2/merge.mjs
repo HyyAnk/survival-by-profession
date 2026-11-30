@@ -75,7 +75,12 @@ for (const f of files) {
     // line ids, never replaced on a re-merge either (E036 had each cue 7×).
     const byShot = Object.fromEntries(plan.shots.map((t) => [t.id, t.lines || []]));
     const toLine = (id, last) => (partOf[id] !== undefined || !byShot[id]?.length ? id : byShot[id][last ? byShot[id].length - 1 : 0]);
-    const cues = P.music_cues.map((c) => ({ ...c, from: toLine(c.from, false), to: toLine(c.to || c.from, true) }));
+    const mapped = P.music_cues.map((c) => ({ ...c, from: toLine(c.from, false), to: toLine(c.to || c.from, true) }));
+    const cues = mapped.filter((c) => {
+      if (partOf[c.from] !== undefined) return true;
+      problems.push(`${f}: music_cue from "${c.from}" does not map to a line in episode.json — dropped`);
+      return false;
+    });
     plan.music_cues = (plan.music_cues || []).map((c) => ({ ...c, from: toLine(c.from, false), to: toLine(c.to || c.from, true) }))
       .filter((c) => partOf[c.from] !== undefined && partOf[c.from] !== part).concat(cues); // H2-E030 v06: a cue on a line the re-lock removed/renamed is dropped (it stuck forever before)
   }
@@ -85,7 +90,7 @@ for (const f of files) {
 { const cast = readJson(path.join(dir, "h2", "cast.json"), { characters: {} }), arcs = Object.entries(cast.characters || {}).filter(([, c]) => c.combat && c.combat.arc && c.combat.arc.length);
   let na = 0;
   if (arcs.length && (cast.motion || 1) >= 10) for (const t of plan.shots) {
-    if (!t.stage || !t.stage.actors) continue;
+    if (!t.stage || !t.stage.actors?.length) continue;
     const bar = t.bar || (plan.scenes[t.scene] || {}).bar || "", m = /DAY\s+(\d+)/i.exec(bar); if (!m) continue;
     const day = +m[1];
     for (const [id, c] of arcs) {
@@ -101,7 +106,7 @@ for (const f of files) {
 // part file sets wins). Nothing is written when no character has an injury.
 { const cast = readJson(path.join(dir, "h2", "cast.json"), { characters: {} });
   if (castHasInjury(cast)) { let nd = 0;
-    for (const t of plan.shots) { if (!t.stage || !t.stage.actors || t.stage.day != null || ((t.stage.motion || cast.motion || 1) < 47)) continue;
+    for (const t of plan.shots) { if (!t.stage || !t.stage.actors?.length || t.stage.day != null || ((t.stage.motion || cast.motion || 1) < 47)) continue;
       const d = dayOfBar(t.bar || (plan.scenes[t.scene] || {}).bar); if (d == null) continue; t.stage.day = d; nd++; }
     if (nd) log(`injury: ${nd} shot(s) given their day (stage.day) for the cast's injuries`); } }
 // H2-E032 engine pass 2 (2026-11-09): camera feeds `{ shot: "<id>" }` (tablet_ui / screen app "cams") → that shot's stage copied into

@@ -31,6 +31,7 @@ import { fileURLToPath } from "node:url";
 import { readJson, writeJson, log } from "../lib/common.mjs";
 import { loadEngine, camRect, figureBox } from "./engine-node.mjs";
 import { active, dayOfBar } from "./injury-lib.mjs";
+import { stripCarry } from "./carry.mjs"; // 2026-11-30 P2-1: restore clean un-carried stages before fusing on partial merges
 
 const TIME_SKIP = /^\W*(at (noon|dawn|dusk|sunset|sunrise|nightfall|midnight|first light|daybreak|\d)|later\b|much later|by (noon|dawn|dusk|nightfall|night|evening|morning|midday|afternoon|sunset|the time|then)|(an?|one|two|three|four|five|six|several|some|a few) (minutes?|hours?|days?)\b.*\blater|(hours?|minutes?|days?) later|that (night|evening|afternoon|morning)|the next (morning|day|night)|next (morning|day)|overnight|in the (morning|afternoon|evening|night)|after (dark|noon|midnight|an hour|two hours)|when (night|dawn|dusk) )/i;
 const SKIP_SCENE = /cold\s+open|previously|recap/i;
@@ -974,6 +975,9 @@ function lastGoEndTime(doList) {
 export function applyFuseTakes(dir, plan, opts = {}) {
   const cast = readJson(path.join(dir, "h2", "cast.json"), {});
   if (!opts.force && !cast.fuse_takes) return null;
+  // Strip any prior carry mutations (e.g. non-merged parts during a partial `h2-merge pNN.json` or direct CLI run)
+  // so applyFuseTakes always sees the same clean un-carried stages and never bakes `_carry` steps into a Master Take.
+  stripCarry(plan);
   const minLen = opts.minLen ?? 2;
   const onlyParts = opts.parts ? new Set(opts.parts) : null;
   const E = loadEngine(dir);
