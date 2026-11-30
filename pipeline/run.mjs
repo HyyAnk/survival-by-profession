@@ -309,6 +309,10 @@ switch (stage) {
     // only the time ranges that changed since the last full render (render-patch.mjs; same render settings as that render)
     sh("node", [P("render-patch.mjs"), dir, ...extra]);
     break;
+  case "qc":
+    // post-render MP4 quality check (read-only, report-only by default — never re-encodes the final MP4)
+    sh("node", [P("qc-mp4.mjs"), dir, ...extra]);
+    break;
   case "thumbnail":
     sh("node", [P("thumbnail.mjs"), dir, ...extra]);
     break;
