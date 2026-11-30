@@ -1460,6 +1460,9 @@ Any other slot id draws as `back`. A slotted weapon HIDES only while THAT weapon
 At motion 21 the old `rifle_slung` follows the same rule (hidden only while its own gun is held). New props `hatchet` (head at the +y
 end) and `machete` (fight matrix: bar family, len 18 / 30). Keep a loadout to 3–5 silhouettes (2 long guns + pistol + knife + one tool
 reads; more is clutter).
+**Hatchet edge (H2-E037 fix F, 2026-11-30):** the `hatchet` head now has its cutting edge on −x (the side that LEADS a forward / downward
+chop, as `fire_axe` e32fwd) and a short flat poll on +x; before, the edge faced the holder (owner: "the hatchet's blade looks reversed").
+Module `rig/99z_e037f_hatchet_edge.js`; no motion level (regress sets with hatchet demos rebased: e037_C, m21_check, m33_pre, m44_check).
 
 **Gun holds** — how a held LONG gun is carried when not aiming: `prop: { type, hold: "<hold>" }` keeps it through walks, runs and plain
 poses, arms steady (the gun never swings); poses of the same names stand in it: `low_ready` (muzzle low, both hands) · `patrol` (muzzle
