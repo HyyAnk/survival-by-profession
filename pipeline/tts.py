@@ -146,6 +146,10 @@ def main():
     tl_p = os.path.join(ep_dir, "timeline.json")
     old_tl = load_json(tl_p) if os.path.exists(tl_p) else None
     gap, pause, seg_gap, bar_lead = cfg["line_gap_s"], cfg["pause_tag_s"], cfg["segment_gap_s"], cfg["situation_bar_lead_s"]
+    # H2-E037 pass D2: the cold open's exit (guide/set-pieces.md "Cold open" → "the flash exit"); absent = freeze + rewind
+    cp_ = os.path.join(ep_dir, "h2", "cast.json")
+    coo_ = (load_json(cp_).get("cold_open_out") if os.path.exists(cp_) else None)
+    cold_flash = coo_ == "flash" or (isinstance(coo_, dict) and bool(coo_.get("flash")))
     t = 0.35  # small head
     chunks = []
     timeline = []
@@ -206,7 +210,9 @@ def main():
                 dc = cfg.get("cold_open_card_s", 2.4)
                 # owner 2026-11-20 (H2-E038): the cold open's last shot freezes and the whole cold open RUNS BACKWARDS to its first
                 # picture before the card — extra seconds after the last cold line (voice.cold_open_rewind_s, cold-open.mjs reverse pieces)
-                t += cfg.get("cold_open_rewind_s", 0)
+                # H2-E037 pass D2 (2026-11-30): a FLASH exit (h2/cast.json → cold_open_out: "flash" | { flash: {…} }) blows out to white on
+                # the last cold line instead — no rewind, only a short white hold before the card (voice.cold_open_flash_s)
+                t += cfg.get("cold_open_flash_s", 0.5) if cold_flash else cfg.get("cold_open_rewind_s", 0)
             timeline.append({"id": l["id"], "kind": "bar", "segment": l["segment"], "scene": l["scene"], "part": l.get("part"), "text": l["text"], "start": round(t, 3), **({"day": l["day"], "day_card": dc} if dc else {}), **({"day_card_earlier": earlier} if earlier else {}), **({"recap": True} if l.get("recap") else {}), **({k: l[k] for k in ("memory", "memory_day", "prologue", "hide") if l.get(k) is not None}), **({"cold": True, **({"cold_day": l["cold_day"]} if l.get("cold_day") is not None else {})} if l.get("cold") else {}), **({"exhibit": True, **({"exhibit_day": l["exhibit_day"]} if l.get("exhibit_day") is not None else {})} if l.get("exhibit") else {})})
             t += dc + bar_lead
             continue

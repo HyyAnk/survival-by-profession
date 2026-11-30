@@ -527,9 +527,14 @@ for (const n of segNums) {
   }).filter(Boolean);
   // pass CO (cold open look, owner 2026-11-20): the last cold shot freezes and runs backwards (stage.cold.out) — every sound of the cold
   // scene stops dead at the freeze (local time), then a freeze hit + a tape-rewind run to the "N DAYS EARLIER" card
-  const coldOut = shots.find((x) => x.stage?.look === "cold_open" && x.stage?.cold?.out);
-  const coldCut = coldOut ? L(coldOut.start) + (typeof coldOut.stage.cold.out === "object" && coldOut.stage.cold.out.freeze != null ? +coldOut.stage.cold.out.freeze : Math.max(0.5, coldOut.end - coldOut.start - 1.1)) : null;
-  const coldScene = coldOut ? coldOut.scene : null;
+  // H2-E037 pass D2 (2026-11-30): a FLASH exit (stage.cold.flash, or cold.out.flash) blows out to white instead — the cold sounds stop at
+  // full white, an arc-flash boom + a ringing tone, the "N DAYS EARLIER" card on white dissolving into Day 0 (guide/set-pieces.md "Cold open")
+  const flashOf = (st) => { const c = st?.look === "cold_open" && st.cold && typeof st.cold === "object" ? st.cold : null; const f = c ? (c.flash ?? (c.out && typeof c.out === "object" ? c.out.flash : null)) : null; return f ? (f === true ? {} : f) : null; };
+  const coldFlash = shots.find((x) => flashOf(x.stage));
+  const coldOut = shots.find((x) => x.stage?.look === "cold_open" && x.stage?.cold?.out && !flashOf(x.stage));
+  const cfl = coldFlash ? flashOf(coldFlash.stage) : null, cflT = cfl ? (cfl.t != null ? +cfl.t : Math.max(0.3, coldFlash.end - coldFlash.start - 0.9)) : null, cflDur = cfl ? Math.max(0.05, +cfl.dur || 0.25) : 0;
+  const coldCut = coldOut ? L(coldOut.start) + (typeof coldOut.stage.cold.out === "object" && coldOut.stage.cold.out.freeze != null ? +coldOut.stage.cold.out.freeze : Math.max(0.5, coldOut.end - coldOut.start - 1.1)) : coldFlash ? L(coldFlash.start) + cflT + cflDur : null;
+  const coldScene = coldOut ? coldOut.scene : coldFlash ? coldFlash.scene : null;
   for (const s of shots) {
     const t = L(s.start);
     const dur = s.end - s.start;
@@ -906,6 +911,12 @@ for (const n of segNums) {
       const rwEnd = L(Math.max(...shots.filter((x) => x.scene === coldScene).map((x) => x.end)));
       addSfx(pick("rewind-std", "vhs-tape-rewind-3","vhs-tape-rewind-2", "vcr-scrub-rewind", "rewind-sweep", "whoosh-air"), coldCut + hold, 1.4, Math.max(0.3, rwEnd - coldCut - hold)); // loud: no voice over the rewind (owner wants the tape to read)
     }
+    if (s === coldFlash) { // pass D2: the arc goes — a crackle on the stutters, the boom on the blow-out, then a ringing tone into the white card
+      const fAt = t + cflT;
+      if (cfl.pre !== false) addSfx(pick("electric-arc-crackle", "arc-crackle", "fol-arc-flash-boom-1"), Math.max(t, fAt - 0.22), 0.5, 0.3);
+      addSfx(pick("arc-flash-boom", "fol-arc-flash-boom-1", "quarry-blast-boom", "city-boom-roll", "hit-cinematic"), fAt, 1.1);
+      addSfx(pick("ear-ring", "ear-ring-tinnitus", "ears-ringing-after-fight"), fAt + 0.12, 0.42, 3.0);
+    }
     // chapter card
     if (s.chapter) {
       const bar = tl.entries.find((e) => e.kind === "bar" && e.segment === n);
@@ -920,12 +931,12 @@ for (const n of segNums) {
     // day card (v5): the first scene of a new day opens on "DAY N", then the situation bar types in
     let dayShift = 0;
     if (s.day_card) {
-      const o = dayCard(`${sid}-day`, s.day_card.day, t, Math.min(dur, s.day_card.dur + 0.2), FB && FB.label && s.day_card.day === FB.day ? FB.label : null, s.day_card.earlier || null);
+      const o = dayCard(`${sid}-day`, s.day_card.day, t, Math.min(dur, s.day_card.dur + 0.2), FB && FB.label && s.day_card.day === FB.day ? FB.label : null, s.day_card.earlier || null, s.day_card.earlier && coldFlash ? { flash: true, aspect: coldFlash.stage.cold.aspect, dissolve: cfl.dissolve } : null); // pass D2: on white, dissolving into the shot
       html.push(o.html);
       js.push(o.js);
       if (s.day_card.earlier) {
         // after the cold open (owner 2026-11-18): "30 DAYS EARLIER" types in on black, then DAY 0 slams — a rewind sweep, then the hit
-        if (!coldOut) addSfx(pick("rewind-sweep", "riser-reverse", "whoosh-air"), t, 0.45, 1.2); // pass CO: the cold open's last shot already ran backwards
+        if (!coldOut && !coldFlash) addSfx(pick("rewind-sweep", "riser-reverse", "whoosh-air"), t, 0.45, 1.2); // pass CO: the cold open's last shot already ran backwards
         addSfx(pick("typewriter-burst", "typing"), t + 0.15, 0.5, 0.7);
         addSfx(pick("hit-cinematic", "impact-low"), t + o.slamAt, 0.5);
       } else {

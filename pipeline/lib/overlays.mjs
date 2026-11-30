@@ -299,9 +299,29 @@ tl.to("#${id} .chapter, #${id} .shade", { opacity: 0, duration: 0.3 }, ${(t + du
 }
 
 /** Day card (v5): full-screen "DAY 7" slam, then wipes up to reveal the scene. ~1.3 s. */
-export function dayCard(id, day, t, dur, label = null, earlier = null) {
+export function dayCard(id, day, t, dur, label = null, earlier = null, opts = null) {
   // label (episode.json → flashback.label, owner 2026-11-17 H2-E036): the flashback day's card reads e.g. "YESTERDAY" instead of "DAY 0"
   // earlier (owner 2026-11-18, cold open): "30 DAYS EARLIER" types in on black above the big day, which slams in after it (~2.4 s)
+  // opts.flash (H2-E037 pass D2, 2026-11-30: the cold open blew out to white): the same card on WHITE (dark ink, same typing + slam), and it
+  // ends by DISSOLVING from white into the shot (opts.dissolve s, 0.6) while the cold open's letterbox (opts.aspect, 2.2) opens back to 16:9.
+  // Inline styles only: SEGMENT_CSS stays as it was (every other episode's blocks keep their render-cache hash).
+  if (earlier && opts && opts.flash) {
+    const kick = `${earlier} DAY${earlier === 1 ? "" : "S"} EARLIER`;
+    const chars = [...kick].map((c) => `<span class="ch">${c === " " ? "&nbsp;" : escapeHtml(c)}</span>`).join("");
+    const slamAt = 0.95, dz = Math.max(0.2, Math.min(+opts.dissolve || 0.6, dur - slamAt - 0.5)), bar = (1080 - 1920 / (+opts.aspect || 2.2)) / 2;
+    const A = (x) => x.toFixed(3), e = t + dur;
+    return {
+      slamAt,
+      html: `<div id="${id}" class="clip daycard earlier flash" data-start="${t.toFixed(3)}" data-duration="${dur.toFixed(3)}" data-track-index="4" style="background:transparent"><div class="lb lbt" style="position:absolute;left:0;top:0;width:1920px;height:${bar.toFixed(1)}px;background:#000"></div><div class="lb lbb" style="position:absolute;left:0;bottom:0;width:1920px;height:${bar.toFixed(1)}px;background:#000"></div><div class="wash" style="position:absolute;left:0;top:0;width:1920px;height:1080px;background:#fff"></div><div class="in"><div class="kick" style="color:#a50d22">${chars}</div><div class="big" style="color:#15120e">${label ? escapeHtml(String(label)) : `DAY ${escapeHtml(String(day))}`}</div><div class="line"></div></div></div>`,
+      js: `tl.set("#${id}", { opacity: 1 }, ${A(t)});
+tl.fromTo("#${id} .kick .ch", { opacity: 0 }, { opacity: 1, duration: 0.01, stagger: 0.035 }, ${A(t + 0.12)});
+tl.fromTo("#${id} .big", { scale: 1.45, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.3, ease: "power4.out" }, ${A(t + slamAt - 0.05)});
+tl.fromTo("#${id} .line", { scaleX: 0 }, { scaleX: 1, duration: 0.35, ease: "power3.out" }, ${A(t + slamAt + 0.2)});
+tl.fromTo("#${id} .in", { opacity: 1 }, { opacity: 0, duration: ${A(dz * 0.55)}, ease: "power1.in" }, ${A(e - dz - 0.05)});
+tl.fromTo("#${id} .wash", { opacity: 1 }, { opacity: 0, duration: ${A(dz)}, ease: "power1.inOut" }, ${A(e - dz)});
+tl.fromTo("#${id} .lbt, #${id} .lbb", { height: ${bar.toFixed(1)} }, { height: 0, duration: ${A(dz * 0.8)}, ease: "power2.inOut" }, ${A(e - dz * 0.8)});`,
+    };
+  }
   if (earlier) {
     const kick = `${earlier} DAY${earlier === 1 ? "" : "S"} EARLIER`;
     const chars = [...kick].map((c) => `<span class="ch">${c === " " ? "&nbsp;" : escapeHtml(c)}</span>`).join("");

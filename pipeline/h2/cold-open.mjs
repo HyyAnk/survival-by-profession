@@ -16,6 +16,8 @@
 // The look (pass CO, owner 2026-11-20): every cold shot gets stage.look "cold_open" (letterbox 2.2:1, punchier grade, grain), the first
 // opens out of black, the last freezes after the last cold line and runs backwards into the "N DAYS EARLIER" card; a "climax" music
 // cue stops dead at the freeze (part.music_cues, cold: true). A part shot's `cold: {…}` tunes it, `cold: false` drops it.
+// H2-E037 pass D2 (2026-11-30): the FLASH exit instead of freeze + rewind (h2/cast.json `cold_open_out: "flash"` and/or the last cold
+// shot's `cold: { out: { flash: { t?, word?, at?, … } } }`): stage.cold.flash = { t (shot s, default the last cold line's last word), … }.
 // It is still this story's own picture (no recap grade, no PREVIOUSLY tag).
 // Checks: the source is on the cold open's day, the window stays inside the source, the cold open stops before the source scene's
 // last shot (the outcome stays unseen), cold shots without `src` (staged by hand) are listed.
@@ -154,6 +156,23 @@ for (const s of part.shots || []) {
   const partById = Object.fromEntries((part.shots || []).map((p) => [p.id, p]));
   const on = coldPlan.filter((x) => partById[x.id] && partById[x.id].stage && partById[x.id].cold !== false);
   const fwd = on.filter((x) => !partById[x.id].reverse), lastFwd = fwd[fwd.length - 1];
+  // H2-E037 pass D2 (2026-11-30): the FLASH exit — the last cold shot blows out to full white (an arc flash) instead of freeze + rewind.
+  // Opt-in: h2/cast.json → cold_open_out: "flash" | { flash: {…} } (also re-times the voice: tts.py voice.cold_open_flash_s) and/or the
+  // last cold shot's `cold: { out: { flash: { t?, word?, at?, screen?, dur?, pre?, streak?, tint? } } }` (or `cold: { flash: … }`).
+  const castOut = readJson(path.join(dir, "h2", "cast.json"), {}).cold_open_out;
+  const castFlash = castOut === "flash" ? {} : castOut && typeof castOut === "object" && castOut.flash ? (castOut.flash === true ? {} : castOut.flash) : null;
+  const ownFlashOf = (p) => { const o = p && p.cold && typeof p.cold === "object" ? p.cold : {}; const f = (o.out && typeof o.out === "object" && o.out.flash) || o.flash; return f ? (f === true ? {} : f) : null; };
+  const lastFlash = lastFwd ? ownFlashOf(partById[lastFwd.id]) : null;
+  const FLASH = castFlash || lastFlash ? { ...(castFlash || {}), ...(lastFlash || {}) } : null;
+  // the moment a word is said inside a line (no word timings: by its place in the text — Chatterbox reads evenly enough for a cut)
+  const escRe = (w) => String(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const wordAt = (L, w) => {
+    const txt = String(L.text || ""), n = Math.max(1, txt.length);
+    let i = null;
+    if (w) { const m = [...txt.matchAll(new RegExp(`\\b${escRe(w)}\\b`, "gi"))]; i = m.length ? m[m.length - 1].index : null; if (i == null) notes.push(`flash word "${w}" not in "${txt}" — the last word is used`); }
+    if (i == null) { const m = [...txt.matchAll(/[A-Za-z0-9'’]+/g)]; i = m.length ? m[m.length - 1].index : n - 1; }
+    return L.start + (L.end - L.start) * (i / n);
+  };
   on.forEach((x, i) => {
     const p = partById[x.id], st = p.stage;
     const own = p.cold && typeof p.cold === "object" ? p.cold : {};
@@ -161,7 +180,31 @@ for (const s of part.shots || []) {
     const c = {};
     if (i === 0) c.in = "open";
     if (p.reverse) { c.rw = true; if (i === on.length - 1) c.end = true; } // the rewind montage (engine: drained, tracking lines, ◀◀; the last one ends on a white frame)
-    if (x === lastFwd) {
+    if (x === lastFwd && FLASH) { // pass D2: the flash exit — no freeze, no rewind; the music stops on the white
+      const lastLine = [...(x.lines || [])].reverse().map((id) => lineAt[id]).find(Boolean);
+      const D = x.end - x.start, dur = Math.max(0.05, +FLASH.dur || 0.25);
+      let ft = FLASH.t != null ? +FLASH.t : lastLine && lastLine.end != null ? wordAt(lastLine, FLASH.word) - x.start : D - 0.9;
+      ft = Math.max(0.3, Math.min(ft, D - dur - 0.05));
+      const { t: _t, word: _w, ...rest } = FLASH;
+      c.flash = { ...rest, t: +ft.toFixed(3) };
+      const hold = D - ft - dur;
+      if (hold < 0.15) problems.push(`${x.id}: the flash reaches full white only ${hold.toFixed(2)} s before the card — an earlier flash.t / word`);
+      else if (hold > 1.8) notes.push(`${x.id}: ${hold.toFixed(2)} s of plain white before the card — set h2/cast.json cold_open_out: "flash" and re-time the voice (tts.py: voice.cold_open_flash_s instead of cold_open_rewind_s), or a later flash`);
+      const rev = on.filter((q) => partById[q.id].reverse);
+      if (rev.length) problems.push(`a flash exit has no rewind montage — drop the reversed pieces ${rev.map((q) => q.id).join(", ")}`);
+      const fwAbs = x.start + ft + dur;
+      const firstLine = (on[0].lines || [])[0], lastId = lastLine && lastLine.id;
+      const cm = part.cold_music;
+      part.music_cues = (part.music_cues || []).filter((m) => !m.cold);
+      const clash = part.music_cues.find((m) => [m.from, m.to].some((id) => coldPlan.some((q) => q.id === id || (q.lines || []).includes(id))));
+      if (cm === false) notes.push("cold_music: false — no music under the cold open");
+      else if (clash) notes.push(`a music cue of your own already covers the cold open (${clash.from} → ${clash.to}) — no cold cue added`);
+      else if (firstLine && lastId) {
+        const o = cm && typeof cm === "object" ? cm : {};
+        part.music_cues.unshift({ cold: true, from: firstLine, to: lastId, mood: o.mood || "climax", lead: 0, tail: +(fwAbs - lastLine.end).toFixed(3), fade_in: 0.05, fade_out: 0.08, ...(o.vol != null ? { vol: o.vol } : {}), ...(o.offset != null ? { offset: o.offset } : {}) });
+      }
+      lines.push(`look cold_open on ${on.length} shot(s): letterbox opens on ${on[0].id}; ${x.id} FLASHES to white at ${ft.toFixed(2)} s (full white at ${(ft + dur).toFixed(2)} s, ${hold.toFixed(2)} s of white → the card on white)${FLASH.at ? ` from [${FLASH.at}]` : ""}`);
+    } else if (x === lastFwd) {
       const lastLine = [...(x.lines || [])].reverse().map((id) => lineAt[id]).find(Boolean);
       const D = x.end - x.start;
       let fz = lastLine && lastLine.end != null ? lastLine.end + 0.12 - x.start : D - 1.1;
@@ -183,7 +226,8 @@ for (const s of part.shots || []) {
       if (rev.length) c.out.tail = true; // the rewind goes on in the reverse pieces: no white frame at this shot's end
       lines.push(`look cold_open on ${on.length} shot(s): letterbox opens on ${on[0].id}; ${x.id} freezes at ${fz.toFixed(2)} s, runs backwards ${(D - fz).toFixed(2)} s${rev.length ? ` + ${rev.length} reversed pictures ${revS.toFixed(2)} s back to ${rev[rev.length - 1].id}` : ""}`);
     }
-    st.cold = { ...c, ...own, ...(own.out && c.out ? { out: { ...c.out, ...own.out } } : {}) };
+    if (c.flash) { const { out: _o, flash: _f, ...o2 } = own; st.cold = { ...c, ...o2 }; } // pass D2: the flash replaces the freeze (no `out`)
+    else st.cold = { ...c, ...own, ...(own.out && c.out ? { out: { ...c.out, ...own.out } } : {}) };
   });
 }
 // the outcome stays unseen: the cold open must not reach the source scene's last shot
