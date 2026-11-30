@@ -3398,11 +3398,14 @@ stays (`oil: false` = none), a smoke column only with `smoke: true`.
 ### E3 — backlit silhouettes: `stage.silhouette`
 `stage.silhouette: true | { keys?: [[t, k], …], max? (1), ink? ("#06070b"), rim? ("#f2f7ff"), rimW? (1.6), glow? (2.6), crowd? (true),
 actors? (true), objects? (["dead_sea", "body_pile", "smoke", "explosion"]), plate?: false | { at? (0.21: the luminance that splits black /
-white) } }` — without `keys` it follows the light: every `arc_flash` (√ of its level) and every `arc_chain` × its `silhouette`. While up:
-every figure (crowd + actors + those objects) turns flat black with a thin bright rim; the plate (and its fg cut-outs) turns into a backlit
-ink drawing — the bright world blown to white, the dark steel and ink lines black — so 400 dead read as a black forest against a white sun.
-The fg cut-outs fade out while it is up (their occlusion pauses: everything is black / white then). `arc_flash { backlit: true }` turns it
-on by itself.
+white) }, black?: [fg ids], clip?: [[x, y], …] }` — without `keys` it follows the light: every `arc_flash` (√ of its level) and every
+`arc_chain` × its `silhouette`. While up: every figure (each crowd member / actor, never a whole layer) turns flat black with a thin bright
+rim; the plate, its fg cut-outs, plate twins (`plate_fade` / `plate_patch`) and objects sorted with the figures (a breaker cover, a vehicle)
+all take ONE backlit ink look — the bright world blown to white, the dark steel and ink lines black — so they stay seamless and keep their
+occlusion; 400 dead read as a black forest against a white sun. `black` = fg cut-outs of a backlit structure that turn solid black (the
+control-room window: `["win_frame_l", "win_frame_r", "mullion_1", "mullion_2", "win_top", "transom", "rail_low", "sill"]`); `clip` = crowd
+members whose feet are outside it are hidden while it is up (the dead seen through the window stay in it). A `plate_fade` to the burnt
+twin reads best AFTER the ink look (≈ 2 s after the flash). `arc_flash { backlit: true }` turns it on by itself.
 
 ### E4 — the peak: new `arc_flash` keys
 `backlit: true` (the frame white and the window flare go BEHIND the figures; the white holds only at the peak and drains in ≈ 0.6 s so the

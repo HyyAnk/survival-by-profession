@@ -64325,10 +64325,11 @@
   // NEW `arc_flash` keys `backlit / ring / star / glass / shadows / rays`, NEW object type `yard_burn`. A shot without them draws as before.
   //   stage.silhouette (E3) = true | { keys?: [[t, k], …] (by hand) | auto (default: follows every arc_flash's light and every arc_chain
   //     × its `silhouette` (0.55)), max? (1), ink? ("#06070b"), rim? ("#f2f7ff"), rimW? (px, 1.6), glow? (px, 2.6), crowd? (true), actors?
-  //     (true: the actors layer), objects? (["dead_sea", "body_pile", "smoke", "explosion"]), plate?: false | { at? (0.21: the luminance
-  //     that splits black / white) } } — while the light is up every figure between it and the camera turns to a flat black silhouette with
-  //     a thin bright rim, the plate + its fg cut-outs turn into a backlit ink drawing (CSS filter on the plate img: bright → white, dark
-  //     steel / ink lines → black; the fg cut-outs fade out, their occlusion pauses), then it all fades back. arc_flash `backlit: true` = on.
+  //     (true), objects? (["dead_sea", "body_pile", "smoke", "explosion"]), plate?: false | { at? (0.21: the luminance that splits black /
+  //     white) }, black?: [fg ids] (backlit structures that turn black: window frame, mullions), clip?: [[x, y], …] (crowd members outside
+  //     it are hidden while it is up) } — while the light is up every figure (each `h2-fig`, never a layer) turns to a flat black silhouette
+  //     with a thin bright rim; the plate, its fg cut-outs and objects sorted with the figures turn into a backlit ink drawing (one CSS
+  //     filter: bright → white, dark steel / ink lines → black; occlusion kept), then it all fades back. arc_flash `backlit: true` = on.
   //   arc_flash { …, backlit?: true (the white goes BEHIND the figures: the plate / room washes white, the figures stay black in front;
   //     the window flare too), ring?: true | { speed? (px/s, 1500), flat? (0.3: the ground ellipse), gy? (ground y, default y), dust? (true),
   //     dome? (true: the air shock — a bright arc with a dark trailing band), max? (px, 2600) }, star?: true | { n? (8), len? (× size, 3.2) },
@@ -64375,35 +64376,56 @@
       return [clamp(v, 0, 1) * (c.max ?? 1), clamp(p, 0, 1) * (c.max ?? 1)];
     };
     const silLevel = (S, c, t) => silLevel2(S, c, t)[0];
-    function silMount(S, c) {
-      const svg = S.svg; if (!svg) return null;
-      const D = S.sinkDefs || (S.sinkDefs = el("defs", {}, svg)), id = "sil37e_" + sidB2(S.shot.id || "s");
-      // black + a thin bright rim round the outside, on the crowd and actors layers (crowd members sorted with the actors live there too)
-      const f = el("filter", { id, filterUnits: "userSpaceOnUse", x: -2400, y: -1600, width: 6720, height: 4280, "color-interpolation-filters": "sRGB" }, D);
+    // Per FIGURE (fix 2026-11-30, coordinator): the filter goes on each figure in the crowd / actors layers — never on the layer — so
+    // objects sorted with the actors (a breaker's cover, a vehicle) and the plate's fg cut-outs are not blackened into grey boxes; those take
+    // the plate's own ink look instead (the same CSS filter as the plate <img>), so they stay seamless with it and keep their occlusion.
+    const filterSil = (D, id, c, rim) => {
+      const f = el("filter", { id, x: "-35%", y: "-20%", width: "170%", height: "140%", "color-interpolation-filters": "sRGB" }, D);
       const cm = el("feColorMatrix", { in: "SourceGraphic", type: "matrix", values: "1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0", result: "body" }, f);
+      if (!rim) return { cm, fl: null };
       el("feMorphology", { in: "SourceAlpha", operator: "dilate", radius: c.rimW ?? 1.6, result: "dil" }, f);
       el("feComposite", { in: "dil", in2: "SourceAlpha", operator: "out", result: "ring" }, f);
       const fl = el("feFlood", { "flood-color": c.rim || "#f2f7ff", "flood-opacity": 0, result: "fl" }, f);
       el("feComposite", { in: "fl", in2: "ring", operator: "in", result: "rim" }, f);
       el("feGaussianBlur", { in: "rim", stdDeviation: c.glow ?? 2.6, result: "rimG" }, f);
       const mg = el("feMerge", {}, f); for (const k of ["rimG", "rim", "body"]) el("feMergeNode", { in: k }, mg);
+      return { cm, fl };
+    };
+    function silMount(S, c) {
+      const svg = S.svg; if (!svg) return null;
+      const D = S.sinkDefs || (S.sinkDefs = el("defs", {}, svg)), id = "sil37e_" + sidB2(S.shot.id || "s");
+      const A = filterSil(D, id, c, true), B = filterSil(D, id + "k", c, false); // B: black only, under an actor's own motion-29 rim filter
       const kids = [...(svg.children || [])], L = [];
       if (c.crowd !== false) { const g = kids.find((e) => e.getAttribute && e.getAttribute("class") === "h2-crowd"); if (g) L.push(g); }
       if (c.actors !== false) { const g = kids.find((e) => e.getAttribute && e.getAttribute("class") === "h2-actors"); if (g) L.push(g); }
-      const types = c.objects || ["dead_sea", "body_pile", "smoke", "explosion"];
-      for (const q of S.objs) if (types.includes(q.o.type) && q.g) L.push(q.g);
-      // the plate's fg cut-outs (sorted in the actors layer) would turn into black slabs: they fade out while the light is up (they are the
-      // plate's own pixels, so the plate under them shows the same thing — only their occlusion pauses during the flash)
-      const FG = (S.fg || []).filter((q) => q.g).map((q) => ({ g: q.g, a: parseFloat(q.g.getAttribute("opacity") ?? 1) }));
-      // the plate under the light: a backlit ink drawing — the bright world blown to white, the dark structures and ink lines black
+      // figure-like objects (big groups drawn in the back layer): one filter on the object's group (userSpace region)
+      const fo = el("filter", { id: id + "o", filterUnits: "userSpaceOnUse", x: -2400, y: -1600, width: 6720, height: 4280, "color-interpolation-filters": "sRGB" }, D);
+      const cmO = el("feColorMatrix", { in: "SourceGraphic", type: "matrix", values: "1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" }, fo);
+      const types = c.objects || ["dead_sea", "body_pile", "smoke", "explosion"], O = [];
+      for (const q of S.objs) if (types.includes(q.o.type) && q.g) O.push(q.g);
+      // fg cut-outs: by id; `black: [ids]` = a backlit structure that turns black (the window frame, mullions), the rest take the ink look
+      const FGI = new Map(); for (const q of S.fg || []) if (q.g) FGI.set(q.g, q.id);
+      const black = new Set(c.black || []);
       const P = [];
       if (c.plate !== false) { try { const cam = S.cam; if (cam && cam.querySelectorAll) for (const im of cam.querySelectorAll(".h2plate")) P.push(im); } catch (e) { /* validator */ } }
+      // plate twins drawn as objects (plate_fade / plate_patch) are the plate too: same look, or the fg cut-outs (which carry the twin) mismatch
+      if (c.plate !== false) for (const q of S.objs) if ((q.o.type === "plate_fade" || q.o.type === "plate_patch") && q.g) P.push(q.g);
+      // clip: crowd members whose feet are outside this outline are hidden while it is up (the dead seen through a window stay in the window)
+      const clipQ = Array.isArray(c.clip) && c.clip.length >= 3 ? c.clip : null;
       const ink = c.ink || "#06070b", hx = (i) => parseInt(ink.slice(1 + 2 * i, 3 + 2 * i), 16) / 255;
-      return { id, cm, fl, L, FG, P, ink: [hx(0), hx(1), hx(2)], on: false };
+      return { id, A, B, cmO, L, O, FGI, black, P, clipQ, ink: [hx(0), hx(1), hx(2)], on: false, touched: new Set(), hid: new Set() };
     }
+    const isFig = (e) => { const c = e.getAttribute && e.getAttribute("class"); return !!c && /(^| )h2-fig( |$)/.test(c); };
+    const inQ = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi || 1e-9) + xi) c = !c; } return c; };
     const silOff = (M) => {
-      for (const g of M.L) g.removeAttribute("filter");
-      for (const q of M.FG) { q.g.setAttribute("opacity", q.a); if (q.g.style) q.g.style.filter = ""; }
+      for (const e of M.touched) {
+        const fa = e.getAttribute("filter"); if (fa === `url(#${M.id})` || fa === `url(#${M.id}k)`) e.removeAttribute("filter");
+        if (e._sil37eK) { for (const ch of e._sil37eK) ch.removeAttribute("filter"); e._sil37eK = null; }
+        if (e.style && e._sil37eCss) { e.style.filter = ""; e._sil37eCss = false; }
+      }
+      M.touched.clear();
+      for (const g of M.O) g.removeAttribute("filter");
+      for (const g of M.hid) if (g.style) g.style.visibility = ""; M.hid.clear();
       for (const e of M.P) { if (e.style) e.style.filter = ""; }
       M.on = false;
     };
@@ -64413,12 +64435,26 @@
       if (!Z.M) { try { Z.M = silMount(S, Z.c); } catch (e) { Z.M = null; } if (!Z.M) { S._sil37e = null; return; } }
       const M = Z.M, [k, kp] = silLevel2(S, Z.c, t);
       if (k < 0.01 && kp < 0.01) { if (M.on) silOff(M); return; }
-      const s = 1 - k, [r, g, b] = M.ink;
-      M.cm.setAttribute("values", `${f3B(s)} 0 0 0 ${f3B(k * r)}  0 ${f3B(s)} 0 0 ${f3B(k * g)}  0 0 ${f3B(s)} 0 ${f3B(k * b)}  0 0 0 1 0`);
-      M.fl.setAttribute("flood-opacity", f3B(Math.min(1, 1.2 * k)));
-      if (!M.on) { for (const gg of M.L) gg.setAttribute("filter", `url(#${M.id})`); M.on = true; }
-      const fo = 1 - smB(k / 0.35); for (const q of M.FG) q.g.setAttribute("opacity", f3B(q.a * fo));
-      if (M.P.length && Z.c.plate !== false) { const q = kp * kp, thr = (Z.c.plate && Z.c.plate.at) || 0.21, css = kp < 0.01 ? "" : `grayscale(${f3B(Math.min(1, kp * 1.7))}) brightness(${f3B(1 + (0.5 / thr - 1) * q)}) contrast(${f3B(1 + 15 * q)})`; for (const e of M.P) if (e.style) e.style.filter = css; for (const f of M.FG) if (f.g.style) f.g.style.filter = css; }
+      const s = 1 - k, [r, g, b] = M.ink, vals = `${f3B(s)} 0 0 0 ${f3B(k * r)}  0 ${f3B(s)} 0 0 ${f3B(k * g)}  0 0 ${f3B(s)} 0 ${f3B(k * b)}  0 0 0 1 0`;
+      M.A.cm.setAttribute("values", vals); M.B.cm.setAttribute("values", vals); M.cmO.setAttribute("values", vals);
+      M.A.fl.setAttribute("flood-opacity", f3B(Math.min(1, 1.2 * k)));
+      M.on = true;
+      for (const gg of M.O) gg.setAttribute("filter", `url(#${M.id}o)`);
+      const q = kp * kp, thr = (Z.c.plate && Z.c.plate.at) || 0.21;
+      const css = Z.c.plate === false || kp < 0.01 ? "" : `grayscale(${f3B(Math.min(1, kp * 1.7))}) brightness(${f3B(1 + (0.5 / thr - 1) * q)}) contrast(${f3B(1 + 15 * q)})`;
+      const cssBlack = `brightness(${f3B(1 - 0.97 * k)})`;
+      for (const Lr of M.L) for (const e of [...Lr.children]) {
+        if (isFig(e)) {
+          M.touched.add(e);
+          const fa = e.getAttribute("filter");
+          if (!fa || fa === `url(#${M.id})`) { if (e._sil37eK) { for (const ch of e._sil37eK) ch.removeAttribute("filter"); e._sil37eK = null; } e.setAttribute("filter", `url(#${M.id})`); }
+          else if (!e._sil37eK) { e._sil37eK = [...e.children].filter((ch) => ch.tagName !== "defs" && !ch.getAttribute("filter")); for (const ch of e._sil37eK) ch.setAttribute("filter", `url(#${M.id}k)`); }
+        } else if (e.style && e.tagName !== "defs") { // an object or a plate cut-out sorted with the figures: the plate's look
+          M.touched.add(e); const fid = M.FGI.get(e); e.style.filter = fid != null && M.black.has(fid) ? cssBlack : css; e._sil37eCss = true;
+        }
+      }
+      if (M.clipQ) for (const cw of S.crowds || []) for (const m of cw.m || []) { const F = m && m.F; if (!F || !F.g || !F._xy) continue; const out = !inQ(M.clipQ, F._xy[0], F._xy[1]); if (out && F.g.style) { F.g.style.visibility = "hidden"; M.hid.add(F.g); } else if (M.hid.has(F.g)) { F.g.style.visibility = ""; M.hid.delete(F.g); } }
+      for (const e of M.P) if (e.style) e.style.filter = css;
     }, 20);
     E37E.silLevel = (S, t) => { const c = silCfg(S); return c ? silLevel(S, c, t) : 0; };
     // backlit: pass B's frame white (moved behind the figures at mount) holds only at the peak and drains fast, so the backlit ink world shows
