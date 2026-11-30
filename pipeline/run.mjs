@@ -72,10 +72,18 @@ if (stage === "h2-after-merge") {
   console.log("h2-after-merge: done — now regress (regress.mjs compare) + h2-smoke before committing the merge");
   process.exit(0);
 }
-if (stage === "h2-smoke") {
-  // real-Chrome visual smoke test (Playwright + local assets + WebGL PLX28 + M29/M31 + LRU)
-  const r = spawnSync("node", [path.join(ROOT, "pipeline", "h2", "visual-smoke.mjs"), ...process.argv.slice(3)], { stdio: "inherit" });
+if (stage === "h2-idempotency") {
+  // merge idempotency test (2026-11-30 P2-1): run merge.mjs --no-gates twice on isolated temp copies and deep-diff entire shots.json
+  const extraArgs = process.argv.slice(3);
+  const r = spawnSync("node", [path.join(ROOT, "pipeline", "h2", "merge-idempotency.mjs"), ...(extraArgs.length ? extraArgs : ["--fixture"])], { stdio: "inherit" });
   process.exit(r.status ?? 0);
+}
+if (stage === "h2-smoke") {
+  // real-Chrome visual smoke test (Playwright + local assets + WebGL PLX28 + M29/M31 + m32-51) + merge idempotency self-test
+  const r = spawnSync("node", [path.join(ROOT, "pipeline", "h2", "visual-smoke.mjs"), ...process.argv.slice(3)], { stdio: "inherit" });
+  if (r.status) process.exit(r.status);
+  const r2 = spawnSync("node", [path.join(ROOT, "pipeline", "h2", "merge-idempotency.mjs"), "--fixture"], { stdio: "inherit" });
+  process.exit(r2.status ?? 0);
 }
 if (!stage || !epArg) {
   console.log(fs.readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(0, 10).join("\n"));
