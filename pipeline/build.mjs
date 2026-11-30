@@ -21,6 +21,7 @@ import { diagramCard, DIAGRAM_CSS } from "./lib/diagram.mjs";
 import { fileNoteCard } from "./lib/overlays.mjs";
 import { SEGMENT_CSS, escapeHtml, sitbar, exhibitStamp, chapterCard, fileNote, lessonStrip, scorecard, statusCard, ruleCard, focusFx, fileClosedCard, dayCard, survivalRuleCard, seriesOpenCard, machineHud, diagnosticPanel, hudFromCard as hudFromCardData } from "./lib/overlays.mjs";
 import { seriesOf, prevFileCard, seriesOpenTimes } from "./lib/sequel.mjs"; // H2-E033 engine pass R: the sequel opening
+import { isAutoSfx, stackedSfx } from "./h2/auto-sfx.mjs"; // 2026-11-30: stacked auto cues (H2-E040 32:09)
 // gate-only stage fields (never drawn): left out of the composition so a gate note does not change the render / block hashes
 // (stage.nearOk — threat-check.mjs, owner 2026-11-16)
 const GATE_ONLY = ["nearOk"];
@@ -878,8 +879,13 @@ for (const n of segNums) {
     // planned SFX
     const sceneEnd0 = L(Math.max(...shots.filter((x) => x.scene === s.scene).map((x) => x.end)));
     const inCold = coldCut != null && s.scene === coldScene, sceneEnd = inCold ? Math.min(sceneEnd0, coldCut) : sceneEnd0;
+    // 2026-11-30 (H2-E040 32:09): the same cue stacked N times at one moment plays N× louder and clips the segment stem. Older
+    // merges stacked the auto cues (auto-sfx.mjs) — an auto cue already placed at this time is played once; any stack is reported.
+    for (const e of stackedSfx(s)) anomalies.push(`sfx stacked: ${s.id} ${e.name} ×${e.n} at ${e.at}s — one cue plays ${e.n}× louder (re-run h2-merge, or node pipeline/h2/auto-sfx-repair.mjs ${EP})`);
+    const autoOnce = new Set();
     for (const cue of s.sfx || []) {
       const c = typeof cue === "string" ? { name: cue } : cue;
+      if (isAutoSfx(c)) { const k = `${c.name}@${Math.round((c.at || 0) * 100)}`; if (autoOnce.has(k)) continue; autoOnce.add(k); }
       const at = t + (c.at || 0);
       if (inCold && at >= coldCut - 0.05) continue; // pass CO: nothing after the freeze but the rewind
       const md = inCold ? Math.min(Number.isFinite(+c.dur) && c.dur != null ? +c.dur : Infinity, coldCut - at) : c.dur;

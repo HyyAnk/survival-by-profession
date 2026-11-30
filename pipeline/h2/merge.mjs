@@ -15,7 +15,8 @@ import { readJson, writeJson, pool, log } from "../lib/common.mjs";
 import { loadPlatesMeta } from "./data.mjs";
 import { resolveFeeds } from "./feeds.mjs"; // H2-E032 engine pass 2: camera feeds showing other shots
 import { srcSig } from "./cold-sig.mjs"; // cold open (owner 2026-11-18): stale re-staged shots
-import { slowPlan, stageToShot } from "./slowmo.mjs"; // motion 28: slow motion re-times the shot's SFX
+import { stageToShot } from "./slowmo.mjs"; // motion 28: slow motion re-times the shot's SFX
+import { stripAutoSfx, addAutoSfx } from "./auto-sfx.mjs"; // motion 28/29 auto cues, idempotent (2026-11-30)
 import { applyCarry } from "./carry.mjs"; // owner 2026-11-23: one place = one take (cast.json `carry: 1`)
 import { expandTakes } from "./takes.mjs"; // owner 2026-11-27: master take (one continuous H2Stage spanning multiple consecutive shots)
 import { applyFuseTakes } from "./fuse-takes.mjs"; // owner 2026-11-27: automatic Master Take compiler (cast.json `fuse_takes: 1`)
@@ -45,24 +46,20 @@ for (const f of files) {
     // SFX cue times may be "40%" of the shot like stage times: resolved against the current (voiced) length
     const dur = (t.end ?? 0) - (t.start ?? 0);
     const pc = (v) => (typeof v === "string" && /^-?[\d.]+%$/.test(v) ? +((parseFloat(v) / 100) * dur).toFixed(3) : v);
+    // the merge's own cues (slow-motion whoosh, notice sting) are re-made on every merge — never stacked (auto-sfx.mjs, H2-E040 32:09)
+    stripAutoSfx(t);
     if (Array.isArray(t.sfx)) t.sfx = t.sfx.map((c) => (typeof c === "string" ? c : { ...c, at: pc(c.at), dur: pc(c.dur) }));
     // motion 28 slow motion (stage.slowmo): SFX `at` are written on the STAGE clock like the steps → re-timed to the shot clock
-    // (`clock: "shot"` on a cue keeps it as written); each window gets a whoosh in + a release out (`sfx: false` on the window = none)
+    // (`clock: "shot"` on a cue keeps it as written). A re-timed cue is marked `clock: "shot"` so a later merge of a part shot without
+    // its own `sfx` (the list stays in shots.json) does not re-time it a second time.
     if (t.stage && t.stage.slowmo && !t.stage.time) {
-      const sm = t.stage.slowmo, { W } = slowPlan(sm);
-      if (Array.isArray(t.sfx)) t.sfx = t.sfx.map((c) => (typeof c === "string" || c.clock === "shot" || typeof c.at !== "number" ? c : { ...c, at: +stageToShot(sm, c.at).toFixed(3) }));
-      for (const w of W) if (w.sfx) (t.sfx ||= []).push(
-        { name: "slowmo-whoosh-in", at: +Math.max(0, w.t0 - 0.2).toFixed(3), vol: 0.5, desc: "cinematic slow motion transition: a deep soft whoosh that sinks in pitch and muffles, airy low boom tail, no music", _m28: true },
-        { name: "slowmo-release", at: +Math.max(0, w.t2 - 0.12).toFixed(3), vol: 0.42, desc: "cinematic slow motion ending: a short reversed air swell rushing back up to normal speed, clean, no music", _m28: true });
+      const sm = t.stage.slowmo;
+      if (Array.isArray(t.sfx)) t.sfx = t.sfx.map((c) => (typeof c === "string" || c.clock === "shot" || typeof c.at !== "number" ? c : { ...c, at: +stageToShot(sm, c.at).toFixed(3), clock: "shot" }));
     }
     // motion layer (lib/motion.mjs) items take the same "40%" times
     for (const k of ["motion", "marks"]) if (Array.isArray(t[k])) t[k] = t[k].map((c) => ({ ...c, at: pc(c.at), dur: pc(c.dur) }));
-    // motion 29 suspense: a `notice` step (the moment someone sees the threat) gets a sting (`sting: false` on the step = none)
-    if (t.stage && Array.isArray(t.stage.actors)) for (const A of t.stage.actors) for (const q of A.do || []) {
-      if (q.notice === undefined || !q.notice || (typeof q.notice === "object" && q.notice.sting === false) || typeof q.t !== "number") continue;
-      const at = t.stage.slowmo && !t.stage.time ? stageToShot(t.stage.slowmo, q.t) : q.t;
-      (t.sfx ||= []).push({ name: "suspense-sting", at: +Math.max(0, at - 0.05).toFixed(3), vol: 0.5, desc: "horror film suspense sting: a sudden low string stab with a sharp metallic scrape on top, dying away in two seconds, no music bed", _m29: true });
-    }
+    // motion 28 whoosh in / release per slow-motion window + motion 29 notice sting (auto-sfx.mjs)
+    addAutoSfx(t);
     if (t.stage && (!t.layout || t.layout === "full")) t.layout = "full";
     n++;
   }

@@ -31,7 +31,7 @@ import { loadPlatesMeta } from "./data.mjs";
 
 // Tier 1 (reliable, near-zero false-positive codes) — map of gate -> Set of codes ("*" = all codes of that gate)
 const BLOCK_CODES = {
-  build: new Set(["MISSING", "FAIL", "FOLEY"]),
+  build: new Set(["MISSING", "FAIL", "FOLEY", "STACK", "CLIP"]), // STACK / CLIP (2026-11-30, H2-E040 32:09): stacked SFX cues, a segment stem past 0 dBFS
   "ext-check": new Set(["EXT_BAD"]),
   "text-fit": new Set(["CROP", "LATE", "SQUEEZE"]),
   "pose-pops": new Set(["POSEPOP", "ERR"]),
@@ -209,6 +209,8 @@ function loadGateItems(dir) {
       const s = String(a);
       let code = "ANOMALY";
       if (/^missing (image|h2 plate|h2 insert|diagram art)/i.test(s)) code = "MISSING";
+      else if (/^sfx stacked:/.test(s)) code = "STACK";
+      else if (/^premix: seg\d+_fx peaks/.test(s)) code = "CLIP";
       else if (/failed/i.test(s)) code = "FAIL";
       else if (/^foley:.*(stale|missing)/i.test(s)) code = "FOLEY";
       else if (/^loop ".+" cued again/i.test(s)) code = "LOOP_DROP";
