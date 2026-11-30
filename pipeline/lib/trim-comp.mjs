@@ -1,7 +1,7 @@
-// A time window of a built HyperFrames project as its own composition (used by render-chunks.mjs; render-patch.mjs keeps
-// its own copy of the same code). trimmed(t0, len) = index.html cut to [t0, t0 + len): hosts and main-level clips/tweens
-// shifted, those outside dropped, a segment that began earlier replaced by a shifted copy (shiftedSegment); picture only
-// (no <audio>) — or audioOnly: the full timeline, only <audio>. Files are written into the project as _<prefix>*.html.
+// A time window of a built HyperFrames project as its own composition (shared by render-chunks.mjs and render-patch.mjs).
+// trimmed(t0, len) = index.html cut to [t0, t0 + len): hosts and main-level clips/tweens shifted, those outside dropped, a
+// segment that began earlier replaced by a shifted copy (shiftedSegment); picture only (no <audio>) — or audioOnly: the
+// full timeline, only <audio>. Files are written into the project as <prefix>*.html (and compositions/<prefix>*.html).
 import fs from "node:fs";
 import path from "node:path";
 
