@@ -85,7 +85,7 @@ Check them, then: node pipeline/qa-gate.mjs ${EP} --pass <ids>  (or --skip-qa fo
 // content changed (render-chunks.mjs) — `--full` forces the old single-pass render (which re-seeds the cache afterwards)
 const chunkMan = path.join(out, ".chunks", kind, "manifest.json");
 if (!args["notes-only"] && !args.full && !args.resume && (kind === "final" || kind === "clean") && fs.existsSync(chunkMan)) {
-  const r = spawnSync("node", [fileURLToPath(new URL("./render-chunks.mjs", import.meta.url)), dir, "render", "--skip-qa", ...(args.clean ? ["--clean"] : []), ...(args.workers ? ["--workers", String(args.workers)] : []), ...(args["ignore-global"] ? ["--ignore-global"] : [])], { stdio: "inherit" });
+  const r = spawnSync("node", [fileURLToPath(new URL("./render-chunks.mjs", import.meta.url)), dir, "render", "--skip-qa", ...(args.clean ? ["--clean"] : []), ...(args.workers ? ["--workers", String(args.workers)] : []), ...(args["ignore-global"] ? ["--ignore-global"] : []), ...(args["ffmpeg-audio"] ? ["--ffmpeg-audio"] : []), ...(args["no-qc"] ? ["--no-qc"] : [])], { stdio: "inherit" });
   if (r.status !== 0) process.exit(r.status || 1);
 } else if (!args["notes-only"]) {
   // one GPU job at a time, machine-wide: wait for a running render / Chatterbox voice (any session or IDE) to finish

@@ -13,6 +13,7 @@
 //                                                --only-blocks: keep cached mp4s for all other blocks with identical [f0,f1])
 //        [--remote [--remote-workers 8]]          render those blocks on the rented PC (pipeline/remote/remote-blocks.mjs);
 //                                                sound + join stay here
+//        [--ffmpeg-audio]                         opt-in direct FFmpeg audio mix (skips Chrome 1-fps audio pass; default = HyperFrames)
 //   (= node pipeline/run.mjs chunks <EP> seed|render …; render.mjs uses it automatically when a cache exists)
 import fs from "node:fs";
 import path from "node:path";
@@ -26,6 +27,7 @@ import { makeTrimmer } from "./lib/trim-comp.mjs";
 import { acquireGpu } from "./lib/gpu-guard.mjs";
 import { segmentEnv, workersOf } from "./lib/segments.mjs";
 import { renderBlocksRemote } from "./remote/remote-blocks.mjs";
+import { mixProjectAudio } from "./lib/ffmpeg-audio.mjs";
 
 const args = parseArgs();
 const MAX_WORKERS = 4; // owner 2026-10-24
@@ -195,15 +197,17 @@ for (const [bi, b] of blocks.entries()) {
   }
 }
 const todo = blocks.filter((b) => !b.cached), audioCached = fs.existsSync(audioOf(M.audio));
+const useFfmpegAudio = !!args["ffmpeg-audio"]; // opt-in direct FFmpeg audio mix (2026-11-30 P1-6); HyperFrames 1-fps remains default
 console.log(`\n${EP} ${kind} — ${blocks.length} blocks, ${mmss(total / fps)} (${total} frames)`);
 for (const [i, b] of blocks.entries()) console.log(`  ${String(i + 1).padStart(2)} ${mmss(b.f0 / fps)} – ${mmss(b.f1 / fps)}  ${b.cached ? (b.keptPrev ? "cached (--only-blocks)" : b.tpl ? "cached (template edit ignored)" : b.from ? "cached (≈ timing)" : "cached") : "RENDER"}`);
 const secs = todo.reduce((a, b) => a + (b.f1 - b.f0) / fps, 0);
-console.log(`  sound: ${audioCached ? "cached" : "re-mix (audio-only pass + loudness)"}\n  to render: ${secs.toFixed(1)} s of ${(total / fps).toFixed(0)} s (${((100 * secs) / (total / fps)).toFixed(1)} %)\n`);
+console.log(`  sound: ${audioCached ? "cached" : useFfmpegAudio ? "re-mix (FFmpeg direct --ffmpeg-audio + loudness)" : "re-mix (audio-only pass + loudness)"}\n  to render: ${secs.toFixed(1)} s of ${(total / fps).toFixed(0)} s (${((100 * secs) / (total / fps)).toFixed(1)} %)\n`);
 if (args["dry-run"]) process.exit(0);
 for (const b of blocks) if (b.from && !fs.existsSync(fileOf(b.hash))) { try { fs.linkSync(fileOf(b.from), fileOf(b.hash)); } catch { fs.copyFileSync(fileOf(b.from), fileOf(b.hash)); } writeSig(b.hash, b.sig); }
 
 // owner rule: one GPU job at a time, machine-wide — wait (owner 2026-11-05: never STOP) for a running render / voice
-if (args.remote ? !audioCached && !todo.length : todo.length || !audioCached) await acquireGpu(`render ${EP} ${kind} (blocks)`); // --remote: the home GPU is needed only for the sound pass (taken below)
+const needGpuForAudio = !audioCached && !useFfmpegAudio;
+if (args.remote ? needGpuForAudio && !todo.length : todo.length || needGpuForAudio) await acquireGpu(`render ${EP} ${kind} (blocks)`); // --remote: the home GPU is needed only for the HF sound pass (taken below)
 
 const st = readState(out, kind);
 const flags = ["--quality", st?.render?.quality || CFG.video.render_quality, "--workers", String(Math.min(Number(args.workers) || MAX_WORKERS, MAX_WORKERS)), ...((st?.render?.gpu ?? true) ? ["--gpu"] : [])];
@@ -220,7 +224,7 @@ if (args.remote && todo.length) {
       store: (b, file) => { fs.renameSync(file, fileOf(b.hash)); writeSig(b.hash, b.sig); },
     });
   } catch (e) { stop(7, `remote render: ${e.message} — blocks already back stay cached; run again to finish`); }
-  if (!audioCached) await acquireGpu(`render ${EP} ${kind} (sound pass after remote blocks)`);
+  if (needGpuForAudio) await acquireGpu(`render ${EP} ${kind} (sound pass after remote blocks)`);
 }
 for (const [i, b] of (args.remote ? [] : todo).entries()) {
   const name = `_chunk_${i}.html`, tmpf = path.join(CACHE, `_${b.hash}.mp4`);
@@ -233,14 +237,26 @@ for (const [i, b] of (args.remote ? [] : todo).entries()) {
   writeSig(b.hash, b.sig);
 }
 if (!audioCached) {
-  const araw = path.join(CACHE, "_audio_raw.mp4");
-  T.comp("_chunk_audio.html", T.trimmed(0, M.duration, true));
-  log("sound: audio-only pass of the full timeline (1 fps picture)");
-  run("npx", ["--yes", HF_RENDER, "render", `"${SRC}"`, "--composition", "_chunk_audio.html", "-o", `"${araw}"`, "--fps", "1", "--quality", "draft", "--workers", "1"]);
-  const meas = measureLoudness(araw, CFG.audio.final_lufs);
-  run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", araw, "-vn", "-t", (total / fps).toFixed(6), ...loudnormArgs(meas, CFG.audio.final_lufs), audioOf(M.audio)]);
-  fs.rmSync(araw, { force: true });
-  log(`loudness ${meas.input_i} LUFS → ${CFG.audio.final_lufs} LUFS`);
+  if (useFfmpegAudio) {
+    log("sound: direct FFmpeg audio mix (--ffmpeg-audio, skipping Chrome 1-fps pass)");
+    const mx = mixProjectAudio({
+      srcDir: SRC,
+      totalDuration: M.duration,
+      trimDuration: total / fps,
+      outM4a: audioOf(M.audio),
+      targetLufs: CFG.audio.final_lufs,
+    });
+    log(`ffmpeg-audio: ${mx.tracks} track(s), mix ${(mx.mixMs / 1000).toFixed(1)}s, loudness ${mx.meas.input_i} LUFS → ${CFG.audio.final_lufs} LUFS (${(mx.loudnormMs / 1000).toFixed(1)}s)`);
+  } else {
+    const araw = path.join(CACHE, "_audio_raw.mp4");
+    T.comp("_chunk_audio.html", T.trimmed(0, M.duration, true));
+    log("sound: audio-only pass of the full timeline (1 fps picture)");
+    run("npx", ["--yes", HF_RENDER, "render", `"${SRC}"`, "--composition", "_chunk_audio.html", "-o", `"${araw}"`, "--fps", "1", "--quality", "draft", "--workers", "1"]);
+    const meas = measureLoudness(araw, CFG.audio.final_lufs);
+    run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", araw, "-vn", "-t", (total / fps).toFixed(6), ...loudnormArgs(meas, CFG.audio.final_lufs), audioOf(M.audio)]);
+    fs.rmSync(araw, { force: true });
+    log(`loudness ${meas.input_i} LUFS → ${CFG.audio.final_lufs} LUFS`);
+  }
 }
 
 // join: stream copy, timestamps rebuilt from the frame number
