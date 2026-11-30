@@ -175,6 +175,12 @@ const mainClips = [...T.index.matchAll(/<div\b(?![^>]*data-composition-)[^>]*\bd
   .map((m) => [Number(m[1]), Number(m[1]) + Number(m[2])]);
 const chunkMan = path.join(out, ".chunks", kind, "manifest.json");
 const hasChunkCache = () => !args.src && !args["state-dir"] && fs.existsSync(chunkMan);
+// Auto re-seed only when the patched final shows the CURRENT build everywhere (2026-11-30 review fix): after --ignore-global
+// (engine / template change kept for the unpatched shots) or --audio-only (picture kept while the build changed) the unpatched
+// frames are the OLD build — seeding would file them under the current build's block hashes, and a later plain `render`
+// would reuse old pixels as up to date. Those patches leave the cache as it was (its old hashes still re-render on demand).
+const reseedSkip = () => (args["no-reseed"] ? "--no-reseed" : args["ignore-global"] ? "--ignore-global: unpatched shots still show the old build" : args["audio-only"] ? "--audio-only: picture kept from the old build" : null);
+const reseedNote = () => { const why = reseedSkip(); return why ? `existing .chunks/${kind}/ kept untouched (${why})` : `will auto re-seed .chunks/${kind}/ after patch`; };
 const ranges = [];
 for (const r of rangesFromSpans(D.spans, cur, { mergeGap: Number(args["merge-gap"] ?? 2) })) {
   let f1 = Math.floor(r.start * fps + 1e-6);
@@ -202,7 +208,7 @@ for (const [i, r] of ranges.entries()) {
   console.log(`      why:   ${why.slice(0, 4).join(" · ")}${why.length > 4 ? ` · +${why.length - 4} more` : ""}`);
 }
 console.log(`  sound: ${D.audio ? "changed → full re-mix (audio-only pass) + loudness" : "unchanged → old track copied"}`);
-if (hasChunkCache()) console.log(`  cache: ${args["no-reseed"] ? `existing .chunks/${kind}/ kept untouched (--no-reseed)` : `will auto re-seed .chunks/${kind}/ after patch`}`);
+if (hasChunkCache()) console.log(`  cache: ${reseedNote()}`);
 console.log(`  to render: ${secs.toFixed(1)} s of ${cur.duration.toFixed(0)} s (${((100 * secs) / cur.duration).toFixed(1)} %)\n`);
 if (args["dry-run"] && SHIFT === null) process.exit(0);
 if (!ranges.length && !D.audio && SHIFT === null) {
@@ -263,7 +269,9 @@ process.on("exit", () => T.cleanup());
 /** Keep renders/.chunks/<kind>/ in sync with the patched final so the next block render reuses every patched range. */
 function reseedChunks() {
   T.cleanup();
-  if (args["no-reseed"] || !hasChunkCache()) return;
+  if (!hasChunkCache()) return;
+  const why = reseedSkip();
+  if (why) { if (!args["no-reseed"]) log(`.chunks/${kind}/ not re-seeded (${why}) — the next block render re-renders the blocks that differ; seed by hand (node pipeline/run.mjs chunks ${EP} seed) only if every frame of the final shows this build`); return; }
   log(`re-seeding .chunks/${kind}/ from patched ${path.basename(final)}…`);
   const r = spawnSync("node", [fileURLToPath(new URL("./render-chunks.mjs", import.meta.url)), dir, "seed", ...(args.clean ? ["--clean"] : [])], { stdio: "inherit" });
   if (r.status !== 0) {
@@ -310,7 +318,7 @@ function shiftPatch() {
   const K = alignUp(Math.ceil(endOld * fps - 1e-6)), H = K + df;
   if (K >= total) stop(4, `--shift-at: no keyframe of the old render after ${mmss(endOld)} — full render`);
   log(`shift ${D2.toFixed(3)} s (${df} frames) from ${mmss(SHIFT)}: head 0 – ${mmss(H / fps)} rendered fresh (${H} frames), old ${mmss(K / fps)} – end appended`);
-  if (hasChunkCache()) log(`cache: ${args["no-reseed"] ? `existing .chunks/${kind}/ kept untouched (--no-reseed)` : `will auto re-seed .chunks/${kind}/ after patch`}`);
+  if (hasChunkCache()) log(`cache: ${reseedNote()}`);
   if (args["dry-run"]) process.exit(0); // (the GPU lock was taken above, before shiftPatch runs)
   const head = path.join(tmp, "head.mp4");
   comp("_patch_head.html", trimmed(0, H / fps, false, "h_"));
