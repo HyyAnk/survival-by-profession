@@ -8,7 +8,7 @@
 //
 //   node pipeline/render-chunks.mjs <EP> seed   [--clean] [--block 90]   cut the existing final (it must show the current
 //                                                build) at its keyframes into blocks: the cache starts full
-//   node pipeline/render-chunks.mjs <EP> render [--clean] [--dry-run] [--keep-old] [--ignore-global] [--only-blocks 5,6]   re-render only the
+//   node pipeline/render-chunks.mjs <EP> render [--clean] [--dry-run] [--keep-old] [--ignore-global] [--only-blocks 5,6] [--force-blocks 10,11]   re-render only the
 //                                                changed blocks (--ignore-global: an engine edit this episode does not use;
 //                                                --only-blocks: keep cached mp4s for all other blocks with identical [f0,f1])
 //        [--remote [--remote-workers 8]]          render those blocks on the rented PC (pipeline/remote/remote-blocks.mjs);
@@ -165,6 +165,9 @@ if (args["ignore-global"]) {
   M.global = man.global;
 }
 const blocks = plan(man?.anchors);
+// --force-blocks 10,11 (H2-E037 2026-11-30): render these blocks even when cached — an engine fix that only they show (a prop redraw)
+// while --ignore-global keeps every other block; the new file replaces the cached one under the same hash.
+const forceBlocks = args["force-blocks"] ? new Set(String(args["force-blocks"]).split(",").map((x) => Number(x.trim())).filter(Boolean)) : null;
 const onlyBlocks = args["only-blocks"] ? new Set(String(args["only-blocks"]).split(",").map((x) => Number(x.trim())).filter(Boolean)) : null;
 // When --only-blocks is used after a timing shift (e.g. trimming Block 1), a ±1 frame rounding flip on an untouched anchor
 // splits a pair of unchanged blocks into (len+1, len-1). Snap that internal boundary back by ±1 frame so BOTH cached MP4s match
@@ -199,6 +202,7 @@ for (const [bi, b] of blocks.entries()) {
       : man?.blocks?.find((p) => p.f0 === b.f0 && p.f1 === b.f1 && fs.existsSync(fileOf(p.hash)));
     if (prev) { b.cached = true; b.hash = prev.hash; b.keptPrev = true; }
   }
+  if (forceBlocks && forceBlocks.has(bi + 1)) { b.cached = false; b.from = undefined; b.tpl = false; b.keptPrev = false; b.forced = true; }
 }
 const todo = blocks.filter((b) => !b.cached), audioCached = fs.existsSync(audioOf(M.audio));
 const useFfmpegAudio = !!args["ffmpeg-audio"]; // opt-in direct FFmpeg audio mix (2026-11-30 P1-6); HyperFrames 1-fps remains default
