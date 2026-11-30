@@ -1,4 +1,4 @@
-# Remote render bench (Survival by Profession). Run on the rented PC: double-click RUN_ME.bat (or
+﻿# Remote render bench (Survival by Profession). Run on the rented PC: double-click RUN_ME.bat (or
 #   powershell -ExecutionPolicy Bypass -File bench.ps1 [-Workers 4,6,8])
 # Installs portable Node + ffmpeg into .\tools if missing (nothing system-wide), renders the same ~90 s block with
 # several worker counts, samples CPU / GPU / RAM while it runs, compares each result with the home PC render
@@ -60,7 +60,17 @@ Say "node $(node -v) | $((& ffmpeg -hide_banner -version | Select-Object -First 
 $enc = (& ffmpeg -hide_banner -encoders 2>$null | Select-String 'nvenc' | ForEach-Object { ($_ -split '\s+')[2] }) -join ', '
 Say "ffmpeg NVENC encoders: $enc"
 
-if ($NoRender) { Say 'NoRender: tools ready, stopping before the renders'; exit 0 }
+# Font check 1 (Windows installed fonts, runs even with -NoRender): H2Hand requires local Segoe Print
+Add-Type -AssemblyName System.Drawing
+$hasSegoePrint = (New-Object System.Drawing.Text.InstalledFontCollection).Families.Name -contains 'Segoe Print'
+if ($hasSegoePrint) {
+  Say 'Font H2Hand (Segoe Print): OK (installed in Windows)'
+} else {
+  Say 'STOP: MISSING FONT H2Hand (Segoe Print)! Notes/boards/text-fit would silently fall back to system sans-serif. Install segoepr.ttf + segoeprb.ttf on this PC.'
+  exit 2
+}
+
+if ($NoRender) { Say 'NoRender: tools + font ready, stopping before the renders'; exit 0 }
 $env:HF_SEGMENTED_CAPTURE = 'true'
 $env:FFMPEG_PROCESS_TIMEOUT_MS = '3600000'
 $HF = $cfg.hyperframes
@@ -80,6 +90,15 @@ $sw = [Diagnostics.Stopwatch]::StartNew()
 $rc = Render '_warm.html' (Join-Path $Out 'warm.mp4') 1 (Join-Path $Out 'warm.log')
 Say ("warm-up exit {0} in {1:N0} s" -f $rc, $sw.Elapsed.TotalSeconds)
 if ($rc -ne 0) { Say 'STOP: warm-up failed - send out\warm.log too'; exit 1 }
+
+# Font check 2 (real Chrome document.fonts.check after warm-up guarantees Chrome is present)
+$fontScript = Join-Path $Kit 'check-font.mjs'
+if (Test-Path $fontScript) {
+  $fcOut = & node $fontScript 2>&1
+  $fcExit = $LASTEXITCODE
+  Say ($fcOut -join ' ')
+  if ($fcExit -ne 0) { Say 'STOP: Chrome document.fonts.check failed for H2Hand (Segoe Print) — aborting bench so renders never silently fall back!'; exit 2 }
+}
 
 # ---------------------------------------------------------------- the block, per worker count
 $ref = Join-Path $Kit 'ref.mp4'

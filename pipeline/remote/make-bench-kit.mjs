@@ -46,8 +46,9 @@ const T = makeTrimmer(PROJ, "_bench_");
 T.comp("_bench.html", T.trimmed(f0 / fps, (f1 - f0) / fps, false, "b_"));
 T.comp("_warm.html", T.trimmed(f0 / fps, 2, false, "w_"));
 
-// 3. bench script + settings
+// 3. bench script + font check + settings
 fs.copyFileSync(path.join(ROOT, "pipeline", "remote", "bench.ps1"), path.join(OUT, "bench.ps1"));
+fs.copyFileSync(path.join(ROOT, "pipeline", "remote", "check-font.mjs"), path.join(OUT, "check-font.mjs"));
 fs.writeFileSync(
   path.join(OUT, "kit.json"),
   JSON.stringify({ episode: EP, block: bi, from_s: f0 / fps, to_s: f1 / fps, frames: f1 - f0, fps, quality: QUALITY, hyperframes: HF, node: process.version, made: new Date().toISOString() }, null, 2),

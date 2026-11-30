@@ -170,6 +170,40 @@ def run_smoke(work_dir, meta_path):
             check("boot_hooks_offline", hook_ok and not external_reqs,
                   f"gsap={boot['gsap']}, hooks=({len(hsum.get('mountPre',[]))}pre/{len(hsum.get('mountPost',[]))}post/{len(hsum.get('joints',[]))}J/{len(hsum.get('frame',[]))}F), extReqs={len(external_reqs)}")
 
+            # 1b. H2Hand (Segoe Print 400 + 700) local font presence check — fail loudly instead of silently falling back
+            font_info = page.evaluate("""async () => {
+                const sample = 'The quick brown fox 0123456789 WMmw';
+                const l400 = await document.fonts.load('400 24px "H2Hand"', sample).catch(() => []);
+                const l700 = await document.fonts.load('700 24px "H2Hand"', sample).catch(() => []);
+                await document.fonts.ready;
+                const c400 = document.fonts.check('400 24px "H2Hand"', sample);
+                const c700 = document.fonts.check('700 24px "H2Hand"', sample);
+                const cv = document.createElement('canvas');
+                const ctx = cv.getContext('2d');
+                ctx.font = '700 32px monospace';
+                const wMono = ctx.measureText(sample).width;
+                ctx.font = '700 32px sans-serif';
+                const wSans = ctx.measureText(sample).width;
+                ctx.font = '700 32px "H2Hand", monospace';
+                const wHM = ctx.measureText(sample).width;
+                ctx.font = '700 32px "H2Hand", sans-serif';
+                const wHS = ctx.measureText(sample).width;
+                const distinct = Math.abs(wHM - wMono) > 1.0 && Math.abs(wHS - wSans) > 1.0 && Math.abs(wHM - wHS) < 0.5;
+                return {
+                    c400, c700,
+                    l400: l400.some(f => f.status === 'loaded'),
+                    l700: l700.some(f => f.status === 'loaded'),
+                    wHM: Math.round(wHM * 10) / 10,
+                    wMono: Math.round(wMono * 10) / 10,
+                    wSans: Math.round(wSans * 10) / 10,
+                    distinct,
+                };
+            }""")
+            font_ok = bool(font_info["c400"] and font_info["c700"] and font_info["l400"] and font_info["l700"] and font_info["distinct"])
+            check("h2hand_font", font_ok,
+                  f"check(400={font_info['c400']}, 700={font_info['c700']}), loaded(400={font_info['l400']}, 700={font_info['l700']}), width={font_info['wHM']}px vs mono={font_info['wMono']}/sans={font_info['wSans']}"
+                  + ("" if font_ok else " — MISSING Segoe Print! Notes/boards will fall back and break text-fit"))
+
             shots = meta["shots"]  # [{ id, sel, t0, dur, role }]
             by_role = {s["role"]: s for s in shots}
 

@@ -68,5 +68,6 @@ Moved out of CLAUDE.md on 2026-11-06 (CLAUDE.md is loaded into every agent's con
 ## P1 Operational Hardening (2026-11-30)
 
 - **P1-1 Safe `h2/preview/stills_*` cleanup (`pipeline/h2/stills.mjs`):** after generating stills, `safeCleanStillsDirs()` removes only real `h2/preview/stills_*` temporary directories (`--keep-preview` to retain, `--clean-only` to clean without re-rendering). Every directory and nested entry is verified with `lstatSync` (`!isSymbolicLink()`) + `realpathSync` containment and deleted bottom-up with `unlinkSync`/`rmdirSync` — never follows Windows NTFS junctions or symlinks.
+- **P1-2 `H2Hand` (`Segoe Print`) font check (`visual-smoke.mjs` + `visual_smoke.py` + `pipeline/remote/check-font.mjs` + `bench.ps1`):** verifies `document.fonts.check` (weights 400 & 700) plus distinct canvas glyph width vs fallback monospace/sans-serif in Chrome during `run.mjs h2-smoke`, and checks both Windows installed fonts (early `-NoRender` guard) and real Chrome `document.fonts.check` inside the remote bench kit (`make-bench-kit.mjs` ships `check-font.mjs`). Fails loudly on missing Segoe Print instead of silently falling back and breaking `text-fit`.
 
 
