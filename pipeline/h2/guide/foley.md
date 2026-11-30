@@ -151,3 +151,12 @@ sodium-streetlight-strike-buzz.
 `H2Stage.E037C.events(S)` → one block in `pipeline/h2/foley.mjs` (tag `e037c`), existing groups only: `rail-rattle` (a scissor-lift rider
 knocked against the rail / folding over it), `arc-crackle` (a `shock_stiff` body, one per 0.25 s). The bucket climbs ride the boarding
 events (`climb` / `land`), the bale haul pass A's drag / thud, the heap's fire pass A's `fire-catch`. No new kit group, no FOLEY_V bump.
+
+## H2-E037 pass E (2026-11-30)
+`H2Stage.E037E.events(S)`, pushed into pass B's list (heard through the existing `e037b` block of `pipeline/h2/foley.mjs`: no new branch, no
+FOLEY_V bump — only the new objects / keys make events): `hum-rise` (a `yard_corona`), `arc-crackle` (its crawling arcs), `lamp-buzz` (its
+lamps), `arc-crackle-big` + `arc-zap` (every other jump of an `arc_chain`) + `cable-whip-snap` (its `cables`, or a `ground_cables` with per-cable
+`fault`), `shock-thump` (`arc_flash.ring`), `cp-glass-crack` (`arc_flash.glass.crack`), `fire-roar` + `metal-cool-tick` (`yard_burn`). The
+transformer bursts are motion-45 explosions: their bangs come from the blast foley. New groups in `pipeline/foley-kit.mjs` (build the kit in
+the main checkout after the merge: `node pipeline/foley-kit.mjs --only hum-rise` … or all). SFX fill wanted: arc-jump-zap-big,
+cable-burn-through-snap, shockwave-thump-low, hot-steel-cooling-ticks.

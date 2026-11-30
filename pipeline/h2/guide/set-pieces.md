@@ -3361,3 +3361,66 @@ Demo `episodes/H2-E037_electrician_zombie/h2/_engine_C/e037C_demo.json` (`C3_*`,
   blow — reach-check sees the new distance). Rider step `knock: { d?, dir? (+1 toward the +x end), dur? }` once. Rider step
   `over_rail: { end?: "end" | "end0" (default: the end he moves toward / is nearer), dur? (0.45), dead?: true }` — he stumbles into the end
   rail and folds over it (the lift's own `end` seat, slump_over), one actor. Foley `rail-rattle`.
+
+## H2-E037 pass E: the arc flash set piece (2026-11-30, no motion level)
+
+Owner: "mass kill 2 isn't spectacular yet". Engine `channel/h2/src/stage/99z_e037e_a_arcs.js` (E1 build-up, E2 the fault) +
+`99z_e037e_b_peak.js` (E3 silhouettes, E4 the peak, E5 the aftermath). Opt-in by name only: a shot without these names / keys draws as
+before. It extends pass B's `arc_flash` / `ground_cables` / `yard_hum` (still valid) and reuses the motion-45 `explosion`, `fire`, `smoke`,
+`embers`, `glass_crack`, pass C `shock_stiff`, SP01 `water_surge` (a phantom one runs the arc kills), `stage.dark` (lights open pools).
+Demo: `episodes/H2-E037_electrician_zombie/h2/_engine_E/` (`e037E_gen.mjs`, `e037E_demo.json`, stage_ep previews).
+
+### E1 — the yard hums: `yard_corona`
+`{ type: "yard_corona", points: [[x, y, r?], …], at?, until?, keys?: [[t, k], …] | k? (1) + rise? (3 s from at), color? ("#a8c4ff"),
+core?, ambient? (0.35: one big blue screen glow over the yard), lines?: [[[x, y], …], …], crawl? (3 arcs / s per line), insulators?:
+[[x, y], …], lamps?: [[x, y, r?], …], shimmer? (true), clip?: [[x, y], …] (a window), seed? }` — a pulsing corona on each bushing group
+(halo + jagged violet-blue filaments + a hot core), glowing insulator beads, small bright arcs crawling along the hung cables / bars, the yard
+lamps flickering and stuttering, a hum haze. `r` 50–80 on a wide (transformer heads), 16–26 through the control-room window. Lights the
+figures (motion-29 rim, dark pools). The dead react: crowd `look: [{ at, to: "up", spread }]` + `jerk: [t]` (existing keys).
+Give it `layer: "actors", z: <the tanks' foot y − 120>` on a wide so the crowd in front covers it. Foley `hum-rise`, `arc-crackle`, `lamp-buzz`.
+
+### E2 — the fault: `arc_chain` (+ cables, bursts, kills)
+`{ type: "arc_chain", id, path: [[x, y, gy?], …], at, gap? (0.14), hold? (0.9), end?, width? (4), color?, branches? (3), rough? (0.24),
+bloom? (90), pool? (240 | false), sparks? (16 | false), wash? (0.22), reach? (760), clip?, cables?: "<ground_cables id>", bursts?: [{ x, y,
+size? (90), t?, lid? (true), oil? (true), smoke? (false) }], silhouette? (0.55), seed? }` — `path` = frame tops / bar ends in the order the
+fault jumps; a big branching white-blue bolt reaches node to node every `gap` s and burns (flickering) for `hold` s or until `end`; a node with
+`gy` also strikes down to the ground (+ a blue-white light pool there); every node blooms and throws a spark shower that bounces on its
+ground line; the whole frame flickers blue-white (`wash`). `cables` = the hung `ground_cables`: each whips, goes white-hot and burns through
+in the middle when the chain reaches its nearest node, the two ends swing down from the clamps glowing orange and cool (per-cable by hand:
+`ground_cables.cables[i].fault: t` / `whip: true`). `bursts` = each transformer bursting in sequence (default: the chain at its nearest node
++ 0.15 s): a motion-45 fireball (`blast: false`, its bang is the blast foley), the lid blown up spinning and landing, an oil `fire` that
+stays (`oil: false` = none), a smoke column only with `smoke: true`.
+- **Kills**: crowd `kill: { arc: "<arc_chain id>", frac? (e.g. 0.45: the dead in the arc path), style? ("shock_stiff"), fall?, jitter? }` —
+  each is struck when the chain's front reaches it (pass C shock_stiff: rigid, crackle, drop); write the rest as an ordinary wave at the flash
+  (`{ at: <arc_flash.at + 0.02>, dur: 0.35, n: 99, style: "mix" | "shock_stiff" }`). `dead_sea { arc: "<id>" }` = the far rows the same.
+- Foley: `arc-crackle-big` (start), `arc-zap` (every other jump), `cable-whip-snap`.
+
+### E3 — backlit silhouettes: `stage.silhouette`
+`stage.silhouette: true | { keys?: [[t, k], …], max? (1), ink? ("#06070b"), rim? ("#f2f7ff"), rimW? (1.6), glow? (2.6), crowd? (true),
+actors? (true), objects? (["dead_sea", "body_pile", "smoke", "explosion"]), plate?: false | { at? (0.21: the luminance that splits black /
+white) }, black?: [fg ids], clip?: [[x, y], …] }` — without `keys` it follows the light: every `arc_flash` (√ of its level) and every
+`arc_chain` × its `silhouette`. While up: every figure (each crowd member / actor, never a whole layer) turns flat black with a thin bright
+rim; the plate, its fg cut-outs, plate twins (`plate_fade` / `plate_patch`) and objects sorted with the figures (a breaker cover, a vehicle)
+all take ONE backlit ink look — the bright world blown to white, the dark steel and ink lines black — so they stay seamless and keep their
+occlusion; 400 dead read as a black forest against a white sun. `black` = fg cut-outs of a backlit structure that turn solid black (the
+control-room window: `["win_frame_l", "win_frame_r", "mullion_1", "mullion_2", "win_top", "transom", "rail_low", "sill"]`); `clip` = crowd
+members whose feet are outside it are hidden while it is up (the dead seen through the window stay in it). A `plate_fade` to the burnt
+twin reads best AFTER the ink look (≈ 2 s after the flash). `arc_flash { backlit: true }` turns it on by itself.
+
+### E4 — the peak: new `arc_flash` keys
+`backlit: true` (the frame white and the window flare go BEHIND the figures; the white holds only at the peak and drains in ≈ 0.6 s so the
+ink world shows), `ring: true | { gy?, speed? (1500), flat? (0.3), max? (2600), dust? (true), dome? (true) }` (an expanding ground shock
+ring + dust kicked along it + the air dome with a dark refraction band; through a `window` it stays inside the glass), `star: true | { n?,
+len? }` (lens-star spikes round the sun), `glass: { panes?: [[tl, tr, br, bl], …], crack?: [[x, y, len?], …], bow? (true), at? (at + 0.2) }`
+(with `window`: the panes bow toward the room and wobble, cracks race across at the boom — foley `cp-glass-crack`), `shadows: true | { from?:
+[x, y], len? (2.4), alpha? (0.85), actors? }` (each actor's own outline thrown as a long hard black shadow across the floor away from the
+light), `rays: true | { k?, len?, floor? }` (the window's light patch on the floor + shafts into the room). `shake` (pass B) is the world-event
+shake; `stage.slowmo` works with all of it. Foley `shock-thump` with `ring`.
+
+### E5 — the aftermath: `yard_burn`
+`{ type: "yard_burn", fires: [[x, y, w? (160), h? (2.2 w)], …], at? (0), grow?, smoke? (true), embers? (true), hot?: "rails" | [[[x, y],
+…], …], cool? (10), grade? (0.32), warm? (0.55), reach? (2.4), wind? (140), seed? }` — tall oil fires on the transformers, heavy smoke columns
+(already risen at the cut) lit orange from below, embers, the gantry bars (`"rails"` = plates_meta rails) glowing red-hot and cooling, a warm
+firelight round the fires (`warm` multiplies the lit ground orange — the burnt twin is painted by day —, `grade` lifts it) and firelight on
+the bodies / darkness pools. Pair with `stage.dark { k: 0.84, auto: true, pool: 1.2 }` on the day-painted `switchyard_burnt`. Foley
+`fire-roar`, `metal-cool-tick`.
