@@ -95,4 +95,4 @@ for (const i of rows) console.log(`${i.code.padEnd(8)} ${i.shot} (${i.at}) ${i.m
 const sum = !n ? "weather-check: no weather" : issues.length ? `weather-check: ${issues.length} problem(s) in ${n} weather shot(s) (${[...new Set(issues.map((i) => i.code))].join(" / ")})${notes.length ? ` · ${notes.length} note(s)` : ""}` : `weather-check: clean (${n} weather shot(s)${notes.length ? `, ${notes.length} SWAY note(s)` : ""})`;
 console.log(sum);
 if (args.json) writeJson(path.resolve(String(args.json)), { summary: sum, issues, notes });
-process.exit(issues.length ? 1 : 0);
+process.exit(issues.length && !args.report ? 1 : 0);

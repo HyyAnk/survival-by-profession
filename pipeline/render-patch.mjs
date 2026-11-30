@@ -203,6 +203,43 @@ if (!ranges.length && !D.audio && SHIFT === null) {
   process.exit(0);
 }
 
+// H2 pre-render QA gate (2026-11-30 P0, opt-in via cast.json gate: 1 or --gate):
+// On gated episodes, check freshness + global blockers + all shots in the patched ranges (expanding Master Takes).
+if (!args["dry-run"] && !args["skip-qa"] && !(args["audio-only"] && !ranges.length)) {
+  const castPath = path.join(dir, "h2", "cast.json");
+  if (fs.existsSync(castPath)) {
+    const cast = readJson(castPath, {});
+    if (cast.gate || args.gate) {
+      const { evaluateH2Gate, formatH2GateSummary } = await import("./h2/h2-gate.mjs");
+      const planPatch = readJson(path.join(dir, "shots.json"), { shots: [] });
+      const takeMembers = new Map();
+      for (const s of planPatch.shots || []) {
+        if (s?.stage?.take?.master && Array.isArray(s.stage.take.ids)) {
+          takeMembers.set(s.stage.take.master, s.stage.take.ids);
+          takeMembers.set(s.id, s.stage.take.ids);
+        }
+      }
+      const changedShots = new Set();
+      for (const r of ranges) for (const sid of r.shots || []) {
+        changedShots.add(sid);
+        for (const m of takeMembers.get(sid) || []) changedShots.add(m);
+      }
+      for (const sid of forced) {
+        changedShots.add(sid);
+        for (const m of takeMembers.get(sid) || []) changedShots.add(m);
+      }
+      const g = evaluateH2Gate(dir, { onlyShots: changedShots.size ? changedShots : null });
+      if (!g.ok) {
+        for (const l of formatH2GateSummary(EP, g)) console.error(l);
+        stop(3, `H2 pre-render gate failed on patched shot(s) — fix the issues above or record inspected waivers via \`node pipeline/run.mjs h2-gate ${EP} --waive ... --reason "..."\` (or --skip-qa for a test patch)`);
+      }
+      log(`h2-gate (patch): OK (${changedShots.size ? `${changedShots.size} patched shot(s)` : "full episode"}${g.waived.length ? `, ${g.waived.length} waived` : ""})`);
+    } else {
+      log(`h2-gate (patch): skipped (legacy episode without cast.gate — pass --gate to enforce)`);
+    }
+  }
+}
+
 // ---- owner rule: one GPU job at a time, machine-wide — wait for a running render / voice (owner 2026-11-05: never STOP) ----
 if (!args["dry-run"]) await acquireGpu(`patch ${EP} ${kind}`);
 

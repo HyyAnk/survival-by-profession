@@ -19,6 +19,7 @@ import { slowPlan, stageToShot } from "./slowmo.mjs"; // motion 28: slow motion 
 import { applyCarry } from "./carry.mjs"; // owner 2026-11-23: one place = one take (cast.json `carry: 1`)
 import { expandTakes } from "./takes.mjs"; // owner 2026-11-27: master take (one continuous H2Stage spanning multiple consecutive shots)
 import { applyFuseTakes } from "./fuse-takes.mjs"; // owner 2026-11-27: automatic Master Take compiler (cast.json `fuse_takes: 1`)
+import { computeShotHashes } from "./h2-gate.mjs"; // 2026-11-30 P0: deterministic plan_hash for stale-report detection
 
 const rawArgs = process.argv.slice(2);
 const noGates = rawArgs.includes("--no-gates");
@@ -156,6 +157,8 @@ for (const p of problems) log(`  ! ${p}`);
 // render holds ~/.cache/sbp/gpu.lock). Mutating passes (fuse-takes, carry, shots.json write, filenotes) ran sequentially
 // above; foley runs sequentially afterwards in run.mjs. Feature-specific gates whose features are absent are skipped
 // (writing a clean empty JSON report so h2-gate.mjs never reads stale files from an older merge).
+const gateCrashes = [];
+let gatesRanCount = 0, gatesSkippedCount = 0;
 if (!noGates) {
   const HERE = path.dirname(fileURLToPath(import.meta.url));
   const H2D = path.join(dir, "h2");
@@ -190,8 +193,8 @@ if (!noGates) {
       let stdout = "", stderr = "";
       child.stdout.on("data", (d) => { stdout += d; });
       child.stderr.on("data", (d) => { stderr += d; });
-      child.on("close", (status) => resolve({ status: status ?? 1, stdout, stderr, ms: Date.now() - t0 }));
-      child.on("error", (err) => resolve({ status: 1, stdout, stderr: err.message, ms: Date.now() - t0 }));
+      child.on("close", (status, signal) => resolve({ status: status ?? 1, signal: signal || null, stdout, stderr, ms: Date.now() - t0 }));
+      child.on("error", (err) => resolve({ status: 1, signal: null, stdout, stderr: err.message, ms: Date.now() - t0 }));
     });
 
   const stdPrint = (label, sumRe, rowRe, okRe, hint, jsonName, skipMsg) => (res) => {
@@ -336,7 +339,7 @@ if (!noGates) {
     },
     {
       name: "dark-check", script: "dark-check.mjs", json: j("dark_check.json"), empty: [],
-      on: feat.dark, args: [dir, "--json", j("dark_check.json")],
+      on: feat.dark, args: [dir, "--report", "--json", j("dark_check.json")],
       print: stdPrint("dark-check", /^dark-check:/, null, /clean|no dark/, "fix the part files (guide/darkness.md; node pipeline/h2/dark-check.mjs <ep dir> --part N)", "dark_check.json", "no dark shots"),
     },
     {
@@ -373,7 +376,7 @@ if (!noGates) {
     },
     {
       name: "fire-check", script: "fire-check.mjs", json: j("fire_check.json"), empty: { summary: "no small fires", issues: [] },
-      on: feat.fire, args: [dir, "--json", j("fire_check.json")],
+      on: feat.fire, args: [dir, "--report", "--json", j("fire_check.json")],
       print: stdPrint("fire-check", /^fire-check:/, /^[A-Z_]{4,}\s/, /clean/, "fix the part files (guide/small-fires.md; node pipeline/h2/fire-check.mjs <ep dir> --part N)", "fire_check.json", "no small fires"),
     },
     {
@@ -408,20 +411,60 @@ if (!noGates) {
 
   const tGates = Date.now();
   const active = GATES.filter((g) => g.on).sort((a, b) => rank(a.name) - rank(b.name));
+  // Clear old report JSON BEFORE running active gates so a crash can never leave behind a stale clean report
+  for (const g of active) if (g.json && fs.existsSync(g.json)) fs.rmSync(g.json, { force: true });
   for (const g of GATES) if (!g.on && g.json) writeJson(g.json, g.empty);
   const resList = await pool(active, CONC, (g) => runAsync(g.script, g.args));
   const resByName = new Map(active.map((g, i) => [g.name, resList[i]]));
+  for (const g of active) {
+    const res = resByName.get(g.name);
+    let jsonOk = !g.json;
+    if (g.json && fs.existsSync(g.json)) {
+      try { JSON.parse(fs.readFileSync(g.json, "utf8")); jsonOk = true; } catch { jsonOk = false; }
+    }
+    if (!res || res.status !== 0 || res.signal || !jsonOk) {
+      if (g.json && fs.existsSync(g.json)) fs.rmSync(g.json, { force: true });
+      const tail = ((res?.stderr || res?.stdout || "").trim().split(/\r?\n/).slice(-2).join(" | ") || "unknown error").slice(0, 180);
+      gateCrashes.push({
+        gate: g.name,
+        code: "CRASH",
+        msg: `exit ${res?.status ?? "?"}${res?.signal ? ` (${res.signal})` : ""}${!jsonOk ? ", missing/invalid JSON" : ""}: ${tail}`,
+      });
+    }
+  }
   for (const g of GATES) g.print(resByName.get(g.name) || { skipped: true, status: 0, stdout: "", stderr: "", ms: 0 });
-  log(`  gates: ${active.length} ran, ${GATES.length - active.length} skipped in ${((Date.now() - tGates) / 1000).toFixed(1)} s (${CONC} worker${CONC === 1 ? "" : "s"}${throttleWhy ? `, throttled: ${throttleWhy}` : ""}, ${freeGb.toFixed(1)} GB RAM free at start)`);
+  for (const c of gateCrashes) log(`  ! CRASH ${c.gate}: ${c.msg} (blocking in h2-gate)`);
+  gatesRanCount = active.length;
+  gatesSkippedCount = GATES.length - active.length;
+  log(`  gates: ${active.length} ran, ${GATES.length - active.length} skipped${gateCrashes.length ? `, ${gateCrashes.length} CRASHED` : ""} in ${((Date.now() - tGates) / 1000).toFixed(1)} s (${CONC} worker${CONC === 1 ? "" : "s"}${throttleWhy ? `, throttled: ${throttleWhy}` : ""}, ${freeGb.toFixed(1)} GB RAM free at start)`);
 }
 
 // plate margins (2026-11-23 debt pass, backlog: a reused plates_meta.ext stretched plates, H2-E018 v05): ext-check.mjs
 {
   const { checkExt } = await import("./ext-check.mjs");
+  const extJson = path.join(dir, "h2", "ext_check.json");
   try {
     const rows = checkExt(dir), bad = rows.filter((r) => r.bad), wn = rows.filter((r) => r.warn);
-    writeJson(path.join(dir, "h2", "ext_check.json"), { checked: rows.length, bad, warn: wn });
+    writeJson(extJson, { checked: rows.length, bad, warn: wn });
     for (const r of [...bad, ...wn]) log(`  ${r.bad ? "!" : "?"} plate margin ${r.id}: ${r.msg}`);
     log(`  plate margins: ${rows.length} plate(s) with ext · ${bad.length} wrong · ${wn.length} to look at`);
-  } catch (e) { log(`  ! plate margins: ext-check failed (${e.message})`); }
+  } catch (e) {
+    if (fs.existsSync(extJson)) fs.rmSync(extJson, { force: true });
+    gateCrashes.push({ gate: "ext-check", code: "CRASH", msg: `ext-check threw: ${e.message}` });
+    log(`  ! plate margins: ext-check failed (${e.message})`);
+  }
+}
+
+// Persist crash records + freshness metadata so h2-gate.mjs blocks on --no-gates, stale reports, or crashed gates
+{
+  const { planHash } = computeShotHashes(dir);
+  if (!noGates || gateCrashes.length) writeJson(path.join(dir, "h2", "gate_crashes.json"), gateCrashes);
+  writeJson(path.join(dir, "h2", "gates_meta.json"), {
+    skipped: noGates,
+    plan_hash: planHash,
+    ran: gatesRanCount,
+    skipped_gates: gatesSkippedCount,
+    crashed: gateCrashes.map((c) => c.gate),
+    at: new Date().toISOString(),
+  });
 }
