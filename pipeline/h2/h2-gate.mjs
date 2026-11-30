@@ -55,6 +55,7 @@ const INFO_CODES = {
   "fight-tempo": new Set(["SLOWBLOW"]),
   "tired-check": new Set(["NOBREATH"]),
   framing: new Set(["OPENER", "CLOSERUN"]),
+  "text-fit": new Set(["SMALL", "PUSH"]), // engine pass G: proposals — a ready `loupe` line for writing too small to read / a camera pushed past ×2.5 on it
 };
 
 function tierOf(gate, code) {

@@ -19,6 +19,7 @@ Which object:
 | someone holds a sign / card up, turns it round, raises it | `sign` |
 | one big painted word revealed left → right (roof, road) | `word` (+ `quad` for perspective) or `wall_paint` |
 | a phone / monitor / TV / tablet | `phone_ui` / `screen` / `tablet_ui` (core guide §5) — not this module |
+| the voice READS small writing in the scene (a logbook in a lap, a label, a gauge, a phone across the room) | `loupe` (below) — never push the camera past ≈ ×2.5 to read it |
 
 ## OBJ `writing`
 
@@ -115,8 +116,62 @@ goes straight from the duster to the new tool).
 `word { text, quad: [tl, tr, br, bl], color, font?: "hand", at, dur }` lays the old one-line `word` on a surface in perspective (a
 roof, the road: each letter on the quad, revealed left → right — the `wall_paint` layout). Without `quad` the word draws as before.
 
+## Loupe — the zoom bubble (engine pass G, 2026-11-30)
+
+Owner (H2-E037 41:19): "zooming into the logbook is so blurry it can't be read — show a bubble that zooms out of the book, really a
+redrawn page so the detail is sharp." A camera pushed ×6 on a 140 px book only enlarges the plate's pixels (blocky); the bubble REDRAWS
+the thing big, in vector, in its own svg over the camera, so it stays sharp at any camera zoom. Engine `99z_g_loupe.js` (no motion level,
+opt-in by name). Keep the camera on the scene (wide / full, ≤ ×2.5) and let the bubble carry the words.
+
+`{ type: "loupe", id?, from: [x, y], at, until?, on?, content: { … }, x?, y?, w?, h? | r?, shape?, space?, pop?, out?, tail?, ring?, tilt? }`
+- `from` — the thing in the scene (stage px: the page, the phone, the label); followed through the camera every frame; a ring circles it.
+- `x, y` (the bubble's CENTRE), `w, h` (or `r` for `shape: "round"`) are **FRAME px** (1920 × 1080) — the bubble's size on screen never
+  changes with the camera. Omitted: page 640 × 420, logbook 900 × 470, label 560 × 220, object 600 × 420, placed on the upper side of the
+  frame away from `from`. `space: "stage"` = x / y / w / h in stage px, moved and scaled with the camera (rare: a bubble pinned to a wall).
+- `shape`: `"rounded"` (default, a lens with a glint), `"round"` (a magnifier), `"card"` (a flat insert card, tilted −1.5°).
+- `tail`: `"cone"` (default: two ink lines from the ring to the bubble — a detail callout), `"wedge"` (a comic tail; good with `card`),
+  `false`. `ring`: stage px radius round `from` (24), `false` = none.
+- `pop` (0.35 s: it scales out of `from` with a small overshoot), `out` (0.3 s: back into `from` before `until`).
+- Letters are fitted big (never a wrapped line) and must stay ≥ 16 px — validate warns; text-fit checks CROP / LATE like a paper.
+
+Content kinds (all in the channel's single-stroke hand font of OBJ `writing`, so they match the scene's writing):
+- `page` — `{ kind: "page", title?, lines: [] | text, hand?: "adult" | "child" | "print" | "marker", ruled? (true), margin? (true), paper?,
+  ink?, size?, valign?, write?: [t0, t1] | step? (s per line, from the pop), done?, marks? (OBJ writing marks) }` — a notebook / logbook
+  page; a title is underlined. Without `write` / `step` it is already written (she reads an old page); with them it writes on with the voice.
+- `logbook` — `{ kind: "logbook", left: { text, hand?, write? }, right: { … }, spreads?: [{ left, right }, …], flip?: [t, …], flipDur? (0.6),
+  hand?, cover?, desk?, size? }` — the open book drawn flat (the `logbook_open` look: cover, two ruled pages, spine, page edges); each
+  `flip` time turns the right page over the spine to the next spread (one letter size on every page of every spread).
+- `label` — `{ kind: "label", text, hand? ("print"), bg? ("#f2c230"), ink?, border? }` — a tag / warning plate / sticker (may wrap).
+- `object` — `{ kind: "object", box: [x0, y0, x1, y1], objects: [{ type, … }], bg? }` — any engine object (a `screen`, `phone_ui`,
+  `fuel_gauge`, a `writing` …) redrawn at bubble scale: the stage region `box` fills the bubble. Write the same object in the scene too.
+
+Planner JSON (H2-E037 p10, Sol reading the logbook on control_dawn; the camera stays wide):
+```json
+{ "type": "loupe", "id": "log", "from": [790, 846], "x": 525, "y": 262, "w": 840, "h": 410, "at": 0.8, "until": 8.6, "ring": 40,
+  "content": { "kind": "logbook", "hand": "child",
+    "left": { "text": "DAY 15\n21:00, S O L.\n22:00, OFF." }, "right": { "text": "DAY 16\n21:00, S O L.\n22:00, OFF." },
+    "spreads": [{ "left": { "text": "DAY 17\n21:00, S O L.\n22:00, OFF." }, "right": { "text": "DAY 18\n21:00, S O L.\n22:00, OFF." } }],
+    "flip": [4.6] } }
+{ "type": "loupe", "id": "pg", "from": [820, 845], "shape": "round", "r": 235, "x": 455, "y": 290, "at": 0.6, "until": 6.6,
+  "content": { "kind": "page", "hand": "child", "title": "DAY 16", "lines": ["21:00, S O L.", "22:00, OFF."], "step": 0.8 } }
+{ "type": "loupe", "id": "tag", "from": [1400, 620], "shape": "card", "tail": "wedge", "x": 560, "y": 260, "w": 620, "h": 240,
+  "at": 3.1, "until": 5.8, "content": { "kind": "label", "text": "MAIN 3 — DO NOT CLOSE" } }
+```
+Rules: one bubble at a time; it never covers a face (validate: "covers <who>'s face", "its tail crosses <who>'s face"); the words are
+written before the voice ends (text-fit LATE); in a Master Take it is clamped to its own shot like the other text objects (the content's
+`flip` / `write` times move with it). Demo `episodes/H2-E037_electrician_zombie/h2/_engine_G/g_demo.json` (+ `g_gen.mjs`).
+Foley: "loupe-pop" at the pop, "paper-flip" per page turn, "loupe-write" while lines write on, "loupe-out" (guide/foley.md).
+
+**Stacked pages in a take (pass G2).** In a fused Master Take a `logbook_open` is clamped to its own shot (`until`), and since pass G its
+page writing follows that window (before, the pages of every shot of a take drew at once: Day 0–3 over Day 15–17). fuse-takes also hands a
+static `paper` / `writing` / `sign` over at the boundary when the next shot writes OTHER words at the same place (± 40 px): the earlier one
+ends there, the next starts there, no pop cut (before: a paper with new words was dropped as a duplicate).
+
 ## Checks
 
 - `node pipeline/h2/validate.mjs <ep> --file h2/parts/pNN.json` — `writing / sign:` warnings (letters under 16 px on screen, an
   unknown writer / holder).
 - preview the writing shots and look: the hand on the tool, the words not hidden by the writer at the end, readable size.
+- `node pipeline/h2/text-fit.mjs <ep> --part N` — besides CROP / LATE / SQUEEZE, two PROPOSALS (info, never a fail): `SMALL` (letters
+  under 16 px on screen) and `PUSH` (the camera past ×2.5 on writing) print a ready `loupe` line to paste; the validate warning
+  "under 16 px" names the same fix ("use a loupe from [x, y]: {…}").

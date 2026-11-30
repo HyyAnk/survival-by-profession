@@ -24,6 +24,8 @@ judged and did not change: do not open it again. After a fix, preview only the s
 visible, put down where it stays (a free `prop` from then on); nothing appears or vanishes without a cut or an action; pours, ropes,
 smoke, glows and sound rings start at the REAL source in the plate and land in something; moving doors are the plate's painted
 door (`rolldoor` / `hinge` `door`); screens, phones and paper legible, never an empty box; arrows / marks point at the right thing.
+Writing the voice reads is SHARP: a camera pushed past ≈ ×2.5 on a page / logbook / label → a `loupe` instead (text-fit SMALL / PUSH
+print the line; `guide/writing-text.md` "Loupe"), the bubble off every face.
 **B. Bodies** — nobody inside a wall, counter, car or another figure; feet on the floor line, believable scale next to doors and
 seats (`measured`); seated figures at the measured hip x; contacts touch (hands on the target); paths go around furniture; facing
 matches where they go or look; small acting on every figure (breathing, head turns, glances, hands) — never a static figure for 5 s.

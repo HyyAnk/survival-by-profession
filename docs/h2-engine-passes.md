@@ -182,3 +182,24 @@ Each level is also a per-shot field for an older level — `guide/everyday-actin
   floor in front of it to `S.fg`.
 - **Foley** `foley.mjs` block `trap` (rope-tie, cans-ring, fence-rattle, cp-crash-wood, fall-wood). validate prints `trap:` warnings.
 - Guide `pipeline/h2/guide/traps.md`; demo `episodes/H2-E030_unemployed_zombie/h2/_demo/traps_demo.json`.
+
+## Loupe — the zoom bubble (engine pass G, 2026-11-30, no motion level, opt-in)
+
+Owner on H2-E037 41:19: a camera pushed ×6 on a small logbook read blocky, and the fused take drew the pages of every shot at once.
+- **Engine** `channel/h2/src/stage/99z_g_loupe.js`: OBJ `loupe` (G1) — its own `<svg class="h2loupe">` appended to the camera's parent
+  (outside `.h2cam`: never resampled by the camera's CSS scale; removed with the other host children at unmount), content built at mount
+  in frame px (kinds page / logbook / label / object; text through OBJ `writing`, fitted with no wrapped line), drawn by the frame hook
+  `loupe` (order 92, after the camera: `S._camNow` maps `from` to the frame; pop / out, cone or wedge tail, ring, page flips, write-on);
+  `S._lpwarn` (small letters, off the frame, a face / the tail over a face — found while drawing; validate prints it after its render loop);
+  `H2Stage.LOUPE.events` (foley) + `.info` (text-fit). Mount PRE hook `g_logbook_window` (G2, registered after pass B so it runs first): a
+  `logbook_open` with `until` / `on` makes its own page writing with that window (`at` = the book's `at` + the writing's line-lead, since the
+  object loop reads OBJ writing's `lead` as a pre-roll) and marks the book so pass B skips it; a book without a window: unchanged. Mount POST
+  hook `g_wr_loupe` (G3): the writing module's "under 16 px" warning gets "use a loupe from [x, y]: {ready JSON}".
+- **Pipeline** `fuse-takes.mjs`: `REPLACE_TYPES` paper / writing / sign — other words at the same place (± 40 px) hand over at the boundary
+  (no pop split; before, a paper with new words was dropped as a duplicate); a closed copy is never re-opened by a later identical one;
+  `shiftObject` moves a loupe's content times (flip, write windows, its objects' at / until). `text-fit.mjs`: loupe CROP / LATE + the
+  proposals SMALL / PUSH (INFO in `h2-gate.mjs`, not in the exit code) with a ready loupe line; `merge.mjs` prints them and counts `loupe`
+  as a text object; `validate.mjs` prints `S._lpwarn`.
+- **Foley** `foley.mjs` block `loupe` (loupe-pop, paper-flip, loupe-write, loupe-out); three new groups in `pipeline/foley-kit.mjs`.
+- Guide `pipeline/h2/guide/writing-text.md` "Loupe"; demo `episodes/H2-E037_electrician_zombie/h2/_engine_G/` (`g_gen.mjs` → `g_demo.json`,
+  `g_take.mjs` = the G2 check on the take sh_s10_003 … sh_s10_010_2 without the quick-fix cut).

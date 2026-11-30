@@ -21,6 +21,10 @@ each part against its clauses and prints, per beat, the shot · video time · cl
 
 The four kit codes are flagged once per scene, on the first shot whose line asks for the kit; one shot of the scene using the kit answers it.
 
+Reading writing (engine pass G, 2026-11-30, no code here — text-fit SMALL / PUSH propose it): when the voice reads a page, a logbook, a label,
+a gauge or a phone that is small in the plate, keep the camera on the scene (≤ ≈ ×2.5) and pop a `loupe` out of the thing
+(`guide/writing-text.md` "Loupe") — a camera pushed ×6 onto a plate reads blocky, the bubble is redrawn sharp.
+
 Not flagged: memory and recap shots, a person who is only talked about (absent from the stage), dialogue lines for NOTICE, a word
 about animals ("frightened cattle").
 

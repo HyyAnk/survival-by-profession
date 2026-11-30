@@ -344,6 +344,7 @@ for (const s of shots) {
         if (meta && meta.walk && meta.walk[2] > meta.walk[0]) { const [x0, y0, x1, y1] = meta.walk; if (A.cur.x < x0 - 60 || A.cur.x > x1 + 60 || A.cur.y < y0 - 25 || A.cur.y > y1 + 25) o.walk++; }
       }
     }
+    for (const w of [...new Set(S._lpwarn || [])]) W(s.id, w); // OBJ loupe (engine pass G, 99z_g_loupe.js, guide/writing-text.md "Loupe"): small letters, off the frame, a face under the bubble (found while drawing)
     // framing (owner 2026-11-01, H2-E020: "too many close shots, the people fill the frame, the setting can't be seen"):
     // the biggest figure's median on-screen height. > 60 % of the frame = a close shot — only on a key beat, marked
     // stage.framing: "close" (H2_SHOT_GUIDE "Framing"); the part-level budget is summed below.

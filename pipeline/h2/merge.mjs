@@ -179,7 +179,7 @@ if (!noGates) {
     dark: /"(dark|light_beam)"/.test(stageBlob),
     boat: /"type":"boat"|"mooring"|"buoy_throw"/.test(stageBlob),
     board: /"(ride|board|alight|get_in|get_out|boarding|alighting|pile)"/.test(stageBlob),
-    text: /"type":"(phone_ui|screen|paper|tablet_ui|writing|sign|label|placard|briefing|tactical_card|word|wall_notes|notebook_page|logbook_open|log_screen|licence_card)"/.test(stageBlob),
+    text: /"type":"(phone_ui|screen|paper|tablet_ui|writing|sign|label|placard|briefing|tactical_card|word|wall_notes|notebook_page|logbook_open|log_screen|licence_card|loupe)"/.test(stageBlob),
     lock: metaVals.some((m) => Object.values((m && m.doors) || {}).some((d) => d && d.lock)) || /"(lock|unlock|pick_lock|cut_lock|try_door|bar_door|slide_bolt|fumble)"/.test(stageBlob),
     bound: /"(bound|cuff|zip_tie|tie_hands|chain_to|chain_line|lead_prisoner|rs_bind|slip_out|step_through)"/.test(stageBlob),
     fire: /"type":"(campfire|stove|candle|lantern|pot|kettle|pan|can|roast_stick|camp_stove)"|"on_fire"|"gather_wood"|"light_held"/.test(stageBlob),
@@ -357,7 +357,7 @@ if (!noGates) {
     {
       name: "text-fit", script: "text-fit.mjs", json: j("text_fit.json"), empty: [],
       on: feat.text, args: [dir, "--report", "--json", j("text_fit.json")],
-      print: stdPrint("text-fit", /^text-fit:/, /^(CROP|LATE|SQUEEZE)\s/, /clean/, "move / resize the note, phone or screen (node pipeline/h2/text-fit.mjs <ep dir> --part N)", "text_fit.json", "no readable text objects"),
+      print: stdPrint("text-fit", /^text-fit:/, /^(CROP|LATE|SQUEEZE|SMALL|PUSH)\s/, /clean/, "move / resize the note, phone, screen or loupe; SMALL / PUSH = proposals: a `loupe` line to paste (node pipeline/h2/text-fit.mjs <ep dir> --part N)", "text_fit.json", "no readable text objects"),
     },
     {
       name: "lock-check", script: "lock-check.mjs", json: j("lock_check.json"), empty: { issues: [] },
