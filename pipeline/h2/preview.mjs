@@ -1,6 +1,7 @@
 // H2 — quick visual check of stage shots without building the episode.
 //   node pipeline/h2/preview.mjs <episode dir> --shots sh_a,sh_b [--file h2/parts/p03.json] [--tag p03] [--at 0.15,0.5,0.9]
 // Shots come from --file (a part file: { shots: [...] }) or from shots.json; timings from shots.json.
+// --cards: also draw each shot's day card (shots.json day_card) — e.g. the cold open's "N DAYS EARLIER" join (H2-E037 pass D2).
 // Writes <ep>/h2/preview/<tag>/ and snapshots each shot at the given fractions → prints the contact sheet path.
 import fs from "node:fs";
 import path from "node:path";
@@ -8,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { CHANNEL_DIR, readJson, ensureDir, parseArgs, log, HF_SNAP } from "../lib/common.mjs";
 import { loadPlatesMeta } from "./data.mjs";
 import { stageIndex, resolveFeeds, feedPlates } from "./feeds.mjs"; // H2-E032 engine pass 2
-import { SEGMENT_CSS, seriesOpenCard } from "../lib/overlays.mjs"; // H2-E033 engine pass R: the sequel opening card
+import { SEGMENT_CSS, seriesOpenCard, dayCard } from "../lib/overlays.mjs"; // H2-E033 engine pass R: the sequel opening card
 import { seriesOf, prevFileCard, seriesOpenTimes } from "../lib/sequel.mjs";
 import { castHasInjury, dayOfBar } from "./injury-lib.mjs"; // injury pass (motion 47)
 import { pushTwins } from "./push-lib.mjs"; // crowd-push pass (motion 48)
@@ -107,6 +108,13 @@ for (const s of shots) {
   const sid = "p-" + s.id.replace(/_/g, "-");
   html.push(`<div id="${sid}" class="clip shot h2shot" data-start="${t.toFixed(3)}" data-duration="${dur.toFixed(3)}" data-track-index="0"><div class="h2cam">${plateTag(plate)}<div class="h2tint"></div><svg class="h2svg" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg"></svg></div><div class="h2flash"></div>${(s.stage.flash || []).map((f, k) => `<div class="h2flashwrap" data-k="${k}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;opacity:0;${f.look === "memory" ? "filter:sepia(0.62) saturate(0.55) contrast(0.94) brightness(1.06);" : ""}"><img class="h2flashplate" src="assets/plates/${f.plate}.jpg" alt="" data-layout-allow-overflow style="position:absolute;left:-7.5px;top:0;width:1935px;height:1080px;transform-origin:0 0">${f.look === "memory" ? `<div style="position:absolute;inset:0;box-shadow:inset 0 0 260px 90px rgba(40,24,8,0.78), inset 0 0 0 14px rgba(239,230,210,0.85)"></div>` : ""}</div>`).join("")}${args.notag ? "" : `<div class="tag">${s.id} · ${dur.toFixed(1)}s</div>`}</div>`);
   list.push({ sel: `#${sid}`, t0: +t.toFixed(3), dur: +dur.toFixed(3), g0: +(s.start ?? 0).toFixed(3), shot: { id: s.id, stage: s.stage } });
+  // --cards (H2-E037 pass D2, 2026-11-30): draw a shot's day card over it as build.mjs does (the "N DAYS EARLIER" card after a cold open —
+  // on white after a flash exit), to check a cold open's join; off by default (a card hides the shot's first seconds)
+  if (args.cards && s.day_card) {
+    const fl = shots.map((q) => q.stage && q.stage.look === "cold_open" && q.stage.cold && typeof q.stage.cold === "object" ? q.stage : null).find((st) => st && (st.cold.flash || (st.cold.out && st.cold.out.flash)));
+    const o = dayCard(`${sid}-day`, s.day_card.day, t, Math.min(dur, (s.day_card.dur ?? 1.1) + 0.2), null, s.day_card.earlier || null, s.day_card.earlier && fl ? { flash: true, aspect: fl.cold.aspect, dissolve: (fl.cold.flash || fl.cold.out.flash).dissolve } : null);
+    html.push(o.html); cardJs.push(o.js);
+  }
   for (const f of fr) at.push((t + dur * f).toFixed(2));
   t += dur;
 }

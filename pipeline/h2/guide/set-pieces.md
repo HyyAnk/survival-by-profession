@@ -1102,6 +1102,33 @@ going down, a stampede starting — never on a blow). Plan the WIDE of the threa
 IBM Plex Mono on black, DAY 0 slams in at 0.95 s; typing + a cinematic hit. The cold scene's Situation Bar shows "DAY 30 · 21:03 · PLACE".
 No extra chapter (Part 1 at 0:00 covers it); the Part 1 Short keeps the cold open and is titled by Day 0.
 
+### H2-E037 pass D2: the flash exit (opt-in, 2026-11-30, no motion level)
+When the cold open's last line IS a blinding light (an arc flash, a blast, a sun), the cut can be the white itself instead of the
+freeze + rewind: the picture blows out to FULL WHITE from a point, the "N DAYS EARLIER / DAY 0" card plays ON WHITE, and the card
+DISSOLVES from white into the first Day-0 shot while the letterbox opens back to 16:9. Every other cold open is unchanged.
+- **Switch it on** in `h2/cast.json`: `"cold_open_out": "flash"` (or `{ "flash": { …defaults… } }`). Set it BEFORE the voice: tts.py then
+  holds only `voice.cold_open_flash_s` (0.5 s) after the last cold line instead of `cold_open_rewind_s` (2.0) — an episode already voiced
+  re-times with `run.mjs voice` (cold-open.mjs notes > 1.8 s of plain white before the card). A part-file `cold.out.flash` alone works
+  too, but keeps the rewind gap (a long white).
+- **Tune it on the LAST cold shot** of the part file (cold-open.mjs reads it, writes `stage.cold.flash`, drops `cold.out` — no freeze,
+  no rewind montage: reversed pieces are an error): `"cold": { "out": { "flash": { "at": [x, y], "word": "sun" } } }` —
+  `t` (shot seconds; default: the last cold line's LAST word, estimated from its place in the text), `word` (that word of the last line
+  instead), `at` (stage point the light comes from — the window, the switchyard; default frame centre; `screen: true` = screen px),
+  `dur` (0.25: first bloom → full white), `pre` (true: two blue-white arc stutters 0.24 / 0.11 s before), `streak` (true: a horizontal
+  anamorphic streak), `tint` ("#cfe4ff": the bloom's edge), `dissolve` (0.6: the card's white → picture).
+- **Engine** (stage `99z_e037d_flash.js`): mount pre hook `e037d_flash` (`cold.out.flash` → `cold.flash`, no `out`), frame hook
+  `e037d_flash` (order 90): an overlay above the cold look and its letterbox — stutters, a bloom growing from `at` past the far corner,
+  over-exposure (screen), the streak, then a white wash, full from `t + dur` to the cut. It runs on the shot's REAL clock (the stage
+  clock of a `src` re-stage is inverted through `H2R.warp`). `H2Stage.FLASH37D = { of, realT }`.
+- **Build** (build.mjs): every cold sound stops at full white; a crackle on the stutters (`electric-arc-crackle`), the boom
+  (`arc-flash-boom` → fallback `fol-arc-flash-boom-1`), a ringing tone (`ear-ring`, 3 s) across the white and the card; no freeze hit, no
+  rewind, no rewind sweep on the card; the cold music cue stops at full white (cold-open.mjs `tail`). The card = `overlays.dayCard(…,
+  { flash, aspect, dissolve })`: white, the kick typed in dark red, DAY 0 slammed in dark ink (inline styles: SEGMENT_CSS unchanged); in its
+  last `dissolve` s the text fades, the white dissolves, the black 2.2 bars shrink to 0.
+- **The first Day-0 shot** needs nothing new: it plays under the card from its own 0 s (the planner opens it on the white store ceiling
+  tubes and tilts down — E037 `sh_s1_007_1`). Check the join with `preview.mjs … --cards` (draws `day_card`s the way build.mjs does).
+- Demo: `episodes/H2-E037_electrician_zombie/h2/_engine_D/e037D2_gen.mjs` → `stage_ep2/` (cold-open.mjs + preview `--cards`).
+
 
 ## Exhibit — opening frame F4 (Writing Rules v5.33, first H2-E030 v06, 2026-11-20)
 
