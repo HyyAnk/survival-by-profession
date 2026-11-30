@@ -65,3 +65,8 @@ Moved out of CLAUDE.md on 2026-11-06 (CLAUDE.md is loaded into every agent's con
 - **Stricter `pop-check.mjs` & fixed `pose-pops.mjs`:** `pop-check.mjs` exempts `painted: "open"` doors and already-open door objects only when the actor is inside the door's 2-D `inDoorBox` (both X and Y) AND moves out of/into the doorway, exempts `fg` plate cut-outs only when every body point is covered by opaque polygons (`alpha >= 0.85`, `z > cy`), and ignores duplicate/already-visible no-op `show` steps. `pose-pops.mjs` uses shared `engine-node.mjs` + `takes.mjs` at 30 fps (exact parity with the original probe without the `removeAttribute` crash).
 - **Centralized HyperFrames pinning (`pipeline/lib/common.mjs`):** `HF_RENDER` (`hyperframes@0.9.28`) and `HF_SNAP` (`hyperframes@0.8.156`) are exported once and used by every `npx` caller across `pipeline/` (zero unpinned `npx hyperframes` calls). `weapon-check.mjs` now runs automatically inside `h2-bundle`.
 
+## P1 Operational Hardening (2026-11-30)
+
+- **P1-1 Safe `h2/preview/stills_*` cleanup (`pipeline/h2/stills.mjs`):** after generating stills, `safeCleanStillsDirs()` removes only real `h2/preview/stills_*` temporary directories (`--keep-preview` to retain, `--clean-only` to clean without re-rendering). Every directory and nested entry is verified with `lstatSync` (`!isSymbolicLink()`) + `realpathSync` containment and deleted bottom-up with `unlinkSync`/`rmdirSync` — never follows Windows NTFS junctions or symlinks.
+
+
