@@ -2495,6 +2495,9 @@ object that takes a code: `unit` (0.22 s), `dash` (3), `gap` (1), `letter` (3), 
   A rider's `deck: [[t, u]]` / `deckV` slides it along the platform (the lunge). Two copies for "turns, fights, folds": the standing one
   `rideOn: [[0, t]]`, the draped one `rideOn: [[t, 99]]`. Strikes between riders play their poses (give `pose` + `wind`; reach-check passes
   at u 0.3 ↔ 0.58).
+- Off the edge (H2-E037 pass D1): rider steps `hang` / `hang_regrip` / `hang_grab` / `pull_over` / `mantle` and the attacker's
+  `lean_over_rail` — hanging below the end edge by the fingers, pulling him over (his 9 m fall), hauling back over the rail: guide/climbing.md
+  "Hanging from a lift's edge".
 - Hands on the controls: `grip: { obj: "<lift id>", hand: 1 }` (gripPt = the lever; point `"ctrl"` / `"estop"`) + `push` at `estop`.
 - **`lift_pov`** `{ rail?: true, color?, sink?: { at, dur? (6), by? (px, 280), zoom? (0.1) } | drop?: [[t, 0..1]], sway?: [[t, deg (2.5), dur?]],
   jolt?: t }` — camera A ON the platform: the rail fixed across the bottom of the frame (hud), the store sliding UP past you as the lift

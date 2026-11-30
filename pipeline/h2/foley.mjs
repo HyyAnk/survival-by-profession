@@ -141,6 +141,7 @@ function runShot(s) {
   const W43 = S.m43 && H2Stage.W43 ? H2Stage.W43 : null; // motion 43: the water pass (wade steps, strokes, splashes, laps)
   const strokeTr = new Map(), wadeNow = new Map();
   const climb43 = W43 ? W43.climbs(S) : [], inClimb = (key, t) => climb43.some((G) => G.key === key && t >= G.T && t < G.T + G.dur);
+  const hang37 = H2Stage.HANG37 && H2Stage.HANG37.quiet ? (w, t) => !!(w.A && H2Stage.HANG37.quiet(S, w.A, t)) : () => false; // H2-E037 pass D1: hanging / leaning / falling off the lift = its own cues (no footfalls / falls read off those limbs)
   const hoofTr = new Map(); // animals pass 1 (2026-11-23): a hoofed animal's track → hoof cues while it moves
   for (let k = 0; k <= frames; k++) {
     const t = Math.min(dur - 1e-3, k * DT), tS = W(t); // t = the shot clock (cues), tS = the stage clock (the engine's state helpers)
@@ -186,7 +187,7 @@ function runShot(s) {
       // ---- footfalls (actors only, upright): a foot that swung fast (and faster than the other one: not a slide / a jump of the
       // whole body) comes to a near stop = planted. The speed is the foot's own on the stage (side walks, depth walks, stairs alike).
       const onHorse = w.kind === "actor" && w.A && w.A._mt39 && w.A._mt39.wins.some(([a, b]) => tS >= a - 0.05 && tS < b + 0.1); // animals pass 1: a rider's legs are not steps
-      if (w.kind === "actor" && hh > 55 && !onHorse) {
+      if (w.kind === "actor" && hh > 55 && !onHorse && !hang37(w, tS)) {
         const sp2 = [0, 1].map((i) => (tr.ft[i] ? Math.hypot(d.ft[i][0] - tr.ft[i][0], d.ft[i][1] - tr.ft[i][1]) / d.s / DT : 0));
         for (let i = 0; i < 2; i++) {
           const sp = sp2[i], other = sp2[1 - i];
@@ -215,7 +216,7 @@ function runShot(s) {
       } else { tr.ft = [d.ft[0], d.ft[1]]; tr.swing = [false, false]; tr.peak = [0, 0]; }
       // ---- falls: the head drops fast from standing / kneeling to the floor and stops
       const H = tr.hh, n = H.length;
-      if (n > 3 && t - tr.fell > 0.8 && !(W43 && w.A && (wadeNow.get(w.A) || 0) >= 0.6)) { // motion 43: a swimmer / floating body lying down in the water is no fall
+      if (n > 3 && t - tr.fell > 0.8 && !(W43 && w.A && (wadeNow.get(w.A) || 0) >= 0.6) && !hang37(w, tS)) { // motion 43: a swimmer / floating body lying down in the water is no fall
         const cur = H[n - 1], pv = H[n - 2], rate = (pv.hh - cur.hh) / DT;
         if (rate < 25 && cur.hh < 46) { // settled low: look back ≤ 1 s for a fast drop from high
           let top = null, peak = 0;

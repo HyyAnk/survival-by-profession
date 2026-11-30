@@ -197,3 +197,47 @@ stretched). The engine warns (validate: `climb: <id>: STAIRS — the flight's li
 |dx| < 0.5·|dy|. Measure a head-on flight as an `area` (or `poly`) ground with its own size line and NO `line` / `steps`:
 `{ "id": "porch_steps", "area": [x0, y0, x1, y1], "ground": [[y_top, px], [y_bottom, px]] }` — the root walks up the screen as he climbs and
 the size follows. Shots keep `ground: "porch_steps"` on their `go`s. Module `99z_e037c_kit.js`; demo `_engine_C` `C6_steps_old` / `C6_steps`.
+
+## Hanging from a lift's edge (H2-E037 pass D1, 2026-11-30)
+No motion level: new step names only — step `hang`, step `hang_regrip`, step `hang_grab`, step `pull_over`, step `mantle` (the hanger),
+step `lean_over_rail` (the attacker). Module `channel/h2/src/stage/99z_e037d_hang.js` (mount hook `e037d_hang`, onJoints `e037d_hang`,
+OBJ `__hang37d` = the dust, `H2Stage.HANG37` events / quiet / plan). For RIDERS of a `scissor_lift` (`ride: "<lift id>"`, a `deck@u@v`
+seat; guide set-pieces "The scissor lift"). Every hand / hip / foot point is EDGE-LOCAL (metres out from the platform's end edge, up from the
+deck, across) mapped through the lift each frame: the hands never drift off the edge through a rise / sink, sway, shake or jolt. Side view:
+the END edges of a lift at |yaw| ≲ 40° (validate warns otherwise). The lift gets a sway impulse at the catch, a regrip, the release and the
+mantle (its own `rail-rattle`).
+
+| Script says | Write (on the rider) |
+|---|---|
+| "the jolt throws you both against the rail" | lift `estop` + `jolt`, both riders `knock: { d: 0.3, dir: ±1 }` at the jolt (pass C) |
+| "your boots skid off the edge, you're hanging by your fingers" | `hang: { from: "slip" }` (or `true`) — skid, fall onto the deck, out feet first under the end rail, the fingers catch (≈ 0.85 s) |
+| (the next shot of a cut, already hanging) | `hang: { from: "already", side: "end0" }` at t 0 |
+| "one hand lets go and re-grabs" | `hang_regrip: { hand: 1 }` |
+| "he leans over the rail, teeth snapping at your knuckles" | the attacker: `lean_over_rail: true` (a rider of the same lift; give him `deck` keys toward that end first) |
+| "you grab his vest" | `hang_grab: { target: "<his key>" }` |
+| "you pull — he tips over your head, falls nine metres, lies still" | `pull_over: { target, drop_to?: [x, y] }` (writes his fall: ≈ 1.4 s from 9 m, lands on his back, eyes closed, dust puff, lies still) |
+| "you haul yourself back over the rail" | `mantle: {}` (≈ 2.2 s: top rail, the pull, a boot on the deck lip, hips over the top rail, a leg over, onto the deck) |
+
+- `hang` options: `side?: "end" | "end0"` (default the end nearer his deck u), `lat?` (m across; default his seat v), `dur?` (slip 0.85),
+  `kick?` (true; false = dangling), `swing?` (1 = the catch swing ×), `expr?` ("terrified" unless he has a later `expr` step).
+- `hang_grab { target, hand? (1), dur? (0.3) }` — a one-arm chin-up, the body swung in under the edge, the free hand on his vest.
+- `pull_over { target?, dur? (0.9), drop_to?: [x, y] (the floor point under the lying body's hip; default 1.1 m out, 0.45 m nearer the
+  camera — the head lies toward the lift), puff? (true) }` — the release is at t + 0.45·dur; the hero ducks in as he goes past, his hand back
+  on the edge ≈ 0.7 s later (start `mantle` ≥ release + 0.6 s: validate warns).
+- `mantle { dur? (2.2), expr? ("determined") }` — he ends standing on the deck 0.35 m in from that end (his `deck` key + a `stand` pose are
+  written for him), facing the platform until his next `face` step (a lift rider's facing is the lift's: give `rideFace` in later shots).
+- `lean_over_rail { side? (the hanger's end), dur? (0.45: the lunge to the rail), snap? (true), hip? (0.88 m), lean? (128°), lat? }` — he
+  leans out over the MID rail (under the top rail), arms down clawing at the hanger's fingers, jaw snapping (the mouth opens / shuts ≈ 3×
+  a second); once grabbed he is pulled further out. He lies where he landed for the rest of the shot (the next shot: a lying dead actor,
+  `pose: "lie_back"`, eyes closed — not a rider).
+- Occlusion: the hanger is drawn in front of the whole lift (his arms over his head: the hands in front of the face), the leaner between its
+  far rails and its near rail (riders' depth), the faller in front of it, the body on the floor at its own depth.
+- Foley (no kit change, no FOLEY_V bump; chained into `H2Stage.E037C.events`): `climb-metal` (the boots skid, a regrip, the mantle),
+  `lift-jolt-clank` (the fingers slap onto the edge, he hits the rail, the body scrapes over it), `sl-snarl` (the snaps, every 1.5 s),
+  `boost-grunt` (the grab, the yank), `swish-heavy` (the body going past), `fall-<plate surface>` (the landing, full volume). `foley.mjs`
+  reads no footfalls / falls off the limbs this pass drives (`HANG37.quiet`). Missing SFX for the fill: `fingers-slip-steel-edge` (fingers
+  scrabbling on a steel deck edge), `long-fall-whoosh` (a body dropping past, a rush of air), `zombie-teeth-snap` (jaw clacks).
+- Limits: the long near / far edges are not built (the hang reads side-on only); a hanger is not a target for strikes / gunfire; the leaner's
+  fall needs the hero's `pull_over` (pass C `over_rail` folds a body over the END rail instead).
+- Demo `episodes/H2-E037_electrician_zombie/h2/_engine_D/e037D1_gen.mjs` → `e037D1_demo.json` (`D1_wide` / `D1_close` / `D1_fall` on
+  `mainaisle_floor_lit`, `D1_high` on `mainaisle_lift_lit`, `D1_already` = the +x end, no kicks); report `_engine_D/engine_report_D1.md`.
