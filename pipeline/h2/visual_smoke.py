@@ -63,6 +63,7 @@ def img_stats(path):
         "w": w, "h": h,
         "mean": round(mean_lum, 2),
         "std": round(std_lum, 2),
+        "max": max(e[1] for e in stat.extrema),
         "edges": edge_means,
         "corner_max": corner_max,
     }
@@ -303,6 +304,78 @@ def run_smoke(work_dir, meta_path):
             check("lru_unmount_seekback",
                   lru_after_fwd["mounted"] <= 2 and lru_after_back["mounted"] <= 2 and back_mean < 0.05,
                   f"mountedFwd={lru_after_fwd['mounted']}/{lru_after_fwd['total']}, plxCv={lru_after_fwd['plxCanvases']}, mountedBack={lru_after_back['mounted']}, seekDiff(mean={back_mean}, max={back_max})")
+
+            # 6b. P1-4 Motion 32-51 + opt-in kit scenes (additive to m29-m31; original fixture untouched)
+            extra_roles = meta.get("extra_roles") or []
+            baselines_dir = meta.get("baselines_dir")
+            freeze_extra = bool(meta.get("freeze_extra"))
+            if freeze_extra and baselines_dir:
+                os.makedirs(baselines_dir, exist_ok=True)
+            for role in extra_roles:
+                sx = by_role.get(role)
+                if not sx:
+                    continue
+                t_sample = sx["t0"] + sx["dur"] * float(sx.get("sample_at", 0.5))
+                seek(t_sample)
+                p_cur = os.path.join(snaps_dir, f"{role}.png")
+                page.screenshot(path=p_cur)
+                st_x = img_stats(p_cur)
+                dom_x = page.evaluate("""(sel) => {
+                    const root = document.querySelector(sel);
+                    const svg = root && root.querySelector('.h2svg');
+                    const cam = root && root.querySelector('.h2cam');
+                    const nodes = svg ? svg.querySelectorAll('*').length : 0;
+                    const masks = svg ? svg.querySelectorAll('mask').length : 0;
+                    const texts = svg ? Array.from(svg.querySelectorAll('text')).map(t => t.textContent || '').join(' ') : '';
+                    return {
+                        nodes,
+                        masks,
+                        texts: texts.slice(0, 240),
+                        camTransform: cam ? (cam.style.transform || '') : '',
+                    };
+                }""", sx["sel"])
+
+                feat_ok = dom_x["nodes"] > 20 and (st_x["std"] > 5 if role == "m51_dark_beam" else st_x["std"] > 10)
+                extra_note = f"nodes={dom_x['nodes']}, std={st_x['std']}"
+                if role == "m51_dark_beam":
+                    feat_ok = feat_ok and dom_x["masks"] > 0 and st_x["mean"] < 90 and st_x["max"] > 120
+                    extra_note += f", masks={dom_x['masks']}, mean={st_x['mean']}, max={st_x['max']}"
+                elif role == "m51_boat3d_water":
+                    no_roll = "rotate(" not in dom_x["camTransform"]
+                    feat_ok = feat_ok and no_roll
+                    extra_note += f", camRoll={not no_roll}"
+                elif role == "m51_briefing_hud":
+                    has_txt = "PERIMETER STATUS" in dom_x["texts"]
+                    feat_ok = feat_ok and has_txt
+                    extra_note += f", hudText={has_txt}"
+                elif role == "m51_master_take":
+                    # Seek just before and after the logical shot boundary (t=2.0s) and verify continuous mount + motion
+                    seek(sx["t0"] + 1.8)
+                    p_pre = os.path.join(snaps_dir, f"{role}_pre.png")
+                    page.screenshot(path=p_pre)
+                    tag_pre = page.evaluate("(sel) => { const s = document.querySelector(sel + ' .h2svg'); if (!s) return ''; s.dataset._mtTag = 'keep'; return s.children.length; }", sx["sel"])
+                    seek(sx["t0"] + 2.2)
+                    p_post = os.path.join(snaps_dir, f"{role}_post.png")
+                    page.screenshot(path=p_post)
+                    same_dom = page.evaluate("(sel) => { const s = document.querySelector(sel + ' .h2svg'); return !!(s && s.dataset._mtTag === 'keep' && s.children.length > 0); }", sx["sel"])
+                    mt_diff, _ = region_diff(p_pre, p_post)
+                    feat_ok = feat_ok and bool(same_dom) and mt_diff > 0.05
+                    extra_note += f", singleMount={same_dom}, crossCutDiff={mt_diff}"
+
+                base_ok = True
+                if baselines_dir:
+                    base_path = os.path.join(baselines_dir, f"{role}.png")
+                    if freeze_extra:
+                        Image.open(p_cur).save(base_path)
+                        extra_note += ", baseline=FROZEN"
+                    elif os.path.exists(base_path):
+                        b_mean, b_max = region_diff(p_cur, base_path)
+                        base_ok = b_mean <= 2.5
+                        extra_note += f", baseDiff(mean={b_mean}, max={b_max})"
+                    else:
+                        base_ok = False
+                        extra_note += ", baseline=MISSING"
+                check(role, feat_ok and base_ok, extra_note)
 
             # 7. Runtime cleanliness: zero console errors, zero pageerrors, zero failed requests
             check("zero_runtime_errors",
