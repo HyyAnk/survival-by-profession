@@ -325,6 +325,15 @@ export function buildFeedbackIndexMarkdown(memoryDir) {
     ownerLines = memLines.slice(startIdx + 1, endIdx);
     while (ownerLines.length && ownerLines[0].trim() === "") ownerLines.shift();
     while (ownerLines.length && ownerLines[ownerLines.length - 1].trim() === "") ownerLines.pop();
+    // a group line `- [Title](<group>-index.md) — …` (MEMORY.md grouped 2026-12-01): mirror the group's own bullet lines under it,
+    // so Antigravity keeps the one-line hooks instead of re-listing those files with their long descriptions
+    ownerLines = ownerLines.flatMap((l) => {
+      const m = l.match(/^- \[[^\]]*\]\(([a-z0-9-]+-index\.md)\)/i);
+      const gp = m && path.join(memoryDir, m[1]);
+      if (!gp || !fs.existsSync(gp)) return [l];
+      const items = fs.readFileSync(gp, "utf8").replace(/\r\n/g, "\n").split("\n").filter((x) => /^- \[/.test(x)).map((x) => `  ${x}`);
+      return [l, ...items];
+    });
   }
 
   const ownerBody = ownerLines.join("\n");

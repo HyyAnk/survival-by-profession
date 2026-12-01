@@ -1,4 +1,7 @@
 {
+  "enabledPlugins": {
+    "vercel-plugin@vercel": false
+  },
   "hooks": {
     "SessionStart": [
       {

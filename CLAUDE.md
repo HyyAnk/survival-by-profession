@@ -67,6 +67,12 @@ and ask the owner (the old procedures are archived in `docs/h1-runbook.md` and `
 
 ## H2 runbook (script says `build: H2`)
 
+**Main-session token budget (2026-12-01: main sessions averaged ~490 turns and every turn re-reads the whole context).** One session per
+task — an episode step (cast · plates · plan + review · merge + build · render · thumbnails / Shorts), an engine pass, a fix round — then
+a new session; the episode folder, `run.mjs status` and memory carry the state, not the chat. In the main session: wide reading / searching
+goes to an agent (Explore or the h2 types) that returns a short report; images go to `h2-look`; long command output `| tail -n 40`;
+never Read a whole guide module, shots.json, part file or engine source — use `part-pack`, `guide-find`, `part-gates`.
+
 **Engine source (2026-11-22, Gói 3): edit the modules in `channel/h2/src/rig/` + `src/stage/` (manifest.json), then
 `node pipeline/run.mjs h2-bundle` rebuilds `rig.js` / `stage.js` — NEVER edit the two dists by hand (the next bundle wipes it; `run.mjs build`
 and `h2-merge` STOP when dist ≠ src). New passes hook in through the `HOOKS` registry (onMount / onJoints / onCam / onFrame / onUnmount),
