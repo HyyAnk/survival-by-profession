@@ -143,6 +143,9 @@ function popinEdits(row, cs, ctx) {
     }
   }
   // (b) a doorway, (c) a cut-out, (d) the frame's edge — every start point tried at the gait's speeds
+  // another move between the show and the arrival (a drop, a climb, a roll …) belongs to the entry: a run-in would fight it — hand fix
+  const MOVE = /^(drop_down|drop_in|climb|cross|jump|vault|slide|roll|tumble|emerge|wall_out|fall|down|crawl|swim|board|alight|tow|haul|attach|grip|lift|set_down)$/;
+  if (steps.some((q) => q !== g1 && q.t > Ts - 0.01 && q.t < T1 && Object.keys(q).some((k) => MOVE.test(k)))) return eds;
   const gaitRun = isZ || (g1 && /run|sprint/.test(g1.go.gait || ""));
   const speeds = gaitRun ? [[2.4, "run"], [2.8, "run"], [3.2, "run"]] : [[1.3, "walk"], [1.8, "walk"], [2.4, "run"], [3.2, "run"]];
   const zT = stateAt(S, cs, row.who, Math.max(minT, Math.min(T1, cs.end - cs.start - 0.05))); const rT = zT.r;
@@ -152,7 +155,6 @@ function popinEdits(row, cs, ctx) {
   const mg = 0.35 * fh + 24, sides = [[rT[0] - mg, P1[1], "edge:left"], [rT[2] + mg, P1[1], "edge:right"]].sort((a, b) => side(a[0]) - side(b[0]) || Math.abs(a[0] - P1[0]) - Math.abs(b[0] - P1[0]));
   for (const [x, y, why] of sides) starts.push({ xy: [x, y], d: Math.abs(x - P1[0]), why });
   // heights / s along the whole path: the figure's height where it is SMALLEST on the way (fight-read measures every step there)
-  const fArr = (() => { const z = stateAt(S, cs, row.who, Math.min(T1 + 0.05, cs.end - cs.start - 0.01)); return z.c && !z.c.hidden ? (z.c.face === -1 ? -1 : 1) : 0; })();
   const hAt = (p) => 100 * (A.s || H2S.scaleAt(st.plate, p[1], p[0], A.ground) * (A.scale || 1)) * ((A.spec && A.spec.height) || 1);
   for (const q of starts) for (const [v, gait] of speeds) {
     const hq = Math.max(fh, hAt(q.xy), hAt(P1)) * 1.08, tau = Math.hypot(q.xy[0] - P1[0], q.xy[1] - P1[1]) / (v * hq), Tst = T1 - tau;
@@ -160,9 +162,7 @@ function popinEdits(row, cs, ctx) {
     if (!isZ && (v * hq) / Math.min(fh, hAt(q.xy), hAt(P1)) > 3.1) continue; // a living figure never faster than a sprint anywhere (RUSH)
     const go = { ...(g1 ? g1.go : {}), to: [R0(P1[0]), R0(P1[1])], dur: r2(Math.max(0.2, tau - 0.01)), gait };
     delete go.speed;
-    // it arrives facing the way the plan had it there (a blow on it is placed by its facing: fight-read SKATE / RUSH on the striker)
-    const turn = fArr && Math.sign(P1[0] - q.xy[0]) !== fArr ? [{ t: T1 + 0.005, face: fArr }] : [];
-    eds.push({ rule: `${q.why} ${v}h/s`, remove: rem, add: [{ t: Tst, show: true }, { t: Tst + 0.01, go }, ...turn], xy: q.xy, xyBefore: Tst });
+    eds.push({ rule: `${q.why} ${v}h/s`, remove: rem, add: [{ t: Tst, show: true }, { t: Tst + 0.01, go }], xy: q.xy, xyBefore: Tst });
     break; // the slowest speed that fits for this start point
   }
   return eds;

@@ -8,7 +8,8 @@ import path from "node:path";
 import { camRect } from "./engine-node.mjs";
 import { collapseTakes, takeIdAt, expandTakes } from "./takes.mjs";
 
-export const SAFE = /^(board|alight|get_out|get_in|emerge|wall_out|surface|climb_out|climb_cab|mount|dismount|rope|fast_rope|abseil|drop_in|enter|exit)$/;
+// drop_down (E039 prison kit: hangs from a duct / vent opening, then drops) added 2026-12-01 — E040 sh_s8_014 … were false POPINs
+export const SAFE = /^(board|alight|get_out|get_in|emerge|wall_out|surface|climb_out|climb_cab|mount|dismount|rope|fast_rope|abseil|drop_in|drop_down|enter|exit)$/;
 
 export async function checkPlan(dir, opts = {}) {
   const plan = JSON.parse(fs.readFileSync(path.join(dir, "shots.json"), "utf8"));

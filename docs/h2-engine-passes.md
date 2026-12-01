@@ -257,16 +257,19 @@ carry boundary. The planners never ran `pop-check` (it came after them) and no b
 - **Gate** `pop-check.mjs` → the scan moved to `pipeline/h2/pop-lib.mjs` (`popScan`, `checkPlan`), output unchanged on a merged plan
   (E040: 485 POPIN · 52 VANISH before and after the split); new exemption `crowd_handoff` / `crowd_rejoin` when the engine made the claim.
   Checker fix: `--check` skipped the Master Take compiler (part stages over shots.json dropped the takes, so a fused take was checked shot by
-  shot); `checkPlan` now builds the plan like h2-merge (hand takes expanded → `applyFuseTakes` (`--part` limits it) → `applyCarry`), in memory.
+  shot); false positive fixed: `drop_down` (the E039 prison kit's drop out of a duct / vent) is an entry like `drop_in` (E040: 21 POPIN rows in
+  sh_s8_014 … 017, sh_s9_*); `checkPlan` now builds the plan like h2-merge (hand takes expanded → `applyFuseTakes` (`--part` limits it) → `applyCarry`), in memory.
 - **Fixer** `pipeline/h2/unpop.mjs <ep> [--parts N,M] [--only ids] [--write] [--json]`: rules crowd (also a little later, same arrival) →
   door (painted open / a door object open) → cover (an opaque fg hiding the whole figure) → edge (run in from just off-frame, dead 2.4–3.2 h/s,
-  living walk 1.3–1.8 / run 2.4–3.2, arriving at the old target at the old time, the planned side first, turning to its planned facing on arrival); VANISH (none for an actor shown again later in the shot: a hide-and-show teleport is a hand fix): body stays → crowd exit → fade (water) → out
+  living walk 1.3–1.8 / run 2.4–3.2, arriving at the old target at the old time, the planned side first, never across another move of the entry — a drop, a climb …); VANISH (none for an actor shown again later in the shot: a hide-and-show teleport is a hand fix): body stays → crowd exit → fade (water) → out
   (straight on / doorway / cover / side, then hide; past the shot's end: no hide). Every candidate is applied to the mounted (collapsed) shot
   first and kept only when pop-check no longer flags that figure; contacts / strikes untouched (only the entering / leaving actor's show /
   first go / hide change). Lists what no rule fixes (hand fixes). Briefs: PLAN / REVIEW / FIGHT_BRIEF require pop-check POPIN / VANISH +
   fight-read SLOW clean, fixers unpop / unslow / unjig. Guide `pipeline/h2/guide/everyday-acting.md` "Entrances and exits".
-- **Proof (H2-E040, published — read-only test bed; scratch copy `h2/_unpop/ep/`)**: pop-check --check 485 POPIN · 52 VANISH → 74 · 2 after
-  `unpop --write` (463 fixed: crowd 169, door 101, cover 54, edge 95, out 25, body stays 17, fade 2; 74 listed for a hand fix; 71 of the
-  rows left are on the list, 5 fixed on the mounted take came back after the re-fuse (a take boundary moved), no new row); regress: every
-  stored set identical; h2-smoke PASS. Lessons kept in the rules: a hand-off nearer the target made the run SLOW and one on the other side
-  turned the hero round (FLIP) — both now rejected; a run-in is timed on the figure's size along the whole path.
+- **Proof (H2-E040, published — read-only test bed; scratch copy `h2/_unpop/ep/`)**: pop-check --check 485 POPIN · 52 VANISH → 76 · 5 after
+  `unpop --write` (459 fixed: crowd 164, door 102, cover 55, edge 98, out 21, body stays 17, fade 2; 78 listed for a hand fix — 73 POPIN
+  with no room before the arrival / no rule that clears it, 4 hide-and-show teleports, 1 continuing take actor; 78 of the 81 rows left are
+  on the list, 3 fixed on the mounted take came back after the re-fuse, no new row); every stored regress set identical; h2-smoke PASS.
+  Lessons kept in the rules: a hand-off nearer the target made the run SLOW, one on the other side turned the hero round (FLIP), a run-in
+  from the other side arrived facing away (the striker skated to its back) — now rejected / turned on arrival; run-ins are timed on the
+  figure's size along the whole path.
