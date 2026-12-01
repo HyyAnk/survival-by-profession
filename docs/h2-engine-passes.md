@@ -265,6 +265,8 @@ carry boundary. The planners never ran `pop-check` (it came after them) and no b
   first and kept only when pop-check no longer flags that figure; contacts / strikes untouched (only the entering / leaving actor's show /
   first go / hide change). Lists what no rule fixes (hand fixes). Briefs: PLAN / REVIEW / FIGHT_BRIEF require pop-check POPIN / VANISH +
   fight-read SLOW clean, fixers unpop / unslow / unjig. Guide `pipeline/h2/guide/everyday-acting.md` "Entrances and exits".
-- **Proof (H2-E040, published — read-only test bed; scratch copy `h2/_unpop/ep/`)**: pop-check --check 485 POPIN · 52 VANISH → 91 · 2 after
-  `unpop --write` (441 fixed: crowd 197, door 94, cover 41, edge 65, out 25, body stays 17, fade 2; 96 listed, every row left is on the
-  list, no new row); regress sets identical, h2-smoke PASS.
+- **Proof (H2-E040, published — read-only test bed; scratch copy `h2/_unpop/ep/`)**: pop-check --check 485 POPIN · 52 VANISH → 74 · 2 after
+  `unpop --write` (463 fixed: crowd 169, door 101, cover 54, edge 95, out 25, body stays 17, fade 2; 74 listed for a hand fix; 71 of the
+  rows left are on the list, 5 fixed on the mounted take came back after the re-fuse (a take boundary moved), no new row); regress: every
+  stored set identical; h2-smoke PASS. Lessons kept in the rules: a hand-off nearer the target made the run SLOW and one on the other side
+  turned the hero round (FLIP) — both now rejected; a run-in is timed on the figure's size along the whole path.
