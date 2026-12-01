@@ -6,8 +6,8 @@ and fixes what is broken; then a NEW agent with this brief does the picky visual
 The episode's plan brief may add story-specific checks; this file is the standard.
 
 ## Read first (only these)
-1. `pipeline/h2/H2_SHOT_GUIDE.md` §3 Rules, §5 Occluders/screens/paper, §7 owner review notes (the core; skip §2 unless a field
-   is unclear) and `pipeline/h2/ENGINE_INDEX.md` → the module of any engine name you need to change.
+1. `pipeline/h2/H2_SHOT_GUIDE.md` §3 Rules, §5 Occluders/screens/paper, the owner review notes `pipeline/h2/guide/owner-review-notes.md` (top part, before the
+   engine-pass sections; skip §2 unless a field is unclear); an engine name you need to change: `node pipeline/h2/guide-find.mjs <name>`.
 2. `node pipeline/h2/part-pack.mjs <ep dir> --part N` — scenes with their % CAST lines, every shot's words and start time, the plates
    and the cast of the part. `--plate <id>` for the coordinates of a plate you move someone on.
 3. Your part file `h2/parts/pNN.json` and the episode's `h2/plan_brief.md` (its story-specific sections only).
@@ -43,7 +43,7 @@ shots; up to ≈ 50 % of a part's shots WIDE is fine (owner 2026-11-09 likes man
 a new place opens wide; calm camera (SHOT_GUIDE §4), no shake on blows. One place = one take + Lookahead pre-roll (owner 2026-11-23/28, §3 rule 2):
 `node pipeline/h2/carry.mjs <ep dir> --check --parts N` → 0 POP / POP_VEHICLE / JUMP / STATE (verify heavy vehicles/cranes/containers enter smoothly 1–2 shots ahead, and long talk stretches ≥ 15–20 s use `tactical_card` motion graphics or visual cutaways; fixes: `pipeline/h2/CARRY_BRIEF.md`); fights:
 `node pipeline/h2/fight-read.mjs <ep dir> --check --part N` clean (fixes: `pipeline/h2/FIGHT_READ_BRIEF.md`).
-**E. Fights and guns** (if any) — validate runs reach-check: fix every "out of reach" line; body blows knock down (`hit.getup` →
+**E. Fights and guns** (if any; read `docs/fight-rules.md` first — the owner fight rules, moved out of CLAUDE.md 2026-12-01) — validate runs reach-check: fix every "out of reach" line; body blows knock down (`hit.getup` →
 `rise`), only head blows kill; rounds go AT a visible zombie and drop it (`gunfire` `target`); fights fast and dense. The bar is `guide/action-detail.md`
 (owner 2026-11-19): every kill's contact on screen, nobody idle > 0.8 s, varied deaths, heaps never a grid, a mass kill in four phases —
 `node pipeline/h2/action-detail.mjs <ep dir> --part N` clean. Also check: no weak/abusive `nofight` excuses on armed allies (`ARMED`), hero visibly dodges out of allies' line of fire, real-time fight speeds (no slow-mo/treadmill bloat), STILL fight camera (no `handheld` or blow shake), and no lens-crossing extra hiding a key beat (`quad4` on perspective screens).

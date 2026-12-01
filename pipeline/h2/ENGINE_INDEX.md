@@ -8,58 +8,66 @@ as named and check it in the preview. Never read `channel/h2/rig.js` / `stage.js
 
 ## Stage objects (`type`) — 494
 
-- **core**: assault, beam, bed_line, bike, boards, briefing, bubble, bullet_hit, buoy_throw, burn_item, camp_tent, campfire, can, candle, chop_block, crack, crane_hook, crane_tie, crowd_barrier, doors, explosion, fire, float_debris, footprints, fuel_sheet, furniture, gap_arms, glass_burst, glass_pane, glow, gunfire, hide_box, hill_sink, hinge, kettle, keypad, label, ladder, lantern, light_beam, measure, mobile_crane, molotov, pair_carry, pan, paper, phone_ui, plate_fade, plate_patch, pot, pour, pov_arms, precip, prop, puddle, pushable, ringwaves, road_barrier, roast_stick, robot_cam, roll, rolldoor, room_smoke, rope, route, scaffold_tower, scorch, seat_bank, shape, shop_shelf, sign, smoke, smoke_grenade, splash, stash, stove, street_sign, tall_grass, tally, trail, trap, trolley, under_door, vehicle, water, whirlwind, woodpile, word, writing
+- **core**: beam, bike, bubble, candle, crack, doors, fire, footprints, glow, hinge, label, ladder, measure, paper, phone_ui, plate_fade, pot, pour, precip, prop, ringwaves, roll, rolldoor, rope, route, shape, sign, smoke, splash, tally, trail, vehicle, water, word, writing
 - **guide/aircraft.md**: airflow, airliner_rear, cabin_pov, cablecar, canopy_pov, canopy_snag, contrail, decompress, handcart, missile, missile_pov, parachute, skybridge, tandem_heli
 - **guide/animals-farm-site.md**: bin, flies, gate_row, hurdles, stampede, trough
 - **guide/archery.md**: arrow, tree_seat, xbow_ground
-- **guide/barricades.md**: bale_wall, barricade
+- **guide/barricades.md**: assault, bale_wall, barricade, boards, furniture, gap_arms
 - **guide/baseballs.md**: ball, ball_ground, note_ball
-- **guide/blasts-smoke.md**: __burst45, __fly45, facade_blast, flash_burst, smoke_wall
+- **guide/blasts-smoke.md**: __burst45, __fly45, facade_blast, flash_burst, molotov, room_smoke, scorch, smoke_grenade, smoke_wall
 - **guide/boarding.md**: bd_airstair, bd_bridge, bd_hoist, bd_ladder, bd_slide, spill
-- **guide/boats.md**: boat, current, mooring, rope_ladder, sluice_wheel
-- **guide/briefing.md**: tactical_card
-- **guide/camera-depth.md**: motes
+- **guide/boats.md**: boat, buoy_throw, current, mooring, rope_ladder, sluice_wheel
+- **guide/briefing.md**: briefing, tactical_card
+- **guide/camera-depth.md**: motes, under_door
 - **guide/car-interior.md**: car_cabin, plate_scroll
 - **guide/cars.md**: dashboard, far_lights, rush, shaft_floors, turntable
-- **guide/cast-items.md**: baseball, chain_ankle, firing_box, flare_shot, laser_measure, m21_gun, strap_load, v13_drop, v13_wlight
+- **guide/cast-items.md**: baseball, bed_line, chain_ankle, firing_box, flare_shot, laser_measure, m21_gun, strap_load, v13_drop, v13_wlight
 - **guide/climbing.md**: __hang37d
-- **guide/cranes.md**: cage, hookcam, jib, mast_bend, rig_fall
-- **guide/crowd-push.md**: scaffold, shelf, stall
+- **guide/cranes.md**: cage, crane_hook, crane_tie, hookcam, jib, mast_bend, mobile_crane, rig_fall, trolley
+- **guide/crowd-push.md**: camp_tent, crowd_barrier, glass_pane, pushable, road_barrier, scaffold, scaffold_tower, shelf, shop_shelf, stall, street_sign
+- **guide/darkness.md**: light_beam
 - **guide/director.md**: noise_trap, tripwire
-- **guide/everyday-acting.md**: bandage29
+- **guide/everyday-acting.md**: bandage29, pair_carry
 - **guide/extinguisher.md**: ext_blast
-- **guide/fights-combat.md**: blade_piece, clash, flame_jet, impact, lane_fire, lcut19_fx, lcut19_piece, lcut19_rem, mg_post, sword_free, sword_piece
+- **guide/fights-combat.md**: blade_piece, bullet_hit, clash, flame_jet, gunfire, impact, lane_fire, lcut19_fx, lcut19_piece, lcut19_rem, mg_post, sword_free, sword_piece
 - **guide/foley.md**: baler, bar_chain, camera_pole, car_drop, cell_doors, drain_tunnel, floor_chain, lift_pov, pallet_jack, propane_heater, singing_toy, tap, tin_fire, tyre_cage, vent_grate, wall_calendar, yard_lights
 - **guide/ground-fights.md**: floor_hole, wall_hole
+- **guide/locks.md**: keypad
 - **guide/restraints.md**: chain_line
+- **guide/riot-axe.md**: chop_block, woodpile
 - **guide/robots.md**: __sp01Bpost, arm_laser, cart, drone, drone_belly, drone_swarm, drone_wrecks, gun_arm, harbour_robot, mirror, robot_dog, robot_fx, robot_wreck, robot_wrecks, sentinel, shuttle_cart, turret_dome
 - **guide/saddle-combat.md**: sd_trail
-- **guide/set-pieces.md**: airbag, alarm_panel, altron_kiosk, arc_chain, arc_flash, arc_run, balloons, banner, bar_gate, barrier, batting_cage, beam_fall, bell_ring, bell_swing, belt_sander, big_switch, big_wheel, bin_fire, binocular_view, blanket_pair, blink_lights, body_pile, body_ramp, bonfire, breaker, bubbles, car_alarm, car_stack, cargo_box, carry_fire, cast_shadow, cctv, ceiling_smoke, chain_gate, chain_winch, chalk_mark, charge_cable, charge_set, code_light, coin_carpet, coins, collapse, cone, container, conveyor, cradle, crane_levers, crowd_sea, crush_rail, dead_sea, door_blast, door_dust, door_hands, door_rack, downpour, drain_cover, drone_hud, duct, dust_billow, dust_plume, dust_puffs, dust_wave, embers, facade_fold, face_scan, fence, fence_wire, fire_chain, fire_door, fire_jets, fire_sectors, fireworks, floodlight_tower, floodlights, floodwater, floor_charge, fog_bank, foil_blanket, follow_spot, food_lift, fountain, frost_seep, fuel_hose, generator, glass_case, glass_crack, glass_hole, glass_slap, glass_string, glint, grain_flow, grain_funnel, grain_sink, grenade_roll, grille, ground_cables, hand_chain, hand_pump, hand_siren, hand_wheel, hatch_fx, heat, heat_haze, horn_speaker, lamp_bar, launch_film, launch_screen, lift_car, lit_window, live_line, lock_gate, machine_hit, machine_run, mirror_flash, mouth_blast, mown_letters, mullions, mural_helmet, net_booth, notebook_page, nvg_view, oak_doors, orange, padlock_snap, painted_sun, pallet, panel_meter, path_fire, phone_cord, phone_ring, plank_bridge, plate_drop, plate_piece, plate_tip, plunge, porthole, power_line, pram, rack_fold, rain_tarp, razor_wire, reel_pov, ring_burst, robot_bay, roll_cage, roller_gate, roof_fold, rope_drop, rung_snap, sandbags, sash, scaffold_hatch, scissor_lift, scope_cart, scratches, screen, searchlight, seat_coat, shackle, sheet_cover, shutter, shutter_drop, sight_hud, site_cabin, sketch, sky_flare, skylight, slide_prop, slidedoor, sound_unit, sparks, speaker_cabinet, speed_sign, sprinkler, stack_fall, stair_core, start_lights, stone, stretcher_carry, strip_curtain, swath, tablet_ui, tackle, tear_gas, tent, thuds, time_ring, torch_flash, tower_face, track_blocks, tremor, tv_stack, tyre_rack, tyre_wall, underwater, valve_amp, veg_rows, vent_air, walker, wall_fall, wall_notes, wall_paint, wall_pour, wall_speaker, water_surge, wet_sheen, wheelie_bin, whisper_arc, wind_ripple, wind_wheel, window_flash, wire_fence, yard_burn, yard_corona, yard_hum
-- **guide/tanks-rail.md**: bridge_cabin, bridge_span, door_jack, fuel_gauge, he_burst, licence_card, log_screen, main_gun, morse_lamp, swing_bridge, tow_cable
+- **guide/scavenge.md**: stash
+- **guide/set-pieces.md**: airbag, alarm_panel, altron_kiosk, arc_chain, arc_flash, arc_run, balloons, banner, bar_gate, barrier, batting_cage, beam_fall, bell_ring, bell_swing, belt_sander, big_switch, big_wheel, bin_fire, binocular_view, blanket_pair, blink_lights, body_pile, body_ramp, bonfire, breaker, bubbles, car_alarm, car_stack, cargo_box, carry_fire, cast_shadow, cctv, ceiling_smoke, chain_gate, chain_winch, chalk_mark, charge_cable, charge_set, code_light, coin_carpet, coins, collapse, cone, container, conveyor, cradle, crane_levers, crowd_sea, crush_rail, dead_sea, door_blast, door_dust, door_hands, door_rack, downpour, drain_cover, drone_hud, duct, dust_billow, dust_plume, dust_puffs, dust_wave, embers, facade_fold, face_scan, fence, fence_wire, fire_chain, fire_door, fire_jets, fire_sectors, fireworks, float_debris, floodlight_tower, floodlights, floodwater, floor_charge, fog_bank, foil_blanket, follow_spot, food_lift, fountain, frost_seep, fuel_hose, fuel_sheet, generator, glass_burst, glass_case, glass_crack, glass_hole, glass_slap, glass_string, glint, grain_flow, grain_funnel, grain_sink, grenade_roll, grille, ground_cables, hand_chain, hand_pump, hand_siren, hand_wheel, hatch_fx, heat, heat_haze, hill_sink, horn_speaker, lamp_bar, launch_film, launch_screen, lift_car, lit_window, live_line, lock_gate, machine_hit, machine_run, mirror_flash, mouth_blast, mown_letters, mullions, mural_helmet, net_booth, notebook_page, nvg_view, oak_doors, orange, padlock_snap, painted_sun, pallet, panel_meter, path_fire, phone_cord, phone_ring, plank_bridge, plate_drop, plate_patch, plate_piece, plate_tip, plunge, porthole, pov_arms, power_line, pram, rack_fold, rain_tarp, razor_wire, reel_pov, ring_burst, robot_bay, robot_cam, roll_cage, roller_gate, roof_fold, rope_drop, rung_snap, sandbags, sash, scaffold_hatch, scissor_lift, scope_cart, scratches, screen, searchlight, seat_bank, seat_coat, shackle, sheet_cover, shutter, shutter_drop, sight_hud, site_cabin, sketch, sky_flare, skylight, slide_prop, slidedoor, sound_unit, sparks, speaker_cabinet, speed_sign, sprinkler, stack_fall, stair_core, start_lights, stone, stretcher_carry, strip_curtain, swath, tablet_ui, tackle, tear_gas, tent, thuds, time_ring, torch_flash, tower_face, track_blocks, tremor, tv_stack, tyre_rack, tyre_wall, underwater, valve_amp, veg_rows, vent_air, walker, wall_fall, wall_notes, wall_paint, wall_pour, wall_speaker, water_surge, wet_sheen, wheelie_bin, whisper_arc, wind_ripple, wind_wheel, window_flash, wire_fence, yard_burn, yard_corona, yard_hum
+- **guide/small-fires.md**: burn_item, campfire, kettle, lantern, roast_stick, stove
+- **guide/stealth.md**: can, hide_box, tall_grass
+- **guide/tanks-rail.md**: bridge_cabin, bridge_span, door_jack, explosion, fuel_gauge, he_burst, licence_card, log_screen, main_gun, morse_lamp, swing_bridge, tow_cable
 - **guide/trains.md**: coaster_train, flood, horn_blast, metro_fx, train
-- **guide/vehicles.md**: scooter, tractor
-- **guide/water.md**: __sw40, oar_float, sink_bubbles, tidal_gate, tide_flow, wade, wash_line
-- **guide/weather.md**: __wx_fly, lightning
+- **guide/traps.md**: trap
+- **guide/vehicles.md**: pan, scooter, tractor
+- **guide/water.md**: __sw40, oar_float, puddle, sink_bubbles, tidal_gate, tide_flow, wade, wash_line
+- **guide/weather.md**: __wx_fly, lightning, whirlwind
 - **guide/writing-text.md**: logbook_open, loupe
 - **not in the guide**: __ac37e_wash, __af37_hud, __af37_win, __cagefront39, __cl_fingers, __cl_mesh, __ductfront, __flame_sf, __hmv39, __lamp_sf, __m30drag, __pk37e_glass, __pk37e_rays, __pk37e_ring, __pk37e_shadows, __pk37e_star, __shk37, __st49_debris, __st49_pov, __st49_throw, __tap39, __wx_back, __wx_branch, __wx_debris, __wx_front, __yb37e_glow, __yb37e_grade, arrow_volley, c_flash_objs, chute_wave, loose_cap, rifle_sling, riot40_z, ship_hull_board, smoke_slice, track_box, transport_plane
 
 ## Vehicle kinds (`type: "vehicle", kind`) — 60
 
-- **core**: ambulance, armoured, bus, car, haul, heli, livestock, lorry, ob_truck, pickup, plough, recovery, transport_heli, van
-- **guide/aircraft.md**: air_ambulance, bizjet, bowser, crash_truck, fighter, heli_cabin, jet, minibus, tug, utility_heli
+- **core**: ambulance, car, haul, heli, livestock, lorry, pickup, plough, recovery, van
+- **guide/aircraft.md**: air_ambulance, bizjet, bowser, crash_truck, fighter, heli_cabin, jet, minibus, transport_heli, tug, utility_heli
 - **guide/boarding.md**: fire_engine
 - **guide/cars.md**: pickup_old, rally, rally_red, rally_white, roadster, rocket, saloon, showcar, transporter
 - **guide/fights-combat.md**: apc
 - **guide/ground-fights.md**: stairs
+- **guide/owner-review-notes.md**: armoured
 - **guide/saddle-combat.md**: dirt_bike, motorbike, police_bike
+- **guide/set-pieces.md**: ob_truck
 - **guide/tanks-rail.md**: tank
-- **guide/vehicles.md**: army_truck, bicycle, box_truck, buggy, catering_van, cattle_trailer, combine, dozer, forklift, humvee, line_truck, police_car, reach_truck, riot_van, school_bus, scooter, security_truck, swat_truck, tow_truck, van_down
+- **guide/vehicles.md**: army_truck, bicycle, box_truck, buggy, bus, catering_van, cattle_trailer, combine, dozer, forklift, humvee, line_truck, police_car, reach_truck, riot_van, school_bus, scooter, security_truck, swat_truck, tow_truck, van_down
 
 ## Boat kinds — 21
 
-- **core**: cargo_ship, container_ship, patrol_boat
 - **guide/aircraft.md**: tug
-- **guide/boats.md**: barge, canoe, cruiser, ferry, hospital_ship, houseboat, jetski, kayak, launch, lifeboat, rib, rowboat, sailboat, skiff, speedboat, trawler, yacht
+- **guide/boats.md**: barge, canoe, cargo_ship, container_ship, cruiser, ferry, hospital_ship, houseboat, jetski, kayak, launch, lifeboat, patrol_boat, rib, rowboat, sailboat, skiff, speedboat, trawler, yacht
 
 ## Train kinds — 11
 
@@ -90,27 +98,37 @@ as named and check it in the preview. Never read `channel/h2/rig.js` / `stage.js
 - **guide/tanks-rail.md**: drape
 - **guide/vehicles.md**: crush
 
-## Steps (documented step keys) — 137
+## Steps (documented step keys) — 133
 
-- **core**: alight, attach, bar_door, blend, blink, blown, board, chain_up, chat, climb, climb_out, combo, cross, cuff, cut_lock, down, draw, emerge, face, fall, gather_wood, give, glasses_off, grip, ground, hands, haul, head, hit, hit_arm, hurt, on, pick_lock, press, prop, propTo, resize, ride_shoot, ride_strike, rise, rummage, set_trap, shoot, shove_obj, sink, slam, slide, slide_bolt, smear, span, stow, strike, struggle, surface, swap, switch, t, throw, tie_hands, topple, tow, treat, try_door, type, unlock, z
+- **core**: blend, blink, chat, climb, combo, cross, down, draw, face, grip, ground, hands, haul, head, hit, on, prop, propTo, resize, rise, sink, slam, slide, smear, stow, strike, swap, switch, t, type, z
 - **guide/aircraft.md**: nvg
-- **guide/boats.md**: climb_aboard, radio_call
-- **guide/cast-items.md**: gassed, gun_hold, holster_pistol, mags, pick_up, pull_pin, sling_front, slip_off, toss, watch, wear
-- **guide/climbing.md**: hang_grab, hang_regrip, lean_over_rail, mantle, pull_over
+- **guide/archery.md**: shoot, span
+- **guide/barricades.md**: hit_arm
+- **guide/baseballs.md**: throw
+- **guide/boarding.md**: alight
+- **guide/boats.md**: attach, climb_aboard, radio_call
+- **guide/cars.md**: surface
+- **guide/cast-items.md**: gassed, glasses_off, gun_hold, holster_pistol, mags, pick_up, pull_pin, sling_front, slip_off, toss, watch, wear
+- **guide/climbing.md**: give, hang_grab, hang_regrip, lean_over_rail, mantle, press, pull_over
 - **guide/close-quarters.md**: aim_move, arm0, drag, draw_knives, draw_kunai, draw_pistol, dry_fire, grab_item, knock, lean_on, muzzle_shove, prop2, pump, sheathe_knives, throw_grenade, throw_over
+- **guide/crowd-push.md**: shove_obj, topple
 - **guide/everyday-acting.md**: armFront, lookBack, slide_down, tired
 - **guide/fights-combat.md**: blade_snap, freeArm, pole_hold, snap
 - **guide/foley.md**: go_under, tap
-- **guide/ground-fights.md**: fall_off, tumble
-- **guide/locks.md**: fumble
-- **guide/set-pieces.md**: cross_ladder, drop, drop_down, fadeIn, fall_through, hang, haul_aboard, jolt, knock_code, none, pole_push, pull, pulled_off, ride_line, squeeze, tear_free, tip, wind_wheel
+- **guide/ground-fights.md**: emerge, fall_off, tumble
+- **guide/injuries.md**: hurt, treat
+- **guide/locks.md**: bar_door, chain_up, cut_lock, fumble, pick_lock, slide_bolt, try_door, unlock
+- **guide/restraints.md**: struggle, tie_hands
+- **guide/saddle-combat.md**: ride_shoot, ride_strike
+- **guide/set-pieces.md**: board, cross_ladder, drop, drop_down, fadeIn, fall, fall_through, hang, haul_aboard, jolt, knock_code, none, pole_push, pull, pulled_off, ride_line, squeeze, tear_free, tip, wind_wheel
 - **guide/stealth.md**: noise
 - **guide/vehicles.md**: climb_cab, feed_belt, step_over
-- **guide/water.md**: rope_walk
+- **guide/water.md**: climb_out, rope_walk, tow
+- **guide/weather.md**: blown
 
 ## Poses (`pose`) — 1027
 
-- **core**: aim, aim1_long, arm_lock, arms_crossed, bar_drive, baton_2h, baton_poke, carry_back, carry_front, climb_hold, cower, crawl, cross, crouch, elbow_back, float_back, float_face, hand_on_shoulder_walk, hands_on_head, hands_on_hips, hands_to_face, hold_phone, hook_low, hug_knees, jump_air, kick, kneel, kneel_tend, land, lay_fire, lie_back, lie_side, look_far, peek, point, pole_slide, push, raise_hand, reach_forward, ride_back, ride_foot_down, shield_take, sig_fist, sig_flat, sing, sing_out, sit_chair, sit_floor, sit_type, slap_down, sleep_curl, stand, stand_back, stand_front, swim, swim_breast, think_chin, throw_release, throw_wind, tow, tread, write_board, z_back, z_bang, z_crouch_over, z_float, z_front, z_stand, z_still
+- **core**: aim, arm_lock, arms_crossed, carry_front, climb_hold, cower, crawl, cross, crouch, hand_on_shoulder_walk, hands_on_head, hands_on_hips, hands_to_face, hold_phone, hook_low, hug_knees, jump_air, kick, kneel, kneel_tend, land, lie_back, lie_side, look_far, point, pole_slide, raise_hand, reach_forward, ride_foot_down, sig_fist, sig_flat, sit_chair, sit_floor, sit_type, slap_down, sleep_curl, stand, stand_back, stand_front, think_chin, throw_release, throw_wind, write_board, z_back, z_bang, z_crouch_over, z_front, z_stand
 - **guide/aircraft.md**: chute_flare, chute_hang, exit_dive, skydive
 - **guide/animals-farm-site.md**: alert, bar_brace, bar_hook, drink, hang_rope, horse_mount, lunge, ride_gallop, ride_horse, ride_horse_back, ride_horse_front, z_reach_down
 - **guide/archery.md**: abseil, apron_slide, bow_block, bow_draw, bow_draw_away, bow_draw_back, bow_draw_down, bow_draw_kneel, bow_draw_toward, bow_draw_up, bow_half_draw, bow_hold, bow_loose, bow_loose_away, bow_loose_down, bow_loose_kneel, bow_loose_toward, bow_loose_up, bow_nock, bow_nock_away, bow_nock_toward, bow_pick, bow_pull_up, bow_reach_low, bow_ready, bow_rest, bow_set, bow_set_away, bow_set_kneel, bow_set_toward, harness_hang, longbow_draw, longbow_loose, ready, tree_sit, xbow_hand_low, xbow_hand_up, xbow_load, xbow_span, z_pinned
@@ -121,36 +139,38 @@ as named and check it in the preview. Never read `channel/h2/rig.js` / `stage.js
 - **guide/boats.md**: grabbed_back, lean_out, lean_out_grab, lean_pull, lift_low, lift_to, z_grab_back
 - **guide/car-interior.md**: truck_sit
 - **guide/cars.md**: drive, z_climb_back
-- **guide/cast-items.md**: bar_bang_rail, bar_bang_rail_wind, bar_chop, bar_chop_wind, bar_knock, bar_knock_wind, bar_ready, bat_carry_l, bat_chop_mid, bat_chop_wind, bat_shoulder, bat_stance, bat_sweep, bat_sweep_wind, bat_swing_follow, bat_swing_low_follow, belt_reach, blow_whistle, boost_high, boost_low, boost_step, cam_eye, cam_shoulder, carry_draped, carry_heavy, carry_robot_dog, carry_robot_dog_front, carry_shoulder, carry_two, catch_hold, catch_one_hand, charge_slap, charge_slap_wind, check_chamber, choke_hold, coat_over_arm, collar_drag, collar_dragged, cough, crouch_reach_low, crutch_stand, drag_back, draped, drive_brace, drone_watch, eyes_shut_hold, face_up, fast_rope, fast_rope_back, fast_rope_brake, fast_rope_front, feed_up, fireman, flag_low, fork_lift, fork_toss, gavel_raise, gavel_ready, glasses_hold, glasses_reach, grab_blind, grenade_pin, grenade_roll_wind, grenade_throw, grenade_throw_wind, hal_haft, hal_overhead, hands_tied, hang_grip, hatch_lean, haul_collar, haul_collar_reach, head_pull_off, helmet_carry, hoe_chop, hoe_raise, hold_baby, hold_baby_front, hold_chest, hold_head_big, hold_off, hold_small, hook, kick_wedge, kick_wedge_wind, knife_ready, lance_aim, laser_aim, lever_down, lever_heave, lever_set, lever_sit, lever_up, lie_back_legs_up, lie_front, lie_front_tied, low_ready, m21_pick, megaphone_up, mg_feed, mg_kneel, mg_prone, mirror_up, nvg_flip, nvg_flip_l, offer, one_hand_carry, overhead, pack_reach, patrol, pin, pistol_knife, pistol_knife_low, podger_reach, point_up, pole_aim_lamp, pole_carry, pole_hold_off, pole_hook_down, pole_jab_wind, pole_pull_down, pole_ready, pole_shoulder, pole_trail, pour_over, pull_pin, pull_pin_a, push_car, rail_hang, rail_lean, raise_hand_back, raise_hand_back_l, reach_up_high, reach_wall, read_verdict, ride_scooter, rope_brake, rope_drop_back, rope_drop_front, rope_tuck, salute, scooter_kick_up, scooter_kickstart, scope_spot, shake_hand, shield_aim, shield_cover, shield_walk, shoulder_carry, shove, shrug_off, sit_bucket, sit_fire, sit_reach_down, sit_reach_turn, slap_away, sledge_chop, sledge_lift, sledge_ready, sledge_rest, sledge_smash, sledge_swing_wind, sledge_wind, slide_drop, slide_feet, slide_pop, spike_rise, spike_up_wind, spyglass_eye, staff_ground_wind, stand_carry, stand_ground, stand_ground_wind, stand_low, stand_ram, stand_ram_wind, stand_ready, stand_side_wind, stand_swing, stand_swing_hi, stand_swing_wind, strain_pour, strap_carry_bottom, strap_carry_top, strap_whip, strap_whip_wind, swing_through, swing_wind, tap_glass, tap_hand, tap_hit, tap_low, tap_low_up, tap_up, tbar_ground_wind, thigh_reach, throw_crowhop, throw_crowhop_follow, throw_crowhop_skip, throw_crowhop_wind, throw_down, throw_down_follow, throw_down_wind, throw_hip, throw_hip_follow, throw_hip_wind, throw_lob, throw_lob_follow, throw_lob_wind, throw_turnless, throw_turnless_follow, throw_turnless_wind, tie_kneel, tie_kneel2, torch_light, torch_light_low, untie, wand_carry, wand_club_wind, wipe_brow, wound_held, wound_press, z_front_up
+- **guide/cast-items.md**: bar_bang_rail, bar_bang_rail_wind, bar_chop, bar_chop_wind, bar_knock, bar_knock_wind, bar_ready, bat_carry_l, bat_chop_mid, bat_chop_wind, bat_shoulder, bat_stance, bat_sweep, bat_sweep_wind, bat_swing_follow, bat_swing_low_follow, belt_reach, blow_whistle, boost_high, boost_low, boost_step, cam_eye, cam_shoulder, carry_back, carry_draped, carry_heavy, carry_robot_dog, carry_robot_dog_front, carry_shoulder, carry_two, catch_hold, catch_one_hand, charge_slap, charge_slap_wind, check_chamber, choke_hold, coat_over_arm, collar_drag, collar_dragged, cough, crouch_reach_low, crutch_stand, drag_back, draped, drive_brace, drone_watch, eyes_shut_hold, face_up, fast_rope, fast_rope_back, fast_rope_brake, fast_rope_front, feed_up, fireman, flag_low, fork_lift, fork_toss, gavel_raise, gavel_ready, glasses_hold, glasses_reach, grab_blind, grenade_pin, grenade_roll_wind, grenade_throw, grenade_throw_wind, hal_haft, hal_overhead, hands_tied, hang_grip, hatch_lean, haul_collar, haul_collar_reach, head_pull_off, helmet_carry, hoe_chop, hoe_raise, hold_baby, hold_baby_front, hold_chest, hold_head_big, hold_off, hold_small, hook, kick_wedge, kick_wedge_wind, knife_ready, lance_aim, laser_aim, lever_down, lever_heave, lever_set, lever_sit, lever_up, lie_back_legs_up, lie_front, lie_front_tied, low_ready, m21_pick, megaphone_up, mg_feed, mg_kneel, mg_prone, mirror_up, nvg_flip, nvg_flip_l, offer, one_hand_carry, overhead, pack_reach, patrol, pin, pistol_knife, pistol_knife_low, podger_reach, point_up, pole_aim_lamp, pole_carry, pole_hold_off, pole_hook_down, pole_jab_wind, pole_pull_down, pole_ready, pole_shoulder, pole_trail, pour_over, pull_pin, pull_pin_a, push_car, rail_hang, rail_lean, raise_hand_back, raise_hand_back_l, reach_up_high, reach_wall, read_verdict, ride_back, ride_scooter, rope_brake, rope_drop_back, rope_drop_front, rope_tuck, salute, scooter_kick_up, scooter_kickstart, scope_spot, shake_hand, shield_aim, shield_cover, shield_walk, shoulder_carry, shove, shrug_off, sit_bucket, sit_fire, sit_reach_down, sit_reach_turn, slap_away, sledge_chop, sledge_lift, sledge_ready, sledge_rest, sledge_smash, sledge_swing_wind, sledge_wind, slide_drop, slide_feet, slide_pop, spike_rise, spike_up_wind, spyglass_eye, staff_ground_wind, stand_carry, stand_ground, stand_ground_wind, stand_low, stand_ram, stand_ram_wind, stand_ready, stand_side_wind, stand_swing, stand_swing_hi, stand_swing_wind, strain_pour, strap_carry_bottom, strap_carry_top, strap_whip, strap_whip_wind, swing_through, swing_wind, tap_glass, tap_hand, tap_hit, tap_low, tap_low_up, tap_up, tbar_ground_wind, thigh_reach, throw_crowhop, throw_crowhop_follow, throw_crowhop_skip, throw_crowhop_wind, throw_down, throw_down_follow, throw_down_wind, throw_hip, throw_hip_follow, throw_hip_wind, throw_lob, throw_lob_follow, throw_lob_wind, throw_turnless, throw_turnless_follow, throw_turnless_wind, tie_kneel, tie_kneel2, torch_light, torch_light_low, untie, wand_carry, wand_club_wind, wipe_brow, wound_held, wound_press, z_front_up
 - **guide/climbing.md**: pulled
 - **guide/close-quarters.md**: aim_ground, aim_prone_rail, back_pain, back_pain_front, back_pain_high, blade_brace_l, blade_brace_r, blade_cross, blade_cross__short, blade_hook_l, blade_hook_l__short, blade_hook_l_wind, blade_hook_r, blade_hook_r__short, blade_hook_r_wind, blade_low_l, blade_low_l__short, blade_low_l_wind, blade_low_r, blade_low_r__short, blade_low_r_wind, blade_slash_l, blade_slash_l__short, blade_slash_l_wind, blade_slash_r, blade_slash_r__short, blade_slash_r_wind, blade_thrust_l, blade_thrust_l__short, blade_thrust_l_wind, blade_thrust_r__short, blade_thrust_r_wind, blade_up_l, blade_up_l__short, blade_up_l_wind, blade_up_r, blade_up_r__short, blade_up_r_wind, butt_strike, cqb_ball, cqb_flat, front_kick, grapple, gun_club, gun_club_wind, holster_reach, knife_draw_both, m22_aim_close, m22_lay_table, m22_lower_table, m22_shove, m22_shove_wind, pistol_aim, pistol_aim2_l, pistol_aim_back, pistol_aim_back_l, pistol_aim_l, pistol_click, pistol_click_l, pistol_low, pistol_point_blank, pistol_point_blank_l, twin_guard, twin_guard_front, twin_turn, twin_turn_wide
 - **guide/cranes.md**: bar_swing_wind
 - **guide/crowd-push.md**: push_hold46
-- **guide/everyday-acting.md**: all_fours, bent_hold, brace_low, brace_wall, brace_wall_arm, clutch_knee, clutch_side, comfort, cradle_carry, cradled, eat, edge_walk, hand_to_ear, hands_clasped, hands_in_back, hands_on_knees, hands_over_eyes, hands_up, head_back, heave_low, heave_up, hips_bent, hug, kneel_phone, kneel_reach, kneel_reach_knee, kneel_spent, lean_tool, lean_tool_low, lean_wall, lie_gasp, m20_heave, m20_heave_arms, m20_heave_back, m20_lay, m20_lean_on, m20_lower, m20_reach_low, m20_reach_mid, m29_pull, m29_reach_low, m29_tend_stand, pick_floor, quail, quail_front, retch, retch_brace, ride_back_limp, shrug, shush, shush_front, sit_elbows_knees, sit_legs_out, sit_phone, sit_slump, sit_wall, slide_wall_mid, step_over_a, step_over_b, wait_shift
+- **guide/everyday-acting.md**: all_fours, bent_hold, brace_low, brace_wall, brace_wall_arm, clutch_knee, clutch_side, comfort, cradle_carry, cradled, eat, edge_walk, hand_to_ear, hands_clasped, hands_in_back, hands_on_knees, hands_over_eyes, hands_up, head_back, heave_low, heave_up, hips_bent, hug, kneel_phone, kneel_reach, kneel_reach_knee, kneel_spent, lean_tool, lean_tool_low, lean_wall, lie_gasp, m20_heave, m20_heave_arms, m20_heave_back, m20_lay, m20_lean_on, m20_lower, m20_reach_low, m20_reach_mid, m29_pull, m29_reach_low, m29_tend_stand, pick_floor, quail, quail_front, retch, retch_brace, ride_back_limp, shrug, shush, shush_front, sit_elbows_knees, sit_legs_out, sit_phone, sit_slump, sit_wall, slide_wall_mid, step_over_a, step_over_b, wait_shift, z_still
 - **guide/extinguisher.md**: ext_drop, ext_guard, ext_hook, ext_hook_wind, ext_lift, ext_low_wind, ext_overhead, ext_pin, ext_pin_out, ext_ram, ext_ram_low, ext_ram_wind, ext_smash, ext_spray, ext_spray_high, ext_spray_low, ext_upper
 - **guide/fight-matrix.md**: aim_up, bar_backhand, bar_ground_chop, bar_jab, bar_low, bar_swing, bar_thrust, bat_chop, bat_chop_high, bat_swing_high, bat_swing_level, bat_swing_low, bat_swing_mid, bat_swing_wind, bayo, bayo_thrust, bayo_wind, blade_ground_r, blade_mid_l, blade_mid_r, butt_down, butt_ground, clamp_over, clamp_over_wind, hal_hook, hal_return, hal_rise, high_kick, knife_mid, point_backhand, point_chop, point_floor, point_floor_wind, point_low, point_mid, point_rise, point_swipe, point_thrust, point_wind, pole_chop, pole_chop_wind, pole_drop, pole_drop_deep, pole_drop_wind, pole_ground, pole_ground_wind, pole_hook, pole_hook_low, pole_hook_wind, pole_jab, pole_low, pole_low_wind, pole_mid, pole_pull, pole_pull_low, pole_rise, pole_rise_wind, pole_sweep, pole_sweep_wind, pole_thrust, pole_thrust_wind, pole_up, sledge_ground_smash, sledge_high, sledge_mid, spike_ground, spike_hook, spike_low, spike_mid, spike_thrust, spike_up, staff_chop, staff_ground_thrust, staff_sweep, staff_thrust, staff_up, stomp_head, supine_swing, supine_swing_wind, swing_high, swing_low, sword_up, tbar_ground, wand_aim_low
 - **guide/fight-variety.md**: back_kick, back_kick_load, bar_backhand_wind, bar_jab_wind, bar_lunge, bar_overhead2, bar_upper, bar_whip, blade_backslash_l, blade_backslash_r, blade_chin_l, blade_chin_r, blade_icepick_l, blade_icepick_r, blade_under_l, blade_under_r, butt_hook, front_kick_load, gun_club_down, gun_club_down_wind, gun_club_up, gun_club_up_wind, hal_haft_wind, hal_hook_wind, hal_overhead_wind, hal_pick_up, hal_pick_wind, hal_return_wind, hal_rise_wind, hal_spike_down, hk_back_kick, hk_front_kick, hk_push_kick, hk_side_kick, knife_fend_l, lower_body, point_back_wind, point_high_wind, point_low_wind, point_swipe_wind, pull_free, pull_stuck, push_kick, roundhouse, shield_bash, shield_bash_wind, shoulder_ram, shoulder_ram_wind, side_kick, side_kick_load, stealth_hold, stealth_hold_l, sword_cut_low_l, z_pin_wall
-- **guide/fights-combat.md**: aim_down, aim_kneel, aim_prone, block_high, block_low, block_mid, bow_salute, breakfall_1, breakfall_2, breakfall_3, butt_wind, catch_ready, elbow_strike, fold, gunner, hip_fire, hit_chest, hit_gut, hit_head, horse_stance, jab, knee_strike, knife_high, knife_low, knife_thrust, lie_back_kick, lie_back_load, lunge_punch, m30_buckle, m30_under, m30_under_low, m30_yanked, palm_strike, pistol_aim2, referee_ready, referee_stop, resist, roundhouse_load, sanchin_ready, sanchin_step, sanchin_strike, sanchin_turn, staff_butt, staff_chop_wind, staff_ready, staff_sweep_wind, stagger, stamp_up, sweep_kick, sword_at_throat, sword_bend, sword_bend_start, sword_cut_down, sword_cut_follow, sword_cut_low, sword_cut_over, sword_cut_rise, sword_cut_side, sword_draw, sword_draw_out, sword_draw_over, sword_high, sword_low, sword_low_front, sword_on_knees, sword_parry, sword_parry_high, sword_pommel_strike, sword_pommel_wind, sword_pull, sword_pull_out, sword_raise_high, sword_raise_high_front, sword_ready, sword_ready_front, sword_ready_l, sword_salute_face, sword_salute_point, sword_salute_sky, sword_saw, sword_side_wind, sword_thrust, sword_thrust_wind, uppercut, uppercut_load, wand_aim, wand_aim_up, wand_club, wand_ready, wand_sweep
-- **guide/ground-fights.md**: bar_ground_wind, bar_low_wind, blade_ground_l, blade_ground_l_wind, blade_ground_r_wind, elbow_back_load, headbutt_load, knife_back_l, knife_back_r, knife_back_wind_l, knife_back_wind_r, knife_ground_stab, knife_ground_wind, kp_ground_stab, kp_ground_wind, kp_shoot_down, pistol_ground, rear_headbutt, rest_back, rest_back_arms, rest_back_knee, rest_curl, rest_front_leg, rest_front_reach, rest_knees_fold, slump_wall, supine_aim, supine_guard, supine_push, supine_stab, supine_stab_wind, tuck, z_crawl, z_legs_buckle, z_lie_away, z_lie_toward, z_lie_toward_reach, z_on_top, z_prone, z_prone_dead, z_prone_reach, z_supine_claw
+- **guide/fights-combat.md**: aim_down, aim_kneel, aim_prone, bar_drive, block_high, block_low, block_mid, bow_salute, breakfall_1, breakfall_2, breakfall_3, butt_wind, catch_ready, elbow_strike, fold, gunner, hip_fire, hit_chest, hit_gut, hit_head, horse_stance, jab, knee_strike, knife_high, knife_low, knife_thrust, lie_back_kick, lie_back_load, lunge_punch, m30_buckle, m30_under, m30_under_low, m30_yanked, palm_strike, pistol_aim2, referee_ready, referee_stop, resist, roundhouse_load, sanchin_ready, sanchin_step, sanchin_strike, sanchin_turn, staff_butt, staff_chop_wind, staff_ready, staff_sweep_wind, stagger, stamp_up, sweep_kick, sword_at_throat, sword_bend, sword_bend_start, sword_cut_down, sword_cut_follow, sword_cut_low, sword_cut_over, sword_cut_rise, sword_cut_side, sword_draw, sword_draw_out, sword_draw_over, sword_high, sword_low, sword_low_front, sword_on_knees, sword_parry, sword_parry_high, sword_pommel_strike, sword_pommel_wind, sword_pull, sword_pull_out, sword_raise_high, sword_raise_high_front, sword_ready, sword_ready_front, sword_ready_l, sword_salute_face, sword_salute_point, sword_salute_sky, sword_saw, sword_side_wind, sword_thrust, sword_thrust_wind, uppercut, uppercut_load, wand_aim, wand_aim_up, wand_club, wand_ready, wand_sweep
+- **guide/foley.md**: sing
+- **guide/ground-fights.md**: bar_ground_wind, bar_low_wind, blade_ground_l, blade_ground_l_wind, blade_ground_r_wind, elbow_back, elbow_back_load, headbutt_load, knife_back_l, knife_back_r, knife_back_wind_l, knife_back_wind_r, knife_ground_stab, knife_ground_wind, kp_ground_stab, kp_ground_wind, kp_shoot_down, pistol_ground, rear_headbutt, rest_back, rest_back_arms, rest_back_knee, rest_curl, rest_front_leg, rest_front_reach, rest_knees_fold, slump_wall, supine_aim, supine_guard, supine_push, supine_stab, supine_stab_wind, tuck, z_crawl, z_legs_buckle, z_lie_away, z_lie_toward, z_lie_toward_reach, z_on_top, z_prone, z_prone_dead, z_prone_reach, z_supine_claw
 - **guide/gunmen.md**: clutch_arm
 - **guide/hand-to-hand.md**: guard, parry
-- **guide/injuries.md**: clutch_head47, clutch_shoulder47, kneel_hurt47, pill47, sit_treat47, treat47_stand
+- **guide/injuries.md**: aim1_long, clutch_head47, clutch_shoulder47, kneel_hurt47, pill47, sit_treat47, treat47_stand
+- **guide/owner-review-notes.md**: sing_out
 - **guide/restraints.md**: rs_car, rs_hammer, rs_hammer_wind, rs_headbutt, rs_kneel_lock, rs_kneel_tie, rs_strain, rs_wall
-- **guide/riot-axe.md**: axe_rest, axe_split, axe_split_low, axe_split_wind, baton_2h_wind, baton_poke_wind, shield_brace, shield_guard, shield_poke, shield_rim, shield_rim_wind
+- **guide/riot-axe.md**: axe_rest, axe_split, axe_split_low, axe_split_wind, baton_2h, baton_2h_wind, baton_poke, baton_poke_wind, shield_brace, shield_guard, shield_poke, shield_rim, shield_rim_wind, shield_take
 - **guide/robots.md**: duck_slip, laser_aim_l, laser_aim_l_hit, robot_grab, robot_lie_back, robot_lie_front, robot_low, robot_punch, robot_punch_wind, robot_ready, robot_shield_brace, robot_slumped, robot_stand, robot_stand_back, robot_stand_front, robot_swing, robot_swing_wind, robot_tear, robot_twist, sword_mid
-- **guide/set-pieces.md**: bar_strain, caught_ankle, clamp_up, climb_sill, coil_carry, fall_back, fumble_catch, grenade_roll, hang_line, heave, hook_slide, key_turn, knock_hit, knock_up, pull, pulled_down, quail_back, reach_rung, ride, rope_drop, rope_hang_ankle, rope_kick, slam_shut, slide_send, slump_over, slump_over_kneel, snip_cut, squeeze, stamp, swim_under, tear_pull, tuck_roll, z_climb_side, z_fall, z_reach_up, z_slip
-- **guide/small-fires.md**: blow_candle, blow_fire, carry_wood, cup_drink, cup_hold, douse_pour, fan_fire, feed_fire, ferro_down, ferro_up, hold_out, light_held, lighter_kneel, match_strike, poke_fire, pot_lift, roast_crouch, roast_sit, smother_fire, stir_pot, warm_hands, warm_kneel
-- **guide/stealth.md**: st_back_cover, st_closet, st_creep, st_crouch, st_duck, st_freeze, st_misstep, st_peek_over, st_peek_under, st_play_dead, st_prone, st_throw_release, st_throw_wind, st_tuck, z_listen, z_sniff, z_sniff_low
+- **guide/set-pieces.md**: bar_strain, caught_ankle, clamp_up, climb_sill, coil_carry, fall_back, fumble_catch, grenade_roll, hang_line, heave, hook_slide, key_turn, knock_hit, knock_up, pull, pulled_down, push, quail_back, reach_rung, ride, rope_drop, rope_hang_ankle, rope_kick, slam_shut, slide_send, slump_over, slump_over_kneel, snip_cut, squeeze, stamp, swim_under, tear_pull, tuck_roll, z_climb_side, z_fall, z_reach_up, z_slip
+- **guide/small-fires.md**: blow_candle, blow_fire, carry_wood, cup_drink, cup_hold, douse_pour, fan_fire, feed_fire, ferro_down, ferro_up, hold_out, lay_fire, light_held, lighter_kneel, match_strike, poke_fire, pot_lift, roast_crouch, roast_sit, smother_fire, stir_pot, warm_hands, warm_kneel
+- **guide/stealth.md**: peek, st_back_cover, st_closet, st_creep, st_crouch, st_duck, st_freeze, st_misstep, st_peek_over, st_peek_under, st_play_dead, st_prone, st_throw_release, st_throw_wind, st_tuck, z_listen, z_sniff, z_sniff_low
 - **guide/tanks-rail.md**: shell_hold, shell_lift, shell_push, shell_ram
 - **guide/trains.md**: lean_cab, pump_kneel, push_trolley, trapped_foot
 - **guide/vehicles.md**: bucket_ctrl, ride_scooter_pillion, tw_kick, tw_kick_load, tw_look_back, tw_pillion_aim, tw_tuck
-- **guide/water.md**: float_hold, float_sit, ladder_back, rope_wade, swim_push, towed, wheel_wind
+- **guide/water.md**: float_back, float_face, float_hold, float_sit, ladder_back, rope_wade, swim, swim_breast, swim_push, tow, towed, tread, wheel_wind, z_float
 - **guide/writing-text.md**: hold_sign, hold_sign_high, write_desk, write_low, write_sit_desk, write_wall
 - **not in the guide**: bar_fend, bar_fend_wind, bar_lunge_wind, bar_overhead2_wind, bar_upper_wind, bar_whip_wind, blade_backslash_l_wind, blade_backslash_r_wind, blade_icepick_l_wind, blade_icepick_r_wind, blade_under_l_wind, blade_under_r_wind, car_back, car_front, car_sit, cl_heave, cl_knee, cl_reach, hk_back_kick_load, hk_front_kick_load, hk_side_kick_load, knife_fend, knife_fend_wind, knife_fend_wind_l, match_kneel, moto_dismount, moto_mount, reach_down, ride_back_climb, rs_kneel_tie2, rs_reach, rs_through_a, rs_through_b, rs_through_c, scoop_dirt, sing_reach, sword_at_throat_l, sword_bend_l, sword_bend_start_l, sword_cut_down_l, sword_cut_follow_l, sword_cut_side_l, sword_draw_l, sword_draw_out_l, sword_draw_over_l, sword_high_l, sword_low_front_l, sword_low_l, sword_on_knees_l, sword_parry_high_l, sword_parry_l, sword_pommel_strike_l, sword_pommel_wind_l, sword_pull_l, sword_pull_out_l, sword_raise_high_front_l, sword_raise_high_l, sword_ready_front_l, sword_salute_face_l, sword_salute_point_l, sword_salute_sky_l, sword_saw_l, sword_side_wind_l, sword_thrust_l, sword_thrust_wind_l, throw_dirt, wo_claw, wo_crouch, wo_fall, wo_land, wo_pull
 
 ## Cycles (`cycle.name`, `go.cycle`) — 105
 
-- **core**: bang, bounce, climb, climb_back, crawl, hand_on_shoulder_walk, low_crawl, paddle, pole_slide, reload, run, shamble, shuffle, sneak, sprint, swim, swim_breast, tow, tread, type, walk, wave
+- **core**: bang, bounce, climb, climb_back, crawl, hand_on_shoulder_walk, low_crawl, paddle, pole_slide, reload, run, shamble, shuffle, sneak, sprint, type, walk, wave
 - **guide/animals-farm-site.md**: traverse
 - **guide/archery.md**: abseil, bow_shoot, harness_hang, stalk, xbow_crank
 - **guide/barricades.md**: push_walk
@@ -170,55 +190,57 @@ as named and check it in the preview. Never read `channel/h2/rig.js` / `stage.js
 - **guide/stealth.md**: st_creep, st_lowrun
 - **guide/trains.md**: crank
 - **guide/vehicles.md**: z_strain
-- **guide/water.md**: rope_wade, swim_push, wheel_wind
+- **guide/water.md**: rope_wade, swim, swim_breast, swim_push, tow, tread, wheel_wind
 - **not in the guide**: guard_step, sword_saw_l
 
 ## Expressions (`expr`) — 23
 
-- **core**: eyes_closed, kiai, play_dead, scared, shout, talk, worried, zombie
+- **core**: eyes_closed, kiai, scared, shout, talk, worried, zombie
 - **guide/animals-farm-site.md**: alert
 - **guide/cast-items.md**: gassed, squint_hurt
 - **guide/climbing.md**: determined
 - **guide/everyday-acting.md**: crying, sad, sleeping, terrified, tired
 - **guide/injuries.md**: wince47
-- **guide/stealth.md**: held_breath, z_search
+- **guide/stealth.md**: held_breath, play_dead, z_search
 - **not in the guide**: happy, neutral, relieved
 
 ## Props (`prop`) — 407
 
-- **core**: air_set, bar_stool, blanket, bottle, bottle_case, bottle_water, bucket, bucket_full, camp_stove, candle, card_come, card_danger, card_no, card_quiet, card_water, carry_chair, chain, cool_bag, crate, crisps, fire_extinguisher, flare, food_tray, fuel_can, hard_hat_lamp, hay_bale, honey_jar, hose_nozzle, hose_roll, iron, iv_bag, jar, jerrycan, jug, kettle, key, key_ring, kit_bag, ladder, lantern, megaphone, mic_gold, mic_stand, molotov, mug, napkin_bottle, oil_bottle, paint_tin, pan, phone, plates, pot, rifle, roses, shopping_bag, signal_lamp, steel_bottle, stretcher, tablecloth, teapot, tin, torch, track_maps, tray, trolley, wine_glass
+- **core**: air_set, bar_stool, blanket, bottle, bottle_case, bottle_water, bucket, bucket_full, camp_stove, candle, card_come, card_danger, card_no, card_quiet, card_water, carry_chair, chain, cool_bag, crate, fire_extinguisher, food_tray, fuel_can, hard_hat_lamp, hay_bale, hose_nozzle, hose_roll, iv_bag, jerrycan, jug, key, key_ring, kit_bag, ladder, megaphone, mic_stand, mug, napkin_bottle, oil_bottle, paint_tin, phone, plates, pot, rifle, roses, shopping_bag, steel_bottle, stretcher, tablecloth, teapot, tin, torch, tray, wine_glass
 - **guide/aircraft.md**: award_block, cake, crossbow, flight_helmet, fountain_pen
 - **guide/animals-farm-site.md**: bin, cow_bell, cricket_bat, crook, cushion, disc_cutter, dog_bed, hammer_wrapped, hand_saw, hazel_stick, impact_wrench, lunch_box, notebook, pry_bar, sack, shoes_pair, telescope, throw_bag
 - **guide/archery.md**: apron_loop, arrow, arrow_barrel, arrow_note, binoculars, compound_bow, fire_torch, fishing_bow, harness_bundle, iron_keys, longbow, picnic_chair, steel_bar, tape_roll, tree_seat_prop
 - **guide/barricades.md**: sofa
 - **guide/baseballs.md**: shuriken
-- **guide/blasts-smoke.md**: smoke_can
+- **guide/blasts-smoke.md**: molotov, smoke_can
 - **guide/boats.md**: cello, cello_bow, cello_case, champagne, compass, crutch, gaff_hook, grand_piano, handset, lifebuoy, music_stand, oar, spanner
 - **guide/car-interior.md**: retort_stand
 - **guide/cars.md**: earplug, sports_bag
-- **guide/cast-items.md**: baby, ball_bag, bar_box, baseball, bat_barrel, bat_handle, baton, beaker, beef_strips, belt_mg, bench, berry_bowl, bike_lock, bin_bag, biscuit_tin, biscuits, boat_hook, bolt_cutters, book_bag, book_bag_held, bowl, bowling_ball, box_tins, braid_cut, bread_crate, bread_loaf, bus_mirror, bus_mirror_small, buster_bar, cable_jack, cable_reel, cake_knife, canvas_bag, capsule, car_battery, car_jack, carbine, champagne_bucket, charge_crate, charge_stick, cleaver, clicker, clipboard, cloth_funnel, coat_stand, cold_crate, conduit_staff, coupling_pin, dance_ticket, delivery_pack, doctor_bag, drip_stand, envelope_stack, feed_tub, fire_axe, fire_bell, firefly_head, firing_box, first_aid_box, flare_pistol, flashbang, fork_hay, forklift_keys, fox_head, gas_canister, gas_lance, gas_torch, gavel_block, glasses_held, gloves, gloves_blue, glow_stick, golf_club, granules_tub, green_flag, grenade, grip_trainer, guitar, hairpin, halligan, hand_bell, handbag, hard_drive, hat, hatchet, headset, hedge_slasher, hoe, ignition_key, isolator_knob, jacket_folded, joystick, key_card, kit_roll, kunai, laptop, laser_blade, laser_measure, launch_key, lifting_straps, light_clamp, light_pole, lockout_tag, mace, mace_head, machete, magazine, marker, marksman, megaphone_orange, mic_hand, mints, mirror_bundle, mop, moto_helmet, multimeter, noodle_bowl, noodle_stack, note, oat_bag, padlock, padlock_bunch, pallet_stand, party_speaker, pass_card, peach_tin, pebble, pepper_spray, photo_cam, photo_print, pistol, placard, podger, power_pack, prompt_book, protein_bar, protein_bar_box, pruning_shears, race_helmet, radar_gun, rake, recorder, revolver, rope_hank, safety_screen, salt_sachet, scaffold_tube, scissors, scope, shell_box, ship_label, shotgun, site_radio, snooker_cue, softball_glove, solar_panel, spade, spyglass, stopwatch, strap_fly, straw_hat, tablet, teach_pendant, ticket, tissues, tool_bag, tool_roll, towel_cloth, track_bar, tv_camera, tweezers, veil, verdict, vet_case, video_cam, walkie, walking_stick, watch, water_crate, water_drum, wheel_brace, wheel_brace_l, wheelchair, whisky, wing_mirror, wire_spool, wrench, wrist_rope, wristband
+- **guide/cast-items.md**: baby, ball_bag, bar_box, baseball, bat_barrel, bat_handle, baton, beaker, beef_strips, belt_mg, bench, berry_bowl, bike_lock, bin_bag, biscuit_tin, biscuits, boat_hook, bolt_cutters, book_bag, book_bag_held, bowl, bowling_ball, box_tins, braid_cut, bread_crate, bread_loaf, bus_mirror, bus_mirror_small, buster_bar, cable_jack, cable_reel, cake_knife, canvas_bag, capsule, car_battery, car_jack, carbine, champagne_bucket, charge_crate, charge_stick, cleaver, clicker, clipboard, cloth_funnel, coat_stand, cold_crate, conduit_staff, coupling_pin, dance_ticket, delivery_pack, doctor_bag, drip_stand, envelope_stack, feed_tub, fire_axe, fire_bell, firefly_head, firing_box, first_aid_box, flare_pistol, flashbang, fork_hay, forklift_keys, fox_head, gas_canister, gas_lance, gas_torch, gavel_block, glasses_held, gloves, gloves_blue, glow_stick, golf_club, granules_tub, green_flag, grenade, grip_trainer, guitar, hairpin, halligan, hand_bell, handbag, hard_drive, hat, hatchet, headset, hedge_slasher, hoe, ignition_key, isolator_knob, jacket_folded, jar, joystick, key_card, kit_roll, kunai, laptop, laser_blade, laser_measure, launch_key, lifting_straps, light_clamp, light_pole, lockout_tag, mace, mace_head, machete, magazine, marker, marksman, megaphone_orange, mic_gold, mic_hand, mints, mirror_bundle, mop, moto_helmet, multimeter, noodle_bowl, noodle_stack, note, oat_bag, padlock, padlock_bunch, pallet_stand, party_speaker, pass_card, peach_tin, pebble, pepper_spray, photo_cam, photo_print, pistol, placard, podger, power_pack, prompt_book, protein_bar, protein_bar_box, pruning_shears, race_helmet, radar_gun, rake, recorder, revolver, rope_hank, safety_screen, salt_sachet, scaffold_tube, scissors, scope, shell_box, ship_label, shotgun, signal_lamp, site_radio, snooker_cue, softball_glove, solar_panel, spade, spyglass, stopwatch, strap_fly, straw_hat, tablet, teach_pendant, ticket, tissues, tool_bag, tool_roll, towel_cloth, track_bar, tv_camera, tweezers, veil, verdict, vet_case, video_cam, walkie, walking_stick, watch, water_crate, water_drum, wheel_brace, wheel_brace_l, wheelchair, whisky, wing_mirror, wire_spool, wrench, wrist_rope, wristband
 - **guide/close-quarters.md**: combat_knife
-- **guide/cranes.md**: sling_shackle, steel_shackle
+- **guide/cranes.md**: sling_shackle, steel_shackle, trolley
 - **guide/everyday-acting.md**: ammo_can
 - **guide/fight-matrix.md**: bat, gavel, lab_point, pitchfork
 - **guide/fights-combat.md**: bike_lamp, blade_piece, catch_pole, sheath, staff, sword, weeder_wand, wine_bottle
 - **guide/foley.md**: radio
 - **guide/locks.md**: crowbar
+- **guide/owner-review-notes.md**: crisps, honey_jar, track_maps
 - **guide/restraints.md**: chair, cuffs
 - **guide/riot-axe.md**: riot_baton, riot_shield, splitting_axe
 - **guide/robots.md**: mirror
-- **guide/set-pieces.md**: cable_coil, chalk, charge, clamp, ground_clamp, hammer, kitchen_trolley, nail, sample_bag, slide_hook, stethoscope, suture, usb_drive
-- **guide/small-fires.md**: cloth, ferro_rod, firewood, flint_steel, lighter, match, match_box, mug_tin, poke_stick, rag_torch, spoon, tinder, water_bottle_sf, whistle, wood_armful
+- **guide/set-pieces.md**: cable_coil, chalk, charge, clamp, flare, ground_clamp, hammer, iron, kitchen_trolley, nail, sample_bag, slide_hook, stethoscope, suture, usb_drive
+- **guide/small-fires.md**: cloth, ferro_rod, firewood, flint_steel, kettle, lantern, lighter, match, match_box, mug_tin, poke_stick, rag_torch, spoon, tinder, water_bottle_sf, whistle, wood_armful
 - **guide/stealth.md**: st_stone
 - **guide/tanks-rail.md**: belt_box, sledgehammer, tank_shell
 - **guide/trains.md**: brake_lever, ladle, legal_pad, points_crank, spray_can
+- **guide/vehicles.md**: pan
 - **guide/weather.md**: map, paper_sheet, umbrella, umbrella_inv
 - **guide/writing-text.md**: logbook, wedge
 - **not in the guide**: briefcase, chocolate, cracker, doc_folder, evidence_bag, fishing_rod, gimbal, glucose, insulin_pen, kickboard, ledger, light_sign, matchbox, napkin_jar, paper_moth, peanut_butter, poker, print_brush, rescue_board, rolling_pin, satchel, screwdriver, selfie_stick, snow_globe, stew_bowl, syrup, syrup_jar, thermometer
 
 ## Body items (`body`) — 163
 
-- **core**: air_pack, blanket, chest_lamp, drawing_tube, dress, jacket, splint, wet
+- **core**: air_pack, blanket, chest_lamp, drawing_tube, dress, jacket
 - **guide/aircraft.md**: boots_neck, hood_down, secateurs_cord
 - **guide/animals-farm-site.md**: boots, tow_strap, towel
 - **guide/archery.md**: bow_slung, chain_mail, deer_shoulders, falconer_glove, finger_tape, ghillie_suit, hand_wrap, harness, iron_keys, quiver, ring_cord
@@ -227,12 +249,13 @@ as named and check it in the preview. Never read `channel/h2/rig.js` / `stage.js
 - **guide/close-quarters.md**: holster, knife_sheaths
 - **guide/cranes.md**: lifting_sling
 - **guide/fights-combat.md**: ghillie_cape, gi, karate_belt, knife_chest, loadout, pill_tin, sheath, shin_guards, sleeve_stain, tabard
-- **guide/injuries.md**: arm_sling, inj47, inj47_ribs
+- **guide/injuries.md**: arm_sling, inj47, inj47_ribs, splint
 - **guide/restraints.md**: rs_bind
 - **guide/riot-axe.md**: axe_back
 - **guide/robots.md**: security_robot
 - **guide/scavenge.md**: backpack
 - **guide/set-pieces.md**: machine_face, stethoscope
+- **guide/water.md**: wet
 - **not in the guide**: arm_cloth, belt_blade, belt_keys, chain_office, chalk_bag, chest_cam, frost, hand_can, moth_charm, police_vest, shoes, tie_torn
 
 ## Hair — 50
@@ -275,9 +298,11 @@ as named and check it in the preview. Never read `channel/h2/rig.js` / `stage.js
 
 ## Animal / bird poses + cycles — 43
 
-- **core**: climb, crouch, fall, held, lie, lie_side, run, slam, sneak, stand, strain, walk
+- **core**: climb, crouch, held, lie, lie_side, run, slam, sneak, stand, walk
 - **guide/animals-farm-site.md**: alert, bark, bawl, bite_hang, bite_high, bite_pull, buck, butt, call, dangle, drink, flap, fly, graze, howl, lie_head_down, look_back, lunge, paws_up, peck, perch, sit, snarl, spook, tangled, trot, woof
 - **guide/archery.md**: lie_dead
 - **guide/cast-items.md**: limp
 - **guide/foley.md**: hiss
+- **guide/locks.md**: strain
+- **guide/set-pieces.md**: fall
 - **guide/vehicles.md**: rear

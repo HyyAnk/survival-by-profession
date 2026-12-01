@@ -33,7 +33,7 @@ make those boundaries continuous by fixing the part file, so the place reads as 
 - A boundary that SHOULD be a cut (a real time skip the words do not say, a deliberate shock cut on the same plate): put
   `"cut": "<reason>"` on the next shot in the part file — rare, and say why in your report.
 - Never change shot ids, timing, narration, voice, plates or the cut. Keep every fight rule (relentless, reach, levels, variety —
-  CLAUDE.md "Fights"); a fight shot you change must stay clean on `node pipeline/h2/reach-check.mjs <ep> --file h2/parts/pNN.json`
+  `docs/fight-rules.md`); a fight shot you change must stay clean on `node pipeline/h2/reach-check.mjs <ep> --file h2/parts/pNN.json`
   and `node pipeline/h2/fight-tempo.mjs <ep> --part N`.
 
 ## Check, then stop

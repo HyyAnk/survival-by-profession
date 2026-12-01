@@ -5,8 +5,8 @@ One agent per [FIGHT] scene and per mass kill (owner 2026-11-13), waves of 4–5
 The bar: `pipeline/h2/guide/action-detail.md` (owner 2026-11-19: "mass kills and fights must be more detailed and exact").
 
 ## Read (token budget)
-1. CLAUDE.md is loaded — its kill / fight / combat-level / framing rules apply.
-2. `pipeline/h2/guide/action-detail.md` (the bar, whole — it is short), `pipeline/h2/H2_SHOT_GUIDE.md` §2–§5, `pipeline/h2/ENGINE_INDEX.md`
+1. `docs/fight-rules.md` (whole — the owner kill / fight / combat-level rules, moved out of CLAUDE.md 2026-12-01); CLAUDE.md is loaded (framing).
+2. `pipeline/h2/guide/action-detail.md` (the bar, whole — it is short), `pipeline/h2/H2_SHOT_GUIDE.md` §2–§5, `node pipeline/h2/guide-find.mjs <name>` for each engine name
    → only the sections you use: `guide/fight-levels.md` (your hero's level row), `guide/fight-matrix.md`, `guide/fight-variety.md`,
    `guide/fights-combat.md`, `guide/ground-fights.md`, `guide/threat-staging.md`; a mass kill also the "Motion 18 A / B" sections and
    the module of its set piece (animals-farm-site.md, set-pieces.md, vehicles.md …).

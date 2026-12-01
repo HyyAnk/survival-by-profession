@@ -5,11 +5,13 @@ Standard since 2026-11-09 (token budget, owner OK). The planner of one or two pa
 Rules live in CLAUDE.md (already loaded in your context) and the guide — the episode brief never repeats them.
 
 ## Read (token budget)
-1. CLAUDE.md is already loaded — its fight / kill / framing / motion / combat-level rules apply; do not re-read them elsewhere.
+1. CLAUDE.md is already loaded — its framing / motion rules apply; do not re-read it. A part with a fight, a kill or a mass kill: read
+   `docs/fight-rules.md` (the owner fight / kill / combat-level rules, moved out of CLAUDE.md 2026-12-01) before planning it.
 2. `pipeline/h2/H2_SHOT_GUIDE.md` ONLY: §2 shot format (the actors / objects fields you use), §3 Rules, §4 Workflow, §5 Occluders,
-   screens and paper. Skip the module table, §6+ and every "Engine pass" section.
-3. `pipeline/h2/ENGINE_INDEX.md` → for each engine name your part uses, open only that name's section in its module (search the
-   heading), never a whole module.
+   screens and paper. Skip §6+ and every "Engine pass" section.
+3. An engine name your part uses: `node pipeline/h2/guide-find.mjs <name> [<name> …]` prints the paragraphs that document it + file:line
+   of the other sections (`--topic "words"` finds a section heading); `pipeline/h2/ENGINE_INDEX.md` only to browse what exists. Never a
+   whole module, never grep / sed through the big modules.
 4. The episode's `h2/plan_brief.md` + `node pipeline/h2/part-pack.mjs <ep> --part N` (scenes, % CAST, % STAGE, clauses, video times,
    plates, cast/variants; `--plate <id>` = coordinates). Sounds: `node pipeline/sfx-find.mjs <words>`.
    Never read rig.js / stage.js; never dump shots / plates / cast JSON.

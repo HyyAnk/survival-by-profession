@@ -30,7 +30,7 @@ the hero readable (≥ 4 % of the frame height) in at least one contact shot (HE
 beats are where the medium shots go.
 
 ## 3. Fights: density, contact, reaction
-- **Density by level** (gate DENSITY; CLAUDE.md "Combat levels"): an action beat (blow, round, kill, dodge, roll, grab, a step under
+- **Density by level** (gate DENSITY; `docs/fight-rules.md` "Combat levels"): an action beat (blow, round, kill, dodge, roll, grab, a step under
   threat) at least every 0.6 s ELITE · 0.8 s SKILLED · 1.1 s ORDINARY; never a gap > 1.5 s inside a fight shot.
 - **Every kill shows its contact** (OFFSCREEN): the blow / round / burst lands on screen on a readable body — not a cut from the
   approach to the corpse. A kill in a far wide needs a nearer shot of it or of the one just before it.

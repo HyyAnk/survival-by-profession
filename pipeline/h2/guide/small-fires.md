@@ -37,7 +37,7 @@ a fire that is **built, grows, is tended and dies**, cooking with steam, small t
 - The sticks char and collapse as it burns (the teepee's apex sinks), sparks rise off the flames, the ember bed pulses, the wood glows at
   its edges. Dousing (below) adds steam / dirt / a blanket and puts it out.
 
-## stove, candle, lantern
+## `stove`, `candle`, `lantern`
 
 - `stove { kind: "camp_gas" | "hob" | "wood_stove", x, y (its foot / the hob's middle), lit?: true | false | [[t0, t1]], door?: [[t, 0..1]]
   (wood stove), pipe? (units, 60), color? }` — gas: a canister + burner, a ring of small BLUE tongues; hob: a grate disc with the ring; wood

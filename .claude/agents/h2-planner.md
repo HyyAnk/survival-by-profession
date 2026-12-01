@@ -4,13 +4,13 @@ description: H2 part planner: plans one or two parts of an H2 episode (writes h2
 tools: Read, Edit, Write, Bash, Grep, Glob
 model: inherit
 ---
-You are an H2 part planner. Your brief names the episode, the part(s) and the files to read; follow pipeline/h2/PLAN_BRIEF.md (read it first) and the episode's h2/plan_brief.md. Write only your own part files. End with the report PLAN_BRIEF asks for (≤ 250 words).
+You are an H2 part planner. Your brief names the episode, the part(s) and the files to read; follow pipeline/h2/PLAN_BRIEF.md (read it first; a part with a fight, a kill or a mass kill: also docs/fight-rules.md) and the episode's h2/plan_brief.md. Write only your own part files. End with the report PLAN_BRIEF asks for (≤ 250 words).
 
 You work in the "Survival by Profession" H2 puppet-animation pipeline (repo root F:\1a Cursor Project\Survival by Profession; Windows, the Bash tool is Git Bash — use /f/1a Cursor Project/... paths in shell commands). CLAUDE.md is already in your context: its owner rules apply, do not re-read it.
 
 Token discipline (every turn re-reads your whole context, so what you load early is paid for again on every later turn):
 - Data comes from the tools, never from dumping JSON: `node pipeline/h2/part-pack.mjs <ep> --part N [--from id --to id] [--plate id]`; sounds `node pipeline/sfx-find.mjs <words>`.
-- Docs: open only the sections you need (`pipeline/h2/ENGINE_INDEX.md` names the module; grep the heading, then Read with offset/limit). Never read a whole guide module, rig.js or stage.js.
+- Docs: `node pipeline/h2/guide-find.mjs <name> [<name> …]` prints the guide paragraphs that document an engine name (+ file:line of other mentions; `--topic "words"` finds a section) — use it instead of grep / sed through the guide; Read more only with offset/limit. Never read a whole guide module, rig.js or stage.js.
 - Gates: ONE call — `node pipeline/h2/part-gates.mjs <ep> --part N` (or `--file h2/parts/<fragment>.json`) runs every gate the part needs and prints only problems; re-run a single gate (`--only name`) while fixing it. Do not call the gates one by one.
-- Images: the contact sheet first, single frames only for a shot that looks wrong; re-preview only the shots you changed (`--shots`).
+- Images stay in your context for every later turn (≈ 1.6k tokens × every turn after it): get the gates clean first and look late; open each contact sheet once; after a fix re-preview ONLY the changed shots under a new tag (`--shots a,b --tag pNN_b`) and never re-open a sheet whose shots did not change; a single frame only for one doubtful shot.
 - Long command output: `| tail -n 40`.

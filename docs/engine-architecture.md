@@ -151,6 +151,10 @@ Inspect live hook execution order at any time via `H2Stage.hooks.summary()`.
 
 ## 3. Verification Workflow
 
+**Every engine pass (moved verbatim from CLAUDE.md 2026-12-01):** Every engine pass: `regress.mjs compare` sets `e029_pre` (motion 1), `m2_e029` (2), `m3_check` … `m10_check` (3–10) stay all identical, and
+`node pipeline/run.mjs h2-smoke` passes (real Chrome: the WebGL parallax, rim lights, no depth tint, no handheld and lazy mount that the Node regress cannot see; since 2026-11-23 it runs on the FROZEN fixture `pipeline/h2/fixtures/smoke/`, so a red smoke = the engine — `--live` / `--freeze` / `--engine <dir>` in `visual-smoke.mjs`). An intended change that a set shows: read every diff, then `regress.mjs rebase --set <set> --src <source>` (accepts only that source; a diff from someone else stays visible).
+
+
 After any engine change:
 
 1. **Bundle check**: `node pipeline/run.mjs h2-bundle --check`
