@@ -212,7 +212,10 @@
     function rowsOf(o, E) {
       if (E._rows) return E._rows; const R = {};
       const mk = (name, x0, x1, h, n, w, hh) => { R[name] = Array.from({ length: n }, (_, i) => ({ x: lerp(x0, x1, n > 1 ? i / (n - 1) : 0), h, w, hh })); };
-      if (o.art && o.art.rows) { for (const [name, r] of Object.entries(o.art.rows)) { const a = E.art.toLocal(r.from), b = E.art.toLocal(r.to), n = r.n ?? 40; R[name] = Array.from({ length: n }, (_, i) => ({ x: lerp(a[0], b[0], n > 1 ? i / (n - 1) : 0), h: lerp(a[1], b[1], n > 1 ? i / (n - 1) : 0), w: (r.w ?? 5) * E.art.mpp, hh: (r.h ?? 7) * E.art.mpp })); } }
+      if (o.art && o.art.rows) { for (const [name, r] of Object.entries(o.art.rows)) { const a = E.art.toLocal(r.from), b = E.art.toLocal(r.to), n = r.n ?? 40;
+        // `xs` (plate px, measured by jet_cutout.py `--row name:box:auto`): one window per painted window — door gaps keep their place
+        if (Array.isArray(r.xs) && r.xs.length) { const dx = (r.to[0] - r.from[0]) || 1; R[name] = r.xs.map((x) => { const u = (x - r.from[0]) / dx, q = E.art.toLocal([x, lerp(r.from[1], r.to[1], u)]); return { x: q[0], h: q[1], w: (r.w ?? 5) * E.art.mpp, hh: (r.h ?? 7) * E.art.mpp }; }); continue; }
+        R[name] = Array.from({ length: n }, (_, i) => ({ x: lerp(a[0], b[0], n > 1 ? i / (n - 1) : 0), h: lerp(a[1], b[1], n > 1 ? i / (n - 1) : 0), w: (r.w ?? 5) * E.art.mpp, hh: (r.h ?? 7) * E.art.mpp })); } }
       else { mk("upper", 22.6, -19.5, 9.05, 58, 0.34, 0.46); mk("lower", 26.2, -27, 6.1, 72, 0.34, 0.46); }
       for (const [name, L] of Object.entries(R)) { const g = el("g", {}, E.winG); L.forEach((w) => { w.el = el("rect", { x: r2(w.x - w.w / 2), y: r2(-w.h - w.hh / 2), width: r2(w.w), height: r2(w.hh), rx: r2(w.w * 0.3), fill: "#14171c" }, g); }); R[name].glow = el("path", { fill: "none", stroke: "#ffd98a", "stroke-width": 1.5, "stroke-linecap": "round", opacity: 0 }, E.winG); }
       return (E._rows = R);
@@ -453,11 +456,11 @@
     X41.rundown = (S) => (S._rd41 || []).map((q) => { const n = { nose: 0, main: 0, pod: 0, wash: 0, ingest: 0 }, ing = []; q.ev.forEach((e) => { if (!e) return; if (e.rs === "ingest") { n.ingest++; ing.push(Math.round(e.t * 100) / 100); } else n[e.kind]++; }); return { crowd: q.crowd, jet: q.jet, n, total: q.ev.filter(Boolean).length, ingests: ing.sort((a, b) => a - b), first: Math.min(...q.ev.filter(Boolean).map((e) => e.t)), last: Math.max(...q.ev.filter(Boolean).map((e) => e.t)) }; });
 
     // ================================================================ OBJ window_rows — rows of windows over a PAINTED jet (or any painted building)
-    // { type: "window_rows", rows: [{ from: [x, y], to: [x, y], n, w? (px 6), h? (px 8), state?: "lit" | "night" | "black" | [[t, state]] }], painted?:
+    // { type: "window_rows", rows: [{ from: [x, y], to: [x, y], n | xs: [x…] (each painted window's x), w? (px 6), h? (px 8), state?: "lit" | "night" | "black" | [[t, state]] }], painted?:
     //   "lit" | "black" (what the plate shows — that state draws nothing), out?: { at, gap? (0.5 s), groups? (8), from?: "left" | "right", rows?: "all"
     //   | "each" (each row after the one before), to? ("black") }, on?: { … the same, to: "lit" }, flicker?, glow? (0.16), front? }
     OBJ.window_rows = {
-      make(g, o) { const E = { g: el("g", {}, g), rows: [] }; (o.rows || []).forEach((r) => { const n = r.n ?? 30, L = Array.from({ length: n }, (_, i) => { const u = n > 1 ? i / (n - 1) : 0, x = lerp(r.from[0], r.to[0], u), y = lerp(r.from[1], r.to[1], u), w = r.w ?? 6, h = r.h ?? 8; return { x, y, el: el("rect", { x: r1(x - w / 2), y: r1(y - h / 2), width: r1(w), height: r1(h), rx: r1(w * 0.3), opacity: 0 }, E.g) }; }); L.glow = el("path", { fill: "none", stroke: "#ffd98a", "stroke-linecap": "round", "stroke-width": r1((r.h ?? 8) * 3.2), opacity: 0 }, E.g); E.rows.push(L); }); return E; },
+      make(g, o) { const E = { g: el("g", {}, g), rows: [] }; (o.rows || []).forEach((r) => { const XS = Array.isArray(r.xs) && r.xs.length ? r.xs : null, n = XS ? XS.length : r.n ?? 30, L = Array.from({ length: n }, (_, i) => { const u = XS ? (XS[i] - r.from[0]) / ((r.to[0] - r.from[0]) || 1) : n > 1 ? i / (n - 1) : 0, x = XS ? XS[i] : lerp(r.from[0], r.to[0], u), y = lerp(r.from[1], r.to[1], u), w = r.w ?? 6, h = r.h ?? 8; return { x, y, el: el("rect", { x: r1(x - w / 2), y: r1(y - h / 2), width: r1(w), height: r1(h), rx: r1(w * 0.3), opacity: 0 }, E.g) }; }); L.glow = el("path", { fill: "none", stroke: "#ffd98a", "stroke-linecap": "round", "stroke-width": r1((r.h ?? 8) * 1.9), opacity: 0, style: "filter:blur(" + r1((r.h ?? 8) * 0.45) + "px)" }, E.g); E.rows.push(L); }); return E; },
       draw(E, o, t, on) {
         E.g.setAttribute("opacity", on ? 1 : 0); if (!on) return;
         E.rows.forEach((L, ri) => { const r = o.rows[ri]; let gd = "", lit = 0;
@@ -465,7 +468,9 @@
             for (const [O, dflt] of [[o.out, "black"], [o.on, "lit"]]) { if (!O) continue; const G = O.groups ?? 8, gi = Math.floor((i / L.length) * G), k = (O.from || "left") === "left" ? gi : G - 1 - gi, off = O.rows === "each" ? ri * G : 0; if (t >= (O.at ?? 0) + (k + off) * (O.gap ?? 0.5)) st = O.to || dflt; }
             const c = WST[st] || WST.black, fl = st === "lit" && o.flicker ? 0.85 + 0.15 * Math.sin(t * 23 + i * 1.7) * Math.sin(t * 7.1 + i) : 1, op = o.painted && o.painted === st ? 0 : c[1] * fl;
             if (w._st !== st) { w._st = st; w.el.setAttribute("fill", c[0]); } if (w._op !== op) { w._op = op; w.el.setAttribute("opacity", r2(op)); }
-            if (st === "lit" && !(o.painted === "lit")) { lit++; if (i % 3 === 0) gd += `M${r1(w.x - 4)},${r1(w.y)} l8,0 `; } });
+            // the glow: one soft band along each run of lit windows (round dabs every third window read as blots)
+            const on = st === "lit" && !(o.painted === "lit"); if (on) { lit++; if (L._r0 == null) L._r0 = i; }
+            if ((!on || i === L.length - 1) && L._r0 != null) { const a = L[L._r0], b = on ? w : L[i - 1]; gd += `M${r1(a.x)},${r1(a.y)} L${r1(b.x)},${r1(b.y)} `; L._r0 = null; } });
           L.glow.setAttribute("d", gd); L.glow.setAttribute("opacity", lit ? o.glow ?? 0.16 : 0); });
       },
     };

@@ -348,3 +348,95 @@ side? (±1), explode?: true, size? (px, 300 × s), fire?: { line | paths, from?,
 `stage.look: "nvg"` (+ `stage.nvg: { … }` = any `nvg_view` key: `tubes`, `r`, `gap`, `grain`, `bloom`, `tint`, `at`, `until`) puts an
 `nvg_view` on the shot (green phosphor over the whole picture, grain, the tube vignette, bright muzzle flashes bloom). Use it on the Day 35 /
 Day 41 POV shots; the actor's helmet NVG flipped down = the `nvg_flip` step (cast-items.md). Demo `W_nvg`.
+
+## H2-E041 items (pass B, 2026-12-01) — the double-deck jet outside: landing, parked, the run through the dead, the crash, slides, rope
+
+No motion level (new names only; modules `src/stage/99t_e041b_a_jet.js`, `_b_slide.js`, `_c_runway.js`, `src/rig/99t_e041b_poses.js`).
+Demos: the episode's `h2/_engine_B/B2_demo.json` (generator `B2_gen.mjs`: landing, run wide, run tracked, crash, lights out, edge lamps,
+cockpit rope, slide stream) + the first agent's `B_jet.json` (coded jet) / `B_slide.json` (slide stream, soft slide + climbers + release, named riders).
+
+### OBJ `bigjet` — the fictional double-deck airliner as ONE moving piece (painted or coded)
+`{ type: "bigjet", id, layer: "actors", x, y (the MAIN GEAR on the runway centre line), face: 1 | -1 (nose right / left), ppm? (px per metre;
+default from the plate's ground at y), art?, moves?: [{ at, dur, to: [x, y], ease? }], cruise?: px/s | [[t, px/s]], turn?: { at, dur? (6) },
+land?: { at, flare? (5°), nose? (1.5 s), sink? }, alt? / pitch?: [[t, v]], nose_fold?: t | { at, dur?, deg? }, sink?, slide?: [[t0, t1]],
+grass?: [[t0, t1]], engines?: { near_in | near_out | far_in | far_out: { on | start, spool?, flameout?, reverse?: [[t0, t1]], stop?, smoke? } },
+crash?: { at, dust? }, cabin_lights?, flaps?, shadow?: false, shake?: false, points? }`.
+- **The look = the PAINTED jet** (E039 lesson: a code jet next to a painted one reads as clip-art). Cut it out once:
+  `python pipeline/h2/jet_cutout.py <ep>/h2/plates/jet_alone_strip.jpg <out.json> --mode ink --region … --seed … --nose-gear … --pod
+  near_in:… --pod near_out:… --row upper:<box>:auto --row lower:<box>:auto --painted black --plate-id jet_alone_strip` (modes `plain` /
+  `twin` / `ink`; `--preview <png>` — LOOK at it: a sky pocket under the belly needs a `--seed`; keep the region's bottom 2–5 px above the
+  painted ground line or the line is cut out with the jet, then set `ground` to the painted contact line). Paste the JSON as `art` (plus
+  `tint: { color, alpha }` to grade the daylight cut-out into a dawn / dusk / night plate). Without `art` the jet is drawn in code (same
+  frame, same overlays). The nose gear (`nose_gear`) folds away; the near pods (`layers`) sort in front of the dead between hull and pod.
+- **Landing** (Day 1): `moves` in from off-frame + `land: { at }` (nose up, mains touch with smoke puffs, the nose wheel comes down) +
+  `engines: { near_in: { on: true, reverse: [[t0, t1]] }, near_out: … }`; ease "out" on the roll-out.
+- **Parked**: no moves; `cabin_lights: { upper: "lit" | "night" | "black" | [[t, state]], lower, out?: { at, gap?, row?, from?, groups? },
+  on?, flicker? }` — on a cut-out with `art.rows` (`xs` from `--row …:auto` keeps each lit window on its painted one).
+- **The Day 30 run**: wide = `moves` across the frame (ease "in"); tracked = the jet held (`cruise` keys) over `plate_scroll { speed }` with
+  the SAME keys. `engines.near_in: { start: t }` (exhaust shimmer + a start puff; every dead head turns: crowd `look: [{ at, to }]`),
+  `flameout: t` (a flame burst from intake / exhaust, black smoke trailing) — after a few ingests (`H2Stage.E041B.rundown(S)` lists them).
+- **The end**: `grass` (earth thrown) → `nose_fold: t` (crack, the nose drops) → `slide: [[t0, t1]]` (dust + sparks + furrow) → `crash: { at }`
+  (dust burst at the nose, shake) + `fence_burst` + `wall_cave`; then `plate_fade` to the painted wreck twin under the dust. On a 3/4 plate
+  (`base_fence_hangar_dawn`) leave `ppm` out so the jet shrinks as its `moves` go up-screen toward the hangar.
+- Points for other objects (`H2Stage.E041B.point(S, id, name, t)` / an `evac_slide.door`): `cockpit_window`, `upper_front`, `upper_rear`,
+  `lower_front`, `lower_mid`, `lower_rear`, `nose_gear`, `main_gear`, `belly_panel`, `nose`, `tail`, `roof`, `wing_tip`.
+
+### crowd `rundown: { jet, all?, ingest?, getup?, scroll? }` — the dead on the runway run down (owner rule "vehicles run down the dead")
+On any crowd in the jet's path: every member is hit when the part of the jet in its lane reaches it — nose wheels (|lat| ≤ 1 m: they go
+under the nose, fold under the wheels, lie flat behind), main gear (≤ 6.8 m), a pod at head height (14 / 26 m ± 1.9: thrown back off the
+lip or spun aside), a RUNNING engine swallows the ones in front of its mouth (lifted in, a dry puff out of the back). `all: true` = the ones
+between gear and pods are knocked down by the wash too. Cartoon: closed eyes, dust, no blood; the path opens behind the jet and a long
+line of bodies stays. ≈ 250 dead = 4 crowds × 60 in lanes 30–40 px deep along the runway (far dots = `dead_sea`). Every contact is on screen.
+
+### OBJ `window_rows` — window rows over a PAINTED jet (or a building)
+`{ type: "window_rows", rows: [{ from, to, n | xs: [x…], w?, h?, state? }], painted?: "lit" | "black", out?: { at, gap?, groups?, from?:
+"left" | "right", rows?: "all" | "each", to? }, on?, flicker?, glow? }` — Day 14 "the rows went out one after another" on a close painted
+jet (`nose_under_night`); `xs` = each painted window's x (the row detector of `jet_cutout.py --row …:auto`); the glow is one soft band along
+each lit run.
+
+### OBJ `fence_burst` and `wall_cave` — where the sliding nose goes through
+`fence_burst { line: [[x, y], [x, y]] (the fence foot, near → far), h?, posts? (5), at | jet: "<bigjet id>" (bursts when its nose crosses),
+dir?, color?, wire?, dust?: false }` — posts end over end, the wire whips and falls. `wall_cave { quad: [tl, tr, br, bl], at | jet, dur?
+(0.7), depth? (0.5), sheets? (6), color?, dark?, dust? }` — a torn dark hole opens, sheets buckle and fall, dust; pair with `plate_fade` to
+the painted wreck ≈ 1 s later.
+
+### OBJ `evac_slide` + steps `slide_down` / `slide_climb` / `slide_fall` — the big yellow evacuation slides
+`{ type: "evac_slide", id, layer: "actors", top: [x, y] | jet + door (a bigjet point), foot?: [x, y] | h? (m), deploy?: t | { at, dur? (1.6) }
+(bangs out of the door and swells to the ground), soft?: v | [[t, 0..1]] (sags, hangs down the hull like a ramp), release?: t (the handle:
+it drops away down the hull with whoever is on it), stream?: { at, n, gap? (0.9), to?, spread?, run?, carry?: [i…], stay? } (anonymous people
+jump, slide arms crossed, run off at the bottom), climbers?: { at, n, gap?, area? | from?, reach? (0.12), slip? (0.4), over?: true (hands
+over the sill), knock?: [t…], mix?, seed? } (the dead claw up a SOFT slide, some slide back) }`.
+Named actors: `{ t, slide_down: { slide, to?, gait?, carry?: true, with?: "<carrier>" } }` (Dana with Rosie on her lap, You with Sam:
+`carry` on the carrier, `with` on the one held), `{ t, slide_climb: { slide, from?, to?, dur?, slip?: [u…] } }`, `{ t, slide_fall: { slide } }`.
+Poses (rig): `evac_jump`, `evac_slide`, `evac_carry`, `evac_lap`, `evac_limp`; cycle `z_claw_up`.
+
+### The escape rope at the cockpit window — existing names + new poses
+The rope = the core `rope { id, from: <cockpit window px>, to: <ground px>, throw: { at, dur, arc } (dropped from the reel), sway, load? }`
+(with an `id` it is a climbing obstacle); up / down hand over hand = `climb { obstacle: "<rope id>", dir }` (climbing.md), the dead reaching
+for the boots = its `grab: { by, at, free: "kick" | "pulled" }`; a climber at the top ends ON the anchor — `hide` him there (into the
+window). New poses: `sill_haul` (leaning out over the sill, arms down to a collar — the haul over the sill = climb `help`), cycle
+`rope_haul_up` (hauling the rope up hand over hand: jugs / a pack ride the rope's `load`), `rope_let_go` (Pete: hands open, falling back —
+cut before contact), cycle `palms_burn` (Day 55: palms out and shaken after a fast slide; the slide itself = `rope_drop`). The dead cannot
+climb a rope (gate DEAD).
+
+### OBJ `edge_lights` — runway edge lamps going out one by one (Day 29 03:00) or coming on
+`{ type: "edge_lights", id, points?: [[x, y, r?], …] | lines?: [[[x, y], [x, y]], …] (near → far, n? 24, far? 0.18 perspective), size?,
+color?, glow?, flicker?, painted?: "lit", cover? (5), clone?: [dx, dy], dim? (0.32), state?, out?: { at, gap? (0.14), from?: "far" | "near",
+lines?: "together" | "each" }, on? }`. On a night plate with PAINTED lamps: `painted: "lit"` + `points` from
+`python pipeline/h2/lamp_points.py <plate.jpg> --region x0,y0,x1,y1` — each lamp going out is covered by the plate's own ground cloned from
+beside it (a feathered, dimmed disc: it reads as a dead lamp, a faint disc stays on the brightest near ones); a plate without painted lamps
+draws them (`lines`). A line of headlights leaving the base = 3–5 `far_lights` on one path, staggered `at`.
+
+### The rest of the Pass B beats — existing names (no new code)
+- The army truck racing down + the container: `army_truck` 3-D + `container` (set-pieces "Containers in 3-D"); the far gate's soldiers
+  firing into the air = small gunmen aiming up + `gunfire` muzzle flashes; floodlights sweeping the plateau = `light_beam` (darkness.md)
+  aim keys / `floodlight_tower`; the dead turning as one and walking off toward a sound = crowd `look` + `phases: [{ at, behavior: "move",
+  go }]` ("half the runway empties"); far masses = `dead_sea { toward }`.
+- Under the belly (Day 27): the water panel = the plate's painted panel (`plates_meta.doors` + `hinge`), the water = core `pour` into a held
+  jug; Pepper barking at the window = dog kit `bark_at` + crowd `look` toward the nose, then back.
+
+### Foley (`H2Stage.E041B.events` → foley.mjs; kit groups in foley-kit.mjs)
+`jet-touchdown`, `jet-reverse`, `jet-engine-start`, `jet-flameout`, `jet-gear-crack`, `jet-belly-scrape`, `jet-crash-wall`, `fence-burst`,
+`bd-slide` / `bd-slide-down` (reused), `slide-claw`, `slide-release`, `lamps-out-clack`, `lamps-on-hum`. SFX the fill should generate:
+jet-touchdown-squeal, jet-reverse-roar, jet-flameout-cough, gear-collapse-crack, belly-scrape-grind, hangar-wall-crash, slide-claw-vinyl,
+slide-release-drop, lamps-out-clack (until then each group falls back to the nearest existing sound).

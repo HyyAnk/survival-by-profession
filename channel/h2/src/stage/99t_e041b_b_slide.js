@@ -1,4 +1,4 @@
-  // ---- H2-E041 engine pass B, piece B (2026-12-01): evacuation slides — guide/boarding.md "H2-E041 items (pass B): evacuation slides".
+  // ---- H2-E041 engine pass B, piece B (2026-12-01): evacuation slides — guide/aircraft.md "H2-E041 items (pass B)" (OBJ `evac_slide`).
   // New names only (no motion level; the boarding pass's small `bd_slide` is unchanged): OBJ `evac_slide` (a big yellow inflatable slide from a
   // door 5 – 8 m up: it bangs out and swells to the ground, people stream down it one after another and run off, it goes SOFT and hangs down
   // the hull like a ramp the dead claw up — some sliding back —, and the release handle drops it away with the dead on it), the steps

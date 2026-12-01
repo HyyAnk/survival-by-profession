@@ -174,6 +174,25 @@ const R = {
   "canopy-cut": { mix: "normal", opt: ["--first", "--len", "1.2"], src: ["canopy-crack-open", "cloth-flap-wind"] },
   "plank-creak": { mix: "soft", opt: ["--first", "--len", "1.6"], src: ["timber-creak-load", "rope-creak", "wood-creak-soft"] },
   "pole-shove": { mix: "normal", opt: ["--first", "--len", "0.7"], src: ["pole-grip-creak", "body-slam-steel-door"] },
+  // H2-E041 pass B (2026-12-01; engine H2Stage.E041B.events → pipeline/h2/foley.mjs): the double-deck jet outside (touchdown, reverse thrust,
+  // an engine starting, the flame-out cough, the nose gear cracking, the belly scrape, the hangar wall, the fence), the evacuation slides (bang,
+  // slide down, the dead clawing, the release), the runway edge lamps going out / coming on. SFX fill wanted (missing sources): jet-touchdown-
+  // squeal (main wheels slamming down, a tyre squeal + thump), jet-reverse-roar (reverse thrust roaring up), jet-flameout-cough (an engine
+  // coughing fire and dying), gear-collapse-crack (a nose gear leg snapping, the nose dropping), belly-scrape-grind (a jet's belly grinding
+  // across concrete and grass), hangar-wall-crash (a jet nose caving in a steel hangar wall), slide-claw-vinyl (hands clawing up a soft vinyl
+  // slide), slide-release-drop (a slide's girt released, the slide dropping away), lamps-out-clack (lamps clicking off one by one, far).
+  "jet-touchdown": { mix: "loud", opt: ["--first", "--len", "2.2"], src: ["jet-touchdown-squeal", "tyre-screech"] },
+  "jet-reverse": { mix: "loud", opt: ["--first", "--len", "2.8"], src: ["jet-reverse-roar", "jet-go-around-far", "jet-engine-spool-up"] },
+  "jet-engine-start": { mix: "loud", opt: ["--first", "--len", "2.8"], src: ["jet-engine-spool-up", "apu-start-whine"] },
+  "jet-flameout": { mix: "loud", opt: ["--first", "--len", "2.6"], src: ["jet-flameout-cough", "jet-spool-down"] },
+  "jet-gear-crack": { mix: "loud", opt: ["--first", "--len", "1.4"], src: ["gear-collapse-crack", "metal-snap-crack"] },
+  "jet-belly-scrape": { mix: "loud", opt: ["--first", "--len", "2.8"], src: ["belly-scrape-grind", "blast-door-slide", "belt-sander"] },
+  "jet-crash-wall": { mix: "loud", opt: ["--first", "--len", "2.6"], src: ["hangar-wall-crash", "screen-wall-crash", "cage-wall-collapse"] },
+  "fence-burst": { mix: "loud", opt: ["--first", "--len", "2.2"], src: ["fence-crash", "chain-link-fence-collapse"] },
+  "slide-claw": { mix: "soft", opt: ["--first", "--len", "1.6"], src: ["slide-claw-vinyl", "claw-scrape-metal"] },
+  "slide-release": { mix: "normal", opt: ["--first", "--len", "1.6"], src: ["slide-release-drop", "slide-drag"] },
+  "lamps-out-clack": { mix: "soft", opt: ["--first", "--len", "1.2"], src: ["lamps-out-clack", "lamp-block-out", "switch-click"] },
+  "lamps-on-hum": { mix: "soft", opt: ["--first", "--len", "1.2"], src: ["lamp-click-buzz", "switch-click"] },
   // H2-E037 pass A (2026-11-29; engine H2Stage.E037A.events → pipeline/h2/foley.mjs): the scissor lift, the bale wall, the baler, the garden
   // lights, the switch + arcs + power down, sprinklers, tyre cage, floor chain, pallet jack, singing toy, heater. SFX fill wanted (missing
   // sources): lift-estop-clunk (a red mushroom stop slammed), bale-thud (a pressed cardboard bale dropping), baler-press (a hydraulic baler

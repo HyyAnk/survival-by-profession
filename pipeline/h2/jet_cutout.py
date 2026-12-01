@@ -5,7 +5,7 @@ wheels are, and the pieces that move or sort on their own (the nose gear that fo
 
   python pipeline/h2/jet_cutout.py <plate.jpg> <out.json> --mode plain | twin | ink [--twin <clean.jpg>] [--region x0,y0,x1,y1]
       [--thresh 26] [--close 5] [--eps 1.2] [--grow 1] [--hole 350] [--seed x,y …] [--nose-gear x0,y0,x1,y1] [--pod name:x0,y0,x1,y1 …]
-      [--row name:x0,y0,x1,y1:n …] [--painted lit|black] [--preview <png>] [--plate-id <id>]
+      [--row name:x0,y0,x1,y1:n|auto …] [--painted lit|black] [--preview <png>] [--plate-id <id>]
 
   --mode plain  the jet ALONE on a plain strip (`jet_alone_strip`): everything that differs from the backdrop colour (sampled along the
                 region's edge) is the jet.
@@ -17,7 +17,8 @@ wheels are, and the pieces that move or sort on their own (the nose gear that fo
   --nose-gear   a box round the nose gear below the belly: the part of the jet inside it becomes `nose_gear` (it folds away).
   --pod         `near_in:x0,y0,x1,y1` / `near_out:…`: a box round a near engine pod → a `layers` piece at that pod's lane + its lip /
                 exhaust points (`pods`), so the dead standing between hull and pod are hidden by the pod and its flames sit right.
-  --row         `upper:x0,y0,x1,y1:n` a window row's first-to-last window box + the number of windows (`rows`).
+  --row         `upper:x0,y0,x1,y1:n` a window row's first-to-last window box + the number of windows (`rows`); `:auto` = find each
+                painted window in the box (`rows.<name>.xs`: door gaps keep their place; `--win-thresh` 140).
 Writes { plate, poly, hide (holes: between the gear legs, under the wing), nose, tail, ground, main, nose_gear?, layers?, pods?, rows?,
 painted? } in stage coords and prints the measured length in px. All x / y are STAGE coords.
 """
@@ -165,10 +166,25 @@ def main():
         name, b, nn = s.split(":")
         bx = box(b)
         cy = (bx[1] + bx[3]) / 2
-        n_w = int(nn)
-        w = (bx[2] - bx[0]) / max(1, n_w) * 0.62
+        xs = None
+        if nn == "auto":  # find every painted window in the box (dark outlines, closed): one x each — door gaps keep their place
+            (a0, b0), (a1, b1) = to_img(bx[:2]), to_img(bx[2:])
+            g2 = cv2.cvtColor(img[b0:b1, a0:a1], cv2.COLOR_BGR2GRAY)
+            bw = cv2.morphologyEx((g2 < arg("--win-thresh", 140, int)).astype(np.uint8) * 255, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+            cw, _ = cv2.findContours(bw, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            bb = sorted(cv2.boundingRect(c) for c in cw if cv2.boundingRect(c)[3] >= (b1 - b0) * 0.35)
+            xs = [round(-7.5 + (a0 + b[0] + b[2] / 2) * sx, 1) for b in bb]
+            n_w = len(xs)
+            w = float(np.median([b[2] for b in bb])) * sx * 0.8 if bb else 6
+        else:
+            n_w = int(nn)
+            w = (bx[2] - bx[0]) / max(1, n_w) * 0.62
         a, z = [bx[0] + w / 2, cy], [bx[2] - w / 2, cy]
+        if xs:
+            a, z = [xs[0], cy], [xs[-1], cy]
         rows[name] = {"from": a if nose_left else z, "to": z if nose_left else a, "n": n_w, "w": round(w, 1), "h": round(abs(bx[3] - bx[1]), 1)}
+        if xs:
+            rows[name]["xs"] = xs if nose_left else xs[::-1]
     if rows:
         out["rows"] = rows
     if arg("--painted"):
