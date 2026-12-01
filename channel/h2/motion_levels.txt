@@ -55,3 +55,4 @@
 49 | 2026-11-24 | boats 3-D: hulls in the plate's perspective, sea motion, wakes, paddling, the dead at the gunwale | guide/boats.md "Boats 3-D (motion 49)"
 50 | 2026-11-28 | E039 fixes: go-before-strike step-in, furniture topple front/back + stack on a toppled piece | guide/fight-matrix.md "Motion 50"
 51 | 2026-11-29 | integration pass 2026-11-29: plate doors stop hiding people (closed leaf, open leaf cuts its occluder), 2-D vehicle path | pipeline/h2/guide/set-pieces.md
+52 | 2026-12-01 | saddle combat: blows, long guns, crossbow / bow from a two-wheeler's seat | guide/saddle-combat.md

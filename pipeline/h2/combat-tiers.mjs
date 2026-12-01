@@ -94,7 +94,25 @@ export const jetBursts = (o, dur = 4) => { const out = []; for (const b of o.bur
 // (stage.js pre26), so the fight gates (tempo, variety, level, action detail) count them. Pure JSON; returns a copy of the shot.
 // motion 27 fix pass (2026-11-21): a rider's `ride_shoot` macro becomes the engine's gunfire object (actor, shots, targets) for the gates
 // (kill counts, ARMED, tempo), as stage.js pre27 makes it
+// saddle combat (motion 52, 2026-12-01): a rider's `ride_strike` reads as the `strike` step(s) the engine plans from it (one per target of a
+// `targets` list, `every` (1.25 s) apart — the engine finds each one's REAL contact as the machine passes it, and saddle-check.mjs judges the
+// real kill spacing against the level: FAST); a plain `strike` on a rider is one already
 export function m27Shot(s) {
+  const st0 = s && s.stage;
+  if (st0 && Array.isArray(st0.actors) && st0.actors.some((a) => (a.do || []).some((q) => q.ride_strike))) {
+    const actors = st0.actors.map((a) => {
+      if (!(a.do || []).some((q) => q.ride_strike)) return a;
+      const out = [];
+      for (const q of a.do) {
+        if (!q.ride_strike) { out.push(q); continue; }
+        const { ride_strike: K, ...rest } = q, list = Array.isArray(K.targets) && K.targets.length ? K.targets : [K.target];
+        const { targets, ...K1 } = K;
+        list.forEach((g, i) => out.push({ ...(i ? {} : rest), t: +(q.t + i * (K.every ?? 1.25)).toFixed(3), strike: { weight: /^(head|face|neck)$/.test(K.pt || "head") && K.kill !== false ? "kill" : "heavy", ...K1, target: g, ...(list.length > 1 ? { window: 4 } : {}), _saddle: true } }));
+      }
+      return { ...a, do: out.sort((x, y) => x.t - y.t) };
+    });
+    s = { ...s, stage: { ...st0, actors } };
+  }
   const st = s && s.stage; if (!st || !Array.isArray(st.actors) || !st.actors.some((a) => (a.do || []).some((q) => q.ride_shoot))) return s;
   const objects = [...(st.objects || [])];
   for (const a of st.actors) for (const q of a.do || []) {

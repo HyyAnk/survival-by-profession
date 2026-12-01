@@ -318,6 +318,7 @@ for (const s of shots) {
     for (const w of S._rswarn || []) W(s.id, `restraints: ${w}`); // bound actors (stage.js "RESTRAINTS PASS", guide/restraints.md): a go past a chain, blows mapped for tied hands, a free without a binding, front ↔ back without step_through
     for (const w of S._clwarn || []) W(s.id, `climb: ${w}`); // cross / climb / press (stage.js "CLIMB / CROSS PASS", guide/climbing.md): an unknown obstacle, a climb the injury forbids, too high alone, a long gun with no sling, the dead climbing — the full gate is pipeline/h2/cross-check.mjs
     for (const w of S._dkwarn || []) W(s.id, `dark: ${w}`); // darkness pass (99zd_dark.js, guide/darkness.md)
+    for (const w of S._sd52warn || []) W(s.id, `saddle combat (motion 52): ${w}`); // ride_strike / ride_shoot / shoot from a two-wheeler's seat (99zi_saddle52.js, guide/saddle-combat.md): out of reach, an unknown target
     for (const w of S._trwarn || []) W(s.id, `trap: ${w}`); // trap kit (99zg_traps.js, guide/traps.md)
     for (const w of S._tlwarn || []) W(s.id, `timelapse: ${w}`); // time-lapse (99zf_timelapse.js, guide/timelapse.md)
     for (const w of S._scwarn || []) W(s.id, `scav: ${w}`); // scavenge kit (99ze_scavenge.js, guide/scavenge.md)

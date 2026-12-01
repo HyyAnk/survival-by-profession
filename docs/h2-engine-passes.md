@@ -130,6 +130,28 @@ Each level is also a per-shot field for an older level — `guide/everyday-actin
   take; an attacker → target offset that moved more than max(8 px, 0.06 figure heights) keeps the cut at that boundary
   (`melee-reach:<a>><t>(<px>)`). E039 trial: 302 → 318 shots fused, 17 melee boundaries kept by the guard.
 
+## Motion 52 (2026-12-01): saddle combat — fighting from a two-wheeler's seat
+
+Owner 2026-12-01: "làm engine chiến đấu trên yên xe". Before: on the motion-27 two-wheelers only `ride_shoot` (a one-hand pistol) and
+`ride_kick`; a `strike` or a crossbow `shoot` on a rider stood him up on the machine (full-body poses), a long gun was held like a pistol.
+- **Engine** `channel/h2/src/stage/99zi_saddle52.js` (gate `S.m52`; `H2_SADDLE`, `H2Stage.SADDLE { summary, events, jointsAt, toWorld, toFig }`):
+  mount PRE hook `saddle52` (registered last → runs before the motion-27 pass: a rider's `ride_shoot` / `ride_strike` / `strike` / `combo` /
+  crossbow `shoot` / `span` inside its ride → the kit's own keys `sd_*`; a bow `shoot` gets `move: true`), mount POST hook (after motion 27 set
+  ride / rideOn: `_ride13` for a rider who mounted in this shot, the plan `A._sd52 { blows, aims, spans, bows }`, gunfire objects
+  `turn: false` + `aim: false` for long guns, bolts into `S._arrows24` with `from` = the real muzzle, the targets' `hit` steps, OBJ `sd_trail`),
+  joints hook `saddle52` (last in the chain; pure in t): the torso turned about the hip, arm 1 from two angles (the weapon lies along the
+  forearm — an upright-carry tool gets `upright: false`), arm 0 on the gun / the handle / back on the bar, `J.aim`, the pillion's rise on the
+  pegs (knees re-solved) and its z in front of the driver, the head with the blow (`lookBack27`). Contact time = a scan of the rider's frame
+  (`rideSpot13` → the 3-D seat, scale, face, tilt) against the target's aim-model point: full reach, the head ahead of the shoulder, the same
+  depth (scale within 20 %), nearest the written t. One line in `96_motion_24_27_3d.js`: `TW27_SPOT` also returns `rot` / `thrown`.
+- **Pipeline** `saddle-check.mjs` (REACH / MISS / BORE / FAST / M52 / WARN; in h2-merge's QA gates when a two-wheeler is in the episode, in
+  h2-gate's block tier), `combat-tiers.mjs m27Shot` (`ride_strike` → strikes for the fight gates), `fight-tempo.mjs` (a rider on a moving
+  two-wheeler is busy), `foley.mjs` (a bolt's `_by` shooter, the saddle crank; blows / rounds / falls come from the engine's own hits),
+  `validate.mjs` (`S._sd52warn`), `preview.mjs --times <shot>@<s>,…` (exact frames).
+- **Checked**: `regress.mjs compare` — every stored set identical to main (the two sets that differ, e040_A / e040_B, differ the same way on
+  main's engine); `h2-smoke` passes; demo `H2-E038/h2/_demo/saddle52_gen.mjs` (12 shots) clean in `saddle-check`, `validate`, `nan-scan`.
+- Guide `pipeline/h2/guide/saddle-combat.md` (steps, blocking, recipes, known limits). Not built: crowd targets, horses, level-shaped misses.
+
 ## Darkness + light beams (2026-11-28, no motion level, opt-in)
 
 - **Engine** `channel/h2/src/stage/99zd_dark.js` (+ one export line in `94a_motion_28_30.js`: `H2_M29.lights` = the motion-29 light list,

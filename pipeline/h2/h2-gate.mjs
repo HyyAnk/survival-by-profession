@@ -38,6 +38,7 @@ const BLOCK_CODES = {
   "fight-read": new Set(["SKATE", "FLIP", "OVERLAP", "FIRE", "JITTER", "SLOW"]),
   "board-check": new Set(["SEATPOP", "TWIN", "SEAT", "NODOOR", "MOVING", "WARN"]),
   "boat-check": new Set(["OFFBOARD", "LAND"]),
+  "saddle-check": new Set(["REACH", "BORE", "MISS", "M52"]), // saddle combat (motion 52): a blow / round from a two-wheeler's seat that does not land
   "dark-check": new Set(["NOLIGHT", "UNSEEN", "HERO", "PLATE"]),
   "bound-check": new Set(["PROP", "CHAIN", "BLOW", "ERROR"]),
   "lock-check": new Set(["OPEN", "STATE", "THRU"]),
@@ -111,6 +112,7 @@ function loadGateItems(dir) {
     ["dark-check", "dark_check.json"],
     ["boat-check", "boat_check.json"],
     ["board-check", "board_check.json"],
+    ["saddle-check", "saddle_check.json"],
     ["text-fit", "text_fit.json"],
     ["bound-check", "bound_check.json"],
     ["pop-check", "pop_check.json"],

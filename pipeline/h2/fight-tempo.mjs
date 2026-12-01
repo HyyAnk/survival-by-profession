@@ -187,7 +187,10 @@ for (const f of partFiles) {
     }
     // riding a rope / a vehicle: the object moves him (counted as action while it lasts)
     for (const o of objs) if ((o.type === "rope_drop" && (hero.ride === o.id)) ) { const ys = o.y || []; if (ys.length) iv.push([ys[0][0], ys[ys.length - 1][0]]); for (const b of o.brake || []) iv.push([b, b + 0.7]); for (const w of o.swing || []) iv.push([w.at, w.at + (w.dur || 1.6)]); }
-    {
+    { // saddle combat (motion 52, guide/saddle-combat.md): on a two-wheeler that moves the rider charges / passes / flees — action while it moves
+      const vo = typeof hero.ride === "string" ? objs.find((o) => o.type === "vehicle" && o.id === hero.ride && /^(motorbike|police_bike|dirt_bike|scooter|bicycle)$/.test(o.kind || "")) : null;
+      if (vo && vo.path && Array.isArray(vo.path.points)) { const a = pct(vo.path.at ?? 0, dur); iv.push([a, a + (vo.path.dur ?? dur)]); }
+      if (vo) for (const m of vo.moves || []) { const a = pct(m.at ?? 0, dur); iv.push([a, a + (m.dur || 2)]); }
     }
     for (const o of heroFire) for (const t of roundTimes(o, dur, actors)) iv.push([t - 0.25, t + 0.3]);
     // 2026-11-22: spraying an extinguisher (ext_blast following him) is action; a slam, the motion-26 steps and the loadout steps too;
