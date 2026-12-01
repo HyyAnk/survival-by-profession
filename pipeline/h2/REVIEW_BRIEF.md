@@ -59,8 +59,10 @@ Scene kits (DARK / LOOT / DAYS / TRAP): the dark scene shows its light cutting t
 shows the hand taking each thing, the days-pass shot reads the days (light + tally + chores), the trap is set on screen and then springs.
 
 ## Fix, then report
-Edit only `h2/parts/pNN.json` (and `h2/inserts.d/pNN.json` for its inserts). Never shared files (rig.js, stage.js, cast.json,
-plates*, fg/, shots.json, other parts). `node pipeline/h2/validate.mjs <ep dir> --file h2/parts/pNN.json` must end with 0 errors;
+**Gates in ONE call (token pass 2026-12-01):** `node pipeline/h2/part-gates.mjs <ep dir> --part N` runs every gate named in A–G (and
+the kit gates the part needs) at once and prints only problems — never call them one by one; while fixing one gate re-run it with
+`--only <name>`. Edit only `h2/parts/pNN.json` (and `h2/inserts.d/pNN.json` for its inserts). Never shared files (rig.js, stage.js, cast.json,
+plates*, fg/, shots.json, other parts). part-gates must end with validate at 0 errors and the other gates clean;
 explain every warning you keep. If the engine cannot do something, stage the closest honest picture and report it.
 Report (short): shots changed (id + what was wrong → what you did); weak spots left, each with its shot id AND its video time
 mm:ss (the part pack prints it) and why; engine gaps; contact-sheet paths.

@@ -1,0 +1,160 @@
+#!/usr/bin/env node
+// part-gates — every per-part QA gate in ONE call, printing only what is wrong (token pass 2026-12-01).
+//
+// Planners, reviewers and fight agents used to run 10–15 gates one by one (validate, threat-check, fight-tempo, fight-variety,
+// fight-level, action-detail, reach-check, tired-check, fight-read, carry, director-check, the kit gates …): each call is one more
+// agent turn that re-reads a 300k-token context. This runs the gates the part needs concurrently (≤ 4 workers, throttled like
+// h2-merge) and prints one block per gate with problems, then one line for the clean / skipped ones.
+//
+//   node pipeline/h2/part-gates.mjs <ep dir> --part N                       part file h2/parts/pNN.json
+//   node pipeline/h2/part-gates.mjs <ep dir> --file h2/parts/_fight_F05.json  a fragment (fight agents) or any part file
+//        [--only a,b] [--skip a,b] [--max 15] [--workers N] [--all-warnings] [--list]
+//
+// Exit 1 when any gate reports a problem or crashes. A gate's own command (printed with its problems) shows the full detail.
+// Gates are read-only; none writes the h2/*.json reports h2-merge keeps (no --json). text-fit, framing and foley read the merged
+// shots.json, so they stay in h2-merge. Feature gates run only when the part uses the feature (gate-features.mjs, as h2-merge).
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { gateFeatures } from "./gate-features.mjs";
+import { castHasInjury } from "./injury-lib.mjs";
+import { loadPlatesMeta } from "./data.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const argv = process.argv.slice(2);
+const opt = (k, d = null) => { const i = argv.indexOf(k); return i >= 0 && argv[i + 1] != null ? argv[i + 1] : d; };
+const flag = (k) => argv.includes(k);
+const dir = argv.find((a, i) => !a.startsWith("--") && !(i > 0 && argv[i - 1].startsWith("--") && !["--list", "--all-warnings"].includes(argv[i - 1])));
+const PART = opt("--part");
+let FILE = opt("--file");
+const MAX = Math.max(3, Number(opt("--max", 15)) || 15);
+const only = (opt("--only") || "").split(",").filter(Boolean);
+const skip = (opt("--skip") || "").split(",").filter(Boolean);
+
+// name, script, args (rel = the part file path as given), feature switch, part-mode only, ok-regex for gates that exit 0 on problems
+const GATES = [
+  { name: "validate", script: "validate.mjs", args: (f) => ["--file", f], on: () => true },
+  { name: "threat-check", script: "threat-check.mjs", args: (f) => ["--file", f], on: () => true },
+  { name: "director-check", script: "director-check.mjs", args: (f) => ["--file", f], on: () => true },
+  { name: "fight-read", script: "fight-read.mjs", args: (f, n) => ["--check", "--part", n], on: (x) => x.fight, partOnly: true },
+  { name: "action-detail", script: "action-detail.mjs", args: (f) => ["--file", f], on: (x) => x.fight },
+  { name: "fight-tempo", script: "fight-tempo.mjs", args: (f) => ["--file", f], on: (x) => x.fight },
+  { name: "fight-level", script: "fight-level.mjs", args: (f) => ["--file", f], on: (x) => x.fight },
+  { name: "fight-variety", script: "fight-variety.mjs", args: (f) => ["--file", f], on: (x) => x.fight },
+  { name: "reach-check", script: "reach-check.mjs", args: (f) => ["--file", f], on: (x) => x.fight },
+  { name: "carry", script: "carry.mjs", args: (f, n) => ["--check", "--parts", n], on: () => true, partOnly: true, ok: /^0 boundary problem/m },
+  { name: "pop-check", script: "pop-check.mjs", args: (f, n) => ["--check", "--part", n], on: (x) => x.showHide, partOnly: true },
+  { name: "tired-check", script: "tired-check.mjs", args: (f) => ["--file", f], on: (x) => x.tired },
+  { name: "pose-pops", script: "pose-pops.mjs", args: (f) => ["--file", f], on: (x) => x.lie },
+  { name: "injury-check", script: "injury-check.mjs", args: (f) => ["--file", f], on: (x) => x.injury },
+  { name: "cross-check", script: "cross-check.mjs", args: (f) => ["--file", f], on: (x) => x.cross, ok: /clean|no obstacles|no climbs/i },
+  { name: "push-check", script: "push-check.mjs", args: (f) => ["--file", f], on: (x) => x.push },
+  { name: "stealth-check", script: "stealth-check.mjs", args: (f) => ["--file", f], on: (x) => x.stealth },
+  { name: "weather-check", script: "weather-check.mjs", args: (f) => ["--file", f], on: (x) => x.weather },
+  { name: "dark-check", script: "dark-check.mjs", args: (f) => ["--file", f], on: (x) => x.dark },
+  { name: "boat-check", script: "boat-check.mjs", args: (f) => ["--file", f], on: (x) => x.boat },
+  { name: "board-check", script: "board-check.mjs", args: (f) => ["--file", f], on: (x) => x.board },
+  { name: "saddle-check", script: "saddle-check.mjs", args: (f) => ["--file", f], on: (x) => x.saddle },
+  { name: "lock-check", script: "lock-check.mjs", args: (f) => ["--file", f], on: (x) => x.lock },
+  { name: "bound-check", script: "bound-check.mjs", args: (f) => ["--file", f], on: (x) => x.bound },
+  { name: "fire-check", script: "fire-check.mjs", args: (f) => ["--file", f], on: (x) => x.fire },
+];
+// slowest first so the pool finishes sooner (fight-read ≈ 60 s, carry / pop-check / action-detail / threat-check 15–30 s)
+const HEAVY = ["fight-read", "pop-check", "carry", "action-detail", "threat-check", "validate"];
+
+if (flag("--list")) { for (const g of GATES) console.log(g.name.padEnd(15), g.partOnly ? "(--part only)" : ""); process.exit(0); }
+if (!dir || (!PART && !FILE)) {
+  console.error("usage: part-gates.mjs <ep dir> (--part N | --file h2/parts/<file>.json) [--only a,b] [--skip a,b] [--max 15] [--workers N] [--all-warnings] [--list]");
+  process.exit(2);
+}
+const pad2 = (n) => String(n).padStart(2, "0");
+if (!FILE) FILE = `h2/parts/p${pad2(PART)}.json`;
+const abs = path.isAbsolute(FILE) ? FILE : path.join(dir, FILE);
+if (!fs.existsSync(abs)) { console.error(`part-gates: no ${FILE}`); process.exit(2); }
+let doc;
+try { doc = JSON.parse(fs.readFileSync(abs, "utf8")); } catch (e) { console.error(`part-gates: ${FILE} is not valid JSON — ${e.message}`); process.exit(1); }
+const shots = Array.isArray(doc) ? doc : doc.shots || [];
+const partNo = PART || (doc && doc.part != null ? String(doc.part) : (FILE.match(/[\\/]p(\d+)\.json$/) || [])[1]);
+const isPartFile = /[\\/]p\d+\.json$/.test(FILE.replace(/\\/g, "/")) || (!opt("--file") && PART);
+const partN = partNo != null ? String(Number(partNo)) : null;
+
+const readJson = (p, d) => { try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch { return d; } };
+const cast = readJson(path.join(dir, "h2", "cast.json"), { characters: {} });
+const stageBlob = shots.filter((s) => s && s.stage).map((s) => JSON.stringify(s.stage)).join("\n");
+const feat = gateFeatures(stageBlob, Object.values(loadPlatesMeta(dir) || {}), castHasInjury(cast));
+
+const skipped = [], partOnlySkipped = [];
+const active = [];
+for (const g of GATES) {
+  if (only.length && !only.includes(g.name)) continue;
+  if (skip.includes(g.name)) continue;
+  if (!g.on(feat)) { skipped.push(g.name); continue; }
+  if (g.partOnly && !isPartFile) { partOnlySkipped.push(g.name); continue; }
+  active.push(g);
+}
+active.sort((a, b) => ((HEAVY.indexOf(a.name) + 1 || 99) - (HEAVY.indexOf(b.name) + 1 || 99)));
+
+// workers: ≤ 4, 2 under < 4 GB free RAM or a live GPU lock, 1 under < 2 GB (as h2-merge)
+const freeGb = os.freemem() / 1024 ** 3;
+let gpuBusy = false;
+try {
+  const lockPath = process.env.SBP_GPU_LOCK_FILE || path.join(os.homedir(), ".cache", "sbp", "gpu.lock");
+  if (fs.existsSync(lockPath)) { const lk = JSON.parse(fs.readFileSync(lockPath, "utf8")); if (lk && Number.isInteger(lk.pid)) { try { process.kill(lk.pid, 0); gpuBusy = true; } catch {} } }
+} catch {}
+const maxConc = freeGb < 2 ? 1 : freeGb < 4 || gpuBusy ? 2 : 4;
+const CONC = Math.max(1, Math.min(4, maxConc, Number(opt("--workers")) || Number(process.env.SBP_QA_WORKERS) || maxConc));
+
+const run = (g) => new Promise((resolve) => {
+  const t0 = Date.now();
+  const args = [path.join(HERE, g.script), dir, ...g.args(FILE, partN)];
+  const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"] });
+  let stdout = "", stderr = "";
+  child.stdout.on("data", (d) => { stdout += d; });
+  child.stderr.on("data", (d) => { stderr += d; });
+  child.on("close", (status) => resolve({ g, status: status ?? 1, stdout, stderr, ms: Date.now() - t0 }));
+  child.on("error", (err) => resolve({ g, status: 1, stdout, stderr: err.message, ms: Date.now() - t0 }));
+});
+const t0 = Date.now();
+const results = [];
+{
+  const queue = active.slice();
+  await Promise.all(Array.from({ length: Math.min(CONC, queue.length) }, async () => { while (queue.length) results.push(await run(queue.shift())); }));
+}
+
+const cmdOf = (g) => `node pipeline/h2/${g.script} <ep> ${g.args(FILE, partN).join(" ")}`;
+const lines = (s) => (s || "").split(/\r?\n/).map((l) => l.replace(/\s+$/, "")).filter((l) => l.trim());
+const clean = [], bad = [];
+for (const g of GATES) {
+  const r = results.find((x) => x.g === g);
+  if (!r) continue;
+  const out = lines(r.stdout), err = lines(r.stderr);
+  const crashed = r.status !== 0 && (r.status > 1 || /^s+ats/m.test(r.stderr));
+  let problem = r.status !== 0 || (g.ok && !g.ok.test(r.stdout));
+  let rows = out;
+  if (g.name === "validate") {
+    // validate: errors fail it; warnings are listed (capped) so the planner sees them without --verbose noise
+    const warn = out.filter((l) => /^\s*!/.test(l));
+    const sum = out.filter((l) => /\d+ errors? · \d+ warnings?/.test(l)).pop() || out[out.length - 1] || "";
+    if (!problem && warn.length && !flag("--all-warnings")) { rows = [...warn.slice(0, Math.min(MAX, 10)), ...(warn.length > 10 ? [`… ${warn.length - 10} more warnings — run: %CMD% --verbose`] : []), sum]; problem = "warn"; }
+    else if (problem) rows = [...out.filter((l) => /error|^\s*!/i.test(l)).slice(0, MAX - 1), sum];
+    else if (warn.length) { rows = [...warn, sum]; problem = "warn"; }
+  }
+  if (!problem) { clean.push(`${g.name} ${(r.ms / 1000).toFixed(0)}s`); continue; }
+  if (crashed || (r.status !== 0 && !out.length)) rows = [`CRASH (exit ${r.status}): ${err.slice(-3).join(" | ") || "no output"}`];
+  else if (g.name !== "validate" && rows.length > MAX) rows = [...rows.slice(0, MAX - 2), `… ${rows.length - MAX + 1} more lines — run: %CMD%`, rows[rows.length - 1]];
+  bad.push({ g, warnOnly: problem === "warn", rows: rows.map((l) => l.replace("%CMD%", cmdOf(g))), ms: r.ms });
+}
+
+const label = isPartFile ? `part ${partN}` : FILE;
+for (const b of bad) {
+  console.log(`${b.warnOnly ? "~" : "✗"} ${b.g.name} (${(b.ms / 1000).toFixed(0)}s)${b.warnOnly ? " — warnings only" : ""}`);
+  for (const l of b.rows) console.log(`    ${l.length > 260 ? l.slice(0, 260) + " …" : l}`);
+}
+const failing = bad.filter((b) => !b.warnOnly);
+if (clean.length) console.log(`clean: ${clean.join(", ")}`);
+if (skipped.length) console.log(`not needed (feature absent): ${skipped.join(", ")}`);
+if (partOnlySkipped.length) console.log(`part file only (run after splicing into the part, or h2-merge): ${partOnlySkipped.join(", ")}`);
+console.log(`part-gates · ${label} · ${shots.length} shots · ${failing.length ? `${failing.length} gate(s) with problems: ${failing.map((b) => b.g.name).join(", ")}` : "all clean"} · ${((Date.now() - t0) / 1000).toFixed(0)} s, ${CONC} worker${CONC === 1 ? "" : "s"}`);
+process.exit(failing.length ? 1 : 0);

@@ -16,8 +16,9 @@ Rules live in CLAUDE.md (already loaded in your context) and the guide — the e
 
 ## Work
 Write only your `h2/parts/pNN.json` (+ `h2/fights/<shot>.fight.json`, `h2/inserts.d/pNN.json` for your shots).
-`node pipeline/h2/validate.mjs <ep> --file h2/parts/pNN.json` → `node pipeline/h2/preview.mjs <ep> --file h2/parts/pNN.json --tag pNN`
-once (contact sheet first, single frames only where a shot looks wrong) → fix → stop. Every part with the dead on screen:
+`node pipeline/h2/part-gates.mjs <ep> --part N` (ALL the gates below in one call, only problems printed; `--only <name>` to re-run one
+while fixing — never call the gates one by one: token pass 2026-12-01) → `node pipeline/h2/preview.mjs <ep> --file h2/parts/pNN.json --tag pNN`
+once (contact sheet first, single frames only where a shot looks wrong) → fix → stop. The gates it runs: every part with the dead on screen:
 `threat-check.mjs <ep> --part N` clean (§3 rule 11, `guide/threat-staging.md`). Fight parts: `fight-tempo.mjs`,
 `fight-variety.mjs`, `fight-level.mjs`, `action-detail.mjs` (`--part N`) and `reach-check.mjs --file …` clean; a part with a fight or a
 mass kill meets `guide/action-detail.md` (owner 2026-11-19: contact on screen, no idle figures, natural heaps, four mass-kill phases). Every

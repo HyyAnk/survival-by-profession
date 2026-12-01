@@ -111,8 +111,9 @@ new engine pass goes into its module (or a new one listed in the core's table), 
    figure crosses or climbs is measured the same way into `plates_meta[plate].obstacles` (`obstacle_zoom.py`; guide/climbing.md).
 6. **Plan**: one `h2/parts/pNN.json` per script part (H2_SHOT_GUIDE §2–§5; detailed motion on every action line — fight/mocap
    poses, small acting, living crowds: §3 rule 10, owner 2026-11-02; parallel agents, 1–2 parts each; each
-   validates + previews its shots: `node pipeline/h2/validate.mjs <dir> --file h2/parts/pNN.json`,
-   `node pipeline/h2/preview.mjs <dir> --file … --tag pNN`). **Planner brief = `pipeline/h2/PLAN_BRIEF.md` (standard) + the episode's
+   runs every gate in ONE call `node pipeline/h2/part-gates.mjs <dir> --part N` (or `--file <fragment>`; prints only problems) + previews:
+   `node pipeline/h2/preview.mjs <dir> --file … --tag pNN`). **Spawn H2 agents with the lean types in `.claude/agents/`** (token pass
+   2026-12-01: only Read/Edit/Write/Bash/Grep/Glob, same model): `subagent_type` `h2-planner` · `h2-reviewer` · `h2-fight` · `h2-engine` — never `general-purpose`. **Planner brief = `pipeline/h2/PLAN_BRIEF.md` (standard) + the episode's
    `h2/plan_brief.md` with its FACTS ONLY (cast/prop continuity by day, plate flaws + spots, key beats) — never a copy of rules already in
    CLAUDE.md or the guide (owner 2026-11-09).** **Plan brief = token budget (2026-11-04: planners were ~half of all
    tokens):** its "Read first" names the core + `ENGINE_INDEX.md` + only the modules each part needs (e.g. "P5: fights-combat,

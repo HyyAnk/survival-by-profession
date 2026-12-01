@@ -30,8 +30,9 @@ The bar: `pipeline/h2/guide/action-detail.md` (owner 2026-11-19: "mass kills and
 4. Write ONLY `h2/parts/_fight_<ID>.json` = `{ "part": N, "shots": [ …every shot id of your range… ] }` (+ a generator
    `h2/fights/<ID>_gen.mjs` — edit it and re-run, never the JSON by hand afterwards; + `h2/fights/<shot>.fight.json` for fight-gen;
    + `h2/inserts.d/<ID>.json`; + `diagram_art` for a RULE card in the range). Stages at the episode's motion level.
-5. Gates (`--file h2/parts/_fight_<ID>.json`, output `| tail -n 40`): `validate.mjs` (0 errors) · `fight-tempo.mjs` · `fight-level.mjs`
-   · `fight-variety.mjs` · `reach-check.mjs` · `threat-check.mjs` · **`action-detail.mjs`** — all clean, or each kept line explained.
+5. Gates in ONE call: `node pipeline/h2/part-gates.mjs <ep> --file h2/parts/_fight_<ID>.json` (runs `validate` (0 errors) · `fight-tempo` ·
+   `fight-level` · `fight-variety` · `reach-check` · `threat-check` · **`action-detail`** · director + the kit gates, only problems printed;
+   `--only <name>` to re-run one while fixing; never call them one by one) — all clean, or each kept line explained.
 6. Preview `node pipeline/h2/preview.mjs <ep> --file h2/parts/_fight_<ID>.json --tag <id> --shots <≤ 4 ids> --at 0.15,0.4,0.65,0.9`
    (contact sheet first; full frames for a doubtful blow, a contact beat, a heap). LOOK and fix until it reads as one continuous,
    logical, decisive and DETAILED flow.
