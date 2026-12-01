@@ -61,8 +61,8 @@
           const d = Math.hypot(cs.x - x, (cs.y - y) * 1.6);
           if (why.nearest == null || d < why.nearest) why.nearest = Math.round(d);
           if (d > R) { why.far++; return; }
-          // the go that follows the hand-off must stay a run (≤ 3.6 heights / s from the member's place), never a skid across the frame
-          if (nextGo && Math.hypot(nextGo.to[0] - cs.x, nextGo.to[1] - cs.y) / Math.max(0.15, nextGo.dur ?? 1) > 3.6 * 100 * as * ((A.spec && A.spec.height) || 1)) { why.fast++; return; }
+          // the go that follows the hand-off must stay a run (≤ 3.6 heights / s for the dead, 2.8 for the living — fight-read RUSH is 3.2), never a skid
+          if (nextGo && Math.hypot(nextGo.to[0] - cs.x, nextGo.to[1] - cs.y) / Math.max(0.15, nextGo.dur ?? 1) > (wantZ ? 3.6 : 2.8) * 100 * as * ((A.spec && A.spec.height) || 1)) { why.fast++; return; }
           const same = wantZ && m.F && m.F.spec && baseU(m.F.spec.id || "").split(":")[0] === baseU(A.who) ? 0.85 : 1; // the same variant a little nearer
           if (!best || d * same < best.score) {
             const face = cs.mv && cs.mv.u < 1 && Math.abs(cs.mv.tx - cs.mv.sx) > 2 ? (cs.mv.tx > cs.mv.sx ? 1 : -1) : cs.phased && cs.P.face !== undefined ? (Array.isArray(cs.P.face) ? (cs.P.face[0] >= cs.x ? 1 : -1) : cs.P.face) : cs.dir || m.face;

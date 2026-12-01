@@ -559,7 +559,7 @@ Owner 2026-12-01 (H2-E040, 483 POPIN + 65 VANISH in its last gates: "sửa tri�
 had no hand-off. Write one of these instead (pop-check exempts each; `pipeline/h2/pop-check.mjs` header):
 - **Out of / into a crowd** — actor `enter: { from: "crowd", crowd?: <crowd index | id>, r?: px, at?: s, look?: "crowd" | "actor" }`: at its
   entry (`at`, else its first `show`) the crowd member nearest its spot (within r: max(180 px, 1.6 heights); same kind; not killed / shot;
-  scale ±25 %; the go after it stays ≤ 3.6 heights / s) leaves the crowd and the actor starts in its place, facing its way — a nameless dead
+  scale ±25 %; the go after it stays ≤ 3.6 heights / s, 2.8 for the living) leaves the crowd and the actor starts in its place, facing its way — a nameless dead
   actor also takes the member's look (`look: "actor"` keeps its own); no go after it → a short run (dead) / walk (living) to the planned spot.
   `exit: { into: "crowd", crowd?, r?, at?, blend?: 0.8 }` = the mirror at its last `hide`: the nearest member (held out until then) slides from
   the actor's spot into its crowd place. Keep the `hidden` + `show` / `hide` steps: the keys only change what happens at them. In a Master

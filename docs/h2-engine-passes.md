@@ -245,7 +245,7 @@ carry boundary. The planners never ran `pop-check` (it came after them) and no b
 - **Engine** `channel/h2/src/stage/99zj_unpop.js` (mount post hook `unpop`, registered last = runs after every other post hook; a chained
   crowd hook `C._e25` marked `__unpop`, safe on a re-mount): actor `enter: { from: "crowd", crowd?, r?, at?, look? }` /
   `exit: { into: "crowd", crowd?, r?, at?, blend? }` — the member choice (nearest within max(180 px, 1.6 heights), same kind, not killed /
-  shot by the gun pass / swarming, scale ±25 %, the following go ≤ 3.6 heights / s; the same variant counted 15 % nearer) is made once at
+  shot by the gun pass / swarming, scale ±25 %, the following go ≤ 3.6 heights / s (living 2.8: under fight-read RUSH); the same variant counted 15 % nearer) is made once at
   mount on the crowd's own clock; crowdKills is called with its cache restored (never a cache the later passes did not make). Enter: the
   actor starts at the member's spot and facing (a hidden pre-go gets a 0.01 s teleport go instead), a nameless dead actor (world variant, no
   body edits) is rebuilt with the member's spec, the member is hidden from then on; no go within 0.6 s → a run (dead, 2.4 h/s) / walk
@@ -265,3 +265,6 @@ carry boundary. The planners never ran `pop-check` (it came after them) and no b
   first and kept only when pop-check no longer flags that figure; contacts / strikes untouched (only the entering / leaving actor's show /
   first go / hide change). Lists what no rule fixes (hand fixes). Briefs: PLAN / REVIEW / FIGHT_BRIEF require pop-check POPIN / VANISH +
   fight-read SLOW clean, fixers unpop / unslow / unjig. Guide `pipeline/h2/guide/everyday-acting.md` "Entrances and exits".
+- **Proof (H2-E040, published — read-only test bed; scratch copy `h2/_unpop/ep/`)**: pop-check --check 485 POPIN · 52 VANISH → 91 · 2 after
+  `unpop --write` (441 fixed: crowd 197, door 94, cover 41, edge 65, out 25, body stays 17, fade 2; 96 listed, every row left is on the
+  list, no new row); regress sets identical, h2-smoke PASS.
