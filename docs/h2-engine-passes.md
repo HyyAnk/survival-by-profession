@@ -266,10 +266,12 @@ carry boundary. The planners never ran `pop-check` (it came after them) and no b
   first and kept only when pop-check no longer flags that figure; contacts / strikes untouched (only the entering / leaving actor's show /
   first go / hide change). Lists what no rule fixes (hand fixes). Briefs: PLAN / REVIEW / FIGHT_BRIEF require pop-check POPIN / VANISH +
   fight-read SLOW clean, fixers unpop / unslow / unjig. Guide `pipeline/h2/guide/everyday-acting.md` "Entrances and exits".
-- **Proof (H2-E040, published — read-only test bed; scratch copy `h2/_unpop/ep/`)**: pop-check --check 485 POPIN · 52 VANISH → 76 · 5 after
-  `unpop --write` (459 fixed: crowd 164, door 102, cover 55, edge 98, out 21, body stays 17, fade 2; 78 listed for a hand fix — 73 POPIN
-  with no room before the arrival / no rule that clears it, 4 hide-and-show teleports, 1 continuing take actor; 78 of the 81 rows left are
-  on the list, 3 fixed on the mounted take came back after the re-fuse, no new row); every stored regress set identical; h2-smoke PASS.
-  Lessons kept in the rules: a hand-off nearer the target made the run SLOW, one on the other side turned the hero round (FLIP), a run-in
-  from the other side arrived facing away (the striker skated to its back) — now rejected / turned on arrival; run-ins are timed on the
-  figure's size along the whole path.
+- **Proof (H2-E040, published — read-only test bed; scratch copy `h2/_unpop/ep/`)**: pop-check --check 485 POPIN · 52 VANISH (464 · 52
+  without the 21 drop_down false positives) → 65 · 5 after `unpop --write` (449 fixed: crowd 164, door 102, cover 55, edge 88, out 21,
+  body stays 17, fade 2; 67 listed for a hand fix — 62 POPIN with no room before the arrival / no rule that clears it, 4 hide-and-show
+  teleports, 1 continuing take actor; 67 of the 70 rows left are on the list, 3 fixed on the mounted take came back after the re-fuse, no
+  new row); fight-read --check 80 → 59 rows (23 SLOW gone, 2 new SLOW: sh_s3_067_2 c31, sh_s9_029 c7 — fix with unslow);
+  regress: every stored set identical except e040_A / e040_B, which differ the same on main's engine (pre-existing); h2-smoke PASS.
+  Lessons kept in the rules: a hand-off nearer the target made the run SLOW, one on the other side turned the hero round (FLIP), a turn on
+  arrival is a FLIP too, a run-in laid over a `drop_down` fought it (the striker skated) — all rejected; run-ins are timed on the figure's
+  size along the whole path.
