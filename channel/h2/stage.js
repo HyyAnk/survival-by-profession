@@ -67763,7 +67763,7 @@
       const plate = S.plate, wantZ = isZU(A), list = crowdsU(S, E.crowd, wantZ);
       const fh = 100 * (A.s || scaleAt(plate, y, x, A.ground) * (A.scale || 1)) * ((A.spec && A.spec.height) || 1);
       const R = E.r ?? Math.max(180, 1.6 * fh);
-      let best = null; const why = { crowds: list.length, killed: 0, shot: 0, swarm: 0, scale: 0, far: 0, fast: 0, nearest: null };
+      let best = null; const why = { crowds: list.length, killed: 0, shot: 0, swarm: 0, scale: 0, far: 0, fast: 0, slow: 0, side: 0, nearest: null };
       for (const { cw, k } of list) {
         const C = cw.C, had = Object.prototype.hasOwnProperty.call(C, "_kills"), K0 = C._kills;
         let K = null; try { K = crowdKills(C, cw.m); } catch (e) { K = null; }
@@ -67781,7 +67781,14 @@
           if (why.nearest == null || d < why.nearest) why.nearest = Math.round(d);
           if (d > R) { why.far++; return; }
           // the go that follows the hand-off must stay a run (≤ 3.6 heights / s for the dead, 2.8 for the living — fight-read RUSH is 3.2), never a skid
-          if (nextGo && Math.hypot(nextGo.to[0] - cs.x, nextGo.to[1] - cs.y) / Math.max(0.15, nextGo.dur ?? 1) > (wantZ ? 3.6 : 2.8) * 100 * as * ((A.spec && A.spec.height) || 1)) { why.fast++; return; }
+          if (nextGo) {
+            const hpx = 100 * as * ((A.spec && A.spec.height) || 1), dN = Math.hypot(nextGo.to[0] - cs.x, nextGo.to[1] - cs.y), dO = Math.hypot(nextGo.to[0] - x, nextGo.to[1] - y), du = Math.max(0.15, nextGo.dur ?? 1);
+            if (dN / du > (wantZ ? 3.6 : 2.8) * hpx) { why.fast++; return; }
+            // a charge stays a charge (fight-read SLOW: ≥ 2 heights / s for a run / sprint / lunge) and never slows below 0.7 of the plan
+            if ((/^(run|sprint|lunge|charge)$/.test(nextGo.gait || "") && dN / du < 2 * hpx && dN < dO) || (dO > 0.5 * hpx && dN < 0.7 * dO)) { why.slow++; return; }
+            // it comes from the planned side (a hand-off on the other side turns the fighters round: fight-read FLIP)
+            if (dO > 0.5 * hpx && ((nextGo.to[0] - cs.x) * (nextGo.to[0] - x) < 0 || ((nextGo.to[0] - cs.x) * (nextGo.to[0] - x) + (nextGo.to[1] - cs.y) * (nextGo.to[1] - y)) / (dN * dO || 1) < 0.5)) { why.side++; return; }
+          }
           const same = wantZ && m.F && m.F.spec && baseU(m.F.spec.id || "").split(":")[0] === baseU(A.who) ? 0.85 : 1; // the same variant a little nearer
           if (!best || d * same < best.score) {
             const face = cs.mv && cs.mv.u < 1 && Math.abs(cs.mv.tx - cs.mv.sx) > 2 ? (cs.mv.tx > cs.mv.sx ? 1 : -1) : cs.phased && cs.P.face !== undefined ? (Array.isArray(cs.P.face) ? (cs.P.face[0] >= cs.x ? 1 : -1) : cs.P.face) : cs.dir || m.face;
@@ -67826,7 +67833,7 @@
           else {
             const [x, y] = spotU(A, T);
             const ng = (A.do || []).filter((q) => typeof q.t === "number" && q.t >= T - 0.01 && q.t <= T + 0.6).sort((p, q) => p.t - q.t).find((q) => q.go || q.pose || q.strike || q.hit);
-            const b = pickU(S, A, E, T, x, y, used, ng && ng.go && Array.isArray(ng.go.to) ? { to: ng.go.to, dur: (ng.go.dur ?? 1) + (ng.t - T) } : null);
+            const b = pickU(S, A, E, T, x, y, used, ng && ng.go && Array.isArray(ng.go.to) ? { to: ng.go.to, dur: (ng.go.dur ?? 1) + (ng.t - T), gait: ng.go.gait } : null);
             if (!b) rep.miss.push({ key: A.key, kind: "enter", why: "no free crowd member near", t: T, n: A._unpopWhy });
             else {
               mark(b.cw.C, b.mi, { kind: "enter", tz: b.tz, k: b.k });

@@ -147,7 +147,9 @@ function popinEdits(row, cs, ctx) {
   const speeds = gaitRun ? [[2.4, "run"], [2.8, "run"], [3.2, "run"]] : [[1.3, "walk"], [1.8, "walk"], [2.4, "run"], [3.2, "run"]];
   const zT = stateAt(S, cs, row.who, Math.max(minT, Math.min(T1, cs.end - cs.start - 0.05))); const rT = zT.r;
   const starts = [...doorPoints(st.plate, st, P1, fh, Ts), ...coverPoints(st.plate, st, P1, fh, A)];
-  const mg = 0.35 * fh + 24, sides = [[rT[0] - mg, P1[1], "edge:left"], [rT[2] + mg, P1[1], "edge:right"]].sort((a, b) => Math.abs(a[0] - P1[0]) - Math.abs(b[0] - P1[0]));
+  // the side it was planned to come from first (an entry from the other side turns the fighters round: fight-read FLIP), then the nearer
+  const from = Math.sign(z0.c.x - P1[0]) || 0, side = (x) => (from && Math.sign(x - P1[0]) === from ? 0 : 1);
+  const mg = 0.35 * fh + 24, sides = [[rT[0] - mg, P1[1], "edge:left"], [rT[2] + mg, P1[1], "edge:right"]].sort((a, b) => side(a[0]) - side(b[0]) || Math.abs(a[0] - P1[0]) - Math.abs(b[0] - P1[0]));
   for (const [x, y, why] of sides) starts.push({ xy: [x, y], d: Math.abs(x - P1[0]), why });
   for (const q of starts) for (const [v, gait] of speeds) {
     const tau = q.d / (v * fh), Tst = T1 - tau;

@@ -245,7 +245,7 @@ carry boundary. The planners never ran `pop-check` (it came after them) and no b
 - **Engine** `channel/h2/src/stage/99zj_unpop.js` (mount post hook `unpop`, registered last = runs after every other post hook; a chained
   crowd hook `C._e25` marked `__unpop`, safe on a re-mount): actor `enter: { from: "crowd", crowd?, r?, at?, look? }` /
   `exit: { into: "crowd", crowd?, r?, at?, blend? }` — the member choice (nearest within max(180 px, 1.6 heights), same kind, not killed /
-  shot by the gun pass / swarming, scale ±25 %, the following go ≤ 3.6 heights / s (living 2.8: under fight-read RUSH); the same variant counted 15 % nearer) is made once at
+  shot by the gun pass / swarming, scale ±25 %, the following go ≤ 3.6 heights / s (living 2.8: under fight-read RUSH), a run still ≥ 2 h/s and ≥ 0.7 of the planned distance (SLOW), the member on the planned side of the target (FLIP); the same variant counted 15 % nearer) is made once at
   mount on the crowd's own clock; crowdKills is called with its cache restored (never a cache the later passes did not make). Enter: the
   actor starts at the member's spot and facing (a hidden pre-go gets a 0.01 s teleport go instead), a nameless dead actor (world variant, no
   body edits) is rebuilt with the member's spec, the member is hidden from then on; no go within 0.6 s → a run (dead, 2.4 h/s) / walk
@@ -260,7 +260,7 @@ carry boundary. The planners never ran `pop-check` (it came after them) and no b
   shot); `checkPlan` now builds the plan like h2-merge (hand takes expanded → `applyFuseTakes` (`--part` limits it) → `applyCarry`), in memory.
 - **Fixer** `pipeline/h2/unpop.mjs <ep> [--parts N,M] [--only ids] [--write] [--json]`: rules crowd (also a little later, same arrival) →
   door (painted open / a door object open) → cover (an opaque fg hiding the whole figure) → edge (run in from just off-frame, dead 2.4–3.2 h/s,
-  living walk 1.3–1.8 / run 2.4–3.2, arriving at the old target at the old time); VANISH: body stays → crowd exit → fade (water) → out
+  living walk 1.3–1.8 / run 2.4–3.2, arriving at the old target at the old time, the planned side first); VANISH: body stays → crowd exit → fade (water) → out
   (straight on / doorway / cover / side, then hide; past the shot's end: no hide). Every candidate is applied to the mounted (collapsed) shot
   first and kept only when pop-check no longer flags that figure; contacts / strikes untouched (only the entering / leaving actor's show /
   first go / hide change). Lists what no rule fixes (hand fixes). Briefs: PLAN / REVIEW / FIGHT_BRIEF require pop-check POPIN / VANISH +
