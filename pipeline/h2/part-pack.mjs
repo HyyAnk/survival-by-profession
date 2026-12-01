@@ -41,12 +41,22 @@ if (args.from || args.to) {
   shots = shots.filter((s) => (!args.from || cmp(s.id, String(args.from)) >= 0) && (!args.to || cmp(s.id, String(args.to)) <= 0 || s.id.startsWith(`${args.to}_`)));
   if (!shots.length) { console.error("--from/--to: no shot of this part in that range"); process.exit(2); }
 }
+// token pass 3 (2026-12-01): a narrowed view (--shots / --from / --to, fight + review agents) lists in full only the plates and cast
+// those shots use (staged plates from the part file, names in the scenes' % CAST / STAGE lines); the rest of the part by name only
+const narrow = !!(args.shots || args.from || args.to);
 const info = (ep.front?.parts || []).find((p) => p.n === part) || {};
 const full = shots.filter((s) => s.layout === "full").length;
 console.log(`# Part ${part} · ${info.title || ""} — ${path.basename(dir)} (H2) · days ${info.days || "?"} · ${shots.length} shots (${full} full = staged by you; the rest are builder cards)`);
 const partFile = path.join(dir, "h2", "parts", `p${String(part).padStart(2, "0")}.json`);
+const usedPlates = new Set(), usedWho = new Set();
 if (fs.existsSync(partFile)) {
-  const done = new Set((readJson(partFile).shots || []).filter((s) => s.stage).map((s) => s.id));
+  const staged = (readJson(partFile).shots || []).filter((s) => s.stage);
+  const want = new Set(shots.map((s) => s.id));
+  for (const s of staged) if (want.has(s.id)) {
+    if (s.stage.plate) usedPlates.add(s.stage.plate);
+    for (const a of s.stage.actors || []) if (a && a.who) usedWho.add(String(a.who).split("@")[0]);
+  }
+  const done = new Set(staged.map((s) => s.id));
   console.log(`existing ${path.relative(dir, partFile)}: ${done.size} shots staged${shots.some((s) => s.layout === "full" && !done.has(s.id)) ? `, missing: ${shots.filter((s) => s.layout === "full" && !done.has(s.id)).map((s) => s.id).join(", ")}` : ""}`);
 }
 
@@ -109,16 +119,17 @@ const rules = shots.filter((s) => s.layout === "rule");
 if (rules.length) console.log(`rule cards (give each \`diagram_art.rule_<id>\` in the part file): ${rules.map((s) => s.id).join(", ")}`);
 
 // plates meant for this part (plates.json `parts`) + their twins
-const mine = Object.entries(plates).filter(([, p]) => (p.parts || []).includes(part)).map(([id]) => id);
+const partPlates = Object.entries(plates).filter(([, p]) => (p.parts || []).includes(part)).map(([id]) => id);
+const mine = narrow && usedPlates.size ? [...usedPlates] : partPlates.slice();
 for (const id of [...mine]) { const b = plates[id]?.base; if (b && !mine.includes(b)) mine.push(b); }
-console.log(`\n## Plates meant for part ${part} (${mine.length}) — stage px are 1920×1080`);
+console.log(`\n## Plates ${narrow && usedPlates.size ? "these shots stage on" : `meant for part ${part}`} (${mine.length}) — stage px are 1920×1080`);
 const names = (o) => (o ? (Array.isArray(o) ? o.map((x, i) => x?.id || x?.name || i) : Object.keys(o)) : []);
 const seen = {};
 const twin = (id) => (plates[id]?.base && mine.includes(plates[id].base) ? 1 : 0);
 mine.sort((a, b) => twin(a) - twin(b)); // bases first, so a twin can point at its base
 for (const id of mine) {
   const p = plates[id] || {}, m = meta[id];
-  console.log(`- **${id}**${p.light ? ` · ${p.light}` : ""}${p.base ? ` · twin of ${p.base}` : ""}${p.reuse ? ` · reuse ${p.reuse}` : ""} — ${cut(p.prompt, 220)}`);
+  console.log(`- **${id}**${p.light ? ` · ${p.light}` : ""}${p.base ? ` · twin of ${p.base}` : ""}${p.reuse ? ` · reuse ${p.reuse}` : ""} — ${cut(p.prompt, 120)}`);
   if (!m) { console.log("  (no plates_meta entry yet)"); continue; }
   const line = [];
   if (m.ground) line.push(`ground ${JSON.stringify(m.ground)}`);
@@ -133,21 +144,29 @@ for (const id of mine) {
   if (m.measured) console.log(`  measured: ${cut(m.measured, 200)}`);
 }
 console.log(`coordinates + the full measured note of the plates you stage on: node pipeline/h2/part-pack.mjs <ep dir> --plate ${mine.slice(0, 3).join(",") || "<id>"}`);
-const other = Object.keys(meta).filter((id) => !mine.includes(id));
-if (other.length) console.log(`other plates in the episode (not meant for this part): ${other.join(", ")}`);
+const restPart = partPlates.filter((id) => !mine.includes(id));
+if (restPart.length) console.log(`other plates of part ${part}: ${restPart.join(", ")}`);
+const other = Object.keys(meta).filter((id) => !mine.includes(id) && !restPart.includes(id));
+if (other.length && !narrow) console.log(`other plates in the episode (not meant for this part): ${other.join(", ")}`);
 
 // cast valid in this part
 console.log(`\n## Cast in part ${part} (use only these ids; variant = id@variant; two at once = id@a+b, later wins per item slot)`);
+const castText = [...new Set(shots.map((s) => s.scene))].map((k) => `${plan.scenes?.[k]?.cast || ""} ${plan.scenes?.[k]?.stage || ""}`).join(" ").toLowerCase();
+const esc = (x) => String(x).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const named = (id, c) => usedWho.has(id) || [id, c.name, ...(c.aliases || [])].filter(Boolean).some((w) => new RegExp(`(^|[^a-z0-9])${esc(w)}($|[^a-z0-9])`).test(castText));
+const castRest = [];
 for (const [id, c] of Object.entries(cast.characters || {})) {
   const vs = Object.entries(c.variants || {}).filter(([, v]) => !v.parts || v.parts.includes(part));
   const inPart = !c.parts || c.parts.includes(part);
   if (!inPart && !vs.length) continue;
+  if (narrow && !named(id, c)) { castRest.push(id); continue; }
   console.log(`- **${id}** (${c.name || id}${c.role ? `, ${c.role}` : ""}${c.kind ? `, ${c.kind}` : ""})${c.aliases?.length ? ` aliases: ${c.aliases.join(", ")}` : ""}${c.carry ? " · carry" : ""}`);
   if (c.props?.length) console.log(`  props: ${c.props.map((p) => p.type || p).join(", ")}`);
   const bare = vs.filter(([, d]) => !d.note).map(([v]) => `@${v}`);
   for (const [v, d] of vs) if (d.note) console.log(`  @${v}: ${cut(d.note, 220)}`);
   if (bare.length) console.log(`  also ${bare.join(" ")}`);
 }
+if (castRest.length) console.log(`also valid in part ${part} (not named in these scenes — full line: run without --shots/--from/--to): ${castRest.join(", ")}`);
 if (cast.generic_humans?.note) console.log(`generic humans (who: "generic"): ${cut(cast.generic_humans.note, 200)}`);
 const world = ep.front?.world?.id;
 const wfile = world && path.join(CHANNEL_DIR, "h2", "worlds", `${world}.json`);

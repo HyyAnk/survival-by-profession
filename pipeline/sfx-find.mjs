@@ -1,5 +1,5 @@
 // Find sound ids in the channel library by keyword (instead of printing all ~2,600 items into an agent's context).
-//   node pipeline/sfx-find.mjs door slam [metal] [--amb] [--bgm] [--n 25] [--all]
+//   node pipeline/sfx-find.mjs door slam [metal] [--amb] [--bgm] [--n 10] [--all]
 // Every word is matched against the id, tags and prompt; items matching more words rank first (an id hit counts double).
 // --amb = ambience beds only (amb-*), --bgm = music beds (mood list), --all = also extra takes and placeholders.
 // No match → describe the new sound in the part file: { "name": "new-id", "at": 1.2, "desc": "… (ElevenLabs prompt)" }.
@@ -9,7 +9,7 @@ import { CHANNEL_DIR, readJson, parseArgs } from "./lib/common.mjs";
 const args = parseArgs();
 const words = args._.map((w) => String(w).toLowerCase()).filter(Boolean);
 const lib = readJson(path.join(CHANNEL_DIR, "audio", "library.json")).items;
-const n = Number(args.n) || 25;
+const n = Number(args.n) || 10; // 25 → 10 (token pass 3, 2026-12-01): agents rarely use past the top 10; --n 25 / --all for more
 
 let items = lib.filter((x) => (args.bgm ? x.type === "bgm" : x.type === "sfx"));
 if (args.amb) items = items.filter((x) => x.id.startsWith("amb-"));
@@ -22,7 +22,7 @@ if (args.bgm && !words.length) {
   process.exit(0);
 }
 if (!words.length) {
-  console.error("usage: node pipeline/sfx-find.mjs <word> [word …] [--amb] [--bgm] [--n 25] [--all]");
+  console.error("usage: node pipeline/sfx-find.mjs <word> [word …] [--amb] [--bgm] [--n 10] [--all]");
   process.exit(2);
 }
 

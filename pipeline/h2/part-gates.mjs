@@ -32,10 +32,12 @@ let FILE = opt("--file");
 const MAX = Math.max(3, Number(opt("--max", 15)) || 15);
 const only = (opt("--only") || "").split(",").filter(Boolean);
 const skip = (opt("--skip") || "").split(",").filter(Boolean);
+let reachOwn = false; // set once the active gates are known
 
 // name, script, args (rel = the part file path as given), feature switch, part-mode only, ok-regex for gates that exit 0 on problems
 const GATES = [
-  { name: "validate", script: "validate.mjs", args: (f) => ["--file", f], on: () => true },
+  // validate runs reach-check itself unless --noreach: skip it there when the reach-check gate runs on its own (token pass 3, 2026-12-01)
+  { name: "validate", script: "validate.mjs", args: (f) => ["--file", f, ...(reachOwn ? ["--noreach"] : [])], on: () => true },
   { name: "threat-check", script: "threat-check.mjs", args: (f) => ["--file", f], on: () => true },
   { name: "director-check", script: "director-check.mjs", args: (f) => ["--file", f], on: () => true },
   { name: "fight-read", script: "fight-read.mjs", args: (f, n) => ["--check", "--part", n], on: (x) => x.fight, partOnly: true },
@@ -94,6 +96,7 @@ for (const g of GATES) {
   if (g.partOnly && !isPartFile) { partOnlySkipped.push(g.name); continue; }
   active.push(g);
 }
+reachOwn = active.some((g) => g.name === "reach-check");
 active.sort((a, b) => ((HEAVY.indexOf(a.name) + 1 || 99) - (HEAVY.indexOf(b.name) + 1 || 99)));
 
 // workers: ≤ 4, 2 under < 4 GB free RAM or a live GPU lock, 1 under < 2 GB (as h2-merge)

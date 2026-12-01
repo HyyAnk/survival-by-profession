@@ -153,6 +153,9 @@ if (args.times) { // exact frames: "<shot id>@<seconds in that shot>"
   at = String(args.times).split(",").map((q) => { const i = q.lastIndexOf("@"), id = q.slice(0, i), z = t0Of[id]; if (i < 0 || !z) { console.error(`--times: unknown shot in "${q}"`); process.exit(1); } return (z[0] + Math.max(0, Math.min(z[1] - 0.01, +q.slice(i + 1)))).toFixed(3); });
 }
 const outRel = "snaps";
+// token pass 3 (2026-12-01): clear the last run's frames + sheets first — a shorter re-run used to leave stale contact-sheet-N.jpg
+// files behind that agents then opened as if they were new
+{ const sd = path.join(P, outRel); if (fs.existsSync(sd)) for (const f of fs.readdirSync(sd)) if (/^(frame-.*\.png|contact-sheet.*\.jpg)$/.test(f)) fs.rmSync(path.join(sd, f), { force: true }); }
 // the snapshot's progress output stays out of the console (planner agents read every line); only a failure prints its tail
 try {
   execFileSync("npx", ["--yes", HF_SNAP, "snapshot", "--at", at.join(","), "--no-end", "-o", outRel], { cwd: P, encoding: "utf8", shell: true, stdio: ["ignore", "pipe", "pipe"] });
@@ -161,4 +164,9 @@ try {
   console.error(`snapshot failed (exit ${e.status}) in ${P}`);
   process.exit(1);
 }
-log(`${shots.length} shots → ${path.join(P, outRel, "contact-sheet.jpg")}`);
+// the snapshot tool packs 9 frames (3 × 3) per sheet (the last one cropped to its rows): print the real sheet paths — there is no
+// "contact-sheet.jpg", and agents used to list the folder to find them
+const sd = path.join(P, outRel);
+const sheets = fs.readdirSync(sd).filter((f) => /^contact-sheet(-\d+)?\.jpg$/.test(f)).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+const nFrames = fs.readdirSync(sd).filter((f) => /^frame-.*\.png$/.test(f)).length;
+log(`${shots.length} shots, ${nFrames} frames → ${sheets.map((f) => path.join(P, outRel, f)).join(" ") || "(no contact sheet)"}`);
