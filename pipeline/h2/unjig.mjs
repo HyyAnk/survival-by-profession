@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadEngine } from "./engine-node.mjs";
 import { jitterChains } from "./brace.mjs";
+import { compactJson } from "../lib/common.mjs";
 
 const args = process.argv.slice(2), dir = path.resolve(args.find((a) => !a.startsWith("--")) || ".");
 const opt = (k) => { const i = args.indexOf("--" + k); return i >= 0 ? args[i + 1] : undefined; };
@@ -48,7 +49,7 @@ for (const f of fs.readdirSync(pdir).filter((f) => /^p\d+\.json$/.test(f)).sort(
   }
   if (changed && write) {
     const bak = path.join(pdir, `_bak_unjig_${f}`); if (!fs.existsSync(bak)) fs.copyFileSync(fp, bak);
-    fs.writeFileSync(fp, JSON.stringify(P, null, 2) + "\n");
+    fs.writeFileSync(fp, compactJson(P) + "\n");
   }
 }
 console.log(`unjig: ${total} fidget run(s)${write ? " → brace (part files written)" : " (dry run: --write to apply)"}`);

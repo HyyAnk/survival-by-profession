@@ -14,7 +14,9 @@ export const SAFE = /^(board|alight|get_out|get_in|emerge|wall_out|surface|climb
 export async function checkPlan(dir, opts = {}) {
   const plan = JSON.parse(fs.readFileSync(path.join(dir, "shots.json"), "utf8"));
   const byId = Object.fromEntries(plan.shots.map((t) => [t.id, t])), pdir = opts.partsDir || path.join(dir, "h2", "parts");
-  const over = opts.partFiles || Object.fromEntries(fs.readdirSync(pdir).filter((f) => /^p\d+\.json$/.test(f)).map((f) => [f, JSON.parse(fs.readFileSync(path.join(pdir, f), "utf8"))]));
+  const over = { ...(opts.partFiles || Object.fromEntries(fs.readdirSync(pdir).filter((f) => /^p\d+\.json$/.test(f)).map((f) => [f, JSON.parse(fs.readFileSync(path.join(pdir, f), "utf8"))]))) };
+  // opts.frag = { file, doc } (pop-check --with, part-overlay.mjs): a fight / fix fragment laid on last, as join-parts will splice it
+  if (opts.frag) over[`~with:${opts.frag.file}`] = opts.frag.doc;
   const strip = (st) => { if (st && st.take) { const s2 = { ...st }; delete s2.take; delete s2.time; return s2; } return st; };
   // a shot fused at the last merge whose part stage is now the source again: drop the old take stamp first
   for (const t of plan.shots) if (t.stage && t.stage.take && t.stage.take.auto) t.stage = strip(t.stage);

@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { compactJson } from "../lib/common.mjs";
 
 const args = process.argv.slice(2), dir = path.resolve(args.find((a) => !a.startsWith("--")) || ".");
 const opt = (k) => { const i = args.indexOf("--" + k); return i >= 0 ? args[i + 1] : undefined; };
@@ -41,6 +42,6 @@ for (const o of rows) {
 }
 if (write) for (const [f, P] of Object.entries(files)) {
   const fp = path.join(pdir, f), bak = path.join(pdir, `_bak_unslow_${f}`); if (!fs.existsSync(bak)) fs.copyFileSync(fp, bak);
-  fs.writeFileSync(fp, JSON.stringify(P, null, 2) + "\n");
+  fs.writeFileSync(fp, compactJson(P) + "\n");
 }
 console.log(`unslow: ${n.run} slow run(s), ${n.creep} creep(s)${write ? " fixed (part files written)" : " (dry run: --write to apply)"}`);

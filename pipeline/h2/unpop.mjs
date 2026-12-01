@@ -20,6 +20,7 @@ import path from "node:path";
 import { loadEngine, camRect } from "./engine-node.mjs";
 import { collapseTakes } from "./takes.mjs";
 import { popScan, checkPlan, openAt } from "./pop-lib.mjs";
+import { compactJson } from "../lib/common.mjs";
 
 const args = process.argv.slice(2), dir = path.resolve(args.find((a) => !a.startsWith("--")) || ".");
 const opt = (k) => { const i = args.indexOf("--" + k); return i >= 0 ? args[i + 1] : undefined; };
@@ -246,6 +247,6 @@ if (opt("json")) fs.writeFileSync(opt("json"), JSON.stringify({ fixed, hand: han
 if (write) for (const f of touched) {
   const fp = path.join(pdir, f), bak = path.join(pdir, `_bak_unpop_${f}`);
   if (!fs.existsSync(bak)) fs.copyFileSync(fp, bak);
-  fs.writeFileSync(fp, JSON.stringify(files[f], null, 2) + "\n");
+  fs.writeFileSync(fp, compactJson(files[f]) + "\n");
 }
 console.log(write ? `unpop: ${touched.size} part file(s) written (backups h2/parts/_bak_unpop_pNN.json) → node pipeline/h2/pop-check.mjs <ep> --check, then h2-merge` : "unpop: dry run (--write to apply)");

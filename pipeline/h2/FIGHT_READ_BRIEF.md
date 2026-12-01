@@ -26,9 +26,9 @@ there). Never change shot ids, timing, narration, plates.
 1. `node pipeline/h2/fight-read.mjs <ep> --check --part N --report` → the list (shot, mm:ss, who, what).
 2. `node pipeline/h2/part-pack.mjs <ep> --part N --from <id> --to <id>` for the words + % CAST; edit only `h2/parts/pNN.json` (back it
    up first to `h2/parts/_bak_read_pNN.json`).
-3. After each batch: `fight-read.mjs <ep> --check --part N --report` (reads the part files on disk + the carry pass in memory),
-   `carry.mjs <ep> --check --parts N`, `reach-check.mjs <ep> --file h2/parts/pNN.json` (fight-tempo / variety / level read shots.json: the lead runs them after the merge),
-   `validate.mjs <ep> --file h2/parts/pNN.json | tail -n 30`. Several agents work at once: NEVER run merge.mjs / h2-merge / build /
-   render (they write shots.json).
+3. After each batch: `node pipeline/h2/part-gates.mjs <ep> --part N --only fight-read,carry,reach-check` (fight-read reads the part
+   files on disk + the carry pass in memory); once at the end the full `part-gates.mjs <ep> --part N` (validate, pop-check and the
+   rest in ONE call). Read a shot with `shot-inspect.mjs <ep> <ids>`, edit with Edit (never `node -e` / `python << EOF` patches).
+   Several agents work at once: NEVER run merge.mjs / h2-merge / build / render (they write shots.json).
 4. Look at ≤ 4 fixed shots: `node pipeline/h2/preview.mjs <ep> --file h2/parts/pNN.json --shots <ids> --tag rNN --at 0,0.25,0.5,0.75,0.97`.
 5. Report: what you fixed (shot + mm:ss), what you left and why (a false alarm: say why), weak spots.

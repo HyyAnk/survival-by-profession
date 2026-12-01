@@ -447,20 +447,19 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   // --check [--parts 3,4]: the part files' CURRENT stages (and `cut`) over shots.json, in memory; prints the notes of those parts;
   // writes nothing — for planners fixing continuity while others work (h2-merge applies it for real)
   const ai = process.argv.indexOf("--parts");
+  // --with <fragment> (token pass 4): a fight / fix fragment laid on last; only the boundaries into / out of its shots are reported
   if (process.argv.includes("--check")) {
-    const { expandTakes } = await import("./takes.mjs");
-    const want = ai > 0 ? new Set(String(process.argv[ai + 1]).split(",").map(Number)) : null;
-    const byId = Object.fromEntries(plan.shots.map((t) => [t.id, t]));
-    const pdir = path.join(dir, "h2", "parts");
-    for (const f of fs.readdirSync(pdir).filter((f) => /^p\d+\.json$/.test(f))) for (const q of expandTakes(readJson(path.join(pdir, f)).shots || [], byId)) {
-      const t = byId[q.id]; if (!t) continue;
-      if (q.stage !== undefined) t.stage = q.stage; if (q.cut !== undefined) t.cut = q.cut; else delete t.cut;
-    }
+    const { withArg, overlayDocs, applyOverlay, fragmentIds } = await import("./part-overlay.mjs");
+    const frag = withArg(dir, process.argv.slice(3));
+    const want = ai > 0 && !frag ? new Set(String(process.argv[ai + 1]).split(",").map(Number)) : null;
+    const byId = applyOverlay(plan, overlayDocs(dir, frag));
+    const ids = fragmentIds(plan, frag);
     const partOf = (id) => (byId[id] && byId[id].story_part) || 0;
-    const rep = applyCarry(dir, plan, { report: false, only: (x) => !want || want.has(partOf(x.next)) });
+    const mineOf = (x) => (ids ? ids.has(x.next) || ids.has(x.prev) : !want || want.has(partOf(x.next)));
+    const rep = applyCarry(dir, plan, { report: false, only: mineOf });
     if (!rep) { console.error("carry is off: h2/cast.json has no `carry: 1`"); process.exit(1); }
-    const mine = rep.items.filter((x) => (!want || want.has(partOf(x.next))) && ["POP", "JUMP", "STATE", "DEAD_IDLE", "ERROR"].includes(x.code));
-    console.log(`${mine.length} boundary problem(s) (POP / JUMP / STATE / DEAD_IDLE / ERROR) in ${want ? "part(s) " + [...want].join(",") : "the episode"}`);
+    const mine = rep.items.filter((x) => mineOf(x) && ["POP", "JUMP", "STATE", "DEAD_IDLE", "ERROR"].includes(x.code));
+    console.log(`${mine.length} boundary problem(s) (POP / JUMP / STATE / DEAD_IDLE / ERROR) in ${frag ? frag.file : want ? "part(s) " + [...want].join(",") : "the episode"}`);
     process.exit(0);
   }
   if (process.argv.includes("--off")) { log(`carry removed from ${stripCarry(plan)} shot(s)`); writeJson(sp, plan); process.exit(0); }

@@ -312,15 +312,18 @@ color?, alpha?, grow? (s to full density), front: true }` — falling hailstones
    `h2/grids2/`, or make one: `python pipeline/h2/plate_grid.py <ep>/h2/plates <out dir> id,id`).
 2. Write `episodes/<ep>/h2/parts/pNN.json` (NN = part, two digits):
    `{ "part": N, "shots": [ { "id", "stage", "sfx"? , "fx"? } ], "scenes": { "<scene n>": { "location", "ambience", "ambience_vol"? } },
-     "music_cues": [ { "from": "<line id>", "to": "<line id>", "mood" } ], "facts": { "<line id>": "short real fact" } }`.
+     "music_cues": [ { "from": "<line id>", "to": "<line id>", "mood" } ] }` (no `facts`: no FILE NOTE, owner 2026-10-17).
    Every `layout: "full"` shot of the part gets a `stage`; `card` / `scorecard` / `fileclosed` shots keep
    their H1 layout (leave them out). Timings: prefer `"40%"` strings (they scale when the voice is re-timed);
    seconds only for short physical beats (a 0.3 s slam).
-3. `node pipeline/h2/validate.mjs <ep dir> --file h2/parts/pNN.json` → fix every ERROR and warning. Shots with a `strike` /
-   `combo` also run reach-check (a blow out of reach = a warning to fix). ERROR on a drawn `NaN` and on a `region` that is not a
-   polygon `[[x, y], …]` (never a box); `nan-scan.mjs <ep dir> [--file …]` is the same NaN check alone (`run.mjs build` runs it).
-4. `node pipeline/h2/preview.mjs <ep dir> --file h2/parts/pNN.json --tag pNN` → look at
-   `h2/preview/pNN/snaps/contact-sheet.jpg` (and single frames there). Check: figures stand on the floor at a
+3. `node pipeline/h2/part-gates.mjs <ep dir> --part N` (a fragment: `--file h2/parts/_fight_<ID>.json` — fight-read, carry and
+   pop-check read it over the part files too) runs validate + every gate the part needs in ONE call and prints only problems →
+   fix every ERROR and warning. ERROR on a drawn `NaN` and on a `region` that is not a polygon `[[x, y], …]` (never a box).
+   Look at a shot with `node pipeline/h2/shot-inspect.mjs <ep dir> <id[,id] | a..b>` (a few lines per shot) and edit it in the
+   part file with Edit — never dump or patch part JSON through `node -e`, `python << EOF`, `sed` or `cat` (token pass 4;
+   `node pipeline/h2/json-compact.mjs <ep dir>` puts a part file written by hand into the short form first).
+4. `node pipeline/h2/preview.mjs <ep dir> --file h2/parts/pNN.json --tag pNN` → look at the contact sheets it prints
+   (`contact-sheet-N.jpg`, 9 frames each; single frames there only for a doubtful shot). Check: figures stand on the floor at a
    believable size, nobody inside a wall/desk, faces readable, the action of the line is visible, no two shots
    in a row look the same. Fix what is broken, then STOP and report: the picky visual pass is done by a FRESH review
    agent with `pipeline/h2/REVIEW_BRIEF.md` (one per 1–2 parts, after the planners; 2026-11-04 — a small context per
@@ -336,10 +339,7 @@ color?, alpha?, grow? (s to full density), front: true }` — falling hailstones
    climax, ending — 1–2 short cues per part at most, on the emotional peak.
 6. Never edit shared files (rig.js, stage.js, cast.json, plates_meta.json, shots.json, other parts). If a plate's
    scale/walk is wrong, compensate with `scale` on the actor/crowd and REPORT the correction.
-7. Engine passes only (not planners): before the first edit to rig.js / stage.js take a regression baseline —
-   `node pipeline/h2/regress.mjs baseline --set <name>` (~600 shots of recent episodes + their `_demo` shots, rendered in node, no
-   browser, ~15 s) — and after every change `node pipeline/h2/regress.mjs compare --set <name>`: every old frame must be identical
-   (exit 1 + the first differing characters of each changed frame otherwise). `--engine <dir>` renders a backup copy of the engine.
+7. Engine passes (regress baseline / compare) are not part of planning: `docs/engine-architecture.md` §3.
 
 ## 5. Occluders, screens and paper (2026-10-17, owner feedback on the first render)
 

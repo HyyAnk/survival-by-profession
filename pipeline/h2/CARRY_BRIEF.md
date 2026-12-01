@@ -37,8 +37,11 @@ make those boundaries continuous by fixing the part file, so the place reads as 
   and `node pipeline/h2/fight-tempo.mjs <ep> --part N`.
 
 ## Check, then stop
-- `node pipeline/h2/carry.mjs <ep> --check --parts N` → 0 POP / JUMP / STATE (or a justified `cut`).
-- `node pipeline/h2/validate.mjs <ep> --file h2/parts/pNN.json | tail -n 40` → no new errors.
+- `node pipeline/h2/part-gates.mjs <ep> --part N` (ONE call: carry, validate, fight-read, pop-check and every gate the part
+  needs; prints only problems) → carry 0 POP / JUMP / STATE (or a justified `cut`), no new errors elsewhere. While iterating on one
+  boundary `--only carry` is enough; run the full call once at the end.
+- Look at a shot as text first: `node pipeline/h2/shot-inspect.mjs <ep> <id,id>`; edit the part file with Edit (never `node -e` /
+  `python << EOF` patches).
 - Look: `node pipeline/h2/preview.mjs <ep> --file h2/parts/pNN.json --tag cNN --shots <≤ 4 ids> --at 0,0.1,0.5,0.97` on a few of the
   boundaries you fixed (the contact sheet: prev's last frame and next's first must be the same picture). Note: preview shows the
   PLANNED stages (no carry), so judge positions, not the camera glide.

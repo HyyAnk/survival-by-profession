@@ -16,6 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadEngine } from "./engine-node.mjs";
+import { compactJson } from "../lib/common.mjs";
 
 // ---------------------------------------------------------------- numbers, camera, steps (pure)
 export const r = (v) => Math.round(v);
@@ -120,7 +121,7 @@ export function fightKit(metaUrl, opts = {}) {
     if (w.clean !== false) for (const sh of shots) for (const a of sh.stage.actors || []) { if (a.prop === undefined) delete a.prop; if (a.do && !a.do.length) delete a.do; }
     const { part, note, ...rest } = out;
     const doc = { part, ...(note !== undefined ? { note } : {}), shots, ...rest };
-    fs.writeFileSync(OUT, JSON.stringify(doc, null, 1));
+    fs.writeFileSync(OUT, compactJson(doc));
     if (w.log !== false) console.log(`${opts.id || path.basename(OUT)}: ${shots.length} shots → ${path.relative(EP, OUT)}`);
     return doc;
   };

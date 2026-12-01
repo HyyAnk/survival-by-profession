@@ -13,28 +13,29 @@
 //   FIRE    a round (gunfire / shoot target) travels through a living ally's body on its way to the target
 // Each line: code, shot, mm:ss, who, detail. Exit 1 when any is found (unless --report).
 //   node pipeline/h2/fight-read.mjs <ep dir> [--check] [--part N] [--from s --to s] [--shots a,b] [--all] [--report] [--json out.json]
+//        [--with h2/parts/_fight_F04.json]   (with --check: the fragment over the parts, only its shots reported)
 import fs from "node:fs";
 import path from "node:path";
 import { loadEngine } from "./engine-node.mjs";
 import { jitterChains } from "./brace.mjs";
-import { expandTakes, collapseTakes } from "./takes.mjs";
+import { collapseTakes } from "./takes.mjs";
+import { withArg, overlayDocs, applyOverlay, fragmentIds } from "./part-overlay.mjs";
 
 const args = process.argv.slice(2), dir = path.resolve(args.find((a) => !a.startsWith("--")) || ".");
 const opt = (k) => { const i = args.indexOf("--" + k); return i >= 0 ? args[i + 1] : undefined; };
 const plan = JSON.parse(fs.readFileSync(path.join(dir, "shots.json"), "utf8"));
 // --check: the part files' CURRENT stages over shots.json in memory + the carry pass (what h2-merge would make) — writes nothing,
-// so several agents can check their parts at once
+// so several agents can check their parts at once. --with <fragment>: a fight / fix fragment (h2/parts/_fight_F04.json) laid on last,
+// and only its shots are read (part-gates --file passes it; token pass 4)
+const frag = withArg(dir, args);
 if (args.includes("--check")) {
-  const byId = Object.fromEntries(plan.shots.map((t) => [t.id, t]));
-  const pdir = path.join(dir, "h2", "parts");
-  for (const f of fs.readdirSync(pdir).filter((f) => /^p\d+\.json$/.test(f))) for (const q of expandTakes(JSON.parse(fs.readFileSync(path.join(pdir, f), "utf8")).shots || [], byId)) {
-    const t = byId[q.id]; if (!t) continue; if (q.stage !== undefined) t.stage = q.stage; if (q.cut !== undefined) t.cut = q.cut; else delete t.cut;
-  }
+  applyOverlay(plan, overlayDocs(dir, frag));
   const { applyCarry } = await import("./carry.mjs");
   applyCarry(dir, plan, { report: false, quiet: true });
 }
-const part = opt("part") ? +opt("part") : null, from = opt("from") != null ? +opt("from") : -1, to = opt("to") != null ? +opt("to") : 1e9;
-const only = opt("shots") ? new Set(opt("shots").split(",")) : null;
+const fragIds = fragmentIds(plan, frag);
+const part = opt("part") && !fragIds ? +opt("part") : null, from = opt("from") != null ? +opt("from") : -1, to = opt("to") != null ? +opt("to") : 1e9;
+const only = opt("shots") ? new Set(opt("shots").split(",")) : fragIds;
 const E = loadEngine(dir);
 const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 const FIGHT = /^(strike|combo|shoot|gunfire|fend|pin|trip|takedown|clinch|slam|hit|down|kick|stab|shove|attack|bite)$/;

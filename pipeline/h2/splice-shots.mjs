@@ -6,6 +6,7 @@
 //   node pipeline/h2/splice-shots.mjs <ep dir> <fragment.json> [more fragments…] [--dry]
 import fs from "node:fs";
 import path from "node:path";
+import { compactJson } from "../lib/common.mjs";
 const args = process.argv.slice(2), dry = args.includes("--dry");
 const [dir, ...frags] = args.filter((a) => !a.startsWith("--"));
 if (!dir || !frags.length) { console.error("usage: splice-shots.mjs <ep dir> <fragment.json>… [--dry]"); process.exit(2); }
@@ -30,6 +31,6 @@ for (const f of frags) {
 }
 if (dry) { console.log("--dry: nothing written"); process.exit(bad ? 1 : 0); }
 fs.mkdirSync(bak, { recursive: true });
-for (const [pf, P] of parts) { fs.copyFileSync(pf, path.join(bak, path.basename(pf))); fs.writeFileSync(pf, JSON.stringify(P, null, 2) + "\n"); }
+for (const [pf, P] of parts) { fs.copyFileSync(pf, path.join(bak, path.basename(pf))); fs.writeFileSync(pf, compactJson(P) + "\n"); }
 console.log(`written ${parts.size} part file(s); backups in ${path.relative(dir, bak)}`);
 process.exit(bad ? 1 : 0);

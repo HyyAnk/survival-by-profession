@@ -19,18 +19,24 @@
 //     carry pass) — in memory, writes nothing (2026-12-01: --check used to skip the take compiler, so a fused take's entrants were checked
 //     per shot). The scan itself lives in pop-lib.mjs (shared with unpop.mjs).
 //   node pipeline/h2/pop-check.mjs <ep dir> [--check] [--part N] [--report] [--json out.json] [--dump-exempt out.json]
+//        [--with h2/parts/_fight_F04.json]   (with --check: the fragment over the parts, only its shots reported)
 import fs from "node:fs";
 import path from "node:path";
 import { loadEngine } from "./engine-node.mjs";
 import { popScan, checkPlan } from "./pop-lib.mjs";
+import { withArg, fragmentIds } from "./part-overlay.mjs";
 
 const args = process.argv.slice(2), dir = path.resolve(args.find((a) => !a.startsWith("--")) || ".");
 const opt = (k) => { const i = args.indexOf("--" + k); return i >= 0 ? args[i + 1] : undefined; };
 const part = opt("part") ? +opt("part") : null;
-const plan = args.includes("--check") ? await checkPlan(dir, part ? { parts: [part] } : {}) : JSON.parse(fs.readFileSync(path.join(dir, "shots.json"), "utf8"));
+// --with <fragment> (token pass 4, part-overlay.mjs): with --check, a fight / fix fragment laid on last; only its shots are reported
+const frag = withArg(dir, args);
+const plan = args.includes("--check") ? await checkPlan(dir, { ...(part ? { parts: [part] } : {}), frag }) : JSON.parse(fs.readFileSync(path.join(dir, "shots.json"), "utf8"));
 const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 const E = loadEngine(dir);
-const { rows: out, exempted } = popScan(E, plan.shots, { part });
+const fragIds = fragmentIds(plan, frag);
+const scan = popScan(E, plan.shots, { part });
+const out = fragIds ? scan.rows.filter((o) => fragIds.has(o.id)) : scan.rows, exempted = scan.exempted;
 for (const o of out) console.log(`${o.code.padEnd(7)} ${o.id.padEnd(14)} ${mmss(o.t)}  ${String(o.who).padEnd(10)} ${o.msg}`);
 const by = {}; for (const o of out) by[o.code] = (by[o.code] || 0) + 1;
 console.log(`pop-check: ${out.length ? Object.entries(by).map(([k, v]) => `${k} ${v}`).join(" · ") : "clean"}`);

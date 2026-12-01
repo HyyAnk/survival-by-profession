@@ -29,8 +29,57 @@ export function readJson(p, fallback) {
 export function writeJson(p, data) {
   fs.mkdirSync(path.dirname(p), { recursive: true });
   const tmp = `${p}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n");
+  fs.writeFileSync(tmp, compactJson(data) + "\n");
   fs.renameSync(tmp, p);
+}
+
+// Compact-pretty JSON (token pass 4, 2026-12-01): a value whose one-line form fits in `width` columns stays on ONE line
+// (`{ "t": 0.4, "go": [420, 900] }`), bigger ones break one item per line with 2-space indent. Same data as
+// JSON.stringify(data, null, 2) — H2-E040 p01.json went from 47.5k lines (67 % indentation) to a few thousand, so agents can
+// Read / Edit a shot instead of patching it through `python << EOF`. Format existing files: pipeline/h2/json-compact.mjs.
+export function compactJson(data, { width = 120, indent = 2 } = {}) {
+  const norm = (v) => (v && typeof v === "object" && typeof v.toJSON === "function" ? v.toJSON() : v);
+  const skip = (v) => v === undefined || typeof v === "function" || typeof v === "symbol";
+  const keysOf = (o) => Object.keys(o).filter((k) => !skip(norm(o[k])));
+  const one = (v) => {
+    v = norm(v);
+    if (v === null || typeof v !== "object") return JSON.stringify(v) ?? "null";
+    if (Array.isArray(v)) return v.length ? `[${v.map((x) => (skip(norm(x)) ? "null" : one(x))).join(", ")}]` : "[]";
+    const ks = keysOf(v);
+    return ks.length ? `{ ${ks.map((k) => `${JSON.stringify(k)}: ${one(v[k])}`).join(", ")} }` : "{}";
+  };
+  // A broken object / array packs its SHORT entries (≤ PACK chars, one line: `"x": 470`, `"face": 1`, `[960, 540, 1]`) side by side
+  // up to the width; bigger entries take their own line. Array items that are objects (steps, actors, shots) always get their own line.
+  const PACK = 48;
+  // col = column where the value starts, ind = the current indentation, tail = chars that follow on the line (a comma)
+  const walk = (v, col, ind, tail) => {
+    v = norm(v);
+    const s = one(v);
+    if (v === null || typeof v !== "object" || col + s.length + tail <= width) return s;
+    const inner = ind + indent, pad = " ".repeat(inner), end = " ".repeat(ind);
+    const isArr = Array.isArray(v), ks = isArr ? null : keysOf(v);
+    const n = isArr ? v.length : ks.length;
+    if (!n) return isArr ? "[]" : "{}";
+    const rows = [];
+    let line = null;
+    for (let i = 0; i < n; i++) {
+      const last = i === n - 1;
+      const x = isArr ? norm(v[i]) : norm(v[ks[i]]);
+      const kk = isArr ? "" : `${JSON.stringify(ks[i])}: `;
+      const small = (isArr ? skip(x) ? "null" : one(x) : kk + one(x));
+      const packable = small.length <= PACK && !(isArr && x && typeof x === "object" && !Array.isArray(x));
+      if (packable) {
+        if (line != null && inner + line.length + 2 + small.length + (last ? 0 : 1) <= width) line += ", " + small;
+        else { if (line != null) rows.push(line); line = small; }
+        continue;
+      }
+      if (line != null) { rows.push(line); line = null; }
+      rows.push(isArr ? (skip(x) ? "null" : walk(x, inner, inner, last ? 0 : 1)) : kk + walk(x, inner + kk.length, inner, last ? 0 : 1));
+    }
+    if (line != null) rows.push(line);
+    return `${isArr ? "[" : "{"}\n${rows.map((r) => pad + r).join(",\n")}\n${end}${isArr ? "]" : "}"}`;
+  };
+  return skip(norm(data)) ? undefined : walk(data, 0, 0, 0);
 }
 
 export function sha(text, len = 16) {

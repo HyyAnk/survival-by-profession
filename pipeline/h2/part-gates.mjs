@@ -40,14 +40,14 @@ const GATES = [
   { name: "validate", script: "validate.mjs", args: (f) => ["--file", f, ...(reachOwn ? ["--noreach"] : [])], on: () => true },
   { name: "threat-check", script: "threat-check.mjs", args: (f) => ["--file", f], on: () => true },
   { name: "director-check", script: "director-check.mjs", args: (f) => ["--file", f], on: () => true },
-  { name: "fight-read", script: "fight-read.mjs", args: (f, n) => ["--check", "--part", n], on: (x) => x.fight, partOnly: true },
+  { name: "fight-read", script: "fight-read.mjs", args: (f, n) => ["--check", "--part", n, ...withFrag(f)], on: (x) => x.fight },
   { name: "action-detail", script: "action-detail.mjs", args: (f) => ["--file", f], on: (x) => x.fight },
   { name: "fight-tempo", script: "fight-tempo.mjs", args: (f) => ["--file", f], on: (x) => x.fight },
   { name: "fight-level", script: "fight-level.mjs", args: (f) => ["--file", f], on: (x) => x.fight },
   { name: "fight-variety", script: "fight-variety.mjs", args: (f) => ["--file", f], on: (x) => x.fight },
   { name: "reach-check", script: "reach-check.mjs", args: (f) => ["--file", f], on: (x) => x.fight },
-  { name: "carry", script: "carry.mjs", args: (f, n) => ["--check", "--parts", n], on: () => true, partOnly: true, ok: /^0 boundary problem/m },
-  { name: "pop-check", script: "pop-check.mjs", args: (f, n) => ["--check", "--part", n], on: (x) => x.showHide, partOnly: true },
+  { name: "carry", script: "carry.mjs", args: (f, n) => ["--check", "--parts", n, ...withFrag(f)], on: () => true, ok: /^0 boundary problem/m },
+  { name: "pop-check", script: "pop-check.mjs", args: (f, n) => ["--check", "--part", n, ...withFrag(f)], on: (x) => x.showHide },
   { name: "tired-check", script: "tired-check.mjs", args: (f) => ["--file", f], on: (x) => x.tired },
   { name: "pose-pops", script: "pose-pops.mjs", args: (f) => ["--file", f], on: (x) => x.lie },
   { name: "injury-check", script: "injury-check.mjs", args: (f) => ["--file", f], on: (x) => x.injury },
@@ -80,7 +80,11 @@ try { doc = JSON.parse(fs.readFileSync(abs, "utf8")); } catch (e) { console.erro
 const shots = Array.isArray(doc) ? doc : doc.shots || [];
 const partNo = PART || (doc && doc.part != null ? String(doc.part) : (FILE.match(/[\\/]p(\d+)\.json$/) || [])[1]);
 const isPartFile = /[\\/]p\d+\.json$/.test(FILE.replace(/\\/g, "/")) || (!opt("--file") && PART);
-const partN = partNo != null ? String(Number(partNo)) : null;
+// a fragment without `part`: the story part of its first shot in shots.json
+const partN = partNo != null ? String(Number(partNo)) : (() => { try { const ids = new Set(shots.map((s) => s && s.id)); const t = JSON.parse(fs.readFileSync(path.join(dir, "shots.json"), "utf8")).shots.find((x) => ids.has(x.id)); return t && t.story_part != null ? String(t.story_part) : null; } catch { return null; } })();
+// fight-read / carry / pop-check read every part file in memory: a fragment rides on top with --with (token pass 4, part-overlay.mjs) —
+// before, --file skipped all three and fight agents reported clean on fights that popped hundreds of figures after the join
+const withFrag = (f) => (isPartFile ? [] : ["--with", f]);
 
 const readJson = (p, d) => { try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch { return d; } };
 const cast = readJson(path.join(dir, "h2", "cast.json"), { characters: {} });

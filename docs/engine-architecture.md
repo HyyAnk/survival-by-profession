@@ -155,6 +155,11 @@ Inspect live hook execution order at any time via `H2Stage.hooks.summary()`.
 `node pipeline/run.mjs h2-smoke` passes (real Chrome: the WebGL parallax, rim lights, no depth tint, no handheld and lazy mount that the Node regress cannot see; since 2026-11-23 it runs on the FROZEN fixture `pipeline/h2/fixtures/smoke/`, so a red smoke = the engine — `--live` / `--freeze` / `--engine <dir>` in `visual-smoke.mjs`). An intended change that a set shows: read every diff, then `regress.mjs rebase --set <set> --src <source>` (accepts only that source; a diff from someone else stays visible).
 
 
+A pass with its own new frames: before the first edit to the engine take a regression baseline —
+`node pipeline/h2/regress.mjs baseline --set <name>` (~600 shots of recent episodes + their `_demo` shots, rendered in node, no browser,
+~15 s) — and compare it after the change: every old frame must be identical (exit 1 + the first differing characters of each changed
+frame otherwise); `--engine <dir>` renders a backup copy of the engine. (Moved from H2_SHOT_GUIDE §4 step 7, token pass 4.)
+
 After any engine change:
 
 1. **Bundle check**: `node pipeline/run.mjs h2-bundle --check`

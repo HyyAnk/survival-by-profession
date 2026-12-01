@@ -72,6 +72,8 @@ task — an episode step (cast · plates · plan + review · merge + build · re
 a new session; the episode folder, `run.mjs status` and memory carry the state, not the chat. In the main session: wide reading / searching
 goes to an agent (Explore or the h2 types) that returns a short report; images go to `h2-look`; long command output `| tail -n 40`;
 never Read a whole guide module, shots.json, part file or engine source — use `part-pack`, `guide-find`, `part-gates`.
+Token pass 4 (2026-12-01): a shot = `node pipeline/h2/shot-inspect.mjs <ep> <ids>`, edited with Edit (no `node -e` / `python << EOF` patches);
+JSON is written compact-pretty (`writeJson`, `json-compact.mjs`); `part-gates --file <fragment>` now runs fight-read / carry / pop-check too.
 
 **Engine source (2026-11-22, Gói 3): edit the modules in `channel/h2/src/rig/` + `src/stage/` (manifest.json), then
 `node pipeline/run.mjs h2-bundle` rebuilds `rig.js` / `stage.js` — NEVER edit the two dists by hand (the next bundle wipes it; `run.mjs build`

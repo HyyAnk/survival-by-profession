@@ -20,7 +20,7 @@
 // Exit 1 in report mode when close shots take over 12 % of the screen time or a rule is broken (--list prints every shot).
 import fs from "node:fs";
 import path from "node:path";
-import { readJson, parseArgs } from "../lib/common.mjs";
+import { readJson, parseArgs, compactJson } from "../lib/common.mjs";
 import { loadEngine, camRect, figureBox } from "./engine-node.mjs";
 
 const args = parseArgs();
@@ -265,7 +265,7 @@ if (args.fix) {
       if (!fs.existsSync(b)) fs.copyFileSync(P.f, b);
     }
     for (const r of changed) srcOf[r.id].s.stage.cam = r.newCam;
-    for (const P of touched) fs.writeFileSync(P.f, JSON.stringify(P.j, null, 2) + "\n");
+    for (const P of touched) fs.writeFileSync(P.f, compactJson(P.j) + "\n");
     console.log(`wrote ${touched.size} part file(s) (old copies in h2/parts/_preframe/) — now run: node pipeline/run.mjs h2-merge <EP>`);
   }
 } else {
