@@ -8001,6 +8001,828 @@
           "length": "coat"
         }
       ]
+    },
+    "zau_pillow": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "aurelia",
+      "hair": {
+        "style": "messy_short",
+        "color": "#5b4a3a"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#8a8d91",
+          "length": "jacket"
+        },
+        {
+          "type": "neck_pillow",
+          "color": "#7aa7c7"
+        }
+      ]
+    },
+    "zau_pillow_b": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "aurelia",
+      "hair": {
+        "style": "bob",
+        "color": "#3b2a20"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#6a4a5a",
+          "length": "jacket"
+        },
+        {
+          "type": "neck_pillow",
+          "color": "#c8504a"
+        }
+      ]
+    },
+    "zau_blanket": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "aurelia",
+      "hair": {
+        "style": "strands",
+        "color": "#4a423b"
+      },
+      "body": [
+        {
+          "type": "blanket",
+          "color": "#6f86a8"
+        }
+      ]
+    },
+    "zau_blanket_b": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "aurelia",
+      "hair": {
+        "style": "bald",
+        "color": ""
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#7a6a52",
+          "length": "jacket"
+        },
+        {
+          "type": "blanket",
+          "color": "#6f86a8"
+        }
+      ]
+    },
+    "zau_hoodie": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "aurelia",
+      "hair": {
+        "style": "curly",
+        "color": "#1b1b1b"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#5a7a5a",
+          "length": "jacket"
+        },
+        {
+          "type": "hood_down",
+          "color": "#5a7a5a"
+        }
+      ]
+    },
+    "zau_hoodie_b": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "aurelia",
+      "hair": {
+        "style": "messy_short",
+        "color": "#a0703c"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#b9c8d8",
+          "length": "jacket"
+        },
+        {
+          "type": "hood_down",
+          "color": "#b9c8d8"
+        }
+      ]
+    },
+    "zau_coat": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "aurelia",
+      "hair": {
+        "style": "long_straggly",
+        "color": "#3b2a20"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#b08a4a",
+          "length": "coat"
+        }
+      ]
+    },
+    "zau_suit": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "aurelia",
+      "hair": {
+        "style": "slick_back",
+        "color": "#5a4a3a"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#3a3d42",
+          "length": "jacket"
+        },
+        {
+          "type": "tie_torn",
+          "color": "#7a1f2a"
+        }
+      ]
+    },
+    "zau_polo": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "aurelia",
+      "hair": {
+        "style": "bald",
+        "color": ""
+      },
+      "body": [
+        {
+          "type": "polo",
+          "color": "#c0602a"
+        }
+      ]
+    },
+    "zau_dress": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "aurelia",
+      "hair": {
+        "style": "ponytail",
+        "color": "#c99a52"
+      },
+      "body": [
+        {
+          "type": "dress",
+          "color": "#3f7f86"
+        }
+      ]
+    },
+    "zau_crew": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "aurelia",
+      "hair": {
+        "style": "messy_short",
+        "color": "#2b2b2b"
+      },
+      "body": [
+        {
+          "type": "waistcoat",
+          "color": "#24386b"
+        }
+      ]
+    },
+    "zau_crew_w": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "aurelia",
+      "hair": {
+        "style": "bun",
+        "color": "#2b2b2b"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#24386b",
+          "length": "jacket"
+        },
+        {
+          "type": "scarf",
+          "color": "#eaa21f",
+          "tail": false
+        }
+      ]
+    },
+    "zhr_farmer": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollin",
+      "headwear": [
+        {
+          "type": "flat_cap",
+          "color": "#5a4a3a"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#6b5236",
+          "length": "coat"
+        }
+      ]
+    },
+    "zhr_parka": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollin",
+      "hair": {
+        "style": "messy_short",
+        "color": "#3b2a20"
+      },
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#4a5a3a"
+        }
+      ]
+    },
+    "zhr_overalls": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollin",
+      "hair": {
+        "style": "bald",
+        "color": ""
+      },
+      "body": [
+        {
+          "type": "overalls",
+          "color": "#4a5a6a"
+        }
+      ]
+    },
+    "zhr_knit": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollin",
+      "headwear": [
+        {
+          "type": "beanie",
+          "color": "#7a3b3b"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#5a5f6a",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zhr_woman": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollin",
+      "hair": {
+        "style": "long_straggly",
+        "color": "#a8a59e"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#6a4a5a",
+          "length": "coat"
+        }
+      ]
+    },
+    "zhr_apron": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollin",
+      "hair": {
+        "style": "bob",
+        "color": "#5a3a22"
+      },
+      "body": [
+        {
+          "type": "apron",
+          "color": "#3f6a4a"
+        }
+      ]
+    },
+    "zhr_soldier": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollin",
+      "headwear": [
+        {
+          "type": "combat_helmet",
+          "color": "#5b6340"
+        }
+      ],
+      "body": [
+        {
+          "type": "combat_shirt",
+          "color": "#5f6b45"
+        }
+      ]
+    },
+    "zhr_soldier_bare": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollin",
+      "hair": {
+        "style": "buzz",
+        "color": "#3b2a1f"
+      },
+      "body": [
+        {
+          "type": "combat_shirt",
+          "color": "#5f6b45"
+        }
+      ]
+    },
+    "zck_coat": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "carrick",
+      "hair": {
+        "style": "slick_back",
+        "color": "#5a4a3a"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#7a6a52",
+          "length": "coat"
+        }
+      ]
+    },
+    "zck_cardigan": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "carrick",
+      "hair": {
+        "style": "bob",
+        "color": "#a8a59e"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#7a3b3b",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zck_cap": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "carrick",
+      "headwear": [
+        {
+          "type": "cap",
+          "color": "#3b5f8a"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#4a5a6a",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zck_dress": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "carrick",
+      "hair": {
+        "style": "long_straggly",
+        "color": "#4a423b"
+      },
+      "body": [
+        {
+          "type": "dress",
+          "color": "#8a6a8a"
+        }
+      ]
+    },
+    "zck_padded": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "carrick",
+      "hair": {
+        "style": "curly",
+        "color": "#2b2b2b"
+      },
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#3a6f8a"
+        }
+      ]
+    },
+    "zck_ground": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "carrick",
+      "hair": {
+        "style": "messy_short",
+        "color": "#2b2b2b"
+      },
+      "body": [
+        {
+          "type": "waistcoat",
+          "color": "#e8c13a"
+        }
+      ]
+    },
+    "zck_ground_orange": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "carrick",
+      "headwear": [
+        {
+          "type": "ear_defenders",
+          "color": "#26282b",
+          "head": true
+        }
+      ],
+      "body": [
+        {
+          "type": "waistcoat",
+          "color": "#f57c14"
+        }
+      ]
+    },
+    "zck_ground_cap": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "carrick",
+      "headwear": [
+        {
+          "type": "cap",
+          "color": "#26282b"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#f57c14",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zck_checkin": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "carrick",
+      "hair": {
+        "style": "bun",
+        "color": "#5a3a22"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#24386b",
+          "length": "jacket"
+        },
+        {
+          "type": "scarf",
+          "color": "#eaa21f",
+          "tail": false
+        }
+      ]
+    },
+    "zck_cook": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "carrick_kitchen",
+      "headwear": [
+        {
+          "type": "chef_hat",
+          "color": "#f6f4ee"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#f4f2ec",
+          "length": "jacket"
+        },
+        {
+          "type": "apron",
+          "color": "#f2f0ea"
+        }
+      ]
+    },
+    "zck_cook_cap": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "carrick_kitchen",
+      "hair": {
+        "style": "bald",
+        "color": ""
+      },
+      "headwear": [
+        {
+          "type": "paper_cap",
+          "color": "#f4f4f0"
+        }
+      ],
+      "body": [
+        {
+          "type": "apron",
+          "color": "#f4f4f0"
+        }
+      ]
+    },
+    "zck_cook_net": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "carrick_kitchen",
+      "hair": {
+        "style": "bun",
+        "color": "#2b2b2b"
+      },
+      "headwear": [
+        {
+          "type": "hairnet",
+          "color": "#e8e6df"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#f4f2ec",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zck_cook_skull": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "carrick_kitchen",
+      "hair": {
+        "style": "messy_short",
+        "color": "#3b2a20"
+      },
+      "headwear": [
+        {
+          "type": "skullcap",
+          "color": "#f4f2ec"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#f4f2ec",
+          "length": "jacket"
+        },
+        {
+          "type": "apron",
+          "color": "#5a5f6a"
+        }
+      ]
+    },
+    "zauv_pillow": {
+      "kind": "human",
+      "where": "aurelia",
+      "hair": {
+        "style": "messy_short",
+        "color": "#6b4a2f"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#7a6a52",
+          "length": "jacket"
+        },
+        {
+          "type": "neck_pillow",
+          "color": "#7aa7c7"
+        }
+      ]
+    },
+    "zauv_pillow_b": {
+      "kind": "human",
+      "where": "aurelia",
+      "hair": {
+        "style": "bob",
+        "color": "#2b2b2b"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#6a4a5a",
+          "length": "jacket"
+        },
+        {
+          "type": "neck_pillow",
+          "color": "#c8504a"
+        }
+      ]
+    },
+    "zauv_blanket": {
+      "kind": "human",
+      "where": "aurelia",
+      "hair": {
+        "style": "bald",
+        "color": ""
+      },
+      "body": [
+        {
+          "type": "blanket",
+          "color": "#6f86a8"
+        }
+      ]
+    },
+    "zauv_blanket_b": {
+      "kind": "human",
+      "where": "aurelia",
+      "hair": {
+        "style": "ponytail",
+        "color": "#1b1b1b"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#6a4a5a",
+          "length": "jacket"
+        },
+        {
+          "type": "blanket",
+          "color": "#6f86a8"
+        }
+      ]
+    },
+    "zauv_hoodie": {
+      "kind": "human",
+      "where": "aurelia",
+      "hair": {
+        "style": "curly",
+        "color": "#1b1b1b"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#5a7a5a",
+          "length": "jacket"
+        },
+        {
+          "type": "hood_down",
+          "color": "#5a7a5a"
+        }
+      ]
+    },
+    "zauv_hoodie_b": {
+      "kind": "human",
+      "where": "aurelia",
+      "hair": {
+        "style": "messy_short",
+        "color": "#a0703c"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#b9c8d8",
+          "length": "jacket"
+        },
+        {
+          "type": "hood_down",
+          "color": "#b9c8d8"
+        }
+      ]
+    },
+    "zauv_coat": {
+      "kind": "human",
+      "where": "aurelia",
+      "hair": {
+        "style": "bob",
+        "color": "#b08a4a"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#b08a4a",
+          "length": "coat"
+        }
+      ]
+    },
+    "zauv_jacket": {
+      "kind": "human",
+      "where": "aurelia",
+      "hair": {
+        "style": "slick_back",
+        "color": "#5a4a3a"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#5a5f6a",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zauv_polo": {
+      "kind": "human",
+      "where": "aurelia",
+      "hair": {
+        "style": "bald",
+        "color": ""
+      },
+      "body": [
+        {
+          "type": "polo",
+          "color": "#c0602a"
+        }
+      ]
+    },
+    "zauv_old": {
+      "kind": "human",
+      "where": "aurelia",
+      "hair": {
+        "style": "wispy",
+        "color": "#d9d6cc"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#7a3b3b",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zauv_cap": {
+      "kind": "human",
+      "where": "aurelia",
+      "headwear": [
+        {
+          "type": "cap",
+          "color": "#3b5f8a"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#8a7a5a",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zauv_dress": {
+      "kind": "human",
+      "where": "aurelia",
+      "hair": {
+        "style": "ponytail",
+        "color": "#c99a52"
+      },
+      "body": [
+        {
+          "type": "dress",
+          "color": "#3f7f86"
+        }
+      ]
+    },
+    "zhrv_soldier": {
+      "kind": "human",
+      "where": "hollin",
+      "hair": {
+        "style": "buzz",
+        "color": "#2b2b2b"
+      },
+      "headwear": [
+        {
+          "type": "combat_helmet",
+          "color": "#5b6340"
+        }
+      ],
+      "body": [
+        {
+          "type": "combat_shirt",
+          "color": "#5f6b45"
+        }
+      ]
+    },
+    "zhrv_soldier_bare": {
+      "kind": "human",
+      "where": "hollin",
+      "hair": {
+        "style": "buzz",
+        "color": "#6b4a2f"
+      },
+      "body": [
+        {
+          "type": "combat_shirt",
+          "color": "#5f6b45"
+        }
+      ]
     }
   },
   "crowd_mix": {
@@ -9230,6 +10052,97 @@
       "zcbv_grey_hair",
       "zcbv_coat_brown",
       "zcbv_puffer_navy"
+    ],
+    "aurelia_cabin": [
+      "zau_pillow",
+      "zau_pillow_b",
+      "zau_blanket",
+      "zau_blanket_b",
+      "zau_hoodie",
+      "zau_hoodie_b",
+      "zau_coat",
+      "zau_suit",
+      "zau_polo",
+      "zau_dress",
+      "zau_blanket",
+      "zau_pillow",
+      "z_plain",
+      "zau_crew",
+      "zau_crew_w"
+    ],
+    "hollin_plateau": [
+      "zau_pillow",
+      "zau_pillow_b",
+      "zau_blanket",
+      "zau_blanket_b",
+      "zau_hoodie",
+      "zau_hoodie_b",
+      "zau_coat",
+      "zau_suit",
+      "zau_polo",
+      "zau_dress",
+      "zau_blanket",
+      "zau_pillow",
+      "z_plain",
+      "zau_crew",
+      "zau_crew_w",
+      "zhr_farmer",
+      "zhr_parka",
+      "zhr_overalls",
+      "zhr_knit",
+      "zhr_woman",
+      "zhr_apron",
+      "zhr_parka",
+      "zhr_farmer",
+      "zhr_soldier",
+      "zhr_soldier_bare",
+      "z_plain",
+      "z_strands"
+    ],
+    "carrick_hill": [
+      "zck_coat",
+      "zck_cardigan",
+      "zck_cap",
+      "zck_dress",
+      "zck_padded",
+      "zck_coat",
+      "zhr_knit",
+      "zhr_parka",
+      "zck_ground",
+      "zck_ground_orange",
+      "zck_ground_cap",
+      "zck_checkin",
+      "zhr_soldier",
+      "zhr_soldier_bare",
+      "z_plain",
+      "z_long_hair"
+    ],
+    "carrick_kitchen": [
+      "zck_cook",
+      "zck_cook_cap",
+      "zck_cook_net",
+      "zck_cook_skull",
+      "zck_cook",
+      "zck_cook_cap"
+    ],
+    "aurelia_passengers": [
+      "zauv_pillow",
+      "zauv_pillow_b",
+      "zauv_blanket",
+      "zauv_blanket_b",
+      "zauv_hoodie",
+      "zauv_hoodie_b",
+      "zauv_coat",
+      "zauv_jacket",
+      "zauv_polo",
+      "zauv_old",
+      "zauv_cap",
+      "zauv_dress"
+    ],
+    "hollin_soldiers": [
+      "zhrv_soldier",
+      "zhrv_soldier",
+      "zhrv_soldier_bare"
     ]
   },
   "motion": {
@@ -9271,5 +10184,6 @@
   "note_show": "H2-E038 (farmer, 2026-11-20): zsh_* = the dead of the Marlow County Show on its closing night (mix \"show\": showgoers in summer polos / t-shirts (polo) with shorts or wellies (boots), summer dresses with wellies, stall holders in a solid apron (blue / maroon, a burger-van cook in a white paper_cap + black apron), stewards in the long white steward's coat (jacket length coat #f2efe6, a grey flat_cap or grey slick hair), a few in a frayed straw_hat (#d9b96a) or a navy / red cap (never olive-green: the hero's cap); plain dead). \"show_living\" = the LIVING show crowd (zshl_*, kind human, white heads: families in summer clothes and wellies, mums in ponytail / bob / long_straight / curly hair, a gran (grey bun) and grandads (flat_cap + brown jacket, bucket_hat), teens; zshl_kid_boy / zshl_kid_girl height 0.6 — only far away, never in danger) for a NON-zombie crowd with mix \"show_living\". zco_* = Act 2's dead of the farms and the market town of Marlow (mix \"county\": farm folk in denim / olive / brown work jackets or blue / green / brown overalls with caps, flat caps and wellies, farm-supply shop workers in a green polo + black apron, townspeople in plain navy / camel coats, a dress, a shirt under a torn jacket; plain dead). At most three items each (hair counts), solid colours, no text, no belly.",
   "note_blackridge": "H2-E039 (arms dealer, 2026-11-23): zbr_* = the dead of Black Ridge State Penitentiary — inmates in orange jumpsuits (overalls + jacket, or rolled sleeves = work_shirt rolled, or tied at the waist = orange trousers only; bald / buzz / messy / curly / slick hair, a grey beanie) and officers in a blue-black uniform (jacket + trousers; one with a black stab vest, one woman with a low bun). Mix \"blackridge\" (≈ 3/4 inmates) inside the prison; \"carver\" = the hill road / valley / farms / Halden fence (Carver Falls townspeople + some escaped inmates + a few National Guard zo_soldier); \"ashford\" = the town (street + county town dead). \"blackridge_living\" = the LIVING inmates (zbrl_*, kind human, white heads) for the yard crowds. At most three items each, solid colours, no numbers / text / stripes.",
   "note_calloway": "H2-E040 (Navy SEAL, Northgate Citadel, 2026-11-25): zcl_* = the dead of Calloway — office shirts + torn ties, nightwear (robe, pyjamas, nightdress), solid orange / yellow work vests (tabard), garrison soldiers in solid olive (no camo), refugees in coats / blankets / bags; zcl_wet_* = the same dripping with weed (river bed, canal, flooded underpass, shallows). Mixes \"calloway_city\" (the city), \"calloway_citadel\" (the walls, ramp, kill lane, tents, yards), \"calloway_water\" (in the water). zclv_* = the LIVING (kind human, white heads): \"calloway_refugees\" (the tent city, the lines at the landing zones) and \"calloway_garrison\" (olive soldiers). At most three items each, solid colours, no text / badges / stripes.",
-  "note_copperbend": "H2-E037 v02 (Electrician, Walmart Supercenter #2217, Copper Bend, 2026-11-29): zcb_* = the dead of Copper Bend — Black Friday shoppers in solid winter coats / puffers, store staff in the plain solid BLUE vest (tabard, no text / logo / name tag), townspeople, truckers in solid colours (no plaid), solid orange hi-vis (no stripes), farmers in overalls, dam workers in YELLOW / ORANGE hard hats (never white = You). Mixes \"copperbend_store\" (the store, Day 0–30), \"copperbend_town\" (the river road, Alder, the overpass, the interstate), \"copperbend_dam\" (the dam, switchyard, powerhouse), \"copperbend_stockers\" (the five night stockers in receiving, Day 7). zcbv_* = the LIVING (kind human, white heads): \"blackfriday_shoppers\" (the Day 0 crowd in the lot / at the doors). At most three items each, solid colours."
+  "note_copperbend": "H2-E037 v02 (Electrician, Walmart Supercenter #2217, Copper Bend, 2026-11-29): zcb_* = the dead of Copper Bend — Black Friday shoppers in solid winter coats / puffers, store staff in the plain solid BLUE vest (tabard, no text / logo / name tag), townspeople, truckers in solid colours (no plaid), solid orange hi-vis (no stripes), farmers in overalls, dam workers in YELLOW / ORANGE hard hats (never white = You). Mixes \"copperbend_store\" (the store, Day 0–30), \"copperbend_town\" (the river road, Alder, the overpass, the interstate), \"copperbend_dam\" (the dam, switchyard, powerhouse), \"copperbend_stockers\" (the five night stockers in receiving, Day 7). zcbv_* = the LIVING (kind human, white heads): \"blackfriday_shoppers\" (the Day 0 crowd in the lot / at the doors). At most three items each, solid colours.",
+  "note_aurelia": "H2-E041 (Flight Attendant, Aurelia 618 → Hollin Ridge → Carrick Hill, 2026-12-01): zau_* = the dead of the jet — passengers in plain travel clothes (hoodies, coats, neck pillows, the airline's blue-grey blankets) + a few crew in solid navy; zhr_* = the townspeople of Hollin + the base's soldiers in SOLID olive (no camo); zck_* = Carrick's townspeople, airport ground staff in solid hi-vis yellow / orange (NO reflective bands), check-in staff, kitchen staff in white (hats, aprons, hairnets). Mixes \"aurelia_cabin\" (inside the jet), \"hollin_plateau\" (round the jet, the runway, the base, the plateau road), \"carrick_hill\" (the town, the hill, the apron, the white jet), \"carrick_kitchen\" (the catering building). zauv_* / zhrv_* = the LIVING (kind human, white heads): \"aurelia_passengers\" (the upper deck) and \"hollin_soldiers\" (far figures at the gate). At most three items each, solid colours, no text / badges / stripes."
 }

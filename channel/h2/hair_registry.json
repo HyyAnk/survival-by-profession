@@ -908,6 +908,44 @@
         "color": "#141414",
         "episode": "H2-E037"
       }
+    },
+    "H2-E041": {
+      "talia_brooks": {
+        "name": "Talia Brooks",
+        "style": "low_bun",
+        "color": "#6b4226",
+        "episode": "H2-E041"
+      },
+      "ruth": {
+        "name": "Ruth",
+        "style": "long_straight",
+        "color": "#141414",
+        "episode": "H2-E041"
+      },
+      "nurse": {
+        "name": "Nurse",
+        "style": "tousled_pixie",
+        "color": "#2b2018",
+        "episode": "H2-E041"
+      },
+      "dana": {
+        "name": "Dana",
+        "style": "high_ponytail",
+        "color": "#a0703c",
+        "episode": "H2-E041"
+      },
+      "rosie": {
+        "name": "Rosie",
+        "style": "twin_braids",
+        "color": "#a0703c",
+        "episode": "H2-E041"
+      },
+      "instructor": {
+        "name": "The training instructor",
+        "style": "blunt_bob",
+        "color": "#3b2a20",
+        "episode": "H2-E041"
+      }
     }
   }
 }
