@@ -1479,6 +1479,38 @@
     ],
     "wolf-growl": [
       "fol-wolf-growl-1"
+    ],
+    "hum-rise": [
+      "fol-hum-rise-1",
+      "fol-hum-rise-2"
+    ],
+    "arc-zap": [
+      "fol-arc-zap-1",
+      "fol-arc-zap-2",
+      "fol-arc-zap-3"
+    ],
+    "cable-whip-snap": [
+      "fol-cable-whip-snap-1",
+      "fol-cable-whip-snap-2"
+    ],
+    "shock-thump": [
+      "fol-shock-thump-1"
+    ],
+    "metal-cool-tick": [
+      "fol-metal-cool-tick-1",
+      "fol-metal-cool-tick-2"
+    ],
+    "loupe-pop": [
+      "fol-loupe-pop-1",
+      "fol-loupe-pop-2"
+    ],
+    "loupe-write": [
+      "fol-loupe-write-1",
+      "fol-loupe-write-2"
+    ],
+    "loupe-out": [
+      "fol-loupe-out-1",
+      "fol-loupe-out-2"
     ]
   },
   "updated": "2026-11-30"

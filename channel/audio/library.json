@@ -96273,6 +96273,39 @@
       "license": "ElevenLabs (account plan terms)"
     },
     {
+      "id": "long-fall-whoosh",
+      "type": "sfx",
+      "file": "sfx/el/long-fall-whoosh.mp3",
+      "tags": [
+        "long-fall-whoosh",
+        "long",
+        "fall",
+        "whoosh"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a body dropping past from high up, a short rush of air falling away, indoors in a big hall"
+    },
+    {
+      "id": "fingers-slip-steel-edge",
+      "type": "sfx",
+      "file": "sfx/el/fingers-slip-steel-edge.mp3",
+      "tags": [
+        "fingers-slip-steel-edge",
+        "fingers",
+        "slip",
+        "steel",
+        "edge"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "gloved fingers scrabbling and slapping onto a steel deck edge, a short metallic scrape, close"
+    },
+    {
       "id": "cat-meow",
       "type": "sfx",
       "file": "sfx/el/cat-meow.mp3",
@@ -96573,6 +96606,327 @@
       "mix": "normal",
       "foley": "wolf-growl",
       "source": "sliced from wolf-growl (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-hum-rise-1",
+      "type": "sfx",
+      "file": "sfx/foley/hum-rise_1.mp3",
+      "tags": [
+        "foley",
+        "hum-rise"
+      ],
+      "duration": 0.378,
+      "mix": "soft",
+      "foley": "hum-rise",
+      "source": "sliced from transformer-hum-rise (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-hum-rise-2",
+      "type": "sfx",
+      "file": "sfx/foley/hum-rise_2.mp3",
+      "tags": [
+        "foley",
+        "hum-rise"
+      ],
+      "duration": 2.8,
+      "mix": "soft",
+      "foley": "hum-rise",
+      "source": "sliced from amb-substation-hum-night (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-arc-zap-1",
+      "type": "sfx",
+      "file": "sfx/foley/arc-zap_1.mp3",
+      "tags": [
+        "foley",
+        "arc-zap"
+      ],
+      "duration": 1.2,
+      "mix": "loud",
+      "foley": "arc-zap",
+      "source": "sliced from electric-arc-crackle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-arc-zap-2",
+      "type": "sfx",
+      "file": "sfx/foley/arc-zap_2.mp3",
+      "tags": [
+        "foley",
+        "arc-zap"
+      ],
+      "duration": 1.2,
+      "mix": "loud",
+      "foley": "arc-zap",
+      "source": "sliced from welding-arc-crackle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-arc-zap-3",
+      "type": "sfx",
+      "file": "sfx/foley/arc-zap_3.mp3",
+      "tags": [
+        "foley",
+        "arc-zap"
+      ],
+      "duration": 1.2,
+      "mix": "loud",
+      "foley": "arc-zap",
+      "source": "sliced from zap-burn-crowd (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cable-whip-snap-1",
+      "type": "sfx",
+      "file": "sfx/foley/cable-whip-snap_1.mp3",
+      "tags": [
+        "foley",
+        "cable-whip-snap"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "cable-whip-snap",
+      "source": "sliced from winch-cable-snap (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-cable-whip-snap-2",
+      "type": "sfx",
+      "file": "sfx/foley/cable-whip-snap_2.mp3",
+      "tags": [
+        "foley",
+        "cable-whip-snap"
+      ],
+      "duration": 1.4,
+      "mix": "normal",
+      "foley": "cable-whip-snap",
+      "source": "sliced from chain-snap-gate (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-shock-thump-1",
+      "type": "sfx",
+      "file": "sfx/foley/shock-thump_1.mp3",
+      "tags": [
+        "foley",
+        "shock-thump"
+      ],
+      "duration": 2.2,
+      "mix": "loud",
+      "foley": "shock-thump",
+      "source": "sliced from bridge-blast (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-metal-cool-tick-1",
+      "type": "sfx",
+      "file": "sfx/foley/metal-cool-tick_1.mp3",
+      "tags": [
+        "foley",
+        "metal-cool-tick"
+      ],
+      "duration": 2.6,
+      "mix": "soft",
+      "foley": "metal-cool-tick",
+      "source": "sliced from brake-cool-tick (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-metal-cool-tick-2",
+      "type": "sfx",
+      "file": "sfx/foley/metal-cool-tick_2.mp3",
+      "tags": [
+        "foley",
+        "metal-cool-tick"
+      ],
+      "duration": 2.6,
+      "mix": "soft",
+      "foley": "metal-cool-tick",
+      "source": "sliced from metal-creak-settle (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "arc-jump-zap-big",
+      "type": "sfx",
+      "file": "sfx/el/arc-jump-zap-big.mp3",
+      "tags": [
+        "arc-jump-zap-big",
+        "arc",
+        "electric",
+        "zap"
+      ],
+      "loop": false,
+      "duration": 2.48,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a huge electrical arc jumping between steel towers: violent crackling high-voltage zap with a sharp buzzing snap and a sizzling tail"
+    },
+    {
+      "id": "cable-burn-through-snap",
+      "type": "sfx",
+      "file": "sfx/el/cable-burn-through-snap.mp3",
+      "tags": [
+        "cable-burn-through-snap",
+        "cable",
+        "electric",
+        "snap"
+      ],
+      "loop": false,
+      "duration": 2,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a thick power cable burning through under huge current and snapping: sizzle, bright crackle, a metallic whip snap"
+    },
+    {
+      "id": "shockwave-thump-low",
+      "type": "sfx",
+      "file": "sfx/el/shockwave-thump-low.mp3",
+      "tags": [
+        "shockwave-thump-low",
+        "shockwave",
+        "boom",
+        "blast"
+      ],
+      "loop": false,
+      "duration": 3,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a deep low shockwave thump from a big electrical explosion, a heavy pressure boom with a rumbling tail, no music"
+    },
+    {
+      "id": "hot-steel-cooling-ticks",
+      "type": "sfx",
+      "file": "sfx/el/hot-steel-cooling-ticks.mp3",
+      "tags": [
+        "hot-steel-cooling-ticks",
+        "metal",
+        "cooling",
+        "ticks"
+      ],
+      "loop": false,
+      "duration": 5,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "red-hot steel frames cooling after a fire at night: slow metallic ticks and pings, faint crackle of embers"
+    },
+    {
+      "id": "arc-flash-boom",
+      "type": "sfx",
+      "file": "sfx/el/arc-flash-boom.mp3",
+      "tags": [
+        "arc-flash-boom",
+        "arc",
+        "flash",
+        "boom",
+        "explosion"
+      ],
+      "loop": false,
+      "duration": 4,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "an arc flash explosion in a power substation: a blinding electrical crack into a massive boom, glass rattling, rolling rumble"
+    },
+    {
+      "id": "zombie-teeth-snap",
+      "type": "sfx",
+      "file": "sfx/el/zombie-teeth-snap.mp3",
+      "tags": [
+        "zombie-teeth-snap",
+        "zombie",
+        "teeth",
+        "snap"
+      ],
+      "loop": false,
+      "duration": 1.48,
+      "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a zombie's teeth snapping shut hard, quick wet jaw clacks and a low growl, close up"
+    },
+    {
+      "id": "fol-loupe-pop-1",
+      "type": "sfx",
+      "file": "sfx/foley/loupe-pop_1.mp3",
+      "tags": [
+        "foley",
+        "loupe-pop"
+      ],
+      "duration": 0.363,
+      "mix": "soft",
+      "foley": "loupe-pop",
+      "source": "sliced from paper-flutter-draft (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-loupe-pop-2",
+      "type": "sfx",
+      "file": "sfx/foley/loupe-pop_2.mp3",
+      "tags": [
+        "foley",
+        "loupe-pop"
+      ],
+      "duration": 0.6,
+      "mix": "soft",
+      "foley": "loupe-pop",
+      "source": "sliced from paper-touch-soft (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-loupe-write-1",
+      "type": "sfx",
+      "file": "sfx/foley/loupe-write_1.mp3",
+      "tags": [
+        "foley",
+        "loupe-write"
+      ],
+      "duration": 0.183,
+      "mix": "soft",
+      "foley": "loupe-write",
+      "source": "sliced from pen-write-paper (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-loupe-write-2",
+      "type": "sfx",
+      "file": "sfx/foley/loupe-write_2.mp3",
+      "tags": [
+        "foley",
+        "loupe-write"
+      ],
+      "duration": 0.213,
+      "mix": "soft",
+      "foley": "loupe-write",
+      "source": "sliced from pencil-scratch-paper (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-loupe-out-1",
+      "type": "sfx",
+      "file": "sfx/foley/loupe-out_1.mp3",
+      "tags": [
+        "foley",
+        "loupe-out"
+      ],
+      "duration": 0.5,
+      "mix": "soft",
+      "foley": "loupe-out",
+      "source": "sliced from paper-slide (pipeline/foley-kit.mjs)",
+      "license": "own"
+    },
+    {
+      "id": "fol-loupe-out-2",
+      "type": "sfx",
+      "file": "sfx/foley/loupe-out_2.mp3",
+      "tags": [
+        "foley",
+        "loupe-out"
+      ],
+      "duration": 0.5,
+      "mix": "soft",
+      "foley": "loupe-out",
+      "source": "sliced from paper-rustle-soft (pipeline/foley-kit.mjs)",
       "license": "ElevenLabs (account plan terms)"
     }
   ]
