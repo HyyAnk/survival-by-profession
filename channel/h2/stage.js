@@ -51364,6 +51364,1654 @@
     H2Stage.E040A = { events: eventsW, gunRounds, rampGeo, plankSag };
   }
 
+  // ---- H2-E041 engine pass B, piece A (2026-12-01): the double-deck jet as a set piece that MOVES — guide/aircraft.md "H2-E041 items (pass B)".
+  // New names only (no motion level): OBJ `bigjet` (the fictional double-deck airliner side-on: drawn in code in metres, or the PAINTED jet of a
+  // plate cut out along `art.poly` and moved as one piece — the same frame, so every overlay (window rows, flames, smoke, wheels' dust, slides,
+  // the rope) sits on either), crowd `rundown: { jet }` (the dead on the runway run down by its wheels and engine pods, swallowed by a running
+  // engine), OBJ `window_rows` (window rows lit / night / black going out one after another — on a painted jet or on a `bigjet`), OBJ
+  // `fence_burst` (fence posts and wire flying where the nose goes through) and `wall_cave` (a painted shed wall caving in round the nose).
+  // Shared helpers for the other pass-B modules: `H2Stage.E041B` (jet state / points / events).
+  {
+    const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0), r2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 0), r3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0);
+    const hid = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, enumerable: false, writable: true, configurable: true }); } catch (e) { /* frozen */ } return v; };
+    const JINK = "#141414", sm = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const fr = (v) => v - Math.floor(v), hsh = (n) => fr(Math.sin(n * 127.1 + 311.7) * 43758.5453);
+    const urlJ = (id) => (data().plateUrl || "assets/img/h2/{id}.jpg").replace("{id}", id);
+    const sidJ = (s) => String(s).replace(/[^a-zA-Z0-9_-]/g, "");
+    // a value, or keys [[t, v], …] (linear), at t
+    const kv = (v, t, d0) => { if (v == null) return d0; if (typeof v === "number") return v; if (v === true) return 1; if (v === false) return 0; if (!Array.isArray(v) || !v.length) return d0; if (t <= v[0][0]) return v[0][1]; for (let i = 1; i < v.length; i++) if (t <= v[i][0]) { const a = v[i - 1], b = v[i]; return a[1] + (b[1] - a[1]) * ((t - a[0]) / (b[0] - a[0] || 1)); } return v[v.length - 1][1]; };
+    const inWin = (w, t) => (w === true ? true : Array.isArray(w) ? w.some((q) => (Array.isArray(q) ? t >= q[0] && t < q[1] : false)) : false);
+    const circ = (x, y, r) => `M${r2(x - r)},${r2(y)}a${r2(r)},${r2(r)} 0 1,0 ${r2(2 * r)},0a${r2(r)},${r2(r)} 0 1,0 ${r2(-2 * r)},0Z`;
+    const X41 = (window.H2Stage.E041B = window.H2Stage.E041B || {});
+    X41.kv = kv; X41.hid = hid; X41.sm = sm; X41.hsh = hsh; X41.circ = circ;
+
+    // ================================================================ the jet's frame
+    // Local metres: origin = the MAIN GEAR's contact on the ground (centreline), x forward (to the nose), h up, lat toward the camera.
+    const JET = { nose: 36, tail: -37, noseGear: 30, top: 10.9, belly: 2.4, fin: 24, lower: 5.0, upper: 8.0, wheelN: 0.62, wheelM: 0.7,
+      pods: { near_in: { lat: 14, x0: 11.2, x1: 5.4 }, near_out: { lat: 26, x0: 2.2, x1: -3.4 }, far_in: { lat: -14, x0: 11.2, x1: 5.4 }, far_out: { lat: -26, x0: 2.2, x1: -3.4 } }, podH: 3.1, podR: 1.5,
+      points: { nose: [36, 5.4], tail: [-37, 7.4], cockpit_window: [32.4, 7.3], upper_front: [24, 8.0], upper_rear: [-18, 8.0], lower_front: [27.5, 5.0], lower_mid: [13.5, 5.0], lower_rear: [-22, 5.0],
+        nose_gear: [30, 0], main_gear: [0, 0], belly_panel: [-5, 2.4], fin_top: [-37, 24], roof: [0, 10.9], wing_tip: [-18, 6.4, 38] } };
+    function jetPrep(o, S) {
+      if (o._j41 && o._j41.S === S) return o._j41;
+      const dur = (S && S.shotDur) || 12, dt = 1 / 30, n = Math.ceil((dur + 3) / dt) + 2, W = new Float64Array(n);
+      for (let i = 1; i < n; i++) W[i] = W[i - 1] + kv(o.cruise, (i - 0.5) * dt, 0) * dt; // the world scrolled past a held jet (px)
+      const mv = (o.moves || []).slice().sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
+      return hid(o, "_j41", { S, dur, dt, n, W, mv });
+    }
+    function jetBase(o, t, S) { // where the main gear stands on the SCREEN, the world scrolled so far
+      const P = jetPrep(o, S); let x = o.x ?? 960, y = o.y ?? 800;
+      for (const M of P.mv) { const a = M.at ?? 0, d = Math.max(0.01, M.dur ?? 2); if (t <= a) break; const u = (EASE[M.ease || "inOut"] || EASE.inOut)(clamp((t - a) / d, 0, 1)), to = M.to || [x, y]; const nx = lerp(x, to[0], u), ny = lerp(y, to[1] ?? y, u); if (t < a + d) { x = nx; y = ny; break; } x = to[0]; y = to[1] ?? y; }
+      const i = clamp(t / P.dt, 0, P.n - 2), i0 = Math.floor(i), w = P.W[i0] + (P.W[i0 + 1] - P.W[i0]) * (i - i0);
+      return { x, y, w };
+    }
+    function jetAt(o, t, S) {
+      const B = jetBase(o, t, S), face0 = o.face === -1 ? -1 : 1;
+      const ppm = o.ppm ?? ((S ? scaleAt(S.plate, B.y, B.x, o.ground) : 0.25) * 100) / 1.8 * (o.scale || 1);
+      // the 180° turn on the circle: yaw 0 → 180 (the side view narrows to edge-on and opens out mirrored)
+      let yaw = 0; if (o.turn) { const T = o.turn; yaw = 180 * sm((t - (T.at ?? 0)) / Math.max(0.1, T.dur ?? 6)); }
+      const face = yaw > 90 ? -face0 : face0;
+      // speed along its nose (m/s): its own moves + the scroll
+      const e = 0.05, B1 = jetBase(o, t + e, S), B0 = jetBase(o, t - e, S), v = (face0 * ((B1.x - B0.x) + face0 * (B1.w - B0.w))) / (2 * e) / Math.max(1e-3, ppm) * (yaw > 90 ? -1 : 1);
+      // the landing: nose up until the mains touch, then the nose wheel comes down
+      let pitch = kv(o.pitch, t, 0), alt = kv(o.alt, t, 0);
+      if (o.land) { const L = o.land, a = L.at ?? 1, fl = L.flare ?? 5, nd = L.nose ?? 1.5; pitch += t < a ? -fl : -fl * (1 - sm((t - a) / nd)); if (o.alt == null) alt += t < a ? (L.sink ?? 2.2) * (a - t) : 0; }
+      // the nose gear folding: the nose drops onto the belly (a hard little bounce)
+      let fold = 0; const F = o.nose_fold; if (F != null) { const fa = typeof F === "object" ? F.at ?? 0 : F, fd = (typeof F === "object" && F.dur) || 0.34; const u = clamp((t - fa) / fd, 0, 1); fold = u * u; if (t > fa + fd) { const q = t - fa - fd; fold = 1 - 0.07 * Math.exp(-q * 7) * Math.abs(Math.cos(q * 16)); } pitch += fold * ((typeof F === "object" && F.deg) || (o.art ? 4.4 : 5.4)); }
+      const sink = kv(o.sink, t, 0);
+      return { X: B.x, Y: B.y, w: B.w, ppm, face, face0, yaw, v, pitch, alt, fold, sink, y0: B.y };
+    }
+    // a local point (x m forward, h m up, lat m toward the camera) on the screen
+    function jetPt(o, t, S, p, st) {
+      const A = st || jetAt(o, t, S), dk = dkOf(o), c = Math.cos(A.pitch * D2R), s = Math.sin(A.pitch * D2R), cy = Math.cos(A.yaw * D2R);
+      const x = p[0], h = p[1], lat = p[2] || 0, xr = x * c + h * s, hr = -x * s + h * c;
+      return [A.X + A.face0 * (xr * cy) * A.ppm, A.Y - (hr + A.alt - A.sink) * A.ppm + lat * dk * A.ppm, A.ppm];
+    }
+    // the jet's own measures: the coded one's, or the painted one's (art.pods lips / exhausts, art.nose_gear, art.gear)
+    function geoOf(o) {
+      if (o._g41) return o._g41; const G = { noseGear: JET.noseGear, mainFront: 3.0, mainSpan: 7.5, pods: {} };
+      for (const [n, Pd] of Object.entries(JET.pods)) G.pods[n] = { lat: Pd.lat, x0: Pd.x0, x1: Pd.x1, h: JET.podH };
+      if (o.art && o.art.nose && o.art.tail) { const F = artFrame(o), a = o.art;
+        if (a.nose_gear) { const xs = a.nose_gear.map((p) => F.toLocal(p)[0]); G.noseGear = (Math.min(...xs) + Math.max(...xs)) / 2; }
+        if (a.gear) { const q0 = F.toLocal([a.gear[0], 0])[0], q1 = F.toLocal([a.gear[1], 0])[0]; G.mainFront = Math.max(q0, q1); G.mainSpan = Math.abs(q0 - q1) + 1.5; }
+        for (const [n, Pp] of Object.entries(a.pods || {})) { const q0 = F.toLocal(Pp.lip), q1 = F.toLocal(Pp.exhaust); G.pods[n] = { lat: G.pods[n] ? G.pods[n].lat : 14, x0: q0[0], x1: q1[0], h: (q0[1] + q1[1]) / 2 }; if (n.startsWith("near")) { const fn = n.replace("near", "far"); G.pods[fn] = { ...G.pods[n], lat: -G.pods[n].lat }; } } }
+      return hid(o, "_g41", G);
+    }
+    const dkOf = (o) => o.depthK ?? (o.art ? 0.06 : 0.3);
+    const laneY = (o, A, lat) => A.Y + lat * dkOf(o) * A.ppm;
+    const findJet = (S, id) => { const ob = (S.objs || []).find((q) => q.o && q.o.type === "bigjet" && (id == null || q.o.id === id)); return ob ? ob.o : null; };
+    X41.jetAt = jetAt; X41.jetPt = jetPt; X41.findJet = findJet; X41.JET = JET;
+    // a named point of a jet (H2Stage.E041B.point(S, "<jet id>", "upper_rear", t) → [x, y, px per metre])
+    X41.point = (S, id, name, t) => { const o = findJet(S, id); if (!o) return null; const p = Array.isArray(name) ? name : (o.points && o.points[name]) || JET.points[name]; return p ? jetPt(o, t, S, p) : null; };
+
+    // engines: o.engines = { near_in: { on: [[t0, t1]] | true, start?: t (spools up from t), flameout?: t, reverse?: [[t0, t1]] }, … } | "all"
+    function engState(o, name, t) {
+      const E = o.engines; if (!E) return { k: 0 };
+      const c = E === "all" || E === true ? { on: true } : E[name]; if (!c) return { k: 0 };
+      const fo = c.flameout; let k = 0;
+      if (c.start != null) k = sm((t - c.start) / (c.spool ?? 2.6)); else if (c.on === true || inWin(c.on, t)) k = 1;
+      if (c.stop != null && t > c.stop) k *= 1 - sm((t - c.stop) / 2.5);
+      if (fo != null && t >= fo) return { k: Math.max(0, 1 - (t - fo) / 0.9) * 0.4, dead: true, since: t - fo, rev: false };
+      return { k, rev: inWin(c.reverse, t), start: c.start != null ? t - c.start : null };
+    }
+
+    // ================================================================ drawing the coded jet (local metres, y = −h)
+    const P = (a) => a.map((p, i) => `${i ? "L" : "M"}${r2(p[0])},${r2(-p[1])}`).join(" ") + " Z";
+    function hullPath() {
+      return "M36,-5.4 C35.6,-6.6 34.4,-7.6 32.6,-8.5 C30.4,-9.7 27,-10.7 22,-10.9 L-16,-10.9 C-24,-10.8 -31,-9.6 -37,-7.9 L-37.3,-7.2 C-31,-5.6 -22,-3.4 -12,-2.5 L24,-2.4 C29,-2.5 32.6,-3.2 34.6,-4.2 C35.5,-4.7 35.9,-5.0 36,-5.4 Z";
+    }
+    function makeCoded(E, o, uid) {
+      const d = el("defs", {}, E.hull), lg = (id, x1, y1, x2, y2, stops) => { const g = el("linearGradient", { id: uid + id, gradientUnits: "userSpaceOnUse", x1, y1, x2, y2 }, d); stops.forEach(([of, c, a]) => el("stop", { offset: of, "stop-color": c, "stop-opacity": a ?? 1 }, g)); return `url(#${uid + id})`; };
+      const C = { hull: o.color || "#f3f2ec", belly: o.bellyColor || "#1d2e4f", fin: o.finColor || "#e0962a", pod: "#e9e7df", dark: "#3b3f45" };
+      const gH = lg("gh", 0, -10.9, 0, -2.4, [[0, "#ffffff"], [0.22, C.hull], [0.62, "#d9d7cf"], [1, "#a9a8a2"]]);
+      const gP = lg("gp", 0, -1.5, 0, 1.5, [[0, "#ffffff"], [0.35, C.pod], [1, "#8f8e89"]]);
+      const gW = lg("gw", 0, -6.4, 0, -3, [[0, "#b9bbbd"], [1, "#74777b"]]);
+      const sw = 0.1;
+      // ---- far side: far wing + far pods (behind the hull)
+      const dk = dkOf(o), W3 = (a) => P(a.map((p) => [p[0], p[1] - p[2] * dk])); // [x, h, lat] → the side frame (nearer = lower)
+      E.farW = el("path", { d: W3([[11, 4.4, -3.3], [-14.5, 6.3, -38], [-18.6, 6.3, -38], [-9, 4.0, -3.3]]), fill: "#8d9195", stroke: JINK, "stroke-width": sw, "stroke-linejoin": "round" }, E.far);
+      // ---- the hull
+      E.finG = el("g", {}, E.hull);
+      el("path", { d: P([[-22, 10.6], [-33, 23.6], [-39.4, 24], [-36.6, 8.2], [-30, 9.6]]), fill: C.fin, stroke: JINK, "stroke-width": sw, "stroke-linejoin": "round" }, E.finG);
+      el("path", { d: P([[-30.6, 20.8], [-38.8, 21.2], [-39.2, 23.2], [-32.6, 23]]), fill: "#f4c56e", opacity: 0.55 }, E.finG);
+      el("path", { d: "M-33.6,-9 L-38.4,-21", fill: "none", stroke: "#8a5a12", "stroke-width": 0.06, opacity: 0.6 }, E.finG);
+      E.body = el("path", { d: hullPath(), fill: gH, stroke: JINK, "stroke-width": 0.13, "stroke-linejoin": "round" }, E.hull);
+      const cp = el("clipPath", { id: uid + "hc" }, d); el("path", { d: hullPath() }, cp);
+      const inH = el("g", { "clip-path": `url(#${uid}hc)` }, E.hull);
+      el("path", { d: "M40,-4.05 C30,-3.7 20,-3.6 -8,-3.6 C-20,-3.7 -30,-5.4 -40,-7.6 L-40,0 L40,0 Z", fill: C.belly }, inH); // the navy belly
+      el("path", { d: "M40,-4.25 C30,-3.9 20,-3.8 -8,-3.8 C-20,-3.9 -30,-5.6 -40,-7.8", fill: "none", stroke: "#c9a23a", "stroke-width": 0.09 }, inH);
+      el("path", { d: "M-40,-10.9 L40,-10.9 L40,-10.2 C20,-10.5 0,-10.5 -40,-10.2 Z", fill: "#ffffff", opacity: 0.7 }, inH); // crown highlight
+      el("path", { d: "M36,-5.4 C34,-5.2 31,-5.0 28,-4.9", fill: "none", stroke: "#8f8e89", "stroke-width": 0.05 }, inH);
+      // panel lines + doors
+      let pl = ""; for (const x of [30.2, 21, 12, 3, -6, -15, -24, -31]) pl += `M${x},-10.8 L${x},-2.5 `;
+      el("path", { d: pl + "M33,-7.0 L-33,-7.0", fill: "none", stroke: "#9a9993", "stroke-width": 0.035, opacity: 0.7 }, inH);
+      let dr = ""; const door = (x, f) => { dr += `M${r2(x - 0.55)},${r2(-f)} l0,-1.95 q0,-0.2 0.2,-0.2 l0.7,0 q0.2,0 0.2,0.2 l0,1.95 Z `; };
+      [27.5, 13.5, -4, -22].forEach((x) => door(x, 5.0)); [24, 2, -18].forEach((x) => door(x, 8.0));
+      el("path", { d: dr, fill: "none", stroke: "#6d6c68", "stroke-width": 0.07 }, inH);
+      // grime: thin streaks under the doors and behind the wing root
+      let gr = ""; for (let i = 0; i < 26; i++) { const x = -30 + i * 2.35 + hsh(i) * 1.2, y0 = -4.4 - hsh(i + 9) * 2.6; gr += `M${r2(x)},${r2(y0)} l${r2(-0.15 - hsh(i + 3) * 0.2)},${r2(0.6 + hsh(i + 5) * 1.3)} `; }
+      el("path", { d: gr, fill: "none", stroke: "#77756d", "stroke-width": 0.05, opacity: 0.35, "stroke-linecap": "round" }, inH);
+      // the cockpit glass
+      el("path", { d: "M31.3,-7.75 L33.5,-7.3 L34.5,-6.75 L33.0,-6.55 L31.2,-6.7 Z", fill: "#1c2633", stroke: JINK, "stroke-width": 0.07, "stroke-linejoin": "round" }, E.hull);
+      el("path", { d: "M32.2,-7.5 L32.5,-6.62 M33.4,-7.25 L33.5,-6.6", fill: "none", stroke: "#cfd6de", "stroke-width": 0.06 }, E.hull);
+      el("path", { d: "M31.6,-7.55 L33.2,-7.22 L33.1,-7.0 L31.6,-7.25 Z", fill: "#7fa3c4", opacity: 0.5 }, E.hull);
+      // tailplane (near side) + the tail cone
+      el("path", { d: P([[-28.5, 7.5], [-37.6, 7.0], [-39.6, 6.7], [-34, 6.9]]), fill: gW, stroke: JINK, "stroke-width": sw, "stroke-linejoin": "round", transform: "translate(0,1.2)" }, E.hull);
+      // window rows (their lights are drawn by the state — see drawWindows)
+      E.winG = el("g", {}, E.hull);
+      // gear (hull layer): nose gear group pivots at its top when it folds; body + wing gear
+      E.ngG = el("g", {}, E.hull);
+      el("path", { d: "M30,-3.0 L30,-0.7 M29.3,-2.9 L30,-1.7", fill: "none", stroke: "#8b8f94", "stroke-width": 0.26, "stroke-linecap": "round" }, E.ngG);
+      el("path", { d: "M29.6,-3.05 L29.2,-2.2 L29.6,-2.2 Z M30.5,-3.05 L30.9,-2.2 L30.5,-2.2 Z", fill: "#d5d4cd", stroke: JINK, "stroke-width": 0.05 }, E.ngG);
+      E.nw = el("g", { transform: "translate(30,-0.62)" }, E.ngG); wheel(E.nw, JET.wheelN);
+      E.mgG = el("g", {}, E.hull);
+      el("path", { d: "M1.4,-4.2 L1.4,-0.9 M-2.4,-3.0 L-2.4,-0.9 M0.6,-0.72 L2.2,-0.72 M-3.9,-0.72 L-0.9,-0.72 M1.4,-2.6 L3.0,-3.9", fill: "none", stroke: "#8b8f94", "stroke-width": 0.3, "stroke-linecap": "round" }, E.mgG);
+      E.mw = [2.2, 0.6, -0.9, -2.4, -3.9].map((x) => { const g = el("g", { transform: `translate(${x},-0.7)` }, E.mgG); wheel(g, JET.wheelM); return g; });
+      // ---- near side: the wing + pylons + pods
+      const gW2 = lg("gw2", 0, -5, 0, 6, [[0, "#c9cbcc"], [1, "#84878b"]]);
+      E.nearW = el("path", { d: W3([[12, 4.3, 3.2], [-14.5, 6.3, 38], [-16.4, 6.5, 38.6], [-18.8, 6.3, 38], [-12.5, 5.0, 16], [-8.5, 3.9, 3.2]]), fill: gW2, stroke: JINK, "stroke-width": sw, "stroke-linejoin": "round" }, E.nin);
+      el("path", { d: W3([[10.6, 4.35, 3.6], [-14.8, 6.32, 37.4]]).replace(" Z", ""), fill: "none", stroke: "#f1f1ee", "stroke-width": 0.16, opacity: 0.85 }, E.nin);
+      el("path", { d: W3([[-6.2, 4.0, 5], [-15.6, 5.8, 30]]).replace(" Z", "") + " " + W3([[3, 4.5, 8], [-9.4, 4.6, 8.6]]).replace(" Z", "") + " " + W3([[-4, 5.2, 22], [-13.6, 5.4, 22.6]]).replace(" Z", ""), fill: "none", stroke: "#6d7074", "stroke-width": 0.05, opacity: 0.8 }, E.nin);
+      E.flap = el("path", { d: W3([[-8.8, 3.6, 4], [-18.4, 5.9, 36], [-19.9, 5.2, 36], [-10.4, 2.9, 4]]), fill: "#8b8f94", stroke: JINK, "stroke-width": 0.06, opacity: 0 }, E.nin);
+      E.pods = {};
+      for (const [name, Pd] of Object.entries(JET.pods)) {
+        const near = Pd.lat > 0, par = name === "near_in" ? E.nin : name === "near_out" ? E.nout : E.far, g = el("g", {}, par), L = Pd.x0 - Pd.x1, cx = (Pd.x0 + Pd.x1) / 2;
+        const inner = el("g", { transform: `translate(${r2(cx)},${r2(-JET.podH + Pd.lat * dk)}) scale(${r3(1 + Pd.lat * 0.0035)})` }, g), R = JET.podR, hl = L / 2;
+        el("path", { d: `M${r2(hl - 2.2)},${r2(-R)} L${r2(-hl + 0.4)},${r2(-R - 1.6)} L${r2(-hl - 1.4)},${r2(-R - 1.7)} L${r2(-hl + 0.2)},${r2(-R + 0.2)} Z`, fill: near ? "#9da1a5" : "#6f7377", stroke: JINK, "stroke-width": 0.07, "stroke-linejoin": "round" }, inner); // pylon
+        const body = el("path", { d: `M${r2(hl)},${r2(-R * 0.94)} C${r2(hl * 0.2)},${r2(-R * 1.08)} ${r2(-hl * 0.5)},${r2(-R * 0.98)} ${r2(-hl)},${r2(-R * 0.62)} L${r2(-hl)},${r2(R * 0.62)} C${r2(-hl * 0.5)},${r2(R * 0.98)} ${r2(hl * 0.2)},${r2(R * 1.08)} ${r2(hl)},${r2(R * 0.94)} C${r2(hl + 0.28)},${r2(R * 0.4)} ${r2(hl + 0.28)},${r2(-R * 0.4)} ${r2(hl)},${r2(-R * 0.94)} Z`, fill: near ? gP : "#8d8f8e", stroke: JINK, "stroke-width": 0.1, "stroke-linejoin": "round" }, inner);
+        el("path", { d: `M${r2(hl - 0.9)},${r2(-R * 1.0)} C${r2(hl - 0.5)},${r2(-R * 0.4)} ${r2(hl - 0.5)},${r2(R * 0.4)} ${r2(hl - 0.9)},${r2(R * 1.0)}`, fill: "none", stroke: "#b9bbbd", "stroke-width": 0.16 }, inner); // the polished lip ring
+        el("path", { d: `M${r2(-hl * 0.15)},${r2(-R)} L${r2(-hl * 0.15)},${r2(R)}`, fill: "none", stroke: "#77756d", "stroke-width": 0.05, opacity: 0.7 }, inner);
+        el("path", { d: `M${r2(-hl)},${r2(-R * 0.5)} L${r2(-hl - 0.9)},${r2(-R * 0.3)} L${r2(-hl - 0.9)},${r2(R * 0.3)} L${r2(-hl)},${r2(R * 0.5)} Z`, fill: "#4a4d51", stroke: JINK, "stroke-width": 0.07 }, inner); // the exhaust cone
+        const mouth = el("ellipse", { cx: r2(hl + 0.05), cy: 0, rx: 0.3, ry: r2(R * 0.9), fill: "#22252a", stroke: JINK, "stroke-width": 0.06 }, inner);
+        const fan = el("path", { fill: "none", stroke: "#8a8f96", "stroke-width": 0.07 }, inner);
+        const rev = el("path", { d: `M${r2(-hl * 0.2)},${r2(-R * 1.02)} L${r2(-hl * 0.2)},${r2(R * 1.02)}`, fill: "none", stroke: "#15171a", "stroke-width": 0.5, opacity: 0 }, inner);
+        E.pods[name] = { g, inner, body, mouth, fan, rev, cx, L, near };
+      }
+    }
+    function wheel(g, r) {
+      el("circle", { r: r2(r), fill: "#1e1f22", stroke: JINK, "stroke-width": 0.07 }, g); el("circle", { r: r2(r * 0.45), fill: "#b8bcc0", stroke: "#55585c", "stroke-width": 0.04 }, g);
+      el("path", { d: `M${r2(-r * 0.42)},0 L${r2(r * 0.42)},0 M0,${r2(-r * 0.42)} L0,${r2(r * 0.42)}`, fill: "none", stroke: "#55585c", "stroke-width": 0.06 }, g);
+    }
+    // the front / rear view pieces shown through the turn: the wings' span and the fuselage's round section
+    function makeFront(E, o, uid) {
+      const g = E.front; E.fWing = el("g", {}, g); E.fBody = el("g", {}, g);
+      el("path", { d: "M-40,-6.6 L-3,-4.6 L3,-4.6 L40,-6.6 L40,-6.2 L3,-3.7 L-3,-3.7 L-40,-6.2 Z", fill: "#a7abae", stroke: JINK, "stroke-width": 0.1, "stroke-linejoin": "round" }, E.fWing);
+      el("path", { d: "M-15,-8.4 L15,-8.4 L15,-8.1 L-15,-8.1 Z", fill: "#a7abae", stroke: JINK, "stroke-width": 0.08 }, E.fWing);
+      for (const lat of [-26, -14, 14, 26]) { el("circle", { cx: lat, cy: -JET.podH - Math.abs(lat) * 0.03, r: JET.podR, fill: "#e9e7df", stroke: JINK, "stroke-width": 0.1 }, E.fWing); el("circle", { cx: lat, cy: -JET.podH - Math.abs(lat) * 0.03, r: JET.podR * 0.78, fill: "#22252a" }, E.fWing); }
+      el("path", { d: "M-0.25,-10.6 L-0.2,-24 L0.2,-24 L0.25,-10.6 Z", fill: o.finColor || "#e0962a", stroke: JINK, "stroke-width": 0.08 }, E.fBody);
+      el("ellipse", { cx: 0, cy: -6.65, rx: 3.55, ry: 4.25, fill: o.color || "#f3f2ec", stroke: JINK, "stroke-width": 0.13 }, E.fBody);
+      el("path", { d: "M-3.3,-5.0 C-2.6,-2.2 2.6,-2.2 3.3,-5.0 C2,-4.4 -2,-4.4 -3.3,-5.0 Z", fill: o.bellyColor || "#1d2e4f" }, E.fBody);
+      E.fGlass = el("path", { d: "M-2.1,-7.9 L2.1,-7.9 L2.5,-7.0 L-2.5,-7.0 Z", fill: "#1c2633", stroke: JINK, "stroke-width": 0.07 }, E.fBody);
+      el("path", { d: "M-0.5,-2.6 L-0.5,-0.6 M0.5,-2.6 L0.5,-0.6 M-5.6,-3.6 L-5.6,-0.7 M5.6,-3.6 L5.6,-0.7 M-2.4,-2.7 L-2.4,-0.7 M2.4,-2.7 L2.4,-0.7", fill: "none", stroke: "#8b8f94", "stroke-width": 0.28 }, E.fBody);
+      for (const x of [-0.5, 0.5, -5.6, 5.6, -2.4, 2.4]) el("ellipse", { cx: x, cy: -0.66, rx: 0.3, ry: 0.66, fill: "#1e1f22" }, E.fBody);
+    }
+    // the PAINTED jet: o.art = { plate, poly (outline, plate px), nose: [x, y], tail: [x, y], ground: y (the wheels' contact line), main?: x (the
+    //   main gear's x; else from nose / tail), layers?: [{ poly, lat }] (pieces nearer the camera than the hull — the near pods — re-drawn at their
+    //   own depth so the dead between hull and pod are hidden by the pod), nose_gear?: poly (folds away), hide?: [poly…] (never drawn) }
+    function artFrame(o) {
+      const a = o.art, L = Math.abs(a.nose[0] - a.tail[0]) || 1, mpp = (JET.nose - JET.tail) / L, sx = a.nose[0] >= a.tail[0] ? 1 : -1; // the sprite's own nose direction
+      const main = a.main ?? a.nose[0] - sx * (JET.nose / mpp), gy = a.ground ?? Math.max(a.nose[1], a.tail[1]) + 5.4 / mpp;
+      return { mpp, sx, main, gy, tf: `matrix(${r3(sx * mpp)},0,0,${r3(mpp)},${r3(-sx * main * mpp)},${r3(-gy * mpp)})`, toLocal: (p) => [sx * (p[0] - main) * mpp, (gy - p[1]) * mpp] };
+    }
+    function makeArt(E, o, uid) {
+      const a = o.art, F = artFrame(o), d = el("defs", {}, E.hull), pts = (pl) => pl.map((p) => `${r1(p[0])},${r1(p[1])}`).join(" ");
+      const piece = (parent, poly, holes, id) => {
+        const cp = el("clipPath", { id: uid + id }, d); let dd = "M" + poly.map((p) => `${r1(p[0])},${r1(p[1])}`).join(" L") + " Z"; for (const h of holes || []) dd += " M" + h.map((p) => `${r1(p[0])},${r1(p[1])}`).join(" L") + " Z";
+        el("path", { d: dd, "clip-rule": "evenodd", "fill-rule": "evenodd" }, cp);
+        const g = el("g", { transform: F.tf }, parent), gi = el("g", { "clip-path": `url(#${uid + id})` }, g);
+        el("image", { href: urlJ(a.plate), x: -7.5, y: 0, width: 1935, height: 1080, preserveAspectRatio: "none" }, gi);
+        const tn = a.tint === false ? null : a.tint || (o._stage && o._stage.shot.stage.tint) || null; if (tn) el("rect", { x: 0, y: 0, width: 1920, height: 1080, fill: tn.color || "#06142a", opacity: tn.alpha ?? 0.35 }, gi);
+        return g;
+      };
+      const holes = [...(a.hide || []), ...(a.nose_gear ? [a.nose_gear] : [])];
+      piece(E.hull, a.poly, holes, "ap");
+      E.ngG = el("g", {}, E.hull); if (a.nose_gear) piece(E.ngG, a.nose_gear, null, "ag");
+      (a.layers || []).forEach((Ly, i) => { const par = (Ly.lat ?? 14) > 20 ? E.nout : (Ly.lat ?? 14) > 0 ? E.nin : E.far; piece(par, Ly.poly, null, "al" + i); });
+      E.winG = el("g", {}, E.hull); E.art = F; E.pods = {};
+      // invisible pod anchors (the fan / flames are drawn in the fx layers at these places)
+      for (const [name, Pd] of Object.entries(JET.pods)) { const P2 = (a.pods && a.pods[name]) || null, near = Pd.lat > 0, par = name === "near_in" ? E.nin : name === "near_out" ? E.nout : E.far; let cx = (Pd.x0 + Pd.x1) / 2, L = Pd.x0 - Pd.x1, hy = JET.podH; if (P2) { const q0 = F.toLocal(P2.lip), q1 = F.toLocal(P2.exhaust); cx = (q0[0] + q1[0]) / 2; L = Math.abs(q0[0] - q1[0]); hy = (q0[1] + q1[1]) / 2 + (o.art.flat ? 0 : 0); } const g = el("g", {}, par), inner = el("g", { transform: `translate(${r2(cx)},${r2(-hy)})` }, g); E.pods[name] = { g, inner, cx, L, near, art: true, hy, flatY: !!P2 }; }
+    }
+
+    // window rows: o.cabin_lights = { upper?: state | [[t, state]], lower?: …, out?: { at, gap? (s per group, 0.5), row?: "upper" | "lower" | "both", from?: "nose" | "tail", groups? (8), to?: state ("black") }, flicker? }
+    // states: "lit" (warm) | "night" (dim blue) | "black". On a painted jet give `art.rows: { upper: { from: [x, y], to: [x, y], n, w?, h? }, lower }`
+    // (plate px) and `art.painted: "lit" | "black"` (what the picture shows: only the difference is drawn).
+    const WST = { lit: ["#ffd98a", 1], night: ["#5d7fae", 0.75], black: ["#14171c", 1], off: ["#14171c", 1] };
+    function rowsOf(o, E) {
+      if (E._rows) return E._rows; const R = {};
+      const mk = (name, x0, x1, h, n, w, hh) => { R[name] = Array.from({ length: n }, (_, i) => ({ x: lerp(x0, x1, n > 1 ? i / (n - 1) : 0), h, w, hh })); };
+      if (o.art && o.art.rows) { for (const [name, r] of Object.entries(o.art.rows)) { const a = E.art.toLocal(r.from), b = E.art.toLocal(r.to), n = r.n ?? 40;
+        // `xs` (plate px, measured by jet_cutout.py `--row name:box:auto`): one window per painted window — door gaps keep their place
+        if (Array.isArray(r.xs) && r.xs.length) { const dx = (r.to[0] - r.from[0]) || 1; R[name] = r.xs.map((x) => { const u = (x - r.from[0]) / dx, q = E.art.toLocal([x, lerp(r.from[1], r.to[1], u)]); return { x: q[0], h: q[1], w: (r.w ?? 5) * E.art.mpp, hh: (r.h ?? 7) * E.art.mpp }; }); continue; }
+        R[name] = Array.from({ length: n }, (_, i) => ({ x: lerp(a[0], b[0], n > 1 ? i / (n - 1) : 0), h: lerp(a[1], b[1], n > 1 ? i / (n - 1) : 0), w: (r.w ?? 5) * E.art.mpp, hh: (r.h ?? 7) * E.art.mpp })); } }
+      else { mk("upper", 22.6, -19.5, 9.05, 58, 0.34, 0.46); mk("lower", 26.2, -27, 6.1, 72, 0.34, 0.46); }
+      for (const [name, L] of Object.entries(R)) { const g = el("g", {}, E.winG); L.forEach((w) => { w.el = el("rect", { x: r2(w.x - w.w / 2), y: r2(-w.h - w.hh / 2), width: r2(w.w), height: r2(w.hh), rx: r2(w.w * 0.3), fill: "#14171c" }, g); }); R[name].glow = el("path", { fill: "none", stroke: "#ffd98a", "stroke-width": 1.5, "stroke-linecap": "round", opacity: 0 }, E.winG); }
+      return (E._rows = R);
+    }
+    function stateAt(v, t, d0) { if (v == null) return d0; if (typeof v === "string") return v; let s = d0; for (const k of v) if (t >= k[0]) s = k[1]; return s; }
+    function winState(o, name, i, n, t) {
+      const CL = o.cabin_lights || {}; let st = stateAt(CL[name], t, o.art ? o.art.painted || "black" : "black");
+      const O = CL.out; if (O && (O.row == null || O.row === "both" || O.row === name)) { const G = O.groups ?? 8, gi = Math.floor((i / n) * G), k = (O.from || "nose") === "nose" ? gi : G - 1 - gi, off = (O.row === "both" || O.row == null) && name === "lower" ? G : 0; if (t >= (O.at ?? 0) + (k + off) * (O.gap ?? 0.5)) st = O.to || "black"; }
+      const N = CL.on; if (N && (N.row == null || N.row === "both" || N.row === name)) { const G = N.groups ?? 8, gi = Math.floor((i / n) * G), k = (N.from || "nose") === "nose" ? gi : G - 1 - gi; if (t >= (N.at ?? 0) + k * (N.gap ?? 0.5)) st = N.to || "lit"; }
+      return st;
+    }
+    function drawWindows(E, o, t) {
+      const R = rowsOf(o, E), painted = o.art ? o.art.painted || null : null;
+      for (const [name, L] of Object.entries(R)) {
+        let gd = "", lit = 0;
+        L.forEach((w, i) => {
+          const st = winState(o, name, i, L.length, t), c = WST[st] || WST.black, fl = st === "lit" && o.cabin_lights && o.cabin_lights.flicker ? 0.85 + 0.15 * Math.sin(t * 23 + i * 1.7) * Math.sin(t * 7.1 + i) : 1;
+          if (w._st !== st) { w._st = st; w.el.setAttribute("fill", c[0]); }
+          const op = painted && painted === st ? 0 : c[1] * fl; if (w._op !== op) { w._op = op; w.el.setAttribute("opacity", r2(op)); }
+          if (st === "lit") { lit++; if (i % 3 === 0) gd += `M${r2(w.x - 0.5)},${r2(-w.h)} L${r2(w.x + 0.5)},${r2(-w.h)} `; }
+        });
+        L.glow.setAttribute("d", gd); L.glow.setAttribute("opacity", lit ? 0.16 : 0);
+      }
+    }
+
+    // ================================================================ particles (world px; drawn at world − scroll)
+    function pool(g, n, attrs) { return Array.from({ length: n }, () => el("circle", { opacity: 0, ...attrs }, g)); }
+    function putPuffs(PL, list) { let k = 0; for (const p of list) { if (k >= PL.length) break; const c = PL[k++]; c.setAttribute("cx", r1(p[0])); c.setAttribute("cy", r1(p[1])); c.setAttribute("r", r1(Math.max(0.5, p[2]))); c.setAttribute("opacity", r3(clamp(p[3], 0, 1))); if (p[4]) c.setAttribute("fill", p[4]); } for (; k < PL.length; k++) if (PL[k]._on !== 0) PL[k].setAttribute("opacity", 0); }
+    // a steady emitter: `rate` puffs / s born at src(tb) (world px) while on(tb); each lives `life` s
+    function emit(out, t, rate, life, on, src, shape, seed) {
+      const k1 = Math.floor(t * rate), k0 = Math.max(0, k1 - Math.ceil(life * rate));
+      for (let k = k0; k <= k1; k++) { const tb = k / rate, age = t - tb; if (age < 0 || age > life || !on(tb)) continue; const p = src(tb, k); if (!p) continue; shape(out, p, age / life, age, hsh(k * 1.37 + seed), hsh(k * 2.11 + seed + 5), k); }
+    }
+
+    // ================================================================ OBJ bigjet
+    // { type: "bigjet", id, layer: "actors" (sorted with the figures: set it), x, y (the MAIN GEAR on the runway centreline), face: 1 | -1 (nose
+    //   right / left), ppm? (px per metre; default from the plate's ground at y), scale?, depthK? (0.3: screen px down per metre toward the camera,
+    //   in metres — the lanes of the pods), moves?: [{ at, dur, to: [x, y], ease? }], cruise?: px/s | [[t, px/s]] (held in frame while the world
+    //   scrolls: pair with `plate_scroll { speed }` of the same keys; the run-down crowds scroll by themselves), turn?: { at, dur? (6) } (180° on
+    //   the turning circle), land?: { at, flare? (5°), nose? (1.5 s), sink? (m/s 2.2) } | alt?: [[t, m]], pitch?: [[t, deg]] (+ = nose down),
+    //   nose_fold?: t | { at, dur?, deg? (5.4) } (the nose gear folds, the nose drops on its belly), sink?: [[t, m]], slide?: [[t0, t1]] (the belly
+    //   slide: dust, sparks, a furrow), grass?: [[t0, t1]] (wheels on soft ground: earth thrown), engines?: { near_in: { on | start, spool?,
+    //   flameout?, reverse?, stop? }, near_out, far_in, far_out } | "all", crash?: { at, dust? (1) } (the stop against a wall: a dust burst at the
+    //   nose, a shake), cabin_lights? (window rows — see drawWindows), flaps?: [[t, 0..1]], art? (the painted jet — see makeArt), shadow?: false,
+    //   shake?: false, color? / bellyColor? / finColor?, points?: { name: [x m, h m, lat m] } }
+    function jetWorld(o, S, t, p) { const q = jetPt(o, t, S, p), A = jetAt(o, t, S); return [q[0] + A.face0 * A.w, q[1]]; } // a local point in WORLD px (scroll added)
+    OBJ.bigjet = {
+      make(g, o, id) {
+        const uid = sidJ(id) + "j", S = o._stage;
+        const E = { hull: g, uid, far: el("g", {}, null), nin: el("g", {}, null), nout: el("g", {}, null), fx: el("g", {}, null), front: el("g", { opacity: 0 }, null) };
+        E.layers = [{ g: E.far, z: 0 }, { g: E.nin, z: 0 }, { g: E.nout, z: 0 }, { g: E.front, z: 0 }, { g: E.fx, z: 0 }];
+        E.gnd = el("g", {}, S && S.back ? S.back : g); E.shadow = el("ellipse", { fill: "#000", opacity: 0 }, E.gnd); E.furrow = el("path", { fill: "none", stroke: "#3d3324", "stroke-linecap": "round", opacity: 0 }, E.gnd); E.skid = el("path", { fill: "none", stroke: "#1b1b1b", opacity: 0 }, E.gnd);
+        if (o.art && o.art.plate && o.art.poly) makeArt(E, o, uid); else makeCoded(E, o, uid);
+        makeFront(E, o, uid);
+        // fx (screen space): shimmer, flames, smoke, dust, sparks
+        const d = el("defs", {}, E.fx), bl = el("filter", { id: uid + "bl", x: "-40%", y: "-40%", width: "180%", height: "180%" }, d); el("feGaussianBlur", { stdDeviation: 5 }, bl);
+        E.K = F13.kit(d, uid + "k");
+        E.dustG = el("g", { filter: `url(#${uid}bl)` }, E.fx); E.dust = pool(E.dustG, 110, { fill: "#b9ad93" });
+        E.smokeG = el("g", { filter: `url(#${uid}bl)` }, E.fx); E.smoke = pool(E.smokeG, 70, { fill: "#2b2a29" });
+        E.shim = el("path", { fill: "none", stroke: "#ffffff", "stroke-linecap": "round", opacity: 0 }, E.fx);
+        E.fl = {}; for (const name of Object.keys(JET.pods)) { const fg = el("g", {}, E.fx), L = F13.layers(fg, E.K); const fg2 = el("g", {}, E.fx), L2 = F13.layers(fg2, E.K); E.fl[name] = { g: fg, g2: fg2, back: F13.unit(L, E.K), fwd: F13.unit(L2, E.K) }; }
+        E.spark = el("path", { fill: "none", stroke: "#ffd27a", "stroke-linecap": "round", opacity: 0 }, E.fx);
+        E.chunk = el("path", { fill: "#5a4a35", stroke: "none", opacity: 0 }, E.fx);
+        return E;
+      },
+      draw(E, o, t, on, S) {
+        const show = on ? 1 : 0; for (const g of [E.hull, E.far, E.nin, E.nout, E.fx, E.gnd]) g.setAttribute("opacity", show); if (!on) { E.front.setAttribute("opacity", 0); return; }
+        const A = jetAt(o, t, S), dk = dkOf(o), ppm = A.ppm, cy = Math.cos(A.yaw * D2R), sy = Math.abs(Math.sin(A.yaw * D2R));
+        // wheel bumps over bodies (events from the run-down crowds)
+        let bump = 0; for (const b of o._bumps41 || []) { const q = t - b; if (q >= 0 && q < 0.3) bump += Math.sin(q * 34) * (1 - q / 0.3); } bump = clamp(bump, -1.4, 1.4) * 0.07;
+        const base = `translate(${r1(A.X)},${r1(A.Y - (A.alt - A.sink + bump) * ppm)})`, sx = A.face0 * cy;
+        const side = `${base} scale(${r3(sx * ppm)},${r3(ppm)}) rotate(${r2(A.pitch)})`, sideOp = Math.abs(cy) < 0.1 ? 0 : 1;
+        for (const g of [E.hull, E.far, E.nin, E.nout]) { g.setAttribute("transform", side); g.setAttribute("opacity", sideOp); }
+        if (E.nearW && !o.art) { const fk = kv(o.flaps, t, 0); E.flap.setAttribute("opacity", r2(fk)); E.flap.setAttribute("transform", `translate(0,${r2(fk * 0.7)})`); }
+        // depth: hull at the centreline, the near wing + inner pod, the outer pod, the far side
+        o._z = A.Y; E.layers[0].z = laneY(o, A, -14) + 1; E.layers[1].z = laneY(o, A, 14) + 2; E.layers[2].z = laneY(o, A, 26) + 2; E.layers[3].z = A.Y + 1; E.layers[4].z = laneY(o, A, 30) + 6;
+        // the turn: the wings' span opens as the side view narrows
+        if (sy > 0.06) { E.front.setAttribute("opacity", 1); E.front.setAttribute("transform", `${base} scale(${r3(ppm)},${r3(ppm)})`); E.fWing.setAttribute("transform", `scale(${r3(sy)},1)`); const bo = sm((sy - 0.72) / 0.22); E.fBody.setAttribute("opacity", r2(bo)); E.fGlass.setAttribute("opacity", A.yaw < 90 === (A.face0 > 0) ? 1 : 1); } else E.front.setAttribute("opacity", 0);
+        // gear: wheels roll, the nose gear folds back
+        const roll = ((jetBase(o, t, S).x * A.face0 + A.w) / ppm);
+        if (E.nw) { E.nw.setAttribute("transform", `translate(30,-0.62) rotate(${r1((roll / JET.wheelN) * 57.3 % 360)})`); E.mw.forEach((g, i) => g.setAttribute("transform", `translate(${[2.2, 0.6, -0.9, -2.4, -3.9][i]},-0.7) rotate(${r1(((roll / JET.wheelM) * 57.3 + i * 40) % 360)})`)); }
+        if (E.ngG) { const f = clamp(A.fold * 1.15, 0, 1); E.ngG.setAttribute("transform", o.art ? `translate(0,${r2(-f * 0.4)})` : `rotate(${r1(-f * 82)},30,-3.0)`); E.ngG.setAttribute("opacity", f > 0.96 ? 0 : 1); }
+        if (o.cabin_lights || !o.art) drawWindows(E, o, t);
+        // ground shadow under the belly
+        if (o.shadow !== false) { const a0 = jetPt(o, t, S, [-2, 0], { ...A, pitch: 0, alt: 0, sink: 0 }), k = clamp(1 - A.alt / 12, 0.15, 1); E.shadow.setAttribute("cx", r1(a0[0])); E.shadow.setAttribute("cy", r1(A.Y + 2 * dk * ppm)); E.shadow.setAttribute("rx", r1(Math.max(4, (34 * Math.abs(cy) + 30 * sy) * ppm))); E.shadow.setAttribute("ry", r1(Math.max(2, (9 * dk + 0.6) * ppm * (0.6 + 0.4 * k)))); E.shadow.setAttribute("opacity", r2(0.2 * k)); }
+        drawFx(E, o, t, S, A);
+      },
+      // other modules ask where a named point is: OBJ.bigjet.point(E, o, name, t, S) → [x, y]
+      point(E, o, name, t, S) { const p = Array.isArray(name) ? name : (o.points && o.points[name]) || JET.points[name]; return p ? jetPt(o, t, S, p) : null; },
+    };
+
+    function drawFx(E, o, t, S, A) {
+      const ppm = A.ppm, dk = dkOf(o), f0 = A.face0, scr = (wp) => [wp[0] - f0 * A.w, wp[1]];
+      const dust = [], smoke = [];
+      // ---- engines: fan, shimmer, start puff, reverse haze, the cough of fire, black smoke
+      let shim = "", shimOp = 0;
+      for (const [name, Pd] of Object.entries(JET.pods)) {
+        const es = engState(o, name, t), Q = E.pods[name], Gp = geoOf(o).pods[name], lat = Gp.lat, hy = Gp.h, art = !!o.art;
+        const lip = jetPt(o, t, S, [Gp.x0, hy, lat], A), exh = jetPt(o, t, S, [Gp.x1 - (art ? 0 : 0.8), hy, lat], A), dir = -f0 * Math.cos(A.yaw * D2R);
+        if (art && lat < 0) continue; // a painted jet shows its near pods only
+        if (Q && Q.fan) { const sp = es.k > 0.02 ? t * (4 + 26 * es.k) : (es.dead ? 6.2 : 0); let fd = ""; for (let i = 0; i < 5; i++) { const y = Math.sin(sp + i * 1.256) * JET.podR * 0.8; fd += `M${r2(Q.L / 2 - 0.2)},${r2(y)} L${r2(Q.L / 2 + 0.28)},${r2(y * 0.96)} `; } Q.fan.setAttribute("d", fd); Q.fan.setAttribute("opacity", es.k > 0.5 ? 0.35 : 0.9); Q.rev.setAttribute("opacity", es.rev ? 0.9 : 0); }
+        const Fl = E.fl[name]; let fb = 0, ff = 0;
+        if (es.k > 0.05 && !es.dead) { // heat shimmer streaming back from the exhaust
+          const n = 5, len = (9 + 16 * es.k) * ppm;
+          for (let i = 0; i < n; i++) { const yy = exh[1] + (i - 2) * 0.42 * ppm, ph = t * 9 + i * 1.9; shim += `M${r1(exh[0])},${r1(yy)} `; for (let k = 1; k <= 6; k++) shim += `L${r1(exh[0] + dir * (len * k) / 6)},${r1(yy + Math.sin(ph - k * 1.1) * (0.12 + 0.07 * k) * ppm - k * 0.05 * ppm)} `; }
+          shimOp = Math.max(shimOp, 0.1 + 0.16 * es.k);
+          if (es.start != null && es.start < 1.6) emit(smoke, t, 14, 1.5, (tb) => tb >= (o.engines[name].start ?? 0) && tb < (o.engines[name].start ?? 0) + 1.1, () => exh, (out, p, u, age, r, r2b) => out.push([p[0] + dir * (2 + 9 * u) * ppm, p[1] - (0.4 + 2.2 * u * r) * ppm, (0.7 + 2.6 * u) * ppm, 0.42 * (1 - u), "#6b6a68"]), 11);
+          if (es.rev) emit(dust, t, 16, 1.1, () => true, () => lip, (out, p, u, age, r, r2b) => out.push([p[0] - dir * (1 + 12 * u) * ppm, p[1] + (r - 0.3) * 1.6 * ppm * u, (0.8 + 2.4 * u) * ppm, 0.3 * (1 - u), "#d7d3c8"]), 23);
+        }
+        if (es.dead) { // the cough: three bangs of flame out of the back (and one out of the mouth), then thick dark smoke
+          const q = es.since; for (const [tb, k] of [[0, 1], [0.32, 0.75], [0.71, 0.5]]) { const u = (q - tb) / 0.26; if (u >= 0 && u < 1) fb = Math.max(fb, k * Math.sin(Math.PI * Math.sqrt(u))); }
+          const uf = (q - 0.05) / 0.3; if (uf >= 0 && uf < 1) ff = Math.sin(Math.PI * uf);
+          const fo = o.engines[name].flameout;
+          emit(smoke, t, 13, 3.2, (tb) => tb >= fo && tb < fo + (o.engines[name].smoke ?? 9), (tb) => { const A2 = jetAt(o, tb, S), q2 = jetPt(o, tb, S, [Gp.x1 - 0.8, hy, lat], A2); return [q2[0] + f0 * A2.w, q2[1]]; }, (out, p, u, age, r, r2b) => { const s = scr(p); out.push([s[0] + (r - 0.5) * 1.2 * ppm, s[1] - (0.3 + 5.5 * u * (0.6 + 0.8 * r2b)) * ppm, (0.9 + 3.4 * u) * ppm, 0.62 * (1 - u) * Math.min(1, u * 8), r > 0.5 ? "#2b2a29" : "#45423f"]); }, 37);
+        }
+        const rotB = dir > 0 ? 90 : -90;
+        Fl.g.setAttribute("opacity", fb > 0.01 ? 1 : 0); Fl.g2.setAttribute("opacity", ff > 0.01 ? 1 : 0);
+        Fl.g.setAttribute("transform", `translate(${r1(exh[0])},${r1(exh[1])}) rotate(${rotB})`); Fl.g2.setAttribute("transform", `translate(${r1(lip[0])},${r1(lip[1])}) rotate(${-rotB})`);
+        if (fb > 0.01) F13.drawU(Fl.back, 0, 0, 1.0 * ppm, 9.5 * ppm * fb, t * 2.2, 0.37, 0, 1); else F13.hideU(Fl.back);
+        if (ff > 0.01) F13.drawU(Fl.fwd, 0, 0, 0.9 * ppm, 3.6 * ppm * ff, t * 2.6, 0.61, 0, 1); else F13.hideU(Fl.fwd);
+      }
+      E.shim.setAttribute("d", shim); E.shim.setAttribute("opacity", r2(shimOp)); E.shim.setAttribute("stroke-width", r1(Math.max(1, 0.16 * ppm)));
+      // ---- the landing: tyre smoke where the mains (then the nose wheels) touch
+      if (o.land) { const L = o.land, a = L.at ?? 1, nd = L.nose ?? 1.5; for (const [tb, px, n] of [[a, -1, 16], [a + nd, 30, 7]]) { const q = t - tb; if (q < 0 || q > 2.4) continue; const wp = jetWorld(o, S, tb, [px, 0.3]), s = scr(wp); for (let i = 0; i < n; i++) { const r = hsh(i * 3.1 + px), u = q / 2.4; dust.push([s[0] - f0 * (r * 9 + 14 * u * (0.4 + r)) * ppm, s[1] - (0.3 + 2.6 * u * hsh(i + 7)) * ppm + (hsh(i + 2) - 0.5) * 6 * dk * ppm, (0.6 + 2.8 * u) * ppm, 0.6 * (1 - u) * Math.min(1, q * 12), "#d9d6cf"]); } }
+        // black rubber left on the concrete
+        const q = t - a; if (q > 0) { const w0 = jetWorld(o, S, a, [-2, 0]), w1 = jetWorld(o, S, Math.min(t, a + 0.9), [-2, 0]), s0 = scr(w0), s1 = scr(w1); E.skid.setAttribute("d", `M${r1(s0[0])},${r1(s0[1] - 1.2 * dk * ppm)} L${r1(s1[0])},${r1(s1[1] - 1.2 * dk * ppm)} M${r1(s0[0])},${r1(s0[1] + 1.6 * dk * ppm)} L${r1(s1[0])},${r1(s1[1] + 1.6 * dk * ppm)}`); E.skid.setAttribute("stroke-width", r1(Math.max(1, 0.5 * dk * ppm))); E.skid.setAttribute("opacity", 0.4); } else E.skid.setAttribute("opacity", 0); }
+      // ---- wheels on soft ground: earth and grass thrown behind the gear
+      if (o.grass) emit(dust, t, 22, 0.9, (tb) => inWin(o.grass, tb) && Math.abs(jetAt(o, tb, S).v) > 1, (tb, k) => jetWorld(o, S, tb, [k % 3 === 0 ? 29.4 : -3.6, 0.2, (hsh(k) - 0.5) * 9]), (out, p, u, age, r, r2b) => { const s = scr(p); out.push([s[0] - f0 * (1 + 4 * u) * ppm * r, s[1] - (0.2 + 1.8 * u * r2b) * ppm, (0.35 + 1.3 * u) * ppm, 0.5 * (1 - u), "#7d6a4a"]); }, 53);
+      // ---- the belly slide: dust rolling off the nose and along the belly, sparks, the furrow left behind
+      let sp = "", spOp = 0, ch = "";
+      if (o.slide) {
+        emit(dust, t, 30, 1.9, (tb) => inWin(o.slide, tb) && Math.abs(jetAt(o, tb, S).v) > 0.6, (tb, k) => jetWorld(o, S, tb, [k % 2 ? 31 + hsh(k) * 3 : 4 + hsh(k) * 24, 0.2, (hsh(k + 4) - 0.5) * 7]), (out, p, u, age, r, r2b) => { const s = scr(p); out.push([s[0] - f0 * 3 * u * ppm * r, s[1] - (0.3 + 4.6 * u * (0.4 + r2b)) * ppm, (0.8 + 3.6 * u) * ppm, 0.55 * (1 - u) * Math.min(1, u * 9), r > 0.5 ? "#a5977b" : "#8a7b62"]); }, 71);
+        if (inWin(o.slide, t) && Math.abs(A.v) > 1) { const c = jetPt(o, t, S, [30, 0.1], A); for (let i = 0; i < 14; i++) { const ph = fr(t * (5 + hsh(i) * 4) + hsh(i + 3)), a = (-0.2 - hsh(i + 1) * 0.9), L = (1.2 + 3 * ph) * ppm, x0 = c[0] - f0 * (hsh(i + 5) * 5) * ppm, y0 = c[1] + (hsh(i + 2) - 0.5) * 3 * dk * ppm; sp += `M${r1(x0 - f0 * L * Math.cos(a))},${r1(y0 + L * Math.sin(a) + ph * ph * 1.4 * ppm)} l${r1(-f0 * 0.6 * ppm)},${r1(-0.18 * ppm)} `; } spOp = 0.95;
+          for (let i = 0; i < 9; i++) { const ph = fr(t * 2.3 + hsh(i + 20)), x0 = c[0] + f0 * 4 * ppm - f0 * ph * 9 * ppm, y0 = c[1] - Math.sin(ph * Math.PI) * (1.6 + 2.6 * hsh(i)) * ppm; ch += circ(x0, y0, (0.12 + 0.2 * hsh(i + 8)) * ppm); } }
+        // the furrow: the track of the nose from the slide's start to now
+        const w = (Array.isArray(o.slide) && Array.isArray(o.slide[0]) ? o.slide[0] : [0, 1e9]), t0 = w[0], t1 = Math.min(t, w[1] ?? 1e9);
+        if (t1 > t0) { let d = ""; const n = 16; for (let i = 0; i <= n; i++) { const tb = lerp(t0, t1, i / n), s = scr(jetWorld(o, S, tb, [30, 0])); d += `${i ? "L" : "M"}${r1(s[0])},${r1(s[1])} `; } E.furrow.setAttribute("d", d); E.furrow.setAttribute("stroke-width", r1(Math.max(2, 5.5 * dk * ppm))); E.furrow.setAttribute("opacity", 0.5); } else E.furrow.setAttribute("opacity", 0);
+      } else E.furrow.setAttribute("opacity", 0);
+      // ---- the stop against the wall: one big burst of dust at the nose that hangs and drifts
+      if (o.crash) { const C = o.crash, a = C.at ?? 0, q = t - a, life = C.hang ?? 6; if (q >= 0 && q < life) { const c = scr(jetWorld(o, S, a, [34, 3])), u = q / life, k = C.dust ?? 1; for (let i = 0; i < 34; i++) { const r = hsh(i * 1.7), r2b = hsh(i * 2.9 + 4), an = -Math.PI * (0.05 + 0.9 * r), sp2 = (4 + 13 * r2b) * ppm * k * (1 - Math.exp(-q * 2.2)); dust.push([c[0] + Math.cos(an) * sp2 * 1.5 - f0 * 4 * ppm * u + q * 6, c[1] + Math.sin(an) * sp2 * 0.75 - 1.2 * q * ppm * r, (2 + 5.5 * Math.min(1, q * 1.4) + 3 * u) * ppm * k * (0.6 + 0.6 * r), 0.6 * (1 - u) * Math.min(1, q * 14), i % 3 ? "#b1a48a" : "#93876f"]); } } }
+      E.spark.setAttribute("d", sp); E.spark.setAttribute("opacity", spOp); E.spark.setAttribute("stroke-width", r1(Math.max(1.2, 0.14 * ppm)));
+      E.chunk.setAttribute("d", ch); E.chunk.setAttribute("opacity", ch ? 0.9 : 0);
+      putPuffs(E.dust, dust); putPuffs(E.smoke, smoke);
+    }
+
+    // ================================================================ crowd `rundown` — the dead on the runway run down by the jet
+    // crowd { …, rundown: { jet: "<bigjet id>", frac? (1), all?: true (the ones BETWEEN the gear and the pods are knocked down by the wing's wash
+    //   too), ingest?: false (a running engine swallows the ones in front of its mouth — the default), getup?: false | s (the washed ones get up),
+    //   scroll?: false (a crowd painted to the screen while the world scrolls) } } — every member is hit when the part of the jet in ITS lane
+    //   reaches it: the nose wheels (|lat| ≤ 1 m), the main gear (≤ 6.8 m), an engine pod (14 ± 1.9 m, 26 ± 1.9 m either side, at head height).
+    //   The ones in the hull's lane go under the nose first (it passes over their heads) and fold under the wheels behind it. Wheels: knocked
+    //   flat along the travel, hidden under the bogie as it rolls over, lying still behind it; pods: thrown back off the lip (fast) or spun aside
+    //   (slow); a running engine: lifted off their feet into the mouth and gone (a dry puff out of the back). Cartoon — no blood, closed eyes.
+    //   Events: H2Stage.E041B.rundown(S) (kills per kind, the ingests' times: put the engine's `flameout` after a few of them).
+    const SHUT41 = { eyes: "closed", mouth: "none", noBlink: true };
+    function rdEvents(S, C, members, o, R) {
+      const Pp = jetPrep(o, S), dt = 0.04, ev = members.map(() => null), frac = R.frac ?? 1, f0 = o.face === -1 ? -1 : 1, dk = dkOf(o);
+      const gearHalf = R.gear ?? 6.8, steps = Math.ceil((Pp.dur + 0.5) / dt), G = geoOf(o), lanes = R.lanes ?? dk > 0.12;
+      const pick = members.map((m, mi) => { const r = hsh(m.ph * 91.3 + mi * 7.7); return r < (R.mix ? R.mix[0] : 0.14) ? "nose" : r < (R.mix ? R.mix[0] + R.mix[1] : 0.52) ? "main" : hsh(m.ph * 17.1 + mi) < 0.5 ? "near_in" : "near_out"; });
+      const cs = members.map((m) => { const p = crowdState(C, m, 0); return [p.x, p.y]; });
+      let prev = null;
+      for (let i = 0; i <= steps; i++) {
+        const t = i * dt, A = jetAt(o, t, S); if (A.yaw > 1 && A.yaw < 179) { prev = null; continue; }
+        const dir = A.yaw > 90 ? -f0 : f0, wx = A.X + f0 * A.w;
+        if (prev && A.v > 0.8) members.forEach((m, mi) => {
+          if (ev[mi] || hsh(m.ph * 613.7 + mi) >= frac) return;
+          if (i % 6 === 0) { const p = crowdState(C, m, t); cs[mi] = [p.x, p.y]; }
+          const lat = (cs[mi][1] - A.Y) / (dk * A.ppm), al = Math.abs(lat); let off, kind, pod = null;
+          if (!lanes) { const pk = pick[mi]; if (pk === "nose") { off = G.noseGear + 0.6; kind = "nose"; } else if (pk === "main") { off = G.mainFront; kind = "main"; } else { off = G.pods[pk].x0; kind = "pod"; pod = pk; } }
+          else if (al <= 1.0) { off = G.noseGear + 0.6; kind = "nose"; }
+          else if (al <= gearHalf) { off = G.mainFront; kind = "main"; }
+          else if (Math.abs(al - 14) <= 1.9) { pod = lat > 0 ? "near_in" : "far_in"; off = G.pods[pod].x0; kind = "pod"; }
+          else if (Math.abs(al - 26) <= 1.9) { pod = lat > 0 ? "near_out" : "far_out"; off = G.pods[pod].x0; kind = "pod"; }
+          else if (R.all && al < 28) { off = -6; kind = "wash"; }
+          else return;
+          const d1 = (dir * (cs[mi][0] - wx)) / A.ppm, d0 = (dir * (cs[mi][0] - prev.wx)) / prev.ppm; // metres ahead of the main gear
+          let ing = false; if (kind === "pod" && R.ingest !== false) { const es = engState(o, pod, t); ing = es.k > 0.5 && !es.dead && (!lanes || Math.abs(al - (pod.endsWith("in") ? 14 : 26)) <= 1.3); }
+          const o2 = off + (ing ? 3.2 : 0);
+          if (d0 > o2 && d1 <= o2) { const u = (d0 - o2) / Math.max(1e-6, d0 - d1), th = t - dt + dt * u, rr = hsh(m.ph * 31.7 + mi * 0.618), v = A.v;
+            let rs = kind === "wash" ? "wash" : ing ? "ingest" : kind === "pod" ? (v > 9 ? (rr < 0.7 ? "thrown" : "aside") : rr < 0.45 ? "thrown" : "aside") : "flat";
+            ev[mi] = { t: th, kind, pod, rs, lat, v, dir, x0: cs[mi][0], y0: cs[mi][1], off, r: rr, jet: o.id }; }
+        });
+        prev = { wx, ppm: A.ppm };
+      }
+      return ev;
+    }
+    function drawVictim(S, C, m, e, tau, plate, z, o) {
+      const A = jetAt(o, e.t + tau, S), ppm = A.ppm, f0 = A.face0, ms = scaleAt(plate, e.y0, e.x0, C.ground) * (C.scale || 1), scr = (wx) => wx - f0 * A.w, rs = e.rs, d = e.dir;
+      const J0 = joints(z ? POSE.z_stand() : POSE.stand());
+      let x = e.x0, y = e.y0, J, face = -d, lift = 0, alpha = 1, cy = y, dur = 0.5;
+      if (rs === "ingest") { // off its feet into the engine's mouth, then gone
+        const Pd = geoOf(o).pods[e.pod], T = 0.34, u = clamp(tau / T, 0, 1), lip = jetPt(o, e.t + tau, S, [Pd.x0 + 0.2, Pd.h, Pd.lat], A), wl = lip[0] + f0 * A.w;
+        const eu = u * u; x = lerp(e.x0, wl, eu); y = lerp(e.y0, lip[1] + 0.9 * ppm, eu); J = joints({ lean: -30 - 50 * u, ht: -20, air: true, legs: [{ a: -30 - 40 * u, k: 20 }, { a: -50 - 30 * u, k: 34 }], arms: [{ a: 150, e: 10 }, { a: 170, e: 20 }] });
+        alpha = u > 0.82 ? 0 : 1; face = d; cy = laneY(o, A, Pd.lat) - 2; dur = T;
+        m.cy = cy; draw(m.F, { x: scr(x), y, s: ms * (1 - 0.35 * eu), face, joints: J, expr: z ? "zombie" : "worried", t: tau, noShadow: true, alpha });
+        bodyPuff(m.F, J, tau, false); if (m.F._d41) m.F._d41.setAttribute("opacity", 0); return true;
+      }
+      const sp = Math.min(40, e.v);
+      if (rs === "thrown") { dur = 0.78; const thr = (2.6 + sp * 0.3) * (0.7 + 0.6 * e.r) * ppm, u = EASE.out(clamp(tau / (dur * 0.85), 0, 1)), ul = clamp(tau / (dur * 0.7), 0, 1); x = e.x0 + d * thr * u; lift = (0.8 + sp * 0.05) * ppm * 4 * ul * (1 - ul); y = e.y0 + Math.sign(e.lat || 1) * 1.2 * dk0(o) * ppm * u; J = downJ("thrown", tau, J0, dur); face = -d; }
+      else if (rs === "aside") { dur = 0.72; const u = EASE.out(clamp(tau / (dur * 0.85), 0, 1)); x = e.x0 + d * (1.2 + 1.5 * e.r) * ppm * u; y = e.y0 + Math.sign(e.lat || 1) * (2.4 + 1.8 * e.r) * dk0(o) * ppm * u; J = downJ("spin", tau, J0, dur); face = -d; }
+      else if (rs === "wash") { dur = 0.8; const u = EASE.out(clamp(tau / dur, 0, 1)); x = e.x0 - d * (0.8 + 1.4 * e.r) * ppm * u; J = downJ("back", tau, J0, dur); face = d; }
+      else { // flat: knocked along the travel, under the wheels, lying behind them
+        dur = 0.42; const u = EASE.out(clamp(tau / (dur * 1.4), 0, 1)); x = e.x0 + d * (0.7 + 1.1 * e.r + sp * 0.04) * ppm * u; J = downJ(e.r < 0.5 ? "back" : "fwd", tau, J0, dur); face = e.r < 0.5 ? -d : d;
+        const span = e.kind === "nose" ? 1.6 : geoOf(o).mainSpan, pass = span / Math.max(1.5, e.v); if (tau < pass + 0.1) cy = A.Y - 3; // hidden behind the bogie while it rolls over
+      }
+      m.cy = cy;
+      draw(m.F, { x: scr(x), y: y - lift, s: ms, face, joints: J, expr: z ? "zombie" : "worried", exprOver: tau > 0.14 ? SHUT41 : null, t: tau, noShadow: !!lift, alpha: 1 });
+      bodyPuff(m.F, J, tau, true);
+      if (!m.F._d41) m.F._d41 = el("ellipse", { fill: "#cdbf9e", opacity: 0 }, m.F.g);
+      const ua = tau - dur * 0.62; if (ua < 0 || ua > 0.7) m.F._d41.setAttribute("opacity", 0); else { m.F._d41.setAttribute("cx", -12); m.F._d41.setAttribute("cy", r1(-2 - 6 * ua)); m.F._d41.setAttribute("rx", r1(10 + 22 * ua)); m.F._d41.setAttribute("ry", r1(3 + 5 * ua)); m.F._d41.setAttribute("opacity", r3(0.5 * (1 - ua / 0.7))); }
+      return true;
+    }
+    const dk0 = dkOf;
+    function mountRundown(S) {
+      const bumps = new Map(), sum = [];
+      for (const cw of S.crowds || []) {
+        const C = cw.C, R = C.rundown; if (!R || C.kind === "animal") continue;
+        const o = findJet(S, R.jet); if (!o) { (S._e41warn = S._e41warn || hid(S, "_e41warn", [])).push(`rundown: no bigjet "${R.jet}"`); continue; }
+        const members = cw.m, ev = rdEvents(S, C, members, o, R), prevHook = C._e25, scrollOn = R.scroll !== false && o.cruise != null;
+        // the kill list other passes / the gates read (an ordinary kill wave of the crowd keeps its own entries)
+        const K0 = C.kill ? crowdKills(C, members).slice() : new Array(members.length).fill(null);
+        ev.forEach((e, i) => { if (!e) return; if (e.rs === "wash" && R.getup !== false && R.getup != null) return; if (!K0[i] || K0[i].t > e.t) K0[i] = { t: e.t, style: e.rs === "thrown" ? "thrown" : e.rs === "aside" ? "spin" : "fwd", fx: true, dur: 0.8, _jet41: e }; });
+        if (!C.kill) C.kill = []; hid(C, "_kills", K0);
+        if (!bumps.has(o)) bumps.set(o, []); ev.forEach((e) => { if (e && e.rs === "flat") bumps.get(o).push(e.t); });
+        sum.push({ crowd: S.crowds.indexOf(cw), jet: o.id, ev });
+        hid(C, "_e25", (C2, m, mi, tz, plate, z) => {
+          const e = ev[mi];
+          if (e && tz >= e.t) { if (e.rs === "wash" && R.getup != null && R.getup !== false && tz > e.t + 0.8 + R.getup) { /* got up again: carries on */ } else if (drawVictim(S, C2, m, e, tz - e.t, plate, z, o)) return true; }
+          else if (m.F && m.F._d41) m.F._d41.setAttribute("opacity", 0);
+          const r = prevHook ? prevHook(C2, m, mi, tz, plate, z) : null; if (r === true) return true;
+          if (!scrollOn) return r;
+          const A = jetAt(o, tz, S), dx = -(o.face === -1 ? -1 : 1) * A.w; return r && typeof r === "object" ? { tz: r.tz, dx: (r.dx || 0) + dx, dy: r.dy || 0 } : { tz, dx, dy: 0 };
+        });
+      }
+      for (const [o, L] of bumps) hid(o, "_bumps41", L.sort((a, b) => a - b).filter((t, i, a2) => !i || t - a2[i - 1] > 0.09));
+      hid(S, "_rd41", sum);
+    }
+    X41.rundown = (S) => (S._rd41 || []).map((q) => { const n = { nose: 0, main: 0, pod: 0, wash: 0, ingest: 0 }, ing = []; q.ev.forEach((e) => { if (!e) return; if (e.rs === "ingest") { n.ingest++; ing.push(Math.round(e.t * 100) / 100); } else n[e.kind]++; }); return { crowd: q.crowd, jet: q.jet, n, total: q.ev.filter(Boolean).length, ingests: ing.sort((a, b) => a - b), first: Math.min(...q.ev.filter(Boolean).map((e) => e.t)), last: Math.max(...q.ev.filter(Boolean).map((e) => e.t)) }; });
+
+    // ================================================================ OBJ window_rows — rows of windows over a PAINTED jet (or any painted building)
+    // { type: "window_rows", rows: [{ from: [x, y], to: [x, y], n | xs: [x…] (each painted window's x), w? (px 6), h? (px 8), state?: "lit" | "night" | "black" | [[t, state]] }], painted?:
+    //   "lit" | "black" (what the plate shows — that state draws nothing), out?: { at, gap? (0.5 s), groups? (8), from?: "left" | "right", rows?: "all"
+    //   | "each" (each row after the one before), to? ("black") }, on?: { … the same, to: "lit" }, flicker?, glow? (0.16), front? }
+    OBJ.window_rows = {
+      make(g, o) { const E = { g: el("g", {}, g), rows: [] }; (o.rows || []).forEach((r) => { const XS = Array.isArray(r.xs) && r.xs.length ? r.xs : null, n = XS ? XS.length : r.n ?? 30, L = Array.from({ length: n }, (_, i) => { const u = XS ? (XS[i] - r.from[0]) / ((r.to[0] - r.from[0]) || 1) : n > 1 ? i / (n - 1) : 0, x = XS ? XS[i] : lerp(r.from[0], r.to[0], u), y = lerp(r.from[1], r.to[1], u), w = r.w ?? 6, h = r.h ?? 8; return { x, y, el: el("rect", { x: r1(x - w / 2), y: r1(y - h / 2), width: r1(w), height: r1(h), rx: r1(w * 0.3), opacity: 0 }, E.g) }; }); L.glow = el("path", { fill: "none", stroke: "#ffd98a", "stroke-linecap": "round", "stroke-width": r1((r.h ?? 8) * 1.9), opacity: 0, style: "filter:blur(" + r1((r.h ?? 8) * 0.45) + "px)" }, E.g); E.rows.push(L); }); return E; },
+      draw(E, o, t, on) {
+        E.g.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        E.rows.forEach((L, ri) => { const r = o.rows[ri]; let gd = "", lit = 0;
+          L.forEach((w, i) => { let st = stateAt(r.state, t, o.painted || "black");
+            for (const [O, dflt] of [[o.out, "black"], [o.on, "lit"]]) { if (!O) continue; const G = O.groups ?? 8, gi = Math.floor((i / L.length) * G), k = (O.from || "left") === "left" ? gi : G - 1 - gi, off = O.rows === "each" ? ri * G : 0; if (t >= (O.at ?? 0) + (k + off) * (O.gap ?? 0.5)) st = O.to || dflt; }
+            const c = WST[st] || WST.black, fl = st === "lit" && o.flicker ? 0.85 + 0.15 * Math.sin(t * 23 + i * 1.7) * Math.sin(t * 7.1 + i) : 1, op = o.painted && o.painted === st ? 0 : c[1] * fl;
+            if (w._st !== st) { w._st = st; w.el.setAttribute("fill", c[0]); } if (w._op !== op) { w._op = op; w.el.setAttribute("opacity", r2(op)); }
+            // the glow: one soft band along each run of lit windows (round dabs every third window read as blots)
+            const on = st === "lit" && !(o.painted === "lit"); if (on) { lit++; if (L._r0 == null) L._r0 = i; }
+            if ((!on || i === L.length - 1) && L._r0 != null) { const a = L[L._r0], b = on ? w : L[i - 1]; gd += `M${r1(a.x)},${r1(a.y)} L${r1(b.x)},${r1(b.y)} `; L._r0 = null; } });
+          L.glow.setAttribute("d", gd); L.glow.setAttribute("opacity", lit ? o.glow ?? 0.16 : 0); });
+      },
+    };
+
+    // ================================================================ OBJ fence_burst — the fence where the nose goes through
+    // { type: "fence_burst", line: [[x, y], [x, y]] (the fence's foot line where it is hit: near end → far end), h? (px 60), posts? (5), at | jet:
+    //   "<bigjet id>" (bursts when its nose crosses the line), dir? (1 | −1: the way the pieces fly; default the jet's), color? ("#8c8f93"), wire?
+    //   ("#b9bcc0"), dust?: false } — posts spin away end over end, the wire whips and falls, a dust kick; before the hit nothing is drawn (the
+    //   fence is the painted one: pair with `plate_fade` to the broken twin, or a `cover`: "<twin plate>" + `poly` shown from the hit on).
+    function burstT(o, S) { if (o._bt41 != null && o._bt41.S === S) return o._bt41.t; let T = o.at ?? null; if (T == null && o.jet) { const j = findJet(S, o.jet), mx = (o.line[0][0] + o.line[1][0]) / 2; if (j) { const P = jetPrep(j, S); for (let t = 0; t < P.dur + 1; t += 0.02) { const A = jetAt(j, t, S), n = jetPt(j, t, S, [JET.nose, 3], A), d = (n[0] - mx) * A.face; if (d >= 0) { T = t; break; } } } } hid(o, "_bt41", { S, t: T }); return T; }
+    OBJ.fence_burst = {
+      make(g, o, id) { const E = { g: el("g", {}, g) }, n = o.posts ?? 5; if (o.cover && o.poly) { const uid = sidJ(id) + "fb", cp = el("clipPath", { id: uid }, el("defs", {}, E.g)); el("polygon", { points: o.poly.map((p) => p.join(",")).join(" ") }, cp); E.cov = el("g", { "clip-path": `url(#${uid})`, opacity: 0 }, E.g); el("image", { href: urlJ(o.cover), x: -7.5, y: 0, width: 1935, height: 1080, preserveAspectRatio: "none" }, E.cov); } E.posts = Array.from({ length: n }, () => el("path", { fill: "none", stroke: o.color || "#8c8f93", "stroke-linecap": "round", opacity: 0 }, E.g)); E.wire = el("path", { fill: "none", stroke: o.wire || "#b9bcc0", "stroke-width": 1.2, opacity: 0 }, E.g); E.dust = pool(E.g, 14, { fill: "#b9ad93" }); return E; },
+      draw(E, o, t, on, S) {
+        const T = burstT(o, S), q = T == null ? -1 : t - T; E.g.setAttribute("opacity", on && q >= 0 ? 1 : 0); if (!on || q < 0) return;
+        if (E.cov) E.cov.setAttribute("opacity", 1);
+        const j = o.jet ? findJet(S, o.jet) : null, dir = o.dir ?? (j ? jetAt(j, T, S).face : 1), h = o.h ?? 60, n = E.posts.length, g = 900; let wd = "";
+        E.posts.forEach((p, i) => { const u = n > 1 ? i / (n - 1) : 0.5, bx = lerp(o.line[0][0], o.line[1][0], u), by = lerp(o.line[0][1], o.line[1][1], u), r = hsh(i * 3.3 + 1), r2b = hsh(i * 5.1 + 2), vx = dir * (260 + 380 * r), vy = -(260 + 360 * r2b), land = (-vy + Math.sqrt(vy * vy + 2 * g * h * 0.4)) / g, qq = Math.min(q, land), x = bx + vx * qq, y = by - h * 0.5 + vy * qq + 0.5 * g * qq * qq, a = (q < land ? q : land) * (5 + 6 * r) * dir + (q >= land ? 1.45 * dir : 0), ca = Math.cos(a) * h * 0.5, sa = Math.sin(a) * h * 0.5;
+          p.setAttribute("d", `M${r1(x - sa)},${r1(y + ca)} L${r1(x + sa)},${r1(y - ca)}`); p.setAttribute("stroke-width", r1(Math.max(2, h * 0.07))); p.setAttribute("opacity", 1);
+          wd += `${i ? "L" : "M"}${r1(x + sa)},${r1(y - ca + Math.sin(q * 20 + i) * 6 * Math.exp(-q * 2))} `; });
+        E.wire.setAttribute("d", wd); E.wire.setAttribute("opacity", r2(0.9));
+        const mx = (o.line[0][0] + o.line[1][0]) / 2, my = (o.line[0][1] + o.line[1][1]) / 2, dl = []; if (o.dust !== false && q < 2.2) for (let i = 0; i < 14; i++) { const r = hsh(i * 7.7), u = q / 2.2; dl.push([mx + dir * (20 + 160 * u) * r + (hsh(i) - 0.5) * 60, my - (10 + 90 * u * hsh(i + 3)), 12 + 46 * u, 0.5 * (1 - u), "#b9ad93"]); } putPuffs(E.dust, dl);
+      },
+    };
+
+    // ================================================================ OBJ wall_cave — a painted sheet-metal wall caving in round the nose
+    // { type: "wall_cave", quad: [tl, tr, br, bl] (the wall panel that gives, plate px), at | jet: "<bigjet id>" (when its nose reaches the quad's
+    //   near edge), dur? (0.7), depth? (0.5: how far the hole opens, 0..1 of the quad), sheets? (6), color? ("#7f8a92"), dark? ("#15181b"),
+    //   dust? (1) | false } — a dark torn hole opens from the hit side, the sheets round it buckle, tear off and fall, dust rolls out; pair with a
+    //   `plate_fade` to the painted WRECK twin under the dust ≈ 1 s later (the code hole is only the moment of the hit).
+    OBJ.wall_cave = {
+      make(g, o) { const E = { g: el("g", {}, g) }; E.hole = el("path", { fill: o.dark || "#15181b", stroke: JINK, "stroke-width": 1.6, "stroke-linejoin": "round", opacity: 0 }, E.g); E.sh = Array.from({ length: o.sheets ?? 6 }, () => el("path", { fill: o.color || "#7f8a92", stroke: JINK, "stroke-width": 1.4, "stroke-linejoin": "round", opacity: 0 }, E.g)); E.dust = pool(E.g, 22, { fill: "#b3a78f" }); return E; },
+      draw(E, o, t, on, S) {
+        let T = o.at ?? null; if (T == null && o.jet) { if (!o._wc41 || o._wc41.S !== S) { let tt = null; const j = findJet(S, o.jet); if (j) { const Pq = jetPrep(j, S), f = jetAt(j, 0, S).face, edge = f > 0 ? Math.min(o.quad[0][0], o.quad[3][0]) : Math.max(o.quad[1][0], o.quad[2][0]); for (let q = 0; q < Pq.dur + 1; q += 0.02) { const A = jetAt(j, q, S), n = jetPt(j, q, S, [JET.nose, 4], A); if ((n[0] - edge) * A.face >= 0) { tt = q; break; } } } hid(o, "_wc41", { S, t: tt }); } T = o._wc41.t; }
+        const q = T == null ? -1 : t - T; E.g.setAttribute("opacity", on && q >= 0 ? 1 : 0); if (!on || q < 0) return;
+        const Q = o.quad, j = o.jet ? findJet(S, o.jet) : null, dir = o.dir ?? (j ? jetAt(j, T, S).face : 1), u = EASE.out(clamp(q / (o.dur ?? 0.7), 0, 1)), dep = (o.depth ?? 0.5) * u;
+        const L = dir > 0 ? [Q[0], Q[3]] : [Q[1], Q[2]], Rr = dir > 0 ? [Q[1], Q[2]] : [Q[0], Q[3]], at2 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
+        const top = at2(L[0], Rr[0], dep), bot = at2(L[1], Rr[1], dep * 0.85), midT = at2(L[0], Rr[0], dep * 0.55), midB = at2(L[1], Rr[1], dep * 0.6), hT = lerp(L[0][1], L[1][1], 0.18), hM = lerp(L[0][1], L[1][1], 0.52);
+        E.hole.setAttribute("d", `M${r1(L[0][0])},${r1(hT)} L${r1(midT[0])},${r1(lerp(midT[1], midB[1], 0.1))} L${r1(top[0])},${r1(lerp(top[1], bot[1], 0.34))} L${r1(lerp(top[0], bot[0], 0.5) + dir * 14 * u)},${r1(hM)} L${r1(bot[0])},${r1(lerp(top[1], bot[1], 0.8))} L${r1(midB[0])},${r1(lerp(midT[1], midB[1], 0.97))} L${r1(L[1][0])},${r1(L[1][1])} Z`); E.hole.setAttribute("opacity", r2(Math.min(1, q * 9)));
+        const H = Math.abs(L[1][1] - L[0][1]), W = Math.abs(Rr[0][0] - L[0][0]);
+        E.sh.forEach((p, i) => { const r = hsh(i * 2.3 + 7), r2b = hsh(i * 4.1 + 3), y0 = L[0][1] + H * (0.1 + 0.8 * (i / E.sh.length)), x0 = lerp(L[0][0], Rr[0][0], dep * (0.5 + 0.5 * r)), w = W * (0.07 + 0.05 * r), h = H * (0.2 + 0.1 * r2b), ft = Math.max(0, q - 0.12 - r * 0.3), fall = Math.min(L[1][1] - y0 - h * 0.3, 0.5 * 900 * ft * ft), a = (dir * (14 + 50 * r) * Math.min(1, q * 3) + ft * 120 * dir * (r2b - 0.3)) * D2R, cx = x0 + dir * ft * (30 + 80 * r), cy = y0 + fall, c = Math.cos(a), s = Math.sin(a), pt = (px, py) => `${r1(cx + px * c - py * s)},${r1(cy + px * s + py * c)}`;
+          p.setAttribute("d", `M${pt(-w / 2, -h / 2)} L${pt(w / 2, -h / 2 + h * 0.08)} L${pt(w / 2 - w * 0.2, 0)} L${pt(w / 2, h / 2)} L${pt(-w / 2, h / 2 - h * 0.06)} Z`); p.setAttribute("opacity", 1); });
+        const dl = []; if (o.dust !== false && q < 5) { const k = o.dust ?? 1, cx = lerp(L[0][0], L[1][0], 0.5), cy = L[1][1]; for (let i = 0; i < 22; i++) { const r = hsh(i * 9.1), u2 = q / 5; dl.push([cx - dir * (30 + 240 * u2) * r + (hsh(i + 2) - 0.5) * W * 0.5, cy - (20 + H * 0.9 * hsh(i + 5)) * Math.min(1, q * 1.6) - 30 * u2, (26 + 90 * Math.min(1, q)) * k * (0.6 + 0.6 * r), 0.55 * (1 - u2) * Math.min(1, q * 10), i % 2 ? "#b3a78f" : "#978b74"]); } } putPuffs(E.dust, dl);
+      },
+    };
+
+    // ================================================================ mount: the run-down, camera shake on the big hits (a world event — not a blow)
+    function jetBangs(S) { const out = []; for (const ob of S.objs || []) { const o = ob.o; if (!o || o.type !== "bigjet" || o.shake === false) continue; if (o.land) out.push([o.land.at ?? 1, 0.5, 5], [(o.land.at ?? 1) + (o.land.nose ?? 1.5), 0.3, 3]); if (o.nose_fold != null) { const a = typeof o.nose_fold === "object" ? o.nose_fold.at ?? 0 : o.nose_fold; out.push([a + 0.3, 0.7, 9]); } if (o.slide && Array.isArray(o.slide[0])) for (const w of o.slide) out.push([w[0], Math.max(0.2, (w[1] ?? w[0] + 2) - w[0]), 3.2, true]); if (o.crash) out.push([o.crash.at ?? 0, 0.9, 11]); for (const [n, c] of Object.entries(o.engines && typeof o.engines === "object" ? o.engines : {})) if (c && c.flameout != null) out.push([c.flameout, 0.3, 4], [c.flameout + 0.32, 0.25, 3]); } return out; }
+    HOOKS.onMount("e041b_jet", { post: (S) => { mountRundown(S); hid(S, "_jb41", jetBangs(S)); } });
+    HOOKS.onCam("e041b_jet", (S, C, c, t) => { for (const [a, d, amp, steady] of S._jb41 || []) if (t >= a && t < a + d) { const k = steady ? 0.6 + 0.4 * Math.sin(t * 9) : 1 - (t - a) / d; c.x += Math.sin(t * 71) * amp * k; c.y += Math.cos(t * 53) * amp * k; } }, 6);
+
+    // events for foley (pipeline/h2/foley.mjs reads H2Stage.E041B.events): { T, g, vol, why, key, x }
+    X41._ev = X41._ev || [];
+    X41._ev.push((S) => { const out = []; for (const ob of S.objs || []) { const o = ob.o; if (!o) continue;
+      if (o.type === "bigjet") { const id = o.id || "jet", x = o.x; if (o.land) out.push({ T: o.land.at ?? 1, g: "jet-touchdown", vol: 0.9, why: "jet wheels touch", key: id + "td", x }); if (o.nose_fold != null) out.push({ T: (typeof o.nose_fold === "object" ? o.nose_fold.at ?? 0 : o.nose_fold) + 0.05, g: "jet-gear-crack", vol: 1, why: "nose gear folds", key: id + "ng", x }); if (o.slide && Array.isArray(o.slide[0])) for (const w of o.slide) out.push({ T: w[0], g: "jet-belly-scrape", vol: 0.9, why: "belly slide", key: id + "bs" + w[0], x }); if (o.crash) out.push({ T: o.crash.at ?? 0, g: "jet-crash-wall", vol: 1, why: "jet into the wall", key: id + "cr", x });
+        for (const [n, c] of Object.entries(o.engines && typeof o.engines === "object" ? o.engines : {})) { if (!c) continue; if (c.start != null) out.push({ T: c.start, g: "jet-engine-start", vol: 0.85, why: "engine start " + n, key: id + n + "st", x }); if (c.flameout != null) out.push({ T: c.flameout, g: "jet-flameout", vol: 1, why: "engine coughs fire " + n, key: id + n + "fo", x }); if (Array.isArray(c.reverse)) for (const w of c.reverse) out.push({ T: w[0], g: "jet-reverse", vol: 0.9, why: "reverse thrust", key: id + n + "rv" + w[0], x }); } }
+      if (o.type === "fence_burst") { const T = burstT(o, S); if (T != null) out.push({ T, g: "fence-burst", vol: 0.85, why: "fence torn through", key: (o.id || "fb") + "b", x: o.line[0][0] }); }
+      if (o.type === "wall_cave" && (o.at != null || (o._wc41 && o._wc41.t != null))) out.push({ T: o.at ?? o._wc41.t, g: "jet-crash-wall", vol: 0.9, why: "wall caves in", key: (o.id || "wc") + "c", x: o.quad[0][0] }); }
+      for (const q of S._rd41 || []) { let last = -9; q.ev.filter(Boolean).sort((a, b) => a.t - b.t).forEach((e, i) => { if (e.t - last < 0.22) return; last = e.t; out.push({ T: e.t, g: e.rs === "ingest" ? "jet-ingest" : "truck-runover-thump", vol: 0.7, why: "run down by the jet (" + e.rs + ")", key: "rd" + q.crowd + "_" + i, x: e.x0 }); }); }
+      return out; });
+    X41.events = (S) => { const out = []; for (const f of X41._ev) { try { out.push(...(f(S) || [])); } catch (e) { /* a piece without its data */ } } return out; };
+  }
+
+  // ---- H2-E041 engine pass B, piece B (2026-12-01): evacuation slides — guide/aircraft.md "H2-E041 items (pass B)" (OBJ `evac_slide`).
+  // New names only (no motion level; the boarding pass's small `bd_slide` is unchanged): OBJ `evac_slide` (a big yellow inflatable slide from a
+  // door 5 – 8 m up: it bangs out and swells to the ground, people stream down it one after another and run off, it goes SOFT and hangs down
+  // the hull like a ramp the dead claw up — some sliding back —, and the release handle drops it away with the dead on it), the steps
+  // `slide_down` / `slide_climb` / `slide_fall` for named actors on it. Needs the jet module (99t_e041b_a_jet.js: H2Stage.E041B).
+  {
+    const X = window.H2Stage && window.H2Stage.E041B; if (!X) throw new Error("e041b slide: the jet module must load first");
+    const kv = X.kv, hid = X.hid, sm = X.sm, hsh = X.hsh, circ = X.circ;
+    const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0), r3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0);
+    const SINK = "#141414";
+
+    // ================================================================ geometry
+    function relT(o) { return typeof o.release === "object" && o.release ? o.release.at : o.release; }
+    function depOf(o) { const d = o.deploy; if (d == null) return null; return typeof d === "object" ? { at: d.at ?? 0, dur: d.dur ?? 1.6 } : { at: d, dur: 1.6 }; }
+    function slideGeo(o, t, S) {
+      const top0 = o.top || (o.jet && X.point(S, o.jet, o.door || "upper_rear", t)) || [960, 400];
+      const top = [top0[0], top0[1]], ppm = o.ppm ?? (o.jet && X.findJet(S, o.jet) ? X.jetAt(X.findJet(S, o.jet), t, S).ppm : ((scaleAt(S.plate, (o.foot || top)[1], (o.foot || top)[0], o.ground) * 100) / 1.8) * (o.scale || 1));
+      const dir = o.foot ? Math.sign(o.foot[0] - top[0]) || 1 : o.dir ?? 1, H = o.foot ? o.foot[1] - top[1] : (o.h ?? 8) * ppm, foot0 = o.foot || [top[0] + dir * H * 1.45, top[1] + H];
+      const k = clamp(kv(o.soft, t, 0), 0, 1), run = Math.abs(foot0[0] - top[0]);
+      // soft: the foot creeps in toward the hull, the middle drops — it hangs down the hull and lies along the ground
+      const foot = [lerp(foot0[0], top[0] + dir * run * 0.62, k * 0.8), foot0[1]];
+      const mid = [(top[0] + foot[0]) / 2, (top[1] + foot[1]) / 2], len0 = Math.hypot(foot[0] - top[0], foot[1] - top[1]) || 1, nx = -(foot[1] - top[1]) / len0 * dir, ny = (foot[0] - top[0]) / len0 * dir;
+      const firm = [mid[0] - nx * len0 * 0.035 * dir, mid[1] - Math.abs(ny) * len0 * 0.035], softC = [top[0] + dir * run * 0.1, foot[1] - H * 0.16];
+      let ctl = [lerp(firm[0], softC[0], k), lerp(firm[1], softC[1], k)];
+      // the release: the top lets go and the whole thing drops away down the hull
+      const rt = relT(o); let rel = 0, tp = top;
+      if (rt != null && t >= rt) { const q = t - rt, fall = Math.min(H * 0.97, 0.5 * 9.8 * ppm * q * q * 0.9); rel = fall / (H * 0.97); tp = [top[0] + dir * run * 0.1 * rel, top[1] + fall]; ctl = [lerp(ctl[0], top[0] + dir * run * 0.22, rel), lerp(ctl[1], foot[1] - H * 0.04 * (1 - rel), rel)]; }
+      // the deploy: it shoots out of the door and swells (the lane's length, then its fatness)
+      const D = depOf(o); let grow = 1, fat = 1, bang = -1;
+      if (D) { const q = t - D.at; bang = q; if (q < 0) { grow = 0; fat = 0; } else { const u = clamp(q / (D.dur * 0.55), 0, 1); grow = 1 - (1 - u) * (1 - u); fat = 0.35 + 0.65 * sm(q / D.dur) + 0.06 * Math.exp(-Math.max(0, q - D.dur) * 5) * Math.sin(q * 22); } }
+      const at = (u) => { const a = 1 - u; return [a * a * tp[0] + 2 * a * u * ctl[0] + u * u * foot[0], a * a * tp[1] + 2 * a * u * ctl[1] + u * u * foot[1]]; };
+      const tan = (u) => { const dx = 2 * (1 - u) * (ctl[0] - tp[0]) + 2 * u * (foot[0] - ctl[0]), dy = 2 * (1 - u) * (ctl[1] - tp[1]) + 2 * u * (foot[1] - ctl[1]), L = Math.hypot(dx, dy) || 1; return [dx / L, dy / L]; };
+      return { top: tp, top0: top, foot, ctl, at, tan, ppm, dir, H, k, rel, grow, fat, bang, len: len0, D };
+    }
+    X.slideGeo = slideGeo;
+    const findSlide = (S, id) => { const ob = (S.objs || []).find((q) => q.o && q.o.type === "evac_slide" && (id == null || q.o.id === id)); return ob ? ob.o : null; };
+    const angAt = (G, u) => { const tg = G.tan(clamp(u, 0.02, 0.98)); return Math.atan2(tg[1], tg[0] * G.dir) / D2R; }; // slope (deg, + = going down in the travel direction)
+
+    // ================================================================ the anonymous people / dead on it
+    // stream: { at, n, gap? (0.9 s), to?: [x, y] (they run there), spread? (px 90), run? ("run"), seed?, kind? ("human"), stay?: true (they stop
+    //   at `to` instead of running out of frame), carry?: [i…] (those slide with arms wrapped round a child on the lap) }
+    // climbers: { at, n, gap? (0.7), from?: [x, y] | area?: [x0, y0, x1, y1] (where they come from), reach? (0.12: how near the sill the best get,
+    //   0 = the sill), slip? (0.4: the share that slides back and starts again), over?: true (the ones at the top put their hands over the sill),
+    //   knock?: [t…] (each: the highest one is knocked back down and lies still at the foot), mix?, seed? }
+    function specOf(S, kind, seed, mix) { const cast = data().cast, world = data().world; if (kind === "zombie") { const pool = (world.crowd_mix && world.crowd_mix[mix || "street"]) || Object.keys(world.variants || {}); return resolve(cast, pool[seed % pool.length], world, 4100 + seed); } return { ...generic(cast, 700 + seed), id: "ev" + seed }; }
+    function climbPlan(o, S) {
+      if (o._cl41 && o._cl41.S === S) return o._cl41.L; const C = o.climbers; if (!C) return []; const n = C.n ?? 6, G = slideGeo(o, 0, S), L = [];
+      for (let i = 0; i < n; i++) { const r = hsh(i * 3.7 + (C.seed ?? 1)), r2 = hsh(i * 5.3 + (C.seed ?? 1) + 2), r3b = hsh(i * 7.9 + 4);
+        const from = C.area ? [lerp(C.area[0], C.area[2], r), lerp(C.area[1], C.area[3], r2)] : C.from ? [C.from[0] + (r - 0.5) * 160, C.from[1] + (r2 - 0.5) * 30] : [G.foot[0] + G.dir * (120 + 300 * r), G.foot[1] + (r2 - 0.5) * 40];
+        const walk = Math.hypot(from[0] - G.foot[0], from[1] - G.foot[1]) / (1.2 * G.ppm), t0 = (C.at ?? 0) + i * (C.gap ?? 0.7) * (0.7 + 0.6 * r3b);
+        const reach = clamp((C.reach ?? 0.12) + (i === 0 ? 0 : 0.1 + 0.55 * r * (i / n)), 0, 0.92), slips = r2 < (C.slip ?? 0.4) ? [0.35 + 0.4 * r3b] : [];
+        L.push({ i, from, t0, walk: Math.max(0.2, walk), reach, slips, rate: 0.11 + 0.07 * r3b, seed: 31 + i * 7 + (C.seed ?? 1) }); }
+      // knocks: each takes the highest climber at that time
+      const knocked = new Map(); for (const kt of (C.knock || []).slice().sort((a, b) => a - b)) { let best = null, bu = 2; for (const c of L) { if (knocked.has(c.i)) continue; const st = climbAt(c, kt, null); if (st && st.on && st.u < bu) { bu = st.u; best = c; } } if (best) { knocked.set(best.i, kt); best.knock = kt; best.knockU = bu; } }
+      hid(o, "_cl41", { S, L }); return L;
+    }
+    // where a climber is at t: { on (on the slide), u (1 foot … 0 sill), ph, slipping, done }
+    function climbAt(c, t, rt) {
+      const ta = c.t0 + c.walk; if (t < c.t0) return { wait: true }; if (t < ta) return { walk: (t - c.t0) / c.walk };
+      let u = 1, q = t - ta, slipping = false, tt = 0; const segs = [...c.slips.map((s) => ({ to: s, slip: true })), { to: c.reach }];
+      for (const sg of segs) { const up = (u - sg.to) / c.rate; if (q <= up) { u -= q * c.rate; return fin(u, false); } q -= up; u = sg.to; if (sg.slip) { const dn = 0.55 + (1 - u) * 0.5; if (q <= dn) { const e = q / dn; return fin(lerp(u, 1, e * e), true); } q -= dn + 0.5; if (q < 0) return fin(1, false, true); u = 1; } }
+      return fin(c.reach, false, false, true);
+      function fin(uu, sl, rest, top) { return { on: true, u: uu, ph: t * 1.5 + c.i * 0.37, slipping: !!sl, rest: !!rest, top: !!top }; }
+    }
+
+    // ================================================================ OBJ evac_slide
+    // { type: "evac_slide", id, layer: "actors", top: [x, y] (the door sill) | jet: "<bigjet id>" + door: "upper_rear" | "upper_front" | "lower_rear"
+    //   | "lower_front" | [x m, h m], foot: [x, y] (where it meets the ground; default 1.45 × the height out, `dir`), ppm? | ground?, w? (m 1.6: the
+    //   lane's thickness seen from the side), deploy?: t | { at, dur? (1.6; the script's "six seconds" = 6) } (packed in the door before; a bang, it
+    //   shoots out and swells), soft?: 0..1 | [[t, 0..1]] (sagging: hangs down the hull, wrinkled), release?: t (drops away down the hull; what is
+    //   on it falls with it), stream? / climbers? (above), color? ("#f2c230"), behind?: true (the far side's slide: drawn behind the hull) }
+    OBJ.evac_slide = {
+      make(g, o, id) {
+        const E = { g, uid: String(id).replace(/[^a-zA-Z0-9_-]/g, "") + "es" }, S = o._stage;
+        E.back = null; E.sh = el("path", { fill: "#000", opacity: 0.16 }, g);
+        E.under = el("path", { fill: "#b98e12", stroke: SINK, "stroke-linejoin": "round" }, g);
+        E.lane = el("path", { fill: o.color || "#f2c230", stroke: SINK, "stroke-linejoin": "round" }, g);
+        E.ribs = el("path", { fill: "none", stroke: "#b98e12", "stroke-linecap": "round" }, g);
+        E.farO = el("path", { fill: "none", stroke: SINK, "stroke-linecap": "round" }, null); E.far = el("path", { fill: "none", stroke: "#d9aa1e", "stroke-linecap": "round" }, null); g.insertBefore(E.far, E.under); g.insertBefore(E.farO, E.far);
+        E.nearG = el("g", {}, null); E.nearO = el("path", { fill: "none", stroke: SINK, "stroke-linecap": "round" }, E.nearG); E.near = el("path", { fill: "none", stroke: o.tube || "#f7d44a", "stroke-linecap": "round" }, E.nearG); E.nearH = el("path", { fill: "none", stroke: "#fdf0b0", "stroke-linecap": "round", opacity: 0.8 }, E.nearG);
+        E.girt = el("path", { fill: "#8d9195", stroke: SINK, "stroke-linejoin": "round" }, g);
+        E.puff = Array.from({ length: 9 }, () => el("circle", { fill: "#f4efe0", opacity: 0 }, g));
+        E.layers = [{ g: E.nearG, z: 0 }]; E.fig = [];
+        const mk = (kind, seed, mix) => { const fg = el("g", {}, null), F = figure(fg, specOf(S, kind, seed, mix), { tag: `:${E.uid}:${kind}${seed}` }); const L = { g: fg, z: 0 }; E.layers.push(L); return { F, L, fg }; };
+        if (o.stream) { const n = o.stream.n ?? 12; E.st = Array.from({ length: n }, (_, i) => { const q = mk(o.stream.kind || "human", (o.stream.seed ?? 3) * 13 + i * 5, o.stream.mix); q.kid = (o.stream.carry || []).includes(i) ? mk("human", 400 + i, null) : null; if (q.kid) q.kid.F.spec = { ...q.kid.F.spec }; return q; }); }
+        if (o.climbers) { const n = o.climbers.n ?? 6; E.cl = Array.from({ length: n }, (_, i) => mk("zombie", 31 + i * 7 + (o.climbers.seed ?? 1), o.climbers.mix)); }
+        return E;
+      },
+      draw(E, o, t, on, S) {
+        const G = slideGeo(o, t, S), vis = on && G.grow > 0.001; E.g.setAttribute("opacity", vis ? 1 : 0); E.nearG.setAttribute("opacity", vis ? 1 : 0);
+        const ms = (G.ppm * 1.8) / 100, zs = o.behind ? G.foot[1] - 400 : o.z ?? G.foot[1] + 2; o._z = zs; E.layers[0].z = zs + 3;
+        if (vis) {
+          const w = (o.w ?? 1.0) * G.ppm * G.fat * (1 - 0.45 * G.k) * (1 - 0.6 * G.rel), n = 18, up = [], lo = [], cen = [], tb = [];
+          const tube = 0.42 * G.ppm * G.fat * (1 - 0.55 * G.k);
+          for (let i = 0; i <= n; i++) { const u = (i / n) * G.grow, p = G.at(u), tg = G.tan(u), nrm = [tg[1] * G.dir, -tg[0] * G.dir], wr = G.k > 0.05 ? Math.sin(i * 2.3 + 1) * w * 0.2 * G.k : 0, sag = G.rel > 0 ? Math.sin(i * 1.9) * w * 0.3 * G.rel : 0, cl = (y) => Math.min(y, G.foot[1] + 2);
+            cen.push(p); up.push([p[0] + nrm[0] * wr, cl(p[1] + nrm[1] * wr + sag)]); lo.push([p[0] - nrm[0] * w, cl(p[1] - nrm[1] * w + sag)]); tb.push([p[0] + nrm[0] * (tube * 0.75 + wr), cl(p[1] + nrm[1] * (tube * 0.75 + wr) + sag)]); }
+          const end = cen[n], tgE = G.tan(G.grow), toe = [end[0] + tgE[0] * w * 0.9, Math.min(end[1] + tgE[1] * w * 0.3, G.foot[1])];
+          const pd = (a) => a.map((p, i) => `${i ? "L" : "M"}${r1(p[0])},${r1(p[1])}`).join(" ");
+          E.lane.setAttribute("d", pd(up) + ` L${r1(toe[0])},${r1(toe[1])} ` + lo.slice().reverse().map((p) => `L${r1(p[0])},${r1(p[1])}`).join(" ") + " Z");
+          E.under.setAttribute("d", "");
+          let rb = ""; for (let i = 2; i < n; i += 2) { const a = up[i], b = lo[i], z = G.k > 0.05 ? w * 0.3 * G.k * (i % 4 ? 1 : -1) : 0; rb += `M${r1(a[0])},${r1(a[1])} Q${r1((a[0] + b[0]) / 2 + z)},${r1((a[1] + b[1]) / 2)} ${r1(b[0])},${r1(b[1])} `; }
+          E.ribs.setAttribute("d", rb);
+          const sw = Math.max(1.2, 0.07 * G.ppm), tp = pd(tb) + ` L${r1(toe[0])},${r1(toe[1] - tube * 0.4)}`, fp = pd(tb.map((p) => [p[0] - G.dir * tube * 0.5, p[1] - tube * 0.55]));
+          for (const e of [E.lane, E.girt]) e.setAttribute("stroke-width", r1(sw)); E.ribs.setAttribute("stroke-width", r1(Math.max(1, w * 0.07)));
+          E.near.setAttribute("d", tp); E.nearO.setAttribute("d", tp); E.nearH.setAttribute("d", pd(tb.map((p) => [p[0], p[1] - tube * 0.22])));
+          E.near.setAttribute("stroke-width", r1(tube)); E.nearO.setAttribute("stroke-width", r1(tube + 2 * sw)); E.nearH.setAttribute("stroke-width", r1(Math.max(1, tube * 0.2)));
+          E.far.setAttribute("d", fp); E.farO.setAttribute("d", fp); E.far.setAttribute("stroke-width", r1(tube)); E.farO.setAttribute("stroke-width", r1(tube + 2 * sw));
+          E.lane.setAttribute("fill", G.k > 0.5 ? "#d2a526" : o.color || "#e9b92c"); E.near.setAttribute("stroke", G.k > 0.5 ? "#e0b534" : o.tube || "#f7d44a"); E.nearH.setAttribute("opacity", r3(0.8 * (1 - G.k)));
+          const gw = (o.w ?? 1.6) * G.ppm * 0.62; E.girt.setAttribute("d", G.rel > 0 ? "" : `M${r1(G.top0[0] - gw * 0.12 * G.dir)},${r1(G.top0[1] - gw * 0.5)} l${r1(gw * 0.3 * G.dir)},0 l0,${r1(gw)} l${r1(-gw * 0.3 * G.dir)},0 Z`);
+          E.sh.setAttribute("d", `M${r1(G.top[0] + G.dir * 6)},${r1(G.foot[1] + 3)} L${r1(end[0] + G.dir * w * 0.4)},${r1(G.foot[1] + 3)} L${r1(end[0] + G.dir * w * 0.2)},${r1(G.foot[1] + 3 + w * 0.3)} L${r1(G.top[0] + G.dir * 10)},${r1(G.foot[1] + 3 + w * 0.18)} Z`); E.sh.setAttribute("opacity", r3(0.14 * G.fat * (1 - G.rel)));
+        }
+        // the bang at the door
+        E.puff.forEach((c, i) => { const q = G.bang; if (!on || q < 0 || q > 0.6) { c.setAttribute("opacity", 0); return; } const u = q / 0.6, a = (i / 9) * 6.283, r = (0.5 + 2.2 * u) * G.ppm; c.setAttribute("cx", r1(G.top0[0] + Math.cos(a) * r + G.dir * u * G.ppm)); c.setAttribute("cy", r1(G.top0[1] + Math.sin(a) * r * 0.7)); c.setAttribute("r", r1((0.3 + 0.9 * u) * G.ppm)); c.setAttribute("opacity", r3(0.8 * (1 - u))); });
+        // ---- the stream of people
+        const rt = relT(o);
+        (E.st || []).forEach((P, i) => {
+          const St = o.stream, t0 = (St.at ?? 0) + i * (St.gap ?? 0.9) * (0.85 + 0.3 * hsh(i * 1.9 + 3)), q = t - t0, Ts = St.dur ?? clamp(G.len / (9.5 * G.ppm), 0.9, 2.2), hop = 0.28;
+          let show = on && q >= -0.25, x, y, pose, face = G.dir, s = ms, z = zs + 1 + i * 0.01, alpha = 1, kid = null;
+          if (!show) { P.fg.setAttribute("opacity", 0); if (P.kid) P.kid.fg.setAttribute("opacity", 0); return; }
+          const carry = !!P.kid;
+          if (q < 0) { x = G.top0[0] - G.dir * 0.2 * G.ppm; y = G.top0[1]; pose = { ...POSE.stand(), arms: POSE.evac_jump().arms }; alpha = clamp((q + 0.25) / 0.12, 0, 1); z = zs - 0.5; }
+          else if (q < hop) { const u = q / hop, p = G.at(0.1 * u); x = p[0]; y = p[1] - Math.sin(u * Math.PI) * 0.7 * G.ppm; pose = POSE.evac_jump(); }
+          else if (q < hop + Ts) { const e = (q - hop) / Ts, u = 0.1 + 0.9 * Math.pow(e, 1.5), p = G.at(u); x = p[0]; y = p[1]; pose = { ...(carry ? POSE.evac_carry() : POSE.evac_slide()), rot: angAt(G, u), pivot: [0, 0] }; kid = { x, y, rot: pose.rot }; }
+          else { const q2 = q - hop - Ts, to = St.to || [G.foot[0] + G.dir * 1400, G.foot[1]], tx = to[0] + (hsh(i * 2.7) - 0.5) * (St.spread ?? 90), ty = to[1] + (hsh(i * 4.1) - 0.5) * (St.spread ?? 90) * 0.35, gait = St.run || "run", sp = (gait === "walk" ? 1.4 : 5.4) * G.ppm * (0.85 + 0.3 * hsh(i * 6.1));
+            const d = Math.hypot(tx - G.foot[0], ty - G.foot[1]) || 1, up = 0.3, tr = Math.max(0, q2 - up), run = Math.min(1, (tr * sp) / d); x = lerp(G.foot[0], tx, run); y = lerp(G.foot[1], ty, run); face = Math.sign(tx - G.foot[0]) || G.dir; s = scaleAt(S.plate, y, x, o.ground) * (o.scale || 1) * (o.ppm ? ms / scaleAt(S.plate, G.foot[1], G.foot[0], o.ground) : 1);
+            if (q2 < up) pose = q2 < up * 0.5 ? POSE.evac_slide() : POSE.crouch(); else if (run < 1) pose = CYCLE[(GAIT[gait] || GAIT.run).cyc]((d * run) / strideAt(gait, s) + i * 0.3); else { pose = POSE.stand(); if (!St.stay) alpha = 0; }
+            z = y; if (carry) kid = { x: x + face * 6 * s, y: y - 34 * s, rot: 0, held: true }; }
+          P.fg.setAttribute("opacity", r3(alpha)); P.L.z = z;
+          draw(P.F, { x, y, s, face, pose, expr: "scared", t: t + i, noShadow: q < hop + Ts });
+          if (P.kid) { if (!kid) { P.kid.fg.setAttribute("opacity", 0); } else { P.kid.fg.setAttribute("opacity", r3(alpha)); P.kid.L.z = z + 0.02; const ks = s * 0.62, rr = (kid.rot || 0) * D2R, ox = kid.held ? 0 : 12 * s, oy = kid.held ? 0 : -9 * s; draw(P.kid.F, { x: kid.x + (ox * Math.cos(rr) - oy * Math.sin(rr)) * face, y: kid.y + ox * Math.sin(rr) + oy * Math.cos(rr), s: ks, face, pose: { ...POSE.evac_lap(), rot: kid.rot || 0, pivot: [0, 0] }, expr: "scared", t, noShadow: true }); } }
+        });
+        // ---- the dead clawing up it
+        const CL = E.cl ? climbPlan(o, S) : [];
+        (E.cl || []).forEach((P, i) => {
+          const c = CL[i], st = c ? climbAt(c, t, rt) : null; if (!on || !st || st.wait) { P.fg.setAttribute("opacity", 0); return; } P.fg.setAttribute("opacity", 1);
+          let x, y, pose, face = -G.dir, s = ms, z = zs + 1.5 + i * 0.01, shut = null;
+          if (st.walk != null) { x = lerp(c.from[0], G.foot[0], st.walk); y = lerp(c.from[1], G.foot[1], st.walk); s = scaleAt(S.plate, y, x, o.ground) * (o.scale || 1) * (o.ppm ? ms / scaleAt(S.plate, G.foot[1], G.foot[0], o.ground) : 1); pose = CYCLE.shamble((Math.hypot(x - c.from[0], y - c.from[1])) / strideAt("shamble", s) + i * 0.4); face = Math.sign(G.foot[0] - c.from[0]) || -G.dir; z = y; }
+          else {
+            let u = st.u, limp = st.slipping, dead = false;
+            if (c.knock != null && t >= c.knock) { const q = t - c.knock, dn = 0.5 + (1 - c.knockU) * 0.7, e = clamp(q / dn, 0, 1); u = lerp(c.knockU, 1, e * e); limp = true; dead = true; if (e >= 1) { const p = G.at(1); x = p[0] + G.dir * (0.5 + hsh(i) * 1.2) * G.ppm; y = G.foot[1]; pose = POSE.lie_back(); face = G.dir; shut = SHUT; z = y; } }
+            if (rt != null && t >= rt && !pose) { const q = t - rt, p0 = slideGeo(o, rt, S).at(u), fall = Math.min(G.foot[1] - p0[1], 0.5 * 9.8 * G.ppm * q * q); x = p0[0] + G.dir * 0.4 * G.ppm * Math.min(1, q); y = p0[1] + fall; dead = fall >= G.foot[1] - p0[1] - 0.5; pose = dead ? POSE.lie_side() : { ...POSE.evac_limp(), rot: -40 + q * 160, pivot: [0, -40] }; face = G.dir; if (dead) { shut = SHUT; y = G.foot[1]; z = y + 3; } }
+            if (!pose) { const p = G.at(u), ang = angAt(G, u); x = p[0]; y = p[1];
+              if (limp) { pose = { ...POSE.evac_limp(), rot: ang, pivot: [0, 0] }; face = G.dir; if (dead) shut = SHUT; }
+              else if (st.top && o.climbers.over !== false && u < 0.2) { pose = { ...POSE.z_reach_up(), rot: -ang * 0.5, pivot: [0, 0] }; }
+              else pose = { ...CYCLE.z_claw_up(st.rest ? 0.2 : st.ph), rot: -ang, pivot: [0, 0] }; }
+          }
+          P.L.z = z; draw(P.F, { x, y, s, face, pose, expr: "zombie", exprOver: shut, t: t + i * 0.7, noShadow: st.walk == null && !shut });
+        });
+      },
+    };
+    const SHUT = { eyes: "closed", mouth: "none", noBlink: true };
+
+    // ================================================================ steps for named actors
+    // { t, slide_down: { slide: "<id>", dur? (from the length), to?: [x, y] (runs on there), gait? ("run"), carry?: true (arms round someone on
+    //   the lap: pose evac_carry), with?: "<carrier key>" (the one held: rides the carrier's lap), pose?, show?: false } } — shown at the sill at
+    //   t (hidden before unless he already stands there), hops out, slides feet first (arms crossed) at the size of the slide's foot, is up at the
+    //   bottom and runs on. { t, slide_climb: { slide, from? (1 = the foot), to? (0.06), dur? (4.5), slip?: [u…] } } — the dead claw up it.
+    //   { t, slide_fall: { slide, dur? } } — knocked back from where it is: slides down loose and lies at the foot (pair with the blow's `hit`).
+    function slideSteps(S) {
+      const st = S.shot.stage || {};
+      for (const A of S.list || []) {
+        if (!A.do) continue; if (A.do.some((q) => q && q._e41s)) A.do = A.do.filter((q) => !(q && q._e41s));
+        const mine = A.do.filter((q) => q && (q.slide_down || q.slide_climb || q.slide_fall) && typeof q.t === "number"); if (!mine.length) continue;
+        const out = []; let uNow = 1;
+        for (const q of mine) {
+          const c = q.slide_down || q.slide_climb || q.slide_fall, o = findSlide(S, c.slide); if (!o) { (S._e41warn || hid(S, "_e41warn", [])).push(`${A.key || "?"}: no evac_slide "${c.slide}"`); continue; }
+          const T = q.t, G = slideGeo(o, T + 0.01, S), gid = `sl41:${o.id || "s"}`, px = G.ppm * 1.8;
+          if (!(st.grounds || []).some((g) => g.id === gid)) { st.grounds = (st.grounds || []).concat([{ id: gid, only: true, ground: [[0, px], [2000, px]] }]); STAGE_GROUNDS = st.grounds; }
+          const zF = (o.z ?? G.foot[1] + 2) + 2, N = 4, seg = (u0, u1, dur, poseFn, ease) => { for (let k = 0; k < N; k++) { const a = lerp(u0, u1, k / N), b = lerp(u0, u1, (k + 1) / N), e0 = ease ? Math.pow(k / N, 1 / ease) : k / N, e1 = ease ? Math.pow((k + 1) / N, 1 / ease) : (k + 1) / N, p = G.at(b), ang = angAt(G, (a + b) / 2); out.push({ t: +(seg.t + dur * e0).toFixed(3), go: { to: [r1(p[0]), r1(p[1])], dur: +(dur * (e1 - e0)).toFixed(3), pose: poseFn(ang), ground: gid, ease: "none", face: seg.face } }); } seg.t += dur; };
+          if (q.slide_down) {
+            const Ts = c.dur ?? clamp(G.len / (9.5 * G.ppm), 0.9, 2.2), base = c.with ? POSE.evac_lap() : c.pose ? poseOf(c.pose) : c.carry ? POSE.evac_carry() : POSE.evac_slide(), lap = c.with ? [12, -9] : [0, 0];
+            const p0 = G.at(0.02); if (c.show !== false) out.push({ t: T - 0.02, show: true });
+            out.push({ t: T - 0.01, go: { to: [r1(p0[0]), r1(p0[1])], dur: 0.001, ground: gid } }, { t: T, ground: gid }, { t: T, z: zF + (c.with ? 0.5 : 0) }, { t: T, pose: c.with ? "evac_lap" : "evac_jump", blend: 0.1 }, { t: T, face: G.dir });
+            seg.t = T + 0.02; seg.face = G.dir; seg(0.02, 0.1, 0.26, () => (c.with ? "evac_lap" : "evac_jump"));
+            seg(0.1, 1, Ts, (ang) => ({ ...base, rot: ang, pivot: lap }), 1.5);
+            const tE = seg.t; out.push({ t: tE, ground: null }, { t: tE + 0.01, pose: c.with ? "evac_lap" : "crouch", blend: 0.18 });
+            if (!c.with) { out.push({ t: tE + 0.3, pose: "stand", blend: 0.2 }); if (c.to) out.push({ t: tE + 0.32, go: { to: c.to, gait: c.gait || "run" } }, { t: tE + 0.33, z: null }); }
+            uNow = 1;
+          } else if (q.slide_climb) {
+            const u0 = c.from ?? 1, u1 = c.to ?? 0.06, dur = c.dur ?? 4.5, stops = [...(c.slip || []).filter((u) => u < u0 && u > u1), u1], per = dur / (stops.length + (c.slip || []).length * 0.4);
+            const pS = G.at(u0); out.push({ t: T - 0.01, go: { to: [r1(pS[0]), r1(pS[1])], dur: 0.001, ground: gid } }, { t: T, ground: gid }, { t: T, z: zF + 1 }, { t: T, face: -G.dir });
+            seg.t = T; seg.face = -G.dir; let cur = u0;
+            stops.forEach((u, k) => { const M = 8; for (let j = 0; j < M; j++) { const a = lerp(cur, u, j / M), b = lerp(cur, u, (j + 1) / M), p = G.at(b), ang = angAt(G, (a + b) / 2), d = per / M; out.push({ t: +seg.t.toFixed(3), go: { to: [r1(p[0]), r1(p[1])], dur: +d.toFixed(3), pose: { ...CYCLE.z_claw_up(j * 0.25 + 0.1), rot: -ang, pivot: [0, 0] }, ground: gid, ease: "none", face: -G.dir } }); seg.t += d; } cur = u; if (k < stops.length - 1) { seg.face = -G.dir; seg(u, 1, per * 0.4, (ang) => ({ ...POSE.evac_limp(), rot: ang, pivot: [0, 0] }), 2); cur = 1; } });
+            out.push({ t: +seg.t.toFixed(3), pose: "z_reach_up", blend: 0.25 }); uNow = u1;
+          } else {
+            const u0 = c.from ?? uNow, dn = c.dur ?? 0.5 + (1 - u0) * 0.7; seg.t = T; seg.face = G.dir; out.push({ t: T, face: G.dir });
+            seg(u0, 1, dn, (ang) => ({ ...POSE.evac_limp(), rot: ang, pivot: [0, 0] }), 2);
+            out.push({ t: seg.t, ground: null }, { t: seg.t + 0.01, pose: "lie_back", blend: 0.15 }, { t: seg.t + 0.02, expr: "eyes_closed" }); uNow = 1;
+          }
+        }
+        // a release drops whoever is still climbing
+        for (const o2 of (S.objs || []).map((x) => x.o).filter((x) => x && x.type === "evac_slide" && relT(x) != null)) { const rt = relT(o2), cl = mine.filter((q) => q.slide_climb && q.slide_climb.slide === o2.id && q.t <= rt), fell = mine.some((q) => q.slide_fall && q.slide_fall.slide === o2.id && q.t <= rt); if (!cl.length || fell) continue; const G = slideGeo(o2, rt, S); for (let k = out.length - 1; k >= 0; k--) if (out[k].t >= rt) out.splice(k, 1); const P0 = posBefore(A, rt), land = [r1((P0 ? P0[0] : G.top[0]) + G.dir * 0.5 * G.ppm), r1(G.foot[1])], hgt = Math.max(1, land[1] - (P0 ? P0[1] : G.top[1])), dur = Math.sqrt((2 * hgt) / (9.8 * G.ppm)); out.push({ t: rt, go: { to: land, dur: +dur.toFixed(3), pose: "pulled_down", ease: "in" } }, { t: rt + dur, ground: null }, { t: rt + dur + 0.01, pose: "lie_back", blend: 0.12 }, { t: rt + dur + 0.02, expr: "eyes_closed" }); }
+        for (const s of out) hid(s, "_e41s", true);
+        A.do.push(...out); A.do.sort((a, b) => a.t - b.t);
+      }
+    }
+    HOOKS.onMount("e041b_slide", { pre: slideSteps });
+
+    // foley
+    X._ev.push((S) => { const out = []; for (const ob of S.objs || []) { const o = ob.o; if (!o || o.type !== "evac_slide") continue; const id = o.id || "sl", G = slideGeo(o, 0, S), D = depOf(o), rt = relT(o);
+      if (D) out.push({ T: D.at, g: "bd-slide", vol: 0.95, why: "slide bangs out", key: id + "dep", x: G.top0[0] });
+      if (rt != null) out.push({ T: rt, g: "slide-release", vol: 0.9, why: "slide released, drops away", key: id + "rel", x: G.top0[0] });
+      if (o.stream) { const St = o.stream, n = St.n ?? 12; for (let i = 0; i < n; i += Math.max(1, Math.round(0.9 / (St.gap ?? 0.9)))) out.push({ T: (St.at ?? 0) + i * (St.gap ?? 0.9) + 0.3, g: "bd-slide-down", vol: 0.5, why: "down the slide", key: id + "st" + i, x: G.foot[0] }); }
+      if (o.climbers) { const C = o.climbers; for (let k = 0; k < Math.min(8, (C.n ?? 6)); k += 2) out.push({ T: (C.at ?? 0) + 1.2 + k * 1.1, g: "slide-claw", vol: 0.5, why: "the dead claw up the soft slide", key: id + "cl" + k, x: G.foot[0] }); for (const kt of C.knock || []) out.push({ T: kt + 0.1, g: "bd-slide-down", vol: 0.55, why: "knocked back down the slide", key: id + "kn" + kt, x: G.foot[0] }); } }
+      for (const A of S.list || []) for (const q of A.do || []) { if (!q || q._e41s) continue; if (q.slide_down) out.push({ T: q.t + 0.3, g: "bd-slide-down", vol: 0.6, why: "down the slide", key: (A.key || "a") + "sd" + q.t, actor: A.key }); if (q.slide_fall) out.push({ T: q.t + 0.1, g: "bd-slide-down", vol: 0.6, why: "falls back down the slide", key: (A.key || "a") + "sf" + q.t, actor: A.key }); }
+      return out; });
+  }
+
+  // ---- H2-E041 engine pass B, piece C (2026-12-01): the runway at night — guide/aircraft.md "H2-E041 items (pass B)".
+  // New names only (no motion level): OBJ `edge_lights` (a runway's edge lamps: lit in perspective along a line, or the PAINTED lamps of a
+  // night plate; going out one after another — "the runway edge lights went out one by one", Day 29 03:00 — or coming on).
+  //   { type: "edge_lights", lines?: [[[x, y], [x, y]], …] (near end → far end of each lamp row, stage px), n? (24 per line), far? (0.18: the
+  //     far lamp's size / spacing against the near one — perspective), points?: [[x, y, r?], …] (each lamp measured: `pipeline/h2/lamp_points.py`
+  //     prints them for a painted plate), size? (px, 6 near), color? ("#ffcf7a"), glow? (3.4 × size), flicker? (0.08), painted?: "lit" (the plate
+  //     shows them lit: lit draws nothing, out covers each lamp with the plate's own ground cloned from beside it), clone? ([dx, dy]: where the
+  //     cover is cloned from; default half the way to the next lamp), cover? (5: the cover's radius × the lamp's r, feathered), state?: "lit" | "out" | [[t, state]], out?: { at, gap? (0.14 s per lamp), from? ("far" |
+  //     "near"), lines?: "together" | "each" }, on?: { … the same, comes on } }
+  {
+    const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0), r2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 0);
+    const urlR = (id) => (data().plateUrl || "assets/img/h2/{id}.jpg").replace("{id}", id);
+    const stOf = (v, t, d0) => { if (v == null) return d0; if (typeof v === "string") return v; let s = d0; for (const k of v) if (t >= k[0]) s = k[1]; return s; };
+    function lampsOf(o) {
+      if (o._el41 && o._el41.src === o) return o._el41.L;
+      const L = [], sz = o.size ?? 6;
+      if (Array.isArray(o.points) && o.points.length) o.points.forEach((p, i) => L.push({ x: p[0], y: p[1], r: p[2] ?? sz, line: 0, k: i, of: o.points.length }));
+      (o.lines || []).forEach((ln, li) => {
+        const n = Math.max(2, o.n ?? 24), Z = 1 / Math.max(0.03, Math.min(1, o.far ?? 0.18));
+        for (let i = 0; i < n; i++) { const z = 1 + (i * (Z - 1)) / (n - 1), u = (1 - 1 / z) / (1 - 1 / Z); L.push({ x: lerp(ln[0][0], ln[1][0], u), y: lerp(ln[0][1], ln[1][1], u), r: sz / z, line: li, k: i, of: n }); }
+      });
+      // the clone offset: half the way to the next lamp of the same row
+      L.forEach((q, i) => { const nx = L[i + 1] && L[i + 1].line === q.line ? L[i + 1] : L[i - 1] && L[i - 1].line === q.line ? L[i - 1] : null; q.cd = o.clone ? o.clone : nx ? [(nx.x - q.x) / 2, (nx.y - q.y) / 2] : [0, -q.r * 2.4]; });
+      Object.defineProperty(o, "_el41", { value: { src: o, L }, enumerable: false, configurable: true, writable: true });
+      return L;
+    }
+    function lampState(o, q, t) {
+      let st = stOf(o.state, t, o.painted || "lit");
+      for (const [O, to] of [[o.out, "out"], [o.on, "lit"]]) {
+        if (!O) continue; const far = (O.from || "far") === "far", rank = far ? q.of - 1 - q.k : q.k, off = O.lines === "each" ? q.line * q.of : 0;
+        if (t >= (O.at ?? 0) + (rank + off) * (O.gap ?? 0.14)) st = O.to || to;
+      }
+      return st;
+    }
+    OBJ.edge_lights = {
+      make(g, o) {
+        const E = { g: el("g", {}, g), L: lampsOf(o) }, uid = "el41" + String(o.id || "e").replace(/[^a-zA-Z0-9_-]/g, "") + Math.floor(Math.random() * 1e6);
+        const plate = o.plate || (o._stage && o._stage.shot && o._stage.shot.stage && o._stage.shot.stage.plate) || null, col = o.color || "#ffcf7a";
+        const defs = el("defs", {}, E.g), gr = el("radialGradient", { id: uid + "gl" }, defs);
+        el("stop", { offset: "0", "stop-color": col, "stop-opacity": 0.55 }, gr); el("stop", { offset: "1", "stop-color": col, "stop-opacity": 0 }, gr);
+        const fm = el("radialGradient", { id: uid + "fm" }, defs); el("stop", { offset: "0.55", "stop-color": "#fff", "stop-opacity": 1 }, fm); el("stop", { offset: "1", "stop-color": "#fff", "stop-opacity": 0 }, fm);
+        E.L.forEach((q, i) => {
+          q.g = el("g", { opacity: 0 }, E.g);
+          if (o.painted === "lit" && plate) { // the cover: the plate's own ground from beside the lamp, a soft-edged disc over lamp + halo
+            // a feathered mask (solid to 55 %, fading out at the rim) so no ring shows where the painted halo ends
+            const R = Math.max(9, q.r * (o.cover ?? 5)), mk = el("mask", { id: uid + "m" + i, maskUnits: "userSpaceOnUse", x: r1(q.x - R), y: r1(q.y - R), width: r1(2 * R), height: r1(2 * R) }, defs);
+            el("circle", { cx: r1(q.x), cy: r1(q.y), r: r1(R), fill: `url(#${uid}fm)` }, mk);
+            const gi = el("g", { mask: `url(#${uid}m${i})` }, q.g); el("image", { href: urlR(plate), x: r1(-7.5 - q.cd[0]), y: r1(-q.cd[1]), width: 1935, height: 1080, preserveAspectRatio: "none" }, gi);
+            // the clone still carries some of the painted glow round it: a night dim over the cover (dim? 0.32, dimColor? "#0b1626")
+            if ((o.dim ?? 0.32) > 0) el("circle", { cx: r1(q.x), cy: r1(q.y), r: r1(R), fill: o.dimColor || "#0b1626", opacity: o.dim ?? 0.32 }, gi);
+            q.cover = true;
+          } else {
+            q.glow = el("circle", { cx: r1(q.x), cy: r1(q.y), r: r1(q.r * (o.glow ?? 3.4)), fill: `url(#${uid}gl)` }, q.g);
+            q.dot = el("circle", { cx: r1(q.x), cy: r1(q.y), r: r1(q.r * 0.55), fill: "#fff3d0" }, q.g);
+          }
+        });
+        return E;
+      },
+      draw(E, o, t, on) {
+        E.g.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const fk = o.flicker ?? 0.08;
+        E.L.forEach((q, i) => {
+          const st = lampState(o, q, t);
+          // a lamp dies with a short flutter (0.12 s), comes on with one
+          const O = st === "out" ? o.out : o.on; let flut = 1;
+          if (O) { const far = (O.from || "far") === "far", rank = far ? q.of - 1 - q.k : q.k, off = O.lines === "each" ? q.line * q.of : 0, ts = (O.at ?? 0) + (rank + off) * (O.gap ?? 0.14), d = t - ts; if (d >= 0 && d < 0.12) flut = 0.5 + 0.5 * Math.sin(d * 160); }
+          let op;
+          if (q.cover) op = st === "out" ? 1 - (flut < 1 ? flut * 0.6 : 0) : 0;
+          else op = st === "lit" ? (1 - fk + fk * Math.sin(t * 17 + i * 2.3)) * (flut < 1 ? flut : 1) : flut < 1 ? 1 - flut : 0;
+          const v = r2(Math.max(0, Math.min(1, op))); if (q._op !== v) { q._op = v; q.g.setAttribute("opacity", v); }
+        });
+      },
+    };
+    const X = window.H2Stage && window.H2Stage.E041B;
+    if (X && X._ev) X._ev.push((S) => { const out = []; for (const ob of S.objs || []) { const o = ob.o; if (!o || o.type !== "edge_lights") continue; for (const [O, g, why] of [[o.out, "lamps-out-clack", "edge lights go out"], [o.on, "lamps-on-hum", "edge lights come on"]]) if (O) { const L = lampsOf(o), n = L.length ? L[0].of : 1, gap = O.gap ?? 0.14; for (let k = 0; k < n; k += Math.max(1, Math.round(0.6 / gap))) out.push({ T: (O.at ?? 0) + k * gap, g, vol: 0.4, why, key: (o.id || "el") + g + k, x: L[k] ? L[k].x : 960 }); } } return out; });
+  }
+
+  // ================================================================ H2-E041 ENGINE PASS C · THE RAMP (stage, 2026-12-01) — Carrick Hill's ground kit
+  // Guide: pipeline/h2/guide/aircraft.md "H2-E041 items (pass C)". No motion level: new object types, new step names, one new key on the old
+  // tug (`barSnap`). A shot that names none of them draws exactly as before.
+  //   OBJ mobile_stairs (free-standing passenger stairs, a bent tread, a stage ground for the feet) · step `stairs` (up / down it, `test`:
+  //   every tread tried with the weight first, the bent one stepped over) · OBJ board_stream (the dead by the hundred walking a path, up
+  //   the stairs / clawing up a soft slide, in through a door and gone) · OBJ gpu_cart (the diesel ground power unit + its cable that
+  //   pulls taut and tears out) · VEH tug `barSnap` (the tow bar breaks) · step `marshal` (the wand signals: stop / come / push / wave).
+  const E041C = {};
+  {
+    const f1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString(), f3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const pt = (p) => f1(p[0]) + "," + f1(p[1]);
+    const hid = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
+    const rnd = (s) => (hash(String(s)) % 100003) / 100003;
+    const sm = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const lp = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+    const add2 = (a, b) => [a[0] + b[0], a[1] + b[1]], mul2 = (a, k) => [a[0] * k, a[1] * k];
+    const INKC = "#141414";
+    const P = (parent, attrs) => el("path", Object.assign({ fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" }, attrs || {}), parent);
+    const guard = (k) => { if (OBJ[k]) throw new Error("H2 stage: E041 pass C object name taken: " + k); };
+    const obOf = (S, o) => (S && S.objs ? S.objs.find((x) => x.o === o) : null);
+    const byId = (S, id) => (S && S.objs ? S.objs.find((x) => x.o.id === id) : null);
+    const sortOn = (S, o) => { const ob = obOf(S, o); if (!ob || ob._e41c) return ob; ob._e41c = true; ob.sortable = true; if (ob.g.parentNode) try { ob.g.parentNode.removeChild(ob.g); } catch (e) { /* */ } return ob; };
+    const front = (S, g) => { if (S && S.front && g.parentNode !== S.front) try { S.front.appendChild(g); } catch (e) { /* validator */ } };
+    const defs = (S) => S.sinkDefs || (S.sinkDefs = el("defs", {}, S.svg));
+    const blur = (S, g, sd, id) => { try { const f = el("filter", { id, x: "-60%", y: "-60%", width: "220%", height: "220%" }, defs(S)); el("feGaussianBlur", { stdDeviation: sd }, f); g.setAttribute("filter", `url(#${id})`); } catch (e) { /* validator */ } };
+    const uid = (id, tag) => String(id || tag).replace(/[^a-zA-Z0-9_-]/g, "") + tag;
+    const pool = (E, key, g, list) => { // a pool of paths: list = [{ d, fill?, stroke?, sw?, op? }]
+      const A = E[key] || (E[key] = []);
+      for (let i = 0; i < list.length; i++) { const q = list[i], e = A[i] || (A[i] = P(g, {})); e.setAttribute("d", q.d); e.setAttribute("fill", q.fill || "none"); e.setAttribute("stroke", q.stroke || "none"); e.setAttribute("stroke-width", f1(q.sw ?? 0)); e.setAttribute("opacity", f3(q.op ?? 1)); }
+      for (let i = list.length; i < A.length; i++) A[i].setAttribute("opacity", 0);
+    };
+    const circ = (c, rx, ry) => `M${f1(c[0] - rx)},${f1(c[1])} a${f1(rx)},${f1(ry ?? rx)} 0 1,0 ${f1(2 * rx)},0 a${f1(rx)},${f1(ry ?? rx)} 0 1,0 ${f1(-2 * rx)},0 Z`;
+    const quad = (a, b, c, d) => `M${pt(a)} L${pt(b)} L${pt(c)} L${pt(d)} Z`;
+    const movesAt = (o, t) => { let x = o.x, y = o.y; for (const m of o.moves || []) { if (t < m.at) break; const u = EASE[m.ease || "inOut"](seg(t, m.at, m.at + (m.dur || 2))); x = lerp(x, m.to[0], u); y = lerp(y, m.to[1], u); if (u < 1) break; } return [x, y]; };
+    // a point another object exposes: { obj: "<id>", pt: "<name>" } → stage px at t (a plate_piece anchor, a mobile_stairs / gpu_cart point)
+    const refPt = (S, ref, t) => {
+      if (Array.isArray(ref)) return ref; if (!ref || !ref.obj) return null;
+      const ob = byId(S, ref.obj); if (!ob) return null; const F = OBJ[ob.o.type];
+      try { if (F && F.point) { const p = F.point(ob.E, ob.o, ref.pt, t, S); if (p && Number.isFinite(p[0])) return p; } } catch (e) { /* */ }
+      return ob.o.x != null ? [ob.o.x, ob.o.y] : null;
+    };
+    Object.assign(E041C, { refPt, byId });
+
+    // ---------------------------------------------------------------- 1. mobile_stairs — free-standing passenger stairs
+    // { type: "mobile_stairs", id, x, y (the FOOT: the middle of the first riser, on the ground), top: [x, y] (the platform's door edge = the
+    //   sill), s? (figure scale at the foot; default the plate's ground there), sTop? (figure scale at the top = the scale of the ground under
+    //   the door; default s — a flight that comes TOWARD the camera from a side-on hull is bigger at its foot), base? (y of the ground under
+    //   the platform: where its legs stand; default y), w? (m, 1.5: the treads' width), wdir? ([dx, dy]: the screen direction of that width;
+    //   default: across a flight seen in profile = a little depth offset, level for a flight coming at the camera), platform? (m, 1.3),
+    //   steps? (n; default the rise / 0.19 m), bent?: k | [k…] (0-based from the bottom: that tread hangs bent), color? ("#e7e4dc"), trim?
+    //   ("#d9772b"), frame? ("#4a4f55"), rail? ("#c9ced2"), moves?: [{ at, dur, to: [x, y] }] (rolled along: the whole thing shifts), z? }
+    // The feet: the mount registers a stage ground `<id>` (the flight: `line` + `steps`, so motion-6 feet stand on the treads) and
+    // `<id>:top` (the platform). Points: `foot`, `top`, `head` (the top of the flight), `tread:<k>`.
+    guard("mobile_stairs");
+    function msGeo(o, S, t) {
+      const pl = S ? S.plate : null, p0 = movesAt(o, t ?? 0), sh = [p0[0] - o.x, p0[1] - o.y];
+      const F = [o.x + sh[0], o.y + sh[1]], T = [o.top[0] + sh[0], o.top[1] + sh[1]], dir = T[0] >= F[0] ? 1 : -1;
+      const s0 = o.s || scaleAt(pl, o.y, o.x), s1 = o.sTop || s0, U0 = (s0 * 100) / 1.8, U1 = (s1 * 100) / 1.8, base = (o.base ?? o.y) + sh[1];
+      const side = Math.abs(T[0] - F[0]) > 0.6 * Math.abs(T[1] - F[1]); // seen in profile
+      const Lp = (o.platform ?? 1.3) * U1, vx = T[0] - F[0], vy = T[1] - F[1], L = Math.hypot(vx, vy) || 1;
+      // the platform runs on toward the door: level in profile, along the flight's screen direction (shortened) when it comes at the camera
+      const H = side ? [T[0] - dir * Lp, T[1]] : [T[0] - (vx / L) * Lp * 0.5, T[1] - (vy / L) * Lp * 0.5 + 0.0001];
+      let wd = o.wdir || (side ? [0.5, -0.3] : [1, 0]); { const l = Math.hypot(wd[0], wd[1]) || 1; wd = [wd[0] / l, wd[1] / l]; }
+      const wm = (o.w ?? 1.5) * (side && !o.wdir ? 0.42 : 1), W0 = mul2(wd, wm * U0), W1 = mul2(wd, wm * U1);
+      const riseM = side ? (F[1] - H[1]) / U0 : (o.h ?? Math.max(1, (base - T[1]) / U1));
+      const n = Math.max(3, Math.round(o.steps ?? riseM / 0.19));
+      const bent = o.bent == null ? [] : Array.isArray(o.bent) ? o.bent : [o.bent];
+      const cen = (u) => lp(F, H, u), Wat = (u) => lp(W0, W1, u), sAt = (u) => lerp(s0, s1, u), Uat = (u) => lerp(U0, U1, u);
+      const tread = (k) => { const a = cen(k / n), b = cen((k + 1) / n); return [(a[0] + b[0]) / 2, b[1]]; };
+      return { F, T, H, dir, s0, s1, U0, U1, base, side, n, bent, cen, Wat, sAt, Uat, tread, wd };
+    }
+    OBJ.mobile_stairs = {
+      make(g, o, id) { const E = { uid: uid(id || o.id, "ms"), G: el("g", {}, g), back: null, layers: [] }; E.sh = el("g", {}, E.G); E.bk = el("g", {}, E.G); E.fr = el("g", {}, null); E.L = { g: E.fr, z: 0 }; E.layers.push(E.L); return E; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; sortOn(S, o); const G = msGeo(o, S, t), n = G.n;
+        E.G.setAttribute("opacity", on ? 1 : 0); E.fr.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        hid(o, "_z", o.z ?? Math.max(G.base, G.side ? G.F[1] : G.base) - 1 + (G.side ? 0 : 1)); E.L.z = (o.z ?? G.F[1]) + 1.5;
+        const col = o.color || "#e7e4dc", trim = o.trim || "#d9772b", fr = o.frame || "#4a4f55", rl = o.rail || "#c9ced2";
+        const lw = Math.max(1.1, 2.2 * G.s0), bk = [], fw = [];
+        const A = (u) => add2(G.cen(u), mul2(G.Wat(u), -0.5)), B = (u) => add2(G.cen(u), mul2(G.Wat(u), 0.5)); // the two stringers (A = near in profile)
+        const nearA = G.wd[1] < -0.05 || (G.side && !o.wdir); // in profile side A (offset down) is the near one
+        const Wt = G.Wat(1), TA = add2(G.T, mul2(Wt, -0.5)), TB = add2(G.T, mul2(Wt, 0.5)), HA = A(1), HB = B(1);
+        const presses = o._press41 || [];
+        const sagOf = (k) => { let s = G.bent.includes(k) ? 1 : 0; for (const q of presses) if (q.k === k && t >= q.t) { const u = t - q.t; s += q.amp * Math.sin(Math.min(1, u / q.dur) * Math.PI) + (q.spring ? 0.25 * q.amp * Math.sin(u * 26) * Math.exp(-u * 5) : 0); } return s; };
+        // --- the truck under it: a soft ground shadow, the far side first (lighter, thinner), then the near side
+        const near = nearA ? fw : bk, gA = [HA[0], G.base + (HA[1] - G.H[1])], gB = [HB[0], G.base + (HB[1] - G.H[1])], gTA = [TA[0], G.base + (TA[1] - G.T[1])], gTB = [TB[0], G.base + (TB[1] - G.T[1])];
+        const fA = A(0), fB = B(0), U0 = G.U0, U1 = G.U1, up = (p, m, U) => [p[0], p[1] - m * U];
+        const tube = (list, a, b, w, c, hi) => { const d = `M${pt(a)} L${pt(b)}`; list.push({ d, stroke: INKC, sw: w + lw * 1.5 }, { d, stroke: c, sw: w }); if (hi !== false) list.push({ d: `M${pt([a[0] - w * 0.2, a[1] - w * 0.2])} L${pt([b[0] - w * 0.2, b[1] - w * 0.2])}`, stroke: shadeHex(c, 1.5), sw: Math.max(0.6, w * 0.22), op: 0.55 }); };
+        { const c = lp(lp(fA, gTA, 0.5), lp(fB, gTB, 0.5), 0.5), rx = Math.hypot(gTA[0] - fA[0], gTA[1] - fA[1]) * 0.56 + 0.5 * U0, ry = Math.max(0.16 * U0, Math.abs(fB[1] - fA[1]) * 0.8 + 0.14 * U0); if (!E.shB) { E.shB = true; blur(S, E.sh, 7 * G.s0, E.uid + "sh"); } pool(E, "ps", E.sh, [{ d: circ([c[0], G.side ? Math.max(fA[1], gA[1], gTA[1]) + 0.03 * U0 : (fA[1] + gA[1]) / 2], G.side ? rx : Math.abs(fB[0] - fA[0]) * 0.62, G.side ? ry : Math.abs(fA[1] - gA[1]) * 0.5 + 0.1 * U0), fill: "#0b0d10", op: 0.22 }]); }
+        const frF = shadeHex(fr, 1.25), chs = o.chassis || "#2f343a";
+        // far side: its legs, its chassis rail, its wheels
+        tube(bk, HB, up(gB, 0.3, U1), 0.07 * U1, frF, false); tube(bk, TB, up(gTB, 0.3, U1), 0.07 * U1, frF, false);
+        tube(bk, up(fB, 0.3, U0), up(gB, 0.3, U1), 0.2 * U1, shadeHex(chs, 1.25), false); tube(bk, up(gB, 0.3, U1), up(gTB, 0.3, U1), 0.2 * U1, shadeHex(chs, 1.25), false);
+        for (const u of [0.2, 0.9]) { const c = lp(fB, gB, u), r = 0.26 * G.Uat(u * 0.4); bk.push({ d: circ([c[0], c[1] - r], r * (G.side ? 1 : 0.55), r), fill: "#131416", stroke: INKC, sw: lw * 0.8 }); }
+        // near side: legs + cross brace under the platform, the long strut under the flight, the chassis beam, the wheels
+        const cA0 = up(lp(fA, gA, 0.08), 0.3, U0), cA1 = up(gA, 0.3, U1), cA2 = up(gTA, 0.3, U1), midA = A(0.5), midB = [midA[0], midA[1] + 0.3 * U0];
+        tube(near, HA, cA1, 0.085 * U1, fr); tube(near, TA, cA2, 0.085 * U1, fr);
+        if (G.side) { tube(near, [HA[0], HA[1] + 0.25 * U1], cA2, 0.05 * U1, fr, false); tube(near, [TA[0], TA[1] + 0.25 * U1], cA1, 0.05 * U1, fr, false); }
+        tube(near, midB, lp(cA0, cA1, 0.42), 0.06 * U0, fr, false); tube(near, midB, cA1, 0.06 * U0, fr, false);
+        tube(near, cA0, cA1, 0.24 * U0, chs); tube(near, cA1, cA2, 0.24 * U1, chs);
+        for (const u of [0.2, 0.9]) { const c = lp(fA, gA, u), r = 0.29 * G.Uat(u * 0.4), cc = [c[0], c[1] - r], k = G.side ? 1 : 0.55; near.push({ d: circ(cc, r * k, r), fill: "#1c1e20", stroke: INKC, sw: lw }, { d: circ(cc, r * 0.5 * k, r * 0.5), fill: "#8d949a", stroke: INKC, sw: lw * 0.5 }, { d: circ(cc, r * 0.14 * k, r * 0.14), fill: "#2b2f33" }); }
+        if (G.side) tube(near, cA0, [cA0[0] - G.dir * 0.7 * U0, fA[1] - 0.06 * U0], 0.06 * U0, "#c8322a", false); // the tow bar, dropped
+        // --- the flight: risers + treads between the stringers, the bent one hanging
+        const bentP = [];
+        for (let k = 0; k < n; k++) {
+          const u0 = k / n, u1 = (k + 1) / n, a0 = A(u0), b0 = B(u0), a1 = A(u1), b1 = B(u1), sg = sagOf(k), dy = sg * 0.11 * G.Uat(u0);
+          const ta0 = [a0[0], a1[1]], tb0 = [b0[0], b1[1]]; // riser top = the tread's height at the riser
+          if (G.side && sg > 0.3) { bk.push({ d: quad(a0, b0, tb0, ta0), fill: shadeHex(col, 0.66), stroke: INKC, sw: lw * 0.6 }); const tA1 = [a1[0], a1[1]], tB1 = [b1[0], b1[1]]; bk.push({ d: quad(ta0, tb0, tB1, tA1), fill: "#15181c", op: 0.85 }); const an = (26 + 18 * (sg - 1)) * D2R, L2 = Math.abs(a1[0] - a0[0]), e = [ta0[0] + G.dir * Math.cos(an) * L2, ta0[1] + Math.sin(an) * L2], off = G.Wat(u0); bentP.push({ d: quad(ta0, add2(ta0, off), add2(e, off), e), fill: "#767c81", stroke: INKC, sw: lw * 0.9 }, { d: `M${pt(lp(ta0, e, 0.35))} L${pt(add2(lp(ta0, e, 0.5), mul2(off, 0.7)))}`, stroke: "#2b2f33", sw: lw * 0.6 }); }
+          else if (G.side) { // profile: riser up at x(u0), tread forward to x(u1)
+            bk.push({ d: quad(a0, b0, tb0, ta0), fill: shadeHex(col, 0.66), stroke: INKC, sw: lw * 0.6 });
+            const tA1 = [a1[0], a1[1] + dy * 1.7], tB1 = [b1[0], b1[1] + dy * 0.5], tA0 = [ta0[0], ta0[1] + dy * 0.9], tB0 = [tb0[0], tb0[1] + dy * 0.2];
+            bk.push({ d: quad(tA0, tB0, tB1, tA1), fill: sg > 0.3 ? shadeHex(col, 0.78) : shadeHex(col, 1.04), stroke: INKC, sw: lw * 0.7 });
+          } else { // coming at the camera: each tread = a band across, its riser's face under it
+            const yT = a1[1], rA = [a0[0], yT], rB = [b0[0], yT], sagM = [(a0[0] + b0[0]) / 2 + (rnd(o.id + "b" + k) - 0.5) * 6, a0[1] + dy * 2.2];
+            const face = sg > 0.3 ? `M${pt(rA)} L${pt(rB)} L${pt(b0)} Q${pt(sagM)} ${pt(a0)} Z` : quad(rA, rB, b0, a0);
+            bk.push({ d: face, fill: shadeHex(col, sg > 0.3 ? 0.56 : 0.7 + 0.08 * (k % 2)), stroke: INKC, sw: lw * 0.7 });
+            bk.push({ d: quad(rA, rB, b1, a1), fill: shadeHex(col, 1.04), stroke: INKC, sw: lw * 0.6 });
+            if (sg > 0.3) bk.push({ d: `M${pt(a0)} Q${pt(sagM)} ${pt(b0)}`, stroke: INKC, sw: lw * 1.1 }, { d: `M${pt(lp(rA, rB, 0.3))} L${pt(lp(a0, sagM, 0.6))}`, stroke: INKC, sw: lw * 0.5, op: 0.7 });
+          }
+        }
+        // --- the stringers: a deep painted band under the treads' ends with the trim stripe, a shadow edge, a little dirt
+        const strg = (a, b, list, k, U, dirt) => { const th = 0.42 * U0, th1 = th * (G.s1 / G.s0), a2 = [a[0], a[1] + th], b2 = [b[0], b[1] + th1];
+          const cut = (f) => { const p0 = lp(a, a2, f), p1 = lp(b, b2, f), den = p0[1] - p1[1]; return den > 1 && p0[1] > a[1] ? lp(p0, p1, clamp((p0[1] - a[1]) / den, 0, 1)) : p0; }; // the foot is cut off level with the ground
+          list.push({ d: quad(a, b, b2, cut(1)), fill: shadeHex(col, k), stroke: INKC, sw: lw }, { d: `M${pt(cut(0.42))} L${pt(lp(b, b2, 0.42))}`, stroke: trim, sw: th * 0.2 }, { d: `M${pt(cut(0.86))} L${pt(lp(b, b2, 0.86))}`, stroke: shadeHex(col, k * 0.72), sw: th * 0.14 });
+          if (dirt) for (let i = 0; i < 7; i++) { const u = 0.06 + 0.88 * rnd(o.id + "dr" + i), p = lp(a, b, u), h = th * (0.4 + 0.6 * rnd(o.id + "dh" + i)) * lerp(1, G.s1 / G.s0, u); list.push({ d: `M${pt([p[0], p[1] + th * 0.1])} L${pt([p[0] - 1, p[1] + h])}`, stroke: "#5b5348", sw: lw * (0.6 + rnd(o.id + "dw" + i)), op: 0.22 }); } };
+        strg(B(0), HB, bk, 0.8); for (const q of bentP) bk.push(q); strg(A(0), HA, near, 1, U0, true);
+        // --- the platform + its skirt
+        bk.push({ d: quad(HA, HB, TB, TA), fill: shadeHex(col, 0.95), stroke: INKC, sw: lw });
+        { const th = 0.3 * U1; near.push({ d: quad(HA, TA, [TA[0], TA[1] + th], [HA[0], HA[1] + th]), fill: shadeHex(col, 0.84), stroke: INKC, sw: lw * 0.8 }, { d: `M${pt([HA[0], HA[1] + th * 0.5])} L${pt([TA[0], TA[1] + th * 0.5])}`, stroke: trim, sw: th * 0.22 }); }
+        // --- the rails: the far one only a top rail on a few posts (pale), the near one posts + top + knee rail
+        const railOn = (edge, tEnd, list, far) => {
+          let posts = "", top = "", mid = ""; const N = Math.max(3, Math.round((Math.hypot(G.H[0] - G.F[0], G.H[1] - G.F[1]) / U0) / (far ? 1.5 : 1.1))), c = far ? shadeHex(rl, 0.8) : rl;
+          for (let i = 0; i <= N; i++) { const u = i / N, p = edge(u), h = 1.02 * G.Uat(u), q = [p[0], p[1] - h], m = [p[0], p[1] - h * 0.5]; posts += `M${pt(p)} L${pt(q)} `; top += (i ? "L" : "M") + pt(q) + " "; mid += (i ? "L" : "M") + pt(m) + " "; }
+          const h1 = 1.02 * U1; posts += `M${pt(tEnd)} L${pt([tEnd[0], tEnd[1] - h1])} `; top += `L${pt([tEnd[0], tEnd[1] - h1])} `; mid += `L${pt([tEnd[0], tEnd[1] - h1 * 0.5])} `;
+          const w = (far ? 0.8 : 1.25) * lw;
+          list.push({ d: posts, stroke: INKC, sw: w * 1.7 }, { d: posts, stroke: c, sw: w * 0.8 }, { d: top, stroke: INKC, sw: w * 2.3 }, { d: top, stroke: c, sw: w * 1.2 });
+          if (!far) list.push({ d: mid, stroke: INKC, sw: w * 1.5 }, { d: mid, stroke: shadeHex(c, 0.92), sw: w * 0.7 });
+        };
+        railOn(B, TB, bk, G.side); railOn(A, TA, near, false);
+        pool(E, "pb", E.bk, bk); pool(E, "pf", E.fr, fw);
+      },
+      point(E, o, name, t, S) { const G = msGeo(o, S || o._stage, t ?? 0); if (name === "top") return G.T; if (name === "head") return G.H; const m = /^tread:(\d+)$/.exec(String(name || "")); return m ? G.tread(+m[1]) : G.F; },
+      geo: msGeo,
+    };
+
+    // ---------------------------------------------------------------- 2. board_stream — the dead walk a path in single file and are gone
+    // { type: "board_stream", id, path: [ [x, y] | [x, y, s] | { stairs: "<mobile_stairs id>" } | { ramp: [[x, y, s?], [x, y, s?]] (a soft
+    //   slide / a bank they claw up on all fours, some slipping back) } … ] (ground points in walking order; the scale between two points
+    //   blends; a point without `s` takes the plate's ground scale there), into?: false (default true: the last point is a doorway — they
+    //   go in and are gone), n? (how many set off in all, 40), at? (the first sets off, 0), gap? (s between them, 0.9), jitter? (0.35),
+    //   speed? (m/s on the flat, 1.0), stairSpeed? (0.6), rampSpeed? (0.4), slip? (0..1, 0.5: how many slide back on a ramp), spread?
+    //   (px at scale 1: sideways scatter on the flat, 14), mix? ("street") | who?: ["<variant>" …], seed?, max? (figures on screen at
+    //   once, 60), spacing? (m between two bodies on the stairs / the ramp, 0.8 — the rest queue at its foot, shuffling up; or  s), until?: t (nobody sets off after it) }
+    // Members are drawn like crowd members (W01 dead, shamble) and sorted with the actors by their feet. `H2Stage.E041C.boarded(S, id, t)`
+    // = how many are in by t (the windows of a `plate_piece` fill by it: lights.heads.stream).
+    guard("board_stream");
+    function bsPlan(o, S) {
+      if (o._bs41 && o._bs41.S === S) return o._bs41;
+      const pl = S.plate, segs = [], U = (s) => (s * 100) / 1.8; let prev = null;
+      const push = (a, b, kind, extra) => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.5) return; const sAvg = (a[2] + b[2]) / 2, v = (kind === "stair" ? o.stairSpeed ?? 0.6 : kind === "ramp" ? o.rampSpeed ?? 0.4 : o.speed ?? 1.0) * U(sAvg) * (kind === "flat" ? 1 : Math.max(0.35, len / Math.max(1, (extra && extra.runPx) || len))); segs.push({ a, b, kind, len, dur: len / Math.max(1, v), ...(extra || {}) }); };
+      const P3 = (p) => [p[0], p[1], p[2] ?? scaleAt(pl, p[1], p[0])];
+      for (const q of o.path || []) {
+        if (Array.isArray(q)) { const p = P3(q); if (prev) push(prev, p, "flat"); prev = p; continue; }
+        if (q && q.stairs) { const ob = byId(S, q.stairs); if (!ob || ob.o.type !== "mobile_stairs") continue; const G = msGeo(ob.o, S, 0), a = [G.F[0], G.F[1], G.s0], h = [G.H[0], G.H[1], G.s1], tp = [G.T[0], G.T[1], G.s1];
+          if (prev) push(prev, a, "flat"); push(a, h, "stair", { n: G.n, bent: G.bent, runPx: G.n * 0.3 * G.U0, zMin: (ob.o.z ?? G.F[1]) + 0.5 }); push(h, tp, "flat", { zMin: (ob.o.z ?? G.F[1]) + 0.5 }); prev = tp; continue; }
+        if (q && q.ramp) { const a = P3(q.ramp[0]), b = P3(q.ramp[1]); if (prev) push(prev, a, "flat"); push(a, b, "ramp", { zMin: Math.max(a[1], b[1]) + 0.5 }); prev = b; continue; }
+      }
+      let T = 0; for (const s of segs) { s.t0 = T; T += s.dur; }
+      const gap = o.gap ?? 0.9, n = o.n ?? 40, K = Math.min(o.max ?? 60, n);
+      // the bottleneck: the first stair / ramp takes one body every `headway` s; whoever gets there sooner waits in a queue at its foot
+      const bi = segs.findIndex((q) => q.kind !== "flat"), Tb = bi < 0 ? null : segs[bi].t0, bs = bi < 0 ? null : segs[bi];
+      const hw = bs ? o.headway ?? (o.spacing ?? 0.8) / Math.max(0.05, (bs.len / bs.dur) / (((bs.a[2] + bs.b[2]) / 2) * 100 / 1.8)) : 0;
+      const t0 = [], dep = []; for (let i = 0; i < n; i++) { let a = (o.at ?? 0) + i * gap + (rnd((o.seed ?? 0) + ":j" + i) - 0.5) * gap * (o.jitter ?? 0.35); if (i && a < t0[i - 1] + 0.05) a = t0[i - 1] + 0.05; t0.push(a); dep.push(bs ? Math.max(a + Tb, i ? dep[i - 1] + hw : -1e9) : a); }
+      let stop = null; if (o.into === false) { const per = (o.pack ?? 0.55) / Math.max(0.05, o.speed ?? 1.0); stop = []; for (let i = 0; i < n; i++) stop.push(Math.max(Math.min(T, 0.6), T - i * per)); }
+      return hid(o, "_bs41", { S, segs, T, gap, K: o.into === false ? Math.max(K, Math.min(n, o.max ?? 400)) : K, Tb, t0, dep, n, q: o.queue ?? 0.5, stop });
+    }
+    // member i at stage time t → its time along the path (null = not there), and whether it stands waiting
+    // `into: false` (a cabin aisle filling): nobody leaves the path's end — member i stops `pack` m (0.55) short of the one before it,
+    // the k-th to arrive k × pack back from the end (the aisle packs from the far end toward the way in) and stands there swaying
+    const bsTau = (Pn, i, t) => { const r = bsTau0(Pn, i, t, !!Pn.stop); if (!Pn.stop || !r) return r; return r.tau >= Pn.stop[i] ? { tau: Pn.stop[i], wait: true, packed: true } : r; };
+    const bsTau0 = (Pn, i, t, keep) => { const T = keep ? Infinity : Pn.T, a = Pn.t0[i]; if (t < a) return null; if (Pn.Tb == null) return t - a >= T ? null : { tau: t - a, wait: false }; const d = Pn.dep[i]; if (t >= d) { const tau = Pn.Tb + (t - d); return tau >= T ? null : { tau, wait: false }; } const free = t - a, held = Pn.Tb - (d - t) * Pn.q; return held < free ? { tau: Math.max(0, held), wait: true } : { tau: free, wait: false }; };
+    const bsEnd = (Pn, i) => (Pn.Tb == null ? Pn.t0[i] + Pn.T : Pn.dep[i] + Pn.T - Pn.Tb);
+    E041C.boarded = (S, id, t) => { const ob = byId(S, id); if (!ob || ob.o.type !== "board_stream") return 0; const o = ob.o, Pn = bsPlan(o, S); let c = 0; for (let i = 0; i < Pn.n; i++) { if (o.until != null && Pn.t0[i] > o.until) break; if (t >= bsEnd(Pn, i)) c++; else break; } return c; };
+    OBJ.board_stream = {
+      make(g, o, id) {
+        const E = { G: el("g", {}, g), layers: [], figs: null, id }; return E;
+      },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; sortOn(S, o); const Pn = bsPlan(o, S), n = o.n ?? 40;
+        if (!E.figs) {
+          const world = data().world || {}, cast = data().cast, mix = o.who || (world.crowd_mix && world.crowd_mix[o.mix || "street"]) || Object.keys(world.variants || {});
+          E.figs = []; for (let k = 0; k < Pn.K; k++) { const v = mix[Math.floor(rnd((o.seed ?? 0) + ":v" + k) * mix.length) % mix.length]; let F = null; try { F = figure(null, resolve(cast, v, world, 4100 + (o.seed ?? 0) * 100 + k), { tag: `:bs:${E.id}:${k}` }); } catch (e) { F = null; } if (!F) continue; const L = { g: F.g, z: 0 }; E.layers.push(L); E.figs.push({ F, L }); }
+        }
+        const K = E.figs.length; if (!K) return; const used = new Array(K).fill(false);
+        hid(o, "_z", -1e6 + 3);
+        if (on) for (let i = 0; i < n; i++) {
+          if (o.until != null && Pn.t0[i] > o.until) break; if (t < Pn.t0[i]) break; const TT = bsTau(Pn, i, t); if (!TT) continue; const tau = TT.tau;
+          const slot = i % K; if (used[slot]) continue; used[slot] = true;
+          const sg = Pn.segs.find((s) => tau < s.t0 + s.dur) || Pn.segs[Pn.segs.length - 1], ph = rnd((o.seed ?? 0) + ":p" + i) * 6;
+          let u = clamp((tau - sg.t0) / sg.dur, 0, 1), x, y, pose, lean = 0;
+          const sc = lerp(sg.a[2], sg.b[2], u), face = sg.b[0] >= sg.a[0] ? 1 : -1;
+          if (sg.kind === "stair") {
+            const nn = sg.n, w = u * nn, k = Math.min(nn - 1, Math.floor(w)), fr = w - k, over = sg.bent.includes(k); // a member drags a foot through the bent tread: a stumble
+            y = sg.a[1] + ((sg.b[1] - sg.a[1]) * (k + sm((fr - 0.3) / 0.7))) / nn; x = sg.a[0] + (sg.b[0] - sg.a[0]) * u;
+            pose = CYCLE.z_stair(w / 2 + ph); if (over) pose = { ...pose, lean: (pose.lean || 0) + 14 * Math.sin(fr * Math.PI), ht: (pose.ht || 0) + 10 * Math.sin(fr * Math.PI) };
+            if (Math.abs(sg.b[0] - sg.a[0]) < 0.6 * Math.abs(sg.b[1] - sg.a[1])) pose = { ...POSE.z_back(), bob: 3 * Math.abs(Math.sin(w * Math.PI)), sway: 5 * Math.sin(w * Math.PI + ph), arms: [{ a: 30 + 8 * Math.sin(w * Math.PI), e: -14 }, { a: 30 - 8 * Math.sin(w * Math.PI), e: -14 }] }; // going up into the picture: from behind
+          } else if (sg.kind === "ramp") {
+            const slips = rnd((o.seed ?? 0) + ":s" + i) < (o.slip ?? 0.5), om = 1.3 + rnd((o.seed ?? 0) + ":o" + i);
+            if (slips) u = clamp(u - 0.16 * Math.pow(Math.max(0, Math.sin(tau * om + ph)), 6) * (1 - u), 0, 1); // a slip back, less near the top
+            x = lerp(sg.a[0], sg.b[0], u); y = lerp(sg.a[1], sg.b[1], u);
+            const sl = Math.atan2(sg.a[1] - sg.b[1], Math.abs(sg.b[0] - sg.a[0])) / D2R, c = Math.sin(tau * 5.2 + ph), c2 = Math.cos(tau * 5.2 + ph);
+            pose = { lean: clamp(88 - sl, 30, 70), bob: 8, ht: -clamp(60 - sl, 0, 50), legs: [{ a: 50 + 24 * c, k: 70 + 26 * c }, { a: 50 - 24 * c, k: 70 - 26 * c }], arms: [{ a: 118 + 22 * c2, e: -10 - 10 * c2 }, { a: 118 - 22 * c2, e: -10 + 10 * c2 }] };
+          } else {
+            x = lerp(sg.a[0], sg.b[0], u); y = lerp(sg.a[1], sg.b[1], u);
+            const off = (rnd((o.seed ?? 0) + ":y" + i) - 0.5) * (o.spread ?? 14) * sc * (sg.zMin != null ? 0 : 1); y += off; x += off * 0.6;
+            const depthy = Math.abs(sg.b[1] - sg.a[1]) > 1.5 * Math.abs(sg.b[0] - sg.a[0]) && Math.abs(sg.b[1] - sg.a[1]) > 30;
+            pose = depthy && sg.b[1] < sg.a[1] ? { ...POSE.z_back(), sway: 4 * Math.sin(tau * 3 + ph), bob: 1.5 * Math.abs(Math.sin(tau * 3 + ph)) } : TT.wait ? (() => { const q = POSE.z_stand(), w = Math.sin(t * 1.7 + ph * 3); return { ...q, sway: 2.6 * w, ht: 7 + 3 * Math.sin(t * 0.9 + ph), arms: [{ a: 74 + 6 * w, e: -8 }, { a: 68 - 6 * w, e: -12 }] }; })() : CYCLE.shamble((sg.t0 + u * sg.dur) * 0.9 + ph);
+          }
+          const R = E.figs[slot], last = Pn.T - tau, alpha = o.into === false ? 1 : clamp(last / 0.3, 0, 1) * clamp(tau / 0.25, 0, 1);
+          try { draw(R.F, { x, y, s: sc, face, joints: joints(pose), expr: "zombie", t: t + i * 0.37, alpha, noShadow: sg.kind !== "flat" || sg.zMin != null }); } catch (e) { /* */ }
+          R.F.g.setAttribute("opacity", f3(alpha)); R.L.z = Math.max(y, sg.zMin ?? -1e9) + i * 1e-4; R.L.px = x; R.L.py = y;
+        }
+        for (let k = 0; k < K; k++) if (!used[k]) { E.figs[k].F.g.setAttribute("opacity", 0); E.figs[k].L.z = -1e6; }
+      },
+    };
+
+    // ---------------------------------------------------------------- 3. gpu_cart — the diesel ground power unit + its cable
+    // { type: "gpu_cart", id, x, y (the ground under its middle), s? (figure scale there), face? (1: the tow bar on the +x end), color?
+    //   ("#f2c230"), run?: true | [[t0, t1]] (the diesel: a shake, exhaust puffs off the stack, the panel lamp green), moves?: [{ at, dur, to:
+    //   [x, y], ease? }] (dragged / towed: the wheels turn), bar?: [[t, 0..1]] (the tow bar: 0 dropped on the ground, 1 held up — when an
+    //   actor drags it: `grip: { obj: "<id>" }` puts his hand on its end), cable?: { to: [x, y] | { obj: "<plate_piece id>", pt: "<anchor>" }
+    //   (the socket), plug?: t (plugged in from t — default from the start; before it the cable lies coiled on the cart), len? (m, 9: how
+    //   much cable there is), tear?: t | false (default: by itself, the moment the socket is further away than `len`), color? ("#1b1c1e") } }
+    // — a small yellow cart on four little wheels: louvred engine cover, a control panel with a lamp, an exhaust stack, a cable hook.
+    // The cable sags to the ground while there is slack, lifts and straightens as the socket moves off, quivers taut, and TEARS OUT: the
+    // plug whips back in an arc with a spark at the socket and falls on the grass. `H2Stage.E041C.tearAt(S, "<id>")` = that moment
+    // (a `plate_piece` `lights.off: { cart: "<id>" }` goes dark on it).
+    guard("gpu_cart");
+    const gcS = (o, S, y) => o.s || scaleAt(S ? S.plate : null, y ?? o.y, o.x);
+    function gcPort(o, S, t) { const p = movesAt(o, t), s = gcS(o, S, p[1]), f = o.face === -1 ? -1 : 1; return [p[0] - f * 52 * s, p[1] - 30 * s]; }
+    function gcTear(o, S) {
+      if (o._tear41 !== undefined && o._tearS === S) return o._tear41;
+      hid(o, "_tearS", S); const C = o.cable; if (!C) return hid(o, "_tear41", null);
+      if (typeof C.tear === "number") return hid(o, "_tear41", C.tear); if (C.tear === false) return hid(o, "_tear41", null);
+      const U = (gcS(o, S) * 100) / 1.8, len = (C.len ?? 9) * U, dur = S.shotDur || 30; hid(o, "_tear41", null);
+      for (let t = Math.max(0, C.plug ?? 0); t <= dur + 1e-6; t += 1 / 30) { const a = gcPort(o, S, t), b = refPt(S, C.to, t); if (b && Math.hypot(b[0] - a[0], b[1] - a[1]) > len) return hid(o, "_tear41", Math.round(t * 30) / 30); }
+      return null;
+    }
+    E041C.tearAt = (S, id) => { const ob = byId(S, id); return ob && ob.o.type === "gpu_cart" ? gcTear(ob.o, S) : null; };
+    OBJ.gpu_cart = {
+      make(g, o, id) { const E = { uid: uid(id || o.id, "gc"), G: el("g", {}, g), layers: [] }; E.cb = el("g", {}, null); E.L = { g: E.cb, z: 0 }; E.layers.push(E.L); E.body = el("g", {}, E.G); E.fx = el("g", {}, E.G); return E; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; sortOn(S, o); E.G.setAttribute("opacity", on ? 1 : 0); E.cb.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const p = movesAt(o, t), s = gcS(o, S, p[1]), f = o.face === -1 ? -1 : 1, run = o.run === true || (Array.isArray(o.run) && o.run.some(([a, b]) => t >= a && t < (b ?? 1e9)));
+        const vib = run ? 0.6 * s * Math.sin(t * 61) : 0, col = o.color || "#f2c230", lw = Math.max(1, 2.1 * s);
+        hid(o, "_z", o.z ?? p[1]); E.L.z = (o.z ?? p[1]) + 0.6;
+        const X = (x, y) => [p[0] + f * x * s, p[1] + y * s + vib], L = [];
+        const pp = (pts) => "M" + pts.map((q) => pt(X(q[0], q[1]))).join("L") + "Z";
+        // travel → the wheels turn
+        const p0 = movesAt(o, 0), roll = (Math.hypot(p[0] - p0[0], p[1] - p0[1]) / Math.max(1, 9 * s)) * (p[0] >= p0[0] ? 1 : -1);
+        // far side wheels (a hint of depth), the chassis, the body
+        for (const wx of [-34, 38]) L.push({ d: circ(X(wx + 5, -11), 9.5 * s), fill: "#131416", stroke: INKC, sw: lw * 0.8 });
+        L.push({ d: pp([[-60, -17], [62, -17], [62, -11], [-60, -11]]), fill: "#2b2f33", stroke: INKC, sw: lw });
+        L.push({ d: pp([[-56, -17], [-56, -60], [-50, -66], [40, -66], [58, -52], [58, -17]]), fill: col, stroke: INKC, sw: lw * 1.15 });
+        L.push({ d: pp([[-56, -60], [-50, -66], [40, -66], [58, -52], [50, -52], [36, -61], [-49, -61], [-52, -57]]), fill: shadeHex(col, 1.12) }); // the top's light edge
+        L.push({ d: pp([[-56, -17], [-56, -30], [58, -30], [58, -17]]), fill: shadeHex(col, 0.82) }); // a darker skirt
+        L.push({ d: pp([[-56, -30], [58, -30], [58, -27], [-56, -27]]), fill: "#1d1e20", op: 0.85 }); // the black band
+        // louvres (the engine cover), the control panel with its lamp, the cable hook + the coiled cable
+        let lv = ""; for (let i = 0; i < 6; i++) { const y = -57 + i * 4.4; lv += `M${pt(X(-48, y))} L${pt(X(-12, y))} `; }
+        L.push({ d: pp([[-51, -60], [-9, -60], [-9, -33], [-51, -33]]), fill: shadeHex(col, 0.9), stroke: INKC, sw: lw * 0.6 }, { d: lv, stroke: INKC, sw: lw * 0.7 });
+        L.push({ d: pp([[-3, -59], [30, -59], [30, -37], [-3, -37]]), fill: "#30343a", stroke: INKC, sw: lw * 0.7 });
+        L.push({ d: circ(X(4, -52), 2.6 * s), fill: run ? "#7dff8e" : "#3d5a41", stroke: INKC, sw: lw * 0.4 }, { d: circ(X(12, -52), 2.2 * s), fill: "#c8322a", stroke: INKC, sw: lw * 0.4 });
+        L.push({ d: pp([[2, -46], [26, -46], [26, -41], [2, -41]]), fill: "#9aa3a8", stroke: INKC, sw: lw * 0.4 }, { d: `M${pt(X(6, -43.5))} L${pt(X(10 + (run ? 9 + 2 * Math.sin(t * 9) : 0), -43.5))}`, stroke: "#c8322a", sw: lw * 0.7 });
+        if (run) L.push({ d: circ(X(4, -52), 7 * s), fill: "#7dff8e", op: 0.22 });
+        // the exhaust stack + its flap
+        L.push({ d: pp([[-40, -66], [-40, -84], [-33, -84], [-33, -66]]), fill: "#4a4f55", stroke: INKC, sw: lw * 0.8 }, { d: `M${pt(X(-41, -84))} L${pt(X(-30, -84 - (run ? 5 + 2 * Math.sin(t * 23) : 0)))}`, stroke: INKC, sw: lw * 1.1 });
+        // near wheels (they turn)
+        for (const wx of [-34, 38]) { const c = X(wx, -9), r = 10.5 * s, a = roll + wx; L.push({ d: circ(c, r), fill: "#1c1e20", stroke: INKC, sw: lw }, { d: circ(c, r * 0.48), fill: "#8d949a", stroke: INKC, sw: lw * 0.5 }, { d: `M${pt([c[0] + Math.cos(a) * r * 0.45, c[1] + Math.sin(a) * r * 0.45])} L${pt([c[0] - Math.cos(a) * r * 0.45, c[1] - Math.sin(a) * r * 0.45])}`, stroke: INKC, sw: lw * 0.5 }); }
+        // the tow bar: hinged at the front axle, dropped on the ground or held up
+        { const up = clamp(kv(o.bar, t, 0), 0, 1), a = lerp(8, -34, up) * D2R, hx = 60, hy = -14, tx = hx + 46 * Math.cos(a), ty = hy + 46 * Math.sin(a);
+          L.push({ d: `M${pt(X(hx, hy))} L${pt(X(tx, ty))}`, stroke: INKC, sw: lw * 2.4 }, { d: `M${pt(X(hx, hy))} L${pt(X(tx, ty))}`, stroke: "#c8322a", sw: lw * 1.2 }, { d: circ(X(tx + 3, ty), 3.4 * s), stroke: INKC, sw: lw * 1.1 }); hid(o, "_grip41", X(tx + 3, ty)); }
+        pool(E, "pb", E.body, L);
+        // exhaust puffs
+        const FX = [];
+        if (run) for (let i = 0; i < 6; i++) { const per = 0.9, u = (((t + i * per / 6) % per) + per) % per / per, c = X(-36 - 10 * u * f, -88 - 46 * u), r = (4 + 13 * u) * s; FX.push({ d: circ([c[0] + 5 * s * Math.sin(t * 2 + i), c[1]], r), fill: "#3d4146", op: 0.34 * (1 - u) }); }
+        pool(E, "px", E.fx, FX);
+        // the cable
+        const C = o.cable, CB = [];
+        if (C) {
+          const port = gcPort(o, S, t), U = (s * 100) / 1.8, len = (C.len ?? 9) * U, ground = p[1] + 1.5 * s, tear = gcTear(o, S), plugAt = C.plug ?? -1e9, ccol = C.color || "#1b1c1e", th = Math.max(1.6, 4.2 * s);
+          const sock = refPt(S, C.to, t), draw2 = (d) => CB.push({ d, stroke: INKC, sw: th + lw * 0.9 }, { d, stroke: ccol, sw: th * 0.72 }, { d, stroke: "#5a5f66", sw: th * 0.18, op: 0.7 });
+          const hang = (a, b, slackPx, wob) => { // a hanging line a → b with `slackPx` spare length: its belly drops (to the ground at most)
+            const d = Math.hypot(b[0] - a[0], b[1] - a[1]), sag = Math.sqrt(Math.max(0, Math.pow((d + slackPx) / 2, 2) - Math.pow(d / 2, 2))) * 0.9, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 + sag;
+            if (my > ground) { // lies on the ground: down from each end, a run along the grass with a lazy wave
+              const k = clamp((ground - a[1]) / Math.max(1, sag * 1.4), 0.12, 0.45), x1 = lerp(a[0], b[0], k), x2 = lerp(b[0], a[0], k * 0.8), wv = 3 * s;
+              return `M${pt(a)} C${pt([a[0], ground - 6 * s])} ${pt([x1 - 6 * s, ground])} ${pt([x1, ground])} Q${pt([(x1 + x2) / 2, ground + wv])} ${pt([x2, ground - wv * 0.4])} C${pt([x2 + (b[0] - x2) * 0.5, ground])} ${pt([b[0], ground - 4 * s])} ${pt(b)}`;
+            }
+            return `M${pt(a)} Q${pt([mx + (wob || 0), my * 2 - (a[1] + b[1]) / 2])} ${pt(b)}`;
+          };
+          if (t < plugAt || !sock) { // coiled on its hook
+            const c = X(-22, -24); let d = ""; for (let i = 0; i < 3; i++) d += circ([c[0] + i * 1.5 * s, c[1] + i * 1.2 * s], (9 - i * 1.2) * s, (11 - i * 1.2) * s) + " "; CB.push({ d, stroke: INKC, sw: th * 0.9 }, { d, stroke: ccol, sw: th * 0.5 });
+          } else if (tear != null && t >= tear) { // torn out: the plug whips back in an arc and lies on the grass
+            const s0 = refPt(S, C.to, tear) || sock, u = t - tear, back = [lerp(s0[0], port[0], 0.42), ground], k = 1 - Math.exp(-u * 3.4), arc = Math.sin(Math.min(1, u / 0.7) * Math.PI) * 60 * s;
+            const end = [lerp(s0[0], back[0], k), lerp(s0[1], back[1], Math.min(1, u * 2.4) ** 2) - arc * (1 - k)];
+            draw2(hang(port, end, len * 0.25 * k + 4, 14 * s * Math.sin(u * 16) * Math.exp(-u * 3)));
+            CB.push({ d: quad([end[0] - 5 * s, end[1] - 3 * s], [end[0] + 5 * s, end[1] - 3 * s], [end[0] + 5 * s, end[1] + 3 * s], [end[0] - 5 * s, end[1] + 3 * s]), fill: "#d9772b", stroke: INKC, sw: lw * 0.7 });
+            if (u < 0.5) { let sp = ""; for (let i = 0; i < 9; i++) { const a = rnd(o.id + "sp" + i) * 6.283, r0 = 6 * s + 90 * s * u * (0.5 + rnd(o.id + "sr" + i)), r1 = r0 + 16 * s * (1 - u * 2); sp += `M${pt([s0[0] + Math.cos(a) * r0, s0[1] + Math.sin(a) * r0 * 0.8 + 120 * s * u * u])} L${pt([s0[0] + Math.cos(a) * r1, s0[1] + Math.sin(a) * r1 * 0.8 + 120 * s * u * u])} `; }
+              CB.push({ d: sp, stroke: "#fff3c4", sw: lw * 0.9, op: 1 - u * 2 }, { d: circ(s0, (5 + 14 * u) * s), fill: "#dff2ff", op: 0.7 * (1 - u * 2) }); }
+          } else { // plugged in: slack → taut
+            const d = Math.hypot(sock[0] - port[0], sock[1] - port[1]), slack = len - d, taut = clamp(1 - slack / (len * 0.12), 0, 1), q = tear != null ? clamp((t - (tear - 0.5)) / 0.5, 0, 1) : 0;
+            draw2(hang(port, sock, Math.max(1, slack), taut * q * 5 * s * Math.sin(t * 58)));
+            CB.push({ d: quad([sock[0] - 5 * s, sock[1] - 3.2 * s], [sock[0] + 5 * s, sock[1] - 3.2 * s], [sock[0] + 5 * s, sock[1] + 3.2 * s], [sock[0] - 5 * s, sock[1] + 3.2 * s]), fill: "#d9772b", stroke: INKC, sw: lw * 0.7 });
+          }
+        }
+        pool(E, "pc", E.cb, CB);
+      },
+      gripPt(o, t, S) { return o._grip41 || [o.x, o.y]; },
+      point(E, o, name, t, S) { return name === "port" ? gcPort(o, S || o._stage, t ?? 0) : movesAt(o, t ?? 0); },
+      light29(o, t, S) { const run = o.run === true || (Array.isArray(o.run) && o.run.some(([a, b]) => t >= a && t < (b ?? 1e9))); if (!run) return null; const p = movesAt(o, t), s = gcS(o, S, p[1]); return [{ x: p[0], y: p[1] - 50 * s, c: "#9dffb0", r: 150 * s, k: 0.5 }]; },
+    };
+    function kv(k, t, d0) { return k == null ? d0 : typeof k === "number" ? k : Array.isArray(k) ? keyAt(k, t, d0) : d0; }
+
+    // ---------------------------------------------------------------- 4. the tug's tow bar snaps
+    // VEH tug { …, bar: true, barSnap: t | { piece: "<plate_piece id>" } (the moment the piece's wheels go over the edge + 0.2 s) } — at
+    // that frame the bar breaks at its middle: the tug's half drops and drags on the ground, the far half whips up, spins and is gone.
+    {
+      const T = VEH.tug, mk0 = T.make, dr0 = T.draw;
+      T.make = function (V, o) {
+        mk0.call(this, V, o);
+        if (o.barSnap == null) return;
+        const B = V.body, mk = (d) => { const g = el("g", { opacity: 0 }, B); el("path", { d, stroke: INK, "stroke-width": 7, "stroke-linecap": "round", fill: "none" }, g); el("path", { d, stroke: "#e9c23a", "stroke-width": 3.6, "stroke-linecap": "round", fill: "none" }, g); return g; };
+        V.bar41a = mk("M-86,-24 L-172,-19 L-166,-23 M-172,-19 L-164,-15"); V.bar41b = mk("M-176,-19 L-262,-14"); el("circle", { cx: -268, cy: -14, r: 6, fill: "none", stroke: INK, "stroke-width": 3 }, V.bar41b);
+      };
+      T.draw = function (V, o, t, k) {
+        if (dr0) dr0.call(this, V, o, t, k);
+        if (!V.bar41a) return;
+        const ts = E041C.snapAt ? E041C.snapAt(CUR, o) : typeof o.barSnap === "number" ? o.barSnap : null, sn = ts != null && t >= ts, u = sn ? t - ts : 0;
+        V.bar.setAttribute("opacity", o.bar && !sn ? 1 : 0); V.bar41a.setAttribute("opacity", sn ? 1 : 0);
+        if (!sn) { V.bar41b.setAttribute("opacity", 0); return; }
+        const drop = Math.min(1, u / 0.22), rot = -(20 * drop * drop) + 6 * Math.sin(u * 30) * Math.exp(-u * 6);
+        V.bar41a.setAttribute("transform", `rotate(${f1(rot)},-86,-24)`);
+        const g = 900, vx = -150, vy = -420; V.bar41b.setAttribute("opacity", f3(clamp(1 - (u - 0.9) / 0.5, 0, 1)));
+        V.bar41b.setAttribute("transform", `translate(${f1(vx * u)},${f1(vy * u + 0.5 * g * u * u)}) rotate(${f1(-520 * u)},-220,-16)`);
+      };
+    }
+
+    // ---------------------------------------------------------------- 5. the steps: `stairs` (a mobile_stairs), `marshal` (the wands)
+    // step `stairs: "<id>" | { id, dir?: "up" | "down", test?: true (try every tread with the weight before trusting it; the bent one sags
+    //   under the foot, he takes it back and steps OVER it), pace? (s per tread: 0.36; 0.8 with test), gait? }` — from where he stands he
+    //   walks to the foot (the platform for `down`), takes the flight tread by tread (motion-6 feet on the treads) and stands on the
+    //   platform (`ground: "<id>:top"`); his depth is held in front of the stairs' back and behind their near rail. The step's own length
+    //   is written back on it as `_dur` (validate prints nothing; plan the next step ≥ that much later, or let `then` do it).
+    // step `marshal: "stop" | "come" | "push" | "wave" | "down" | { signal, dur?, rate?, view?: "front" | "side", wands?: false }` — the
+    //   ramp agent's signals with two lit wands (taken out by the step unless he holds them / `wands: false`): stop = crossed over the head;
+    //   come = both pointing down at one side, then beckoning; push = the push-back sweep; wave = one wand overhead; down = wands lowered.
+    const WAND = { type: "marshal_wand" };
+    function preRamp(S) {
+      const st = S.shot.stage || (S.shot.stage = {});
+      // the stairs' grounds (once per shot data: ids are stable)
+      for (const ob of S.objs) {
+        const o = ob.o; if (o.type === "board_stream") hid(o, "_bs41", null); if (o.type === "gpu_cart") { hid(o, "_tear41", undefined); hid(o, "_tearS", null); }
+        if (o.type !== "mobile_stairs" || !o.id) continue; hid(o, "_press41", []);
+        const G = msGeo(o, S, 0), have = (st.grounds || []).some((q) => q.id === o.id);
+        if (!have) {
+          const g0 = { id: o.id, only: true, line: [[Math.round(G.F[0]), Math.round(G.F[1])], [Math.round(G.H[0]), Math.round(G.H[1])]], steps: G.n, ground: G.s0 === G.s1 ? [[0, Math.round(100 * G.s0)], [2000, Math.round(100 * G.s0)]] : [[Math.round(G.H[1]), Math.round(100 * G.s1)], [Math.round(G.F[1]), Math.round(100 * G.s0)]] };
+          const g1 = { id: o.id + ":top", only: true, ground: [[0, Math.round(100 * G.s1)], [2000, Math.round(100 * G.s1)]] };
+          st.grounds = (st.grounds || []).concat([g0, g1]); STAGE_GROUNDS = st.grounds;
+        }
+      }
+      for (const A of S.list) {
+        const L = A.do || []; if (!L.some((q) => q && (q.stairs || q.marshal))) continue;
+        const out = []; let hasW = !!(A.prop && (A.prop === "marshal_wand" || A.prop.type === "marshal_wand"));
+        for (const q of [...L].sort((a, b) => (a.t ?? 0) - (b.t ?? 0))) {
+          if (q.prop !== undefined) hasW = !!(q.prop && (q.prop === "marshal_wand" || q.prop.type === "marshal_wand"));
+          if (q.marshal) {
+            const M = typeof q.marshal === "string" ? { signal: q.marshal } : q.marshal, { marshal, ...rest } = q, sig = M.signal || "stop", view = M.view || (sig === "push" ? "side" : "front"), t0 = q.t ?? 0;
+            if (!hasW && M.wands !== false && sig !== "down") { out.push({ t: t0, prop: { ...WAND }, prop2: { ...WAND } }); hasW = true; }
+            if (sig === "stop") out.push({ ...rest, t: t0, pose: view === "side" ? "marshal_stop_side" : "marshal_stop", blend: M.blend ?? 0.3 });
+            else if (sig === "come") { out.push({ ...rest, t: t0, pose: view === "side" ? "marshal_come_side" : "marshal_come", blend: M.blend ?? 0.35 }); if (M.beckon) out.push({ t: t0 + (M.hold ?? 1.2), cycle: { name: "marshal_come", rate: M.rate ?? 0.9, view, dur: M.dur } }); }
+            else if (sig === "push") out.push({ ...rest, t: t0, cycle: { name: "marshal_push", rate: M.rate ?? 0.8, view, dur: M.dur } });
+            else if (sig === "wave") out.push({ ...rest, t: t0, cycle: { name: "marshal_wave", rate: M.rate ?? 1.1, dur: M.dur } });
+            else out.push({ ...rest, t: t0, pose: M.pose || "stand", blend: 0.35 });
+            if (M.dur != null && sig !== "down") out.push({ t: t0 + M.dur, pose: M.then || "stand", blend: 0.35 });
+            continue;
+          }
+          if (q.stairs) {
+            const M = typeof q.stairs === "string" ? { id: q.stairs } : q.stairs, ob = byId(S, M.id || M.obj), { stairs, ...rest } = q; if (!ob || ob.o.type !== "mobile_stairs") { out.push(rest); (S._warn41 || (S._warn41 = [])).push(`${A.key}: stairs: no mobile_stairs "${M.id || M.obj}"`); continue; }
+            const o = ob.o, G = msGeo(o, S, q.t ?? 0), n = G.n, down = M.dir === "down", test = !!M.test && !down, pace = M.pace ?? (test ? 0.8 : 0.36), zc = (o.z ?? G.F[1]) + 0.7, gait = M.gait || "walk";
+            let t = q.t ?? 0; const pmid = lp(G.H, G.T, 0.55);
+            if (Object.keys(rest).length > 1) out.push({ ...rest, t });
+            if (down) {
+              out.push({ t, ground: o.id + ":top", z: zc }, { t, go: { to: G.H, dur: 0.5, gait, ground: o.id + ":top" } }); t += 0.5;
+              out.push({ t, go: { to: [G.F[0], G.F[1]], dur: n * pace, gait, ground: o.id, ease: "none" } }); t += n * pace;
+              out.push({ t, ground: null, z: null });
+            } else {
+              out.push({ t, z: zc });
+              if (!test) {
+                out.push({ t, go: { to: G.H, dur: n * pace, gait, ground: o.id, ease: "none" } }); t += n * pace;
+              } else {
+                let from = -1; // the tread he stands on (−1 = the ground)
+                for (let k = 0; k < n; k++) {
+                  const bent = G.bent.includes(k), at = (j) => (j < 0 ? [G.F[0] - G.dir * 0.12 * G.U0, G.F[1]] : j >= n - 1 ? G.H : lp(G.F, G.H, (j + 1) / n));
+                  if (bent) { // a foot on it: it gives — back off, then a long stride over to the next
+                    out.push({ t, pose: "step_test", blend: 0.22 }); o._press41.push({ t: t + 0.2, k, amp: 1.3, dur: 0.5, spring: true }); t += 0.62;
+                    out.push({ t, pose: "quail", blend: 0.16 }); t += 0.34; continue;
+                  }
+                  out.push({ t, pose: "step_test", blend: 0.2 }); o._press41.push({ t: t + 0.16, k, amp: 0.18, dur: pace * 0.5 }); t += pace * 0.52;
+                  const long = k - from > 1, d = pace * (long ? 0.7 : 0.48); out.push({ t, go: { to: at(k), dur: d, gait, ground: o.id, ...(long ? { arc: 0.16 * G.U0 } : {}) } }); t += d; from = k;
+                }
+              }
+              out.push({ t, ground: o.id + ":top" }, { t, go: { to: pmid, dur: 0.6, gait, ground: o.id + ":top" } }); t += 0.6;
+            }
+            hid(q, "_dur", t - (q.t ?? 0));
+            for (const th of M.then ? [].concat(M.then) : []) out.push({ ...th, t: t + (th.t ?? 0) });
+            continue;
+          }
+          out.push(q);
+        }
+        A.do = out.sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+      }
+    }
+    HOOKS.onMount("e041c_ramp", { pre: preRamp });
+    E041C.msGeo = msGeo;
+  }
+
+  // ================================================================ H2-E041 ENGINE PASS C · THE PAINTED JET THAT MOVES (stage, 2026-12-01)
+  // Guide: pipeline/h2/guide/aircraft.md "H2-E041 items (pass C)". No motion level. New OPT-IN keys on the H2-E039 `plate_piece` (the
+  // painted thing cut out of a plate — so build / preview / smoke already ship its `plate` + `cover`): a piece that names none of them
+  // draws exactly as before (the old `from` / `drop` / `squash` keys are not combined with these).
+  //   place  { x, y, s?, rot? }                — the cut-out drawn on ANOTHER plate: its `pin` (default the outline's bottom middle) at
+  //                                              stage [x, y], scaled / turned about it (the far white jet over the hillside)
+  //   path   [{ at, dur, by?: [dx, dy] | to?: [x, y], s?, rot?, ease? }] — it travels (pushed back; a far fall)
+  //   tow    "<tug id>"                         — it follows that vehicle's own travel (move only the tug) until its bar snaps
+  //   tip    { wheel: [x, y], edge: [x, y], … } — it goes over an edge: sag, a held groan, then it tips and slides away
+  //   lights { rows, doors, on, off, heads, … } — window rows that light up like a lantern, fill with heads, and go dark
+  //   anchors { name: [x, y] }                  — named points that ride it (`{ obj: "<id>", pt: "<name>" }`: the cable's socket, the nose gear)
+  //   carry  ["<object id>", …]                 — other objects that ride it (slides hanging from its doors)
+  //   breakup { at, n?, … }                     — it breaks into painted chunks that tumble on and lie still in dry dust (no fire)
+  //   haze   { from: y, to: y }                 — it is lost in the fog as it sinks from y to y
+  {
+    const PP0 = OBJ.plate_piece; if (!PP0) throw new Error("H2 stage: E041 pass C needs plate_piece (99s_e039_passC.js)");
+    const f1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString(), f3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const pt = (p) => f1(p[0]) + "," + f1(p[1]);
+    const hid = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
+    const rnd = (s) => (hash(String(s)) % 100003) / 100003;
+    const sm = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const INKC = "#141414";
+    const has = (o) => !!(o && (o.place || o.path || o.tip || o.lights || o.tow || o.anchors || o.carry || o.breakup || o.haze));
+    const matS = (m) => `matrix(${m.map((v) => (Number.isFinite(v) ? Math.round(v * 10000) / 10000 : 0)).join(",")})`;
+    const mul = (A, B) => [A[0] * B[0] + A[2] * B[1], A[1] * B[0] + A[3] * B[1], A[0] * B[2] + A[2] * B[3], A[1] * B[2] + A[3] * B[3], A[0] * B[4] + A[2] * B[5] + A[4], A[1] * B[4] + A[3] * B[5] + A[5]];
+    const ap = (M, p) => [M[0] * p[0] + M[2] * p[1] + M[4], M[1] * p[0] + M[3] * p[1] + M[5]];
+    const Tm = (x, y) => [1, 0, 0, 1, x, y];
+    const Rm = (deg, c) => { const a = deg * D2R, ca = Math.cos(a), sa = Math.sin(a); return [ca, sa, -sa, ca, c[0] - ca * c[0] + sa * c[1], c[1] - sa * c[0] - ca * c[1]]; };
+    const Sm = (s, c) => [s, 0, 0, s, c[0] - s * c[0], c[1] - s * c[1]];
+    const defs = (S) => S.sinkDefs || (S.sinkDefs = el("defs", {}, S.svg));
+    const urlP = (id) => (data().plateUrl || "assets/img/h2/{id}.jpg").replace("{id}", id);
+    const circ = (c, rx, ry) => `M${f1(c[0] - rx)},${f1(c[1])} a${f1(rx)},${f1(ry ?? rx)} 0 1,0 ${f1(2 * rx)},0 a${f1(rx)},${f1(ry ?? rx)} 0 1,0 ${f1(-2 * rx)},0 Z`;
+    const P = (parent, attrs) => el("path", Object.assign({ fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" }, attrs || {}), parent);
+    const pool = (E, key, g, list) => { const A = E[key] || (E[key] = []); for (let i = 0; i < list.length; i++) { const q = list[i], e = A[i] || (A[i] = P(g, {})); e.setAttribute("d", q.d); e.setAttribute("fill", q.fill || "none"); e.setAttribute("stroke", q.stroke || "none"); e.setAttribute("stroke-width", f1(q.sw ?? 0)); e.setAttribute("opacity", f3(q.op ?? 1)); } for (let i = list.length; i < A.length; i++) A[i].setAttribute("opacity", 0); };
+    const blurG = (S, g, sd, id) => { try { const f = el("filter", { id, x: "-60%", y: "-60%", width: "220%", height: "220%" }, defs(S)); el("feGaussianBlur", { stdDeviation: sd }, f); g.setAttribute("filter", `url(#${id})`); } catch (e) { /* validator */ } };
+    const box = (o) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of o.poly || []) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); } return [x0, y0, x1, y1]; };
+    const pinOf = (o) => { if (o.pin) return o.pin; const B = box(o); return [(B[0] + B[2]) / 2, B[3]]; };
+    const front = (S, g) => { if (S && S.front && g.parentNode !== S.front) try { S.front.appendChild(g); } catch (e) { /* validator */ } };
+
+    // ---- where it is before any tip: the placement + the path keys + the tug's travel, at stage time t
+    function baseAt(o, S, t) {
+      const pin = pinOf(o), pl = o.place; let x = pl ? pl.x : pin[0], y = pl ? pl.y : pin[1], s = pl ? pl.s ?? 1 : 1, rot = pl ? pl.rot ?? 0 : 0;
+      for (const m of o.path || []) { if (t < m.at) break; const u = EASE[m.ease || "inOut"](seg(t, m.at, m.at + (m.dur || 2))), tx = m.to ? m.to[0] : x + (m.by ? m.by[0] : 0), ty = m.to ? m.to[1] : y + (m.by ? m.by[1] : 0); x = lerp(x, tx, u); y = lerp(y, ty, u); if (m.s != null) s = lerp(s, m.s, u); if (m.rot != null) rot = lerp(rot, m.rot, u); if (u < 1) break; }
+      if (o.tow && S) { const ob = S.objs.find((q) => q.o.id === o.tow); if (ob) { const prev = CUR; CUR = S; try { const a = tractorAt(ob.o, 0), b = tractorAt(ob.o, t); x += b[0] - a[0]; y += b[1] - a[1]; } finally { CUR = prev; } } }
+      return mul(Tm(x, y), mul(Rm(rot, [0, 0]), mul(Sm(s, [0, 0]), Tm(-pin[0], -pin[1]))));
+    }
+    // ---- the tip's timing: t0 (the wheels go over), tSnap (a tow bar breaks), tGo (it starts to go), tGone
+    function tipT(o, S) {
+      if (o._tip41 && o._tip41.S === S) return o._tip41; const T = o.tip; if (!T) return hid(o, "_tip41", { S, t0: null });
+      const dir = T.dir ?? (T.edge[0] <= T.wheel[0] ? -1 : 1), dur = S.shotDur || 30; let t0 = T.at ?? null;
+      if (t0 == null) for (let t = 0; t <= dur + 1e-6; t += 1 / 60) { const w = ap(baseAt(o, S, t), T.wheel); if (dir * (w[0] - T.edge[0]) >= 0) { t0 = Math.round(t * 60) / 60; break; } }
+      const sagDur = T.sagDur ?? 0.5, hold = T.hold ?? 0.9, go = T.dur ?? 2.4;
+      return hid(o, "_tip41", t0 == null ? { S, t0: null } : { S, t0, dir, sagDur, hold, go, tSnap: t0 + (T.snap ?? 0.2), tGo: t0 + sagDur + hold, tGone: t0 + sagDur + hold + go * 1.5 });
+    }
+    function stateAt(o, S, t) { // → { M, gone, tip: 0..1, th }
+      const T = tipT(o, S); if (T.t0 == null || t < T.t0) return { M: baseAt(o, S, t), th: 0, T };
+      const C = o.tip, B = box(o), W = B[2] - B[0], M0 = baseAt(o, S, Math.min(t, T.tSnap)), sag = C.sag ?? 6, ang = C.angle ?? 40, drop = C.drop ?? W * 0.035, u = t - T.t0;
+      const e = 1 - Math.pow(1 - clamp(u / T.sagDur, 0, 1), 2), bnc = u < T.sagDur ? 0.14 * Math.sin((u / T.sagDur) * Math.PI * 2) * (1 - u / T.sagDur) : 0;
+      let th = sag * (e + bnc), d = 0;
+      if (u > T.sagDur) { const h = clamp((u - T.sagDur) / T.hold, 0, 1); th = sag * (1 + 0.3 * h * h) + 0.45 * Math.sin((u - T.sagDur) * 9) * (1 - h * 0.5) * Math.min(1, (u - T.sagDur) * 4); d = (C.creep ?? W * 0.012) * h * h; }
+      if (t > T.tGo) { const w = (t - T.tGo) / T.go, th0 = sag * 1.3; th = th0 + (ang - th0) * sm(Math.min(1, w * 1.1)); d = (C.creep ?? W * 0.012) + (C.slide ?? W * 1.25) * w * w; }
+      const a = th * D2R, sl = [T.dir * Math.cos(a) * d, Math.sin(a) * d];
+      const M = mul(Tm(sl[0], sl[1]), mul(Rm(T.dir * th, C.edge), mul(Tm(0, drop * e), M0)));
+      return { M, th, T, d, gone: t >= T.tGone, going: t > T.tGo ? (t - T.tGo) / T.go : 0 };
+    }
+    const E41 = typeof E041C !== "undefined" ? E041C : {};
+    E41.tipTimes = (S, id) => { const ob = S && S.objs.find((x) => x.o.type === "plate_piece" && x.o.id === id); return ob ? tipT(ob.o, S) : null; };
+    E41.snapAt = (S, tug) => { const b = tug && tug.barSnap; if (b == null) return null; if (typeof b === "number") return b; if (b && b.piece && S) { const T = E41.tipTimes(S, b.piece); return T && T.t0 != null ? T.t0 + (b.after ?? 0.2) : null; } return null; };
+    E41.pieceM = (S, id, t) => { const ob = S && S.objs.find((x) => x.o.type === "plate_piece" && x.o.id === id); return ob ? stateAt(ob.o, S, t).M : null; };
+
+    // ---- lights: when the rows are lit (0..1), which windows, how full
+    function lightAt(o, S, t) {
+      const L = o.lights; if (!L) return null;
+      let on = L.on == null ? 1 : typeof L.on === "number" ? (t >= L.on ? 1 : 0) : keyAt(L.on, t, 0), t1 = typeof L.on === "number" ? L.on : Array.isArray(L.on) && L.on.length ? L.on[0][0] : -1e9;
+      let off = L.off == null ? null : typeof L.off === "number" ? L.off : L.off.cart && E41.tearAt ? E41.tearAt(S, L.off.cart) : null;
+      if (off != null && t >= off) { const u = t - off; on = u > 0.1 && u < 0.17 ? on * 0.35 : 0; } // dead at once, one last flicker
+      return { k: clamp(on, 0, 1), t1, off };
+    }
+    function headFill(o, S, t) {
+      const H = o.lights && o.lights.heads; if (!H) return 0; const F = H.fill;
+      if (Array.isArray(F)) return clamp(keyAt(F, t, 0), 0, 1);
+      if (F && F.stream && E41.boarded) { const ids = [].concat(F.stream); let c = 0, n = 0; for (const id of ids) { c += E41.boarded(S, id, t); const ob = E41.byId(S, id); n += ob ? ob.o.n ?? 40 : 0; } return clamp(c / Math.max(1, F.seats ?? n), 0, 1); }
+      return typeof F === "number" ? F : 0;
+    }
+    const winList = (o) => { if (o._win41) return o._win41; const out = []; (o.lights.rows || []).forEach((R, ri) => { const n = Math.max(1, R.n || 1); for (let i = 0; i < n; i++) { if (R.skip && R.skip.includes(i)) continue; const u = n === 1 ? 0.5 : i / (n - 1); out.push({ c: [lerp(R.a[0], R.b[0], u), lerp(R.a[1], R.b[1], u)], w: R.w ?? 9, h: R.h ?? 12, u, i, ri, r: rnd("w" + ri + ":" + i) }); } }); return hid(o, "_win41", out); };
+
+    OBJ.plate_piece = {
+      ...PP0,
+      draw(E, o, t, on, S) {
+        PP0.draw.call(this, E, o, t, on, S);
+        if (!has(o)) return;
+        S = S || o._stage; const B = box(o), st = stateAt(o, S, t), M = st.M, hz = o.haze, pin = pinOf(o), W = B[2] - B[0];
+        let op = on ? 1 : 0; if (st.gone) op = 0;
+        if (hz && on) { const c = ap(M, [(B[0] + B[2]) / 2, (B[1] + B[3]) / 2]); op *= 1 - sm((c[1] - hz.from) / Math.max(1, hz.to - hz.from)); }
+        const bk = o.breakup, broken = bk && t >= bk.at;
+        if (E.img) { E.img.setAttribute("transform", matS(M)); E.img.setAttribute("opacity", broken ? 0 : 1); }
+        E.pg.setAttribute("opacity", f3(op));
+        const moved = Math.abs(M[4]) + Math.abs(M[5]) + Math.abs(M[0] - 1) + Math.abs(M[1]) > 1e-3;
+        E.cov.setAttribute("opacity", on && moved && !o.place ? 1 : 0);
+        { const bot = ap(M, pin); E.L.z = o.z ?? (o.place ? bot[1] : B[3]); }
+        // ---- riders
+        if (o.carry) for (const id of [].concat(o.carry)) { const ob = S.objs.find((x) => x.o.id === id); if (!ob) continue; const tr = moved ? matS(M) : ""; for (const g of [ob.g, ob.E && ob.E.back, ...(((ob.E && ob.E.layers) || []).map((l) => l.g))]) if (g && g.setAttribute) g.setAttribute("transform", tr); }
+        // ---- lights
+        if (o.lights && E.img) {
+          const L = o.lights, K = lightAt(o, S, t), col = L.color || "#ffd98a", wins = winList(o);
+          if (!E.lt41) {
+            E.lt41 = el("g", {}, E.img); E.uid41 = String(E.uid || "pp") + "L";
+            E.halo41 = el("g", {}, E.lt41); blurG(S, E.halo41, L.haloBlur ?? 26, E.uid41 + "h"); E.haloP = P(E.halo41, { fill: col });
+            E.spill41 = el("g", {}, E.lt41); blurG(S, E.spill41, L.spillBlur ?? 14, E.uid41 + "s"); E.spillP = P(E.spill41, { fill: col });
+            E.glow41 = el("g", {}, E.lt41); blurG(S, E.glow41, 3.2, E.uid41 + "g"); E.glowP = P(E.glow41, { fill: col });
+            E.winP = P(E.lt41, { fill: col }); E.hotP = P(E.lt41, { fill: "#fff6dc" }); E.headP = P(E.lt41, { fill: L.heads && L.heads.color ? L.heads.color : "#2c352d" });
+          }
+          const nb = Math.max(1, Math.ceil(wins.length / (L.bank ?? 6))), sweep = L.sweep ?? 1.2, fill = headFill(o, S, t), fromA = !(L.heads && (L.heads.from === "b" || L.heads.from === -1));
+          let wd = "", hot = "", hd = "", n = 0, cx = 0, cy = 0;
+          wins.forEach((w, k) => {
+            const bank = Math.floor(k / (L.bank ?? 6)), lit = K.k > 0 && t >= K.t1 + (sweep * bank) / nb - 1e-6 && (t >= K.t1 + sweep || ((t - K.t1) * 9 + w.r * 3) % 1 > 0.25 || t - K.t1 - (sweep * bank) / nb > 0.3);
+            const x = w.c[0] - w.w / 2, y = w.c[1] - w.h / 2, rr = Math.min(w.w, w.h) * 0.32;
+            if (lit) { wd += `M${f1(x + rr)},${f1(y)} h${f1(w.w - 2 * rr)} q${f1(rr)},0 ${f1(rr)},${f1(rr)} v${f1(w.h - 2 * rr)} q0,${f1(rr)} ${f1(-rr)},${f1(rr)} h${f1(-(w.w - 2 * rr))} q${f1(-rr)},0 ${f1(-rr)},${f1(-rr)} v${f1(-(w.h - 2 * rr))} q0,${f1(-rr)} ${f1(rr)},${f1(-rr)} Z `; hot += `M${f1(x + w.w * 0.25)},${f1(y + w.h * 0.2)} h${f1(w.w * 0.5)} v${f1(w.h * 0.3)} h${f1(-w.w * 0.5)} Z `; n++; cx += w.c[0]; cy += w.c[1]; }
+            // a head in the window once the cabin has filled this far (from one end), swaying
+            const ord = fromA ? w.u : 1 - w.u, here = fill > 0 && ord * 0.94 + w.r * 0.06 <= fill;
+            if (here) { const sw = Math.sin(t * (1.1 + w.r) + w.r * 20) * w.w * 0.12, hr = Math.min(w.w * 0.36, w.h * 0.3), hx = w.c[0] + sw + (w.r - 0.5) * w.w * 0.2, hy = w.c[1] + w.h * 0.08 + Math.sin(t * 0.7 + w.r * 9) * w.h * 0.04; hd += circ([hx, hy], hr) + ` M${f1(hx - hr * 1.5)},${f1(y + w.h)} Q${f1(hx)},${f1(hy + hr * 0.5)} ${f1(hx + hr * 1.5)},${f1(y + w.h)} Z `; }
+          });
+          for (const d of L.doors || []) if (K.k > 0 && t >= K.t1) { wd += `M${f1(d[0])},${f1(d[1])} h${f1(d[2])} v${f1(d[3])} h${f1(-d[2])} Z `; n++; cx += d[0] + d[2] / 2; cy += d[1] + d[3] / 2; }
+          E.winP.setAttribute("d", wd || "M0,0"); E.winP.setAttribute("opacity", f3(K.k)); E.glowP.setAttribute("d", wd || "M0,0"); E.glowP.setAttribute("opacity", f3(0.85 * K.k * (L.glow ?? 1)));
+          E.hotP.setAttribute("d", hot || "M0,0"); E.hotP.setAttribute("opacity", f3(0.55 * K.k));
+          E.headP.setAttribute("d", hd || "M0,0"); E.headP.setAttribute("opacity", f3(K.k > 0.05 ? 0.92 : 0.3));
+          // the lantern: a soft halo round every row + the light spilled on the ground under the hull
+          let hp = "", sp = ""; const share = n / Math.max(1, wins.length + (L.doors || []).length);
+          for (const R of L.rows || []) { const hh = (R.h ?? 12) * (L.haloSize ?? 3.2), a = R.a, b = R.b; hp += `M${f1(a[0])},${f1(a[1] - hh)} L${f1(b[0])},${f1(b[1] - hh)} L${f1(b[0])},${f1(b[1] + hh)} L${f1(a[0])},${f1(a[1] + hh)} Z `; if (L.spill) { const gy = L.spill.y, rx = Math.abs(b[0] - a[0]) * 0.52, c = [(a[0] + b[0]) / 2, gy]; sp += circ(c, rx, L.spill.ry ?? Math.max(10, rx * 0.06)) + " "; } }
+          E.haloP.setAttribute("d", hp || "M0,0"); E.haloP.setAttribute("opacity", f3(0.42 * K.k * share * (L.halo ?? 1)));
+          E.spillP.setAttribute("d", sp || "M0,0"); E.spillP.setAttribute("opacity", f3(0.3 * K.k * share * ((L.spill && L.spill.k) ?? 1)));
+          hid(o, "_lit41", n ? { k: K.k * share, c: ap(M, [cx / n, cy / n]), col, r: (L.reach ?? W * 0.42) * Math.hypot(M[0], M[1]) } : null);
+        }
+        // ---- the edge: turf torn, dust as it sags and goes
+        if (o.tip && st.T.t0 != null) {
+          if (!E.d41) { E.d41 = el("g", {}, null); front(S, E.d41); E.d41b = el("g", {}, E.d41); blurG(S, E.d41b, 9, String(E.uid || "pp") + "d41"); E.d41c = el("g", {}, E.d41); }
+          front(S, E.d41); const C = o.tip, T = st.T, ed = C.edge, dl = [], cl = [], dc = C.dustColor || "#a89c84", k = W / 1000;
+          if (on && t >= T.t0 && C.dust !== false) {
+            const u = t - T.t0, burst = (t0, amp, nn, tag) => { const v = t - t0; if (v < 0 || v > 5) return; for (let i = 0; i < nn; i++) { const r1 = rnd(tag + i), r2 = rnd(tag + "b" + i), gr = 1 - Math.exp(-v * (1.1 + r2)), life = clamp(v / 0.15, 0, 1) * clamp(1 - (v - 1.4) / 3.2, 0, 1); const x = ed[0] + (r1 - 0.5) * 240 * k * amp + (r1 - 0.5) * 300 * k * gr, y = ed[1] - (10 + 150 * r2 * gr) * k * amp; dl.push({ d: circ([x, y], (26 + 70 * r2 + 60 * gr) * k * amp, (20 + 50 * r2 + 44 * gr) * k * amp), fill: i % 3 ? dc : shadeHex(dc, 1.12), op: 0.3 * life * (0.5 + 0.5 * r1) }); } };
+            burst(T.t0, 0.8, 10, "sag"); if (t > T.tGo) { burst(T.tGo + 0.1, 1.25, 14, "go"); burst(T.tGo + T.go * 0.5, 1.5, 14, "go2"); }
+            // clods of turf thrown up at the lip
+            for (let i = 0; i < 16; i++) { const r1 = rnd("cl" + i), r2 = rnd("cm" + i), t0 = i < 6 ? T.t0 : T.tGo + r1 * T.go * 0.7, v = t - t0; if (v < 0 || v > 1.4) continue; const vx = (r2 - 0.5) * 520 * k, vy = -(300 + 420 * r1) * k, x = ed[0] + (r1 - 0.5) * 120 * k + vx * v, y = ed[1] + vy * v + 0.5 * 1500 * k * v * v, r = (4 + 7 * r2) * k; if (y > ed[1] + 6) continue; cl.push({ d: `M${f1(x - r)},${f1(y)} L${f1(x)},${f1(y - r * 0.8)} L${f1(x + r)},${f1(y + r * 0.2)} L${f1(x + r * 0.2)},${f1(y + r)} Z`, fill: i % 2 ? "#4a3d2c" : "#4d5a36", stroke: INKC, sw: 0.6 }); }
+            // the gouge the gear leaves in the grass at the lip
+            const g = clamp(u / 0.3, 0, 1); cl.push({ d: `M${f1(ed[0] - 26 * k * g)},${f1(ed[1] - 1)} Q${f1(ed[0] + 14 * k)},${f1(ed[1] + 9 * k * g)} ${f1(ed[0] + 70 * k * g)},${f1(ed[1])}`, stroke: "#3a2e20", sw: 5 * k * g + 0.5, op: 0.85 });
+          }
+          pool(E, "pd41", E.d41b, dl); pool(E, "pc41", E.d41c, cl);
+        }
+        // ---- breakup: the painted chunks
+        if (bk) {
+          if (!E.ch41) {
+            E.ch41 = []; E.chG = el("g", {}, E.pg);
+            const n = bk.n ?? 5, cuts = bk.cuts || Array.from({ length: n - 1 }, (_, i) => B[0] + (W * (i + 1)) / n + (rnd("cut" + i) - 0.5) * W * 0.06), xs = [B[0] - 4, ...cuts, B[2] + 4];
+            const zig = (x, tag) => { const q = []; for (let j = 0; j <= 6; j++) q.push([x + (j % 2 ? 1 : -1) * (4 + 9 * rnd(tag + j)), lerp(B[1] - 4, B[3] + 4, j / 6)]); return q; };
+            const edges = xs.map((x, i) => (i === 0 || i === xs.length - 1 ? [[x, B[1] - 4], [x, B[3] + 4]] : zig(x, "z" + i)));
+            for (let i = 0; i < xs.length - 1; i++) {
+              const poly = edges[i].concat(edges[i + 1].slice().reverse()), id = String(E.uid || "pp") + "ck" + i, cp = el("clipPath", { id, clipPathUnits: "userSpaceOnUse" }, defs(S)); el("path", { d: "M" + poly.map(pt).join("L") + "Z" }, cp);
+              const g = el("g", { opacity: 0 }, E.chG), g1 = el("g", { "clip-path": `url(#${id})` }, g), g2 = el("g", { "clip-path": E.clip }, g1); el("image", { href: urlP(o.plate || S.plate), x: -7.5, y: 0, width: 1935, height: 1080, preserveAspectRatio: "none" }, g2);
+              E.ch41.push({ g, c: [(xs[i] + xs[i + 1]) / 2, (B[1] + B[3]) / 2], i });
+            }
+            E.bd41 = el("g", {}, null); front(S, E.bd41); E.bd41b = el("g", {}, E.bd41); blurG(S, E.bd41b, bk.dustBlur ?? 7, String(E.uid || "pp") + "bd"); E.bd41c = el("g", {}, E.bd41);
+          }
+          front(S, E.bd41); const Mb = stateAt(o, S, bk.at).M, sc = Math.hypot(Mb[0], Mb[1]), u = t - bk.at, nC = E.ch41.length, dn = bk.down || [-60, 150], kk = bk.stop ? 2.2 / bk.stop : 1.3, dl = [], cl = [];
+          for (const C of E.ch41) {
+            if (!broken) { C.g.setAttribute("opacity", 0); continue; }
+            const r1 = rnd("bv" + C.i), r2 = rnd("bw" + C.i), q = (1 - Math.exp(-kk * u)) / kk, mid = (nC - 1) / 2, ax = [Mb[0] / sc, Mb[1] / sc];
+            const vx = dn[0] * (0.6 + 0.9 * r1) + ax[0] * (C.i - mid) * (bk.spread ?? 46) * sc * 6, vy = dn[1] * (0.5 + 0.9 * r2) + ax[1] * (C.i - mid) * (bk.spread ?? 46) * sc * 6;
+            const hop = -Math.abs(Math.sin(Math.min(u, 1.2) * (5 + 3 * r1))) * Math.exp(-u * 3.2) * (bk.hop ?? 60) * sc, c = ap(Mb, C.c);
+            const Mi = mul(Tm(vx * q, vy * q + hop), mul(Rm((r1 - 0.5) * 2 * (bk.spin ?? 70) * q, c), Mb));
+            C.g.setAttribute("transform", matS(Mi)); C.g.setAttribute("opacity", 1);
+          }
+          if (on && broken && bk.dust !== false) {
+            const c0 = ap(Mb, [(B[0] + B[2]) / 2, (B[1] + B[3]) / 2]), Wd = W * sc, dc = bk.dustColor || "#b3a68e", dur = bk.dustFor ?? 7;
+            for (let i = 0; i < 30; i++) { const r1 = rnd("bd" + i), r2 = rnd("be" + i), gr = 1 - Math.exp(-u * (0.7 + 0.9 * r2)), life = clamp(u / 0.12, 0, 1) * clamp(1 - (u - dur * 0.35) / (dur * 0.65), 0, 1); const x = c0[0] + (r1 - 0.5) * Wd * (0.5 + 1.5 * gr) + dn[0] * gr * 0.5, y = c0[1] - Wd * (0.04 + 0.42 * r2) * gr + dn[1] * gr * 0.35 * r1, R = Wd * (0.09 + 0.1 * r2 + 0.16 * gr); dl.push({ d: circ([x, y], R, R * 0.8), fill: i % 3 === 0 ? shadeHex(dc, 1.1) : i % 3 === 1 ? dc : shadeHex(dc, 0.88), op: 0.34 * life * (0.55 + 0.45 * r1) }); }
+            for (let i = 0; i < 22; i++) { const r1 = rnd("bg" + i), r2 = rnd("bh" + i); if (u > 1.6 + r1) continue; const vx = (r1 - 0.5) * Wd * 2.2 + dn[0], vy = -Wd * (0.5 + 1.3 * r2), x = c0[0] + (r2 - 0.5) * Wd * 0.6 + vx * u, y = c0[1] + vy * u + 0.5 * Wd * 3.4 * u * u, r = Math.max(1.2, Wd * (0.008 + 0.014 * r2)); cl.push({ d: `M${f1(x - r)},${f1(y)} L${f1(x + r * 0.3)},${f1(y - r)} L${f1(x + r)},${f1(y + r * 0.4)} Z`, fill: i % 3 ? "#e9e6df" : "#5a5f66", stroke: INKC, sw: 0.5, op: clamp(1.8 - u, 0, 1) }); }
+          }
+          pool(E, "pbd", E.bd41b, dl); pool(E, "pbc", E.bd41c, cl);
+        }
+      },
+      point(E, o, name, t, S) {
+        if (!has(o)) return PP0.point.call(this, E, o, name, t, S);
+        S = S || o._stage; const M = stateAt(o, S, t ?? 0).M, B = box(o), a = o.anchors && o.anchors[name];
+        return ap(M, a || (name === "top" ? [(B[0] + B[2]) / 2, B[1]] : name === "pin" ? pinOf(o) : [(B[0] + B[2]) / 2, (B[1] + B[3]) / 2]));
+      },
+      light29(o, t, S) { const L = o._lit41; if (!o.lights || o.lights.cast === false || !L || L.k < 0.02) return null; return [{ x: L.c[0], y: L.c[1], c: L.col, r: L.r, k: Math.min(1.1, 0.95 * L.k) }]; },
+    };
+
+    // mount: fresh caches, the shakes of a tip / a far impact (collapses only — never blows)
+    HOOKS.onMount("e041c_tipjet", { pre(S) {
+      const st = S.shot.stage || (S.shot.stage = {}), shake = (t, d, a) => { st.fx = st.fx || {}; st.fx.shake = st.fx.shake || []; if (!st.fx.shake.some((q) => Math.abs(q[0] - t) < 0.05)) st.fx.shake.push([t, d, a]); };
+      for (const ob of S.objs) {
+        const o = ob.o; if (o.type !== "plate_piece" || !has(o)) continue; for (const k of ["_tip41", "_win41", "_lit41"]) if (o[k] !== undefined) hid(o, k, undefined);
+        if (o.tip && o.tip.shake !== false) { const T = tipT(o, S); if (T.t0 != null) { shake(T.t0, 0.45, o.tip.shake ?? 5); shake(T.tGo, T.go * 0.9, (o.tip.shake ?? 5) * 0.7); } }
+        if (o.breakup && o.breakup.shake !== false) shake(o.breakup.at, 0.7, o.breakup.shake ?? 4);
+      }
+    } });
+  }
+
+  // ================================================================ H2-E041 ENGINE PASS C · THE SKY, DAY 0–1 (stage, 2026-12-01)
+  // Guide: pipeline/h2/guide/aircraft.md "H2-E041 items (pass C)". No motion level: new object types only.
+  //   OBJ holding_stack (a dozen jets' lights circling in the dark at different heights) · OBJ ditching (a far jet out of fuel sinking
+  //   to the sea with its lights on and sliding in) · OBJ light_rows (rows of far lights — a runway, an apron, streets — that go dark
+  //   row by row / one by one).
+  {
+    const f1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString(), f3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const pt = (p) => f1(p[0]) + "," + f1(p[1]);
+    const rnd = (s) => (hash(String(s)) % 100003) / 100003;
+    const sm = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const guard = (k) => { if (OBJ[k]) throw new Error("H2 stage: E041 pass C object name taken: " + k); };
+    const P = (parent, attrs) => el("path", Object.assign({ fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" }, attrs || {}), parent);
+    const pool = (E, key, g, list) => { const A = E[key] || (E[key] = []); for (let i = 0; i < list.length; i++) { const q = list[i], e = A[i] || (A[i] = P(g, {})); e.setAttribute("d", q.d); e.setAttribute("fill", q.fill || "none"); e.setAttribute("stroke", q.stroke || "none"); e.setAttribute("stroke-width", f1(q.sw ?? 0)); e.setAttribute("opacity", f3(q.op ?? 1)); } for (let i = list.length; i < A.length; i++) A[i].setAttribute("opacity", 0); };
+    const circ = (c, rx, ry) => `M${f1(c[0] - rx)},${f1(c[1])} a${f1(rx)},${f1(ry ?? rx)} 0 1,0 ${f1(2 * rx)},0 a${f1(rx)},${f1(ry ?? rx)} 0 1,0 ${f1(-2 * rx)},0 Z`;
+    const defs = (S) => S.sinkDefs || (S.sinkDefs = el("defs", {}, S.svg));
+    const blurG = (S, g, sd, id) => { try { const f = el("filter", { id, x: "-80%", y: "-80%", width: "260%", height: "260%" }, defs(S)); el("feGaussianBlur", { stdDeviation: sd }, f); g.setAttribute("filter", `url(#${id})`); } catch (e) { /* validator */ } };
+    const uid = (id, tag) => String(id || tag).replace(/[^a-zA-Z0-9_-]/g, "") + tag;
+    // a light = a soft halo + a hard core (the halo list is drawn blurred)
+    const lamp = (halo, core, c, r, col, k) => { if (k <= 0.01) return; halo.push({ d: circ(c, r * 3.6), fill: col, op: 0.62 * k }); core.push({ d: circ(c, r), fill: col, op: Math.min(1, k) }, { d: circ(c, r * 0.45), fill: "#ffffff", op: 0.8 * Math.min(1, k) }); };
+
+    // ---------------------------------------------------------------- holding_stack
+    // { type: "holding_stack", id, cx, cy (the stack's middle on the frame), rx (px: half the racetrack's length), ry? (px: its depth as
+    //   seen, 0.2 rx), n? (12 jets), gap? (px between two heights, 30), period? (s per lap, 50), s? (1: the size of a near jet's lights),
+    //   seed?, windows? (true: a short row of lit windows on a jet's near leg), body? (0.5: how much of a dark hull shows against the sky;
+    //   0 = lights only), leave?: [{ i, at, to: [x, y], dur? (14) }] (jet i breaks off the stack and sinks away toward `to`), out?: [{ i,
+    //   at }] (its lights go out: gone), at?, until? }
+    // — every jet flies a long racetrack at its own height and place in the lap: red (left wing) + green (right wing) wingtip lights, a
+    // white tail light, a red beacon that pulses, white strobes that double-flash; far side small and dim, near side bigger with its
+    // window row. Drawn over the plate (the night sky through a cockpit windscreen / a cabin window: put the frame's own occluder in front).
+    guard("holding_stack");
+    OBJ.holding_stack = {
+      make(g, o, id) { const E = { uid: uid(id || o.id, "hs"), G: el("g", {}, g) }; E.body = el("g", {}, E.G); E.halo = el("g", {}, E.G); E.core = el("g", {}, E.G); return E; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        if (!E.bl) { E.bl = true; blurG(S, E.halo, 3.2 * (o.s ?? 1), E.uid + "b"); }
+        const n = o.n ?? 12, rx = o.rx ?? 520, ry = o.ry ?? rx * 0.2, gap = o.gap ?? 30, per = o.period ?? 50, s0 = o.s ?? 1, seed = o.seed ?? 0, B = [], H = [], C = [];
+        const order = []; for (let i = 0; i < n; i++) order.push(i);
+        const jets = order.map((i) => {
+          const ph = rnd(seed + ":p" + i), dirn = 1, a = (t / (per * (0.9 + 0.2 * rnd(seed + ":q" + i))) + ph) * 2 * Math.PI * dirn, lvl = i - (n - 1) / 2;
+          // a racetrack: two straights joined by half circles — squash the cosine so they dwell on the long legs
+          const cs = Math.cos(a), sn = Math.sin(a), ex = Math.sign(cs) * Math.pow(Math.abs(cs), 0.6);
+          let x = (o.cx ?? 960) + rx * ex * (0.82 + 0.18 * rnd(seed + ":r" + i)), y = (o.cy ?? 400) + lvl * gap + ry * sn * (0.5 + 0.5 * rnd(seed + ":s" + i)), depth = sn, k = 1;
+          let head = -sn * dirn; // + = flying toward +x
+          const lv = (o.leave || []).find((q) => q.i === i && t >= q.at);
+          if (lv) { const u = sm((t - lv.at) / (lv.dur ?? 14)); x = lerp(x, lv.to[0], u); y = lerp(y, lv.to[1], u); depth = lerp(depth, -1, u); k = 1 - 0.5 * u; head = lv.to[0] >= x ? 1 : -1; }
+          const ot = (o.out || []).find((q) => q.i === i && t >= q.at); if (ot) k *= t - ot.at < 0.5 && ((t - ot.at) * 14) % 1 > 0.5 ? 0.6 : 0;
+          return { i, x, y, depth, head, k, sz: s0 * (0.5 + 0.34 * (depth + 1)) * (1 + 0.12 * lvl / Math.max(1, n)) };
+        }).sort((a, b) => a.depth - b.depth);
+        for (const J of jets) {
+          const u = J.sz, L = 70 * u, hd = J.head >= 0 ? 1 : -1, turn = 1 - Math.min(1, Math.abs(J.head) * 1.6), near = (J.depth + 1) / 2, kk = J.k * (0.45 + 0.55 * near);
+          if (kk <= 0.01) continue;
+          const len = L * (1 - 0.75 * turn), nose = [J.x + hd * len * 0.5, J.y], tail = [J.x - hd * len * 0.5, J.y - 1.2 * u];
+          // the hull: a dark sliver + a fin, barely there
+          if ((o.body ?? 0.5) > 0) { B.push({ d: `M${pt(tail)} L${pt([tail[0] - hd * 2 * u, tail[1] - 9 * u])} L${pt([tail[0] + hd * 9 * u * (1 - turn), tail[1] - 1.5 * u])} L${pt(nose)} Q${pt([nose[0] + hd * 5 * u, nose[1] + 2.4 * u])} ${pt([nose[0] - hd * 2 * u, nose[1] + 3.6 * u])} L${pt([tail[0], tail[1] + 3 * u])} Z`, fill: o.bodyColor || "#0a0d14", op: (o.body ?? 0.5) * (0.35 + 0.65 * near) * J.k });
+            B.push({ d: `M${pt([J.x - hd * len * 0.12, J.y + 1.5 * u])} L${pt([J.x - hd * len * (0.3 + 0.2 * turn), J.y + (5 + 9 * turn) * u])} L${pt([J.x + hd * len * 0.1, J.y + 2.4 * u])} Z`, fill: o.bodyColor || "#0a0d14", op: (o.body ?? 0.5) * 0.9 * (0.35 + 0.65 * near) * J.k }); }
+          // a lit window row on the near leg
+          if (o.windows !== false && near > 0.55 && turn < 0.5) { let wd = ""; const nw = 9; for (let w = 0; w < nw; w++) { if (rnd(seed + ":w" + J.i + ":" + w) < 0.2) continue; const wx = lerp(tail[0] + hd * len * 0.18, nose[0] - hd * len * 0.16, w / (nw - 1)); wd += `M${f1(wx - 0.9 * u)},${f1(J.y + 0.3 * u)} h${f1(1.8 * u)} v${f1(1.3 * u)} h${f1(-1.8 * u)} Z `; } if (wd) C.push({ d: wd, fill: "#ffd98a", op: 0.85 * J.k * sm((near - 0.55) / 0.25) }); }
+          // nav lights: the wing nearest us shows its colour (left wing red, right wing green); head-on / tail-on both show
+          const wingN = [J.x - hd * len * 0.22, J.y + (4.5 + 8 * turn) * u], wingF = [J.x - hd * len * 0.06, J.y - (1.5 + 6 * turn) * u], nearCol = (hd > 0) === (J.depth > 0) ? "#ff3b30" : "#35e06b", farCol = nearCol === "#ff3b30" ? "#35e06b" : "#ff3b30";
+          lamp(H, C, wingN, 2.2 * u, nearCol, kk); lamp(H, C, wingF, 1.6 * u, farCol, kk * (0.25 + 0.75 * turn));
+          lamp(H, C, [tail[0] - hd * 1.5 * u, tail[1] - 0.5 * u], 1.7 * u, "#f4f6ff", kk * 0.8);
+          // the red beacon (a slow pulse) under the belly, the strobes (a white double flash) at the wingtips
+          const bp = (t * 0.95 + rnd(seed + ":b" + J.i)) % 1, bk = bp < 0.16 ? Math.sin((bp / 0.16) * Math.PI) : 0; lamp(H, C, [J.x, J.y + 3.4 * u], 2.4 * u, "#ff2a1f", kk * bk);
+          const sp = (t * 0.8 + rnd(seed + ":t" + J.i)) % 1, sk = sp < 0.045 || (sp > 0.11 && sp < 0.155) ? 1 : 0; if (sk) { lamp(H, C, wingN, 3.4 * u, "#ffffff", kk * 1.4); H.push({ d: circ(wingN, 18 * u), fill: "#ffffff", op: 0.35 * kk }); }
+          // the landing light when it comes at us round the near end
+          if (turn > 0.65 && J.depth > -0.2) lamp(H, C, nose, 2.2 * u, "#fff6d8", kk * sm((turn - 0.65) / 0.3));
+        }
+        pool(E, "pb", E.body, B); pool(E, "ph", E.halo, H); pool(E, "pc", E.core, C);
+      },
+    };
+
+    // ---------------------------------------------------------------- ditching
+    // { type: "ditching", id, from: [x, y], to: [x, y] (where it meets the water: `to[1]` = the sea line there), at? (0), dur? (9: the
+    //   long flat glide), len? (px, 120: the jet's length on the frame), run? (px it slides on along the water, 1.6 × len), lights? (true),
+    //   out? (s after the touch that its lights die, 2.2), sink? (s it takes to go under after it stops, 4), color? ("#10141c": the hull
+    //   against the dawn), spray? ("#e9eef2"), glow? (true: its lights mirrored on the water), until? }
+    // — far and small: a dark airliner sliver with its window row, nav lights and beacon on, both engines dead, coming down in a flat
+    // glide, nose a little high; it touches tail first, a long low white plume runs out behind it and settles, it slows, the nose comes
+    // down, the lights go out, the tail lifts a little and it slides under; a pale patch of foam and two slow rings are left, then
+    // nothing. No fire, no blast. `H2Stage.E041C.ditchTimes(o)` = { touch, stop, gone }.
+    guard("ditching");
+    const dtTimes = (o) => { const at = o.at ?? 0, dur = o.dur ?? 9, touch = at + dur, stop = touch + (o.slide ?? 3.2), gone = stop + (o.sink ?? 4); return { at, touch, stop, gone }; };
+    OBJ.ditching = {
+      make(g, o, id) { const E = { uid: uid(id || o.id, "dt"), G: el("g", {}, g) }; E.refl = el("g", {}, E.G); E.spray = el("g", {}, E.G); E.jet = el("g", {}, E.G); E.halo = el("g", {}, E.G); E.core = el("g", {}, E.G); return E; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        if (!E.bl) { E.bl = true; blurG(S, E.halo, 2.6, E.uid + "h"); blurG(S, E.spray, 2.2, E.uid + "s"); blurG(S, E.refl, 3, E.uid + "r"); }
+        const T = dtTimes(o), L = o.len ?? 120, u = L / 120, hd = o.to[0] >= o.from[0] ? 1 : -1, run = o.run ?? L * 1.6, sea = o.to[1], col = o.color || "#10141c";
+        const J = [], H = [], C = [], SP = [], RF = [];
+        let x, y, pitch, sub = 0, lit = o.lights === false ? 0 : 1;
+        if (t < T.touch) { const w = clamp((t - T.at) / (T.touch - T.at), 0, 1), e = 1 - Math.pow(1 - w, 1.6); x = lerp(o.from[0], o.to[0], w); y = lerp(o.from[1], o.to[1], e); pitch = -lerp(2, 6.5, sm((w - 0.7) / 0.3)); }
+        else { const v = t - T.touch, w = clamp(v / (T.stop - T.touch), 0, 1), e = 1 - Math.pow(1 - w, 2.4); x = o.to[0] + hd * run * e; y = sea; pitch = -lerp(6.5, -2, sm(w * 1.4)); if (t > T.stop) { const z = clamp((t - T.stop) / (T.gone - T.stop), 0, 1); sub = sm(z); pitch = lerp(2, 16, sm(z)); } if (v > (o.out ?? 2.2)) lit = v - (o.out ?? 2.2) < 0.4 && (v * 11) % 1 > 0.5 ? 0.5 : 0; }
+        const a = pitch * D2R, ca = Math.cos(a), sa = Math.sin(a), yy = y + sub * 16 * u, X = (px, py) => [x + hd * (px * ca - py * sa) * u, yy + (px * sa + py * ca) * u];
+        // hull (nose at +60, tail at −60), fin, tailplane, wing, two engine pods
+        const hull = `M${pt(X(-60, -3))} L${pt(X(-58, -7))} L${pt(X(34, -8))} Q${pt(X(54, -8))} ${pt(X(60, -1))} Q${pt(X(54, 4))} ${pt(X(36, 4.5))} L${pt(X(-40, 4))} Z`;
+        const fin = `M${pt(X(-58, -6))} L${pt(X(-66, -27))} L${pt(X(-56, -27))} L${pt(X(-40, -7))} Z`, wing = `M${pt(X(6, 1))} L${pt(X(-24, 12))} L${pt(X(-12, 12))} L${pt(X(18, 2))} Z`, pod = `M${pt(X(-2, 6))} L${pt(X(12, 6))} L${pt(X(13, 11))} L${pt(X(-1, 11))} Z M${pt(X(-18, 9))} L${pt(X(-6, 9))} L${pt(X(-5, 13))} L${pt(X(-17, 13))} Z`;
+        J.push({ d: fin + " " + hull + " " + wing + " " + pod, fill: col, op: 1 }, { d: `M${pt(X(-50, -6.6))} L${pt(X(46, -7.2))}`, stroke: "#39424f", sw: 0.8 * u, op: 0.7 });
+        if (lit > 0) {
+          let wd = ""; for (let i = 0; i < 26; i++) { if (rnd("dw" + i) < 0.14) continue; const c = X(-46 + i * 3.6, -2.4); wd += `M${f1(c[0] - 0.9 * u)},${f1(c[1] - 0.9 * u)} h${f1(1.8 * u)} v${f1(1.8 * u)} h${f1(-1.8 * u)} Z `; }
+          C.push({ d: wd, fill: "#ffd98a", op: 0.95 * lit }); H.push({ d: `M${pt(X(-48, -5))} L${pt(X(46, -5.5))} L${pt(X(46, 1))} L${pt(X(-48, 1))} Z`, fill: "#ffd98a", op: 0.4 * lit });
+          lamp(H, C, X(-22, 12), 1.5 * u, hd > 0 ? "#ff3b30" : "#35e06b", lit); lamp(H, C, X(-64, -26), 1.2 * u, "#f4f6ff", lit * 0.9);
+          const bp = (t * 0.95) % 1; lamp(H, C, X(0, 6), 1.7 * u, "#ff2a1f", lit * (bp < 0.16 ? Math.sin((bp / 0.16) * Math.PI) : 0));
+          const sp = (t * 0.8 + 0.3) % 1; if (sp < 0.045 || (sp > 0.11 && sp < 0.155)) lamp(H, C, X(-22, 12), 2.6 * u, "#ffffff", lit * 1.3);
+          if (t < T.touch + 0.6) lamp(H, C, X(52, 3), 2.3 * u, "#fff6d8", lit);
+          // the lights on the water: a broken shimmer under it, stronger as it comes down
+          if (o.glow !== false) { const hgt = Math.max(0, sea - yy), k = clamp(1 - hgt / (260 * u), 0, 1) * lit; for (let i = 0; i < 7; i++) { const rx = (10 + 12 * rnd("rf" + i)) * u, cx = x + hd * (-44 + i * 14) * u + Math.sin(t * 2 + i) * 3 * u; RF.push({ d: circ([cx, sea + (4 + i % 3 * 3.5) * u + hgt * 0.04], rx, 1.3 * u), fill: "#ffd98a", op: 0.22 * k }); } }
+        }
+        // the plume: from the touch a long low wall of spray behind the tail, growing with the speed and falling back; foam, then rings
+        if (t >= T.touch) {
+          const v = t - T.touch, spd = Math.pow(1 - clamp(v / (T.stop - T.touch), 0, 1), 1.4), scol = o.spray || "#e9eef2";
+          for (let i = 0; i < 34; i++) { const r1 = rnd("ds" + i), r2 = rnd("dt" + i), born = (i / 34) * (T.stop - T.touch) * 0.85, age = v - born; if (age < 0 || age > 3.2) continue; const bx = o.to[0] + hd * run * (1 - Math.pow(1 - clamp(born / (T.stop - T.touch), 0, 1), 2.4)) - hd * 18 * u, up = Math.sin(Math.min(1, age / 1.6) * Math.PI) * (3 + 9 * r1) * u * (0.5 + 0.9 * (1 - born / (T.stop - T.touch))), rr = (4 + 6 * r2 + 5 * age) * u; SP.push({ d: circ([bx - hd * age * 22 * u * r2, sea - up], rr * 2.4, rr * 0.55), fill: scol, op: 0.5 * clamp(age / 0.15, 0, 1) * clamp(1 - (age - 1.1) / 2.1, 0, 1) }); }
+          if (spd > 0.02) SP.push({ d: `M${pt(X(-58, 3))} Q${pt([x - hd * (80 + 70 * spd) * u, sea - (9 + 15 * spd) * u])} ${pt([x - hd * (170 + 160 * spd) * u, sea])} L${pt(X(-30, 5))} Z`, fill: scol, op: 0.6 * spd });
+          // foam along the track + the last rings where it went under
+          const tr = clamp(v / 1.2, 0, 1) * clamp(1 - (t - T.gone - 1) / 5, 0, 1); SP.push({ d: `M${f1(o.to[0])},${f1(sea)} L${f1(x)},${f1(sea)}`, stroke: scol, sw: 2.4 * u, op: 0.45 * tr });
+          if (t > T.stop) for (let i = 0; i < 2; i++) { const w = (t - T.stop - i * 1.6) / 6; if (w <= 0 || w >= 1) continue; SP.push({ d: circ([o.to[0] + hd * run, sea + 1.5 * u], (20 + 150 * w) * u, (2 + 9 * w) * u), stroke: scol, sw: 1.4 * u, op: 0.5 * (1 - w) }); }
+        }
+        // the hull goes under: cut at the water line (a simple fade by depth — far and small)
+        const vis = t >= T.gone ? 0 : 1 - 0.9 * sub;
+        E.jet.setAttribute("opacity", f3(vis)); E.halo.setAttribute("opacity", f3(vis)); E.core.setAttribute("opacity", f3(vis));
+        pool(E, "pj", E.jet, J); pool(E, "ph", E.halo, H); pool(E, "pc", E.core, C); pool(E, "ps", E.spray, SP); pool(E, "pr", E.refl, RF);
+      },
+      times: dtTimes,
+    };
+
+    // ---------------------------------------------------------------- light_rows
+    // { type: "light_rows", id, rows: [{ a: [x, y], b: [x, y], n, color? ("#ffd9a0"), size? (px, 2.2), size2? (size at the `b` end: a row
+    //   running away), twin?: [dx, dy] (a second line beside it: both edges of a runway) }], twinkle? (0.15), halo? (1), out?: { at, gap?
+    //   (s between two rows, 0.7), order?: "list" | "reverse", each? (s: inside a row the lamps die one after another over this long, 0 =
+    //   the whole row at once), flicker? (true: a last stutter) } | [{ row, at, each? }], on?: { at, gap?, each? } (they come ON row by
+    //   row instead), at?, until? }
+    // — lamps as soft dots with halos over a DARK plate: an airport from the air, its runway edges, apron and approach bars; a district's
+    // streets. `out` kills them row by row ("the lights going dark row by row"). Over a plate PAINTED lit use `plate_fade` regions to its
+    // dark twin instead (owner rule: twins, never black shapes).
+    guard("light_rows");
+    OBJ.light_rows = {
+      make(g, o, id) { const E = { uid: uid(id || o.id, "lr"), G: el("g", {}, g) }; E.halo = el("g", {}, E.G); E.core = el("g", {}, E.G); return E; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        if (!E.bl) { E.bl = true; blurG(S, E.halo, 2.4, E.uid + "h"); }
+        const rows = o.rows || [], H = [], C = [], O = o.out, N = o.on, nR = rows.length;
+        const swT = (cfg, ri) => { if (!cfg) return null; if (Array.isArray(cfg)) { const q = cfg.find((x) => x.row === ri); return q ? { at: q.at, each: q.each ?? 0 } : null; } const k = cfg.order === "reverse" ? nR - 1 - ri : ri; return { at: (cfg.at ?? 0) + k * (cfg.gap ?? 0.7), each: cfg.each ?? 0, flicker: cfg.flicker !== false }; };
+        rows.forEach((R, ri) => {
+          const n = Math.max(1, R.n || 1), so = swT(O, ri), sn = swT(N, ri), col = R.color || "#ffd9a0";
+          for (let i = 0; i < n; i++) {
+            const u = n === 1 ? 0.5 : i / (n - 1), c = [lerp(R.a[0], R.b[0], u), lerp(R.a[1], R.b[1], u)], sz = lerp(R.size ?? 2.2, R.size2 ?? R.size ?? 2.2, u), r1 = rnd(ri + ":" + i);
+            let k = 1 - (o.twinkle ?? 0.15) * (0.5 + 0.5 * Math.sin(t * (2 + 5 * r1) + r1 * 40));
+            if (sn) { const t0 = sn.at + sn.each * u; k *= t >= t0 ? (t - t0 < 0.3 && ((t - t0) * 16 + r1) % 1 > 0.6 ? 0.3 : 1) : 0; }
+            if (so) { const t0 = so.at + so.each * u; if (t >= t0) k *= so.flicker && t - t0 < 0.28 && ((t - t0) * 18 + r1) % 1 > 0.55 ? 0.6 : 0; }
+            if (k <= 0.01) continue;
+            for (const off of R.twin ? [[0, 0], [R.twin[0] * (sz / (R.size ?? 2.2)), R.twin[1] * (sz / (R.size ?? 2.2))]] : [[0, 0]]) { const p = [c[0] + off[0], c[1] + off[1]]; H.push({ d: circ(p, sz * 3 * (o.halo ?? 1)), fill: col, op: 0.45 * k }); C.push({ d: circ(p, sz), fill: col, op: k }, { d: circ(p, sz * 0.42), fill: "#ffffff", op: 0.75 * k }); }
+          }
+        });
+        pool(E, "ph", E.halo, H); pool(E, "pc", E.core, C);
+      },
+    };
+    if (typeof E041C !== "undefined") E041C.ditchTimes = dtTimes;
+  }
+
+  // ================================================================ H2-E041 ENGINE PASS C · FOLEY EVENTS (stage, 2026-12-01, no motion level)
+  // Guide: pipeline/h2/guide/foley.md "H2-E041 pass C". Chained into H2Stage.E039B.events (read by pipeline/h2/foley.mjs, which stays
+  // unchanged): nothing unless a shot uses pass C's names. Existing kit groups only (no new sounds):
+  //   plate_piece lights coming on → lights-blaze-hum · its tip: the wheels over the lip → stack-groan, it goes → stack-groan + dust-rumble ·
+  //   its breakup (the far impact) → container-crash + dust-rumble · gpu_cart `run` from t > 0 → engine-catch · its cable tearing out →
+  //   cable-whip-snap + poke-sparks · tug `barSnap` → chain-snap-taut · ditching touching the water → splash-small (+ a later one).
+  //   H2Stage.E041C = the pass's helpers (boarded, tearAt, snapAt, tipTimes, ditchTimes, msGeo, events).
+  {
+    const fin = (v) => Number.isFinite(v);
+    function eventsE041C(S) {
+      const ev = [], H = E041C;
+      for (const ob of (S && S.objs) || []) {
+        const o = ob.o; if (!o) continue; const id = o.id || "";
+        try {
+          if (o.type === "plate_piece" && (o.lights || o.tip || o.breakup)) {
+            const L = o.lights;
+            if (L && L.on != null) { const t1 = typeof L.on === "number" ? L.on : Array.isArray(L.on) ? (L.on.find((k) => k[1] > 0) || [])[0] : null; if (fin(t1) && t1 > 0) ev.push({ T: t1, g: "lights-blaze-hum", why: "the cabin lights come on, a long row of windows", key: "e41l" + id, vol: 0.6 }); }
+            const T = o.tip && H.tipTimes ? H.tipTimes(S, id) : null;
+            if (T && fin(T.t0)) {
+              ev.push({ T: T.t0, g: "stack-groan", why: "the main wheels go over the lip: the hull sags and groans", key: "e41g" + id, vol: 1 });
+              ev.push({ T: T.tGo, g: "stack-groan", why: "the jet tips back over the edge", key: "e41h" + id, vol: 0.9 });
+              ev.push({ T: T.tGo + T.go * 0.6, g: "dust-rumble", why: "torn turf and dust at the lip as it slides away", key: "e41d" + id, vol: 0.8 });
+            }
+            const B = o.breakup;
+            if (B && fin(B.at)) { ev.push({ T: B.at, g: "container-crash", why: "far below the jet hits the hillside and breaks apart", key: "e41c" + id, vol: 0.85 }); ev.push({ T: B.at + 0.35, g: "dust-rumble", why: "dry dust rolling down the hillside", key: "e41r" + id, vol: 0.75 }); }
+          }
+          if (o.type === "gpu_cart") {
+            const R = Array.isArray(o.run) ? o.run : null; if (R) for (const r of R) if (fin(r[0]) && r[0] > 0) ev.push({ T: r[0], g: "engine-catch", why: "the ground power unit's diesel catches", key: "e41e" + id + r[0], x: o.x, vol: 0.7 });
+            const tt = H.tearAt ? H.tearAt(S, id) : null;
+            if (fin(tt)) { ev.push({ T: tt, g: "cable-whip-snap", why: "the power cable pulls taut and tears out of its socket", key: "e41t" + id, x: o.x, vol: 0.95 }); ev.push({ T: tt + 0.04, g: "poke-sparks", why: "a spark at the torn socket", key: "e41s" + id, x: o.x, vol: 0.6 }); }
+          }
+          if (o.type === "vehicle" && o.kind === "tug" && o.barSnap != null && H.snapAt) {
+            const ts = H.snapAt(S, o); if (fin(ts)) ev.push({ T: ts, g: "chain-snap-taut", why: "the tow bar snaps", key: "e41b" + id, x: o.x, vol: 1 });
+          }
+          if (o.type === "ditching" && H.ditchTimes) {
+            const D = H.ditchTimes(o); ev.push({ T: D.touch, g: "splash-small", why: "the far jet touches the sea: a long low splash", key: "e41w" + id, vol: 0.55 }); ev.push({ T: D.touch + 1.1, g: "splash-small", why: "the plume runs out behind it", key: "e41v" + id, vol: 0.4 });
+          }
+        } catch (e) { /* an event never breaks foley */ }
+      }
+      return ev.filter((e) => fin(e.T));
+    }
+    E041C.events = eventsE041C;
+    if (typeof H2Stage !== "undefined" && H2Stage) {
+      H2Stage.E041C = E041C;
+      if (H2Stage.E039B && !H2Stage.E039B._e41c) { const ev0 = H2Stage.E039B.events; H2Stage.E039B = { ...H2Stage.E039B, events: (S) => (ev0 ? ev0(S) : []).concat(eventsE041C(S)), _e41c: true }; }
+    }
+  }
+
 
   // ================================================================ GET IN / GET OUT of a car, van or truck (2026-11-24, owner on H2-E018 27:58:
   // "the schoolboy and a dead one suddenly appear — why does the engine so often forget people or make them pop in?"). Only the combine
