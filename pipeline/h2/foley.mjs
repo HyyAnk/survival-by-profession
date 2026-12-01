@@ -696,6 +696,19 @@ function runShot(s) {
       add("e037c", e.g, at, e.vol ?? 0.7, e.why, e.key, { pan, dist: 0, room: indoor && !/arc-crackle/.test(e.g) });
     }
   }
+  // ---- H2-E041 pass A (2026-12-01, no motion level: only its new furniture kinds / object types / steps / stage.turbulence make events):
+  // meal carts (brake clack / squeal, roll, rattle, chain, cargo net), turbulence (rumble, drops, slams, lurches, bodies on the ceiling,
+  // luggage slides, everyone dropping into their seats), the cabin kit (lights rows, blinds, interphone, PA chime, AED, extinguisher bracket,
+  // floor hatch + panel + bolts + straps, bunk curtain, throttles, parking brake, side window, rope reel) and the smoke-crawl steps
+  // (H2Stage.E041A.events)
+  if (H2Stage.E041A && H2Stage.E041A.events) {
+    let ev = []; try { ev = H2Stage.E041A.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const pan = Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0;
+      add("e041a", e.g, at, e.vol ?? 0.7, e.why, e.key, { pan, dist: 0, room: indoor && !/turbulence-rumble|cabin-drop|cabin-lurch/.test(e.g) });
+    }
+  }
   // ---- engine pass G (2026-11-30, no motion level: only OBJ loupe makes events): the zoom bubble pops open (soft paper), its page turns,
   // its lines write on (a pen), it closes (H2Stage.LOUPE.events)
   if (H2Stage.LOUPE && H2Stage.LOUPE.events) {
