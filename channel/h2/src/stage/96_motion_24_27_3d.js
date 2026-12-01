@@ -1229,7 +1229,7 @@
       TW27_SPOT = (A, o, t) => {
         const K = o && o.type === "vehicle" && KIND[kindOf(o)]; if (!K || !K.twoW) return null;
         const c = {}; tw27Rider(o, A.seat || "driver", A, c, t, { fg: [], list: [], crowds: [] }, pose(o, t), K); hid(o, "_pz24", null);
-        return Number.isFinite(c.x) ? { x: c.x, y: c.y, s: c.rideS, face: c.face, pose: c.pose || "sit_chair" } : null;
+        return Number.isFinite(c.x) ? { x: c.x, y: c.y, s: c.rideS, face: c.face, pose: c.pose || "sit_chair", rot: c.rideRot || 0, thrown: !!(o.crash && t >= (o.crash.at ?? 0) && o.crash.throw !== false) } : null; // rot / thrown: read by the saddle-combat pass (motion 52, 99zi_saddle52.js)
       };
       function pre27(S) {
         const st = S.shot.stage || {}, on = M27c() || !!(st && st.motion >= 27), MINE = (q) => q.mount || q.dismount || q.ride_kick || q.ride_shoot;

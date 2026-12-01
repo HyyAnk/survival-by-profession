@@ -489,6 +489,8 @@ wheels rolling by distance, riders seated in 3-D) — they exist only in 3-D, so
   a dead one ON the track is flung off it — forward and aside, a short low arc, turning, lands lying (a crowd `kill` event) — when the
   machine is fast (≥ `throwAt`, 140 units/s), knocked down and gets up when it is slow (a bicycle, a walking pace); one beside the track is
   knocked aside and gets up. The machine wobbles at each hit (a roll + a kick of the front). Give `crush` only to a crowd it drives INTO.
+- **Fighting from the seat (motion 52, 2026-12-01)** — blows (`ride_strike`, a plain `strike`), long guns in both hands / one arm, the crossbow and the bow, the carry of a
+  weapon while riding, the gate `saddle-check.mjs`: `guide/saddle-combat.md`. At motion 52 a pistol `ride_shoot` / `ride_kick` work as below.
 - Known limits: a pillion shooting forward has its muzzle flash beside the driver's head (2-D side view); the look-back is a head flip
   (no in-between); the old `bike` / `scooter` objects keep their old drawing — use the vehicle kinds for new shots.
 

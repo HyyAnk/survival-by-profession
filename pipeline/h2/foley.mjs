@@ -524,11 +524,11 @@ function runShot(s) {
   // ---- archery (2026-11-23): releases, flights, landings, the crank, arrows pulled / drawn
   for (const ob of S.objs || []) {
     const o = ob.o; if (!o || o.type !== "arrow") continue;
-    const T0 = o.t ?? o.at ?? 0, F = o.flight ?? 0.3, bolt = o.style === "bolt", A = typeof o.from === "string" ? S.actors[o.from] : null;
+    const T0 = o.t ?? o.at ?? 0, F = o.flight ?? 0.3, bolt = o.style === "bolt", byK = typeof o.from === "string" ? o.from : o._by || null, A = byK ? S.actors[byK] : null; // _by: a bolt from a two-wheeler's seat leaves a computed muzzle point (saddle combat, motion 52)
     const at0 = toShot(T0);
     if (Number.isFinite(at0) && at0 >= 0 && at0 <= dur) {
       const sz = A ? sizeOf(A, at0) : { k: 0.7, vis: true, pan: Array.isArray(o.from) ? panOf(o.from[0], camAt(at0)) : 0, dist: 0 };
-      if (A && sz.vis) add("bow", bolt ? "xbow-shot" : "bow-release", at0, 0.85 * clamp(sz.k, 0.6, 1.1), `${o.from} ${bolt ? "crossbow" : "bow"} release`, `${o.from}${T0}`, { pan: sz.pan, dist: sz.dist });
+      if (A && sz.vis) add("bow", bolt ? "xbow-shot" : "bow-release", at0, 0.85 * clamp(sz.k, 0.6, 1.1), `${byK} ${bolt ? "crossbow" : "bow"} release`, `${byK}${T0}`, { pan: sz.pan, dist: sz.dist });
       if (F > 0.22) add("whoosh", "arrow-flight", at0 + 0.04, 0.45, `${bolt ? "bolt" : "arrow"} in flight`, `fl${T0}`, { pan: sz.pan, dist: sz.dist });
     }
     const stick = o.stick || (o.to && !Array.isArray(o.to) && o.to.actor ? "body" : "wood");
@@ -558,6 +558,16 @@ function runShot(s) {
     const at = toShot(T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
     const sz = sizeOf(A, at); if (!sz.vis) continue;
     add(k, g, at, 0.6 * clamp(sz.k, 0.6, 1.1), `${A.key} ${why}`, `${A.key}${k}${T}`, { pan: sz.pan, dist: sz.dist });
+  }
+  // ---- saddle combat (motion 52, guide/saddle-combat.md): the crossbow cranked in the saddle (its blows, rounds and bolts are heard from the
+  // hits, the gunfire and the arrows above)
+  if (H2Stage.SADDLE && H2Stage.SADDLE.events) {
+    let ev = []; try { ev = H2Stage.SADDLE.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      if (e.kind !== "span") continue;
+      const A = S.actors[e.by], at = toShot(e.T + 0.1); if (!A || !Number.isFinite(at) || at < 0 || at > dur) continue;
+      const sz = sizeOf(A, at); if (sz.vis) add("crank", "xbow-span", at, 0.6 * clamp(sz.k, 0.6, 1.1), `${A.key} cranks the crossbow in the saddle`, `${A.key}sdspan${e.T}`, { pan: sz.pan, dist: sz.dist });
+    }
   }
   // ---- animals (2026-11-23 + P1-5 2026-11-30): voices from the animals' own steps (after the mount: bite / bark_at / knocked are steps now)
   for (const A of S.list) {

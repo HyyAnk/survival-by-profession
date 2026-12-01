@@ -1,5 +1,6 @@
 // H2 — quick visual check of stage shots without building the episode.
 //   node pipeline/h2/preview.mjs <episode dir> --shots sh_a,sh_b [--file h2/parts/p03.json] [--tag p03] [--at 0.15,0.5,0.9]
+//   --times sh_a@1.84,sh_a@2.0,sh_b@0.5 : exact frames instead of --at (seconds inside the named shot) — a blow's contact frame, a release
 // Shots come from --file (a part file: { shots: [...] }) or from shots.json; timings from shots.json.
 // --cards: also draw each shot's day card (shots.json day_card) — e.g. the cold open's "N DAYS EARLIER" join (H2-E037 pass D2).
 // Writes <ep>/h2/preview/<tag>/ and snapshots each shot at the given fractions → prints the contact sheet path.
@@ -81,10 +82,12 @@ function seriesOpenPreview(s, t0, dur) {
   return seriesOpenCard(`so-${s.id.replace(/_/g, "-")}`, prev, t0, dur, { times, x1: cp(path.join(W, "stamp_x1.png"), "x1.png"), x2: cp(path.join(W, "stamp_x2.png"), "x2.png"), dive: cp(dv, "dive.jpg"), tag: (s.series_open || {}).tag });
 }
 let t = 0;
-const list = [], html = [], at = [], cardJs = [];
+const list = [], html = [], cardJs = [], t0Of = {};
+let at = [];
 const fr = String(args.at || "0.15,0.5,0.9").split(",").map(Number);
 for (const s of shots) {
   const dur = Math.max(0.5, (s.end ?? 0) - (s.start ?? 0)) || 4;
+  t0Of[s.id] = [t, dur];
   if (s.layout === "series_open") { // H2-E033 engine pass R: the sequel opening card (docs/series-sequel.md), as build.mjs draws it
     const o = seriesOpenPreview(s, t, dur);
     html.push(o.html); cardJs.push(o.js);
@@ -146,6 +149,9 @@ ${cardJs.join(String.fromCharCode(10))}
 window.__timelines["main"] = tl;
 </script></body></html>
 `);
+if (args.times) { // exact frames: "<shot id>@<seconds in that shot>"
+  at = String(args.times).split(",").map((q) => { const i = q.lastIndexOf("@"), id = q.slice(0, i), z = t0Of[id]; if (i < 0 || !z) { console.error(`--times: unknown shot in "${q}"`); process.exit(1); } return (z[0] + Math.max(0, Math.min(z[1] - 0.01, +q.slice(i + 1)))).toFixed(3); });
+}
 const outRel = "snaps";
 // the snapshot's progress output stays out of the console (planner agents read every line); only a failure prints its tail
 try {

@@ -179,6 +179,7 @@ if (!noGates) {
     dark: /"(dark|light_beam)"/.test(stageBlob),
     boat: /"type":"boat"|"mooring"|"buoy_throw"/.test(stageBlob),
     board: /"(ride|board|alight|get_in|get_out|boarding|alighting|pile)"/.test(stageBlob),
+    saddle: /"kind":"(motorbike|police_bike|dirt_bike|scooter|bicycle)"/.test(stageBlob), // saddle combat (motion 52): a two-wheeler in the episode
     text: /"type":"(phone_ui|screen|paper|tablet_ui|writing|sign|label|placard|briefing|tactical_card|word|wall_notes|notebook_page|logbook_open|log_screen|licence_card|loupe)"/.test(stageBlob),
     lock: metaVals.some((m) => Object.values((m && m.doors) || {}).some((d) => d && d.lock)) || /"(lock|unlock|pick_lock|cut_lock|try_door|bar_door|slide_bolt|fumble)"/.test(stageBlob),
     bound: /"(bound|cuff|zip_tie|tie_hands|chain_to|chain_line|lead_prisoner|rs_bind|slip_out|step_through)"/.test(stageBlob),
@@ -353,6 +354,11 @@ if (!noGates) {
       name: "board-check", script: "board-check.mjs", json: j("board_check.json"), empty: [],
       on: feat.board, args: [dir, "--report", "--json", j("board_check.json")],
       print: stdPrint("board-check", /^board-check:/, null, /clean|no riders/, "fix the part files (guide/boarding.md; node pipeline/h2/board-check.mjs <ep dir> --part N)", "board_check.json", "no riders"),
+    },
+    {
+      name: "saddle-check", script: "saddle-check.mjs", json: j("saddle_check.json"), empty: [],
+      on: feat.saddle, args: [dir, "--report", "--json", j("saddle_check.json")],
+      print: stdPrint("saddle-check", /^saddle-check:/, /^(REACH|BORE|MISS|M52|WARN)\s/, /clean|no riders/, "fix the part files (guide/saddle-combat.md; node pipeline/h2/saddle-check.mjs <ep dir> --part N --all)", "saddle_check.json", "no two-wheelers"),
     },
     {
       name: "text-fit", script: "text-fit.mjs", json: j("text_fit.json"), empty: [],
