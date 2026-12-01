@@ -316,3 +316,6 @@ carry boundary. The planners never ran `pop-check` (it came after them) and no b
   Lessons kept in the rules: a hand-off nearer the target made the run SLOW, one on the other side turned the hero round (FLIP), a turn on
   arrival is a FLIP too, a run-in laid over a `drop_down` fought it (the striker skated) — all rejected; run-ins are timed on the figure's
   size along the whole path.
+
+## H2-E041 pass A — the cabin (2026-12-01, no motion level, opt-in)
+- Meal carts (`meal_cart` / `meal_cart_half` / `overhead_bin`, `brake`, `brake_cart`, `roll_cart`, `pinned`, `cart_chain`, `cargo_net`, `stage.horizon`), `stage.turbulence` (+ `thrown`, crowd `tumble` / `luggage` / `seated` / `seat_drop` / `brace`, `seats`, `loose_items`), cabin poses / `cpr` / `crash_axe` / `pike_pole` / `knife_pole` / `lap_belt`, the cabin kit (`cabin_lights`, `blinds`, `interphone`, `defib`, `ext_bracket`, `floor_hatch` + `drop_through`, `bunk_curtain`, `cockpit_levers`, `slide_window`, `rope_reel`) and the smoke-crawl steps (`crawl_sweep`, `pull_down`) — `pipeline/h2/guide/aircraft.md` "H2-E041 items — the cabin"; foley `H2Stage.E041A.events`.

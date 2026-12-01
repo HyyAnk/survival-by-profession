@@ -348,3 +348,108 @@ side? (±1), explode?: true, size? (px, 300 × s), fire?: { line | paths, from?,
 `stage.look: "nvg"` (+ `stage.nvg: { … }` = any `nvg_view` key: `tubes`, `r`, `gap`, `grain`, `bloom`, `tint`, `at`, `until`) puts an
 `nvg_view` on the shot (green phosphor over the whole picture, grain, the tube vignette, bright muzzle flashes bloom). Use it on the Day 35 /
 Day 41 POV shots; the actor's helmet NVG flipped down = the `nvg_flip` step (cast-items.md). Demo `W_nvg`.
+
+## H2-E041 items — the cabin (engine pass A, 2026-12-01)
+Code: `channel/h2/src/rig/99zj_e041a_cabin.js` (poses, cycles, props, body item), `src/stage/99zj_e041a_0carts.js` (meal carts),
+`99zj_e041a_1turb.js` (turbulence + cabin crowd states), `99zj_e041a_2kit.js` (the cabin kit objects), `99zj_e041a_3smoke.js` (smoke-crawl
+steps), `99zj_e041a_9events.js` (foley `H2Stage.E041A.events` → groups in `pipeline/foley-kit.mjs`, event name = group name). No motion
+level: every piece is a new name / an opt-in key. Interiors are side-on cut-aways, NOSE LEFT (forward = −x). Demos:
+`episodes/H2-E041_flight-attendant_zombie/h2/_engine_A/` — `e041A_gen.mjs` → `e041A_demo.json` (test plates: poses, carts, turbulence),
+`e041A_gen2.mjs` → `e041A_kit.json` (the REAL `fwd_cutaway_warm` + the kit + the smoke crawl); stage episode `_engine_A/stage_ep/`.
+**A two-deck cut-away has no perspective in its ground line**: give the shot `stage.horizon: <the deck floor − 0.75 × a figure>` (or
+plates_meta `horizon`) so carts / bins / crowd-push pieces stand side-on on that deck; put things on the deck's floor line (`y` = the deck,
+crowds `ground: "<deck id>"` from plates_meta `grounds`), never the frame's floor.
+
+### Meal carts — furniture kinds `meal_cart`, `meal_cart_half`, `overhead_bin`
+The motion-46 furniture box model (`{ type: "furniture", id, kind, x, y, yaw? (0 = side-on, 90 = end-on) … }`): every furniture key works
+(`lay`, `tilt`, `stack` + `dx`/`dy`, `moves[]` with `by` / `drag`, `skid`, `shake`, `topple { at, dir, dur }`, assault `pieces`, crowd push
+`pushable`, `obstacle: true` = climbed over with `cross` / `climb`). A steel cart (0.8 × 0.3 × 1.03 m): drawer fronts + latch on each end,
+four casters, a red brake + green release pedal at each foot. `overhead_bin` = a bin torn off its rail (the Day 21 wall).
+- **`brake`?: true | false | [[t, 0 | 1]]** on a cart (default ON; off by itself while a `moves` entry runs) — shown on the pedals; an
+  `assault` hit skids a braked cart about a third (a squeal), a free one three times as far (a rattle).
+- **Step `brake_cart: { obj, on? (true), stop? (true), walk? (true), after? }`** — he walks to the cart's end, the heel stamps the pedal
+  (poses `cart_stamp_up` → `cart_stamp`, a clack). `stop`: a cart rolling LOOSE (a `moves` entry without `by`, `ease: "none"`) stops dead.
+- **Step `roll_cart: { obj, to: [x, y], dur?, drag?, with?, brake? (true), after? }`** — brake off, pushes (or `drag`s) it to `to`, brake
+  on: the GATE cart that rolls aside and locks back.
+- **Step `pinned: { between: ["<cart>", "<cart>"], free: t, by?, out? }`** — the victim squeezed upright between two carts (`cart_pinned`)
+  until they are dragged apart (write the carts' `moves`); at `free` the helper hauls her out.
+- **`cart_chain { cart, to: [x, y] (the seat leg), at?, by? (kneels and wraps it), slack? (8), lock? (true), color? }`** — a chain cart → seat
+  leg, sagging, taut when shoved; it caps the cart's skid at `slack`.
+- **`cargo_net { quad: [tl, tr, br, bl], at?, dur? (0.9), mesh? (30), sag?, color?, hooks?, hits?: [t…], bulge?, push? ([-1, 0]), floor? }`**
+  — webbing lashed across a barricade, unrolled from the top at `at`, bulging when the dead shove from behind.
+- Tipping carts (Day 17) = `topple`; climbing over a cart wall = `cross { obstacle: "<cart id>" }` on a cart with `obstacle: true` (the whole
+  heap it stands in is one obstacle, in profile).
+
+### Turbulence — `stage.turbulence` + the cabin crowd states
+- **`stage.turbulence { from?, to?, amp? (0.6), roll? (deg), heave? (px), drops?: [t | { t, g?, dur? }], lurch?: [{ t, dir? (−1 = toward the
+  nose), g?, dur? }], ceiling?: y, cam?: false, cast?: false, seed? }`** — a big world event: the camera rolls and heaves, each drop sinks it
+  and slams back, each lurch pitches everything toward `dir` (braking / the crash stop). The cast reacts by itself: seated figures sway and
+  lift on a drop (a `lap_belt` holds them to a third), standing ones sway / hop / stagger (actor `turb: false` = none).
+- **Step `thrown: { to?: "ceiling", ceil?, drift?, land? ("all_fours"), rise? (1.1; false = stays down), hang? }`** — thrown UP against the
+  ceiling on a drop (`thrown_up` → `ceiling_flat`), down in a heap, up on hands and knees. Time it on a `drops` entry.
+- Crowd phases: **`tumble { ceil, drops?, drift?, walls?, rise? }`** (the dead flung against the ceiling like laundry, heaped, getting up),
+  **`luggage { dir?, dist?, dur?, stop?: x, spin? }`** (thrown down the aisle lying, piled against `stop`), **`seated { pose?, belted? }`**,
+  **`seat_drop { spread? (0.3), side?, duck? }`** ("forty people drop into their seats as if you'd pulled a string"), **`brace { spread?,
+  mix? }`** (the brace position, all at once). **`seats: [[x, y], …]`** on the crowd or the phase = member k sits in seat k (the hip's
+  floor point — measure the painted seats), else where it stands.
+- **`loose_items { items?: [{ kind: "cup" | "bottle" | "bag" | "tray" | "pillow" | "book" | "can", x, y }], area? + n?, ceil?, floor?, seed? }`**
+  — loose things that fly up with every drop and slide with every lurch.
+
+### Cabin acting — poses, cycles, props, body item (rig)
+Poses (side view): `brace_seat`, `brace_seat_fwd`, `sit_belt_grip`, `sleep_seat` (+ body `blanket` = under a blanket), `sick_bag`,
+`handset_talk`, `vest_over_head` → `vest_tie` (then step `wear: "lifejacket"`), `cart_stamp_up` / `cart_stamp`, `cart_pinned`, `seat_grab`,
+`thrown_up`, `ceiling_flat`, `cpr_up` / `cpr_down`, `defib_pads`, `defib_clear`, `crawl_grab`, `crawl_axe_wind` / `crawl_axe`,
+`pull_down_reach` / `pull_down`, `supine_bar_block` (on the back, a haft across under a jaw: prop `{ type: "crash_axe", rot: 90 }`),
+`ext_shield` (the extinguisher across the face, teeth on steel). Cycles: **`cpr`** (step `{ t, cycle: { name: "cpr", rate: 1.8 } }`, the
+kneeler's hip ≈ 30 units short of the chest of a `lie_back` body), `seat_sway`. Props: **`crash_axe`** (short, yellow insulated handle — a
+hand weapon, fight matrix `bar` 22: strike `pose: "auto"` works; jab it in a narrow passage with the `bar_*` thrusts), **`pike_pole`**,
+**`knife_pole`** (two-hand thrusting poles in the `pole` family: `fend` / `pin` / `pole_hold_off` / strike `pose: "auto"` — "the pole holds
+one while you take the other"), `sick_bag`, `defib_case { open? }`, `life_vest`, `handset`. Body item **`lap_belt { color?, always? }`** (a
+seat belt across the lap, drawn when the figure sits). The extinguisher as a club = the motion-32 kit (`ext_ram`, `ext_smash`, `ext_hook`,
+strike `pose: "auto"`).
+
+### The cabin kit — objects `cabin_lights`, `blinds`, `interphone`, `defib`, `ext_bracket`, `floor_hatch`, `bunk_curtain`, `cockpit_levers`, `slide_window`, `rope_reel`
+- **`cabin_lights { plate (the twin: night / dark), at, rows?: [[x0, x1], …] | n? (8) + span?, band?: [y0, y1] (one deck, ceiling → floor),
+  every? (0.35), dir? (1 = nose → tail, −1), fade? (0.12), flicker? (true), out? (t: back on, last out first on) }`** — the cabin lights
+  switched off ROW BY ROW over a twin plate (hard row edges, a short flicker first; plate cut-outs get the twin too). preview / build /
+  smoke ship the twin. The window rows seen from OUTSIDE belong to the exterior pass (its own field).
+- **`blinds { windows? (default plates_meta `windows`: [[x0, y0, x1, y1], …]), at, every? (0.12), dir?, close? (1), up? (t), color? }`** —
+  window blinds pulled down along a row, one after another (and raised again at `up`).
+- **`interphone { x, y (the wall cradle), by?, hand? (1), color?, coil? (14), chime?: [t…] }`** — the crew handset in its cradle; while
+  `by` holds prop `handset` (write the steps `{ t, prop: "handset", pose: "handset_talk" }` … `{ t, prop: null }`) a curled cord runs from
+  the cradle to his hand. `chime` = PA chimes.
+- **`defib { x, y (floor point of the case), body? (the actor on the floor), chest?: [x, y], open? (t), pads? (t), shock?: [t…], side?,
+  color?, s? }`** — the AED open on the floor: lid with a screen and a pulse trace, a red shock button blinking while charged, two cables
+  to two pads on the chest; each shock = a flash + the body jolts (written on `body`). Pair with `cpr` / `defib_pads` / `defib_clear`.
+- **`ext_bracket { x, y (the bottom of the bottle on the wall), by?, rip? (t), after? ("ext_guard"), color?, s? }`** — the extinguisher in
+  its wall bracket; at `rip` `by` tears it off (`raise_hand` → prop `fire_extinguisher` + `ext_lift` → `after`), the strap swings empty.
+- **`floor_hatch { id, x, y (the deck line), w?, open?: [[t, 0..1]], hinge? (−1 = the lid hinges at its left edge), depth?, panel? (t),
+  bolts?: [t…], straps? (t), s? }`** — the square floor hatch in a side-on deck: the lid swings up, the dark shaft shows; a steel panel laid
+  over it, bolts driven in one by one, two cargo straps ratcheted across (Day 15). **Step `drop_through: { hatch, to: [x, y] (the landing on
+  the deck below), dur? (0.42), after? }`** — walks to it, crouches (`wo_crouch`), drops (`slide_drop`) and lands (`wo_land`).
+- **`bunk_curtain { x0, x1, y0 (rail), y1 (hem), open?: [[t, 0..1]] (drawn aside to x1), rip? (t: torn off its hooks from the x0 end),
+  color?, folds? }`** — the crew-rest bunk curtain.
+- **`cockpit_levers { x, y (top of the pedestal), throttle?: [[t, 0..1]] (idle → full forward), brake?: [[t, 0 | 1]] (parking brake,
+  1 = set), face? (−1), n? (2), s? }`** — throttles + the parking-brake handle, side-on (give `s` ≈ 2–3 on a close cockpit plate).
+- **`slide_window { quad: [tl, tr, br, bl] (the painted side window), open?: [[t, 0..1]], dir? (1 = slides toward the tail), sky?,
+  color? }`** — the cockpit's sliding side window; **`rope_reel { x, y (under the ceiling), to: [x, y] | "<actor>" (his hand), pay?: [[t,
+  0..1]], color?, s? }`** — the escape-rope reel above it and the rope paying out.
+
+### Smoke crawl (Day 47) — `room_smoke` + new steps
+The smoke is the motion-45 **`room_smoke`** (blasts-smoke.md: a layer from the ceiling down, drawn over the figures; people above the edge
+cover / crouch / cough) — give it a `box` as wide as the corridor; crawl with gait `low_crawl` (a prop stays in hand 1: the axe). New steps
+on the crawler:
+- **`crawl_sweep: { target, finish? (t + 1.1; false = legs only), head? (84: units from its feet to its head), after?, puff? (true) }`** —
+  both hands take the ankles (`crawl_grab`), the dead goes down on its back at t, he comes up on his knees, shuffles up beside its head
+  (`crawl_axe_wind`) and the axe comes down (`crawl_axe`) at `finish`: a dry dust puff, the body jolts and lies still. For the fight gates
+  write the finisher as your own `strike` (finish: false).
+- **`pull_down: { who, after? ("smoke_crouch"), mine?, crawl?: [x, y] }`** — the crouching helper takes a standing person's belt
+  (`pull_down_reach` → `pull_down`) and hauls them down under the smoke; `crawl` = then both crawl there.
+
+### Foley
+`H2Stage.E041A.events` → cart-brake-clack, cart-brake-squeal, cart-roll, cart-rattle, chain-rattle, net-strain, turbulence-rumble,
+cabin-drop, cabin-slam, cabin-lurch, body-ceiling-thud, luggage-slide, seat-drop, cabin-lights-off / -on, blind-pull, handset-lift / -hang,
+pa-chime, defib-open / -charge / -shock, ext-rip, hatch-open / -slam, panel-drop, bolt-drive, strap-ratchet, curtain-slide / -rip,
+throttle-push, park-brake, window-slide, rope-pay, body-drop-floor, crawl-grab, axe-chop-floor, pull-down. The kit groups are in
+`pipeline/foley-kit.mjs` (additive, FOLEY_V kept) — slice them once in the MAIN checkout after the merge:
+`node pipeline/foley-kit.mjs --only <group>` for the new groups (until then only chain-rattle sounds).
