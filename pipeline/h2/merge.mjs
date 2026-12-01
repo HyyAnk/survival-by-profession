@@ -179,7 +179,7 @@ if (!noGates) {
     dark: /"(dark|light_beam)"/.test(stageBlob),
     boat: /"type":"boat"|"mooring"|"buoy_throw"/.test(stageBlob),
     board: /"(ride|board|alight|get_in|get_out|boarding|alighting|pile)"/.test(stageBlob),
-    saddle: /"kind":"(motorbike|police_bike|dirt_bike|scooter|bicycle)"/.test(stageBlob), // saddle combat (motion 52): a two-wheeler in the episode
+    saddle: /"kind":"(motorbike|police_bike|dirt_bike|scooter|bicycle)"|animal:horse|"ride_strike"/.test(stageBlob), // saddle combat (motion 52): a two-wheeler in the episode
     text: /"type":"(phone_ui|screen|paper|tablet_ui|writing|sign|label|placard|briefing|tactical_card|word|wall_notes|notebook_page|logbook_open|log_screen|licence_card|loupe)"/.test(stageBlob),
     lock: metaVals.some((m) => Object.values((m && m.doors) || {}).some((d) => d && d.lock)) || /"(lock|unlock|pick_lock|cut_lock|try_door|bar_door|slide_bolt|fumble)"/.test(stageBlob),
     bound: /"(bound|cuff|zip_tie|tie_hands|chain_to|chain_line|lead_prisoner|rs_bind|slip_out|step_through)"/.test(stageBlob),

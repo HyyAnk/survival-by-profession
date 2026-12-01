@@ -191,6 +191,8 @@ for (const f of partFiles) {
       const vo = typeof hero.ride === "string" ? objs.find((o) => o.type === "vehicle" && o.id === hero.ride && /^(motorbike|police_bike|dirt_bike|scooter|bicycle)$/.test(o.kind || "")) : null;
       if (vo && vo.path && Array.isArray(vo.path.points)) { const a = pct(vo.path.at ?? 0, dur); iv.push([a, a + (vo.path.dur ?? dur)]); }
       if (vo) for (const m of vo.moves || []) { const a = pct(m.at ?? 0, dur); iv.push([a, a + (m.dur || 2)]); }
+      const hz = typeof hero.ride === "string" ? actors.find((a) => (a.key || String(a.who || "").split("@")[0]) === hero.ride && /^animal:/.test(a.who || "")) : null; // on horseback: while the horse moves
+      if (hz) for (const d of hz.do || []) if (d.go) { const a = pct(d.t, dur); iv.push([a, a + (d.go.dur || 3)]); }
     }
     for (const o of heroFire) for (const t of roundTimes(o, dur, actors)) iv.push([t - 0.25, t + 0.3]);
     // 2026-11-22: spraying an extinguisher (ext_blast following him) is action; a slam, the motion-26 steps and the loadout steps too;

@@ -104,7 +104,7 @@ export function m27Shot(s) {
       if (!(a.do || []).some((q) => q.ride_strike)) return a;
       const out = [];
       for (const q of a.do) {
-        if (!q.ride_strike) { out.push(q); continue; }
+        if (!q.ride_strike || (q.ride_strike.crowd != null && q.ride_strike.crowd !== false && q.ride_strike.target == null && !q.ride_strike.targets)) { out.push(q); continue; } // a crowd row: its members are found in the engine (saddle-check)
         const { ride_strike: K, ...rest } = q, list = Array.isArray(K.targets) && K.targets.length ? K.targets : [K.target];
         const { targets, ...K1 } = K;
         list.forEach((g, i) => out.push({ ...(i ? {} : rest), t: +(q.t + i * (K.every ?? 1.25)).toFixed(3), strike: { weight: /^(head|face|neck)$/.test(K.pt || "head") && K.kill !== false ? "kill" : "heavy", ...K1, target: g, ...(list.length > 1 ? { window: 4 } : {}), _saddle: true } }));

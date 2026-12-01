@@ -281,6 +281,9 @@ function runShot(s) {
     const K = (A.do || []).filter((r) => r.strike && typeof r.t === "number" && Math.abs(r.t - q.t) < 0.06).map((r) => r.strike)[0] || null;
     blows.push({ T: q.t, A, B, K, kill: q.hit.weight === "kill", heavy: q.hit.weight !== "light" });
   }
+  // saddle combat (motion 52): a blow from the seat at one of a CROWD (no `hit` step: the crowd draws it by its events), and a saddle blow that missed
+  if (H2Stage.SADDLE && H2Stage.SADDLE.events) { let ev = []; try { ev = H2Stage.SADDLE.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) { if (e.kind === "span" || e.kind === "round" || e.T == null || !(e.crowd || e.miss)) continue; const A = S.actors[e.by]; if (A) blows.push({ T: e.T, A, B: null, K: null, kill: !!e.kill, heavy: true, miss: !!e.miss, crowd: !!e.crowd }); } }
   // misses: a strike the engine marked as a miss (no hit) — the whoosh alone
   for (const A of S.list) for (const q of A.do || []) if (q.strike && typeof q.t === "number" && (q.strike._miss || q.strike.miss)) blows.push({ T: q.t, A, B: null, K: q.strike, miss: true });
   const sizeOf = (A, t) => { const tr = A && T.get(A.F); if (!tr || !tr.hh.length) return { k: 0.8, vis: true, pan: 0, dist: 0 }; const h = tr.hh.reduce((b, x) => (Math.abs(x.t - t) < Math.abs(b.t - t) ? x : b), tr.hh[0]); return { k: sizeK(h.s, h.z), vis: h.vis, pan: panOf(h.p[0], h.C), dist: distOf(h.s, h.z) }; };
@@ -293,7 +296,7 @@ function runShot(s) {
     const spHit = { pan: sz.pan, dist: sz.dist, room: indoor };
     if (c.w !== "fist" && c.w !== "kick") add("swish", c.swish, Math.max(0, at - 0.11), (b.miss ? 0.75 : 0.45) * sz.k, `${b.A.key} swing (${c.w})`, b.A.key, spSw);
     else if (b.miss) add("swish", "swish-light", Math.max(0, at - 0.08), 0.6 * sz.k, `${b.A.key} swing (${c.w})`, b.A.key, spSw);
-    if (!b.miss) add("hit", c.g, at, (b.kill ? 1 : b.heavy ? 0.85 : 0.65) * clamp(sz.k, 0.6, 1.2), `${b.A.key} → ${b.B.key} ${b.kill ? "kill" : "blow"} (${c.w})`, b.A.key, spHit);
+    if (!b.miss) add("hit", c.g, at, (b.kill ? 1 : b.heavy ? 0.85 : 0.65) * clamp(sz.k, 0.6, 1.2), `${b.A.key} → ${b.B ? b.B.key : "one of the crowd"} ${b.kill ? "kill" : "blow"} (${c.w})`, b.A.key, spHit);
   }
   // ---- motion 32: the extinguisher's discharge (a burst every ≈ 0.95 s of an ext_blast spray) and the pin pulled (pose ext_pin_out)
   if (S.m32) {

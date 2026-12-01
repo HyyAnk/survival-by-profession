@@ -263,6 +263,8 @@ forelock, a mane along the neck, a long tail; tack by default (bridle + bit, sad
   `rear` / `buck`. Pose `ride_horse` at a walk / standing, `ride_gallop` (up in the stirrups, crouched forward) at a gallop, `horse_mount`
   while getting on / off. A named pose on the rider keeps the ride legs: `point`, `wave`, an aim pose (`aim` / `pistol_aim` — gunfire from the
   saddle). The rider is drawn in front of the horse (the near leg down its flank).
+- **Fighting from the saddle (motion 52, 2026-12-01)**: `ride_strike` (a couched lance at the gallop, sabre / bat blows, a crowd), a long gun in both
+  hands, the crossbow, the bow at any gait, the weapon carry — `guide/saddle-combat.md` "On horseback"; gate `saddle-check.mjs`.
 - Sound: hooves by gait (below); `rear` / `spook` → a whinny, `buck` → a snort.
 
 ### Dogs that fight (any dog: collie / terrier / spaniel / labrador)
