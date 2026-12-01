@@ -65,8 +65,8 @@
           if (nextGo) {
             const hpx = 100 * as * ((A.spec && A.spec.height) || 1), dN = Math.hypot(nextGo.to[0] - cs.x, nextGo.to[1] - cs.y), dO = Math.hypot(nextGo.to[0] - x, nextGo.to[1] - y), du = Math.max(0.15, nextGo.dur ?? 1);
             if (dN / du > (wantZ ? 3.6 : 2.8) * hpx) { why.fast++; return; }
-            // a charge stays a charge (fight-read SLOW: ≥ 2 heights / s for a run / sprint / lunge) and never slows below 0.7 of the plan
-            if ((/^(run|sprint|lunge|charge)$/.test(nextGo.gait || "") && dN / du < 2 * hpx && dN < dO) || (dO > 0.5 * hpx && dN < 0.7 * dO)) { why.slow++; return; }
+            // a charge stays a charge (fight-read SLOW: ≥ 2 heights / s for a run / sprint / lunge; 2.3 with the perspective margin) and never slows below 0.7 of the plan
+            if ((/^(run|sprint|lunge|charge)$/.test(nextGo.gait || "") && dN / du < 2.3 * hpx) || (dO > 0.5 * hpx && dN < 0.7 * dO)) { why.slow++; return; }
             // it comes from the planned side (a hand-off on the other side turns the fighters round: fight-read FLIP)
             if (dO > 0.5 * hpx && ((nextGo.to[0] - cs.x) * (nextGo.to[0] - x) < 0 || ((nextGo.to[0] - cs.x) * (nextGo.to[0] - x) + (nextGo.to[1] - cs.y) * (nextGo.to[1] - y)) / (dN * dO || 1) < 0.5)) { why.side++; return; }
           }

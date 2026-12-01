@@ -152,6 +152,7 @@ function popinEdits(row, cs, ctx) {
   const mg = 0.35 * fh + 24, sides = [[rT[0] - mg, P1[1], "edge:left"], [rT[2] + mg, P1[1], "edge:right"]].sort((a, b) => side(a[0]) - side(b[0]) || Math.abs(a[0] - P1[0]) - Math.abs(b[0] - P1[0]));
   for (const [x, y, why] of sides) starts.push({ xy: [x, y], d: Math.abs(x - P1[0]), why });
   // heights / s along the whole path: the figure's height where it is SMALLEST on the way (fight-read measures every step there)
+  const fArr = (() => { const z = stateAt(S, cs, row.who, Math.min(T1 + 0.05, cs.end - cs.start - 0.01)); return z.c && !z.c.hidden ? (z.c.face === -1 ? -1 : 1) : 0; })();
   const hAt = (p) => 100 * (A.s || H2S.scaleAt(st.plate, p[1], p[0], A.ground) * (A.scale || 1)) * ((A.spec && A.spec.height) || 1);
   for (const q of starts) for (const [v, gait] of speeds) {
     const hq = Math.max(fh, hAt(q.xy), hAt(P1)) * 1.08, tau = Math.hypot(q.xy[0] - P1[0], q.xy[1] - P1[1]) / (v * hq), Tst = T1 - tau;
@@ -159,7 +160,9 @@ function popinEdits(row, cs, ctx) {
     if (!isZ && (v * hq) / Math.min(fh, hAt(q.xy), hAt(P1)) > 3.1) continue; // a living figure never faster than a sprint anywhere (RUSH)
     const go = { ...(g1 ? g1.go : {}), to: [R0(P1[0]), R0(P1[1])], dur: r2(Math.max(0.2, tau - 0.01)), gait };
     delete go.speed;
-    eds.push({ rule: `${q.why} ${v}h/s`, remove: rem, add: [{ t: Tst, show: true }, { t: Tst + 0.01, go }], xy: q.xy, xyBefore: Tst });
+    // it arrives facing the way the plan had it there (a blow on it is placed by its facing: fight-read SKATE / RUSH on the striker)
+    const turn = fArr && Math.sign(P1[0] - q.xy[0]) !== fArr ? [{ t: T1 + 0.005, face: fArr }] : [];
+    eds.push({ rule: `${q.why} ${v}h/s`, remove: rem, add: [{ t: Tst, show: true }, { t: Tst + 0.01, go }, ...turn], xy: q.xy, xyBefore: Tst });
     break; // the slowest speed that fits for this start point
   }
   return eds;
@@ -171,6 +174,8 @@ function vanishEdits(row, cs, ctx) {
   const z0 = stateAt(S, cs, row.who, Math.max(0, Th - 0.04)); if (!z0.c) return eds;
   const A = z0.A, c = z0.c, isZ = A.spec.kind === "zombie", fh = fhOf(A, c);
   const rem = [{ t: Th, k: "hide" }];
+  // hidden for a while and shown again later in the shot (behind a door, into a vehicle …): a teleport the plan has to stage — hand fix
+  if ((ca.do || []).some((q) => q.show && typeof q.t === "number" && q.t > Th + 0.05)) return eds;
   if (c.down) { eds.push({ rule: "body stays", remove: rem }); return eds; }
   if ((st.crowd || []).some((C) => C.kind !== "animal" && (C.kind === "zombie") === isZ)) eds.push({ rule: "crowd", set: { exit: { into: "crowd" } } });
   if ((st.objects || []).some((o) => WATER.test(o.type)) || (ca.do || []).some((q) => q.sink !== undefined)) eds.push({ rule: "fade", remove: rem, add: [{ t: Math.max(0.06, Th - 0.4), fade: { to: 0, dur: 0.4 } }, { t: Th, hide: true, fade: { to: 0, dur: 0.01 } }] });
