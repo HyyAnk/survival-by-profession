@@ -32,6 +32,11 @@ back and forth, an aim rocking or looks flipping side to side to look busy (`gui
 (h2-merge's carry.mjs: the camera glides from the last frame, people carry over). Plan them as a take: each shot starts where the one
 before ends (same people, spots, `ground`, props, the dead still down), newcomers enter from off-frame / a door, framing changes are camera
 moves; `node pipeline/h2/carry.mjs <ep> --check --parts N` → 0 POP / POP_VEHICLE / JUMP / STATE.
+**Nobody pops (unpop pass 2026-12-01, H2-E040: 483 POPIN + 65 VANISH)** — required gates: `pop-check` (POPIN / VANISH) and `fight-read` SLOW
+clean in part-gates. Never `hidden` + `show` / `hide` inside the picture: the dead out of a crowd = actor `enter: { from: "crowd" }` (into it:
+`exit: { into: "crowd" }`), else out of a painted-open door / from behind a cut-out / running in from off-frame (`guide/everyday-acting.md`
+"Entrances and exits"). Fixers (dry run, then `--write`): `node pipeline/h2/unpop.mjs <ep> --parts N` (POPIN / VANISH), `unslow.mjs` (SLOW),
+`unjig.mjs` (JITTER) — re-run part-gates after.
 **Direction (owner 2026-11-22: the tools only make the video better when the plan uses them)** — `guide/director.md`: the moment
 someone hears / sees the threat = a `notice` step; a line that says how someone feels = `feel` on THAT person (fear / grief / relief /
 tense / anger / shock); the part's peak kill or the mass kill = one `stage.slowmo` (one or two per part); a fire- or lamp-lit scene

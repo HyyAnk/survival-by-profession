@@ -473,6 +473,7 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
         const finalKey = allocKey(rawKey, m.j);
         if (finalKey !== rawKey) kmap.set(rawKey, finalKey);
         const actorObj = { ...a, key: finalKey };
+        for (const k of ["enter", "exit"]) if (a[k] && typeof a[k].at === "number") actorObj[k] = { ...a[k], at: r3(a[k].at + m.off) }; // unpop pass: on the take clock
         const shiftedDo = (a.do || []).map((q) => shiftStep(q, m.off, m.d, kmap));
         if (m.j > 0) {
           // a later entrant stays hidden until its boundary (a planned hidden start keeps only its own `show`: no 1-frame flash)
@@ -645,6 +646,13 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
         newSteps.push({ t: r3(Math.min(m.off, pt)), pose: np, blend: 0.28 });
       }
 
+      // unpop pass (2026-12-01): a crowd hand-off written on this shot's copy rides on the take's actor, `at` on the take clock
+      // (`at` = the copy's own entry show / exit hide when it has none) — never added when the shot has none (takes stay as they were)
+      for (const k of ["enter", "exit"]) {
+        if (!a[k]) continue;
+        const ownT = typeof a[k].at === "number" ? a[k].at : (() => { const L = (a.do || []).filter((q) => q && (k === "enter" ? q.show : q.hide) && typeof q.t === "number" && q.t >= 0.02).map((q) => q.t).sort((x, y) => x - y); return L.length ? (k === "enter" ? L[0] : L[L.length - 1]) : null; })();
+        if (ownT != null) M.actor[k] = { ...a[k], at: r3(ownT + m.off) };
+      }
       M.actor.do.push(...newSteps, ...shiftedDo);
       M.actor.do.sort((p, q) => (p.t ?? 0) - (q.t ?? 0));
       M.lastEnd = enSnap || M.lastEnd;

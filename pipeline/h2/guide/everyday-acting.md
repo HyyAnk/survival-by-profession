@@ -552,3 +552,28 @@ rocked ±7 every 0.6 s, the head snapping left / right every 0.5 s.
   drops it outright where no dead is in the shot; backups `h2/parts/_bak_unjig_pNN.json`). Two different poses repeated (wind / blow,
   pull / reach) are work done twice — never a jitter. Helpers `pipeline/h2/brace.mjs`.
 
+
+## Entrances and exits — nobody pops (unpop pass, 2026-12-01, no motion level)
+Owner 2026-12-01 (H2-E040, 483 POPIN + 65 VANISH in its last gates: "sửa triệt để"): a figure never appears or vanishes inside the picture.
+438 of E040's pops were an actor `hidden: true` + a `show` step in view, then a `go` (the dead "bursting out of the crowd"); the crowd layer
+had no hand-off. Write one of these instead (pop-check exempts each; `pipeline/h2/pop-check.mjs` header):
+- **Out of / into a crowd** — actor `enter: { from: "crowd", crowd?: <crowd index | id>, r?: px, at?: s, look?: "crowd" | "actor" }`: at its
+  entry (`at`, else its first `show`) the crowd member nearest its spot (within r: max(180 px, 1.6 heights); same kind; not killed / shot;
+  scale ±25 %; the go after it stays ≤ 3.6 heights / s) leaves the crowd and the actor starts in its place, facing its way — a nameless dead
+  actor also takes the member's look (`look: "actor"` keeps its own); no go after it → a short run (dead) / walk (living) to the planned spot.
+  `exit: { into: "crowd", crowd?, r?, at?, blend?: 0.8 }` = the mirror at its last `hide`: the nearest member (held out until then) slides from
+  the actor's spot into its crowd place. Keep the `hidden` + `show` / `hide` steps: the keys only change what happens at them. In a Master
+  Take the keys ride on the take's actor (fuse-takes puts `at` on the take clock). Engine `stage/99zj_unpop.js`, `H2Stage.UNPOP.summary(S)`
+  (`enter` / `exit` claims, `miss` with the reason: no member within r, all killed, too fast …).
+- **Out of a doorway** — start it in a painted-open door (`plates_meta.doors[k].painted: "open"`) or a door object open there and move it out
+  (it must move ≥ 0.28 heights in 0.55 s).
+- **From behind a cut-out** — start it where an opaque `fg` (alpha ≥ 0.85) hides the WHOLE figure (feet above the occluder's z) and move out.
+- **From off-frame** — start it just outside the camera's frame on its ground line and run in (the dead 2.4–3.2 heights / s, the living walk
+  1.3–1.8 or run) so it reaches the old target at the old time; `show` happens off-frame.
+- **Exits** — walk / run on out of frame, into a doorway or behind a cut-out and `hide` there; a body down stays (no hide); a body in water
+  `fade`s (0.4 s) — never a hide in view.
+Fixer: `node pipeline/h2/unpop.mjs <ep dir> [--parts N,M] [--only id,…] [--write] [--json out]` — reads pop-check's rows on the current part
+files (`pop-lib.mjs checkPlan`: part stages → Master Take compiler → carry, in memory), tries the rules above in that order on the mounted
+shot / take and keeps a fix only when pop-check no longer flags that figure (crowd hand-off also tried a little later with the same arrival;
+speeds the slowest that fits); writes `h2/parts/pNN.json` (backups `_bak_unpop_pNN.json`), prints `id · who → rule`, LISTS the rest (an
+actor continuing from an earlier shot of a fused take, no time before the arrival …) for a hand fix. Then `pop-check.mjs <ep> --check`.
