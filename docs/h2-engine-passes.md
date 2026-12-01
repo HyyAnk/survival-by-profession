@@ -130,7 +130,7 @@ Each level is also a per-shot field for an older level — `guide/everyday-actin
   take; an attacker → target offset that moved more than max(8 px, 0.06 figure heights) keeps the cut at that boundary
   (`melee-reach:<a>><t>(<px>)`). E039 trial: 302 → 318 shots fused, 17 melee boundaries kept by the guard.
 
-## Motion 52 (2026-12-01): saddle combat — fighting from a two-wheeler's seat
+## Motion 52 (2026-12-01): saddle combat — fighting from a two-wheeler's seat or a horse's back
 
 Owner 2026-12-01: "làm engine chiến đấu trên yên xe". Before: on the motion-27 two-wheelers only `ride_shoot` (a one-hand pistol) and
 `ride_kick`; a `strike` or a crossbow `shoot` on a rider stood him up on the machine (full-body poses), a long gun was held like a pistol.
@@ -149,8 +149,19 @@ Owner 2026-12-01: "làm engine chiến đấu trên yên xe". Before: on the mot
   two-wheeler is busy), `foley.mjs` (a bolt's `_by` shooter, the saddle crank; blows / rounds / falls come from the engine's own hits),
   `validate.mjs` (`S._sd52warn`), `preview.mjs --times <shot>@<s>,…` (exact frames).
 - **Checked**: `regress.mjs compare` — every stored set identical to main (the two sets that differ, e040_A / e040_B, differ the same way on
-  main's engine); `h2-smoke` passes; demo `H2-E038/h2/_demo/saddle52_gen.mjs` (12 shots) clean in `saddle-check`, `validate`, `nan-scan`.
-- Guide `pipeline/h2/guide/saddle-combat.md` (steps, blocking, recipes, known limits). Not built: crowd targets, horses, level-shaped misses.
+  main's engine); `h2-smoke` passes; demo `H2-E038/h2/_demo/saddle52_gen.mjs` (20 shots) clean in `saddle-check`, `validate`, `nan-scan`.
+- **Pass 2 (2026-12-01, owner: "bổ sung các engine cần thiết cho các điểm yếu"; still motion 52 — no episode had been made at 52)**:
+  crowd members as targets (`tgtQ` takes `{ c, i }`: `crowdState` on the crowd's clock; `ride_strike { crowd }` → `crowdBlows`: the
+  members the mount passes, spaced by the level, each a tank-pass crowd event `kill` (flung) / `knock` in `C._e25ev` tagged `_sd` + an
+  `impact`; `ride_shoot { crowd }` → points for the gunfire + `C._kills` entries tagged `_sd`; a re-mount strips the tagged ones first);
+  horseback (`horseSpot` = `H2_ANIM39.ride` on a blank state, pure in t; `TW27_SPOT` wrapped so a rider in the saddle for the whole shot
+  gets `_ride13` and the engine's own aim code reads the seat; both hands allowed); the combat level (`combatOf`: tempo, ORDINARY
+  over-swing + wobble `_h27` tagged `_sd` + one miss in three of a row, recoil by the gun level, `syncAim` re-reads a gunfire's targets
+  after `applyLevels` turned rounds into misses); falls at speed (`hit.stop: false`, `down: { style, dur: 90 / speed }`); the driver ducks
+  (`ducks` windows copied from the pillion's two-hand aims / bows); the lance head-on (mirrored frame). `saddle-check` measures crowd
+  members through `H2Stage.SADDLE.tgt`; foley hears crowd blows and saddle misses from `SADDLE.events`.
+- Guide `pipeline/h2/guide/saddle-combat.md` (steps, blocking, crowds, horseback, levels, recipes, known limits). Not built: a flat
+  horizontal swing, `pt` per crowd member, other mounts (camel, cart) and four-wheel seats.
 
 ## Darkness + light beams (2026-11-28, no motion level, opt-in)
 
