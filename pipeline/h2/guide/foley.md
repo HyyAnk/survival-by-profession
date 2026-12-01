@@ -167,3 +167,9 @@ soft paper pop at `at`), "paper-flip" (each `content.flip`), "loupe-write" (each
 "loupe-pop" / "loupe-write" / "loupe-out" in `pipeline/foley-kit.mjs` from existing library sounds (paper-flutter-draft, paper-touch-soft,
 pen-write-paper, pencil-scratch-paper, paper-slide, paper-rustle-soft) — build the kit in the main checkout after the merge
 (`node pipeline/foley-kit.mjs`); until then only the page turns are heard.
+
+## H2-E041 pass C (2026-12-01)
+`H2Stage.E041C.events` chained into `H2Stage.E039B.events` (foley.mjs unchanged, existing kit groups, no new sounds): a `plate_piece`'s
+`lights` coming on → `lights-blaze-hum`; its `tip` → `stack-groan` (wheels over the lip) + `stack-groan` (it goes) + `dust-rumble`; its
+`breakup` → `container-crash` + `dust-rumble`; `gpu_cart` `run` from t > 0 → `engine-catch`, its cable tearing out → `cable-whip-snap` +
+`poke-sparks`; tug `barSnap` → `chain-snap-taut`; `ditching` → `splash-small` ×2. Boarding music = a planner's music cue. FOLEY_V unchanged.

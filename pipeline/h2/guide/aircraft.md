@@ -544,3 +544,95 @@ draws them (`lines`). A line of headlights leaving the base = 3–5 `far_lights`
 `bd-slide` / `bd-slide-down` (reused), `slide-claw`, `slide-release`, `lamps-out-clack`, `lamps-on-hum`. SFX the fill should generate:
 jet-touchdown-squeal, jet-reverse-roar, jet-flameout-cough, gear-collapse-crack, belly-scrape-grind, hangar-wall-crash, slide-claw-vinyl,
 slide-release-drop, lamps-out-clack (until then each group falls back to the nearest existing sound).
+## H2-E041 items (pass C): Carrick Hill + the sky (engine pass C, 2026-12-01, no motion level)
+Code `channel/h2/src/rig/99t_e041c_ramp.js` + `src/stage/99t_e041c_{a_ramp,b_tipjet,c_sky,d_foley}.js`. Every name is opt-in: a shot naming
+none draws exactly as before. Demos: `episodes/H2-E041_flight-attendant_zombie/h2/_engine_C/` (`e041C_gen.mjs` + `e041C_real.mjs` →
+`e041C_demo.json`, stage episode `stage_ep/`; real-plate shots `C_board`, `C_push`, `C_fall`, `C_cabin`, `C_hands`; stand-in shots `R_*`, `S_*`,
+`T_standin`). Foley: `guide/foley.md` "H2-E041 pass C".
+
+### The ground kit (Final Boarding, Day 53–55)
+- **OBJ `mobile_stairs`** — free-standing passenger stairs (white flight, orange trim, grey chassis, wheels, a dropped tow bar):
+  `{ type: "mobile_stairs", id, x, y (the FOOT: middle of the first riser, on the ground), top: [x, y] (the platform's door edge = the sill),
+  s?, sTop? (scale at the top; a flight coming AT the camera from a side-on hull is bigger at its foot), base? (y of the ground under the
+  platform), w? (m, 1.5), wdir?, platform? (m, 1.3), steps? (default rise / 0.19 m), bent?: k | [k…] (0-based from the bottom: that tread
+  hangs bent), color?, trim?, frame?, rail?, moves?: [{ at, dur, to }], z? }`. Mounts the grounds `<id>` (the flight: feet on the treads) and
+  `<id>:top`; points `foot`, `top`, `head`, `tread:<k>`. In profile: foot and top level-ish apart (`top` beside the door); coming at the
+  camera: `top` above `foot` + `sTop`.
+- **Step `stairs`** `"<id>" | { id, dir?: "up" | "down", test?: true, pace? (s per tread, 0.36; 0.8 with test), gait? }` — he walks to the
+  foot (the platform for `down`) and takes the flight tread by tread; `test` = every tread tried with the weight first, the bent one sags
+  under the foot, he takes it back and steps OVER it (the Day 53 beat). The step writes its own length back as `_dur`.
+- **OBJ `board_stream`** — the dead by the hundred walking ONE path in single file and gone through a door:
+  `{ type: "board_stream", id, path: [ [x, y] | [x, y, s] | { stairs: "<mobile_stairs id>" } | { ramp: [[x, y, s?], [x, y, s?]] } … ],
+  n? (40), at? (0; negative = already flowing at the cut), gap? (s between two, 0.9), jitter?, speed? (m/s, 1.0), stairSpeed? (0.6),
+  rampSpeed? (0.4), slip? (0..1, 0.5: some slide back down a ramp / soft slide), spread? (px, 14), spacing? (m on the stairs, 0.8: the rest
+  queue at the foot, shuffling), mix? | who?, seed?, max? (60 on screen), until?, into?: false, pack? (m, 0.55) }`. `ramp` = a soft slide /
+  a bank clawed up on all fours (put it along a `bd_slide`'s line). START THE PATH OFF FRAME (members fade in over 0.25 s at the first
+  point; unpop). `into: false` (a cabin aisle filling): nobody leaves the end — member k stops k × `pack` m short of it and stands swaying,
+  so the aisle packs from the far end toward the way in. `H2Stage.E041C.boarded(S, id, t)` = how many are in by t.
+- **OBJ `gpu_cart`** — the diesel ground power unit (small yellow cart, louvred cover, panel lamp, exhaust stack) + its thick cable:
+  `{ type: "gpu_cart", id, x, y, s?, face?, color?, run?: true | [[t0, t1]] (shake, exhaust puffs, green lamp), moves?, bar?: [[t, 0..1]]
+  (its tow bar; an actor `grip: { obj: id }` drags it), cable?: { to: [x, y] | { obj: "<plate_piece id>", pt: "<anchor>" }, plug?: t,
+  len? (m, 9), tear?: t | false (default: by itself when the socket is further than `len`), color? } }`. The cable sags, lifts, quivers taut
+  and TEARS OUT (the plug whips back, a spark); `H2Stage.E041C.tearAt(S, id)` = that moment.
+- **VEH `tug` `barSnap`**: `t | { piece: "<plate_piece id>", after? (0.2) }` — at that frame the tow bar breaks at its middle: the tug's
+  half drops and drags, the far half whips up, spins and is gone. `{ piece }` = the moment that piece's wheels go over its `tip.edge`.
+  The jumper: the driver `alight { vehicle: "<tug>", how: "jump", to }` just before (the boarding kit's jump-off + roll).
+- **Step `marshal`** `"stop" | "come" | "push" | "wave" | "down" | { signal, dur?, rate?, view?: "front" | "side", beckon?, hold?, wands?: false }`
+  — the ramp agent's signals with two lit ORANGE wands (PROP `marshal_wand`, put in both hands by the step): stop = crossed overhead, come
+  = both pointing down at one side then beckoning, push = the push-back sweep, wave = one wand overhead, down = lowered. Poses
+  `marshal_stop`, `marshal_stop_side`, `marshal_come`, `marshal_come_side`, `marshal_push_side`; cycles `marshal_come`, `marshal_push`,
+  `marshal_wave`. A far figure on a roof (Abel, Day 43) reads with `view: "front"`.
+
+### The painted jet that moves — new opt-in keys on `plate_piece` (set-pieces.md "OBJ plate_piece")
+Cut the jet out of its plate (`plate_cutout.py` against the clean twin; `cover` = that clean twin). Keys (none of them = the old piece):
+- `place: { x, y, s?, rot? }` — drawn on ANOTHER plate (`plate` = the plate it is cut from): its `pin` (default the outline's bottom middle)
+  at [x, y]. `path: [{ at, dur, by?: [dx, dy] | to?: [x, y], s?, rot?, ease? }]` — it travels.
+- `tow: "<tug id>"` — it follows the tug's own travel (move ONLY the tug) until the bar snaps.
+- `tip: { wheel: [x, y] (the main gear's contact on the painted jet), edge: [x, y] (the lip at that depth), at? (default: the frame the
+  wheel crosses the edge), sag? (6°), hold? (0.9 s groan), sagDur? (0.5), dur? (2.4: the fall), angle? (40°), slide?, creep?, drop?, snap?
+  (0.2), dust?, dustColor?, shake? (5 | false) }` — over the lip: it sags, a held groan, then tips back and slides out of frame; torn turf,
+  clods and dust at the lip, two camera shakes. `H2Stage.E041C.tipTimes(S, id)` = `{ t0, tSnap, tGo, tGone }`.
+- `lights: { rows: [{ a: [x, y], b: [x, y], n, w?, h?, skip?: [i…] }] (the painted windows, measured), doors?: [[x, y, w, h]], on?: t |
+  [[t, 0..1]] (they light up bank by bank: `sweep` 1.2 s, `bank` 6), off?: t | { cart: "<gpu_cart id>" } (dead at that frame, one
+  flicker), color? ("#ffd98a"), glow?, halo?, haloSize?, spill?: { y, k? } (light on the ground under the hull), reach? (px: the pool it
+  throws into `stage.dark`, default 0.42 × its width), cast?: false, heads?: { fill: 0..1 | [[t, 0..1]] | { stream: ["<board_stream id>"…],
+  seats? }, from?: "a" | "b" } }` — a lantern in the fog; the windows fill with heads row after row from the `from` end (a door's end)
+  as the stream boards. Pair with `stage.dark: { k: 0.55–0.65, auto: true }` (darkness.md) for the night.
+- `anchors: { name: [x, y] }` — points that ride it (`{ obj: "<id>", pt: "<name>" }`: the GPU cable's socket, the nose gear).
+- `carry: ["<object id>"]` — other objects ride it (a slide hanging from a door).
+- `breakup: { at, n? (5), cuts?, down? ([-60, 150] px/s), spread? (46), hop? (60), spin? (70), stop?, dust?, dustColor?, dustFor? (7),
+  dustBlur?, shake? (4) }` — at `at` it breaks into painted chunks that tumble on and lie still in dry dust. No fire, no blast.
+- `haze: { from: y, to: y }` — lost in the fog as it sinks from y to y.
+
+### The sky (Day 0–1)
+- **OBJ `holding_stack`** `{ cx, cy, rx, ry? (0.2 rx), n? (12), gap? (px between heights, 30), period? (s per lap, 50), s?, seed?, windows?
+  (true), body? (0.5; 0 = lights only), leave?: [{ i, at, to: [x, y], dur? (14) }], out?: [{ i, at }], at?, until? }` — a dozen jets' nav +
+  strobe lights circling on racetracks at different heights; near legs show a short lit window row.
+- **OBJ `ditching`** `{ from: [x, y], to: [x, y] (the sea line there), at? (0), dur? (9: the flat glide), len? (px, 120), run?, lights?
+  (true), out? (2.2 s after the touch), sink? (4), color?, spray?, glow? }` — a far jet out of fuel sinks to the sea with its lights on,
+  touches tail first, a long low white plume, slows, the nose settles and it is gone. `H2Stage.E041C.ditchTimes(o)`.
+- **OBJ `light_rows`** `{ rows: [{ a, b, n, color?, size?, size2?, twin?: [dx, dy] }], twinkle?, halo?, out?: { at, gap? (0.7), order?:
+  "list" | "reverse", each? (s inside a row), flicker? } | [{ row, at, each? }], on?: { at, gap?, each? }, at?, until? }` — a runway's /
+  an apron's / streets' far lights going dark row by row (or coming on). Burning districts = existing `fire` + `glow` + `smoke` objects.
+
+### Small props + poses (rig)
+PROP `paper_cup { color?, sleeve?, lid?, steam? }` (the tea / the coffee, upright) · PROP `envelope { color?, lying? }` · PROP `stapler` ·
+PROP `envelope_stapler` (Ruth's envelope under the stapler, a free `prop` on a desk; the writing = loupe / insert) · PROP `raw_palms
+{ color?, wet? }` (a palm rubbed raw with two blisters: `prop` + `prop2` = both hands) · POSES `calm_hands` / `calm_hands_front` (hands
+open and low: the pharmacy stand-off), `step_test`, `palms_out` / `palms_out_kneel` (forearms out, palms up under a pour), `palms_look` ·
+CYCLE `z_stair` (the dead climbing: knees high, arms out). The hands beat: `{ pose: "palms_out_kneel", prop: { type: "raw_palms", wet:
+true }, prop2: { type: "raw_palms", wet: true } }` + a pourer holding a `jug` with `hands: [null, [30, -92]]` + OBJ `pour { actor, to:
+<the palms> }` (demo `C_hands`).
+
+### Planner recipe — Final Boarding on `whitejet_end_side_*` (layout §2: tail LEFT at the edge, nose RIGHT)
+1. Boarding (night): `stage.dark { k ≈ 0.6, auto }`; `plate_piece` jet = the outline + `lights` (on, `heads.fill.stream`); `mobile_stairs` at
+   the front door (top = the sill); `bd_slide` at the rear door + a `board_stream` with a `ramp` along it; `board_stream` up the stairs
+   (`path` from off frame); `gpu_cart` under the nose, `cable.to { obj: jet, pt: socket }`; tug on the nose gear (`bar: true`); You with
+   `marshal`. 2. Push-back: same jet + `cover` (the clean twin) + `tow: "tug"` + `tip { wheel, edge }`, `lights.off { cart }`; tug `moves`
+   (+ `barSnap { piece }`), Abel `alight { how: "jump" }` ≈ 0.5 s before the wheels reach the lip; the stairs rolled clear. 3. The far fall
+   on `hillside_below`: the same outline with `plate` = the jet plate, `place` + `path` (tail first) + `breakup`. 4. The aftermath = the clean
+   twin. Measured jet points on `whitejet_end_side_fog` (re-measure on the final plates): window row y 551 from x 930 to 1572, front door
+   sill (1612, 582), rear door sill (888, 582), main wheel (1206, 690), nose gear (1603, 688), the lip at that depth x ≈ 330.
+Not built here (reuse): the cockpit escape rope (pass B / `fast_rope`), the crew-panel light switching (pass A `cabin_lights` / a twin
+cross-fade), the terminal fire / smoke / fog (small-fires, blasts-smoke, weather `fog`), the army truck in the ditch (`army_truck` `tilt` +
+a belted rider with `cycle: "bang"`), the guardrail fall (`fall_off`).

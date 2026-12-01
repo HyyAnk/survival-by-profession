@@ -3220,6 +3220,8 @@ fade?, dust? (s, 3.2) | false, dustColor?, dustBlur?, shake? (5) | false, z? }`
 - Side view (`C_crane_drop`): cabin = plate_piece of the shot plate with `cover` = the crushed twin, `squash`, `fgOff: ["cabin"]`; car =
   plate_piece of the crushed twin with `from` (up under the jib), `drop.onto: "cabin"`, `hang`; `plate_fade` to the crushed twin + `fade` on both
   pieces ≈ 0.35 s after the contact (`H2Stage.E039C.piece(o, S, t).tc` gives it).
+- H2-E041 pass C adds opt-in keys `place`, `path`, `tow`, `tip`, `lights`, `anchors`, `carry`, `breakup`, `haze` (a painted jet pushed over an
+  edge, its lit windows, a far fall that breaks apart): `guide/aircraft.md` "H2-E041 items (pass C)".
 - From the cab (`C_crane_pov`): only the car piece with `pov`, no squash; plate_fade right at the contact, under the dust.
 - `crane_levers` `console: false`: only the two joysticks (over a painted console — `crane_cab_inside_night`).
 
