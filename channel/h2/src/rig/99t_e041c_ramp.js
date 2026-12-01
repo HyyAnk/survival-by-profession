@@ -9,6 +9,7 @@
   //  PROP envelope { color?, lying?: true } — one sealed envelope (held by its edge; `lying` = flat on a desk).
   //  PROP stapler { color? ("#30343a") } — a desk stapler (upright). PROP envelope_stapler — the envelope lying under the stapler (a free
   //     `prop` on a desk: Ruth's letter; the writing itself = a `loupe` / an insert).
+  //  PROP raw_palms { color?, wet? } — a palm rubbed raw with two blisters (`prop` + `prop2`: both hands; the Day 55 hands under the pour).
   //  POSES marshal_stop (front view: both wands crossed over the head — STOP) · marshal_stop_side (the same in profile) · marshal_come
   //     (front view: both wands pointing down and to his +x side — "there: come here") · marshal_come_side · marshal_push_side (profile:
   //     both wands low and forward — the push-back's start) · calm_hands (profile: hands open and low, palms out — talking a gun down) ·
@@ -18,7 +19,7 @@
   //     forward and up to shoulder height again and again; opts.view "front" = the front-view sweep) · marshal_wave (one wand overhead
   //     side to side: "I see you") · z_stair (the dead going up a stair: knees lifted high, arms out — the stage's `board_stream`).
   {
-    for (const k of ["marshal_wand", "paper_cup", "envelope", "stapler", "envelope_stapler"]) if (PROPS[k]) throw new Error("H2 rig: E041 pass C prop name taken: " + k);
+    for (const k of ["marshal_wand", "paper_cup", "envelope", "stapler", "envelope_stapler", "raw_palms"]) if (PROPS[k]) throw new Error("H2 rig: E041 pass C prop name taken: " + k);
     const ln = (g, d, col, w, extra) => el("path", { d, fill: "none", stroke: col, "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round", ...(extra || {}) }, g);
     const ink = (g, d, fill, w) => el("path", { d, fill: fill ?? "none", stroke: INK, "stroke-width": w ?? 0.8, "stroke-linejoin": "round", "stroke-linecap": "round" }, g);
     PROPS.marshal_wand = (g, o) => {
@@ -59,6 +60,16 @@
     };
     PROPS.stapler = (g, o) => staplerD(g, (o && o.color) || "#30343a");
     PROP_UPRIGHT.add("stapler");
+    // PROP raw_palms { color? ("#e0786a"), wet?: true } — a palm rubbed raw (the hands that held the tow bar / the rope): a pink-red patch
+    //   over the fist with two pale blisters; `prop` + `prop2` = both hands. `wet` = a glint of water on it (held under a pour).
+    PROPS.raw_palms = (g, o) => {
+      o = o || {}; const c = o.color || "#e0786a";
+      el("ellipse", { cx: 0.6, cy: 0.2, rx: 4.2, ry: 3.3, fill: c, stroke: INK, "stroke-width": 0.55, opacity: 0.95 }, g);
+      el("ellipse", { cx: 1.2, cy: 0.5, rx: 2.6, ry: 1.8, fill: shadeOf(c, 0.82), opacity: 0.7 }, g);
+      el("circle", { cx: -0.9, cy: -1.0, r: 0.95, fill: "#fbe6d6", stroke: INK, "stroke-width": 0.3 }, g);
+      el("circle", { cx: 2.0, cy: 1.2, r: 0.75, fill: "#fbe6d6", stroke: INK, "stroke-width": 0.3 }, g);
+      if (o.wet) ln(g, "M-1.8,-2.2 C-0.6,-2.9 1.6,-2.9 2.8,-2.2", "#e9f6ff", 0.6, { opacity: 0.85 });
+    };
     PROPS.envelope_stapler = (g, o) => {
       o = o || {};
       const G = el("g", { transform: "translate(-6,0) skewX(-32) scale(1.25,0.5)" }, g); envD(G, o.color || "#f3ecd8");

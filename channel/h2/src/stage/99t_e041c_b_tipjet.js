@@ -129,7 +129,7 @@
           for (const R of L.rows || []) { const hh = (R.h ?? 12) * (L.haloSize ?? 3.2), a = R.a, b = R.b; hp += `M${f1(a[0])},${f1(a[1] - hh)} L${f1(b[0])},${f1(b[1] - hh)} L${f1(b[0])},${f1(b[1] + hh)} L${f1(a[0])},${f1(a[1] + hh)} Z `; if (L.spill) { const gy = L.spill.y, rx = Math.abs(b[0] - a[0]) * 0.52, c = [(a[0] + b[0]) / 2, gy]; sp += circ(c, rx, L.spill.ry ?? Math.max(10, rx * 0.06)) + " "; } }
           E.haloP.setAttribute("d", hp || "M0,0"); E.haloP.setAttribute("opacity", f3(0.42 * K.k * share * (L.halo ?? 1)));
           E.spillP.setAttribute("d", sp || "M0,0"); E.spillP.setAttribute("opacity", f3(0.3 * K.k * share * ((L.spill && L.spill.k) ?? 1)));
-          hid(o, "_lit41", n ? { k: K.k * share, c: ap(M, [cx / n, cy / n]), col, r: (L.reach ?? W * 0.6) * Math.hypot(M[0], M[1]) } : null);
+          hid(o, "_lit41", n ? { k: K.k * share, c: ap(M, [cx / n, cy / n]), col, r: (L.reach ?? W * 0.42) * Math.hypot(M[0], M[1]) } : null);
         }
         // ---- the edge: turf torn, dust as it sags and goes
         if (o.tip && st.T.t0 != null) {

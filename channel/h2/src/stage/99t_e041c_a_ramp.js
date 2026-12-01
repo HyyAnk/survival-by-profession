@@ -171,10 +171,14 @@
       const bi = segs.findIndex((q) => q.kind !== "flat"), Tb = bi < 0 ? null : segs[bi].t0, bs = bi < 0 ? null : segs[bi];
       const hw = bs ? o.headway ?? (o.spacing ?? 0.8) / Math.max(0.05, (bs.len / bs.dur) / (((bs.a[2] + bs.b[2]) / 2) * 100 / 1.8)) : 0;
       const t0 = [], dep = []; for (let i = 0; i < n; i++) { let a = (o.at ?? 0) + i * gap + (rnd((o.seed ?? 0) + ":j" + i) - 0.5) * gap * (o.jitter ?? 0.35); if (i && a < t0[i - 1] + 0.05) a = t0[i - 1] + 0.05; t0.push(a); dep.push(bs ? Math.max(a + Tb, i ? dep[i - 1] + hw : -1e9) : a); }
-      return hid(o, "_bs41", { S, segs, T, gap, K, Tb, t0, dep, n, q: o.queue ?? 0.5 });
+      let stop = null; if (o.into === false) { const per = (o.pack ?? 0.55) / Math.max(0.05, o.speed ?? 1.0); stop = []; for (let i = 0; i < n; i++) stop.push(Math.max(Math.min(T, 0.6), T - i * per)); }
+      return hid(o, "_bs41", { S, segs, T, gap, K: o.into === false ? Math.max(K, Math.min(n, o.max ?? 400)) : K, Tb, t0, dep, n, q: o.queue ?? 0.5, stop });
     }
     // member i at stage time t → its time along the path (null = not there), and whether it stands waiting
-    const bsTau = (Pn, i, t) => { const a = Pn.t0[i]; if (t < a) return null; if (Pn.Tb == null) return t - a >= Pn.T ? null : { tau: t - a, wait: false }; const d = Pn.dep[i]; if (t >= d) { const tau = Pn.Tb + (t - d); return tau >= Pn.T ? null : { tau, wait: false }; } const free = t - a, held = Pn.Tb - (d - t) * Pn.q; return held < free ? { tau: Math.max(0, held), wait: true } : { tau: free, wait: false }; };
+    // `into: false` (a cabin aisle filling): nobody leaves the path's end — member i stops `pack` m (0.55) short of the one before it,
+    // the k-th to arrive k × pack back from the end (the aisle packs from the far end toward the way in) and stands there swaying
+    const bsTau = (Pn, i, t) => { const r = bsTau0(Pn, i, t, !!Pn.stop); if (!Pn.stop || !r) return r; return r.tau >= Pn.stop[i] ? { tau: Pn.stop[i], wait: true, packed: true } : r; };
+    const bsTau0 = (Pn, i, t, keep) => { const T = keep ? Infinity : Pn.T, a = Pn.t0[i]; if (t < a) return null; if (Pn.Tb == null) return t - a >= T ? null : { tau: t - a, wait: false }; const d = Pn.dep[i]; if (t >= d) { const tau = Pn.Tb + (t - d); return tau >= T ? null : { tau, wait: false }; } const free = t - a, held = Pn.Tb - (d - t) * Pn.q; return held < free ? { tau: Math.max(0, held), wait: true } : { tau: free, wait: false }; };
     const bsEnd = (Pn, i) => (Pn.Tb == null ? Pn.t0[i] + Pn.T : Pn.dep[i] + Pn.T - Pn.Tb);
     E041C.boarded = (S, id, t) => { const ob = byId(S, id); if (!ob || ob.o.type !== "board_stream") return 0; const o = ob.o, Pn = bsPlan(o, S); let c = 0; for (let i = 0; i < Pn.n; i++) { if (o.until != null && Pn.t0[i] > o.until) break; if (t >= bsEnd(Pn, i)) c++; else break; } return c; };
     OBJ.board_stream = {
