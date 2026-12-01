@@ -42,7 +42,10 @@ rest pose — `node pipeline/h2/tired-check.mjs <ep dir> --part N` clean (`guide
 shots; up to ≈ 50 % of a part's shots WIDE is fine (owner 2026-11-09 likes many wides — don't push in to lower it, only where a figure is too small to read);
 a new place opens wide; calm camera (SHOT_GUIDE §4), no shake on blows. One place = one take + Lookahead pre-roll (owner 2026-11-23/28, §3 rule 2):
 `node pipeline/h2/carry.mjs <ep dir> --check --parts N` → 0 POP / POP_VEHICLE / JUMP / STATE (verify heavy vehicles/cranes/containers enter smoothly 1–2 shots ahead, and long talk stretches ≥ 15–20 s use `tactical_card` motion graphics or visual cutaways; fixes: `pipeline/h2/CARRY_BRIEF.md`); fights:
-`node pipeline/h2/fight-read.mjs <ep dir> --check --part N` clean (fixes: `pipeline/h2/FIGHT_READ_BRIEF.md`).
+`node pipeline/h2/fight-read.mjs <ep dir> --check --part N` clean (fixes: `pipeline/h2/FIGHT_READ_BRIEF.md`). Required (unpop pass 2026-12-01):
+`pop-check` POPIN / VANISH and fight-read SLOW clean — fixers `node pipeline/h2/unpop.mjs <ep dir> --parts N [--write]` (crowd hand-off
+`enter` / `exit`, doorway, cut-out, run in / out of frame), `unslow.mjs`, `unjig.mjs`; what unpop lists is a hand fix (`guide/everyday-acting.md`
+"Entrances and exits").
 **E. Fights and guns** (if any; read `docs/fight-rules.md` first — the owner fight rules, moved out of CLAUDE.md 2026-12-01) — validate runs reach-check: fix every "out of reach" line; body blows knock down (`hit.getup` →
 `rise`), only head blows kill; rounds go AT a visible zombie and drop it (`gunfire` `target`); fights fast and dense. The bar is `guide/action-detail.md`
 (owner 2026-11-19): every kill's contact on screen, nobody idle > 0.8 s, varied deaths, heaps never a grid, a mass kill in four phases —

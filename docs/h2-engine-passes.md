@@ -28,6 +28,7 @@ h2-merge runs these gates automatically; a planner opens only the guide of a pas
 - **Time-lapse (no motion level, opt-in, 2026-11-28)** `stage.timelapse { days, plates: { day, night }, sun, tally }` = days passing in one still shot (light variants cross-fade, sun patch, chalk tally each dawn) + actor `routine` / `night` (chores in fast motion, asleep at night); carry cuts around it → `guide/timelapse.md`
 - **Trap kit (no motion level, opt-in, 2026-11-29)** OBJ `trap` (wire / stakes / pit / lure) + step `set_trap`: the engine finds who crosses it on the final paths — the dead trip and get up, are held at the stakes, drop into the pit; a lure calls the aware dead; foley automatic → `guide/traps.md`
 - **52 saddle combat (2026-12-01)** fighting from a two-wheeler's seat or a horse's back: `ride_strike { target | targets | crowd }` (the engine finds the contact as the mount passes; a `strike` on a rider is converted), long guns / crossbow / bow (`ride_shoot`, also `{ crowd }`), the weapon carry, the level shapes blows — never a standing pose on a bike; gate `saddle-check.mjs` → `guide/saddle-combat.md`
+- **Unpop — nobody pops (no motion level, opt-in, 2026-12-01, E040: 483 POPIN)** never `hidden` + `show` / `hide` inside the picture: actor `enter: { from: "crowd" }` / `exit: { into: "crowd" }` (engine hand-off with a crowd member), else a doorway, a cut-out or off-frame; `pop-check` POPIN / VANISH + fight-read SLOW are required gates in PLAN / REVIEW / FIGHT briefs; fixer `pipeline/h2/unpop.mjs <ep> --parts N [--write]` (+ `unslow` / `unjig`) → `guide/everyday-acting.md` "Entrances and exits" (section "Unpop" below)
 - **Legible writing: loupe (no motion level, opt-in, 2026-11-30, E037 41:19)** never push the camera past ≈ ×2.5 to read writing — OBJ `loupe { from, x, y, w, h | r, at, until, content: page | logbook | label | object }` = a screen-space zoom bubble that pops out of the small thing, crisp text; a fused take no longer stacks replacing `logbook_open` / `paper` / `writing`; `text-fit` proposes it (SMALL / PUSH, info) → `guide/writing-text.md` "Loupe"
 - **Pre-render H2 QA gate & pinned HyperFrames (2026-11-30 P0)** `h2-merge` runs all 22 read-only QA gates concurrently (≤ 4 workers, auto-throttles to 2 under `< 4 GB` free RAM or active GPU lock; mutating passes stay sequential; clears old JSON before run + records `CRASH`); `render`/`chunks`/`patch` enforce `pipeline/h2/h2-gate.mjs` opt-in via `cast.json` `gate: 1` (written by `h2-init`, or `--gate`; blocks stale/`--no-gates`/`CRASH`, `SLOW`+`POPIN`/`VANISH`+`build:STACK`/`CLIP` (stacked SFX, stem > 0 dBFS; merge auto cues idempotent via `h2/auto-sfx.mjs`, old episodes `h2/auto-sfx-repair.mjs`) = `BLOCK` with no `*` waivers, waivers hash stage+plate/fg, cast/engine changes = stale → re-merge); `HF_RENDER`/`HF_SNAP` pinned in `pipeline/lib/common.mjs`; `weapon-check` runs in `h2-bundle` → `docs/render-patch-cache.md`
 - **P1 operational hardening (2026-11-30)** `stills.mjs` cleans real `h2/preview/stills_*` safely (junction/symlink-immune); `visual-smoke` & remote `bench.ps1`/`check-font.mjs` enforce `H2Hand` (`Segoe Print`) via `document.fonts.check`; `qc-mp4.mjs` (`run.mjs qc`, non-blocking post-render) runs read-only MP4 QC (`black`/`freeze`/`silence`/`ebur128` TP, excluding cold-open/still/breath/ending); `visual-smoke` covers m32–51/opt-in kits (`m32_51.json`, 14 checks, GPU-lock guard); 5 new animal foley species (`cat`/`goat`/`pig`/`chicken`/`wolf`, 10 additive groups, `FOLEY_V` kept at 17 with non-wiping `kit_groups`); opt-in `--ffmpeg-audio` direct audio mix in `render-chunks.mjs` (`lib/ffmpeg-audio.mjs`, HyperFrames remains default, null-tested on E039+E040) → `docs/render-patch-cache.md`
@@ -276,3 +277,42 @@ Owner on H2-E037 41:19: a camera pushed ×6 on a small logbook read blocky, and 
 - **Foley** `foley.mjs` block `loupe` (loupe-pop, paper-flip, loupe-write, loupe-out); three new groups in `pipeline/foley-kit.mjs`.
 - Guide `pipeline/h2/guide/writing-text.md` "Loupe"; demo `episodes/H2-E037_electrician_zombie/h2/_engine_G/` (`g_gen.mjs` → `g_demo.json`,
   `g_take.mjs` = the G2 check on the take sh_s10_003 … sh_s10_010_2 without the quick-fix cut).
+
+## Unpop — nobody appears or vanishes in the picture (2026-12-01, no motion level, opt-in keys + a fixer)
+
+Owner 2026-12-01 after H2-E040's render ("sửa triệt để"): its last gates listed 483 POPIN + 65 VANISH; 438 POPIN were an actor `hidden` +
+`show` in the frame then a `go` (308 in shots with a crowd layer, which had no "one member steps out" hand-off), 45 a figure new at a take /
+carry boundary. The planners never ran `pop-check` (it came after them) and no brief required it.
+- **Engine** `channel/h2/src/stage/99zj_unpop.js` (mount post hook `unpop`, registered last = runs after every other post hook; a chained
+  crowd hook `C._e25` marked `__unpop`, safe on a re-mount): actor `enter: { from: "crowd", crowd?, r?, at?, look? }` /
+  `exit: { into: "crowd", crowd?, r?, at?, blend? }` — the member choice (nearest within max(180 px, 1.6 heights), same kind, not killed /
+  shot by the gun pass / swarming, scale ±25 %, the following go ≤ 3.6 heights / s (living 2.8: under fight-read RUSH), a run still ≥ 2.3 h/s and ≥ 0.7 of the planned distance (SLOW), the member on the planned side of the target (FLIP); the same variant counted 15 % nearer) is made once at
+  mount on the crowd's own clock; crowdKills is called with its cache restored (never a cache the later passes did not make). Enter: the
+  actor starts at the member's spot and facing (a hidden pre-go gets a 0.01 s teleport go instead), a nameless dead actor (world variant, no
+  body edits) is rebuilt with the member's spec, the member is hidden from then on; no go within 0.6 s → a run (dead, 2.4 h/s) / walk
+  (living) to the planned spot. Exit: the member is hidden until the actor's last `hide`, then drawn at its crowd place + the offset
+  (actor − member) eased to 0 over `blend`. `H2Stage.UNPOP.summary(S)` → `{ enter, exit, miss }` (miss carries why: far / killed / scale /
+  fast). Shots without the keys mount exactly as before (regress sets identical).
+- **Master Take** `fuse-takes.mjs`: a new entrant's `enter.at` / `exit.at` is shifted to the take clock; a continuing actor's copy that has
+  `enter` / `exit` puts it on the take's actor with `at` = that copy's own show / hide on the take clock.
+- **Gate** `pop-check.mjs` → the scan moved to `pipeline/h2/pop-lib.mjs` (`popScan`, `checkPlan`), output unchanged on a merged plan
+  (E040: 485 POPIN · 52 VANISH before and after the split); new exemption `crowd_handoff` / `crowd_rejoin` when the engine made the claim.
+  Checker fix: `--check` skipped the Master Take compiler (part stages over shots.json dropped the takes, so a fused take was checked shot by
+  shot); false positive fixed: `drop_down` (the E039 prison kit's drop out of a duct / vent) is an entry like `drop_in` (E040: 21 POPIN rows in
+  sh_s8_014 … 017, sh_s9_*); `checkPlan` now builds the plan like h2-merge (hand takes expanded → `applyFuseTakes` (`--part` limits it) → `applyCarry`), in memory.
+- **Fixer** `pipeline/h2/unpop.mjs <ep> [--parts N,M] [--only ids] [--write] [--json]`: rules crowd (also a little later, same arrival) →
+  door (painted open / a door object open) → cover (an opaque fg hiding the whole figure) → edge (run in from just off-frame, dead 2.4–3.2 h/s,
+  living walk 1.3–1.8 / run 2.4–3.2, arriving at the old target at the old time, the planned side first, never across another move of the entry — a drop, a climb …); VANISH (none for an actor shown again later in the shot: a hide-and-show teleport is a hand fix): body stays → crowd exit → fade (water) → out
+  (straight on / doorway / cover / side, then hide; past the shot's end: no hide). Every candidate is applied to the mounted (collapsed) shot
+  first and kept only when pop-check no longer flags that figure; contacts / strikes untouched (only the entering / leaving actor's show /
+  first go / hide change). Lists what no rule fixes (hand fixes). Briefs: PLAN / REVIEW / FIGHT_BRIEF require pop-check POPIN / VANISH +
+  fight-read SLOW clean, fixers unpop / unslow / unjig. Guide `pipeline/h2/guide/everyday-acting.md` "Entrances and exits".
+- **Proof (H2-E040, published — read-only test bed; scratch copy `h2/_unpop/ep/`)**: pop-check --check 485 POPIN · 52 VANISH (464 · 52
+  without the 21 drop_down false positives) → 65 · 5 after `unpop --write` (449 fixed: crowd 164, door 102, cover 55, edge 88, out 21,
+  body stays 17, fade 2; 67 listed for a hand fix — 62 POPIN with no room before the arrival / no rule that clears it, 4 hide-and-show
+  teleports, 1 continuing take actor; 67 of the 70 rows left are on the list, 3 fixed on the mounted take came back after the re-fuse, no
+  new row); fight-read --check 80 → 59 rows (23 SLOW gone, 2 new SLOW: sh_s3_067_2 c31, sh_s9_029 c7 — fix with unslow);
+  regress: every stored set identical except e040_A / e040_B, which differ the same on main's engine (pre-existing); h2-smoke PASS.
+  Lessons kept in the rules: a hand-off nearer the target made the run SLOW, one on the other side turned the hero round (FLIP), a turn on
+  arrival is a FLIP too, a run-in laid over a `drop_down` fought it (the striker skated) — all rejected; run-ins are timed on the figure's
+  size along the whole path.

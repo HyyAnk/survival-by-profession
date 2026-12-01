@@ -33,6 +33,10 @@ The bar: `pipeline/h2/guide/action-detail.md` (owner 2026-11-19: "mass kills and
 5. Gates in ONE call: `node pipeline/h2/part-gates.mjs <ep> --file h2/parts/_fight_<ID>.json` (runs `validate` (0 errors) · `fight-tempo` ·
    `fight-level` · `fight-variety` · `reach-check` · `threat-check` · **`action-detail`** · director + the kit gates, only problems printed;
    `--only <name>` to re-run one while fixing; never call them one by one) — all clean, or each kept line explained.
+   **Required on the part (unpop pass 2026-12-01, H2-E040: 483 POPIN):** once the fragment is in `pNN.json`, `part-gates --part N` must show
+   `pop-check` (POPIN / VANISH) and `fight-read` SLOW clean. Nobody appears / vanishes inside the picture: the dead "bursting out of the crowd"
+   = actor `enter: { from: "crowd" }`, out of a door / from behind a cut-out / running in from off-frame — never `hidden` + `show` in view.
+   Fixers (dry run first, then `--write`): `node pipeline/h2/unpop.mjs <ep> --parts N` (POPIN / VANISH), `unslow.mjs` (SLOW), `unjig.mjs` (JITTER).
 6. Preview `node pipeline/h2/preview.mjs <ep> --file h2/parts/_fight_<ID>.json --tag <id> --shots <≤ 4 ids> --at 0.15,0.4,0.65,0.9`
    (contact sheet first; full frames for a doubtful blow, a contact beat, a heap). LOOK and fix until it reads as one continuous,
    logical, decisive and DETAILED flow.
