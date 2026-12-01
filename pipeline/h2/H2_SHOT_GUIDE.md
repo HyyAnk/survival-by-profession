@@ -88,7 +88,8 @@ face: 1 | -1 | [tx, ty] (look at a point → profiles at the sides, backs in fro
 behavior: "idle" | "still" (H2-E010: arms hanging, slumped — the dead that stopped hearing; a phase into it lowers the arms over `blend` s) | "bang" | "crouch" | "move" (with go: {to, dur, at, spread, gait}), stagger, freeze:
 [[t0,t1]] (their clock stops: silence), jerk: [t] (heads snap to a sound), seed, who: [ids…] (fixed list) }`.
 Humans: `pose` (`stand`, `mix`, `sit_floor`, `lie_back` …), `expr`, `panic: true`. Keep crowds ≤ 30 figures.
-Walking in through a door / tunnel mouth (phase `enter`) and restless waiting (`restless`) → `guide/everyday-acting.md`; trailing a
+Walking in through a door / tunnel mouth (phase `enter`) and restless waiting (`restless`), depth sort / `layer: "back"`,
+crowd `look`, `phases` / `go.away` → `guide/everyday-acting.md`; trailing a
 moving object (`follow`, `trail`) → `guide/robots.md`.
 
 ### objects (stage space unless `front: true` = drawn above the actors)
@@ -187,95 +188,7 @@ a phone screen) or as a memory shot. Bubbles only for a character truly picturin
 
 > Moved to modules: `guide/animals-farm-site.md` (see `pipeline/h2/GUIDE_MODULES.md`).
 
-**Engine pass 2026-10-21 (after H2-E005) — use these instead of the old workarounds:**
-- **Vehicles**: `{ type: "vehicle", id, kind: "car"|"van"|"pickup"|"recovery"|"lorry"|"livestock"|"plough", x, y (wheels on the
-  ground), s?, face?, color?, cabColor?, glass? (0..1), moves: [{ at, dur, to: [x, y], ease? }] (reversing = moving against
-  `face`), run: [[t0,t1]] (shake + exhaust), lights: [[t0,t1]], beacon: [[t0,t1]] (flashing roof light: recovery, plough),
-  ramp: [[t, 0..1]] (livestock: 1 = rear ramp down on the ground, 0 = shut), z? }`. Riders: actors with `ride: <id>` and
-  `seat` — car `driver`/`passenger`, van `driver`, pickup `driver`/`bed`/`bed2`, recovery `driver`/`bed`, lorry/livestock
-  `driver`, plough `driver`/`back`/`back2`; they are drawn inside, seen through the window. When a vehicle painted on the plate
-  must move, frame the shot so the painted one is out of view (or cover it with a `shape` in the ground colour) and use a
-  code vehicle instead.
-- **Hinged doors and gates**: `{ type: "hinge", kind: "door"|"steel"|"field_gate"|"bars", x, y (hinge foot), w, h, side: 1|-1
-  (which way the free edge lies), open: [[t, 0..1]] (0 shut → 1 swung ~85°), toward?: true (swings toward the camera),
-  color?, shake?: [[t, dur, amp]], z? }` — sorted with the actors (people walk in front of / behind it). Two leaves = two
-  objects. Over a gate painted shut, cut the painted one out of the shot's frame or cover it.
-- **Turning a held prop over time**: step `propTo: { rot, dur, ease }` (degrees, + = clockwise in the figure's facing frame;
-  works on upright props too: a crook swung forward at an ankle ≈ `rot: 90`). `prop: {type, rot}` on a later step now
-  re-aims the same prop instead of being ignored.
-- **Pose mixer**: `pose: { legs: "kneel", arms: "reach_forward", lean?, ht?, bob?, sway?, view? }` (or `base: "…"` + one
-  part) — the legs/body height of one pose with the arms of another. New poses `kick` (near leg swung high forward) and
-  `hook_low` (both arms low forward: a crook hook, a jab).
-- **Moving with a cycle**: `go: { to, gait, cycle: "climb"|"wave"|"paddle"|"crawl"|…, rate?, cx? }` runs that cycle while
-  moving (phase from the distance, or `rate` cycles per second; `cx` = the ladder offset for `climb`). Animals: `go: { gait:
-  "climb" }` (or `cycle: "climb"`) scrambles up a ladder; pose `dangle` = carried / lowered on a strap (use `offWalk` + a rope).
-- **Crowds always depth-sort** with the actors, objects and occluders by their feet y (a herd you walk inside, a crowd behind
-  a gate). A crowd that must stay behind everything (a far view through a window) takes `layer: "back"`.
-
-**Engine pass 2 (2026-10-21):**
-- **Strides are calibrated**: each gait's stride is measured from its own leg swing and scales with the figure's size, so the
-  planted foot stays put for big and small (far) figures alike. Default speeds are unchanged (stage px/s): give a far,
-  small walker its own `speed` or `dur` so it does not race.
-- **Torch beam from the hand**: `beam { follow, from?: "hand"|"head", hand?, aim?: [x, y] | angle?, len?, spread? }` — comes
-  from the hand when the actor holds a `torch` (from the head for a head torch); `aim` points it at a stage point.
-- **Crowds turn their heads**: crowd `look: [{ at, to: "up"|"down"|"camera"|[x, y], dur?, spread? }]` — "every face turns up
-  to the glass" (`up`: they lean back and look up), "turns toward your voice" (`[x, y]`: they face it and tilt to it), one
-  after another over `spread` seconds. Works on animal crowds too (necks rise / turn).
-- **Actor head tilt**: step `head: deg` (− = looking up, + = down).
-- **Talking without a quoted line**: `expr: "talk"` or a step `chat: seconds` moves the mouth in a speech rhythm (reported
-  speech, someone explaining off-mic); `say` stays for quoted lines (lip-sync to the voice).
-- **No blinking**: actor `blink: false` (or a step `blink: false|true`) — a stare.
-- **Light check**: `node pipeline/run.mjs h2-light <ID> --scenes` before writing plates.json (the lights each place needs);
-  `h2-merge` reports plate light vs scene time shot by shot. A line that moves the time itself ("At dusk…", "Last night…")
-  sets `stage.light: "dusk"|"night"|…`.
-
-**Engine pass 3 (2026-10-21):**
-- **Several ground lines**: `plates_meta.<plate>.grounds` (or a one-off `stage.grounds`) = `[{ id, area: [x0,y0,x1,y1] |
-  poly: [[x,y]…], ground: [[y, px], [y, px]] }]` — a raised cow standing, a stair, a deck on the water, a rooftop. Feet inside
-  an area take its size; an actor (or crowd) with `ground: "<id>"` uses that line anywhere; a step `ground: "<id>" | null`
-  switches it (climbed up / stepped down). Parlour plates have `stalls` (the raised standing, s 3.1).
-  A STAIR flight: an entry with `line: [[x,y],[x,y]]` (bottom nosing → top nosing) and `steps: n` (count the treads on the
-  plate) — at motion 6 the feet stand on the treads (without `steps`: on the slope line).
-- **Size never jumps**: during a `go` the size blends from the take-off size to the landing size (an `arc` no longer shrinks the
-  figure); `go.ground` names the line at the landing.
-- **Resize over time**: step `resize: { scale: k | s: px-per-unit, dur, ease }` (× the plate size, or an absolute size now).
-- **Jumping / dropping down**: `go: { to, gait: "jump", dur?, arc?, ground? }` — an airborne tuck along an arc (default arc
-  ≈ 45 figure units), then a short landing crouch (`land: false` to skip) before the next pose. Poses `jump_air`, `land`.
-- **Props**: `hay_bale` (both hands, in front), `food_tray` (canteen tray, both hands), `blanket` (folded, both hands),
-  `key_ring`, `chain` (hanging, with a padlock), `hose_nozzle`; body item `blanket` (wrapped over the shoulders: cast
-  variants `you@blanket`, `esme@blanket`); `prop: { type, hand: "mouth" }` holds a prop in the teeth (a torch while climbing —
-  a `beam` follows it from the mouth).
-- **Coloured pours**: `water { …, color, core }` — grain `#d9b75e`/`#f4e2a6`, diesel `#c8322a`/`#f08a6a`, milk `#f4f2ec`.
-- **Rope styles**: `rope { style: "chain" }` (steel links: a chained gate, a chain across doors) and `style: "hose"` (a black
-  rubber hose from a tank tap to a hand).
-
-**Engine pass 4 (2026-10-21):**
-- **Anonymous people as actors**: `who: "generic"` (+ `seed`, + `key` when there are several) or `who: "g<seed>"` (the same
-  person as generic crowd member <seed>) is a full actor — `do` steps, props, `say`/`chat`, poses. Generic actors (only
-  they) take `dress: { hair, headwear, body, face, height }` to look like someone specific: the grandfather in a memory
-  (grey `flat_cap`, white `beard`, brown coat), a passer-by in a red coat. Never use `dress` to restyle the approved cast.
-- **Crowds change behaviour in a shot**: `phases: [{ at, behavior, go?, face?, pose?, panic?, expr? }]` after the crowd's own
-  `behavior`/`go` — each phase picks up where the crowd was (a move stops where they got to when the next phase starts);
-  `go.at` is relative to the phase. `go.away: [x, y]` (+ `dist`) scatters every member away from a point (a flock bolting, a
-  crowd fleeing a bite) instead of toward `go.to`. Works for zombie, human and animal crowds; `look`, `jerk`, `freeze` still
-  apply on top. A crowd that finished a move keeps facing the way it went.
-
-**Engine pass 5 (2026-10-21):**
-- **Partial occlusion — `sink`**: an actor (field or step) or a crowd takes `sink: depth` (0..1 of a person's height hidden
-  from the feet up) or `{ depth, edge: "straight"|"grass"|"leaves"|"crowd"|"water", to?, at?, dur? }` (`to` sinks / rises over
-  time: crouching down into the maize, wading out of a pond). The cut follows the figure. Use it only where something in
-  the picture explains it (stalks, bushes, a pond, a packed crowd in front) — on open ground it reads as cut-off legs.
-  Occluders still do the solid things (counters, cars); `z` on an actor still forces it in front of / behind an occluder.
-- **Phone signal**: `phone_ui { signal: 0..4 | [[t, n], …], notice: { text, at, until? } }` — the bars change on their beat;
-  at 0 they grey out and the line under the contact reads "No service"; `notice` puts a grey pill across the chat ("Call
-  failed", "Message not sent").
-- **Flashes of other plates in one shot**: `stage.flash: [{ at, dur, plate, cam?: { from: [x,y,z], to: [x,y,z] }, look?:
-  "memory" }]` — quick cut-ins of other places inside one narration line ("the hooter, the stair, the sale ring, the
-  parlour"), plate only (no figures), ≥ 1 s each (no FLASH CUT), the stage underneath carries on.
-- **Moving shapes**: `shape { d, …, keys: [[t, { x?, y?, rot?, scale?, alpha? }], …], origin?, ease? }` — a plank swung onto a
-  window, a board sliding, a sign falling.
-- **Mouths on beards**: a bearded face now opens a small skin-coloured patch round the mouth when it talks or gapes, so the
-  mouth reads on the beard (no change for faces without a beard).
+> Engine passes 1–5 (2026-10-21) moved to modules: `guide/vehicles.md`, `guide/locks.md` (`hinge` box form), `guide/everyday-acting.md`, `guide/climbing.md` (`grounds`, stairs, jumps), `guide/darkness.md`, `guide/camera-depth.md` (`sink`), `guide/water.md`, `guide/set-pieces.md`, `guide/cast-items.md`.
 
 > Moved to modules: `guide/boats.md` (see `pipeline/h2/GUIDE_MODULES.md`).
 
@@ -438,7 +351,7 @@ behind it); feet y > `z` = in front. Rules: hug the object tightly (a loose poly
 next to it); only solid things with a clear front edge (counter, desk front, car body, bus side, bed, railing panel,
 boat hull, foreground reeds/plants, door frames); `z` = the object's front base line on the floor; glass = `alpha`
 0.35–0.5 (+ a faint `tint`) so people behind it read as "behind glass". A shot can drop one with
-`stage.fgOff: ["desk"]` or add a one-off with `stage.fg: [...]`. Check with preview: nobody's feet vanish where
+`stage.fgOff: ["desk"]` or add a one-off with `stage.fg: [...]`. Hidden only from the feet up by stalks / water / a packed crowd = `sink` (`guide/camera-depth.md`). Check with preview: nobody's feet vanish where
 they should not. Open railings (stairs, decks, landings; H2-E036): never one polygon round the railing (it hides people
 behind the gaps) — measure handrails / posts / stringers into `h2/rails/<name>.json` and build them with
 `python pipeline/h2/rail-fg.py <ep dir> h2/rails/<name>.json --plates <plate>[,twins]` (one fg polygon per group, gaps open).
@@ -472,42 +385,7 @@ one). Ep. 1's open case file has a loud CASE OPEN stamp and the narrator's "Case
 stage action after it), `scorecard` + `fileclosed` (Ep. 2) and `fileopen` (Ep. 1's open case file). Ep. 1's last part
 still gets the top-level `portrait` stage: it becomes the photo on the open case file.
 
-**Engine pass (H2-E008, 2026-10-22):**
-- **Haul truck** `{ type: "vehicle", kind: "haul", id, x, y (wheels on the ground — or the lake bottom: wheels may stand in
-  water), s?, face?, moves, run, lights, flash: [[t0, t1, rate?]] }`: a two-storey mine haul truck (900 × 470 rig units: a
-  person = 100), yellow, tipper body over the rear wheels, canopy over the cab, the cab up on the front deck reached by a steep
-  steel ladder from the front bumper (ladder foot at rig [432, 0], top [392, -300] — climbers use these × s), deck rail. `flash`
-  = the blast code on its roof work lights (three short, one long, repeating; `rate` 2 = twice as fast) with a big halo that
-  reads even when the truck is tiny (far shots: s 0.03–0.08). Seats `cab` (standing at the wheel behind the windscreen) and
-  `deck` / `deck2` (the open front walkway left / right of the cab: drawn IN FRONT of the body). Any `vehicle` takes `water: <stage y>`:
-  everything below that y is cut away (wheels standing in a lake). Moss is never painted on a plate: always this object. **Helicopter** `kind: "heli"` (small, no wheels; `y` = its belly
-  in the sky; `moves` to fly it; the rotor spins while `run` or always when no `run`).
-- **The blast code on any light**: `glow` objects take `code: true | rate` → the glow follows the three-short-one-long pattern
-  from its `at` (a phone flashed back from the roof, the truck's lights when the truck itself is off screen).
-- **Props** (rig.js): `megaphone`, `fire_extinguisher`, `bar_stool` (both swung like clubs along the forearm), `rifle`, `candle`
-  (upright; add a small warm `glow` that follows the hand for its light), `jug`, the five pictogram cards `card_water`,
-  `card_danger`, `card_quiet`, `card_come`, `card_no` (held up upright: white card, thick black pictogram, no letters), and
-  `hard_hat_lamp` (Oduya's orange helmet with its lamp: carried by the brim, or a FREE prop lying on the floor; add a `glow`/
-  `beam` for the lamp). Body item `drawing_tube` (a long cardboard tube slung on the back). W01 crowd mix `quarry` (the dusty
-  dead of the quarry: overalls grey/orange, hard hats, opening-party dress and grey suit, plain street dead).
-
-**Engine pass (H2-E007, 2026-10-22):**
-- **Ambulance** `{ type: "vehicle", kind: "ambulance", id, x, y (wheels on the ground), s?, face?, moves, run, lights,
-  beacon: [[t0, t1]] (the two roof beacons flash blue), rear: [[t, 0..1]] (the back doors at the left end: 0 = shut, 1 = wide
-  open, dark empty body), z? }`: a white box ambulance (320 × 176 rig units: a person = 100; ≈ 6.5 m long, 2.8 m tall — size it
-  from the plate's ground line), cab to the right, a red side band (as the painted Kiln Lane ambulances). Seats `driver` (behind the windscreen) and `back`.
-  A silent roll = `moves` with no `run`; driving = `moves` + `run`; turning round = `face`.
-- **Headwear** `mortarboard` (graduates: black square board + skull cap) and `bonnet` (the dean's soft velvet bonnet). **Body**
-  `chest_lamp` (a small red bike lamp clipped to the chest with a red glow; `color`).
-- **Props** (rig.js): upright (CARRY) `roses` (a bunch of yellow roses in a paper cone), `kit_bag` (big orange paramedic bag),
-  `tablecloth` (white cloth hanging from the hand — waved), `oil_bottle`, `iv_bag` (a fluid bag with its line), `crate` (in both
-  hands); along the forearm `mic_stand` (the base forward — jabbed); FREE floor props `stretcher` (wheeled trolley stretcher: a
-  lying figure goes on top, feet line ≈ the mattress) and `carry_chair` (tracked evacuation chair, handles at the back = left;
-  a sitting figure on it; move chair and rider with the same `moves`).
-- **Crowds**: generic_humans entries may carry a 3rd "extra fields" object (graduation gowns = `["jacket", "#1b1b1b",
-  { "length": "coat" }]`). W01 mixes `campus` (the dead in black graduation gowns, mortarboards, library staff with lanyards),
-  `hospital` (nurses in blue scrubs `zh_nurse`, a porter in white `zh_porter`, a patient in a dressing gown `zh_patient`) and
-  `crew` (ambulance crews in green uniforms `zk_crew`).
+> Engine passes H2-E008 / H2-E007 (2026-10-22) moved to modules: `guide/vehicles.md` (haul truck, heli, ambulance), `guide/darkness.md` (glow `code`), `guide/cast-items.md` (props, headwear, crowd mixes).
 
 ## 6. Motion layer, marks and code diagrams (2026-10-17, both methods)
 

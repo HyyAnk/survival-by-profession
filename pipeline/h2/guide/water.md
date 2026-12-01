@@ -227,3 +227,10 @@ Foley (`H2Stage.E040B.events` → `pipeline/h2/foley.mjs`): `e40-brake-clunk`, `
 `rs-rope-creak` (rope walks), `splash-body` (go_under), `e40-oar-knock`. Limits: the leaves have no water cut of their own (they stand on the sea's
 line); the swept herd is drawn by the crowd hook (no fight-gen / kill counting — a mass kill by the tide is metadata); `rope_walk` needs a rope
 with array ends.
+
+## Coloured pours on the `water` jet (engine pass 3, 2026-10-21)
+
+(moved here verbatim from the core `H2_SHOT_GUIDE.md` on 2026-12-01.)
+
+**Engine pass 3 (2026-10-21):**
+- **Coloured pours**: `water { …, color, core }` — grain `#d9b75e`/`#f4e2a6`, diesel `#c8322a`/`#f08a6a`, milk `#f4f2ec`.

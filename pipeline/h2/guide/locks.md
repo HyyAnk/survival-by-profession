@@ -127,3 +127,13 @@ a padlock picked, a keypad with one wrong code, a hasp pried off), `locks_more.j
 `node pipeline/h2/preview.mjs episodes/H2-E018_teacher_zombie --file h2/_demo/locks_<name>.json --tag locks_<name>`; gate
 `node pipeline/h2/lock-check.mjs episodes/H2-E018_teacher_zombie --demo episodes/H2-E018_teacher_zombie/h2/_demo/locks_<name>.json`.
 Regress set `lk_check`.
+
+## Hinged doors and gates — `hinge` box form (engine pass 2026-10-21)
+
+(moved here verbatim from the core `H2_SHOT_GUIDE.md` on 2026-12-01.)
+
+**Engine pass 2026-10-21 (after H2-E005) — use these instead of the old workarounds:**
+- **Hinged doors and gates**: `{ type: "hinge", kind: "door"|"steel"|"field_gate"|"bars", x, y (hinge foot), w, h, side: 1|-1
+  (which way the free edge lies), open: [[t, 0..1]] (0 shut → 1 swung ~85°), toward?: true (swings toward the camera),
+  color?, shake?: [[t, dur, amp]], z? }` — sorted with the actors (people walk in front of / behind it). Two leaves = two
+  objects. Over a gate painted shut, cut the painted one out of the shot's frame or cover it.
