@@ -75,6 +75,15 @@ function resolve(row, cs) {
   if (!handTake && off > 0 && (ca.x !== pa.x || ca.y !== pa.y)) return { pa, ca, off, ps, cont: true };
   return { pa, ca, off, ps };
 }
+// one mount of the shot as planned serves every row of it (camera, scale, state); a figure already edited here gets a fresh one
+const BASE = new Map();
+function baseMount(cs, st, key) {
+  const b = BASE.get(cs.id), edited = b && b.edited.has(key);
+  if (b && !edited) return b.S;
+  const { S } = mountOf(cs, clone(st));
+  if (!b) BASE.set(cs.id, { S, edited: new Set() }); else if (edited) return S;
+  return S;
+}
 function mountOf(cs, stage) { const s2 = { ...cs, stage }; return { s2, S: E.mountShot(s2, cs.end - cs.start) }; }
 function stateAt(S, cs, key, t) { E.render(S, t, cs.start + t); const A = S.actors[key]; return { A, c: A && A.cur, r: camRect(S).r }; }
 function rowsFor(cs, stage, key) { return popScan(E, [{ ...cs, stage }], { collapsed: true, keys: new Set([key]) }).rows; }
@@ -114,7 +123,7 @@ function doorPoints(plate, st, p, fh, t) {
 // ---------------------------------------------------------------- POPIN candidates
 function popinEdits(row, cs, ctx) {
   const st = cs.stage, Ts = row.takeT, ca = ctx.ca, eds = [];
-  const { S } = mountOf(cs, clone(st));
+  const S = baseMount(cs, st, row.who);
   const z0 = stateAt(S, cs, row.who, Ts + 0.03); if (!z0.c) return eds;
   const A = z0.A, isZ = A.spec.kind === "zombie", fh = fhOf(A, z0.c);
   const steps = (ca.do || []).filter((q) => typeof q.t === "number").sort((a, b) => a.t - b.t);
@@ -153,7 +162,7 @@ function popinEdits(row, cs, ctx) {
 // ---------------------------------------------------------------- VANISH candidates
 function vanishEdits(row, cs, ctx) {
   const st = cs.stage, Th = row.takeT, ca = ctx.ca, eds = [];
-  const { S } = mountOf(cs, clone(st));
+  const S = baseMount(cs, st, row.who);
   const z0 = stateAt(S, cs, row.who, Math.max(0, Th - 0.04)); if (!z0.c) return eds;
   const A = z0.A, c = z0.c, isZ = A.spec.kind === "zombie", fh = fhOf(A, c);
   const rem = [{ t: Th, k: "hide" }];
@@ -196,7 +205,7 @@ for (const [mid, list] of byShot) {
     const ctx = resolve(row, { ...cs, stage: work });
     if (!ctx) { hand.push({ ...row, why: "actor not found in the part file" }); continue; }
     if (ctx.cont) { hand.push({ ...row, why: "actor continues from an earlier shot of a fused take" }); continue; }
-    const before = rowsFor(cs, work, row.who).length;
+    const before = list.filter((r) => r.who === row.who).length - fixed.filter((f) => f.master === mid && f.who === row.who).length;
     let eds = [];
     try { eds = row.code === "POPIN" ? popinEdits(row, { ...cs, stage: work }, ctx) : vanishEdits(row, { ...cs, stage: work }, ctx); } catch (e) { hand.push({ ...row, why: `rule error: ${e.message}` }); continue; }
     let ok = null;
@@ -215,7 +224,8 @@ for (const [mid, list] of byShot) {
     if (!pa.__orig) Object.defineProperty(pa, "__orig", { value: clone(pa), enumerable: false });
     applyEdit(pa, ok, ctx.off);
     touched.add(ctx.ps.f);
-    fixed.push({ id: row.id, who: row.who, code: row.code, t: row.t, rule: ok.rule });
+    fixed.push({ id: row.id, master: mid, who: row.who, code: row.code, t: row.t, rule: ok.rule });
+    if (BASE.get(mid)) BASE.get(mid).edited.add(row.who);
     console.log(`  ${row.code.padEnd(6)} ${row.id.padEnd(14)} ${mmss(row.t)} ${String(row.who).padEnd(12)} → ${ok.rule}`);
   }
 }

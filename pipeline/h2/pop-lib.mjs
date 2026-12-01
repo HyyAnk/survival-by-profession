@@ -19,7 +19,7 @@ export async function checkPlan(dir, opts = {}) {
   for (const t of plan.shots) if (t.stage && t.stage.take && t.stage.take.auto) t.stage = strip(t.stage);
   for (const P of Object.values(over)) for (const q of expandTakes(P.shots || [], byId)) {
     const t = byId[q.id]; if (!t) continue;
-    if (q.stage !== undefined) t.stage = q.stage;
+    if (q.stage !== undefined) t.stage = JSON.parse(JSON.stringify(q.stage)); // a copy: fuse / carry below must never write into the part files
     if (q.cut !== undefined) t.cut = q.cut; else delete t.cut;
   }
   const cast = JSON.parse(fs.readFileSync(path.join(dir, "h2", "cast.json"), "utf8"));
