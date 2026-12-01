@@ -30,6 +30,17 @@ The bar: `pipeline/h2/guide/action-detail.md` (owner 2026-11-19: "mass kills and
 4. Write ONLY `h2/parts/_fight_<ID>.json` = `{ "part": N, "shots": [ …every shot id of your range… ] }` (+ a generator
    `h2/fights/<ID>_gen.mjs` — edit it and re-run, never the JSON by hand afterwards; + `h2/fights/<shot>.fight.json` for fight-gen;
    + `h2/inserts.d/<ID>.json`; + `diagram_art` for a RULE card in the range). Stages at the episode's motion level.
+   **The generator imports `pipeline/h2/fight-kit.mjs` — never re-write its helpers** (token pass 2026-12-01; the header comment of
+   `fight-kit.mjs` is its whole manual, read only that):
+   ```js
+   import { fightKit, r, r2, cam, run, walk, sneak, shamble, sprint, headKill, gunfire, lying } from "../../../../pipeline/h2/fight-kit.mjs";
+   const K = fightKit(import.meta.url, { id: "<ID>", stage: { motion: <level>, framing: "full" } });
+   const { DUR, ST, shots, S, settle, at, here, fc } = K;          // S(id, stage, sfx, top) · settle(sh) → ST · at/here/fc(key)
+   const Z = K.roster({ d1: { who, x, y, face }, … });              // Z(k, steps, o) · Z.KEYS · Z.DOWN / Z.GONE · Z.down(k, style) · Z.alive()
+   …  K.write({ part: N, note, scenes });  K.endState(["you", …Z.KEYS]);
+   ```
+   Write in the generator only what is this scene's: cast factories, loadouts, plate constants, the dead, crowds, the shots.
+   Change the generator with **Edit** (small diffs) and re-run it — never re-Write the whole 30–70 KB file after the first draft.
 5. Gates in ONE call: `node pipeline/h2/part-gates.mjs <ep> --file h2/parts/_fight_<ID>.json` (runs `validate` (0 errors) · `fight-tempo` ·
    `fight-level` · `fight-variety` · `reach-check` · `threat-check` · **`action-detail`** · director + the kit gates, only problems printed;
    `--only <name>` to re-run one while fixing; never call them one by one) — all clean, or each kept line explained.

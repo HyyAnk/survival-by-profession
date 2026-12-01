@@ -14,3 +14,4 @@ Token discipline (every turn re-reads your whole context, so what you load early
 - Gates: ONE call — `node pipeline/h2/part-gates.mjs <ep> --part N` (or `--file h2/parts/<fragment>.json`) runs every gate the part needs and prints only problems; re-run a single gate (`--only name`) while fixing it. Do not call the gates one by one.
 - Images stay in your context for every later turn (≈ 1.6k tokens × every turn after it): get the gates clean first and look late; open each contact sheet once; after a fix re-preview ONLY the changed shots under a new tag (`--shots a,b --tag pNN_b`) and never re-open a sheet whose shots did not change; a single frame only for one doubtful shot.
 - Long command output: `| tail -n 40`.
+- Your generator imports `pipeline/h2/fight-kit.mjs` (settle / S / at / here / gait steps / roster of the dead / write — FIGHT_BRIEF step 4); never re-type those helpers. After the first draft change the generator with Edit, never re-Write the whole file.
