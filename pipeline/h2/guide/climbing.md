@@ -241,3 +241,20 @@ mantle (its own `rail-rattle`).
   fall needs the hero's `pull_over` (pass C `over_rail` folds a body over the END rail instead).
 - Demo `episodes/H2-E037_electrician_zombie/h2/_engine_D/e037D1_gen.mjs` → `e037D1_demo.json` (`D1_wide` / `D1_close` / `D1_fall` on
   `mainaisle_floor_lit`, `D1_high` on `mainaisle_lift_lit`, `D1_already` = the +x end, no kicks); report `_engine_D/engine_report_D1.md`.
+
+## Ground lines, stairs, size blending, resize, jumps (engine pass 3, 2026-10-21)
+
+(moved here verbatim from the core `H2_SHOT_GUIDE.md` on 2026-12-01.)
+
+**Engine pass 3 (2026-10-21):**
+- **Several ground lines**: `plates_meta.<plate>.grounds` (or a one-off `stage.grounds`) = `[{ id, area: [x0,y0,x1,y1] |
+  poly: [[x,y]…], ground: [[y, px], [y, px]] }]` — a raised cow standing, a stair, a deck on the water, a rooftop. Feet inside
+  an area take its size; an actor (or crowd) with `ground: "<id>"` uses that line anywhere; a step `ground: "<id>" | null`
+  switches it (climbed up / stepped down). Parlour plates have `stalls` (the raised standing, s 3.1).
+  A STAIR flight: an entry with `line: [[x,y],[x,y]]` (bottom nosing → top nosing) and `steps: n` (count the treads on the
+  plate) — at motion 6 the feet stand on the treads (without `steps`: on the slope line).
+- **Size never jumps**: during a `go` the size blends from the take-off size to the landing size (an `arc` no longer shrinks the
+  figure); `go.ground` names the line at the landing.
+- **Resize over time**: step `resize: { scale: k | s: px-per-unit, dur, ease }` (× the plate size, or an absolute size now).
+- **Jumping / dropping down**: `go: { to, gait: "jump", dur?, arc?, ground? }` — an airborne tuck along an arc (default arc
+  ≈ 45 figure units), then a short landing crouch (`land: false` to skip) before the next pose. Poses `jump_air`, `land`.

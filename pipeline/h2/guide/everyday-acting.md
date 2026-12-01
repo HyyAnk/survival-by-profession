@@ -552,3 +552,46 @@ rocked ±7 every 0.6 s, the head snapping left / right every 0.5 s.
   drops it outright where no dead is in the shot; backups `h2/parts/_bak_unjig_pNN.json`). Two different poses repeated (wind / blow,
   pull / reach) are work done twice — never a jitter. Helpers `pipeline/h2/brace.mjs`.
 
+## Acting basics: prop turn, pose mixer, cycles on the move, strides, head tilt, talk, stare (engine passes 2026-10-21)
+
+(moved here verbatim from the core `H2_SHOT_GUIDE.md` on 2026-12-01.)
+
+**Engine pass 2026-10-21 (after H2-E005) — use these instead of the old workarounds:**
+- **Turning a held prop over time**: step `propTo: { rot, dur, ease }` (degrees, + = clockwise in the figure's facing frame;
+  works on upright props too: a crook swung forward at an ankle ≈ `rot: 90`). `prop: {type, rot}` on a later step now
+  re-aims the same prop instead of being ignored.
+- **Pose mixer**: `pose: { legs: "kneel", arms: "reach_forward", lean?, ht?, bob?, sway?, view? }` (or `base: "…"` + one
+  part) — the legs/body height of one pose with the arms of another. New poses `kick` (near leg swung high forward) and
+  `hook_low` (both arms low forward: a crook hook, a jab).
+- **Moving with a cycle**: `go: { to, gait, cycle: "climb"|"wave"|"paddle"|"crawl"|…, rate?, cx? }` runs that cycle while
+  moving (phase from the distance, or `rate` cycles per second; `cx` = the ladder offset for `climb`). Animals: `go: { gait:
+  "climb" }` (or `cycle: "climb"`) scrambles up a ladder; pose `dangle` = carried / lowered on a strap (use `offWalk` + a rope).
+
+**Engine pass 2 (2026-10-21):**
+- **Strides are calibrated**: each gait's stride is measured from its own leg swing and scales with the figure's size, so the
+  planted foot stays put for big and small (far) figures alike. Default speeds are unchanged (stage px/s): give a far,
+  small walker its own `speed` or `dur` so it does not race.
+- **Actor head tilt**: step `head: deg` (− = looking up, + = down).
+- **Talking without a quoted line**: `expr: "talk"` or a step `chat: seconds` moves the mouth in a speech rhythm (reported
+  speech, someone explaining off-mic); `say` stays for quoted lines (lip-sync to the voice).
+- **No blinking**: actor `blink: false` (or a step `blink: false|true`) — a stare.
+
+## Crowds: depth sort, heads turning, phases and scatter (engine passes 2026-10-21)
+
+(moved here verbatim from the core `H2_SHOT_GUIDE.md` on 2026-12-01.)
+
+**Engine pass 2026-10-21 (after H2-E005) — use these instead of the old workarounds:**
+- **Crowds always depth-sort** with the actors, objects and occluders by their feet y (a herd you walk inside, a crowd behind
+  a gate). A crowd that must stay behind everything (a far view through a window) takes `layer: "back"`.
+
+**Engine pass 2 (2026-10-21):**
+- **Crowds turn their heads**: crowd `look: [{ at, to: "up"|"down"|"camera"|[x, y], dur?, spread? }]` — "every face turns up
+  to the glass" (`up`: they lean back and look up), "turns toward your voice" (`[x, y]`: they face it and tilt to it), one
+  after another over `spread` seconds. Works on animal crowds too (necks rise / turn).
+
+**Engine pass 4 (2026-10-21):**
+- **Crowds change behaviour in a shot**: `phases: [{ at, behavior, go?, face?, pose?, panic?, expr? }]` after the crowd's own
+  `behavior`/`go` — each phase picks up where the crowd was (a move stops where they got to when the next phase starts);
+  `go.at` is relative to the phase. `go.away: [x, y]` (+ `dist`) scatters every member away from a point (a flock bolting, a
+  crowd fleeing a bite) instead of toward `go.to`. Works for zombie, human and animal crowds; `look`, `jerk`, `freeze` still
+  apply on top. A crowd that finished a move keeps facing the way it went.

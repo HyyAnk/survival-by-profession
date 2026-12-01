@@ -633,3 +633,35 @@ twin (board-check TWIN). board-check and cross-check stay clean.
 - `H2Stage.E037B.bucketWalls(S, id, t, seat?)` → `{ front|back|left|right: { rim, out, seen } }` (screen points) to place `to` / `via`.
 - Foley: the climb + the landing ride the boarding events (`climb`, `land`). Demo `episodes/H2-E037_electrician_zombie/h2/_engine_C/`
   shots `C1_out` (sh_s8_029 rebuilt: both of them over the rim, via the barrier top, onto the deck) and `C1_in`.
+
+## Code vehicles: car … plough, haul truck, helicopter, ambulance (engine passes 2026-10-21/22)
+
+(moved here verbatim from the core `H2_SHOT_GUIDE.md` on 2026-12-01.)
+
+**Engine pass 2026-10-21 (after H2-E005) — use these instead of the old workarounds:**
+- **Vehicles**: `{ type: "vehicle", id, kind: "car"|"van"|"pickup"|"recovery"|"lorry"|"livestock"|"plough", x, y (wheels on the
+  ground), s?, face?, color?, cabColor?, glass? (0..1), moves: [{ at, dur, to: [x, y], ease? }] (reversing = moving against
+  `face`), run: [[t0,t1]] (shake + exhaust), lights: [[t0,t1]], beacon: [[t0,t1]] (flashing roof light: recovery, plough),
+  ramp: [[t, 0..1]] (livestock: 1 = rear ramp down on the ground, 0 = shut), z? }`. Riders: actors with `ride: <id>` and
+  `seat` — car `driver`/`passenger`, van `driver`, pickup `driver`/`bed`/`bed2`, recovery `driver`/`bed`, lorry/livestock
+  `driver`, plough `driver`/`back`/`back2`; they are drawn inside, seen through the window. When a vehicle painted on the plate
+  must move, frame the shot so the painted one is out of view (or cover it with a `shape` in the ground colour) and use a
+  code vehicle instead.
+
+**Engine pass (H2-E008, 2026-10-22):**
+- **Haul truck** `{ type: "vehicle", kind: "haul", id, x, y (wheels on the ground — or the lake bottom: wheels may stand in
+  water), s?, face?, moves, run, lights, flash: [[t0, t1, rate?]] }`: a two-storey mine haul truck (900 × 470 rig units: a
+  person = 100), yellow, tipper body over the rear wheels, canopy over the cab, the cab up on the front deck reached by a steep
+  steel ladder from the front bumper (ladder foot at rig [432, 0], top [392, -300] — climbers use these × s), deck rail. `flash`
+  = the blast code on its roof work lights (three short, one long, repeating; `rate` 2 = twice as fast) with a big halo that
+  reads even when the truck is tiny (far shots: s 0.03–0.08). Seats `cab` (standing at the wheel behind the windscreen) and
+  `deck` / `deck2` (the open front walkway left / right of the cab: drawn IN FRONT of the body). Any `vehicle` takes `water: <stage y>`:
+  everything below that y is cut away (wheels standing in a lake). Moss is never painted on a plate: always this object. **Helicopter** `kind: "heli"` (small, no wheels; `y` = its belly
+  in the sky; `moves` to fly it; the rotor spins while `run` or always when no `run`).
+
+**Engine pass (H2-E007, 2026-10-22):**
+- **Ambulance** `{ type: "vehicle", kind: "ambulance", id, x, y (wheels on the ground), s?, face?, moves, run, lights,
+  beacon: [[t0, t1]] (the two roof beacons flash blue), rear: [[t, 0..1]] (the back doors at the left end: 0 = shut, 1 = wide
+  open, dark empty body), z? }`: a white box ambulance (320 × 176 rig units: a person = 100; ≈ 6.5 m long, 2.8 m tall — size it
+  from the plate's ground line), cab to the right, a red side band (as the painted Kiln Lane ambulances). Seats `driver` (behind the windscreen) and `back`.
+  A silent roll = `moves` with no `run`; driving = `moves` + `run`; turning round = `face`.

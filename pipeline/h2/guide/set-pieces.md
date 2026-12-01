@@ -3424,3 +3424,21 @@ shake; `stage.slowmo` works with all of it. Foley `shock-thump` with `ring`.
 firelight round the fires (`warm` multiplies the lit ground orange — the burnt twin is painted by day —, `grade` lifts it) and firelight on
 the bodies / darkness pools. Pair with `stage.dark { k: 0.84, auto: true, pool: 1.2 }` on the day-painted `switchyard_burnt`. Foley
 `fire-roar`, `metal-cool-tick`.
+
+## Rope styles, phone signal, flashes of other plates, moving shapes (engine passes 3 + 5, 2026-10-21)
+
+(moved here verbatim from the core `H2_SHOT_GUIDE.md` on 2026-12-01.)
+
+**Engine pass 3 (2026-10-21):**
+- **Rope styles**: `rope { style: "chain" }` (steel links: a chained gate, a chain across doors) and `style: "hose"` (a black
+  rubber hose from a tank tap to a hand).
+
+**Engine pass 5 (2026-10-21):**
+- **Phone signal**: `phone_ui { signal: 0..4 | [[t, n], …], notice: { text, at, until? } }` — the bars change on their beat;
+  at 0 they grey out and the line under the contact reads "No service"; `notice` puts a grey pill across the chat ("Call
+  failed", "Message not sent").
+- **Flashes of other plates in one shot**: `stage.flash: [{ at, dur, plate, cam?: { from: [x,y,z], to: [x,y,z] }, look?:
+  "memory" }]` — quick cut-ins of other places inside one narration line ("the hooter, the stair, the sale ring, the
+  parlour"), plate only (no figures), ≥ 1 s each (no FLASH CUT), the stage underneath carries on.
+- **Moving shapes**: `shape { d, …, keys: [[t, { x?, y?, rot?, scale?, alpha? }], …], origin?, ease? }` — a plank swung onto a
+  window, a board sliding, a sign falling.

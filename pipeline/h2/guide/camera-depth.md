@@ -130,3 +130,19 @@ Motion 31 now changes only the sound: J-cut / L-cut ambience across scene cuts (
   fights look wrong to the owner ("camera rung và nghiêng trong chiến đấu ... không hợp lý, bỏ"). The engine no longer drifts or tilts a
   shot by itself and ignores any written `cam.handheld` (H2-E040's parts still carry it). Never plan it; camera grammar stays §4 of the
   core guide (still camera on blows; `fx.shake` only for collapses / big world events; `cam.roll` only for a tilting cab).
+
+## Light check, partial occlusion `sink` (engine passes 2026-10-21)
+
+(moved here verbatim from the core `H2_SHOT_GUIDE.md` on 2026-12-01.)
+
+**Engine pass 2 (2026-10-21):**
+- **Light check**: `node pipeline/run.mjs h2-light <ID> --scenes` before writing plates.json (the lights each place needs);
+  `h2-merge` reports plate light vs scene time shot by shot. A line that moves the time itself ("At dusk…", "Last night…")
+  sets `stage.light: "dusk"|"night"|…`.
+
+**Engine pass 5 (2026-10-21):**
+- **Partial occlusion — `sink`**: an actor (field or step) or a crowd takes `sink: depth` (0..1 of a person's height hidden
+  from the feet up) or `{ depth, edge: "straight"|"grass"|"leaves"|"crowd"|"water", to?, at?, dur? }` (`to` sinks / rises over
+  time: crouching down into the maize, wading out of a pond). The cut follows the figure. Use it only where something in
+  the picture explains it (stalks, bushes, a pond, a packed crowd in front) — on open ground it reads as cut-off legs.
+  Occluders still do the solid things (counters, cars); `z` on an actor still forces it in front of / behind an occluder.

@@ -84,3 +84,15 @@ WARN (the engine's own). Validate prints `dark:` warnings from the mount.
 
 Demo: `episodes/H2-E030_unemployed_zombie/h2/_demo/dark_demo.json` (plate `basement_dark`: `dark_sweep` torch reveal, `dark_tube` a
 ceiling tube stuttering on, `dark_headtorch`, `dark_muzzle` rounds lighting the corridor).
+
+## Torch beam from the hand, the blast code on a glow (engine passes 2026-10-21/22)
+
+(moved here verbatim from the core `H2_SHOT_GUIDE.md` on 2026-12-01.)
+
+**Engine pass 2 (2026-10-21):**
+- **Torch beam from the hand**: `beam { follow, from?: "hand"|"head", hand?, aim?: [x, y] | angle?, len?, spread? }` — comes
+  from the hand when the actor holds a `torch` (from the head for a head torch); `aim` points it at a stage point.
+
+**Engine pass (H2-E008, 2026-10-22):**
+- **The blast code on any light**: `glow` objects take `code: true | rate` → the glow follows the three-short-one-long pattern
+  from its `at` (a phone flashed back from the roof, the truck's lights when the truck itself is off screen).

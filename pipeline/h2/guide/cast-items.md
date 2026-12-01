@@ -1755,3 +1755,44 @@ Code: `channel/h2/src/rig/99f_e039_act2.js` (props / poses) + `src/stage/99r_e03
   (eyes closed, no puff, no blood) · `haft` = one butt / haft blow to the head, he drops. Works at any motion level.
 - Step **`fork_lift: { to? (1), dur? (1.2), veh? }`** / **`fork_tilt: { deg? (−8), dur? (0.8), veh? }`** on a forklift's driver (vehicles.md).
 - Body items already in the kit for these beats: `arm_sling` (Day 57–60), `limp_arm { hand }` (the arm hanging useless), `wrist_rope` prop.
+
+## Cast items of the early passes: props, generic actors + `dress`, beard mouths, E008 + E007 kit (2026-10-21/22)
+
+(moved here verbatim from the core `H2_SHOT_GUIDE.md` on 2026-12-01.)
+
+**Engine pass 3 (2026-10-21):**
+- **Props**: `hay_bale` (both hands, in front), `food_tray` (canteen tray, both hands), `blanket` (folded, both hands),
+  `key_ring`, `chain` (hanging, with a padlock), `hose_nozzle`; body item `blanket` (wrapped over the shoulders: cast
+  variants `you@blanket`, `esme@blanket`); `prop: { type, hand: "mouth" }` holds a prop in the teeth (a torch while climbing —
+  a `beam` follows it from the mouth).
+
+**Engine pass 4 (2026-10-21):**
+- **Anonymous people as actors**: `who: "generic"` (+ `seed`, + `key` when there are several) or `who: "g<seed>"` (the same
+  person as generic crowd member <seed>) is a full actor — `do` steps, props, `say`/`chat`, poses. Generic actors (only
+  they) take `dress: { hair, headwear, body, face, height }` to look like someone specific: the grandfather in a memory
+  (grey `flat_cap`, white `beard`, brown coat), a passer-by in a red coat. Never use `dress` to restyle the approved cast.
+
+**Engine pass 5 (2026-10-21):**
+- **Mouths on beards**: a bearded face now opens a small skin-coloured patch round the mouth when it talks or gapes, so the
+  mouth reads on the beard (no change for faces without a beard).
+
+**Engine pass (H2-E008, 2026-10-22):**
+- **Props** (rig.js): `megaphone`, `fire_extinguisher`, `bar_stool` (both swung like clubs along the forearm), `rifle`, `candle`
+  (upright; add a small warm `glow` that follows the hand for its light), `jug`, the five pictogram cards `card_water`,
+  `card_danger`, `card_quiet`, `card_come`, `card_no` (held up upright: white card, thick black pictogram, no letters), and
+  `hard_hat_lamp` (Oduya's orange helmet with its lamp: carried by the brim, or a FREE prop lying on the floor; add a `glow`/
+  `beam` for the lamp). Body item `drawing_tube` (a long cardboard tube slung on the back). W01 crowd mix `quarry` (the dusty
+  dead of the quarry: overalls grey/orange, hard hats, opening-party dress and grey suit, plain street dead).
+
+**Engine pass (H2-E007, 2026-10-22):**
+- **Headwear** `mortarboard` (graduates: black square board + skull cap) and `bonnet` (the dean's soft velvet bonnet). **Body**
+  `chest_lamp` (a small red bike lamp clipped to the chest with a red glow; `color`).
+- **Props** (rig.js): upright (CARRY) `roses` (a bunch of yellow roses in a paper cone), `kit_bag` (big orange paramedic bag),
+  `tablecloth` (white cloth hanging from the hand — waved), `oil_bottle`, `iv_bag` (a fluid bag with its line), `crate` (in both
+  hands); along the forearm `mic_stand` (the base forward — jabbed); FREE floor props `stretcher` (wheeled trolley stretcher: a
+  lying figure goes on top, feet line ≈ the mattress) and `carry_chair` (tracked evacuation chair, handles at the back = left;
+  a sitting figure on it; move chair and rider with the same `moves`).
+- **Crowds**: generic_humans entries may carry a 3rd "extra fields" object (graduation gowns = `["jacket", "#1b1b1b",
+  { "length": "coat" }]`). W01 mixes `campus` (the dead in black graduation gowns, mortarboards, library staff with lanyards),
+  `hospital` (nurses in blue scrubs `zh_nurse`, a porter in white `zh_porter`, a patient in a dressing gown `zh_patient`) and
+  `crew` (ambulance crews in green uniforms `zk_crew`).
