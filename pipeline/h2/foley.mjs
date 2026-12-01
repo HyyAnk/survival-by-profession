@@ -695,6 +695,18 @@ function runShot(s) {
       const pan = Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0;
       add("e037c", e.g, at, e.vol ?? 0.7, e.why, e.key, { pan, dist: 0, room: indoor && !/arc-crackle/.test(e.g) });
     }
+  }  // ---- H2-E041 pass B (2026-12-01, no motion level: only its new object types / steps make events): the double-deck jet outside (touchdown,
+  // reverse thrust, an engine start, the flame-out, the nose gear, the belly scrape, the hangar wall, the fence), evacuation slides (bang, down,
+  // claw, release), runway edge lamps (H2Stage.E041B.events)
+  if (H2Stage.E041B && H2Stage.E041B.events) {
+    let ev = []; try { ev = H2Stage.E041B.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const A = e.actor ? S.actors[e.actor] : null, sz = A ? sizeOf(A, at) : null;
+      if (sz && !sz.vis) continue;
+      const pan = sz ? sz.pan : Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0;
+      add("e041b", e.g, at, (e.vol ?? 0.8) * (sz ? clamp(sz.k, 0.6, 1.1) : 1), e.why, e.key, { pan, dist: sz ? sz.dist : 0, room: indoor && !/jet-|fence-burst/.test(e.g) });
+    }
   }
   // ---- H2-E041 pass A (2026-12-01, no motion level: only its new furniture kinds / object types / steps / stage.turbulence make events):
   // meal carts (brake clack / squeal, roll, rattle, chain, cargo net), turbulence (rumble, drops, slams, lurches, bodies on the ceiling,
@@ -709,6 +721,7 @@ function runShot(s) {
       add("e041a", e.g, at, e.vol ?? 0.7, e.why, e.key, { pan, dist: 0, room: indoor && !/turbulence-rumble|cabin-drop|cabin-lurch/.test(e.g) });
     }
   }
+
   // ---- engine pass G (2026-11-30, no motion level: only OBJ loupe makes events): the zoom bubble pops open (soft paper), its page turns,
   // its lines write on (a pen), it closes (H2Stage.LOUPE.events)
   if (H2Stage.LOUPE && H2Stage.LOUPE.events) {
