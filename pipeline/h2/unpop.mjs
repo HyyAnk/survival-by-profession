@@ -151,9 +151,12 @@ function popinEdits(row, cs, ctx) {
   const from = Math.sign(z0.c.x - P1[0]) || 0, side = (x) => (from && Math.sign(x - P1[0]) === from ? 0 : 1);
   const mg = 0.35 * fh + 24, sides = [[rT[0] - mg, P1[1], "edge:left"], [rT[2] + mg, P1[1], "edge:right"]].sort((a, b) => side(a[0]) - side(b[0]) || Math.abs(a[0] - P1[0]) - Math.abs(b[0] - P1[0]));
   for (const [x, y, why] of sides) starts.push({ xy: [x, y], d: Math.abs(x - P1[0]), why });
+  // heights / s along the whole path: the figure's height where it is SMALLEST on the way (fight-read measures every step there)
+  const hAt = (p) => 100 * (A.s || H2S.scaleAt(st.plate, p[1], p[0], A.ground) * (A.scale || 1)) * ((A.spec && A.spec.height) || 1);
   for (const q of starts) for (const [v, gait] of speeds) {
-    const tau = q.d / (v * fh), Tst = T1 - tau;
+    const hq = Math.max(fh, hAt(q.xy), hAt(P1)) * 1.08, tau = Math.hypot(q.xy[0] - P1[0], q.xy[1] - P1[1]) / (v * hq), Tst = T1 - tau;
     if (Tst < minT) continue;
+    if (!isZ && (v * hq) / Math.min(fh, hAt(q.xy), hAt(P1)) > 3.1) continue; // a living figure never faster than a sprint anywhere (RUSH)
     const go = { ...(g1 ? g1.go : {}), to: [R0(P1[0]), R0(P1[1])], dur: r2(Math.max(0.2, tau - 0.01)), gait };
     delete go.speed;
     eds.push({ rule: `${q.why} ${v}h/s`, remove: rem, add: [{ t: Tst, show: true }, { t: Tst + 0.01, go }], xy: q.xy, xyBefore: Tst });
@@ -187,7 +190,8 @@ function vanishEdits(row, cs, ctx) {
   for (const q of coverPoints(st.plate, st, p, fh, A)) outs.push(q);
   for (const x of [r[0] - mg, r[2] + mg].sort((a, b) => Math.abs(a - p[0]) - Math.abs(b - p[0]))) outs.push({ xy: [x, p[1]], why: x < p[0] ? "out:left" : "out:right" });
   for (const q of outs) {
-    const d = Math.hypot(q.xy[0] - p[0], q.xy[1] - p[1]), tau = Math.max(0.25, d / (v * fh));
+    const hq = Math.max(fh, 100 * (A.s || H2S.scaleAt(st.plate, q.xy[1], q.xy[0], A.ground) * (A.scale || 1)) * ((A.spec && A.spec.height) || 1)) * 1.08;
+    const d = Math.hypot(q.xy[0] - p[0], q.xy[1] - p[1]), tau = Math.max(0.25, d / (v * hq));
     const go = { to: [R0(q.xy[0]), R0(q.xy[1])], dur: r2(tau), gait };
     if (Th + tau + 0.05 <= end) eds.push({ rule: `${q.why}`, remove: rem, add: [{ t: Th, go }, { t: Th + tau, hide: true }] });
     else if (/^out/.test(q.why)) eds.push({ rule: `${q.why} (past the end)`, remove: rem, add: [{ t: Th, go }] });

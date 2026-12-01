@@ -113,7 +113,7 @@
           if (T == null) { rep.miss.push({ key: A.key, kind: "enter", why: "no show step" }); }
           else {
             const [x, y] = spotU(A, T);
-            const ng = (A.do || []).filter((q) => typeof q.t === "number" && q.t >= T - 0.01 && q.t <= T + 0.6).sort((p, q) => p.t - q.t).find((q) => q.go || q.pose || q.strike || q.hit);
+            const ng = (A.do || []).filter((q) => typeof q.t === "number" && q.t >= T - 0.01 && q.t <= T + 0.6 && q.go).sort((p, q) => p.t - q.t)[0]; // the go that carries it on
             const b = pickU(S, A, E, T, x, y, used, ng && ng.go && Array.isArray(ng.go.to) ? { to: ng.go.to, dur: (ng.go.dur ?? 1) + (ng.t - T), gait: ng.go.gait } : null);
             if (!b) rep.miss.push({ key: A.key, kind: "enter", why: "no free crowd member near", t: T, n: A._unpopWhy });
             else {
