@@ -28,8 +28,8 @@ drop), so write your own steps only AFTER the turn's end (below) — a shamble /
   `turned: { bite }` keeps it in the later shots.
 - `drop: false | true | { to: [x, y], rot? }` (`fast` / `slow`) — the held weapon falls; a drop object lands it clear of the bodies (a
   pistol drawn over a fallen leg reads wrong).
-- Death (motion ≥ 53, every killed body): eyes closed, the raised arm / knees of the rest shape settle onto the floor (joints hook
-  `corpse53`). The kill reacts as on any dead one (jolt at the hit, the fall ≈ 0.2 s later + hit-stop, 0.9 s crumple): shoot / strike ≥ 1 s
+- Death (motion ≥ 53, every killed body): eyes closed, the arms on the floor (an arm over the head laid along the body), the legs out
+  straight from the hip (joints hook `corpse53`) — no raised knee, no foot in the air. The kill reacts as on any dead one (jolt at the hit, the fall ≈ 0.2 s later + hit-stop, 0.9 s crumple): shoot / strike ≥ 1 s
   before the cut so the fall finishes on screen, and spread two falls (≥ 1 body length apart).
 - A cast with red on the arm (`wrist_tape` red…) reads as blood on a bitten arm — turn someone else or recolour it in the variant.
 - `fill: "#rrggbb"` — the dead head colour; default = the cast's `<id>@dead` variant's head fill, else the world's `head_fills` picked by
