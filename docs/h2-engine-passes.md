@@ -226,8 +226,10 @@ pre-placed `danny@dead` on the same spot) — a pop / swap.
   `__bite53` (`BITE53`: a dark-brown patch + two tooth arcs on the forearm, 0.55 of elbow → hand, along it; never red; kept by `turned:
   { bite }` in later shots) shown from the bite. `turn.drop` = `true` or a drop object (`{ to: [x, y], rot }` — lands the held weapon clear
   of the bodies). **Corpse settle (joints hook `corpse53`, every killed body at motion ≥ 53, not only turned ones; review 2026-12-02):** a
-  body lying flat after a kill (`down` not alive) sinks its raised elbows / hands / knees onto the floor over the last 45 % of the fall — the
-  `rest_curl` / `rest_back_knee` rest shapes read as "an arm pointing up / knees up"; the eyes are closed by the ordinary `exprDown` (glasses
+  body lying flat after a kill (`down` not alive) sinks its raised elbows / hands onto the floor over the last 45 % of the fall, lays its legs
+  out straight from the hip away from the head (thigh / shin lengths kept, a slight knee bend, toes up, a foot already on the floor keeps
+  its line) and lays an arm reaching over the head down along the body — the `rest_curl` / `rest_back_knee` rest shapes read as "an arm
+  pointing up / a knee up as a triangle / a foot in the air"; the bite mark is plain dark brown `#4a3a2a` (2nd review: no red hue); the eyes are closed by the ordinary `exprDown` (glasses
   frames stay drawn). The kill reaction of a turned actor is the ordinary one (jolt at the hit, `down` ≈ 0.19 s later + hit-stop, a 0.9 s
   crumple) — checked against a plain dead actor; shoot ≥ 1 s before the cut so the fall finishes on screen. Per frame `S._pre53(t)` sets `A.spec` / `A.F.spec` to the living or the dead spec (so every per-frame `spec.kind`
   read — gait, z_* turns, no idle / flinch, smear, thermal, the default zombie expression — follows the swap), lerps the head fill, turns

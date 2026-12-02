@@ -48,7 +48,7 @@
       const F = A.F;
       if (!R.fing) { const p = el("path", { fill: "none", stroke: H.INK || "#111", "stroke-width": 1.1, "stroke-linecap": "round" }, null); F.g.insertBefore(p, F.body.nextSibling); R.fing = p; }
       if (bite && !R.biteG) {
-        const a = { type: "__bite53", hand: typeof bite === "object" && bite.hand != null ? bite.hand : 1, color: (typeof bite === "object" && bite.color) || "#4a2f2a" };
+        const a = { type: "__bite53", hand: typeof bite === "object" && bite.hand != null ? bite.hand : 1, color: (typeof bite === "object" && bite.color) || "#4a3a2a" }; // plain dark brown, no red hue (2nd review)
         const gg = el("g", {}, null); F.g.insertBefore(gg, F.hands[0]);
         F.acc.push({ a, def: BITE53, o: BITE53.make(F, a, gg), g: gg }); R.biteG = gg;
       }
@@ -56,7 +56,7 @@
     // the bite mark (review 2026-12-02: the whole brown sleeve read as a two-tone jacket): a small dark-brown patch on the forearm, two
     // darker tooth arcs across it — never red; drawn in figure units along the forearm of `hand` (1 = the near arm)
     const BITE53 = {
-      make(F, a, g) { return { patch: el("path", { fill: a.color, stroke: "#2a1b18", "stroke-width": 0.5 }, g), teeth: el("path", { fill: "none", stroke: "#2a1b18", "stroke-width": 0.6, "stroke-linecap": "round" }, g) }; },
+      make(F, a, g) { return { patch: el("path", { fill: a.color, stroke: "#2a2218", "stroke-width": 0.5 }, g), teeth: el("path", { fill: "none", stroke: "#241d15", "stroke-width": 0.7, "stroke-linecap": "round" }, g) }; },
       draw(o, J, a) {
         const i = a.hand === 0 ? 0 : 1, e = J.elbow && J.elbow[i], h = J.hand && J.hand[i];
         if (!e || !h) { o.patch.setAttribute("d", ""); o.teeth.setAttribute("d", ""); return; }
@@ -198,14 +198,34 @@
     // forearm standing up off the floor and the knees high — "a stiff arm pointing up"): once a killed body (a `down` not alive) has landed,
     // its elbows / hands sink to within a few units of the torso's floor line and its knees to within 9, eased in over the end of the
     // fall. Only a body lying flat (shoulder and hip about level); sitting against a wall / on a stair slope is left as it is.
+    // Second review (2026-12-02): the legs lie out straight from the hip, away from the head (a raised knee drew a triangle, a bent shin a
+    // foot in the air), each keeping its thigh / shin lengths, a slight knee bend, the toe offset kept (toes up); an arm whose hand lies
+    // beyond the shoulder towards the head (reaching over the head) is laid down along the body.
     HOOKS.onJoints("corpse53", (A, st, t, depth, J) => {
       const D = st && st.down;
-      if (!CUR || !CUR.m53 || !D || D.alive || t < D.t0 || !J || !J.hand || !J.elbow || !J.knee || !J.sh || !J.hip || !J.head || !A.spec || A.spec.kind === "animal") return J;
+      if (!CUR || !CUR.m53 || !D || D.alive || t < D.t0 || !J || !J.hand || !J.elbow || !J.knee || !J.foot || !J.sh || !J.hip || !J.head || !A.spec || A.spec.kind === "animal") return J;
       const dur = D.dur === 0 ? 0 : D.dur || 0.9, k = dur === 0 ? 1 : smooth(clamp((t - D.t0 - 0.55 * dur) / (0.45 * dur), 0, 1));
       if (k <= 0 || Math.abs(J.sh[1] - J.hip[1]) > 0.45 * Math.abs(J.sh[0] - J.hip[0])) return J;
       const floor = Math.max(J.sh[1], J.hip[1]), sink = (p, lim) => { const d = floor - lim - p[1]; if (d > 0) p[1] += k * d; };
+      const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), mix = (p, q) => { p[0] += k * (q[0] - p[0]); p[1] += k * (q[1] - p[1]); };
+      const dx = J.hip[0] >= J.sh[0] ? 1 : -1; // head → feet along the floor
       const K = cp53(J);
-      K.elbow.forEach((p) => sink(p, 6)); K.hand.forEach((p) => sink(p, 5)); K.knee.forEach((p) => sink(p, 9));
+      for (let i = 0; i < K.hand.length; i++) {
+        if ((J.hand[i][0] - J.sh[0]) * dx < -2) { // over the head: down along the body
+          const lu = len(J.elbow[i], J.sh), lf = len(J.hand[i], J.elbow[i]);
+          mix(K.elbow[i], [J.sh[0] + dx * lu * 0.97, floor - 5]); mix(K.hand[i], [J.sh[0] + dx * (lu * 0.97 + lf * 0.95), floor - 3]);
+        }
+      }
+      K.elbow.forEach((p) => sink(p, 6)); K.hand.forEach((p) => sink(p, 5));
+      if (J.toe) K.toe = J.toe.map((p) => [...p]);
+      for (let i = 0; i < K.knee.length; i++) {
+        const lt = len(J.knee[i], J.hip), ls = len(J.foot[i], J.knee[i]), spread = i ? 1 : 0.94;
+        const fy = Math.max(floor - 3, J.foot[i][1]); // a foot already on the floor keeps its line (the far leg's depth offset)
+        const kn = [J.hip[0] + dx * lt * 0.99 * spread, (J.hip[1] + fy) / 2 - 2], ft = [kn[0] + dx * ls * 0.99 * spread, fy];
+        const f0 = [...K.foot[i]];
+        mix(K.knee[i], kn); mix(K.foot[i], ft);
+        if (K.toe && K.toe[i]) { K.toe[i][0] += K.foot[i][0] - f0[0]; K.toe[i][1] += K.foot[i][1] - f0[1]; }
+      }
       return K;
     });
     const isDead53 = (A, t) => { if (!A || !A.spec) return false; const R = A._tn53; if (!R) return A.spec.kind === "zombie"; return R.turned || t >= R.swap; };
