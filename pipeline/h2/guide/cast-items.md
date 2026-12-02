@@ -1821,6 +1821,9 @@ Added in `channel/h2/src/rig/99zn_e042a_biker.js` (strictly opt-in; complies wit
   - `welding_torch`: oxy-acetylene brass welding torch with blue cone flame tip (pair with OBJ `weld_arc { follow: "<actor>" }`).
   - `welding_goggles`: upright carried welding goggles in hand.
   - `wrench { look: "socket" }`: steel L-ratchet socket wrench.
-- **Poses:**
+- **Poses & Expressions:**
   - `under_bumper`: supine mechanic pose on back reaching arms straight up under a vehicle chassis.
   - `chain_wrap`: two-hand close stance wrapping a drive chain tightly around the lead knuckles.
+  - `wall_pin`: standing wall-pinned kill pose (slumped flat against a wall, head pinned upright, knees buckled, arms hanging limp; pair with `expr: "eyes_closed"` and `bolt_cam { wall_pin }`).
+  - `crossbow_lower`: relaxed one-hand lowered crossbow stance at the hip.
+  - `EXPR.smirk` (narrowed confident eyes + upturned smirk) and `EXPR.grin` (wider confident biker grin; opt-in `mouth: "smirk"`).

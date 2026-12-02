@@ -2263,6 +2263,7 @@
     if (F.mouthBg) { const on = !(m === "none" || (m === "talk" && amt < 0.05)), big = m === "open" || m === "zombie", [px, py] = F.mouthPatch; F.mouthBg.setAttribute("d", on ? ell(m === "zombie" ? (view === "front" ? 0 : 4) : mx, m === "zombie" ? 4.8 + (F.mouthDy || 0) : my, (big ? 1.8 : 1.15) + px, (big ? 2.2 : 0.35 + 1.25 * amt) + py) : ""); }
     if (m === "none" || (m === "talk" && amt < 0.05)) F.mouth.setAttribute("d", "");
     else if (m === "zombie") { F.mouth.setAttribute("d", ell(view === "front" ? 0 : 4, 4.8 + (F.mouthDy || 0), 1.7, 1.2)); F.mouth.setAttribute("fill", "#5a2b2b"); F.mouth.setAttribute("stroke", INK); F.mouth.setAttribute("stroke-width", 0.6); }
+    else if (m === "smirk") { const sx = view === "front" ? 0 : 4.1, sy = 5.3 + (F.mouthDy || 0); F.mouth.setAttribute("d", `M${n2(sx - 2.3)},${n2(sy + 0.5)} Q${n2(sx + 0.6)},${n2(sy + 1.1)} ${n2(sx + 3.0)},${n2(sy - 1.5)}`); F.mouth.setAttribute("fill", "none"); F.mouth.setAttribute("stroke", INK); F.mouth.setAttribute("stroke-width", 1.55); F.mouth.setAttribute("stroke-linecap", "round"); }
     else { const big = m === "open", mk = big ? ex.mouthK || 1 : 1; const vw = !big && m === "talk" ? st.mouthW || 1 : 1, vh = !big && m === "talk" ? st.mouthH || 1 : 1; F.mouth.setAttribute("d", ell(mx, my + (mk - 1) * 1.2, (big ? 1.8 : 1.15) * mk * vw, (big ? 2.2 : 0.35 + 1.25 * amt) * mk * vh)); F.mouth.setAttribute("fill", INK); F.mouth.setAttribute("stroke", "none"); } // H2-E023 (2026-10-31): EXPR `mouthK` = a bigger open mouth (kiai)
     const tear = ex.tear || 0;
     if (tear > 0) { const ph = ((st.t || 0) * 0.9) % 1, ty = cy + 2 + 6 * ph; F.tears.setAttribute("d", `M${n2(cxs[0] - 0.3)},${n2(ty)} q1.2,1.8 0,3 q-1.2,-1.2 0,-3 Z`); F.tears.setAttribute("opacity", n2(tear * (1 - ph))); } else F.tears.setAttribute("d", "");
@@ -17719,5 +17720,32 @@
     }
   }
   // ---- H2-E042 engine pass A (rig) END
+
+  // ================================================================ H2-E042 ENGINE PASS C v2 · RIG ADDITIONS (2026-12-02)
+  // Opt-in outlaw smirk/grin expressions + standing wall-pin kill pose & lowered crossbow stance — guide/cast-items.md & guide/set-pieces.md.
+  {
+    if (!EXPR.smirk) EXPR.smirk = { eyes: "squint", mouth: "smirk", gaze: [0.4, 0] };
+    if (!EXPR.grin) EXPR.grin = { eyes: "happy", mouth: "smirk", gaze: [0.2, -0.1] };
+
+    // Standing wall-pinned kill pose: pinned upright against a concrete wall by a crossbow bolt through the head,
+    // knees buckled/slack, arms dangling lifeless straight down, head slightly tilted back & eyes closed.
+    if (!POSE.wall_pin) {
+      POSE.wall_pin = (v = 0) => ({
+        lean: -7, bob: 8, ht: -14 + 3 * v,
+        legs: [{ a: 14, k: 28 }, { a: -4, k: 38 }],
+        arms: [{ a: -10, e: 12 }, { a: 8, e: 16 }],
+      });
+    }
+
+    // Cool lowered crossbow stance (hero lowering crossbow to his hip after a clean kill)
+    if (!POSE.crossbow_lower) {
+      POSE.crossbow_lower = () => ({
+        lean: -4, bob: 1, ht: 2,
+        legs: [{ a: -10, k: 6 }, { a: 12, k: 8 }],
+        arms: [{ a: -14, e: 16 }, { a: 28, e: 26 }],
+      });
+    }
+  }
+  // ---- H2-E042 engine pass C v2 (rig) END
 
 })();
