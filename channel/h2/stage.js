@@ -72858,54 +72858,63 @@
 
       // IMPACT LAYER (t >= hit: 2-frame kinetic flash + shock rings + dust plume + sparks + wall-pin concrete cracks/debris + embedded bolt!)
       const impG = el("g", {}, root);
-      // Permanent concrete wall-pin crater + 8-branch spiderweb fracture lines + 14 falling concrete gravel chunks!
-      const wallG = el("g", { opacity: 0 }, impG);
-      const wallCrater = el("circle", { fill: "#1b1f24", stroke: "#101215", "stroke-width": 2.4 }, wallG);
-      const wallCracks = el("path", { fill: "none", stroke: "#171a1e", "stroke-width": 2.6, "stroke-linecap": "round", "stroke-linejoin": "round" }, wallG);
-      const wallCracksHi = el("path", { fill: "none", stroke: "#c4beb4", "stroke-width": 1.1, "stroke-linecap": "round", opacity: 0.65 }, wallG);
-      const wallDebris = Array.from({ length: 14 }, () => el("polygon", { fill: "#8f897e", stroke: INK, "stroke-width": 1.1, opacity: 0 }, wallG));
+      // Permanent concrete wall-pin crater + 8-branch spiderweb cracks + wall dust: mounted in `S.back` BEHIND all actors so cracks sit
+      // directly on the concrete wall behind the zombie's head and NEVER overlap or hide its unconscious face!
+      const wallHost = (S && S.back) || impG;
+      const wallG = el("g", { opacity: 0 }, wallHost);
+      const wallCrater = el("circle", { fill: "#1b1f24", stroke: "#101215", "stroke-width": 2.2 }, wallG);
+      const wallCracks = el("path", { fill: "none", stroke: "#1c2026", "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round" }, wallG);
+      const wallCracksHi = el("path", { fill: "none", stroke: "#cfc9be", "stroke-width": 1.0, "stroke-linecap": "round", opacity: 0.65 }, wallG);
       const wallDust = Array.from({ length: 7 }, () => el("circle", { fill: "#d8d2c6", stroke: "none", opacity: 0 }, wallG));
+      // Falling concrete chunks stay in foreground (`impG`) showering down past the shoulder/floor
+      const wallDebris = Array.from({ length: 14 }, () => el("polygon", { fill: "#8f897e", stroke: INK, "stroke-width": 1.0, opacity: 0 }, impG));
 
       const impHalo = el("circle", { fill: `url(#${uid}_ig)`, opacity: 0 }, impG);
-      const impStar = el("path", { fill: "#ffffff", stroke: "#bde8ff", "stroke-width": 2, opacity: 0 }, impG);
-      const impRing1 = el("ellipse", { fill: "none", stroke: "#ffffff", "stroke-width": 5, opacity: 0 }, impG);
-      const impRing2 = el("ellipse", { fill: "none", stroke: "#cdeeff", "stroke-width": 3, opacity: 0 }, impG);
-      const impDust = Array.from({ length: 10 }, () => el("circle", { fill: "#e6e2d8", stroke: "#a8a49c", "stroke-width": 1.2, opacity: 0 }, impG));
+      const impStar = el("path", { fill: "#ffffff", stroke: "#bde8ff", "stroke-width": 1.8, opacity: 0 }, impG);
+      const impRing1 = el("ellipse", { fill: "none", stroke: "#ffffff", "stroke-width": 4.2, opacity: 0 }, impG);
+      const impRing2 = el("ellipse", { fill: "none", stroke: "#cdeeff", "stroke-width": 2.6, opacity: 0 }, impG);
+      const impDust = Array.from({ length: 10 }, () => el("circle", { fill: "#e6e2d8", stroke: "#a8a49c", "stroke-width": 1.0, opacity: 0 }, wallG));
       const impSparks = Array.from({ length: 8 }, () => el("path", { fill: "none", stroke: "#fff6cc", "stroke-linecap": "round", opacity: 0 }, impG));
-      // Embedded steel bolt stuck cleanly through the zombie's head (and into concrete wall when `wall_pin` is set!)
+      // Sleek 1:1 realistic hunting crossbow bolt pinned into UPPER FOREHEAD (`-30..0` protruding neatly above the eyes — NEVER covers the face!)
       const stuckG = el("g", { opacity: 0 }, impG);
-      el("path", { d: "M-58,-3.2 L28,-2.2 L28,2.2 L-58,3.2 Z", fill: "#46505a", stroke: INK, "stroke-width": 2.1 }, stuckG);
-      el("path", { d: "M-54,-1.2 L26,-0.8", stroke: "#dce8f4", "stroke-width": 1.3 }, stuckG);
-      const stuckTip = el("path", { d: "M26,-7 L44,0 L26,7 L31,0 Z", fill: "#dce4ec", stroke: INK, "stroke-width": 1.9 }, stuckG);
-      el("path", { d: "M-57,-3 L-49,-13.5 L-31,-10.5 L-28,-2 Z M-57,3 L-49,13.5 L-31,10.5 L-28,2 Z", fill: "#f4f3ee", stroke: INK, "stroke-width": 1.7, "stroke-linejoin": "round" }, stuckG);
-      el("rect", { x: -61, y: -3.2, width: 4.5, height: 6.4, fill: "#b8362a", stroke: INK, "stroke-width": 1.1 }, stuckG);
+      // Dark entry point dot right where steel enters upper brow
+      el("circle", { cx: 0, cy: 0, r: 1.9, fill: "#16191d" }, stuckG);
+      // Sleek tapered steel shaft protruding out of upper forehead (length 29 rig units ≈ 1.3x head diameter, razor thin!)
+      el("path", { d: "M-29,-1.35 L0,-1.05 L0,1.05 L-29,1.35 Z", fill: "#434d58", stroke: INK, "stroke-width": 1.05 }, stuckG);
+      el("path", { d: "M-27,-0.45 L-1,-0.35", stroke: "#e0ecf6", "stroke-width": 0.7 }, stuckG);
+      // Optional steel broadhead exit tip (only visible during mid-air carry BEFORE burying into concrete wall)
+      const stuckTip = el("path", { d: "M10,-3.2 L20,0 L10,3.2 L12.5,0 Z", fill: "#dce4ec", stroke: INK, "stroke-width": 1.0 }, stuckG);
+      // Compact sharp white fletching vanes near tail (-28..-16, ±5.4 tall) + crimson nock
+      el("path", { d: "M-28.5,-1.2 L-24.5,-5.8 L-16.5,-4.4 L-15,-1.0 Z M-28.5,1.2 L-24.5,5.8 L-16.5,4.4 L-15,1.0 Z", fill: "#f6f5f0", stroke: INK, "stroke-width": 0.95, "stroke-linejoin": "round" }, stuckG);
+      el("rect", { x: -30.5, y: -1.4, width: 2.4, height: 2.8, fill: "#b8362a", stroke: INK, "stroke-width": 0.65 }, stuckG);
 
       return { _bt: true, root, corrG, corrSky, corrSmoke, corrRoad, corrHorizon, corrRails, corrStripes, veil, streaks, motes, carPolys, carSmokes, helixA, helixB, machA, machB, boltPolys, tipGlint, impG, wallG, wallCrater, wallCracks, wallCracksHi, wallDebris, wallDust, impHalo, impStar, impRing1, impRing2, impDust, impSparks, stuckG, stuckTip };
     }
 
-    // Shared camera solver so `HOOKS.onCam` and `drawBulletTime` stay 100% locked even during aggressive 2.6x macro chase zoom!
+    // Shared camera solver so `HOOKS.onCam` and `drawBulletTime` stay 100% locked even during 3.1x extreme close-up wall-pin hold!
     function bulletCamState(S, o, t, baseC) {
       const t0 = o.at ?? 0, tHit = o.hit ?? 3.3, dir = o.dir ?? 1;
       const head = targetHeadPos(S, o);
       const p = clamp((t - t0) / Math.max(0.3, tHit - t0), 0, 1);
-      const startP = o.tight ? 0.54 : 0.55;
+      const startP = o.tight ? 0.52 : 0.55;
       const kIn = p < startP ? 0 : smooth(clamp((p - startP) / (1 - startP), 0, 1));
-      const zPeak = o.camZoom ?? (o.tight ? 2.55 : 1.48);
+      const zPeak = o.camZoom ?? (o.tight ? 3.1 : 1.48);
       let z = lerp(baseC.z, Math.max(baseC.z, zPeak), kIn);
-      let tx = head.x - (o.tight ? 18 : 40) * dir;
-      let ty = head.y + (o.tight ? 16 : 45);
-      // Optional post-wall-pin smooth camera pull-back to reveal the full standing pinned silhouette!
+      // Frame right onto the zombie's face & upper forehead pin!
+      let tx = head.x - (o.tight ? 12 : 40) * dir;
+      let ty = head.y + (o.tight ? 8 : 45);
+      // Post-wall-pin: HOLD tight 3.1x close-up on unconscious pinned face first, then pull smoothly back to full standing silhouette!
       if (o.wall_pin && t > tHit) {
-        const pullAt = o.camPullAt ?? (tHit + 0.52), pullDur = o.camPullDur ?? 0.95;
+        const pullAt = o.camPullAt ?? (tHit + 0.85), pullDur = o.camPullDur ?? 0.9;
         const kOut = smooth(clamp((t - pullAt) / Math.max(0.15, pullDur), 0, 1));
-        const zEnd = o.camPullZoom ?? 1.52;
+        const zEnd = o.camPullZoom ?? 1.55;
         z = lerp(z, zEnd, kOut);
-        ty = lerp(ty, head.y + 88, kOut);
-        tx = lerp(tx, head.x - 36 * dir, kOut);
+        ty = lerp(ty, head.y + 82, kOut);
+        tx = lerp(tx, head.x - 32 * dir, kOut);
       }
       const zClamped = Math.max(1, z);
-      const x = clamp(lerp(baseC.x, clamp(tx, 300, 1620), kIn * 0.96), 960 / zClamped, 1920 - 960 / zClamped);
-      const y = clamp(lerp(baseC.y, clamp(ty, 220, 820), kIn * 0.96), 540 / zClamped, 1080 - 540 / zClamped);
+      const x = clamp(lerp(baseC.x, clamp(tx, 260, 1660), kIn * 0.98), 960 / zClamped, 1920 - 960 / zClamped);
+      const y = clamp(lerp(baseC.y, clamp(ty, 190, 860), kIn * 0.98), 540 / zClamped, 1080 - 540 / zClamped);
       return { x, y, z: zClamped, head };
     }
 
@@ -72933,54 +72942,56 @@
         E.boltPolys.forEach((e) => e.setAttribute("opacity", "0"));
         E.tipGlint.setAttribute("opacity", "0");
 
+        // Upper forehead impact point (keeps BOTH closed eyes & slack mouth 100% uncovered and readable!)
+        const browX = head.x - dir * 5.2 * head.s, browY = head.y - 5.8 * head.s;
         // Record exact initial contact spot on first hit frame (for dust/shockwave expansion)
-        if (!o._hitPt || Math.abs(t - tHit) < 0.04) o._hitPt = [head.x, head.y, head.s];
+        if (!o._hitPt || Math.abs(t - tHit) < 0.04) o._hitPt = [browX, browY, head.s];
         const [ix, iy, isc] = o._hitPt;
 
-        // 2-frame blinding crisp kinetic impact star + radial halo (0 .. 0.24 s)
-        const fl = tau < 0.068 ? 1 : clamp(1 - (tau - 0.068) / 0.17, 0, 1);
+        // 2-frame crisp kinetic impact star + radial halo focused tightly at upper forehead (fades rapidly by 0.19s so face stays clear!)
+        const fl = tau < 0.068 ? 1 : clamp(1 - (tau - 0.068) / 0.13, 0, 1);
         E.impHalo.setAttribute("cx", f1(ix)); E.impHalo.setAttribute("cy", f1(iy));
-        E.impHalo.setAttribute("r", f1((34 + tau * 420) * isc)); E.impHalo.setAttribute("opacity", f2(0.94 * fl));
+        E.impHalo.setAttribute("r", f1((22 + tau * 240) * isc)); E.impHalo.setAttribute("opacity", f2(0.88 * fl));
         if (fl > 0.02) {
           let sd = "";
-          for (let k = 0; k < 20; k++) {
-            const a = (k / 20) * Math.PI * 2 + 0.14, r = (k % 2 ? 12 + tau * 65 : 58 + tau * 285) * isc;
+          for (let k = 0; k < 16; k++) {
+            const a = (k / 16) * Math.PI * 2 + 0.14, r = (k % 2 ? 7 + tau * 38 : 34 + tau * 175) * isc;
             sd += (k ? "L" : "M") + f1(ix + Math.cos(a) * r) + "," + f1(iy + Math.sin(a) * r);
           }
-          E.impStar.setAttribute("d", sd + "Z"); E.impStar.setAttribute("opacity", f2(0.96 * fl));
+          E.impStar.setAttribute("d", sd + "Z"); E.impStar.setAttribute("opacity", f2(0.95 * fl));
         } else E.impStar.setAttribute("opacity", "0");
 
         // 2 crisp expanding air-shockwave rings perpendicular to the bolt entry angle
-        const r1u = clamp(tau / 0.36, 0, 1), r2u = clamp((tau - 0.05) / 0.42, 0, 1);
+        const r1u = clamp(tau / 0.30, 0, 1), r2u = clamp((tau - 0.04) / 0.34, 0, 1);
         E.impRing1.setAttribute("cx", f1(ix)); E.impRing1.setAttribute("cy", f1(iy));
-        E.impRing1.setAttribute("rx", f1((14 + r1u * 78) * isc)); E.impRing1.setAttribute("ry", f1((28 + r1u * 150) * isc));
-        E.impRing1.setAttribute("stroke-width", f1(Math.max(1.2, 6 * (1 - r1u)))); E.impRing1.setAttribute("opacity", f2(0.9 * (1 - r1u)));
-        E.impRing2.setAttribute("cx", f1(ix + dir * 18 * isc)); E.impRing2.setAttribute("cy", f1(iy));
-        E.impRing2.setAttribute("rx", f1((10 + r2u * 54) * isc)); E.impRing2.setAttribute("ry", f1((20 + r2u * 112) * isc));
-        E.impRing2.setAttribute("stroke-width", f1(Math.max(1, 3.6 * (1 - r2u)))); E.impRing2.setAttribute("opacity", tau > 0.05 ? f2(0.75 * (1 - r2u)) : "0");
+        E.impRing1.setAttribute("rx", f1((10 + r1u * 48) * isc)); E.impRing1.setAttribute("ry", f1((18 + r1u * 96) * isc));
+        E.impRing1.setAttribute("stroke-width", f1(Math.max(1.0, 4.5 * (1 - r1u)))); E.impRing1.setAttribute("opacity", f2(0.86 * (1 - r1u)));
+        E.impRing2.setAttribute("cx", f1(ix + dir * 12 * isc)); E.impRing2.setAttribute("cy", f1(iy));
+        E.impRing2.setAttribute("rx", f1((7 + r2u * 34) * isc)); E.impRing2.setAttribute("ry", f1((14 + r2u * 72) * isc));
+        E.impRing2.setAttribute("stroke-width", f1(Math.max(0.8, 2.8 * (1 - r2u)))); E.impRing2.setAttribute("opacity", tau > 0.04 ? f2(0.7 * (1 - r2u)) : "0");
 
-        // Cartoon kinetic air-dust plume (zero gore, massive visual punch!)
+        // Cartoon kinetic air-dust plume (drawn in `S.back` behind the head so the face stays 100% sharp!)
         E.impDust.forEach((d, i) => {
-          const du = clamp(tau / (0.45 + 0.3 * rndC("id" + i)), 0, 1);
+          const du = clamp(tau / (0.38 + 0.22 * rndC("id" + i)), 0, 1);
           if (du >= 1) { d.setAttribute("opacity", "0"); return; }
-          const ang = (rndC("ia" + i) - 0.5) * 2.2 + (i < 6 ? 0 : Math.PI);
-          const dist = (18 + rndC("ir" + i) * 95) * isc * (1 - (1 - du) * (1 - du));
+          const ang = (rndC("ia" + i) - 0.5) * 1.6;
+          const dist = (18 + rndC("ir" + i) * 78) * isc * (1 - (1 - du) * (1 - du));
           d.setAttribute("cx", f1(ix + Math.cos(ang) * dist * dir));
-          d.setAttribute("cy", f1(iy + Math.sin(ang) * dist * 0.7 - du * 18 * isc));
-          d.setAttribute("r", f1((7 + 16 * rndC("is" + i) * (0.4 + 0.8 * du)) * isc));
-          d.setAttribute("opacity", f2(0.78 * (1 - du)));
+          d.setAttribute("cy", f1(iy + Math.sin(ang) * dist * 0.7 - du * 12 * isc));
+          d.setAttribute("r", f1((5 + 11 * rndC("is" + i) * (0.4 + 0.7 * du)) * isc));
+          d.setAttribute("opacity", f2(0.62 * (1 - du)));
         });
         E.impSparks.forEach((sp, i) => {
-          const su = clamp(tau / 0.28, 0, 1);
+          const su = clamp(tau / 0.24, 0, 1);
           if (su >= 1) { sp.setAttribute("opacity", "0"); return; }
           const ang = (rndC("ka" + i) - 0.5) * 1.9 + (dir > 0 ? 0 : Math.PI);
-          const d0 = (16 + su * (95 + 85 * rndC("kr" + i))) * isc, L = (16 + 24 * (1 - su)) * isc;
+          const d0 = (14 + su * (72 + 65 * rndC("kr" + i))) * isc, L = (12 + 18 * (1 - su)) * isc;
           sp.setAttribute("d", `M${f1(ix + Math.cos(ang) * d0)},${f1(iy + Math.sin(ang) * d0)} L${f1(ix + Math.cos(ang) * (d0 - L))},${f1(iy + Math.sin(ang) * (d0 - L))}`);
-          sp.setAttribute("stroke-width", f1(Math.max(1.2, 2.8 * isc * (1 - su))));
-          sp.setAttribute("opacity", f2(0.95 * (1 - su)));
+          sp.setAttribute("stroke-width", f1(Math.max(1.0, 2.2 * isc * (1 - su))));
+          sp.setAttribute("opacity", f2(0.92 * (1 - su)));
         });
 
-        // STANDING WALL-PIN: permanent radial concrete spiderweb cracks + tumbling gravel/plaster debris behind the pinned head!
+        // STANDING WALL-PIN: permanent radial concrete spiderweb cracks on `S.back` BEHIND the pinned head + tumbling gravel chunks!
         const wp = o.wall_pin;
         let pinnedNow = false;
         if (wp) {
@@ -72988,74 +72999,78 @@
           if (t >= tWall) {
             pinnedNow = true;
             const wt = t - tWall;
-            const wx = wp.wall_x ?? (head.x + dir * 10 * head.s);
-            const wy = wp.wall_y ?? head.y;
+            // Crack center sits squarely behind the zombie's head on the concrete wall!
+            const wx = wp.wall_x ?? (head.x + dir * 6 * head.s);
+            const wy = wp.wall_y ?? (head.y - 4 * head.s);
             const wsc = head.s;
             E.wallG.setAttribute("opacity", "1");
-            // Dark impact crater buried in concrete
-            E.wallCrater.setAttribute("cx", f1(wx)); E.wallCrater.setAttribute("cy", f1(wy)); E.wallCrater.setAttribute("r", f1(5.5 * wsc));
-            // 8 jagged spiderweb fracture branches radiating outward across concrete wall!
+            E.wallCrater.setAttribute("cx", f1(wx)); E.wallCrater.setAttribute("cy", f1(wy)); E.wallCrater.setAttribute("r", f1(4.5 * wsc));
+            // 8 jagged spiderweb fracture branches radiating outward across concrete wall behind the head!
             const grow = clamp(wt / 0.08, 0.25, 1);
             let cd = "", ch = "";
             for (let k = 0; k < 8; k++) {
-              const a0 = (k / 8) * Math.PI * 2 + (rndC("wa" + k) - 0.5) * 0.45;
-              const L1 = (24 + 34 * rndC("wl" + k)) * wsc * grow;
+              const a0 = (k / 8) * Math.PI * 2 + (rndC("wa" + k) - 0.5) * 0.42;
+              const L1 = (24 + 30 * rndC("wl" + k)) * wsc * grow;
               const midX = wx + Math.cos(a0 + 0.16) * L1 * 0.52, midY = wy + Math.sin(a0 + 0.16) * L1 * 0.52;
               const endX = wx + Math.cos(a0) * L1, endY = wy + Math.sin(a0) * L1;
               cd += `M${f1(wx)},${f1(wy)} L${f1(midX)},${f1(midY)} L${f1(endX)},${f1(endY)} `;
-              ch += `M${f1(wx + 1.4)},${f1(wy + 1.4)} L${f1(midX + 1.4)},${f1(midY + 1.4)} L${f1(endX + 1.4)},${f1(endY + 1.4)} `;
+              ch += `M${f1(wx + 1.2)},${f1(wy + 1.2)} L${f1(midX + 1.2)},${f1(midY + 1.2)} L${f1(endX + 1.2)},${f1(endY + 1.2)} `;
               if (k % 2 === 0 && grow > 0.6) {
                 const subA = a0 + (k % 4 === 0 ? 0.55 : -0.55), subL = L1 * 0.42;
                 cd += `M${f1(midX)},${f1(midY)} L${f1(midX + Math.cos(subA) * subL)},${f1(midY + Math.sin(subA) * subL)} `;
               }
             }
             E.wallCracks.setAttribute("d", cd); E.wallCracksHi.setAttribute("d", ch);
-            // 14 tumbling concrete gravel/plaster chunks falling from the wall crack onto the floor!
+            // 14 tumbling concrete gravel/plaster chunks spraying OUTWARD from behind the head and falling to the floor!
             const floorY = wp.floor_y ?? (head.y + 165 * wsc);
             E.wallDebris.forEach((db, i) => {
-              const r1 = rndC("wd1" + i), r2 = rndC("wd2" + i), life = 0.7 + 0.8 * r2;
+              const r1 = rndC("wd1" + i), r2 = rndC("wd2" + i), life = 0.65 + 0.75 * r2;
               if (wt > life) { db.setAttribute("opacity", "0"); return; }
-              const vx = (dir * -1 * (35 + 115 * r1) + (r2 - 0.5) * 90) * wsc;
-              const vy0 = -(40 + 110 * r2) * wsc;
-              const px = wx + vx * wt, py = Math.min(floorY, wy + vy0 * wt + 460 * wsc * wt * wt);
-              const sz = (3.0 + 4.5 * r1) * wsc, rot = wt * (260 + 280 * r2);
+              const side = i % 2 === 0 ? 1 : -1;
+              const vx = (side * (26 + 85 * r1)) * wsc;
+              const vy0 = -(35 + 95 * r2) * wsc;
+              const px = wx + side * 12 * wsc + vx * wt, py = Math.min(floorY, wy + vy0 * wt + 460 * wsc * wt * wt);
+              const sz = (2.2 + 3.4 * r1) * wsc, rot = wt * (260 + 280 * r2);
               const a1 = rot * D2R, a2 = a1 + 2.1, a3 = a1 + 4.2;
               db.setAttribute("points", `${f1(px + Math.cos(a1) * sz)},${f1(py + Math.sin(a1) * sz)} ${f1(px + Math.cos(a2) * sz * 0.8)},${f1(py + Math.sin(a2) * sz * 0.8)} ${f1(px + Math.cos(a3) * sz * 1.1)},${f1(py + Math.sin(a3) * sz * 1.1)}`);
-              db.setAttribute("opacity", f2(clamp(1 - (wt / life) * 0.65, 0, 0.95)));
+              db.setAttribute("opacity", f2(clamp(1 - (wt / life) * 0.65, 0, 0.92)));
             });
-            // Fine plaster dust drifting down from the concrete crack!
+            // Subtle plaster dust drifting down behind the head on `S.back` (never hides the face!)
             E.wallDust.forEach((ds, i) => {
-              const r1 = rndC("ws1" + i), r2 = rndC("ws2" + i), du = clamp(wt / (0.85 + 0.65 * r2), 0, 1);
+              const r1 = rndC("ws1" + i), r2 = rndC("ws2" + i), du = clamp(wt / (0.85 + 0.55 * r2), 0, 1);
               if (du >= 1) { ds.setAttribute("opacity", "0"); return; }
-              const px = wx + (r1 - 0.5) * 44 * wsc - dir * du * 28 * wsc;
-              const py = wy + du * (75 + 65 * r2) * wsc;
+              const side = i % 2 === 0 ? 1 : -1;
+              const px = wx + side * (16 + r1 * 28) * wsc;
+              const py = wy + du * (72 + 58 * r2) * wsc;
               ds.setAttribute("cx", f1(px)); ds.setAttribute("cy", f1(py));
-              ds.setAttribute("r", f1((8 + 18 * r1 * (0.4 + 0.8 * du)) * wsc));
-              ds.setAttribute("opacity", f2(0.58 * (1 - du)));
+              ds.setAttribute("r", f1((6 + 13 * r1 * (0.4 + 0.8 * du)) * wsc));
+              ds.setAttribute("opacity", f2(0.45 * (1 - du)));
             });
           } else {
             E.wallG.setAttribute("opacity", "0");
+            E.wallDebris.forEach((db) => db.setAttribute("opacity", "0"));
           }
         } else {
           E.wallG.setAttribute("opacity", "0");
+          E.wallDebris.forEach((db) => db.setAttribute("opacity", "0"));
         }
 
-        // Embedded vibrating steel bolt pinned straight through the zombie's LIVE head (and buried into wall once pinned!)
+        // Sleek 1:1 vibrating steel bolt pinned cleanly into the UPPER FOREHEAD (`browX, browY`, angled +11° from overpass — 100% clear of eyes & mouth!)
         if (o.stick !== false) {
           const vibT = pinnedNow ? Math.max(0, t - (wp.at ?? (tHit + 0.16))) : tau;
-          const vib = Math.exp(-vibT * 7.8) * Math.sin(vibT * 96) * 7.0;
-          const bAng = (pinnedNow ? (wp.ang ?? 4) : (o.impactAng ?? 10)) * dir + (pinnedNow ? 0 : head.ang) + vib;
-          const bSc = Math.max(0.38, head.s * (pinnedNow ? 0.62 : 0.58));
-          // Once buried in concrete, hide the front tip inside the wall so the shaft & white vanes visibly stick out of the skull!
+          const vib = Math.exp(-vibT * 8.2) * Math.sin(vibT * 98) * 6.0;
+          const bAng = (pinnedNow ? (wp.ang ?? 11) : (o.impactAng ?? 11)) * dir + (pinnedNow ? 0 : head.ang) + vib;
+          const bSc = Math.max(0.42, head.s); // exact 1:1 rig scale with head!
           E.stuckTip.setAttribute("opacity", pinnedNow ? "0" : "1");
           E.stuckG.setAttribute("opacity", "1");
-          E.stuckG.setAttribute("transform", `translate(${f1(head.x + (pinnedNow ? dir * 8 * head.s : 0))},${f1(head.y)}) rotate(${f2(bAng)}) scale(${f2(bSc * dir)},${f2(bSc)})`);
+          E.stuckG.setAttribute("transform", `translate(${f1(browX)},${f1(browY)}) rotate(${f2(bAng)}) scale(${f2(bSc * dir)},${f2(bSc)})`);
         }
         return;
       }
 
       // ---- PHASE A: TRUE 3-D BULLET-TIME ORBITING ARROW-CAM FLIGHT (t0 <= t < tHit) ----
       E.wallG.setAttribute("opacity", "0");
+      E.wallDebris.forEach((db) => db.setAttribute("opacity", "0"));
       E.impHalo.setAttribute("opacity", "0"); E.impStar.setAttribute("opacity", "0");
       E.impRing1.setAttribute("opacity", "0"); E.impRing2.setAttribute("opacity", "0");
       E.impDust.forEach((e) => e.setAttribute("opacity", "0"));
@@ -73063,16 +73078,16 @@
       E.stuckG.setAttribute("opacity", "0");
 
       const p = clamp((t - t0) / dur, 0, 1);
-      // Speed-ramp curve: hypnotic bullet-time slow-mo (0..0.82), then vicious snap acceleration into the head!
+      // Speed-ramp curve: hypnotic bullet-time slow-mo (0..0.82), then vicious snap acceleration into the upper forehead!
       const u = p < 0.82 ? (p / 0.82) * 0.78 : 0.78 + Math.pow((p - 0.82) / 0.18, 1.35) * 0.22;
 
-      // Resolve current live stage camera so foreground macro 3-D bolt & corridor stay viewport-locked during aggressive 2.6x zoom!
+      // Resolve current live stage camera so foreground macro 3-D bolt & corridor stay viewport-locked during 3.1x close-up zoom!
       const stCam = S && S.shot && S.shot.stage && S.shot.stage.cam;
       const baseC = stCam && stCam.from ? { x: stCam.from[0], y: stCam.from[1], z: stCam.from[2] ?? 1 } : { x: 960, y: 540, z: 1 };
       const curC = o.camTrack !== false && o.target ? bulletCamState(S, o, t, baseC) : { x: 960, y: 540, z: 1 };
       const invZ = 1 / Math.max(0.5, curC.z);
 
-      // 3-D Highway Corridor stays solid during the 3-car chase (p=0..0.58), then clears cleanly into the live garage doorway & zombie as Car #3 whips past!
+      // 3-D Highway Corridor stays solid during the 3-car chase (p=0..0.56), then clears cleanly into the live garage doorway & zombie as Car #3 whips past!
       const corrEnd = o.tight ? 0.56 : 0.60;
       const corrOp = p < corrEnd ? 1.0 : p < corrEnd + 0.16 ? lerp(1.0, 0.0, smooth((p - corrEnd) / 0.16)) : 0;
       const veilOp = p < corrEnd + 0.04 ? 0.62 : p < corrEnd + 0.22 ? lerp(0.62, 0.0, smooth((p - (corrEnd + 0.04)) / 0.18)) : 0;
@@ -73081,7 +73096,7 @@
       E.veil.setAttribute("opacity", f2(veilOp));
       E.veil.setAttribute("transform", `translate(${f1(curC.x - 960 * invZ)},${f1(curC.y - 540 * invZ)}) scale(${f3(invZ)})`);
 
-      // Dynamic 3-D orbiting chase camera angles (`tight: true` pulls camera MUCH closer to the spinning steel bolt!)
+      // Dynamic 3-D orbiting chase camera angles (`tight: true` pulls camera ultra-close to the spinning steel bolt!)
       const tight = !!o.tight;
       let camYaw, camPitch, camDist;
       if (p < 0.44) {
@@ -73089,28 +73104,30 @@
         camYaw = lerp(tight ? -152 : -148, tight ? -114 : -108, k);
         camPitch = lerp(tight ? 12 : 14, 4, k);
         camDist = lerp(tight ? 226 : 355, tight ? 208 : 330, k);
-      } else if (p < 0.78) {
-        const k = smooth((p - 0.44) / 0.34);
-        camYaw = lerp(tight ? -114 : -108, tight ? -158 : -154, k);
-        camPitch = lerp(4, 1.5, k);
-        camDist = lerp(tight ? 208 : 330, tight ? 236 : 385, k);
+      } else if (p < 0.76) {
+        const k = smooth((p - 0.44) / 0.32);
+        camYaw = lerp(tight ? -114 : -108, tight ? -156 : -154, k);
+        camPitch = lerp(4, 2, k);
+        camDist = lerp(tight ? 208 : 330, tight ? 245 : 385, k);
       } else {
-        const k = smooth((p - 0.78) / 0.22);
-        camYaw = lerp(tight ? -158 : -154, tight ? -168 : -166, k);
-        camPitch = lerp(1.5, 0, k);
-        camDist = lerp(tight ? 236 : 385, tight ? 255 : 420, k);
+        const k = smooth((p - 0.76) / 0.24);
+        camYaw = lerp(tight ? -156 : -154, tight ? -166 : -166, k);
+        camPitch = lerp(2, 1, k);
+        camDist = lerp(tight ? 245 : 385, tight ? 280 : 420, k);
       }
       if (dir < 0) camYaw = 180 - camYaw;
 
-      // Terminal dive: in `tight: true` mode, bolt stays MASSIVE right beside the lens until the final 16% as the zombie zooms to 2.6x extreme close-up!
-      const diveStart = tight ? 0.82 : 0.76;
-      const dive = p > diveStart ? Math.pow((p - diveStart) / (1 - diveStart), tight ? 1.55 : 1.45) : 0;
-      const heroOffX = dir > 0 ? lerp(-115, -24, p) : lerp(115, 24, p);
+      // Smooth 1:1 perspective convergence onto the UPPER FOREHEAD (`browX, browY`) so the flying bolt matches the real embedded bolt size!
+      const diveStart = tight ? 0.73 : 0.76;
+      const dive = p > diveStart ? Math.pow((p - diveStart) / (1 - diveStart), 1.25) : 0;
+      const heroOffX = dir > 0 ? lerp(-115, -45, p) : lerp(115, 45, p);
       const heroX = curC.x + heroOffX * invZ;
-      const heroY = curC.y + (lerp(-22, 0, p) + Math.sin(t * 16) * 3.5 * (1 - dive)) * invZ;
-      const cx = lerp(heroX, head.x, dive);
-      const cy = lerp(heroY, head.y, dive);
-      const boltSc = lerp((tight ? 1.24 : 1.06) * invZ, Math.max(0.18, head.s * (tight ? 0.24 : 0.22)), dive);
+      const heroY = curC.y + (lerp(-24, -12, p) + Math.sin(t * 16) * 3.0 * (1 - dive)) * invZ;
+      const targetX = head.x - dir * 18 * head.s, targetY = head.y - 6.2 * head.s;
+      const cx = lerp(heroX, targetX, dive);
+      const cy = lerp(heroY, targetY, dive);
+      // Converge smoothly to exact 1:1 crossbow bolt proportion (head.s * 0.132 ≈ 44 rig units total length, sleek & believable!)
+      const boltSc = lerp((tight ? 1.18 : 1.04) * invZ, Math.max(0.11, head.s * 0.132), dive);
       const cam = makeCam3D(camYaw, camPitch, camDist, 720, cx, cy, boltSc);
       const carCam = makeCam3D(camYaw, camPitch, tight ? camDist * 1.42 : camDist, 720, heroX, heroY, invZ);
       const corrCam = makeCam3D(camYaw, camPitch, tight ? camDist * 1.42 : camDist, 720, 960 + heroOffX, 540, 1.0);

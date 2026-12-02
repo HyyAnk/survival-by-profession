@@ -1826,4 +1826,4 @@ Added in `channel/h2/src/rig/99zn_e042a_biker.js` (strictly opt-in; complies wit
   - `chain_wrap`: two-hand close stance wrapping a drive chain tightly around the lead knuckles.
   - `wall_pin`: standing wall-pinned kill pose (slumped flat against a wall, head pinned upright, knees buckled, arms hanging limp; pair with `expr: "eyes_closed"` and `bolt_cam { wall_pin }`).
   - `crossbow_lower`: relaxed one-hand lowered crossbow stance at the hip.
-  - `EXPR.smirk` (narrowed confident eyes + upturned smirk) and `EXPR.grin` (wider confident biker grin; opt-in `mouth: "smirk"`).
+  - `EXPR.smirk` (narrowed confident eyes + upturned smirk), `EXPR.grin` (wider confident biker grin; opt-in `mouth: "smirk"`), and `EXPR.wall_pin_dead` (unconscious wall-pinned zombie: closed eyes + slack open zombie mouth, no blink).

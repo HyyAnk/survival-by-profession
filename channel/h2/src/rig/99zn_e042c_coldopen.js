@@ -3,12 +3,14 @@
   {
     if (!EXPR.smirk) EXPR.smirk = { eyes: "squint", mouth: "smirk", gaze: [0.4, 0] };
     if (!EXPR.grin) EXPR.grin = { eyes: "happy", mouth: "smirk", gaze: [0.2, -0.1] };
+    // Unconscious / eliminated zombie face pinned upright against a wall (closed eyes + slack open zombie mouth, no blink)
+    if (!EXPR.wall_pin_dead) EXPR.wall_pin_dead = { eyes: "closed", mouth: "zombie", noBlink: true };
 
-    // Standing wall-pinned kill pose: pinned upright against a concrete wall by a crossbow bolt through the head,
-    // knees buckled/slack, arms dangling lifeless straight down, head slightly tilted back & eyes closed.
+    // Standing wall-pinned kill pose: pinned upright against a concrete wall by a crossbow bolt through the upper forehead,
+    // knees buckled/slack, arms dangling lifeless straight down, head slightly tilted back so the unconscious face reads clearly.
     if (!POSE.wall_pin) {
       POSE.wall_pin = (v = 0) => ({
-        lean: -7, bob: 8, ht: -14 + 3 * v,
+        lean: -6, bob: 8, ht: -9 + 2 * v,
         legs: [{ a: 14, k: 28 }, { a: -4, k: 38 }],
         arms: [{ a: -10, e: 12 }, { a: 8, e: 16 }],
       });
