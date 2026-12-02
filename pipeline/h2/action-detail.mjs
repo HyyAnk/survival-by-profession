@@ -102,8 +102,9 @@ const actionOf = (st) => {
   const fightStep = (d) => d.strike || d.combo || d.throw_over || d.struggle || d.grab || d.bite || d.haul || d.pole_hold || d.hit || (d.down && !(typeof d.down === "object" && (d.down.alive || d.down.dur === 0)) && d.t > 0.05);
   const act = A.some((a) => (a.do || []).some(fightStep) || (a.burn && isZombie(a.who)))
     || O.some((o) => o.type === "gunfire" || o.type === "flame_jet" || (o.kill && o.kill !== false) || MASSOBJ.test(o.type) && (o.kill !== false))
-    || C.some((c) => c.kill || c.crush || c.blast || c.behavior === "swarm" || (c.phases || []).some((p) => p.behavior === "swarm"));
-  const massN = C.reduce((n, c) => { if (!c.kill) return n; const ws = [].concat(c.kill); return n + ws.reduce((m, W) => m + (W.n ?? Math.round((c.n || 0) * (W.frac ?? 1))), 0); }, 0);
+    || C.some((c) => c.kill || c.crush || c.blast || c.rundown || c.behavior === "swarm" || (c.phases || []).some((p) => p.behavior === "swarm"));
+  // 2026-12-02: a crowd run down by a moving bigjet (`rundown`, guide/aircraft.md pass B) is a kill wave of its members (the engine's C._kills)
+  const massN = C.reduce((n, c) => { const rd = c.rundown ? Math.round((c.n || 0) * (c.rundown.frac ?? 1)) : 0; if (!c.kill) return n + rd; const ws = [].concat(c.kill); return n + rd + ws.reduce((m, W) => m + (W.n ?? Math.round((c.n || 0) * (W.frac ?? 1))), 0); }, 0);
   const mass = massN >= TH.massShot || O.some((o) => MASSOBJ.test(o.type) && o.type !== "he_burst");
   return { act: !!act, mass };
 };

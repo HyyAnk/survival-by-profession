@@ -492,6 +492,23 @@ lip or spun aside), a RUNNING engine swallows the ones in front of its mouth (li
 between gear and pods are knocked down by the wash too. Cartoon: closed eyes, dust, no blood; the path opens behind the jet and a long
 line of bodies stays. ≈ 250 dead = 4 crowds × 60 in lanes 30–40 px deep along the runway (far dots = `dead_sea`). Every contact is on screen.
 
+### Run-over deaths vary + heaps (`rundown.vary` / `rundown.heap`, 2026-12-02, no motion level, on by default)
+Module `channel/h2/src/stage/99zl_rundown_heap41.js` (mount post `e041_rdvary`, after pass B's rundown). Owner bar guide/action-detail.md §2
+(varied deaths by cause, natural heaps, never a grid) — MK1 had 41 % "thrown" and identical bodies in rows. Each victim, seeded by crowd
+`seed` + member, gets a death by what hit it: a pod at speed → thrown along the travel (`thrown`), flipped over the lip and dropped behind it
+(`fold`), spun aside (`spin`), knocked down and slid face first (`fwd`); a slow pod → spin / knees / slid; nose + main gear → crumpled under
+the wheel (`crumple`, hidden behind the bogie while it rolls over), slid (`fwd`), flat on the back (`back`), legs swept, knees then over
+(`knees`); the wing wash (no `getup`) → back / knees / spin. The label is the crowd kill style the gates read (`C._kills[i].style`; no style
+over ≈ 35 %). Rest = a shape of the fall's family (rest_back / _arms / _knee / curl · rest_front_reach / _leg / knees_fold · lie_side), its own
+facing (≈ 40–50 % roll over on landing), across / diagonal / steeply slanted. Heaps: in landing order a body landing near an earlier one is
+pulled onto it (share `heap.pull`, default 0.6) and DRAPES over it (motion-18 bumps, ≤ 2–3 high, drawn on top); `heap.at: [[x, y], …]` (world
+px) = pile centres instead (the gear's track, a fence foot). The motion-18 `lie` fields of any shot with a `bigjet` (the bodies the jet left
+behind) pile the same way (share 0.8; `heap.pile: false` or `heap.pile: { pull }` on that crowd). `rundown.vary: false` = the old single fall,
+`rundown.heap: false` = no piles; ingested and wash-getting-up members draw as before. Check: `H2Stage.E041B.rdVary(S)` → labels per crowd +
+bodies piled. Gates: action-detail selects a `rundown` crowd as action / mass (its members counted like a kill wave); director-check counts a
+moving `bigjet` (moves / cruise / land / turn / slide / crash / nose_fold) as movement and a rundown under it as the fight + its kills (no
+NOTICE / FEEL / STILL on the jet run). Known gap (not fixed): a `plate_fade` cannot hide a code-drawn / cut-out `bigjet` (it draws over the fade).
+
 ### OBJ `window_rows` — window rows over a PAINTED jet (or a building)
 `{ type: "window_rows", rows: [{ from, to, n | xs: [x…], w?, h?, state? }], painted?: "lit" | "black", out?: { at, gap?, groups?, from?:
 "left" | "right", rows?: "all" | "each", to? }, on?, flicker?, glow? }` — Day 14 "the rows went out one after another" on a close painted
