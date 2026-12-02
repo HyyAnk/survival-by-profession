@@ -661,3 +661,29 @@ true }, prop2: { type: "raw_palms", wet: true } }` + a pourer holding a `jug` wi
 Not built here (reuse): the cockpit escape rope (pass B / `fast_rope`), the crew-panel light switching (pass A `cabin_lights` / a twin
 cross-fade), the terminal fire / smoke / fog (small-fires, blasts-smoke, weather `fog`), the army truck in the ditch (`army_truck` `tilt` +
 a belted rider with `cycle: "bang"`), the guardrail fall (`fall_off`).
+
+## Plates, doors, cut-outs (motion 54, H2-E041 engine pass group E, 2026-12-02)
+Module `channel/h2/src/stage/99zo_e041E_plates.js`; every item reads `S.m54` (cast / stage `motion` ≥ 54). Demo
+`episodes/H2-E041B_Edemo/h2/_demo/e041E_auto.json` + `e041E_haul.json`.
+
+- **`window_rows` on the plate's measured rows** — `{ "type": "window_rows", "rows": "plate", "out": { "at": 0.4, "gap": 0.35, "groups": 9,
+  "from": "left" } }`: `rows: "plate"` (or no `rows`) = every row of `plates_meta[plate].jet.rows` + `plates_meta[plate].window_rows`; a row by
+  name `"upper"` or `{ "row": "upper", "state": … }`; the plates_meta form `{ y, from: x, to: x, n, xs?, w?, h? }` is accepted (before it drew
+  nothing); `painted` defaults to `jet.painted`. The rows now sort with the figures just in front of the plate occluder under them (the `jet`
+  fg of `runway_jet_side_*`, z 800, used to hide them) — figures in front of the jet still cover them; `z` forces a depth. Put each painted
+  window's `xs` (+ `w`, `h`) in the plates_meta row (the cut-out JSON's `rows` has them) so every strip sits on its window; a far jet's rows
+  go in `plates_meta[plate].window_rows: { name: { from: [x, y], to: [x, y], n, w, h } }`.
+- **A plate door's own `inside`** — `{ "type": "hinge", "door": "exit_u", "open": [[0, 1]], "inside": "#b7bfc4" }`: the object's colour wins
+  over `plates_meta.doors[…].inside` (hinge / slidedoor / rolldoor; also the `interior` colour default). Before it was ignored: an open door
+  on a painted-closed cut-away drew the near-black hole.
+- **Crowd `s`** = `scale` (a crowd's size factor; `scale` wins when both are written).
+- **OBJ `cutout`** — an opening in the plate a figure is seen through or passes through (a window / hatch in a hull, a hole in a wall):
+  `{ "type": "cutout", "poly": [[x, y]…], "inside"?: "#151a20" | false, "insidePlate"?, "rim"?: "#1a1f2b" | false, "rimW"?: 2.4,
+  "within"?: ["talia"], "pass"?: [{ "who": "you", "at"?, "dur"?, "from"?: "left" | "right" }], "sill"?: y }`. `within` = figures inside: only
+  what shows in the opening is drawn (the hull hides the rest). `pass` = a figure going in: from `at` its body above the sill shows only in
+  the opening and on the side it comes from (that edge closes in behind it over `dur`), what is still below the sill hangs outside; after
+  `at + dur` it is inside. No `at` = from its `haul` by a `within` figure (0.6 → 1 of the haul). Haul-in recipe (Day 23 "she pulls you in by
+  your collar", `nose_under_night`): the hauler `within`, `s` fixed at the climber's size, feet ≈ 45 px under the sill (head and shoulders in
+  the opening); the climber on the rope, then `haul: { by, from: "collar", to: [x inside, sill + 12], over: <sill y>, pull: [22, -50] (hauler
+  units, in front of it = through the window), land: "crouch", dur: 1.6 }`, then `go` down behind the sill (only the head shows). Make the
+  opening big enough for a body (≈ 1 × 1.4 m: a painted cockpit window of 0.5 m is too small — open a hatch-size `poly` over it).

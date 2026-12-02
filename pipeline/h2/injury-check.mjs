@@ -54,6 +54,32 @@ const TWO_W = /^(sledge|sledgehammer|splitting_axe|fire_axe_2h|light_pole|track_
 const LONG_GUN = /^(carbine|marksman|shotgun|rifle|smg|lmg|hunting_rifle|air_rifle)$/;
 const KICKP = /kick|knee|sweep/;
 
+// E041 gate pass — `support` (guide/everyday-acting.md, motion 20): the HELPER's go moves both; the supported one has no go of its own
+// meanwhile. Its position after a supported walk = the helper's. supportsOf → [{ helper, s0, s1 }] for one key; posOf = a plan actor's
+// position at t from its x / y and its go steps (linear)
+function supportsOf(st, key, dur) {
+  const out = [];
+  for (const b of st.actors || []) {
+    let open = null;
+    for (const q of (b.do || []).slice().sort((p, r) => tOf(p.t, dur) - tOf(r.t, dur))) {
+      if (!q || !("support" in q)) continue;
+      const t = tOf(q.t, dur), tg = q.support && typeof q.support === "object" ? q.support.target : null;
+      if (open) { open.s1 = t; out.push(open); open = null; }
+      if (tg === key) open = { helper: b, s0: t, s1: dur };
+    }
+    if (open) out.push(open);
+  }
+  return out.sort((p, r) => p.s0 - r.s0);
+}
+function posOf(b, t, dur) {
+  let x = b.x, y = b.y; if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  for (const q of (b.do || []).filter((q) => q && q.go && Array.isArray(q.go.to)).sort((p, r) => tOf(p.t, dur) - tOf(r.t, dur))) {
+    const t0 = tOf(q.t, dur); if (t >= t0 + (q.go.dur || 1)) { x = q.go.to[0]; y = q.go.to[1]; continue; }
+    if (t > t0) { const u = (t - t0) / (q.go.dur || 1); x += (q.go.to[0] - x) * u; y += (q.go.to[1] - y) * u; }
+    break;
+  }
+  return [x, y];
+}
 const rows = [];
 const add = (code, s, key, msg, t) => rows.push({ code, id: t != null ? takeIdAt(s, t) : s.id, vt: fmt((s.start ?? 0) + (t || 0)), key, msg });
 // per actor: the state left at the end of its last shot (scene, entries by at → kinds)
@@ -104,10 +130,15 @@ for (const s of shots) {
     for (const q of steps) if (q.go && q.go.gait === "limp" && q.go.leg != null && legs.length && !legs.some((e) => e.idx === q.go.leg)) add("SIDE", s, key, `go at ${tOf(q.t, dur).toFixed(2)} s limps on leg ${q.go.leg} but the injury is ${legs.map((e) => e.at).join(", ")}`);
     // RUN
     const badLeg = legs.find((e) => e.sev === "bad"), lightLeg = legs.find((e) => e !== badLeg);
-    let x = a.x ?? 960, y = a.y ?? 900;
+    let x = a.x ?? 960, y = a.y ?? 900, ownT = -1;
+    const sup = supportsOf(st, key, dur);
     for (const q of steps) {
       if (!q.go || !Array.isArray(q.go.to)) continue;
-      const t0 = tOf(q.t, dur), d = Math.hypot(q.go.to[0] - x, q.go.to[1] - y), h = hAt(st.plate, (y + q.go.to[1]) / 2), v = d / Math.max(0.05, q.go.dur || 1) / h;
+      const t0 = tOf(q.t, dur);
+      // E041 gate pass: walked on a helper's arm (`support`) since its own last move — it starts this go where the helper left it
+      const sv = sup.filter((v) => v.s0 < t0 && v.s0 >= ownT).pop(); if (sv) { const P = posOf(sv.helper, Math.min(sv.s1, t0), dur); if (P) { x = P[0]; y = P[1]; } }
+      ownT = t0 + (q.go.dur || 1);
+      const d = Math.hypot(q.go.to[0] - x, q.go.to[1] - y), h = hAt(st.plate, (y + q.go.to[1]) / 2), v = d / Math.max(0.05, q.go.dur || 1) / h;
       x = q.go.to[0]; y = q.go.to[1];
       const g = q.go.gait || "walk"; if (/crawl|climb|slide|swim|jump|fly|rope|roll/.test(g)) continue;
       if (badLeg && t0 + (q.go.dur || 1) > badLeg.from && v > 0.8) add("RUN", s, key, `go at ${t0.toFixed(2)} s moves ${v.toFixed(2)} figure heights / s on a bad leg (${badLeg.at}) — a hobble is ≤ 0.8: give the go more time or a shorter way`, t0);

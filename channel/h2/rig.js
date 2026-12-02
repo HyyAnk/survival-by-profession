@@ -76,7 +76,9 @@
   const DEF_ARMS = [{ a: 8, e: 8 }, { a: -6, e: 10 }];
   let H2_BACKAIM = null; // H2-E031 engine pass 2A: { joints(J, p), blend(A, B, J, u) } — a gun aimed in BACK view (set in the pass-2A block)
   let H2_A2DRAW = null; // H2-E031 engine pass 2A: per-frame draw hook (head yaw of the shake_head cycle); no-op on figures that do not use it
+  let H2_SEAT54 = null; // motion 54 (99zo_e041B_seat.js): { on(), conv(p) } — a seated pose seen front / back gets depth legs
   function joints(p) {
+    if (H2_SEAT54 && p.view && p.view !== "side" && (p.bob || 0) >= 10 && !p.seat54 && H2_SEAT54.on()) p = H2_SEAT54.conv(p);
     if (p.lefty && p.arms && p.view && p.view !== "side") p = { ...p, arms: [p.arms[1], p.arms[0]] }; // H2-E026 sword kit: a left-handed front / back pose (the sword arm swaps; swordJoints)
     const view = p.view || "side", side = view === "side";
     const hip = [p.hipX || 0, -(L.thigh + L.shin) + (p.bob || 0)];
@@ -148,6 +150,7 @@
     if (p.sword || p.lefty) swordJoints(J, p); // H2-E026 sword kit: the blade angle, the second fist on the grip
     if (p.cqb) J.cqb = cqbJoints(p); // H2-E029 CQB kit: per-hand blade angles, the club, the striking hand
     if (p.pend != null) J.pend = p.pend; if (p.pslide != null) J.pslide = p.pslide; if (p.pcarry) J.pcarry = p.pcarry; // H2-E020 v05: light_pole — which end leads, the pole slid through the hands
+    if (p.seat54) J.seat54 = 1; // motion 54: seated, seen front / back (the lap belt reads it)
     return J;
   }
   // ---- natural-motion pass (2026-11-06): blendJ keeps the bones their length. The old blend slid every joint along a straight
@@ -17719,5 +17722,101 @@
     }
   }
   // ---- H2-E042 engine pass A (rig) END
+
+  // ================================================================ H2-E041 engine pass B (rig, motion 54, 2026-12-02): seated front / back view
+  // Review E041 (sh_s5_021_1 · 43:38, sh_s5_023 · 43:54): a seated figure drawn `view: "back"` kept the SIDE-view seated legs (the
+  // thighs splayed sideways — a frog), the lap belt was drawn across the back, and the low_bun back hair carried two arcs at the bun
+  // that read as a mouth. On only while an m54 shot renders (window.H2.M54now, set by stage/99zo_e041B_seat.js); guide
+  // pipeline/h2/guide/everyday-acting.md "Seated front / back view (motion 54)".
+  //   · H2_SEAT54.conv(p) (called by joints() for a pose with view front / back and bob ≥ 10): a SEATED side pose (both legs `ik` with the
+  //     foot forward on the floor: sit_chair, sit_belt_grip, sleep_seat, brace_seat …) gets depth legs — the thighs run into the depth
+  //     (toward the camera in front view, away in back view, `ik3`), the shins down to the floor, knees a little apart; arms whose hand
+  //     rests in the lap (an `ik` hand within 14 units of the hip, forward) put the hands in the lap in depth (`ik3`). Other arms as written.
+  //   · BODY.lap_belt: hidden in back view (behind the body / seat back), drawn across the lap in front view on a converted seated pose.
+  //   · HAIR.low_bun lines.back: the bun's wrap as an off-centre swirl instead of the smile / frown arcs.
+  {
+    const on54 = () => !!(window.H2 && window.H2.M54now && window.H2.M54now());
+    const seatedLegs54 = (p) => Array.isArray(p.legs) && p.legs.length === 2 && p.legs.every((lg) => lg && Array.isArray(lg.ik) && lg.ik[0] >= 8 && Math.abs(lg.ik[1]) <= 6);
+    H2_SEAT54 = {
+      on: on54,
+      conv(p) {
+        if (!seatedLegs54(p)) return p;
+        const hipY = -(L.thigh + L.shin) + (p.bob || 0);
+        // the thighs into the depth, knees a little apart (they read as a seat, not short standing legs), the shins down to the floor
+        const legs = [-1, 1].map((o, i) => ({ ik3: [o * 6.2, 0, 17 - i], pole: [o * 0.6, -0.7, 0.5] }));
+        let arms = p.arms;
+        if (p.aim == null && !p.gunHold && !p.bow && !p.sword && !p.cqb) { // each hand where the side pose puts it: same height, forward = into the depth
+          const Js = joints({ ...p, view: "side", rot: undefined, seat54: 1 });
+          arms = [0, 1].map((i) => {
+            const o = i === 0 ? -1 : 1, h = Js.hand[i], low = h[1] >= hipY - 14;
+            return { ik3: [o * (low ? 5 : 8), h[1], Math.max(3, h[0])], pole: [o * 0.7, 0.6, -0.4] };
+          });
+        }
+        return { ...p, legs, arms, seat54: 1 };
+      },
+    };
+    if (BODY.lap_belt && !BODY.lap_belt.__b54) {
+      const d0 = BODY.lap_belt.draw;
+      BODY.lap_belt = { ...BODY.lap_belt, __b54: 1, draw(o, J, a) {
+        if (J && J.view === "back" && on54()) { o.s.setAttribute("d", ""); o.c.setAttribute("d", ""); o.b.setAttribute("d", ""); return; }
+        return d0(o, J, J && J.seat54 && J.view === "front" && !(a && a.always) ? { ...a, always: true } : a);
+      } };
+    }
+    if (HAIR.low_bun && HAIR.low_bun.lines && !HAIR.low_bun.__b54) {
+      const L0 = HAIR.low_bun.lines, OLD = L0.back;
+      const NEW = "M-8,-8.6 C-5.6,-4.4 -3.4,0 -1.6,3.8 M8,-8.6 C5.6,-4.4 3.4,0 1.6,3.8 M0,-12.4 L0,3.6 M-2.8,5.2 C-0.6,3.9 2.7,4.9 2.5,7.3 C2.3,9.1 -0.2,9.8 -1.7,8.7";
+      HAIR.low_bun = { ...HAIR.low_bun, __b54: 1, lines: Object.defineProperty({ ...L0 }, "back", { get: () => (on54() ? NEW : OLD), enumerable: true }) };
+    }
+  }
+
+  // ================================================================ H2-E041 ENGINE PASS C (rig, motion 54 pass, 2026-12-02)
+  // Props / carries / poses — guide/cast-items.md "H2-E041 pass C — inhaler, radio talk, standing brace, child on the hip (motion 54)".
+  // Additive: new prop / pose names only (a shot that names none of them draws exactly as before). The stage side (steps `puff`,
+  // `radio_talk`, the standing `brace` at motion ≥ 54, `lift { carry: "hip" }`) is in stage/99zo_e041C_steps.js + 92_motion_19_23.js.
+  //  PROP inhaler { color? ("#2f6fb0" the plastic body), cap?: true (the mouthpiece capped), bag?: true (sealed in a clear bag),
+  //    lying?: true (on its side, as on a seat) } — an L-shaped asthma puffer, drawn UPRIGHT in the figure frame: the hand round the body,
+  //    the silver canister on top, the mouthpiece at the bottom pointing BACK toward the face (−x), so a hand at the mouth puts it in.
+  //  POSES (side view, facing right; the prop hand = hand 1)
+  //    inhaler_puff   the puffer at the lips, head tipped back a little, the other hand loose (step `puff` writes it)
+  //    inhaler_hold   the puffer held up in front of the chest, looked at (inhaler_hold0: in hand 0, e.g. `prop2: { type: "inhaler" }`)
+  //    radio_talk     a walkie-talkie keyed at the mouth in hand 1 (antenna up), elbow down, the other hand free (step `radio_talk`)
+  //    radio_talk0    the same with the radio in hand 0 (`prop: { type: "walkie", hand: 0 }`)
+  //    radio_listen   the radio held up by the cheek, head tilted to it, listening
+  //    brace          STANDING ready stance: feet wide, knees bent, weight forward, both hands up in front (the waiting fighter)
+  //    hip_carry      standing, the hip cocked out under a child, leaning back a little: hand 0 under the child, hand 1 on its back
+  //    hip_reach / hip_heave   bending at the knees + waist for a small child / straightening up with it (written by `lift` hip)
+  //    hip_lower      bending to set a child down on its feet (written by `set_down` of a hip carry)
+  //    ride_hip       the child on the hip: sitting astride, the near leg forward round the belly, the far leg back, one arm up
+  {
+    const NEW_P = ["inhaler_puff", "inhaler_hold", "inhaler_hold0", "radio_talk", "radio_talk0", "radio_listen", "brace", "hip_carry", "hip_reach", "hip_heave", "hip_lower", "ride_hip"].filter((k) => POSE[k]);
+    if (NEW_P.length) throw new Error("H2 rig: E041 pass C pose name taken: " + NEW_P.join(", "));
+    if (PROPS.inhaler) throw new Error("H2 rig: E041 pass C prop name taken: inhaler");
+    PROPS.inhaler = (g, o) => {
+      const col = (o && o.color) || "#2f6fb0", G = o && o.lying ? el("g", { transform: "rotate(-90)" }, g) : g;
+      if (o && o.bag) { // a sealed clear bag round it (heat-sealed top edge, no zip)
+        el("path", { d: "M-7.4,-11.2 L4.6,-11.2 L4.6,4.4 L-7.4,4.4 Z", fill: "#e3ecf0", "fill-opacity": 0.42, stroke: "#7d8b93", "stroke-width": 0.6, "stroke-linejoin": "round" }, G);
+        el("path", { d: "M-7.4,-9.8 L4.6,-9.8", stroke: "#9aa7ad", "stroke-width": 0.9 }, G);
+      }
+      el("path", { d: "M-1.15,-5.4 L-1.15,-8.2 Q-1.15,-9 0,-9 Q1.15,-9 1.15,-8.2 L1.15,-5.4 Z", fill: "#c9ced2", stroke: INK, "stroke-width": 0.6, "stroke-linejoin": "round" }, G); // the canister
+      el("path", { d: "M-1.7,-5.6 L1.7,-5.6 L1.7,1.8 Q1.7,2.4 1.1,2.4 L-4.8,2.4 Q-5.3,2.4 -5.3,1.9 L-5.3,-0.6 L-1.7,-0.6 Z", fill: col, stroke: INK, "stroke-width": 0.75, "stroke-linejoin": "round" }, G); // body + mouthpiece
+      el("path", { d: "M-0.9,-4.6 L-0.9,-1.4", stroke: "#ffffff", "stroke-width": 0.5, "stroke-linecap": "round", opacity: 0.55 }, G); // shine
+      if (o && o.cap) el("path", { d: "M-5.9,-1 L-3.6,-1 L-3.6,2.8 L-5.9,2.8 Z", fill: "#1f3d63", stroke: INK, "stroke-width": 0.6, "stroke-linejoin": "round" }, G);
+    };
+    PROP_UPRIGHT.add("inhaler");
+    Object.assign(POSE, {
+      inhaler_puff: () => ({ lean: -4, ht: -8, legs: [{ a: 5, k: 2 }, { a: -4, k: 1 }], arms: [{ a: 10, e: 14 }, { ik: [14.5, -79], elbow: "down" }] }),
+      inhaler_hold0: () => ({ lean: 6, ht: 12, legs: [{ a: 5, k: 2 }, { a: -4, k: 1 }], arms: [{ ik: [15, -62], elbow: "down" }, { a: -6, e: 10 }] }),
+      inhaler_hold: () => ({ lean: 6, ht: 12, legs: [{ a: 5, k: 2 }, { a: -4, k: 1 }], arms: [{ a: 8, e: 10 }, { ik: [15, -62], elbow: "down" }] }),
+      radio_talk: () => ({ lean: 2, ht: 4, legs: [{ a: 6, k: 2 }, { a: -5, k: 1 }], arms: [{ a: 12, e: 16 }, { ik: [14.5, -75], elbow: "down" }] }),
+      radio_talk0: () => ({ lean: 2, ht: 4, legs: [{ a: 6, k: 2 }, { a: -5, k: 1 }], arms: [{ ik: [14.5, -75], elbow: "down" }, { a: -8, e: 16 }] }),
+      radio_listen: () => ({ lean: 2, ht: 14, legs: [{ a: 6, k: 2 }, { a: -5, k: 1 }], arms: [{ a: 10, e: 14 }, { ik: [10, -78], elbow: "down" }] }),
+      brace: () => ({ lean: 12, bob: 8, ht: 4, legs: [{ ik: [17, 0] }, { ik: [-16, 0] }], arms: [{ ik: [21, -60], elbow: "down" }, { ik: [17, -67], elbow: "down" }] }),
+      hip_carry: () => ({ lean: -5, hipX: 2, ht: -4, legs: [{ a: 6, k: 3 }, { a: -7, k: 2 }], arms: [{ ik: [7, -50], elbow: "back" }, { ik: [9, -61], elbow: "down" }] }),
+      hip_reach: () => ({ lean: 38, bob: 16, ht: 10, legs: [{ ik: [12, 0] }, { ik: [-12, 0] }], arms: [{ ik: [24, -28], elbow: "down" }, { ik: [27, -30], elbow: "down" }] }),
+      hip_heave: () => ({ lean: 14, bob: 8, ht: 2, legs: [{ ik: [10, 0] }, { ik: [-10, 0] }], arms: [{ ik: [14, -46], elbow: "down" }, { ik: [17, -54], elbow: "down" }] }),
+      hip_lower: () => ({ lean: 30, bob: 14, ht: 8, legs: [{ ik: [12, 0] }, { ik: [-12, 0] }], arms: [{ ik: [20, -32], elbow: "down" }, { ik: [23, -36], elbow: "down" }] }),
+      ride_hip: () => ({ lean: -2, ht: -6, legs: [{ a: 72, k: 122 }, { a: -46, k: -96 }], arms: [{ a: 6, e: 64 }, { a: 150, e: 40 }] }),
+    });
+  }
 
 })();

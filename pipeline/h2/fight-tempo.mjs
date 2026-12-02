@@ -99,6 +99,16 @@ const visWindows = (z, dur) => { const W = []; let on = !z.hidden, from = 0;
   return W; };
 const fightsIn = (s) => { const st = s && s.stage; if (!st || !st.actors || st.look === "recap") return false; /* H2-E033 R: recap shots are the previous episode, gated there */ const h = st.actors.find((a) => (a.who || "").split("@")[0] === HERO); if (!h) return false; const k = h.key || h.who; return (h.do || []).some((d) => d.strike || d.combo) || (st.objects || []).some((o) => (o.type === "gunfire" || o.type === "flame_jet") && o.actor === k); };
 const metaObj = Object.fromEntries(meta);
+// LATE: does a dead one close in on the hero (x hx)? Its walk (the `go` steps in order, from its start x) must end nearer him than it
+// started (by > 20 px) and on the side it came from (or within 80 px of him) — a dead that walks PAST him (its path crosses his spot and
+// goes on) or comes and goes away again is a passer-by, not engaging (E041 gate pass: parts 7–9 dead shambling past the group read LATE)
+function closesIn(z, hx) {
+  const gos = (z.do || []).filter((q) => q && q.go && Array.isArray(q.go.to)).sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+  if (!gos.length) return false;
+  const x0 = z.x ?? gos[0].go.to[0], x1 = gos[gos.length - 1].go.to[0];
+  if (!(Math.abs(x1 - hx) < Math.abs(x0 - hx) - 20)) return false;
+  return !(Math.sign(x1 - hx) !== Math.sign(x0 - hx) && Math.abs(x1 - hx) > 80);
+}
 for (const f of partFiles) {
   const part = rj(path.isAbsolute(f) ? f : path.join(dir, f));
   const list = collapseTakes(expandTakes(part.shots || [], metaObj)).map((s) => archShot(m26Shot(s))); // motion 26 + Master Take collapse
@@ -136,7 +146,7 @@ for (const f of partFiles) {
     const heroBlasts = objs.filter((o) => o.type === "ext_blast" && [o.follow, o.actor, o.by].includes(hk));
     const allyCover = objs.some((o) => o.type === "gunfire" && o.actor !== hk && !hostileGuns.includes(o));
     const heroArms = allyCover && (hero.do || []).some((d) => d.draw || d.draw_pistol || d.sling_front || d.swap || (d.prop && isGunTier(tierOf(d.prop.type || d.prop))));
-    if (!heroStrikes.length && !heroFire.length && !heroJets.length && !heroBlasts.length && !heroArms && threats.some((z) => (z.do || []).some((d) => d.go && d.go.to && Math.abs(d.go.to[0] - hero.x) < Math.abs((z.x ?? d.go.to[0]) - hero.x) - 20)) && fightsIn(list[si + 1]))
+    if (!heroStrikes.length && !heroFire.length && !heroJets.length && !heroBlasts.length && !heroArms && threats.some((z) => closesIn(z, hero.x)) && fightsIn(list[si + 1]))
       report.push({ part: f, id: s.id, vt: m.start != null ? fmt(m.start) : "?", dur: +(+dur).toFixed(2), issues: [{ k: "LATE", t: 0, d: 0, msg: `the dead close in but the hero only fights in the next shot (${list[si + 1].id})` }] });
     const fight = heroStrikes.length || heroFire.length || heroJets.length || (threats.length && actors.some((a) => (a.do || []).some((d) => d.strike))) || hostileGuns.length;
     if (!fight) continue;

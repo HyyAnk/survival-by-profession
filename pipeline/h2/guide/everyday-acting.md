@@ -500,6 +500,10 @@ the place must really be there (a wall / desk edge at the distance in the table)
 - Two people resting in one shot rest differently (one braced, one standing).
 - Cold scenes: `fog: true`.
 - Gate: `node pipeline/h2/tired-check.mjs <ep dir> [--part N | --file …]` clean (REPEAT / TOP / CLAUSE / FOG; NOBREATH = a note).
+- E041 gate pass (2026-12-02): a `slide_down: { slide }` step is the evac chute (OBJ `evac_slide`, aircraft.md), not this wall slide —
+  tired-check no longer counts the slide_wall_mid / sit_wall the motion-23 pass lays on it as rest beats (nor the clause "slides down"
+  on an evac_slide shot), and validate drops its "starts from …, not lean_wall" warning. TOP counts rest BEATS: one rest carried over
+  the next shots (same actor + pose, ≤ 8 s between beats, what REPEAT calls continuity) is one beat, not one per shot.
 
 ## Side-lying arms rest (motion 30, 2026-11-22)
 
@@ -622,3 +626,37 @@ actor continuing from an earlier shot of a fused take, no time before the arriva
   `go.at` is relative to the phase. `go.away: [x, y]` (+ `dist`) scatters every member away from a point (a flock bolting, a
   crowd fleeing a bite) instead of toward `go.to`. Works for zombie, human and animal crowds; `look`, `jerk`, `freeze` still
   apply on top. A crowd that finished a move keeps facing the way it went.
+
+## Seated front / back view, actor `view`, a pose at t 0 (motion 54, H2-E041 engine pass B, 2026-12-02)
+
+Engine `stage/99zo_e041B_seat.js` + `rig/99zo_e041B_seat.js` (+ one gated line each in `rig/00_core_joints.js` `joints()`,
+`stage/00_core_timeline.js` `seatCycle15` and the pose blend, `stage/99zj_e041a_1turb.js` seated crowd). Gate motion 54; below it every
+shot draws as before. Demo `episodes/H2-E041B_Bdemo/h2/_demo/b_demo.json` (BV_aisle, BV_head, BV_t0).
+
+- **Seated seen from behind / the front.** A seated pose (`sit_chair`, `sit_belt_grip`, `sleep_seat`, `brace_seat` … — both feet forward
+  on the floor) drawn in `view: "back"` / `"front"` gets depth legs: the thighs run into the depth, knees a little apart, the shins down to
+  the floor (a stool read, never the side-view thighs splayed sideways), each hand where the side pose puts it (same height, forward =
+  into the depth: hands in the lap stay in the lap). From behind: back of the head, no face, hair `back`, the **lap belt hidden**
+  (behind the body / seat back); from the front the lap belt crosses the lap. Lean is not drawn in a depth view (a brace reads upright —
+  use the side view for the brace itself). Write it as `pose: { "base": "sit_belt_grip", "view": "back" }`, the actor key `view`
+  (below), or a crowd `view: "back"` (the seated / seat_drop / brace crowd phases of the cabin kit now draw it; before 54 they ignored it).
+  A down-the-aisle plate (`upper_cabin_aisle_*`, camera at the back): the passengers face AWAY = `view: "back"`; the seat-row occluders
+  hide everything under the shoulders.
+- **Actor key `view: "back" | "front"`** (+ step key `view`, from that step on; `"side"` returns): every held pose without its own view
+  is drawn in that view — `stand` → `stand_back` / `stand_front`, `z_stand` → `z_back` / `z_front`, any other pose → `{ base, view }`; a
+  `view` step without a pose re-draws the held pose in the new view (default blend). Before motion 54 the key did NOTHING on people
+  (E041 `view: "front"` on You in sh_s5_021_1 / 023 drew the side view). Walking gaits keep their own depth / side views.
+- **Cycles keep the view**: `nod`, `shake_head`, `sob` … on a front / back held pose stay in that view (a seated one keeps its legs —
+  motion 15 rule); before 54 a `nod` on a back-view seat turned the figure to the side view and stood it up.
+- **No face on a back head**: the face group was already hidden; the `low_bun` back hair drew two arcs at the bun that read as a
+  mouth — now an off-centre swirl (motion 54 shots only).
+- **A pose at t 0**: a pose step at `t ≤ 0.05` with no `blend` = the figure is in that pose from frame 0 (a seat / kneel written at t 0
+  used to stand the figure up for the default 0.25 s blend ≈ 5 frames). An explicit `blend` and carry's own t 0 steps stay as written.
+  `blend: 0` anywhere now means NO blend (before 54 it read as 0.25 — the E041 P07 `blend: 0` workaround did nothing).
+
+```json
+{ "who": "ezra_kade@rifle", "key": "kade", "x": 716, "y": 847, "face": -1, "view": "back", "pose": "sit_belt_grip", "offWalk": true,
+  "do": [ { "t": 1.1, "cycle": { "name": "nod", "rate": 1.6 } }, { "t": 2.6, "cycle": null } ] }
+{ "kind": "human", "mix": "aurelia_passengers", "n": 20, "seats": [[688, 746], …], "view": "back", "behavior": "seated",
+  "pose": "sit_belt_grip", "belted": true }
+```

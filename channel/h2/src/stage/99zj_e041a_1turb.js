@@ -167,20 +167,22 @@
       // `seats: [[x, y], …]` (on the crowd or the phase): member k sits in seat k (the hip's floor point) — else where it stands (+ `side`)
       const seats = P.seats || C.seats, seat = Array.isArray(seats) && seats.length ? seats[mi % seats.length] : null, sideOf = (Q) => (Q && Q.side ? (mi % 2 ? 1 : -1) * Q.side : 0);
       let pose, J = null, X1 = seat ? seat[0] : x, Y1 = seat ? seat[1] ?? y : y, expr = P.expr || "worried";
+      const V54 = (p) => (S.m54 && (m.view === "back" || m.view === "front") && p && !p.view ? { ...p, view: m.view } : p); // motion 54 (99zo_e041B_seat.js): seen from behind / the front
       if (beh === "seated") { pose = ride(seatPose(sitName, sw)); if (/sleep/.test(sitName)) expr = P.expr || "sleeping"; }
       else if (beh === "seat_drop") {
         const d0 = t0 + frac(m, 7) * (P.spread ?? 0.3), u = clamp((tz - d0) / (P.blend ?? 0.26), 0, 1);
         const A = breathe(POSE.stand(), tz, m.F.id), B = P.duck === false ? seatPose("sit_chair", sw) : POSE.brace_seat();
-        X1 = lerp(x, seat ? seat[0] : x + sideOf(P), sm(u)); Y1 = lerp(y, seat ? seat[1] ?? y : y, sm(u)); pose = u >= 1 ? ride(B) : u <= 0 ? A : B; if (u > 0 && u < 1) J = blendJ(joints(A), joints(B), EASE.in(u));
+        X1 = lerp(x, seat ? seat[0] : x + sideOf(P), sm(u)); Y1 = lerp(y, seat ? seat[1] ?? y : y, sm(u)); pose = u >= 1 ? ride(B) : u <= 0 ? A : B; if (u > 0 && u < 1) J = blendJ(joints(V54(A)), joints(V54(B)),EASE.in(u));
         expr = u > 0 ? "scared" : expr;
       } else { // brace
         const d0 = t0 + frac(m, 7) * (P.spread ?? 0.3), u = clamp((tz - d0) / (P.blend ?? 0.22), 0, 1), fwd = P.mix !== false && mi % 3 === 2;
         const A = pb === "seat_drop" && (prev.duck !== false) ? POSE.brace_seat() : seatPose(sitName, sw), B = fwd ? POSE.brace_seat_fwd() : POSE.brace_seat();
-        pose = u >= 1 ? ride(B) : u <= 0 ? ride(A) : B; if (u > 0 && u < 1) J = blendJ(joints(A), joints(B), sm(u));
+        pose = u >= 1 ? ride(B) : u <= 0 ? ride(A) : B; if (u > 0 && u < 1) J = blendJ(joints(V54(A)), joints(V54(B)),sm(u));
         if (!seat && pb === "seat_drop") X1 = x + sideOf(prev);
         expr = u > 0 ? "terrified" : expr;
       }
       m.cy = Y1;
+      pose = V54(pose);
       draw(m.F, { x: X1, y: Y1, s: scaleAt(plate, Y1, X1, C.ground) * (C.scale || 1), face, pose, joints: J || undefined, expr, t: tz, noShadow: false });
       return true;
     }

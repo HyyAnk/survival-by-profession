@@ -57,3 +57,4 @@
 51 | 2026-11-29 | integration pass 2026-11-29: plate doors stop hiding people (closed leaf, open leaf cuts its occluder), 2-D vehicle path | pipeline/h2/guide/set-pieces.md
 52 | 2026-12-01 | saddle combat: blows, long guns, crossbow / bow from a two-wheeler's seat | guide/saddle-combat.md
 53 | 2026-12-02 | turn: living to dead in one shot | guide/turning.md
+54 | 2026-12-02 | E041 engine pass: seated back view, inhaler, hip carry, bodies, cabin plates, pole fighter | pipeline/h2/guide/e041-pass.md

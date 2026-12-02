@@ -19,11 +19,16 @@
 //   OFFSCREEN  < 60 % of the shot's kills read at the contact (it must read in ≥ 40 % of the 0.5 s from it): the victim off the
 //              frame, behind an opaque cut-out, under 3 % of the frame height, under the herd, fogged (< 35 % shows), killed at the
 //              cut, a trample kill with no animal on it. Across a cut: a dead actor up at the end of shot N lies dead at the start of
-//              N+1 with no kill, or a shot opens on ≥ 6 more bodies than 1.5 × what the scene (and the one before) has shown
+//              N+1 with no kill, or a shot opens on ≥ 6 more bodies than 1.5 × what the scene (and the one before) has shown —
+//              and what this PLACE has shown before (E041 gate pass: bodies left on a plate — or its `base` plate in another light —
+//              by an earlier scene, a mass kill, are no new off-screen kills when a later scene comes back there)
 //   DENSITY    shot (≥ 3 blows / rounds / kills): beats (strike, combo hit, round, kill, dodge / roll, go under threat, grab / lunge)
 //              smoothed over 0.5 s under the level's minimum (ELITE 1 / 0.6 s, SKILLED 1 / 0.8 s, ORDINARY 1 / 1.1 s) for > 1.5 s
 //              while the dead are engaged (≤ 15 m of a living figure); scene: blows / rounds / kills per engaged second (≥ 10 s)
-//              under 1 / (2.5 × that interval)
+//              under 1 / (2.5 × that interval). STEALTH is exempt (sparse on purpose; E041 gate pass): a low run ≥ 40 % covered by
+//              the stealth kit (stage.stealth / aware / noises / pov_mask, an actor / crowd `aware` = all of it; sneak_to / hide / peek /
+//              play_dead … steps) or a living figure moving at gait sneak / creep / st_creep / st_lowrun (not crawl); the scene
+//              rate leaves out shots that are ≥ 50 % stealth
 //   SAMEDEATH  a scene (≥ 10 deaths) where > 40 % share one fall style, or one rest pose + one facing
 //   GRID       ≥ 6 bodies at rest in a frame: ≥ 70 % head the same side AND nearest-neighbour CV < 0.3; ≥ 60 % of ≥ 12 bodies the
 //              very same shape; a mass kill's ≥ 10 bodies of which < 15 % touch another at the same depth
@@ -70,6 +75,10 @@ const byId = Object.fromEntries(plan.shots.map((s) => [s.id, s]));
 const order = Object.fromEntries(plan.shots.map((s, i) => [s.id, i]));
 const scenesMeta = plan.scenes || {};
 const castJ = readJson(path.join(dir, "h2", "cast.json"));
+// E041 gate pass: a PLACE = a plate and its `base` chain (h2/plates.json: same camera, another light / state) — bodies left there carry
+const platesJ = (() => { try { return readJson(path.join(dir, "h2", "plates.json")).plates || {}; } catch { return {}; } })();
+const placeOf = (plate) => { let p = plate, n = 0; while (p && platesJ[p] && platesJ[p].base && n++ < 8) p = platesJ[p].base; return p || plate; };
+const placeSeen = new Map(); // place → the most bodies a scene before has shown / killed there
 const cast = castJ.characters || {};
 const HERO = Object.entries(cast).find(([, c]) => c.role === "protagonist")?.[0] || "you";
 const MOTION = castJ.motion || 1, LV0 = cast[HERO] && cast[HERO].combat;
@@ -272,6 +281,29 @@ const readable = (R, F, t, key) => { const W = {}; let n = 0, ok = 0; for (let i
   if (n && ok / n >= 0.4) return null; const top = Object.entries(W).sort((a, b) => b[1] - a[1])[0]; return top ? top[0] : "gone"; };
 const restSig = (f) => { if (!f || !f.J) return "?"; const q = (p) => (p ? `${Math.round(p[0] / 9)},${Math.round(p[1] / 9)}` : "-"); const J = f.J; return [q(J.head.c), q(J.hip), ...(J.foot || []).map(q), ...(J.knee || []).map(q)].join(" "); };
 
+// E041 gate pass: stealth (sneaking past / crawling past / hiding from the dead) is sparse on purpose — no DENSITY over it. The share of
+// a window [t0, t1] (shot clock) that is stealth: 1 for the stealth kit's stage markers, else the time a living figure moves at a
+// stealth gait (go) or holds a stealth-kit step (≈ 1 s each)
+const ST_KEYS = ["sneak_to", "misstep", "distract", "peek", "play_dead", "hold_breath", "near_miss", "sniff", "search", "hide_box", "tall_grass"];
+const ST_GAIT = /^(sneak|creep|st_creep|st_lowrun)$/; // not crawl: a hurt man crawling for a door (E040 sh_s1_030) is no stealth
+function stealthShare(s, t0, t1) {
+  const st = (s && s.stage) || {};
+  if (st.stealth || st.aware || Array.isArray(st.noises) || st.pov_mask || st.hide_carry) return 1;
+  if ((st.crowd || []).some((C) => C && C.aware != null && C.aware !== false)) return 1;
+  const iv = [];
+  for (const a of st.actors || []) {
+    if (!a || isZombie(a.who)) continue;
+    if (a.aware != null && a.aware !== false) return 1;
+    for (const q of a.do || []) {
+      if (!q || typeof q.t !== "number") continue;
+      if (q.go && ST_GAIT.test(q.go.gait || "")) iv.push([q.t, q.t + (q.go.dur || 1)]);
+      else if ((q.hide && typeof q.hide === "object" && q.hide.spot) || ST_KEYS.some((k) => q[k] != null && q[k] !== false)) iv.push([q.t, q.t + ((q[ST_KEYS.find((k) => q[k] != null)] || {}).dur || 1)]);
+    }
+  }
+  iv.sort((a, b) => a[0] - b[0]);
+  let cov = 0, e = t0; for (const [a, b] of iv) { const A = Math.max(a, e), B = Math.min(b, t1); if (B > A) { cov += B - A; e = B; } }
+  return t1 > t0 ? cov / (t1 - t0) : 0;
+}
 function analyseShot(s) {
   const R = sampleShot(s), st = s.stage, dur = R.dur, F = R.frames, lv = levelOf(st, s), I = INTERVAL[lv];
   const P = staticPlan(st, dur);
@@ -322,7 +354,7 @@ function analyseShot(s) {
       if (low) { if (!run) from = t; run += 0.05; if (run > best) { best = run; bestT = from; } minR = Math.min(minR, r); } else run = 0;
     }
     density = { rate: beats.filter((b) => b >= tA && b <= tB).length / Math.max(0.3, tB - tA), win: [tA, tB], low: best };
-    if (best > TH.lowRun) add("DENSITY", bestT, `${minR.toFixed(2)} beats/s for ${best.toFixed(1)} s from ${bestT.toFixed(1)} s (${lv} needs ≥ ${(1 / I).toFixed(2)}/s; ${beats.length} beats in the shot)`);
+    if (best > TH.lowRun && stealthShare(s, bestT, bestT + best) < 0.4) add("DENSITY", bestT, `${minR.toFixed(2)} beats/s for ${best.toFixed(1)} s from ${bestT.toFixed(1)} s (${lv} needs ≥ ${(1 / I).toFixed(2)}/s; ${beats.length} beats in the shot)`);
   }
   // IDLE
   const ownBeats = {}; for (const b of P.beats) (ownBeats[b.who] = ownBeats[b.who] || []).push(b.t);
@@ -459,15 +491,19 @@ for (const [sc, L] of scenes) {
     if (a && order[b.s.id] === order[a.s.id] + 1) {
       for (const [k, stB] of Object.entries(b.startState)) if (stB === "lying" && a.endState[k] === "up" && !(a.plateKills.get(k))) b.issues.push({ k: "OFFSCREEN", t: 0, vt: b.s.start, msg: `${k} is up at the end of ${a.s.id} and lies dead at the start of this shot — no kill drawn` });
       const jump = b.bodies0 - a.bodies1;
-      if (jump >= 6 && b.bodies0 > 1.5 * Math.max(1, killsShown, seen, prevSeen)) b.issues.push({ k: "OFFSCREEN", t: 0, vt: b.s.start, msg: `opens on ${b.bodies0} bodies (${a.s.id} ended on ${a.bodies1}); the scene drew only ${killsShown} readable kills before it — show the contact` });
+      const place = placeSeen.get(placeOf(b.s.stage && b.s.stage.plate)) || 0;
+      if (jump >= 6 && b.bodies0 > 1.5 * Math.max(1, killsShown, seen, prevSeen, place)) b.issues.push({ k: "OFFSCREEN", t: 0, vt: b.s.start, msg: `opens on ${b.bodies0} bodies (${a.s.id} ended on ${a.bodies1}); the scene drew only ${killsShown} readable kills before it — show the contact` });
     }
     killsShown += b.visKills.length; seen = Math.max(seen, b.bodies0, b.bodies1);
   }
   prevSeen = Math.max(seen, killsShown);
+  { const per = new Map(), kil = new Map(); // bodies seen per place this scene, and the readable kills drawn there
+    for (const r of RS) { const k = placeOf(r.s.stage && r.s.stage.plate); per.set(k, Math.max(per.get(k) || 0, r.bodies0, r.bodies1)); kil.set(k, (kil.get(k) || 0) + r.visKills.length); }
+    for (const [k, v] of per) placeSeen.set(k, Math.max(placeSeen.get(k) || 0, v, kil.get(k) || 0)); }
   // DENSITY over the whole fight: blows / rounds / kills per second while the dead are engaged (≥ 10 s of it)
-  { const eng = RS.reduce((a, r) => a + r.engagedS, 0), nc = RS.reduce((a, r) => a + r.nContact, 0), lv = RS.length ? RS[0].lv : "SKILLED", need = 1 / (INTERVAL[lv] * TH.sceneK);
+  { const RN = RS.filter((r) => stealthShare(r.s, 0, r.dur) < 0.5), eng = RN.reduce((a, r) => a + r.engagedS, 0), nc = RN.reduce((a, r) => a + r.nContact, 0), lv = RS.length ? RS[0].lv : "SKILLED", need = 1 / (INTERVAL[lv] * TH.sceneK);
     if (VERB && eng > 0) console.log(`  scene ${sc}: ${nc} contact beats over ${eng.toFixed(1)} s engaged (${(nc / eng).toFixed(2)}/s), level ${lv}`);
-    const f0 = RS.find((r) => r.engagedS > 0);
+    const f0 = RN.find((r) => r.engagedS > 0);
     if (actScenes.has(sc) && eng >= TH.sceneMinS && nc / eng < need) sceneIssues.push({ k: "DENSITY", sc, id: f0.s.id, vt: f0.s.start, msg: `scene ${sc}: ${nc} blows / rounds / kills in ${eng.toFixed(1)} s with the dead engaged (${(nc / eng).toFixed(2)}/s; ${lv} fights need ≥ ${need.toFixed(2)}/s) — more contact, fewer standing holds` }); }
   // SAMEDEATH
   const D = RS.flatMap((r) => r.deathRest);

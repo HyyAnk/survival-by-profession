@@ -136,6 +136,14 @@ while held falls where it pressed. Members that meet it near an end walk round i
   an actor walking through a standing solid thing nobody holds them at (plates_meta pushables / obstacles below motion 48, furniture /
   crush_rail / barrier / fence without `pushable`, an actor through a non-light pushable), `STAND` a fallen thing standing again later
   in the scene, `HEAVY` a heavy thing toppled by one walker / one shove, `WARN` engine warnings.
+  **E041 gate pass (2026-12-02) — CROSS skips three non-crossings** the engine's start-spot test reports: **moving furniture** (the thing
+  has left its start spot > 20 px at that moment — its `moves`, also the ones `roll_cart` / `cart_chain` write at mount — or the walker
+  is one of a move's `by` pushers while it rolls), **another floor** (the walker's ground at that moment — `ground`, a step's `ground`
+  / `go.ground`, the ground of a `go` running then or ≤ 0.3 s before, e.g. a `gait: "jump"` onto a raised `ground: "top"` — is not
+  one the thing stands on: its `ground`, else every stage / plates_meta ground whose `area` holds its foot, so a cart at the stair head
+  is on the deck AND the flight; a crowd's `ground`), and **a cross / climb under way** (a `cross` / `climb` / `vault` step or a `go`
+  with gait jump / vault / climb running then — the engine compiles them into walks before it tests). A walk through a standing,
+  unmoved thing on the same floor still trips it.
 - **Sound** (auto foley, FOLEY_V 13, `H2Stage.PUSH.events`): a rattle / creak as it starts to give, the skid scrape, the landing by
   material (metal clang, wood crash, a shelf of tins, a scaffold), glass cracking then bursting, cans rolling, a cart rattling off, a
   tent folding; bodies stumbling get the usual body-fall foley. Kit groups `cp-*` (pipeline/foley-kit.mjs, cut from library SFX).

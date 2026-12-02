@@ -600,7 +600,7 @@
           if (side !== sa.f) extra.push({ t: T - W.swing - (K.wind ? W.wind : 0) - 0.06, face: side });
           if (Math.abs(dx) > 2) { extra.push({ t: tB13, slide: { d: Math.abs(dx) / hs, dir: Math.sign(dx), dur: T - tB13, _si: T } }); shifted += dx; }
         } else if (B && K.pose && K.step !== false) {
-          const xa = spotBefore(A, T).x + shifted, xb = spotBefore(B, T).x + (M8() && K._afterFin ? ((knockAt(S, B, T) || {}).dx || 0) : 0), side = Math.sign(xb - xa) || 1, fs = side * faceBefore(A, T); // motion 8: where a set-up blow pushed it
+          const xa = spotBefore(A, T).x + shifted, xb = spotBefore(B, T).x + ((M8() && K._afterFin) || S.m54 ? ((knockAt(S, B, T) || {}).dx || 0) + (S.m54 ? slidesLive54(B, T, hsStrike(S, B, T)) : 0) : 0) /* motion 54 (99zo_e041F_pole.js): every written blow steps in to where earlier knock-backs left it */, side = Math.sign(xb - xa) || 1, fs = side * faceBefore(A, T); // motion 8: where a set-up blow pushed it
           const RP = M8() && K._varied && !K._noAlign ? K._varied : K.pose; // motion 8: a varied blow steps in as the written one, then _dx eases it
           const J = joints(poseOf(RP)), xs = [...J.hand, ...J.foot].map((q) => q[0] * fs);
           // H2-E023 (2026-10-31): a pose with `reachTip` (the staff_* poses) also reaches with the held tool's end, that many units

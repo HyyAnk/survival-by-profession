@@ -78,6 +78,20 @@
       const T = q.t, k = (cfg.dur ?? (R.style === "slow" && lying ? BASE53.slow - 0.9 : BASE53[R.style])) / (R.style === "slow" && lying ? BASE53.slow - 0.9 : BASE53[R.style]);
       const at = (u) => T + u * k, out = [];
       const push = (u, s) => out.push({ t: at(u), ...s, _tn53: 1 });
+      if (R.style === "fast" && R.seat) { // motion 54: turns where it sits — the body convulses in the seat, the head snaps back, sits up dead
+        const P = R.seat, up = cfg.pose !== undefined ? cfg.pose : P.up;
+        push(0, { tremble: 0.7, expr: "terrified", jolt: { lean: 8, dur: 0.22 } });
+        push(0.45, { expr: "wince47" });
+        if (holding && cfg.drop !== false) push(0.22, { drop: cfg.drop && typeof cfg.drop === "object" ? { ...cfg.drop } : true });
+        push(0.34, { jolt: { lean: -10, dur: 0.24 } });
+        push(0.58, { jolt: { lean: 12, ht: 4, dur: 0.24 } });
+        push(0.8, { jolt: { lean: -8, dur: 0.2 } });
+        push(0.95, { jolt: { lean: -18, dur: 0.45 }, head: -30, expr: "eyes_closed", tremble: 0 });
+        push(1.3, { head: null, expr: "zombie", jolt: { lean: 16, ht: 3, dur: 0.5 }, snap: { dur: 0.5, amp: 6, rate: 3 }, ...(up ? { pose: up, blend: 0.3 } : {}) });
+        R.c0 = at(0.85); R.c1 = at(1.25); R.swap = at(1.3); R.end = at(1.8); R.conv = [at(0), at(0.95)]; R.rise = null;
+        R.ev = [{ T: at(0.05), kind: "choke" }, { T: at(1.32), kind: "snarl" }];
+        return out;
+      }
       if (R.style === "fast") {
         push(0, { pose: "stagger", tremble: 0.7, expr: "terrified", jolt: { lean: 10, dur: 0.22 } });
         push(0.45, { expr: "wince47" });
@@ -107,6 +121,12 @@
       }
       // wake: a body on the floor
       if (!lying) out.push({ t: 0, down: { style: "wake53", dur: 0, alive: true }, expr: "eyes_closed", _tn53: 1 });
+      if (R.stay) { // motion 54: wakes and stays down (hand twitches, the fill, the eyes open, one twitch) — a later `rise` step gets it up
+        push(0.8, { expr: "zombie" });
+        R.c0 = at(0.2); R.c1 = at(0.7); R.swap = at(0.8); R.end = at(1.3); R.conv = null; R.twitch = [at(0.1), at(0.42), at(0.85)]; R.rise = null;
+        R.ev = [{ T: at(0.8), kind: "growl" }];
+        return out;
+      }
       push(0.8, { expr: "zombie" });
       push(1.1, { pose: "z_stand", rise: { dur: 1.3 * k } });
       push(2.6, { jolt: { lean: 18, ht: 4, dur: 0.5 } });
@@ -138,6 +158,16 @@
           let holding = !!A.prop, dn = null;
           for (const s of L) { if (s.t > T) break; if (s.prop !== undefined) holding = !!s.prop; if (s.drop) holding = false; if (s.down !== undefined) dn = s.down ? s : null; if (s.rise) dn = null; }
           const lying = !!dn;
+          if (S.m54) { // motion 54 (group B): a fast turn where it sits; a wake that stays down
+            let held = A.pose; for (const s of L) { if (s.t > T) break; if (s.pose !== undefined) held = s.pose; }
+            let P0 = null; try { P0 = held != null ? poseOf(held) : null; } catch (e) { P0 = null; }
+            const auto = !!(P0 && (P0.bob || 0) >= 10 && Array.isArray(P0.legs) && P0.legs.length === 2 && P0.legs.every((lg) => lg && Array.isArray(lg.ik) && lg.ik[0] >= 8 && Math.abs(lg.ik[1]) <= 6));
+            if (R.style === "fast" && !lying && (cfg.seated === true || (cfg.seated !== false && auto))) {
+              const base = typeof held === "string" ? held : held && typeof held === "object" ? held.base : null, vw = held && typeof held === "object" ? held.view : null;
+              R.seat = { up: base === "sit_chair" || base === "sit_belt_grip" ? null : vw ? { base: "sit_chair", view: vw } : "sit_chair" };
+            }
+            if (R.style === "wake") R.stay = cfg.stay === true || (cfg.stay !== false && L.some((s) => s.t > T && s.rise));
+          }
           if (R.style === "fast" && lying) W.push(`${A.key}: turn "fast" on a body lying down — use "wake" (or "slow")`);
           if (R.style === "wake" && !lying && T > 0.05) W.push(`${A.key}: turn "wake" at ${T}s on a figure that is not down — it is laid down from t 0`);
           const add = steps53(A, R, q, cfg, holding, lying);
@@ -231,7 +261,7 @@
     const isDead53 = (A, t) => { if (!A || !A.spec) return false; const R = A._tn53; if (!R) return A.spec.kind === "zombie"; return R.turned || t >= R.swap; };
     window.H2Stage = window.H2Stage || {};
     window.H2Stage.TURN53 = {
-      summary(S) { return ((S && S._tn53) || []).map((R) => ({ key: R.key, style: R.style, T: R.T, swap: R.swap, end: R.end, rise: R.rise, turned: !!R.turned, fill: R.deadFill, bite: R.bite })); },
+      summary(S) { return ((S && S._tn53) || []).map((R) => ({ key: R.key, style: R.style, T: R.T, swap: R.swap, end: R.end, rise: R.rise, turned: !!R.turned, fill: R.deadFill, bite: R.bite, ...(R.seat ? { seated: true } : {}), ...(R.stay ? { stay: true } : {}) })); },
       events(S) {
         const out = [];
         for (const R of (S && S._tn53) || []) for (const e of R.ev || []) { const A = S.actors[R.key], x = A && A.cur && Number.isFinite(A.cur.x) ? A.cur.x : A ? A.x : NaN; out.push({ T: e.T, kind: e.kind, actor: R.key, x, vol: e.kind === "choke" ? 0.75 : 0.8, why: `turn ${R.style}: ${e.kind}` }); }

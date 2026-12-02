@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { readJson, parseArgs } from "../lib/common.mjs";
-import { loadEngine } from "./engine-node.mjs";
+import { loadEngine, camRect, figureBox } from "./engine-node.mjs";
 import { expandTakes, collapseTakes, takeIdAt } from "./takes.mjs";
 
 const args = parseArgs();
@@ -34,10 +34,13 @@ if (shots.length) {
     for (let f = 0; f <= Math.round(dur * 30); f++) {
       const t = f / 30;
       E.render(S, t, (s.start || 0) + t);
+      const cr = camRect(S).r;
       for (const A of S.list) {
         if (!A.J || A.cur.hidden || !A.J.head || !Array.isArray(A.J.foot) || !A.J.foot.length) continue;
         const hy = A.J.head.c[1], fy = Math.max(...A.J.foot.map((p) => p[1]));
-        (rec[A.key] ||= []).push([t, fy - hy, A.cur.pose]);
+        // E041 gate pass: is the figure in the frame at this moment (its box, standing height, overlaps the camera rect)?
+        const b = figureBox(A.F), inF = !b || (b.x + 0.3 * b.h > cr[0] && b.x - 0.3 * b.h < cr[2] && b.y > cr[1] && b.y - b.h < cr[3]);
+        (rec[A.key] ||= []).push([t, fy - hy, A.cur.pose, inF]);
       }
     }
     for (const [k, r] of Object.entries(rec)) {
@@ -49,7 +52,7 @@ if (shots.length) {
         if (up && !run) run = { a: x[0], i };
         if ((!up || i === r.length - 1) && run) {
           const len = x[0] - run.a;
-          if (len < 0.6) {
+          if (len < 0.6 && r.slice(run.i, i + 1).some((y) => y[3])) { // only a pop the camera shows (off frame = nobody sees it)
             const sid = takeIdAt(s, run.a);
             const pose = r[run.i][2] && typeof r[run.i][2] === "object" ? JSON.stringify(r[run.i][2]) : String(r[run.i][2] || "?");
             issues.push({

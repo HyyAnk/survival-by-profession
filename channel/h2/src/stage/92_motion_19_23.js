@@ -682,9 +682,9 @@
     const hid20 = (o, k, v) => { Object.defineProperty(o, k, { value: v, enumerable: false, writable: true, configurable: true }); return v; };
     const L2 = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
     const ramp20 = (t, a, b) => (b <= a ? (t >= a ? 1 : 0) : smooth(clamp((t - a) / (b - a), 0, 1)));
-    const RIDE_POSE = { shoulder: "draped", arms: "cradled", back: "ride_back_limp" };
-    const CARRY_POSE = { shoulder: "fireman", arms: "cradle_carry", back: "carry_back" };
-    const HEAVE_POSE = { shoulder: "m20_heave", arms: "m20_heave_arms", back: "m20_heave_back" };
+    const RIDE_POSE = { shoulder: "draped", arms: "cradled", back: "ride_back_limp", hip: "ride_hip" }; // hip: motion 54 (E041 pass C, a child on the hip)
+    const CARRY_POSE = { shoulder: "fireman", arms: "cradle_carry", back: "carry_back", hip: "hip_carry" };
+    const HEAVE_POSE = { shoulder: "m20_heave", arms: "m20_heave_arms", back: "m20_heave_back", hip: "hip_heave" };
     const G20 = new Map(); // carrier keys whose joints are being read as an anchor (no hand IK inside: breaks the recursion)
     const guard = (k, fn) => { G20.set(k, (G20.get(k) || 0) + 1); try { return fn(); } finally { const n = G20.get(k) - 1; if (n > 0) G20.set(k, n); else G20.delete(k); } };
     const rotAbout = (p, c, deg) => { const r = deg * D2R, cs = Math.cos(r), sn = Math.sin(r); return [c[0] + (p[0] - c[0]) * cs - (p[1] - c[1]) * sn, c[1] + (p[0] - c[0]) * sn + (p[1] - c[1]) * cs]; };
@@ -720,6 +720,7 @@
       shoulder: (W) => [L2(W.hip, W.knee[0], 0.3), L2(W.hip, W.knee[0], 0.8)],
       arms: (W) => [L2(W.hip, W.knee[0], 0.6), L2(W.hip, W.sh, 0.2)],
       back: (W) => [L2(W.hip, W.knee[0], 0.5), L2(W.hip, W.knee[1], 0.5)],
+      hip: (W, st) => [L2(W.hip, W.knee[0], 0.22), st && st.prop ? null : L2(W.sh, W.hip, 0.45)], // motion 54: under her seat + on her back (a hand holding a prop stays on it)
       lay: (W) => [L2(W.neck, W.head.c, 0.4), L2(W.sh, W.hip, 0.35)],
       sit: (W) => [L2(W.sh, W.hip, 0.25), L2(W.hip, W.knee[0], 0.5)],
     };
@@ -731,6 +732,7 @@
       let a, f, dz;
       if (R.kind === "arms") { a = W([cJ.hip[0] + 8, cJ.hip[1] - 2]); f = -cF; dz = 0.5; } // across his forearms, head forward
       else if (R.kind === "back") { a = W([cJ.hip[0] - 12, cJ.hip[1] - 9]); f = cF; dz = -0.5; }
+      else if (R.kind === "hip") { a = W([cJ.hip[0] + 8, cJ.hip[1] + 2]); f = cF; dz = 0.5; } // motion 54: astride his hip, facing his way
       else { const q = W([cJ.sh[0] + 1.5, cJ.sh[1] + 1]); a = [q[0], q[1] - 2 * hsR]; f = -cF; dz = 0.5; } // = the `on` placement
       let J = joints(poseOf(RIDE_POSE[R.kind]));
       // limp swing: the arms / head / shins of a carried body trail the carrier's bounce, settling after the lift
@@ -739,10 +741,16 @@
       const tau = t - R.tr; if (tau >= 0 && tau < 2) th += 9 * Math.exp(-tau / 0.35) * Math.sin(tau * 9);
       const ra = (i, k) => { J.elbow[i] = rotAbout(J.elbow[i], J.sh, th * k); J.hand[i] = rotAbout(J.hand[i], J.sh, th * k); };
       J = { ...J, elbow: J.elbow.slice(), hand: J.hand.slice(), foot: J.foot.slice(), toe: J.toe.slice(), head: { ...J.head, ang: J.head.ang + th * 0.6 } };
+      if (R.kind === "hip") th *= 0.45; // a child holding on: only a little bounce
       ra(0, 1); ra(1, 0.8);
       if (R.kind !== "arms") for (let i = 0; i < 2; i++) { J.foot[i] = rotAbout(J.foot[i], J.knee[i], th * 0.5); J.toe[i] = rotAbout(J.toe[i], J.knee[i], th * 0.5); }
       const dv25 = M25() && cs.moving && !cs.moving.pose && !cs.moving.cycle && cs.moving.depth; // (the carrier's joints here are read one level deep: side view)
       if (dv25 === "front" || dv25 === "back") return depthRide25(R, cs, { ...cJ, view: dv25 }, J, W, hsR, sC, f, th); // motion 25: carried along the depth
+      if (R.kind === "hip") { // her arm round his neck (IK onto his neck, in her frame)
+        const T = W([cJ.neck[0] - 1, cJ.neck[1] + 3]), r0 = [a[0], a[1] + 46 * hsR], tl = [(T[0] - r0[0]) / (f * hsR), (T[1] - r0[1]) / hsR];
+        const [e, h] = ik20(J.sh, tl, Math.hypot(J.elbow[1][0] - J.sh[0], J.elbow[1][1] - J.sh[1]) || 15, Math.hypot(J.hand[1][0] - J.elbow[1][0], J.hand[1][1] - J.elbow[1][1]) || 14);
+        J.elbow[1] = e; J.hand[1] = h;
+      }
       const m = turnM(cs, t); if (m !== 1) { J = squashJ(J, m); a = [cs.x + (a[0] - cs.x) * m, a[1]]; }
       return { J, x: a[0], y: a[1] + 46 * hsR, f, hs: hsR, s: sC, z: (cs.z ?? cs.y) + dz };
     }
@@ -758,6 +766,13 @@
       }
       const H = [0, -46];
       let J;
+      if (R.kind === "hip") { // motion 54: the child on his hip seen from the front / back — at his side, astride, an arm over his shoulder
+        const knee = O.map((o) => [o * 8, -43]), foot = knee.map((k, i) => rotAbout([k[0] + O[i] * 1.5, -30], k, th * 0.4)), toe = foot.map((q, i) => [q[0] + O[i] * 1.4, q[1] + 0.8]);
+        const neck = [0, -76], sh = [0, -73], elbow = [[-8, -64], [-6, -82]], hand = [[-5, -54], [-15, -80]];
+        J = { view: v, hip: H, neck, sh, up: [0, -1], knee, foot, toe, elbow, hand, head: { c: [0, -85.5], ang: th * 0.3 }, air: true };
+        const hp = W([cJ.hip[0] + 9, cJ.hip[1] - 7]);
+        return { J, x: hp[0], y: hp[1] + 46 * hsR, f: 1, hs: hsR, s: sC, z: z0 + (v === "front" ? 0.5 : -0.5) };
+      }
       if (R.kind === "back") {
         const knee = O.map((o) => [o * 12, -44]), foot = knee.map((k, i) => rotAbout([O[i] * 13.5, -27], k, th * 0.4)), toe = foot.map((q, i) => [q[0] + O[i] * 1.4, q[1] + 0.8]);
         const neck = [3, -75], sh = [3, -72], elbow = O.map((o) => [3 + o * 9, -63]), hand = O.map((o) => [3 + o * 3, -57]);
@@ -800,19 +815,24 @@
     const TURN20 = 0.24, turnM = (cs, t) => (cs.faceT != null && cs.prevFace != null && cs.prevFace !== cs.face && t >= cs.faceT && t < cs.faceT + TURN20 ? -Math.cos(Math.PI * (t - cs.faceT) / TURN20) : 1);
     const squashJ = (J, m) => { const X = (p) => [p[0] * m, p[1]]; return { ...J, hip: X(J.hip), neck: X(J.neck), sh: X(J.sh), up: [J.up[0] * m, J.up[1]], knee: J.knee.map(X), foot: J.foot.map(X), toe: J.toe.map(X), elbow: J.elbow.map(X), hand: J.hand.map(X), head: { ...J.head, c: X(J.head.c) } }; };
     const put = (st, B, o, z) => { st.x = o.x; st.y = o.y; st.face = o.f; st.sNow = o.hs / (B.spec.height || 1); st.sBase = st.sNow; st.mul = 1; st.rideS = null; st.z = z ?? o.z; st.moving = null; st._m20J = o.J; };
+    // E041 group D crash fix (2026-12-02, ungated): a cached key (K0 / KE / KS / KB) whose own computation reads this rider again inside
+    // its window (a `down` inside a support's let-go blend: KB = baseK(end) → the fall's start state → KB again …) recursed forever
+    // ("Maximum call stack size exceeded"). Re-entered while being computed, the rider keeps its own state — only that path, which could
+    // never finish before, draws differently.
+    const once20 = (o, k, fn) => { if (o[k]) return o[k]; if (o["_b" + k]) return null; o["_b" + k] = true; try { return (o[k] = fn()); } finally { o["_b" + k] = false; } };
     function riderState(B, st, t, d, P) {
       for (const R of P.rides) {
         if (t < R.tg || (R.sd && t >= R.sd.te)) continue;
         let o = rideAt(R, B, t, d), z = o.z;
-        if (t < R.tr) { const K0 = R.K0 || (R.K0 = baseK(B, R.tg - 1e-4)); o = blend20(K0, o, (t - R.tg) / (R.tr - R.tg), K0.y); z = (t - R.tg) / (R.tr - R.tg) < 0.55 ? K0.z : o.z; }
-        else if (R.sd && t >= R.sd.tm) { const KE = R.KE || (R.KE = baseK(B, R.sd.te)), u = (t - R.sd.tm) / (R.sd.te - R.sd.tm); o = blend20(o, KE, u, KE.y); z = u > 0.45 ? KE.z : o.z; }
+        if (t < R.tr) { const K0 = once20(R, "K0", () => baseK(B, R.tg - 1e-4)); if (!K0) return; o = blend20(K0, o, (t - R.tg) / (R.tr - R.tg), K0.y); z = (t - R.tg) / (R.tr - R.tg) < 0.55 ? K0.z : o.z; }
+        else if (R.sd && t >= R.sd.tm) { const KE = once20(R, "KE", () => baseK(B, R.sd.te)); if (!KE) return; const u = (t - R.sd.tm) / (R.sd.te - R.sd.tm); o = blend20(o, KE, u, KE.y); z = u > 0.45 ? KE.z : o.z; }
         put(st, B, o, z); return;
       }
       for (const U of P.sups) {
         if (t < U.t0 || t >= U.tEnd) continue;
-        if (t >= U.t1) { const KS = U.KS || (U.KS = supAt(U, B, U.t1 - 1e-4, 0)), KB = U.KB || (U.KB = baseK(B, U.tEnd)); put(st, B, blend20(KS, KB, (t - U.t1) / (U.tEnd - U.t1), KB.y)); return; }
+        if (t >= U.t1) { const KS = once20(U, "KS", () => supAt(U, B, U.t1 - 1e-4, 0)), KB = KS && once20(U, "KB", () => baseK(B, U.tEnd)); if (!KS || !KB) return; put(st, B, blend20(KS, KB, (t - U.t1) / (U.tEnd - U.t1), KB.y)); return; }
         let o = supAt(U, B, t, d);
-        if (t < U.t0 + 0.4) { const K0 = U.K0 || (U.K0 = baseK(B, U.t0 - 1e-4)); o = blend20(K0, o, (t - U.t0) / 0.4, null); }
+        if (t < U.t0 + 0.4) { const K0 = once20(U, "K0", () => baseK(B, U.t0 - 1e-4)); if (!K0) return; o = blend20(K0, o, (t - U.t0) / 0.4, null); }
         put(st, B, o); return;
       }
     }
@@ -840,15 +860,15 @@
       for (const R of P.rides) {
         if (t < R.t1 || t >= (R.sd ? R.sd.rel1 : Infinity)) continue;
         let O = J;
-        if (t >= R.tr && (!R.sd || t < R.sd.t0) && st.moving && !st.moving.pose && !st.moving.cycle && !(O.view && O.view !== "side" && M25())) O = leanJ(O, R.kind === "arms" ? -3 : 6); // the load walk (motion 25: a front / back view does not tip sideways)
+        if (t >= R.tr && (!R.sd || t < R.sd.t0) && st.moving && !st.moving.pose && !st.moving.cycle && !(O.view && O.view !== "side" && M25())) O = leanJ(O, R.kind === "arms" || R.kind === "hip" ? -3 : 6); // the load walk (motion 25: a front / back view does not tip sideways)
         if (t >= R.tg) { const m = turnM(st, t); if (m !== 1) O = squashJ(O, m); }
         if (G20.has(A.key)) return O;
         const w = R.sd ? Math.min(ramp20(t, R.tw0, R.tw1), 1 - ramp20(t, R.sd.rel0, R.sd.rel1)) : ramp20(t, R.tw0, R.tw1);
         if (w <= 0) return O;
         const B = CUR.actors[R.tgt]; if (!B) return O;
         const W = worldOf(B, t, d);
-        let g = GRIPS[R.kind](W);
-        if (R.sd && t >= R.sd.tm) { const v = smooth(clamp((t - R.sd.tm) / (R.sd.te - R.sd.tm), 0, 1)), g2 = GRIPS[/^sit/.test(R.sd.pose) ? "sit" : "lay"](W); g = g.map((p, i) => L2(p, g2[i], v)); }
+        let g = GRIPS[R.kind](W, st);
+        if (R.sd && t >= R.sd.tm) { const v = smooth(clamp((t - R.sd.tm) / (R.sd.te - R.sd.tm), 0, 1)), g2 = GRIPS[/^sit/.test(R.sd.pose) || R.kind === "hip" ? "sit" : "lay"](W); g = g.map((p, i) => (p ? L2(p, g2[i], v) : null)); }
         return handsIK(A, st, O, g, w);
       }
       for (const U of P.sups) {
@@ -881,7 +901,7 @@
       for (const { A, s } of steps) {
         const t = s.t;
         if (s.lift) {
-          const L = s.lift, B = S.actors[L.target], kind = RIDE_POSE[L.carry] ? L.carry : "shoulder";
+          const L = s.lift, B = S.actors[L.target], kind = RIDE_POSE[L.carry] && (L.carry !== "hip" || S.m54) ? L.carry : "shoulder";
           if (!B || B === A) continue;
           const dur = L.dur ?? 1.2, k = dur / 1.2;
           if (!(dur > 0)) { const R = { by: A.key, tgt: B.key, kind, t1: t, tg: t, tr: t, tw0: t, tw1: t, sd: null }; plan(B).rides.push(R); cplan(A).rides.push(R); add(A, { t, hands: [null, null] }); continue; }
@@ -895,7 +915,7 @@
           const side = ta && Math.abs(spot[0] - ax) < 45 * hsA, f00 = faceBefore(A, t), fA = ta && !side && Math.abs(spot[0] - ax) > 2 ? Math.sign(spot[0] - ax) : f00, turn = fA !== F, t0g = side && turn ? t + TURN_S + 0.02 : t, t1 = t0g + ta + (turn && !side ? TURN_S + 0.02 : 0); // turning round to her (the motion-3 turn): after a walk, or before a side step
           if (ta) add(A, { t: t0g, go: { to: spot, dur: +ta.toFixed(3), gait, ...(side ? { face: F } : {}) } }); // a short way: a side step, facing her
           if (turn) add(A, { t: side ? t : t + ta, face: F });
-          add(A, { t: t1, face: F, pose: kind === "back" ? "m20_heave_back" : lying ? "m20_reach_low" : "m20_reach_mid", blend: 0.35 * k, hands: [null, null] }, { t: t1 + 0.4 * k, pose: HEAVE_POSE[kind], blend: 0.3 * k }, { t: t1 + 0.72 * k, pose: CARRY_POSE[kind], blend: 0.48 * k });
+          add(A, { t: t1, face: F, pose: kind === "back" ? "m20_heave_back" : kind === "hip" ? "hip_reach" : lying ? "m20_reach_low" : "m20_reach_mid", blend: 0.35 * k, hands: [null, null] }, { t: t1 + 0.4 * k, pose: HEAVE_POSE[kind], blend: 0.3 * k }, { t: t1 + 0.72 * k, pose: CARRY_POSE[kind], blend: 0.48 * k });
           const R = { by: A.key, tgt: B.key, kind, t1, tg: t1 + 0.38 * k, tr: t1 + 0.85 * k, tw0: t1 + 0.08 * k, tw1: t1 + 0.36 * k, sd: null, ease: true };
           plan(B).rides.push(R); cplan(A).rides.push(R);
         } else if (s.set_down) {
@@ -909,10 +929,10 @@
             R = { by: A.key, tgt: B.key, kind: "shoulder", t1: on.t, tg: on.t, tr: on.t, tw0: on.t, tw1: on.t, sd: null }; plan(B).rides.push(R); cplan(A).rides.push(R);
           }
           const k = (D.dur ?? 1.2) / 1.2, [ax, ay] = posBefore(A, t), F = faceBefore(A, t), hsA = hsOf(A, ay, ax), hsB = hsA / (A.spec.height || 1) * (B.spec.height || 1);
-          const pose = D.pose || (R.kind === "back" ? "sit_floor" : "lie_back"), lie = /^(lie|z_lie)/.test(pose), fE = D.face ?? (lie ? (R.kind === "arms" ? -F : F) : R.kind === "back" ? F : -F);
-          const to = Array.isArray(D.to) ? D.to : lie ? [Math.round(ax + F * (R.kind === "arms" ? 20 * hsA - 46 * hsB : 30 * hsA + 85.5 * hsB)), Math.round(ay - 3 * hsA)] : R.kind === "back" ? [Math.round(ax - F * 20 * hsA), Math.round(ay - 3 * hsA)] : [Math.round(ax + F * (20 * hsA + (pose === "sit_wall" ? 22 : 36) * hsB)), Math.round(ay - 3 * hsA)];
+          const hip = R.kind === "hip", pose = D.pose || (R.kind === "back" ? "sit_floor" : hip ? "stand" : "lie_back"), lie = /^(lie|z_lie)/.test(pose), fE = D.face ?? (lie ? (R.kind === "arms" ? -F : F) : R.kind === "back" || hip ? F : -F);
+          const to = Array.isArray(D.to) ? D.to : hip && !lie ? [Math.round(ax + F * 13 * hsA), Math.round(ay + 5 * hsA)] : lie ? [Math.round(ax + F * (R.kind === "arms" ? 20 * hsA - 46 * hsB : 30 * hsA + 85.5 * hsB)), Math.round(ay - 3 * hsA)] : R.kind === "back" ? [Math.round(ax - F * 20 * hsA), Math.round(ay - 3 * hsA)] : [Math.round(ax + F * (20 * hsA + (pose === "sit_wall" ? 22 : 36) * hsB)), Math.round(ay - 3 * hsA)];
           R.sd = { t0: t, tm: t + 0.3 * k, te: t + 1.1 * k, rel0: t + 1.0 * k, rel1: t + 1.3 * k, to, pose, fE, ease: true };
-          add(A, { t, pose: "m20_lower", blend: 0.45 * k, hands: [null, null] }, { t: t + 0.55 * k, pose: lie ? "m20_lay" : "m20_lower", blend: 0.4 * k }, { t: t + 1.25 * k, pose: D.end || "kneel", blend: 0.4 * k }, { t: t + 1.5 * k, hands: null });
+          add(A, { t, pose: hip ? "hip_lower" : "m20_lower", blend: 0.45 * k, hands: [null, null] }, { t: t + 0.55 * k, pose: lie ? "m20_lay" : hip ? "hip_lower" : "m20_lower", blend: 0.4 * k }, { t: t + 1.25 * k, pose: D.end || (hip ? "stand" : "kneel"), blend: 0.4 * k }, { t: t + 1.5 * k, hands: null });
           const dn = downAt(B, t);
           add(B, { t: R.sd.te - 0.002, go: { to, dur: 0.0005, pose, face: fE }, pose, blend: 0.001, face: fE, ...(dn ? { down: null, ...(dn.alive ? {} : { expr: "eyes_closed" }) } : {}) });
         } else if (s.support !== undefined) {
@@ -1839,7 +1859,8 @@
             else add.push({ t: q.t, pose, blend: T.blend ?? 0.5, ...(T.expr ? { expr: T.expr } : (T.breath === "spent" ? { expr: "tired" } : {})) });
             B.push([q.t, norm23({ level: T.breath || "hard", ...(T.calm != null ? { calm: T.calm } : {}), ...(T.fog ? { fog: T.fog } : {}), ...(T.sweat != null ? { sweat: T.sweat } : {}) })]);
           }
-          if (slide_down !== undefined && slide_down !== null && slide_down !== false) {
+          // motion 54 (E041): `slide_down: { slide }` is the evac chute (OBJ evac_slide, aircraft.md), not this wall slide — no wall poses
+          if (slide_down !== undefined && slide_down !== null && slide_down !== false && !(S.m54 && typeof slide_down === "object" && slide_down.slide)) {
             const d = (slide_down && slide_down.dur) || 1.4, from = poseAt23(A, q.t);
             if (from !== "lean_wall") warn.push(`${A.key}: slide_down at ${q.t} starts from "${from}", not lean_wall — the back leaves the wall`);
             add.push({ t: q.t, pose: "slide_wall_mid", blend: 0.5 * d }, { t: +(q.t + 0.5 * d).toFixed(4), pose: "sit_wall", blend: 0.5 * d });

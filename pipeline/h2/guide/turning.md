@@ -57,6 +57,31 @@ Keep the SAME key across the shots (carry / fuse-takes follow the key). `carry.m
 - Sounds come by themselves (foley.mjs): a choking cry at the bite / convulsions (by voice), the first growl of a waking body, the first
   snarl at the rise / the lurch; the collapse and the rise thud like any fall / footfall.
 
+## Seated fast turn + a wake that stays down (motion 54)
+
+Both from ONE `turn` step — no hand-timed `pose` / `down` steps at the engine's own times (H2-E041 sh_s1_075, sh_s2_055, sh_s1_003_1 did that).
+
+- **`turn: "fast"` on a SEATED figure** (the held pose at `t` sits: `sit_chair`, `sit_belt_grip`, `sleep_seat`, `brace_seat` …, also
+  `{ base, view }`): it turns where it sits — tremble + the four jolts in the seat (no `stagger`, it never stands), the held prop drops, the
+  head snaps back, eyes shut, colour 0.4 s, zombie eyes + teeth snap at `t + 1.3`. A slumped / asleep / braced seat sits UP into
+  `sit_chair` at the swap (blend 0.3; a seat seen front / back keeps its view); `sit_chair` / `sit_belt_grip` stay as they are.
+  `turn: { style: "fast", pose: "<pose>" | null }` picks the dead sitting pose (null = keep the held one); `seated: false` = the old
+  standing convulse (it stands up), `seated: true` forces the seated one. Get it out of the seat with your own later steps (`pose:
+  "stand"` + a `go`, a lunge at the neighbour).
+- **`turn: { style: "wake", stay: true }`**: the body on the floor wakes — two hand twitches, the colour (fast), the eyes open (`t + 0.8`),
+  one twitch — and STAYS DOWN (end `t + 1.3`): grabs from the floor (`freeArm` / `grip`), a `look`, then a later `rise` step (`{ t, rise:
+  { dur: 1.3 }, pose: "z_stand" }` — a lie-back body rises through the stiff sit-up) or the next shot's carry. `stay` is automatic when
+  the actor has its own `rise` step after the turn (`stay: false` = the old wake-and-rise).
+
+```json
+{ "who": "fenn@bitten", "key": "fenn", "x": 451, "y": 700, "face": -1, "pose": "sleep_seat", "expr": "eyes_closed", "idle": false,
+  "do": [ { "t": 0.2, "turn": "fast" }, { "t": 2.7, "look": [1, 0.1] } ] }
+{ "who": "man_from_seat_64a", "key": "z64", "x": 1057, "y": 703, "face": 1, "pose": "lie_back", "offWalk": true, "idle": false,
+  "do": [ { "t": 0, "down": { "style": "back", "dur": 0 } }, { "t": 0.45, "turn": { "style": "wake", "stay": true } },
+          { "t": 1.9, "look": [-1, -0.4] }, { "t": 2.7, "freeArm": 1, "grip": { "actor": "nurse", "at": "hand1", "hand": 1 } } ] }
+```
+Demo `episodes/H2-E041B_Bdemo/h2/_demo/b_demo.json` (BV_fast_seat, BV_wake_stay). Below motion 54 both run the motion-53 way.
+
 ## Recipes
 
 ```json
@@ -73,4 +98,5 @@ Demo `episodes/H2-E041A_enginedemo/h2/_demo/turn_demo.json` (TN_slow, TN_fast, T
 
 ## Not built
 
-Crowd members turning (use an actor), a turn while riding / seated / tied, the reverse (a dead one coming back to life).
+Crowd members turning (use an actor), a turn while riding / tied, a SLOW turn in a seat (it collapses out of the seat), the reverse (a
+dead one coming back to life).

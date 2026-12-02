@@ -68,7 +68,12 @@ for (const s of shots) {
     const take = (t, pose, how) => { if (seen.length && seen[seen.length - 1].pose === pose && t - seen[seen.length - 1].t < dur) return; seen.push({ t, pose }); const br = breathAt(t + 0.01); shotBeats.push({ who: String(A.who || A.key).split("@")[0], key: A.key, t: (s.start || 0) + t, pose, how, br, shot: s.id, part: s._part || s.story_part }); };
     const p0 = typeof A.pose === "string" ? A.pose : null;
     if (p0 && (REST.has(p0) || (T23[p0] && breathAt(0)))) take(0, p0, "pose");
+    // E041 gate pass: a `slide_down: { slide }` step is the evac chute (OBJ evac_slide), not the wall slide — the motion-23 pass still
+    // reads it and adds slide_wall_mid → sit_wall at its time; those two are no rest beat
+    const evacT = ((s.stage.actors || []).find((a) => (a.key || String(a.who).split("@")[0]) === A.key)?.do || []).filter((q) => q && q.slide_down && typeof q.slide_down === "object" && q.slide_down.slide).map((q) => [q.t, q.t + 0.5 * ((q.slide_down.dur) || 1.4)]);
+    const evacPose = (q) => (q.pose === "slide_wall_mid" || q.pose === "sit_wall") && evacT.some(([a, b]) => Math.abs(q.t - a) < 1e-3 || Math.abs(q.t - b) < 1e-3);
     for (const q of A.do || []) {
+      if (evacT.length && evacPose(q)) continue;
       if (typeof q.pose === "string" && (REST.has(q.pose) || (T23[q.pose] && breathAt(q.t + 0.01)))) take(q.t, q.pose, "step");
       if (q.cycle && (q.cycle === "pant" || q.cycle.name === "pant")) take(q.t, "pant", "cycle");
     }
@@ -77,7 +82,7 @@ for (const s of shots) {
   beats.push(...shotBeats);
   if (!shotBeats.length) continue;
   const poses = new Set(shotBeats.map((b) => b.pose));
-  if ([...poses].every((p) => OLD.has(p))) for (const F of FAM) if (F.re.test(clause)) issues.push({ kind: "CLAUSE", shot: s.id, at: mmss(s.start || 0), msg: `"${clause.slice(0, 90)}" → ${F.k}: use ${F.fit.join(" / ")} (the shot only has ${[...poses].join(", ")})` });
+  if ([...poses].every((p) => OLD.has(p))) for (const F of FAM) if (F.re.test(clause) && !(F.k === "slide" && (s.stage.objects || []).some((o) => o && o.type === "evac_slide"))) issues.push({ kind: "CLAUSE", shot: s.id, at: mmss(s.start || 0), msg: `"${clause.slice(0, 90)}" → ${F.k}: use ${F.fit.join(" / ")} (the shot only has ${[...poses].join(", ")})` });
   if (FOG.test(clause) && m23 && !shotBeats.some((b) => b.br && b.br.fog) && !Object.values(S.actors).some((A) => A._m23 && A._m23.B.some(([, v]) => v && v.fog))) issues.push({ kind: "FOG", shot: s.id, at: mmss(s.start || 0), msg: `"${clause.slice(0, 80)}" — no breath with fog: true` });
   if (m23) for (const b of shotBeats) if (!b.br && b.pose !== "pant") issues.push({ kind: "NOBREATH", shot: s.id, at: mmss(b.t), msg: `${b.key} rests in ${b.pose} with no breath layer (breath: "hard" / a tired step)` });
 }
@@ -87,7 +92,10 @@ for (const b of beats) (byPart[b.part ?? "all"] ||= []).push(b);
 for (const [part, L0] of Object.entries(byPart)) {
   const L = L0.sort((a, b) => a.t - b.t), last = {};
   for (const b of L) { const pv = last[b.who]; if (pv && pv.pose === b.pose && pv.shot !== b.shot && b.t - pv.t > 8) issues.push({ kind: "REPEAT", shot: b.shot, at: mmss(b.t), msg: `${b.who} rests in ${b.pose} again (as at ${pv.shot} ${mmss(pv.t)})` }); last[b.who] = b; }
-  if (L.length >= 4) { const cnt = {}; for (const b of L) cnt[b.pose] = (cnt[b.pose] || 0) + 1; const [tp, n] = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; if (n / L.length > 0.5) issues.push({ kind: "TOP", shot: String(part), at: "", msg: `${tp} = ${n} of ${L.length} rest beats in ${part}` }); }
+  // TOP counts REST BEATS, not shots: one continuous rest carried over the next shots (same actor + pose, ≤ 8 s between beats — what
+  // REPEAT already calls continuity) is one beat (E041 gate pass: sh_s5_073_2–076 = one sit_legs_out rest across four shots)
+  const L1 = [], run = {}; for (const b of L) { const pv = run[b.who]; if (!(pv && pv.pose === b.pose && b.t - pv.t <= 8)) L1.push(b); run[b.who] = b; }
+  if (L1.length >= 4) { const cnt = {}; for (const b of L1) cnt[b.pose] = (cnt[b.pose] || 0) + 1; const [tp, n] = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; if (n / L1.length > 0.5) issues.push({ kind: "TOP", shot: String(part), at: "", msg: `${tp} = ${n} of ${L1.length} rest beats in ${part}` }); }
 }
 const fails = issues.filter((i) => ["REPEAT", "TOP", "CLAUSE", "FOG", "MOUNT"].includes(i.kind));
 if (args.json === true) { console.log(JSON.stringify({ beats, issues }, null, 1)); process.exit(fails.length && !args.report ? 1 : 0); }

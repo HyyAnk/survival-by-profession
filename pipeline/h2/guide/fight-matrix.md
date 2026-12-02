@@ -425,3 +425,31 @@ older spade fight draws exactly as before.
 Added in `channel/h2/src/rig/99zn_e042a_biker.js`: `H2_MATRIX.WEAPON.bike_chain = { fam: "bar", len: 36 }` (36-unit flexible heavy drive chain drawn along the forearm frame, or `{ type: "bike_chain", wrap: true }` knuckle-wrapped).
 - `pose: "auto"` / fight-gen / motion-8 variety pick full bar-family arcs (`bar_swing`, `bar_backhand`, `bar_chop`, `bar_jab`, etc.), and `ride_strike` (Motion 52) swings it naturally from a cruiser saddle.
 - Counted across all gates: `weapon-kinds.mjs` (`MELEE`), `reach-check.mjs` (`TIP: 36`), `HOME21` (`belt` / `belt2`), `TOOL_LEN21` (`18`), and `weapon-check` (51 matrix weapons, 0 gaps).
+
+## Pole fighters (motion 54) — pin / fend / kicks of a long two-hand weapon (H2-E041 group F, 2026-12-02)
+
+Gate `S.m54` (cast / shot motion ≥ 54); every older shot draws as rendered. Code `channel/h2/src/stage/99zo_e041F_pole.js` (mount
+post hook `pole54` after the motion-26 `pin` / `fend` expansion, the pin hold after `FIX18.afterStrikes`) + one gated line each in
+`40c_combat_strike_m14_m15.js` (knockAt) and `40d_combat_pistol_turn_e033_2f.js` (written-blow step-in). Long = the `staff` / `pole`
+/ `sword` / `point` families (knife_pole, pike_pole, boat_hook, staff …; the pitchfork keeps its own motion-36 rules). Write the same
+steps as before — `{ t, pin: { target, to, hold, kill } }`, `{ t, fend: { target, push } }`, a written kick — the engine now:
+- **Faces the dead one.** The bearer's drive go of a `pin` and every short go of his without a `face` inside the hold / a fend's recoil
+  keep him facing the dead one (a wall point a few px nearer him than the dead one's spot walked him backward and turned him round for
+  the rest of the shot — E041 sh_s3_029_2 / sh_s3_034); the pinned body faces the bearer (driven back, not walked off), and stays in
+  `z_pin_wall` until the kill / the end of `hold` (the hit's own recovery stood it free at T + 0.55 while he still held it).
+- **Keeps the pole's reach.** A `fend` / `pin` at a dead one closer than the thrust reaches takes a quick step back first (fends
+  included now: a close dead one had the whole pole through its body); one further than its range + 24 units walks in first (guard
+  steps, 0.3–1.1 s, ending 0.38 s before the contact) instead of a 150–260 px skating step-in — skipped when he is busy (another go /
+  blow in that window). A KICK written for a long-weapon holder from out of kick range (≥ 30 units more than the kick's own reach)
+  is drawn as the family's fend thrust (`pole_mid` …) with the same hit / down; validate prints `pole fighter (motion 54): …`.
+  Kick only from kick range (feet ≈ 48 units apart), or write the pole blow.
+- **Aims at the LIVE spot.** A knock-back (hit `push`) is where the dead one is: the fend's push go starts there (it pulled the body
+  back toward him to planned + push), the range step measures from there, and the pin hold keeps the LANDED contact distance. The
+  step-in no longer counts a push that a later `go` of the body has already folded in (the renderer folds slides at each go — a sync
+  go after a shove made the next blow step a push-length through the body, E041 F18), and every WRITTEN blow (kick, knee, shove …)
+  now steps in to the knocked-back spot as reach-check measures it — `step: false` work-rounds are no longer needed.
+- **Pin wall point:** keep `to` within ≈ 45 units of where the dead one stands — the drive is 0.22 s in the held thrust; further reads
+  as a slide (fight-read SKATE) and validate warns. Walk them to the wall first for a longer drive.
+Demo `episodes/H2-E041B_Fdemo/h2/_demo/f_pole.json` (FP_pin · FP_fend · FP_shove (the far-wall warning) · FP_ally · FP_kick).
+Not covered: a body moved by `attach` (a drag) is still aimed at its planned spot; a blow from BEHIND a dead one recoils its body
+toward the striker (the hit jolt leans "back"), so a placed thrust at its back lands ≈ 17 units deep in reach-check (FP_ally).

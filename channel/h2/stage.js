@@ -1690,6 +1690,7 @@
   const SEAT_ARMS15 = { pant: "knees" };
   function seatCycle15(A, st, c, pose, ph) {
     let base; try { base = poseOf(st.pose, st.poseArg); } catch (e) { return pose; }
+    if (CUR && CUR.m54 && base && base.view && base.view !== "side" && !pose.view && !pose.rot) pose = { ...pose, view: base.view }; // motion 54: a cycle (nod …) keeps a front / back held view
     if (!base || base.rot || base.squashY || pose.rot || (pose.view || "side") !== (base.view || "side")) return pose;
     if (c.legs !== "base" && !((base.bob || 0) >= 10 && (pose.bob || 0) < 10)) return pose;
     let ref; try { ref = CYCLE[c.name](0, c); } catch (e) { ref = pose; }
@@ -1798,7 +1799,7 @@
       }
     }
     // blend from the previous key pose over `blend` s (default 0.25; a pose step's `blend` sets it: 0.08 for a hit, 0.6 for a strain)
-    const bt = t - st.poseT, bd = st.blend || 0.25;
+    const bt = t - st.poseT, bd = st.blend === 0 && CUR && CUR.m54 ? 0 : st.blend || 0.25; // motion 54: `blend: 0` = no blend (it read as 0.25)
     const depthStop = M4() && !depth && st.prevPose === "__gait" && st.prevGait && st.prevGait.depth && st.prevGait.gait !== "z_crawl" && !st.moving && !st.cyc && bt >= 0; // a depth crawl blends straight into its pose (below)
     const depthStand = () => (A.spec.kind === "zombie" ? (st.prevGait.depth === "back" ? POSE.z_back() : POSE.z_front()) : st.prevGait.depth === "back" ? POSE.stand_back() : POSE.stand_front());
     if (depthStop && M25() && st.prevGait.dph != null && bt < 0.35) J = blendJ(joints(carryArms(depthPose(A, st.prevGait.gait, st.prevGait.depth, st.prevGait.dph + (A.phase || 0)), st, A)), J, smooth(bt / 0.35)); // motion 25: from the last stride
@@ -7737,7 +7738,7 @@
       const push = H.push ?? (knock ? KNOCK_PUSH : W.push); if (!push) continue;
       const dir = H.dir || Math.sign(spotBefore(B, T0).x - spotBefore(A, T0).x) || faceBefore(A, T0);
       const hb = M14() ? hsT13(S, B, T0) : (B.s || scaleAt(S.plate, posBefore(B, T0)[1])) * (B.spec.height || 1), u = clamp((T - T0) / (knock ? 0.5 : 0.3), 0, 1); // M14: its size where it stands (a stair / deck ground), as the push is drawn
-      dx += dir * push * hb * (1 - (1 - u) * (1 - u)); any = true;
+      if (!(S.m54 && (B.do || []).some((g) => g.go && g.go.to && g.t > T0 && g.t <= T))) { dx += dir * push * hb * (1 - (1 - u) * (1 - u)); any = true; } // motion 54 (99zo_e041F_pole.js): a later go of the body folds the push in (the renderer drops the slides at each go)
       if (H.getup != null && down && (!best || T0 > best.T0)) best = { T0, K, H, W, down, lie };
     }
     if (!any && !best) return null;
@@ -8572,7 +8573,7 @@
           if (side !== sa.f) extra.push({ t: T - W.swing - (K.wind ? W.wind : 0) - 0.06, face: side });
           if (Math.abs(dx) > 2) { extra.push({ t: tB13, slide: { d: Math.abs(dx) / hs, dir: Math.sign(dx), dur: T - tB13, _si: T } }); shifted += dx; }
         } else if (B && K.pose && K.step !== false) {
-          const xa = spotBefore(A, T).x + shifted, xb = spotBefore(B, T).x + (M8() && K._afterFin ? ((knockAt(S, B, T) || {}).dx || 0) : 0), side = Math.sign(xb - xa) || 1, fs = side * faceBefore(A, T); // motion 8: where a set-up blow pushed it
+          const xa = spotBefore(A, T).x + shifted, xb = spotBefore(B, T).x + ((M8() && K._afterFin) || S.m54 ? ((knockAt(S, B, T) || {}).dx || 0) + (S.m54 ? slidesLive54(B, T, hsStrike(S, B, T)) : 0) : 0) /* motion 54 (99zo_e041F_pole.js): every written blow steps in to where earlier knock-backs left it */, side = Math.sign(xb - xa) || 1, fs = side * faceBefore(A, T); // motion 8: where a set-up blow pushed it
           const RP = M8() && K._varied && !K._noAlign ? K._varied : K.pose; // motion 8: a varied blow steps in as the written one, then _dx eases it
           const J = joints(poseOf(RP)), xs = [...J.hand, ...J.foot].map((q) => q[0] * fs);
           // H2-E023 (2026-10-31): a pose with `reachTip` (the staff_* poses) also reaches with the held tool's end, that many units
@@ -37252,9 +37253,9 @@
     const hid20 = (o, k, v) => { Object.defineProperty(o, k, { value: v, enumerable: false, writable: true, configurable: true }); return v; };
     const L2 = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
     const ramp20 = (t, a, b) => (b <= a ? (t >= a ? 1 : 0) : smooth(clamp((t - a) / (b - a), 0, 1)));
-    const RIDE_POSE = { shoulder: "draped", arms: "cradled", back: "ride_back_limp" };
-    const CARRY_POSE = { shoulder: "fireman", arms: "cradle_carry", back: "carry_back" };
-    const HEAVE_POSE = { shoulder: "m20_heave", arms: "m20_heave_arms", back: "m20_heave_back" };
+    const RIDE_POSE = { shoulder: "draped", arms: "cradled", back: "ride_back_limp", hip: "ride_hip" }; // hip: motion 54 (E041 pass C, a child on the hip)
+    const CARRY_POSE = { shoulder: "fireman", arms: "cradle_carry", back: "carry_back", hip: "hip_carry" };
+    const HEAVE_POSE = { shoulder: "m20_heave", arms: "m20_heave_arms", back: "m20_heave_back", hip: "hip_heave" };
     const G20 = new Map(); // carrier keys whose joints are being read as an anchor (no hand IK inside: breaks the recursion)
     const guard = (k, fn) => { G20.set(k, (G20.get(k) || 0) + 1); try { return fn(); } finally { const n = G20.get(k) - 1; if (n > 0) G20.set(k, n); else G20.delete(k); } };
     const rotAbout = (p, c, deg) => { const r = deg * D2R, cs = Math.cos(r), sn = Math.sin(r); return [c[0] + (p[0] - c[0]) * cs - (p[1] - c[1]) * sn, c[1] + (p[0] - c[0]) * sn + (p[1] - c[1]) * cs]; };
@@ -37290,6 +37291,7 @@
       shoulder: (W) => [L2(W.hip, W.knee[0], 0.3), L2(W.hip, W.knee[0], 0.8)],
       arms: (W) => [L2(W.hip, W.knee[0], 0.6), L2(W.hip, W.sh, 0.2)],
       back: (W) => [L2(W.hip, W.knee[0], 0.5), L2(W.hip, W.knee[1], 0.5)],
+      hip: (W, st) => [L2(W.hip, W.knee[0], 0.22), st && st.prop ? null : L2(W.sh, W.hip, 0.45)], // motion 54: under her seat + on her back (a hand holding a prop stays on it)
       lay: (W) => [L2(W.neck, W.head.c, 0.4), L2(W.sh, W.hip, 0.35)],
       sit: (W) => [L2(W.sh, W.hip, 0.25), L2(W.hip, W.knee[0], 0.5)],
     };
@@ -37301,6 +37303,7 @@
       let a, f, dz;
       if (R.kind === "arms") { a = W([cJ.hip[0] + 8, cJ.hip[1] - 2]); f = -cF; dz = 0.5; } // across his forearms, head forward
       else if (R.kind === "back") { a = W([cJ.hip[0] - 12, cJ.hip[1] - 9]); f = cF; dz = -0.5; }
+      else if (R.kind === "hip") { a = W([cJ.hip[0] + 8, cJ.hip[1] + 2]); f = cF; dz = 0.5; } // motion 54: astride his hip, facing his way
       else { const q = W([cJ.sh[0] + 1.5, cJ.sh[1] + 1]); a = [q[0], q[1] - 2 * hsR]; f = -cF; dz = 0.5; } // = the `on` placement
       let J = joints(poseOf(RIDE_POSE[R.kind]));
       // limp swing: the arms / head / shins of a carried body trail the carrier's bounce, settling after the lift
@@ -37309,10 +37312,16 @@
       const tau = t - R.tr; if (tau >= 0 && tau < 2) th += 9 * Math.exp(-tau / 0.35) * Math.sin(tau * 9);
       const ra = (i, k) => { J.elbow[i] = rotAbout(J.elbow[i], J.sh, th * k); J.hand[i] = rotAbout(J.hand[i], J.sh, th * k); };
       J = { ...J, elbow: J.elbow.slice(), hand: J.hand.slice(), foot: J.foot.slice(), toe: J.toe.slice(), head: { ...J.head, ang: J.head.ang + th * 0.6 } };
+      if (R.kind === "hip") th *= 0.45; // a child holding on: only a little bounce
       ra(0, 1); ra(1, 0.8);
       if (R.kind !== "arms") for (let i = 0; i < 2; i++) { J.foot[i] = rotAbout(J.foot[i], J.knee[i], th * 0.5); J.toe[i] = rotAbout(J.toe[i], J.knee[i], th * 0.5); }
       const dv25 = M25() && cs.moving && !cs.moving.pose && !cs.moving.cycle && cs.moving.depth; // (the carrier's joints here are read one level deep: side view)
       if (dv25 === "front" || dv25 === "back") return depthRide25(R, cs, { ...cJ, view: dv25 }, J, W, hsR, sC, f, th); // motion 25: carried along the depth
+      if (R.kind === "hip") { // her arm round his neck (IK onto his neck, in her frame)
+        const T = W([cJ.neck[0] - 1, cJ.neck[1] + 3]), r0 = [a[0], a[1] + 46 * hsR], tl = [(T[0] - r0[0]) / (f * hsR), (T[1] - r0[1]) / hsR];
+        const [e, h] = ik20(J.sh, tl, Math.hypot(J.elbow[1][0] - J.sh[0], J.elbow[1][1] - J.sh[1]) || 15, Math.hypot(J.hand[1][0] - J.elbow[1][0], J.hand[1][1] - J.elbow[1][1]) || 14);
+        J.elbow[1] = e; J.hand[1] = h;
+      }
       const m = turnM(cs, t); if (m !== 1) { J = squashJ(J, m); a = [cs.x + (a[0] - cs.x) * m, a[1]]; }
       return { J, x: a[0], y: a[1] + 46 * hsR, f, hs: hsR, s: sC, z: (cs.z ?? cs.y) + dz };
     }
@@ -37328,6 +37337,13 @@
       }
       const H = [0, -46];
       let J;
+      if (R.kind === "hip") { // motion 54: the child on his hip seen from the front / back — at his side, astride, an arm over his shoulder
+        const knee = O.map((o) => [o * 8, -43]), foot = knee.map((k, i) => rotAbout([k[0] + O[i] * 1.5, -30], k, th * 0.4)), toe = foot.map((q, i) => [q[0] + O[i] * 1.4, q[1] + 0.8]);
+        const neck = [0, -76], sh = [0, -73], elbow = [[-8, -64], [-6, -82]], hand = [[-5, -54], [-15, -80]];
+        J = { view: v, hip: H, neck, sh, up: [0, -1], knee, foot, toe, elbow, hand, head: { c: [0, -85.5], ang: th * 0.3 }, air: true };
+        const hp = W([cJ.hip[0] + 9, cJ.hip[1] - 7]);
+        return { J, x: hp[0], y: hp[1] + 46 * hsR, f: 1, hs: hsR, s: sC, z: z0 + (v === "front" ? 0.5 : -0.5) };
+      }
       if (R.kind === "back") {
         const knee = O.map((o) => [o * 12, -44]), foot = knee.map((k, i) => rotAbout([O[i] * 13.5, -27], k, th * 0.4)), toe = foot.map((q, i) => [q[0] + O[i] * 1.4, q[1] + 0.8]);
         const neck = [3, -75], sh = [3, -72], elbow = O.map((o) => [3 + o * 9, -63]), hand = O.map((o) => [3 + o * 3, -57]);
@@ -37370,19 +37386,24 @@
     const TURN20 = 0.24, turnM = (cs, t) => (cs.faceT != null && cs.prevFace != null && cs.prevFace !== cs.face && t >= cs.faceT && t < cs.faceT + TURN20 ? -Math.cos(Math.PI * (t - cs.faceT) / TURN20) : 1);
     const squashJ = (J, m) => { const X = (p) => [p[0] * m, p[1]]; return { ...J, hip: X(J.hip), neck: X(J.neck), sh: X(J.sh), up: [J.up[0] * m, J.up[1]], knee: J.knee.map(X), foot: J.foot.map(X), toe: J.toe.map(X), elbow: J.elbow.map(X), hand: J.hand.map(X), head: { ...J.head, c: X(J.head.c) } }; };
     const put = (st, B, o, z) => { st.x = o.x; st.y = o.y; st.face = o.f; st.sNow = o.hs / (B.spec.height || 1); st.sBase = st.sNow; st.mul = 1; st.rideS = null; st.z = z ?? o.z; st.moving = null; st._m20J = o.J; };
+    // E041 group D crash fix (2026-12-02, ungated): a cached key (K0 / KE / KS / KB) whose own computation reads this rider again inside
+    // its window (a `down` inside a support's let-go blend: KB = baseK(end) → the fall's start state → KB again …) recursed forever
+    // ("Maximum call stack size exceeded"). Re-entered while being computed, the rider keeps its own state — only that path, which could
+    // never finish before, draws differently.
+    const once20 = (o, k, fn) => { if (o[k]) return o[k]; if (o["_b" + k]) return null; o["_b" + k] = true; try { return (o[k] = fn()); } finally { o["_b" + k] = false; } };
     function riderState(B, st, t, d, P) {
       for (const R of P.rides) {
         if (t < R.tg || (R.sd && t >= R.sd.te)) continue;
         let o = rideAt(R, B, t, d), z = o.z;
-        if (t < R.tr) { const K0 = R.K0 || (R.K0 = baseK(B, R.tg - 1e-4)); o = blend20(K0, o, (t - R.tg) / (R.tr - R.tg), K0.y); z = (t - R.tg) / (R.tr - R.tg) < 0.55 ? K0.z : o.z; }
-        else if (R.sd && t >= R.sd.tm) { const KE = R.KE || (R.KE = baseK(B, R.sd.te)), u = (t - R.sd.tm) / (R.sd.te - R.sd.tm); o = blend20(o, KE, u, KE.y); z = u > 0.45 ? KE.z : o.z; }
+        if (t < R.tr) { const K0 = once20(R, "K0", () => baseK(B, R.tg - 1e-4)); if (!K0) return; o = blend20(K0, o, (t - R.tg) / (R.tr - R.tg), K0.y); z = (t - R.tg) / (R.tr - R.tg) < 0.55 ? K0.z : o.z; }
+        else if (R.sd && t >= R.sd.tm) { const KE = once20(R, "KE", () => baseK(B, R.sd.te)); if (!KE) return; const u = (t - R.sd.tm) / (R.sd.te - R.sd.tm); o = blend20(o, KE, u, KE.y); z = u > 0.45 ? KE.z : o.z; }
         put(st, B, o, z); return;
       }
       for (const U of P.sups) {
         if (t < U.t0 || t >= U.tEnd) continue;
-        if (t >= U.t1) { const KS = U.KS || (U.KS = supAt(U, B, U.t1 - 1e-4, 0)), KB = U.KB || (U.KB = baseK(B, U.tEnd)); put(st, B, blend20(KS, KB, (t - U.t1) / (U.tEnd - U.t1), KB.y)); return; }
+        if (t >= U.t1) { const KS = once20(U, "KS", () => supAt(U, B, U.t1 - 1e-4, 0)), KB = KS && once20(U, "KB", () => baseK(B, U.tEnd)); if (!KS || !KB) return; put(st, B, blend20(KS, KB, (t - U.t1) / (U.tEnd - U.t1), KB.y)); return; }
         let o = supAt(U, B, t, d);
-        if (t < U.t0 + 0.4) { const K0 = U.K0 || (U.K0 = baseK(B, U.t0 - 1e-4)); o = blend20(K0, o, (t - U.t0) / 0.4, null); }
+        if (t < U.t0 + 0.4) { const K0 = once20(U, "K0", () => baseK(B, U.t0 - 1e-4)); if (!K0) return; o = blend20(K0, o, (t - U.t0) / 0.4, null); }
         put(st, B, o); return;
       }
     }
@@ -37410,15 +37431,15 @@
       for (const R of P.rides) {
         if (t < R.t1 || t >= (R.sd ? R.sd.rel1 : Infinity)) continue;
         let O = J;
-        if (t >= R.tr && (!R.sd || t < R.sd.t0) && st.moving && !st.moving.pose && !st.moving.cycle && !(O.view && O.view !== "side" && M25())) O = leanJ(O, R.kind === "arms" ? -3 : 6); // the load walk (motion 25: a front / back view does not tip sideways)
+        if (t >= R.tr && (!R.sd || t < R.sd.t0) && st.moving && !st.moving.pose && !st.moving.cycle && !(O.view && O.view !== "side" && M25())) O = leanJ(O, R.kind === "arms" || R.kind === "hip" ? -3 : 6); // the load walk (motion 25: a front / back view does not tip sideways)
         if (t >= R.tg) { const m = turnM(st, t); if (m !== 1) O = squashJ(O, m); }
         if (G20.has(A.key)) return O;
         const w = R.sd ? Math.min(ramp20(t, R.tw0, R.tw1), 1 - ramp20(t, R.sd.rel0, R.sd.rel1)) : ramp20(t, R.tw0, R.tw1);
         if (w <= 0) return O;
         const B = CUR.actors[R.tgt]; if (!B) return O;
         const W = worldOf(B, t, d);
-        let g = GRIPS[R.kind](W);
-        if (R.sd && t >= R.sd.tm) { const v = smooth(clamp((t - R.sd.tm) / (R.sd.te - R.sd.tm), 0, 1)), g2 = GRIPS[/^sit/.test(R.sd.pose) ? "sit" : "lay"](W); g = g.map((p, i) => L2(p, g2[i], v)); }
+        let g = GRIPS[R.kind](W, st);
+        if (R.sd && t >= R.sd.tm) { const v = smooth(clamp((t - R.sd.tm) / (R.sd.te - R.sd.tm), 0, 1)), g2 = GRIPS[/^sit/.test(R.sd.pose) || R.kind === "hip" ? "sit" : "lay"](W); g = g.map((p, i) => (p ? L2(p, g2[i], v) : null)); }
         return handsIK(A, st, O, g, w);
       }
       for (const U of P.sups) {
@@ -37451,7 +37472,7 @@
       for (const { A, s } of steps) {
         const t = s.t;
         if (s.lift) {
-          const L = s.lift, B = S.actors[L.target], kind = RIDE_POSE[L.carry] ? L.carry : "shoulder";
+          const L = s.lift, B = S.actors[L.target], kind = RIDE_POSE[L.carry] && (L.carry !== "hip" || S.m54) ? L.carry : "shoulder";
           if (!B || B === A) continue;
           const dur = L.dur ?? 1.2, k = dur / 1.2;
           if (!(dur > 0)) { const R = { by: A.key, tgt: B.key, kind, t1: t, tg: t, tr: t, tw0: t, tw1: t, sd: null }; plan(B).rides.push(R); cplan(A).rides.push(R); add(A, { t, hands: [null, null] }); continue; }
@@ -37465,7 +37486,7 @@
           const side = ta && Math.abs(spot[0] - ax) < 45 * hsA, f00 = faceBefore(A, t), fA = ta && !side && Math.abs(spot[0] - ax) > 2 ? Math.sign(spot[0] - ax) : f00, turn = fA !== F, t0g = side && turn ? t + TURN_S + 0.02 : t, t1 = t0g + ta + (turn && !side ? TURN_S + 0.02 : 0); // turning round to her (the motion-3 turn): after a walk, or before a side step
           if (ta) add(A, { t: t0g, go: { to: spot, dur: +ta.toFixed(3), gait, ...(side ? { face: F } : {}) } }); // a short way: a side step, facing her
           if (turn) add(A, { t: side ? t : t + ta, face: F });
-          add(A, { t: t1, face: F, pose: kind === "back" ? "m20_heave_back" : lying ? "m20_reach_low" : "m20_reach_mid", blend: 0.35 * k, hands: [null, null] }, { t: t1 + 0.4 * k, pose: HEAVE_POSE[kind], blend: 0.3 * k }, { t: t1 + 0.72 * k, pose: CARRY_POSE[kind], blend: 0.48 * k });
+          add(A, { t: t1, face: F, pose: kind === "back" ? "m20_heave_back" : kind === "hip" ? "hip_reach" : lying ? "m20_reach_low" : "m20_reach_mid", blend: 0.35 * k, hands: [null, null] }, { t: t1 + 0.4 * k, pose: HEAVE_POSE[kind], blend: 0.3 * k }, { t: t1 + 0.72 * k, pose: CARRY_POSE[kind], blend: 0.48 * k });
           const R = { by: A.key, tgt: B.key, kind, t1, tg: t1 + 0.38 * k, tr: t1 + 0.85 * k, tw0: t1 + 0.08 * k, tw1: t1 + 0.36 * k, sd: null, ease: true };
           plan(B).rides.push(R); cplan(A).rides.push(R);
         } else if (s.set_down) {
@@ -37479,10 +37500,10 @@
             R = { by: A.key, tgt: B.key, kind: "shoulder", t1: on.t, tg: on.t, tr: on.t, tw0: on.t, tw1: on.t, sd: null }; plan(B).rides.push(R); cplan(A).rides.push(R);
           }
           const k = (D.dur ?? 1.2) / 1.2, [ax, ay] = posBefore(A, t), F = faceBefore(A, t), hsA = hsOf(A, ay, ax), hsB = hsA / (A.spec.height || 1) * (B.spec.height || 1);
-          const pose = D.pose || (R.kind === "back" ? "sit_floor" : "lie_back"), lie = /^(lie|z_lie)/.test(pose), fE = D.face ?? (lie ? (R.kind === "arms" ? -F : F) : R.kind === "back" ? F : -F);
-          const to = Array.isArray(D.to) ? D.to : lie ? [Math.round(ax + F * (R.kind === "arms" ? 20 * hsA - 46 * hsB : 30 * hsA + 85.5 * hsB)), Math.round(ay - 3 * hsA)] : R.kind === "back" ? [Math.round(ax - F * 20 * hsA), Math.round(ay - 3 * hsA)] : [Math.round(ax + F * (20 * hsA + (pose === "sit_wall" ? 22 : 36) * hsB)), Math.round(ay - 3 * hsA)];
+          const hip = R.kind === "hip", pose = D.pose || (R.kind === "back" ? "sit_floor" : hip ? "stand" : "lie_back"), lie = /^(lie|z_lie)/.test(pose), fE = D.face ?? (lie ? (R.kind === "arms" ? -F : F) : R.kind === "back" || hip ? F : -F);
+          const to = Array.isArray(D.to) ? D.to : hip && !lie ? [Math.round(ax + F * 13 * hsA), Math.round(ay + 5 * hsA)] : lie ? [Math.round(ax + F * (R.kind === "arms" ? 20 * hsA - 46 * hsB : 30 * hsA + 85.5 * hsB)), Math.round(ay - 3 * hsA)] : R.kind === "back" ? [Math.round(ax - F * 20 * hsA), Math.round(ay - 3 * hsA)] : [Math.round(ax + F * (20 * hsA + (pose === "sit_wall" ? 22 : 36) * hsB)), Math.round(ay - 3 * hsA)];
           R.sd = { t0: t, tm: t + 0.3 * k, te: t + 1.1 * k, rel0: t + 1.0 * k, rel1: t + 1.3 * k, to, pose, fE, ease: true };
-          add(A, { t, pose: "m20_lower", blend: 0.45 * k, hands: [null, null] }, { t: t + 0.55 * k, pose: lie ? "m20_lay" : "m20_lower", blend: 0.4 * k }, { t: t + 1.25 * k, pose: D.end || "kneel", blend: 0.4 * k }, { t: t + 1.5 * k, hands: null });
+          add(A, { t, pose: hip ? "hip_lower" : "m20_lower", blend: 0.45 * k, hands: [null, null] }, { t: t + 0.55 * k, pose: lie ? "m20_lay" : hip ? "hip_lower" : "m20_lower", blend: 0.4 * k }, { t: t + 1.25 * k, pose: D.end || (hip ? "stand" : "kneel"), blend: 0.4 * k }, { t: t + 1.5 * k, hands: null });
           const dn = downAt(B, t);
           add(B, { t: R.sd.te - 0.002, go: { to, dur: 0.0005, pose, face: fE }, pose, blend: 0.001, face: fE, ...(dn ? { down: null, ...(dn.alive ? {} : { expr: "eyes_closed" }) } : {}) });
         } else if (s.support !== undefined) {
@@ -38409,7 +38430,8 @@
             else add.push({ t: q.t, pose, blend: T.blend ?? 0.5, ...(T.expr ? { expr: T.expr } : (T.breath === "spent" ? { expr: "tired" } : {})) });
             B.push([q.t, norm23({ level: T.breath || "hard", ...(T.calm != null ? { calm: T.calm } : {}), ...(T.fog ? { fog: T.fog } : {}), ...(T.sweat != null ? { sweat: T.sweat } : {}) })]);
           }
-          if (slide_down !== undefined && slide_down !== null && slide_down !== false) {
+          // motion 54 (E041): `slide_down: { slide }` is the evac chute (OBJ evac_slide, aircraft.md), not this wall slide — no wall poses
+          if (slide_down !== undefined && slide_down !== null && slide_down !== false && !(S.m54 && typeof slide_down === "object" && slide_down.slide)) {
             const d = (slide_down && slide_down.dur) || 1.4, from = poseAt23(A, q.t);
             if (from !== "lean_wall") warn.push(`${A.key}: slide_down at ${q.t} starts from "${from}", not lean_wall — the back leaves the wall`);
             add.push({ t: q.t, pose: "slide_wall_mid", blend: 0.5 * d }, { t: +(q.t + 0.5 * d).toFixed(4), pose: "sit_wall", blend: 0.5 * d });
@@ -69889,20 +69911,22 @@
       // `seats: [[x, y], …]` (on the crowd or the phase): member k sits in seat k (the hip's floor point) — else where it stands (+ `side`)
       const seats = P.seats || C.seats, seat = Array.isArray(seats) && seats.length ? seats[mi % seats.length] : null, sideOf = (Q) => (Q && Q.side ? (mi % 2 ? 1 : -1) * Q.side : 0);
       let pose, J = null, X1 = seat ? seat[0] : x, Y1 = seat ? seat[1] ?? y : y, expr = P.expr || "worried";
+      const V54 = (p) => (S.m54 && (m.view === "back" || m.view === "front") && p && !p.view ? { ...p, view: m.view } : p); // motion 54 (99zo_e041B_seat.js): seen from behind / the front
       if (beh === "seated") { pose = ride(seatPose(sitName, sw)); if (/sleep/.test(sitName)) expr = P.expr || "sleeping"; }
       else if (beh === "seat_drop") {
         const d0 = t0 + frac(m, 7) * (P.spread ?? 0.3), u = clamp((tz - d0) / (P.blend ?? 0.26), 0, 1);
         const A = breathe(POSE.stand(), tz, m.F.id), B = P.duck === false ? seatPose("sit_chair", sw) : POSE.brace_seat();
-        X1 = lerp(x, seat ? seat[0] : x + sideOf(P), sm(u)); Y1 = lerp(y, seat ? seat[1] ?? y : y, sm(u)); pose = u >= 1 ? ride(B) : u <= 0 ? A : B; if (u > 0 && u < 1) J = blendJ(joints(A), joints(B), EASE.in(u));
+        X1 = lerp(x, seat ? seat[0] : x + sideOf(P), sm(u)); Y1 = lerp(y, seat ? seat[1] ?? y : y, sm(u)); pose = u >= 1 ? ride(B) : u <= 0 ? A : B; if (u > 0 && u < 1) J = blendJ(joints(V54(A)), joints(V54(B)),EASE.in(u));
         expr = u > 0 ? "scared" : expr;
       } else { // brace
         const d0 = t0 + frac(m, 7) * (P.spread ?? 0.3), u = clamp((tz - d0) / (P.blend ?? 0.22), 0, 1), fwd = P.mix !== false && mi % 3 === 2;
         const A = pb === "seat_drop" && (prev.duck !== false) ? POSE.brace_seat() : seatPose(sitName, sw), B = fwd ? POSE.brace_seat_fwd() : POSE.brace_seat();
-        pose = u >= 1 ? ride(B) : u <= 0 ? ride(A) : B; if (u > 0 && u < 1) J = blendJ(joints(A), joints(B), sm(u));
+        pose = u >= 1 ? ride(B) : u <= 0 ? ride(A) : B; if (u > 0 && u < 1) J = blendJ(joints(V54(A)), joints(V54(B)),sm(u));
         if (!seat && pb === "seat_drop") X1 = x + sideOf(prev);
         expr = u > 0 ? "terrified" : expr;
       }
       m.cy = Y1;
+      pose = V54(pose);
       draw(m.F, { x: X1, y: Y1, s: scaleAt(plate, Y1, X1, C.ground) * (C.scale || 1), face, pose, joints: J || undefined, expr, t: tz, noShadow: false });
       return true;
     }
@@ -70696,6 +70720,20 @@
       const T = q.t, k = (cfg.dur ?? (R.style === "slow" && lying ? BASE53.slow - 0.9 : BASE53[R.style])) / (R.style === "slow" && lying ? BASE53.slow - 0.9 : BASE53[R.style]);
       const at = (u) => T + u * k, out = [];
       const push = (u, s) => out.push({ t: at(u), ...s, _tn53: 1 });
+      if (R.style === "fast" && R.seat) { // motion 54: turns where it sits — the body convulses in the seat, the head snaps back, sits up dead
+        const P = R.seat, up = cfg.pose !== undefined ? cfg.pose : P.up;
+        push(0, { tremble: 0.7, expr: "terrified", jolt: { lean: 8, dur: 0.22 } });
+        push(0.45, { expr: "wince47" });
+        if (holding && cfg.drop !== false) push(0.22, { drop: cfg.drop && typeof cfg.drop === "object" ? { ...cfg.drop } : true });
+        push(0.34, { jolt: { lean: -10, dur: 0.24 } });
+        push(0.58, { jolt: { lean: 12, ht: 4, dur: 0.24 } });
+        push(0.8, { jolt: { lean: -8, dur: 0.2 } });
+        push(0.95, { jolt: { lean: -18, dur: 0.45 }, head: -30, expr: "eyes_closed", tremble: 0 });
+        push(1.3, { head: null, expr: "zombie", jolt: { lean: 16, ht: 3, dur: 0.5 }, snap: { dur: 0.5, amp: 6, rate: 3 }, ...(up ? { pose: up, blend: 0.3 } : {}) });
+        R.c0 = at(0.85); R.c1 = at(1.25); R.swap = at(1.3); R.end = at(1.8); R.conv = [at(0), at(0.95)]; R.rise = null;
+        R.ev = [{ T: at(0.05), kind: "choke" }, { T: at(1.32), kind: "snarl" }];
+        return out;
+      }
       if (R.style === "fast") {
         push(0, { pose: "stagger", tremble: 0.7, expr: "terrified", jolt: { lean: 10, dur: 0.22 } });
         push(0.45, { expr: "wince47" });
@@ -70725,6 +70763,12 @@
       }
       // wake: a body on the floor
       if (!lying) out.push({ t: 0, down: { style: "wake53", dur: 0, alive: true }, expr: "eyes_closed", _tn53: 1 });
+      if (R.stay) { // motion 54: wakes and stays down (hand twitches, the fill, the eyes open, one twitch) — a later `rise` step gets it up
+        push(0.8, { expr: "zombie" });
+        R.c0 = at(0.2); R.c1 = at(0.7); R.swap = at(0.8); R.end = at(1.3); R.conv = null; R.twitch = [at(0.1), at(0.42), at(0.85)]; R.rise = null;
+        R.ev = [{ T: at(0.8), kind: "growl" }];
+        return out;
+      }
       push(0.8, { expr: "zombie" });
       push(1.1, { pose: "z_stand", rise: { dur: 1.3 * k } });
       push(2.6, { jolt: { lean: 18, ht: 4, dur: 0.5 } });
@@ -70756,6 +70800,16 @@
           let holding = !!A.prop, dn = null;
           for (const s of L) { if (s.t > T) break; if (s.prop !== undefined) holding = !!s.prop; if (s.drop) holding = false; if (s.down !== undefined) dn = s.down ? s : null; if (s.rise) dn = null; }
           const lying = !!dn;
+          if (S.m54) { // motion 54 (group B): a fast turn where it sits; a wake that stays down
+            let held = A.pose; for (const s of L) { if (s.t > T) break; if (s.pose !== undefined) held = s.pose; }
+            let P0 = null; try { P0 = held != null ? poseOf(held) : null; } catch (e) { P0 = null; }
+            const auto = !!(P0 && (P0.bob || 0) >= 10 && Array.isArray(P0.legs) && P0.legs.length === 2 && P0.legs.every((lg) => lg && Array.isArray(lg.ik) && lg.ik[0] >= 8 && Math.abs(lg.ik[1]) <= 6));
+            if (R.style === "fast" && !lying && (cfg.seated === true || (cfg.seated !== false && auto))) {
+              const base = typeof held === "string" ? held : held && typeof held === "object" ? held.base : null, vw = held && typeof held === "object" ? held.view : null;
+              R.seat = { up: base === "sit_chair" || base === "sit_belt_grip" ? null : vw ? { base: "sit_chair", view: vw } : "sit_chair" };
+            }
+            if (R.style === "wake") R.stay = cfg.stay === true || (cfg.stay !== false && L.some((s) => s.t > T && s.rise));
+          }
           if (R.style === "fast" && lying) W.push(`${A.key}: turn "fast" on a body lying down — use "wake" (or "slow")`);
           if (R.style === "wake" && !lying && T > 0.05) W.push(`${A.key}: turn "wake" at ${T}s on a figure that is not down — it is laid down from t 0`);
           const add = steps53(A, R, q, cfg, holding, lying);
@@ -70849,7 +70903,7 @@
     const isDead53 = (A, t) => { if (!A || !A.spec) return false; const R = A._tn53; if (!R) return A.spec.kind === "zombie"; return R.turned || t >= R.swap; };
     window.H2Stage = window.H2Stage || {};
     window.H2Stage.TURN53 = {
-      summary(S) { return ((S && S._tn53) || []).map((R) => ({ key: R.key, style: R.style, T: R.T, swap: R.swap, end: R.end, rise: R.rise, turned: !!R.turned, fill: R.deadFill, bite: R.bite })); },
+      summary(S) { return ((S && S._tn53) || []).map((R) => ({ key: R.key, style: R.style, T: R.T, swap: R.swap, end: R.end, rise: R.rise, turned: !!R.turned, fill: R.deadFill, bite: R.bite, ...(R.seat ? { seated: true } : {}), ...(R.stay ? { stay: true } : {}) })); },
       events(S) {
         const out = [];
         for (const R of (S && S._tn53) || []) for (const e of R.ev || []) { const A = S.actors[R.key], x = A && A.cur && Number.isFinite(A.cur.x) ? A.cur.x : A ? A.x : NaN; out.push({ T: e.T, kind: e.kind, actor: R.key, x, vol: e.kind === "choke" ? 0.75 : 0.8, why: `turn ${R.style}: ${e.kind}` }); }
@@ -72397,5 +72451,742 @@
     window.H2Stage.E042B.events = (S) => (window.H2Stage.E042B._ev || []).flatMap((fn) => { try { return fn(S) || []; } catch (e) { return []; } });
   }
   // ---- H2-E042 engine pass B · 1. Iron Beast END
+
+  // ================================================================ H2-E041 engine pass B (stage, motion 54, 2026-12-02): views + t 0 poses
+  // Gate S.m54. Guide pipeline/h2/guide/everyday-acting.md "Seated front / back view (motion 54)" + "A pose at t 0 (motion 54)".
+  //   · H.M54now(): the rig's seated depth legs / lap belt / low_bun back hair (rig/99zo_e041B_seat.js) are on while an m54 shot draws.
+  //   · actor key `view: "back" | "front"` (+ step key `view`, from that step on): every held pose of the actor without its own view is
+  //     drawn in that view — `stand` → `stand_back` / `stand_front`, `z_stand` → `z_back` / `z_front`, any other name → `{ base, view }`
+  //     (a view step without a pose re-draws the held pose in the new view; `view: "side"` = back to the side view). Before motion 54 the
+  //     key was silently ignored for people (animals had it already). Cycles keep the held view (00_core_timeline seatCycle15, m54 line).
+  //   · a pose step at t ≤ 0.05 with no `blend` = the figure is in that pose from frame 0 (blend 0): a seated / kneeling pose written at
+  //     t 0 no longer stands the figure up for the default 0.25 s blend (E041 P07: ~5 frames upright). Carry steps (`_carry`) and an
+  //     explicit `blend` are left as written.
+  {
+    H.M54now = () => !!(CUR && CUR.m54);
+    const VSTAND54 = { stand: { back: "stand_back", front: "stand_front" }, z_stand: { back: "z_back", front: "z_front" } };
+    const wrapV54 = (p, v) => {
+      if (!v || v === "side" || p == null) return p;
+      if (typeof p === "string") return (VSTAND54[p] && VSTAND54[p][v]) || { base: p, view: v };
+      if (typeof p === "object" && !Array.isArray(p) && !p.view) return { ...p, view: v };
+      return p;
+    };
+    const cp54 = (q) => Object.defineProperties({}, Object.getOwnPropertyDescriptors(q)); // keeps hidden step marks (_tn53, _carry …)
+    HOOKS.onMount("e041B_seat54", {
+      pre(S) {
+        if (!S.m54) return;
+        for (const A of S.list || []) {
+          if (!A || !A.spec || A.spec.kind === "animal" || !Array.isArray(A.do) && A.view === undefined) continue;
+          const steps = Array.isArray(A.do) ? A.do : [];
+          let changed = false, out = steps;
+          // a pose at t 0: start in it
+          if (steps.some((q) => q && q.pose !== undefined && typeof q.t === "number" && q.t <= 0.05 && q.blend === undefined && !q._carry)) {
+            out = out.map((q) => (q && q.pose !== undefined && typeof q.t === "number" && q.t <= 0.05 && q.blend === undefined && !q._carry ? Object.assign(cp54(q), { blend: 0 }) : q)); changed = true;
+          }
+          // the actor's view (+ view steps)
+          const vSteps = out.some((q) => q && typeof q.t === "number" && typeof q.view === "string");
+          if ((A.view === "back" || A.view === "front") || vSteps) {
+            let v = A.view === "back" || A.view === "front" ? A.view : "side";
+            const raw0 = A.pose !== undefined ? A.pose : A.spec.kind === "zombie" ? "z_stand" : "stand";
+            let held = raw0;
+            if (v !== "side") A.pose = wrapV54(raw0, v);
+            const ord = out.map((q, i) => [q, i]).sort((a, b) => (a[0] && typeof a[0].t === "number" ? a[0].t : 0) - (b[0] && typeof b[0].t === "number" ? b[0].t : 0) || a[1] - b[1]).map((x) => x[0]);
+            out = ord.map((q) => {
+              if (!q || typeof q.t !== "number") return q;
+              const hasV = typeof q.view === "string";
+              if (hasV) v = q.view;
+              if (q.pose !== undefined) { held = q.pose; return v !== "side" || hasV ? Object.assign(cp54(q), { pose: wrapV54(q.pose, v) }) : q; }
+              if (hasV && !q.go && !q.cycle && !q.down && !q.rise) return Object.assign(cp54(q), { pose: wrapV54(held, v) });
+              return q;
+            });
+            changed = true;
+          }
+          if (changed) A.do = out;
+        }
+      },
+    });
+  }
+
+  // ================================================================ H2-E041 ENGINE PASS C (stage, motion 54, 2026-12-02)
+  // guide/cast-items.md "H2-E041 pass C — inhaler, radio talk, standing brace, child on the hip (motion 54)". Rig side: rig/99zo_e041C_props.js.
+  // Steps (on the actor; new keys draw at any motion level, the changed `brace` only at motion ≥ 54):
+  //   puff: true | <s> | { dur? (1.6), exhale? (true) } — the inhaler (hand 1, `prop: "inhaler"` given if it holds none) raised to the lips
+  //     (pose inhaler_puff), a press at +0.5 s = a small mist puff at the mouthpiece, the breath held, back to the pose held before at the end
+  //     (+ a faint exhale from the mouth). The puffer must hold no other prop in hand 1 at t (a held weapon is swapped for the inhaler).
+  //   radio_talk: true | <s> | { dur? (2), say? (true) } — the walkie-talkie (hand 1; `prop: "walkie"` given when it holds no radio) keyed at
+  //     the mouth (pose radio_talk): its red TX light on while the mouth talks (`say` for the dur, unless a say is already written), released,
+  //     back to the pose held before.
+  //   brace (motion ≥ 54): a `brace` step with no pose of its own on a STANDING figure (held pose `stand` / none) takes the standing ready
+  //     stance — pose `brace` (a gun in hand: `ready`) — instead of holding the plain stand. Below 54 a brace holds the pose it had, as before.
+  // Frame hook `e41c_fx` (order 60): the mist / exhale puffs (on top of the figure, in its frame) and the radio light. H2Stage.E041C.events(S)
+  // → [{ T, kind: "inhaler-puff" | "radio-key" | "radio-unkey", actor, x }] for foley.
+  {
+    const hid41c = (o, k, v) => { Object.defineProperty(o, k, { value: v, enumerable: false, writable: true, configurable: true }); return v; };
+    const RADIOS41C = new Set(["walkie", "handset", "radio"]);
+    const GUN41C = (type) => !!(H.GUN && H.GUN[type]);
+    const propType41c = (p) => (typeof p === "string" ? p : p && p.type) || null;
+    // the prop in hand 1 just before t (actor field, then its prop steps)
+    const propBefore41c = (A, t) => { let p = A.prop ?? null; for (const s of A.do || []) { if (s.t >= t) break; if (s.prop !== undefined) p = s.prop; } return propType41c(p); };
+    const durOf = (v, d) => (typeof v === "number" && v > 0 ? v : v && typeof v === "object" && v.dur > 0 ? v.dur : d);
+    const STAND41C = new Set(["stand", "idle"]);
+    const propObjBefore41c = (A, t) => { let p = A.prop ?? null; for (const s of A.do || []) { if (s.t >= t) break; if (s.prop !== undefined) p = s.prop; } return p; };
+    // the arms of `arms` on the pose held (seated, kneeling …: { base: held, arms }); a standing figure takes the whole pose
+    //   (the hand targets move with the head: a seated / kneeling head is lower; seen from behind the hand comes up beside the head)
+    function armsOn41c(held, arms) {
+      if (held == null || (typeof held === "string" && STAND41C.has(held))) return arms;
+      try {
+        const P = poseOf(held), J = joints(P), A0 = POSE[arms](), J0 = joints(A0), side = !P.view || P.view === "side";
+        const d = [J.head.c[0] - J0.head.c[0], J.head.c[1] - J0.head.c[1]];
+        const out = A0.arms.map((ar) => (ar.ik ? { ...ar, ik: side ? [ar.ik[0] + d[0], ar.ik[1] + d[1]] : [J.head.c[0] + Math.sign(ar.ik[0] - J0.head.c[0]) * 7, J.head.c[1] + 6] } : ar));
+        return { ...P, arms: out };
+      } catch (e) { return arms; }
+    }
+    function pre41c(S) {
+      for (const A of S.list) {
+        if (!A || !A.spec || !Array.isArray(A.do) || A.spec.kind === "animal") continue;
+        const has = A.do.some((q) => q && (q.puff || q.radio_talk || (S.m54 && q.brace !== undefined && q.brace !== false && q.brace !== null)));
+        if (!has) continue;
+        const add = [], fx = [];
+        const src = A.do.slice().sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+        const poseWritten = (t0, t1) => src.some((q) => q && q.t > t0 + 1e-6 && q.t <= t1 && (q.pose !== undefined || q.cycle !== undefined || q.go));
+        A.do = A.do.map((q) => {
+          if (!q) return q;
+          const t = q.t ?? 0;
+          if (q.puff) {
+            const P = q.puff, dur = Math.max(1, durOf(P, 1.6)), { puff, ...rest } = q, back = poseBefore(A, t);
+            if (rest.pose === undefined) { rest.pose = armsOn41c(back, "inhaler_puff"); if (rest.blend === undefined) rest.blend = 0.35; }
+            if (rest.prop === undefined && propBefore41c(A, t) !== "inhaler") rest.prop = "inhaler";
+            fx.push({ kind: "puff", t0: t + 0.5, dur: 0.75 });
+            if (!(P && P.exhale === false)) fx.push({ kind: "exhale", t0: t + dur - 0.15, dur: 0.7 });
+            if (!poseWritten(t, t + dur)) add.push({ t: +(t + dur - 0.4).toFixed(3), pose: back || "stand", blend: 0.4 });
+            return rest;
+          }
+          if (q.radio_talk) {
+            const R = q.radio_talk, dur = Math.max(0.4, durOf(R, 2)), { radio_talk, ...rest } = q, back = poseBefore(A, t);
+            const pr0 = propObjBefore41c(A, t), h0 = !!(pr0 && typeof pr0 === "object" && pr0.hand === 0 && RADIOS41C.has(pr0.type)); // a radio held in hand 0
+            if (rest.pose === undefined) { rest.pose = armsOn41c(back, h0 ? "radio_talk0" : "radio_talk"); if (rest.blend === undefined) rest.blend = 0.3; }
+            if (rest.prop === undefined && !RADIOS41C.has(propType41c(pr0))) rest.prop = "walkie";
+            const said = rest.say !== undefined || src.some((r) => r && r !== q && r.say && r.t >= t - 0.1 && r.t < t + dur);
+            if (!(R && R.say === false) && !said) add.push({ t: +(t + 0.25).toFixed(3), say: dur });
+            fx.push({ kind: "key", t0: t + 0.2, dur: dur + 0.1 });
+            if (!poseWritten(t, t + dur + 0.6)) add.push({ t: +(t + dur + 0.45).toFixed(3), pose: back || "stand", blend: 0.35 });
+            return rest;
+          }
+          if (S.m54 && q.brace !== undefined && q.brace !== false && q.brace !== null && q.pose === undefined && !(q.brace && typeof q.brace === "object" && q.brace.pose)) {
+            if (A.spec.kind === "zombie" || A.seat || A.ride || q.go) return q;
+            const p0 = poseBefore(A, t), pn = typeof p0 === "string" ? p0 : null;
+            if (!(pn == null || STAND41C.has(pn))) return q;
+            const b = q.brace && typeof q.brace === "object" ? q.brace : { ...(typeof q.brace === "number" ? { dur: q.brace } : {}) };
+            return { ...q, brace: { ...b, pose: GUN41C(propBefore41c(A, t + 1e-4) || propType41c(q.prop)) ? "ready" : "brace" } };
+          }
+          return q;
+        });
+        if (add.length) A.do = [...A.do, ...add].sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+        if (fx.length) hid41c(A, "_e41c", fx);
+      }
+    }
+    HOOKS.onMount("e41c_steps", { pre: pre41c });
+
+    // ---- the puffs and the radio light (drawn after the figures, in each figure's own frame)
+    const MIST41C = [[0, 0, 1], [-1.6, -1.2, 0.8], [-1.2, 1.4, 0.75], [1.4, -1.6, 0.7], [-2.8, 0.2, 0.6], [0.8, 1.8, 0.55]];
+    const f2 = (v) => (Math.round(v * 100) / 100).toString();
+    function mistD(c, u, k, out) { // cloud of circles about c growing with u (k = size)
+      let d = "";
+      MIST41C.forEach(([dx, dy, w], i) => {
+        const r = k * (0.9 + 2.6 * u) * w, x = c[0] + dx * (0.6 + 1.6 * u) * k + out[0] * u * 3 * k, y = c[1] + dy * (0.6 + 1.6 * u) * k + out[1] * u * 3 * k - 0.6 * u * k * i * 0.3;
+        d += `M${f2(x - r)},${f2(y)} a${f2(r)},${f2(r)} 0 1,0 ${f2(2 * r)},0 a${f2(r)},${f2(r)} 0 1,0 ${f2(-2 * r)},0 `;
+      });
+      return d;
+    }
+    HOOKS.onFrame("e41c_fx", (S, t) => {
+      for (const A of S.list) {
+        const FX = A && A._e41c; if (!FX || !A.F || !A.F.g || !A.J) continue;
+        const ta = aClock(A, t), J = A.J;
+        let E = A.F._e41cG;
+        if (!E) { const g = el("g", {}, A.F.g); E = A.F._e41cG = { g, puff: el("path", { fill: "#f4f8fb", stroke: "#a9b6bf", "stroke-width": 0.35, opacity: 0 }, g) }; }
+        else if (E.g.parentNode === A.F.g && A.F.g.lastChild !== E.g) A.F.g.appendChild(E.g); // stay on top of the figure
+        let d = "", op = 0;
+        for (const P of FX) {
+          if (P.kind === "key") continue;
+          const u = (ta - P.t0) / P.dur; if (!(u >= 0 && u < 1)) continue;
+          if (P.kind === "puff") {
+            const h = J.hand[1]; if (!h) continue;
+            d += mistD([h[0] - 4.6, h[1] + 0.4], u, 1, [-0.4, -0.5]); op = Math.max(op, 0.9 * Math.pow(1 - u, 1.3));
+          } else if (J.view !== "back" && J.head) {
+            const a = (J.head.ang || 0) * Math.PI / 180, mo = J.view === "front" ? [0, 5.6] : [9.4, 5], m = [J.head.c[0] + mo[0] * Math.cos(a) - mo[1] * Math.sin(a), J.head.c[1] + mo[0] * Math.sin(a) + mo[1] * Math.cos(a)];
+            d += mistD([m[0] + (J.view === "front" ? 0 : 2.5 + 5 * u), m[1] - 1 - 2 * u], u, 0.7, [J.view === "front" ? 0 : 1, -0.4]); op = Math.max(op, 0.55 * (1 - u));
+          }
+        }
+        E.puff.setAttribute("d", d); E.puff.setAttribute("opacity", d ? f2(op) : 0);
+        // the radio's red TX light while keyed
+        const pr = A.F.prop, keyed = FX.some((P) => P.kind === "key" && ta >= P.t0 && ta < P.t0 + P.dur);
+        if (pr && pr.g && (pr.type === "walkie" || pr.type === "radio")) {
+          if (!pr.g.__led41c) { if (!keyed) continue; pr.g.__led41c = el("circle", { cx: pr.type === "walkie" ? 0.1 : 0.2, cy: pr.type === "walkie" ? -8 : -7.6, r: 1, fill: "#ff3b30", stroke: "#111", "stroke-width": 0.3, opacity: 0 }, pr.g); }
+          pr.g.__led41c.setAttribute("opacity", keyed ? 1 : 0);
+        }
+      }
+    }, 60);
+
+    window.H2Stage = window.H2Stage || {};
+    window.H2Stage.E041C = {
+      events(S) {
+        const out = [];
+        for (const A of (S && S.list) || []) for (const P of A._e41c || []) {
+          const x = A.cur && Number.isFinite(A.cur.x) ? A.cur.x : A.x;
+          if (P.kind === "puff") out.push({ T: P.t0, kind: "inhaler-puff", actor: A.key, x });
+          else if (P.kind === "key") { out.push({ T: P.t0, kind: "radio-key", actor: A.key, x }); out.push({ T: P.t0 + P.dur, kind: "radio-unkey", actor: A.key, x }); }
+        }
+        return out.sort((a, b) => a.T - b.T);
+      },
+    };
+  }
+
+  // ================================================================ BODIES ON THE FLOOR (H2-E041 engine pass, group D, motion 54, 2026-12-02)
+  // Review gaps of H2-E041 (h2/review_notes.md + fights/F13.handoff.md "Engine notes"): a supported actor that goes down, a person
+  // hauled by the collar on its feet, a body that sits up / gets up where it lies and into the pose asked, poses while on the floor,
+  // custom pose objects. Gate S.m54 (cast.json `motion` ≥ 54 or the shot's `stage.motion`); below it nothing here runs. (The one
+  // ungated piece — the support let-go recursion, "Maximum call stack size exceeded" — is a crash fix inside 92_motion_19_23.js
+  // `riderState` / `once20`.) Guide: pipeline/h2/guide/injuries.md "Bodies on the floor (motion 54)".
+  //  1. pose objects with RAW legs / arms ({ legs: [{ ik … }], arms: "point" }, { base: "sit_floor", arms: [{ a, e }] }): the mixer kept only
+  //     the string parts and stood the figure on the stand legs — now the raw arrays are used (actor `pose`, step `pose`, `go.pose`).
+  //  2. `down` on an actor under `support` (or on its helper): the support lets go at that moment (an automatic `support: null` on the
+  //     helper) and the fall starts from the leaning pose where she hung on his arm — before, the down waited for the let-go.
+  //  3. `drag { target, alive: true, to }` on a STANDING target: hauled backward on its feet by the collar — the dragger steps behind it
+  //     (on the `to` side), grips the shoulders, walks backward (cycle cqb_drag) and the target stumbles backward with him (attached,
+  //     reversed walk cycle, leaning back), then stands in its pose; `lie: true` keeps the old floor drag. Lying / seated / kneeling
+  //     targets: the CQB floor drag as before (60a).
+  //  4. a `down` that takes a lying body (an alive `down` lying flat, or the end of a floor `drag`) into a non-lying style (`sit`,
+  //     `blast_kneel` …) keeps the HIP where it lay: the root slides by the lying hip (step `slide`, dur 0.001) and the joints hook pins
+  //     the hip through the transition — before, it sat up at its feet end (≈ 46 units off, "sits up far right of where the drag left
+  //     his head", E041 sh_s5_047).
+  //  5. `rise: "<pose>"` | `rise: { to: "<pose>", dur? }`: gets up INTO that pose (sit_floor, kneel, crouch, stand …): from the body as it
+  //     lies (not a stock lying key), through the stock rise keys that are lower than the pose, keeping the hip, then the pose holds.
+  //  6. a `pose` step while the actor is down (alive): a LOW pose (sitting, kneeling, crouching, lying — head under ≈ 72 % of the
+  //     standing height) moves the body into it from where it lies (= a short rise into that pose, dur ≈ 2 × blend, 0.4–1.1 s); a
+  //     standing pose lends only its ARMS to the body on the floor (point / hands_up / push from the floor), blended over `blend`, until
+  //     the next down / rise / `down: null`. Before, every pose step was ignored while down. Dead bodies (`down` not alive): unchanged.
+  {
+    const hidD = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, enumerable: false, writable: true, configurable: true }); } catch (e) { /* frozen */ } return v; };
+    const hs54 = (S, A, x, y) => (A.s || scaleAt(S.plate, y, x) * (A.scale || 1)) * ((A.spec && A.spec.height) || 1);
+    const pj54 = (p) => { try { return joints(poseOf(p)); } catch (e) { return null; } };
+    const LOW54 = -72; // head y (rig units, feet = 0, standing ≈ −86) below which a pose is "low"
+    const isLow54 = (J) => !!J && J.head.c[1] > LOW54;
+    const alive54 = (v) => !!(v && typeof v === "object" && v.alive);
+    const styleOf54 = (v) => (typeof v === "string" ? v : (v && v.style) || "fold");
+    const endJ54 = (style) => { try { const K = DOWN[style] || DOWN.fold; if (!K || !K.length) return null; const p = K[K.length - 1][0]; return joints(typeof p === "string" ? POSE[p]() : p); } catch (e) { return null; } };
+    const flat54 = (J) => !!J && Math.abs(J.sh[1] - J.hip[1]) < 0.45 * Math.abs(J.sh[0] - J.hip[0]) + 2;
+    const rk54 = (t) => (+t).toFixed(4);
+    const byT = (a, b) => (a.t ?? 0) - (b.t ?? 0);
+    const sortDo = (A) => { A.do = (A.do || []).slice().sort(byT); };
+    // translate every joint point by dx (rig units, the figure's own frame)
+    const PTS = ["hip", "neck", "sh"], ARR = ["knee", "foot", "toe", "elbow", "hand"];
+    const shiftJ54 = (J, dx) => {
+      if (!J || !dx) return J;
+      const o = { ...J }, f = (p) => (Array.isArray(p) && p.length >= 2 ? [p[0] + dx, p[1], ...p.slice(2)] : p);
+      for (const k of PTS) if (J[k]) o[k] = f(J[k]);
+      for (const k of ARR) if (Array.isArray(J[k])) o[k] = J[k].map(f);
+      if (J.head) o.head = { ...J.head, c: f(J.head.c) };
+      return o;
+    };
+    const lerpP = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+    // the arms of a standing pose grafted onto the body as it is (shoulder-relative, no turn: a point stays a point at the target)
+    const graft54 = (J, Jp) => {
+      if (!J || !Jp || !J.elbow || !J.hand || !Jp.elbow || !Jp.hand) return J;
+      const o = { ...J, elbow: J.elbow.slice(), hand: J.hand.slice() };
+      for (const i of [0, 1]) { if (!Jp.elbow[i] || !Jp.hand[i] || !J.elbow[i]) continue; o.elbow[i] = [J.sh[0] + Jp.elbow[i][0] - Jp.sh[0], J.sh[1] + Jp.elbow[i][1] - Jp.sh[1]]; o.hand[i] = [J.sh[0] + Jp.hand[i][0] - Jp.sh[0], J.sh[1] + Jp.hand[i][1] - Jp.sh[1]]; }
+      return o;
+    };
+    const armsMix54 = (Ja, Jb, u) => { if (u >= 1) return Jb; if (u <= 0) return Ja; const o = { ...Jb, elbow: Jb.elbow.slice(), hand: Jb.hand.slice() }; for (const i of [0, 1]) { if (Ja.elbow[i] && Jb.elbow[i]) o.elbow[i] = lerpP(Ja.elbow[i], Jb.elbow[i], u); if (Ja.hand[i] && Jb.hand[i]) o.hand[i] = lerpP(Ja.hand[i], Jb.hand[i], u); } return o; };
+    // 1. raw legs / arms inside a mix pose object
+    const RAW54 = (p) => !!p && typeof p === "object" && !Array.isArray(p) && (Array.isArray(p.legs) || Array.isArray(p.arms)) && (typeof p.base === "string" || typeof p.legs === "string" || typeof p.arms === "string");
+    const norm54 = (p) => {
+      if (!RAW54(p)) return p;
+      const { legs, arms, ...r } = p, m = { ...r };
+      if (typeof legs === "string") m.legs = legs;
+      if (typeof arms === "string") m.arms = arms;
+      let out; try { out = { ...mixPose(m) }; } catch (e) { return p; }
+      if (Array.isArray(legs)) out.legs = legs.map((x) => (x && typeof x === "object" ? { ...x } : x));
+      if (Array.isArray(arms)) out.arms = arms.map((x) => (x && typeof x === "object" ? { ...x } : x));
+      return out;
+    };
+    // the last alive / dead down written on B at t (a rise / down null clears it)
+    const downAt54 = (B, t) => { let D = null; for (const s of (B.do || []).slice().sort(byT)) { if (s.t > t) break; if (s.down !== undefined) D = s.down ? { v: s.down, t: s.t } : null; if (s.rise) D = null; } return D; };
+
+    function pre54(S) {
+      if (!S.m54) return;
+      const P54 = (A) => A._d54 || hidD(A, "_d54", { rises: new Map(), arms: [], j0: new Map() });
+      // 1. pose objects
+      for (const A of S.list) {
+        if (!A || !A.spec) continue;
+        if (RAW54(A.pose)) A.pose = norm54(A.pose);
+        if (Array.isArray(A.do) && A.do.some((s) => RAW54(s.pose) || (s.go && RAW54(s.go.pose)))) A.do = A.do.map((s) => (RAW54(s.pose) || (s.go && RAW54(s.go.pose)) ? { ...s, ...(RAW54(s.pose) ? { pose: norm54(s.pose) } : {}), ...(s.go && RAW54(s.go.pose) ? { go: { ...s.go, pose: norm54(s.go.pose) } } : {}) } : s));
+      }
+      // 2. a down under support: the helper lets go at that moment
+      const hand54 = [];
+      for (const A of S.list) {
+        if (!Array.isArray(A.do) || !A.do.some((s) => s.support !== undefined)) continue;
+        const L = A.do.slice().sort(byT), spans = []; let open = null;
+        for (const s of L) if (s.support !== undefined) { if (s.support && S.actors[s.support.target] && S.actors[s.support.target] !== A) { if (open) open.t1 = s.t; open = { B: S.actors[s.support.target], t0: s.t, t1: Infinity }; spans.push(open); } else if (!s.support && open) { open.t1 = s.t; open = null; } }
+        const cuts = [];
+        for (const U of spans) {
+          const dn = (X) => { const q = (X.do || []).filter((s) => s.down && s.t > U.t0 + 1e-6 && s.t < U.t1 - 1e-6).sort(byT)[0]; return q ? q.t : Infinity; };
+          const tb = dn(U.B), ta = dn(A), tc = Math.min(tb, ta);
+          if (!Number.isFinite(tc)) continue;
+          cuts.push({ t: tc, support: null, _sp54: 1 });
+          if (tb <= ta) hand54.push({ by: A.key, tgt: U.B.key, t: tc });
+        }
+        if (cuts.length) A.do = [...A.do, ...cuts].sort(byT);
+      }
+      hidD(S, "_hand54", hand54);
+      // 3. drag { alive } on a standing target: hauled backward on its feet
+      const floorDrags = []; // [{ B, t }] floor drags the CQB kit will expand (the body lies from t + 0.3)
+      for (const A of S.list) {
+        if (!Array.isArray(A.do) || !A.do.some((s) => s.drag)) continue;
+        let changed = false; const dragAdd = [];
+        const out = A.do.map((s) => {
+          const D = s.drag; if (!D || !D.target || !Array.isArray(D.to)) return s;
+          const B = S.actors[D.target]; if (!B || B === A) return s;
+          const t = s.t, pb = poseBefore(B, t), Jb = pj54(pb);
+          if (!D.alive || D.lie || downAt54(B, t) || !Jb || isLow54(Jb)) { floorDrags.push({ B, t, alive: !!D.alive }); return s; }
+          const [ax0, ay0] = posBefore(A, t), [bx, by] = posBefore(B, t), hs = hs54(S, A, ax0, ay0), hb = hs54(S, B, bx, by);
+          const dir = Math.sign(D.to[0] - bx) || -faceBefore(B, t) || 1, fA = -dir;
+          const ax = Math.round(bx + dir * 20 * hb), ay = by, d0 = Math.hypot(ax - ax0, ay - ay0);
+          const ta = d0 > 3 ? clamp(d0 / (140 * hs), 0.25, 1.2) : 0, tg = t + ta, t1 = tg + 0.3;
+          const dist = Math.hypot(D.to[0] - ax, D.to[1] - ay), dur = D.dur ?? Math.max(0.6, dist / (60 * hs));
+          const add = [];
+          if (ta) add.push({ t, go: { to: [ax, ay], dur: +ta.toFixed(3) } });
+          add.push({ t: tg, face: fA, grip: { actor: B.key, at: "shoulders", hand: D.hand ?? "both" }, pose: "drag_back", blend: 0.2 }, { t: t1, go: { to: D.to, dur: +dur.toFixed(3), gait: "walk", cycle: "cqb_drag", face: fA, ease: "inOut" } }, { t: t1 + dur, grip: null }, { t: t1 + dur + 0.05, pose: D.end || "stand", blend: 0.35 });
+          let rate = 1; try { rate = (dist / dur) / strideAt("walk", hb / ((B.spec && B.spec.height) || 1)); } catch (e) { rate = 1; }
+          const bAdd = [{ t: tg, face: fA, jolt: { lean: -6, ht: -2, dur: 0.25 } }, { t: t1, attach: { to: A.key, dx: Math.round(bx - ax), dy: Math.round(by - ay), blend: 0.05 }, cycle: { name: "walk", rate: -clamp(rate, 0.5, 1.6), lean: -10, swing: 14, knee: 20 } }, { t: t1 + dur, attach: null }, { t: t1 + dur + 0.02, pose: poseBefore(B, t1 + dur + 0.02), blend: 0.3 }];
+          B.do = [...(B.do || []), ...bAdd].sort(byT);
+          dragAdd.push(...add);
+          changed = true;
+          const { drag, ...rest } = s;
+          return Object.keys(rest).length > 1 ? rest : null;
+        }).filter(Boolean);
+        if (changed) A.do = [...out, ...dragAdd].sort(byT);
+      }
+      // 4–6. sit-ups keep the hip, rises into a pose, poses while down
+      for (const A of S.list) {
+        if (!Array.isArray(A.do) || !A.spec || A.spec.kind === "animal" || A.turned || A.do.some((s) => s.turn || s.fall)) continue;
+        const virt = floorDrags.filter((d) => d.B === A).map((d) => ({ t: d.t + 0.3, virt: { style: "back", alive: d.alive } }));
+        if (!A.do.some((s) => s.down || s.rise) && !virt.length) continue;
+        const L = [...A.do.slice().sort(byT), ...virt].sort(byT), P = P54(A), add = [], repl = new Map();
+        let dn = null, armsOpen = [];
+        const closeArms = (t) => { for (const e of armsOpen) e.te = t; armsOpen = []; };
+        const riseInfo = (t, to, styleFrom, fromJ) => {
+          const Jt = pj54(to); if (!Jt) return null;
+          const fromEnd = styleFrom ? endJ54(styleFrom) : fromJ || null, shiftU = fromEnd ? fromEnd.hip[0] - Jt.hip[0] : 0;
+          const K = (styleFrom && (RISE[styleFrom] || (flat54(fromEnd) ? RISE.back : RISE.fold))) || [];
+          const mids = K.slice(1).filter((n) => { const Jm = pj54(n); return Jm && Jm.head.c[1] > Jt.head.c[1] + 3; });
+          const R = { to, mids, shiftU: Math.abs(shiftU) > 4 ? shiftU : 0 };
+          P.rises.set(rk54(t), R);
+          if (R.shiftU) add.push({ t, slide: { d: +R.shiftU.toFixed(2), dir: faceBefore(A, t) || 1, dur: 0.001 }, _d54: 1 });
+          return R;
+        };
+        for (const s of L) {
+          if (s.virt) { closeArms(s.t); dn = { v: s.virt, t: s.t }; continue; }
+          if (s.down !== undefined) {
+            closeArms(s.t);
+            if (s.down && dn && alive54(dn.v)) { // from lying (alive) into a style that does not lie flat: keep the hip
+              const J0 = endJ54(styleOf54(dn.v)), J1 = endJ54(styleOf54(s.down));
+              if (flat54(J0) && J1 && !flat54(J1) && Math.abs(J0.hip[0] - J1.hip[0]) > 4) {
+                const sh = +(J0.hip[0] - J1.hip[0]).toFixed(2), D = typeof s.down === "string" ? { style: s.down } : { ...s.down };
+                repl.set(s, { ...s, down: { ...D, _pin54: sh } });
+                add.push({ t: s.t, slide: { d: sh, dir: faceBefore(A, s.t) || 1, dur: 0.001 }, _d54: 1 });
+              }
+            }
+            dn = s.down ? { v: s.down, t: s.t } : null;
+            continue;
+          }
+          if (s.rise) {
+            closeArms(s.t);
+            const to = typeof s.rise === "string" ? s.rise : s.rise && typeof s.rise === "object" ? s.rise.to : null;
+            const Jfrom = !dn && to ? pj54(poseBefore(A, s.t)) : null; // not down: from a floor pose (sit_floor → kneel …)
+            if (to && (dn || isLow54(Jfrom)) && pj54(to)) {
+              const R = riseInfo(s.t, to, dn ? styleOf54(dn.v) : null, Jfrom);
+              if (R && s.pose === undefined) add.push({ t: s.t, pose: to, blend: 0.001, _d54: 1 });
+              if (R && typeof s.rise === "string") repl.set(s, { ...s, rise: { dur: 1.1 } });
+            }
+            dn = null;
+            continue;
+          }
+          if (s.pose !== undefined && s.pose !== null && !s.go && dn && alive54(dn.v) && s.t > dn.t + 1e-6) {
+            const Jt = pj54(s.pose); if (!Jt) continue;
+            if (isLow54(Jt)) { // into a floor pose from where it lies
+              closeArms(s.t);
+              const dur = clamp((s.blend ?? 0.25) * 2, 0.4, 1.1);
+              riseInfo(s.t, s.pose, styleOf54(dn.v));
+              add.push({ t: s.t, rise: { dur: +dur.toFixed(3) }, _d54: 1 });
+              repl.set(s, { ...s, blend: 0.001 });
+              dn = null;
+            } else { // its arms only
+              closeArms(s.t);
+              const e = { t: s.t, te: Infinity, J: Jt, blend: s.blend ?? 0.25 };
+              P.arms.push(e); armsOpen.push(e);
+            }
+          }
+        }
+        if (add.length || repl.size) A.do = [...A.do.map((s) => repl.get(s) || s), ...add].sort(byT);
+      }
+    }
+    function post54(S) {
+      if (!S.m54) return;
+      for (const h of S._hand54 || []) { // the supported one's own down takes over at once (no let-go blend: it falls from her lean)
+        const B = S.actors[h.tgt], P = B && B._m20, U = P && P.sups.find((u) => u.by === h.by && Math.abs(u.t1 - h.t) < 1e-6);
+        if (U) U.tEnd = U.t1 + 1e-4;
+      }
+    }
+    HOOKS.onMount("e041D_bodies", { pre: pre54, post: post54 });
+
+    // the body as it lay just before a rise (cached per rise)
+    const startJ54 = (A, P, t0, depth) => {
+      const k = rk54(t0) + ":" + (depth ? 1 : 0);
+      if (!P.j0.has(k)) { P.j0.set(k, null); const s0 = actorState(A, t0 - 0.001, CUR.plate, (depth || 0) + 1); P.j0.set(k, actorJoints(A, s0, t0 - 0.001, (depth || 0) + 1)); }
+      return P.j0.get(k);
+    };
+    HOOKS.onJoints("e041D_bodies", (A, st, t, depth, J) => {
+      if (!CUR || !CUR.m54 || !J || !st || !A) return J;
+      const P = A._d54; if (!P) return J;
+      if (st.rise && t >= st.rise.t0 && t < st.rise.t0 + st.rise.dur) { // 5 / 6: the rise into the pose asked
+        const R = P.rises.get(rk54(st.rise.t0)); if (!R) return J;
+        const J0 = startJ54(A, P, st.rise.t0, depth); if (!J0 || !J0.hip) return J;
+        const J1 = actorJoints(A, { ...st, rise: null }, t, depth), keys = [shiftJ54(J0, -R.shiftU), ...(R.midJ || (R.midJ = R.mids.map((n) => pj54(n)).filter(Boolean))), J1];
+        const at = keys.length === 4 ? [0, 0.38, 0.72, 1] : keys.map((_, i) => i / (keys.length - 1)), u = (t - st.rise.t0) / st.rise.dur;
+        let i = 0; while (i < at.length - 2 && u > at[i + 1]) i++;
+        return blendJ(keys[i], keys[i + 1], smooth(clamp((u - at[i]) / (at[i + 1] - at[i]), 0, 1)));
+      }
+      const D = st.down;
+      if (!D || t < D.t0) return J;
+      if (D._pin54 && J.hip) { // 4: the hip stays where it lay (the root slid by the lying hip at t0)
+        const J0 = A._dj && A._dj.t0 === D.t0 && A._dj.J && A._dj.J.hip ? A._dj.J : null;
+        const c = J0 ? J0.hip[0] - D._pin54 : 0;
+        J = shiftJ54(J, c - J.hip[0]);
+      }
+      if (D.alive && P.arms.length) { // 6: a standing pose's arms on the body on the floor
+        const e = P.arms.find((q) => q.t <= t && t < q.te);
+        if (e) { // blended from the arms before it (the previous pose's, closed by this one, or the body's own)
+          const prev = P.arms.find((q) => q !== e && Math.abs(q.te - e.t) < 1e-6), u = smooth(clamp((t - e.t) / Math.max(0.01, e.blend), 0, 1));
+          J = armsMix54(prev ? graft54(J, prev.J) : J, graft54(J, e.J), u);
+        }
+      }
+      return J;
+    });
+    window.H2Stage = window.H2Stage || {};
+    window.H2Stage.BODIES54 = { norm: norm54, info(S) { return (S && S.list || []).filter((A) => A._d54).map((A) => ({ key: A.key, rises: [...A._d54.rises.entries()].map(([t, R]) => ({ t: +t, to: R.to, mids: R.mids, shift: R.shiftU })), arms: A._d54.arms.map((e) => ({ t: e.t, te: e.te })) })); } };
+  }
+
+  // ================================================================ H2-E041 engine pass, group E (motion 54, 2026-12-02) — plates / stage
+  // guide/aircraft.md "Plates, doors, cut-outs (motion 54)", guide/weather.md "Indoor cut-aways (motion 54)". Every change reads S.m54
+  // (h2/cast.json motion ≥ 54 or stage.motion ≥ 54); an older shot draws exactly as before.
+  //   1. OBJ window_rows: `rows: "plate"` (or none) = the plate's measured rows (plates_meta[plate].jet.rows + plates_meta[plate].window_rows),
+  //      a row by name ("upper" | { row: "upper", …overrides }), the plates_meta form { y, from: x, to: x, n, xs?, w?, h? } accepted; `painted`
+  //      defaults to plates_meta[plate].jet.painted. (Before, a row written in the plates_meta form drew nothing: NaN corners.)
+  //   2. A plate door (hinge / slidedoor / rolldoor with `door`): the object's own `inside` colour wins over plates_meta's (it was ignored:
+  //      an open door on a painted-closed cut-away drew the default near-black hole).
+  //   3. Weather on an indoor plate: the figures are never wet (no drips / foot splashes from the weather's rain), and a cut-away's
+  //      `dry` region (stage.weather.dry or plates_meta[plate].dry: one polygon or a list) keeps the rain OUT of the cabin while it falls
+  //      round the hull (indoor + dry = rain drawn outside the polygons, no ground splashes).
+  //   4. Crowd `s` = alias of `scale` (a crowd's size factor).
+  //   5. OBJ `cutout` — an opening in the plate a figure is seen through / passes through (a window or hatch on a hull, a hole in a wall):
+  //      { type: "cutout", poly: [[x, y]…] (the opening, plate px), inside?: colour ("#151a20") | false, insidePlate?: "<plate id>",
+  //        rim?: colour ("#1a1f2b") | false, rimW? (2.4), within?: ["<actor key>", …] (figures INSIDE: only what shows in the opening is
+  //        drawn), pass?: [{ who, at, dur? (0.7) }] (a figure going in: from `at` its body above the sill shows only in the opening while
+  //        what is still below the sill hangs outside; after at + dur it is inside = `within`), sill?: y (the opening's lowest y), at?, until? }
+  //      Pair with step `haul { by: "<the one inside>", from: "collar", to: [x, y inside], over: <sill y> }` (boats.md "Haul").
+  {
+    const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0);
+    const hid54 = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, enumerable: false, writable: true, configurable: true }); } catch (e) { /* frozen */ } return v; };
+    const on54 = (o) => !!(o && o._stage && o._stage.m54);
+    const isPt = (p) => Array.isArray(p) && p.length >= 2 && typeof p[0] === "number";
+    const polysOf = (v) => (!Array.isArray(v) || !v.length ? [] : isPt(v[0]) ? [v] : v.filter((q) => Array.isArray(q) && q.length >= 3 && isPt(q[0])));
+    const ptsD = (P) => "M" + P.map((p) => `${r1(p[0])},${r1(p[1])}`).join(" L") + " Z";
+
+    // ---------------------------------------------------------------- 1. window_rows from the plate's measured rows
+    const WR0 = OBJ.window_rows;
+    function wrRows(o, S) {
+      const pm = plateMeta(S.plate) || {}, J = pm.jet || {}, src = { ...(J.rows || {}), ...(pm.window_rows || {}) };
+      const list = o.rows == null || o.rows === "plate" || o.rows === true ? Object.keys(src) : typeof o.rows === "string" ? [o.rows] : Array.isArray(o.rows) ? o.rows : [];
+      const out = [];
+      for (const r of list) {
+        let q = typeof r === "string" ? { row: r } : r && typeof r === "object" ? r : null; if (!q) continue;
+        if (q.row != null) { const b = src[q.row]; if (!b) { (S._e54warn || hid54(S, "_e54warn", [])).push(`window_rows: no row "${q.row}" on plate ${S.plate}`); continue; } q = { ...b, ...q }; }
+        q = { ...q };
+        if (typeof q.from === "number") q.from = [q.from, q.y ?? 0];
+        if (typeof q.to === "number") q.to = [q.to, q.y ?? (Array.isArray(q.from) ? q.from[1] : 0)];
+        if (!isPt(q.from) || !isPt(q.to)) continue;
+        if (q.n == null && !(Array.isArray(q.xs) && q.xs.length)) q.n = 30;
+        out.push(q);
+      }
+      return out;
+    }
+    if (WR0) OBJ.window_rows = {
+      ...WR0,
+      make(g, o, id) {
+        const S = o._stage; if (!on54(o)) return WR0.make(g, o, id);
+        const pm = plateMeta(S.plate) || {}, n = { ...o, rows: wrRows(o, S), painted: o.painted !== undefined ? o.painted : (pm.jet && pm.jet.painted) || undefined };
+        const E = WR0.make(g, n, id); E._n54 = n; return E;
+      },
+      draw(E, o, t, on, S) { return WR0.draw(E, E._n54 || o, t, on, S); },
+    };
+    // the plate's own occluder of the painted jet (fg `jet`, z 800 on runway_jet_side_*) used to cover the rows (back layer): the rows
+    // now sort with the figures just in front of the occluders under them (or at `z`), so the windows sit ON the painted hull
+    const inPoly = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1] || 1e-9) + a[0]) c = !c; } return c; };
+    HOOKS.onMount("e041E_rows", { post: (S) => {
+      if (!S.m54) return;
+      for (const ob of S.objs) {
+        const o = ob.o; if (o.type !== "window_rows" || ob.sortable || !ob.E || !ob.E._n54) continue;
+        let z = Number.isFinite(o.z) ? o.z : null;
+        if (z == null) { const pts = ob.E._n54.rows.flatMap((r) => [r.from, r.to, [(r.from[0] + r.to[0]) / 2, (r.from[1] + r.to[1]) / 2]]);
+          for (const f of S.fg || []) if (Number.isFinite(f.z) && Array.isArray(f.poly) && pts.some((p) => inPoly(f.poly, p[0], p[1]))) z = Math.max(z ?? -1e9, f.z + 0.5); }
+        if (z == null) continue;
+        hid54(o, "_z", z); if (ob.g.parentNode) ob.g.parentNode.removeChild(ob.g); ob.sortable = true;
+      }
+    } });
+
+    // ---------------------------------------------------------------- 2. a plate door's own `inside` colour
+    for (const k of ["hinge", "slidedoor", "rolldoor"]) {
+      const H0 = OBJ[k]; if (!H0) continue;
+      OBJ[k] = { ...H0, make(g, o, id) {
+        const S = o._stage, D = on54(o) && o.door && typeof o.inside === "string" ? (plateMeta(S.plate).doors || {})[o.door] : null;
+        if (!D) return H0.make(g, o, id);
+        const had = Object.prototype.hasOwnProperty.call(D, "inside"), old = D.inside; D.inside = o.inside;
+        try { return H0.make(g, o, id); } finally { if (had) D.inside = old; else delete D.inside; }
+      } };
+    }
+
+    // ---------------------------------------------------------------- 3. weather indoors: dry figures, rain kept out of a cut-away's cabin
+    const PR0 = OBJ.precip;
+    if (PR0) OBJ.precip = {
+      ...PR0,
+      make(g, o, id) {
+        const W = o._wx, S = o._stage;
+        if (!W || !S || !S.m54) return PR0.make(g, o, id);
+        if (W.indoor && o.kind === "rain") o.kind = "rain_indoor"; // the water pass reads `rain` precip: figures under a roof stay dry
+        const dry = polysOf(W.c.dry != null ? W.c.dry : (plateMeta(S.plate) || {}).dry);
+        if (!dry.length) return PR0.make(g, o, id);
+        const uid = String(id).replace(/[^a-zA-Z0-9_-]/g, "") + "dry", cp = el("clipPath", { id: uid }, el("defs", {}, g)), B = W.box;
+        el("path", { d: `M${r1(B[0])},${r1(B[1])} L${r1(B[2])},${r1(B[1])} L${r1(B[2])},${r1(B[3])} L${r1(B[0])},${r1(B[3])} Z ` + dry.map(ptsD).join(" "), "clip-rule": "evenodd" }, cp);
+        g.setAttribute("clip-path", `url(#${uid})`);
+        hid54(o, "_dry54", true);
+        const E = PR0.make(g, o, id);
+        if (W.indoor && E && E.spl) E.spl = null; // no ground splashes in the sky round a cut-away
+        return E;
+      },
+      draw(E, o, t, on, S) {
+        const W = o._wx;
+        if (!o._dry54 || !W || !W.indoor || W.windows) return PR0.draw(E, o, t, on, S);
+        W.windows = [W.box]; // the cut-away's outside: rain everywhere the clip lets it show
+        try { return PR0.draw(E, o, t, on, S); } finally { W.windows = null; }
+      },
+    };
+
+    // ---------------------------------------------------------------- 4. crowd `s` = `scale`
+    HOOKS.onMount("e041E_crowd_s", { pre: (S) => { if (!S.m54) return; for (const cw of S.crowds || []) { const C = cw.C; if (C && C.scale == null && Number.isFinite(+C.s) && +C.s > 0) hid54(C, "scale", +C.s); } } });
+
+    // ---------------------------------------------------------------- 5. OBJ cutout: an opening figures are seen through / pass through
+    // a pass's window [at, dur]: written, or from the figure's `haul` by one of the figures inside (the "over" phase: 0.6–1 of the haul)
+    function passWin(ps, A, o) {
+      if (ps.at != null) return [ps.at, ps.dur ?? 0.7];
+      const q = (A.do || []).find((r) => r.haul && (o.within || []).includes(r.haul.by)); if (!q) return [0, ps.dur ?? 0.7];
+      const D = q.haul.dur ?? 1.4; return [q.t + 0.6 * D, ps.dur ?? 0.4 * D];
+    }
+    const TRF = /translate\(\s*(-?[\d.e+-]+)[ ,]+(-?[\d.e+-]+)\s*\)\s*scale\(\s*(-?[\d.e+-]+)[ ,]+(-?[\d.e+-]+)\s*\)/;
+    OBJ.cutout = {
+      make(g, o, id) {
+        const S = o._stage, E = { g: el("g", {}, g), uid: String(id).replace(/[^a-zA-Z0-9_-]/g, "") + "cu" }, P = o.poly || [];
+        if (!(P.length >= 3)) return E;
+        E.sill = o.sill ?? Math.max(...P.map((p) => p[1]));
+        if (o.insidePlate) { const cp = el("clipPath", { id: E.uid + "ip" }, el("defs", {}, E.g)); el("path", { d: ptsD(P) }, cp); el("image", { href: (data().plateUrl || "assets/img/h2/{id}.jpg").replace("{id}", o.insidePlate), x: -7.5, y: 0, width: 1935, height: 1080, preserveAspectRatio: "none" }, el("g", { "clip-path": `url(#${E.uid}ip)` }, E.g)); }
+        else if (o.inside !== false) el("path", { d: ptsD(P), fill: o.inside || "#151a20" }, E.g);
+        if (o.rim !== false) el("path", { d: ptsD(P), fill: "none", stroke: o.rim || "#1a1f2b", "stroke-width": o.rimW ?? 2.4, "stroke-linejoin": "round" }, E.g);
+        // one clip per clipped actor (figure units: rebuilt from its transform every frame)
+        E.cl = {};
+        const keys = new Set([...(o.within || []), ...(o.pass || []).map((p) => p && p.who).filter(Boolean)]);
+        const defs = el("defs", {}, E.g);
+        for (const k of keys) { const cid = `${E.uid}a${String(k).replace(/[^a-zA-Z0-9_-]/g, "")}`, cp = el("clipPath", { id: cid }, defs); E.cl[k] = { cid, path: el("path", { d: "M0,0" }, cp), on: false }; }
+        if (!S || !S.m54) E.cl = {};
+        return E;
+      },
+      draw(E, o, t, on, S) {
+        E.g.setAttribute("opacity", on ? 1 : 0);
+        const P = o.poly || []; if (!(P.length >= 3)) return;
+        for (const [k, C] of Object.entries(E.cl || {})) {
+          const A = S.actors && S.actors[k], F = A && A.F;
+          if (!F || !F.g) continue;
+          const ps = (o.pass || []).find((p) => p && p.who === k), pw = ps ? passWin(ps, A, o) : null;
+          const inside = (o.within || []).includes(k) || (pw && t >= pw[0] + pw[1]), passing = pw && t >= pw[0] && !inside;
+          const want = on && (inside || passing) && !F._sinkOn && !F._leanOn;
+          if (!want) { if (C.on) { F.g.removeAttribute ? F.g.removeAttribute("clip-path") : F.g.setAttribute("clip-path", ""); C.on = false; } continue; }
+          const m = TRF.exec(F.g.getAttribute("transform") || ""); if (!m) continue;
+          const tx = +m[1], ty = +m[2], sx = +m[3] || 1, sy = +m[4] || 1, L = (x, y) => `${r1((x - tx) / sx)},${r1((y - ty) / sy)}`;
+          let d = "M" + P.map((p) => L(p[0], p[1])).join(" L") + " Z";
+          if (passing) { // + everything below the sill (what still hangs outside) + the outside on the side it comes from, the hull edge
+            // closing in behind it (from the opening's far edge past its near edge); wound like the opening: a union under nonzero
+            if (E.wind == null) { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } E.wind = a >= 0 ? 1 : -1; }
+            const xs = P.map((p) => p[0]), xL = Math.min(...xs), xR = Math.max(...xs), cx = (xL + xR) / 2;
+            if (C.side == null || C.t0 !== pw[0]) { C.t0 = pw[0]; C.side = ps.from === "right" ? 1 : ps.from === "left" ? -1 : A.cur && Number.isFinite(A.cur.x) && A.cur.x > cx ? 1 : -1; }
+            const u = smooth(clamp((t - pw[0]) / Math.max(0.05, pw[1]), 0, 1)), y0 = E.sill, w = xR - xL;
+            const edge = C.side < 0 ? lerp(xR, xL - 0.6 * w, u) : lerp(xL, xR + 0.6 * w, u);
+            const rects = [[[-4000, y0], [6000, y0], [6000, 6000], [-4000, 6000]], C.side < 0 ? [[-4000, -4000], [edge, -4000], [edge, y0], [-4000, y0]] : [[edge, -4000], [6000, -4000], [6000, y0], [edge, y0]]];
+            for (const R of rects) { if (E.wind < 0) R.reverse(); d += " M" + R.map((p) => L(p[0], p[1])).join(" L") + " Z"; } }
+          C.path.setAttribute("d", d);
+          if (!C.on) { F.g.setAttribute("clip-path", `url(#${C.cid})`); C.on = true; }
+        }
+      },
+    };
+  }
+
+  // ---- MOTION 54 · H2-E041 group F (2026-12-02): the pole fighter (knife_pole / pike_pole / boat_hook / staff / point / sword in a
+  // motion-26 `pin` / `fend`, a kick written for a long-weapon holder). Gate `S.m54` (cast / shot motion ≥ 54): every shot below 54 draws
+  // exactly as before. Guide: pipeline/h2/guide/fight-matrix.md "Pole fighters (motion 54)". Demo episodes/H2-E041B_Fdemo/h2/_demo/f_pole.json.
+  //  1. FACING: the pin's bearer go (t + 0.04, 0.22 s) carried no `face` — a wall point a few px nearer him than the dead one's planned spot
+  //     walked him BACKWARD and turned him round for the rest of the shot (E041 sh_s3_029_2 / sh_s3_034); the pinned body's go turned it
+  //     its back to the pole. Now the bearer faces the dead one, the pinned body faces the bearer (driven back), and any short go of the
+  //     bearer without a face inside the pin hold / a fend recoil keeps facing the dead one.
+  //  2. RANGE: a pole keeps its reach. pre26's keepRange (a step back when too close) now also runs for a `fend` (a close dead one got the
+  //     whole pole through its body: the placed step back is capped at 24 units), measured from the dead one's LIVE spot. A KICK written
+  //     for a long-weapon holder from out of kick range (the step-in would slide him more than KICK54 units in, a 150-px skate) becomes
+  //     the family's fend thrust with the same hit / down (a warning in S._m54warn).
+  //  3. LIVE SPOT: an earlier blow's knock-back (hit.push) is where the dead one is: the fend's push go starts from there (it pulled the
+  //     body back toward the fighter to planned + push), keepRange measures from there, and the pin hold keeps the LANDED contact
+  //     distance (FIX18 kept planned − wall). The step-in's knockAt no longer counts a push a later `go` of the body has already folded
+  //     in (the renderer folds slides at each go: the blow stepped in up to a push-length too far) — one gated line in
+  //     40c_combat_strike_m14_m15.js (knockAt).
+  //  4. WRITTEN BLOWS (E041 F18 KIT GAP "reach-check vs the step-in disagree", worked round with `step: false`): the step-in of a written
+  //     (not placed) blow aimed at the target's planned spot; reach-check measures the drawn one. It now adds the knock-backs (knockAt)
+  //     and the slides no later go has folded in (slidesLive54) — one gated line in 40d_combat_pistol_turn_e033_2f.js (addStrikes).
+  // Mount post hook `pole54` (after the motion-26 pre hook expanded pin / fend) + FIX50.afterStrikes wrapped (the pin hold after
+  // FIX18.afterStrikes, before the motion-50 fold). H2Stage.POLE54 = { LONG, KICK54 } for the gates.
+  // the explicit slides of a body before T that no go of its own has folded in yet (the renderer drops the slides at each go start);
+  // top level (hoisted): read by addStrikes' written-blow step-in at motion 54
+  function slidesLive54(B, T, hb) {
+    let g0 = -Infinity; for (const q of B.do || []) { if (q.t > T) break; if (q.go && q.go.to) g0 = q.t; }
+    let dx = 0;
+    for (const q of B.do || []) { if (q.t >= T) break; if (q.slide && q.t >= g0) { const u = clamp((T - q.t) / (q.slide.dur ?? 0.35), 0, 1); dx += (q.slide.dir ?? faceBefore(B, q.t)) * (q.slide.d ?? 10) * hb * (1 - (1 - u) * (1 - u)); } }
+    return dx;
+  }
+  {
+    const KICK54 = 30; // units: a longer kick step-in for a long-weapon holder = out of kick range
+    const APPROACH54 = 24; // units: a pole fend / pin / kick-thrust further than its range + this walks in first (no skating step-in)
+    const PINFAR54 = 45; // units: a pin wall point further than this drives the body (and the bearer, in his held thrust) in 0.22 s: warned
+    const LONG54 = new Set(["staff", "pole", "sword", "point"]);
+    const hid54 = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
+    const ty54 = (p) => (p ? (typeof p === "string" ? p : p.type) : null);
+    const propAt54 = (A, t) => { let p = A.prop ?? null; for (const q of A.do || []) { if (q.t > t + 1e-6) break; if (q.prop !== undefined) p = q.prop; } return p; };
+    const famAt54 = (A, t) => { const ty = ty54(propAt54(A, t)), M = H.MATRIX, w = ty && M && M.WEAPON[ty]; return { ty, fam: w ? w.fam : null, len: w ? w.len : null }; };
+    const longAt54 = (A, t) => { const f = famAt54(A, t); return f.ty !== "pitchfork" && LONG54.has(f.fam) ? f : null; };
+    const near = (a, b) => Math.abs(a - b) < 1e-6;
+    const isPin = (K) => !!(K && K.hit && K.hit.pose === "z_pin_wall" && K.recover === false);
+    const isFend = (K) => !!(K && K.hit && K.hit.pose === "stagger" && K.hit.push === 0 && K.down === false && K.pt === "chest" && K.recover !== false && K.vary === false && K.finisher === false);
+    const KICKS = /^(front_kick|push_kick|side_kick|back_kick|roundhouse|sweep_kick|knee_strike|stomp)/;
+    // where the dead one IS at T: its walks + the knock-backs no later go has folded in
+    const liveX = (S, B, T) => posBefore(B, T)[0] + ((knockAt(S, B, T) || {}).dx || 0);
+    const hsAt = (S, A, t) => hsStrike(S, A, t);
+    const want54 = (f, pose) => { const M = H.MATRIX; try { return Math.max(40, M.strikePoint(pose, M.famKind(f.fam), f.len ?? M.FLEN[f.fam])[0] - 5); } catch (e) { return 60; } };
+    // pre (runs before the motion-26 pre hook): each written pin's hold, and the steps the shot itself gives the pinned dead one
+    function pre54(S) {
+      if (!S.m54) return;
+      for (const A of S.list) for (const q of A.do || []) {
+        if (!q || !q.pin || !q.pin.target || !S.actors[q.pin.target]) continue;
+        const B = S.actors[q.pin.target];
+        (A._pins54 || hid54(A, "_pins54", [])).push({ t: q.t, target: q.pin.target, hold: q.pin.hold ?? 0.9 });
+        if (!B._own54) hid54(B, "_own54", new Set(B.do || []));
+      }
+    }
+    function post54(S) {
+      if (!S.m54 || !S._m26) return;
+      const warn = hid54(S, "_m54warn", []);
+      for (const A of S.list) {
+        if (!A.do || !A.do.length || (A.spec && (A.spec.kind === "zombie" || A.spec.kind === "animal"))) continue;
+        const L = A.do; let changed = false; const drop = new Set(), add = [];
+        for (const q of L) {
+          const K = q.strike; if (!K || !K.target || !S.actors[K.target]) continue;
+          const f = longAt54(A, q.t); if (!f) continue;
+          const B = S.actors[K.target], t = q.t, pin = isPin(K), fend = !pin && isFend(K);
+          const kick = !pin && !fend && typeof K.pose === "string" && KICKS.test(K.pose) && K.step !== false;
+          if (!pin && !fend && !kick) continue;
+          const tx = liveX(S, B, t), [ax, ay] = posBefore(A, t - 0.62), dir = Math.sign(tx - ax) || faceBefore(A, t) || 1, s = hsAt(S, A, t);
+          if (kick) { // 2. a kick from pole range → the family's fend thrust (the pole keeps its reach)
+            let reach = 55; try { const J = joints(poseOf(K.pose)); reach = Math.max(...J.foot.map((p) => p[0])) + 2; } catch (e) { /* keep */ }
+            // the fighter's own last blow at this dead one (≤ 2 s before) left him at its range, not at his planned spot
+            const prev = L.filter((r) => r !== q && r.strike && r.strike.target === K.target && r.t < t && r.t > t - 2).pop();
+            const gapU = prev && longAt54(A, prev.t) && !KICKS.test(String(prev.strike.pose)) ? want54(f, (H.M26 && H.M26.FEND && (H.M26.FEND[f.fam] || [])[0]) || "pole_mid") : Math.abs(tx - posBefore(A, t)[0]) / s;
+            if (gapU - reach <= KICK54) continue;
+            const F0 = (H.M26 && H.M26.FEND && H.M26.FEND[f.fam]) || ["pole_mid", "pole_thrust_wind"];
+            q.strike = { ...K, pose: F0[0], wind: F0[1], tool: f.len, vary: false }; changed = true;
+            warn.push(`${A.key}: the ${K.pose} at ${t} is ${Math.round(gapU)} units from ${K.target} (kick range ≈ ${Math.round(reach)}) — drawn as the ${f.fam}'s ${F0[0]} (motion 54)`);
+          }
+          // 1. + 3. the pre26 steps of this pin / fend
+          const kr = kick ? null : L.find((r) => r.go && near(r.t, t - 0.62) && r.go.dur === 0.3 && r.go.gait === "walk" && r.go.face !== undefined && !r.go._p54);
+          if (kr) { drop.add(kr); changed = true; }
+          const pose = q.strike.pose === "auto" ? null : q.strike.pose, want = want54(f, pose || "pole_mid");
+          // where he stands before it: his walks, or (a blow of his in between) the range that blow left him at
+          const lastGo = L.filter((r) => r.go && r !== kr && r.t < t - 0.62).reduce((m, r) => Math.max(m, r.t), -Infinity);
+          const pb = L.filter((r) => r !== q && r.strike && r.strike.target && S.actors[r.strike.target] && r.t > lastGo && r.t < t - 0.3).pop();
+          const ax0 = pb && longAt54(A, pb.t) && !KICKS.test(String(pb.strike.pose)) ? (() => { const C = S.actors[pb.strike.target], cx = liveX(S, C, pb.t), d2 = Math.sign(cx - posBefore(A, pb.t)[0]) || dir; return cx - d2 * want * hsAt(S, A, pb.t); })() : kr ? posBefore(A, t - 0.63)[0] : ax;
+          const dist = Math.abs(tx - ax0) / s;
+          if (dist < want - 6) { add.push({ t: t - 0.62, go: { to: [tx - dir * want * s, kr ? kr.go.to[1] : ay], dur: 0.3, gait: "walk", face: dir, _p54: 1 } }); changed = true; }
+          else if (dist > want + APPROACH54) { // too far for the pole: he walks in (guard steps) to its range, the step-in only leans
+            const dur = clamp((dist - want) / 170, 0.3, 1.1), t0 = t - 0.38 - dur;
+            const busy = t0 < 0 || L.some((r) => r !== q && r.t >= t0 - 0.05 && r.t < t && (r.go || r.strike || r.down || r.on || r.ride || r.attach || r.cycle || r.climb || r.cross));
+            if (!busy) { add.push({ t: t0, go: { to: [tx - dir * want * s, posBefore(A, t0)[1]], dur: +dur.toFixed(3), gait: "walk", face: dir, _p54: 1 } }); changed = true; }
+          }
+          if (kick) continue;
+          if (fend) { // the push go starts from the live spot
+            const g = (B.do || []).find((r) => r.go && near(r.t, t + 0.03) && r.go.dur === 0.34 && r.go.pose === "stagger");
+            if (g) { const push = Math.abs(g.go.to[0] - posBefore(B, t)[0]) / Math.max(1e-6, (scaleAt(S.plate, g.go.to[1], posBefore(B, t)[0]) * (B.spec.height || 1))); const sb = scaleAt(S.plate, g.go.to[1], tx) * (B.spec.height || 1);
+              const i = B.do.indexOf(g); B.do[i] = { ...g, go: { ...g.go, to: [tx + dir * push * sb, g.go.to[1]], face: -dir } }; }
+          }
+          if (pin) {
+            const bg = (B.do || []).find((r) => r.go && near(r.t, t + 0.02) && r.go.pose === "z_pin_wall");
+            if (bg && bg.go.face === undefined) { const i = B.do.indexOf(bg); B.do[i] = { ...bg, go: { ...bg.go, face: -dir } }; }
+            if (bg) { const du = Math.abs(bg.go.to[0] - tx) / s; if (du > PINFAR54) warn.push(`${A.key}: the pin at ${t} drives ${K.target} ${Math.round(du)} units to its wall point in 0.22 s (a slide in the held thrust) — put \`to\` within ${PINFAR54} units of where it stands, or walk them to the wall first`); }
+            const ag = L.find((r) => r.go && near(r.t, t + 0.04) && r.go.dur === 0.22);
+            if (ag && ag.go.face === undefined) { const i = L.indexOf(ag); L[i] = { ...ag, go: { ...ag.go, face: dir } }; changed = true; }
+            const P = (A._pins54 || []).find((p) => near(p.t, t) && p.target === K.target);
+            const kq = S.list.map((C) => (C.do || []).find((r) => r.strike && r.strike.target === K.target && r.t > t && r.strike.weight === "kill")).filter(Boolean).sort((a, b) => a.t - b.t)[0];
+            (S._pinl54 || hid54(S, "_pinl54", [])).push({ A, T: t, target: K.target, dir, hold: kq ? kq.t : t + (P ? P.hold : 0.9), kill: !!kq });
+          }
+          // a short go of his without a face in the hold / the recoil keeps facing the dead one
+          const t1 = pin ? S._pinl54[S._pinl54.length - 1].hold + 0.3 : t + 0.9;
+          for (let i = 0; i < L.length; i++) { const r = L[i]; if (!r.go || r.go.face !== undefined || r.t < t - 0.05 || r.t > t1 || !Array.isArray(r.go.to)) continue;
+            const from = posBefore(A, r.t - 1e-4); if (Math.abs(r.go.to[0] - from[0]) / s > 40) continue;
+            L[i] = { ...r, go: { ...r.go, face: dir } }; changed = true; }
+        }
+        if (changed) A.do = L.filter((r) => !drop.has(r)).concat(add).sort((p, q2) => p.t - q2.t);
+      }
+    }
+    HOOKS.onMount("pole54", { pre: pre54, post: post54 });
+    // 3. the pin hold keeps the LANDED contact distance (after addStrikes + FIX18.afterStrikes: the step-in slides are known)
+    function hold54(S) {
+      if (!S.m54) return;
+      for (const A of S.list) {
+        const L = A.do || [];
+        for (const q of L) {
+          const K = q.strike, P = (S._pinl54 || []).find((p) => p.A === A && near(p.T, q.t) && K && p.target === K.target); if (!P || !S.actors[K.target]) continue;
+          const B = S.actors[K.target], T = q.t, gi = L.findIndex((r) => r.go && near(r.t, T + 0.04) && r.go.dur === 0.22); if (gi < 0) continue;
+          const bg = (B.do || []).find((r) => r.go && near(r.t, T + 0.02) && r.go.pose === "z_pin_wall"); if (!bg) continue;
+          // the pinned body stays pinned (z_pin_wall) until the kill / the end of the hold: the hit's own recovery (to its pose before,
+          // T + 0.55) let it stand free against the wall while he still held it
+          const own = B._own54 || new Set();
+          const rec = (B.do || []).filter((r) => !own.has(r) && r.t > T + 0.25 && r.t < P.hold - 1e-6 && typeof r.pose === "string" && r.pose !== "z_pin_wall" && Object.keys(r).every((k) => k === "t" || k === "pose" || k === "blend"));
+          if (rec.length) { B.do = B.do.filter((r) => !rec.includes(r)); if (!P.kill) B.do = B.do.concat([{ t: P.hold, pose: rec[rec.length - 1].pose, blend: 0.35 }]).sort((a, b) => a.t - b.t); }
+          const g = L[gi], hs = hsAt(S, A, T);
+          const lastGo = L.filter((r) => r.go && r.t < T).reduce((m, r) => Math.max(m, r.t), -Infinity);
+          let sx = 0; for (const r of L) { if (r.t >= g.t) break; if (r.slide && r.t > lastGo) { const u = clamp((g.t - r.t) / (r.slide.dur ?? 0.35), 0, 1); sx += (r.slide.dir ?? faceBefore(A, r.t)) * (r.slide.d ?? 10) * hs * (1 - (1 - u) * (1 - u)); } }
+          const axT = posBefore(A, T)[0] + sx, bxT = liveX(S, B, T), D = bxT - axT, wantX = bg.go.to[0] - D, sl = wantX - g.go.to[0];
+          if (Math.abs(sl) <= 1) continue;
+          L[gi] = { ...g, go: { ...g.go, to: [wantX, g.go.to[1]], face: P.dir } };
+          // his later step-in (his own head blow) was measured from the old hold spot: take the shift off it (as FIX18 does)
+          const nGo = L.findIndex((r, k) => k > gi && r.go), si = L.findIndex((r, k) => k > gi && (nGo < 0 || k < nGo) && r.slide && r.slide._si != null);
+          if (si >= 0) { const s0 = L[si].slide, hs2 = hsAt(S, A, L[si].t), d0 = (s0.dir ?? faceBefore(A, L[si].t)) * (s0.d ?? 10) * hs2, d1 = d0 - sl; L[si] = { ...L[si], slide: { ...s0, d: Math.abs(d1) / hs2, dir: Math.sign(d1) || 1 } }; }
+        }
+      }
+    }
+    const f50 = FIX50.afterStrikes;
+    FIX50.afterStrikes = function (S) { hold54(S); return f50.call(this, S); };
+    if (window.H2Stage) window.H2Stage.POLE54 = { LONG: LONG54, KICK54, KICKS };
+  }
 
 })();
