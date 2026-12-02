@@ -53,6 +53,7 @@ const WEAPONS = {
   // riot shield in hand 0 (the motion-40 guard + over-the-rim blows), the splitting axe (sledge 44: two-hand heavy blows, never a thrust)
   riot_baton: { prop: { type: "riot_baton" }, pose: "bar_ready", minMotion: 40 }, riot_shield: { prop: { type: "riot_baton" }, prop2: { type: "riot_shield", rim: "#1c1d20" }, pose: "shield_guard", minMotion: 40 },
   split_axe: { prop: { type: "splitting_axe" }, pose: "sledge_ready", minMotion: 40 },
+  spade: { prop: { type: "spade" }, pose: "bat_stance", minMotion: 52 }, // H2-E041 fix pass: the spade = bat family 46 (swings + blade jabs)
   rifle_fire: { prop: { type: "carbine" }, pose: "ready", fire: true }, pistol_fire: { prop: { type: "pistol" }, pose: "pistol_low", fire: "turn" },
 };
 const RISE = 11; // one stair tread (rig units)

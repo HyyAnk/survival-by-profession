@@ -1454,6 +1454,15 @@ weapons on one figure, each in its slot, each the item's own solid art (no text,
 | `belt` / `belt2` | hatchet, machete, cleaver, crowbar, hammer … (also a knife / pistol) | hung at the back / front of the hip (axe heads up, blades down) | the right / left hip | the other side |
 | `bandolier` / `pouches` | gear, no weapon (`color`, `pouch`) | a band across the chest with 3 pouches / 2–3 pouches on the belt | same | same |
 
+**Loadout slots for the E041 tools (H2-E041 fix pass, 2026-12-02):** the cabin `crash_axe` hangs from `belt` / `belt2` like the hatchet
+(head up on the belt) and also takes `hip` (drawn like a belt tool); the two-hand poles `pike_pole` / `knife_pole` are LONG — `back` /
+`back2` / `shoulder` (drawn turned onto the slot's line, head up by default, the butt by the calves, the point high over the shoulder;
+`muzzle: "down"` turns them); the `fire_axe` also rides in `back` / `back2` (head up at cast motion ≥ 52; it still takes `belt`). A stow /
+swap with no slot named first tries the old rule (the same slot as before for every older loadout), then these slots, then the item's
+**home** — a slot the loadout gains for it: crash axe → `belt` (else `belt2`), poles → `back` (else `back2`), fire axe → `back` (only at
+motion ≥ 52). So "stow before the rope climb / a carry" works with no loadout entry; before, validate warned `no free slot` / `slot back
+takes a long, not …` and the tool stayed in the hand. A later `draw` / `draw: "crash_axe"` takes it back from that slot.
+
 Any other slot id draws as `back`. A slotted weapon HIDES only while THAT weapon is in a hand: the hand's prop carries `m21: "<slot>"`
 (the steps set it; a hand prop with no `m21` hides the first slot with the same type — so a plain `prop: "pistol"` empties the hip);
 `m21: "free"` = a second gun of the same type (picked up / caught) that hides nothing. A pistol in hand never hides the rifle on the back.

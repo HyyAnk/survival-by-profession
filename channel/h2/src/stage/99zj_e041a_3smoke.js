@@ -9,12 +9,14 @@
   //     on the crouching helper: one arm up takes `who` by the belt (pull_down_reach), hauls down at t (pull_down); `who` staggers and
   //     drops under the smoke into `after`.
   //  H2Stage.E041A.events → crawl-grab, body-drop-floor, axe-chop-floor, pull-down.
+  //  Fix 2026-12-02 (E041 fight agents: "the dead one never falls"): the added steps were tagged `_e41s` — the marker pass B's slide hook
+  //  (`e041b_slide`, runs after this one) strips from every actor on a re-mount — so they were all removed. Own marker `_e41sm` now.
   {
     const X = E37A, hidS = X.hid;
     const E41 = (window.H2Stage.__E41A = window.H2Stage.__E41A || { fns: [] });
-    const evS = (S) => (S._e41s || hidS(S, "_e41s", []));
+    const evS = (S) => (S._e41sm || hidS(S, "_e41sm", []));
     const cloneDoS = (A) => { A.do = (A.do || []).map((q) => (q && typeof q === "object" ? Object.defineProperties({}, Object.getOwnPropertyDescriptors(q)) : q)); };
-    const addDoS = (A, add) => { for (const q of add) hidS(q, "_e41s", true); A.do = (A.do || []).concat(add).sort((a, b) => (a.t ?? 0) - (b.t ?? 0)); };
+    const addDoS = (A, add) => { for (const q of add) hidS(q, "_e41sm", true); A.do = (A.do || []).concat(add).sort((a, b) => (a.t ?? 0) - (b.t ?? 0)); };
     HOOKS.onMount("e041a_smoke", {
       pre(S) {
         const L = (S.list || []).filter((A) => (A.do || []).some((q) => q && (q.crawl_sweep || q.pull_down)));
@@ -66,6 +68,6 @@
         }
       },
     });
-    E41.fns.push((S) => (S._e41s || []).slice());
+    E41.fns.push((S) => (S._e41sm || []).slice());
   }
   // ---- H2-E041 pass A · smoke crawl END

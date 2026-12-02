@@ -398,3 +398,24 @@ walks straight to the spot the blow needs instead of stopping where the plan gue
 sh_s3_034_2: a back-off go, then a 146 px lunge in 0.25 s). The contact spot is the same. A walk that would have to hurry becomes a
 run / sprint; a back-off that would now have to reverse becomes a plain walk facing the blow. Plans can still write the go to a
 rough spot — but a go that is still walking when the blow's swing starts is left as it was (end the go before the wind-up).
+
+## The spade (H2-E041 fix pass, 2026-12-02 — cast motion ≥ 52)
+
+_E041 fight agents: "every automatic blow with Kade's spade comes out as a kick"._ The `spade` prop was never in the matrix (`pickBlow`
+fell back to the boots). Now `H2.MATRIX.WEAPON.spade` = the **bat family, len 46** (the blade's middle past the fist, like the golf iron /
+hedge slasher), read at cast motion ≥ 52 or a shot's own `stage.motion` ≥ 52 (`H2_MATRIX._shot52`); below that it reads as absent, so an
+older spade fight draws exactly as before.
+- `pose: "auto"` / fight-gen `hit` / the motion-8 variety give the two-hand long-tool blows by the head's height: `bat_swing_level`,
+  `bat_chop_high`, `bat_swing_high` (a stair above), `bat_swing_mid` / `_low`, `bar_backhand`, floor `bat_chop` — and, unlike the axe /
+  slasher, the **jabs with the blade** (`bar_jab`, `bar_thrust`, `bar_upper`, `bar_lunge`): a spade jabs. Body blows (`pt: "chest"`) knock
+  down (`hit.getup`), head blows kill, as for every weapon.
+- **Drawing:** the spade of a figure that FIGHTS in the shot (a strike / combo / fend / pin / trip / takedown / clinch step — or the prop's
+  own `fight: true`) is drawn on the bat-v2 forearm frame (rig `PROPS.spade` with `fight52`, set by the mount pre hook `e041fix_spade`):
+  handle on along the forearm, the T-grip 9 behind the fist for the second hand, the blade at the far end. A figure that only digs /
+  carries keeps the old across-the-fist spade. In a scene cut into several shots, write `prop: { type: "spade", fight: true }` on the
+  fighter in the shots around the fight too, so the spade does not change its hold at a cut.
+- Counted everywhere a weapon is: combat-tiers (`weapon-kinds.mjs` MELEE: a real hand weapon → fight-level COUNT / FAST), fight-variety
+  (blow kinds from the matrix), reach-check (TIP 46), foley (blunt), `H2.isMelee` (motion-21 stow / draw / drop), weapon-check.
+- Spacing: a 46-unit tool lands from much farther than a kick — blows written at kick distance (E041 F14's stand-ins) fail reach-check
+  exactly as a golf iron / slasher would there; space the striker for the long tool (or let `pose: "auto"` place it).
+- fight-matrix.mjs row `spade` (`minMotion: 52`, guard `bat_stance`).

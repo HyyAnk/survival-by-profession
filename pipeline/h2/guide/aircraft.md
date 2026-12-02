@@ -445,6 +445,12 @@ on the crawler:
   write the finisher as your own `strike` (finish: false).
 - **`pull_down: { who, after? ("smoke_crouch"), mine?, crawl?: [x, y] }`** — the crouching helper takes a standing person's belt
   (`pull_down_reach` → `pull_down`) and hauls them down under the smoke; `crawl` = then both crawl there.
+- **Fixed 2026-12-02 (H2-E041 fix pass):** until then both steps did nothing in a real shot — the steps they add were tagged with the
+  hidden marker pass B's slide hook (`e041b_slide`, which runs after it) strips on a re-mount, so the dead one never fell, the crawler
+  never grabbed / chopped, and only the events list was left. The smoke pass has its own marker now (`_e41sm`): the poses, the fall,
+  the jolts, the puff and the foley (crawl-grab, body-drop-floor, axe-chop-floor, pull-down) all run (checked on the engine's own demo
+  `_engine_A/e041A_kit.json` S_smoke). Hand-written stand-ins (`pose: "pull_down_reach"` / `"pull_down"` steps, a manual knock-down) can
+  go back to `crawl_sweep` / `pull_down`.
 
 ### Foley
 `H2Stage.E041A.events` → cart-brake-clack, cart-brake-squeal, cart-roll, cart-rattle, chain-rattle, net-strain, turbulence-rumble,
@@ -452,7 +458,9 @@ cabin-drop, cabin-slam, cabin-lurch, body-ceiling-thud, luggage-slide, seat-drop
 pa-chime, defib-open / -charge / -shock, ext-rip, hatch-open / -slam, panel-drop, bolt-drive, strap-ratchet, curtain-slide / -rip,
 throttle-push, park-brake, window-slide, rope-pay, body-drop-floor, crawl-grab, axe-chop-floor, pull-down. The kit groups are in
 `pipeline/foley-kit.mjs` (additive, FOLEY_V kept) — slice them once in the MAIN checkout after the merge:
-`node pipeline/foley-kit.mjs --only <group>` for the new groups (until then only chain-rattle sounds).
+`node pipeline/foley-kit.mjs --only <group>` for the new groups (until then only chain-rattle sounds). As of 2026-12-02 the committed
+`channel/audio/foley_kit.json` still lists none of these groups (the main checkout's working copy has them): commit the sliced kit, or
+foley drops every pass-A cue (the engine events fire; `pick` finds an empty group).
 ## H2-E041 items (pass B, 2026-12-01) — the double-deck jet outside: landing, parked, the run through the dead, the crash, slides, rope
 
 No motion level (new names only; modules `src/stage/99t_e041b_a_jet.js`, `_b_slide.js`, `_c_runway.js`, `src/rig/99t_e041b_poses.js`).

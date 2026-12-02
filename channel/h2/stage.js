@@ -37651,7 +37651,12 @@
       const pend = [], setH = (t, i, v) => { R.extra.push({ t: +t.toFixed(4), [i ? "prop" : "prop2"]: v }); pend.push([t, i, v]); };
       const flush = (T) => { pend.sort((a, b) => a[0] - b[0]); while (pend.length && pend[0][0] <= T + 1e-6) { const [, i, v] = pend.shift(); if (i) p1 = v; else p0 = v; } };
       const fromSlot = (id) => [p1, p0].some((p) => p && p.m21 === id);
-      const freeFor = (ty) => slots.find((s) => content.get(s.slot) == null && MZ.accepts(s.slot, ty) && s.slot !== "chest") || slots.find((s) => content.get(s.slot) == null && MZ.accepts(s.slot, ty));
+      // E041 fix pass (2026-12-02): the old rule first (strict: the same slot as before for every older loadout), then the new slots
+      // (fire_axe in a long slot, crash_axe on the hip), then the item's HOME (a slot the loadout gains: crash axe → belt, poles → back;
+      // fire_axe only at motion ≥ 52) — before, a stow with no free slot was skipped with a warning and the tool stayed in the hand
+      const free21 = (s, ty, strict) => content.get(s.slot) == null && MZ.accepts(s.slot, ty, strict);
+      const freeFor = (ty) => slots.find((s) => free21(s, ty, 1) && s.slot !== "chest") || slots.find((s) => free21(s, ty, 1)) || slots.find((s) => free21(s, ty) && s.slot !== "chest") || slots.find((s) => free21(s, ty)) || homeFor21(ty);
+      const homeFor21 = (ty) => { if (!MZ.HOME || !MZ.HOME[ty] || (ty === "fire_axe" && !S.m52)) return null; const id = MZ.HOME[ty].find((h) => content.get(h) == null); return id ? { slot: id } : null; };
       const homeOf = (P) => (P && typeof P.m21 === "string" && P.m21 !== "free" ? P.m21 : null);
       const win = (t0, dur, hand, k, aim, k2) => { const P = R.W[R.W.length - 1]; if (P && P.t1 > t0 - 0.02) P.t1 = Math.max(P.t0 + 0.05, t0 - 0.02); const W = { t0, t1: t0 + dur, hand, k, aim, k2 }; R.W.push(W); return W; };
       const st0 = (t) => { const [x, y] = posBefore(A, t), f = faceBefore(A, t) === -1 ? -1 : 1, hs = (A.s || scaleAt(S.plate, y, x)) * (A.scale || 1) * (A.spec.height || 1); return { x, y, f, hs }; };
@@ -70365,12 +70370,14 @@
   //     on the crouching helper: one arm up takes `who` by the belt (pull_down_reach), hauls down at t (pull_down); `who` staggers and
   //     drops under the smoke into `after`.
   //  H2Stage.E041A.events → crawl-grab, body-drop-floor, axe-chop-floor, pull-down.
+  //  Fix 2026-12-02 (E041 fight agents: "the dead one never falls"): the added steps were tagged `_e41s` — the marker pass B's slide hook
+  //  (`e041b_slide`, runs after this one) strips from every actor on a re-mount — so they were all removed. Own marker `_e41sm` now.
   {
     const X = E37A, hidS = X.hid;
     const E41 = (window.H2Stage.__E41A = window.H2Stage.__E41A || { fns: [] });
-    const evS = (S) => (S._e41s || hidS(S, "_e41s", []));
+    const evS = (S) => (S._e41sm || hidS(S, "_e41sm", []));
     const cloneDoS = (A) => { A.do = (A.do || []).map((q) => (q && typeof q === "object" ? Object.defineProperties({}, Object.getOwnPropertyDescriptors(q)) : q)); };
-    const addDoS = (A, add) => { for (const q of add) hidS(q, "_e41s", true); A.do = (A.do || []).concat(add).sort((a, b) => (a.t ?? 0) - (b.t ?? 0)); };
+    const addDoS = (A, add) => { for (const q of add) hidS(q, "_e41sm", true); A.do = (A.do || []).concat(add).sort((a, b) => (a.t ?? 0) - (b.t ?? 0)); };
     HOOKS.onMount("e041a_smoke", {
       pre(S) {
         const L = (S.list || []).filter((A) => (A.do || []).some((q) => q && (q.crawl_sweep || q.pull_down)));
@@ -70422,7 +70429,7 @@
         }
       },
     });
-    E41.fns.push((S) => (S._e41s || []).slice());
+    E41.fns.push((S) => (S._e41sm || []).slice());
   }
   // ---- H2-E041 pass A · smoke crawl END
 
@@ -71028,5 +71035,40 @@
       X41.rdVary = (S) => (S._rdv41 || []).map(({ crowd, L }) => { const n = {}; for (const V of L) n[V.label] = (n[V.label] || 0) + 1; return { crowd, n, piled: L.filter((V) => V.bumps && V.bumps.length).length, total: L.length }; });
     }
   }
+
+  // ================================================================ H2-E041 FIX PASS (stage, 2026-12-02, no new motion level)
+  // Three bugs the E041 fight agents reported:
+  //  1. the smoke-crawl steps vanished (pass A's `crawl_sweep` / `pull_down` steps were stripped by pass B's slide hook) — fixed in
+  //     99zj_e041a_3smoke.js (its own step marker `_e41sm`); guide/aircraft.md "H2-E041 items — the cabin (engine pass A)".
+  //  2. the spade is a weapon (rig 99zm_e041_fixes.js: WEAPON spade = bat family 46 at motion ≥ 52). Mount pre hook `e041fix_spade`
+  //     (registered last → runs FIRST): `H2_MATRIX._shot52` = this shot's motion-52 flag (a shot of its own at stage.motion ≥ 52 in an
+  //     older episode); at motion ≥ 52 the spade of a figure that FIGHTS in the shot (a strike / combo / fend / pin / trip / takedown /
+  //     clinch step, or the prop's own `fight: true`) gets `fight52: true` = drawn on the bat-v2 forearm frame. A figure that only
+  //     digs / carries keeps the old across-the-fist spade. guide/fight-matrix.md "The spade (H2-E041 fix pass)".
+  //  3. loadout slots for crash_axe / knife_pole / pike_pole / fire_axe — rig 90_motion_21_30.js + 92_motion_19_23.js (freeFor / the
+  //     default home); guide/cast-items.md "Loadout slots for the E041 tools".
+  {
+    const FIGHTS52 = (A) => (A.do || []).some((q) => q && (q.strike || q.combo || q.fend || q.pin || q.trip || q.takedown || q.clinch));
+    const isSpade = (p) => !!p && (p === "spade" || (typeof p === "object" && p.type === "spade"));
+    const flag = (p) => ({ ...(typeof p === "string" ? { type: p, hand: 1 } : p), fight52: true });
+    HOOKS.onMount("e041fix_spade", {
+      pre(S) {
+        if (H.MATRIX) H.MATRIX._shot52 = !!S.m52;
+        if (!S.m52) return;
+        for (const A of S.list || []) {
+          const own = [A.prop, ...(A.do || []).map((q) => q && q.prop)].some((p) => isSpade(p) && typeof p === "object" && p.fight === true);
+          if (!own && !FIGHTS52(A)) continue;
+          if (!(isSpade(A.prop) || (A.do || []).some((q) => q && isSpade(q.prop)))) continue;
+          if (isSpade(A.prop) && !A.prop.fight52) A.prop = flag(A.prop);
+          // a step that hands him a spade: a copy of the step (the shot's own data stays as written; hidden fields kept)
+          A.do = (A.do || []).map((q) => {
+            if (!q || !isSpade(q.prop) || q.prop.fight52) return q;
+            const c = Object.defineProperties({}, Object.getOwnPropertyDescriptors(q)); c.prop = flag(q.prop); return c;
+          });
+        }
+      },
+    });
+  }
+  // ---- H2-E041 fix pass (stage) END
 
 })();

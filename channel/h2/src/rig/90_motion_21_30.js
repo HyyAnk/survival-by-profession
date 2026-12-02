@@ -100,17 +100,25 @@
   // Steps (stow / draw / swap / sling_front / pick_up / drop / toss / gun_hold) and the arm paths: stage.js "motion 21 pass: loadout".
   {
     const LONG21 = (ty) => !!ty && !!GUN[ty] && !/pistol/.test(ty) && GUN[ty].kind !== "pistol" && ty !== "catch_pole" && ty !== "belt_mg";
-    const kindOf21 = (ty) => (!ty ? null : /^pistol|revolver/.test(ty) ? "pistol" : LONG21(ty) ? "long" : /knife|dagger|kunai/.test(ty) ? "knife" : /sword|katana|laser_blade/.test(ty) ? "sword" : "tool");
+    // H2-E041 fix pass (2026-12-02, guide/cast-items.md "Loadout slots for the E041 tools"): the two-hand cabin poles are LONG (a back /
+    // shoulder slot; value = the point on the pole, from the rear fist, that sits at the slot's centre: the butt by the calves, the head
+    // high over the shoulder); the fire axe also rides in a long slot (its old drawing and centre); the crash axe also takes the hip; a
+    // stow with no slot named and none free goes to the item's HOME (a slot the loadout gains for it; fire_axe only at motion ≥ 52).
+    const LONG_TOOL21 = { pike_pole: 36, knife_pole: 36 }, BACK_TOOL21 = new Set(["fire_axe"]), HIP_TOOL21 = new Set(["crash_axe"]);
+    const M52b21 = () => { const c = typeof window !== "undefined" && window.H2_DATA && window.H2_DATA.cast; return !!(c && c.motion >= 52); };
+    const HOME21 = { crash_axe: ["belt", "belt2"], pike_pole: ["back", "back2"], knife_pole: ["back", "back2"], fire_axe: ["back", "back2"] };
+    const kindOf21 = (ty) => (!ty ? null : /^pistol|revolver/.test(ty) ? "pistol" : LONG21(ty) ? "long" : LONG_TOOL21[ty] != null ? "long" : /knife|dagger|kunai/.test(ty) ? "knife" : /sword|katana|laser_blade/.test(ty) ? "sword" : "tool");
     // slot id → what it takes (deco = drawn gear, no weapon); any other id draws as `back`
     const SLOT21 = { back: "long", back2: "long", chest: "long", shoulder: "long", hip: "pistol", thigh: "pistol", chest_knife: "knife", back_sword: "sword", belt: "tool", belt2: "tool", bandolier: "deco", pouches: "deco" };
     const slotKind21 = (id) => SLOT21[id] || "long";
-    const accepts21 = (id, ty) => { const k = slotKind21(id), w = kindOf21(ty); return k === w || ((k === "tool") && (w === "knife" || w === "pistol")); };
+    // strict = the rule before the E041 fix pass (freeFor tries it first, so an older loadout picks the same slot as before)
+    const accepts21 = (id, ty, strict) => { const k = slotKind21(id), w = kindOf21(ty); return k === w || ((k === "tool") && (w === "knife" || w === "pistol")) || (!strict && ((k === "long" && BACK_TOOL21.has(ty)) || (k === "pistol" && HIP_TOOL21.has(ty)))); };
     const NOPROP21 = new Set(["slot", "item", "empty", "muzzle", "strap", "side", "scale", "hand", "m21", "hold", "rot", "upright", "swing", "g", "halo"]);
     const propOf21 = (s) => { if (!s || !s.item) return null; const p = { type: s.item }; for (const k in s) if (!NOPROP21.has(k)) p[k] = s[k]; return p; };
     const R21 = (p, a) => { const r = a * D2R, c = Math.cos(r), s = Math.sin(r); return [p[0] * c - p[1] * s, p[0] * s + p[1] * c]; };
     const gunMid21 = (ty) => { const G = GUN[ty] || GUN.carbine; return (G.muzzle[0] - (ty === "marksman" ? 15.5 : 12.5)) / 2; };
-    const TOOL_UP21 = new Set(["hatchet", "fire_axe", "hammer", "hammer_wrapped", "sledgehammer", "halligan"]); // hung head up (the head on the belt)
-    const TOOL_LEN21 = { hatchet: 16, fire_axe: 30, hammer: 15, hammer_wrapped: 15, sledgehammer: 40, halligan: 34 };
+    const TOOL_UP21 = new Set(["hatchet", "fire_axe", "hammer", "hammer_wrapped", "sledgehammer", "halligan", "crash_axe"]); // hung head up (the head on the belt)
+    const TOOL_LEN21 = { hatchet: 16, fire_axe: 30, hammer: 15, hammer_wrapped: 15, sledgehammer: 40, halligan: 34, crash_axe: 20 };
     // where slot s puts its weapon on joints J (figure frame): c / ang / sc (gun: translate(c) rotate(ang) scale(sc) translate(−mid, 3)),
     // grip (the point a hand takes it by) + gripAng (a held gun's angle that matches the slot drawing: the stage blends J.aim from it),
     // layer: "b" behind the body, "bc" behind with the torso cut out (front / back view: only the ends show), "o" over the body
@@ -119,19 +127,20 @@
       const at = (B, x, y) => add(add(B, mul(pp, x)), mul(dn, y));
       const side = v === "side", front = v === "front", id = s.slot, two = id === "back2" || id === "belt2", sc = s.scale || 1;
       let k = slotKind21(id); if (k === "tool" && ty) { const w = kindOf21(ty); if (w === "knife" || w === "pistol") k = w; } // a knife / pistol on the belt
+      if (k === "pistol" && HIP_TOOL21.has(ty)) k = "tool"; // E041 fix pass: the crash axe on the hip hangs like a belt tool
       const g = { slot: id, v, kind: k, layer: "o", sc };
       if (k === "long") {
         let c, ang;
         if (id === "chest") { c = side ? at(lerpP(J.sh, J.hip, 0.5), 5.2, 0) : lerpP(J.sh, J.hip, 0.52); ang = side ? dnA - 28 : front ? 128 : 52; g.layer = side || front ? "o" : "bc"; }
         else if (id === "shoulder") { c = side ? at(lerpP(J.sh, J.hip, 0.38), -3.6, 0) : at(J.sh, front ? 7.5 : -7.5, 12); ang = side ? upA - 6 : front ? -96 : -84; g.layer = side || front ? "b" : "o"; }
         else {
-          const mu = s.muzzle === "up";
+          const mu = s.muzzle ? s.muzzle === "up" : LONG_TOOL21[ty] != null || (BACK_TOOL21.has(ty) && M52b21()); // E041 fix pass: a pole (a fire axe at motion ≥ 52) rides head up unless the slot says down
           c = side ? at(lerpP(J.sh, J.hip, 0.44), two ? -5.8 : -4.2, 0) : lerpP(J.sh, J.hip, 0.42);
           if (side) ang = mu ? upA + (two ? 12 : -14) : dnA + (two ? 16 : -14);
           else { const d0 = (front ? 1 : -1) * (two ? -1 : 1); ang = mu ? (d0 > 0 ? -125 : -55) : d0 > 0 ? 55 : 125; }
           g.layer = side ? "b" : front ? "bc" : "o";
         }
-        const mid = gunMid21(ty || "carbine");
+        const mid = LONG_TOOL21[ty] ?? gunMid21(ty || "carbine");
         Object.assign(g, { c, ang, mid, grip: add(c, mul(R21([-mid, 3], ang), sc)), gripAng: ang });
         g.s1 = add(c, mul(R21([18 - mid, 1.4], ang), sc)); g.s0 = add(c, mul(R21([-10.5 - mid, 0.6], ang), sc));
         const stock = add(c, mul(R21([-12 - mid, 0], ang), sc)), sg = Math.sign(stock[0] - c[0]) || 1;
@@ -205,7 +214,7 @@
           const sig = k + "|" + (it ? JSON.stringify(it) : "-");
           if (E.sig !== sig) { // (re)build the art: a new item in the slot (seek-safe: the same t gives the same art)
             E.sig = sig; while (gw.firstChild) gw.removeChild(gw.firstChild); E.p = {};
-            if (k === "long" && it) { const ig = el("g", {}, gw); (PROPS[it.type] || PROPS.carbine)(ig, it); E.p.ig = ig; }
+            if (k === "long" && it) { const ig = el("g", {}, gw); (PROPS[it.type] || PROPS.carbine)(LONG_TOOL21[it.type] != null ? el("g", { transform: "rotate(-90)" }, ig) : ig, it); E.p.ig = ig; } // a pole (drawn along +y) turned onto the gun's +x
             else if (k === "tool" && it) { const ig = el("g", {}, gw); (PROPS[it.type] || PROPS.crowbar)(ig, it); E.p.ig = ig; }
             else if (k === "pistol") { const c = E.s.color || "#17181b"; E.p.grip = el("path", { fill: "#2c2e30", stroke: INK, "stroke-width": 0.6, "stroke-linejoin": "round" }, gw); E.p.pouch = el("path", { fill: c, stroke: INK, "stroke-width": 0.7, "stroke-linejoin": "round" }, gw); E.p.clip = el("path", { fill: "none", stroke: INK, "stroke-width": 0.7, "stroke-linecap": "round" }, gw); }
             else if (k === "knife") { E.p.sh = el("path", { fill: E.s.color || "#1b1c1e", stroke: INK, "stroke-width": 0.8, "stroke-linejoin": "round" }, gw); E.p.hd = el("path", { fill: "#2a2c2e", stroke: INK, "stroke-width": 0.7, "stroke-linejoin": "round" }, gw); }
@@ -252,7 +261,7 @@
       m21_pick: () => ({ lean: 50, bob: 30, ht: 18, legs: [{ ik: [14, 0], bend: "up" }, { ik: [-12, 0], bend: "down" }], arms: [{ ik: [20, -22], elbow: "down" }, { ik: [24, -12], elbow: "down" }] }),
     };
     for (const k in POSE21) if (!POSE[k]) POSE[k] = POSE21[k];
-    window.H2.M21 = { LONG: LONG21, kindOf: kindOf21, SLOT: SLOT21, slotKind: slotKind21, accepts: accepts21, propOf: propOf21, geo: geo21, contentAt: contentAt21, HOLD: HOLD21, gunMid: gunMid21 };
+    window.H2.M21 = { LONG: LONG21, kindOf: kindOf21, SLOT: SLOT21, slotKind: slotKind21, accepts: accepts21, HOME: HOME21, propOf: propOf21, geo: geo21, contentAt: contentAt21, HOLD: HOLD21, gunMid: gunMid21 };
     window.H2.joints = joints; // the wrapper (stage.js destructures H.joints when it loads, after this file)
   }
   // ---- motion 21 pass: loadout END (rig)
