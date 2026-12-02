@@ -337,6 +337,7 @@
     const st = S.shot.stage;
     CUR = S;
     STAGE_GROUNDS = st.grounds || null;
+    if (S._pre53) S._pre53(t); // motion 53 turn pass (99zk_turn53.js): this frame's living / dead spec, head fill, claw fingers of a turning actor
     if (S._plx === undefined) S._plx = PLX28.setup(S); // motion 28: plate parallax (browser + WebGL + a depth map; null otherwise)
     if (!S.sinkDefs) S.sinkDefs = el("defs", {}, S.svg);
     if (st.tint && st.tint.to) { const k = tintAt(st.tint, t); if (S.tintEl) { S.tintEl.style.opacity = k.alpha.toFixed(3); S.tintEl.style.background = k.color; } (S.fgTint || []).forEach((r) => { r.setAttribute("opacity", k.alpha.toFixed(3)); r.setAttribute("fill", k.color); }); }

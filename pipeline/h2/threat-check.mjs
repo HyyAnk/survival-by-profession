@@ -81,7 +81,9 @@ for (const s of shots) {
   const hk = heroA.key || String(heroA.who).split("@")[0];
   const clause = s.clause || s.narration || "";
   // fight shots: the fight gates own them
-  const actorsZ = (st.actors || []).filter((a) => isZombie(a.who)).map((a) => a.key || String(a.who).split("@")[0]);
+  // turn pass (motion 53, guide/turning.md): a living actor with a `turn` step / `turned` counts as one of the dead from its swap on (TURN53.isDead)
+  const turnsZ = (a) => !isZombie(a.who) && (a.turned || (a.do || []).some((d) => d && d.turn));
+  const actorsZ = (st.actors || []).filter((a) => isZombie(a.who) || turnsZ(a)).map((a) => a.key || String(a.who).split("@")[0]);
   const fight = (heroA.do || []).some((d) => d.strike || d.combo || d.throw_over || d.struggle || d.takedown)
     || (st.objects || []).some((o) => o.type === "gunfire" && (o.actor === hk || o.target === hk))
     || (st.actors || []).some((a) => (a.do || []).some((d) => (d.strike && d.strike.target === hk) || d.grab || d.bite))
@@ -146,7 +148,7 @@ for (const s of shots) {
       const away = prevHero ? Math.hypot(hm.x - m.x, hm.z - m.z) - Math.hypot(prevHero.x - m.x, prevHero.z - m.z) : 0;
       dead.push({ key, d: dist(b, hb), v: p ? Math.hypot(m.x - p.x, m.z - p.z) / DT : 0, dd: p ? Math.hypot(hm.x - m.x, hm.z - m.z) - Math.hypot(hm.x - p.x, hm.z - p.z) : 0, away });
     };
-    for (const k of actorsZ) { const A = S.actors[k]; if (A && A.F) take("a:" + k, A.F, A.cur && A.cur.z != null ? A.cur.z : A.z, A.cur && A.cur.ground); }
+    for (const k of actorsZ) { const A = S.actors[k]; if (A && A._tn53 && E.H2Stage.TURN53 && !E.H2Stage.TURN53.isDead(A, t)) continue; if (A && A.F) take("a:" + k, A.F, A.cur && A.cur.z != null ? A.cur.z : A.z, A.cur && A.cur.ground); }
     S.crowds.forEach((c, ci) => { if (c.C.kind !== "zombie" || behaviorAt(c.C, t) === "bang") return; c.m.forEach((m, mi) => take(`c${ci}:${mi}`, m.F, c.C.z, c.C.ground)); }); // bang = pressing on a door / glass: held back
     const sh = STL ? STL.heroAt(S, hk, t) : null;
     const st49 = !!(sh && !sh.spotted && sh.mode !== "open" && sh.mode !== "off"), open49 = !!(sh && !sh.spotted && sh.mode === "open");

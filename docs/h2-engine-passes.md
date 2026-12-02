@@ -28,6 +28,7 @@ h2-merge runs these gates automatically; a planner opens only the guide of a pas
 - **Time-lapse (no motion level, opt-in, 2026-11-28)** `stage.timelapse { days, plates: { day, night }, sun, tally }` = days passing in one still shot (light variants cross-fade, sun patch, chalk tally each dawn) + actor `routine` / `night` (chores in fast motion, asleep at night); carry cuts around it → `guide/timelapse.md`
 - **Trap kit (no motion level, opt-in, 2026-11-29)** OBJ `trap` (wire / stakes / pit / lure) + step `set_trap`: the engine finds who crosses it on the final paths — the dead trip and get up, are held at the stakes, drop into the pit; a lure calls the aware dead; foley automatic → `guide/traps.md`
 - **52 saddle combat (2026-12-01)** fighting from a two-wheeler's seat or a horse's back: `ride_strike { target | targets | crowd }` (the engine finds the contact as the mount passes; a `strike` on a rider is converted), long guns / crossbow / bow (`ride_shoot`, also `{ crowd }`), the weapon carry, the level shapes blows — never a standing pose on a bike; gate `saddle-check.mjs` → `guide/saddle-combat.md`
+- **53 turn (2026-12-02)** a living actor becomes one of the dead INSIDE one shot, the same figure: step `turn: "slow" | "fast" | "wake"` (dies + rises / a bite in a fight / a body on the floor wakes), actor key `turned: true` for the shots after it — never a hidden `<id>@dead` swapped in; threat-check / fight-read / carry (`turned` written, STATE on a later living copy) / fuse-takes / foley read it → `guide/turning.md`
 - **Unpop — nobody pops (no motion level, opt-in, 2026-12-01, E040: 483 POPIN)** never `hidden` + `show` / `hide` inside the picture: actor `enter: { from: "crowd" }` / `exit: { into: "crowd" }` (engine hand-off with a crowd member), else a doorway, a cut-out or off-frame; `pop-check` POPIN / VANISH + fight-read SLOW are required gates in PLAN / REVIEW / FIGHT briefs; fixer `pipeline/h2/unpop.mjs <ep> --parts N [--write]` (+ `unslow` / `unjig`) → `guide/everyday-acting.md` "Entrances and exits" (section "Unpop" below)
 - **H2-E041 pass B — the jet outside (no motion level, opt-in, 2026-12-01)** OBJ `bigjet` (the PAINTED double-deck jet cut out by `jet_cutout.py` and moved as one piece: landing, parked window rows, the Day 30 run with `engines` start / flameout, `nose_fold`, belly `slide`, `crash`), crowd `rundown { jet }` (the dead run down by wheels / pods / swallowed), OBJ `window_rows` (`xs`), `fence_burst`, `wall_cave`, `evac_slide` + steps `slide_down` / `slide_climb` / `slide_fall`, `edge_lights` (+ `lamp_points.py`), poses `evac_*` / `sill_haul` / `rope_let_go`, cycles `z_claw_up` / `rope_haul_up` / `palms_burn`; foley `H2Stage.E041B.events` → guide `aircraft.md` "H2-E041 items (pass B)".
 - **H2-E041 pass C — Carrick Hill + the sky (no motion level, opt-in, 2026-12-01)** OBJ `mobile_stairs` + step `stairs { test }`, OBJ `board_stream` (the dead in single file up stairs / soft slides into a door; `into: false` packs an aisle), OBJ `gpu_cart` (cable tears out), tug `barSnap`, step `marshal` + PROP `marshal_wand`, `plate_piece` keys `place` / `path` / `tow` / `tip` / `lights` / `anchors` / `carry` / `breakup` / `haze` (the painted jet lit like a lantern, pushed over the edge, breaking up far below), OBJ `holding_stack` / `ditching` / `light_rows` (the sky), props `paper_cup` / `envelope` / `stapler` / `raw_palms`, poses `calm_hands` / `palms_out*`; foley chained into E039B.events → `guide/aircraft.md` "H2-E041 items (pass C)", `guide/foley.md`.
@@ -205,6 +206,50 @@ Owner 2026-12-01: "làm engine chiến đấu trên yên xe". Before: on the mot
   members through `H2Stage.SADDLE.tgt`; foley hears crowd blows and saddle misses from `SADDLE.events`.
 - Guide `pipeline/h2/guide/saddle-combat.md` (steps, blocking, crowds, horseback, levels, recipes, known limits). Not built: a flat
   horizontal swing, `pt` per crowd member, other mounts (camel, cart) and four-wheel seats.
+
+## Motion 53 (2026-12-02): turn — a living character becomes one of the dead inside one shot
+
+Owner 2026-12-02: a bitten / dying person must turn ON SCREEN, the same figure. Before: living vs dead was fixed per actor at mount
+(`spec.kind === "zombie"`, ~100 reads); the only way to show a turn was the H2-E037 hack (sh_s1_007_2: hide `danny` at 7.65 s and unhide a
+pre-placed `danny@dead` on the same spot) — a pop / swap.
+- **Engine** `channel/h2/src/stage/99zk_turn53.js` (gate `S.m53`; `H2Stage.TURN53 { summary, events, warn, isDead }`) + ONE line at the top
+  of `renderShot` in `30_shot_runtime.js` (`if (S._pre53) S._pre53(t)`; only shots with a turning actor have it). Mount PRE hook `turn53`
+  (registered last → runs first): for an actor with a step `turn` it builds a dead twin of its spec (`kind: "zombie"`, the same hair /
+  headwear / garment / accessories, head fill = `turn.fill` → the cast's `<id>@dead` head fill → `world.head_fills[hash(<id>@dead:0)]`, the
+  same in every shot) and writes the turn as ordinary steps (`down` made `alive` so the eyes are ours, `expr`, `pose`, `jolt`, `tremble`,
+  `head`, `snap`, `drop`, `rise`): slow 5 s (4.1 s when already down) — collapse, convulsions on the floor, a still beat with the eyes shut,
+  the fill turns over 0.8 s, the eyes snap open (zombie) + a twitch, the rise (RISE of its fall) into `z_stand`, a lurch; fast 1.8 s — gasp,
+  standing convulse with tremble + four jolts, a held prop dropped (`drop`), the head snaps back, eyes shut, fill 0.4 s, `z_stand` + a lurch
+  and a teeth snap; wake 2.6 s — a body on the floor (its `down` made alive; a lie-back fall gets the new RISE / DOWN row `wake53`: lie_back →
+  the stiff sit-up `STIFF53` (legs straight, arms out) → crouch), two hand twitches, a fast fill, eyes open, up, lurch. `dur` scales the
+  timing. The figure built from the living spec gets a claw-finger path (off until the swap) and, with `bite`, its own small body item
+  `__bite53` (`BITE53`: a dark-brown patch + two tooth arcs on the forearm, 0.55 of elbow → hand, along it; never red; kept by `turned:
+  { bite }` in later shots) shown from the bite. `turn.drop` = `true` or a drop object (`{ to: [x, y], rot }` — lands the held weapon clear
+  of the bodies). **Corpse settle (joints hook `corpse53`, every killed body at motion ≥ 53, not only turned ones; review 2026-12-02):** a
+  body lying flat after a kill (`down` not alive) sinks its raised elbows / hands / knees onto the floor over the last 45 % of the fall — the
+  `rest_curl` / `rest_back_knee` rest shapes read as "an arm pointing up / knees up"; the eyes are closed by the ordinary `exprDown` (glasses
+  frames stay drawn). The kill reaction of a turned actor is the ordinary one (jolt at the hit, `down` ≈ 0.19 s later + hit-stop, a 0.9 s
+  crumple) — checked against a plain dead actor; shoot ≥ 1 s before the cut so the fall finishes on screen. Per frame `S._pre53(t)` sets `A.spec` / `A.F.spec` to the living or the dead spec (so every per-frame `spec.kind`
+  read — gait, z_* turns, no idle / flinch, smear, thermal, the default zombie expression — follows the swap), lerps the head fill, turns
+  the fingers on; the first frame drawn after the swap pre-warms the fall's start pose with the LIVING spec (`A._dj`), so seeking is pure
+  in t. Joints hook `turn53`: the convulsions on the floor (7 jolts that grow: chest / head / arms lift, the hands flail), the wake's hand
+  twitches, the twitch after the eyes open. Actor key `turned: true | { bite }`: the dead spec from mount, nothing animated.
+  Mount-time passes see the LIVING spec: its own blows before the turn are a fighter's; blows AT it after the turn in the same shot are kept
+  as written (the dead-only auto picks — kick knockdowns, space kicks — skip it); from the next shot (`turned`) it is a full dead actor.
+- **Pipeline** `threat-check.mjs` (a turning / turned actor is a threat from its swap: `TURN53.isDead`), `fight-read.mjs` (`turn` counts as a
+  fight beat; JITTER only before the swap, SLOW only on goes after it), `carry.mjs` (a same-plate run-on writes `turned` (+ its bite) on the
+  next shot's actor, note `TURNED`; a left-out turned figure is kept turned; `carryTurn`: a later live shot that shows the person living
+  again → `STATE`, memory / recap / the turn's own Master Take exempt), `fuse-takes.mjs` (`turned` = dead; an actor that turns is a dead
+  master actor from that shot on — corpses de-duplicated), `foley.mjs` (`TURN53.events`: choke → `hurt-bad-m` / `-f` by voice, growl →
+  `sl-growl`, snarl → `sl-snarl`; the collapse / rise thuds from the ordinary events; foley_kit unchanged), `validate.mjs` (`S._tn53warn`:
+  below motion 53, on a dead actor, fast on a body lying down, wake on a standing figure, two turns). pop-check needs nothing: a turn has no
+  show / hide.
+- **Checked**: `regress.mjs compare` identical on the new baselines `turn_pre` (H2-E037 / E040 + the E041A demos, 707 frames) and `turn_pre2`
+  (E038 / E039 / E019 / E035, 1160 frames) and every standing set; `h2-bundle --check`; `h2-smoke` green; `motion-level.mjs check`. Demo
+  `episodes/H2-E041A_enginedemo/h2/_demo/turn_demo.json` (TN_slow / TN_fast / TN_wake / TN_fight / TN_after on `base_yard_day`, a plate copied
+  from H2-E041) — part-gates all clean, seek = play (the only differences are the M29 gunfire light's filter defs, created lazily anyway).
+- Guide `pipeline/h2/guide/turning.md`. Not built: crowd members turning, a turn while riding / seated / bound, a bitten arm that drips
+  (never: cartoon), the reverse (a dead one coming back to life).
 
 ## Darkness + light beams (2026-11-28, no motion level, opt-in)
 
