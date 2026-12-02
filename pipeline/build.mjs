@@ -938,7 +938,8 @@ for (const n of segNums) {
     // day card (v5): the first scene of a new day opens on "DAY N", then the situation bar types in
     let dayShift = 0;
     if (s.day_card) {
-      const o = dayCard(`${sid}-day`, s.day_card.day, t, Math.min(dur, s.day_card.dur + 0.2), FB && FB.label && s.day_card.day === FB.day ? FB.label : null, s.day_card.earlier || null, s.day_card.earlier && coldFlash ? { flash: true, aspect: coldFlash.stage.cold.aspect, dissolve: cfl.dissolve } : null); // pass D2: on white, dissolving into the shot
+      const kickEarlier = s.day_card.earlier ? (s.day_card.card || ep.front?.cold_open?.card || s.day_card.earlier) : null;
+      const o = dayCard(`${sid}-day`, s.day_card.day, t, Math.min(dur, s.day_card.dur + 0.2), FB && FB.label && s.day_card.day === FB.day ? FB.label : null, kickEarlier, s.day_card.earlier && coldFlash ? { flash: true, aspect: coldFlash.stage.cold.aspect, dissolve: cfl.dissolve } : null); // pass D2: on white, dissolving into the shot
       html.push(o.html);
       js.push(o.js);
       if (s.day_card.earlier) {

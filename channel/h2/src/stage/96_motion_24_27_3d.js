@@ -286,6 +286,8 @@
           const cz = o.cruise != null ? cruise37(o, t) : null; // in-car scenes (2026-11-23): `cruise` = wheels roll at a speed while the car holds its place (a tracking shot over plate_scroll)
           P = { C, kS, c: [w[0], g[2] / sCam, w[1] + K.halfW * kS], psi, pitch, roll, steer, dist: (steerOn ? tlAt(TL.dist, t) : 0) + (cz ? cz.d : 0), v: v + (cz ? cz.v : 0), acc, wr, ground: g };
           if (K.twoW) tw27Dyn(o, t, P, K); // motion 27: lean into the turn, stand, wheelie / stoppie, skid, crash
+          if (K.dyn) K.dyn(o, t, P, K); // opt-in kind dynamics (H2-E042)
+          if (o.plunge_off && V24.plungeDyn) V24.plungeDyn(o, t, P, K); // opt-in 3-D bridge plunge (H2-E042 pass B)
         }
         finish(o, t, P, K, S);
         hid(o, "_pz24", { t, P });
@@ -387,16 +389,18 @@
         if (!on || !S) { E.g.setAttribute("opacity", 0); E.back.setAttribute("opacity", 0); for (const L of Object.values(E.xl || {})) L.g.setAttribute("opacity", 0); return; }
         E.g.setAttribute("opacity", 1); E.back.setAttribute("opacity", 1); for (const L of Object.values(E.xl || {})) L.g.setAttribute("opacity", 1);
         const P = pose(o, t), K = E.K, D = { C: P.C, cam: [0, P.C.Hc, 0], front: [], back: [], fx: [], bg: [], lamp: lampState(o, t, P), cabD: K.cabin ? TPt(P.T, K.cabin)[2] : null };
-        // the ground shadow (stays on the ground when the body jumps)
-        const [xr, xf, zl, zr] = K.foot, sh = [[xf + 4, zr + 4], [xf + 4, zl - 4], [xr - 4, zl - 4], [xr - 4, zr + 4]].map(([x, z]) => P.gpt(x, z));
-        const lift = P.ground ? Math.max(0, P.ground[2]) : 0;
-        if (typeof M30E === "function" && M30E(S)) { // motion 30 (2026-11-22, H2-E018): a soft shadow, not a hard grey slab — a darker core inside the wheels + a faint wider falloff
-          const insX = (xf - xr) * 0.06, insZ = (zr - zl) * 0.14, core = [[xf - insX, zr - insZ], [xf - insX, zl + insZ], [xr + insX, zl + insZ], [xr + insX, zr - insZ]].map(([x, z]) => P.gpt(x, z));
-          const k = clamp(1 - lift / 300, 0.25, 1);
-          D.bg.push({ d: polyD(sh), fill: "#000", op: 0.07 * k, stroke: "none", sw: 0 });
-          D.bg.push({ d: polyD(core), fill: "#000", op: 0.13 * k, stroke: "none", sw: 0 });
-        } else D.bg.push({ d: polyD(sh), fill: "#000", op: 0.2 * clamp(1 - lift / 300, 0.25, 1), stroke: "none", sw: 0 });
-        if (K.beam && inRanges(o.lights, t) && o.beam !== false && !(o.wreck === true || (typeof o.wreck === "number" && t >= o.wreck))) { const b = K.beam, q = [[b[0], b[1] * 0.7], [b[0], -b[1] * 0.7], [b[0] + 320, -b[1] * 1.6], [b[0] + 320, b[1] * 1.6]].map(([x, z]) => P.gpt(x, z)); D.bg.push({ d: polyD(q), fill: "#fff2b0", op: 0.14, stroke: "none", sw: 0 }); }
+        // the ground shadow (stays on the ground when the body jumps; suppressed when plunging off a bridge deck)
+        if (!P._noGround) {
+          const [xr, xf, zl, zr] = K.foot, sh = [[xf + 4, zr + 4], [xf + 4, zl - 4], [xr - 4, zl - 4], [xr - 4, zr + 4]].map(([x, z]) => P.gpt(x, z));
+          const lift = P.ground ? Math.max(0, P.ground[2]) : 0;
+          if (typeof M30E === "function" && M30E(S)) { // motion 30 (2026-11-22, H2-E018): a soft shadow, not a hard grey slab — a darker core inside the wheels + a faint wider falloff
+            const insX = (xf - xr) * 0.06, insZ = (zr - zl) * 0.14, core = [[xf - insX, zr - insZ], [xf - insX, zl + insZ], [xr + insX, zl + insZ], [xr + insX, zr - insZ]].map(([x, z]) => P.gpt(x, z));
+            const k = clamp(1 - lift / 300, 0.25, 1);
+            D.bg.push({ d: polyD(sh), fill: "#000", op: 0.07 * k, stroke: "none", sw: 0 });
+            D.bg.push({ d: polyD(core), fill: "#000", op: 0.13 * k, stroke: "none", sw: 0 });
+          } else D.bg.push({ d: polyD(sh), fill: "#000", op: 0.2 * clamp(1 - lift / 300, 0.25, 1), stroke: "none", sw: 0 });
+          if (K.beam && inRanges(o.lights, t) && o.beam !== false && !(o.wreck === true || (typeof o.wreck === "number" && t >= o.wreck))) { const b = K.beam, q = [[b[0], b[1] * 0.7], [b[0], -b[1] * 0.7], [b[0] + 320, -b[1] * 1.6], [b[0] + 320, b[1] * 1.6]].map(([x, z]) => P.gpt(x, z)); D.bg.push({ d: polyD(q), fill: "#fff2b0", op: 0.14, stroke: "none", sw: 0 }); }
+        }
         const m = E.m;
         for (const pt of m.parts) { if (pt.when && !pt.when(o, t, P)) continue; const T = pt.T ? TT2(P.T, pt.T(o, t, P)) : P.T; addPart(D, pt.M, T, pt.mat, typeof pt.dec === "function" ? pt.dec(o, t, P) : pt.dec); }
         for (const L of m.lines || []) { if (L.when && !L.when(o, t, P)) continue; const T = L.T ? TT2(P.T, L.T(o, t, P)) : P.T; addLines(D, T, typeof L.pts === "function" ? L.pts(o, t, P) : L.pts, L.st); }
@@ -1118,6 +1122,8 @@
         for (const b of o._h27 || []) { const u = t - b.t; if (u >= 0 && u < 0.8) { const k = Math.exp(-u * 5) * Math.sin(u * 22); roll += b.sd * 7 * b.amp * k; pitch += 3 * b.amp * Math.exp(-u * 9) * Math.sin(Math.min(u, 0.14) / 0.14 * Math.PI); P.psi += -b.sd * 4 * b.amp * k; } } // motion 27 fix: a body hit = a wobble (roll + a kick of the front)
         P.roll = roll; P.pitch = pitch; if (pv) P.pv = pv;
         const sk = env27(o.skid, t); if (sk > 0) { const sd = (Array.isArray(o.skid) ? null : o.skid && o.skid.dir) ?? 1; P.psi += sd * 32 * sk; P.skid = sk; }
+        if (o.bent) { P.pitch += 5; P.c[1] -= 4 * P.kS; } // H2-E042: bent rear shocks after hard landing
+        for (const wb of [].concat(o.wobble || [])) { const a = wb.at ?? 0, d = wb.dur ?? 1.4, u = (t - a) / d; if (u >= 0 && u <= 1) { const env = Math.sin(Math.min(1, u * 5) * Math.PI * 0.5) * Math.pow(1 - u, 1.35), osc = Math.sin((t - a) * (wb.freq ?? 16) * 2 * Math.PI); P.steer += (wb.amp ?? 20) * env * osc; P.roll += (wb.roll ?? 12) * env * osc; P.psi += (wb.yaw ?? 8) * env * osc; P.skid = Math.max(P.skid || 0, 0.55 * env); } }
         if (t >= tc) { P.psi += (cr.spin ?? 25) * smooth(clamp((t - tc) / 0.9, 0, 1)); P.crashed = true; }
       }
       // tyre marks, dust, sparks
@@ -1132,12 +1138,12 @@
       // The seat point = the rider's HIP (poses bob 46); legs to the pegs / floor / pedals, hands to the bars, all measured from the machine;
       // toward / away from the camera a front / back figure (3-D limbs); the figure tilts with the machine's up axis on screen.
       const TW_PEG = { motorbike: [4, 20], police_bike: [4, 20], dirt_bike: [2, 24], scooter: [10, 19], bicycle: null };
-      function tw27Geo(K, o) { const Q = K.TW, sx = Q.pedal ? -15 : Q.step ? -13 : -12, hip = [sx, Q.seatY + 3], bars = Q.pedal ? [K.hd[0] - 3, K.hd[1] + 8] : [K.hd[0] - 6, K.hd[1] + 8]; return { hip, bars, peg: TW_PEG[o.kind] || [4, 20], pil: [-34, Q.seatY + 4], pilPeg: [-22, 22] }; }
+      function tw27Geo(K, o) { const Q = K.TW, sx = Q.hipX ?? (Q.pedal ? -15 : Q.step ? -13 : -12), hip = [sx, Q.seatY + 3], bOff = Q.barsOff || (Q.pedal ? [-3, 8] : [-6, 8]), bars = [K.hd[0] + bOff[0], K.hd[1] + bOff[1]]; return { hip, bars, peg: Q.peg || TW_PEG[o.kind] || [4, 20], pil: Q.pil || [-34, Q.seatY + 4], pilPeg: Q.pilPeg || [-22, 22] }; }
       const rel27 = (hip, p) => [p[0] - hip[0], hip[1] - p[1]]; // a local (x fwd, y up) point → figure units from the hip (y down)
       function tw27SidePose(K, o, sk, P, t, footDown) {
         const G = tw27Geo(K, o), Q = K.TW;
         if (sk === "pillion") { const h = G.pil, pg = rel27(h, G.pilPeg); return { lean: 10, bob: 46, ht: 2, legs: [{ ik: pg }, { ik: [pg[0] + 3, pg[1]] }], arms: [{ ik: [18, -24], elbow: "down" }, { ik: [20, -22], elbow: "down" }] }; }
-        const b = rel27(G.hip, G.bars), lean = Q.pedal ? 18 : Q.step ? 8 : Q.dirt ? 16 : 22;
+        const b = rel27(G.hip, G.bars), lean = Q.lean ?? (Q.pedal ? 18 : Q.step ? 8 : Q.dirt ? 16 : 22);
         let legs;
         if (Q.pedal) { const a = -(P.dist || 0) / Q.rR * 0.55, bb = [-2, 15]; legs = [0, 1].map((i) => { const aa = a + (i ? 0 : Math.PI); return { ik: rel27(G.hip, [bb[0] + 9 * Math.cos(aa), bb[1] + 9 * Math.sin(aa)]) }; }); }
         else { const pg = rel27(G.hip, G.peg); legs = [{ ik: [pg[0] - 2, pg[1]] }, { ik: pg }]; }
@@ -1370,7 +1376,7 @@
       if (VEH.combine) { const pa0 = VEH.combine.posAt; VEH.combine.posAt = (o, t, x, y) => { const r = pa0 ? pa0(o, t, x, y) : [x, y]; if (!o._v24) return r; const q = turnArc(o, t, rawAt(o, t)); return q; }; }
       if (VEH.cattle_trailer) { const pa1 = VEH.cattle_trailer.posAt; VEH.cattle_trailer.posAt = (o, t, x, y) => { if (o._v24 && o.tow && (objOf(o._stage, o.tow) || {})._v24) { const P = pose(o, t); if (!P.ground) return PJ(P.C, [P.c[0], 0, P.c[2] - KIND.cattle_trailer.halfW * P.kS]); } return pa1 ? pa1(o, t, x, y) : [x, y]; }; }
       for (const k of Object.keys(KIND)) if (VEH[k]) { const sk = KIND[k].seats; Object.defineProperty(VEH[k], "m24seats", { value: Object.keys(sk), enumerable: false, configurable: true }); }
-      V24 = { isMesh: (o) => !!(o && o._v24), eligible, rider, pathXY, pose, hv, swGeo, climbPts, point: point24, KIND };
+      V24 = { isMesh: (o) => !!(o && o._v24), eligible, rider, pathXY, pose, hv, swGeo, climbPts, point: point24, KIND, TW, twKind, tw27Extra };
       V24.kit = { v3, MV, MM, TT2, TPt, Tl, Tpiv, RYl, RZl, RXl, PJ, toW, loft, box, ring8, N8, circ, cylX, cylY, cylZ, tyre, plateXY, shift, mkM, onBand, quadOn, cab, interior, wheelSet, mirrorArm, lampQ, faceZ, addFlat, archPts, addPart, addLines, sortZ, flush, polyD, circD, ellD, doorVP, doorSideP, doorsOf, hid, PLASTIC, CHROME, TYRE, INT }; // H2-E039 engine pass A: the builders for a kind defined in a later module (99p_e039_humvee.js)
     }
   }

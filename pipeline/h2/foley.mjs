@@ -722,6 +722,17 @@ function runShot(s) {
     }
   }
 
+  // ---- H2-E042 passes A & B (2026-12-02, no motion level): bolt_cam, weld_arc, ricochet, cruiser wobble, iron_beast plow / horn / axle_snap, bridge plunges
+  for (const [tag42, mod42] of [["e042a", H2Stage.E042A], ["e042b", H2Stage.E042B]]) {
+    if (mod42 && mod42.events) {
+      let ev = []; try { ev = mod42.events(S) || []; } catch (e) { ev = []; }
+      for (const e of ev) {
+        const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+        const pan = Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0;
+        add(tag42, e.g, at, e.vol ?? 0.75, e.why, e.key, { pan, dist: 0, room: indoor && !/horn|splash|arrow-flight/.test(e.g) });
+      }
+    }
+  }
   // ---- engine pass G (2026-11-30, no motion level: only OBJ loupe makes events): the zoom bubble pops open (soft paper), its page turns,
   // its lines write on (a pen), it closes (H2Stage.LOUPE.events)
   if (H2Stage.LOUPE && H2Stage.LOUPE.events) {

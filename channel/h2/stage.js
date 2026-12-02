@@ -41097,6 +41097,8 @@
           const cz = o.cruise != null ? cruise37(o, t) : null; // in-car scenes (2026-11-23): `cruise` = wheels roll at a speed while the car holds its place (a tracking shot over plate_scroll)
           P = { C, kS, c: [w[0], g[2] / sCam, w[1] + K.halfW * kS], psi, pitch, roll, steer, dist: (steerOn ? tlAt(TL.dist, t) : 0) + (cz ? cz.d : 0), v: v + (cz ? cz.v : 0), acc, wr, ground: g };
           if (K.twoW) tw27Dyn(o, t, P, K); // motion 27: lean into the turn, stand, wheelie / stoppie, skid, crash
+          if (K.dyn) K.dyn(o, t, P, K); // opt-in kind dynamics (H2-E042)
+          if (o.plunge_off && V24.plungeDyn) V24.plungeDyn(o, t, P, K); // opt-in 3-D bridge plunge (H2-E042 pass B)
         }
         finish(o, t, P, K, S);
         hid(o, "_pz24", { t, P });
@@ -41198,16 +41200,18 @@
         if (!on || !S) { E.g.setAttribute("opacity", 0); E.back.setAttribute("opacity", 0); for (const L of Object.values(E.xl || {})) L.g.setAttribute("opacity", 0); return; }
         E.g.setAttribute("opacity", 1); E.back.setAttribute("opacity", 1); for (const L of Object.values(E.xl || {})) L.g.setAttribute("opacity", 1);
         const P = pose(o, t), K = E.K, D = { C: P.C, cam: [0, P.C.Hc, 0], front: [], back: [], fx: [], bg: [], lamp: lampState(o, t, P), cabD: K.cabin ? TPt(P.T, K.cabin)[2] : null };
-        // the ground shadow (stays on the ground when the body jumps)
-        const [xr, xf, zl, zr] = K.foot, sh = [[xf + 4, zr + 4], [xf + 4, zl - 4], [xr - 4, zl - 4], [xr - 4, zr + 4]].map(([x, z]) => P.gpt(x, z));
-        const lift = P.ground ? Math.max(0, P.ground[2]) : 0;
-        if (typeof M30E === "function" && M30E(S)) { // motion 30 (2026-11-22, H2-E018): a soft shadow, not a hard grey slab — a darker core inside the wheels + a faint wider falloff
-          const insX = (xf - xr) * 0.06, insZ = (zr - zl) * 0.14, core = [[xf - insX, zr - insZ], [xf - insX, zl + insZ], [xr + insX, zl + insZ], [xr + insX, zr - insZ]].map(([x, z]) => P.gpt(x, z));
-          const k = clamp(1 - lift / 300, 0.25, 1);
-          D.bg.push({ d: polyD(sh), fill: "#000", op: 0.07 * k, stroke: "none", sw: 0 });
-          D.bg.push({ d: polyD(core), fill: "#000", op: 0.13 * k, stroke: "none", sw: 0 });
-        } else D.bg.push({ d: polyD(sh), fill: "#000", op: 0.2 * clamp(1 - lift / 300, 0.25, 1), stroke: "none", sw: 0 });
-        if (K.beam && inRanges(o.lights, t) && o.beam !== false && !(o.wreck === true || (typeof o.wreck === "number" && t >= o.wreck))) { const b = K.beam, q = [[b[0], b[1] * 0.7], [b[0], -b[1] * 0.7], [b[0] + 320, -b[1] * 1.6], [b[0] + 320, b[1] * 1.6]].map(([x, z]) => P.gpt(x, z)); D.bg.push({ d: polyD(q), fill: "#fff2b0", op: 0.14, stroke: "none", sw: 0 }); }
+        // the ground shadow (stays on the ground when the body jumps; suppressed when plunging off a bridge deck)
+        if (!P._noGround) {
+          const [xr, xf, zl, zr] = K.foot, sh = [[xf + 4, zr + 4], [xf + 4, zl - 4], [xr - 4, zl - 4], [xr - 4, zr + 4]].map(([x, z]) => P.gpt(x, z));
+          const lift = P.ground ? Math.max(0, P.ground[2]) : 0;
+          if (typeof M30E === "function" && M30E(S)) { // motion 30 (2026-11-22, H2-E018): a soft shadow, not a hard grey slab — a darker core inside the wheels + a faint wider falloff
+            const insX = (xf - xr) * 0.06, insZ = (zr - zl) * 0.14, core = [[xf - insX, zr - insZ], [xf - insX, zl + insZ], [xr + insX, zl + insZ], [xr + insX, zr - insZ]].map(([x, z]) => P.gpt(x, z));
+            const k = clamp(1 - lift / 300, 0.25, 1);
+            D.bg.push({ d: polyD(sh), fill: "#000", op: 0.07 * k, stroke: "none", sw: 0 });
+            D.bg.push({ d: polyD(core), fill: "#000", op: 0.13 * k, stroke: "none", sw: 0 });
+          } else D.bg.push({ d: polyD(sh), fill: "#000", op: 0.2 * clamp(1 - lift / 300, 0.25, 1), stroke: "none", sw: 0 });
+          if (K.beam && inRanges(o.lights, t) && o.beam !== false && !(o.wreck === true || (typeof o.wreck === "number" && t >= o.wreck))) { const b = K.beam, q = [[b[0], b[1] * 0.7], [b[0], -b[1] * 0.7], [b[0] + 320, -b[1] * 1.6], [b[0] + 320, b[1] * 1.6]].map(([x, z]) => P.gpt(x, z)); D.bg.push({ d: polyD(q), fill: "#fff2b0", op: 0.14, stroke: "none", sw: 0 }); }
+        }
         const m = E.m;
         for (const pt of m.parts) { if (pt.when && !pt.when(o, t, P)) continue; const T = pt.T ? TT2(P.T, pt.T(o, t, P)) : P.T; addPart(D, pt.M, T, pt.mat, typeof pt.dec === "function" ? pt.dec(o, t, P) : pt.dec); }
         for (const L of m.lines || []) { if (L.when && !L.when(o, t, P)) continue; const T = L.T ? TT2(P.T, L.T(o, t, P)) : P.T; addLines(D, T, typeof L.pts === "function" ? L.pts(o, t, P) : L.pts, L.st); }
@@ -41929,6 +41933,8 @@
         for (const b of o._h27 || []) { const u = t - b.t; if (u >= 0 && u < 0.8) { const k = Math.exp(-u * 5) * Math.sin(u * 22); roll += b.sd * 7 * b.amp * k; pitch += 3 * b.amp * Math.exp(-u * 9) * Math.sin(Math.min(u, 0.14) / 0.14 * Math.PI); P.psi += -b.sd * 4 * b.amp * k; } } // motion 27 fix: a body hit = a wobble (roll + a kick of the front)
         P.roll = roll; P.pitch = pitch; if (pv) P.pv = pv;
         const sk = env27(o.skid, t); if (sk > 0) { const sd = (Array.isArray(o.skid) ? null : o.skid && o.skid.dir) ?? 1; P.psi += sd * 32 * sk; P.skid = sk; }
+        if (o.bent) { P.pitch += 5; P.c[1] -= 4 * P.kS; } // H2-E042: bent rear shocks after hard landing
+        for (const wb of [].concat(o.wobble || [])) { const a = wb.at ?? 0, d = wb.dur ?? 1.4, u = (t - a) / d; if (u >= 0 && u <= 1) { const env = Math.sin(Math.min(1, u * 5) * Math.PI * 0.5) * Math.pow(1 - u, 1.35), osc = Math.sin((t - a) * (wb.freq ?? 16) * 2 * Math.PI); P.steer += (wb.amp ?? 20) * env * osc; P.roll += (wb.roll ?? 12) * env * osc; P.psi += (wb.yaw ?? 8) * env * osc; P.skid = Math.max(P.skid || 0, 0.55 * env); } }
         if (t >= tc) { P.psi += (cr.spin ?? 25) * smooth(clamp((t - tc) / 0.9, 0, 1)); P.crashed = true; }
       }
       // tyre marks, dust, sparks
@@ -41943,12 +41949,12 @@
       // The seat point = the rider's HIP (poses bob 46); legs to the pegs / floor / pedals, hands to the bars, all measured from the machine;
       // toward / away from the camera a front / back figure (3-D limbs); the figure tilts with the machine's up axis on screen.
       const TW_PEG = { motorbike: [4, 20], police_bike: [4, 20], dirt_bike: [2, 24], scooter: [10, 19], bicycle: null };
-      function tw27Geo(K, o) { const Q = K.TW, sx = Q.pedal ? -15 : Q.step ? -13 : -12, hip = [sx, Q.seatY + 3], bars = Q.pedal ? [K.hd[0] - 3, K.hd[1] + 8] : [K.hd[0] - 6, K.hd[1] + 8]; return { hip, bars, peg: TW_PEG[o.kind] || [4, 20], pil: [-34, Q.seatY + 4], pilPeg: [-22, 22] }; }
+      function tw27Geo(K, o) { const Q = K.TW, sx = Q.hipX ?? (Q.pedal ? -15 : Q.step ? -13 : -12), hip = [sx, Q.seatY + 3], bOff = Q.barsOff || (Q.pedal ? [-3, 8] : [-6, 8]), bars = [K.hd[0] + bOff[0], K.hd[1] + bOff[1]]; return { hip, bars, peg: Q.peg || TW_PEG[o.kind] || [4, 20], pil: Q.pil || [-34, Q.seatY + 4], pilPeg: Q.pilPeg || [-22, 22] }; }
       const rel27 = (hip, p) => [p[0] - hip[0], hip[1] - p[1]]; // a local (x fwd, y up) point → figure units from the hip (y down)
       function tw27SidePose(K, o, sk, P, t, footDown) {
         const G = tw27Geo(K, o), Q = K.TW;
         if (sk === "pillion") { const h = G.pil, pg = rel27(h, G.pilPeg); return { lean: 10, bob: 46, ht: 2, legs: [{ ik: pg }, { ik: [pg[0] + 3, pg[1]] }], arms: [{ ik: [18, -24], elbow: "down" }, { ik: [20, -22], elbow: "down" }] }; }
-        const b = rel27(G.hip, G.bars), lean = Q.pedal ? 18 : Q.step ? 8 : Q.dirt ? 16 : 22;
+        const b = rel27(G.hip, G.bars), lean = Q.lean ?? (Q.pedal ? 18 : Q.step ? 8 : Q.dirt ? 16 : 22);
         let legs;
         if (Q.pedal) { const a = -(P.dist || 0) / Q.rR * 0.55, bb = [-2, 15]; legs = [0, 1].map((i) => { const aa = a + (i ? 0 : Math.PI); return { ik: rel27(G.hip, [bb[0] + 9 * Math.cos(aa), bb[1] + 9 * Math.sin(aa)]) }; }); }
         else { const pg = rel27(G.hip, G.peg); legs = [{ ik: [pg[0] - 2, pg[1]] }, { ik: pg }]; }
@@ -42181,7 +42187,7 @@
       if (VEH.combine) { const pa0 = VEH.combine.posAt; VEH.combine.posAt = (o, t, x, y) => { const r = pa0 ? pa0(o, t, x, y) : [x, y]; if (!o._v24) return r; const q = turnArc(o, t, rawAt(o, t)); return q; }; }
       if (VEH.cattle_trailer) { const pa1 = VEH.cattle_trailer.posAt; VEH.cattle_trailer.posAt = (o, t, x, y) => { if (o._v24 && o.tow && (objOf(o._stage, o.tow) || {})._v24) { const P = pose(o, t); if (!P.ground) return PJ(P.C, [P.c[0], 0, P.c[2] - KIND.cattle_trailer.halfW * P.kS]); } return pa1 ? pa1(o, t, x, y) : [x, y]; }; }
       for (const k of Object.keys(KIND)) if (VEH[k]) { const sk = KIND[k].seats; Object.defineProperty(VEH[k], "m24seats", { value: Object.keys(sk), enumerable: false, configurable: true }); }
-      V24 = { isMesh: (o) => !!(o && o._v24), eligible, rider, pathXY, pose, hv, swGeo, climbPts, point: point24, KIND };
+      V24 = { isMesh: (o) => !!(o && o._v24), eligible, rider, pathXY, pose, hv, swGeo, climbPts, point: point24, KIND, TW, twKind, tw27Extra };
       V24.kit = { v3, MV, MM, TT2, TPt, Tl, Tpiv, RYl, RZl, RXl, PJ, toW, loft, box, ring8, N8, circ, cylX, cylY, cylZ, tyre, plateXY, shift, mkM, onBand, quadOn, cab, interior, wheelSet, mirrorArm, lampQ, faceZ, addFlat, archPts, addPart, addLines, sortZ, flush, polyD, circD, ellD, doorVP, doorSideP, doorsOf, hid, PLASTIC, CHROME, TYRE, INT }; // H2-E039 engine pass A: the builders for a kind defined in a later module (99p_e039_humvee.js)
     }
   }
@@ -71070,5 +71076,1326 @@
     });
   }
   // ---- H2-E041 fix pass (stage) END
+
+  // ================================================================ H2-E042 ENGINE PASS A (stage, 2026-12-02, no motion level)
+  // Outlaw Biker kit — guide/vehicles.md "Cruiser & flatbed ramp (H2-E042)", guide/set-pieces.md "H2-E042 items (pass A)".
+  // Strictly additive (new kinds, object types & opt-in keys only — zero change to existing shots):
+  //   · 3-D vehicle `cruiser`: heavy custom outlaw motorcycle (wb 96, tall raked forks, wide bars, teardrop tank, V-twin / electric drive,
+  //     dual wrapped exhaust, removable leather saddlebags / crash bars / rack via `stripped`, `baffle`, `chalk` 3 bars on tank, `bent`,
+  //     `wobble` tank-slapper on landing, `rack_gun`). Works with motion-27 steps (`mount`/`dismount`/`jump`/`skid`/`wheelie`) + motion-52 `saddle52`.
+  //   · 3-D vehicle `flatbed_ramp`: highway flatbed tow truck with tilted steel rollback deck (`ramp: 0..1`, default 0.72) for Day 1 launch.
+  //   · `sight_hud { style: "green_dot" }`: crossbow green-dot optic HUD with drop stadia, breathing sway, heartbeat, hold & shot jolt.
+  //   · OBJ `bolt_cam`: Cold Open arrow-cam — close-up spinning steel crossbow bolt with white vanes, air-shear speed lines & passing wrecks.
+  //   · Workshop / story micro-objects: `weld_arc`, `lathe`, `stair_funnel`, `chalk_bars`, `ricochet`.
+  //   · `H2Stage.E042A.events(S)` → foley.mjs.
+  {
+    const f1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString();
+    const f2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 0).toString();
+    const f3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const hid42 = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); } catch (e) { /* frozen */ } return v; };
+    const rnd42 = (s) => (hash(String(s)) % 100003) / 100003;
+    const onRange42 = (r, t) => r === true || (typeof r === "number" ? t >= r : Array.isArray(r) && r.some((w) => Array.isArray(w) ? t >= w[0] && t <= (w[1] ?? 1e9) : t >= w));
+    const kv42 = (k, t, d0) => (k == null ? d0 : typeof k === "number" ? k : Array.isArray(k) ? keyAt(k, t, d0) : d0);
+
+    // ================================================================ 1. 3-D VEHICLE `cruiser` (Motion 27 two-wheeler extension)
+    if (V24 && V24.kit && V24.KIND && !V24.KIND.cruiser) {
+      const K3 = V24.kit, { TT2, Tl, Tpiv, RYl, RZl, loft, box, ring8, N8, circ, cylX, plateXY, shift, lampQ, wheelSet, cab, interior, mirrorArm, polyD, circD, PLASTIC, CHROME, TYRE } = K3;
+      const Q = {
+        wb: 96, rF: 19, rR: 18, tw: 9, seatY: 42, col: "#1f2125", lamp: "head", stand: 12,
+        head: [-22, 46], hipX: -14, peg: [16, 17], pil: [-37, 46], pilPeg: [-24, 20], barsOff: [-11, 10], lean: 4, cruiser: true,
+      };
+      if (V24.TW) V24.TW.cruiser = Q;
+      const xF = Q.wb / 2, xR = -Q.wb / 2, hd = [xF + Q.head[0], Q.rF + Q.head[1], 0];
+      const headT = (o, t, P) => Tpiv(RYl(-(P.steer || 0) * 1.15 * D2R), [hd[0], 0, 0]);
+      const Kc = {
+        twoW: true, TW: Q, L: Q.wb + Q.rF + Q.rR, W: 26, halfW: 13, foot: [xR - Q.rR, xF + Q.rF, -13, 13], wb: Q.wb, pivot: [0, 0, 0],
+        vib: 0.45, sinkDepth: 10, color: Q.col,
+        seats: { driver: [-14, Q.seatY - 12, 0], pillion: [-37, Q.seatY - 9, 0] },
+        seatPose: { driver: "tw_moto", pillion: "tw_pillion" }, front: [],
+        points: { front: [xF + Q.rF, Q.rF, 0], rear: [xR - Q.rR, Q.rR, 0], seat: [-14, Q.seatY, 0], bars: [hd[0] - 11, hd[1] + 10, 0], rearC: [xR, 0, 0], frontC: [xF, 0, 0] },
+        exhaust: { p: [xR - 10, Q.rR * 0.8, 10], back: 18, up: 0.35, size: 0.75 },
+        beam: [xF + 14, 24], smokeAt: [0, 30, 0], xF, xR, hd,
+        build(o) {
+          const col = o.color || (o.electric ? "#7c8288" : Q.col);
+          const stripped = !!o.stripped, elec = !!o.electric, baffled = !!o.baffle;
+          const parts = [], lines = [], steel = (c, w) => ({ col: c || "#2a2d31", w: w || 2.4, inkW: 1.6 });
+          const front = (M, mat, dec) => parts.push({ M, mat, dec, T: headT });
+          // tall raked dual front forks + triple tree + wide swept cruiser handlebars
+          const fork = [[xF, Q.rF, 0], [hd[0], hd[1], 0]];
+          lines.push({ pts: [fork.map((p) => [p[0], p[1], -5]), fork.map((p) => [p[0], p[1], 5])], st: steel(elec ? "#3c4046" : "#b8bfc6", 2.9), T: headT });
+          const bar = [[hd[0] - 12, hd[1] + 11, -28], [hd[0] - 4, hd[1] + 10, -11], [hd[0] - 2, hd[1] + 9, 0], [hd[0] - 4, hd[1] + 10, 11], [hd[0] - 12, hd[1] + 11, 28]];
+          lines.push({ pts: [bar], st: steel("#1b1d20", 2.5), T: headT });
+          // round headlamp + front cruiser fender
+          front(shift(cylX(5.8, -3.5, 3.5, 12), [hd[0] + 6, hd[1] - 5, 0]), { fill: elec ? "#2c3035" : "#222428", lw: 1.5 }, [
+            { p: circ(12, (a) => [3.7, Math.cos(a) * 4.8, Math.sin(a) * 4.8]).map((p) => [p[0] + hd[0] + 6, p[1] + hd[1] - 5, p[2]]), n: [1, 0, 0], role: "head", halo: 13, stroke: INK, sw: 0.6 },
+          ]);
+          front(plateXY([xF - Q.rF * 0.95, Q.rF * 1.48], [xF + Q.rF * 0.72, Q.rF * 1.4], 1.8, -4.8, 4.8), { fill: col, lw: 1.3 });
+          // sculpted teardrop fuel tank + optional 3 diagonal white chalk bars (Nora / Old Mac's silent bike)
+          const tankY = Q.seatY + 3;
+          const tDec = [];
+          if (o.chalk) {
+            for (const s of [-1, 1]) {
+              for (let k = 0; k < 3; k++) {
+                const bx = 2 + k * 5.2;
+                tDec.push({ p: [[bx, tankY - 1, s * 10.6], [bx + 3.2, tankY + 6.5, s * 10.6]], n: [0, 0, s], open: true, stroke: "#f6f4ee", sw: 2.0 });
+              }
+            }
+          } else {
+            for (const s of [-1, 1]) tDec.push({ p: [[2, tankY + 2, s * 10.4], [hd[0] - 10, tankY + 5.5, s * 10.4]], n: [0, 0, s], open: true, stroke: "#4a4f57", sw: 1.1 });
+          }
+          parts.push({
+            M: loft([
+              ring8(-4, hd[0] - 5, -9, 9, tankY - 7, 7, 3),
+              ring8(-2, hd[0] - 8, -10.4, 10.4, tankY + 3, 8, 5),
+              ring8(2, hd[0] - 12, -6.5, 6.5, tankY + 8.5, 6, 4),
+            ], N8),
+            mat: { fill: col, lw: 2.0 }, dec: tDec,
+          });
+          // low stepped cruiser saddle (driver scoop + pillion pad)
+          parts.push({ M: loft([ring8(-44, -2, -8, 8, Q.seatY - 3, 4, 6), ring8(-44, -4, -8.5, 8.5, Q.seatY + 2.5, 5, 7)], N8), mat: { fill: "#17181b", lw: 1.6 } });
+          // rear fender + tail lamp (red)
+          parts.push({ M: loft([ring8(xR - 2, -32, -7, 7, Q.rR + 10, 2, 7), ring8(xR + 2, -34, -6.5, 6.5, Q.seatY - 2, 3, 7)], N8), mat: { fill: col, lw: 1.6 }, dec: [lampQ(xR - 2.2, Q.rR + 12, Q.rR + 16.5, -4, 4, -1, "tail", 9)] });
+          // engine block: V-twin cylinders + round chrome air cleaner (or enclosed hybrid belt-drive casing when electric: true)
+          if (elec) {
+            parts.push({ M: box(-18, 20, Q.rR - 1, Q.seatY - 7, -8.5, 8.5, 4, 4), mat: { fill: "#2e3238", lw: 1.8 }, dec: [{ p: [[-10, Q.rR + 6, 8.7], [12, Q.rR + 6, 8.7], [12, Q.rR + 15, 8.7], [-10, Q.rR + 15, 8.7]], n: [0, 0, 1], fill: "#4b525a", stroke: INK, sw: 0.6 }] });
+          } else {
+            parts.push({
+              M: loft([ring8(-18, 22, -9.5, 9.5, Q.rR - 1, 5, 5), ring8(-14, 24, -8.5, 8.5, Q.seatY - 5, 6, 5)], N8),
+              mat: { fill: "#2e3136", lw: 1.8 },
+              dec: [
+                { p: circ(10, (a) => [4 + 6.2 * Math.cos(a), Q.rR + 13 + 6.2 * Math.sin(a), 9.7]), n: [0, 0, 1], fill: CHROME, stroke: INK, sw: 0.7 },
+                { p: [[-12, Q.rR + 8, 9.6], [16, Q.rR + 14, 9.6]], n: [0, 0, 1], open: true, stroke: "#6f767e", sw: 0.9 },
+                { p: [[-10, Q.rR + 16, 9.6], [18, Q.rR + 21, 9.6]], n: [0, 0, 1], open: true, stroke: "#6f767e", sw: 0.9 },
+              ],
+            });
+          }
+          // swing arm + twin rear shocks (sagged slightly when bent: true)
+          const shY = o.bent ? Q.seatY - 12 : Q.seatY - 7;
+          lines.push({ pts: [[[xR, Q.rR, -7], [-10, Q.rR + 4, -7]], [[xR, Q.rR, 7], [-10, Q.rR + 4, 7]], [[xR + 2, Q.rR + 2, -7], [-26, shY, -7]], [[xR + 2, Q.rR + 2, 7], [-26, shY, 7]]], st: steel("#2a2d31", 2.3) });
+          // dual wrapped exhaust pipes (skipped when electric: true)
+          if (!elec) {
+            const pCol = baffled ? "#464a50" : "#5c574d";
+            parts.push({ M: shift(cylX(3.3, xR - 10, 10, 10), [0, Q.rR * 0.78, 10.2]), mat: { fill: pCol, smooth: true, lw: 1.3 } });
+            parts.push({ M: shift(cylX(2.9, xR - 8, 8, 10), [0, Q.rR * 1.18, 10.4]), mat: { fill: pCol, smooth: true, lw: 1.2 } });
+            if (!baffled) {
+              // heat-wrap stripes along open pipes
+              lines.push({ pts: [[-36, -28, -20, -12, -4].map((x) => [[x, Q.rR * 0.65, 13.5], [x + 3, Q.rR * 0.95, 13.5]])].flat(), st: steel("#2c2a27", 1.1) });
+            }
+          }
+          // removable outlaw gear (hidden when stripped: true for Day 51-55 ten-metre bridge jump)
+          if (!stripped) {
+            // leather saddlebags flanking the rear wheel
+            for (const s of [-1, 1]) {
+              parts.push({
+                M: box(xR - 4, xR + 24, Q.rR + 4, Q.rR + 22, s > 0 ? 8.5 : -17.5, s > 0 ? 17.5 : -8.5, 3, 3),
+                mat: { fill: "#1b1c1f", lw: 1.5 },
+                dec: [{ p: [[xR - 2, Q.rR + 16, s * 17.7], [xR + 22, Q.rR + 16, s * 17.7]], n: [0, 0, s], open: true, stroke: "#484c52", sw: 1.0 }],
+              });
+            }
+            // front engine crash bars + rear steel luggage rack
+            lines.push({ pts: [[[22, Q.rR + 14, -17], [22, Q.rR - 1, -17], [16, Q.rR - 1, -9]], [[22, Q.rR + 14, 17], [22, Q.rR - 1, 17], [16, Q.rR - 1, 9]], [[xR - 8, Q.seatY - 1, -8], [xR - 8, Q.seatY - 1, 8], [-38, Q.seatY - 1, 8], [-38, Q.seatY - 1, -8]]], st: steel("#9ca3aa", 2.0) });
+            if (o.rack_gun) {
+              parts.push({ M: box(xR - 2, xR + 20, Q.rR + 21, Q.rR + 26, 9, 15, 1, 1), mat: { fill: "#383b40", lw: 1.2 } });
+            }
+          }
+          // spoked cruiser tyres (fat rear tyre)
+          const half = (x, r, steer, tw) => [{ x, r, w: tw / 2, z: tw / 4, steer, spokes: 8, rimK: 0.62 }, { x, r, w: tw / 2, z: -tw / 4, steer, spokes: 8, rimK: 0.62 }];
+          const wheels = wheelSet([...half(xF, Q.rF, 1, 7.6), ...half(xR, Q.rR, 0, 10.2)], o.tyre || TYRE, o.rims || "#b8bfc6");
+          for (const w of wheels) if (w.steer) w.headX = hd[0];
+          return {
+            parts, lines, wheels,
+            extra(E, o2, t, P, D) {
+              if (V24.tw27Extra) V24.tw27Extra(E, o2, t, P, D, Kc);
+              // open-pipe heavy exhaust puffs when unbaffled & running (Day 0-5 & Day 53-55 open throttle!)
+              if (!o2.baffle && !o2.electric && P.run && Math.abs(P.v) > 10) {
+                const ex = P.spt([xR - 12, Q.rR * 0.85, 11]);
+                for (let k = 0; k < 4; k++) {
+                  const age = (t * 2.8 + k / 4) % 1;
+                  D.fx.push({ d: circD([ex[0] - P.face * age * 46 * P.s, ex[1] - age * 14 * P.s], (3.2 + 9 * age) * P.s), fill: "#5a5d62", op: 0.42 * (1 - age), stroke: "none", sw: 0 });
+                }
+              }
+            },
+          };
+        },
+      };
+      V24.KIND.cruiser = Kc;
+      VEH.cruiser = {
+        L: Kc.L, seats: { driver: [-14, -46], pillion: [-37, -46] }, seatPose: { driver: "sit_chair", pillion: "sit_chair" },
+        wheels: [[-xF, Q.rR], [xF, Q.rF]], twoW: true,
+        crushGeo: { nose: xF + Q.rF + 4, tail: -xF - Q.rR - 4, wf: xF, wr: -xF, half: 12, cl: Kc.L / 2, ch: Q.rF + 6 },
+      };
+      Object.defineProperty(VEH.cruiser, "m24seats", { value: ["driver", "pillion"], enumerable: false, configurable: true });
+
+      // ================================================================ 2. 3-D VEHICLE `flatbed_ramp` (Day 1 flatbed tow-truck launch ramp)
+      if (!V24.KIND.flatbed_ramp) {
+        const W2 = 60, Lf = 450;
+        const rampDeg = (o, t) => clamp(kv42(o.ramp, t, 0.72), 0, 1) * 16.5;
+        const rampT = (o, t) => Tpiv(RZl(rampDeg(o, t) * D2R), [-185, 36, 0]); // tilts back edge down to ground, nose up
+        V24.KIND.flatbed_ramp = {
+          L: Lf, W: 2 * W2, halfW: W2, foot: [-222, 224, -W2, W2], wb: 266, pivot: [0, 0, 0], vib: 0.45, sinkDepth: 16, color: "#c97a24",
+          seats: { driver: [148, 52, -26], passenger: [148, 52, 26] }, seatPose: { driver: "drive", passenger: "sit_chair" }, front: [], cabin: [148, 76, 0],
+          points: { nose: [224, 34, 0], tail: [-222, 10, 0], roof: [148, 134, 0], ramp_foot: [-220, 4, 0], ramp_lip: [74, 88, 0], door: (o) => [146, 0, ((o._f0 ?? 1) > 0 ? 1 : -1) * (W2 + 14)] },
+          exhaust: { p: [84, 130, -W2 + 8], back: 8, up: 1.2 }, beam: [224, 48], smokeAt: [190, 68, 0],
+          build(o) {
+            const col = o.color || "#c97a24", parts = [], lines = [], steel = "#525860", dk = "#272a2e";
+            // chassis frame rails + cab bonnet + cab glass house + amber beacon bar
+            parts.push({ M: box(-198, 218, 22, 36, -W2 + 8, W2 - 8, 4, 4), mat: { fill: dk, lw: 1.5 } });
+            parts.push({
+              M: loft([ring8(168, 222, -W2 + 4, W2 - 4, 30, 8, 0), ring8(168, 218, -W2 + 5, W2 - 5, 74, 10, 0)], N8),
+              mat: { fill: col, lw: 1.8 },
+              dec: [
+                lampQ(221.8, 38, 52, -W2 + 8, -W2 + 20, 1, "head", 12), lampQ(221.8, 38, 52, W2 - 20, W2 - 8, 1, "head", 12),
+                { p: [[221.8, 38, -32], [221.8, 38, 32], [221.8, 66, 32], [221.8, 66, -32]], n: [1, 0, 0], fill: "#2b2f33", stroke: INK, sw: 0.7 },
+              ],
+            });
+            cab(parts, o, { x0: 94, x1: 170, w: W2 - 2, y0: 32, belt: 76, roof: 130, xr: 152, tum: 4, col, door: [104, 166], mull: [], rearGlass: true, gcf: 6, gcr: 2, roofC: col });
+            // amber roof beacon bar
+            parts.push({ M: box(118, 134, 130, 138, -28, 28, 2, 2), mat: { fill: "#2b2e33", lw: 1.3 }, dec: [{ p: [[120, 138.2, -25], [132, 138.2, -25], [132, 138.2, 25], [120, 138.2, 25]], n: [0, 1, 0], role: "amber", halo: 16 }] });
+            // tilted rollback steel flatbed deck (hinged near rear axle: tilts up at front, rear edge meets ground!)
+            parts.push({
+              M: box(-220, 84, 34, 44, -W2 - 2, W2 + 2, 2, 0),
+              T: rampT,
+              mat: { fill: steel, lw: 1.8 },
+              dec: [
+                { p: [[-216, 44.3, -W2 + 4], [80, 44.3, -W2 + 4], [80, 44.3, W2 - 4], [-216, 44.3, W2 - 4]], n: [0, 1, 0], fill: "#626972", stroke: INK, sw: 0.6 },
+                { p: [[-218, 36, W2 + 2.2], [82, 36, W2 + 2.2], [82, 43, W2 + 2.2], [-218, 43, W2 + 2.2]], n: [0, 0, 1], fill: "#d49a2a", stroke: INK, sw: 0.5 },
+                { p: [[-218, 36, -W2 - 2.2], [82, 36, -W2 - 2.2], [82, 43, -W2 - 2.2], [-218, 43, -W2 - 2.2]], n: [0, 0, -1], fill: "#d49a2a", stroke: INK, sw: 0.5 },
+              ],
+            });
+            // tapered steel tail ramp lip at back of rollback deck
+            parts.push({ M: plateXY([-238, 34], [-218, 42], 3.5, -W2, W2), T: rampT, mat: { fill: "#40454c", lw: 1.4 } });
+            // steel headboard + winch drum at front of bed
+            parts.push({ M: box(76, 84, 44, 96, -W2 + 4, W2 - 4, 1, 1), T: rampT, mat: { fill: dk, lw: 1.5 } });
+            for (const s of [-1, 1]) mirrorArm(parts, 162, 84, W2 + 4, s, PLASTIC);
+            interior(o, parts, lines, { rows: [{ x: 136 }], sz: 28, sw: 28, y0: 46, h: 40, dx0: 158, dx1: 168, dy: 76, dz: W2 - 6 });
+            const wheels = wheelSet([
+              { x: 164, r: 24, w: 20, z: W2 - 12, steer: 1, spokes: 6 }, { x: 164, r: 24, w: 20, z: -W2 + 12, steer: 1, spokes: 6 },
+              { x: -104, r: 24, w: 24, z: W2 - 14, spokes: 6 }, { x: -104, r: 24, w: 24, z: -W2 + 14, spokes: 6 },
+            ], o.tyre || TYRE, o.rims || "#aeb5bc");
+            return { parts, lines, wheels };
+          },
+        };
+        VEH.flatbed_ramp = { L: Lf, seats: { driver: [148, -60], passenger: [148, -60] }, wheels: [[-104, 24], [164, 24]] };
+        Object.defineProperty(VEH.flatbed_ramp, "m24seats", { value: ["driver", "passenger"], enumerable: false, configurable: true });
+        // always render flatbed_ramp in 3-D (no flat 2-D drawing)
+        const Fv = OBJ.vehicle, mkV = Fv.make;
+        Fv.make = (g, o, id) => { if (o && o.type === "vehicle" && o.kind === "flatbed_ramp" && o.mesh == null) hid42(o, "mesh", true); return mkV(g, o, id); };
+      }
+    }
+
+    // ================================================================ 3. `sight_hud { style: "green_dot" }` (Cold Open & Crossbow optic)
+    if (OBJ.sight_hud) {
+      const shPrev = OBJ.sight_hud, mk0 = shPrev.make, dr0 = shPrev.draw;
+      shPrev.make = (g, o, id) => {
+        if (!o || o.style !== "green_dot") return mk0(g, o, id);
+        const S = o._stage, host = S && S.cam && S.cam.parentNode, R = o.r ?? 440, cx = 960, cy = 540;
+        const svg = el("svg", { viewBox: "0 0 1920 1080", width: 1920, height: 1080 }, null);
+        try { svg.setAttribute("style", "position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;overflow:hidden"); (host || g).appendChild(svg); } catch (e) { g.appendChild(svg); }
+        const uid = "gd42_" + String(id || "s").replace(/[^a-zA-Z0-9_-]/g, "");
+        const defs = el("defs", {}, svg);
+        // dark optic tube bezel vignette
+        const vg = el("radialGradient", { id: uid + "vg", cx: 0.5, cy: 0.5, r: 0.5 }, defs);
+        for (const [of, c, a] of [[0.72, "#000", 0], [0.90, "#05120a", 0.52], [1, "#000", 0.96]]) el("stop", { offset: of, "stop-color": c, "stop-opacity": a }, vg);
+        const dotG = el("radialGradient", { id: uid + "dot", cx: 0.5, cy: 0.5, r: 0.5 }, defs);
+        const col = o.color || "#3cff72";
+        for (const [of, c, a] of [[0, "#eaffef", 1], [0.22, col, 0.95], [0.55, col, 0.35], [1, col, 0]]) el("stop", { offset: of, "stop-color": c, "stop-opacity": a }, dotG);
+        const hole = `M${cx - R},${cy} A${R},${R} 0 1,0 ${cx + R},${cy} A${R},${R} 0 1,0 ${cx - R},${cy} Z`;
+        el("circle", { cx, cy, r: R + 2, fill: `url(#${uid}vg)` }, svg);
+        // subtle emerald glass tint across lens
+        el("circle", { cx, cy, r: R, fill: "#10321b", opacity: 0.1 }, svg);
+        el("path", { d: `M-20,-20 L1940,-20 L1940,1100 L-20,1100 Z ${hole}`, fill: "#060708", "fill-rule": "evenodd" }, svg);
+        // matte hooded bezel ring
+        el("circle", { cx, cy, r: R + 6, fill: "none", stroke: "#1c2024", "stroke-width": 14 }, svg);
+        const rg = el("g", {}, svg);
+        // fine crossbow drop-reticle lines + horizontal stadia ticks (no numbers)
+        el("path", { d: `M${cx - R},${cy} L${cx - 56},${cy} M${cx + 56},${cy} L${cx + R},${cy} M${cx},${cy + 42} L${cx},${cy + R}`, stroke: "#0c0f0d", "stroke-width": 3.4, fill: "none", opacity: 0.85 }, rg);
+        let stadia = "";
+        for (const [dy, w] of [[42, 46], [96, 34], [156, 24], [220, 16]]) stadia += `M${cx - w},${cy + dy} L${cx + w},${cy + dy} `;
+        el("path", { d: stadia, stroke: "#0c0f0d", "stroke-width": 2.6, fill: "none", opacity: 0.85 }, rg);
+        // glowing green optic dot + soft bloom + small illuminated green ticks
+        const dg = el("g", {}, rg);
+        el("circle", { cx, cy, r: o.halo ?? 26, fill: `url(#${uid}dot)` }, dg);
+        el("circle", { cx, cy, r: o.dotR ?? 6.5, fill: col, stroke: "#d9ffe2", "stroke-width": 1.4 }, dg);
+        el("path", { d: `M${cx - 34},${cy} L${cx - 16},${cy} M${cx + 16},${cy} L${cx + 34},${cy} M${cx},${cy + 16} L${cx},${cy + 32}`, stroke: col, "stroke-width": 2.2, opacity: 0.85 }, dg);
+        const fl = el("rect", { x: 0, y: 0, width: 1920, height: 1080, fill: "#e6fff0", opacity: 0 }, svg);
+        return { svg, rg, dg, fl, greenDot: true, cx, cy };
+      };
+      shPrev.draw = (E, o, t, on, S) => {
+        if (!E || !E.greenDot) return dr0(E, o, t, on, S);
+        E.svg.setAttribute("opacity", on ? 1 : 0);
+        if (!on) return;
+        // breathing sway + heartbeat + breath hold + bolt-release jolt (matches rifle sight_hud grammar!)
+        const hold = (o.hold || []).some((r) => t >= r[0] && t <= r[1]);
+        const swayAmp = (o.sway ?? 18) * (hold ? 0.16 : 1);
+        let sx = swayAmp * Math.sin(t * 1.5), sy = swayAmp * 0.55 * Math.sin(t * 3.0 + 0.4);
+        if (o.bpm || o.beats) {
+          const beats = o.beats || (() => { const out = [], step = 60 / (o.bpm || 72); for (let bt = 0; bt < 30; bt += step) out.push(bt); return out; })();
+          for (const bt of beats) { const u = t - bt; if (u >= 0 && u < 0.28) sy -= (o.beat ?? 5) * (Math.exp(-u * 26) * Math.sin(u * 45)); }
+        }
+        let jx = 0, jy = 0, flOp = 0;
+        if (o.fire != null) {
+          const u = t - o.fire;
+          if (u >= 0 && u < 0.35) {
+            const k = Math.exp(-u * 14) * Math.sin(u * 38);
+            jy = -28 * k; jx = 8 * k;
+            if (o.flash && u < 0.08) flOp = 0.55 * (1 - u / 0.08);
+          }
+        }
+        E.rg.setAttribute("transform", `translate(${f1(sx + jx)},${f1(sy + jy)})`);
+        const pulse = 0.92 + 0.08 * Math.sin(t * 11);
+        E.dg.setAttribute("opacity", f3(pulse));
+        E.fl.setAttribute("opacity", f3(flOp));
+      };
+    }
+
+    // ================================================================ 4. OBJ `bolt_cam` (Cold Open Arrow-Cam tracking shot)
+    if (!OBJ.bolt_cam) {
+      OBJ.bolt_cam = {
+        make(g, o) {
+          const S = o._stage; if (o.front !== false && S && S.front && g.parentNode !== S.front) S.front.appendChild(g);
+          const root = el("g", {}, g);
+          const passG = el("g", {}, root);
+          const streaks = Array.from({ length: 18 }, () => el("path", { fill: "none", stroke: "#eef4f8", "stroke-linecap": "round", opacity: 0 }, root));
+          const boltG = el("g", {}, root);
+          // steel shaft + broadhead tip + 3 spinning white fletching vanes
+          const shadow = el("path", { fill: "none", stroke: "#0d0f12", "stroke-linecap": "round", opacity: 0.35 }, boltG);
+          const shaft = el("path", { fill: "#282c32", stroke: INK, "stroke-width": 2.4, "stroke-linejoin": "round" }, boltG);
+          const sheen = el("path", { fill: "none", stroke: "#9aa4ae", "stroke-width": 1.6, "stroke-linecap": "round", opacity: 0.8 }, boltG);
+          const tip = el("path", { fill: "#cfd6dc", stroke: INK, "stroke-width": 2.2, "stroke-linejoin": "round" }, boltG);
+          const tipEdge = el("path", { fill: "#f4f8fb", opacity: 0.85 }, boltG);
+          const vanes = Array.from({ length: 3 }, () => el("path", { fill: o.vanes || "#f5f4ee", stroke: INK, "stroke-width": 1.8, "stroke-linejoin": "round" }, boltG));
+          const wake = el("path", { fill: "none", stroke: "#e2edf4", "stroke-width": 3, "stroke-linecap": "round", opacity: 0 }, boltG);
+          const passEls = (o.pass || []).map((p) => ({
+            p,
+            g: el("g", { opacity: 0 }, passG),
+            body: null,
+          }));
+          for (const pe of passEls) {
+            const c = pe.p.color || "#3a4048";
+            // blurred wrecked car silhouette zipping past camera
+            el("path", { d: "M-240,40 L-230,-30 L-130,-95 L90,-95 L165,-30 L245,-15 L255,40 Z", fill: c, stroke: INK, "stroke-width": 3.5, "stroke-linejoin": "round" }, pe.g);
+            el("path", { d: "M-120,-84 L80,-84 L135,-34 L-160,-34 Z", fill: "#1b2228", opacity: 0.72 }, pe.g);
+          }
+          return { root, passEls, streaks, boltG, shadow, shaft, sheen, tip, tipEdge, vanes, wake };
+        },
+        draw(E, o, t, on) {
+          E.root.setAttribute("opacity", on ? 1 : 0);
+          if (!on) return;
+          const t0 = o.at ?? 0, dur = Math.max(0.2, o.dur ?? 2.0), u = clamp((t - t0) / dur, 0, 1);
+          if (t < t0 || (o.hit != null && t > o.hit + 0.08)) { E.root.setAttribute("opacity", 0); return; }
+          const dir = o.dir ?? 1, s = o.s ?? 1;
+          const x0 = o.from ? o.from[0] : (dir > 0 ? 520 : 1400), y0 = o.from ? o.from[1] : 560;
+          const x1 = o.to ? o.to[0] : (dir > 0 ? 1160 : 760), y1 = o.to ? o.to[1] : 510;
+          const cx = lerp(x0, x1, smooth(u)), cy = lerp(y0, y1, smooth(u)) + Math.sin(t * 28) * 3.5;
+          const ang = (o.ang ?? (Math.atan2(y1 - y0, x1 - x0) / D2R)) + Math.sin(t * 19) * 0.8;
+          // perspective bolt geometry: thicker near the tail (camera-close), tapering sharply forward to broadhead tip
+          E.boltG.setAttribute("transform", `translate(${f1(cx)},${f1(cy)}) rotate(${f2(ang)}) scale(${f2(s * dir)},${f2(s)})`);
+          E.shadow.setAttribute("d", "M-260,12 L190,4"); E.shadow.setAttribute("stroke-width", "12");
+          E.shaft.setAttribute("d", "M-240,-10 L145,-4.5 L145,4.5 L-240,10 Z");
+          E.sheen.setAttribute("d", "M-230,-4.5 L140,-2");
+          E.tip.setAttribute("d", "M140,-14 L216,0 L140,14 L154,0 Z");
+          E.tipEdge.setAttribute("d", "M154,-6 L210,0 L154,0 Z");
+          // 3 spinning white fletching vanes near tail (-230..-130)
+          const spin = t * (o.spin ?? 22);
+          for (let i = 0; i < 3; i++) {
+            const ph = spin + (i * Math.PI * 2) / 3, h = Math.sin(ph) * 44, vis = Math.abs(h) > 3;
+            E.vanes[i].setAttribute("opacity", vis ? f2(0.75 + 0.25 * Math.abs(Math.sin(ph))) : 0);
+            if (vis) E.vanes[i].setAttribute("d", `M-232,${f1(Math.sign(h) * 8)} L-214,${f1(h)} L-144,${f1(h * 0.78)} L-134,${f1(Math.sign(h) * 6)} Z`);
+          }
+          // trailing air-shear wake + background speed lines
+          E.wake.setAttribute("d", `M-246,-18 L-480,${f1(-24 + Math.sin(t * 40) * 4)} M-246,18 L-460,${f1(22 - Math.sin(t * 36) * 4)}`);
+          E.wake.setAttribute("opacity", "0.52");
+          const sp = (o.speed ?? 1) * 2600;
+          E.streaks.forEach((st, i) => {
+            const r1 = rnd42("bs" + i), r2 = rnd42("by" + i), len = 140 + 260 * r1;
+            const px = ((r1 * 2400 - dir * t * sp * (0.7 + 0.6 * r2)) % 2400 + 2400) % 2400 - 240;
+            const py = 120 + r2 * 840;
+            st.setAttribute("d", `M${f1(px)},${f1(py)} L${f1(px - dir * len)},${f1(py + (y1 - y0) * 0.04)}`);
+            st.setAttribute("stroke-width", f1(1.4 + 2.2 * r1));
+            st.setAttribute("opacity", f2(0.22 + 0.35 * r1));
+          });
+          // passing wrecked cars zipping past in foreground/midground
+          for (const pe of E.passEls) {
+            const pt0 = pe.p.t ?? 0.3, pd = pe.p.dur ?? 0.32, pu = (t - pt0) / pd;
+            if (pu < 0 || pu > 1) { pe.g.setAttribute("opacity", 0); continue; }
+            const px = lerp(dir > 0 ? 2260 : -340, dir > 0 ? -380 : 2300, pu);
+            const py = pe.p.y ?? 760, ps = pe.p.s ?? 1.45;
+            pe.g.setAttribute("opacity", f2(0.88 * Math.sin(pu * Math.PI)));
+            pe.g.setAttribute("transform", `translate(${f1(px)},${f1(py)}) scale(${f2(ps)})`);
+          }
+        },
+      };
+    }
+
+    // ================================================================ 5. WORKSHOP & STORY MICRO-OBJECTS
+    // ---- OBJ `weld_arc`: blinding blue-white welding arc + gravity-arcing sparks (Day 2, 5, 7, 23)
+    if (!OBJ.weld_arc) {
+      OBJ.weld_arc = {
+        make(g, o) {
+          const S = o._stage; if (o.front !== false && S && S.front && g.parentNode !== S.front) S.front.appendChild(g);
+          const root = el("g", {}, g), uid = "wa42_" + Math.floor(rnd42(String(o.id || "w") + (o.x || 0)) * 1e6);
+          const defs = el("defs", {}, root), gr = el("radialGradient", { id: uid }, defs);
+          for (const [of, c, a] of [[0, "#ffffff", 1], [0.2, "#bfe8ff", 0.85], [0.55, "#4da6ff", 0.35], [1, "#2a76ff", 0]]) el("stop", { offset: of, "stop-color": c, "stop-opacity": a }, gr);
+          const halo = el("circle", { fill: `url(#${uid})`, opacity: 0 }, root);
+          const core = el("path", { fill: "#ffffff", stroke: "#8ed4ff", "stroke-width": 1.2, opacity: 0 }, root);
+          const sparks = Array.from({ length: o.sparks ?? 16 }, () => el("path", { fill: "none", "stroke-linecap": "round", opacity: 0 }, root));
+          return { root, halo, core, sparks };
+        },
+        draw(E, o, t, on, S) {
+          const lit = on && onRange42(o.on ?? true, t);
+          if (!lit) { E.halo.setAttribute("opacity", 0); E.core.setAttribute("opacity", 0); E.sparks.forEach((e) => e.setAttribute("opacity", 0)); return; }
+          let x = o.x ?? 960, y = o.y ?? 640;
+          if (o.follow && S && S.actors && S.actors[o.follow]) {
+            const A = S.actors[o.follow], c = A.cur;
+            if (c && A.J && A.J.hand && A.J.hand[1]) {
+              const hs = (c.rideS || c.sNow || 1) * ((A.spec && A.spec.height) || 1), f = c.face || 1, h = A.J.hand[1], e = A.J.elbow[1];
+              const vx = h[0] - e[0], vy = h[1] - e[1], L = Math.hypot(vx, vy) || 1;
+              x = c.x + f * (h[0] + (vx / L) * 20) * hs; y = c.y + (h[1] + (vy / L) * 20) * hs;
+            }
+          }
+          const sc = (o.size ?? 1) * (o.s || (S ? scaleAt(S.plate, y, x) : 1));
+          const flk = 0.65 + 0.35 * Math.sin(t * 73) * Math.cos(t * 41);
+          E.halo.setAttribute("cx", f1(x)); E.halo.setAttribute("cy", f1(y)); E.halo.setAttribute("r", f1(58 * sc * (0.85 + 0.3 * flk))); E.halo.setAttribute("opacity", f2(0.82 * flk));
+          // spiky bright arc star
+          let sd = "";
+          for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + t * 9, r = (i % 2 ? 5.5 : 15 + 7 * flk) * sc; sd += (i ? "L" : "M") + f1(x + Math.cos(a) * r) + "," + f1(y + Math.sin(a) * r); }
+          E.core.setAttribute("d", sd + "Z"); E.core.setAttribute("opacity", f2(0.95));
+          E.sparks.forEach((sp, i) => {
+            const r1 = rnd42("ws1" + i), r2 = rnd42("ws2" + i), cyc = 0.28 + 0.32 * r1, age = ((t + r2 * 2) % cyc) / cyc;
+            const ang = -Math.PI * (0.1 + 0.8 * r2) + (r1 - 0.5) * 1.1, spd = (75 + 145 * r1) * sc;
+            const px = x + Math.cos(ang) * spd * age, py = y + Math.sin(ang) * spd * age + 190 * sc * age * age;
+            const vx = Math.cos(ang) * spd * 0.045, vy = (Math.sin(ang) * spd + 380 * sc * age) * 0.045;
+            sp.setAttribute("d", `M${f1(px)},${f1(py)} L${f1(px - vx)},${f1(py - vy)}`);
+            sp.setAttribute("stroke", age < 0.35 ? "#fff6cc" : "#ff9b2e");
+            sp.setAttribute("stroke-width", f1(Math.max(1, 2.2 * sc * (1 - age * 0.6))));
+            sp.setAttribute("opacity", f2(0.92 * (1 - age)));
+          });
+        },
+      };
+    }
+
+    // ---- OBJ `lathe`: muffled benchtop metal lathe turning steel bolts (Day 11)
+    if (!OBJ.lathe) {
+      OBJ.lathe = {
+        make(g, o) {
+          const root = el("g", {}, g);
+          const S = o._stage; if (S) { const ob = S.objs.find((x) => x.o === o); if (ob) ob.sortable = true; }
+          const col = o.color || "#4f6268";
+          // bench + lathe bed + headstock + tailstock + chuck + spinning steel rod
+          el("path", { d: "M-62,0 L-62,-44 L62,-44 L62,0 L54,0 L54,-36 L-54,-36 L-54,0 Z", fill: "#59483a", stroke: INK, "stroke-width": 1.8, "stroke-linejoin": "round" }, root);
+          el("path", { d: "M-52,-44 L52,-44 L52,-54 L-52,-54 Z", fill: "#383d42", stroke: INK, "stroke-width": 1.6 }, root);
+          el("path", { d: "M-52,-54 L-52,-82 L-24,-82 L-22,-54 Z", fill: col, stroke: INK, "stroke-width": 1.8, "stroke-linejoin": "round" }, root);
+          el("path", { d: "M34,-54 L34,-74 L50,-74 L50,-54 Z", fill: col, stroke: INK, "stroke-width": 1.6 }, root);
+          const chuck = el("path", { d: "M-22,-74 L-12,-74 L-12,-60 L-22,-60 Z", fill: "#8f98a0", stroke: INK, "stroke-width": 1.4 }, root);
+          const rod = el("path", { d: "M-12,-68.5 L34,-68.5 L34,-65.5 L-12,-65.5 Z", fill: "#c6ced6", stroke: INK, "stroke-width": 1.0 }, root);
+          const carriage = el("path", { d: "M-2,-52 L14,-52 L14,-64 L-2,-64 Z", fill: "#2d3236", stroke: INK, "stroke-width": 1.4 }, root);
+          const chips = Array.from({ length: 6 }, () => el("path", { fill: "none", stroke: "#d9e4ec", "stroke-width": 1.2, "stroke-linecap": "round", opacity: 0 }, root));
+          const tarp = o.tarp ? el("path", { d: "M-70,-112 Q0,-120 70,-112 L74,-52 Q66,-58 60,-46 L-60,-46 Q-66,-58 -74,-52 Z", fill: "#4b5a4e", "fill-opacity": 0.42, stroke: INK, "stroke-width": 1.8, "stroke-linejoin": "round" }, root) : null;
+          return { root, chuck, rod, carriage, chips, tarp };
+        },
+        draw(E, o, t, on, S) {
+          E.root.setAttribute("opacity", on ? 1 : 0);
+          if (!on) return;
+          const x = o.x ?? 960, y = o.y ?? 800, sc = o.s || (S ? scaleAt(S.plate, y, x) : 1), f = o.face || 1;
+          const run = onRange42(o.run ?? true, t);
+          const vib = run ? Math.sin(t * 95) * 0.6 : 0;
+          E.root.setAttribute("transform", `translate(${f1(x)},${f1(y + vib)}) scale(${f2(sc * f)},${f2(sc)})`);
+          const dx = run ? Math.sin(t * 1.4) * 14 : 0;
+          E.carriage.setAttribute("transform", `translate(${f1(dx)},0)`);
+          E.chips.forEach((c, i) => {
+            if (!run) { c.setAttribute("opacity", 0); return; }
+            const r = rnd42("lc" + i), age = ((t * 3.1 + r * 3) % 1), cx = 6 + dx + (r - 0.5) * 28 * age, cy = -66 - 16 * age + 34 * age * age;
+            c.setAttribute("d", `M${f1(cx)},${f1(cy)} L${f1(cx + 3)},${f1(cy + 2)}`);
+            c.setAttribute("opacity", f2(0.85 * (1 - age)));
+          });
+          hid42(o, "_z", o.z ?? y);
+        },
+      };
+    }
+
+    // ---- OBJ `stair_funnel`: tangled scrap bike frames & wire forming a 1-body-wide stairwell choke (Day 9 & 13)
+    if (!OBJ.stair_funnel) {
+      OBJ.stair_funnel = {
+        make(g, o) {
+          const root = el("g", {}, g);
+          const n = Math.max(2, o.n ?? 4);
+          const a = o.from || [640, 860], b = o.to || [1060, 560], sc = o.s ?? 1;
+          for (let i = 0; i < n; i++) {
+            const u = i / Math.max(1, n - 1), px = lerp(a[0], b[0], u), py = lerp(a[1], b[1], u), side = i % 2 ? 1 : -1;
+            const fg = el("g", { transform: `translate(${f1(px)},${f1(py)}) rotate(${f1(side * (18 + 14 * rnd42("sf" + i)))}) scale(${f2(sc)})` }, root);
+            // scrap motorcycle frame tubes + bent wheel rim
+            el("circle", { cx: side * 26, cy: -14, r: 22, fill: "none", stroke: "#2b2e33", "stroke-width": 4.2 }, fg);
+            el("circle", { cx: side * 26, cy: -14, r: 17, fill: "none", stroke: "#6c737a", "stroke-width": 1.6 }, fg);
+            el("path", { d: `M${side * 26},-14 L${-side * 18},-34 L${side * 8},-52 L${side * 34},-44 Z M${-side * 18},-34 L${-side * 28},2`, fill: "none", stroke: INK, "stroke-width": 4.4, "stroke-linecap": "round", "stroke-linejoin": "round" }, fg);
+            el("path", { d: `M${side * 26},-14 L${-side * 18},-34 L${side * 8},-52 L${side * 34},-44 Z M${-side * 18},-34 L${-side * 28},2`, fill: "none", stroke: "#5d646b", "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round" }, fg);
+          }
+          // coiled barbed wire tying frames across the stair edges
+          let wd = "";
+          for (let k = 0; k < 18; k++) { const u = k / 17, x = lerp(a[0], b[0], u), y = lerp(a[1], b[1], u) - 24 * sc; wd += (k ? "L" : "M") + f1(x + (k % 2 ? 18 : -18) * sc) + "," + f1(y + (k % 3 - 1) * 10 * sc); }
+          el("path", { d: wd, fill: "none", stroke: "#2d3136", "stroke-width": 1.8, "stroke-dasharray": "6,4" }, root);
+          return { root, a, b };
+        },
+        draw(E, o, t, on) {
+          E.root.setAttribute("opacity", on ? 1 : 0);
+          if (!on) return;
+          const sh = onRange42(o.shake, t) ? Math.sin(t * 42) * 2.5 : 0;
+          E.root.setAttribute("transform", sh ? `translate(${f1(sh)},${f1(sh * 0.4)})` : "");
+          hid42(o, "_z", o.z ?? Math.max(E.a[1], E.b[1]));
+        },
+      };
+    }
+
+    // ---- OBJ `chalk_bars`: three parallel diagonal white chalk marks — Black Pines safe-road sign (Day 5–60)
+    if (!OBJ.chalk_bars) {
+      OBJ.chalk_bars = {
+        make(g, o) {
+          const root = el("g", {}, g), col = o.color || "#f4f2ec";
+          const bars = [-16, 0, 16].map((dx, i) => ({
+            main: el("path", { d: `M${dx - 6},22 L${dx + 8},-22`, fill: "none", stroke: col, "stroke-width": 6.4, "stroke-linecap": "round", "stroke-dasharray": "48", "stroke-dashoffset": "0" }, root),
+            dust: el("path", { d: `M${dx - 4},19 L${dx + 9},-19`, fill: "none", stroke: "#ffffff", "stroke-width": 2.2, "stroke-linecap": "round", opacity: 0.55 }, root),
+            i,
+          }));
+          return { root, bars };
+        },
+        draw(E, o, t, on) {
+          E.root.setAttribute("opacity", on ? 1 : 0);
+          if (!on) return;
+          const x = o.x ?? 960, y = o.y ?? 540, s = o.s ?? 1, rot = o.rot ?? 0;
+          E.root.setAttribute("transform", `translate(${f1(x)},${f1(y)}) rotate(${f1(rot)}) scale(${f2(s)})`);
+          if (o.draw) {
+            const a = o.draw.at ?? 0, d = Math.max(0.2, o.draw.dur ?? 1.2);
+            E.bars.forEach((b, i) => {
+              const u = clamp((t - (a + (i * d) / 3)) / (d / 3), 0, 1);
+              b.main.setAttribute("stroke-dashoffset", f1(48 * (1 - u)));
+              b.dust.setAttribute("opacity", f2(0.55 * u));
+            });
+          }
+          hid42(o, "_z", o.z ?? y);
+        },
+      };
+    }
+
+    // ---- OBJ `ricochet`: metallic bullet ricochet spark burst + bouncing streak off car hoods / rock (Day 1, 41, 49)
+    if (!OBJ.ricochet) {
+      OBJ.ricochet = {
+        make(g, o) {
+          const S = o._stage; if (o.front !== false && S && S.front && g.parentNode !== S.front) S.front.appendChild(g);
+          const root = el("g", {}, g);
+          const items = (o.hits || []).map((h, i) => ({
+            h,
+            flash: el("circle", { fill: "#fff7c8", opacity: 0 }, root),
+            streak: el("path", { fill: "none", stroke: h.color || "#ffbe4a", "stroke-linecap": "round", opacity: 0 }, root),
+            sparks: Array.from({ length: 7 }, () => el("path", { fill: "none", stroke: "#ffd86b", "stroke-linecap": "round", opacity: 0 }, root)),
+            i,
+          }));
+          return { root, items };
+        },
+        draw(E, o, t, on) {
+          E.root.setAttribute("opacity", on ? 1 : 0);
+          if (!on) return;
+          for (const it of E.items) {
+            const h = it.h, a = t - (h.t ?? 0), dur = h.dur ?? 0.28;
+            if (a < 0 || a > dur) { it.flash.setAttribute("opacity", 0); it.streak.setAttribute("opacity", 0); it.sparks.forEach((e) => e.setAttribute("opacity", 0)); continue; }
+            const u = a / dur, sz = h.size ?? 1, dir = h.dir ?? 1, x = h.x ?? 960, y = h.y ?? 700;
+            it.flash.setAttribute("cx", f1(x)); it.flash.setAttribute("cy", f1(y)); it.flash.setAttribute("r", f1((14 * (1 - u) + 3) * sz)); it.flash.setAttribute("opacity", f2(a < 0.06 ? 0.95 : 0.7 * (1 - u)));
+            // ricochet tracer glancing upward off metal hood
+            const ang = (h.ang ?? -26) * D2R, d0 = u * 110 * sz, d1 = Math.min(180 * sz, d0 + 68 * sz * (1 - u * 0.5));
+            it.streak.setAttribute("d", `M${f1(x + dir * Math.cos(ang) * d0)},${f1(y + Math.sin(ang) * d0)} L${f1(x + dir * Math.cos(ang) * d1)},${f1(y + Math.sin(ang) * d1)}`);
+            it.streak.setAttribute("stroke-width", f1(2.6 * sz * (1 - u * 0.6)));
+            it.streak.setAttribute("opacity", f2(0.95 * (1 - u)));
+            it.sparks.forEach((sp, k) => {
+              const r = rnd42(`rc${it.i}_${k}`), sa = -Math.PI * (0.08 + 0.84 * r), spd = (65 + 110 * r) * sz;
+              const sx = x + Math.cos(sa) * spd * u, sy = y + Math.sin(sa) * spd * u + 140 * sz * u * u;
+              sp.setAttribute("d", `M${f1(sx)},${f1(sy)} L${f1(sx - Math.cos(sa) * 10 * sz)},${f1(sy - Math.sin(sa) * 10 * sz)}`);
+              sp.setAttribute("stroke-width", f1(1.8 * sz * (1 - u * 0.5)));
+              sp.setAttribute("opacity", f2(0.9 * (1 - u)));
+            });
+          }
+        },
+      };
+    }
+
+    // ================================================================ 6. FOLEY EVENTS (`H2Stage.E042A.events(S)`)
+    function events42A(S) {
+      const out = [];
+      if (!S) return out;
+      for (const ob of S.objs || []) {
+        const o = ob.o; if (!o) continue;
+        if (o.type === "bolt_cam") out.push({ T: o.at ?? 0, g: "arrow-flight", vol: 0.95, why: "bolt_cam whoosh", key: (o.id || "bc") + "_fl", x: 960 });
+        if (o.type === "weld_arc") {
+          const wins = Array.isArray(o.on) ? o.on : [[0, S.shotDur || 4]];
+          for (const w of wins) if (Array.isArray(w)) out.push({ T: w[0], g: "arc-crackle", vol: 0.72, why: "welding arc crackle", key: (o.id || "wa") + "_" + w[0], x: o.x ?? 960 });
+        }
+        if (o.type === "ricochet") {
+          for (const h of o.hits || []) out.push({ T: h.t ?? 0, g: "lk-ricochet", vol: 0.78, why: "bullet ricochet off steel", key: `rc_${h.t}_${h.x}`, x: h.x ?? 960 });
+        }
+        if (o.type === "vehicle" && o.kind === "cruiser") {
+          for (const wb of [].concat(o.wobble || [])) out.push({ T: wb.at ?? 0, g: "cp-scrape-metal", vol: 0.78, why: "cruiser landing wobble skid", key: (o.id || "cr") + "_wb_" + (wb.at ?? 0), x: o.x ?? 960 });
+        }
+      }
+      return out;
+    }
+    window.H2Stage = window.H2Stage || {};
+    window.H2Stage.E042A = { events: events42A };
+  }
+  // ---- H2-E042 engine pass A (stage) END
+
+  // ================================================================ H2-E042 ENGINE PASS B · 2. ARMORED PICKUP + BAY BRIDGE PLUNGE (stage, 2026-12-02)
+  // Day 49–55 Mile 90 tollbooth & Cape Harrow Bay Bridge Mass Kill #2 (~600 dead + 2 armored pickups into deep sea) — guide/vehicles.md & guide/set-pieces.md.
+  // Strictly opt-in (new opt-in keys on `pickup` + `plunge_off` + OBJ `guardrail_ramp` + crowd `pour_off`): zero change on any existing shot.
+  //   · `pickup` opt-in keys: `armored?: true` (welded flank plates, bull-bar ram bumper, windscreen rebar, rollbar),
+  //     `hatch?: 0..1 | [[t, v]]` (roof hatch ring + hinged lid + waist-up `seat: "hatch"` for Rafe's roof-hatch rifleman!),
+  //     `flood?: [[t0, t1]]` (twin blinding roof floodlights for Day 49 Mile 90 tollbooth).
+  //   · OBJ `guardrail_ramp`: `{ type: "guardrail_ramp", x, y, s?, face?, len? (4.0), h? (0.55), w? (0.6), built?: 0..1 | [[t, 0..1]] }`
+  //     — 4 m knee-high 60 cm narrow launch ramp of two parallel highway guardrail beams bolted on iron wedges at the bridge lip.
+  //   · Vehicle `plunge_off`: `{ at, dur? (1.8), vx? (180), vy0? (55), g? (680), roll? (155), pitch? (-64), yaw? (46), wheel_trip?: true,
+  //     reverse_shove?: true, water_y?: 980, splash?: true }` — 3-D vehicle trips one wheel on ramp / gets shoved, tumbles BELOW ground into sea + huge splash!
+  //   · Crowd `pour_off`: `{ lip_x, dir? (1), water_y (960), vx? (140), g? (980), spread_x? (50), over_vehicle?: "<id>", splash?: true, frac? (1) }`
+  //     — 600 sprinting dead pour over truck hoods & cascade off the broken concrete lip like a grey waterfall into deep ocean waves + splash crowns!
+  {
+    const f1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString();
+    const f2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 0).toString();
+    const f3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const hidP = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); } catch (e) { /* frozen */ } return v; };
+    const frP = (s) => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
+    const kvP = (k, t, d0) => (k == null ? d0 : typeof k === "number" ? k : Array.isArray(k) ? keyAt(k, t, d0) : d0);
+    const onRngP = (r, t) => r === true || (typeof r === "number" ? t >= r : Array.isArray(r) && r.some((w) => Array.isArray(w) ? t >= w[0] && t <= (w[1] ?? 1e9) : t >= w));
+
+    // ================================================================ 1. ARMORED PICKUP + ROOF HATCH SEAT (opt-in wrapper on V24.KIND.pickup)
+    if (V24 && V24.kit && V24.KIND && V24.KIND.pickup && !V24.KIND.pickup._e42Arm) {
+      const K3 = V24.kit, { TT2, Tl, Tpiv, RZl, box, cylY, shift, circD, lampQ } = K3;
+      const KP = V24.KIND.pickup, build0 = KP.build;
+      const W2 = KP.halfW || 55, RX = 14, RY = 112, RIM = 118;
+      // add opt-in hatch seat + point + waist-up riderCut (zero impact on shots that don't use seat: "hatch")
+      KP.seats = { ...KP.seats, hatch: [RX, 64, 0] };
+      KP.seatPose = { ...(KP.seatPose || {}), hatch: "stand" };
+      KP.front = [...(KP.front || []), "hatch"];
+      KP.points = { ...(KP.points || {}), hatch: [RX, RIM, 0] };
+      if (VEH.pickup) {
+        VEH.pickup.seats = { ...(VEH.pickup.seats || {}), hatch: [RX, -64] };
+        VEH.pickup.front = [...(VEH.pickup.front || []), ...(VEH.pickup.front && VEH.pickup.front.includes("hatch") ? [] : ["hatch"])];
+        const prevCut = VEH.pickup.riderCut;
+        VEH.pickup.riderCut = (o, sk, t) => (sk === "hatch" ? { y: -RIM } : prevCut ? prevCut(o, sk, t) : null);
+        const curSeats = VEH.pickup.m24seats || Object.keys(KP.seats);
+        if (!curSeats.includes("hatch")) Object.defineProperty(VEH.pickup, "m24seats", { value: [...curSeats, "hatch"], enumerable: false, configurable: true });
+      }
+      const hatchOpen = (o, t) => {
+        if (o.hatch != null) return clamp(kvP(o.hatch, t, 1), 0, 1);
+        const S = o._stage;
+        return S && S.list && S.list.some((A) => A.ride === o.id && A.seat === "hatch") ? 1 : 0;
+      };
+      KP.build = function (o) {
+        const res = build0.call(this, o);
+        const wantHatch = o.hatch != null || (o._stage && o._stage.list && o._stage.list.some((A) => A.ride === o.id && A.seat === "hatch"));
+        if (!o.armored && !wantHatch && !o.flood) return res;
+        const { parts, lines } = res, dk = "#272a2f", plate = "#3c4148";
+        if (o.armored) {
+          // heavy steel bull-bar ram bumper up front
+          parts.push({ M: box(154, 168, 22, 42, -W2 - 3, W2 + 3, 3, 0), mat: { fill: dk, lw: 1.7 } });
+          lines.push({ pts: [[[166, 42, -40], [166, 66, -40], [166, 66, 40], [166, 42, 40]], [[166, 54, -40], [166, 54, 40]]], st: { col: dk, w: 2.4, inkW: 1.2 } });
+          // bolted steel flank armour panels over cab doors & pickup bed
+          for (const s of [-1, 1]) {
+            const z0 = s > 0 ? W2 - 0.5 : -W2 - 4.5, z1 = s > 0 ? W2 + 4.5 : -W2 + 0.5;
+            parts.push({ M: box(-146, 68, 28, 70, z0, z1, 2, 2), mat: { fill: plate, lw: 1.6 }, dec: [{ p: [[-140, 48, s * (W2 + 4.8)], [62, 48, s * (W2 + 4.8)]], n: [0, 0, s], open: true, stroke: dk, sw: 1.2 }] });
+          }
+          // welded steel windscreen bars + bed rollbar
+          lines.push({ pts: [[[68, 76, -34], [46, 108, -34]], [[68, 76, 0], [46, 108, 0]], [[68, 76, 34], [46, 108, 34]], [[-16, 72, -W2 + 6], [-16, 114, -W2 + 12], [-16, 114, W2 - 12], [-16, 72, W2 - 6]]], st: { col: dk, w: 2.1, inkW: 1.0 } });
+        }
+        if (wantHatch) {
+          // circular steel roof-hatch ring + hinged lid (for Rafe's roof-hatch rifleman)
+          parts.push({
+            M: shift(cylY(22, RY - 1, RIM, 14), [RX, 0, 0]),
+            mat: { fill: plate, lw: 1.5 },
+            dec: [{ p: Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * Math.PI * 2; return [RX + 18 * Math.cos(a), RIM + 0.4, 18 * Math.sin(a)]; }), n: [0, 1, 0], fill: "#101215", stroke: INK, sw: 0.5 }],
+          });
+          parts.push({
+            when: (o2, t) => hatchOpen(o2, t) > 0.02,
+            M: shift(cylY(18, -1.5, 1.5, 12), [18, 0, 0]),
+            T: (o2, t) => TT2(Tl([RX - 18, RIM + 1.5, 0]), Tpiv(RZl(hatchOpen(o2, t) * 102 * D2R), [0, 0, 0])),
+            mat: { fill: plate, lw: 1.4 },
+          });
+        }
+        if (o.flood || o.armored) {
+          // twin roof floodlight pods at front brow of cab roof
+          parts.push({
+            M: box(28, 38, RY, RY + 7, -32, 32, 2, 2),
+            mat: { fill: dk, lw: 1.3 },
+            dec: [lampQ(38.3, RY + 1, RY + 6, -28, -14, 1, "head", 14), lampQ(38.3, RY + 1, RY + 6, 14, 28, 1, "head", 14)],
+          });
+        }
+        const ex0 = res.extra;
+        res.extra = (E, o2, t, P, D) => {
+          if (ex0) ex0(E, o2, t, P, D);
+          if (onRngP(o2.flood, t)) {
+            for (const z of [-21, 21]) {
+              const p = P.spt([40, RY + 3.5, z]);
+              D.fx.push({ d: circD(p, 24 * P.s), fill: "#fffbe0", op: 0.34, stroke: "none", sw: 0 });
+              D.fx.push({ d: circD(p, 10 * P.s), fill: "#ffffff", op: 0.78, stroke: "none", sw: 0 });
+            }
+          }
+        };
+        return res;
+      };
+      KP._e42Arm = true;
+      // allow face turns for roof-hatch rifleman
+      HOOKS.onJoints("e042b_pickup_hatch", (A, st, t, depth, J) => {
+        if (!A || !st || A.seat !== "hatch" || typeof A.ride !== "string") return J;
+        const S = CUR; if (!S) return J;
+        const ob = (S.objs || []).find((x) => x.o && x.o.type === "vehicle" && x.o.id === A.ride && x.o.kind === "pickup");
+        if (!ob) return J;
+        const fs = (A.do || []).filter((q) => q.face !== undefined && q.t <= t);
+        if (fs.length) st.face = fs[fs.length - 1].face;
+        return J;
+      });
+    }
+
+    // ================================================================ 2. OBJ `guardrail_ramp` (Day 51/55 4 m × 60 cm twin-beam ramp)
+    if (!OBJ.guardrail_ramp) {
+      OBJ.guardrail_ramp = {
+        make(g, o) {
+          const root = el("g", {}, g);
+          const S = o._stage; if (S) { const ob = S.objs.find((x) => x.o === o); if (ob) ob.sortable = true; }
+          const wedges = el("path", { fill: "#3e444b", stroke: INK, "stroke-width": 1.8, "stroke-linejoin": "round" }, root);
+          const beamFar = el("path", { fill: "#7d858e", stroke: INK, "stroke-width": 1.8, "stroke-linejoin": "round" }, root);
+          const beamNear = el("path", { fill: "#9aa2ab", stroke: INK, "stroke-width": 2.0, "stroke-linejoin": "round" }, root);
+          const corrug = el("path", { fill: "none", stroke: "#505760", "stroke-width": 1.4, "stroke-linecap": "round" }, root);
+          const bolts = el("g", {}, root);
+          const boltEls = Array.from({ length: 6 }, () => el("circle", { r: 2.4, fill: "#282c31", stroke: INK, "stroke-width": 0.8 }, bolts));
+          return { root, wedges, beamFar, beamNear, corrug, boltEls };
+        },
+        draw(E, o, t, on, S) {
+          E.root.setAttribute("opacity", on ? 1 : 0);
+          if (!on) return;
+          const x = o.x ?? 1160, y = o.y ?? 720, f = o.face ?? 1, sc = o.s || (S ? scaleAt(S.plate, y, x) : 1);
+          const ppm = 55.6 * sc;
+          const Lpx = (o.len ?? 4.0) * ppm, Hpx = (o.h ?? 0.55) * ppm, Wpx = (o.w ?? 0.6) * ppm;
+          const built = clamp(kvP(o.built, t, 1), 0, 1);
+          const x0 = x - f * Lpx, x1 = x, y0 = y, y1 = y - Hpx;
+          const dxF = -f * Wpx * 0.25, dyF = -Wpx * 0.42; // 3-D foreshortened far beam offset
+          // iron wedges under the launch lip (appear at built >= 0.25)
+          if (built >= 0.25) {
+            const xw0 = lerp(x0, x1, 0.55), yw0 = lerp(y0, y1, 0.55);
+            E.wedges.setAttribute("d", `M${f1(xw0)},${f1(y0)} L${f1(x1)},${f1(y0)} L${f1(x1)},${f1(y1)} L${f1(xw0)},${f1(yw0)} Z M${f1(xw0 + dxF)},${f1(y0 + dyF)} L${f1(x1 + dxF)},${f1(y0 + dyF)} L${f1(x1 + dxF)},${f1(y1 + dyF)} Z`);
+            E.wedges.setAttribute("opacity", f2(clamp((built - 0.2) / 0.25, 0, 1)));
+          } else E.wedges.setAttribute("opacity", 0);
+          // far guardrail beam (built >= 0.5)
+          const th = Math.max(4, 7 * sc);
+          if (built >= 0.5) {
+            E.beamFar.setAttribute("d", `M${f1(x0 + dxF)},${f1(y0 + dyF)} L${f1(x1 + dxF)},${f1(y1 + dyF)} L${f1(x1 + dxF)},${f1(y1 + dyF + th)} L${f1(x0 + dxF)},${f1(y0 + dyF + th)} Z`);
+            E.beamFar.setAttribute("opacity", f2(clamp((built - 0.48) / 0.22, 0, 1)));
+          } else E.beamFar.setAttribute("opacity", 0);
+          // near guardrail beam + W-beam corrugation crease (built > 0)
+          E.beamNear.setAttribute("d", `M${f1(x0)},${f1(y0)} L${f1(x1)},${f1(y1)} L${f1(x1)},${f1(y1 + th * 1.15)} L${f1(x0)},${f1(y0 + th * 1.15)} Z`);
+          E.beamNear.setAttribute("opacity", f2(clamp(built / 0.25, 0, 1)));
+          E.corrug.setAttribute("d", `M${f1(x0)},${f1(y0 + th * 0.55)} L${f1(x1)},${f1(y1 + th * 0.55)}`);
+          E.corrug.setAttribute("opacity", f2(clamp(built / 0.25, 0, 1)));
+          // steel anchor bolts along the two beams (built >= 0.78)
+          const bOp = clamp((built - 0.75) / 0.25, 0, 1);
+          E.boltEls.forEach((b, i) => {
+            const u = 0.2 + (i % 3) * 0.34, far = i >= 3;
+            b.setAttribute("cx", f1(lerp(x0, x1, u) + (far ? dxF : 0)));
+            b.setAttribute("cy", f1(lerp(y0, y1, u) + (far ? dyF : 0) + th * 0.4));
+            b.setAttribute("opacity", f2(bOp));
+          });
+          hidP(o, "_z", o.z ?? (y + 2));
+        },
+      };
+    }
+
+    // ================================================================ 3. 3-D VEHICLE `plunge_off` + OCEAN SPLASHES
+    if (OBJ.vehicle && !OBJ.vehicle._e42PlungeClip) {
+      const mkV0 = OBJ.vehicle.make;
+      OBJ.vehicle.make = (g, o, id) => {
+        // auto-apply SVG waterline clipPath so a plunging vehicle sinks cleanly behind water_y
+        if (o && o.plunge_off && o.plunge_off.water_y != null && o.water == null) hidP(o, "water", o.plunge_off.water_y);
+        return mkV0(g, o, id);
+      };
+      OBJ.vehicle._e42PlungeClip = true;
+    }
+    if (V24) {
+      V24.plungeDyn = function (o, t, P, K) {
+        const pl = o.plunge_off;
+        if (!pl || t < (pl.at ?? 0)) return;
+        const tau = t - (pl.at ?? 0), tripT = pl.wheel_trip ? (pl.trip_dur ?? 0.24) : 0;
+        const dir = P.face || (o.face ?? 1), s = Math.max(0.05, P.s || 1);
+        if (pl.wheel_trip && tau < tripT) {
+          // one front wheel catches the 60 cm narrow ramp → twists sharply up & sideways before leaving the lip!
+          const u = tau / tripT, e = u * u;
+          P.c[1] += (pl.trip_lift ?? 26) * e * P.kS;
+          P.roll += (pl.trip_roll ?? 36) * e;
+          P.pitch += (pl.trip_pitch ?? 14) * e;
+          P.psi += (pl.trip_yaw ?? 18) * e;
+          return;
+        }
+        P._noGround = true; // airborne/plunging off the bridge lip: suppress deck shadow & road beam
+        const ft = Math.max(0, tau - tripT);
+        const vx = (pl.vx ?? (pl.reverse_shove ? 110 : 190)) * dir;
+        const vy0 = pl.vy0 ?? (pl.wheel_trip ? 65 : 18);
+        const g = pl.g ?? 640; // rig units / s^2 downward
+        const dx = vx * ft, dy = (pl.wheel_trip ? (pl.trip_lift ?? 26) : 0) + vy0 * ft - 0.5 * g * ft * ft;
+        P.c[0] += dx * P.kS;
+        P.c[1] += dy * P.kS;
+        const w = clamp(ft / (pl.dur ?? 1.4), 0, 1);
+        const r0 = pl.wheel_trip ? (pl.trip_roll ?? 36) : 0;
+        const p0 = pl.wheel_trip ? (pl.trip_pitch ?? 14) : 0;
+        const y0 = pl.wheel_trip ? (pl.trip_yaw ?? 18) : 0;
+        P.roll += r0 + ((pl.roll ?? (pl.reverse_shove ? -115 : 165)) - r0) * w;
+        P.pitch += p0 + ((pl.pitch ?? -68) - p0) * w;
+        P.psi += y0 + ((pl.yaw ?? 44) - y0) * w;
+        // compute approximate splash time when screen y reaches water_y
+        if (pl.water_y != null && pl._splashT == null) {
+          const sp = V24.kit.PJ(P.C, P.c);
+          if (sp[1] >= pl.water_y) { hidP(pl, "_splashT", t); hidP(pl, "_splashX", sp[0]); }
+        }
+        void K; void s;
+      };
+    }
+
+    // ---- Shared ocean splash & foam overlay (used by both vehicle `plunge_off` and crowd `pour_off`)
+    if (!OBJ.__plunge42_fx) {
+      Object.defineProperty(OBJ, "__plunge42_fx", {
+        enumerable: false,
+        value: {
+          make(g, o) {
+            const S = o._stage; if (S && S.front && g.parentNode !== S.front) S.front.appendChild(g);
+            const root = el("g", {}, g);
+            const pool = Array.from({ length: 36 }, () => ({
+              crown: el("path", { fill: "#edf6fa", stroke: "#8ab3c7", "stroke-width": 1.6, "stroke-linejoin": "round", opacity: 0 }, root),
+              ring: el("ellipse", { fill: "none", stroke: "#eef8fc", "stroke-width": 2.4, opacity: 0 }, root),
+              drops: el("path", { fill: "none", stroke: "#ffffff", "stroke-linecap": "round", opacity: 0 }, root),
+            }));
+            return { root, pool };
+          },
+          draw(E, o, t, on) {
+            E.root.setAttribute("opacity", on ? 1 : 0);
+            if (!on) return;
+            const evs = o._splashes || [];
+            let pi = 0;
+            for (const sp of evs) {
+              if (pi >= E.pool.length) break;
+              const a = t - sp.t, dur = sp.big ? 1.45 : 0.72;
+              if (a < 0 || a > dur) continue;
+              const u = a / dur, sz = sp.sz ?? (sp.big ? 3.2 : 1.0), x = sp.x, y = sp.y;
+              const elp = E.pool[pi++];
+              // spiky multi-peak water splash crown rising & falling
+              const h = (sp.big ? 115 : 46) * sz * Math.sin(Math.min(1, u * 1.45) * Math.PI);
+              const w = (sp.big ? 68 : 26) * sz * (0.45 + 0.75 * u);
+              if (h > 1.5) {
+                elp.crown.setAttribute("d", `M${f1(x - w)},${f1(y)} Q${f1(x - w * 0.72)},${f1(y - h * 0.75)} ${f1(x - w * 0.55)},${f1(y - h * 0.88)} L${f1(x - w * 0.25)},${f1(y - h * 0.35)} L${f1(x)},${f1(y - h)} L${f1(x + w * 0.25)},${f1(y - h * 0.35)} L${f1(x + w * 0.55)},${f1(y - h * 0.88)} Q${f1(x + w * 0.72)},${f1(y - h * 0.75)} ${f1(x + w)},${f1(y)} Z`);
+                elp.crown.setAttribute("opacity", f2(0.88 * (1 - u * 0.85)));
+              } else elp.crown.setAttribute("opacity", 0);
+              // expanding white sea-foam ripple ring
+              const rx = (sp.big ? 38 + 150 * u : 14 + 58 * u) * sz, ry = rx * 0.24;
+              elp.ring.setAttribute("cx", f1(x)); elp.ring.setAttribute("cy", f1(y + 4)); elp.ring.setAttribute("rx", f1(rx)); elp.ring.setAttribute("ry", f1(ry));
+              elp.ring.setAttribute("stroke-width", f1(Math.max(1.2, (sp.big ? 4.2 : 2.2) * (1 - u))));
+              elp.ring.setAttribute("opacity", f2(0.85 * (1 - u)));
+              // spray droplets arcing outward
+              let dd = "";
+              for (let k = -2; k <= 2; k++) {
+                const dx = k * w * 0.42 * (0.6 + u), dy = -h * (0.65 + 0.25 * Math.abs(k % 2)) + 30 * u * u * sz;
+                dd += `M${f1(x + dx)},${f1(y + dy)} L${f1(x + dx + k * 4)},${f1(y + dy - 5)} `;
+              }
+              elp.drops.setAttribute("d", dd);
+              elp.drops.setAttribute("stroke-width", f1(Math.max(1.4, 2.8 * sz * (1 - u * 0.5))));
+              elp.drops.setAttribute("opacity", f2(0.8 * (1 - u)));
+            }
+            for (let i = pi; i < E.pool.length; i++) {
+              E.pool[i].crown.setAttribute("opacity", 0);
+              E.pool[i].ring.setAttribute("opacity", 0);
+              E.pool[i].drops.setAttribute("opacity", 0);
+            }
+          },
+        },
+      });
+    }
+
+    // ================================================================ 4. CROWD `pour_off` (600-dead waterfall cascading off broken bridge lip!)
+    const mapJP = (J, f) => { const o = { ...J }; for (const k of ["hip", "neck", "sh"]) if (J[k]) o[k] = f(J[k]); for (const k of ["knee", "foot", "toe", "elbow", "hand"]) if (J[k]) o[k] = J[k].map(f); if (J.head) o.head = { ...J.head, c: f(J.head.c) }; return o; };
+    const rotJP = (J, deg, c) => { const a = deg * D2R, ca = Math.cos(a), sa = Math.sin(a); const o = mapJP(J, (p) => { const x = p[0] - c[0], y = p[1] - c[1]; return [c[0] + x * ca - y * sa, c[1] + x * sa + y * ca]; }); o.head = { ...J.head, ang: (J.head.ang || 0) + deg }; return o; };
+    const airFlail = (v, u) => joints({
+      lean: -26 - 24 * Math.sin(u * 9 + v * 6), ht: -18, air: true,
+      legs: [{ a: -30 - 34 * Math.sin(u * 12 + v * 4), k: 34 }, { a: 28 + 30 * Math.cos(u * 11 + v * 5), k: 42 }],
+      arms: [{ a: 146 + 22 * Math.sin(u * 14 + v * 3), e: 18 }, { a: 94 + 38 * Math.cos(u * 13 + v * 7), e: 26 }],
+    });
+
+    function postBridge(S) {
+      const splashes = [], evOut = [];
+      const dur = Math.max(0.5, S.shotDur || 8);
+      // 1) Pre-compute vehicle plunge_off splash events + submerge fade
+      for (const ob of S.objs || []) {
+        const o = ob.o; if (!o || o.type !== "vehicle" || !o.plunge_off || !V24 || !V24.pose) continue;
+        const pl = o.plunge_off, wy = pl.water_y ?? 980, t0 = pl.at ?? 0;
+        let tHit = null, xHit = o.x ?? 960;
+        for (let t = t0; t <= dur + 1.5; t += 1 / 30) {
+          const P = V24.pose(o, t), sp = V24.kit.PJ(P.C, P.c);
+          if (sp[1] >= wy) { tHit = t; xHit = sp[0]; break; }
+        }
+        if (pl.wheel_trip) evOut.push({ T: t0, g: "cp-scrape-metal", vol: 0.9, why: "pickup wheel catches narrow ramp", x: o.x ?? 960 });
+        if (tHit != null) {
+          hidP(pl, "_splashT", tHit); hidP(pl, "_splashX", xHit);
+          if (pl.splash !== false) splashes.push({ t: tHit, x: xHit, y: wy, big: true, sz: pl.splash_size ?? 3.4 });
+          evOut.push({ T: tHit, g: "splash-body", vol: 1.0, why: "armored pickup plunges into sea", x: xHit });
+          // hide vehicle cleanly once sunk below water_y
+          const d0 = ob.E && ob.E.v24 ? null : null; void d0;
+          if (ob.g) {
+            const origOn = o.until;
+            if (origOn == null) o.until = +(tHit + 0.22).toFixed(3);
+          }
+        }
+      }
+      // 2) Crowd `pour_off` waterfall physics
+      for (let ci = 0; ci < (S.crowds || []).length; ci++) {
+        const cw = S.crowds[ci], C = cw.C, PO = C && C.pour_off;
+        if (!PO || PO.lip_x == null) continue;
+        const dir = PO.dir ?? 1, lipX = PO.lip_x, wy = PO.water_y ?? 980, g = PO.g ?? 980, frac = clamp(PO.frac ?? 1, 0, 1);
+        const overOb = PO.over_vehicle ? (S.objs || []).find((x) => x.o && x.o.id === PO.over_vehicle) : null;
+        const kills = (C._kills && C._kills.slice()) || new Array(cw.m.length).fill(null);
+        const falls = new Array(cw.m.length).fill(null);
+        cw.m.forEach((m, mi) => {
+          const key = `po42_${C.seed ?? ci}_${mi}`;
+          if (frP(key + "|fr") > frac) return;
+          const jx = (frP(key + "|jx") - 0.5) * (PO.spread_x ?? 42);
+          const myLip = lipX + jx;
+          // scan crowd member path to find exact frame it reaches the broken bridge edge
+          let tEdge = null, xEdge = myLip, yEdge = 700, msEdge = 1;
+          for (let t = 0; t <= dur + 1e-6; t += 1 / 30) {
+            const tz = crowdClock(C, t), q = crowdState(C, m, tz);
+            if (!q || !Number.isFinite(q.x)) continue;
+            if (dir * (q.x - myLip) >= 0) {
+              tEdge = t; xEdge = q.x; yEdge = q.y;
+              msEdge = scaleAt(S.plate, q.y, q.x, C.ground) * (C.scale || 1);
+              break;
+            }
+          }
+          if (tEdge == null) return;
+          const vx = (PO.vx ?? 155) * (0.72 + 0.62 * frP(key + "|vx"));
+          const vy0 = -(28 + 52 * frP(key + "|vy")) * msEdge;
+          const dyTot = Math.max(40, wy - yEdge);
+          // solve yEdge + vy0*tau + 0.5*g*tau^2 = wy
+          const tFall = (-vy0 + Math.sqrt(Math.max(0, vy0 * vy0 + 2 * g * dyTot))) / g;
+          const xSplash = xEdge + dir * vx * tFall;
+          const spin = (frP(key + "|sp") < 0.5 ? 1 : -1) * (220 + 240 * frP(key + "|sr"));
+          falls[mi] = { tEdge, tzEdge: crowdClock(C, tEdge), xEdge, yEdge, vx, vy0, g, tFall, xSplash, wy, dir, spin, v: frP(key + "|fv"), style: mi % 3 === 0 ? "thrown" : mi % 3 === 1 ? "fold" : "spin", msEdge };
+          kills[mi] = { t: crowdClock(C, tEdge + tFall), style: falls[mi].style, fx: true, dur: tFall, _pour42: true };
+          if (PO.splash !== false) splashes.push({ t: tEdge + tFall, x: xSplash, y: wy, big: false, sz: clamp(msEdge * 1.15, 0.55, 1.35) });
+          evOut.push({ T: tEdge + tFall, g: "splash-small", vol: 0.65, why: "dead plunges into ocean", x: xSplash });
+        });
+        hidP(C, "_kills", kills);
+        const prevHook = C._e25;
+        hidP(C, "_e25", (C2, m, mi, tz, plate, z) => {
+          const fl = falls[mi];
+          if (fl && tz >= fl.tzEdge) {
+            const tau = tz - fl.tzEdge;
+            if (tau > fl.tFall + 0.05) {
+              m.cy = -9999;
+              draw(m.F, { x: fl.xSplash, y: fl.wy + 200, s: fl.msEdge, face: fl.dir, joints: joints(POSE.lie_back()), expr: z ? "zombie" : "worried", exprOver: { eyes: "closed", mouth: "none", noBlink: true }, t: tau, noShadow: true, alpha: 0 });
+              return true;
+            }
+            const x = fl.xEdge + fl.dir * fl.vx * tau;
+            const y = fl.yEdge + fl.vy0 * tau + 0.5 * fl.g * tau * tau;
+            const u = clamp(tau / fl.tFall, 0, 1);
+            const J = rotJP(airFlail(fl.v, u), fl.spin * u, [0, -48]);
+            m.cy = fl.yEdge + 40;
+            draw(m.F, { x, y, s: fl.msEdge, face: fl.dir, joints: J, expr: z ? "zombie" : "worried", t: tau, noShadow: true, alpha: 1 });
+            return true;
+          }
+          // optional hood-vault boost when surging over the reversing pickup before reaching lip_x
+          if (overOb && overOb.o && V24 && V24.pose) {
+            const q = crowdState(C2, m, tz);
+            if (q && Number.isFinite(q.x)) {
+              const vp = V24.pose(overOb.o, tz);
+              if (vp) {
+                const vc = V24.kit.PJ(vp.C, vp.c), halfL = 135 * vp.s;
+                if (Math.abs(q.x - vc[0]) < halfL && Math.abs(q.y - vc[1]) < 46 * vp.s) {
+                  const hump = Math.cos(((q.x - vc[0]) / halfL) * Math.PI * 0.5) * 68 * vp.s;
+                  const ms = scaleAt(plate, q.y, q.x, C2.ground) * (C2.scale || 1);
+                  m.cy = vc[1] + 10;
+                  draw(m.F, { x: q.x, y: q.y - hump, s: ms, face: dir, joints: joints(CYCLE.run((tz * 3 + mi * 0.3) % 1)), expr: z ? "zombie" : "worried", t: tz, noShadow: true, alpha: 1 });
+                  return true;
+                }
+              }
+            }
+          }
+          return prevHook ? prevHook(C2, m, mi, tz, plate, z) : null;
+        });
+      }
+      if (splashes.length) {
+        splashes.sort((a, b) => a.t - b.t);
+        const fxO = { type: "__plunge42_fx" }; hidP(fxO, "_splashes", splashes); fxO._stage = S;
+        const g = el("g", {}, S.front);
+        S.objs.push({ o: fxO, g, E: OBJ.__plunge42_fx.make(g, fxO), sortable: false });
+      }
+      hidP(S, "_e42BridgeEv", evOut);
+    }
+
+    HOOKS.onMount("e042b_bridge", { post: (S) => { try { postBridge(S); } catch (e) { /* keep shot safe */ } } });
+    // hide any rider inside/on a plunging vehicle once it sinks beneath water_y
+    HOOKS.onFrame("e042b_bridge_submerge", (S, t) => {
+      if (!S || !S.list || !S.objs) return;
+      for (const A of S.list) {
+        if (!A || typeof A.ride !== "string" || !A.F || !A.F.g) continue;
+        const ob = S.objs.find((x) => x.o && x.o.type === "vehicle" && x.o.id === A.ride && x.o.plunge_off);
+        if (!ob) continue;
+        const pl = ob.o.plunge_off;
+        if (pl._splashT != null && t > pl._splashT + 0.08) A.F.g.setAttribute("opacity", "0");
+      }
+    });
+
+    function events42B2(S) {
+      const out = [];
+      if (!S) return out;
+      let lastPlunge = -9;
+      for (const e of (S._e42BridgeEv || []).slice().sort((a, b) => a.T - b.T)) {
+        if (e.g === "splash-small") {
+          if (e.T - lastPlunge < 0.26) continue;
+          lastPlunge = e.T;
+        }
+        out.push({ T: e.T, g: e.g, vol: e.vol, why: e.why, key: `br_${e.g}_${e.T.toFixed(2)}`, x: e.x });
+      }
+      return out;
+    }
+    window.H2Stage = window.H2Stage || {};
+    window.H2Stage.E042B = window.H2Stage.E042B || { _ev: [] };
+    window.H2Stage.E042B._ev.push(events42B2);
+    window.H2Stage.E042B.events = (S) => (window.H2Stage.E042B._ev || []).flatMap((fn) => { try { return fn(S) || []; } catch (e) { return []; } });
+  }
+  // ---- H2-E042 engine pass B · 2. Bay Bridge Plunge END
+
+  // ================================================================ H2-E042 ENGINE PASS B · 1. IRON BEAST + PLOW CRUSH (stage, 2026-12-02)
+  // Day 17–30 armoured highway V-plow winter truck & viaduct Mass Kill #1 (~450 dead) — guide/vehicles.md "Iron Beast (H2-E042)".
+  // Strictly opt-in (new kind `iron_beast` / alias `plow_truck`, new crowd key `plow_crush`): zero change to any existing shot.
+  //   · Vehicle `{ type: "vehicle", kind: "iron_beast" | "plow_truck", id, x, y | path | moves, stage?: "stock" | "welding" | "armored",
+  //     vplow?: true|false, grille?: true|false, flanks?: true|false, caged_lamps?: true|false, horn?: [[t0,t1]], flash_twice?: t,
+  //     axle_snap?: t, run, lights, beacon, smoke, ... }`
+  //     Seats: `driver`, `passenger`, `step_l`, `step_r`. Points: `nose`, `wing_l`, `wing_r`, `hitch`, `cab_step`, `horn`, `stack`, `door`.
+  //   · Crowd `plow_crush: { vehicle: "<id>", band? (m, 4.0), wake? (m, 2.0), rail_y?: [yTop, yBot], frac? (1), vary?: true, heap?: true }`
+  //     — V-plow parts outer ranks sideways & pins them along guardrails, folds centre ranks under the skirt, opens a clean smoking 3 m
+  //     wake behind the dual tyres where motorcycles ride! Populates C._kills + varied rest poses + draped heaps (action-detail clean).
+  {
+    const f1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString();
+    const f2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 0).toString();
+    const f3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const hidB = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); } catch (e) { /* frozen */ } return v; };
+    const frB = (s) => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
+    const onRngB = (r, t) => r === true || (typeof r === "number" ? t >= r : Array.isArray(r) && r.some((w) => Array.isArray(w) ? t >= w[0] && t <= (w[1] ?? 1e9) : t >= w));
+
+    // ================================================================ 1. 3-D VEHICLE `iron_beast` (alias `plow_truck`)
+    if (V24 && V24.kit && V24.KIND && !V24.KIND.iron_beast) {
+      const K3 = V24.kit, { loft, box, ring8, N8, cylX, cylY, shift, plateXY, lampQ, wheelSet, cab, interior, mirrorArm, circD, polyD, PLASTIC, TYRE } = K3;
+      const W2 = 72, L = 474;
+      const isBeast = (o) => !!(o && o.type === "vehicle" && (o.kind === "iron_beast" || o.kind === "plow_truck"));
+      const stageOf = (o) => o.stage || "armored";
+      const hasFlag = (o, key, armDef, weldDef) => (o[key] != null ? !!o[key] : stageOf(o) === "armored" ? armDef : stageOf(o) === "welding" ? weldDef : false);
+
+      const K_BEAST = {
+        L, W: 2 * W2, halfW: W2, foot: [-214, 260, -W2 - 14, W2 + 14], wb: 274, pivot: [0, 0, 0], vib: 0.72, sinkDepth: 22, color: "#c99224",
+        seats: { driver: [44, 62, -32], passenger: [44, 62, 32], step_l: [44, 34, -W2 - 6], step_r: [44, 34, W2 + 6] },
+        seatPose: { driver: "drive", passenger: "sit_chair", step_l: "z_climb_side", step_r: "z_climb_side" },
+        front: ["step_l", "step_r"], cabin: [44, 92, 0],
+        points: {
+          nose: [262, 26, 0], wing_l: [198, 30, -W2 - 16], wing_r: [198, 30, W2 + 16],
+          hitch: [194, 28, 0], cab_step: [44, 34, W2 + 6], horn: [46, 158, 0], stack: [-10, 186, -W2 + 10],
+          roof: [36, 152, 0], tail: [-214, 66, 0],
+          door: (o) => [44, 0, ((o._f0 ?? 1) > 0 ? 1 : -1) * (W2 + 16)],
+        },
+        exhaust: { p: [-10, 186, -W2 + 10], back: 14, up: 1.5, col: "#36383b", size: 1.25 },
+        beam: [200, 58], smokeAt: [145, 96, 0], hitch: [-216, 32, 0],
+        // axle_snap dynamics (Day 30 climax: axle snaps, nose drops sideways against tanker!)
+        dyn(o, t, P) {
+          if (o.axle_snap != null && t >= o.axle_snap) {
+            const u = clamp((t - o.axle_snap) / 0.55, 0, 1), e = 1 - (1 - u) * (1 - u);
+            const jolt = u < 0.3 ? Math.sin(u / 0.3 * Math.PI) * 5 : 0;
+            P.pitch -= (9.5 * e + jolt);
+            P.roll += (o.snap_roll ?? 13.5) * e;
+            P.psi += (o.snap_yaw ?? 24) * e;
+            P.c[1] -= 9 * e * P.kS;
+          }
+        },
+        build(o) {
+          const stg = stageOf(o), col = o.color || (stg === "stock" ? "#d69a24" : "#8b7340");
+          const vplow = hasFlag(o, "vplow", true, true), grille = hasFlag(o, "grille", true, true);
+          const flanks = hasFlag(o, "flanks", true, false), caged = hasFlag(o, "caged_lamps", true, false);
+          const steel = "#4c5258", dkSteel = "#2d3136", railCol = "#7d848b", parts = [], lines = [];
+          // heavy chassis rails
+          parts.push({ M: box(-206, 198, 22, 40, -W2 + 10, W2 - 10, 4, 4), mat: { fill: "#232528", lw: 1.6 } });
+          // tall heavy diesel hood + industrial vertical grille
+          const hA = ring8(84, 192, -W2 + 6, W2 - 6, 36, 10, 0), hB = ring8(84, 188, -W2 + 8, W2 - 8, 92, 12, 0);
+          parts.push({
+            M: loft([hA, hB], N8),
+            mat: { fill: col, lw: 2.0 },
+            dec: [
+              { p: [[191.6, 44, -44], [191.6, 44, 44], [191.6, 84, 44], [191.6, 84, -44]], n: [1, 0, 0], fill: "#26292d", stroke: INK, sw: 0.9 },
+              ...[[-32], [-16], [0], [16], [32]].map(([z]) => ({ p: [[191.9, 46, z], [191.9, 82, z]], n: [1, 0, 0], open: true, stroke: "#697078", sw: 1.4 })),
+              lampQ(191.8, 50, 64, -W2 + 10, -W2 + 24, 1, "head", 16), lampQ(191.8, 50, 64, W2 - 24, W2 - 10, 1, "head", 16),
+            ],
+          });
+          // caged headlamps protection bars
+          if (caged) {
+            for (const s of [-1, 1]) {
+              const z0 = s > 0 ? W2 - 26 : -W2 + 8, z1 = s > 0 ? W2 - 8 : -W2 + 26;
+              lines.push({ pts: [[[194, 50, z0], [194, 65, z0], [194, 65, z1], [194, 50, z1], [194, 50, z0]], [[194, 57.5, z0], [194, 57.5, z1]]], st: { col: dkSteel, w: 1.8, inkW: 1.0 } });
+            }
+          }
+          // tall armoured winter truck cab
+          cab(parts, o, { x0: -4, x1: 86, w: W2 - 2, y0: 36, belt: 92, roof: 152, xr: 74, tum: 4, col, door: [8, 82], mull: [], rearGlass: false, gcf: 6, gcr: 2, roofC: col });
+          // welded rebar window grilles with eye slits across windscreen & side cab windows
+          if (grille) {
+            const gPts = [];
+            for (const y of [104, 118, 132, 144]) gPts.push([[84.5 - (y - 92) * 0.18, y, -W2 + 8], [84.5 - (y - 92) * 0.18, y, W2 - 8]]);
+            for (const z of [-46, -24, 0, 24, 46]) gPts.push([[84, 96, z], [75, 148, z]]);
+            for (const s of [-1, 1]) {
+              for (const y of [106, 122, 138]) gPts.push([[4, y, s * (W2 - 1)], [76, y, s * (W2 - 1)]]);
+              for (const x of [16, 36, 56]) gPts.push([[x, 96, s * (W2 - 1)], [x - 2, 146, s * (W2 - 1)]]);
+            }
+            lines.push({ pts: gPts, st: { col: dkSteel, w: 2.0, inkW: 1.1 } });
+          }
+          // dual chrome roof air-horn trumpets + amber snowplow roof beacon
+          for (const z of [-22, 22]) parts.push({ M: shift(cylX(3.5, 34, 64, 8), [0, 157, z]), mat: { fill: "#b8bfc6", lw: 1.1 } });
+          parts.push({ M: box(14, 28, 152, 160, -18, 18, 2, 2), mat: { fill: "#282b30", lw: 1.2 }, dec: [{ p: [[16, 160.2, -14], [26, 160.2, -14], [26, 160.2, 14], [16, 160.2, 14]], n: [0, 1, 0], role: "amber", halo: 16 }] });
+          // vertical diesel exhaust stack behind cab
+          parts.push({ M: shift(cylY(5.2, 48, 186, 10), [-10, 0, -W2 + 10]), mat: { fill: "#383c42", lw: 1.5 } });
+          // heavy steel rear dump / salt-ballast bed
+          parts.push({
+            M: loft([ring8(-214, -8, -W2, W2, 42, 4, 4), ring8(-214, -8, -W2 + 2, W2 - 2, 118, 4, 4)], N8),
+            mat: { fill: shadeHex(col, 0.85), lw: 2.0 },
+            dec: [
+              lampQ(-214.4, 52, 66, -W2 + 8, -W2 + 22, -1, "tail", 10), lampQ(-214.4, 52, 66, W2 - 22, W2 - 8, -1, "tail", 10),
+              ...[-174, -130, -86, -42].flatMap((x) => [[1, W2 - 1], [-1, -W2 + 1]].map(([s, z]) => ({ p: [[x, 46, z + s * 1.4], [x, 114, z + s * 1.4]], n: [0, 0, s], open: true, stroke: dkSteel, sw: 2.2 }))),
+            ],
+          });
+          // bolted highway guardrail flank plates along cab doors, wheel arches & rear bed (armoured skirt!)
+          if (flanks) {
+            for (const s of [-1, 1]) {
+              const z0 = s > 0 ? W2 - 1 : -W2 - 6, z1 = s > 0 ? W2 + 6 : -W2 + 1;
+              parts.push({
+                M: box(-204, 184, 24, 52, z0, z1, 2, 2),
+                mat: { fill: railCol, lw: 1.7 },
+                dec: [
+                  { p: [[-200, 32, s * (W2 + 6.3)], [180, 32, s * (W2 + 6.3)]], n: [0, 0, s], open: true, stroke: dkSteel, sw: 1.5 },
+                  { p: [[-200, 44, s * (W2 + 6.3)], [180, 44, s * (W2 + 6.3)]], n: [0, 0, s], open: true, stroke: dkSteel, sw: 1.5 },
+                ],
+              });
+              // armoured cab step under the door
+              parts.push({ M: box(22, 68, 22, 28, s > 0 ? W2 + 4 : -W2 - 14, s > 0 ? W2 + 14 : -W2 - 4, 1, 1), mat: { fill: dkSteel, lw: 1.4 } });
+            }
+          }
+          // massive flared angled steel V-PLOW wings out front (protrudes to x = 262, wings flare to z = ±88!)
+          if (vplow) {
+            // left & right angled plow wings meeting at sharp vertical V-prow (x = 262, z = 0)
+            const wingL = loft([
+              [[262, 6, 0], [202, 6, -W2 - 16], [192, 6, -W2 - 14], [250, 6, 0]],
+              [[258, 44, 0], [196, 48, -W2 - 18], [186, 48, -W2 - 14], [246, 44, 0]],
+              [[264, 72, 0], [204, 78, -W2 - 16], [194, 78, -W2 - 12], [252, 72, 0]],
+            ], ["f", "o", "b", "i"]);
+            const wingR = loft([
+              [[262, 6, 0], [250, 6, 0], [192, 6, W2 + 14], [202, 6, W2 + 16]],
+              [[258, 44, 0], [246, 44, 0], [186, 48, W2 + 14], [196, 48, W2 + 18]],
+              [[264, 72, 0], [252, 72, 0], [194, 78, W2 + 12], [204, 78, W2 + 16]],
+            ], ["f", "i", "b", "o"]);
+            parts.push({ M: wingL, mat: { fill: steel, lw: 2.2 }, dec: [{ p: [[256, 14, -2], [200, 14, -W2 - 14]], n: [0.5, 0.2, -0.8], open: true, stroke: "#d99a24", sw: 2.6 }] });
+            parts.push({ M: wingR, mat: { fill: steel, lw: 2.2 }, dec: [{ p: [[256, 14, 2], [200, 14, W2 + 14]], n: [0.5, 0.2, 0.8], open: true, stroke: "#d99a24", sw: 2.6 }] });
+            // heavy steel push-frame beams bracing the V-plow back to the chassis
+            lines.push({ pts: [[[192, 26, -34], [234, 26, -38]], [[192, 26, 34], [234, 26, 38]], [[192, 56, -24], [236, 56, -24]], [[192, 56, 24], [236, 56, 24]]], st: { col: dkSteel, w: 3.0, inkW: 1.4 } });
+          } else {
+            // stock winter truck straight yellow plow blade / mount bar
+            parts.push({ M: box(196, 212, 12, 58, -W2 - 6, W2 + 6, 2, 2), mat: { fill: "#d69a24", lw: 1.8 } });
+          }
+          for (const s of [-1, 1]) mirrorArm(parts, 78, 98, W2 + 6, s, PLASTIC);
+          interior(o, parts, lines, { rows: [{ x: 44 }], sz: 34, sw: 34, y0: 56, h: 46, dx0: 66, dx1: 80, dy: 96, dz: W2 - 8 });
+          // massive winter-truck lugged tyres (front steer + heavy tandem dual rears)
+          const wheels = wheelSet([
+            { x: 146, r: 28, w: 24, z: W2 - 12, steer: 1, lug: true, spokes: 6 }, { x: 146, r: 28, w: 24, z: -W2 + 12, steer: 1, lug: true, spokes: 6 },
+            { x: -104, r: 28, w: 28, z: W2 - 14, lug: true, spokes: 6 }, { x: -104, r: 28, w: 28, z: -W2 + 14, lug: true, spokes: 6 },
+            { x: -166, r: 28, w: 28, z: W2 - 14, lug: true, spokes: 6 }, { x: -166, r: 28, w: 28, z: -W2 + 14, lug: true, spokes: 6 },
+          ], o.tyre || TYRE, o.rims || "#595f66");
+          return {
+            parts, lines, wheels,
+            extra(E, o2, t, P, D) {
+              // Cole's two headlamp flashes (`flash_twice: t`)
+              if (o2.flash_twice != null) {
+                const dt = t - o2.flash_twice;
+                const lit = (dt >= 0 && dt < 0.22) || (dt >= 0.42 && dt < 0.68);
+                if (lit) {
+                  for (const z of [-W2 + 17, W2 - 17]) {
+                    const p = P.spt([195, 57, z]);
+                    D.fx.push({ d: circD(p, 48 * P.s), fill: "#fff7c8", op: 0.72, stroke: "none", sw: 0 });
+                    D.fx.push({ d: circD(p, 22 * P.s), fill: "#ffffff", op: 0.92, stroke: "none", sw: 0 });
+                  }
+                }
+              }
+              // roof air-horn blast acoustic rings (`horn: [[t0, t1]]`)
+              if (onRngB(o2.horn, t)) {
+                const hp = P.spt([52, 160, 0]);
+                for (let k = 0; k < 3; k++) {
+                  const age = (t * 2.2 + k / 3) % 1, R = (20 + 135 * age) * P.s;
+                  D.fx.push({ d: `M${f1(hp[0] - R * 0.7)},${f1(hp[1] - R * 0.6)} Q${f1(hp[0])},${f1(hp[1] - R * 1.1)} ${f1(hp[0] + R * 0.7)},${f1(hp[1] - R * 0.6)}`, fill: "none", stroke: "#f4f2e8", sw: Math.max(1.5, 4.2 * (1 - age) * P.s), op: 0.65 * (1 - age) });
+                }
+              }
+              // axle_snap spark + hood smoke burst
+              if (o2.axle_snap != null && t >= o2.axle_snap) {
+                const tau = t - o2.axle_snap;
+                if (tau < 0.45) {
+                  const c = P.gpt(146, 0);
+                  for (let k = 0; k < 10; k++) {
+                    const r = frB("ax" + k), a = -Math.PI * (0.05 + 0.9 * r), L0 = (18 + 65 * r) * P.s * (tau / 0.45);
+                    D.fx.push({ d: `M${f1(c[0])},${f1(c[1])} L${f1(c[0] + Math.cos(a) * L0)},${f1(c[1] + Math.sin(a) * L0)}`, fill: "none", stroke: k % 2 ? "#ffd85a" : "#ffffff", sw: Math.max(1.2, 2.6 * P.s), op: 0.95 * (1 - tau / 0.45) });
+                  }
+                }
+                const sm = P.spt([150, 96, 0]);
+                for (let k = 0; k < 5; k++) {
+                  const age = (tau * 0.8 + k / 5) % 1;
+                  D.fx.push({ d: circD([sm[0] - P.face * age * 28 * P.s, sm[1] - age * 90 * P.s], (12 + 34 * age) * P.s), fill: "#4a4d52", op: 0.45 * (1 - age), stroke: "none", sw: 0 });
+                }
+              }
+              // smoking 3-metre cleared wake behind dual rear tyres while ploughing fast
+              if (P.run && Math.abs(P.v) > 25) {
+                for (const sz of [-W2 + 14, W2 - 14]) {
+                  const wp = P.gpt(-180, sz);
+                  for (let k = 0; k < 3; k++) {
+                    const age = (t * 1.9 + k / 3 + (sz > 0 ? 0.5 : 0)) % 1;
+                    D.fx.push({ d: circD([wp[0] - P.face * age * 90 * P.s, wp[1] - age * 28 * P.s], (8 + 26 * age) * P.s), fill: "#9e988c", op: 0.34 * (1 - age), stroke: "none", sw: 0 });
+                  }
+                }
+              }
+            },
+          };
+        },
+      };
+      V24.KIND.iron_beast = K_BEAST;
+      V24.KIND.plow_truck = K_BEAST;
+      VEH.iron_beast = { L, seats: { driver: [44, -84], passenger: [44, -84], step_l: [44, -40], step_r: [44, -40] }, wheels: [[-166, 28], [-104, 28], [146, 28]], crushGeo: { nose: 262, tail: -214, wf: 146, wr: -166, half: 96, cl: L / 2, ch: 56 } };
+      VEH.plow_truck = VEH.iron_beast;
+      Object.defineProperty(VEH.iron_beast, "m24seats", { value: ["driver", "passenger", "step_l", "step_r"], enumerable: false, configurable: true });
+      const Fv = OBJ.vehicle, mkV = Fv.make;
+      Fv.make = (g, o, id) => { if (isBeast(o) && o.mesh == null) hidB(o, "mesh", true); return mkV(g, o, id); };
+    }
+
+    // ================================================================ 2. CROWD KILL `plow_crush` (V-plow parting & guardrail pinning)
+    const SHUT = { eyes: "closed", mouth: "none", noBlink: true };
+    const mapJ = (J, f) => { const o = { ...J }; for (const k of ["hip", "neck", "sh"]) if (J[k]) o[k] = f(J[k]); for (const k of ["knee", "foot", "toe", "elbow", "hand"]) if (J[k]) o[k] = J[k].map(f); if (J.head) o.head = { ...J.head, c: f(J.head.c) }; return o; };
+    const rotJ = (J, deg, c) => { const a = deg * D2R, ca = Math.cos(a), sa = Math.sin(a); const o = mapJ(J, (p) => { const x = p[0] - c[0], y = p[1] - c[1]; return [c[0] + x * ca - y * sa, c[1] + x * sa + y * ca]; }); o.head = { ...J.head, ang: (J.head.ang || 0) + deg }; return o; };
+    const mirrorJ = (J) => { const o = mapJ(J, (p) => [-p[0], p[1]]); if (o.head) o.head = { ...o.head, ang: -(J.head.ang || 0) }; return o; };
+    const RESTS = ["rest_back", "rest_back_arms", "rest_back_knee", "rest_curl", "rest_front_reach", "rest_front_leg", "rest_knees_fold", "lie_side"];
+    const STYLES = ["thrown", "spin", "fold", "crumple", "fwd", "back"];
+    const flailJ = (v) => joints({ lean: -34, ht: -20, air: true, legs: [{ a: -24 - 28 * v, k: 32 }, { a: 32 + 18 * v, k: 38 }], arms: [{ a: 152, e: 22 }, { a: 96 + 44 * v, e: 28 }] });
+
+    function postPlow(S) {
+      if (!V24 || !V24.pose) return;
+      const evOut = [];
+      for (let ci = 0; ci < (S.crowds || []).length; ci++) {
+        const cw = S.crowds[ci], C = cw.C, PC = C && C.plow_crush;
+        if (!PC || !PC.vehicle) continue;
+        const vOb = (S.objs || []).find((x) => x.o && x.o.id === PC.vehicle);
+        const vo = vOb && vOb.o;
+        if (!vo || !vo._v24) continue;
+        const dur = Math.max(0.5, S.shotDur || 8), dt = 1 / 30;
+        // pre-sample V-plow nose & speed along the shot
+        const samples = [];
+        for (let t = 0; t <= dur + 1e-6; t += dt) {
+          const P = V24.pose(vo, t), nose = P.spt([258, 22, 0]), ctr = P.spt([40, 22, 0]);
+          samples.push({ t, nx: nose[0], ny: nose[1], cx: ctr[0], cy: ctr[1], s: P.s, dir: P.face || 1, v: Math.abs(P.v || 0) });
+        }
+        const frac = clamp(PC.frac ?? 1, 0, 1);
+        const bandM = PC.band ?? 4.2, wakeM = PC.wake ?? 2.2;
+        const kills = (C._kills && C._kills.slice()) || new Array(cw.m.length).fill(null);
+        const hits = new Array(cw.m.length).fill(null);
+        // find first V-plow contact per member
+        cw.m.forEach((m, mi) => {
+          const key = `pl42_${C.seed ?? ci}_${mi}`;
+          if (frB(key + "|fr") > frac) return;
+          for (let si = 0; si < samples.length; si++) {
+            const sp = samples[si], tz = crowdClock(C, sp.t), q = crowdState(C, m, tz);
+            if (!q || !Number.isFinite(q.x)) continue;
+            const ppm = Math.max(20, 55.6 * sp.s), bandPx = bandM * ppm * 0.42;
+            const dx = (q.x - sp.nx) * sp.dir, dy = q.y - sp.ny;
+            if (dx <= 24 * sp.s && dx >= -110 * sp.s && Math.abs(dy) <= bandPx) {
+              const style = STYLES[Math.floor(frB(key + "|st") * STYLES.length) % STYLES.length];
+              const side = dy === 0 ? (frB(key + "|sd") < 0.5 ? -1 : 1) : Math.sign(dy);
+              // part bodies OUTSIDE the 3-metre wake (and optional `clear_y: [yMin, yMax]` bike lane) toward the guardrails!
+              const wakePx = wakeM * ppm * 0.38;
+              let yEnd = sp.ny + side * (wakePx + (0.4 + 0.9 * frB(key + "|ly")) * 34 * sp.s);
+              if (Array.isArray(PC.rail_y) && PC.rail_y.length === 2) {
+                yEnd = side < 0 ? lerp(PC.rail_y[0], PC.rail_y[0] + 10 * sp.s, frB(key + "|ry")) : lerp(PC.rail_y[1] - 10 * sp.s, PC.rail_y[1], frB(key + "|ry"));
+              }
+              if (Array.isArray(PC.clear_y) && PC.clear_y.length === 2 && yEnd >= PC.clear_y[0] && yEnd <= PC.clear_y[1]) {
+                yEnd = side < 0 ? PC.clear_y[0] - (8 + 10 * frB(key + "|cy")) * sp.s : PC.clear_y[1] + (8 + 10 * frB(key + "|cy")) * sp.s;
+              }
+              const xEnd = q.x + sp.dir * (65 + 140 * frB(key + "|lx")) * sp.s;
+              const nm = RESTS[Math.floor(frB(key + "|rs") * RESTS.length) % RESTS.length];
+              let Jr = joints((POSE[nm] || POSE.lie_side)(frB(key + "|rv")));
+              const rf = frB(key + "|rf") < 0.5 ? -sp.dir : sp.dir;
+              if (rf < 0) Jr = mirrorJ(Jr);
+              const tAir = style === "thrown" || style === "fold" ? 0.52 + 0.2 * frB(key + "|ta") : 0.36 + 0.16 * frB(key + "|ta");
+              const H = (style === "thrown" ? 90 : style === "fold" ? 115 : style === "spin" ? 55 : 28) * sp.s;
+              hits[mi] = { t0: sp.t, tz0: tz, x0: q.x, y0: q.y, x1: xEnd, y1: yEnd, H, tAir, spin: style === "fold" ? sp.dir * 260 : style === "spin" ? sp.dir * 165 : sp.dir * 65, dir: sp.dir, side, style, Jr, rf, v: frB(key + "|fv"), drape: 0 };
+              kills[mi] = { t: tz, style, fx: true, dur: tAir, _plow42: true };
+              evOut.push({ T: sp.t, x: q.x, y: q.y });
+              break;
+            }
+          }
+        });
+        // drape near bodies into natural roadside piles (motion-18 heap style)
+        if (PC.heap !== false) {
+          const landed = hits.filter(Boolean).sort((a, b) => (a.t0 + a.tAir) - (b.t0 + b.tAir));
+          const done = [];
+          for (const h of landed) {
+            let stack = 0;
+            for (const b of done) if (Math.abs(b.x1 - h.x1) < 42 && Math.abs(b.y1 - h.y1) < 16) stack++;
+            h.drape = Math.min(2, stack) * 7;
+            done.push(h);
+          }
+        }
+        hidB(C, "_kills", kills);
+        const prevHook = C._e25;
+        hidB(C, "_e25", (C2, m, mi, tz, plate, z) => {
+          const h = hits[mi];
+          if (h && tz >= h.tz0) {
+            const tau = tz - h.tz0, u = clamp(tau / h.tAir, 0, 1);
+            const ms = scaleAt(plate, u < 1 ? lerp(h.y0, h.y1, u) : h.y1, u < 1 ? lerp(h.x0, h.x1, u) : h.x1, C2.ground) * (C2.scale || 1);
+            if (u < 1) {
+              const x = lerp(h.x0, h.x1, 1 - (1 - u) * (1 - u));
+              const yBase = lerp(h.y0, h.y1, u);
+              const lift = h.H * 4 * u * (1 - u);
+              const J = rotJ(flailJ(h.v), h.spin * u, [0, -48]);
+              m.cy = yBase + 4;
+              draw(m.F, { x, y: yBase - lift, s: ms, face: h.dir, joints: J, expr: z ? "zombie" : "worried", exprOver: tau > 0.14 ? SHUT : null, t: tau, noShadow: lift > 2, alpha: 1 });
+              bodyPuff(m.F, J, tau, true);
+              return true;
+            }
+            m.cy = h.y1 + 0.1 * h.drape;
+            draw(m.F, { x: h.x1, y: h.y1 - h.drape * ms, s: ms, face: 1, joints: h.Jr, expr: z ? "zombie" : "worried", exprOver: SHUT, t: tau, noShadow: false, alpha: 1 });
+            return true;
+          }
+          return prevHook ? prevHook(C2, m, mi, tz, plate, z) : null;
+        });
+      }
+      hidB(S, "_e42PlowEv", evOut);
+    }
+
+    HOOKS.onMount("e042b_plow", { post: (S) => { try { postPlow(S); } catch (e) { /* keep shot safe */ } } });
+
+    function events42B1(S) {
+      const out = [];
+      if (!S) return out;
+      for (const ob of S.objs || []) {
+        const o = ob.o; if (!o || o.type !== "vehicle" || (o.kind !== "iron_beast" && o.kind !== "plow_truck")) continue;
+        if (o.axle_snap != null) out.push({ T: o.axle_snap, g: "chain-snap-taut", vol: 0.95, why: "iron_beast axle snaps", key: (o.id || "ib") + "_snap", x: o.x ?? 960 });
+        if (Array.isArray(o.horn)) for (const w of o.horn) if (Array.isArray(w)) out.push({ T: w[0], g: "boat-ship-horn", vol: 0.85, why: "iron_beast air horn", key: (o.id || "ib") + "_horn_" + w[0], x: o.x ?? 960 });
+      }
+      // spaced plow impact thuds (at most 1 every 0.35 s so stems never clip)
+      let lastT = -9;
+      for (const e of (S._e42PlowEv || []).slice().sort((a, b) => a.T - b.T)) {
+        if (e.T - lastT < 0.35) continue;
+        lastT = e.T;
+        out.push({ T: e.T, g: "hit-blunt", vol: 0.72, why: "V-plow crushes dead", key: `pl_${e.T.toFixed(2)}`, x: e.x });
+      }
+      return out;
+    }
+    window.H2Stage = window.H2Stage || {};
+    window.H2Stage.E042B = window.H2Stage.E042B || { _ev: [] };
+    window.H2Stage.E042B._ev.push(events42B1);
+    window.H2Stage.E042B.events = (S) => (window.H2Stage.E042B._ev || []).flatMap((fn) => { try { return fn(S) || []; } catch (e) { return []; } });
+  }
+  // ---- H2-E042 engine pass B · 1. Iron Beast END
 
 })();

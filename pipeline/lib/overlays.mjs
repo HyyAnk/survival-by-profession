@@ -306,7 +306,7 @@ export function dayCard(id, day, t, dur, label = null, earlier = null, opts = nu
   // ends by DISSOLVING from white into the shot (opts.dissolve s, 0.6) while the cold open's letterbox (opts.aspect, 2.2) opens back to 16:9.
   // Inline styles only: SEGMENT_CSS stays as it was (every other episode's blocks keep their render-cache hash).
   if (earlier && opts && opts.flash) {
-    const kick = `${earlier} DAY${earlier === 1 ? "" : "S"} EARLIER`;
+    const kick = typeof earlier === "string" ? earlier : `${earlier} DAY${earlier === 1 ? "" : "S"} EARLIER`;
     const chars = [...kick].map((c) => `<span class="ch">${c === " " ? "&nbsp;" : escapeHtml(c)}</span>`).join("");
     const slamAt = 0.95, dz = Math.max(0.2, Math.min(+opts.dissolve || 0.6, dur - slamAt - 0.5)), bar = (1080 - 1920 / (+opts.aspect || 2.2)) / 2;
     const A = (x) => x.toFixed(3), e = t + dur;
@@ -323,7 +323,7 @@ tl.fromTo("#${id} .lbt, #${id} .lbb", { height: ${bar.toFixed(1)} }, { height: 0
     };
   }
   if (earlier) {
-    const kick = `${earlier} DAY${earlier === 1 ? "" : "S"} EARLIER`;
+    const kick = typeof earlier === "string" ? earlier : `${earlier} DAY${earlier === 1 ? "" : "S"} EARLIER`;
     const chars = [...kick].map((c) => `<span class="ch">${c === " " ? "&nbsp;" : escapeHtml(c)}</span>`).join("");
     const slamAt = 0.95;
     return {

@@ -419,3 +419,9 @@ older spade fight draws exactly as before.
 - Spacing: a 46-unit tool lands from much farther than a kick — blows written at kick distance (E041 F14's stand-ins) fail reach-check
   exactly as a golf iron / slasher would there; space the striker for the long tool (or let `pose: "auto"` place it).
 - fight-matrix.mjs row `spade` (`minMotion: 52`, guard `bat_stance`).
+
+## The bike chain (H2-E042 pass A, 2026-12-02, opt-in)
+
+Added in `channel/h2/src/rig/99zn_e042a_biker.js`: `H2_MATRIX.WEAPON.bike_chain = { fam: "bar", len: 36 }` (36-unit flexible heavy drive chain drawn along the forearm frame, or `{ type: "bike_chain", wrap: true }` knuckle-wrapped).
+- `pose: "auto"` / fight-gen / motion-8 variety pick full bar-family arcs (`bar_swing`, `bar_backhand`, `bar_chop`, `bar_jab`, etc.), and `ride_strike` (Motion 52) swings it naturally from a cruiser saddle.
+- Counted across all gates: `weapon-kinds.mjs` (`MELEE`), `reach-check.mjs` (`TIP: 36`), `HOME21` (`belt` / `belt2`), `TOOL_LEN21` (`18`), and `weapon-check` (51 matrix weapons, 0 gaps).

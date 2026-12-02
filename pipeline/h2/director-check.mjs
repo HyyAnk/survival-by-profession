@@ -94,7 +94,7 @@ function moves(s) {
     if (a.cycle || a.go || a.ride) return true;
     for (const q of a.do || []) { if (typeof q.t === "number" && (q.t < 0.3 || q.t > dur - 0.3)) continue; if (Object.keys(q).some((k) => !PASSIVE.has(k))) return true; }
   }
-  for (const C of st.crowd || []) if (C.go || C.cycle || (C.behavior && !/^(still|stand|idle|sit|seated)$/.test(C.behavior)) || C.kill || C.rundown) return true;
+  for (const C of st.crowd || []) if (C.go || C.cycle || (C.behavior && !/^(still|stand|idle|sit|seated)$/.test(C.behavior)) || C.kill || C.rundown || C.plow_crush || C.pour_off) return true;
   for (const o of st.objects || []) if (MOVING_OBJ.has(o.type) || (o.type === "glow" && o.flicker) || jetMoving(o)) return true;
   return false;
 }
@@ -107,7 +107,7 @@ function threatKey(st) {
 function hasStep(st, k) { return (st.actors || []).some((a) => a[k] !== undefined || (a.do || []).some((q) => q[k] !== undefined && q[k] !== null && q[k] !== false)); }
 // 2026-12-02 (H2-E041 MK1): a moving `bigjet` and the crowd it runs down (`rundown`) are action — the jet run IS the fight / mass kill
 const jetMoving = (o) => !!o && o.type === "bigjet" && !!(o.moves || o.cruise || o.land || o.turn || o.slide || o.crash || o.nose_fold != null);
-const rundownIn = (st) => (st.crowd || []).some((C) => C.rundown) && (st.objects || []).some(jetMoving);
+const rundownIn = (st) => ((st.crowd || []).some((C) => C.rundown) && (st.objects || []).some(jetMoving)) || (st.crowd || []).some((C) => C.plow_crush || C.pour_off);
 const fightIn = (st0) => { const st = archShot({ stage: st0 }).stage; return hasStep(st, "strike") || hasStep(st, "combo") || (st.objects || []).some((o) => o.type === "gunfire") || rundownIn(st); };
 function kills(st0) {
   const st = archShot({ stage: st0 }).stage;
@@ -115,7 +115,7 @@ function kills(st0) {
   for (const a of st.actors || []) for (const q of a.do || []) if (q.strike && (q.strike.weight === "kill") && typeof q.t === "number") { n++; if (t == null || q.t < t) t = q.t; }
   for (const o of st.objects || []) if (o.type === "gunfire" && o.kill !== false && (o.target || o.targets)) { const ts = (o.shots || []).filter((x) => typeof x === "number"); n += Math.max(1, (o.targets || []).length || ts.length / 2); if (ts.length && (t == null || ts[0] < t)) t = ts[0]; }
   for (const C of st.crowd || []) for (const w of [].concat(C.kill || [])) if (w && typeof w === "object") { n += w.n || Math.round((w.frac || 0.5) * (C.n || 10)); if (typeof w.at === "number" && (t == null || w.at < t)) t = w.at; }
-  if (rundownIn(st)) for (const C of st.crowd || []) if (C.rundown) n += Math.round((C.n || 10) * (C.rundown.frac ?? 1)); // the time of the first hit is the engine's (H2Stage.E041B.rundown)
+  if (rundownIn(st)) for (const C of st.crowd || []) { if (C.rundown) n += Math.round((C.n || 10) * (C.rundown.frac ?? 1)); if (C.plow_crush) n += Math.round((C.n || 10) * (C.plow_crush.frac ?? 1)); if (C.pour_off) n += Math.round((C.n || 10) * (C.pour_off.frac ?? 1)); }
   for (const o of st.objects || []) if (/stampede|crowd_sea|dead_sea|explosion/.test(o.type) && (o.kill || o.crush || o.type === "explosion")) { n += 6; if (typeof o.at === "number" && (t == null || o.at < t)) t = o.at; }
   return { n, t };
 }

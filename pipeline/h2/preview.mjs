@@ -116,7 +116,8 @@ for (const s of shots) {
   // on white after a flash exit), to check a cold open's join; off by default (a card hides the shot's first seconds)
   if (args.cards && s.day_card) {
     const fl = shots.map((q) => q.stage && q.stage.look === "cold_open" && q.stage.cold && typeof q.stage.cold === "object" ? q.stage : null).find((st) => st && (st.cold.flash || (st.cold.out && st.cold.out.flash)));
-    const o = dayCard(`${sid}-day`, s.day_card.day, t, Math.min(dur, (s.day_card.dur ?? 1.1) + 0.2), null, s.day_card.earlier || null, s.day_card.earlier && fl ? { flash: true, aspect: fl.cold.aspect, dissolve: (fl.cold.flash || fl.cold.out.flash).dissolve } : null);
+    const kickEarlier = s.day_card.earlier ? (s.day_card.card || ep.front?.cold_open?.card || s.day_card.earlier) : null;
+    const o = dayCard(`${sid}-day`, s.day_card.day, t, Math.min(dur, (s.day_card.dur ?? 1.1) + 0.2), null, kickEarlier, s.day_card.earlier && fl ? { flash: true, aspect: fl.cold.aspect, dissolve: (fl.cold.flash || fl.cold.out.flash).dissolve } : null);
     html.push(o.html); cardJs.push(o.js);
   }
   for (const f of fr) at.push((t + dur * f).toFixed(2));

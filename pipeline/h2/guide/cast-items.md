@@ -1805,3 +1805,22 @@ Code: `channel/h2/src/rig/99f_e039_act2.js` (props / poses) + `src/stage/99r_e03
   { "length": "coat" }]`). W01 mixes `campus` (the dead in black graduation gowns, mortarboards, library staff with lanyards),
   `hospital` (nurses in blue scrubs `zh_nurse`, a porter in white `zh_porter`, a patient in a dressing gown `zh_patient`) and
   `crew` (ambulance crews in green uniforms `zk_crew`).
+
+## H2-E042 cast items & poses — biker kit (2026-12-02, opt-in)
+
+Added in `channel/h2/src/rig/99zn_e042a_biker.js` (strictly opt-in; complies with H2 look rule 5.9 — solid colours, no logos/patches/pockets/zips).
+
+- **Body items:**
+  - `biker_vest` (or `waistcoat { biker: true }`): sleeveless matte-black leather vest with solid notched collar lapels (`color`, default `#1c1e21`).
+  - `forearm_guards { look: "tyre" }`: dark vulcanised motorcycle-tyre rubber forearm bite-guards bound with two thin wire wraps (`color`, default `#1a1c1e`).
+- **Headwear:**
+  - `welding_goggles` (dark round brass-rimmed welding goggles pushed up on forehead) and `welding_goggles_down` (pulled down over eyes for cutting/welding shots).
+- **Hand props:**
+  - `bike_chain`: heavy dark-steel motorcycle drive chain (len 36 on forearm swing frame; also `wrap: true` for knuckle-wrapped close combat; `sag` curve; `lying: true` free coiled chain on ground). Registered in `H2_MATRIX.WEAPON` (`fam: "bar", len: 36`), `HOME21` (`belt`), `weapon-kinds.mjs` (`MELEE`), and `reach-check.mjs` (`TIP: 36`).
+  - `shotgun { look: "sawn_off" }`: compact double-barrel sawn-off coach shotgun with twin side-by-side bores & curved pistol grip (`GUN["shotgun:sawn_off"]`).
+  - `welding_torch`: oxy-acetylene brass welding torch with blue cone flame tip (pair with OBJ `weld_arc { follow: "<actor>" }`).
+  - `welding_goggles`: upright carried welding goggles in hand.
+  - `wrench { look: "socket" }`: steel L-ratchet socket wrench.
+- **Poses:**
+  - `under_bumper`: supine mechanic pose on back reaching arms straight up under a vehicle chassis.
+  - `chain_wrap`: two-hand close stance wrapping a drive chain tightly around the lead knuckles.

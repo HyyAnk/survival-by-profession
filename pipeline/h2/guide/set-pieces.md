@@ -3444,3 +3444,30 @@ the bodies / darkness pools. Pair with `stage.dark { k: 0.84, auto: true, pool: 
   parlour"), plate only (no figures), ≥ 1 s each (no FLASH CUT), the stage underneath carries on.
 - **Moving shapes**: `shape { d, …, keys: [[t, { x?, y?, rot?, scale?, alpha? }], …], origin?, ease? }` — a plank swung onto a
   window, a board sliding, a sign falling.
+
+## H2-E042 set pieces — Cold Open optic/bolt-cam, workshop, Iron Beast plow_crush & Bay Bridge pour_off (2026-12-02, opt-in)
+
+Added in `channel/h2/src/stage/99zn_e042a_biker.js`, `99zn_e042b_ironbeast.js`, and `99zn_e042b_bridge.js` (100 % opt-in).
+
+- **Cold Open custom rewind card (`cold_open.card`):**
+  In episode frontmatter / `episode.json`, `cold_open.card` (e.g. `"YESTERDAY"`) prints that exact string on the post-cold-open transition card (`overlays.mjs dayCard`, `build.mjs`, `preview.mjs`) instead of computing `"N DAYS EARLIER"`. When omitted, numeric `"N DAY(S) EARLIER"` is unchanged.
+- **`sight_hud { style: "green_dot" }`:**
+  Opt-in green-dot crossbow optic reticle on `OBJ.sight_hud` (round scope bezel, thin crosshair ticks, glowing neon-green centre dot, drop stadia marks, breath `sway`/`bpm`, `hold` steady windows, `fire` recoil flash).
+- **`bolt_cam` (Cold Open arrow-cam):**
+  `{ type: "bolt_cam", from: [x0, y0], to: [x1, y1], at?, dur?, spin? (24), pass?: [{ t, y, s?, color? }] }`
+  3-D steel crossbow bolt with three spinning white fletching vanes streaking forward across speed lines as wrecked-car silhouettes rush past below. Auto foley `arrow-flight`.
+- **Biker workshop & highway micro-objects (`99zn_e042a_biker.js`):**
+  - `weld_arc`: `{ type: "weld_arc", follow?: "<actor>" | x, y, on: [[t0, t1]], size? }` — intense blue-white welding arc core, flickering glow & cascading golden sparks (auto foley `arc-crackle`).
+  - `lathe`: `{ type: "lathe", x, y, s?, run?: [[t0, t1]], tarp?: bool }` — metalworking shop lathe with rotating chuck/spindle & optional dust tarp.
+  - `stair_funnel`: `{ type: "stair_funnel", from: [x0, y0], to: [x1, y1], n? (4), shake?: [[t0, t1]] }` — jagged barbed/concertina wire coils strung across a stairwell choke point (auto foley `cp-scrape-metal`).
+  - `chalk_bars`: `{ type: "chalk_bars", x, y, s?, color?, draw?: { at, dur } }` — three rough hand-drawn white chalk tally bars drawn sequentially stroke-by-stroke.
+  - `ricochet`: `{ type: "ricochet", hits: [{ t, x, y, dir?, size? }] }` — metallic bullet-ricochet spark bursts off car hoods/fenders (auto foley `lk-ricochet`).
+- **`guardrail_ramp` (Day 51/55 Bay Bridge narrow jump ramp):**
+  `{ type: "guardrail_ramp", id?, x, y, s?, face?, len? (4.0), h? (0.55), w? (0.6), built?: 0..1 | [[t, 0..1]] }`
+  Twin parallel corrugated highway guardrail beams bolted on iron wedges at a broken bridge lip — wide enough for a motorcycle tyre (`60 cm`), narrow enough to trip one front wheel of an armored pickup (`plunge_off { wheel_trip: true }`). `built` animates construction progress (`0 → 1`: near beam → iron wedges → far beam → anchor bolts).
+- **Crowd `plow_crush` (Mass Kill #1 — Iron Beast V-plow parting & guardrail pinning):**
+  On any zombie crowd: `plow_crush: { vehicle: "<iron_beast id>", band? (4.2 m), wake? (2.2 m), rail_y?: [yTop, yBot], clear_y?: [yMin, yMax], frac? (1), heap?: true }`.
+  Pre-samples the V-plow prow across the shot, launches contacted dead outward away from the centreline (`wake` + optional `clear_y` bike lane kept cleanly clear!) into varied air tumbles (`thrown`/`spin`/`fold`/`crumple`) and natural roadside guardrail piles (`drape` heaps + closed eyes). Populates `C._kills`, counts as active action in `action-detail.mjs` / `director-check.mjs`, and emits spaced `hit-blunt` foley events (`H2Stage.E042B.events`).
+- **Crowd `pour_off` (Mass Kill #2 — Bay Bridge waterfall cascade into sea):**
+  On any running zombie crowd: `pour_off: { lip_x, dir? (1), water_y (960), vx? (155), g? (980), spread_x? (42), over_vehicle?: "<id>", splash?: true, frac? (1) }`.
+  Members approaching `lip_x` (optionally vaulting over `over_vehicle`'s hood) launch off the broken concrete edge in tumbling air flails (`airFlail`), submerge cleanly below `water_y`, and trigger sea-foam splash crowns + expanding ripple rings + spaced `splash-small` foley events (`H2Stage.E042B.events`). Populates `C._kills` and counts in `action-detail.mjs` / `director-check.mjs`.
