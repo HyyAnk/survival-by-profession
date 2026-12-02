@@ -72428,6 +72428,122 @@
           const uid = "ce42_" + Math.floor(rndC(mode + String(o.id || "") + (o.at || 0)) * 1e6);
           const defs = el("defs", {}, root);
 
+          if (mode === "front") {
+            // ---------------- MODE "front": DOWN-THE-BARREL CINEMATIC HEAD-ON POV (0:00 opening!)
+            // Looking straight past the gleaming 3-blade steel broadhead & wide bent crossbow limbs right through the
+            // circular glowing neon-green optic lens into the protagonist's narrowing aiming eye!
+            const vg = el("radialGradient", { id: uid + "_fvg", cx: "50%", cy: "44%", r: "65%" }, defs);
+            el("stop", { offset: "0%", "stop-color": "#091018", "stop-opacity": "0.10" }, vg);
+            el("stop", { offset: "58%", "stop-color": "#070c12", "stop-opacity": "0.55" }, vg);
+            el("stop", { offset: "100%", "stop-color": "#020305", "stop-opacity": "0.94" }, vg);
+            const gg = el("radialGradient", { id: uid + "_fgr" }, defs);
+            el("stop", { offset: "0%", "stop-color": "#e8fff0", "stop-opacity": "1" }, gg);
+            el("stop", { offset: "24%", "stop-color": "#2eff68", "stop-opacity": "0.95" }, gg);
+            el("stop", { offset: "62%", "stop-color": "#00d948", "stop-opacity": "0.38" }, gg);
+            el("stop", { offset: "100%", "stop-color": "#00b83a", "stop-opacity": "0" }, gg);
+            const lg = el("radialGradient", { id: uid + "_flg", cx: "38%", cy: "35%", r: "68%" }, defs);
+            el("stop", { offset: "0%", "stop-color": "#2c5444", "stop-opacity": "0.28" }, lg);
+            el("stop", { offset: "68%", "stop-color": "#091812", "stop-opacity": "0.22" }, lg);
+            el("stop", { offset: "100%", "stop-color": "#06100c", "stop-opacity": "0.52" }, lg);
+            // Right aiming eye dynamic eyelid clipPath
+            const ec = el("clipPath", { id: uid + "_fec" }, defs);
+            const eyeClipP = el("path", {}, ec);
+
+            el("rect", { x: -120, y: -120, width: 2160, height: 1320, fill: `url(#${uid}_fvg)` }, root);
+            const faceG = el("g", {}, root);
+            const motes = Array.from({ length: 18 }, () => el("circle", { fill: "#fff2d0", opacity: 0 }, faceG));
+
+            const hairCol = o.hairColor || "#3d281a";
+            // Broad black leather biker vest shoulders braced behind the crossbow stock
+            el("path", { d: "M540,1080 L595,730 Q750,645 960,650 Q1170,645 1325,730 L1380,1080 Z", fill: "#181a1d", stroke: INK, "stroke-width": 10, "stroke-linejoin": "round" }, faceG);
+            // Notched leather vest lapels framing collar
+            el("path", { d: "M845,655 L920,765 L865,865 L775,705 Z M1075,655 L1000,765 L1055,865 L1145,705 Z", fill: "#26292e", stroke: INK, "stroke-width": 7, "stroke-linejoin": "round" }, faceG);
+            // Neck line + massive crisp round white stick-figure head (style v4.1 bold ink!)
+            el("rect", { x: 928, y: 615, width: 64, height: 70, fill: "#181a1d" }, faceG);
+            el("circle", { cx: 960, cy: 448, r: 222, fill: "#f7f6f2", stroke: INK, "stroke-width": 13 }, faceG);
+            // Subtle chiaroscuro shading along left & bottom jaw so head has cinematic sculptural depth
+            el("path", { d: "M742,410 A222,222 0 0,0 1125,600 A205,205 0 0,1 765,375 Z", fill: "#d5dae0", opacity: 0.45 }, faceG);
+            // Neon-green optic spill illuminating the right aiming cheek & brow!
+            const faceSpill = el("circle", { cx: 1038, cy: 455, r: 105, fill: `url(#${uid}_fgr)`, opacity: 0.25 }, faceG);
+
+            // LEFT OFF-EYE (viewer's left, cx=872, cy=452): clenched tightly shut while sighting!
+            const leftEye = el("path", { fill: "none", stroke: INK, "stroke-width": 11, "stroke-linecap": "round" }, faceG);
+            const leftBrow = el("path", { fill: "none", stroke: INK, "stroke-width": 14, "stroke-linecap": "round" }, faceG);
+
+            // RIGHT AIMING EYE (viewer's right, cx=1044, cy=452 — centered right behind the circular optic lens!):
+            const eyeOpenG = el("g", { "clip-path": `url(#${uid}_fec)` }, faceG);
+            el("rect", { x: 950, y: 365, width: 190, height: 175, fill: "#ffffff" }, eyeOpenG);
+            el("circle", { cx: 1044, cy: 452, r: 36, fill: "#111316" }, eyeOpenG);
+            el("circle", { cx: 1044, cy: 452, r: 17, fill: "#050708" }, eyeOpenG);
+            el("circle", { cx: 1032, cy: 439, r: 6.5, fill: "#ffffff", opacity: 0.85 }, eyeOpenG);
+            // Shimmering neon-green dot reflected directly inside the aiming pupil!
+            const eyeGreenHalo = el("circle", { cx: 1046, cy: 452, r: 22, fill: `url(#${uid}_fgr)` }, eyeOpenG);
+            const eyeGreenCore = el("circle", { cx: 1046, cy: 452, r: 5.2, fill: "#e4ffec" }, eyeOpenG);
+            const rightUpperLid = el("path", { fill: "none", stroke: INK, "stroke-width": 11, "stroke-linecap": "round" }, faceG);
+            const rightLowerLid = el("path", { fill: "none", stroke: INK, "stroke-width": 7.5, "stroke-linecap": "round" }, faceG);
+            const rightBrow = el("path", { fill: "none", stroke: INK, "stroke-width": 14, "stroke-linecap": "round" }, faceG);
+
+            // Layered shaggy dark-brown biker hair sweeping across forehead & temples (animated breeze!)
+            const hairG = el("g", {}, faceG);
+            el("path", { d: "M736,418 C725,275 820,185 960,182 C1105,180 1198,270 1185,418 L1145,355 L1100,322 L1065,372 L1005,305 L955,368 L895,308 L845,370 L795,332 Z", fill: hairCol, stroke: INK, "stroke-width": 10, "stroke-linejoin": "round" }, hairG);
+            const hairLocks = [
+              el("path", { fill: hairCol, stroke: INK, "stroke-width": 8, "stroke-linejoin": "round" }, hairG),
+              el("path", { fill: shadeHex(hairCol, 0.82), stroke: INK, "stroke-width": 7.5, "stroke-linejoin": "round" }, hairG),
+              el("path", { fill: shadeHex(hairCol, 1.15), stroke: INK, "stroke-width": 7, "stroke-linejoin": "round" }, hairG),
+            ];
+
+            // ---- FOREGROUND CROSSBOW POINTED DEAD-STRAIGHT AT THE CAMERA LENS (dramatic deep foreshortened perspective!) ----
+            const bowG = el("g", {}, root);
+            // Wide bent steel prod limbs sweeping symmetrically out LEFT & RIGHT across the entire 1920px frame!
+            el("path", { d: "M960,678 C710,672 440,695 145,768 L130,722 C435,642 710,618 960,624 C1210,618 1485,642 1790,722 L1775,768 C1480,695 1210,672 960,678 Z", fill: "#23282f", stroke: INK, "stroke-width": 9, "stroke-linejoin": "round" }, bowG);
+            // Specular metallic ridge catching cool overcast skylight along top edge of both prod limbs
+            el("path", { d: "M160,728 C445,656 715,632 960,636 C1205,632 1475,656 1760,728", fill: "none", stroke: "#59636e", "stroke-width": 4.5, opacity: 0.72 }, bowG);
+            // Twin compound pulley cams at outer tips + taut braided bowstring stretching across under 180-lb tension!
+            el("ellipse", { cx: 148, cy: 748, rx: 32, ry: 44, fill: "#3e464f", stroke: INK, "stroke-width": 7 }, bowG);
+            el("ellipse", { cx: 1772, cy: 748, rx: 32, ry: 44, fill: "#3e464f", stroke: INK, "stroke-width": 7 }, bowG);
+            const frontStr = el("path", { fill: "none", stroke: "#d6dbe0", "stroke-width": 4.5 }, bowG);
+            // Foreshortened central crossbow barrel, forend & bottom steel foot stirrup projecting right into the bottom of frame!
+            el("path", { d: "M875,605 L1045,605 L1085,1080 L835,1080 Z", fill: "#1b1f24", stroke: INK, "stroke-width": 9, "stroke-linejoin": "round" }, bowG);
+            el("path", { d: "M908,615 L1012,615 L1028,790 L892,790 Z", fill: "#2e343c", stroke: INK, "stroke-width": 6 }, bowG);
+            // Heavy steel foot stirrup looping under the barrel nose
+            el("path", { d: "M835,775 C785,845 815,930 960,938 C1105,930 1135,845 1085,775", fill: "none", stroke: "#282e35", "stroke-width": 22, "stroke-linecap": "round" }, bowG);
+            el("path", { d: "M835,775 C785,845 815,930 960,938 C1105,930 1135,845 1085,775", fill: "none", stroke: INK, "stroke-width": 6, "stroke-linecap": "round" }, bowG);
+
+            // THE RAZOR 3-BLADE STEEL BROADHEAD CHĨA THẲNG VÀO GIỮA ỐNG KÍNH CAMERA (cx=960, cy=710)!
+            const headG = el("g", {}, bowG);
+            // Subtle white fletching vanes glimpsed deep behind the broadhead along the rail
+            el("path", { d: "M960,695 L932,648 L960,664 L988,648 Z M938,718 L902,732 L928,708 Z M982,718 L1018,732 L992,708 Z", fill: "#e6e5de", stroke: INK, "stroke-width": 2.5, opacity: 0.78 }, headG);
+            // Circular dark gunmetal shaft barrel receding into depth + gleaming 3-blade razor broadhead star!
+            el("circle", { cx: 960, cy: 712, r: 22, fill: "#38414a", stroke: INK, "stroke-width": 5 }, headG);
+            el("path", { d: "M960,625 L978,704 L960,714 L942,704 Z", fill: "#eef4fa", stroke: INK, "stroke-width": 4.5, "stroke-linejoin": "round" }, headG); // top razor blade
+            el("path", { d: "M886,762 L948,702 L960,714 L956,732 Z", fill: "#aeb8c2", stroke: INK, "stroke-width": 4.5, "stroke-linejoin": "round" }, headG); // bottom-left blade
+            el("path", { d: "M1034,762 L972,702 L960,714 L964,732 Z", fill: "#6f7984", stroke: INK, "stroke-width": 4.5, "stroke-linejoin": "round" }, headG); // bottom-right blade
+            el("circle", { cx: 960, cy: 712, r: 7.5, fill: "#ffffff", stroke: INK, "stroke-width": 2.5 }, headG);
+            const tipGlint = el("path", { fill: "#ffffff", opacity: 0.9 }, headG);
+
+            // CIRCULAR REFLEX OPTIC TUBE DIRECTLY IN FRONT OF HIS RIGHT AIMING EYE (cx=1044, cy=458)!
+            // Translucent glass lets you see his narrowing right eye straight through the scope behind the glowing green dot!
+            const scopeG = el("g", {}, bowG);
+            // Scope riser mounting bridge connecting barrel (960,605) up to the optic ring (1044,458)
+            el("path", { d: "M968,540 L1052,540 L1022,616 L944,616 Z", fill: "#1e2228", stroke: INK, "stroke-width": 7, "stroke-linejoin": "round" }, scopeG);
+            // Top elevation & right windage turret knobs on scope housing
+            el("rect", { x: 1020, y: 332, width: 48, height: 34, rx: 4, fill: "#282e35", stroke: INK, "stroke-width": 6 }, scopeG);
+            el("rect", { x: 1138, y: 436, width: 32, height: 46, rx: 4, fill: "#282e35", stroke: INK, "stroke-width": 6 }, scopeG);
+            // Thick matte-black circular scope bezel ring
+            el("circle", { cx: 1044, cy: 456, r: 102, fill: "none", stroke: "#181c21", "stroke-width": 26 }, scopeG);
+            el("circle", { cx: 1044, cy: 456, r: 114, fill: "none", stroke: INK, "stroke-width": 5 }, scopeG);
+            el("circle", { cx: 1044, cy: 456, r: 90, fill: `url(#${uid}_flg)`, stroke: "#3a4542", "stroke-width": 4 }, scopeG);
+            // Subtle oblique glass reflection highlight across top-left of lens
+            el("path", { d: "M984,404 Q1016,380 1054,378 L1042,396 Q1014,398 994,416 Z", fill: "#d4ffe6", opacity: 0.22 }, scopeG);
+            // Crisp green crosshair ticks + glowing neon-green reflex dot floating in front of his aiming pupil!
+            const retCross = el("path", { fill: "none", stroke: "#2eff68", "stroke-width": 2.2, opacity: 0.62 }, scopeG);
+            const retRing = el("circle", { cx: 1044, cy: 456, r: 28, fill: "none", stroke: "#2eff68", "stroke-width": 1.8, opacity: 0.48 }, scopeG);
+            const retHalo = el("circle", { cx: 1044, cy: 456, r: 34, fill: `url(#${uid}_fgr)` }, scopeG);
+            const retDot = el("circle", { cx: 1044, cy: 456, r: 6.2, fill: "#eafff2" }, scopeG);
+
+            return { mode, root, faceG, bowG, motes, faceSpill, leftEye, leftBrow, eyeClipP, eyeGreenHalo, eyeGreenCore, rightUpperLid, rightLowerLid, rightBrow, hairLocks, frontStr, tipGlint, retCross, retRing, retHalo, retDot };
+          }
+
           if (mode === "eye") {
             // Cinematic dark DOF vignette + subtle warm directional rim glow
             const vg = el("radialGradient", { id: uid + "_vg", cx: "48%", cy: "50%", r: "65%" }, defs);
@@ -72576,6 +72692,69 @@
         draw(E, o, t, on) {
           E.root.setAttribute("opacity", on ? 1 : 0);
           if (!on) return;
+          if (E.mode === "front") {
+            const nt0 = Array.isArray(o.narrow) ? o.narrow[0] : 0.38;
+            const nt1 = Array.isArray(o.narrow) ? o.narrow[1] : 1.75;
+            const nu = smooth(clamp((t - nt0) / Math.max(0.15, nt1 - nt0), 0, 1));
+            const uShot = smooth(clamp(t / Math.max(0.5, o.dur || 2.4), 0, 1));
+            // Subtle slow breath settling completely still as he locks on, plus true 2-layer parallax push-in down the barrel!
+            const br = (o.breath === false ? 0 : (1 - 0.78 * nu)) * Math.sin(t * 2.4) * 5.0;
+            const pushFace = 1 + (o.push ?? 0.085) * uShot;
+            const pushBow = 1 + ((o.push ?? 0.085) * 1.65) * uShot;
+            E.faceG.setAttribute("transform", `translate(${f1(960 * (1 - pushFace))},${f1(460 * (1 - pushFace) + br)}) scale(${f3(pushFace)})`);
+            E.bowG.setAttribute("transform", `translate(${f1(960 * (1 - pushBow))},${f1(560 * (1 - pushBow) + br * 0.55)}) scale(${f3(pushBow)})`);
+
+            // Left off-eye squints tightly shut; left brow clamps firmly down
+            const lc = lerp(16, 2, nu);
+            E.leftEye.setAttribute("d", `M828,${f1(452 - lc * 0.25)} Q872,${f1(456 + lc * 0.4)} 914,${f1(450 + lc * 0.15)}`);
+            E.leftBrow.setAttribute("d", `M816,${f1(lerp(408, 424, nu))} Q868,${f1(lerp(402, 422, nu))} 920,${f1(lerp(420, 434, nu))}`);
+
+            // Right aiming eye (centered dead behind the glowing green-dot optic lens) narrows into a razor sniper squint!
+            const topY = lerp(406, 434, nu), botY = lerp(498, 470, nu);
+            const lx = 986, rx = 1102, my = 452;
+            E.eyeClipP.setAttribute("d", `M${lx},${my} Q1044,${f1(topY - 16)} ${rx},${my} Q1044,${f1(botY + 14)} ${lx},${my} Z`);
+            E.rightUpperLid.setAttribute("d", `M${lx - 8},${f1(my + 2)} Q1044,${f1(topY - 18)} ${rx + 8},${my}`);
+            E.rightLowerLid.setAttribute("d", `M${lx + 4},${f1(my + 4)} Q1044,${f1(botY + 12)} ${rx - 4},${f1(my + 2)}`);
+            E.rightBrow.setAttribute("d", `M984,${f1(lerp(418, 432, nu))} Q1044,${f1(lerp(398, 418, nu))} 1108,${f1(lerp(406, 422, nu))}`);
+
+            // Pulsing neon-green reflex dot shimmering inside both optic glass & aiming cornea!
+            const pulse = 0.88 + 0.14 * Math.sin(t * 9.5);
+            const swayX = (1 - 0.85 * nu) * Math.sin(t * 4.8) * 2.8, swayY = (1 - 0.85 * nu) * Math.cos(t * 3.9) * 2.2;
+            const gx = 1044 + swayX, gy = 452 + swayY;
+            E.eyeGreenHalo.setAttribute("cx", f1(gx)); E.eyeGreenHalo.setAttribute("cy", f1(gy));
+            E.eyeGreenHalo.setAttribute("r", f1((18 + 9 * nu) * pulse)); E.eyeGreenHalo.setAttribute("opacity", f2(0.75 + 0.25 * nu));
+            E.eyeGreenCore.setAttribute("cx", f1(gx)); E.eyeGreenCore.setAttribute("cy", f1(gy));
+            E.faceSpill.setAttribute("opacity", f2(0.2 + 0.16 * nu * pulse));
+
+            const rx0 = 1044 + swayX * 1.4, ry0 = 456 + swayY * 1.4;
+            E.retCross.setAttribute("d", `M${f1(rx0 - 72)},${f1(ry0)} L${f1(rx0 - 20)},${f1(ry0)} M${f1(rx0 + 20)},${f1(ry0)} L${f1(rx0 + 72)},${f1(ry0)} M${f1(rx0)},${f1(ry0 - 72)} L${f1(rx0)},${f1(ry0 - 20)} M${f1(rx0)},${f1(ry0 + 20)} L${f1(rx0)},${f1(ry0 + 72)}`);
+            E.retRing.setAttribute("cx", f1(rx0)); E.retRing.setAttribute("cy", f1(ry0));
+            E.retHalo.setAttribute("cx", f1(rx0)); E.retHalo.setAttribute("cy", f1(ry0)); E.retHalo.setAttribute("r", f1(34 * pulse));
+            E.retDot.setAttribute("cx", f1(rx0)); E.retDot.setAttribute("cy", f1(ry0));
+
+            // Taut bowstring with subtle 180-lb tension micro-tremor + razor glint star on the steel broadhead tip!
+            const tr = Math.sin(t * 52) * (0.9 + nu * 1.4);
+            E.frontStr.setAttribute("d", `M152,748 Q560,${f1(712 + tr)} 960,710 Q1360,${f1(712 - tr)} 1768,748`);
+            const gl = 18 + 14 * Math.abs(Math.sin(t * 7.5 + 0.6));
+            E.tipGlint.setAttribute("d", `M${f1(960 - gl)},712 L960,${f1(712 - gl * 0.22)} L${f1(960 + gl)},712 L960,${f1(712 + gl * 0.22)} Z M960,${f1(712 - gl * 0.9)} L${f1(960 + gl * 0.22)},712 L960,${f1(712 + gl * 0.9)} L${f1(960 - gl * 0.22)},712 Z`);
+
+            // Overpass breeze swaying shaggy dark-brown hair tips
+            const w = Math.sin(t * 3.8) * 5.5;
+            E.hairLocks[0].setAttribute("d", `M830,275 Q875,315 ${f1(892 + w)},374 Q848,338 806,310 Z`);
+            E.hairLocks[1].setAttribute("d", `M965,260 Q1008,305 ${f1(1022 - w * 0.7)},366 Q975,332 938,302 Z`);
+            E.hairLocks[2].setAttribute("d", `M1080,272 Q1125,318 ${f1(1148 + w * 1.1)},380 Q1100,342 1062,312 Z`);
+
+            E.motes.forEach((m, i) => {
+              const r1 = rndC("fm1" + i), r2 = rndC("fm2" + i);
+              const mx = ((r1 * 2100 + t * (26 + 32 * r2)) % 2100) - 90;
+              const my = 140 + r2 * 800 + Math.sin(t * 2 + i) * 14;
+              m.setAttribute("cx", f1(mx)); m.setAttribute("cy", f1(my));
+              m.setAttribute("r", f1(2 + 3.2 * r1));
+              m.setAttribute("opacity", f2(0.18 + 0.34 * Math.sin(t * 3 + i * 1.7) ** 2));
+            });
+            return;
+          }
+
           if (E.mode === "eye") {
             const nt0 = Array.isArray(o.narrow) ? o.narrow[0] : 0.35;
             const nt1 = Array.isArray(o.narrow) ? o.narrow[1] : 1.65;
@@ -73347,11 +73526,11 @@
     // ================================================================ 3. AUTO FOLEY EVENTS (`H2Stage.E042C.events`)
     function events42C(S) {
       const out = [];
-      if (!S || !S.objs) return out;
+      if (!S || !S.objs || (S.shot && S.shot.stage && S.shot.stage.cold && S.shot.stage.cold.rw)) return out;
       for (const ob of S.objs) {
         const o = ob.o; if (!o) continue;
         if (o.type === "crossbow_ecu") {
-          if ((o.mode || "eye") === "eye") {
+          if ((o.mode || "eye") === "eye" || o.mode === "front") {
             out.push({ T: o.at ?? 0.25, g: "heartbeat-slow", vol: 0.72, why: "crossbow eye ECU tension", key: (o.id || "ce") + "_hb", x: 960 });
           } else if (o.mode === "release") {
             const tf = o.fire ?? 1.05;
