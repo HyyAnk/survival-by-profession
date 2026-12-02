@@ -731,6 +731,20 @@ function runShot(s) {
       add("loupe", e.g, at, e.vol ?? 0.5, e.why, e.key, { pan: Number.isFinite(e.x) ? panOf(e.x, camAt(at)) * 0.5 : 0, dist: 0, room: false });
     }
   }
+  // ---- turn pass (motion 53, 2026-12-02, guide/turning.md): a living actor turning into one of the dead — the choking cry at the bite /
+  // the convulsions (hurt-bad-m / -f by voice), the first growl of a waking body, the first snarl at the rise / the lurch (H2Stage.TURN53.events);
+  // the collapse and the rise's thuds come from the ordinary down / footfall events
+  if (H2Stage.TURN53 && H2Stage.TURN53.events) {
+    let ev = []; try { ev = H2Stage.TURN53.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const A = e.actor ? S.actors[e.actor] : null, sz = A ? sizeOf(A, at) : null;
+      if (sz && !sz.vis) continue;
+      const g = e.kind === "choke" ? (female47(A) ? "hurt-bad-f" : "hurt-bad-m") : e.kind === "growl" ? "sl-growl" : "sl-snarl";
+      const pan = sz ? sz.pan : Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0;
+      add("turn53", g, at, (e.vol ?? 0.8) * (sz ? clamp(sz.k, 0.6, 1.1) : 1), e.why, e.actor, { pan, dist: sz ? sz.dist : 0, room: indoor });
+    }
+  }
   // ---- trap kit (2026-11-29, no motion level: only trap objects + set_trap make events): a trap set (rope tie), a tripwire's cans / bells,
   // the dead pounding on stakes, a pit cover giving way + the drop (H2Stage.TRAPS.events)
   if (H2Stage.TRAPS && H2Stage.TRAPS.events) {

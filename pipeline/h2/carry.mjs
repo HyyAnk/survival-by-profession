@@ -195,6 +195,24 @@ function carryPush(E, plan, durOf, isStage, rep) {
 // wind after its ramp, the snow lying so far, lightning on / off), so the rain never stops at a cut. A shot that writes its own weather starts a new
 // state (weather-check.mjs flags it as JUMP when it differs from the carried one without a ramp). Runs for every episode (cast.json `carry` not needed):
 // shots without weather are never mounted. A time skip in the line keeps the weather (the gate allows a change there).
+// turn pass (motion 53, guide/turning.md): once a person turned (a `turn` step), every later live shot that shows that person LIVING again
+// (no `turned`, no `<id>@dead`, no turn of its own) is a STATE note — memory / recap looks and the rest of the turn's own Master Take are exempt
+// (the fused timeline already shows it turned). JSON only: no engine.
+function carryTurn(plan, isStage, rep) {
+  const turnedIn = new Map(); // base id → the shot it turned in
+  for (const s of plan.shots) {
+    if (!isStage(s)) continue;
+    const look = String(s.stage.look || "");
+    for (const a of s.stage.actors || []) {
+      const b = base(a.who); if (!b || b === "generic" || /^g\d+$/.test(b) || b.startsWith("animal:")) continue; // nameless people: no identity to keep
+      const own = (a.do || []).some((q) => q && q.turn);
+      const T = turnedIn.get(b);
+      if (T && !own && !a.turned && !/@dead\b/.test(String(a.who)) && !/memory|recap|flash/.test(look) && !(T.take && s.stage.take && T.take === s.stage.take.master))
+        rep.items.push({ code: "STATE", prev: T.id, next: s.id, at: r1(s.start || 0), msg: `${idOf(a)} turned in ${T.id} but stands living here — add \`turned: true\` (or use \`${b}@dead\`)` });
+      if (own && !T) turnedIn.set(b, { id: s.id, take: s.stage.take ? s.stage.take.master : null });
+    }
+  }
+}
 export function carryWeather(dir, plan, E0, rep) {
   const shots = plan.shots.filter((s) => s && s.stage && s.stage.plate && (!s.layout || s.layout === "full"));
   if (!shots.some((s) => s.stage.weather != null)) return 0;
@@ -232,6 +250,10 @@ export function applyCarry(dir, plan, opts = {}) {
   const durOf = (s) => Math.max(0.2, (s.end ?? 0) - (s.start ?? 0));
   const isStage = (s) => s && s.stage && s.stage.plate && (!s.layout || s.layout === "full");
   const mount = (s) => { const S = E.mountShot(s, durOf(s)); return S; };
+  // turn pass (motion 53): a figure that ended the shot turned (its `turn` swap passed, or `turned`) / a next-shot actor already planned dead
+  const T53 = E.H2Stage.TURN53;
+  const turnedEnd = (A, d) => !!(T53 && A && A._tn53 && T53.isDead(A, d - 1 / 30));
+  const deadPlanned = (a) => !!(a.turned || /@dead\b/.test(String(a.who || "")) || (a.do || []).some((q) => q && q.turn));
   for (let i = 1; i < shots.length; i++) {
     const prev = shots[i - 1], next = shots[i];
     if (!isStage(prev) || !isStage(next)) continue;
@@ -277,6 +299,8 @@ export function applyCarry(dir, plan, opts = {}) {
         continue;
       }
       used.add(A); pairs.push([A, a]);
+      // turn pass (motion 53, guide/turning.md): it ended the shot before turned → it starts this one turned (same key, same dead fill)
+      if (turnedEnd(A, pd) && !deadPlanned(a)) { a.turned = A._tn53.bite ? { bite: A._tn53.bite } : true; changed++; add("TURNED", prev, next, `${idOf(a)} turned in ${prev.id}: \`turned\` written on this shot's actor`); }
       const P = A.cur; if (!P || P.hidden || !Number.isFinite(P.x)) continue;
       const N = SN.actors[idOf(a)], Q = N && N.cur ? N.cur : { x: a.x, y: a.y, face: a.face, pose: a.pose };
       const dead = downAt(A, pd);
@@ -354,8 +378,9 @@ export function applyCarry(dir, plan, opts = {}) {
       for (const k of ["prop", "prop2", "loadout", "body_add", "body_hide", "body_off", "s", "scale", "dress", "head", "view", "offWalk", "ground", "sink", "z", "nofight"]) if (raw[k] !== undefined) keep[k] = JSON.parse(JSON.stringify(raw[k]));
       Object.assign(keep, { x: Math.round(A.cur.x), y: Math.round(A.cur.y), face: numFace(A.cur.face) || 1, pose: poseStr(A.cur.pose) || "stand", expr: dead && !dead.alive ? "eyes_closed" : A.cur.expr || raw.expr, do: dead ? [fallStep(dead, pd)] : [], _carry: 1 });
       if (dead) keep.idle = false;
+      if (turnedEnd(A, pd)) keep.turned = A._tn53.bite ? { bite: A._tn53.bite } : true; // turn pass (motion 53): kept as the dead one it became
       acts.push(keep); kept.push(keep.key); changed++;
-      const zombie = /zombie/.test(String(keep.expr || "")) || /^(dead|zombie|z_)/.test(base(A.who));
+      const zombie = /zombie/.test(String(keep.expr || "")) || /^(dead|zombie|z_)/.test(base(A.who)) || !!keep.turned;
       if (!dead && zombie) add("DEAD_IDLE", prev, next, `${idOf(A)} (a live dead one) was in the frame at the end of ${prev.id}; kept standing — give it something to do in this shot`);
     }
     // someone would appear out of nothing on a frame the viewer is still looking at → this boundary stays a cut until the plan is fixed
@@ -432,6 +457,7 @@ export function applyCarry(dir, plan, opts = {}) {
   carrySmallFire(E, plan, durOf, isStage, rep);
   carryPush(E, plan, durOf, isStage, rep);
   carryHide(E, plan, durOf, isStage, rep);
+  carryTurn(plan, isStage, rep);
   if (opts.report !== false) writeJson(path.join(dir, "h2", "carry_report.json"), rep);
   const by = {}; for (const it of rep.items) by[it.code] = (by[it.code] || 0) + 1;
   if (!opts.quiet) {

@@ -103,6 +103,7 @@ function isZombieActor(a, castChars, worldVars) {
   const w = String(a.who || "");
   const id = baseOf(w);
   if (/zombie/.test(String(a.expr || "")) || /@dead\b/.test(w)) return true;
+  if (a.turned) return true; // turn pass (motion 53): starts the shot already turned (an actor with a `turn` step is living at its start)
   const c = castChars[id];
   if (c) return c.kind === "zombie";
   if (worldVars.has(id)) return true;
@@ -482,9 +483,9 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
         }
         actorObj.do = shiftedDo.sort((p, q) => (p.t ?? 0) - (q.t ?? 0));
         const rec = {
-          actor: actorObj, key: finalKey, who: a.who, base: baseOf(a.who), isZ,
+          actor: actorObj, key: finalKey, who: a.who, base: baseOf(a.who), isZ: isZ || (a.do || []).some((q) => q && q.turn), // turn pass (motion 53): it ends this shot one of the dead
           // NEVER mark a living human lying/wounded (e.g. tanner on a stretcher) as dead — only dead zombies!
-          dead: isZ && (!!(enSnap && enSnap.dead && !enSnap.dead.alive) || aStartsDown),
+          dead: isZ ? !!(enSnap && enSnap.dead && !enSnap.dead.alive) || aStartsDown : (a.do || []).some((q) => q && q.turn) && !!(enSnap && enSnap.dead && !enSnap.dead.alive),
           lastEnd: enSnap, lastShotJ: m.j, hidden: !!(enSnap && enSnap.hidden),
           lastGoEnd: lastGoEndTime(actorObj.do),
         };
@@ -658,7 +659,8 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
       M.lastEnd = enSnap || M.lastEnd;
       M.lastShotJ = m.j;
       M.hidden = !!(enSnap && enSnap.hidden);
-      if (isZ && enSnap && enSnap.dead && !enSnap.dead.alive) M.dead = true;
+      if ((a.do || []).some((q) => q && q.turn)) M.isZ = true; // turn pass (motion 53): one of the dead from this shot on
+      if ((isZ || M.isZ) && enSnap && enSnap.dead && !enSnap.dead.alive) M.dead = true;
       M.lastGoEnd = lastGoEndTime(M.actor.do);
     }
 
