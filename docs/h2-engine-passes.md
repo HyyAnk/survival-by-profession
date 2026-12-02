@@ -222,8 +222,14 @@ pre-placed `danny@dead` on the same spot) — a pop / swap.
   standing convulse with tremble + four jolts, a held prop dropped (`drop`), the head snaps back, eyes shut, fill 0.4 s, `z_stand` + a lurch
   and a teeth snap; wake 2.6 s — a body on the floor (its `down` made alive; a lie-back fall gets the new RISE / DOWN row `wake53`: lie_back →
   the stiff sit-up `STIFF53` (legs straight, arms out) → crouch), two hand twitches, a fast fill, eyes open, up, lurch. `dur` scales the
-  timing. The figure built from the living spec gets a claw-finger path (off until the swap) and, with `bite`, a `sleeve_stain` body item
-  shown from the bite. Per frame `S._pre53(t)` sets `A.spec` / `A.F.spec` to the living or the dead spec (so every per-frame `spec.kind`
+  timing. The figure built from the living spec gets a claw-finger path (off until the swap) and, with `bite`, its own small body item
+  `__bite53` (`BITE53`: a dark-brown patch + two tooth arcs on the forearm, 0.55 of elbow → hand, along it; never red; kept by `turned:
+  { bite }` in later shots) shown from the bite. `turn.drop` = `true` or a drop object (`{ to: [x, y], rot }` — lands the held weapon clear
+  of the bodies). **Corpse settle (joints hook `corpse53`, every killed body at motion ≥ 53, not only turned ones; review 2026-12-02):** a
+  body lying flat after a kill (`down` not alive) sinks its raised elbows / hands / knees onto the floor over the last 45 % of the fall — the
+  `rest_curl` / `rest_back_knee` rest shapes read as "an arm pointing up / knees up"; the eyes are closed by the ordinary `exprDown` (glasses
+  frames stay drawn). The kill reaction of a turned actor is the ordinary one (jolt at the hit, `down` ≈ 0.19 s later + hit-stop, a 0.9 s
+  crumple) — checked against a plain dead actor; shoot ≥ 1 s before the cut so the fall finishes on screen. Per frame `S._pre53(t)` sets `A.spec` / `A.F.spec` to the living or the dead spec (so every per-frame `spec.kind`
   read — gait, z_* turns, no idle / flinch, smear, thermal, the default zombie expression — follows the swap), lerps the head fill, turns
   the fingers on; the first frame drawn after the swap pre-warms the fall's start pose with the LIVING spec (`A._dj`), so seeking is pure
   in t. Joints hook `turn53`: the convulsions on the floor (7 jolts that grow: chest / head / arms lift, the hands flail), the wake's hand

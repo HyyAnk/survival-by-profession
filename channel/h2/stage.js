@@ -70618,7 +70618,7 @@
   //     The steps are ordinary steps written at mount (down / rise / pose / expr / jolt / tremble / head / drop); the planner's later steps
   //     (a shamble go, a lunge, grips) follow from `end`. Identity is kept: hair, headwear, garment, accessories never change — only the
   //     head fill, the eyes / default expression, the clawed fingers and from the swap on every engine read of `spec.kind` (gait, z_* poses,
-  //     no idle / flinch, smear, thermal). Optional `bite: true | { hand }` = the dark sleeve_stain shown from the bite (never red).
+  //     no idle / flinch, smear, thermal). Optional `bite: true | { hand, color }` = a small dark-brown bite mark on that forearm from the bite (never red).
   //   · actor key `turned: true | { bite? }` — starts already turned (the shots after the turn): same actor key, the same dead fill.
   // The dead fill: `turn.fill`, else the cast's `<id>@dead` variant head fill, else the world head_fills picked by hash(<id>@dead:0) — the same
   // for every shot. Per frame (S._pre53, one line at the top of renderShot) A.spec / A.F.spec = the living or the dead spec, the fill lerps,
@@ -70652,13 +70652,25 @@
     function prepFig53(A, R, bite) {
       const F = A.F;
       if (!R.fing) { const p = el("path", { fill: "none", stroke: H.INK || "#111", "stroke-width": 1.1, "stroke-linecap": "round" }, null); F.g.insertBefore(p, F.body.nextSibling); R.fing = p; }
-      if (bite && BODY_RIG53() && !R.biteG) {
-        const a = { type: "sleeve_stain", hand: typeof bite === "object" && bite.hand != null ? bite.hand : 1, ...(typeof bite === "object" && bite.color ? { color: bite.color } : {}) };
-        const def = BODY_RIG53()[a.type], gg = el("g", {}, null); F.g.insertBefore(gg, F.hands[0]);
-        F.acc.push({ a, def, o: def.make(F, a, gg), g: gg }); R.biteG = gg;
+      if (bite && !R.biteG) {
+        const a = { type: "__bite53", hand: typeof bite === "object" && bite.hand != null ? bite.hand : 1, color: (typeof bite === "object" && bite.color) || "#4a2f2a" };
+        const gg = el("g", {}, null); F.g.insertBefore(gg, F.hands[0]);
+        F.acc.push({ a, def: BITE53, o: BITE53.make(F, a, gg), g: gg }); R.biteG = gg;
       }
     }
-    const BODY_RIG53 = () => (H && H.BODY) || null;
+    // the bite mark (review 2026-12-02: the whole brown sleeve read as a two-tone jacket): a small dark-brown patch on the forearm, two
+    // darker tooth arcs across it — never red; drawn in figure units along the forearm of `hand` (1 = the near arm)
+    const BITE53 = {
+      make(F, a, g) { return { patch: el("path", { fill: a.color, stroke: "#2a1b18", "stroke-width": 0.5 }, g), teeth: el("path", { fill: "none", stroke: "#2a1b18", "stroke-width": 0.6, "stroke-linecap": "round" }, g) }; },
+      draw(o, J, a) {
+        const i = a.hand === 0 ? 0 : 1, e = J.elbow && J.elbow[i], h = J.hand && J.hand[i];
+        if (!e || !h) { o.patch.setAttribute("d", ""); o.teeth.setAttribute("d", ""); return; }
+        const c = [e[0] + (h[0] - e[0]) * 0.55, e[1] + (h[1] - e[1]) * 0.55], ang = (Math.atan2(h[1] - e[1], h[0] - e[0]) * 180) / Math.PI;
+        const tr = `translate(${c[0].toFixed(2)},${c[1].toFixed(2)}) rotate(${ang.toFixed(1)})`;
+        o.patch.setAttribute("d", "M-2.6,0 C-2.4,-1.9 2.2,-2.1 2.7,-0.2 C2.9,1.6 -1.9,2.1 -2.6,0 Z"); o.patch.setAttribute("transform", tr);
+        o.teeth.setAttribute("d", "M-1.5,-0.9 Q0,-0.2 1.5,-0.9 M-1.5,0.9 Q0,0.2 1.5,0.9"); o.teeth.setAttribute("transform", tr);
+      },
+    };
     function setLook53(A, R, dead, fill) {
       const F = A.F, sp = dead ? R.dead : R.live;
       if (A.spec !== sp) { A.spec = sp; F.spec = sp; }
@@ -70674,7 +70686,7 @@
       if (R.style === "fast") {
         push(0, { pose: "stagger", tremble: 0.7, expr: "terrified", jolt: { lean: 10, dur: 0.22 } });
         push(0.45, { expr: "wince47" });
-        if (holding && cfg.drop !== false) push(0.22, { drop: true });
+        if (holding && cfg.drop !== false) push(0.22, { drop: cfg.drop && typeof cfg.drop === "object" ? { ...cfg.drop } : true }); // `drop: { to, ahead, rot }` = the ordinary drop step's fields (where it lands)
         push(0.34, { jolt: { lean: -12, dur: 0.24 } });
         push(0.58, { jolt: { lean: 14, ht: 5, dur: 0.24 } });
         push(0.8, { jolt: { lean: -10, dur: 0.2 } });
@@ -70686,7 +70698,7 @@
       }
       if (R.style === "slow") {
         let o = 0;
-        if (!lying) { push(0, { down: { style: R.fall, dur: 0.9, alive: true }, expr: "wince47", ...(holding && cfg.drop !== false ? { drop: true } : {}) }); push(0.6, { expr: "eyes_closed" }); o = 0.9; }
+        if (!lying) { push(0, { down: { style: R.fall, dur: 0.9, alive: true }, expr: "wince47", ...(holding && cfg.drop !== false ? { drop: cfg.drop && typeof cfg.drop === "object" ? { ...cfg.drop } : true } : {}) }); push(0.6, { expr: "eyes_closed" }); o = 0.9; }
         else push(0, { expr: "eyes_closed" });
         const u = (x) => x - 0.9 + o; // base times written for a standing start
         push(u(3.4), { expr: "zombie" });
@@ -70785,6 +70797,20 @@
       if (lift) { up(K.head.c, lift * 1.1); up(K.sh, lift); if (K.neck) up(K.neck, lift); up(K.hip, lift * 0.4); K.elbow.forEach((p) => up(p, lift * 0.9)); K.hand.forEach((p) => up(p, lift * 0.9)); K.knee.forEach((p) => up(p, lift * 0.35)); }
       if (fl) { K.hand[0][0] += 2.4 * fl; K.hand[1][0] -= 2.0 * fl; K.hand[0][1] -= 1.6 * Math.abs(fl); K.foot[1][1] -= 1.2 * Math.abs(fl); K.head.ang = (K.head.ang || 0) + 6 * fl; }
       for (const i of [0, 1]) if (hd[i]) { K.hand[i][1] -= hd[i]; K.hand[i][0] += 1.5 * hd[i] * (i ? -1 : 1) * 0.3; K.elbow[i][1] -= hd[i] * 0.45; }
+      return K;
+    });
+    // corpses settle (review 2026-12-02, motion 53 — every dead body, turned or not: the rest shapes rest_curl / rest_back_knee left a
+    // forearm standing up off the floor and the knees high — "a stiff arm pointing up"): once a killed body (a `down` not alive) has landed,
+    // its elbows / hands sink to within a few units of the torso's floor line and its knees to within 9, eased in over the end of the
+    // fall. Only a body lying flat (shoulder and hip about level); sitting against a wall / on a stair slope is left as it is.
+    HOOKS.onJoints("corpse53", (A, st, t, depth, J) => {
+      const D = st && st.down;
+      if (!CUR || !CUR.m53 || !D || D.alive || t < D.t0 || !J || !J.hand || !J.elbow || !J.knee || !J.sh || !J.hip || !J.head || !A.spec || A.spec.kind === "animal") return J;
+      const dur = D.dur === 0 ? 0 : D.dur || 0.9, k = dur === 0 ? 1 : smooth(clamp((t - D.t0 - 0.55 * dur) / (0.45 * dur), 0, 1));
+      if (k <= 0 || Math.abs(J.sh[1] - J.hip[1]) > 0.45 * Math.abs(J.sh[0] - J.hip[0])) return J;
+      const floor = Math.max(J.sh[1], J.hip[1]), sink = (p, lim) => { const d = floor - lim - p[1]; if (d > 0) p[1] += k * d; };
+      const K = cp53(J);
+      K.elbow.forEach((p) => sink(p, 6)); K.hand.forEach((p) => sink(p, 5)); K.knee.forEach((p) => sink(p, 9));
       return K;
     });
     const isDead53 = (A, t) => { if (!A || !A.spec) return false; const R = A._tn53; if (!R) return A.spec.kind === "zombie"; return R.turned || t >= R.swap; };

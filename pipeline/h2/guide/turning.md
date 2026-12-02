@@ -24,7 +24,14 @@ drop), so write your own steps only AFTER the turn's end (below) — a shamble /
 - `dur` scales the whole beat (e.g. `fast` at 1.4 s in a tight fight, `slow` at 7 s for a held moment).
 - `wake` needs a body lying: its own `down` before `t` (the planner's `down: { style, dur: 0 }` at t 0 is kept, made `alive` so its eyes
   can open); with none, the engine lays it down from t 0 (validate warns). A body killed earlier in the SAME shot can wake too (its `down`).
-- `bite: true | { hand: 0 | 1, color? }` — the existing dark `sleeve_stain` (dark brown, never red) appears on that arm at `t`.
+- `bite: true | { hand: 0 | 1, color? }` — a small dark-brown bite mark (patch + two tooth arcs, never red) appears on that forearm at `t`;
+  `turned: { bite }` keeps it in the later shots.
+- `drop: false | true | { to: [x, y], rot? }` (`fast` / `slow`) — the held weapon falls; a drop object lands it clear of the bodies (a
+  pistol drawn over a fallen leg reads wrong).
+- Death (motion ≥ 53, every killed body): eyes closed, the raised arm / knees of the rest shape settle onto the floor (joints hook
+  `corpse53`). The kill reacts as on any dead one (jolt at the hit, the fall ≈ 0.2 s later + hit-stop, 0.9 s crumple): shoot / strike ≥ 1 s
+  before the cut so the fall finishes on screen, and spread two falls (≥ 1 body length apart).
+- A cast with red on the arm (`wrist_tape` red…) reads as blood on a bitten arm — turn someone else or recolour it in the variant.
 - `fill: "#rrggbb"` — the dead head colour; default = the cast's `<id>@dead` variant's head fill, else the world's `head_fills` picked by
   the id (the same colour in every shot; `turned` uses the same rule, so the next shot matches).
 - Identity is kept: hair, headwear, the garment, accessories never change — only the head colour, the eyes / mouth (zombie), the clawed
@@ -53,11 +60,12 @@ Keep the SAME key across the shots (carry / fuse-takes follow the key). `carry.m
 ## Recipes
 
 ```json
-{ "who": "brennan", "key": "brennan", "x": 1000, "y": 900, "face": -1, "pose": "clutch_arm",
+{ "who": "lowe", "key": "lowe", "x": 1000, "y": 900, "face": -1, "pose": "clutch_arm",
   "do": [ { "t": 0.4, "turn": { "style": "slow", "bite": true } }, { "t": 5.5, "go": { "to": [800, 902], "gait": "shamble", "dur": 1.3 } } ] }
 ```
 A bite in a fight (TN_fight): the dead one grips the ally at 0.8 s (`snap`), she shoots it point-blank at 1.2 s, `turn: { style: "fast",
-bite: true }` at 1.4 s (swap 2.7, end 3.2), at 3.2 she runs at the hero (`face`, `go` run), the hero kills her with a butt strike at 3.62.
+bite: true, drop: { to: [940, 918] } }` at 1.4 s (swap 2.7, end 3.2); the hero (stopped ~280 px away) keeps acting every ≤ 0.4 s (brace,
+aim, lower, aim, brace); at 3.0 she charges him (`face`, `go` run 0.55 s), he kills her with a butt strike at 3.68.
 The next shot: `{ "who": "cruz", "key": "cruz", "turned": { "bite": { "hand": 0 } }, "do": [ { "t": 0, "go": { … "gait": "run" } } ] }`.
 
 Demo `episodes/H2-E041A_enginedemo/h2/_demo/turn_demo.json` (TN_slow, TN_fast, TN_wake, TN_fight, TN_after; plate `base_yard_day`):
