@@ -71621,7 +71621,7 @@
       if (!S) return out;
       for (const ob of S.objs || []) {
         const o = ob.o; if (!o) continue;
-        if (o.type === "bolt_cam") out.push({ T: o.at ?? 0, g: "arrow-flight", vol: 0.95, why: "bolt_cam whoosh", key: (o.id || "bc") + "_fl", x: 960 });
+        if (o.type === "bolt_cam" && o.mode !== "bullet_time") out.push({ T: o.at ?? 0, g: "arrow-flight", vol: 0.95, why: "bolt_cam whoosh", key: (o.id || "bc") + "_fl", x: 960 });
         if (o.type === "weld_arc") {
           const wins = Array.isArray(o.on) ? o.on : [[0, S.shotDur || 4]];
           for (const w of wins) if (Array.isArray(w)) out.push({ T: w[0], g: "arc-crackle", vol: 0.72, why: "welding arc crackle", key: (o.id || "wa") + "_" + w[0], x: o.x ?? 960 });
@@ -72397,5 +72397,854 @@
     window.H2Stage.E042B.events = (S) => (window.H2Stage.E042B._ev || []).flatMap((fn) => { try { return fn(S) || []; } catch (e) { return []; } });
   }
   // ---- H2-E042 engine pass B · 1. Iron Beast END
+
+  // ================================================================ H2-E042 ENGINE PASS C · CINEMATIC BULLET-TIME COLD OPEN (stage, 2026-12-02)
+  // Director-grade 3-beat Cold Open for H2-E042 (Outlaw Biker) & future sniper/crossbow openings — guide/set-pieces.md "Cold open — bullet-time arrow-cam".
+  // Strictly opt-in (new OBJ `crossbow_ecu` + opt-in `mode: "bullet_time"` on `OBJ.bolt_cam`): zero change on any existing shot.
+  //   1. `crossbow_ecu { mode: "eye", hairColor?, narrow?: [t0, t1], breath?, push?, at?, until? }`
+  //      — Extreme close-up (ECU) of the protagonist (style v4.1 bold ink + shaggy hair) narrowing his eye behind the silhouetted
+  //        crossbow optic tube with a glowing neon-green reflex dot reflected directly inside the eye pupil.
+  //   2. `crossbow_ecu { mode: "release", at?, fire?, dur?, boltColor?, fletchColor? }`
+  //      — Macro 3/4 side view of the tactical crossbow rail, bent steel limbs, taut bowstring & trigger finger:
+  //        slow-mo trigger squeeze → sear flash → elastic S-wave bowstring whip → limbs unbending → Mach air rings & dust sparks → steel bolt launches off the rail!
+  //   3. `bolt_cam { mode: "bullet_time", at?, hit, dur?, target?: "<actorKey>", targetHead?: [x, y], cars?: [...], spin?, camTrack?, stick? }`
+  //      — True 3-D orbiting bullet-time chase camera tracking a shaded 3-D spinning steel bolt (8-facet shaft, 3-blade broadhead,
+  //        depth-sorted helical white vanes, double-helix corkscrew vapor ribbons, Mach shock-cones, perspective speed lines) past
+  //        3 true 3-D perspective wrecked cars directly into the live `target` zombie's forehead → 2-frame hit-stop + radial kinetic
+  //        shockwave + dust burst (zero gore) + embedded vibrating bolt pinned to `A.J.head` through the knockback fall & Pass CO rewind!
+  {
+    const f1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString();
+    const f2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 0).toString();
+    const f3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const rndC = (s) => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
+
+    // ================================================================ 1. OBJ `crossbow_ecu` (Beat 1: Eye ECU · Beat 2: Slow-Mo Trigger & Launch)
+    if (!OBJ.crossbow_ecu) {
+      OBJ.crossbow_ecu = {
+        make(g, o) {
+          const S = o._stage; if (o.front !== false && S && S.front && g.parentNode !== S.front) S.front.appendChild(g);
+          const root = el("g", {}, g);
+          const mode = o.mode || "eye";
+          const uid = "ce42_" + Math.floor(rndC(mode + String(o.id || "") + (o.at || 0)) * 1e6);
+          const defs = el("defs", {}, root);
+
+          if (mode === "eye") {
+            // Cinematic dark DOF vignette + subtle warm directional rim glow
+            const vg = el("radialGradient", { id: uid + "_vg", cx: "48%", cy: "50%", r: "65%" }, defs);
+            el("stop", { offset: "0%", "stop-color": "#05090d", "stop-opacity": "0.18" }, vg);
+            el("stop", { offset: "62%", "stop-color": "#05090d", "stop-opacity": "0.62" }, vg);
+            el("stop", { offset: "100%", "stop-color": "#020406", "stop-opacity": "0.94" }, vg);
+            // Glowing green reflex dot gradient (both in optic glass and reflected in eye!)
+            const gg = el("radialGradient", { id: uid + "_gr" }, defs);
+            el("stop", { offset: "0%", "stop-color": "#e8fff0", "stop-opacity": "1" }, gg);
+            el("stop", { offset: "26%", "stop-color": "#2eff68", "stop-opacity": "0.95" }, gg);
+            el("stop", { offset: "65%", "stop-color": "#00d948", "stop-opacity": "0.42" }, gg);
+            el("stop", { offset: "100%", "stop-color": "#00b83a", "stop-opacity": "0" }, gg);
+            // Optic lens dark tinted glass
+            const lg = el("linearGradient", { id: uid + "_lg", x1: "0", y1: "0", x2: "1", y2: "1" }, defs);
+            el("stop", { offset: "0%", "stop-color": "#1a3b2e", "stop-opacity": "0.52" }, lg);
+            el("stop", { offset: "48%", "stop-color": "#081410", "stop-opacity": "0.34" }, lg);
+            el("stop", { offset: "100%", "stop-color": "#10281e", "stop-opacity": "0.65" }, lg);
+            // Eye clipPath so lids clamp cleanly over the pure-black iris & green reflection
+            const ec = el("clipPath", { id: uid + "_ec" }, defs);
+            const eyeClipP = el("path", {}, ec);
+
+            const bgWash = el("rect", { x: -120, y: -120, width: 2160, height: 1320, fill: `url(#${uid}_vg)` }, root);
+            const rigG = el("g", {}, root);
+            // Subtle sunlit dust motes drifting across the overpass air
+            const motes = Array.from({ length: 18 }, () => el("circle", { fill: "#fff2d0", opacity: 0 }, rigG));
+
+            // Back hair volume + black leather biker vest shoulder silhouette (lower-left)
+            const hairCol = o.hairColor || "#3d281a";
+            el("path", { d: "M-80,1080 L-80,780 Q130,720 340,765 L520,860 L580,1080 Z", fill: "#181a1d", stroke: INK, "stroke-width": 10, "stroke-linejoin": "round" }, rigG);
+            el("path", { d: "M270,760 L375,850 L290,940 L215,820 Z", fill: "#26292e", stroke: INK, "stroke-width": 7, "stroke-linejoin": "round" }, rigG);
+            // Bold stick-figure head silhouette (massive ECU scale, crisp white face, bold pure-black outline!)
+            el("path", { d: "M120,160 C470,70 860,180 915,495 C955,725 815,935 520,975 C230,1010 50,820 40,540 C30,330 70,210 120,160 Z", fill: "#f7f6f2", stroke: INK, "stroke-width": 14, "stroke-linejoin": "round" }, rigG);
+            // Subtle cool shadow crescent on left cheek/jaw for cinematic chiaroscuro depth (stays clean H2 white on focal right side!)
+            el("path", { d: "M115,240 C75,450 95,770 365,945 C195,910 68,750 56,535 C48,370 80,285 115,240 Z", fill: "#d8dce0", opacity: 0.45 }, rigG);
+
+            // Narrowing eye assembly (clipped by dynamic eyelid aperture!)
+            const eyeOpenG = el("g", { "clip-path": `url(#${uid}_ec)` }, rigG);
+            el("rect", { x: 560, y: 400, width: 320, height: 260, fill: "#ffffff" }, eyeOpenG);
+            const iris = el("circle", { cx: 742, cy: 525, r: 54, fill: "#111316" }, eyeOpenG);
+            const pupil = el("circle", { cx: 746, cy: 525, r: 24, fill: "#050708" }, eyeOpenG);
+            const eyeSpec = el("circle", { cx: 726, cy: 506, r: 9, fill: "#ffffff", opacity: 0.85 }, eyeOpenG);
+            // Neon-green optic dot reflection shimmering RIGHT inside his eye!
+            const eyeGreenHalo = el("circle", { cx: 756, cy: 525, r: 28, fill: `url(#${uid}_gr)` }, eyeOpenG);
+            const eyeGreenCore = el("circle", { cx: 756, cy: 525, r: 6.5, fill: "#dcffe8" }, eyeOpenG);
+
+            // Bold upper & lower eyelid ink strokes + furrowing brow
+            const upperLid = el("path", { fill: "none", stroke: INK, "stroke-width": 13, "stroke-linecap": "round" }, rigG);
+            const lowerLid = el("path", { fill: "none", stroke: INK, "stroke-width": 9, "stroke-linecap": "round" }, rigG);
+            const brow = el("path", { fill: "none", stroke: INK, "stroke-width": 16, "stroke-linecap": "round" }, rigG);
+            const crease = el("path", { fill: "none", stroke: "#8a8f96", "stroke-width": 4, "stroke-linecap": "round", opacity: 0.65 }, rigG);
+
+            // Layered shaggy dark-brown biker hair locks (sweeping across forehead + temple, animated wind sway!)
+            const hairG = el("g", {}, rigG);
+            el("path", { d: "M65,455 C20,270 155,75 455,62 C730,50 885,180 915,345 L845,320 C780,255 680,235 580,260 L640,340 L515,285 L445,375 L385,290 C285,335 200,455 150,625 L80,585 Z", fill: hairCol, stroke: INK, "stroke-width": 11, "stroke-linejoin": "round" }, hairG);
+            const hairLocks = [
+              el("path", { fill: hairCol, stroke: INK, "stroke-width": 9, "stroke-linejoin": "round" }, hairG),
+              el("path", { fill: shadeHex(hairCol, 0.8), stroke: INK, "stroke-width": 8, "stroke-linejoin": "round" }, hairG),
+              el("path", { fill: shadeHex(hairCol, 1.15), stroke: INK, "stroke-width": 7, "stroke-linejoin": "round" }, hairG),
+            ];
+
+            // Foreground Right: Silhouetted tactical crossbow optic tube & bevelled glowing reflex lens
+            const opticG = el("g", {}, root);
+            // Crossbow stock & top rail rising diagonally from bottom-right
+            el("path", { d: "M995,775 L1960,670 L1960,1080 L1035,1080 Z", fill: "#191c20", stroke: INK, "stroke-width": 10, "stroke-linejoin": "round" }, opticG);
+            el("path", { d: "M1045,745 L1960,645 L1960,695 L1030,795 Z", fill: "#2e333a", stroke: INK, "stroke-width": 7 }, opticG);
+            // Scope riser mount & cylindrical body extending from right edge to the eye
+            el("path", { d: "M1195,695 L1390,672 L1390,745 L1195,768 Z", fill: "#25292f", stroke: INK, "stroke-width": 7 }, opticG);
+            el("path", { d: "M1070,315 L1960,235 L1960,725 L1070,695 Z", fill: "#1b1f24", stroke: INK, "stroke-width": 10, "stroke-linejoin": "round" }, opticG);
+            // Metallic top specular streak + windage turret knob
+            el("path", { d: "M1120,342 L1960,268 L1960,305 L1120,375 Z", fill: "#38404a", opacity: 0.72 }, opticG);
+            el("path", { d: "M1455,215 L1575,205 L1575,275 L1455,286 Z", fill: "#2a2f36", stroke: INK, "stroke-width": 7, "stroke-linejoin": "round" }, opticG);
+            // Bevelled circular ocular eyepiece lens facing the eye (left side of tube, foreshortened ellipse!)
+            el("ellipse", { cx: 1075, cy: 505, rx: 118, ry: 192, fill: "#14181c", stroke: INK, "stroke-width": 12 }, opticG);
+            el("ellipse", { cx: 1075, cy: 505, rx: 98, ry: 168, fill: `url(#${uid}_lg)`, stroke: "#3b4642", "stroke-width": 4 }, opticG);
+            // Subtle optic glass reflection diagonal streak
+            el("path", { d: "M1010,395 L1115,355 L1135,380 L1022,425 Z", fill: "#c8ffe0", opacity: 0.16 }, opticG);
+            // Glowing green reflex reticle inside the eyepiece glass!
+            const retCross = el("path", { fill: "none", stroke: "#28f066", "stroke-width": 2.4, opacity: 0.65 }, opticG);
+            const retRing = el("ellipse", { cx: 1072, cy: 508, rx: 28, ry: 44, fill: "none", stroke: "#2eff68", "stroke-width": 2.2, opacity: 0.55 }, opticG);
+            const retHalo = el("circle", { cx: 1072, cy: 508, r: 44, fill: `url(#${uid}_gr)` }, opticG);
+            const retDot = el("circle", { cx: 1072, cy: 508, r: 7.5, fill: "#e8fff0" }, opticG);
+            // Subtle green spill light cast onto the bridge of the nose & brow!
+            const faceSpill = el("circle", { cx: 880, cy: 515, r: 145, fill: `url(#${uid}_gr)`, opacity: 0.28 }, rigG);
+
+            return { mode, root, bgWash, rigG, opticG, eyeClipP, iris, pupil, eyeSpec, eyeGreenHalo, eyeGreenCore, upperLid, lowerLid, brow, crease, hairLocks, retCross, retRing, retHalo, retDot, faceSpill, motes };
+          }
+
+          // ---------------- MODE "release": Slow-Mo Macro Trigger Squeeze + Bowstring Whip + Bolt Launch!
+          const rg = el("radialGradient", { id: uid + "_rvg", cx: "55%", cy: "50%", r: "68%" }, defs);
+          el("stop", { offset: "0%", "stop-color": "#090d12", "stop-opacity": "0.14" }, rg);
+          el("stop", { offset: "65%", "stop-color": "#070b10", "stop-opacity": "0.62" }, rg);
+          el("stop", { offset: "100%", "stop-color": "#020305", "stop-opacity": "0.94" }, rg);
+          const sf = el("radialGradient", { id: uid + "_sf" }, defs);
+          el("stop", { offset: "0%", "stop-color": "#ffffff", "stop-opacity": "1" }, sf);
+          el("stop", { offset: "35%", "stop-color": "#c6eeff", "stop-opacity": "0.8" }, sf);
+          el("stop", { offset: "100%", "stop-color": "#6cc4ff", "stop-opacity": "0" }, sf);
+
+          el("rect", { x: -120, y: -120, width: 2160, height: 1320, fill: `url(#${uid}_rvg)` }, root);
+          const sceneG = el("g", {}, root);
+
+          // Upper & lower curved carbon-steel crossbow prod limbs (animated unbending on release!)
+          const limbTop = el("path", { fill: "#282e35", stroke: INK, "stroke-width": 8, "stroke-linejoin": "round" }, sceneG);
+          const limbBot = el("path", { fill: "#20252b", stroke: INK, "stroke-width": 8, "stroke-linejoin": "round" }, sceneG);
+          const camTop = el("circle", { r: 22, fill: "#4b545e", stroke: INK, "stroke-width": 6 }, sceneG);
+          const camBot = el("circle", { r: 22, fill: "#3e464f", stroke: INK, "stroke-width": 6 }, sceneG);
+
+          // Crossbow stock, trigger guard, tactical receiver & machined flight rail
+          el("path", { d: "M-120,590 L380,535 L580,545 L620,665 L495,705 L380,670 L185,785 L-120,835 Z", fill: "#1e2227", stroke: INK, "stroke-width": 9, "stroke-linejoin": "round" }, sceneG);
+          // Trigger guard loop
+          el("path", { d: "M375,660 C385,758 430,785 520,765 C575,752 605,715 612,658", fill: "none", stroke: "#2b3138", "stroke-width": 16, "stroke-linecap": "round" }, sceneG);
+          el("path", { d: "M375,660 C385,758 430,785 520,765 C575,752 605,715 612,658", fill: "none", stroke: INK, "stroke-width": 5, "stroke-linecap": "round" }, sceneG);
+          // Curved steel trigger blade + gloved biker grip hand & forefinger squeezing it!
+          el("path", { d: "M175,770 C215,675 290,645 365,675 C395,705 385,785 330,835 L205,865 Z", fill: "#181b1f", stroke: "#5c646e", "stroke-width": 4.5, "stroke-linejoin": "round" }, sceneG);
+          const trig = el("path", { fill: "#a4b0bc", stroke: INK, "stroke-width": 5, "stroke-linejoin": "round" }, sceneG);
+          const finger = el("path", { fill: "none", stroke: INK, "stroke-width": 28, "stroke-linecap": "round", "stroke-linejoin": "round" }, sceneG);
+          const fingerHi = el("path", { fill: "none", stroke: "#48505a", "stroke-width": 12, "stroke-linecap": "round", "stroke-linejoin": "round" }, sceneG);
+          // Machined crossbow barrel / rail + front steel foot stirrup
+          el("path", { d: "M240,468 L1380,468 L1410,505 L1385,575 L560,575 L350,555 L240,545 Z", fill: "#363c44", stroke: INK, "stroke-width": 8, "stroke-linejoin": "round" }, sceneG);
+          el("path", { d: "M320,482 L1370,482 L1370,502 L320,502 Z", fill: "#5a636e" }, sceneG); // machined steel groove glint
+          // Optic rail + silhouetted scope base above receiver
+          el("path", { d: "M320,395 L810,395 L830,455 L300,455 Z", fill: "#1a1e23", stroke: INK, "stroke-width": 7, "stroke-linejoin": "round" }, sceneG);
+          el("path", { d: "M1345,452 L1495,432 L1520,500 L1495,585 L1345,565", fill: "none", stroke: "#23282e", "stroke-width": 16, "stroke-linejoin": "round" }, sceneG);
+
+          // Live elastic bowstring (S-wave whip!)
+          const stringGlow = el("path", { fill: "none", stroke: "#d6eeff", "stroke-width": 11, "stroke-linecap": "round", opacity: 0 }, sceneG);
+          const stringEl = el("path", { fill: "none", stroke: "#e4e6e8", "stroke-width": 5.5, "stroke-linecap": "round" }, sceneG);
+          const stringInk = el("path", { fill: "none", stroke: INK, "stroke-width": 9, "stroke-linecap": "round", opacity: 0.7 }, sceneG);
+
+          // Hero steel bolt launching off the rail (with 3 spinning white vanes + bevelled broadhead!)
+          const boltG = el("g", {}, sceneG);
+          el("path", { d: "M-440,-10 L290,-8 L290,8 L-440,10 Z", fill: "#515b66", stroke: INK, "stroke-width": 5 }, boltG);
+          el("path", { d: "M-430,-4.5 L285,-3.5", stroke: "#e4eef7", "stroke-width": 3.5, "stroke-linecap": "round" }, boltG);
+          el("path", { d: "M282,-24 L405,0 L282,24 L305,0 Z", fill: "#d2dce6", stroke: INK, "stroke-width": 5.5, "stroke-linejoin": "round" }, boltG);
+          el("path", { d: "M304,-9 L392,0 L304,0 Z", fill: "#ffffff", opacity: 0.85 }, boltG);
+          const bVanes = [0, 1, 2].map(() => el("path", { fill: "#f4f3ee", stroke: INK, "stroke-width": 4.2, "stroke-linejoin": "round" }, boltG));
+          const bWake = el("path", { fill: "none", stroke: "#e4f4ff", "stroke-width": 4, "stroke-linecap": "round", opacity: 0 }, boltG);
+
+          // Sear spark flash + 3 concentric air-compression shock rings + 26 flying oil/dust sparks!
+          const searFlash = el("circle", { cx: 430, cy: 486, r: 58, fill: `url(#${uid}_sf)`, opacity: 0 }, sceneG);
+          const shockRings = [0, 1, 2].map(() => el("ellipse", { fill: "none", stroke: "#e6f6ff", "stroke-width": 4, opacity: 0 }, sceneG));
+          const sparks = Array.from({ length: 26 }, () => el("path", { fill: "none", "stroke-linecap": "round", opacity: 0 }, sceneG));
+
+          return { mode, root, sceneG, limbTop, limbBot, camTop, camBot, trig, finger, fingerHi, stringInk, stringGlow, stringEl, boltG, bVanes, bWake, searFlash, shockRings, sparks };
+        },
+
+        draw(E, o, t, on) {
+          E.root.setAttribute("opacity", on ? 1 : 0);
+          if (!on) return;
+          if (E.mode === "eye") {
+            const nt0 = Array.isArray(o.narrow) ? o.narrow[0] : 0.35;
+            const nt1 = Array.isArray(o.narrow) ? o.narrow[1] : 1.65;
+            const nu = smooth(clamp((t - nt0) / Math.max(0.15, nt1 - nt0), 0, 1));
+            // Slow breathing that settles flat as he locks in on the target
+            const br = (o.breath === false ? 0 : (1 - 0.72 * nu)) * Math.sin(t * 2.4) * 5.5;
+            const push = 1 + (o.push ?? 0.085) * smooth(clamp(t / Math.max(0.5, o.dur || 2.8), 0, 1));
+            E.rigG.setAttribute("transform", `translate(${f1(960 * (1 - push) - nu * 14)},${f1(540 * (1 - push) + br)}) scale(${f3(push)})`);
+            E.opticG.setAttribute("transform", `translate(${f1(960 * (1 - push) - nu * 26)},${f1(540 * (1 - push) + br * 0.65)}) scale(${f3(push * 1.01)})`);
+
+            // Animated eyelid narrowing (wide focused → razor squint!)
+            const topY = lerp(455, 502, nu), botY = lerp(595, 550, nu);
+            const lx = 635, rx = 835, my = 526;
+            const lidD = `M${lx},${my} Q738,${f1(topY - 26)} ${rx},${f1(my - 4)} Q738,${f1(botY + 22)} ${lx},${my} Z`;
+            E.eyeClipP.setAttribute("d", lidD);
+            E.upperLid.setAttribute("d", `M${lx - 14},${f1(my + 2)} Q738,${f1(topY - 28)} ${rx + 14},${f1(my - 6)}`);
+            E.lowerLid.setAttribute("d", `M${lx + 6},${f1(my + 6)} Q738,${f1(botY + 20)} ${rx - 4},${f1(my + 2)}`);
+            // Intense furrowed brow dropping down toward eye
+            const bY0 = lerp(418, 466, nu), bY1 = lerp(395, 434, nu);
+            E.brow.setAttribute("d", `M610,${f1(bY1)} Q735,${f1(bY0 - 10)} 858,${f1(bY0 + 18)}`);
+            E.crease.setAttribute("d", `M845,${f1(bY0 - 18)} Q860,${f1(bY0 + 8)} 848,${f1(bY0 + 30)}`);
+
+            // Micro-saccade focus lock + pulsing neon-green dot inside eye & optic glass
+            const lockSway = (1 - 0.85 * nu) * Math.sin(t * 5.2) * 3.5;
+            const gx = 756 + lockSway, gy = 524 + Math.cos(t * 4.1) * (1 - 0.8 * nu) * 2.2;
+            const pulse = 0.88 + 0.14 * Math.sin(t * 9.5);
+            E.eyeGreenHalo.setAttribute("cx", f1(gx)); E.eyeGreenHalo.setAttribute("cy", f1(gy));
+            E.eyeGreenHalo.setAttribute("r", f1((22 + 12 * nu) * pulse)); E.eyeGreenHalo.setAttribute("opacity", f2(0.75 + 0.25 * nu));
+            E.eyeGreenCore.setAttribute("cx", f1(gx)); E.eyeGreenCore.setAttribute("cy", f1(gy));
+            E.eyeGreenCore.setAttribute("r", f1((5.5 + 2.2 * nu) * pulse));
+            E.faceSpill.setAttribute("opacity", f2(0.22 + 0.18 * nu * pulse));
+
+            const rx0 = 1072 + lockSway * 1.6, ry0 = 508 + Math.cos(t * 3.7) * (1 - 0.82 * nu) * 4;
+            E.retCross.setAttribute("d", `M${f1(rx0 - 82)},${f1(ry0)} L${f1(rx0 - 20)},${f1(ry0)} M${f1(rx0 + 20)},${f1(ry0)} L${f1(rx0 + 82)},${f1(ry0)} M${f1(rx0)},${f1(ry0 - 110)} L${f1(rx0)},${f1(ry0 - 22)} M${f1(rx0)},${f1(ry0 + 22)} L${f1(rx0)},${f1(ry0 + 122)}`);
+            E.retRing.setAttribute("cx", f1(rx0)); E.retRing.setAttribute("cy", f1(ry0));
+            E.retHalo.setAttribute("cx", f1(rx0)); E.retHalo.setAttribute("cy", f1(ry0)); E.retHalo.setAttribute("r", f1(44 * pulse));
+            E.retDot.setAttribute("cx", f1(rx0)); E.retDot.setAttribute("cy", f1(ry0));
+
+            // Overpass breeze gently swaying shaggy hair tips
+            const w = Math.sin(t * 3.8) * 6;
+            E.hairLocks[0].setAttribute("d", `M510,235 Q640,260 ${f1(745 + w)},358 Q655,315 545,305 Z`);
+            E.hairLocks[1].setAttribute("d", `M350,245 Q440,320 ${f1(485 - w * 0.6)},410 Q405,355 320,310 Z`);
+            E.hairLocks[2].setAttribute("d", `M680,175 Q805,210 ${f1(895 + w * 1.1)},315 Q825,270 725,245 Z`);
+
+            E.motes.forEach((m, i) => {
+              const r1 = rndC("em1" + i), r2 = rndC("em2" + i);
+              const mx = ((r1 * 2100 + t * (28 + 34 * r2)) % 2100) - 90;
+              const my = 140 + r2 * 800 + Math.sin(t * 2 + i) * 14;
+              m.setAttribute("cx", f1(mx)); m.setAttribute("cy", f1(my));
+              m.setAttribute("r", f1(2 + 3.5 * r1));
+              m.setAttribute("opacity", f2(0.18 + 0.34 * Math.sin(t * 3 + i * 1.7) ** 2));
+            });
+            return;
+          }
+
+          // ---------------- MODE "release": Slow-Mo Macro Trigger Pull → Elastic String Whip → Bolt Launch!
+          const t0 = o.at ?? 0.05, tFire = o.fire ?? 1.05, dur = Math.max(0.6, o.dur ?? 2.2);
+          const sq = smooth(clamp((t - t0) / Math.max(0.18, tFire - t0), 0, 1));
+          const fired = t >= tFire, tau = Math.max(0, t - tFire);
+          const recoil = fired ? Math.exp(-tau * 7.5) * Math.sin(tau * 34) * 10 : 0;
+          const push = 1 + 0.1 * sq + (fired ? 0.04 * smooth(clamp(tau / 0.5, 0, 1)) : 0);
+          const panX = fired ? -smooth(clamp(tau / 0.8, 0, 1)) * 95 : 0;
+          E.sceneG.setAttribute("transform", `translate(${f1(960 * (1 - push) + panX - recoil)},${f1(540 * (1 - push))}) rotate(${f2(-5.5 + recoil * 0.08)},960,540) scale(${f3(push)})`);
+
+          // Trigger blade & forefinger squeeze
+          const pull = fired ? 1 : sq;
+          const tx = 482 - pull * 28;
+          E.trig.setAttribute("d", `M488,650 Q${f1(tx - 6)},695 ${f1(tx + 12)},736 L${f1(tx + 26)},726 Q${f1(tx + 12)},692 504,650 Z`);
+          const fx = 502 - pull * 26;
+          E.finger.setAttribute("d", `M300,725 L395,705 L${f1(fx)},704`);
+          E.fingerHi.setAttribute("d", `M305,721 L395,701 L${f1(fx - 2)},700`);
+
+          // Prod limb flexure (0 = full draw bent back, 1 = snapped forward with spring overshoot!)
+          const relU = fired ? clamp(tau / 0.28, 0, 1) : 0;
+          const limbSnap = fired ? (1 - Math.pow(1 - relU, 2.4) + Math.exp(-tau * 7.5) * Math.sin(tau * 42) * 0.12) : 0;
+          const tipX = lerp(915, 1295, limbSnap), tipYTop = lerp(190, 140, limbSnap), tipYBot = lerp(835, 885, limbSnap);
+          E.limbTop.setAttribute("d", `M1330,475 Q${f1(lerp(1275, 1345, limbSnap))},295 ${f1(tipX)},${f1(tipYTop)} L${f1(tipX - 24)},${f1(tipYTop + 14)} Q${f1(lerp(1235, 1305, limbSnap))},310 1285,475 Z`);
+          E.limbBot.setAttribute("d", `M1330,552 Q${f1(lerp(1275, 1345, limbSnap))},730 ${f1(tipX)},${f1(tipYBot)} L${f1(tipX - 24)},${f1(tipYBot - 14)} Q${f1(lerp(1235, 1305, limbSnap))},715 1285,552 Z`);
+          E.camTop.setAttribute("cx", f1(tipX)); E.camTop.setAttribute("cy", f1(tipYTop));
+          E.camBot.setAttribute("cx", f1(tipX)); E.camBot.setAttribute("cy", f1(tipYBot));
+
+          // Bowstring center x & live S-wave elastic vibration
+          const strRest = 1285, strDraw = 435;
+          const strX = fired ? lerp(strDraw, strRest, clamp(tau / 0.24, 0, 1)) + Math.exp(-tau * 4.2) * Math.sin(tau * 48) * 58 : strDraw + Math.sin(t * 58) * (1.2 + sq * 2.2);
+          const wave = fired ? Math.exp(-tau * 3.8) * Math.sin(tau * 56) * 44 : 0;
+          const sPath = `M${f1(tipX)},${f1(tipYTop)} Q${f1(lerp(tipX, strX, 0.5) + wave)},${f1(lerp(tipYTop, 488, 0.5))} ${f1(strX)},488 Q${f1(lerp(tipX, strX, 0.5) - wave)},${f1(lerp(tipYBot, 488, 0.5))} ${f1(tipX)},${f1(tipYBot)}`;
+          E.stringInk.setAttribute("d", sPath);
+          E.stringEl.setAttribute("d", sPath);
+          E.stringGlow.setAttribute("d", sPath);
+          E.stringGlow.setAttribute("opacity", fired ? f2(clamp(0.75 * Math.exp(-tau * 3.5), 0, 0.75)) : "0");
+
+          // Steel bolt accelerating smoothly off the rail & starting its axial spin!
+          const boltSlide = fired ? Math.pow(tau / 0.58, 1.55) * 1450 : 0;
+          const bx = 875 + boltSlide, by = 488;
+          E.boltG.setAttribute("transform", `translate(${f1(bx)},${f1(by)})`);
+          const spin = fired ? Math.pow(tau, 1.35) * 20 : 0.22;
+          for (let i = 0; i < 3; i++) {
+            const ph = spin + (i * Math.PI * 2) / 3, h = Math.sin(ph) * 44, vis = Math.abs(h) > 3;
+            E.bVanes[i].setAttribute("opacity", vis ? f2(0.78 + 0.22 * Math.abs(Math.sin(ph))) : "0");
+            if (vis) E.bVanes[i].setAttribute("d", `M-430,${f1(Math.sign(h) * 8)} L-395,${f1(h)} L-285,${f1(h * 0.8)} L-265,${f1(Math.sign(h) * 6)} Z`);
+          }
+          E.bWake.setAttribute("d", `M-445,-20 Q${f1(-580 - boltSlide * 0.12)},${f1(-32 + Math.sin(tau * 36) * 8)} ${f1(-720 - boltSlide * 0.18)},-24 M-445,20 Q${f1(-560 - boltSlide * 0.12)},${f1(32 - Math.sin(tau * 34) * 8)} ${f1(-700 - boltSlide * 0.18)},24`);
+          E.bWake.setAttribute("opacity", fired ? f2(clamp(tau / 0.15, 0, 0.7)) : "0");
+
+          // Sear spark flash at launch
+          const sfOp = fired && tau < 0.18 ? Math.pow(1 - tau / 0.18, 1.6) : 0;
+          E.searFlash.setAttribute("opacity", f2(sfOp));
+          E.searFlash.setAttribute("r", f1(34 + tau * 360));
+
+          // 3 concentric translucent Mach air-compression shock rings erupting off rail mouth!
+          E.shockRings.forEach((rk, i) => {
+            const dt = tau - (0.04 + i * 0.085);
+            if (!fired || dt < 0 || dt > 0.65) { rk.setAttribute("opacity", "0"); return; }
+            const u = dt / 0.65;
+            const cx = lerp(1140 + i * 115, 1420 + i * 130, u);
+            rk.setAttribute("cx", f1(cx)); rk.setAttribute("cy", "488");
+            rk.setAttribute("rx", f1(14 + u * 52)); rk.setAttribute("ry", f1(32 + u * (155 + i * 28)));
+            rk.setAttribute("stroke-width", f1(Math.max(1.2, (5.5 - i * 0.8) * (1 - u))));
+            rk.setAttribute("opacity", f2(0.76 * (1 - u) * Math.min(1, dt / 0.05)));
+          });
+
+          // 26 oil/dust micro-sparks bursting forward off the rail groove
+          E.sparks.forEach((sp, i) => {
+            if (!fired) { sp.setAttribute("opacity", "0"); return; }
+            const r1 = rndC("rs1" + i), r2 = rndC("rs2" + i), dt = tau - r1 * 0.09, life = 0.45 + 0.55 * r2;
+            if (dt < 0 || dt > life) { sp.setAttribute("opacity", "0"); return; }
+            const u = dt / life, sx0 = 460 + r1 * 880, sy0 = 488 + (r2 - 0.5) * 26;
+            const vx = 420 + r1 * 980, vy = (r2 - 0.5) * 440;
+            const px = sx0 + vx * dt * (1 - 0.25 * u), py = sy0 + vy * dt + 160 * dt * dt;
+            const tail = 14 + 34 * r1 * (1 - u * 0.5);
+            sp.setAttribute("d", `M${f1(px)},${f1(py)} L${f1(px - tail)},${f1(py - vy * 0.025)}`);
+            sp.setAttribute("stroke", i % 3 === 0 ? "#ffffff" : i % 3 === 1 ? "#ffd98a" : "#ccecff");
+            sp.setAttribute("stroke-width", f1(1.6 + 2.2 * (1 - u)));
+            sp.setAttribute("opacity", f2(0.88 * (1 - u)));
+          });
+          void dur;
+        },
+      };
+    }
+
+    // ================================================================ 2. `OBJ.bolt_cam` v2 UPGRADE (`mode: "bullet_time"`)
+    // Wraps existing `OBJ.bolt_cam` so non-bullet_time shots remain 100% byte-identical!
+    const origBolt = OBJ.bolt_cam;
+
+    // Tiny clean 3-D camera & projection helper for the orbiting bullet-time chase camera
+    const vSub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    const vDot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const vCross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const vNorm = (a) => { const L = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / L, a[1] / L, a[2] / L]; };
+
+    function makeCam3D(yawDeg, pitchDeg, dist, fLen, cx, cy, sc) {
+      const y = yawDeg * D2R, p = pitchDeg * D2R;
+      const pos = [dist * Math.cos(p) * Math.cos(y), dist * Math.sin(p), dist * Math.cos(p) * Math.sin(y)];
+      const fwd = vNorm([-pos[0], -pos[1], -pos[2]]);
+      const right = vNorm(vCross([0, 1, 0], fwd));
+      const up = vCross(fwd, right);
+      return {
+        pos, fwd, right, up, fLen, cx, cy, sc,
+        proj(pt) {
+          const d = vSub(pt, pos);
+          const z = vDot(d, fwd);
+          if (z < 18) return null;
+          const x = vDot(d, right), yv = vDot(d, up);
+          const k = (fLen * sc) / z;
+          return [cx + x * k, cy - yv * k, z, k];
+        },
+      };
+    }
+
+    // Transform & shade a 3-D wrecked car box-sedan passing solidly ON the highway deck under/beside the bullet-time bolt
+    function buildCarFaces(carPos, yawDeg, rollDeg, col) {
+      const cy = Math.cos(yawDeg * D2R), sy = Math.sin(yawDeg * D2R);
+      const cr = Math.cos(rollDeg * D2R), sr = Math.sin(rollDeg * D2R);
+      const X = (p) => {
+        const rx = p[0], ry = p[1] * cr - p[2] * sr, rz = p[1] * sr + p[2] * cr;
+        return [carPos[0] + rx * cy + rz * sy, carPos[1] + ry, carPos[2] - rx * sy + rz * cy];
+      };
+      const G = (p) => [carPos[0] + p[0] * cy + p[2] * sy, carPos[1] + 2, carPos[2] - p[0] * sy + p[2] * cy];
+      // Sedan dimensions in 3D bolt-space units (massive beside a 320-unit bolt!)
+      const L = 330, W = 132, H0 = 26, H1 = 104, H2 = 172;
+      const b = [
+        [-L, H0, -W], [L, H0, -W], [L, H0, W], [-L, H0, W],
+        [-L, H1, -W], [L, H1, -W], [L, H1, W], [-L, H1, W],
+        [-L * 0.56, H2, -W * 0.78], [L * 0.34, H2, -W * 0.78], [L * 0.34, H2, W * 0.78], [-L * 0.56, H2, W * 0.78],
+        [-L * 0.68, H1, -W * 0.92], [L * 0.52, H1, -W * 0.92], [L * 0.52, H1, W * 0.92], [-L * 0.68, H1, W * 0.92],
+      ].map(X);
+      const colTop = shadeHex(col, 1.12), colSide = shadeHex(col, 0.82), colDark = shadeHex(col, 0.56), glass = "#1b242c";
+      return [
+        // grounded dark drop-shadow flat on asphalt deck right underneath the tyres
+        { pts: [G([-L * 1.06, 0, -W * 1.12]), G([L * 1.06, 0, -W * 1.12]), G([L * 1.06, 0, W * 1.12]), G([-L * 1.06, 0, W * 1.12])], fill: "#101216", shadow: true },
+        // lower chassis + hood + trunk
+        { pts: [b[4], b[5], b[6], b[7]], fill: colTop },
+        { pts: [b[0], b[1], b[5], b[4]], fill: colSide },
+        { pts: [b[3], b[2], b[6], b[7]], fill: colDark },
+        { pts: [b[1], b[2], b[6], b[5]], fill: colDark },
+        { pts: [b[0], b[3], b[7], b[4]], fill: colDark },
+        // upper cabin greenhouse + shattered dark windshield & roof
+        { pts: [b[8], b[9], b[10], b[11]], fill: colTop },
+        { pts: [b[13], b[14], b[10], b[9]], fill: glass },  // windshield
+        { pts: [b[12], b[15], b[11], b[8]], fill: glass },  // rear glass
+        { pts: [b[12], b[13], b[9], b[8]], fill: glass },   // side glass L
+        { pts: [b[15], b[14], b[10], b[11]], fill: glass }, // side glass R
+      ];
+    }
+
+    function targetHeadPos(S, o) {
+      if (o.target && S && S.actors && S.actors[o.target]) {
+        const A = S.actors[o.target], c = A.cur;
+        if (c && A.J && A.J.head && A.J.head.c) {
+          const hs = (c.rideS || c.sNow || scaleAt(S.plate, c.y, c.x)) * ((A.spec && A.spec.height) || 1);
+          const f = c.face || 1;
+          return {
+            x: c.x + f * A.J.head.c[0] * hs,
+            y: c.y + A.J.head.c[1] * hs,
+            ang: (A.J.head.ang || 0) * f,
+            s: hs,
+            face: f,
+          };
+        }
+      }
+      const p = o.targetHead || [1360, 690];
+      return { x: p[0], y: p[1], ang: 0, s: 1.0, face: -1 };
+    }
+
+    const DEFAULT_CARS = [
+      { p0: 0.06, p1: 0.34, y: -235, z: -265, yaw: 14, roll: 2, color: "#526374" },
+      { p0: 0.28, p1: 0.56, y: -235, z: 270, yaw: -22, roll: -2, color: "#7d453c" },
+      { p0: 0.48, p1: 0.76, y: -235, z: -235, yaw: 16, roll: 3, color: "#3d434a" },
+    ];
+
+    function makeBulletTime(g, o) {
+      const S = o._stage; if (o.front !== false && S && S.front && g.parentNode !== S.front) S.front.appendChild(g);
+      const root = el("g", {}, g);
+      const uid = "bt42_" + Math.floor(rndC("bt" + String(o.id || "") + (o.hit || 3)) * 1e6);
+      const defs = el("defs", {}, root);
+      // 3-D Highway Chase Corridor gradients (keeps wrecked cars solidly on asphalt during p=0..0.66, then clears cleanly into the live garage doorway!)
+      const cSky = el("linearGradient", { id: uid + "_sky", x1: "0", y1: "0", x2: "0", y2: "1" }, defs);
+      el("stop", { offset: "0%", "stop-color": "#4f6275" }, cSky);
+      el("stop", { offset: "62%", "stop-color": "#b7a38c" }, cSky);
+      el("stop", { offset: "100%", "stop-color": "#d8bc95" }, cSky);
+      const cRd = el("linearGradient", { id: uid + "_rd", x1: "0", y1: "0", x2: "0", y2: "1" }, defs);
+      el("stop", { offset: "0%", "stop-color": "#60646b" }, cRd);
+      el("stop", { offset: "100%", "stop-color": "#34373d" }, cRd);
+      const vf = el("radialGradient", { id: uid + "_vf", cx: "54%", cy: "48%", r: "68%" }, defs);
+      el("stop", { offset: "0%", "stop-color": "#111a24", "stop-opacity": "0.06" }, vf);
+      el("stop", { offset: "65%", "stop-color": "#091018", "stop-opacity": "0.38" }, vf);
+      el("stop", { offset: "100%", "stop-color": "#03060a", "stop-opacity": "0.84" }, vf);
+      const ig = el("radialGradient", { id: uid + "_ig" }, defs);
+      el("stop", { offset: "0%", "stop-color": "#ffffff", "stop-opacity": "1" }, ig);
+      el("stop", { offset: "35%", "stop-color": "#dff6ff", "stop-opacity": "0.85" }, ig);
+      el("stop", { offset: "100%", "stop-color": "#88d4ff", "stop-opacity": "0" }, ig);
+
+      // 3-D Highway Corridor layer (sky, distant smoke, asphalt road deck, rushing 3-D perspective lane stripes & jersey barriers)
+      const corrG = el("g", { opacity: 0 }, root);
+      const corrSky = el("rect", { x: -120, y: -120, width: 2160, height: 700, fill: `url(#${uid}_sky)` }, corrG);
+      const corrSmoke = el("path", { fill: "#444950", opacity: 0.48 }, corrG);
+      const corrRoad = el("rect", { x: -120, y: 490, width: 2160, height: 720, fill: `url(#${uid}_rd)` }, corrG);
+      const corrHorizon = el("line", { x1: -120, x2: 2040, y1: 490, y2: 490, stroke: "#2d3238", "stroke-width": 4 }, corrG);
+      const corrRails = el("path", { fill: "none", stroke: "#8f969e", "stroke-width": 7, opacity: 0.85 }, corrG);
+      const corrStripes = Array.from({ length: 12 }, () => el("path", { fill: "#d8c370", opacity: 0 }, corrG));
+
+      const veil = el("rect", { x: -120, y: -120, width: 2160, height: 1320, fill: `url(#${uid}_vf)`, opacity: 0 }, root);
+      // Perspective vanishing-point speed streaks + floating sunlit dust motes
+      const streaks = Array.from({ length: 34 }, () => el("path", { fill: "none", stroke: "#eef6ff", "stroke-linecap": "round", opacity: 0 }, root));
+      const motes = Array.from({ length: 20 }, () => el("circle", { fill: "#fff0cc", opacity: 0 }, root));
+      // 3-D sorted polygon pool for the 3 wrecked cars (up to 42 faces incl. grounded asphalt shadows + 9 smoke puffs)
+      const carsG = el("g", {}, root);
+      const carPolys = Array.from({ length: 44 }, () => el("path", { stroke: INK, "stroke-width": 2.4, "stroke-linejoin": "round", opacity: 0 }, carsG));
+      const carSmokes = Array.from({ length: 9 }, () => el("circle", { fill: "#484d54", opacity: 0 }, carsG));
+      // Double-helix corkscrew air-vortex ribbons + Mach shock-cones
+      const fxBack = el("g", {}, root);
+      const helixA = el("path", { fill: "none", stroke: "#e2f5ff", "stroke-width": 4.2, "stroke-linecap": "round", opacity: 0 }, fxBack);
+      const helixB = el("path", { fill: "none", stroke: "#bfe6ff", "stroke-width": 3.0, "stroke-linecap": "round", opacity: 0 }, fxBack);
+      const machA = el("path", { fill: "none", stroke: "#ffffff", "stroke-width": 3.6, opacity: 0 }, fxBack);
+      const machB = el("path", { fill: "none", stroke: "#c4ecff", "stroke-width": 2.4, opacity: 0 }, fxBack);
+      // 3-D depth-sorted bolt polygon pool (8 shaft facets + 3 broadhead blades + 3 white vanes + nock = 24 polys)
+      const boltG = el("g", {}, root);
+      const boltPolys = Array.from({ length: 26 }, () => el("path", { stroke: INK, "stroke-linejoin": "round", opacity: 0 }, boltG));
+      const tipGlint = el("path", { fill: "#ffffff", opacity: 0 }, boltG);
+
+      // IMPACT LAYER (t >= hit: 2-frame kinetic flash + shock rings + dust plume + sparks + embedded bolt on target head!)
+      const impG = el("g", {}, root);
+      const impHalo = el("circle", { fill: `url(#${uid}_ig)`, opacity: 0 }, impG);
+      const impStar = el("path", { fill: "#ffffff", stroke: "#bde8ff", "stroke-width": 2, opacity: 0 }, impG);
+      const impRing1 = el("ellipse", { fill: "none", stroke: "#ffffff", "stroke-width": 5, opacity: 0 }, impG);
+      const impRing2 = el("ellipse", { fill: "none", stroke: "#cdeeff", "stroke-width": 3, opacity: 0 }, impG);
+      const impDust = Array.from({ length: 10 }, () => el("circle", { fill: "#e6e2d8", stroke: "#a8a49c", "stroke-width": 1.2, opacity: 0 }, impG));
+      const impSparks = Array.from({ length: 8 }, () => el("path", { fill: "none", stroke: "#fff6cc", "stroke-linecap": "round", opacity: 0 }, impG));
+      // Embedded steel bolt stuck cleanly through the zombie's head (tracks A.J.head!)
+      const stuckG = el("g", { opacity: 0 }, impG);
+      el("path", { d: "M-52,-3.2 L30,-2.2 L30,2.2 L-52,3.2 Z", fill: "#46505a", stroke: INK, "stroke-width": 2.2 }, stuckG);
+      el("path", { d: "M-48,-1.2 L28,-0.8", stroke: "#dce8f4", "stroke-width": 1.4 }, stuckG);
+      el("path", { d: "M28,-7 L44,0 L28,7 L32,0 Z", fill: "#dce4ec", stroke: INK, "stroke-width": 2 }, stuckG);
+      el("path", { d: "M-51,-3 L-44,-13 L-27,-10 L-25,-2 Z M-51,3 L-44,13 L-27,10 L-25,2 Z", fill: "#f4f3ee", stroke: INK, "stroke-width": 1.8, "stroke-linejoin": "round" }, stuckG);
+
+      return { _bt: true, root, corrG, corrSky, corrSmoke, corrRoad, corrHorizon, corrRails, corrStripes, veil, streaks, motes, carPolys, carSmokes, helixA, helixB, machA, machB, boltPolys, tipGlint, impG, impHalo, impStar, impRing1, impRing2, impDust, impSparks, stuckG };
+    }
+
+    function drawBulletTime(E, o, t, on, S) {
+      E.root.setAttribute("opacity", on ? 1 : 0);
+      if (!on) return;
+      const t0 = o.at ?? 0, tHit = o.hit ?? 3.3, dur = Math.max(0.3, tHit - t0);
+      const dir = o.dir ?? 1;
+      const head = targetHeadPos(S, o);
+
+      if (t < t0) { E.root.setAttribute("opacity", 0); return; }
+
+      // ---- PHASE B: IMPACT + EMBEDDED BOLT (t >= tHit) ----
+      if (t >= tHit) {
+        const tau = t - tHit;
+        // Hide mid-flight layers cleanly
+        E.corrG.setAttribute("opacity", "0");
+        E.veil.setAttribute("opacity", "0");
+        E.streaks.forEach((e) => e.setAttribute("opacity", "0"));
+        E.motes.forEach((e) => e.setAttribute("opacity", "0"));
+        E.carPolys.forEach((e) => e.setAttribute("opacity", "0"));
+        E.carSmokes.forEach((e) => e.setAttribute("opacity", "0"));
+        E.helixA.setAttribute("opacity", "0"); E.helixB.setAttribute("opacity", "0");
+        E.machA.setAttribute("opacity", "0"); E.machB.setAttribute("opacity", "0");
+        E.boltPolys.forEach((e) => e.setAttribute("opacity", "0"));
+        E.tipGlint.setAttribute("opacity", "0");
+
+        // Record exact initial contact spot on first hit frame (for dust/shockwave expansion)
+        if (!o._hitPt || Math.abs(t - tHit) < 0.04) o._hitPt = [head.x, head.y, head.s];
+        const [ix, iy, isc] = o._hitPt;
+
+        // 2-frame blinding crisp kinetic impact star + radial halo (0 .. 0.22 s)
+        const fl = tau < 0.068 ? 1 : clamp(1 - (tau - 0.068) / 0.16, 0, 1);
+        E.impHalo.setAttribute("cx", f1(ix)); E.impHalo.setAttribute("cy", f1(iy));
+        E.impHalo.setAttribute("r", f1((34 + tau * 420) * isc)); E.impHalo.setAttribute("opacity", f2(0.92 * fl));
+        if (fl > 0.02) {
+          let sd = "";
+          for (let k = 0; k < 16; k++) {
+            const a = (k / 16) * Math.PI * 2 + 0.18, r = (k % 2 ? 12 + tau * 65 : 54 + tau * 280) * isc;
+            sd += (k ? "L" : "M") + f1(ix + Math.cos(a) * r) + "," + f1(iy + Math.sin(a) * r);
+          }
+          E.impStar.setAttribute("d", sd + "Z"); E.impStar.setAttribute("opacity", f2(0.96 * fl));
+        } else E.impStar.setAttribute("opacity", "0");
+
+        // 2 crisp expanding air-shockwave rings perpendicular to the bolt entry angle
+        const r1u = clamp(tau / 0.36, 0, 1), r2u = clamp((tau - 0.05) / 0.42, 0, 1);
+        E.impRing1.setAttribute("cx", f1(ix)); E.impRing1.setAttribute("cy", f1(iy));
+        E.impRing1.setAttribute("rx", f1((14 + r1u * 78) * isc)); E.impRing1.setAttribute("ry", f1((28 + r1u * 150) * isc));
+        E.impRing1.setAttribute("stroke-width", f1(Math.max(1.2, 6 * (1 - r1u)))); E.impRing1.setAttribute("opacity", f2(0.9 * (1 - r1u)));
+        E.impRing2.setAttribute("cx", f1(ix + dir * 18 * isc)); E.impRing2.setAttribute("cy", f1(iy));
+        E.impRing2.setAttribute("rx", f1((10 + r2u * 54) * isc)); E.impRing2.setAttribute("ry", f1((20 + r2u * 112) * isc));
+        E.impRing2.setAttribute("stroke-width", f1(Math.max(1, 3.6 * (1 - r2u)))); E.impRing2.setAttribute("opacity", tau > 0.05 ? f2(0.75 * (1 - r2u)) : "0");
+
+        // Cartoon kinetic air-dust plume (zero gore, massive visual punch!)
+        E.impDust.forEach((d, i) => {
+          const du = clamp(tau / (0.45 + 0.3 * rndC("id" + i)), 0, 1);
+          if (du >= 1) { d.setAttribute("opacity", "0"); return; }
+          const ang = (rndC("ia" + i) - 0.5) * 2.2 + (i < 6 ? 0 : Math.PI);
+          const dist = (18 + rndC("ir" + i) * 95) * isc * (1 - (1 - du) * (1 - du));
+          d.setAttribute("cx", f1(ix + Math.cos(ang) * dist * dir));
+          d.setAttribute("cy", f1(iy + Math.sin(ang) * dist * 0.7 - du * 18 * isc));
+          d.setAttribute("r", f1((7 + 16 * rndC("is" + i) * (0.4 + 0.8 * du)) * isc));
+          d.setAttribute("opacity", f2(0.78 * (1 - du)));
+        });
+        E.impSparks.forEach((sp, i) => {
+          const su = clamp(tau / 0.28, 0, 1);
+          if (su >= 1) { sp.setAttribute("opacity", "0"); return; }
+          const ang = (rndC("ka" + i) - 0.5) * 1.9 + (dir > 0 ? 0 : Math.PI);
+          const d0 = (16 + su * (95 + 85 * rndC("kr" + i))) * isc, L = (16 + 24 * (1 - su)) * isc;
+          sp.setAttribute("d", `M${f1(ix + Math.cos(ang) * d0)},${f1(iy + Math.sin(ang) * d0)} L${f1(ix + Math.cos(ang) * (d0 - L))},${f1(iy + Math.sin(ang) * (d0 - L))}`);
+          sp.setAttribute("stroke-width", f1(Math.max(1.2, 2.8 * isc * (1 - su))));
+          sp.setAttribute("opacity", f2(0.95 * (1 - su)));
+        });
+
+        // Embedded vibrating steel bolt pinned straight to the zombie's LIVE head!
+        if (o.stick !== false) {
+          const vib = Math.exp(-tau * 9.5) * Math.sin(tau * 92) * 6.5;
+          const bAng = (o.impactAng ?? 12) * dir + head.ang + vib;
+          const bSc = Math.max(0.38, head.s * 0.56);
+          E.stuckG.setAttribute("opacity", "1");
+          E.stuckG.setAttribute("transform", `translate(${f1(head.x)},${f1(head.y)}) rotate(${f2(bAng)}) scale(${f2(bSc * dir)},${f2(bSc)})`);
+        }
+        return;
+      }
+
+      // ---- PHASE A: TRUE 3-D BULLET-TIME ORBITING ARROW-CAM FLIGHT (t0 <= t < tHit) ----
+      E.impHalo.setAttribute("opacity", "0"); E.impStar.setAttribute("opacity", "0");
+      E.impRing1.setAttribute("opacity", "0"); E.impRing2.setAttribute("opacity", "0");
+      E.impDust.forEach((e) => e.setAttribute("opacity", "0"));
+      E.impSparks.forEach((e) => e.setAttribute("opacity", "0"));
+      E.stuckG.setAttribute("opacity", "0");
+
+      const p = clamp((t - t0) / dur, 0, 1);
+      // Speed-ramp curve: hypnotic bullet-time slow-mo (0..0.82), then vicious snap acceleration into the head!
+      const u = p < 0.82 ? (p / 0.82) * 0.78 : 0.78 + Math.pow((p - 0.82) / 0.18, 1.35) * 0.22;
+
+      // 3-D Highway Corridor stays solid during the 3-car chase (p=0..0.60), then reveals the live forecourt & zombie cleanly as Car #3 whips past (p=0.60..0.77)!
+      const corrOp = p < 0.60 ? 1.0 : p < 0.77 ? lerp(1.0, 0.0, smooth((p - 0.60) / 0.17)) : 0;
+      const veilOp = p < 0.64 ? 0.68 : p < 0.84 ? lerp(0.68, 0.0, smooth((p - 0.64) / 0.20)) : 0;
+      E.corrG.setAttribute("opacity", f2(corrOp));
+      E.veil.setAttribute("opacity", f2(veilOp));
+
+      // Dynamic 3-D orbiting chase camera angles (rear-3/4 vanes → heroic 3/4 side-flank → sniper pursuit lock-on!)
+      let camYaw, camPitch, camDist;
+      if (p < 0.45) {
+        const k = smooth(p / 0.45);
+        camYaw = lerp(-148, -108, k); camPitch = lerp(14, 5, k); camDist = lerp(355, 330, k);
+      } else if (p < 0.78) {
+        const k = smooth((p - 0.45) / 0.33);
+        camYaw = lerp(-108, -154, k); camPitch = lerp(5, 2, k); camDist = lerp(330, 385, k);
+      } else {
+        const k = smooth((p - 0.78) / 0.22);
+        camYaw = lerp(-154, -166, k); camPitch = lerp(2, 0, k); camDist = lerp(385, 420, k);
+      }
+      if (dir < 0) camYaw = 180 - camYaw;
+
+      // Terminal dive: bolt anchor smoothly leaves hero center and drives straight into the live zombie's forehead!
+      const dive = p > 0.76 ? Math.pow((p - 0.76) / 0.24, 1.45) : 0;
+      const heroX = dir > 0 ? lerp(830, 960, p) : lerp(1090, 960, p);
+      const heroY = lerp(515, 535, p) + Math.sin(t * 16) * 3.5 * (1 - dive);
+      const cx = lerp(heroX, head.x, dive);
+      const cy = lerp(heroY, head.y, dive);
+      const boltSc = lerp(1.06, Math.max(0.18, head.s * 0.22), dive);
+      const cam = makeCam3D(camYaw, camPitch, camDist, 720, cx, cy, boltSc);
+      const carCam = makeCam3D(camYaw, camPitch, camDist, 720, heroX, heroY, 1.0);
+
+      // Update 3-D highway corridor horizon, smoke columns, jersey barriers & rushing yellow lane stripes!
+      const vp = carCam.proj([2400, -40, 0]) || [dir > 0 ? 1560 : 360, 520];
+      if (corrOp > 0.01) {
+        const hy = clamp(vp[1] - 42, 340, 560);
+        E.corrSky.setAttribute("height", f1(hy + 120));
+        E.corrRoad.setAttribute("y", f1(hy)); E.corrRoad.setAttribute("height", f1(1200 - hy));
+        E.corrHorizon.setAttribute("y1", f1(hy)); E.corrHorizon.setAttribute("y2", f1(hy));
+        const sx = vp[0] + dir * 80;
+        E.corrSmoke.setAttribute("d", `M${f1(sx - 440)},${f1(hy)} Q${f1(sx - 380)},${f1(hy - 210)} ${f1(sx - 280)},80 L${f1(sx - 150)},80 Q${f1(sx - 270)},${f1(hy - 190)} ${f1(sx - 350)},${f1(hy)} Z M${f1(sx + 120)},${f1(hy)} Q${f1(sx + 180)},${f1(hy - 180)} ${f1(sx + 290)},95 L${f1(sx + 400)},95 Q${f1(sx + 290)},${f1(hy - 170)} ${f1(sx + 210)},${f1(hy)} Z`);
+        // Left & right highway jersey barriers converging smoothly toward the 3-D vanishing point
+        const rL0 = carCam.proj([2400, -235, -520]), rL1 = carCam.proj([180, -235, -520]);
+        const rR0 = carCam.proj([2400, -235, 520]), rR1 = carCam.proj([180, -235, 520]);
+        let rd = "";
+        if (rL0 && rL1) rd += `M${f1(rL0[0])},${f1(rL0[1])} L${f1(rL1[0])},${f1(rL1[1])} `;
+        if (rR0 && rR1) rd += `M${f1(rR0[0])},${f1(rR0[1])} L${f1(rR1[0])},${f1(rR1[1])} `;
+        E.corrRails.setAttribute("d", rd);
+        // 12 rushing yellow asphalt lane stripes projected cleanly on y = -235 road plane!
+        const stripeStep = 310;
+        const shiftX = (u * 5200) % stripeStep;
+        E.corrStripes.forEach((sp, i) => {
+          const xFar = 2300 - i * stripeStep - shiftX, xNear = xFar - 135;
+          if (xNear < 140) { sp.setAttribute("opacity", "0"); return; }
+          const q = [
+            carCam.proj([xFar, -235, -14]), carCam.proj([xFar, -235, 14]),
+            carCam.proj([xNear, -235, 14]), carCam.proj([xNear, -235, -14]),
+          ];
+          if (q.some((pt) => !pt || pt[2] < 130)) { sp.setAttribute("opacity", "0"); return; }
+          sp.setAttribute("d", "M" + q.map((pt) => f1(pt[0]) + "," + f1(pt[1])).join("L") + "Z");
+          sp.setAttribute("opacity", f2(clamp((xNear - 140) / 300, 0, 0.85)));
+        });
+      }
+
+      const streakOp = (1 - dive * 0.85);
+      E.streaks.forEach((st, i) => {
+        const r1 = rndC("bt1" + i), r2 = rndC("bt2" + i), ang = r1 * Math.PI * 2;
+        const cyc = (u * (4.2 + 3.0 * r2) + r1) % 1;
+        const rad0 = 85 + Math.pow(cyc, 1.8) * 1150, rad1 = rad0 + (90 + 260 * cyc);
+        const x0 = vp[0] + Math.cos(ang) * rad0, y0 = vp[1] + Math.sin(ang) * rad0 * 0.62;
+        const x1 = vp[0] + Math.cos(ang) * rad1, y1 = vp[1] + Math.sin(ang) * rad1 * 0.62;
+        st.setAttribute("d", `M${f1(x0)},${f1(y0)} L${f1(x1)},${f1(y1)}`);
+        st.setAttribute("stroke-width", f1(1.2 + 2.6 * cyc));
+        st.setAttribute("opacity", f2(streakOp * (0.14 + 0.36 * Math.sin(cyc * Math.PI))));
+      });
+      E.motes.forEach((m, i) => {
+        const r1 = rndC("bm1" + i), r2 = rndC("bm2" + i);
+        const px = ((r1 * 2100 - dir * u * (420 + 620 * r2)) % 2100 + 2100) % 2100 - 90;
+        const py = 120 + r2 * 840;
+        m.setAttribute("cx", f1(px)); m.setAttribute("cy", f1(py));
+        m.setAttribute("r", f1(2 + 3.2 * r1));
+        m.setAttribute("opacity", f2(streakOp * (0.2 + 0.3 * r2)));
+      });
+
+      // ---- 3 TRUE 3-D WRECKED CARS RUSHING PAST ON THE ASPHALT ROAD DECK ----
+      const cars = Array.isArray(o.cars) && o.cars.length ? o.cars : DEFAULT_CARS;
+      const drawFaces = [];
+      let smIdx = 0;
+      for (let ci = 0; ci < cars.length; ci++) {
+        const c = cars[ci], cp0 = c.p0 ?? (0.06 + ci * 0.21), cp1 = c.p1 ?? (cp0 + 0.28);
+        const cu = (p - cp0) / Math.max(0.05, cp1 - cp0);
+        if (cu < 0 || cu > 1) continue;
+        // Sweep car smoothly from far ahead (+1750) cleanly past the lens (-160) with strict near-plane safety!
+        const carX = lerp(1750, -160, cu);
+        const carY = c.y ?? -235;
+        const carZ = (c.z ?? (ci % 2 ? 270 : -265)) * dir;
+        const fade = Math.sin(clamp(cu, 0, 1) * Math.PI);
+        const faces = buildCarFaces([carX, carY, carZ], (c.yaw ?? 14) * dir, c.roll ?? 2, c.color || "#4b5968");
+        for (const fc of faces) {
+          const pr = fc.pts.map((pt) => carCam.proj(pt));
+          // Strict near-plane clip guard (z >= 135) prevents any near-lens polygon stretching!
+          if (pr.some((q) => !q || q[2] < 135)) continue;
+          const avgZ = pr.reduce((a, q) => a + q[2], 0) / pr.length;
+          drawFaces.push({ pr, fill: fc.fill, z: fc.shadow ? avgZ + 500 : avgZ, shadow: !!fc.shadow, op: (fc.shadow ? 0.42 : 0.96) * clamp(fade * 1.45, 0, 1) * (1 - dive * 0.75) });
+        }
+        // Thin slow-motion smoke curls rising off wrecked hood
+        for (let k = 0; k < 3 && smIdx < E.carSmokes.length; k++) {
+          const sp = carCam.proj([carX + 120, carY + 125 + k * 42 + cu * 25, carZ + Math.sin(t * 2 + k) * 14]);
+          if (sp && sp[2] >= 135) {
+            const elS = E.carSmokes[smIdx++];
+            elS.setAttribute("cx", f1(sp[0])); elS.setAttribute("cy", f1(sp[1]));
+            elS.setAttribute("r", f1(Math.max(4, (22 + k * 14) * sp[3])));
+            elS.setAttribute("opacity", f2(0.32 * fade * (1 - k * 0.22) * (1 - dive)));
+          }
+        }
+      }
+      for (let i = smIdx; i < E.carSmokes.length; i++) E.carSmokes[i].setAttribute("opacity", "0");
+      drawFaces.sort((a, b) => b.z - a.z);
+      for (let i = 0; i < E.carPolys.length; i++) {
+        const fc = drawFaces[i], pe = E.carPolys[i];
+        if (!fc) { pe.setAttribute("opacity", "0"); continue; }
+        pe.setAttribute("d", "M" + fc.pr.map((q) => f1(q[0]) + "," + f1(q[1])).join("L") + "Z");
+        pe.setAttribute("fill", fc.fill); pe.setAttribute("stroke", fc.shadow ? "none" : INK); pe.setAttribute("opacity", f2(fc.op));
+      }
+
+      // ---- DOUBLE-HELIX CORKSCREW AIR-VORTEX RIBBONS & MACH SHOCK-CONES ----
+      const spinRad = t * (o.spin ?? 2.6) * Math.PI * 2;
+      const buildHelix = (phaseOff) => {
+        const pts = [];
+        for (let k = 0; k <= 20; k++) {
+          const ku = k / 20, hx = lerp(-128, -560, ku), hr = lerp(24, 62, ku);
+          const ha = spinRad + phaseOff - ku * 5.8;
+          const q = cam.proj([hx, Math.sin(ha) * hr, Math.cos(ha) * hr]);
+          if (q) pts.push(q);
+        }
+        return pts.length > 2 ? "M" + pts.map((q) => f1(q[0]) + "," + f1(q[1])).join("L") : "";
+      };
+      E.helixA.setAttribute("d", buildHelix(0)); E.helixA.setAttribute("opacity", f2(0.64 * (1 - dive * 0.6)));
+      E.helixB.setAttribute("d", buildHelix(Math.PI)); E.helixB.setAttribute("opacity", f2(0.46 * (1 - dive * 0.6)));
+
+      const buildMach = (xTip, xBack, rBack) => {
+        const pts = [];
+        for (let k = 0; k <= 16; k++) {
+          const a = (k / 16) * Math.PI * 2;
+          const q = cam.proj([xBack, Math.sin(a) * rBack, Math.cos(a) * rBack]);
+          if (q) pts.push(q);
+        }
+        const qt = cam.proj([xTip, 0, 0]);
+        if (!qt || pts.length < 6) return "";
+        const top = pts[4], bot = pts[12];
+        return `M${f1(top[0])},${f1(top[1])} L${f1(qt[0])},${f1(qt[1])} L${f1(bot[0])},${f1(bot[1])} ` + "M" + pts.map((q) => f1(q[0]) + "," + f1(q[1])).join("L") + "Z";
+      };
+      const pulse = 0.86 + 0.14 * Math.sin(t * 28);
+      E.machA.setAttribute("d", buildMach(152, 62, 34 * pulse)); E.machA.setAttribute("opacity", f2(0.55 * (1 - dive * 0.55)));
+      E.machB.setAttribute("d", buildMach(96, -24, 52 * pulse)); E.machB.setAttribute("opacity", f2(0.32 * (1 - dive * 0.65)));
+
+      // ---- TRUE 3-D SHADED SPINNING STEEL BOLT (8-FACET SHAFT + 3-BLADE BROADHEAD + 3 HELICAL VANES) ----
+      const light = vNorm([0.35, 0.85, -0.4]);
+      const bPolys = [];
+      const push3D = (pts3, fill, sw = 1.6) => {
+        const pr = pts3.map((pt) => cam.proj(pt));
+        if (pr.some((q) => !q)) return;
+        const avgZ = pr.reduce((a, q) => a + q[2], 0) / pr.length;
+        bPolys.push({ pr, fill, sw: Math.max(0.8, sw * boltSc), z: avgZ });
+      };
+      // 1) 8-segment tapered cylindrical steel shaft (-174 .. +94) with rolling metallic specular shading!
+      const N = 8, rTail = 8.4, rTip = 6.8;
+      for (let i = 0; i < N; i++) {
+        const a0 = spinRad + (i / N) * Math.PI * 2, a1 = spinRad + ((i + 1) / N) * Math.PI * 2, am = (a0 + a1) * 0.5;
+        const n = [0, Math.sin(am), Math.cos(am)];
+        // Backface cull vs camera view vector
+        if (vDot(n, vSub(cam.pos, [0, 0, 0])) < -40) continue;
+        const ndl = clamp(vDot(n, light), -1, 1);
+        const fill = ndl > 0.68 ? "#e0ecf6" : ndl > 0.25 ? "#8b98a6" : ndl > -0.25 ? "#4a535e" : "#21262c";
+        push3D([
+          [-174, Math.sin(a0) * rTail, Math.cos(a0) * rTail],
+          [94, Math.sin(a0) * rTip, Math.cos(a0) * rTip],
+          [94, Math.sin(a1) * rTip, Math.cos(a1) * rTip],
+          [-174, Math.sin(a1) * rTail, Math.cos(a1) * rTail],
+        ], fill, 1.3);
+      }
+      // Crimson/brass nock cap at tail (-182 .. -174)
+      push3D([[-182, -6, -6], [-174, -8, -8], [-174, 8, 8], [-182, 6, 6]], "#b8362a", 1.4);
+      // 2) 3-Blade Bevelled Steel Broadhead (+92 .. +154)
+      for (let i = 0; i < 3; i++) {
+        const a = spinRad + (i * Math.PI * 2) / 3, n = [0.25, Math.cos(a), -Math.sin(a)];
+        const lit = vDot(vNorm(n), light) > 0;
+        const r = 21;
+        push3D([
+          [92, Math.sin(a) * r, Math.cos(a) * r],
+          [154, 0, 0],
+          [104, Math.sin(a) * 4, Math.cos(a) * 4],
+        ], lit ? "#edf4fa" : "#5e6873", 1.8);
+      }
+      // 3) 3 Helical White Fletching Vanes (-170 .. -104, slight 7° aerodynamic twist!)
+      for (let i = 0; i < 3; i++) {
+        const aBack = spinRad + (i * Math.PI * 2) / 3, aFront = aBack + 0.14;
+        const rOut = 29, rIn = 8.2;
+        const lit = Math.sin(aBack) > -0.15;
+        push3D([
+          [-170, Math.sin(aBack) * rIn, Math.cos(aBack) * rIn],
+          [-158, Math.sin(aBack) * rOut, Math.cos(aBack) * rOut],
+          [-112, Math.sin(aFront) * (rOut * 0.78), Math.cos(aFront) * (rOut * 0.78)],
+          [-104, Math.sin(aFront) * rIn, Math.cos(aFront) * rIn],
+        ], lit ? "#f7f6f0" : "#cfd4dc", 1.9);
+      }
+      bPolys.sort((a, b) => b.z - a.z);
+      for (let i = 0; i < E.boltPolys.length; i++) {
+        const bp = bPolys[i], pe = E.boltPolys[i];
+        if (!bp) { pe.setAttribute("opacity", "0"); continue; }
+        pe.setAttribute("d", "M" + bp.pr.map((q) => f1(q[0]) + "," + f1(q[1])).join("L") + "Z");
+        pe.setAttribute("fill", bp.fill); pe.setAttribute("stroke-width", f1(bp.sw)); pe.setAttribute("opacity", "1");
+      }
+      // Razor metallic star glint right on the broadhead tip!
+      const tipP = cam.proj([154, 0, 0]);
+      if (tipP) {
+        const gl = (12 + 10 * Math.abs(Math.sin(t * 22))) * boltSc;
+        E.tipGlint.setAttribute("d", `M${f1(tipP[0] - gl)},${f1(tipP[1])} L${f1(tipP[0])},${f1(tipP[1] - gl * 0.25)} L${f1(tipP[0] + gl)},${f1(tipP[1])} L${f1(tipP[0])},${f1(tipP[1] + gl * 0.25)} Z M${f1(tipP[0])},${f1(tipP[1] - gl * 0.9)} L${f1(tipP[0] + gl * 0.22)},${f1(tipP[1])} L${f1(tipP[0])},${f1(tipP[1] + gl * 0.9)} L${f1(tipP[0] - gl * 0.22)},${f1(tipP[1])} Z`);
+        E.tipGlint.setAttribute("opacity", f2(0.92 * (1 - dive * 0.4)));
+      } else E.tipGlint.setAttribute("opacity", "0");
+    }
+
+    if (origBolt && !origBolt._e42BulletTime) {
+      OBJ.bolt_cam = {
+        make(g, o, id) {
+          if (o && o.mode === "bullet_time") return makeBulletTime(g, o);
+          return origBolt.make(g, o, id);
+        },
+        draw(E, o, t, on, S) {
+          if (E && E._bt) return drawBulletTime(E, o, t, on, S);
+          return origBolt.draw(E, o, t, on, S);
+        },
+      };
+      OBJ.bolt_cam._e42BulletTime = true;
+    }
+
+    // Gentle live-stage camera push onto the target doorway during bullet_time terminal dive (opt-in: `camTrack !== false`)
+    HOOKS.onCam("e042c_boltcam", (S, t, c) => {
+      if (!S || !S.objs) return c;
+      const ob = S.objs.find((x) => x.o && x.o.type === "bolt_cam" && x.o.mode === "bullet_time" && x.o.camTrack !== false && x.o.target);
+      if (!ob) return c;
+      const o = ob.o, t0 = o.at ?? 0, tHit = o.hit ?? 3.3;
+      const p = clamp((t - t0) / Math.max(0.3, tHit - t0), 0, 1);
+      const k = p < 0.55 ? 0 : smooth(clamp((p - 0.55) / 0.45, 0, 1));
+      const head = targetHeadPos(S, o);
+      // Smoothly track from initial wide forecourt framing into a punchy medium doorway framing around the zombie!
+      const zTo = o.camZoom ?? 1.48;
+      return {
+        x: lerp(c.x, clamp(head.x - 40 * (o.dir ?? 1), 480, 1440), k * 0.85),
+        y: lerp(c.y, clamp(head.y + 45, 360, 740), k * 0.85),
+        z: lerp(c.z, Math.max(c.z, zTo), k),
+      };
+    });
+
+    // ================================================================ 3. AUTO FOLEY EVENTS (`H2Stage.E042C.events`)
+    function events42C(S) {
+      const out = [];
+      if (!S || !S.objs) return out;
+      for (const ob of S.objs) {
+        const o = ob.o; if (!o) continue;
+        if (o.type === "crossbow_ecu") {
+          if ((o.mode || "eye") === "eye") {
+            out.push({ T: o.at ?? 0.25, g: "heartbeat-slow", vol: 0.72, why: "crossbow eye ECU tension", key: (o.id || "ce") + "_hb", x: 960 });
+          } else if (o.mode === "release") {
+            const tf = o.fire ?? 1.05;
+            out.push({ T: Math.max(0, tf - 0.14), g: "rifle-dry-click", vol: 0.65, why: "crossbow trigger sear click", key: (o.id || "cr") + "_clk", x: 640 });
+            out.push({ T: tf, g: "string-crack", vol: 0.92, why: "crossbow bowstring snaps forward", key: (o.id || "cr") + "_twang", x: 960 });
+          }
+        } else if (o.type === "bolt_cam" && o.mode === "bullet_time") {
+          const t0 = o.at ?? 0, tHit = o.hit ?? 3.3;
+          out.push({ T: t0, g: "airborne-hush", vol: 0.78, why: "bullet-time slow-mo air rush", key: (o.id || "bt") + "_hush", x: 960 });
+          out.push({ T: t0 + 0.25, g: "arrow-hiss-sky", vol: 0.88, why: "steel bolt screams past cars", key: (o.id || "bt") + "_hiss", x: 960 });
+          out.push({ T: tHit, g: "arrow-hit", vol: 1.0, why: "steel bolt strikes zombie head", key: (o.id || "bt") + "_hit", x: 1320 });
+        }
+      }
+      return out;
+    }
+    window.H2Stage = window.H2Stage || {};
+    window.H2Stage.E042C = { events: events42C };
+  }
+  // ---- H2-E042 engine pass C · Cinematic Bullet-Time Cold Open END
 
 })();

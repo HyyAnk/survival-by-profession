@@ -722,8 +722,8 @@ function runShot(s) {
     }
   }
 
-  // ---- H2-E042 passes A & B (2026-12-02, no motion level): bolt_cam, weld_arc, ricochet, cruiser wobble, iron_beast plow / horn / axle_snap, bridge plunges
-  for (const [tag42, mod42] of [["e042a", H2Stage.E042A], ["e042b", H2Stage.E042B]]) {
+  // ---- H2-E042 passes A, B & C (2026-12-02, no motion level): bolt_cam, crossbow_ecu, weld_arc, ricochet, cruiser wobble, iron_beast plow / horn / axle_snap, bridge plunges
+  for (const [tag42, mod42] of [["e042a", H2Stage.E042A], ["e042b", H2Stage.E042B], ["e042c", H2Stage.E042C]]) {
     if (mod42 && mod42.events) {
       let ev = []; try { ev = mod42.events(S) || []; } catch (e) { ev = []; }
       for (const e of ev) {

@@ -3453,9 +3453,14 @@ Added in `channel/h2/src/stage/99zn_e042a_biker.js`, `99zn_e042b_ironbeast.js`, 
   In episode frontmatter / `episode.json`, `cold_open.card` (e.g. `"YESTERDAY"`) prints that exact string on the post-cold-open transition card (`overlays.mjs dayCard`, `build.mjs`, `preview.mjs`) instead of computing `"N DAYS EARLIER"`. When omitted, numeric `"N DAY(S) EARLIER"` is unchanged.
 - **`sight_hud { style: "green_dot" }`:**
   Opt-in green-dot crossbow optic reticle on `OBJ.sight_hud` (round scope bezel, thin crosshair ticks, glowing neon-green centre dot, drop stadia marks, breath `sway`/`bpm`, `hold` steady windows, `fire` recoil flash).
-- **`bolt_cam` (Cold Open arrow-cam):**
-  `{ type: "bolt_cam", from: [x0, y0], to: [x1, y1], at?, dur?, spin? (24), pass?: [{ t, y, s?, color? }] }`
-  3-D steel crossbow bolt with three spinning white fletching vanes streaking forward across speed lines as wrecked-car silhouettes rush past below. Auto foley `arrow-flight`.
+- **`crossbow_ecu` (Pass E042-C — Cinematic Cold Open Eye ECU & Slow-Mo Trigger Release):**
+  - `{ type: "crossbow_ecu", mode: "eye", hairColor?, narrow?: [t0, t1], breath?, push?, dur? }` — extreme close-up of the protagonist (style v4.1 bold ink + shaggy hair) narrowing his eye behind the silhouetted crossbow optic tube, with a shimmering neon-green reflex dot reflected right inside his pupil (auto foley `heartbeat-slow`).
+  - `{ type: "crossbow_ecu", mode: "release", at?, fire?, dur? }` — macro diagonal close-up of the gloved finger squeezing the trigger, sear flash, elastic S-wave bowstring whip, curved steel prod limbs snapping forward, 3 concentric Mach compression rings + dust sparks, and the steel bolt launching off the rail (auto foley `rifle-dry-click` + `string-crack`).
+- **`bolt_cam` (Cold Open arrow-cam & Pass E042-C `mode: "bullet_time"`):**
+  - Default 2-D mode: `{ type: "bolt_cam", from: [x0, y0], to: [x1, y1], at?, dur?, spin? (24), pass?: [{ t, y, s?, color? }] }` (auto foley `arrow-flight`).
+  - **Cinematic 3-D bullet-time tracking mode (`mode: "bullet_time"`):**
+    `{ type: "bolt_cam", mode: "bullet_time", at? (0), hit (3.3), target?: "<actorKey>", targetHead?: [x, y], dir? (1), spin? (2.6), cars?: [{ p0, p1, y, z, yaw, roll, color }], camTrack? (true), camZoom? (1.46), stick? (true), impactAng? (10) }`
+    True 3-D orbiting chase camera tracking a shaded 8-facet spinning steel bolt (3-blade broadhead, depth-sorted 3-D helical white vanes, double-helix corkscrew vapor ribbons, Mach shock-cones, perspective speed streaks) down a 3-D asphalt highway corridor past 3 grounded 3-D wrecked sedans, wiping cleanly into the live stage plate & diving straight into the `target` actor's forehead (`A.J.head.c`) → 2-frame hit-stop + kinetic shockwave star + cartoon dust burst + embedded vibrating steel bolt that stays pinned to `A.J.head` through the knockback fall and Pass CO freeze/rewind (auto foley `airborne-hush`, `arrow-hiss-sky`, `arrow-hit`).
 - **Biker workshop & highway micro-objects (`99zn_e042a_biker.js`):**
   - `weld_arc`: `{ type: "weld_arc", follow?: "<actor>" | x, y, on: [[t0, t1]], size? }` — intense blue-white welding arc core, flickering glow & cascading golden sparks (auto foley `arc-crackle`).
   - `lathe`: `{ type: "lathe", x, y, s?, run?: [[t0, t1]], tarp?: bool }` — metalworking shop lathe with rotating chuck/spindle & optional dust tarp.

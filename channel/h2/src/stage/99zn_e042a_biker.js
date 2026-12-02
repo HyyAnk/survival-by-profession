@@ -542,7 +542,7 @@
       if (!S) return out;
       for (const ob of S.objs || []) {
         const o = ob.o; if (!o) continue;
-        if (o.type === "bolt_cam") out.push({ T: o.at ?? 0, g: "arrow-flight", vol: 0.95, why: "bolt_cam whoosh", key: (o.id || "bc") + "_fl", x: 960 });
+        if (o.type === "bolt_cam" && o.mode !== "bullet_time") out.push({ T: o.at ?? 0, g: "arrow-flight", vol: 0.95, why: "bolt_cam whoosh", key: (o.id || "bc") + "_fl", x: 960 });
         if (o.type === "weld_arc") {
           const wins = Array.isArray(o.on) ? o.on : [[0, S.shotDur || 4]];
           for (const w of wins) if (Array.isArray(w)) out.push({ T: w[0], g: "arc-crackle", vol: 0.72, why: "welding arc crackle", key: (o.id || "wa") + "_" + w[0], x: o.x ?? 960 });
