@@ -591,6 +591,12 @@ none draws exactly as before. Demos: `episodes/H2-E041_flight-attendant_zombie/h
 - **Step `stairs`** `"<id>" | { id, dir?: "up" | "down", test?: true, pace? (s per tread, 0.36; 0.8 with test), gait? }` — he walks to the
   foot (the platform for `down`) and takes the flight tread by tread; `test` = every tread tried with the weight first, the bent one sags
   under the foot, he takes it back and steps OVER it (the Day 53 beat). The step writes its own length back as `_dur`.
+  **Mid-flight start (H2-E043 pass B, opt-in):** `{ id, from: "here", dir? }` — the climb starts from the tread under the actor (a carried-over
+  figure already on the flight): up = from there to the head (its share of the treads × `pace`), then onto the platform; down = straight
+  down to the foot. A figure standing on the flight when the shot opens sorts in front of the stairs' side from the first frame (before, it
+  was drawn behind the flight, and the plain step walked to the foot / the platform first). `test` is not combined with `from: "here"`.
+  Code `99zq_e043B_3small.js` (`stairsHere`); demo `episodes/H2-E043_sailor-cruise_zombie/h2/_engine_B/b_stairmid.json`. A plates_meta
+  stair flight (`grounds` with `steps`) already starts anywhere: a `go` from mid-flight keeps the feet on the treads.
 - **OBJ `board_stream`** — the dead by the hundred walking ONE path in single file and gone through a door:
   `{ type: "board_stream", id, path: [ [x, y] | [x, y, s] | { stairs: "<mobile_stairs id>" } | { ramp: [[x, y, s?], [x, y, s?]] } … ],
   n? (40), at? (0; negative = already flowing at the cut), gap? (s between two, 0.9), jitter?, speed? (m/s, 1.0), stairSpeed? (0.6),

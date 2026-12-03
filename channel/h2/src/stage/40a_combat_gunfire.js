@@ -78,6 +78,7 @@
       if (W.harvest && OBJ.__hvKills) { OBJ.__hvKills(C, members, W, out); continue; } // H2-E038 v08 (opt-in): taken down by a combine harvester header
       if (W.shock && OBJ.__sp01Ekills) { OBJ.__sp01Ekills(C, members, W, out); continue; } // H2-SP01 pass E (opt-in): folded into the water by a water_surge
       if (W.under && OBJ.__e19cKills) { OBJ.__e19cKills(C, members, W, out, crowdState, downStyleOf); continue; } // H2-E019 pass C (opt-in): buried by the roof_fold slab that lands on them
+      if (W.sweep && OBJ.__e43sweep) { OBJ.__e43sweep(C, members, W, out); continue; } // H2-E043 pass B (opt-in): under the moving plate_piece's leading edge (99zq_e043B_1launch.js)
       const at = W.at || 0, dur = W.dur ?? 3, from = W.from || [960, 600];
       const alive = members.map((m, i) => i).filter((i) => out[i] == null);
       const key = (i) => {

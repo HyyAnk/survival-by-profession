@@ -50,7 +50,7 @@
       ladder: { w: 0, vert: "ladder", snd: "metal" },
     };
     const HOWS = ["auto", "vault", "step", "mantle", "scramble", "climb_over", "pull_up", "boost", "under", "squeeze"];
-    const CLIMB_HOWS = ["auto", "mantle", "pull_up", "ladder", "pipe", "rope", "holds", "jump", "hang_drop", "boost"];
+    const CLIMB_HOWS = ["auto", "mantle", "pull_up", "ladder", "pipe", "rope", "holds", "jump", "hang_drop", "boost", "slide"]; // "slide": H2-E043 pass B (down a ladder / pipe / rope, rails gripped)
     // base durations (s, SKILLED) of the crossing itself (the run-in is extra)
     const DUR_C = { step: 0.7, vault: 0.85, mantle: 1.7, scramble: 2.5, climb_over: 2.6, pull_up: 3.0, boost: 3.1, under: 1.5, squeeze: 1.8,
       up_mantle: 1.6, up_pull: 2.6, jump: 1.0, hang_drop: 1.9, ladder: 1.0, pipe: 1.0, rope: 1.0, holds: 1.0 };
@@ -393,6 +393,7 @@
       const dl = ob.line[1][0] - ob.line[0][0], dy = ob.line[1][1] - ob.line[0][1];
       const vert = !!ob.K.vert;
       let dir = kind === "climb" ? (W.dir || (vert ? "up" : P[1] < Gm.L[1] - 0.5 * Gm.hU * Gm.sc ? "down" : "up")) : "over";
+      if (kind === "climb" && W.how === "slide") dir = "down"; // H2-E043 pass B: a slide is always down
       const depthMode = !vert && Math.abs(dy) < 0.58 * Math.abs(dl); // the line runs across the screen: a crossing into / out of the picture
       const side0 = sideOf(ob, P) || camSide(ob), cs = camSide(ob);
       const kd = kdC(S, Gm.L[0], Gm.L[1]);
@@ -408,6 +409,8 @@
       let how = kind === "cross" ? pickHow(ob, hA, lvl, inj, W, warn, A.key) : pickClimbHow(ob, hA, lvl, inj, W, dir, warn, A.key);
       if (kind === "cross" && !HOWS.includes(how)) { warn.push(`${A.key}: cross how "${how}" unknown — auto`); how = pickHow(ob, hA, lvl, inj, { ...W, how: "auto" }, warn, A.key); }
       if (kind === "climb" && !CLIMB_HOWS.includes(how) && how !== "help") { warn.push(`${A.key}: climb how "${how}" unknown — auto`); how = pickClimbHow(ob, hA, lvl, inj, { ...W, how: "auto" }, dir, warn, A.key); }
+      // H2-E043 pass B: `how: "slide"` = down the ladder / pipe / rope on the rails (vertical obstacles only)
+      const slide43 = kind === "climb" && how === "slide" && vert; if (how === "slide") { if (!vert) warn.push(`${A.key}: climb how "slide" needs a ladder / pipe / rope obstacle — auto`); how = vert ? ob.K.vert : pickClimbHow(ob, hA, lvl, inj, { ...W, how: "auto" }, dir, warn, A.key); }
       // the gate's checks: what the injury forbids, what the level makes slow
       if (inj.leg != null && how === "vault") warn.push(`${A.key}: INJURY — a vault on a bad leg (${["leg_l", "leg_r"][inj.leg]}): scramble / boost`);
       if (inj.arm != null && (how === "pull_up" || how === "climb_over" || how === "rope" || how === "pipe" || how === "holds") && !W.boost && !W.help) warn.push(`${A.key}: INJURY — ${how} with a bad arm (${["arm_l", "arm_r"][inj.arm]}): boost / help`);
@@ -479,8 +482,10 @@
       if (vert || how === "holds" || ["ladder", "pipe", "rope"].includes(how)) {
         const per = { ladder: 0.42, pipe: 0.62, rope: 0.7, holds: 0.75 }[how] || 0.5; // s per figure-third (≈ 33 units)
         if (W.dur == null) dur = Math.max(1, (hA / 33) * per * (LVL_K[lvl] || 1) * injK) + 0.9;
+        if (slide43 && W.dur == null) dur = Math.max(0.7, (hA / 33) * 0.12 * injK) + 0.55; // a slide: ≈ 3.5 × faster, a hop off at the foot
       }
       const C0 = { kind, how, ob, Gm, mode, f, away, dir, w, a0, a1, hA, hs, kd, Pn, P1, Lw, dirFar, tA, dur, dur0: dur, t1: tA + dur, lvl, inj, A, key: A.key, stowed, held, ht, ev: [], vert };
+      if (slide43) C0.slide = true;
       // the booster: placed at the face beside the take-off, cupped hands low → high
       if (W.boost) {
         const Bt = S.actors[W.boost];
@@ -701,6 +706,7 @@
     // ladder / pipe / rope / holds: a climbing cycle up (or down) the line — each hand holds its rung / hold while the other moves on,
     // the feet the same three rungs lower; the first / last 14 % = stepping on / off at the top (onto the top surface)
     function vertFrame(A, C, t, face) {
+      if (C.slide) return slideFrame(A, C, t, face); // H2-E043 pass B
       const u = clamp((t - C.tA) / C.dur, 0, 1), up = C.dir !== "down", E = 0.14, { Gm, hs } = C, kind = C.how;
       const v = up ? clamp(u / (1 - E), 0, 1) : 1 - clamp((u - E) / (1 - E), 0, 1);
       const hTop = C.hA, rung = kind === "ladder" ? 16 : kind === "holds" ? 21 : 12;
@@ -730,6 +736,37 @@
         root = lerpC(root, S0, e); lean = lean * (1 - e) + 2 * e;
       }
       return { u, H: Hp, hd, ft, lean, root, far: up ? e > 0.5 : e < 0.5, ex: "determined", anch: [1 - e, 1 - e] };
+    }
+    // H2-E043 pass B — `how: "slide"`: from the top onto the rails, both hands and both boots on the rails, the body slides down fast
+    // (accelerating, a short brake near the foot), then a hop off the foot onto the ground (P1) into a crouch
+    function slideFrame(A, C, t, face) {
+      const u = clamp((t - C.tA) / C.dur, 0, 1), E = 0.16, E2 = 0.2, { Gm, hs } = C, kind = C.how, hTop = C.hA;
+      const w = clamp((u - E) / (1 - E - E2), 0, 1), v = 1 - (0.72 * w * w + 0.28 * w);
+      const hipLo = 40, hipHi = Math.max(hipLo + 8, hTop - 30), hipUp = hipLo + v * (hipHi - hipLo);
+      const off = C.mode === "side" ? -face * (kind === "rope" ? 7 : kind === "pipe" ? 11 : 13) : 0;
+      const lineAt = (upU, lat) => addC(addC(Gm.L, mulC(Gm.topD, clamp(upU / Math.max(1, hTop), -0.2, 1.05))), latV(C, lat));
+      const side = C.mode === "side", lh = side ? [0, 0] : [-8, 8], lf = side ? [0, 0] : [-10, 10];
+      let hd = [lineAt(Math.min(hTop + 1, hipUp + 40), lh[0]), lineAt(Math.min(hTop + 1, hipUp + 37), lh[1])];
+      let ft = [lineAt(Math.max(0, hipUp - 34), lf[0]), lineAt(Math.max(0, hipUp - 31), lf[1])];
+      if (side) ft = ft.map((p, i) => [p[0] + off * hs * (0.2 + 0.1 * i), p[1]]);
+      const base = lineAt(0, 0);
+      let Hp = [base[0] + off * hs, base[1] - hipUp * hs], root = [Hp[0], base[1]], lean = side ? 8 : 3;
+      // on at the top: from standing on the top (Pn) onto the rails
+      const e = sm(1 - u / E);
+      if (e > 0) {
+        const S0 = C.Pn, Hs = [S0[0], S0[1] - 46 * hs], fs = [addC(S0, [-(side ? face : 1) * 3 * hs, 0]), addC(S0, [(side ? face : 1) * 4 * hs, 0])];
+        const hs2 = [addC(Hs, [(side ? face : -1) * 5 * hs, 6 * hs]), addC(Hs, [(side ? -face : 1) * 4 * hs, 7 * hs])];
+        Hp = lerpC(Hp, Hs, e); hd = hd.map((p, i) => lerpC(p, hs2[i], e)); ft = ft.map((p, i) => lerpC(p, fs[i], sm(clamp(e * 1.3 - i * 0.25, 0, 1)))); root = lerpC(root, S0, e); lean = lean * (1 - e) + 2 * e;
+      }
+      // the hop off at the foot: hands let go, a small arc out onto the ground, landing in a crouch
+      const z = sm((u - (1 - E2)) / E2);
+      if (z > 0) {
+        const L1 = C.P1, Hc = [L1[0], L1[1] - 36 * hs - 7 * hs * Math.sin(Math.PI * z)];
+        const fl = [addC(L1, [-(side ? face : 1) * 6 * hs, 0]), addC(L1, [(side ? face : 1) * 6 * hs, 0])];
+        Hp = lerpC(Hp, Hc, z); ft = ft.map((p, i) => lerpC(p, fl[i], z)); root = lerpC(root, L1, z);
+        hd = hd.map((p, i) => lerpC(p, addC(Hc, [(i ? 1 : -1) * 10 * hs, -12 * hs * (1 - z)]), z)); lean = lean * (1 - z) + 12 * z;
+      }
+      return { u, H: Hp, hd, ft, lean, root, far: z > 0.5, ex: "determined", anch: [1 - Math.max(e, z), 1 - Math.max(e, z)] };
     }
 
     // ================================================================ mount

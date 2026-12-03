@@ -3477,3 +3477,52 @@ Added in `channel/h2/src/stage/99zn_e042a_biker.js`, `99zn_e042b_ironbeast.js`, 
 - **Crowd `pour_off` (Mass Kill #2 — Bay Bridge waterfall cascade into sea):**
   On any running zombie crowd: `pour_off: { lip_x, dir? (1), water_y (960), vx? (155), g? (980), spread_x? (42), over_vehicle?: "<id>", splash?: true, frac? (1) }`.
   Members approaching `lip_x` (optionally vaulting over `over_vehicle`'s hood) launch off the broken concrete edge in tumbling air flails (`airFlail`), submerge cleanly below `water_y`, and trigger sea-foam splash crowns + expanding ripple rings + spaced `splash-small` foley events (`H2Stage.E042B.events`). Populates `C._kills` and counts in `action-detail.mjs` / `director-check.mjs`.
+
+## H2-E043 pass B — the shipyard launch (2026-12-04, no motion level, opt-in)
+Module `channel/h2/src/stage/99zq_e043B_1launch.js` (+ one dispatch line in `40a_combat_gunfire.js` crowdKills) and `99zq_e043B_3small.js`
+(wood). Every key below is new: a piece / crowd / object without it draws exactly as before. Demo
+`episodes/H2-E043_sailor-cruise_zombie/h2/_engine_B/b_launch.json` (+ `b_small.json` B_wood).
+- **`plate_piece` key `water`** `{ y | poly, at?, foam? (true), splash? (true), color?, shake? (px) }` — the painted hull cut where it goes
+  under the water: `y` = everything below that line is hidden; `poly` = the water region (only the part inside it is hidden — the basin
+  beyond the quay; the hull over the slipway stays whole) with the foam line at the poly's top. Foam blobs along the line where the outline
+  crosses it inside the water (busier while it moves fast), a big splash column where it first goes in (`H2Stage.E043B.waterTimes(S, id)` =
+  `{ tIn, xIn, wy }`), `shake` = a camera shake there (set pieces only — never on blows). Works on top of pass C's `path` / `place`.
+- **`plate_piece` key `wash`** `{ at? (default the water entry + 0.15), from: [x, y] (on the water line), dir? (±1), speed? (px/s 300),
+  reach? (px 1400), h? (px 46), len? (px 260), over?: [[x, y]…] (the quay edge it spills over), boats?: ["<id>"] | false, color?, foam? }`
+  — the displacement wave: a dark hump with a white crest rolling across the basin and dying out over `reach`; where it reaches the `over`
+  line a sheet of water and spray slops over the edge and drains, leaving a wet sheen for a few seconds. Boats (`type: "boat"`) within
+  `reach` ahead of it (or the ones named) heave as the crest passes: roll + pitch keys are added to the boat at that moment (its own keys
+  outside that window are kept).
+- **`plate_piece` key `rock`** `[[t0, t1, deg, period?]] | { at, until?, deg? (2), period? (2.6), heave? (px) }` — afloat: rocking about
+  the waterline under its middle, dying out by `t1` (plus a small heave). Pass C's `path` with `rot` keys levels the hull first.
+- **`plate_piece` key `topple`** `t | { at, dir? (±1, 1 = falls right), dur? (0.55), angle? (84), pivot? ([x, y] in the painted place;
+  default its foot corner on the fall side), slide? (px 10: the foot kicked out first), bounce? (6°), dust?, dustColor? }` — a painted thing
+  knocked out at its foot (a timber SHORE under a hull, a post): it tips about its foot, slow then fast, clatters flat with a bounce and a
+  dust puff; `cover` (the twin without it) shows from `at`. **Shores (Day 51 / 53):** `slipway_night` paints the shores and
+  `slipway_night_noshores` is the twin without them → one `plate_piece` per shore cut from the plate with `cover: "slipway_night_noshores"`
+  + `topple { at }` on the sledgehammer's contact (`sledge_*` poses on the striker); after the last one the scene can `plate_fade` to the
+  twin. No new shore object was needed.
+- **Crowd kill `sweep`** `{ sweep: "<plate_piece id>" | { piece }, edge?: [[x, y], [x, y]] (the leading low edge in the PAINTED place;
+  default the side of its box facing its travel), pad? (12 px along the edge), band? (px past the edge's low end, 0.35 × its length),
+  style? ("crush"), fall? (0.3), fx? (true), bury? (true), under? (true), over? }` — each dead one goes down the moment the moving piece's
+  edge reaches its feet (it must stand AHEAD of the edge: the ones already behind it at t 0 are left), flattened and faded out under it;
+  the piece sorts in front of the crowd it sweeps (`under: false` = keep the depth sort). Put them on the ways down-slope of the stern.
+- **Object key `sweep`** `"<plate_piece id>" | { piece, edge?, pt?: [x, y], under? }` on ANY object (a `generator`, a crate, a painted
+  `plate_piece` cut with its own `cover`) — it folds flat and is gone as the edge passes its point (`pt`, else its `x, y` / its box's
+  bottom middle). `H2Stage.E043B.sweepTimes(S, id)` = when each one went.
+- **Launch recipe (`launch_dusk`, Day 55):** the ferry = a `plate_piece` cut from the plate with `cover: "launch_dusk_empty"`, `path` (stern
+  first down the ways — along the ways' slope —, slowing after each drag-chain rip: `H2Stage.E043B.ripTimes`, then levelling with `rot`),
+  `water { poly: the basin }`, `wash { from: the stern's entry point, over: the far quay edge, boats: ["tug"] }`, `rock` once afloat,
+  `anchors` for the drag chains' shackles; the dead on the ways below the stern `kill: { sweep: "ferry" }`; the painted generator = a
+  `plate_piece` with `cover` + `sweep: "ferry"`; drag chains = `drag_chain` (guide/boats.md) over the painted piles. Limits: `point()` /
+  `carry` riders do not follow `rock` / `topple` (small angles); without the empty twin as `cover` the painted ferry stays behind as a ghost.
+
+### `fall_through { wood }` — a rotten tread gives way (H2-E043 pass B)
+`{ t, fall_through: { wood: true, depth? (px: down to the landing, 0.55 × the figure's height), dur? (free fall), dx? (px), land?
+("sit_treat47"; the dead: "crouch"), hurt?: "leg_r" | { at, by } (motion ≥ 47: the injury pass's `hurt` on landing), ground? (the landing's
+ground id, or null), hole?: false | { w }, crack? (true), cut? (false: a `sink` cut at the tread line) } }` — a crack under the foot, the
+tread breaks (splinters thrown and falling, dust, a jagged dark hole with the broken plank ends sagging down), the figure drops straight
+down to the landing and STAYS there (land, then the land pose clutching the leg). The glass / skylight `fall_through` is unchanged (no
+`wood` = the old step). OBJ **`wood_break`** `{ x, y (the tread's top), w?, at, crack?, hole?, th?, color? }` = the same break on its own;
+with a broken twin plate (`clinic_dawn_broken`) give `hole: false` and `plate_fade` to the twin at the break. Foley: `cp-creak` (the crack),
+`cp-crash-wood` (the break), `fall-wood` (the landing) — automatic.
