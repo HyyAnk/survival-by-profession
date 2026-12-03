@@ -490,7 +490,8 @@
         const py = lerp(B[3] + 10, B[1] + (B[3] - B[1]) * 0.42, rise) + drag * (B[3] - B[1]) * 0.7, k = view === "side" ? 1.1 : 0.95;
         Sl.cpP.setAttribute("d", ptsD(Wp));
         const sp = 0.25 + 0.75 * smooth(clamp((u - 0.1) / 0.08, 0, 1)), fx = (dx, dy) => `${r2(px + dx * k)},${r2(py + dy * k)}`; // the fingers spread as it slaps
-        Sl.arm.setAttribute("d", `M${fx(-2.4, 2)} L${fx(-3.4, 26)} L${fx(3.4, 26)} L${fx(2.6, 2)} Z`);
+        const armBot = Math.max(26, (B[3] - py) / k + 8); // extend forearm below lower bezel so clip-path cuts it cleanly
+        Sl.arm.setAttribute("d", `M${fx(-2.4, 2)} L${fx(-3.4, armBot)} L${fx(3.4, armBot)} L${fx(2.6, 2)} Z`);
         Sl.palm.setAttribute("d", `M${fx(-3.4, 3)} Q${fx(-4, -3)} ${fx(-2.6, -4.6)} L${fx(2.6, -4.6)} Q${fx(4, -3)} ${fx(3.4, 3)} Z`);
         let fd = ""; [[-2.6, -1], [-0.9, -0.35], [0.9, 0.35], [2.6, 1]].forEach(([x0, a0]) => { const an = a0 * sp * 0.32, L1 = x0 === -2.6 || x0 === 2.6 ? 4.4 : 5.4; fd += `M${fx(x0, -4)} L${fx(x0 + Math.sin(an) * L1, -4 - Math.cos(an) * L1)} `; }); fd += `M${fx(3.3, 0.5)} L${fx(3.3 + 3.6 * sp, -1.6 - sp)} `;
         Sl.fInk.setAttribute("d", fd); Sl.fCol.setAttribute("d", fd);
