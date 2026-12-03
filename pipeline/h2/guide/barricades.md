@@ -250,3 +250,19 @@ No motion level. Modules `99z_e037c_bales.js`, `99z_e037c_kit.js`. Demo `episode
   plain cardboard, no print) and `tv_pallet_low` (one tier ≈ 0.95 m) — every furniture key works: `moves[].by` push / `drag`, `skid`, `assault`
   jolts, `topple`, `stack`, `pushable`. "TV pallets dragged across the swing doors" (F03) = `{ type: "furniture", kind: "tv_pallet", yaw: 90,
   moves: [{ at, dur, to, by: ["you", "sol"] }] }`.
+
+## H2-E043 pass A — rope coils, clamber, a sheared hinge (2026-12-04, no motion level, opt-in)
+- **OBJ `rope_coils`** `{ from: [x, y], to: [x, y] (the floor line), n?, rows? (1: stacked), depth? (1: rows going back), d? (coil Ø m, 0.75),
+  h? (m, 0.2), color? ("#c8b07a"), seed?, shake?: [t | [t, amp]], shove?: { at, dur?, to: [dx, dy], i?: [indices] }, z? }` — a LOW BED of heavy
+  mooring-rope coils (3-D drums: spiral top, rope wraps on the side), each coil sorted with the actors at its own floor y. Foley `bale-thud` on a
+  shake, `bale-drag-scrape` on a shove. `{ "type": "rope_coils", "id": "coils", "from": [640, 850], "to": [1340, 850], "rows": 2, "shake": [1.3] }`.
+- **Actor step `clamber`** `{ obj?: "<rope_coils | hinge with shear | any object with gripPt>", over?: [[x, y], …] | top?: [x, y], to?: [x, y] (default:
+  mirrored across the top), how?: "headfirst" | "scramble" | "belly", dur? (1.1), land?: "stand" | "z_crawl" | "z_fall", rise?: true }` — the dead
+  (or anyone) over a low barricade / through a high gap: hands onto the top, belly over, tipping down the near side headfirst (scramble = knees up
+  and over, belly = slides over feet first), landing to stand / crawl / sprawl (and get up). It is a `go` (strikes find it where it is), drawn in
+  front of the barricade from the top on. START IT RIGHT BEHIND THE BARRICADE (a go to it first): further than 0.9 × its height warns
+  (`S._clb43warn`). Also closes E041's "the dead can't climb seats": `obj` a furniture / seat row with a gripPt, or `over` its top line.
+- **hinge `shear`** `{ at, drop? (px, 0.16 × the door height), tilt? (14°), dur? (0.35) }` — the top hinge shears: the leaf (a code door or a measured
+  plate door) sags and tips in from the top; the wedge gap above it shows the dark opening (a dead one behind the door shows through it). gap_arms
+  `shear: "<hinge id>"` = arms reaching in over the leaf through the wedge (shape `car_window` on the wedge, `at` = when it opened); clamber
+  `obj: "<hinge id>"` = a dead one in headfirst through the wedge. Foley `door-slam-metal`.

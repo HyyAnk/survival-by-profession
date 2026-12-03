@@ -3,7 +3,7 @@
 // `node pipeline/h2/weapon-check.mjs` loads the engine and checks every fight-matrix weapon against all of them.
 //   MELEE — the tier table's "real hand weapon" (combat-tiers.mjs: max dead / kill spacing per level)
 //   BLADE — the foley hit class (a blade's cut vs a blunt thud; foley.mjs)
-export const MELEE = /laser_?blade|knife|dagger|sword|katana|axe|hatchet|_bar\b|^bar$|crowbar|halligan|bat\b|cricket_bat|hammer|sledge|baton|club|machete|spear|pitchfork|staff|pole|podger|lab_point|coat_stand|pallet_stand|shovel|spade|pickaxe|wrench|pipe|cleaver|scythe|sickle|slasher|billhook|trident|harpoon|nunchaku|tonfa|bo\b|kunai|boat_hook|bat_handle|bike_chain/; // + kunai / boat_hook / bat_handle 2026-11-23 + bike_chain 2026-12-02 (H2-E042)
+export const MELEE = /laser_?blade|knife|dagger|sword|katana|axe|hatchet|_bar\b|^bar$|crowbar|halligan|bat\b|cricket_bat|hammer|sledge|baton|club|machete|spear|pitchfork|staff|pole|podger|marlinspike|lab_point|coat_stand|pallet_stand|shovel|spade|pickaxe|wrench|pipe|cleaver|scythe|sickle|slasher|billhook|trident|harpoon|nunchaku|tonfa|bo\b|kunai|boat_hook|bat_handle|bike_chain/; // + kunai / boat_hook / bat_handle 2026-11-23 + bike_chain 2026-12-02 (H2-E042)
 export const BLADE = /knife|machete|sword|katana|cleaver|axe|blade|kunai|bayonet|sickle|scythe|spear|pitchfork|scissors|shard|glass/;
 // fight-matrix weapons that are NOT a real hand weapon on purpose (CLAUDE.md tiers: improvised things count as bare hands; the flame
 // weeder is a burner with its own reach) — weapon-check.mjs accepts these as listed

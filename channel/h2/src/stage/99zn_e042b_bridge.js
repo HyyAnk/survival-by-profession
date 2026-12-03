@@ -338,7 +338,7 @@
           if (PO.splash !== false) splashes.push({ t: tEdge + tFall, x: xSplash, y: wy, big: false, sz: clamp(msEdge * 1.15, 0.55, 1.35) });
           evOut.push({ T: tEdge + tFall, g: "splash-small", vol: 0.65, why: "dead plunges into ocean", x: xSplash });
         });
-        hidP(C, "_kills", kills);
+        hidP(C, "_kills", kills); hidP(C, "_po42F", falls); // H2-E043 pass A: pour_off `door` reads each member's edge time
         const prevHook = C._e25;
         hidP(C, "_e25", (C2, m, mi, tz, plate, z) => {
           const fl = falls[mi];

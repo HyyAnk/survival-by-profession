@@ -175,3 +175,7 @@ ends there, the next starts there, no pop cut (before: a paper with new words wa
 - `node pipeline/h2/text-fit.mjs <ep> --part N` — besides CROP / LATE / SQUEEZE, two PROPOSALS (info, never a fail): `SMALL` (letters
   under 16 px on screen) and `PUSH` (the camera past ×2.5 on writing) print a ready `loupe` line to paste; the validate warning
   "under 16 px" names the same fix ("use a loupe from [x, y]: {…}").
+
+## H2-E043 pass A — the paint stick (2026-12-04)
+`"tool": "paint_stick"` — a solid paint marker: a thick (0.15 × letter height) white (`#f4f3ee`) stroke, slow (3.5 letters / s), drawn at the tip
+as a white crayon in a grey wrapper. White crosses on doors: `"text": "X"` on a `surface: "door"` quad. The held prop is `paint_stick`.

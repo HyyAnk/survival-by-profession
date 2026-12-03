@@ -187,17 +187,20 @@
       if (pick.length > 1) ids = pick;
     }
     // more than 10 variants (frost, resort, gala … sets): up to 14 per row, 2–3 rows, smaller figures and labels
-    const rows = ids.length > 10 ? Math.ceil(ids.length / 14) : 1, per = Math.ceil(ids.length / rows), many = rows > 1, dx = Math.min(180, 1740 / per);
-    const sc = rows > 2 ? 1.45 : many ? 1.85 : 2.7, y0 = rows > 2 ? 272 : many ? 330 : 470, dy = rows > 2 ? 182 : 250;
+    const rows0 = ids.length > 10 ? Math.ceil(ids.length / 14) : 1;
+    // H2-E043 pass A (E5): 3+ rows (more than 28 variants) overlapped the header / the motion line / the pose row (H2-E043 page 17) — they now
+    // share the band 175..650 (up to 16 per row, figures sized to the row height); 1–2 rows are laid out as before
+    const fit = rows0 > 2, per = fit ? Math.min(16, Math.ceil(ids.length / Math.ceil(ids.length / 16))) : Math.ceil(ids.length / rows0), rows = Math.ceil(ids.length / per), many = rows > 1, dx = Math.min(180, 1740 / per);
+    const rowH = fit ? 475 / rows : 0, sc = fit ? Math.min(1.45, (rowH - 34) / 100) : many ? 1.85 : 2.7, y0 = fit ? 175 + rowH - 26 : many ? 330 : 470, dy = fit ? rowH : 250;
     ids.forEach((v, k) => {
       const spec = resolve(null, v, world, k), x = 110 + (k % per) * dx, y = y0 + Math.floor(k / per) * dy;
       put(svg, spec, x, y, sc, POSE.z_stand());
-      text(svg, x + 10, y + 22, v.replace(/^z_/, "").replace(/_/g, " "), many ? 13 : 17, MUTED, 400, "middle");
+      text(svg, x + 10, y + (fit ? 17 : 22), v.replace(/^z_/, "").replace(/_/g, " "), fit && rows > 3 ? 11 : many ? 13 : 17, MUTED, 400, "middle");
     });
     const z = resolve(null, "z_plain", world, 3);
     const poses = [["shamble", CYCLE.shamble(0.2)], ["shamble", CYCLE.shamble(0.7)], ["sprint", CYCLE.sprint(0.15)], ["sprint", CYCLE.sprint(0.6)], ["crouched over", POSE.z_crouch_over()], ["bang on glass", POSE.z_bang()], ["front", POSE.z_front()], ["back", POSE.z_back()]];
     poses.forEach(([lab, p], k) => { const x = 130 + k * 220, y = 960; put(svg, z, x, y, ids.length > 10 ? 2.4 : 2.9, p); label(svg, x, y + 28, lab); });
-    text(svg, 60, ids.length > 10 ? (ids.length > 28 ? 694 : 650) : 560, "MOTION: idle sway · shamble · sprint (they CAN run) · freeze on silence · crowd heads turn to sound", 18, INKT);
+    text(svg, 60, ids.length > 10 ? (ids.length > 28 ? 688 : 650) : 560, "MOTION: idle sway · shamble · sprint (they CAN run) · freeze on silence · crowd heads turn to sound", 18, INKT);
   }
 
   // ------------------------------------------------ crowd
@@ -235,7 +238,13 @@
     const svg = page("EXPRESSIONS", "style v4.1: no eyebrows, no nose; emotion = eye shape + pose; a mouth only when talking, shouting or terrified · eyes blink on their own");
     const spec = resolve(cast, MAINS[0], world), zoe = resolve(cast, MAINS[1] || MAINS[0], world);
     const keys = Object.keys(EXPR).filter((k) => k !== "zombie");
-    keys.forEach((k, i) => head(svg, i % 2 ? zoe : spec, 150 + (i % 8) * 230, 280 + Math.floor(i / 8) * 260, 200, 190, k, k, { s: 7, talk: 0.8 }));
+    // H2-E043 pass A (E5): more than 16 expressions ran a third row into the bottom row (H2-E043 page 20) — they now fit the band 160..700
+    // (up to 12 per row, cells scaled to the row height); up to 16 are laid out as before
+    if (keys.length <= 16) keys.forEach((k, i) => head(svg, i % 2 ? zoe : spec, 150 + (i % 8) * 230, 280 + Math.floor(i / 8) * 260, 200, 190, k, k, { s: 7, talk: 0.8 }));
+    else {
+      const per = Math.min(12, Math.max(8, Math.ceil(keys.length / 3))), rows = Math.ceil(keys.length / per), rowH = Math.min(260, 540 / rows), q = Math.min(1, rowH / 260, (1740 / per) / 230), dx = Math.min(230, 1740 / per);
+      keys.forEach((k, i) => head(svg, i % 2 ? zoe : spec, 60 + dx / 2 + (i % per) * dx, 160 + rowH / 2 + Math.floor(i / per) * rowH, 200 * q, 190 * q, k, k, { s: 7 * q, talk: 0.8 }));
+    }
     [0, 0.35, 0.7, 1].forEach((v, i) => head(svg, spec, 1080 + i * 200, 820, 170, 170, "talk", "talk " + Math.round(v * 100) + "%", { s: 7, talk: v }));
     head(svg, spec, 150, 820, 200, 190, "neutral", "front view", { s: 7, pose: POSE.stand_front() });
     head(svg, spec, 380, 820, 200, 190, "neutral", "look back", { s: 7, exprOver: { gaze: [-2.2, 0] } });

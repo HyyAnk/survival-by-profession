@@ -304,3 +304,29 @@ the new kind exists only in 3-D). Demos `episodes/H2-E040_navy-seal_citadel_zomb
 - Foley: `boat-ship-horn` (a far hospital ship without its own `horn`), `rs-rope-creak` (rope ladders), `e40-radio-static` (`radio_call`).
 - Limits: the rope ladder hangs straight down the hull side (no slack loop on the water); `pack` riders are actors (29 actors in one shot is fine);
   the cross is a flat decal on the hull side, seen only from that side.
+
+## H2-E043 pass A — ship + crowd (2026-12-04, no motion level, opt-in)
+Engine `channel/h2/src/stage/99zp_e043a_1ship.js` / `99zp_e043a_2crowd.js` / `99zp_e043a_3acts.js` (+ the `tender` kind and two `_dv43` lines in
+`99w_boats49.js`, two in `20b_vehicles_boats_trains.js`). Demos `episodes/H2-E043_sailor-cruise_zombie/h2/_engine_A/*.json` (REPORT.md there).
+- **Boat kind `tender`** (3-D only) — the ENCLOSED cruise-ship tender: orange hull + canopy walls, a row of windows all round (the riders inside
+  show through the glass: the helmsman at `helm` reads through the aft windows), white crowned roof, open foredeck (`bow`) + stern deck (`stern`),
+  seats `helm`, `sit1`…`sit8` (inside), `bow`, `stern`; keys `color`, `roof`, `glass`, `boot`. 10 m long: give `s` so a rider matches the plate
+  (a figure = 100 hull units tall). `{ "type": "boat", "kind": "tender", "id": "t4", "x": 1000, "y": 760, "s": 0.42, "searchlight": true }`.
+- **Boat key `searchlight`** (any boat): `true | [[t0, t1]] | { at?: [bx, by, bz] (boat units; default the roof lamp), aim?: [x, y] | [[t, [x, y]], …],
+  on?, m? (28 m), angle? (11°), color? ("#fff4d6"), haze? (0.2) }` — a lamp on the cabin roof (the tender draws its lamp housing) and a soft
+  visible cone that rides the boat as it bobs; in a `stage.dark` shot also a real `light_beam` (it opens the darkness). Aim keys sweep it.
+- **OBJ `davit`** `{ x, y (the davit foot on the deck edge), side? (1 = outboard to the right), h?, reach?, pair? (px), out: [[t, 0..1]], boat: "<id>",
+  lower?: [t0, t1] | [[t0, t1]], water? (y), drop?, color? }` — two arms swing the named boat out and lower it on the falls to the water (it is afloat
+  from the end of `lower`: run / moves after). Write the boat at the water point under the swung-out head; a 3-D boat lifts off the water while it
+  hangs (heave), a 2-D one gets `hang`. Foley `cp-creak`, `rope-pay`, `splash-body`.
+  `{ "type": "davit", "x": 1480, "y": 560, "h": 46, "reach": 52, "boat": "t3", "out": [[0.5, 0], [2.6, 1]], "lower": [3.0, 6.6], "water": 905 }`
+- **haul key `pole`** `true | "boat_hook" | { by? (who holds it; default the hauler), dur? (1.6), to? }` — the rescue pole: it reaches out, its
+  hook takes the hauled one's collar, the swimmer is towed along it to the boat, then the normal haul runs at t + dur (the step is moved there).
+  The holder's prop is put away for the tow (given back after when the holder is not the hauler). A hauler riding a 3-D boat is found at its seat.
+  `{ "t": 0.8, "haul": { "by": "tomas", "from": "collar", "pole": { "by": "iris" } } }`.
+- **Crowd `pour_off` `door: [[x, y], …]`** (side view, the E042 `lip_x` physics) — a member past its lip is drawn ONLY inside the door polygon (camera
+  inside the hull: the dead run out of a doorway in the wall; past the sill they show only in the opening, dropping out of sight).
+- **Crowd `pour_off` `face: "front"`** `{ lip: [[x0, y0], [x1, y1]] (the sill seen face-on), water_y, door?: poly (the dark opening: a member still inside
+  is drawn only in it), at? (0), every? (0.22 s), walk? (0.7 s), back? (0.22 × height), g?, splash?, frac? }` — the hull door FACES the camera: the
+  dead come up out of the dark opening one after another, pitch out and fall straight down the hull, cut at the water line (splash crown + rings),
+  never come up (counted as kills for the gates). Give the crowd `scale` so the members fit the painted door.

@@ -34,6 +34,7 @@ const WEAPONS = {
   sledge: { prop: { type: "sledgehammer" }, pose: "sledge_ready" }, staff: { prop: { type: "staff" }, pose: "staff_ready" }, fork: { prop: { type: "pitchfork", upright: false }, pose: "staff_ready" },
   point: { prop: { type: "lab_point" }, prop2: { type: "safety_screen" }, pose: "push" }, // one-hand point + the screen in hand 0 (H2-E018)
   podger: { prop: { type: "podger" }, pose: "twin_guard" }, // H2-E030: the spike family (one hand, hand 1)
+  marlinspike: { prop: { type: "marlinspike" }, pose: "twin_guard" }, // H2-E043 pass A: a sailor's steel spike = the spike family (14)
   stand: { prop: { type: "coat_stand" }, pose: "stand_ready" }, // H2-E030: the stand family (coat_stand, base first, two hands)
   pole: { prop: { type: "light_pole" }, pose: "pole_ready", far: 2.05 }, clamp: { prop: { type: "light_clamp" }, pose: "bar_ready" }, sling: { prop: { type: "sling_shackle" }, pose: "bar_ready" }, // H2-E020 v05 … + H2-E028 sling (clamp family, 33): light_pole (reach ≈ 3 m) + light_clamp
   sword: { prop: { type: "sword" }, pose: "sword_ready" }, butt: { prop: { type: "carbine" }, pose: "ready" }, boot: {},

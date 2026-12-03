@@ -807,3 +807,13 @@ every fix is measured in the engine and kept only when its row is gone and nothi
   `h2/fights/<ID>.gen_sha`); a real re-block = `node …_gen.mjs --reblock`, then `--fix` again (FIGHT_BRIEF step 5).
 - unslow.mjs (SLOW), unjig.mjs (JITTER), unpop.mjs (POPIN / VANISH) now take `--file` too. unthrough.mjs (cross-check THROUGH): `guide/climbing.md`.
 - Known engine bug (open): unpop's `enter: { from: "crowd" }` hand-off can crash `drawHit` (stage.js) in a later frame — the re-run gates show it as a crash.
+
+## H2-E043 pass A — the thrown rope loop (2026-12-04, no motion level, opt-in)
+- **Actor step `rope_throw`** `{ target, at?: "ankles" | "gun" | "wrist" | "neck", flight? (0.5), yank? (s after the step; default release + flight +
+  0.35), result?: "trip" | "disarm", to?: [x, y] (where a wrenched gun lands), fire?: true, color? }` — the thrower winds up and throws
+  (`throw_wind` / `throw_release` / `reach_forward` / `lean_pull` written unless it has poses there), the loop flies spinning and closes on the point,
+  the line stays in the hand (sagging, taut on the yank). `trip` = the target's feet yanked out (`down: back` + a slide toward the thrower: a dead
+  one is down, not killed — finish it with a head blow); `disarm` = the arms flung up, the gun torn out (prop → null), flying to `to` (default at
+  the thrower's feet) and lying there; `fire` = it goes off at the sky on the yank. Foley `swish-heavy`, `rs-rope-creak`, `body-drop-floor`,
+  `fall-metal`, `gun-shotgun`. `{ "t": 0.6, "rope_throw": { "target": "g1", "result": "disarm", "fire": true } }`.
+- The `marlinspike` (cast-items.md "H2-E043 pass A") fights as the spike family.

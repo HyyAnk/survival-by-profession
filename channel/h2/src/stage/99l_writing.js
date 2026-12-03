@@ -117,6 +117,7 @@
       spray: { w: 0.15, slant: 0, ink: "#c8322b", L: 12, grip: 0.72, cps: 4 },
       finger: { w: 0.13, slant: 2, ink: "#eef4f6", L: 2, grip: 0.5, cps: 4 },
       scratch: { w: 0.05, slant: 6, ink: "#f4efe2", L: 6, grip: 0.7, cps: 4 },
+      paint_stick: { w: 0.15, slant: 0, ink: "#f4f3ee", L: 8, grip: 0.6, cps: 3.5 }, // H2-E043 pass A: a solid paint marker (white crosses on doors)
     };
     const toolOf = (o) => (TOOL[o.tool] ? o.tool : (SURF[o.surface] || {}).tool || "marker");
     const optOf = (o, k, d) => (o[k] !== undefined ? o[k] : (SURF[o.surface] || {})[k] !== undefined ? SURF[o.surface][k] : d);
@@ -327,6 +328,7 @@
       else if (tool === "brush") { P("M0,0 C0.6,-0.5 1.6,-0.7 2.2,-0.6 L2.2,0.6 C1.6,0.7 0.6,0.5 0,0 Z", ink, 0.25); P("M2.2,-0.6 L3.4,-0.55 L3.4,0.55 L2.2,0.6 Z", "#9aa0a6", 0.25); P("M3.4,-0.45 L12,-0.35 L12,0.35 L3.4,0.45 Z", "#8a5a32", 0.3); }
       else if (tool === "spray") { el("path", { d: "M0,0 L5,-1.2 L5,1.2 Z", fill: ink, opacity: 0.18 }, g); P("M5,-0.5 L5.8,-0.5 L5.8,0.5 L5,0.5 Z", "#f4f4f0", 0.2); P("M5.8,-1.6 L12,-1.6 L12,1.6 L5.8,1.6 Z", ink, 0.3); P("M5.8,-1.6 C6.2,-1.9 6.2,1.9 5.8,1.6", null, 0.25); }
       else if (tool === "scratch") { P("M0,0 L3,-0.35 L3,0.35 Z", "#c9ced3", 0.2); P("M3,-0.5 L6,-0.5 L6,0.5 L3,0.5 Z", "#4a3a2a", 0.25); }
+      else if (tool === "paint_stick") { P("M0,-0.95 C-0.5,-0.6 -0.5,0.6 0,0.95 L2.2,0.95 L2.2,-0.95 Z", ink, 0.3); P("M2.2,-0.95 L8,-0.95 L8,0.95 L2.2,0.95 Z", "#7d8388", 0.3); P("M3.4,-0.95 L3.4,0.95 M6.6,-0.95 L6.6,0.95", null, 0.2); }
       else if (tool === "duster") { P("M-3.6,-1.6 L3.6,-1.6 L3.6,0.2 L-3.6,0.2 Z", "#8a5a32", 0.3); P("M-3.6,0.2 L3.6,0.2 L3.6,1.3 L-3.6,1.3 Z", "#5a5d62", 0.3); }
       else if (tool === "cloth") P("M-3,-1.4 C-1,-2 1.4,-1.8 3.2,-1 C3.6,0 3,1.2 1,1.5 C-1,1.8 -3,1.2 -3.4,0 Z", "#d8d4c6", 0.3);
     }

@@ -200,6 +200,7 @@
   //   ends, where it swings through; the hull never gets thinner than 20 % (bow / stern seen almost head-on); heel? (deg,
   //   default 4: the lean into the turn, seen when it is end-on)
   function boatXY(o, t) {
+    if (o._dv43) return o._dv43.hull2d(t); // H2-E043 pass A: a boat on a `davit` (99zp_e043a)
     if (!o.circle) return tractorAt(o, t);
     const C = o.circle, th = 2 * Math.PI * ((C.phase || 0) + (C.dir || 1) * t / (C.period || 20));
     return [C.cx + C.rx * Math.cos(th), C.cy + C.ry * Math.sin(th)];
@@ -242,7 +243,7 @@
     B.nav.forEach(([halo, dot, c]) => { halo.setAttribute("opacity", lit ? 0.3 : 0); dot.setAttribute("fill", lit ? c : "#9aa1a7"); });
     // falls from the davit while hanging: straight wires up from the two roof hooks, a small block at each hook
     if (o.hang && bp.hanging) {
-      const fr = o.hang.from || [bp.x, bp.y - 300 * s], two = Array.isArray(fr[0]);
+      const fr = (o._dv43 && o._dv43.heads(t)) || o.hang.from || [bp.x, bp.y - 300 * s], two = Array.isArray(fr[0]);
       const hk = M.hooks.map((h) => boatPt(bp, h)).sort((a, b) => a[0] - b[0]), tops = two ? fr.slice().sort((a, b) => a[0] - b[0]) : hk.map((h) => [h[0], fr[1]]);
       B.falls.setAttribute("d", hk.map((h, i) => `M${h[0].toFixed(1)},${h[1].toFixed(1)} L${tops[i][0].toFixed(1)},${tops[i][1].toFixed(1)}`).join(" "));
       B.falls.setAttribute("stroke-width", Math.max(1.4, 2.4 * s).toFixed(2));

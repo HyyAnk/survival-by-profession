@@ -324,6 +324,32 @@
           B.lines.push({ pts: [sheerLine(B.HR, 1, -10, -1.5), sheerLine(B.HR, -1, -10, -1.5)], st: { w: 3, col: W, inkW: 1.2 } });
           return B;
         } };
+      // H2-E043 pass A (2026-12-04, opt-in: a new kind): the ENCLOSED cruise-ship tender — orange hull, orange canopy walls, a row of windows all
+      // round (glass band: the riders inside show through it), a white crowned roof, an open foredeck + a short stern deck. `searchlight` (99zp_e043a)
+      // mounts its lamp on the roof (o.searchlight: a lamp part here). Seats: helm (standing aft inside, head in the window band), sit1..sit8 inside,
+      // bow (foredeck), stern (stern deck). Only in 3-D (NEWK).
+      KB.tender = { L: 560, B: 190, vMax: 150, tau: 0.6, sway: 0.85, color: "#f26b1d", H: { L: 560, B: 190, fs: 44, sb: 14, ss: 6, D: 26, tr: 0.55, bs: 0.5, se: 0.22, bp: 0.7, rake: 18, cw: 0.78, ch: 0.55, flare: 0.05 },
+        seats: { helm: [-206, 6, 0, "helm"], sit1: [-150, 6, -44, "sit"], sit2: [-150, 6, 44, "sit"], sit3: [-80, 6, -44, "sit"], sit4: [-80, 6, 44, "sit"], sit5: [-10, 6, -44, "sit"], sit6: [-10, 6, 44, "sit"], sit7: [60, 6, -44, "sit"], sit8: [60, 6, 44, "sit"], bow: [222, 50, 0, "stand"], stern: [-262, 44, 0, "stand"] },
+        alias: { hatch: "stern", mid1: "sit1", mid2: "sit2", inside1: "sit3", inside2: "sit4", lean: "bow" }, cleats: { bow: [276, 60, 0], stern: [-278, 50, 0] }, exhaust: [-282, 46, 34], roofY: 120,
+        build(o, K) {
+          const HR = hullRings(K.H), col = o.color || K.color, W = o.roof || "#f4f4f0", gl = o.glass || "#9cc3d3", x0 = -244, x1 = 168;
+          const parts = [{ M: hullM(HR), mat: { fill: col, inner: true, innerFill: shadeHex(col, 0.8), skipRe: /^deck|^top$/, lw: 2.4 }, dec: bandDec(HR, -2, 4, o.boot || "#23272b") }];
+          parts.push({ M: deckM(HR, 4, { x0: x0 - 30, x1 }), mat: { fill: "#e9e9e4", layer: "back", noClip: true, lw: 1.5 } });
+          parts.push({ M: soleM(HR, 6, 0.8, x0, x1), mat: { fill: "#6f757a", layer: "back", ink: false, noClip: true } });
+          const sa = (x) => sheerAt(HR, x), wA = Math.min(sa(x0).b, sa(x1).b) - 4;
+          // the canopy walls + the window band as open rings (no lids: a lid would paint over the riders standing inside)
+          const ring = (x0, x1, y0, y1, w, o) => { const wt = o.wt ?? w * 0.92, rk = o.rk ?? 0, ra = o.ra ?? 0; return loft([[[x1, y0, w], [x1, y0, -w], [x0, y0, -w], [x0, y0, w]], [[x1 - rk, y1, wt], [x1 - rk, y1, -wt], [x0 + ra, y1, -wt], [x0 + ra, y1, wt]]], ["F", "P", "B", "S"], false); };
+          parts.push({ M: ring(x0, x1, 40, 72, wA, { wt: wA - 2, rk: 6, ra: 4 }), mat: { fill: col, lw: 2.2, noClip: true } });
+          parts.push({ M: ring(x0 + 4, x1 - 6, 72, 104, wA - 2, { wt: wA - 8, rk: 18, ra: 6 }), mat: { fill: gl, flat: true, op: 0.38, lw: 1.6, noClip: true } });
+          parts.push({ M: house(x0 + 10, x1 - 24, 104, K.roofY, wA - 8, { wt: wA - 22, rk: 14, ra: 12 }), mat: { fill: W, lw: 2.2, noClip: true } });
+          const lines = [], posts = [];
+          for (let i = 0; i <= 7; i++) { const x = lerp(x0 + 14, x1 - 20, i / 7); for (const sd of [1, -1]) posts.push([[x, 72, sd * (wA - 1.5)], [x + 4, 104, sd * (wA - 7.5)]]); }
+          lines.push({ pts: posts, st: { w: 2.2, col: W, inkW: 0.9 } });
+          lines.push({ pts: [sheerLine(HR, 1, 1, 0.2, x0 - 30, x1 + 4), sheerLine(HR, -1, 1, 0.2, x0 - 30, x1 + 4)], st: { w: 3, col: W, inkW: 1.1 } });
+          lines.push({ pts: [sheerLine(HR, 1, 8, 3, x1 + 6, 270), sheerLine(HR, -1, 8, 3, x1 + 6, 270)], st: { w: 1.6, col: "#cfd5da", inkW: 1 } });
+          if (o.searchlight) { parts.push({ M: shiftM(cylYM(5, K.roofY, K.roofY + 10, 8), [-150, 0, 0]), mat: { fill: "#2b2f33", lw: 1.2, noClip: true } }); parts.push({ M: shiftM(cylZM(8, -9, 9, 10), [-150, K.roofY + 18, 0]), mat: { fill: "#3a3f44", lw: 1.3, noClip: true } }); }
+          return { parts, lines, HR };
+        } };
       KB.speedboat = { L: 390, B: 140, vMax: 420, plane: true, tau: 0.25, sway: 1, heelK: 1.4, color: "#f1f2ee", stripe: "#c8322a", boot: "#23272b", H: { L: 390, B: 140, fs: 40, sb: 10, ss: 0, D: 18, tr: 0.88, bs: 0.46, bp: 0.6, rake: 34, cw: 0.84, flare: 0.1 },
         seats: { helm: [-20, 8, 30, "helm"], sit1: [-20, 8, -30, "sit"], sit2: [-120, 8, 34, "sit"], sit3: [-120, 8, -34, "sit"], bow: [130, 44, 0, "stand"], stern: [-160, 8, 0, "stand"] },
         wheel: [6, 54, 30, 9], cleats: { bow: [196, 52, 0], stern: [-192, 42, 0] }, exhaust: [-200, 14, 0], motor: { x: -196, y: 30, twin: true },
@@ -508,7 +534,7 @@
           const lines = [{ pts: [[[-380, 126, 36], [300, 126, 36]], [[-380, 126, -36], [300, 126, -36]]], st: { w: 2, col: "#cfd5da", inkW: 1 } }, { pts: [[[-460, 30, 0], [-470, 58, 0], [-430, 64, 0]]], st: { w: 3, col: "#c9a24a", inkW: 1.2 } }];
           return { parts, lines, HR };
         } };
-      const NEWK = new Set(["canoe", "kayak", "speedboat", "rib", "jetski", "sailboat", "yacht", "tug", "barge", "patrol_boat", "cargo_ship", "container_ship"]);
+      const NEWK = new Set(["canoe", "kayak", "speedboat", "rib", "jetski", "sailboat", "yacht", "tug", "barge", "patrol_boat", "cargo_ship", "container_ship", "tender"]);
       for (const k of Object.keys(KB)) { const K = KB[k]; K.kind = k; K.halfB = K.B / 2; }
       // the new kinds in the old table too (ENGINE_INDEX, validate, the old ride branch's fallback, a mooring's 2-D cleat): 2-D seats [x, −y]
       for (const k of NEWK) if (!BOAT[k]) { const K = KB[k]; BOAT[k] = { L: K.L, lw: 3, color: K.color, wl: [-K.L / 2, K.L / 2], keel: K.H.D, sway: K.sway ?? 1, vRef: K.vMax / 3, exhaust: [-K.L / 2, -K.H.fs], navR: 3, seats: Object.fromEntries(Object.entries(K.seats).map(([n, q]) => [n, [q[0], -q[1]]])), alias: K.alias, hooks: [], nav: [], b49: true }; }
@@ -541,6 +567,7 @@
       function circXY(o, t) { const C = o.circle, th = 2 * Math.PI * ((C.phase || 0) + (C.dir || 1) * t / (C.period || 20)); return [C.cx + C.rx * Math.cos(th), C.cy + C.ry * Math.sin(th)]; }
       const driftOf = (o) => (o.drift ? (o.drift === true ? {} : Array.isArray(o.drift) ? { on: o.drift } : o.drift) : null);
       function scrAt(o, t) {
+        if (o._dv43) return o._dv43.water(t); // H2-E043 pass A: a boat on a `davit` (99zp_e043a): the water point under the hanging hull
         let p = null;
         if (o.path && o.path.points && o.path.points.length > 1) { camB(o); p = V24.pathXY(o, t); }
         if (!p && o.circle) p = circXY(o, t);
@@ -644,6 +671,7 @@
           else { const s = Z.how === "bow" ? -1 : 1; heave -= fs * 0.5 * smooth(seg(u, 0, 0.3)); roll += 9 * smooth(seg(u, 0, 0.3)); pitch += s * 38 * smooth(seg(u, 0.25, 0.7)); under = smooth(seg(u, 0.55, 1)) * (L * 0.45 + fs); }
         }
         heave -= under;
+        if (o._dv43) { const lf = o._dv43.lift(t); if (lf > 0) { heave = heave * clamp(1 - lf / 40, 0, 1) + lf / Math.max(0.01, sReq); pitch *= 0.3; roll = roll * 0.3 + o._dv43.swing(t); } } // H2-E043 pass A: hanging from a davit (px above the water)
         if (o.tilt) pitch -= keyAt(o.tilt, t, 0) * (Math.cos(psi * D2R) >= 0 ? 1 : -1); // the old screen tilt (+ = clockwise: bow down when the bow is to the right)
         const run = inR(o.run, t) || inR(o._run49, t), vib = run ? Math.sin(t * 70) * 0.35 * size : 0;
         const steer = clamp(wr * 0.5, -35, 35); // for the outboard / rudder / wheel: from the yaw rate

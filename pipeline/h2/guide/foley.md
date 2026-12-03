@@ -173,3 +173,10 @@ pen-write-paper, pencil-scratch-paper, paper-slide, paper-rustle-soft) — build
 `lights` coming on → `lights-blaze-hum`; its `tip` → `stack-groan` (wheels over the lip) + `stack-groan` (it goes) + `dust-rumble`; its
 `breakup` → `container-crash` + `dust-rumble`; `gpu_cart` `run` from t > 0 → `engine-catch`, its cable tearing out → `cable-whip-snap` +
 `poke-sparks`; tug `barSnap` → `chain-snap-taut`; `ditching` → `splash-small` ×2. Boarding music = a planner's music cue. FOLEY_V unchanged.
+
+## H2-E043 pass A (2026-12-04)
+`H2Stage.E043A.events` (tag `e043a`, existing kit groups only, FOLEY_V unchanged): rope_coils shake → `bale-thud`, shove → `bale-drag-scrape`;
+clamber → `bale-drag-scrape` + landing `step-metal-run` / `body-drop-floor`; davit swing → `cp-creak`, falls → `rope-pay`, splash-down →
+`splash-body`; glass sheet → `cp-glass-crack` + `glass-smash`; hinge shear → `door-slam-metal`; pour_off front → `splash-small` (≥ 0.26 s apart);
+rope_throw → `swish-heavy`, `rs-rope-creak` (yank), `body-drop-floor` (trip), `fall-metal` (the gun lands), `gun-shotgun` (fire); haul pole →
+`clamp-on`; searchlight → `switch-throw-clunk`.

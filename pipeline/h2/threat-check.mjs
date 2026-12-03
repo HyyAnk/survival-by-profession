@@ -84,7 +84,7 @@ for (const s of shots) {
   // turn pass (motion 53, guide/turning.md): a living actor with a `turn` step / `turned` counts as one of the dead from its swap on (TURN53.isDead)
   const turnsZ = (a) => !isZombie(a.who) && (a.turned || (a.do || []).some((d) => d && d.turn));
   const actorsZ = (st.actors || []).filter((a) => isZombie(a.who) || turnsZ(a)).map((a) => a.key || String(a.who).split("@")[0]);
-  const fight = (heroA.do || []).some((d) => d.strike || d.combo || d.throw_over || d.struggle || d.takedown)
+  const fight = (heroA.do || []).some((d) => d.strike || d.combo || d.throw_over || d.struggle || d.takedown || d.rope_throw) // + rope_throw (H2-E043 pass A)
     || (st.objects || []).some((o) => o.type === "gunfire" && (o.actor === hk || o.target === hk))
     || (st.actors || []).some((a) => (a.do || []).some((d) => (d.strike && d.strike.target === hk) || d.grab || d.bite))
     || (st.actors || []).some((a) => isZombie(a.who) && (a.do || []).some((d) => d.hit)) // a dead one is hit (a door slammed on it, a thrown thing)
@@ -114,7 +114,7 @@ for (const s of shots) {
   const act = [];
   for (const d of heroA.do || []) { const t = pct(d.t, dur); if (!Number.isFinite(t)) continue;
     if (d.go) act.push([t, t + (d.go.dur || 0.5)]);
-    else if (d.pose || d.grip !== undefined || d.cycle || d.strike || d.combo || d.prop !== undefined || d.prop2 !== undefined || d.lookBack || d.jolt || d.step || d.drag || d.haul || d.arm0 !== undefined || d.arm1 !== undefined || d.hands) act.push([t, t + 0.6]); }
+    else if (d.pose || d.grip !== undefined || d.cycle || d.strike || d.combo || d.prop !== undefined || d.prop2 !== undefined || d.lookBack || d.jolt || d.step || d.drag || d.haul || d.rope_throw || d.arm0 !== undefined || d.arm1 !== undefined || d.hands) act.push([t, t + 0.6]); }
   if (heroA.cycle) act.push([0, dur]);
   const busy = (t) => act.some(([a, b]) => t >= a - 0.05 && t <= b + 0.05);
   const samples = [];

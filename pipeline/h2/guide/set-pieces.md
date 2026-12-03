@@ -3477,3 +3477,9 @@ Added in `channel/h2/src/stage/99zn_e042a_biker.js`, `99zn_e042b_ironbeast.js`, 
 - **Crowd `pour_off` (Mass Kill #2 — Bay Bridge waterfall cascade into sea):**
   On any running zombie crowd: `pour_off: { lip_x, dir? (1), water_y (960), vx? (155), g? (980), spread_x? (42), over_vehicle?: "<id>", splash?: true, frac? (1) }`.
   Members approaching `lip_x` (optionally vaulting over `over_vehicle`'s hood) launch off the broken concrete edge in tumbling air flails (`airFlail`), submerge cleanly below `water_y`, and trigger sea-foam splash crowns + expanding ripple rings + spaced `splash-small` foley events (`H2Stage.E042B.events`). Populates `C._kills` and counts in `action-detail.mjs` / `director-check.mjs`.
+
+## H2-E043 pass A — a glass wall falling in one sheet (2026-12-04, no motion level, opt-in)
+- **`glass_pane { sheet: true }`** `{ quad: [tl, tr, br, bl] (the pane standing; bottom edge on the floor), fall: { at, dur? (0.7), dir? (1 = toward the
+  camera) }, floorK? (0.42), color?, cover?: "#hex" (painted over where it stood once it falls), shards? (26) }` — the whole wall tips about its
+  bottom edge in ONE sheet, lands flat and shatters: shards spread a little, crumbs bounce and settle, the outline of the fallen sheet stays.
+  The crowd-push `glass_pane` (no `sheet`) is unchanged. Foley `cp-glass-crack` + `glass-smash`.

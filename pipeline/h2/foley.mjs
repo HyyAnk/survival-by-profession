@@ -733,6 +733,17 @@ function runShot(s) {
       }
     }
   }
+  // ---- H2-E043 pass A (2026-12-04, no motion level): rope coils jolt / shoved, clamber over / landing, davit swing / falls / splash-down, a glass
+  // wall falling in one sheet, a hinge shearing, the dead off the hull door (splashes), a rope loop thrown / yanked / a gun wrenched off, the rescue
+  // pole's hook, a boat searchlight switched on (H2Stage.E043A.events — existing groups only)
+  if (H2Stage.E043A && H2Stage.E043A.events) {
+    let ev = []; try { ev = H2Stage.E043A.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const pan = Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0;
+      add("e043a", e.g, at, e.vol ?? 0.7, e.why, e.key || `e043a_${e.g}_${e.T.toFixed(2)}`, { pan, dist: 0, room: indoor && !/splash|gun-/.test(e.g) });
+    }
+  }
   // ---- engine pass G (2026-11-30, no motion level: only OBJ loupe makes events): the zoom bubble pops open (soft paper), its page turns,
   // its lines write on (a pen), it closes (H2Stage.LOUPE.events)
   if (H2Stage.LOUPE && H2Stage.LOUPE.events) {

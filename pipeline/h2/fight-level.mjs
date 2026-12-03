@@ -45,7 +45,7 @@ const shotsJ = fs.existsSync(path.join(dir, "shots.json")) ? rj(path.join(dir, "
 const meta = new Map((shotsJ.shots || []).map((s) => [s.id, s]));
 const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 const pct = (v, dur) => (typeof v === "string" && /%$/.test(v) ? (parseFloat(v) / 100) * dur : +v);
-const WEAPON = /knife|pistol|carbine|rifle|marksman|shotgun|sword|axe|_bar|bat\b|cricket_bat|hammer|baton|club|sledge|staff|pitchfork|pole|podger|machete|crowbar|lab_point|coat_stand|pallet_stand|weeder_wand/;
+const WEAPON = /knife|pistol|carbine|rifle|marksman|shotgun|sword|axe|_bar|bat\b|cricket_bat|hammer|baton|club|sledge|staff|pitchfork|pole|podger|marlinspike|machete|crowbar|lab_point|coat_stand|pallet_stand|weeder_wand/;
 const typeOf = (p) => (p ? (typeof p === "string" ? p : p.type || "") : "");
 const isZ = (who) => { const id = String(who || "").split("@")[0], c = cast[id]; return (c && c.kind === "zombie") || /@dead|^W\d+|zombie|^dead|^z[a-z]*_/.test(String(who || "")); };
 
