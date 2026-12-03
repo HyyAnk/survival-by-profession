@@ -267,3 +267,13 @@ that carries a figure over a measured foot line it tries, in order: stopping sho
 line's nearer end. Each try is drawn and kept only if the figure no longer walks through, no new row appears and it reaches the old spot in time.
 The dead never get a cross. Left for hand: figures with no go (emerge from a pile, chase, carry), the dead with no gap (`press`), crossings too slow
 for the time, and a hop whose arc crosses the line with both feet on one side (a cross-check false positive). Backup `h2/parts/_bak/`.
+
+## Sliding down a ladder — `climb { how: "slide" }` (H2-E043 pass B, 2026-12-04, opt-in)
+`{ t, climb: { obstacle: "<ladder / pipe / rope>", how: "slide", dur?, to?, face? } }` — always DOWN (no `dir` needed): from standing on
+the top onto the rails, both hands and both boots on the rails (not the rungs), the body slides down fast — accelerating, a short brake near
+the foot — then hops off the foot into a crouch at `to` (default beside the foot), the hands letting go. Default length ≈ 0.12 s per third
+of a figure height + 0.55 s (a 40 m crane ladder is still a cut, not one slide: write the slide on the last flight). Only on a vertical
+obstacle (a plates_meta `ladder` / `pipe` / `rope`, or an engine-drawn `ladder` / `rope` object with an `id`); on any other obstacle it
+warns and falls back to `auto`. A ladder climbed down without `how` stays the rung-by-rung climb. Code: `99v_climb.js` (`CLIMB_HOWS`,
+`slideFrame`). Demo `episodes/H2-E043_sailor-cruise_zombie/h2/_engine_B/b_small.json` (B_slide). Day 49 (Tomas + Danny down the fire tank):
+one `climb { how: "slide" }` each, ≈ 0.4 s apart, then a `go` with `gait: "sprint"` from the landing.

@@ -180,3 +180,12 @@ clamber → `bale-drag-scrape` + landing `step-metal-run` / `body-drop-floor`; d
 `splash-body`; glass sheet → `cp-glass-crack` + `glass-smash`; hinge shear → `door-slam-metal`; pour_off front → `splash-small` (≥ 0.26 s apart);
 rope_throw → `swish-heavy`, `rs-rope-creak` (yank), `body-drop-floor` (trip), `fall-metal` (the gun lands), `gun-shotgun` (fire); haul pole →
 `clamp-on`; searchlight → `switch-throw-clunk`.
+
+## H2-E043 pass B (2026-12-04)
+`H2Stage.E043B.events` chained into `H2Stage.E039B.events` (foley.mjs unchanged, existing kit groups, no new sounds; nothing unless a shot
+uses the pass's names): a `plate_piece` with `water` / `wash` starting its `path` → `stack-groan`; its water entry → `splash-body` +
+`dust-rumble`; the `wash` slopping over its `over` edge → `splash-small`; `topple` → `cp-crash-wood`; a crowd `sweep` → `dust-rumble` (the
+first one under the hull); `drag_chain` rip → `chain-snap-taut` + `container-crash`; `windlass_run` running → `boat-anchor-drop` every ≈ 3 s,
+its stop + every `brake_release` / `brake_set` → `e40-brake-clunk`; `fall_through { wood }` → `cp-creak` (crack) + `cp-crash-wood` (break) +
+`fall-wood` (landing). Better sources to add with the SFX fill one day: "anchor-chain-roar-long" (a windlass paying out 10 s), "ship-launch-
+groan" (a hull sliding down greased ways). FOLEY_V unchanged.

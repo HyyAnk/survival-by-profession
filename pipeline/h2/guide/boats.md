@@ -330,3 +330,32 @@ Engine `channel/h2/src/stage/99zp_e043a_1ship.js` / `99zp_e043a_2crowd.js` / `99
   is drawn only in it), at? (0), every? (0.22 s), walk? (0.7 s), back? (0.22 × height), g?, splash?, frac? }` — the hull door FACES the camera: the
   dead come up out of the dark opening one after another, pitch out and fall straight down the hull, cut at the water line (splash crown + rings),
   never come up (counted as kills for the gates). Give the crowd `scale` so the members fit the painted door.
+
+## H2-E043 pass B — windlass, drag chains, compass (2026-12-04, no motion level, opt-in)
+Modules `channel/h2/src/stage/99zq_e043B_2chains.js` (windlass + drag chains + the brake steps) and `99zq_e043B_3small.js` (compass). Demos
+`episodes/H2-E043_sailor-cruise_zombie/h2/_engine_B/b_windlass.json`, `b_launch.json`, `b_small.json` (B_compass).
+- **OBJ `windlass_run`** `{ id, path: [[x, y]…] (the PAINTED anchor chain from the gypsy to the hawse pipe), brake?: { x, y, r, tilt?
+  (0.42: ry / r), rot? (deg: turn the ellipse to the painted wheel — 90 = seen edge-on), spokes? (6), color? }, run?: [[t0, t1]] (default:
+  from a `brake_release` step + 0.12 s to the next `brake_set` + 0.1 s), speed? (links/s 16), stop?: t, sparks?: true | false | [x, y] (the
+  gypsy; default the path's 2nd point, + the hawse), rust?: true | false | { dir: [dx, dy] (px/s across the deck) }, link? (px: match the
+  painted links), color? ("#6e4a32") }` — the chain drawn over the painted one (a dark bed hides the painted links), alternate face-on /
+  edge-on links moving gypsy → hawse; it spins up heavy (0.8 s), blurs into a rust streak when fast, throws sparks at the gypsy and the
+  hawse, sheds rust blowing across the deck; at the stop it stops hard (0.18 s) with a shudder and a rust cloud. The brake handwheel is drawn
+  over the painted one and turns with the hands. Points `brake`, `rim`, `gypsy`, `hawse`. `H2Stage.E043B.windlass(S, id)` = runs + brakes.
+- **Steps `brake_release` / `brake_set`** `"<windlass id>" | { obj, dur? (0.55 / 0.8) }` — both hands to the wheel's rim (IK from where the
+  actor stands: place it at the wheel, facing it), a hard spin down-and-round (release: the chain starts 0.12 s later) or a heave back (set:
+  the chain stops). The hands ride the rim while the wheel turns, then go back to the pose. Write the next action after `t + dur`.
+- **OBJ `drag_chain`** `{ id, pile: [x, y] (the heap's foot), to: [x, y] | { obj: "<plate_piece id>", pt: "<anchor>" } | { obj, dx, dy },
+  slack? (px of chain in the heap, 0.6 × the start distance), rip? (t | false; default the moment it has paid out), heap? (9 loops), k?,
+  color? ("#6b4630"), dust? (true), drag? (true) }` — a heap of heavy drag chain shackled to the hull (an `anchors` point of the
+  `plate_piece`): as she slides the line pays out and the heap shrinks; fully out it goes taut, quivers and TEARS the pile off its bed (rust
+  burst, the loops thrown toward the hull, the line whipping), then the torn end is dragged after her with a dust trail. `rip: false` = it
+  holds (taut, quivering). `H2Stage.E043B.ripTimes(S)` = `{ id: t }` (ease the hull's `path` after each). Over PAINTED piles: put `pile` on
+  the painted heap (the drawn heap covers it while whole; after the rip the painted heap still shows — cut it as a `plate_piece` with
+  `cover` + `topple` / `sweep` if it must go).
+- **OBJ `compass_view`** `{ at?, until?, bearing: deg | [[t, deg]…], target?: [x, y] (frame px of the light on the horizon), flash?: period
+  s | true (4) | false, swing? (3°), scale? (px per degree 22), band? ([610, 880]), r? (500), color?, lubber? ("#ff7a3c"), sway? (4 px) }` —
+  the hand-bearing compass POV through its prism: a round eyepiece over the picture (frame-fixed, like `nvg_view` / `binocular_view`), the
+  floating card band with every degree ticked and every ten numbered in big figures (`270`, `280` …), the orange lubber line with the sight
+  above it, the reading swinging in and settling at each new key (overshoot, damped), a little hand drift; `target` + `flash` = the light
+  blinking under the sight. Day 23: `bearing: [[0, 270], [<t of the line>, 274]]` on `wing_port_storm`, the lighthouse at the sight.
