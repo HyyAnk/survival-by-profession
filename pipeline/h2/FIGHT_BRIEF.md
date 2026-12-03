@@ -52,8 +52,9 @@ The bar: `pipeline/h2/guide/action-detail.md` (owner 2026-11-19: "mass kills and
    Hand-fix only what is left, in batches (one gate run per batch, not per edit); never loop `--fix`; preview the changed shots once.
    **One way only — generator first, then the JSON (2026-12-03):** get the blocking right in `<ID>_gen.mjs` first; `--fix` then writes
    `_fight_<ID>.json`, and from that moment every change is an **Edit on the JSON** (find the shot with `shot-inspect.mjs … --file`) —
-   re-running the generator would wipe every fix. Only a real re-block (a different fight, not a gate row) goes back to the generator:
-   re-run it, then `part-gates … --fix` once more. In the handoff, say "JSON edited after --fix" so nobody re-runs the generator later.
+   re-running the generator would wipe every fix, so `fight-kit` REFUSES it (exit 3: the fragment no longer matches the sha it wrote in
+   `h2/fights/<ID>.gen_sha`). Only a real re-block (a different fight, not a gate row) goes back to the generator:
+   `node h2/fights/<ID>_gen.mjs --reblock`, then `part-gates … --fix` once more. In the handoff, say "JSON edited after --fix" so nobody re-runs the generator later.
    **Required (unpop pass 2026-12-01, H2-E040: 483 POPIN):** `pop-check` (POPIN / VANISH), `carry` and `fight-read` SLOW clean already on the
    fragment, and again with `part-gates --part N` once it is in `pNN.json`. Read a shot with `node pipeline/h2/shot-inspect.mjs <ep> <ids>
    --file h2/parts/_fight_<ID>.json`. Nobody appears / vanishes inside the picture: the dead "bursting out of the crowd"

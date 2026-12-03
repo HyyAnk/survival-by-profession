@@ -10,6 +10,10 @@
 //   K.write({ part: 1, note: "…", scenes: {…} });          // → h2/parts/_fight_F03.json = { part, note, shots, scenes }
 //   K.endState(["you", "mercer", ...Z.KEYS]);              // prints where everyone ends (for the handoff)
 //
+// Generator → JSON is ONE way (gate-fix pass 2026-12-03): write() keeps the sha of what it wrote in h2/fights/<ID>.gen_sha and refuses
+// (exit 3) to overwrite a fragment that changed since — `part-gates --fix` or a hand edit; edit the JSON then. A real re-block:
+// `node h2/fights/<ID>_gen.mjs --reblock`, then `part-gates … --fix` again.
+//
 // Voice re-time (2026-12-02, H2-E041): when the episode has h2/retime_table.json (plans written on the estimated timeline, voice
 // recorded faster), DUR / SHOT keep the PLANNED clock the generator was written against and write() compresses every shot onto its
 // voiced length (pipeline/h2/retime.mjs, shots marked `retimed: f`) — re-running a generator after the voice stays consistent.
@@ -18,6 +22,7 @@
 // the cast factories (YOU / MER …), loadouts, plate constants, crowd / gun-post builders, idle loops — stay in the generator.
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { loadEngine } from "./engine-node.mjs";
 import { compactJson } from "../lib/common.mjs";
@@ -147,7 +152,19 @@ export function fightKit(metaUrl, opts = {}) {
       outShots = shots.map((sh) => { if (sh.retimed != null) return sh; const f = factorFor(sh, RT, vstart); if (f == null) return sh; nrt++; return retimeShot(sh, f); });
     }
     const doc = { part, ...(note !== undefined ? { note } : {}), shots: outShots, ...rest };
-    fs.writeFileSync(OUT, compactJson(doc));
+    // generator → JSON is one way (gate-fix pass 2026-12-03): once `part-gates --fix` (or a hand edit) changed the fragment after this
+    // generator last wrote it, a re-run would wipe those fixes — refuse unless the agent re-blocks on purpose (`node <gen> --reblock`).
+    // The sha of what the generator wrote sits beside it (h2/fights/<ID>.gen_sha); a fragment with no sha (older episodes) is written.
+    const SHA = opts.id ? path.join(EP, "h2/fights", `${opts.id}.gen_sha`) : `${OUT}.gen_sha`;
+    const sha1 = (s) => crypto.createHash("sha1").update(s).digest("hex");
+    if (fs.existsSync(OUT) && fs.existsSync(SHA) && !process.argv.includes("--reblock") && sha1(fs.readFileSync(OUT, "utf8")) !== fs.readFileSync(SHA, "utf8").trim()) {
+      console.error(`${path.relative(EP, OUT)} changed after this generator last wrote it (part-gates --fix or a hand edit) — NOT overwritten:\n` +
+        `  edit the JSON instead (shot-inspect.mjs … --file); a real re-block: node <this generator> --reblock, then part-gates … --fix again`);
+      process.exit(3);
+    }
+    const text = compactJson(doc);
+    fs.writeFileSync(OUT, text);
+    fs.mkdirSync(path.dirname(SHA), { recursive: true }); fs.writeFileSync(SHA, sha1(text) + "\n");
     if (w.log !== false) console.log(`${opts.id || path.basename(OUT)}: ${shots.length} shots → ${path.relative(EP, OUT)}${RT ? ` (${nrt} re-timed to the voice)` : ""}`);
     return doc;
   };
