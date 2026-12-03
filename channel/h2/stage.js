@@ -6891,6 +6891,9 @@
     const A = o.actor && S.actors[o.actor];
     if (A && A.J && A.cur) { const hs = (A.cur.rideS || A.cur.sNow || 1) * (A.spec.height || 1), q = bodyPt(A.J, o.pt || "chest"); x = A.cur.x + A.cur.face * q[0] * hs; y = A.cur.y + q[1] * hs; k *= hs / 2.6; }
     else k *= (o.s || scaleAt(S.plate, y)) / 2.6;
+    // a round into an actor with no drawn body this frame (still hidden — e.g. a crowd hand-off shown after the round — or not posed
+    // yet) and no x / y of its own: no puff (it threw on x.toFixed, 2026-12-03 unpop crash)
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return off();
     const kind = o.kind || (A ? "body" : "ground"), u = (t - a) / (kind === "ground" || kind === "water" ? 0.5 : 0.25);
     if (u > 1) return off();
     const e = 1 - (1 - u) * (1 - u);

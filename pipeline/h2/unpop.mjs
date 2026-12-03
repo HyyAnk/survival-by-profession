@@ -12,6 +12,9 @@
 //             3.2), the living walking 1.3 (up to 1.8, then a run) — reaching the old go target at the old time; `show` moves earlier, off frame
 //   VANISH  body (a body down stays: the hide is dropped) · crowd (`exit: { into: "crowd" }`) · fade (a body in water: a 0.4 s fade) ·
 //           out (it walks / runs on out of frame, into a doorway or behind a cut-out, then hides there; past the shot's end it just goes on)
+//   Draw check (2026-12-03): a candidate that clears pop-check is kept only when the figure is not hidden at a contact it was visible
+//   for in the plan (a blow / round it takes — gunfire and strikes included — or throws) and every frame (30 fps) from the first edited
+//   moment to the shot's end draws without an engine error; refused candidates are named on the HAND line.
 //   Anything no rule fixes (an actor continuing from an earlier shot of a fused take, a show with no room before the arrival …) is LISTED.
 //   node pipeline/h2/unpop.mjs <ep dir> [--parts 1,6] [--write] [--json out.json] [--only <shot id>,…]
 //   (no --write = the list only; backups h2/parts/_bak_unpop_pNN.json) — then: node pipeline/h2/pop-check.mjs <ep dir> --check [--part N]
@@ -97,6 +100,32 @@ function baseMount(cs, st, key) {
 function mountOf(cs, stage) { const s2 = { ...cs, stage }; return { s2, S: E.mountShot(s2, cs.end - cs.start) }; }
 function stateAt(S, cs, key, t) { E.render(S, t, cs.start + t); const A = S.actors[key]; return { A, c: A && A.cur, r: camRect(S).r }; }
 function rowsFor(cs, stage, key) { return popScan(E, [{ ...cs, stage }], { collapsed: true, keys: new Set([key]) }).rows; }
+// the contacts (a blow / round it takes — the engine's compiled `hit` steps, gunfire and strikes included — or a strike it throws) the
+// figure takes part in while it is still hidden: a fix that shows it AFTER a round already hit it is no fix (2026-12-03, H2-E037 F10:
+// a crowd hand-off moved q1's show past the gunfire that kills it → a puff on a figure with no body → drawHit threw)
+function hiddenContacts(S, cs, key) {
+  const A = S.actors[key], out = new Set(); if (!A) return out;
+  for (const q of A.do || []) {
+    if (typeof q.t !== "number" || !(q.hit || q.strike)) continue;
+    try { E.render(S, q.t + 0.01, cs.start + q.t + 0.01); } catch { out.add(`${q.hit ? "hit" : "strike"}@${r2(q.t)}`); continue; }
+    if (!A.cur || A.cur.hidden) out.add(`${q.hit ? "hit" : "strike"}@${r2(q.t)}`);
+  }
+  return out;
+}
+// every frame (30 fps) of the trial from the first edited moment to the shot's end is drawn: a hand-off the engine cannot draw is refused
+function drawCheck(cs, stage, key, ed, baseS) {
+  const dur = cs.end - cs.start;
+  const ts = [...(ed.add || []).map((s) => s.t), ...(ed.remove || []).map((s) => s.t), ...(ed.xyBefore != null ? [ed.xyBefore] : [])].filter((t) => typeof t === "number");
+  const tA = Math.max(0, Math.min(dur, ...ts) - 0.2);
+  let S; try { S = E.mountShot({ ...cs, stage }, dur); } catch (e) { return `mount failed: ${e.message}`; }
+  const was = hiddenContacts(baseS, cs, key), now = [...hiddenContacts(S, cs, key)].filter((c) => !was.has(c));
+  if (now.length) return `contact while hidden (${now.join(", ")})`;
+  for (let i = Math.ceil(tA * 30); i / 30 <= dur + 1e-6; i++) {
+    const t = i / 30;
+    try { E.render(S, t, cs.start + t); } catch (e) { return `draw failed at ${t.toFixed(2)} s: ${e.message}`; }
+  }
+  return null;
+}
 function fhOf(A, c) { return 100 * (A.hsNow || c.sNow || 1) * ((A.spec && A.spec.height) || 1); }
 
 // cover points behind opaque cut-outs (feet behind the occluder's z, the whole figure inside a polygon) near p
@@ -230,7 +259,8 @@ for (const [mid, list] of byShot) {
     const before = list.filter((r) => r.who === row.who).length - fixed.filter((f) => f.master === mid && f.who === row.who).length;
     let eds = [];
     try { eds = row.code === "POPIN" ? popinEdits(row, { ...cs, stage: work }, ctx) : vanishEdits(row, { ...cs, stage: work }, ctx); } catch (e) { hand.push({ ...row, why: `rule error: ${e.message}` }); continue; }
-    let ok = null;
+    let ok = null, baseS = null;
+    const refused = [];
     for (const ed of eds) {
       // only the steps the part file really has are removed (a step the take compiler made stays on both sides)
       const ed2 = { ...ed, remove: (ed.remove || []).filter((r) => stepAt(ctx.pa, r.t, r.k, ctx.off) >= 0) };
@@ -238,10 +268,13 @@ for (const [mid, list] of byShot) {
       applyEdit(ta, ed2, 0);
       let after; try { after = rowsFor(cs, trial, row.who).length; } catch { continue; }
       if (after < before) {
+        if (!baseS) try { baseS = mountOf(cs, clone(work)).S; } catch { baseS = { actors: {} }; }
+        const bad = drawCheck(cs, trial, row.who, ed2, baseS);
+        if (bad) { refused.push(`${ed2.rule}: ${bad}`); continue; }
         ok = ed2; Object.assign(work, trial); break;
       }
     }
-    if (!ok) { hand.push({ ...row, why: eds.length ? `${eds.length} rule(s) tried, none clears it` : "no rule applies (no time before the arrival / no exit)" }); continue; }
+    if (!ok) { hand.push({ ...row, why: (eds.length ? `${eds.length} rule(s) tried, none clears it` : "no rule applies (no time before the arrival / no exit)") + (refused.length ? ` — refused by the draw check: ${refused.join("; ")}` : "") }); continue; }
     const pa = ctx.pa;
     if (!pa.__orig) Object.defineProperty(pa, "__orig", { value: clone(pa), enumerable: false });
     applyEdit(pa, ok, ctx.off);
