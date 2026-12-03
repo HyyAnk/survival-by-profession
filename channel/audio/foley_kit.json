@@ -1,1517 +1,399 @@
 {
   "groups": {
     "step-concrete-walk": [
-      "fol-step-concrete-walk-1",
-      "fol-step-concrete-walk-2",
-      "fol-step-concrete-walk-3",
-      "fol-step-concrete-walk-4",
-      "fol-step-concrete-walk-5",
-      "fol-step-concrete-walk-6",
-      "fol-step-concrete-walk-7",
-      "fol-step-concrete-walk-8",
+      "fol-step-concrete-walk-1", "fol-step-concrete-walk-2", "fol-step-concrete-walk-3", "fol-step-concrete-walk-4",
+      "fol-step-concrete-walk-5", "fol-step-concrete-walk-6", "fol-step-concrete-walk-7", "fol-step-concrete-walk-8",
       "fol-step-concrete-walk-9"
     ],
-    "step-concrete-run": [
-      "fol-step-concrete-run-1"
-    ],
+    "step-concrete-run": ["fol-step-concrete-run-1"],
     "step-road-walk": [
-      "fol-step-road-walk-1",
-      "fol-step-road-walk-2",
-      "fol-step-road-walk-3",
-      "fol-step-road-walk-4",
+      "fol-step-road-walk-1", "fol-step-road-walk-2", "fol-step-road-walk-3", "fol-step-road-walk-4",
       "fol-step-road-walk-5"
     ],
     "step-road-run": [
-      "fol-step-road-run-1",
-      "fol-step-road-run-2",
-      "fol-step-road-run-3",
-      "fol-step-road-run-4",
-      "fol-step-road-run-5",
-      "fol-step-road-run-6",
-      "fol-step-road-run-7",
-      "fol-step-road-run-8"
+      "fol-step-road-run-1", "fol-step-road-run-2", "fol-step-road-run-3", "fol-step-road-run-4", "fol-step-road-run-5",
+      "fol-step-road-run-6", "fol-step-road-run-7", "fol-step-road-run-8"
     ],
-    "step-wood-walk": [
-      "fol-step-wood-walk-1",
-      "fol-step-wood-walk-2",
-      "fol-step-wood-walk-3"
-    ],
+    "step-wood-walk": ["fol-step-wood-walk-1", "fol-step-wood-walk-2", "fol-step-wood-walk-3"],
     "step-wood-run": [
-      "fol-step-wood-run-1",
-      "fol-step-wood-run-2",
-      "fol-step-wood-run-3",
-      "fol-step-wood-run-4",
-      "fol-step-wood-run-5",
-      "fol-step-wood-run-6",
-      "fol-step-wood-run-7",
-      "fol-step-wood-run-8",
-      "fol-step-wood-run-9",
-      "fol-step-wood-run-10",
-      "fol-step-wood-run-11",
-      "fol-step-wood-run-12",
-      "fol-step-wood-run-13",
-      "fol-step-wood-run-14",
-      "fol-step-wood-run-15",
-      "fol-step-wood-run-16"
+      "fol-step-wood-run-1", "fol-step-wood-run-2", "fol-step-wood-run-3", "fol-step-wood-run-4", "fol-step-wood-run-5",
+      "fol-step-wood-run-6", "fol-step-wood-run-7", "fol-step-wood-run-8", "fol-step-wood-run-9",
+      "fol-step-wood-run-10", "fol-step-wood-run-11", "fol-step-wood-run-12", "fol-step-wood-run-13",
+      "fol-step-wood-run-14", "fol-step-wood-run-15", "fol-step-wood-run-16"
     ],
     "step-grass-walk": [
-      "fol-step-grass-walk-1",
-      "fol-step-grass-walk-2",
-      "fol-step-grass-walk-3",
-      "fol-step-grass-walk-4",
-      "fol-step-grass-walk-5",
-      "fol-step-grass-walk-6",
-      "fol-step-grass-walk-7",
-      "fol-step-grass-walk-8"
+      "fol-step-grass-walk-1", "fol-step-grass-walk-2", "fol-step-grass-walk-3", "fol-step-grass-walk-4",
+      "fol-step-grass-walk-5", "fol-step-grass-walk-6", "fol-step-grass-walk-7", "fol-step-grass-walk-8"
     ],
     "step-grass-run": [
-      "fol-step-grass-run-1",
-      "fol-step-grass-run-2",
-      "fol-step-grass-run-3",
-      "fol-step-grass-run-4",
-      "fol-step-grass-run-5",
-      "fol-step-grass-run-6",
-      "fol-step-grass-run-7",
-      "fol-step-grass-run-8",
-      "fol-step-grass-run-9",
-      "fol-step-grass-run-10",
-      "fol-step-grass-run-11",
-      "fol-step-grass-run-12"
+      "fol-step-grass-run-1", "fol-step-grass-run-2", "fol-step-grass-run-3", "fol-step-grass-run-4",
+      "fol-step-grass-run-5", "fol-step-grass-run-6", "fol-step-grass-run-7", "fol-step-grass-run-8",
+      "fol-step-grass-run-9", "fol-step-grass-run-10", "fol-step-grass-run-11", "fol-step-grass-run-12"
     ],
-    "step-gravel-walk": [
-      "fol-step-gravel-walk-1",
-      "fol-step-gravel-walk-2",
-      "fol-step-gravel-walk-3"
-    ],
+    "step-gravel-walk": ["fol-step-gravel-walk-1", "fol-step-gravel-walk-2", "fol-step-gravel-walk-3"],
     "step-gravel-run": [
-      "fol-step-gravel-run-1",
-      "fol-step-gravel-run-2",
-      "fol-step-gravel-run-3",
-      "fol-step-gravel-run-4",
+      "fol-step-gravel-run-1", "fol-step-gravel-run-2", "fol-step-gravel-run-3", "fol-step-gravel-run-4",
       "fol-step-gravel-run-5"
     ],
-    "step-dirt-walk": [
-      "fol-step-dirt-walk-1",
-      "fol-step-dirt-walk-2",
-      "fol-step-dirt-walk-3",
-      "fol-step-dirt-walk-4"
-    ],
+    "step-dirt-walk": ["fol-step-dirt-walk-1", "fol-step-dirt-walk-2", "fol-step-dirt-walk-3", "fol-step-dirt-walk-4"],
     "step-mud-walk": [
-      "fol-step-mud-walk-1",
-      "fol-step-mud-walk-2",
-      "fol-step-mud-walk-3",
-      "fol-step-mud-walk-4",
-      "fol-step-mud-walk-5",
-      "fol-step-mud-walk-6",
-      "fol-step-mud-walk-7",
-      "fol-step-mud-walk-8"
+      "fol-step-mud-walk-1", "fol-step-mud-walk-2", "fol-step-mud-walk-3", "fol-step-mud-walk-4", "fol-step-mud-walk-5",
+      "fol-step-mud-walk-6", "fol-step-mud-walk-7", "fol-step-mud-walk-8"
     ],
-    "step-wet-walk": [
-      "fol-step-wet-walk-1",
-      "fol-step-wet-walk-2",
-      "fol-step-wet-walk-3",
-      "fol-step-wet-walk-4"
-    ],
-    "step-wet-run": [
-      "fol-step-wet-run-1",
-      "fol-step-wet-run-2",
-      "fol-step-wet-run-3",
-      "fol-step-wet-run-4"
-    ],
+    "step-wet-walk": ["fol-step-wet-walk-1", "fol-step-wet-walk-2", "fol-step-wet-walk-3", "fol-step-wet-walk-4"],
+    "step-wet-run": ["fol-step-wet-run-1", "fol-step-wet-run-2", "fol-step-wet-run-3", "fol-step-wet-run-4"],
     "step-metal-walk": [
-      "fol-step-metal-walk-1",
-      "fol-step-metal-walk-2",
-      "fol-step-metal-walk-3",
-      "fol-step-metal-walk-4",
-      "fol-step-metal-walk-5",
-      "fol-step-metal-walk-6",
-      "fol-step-metal-walk-7",
-      "fol-step-metal-walk-8"
+      "fol-step-metal-walk-1", "fol-step-metal-walk-2", "fol-step-metal-walk-3", "fol-step-metal-walk-4",
+      "fol-step-metal-walk-5", "fol-step-metal-walk-6", "fol-step-metal-walk-7", "fol-step-metal-walk-8"
     ],
     "step-metal-run": [
-      "fol-step-metal-run-1",
-      "fol-step-metal-run-2",
-      "fol-step-metal-run-3",
-      "fol-step-metal-run-4",
-      "fol-step-metal-run-5",
-      "fol-step-metal-run-6"
+      "fol-step-metal-run-1", "fol-step-metal-run-2", "fol-step-metal-run-3", "fol-step-metal-run-4",
+      "fol-step-metal-run-5", "fol-step-metal-run-6"
     ],
     "step-tile-walk": [
-      "fol-step-tile-walk-1",
-      "fol-step-tile-walk-2",
-      "fol-step-tile-walk-3",
-      "fol-step-tile-walk-4",
-      "fol-step-tile-walk-5",
-      "fol-step-tile-walk-6"
+      "fol-step-tile-walk-1", "fol-step-tile-walk-2", "fol-step-tile-walk-3", "fol-step-tile-walk-4",
+      "fol-step-tile-walk-5", "fol-step-tile-walk-6"
     ],
-    "step-tile-run": [
-      "fol-step-tile-run-1",
-      "fol-step-tile-run-2",
-      "fol-step-tile-run-3",
-      "fol-step-tile-run-4"
-    ],
+    "step-tile-run": ["fol-step-tile-run-1", "fol-step-tile-run-2", "fol-step-tile-run-3", "fol-step-tile-run-4"],
     "step-carpet-walk": [
-      "fol-step-carpet-walk-1",
-      "fol-step-carpet-walk-2",
-      "fol-step-carpet-walk-3",
-      "fol-step-carpet-walk-4",
-      "fol-step-carpet-walk-5",
-      "fol-step-carpet-walk-6",
-      "fol-step-carpet-walk-7"
+      "fol-step-carpet-walk-1", "fol-step-carpet-walk-2", "fol-step-carpet-walk-3", "fol-step-carpet-walk-4",
+      "fol-step-carpet-walk-5", "fol-step-carpet-walk-6", "fol-step-carpet-walk-7"
     ],
     "step-carpet-run": [
-      "fol-step-carpet-run-1",
-      "fol-step-carpet-run-2",
-      "fol-step-carpet-run-3",
-      "fol-step-carpet-run-4"
+      "fol-step-carpet-run-1", "fol-step-carpet-run-2", "fol-step-carpet-run-3", "fol-step-carpet-run-4"
     ],
     "step-stone-walk": [
-      "fol-step-stone-walk-1",
-      "fol-step-stone-walk-2",
-      "fol-step-stone-walk-3",
-      "fol-step-stone-walk-4",
+      "fol-step-stone-walk-1", "fol-step-stone-walk-2", "fol-step-stone-walk-3", "fol-step-stone-walk-4",
       "fol-step-stone-walk-5"
     ],
-    "step-stone-run": [
-      "fol-step-stone-run-1",
-      "fol-step-stone-run-2",
-      "fol-step-stone-run-3",
-      "fol-step-stone-run-4"
-    ],
-    "step-snow-walk": [
-      "fol-step-snow-walk-1",
-      "fol-step-snow-walk-2",
-      "fol-step-snow-walk-3",
-      "fol-step-snow-walk-4"
-    ],
+    "step-stone-run": ["fol-step-stone-run-1", "fol-step-stone-run-2", "fol-step-stone-run-3", "fol-step-stone-run-4"],
+    "step-snow-walk": ["fol-step-snow-walk-1", "fol-step-snow-walk-2", "fol-step-snow-walk-3", "fol-step-snow-walk-4"],
     "step-sand-walk": [
-      "fol-step-sand-walk-1",
-      "fol-step-sand-walk-2",
-      "fol-step-sand-walk-3",
-      "fol-step-sand-walk-4",
+      "fol-step-sand-walk-1", "fol-step-sand-walk-2", "fol-step-sand-walk-3", "fol-step-sand-walk-4",
       "fol-step-sand-walk-5"
     ],
-    "fall-concrete": [
-      "fol-fall-concrete-1",
-      "fol-fall-concrete-2",
-      "fol-fall-concrete-3",
-      "fol-fall-concrete-4"
-    ],
-    "fall-road": [
-      "fol-fall-road-1",
-      "fol-fall-road-2"
-    ],
-    "fall-wood": [
-      "fol-fall-wood-1",
-      "fol-fall-wood-2"
-    ],
-    "fall-grass": [
-      "fol-fall-grass-1",
-      "fol-fall-grass-2"
-    ],
-    "fall-dirt": [
-      "fol-fall-dirt-1"
-    ],
-    "fall-hay": [
-      "fol-fall-hay-1"
-    ],
-    "fall-tile": [
-      "fol-fall-tile-1",
-      "fol-fall-tile-2"
-    ],
-    "fall-carpet": [
-      "fol-fall-carpet-1"
-    ],
-    "fall-metal": [
-      "fol-fall-metal-1",
-      "fol-fall-metal-2"
-    ],
-    "fall-mud": [
-      "fol-fall-mud-1"
-    ],
-    "fall-sand": [
-      "fol-fall-sand-1"
-    ],
-    "fall-soft": [
-      "fol-fall-soft-1"
-    ],
-    "hit-fist": [
-      "fol-hit-fist-1",
-      "fol-hit-fist-2"
-    ],
-    "hit-blunt": [
-      "fol-hit-blunt-1",
-      "fol-hit-blunt-2",
-      "fol-hit-blunt-3"
-    ],
-    "hit-blade": [
-      "fol-hit-blade-1",
-      "fol-hit-blade-2"
-    ],
-    "swish-light": [
-      "fol-swish-light-1",
-      "fol-swish-light-2",
-      "fol-swish-light-3",
-      "fol-swish-light-4"
-    ],
-    "swish-heavy": [
-      "fol-swish-heavy-1",
-      "fol-swish-heavy-2"
-    ],
-    "gun-pistol": [
-      "fol-gun-pistol-1",
-      "fol-gun-pistol-2",
-      "fol-gun-pistol-3"
-    ],
-    "gun-pistol-in": [
-      "fol-gun-pistol-in-1",
-      "fol-gun-pistol-in-2"
-    ],
-    "gun-rifle": [
-      "fol-gun-rifle-1",
-      "fol-gun-rifle-2"
-    ],
-    "gun-rifle-in": [
-      "fol-gun-rifle-in-1",
-      "fol-gun-rifle-in-2"
-    ],
-    "gun-shotgun": [
-      "fol-gun-shotgun-1",
-      "fol-gun-shotgun-2"
-    ],
-    "gun-shotgun-in": [
-      "fol-gun-shotgun-in-1",
-      "fol-gun-shotgun-in-2"
-    ],
-    "door-open": [
-      "fol-door-open-1",
-      "fol-door-open-2"
-    ],
-    "door-open-metal": [
-      "fol-door-open-metal-1",
-      "fol-door-open-metal-2",
-      "fol-door-open-metal-3"
-    ],
-    "door-close": [
-      "fol-door-close-1"
-    ],
-    "door-slam": [
-      "fol-door-slam-1",
-      "fol-door-slam-2",
-      "fol-door-slam-3"
-    ],
-    "door-slam-metal": [
-      "fol-door-slam-metal-1"
-    ],
-    "hit-ext": [
-      "fol-hit-ext-1",
-      "fol-hit-ext-2"
-    ],
-    "spray-ext": [
-      "fol-spray-ext-1"
-    ],
-    "pin-ext": [
-      "fol-pin-ext-1"
-    ],
-    "bow-release": [
-      "fol-bow-release-1"
-    ],
-    "xbow-shot": [
-      "fol-xbow-shot-1"
-    ],
-    "xbow-span": [
-      "fol-xbow-span-1",
-      "fol-xbow-span-2"
-    ],
-    "arrow-flight": [
-      "fol-arrow-flight-1",
-      "fol-arrow-flight-2"
-    ],
-    "arrow-body": [
-      "fol-arrow-body-1"
-    ],
-    "arrow-wood": [
-      "fol-arrow-wood-1",
-      "fol-arrow-wood-2"
-    ],
-    "arrow-ground": [
-      "fol-arrow-ground-1"
-    ],
-    "arrow-pull": [
-      "fol-arrow-pull-1"
-    ],
-    "quiver-draw": [
-      "fol-quiver-draw-1"
-    ],
-    "xbow-hand": [
-      "fol-xbow-hand-1",
-      "fol-xbow-hand-2"
-    ],
-    "xbow-latch": [
-      "fol-xbow-latch-1"
-    ],
-    "hoof-walk": [
-      "fol-hoof-walk-1"
-    ],
-    "hoof-trot": [
-      "fol-hoof-trot-1"
-    ],
-    "hoof-gallop": [
-      "fol-hoof-gallop-1"
-    ],
-    "horse-whinny": [
-      "fol-horse-whinny-1"
-    ],
-    "horse-snort": [
-      "fol-horse-snort-1"
-    ],
-    "dog-bark": [
-      "fol-dog-bark-1",
-      "fol-dog-bark-2",
-      "fol-dog-bark-3",
-      "fol-dog-bark-4",
-      "fol-dog-bark-5"
-    ],
-    "dog-bark-small": [
-      "fol-dog-bark-small-1"
-    ],
-    "dog-growl": [
-      "fol-dog-growl-1"
-    ],
-    "dog-yelp": [
-      "fol-dog-yelp-1"
-    ],
-    "wade-walk": [
-      "fol-wade-walk-1",
-      "fol-wade-walk-2",
-      "fol-wade-walk-3"
-    ],
-    "wade-run": [
-      "fol-wade-run-1",
-      "fol-wade-run-2"
-    ],
+    "fall-concrete": ["fol-fall-concrete-1", "fol-fall-concrete-2", "fol-fall-concrete-3", "fol-fall-concrete-4"],
+    "fall-road": ["fol-fall-road-1", "fol-fall-road-2"],
+    "fall-wood": ["fol-fall-wood-1", "fol-fall-wood-2"],
+    "fall-grass": ["fol-fall-grass-1", "fol-fall-grass-2"],
+    "fall-dirt": ["fol-fall-dirt-1"], "fall-hay": ["fol-fall-hay-1"],
+    "fall-tile": ["fol-fall-tile-1", "fol-fall-tile-2"],
+    "fall-carpet": ["fol-fall-carpet-1"],
+    "fall-metal": ["fol-fall-metal-1", "fol-fall-metal-2"],
+    "fall-mud": ["fol-fall-mud-1"], "fall-sand": ["fol-fall-sand-1"], "fall-soft": ["fol-fall-soft-1"],
+    "hit-fist": ["fol-hit-fist-1", "fol-hit-fist-2"],
+    "hit-blunt": ["fol-hit-blunt-1", "fol-hit-blunt-2", "fol-hit-blunt-3"],
+    "hit-blade": ["fol-hit-blade-1", "fol-hit-blade-2"],
+    "swish-light": ["fol-swish-light-1", "fol-swish-light-2", "fol-swish-light-3", "fol-swish-light-4"],
+    "swish-heavy": ["fol-swish-heavy-1", "fol-swish-heavy-2"],
+    "gun-pistol": ["fol-gun-pistol-1", "fol-gun-pistol-2", "fol-gun-pistol-3"],
+    "gun-pistol-in": ["fol-gun-pistol-in-1", "fol-gun-pistol-in-2"],
+    "gun-rifle": ["fol-gun-rifle-1", "fol-gun-rifle-2"],
+    "gun-rifle-in": ["fol-gun-rifle-in-1", "fol-gun-rifle-in-2"],
+    "gun-shotgun": ["fol-gun-shotgun-1", "fol-gun-shotgun-2"],
+    "gun-shotgun-in": ["fol-gun-shotgun-in-1", "fol-gun-shotgun-in-2"],
+    "door-open": ["fol-door-open-1", "fol-door-open-2"],
+    "door-open-metal": ["fol-door-open-metal-1", "fol-door-open-metal-2", "fol-door-open-metal-3"],
+    "door-close": ["fol-door-close-1"],
+    "door-slam": ["fol-door-slam-1", "fol-door-slam-2", "fol-door-slam-3"],
+    "door-slam-metal": ["fol-door-slam-metal-1"], "hit-ext": ["fol-hit-ext-1", "fol-hit-ext-2"],
+    "spray-ext": ["fol-spray-ext-1"], "pin-ext": ["fol-pin-ext-1"], "bow-release": ["fol-bow-release-1"],
+    "xbow-shot": ["fol-xbow-shot-1"],
+    "xbow-span": ["fol-xbow-span-1", "fol-xbow-span-2"],
+    "arrow-flight": ["fol-arrow-flight-1", "fol-arrow-flight-2"],
+    "arrow-body": ["fol-arrow-body-1"],
+    "arrow-wood": ["fol-arrow-wood-1", "fol-arrow-wood-2"],
+    "arrow-ground": ["fol-arrow-ground-1"], "arrow-pull": ["fol-arrow-pull-1"], "quiver-draw": ["fol-quiver-draw-1"],
+    "xbow-hand": ["fol-xbow-hand-1", "fol-xbow-hand-2"],
+    "xbow-latch": ["fol-xbow-latch-1"], "hoof-walk": ["fol-hoof-walk-1"], "hoof-trot": ["fol-hoof-trot-1"],
+    "hoof-gallop": ["fol-hoof-gallop-1"], "horse-whinny": ["fol-horse-whinny-1"], "horse-snort": ["fol-horse-snort-1"],
+    "dog-bark": ["fol-dog-bark-1", "fol-dog-bark-2", "fol-dog-bark-3", "fol-dog-bark-4", "fol-dog-bark-5"],
+    "dog-bark-small": ["fol-dog-bark-small-1"], "dog-growl": ["fol-dog-growl-1"], "dog-yelp": ["fol-dog-yelp-1"],
+    "wade-walk": ["fol-wade-walk-1", "fol-wade-walk-2", "fol-wade-walk-3"],
+    "wade-run": ["fol-wade-run-1", "fol-wade-run-2"],
     "swim-stroke": [
-      "fol-swim-stroke-1",
-      "fol-swim-stroke-2",
-      "fol-swim-stroke-3",
-      "fol-swim-stroke-4",
-      "fol-swim-stroke-5",
-      "fol-swim-stroke-6",
-      "fol-swim-stroke-7",
-      "fol-swim-stroke-8",
-      "fol-swim-stroke-9"
-    ],
-    "splash-body": [
-      "fol-splash-body-1"
-    ],
-    "splash-small": [
-      "fol-splash-small-1",
-      "fol-splash-small-2"
-    ],
-    "water-climb": [
-      "fol-water-climb-1",
-      "fol-water-climb-2"
-    ],
-    "water-lap": [
-      "fol-water-lap-1",
-      "fol-water-lap-2"
-    ],
-    "arc-crackle": [
-      "fol-arc-crackle-1",
-      "fol-arc-crackle-2"
-    ],
-    "zap": [
-      "fol-zap-1",
-      "fol-zap-2",
-      "fol-zap-3"
-    ],
-    "gen-start": [
-      "fol-gen-start-1",
-      "fol-gen-start-2"
-    ],
-    "gen-stop": [
-      "fol-gen-stop-1",
-      "fol-gen-stop-2"
-    ],
-    "switch-throw": [
-      "fol-switch-throw-1",
-      "fol-switch-throw-2"
-    ],
-    "gas-hiss": [
-      "fol-gas-hiss-1",
-      "fol-gas-hiss-2"
-    ],
-    "can-roll": [
-      "fol-can-roll-1",
-      "fol-can-roll-2"
-    ],
-    "grate-clang": [
-      "fol-grate-clang-1"
-    ],
-    "tap-pipe": [
-      "fol-tap-pipe-1",
-      "fol-tap-pipe-2"
-    ],
-    "cans-ring": [
-      "fol-cans-ring-1",
-      "fol-cans-ring-2"
-    ],
-    "chain-rattle": [
-      "fol-chain-rattle-1",
-      "fol-chain-rattle-2"
-    ],
-    "chain-cut": [
-      "fol-chain-cut-1"
-    ],
-    "gate-roll": [
-      "fol-gate-roll-1"
-    ],
-    "cam-servo": [
-      "fol-cam-servo-1",
-      "fol-cam-servo-2",
-      "fol-cam-servo-3"
-    ],
-    "cough-gas": [
-      "fol-cough-gas-1"
-    ],
-    "gun-dry": [
-      "fol-gun-dry-1"
-    ],
-    "belt-feed": [
-      "fol-belt-feed-1"
-    ],
-    "stack-groan": [
-      "fol-stack-groan-1",
-      "fol-stack-groan-2"
-    ],
-    "stack-crash": [
-      "fol-stack-crash-1",
-      "fol-stack-crash-2",
-      "fol-stack-crash-3"
-    ],
-    "dust-rumble": [
-      "fol-dust-rumble-1",
-      "fol-dust-rumble-2"
-    ],
-    "cabin-crash": [
-      "fol-cabin-crash-1",
-      "fol-cabin-crash-2",
-      "fol-cabin-crash-3"
-    ],
-    "chain-release": [
-      "fol-chain-release-1",
-      "fol-chain-release-2"
-    ],
-    "crane-slew": [
-      "fol-crane-slew-1",
-      "fol-crane-slew-2"
-    ],
-    "forklift-hydraulic": [
-      "fol-forklift-hydraulic-1",
-      "fol-forklift-hydraulic-2",
-      "fol-forklift-hydraulic-3"
-    ],
-    "forklift-engine": [
-      "fol-forklift-engine-1",
-      "fol-forklift-engine-2"
-    ],
-    "rung-snap": [
-      "fol-rung-snap-1",
-      "fol-rung-snap-2"
-    ],
-    "rope-tie": [
-      "fol-rope-tie-1",
-      "fol-rope-tie-2"
-    ],
-    "boost-grunt": [
-      "fol-boost-grunt-1"
-    ],
-    "paper-flip": [
-      "fol-paper-flip-1",
-      "fol-paper-flip-2"
-    ],
-    "water-boil": [
-      "fol-water-boil-1",
-      "fol-water-boil-2"
-    ],
-    "bang-near": [
-      "fol-bang-near-1",
-      "fol-bang-near-2",
-      "fol-bang-near-3"
-    ],
-    "bang-in": [
-      "fol-bang-in-1"
-    ],
-    "bang-far": [
-      "fol-bang-far-1",
-      "fol-bang-far-2",
-      "fol-bang-far-3"
-    ],
-    "debris-fall": [
-      "fol-debris-fall-1"
-    ],
-    "ignite": [
-      "fol-ignite-1"
-    ],
-    "ignite-small": [
-      "fol-ignite-small-1",
-      "fol-ignite-small-2"
-    ],
-    "glass-smash": [
-      "fol-glass-smash-1",
-      "fol-glass-smash-2"
-    ],
-    "throw-burn": [
-      "fol-throw-burn-1"
-    ],
-    "fire-bed": [
-      "fol-fire-bed-1",
-      "fol-fire-bed-2"
-    ],
-    "fire-roar": [
-      "fol-fire-roar-1"
-    ],
-    "smoke-hiss": [
-      "fol-smoke-hiss-1",
-      "fol-smoke-hiss-2"
-    ],
-    "cough": [
-      "fol-cough-1",
-      "fol-cough-2",
-      "fol-cough-3"
-    ],
-    "hurt-m": [
-      "fol-hurt-m-1",
-      "fol-hurt-m-2",
-      "fol-hurt-m-3"
-    ],
-    "hurt-bad-m": [
-      "fol-hurt-bad-m-1",
-      "fol-hurt-bad-m-2",
-      "fol-hurt-bad-m-3"
-    ],
-    "hurt-f": [
-      "fol-hurt-f-1"
-    ],
-    "hurt-bad-f": [
-      "fol-hurt-bad-f-1",
-      "fol-hurt-bad-f-2"
-    ],
-    "wince-m": [
-      "fol-wince-m-1",
-      "fol-wince-m-2"
-    ],
-    "wince-f": [
-      "fol-wince-f-1",
-      "fol-wince-f-2"
-    ],
-    "dress-tear": [
-      "fol-dress-tear-1",
-      "fol-dress-tear-2",
-      "fol-dress-tear-3"
-    ],
-    "dress-strap": [
-      "fol-dress-strap-1",
-      "fol-dress-strap-2"
-    ],
-    "pills": [
-      "fol-pills-1",
-      "fol-pills-2"
-    ],
-    "drink-gulp": [
-      "fol-drink-gulp-1"
-    ],
-    "lk-jingle": [
-      "fol-lk-jingle-1",
-      "fol-lk-jingle-2",
-      "fol-lk-jingle-3",
-      "fol-lk-jingle-4"
-    ],
-    "lk-turn": [
-      "fol-lk-turn-1",
-      "fol-lk-turn-2",
-      "fol-lk-turn-3"
-    ],
-    "lk-fumble": [
-      "fol-lk-fumble-1"
-    ],
-    "lk-keys-drop": [
-      "fol-lk-keys-drop-1",
-      "fol-lk-keys-drop-2"
-    ],
-    "lk-bolt": [
-      "fol-lk-bolt-1",
-      "fol-lk-bolt-2",
-      "fol-lk-bolt-3"
-    ],
-    "lk-snap": [
-      "fol-lk-snap-1"
-    ],
-    "lk-unsnap": [
-      "fol-lk-unsnap-1"
-    ],
-    "lk-rattle": [
-      "fol-lk-rattle-1",
-      "fol-lk-rattle-2",
-      "fol-lk-rattle-3"
-    ],
-    "lk-gate-rattle": [
-      "fol-lk-gate-rattle-1",
-      "fol-lk-gate-rattle-2",
-      "fol-lk-gate-rattle-3"
-    ],
-    "lk-ricochet": [
-      "fol-lk-ricochet-1"
-    ],
-    "lk-splinter": [
-      "fol-lk-splinter-1",
-      "fol-lk-splinter-2",
-      "fol-lk-splinter-3"
-    ],
-    "lk-pry": [
-      "fol-lk-pry-1",
-      "fol-lk-pry-2",
-      "fol-lk-pry-3"
-    ],
-    "lk-pick": [
-      "fol-lk-pick-1"
-    ],
-    "lk-beep": [
-      "fol-lk-beep-1",
-      "fol-lk-beep-2"
-    ],
-    "lk-ok": [
-      "fol-lk-ok-1",
-      "fol-lk-ok-2"
-    ],
-    "lk-bad": [
-      "fol-lk-bad-1"
-    ],
-    "lk-maglock": [
-      "fol-lk-maglock-1"
-    ],
-    "lk-bar": [
-      "fol-lk-bar-1"
-    ],
-    "lk-fall": [
-      "fol-lk-fall-1"
-    ],
-    "rs-cuff-click": [
-      "fol-rs-cuff-click-1",
-      "fol-rs-cuff-click-2"
-    ],
-    "rs-cuff-ratchet": [
-      "fol-rs-cuff-ratchet-1",
-      "fol-rs-cuff-ratchet-2"
-    ],
-    "rs-zip": [
-      "fol-rs-zip-1",
-      "fol-rs-zip-2"
-    ],
-    "rs-rope-creak": [
-      "fol-rs-rope-creak-1",
-      "fol-rs-rope-creak-2"
-    ],
-    "rs-chain-clank": [
-      "fol-rs-chain-clank-1",
-      "fol-rs-chain-clank-2",
-      "fol-rs-chain-clank-3"
-    ],
-    "rs-padlock": [
-      "fol-rs-padlock-1",
-      "fol-rs-padlock-2"
-    ],
-    "rs-lock-pick": [
-      "fol-rs-lock-pick-1",
-      "fol-rs-lock-pick-2"
-    ],
-    "rs-key": [
-      "fol-rs-key-1",
-      "fol-rs-key-2"
-    ],
-    "rs-rope-cut": [
-      "fol-rs-rope-cut-1",
-      "fol-rs-rope-cut-2"
-    ],
-    "match-strike": [
-      "fol-match-strike-1"
-    ],
-    "lighter-flick": [
-      "fol-lighter-flick-1",
-      "fol-lighter-flick-2"
-    ],
-    "ferro-scrape": [
-      "fol-ferro-scrape-1"
-    ],
-    "wood-pick": [
-      "fol-wood-pick-1"
-    ],
-    "wood-place": [
-      "fol-wood-place-1"
-    ],
-    "wood-drop-fire": [
-      "fol-wood-drop-fire-1",
-      "fol-wood-drop-fire-2"
-    ],
-    "poke-sparks": [
-      "fol-poke-sparks-1",
-      "fol-poke-sparks-2"
-    ],
-    "blow-embers": [
-      "fol-blow-embers-1",
-      "fol-blow-embers-2",
-      "fol-blow-embers-3"
-    ],
-    "crackle-small": [
-      "fol-crackle-small-1",
-      "fol-crackle-small-2"
-    ],
-    "crackle-camp": [
-      "fol-crackle-camp-1",
-      "fol-crackle-camp-2"
-    ],
-    "embers-tick": [
-      "fol-embers-tick-1",
-      "fol-embers-tick-2"
-    ],
-    "gas-burner": [
-      "fol-gas-burner-1",
-      "fol-gas-burner-2"
-    ],
-    "gas-light": [
-      "fol-gas-light-1",
-      "fol-gas-light-2"
-    ],
-    "lid-rattle": [
-      "fol-lid-rattle-1"
-    ],
-    "kettle-whistle": [
-      "fol-kettle-whistle-1"
-    ],
-    "sizzle": [
-      "fol-sizzle-1"
-    ],
-    "douse-hiss": [
-      "fol-douse-hiss-1",
-      "fol-douse-hiss-2"
-    ],
-    "dirt-throw": [
-      "fol-dirt-throw-1",
-      "fol-dirt-throw-2"
-    ],
-    "stomp-embers": [
-      "fol-stomp-embers-1"
-    ],
-    "smother": [
-      "fol-smother-1"
-    ],
-    "candle-out": [
-      "fol-candle-out-1"
-    ],
-    "stir": [
-      "fol-stir-1",
-      "fol-stir-2"
-    ],
-    "pot-lift": [
-      "fol-pot-lift-1",
-      "fol-pot-lift-2"
-    ],
-    "pot-set": [
-      "fol-pot-set-1",
-      "fol-pot-set-2"
-    ],
-    "pour-hot": [
-      "fol-pour-hot-1",
-      "fol-pour-hot-2"
-    ],
-    "paper-catch": [
-      "fol-paper-catch-1",
-      "fol-paper-catch-2"
-    ],
-    "paper-burn": [
-      "fol-paper-burn-1"
-    ],
-    "climb-fence": [
-      "fol-climb-fence-1",
-      "fol-climb-fence-2"
-    ],
-    "climb-metal": [
-      "fol-climb-metal-1",
-      "fol-climb-metal-2"
-    ],
-    "climb-wall": [
-      "fol-climb-wall-1",
-      "fol-climb-wall-2"
-    ],
-    "climb-rope": [
-      "fol-climb-rope-1",
-      "fol-climb-rope-2"
-    ],
-    "land-feet": [
-      "fol-land-feet-1",
-      "fol-land-feet-2"
-    ],
-    "fence-rattle": [
-      "fol-fence-rattle-1",
-      "fol-fence-rattle-2"
-    ],
-    "fence-hit": [
-      "fol-fence-hit-1"
-    ],
-    "fence-strain": [
-      "fol-fence-strain-1",
-      "fol-fence-strain-2",
-      "fol-fence-strain-3"
-    ],
-    "fence-collapse": [
-      "fol-fence-collapse-1",
-      "fol-fence-collapse-2"
-    ],
-    "cp-scrape-metal": [
-      "fol-cp-scrape-metal-1",
-      "fol-cp-scrape-metal-2",
-      "fol-cp-scrape-metal-3"
-    ],
-    "cp-rattle-metal": [
-      "fol-cp-rattle-metal-1",
-      "fol-cp-rattle-metal-2"
-    ],
-    "cp-clang": [
-      "fol-cp-clang-1",
-      "fol-cp-clang-2",
-      "fol-cp-clang-3"
-    ],
-    "cp-creak": [
-      "fol-cp-creak-1",
-      "fol-cp-creak-2",
-      "fol-cp-creak-3"
-    ],
-    "cp-crash-wood": [
-      "fol-cp-crash-wood-1",
-      "fol-cp-crash-wood-2"
-    ],
-    "cp-crash-shelf": [
-      "fol-cp-crash-shelf-1",
-      "fol-cp-crash-shelf-2"
-    ],
-    "cp-crash-scaffold": [
-      "fol-cp-crash-scaffold-1",
-      "fol-cp-crash-scaffold-2"
-    ],
-    "cp-glass-crack": [
-      "fol-cp-glass-crack-1",
-      "fol-cp-glass-crack-2"
-    ],
-    "cp-glass-burst": [
-      "fol-cp-glass-burst-1",
-      "fol-cp-glass-burst-2"
-    ],
-    "cp-cans-roll": [
-      "fol-cp-cans-roll-1",
-      "fol-cp-cans-roll-2",
-      "fol-cp-cans-roll-3"
-    ],
-    "cp-cart-rattle": [
-      "fol-cp-cart-rattle-1",
-      "fol-cp-cart-rattle-2",
-      "fol-cp-cart-rattle-3"
-    ],
-    "cp-plastic": [
-      "fol-cp-plastic-1",
-      "fol-cp-plastic-2"
-    ],
-    "cp-cloth": [
-      "fol-cp-cloth-1"
-    ],
-    "sl-throw": [
-      "fol-sl-throw-1"
-    ],
-    "sl-clatter-stone": [
-      "fol-sl-clatter-stone-1",
-      "fol-sl-clatter-stone-2"
-    ],
-    "sl-clatter-can": [
-      "fol-sl-clatter-can-1",
-      "fol-sl-clatter-can-2"
-    ],
-    "sl-bottle-smash": [
-      "fol-sl-bottle-smash-1",
-      "fol-sl-bottle-smash-2"
-    ],
-    "sl-glass-crunch": [
-      "fol-sl-glass-crunch-1",
-      "fol-sl-glass-crunch-2"
-    ],
-    "sl-board-creak": [
-      "fol-sl-board-creak-1",
-      "fol-sl-board-creak-2"
-    ],
-    "sl-twig": [
-      "fol-sl-twig-1",
-      "fol-sl-twig-2"
-    ],
-    "sl-sniff": [
-      "fol-sl-sniff-1",
-      "fol-sl-sniff-2"
-    ],
-    "sl-growl": [
-      "fol-sl-growl-1",
-      "fol-sl-growl-2"
-    ],
-    "sl-snarl": [
-      "fol-sl-snarl-1",
-      "fol-sl-snarl-2"
-    ],
-    "sl-heartbeat": [
-      "fol-sl-heartbeat-1",
-      "fol-sl-heartbeat-2"
-    ],
-    "sl-breath-out": [
-      "fol-sl-breath-out-1",
-      "fol-sl-breath-out-2"
-    ],
-    "boat-outboard": [
-      "fol-boat-outboard-1"
-    ],
-    "boat-inboard": [
-      "fol-boat-inboard-1"
-    ],
-    "boat-ship": [
-      "fol-boat-ship-1"
-    ],
-    "boat-jetski": [
-      "fol-boat-jetski-1"
-    ],
-    "boat-start": [
-      "fol-boat-start-1"
-    ],
-    "boat-cord": [
-      "fol-boat-cord-1"
-    ],
-    "boat-slam": [
-      "fol-boat-slam-1"
-    ],
-    "boat-slap": [
-      "fol-boat-slap-1"
-    ],
-    "boat-oar": [
-      "fol-boat-oar-1"
-    ],
-    "boat-paddle": [
-      "fol-boat-paddle-1"
-    ],
-    "boat-anchor-drop": [
-      "fol-boat-anchor-drop-1"
-    ],
-    "boat-anchor-haul": [
-      "fol-boat-anchor-haul-1"
-    ],
-    "boat-horn": [
-      "fol-boat-horn-1"
-    ],
-    "boat-ship-horn": [
-      "fol-boat-ship-horn-1"
-    ],
-    "boat-thud": [
-      "fol-boat-thud-1"
-    ],
-    "boat-gurgle": [
-      "fol-boat-gurgle-1"
-    ],
-    "heli-rotor": [
-      "fol-heli-rotor-1",
-      "fol-heli-rotor-2",
-      "fol-heli-rotor-3"
-    ],
-    "heli-spinup": [
-      "fol-heli-spinup-1",
-      "fol-heli-spinup-2"
-    ],
-    "heli-winddown": [
-      "fol-heli-winddown-1"
-    ],
-    "heli-ramp": [
-      "fol-heli-ramp-1",
-      "fol-heli-ramp-2"
-    ],
-    "heli-wash": [
-      "fol-heli-wash-1",
-      "fol-heli-wash-2"
-    ],
-    "heli-strain": [
-      "fol-heli-strain-1"
-    ],
-    "heli-tail-strike": [
-      "fol-heli-tail-strike-1"
-    ],
-    "heli-crash": [
-      "fol-heli-crash-1"
-    ],
-    "heli-fall": [
-      "fol-heli-fall-1"
-    ],
-    "container-door": [
-      "fol-container-door-1"
-    ],
-    "container-slam": [
-      "fol-container-slam-1",
-      "fol-container-slam-2",
-      "fol-container-slam-3"
-    ],
-    "container-crash": [
-      "fol-container-crash-1",
-      "fol-container-crash-2"
-    ],
-    "mg-burst": [
-      "fol-mg-burst-1",
-      "fol-mg-burst-2",
-      "fol-mg-burst-3",
-      "fol-mg-burst-4"
-    ],
-    "pa-call": [
-      "fol-pa-call-1",
-      "fol-pa-call-2",
-      "fol-pa-call-3"
-    ],
-    "horde-pour": [
-      "fol-horde-pour-1",
-      "fol-horde-pour-2"
-    ],
-    "canopy-flap": [
-      "fol-canopy-flap-1"
-    ],
-    "canopy-cut": [
-      "fol-canopy-cut-1",
-      "fol-canopy-cut-2"
-    ],
-    "plank-creak": [
-      "fol-plank-creak-1"
-    ],
-    "pole-shove": [
-      "fol-pole-shove-1",
-      "fol-pole-shove-2"
-    ],
-    "e40-brake-clunk": [
-      "fol-e40-brake-clunk-1"
-    ],
-    "e40-gate-groan": [
-      "fol-e40-gate-groan-1",
-      "fol-e40-gate-groan-2"
-    ],
-    "e40-gate-slam": [
-      "fol-e40-gate-slam-1"
-    ],
-    "e40-river-roar": [
-      "fol-e40-river-roar-1",
-      "fol-e40-river-roar-2"
-    ],
-    "e40-herd-swept": [
-      "fol-e40-herd-swept-1"
-    ],
-    "e40-ratchet": [
-      "fol-e40-ratchet-1",
-      "fol-e40-ratchet-2"
-    ],
-    "e40-oar-knock": [
-      "fol-e40-oar-knock-1"
-    ],
-    "e40-flare-pop": [
-      "fol-e40-flare-pop-1"
-    ],
-    "e40-flare-hiss": [
-      "fol-e40-flare-hiss-1"
-    ],
-    "e40-tunnel-scrape": [
-      "fol-e40-tunnel-scrape-1"
-    ],
-    "e40-radio-static": [
-      "fol-e40-radio-static-1",
-      "fol-e40-radio-static-2"
-    ],
-    "wx-rain-light": [
-      "fol-wx-rain-light-1",
-      "fol-wx-rain-light-2",
-      "fol-wx-rain-light-3"
-    ],
-    "wx-rain": [
-      "fol-wx-rain-1",
-      "fol-wx-rain-2",
-      "fol-wx-rain-3"
-    ],
+      "fol-swim-stroke-1", "fol-swim-stroke-2", "fol-swim-stroke-3", "fol-swim-stroke-4", "fol-swim-stroke-5",
+      "fol-swim-stroke-6", "fol-swim-stroke-7", "fol-swim-stroke-8", "fol-swim-stroke-9"
+    ],
+    "splash-body": ["fol-splash-body-1"],
+    "splash-small": ["fol-splash-small-1", "fol-splash-small-2"],
+    "water-climb": ["fol-water-climb-1", "fol-water-climb-2"],
+    "water-lap": ["fol-water-lap-1", "fol-water-lap-2"],
+    "arc-crackle": ["fol-arc-crackle-1", "fol-arc-crackle-2"],
+    "zap": ["fol-zap-1", "fol-zap-2", "fol-zap-3"],
+    "gen-start": ["fol-gen-start-1", "fol-gen-start-2"],
+    "gen-stop": ["fol-gen-stop-1", "fol-gen-stop-2"],
+    "switch-throw": ["fol-switch-throw-1", "fol-switch-throw-2"],
+    "gas-hiss": ["fol-gas-hiss-1", "fol-gas-hiss-2"], "can-roll": ["fol-can-roll-1", "fol-can-roll-2"],
+    "grate-clang": ["fol-grate-clang-1"], "tap-pipe": ["fol-tap-pipe-1", "fol-tap-pipe-2"],
+    "cans-ring": ["fol-cans-ring-1", "fol-cans-ring-2"],
+    "chain-rattle": ["fol-chain-rattle-1", "fol-chain-rattle-2"],
+    "chain-cut": ["fol-chain-cut-1"], "gate-roll": ["fol-gate-roll-1"],
+    "cam-servo": ["fol-cam-servo-1", "fol-cam-servo-2", "fol-cam-servo-3"],
+    "cough-gas": ["fol-cough-gas-1"], "gun-dry": ["fol-gun-dry-1"], "belt-feed": ["fol-belt-feed-1"],
+    "stack-groan": ["fol-stack-groan-1", "fol-stack-groan-2"],
+    "stack-crash": ["fol-stack-crash-1", "fol-stack-crash-2", "fol-stack-crash-3"],
+    "dust-rumble": ["fol-dust-rumble-1", "fol-dust-rumble-2"],
+    "cabin-crash": ["fol-cabin-crash-1", "fol-cabin-crash-2", "fol-cabin-crash-3"],
+    "chain-release": ["fol-chain-release-1", "fol-chain-release-2"],
+    "crane-slew": ["fol-crane-slew-1", "fol-crane-slew-2"],
+    "forklift-hydraulic": ["fol-forklift-hydraulic-1", "fol-forklift-hydraulic-2", "fol-forklift-hydraulic-3"],
+    "forklift-engine": ["fol-forklift-engine-1", "fol-forklift-engine-2"],
+    "rung-snap": ["fol-rung-snap-1", "fol-rung-snap-2"],
+    "rope-tie": ["fol-rope-tie-1", "fol-rope-tie-2"], "boost-grunt": ["fol-boost-grunt-1"],
+    "paper-flip": ["fol-paper-flip-1", "fol-paper-flip-2"],
+    "water-boil": ["fol-water-boil-1", "fol-water-boil-2"],
+    "bang-near": ["fol-bang-near-1", "fol-bang-near-2", "fol-bang-near-3"],
+    "bang-in": ["fol-bang-in-1"],
+    "bang-far": ["fol-bang-far-1", "fol-bang-far-2", "fol-bang-far-3"],
+    "debris-fall": ["fol-debris-fall-1"], "ignite": ["fol-ignite-1"],
+    "ignite-small": ["fol-ignite-small-1", "fol-ignite-small-2"],
+    "glass-smash": ["fol-glass-smash-1", "fol-glass-smash-2"],
+    "throw-burn": ["fol-throw-burn-1"], "fire-bed": ["fol-fire-bed-1", "fol-fire-bed-2"],
+    "fire-roar": ["fol-fire-roar-1"],
+    "smoke-hiss": ["fol-smoke-hiss-1", "fol-smoke-hiss-2"],
+    "cough": ["fol-cough-1", "fol-cough-2", "fol-cough-3"],
+    "hurt-m": ["fol-hurt-m-1", "fol-hurt-m-2", "fol-hurt-m-3"],
+    "hurt-bad-m": ["fol-hurt-bad-m-1", "fol-hurt-bad-m-2", "fol-hurt-bad-m-3"],
+    "hurt-f": ["fol-hurt-f-1"],
+    "hurt-bad-f": ["fol-hurt-bad-f-1", "fol-hurt-bad-f-2"],
+    "wince-m": ["fol-wince-m-1", "fol-wince-m-2"], "wince-f": ["fol-wince-f-1", "fol-wince-f-2"],
+    "dress-tear": ["fol-dress-tear-1", "fol-dress-tear-2", "fol-dress-tear-3"],
+    "dress-strap": ["fol-dress-strap-1", "fol-dress-strap-2"],
+    "pills": ["fol-pills-1", "fol-pills-2"], "drink-gulp": ["fol-drink-gulp-1"],
+    "lk-jingle": ["fol-lk-jingle-1", "fol-lk-jingle-2", "fol-lk-jingle-3", "fol-lk-jingle-4"],
+    "lk-turn": ["fol-lk-turn-1", "fol-lk-turn-2", "fol-lk-turn-3"],
+    "lk-fumble": ["fol-lk-fumble-1"],
+    "lk-keys-drop": ["fol-lk-keys-drop-1", "fol-lk-keys-drop-2"],
+    "lk-bolt": ["fol-lk-bolt-1", "fol-lk-bolt-2", "fol-lk-bolt-3"],
+    "lk-snap": ["fol-lk-snap-1"], "lk-unsnap": ["fol-lk-unsnap-1"],
+    "lk-rattle": ["fol-lk-rattle-1", "fol-lk-rattle-2", "fol-lk-rattle-3"],
+    "lk-gate-rattle": ["fol-lk-gate-rattle-1", "fol-lk-gate-rattle-2", "fol-lk-gate-rattle-3"],
+    "lk-ricochet": ["fol-lk-ricochet-1"],
+    "lk-splinter": ["fol-lk-splinter-1", "fol-lk-splinter-2", "fol-lk-splinter-3"],
+    "lk-pry": ["fol-lk-pry-1", "fol-lk-pry-2", "fol-lk-pry-3"],
+    "lk-pick": ["fol-lk-pick-1"], "lk-beep": ["fol-lk-beep-1", "fol-lk-beep-2"],
+    "lk-ok": ["fol-lk-ok-1", "fol-lk-ok-2"], "lk-bad": ["fol-lk-bad-1"], "lk-maglock": ["fol-lk-maglock-1"],
+    "lk-bar": ["fol-lk-bar-1"], "lk-fall": ["fol-lk-fall-1"],
+    "rs-cuff-click": ["fol-rs-cuff-click-1", "fol-rs-cuff-click-2"],
+    "rs-cuff-ratchet": ["fol-rs-cuff-ratchet-1", "fol-rs-cuff-ratchet-2"],
+    "rs-zip": ["fol-rs-zip-1", "fol-rs-zip-2"],
+    "rs-rope-creak": ["fol-rs-rope-creak-1", "fol-rs-rope-creak-2"],
+    "rs-chain-clank": ["fol-rs-chain-clank-1", "fol-rs-chain-clank-2", "fol-rs-chain-clank-3"],
+    "rs-padlock": ["fol-rs-padlock-1", "fol-rs-padlock-2"],
+    "rs-lock-pick": ["fol-rs-lock-pick-1", "fol-rs-lock-pick-2"],
+    "rs-key": ["fol-rs-key-1", "fol-rs-key-2"],
+    "rs-rope-cut": ["fol-rs-rope-cut-1", "fol-rs-rope-cut-2"],
+    "match-strike": ["fol-match-strike-1"],
+    "lighter-flick": ["fol-lighter-flick-1", "fol-lighter-flick-2"],
+    "ferro-scrape": ["fol-ferro-scrape-1"], "wood-pick": ["fol-wood-pick-1"], "wood-place": ["fol-wood-place-1"],
+    "wood-drop-fire": ["fol-wood-drop-fire-1", "fol-wood-drop-fire-2"],
+    "poke-sparks": ["fol-poke-sparks-1", "fol-poke-sparks-2"],
+    "blow-embers": ["fol-blow-embers-1", "fol-blow-embers-2", "fol-blow-embers-3"],
+    "crackle-small": ["fol-crackle-small-1", "fol-crackle-small-2"],
+    "crackle-camp": ["fol-crackle-camp-1", "fol-crackle-camp-2"],
+    "embers-tick": ["fol-embers-tick-1", "fol-embers-tick-2"],
+    "gas-burner": ["fol-gas-burner-1", "fol-gas-burner-2"],
+    "gas-light": ["fol-gas-light-1", "fol-gas-light-2"],
+    "lid-rattle": ["fol-lid-rattle-1"], "kettle-whistle": ["fol-kettle-whistle-1"], "sizzle": ["fol-sizzle-1"],
+    "douse-hiss": ["fol-douse-hiss-1", "fol-douse-hiss-2"],
+    "dirt-throw": ["fol-dirt-throw-1", "fol-dirt-throw-2"],
+    "stomp-embers": ["fol-stomp-embers-1"], "smother": ["fol-smother-1"], "candle-out": ["fol-candle-out-1"],
+    "stir": ["fol-stir-1", "fol-stir-2"], "pot-lift": ["fol-pot-lift-1", "fol-pot-lift-2"],
+    "pot-set": ["fol-pot-set-1", "fol-pot-set-2"], "pour-hot": ["fol-pour-hot-1", "fol-pour-hot-2"],
+    "paper-catch": ["fol-paper-catch-1", "fol-paper-catch-2"],
+    "paper-burn": ["fol-paper-burn-1"],
+    "climb-fence": ["fol-climb-fence-1", "fol-climb-fence-2"],
+    "climb-metal": ["fol-climb-metal-1", "fol-climb-metal-2"],
+    "climb-wall": ["fol-climb-wall-1", "fol-climb-wall-2"],
+    "climb-rope": ["fol-climb-rope-1", "fol-climb-rope-2"],
+    "land-feet": ["fol-land-feet-1", "fol-land-feet-2"],
+    "fence-rattle": ["fol-fence-rattle-1", "fol-fence-rattle-2"],
+    "fence-hit": ["fol-fence-hit-1"],
+    "fence-strain": ["fol-fence-strain-1", "fol-fence-strain-2", "fol-fence-strain-3"],
+    "fence-collapse": ["fol-fence-collapse-1", "fol-fence-collapse-2"],
+    "cp-scrape-metal": ["fol-cp-scrape-metal-1", "fol-cp-scrape-metal-2", "fol-cp-scrape-metal-3"],
+    "cp-rattle-metal": ["fol-cp-rattle-metal-1", "fol-cp-rattle-metal-2"],
+    "cp-clang": ["fol-cp-clang-1", "fol-cp-clang-2", "fol-cp-clang-3"],
+    "cp-creak": ["fol-cp-creak-1", "fol-cp-creak-2", "fol-cp-creak-3"],
+    "cp-crash-wood": ["fol-cp-crash-wood-1", "fol-cp-crash-wood-2"],
+    "cp-crash-shelf": ["fol-cp-crash-shelf-1", "fol-cp-crash-shelf-2"],
+    "cp-crash-scaffold": ["fol-cp-crash-scaffold-1", "fol-cp-crash-scaffold-2"],
+    "cp-glass-crack": ["fol-cp-glass-crack-1", "fol-cp-glass-crack-2"],
+    "cp-glass-burst": ["fol-cp-glass-burst-1", "fol-cp-glass-burst-2"],
+    "cp-cans-roll": ["fol-cp-cans-roll-1", "fol-cp-cans-roll-2", "fol-cp-cans-roll-3"],
+    "cp-cart-rattle": ["fol-cp-cart-rattle-1", "fol-cp-cart-rattle-2", "fol-cp-cart-rattle-3"],
+    "cp-plastic": ["fol-cp-plastic-1", "fol-cp-plastic-2"],
+    "cp-cloth": ["fol-cp-cloth-1"], "sl-throw": ["fol-sl-throw-1"],
+    "sl-clatter-stone": ["fol-sl-clatter-stone-1", "fol-sl-clatter-stone-2"],
+    "sl-clatter-can": ["fol-sl-clatter-can-1", "fol-sl-clatter-can-2"],
+    "sl-bottle-smash": ["fol-sl-bottle-smash-1", "fol-sl-bottle-smash-2"],
+    "sl-glass-crunch": ["fol-sl-glass-crunch-1", "fol-sl-glass-crunch-2"],
+    "sl-board-creak": ["fol-sl-board-creak-1", "fol-sl-board-creak-2"],
+    "sl-twig": ["fol-sl-twig-1", "fol-sl-twig-2"], "sl-sniff": ["fol-sl-sniff-1", "fol-sl-sniff-2"],
+    "sl-growl": ["fol-sl-growl-1", "fol-sl-growl-2"], "sl-snarl": ["fol-sl-snarl-1", "fol-sl-snarl-2"],
+    "sl-heartbeat": ["fol-sl-heartbeat-1", "fol-sl-heartbeat-2"],
+    "sl-breath-out": ["fol-sl-breath-out-1", "fol-sl-breath-out-2"],
+    "boat-outboard": ["fol-boat-outboard-1"], "boat-inboard": ["fol-boat-inboard-1"], "boat-ship": ["fol-boat-ship-1"],
+    "boat-jetski": ["fol-boat-jetski-1"], "boat-start": ["fol-boat-start-1"], "boat-cord": ["fol-boat-cord-1"],
+    "boat-slam": ["fol-boat-slam-1"], "boat-slap": ["fol-boat-slap-1"], "boat-oar": ["fol-boat-oar-1"],
+    "boat-paddle": ["fol-boat-paddle-1"], "boat-anchor-drop": ["fol-boat-anchor-drop-1"],
+    "boat-anchor-haul": ["fol-boat-anchor-haul-1"], "boat-horn": ["fol-boat-horn-1"],
+    "boat-ship-horn": ["fol-boat-ship-horn-1"], "boat-thud": ["fol-boat-thud-1"], "boat-gurgle": ["fol-boat-gurgle-1"],
+    "heli-rotor": ["fol-heli-rotor-1", "fol-heli-rotor-2", "fol-heli-rotor-3"],
+    "heli-spinup": ["fol-heli-spinup-1", "fol-heli-spinup-2"],
+    "heli-winddown": ["fol-heli-winddown-1"],
+    "heli-ramp": ["fol-heli-ramp-1", "fol-heli-ramp-2"],
+    "heli-wash": ["fol-heli-wash-1", "fol-heli-wash-2"],
+    "heli-strain": ["fol-heli-strain-1"], "heli-tail-strike": ["fol-heli-tail-strike-1"],
+    "heli-crash": ["fol-heli-crash-1"], "heli-fall": ["fol-heli-fall-1"], "container-door": ["fol-container-door-1"],
+    "container-slam": ["fol-container-slam-1", "fol-container-slam-2", "fol-container-slam-3"],
+    "container-crash": ["fol-container-crash-1", "fol-container-crash-2"],
+    "mg-burst": ["fol-mg-burst-1", "fol-mg-burst-2", "fol-mg-burst-3", "fol-mg-burst-4"],
+    "pa-call": ["fol-pa-call-1", "fol-pa-call-2", "fol-pa-call-3"],
+    "horde-pour": ["fol-horde-pour-1", "fol-horde-pour-2"],
+    "canopy-flap": ["fol-canopy-flap-1"],
+    "canopy-cut": ["fol-canopy-cut-1", "fol-canopy-cut-2"],
+    "plank-creak": ["fol-plank-creak-1"],
+    "pole-shove": ["fol-pole-shove-1", "fol-pole-shove-2"],
+    "e40-brake-clunk": ["fol-e40-brake-clunk-1"],
+    "e40-gate-groan": ["fol-e40-gate-groan-1", "fol-e40-gate-groan-2"],
+    "e40-gate-slam": ["fol-e40-gate-slam-1"],
+    "e40-river-roar": ["fol-e40-river-roar-1", "fol-e40-river-roar-2"],
+    "e40-herd-swept": ["fol-e40-herd-swept-1"],
+    "e40-ratchet": ["fol-e40-ratchet-1", "fol-e40-ratchet-2"],
+    "e40-oar-knock": ["fol-e40-oar-knock-1"], "e40-flare-pop": ["fol-e40-flare-pop-1"],
+    "e40-flare-hiss": ["fol-e40-flare-hiss-1"], "e40-tunnel-scrape": ["fol-e40-tunnel-scrape-1"],
+    "e40-radio-static": ["fol-e40-radio-static-1", "fol-e40-radio-static-2"],
+    "wx-rain-light": ["fol-wx-rain-light-1", "fol-wx-rain-light-2", "fol-wx-rain-light-3"],
+    "wx-rain": ["fol-wx-rain-1", "fol-wx-rain-2", "fol-wx-rain-3"],
     "wx-rain-heavy": [
-      "fol-wx-rain-heavy-1",
-      "fol-wx-rain-heavy-2",
-      "fol-wx-rain-heavy-3",
-      "fol-wx-rain-heavy-4",
-      "fol-wx-rain-heavy-5",
-      "fol-wx-rain-heavy-6",
-      "fol-wx-rain-heavy-7",
-      "fol-wx-rain-heavy-8"
+      "fol-wx-rain-heavy-1", "fol-wx-rain-heavy-2", "fol-wx-rain-heavy-3", "fol-wx-rain-heavy-4", "fol-wx-rain-heavy-5",
+      "fol-wx-rain-heavy-6", "fol-wx-rain-heavy-7", "fol-wx-rain-heavy-8"
     ],
-    "wx-rain-roof": [
-      "fol-wx-rain-roof-1"
-    ],
+    "wx-rain-roof": ["fol-wx-rain-roof-1"],
     "wx-rain-muffled": [
-      "fol-wx-rain-muffled-1",
-      "fol-wx-rain-muffled-2",
-      "fol-wx-rain-muffled-3",
-      "fol-wx-rain-muffled-4"
+      "fol-wx-rain-muffled-1", "fol-wx-rain-muffled-2", "fol-wx-rain-muffled-3", "fol-wx-rain-muffled-4"
     ],
-    "wx-wind-breeze": [
-      "fol-wx-wind-breeze-1",
-      "fol-wx-wind-breeze-2",
-      "fol-wx-wind-breeze-3",
-      "fol-wx-wind-breeze-4"
-    ],
+    "wx-wind-breeze": ["fol-wx-wind-breeze-1", "fol-wx-wind-breeze-2", "fol-wx-wind-breeze-3", "fol-wx-wind-breeze-4"],
     "wx-wind-strong": [
-      "fol-wx-wind-strong-1",
-      "fol-wx-wind-strong-2",
-      "fol-wx-wind-strong-3",
-      "fol-wx-wind-strong-4",
-      "fol-wx-wind-strong-5",
-      "fol-wx-wind-strong-6"
-    ],
-    "wx-wind-gale": [
-      "fol-wx-wind-gale-1"
-    ],
-    "wx-wind-muffled": [
-      "fol-wx-wind-muffled-1"
-    ],
-    "wx-sand": [
-      "fol-wx-sand-1",
-      "fol-wx-sand-2",
-      "fol-wx-sand-3",
-      "fol-wx-sand-4"
-    ],
-    "wx-blizzard": [
-      "fol-wx-blizzard-1",
-      "fol-wx-blizzard-2"
-    ],
-    "wx-whirl": [
-      "fol-wx-whirl-1",
-      "fol-wx-whirl-2"
-    ],
-    "wx-hail": [
-      "fol-wx-hail-1",
-      "fol-wx-hail-2"
-    ],
-    "wx-gust": [
-      "fol-wx-gust-1",
-      "fol-wx-gust-2",
-      "fol-wx-gust-3",
-      "fol-wx-gust-4"
-    ],
-    "wx-thunder-near": [
-      "fol-wx-thunder-near-1"
-    ],
-    "wx-thunder-far": [
-      "fol-wx-thunder-far-1"
-    ],
-    "wx-hail-metal": [
-      "fol-wx-hail-metal-1",
-      "fol-wx-hail-metal-2"
-    ],
-    "wx-debris-clatter": [
-      "fol-wx-debris-clatter-1",
-      "fol-wx-debris-clatter-2"
-    ],
-    "wx-debris-soft": [
-      "fol-wx-debris-soft-1"
-    ],
-    "wx-bang": [
-      "fol-wx-bang-1"
-    ],
-    "wx-flap": [
-      "fol-wx-flap-1",
-      "fol-wx-flap-2",
-      "fol-wx-flap-3",
-      "fol-wx-flap-4"
-    ],
-    "wx-tree-split": [
-      "fol-wx-tree-split-1"
-    ],
-    "wx-fire-hiss": [
-      "fol-wx-fire-hiss-1"
-    ],
-    "wx-umbrella": [
-      "fol-wx-umbrella-1"
-    ],
-    "bd-car-open": [
-      "fol-bd-car-open-1"
-    ],
-    "bd-car-close": [
-      "fol-bd-car-close-1",
-      "fol-bd-car-close-2"
-    ],
-    "bd-car-slam": [
-      "fol-bd-car-slam-1",
-      "fol-bd-car-slam-2"
-    ],
-    "bd-truck-open": [
-      "fol-bd-truck-open-1"
-    ],
-    "bd-truck-slam": [
-      "fol-bd-truck-slam-1"
-    ],
-    "bd-slide-door": [
-      "fol-bd-slide-door-1"
-    ],
-    "bd-bus-door": [
-      "fol-bd-bus-door-1",
-      "fol-bd-bus-door-2"
-    ],
-    "bd-train-door": [
-      "fol-bd-train-door-1",
-      "fol-bd-train-door-2"
-    ],
-    "bd-train-chime": [
-      "fol-bd-train-chime-1",
-      "fol-bd-train-chime-2"
-    ],
-    "bd-ramp": [
-      "fol-bd-ramp-1",
-      "fol-bd-ramp-2"
-    ],
-    "bd-tailgate": [
-      "fol-bd-tailgate-1",
-      "fol-bd-tailgate-2"
-    ],
-    "bd-hatch": [
-      "fol-bd-hatch-1",
-      "fol-bd-hatch-2"
-    ],
-    "bd-land-metal": [
-      "fol-bd-land-metal-1"
-    ],
-    "bd-roll": [
-      "fol-bd-roll-1",
-      "fol-bd-roll-2",
-      "fol-bd-roll-3"
-    ],
-    "bd-rotor": [
-      "fol-bd-rotor-1",
-      "fol-bd-rotor-2"
-    ],
-    "bd-winch": [
-      "fol-bd-winch-1"
-    ],
-    "bd-slide": [
-      "fol-bd-slide-1"
-    ],
-    "bd-slide-down": [
-      "fol-bd-slide-down-1"
-    ],
-    "bd-bang": [
-      "fol-bd-bang-1",
-      "fol-bd-bang-2",
-      "fol-bd-bang-3"
-    ],
-    "lift-motor-hum": [
-      "fol-lift-motor-hum-1",
-      "fol-lift-motor-hum-2",
-      "fol-lift-motor-hum-3"
-    ],
-    "lift-estop-clunk": [
-      "fol-lift-estop-clunk-1",
-      "fol-lift-estop-clunk-2"
-    ],
-    "lift-jolt-clank": [
-      "fol-lift-jolt-clank-1",
-      "fol-lift-jolt-clank-2",
-      "fol-lift-jolt-clank-3"
-    ],
-    "rail-rattle": [
-      "fol-rail-rattle-1",
-      "fol-rail-rattle-2",
-      "fol-rail-rattle-3"
-    ],
-    "bale-drag-scrape": [
-      "fol-bale-drag-scrape-1",
-      "fol-bale-drag-scrape-2"
-    ],
-    "bale-thud": [
-      "fol-bale-thud-1",
-      "fol-bale-thud-2",
-      "fol-bale-thud-3"
-    ],
-    "wire-twist": [
-      "fol-wire-twist-1"
-    ],
-    "bale-wall-creak": [
-      "fol-bale-wall-creak-1",
-      "fol-bale-wall-creak-2"
-    ],
-    "bale-wall-collapse": [
-      "fol-bale-wall-collapse-1",
-      "fol-bale-wall-collapse-2",
-      "fol-bale-wall-collapse-3"
-    ],
-    "fire-catch": [
-      "fol-fire-catch-1",
-      "fol-fire-catch-2"
-    ],
-    "baler-press": [
-      "fol-baler-press-1",
-      "fol-baler-press-2"
-    ],
-    "baler-eject": [
-      "fol-baler-eject-1"
-    ],
-    "lights-blaze-hum": [
-      "fol-lights-blaze-hum-1"
-    ],
-    "switch-throw-clunk": [
-      "fol-switch-throw-clunk-1",
-      "fol-switch-throw-clunk-2",
-      "fol-switch-throw-clunk-3"
-    ],
-    "arc-crackle-big": [
-      "fol-arc-crackle-big-1",
-      "fol-arc-crackle-big-2",
-      "fol-arc-crackle-big-3"
-    ],
-    "power-down-thunk": [
-      "fol-power-down-thunk-1",
-      "fol-power-down-thunk-2"
-    ],
-    "sprinkler-burst": [
-      "fol-sprinkler-burst-1"
-    ],
-    "cage-roll-rattle": [
-      "fol-cage-roll-rattle-1",
-      "fol-cage-roll-rattle-2",
-      "fol-cage-roll-rattle-3"
-    ],
-    "chain-snap-taut": [
-      "fol-chain-snap-taut-1",
-      "fol-chain-snap-taut-2"
-    ],
-    "jack-crack": [
-      "fol-jack-crack-1",
-      "fol-jack-crack-2",
-      "fol-jack-crack-3"
-    ],
-    "toy-song-tinny": [
-      "fol-toy-song-tinny-1",
-      "fol-toy-song-tinny-2"
-    ],
-    "heater-hiss": [
-      "fol-heater-hiss-1"
-    ],
-    "knock-tap": [
-      "fol-knock-tap-1",
-      "fol-knock-tap-2"
-    ],
-    "knock-heavy": [
-      "fol-knock-heavy-1",
-      "fol-knock-heavy-2",
-      "fol-knock-heavy-3"
-    ],
-    "engine-crank": [
-      "fol-engine-crank-1",
-      "fol-engine-crank-2"
-    ],
-    "engine-catch": [
-      "fol-engine-catch-1",
-      "fol-engine-catch-2"
-    ],
-    "boom-rattle": [
-      "fol-boom-rattle-1",
-      "fol-boom-rattle-2",
-      "fol-boom-rattle-3"
-    ],
-    "bonnet-open": [
-      "fol-bonnet-open-1",
-      "fol-bonnet-open-2"
-    ],
-    "bonnet-slam": [
-      "fol-bonnet-slam-1",
-      "fol-bonnet-slam-2"
-    ],
-    "bin-latch": [
-      "fol-bin-latch-1",
-      "fol-bin-latch-2"
-    ],
-    "arc-flash-boom": [
-      "fol-arc-flash-boom-1"
-    ],
-    "glass-rattle": [
-      "fol-glass-rattle-1",
-      "fol-glass-rattle-2"
-    ],
-    "yard-hum": [
-      "fol-yard-hum-1",
-      "fol-yard-hum-2"
-    ],
-    "clamp-on": [
-      "fol-clamp-on-1",
-      "fol-clamp-on-2"
-    ],
-    "lamp-buzz": [
-      "fol-lamp-buzz-1"
-    ],
-    "cat-meow": [
-      "fol-cat-meow-1"
-    ],
-    "cat-hiss": [
-      "fol-cat-hiss-1"
-    ],
-    "goat-bleat": [
-      "fol-goat-bleat-1"
-    ],
-    "goat-butt": [
-      "fol-goat-butt-1"
-    ],
-    "pig-oink": [
-      "fol-pig-oink-1"
-    ],
-    "pig-squeal": [
-      "fol-pig-squeal-1"
-    ],
-    "chicken-cluck": [
-      "fol-chicken-cluck-1"
-    ],
-    "chicken-squawk": [
-      "fol-chicken-squawk-1"
-    ],
-    "wolf-howl": [
-      "fol-wolf-howl-1"
-    ],
-    "wolf-growl": [
-      "fol-wolf-growl-1"
-    ],
-    "hum-rise": [
-      "fol-hum-rise-1",
-      "fol-hum-rise-2"
-    ],
-    "arc-zap": [
-      "fol-arc-zap-1",
-      "fol-arc-zap-2",
-      "fol-arc-zap-3"
-    ],
-    "cable-whip-snap": [
-      "fol-cable-whip-snap-1",
-      "fol-cable-whip-snap-2"
-    ],
-    "shock-thump": [
-      "fol-shock-thump-1"
-    ],
-    "metal-cool-tick": [
-      "fol-metal-cool-tick-1",
-      "fol-metal-cool-tick-2"
-    ],
-    "loupe-pop": [
-      "fol-loupe-pop-1",
-      "fol-loupe-pop-2"
-    ],
-    "loupe-write": [
-      "fol-loupe-write-1",
-      "fol-loupe-write-2"
-    ],
-    "loupe-out": [
-      "fol-loupe-out-1",
-      "fol-loupe-out-2"
-    ]
+      "fol-wx-wind-strong-1", "fol-wx-wind-strong-2", "fol-wx-wind-strong-3", "fol-wx-wind-strong-4",
+      "fol-wx-wind-strong-5", "fol-wx-wind-strong-6"
+    ],
+    "wx-wind-gale": ["fol-wx-wind-gale-1"], "wx-wind-muffled": ["fol-wx-wind-muffled-1"],
+    "wx-sand": ["fol-wx-sand-1", "fol-wx-sand-2", "fol-wx-sand-3", "fol-wx-sand-4"],
+    "wx-blizzard": ["fol-wx-blizzard-1", "fol-wx-blizzard-2"],
+    "wx-whirl": ["fol-wx-whirl-1", "fol-wx-whirl-2"], "wx-hail": ["fol-wx-hail-1", "fol-wx-hail-2"],
+    "wx-gust": ["fol-wx-gust-1", "fol-wx-gust-2", "fol-wx-gust-3", "fol-wx-gust-4"],
+    "wx-thunder-near": ["fol-wx-thunder-near-1"], "wx-thunder-far": ["fol-wx-thunder-far-1"],
+    "wx-hail-metal": ["fol-wx-hail-metal-1", "fol-wx-hail-metal-2"],
+    "wx-debris-clatter": ["fol-wx-debris-clatter-1", "fol-wx-debris-clatter-2"],
+    "wx-debris-soft": ["fol-wx-debris-soft-1"], "wx-bang": ["fol-wx-bang-1"],
+    "wx-flap": ["fol-wx-flap-1", "fol-wx-flap-2", "fol-wx-flap-3", "fol-wx-flap-4"],
+    "wx-tree-split": ["fol-wx-tree-split-1"], "wx-fire-hiss": ["fol-wx-fire-hiss-1"],
+    "wx-umbrella": ["fol-wx-umbrella-1"], "bd-car-open": ["fol-bd-car-open-1"],
+    "bd-car-close": ["fol-bd-car-close-1", "fol-bd-car-close-2"],
+    "bd-car-slam": ["fol-bd-car-slam-1", "fol-bd-car-slam-2"],
+    "bd-truck-open": ["fol-bd-truck-open-1"], "bd-truck-slam": ["fol-bd-truck-slam-1"],
+    "bd-slide-door": ["fol-bd-slide-door-1"],
+    "bd-bus-door": ["fol-bd-bus-door-1", "fol-bd-bus-door-2"],
+    "bd-train-door": ["fol-bd-train-door-1", "fol-bd-train-door-2"],
+    "bd-train-chime": ["fol-bd-train-chime-1", "fol-bd-train-chime-2"],
+    "bd-ramp": ["fol-bd-ramp-1", "fol-bd-ramp-2"],
+    "bd-tailgate": ["fol-bd-tailgate-1", "fol-bd-tailgate-2"],
+    "bd-hatch": ["fol-bd-hatch-1", "fol-bd-hatch-2"], "bd-land-metal": ["fol-bd-land-metal-1"],
+    "bd-roll": ["fol-bd-roll-1", "fol-bd-roll-2", "fol-bd-roll-3"],
+    "bd-rotor": ["fol-bd-rotor-1", "fol-bd-rotor-2"], "bd-winch": ["fol-bd-winch-1"], "bd-slide": ["fol-bd-slide-1"],
+    "bd-slide-down": ["fol-bd-slide-down-1"],
+    "bd-bang": ["fol-bd-bang-1", "fol-bd-bang-2", "fol-bd-bang-3"],
+    "lift-motor-hum": ["fol-lift-motor-hum-1", "fol-lift-motor-hum-2", "fol-lift-motor-hum-3"],
+    "lift-estop-clunk": ["fol-lift-estop-clunk-1", "fol-lift-estop-clunk-2"],
+    "lift-jolt-clank": ["fol-lift-jolt-clank-1", "fol-lift-jolt-clank-2", "fol-lift-jolt-clank-3"],
+    "rail-rattle": ["fol-rail-rattle-1", "fol-rail-rattle-2", "fol-rail-rattle-3"],
+    "bale-drag-scrape": ["fol-bale-drag-scrape-1", "fol-bale-drag-scrape-2"],
+    "bale-thud": ["fol-bale-thud-1", "fol-bale-thud-2", "fol-bale-thud-3"],
+    "wire-twist": ["fol-wire-twist-1"],
+    "bale-wall-creak": ["fol-bale-wall-creak-1", "fol-bale-wall-creak-2"],
+    "bale-wall-collapse": ["fol-bale-wall-collapse-1", "fol-bale-wall-collapse-2", "fol-bale-wall-collapse-3"],
+    "fire-catch": ["fol-fire-catch-1", "fol-fire-catch-2"],
+    "baler-press": ["fol-baler-press-1", "fol-baler-press-2"],
+    "baler-eject": ["fol-baler-eject-1"], "lights-blaze-hum": ["fol-lights-blaze-hum-1"],
+    "switch-throw-clunk": ["fol-switch-throw-clunk-1", "fol-switch-throw-clunk-2", "fol-switch-throw-clunk-3"],
+    "arc-crackle-big": ["fol-arc-crackle-big-1", "fol-arc-crackle-big-2", "fol-arc-crackle-big-3"],
+    "power-down-thunk": ["fol-power-down-thunk-1", "fol-power-down-thunk-2"],
+    "sprinkler-burst": ["fol-sprinkler-burst-1"],
+    "cage-roll-rattle": ["fol-cage-roll-rattle-1", "fol-cage-roll-rattle-2", "fol-cage-roll-rattle-3"],
+    "chain-snap-taut": ["fol-chain-snap-taut-1", "fol-chain-snap-taut-2"],
+    "jack-crack": ["fol-jack-crack-1", "fol-jack-crack-2", "fol-jack-crack-3"],
+    "toy-song-tinny": ["fol-toy-song-tinny-1", "fol-toy-song-tinny-2"],
+    "heater-hiss": ["fol-heater-hiss-1"],
+    "knock-tap": ["fol-knock-tap-1", "fol-knock-tap-2"],
+    "knock-heavy": ["fol-knock-heavy-1", "fol-knock-heavy-2", "fol-knock-heavy-3"],
+    "engine-crank": ["fol-engine-crank-1", "fol-engine-crank-2"],
+    "engine-catch": ["fol-engine-catch-1", "fol-engine-catch-2"],
+    "boom-rattle": ["fol-boom-rattle-1", "fol-boom-rattle-2", "fol-boom-rattle-3"],
+    "bonnet-open": ["fol-bonnet-open-1", "fol-bonnet-open-2"],
+    "bonnet-slam": ["fol-bonnet-slam-1", "fol-bonnet-slam-2"],
+    "bin-latch": ["fol-bin-latch-1", "fol-bin-latch-2"],
+    "arc-flash-boom": ["fol-arc-flash-boom-1"],
+    "glass-rattle": ["fol-glass-rattle-1", "fol-glass-rattle-2"],
+    "yard-hum": ["fol-yard-hum-1", "fol-yard-hum-2"], "clamp-on": ["fol-clamp-on-1", "fol-clamp-on-2"],
+    "lamp-buzz": ["fol-lamp-buzz-1"], "cat-meow": ["fol-cat-meow-1"], "cat-hiss": ["fol-cat-hiss-1"],
+    "goat-bleat": ["fol-goat-bleat-1"], "goat-butt": ["fol-goat-butt-1"], "pig-oink": ["fol-pig-oink-1"],
+    "pig-squeal": ["fol-pig-squeal-1"], "chicken-cluck": ["fol-chicken-cluck-1"],
+    "chicken-squawk": ["fol-chicken-squawk-1"], "wolf-howl": ["fol-wolf-howl-1"], "wolf-growl": ["fol-wolf-growl-1"],
+    "hum-rise": ["fol-hum-rise-1", "fol-hum-rise-2"],
+    "arc-zap": ["fol-arc-zap-1", "fol-arc-zap-2", "fol-arc-zap-3"],
+    "cable-whip-snap": ["fol-cable-whip-snap-1", "fol-cable-whip-snap-2"],
+    "shock-thump": ["fol-shock-thump-1"],
+    "metal-cool-tick": ["fol-metal-cool-tick-1", "fol-metal-cool-tick-2"],
+    "loupe-pop": ["fol-loupe-pop-1", "fol-loupe-pop-2"],
+    "loupe-write": ["fol-loupe-write-1", "fol-loupe-write-2"],
+    "loupe-out": ["fol-loupe-out-1", "fol-loupe-out-2"],
+    "jet-touchdown": ["fol-jet-touchdown-1", "fol-jet-touchdown-2"],
+    "jet-reverse": ["fol-jet-reverse-1", "fol-jet-reverse-2", "fol-jet-reverse-3"],
+    "jet-engine-start": ["fol-jet-engine-start-1", "fol-jet-engine-start-2"],
+    "jet-flameout": ["fol-jet-flameout-1", "fol-jet-flameout-2"],
+    "jet-gear-crack": ["fol-jet-gear-crack-1", "fol-jet-gear-crack-2"],
+    "jet-belly-scrape": ["fol-jet-belly-scrape-1", "fol-jet-belly-scrape-2", "fol-jet-belly-scrape-3"],
+    "jet-crash-wall": ["fol-jet-crash-wall-1", "fol-jet-crash-wall-2", "fol-jet-crash-wall-3"],
+    "fence-burst": ["fol-fence-burst-1", "fol-fence-burst-2"],
+    "slide-claw": ["fol-slide-claw-1", "fol-slide-claw-2"],
+    "slide-release": ["fol-slide-release-1", "fol-slide-release-2"],
+    "lamps-out-clack": ["fol-lamps-out-clack-1", "fol-lamps-out-clack-2", "fol-lamps-out-clack-3"],
+    "lamps-on-hum": ["fol-lamps-on-hum-1", "fol-lamps-on-hum-2"],
+    "cart-brake-clack": ["fol-cart-brake-clack-1", "fol-cart-brake-clack-2"],
+    "cart-brake-squeal": ["fol-cart-brake-squeal-1"],
+    "cart-roll": ["fol-cart-roll-1", "fol-cart-roll-2"],
+    "cart-rattle": ["fol-cart-rattle-1"],
+    "net-strain": ["fol-net-strain-1", "fol-net-strain-2"],
+    "turbulence-rumble": ["fol-turbulence-rumble-1", "fol-turbulence-rumble-2"],
+    "cabin-drop": ["fol-cabin-drop-1", "fol-cabin-drop-2"],
+    "cabin-slam": ["fol-cabin-slam-1", "fol-cabin-slam-2"],
+    "cabin-lurch": ["fol-cabin-lurch-1"],
+    "body-ceiling-thud": ["fol-body-ceiling-thud-1", "fol-body-ceiling-thud-2"],
+    "luggage-slide": ["fol-luggage-slide-1", "fol-luggage-slide-2"],
+    "seat-drop": ["fol-seat-drop-1"],
+    "cabin-lights-off": ["fol-cabin-lights-off-1", "fol-cabin-lights-off-2"],
+    "cabin-lights-on": ["fol-cabin-lights-on-1"], "blind-pull": ["fol-blind-pull-1"],
+    "handset-lift": ["fol-handset-lift-1"], "handset-hang": ["fol-handset-hang-1"],
+    "pa-chime": ["fol-pa-chime-1", "fol-pa-chime-2"], "defib-open": ["fol-defib-open-1"],
+    "defib-charge": ["fol-defib-charge-1"], "defib-shock": ["fol-defib-shock-1"],
+    "ext-rip": ["fol-ext-rip-1", "fol-ext-rip-2"],
+    "hatch-open": ["fol-hatch-open-1", "fol-hatch-open-2"],
+    "hatch-slam": ["fol-hatch-slam-1", "fol-hatch-slam-2"],
+    "panel-drop": ["fol-panel-drop-1", "fol-panel-drop-2"],
+    "bolt-drive": ["fol-bolt-drive-1"],
+    "strap-ratchet": ["fol-strap-ratchet-1", "fol-strap-ratchet-2"],
+    "curtain-slide": ["fol-curtain-slide-1"], "curtain-rip": ["fol-curtain-rip-1"],
+    "throttle-push": ["fol-throttle-push-1", "fol-throttle-push-2"],
+    "park-brake": ["fol-park-brake-1", "fol-park-brake-2"],
+    "window-slide": ["fol-window-slide-1", "fol-window-slide-2"],
+    "rope-pay": ["fol-rope-pay-1"],
+    "body-drop-floor": ["fol-body-drop-floor-1", "fol-body-drop-floor-2"],
+    "crawl-grab": ["fol-crawl-grab-1"],
+    "axe-chop-floor": ["fol-axe-chop-floor-1", "fol-axe-chop-floor-2"],
+    "pull-down": ["fol-pull-down-1"]
   },
-  "updated": "2026-11-30"
+  "updated": "2026-12-02"
 }

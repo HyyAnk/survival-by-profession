@@ -10,6 +10,10 @@
 //   K.write({ part: 1, note: "…", scenes: {…} });          // → h2/parts/_fight_F03.json = { part, note, shots, scenes }
 //   K.endState(["you", "mercer", ...Z.KEYS]);              // prints where everyone ends (for the handoff)
 //
+// Voice re-time (2026-12-02, H2-E041): when the episode has h2/retime_table.json (plans written on the estimated timeline, voice
+// recorded faster), DUR / SHOT keep the PLANNED clock the generator was written against and write() compresses every shot onto its
+// voiced length (pipeline/h2/retime.mjs, shots marked `retimed: f`) — re-running a generator after the voice stays consistent.
+//
 // Everything here reproduces the E040 helpers byte for byte (F03 / F07 ported and diffed, 2026-12-01). Scene-specific things —
 // the cast factories (YOU / MER …), loadouts, plate constants, crowd / gun-post builders, idle loops — stay in the generator.
 import fs from "node:fs";
@@ -17,6 +21,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadEngine } from "./engine-node.mjs";
 import { compactJson } from "../lib/common.mjs";
+import { loadTable, factorFor, retimeShot } from "./retime.mjs";
 
 // ---------------------------------------------------------------- numbers, camera, steps (pure)
 export const r = (v) => Math.round(v);
@@ -46,6 +51,21 @@ export function fightKit(metaUrl, opts = {}) {
   const EP = opts.ep ? path.resolve(opts.ep) : path.resolve(HERE, "../..");
   const OUT = opts.out ? path.resolve(EP, opts.out) : path.join(EP, "h2/parts", `_fight_${opts.id}.json`);
   const SHOTS = JSON.parse(fs.readFileSync(path.join(EP, "shots.json"), "utf8")).shots;
+  // re-timed to the voice (retime.mjs, 2026-12-02): with h2/retime_table.json the generator keeps working on the PLANNED clock it was
+  // written for — DUR = the planned length, SHOT[id].start / end = a planned clock (voiced gaps kept, planned lengths: the differences a
+  // generator takes between two shots are planned differences); write() then compresses every shot × voiced / planned and marks it
+  // `retimed`. No table = no change. (opts.retime === false switches it off.)
+  const RT = opts.retime === false ? null : loadTable(EP);
+  if (RT) {
+    let clock = null, prevEnd = null;
+    for (const s of SHOTS.slice().sort((a, b) => a.start - b.start)) {
+      const e = RT[s.id], len = e && e.planned > 0 ? e.planned : s.end - s.start;
+      clock = clock == null ? s.start : clock + Math.max(0, s.start - prevEnd);
+      prevEnd = s.end;
+      Object.assign(s, { vstart: s.start, vend: s.end, start: +clock.toFixed(3), end: +(clock + len).toFixed(3) });
+      clock += len;
+    }
+  }
   const SHOT = Object.fromEntries(SHOTS.map((s) => [s.id, s]));
   const DUR = Object.fromEntries(SHOTS.map((s) => [s.id, +(s.end - s.start).toFixed(3)]));
   const stage0 = opts.stage || {};
@@ -120,9 +140,14 @@ export function fightKit(metaUrl, opts = {}) {
   const write = (out = {}, w = {}) => {
     if (w.clean !== false) for (const sh of shots) for (const a of sh.stage.actors || []) { if (a.prop === undefined) delete a.prop; if (a.do && !a.do.length) delete a.do; }
     const { part, note, ...rest } = out;
-    const doc = { part, ...(note !== undefined ? { note } : {}), shots, ...rest };
+    let outShots = shots, nrt = 0;
+    if (RT) { // compress each shot onto its voiced length (a take master: piece by piece); `shots` itself stays on the planned clock
+      const vstart = (id) => (SHOT[id] ? SHOT[id].vstart : null);
+      outShots = shots.map((sh) => { if (sh.retimed != null) return sh; const f = factorFor(sh, RT, vstart); if (f == null) return sh; nrt++; return retimeShot(sh, f); });
+    }
+    const doc = { part, ...(note !== undefined ? { note } : {}), shots: outShots, ...rest };
     fs.writeFileSync(OUT, compactJson(doc));
-    if (w.log !== false) console.log(`${opts.id || path.basename(OUT)}: ${shots.length} shots → ${path.relative(EP, OUT)}`);
+    if (w.log !== false) console.log(`${opts.id || path.basename(OUT)}: ${shots.length} shots → ${path.relative(EP, OUT)}${RT ? ` (${nrt} re-timed to the voice)` : ""}`);
     return doc;
   };
 

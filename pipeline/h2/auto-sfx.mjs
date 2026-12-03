@@ -25,9 +25,13 @@ export function addAutoSfx(t) {
       { name: "slowmo-release", at: +Math.max(0, w.t2 - 0.12).toFixed(3), vol: 0.42, desc: "cinematic slow motion ending: a short reversed air swell rushing back up to normal speed, clean, no music", _m28: true });
   }
   // motion 29 suspense: a `notice` step (the moment someone sees the threat) gets a sting (`sting: false` on the step = none)
+  // one sting per moment: several people noticing together (H2-E041 sh_s8_041: 6 actors → 6 stacked stings, a clipped stem) = ONE sting
+  const stings = [];
   if (Array.isArray(st.actors)) for (const A of st.actors) for (const q of A.do || []) {
     if (q.notice === undefined || !q.notice || (typeof q.notice === "object" && q.notice.sting === false) || typeof q.t !== "number") continue;
     const at = st.slowmo && !st.time ? stageToShot(st.slowmo, q.t) : q.t;
+    if (stings.some((s) => Math.abs(s - at) < 1.5)) continue;
+    stings.push(at);
     (t.sfx ||= []).push({ name: "suspense-sting", at: +Math.max(0, at - 0.05).toFixed(3), vol: 0.5, desc: "horror film suspense sting: a sudden low string stab with a sharp metallic scrape on top, dying away in two seconds, no music bed", _m29: true });
   }
   return t;

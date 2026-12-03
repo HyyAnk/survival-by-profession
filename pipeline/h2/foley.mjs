@@ -910,9 +910,14 @@ function runShot(s) {
   // thin out: steps closer than 180 ms (two feet / two actors) keep the louder; falls closer than 120 ms merge (louder)
   cues.sort((a, b) => a.at - b.at);
   const out = [];
+  // any other cue: the same sound twice within 80 ms = one (H2-E041: a Master Take keeps each member's copy of an object — a
+  // defib / cart wall / hatch — and every copy sent its event: 5–16 identical cues on one frame, seg1 stem clipped at +1.6 dBFS)
+  const base = (n) => String(n || "").replace(/-\d+$/, "");
   for (const c of cues) {
     const gap = c.k === "step" ? 0.18 : c.k === "fall" ? 0.12 : 0;
-    const p = gap ? [...out].reverse().find((x) => x.k === c.k && c.at - x.at < gap) : null;
+    const p = gap ? [...out].reverse().find((x) => x.k === c.k && c.at - x.at < gap)
+      : [...out].reverse().find((x) => x.k === c.k && base(x.name) === base(c.name) && c.at - x.at < 0.08);
+    if (!gap && p) { if (c.vol > p.vol) Object.assign(p, c); continue; }
     if (p) { if (c.vol > p.vol) Object.assign(p, c); else if (c.k === "fall") p.vol = r3(Math.min(1.2, p.vol + 0.15)); continue; }
     out.push(c);
   }

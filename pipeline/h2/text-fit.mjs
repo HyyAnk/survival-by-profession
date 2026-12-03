@@ -102,7 +102,7 @@ function loupeFor(o, from, at, until) {
   if (until != null) L.until = Math.round(until * 100) / 100;
   if (o.type === "logbook_open") L.content = { kind: "logbook", left: { text: (o.left && o.left.text) || "", hand: (o.left && o.left.hand) || "adult" }, right: { text: (o.right && o.right.text) || "", hand: (o.right && o.right.hand) || "adult" } };
   else if (o.type === "paper" || o.type === "notes") L.content = { kind: "page", ...(o.title ? { title: o.title } : {}), lines: o.lines || [] };
-  else if (o.type === "screen") { const c = centreOf(o) || from; L.content = { kind: "object", box: [r0(c[0] - 90), r0(c[1] - 60), r0(c[0] + 90), r0(c[1] + 60)], objects: [{ ...o, at: undefined, until: undefined }] }; }
+  else if (o.type === "screen") { const c = centreOf(o) || from; L.content = { kind: "object", box: [r0(c[0] - 90), r0(c[1] - 60), r0(c[0] + 90), r0(c[1] + 60)], objects: [{ ...Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith("_"))), at: undefined, until: undefined }] }; } // engine-attached `_stage` etc. are circular (H2-E041)
   else L.content = { kind: "page", text: String(o.text || ""), margin: false };
   return L;
 }

@@ -2,950 +2,283 @@
   "note": "women's hair per story (H2): one style per woman for both videos and every part; pick a style other stories have not used (node pipeline/h2/hair-catalog.mjs)",
   "stories": {
     "H2-E001": {
-      "nell": {
-        "name": "Nell",
-        "style": "high_ponytail",
-        "color": "#3b2a20",
-        "episode": "H2-E001-2"
-      },
-      "ines": {
-        "name": "Ines",
-        "style": "top_bun",
-        "color": "#e9e4da",
-        "episode": "H2-E001-1"
-      }
+      "nell": { "name": "Nell", "style": "high_ponytail", "color": "#3b2a20", "episode": "H2-E001-2" },
+      "ines": { "name": "Ines", "style": "top_bun", "color": "#e9e4da", "episode": "H2-E001-1" }
     },
     "H2-E002": {
-      "rae": {
-        "name": "Rae",
-        "style": "long_wavy",
-        "color": "#6b3a22",
-        "episode": "H2-E002-2"
-      },
+      "rae": { "name": "Rae", "style": "long_wavy", "color": "#6b3a22", "episode": "H2-E002-2" },
       "woman_on_the_sixteenth_f": {
-        "name": "Woman on the sixteenth floor",
-        "style": "sleek_bob",
-        "color": "#2b2b2b",
-        "episode": "H2-E002-1"
+        "name": "Woman on the sixteenth floor", "style": "sleek_bob", "color": "#2b2b2b", "episode": "H2-E002-1"
       },
       "old_woman_in_a_red_coat": {
-        "name": "The old woman",
-        "style": "pixie",
-        "color": "#c9c9c4",
-        "episode": "H2-E002-2"
+        "name": "The old woman", "style": "pixie", "color": "#c9c9c4", "episode": "H2-E002-2"
       }
     },
     "H2-E003": {
-      "mina": {
-        "name": "Mina",
-        "style": "curly_cloud",
-        "color": "#1b1b1b",
-        "episode": "H2-E003"
-      },
+      "mina": { "name": "Mina", "style": "curly_cloud", "color": "#1b1b1b", "episode": "H2-E003" },
       "woman_in_the_bunker": {
-        "name": "Woman in the bunker",
-        "style": "sleek_bob",
-        "color": "#c9c9c4",
-        "episode": "H2-E003"
+        "name": "Woman in the bunker", "style": "sleek_bob", "color": "#c9c9c4", "episode": "H2-E003"
       }
     },
     "H2-E004": {
-      "ivy": {
-        "name": "Ivy",
-        "style": "top_bun",
-        "color": "#1b1b1b",
-        "episode": "H2-E004"
-      },
-      "dr_wren": {
-        "name": "Dr. Wren",
-        "style": "curly_cloud",
-        "color": "#c4c4bf",
-        "episode": "H2-E004"
-      }
+      "ivy": { "name": "Ivy", "style": "top_bun", "color": "#1b1b1b", "episode": "H2-E004" },
+      "dr_wren": { "name": "Dr. Wren", "style": "curly_cloud", "color": "#c4c4bf", "episode": "H2-E004" }
     },
     "H2-E005": {
-      "freya": {
-        "name": "Freya",
-        "style": "high_ponytail",
-        "color": "#1b1b1b",
-        "episode": "H2-E005"
-      },
+      "freya": { "name": "Freya", "style": "high_ponytail", "color": "#1b1b1b", "episode": "H2-E005" },
       "tennis_woman": {
-        "name": "Dead woman in tennis whites",
-        "style": "pixie",
-        "color": "#b08a4a",
-        "episode": "H2-E005"
+        "name": "Dead woman in tennis whites", "style": "pixie", "color": "#b08a4a", "episode": "H2-E005"
       },
-      "keeper_wife": {
-        "name": "Bridge keeper's wife",
-        "style": "sleek_bob",
-        "color": "#c9c9c4",
-        "episode": "H2-E005"
-      }
+      "keeper_wife": { "name": "Bridge keeper's wife", "style": "sleek_bob", "color": "#c9c9c4", "episode": "H2-E005" }
     },
     "H2-E006": {
-      "rosa": {
-        "name": "Rosa",
-        "style": "sleek_bob",
-        "color": "#1b1b1b",
-        "episode": "H2-E006"
-      },
+      "rosa": { "name": "Rosa", "style": "sleek_bob", "color": "#1b1b1b", "episode": "H2-E006" },
       "silver_gown": {
-        "name": "Woman in the silver gown",
-        "style": "top_bun",
-        "color": "#d9b45a",
-        "episode": "H2-E006"
+        "name": "Woman in the silver gown", "style": "top_bun", "color": "#d9b45a", "episode": "H2-E006"
       }
     },
-    "H2-E008": {
-      "sasha": {
-        "name": "Sasha",
-        "style": "curly_cloud",
-        "color": "#1b1b1b",
-        "episode": "H2-E008"
-      }
-    },
+    "H2-E008": { "sasha": { "name": "Sasha", "style": "curly_cloud", "color": "#1b1b1b", "episode": "H2-E008" } },
     "H2-E007": {
-      "nadia": {
-        "name": "Nadia",
-        "style": "long_wavy",
-        "color": "#b5562a",
-        "episode": "H2-E007"
-      },
-      "leah": {
-        "name": "Leah",
-        "style": "pixie",
-        "color": "#2b1d14",
-        "episode": "H2-E007"
-      }
+      "nadia": { "name": "Nadia", "style": "long_wavy", "color": "#b5562a", "episode": "H2-E007" },
+      "leah": { "name": "Leah", "style": "pixie", "color": "#2b1d14", "episode": "H2-E007" }
     },
-    "H2-E009": {
-      "clara": {
-        "name": "Clara",
-        "style": "pixie",
-        "color": "#ece6d6",
-        "episode": "H2-E009"
-      }
-    },
-    "H2-E010": {
-      "bea": {
-        "name": "Bea",
-        "style": "long_wavy",
-        "color": "#f7b3d4",
-        "episode": "H2-E010"
-      }
-    },
+    "H2-E009": { "clara": { "name": "Clara", "style": "pixie", "color": "#ece6d6", "episode": "H2-E009" } },
+    "H2-E010": { "bea": { "name": "Bea", "style": "long_wavy", "color": "#f7b3d4", "episode": "H2-E010" } },
     "H2-E012": {
-      "lena": {
-        "name": "Lena",
-        "style": "sleek_bob",
-        "color": "#cbbd96",
-        "episode": "H2-E012"
-      },
+      "lena": { "name": "Lena", "style": "sleek_bob", "color": "#cbbd96", "episode": "H2-E012" },
       "stair_officer": {
         "name": "Dead prison officer on the Centre stair",
-        "style": "top_bun",
-        "color": "#2b2b2b",
-        "episode": "H2-E012"
+        "style": "top_bun", "color": "#2b2b2b", "episode": "H2-E012"
       }
     },
-    "H2-E011": {
-      "hana": {
-        "name": "Hana",
-        "style": "side_plait",
-        "color": "#141414",
-        "episode": "H2-E011"
-      }
-    },
+    "H2-E011": { "hana": { "name": "Hana", "style": "side_plait", "color": "#141414", "episode": "H2-E011" } },
     "H2-E013": {
-      "priya": {
-        "name": "Priya",
-        "style": "short_curls",
-        "color": "#1b1b1b",
-        "episode": "H2-E013"
-      },
-      "bev": {
-        "name": "Bev",
-        "style": "top_bun",
-        "color": "#a9a9a4",
-        "episode": "H2-E013"
-      },
-      "nia": {
-        "name": "Nia",
-        "style": "pixie",
-        "color": "#7b3fb8",
-        "episode": "H2-E013"
-      }
+      "priya": { "name": "Priya", "style": "short_curls", "color": "#1b1b1b", "episode": "H2-E013" },
+      "bev": { "name": "Bev", "style": "top_bun", "color": "#a9a9a4", "episode": "H2-E013" },
+      "nia": { "name": "Nia", "style": "pixie", "color": "#7b3fb8", "episode": "H2-E013" }
     },
     "H2-E014": {
-      "maya": {
-        "name": "Maya",
-        "style": "long_straight",
-        "color": "#141414",
-        "episode": "H2-E014"
-      },
-      "ruth": {
-        "name": "Ruth",
-        "style": "pixie",
-        "color": "#8e9399",
-        "episode": "H2-E014"
-      },
-      "rook": {
-        "name": "Rook",
-        "style": "pixie",
-        "color": "#efe6c4",
-        "episode": "H2-E014"
-      },
-      "paramedic": {
-        "name": "The flight paramedic",
-        "style": "sleek_bob",
-        "color": "#1b1b1b",
-        "episode": "H2-E014"
-      }
+      "maya": { "name": "Maya", "style": "long_straight", "color": "#141414", "episode": "H2-E014" },
+      "ruth": { "name": "Ruth", "style": "pixie", "color": "#8e9399", "episode": "H2-E014" },
+      "rook": { "name": "Rook", "style": "pixie", "color": "#efe6c4", "episode": "H2-E014" },
+      "paramedic": { "name": "The flight paramedic", "style": "sleek_bob", "color": "#1b1b1b", "episode": "H2-E014" }
     },
     "H2-E015": {
-      "margot": {
-        "name": "Margot",
-        "style": "sleek_bob",
-        "color": "#7a2e1c",
-        "episode": "H2-E015"
-      },
-      "felix": {
-        "name": "Felix",
-        "style": "short_curls",
-        "color": "#141414",
-        "episode": "H2-E015"
-      },
-      "cook": {
-        "name": "The cook",
-        "style": "pixie",
-        "color": "#9a9a96",
-        "episode": "H2-E015"
-      }
+      "margot": { "name": "Margot", "style": "sleek_bob", "color": "#7a2e1c", "episode": "H2-E015" },
+      "felix": { "name": "Felix", "style": "short_curls", "color": "#141414", "episode": "H2-E015" },
+      "cook": { "name": "The cook", "style": "pixie", "color": "#9a9a96", "episode": "H2-E015" }
     },
-    "H2-E021": {
-      "kaya": {
-        "name": "Kaya",
-        "style": "crop",
-        "color": "#ecdca6",
-        "episode": "H2-E021"
-      }
-    },
+    "H2-E021": { "kaya": { "name": "Kaya", "style": "crop", "color": "#ecdca6", "episode": "H2-E021" } },
     "H2-E017": {
-      "tamsin": {
-        "name": "Tamsin",
-        "style": "side_plait",
-        "color": "#3b2416",
-        "episode": "H2-E017"
-      },
-      "cass": {
-        "name": "Cass",
-        "style": "twin_buns",
-        "color": "#f27bb6",
-        "episode": "H2-E017"
-      },
-      "juno": {
-        "name": "Juno",
-        "style": "long_straight",
-        "color": "#2b2b2b",
-        "episode": "H2-E017"
-      }
+      "tamsin": { "name": "Tamsin", "style": "side_plait", "color": "#3b2416", "episode": "H2-E017" },
+      "cass": { "name": "Cass", "style": "twin_buns", "color": "#f27bb6", "episode": "H2-E017" },
+      "juno": { "name": "Juno", "style": "long_straight", "color": "#2b2b2b", "episode": "H2-E017" }
     },
     "H2-E022": {
-      "elin": {
-        "name": "Elin",
-        "style": "long_braid",
-        "color": "#141416",
-        "episode": "H2-E022"
-      },
-      "ada": {
-        "name": "Ada",
-        "style": "pixie",
-        "color": "#9a3f1e",
-        "episode": "H2-E022"
-      },
-      "farmer": {
-        "name": "The farmer",
-        "style": "pixie",
-        "color": "#f2f0ea",
-        "episode": "H2-E022"
-      }
+      "elin": { "name": "Elin", "style": "long_braid", "color": "#141416", "episode": "H2-E022" },
+      "ada": { "name": "Ada", "style": "pixie", "color": "#9a3f1e", "episode": "H2-E022" },
+      "farmer": { "name": "The farmer", "style": "pixie", "color": "#f2f0ea", "episode": "H2-E022" }
     },
     "H2-E023": {
-      "ines": {
-        "name": "Ines",
-        "style": "curly_bun",
-        "color": "#2a1d17",
-        "episode": "H2-E023"
-      },
-      "agnes": {
-        "name": "Agnes",
-        "style": "soft_crop",
-        "color": "#c9c9c4",
-        "episode": "H2-E023"
-      }
+      "ines": { "name": "Ines", "style": "curly_bun", "color": "#2a1d17", "episode": "H2-E023" },
+      "agnes": { "name": "Agnes", "style": "soft_crop", "color": "#c9c9c4", "episode": "H2-E023" }
     },
     "H2-E024": {
-      "bryony": {
-        "name": "Bryony",
-        "style": "blunt_bob",
-        "color": "#141414",
-        "episode": "H2-E024"
-      },
-      "dora": {
-        "name": "Dora",
-        "style": "tight_curls",
-        "color": "#d9d7d2",
-        "episode": "H2-E024"
-      }
+      "bryony": { "name": "Bryony", "style": "blunt_bob", "color": "#141414", "episode": "H2-E024" },
+      "dora": { "name": "Dora", "style": "tight_curls", "color": "#d9d7d2", "episode": "H2-E024" }
     },
     "H2-E018": {
-      "cass": {
-        "name": "Cass",
-        "style": "swept_crop",
-        "color": "#3b2a20",
-        "episode": "H2-E018"
-      },
-      "jess": {
-        "name": "Jess",
-        "style": "twin_braids",
-        "color": "#1b1b1b",
-        "episode": "H2-E018"
-      }
+      "cass": { "name": "Cass", "style": "swept_crop", "color": "#3b2a20", "episode": "H2-E018" },
+      "jess": { "name": "Jess", "style": "twin_braids", "color": "#1b1b1b", "episode": "H2-E018" }
     },
-    "H2-E025": {
-      "isla": {
-        "name": "Isla",
-        "style": "side_shave",
-        "color": "#141414",
-        "episode": "H2-E025"
-      }
-    },
+    "H2-E025": { "isla": { "name": "Isla", "style": "side_shave", "color": "#141414", "episode": "H2-E025" } },
     "H2-E026": {
-      "anna": {
-        "name": "Anna",
-        "style": "high_ponytail",
-        "color": "#e2c66e",
-        "episode": "H2-E026"
-      },
-      "lucy": {
-        "name": "Lucy",
-        "style": "crop",
-        "color": "#d4d6da",
-        "episode": "H2-E026"
-      }
+      "anna": { "name": "Anna", "style": "high_ponytail", "color": "#e2c66e", "episode": "H2-E026" },
+      "lucy": { "name": "Lucy", "style": "crop", "color": "#d4d6da", "episode": "H2-E026" }
     },
     "H2-E027": {
-      "ivy": {
-        "name": "Ivy",
-        "style": "pixie",
-        "color": "#ece8dc",
-        "episode": "H2-E027"
-      },
+      "ivy": { "name": "Ivy", "style": "pixie", "color": "#ece8dc", "episode": "H2-E027" },
       "woman_in_the_sequinned_d": {
-        "name": "Woman in the sequinned dress",
-        "style": "long_straight",
-        "color": "#1b1b1b",
-        "episode": "H2-E027"
+        "name": "Woman in the sequinned dress", "style": "long_straight", "color": "#1b1b1b", "episode": "H2-E027"
       },
-      "keeper": {
-        "name": "Keeper",
-        "style": "long_braid",
-        "color": "#ece9e0",
-        "episode": "H2-E027"
-      },
-      "toll_s_men": {
-        "name": "Toll's men",
-        "style": "crop",
-        "color": "#2b2b2b",
-        "episode": "H2-E027"
-      }
+      "keeper": { "name": "Keeper", "style": "long_braid", "color": "#ece9e0", "episode": "H2-E027" },
+      "toll_s_men": { "name": "Toll's men", "style": "crop", "color": "#2b2b2b", "episode": "H2-E027" }
     },
-    "H2-E028": {
-      "lily": {
-        "name": "Lily",
-        "style": "fringe_pixie",
-        "color": "#141414",
-        "episode": "H2-E028"
-      }
-    },
+    "H2-E028": { "lily": { "name": "Lily", "style": "fringe_pixie", "color": "#141414", "episode": "H2-E028" } },
     "H2-E029": {
-      "you": {
-        "name": "You",
-        "style": "crop",
-        "color": "#141414",
-        "episode": "H2-E029"
-      },
-      "jade": {
-        "name": "Jade",
-        "style": "fringe_bob",
-        "color": "#141414",
-        "episode": "H2-E029"
-      },
-      "croupier": {
-        "name": "The croupier",
-        "style": "low_bun",
-        "color": "#4a4744",
-        "episode": "H2-E029"
-      },
-      "dead_pharmacist": {
-        "name": "The dead pharmacist",
-        "style": "crop",
-        "color": "#9a9a96",
-        "episode": "H2-E029"
-      }
+      "you": { "name": "You", "style": "crop", "color": "#141414", "episode": "H2-E029" },
+      "jade": { "name": "Jade", "style": "fringe_bob", "color": "#141414", "episode": "H2-E029" },
+      "croupier": { "name": "The croupier", "style": "low_bun", "color": "#4a4744", "episode": "H2-E029" },
+      "dead_pharmacist": { "name": "The dead pharmacist", "style": "crop", "color": "#9a9a96", "episode": "H2-E029" }
     },
     "H2-E030": {
-      "hazel": {
-        "name": "Hazel",
-        "style": "curly_topknot",
-        "color": "#1e1612",
-        "episode": "H2-E030"
-      },
-      "gus": {
-        "name": "Gus",
-        "style": "crop",
-        "color": "#ecebe6",
-        "episode": "H2-E030"
-      },
+      "hazel": { "name": "Hazel", "style": "curly_topknot", "color": "#1e1612", "episode": "H2-E030" },
+      "gus": { "name": "Gus", "style": "crop", "color": "#ecebe6", "episode": "H2-E030" },
       "dead_woman_in_grey": {
-        "name": "Dead woman in grey",
-        "style": "low_bun",
-        "color": "#3b2a20",
-        "episode": "H2-E030"
+        "name": "Dead woman in grey", "style": "low_bun", "color": "#3b2a20", "episode": "H2-E030"
       },
-      "bankers": {
-        "name": "Bankers",
-        "style": "crop",
-        "color": "#2b2b2b",
-        "episode": "H2-E030"
-      },
-      "chef": {
-        "name": "Chef",
-        "style": "soft_crop",
-        "color": "#9a9a96",
-        "episode": "H2-E030"
-      }
+      "bankers": { "name": "Bankers", "style": "crop", "color": "#2b2b2b", "episode": "H2-E030" },
+      "chef": { "name": "Chef", "style": "soft_crop", "color": "#9a9a96", "episode": "H2-E030" }
     },
     "H2-E031": {
-      "tess": {
-        "name": "Tess",
-        "style": "dutch_plait",
-        "color": "#4a321f",
-        "episode": "H2-E031"
-      },
-      "jo": {
-        "name": "Jo",
-        "style": "twin_braids",
-        "color": "#e5c158",
-        "episode": "H2-E031"
-      },
-      "you": {
-        "name": "You",
-        "style": "soft_crop",
-        "color": "#5a3b24",
-        "episode": "H2-E031"
-      }
+      "tess": { "name": "Tess", "style": "dutch_plait", "color": "#4a321f", "episode": "H2-E031" },
+      "jo": { "name": "Jo", "style": "twin_braids", "color": "#e5c158", "episode": "H2-E031" },
+      "you": { "name": "You", "style": "soft_crop", "color": "#5a3b24", "episode": "H2-E031" }
     },
     "H2-E032": {
-      "mara": {
-        "name": "Mara",
-        "style": "tousled_pixie",
-        "color": "#e8e4d8",
-        "episode": "H2-E033"
-      },
+      "mara": { "name": "Mara", "style": "tousled_pixie", "color": "#e8e4d8", "episode": "H2-E033" },
       "tech_woman": {
-        "name": "Lab technician (older)",
-        "style": "curly_puff",
-        "color": "#b8b6b0",
-        "episode": "H2-E033"
+        "name": "Lab technician (older)", "style": "curly_puff", "color": "#b8b6b0", "episode": "H2-E033"
       },
-      "vale": {
-        "name": "Vale",
-        "style": "low_bun",
-        "color": "#8c8b87",
-        "episode": "H2-E033"
-      },
-      "diver": {
-        "name": "The diver",
-        "style": "tight_curls",
-        "color": "#161616",
-        "episode": "H2-E033"
-      },
-      "vale_turned": {
-        "name": "Vale (turned)",
-        "style": "low_bun",
-        "color": "#8c8b87",
-        "episode": "H2-E033"
-      }
+      "vale": { "name": "Vale", "style": "low_bun", "color": "#8c8b87", "episode": "H2-E033" },
+      "diver": { "name": "The diver", "style": "tight_curls", "color": "#161616", "episode": "H2-E033" },
+      "vale_turned": { "name": "Vale (turned)", "style": "low_bun", "color": "#8c8b87", "episode": "H2-E033" }
     },
     "H2-E034": {
-      "lisa": {
-        "name": "Lisa",
-        "style": "long_braid",
-        "color": "#b5622d",
-        "episode": "H2-E034"
-      },
-      "flight_attendant": {
-        "name": "Flight attendant",
-        "style": "low_bun",
-        "color": "#2b2b2b",
-        "episode": "H2-E034"
-      },
-      "dario_s_wife": {
-        "name": "Dario's wife",
-        "style": "curly_bun",
-        "color": "#141414",
-        "episode": "H2-E034"
-      }
+      "lisa": { "name": "Lisa", "style": "long_braid", "color": "#b5622d", "episode": "H2-E034" },
+      "flight_attendant": { "name": "Flight attendant", "style": "low_bun", "color": "#2b2b2b", "episode": "H2-E034" },
+      "dario_s_wife": { "name": "Dario's wife", "style": "curly_bun", "color": "#141414", "episode": "H2-E034" }
     },
     "H2-E035": {
-      "ivy": {
-        "name": "Ivy",
-        "style": "fringe_bob",
-        "color": "#8a7763",
-        "episode": "H2-E035"
-      },
-      "clara": {
-        "name": "Clara",
-        "style": "top_bun",
-        "color": "#2a1d17",
-        "episode": "H2-E035"
-      },
-      "clara_dead": {
-        "name": "Clara (turned)",
-        "style": "top_bun",
-        "color": "#2a1d17",
-        "episode": "H2-E035"
-      },
-      "waiters": {
-        "name": "Waiters",
-        "style": "crop",
-        "color": "#2b2b2b",
-        "episode": "H2-E035"
-      },
+      "ivy": { "name": "Ivy", "style": "fringe_bob", "color": "#8a7763", "episode": "H2-E035" },
+      "clara": { "name": "Clara", "style": "top_bun", "color": "#2a1d17", "episode": "H2-E035" },
+      "clara_dead": { "name": "Clara (turned)", "style": "top_bun", "color": "#2a1d17", "episode": "H2-E035" },
+      "waiters": { "name": "Waiters", "style": "crop", "color": "#2b2b2b", "episode": "H2-E035" },
       "your_first_head_chef": {
-        "name": "Your first head chef",
-        "style": "soft_crop",
-        "color": "#a9a9a4",
-        "episode": "H2-E035"
+        "name": "Your first head chef", "style": "soft_crop", "color": "#a9a9a4", "episode": "H2-E035"
       },
-      "fishmonger": {
-        "name": "Fishmonger",
-        "style": "side_plait",
-        "color": "#a9a9a4",
-        "episode": "H2-E035"
-      }
+      "fishmonger": { "name": "Fishmonger", "style": "side_plait", "color": "#a9a9a4", "episode": "H2-E035" }
     },
     "H2-E036": {
-      "you": {
-        "name": "You",
-        "style": "crop",
-        "color": "#141414",
-        "episode": "H2-E036"
-      },
+      "you": { "name": "You", "style": "crop", "color": "#141414", "episode": "H2-E036" },
       "rhea": {
-        "name": "Rhea",
-        "style": "long_braid",
-        "color": "#141414",
-        "episode": "H2-E036",
-        "change": {
-          "variant": "crop",
-          "style": "swept_crop",
-          "color": "#141414",
-          "day": 43
-        }
+        "name": "Rhea", "style": "long_braid", "color": "#141414", "episode": "H2-E036",
+        "change": { "variant": "crop", "style": "swept_crop", "color": "#141414", "day": 43 }
       },
-      "ortiz": {
-        "name": "Ortiz",
-        "style": "crop",
-        "color": "#141414",
-        "episode": "H2-E036"
-      },
-      "sergeant": {
-        "name": "Sergeant",
-        "style": "high_ponytail",
-        "color": "#a9a9a4",
-        "episode": "H2-E036"
-      },
-      "medic": {
-        "name": "Medic",
-        "style": "crop",
-        "color": "#3b2a20",
-        "episode": "H2-E036"
-      },
+      "ortiz": { "name": "Ortiz", "style": "crop", "color": "#141414", "episode": "H2-E036" },
+      "sergeant": { "name": "Sergeant", "style": "high_ponytail", "color": "#a9a9a4", "episode": "H2-E036" },
+      "medic": { "name": "Medic", "style": "crop", "color": "#3b2a20", "episode": "H2-E036" },
       "two_bitten_officers": {
-        "name": "Two bitten officers",
-        "style": "crop",
-        "color": "#2b2b2b",
-        "episode": "H2-E036"
+        "name": "Two bitten officers", "style": "crop", "color": "#2b2b2b", "episode": "H2-E036"
       },
       "two_bitten_officers_dead": {
-        "name": "Two bitten officers (turned)",
-        "style": "crop",
-        "color": "#2b2b2b",
-        "episode": "H2-E036"
+        "name": "Two bitten officers (turned)", "style": "crop", "color": "#2b2b2b", "episode": "H2-E036"
       },
-      "other_officers": {
-        "name": "Other officers",
-        "style": "crop",
-        "color": "#2b2b2b",
-        "episode": "H2-E036"
-      },
-      "freighter_crew": {
-        "name": "Freighter crew",
-        "style": "crop",
-        "color": "#2b2b2b",
-        "episode": "H2-E036"
-      },
-      "hale_s_men": {
-        "name": "Hale's men",
-        "style": "crop",
-        "color": "#2b2b2b",
-        "episode": "H2-E036"
-      },
+      "other_officers": { "name": "Other officers", "style": "crop", "color": "#2b2b2b", "episode": "H2-E036" },
+      "freighter_crew": { "name": "Freighter crew", "style": "crop", "color": "#2b2b2b", "episode": "H2-E036" },
+      "hale_s_men": { "name": "Hale's men", "style": "crop", "color": "#2b2b2b", "episode": "H2-E036" },
       "hale_s_men_dead": {
-        "name": "Hale's store guards (turned)",
-        "style": "crop",
-        "color": "#2b2b2b",
-        "episode": "H2-E036"
+        "name": "Hale's store guards (turned)", "style": "crop", "color": "#2b2b2b", "episode": "H2-E036"
       },
       "service_station_people": {
-        "name": "Service-station people",
-        "style": "fringe_pixie",
-        "color": "#ecebe6",
-        "episode": "H2-E036"
+        "name": "Service-station people", "style": "fringe_pixie", "color": "#ecebe6", "episode": "H2-E036"
       }
     },
     "H2-E020": {
-      "juno": {
-        "name": "Juno",
-        "style": "side_plait",
-        "color": "#c2c9d4",
-        "episode": "H2-E020"
-      },
-      "lila": {
-        "name": "Lila",
-        "style": "blunt_bob",
-        "color": "#18181b",
-        "episode": "H2-E020"
-      }
+      "juno": { "name": "Juno", "style": "side_plait", "color": "#c2c9d4", "episode": "H2-E020" },
+      "lila": { "name": "Lila", "style": "blunt_bob", "color": "#18181b", "episode": "H2-E020" }
     },
     "H2-E019": {
-      "hana": {
-        "name": "Hana",
-        "style": "stick_bun",
-        "color": "#161616",
-        "episode": "H2-E019"
-      },
-      "bryn": {
-        "name": "Bryn",
-        "style": "dutch_plait",
-        "color": "#8e8e88",
-        "episode": "H2-E019"
-      },
+      "hana": { "name": "Hana", "style": "stick_bun", "color": "#161616", "episode": "H2-E019" },
+      "bryn": { "name": "Bryn", "style": "dutch_plait", "color": "#8e8e88", "episode": "H2-E019" },
       "two_dead_delivery_driver": {
-        "name": "Two dead delivery drivers",
-        "style": "crop",
-        "color": "#3b2a20",
-        "episode": "H2-E019"
+        "name": "Two dead delivery drivers", "style": "crop", "color": "#3b2a20", "episode": "H2-E019"
       },
       "crew_woman_puffer": {
-        "name": "Crew woman (purple puffer)",
-        "style": "curly_topknot",
-        "color": "#2b1d16",
-        "episode": "H2-E019"
+        "name": "Crew woman (purple puffer)", "style": "curly_topknot", "color": "#2b1d16", "episode": "H2-E019"
       },
       "crew_woman_parka": {
-        "name": "Crew woman (green parka)",
-        "style": "fringe_bob",
-        "color": "#6b4a2f",
-        "episode": "H2-E019"
+        "name": "Crew woman (green parka)", "style": "fringe_bob", "color": "#6b4a2f", "episode": "H2-E019"
       }
     },
     "H2-E038": {
-      "you": {
-        "name": "You",
-        "style": "crop",
-        "color": "#3b2a20",
-        "episode": "H2-E038"
-      },
-      "cass": {
-        "name": "Cass",
-        "style": "curly_puff",
-        "color": "#2b1d16",
-        "episode": "H2-E038"
-      },
-      "doyle": {
-        "name": "Doyle",
-        "style": "swept_crop",
-        "color": "#e8e6df",
-        "episode": "H2-E038"
-      },
-      "amos": {
-        "name": "Amos",
-        "style": "swept_crop",
-        "color": "#d8d6cf",
-        "episode": "H2-E038"
-      },
-      "grain_man": {
-        "name": "Grain man",
-        "style": "swept_crop",
-        "color": "#b9b2a2",
-        "episode": "H2-E038"
-      },
-      "drover": {
-        "name": "Drover",
-        "style": "swept_crop",
-        "color": "#a8a8a2",
-        "episode": "H2-E038"
-      },
-      "father": {
-        "name": "Your father",
-        "style": "crop",
-        "color": "#4a3a2a",
-        "episode": "H2-E038"
-      }
+      "you": { "name": "You", "style": "crop", "color": "#3b2a20", "episode": "H2-E038" },
+      "cass": { "name": "Cass", "style": "curly_puff", "color": "#2b1d16", "episode": "H2-E038" },
+      "doyle": { "name": "Doyle", "style": "swept_crop", "color": "#e8e6df", "episode": "H2-E038" },
+      "amos": { "name": "Amos", "style": "swept_crop", "color": "#d8d6cf", "episode": "H2-E038" },
+      "grain_man": { "name": "Grain man", "style": "swept_crop", "color": "#b9b2a2", "episode": "H2-E038" },
+      "drover": { "name": "Drover", "style": "swept_crop", "color": "#a8a8a2", "episode": "H2-E038" },
+      "father": { "name": "Your father", "style": "crop", "color": "#4a3a2a", "episode": "H2-E038" }
     },
     "H2-SP01": {
-      "sara": {
-        "name": "Sara",
-        "style": "long_wavy",
-        "color": "#1b1b1b",
-        "episode": "H2-SP01"
-      },
+      "sara": { "name": "Sara", "style": "long_wavy", "color": "#1b1b1b", "episode": "H2-SP01" },
       "resistance_fighters": {
-        "name": "Resistance fighter",
-        "style": "crop",
-        "color": "#3b3b38",
-        "episode": "H2-SP01"
+        "name": "Resistance fighter", "style": "crop", "color": "#3b3b38", "episode": "H2-SP01"
       },
-      "convoy_driver": {
-        "name": "Convoy driver",
-        "style": "pixie",
-        "color": "#b9b9b4",
-        "episode": "H2-SP01"
-      },
-      "survivors": {
-        "name": "Survivor",
-        "style": "swept_crop",
-        "color": "#4a3626",
-        "episode": "H2-SP01"
-      },
-      "lab_staff": {
-        "name": "Lab staff",
-        "style": "crop",
-        "color": "#2b2b2b",
-        "episode": "H2-SP01"
-      },
-      "jon": {
-        "name": "Jon",
-        "style": "swept_crop",
-        "color": "#8e8e8a",
-        "episode": "H2-SP01"
-      }
+      "convoy_driver": { "name": "Convoy driver", "style": "pixie", "color": "#b9b9b4", "episode": "H2-SP01" },
+      "survivors": { "name": "Survivor", "style": "swept_crop", "color": "#4a3626", "episode": "H2-SP01" },
+      "lab_staff": { "name": "Lab staff", "style": "crop", "color": "#2b2b2b", "episode": "H2-SP01" },
+      "jon": { "name": "Jon", "style": "swept_crop", "color": "#8e8e8a", "episode": "H2-SP01" }
     },
     "H2-E016": {
-      "harriet": {
-        "name": "Harriet",
-        "style": "soft_crop",
-        "color": "#cfd0cc",
-        "episode": "H2-E016"
-      },
-      "judge": {
-        "name": "The judge",
-        "style": "swept_crop",
-        "color": "#efeee9",
-        "episode": "H2-E016"
-      },
-      "young_juror": {
-        "name": "The young juror",
-        "style": "short_curls",
-        "color": "#141414",
-        "episode": "H2-E016"
-      },
-      "frank_mallory": {
-        "name": "Frank Mallory",
-        "style": "swept_crop",
-        "color": "#6b4a2f",
-        "episode": "H2-E016"
-      }
+      "harriet": { "name": "Harriet", "style": "soft_crop", "color": "#cfd0cc", "episode": "H2-E016" },
+      "judge": { "name": "The judge", "style": "swept_crop", "color": "#efeee9", "episode": "H2-E016" },
+      "young_juror": { "name": "The young juror", "style": "short_curls", "color": "#141414", "episode": "H2-E016" },
+      "frank_mallory": { "name": "Frank Mallory", "style": "swept_crop", "color": "#6b4a2f", "episode": "H2-E016" }
     },
     "H2-E039": {
       "nora_quinn_officer_quinn": {
-        "name": "Nora Quinn (Officer Quinn)",
-        "style": "stick_bun",
-        "color": "#141414",
-        "episode": "H2-E039"
+        "name": "Nora Quinn (Officer Quinn)", "style": "stick_bun", "color": "#141414", "episode": "H2-E039"
       },
-      "four_b_block_men": {
-        "name": "Four B Block men",
-        "style": "crop",
-        "color": "#3b2a20",
-        "episode": "H2-E039"
-      },
-      "mother": {
-        "name": "The mother",
-        "style": "tousled_pixie",
-        "color": "#6b4a2f",
-        "episode": "H2-E039"
-      },
+      "four_b_block_men": { "name": "Four B Block men", "style": "crop", "color": "#3b2a20", "episode": "H2-E039" },
+      "mother": { "name": "The mother", "style": "tousled_pixie", "color": "#6b4a2f", "episode": "H2-E039" },
       "girl_yellow": {
-        "name": "Girl in a yellow coat",
-        "style": "twin_buns",
-        "color": "#6b4a2f",
-        "episode": "H2-E039"
+        "name": "Girl in a yellow coat", "style": "twin_buns", "color": "#6b4a2f", "episode": "H2-E039"
       },
-      "officers": {
-        "name": "Officers",
-        "style": "crop",
-        "color": "#2b2b2b",
-        "episode": "H2-E039"
-      }
+      "officers": { "name": "Officers", "style": "crop", "color": "#2b2b2b", "episode": "H2-E039" }
     },
     "H2-E040": {
-      "you": {
-        "name": "You",
-        "style": "crop",
-        "color": "#2a2420",
-        "episode": "H2-E040"
-      },
-      "clara_voss": {
-        "name": "Clara Voss",
-        "style": "dutch_plait",
-        "color": "#141414",
-        "episode": "H2-E040"
-      },
-      "chief_mercer": {
-        "name": "Chief Mercer",
-        "style": "crop",
-        "color": "#8d8a84",
-        "episode": "H2-E040"
-      },
-      "tanner": {
-        "name": "Tanner",
-        "style": "crop",
-        "color": "#6b4a2f",
-        "episode": "H2-E040"
-      },
-      "lowe": {
-        "name": "Lowe",
-        "style": "crop",
-        "color": "#b08a4a",
-        "episode": "H2-E040"
-      },
+      "you": { "name": "You", "style": "crop", "color": "#2a2420", "episode": "H2-E040" },
+      "clara_voss": { "name": "Clara Voss", "style": "dutch_plait", "color": "#141414", "episode": "H2-E040" },
+      "chief_mercer": { "name": "Chief Mercer", "style": "crop", "color": "#8d8a84", "episode": "H2-E040" },
+      "tanner": { "name": "Tanner", "style": "crop", "color": "#6b4a2f", "episode": "H2-E040" },
+      "lowe": { "name": "Lowe", "style": "crop", "color": "#b08a4a", "episode": "H2-E040" },
       "dr_helen_marsh": {
-        "name": "Dr. Helen Marsh",
-        "style": "fringe_pixie",
-        "color": "#bdbab3",
-        "episode": "H2-E040"
+        "name": "Dr. Helen Marsh", "style": "fringe_pixie", "color": "#bdbab3", "episode": "H2-E040"
       },
-      "garrison": {
-        "name": "Garrison",
-        "style": "crop",
-        "color": "#2b2b2b",
-        "episode": "H2-E040"
-      },
-      "kestrel_four": {
-        "name": "Kestrel Four",
-        "style": "crop",
-        "color": "#3b2a20",
-        "episode": "H2-E040"
-      },
+      "garrison": { "name": "Garrison", "style": "crop", "color": "#2b2b2b", "episode": "H2-E040" },
+      "kestrel_four": { "name": "Kestrel Four", "style": "crop", "color": "#3b2a20", "episode": "H2-E040" },
       "a_kestrel_three_man": {
-        "name": "A Kestrel Three man",
-        "style": "crop",
-        "color": "#2b2b2b",
-        "episode": "H2-E040"
+        "name": "A Kestrel Three man", "style": "crop", "color": "#2b2b2b", "episode": "H2-E040"
       },
-      "raid_soldier": {
-        "name": "Raid soldier",
-        "style": "crop",
-        "color": "#3b2a20",
-        "episode": "H2-E040"
-      },
+      "raid_soldier": { "name": "Raid soldier", "style": "crop", "color": "#3b2a20", "episode": "H2-E040" },
       "girl_in_the_red_coat": {
-        "name": "Girl in the red coat",
-        "style": "twin_braids",
-        "color": "#3b2a20",
-        "episode": "H2-E040"
+        "name": "Girl in the red coat", "style": "twin_braids", "color": "#3b2a20", "episode": "H2-E040"
       },
-      "loadmaster": {
-        "name": "The loadmaster",
-        "style": "crop",
-        "color": "#2b2b2b",
-        "episode": "H2-E040"
-      },
+      "loadmaster": { "name": "The loadmaster", "style": "crop", "color": "#2b2b2b", "episode": "H2-E040" },
       "minister_s_daughter": {
-        "name": "The minister's daughter",
-        "style": "long_wavy",
-        "color": "#4a2818",
-        "episode": "H2-E040"
+        "name": "The minister's daughter", "style": "long_wavy", "color": "#4a2818", "episode": "H2-E040"
       },
-      "mother_red_coat": {
-        "name": "Her mother",
-        "style": "tight_curls",
-        "color": "#1b1b1b",
-        "episode": "H2-E040"
-      },
-      "girl": {
-        "name": "The girl",
-        "style": "curly_topknot",
-        "color": "#3b2a20",
-        "episode": "H2-E040"
-      },
+      "mother_red_coat": { "name": "Her mother", "style": "tight_curls", "color": "#1b1b1b", "episode": "H2-E040" },
+      "girl": { "name": "The girl", "style": "curly_topknot", "color": "#3b2a20", "episode": "H2-E040" },
       "granddaughter": {
-        "name": "His granddaughter",
-        "style": "high_ponytail",
-        "color": "#4e3629",
-        "episode": "H2-E040"
+        "name": "His granddaughter", "style": "high_ponytail", "color": "#4e3629", "episode": "H2-E040"
       }
     },
     "H2-E037": {
       "marisol_sol_vega": {
-        "name": "Marisol 'Sol' Vega",
-        "style": "twin_braids",
-        "color": "#141414",
-        "episode": "H2-E037"
+        "name": "Marisol 'Sol' Vega", "style": "twin_braids", "color": "#141414", "episode": "H2-E037"
       }
     },
     "H2-E041": {
-      "talia_brooks": {
-        "name": "Talia Brooks",
-        "style": "low_bun",
-        "color": "#6b4226",
-        "episode": "H2-E041"
-      },
-      "ruth": {
-        "name": "Ruth",
-        "style": "long_straight",
-        "color": "#141414",
-        "episode": "H2-E041"
-      },
-      "nurse": {
-        "name": "Nurse",
-        "style": "tousled_pixie",
-        "color": "#2b2018",
-        "episode": "H2-E041"
-      },
-      "dana": {
-        "name": "Dana",
-        "style": "high_ponytail",
-        "color": "#a0703c",
-        "episode": "H2-E041"
-      },
-      "rosie": {
-        "name": "Rosie",
-        "style": "twin_braids",
-        "color": "#a0703c",
-        "episode": "H2-E041"
-      },
+      "talia_brooks": { "name": "Talia Brooks", "style": "low_bun", "color": "#6b4226", "episode": "H2-E041" },
+      "ruth": { "name": "Ruth", "style": "long_straight", "color": "#141414", "episode": "H2-E041" },
+      "nurse": { "name": "Nurse", "style": "tousled_pixie", "color": "#2b2018", "episode": "H2-E041" },
+      "dana": { "name": "Dana", "style": "high_ponytail", "color": "#a0703c", "episode": "H2-E041" },
+      "rosie": { "name": "Rosie", "style": "twin_braids", "color": "#a0703c", "episode": "H2-E041" },
       "instructor": {
-        "name": "The training instructor",
-        "style": "blunt_bob",
-        "color": "#3b2a20",
-        "episode": "H2-E041"
+        "name": "The training instructor", "style": "blunt_bob", "color": "#3b2a20", "episode": "H2-E041"
       }
+    },
+    "H2-E042": {
+      "maren": { "name": "Maren", "style": "high_ponytail", "color": "#b55228", "episode": "H2-E042" },
+      "dax": { "name": "Dax", "style": "short_curls", "color": "#18181a", "episode": "H2-E042" },
+      "nora": { "name": "Nora", "style": "sleek_bob", "color": "#151618", "episode": "H2-E042" },
+      "rafe": { "name": "Rafe", "style": "crop", "color": "#b8bcc2", "episode": "H2-E042" },
+      "rafe_s_highway_crew": {
+        "name": "Rafe's highway crew", "style": "crop", "color": "#262422", "episode": "H2-E042"
+      },
+      "old_mac": { "name": "Old Mac", "style": "swept_crop", "color": "#c9c9c4", "episode": "H2-E042" }
     }
   }
 }

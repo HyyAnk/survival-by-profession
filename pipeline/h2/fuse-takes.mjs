@@ -121,6 +121,28 @@ const VEH_FUSE = new Set(["vehicle", "tractor"]);
 const VEH_RANGES = new Set(["run", "reverse", "beacon", "lights", "brake", "smoke", "on", "siren", "horn", "hazard", "wipers"]); // [[t0, t1]] windows
 const VEH_FREE = new Set(["x", "y", "moves", "path", "legs", "face", "at", "until", "z"]); // merged by position / time, not compared
 const MELEE_KEYS = ["strike", "combo", "fend", "pin", "trip", "takedown", "clinch", "slam"];
+// crowd keys of a LATER take member (look-fix round 2, 2026-12-03, H2-E041: its crowd look / jerk / restless were dropped — the master kept
+// the first member's): phase-level keys go on that member's phase (engine crowdPhases: a phase inherits the crowd's base, not the phase
+// before), timed lists replace the earlier members' entries from the boundary on, a `react` the master has none of starts on the take
+// clock, a drawn-identity key that changes (or a crowd standing somewhere else than the take has it) keeps the cut
+const CROWD_PHASE_KEYS = ["pose", "panic", "expr", "amp", "cycle", "restless"];
+const CROWD_TIMED = ["look", "jerk", "freeze"];
+const CROWD_FIXED = ["ground", "scale", "seats", "view", "who", "species"];
+const tOfTimed = (e) => (typeof e === "number" ? e : Array.isArray(e) ? e[0] : (e && e.at) || 0);
+function shiftTimed(e, off) {
+  if (typeof e === "number") return r3(e + off);
+  if (Array.isArray(e)) return e.map((v, i) => (i < 2 && typeof v === "number" ? r3(v + off) : v)); // freeze [a, b]
+  return e && typeof e === "object" ? { ...e, at: r3((e.at || 0) + off) } : e;
+}
+// where a crowd's members stand at take time T by its own moves (area centre, then each move phase's target); null = scattered / unknown
+function crowdWhere(C, T) {
+  const a = C.area || [200, 700, 1700, 900];
+  let p = [(a[0] + a[2]) / 2, (a[1] + a[3]) / 2];
+  const moveTo = (b, g) => { if (!/^(move|pour)$/.test(b || "") || !g) return; if (g.away || g.paths) p = null; else if (Array.isArray(g.to) && p) p = [g.to[0], g.to[1] ?? p[1]]; };
+  moveTo(C.behavior, C.go);
+  for (const q of [...(C.phases || [])].sort((x, y) => (x.at || 0) - (y.at || 0))) { if ((q.at || 0) > T + 1e-3) break; if (q.behavior === "swarm" || q.paths || q.heave) return null; moveTo(q.behavior, q.go); }
+  return p;
+}
 // planned hidden at its shot's start (`hidden`, or a `hide` step at 0): the planned `show` later is its entry, never a pop
 const startsHidden = (a) => !!a.hidden || (a.do || []).some((q) => q && q.hide && (q.t ?? 0) <= 0.02);
 // round 3 (E040 sh_s2_041 fam_dad / mom / k1): planned `hidden` + a `show` in the shot's first 0.1 s is visible from the cut — standalone a
@@ -518,12 +540,23 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
       if (JSON.stringify(a.prop ?? null) !== JSON.stringify(prevEnd.prop ?? null) && a.prop !== undefined) {
         newSteps.push({ t: r3(m.off), prop: a.prop });
       }
-      // Expression change
-      if (a.expr && a.expr !== prevEnd.expr) {
-        newSteps.push({ t: r3(m.off), expr: a.expr });
-      }
       // Facing change — NEVER emit if actor has a go / strike / combo / gunfire / face step within 1.25 s (avoids FLIP)
       const shiftedDo = (a.do || []).map((q) => shiftStep(q, m.off, m.d, kmap));
+      // Expression change. Round 2 (2026-12-03, H2-E041 sh_s10_024): a `feel` step at the shot's start sets the face over the actor's
+      // own `expr` (motion 28) — but an expr step at the SAME time wins over the feel's, so the take's step goes in just before it
+      // A top-level `feel` on this shot's copy (H2-E041 sh_s1_152_1) is the same thing at its start: it rides on the take as a step when the
+      // take's feel differs; when the take already has that feel, the feel keeps the face and the copy's `expr` is not stepped over it
+      let feelSame = false;
+      if (a.feel !== undefined) {
+        let fv = M.actor.feel;
+        for (const q of M.actor.do) if (q && typeof q.t === "number" && q.t <= m.off + 1e-3 && q.feel !== undefined) fv = q.feel;
+        feelSame = JSON.stringify(fv ?? null) === JSON.stringify(a.feel ?? null) && !!a.feel && !(typeof a.feel === "object" && a.feel.expr === false); // a feel with expr: false leaves the face to `expr`
+        if (!feelSame && !shiftedDo.some((q) => q && q.feel !== undefined && typeof q.t === "number" && q.t <= m.off + 1e-3)) newSteps.push({ t: r3(m.off), feel: clone(a.feel) });
+      }
+      if (a.expr && a.expr !== prevEnd.expr && !feelSame) {
+        const feel0 = a.feel !== undefined || shiftedDo.some((q) => q && q.feel !== undefined && typeof q.t === "number" && q.t <= m.off + 1e-3);
+        newSteps.push({ t: feel0 ? r3(Math.max(0, m.off - 0.001)) : r3(m.off), expr: a.expr });
+      }
       // round 3 (E040 fight-read FLIP: mercer sh_s1_021 8.48 → 9.53, you sh_s3_018 2.80 → 3.69): a cut used to hide a turn back at the
       // start of the next shot; inside a take two turns within 1.2 s are a spin on the spot. Hold the planned turn until 1.25 s after the
       // last one when that still lands before the figure's next action in this shot.
@@ -688,6 +721,8 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
 
   // 4. Crowds — merge matching crowds across shots into ONE continuous crowd with `phases` and shifted `kill` waves (ZERO seed teleports!)
   const masterCrowds = [];
+  const notes = []; // round 2: what a later member planned that the take shows otherwise without a cut (report `notes`)
+  const reactRaw = new WeakMap(); // round 2: a crowd's `react` as its shot wrote it (before the take-clock shift) — copies of it are no change
   for (const m of measured) {
     const cList = m.s.stage.crowd || [];
     for (let ci = 0; ci < cList.length; ci++) {
@@ -702,19 +737,64 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
             C.kill = ks.map((W) => ({ ...W, at: r3((W.at || 0) + m.off) }));
           }
           if (C.at == null) C.at = r3(m.off);
+          // round 2 (2026-12-03): its heads turning / jerks / freezes / reaction on the take clock too
+          for (const k of CROWD_TIMED) if (Array.isArray(C[k])) C[k] = C[k].map((e) => shiftTimed(e, m.off));
+          if (C.react && typeof C.react === "object" && typeof C.react.at === "number") { const raw = JSON.stringify(C.react); C.react = { ...C.react, at: r3(C.react.at + m.off) }; reactRaw.set(C, raw); }
         }
         masterCrowds.push(C);
       } else {
         const MC = masterCrowds[ci];
         if (MC.kind === C.kind && (MC.mix || "") === (C.mix || "") && (MC.layer || "") === (C.layer || "")) {
+          // round 2: what the take cannot show for this member keeps the cut — another drawn identity, a reaction the master already has
+          // another of (a crowd planned somewhere the take's crowd is not is only a report note, below)
+          // (the cut piece after it is fused again on its own: the master adopts the value so the next members are not cut a second time)
+          for (const k of CROWD_FIXED) if (C[k] !== undefined && JSON.stringify(C[k]) !== JSON.stringify(MC[k] ?? null)) { addSplit(m.j, `crowd-${k}:${ci}`); MC[k] = clone(C[k]); }
+          if (C.react !== undefined && JSON.stringify(C.react) !== (reactRaw.get(MC) ?? JSON.stringify(MC.react ?? null))) {
+            if (MC.react == null && C.react && typeof C.react === "object") { MC.react = typeof C.react.at === "number" ? { ...C.react, at: r3(C.react.at + m.off) } : clone(C.react); reactRaw.set(MC, JSON.stringify(C.react)); }
+            else { addSplit(m.j, `crowd-react:${ci}`); MC.react = clone(C.react); reactRaw.delete(MC); }
+          }
+          {
+            const was = crowdWhere(MC, m.off - 0.01), a = C.area;
+            if (was && Array.isArray(a)) {
+              const want = [(a[0] + a[2]) / 2, (a[1] + a[3]) / 2];
+              // not a cut (E040: most re-drawn areas are a wave the take's crowd already walks into): a note in the report for the planner
+              if (Math.hypot(was[0] - want[0], was[1] - want[1]) > Math.max(80, 0.5 * Math.abs(a[2] - a[0]))) notes.push({ at: m.s.id, why: `crowd[${ci}] planned at ${Math.round(want[0])},${Math.round(want[1])}, the take's crowd stands at ${Math.round(was[0])},${Math.round(was[1])} (seed / members of ${runShots[0].id})` });
+            }
+          }
           // Merge shot j's movement into MC.phases (keeping MC's original seed & members — ZERO teleport!)
           const phase = { at: r3(m.off), behavior: C.behavior || MC.behavior || "still" };
           if (C.go) phase.go = C.go;
           if (C.face) phase.face = C.face;
           if (C.gait) phase.gait = C.gait;
-          (MC.phases ||= []).push(phase);
+          // round 2: the member's own pose / panic / expr / amp / cycle / restless (a phase inherits the crowd's base, not the phase before)
+          const own = {};
+          for (const k of CROWD_PHASE_KEYS) if (C[k] !== undefined && JSON.stringify(C[k]) !== JSON.stringify(MC[k] ?? null)) own[k] = C[k];
+          Object.assign(phase, own);
+          // round 2 (Part 1 fix agent, sh_s1_203_2 → sh_s1_204): a member's BASE behavior that is only the copied resting state (idle /
+          // still / none, or the crowd's own base) must not stop a crowd still running a move / pour / swarm / follow / paths at the old cut
+          // — the run goes on; the member's own `go` or a real behavior change (bang, seat_drop …), or its own phases, still apply
+          const run = (() => {
+            let P = { behavior: MC.behavior, go: MC.go, at: 0 };
+            for (const q of [...(MC.phases || [])].sort((x, y) => (x.at || 0) - (y.at || 0))) if ((q.at || 0) <= m.off + 1e-3) P = q;
+            if (/^(swarm|follow|paths|heave)$/.test(P.behavior || "") || P.paths || P.heave) return P;
+            if (!/^(move|pour)$/.test(P.behavior || "") || !P.go) return null;
+            const end = (P.at || 0) + (P.go.at || 0) + (P.go.dur || 4) * 1.15 + (MC.stagger || 0);
+            return m.off < end - 0.05 ? P : null;
+          })();
+          const restOnly = !C.behavior || /^(idle|still)$/.test(C.behavior) || C.behavior === MC.behavior;
+          const ownMoving = Object.keys(own).filter((k) => k !== "restless"); // restless only lives on idle phases
+          if (run && restOnly && !C.go && !ownMoving.length) {
+            notes.push({ at: m.s.id, why: `crowd[${ci}] keeps its running ${run.behavior || "move"} from ${r2(run.at || 0)} s (this shot's base "${C.behavior || "none"}" not applied at the boundary)` });
+          } else (MC.phases ||= []).push(phase);
           if (Array.isArray(C.phases)) {
-            for (const p of C.phases) MC.phases.push({ ...p, at: r3((p.at || 0) + m.off) });
+            MC.phases ||= [];
+            for (const p of C.phases) MC.phases.push({ ...own, ...p, at: r3((p.at || 0) + m.off) });
+          }
+          // round 2: the member's heads turning / jerks / freezes replace the earlier members' entries from the boundary on
+          for (const k of CROWD_TIMED) {
+            if (!Array.isArray(C[k])) continue;
+            const keep = (Array.isArray(MC[k]) ? MC[k] : []).filter((e) => tOfTimed(e) < m.off - 1e-3).map((e) => (k === "freeze" && Array.isArray(e) && e[1] > m.off ? [e[0], r3(m.off), ...e.slice(2)] : e));
+            MC[k] = [...keep, ...C[k].map((e) => shiftTimed(e, m.off))];
           }
           if (C.kill) {
             const ks = Array.isArray(C.kill) ? C.kill : [C.kill];
@@ -965,7 +1045,7 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
     return { ok: false, err: `engine error: ${String(e && e.message || e).slice(0, 120)}` };
   }
 
-  return { ok: true, masterId, totalDur, masterStage, ids: runShots.map((s) => s.id), bridges: trace };
+  return { ok: true, masterId, totalDur, masterStage, ids: runShots.map((s) => s.id), bridges: trace, notes };
 }
 
 // PRE-ROLL (2026-11-28): how far back into the shot before a bridge walk may start, and when a figure's last step there is over
@@ -1049,7 +1129,7 @@ export function applyFuseTakes(dir, plan, opts = {}) {
 
   // pre-roll bridge walks into the shot before (2026-11-28): opt-in per episode (cast.json `fuse_preroll: 1`) or by the caller
   const preroll = opts.preroll ?? !!cast.fuse_preroll;
-  const rep = { runs: runs.length, fused: 0, shotsFused: 0, failed: [], splits: [], items: [] };
+  const rep = { runs: runs.length, fused: 0, shotsFused: 0, failed: [], splits: [], items: [], notes: [] };
   if (opts.trace) rep.bridges = [];
   const queue = [...runs];
   while (queue.length) {
@@ -1090,6 +1170,7 @@ export function applyFuseTakes(dir, plan, opts = {}) {
     }
     rep.fused++;
     if (rep.bridges && res.bridges) rep.bridges.push(...res.bridges);
+    if (res.notes && res.notes.length) rep.notes.push(...res.notes);
     rep.shotsFused += run.length;
     rep.items.push({
       master: res.masterId,
@@ -1106,7 +1187,7 @@ export function applyFuseTakes(dir, plan, opts = {}) {
   rep.items.sort((p, q) => (byIdStart.get(p.master) ?? 0) - (byIdStart.get(q.master) ?? 0));
   if (opts.report !== false) writeJson(path.join(dir, "h2", "fuse_report.json"), rep);
   if (!opts.quiet) {
-    log(`fuse-takes (Master Take compiler): ${rep.fused} takes (${rep.shotsFused} shots → ${rep.fused} continuous stages) from ${rep.runs} runs${rep.splits.length ? ` · ${rep.splits.length} cut(s) kept against pop-ins` : ""}${rep.failed.length ? ` · ${rep.failed.length} skipped` : ""}${opts.report === false ? "" : " → h2/fuse_report.json"}`);
+    log(`fuse-takes (Master Take compiler): ${rep.fused} takes (${rep.shotsFused} shots → ${rep.fused} continuous stages) from ${rep.runs} runs${rep.splits.length ? ` · ${rep.splits.length} cut(s) kept against pop-ins` : ""}${rep.failed.length ? ` · ${rep.failed.length} skipped` : ""}${rep.notes.length ? ` · ${rep.notes.length} crowd note(s) (report notes)` : ""}${opts.report === false ? "" : " → h2/fuse_report.json"}`);
     for (const f of rep.failed) log(`  ! SKIP ${f.id} (${f.count}sh ${f.plate}): ${f.err}`);
   }
   return rep;

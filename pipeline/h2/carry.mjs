@@ -58,6 +58,26 @@ function fallStep(D, pd) {
 
 function inRect(r, x, y, h, m = 40) { return x > r[0] - m && x < r[2] + m && y > r[1] - m && y - h < r[3] + m; }
 
+// Master Take followers = the master's stage (look-fix round 2, 2026-12-03, H2-E041: 88 followers differed). build.mjs mounts a take's
+// MASTER stage once for the whole take, but the carry into the take (its entry boundary) and the carried-state helpers write into one shot's
+// copy only — a follower kept the stage as fuse-takes wrote it, so its preview / still / gate showed another picture than the build. Every
+// follower gets the master's stage again; its own take window (`time`, `take`) and gate-only fields stay. (The carried camera glide runs on the
+// stage clock — t < glide only at the take's start — so a follower's copy of `stage.carry` draws nothing.)
+const TAKE_OWN = ["time", "take", "framing", "nearOk", "dirOk", "dirWhy", "note"];
+export function syncTakeFollowers(plan, only = null) {
+  const masters = new Map();
+  for (const s of plan.shots) if (s.stage && s.stage.take && s.stage.take.idx === 0) masters.set(s.stage.take.master || s.id, s);
+  let n = 0;
+  for (const f of only || plan.shots) {
+    const T = f.stage && f.stage.take, M = T && T.idx > 0 ? masters.get(T.master) : null;
+    if (!M) continue;
+    const st = JSON.parse(JSON.stringify(M.stage));
+    for (const k of TAKE_OWN) { if (f.stage[k] !== undefined) st[k] = f.stage[k]; else delete st[k]; }
+    if (JSON.stringify(st) !== JSON.stringify(f.stage)) { f.stage = st; n++; }
+  }
+  return n;
+}
+
 export function stripCarry(plan) {
   let n = 0;
   for (const t of plan.shots) {
@@ -206,10 +226,12 @@ function carryTurn(plan, isStage, rep) {
     for (const a of s.stage.actors || []) {
       const b = base(a.who); if (!b || b === "generic" || /^g\d+$/.test(b) || b.startsWith("animal:")) continue; // nameless people: no identity to keep
       const own = (a.do || []).some((q) => q && q.turn);
-      const T = turnedIn.get(b);
+      // identity = the actor key (guide/turning.md: carry follows the key) — one cast entry can stand for several people
+      // (H2-E041 `calder_s_men` = four men as variants @b / @c / @d: one turning must not turn the other three)
+      const who = b + "|" + (a.key || ""), T = turnedIn.get(who);
       if (T && !own && !a.turned && !/@dead\b/.test(String(a.who)) && !/memory|recap|flash/.test(look) && !(T.take && s.stage.take && T.take === s.stage.take.master))
         rep.items.push({ code: "STATE", prev: T.id, next: s.id, at: r1(s.start || 0), msg: `${idOf(a)} turned in ${T.id} but stands living here — add \`turned: true\` (or use \`${b}@dead\`)` });
-      if (own && !T) turnedIn.set(b, { id: s.id, take: s.stage.take ? s.stage.take.master : null });
+      if (own && !T) turnedIn.set(who, { id: s.id, take: s.stage.take ? s.stage.take.master : null });
     }
   }
 }
@@ -257,6 +279,8 @@ export function applyCarry(dir, plan, opts = {}) {
   for (let i = 1; i < shots.length; i++) {
     const prev = shots[i - 1], next = shots[i];
     if (!isStage(prev) || !isStage(next)) continue;
+    // look-fix round 2: a take's last shot ends as the build draws it — on the master's (carried) stage, not its own older copy
+    if (prev.stage.take && prev.stage.take.idx > 0) syncTakeFollowers(plan, [prev]);
     if (sameTake(prev, next)) { rep.boundaries++; rep.carried++; continue; } // Master Take (owner 2026-11-27): already ONE continuous stage
     if (prev.stage.plate !== next.stage.plate || prev.scene !== next.scene || prev.segment !== next.segment) continue;
     if (Math.abs((next.start ?? 0) - (prev.end ?? 0)) > 0.12) continue;
@@ -269,6 +293,8 @@ export function applyCarry(dir, plan, opts = {}) {
     try {
     // the previous shot as it ends (mounted from its own, already carried, stage)
     const pd = durOf(prev);
+    // a take member: its actors' steps run on the TAKE clock, so its end is offset + pd there (2026-12-03, H2-E041 sh_s1_147_2)
+    const pT = (prev.stage.take && prev.stage.time ? (+prev.stage.time.offset || 0) : 0) + pd;
     const SP = mount(prev);
     E.render(SP, pd - 1 / 30, (prev.start || 0) + pd - 1 / 30);
     const pc = camRect(SP);
@@ -283,7 +309,7 @@ export function applyCarry(dir, plan, opts = {}) {
     // a body that died in the shot before never matches a figure that STANDS at the start of this one (the planner re-used its key
     // for a new dead one): the body stays on the floor (kept below) and the standing one has to come in like anyone new
     const startsDown = (a) => (a.do || []).some((q) => q.down && (q.t ?? 0) <= 0.05);
-    const ok = (P, a) => { const D = downAt(P, pd); return !(D && !D.alive && !startsDown(a)); };
+    const ok = (P, a) => { const D = downAt(P, pT); return !(D && !D.alive && !startsDown(a)); };
     const findPrev = (a) => {
       let A = prevList.find((P) => idOf(P) === idOf(a) && !used.has(P) && ok(P, a));
       if (!A) { const c = prevList.filter((P) => base(P.who) === base(a.who) && !used.has(P) && ok(P, a)); const n2 = acts.filter((q) => base(q.who) === base(a.who)).length; if (c.length === 1 && n2 === 1) A = c[0]; }
@@ -300,10 +326,10 @@ export function applyCarry(dir, plan, opts = {}) {
       }
       used.add(A); pairs.push([A, a]);
       // turn pass (motion 53, guide/turning.md): it ended the shot before turned → it starts this one turned (same key, same dead fill)
-      if (turnedEnd(A, pd) && !deadPlanned(a)) { a.turned = A._tn53.bite ? { bite: A._tn53.bite } : true; changed++; add("TURNED", prev, next, `${idOf(a)} turned in ${prev.id}: \`turned\` written on this shot's actor`); }
+      if (turnedEnd(A, pT) && !deadPlanned(a)) { a.turned = A._tn53.bite ? { bite: A._tn53.bite } : true; changed++; add("TURNED", prev, next, `${idOf(a)} turned in ${prev.id}: \`turned\` written on this shot's actor`); }
       const P = A.cur; if (!P || P.hidden || !Number.isFinite(P.x)) continue;
       const N = SN.actors[idOf(a)], Q = N && N.cur ? N.cur : { x: a.x, y: a.y, face: a.face, pose: a.pose };
-      const dead = downAt(A, pd);
+      const dead = downAt(A, pT);
       const nDown = startsDown(a);
       const keepY = !(a.ground || A.ground);
       const dx = P.x - Q.x, dy = keepY ? P.y - Q.y : 0, d = Math.hypot(dx, dy);
@@ -311,7 +337,7 @@ export function applyCarry(dir, plan, opts = {}) {
         if (!nDown) { add("STATE", prev, next, `${idOf(a)} was knocked down in ${prev.id} but stands at the start of this shot — give it a rise`); continue; }
         if (d > 2) { a.x = Math.round(P.x); if (keepY) a.y = Math.round(P.y); }
         // still falling at the cut: the fall goes on instead of the body snapping flat
-        const F = fallStep(dead, pd);
+        const F = fallStep(dead, pT);
         if (F.t < 0) { a.do = [F, ...(a.do || []).filter((q) => !(q.down && (q.t ?? 0) <= 0.05))]; a.pose = P.pose || a.pose; }
         changed++;
         continue;
@@ -372,13 +398,13 @@ export function applyCarry(dir, plan, opts = {}) {
       if (used.has(A) || !shown(A) || !Number.isFinite(A.cur.x) || A.ride || A.seat || A.rideOn) continue;
       if (!inRect(pc.r, A.cur.x, A.cur.y, hOf(A))) continue;
       const raw = (prev.stage.actors || []).find((r) => idOf(r) === idOf(A)) || {};
-      const dead = downAt(A, pd);
+      const dead = downAt(A, pT);
       let key = A.key || A.who; while (acts.some((q) => idOf(q) === key)) key += "_c";
       const keep = { who: A.who, key };
       for (const k of ["prop", "prop2", "loadout", "body_add", "body_hide", "body_off", "s", "scale", "dress", "head", "view", "offWalk", "ground", "sink", "z", "nofight"]) if (raw[k] !== undefined) keep[k] = JSON.parse(JSON.stringify(raw[k]));
-      Object.assign(keep, { x: Math.round(A.cur.x), y: Math.round(A.cur.y), face: numFace(A.cur.face) || 1, pose: poseStr(A.cur.pose) || "stand", expr: dead && !dead.alive ? "eyes_closed" : A.cur.expr || raw.expr, do: dead ? [fallStep(dead, pd)] : [], _carry: 1 });
+      Object.assign(keep, { x: Math.round(A.cur.x), y: Math.round(A.cur.y), face: numFace(A.cur.face) || 1, pose: poseStr(A.cur.pose) || "stand", expr: dead && !dead.alive ? "eyes_closed" : A.cur.expr || raw.expr, do: dead ? [fallStep(dead, pT)] : [], _carry: 1 });
       if (dead) keep.idle = false;
-      if (turnedEnd(A, pd)) keep.turned = A._tn53.bite ? { bite: A._tn53.bite } : true; // turn pass (motion 53): kept as the dead one it became
+      if (turnedEnd(A, pT)) keep.turned = A._tn53.bite ? { bite: A._tn53.bite } : true; // turn pass (motion 53): kept as the dead one it became
       acts.push(keep); kept.push(keep.key); changed++;
       const zombie = /zombie/.test(String(keep.expr || "")) || /^(dead|zombie|z_)/.test(base(A.who)) || !!keep.turned;
       if (!dead && zombie) add("DEAD_IDLE", prev, next, `${idOf(A)} (a live dead one) was in the frame at the end of ${prev.id}; kept standing — give it something to do in this shot`);
@@ -458,6 +484,7 @@ export function applyCarry(dir, plan, opts = {}) {
   carryPush(E, plan, durOf, isStage, rep);
   carryHide(E, plan, durOf, isStage, rep);
   carryTurn(plan, isStage, rep);
+  rep.takeSync = syncTakeFollowers(plan);
   if (opts.report !== false) writeJson(path.join(dir, "h2", "carry_report.json"), rep);
   const by = {}; for (const it of rep.items) by[it.code] = (by[it.code] || 0) + 1;
   if (!opts.quiet) {

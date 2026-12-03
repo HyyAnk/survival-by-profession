@@ -85,6 +85,8 @@ for (const s of shots) {
         if (pushDown(S, ob, t)) continue; // E039 backlog: a plates_meta pushable / pushable object of the same name pushed over earlier in the shot
         if (plans.some((P) => P.A === A && P.ob.name === ob.name && t >= P.tA - 0.25 && t <= P.t1 + 0.35)) continue;
         if (c.down || c.haul) continue;
+        // H2-E041 (2026-12-02): the dead come over a low door sill on their bellies (kind "sill", a lip, not a wall) — they cannot `cross`
+        if (ob.kind === "sill" && A.spec && A.spec.kind === "zombie") continue;
         const k = A.key + "|" + ob.name; if (said.has(k)) continue; said.add(k);
         add("THROUGH", s, A.key, `walks through ${ob.name} (${ob.kind}) at ${t.toFixed(1)} s — write \`cross: { obstacle: "${ob.name}" }\`, go round it or through an open gap`);
       }
