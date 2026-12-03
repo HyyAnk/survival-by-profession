@@ -279,6 +279,14 @@
         "name": "Rafe's highway crew", "style": "crop", "color": "#262422", "episode": "H2-E042"
       },
       "old_mac": { "name": "Old Mac", "style": "swept_crop", "color": "#c9c9c4", "episode": "H2-E042" }
+    },
+    "H2-E043": {
+      "iris": { "name": "Iris", "style": "low_bun", "color": "#151515", "episode": "H2-E043" },
+      "sofia": { "name": "Sofia", "style": "dutch_plait", "color": "#9c3f1c", "episode": "H2-E043" },
+      "greer": { "name": "Greer", "style": "tight_curls", "color": "#a8a59e", "episode": "H2-E043" },
+      "agnes": { "name": "Agnes", "style": "curly_bun", "color": "#eeeae2", "episode": "H2-E043" },
+      "ines": { "name": "Ines", "style": "sleek_bob", "color": "#c9ccd0", "episode": "H2-E043" },
+      "ship_s_doctor": { "name": "Ship's doctor", "style": "high_ponytail", "color": "#a8a59e", "episode": "H2-E043" }
     }
   }
 }
