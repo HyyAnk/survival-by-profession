@@ -1858,15 +1858,23 @@ need motion ≥ 54 (`h2/cast.json motion` or the shot's `stage.motion: 54`).
 
 ## H2-E043 pass A — sailor kit (2026-12-04, no motion level, opt-in)
 Rig `channel/h2/src/rig/99zp_e043a_props.js`, stage `99zp_e043a_1ship.js` (rope_flake) + `99l_writing.js` (the `paint_stick` tool).
-- **BODY `binoculars_strap`** `{ color? ("#1d1f22"), strap? }` — binoculars on a neck strap on the chest (side: one barrel in profile, front: both
-  barrels); hidden while a hand holds `binoculars`. Replaces a `camera_strap` stand-in (cast.json is the main session's job).
+- **BODY `binoculars_strap`** `{ color? ("#1d1f22"), strap? }` — binoculars on a neck strap on the chest (front: both barrels side by side; side,
+  fix round 2026-12-04: the pair in profile, longer than tall — two slim tubes, the far one offset up + forward in a lighter tone so its edge
+  reads, round eyepiece cups at the chest end, lens lines at the front: no longer one dark "camera" box on small figures); hidden while a hand
+  holds `binoculars`. Replaces a `camera_strap` stand-in (cast.json is the main session's job).
+- **BODY `rope_coil` `style: "loop"`** (fix round 2026-12-04, opt-in) — a real coil of rope over one shoulder: four round rings stacked from the
+  shoulder down to the opposite hip, white rope (`color`, `color2` = alternate rings) with a thin ink outline, `wrap` = the binding where the loops
+  gather at the shoulder; rounder from the front, a little edge-on from the side. `{ "type": "rope_coil", "style": "loop", "color": "#f2efe6",
+  "color2": "#d6d1c2", "wrap": "#8a8578" }` (the hero's mooring line). Without `style` the old bandolier bundle (climbing rope) exactly as before;
+  `slip_off` / `wear` work the same.
 - **PROP `marlinspike`** `{ color? ("#b9c0c6"), lanyard? ("#c8b07a" | false), reverse?, lying? }` — a sailor's steel spike: a melee weapon of the
   `spike` family (`MATRIX.WEAPON.marlinspike = { fam: "spike", len: 14 }`, fight-matrix entry `marlinspike`, MELEE): the podger's blows
   (`spike_thrust` / `spike_hook` / `spike_up` …), one hand (hand 1), `twin_guard` ready.
 - **PROP `paint_stick`** `{ color? }` — a solid paint marker; as the `writing` tool `"tool": "paint_stick"` it lays a thick white stroke (white
   crosses on doors: `{ "type": "writing", "surface": "door", "tool": "paint_stick", "text": "X", "quad": […], "writer": "you", "write": [0.6, 2.6] }`).
-- **FACEWEAR `hood_shadow` `face: "hidden"`** — the shadow fills the whole face opening (no eyes, no mouth, no grey-green skin showing):
-  `"face": [{ "type": "hood_shadow", "face": "hidden" }]` (Pavel); without it the old translucent shade.
+- **FACEWEAR `hood_shadow` `face: "hidden"`** — the shadow fills the whole face opening, fully opaque (fix round 2026-12-04), and that actor
+  draws NO face features at all — eyes, blink, mouth, talking mouth, expressions, tears (the figure's face group is switched off every frame), so
+  nothing shows faintly through: `"face": [{ "type": "hood_shadow", "face": "hidden" }]` (Pavel); without it the old translucent shade.
 - **PROP `walking_stick` `color`** — the stick in that colour (`"#9aa3ab"` steel) with a dark ferrule; without `color` as before.
 - **OBJ `rope_flake`** `{ x, y, by?: "<actor>", grow: [[t, 0..1]], style?: "eights" | "coil", r? (m, 0.45), color?, feed?: true }` — rope flaked down in
   figure-eights (or coiled) on the floor, the laid part growing; `by`'s hands work at the end of the laid rope (crouch / kneel the actor yourself),
