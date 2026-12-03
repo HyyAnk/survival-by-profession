@@ -432,7 +432,8 @@ strike `pose: "auto"`).
 - **`cockpit_levers { x, y (top of the pedestal), throttle?: [[t, 0..1]] (idle → full forward), brake?: [[t, 0 | 1]] (parking brake,
   1 = set), face? (−1), n? (2), s? }`** — throttles + the parking-brake handle, side-on (give `s` ≈ 2–3 on a close cockpit plate).
 - **`slide_window { quad: [tl, tr, br, bl] (the painted side window), open?: [[t, 0..1]], dir? (1 = slides toward the tail), sky?,
-  color? }`** — the cockpit's sliding side window; **`rope_reel { x, y (under the ceiling), to: [x, y] | "<actor>" (his hand), pay?: [[t,
+  color? }`** — the cockpit's sliding side window (fix 2026-12-03: the pane slides into the wall's pocket — only the part still inside the
+  frame is drawn, the slid-out part no longer floats over the wall as an empty grey box); **`rope_reel { x, y (under the ceiling), to: [x, y] | "<actor>" (his hand), pay?: [[t,
   0..1]], color?, s? }`** — the escape-rope reel above it and the rope paying out.
 
 ### Smoke crawl (Day 47) — `room_smoke` + new steps
@@ -538,6 +539,10 @@ over the sill), knock?: [t…], mix?, seed? } (the dead claw up a SOFT slide, so
 Named actors: `{ t, slide_down: { slide, to?, gait?, carry?: true, with?: "<carrier>" } }` (Dana with Rosie on her lap, You with Sam:
 `carry` on the carrier, `with` on the one held), `{ t, slide_climb: { slide, from?, to?, dur?, slip?: [u…] } }`, `{ t, slide_fall: { slide } }`.
 Poses (rig): `evac_jump`, `evac_slide`, `evac_carry`, `evac_lap`, `evac_limp`; cycle `z_claw_up`.
+Fix 2026-12-03 (H2-E041 build look): everyone on the slide (stream, climbers, named `slide_*` actors) rides the near tube's centre line, so the
+tube in front hides only hips and legs — torso, arms and head show (it hid all but the head); the ground shadow is a flat ellipse under the
+toe only (the old band from under the door to the toe floated over the foreground as a grey box). **Plan the slope:** `foot` ≈ 1.0–1.45 × the
+door height out from `top` (slope 35–45°); a foot almost under the sill (e.g. top [1065,562] → foot [980,945], 77°) draws a near-vertical slide.
 
 ### The escape rope at the cockpit window — existing names + new poses
 The rope = the core `rope { id, from: <cockpit window px>, to: <ground px>, throw: { at, dur, arc } (dropped from the reel), sway, load? }`

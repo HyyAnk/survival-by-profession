@@ -281,14 +281,19 @@
           const lead = dir > 0 ? [Q[0], off(Q[0], u), off(Q[3], u), Q[3]] : [off(Q[1], -u), Q[1], Q[2], off(Q[2], -u)];
           cmds.push({ d: polyD(lead), fill: o.sky || "#26303d", stroke: null, sw: 0, z: 5 });
         }
-        const P = Q.map((p) => off(p, u));
-        cmds.push({ d: polyD(P), fill: o.color || "#bcd3e2", stroke: INK, sw, z: 4, op: 0.45 });
-        cmds.push({ d: polyD(P), fill: "none", stroke: "#59636c", sw: sw * 2.2, z: 3.9 });
-        const h0 = [(P[0][0] + P[3][0]) / 2 + dir * -0 + (dir > 0 ? 3 : -3) * sw, (P[0][1] + P[3][1]) / 2], hh = 6 * sw;
-        cmds.push({ d: `M${f1(h0[0])},${f1(h0[1] - hh)} L${f1(h0[0])},${f1(h0[1] + hh)}`, fill: "none", stroke: INK, sw: sw * 2, z: 3.8 });
+        // H2-E041 fix (2026-12-03, 30:02 "empty grey box right of the window"): the pane slides INTO the wall's pocket — only the part still
+        // inside the window frame is drawn (the slid-out part used to float over the painted wall as a blank grey box); its leading edge
+        // (frame bar + handle) travels with it, a fully open window shows only the opening.
+        const P = dir > 0 ? [off(Q[0], u), Q[1], Q[2], off(Q[3], u)] : [Q[0], off(Q[1], -u), off(Q[2], -u), Q[3]];
+        if (u < 0.985) {
+          cmds.push({ d: polyD(P), fill: o.color || "#bcd3e2", stroke: INK, sw, z: 4, op: 0.45 });
+          cmds.push({ d: polyD(P), fill: "none", stroke: "#59636c", sw: sw * 2.2, z: 3.9 });
+          const e0 = dir > 0 ? P[0] : P[1], e1 = dir > 0 ? P[3] : P[2], h0 = [(e0[0] + e1[0]) / 2 + dir * 3 * sw, (e0[1] + e1[1]) / 2], hh = 6 * sw;
+          cmds.push({ d: `M${f1(h0[0])},${f1(h0[1] - hh)} L${f1(h0[0])},${f1(h0[1] + hh)}`, fill: "none", stroke: INK, sw: sw * 2, z: 3.8 });
+        }
         X.pool(E, E.G, cmds);
         // the pane's glass alpha
-        const L = E.P || []; for (const p of L) if (p.getAttribute("fill") === (o.color || "#bcd3e2")) p.setAttribute("fill-opacity", 0.45);
+        const L = E.P || []; for (const p of L) p.setAttribute("fill-opacity", p.getAttribute("fill") === (o.color || "#bcd3e2") ? 0.45 : 1); // (reset: a pooled path that was the glass must not leave the sky see-through)
       },
     };
     // ---------------------------------------------------------------- rope_reel

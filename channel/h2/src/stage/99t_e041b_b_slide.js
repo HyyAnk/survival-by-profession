@@ -30,7 +30,12 @@
       if (D) { const q = t - D.at; bang = q; if (q < 0) { grow = 0; fat = 0; } else { const u = clamp(q / (D.dur * 0.55), 0, 1); grow = 1 - (1 - u) * (1 - u); fat = 0.35 + 0.65 * sm(q / D.dur) + 0.06 * Math.exp(-Math.max(0, q - D.dur) * 5) * Math.sin(q * 22); } }
       const at = (u) => { const a = 1 - u; return [a * a * tp[0] + 2 * a * u * ctl[0] + u * u * foot[0], a * a * tp[1] + 2 * a * u * ctl[1] + u * u * foot[1]]; };
       const tan = (u) => { const dx = 2 * (1 - u) * (ctl[0] - tp[0]) + 2 * u * (foot[0] - ctl[0]), dy = 2 * (1 - u) * (ctl[1] - tp[1]) + 2 * u * (foot[1] - ctl[1]), L = Math.hypot(dx, dy) || 1; return [dx / L, dy / L]; };
-      return { top: tp, top0: top, foot, ctl, at, tan, ppm, dir, H, k, rel, grow, fat, bang, len: len0, D };
+      // H2-E041 fix (2026-12-03, 27:28 / 37:5x "heads only"): whoever is ON the slide rides the near tube's centre line, not the lane's
+      // surface line — the near tube is drawn in front of them and used to cover the whole seated body up to the neck. The lift eases back
+      // to the surface over the last 12 % so the rider lands on the foot point.
+      const lift = 0.42 * ppm * Math.max(0.35, fat) * (1 - 0.55 * k) * 0.8;
+      const ride = (u) => { const p = at(u), tg = tan(u), e = u > 0.88 ? 1 - sm(clamp((u - 0.88) / 0.12, 0, 1)) : 1; return [p[0] + tg[1] * dir * lift * e, p[1] - tg[0] * dir * lift * e]; };
+      return { top: tp, top0: top, foot, ctl, at, tan, ride, lift, ppm, dir, H, k, rel, grow, fat, bang, len: len0, D };
     }
     X.slideGeo = slideGeo;
     const findSlide = (S, id) => { const ob = (S.objs || []).find((q) => q.o && q.o.type === "evac_slide" && (id == null || q.o.id === id)); return ob ? ob.o : null; };
@@ -107,7 +112,14 @@
           E.far.setAttribute("d", fp); E.farO.setAttribute("d", fp); E.far.setAttribute("stroke-width", r1(tube)); E.farO.setAttribute("stroke-width", r1(tube + 2 * sw));
           E.lane.setAttribute("fill", G.k > 0.5 ? "#d2a526" : o.color || "#e9b92c"); E.near.setAttribute("stroke", G.k > 0.5 ? "#e0b534" : o.tube || "#f7d44a"); E.nearH.setAttribute("opacity", r3(0.8 * (1 - G.k)));
           const gw = (o.w ?? 1.6) * G.ppm * 0.62; E.girt.setAttribute("d", G.rel > 0 ? "" : `M${r1(G.top0[0] - gw * 0.12 * G.dir)},${r1(G.top0[1] - gw * 0.5)} l${r1(gw * 0.3 * G.dir)},0 l0,${r1(gw)} l${r1(-gw * 0.3 * G.dir)},0 Z`);
-          E.sh.setAttribute("d", `M${r1(G.top[0] + G.dir * 6)},${r1(G.foot[1] + 3)} L${r1(end[0] + G.dir * w * 0.4)},${r1(G.foot[1] + 3)} L${r1(end[0] + G.dir * w * 0.2)},${r1(G.foot[1] + 3 + w * 0.3)} L${r1(G.top[0] + G.dir * 10)},${r1(G.foot[1] + 3 + w * 0.18)} Z`); E.sh.setAttribute("opacity", r3(0.14 * G.fat * (1 - G.rel)));
+          // H2-E041 fix (2026-12-03, 37:57 "grey semi-transparent rectangle"): the ground shadow was a hard band along the foot line from
+          // under the DOOR to the toe — the ground under the door lies further back (higher on screen), so the band floated over the
+          // foreground as a grey box. Now a flat ellipse only where the lane comes down within 0.7 m of the ground (none mid-deploy).
+          let i0 = cen.findIndex((p) => p[1] >= G.foot[1] - 0.7 * G.ppm);
+          if (i0 < 0) E.sh.setAttribute("d", "");
+          else { const xa = cen[i0][0], xb = toe[0] + G.dir * w * 0.3, rx = Math.max(Math.abs(xb - xa) / 2, 0.4 * G.ppm), ry = 0.16 * G.ppm, cx = (xa + xb) / 2, cy = G.foot[1] + 0.05 * G.ppm;
+            E.sh.setAttribute("d", `M${r1(cx - rx)},${r1(cy)} a${r1(rx)},${r1(ry)} 0 1,0 ${r1(2 * rx)},0 a${r1(rx)},${r1(ry)} 0 1,0 ${r1(-2 * rx)},0 Z`); }
+          E.sh.setAttribute("opacity", r3(0.14 * G.fat * (1 - G.rel)));
         }
         // the bang at the door
         E.puff.forEach((c, i) => { const q = G.bang; if (!on || q < 0 || q > 0.6) { c.setAttribute("opacity", 0); return; } const u = q / 0.6, a = (i / 9) * 6.283, r = (0.5 + 2.2 * u) * G.ppm; c.setAttribute("cx", r1(G.top0[0] + Math.cos(a) * r + G.dir * u * G.ppm)); c.setAttribute("cy", r1(G.top0[1] + Math.sin(a) * r * 0.7)); c.setAttribute("r", r1((0.3 + 0.9 * u) * G.ppm)); c.setAttribute("opacity", r3(0.8 * (1 - u))); });
@@ -119,8 +131,8 @@
           if (!show) { P.fg.setAttribute("opacity", 0); if (P.kid) P.kid.fg.setAttribute("opacity", 0); return; }
           const carry = !!P.kid;
           if (q < 0) { x = G.top0[0] - G.dir * 0.2 * G.ppm; y = G.top0[1]; pose = { ...POSE.stand(), arms: POSE.evac_jump().arms }; alpha = clamp((q + 0.25) / 0.12, 0, 1); z = zs - 0.5; }
-          else if (q < hop) { const u = q / hop, p = G.at(0.1 * u); x = p[0]; y = p[1] - Math.sin(u * Math.PI) * 0.7 * G.ppm; pose = POSE.evac_jump(); }
-          else if (q < hop + Ts) { const e = (q - hop) / Ts, u = 0.1 + 0.9 * Math.pow(e, 1.5), p = G.at(u); x = p[0]; y = p[1]; pose = { ...(carry ? POSE.evac_carry() : POSE.evac_slide()), rot: angAt(G, u), pivot: [0, 0] }; kid = { x, y, rot: pose.rot }; }
+          else if (q < hop) { const u = q / hop, p = G.ride(0.1 * u); x = p[0]; y = p[1] - Math.sin(u * Math.PI) * 0.7 * G.ppm; pose = POSE.evac_jump(); }
+          else if (q < hop + Ts) { const e = (q - hop) / Ts, u = 0.1 + 0.9 * Math.pow(e, 1.5), p = G.ride(u); x = p[0]; y = p[1]; pose = { ...(carry ? POSE.evac_carry() : POSE.evac_slide()), rot: angAt(G, u), pivot: [0, 0] }; kid = { x, y, rot: pose.rot }; }
           else { const q2 = q - hop - Ts, to = St.to || [G.foot[0] + G.dir * 1400, G.foot[1]], tx = to[0] + (hsh(i * 2.7) - 0.5) * (St.spread ?? 90), ty = to[1] + (hsh(i * 4.1) - 0.5) * (St.spread ?? 90) * 0.35, gait = St.run || "run", sp = (gait === "walk" ? 1.4 : 5.4) * G.ppm * (0.85 + 0.3 * hsh(i * 6.1));
             const d = Math.hypot(tx - G.foot[0], ty - G.foot[1]) || 1, up = 0.3, tr = Math.max(0, q2 - up), run = Math.min(1, (tr * sp) / d); x = lerp(G.foot[0], tx, run); y = lerp(G.foot[1], ty, run); face = Math.sign(tx - G.foot[0]) || G.dir; s = scaleAt(S.plate, y, x, o.ground) * (o.scale || 1) * (o.ppm ? ms / scaleAt(S.plate, G.foot[1], G.foot[0], o.ground) : 1);
             if (q2 < up) pose = q2 < up * 0.5 ? POSE.evac_slide() : POSE.crouch(); else if (run < 1) pose = CYCLE[(GAIT[gait] || GAIT.run).cyc]((d * run) / strideAt(gait, s) + i * 0.3); else { pose = POSE.stand(); if (!St.stay) alpha = 0; }
@@ -138,8 +150,8 @@
           else {
             let u = st.u, limp = st.slipping, dead = false;
             if (c.knock != null && t >= c.knock) { const q = t - c.knock, dn = 0.5 + (1 - c.knockU) * 0.7, e = clamp(q / dn, 0, 1); u = lerp(c.knockU, 1, e * e); limp = true; dead = true; if (e >= 1) { const p = G.at(1); x = p[0] + G.dir * (0.5 + hsh(i) * 1.2) * G.ppm; y = G.foot[1]; pose = POSE.lie_back(); face = G.dir; shut = SHUT; z = y; } }
-            if (rt != null && t >= rt && !pose) { const q = t - rt, p0 = slideGeo(o, rt, S).at(u), fall = Math.min(G.foot[1] - p0[1], 0.5 * 9.8 * G.ppm * q * q); x = p0[0] + G.dir * 0.4 * G.ppm * Math.min(1, q); y = p0[1] + fall; dead = fall >= G.foot[1] - p0[1] - 0.5; pose = dead ? POSE.lie_side() : { ...POSE.evac_limp(), rot: -40 + q * 160, pivot: [0, -40] }; face = G.dir; if (dead) { shut = SHUT; y = G.foot[1]; z = y + 3; } }
-            if (!pose) { const p = G.at(u), ang = angAt(G, u); x = p[0]; y = p[1];
+            if (rt != null && t >= rt && !pose) { const q = t - rt, p0 = slideGeo(o, rt, S).ride(u), fall = Math.min(G.foot[1] - p0[1], 0.5 * 9.8 * G.ppm * q * q); x = p0[0] + G.dir * 0.4 * G.ppm * Math.min(1, q); y = p0[1] + fall; dead = fall >= G.foot[1] - p0[1] - 0.5; pose = dead ? POSE.lie_side() : { ...POSE.evac_limp(), rot: -40 + q * 160, pivot: [0, -40] }; face = G.dir; if (dead) { shut = SHUT; y = G.foot[1]; z = y + 3; } }
+            if (!pose) { const p = G.ride(u), ang = angAt(G, u); x = p[0]; y = p[1];
               if (limp) { pose = { ...POSE.evac_limp(), rot: ang, pivot: [0, 0] }; face = G.dir; if (dead) shut = SHUT; }
               else if (st.top && o.climbers.over !== false && u < 0.2) { pose = { ...POSE.z_reach_up(), rot: -ang * 0.5, pivot: [0, 0] }; }
               else pose = { ...CYCLE.z_claw_up(st.rest ? 0.2 : st.ph), rot: -ang, pivot: [0, 0] }; }
@@ -166,10 +178,10 @@
           const c = q.slide_down || q.slide_climb || q.slide_fall, o = findSlide(S, c.slide); if (!o) { (S._e41warn || hid(S, "_e41warn", [])).push(`${A.key || "?"}: no evac_slide "${c.slide}"`); continue; }
           const T = q.t, G = slideGeo(o, T + 0.01, S), gid = `sl41:${o.id || "s"}`, px = G.ppm * 1.8;
           if (!(st.grounds || []).some((g) => g.id === gid)) { st.grounds = (st.grounds || []).concat([{ id: gid, only: true, ground: [[0, px], [2000, px]] }]); STAGE_GROUNDS = st.grounds; }
-          const zF = (o.z ?? G.foot[1] + 2) + 2, N = 4, seg = (u0, u1, dur, poseFn, ease) => { for (let k = 0; k < N; k++) { const a = lerp(u0, u1, k / N), b = lerp(u0, u1, (k + 1) / N), e0 = ease ? Math.pow(k / N, 1 / ease) : k / N, e1 = ease ? Math.pow((k + 1) / N, 1 / ease) : (k + 1) / N, p = G.at(b), ang = angAt(G, (a + b) / 2); out.push({ t: +(seg.t + dur * e0).toFixed(3), go: { to: [r1(p[0]), r1(p[1])], dur: +(dur * (e1 - e0)).toFixed(3), pose: poseFn(ang), ground: gid, ease: "none", face: seg.face } }); } seg.t += dur; };
+          const zF = (o.z ?? G.foot[1] + 2) + 2, N = 4, seg = (u0, u1, dur, poseFn, ease) => { for (let k = 0; k < N; k++) { const a = lerp(u0, u1, k / N), b = lerp(u0, u1, (k + 1) / N), e0 = ease ? Math.pow(k / N, 1 / ease) : k / N, e1 = ease ? Math.pow((k + 1) / N, 1 / ease) : (k + 1) / N, p = G.ride(b), ang = angAt(G, (a + b) / 2); out.push({ t: +(seg.t + dur * e0).toFixed(3), go: { to: [r1(p[0]), r1(p[1])], dur: +(dur * (e1 - e0)).toFixed(3), pose: poseFn(ang), ground: gid, ease: "none", face: seg.face } }); } seg.t += dur; };
           if (q.slide_down) {
             const Ts = c.dur ?? clamp(G.len / (9.5 * G.ppm), 0.9, 2.2), base = c.with ? POSE.evac_lap() : c.pose ? poseOf(c.pose) : c.carry ? POSE.evac_carry() : POSE.evac_slide(), lap = c.with ? [12, -9] : [0, 0];
-            const p0 = G.at(0.02); if (c.show !== false) out.push({ t: T - 0.02, show: true });
+            const p0 = G.ride(0.02); if (c.show !== false) out.push({ t: T - 0.02, show: true });
             out.push({ t: T - 0.01, go: { to: [r1(p0[0]), r1(p0[1])], dur: 0.001, ground: gid } }, { t: T, ground: gid }, { t: T, z: zF + (c.with ? 0.5 : 0) }, { t: T, pose: c.with ? "evac_lap" : "evac_jump", blend: 0.1 }, { t: T, face: G.dir });
             seg.t = T + 0.02; seg.face = G.dir; seg(0.02, 0.1, 0.26, () => (c.with ? "evac_lap" : "evac_jump"));
             seg(0.1, 1, Ts, (ang) => ({ ...base, rot: ang, pivot: lap }), 1.5);
@@ -178,9 +190,9 @@
             uNow = 1;
           } else if (q.slide_climb) {
             const u0 = c.from ?? 1, u1 = c.to ?? 0.06, dur = c.dur ?? 4.5, stops = [...(c.slip || []).filter((u) => u < u0 && u > u1), u1], per = dur / (stops.length + (c.slip || []).length * 0.4);
-            const pS = G.at(u0); out.push({ t: T - 0.01, go: { to: [r1(pS[0]), r1(pS[1])], dur: 0.001, ground: gid } }, { t: T, ground: gid }, { t: T, z: zF + 1 }, { t: T, face: -G.dir });
+            const pS = G.ride(u0); out.push({ t: T - 0.01, go: { to: [r1(pS[0]), r1(pS[1])], dur: 0.001, ground: gid } }, { t: T, ground: gid }, { t: T, z: zF + 1 }, { t: T, face: -G.dir });
             seg.t = T; seg.face = -G.dir; let cur = u0;
-            stops.forEach((u, k) => { const M = 8; for (let j = 0; j < M; j++) { const a = lerp(cur, u, j / M), b = lerp(cur, u, (j + 1) / M), p = G.at(b), ang = angAt(G, (a + b) / 2), d = per / M; out.push({ t: +seg.t.toFixed(3), go: { to: [r1(p[0]), r1(p[1])], dur: +d.toFixed(3), pose: { ...CYCLE.z_claw_up(j * 0.25 + 0.1), rot: -ang, pivot: [0, 0] }, ground: gid, ease: "none", face: -G.dir } }); seg.t += d; } cur = u; if (k < stops.length - 1) { seg.face = -G.dir; seg(u, 1, per * 0.4, (ang) => ({ ...POSE.evac_limp(), rot: ang, pivot: [0, 0] }), 2); cur = 1; } });
+            stops.forEach((u, k) => { const M = 8; for (let j = 0; j < M; j++) { const a = lerp(cur, u, j / M), b = lerp(cur, u, (j + 1) / M), p = G.ride(b), ang = angAt(G, (a + b) / 2), d = per / M; out.push({ t: +seg.t.toFixed(3), go: { to: [r1(p[0]), r1(p[1])], dur: +d.toFixed(3), pose: { ...CYCLE.z_claw_up(j * 0.25 + 0.1), rot: -ang, pivot: [0, 0] }, ground: gid, ease: "none", face: -G.dir } }); seg.t += d; } cur = u; if (k < stops.length - 1) { seg.face = -G.dir; seg(u, 1, per * 0.4, (ang) => ({ ...POSE.evac_limp(), rot: ang, pivot: [0, 0] }), 2); cur = 1; } });
             out.push({ t: +seg.t.toFixed(3), pose: "z_reach_up", blend: 0.25 }); uNow = u1;
           } else {
             const u0 = c.from ?? uNow, dn = c.dur ?? 0.5 + (1 - u0) * 0.7; seg.t = T; seg.face = G.dir; out.push({ t: T, face: G.dir });

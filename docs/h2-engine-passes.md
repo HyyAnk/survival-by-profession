@@ -370,6 +370,9 @@ carry boundary. The planners never ran `pop-check` (it came after them) and no b
 
 ## H2-E041 pass A — the cabin (2026-12-01, no motion level, opt-in)
 - Meal carts (`meal_cart` / `meal_cart_half` / `overhead_bin`, `brake`, `brake_cart`, `roll_cart`, `pinned`, `cart_chain`, `cargo_net`, `stage.horizon`), `stage.turbulence` (+ `thrown`, crowd `tumble` / `luggage` / `seated` / `seat_drop` / `brace`, `seats`, `loose_items`), cabin poses / `cpr` / `crash_axe` / `pike_pole` / `knife_pole` / `lap_belt`, the cabin kit (`cabin_lights`, `blinds`, `interphone`, `defib`, `ext_bracket`, `floor_hatch` + `drop_through`, `bunk_curtain`, `cockpit_levers`, `slide_window`, `rope_reel`) and the smoke-crawl steps (`crawl_sweep`, `pull_down`) — `pipeline/h2/guide/aircraft.md` "H2-E041 items — the cabin"; foley `H2Stage.E041A.events`.
+- Build-look fix 2026-12-03 (no motion level; only E041 shots with these objects change): `slide_window` pane slides into the wall pocket (no
+  floating grey box, 30:02); `evac_slide` riders ride the near tube's centre line (torso shows, not heads only, 27:28) and its ground shadow
+  is a flat ellipse under the toe (no grey band under the door, 37:57) — `99zj_e041a_2kit.js`, `99t_e041b_b_slide.js`, guide/aircraft.md.
 
 ## H2-E042 pass A + B — biker combat & big set-pieces (2026-12-02, no motion level, opt-in)
 Built on branch `e042-engine` for `H2-E042` (`Outlaw Biker`); 100 % opt-in (new names/options only — 0 diffs across 948 regression shots / 6,869 frames, 14/14 Chrome `visual-smoke` PASS, `weapon-check` 51/51 clean).
