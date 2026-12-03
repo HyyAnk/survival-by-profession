@@ -196,7 +196,7 @@ const behaviorAt = (C, t) => { let b = C.behavior; for (const p of [...(C.phases
 const WAITPOSE = /guard|_aim|^aim|ready|brace|stance|bounce|cover/;
 const poseAt = (A, t, dur) => { let p = A.pose; for (const d of [...(A.do || [])].sort((a, b) => pct(a.t, dur) - pct(b.t, dur))) { if (pct(d.t, dur) > t + 1e-6) break; if (d.pose) p = d.pose; } return typeof p === "string" ? p : (p && (p.base || p.legs)) || ""; };
 const STATICP = /bang|reach_up|climb|rest_|lie|dead|sit|sleep|hang|pinned/;
-const STATICB = /^(bang|still|lie|sit|hide|dead|bodies|sleep)$/;
+const STATICB = /^(bang|still|lie|sit|seated|hide|dead|bodies|sleep)$/; // `seated` = passenger crowds (H2-E041, gate audit 2026-12-03)
 const VEIL = /^(smoke|dust_wave|dust|steam|haze|mist|fog|dust_cloud|gas)$/;
 const parsePoly = (d) => { const n = String(d || "").match(/-?\d+(\.\d+)?/g); if (!n) return null; const p = []; for (let i = 0; i + 1 < n.length; i += 2) p.push([+n[i], +n[i + 1]]); return p.length > 2 ? p : null; };
 function underFront(g, front) { for (let n = g; n; n = n.parentNode) if (n === front) return true; return false; }
@@ -328,7 +328,7 @@ function analyseShot(s) {
   const ownBeats = {}; for (const b of P.beats) (ownBeats[b.who] = ownBeats[b.who] || []).push(b.t);
   const idle = []; // { key, cat, crowd, run, from }
   const pos = F.map((fr) => { const dead = [], alive = [], hero = []; for (const [k, f] of Object.entries(fr.figs)) { const c = (R.meta[k] || {}).cat; if (!c || !visAt(fr, f)) continue;
-    if ((c === "zact" || c === "crowdZ") && upright(f) && (deathT.get(k) ?? 1e9) > fr.t) dead.push(toM(f)); else if (c === "hero" || c === "ally" || c === "crowdH") { alive.push(toM(f)); if (c === "hero") hero.push(toM(f)); } } return { dead, alive, hero }; });
+    if ((c === "zact" || c === "crowdZ") && upright(f) && (deathT.get(k) ?? 1e9) > fr.t) dead.push(Object.assign(toM(f), { fy: f.y, fh: f.h })); else if (c === "hero" || c === "ally" || c === "crowdH") { alive.push(toM(f)); if (c === "hero") hero.push(toM(f)); } } return { dead, alive, hero }; });
   const after = s._after; // aftermath context (set by the scene pass before analysis)
   for (const [key, M] of Object.entries(R.meta)) {
     if (M.cat === "crowdZ" || M.cat === "crowdH") { const C = R.crowds[M.crowd]; if (C.freeze && C.freeze.length && false) continue; }
@@ -345,7 +345,10 @@ function analyseShot(s) {
       const g = toM(f), d = (L) => Math.min(99, ...L.map((q) => Math.hypot(q[0] - g[0], q[1] - g[1])));
       // brace (owner 2026-11-24, H2-E018 13:40): a steady ready stance (or an aim held for a clear lane) while the dead are still coming is not idle —
       // until one is on the figure (BRACE_NEAR)
-      if (M.spec && braceOn(M.spec, fr.t, dur) && d(pos[i].dead) >= BRACE_NEAR) return false;
+      // only a dead one on the figure's own floor counts as ON it: toM reads depth from the drawn height, so one on a deck below / above at
+      // the same x and scale looked "near" (H2-E041 decks, gate audit 2026-12-03) — the foot lines must be within 0.35 × height (herd check)
+      const sameFloor = (L) => L.filter((q) => q.fy == null || Math.abs(q.fy - f.y) <= 0.35 * Math.max(f.h, q.fh || 0));
+      if (M.spec && braceOn(M.spec, fr.t, dur) && d(sameFloor(pos[i].dead)) >= BRACE_NEAR) return false;
       if (live[i]) { const near = M.cat === "hero" ? d(pos[i].dead) < TH.idleNearHero : M.cat === "ally" ? fighter || d(pos[i].dead) < TH.idleArm : M.cat === "crowdH" ? d(pos[i].dead) < TH.idleArm
           : zed ? victim || d(M.cat === "crowdZ" ? pos[i].hero : pos[i].alive) < (M.cat === "crowdZ" ? TH.idleNear : TH.idleArm) : false;
         if (near) return "t"; }

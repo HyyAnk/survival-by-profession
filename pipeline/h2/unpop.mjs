@@ -15,16 +15,20 @@
 //   Anything no rule fixes (an actor continuing from an earlier shot of a fused take, a show with no room before the arrival …) is LISTED.
 //   node pipeline/h2/unpop.mjs <ep dir> [--parts 1,6] [--write] [--json out.json] [--only <shot id>,…]
 //   (no --write = the list only; backups h2/parts/_bak_unpop_pNN.json) — then: node pipeline/h2/pop-check.mjs <ep dir> --check [--part N]
+//   --part N = --parts N · --file h2/parts/<f>.json: a fragment or any part-format file laid over the parts last (pop-check --with), only
+//   its shots fixed, only that file written (backup _bak_unpop_<file> beside it)
 import fs from "node:fs";
 import path from "node:path";
 import { loadEngine, camRect } from "./engine-node.mjs";
 import { collapseTakes } from "./takes.mjs";
 import { popScan, checkPlan, openAt } from "./pop-lib.mjs";
+import { fragmentIds } from "./part-overlay.mjs";
 import { compactJson } from "../lib/common.mjs";
 
-const args = process.argv.slice(2), dir = path.resolve(args.find((a) => !a.startsWith("--")) || ".");
+const args = process.argv.slice(2), dir = path.resolve(args.find((a) => !a.startsWith("--") && !/\.json$/.test(a) && !/^[\d,]+$/.test(a)) || ".");
 const opt = (k) => { const i = args.indexOf("--" + k); return i >= 0 ? args[i + 1] : undefined; };
-const write = args.includes("--write"), only = opt("parts") ? opt("parts").split(",").map(Number) : null;
+const FILE = opt("file"), fabs = FILE && (path.isAbsolute(FILE) ? FILE : path.join(dir, FILE)), FKEY = FILE && `~with:${FILE}`;
+const write = args.includes("--write"), only = FILE ? null : (opt("parts") || opt("part")) ? (opt("parts") || opt("part")).split(",").map(Number) : null;
 const onlyIds = opt("only") ? new Set(opt("only").split(",")) : null;
 const r3 = (v) => Math.round(v * 1000) / 1000, r2 = (v) => Math.round(v * 100) / 100, R0 = Math.round;
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -33,15 +37,20 @@ const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart
 const pdir = path.join(dir, "h2", "parts");
 const files = {};
 for (const f of fs.readdirSync(pdir).filter((f) => /^p\d+\.json$/.test(f))) files[f] = JSON.parse(fs.readFileSync(path.join(pdir, f), "utf8"));
+const fragRaw = FILE ? JSON.parse(fs.readFileSync(fabs, "utf8")) : null;
+if (FILE) files[FKEY] = Array.isArray(fragRaw) ? { shots: fragRaw } : fragRaw; // laid on last: its shots win (as join-parts splices it)
 const partShot = {}; // id → { f, s } (a hand-authored take's followers point at the master shot)
 for (const [f, P] of Object.entries(files)) for (const s of P.shots || []) {
   partShot[s.id] = { f, s };
   if (Array.isArray(s.take) && s.stage) for (const id of s.take) if (id !== s.id) partShot[id] = { f, s, follower: true };
 }
-const plan = await checkPlan(dir, { partFiles: files, ...(only ? { parts: only } : {}) });
+// --file: the story part(s) of its shots (the take fuser runs on those, as pop-check --part N --with)
+const fragParts = FILE ? (() => { const ids = new Set((files[FKEY].shots || []).map((s) => s && s.id)); const pl = JSON.parse(fs.readFileSync(path.join(dir, "shots.json"), "utf8")); return [...new Set(pl.shots.filter((t) => ids.has(t.id) && t.story_part != null).map((t) => t.story_part))]; })() : null;
+const plan = await checkPlan(dir, { partFiles: files, ...(only ? { parts: only } : fragParts && fragParts.length ? { parts: fragParts } : {}) });
 const E = loadEngine(dir), H2S = E.H2Stage, META = E.plates || {};
 const collapsed = collapseTakes(plan.shots), byMaster = Object.fromEntries(collapsed.map((s) => [s.id, s]));
-const sel = new Set(collapsed.filter((s) => (!only || only.includes(s.story_part)) && (!onlyIds || onlyIds.has(s.id) || (s.takeShots || []).some((x) => onlyIds.has(x.id)))).map((s) => s.id));
+const fragIds = FILE ? fragmentIds(plan, { file: FILE, doc: files[FKEY] }) : null;
+const sel = new Set(collapsed.filter((s) => (!only || only.includes(s.story_part)) && (!onlyIds || onlyIds.has(s.id) || (s.takeShots || []).some((x) => onlyIds.has(x.id))) && (!fragIds || fragIds.has(s.id) || (s.takeShots || []).some((x) => fragIds.has(x.id)))).map((s) => s.id));
 const t0 = Date.now();
 const { rows } = popScan(E, collapsed, { collapsed: true, only: sel });
 console.log(`unpop: ${rows.length} row(s) (POPIN ${rows.filter((r) => r.code === "POPIN").length} · VANISH ${rows.filter((r) => r.code === "VANISH").length}) in ${sel.size} shot(s) · scan ${((Date.now() - t0) / 1000).toFixed(0)} s`);
@@ -217,6 +226,7 @@ for (const [mid, list] of byShot) {
     const ctx = resolve(row, { ...cs, stage: work });
     if (!ctx) { hand.push({ ...row, why: "actor not found in the part file" }); continue; }
     if (ctx.cont) { hand.push({ ...row, why: "actor continues from an earlier shot of a fused take" }); continue; }
+    if (FILE && ctx.ps.f !== FKEY) { hand.push({ ...row, why: `the actor's shot is in ${ctx.ps.f}, not in ${FILE}` }); continue; }
     const before = list.filter((r) => r.who === row.who).length - fixed.filter((f) => f.master === mid && f.who === row.who).length;
     let eds = [];
     try { eds = row.code === "POPIN" ? popinEdits(row, { ...cs, stage: work }, ctx) : vanishEdits(row, { ...cs, stage: work }, ctx); } catch (e) { hand.push({ ...row, why: `rule error: ${e.message}` }); continue; }
@@ -245,8 +255,9 @@ console.log(`unpop: ${fixed.length} fixed (${Object.entries(fixed.reduce((o, f) 
 for (const h of hand) console.log(`  HAND   ${h.code.padEnd(6)} ${h.id.padEnd(14)} ${mmss(h.t)} ${String(h.who).padEnd(12)} ${h.why}`);
 if (opt("json")) fs.writeFileSync(opt("json"), JSON.stringify({ fixed, hand: hand.map(({ xy, h, ...o }) => o) }, null, 1));
 if (write) for (const f of touched) {
-  const fp = path.join(pdir, f), bak = path.join(pdir, `_bak_unpop_${f}`);
+  const fp = f === FKEY ? fabs : path.join(pdir, f), bak = path.join(path.dirname(fp), `_bak_unpop_${path.basename(fp)}`);
   if (!fs.existsSync(bak)) fs.copyFileSync(fp, bak);
-  fs.writeFileSync(fp, compactJson(files[f]) + "\n");
+  fs.writeFileSync(fp, compactJson(f === FKEY && Array.isArray(fragRaw) ? files[f].shots : files[f]) + "\n");
 }
 console.log(write ? `unpop: ${touched.size} part file(s) written (backups h2/parts/_bak_unpop_pNN.json) → node pipeline/h2/pop-check.mjs <ep> --check, then h2-merge` : "unpop: dry run (--write to apply)");
+console.log(`unpop · ${FILE || (only ? `part${only.length > 1 ? "s" : ""} ${only.join(",")}` : "all parts")} · fixed ${fixed.length} / found ${rows.length} (left: ${rows.length - fixed.length})`);

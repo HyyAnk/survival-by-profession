@@ -23,7 +23,8 @@ const partOf = (s) => s.story_part || (s.segment > segMax ? segMax : s.segment);
 const byId = Object.fromEntries(plan.shots.map((s) => [s.id, s]));
 const only = args.parts ? new Set(String(args.parts).split(",").map(Number)) : null;
 
-const frags = fs.readdirSync(pdir).filter((f) => /^_.*\.json$/.test(f)).sort();
+// `_bak*.json` are fixer backups (unslow / unjig / unpop / … write _bak_<fixer>_<file> beside the part), never fragments (gate-fix pass 2026-12-03)
+const frags = fs.readdirSync(pdir).filter((f) => /^_.*\.json$/.test(f) && !/^_bak/.test(f)).sort();
 const parts = {}; // n -> { shots: Map(id -> {shot, file}), scenes, diagram_art, music_cues, portrait, notes }
 const get = (n) => (parts[n] ||= { shots: new Map(), scenes: {}, diagram_art: {}, music_cues: [], portrait: null, notes: [], files: new Set() });
 let errors = 0;

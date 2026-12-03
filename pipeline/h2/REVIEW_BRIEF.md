@@ -64,7 +64,8 @@ shows the hand taking each thing, the days-pass shot reads the days (light + tal
 ## Fix, then report
 **Gates in ONE call (token pass 2026-12-01):** `node pipeline/h2/part-gates.mjs <ep dir> --part N` runs every gate named in A–G (and
 the kit gates the part needs) at once and prints only problems — never call them one by one; while fixing one gate re-run it with
-`--only <name>`. Edit only `h2/parts/pNN.json` (and `h2/inserts.d/pNN.json` for its inserts). Never shared files (rig.js, stage.js, cast.json,
+`--only <name>`. The first time it fails, run it ONCE with `--fix` (mechanical fixers for POPIN/VANISH, THROUGH, OVERLAP/SKATE/FLIP/RUSH,
+SLOW, JITTER, IDLE; every gate re-runs after; gate-fix pass 2026-12-03), then hand-fix what is left in batches — never loop `--fix`. Edit only `h2/parts/pNN.json` (and `h2/inserts.d/pNN.json` for its inserts). Never shared files (rig.js, stage.js, cast.json,
 plates*, fg/, shots.json, other parts). part-gates must end with validate at 0 errors and the other gates clean;
 explain every warning you keep. If the engine cannot do something, stage the closest honest picture and report it.
 Report (short): shots changed (id + what was wrong → what you did); weak spots left, each with its shot id AND its video time

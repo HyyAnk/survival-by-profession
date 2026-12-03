@@ -187,7 +187,7 @@ as named and check it in the preview. Never read `channel/h2/rig.js` / `stage.js
 - **guide/cast-items.md**: bar_bang_rail, carry_robot_dog, chain_pull, cough, crutch_limp, eye_rub, fast_rope, flag_wave, gavel_bang, limp, strap_bottom_walk, strap_top_walk, tap_glass, tap_hand
 - **guide/close-quarters.md**: cqb_drag, shotgun_pump
 - **guide/everyday-acting.md**: beckon, edge_walk, fidget, nod, pant, run_back, run_front, scrub, shake_head, shamble_back, shamble_front, sob, walk_back, walk_front
-- **guide/fights-combat.md**: breakfall, burn_flail, burn_run, burn_stagger, sanchin, sword_saw
+- **guide/fights-combat.md**: breakfall, burn_flail, burn_run, burn_stagger, sanchin, sword_saw, z_strain
 - **guide/ground-fights.md**: z_crawl, z_crawl_away, z_crawl_toward, z_floor_claw
 - **guide/restraints.md**: gag, rs_rock, rs_shackle, rs_strain
 - **guide/robots.md**: robot_low, robot_march, robot_run, robot_walk
@@ -195,7 +195,6 @@ as named and check it in the preview. Never read `channel/h2/rig.js` / `stage.js
 - **guide/small-fires.md**: fan_fire, ferro, stir_pot, stomp_fire
 - **guide/stealth.md**: st_creep, st_lowrun
 - **guide/trains.md**: crank
-- **guide/vehicles.md**: z_strain
 - **guide/water.md**: rope_wade, swim, swim_breast, swim_push, tow, tread, wheel_wind
 - **not in the guide**: guard_step, sword_saw_l
 

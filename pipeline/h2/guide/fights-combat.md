@@ -785,3 +785,22 @@ in `episodes/H2-E018_teacher_zombie/h2/_demo/v13f_fight.json`.
   (an arm-1 layer; an actor with an `arm1` layer of its own keeps it as written).
 - Pin hold / fork fend: guide/fight-variety.md "Motion 26"; bayonet thrusts: guide/fight-matrix.md "Bayonet thrusts"; occluder jolts:
   guide/set-pieces.md "Occluder jolts".
+
+## Gate fixers (gate-fix pass 2026-12-03)
+
+Fight agents ran the gates a median 21 times each, hand-editing mechanical rows. `node pipeline/h2/part-gates.mjs <ep> (--part N | --file h2/parts/<frag>.json) --fix`
+runs the fixers ONCE with `--write` on that target, then every active gate again (a fix can break a clean one). Each fixer also runs alone
+(`<ep dir> (--part N | --parts N,M | --file f) [--write] [--json out]`, no `--write` = the list; last line `<name> · <target> · fixed K / found M (left: L)`;
+every fix is measured in the engine and kept only when its row is gone and nothing new appears; backups in `h2/parts/_bak/`, which join-parts skips):
+- **unread.mjs** (fight-read OVERLAP / SKATE / FLIP / RUSH; `--codes`): SKATE — the held pose comes off the go, a gait with no cycle walks, a blow's
+  step-in slide becomes a short walk / run to the contact spot; RUSH — the go's `dur` grows to ≤ 2.6 heights / s (it starts earlier when a blow fixes
+  the arrival); FLIP — carry's glide-in is written with the kept facing, or the in-between face steps hold it; OVERLAP — the less busy figure moves
+  0.25 × its height inside the walk area. Checked with fight-read, reach-check, carry, action-detail and injury-check. Left for hand: blows in the first
+  0.4 s of a carried shot with a long step-in, cart / carry-driven runs.
+- **unidle.mjs** (action-detail IDLE): a living figure waiting at a distance gets one `brace` (≤ 4 s, centred on a longer wait; breathing only from
+  motion 23); a dead one at arm's reach cycles `z_strain` and returns to its pose before its next step / the blow at it; a still `idle` crowd gets
+  `restless`. Never moves a time or a spot. Left for hand: a dead one within 1.5 m on the same floor (needs a blow, shove or dodge), seated / slumped
+  figures, moving crowds, waits over ≈ 5.4 s. action-detail (same pass): `seated` crowds are exempt and BRACE_NEAR counts only the dead on the
+  figure's own floor (foot lines within 0.35 × height — the dead on a deck below no longer cancel a brace).
+- unslow.mjs (SLOW), unjig.mjs (JITTER), unpop.mjs (POPIN / VANISH) now take `--file` too. unthrough.mjs (cross-check THROUGH): `guide/climbing.md`.
+- Known engine bug (open): unpop's `enter: { from: "crowd" }` hand-off can crash `drawHit` (stage.js) in a later frame — the re-run gates show it as a crash.

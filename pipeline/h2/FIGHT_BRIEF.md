@@ -45,6 +45,9 @@ The bar: `pipeline/h2/guide/action-detail.md` (owner 2026-11-19: "mass kills and
    `fight-level` · `fight-variety` · `reach-check` · `threat-check` · **`action-detail`** · **`fight-read` · `carry` · `pop-check`** (these three
    read your fragment over the part files, as join-parts will splice it — token pass 4) · director + the kit gates, only problems printed;
    `--only <name>` to re-run one while fixing; never call them one by one) — all clean, or each kept line explained.
+   **Gate-fix pass (2026-12-03, fight agents ran gates a median 21×):** the first time it fails, run it ONCE with `--fix` (same `--file`):
+   unpop · unthrough · unread (OVERLAP / SKATE / FLIP / RUSH) · unslow · unjig · unidle (IDLE) write the fragment, then every gate re-runs.
+   Hand-fix only what is left, in batches (one gate run per batch, not per edit); never loop `--fix`; preview the changed shots once.
    **Required (unpop pass 2026-12-01, H2-E040: 483 POPIN):** `pop-check` (POPIN / VANISH), `carry` and `fight-read` SLOW clean already on the
    fragment, and again with `part-gates --part N` once it is in `pNN.json`. Read a shot with `node pipeline/h2/shot-inspect.mjs <ep> <ids>
    --file h2/parts/_fight_<ID>.json`. Nobody appears / vanishes inside the picture: the dead "bursting out of the crowd"

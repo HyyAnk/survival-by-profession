@@ -258,3 +258,12 @@ mantle (its own `rail-rattle`).
 - **Resize over time**: step `resize: { scale: k | s: px-per-unit, dur, ease }` (× the plate size, or an absolute size now).
 - **Jumping / dropping down**: `go: { to, gait: "jump", dur?, arc?, ground? }` — an airborne tuck along an arc (default arc
   ≈ 45 figure units), then a short landing crouch (`land: false` to skip) before the next pose. Poses `jump_air`, `land`.
+
+## unthrough.mjs — THROUGH rows fixed by tool (gate-fix pass 2026-12-03)
+
+`node pipeline/h2/unthrough.mjs <ep> (--part N | --file f) [--write]` (also run by `part-gates … --fix`) fixes cross-check THROUGH rows. For the `go`
+that carries a figure over a measured foot line it tries, in order: stopping short (tiny moves), the nearest `gaps` span (detour ≤ 25 %), a
+`cross { obstacle, at }` for the living (timed to land before the old arrival and before the figure's next action), a farther gap, then round the
+line's nearer end. Each try is drawn and kept only if the figure no longer walks through, no new row appears and it reaches the old spot in time.
+The dead never get a cross. Left for hand: figures with no go (emerge from a pile, chase, carry), the dead with no gap (`press`), crossings too slow
+for the time, and a hop whose arc crosses the line with both feet on one side (a cross-check false positive). Backup `h2/parts/_bak/`.

@@ -8,7 +8,10 @@
 //
 //   node pipeline/h2/part-gates.mjs <ep dir> --part N                       part file h2/parts/pNN.json
 //   node pipeline/h2/part-gates.mjs <ep dir> --file h2/parts/_fight_F05.json  a fragment (fight agents) or any part file
-//        [--only a,b] [--skip a,b] [--max 15] [--workers N] [--all-warnings] [--list]
+//        [--only a,b] [--skip a,b] [--max 15] [--workers N] [--all-warnings] [--list] [--fix]
+//   --fix: at most two fix rounds — the failing rows' codes → the mechanical fixers with --write on the same target (unpop POPIN/VANISH ·
+//          unthrough THROUGH · unread OVERLAP/SKATE/FLIP/RUSH · unslow SLOW · unjig JITTER · unidle IDLE), one line each, then every
+//          active gate runs again (a fix can break a clean one); a second round runs only for codes the first round brought in that no fixer has tried, then the usual output follows (a fixer not installed yet is skipped with a note).
 //
 // Exit 1 when any gate reports a problem or crashes. A gate's own command (printed with its problems) shows the full detail.
 // Gates are read-only; none writes the h2/*.json reports h2-merge keeps (no --json). text-fit, framing and foley read the merged
@@ -26,7 +29,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const opt = (k, d = null) => { const i = argv.indexOf(k); return i >= 0 && argv[i + 1] != null ? argv[i + 1] : d; };
 const flag = (k) => argv.includes(k);
-const dir = argv.find((a, i) => !a.startsWith("--") && !(i > 0 && argv[i - 1].startsWith("--") && !["--list", "--all-warnings"].includes(argv[i - 1])));
+const dir = argv.find((a, i) => !a.startsWith("--") && !(i > 0 && argv[i - 1].startsWith("--") && !["--list", "--all-warnings", "--fix"].includes(argv[i - 1])));
 const PART = opt("--part");
 let FILE = opt("--file");
 const MAX = Math.max(3, Number(opt("--max", 15)) || 15);
@@ -68,7 +71,7 @@ const HEAVY = ["fight-read", "pop-check", "carry", "action-detail", "threat-chec
 
 if (flag("--list")) { for (const g of GATES) console.log(g.name.padEnd(15), g.partOnly ? "(--part only)" : ""); process.exit(0); }
 if (!dir || (!PART && !FILE)) {
-  console.error("usage: part-gates.mjs <ep dir> (--part N | --file h2/parts/<file>.json) [--only a,b] [--skip a,b] [--max 15] [--workers N] [--all-warnings] [--list]");
+  console.error("usage: part-gates.mjs <ep dir> (--part N | --file h2/parts/<file>.json) [--only a,b] [--skip a,b] [--max 15] [--workers N] [--all-warnings] [--list] [--fix]");
   process.exit(2);
 }
 const pad2 = (n) => String(n).padStart(2, "0");
@@ -132,6 +135,53 @@ const results = [];
 
 const cmdOf = (g) => `node pipeline/h2/${g.script} <ep> ${g.args(FILE, partN).join(" ")}`;
 const lines = (s) => (s || "").split(/\r?\n/).map((l) => l.replace(/\s+$/, "")).filter((l) => l.trim());
+
+// --fix (gate-fix pass 2026-12-03): the mechanical fixers run once, with --write, on the same target, then every active gate runs again.
+// A row's code = its first ALL-CAPS token; only the codes of the gate that owns them are read.
+const FIXERS = [
+  { name: "unpop", gate: "pop-check", codes: ["POPIN", "VANISH"] },
+  { name: "unthrough", gate: "cross-check", codes: ["THROUGH"] },
+  { name: "unread", gate: "fight-read", codes: ["OVERLAP", "SKATE", "FLIP", "RUSH"], passCodes: true },
+  { name: "unslow", gate: "fight-read", codes: ["SLOW"] },
+  { name: "unjig", gate: "fight-read", codes: ["JITTER"] },
+  { name: "unidle", gate: "action-detail", codes: ["IDLE"] },
+];
+const fixLines = [];
+if (flag("--fix")) {
+  const target = opt("--file") ? ["--file", FILE] : ["--part", partN];
+  // gate name → the ALL-CAPS codes of its failing rows
+  const codesNow = () => { const m = {}; for (const r of results) { if (!(r.status !== 0 || (r.g.ok && !r.g.ok.test(r.stdout)))) continue; const set = (m[r.g.name] = new Set());
+    for (const l of lines(r.stdout)) { const c = l.trim().split(/\s+/).find((w) => /^[A-Z][A-Z_]{2,}$/.test(w)); if (c) set.add(c); } } return m; };
+  const done = new Set(); // "fixer:CODE" already tried
+  const fixRound = async (codes) => { let ran = 0;
+    for (const F of FIXERS) {
+      const have = codes[F.gate] || new Set(), want = F.codes.filter((c) => have.has(c) && !done.has(`${F.name}:${c}`));
+      if (!want.length) continue;
+      for (const c of want) done.add(`${F.name}:${c}`);
+      const script = path.join(HERE, `${F.name}.mjs`);
+      if (!fs.existsSync(script)) { fixLines.push(`${F.name} · not installed yet (${want.join(", ")} left for hand)`); continue; }
+      const res = await new Promise((resolve) => {
+        const child = spawn(process.execPath, [script, dir, ...target, "--write", ...(F.passCodes ? ["--codes", want.join(",")] : [])], { stdio: ["ignore", "pipe", "pipe"] });
+        let so = "", se = ""; child.stdout.on("data", (d) => { so += d; }); child.stderr.on("data", (d) => { se += d; });
+        child.on("close", (status) => resolve({ status: status ?? 1, so, se })); child.on("error", (e) => resolve({ status: 1, so, se: e.message }));
+      });
+      const last = lines(res.so).pop() || ""; ran++;
+      fixLines.push(res.status === 0 && last ? last : `${F.name} · CRASH (exit ${res.status}): ${lines(res.se).slice(-2).join(" | ") || last || "no output"}`);
+    }
+    return ran; };
+  // re-run EVERY active gate once a fixer ran: a fix can break a gate that was clean (E037 F07 test: FLIP + RUSH appeared after
+  // unslow / unthrough; unpop's crowd hand-off crashed drawHit) — one more gate round is cheaper than a broken file reaching h2-merge
+  const rerun = async () => { const queue = results.map((r) => r.g), redo = [];
+    await Promise.all(Array.from({ length: Math.min(CONC, queue.length) }, async () => { while (queue.length) redo.push(await run(queue.shift())); }));
+    for (const r of redo) results.splice(results.findIndex((x) => x.g === r.g), 1, r); };
+  // at most TWO rounds: the second only for codes a first-round fix brought in that a fixer has not tried yet — never a loop
+  let rounds = 0;
+  for (let round = 0; round < 2; round++) { if (!(await fixRound(codesNow()))) break; rounds++; await rerun(); }
+  for (const l of fixLines) console.log(l);
+  if (rounds) console.log(`(--fix: ${rounds} fix round(s); all ${results.length} active gate(s) re-run after each)`);
+  else if (!fixLines.length) console.log("--fix: no failing row has a fixer");
+}
+
 const clean = [], bad = [];
 for (const g of GATES) {
   const r = results.find((x) => x.g === g);

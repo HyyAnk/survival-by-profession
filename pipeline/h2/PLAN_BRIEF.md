@@ -38,7 +38,9 @@ moves; `node pipeline/h2/carry.mjs <ep> --check --parts N` → 0 POP / POP_VEHIC
 clean in part-gates. Never `hidden` + `show` / `hide` inside the picture: the dead out of a crowd = actor `enter: { from: "crowd" }` (into it:
 `exit: { into: "crowd" }`), else out of a painted-open door / from behind a cut-out / running in from off-frame (`guide/everyday-acting.md`
 "Entrances and exits"). Fixers (dry run, then `--write`): `node pipeline/h2/unpop.mjs <ep> --parts N` (POPIN / VANISH), `unslow.mjs` (SLOW),
-`unjig.mjs` (JITTER) — re-run part-gates after.
+`unjig.mjs` (JITTER) — re-run part-gates after. **Gate-fix pass (2026-12-03): the first time part-gates fails, run it ONCE with `--fix`**
+(`node pipeline/h2/part-gates.mjs <ep> --part N --fix`: unpop · unthrough THROUGH · unread OVERLAP/SKATE/FLIP/RUSH · unslow · unjig · unidle IDLE
+write the part, then every gate re-runs); hand-fix only what is left, in batches. Never loop `--fix`; preview the changed shots once.
 **Direction (owner 2026-11-22: the tools only make the video better when the plan uses them)** — `guide/director.md`: the moment
 someone hears / sees the threat = a `notice` step; a line that says how someone feels = `feel` on THAT person (fear / grief / relief /
 tense / anger / shock); the part's peak kill or the mass kill = one `stage.slowmo` (one or two per part); a fire- or lamp-lit scene
