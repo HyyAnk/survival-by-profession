@@ -1827,3 +1827,31 @@ Added in `channel/h2/src/rig/99zn_e042a_biker.js` (strictly opt-in; complies wit
   - `wall_pin`: standing wall-pinned kill pose (slumped flat against a wall, head pinned upright, knees buckled, arms hanging limp; pair with `expr: "eyes_closed"` and `bolt_cam { wall_pin }`).
   - `crossbow_lower`: relaxed one-hand lowered crossbow stance at the hip.
   - `EXPR.smirk` (narrowed confident eyes + upturned smirk), `EXPR.grin` (wider confident biker grin; opt-in `mouth: "smirk"`), and `EXPR.wall_pin_dead` (unconscious wall-pinned zombie: closed eyes + slack open zombie mouth, no blink).
+
+## H2-E041 pass C — inhaler, radio talk, standing brace, child on the hip (motion 54)
+
+Code: `channel/h2/src/rig/99zo_e041C_props.js` (prop + poses), `channel/h2/src/stage/99zo_e041C_steps.js` (steps, puffs, radio light),
+the hip kind in `stage/92_motion_19_23.js` (motion-20 carry block). New names draw at any level; only `brace` (below) and `carry: "hip"`
+need motion ≥ 54 (`h2/cast.json motion` or the shot's `stage.motion: 54`).
+
+- **Inhaler** — prop `inhaler { color? ("#2f6fb0"), cap?: true, bag?: true (sealed in a clear bag), lying?: true (on its side) }`: an
+  L-shaped asthma puffer, upright in the hand (silver canister on top, the mouthpiece pointing back at the face). Step
+  **`puff: true | <s> | { dur? (1.6), exhale? (true) }`**: the puffer goes to the lips (pose `inhaler_puff`; `prop: "inhaler"` is given in
+  hand 1 when it holds none — a held weapon is swapped, so holster it first), a mist puff at the mouthpiece at +0.5 s, the breath held,
+  back to the pose held before at the end, a faint exhale. Pose `inhaler_hold` = held up in front of the chest and looked at. A loupe
+  shows it with `content: { kind: "object", box: [...], objects: [{ "type": "prop", "prop": "inhaler", "bag": true, "lying": true, x, y, "scale": 2.2 }] }`
+  (write the same prop object in the scene). Foley: `H2Stage.E041C.events(S)` → `inhaler-puff`.
+- **Radio talk** — step **`radio_talk: true | <s> | { dur? (2), say? (true) }`**: the walkie-talkie (hand 1; `prop: "walkie"` given when it
+  holds no `walkie` / `handset` / `radio`) keyed at the mouth (pose `radio_talk`, the other hand free), its red TX light on while keyed,
+  the mouth talking (`say` for the dur unless one is written), then back to the pose held before. Pose `radio_listen` = the radio held by
+  the cheek, listening. Events `radio-key` / `radio-unkey`.
+- **Standing brace** — pose **`brace`**: feet wide, knees bent, weight forward, both hands up in front (any level, any figure). At motion
+  ≥ 54 a `brace` step with no pose of its own, on a figure holding `stand` (or no pose), takes it — a gun in hand takes `ready` —
+  instead of the plain stand (below 54: held pose kept, as before). `{ brace: { pose: "…" } }` still names any pose.
+- **Child on the hip** — **`lift: { target, carry: "hip" }`** (motion ≥ 54; below it falls back to `shoulder`): she bends (`hip_reach`),
+  takes the child under the seat and the back, straightens (`hip_heave`) into `hip_carry`; the child rides `ride_hip` — astride her hip,
+  on her camera side, legs round her waist, one arm round her neck (IK) — and walks / runs / turns with her as one (the motion-20 load walk,
+  leaning back 3°; front / back walks at motion 25 too). A hand holding a prop stays on it (only the under-hand grips). **`set_down:
+  { target }`** of a hip carry: she bends (`hip_lower`) and stands the child on its feet beside her (default `pose: "stand"`, facing her
+  way, ≈ 13 units ahead), ending in `stand` (`end` to change). `lift: { target, carry: "hip", dur: 0 }` = already on her hip from `t`.
+- Demo `episodes/H2-E041B_Cdemo` (shots C_inhaler / C_radio / C_brace / C_hip).

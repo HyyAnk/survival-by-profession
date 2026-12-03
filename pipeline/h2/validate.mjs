@@ -268,7 +268,7 @@ for (const s of shots) {
           const goEnd = Math.max(0, ...(a.do || []).filter((g) => g.go && g.t < q.t).map((g) => g.t + (g.go.dur || 0)));
           if (D20 && (k20 === "set_down" || (k20 === "lift" && D20.dur !== 0)) && goEnd > q.t + 0.05) W(s.id, `${who}: ${k20} at ${q.t} s while a walk runs to ${goEnd.toFixed(2)} s — he would set to it walking (start it after the walk)`);
           if (k20 === "lift" && D20) {
-            if (D20.carry && !["shoulder", "arms", "back"].includes(D20.carry)) W(s.id, `${who}: lift carry "${D20.carry}" — use shoulder / arms / back`);
+            if (D20.carry && !["shoulder", "arms", "back", "hip"].includes(D20.carry)) W(s.id, `${who}: lift carry "${D20.carry}" — use shoulder / arms / back / hip (hip: motion ≥ 54)`);
             if (T20 && D20.dur !== 0) { let p20 = T20.pose || "stand", dn = false; for (const r of T20.do || []) { if (r.t > q.t) break; if (r.pose) p20 = r.pose; if (r.down !== undefined) dn = !!r.down; if (r.rise) dn = false; } const pn = typeof p20 === "string" ? p20 : String(p20.base || p20.legs || ""); const sank = (st.actors || []).some((h) => (h.do || []).some((r) => r.t < q.t && r.support && r.support.target === D20.target && r.support.weak)); if (!dn && !sank && !/^(lie|z_lie|sleep|rest_|sit|slump|kneel|hug_knees|quail|tuck|cower|draped)/.test(pn)) W(s.id, `${who}: lift: "${D20.target}" is in "${pn}" at ${q.t} s — a lift takes a body lying / sitting / slumped (support a standing one; lift dur 0 = already carried)`); }
           }
           if (k20 === "set_down" && D20) {
@@ -305,7 +305,10 @@ for (const s of shots) {
       if (steps.some((q) => q.draw_pistol || q.holster_pistol) && !body.includes("holster")) W(s.id, `${A.key} draws / holsters a pistol but wears no body holster`);
     }
     for (const w of S._m19bwarn || []) W(s.id, `motion 19b remains: ${w}`); // an actor `cut` on a body not dead from t 0 / an unknown kind (stage.js "motion 19b pass")
-    for (const w of S._m23warn || []) W(s.id, `motion 23 tired / winded: ${w}`); // breath / tired / slide_down below motion 23, an unknown tired pose, slide_down not from lean_wall (stage.js "motion 23 pass")
+    // E041 gate pass: a `slide_down: { slide }` step is the evac chute (OBJ evac_slide, guide/aircraft.md), not the motion-23 wall slide —
+    // its "starts from …, not lean_wall" read is false
+    const evacSlide = new Set((st.actors || []).flatMap((a) => ((a && a.do) || []).filter((q) => q && q.slide_down && typeof q.slide_down === "object" && q.slide_down.slide).map((q) => `${a.key || String(a.who).split("@")[0]}: slide_down at ${q.t} `)));
+    for (const w of S._m23warn || []) { if ([...evacSlide].some((p) => w.startsWith(p))) continue; W(s.id, `motion 23 tired / winded: ${w}`); } // breath / tired / slide_down below motion 23, an unknown tired pose, slide_down not from lean_wall (stage.js "motion 23 pass")
     for (const w of S._m22warn || []) W(s.id, `motion 22 guns on the move / hand-overs: ${w}`); // give / grab_item / aim_move / throw_grenade / muzzle_shove / lean_on / gunfire pb fields, steps below motion 22 (stage.js "motion 22 pass")
     for (const w of S._m21warn || []) W(s.id, `motion 21 loadout: ${w}`); // draw from an empty slot, stow into a taken slot, two long guns in one slot, steps below motion 21 (stage.js "motion 21 pass: loadout")
     for (const w of S._wrwarn || []) W(s.id, `writing / sign: ${w}`); // OBJ writing / sign (stage.js "writing + signs"): letters under 16 px on screen, an unknown writer / holder (guide/writing-text.md)
@@ -319,6 +322,7 @@ for (const s of shots) {
     for (const w of S._clwarn || []) W(s.id, `climb: ${w}`); // cross / climb / press (stage.js "CLIMB / CROSS PASS", guide/climbing.md): an unknown obstacle, a climb the injury forbids, too high alone, a long gun with no sling, the dead climbing — the full gate is pipeline/h2/cross-check.mjs
     for (const w of S._dkwarn || []) W(s.id, `dark: ${w}`); // darkness pass (99zd_dark.js, guide/darkness.md)
     for (const w of S._sd52warn || []) W(s.id, `saddle combat (motion 52): ${w}`); // ride_strike / ride_shoot / shoot from a two-wheeler's seat (99zi_saddle52.js, guide/saddle-combat.md): out of reach, an unknown target
+    for (const w of S._m54warn || []) W(s.id, `pole fighter (motion 54): ${w}`); // 99zo_e041F_pole.js (guide/fight-matrix.md "Pole fighters (motion 54)"): a kick from pole range drawn as the thrust, a pin wall point too far
     for (const w of S._tn53warn || []) W(s.id, `turn (motion 53): ${w}`); // turn / turned (99zk_turn53.js, guide/turning.md): below motion 53, on a dead actor, fast on a body lying down, wake on a standing figure
     for (const w of S._trwarn || []) W(s.id, `trap: ${w}`); // trap kit (99zg_traps.js, guide/traps.md)
     for (const w of S._tlwarn || []) W(s.id, `timelapse: ${w}`); // time-lapse (99zf_timelapse.js, guide/timelapse.md)

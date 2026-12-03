@@ -1673,6 +1673,7 @@
   const SEAT_ARMS15 = { pant: "knees" };
   function seatCycle15(A, st, c, pose, ph) {
     let base; try { base = poseOf(st.pose, st.poseArg); } catch (e) { return pose; }
+    if (CUR && CUR.m54 && base && base.view && base.view !== "side" && !pose.view && !pose.rot) pose = { ...pose, view: base.view }; // motion 54: a cycle (nod …) keeps a front / back held view
     if (!base || base.rot || base.squashY || pose.rot || (pose.view || "side") !== (base.view || "side")) return pose;
     if (c.legs !== "base" && !((base.bob || 0) >= 10 && (pose.bob || 0) < 10)) return pose;
     let ref; try { ref = CYCLE[c.name](0, c); } catch (e) { ref = pose; }
@@ -1781,7 +1782,7 @@
       }
     }
     // blend from the previous key pose over `blend` s (default 0.25; a pose step's `blend` sets it: 0.08 for a hit, 0.6 for a strain)
-    const bt = t - st.poseT, bd = st.blend || 0.25;
+    const bt = t - st.poseT, bd = st.blend === 0 && CUR && CUR.m54 ? 0 : st.blend || 0.25; // motion 54: `blend: 0` = no blend (it read as 0.25)
     const depthStop = M4() && !depth && st.prevPose === "__gait" && st.prevGait && st.prevGait.depth && st.prevGait.gait !== "z_crawl" && !st.moving && !st.cyc && bt >= 0; // a depth crawl blends straight into its pose (below)
     const depthStand = () => (A.spec.kind === "zombie" ? (st.prevGait.depth === "back" ? POSE.z_back() : POSE.z_front()) : st.prevGait.depth === "back" ? POSE.stand_back() : POSE.stand_front());
     if (depthStop && M25() && st.prevGait.dph != null && bt < 0.35) J = blendJ(joints(carryArms(depthPose(A, st.prevGait.gait, st.prevGait.depth, st.prevGait.dph + (A.phase || 0)), st, A)), J, smooth(bt / 0.35)); // motion 25: from the last stride

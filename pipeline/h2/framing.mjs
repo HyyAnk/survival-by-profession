@@ -61,12 +61,26 @@ function measure(shot, cam) {
     const t = u * dur;
     E.render(S, t, (shot.start || 0) + t);
     const figs = {};
-    for (const A of S.list) { const b = figureBox(A.F); if (b) figs["a:" + A.key] = { ...b, actor: true, hero: /^you(@|$)/.test(A.who) }; }
+    for (const A of S.list) { const b = figureBox(A.F); if (b) figs["a:" + A.key] = { ...b, actor: true, hero: /^you(@|$)/.test(A.who), top: drawnTop(A, b), animal: !!(A.spec && A.spec.kind === "animal") }; }
     S.crowds.forEach((c, ci) => c.m.forEach((m, mi) => { const b = figureBox(m.F); if (b) figs[`c${ci}:${mi}`] = { ...b, crowd: ci }; }));
     out.push({ t, ...camRect(S), figs });
   }
   return out;
 }
+
+// E041 gate pass: the composition (headroom / head cut, the subject) reads the DRAWN head top, not the standing height — a seated or
+// crouched figure's head sits lower, and an animal's figure scale is no human height (a dog on a sill measured as a 100-unit person).
+// A human whose head is near standing height (head centre ≤ −72 local units: a walk, a stoop on a stair) keeps the standing top, so
+// standing shots read as before. The drawn top is never above the standing one, so the measure only relaxes; a subject whose STANDING
+// head leaves the frame top with its feet in the top 30 % (never judged before) gets no headroom flag from the drawn top either; the
+// subject is still the tallest by standing height, an animal by its drawn height.
+function drawnTop(A, b) {
+  const hc = A.J && A.J.head && A.J.head.c, s = b.h / 100;
+  if (!Array.isArray(hc) || !Number.isFinite(hc[1])) return b.y - b.h;
+  if (A.spec && A.spec.kind === "animal") return b.y + s * (hc[1] - 10);
+  return hc[1] <= -72 ? b.y - b.h : b.y + s * Math.min(0, hc[1] - 13);
+}
+const topOf = (b) => b.top ?? b.y - b.h;
 
 // the main figure's size on screen (mean over the samples; actors first, a crowd when nobody else is in frame)
 function sizeIn(M) {
@@ -81,15 +95,17 @@ function sizeIn(M) {
 // the subject composition is judged on: the hero when in frame, else the tallest actor
 function subjectAt(F) {
   const act = Object.values(F.figs).filter((b) => b.actor && inside(F.r, b, 0));
-  return act.find((b) => b.hero) || act.sort((a, b) => b.h - a.h)[0] || null;
+  const big = (b) => (b.animal ? b.y - topOf(b) : b.h); // an animal by its drawn height (its figure scale is no human height)
+  return act.find((b) => b.hero) || act.sort((a, b) => big(b) - big(a))[0] || null;
 }
 function compoFlags(M) {
   const f = new Set();
   for (const F of M) {
     const b = subjectAt(F); if (!b) continue;
-    const H = F.r[3] - F.r[1], top = b.y - b.h, room = (top - F.r[1]) / H;
+    const H = F.r[3] - F.r[1], top = topOf(b), room = (top - F.r[1]) / H;
+    const out0 = (b.y - b.h - F.r[1]) / H < -0.02 && !(b.y > F.r[1] + 0.3 * H); // the standing head leaves the top with the feet high: never judged (as before the drawn top)
     if (room < -0.02 && b.y > F.r[1] + 0.3 * H) f.add("head cut");
-    else if (room < 0.04 && room >= -0.02) f.add("headroom");
+    else if (room < 0.04 && room >= -0.02 && !out0) f.add("headroom");
     const below = b.y - F.r[3];
     if (below > 0 && below < 0.08 * b.h) f.add("ankle cut");
   }
@@ -172,7 +188,7 @@ function compoShift(M) {
   let up = 0, downs = [];
   for (const F of M) {
     const b = subjectAt(F); if (!b) continue;
-    const H = F.r[3] - F.r[1], room = (b.y - b.h - F.r[1]) / H;
+    const H = F.r[3] - F.r[1], room = (topOf(b) - F.r[1]) / H;
     if (room < 0.07 && b.y > F.r[1] + 0.3 * H) up = Math.max(up, (0.07 - room) * H);
     const below = b.y - F.r[3];
     if (below > 0 && below < 0.08 * b.h) downs.push(below + 0.03 * H);

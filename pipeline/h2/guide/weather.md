@@ -102,6 +102,15 @@ everything is uniform. On a night plate (name `night` / `_dark` / `dusk`, or a d
   lifted, spun and flung (`blast_air` arc → `blast_back`, the dead stay down); pushables topple away from it. A figure whose own steps fall
   inside the knock-down is reported (validate `weather:` lines).
 
+## Indoor plates and cut-aways (motion 54)
+
+- On an indoor plate (`plates_meta.indoor` / `weather.indoor`) the figures are never wet from the weather's rain (no drips, no foot
+  splashes); `stage.wet` still wets them by hand.
+- A cut-away (a jet / house seen with its near wall removed, the sky round it) gets `dry`: one polygon or a list (`stage.weather.dry` or
+  `plates_meta[plate].dry`, the hull outline in plate px) — the rain falls round it and never inside, with no ground splashes in the sky.
+  Measured: `aft_cutaway_*` (H2-E041) `[[-300,30],[1500,30],[1650,58],[1770,105],[1930,212],[1930,672],[1695,812],[1540,900],[1410,958],
+  [1000,985],[-300,1002]]`. A carried storm (`weather_carry`) on such a plate needs nothing else.
+
 ## Sandstorm wall, snow, fog
 
 - `"kind": "sandstorm", "front": { "at": 1, "dur": 5 }` — a towering billowing wall rolls in from upwind; behind it dense dust, then the

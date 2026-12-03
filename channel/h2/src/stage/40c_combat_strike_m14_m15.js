@@ -155,7 +155,7 @@
       const push = H.push ?? (knock ? KNOCK_PUSH : W.push); if (!push) continue;
       const dir = H.dir || Math.sign(spotBefore(B, T0).x - spotBefore(A, T0).x) || faceBefore(A, T0);
       const hb = M14() ? hsT13(S, B, T0) : (B.s || scaleAt(S.plate, posBefore(B, T0)[1])) * (B.spec.height || 1), u = clamp((T - T0) / (knock ? 0.5 : 0.3), 0, 1); // M14: its size where it stands (a stair / deck ground), as the push is drawn
-      dx += dir * push * hb * (1 - (1 - u) * (1 - u)); any = true;
+      if (!(S.m54 && (B.do || []).some((g) => g.go && g.go.to && g.t > T0 && g.t <= T))) { dx += dir * push * hb * (1 - (1 - u) * (1 - u)); any = true; } // motion 54 (99zo_e041F_pole.js): a later go of the body folds the push in (the renderer drops the slides at each go)
       if (H.getup != null && down && (!best || T0 > best.T0)) best = { T0, K, H, W, down, lie };
     }
     if (!any && !best) return null;

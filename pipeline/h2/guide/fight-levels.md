@@ -85,6 +85,10 @@ spacing; ORDINARY attacked from both sides on open floor; ORDINARY `shot_back` /
   summary line.
 - `fight-tempo.mjs` reads the level: GAP allows + 0.2 s (SKILLED) / + 0.6 s (ORDINARY) — the engine fills those gaps with set-ups and
   back-offs —, STALL counts 4 blows on one dead one at ORDINARY (3 otherwise).
+- **LATE skips passers-by (E041 gate pass, 2026-12-02)**: LATE ("the dead close in but the hero only fights in the next shot") reads
+  each dead one's whole walk (its `go` steps in order from its start x): it counts only when the walk ENDS nearer the hero than it
+  started (by > 20 px) and on the side it came from (or within 80 px of him). A dead that walks PAST him (its path crosses his spot and
+  goes on > 80 px) or comes and goes away again is a passer-by, not engaging.
 - **Cleave (H2-SP01 pass C)**: a strike's `cleave` = ONE stroke. fight-level counts every dead one it passes for COUNT, and its kills
   are one blow for FAST (the spacing runs from the stroke to the next blow). fight-tempo finishes each cleave victim at T + i × 0.05
   (no live threat after the stroke). fight-variety counts the stroke as one blow; each victim's fall counts in FALLS (the engine gives

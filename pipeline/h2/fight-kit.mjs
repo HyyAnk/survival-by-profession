@@ -135,10 +135,11 @@ export function fightKit(metaUrl, opts = {}) {
 
   /**
    * write(out, { clean = true, log = true }) — writes { part, note?, shots, ...rest } to OUT (JSON, indent 1).
-   * clean: drops empty `do: []` (and undefined props) from every actor first.
+   * clean: drops empty `do: []` (and undefined props) from every actor first (take stubs without a stage are passed through).
    */
   const write = (out = {}, w = {}) => {
-    if (w.clean !== false) for (const sh of shots) for (const a of sh.stage.actors || []) { if (a.prop === undefined) delete a.prop; if (a.do && !a.do.length) delete a.do; }
+    // (a take stub — { id, take } — has no stage: skipped; E041 KIT GAP, the clean pass crashed on it)
+    if (w.clean !== false) for (const sh of shots) for (const a of (sh.stage && sh.stage.actors) || []) { if (a.prop === undefined) delete a.prop; if (a.do && !a.do.length) delete a.do; }
     const { part, note, ...rest } = out;
     let outShots = shots, nrt = 0;
     if (RT) { // compress each shot onto its voiced length (a take master: piece by piece); `shots` itself stays on the planned clock

@@ -102,6 +102,11 @@ on the pulls, pills shaken, a gulp.
 `node pipeline/h2/injury-check.mjs <ep dir> [--part N | --file h2/parts/pNN.json] [--report] [--json out]` — every shot of every hurt
 character in story order (h2-merge runs it: `! injury-check:` lines, the list in `h2/injury_check.json`). Clean = the summary only.
 
+**Supported walks (E041 gate pass, 2026-12-02):** RUN reads where a hurt one IS — after a `support: { target }` walk (the helper's
+`go` moves both, everyday-acting.md "support") its next own `go` starts where the helper left it (the helper's position when the
+`support` ends or at the go, whichever is first), not at its own last `x` / `y` (that read a hobble of a few px as a sprint across the
+room).
+
 | code | what | fix |
 |---|---|---|
 | SIDE | a hand-written dressing (`body_add` / cast body `bandage_leg`, `arm_sling`, `splint`, `limp_arm`, `bandage_arm`, `bandage_hand`, `ankle_wrap` …) or a go `leg` on another index than the injury | drop the hand-written item (the engine draws it) or fix the side |
@@ -136,3 +141,35 @@ floor on a hurt leg).
   `clutch_shoulder47` (a hand on the other shoulder), `pill47` (hand 0 at the mouth) — the engine swaps the legs for a leg-1 injury.
 - Expression `wince47` (eyes screwed up, no tear); a hurt uses the existing `squint_hurt`.
 - Stage: `H2Stage.INJ47` (`events(S)` for foley.mjs, `afterAuto`, `list`, `kinds`); `S._i47warn` (validate); rig `H2.INJ47`.
+
+## 8. Bodies on the floor (motion 54)
+
+H2-E041 engine pass, group D (2026-12-02). Gate: cast.json `motion` ≥ 54 or the shot's `stage.motion: 54`; below it every shot draws as
+before. Code: `channel/h2/src/stage/99zo_e041D_bodies.js` (mount pre / post hook + joints hook `e041D_bodies`, `H2Stage.BODIES54`);
+demo `episodes/H2-E041B_Ddemo/h2/_demo/groupD_demo.json`.
+
+- **Sit up where the body lies.** A `down` that takes an alive lying body (an alive `down` lying flat, or the end of a floor `drag`) into a
+  style that does not lie flat (`{ "down": { "style": "sit", "alive": true, "dur": 0.7 } }`) keeps the HIP where it lay: the body sits up
+  in place, not 46 units off at its feet end (E041 sh_s5_047 "sits up far right of where the drag left his head"). Nothing to write.
+- **Rise into a pose.** `{ "rise": "sit_floor" }` or `{ "rise": { "to": "kneel", "dur": 1.0 } }` gets up from where it lies INTO that pose
+  (sit_floor, kneel, crouch, stand, any pose), through the stock rise keys lower than it, keeping the hip; the pose then holds. Also from a
+  floor pose without a `down` (`sit_floor` → `rise: { to: "kneel" }`). A plain `rise: true` / `{ dur }` ends standing as before.
+- **Poses while down (alive).** A `pose` step while the actor is down alive now acts: a LOW pose (sitting, kneeling, crouching, lying) moves
+  the body into it from where it lies (dur ≈ 2 × `blend`, 0.4–1.1 s — the "second down to sit up" workaround is no longer needed); a
+  standing pose lends only its ARMS to the body on the floor (`{ "t": 2.2, "pose": "point", "blend": 0.3 }` = points from the floor) until
+  the next `down` / `rise` / low pose. A dead body (`down` not alive) ignores pose steps as before.
+- **Down while supported.** A `down` on an actor under `support` (or on its helper) ends the support at that moment (an automatic
+  `support: null`): the supported one falls from the lean on his arm where she stood; a helper going down lets go (she stands, or sinks
+  with `weak`). Before, the down waited for the let-go. (A `down` inside a `support: null` let-go blend crashed the engine with "Maximum call
+  stack size exceeded" at every level; fixed at every level.)
+- **Haul a standing person by the collar.** `{ "drag": { "target": "you", "at": "collar", "alive": true, "to": [640, 796], "dur": 1.9 } }`
+  on a STANDING target: the dragger steps behind it on the `to` side, grips the shoulders and walks backward to `to` (cycle `cqb_drag`);
+  the target turns its back to him, stumbles backward with him (attached, reversed walk, leaning back), then takes its own pose again
+  (its last `pose` step by then — write its next pose AFTER the haul ends: a pose step during the haul stops its legs; `end` =
+  the dragger's pose after). Without `dur`: ≈ 0.6 heights / s. `lie: true` (or a lying / seated / kneeling target) = the floor drag of
+  close-quarters.md as before.
+- **Pose objects with raw legs / arms.** `{ "legs": [{ "ik": [36, -1], "bend": "up" }, …], "bob": 41, "arms": "point" }`,
+  `{ "base": "sit_floor", "arms": [{ "a": 90, "e": 0 }, …] }`: the raw arrays are used (before, the mixer dropped them and drew the stand
+  legs / the base arms). Actor `pose`, step `pose`, `go.pose`.
+- Checked, nothing to change at motion ≥ 53: `flat_back` lies flat with straight legs (corpse settle, turning.md), run-over deaths vary and
+  heap (99zl, H2-E041 pass B), a dead "back" fall lays a raised arm down along the body.

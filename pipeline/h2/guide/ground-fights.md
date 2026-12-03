@@ -159,6 +159,11 @@ then a shove / blows. Demo `h2/parts/pw4.json` (`fx_swarm`).
 - A body already low (kneeling over him, crouched, sitting) that is knocked down does not pop up into the standing recoil first;
   hit again while down, the new fall starts where it lies; a kill cancels the climb back up that a knockdown had scheduled.
 
+**Gate `pose-pops.mjs`** (`node pipeline/h2/pose-pops.mjs <ep dir> [--part N | --file …]`, part-gates runs it on shots with a `lie_`
+pose): POSEPOP = a figure lying most of a shot that pops upright for < 0.6 s (a pose glitch), checked at 30 fps. E041 gate pass
+(2026-12-02): only a pop the camera SHOWS counts — at least one frame of the pop with the figure's box (standing height, ± 0.3 of it
+across) inside the camera rect; a body off frame that glitches is not reported.
+
 ## Known limits
 
 - A body lying along the depth is a foreshortened front view: blows reach its head from either side. `z_crawl_away` shows the face

@@ -48,6 +48,69 @@ const relevant = (s) => {
 const todo = shots.filter(relevant);
 if (!todo.length) { console.log("push-check: nothing to push (no pushables / obstacles with people near them)"); if (JOUT) fs.writeFileSync(JOUT, "[]"); process.exit(0); }
 
+// E041 gate pass — the engine's crossing test (H2Stage.PUSH.crossings) reads every thing at its START spot on one floor; three kinds of
+// crossing it reports are no walk-through and are dropped here:
+//   moving  the thing has left its start spot at that moment (its `moves`, also the ones `roll_cart` / `cart_chain` write at mount), or
+//           the walker is one of the move's `by` pushers while it rolls (they walk behind it)
+//   ground  the walker is on another floor than the thing at that moment (grounds: a lower deck under the carts, a stair flight, a
+//           raised `ground` a `go` jumps onto): the thing's `ground`, else every stage / plates_meta ground whose `area` holds its foot;
+//           the walker's ground at that moment (`ground`, step `ground` / `go.ground`) + the ground of a `go` running then (or ≤ 0.3 s before)
+//   cross   the walker's plan has a `cross` / `climb` / `vault` step, or a `go` with gait jump / vault / climb, running at that moment
+//           (the engine compiles those steps into plain walks before it tests, so its own exemption misses them)
+function groundsOf(s) { const pm = plates[s.stage.plate] || {}; return [...(s.stage.grounds || []), ...(pm.grounds || [])].filter((g) => g && g.id); }
+const groundsAtPoint = (s, x, y) => groundsOf(s).filter((g) => Array.isArray(g.area) && x >= g.area[0] - 4 && x <= g.area[2] + 4 && y >= g.area[1] - 4 && y <= g.area[3] + 4).map((g) => g.id);
+function groundAtPoint(s, x, y) {
+  const G = groundsOf(s).filter((g) => Array.isArray(g.area) && x >= g.area[0] - 4 && x <= g.area[2] + 4 && y >= g.area[1] - 4 && y <= g.area[3] + 4);
+  if (!G.length) return null;
+  return G.sort((a, b) => (a.area[2] - a.area[0]) * (a.area[3] - a.area[1]) - (b.area[2] - b.area[0]) * (b.area[3] - b.area[1]))[0].id; // the tightest area
+}
+function objOf(S, name) { const ob = (S.objs || []).find((q) => q && q.o && (q.o.id === name || q.o.name === name || q.o._obstacle === name)); return ob ? ob.o : null; }
+function objPosAt(o, t) {
+  let p = [o.x, o.y];
+  if (!Number.isFinite(p[0]) || !Number.isFinite(p[1])) return null;
+  for (const m of (Array.isArray(o.moves) ? o.moves : []).slice().sort((a, b) => a.at - b.at)) {
+    if (!m || !Array.isArray(m.to) || t <= m.at) break;
+    const u = Math.min(1, (t - m.at) / Math.max(0.01, m.dur || 0.01)); p = [p[0] + (m.to[0] - p[0]) * u, p[1] + (m.to[1] - p[1]) * u];
+  }
+  return p;
+}
+function planActor(s, who) { return (s.stage.actors || []).find((a) => (a.key || String(a.who).split("@")[0]) === who); }
+function crossExempt(s, S, c) {
+  const who = c.who.replace(/#\d+$/, ""), t = c.t, o = objOf(S, c.obj);
+  // moving furniture
+  if (o && Array.isArray(o.moves) && o.moves.length) {
+    const p0 = [o.x, o.y], p = objPosAt(o, t);
+    if (p && Math.hypot(p[0] - p0[0], p[1] - p0[1]) > 20) return "moving";
+    if (o.moves.some((m) => m && [].concat(m.by || []).includes(who) && t >= m.at - 0.6 && t <= m.at + (m.dur || 0) + 0.6)) return "moving";
+  }
+  // another floor: the thing stands on every ground whose area holds its foot (a cart at the stair head is on the deck AND the flight)
+  const og = o ? (o.ground ? [o.ground] : Number.isFinite(o.x) ? groundsAtPoint(s, o.x, o.y) : []) : [];
+  if (og.length) {
+    let wg = [];
+    if (who.startsWith("crowd ")) { const id = who.slice(6), cw = (s.stage.crowd || []).find((q, i) => String(q.id ?? i) === id) || (s.stage.crowd || [])[+id]; if (cw && cw.ground) wg = [cw.ground]; }
+    else {
+      const A = planActor(s, who);
+      if (A) { // the ground it is on at t + the ground of a go running at t (or landed ≤ 0.3 s before: a jump onto a raised ground and down)
+        let g = A.ground || (Number.isFinite(A.x) ? groundAtPoint(s, A.x, A.y) : null);
+        const steps = (A.do || []).filter((q) => q && typeof q.t === "number").sort((a, b) => a.t - b.t), gOf = (q) => q.ground ?? (q.go && q.go.ground);
+        for (const q of steps) { if (q.t > t) break; if (typeof gOf(q) === "string") g = gOf(q); }
+        wg = [g, ...steps.filter((q) => q.go && typeof gOf(q) === "string" && q.t <= t && q.t + (q.go.dur || 0) >= t - 0.3).map(gOf)];
+      }
+    }
+    if (wg.some((g) => g && !og.includes(g))) return "ground";
+  }
+  // a climb / vault / cross step at that moment
+  const A = who.startsWith("crowd ") ? null : planActor(s, who);
+  if (A) for (const q of A.do || []) {
+    if (!q || typeof q.t !== "number") continue;
+    const K = q.cross || q.climb || q.vault || (q.go && /^(jump|vault|climb)$/.test(q.go.gait || "") ? q.go : null);
+    if (!K) continue;
+    const d = (typeof K === "object" && K.dur) || 1.2;
+    if (t >= q.t - 0.3 && t <= q.t + d + 0.5) return "cross";
+  }
+  return null;
+}
+
 const E = loadEngine(dir);
 const rows = [];
 const add = (code, s, obj, msg) => rows.push({ code, id: s.id, vt: fmt(s.start), obj, msg });
@@ -57,7 +120,7 @@ for (const s of todo) {
   let S;
   try { S = E.mountShot(s, durOf(s)); } catch (e) { add("WARN", s, "-", `engine error: ${String(e && e.message || e).slice(0, 140)}`); continue; }
   const P = E.H2Stage.PUSH;
-  const rep = P.report(S), cross = P.crossings(S), warns = P.warn(S);
+  const rep = P.report(S), cross = P.crossings(S).filter((c) => !crossExempt(s, S, c)), warns = P.warn(S);
   // CROSS: one line per (thing, who), the first time
   const seen = new Set();
   for (const c of cross) { const k = `${c.obj}|${c.who.replace(/#\d+$/, "")}`; if (seen.has(k)) continue; seen.add(k); const n = cross.filter((x) => x.obj === c.obj && x.who.replace(/#\d+$/, "") === c.who.replace(/#\d+$/, "")).length; add("CROSS", s, c.obj, `${c.who.replace(/#\d+$/, "")}${n > 1 ? ` (${n} of them)` : ""} walks through standing ${c.obj} at ${c.t.toFixed(2)} s — give it \`pushable\` (holds them, then gives), motion 48, route round it, or a cross step`); }

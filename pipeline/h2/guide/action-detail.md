@@ -32,8 +32,16 @@ beats are where the medium shots go.
 ## 3. Fights: density, contact, reaction
 - **Density by level** (gate DENSITY; `docs/fight-rules.md` "Combat levels"): an action beat (blow, round, kill, dodge, roll, grab, a step under
   threat) at least every 0.6 s ELITE · 0.8 s SKILLED · 1.1 s ORDINARY; never a gap > 1.5 s inside a fight shot.
+  **Stealth is exempt (E041 gate pass, 2026-12-02):** a low run that is ≥ 40 % stealth draws no DENSITY — the stealth kit's stage
+  markers (`stage.stealth` / `aware` / `noises` / `pov_mask`, an actor's / crowd's `aware`: the whole shot), a stealth-kit step
+  (`sneak_to`, `hide { spot }`, `peek`, `play_dead`, `hold_breath`, `near_miss` …, ≈ its `dur`), or a living figure's `go` at gait
+  `sneak` / `creep` / `st_creep` / `st_lowrun` over the run (not `crawl`: a hurt crawl is no stealth). The scene rate leaves out shots that are ≥ 50 %
+  stealth. A sneak past the dead with no such gait / marker still trips it — mark it (`stage.stealth`, guide/stealth.md).
 - **Every kill shows its contact** (OFFSCREEN): the blow / round / burst lands on screen on a readable body — not a cut from the
   approach to the corpse. A kill in a far wide needs a nearer shot of it or of the one just before it.
+  **Bodies stay where they fell (E041 gate pass):** the cross-cut count ("opens on N bodies … the scene drew only K kills") also
+  remembers each PLACE — a plate and its `base` chain in `h2/plates.json` (same camera, another light / state): bodies an earlier
+  scene left there (a mass kill's heap, a later scene back at the wreck) are no new off-screen kills when the story comes back.
 - **Nobody idle** (IDLE): a figure under threat never holds still > 0.8 s — the dead lunge, stumble, climb, reach; the hero
   dodges, resets, scans, reloads; allies work (pole, gun, a door). `bang` at a door is the one deliberate static.
 - **Armed allies fight** (ARMED, owner 2026-11-21): every supporting character who carries a weapon — in hand, slung or on its

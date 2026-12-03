@@ -15,7 +15,11 @@
 // (report `splits`). Rules in docs/h2-engine-passes.md "Master Take".
 //
 // Usage:
-//   node pipeline/h2/fuse-takes.mjs <ep dir> [--dry] [--min 3] [--parts 1,2] [--preroll] [--action]
+//   node pipeline/h2/fuse-takes.mjs <ep dir> [--dry] [--min 3] [--parts 1,2] [--preroll] [--action] [--motion N]
+// Motion 54 (H2-E041 fix pass, gated on h2/cast.json `motion ≥ 54` or --motion): a walk / shamble of the dead in a fight take stays a walk
+// (no dash + hold); a step's absolute times (`pinned.free`, `gassed.until`, `aim_move.until`) and a later entrant's own (`beam`, `burn`,
+// `sink`) move with the take clock, a continuing figure's torch `beam.aim` keys go on; one of the dead lying ALIVE (or getting up) keeps
+// its later steps (`rise` …); a restated `support` of the same target is applied once.
 // Action fusing (integration pass 2026-11-29, opt-in: cast.json `fuse_action: 1` - h2-init writes it - or --action): a boundary with a moving
 // road vehicle / tractor (one object per id, its moves / path legs / timed keys joined; a jump > 30 px, a 2-D face flip, a path / moves mix or a
 // fixed key that changes keeps the cut) or entering a shot with blows (MELEE GUARD: each blow's attacker -> target offset at the contact in the
@@ -255,13 +259,37 @@ function shiftObject(rawObj, off, dur, keyMap, clampWindow = false) {
 // the shot a shifted step came from (by its offset): the second remap pass touches only that shot's own steps (round 3: a time window
 // of ±0.03 s around the shot could reach the previous shot's last step and rename its target with the wrong shot's key map)
 const STEP_SRC = new WeakMap();
-function shiftStep(rawStep, off, dur, keyMap) {
+// motion 54 (H2-E041 fix pass, `abs`): a step's own absolute times ride with its `t` — `pinned.free` (cart pin release), `gassed.until`,
+// `aim_move.until` are shot-clock seconds, not offsets from the step (E041 sh_s1_016 FLIP: the pin released at shot-local 2.4 s inside a take)
+const ABS_STEP_TIMES = [["pinned", "free"], ["gassed", "until"], ["aim_move", "until"]];
+function shiftStep(rawStep, off, dur, keyMap, abs = false) {
   const q = remapActorRefs(resolvePct(clone(rawStep), dur), keyMap);
   if (typeof q.t === "number") q.t = r3(q.t + off);
+  if (abs && off) for (const [k, f] of ABS_STEP_TIMES) if (q[k] && typeof q[k] === "object" && typeof q[k][f] === "number") q[k] = { ...q[k], [f]: r3(q[k][f] + off) };
   delete q._carry;
   STEP_SRC.set(q, off);
   return q;
 }
+// motion 54: an actor's own stage-clock fields (torch `beam` window / aim keys, `burn`, `sink`) on the take clock — a figure first planned
+// in a later shot of the take used to keep them on its own shot's clock
+function shiftActorTimes(a, off) {
+  if (!off) return a;
+  const sh = (v) => (typeof v === "number" ? r3(v + off) : v);
+  if (a.beam && typeof a.beam === "object") {
+    const B = { ...a.beam };
+    for (const f of ["at", "until"]) if (typeof B[f] === "number") B[f] = sh(B[f]);
+    if (Array.isArray(B.aim)) B.aim = B.aim.map((k) => (Array.isArray(k) && typeof k[0] === "number" ? [sh(k[0]), ...k.slice(1)] : k));
+    if (Array.isArray(B.keys)) B.keys = B.keys.map((k) => (Array.isArray(k) && typeof k[0] === "number" ? [sh(k[0]), ...k.slice(1)] : k));
+    if (Array.isArray(B.on)) B.on = B.on.map((k) => (Array.isArray(k) ? k.map(sh) : k));
+    a.beam = B;
+  }
+  if (typeof a.burn === "number") a.burn = sh(a.burn);
+  else if (a.burn && typeof a.burn === "object" && typeof a.burn.at === "number") a.burn = { ...a.burn, at: sh(a.burn.at) };
+  if (a.sink && typeof a.sink === "object" && typeof a.sink.at === "number") a.sink = { ...a.sink, at: sh(a.sink.at) };
+  return a;
+}
+// motion 54: a lying-alive dead one gets up in this shot (its later steps must survive the fuse)
+const wakes = (a) => (a.do || []).some((q) => q && (q.rise || q.getup || q.emerge || ((q.t ?? 0) > 0.06 && q.down === null)));
 
 // Can shot `b` safely fuse onto the same Master Take as shot `a`?
 function canFusePair(a, b, plan, action = false) {
@@ -338,6 +366,7 @@ function canFusePair(a, b, plan, action = false) {
 
 function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
   const preroll = !!fopts.preroll, trace = fopts.trace || null, action = !!fopts.action;
+  const m54 = !!fopts.m54; // motion 54 (H2-E041 fix pass): walks kept, absolute step times shifted, risers kept, support once — older episodes fuse as before
   const castChars = cast.characters || {};
   const t0 = runShots[0].start;
   const t1 = runShots[runShots.length - 1].end;
@@ -470,6 +499,8 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
       }
 
       // Case 1: Existing master actor is ALREADY DEAD
+      // motion 54: a copy lying there that gets up in this shot (`rise` / `getup` / `emerge`) is the same figure going on — its steps stay
+      if (M && M.dead && m54 && aStartsDown && wakes(a)) M.dead = false;
       if (M && M.dead) {
         if (aStartsDown) {
           // Shot j just copy-pasted the dead corpse from shot j-1 — skip duplicating it!
@@ -497,7 +528,8 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
         if (finalKey !== rawKey) kmap.set(rawKey, finalKey);
         const actorObj = { ...a, key: finalKey };
         for (const k of ["enter", "exit"]) if (a[k] && typeof a[k].at === "number") actorObj[k] = { ...a[k], at: r3(a[k].at + m.off) }; // unpop pass: on the take clock
-        const shiftedDo = (a.do || []).map((q) => shiftStep(q, m.off, m.d, kmap));
+        if (m54) shiftActorTimes(actorObj, m.off);
+        const shiftedDo = (a.do || []).map((q) => shiftStep(q, m.off, m.d, kmap, m54));
         if (m.j > 0) {
           // a later entrant stays hidden until its boundary (a planned hidden start keeps only its own `show`: no 1-frame flash)
           actorObj.hidden = true;
@@ -507,7 +539,8 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
         const rec = {
           actor: actorObj, key: finalKey, who: a.who, base: baseOf(a.who), isZ: isZ || (a.do || []).some((q) => q && q.turn), // turn pass (motion 53): it ends this shot one of the dead
           // NEVER mark a living human lying/wounded (e.g. tanner on a stretcher) as dead — only dead zombies!
-          dead: isZ ? !!(enSnap && enSnap.dead && !enSnap.dead.alive) || aStartsDown : (a.do || []).some((q) => q && q.turn) && !!(enSnap && enSnap.dead && !enSnap.dead.alive),
+          // motion 54: one of the dead lying ALIVE at the shot's end (`down { alive }`), or up again after a rise, is not a corpse
+          dead: isZ ? !(m54 && enSnap && ((enSnap.dead && enSnap.dead.alive) || (!enSnap.dead && wakes(a)))) && (!!(enSnap && enSnap.dead && !enSnap.dead.alive) || aStartsDown) : (a.do || []).some((q) => q && q.turn) && !!(enSnap && enSnap.dead && !enSnap.dead.alive),
           lastEnd: enSnap, lastShotJ: m.j, hidden: !!(enSnap && enSnap.hidden),
           lastGoEnd: lastGoEndTime(actorObj.do),
         };
@@ -541,7 +574,25 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
         newSteps.push({ t: r3(m.off), prop: a.prop });
       }
       // Facing change — NEVER emit if actor has a go / strike / combo / gunfire / face step within 1.25 s (avoids FLIP)
-      const shiftedDo = (a.do || []).map((q) => shiftStep(q, m.off, m.d, kmap));
+      const shiftedDo = (a.do || []).map((q) => shiftStep(q, m.off, m.d, kmap, m54));
+      // motion 54: a lying figure's copy restates its `down` at the shot start — it is already lying there the same way: no second fall (foley)
+      if (m54 && aStartsDown) {
+        const dn = downAt(M.actor, m.off);
+        if (dn) for (let i = shiftedDo.length - 1; i >= 0; i--) {
+          const q = shiftedDo[i];
+          if (q.down && typeof q.t === "number" && q.t <= m.off + 0.06 && (typeof q.down === "object" ? q.down.style ?? "back" : q.down === true ? "back" : q.down) === (dn.style ?? "back") && !!(q.down.alive) === !!dn.alive) {
+            if (Object.keys(q).every((k) => k === "t" || k === "down")) shiftedDo.splice(i, 1); else delete q.down;
+          }
+        }
+      }
+      // motion 54: the torch beam's aim keys planned on this shot's copy go on (the take kept only the first shot's aim, E041 sh_s2_047..049);
+      // its window: a later `until` replaces the earlier one. A beam first written in a later shot is left alone (the earlier shots had none).
+      if (m54 && a.beam && typeof a.beam === "object" && M.actor.beam && typeof M.actor.beam === "object") {
+        const nb = shiftActorTimes({ beam: clone(a.beam) }, m.off).beam, ob = M.actor.beam, B = { ...ob };
+        if (Array.isArray(nb.aim) && nb.aim.length) B.aim = [...(Array.isArray(ob.aim) ? ob.aim.filter((k) => !Array.isArray(k) || k[0] < m.off - 1e-3) : []), ...nb.aim];
+        if (nb.until != null) B.until = nb.until;
+        M.actor.beam = B;
+      }
       // Expression change. Round 2 (2026-12-03, H2-E041 sh_s10_024): a `feel` step at the shot's start sets the face over the actor's
       // own `expr` (motion 28) — but an expr step at the SAME time wins over the feel's, so the take's step goes in just before it
       // A top-level `feel` on this shot's copy (H2-E041 sh_s1_152_1) is the same thing at its start: it rides on the take as a step when the
@@ -693,8 +744,7 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
       M.lastShotJ = m.j;
       M.hidden = !!(enSnap && enSnap.hidden);
       if ((a.do || []).some((q) => q && q.turn)) M.isZ = true; // turn pass (motion 53): one of the dead from this shot on
-      if ((isZ || M.isZ) && enSnap && enSnap.dead && !enSnap.dead.alive) M.dead = true;
-      M.lastGoEnd = lastGoEndTime(M.actor.do);
+      if ((isZ || M.isZ) && enSnap && enSnap.dead && !enSnap.dead.alive) M.dead = true;      M.lastGoEnd = lastGoEndTime(M.actor.do);
     }
 
     // Any live actor from an earlier shot NOT present in shot j: if off-frame, hide cleanly at off_j
@@ -716,6 +766,21 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
     if (!kmap.size) continue;
     for (const M of masterActors) {
       M.actor.do = M.actor.do.map((q) => (q && STEP_SRC.get(q) === m.off ? remapActorRefs(q, kmap) : q));
+    }
+  }
+  // motion 54 (E041 sh_s5_061..064: Sam rode along under the dead): each shot restates `support: { target }` at its start; in one take every
+  // copy opened ANOTHER support (the engine stacks them, a later `support: null` lets go of only the last one) — a support of the target the
+  // figure already holds is dropped, so it is applied once and one `support: null` ends it
+  if (m54) {
+    for (const M of masterActors) {
+      let open = null;
+      M.actor.do = M.actor.do.filter((q) => {
+        if (!q || q.support === undefined) return true;
+        const tg = q.support && typeof q.support === "object" ? q.support.target : null;
+        if (tg && tg === open) return false;
+        open = tg;
+        return true;
+      });
     }
   }
 
@@ -976,7 +1041,8 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
         const du = q.go.dur || 0.6;
         if (/^(run|sprint|lunge|charge)/.test(gait) && dpx > 0.4 * h && (dpx / Math.max(0.05, du)) < 2.2 * h) {
           q.go.dur = r2(Math.max(0.22, dpx / (2.55 * h)));
-        } else if (/^(shamble|walk)/.test(gait) && du >= 0.8 && dpx > 2 && (dpx / Math.max(0.05, du)) < 0.45 * h) {
+        } else if (!m54 && /^(shamble|walk)/.test(gait) && du >= 0.8 && dpx > 2 && (dpx / Math.max(0.05, du)) < 0.45 * h) {
+          // (motion 54: no longer — a planned shamble / walk of the dead stays a walk over its whole time; the dash + hold read as IDLE, E041 P8)
           q.go.gait = "run";
           q.go.dur = r2(Math.max(0.22, dpx / (2.4 * h)));
         }
@@ -1129,13 +1195,15 @@ export function applyFuseTakes(dir, plan, opts = {}) {
 
   // pre-roll bridge walks into the shot before (2026-11-28): opt-in per episode (cast.json `fuse_preroll: 1`) or by the caller
   const preroll = opts.preroll ?? !!cast.fuse_preroll;
+  // motion 54 (H2-E041 fix pass): the episode's level (or the caller's `motion`) — below it every take fuses exactly as before
+  const m54 = (opts.motion ?? cast.motion ?? 1) >= 54;
   const rep = { runs: runs.length, fused: 0, shotsFused: 0, failed: [], splits: [], items: [], notes: [] };
   if (opts.trace) rep.bridges = [];
   const queue = [...runs];
   while (queue.length) {
     const run = queue.shift();
     const trace = opts.trace ? [] : null;
-    const res = fuseRun(E, run, cast, worldVars, { preroll, trace, action });
+    const res = fuseRun(E, run, cast, worldVars, { preroll, trace, action, m54 });
     if (!res.ok && res.splits) {
       // keep a real cut at every POP boundary and fuse the pieces on each side (carry.mjs handles those cuts as before)
       let from = 0;
@@ -1203,7 +1271,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const parts = pi >= 0 ? String(args[pi + 1]).split(",").map(Number).filter(Boolean) : null;
   const sp = path.join(dir, "shots.json");
   const plan = readJson(sp);
-  const rep = applyFuseTakes(dir, plan, { force: true, minLen, parts, report: !dry, ...(args.includes("--preroll") ? { preroll: true } : {}), ...(args.includes("--action") ? { action: true } : {}) });
+  const mo = args.indexOf("--motion");
+  const rep = applyFuseTakes(dir, plan, { force: true, minLen, parts, report: !dry, ...(args.includes("--preroll") ? { preroll: true } : {}), ...(args.includes("--action") ? { action: true } : {}), ...(mo >= 0 && Number.isFinite(Number(args[mo + 1])) ? { motion: Number(args[mo + 1]) } : {}) });
   if (!dry) writeJson(sp, plan);
   if (dry && rep) {
     for (const it of rep.items) {

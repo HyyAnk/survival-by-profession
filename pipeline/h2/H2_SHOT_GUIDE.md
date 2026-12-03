@@ -248,7 +248,8 @@ color?, alpha?, grow? (s to full density), front: true }` — falling hailstones
    - Deep zooms (≥ 1.6) are for objects/inserts and the key beats; a scene of people talking sits at zoom 1.0–1.35.
    - **Tools (2026-11-01, H2-E023).** `node pipeline/h2/framing.mjs <ep dir> [--file h2/parts/pNN.json] [--list]` runs the
      engine at five moments of each shot and reports the bands by screen time, per part, plus composition breaks (head cut
-     or < 4 % headroom, feet cut at the ankles, a new place not opened wide, two closes in a row); `h2-merge` prints its
+     or < 4 % headroom — from the DRAWN head of a seated / crouched figure or an animal, E041 gate pass —, feet cut at the
+     ankles, a new place not opened wide, two closes in a row); `h2-merge` prints its
      summary. `--fix [--dry]` rewrites `stage.cam` in the part files (old copies in `h2/parts/_preframe/`): pulls back toward
      the band (new place / breather after 3 medium+ shots ≤ 25 %, others compressed, never above 45 %), fixes headroom and
      ankle cuts, keeps `framing: "close"` shots, accent pushes and readable screens/papers, and NEVER reveals a figure the old

@@ -63,7 +63,9 @@
   const DEF_ARMS = [{ a: 8, e: 8 }, { a: -6, e: 10 }];
   let H2_BACKAIM = null; // H2-E031 engine pass 2A: { joints(J, p), blend(A, B, J, u) } — a gun aimed in BACK view (set in the pass-2A block)
   let H2_A2DRAW = null; // H2-E031 engine pass 2A: per-frame draw hook (head yaw of the shake_head cycle); no-op on figures that do not use it
+  let H2_SEAT54 = null; // motion 54 (99zo_e041B_seat.js): { on(), conv(p) } — a seated pose seen front / back gets depth legs
   function joints(p) {
+    if (H2_SEAT54 && p.view && p.view !== "side" && (p.bob || 0) >= 10 && !p.seat54 && H2_SEAT54.on()) p = H2_SEAT54.conv(p);
     if (p.lefty && p.arms && p.view && p.view !== "side") p = { ...p, arms: [p.arms[1], p.arms[0]] }; // H2-E026 sword kit: a left-handed front / back pose (the sword arm swaps; swordJoints)
     const view = p.view || "side", side = view === "side";
     const hip = [p.hipX || 0, -(L.thigh + L.shin) + (p.bob || 0)];
@@ -135,6 +137,7 @@
     if (p.sword || p.lefty) swordJoints(J, p); // H2-E026 sword kit: the blade angle, the second fist on the grip
     if (p.cqb) J.cqb = cqbJoints(p); // H2-E029 CQB kit: per-hand blade angles, the club, the striking hand
     if (p.pend != null) J.pend = p.pend; if (p.pslide != null) J.pslide = p.pslide; if (p.pcarry) J.pcarry = p.pcarry; // H2-E020 v05: light_pole — which end leads, the pole slid through the hands
+    if (p.seat54) J.seat54 = 1; // motion 54: seated, seen front / back (the lap belt reads it)
     return J;
   }
   // ---- natural-motion pass (2026-11-06): blendJ keeps the bones their length. The old blend slid every joint along a straight
