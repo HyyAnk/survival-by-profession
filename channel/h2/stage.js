@@ -6714,6 +6714,7 @@
       if (W.harvest && OBJ.__hvKills) { OBJ.__hvKills(C, members, W, out); continue; } // H2-E038 v08 (opt-in): taken down by a combine harvester header
       if (W.shock && OBJ.__sp01Ekills) { OBJ.__sp01Ekills(C, members, W, out); continue; } // H2-SP01 pass E (opt-in): folded into the water by a water_surge
       if (W.under && OBJ.__e19cKills) { OBJ.__e19cKills(C, members, W, out, crowdState, downStyleOf); continue; } // H2-E019 pass C (opt-in): buried by the roof_fold slab that lands on them
+      if (W.sweep && OBJ.__e43sweep) { OBJ.__e43sweep(C, members, W, out); continue; } // H2-E043 pass B (opt-in): under the moving plate_piece's leading edge (99zq_e043B_1launch.js)
       const at = W.at || 0, dur = W.dur ?? 3, from = W.from || [960, 600];
       const alive = members.map((m, i) => i).filter((i) => out[i] == null);
       const key = (i) => {
@@ -54911,7 +54912,7 @@
       ladder: { w: 0, vert: "ladder", snd: "metal" },
     };
     const HOWS = ["auto", "vault", "step", "mantle", "scramble", "climb_over", "pull_up", "boost", "under", "squeeze"];
-    const CLIMB_HOWS = ["auto", "mantle", "pull_up", "ladder", "pipe", "rope", "holds", "jump", "hang_drop", "boost"];
+    const CLIMB_HOWS = ["auto", "mantle", "pull_up", "ladder", "pipe", "rope", "holds", "jump", "hang_drop", "boost", "slide"]; // "slide": H2-E043 pass B (down a ladder / pipe / rope, rails gripped)
     // base durations (s, SKILLED) of the crossing itself (the run-in is extra)
     const DUR_C = { step: 0.7, vault: 0.85, mantle: 1.7, scramble: 2.5, climb_over: 2.6, pull_up: 3.0, boost: 3.1, under: 1.5, squeeze: 1.8,
       up_mantle: 1.6, up_pull: 2.6, jump: 1.0, hang_drop: 1.9, ladder: 1.0, pipe: 1.0, rope: 1.0, holds: 1.0 };
@@ -55254,6 +55255,7 @@
       const dl = ob.line[1][0] - ob.line[0][0], dy = ob.line[1][1] - ob.line[0][1];
       const vert = !!ob.K.vert;
       let dir = kind === "climb" ? (W.dir || (vert ? "up" : P[1] < Gm.L[1] - 0.5 * Gm.hU * Gm.sc ? "down" : "up")) : "over";
+      if (kind === "climb" && W.how === "slide") dir = "down"; // H2-E043 pass B: a slide is always down
       const depthMode = !vert && Math.abs(dy) < 0.58 * Math.abs(dl); // the line runs across the screen: a crossing into / out of the picture
       const side0 = sideOf(ob, P) || camSide(ob), cs = camSide(ob);
       const kd = kdC(S, Gm.L[0], Gm.L[1]);
@@ -55269,6 +55271,8 @@
       let how = kind === "cross" ? pickHow(ob, hA, lvl, inj, W, warn, A.key) : pickClimbHow(ob, hA, lvl, inj, W, dir, warn, A.key);
       if (kind === "cross" && !HOWS.includes(how)) { warn.push(`${A.key}: cross how "${how}" unknown — auto`); how = pickHow(ob, hA, lvl, inj, { ...W, how: "auto" }, warn, A.key); }
       if (kind === "climb" && !CLIMB_HOWS.includes(how) && how !== "help") { warn.push(`${A.key}: climb how "${how}" unknown — auto`); how = pickClimbHow(ob, hA, lvl, inj, { ...W, how: "auto" }, dir, warn, A.key); }
+      // H2-E043 pass B: `how: "slide"` = down the ladder / pipe / rope on the rails (vertical obstacles only)
+      const slide43 = kind === "climb" && how === "slide" && vert; if (how === "slide") { if (!vert) warn.push(`${A.key}: climb how "slide" needs a ladder / pipe / rope obstacle — auto`); how = vert ? ob.K.vert : pickClimbHow(ob, hA, lvl, inj, { ...W, how: "auto" }, dir, warn, A.key); }
       // the gate's checks: what the injury forbids, what the level makes slow
       if (inj.leg != null && how === "vault") warn.push(`${A.key}: INJURY — a vault on a bad leg (${["leg_l", "leg_r"][inj.leg]}): scramble / boost`);
       if (inj.arm != null && (how === "pull_up" || how === "climb_over" || how === "rope" || how === "pipe" || how === "holds") && !W.boost && !W.help) warn.push(`${A.key}: INJURY — ${how} with a bad arm (${["arm_l", "arm_r"][inj.arm]}): boost / help`);
@@ -55340,8 +55344,10 @@
       if (vert || how === "holds" || ["ladder", "pipe", "rope"].includes(how)) {
         const per = { ladder: 0.42, pipe: 0.62, rope: 0.7, holds: 0.75 }[how] || 0.5; // s per figure-third (≈ 33 units)
         if (W.dur == null) dur = Math.max(1, (hA / 33) * per * (LVL_K[lvl] || 1) * injK) + 0.9;
+        if (slide43 && W.dur == null) dur = Math.max(0.7, (hA / 33) * 0.12 * injK) + 0.55; // a slide: ≈ 3.5 × faster, a hop off at the foot
       }
       const C0 = { kind, how, ob, Gm, mode, f, away, dir, w, a0, a1, hA, hs, kd, Pn, P1, Lw, dirFar, tA, dur, dur0: dur, t1: tA + dur, lvl, inj, A, key: A.key, stowed, held, ht, ev: [], vert };
+      if (slide43) C0.slide = true;
       // the booster: placed at the face beside the take-off, cupped hands low → high
       if (W.boost) {
         const Bt = S.actors[W.boost];
@@ -55562,6 +55568,7 @@
     // ladder / pipe / rope / holds: a climbing cycle up (or down) the line — each hand holds its rung / hold while the other moves on,
     // the feet the same three rungs lower; the first / last 14 % = stepping on / off at the top (onto the top surface)
     function vertFrame(A, C, t, face) {
+      if (C.slide) return slideFrame(A, C, t, face); // H2-E043 pass B
       const u = clamp((t - C.tA) / C.dur, 0, 1), up = C.dir !== "down", E = 0.14, { Gm, hs } = C, kind = C.how;
       const v = up ? clamp(u / (1 - E), 0, 1) : 1 - clamp((u - E) / (1 - E), 0, 1);
       const hTop = C.hA, rung = kind === "ladder" ? 16 : kind === "holds" ? 21 : 12;
@@ -55591,6 +55598,37 @@
         root = lerpC(root, S0, e); lean = lean * (1 - e) + 2 * e;
       }
       return { u, H: Hp, hd, ft, lean, root, far: up ? e > 0.5 : e < 0.5, ex: "determined", anch: [1 - e, 1 - e] };
+    }
+    // H2-E043 pass B — `how: "slide"`: from the top onto the rails, both hands and both boots on the rails, the body slides down fast
+    // (accelerating, a short brake near the foot), then a hop off the foot onto the ground (P1) into a crouch
+    function slideFrame(A, C, t, face) {
+      const u = clamp((t - C.tA) / C.dur, 0, 1), E = 0.16, E2 = 0.2, { Gm, hs } = C, kind = C.how, hTop = C.hA;
+      const w = clamp((u - E) / (1 - E - E2), 0, 1), v = 1 - (0.72 * w * w + 0.28 * w);
+      const hipLo = 40, hipHi = Math.max(hipLo + 8, hTop - 30), hipUp = hipLo + v * (hipHi - hipLo);
+      const off = C.mode === "side" ? -face * (kind === "rope" ? 7 : kind === "pipe" ? 11 : 13) : 0;
+      const lineAt = (upU, lat) => addC(addC(Gm.L, mulC(Gm.topD, clamp(upU / Math.max(1, hTop), -0.2, 1.05))), latV(C, lat));
+      const side = C.mode === "side", lh = side ? [0, 0] : [-8, 8], lf = side ? [0, 0] : [-10, 10];
+      let hd = [lineAt(Math.min(hTop + 1, hipUp + 40), lh[0]), lineAt(Math.min(hTop + 1, hipUp + 37), lh[1])];
+      let ft = [lineAt(Math.max(0, hipUp - 34), lf[0]), lineAt(Math.max(0, hipUp - 31), lf[1])];
+      if (side) ft = ft.map((p, i) => [p[0] + off * hs * (0.2 + 0.1 * i), p[1]]);
+      const base = lineAt(0, 0);
+      let Hp = [base[0] + off * hs, base[1] - hipUp * hs], root = [Hp[0], base[1]], lean = side ? 8 : 3;
+      // on at the top: from standing on the top (Pn) onto the rails
+      const e = sm(1 - u / E);
+      if (e > 0) {
+        const S0 = C.Pn, Hs = [S0[0], S0[1] - 46 * hs], fs = [addC(S0, [-(side ? face : 1) * 3 * hs, 0]), addC(S0, [(side ? face : 1) * 4 * hs, 0])];
+        const hs2 = [addC(Hs, [(side ? face : -1) * 5 * hs, 6 * hs]), addC(Hs, [(side ? -face : 1) * 4 * hs, 7 * hs])];
+        Hp = lerpC(Hp, Hs, e); hd = hd.map((p, i) => lerpC(p, hs2[i], e)); ft = ft.map((p, i) => lerpC(p, fs[i], sm(clamp(e * 1.3 - i * 0.25, 0, 1)))); root = lerpC(root, S0, e); lean = lean * (1 - e) + 2 * e;
+      }
+      // the hop off at the foot: hands let go, a small arc out onto the ground, landing in a crouch
+      const z = sm((u - (1 - E2)) / E2);
+      if (z > 0) {
+        const L1 = C.P1, Hc = [L1[0], L1[1] - 36 * hs - 7 * hs * Math.sin(Math.PI * z)];
+        const fl = [addC(L1, [-(side ? face : 1) * 6 * hs, 0]), addC(L1, [(side ? face : 1) * 6 * hs, 0])];
+        Hp = lerpC(Hp, Hc, z); ft = ft.map((p, i) => lerpC(p, fl[i], z)); root = lerpC(root, L1, z);
+        hd = hd.map((p, i) => lerpC(p, addC(Hc, [(i ? 1 : -1) * 10 * hs, -12 * hs * (1 - z)]), z)); lean = lean * (1 - z) + 12 * z;
+      }
+      return { u, H: Hp, hd, ft, lean, root, far: z > 0.5, ex: "determined", anch: [1 - Math.max(e, z), 1 - Math.max(e, z)] };
     }
 
     // ================================================================ mount
@@ -75119,6 +75157,637 @@
     for (const k of ["__rt43", "__pl43", "__sl43"]) { const v = OBJ[k]; delete OBJ[k]; Object.defineProperty(OBJ, k, { value: v, enumerable: false, configurable: true, writable: true }); } // internal: not plannable types
     HOOKS.onMount("e043a_acts", { pre: (S) => { try { preThrow(S); } catch (e) { /* keep safe */ } try { prePole(S); } catch (e) { /* keep safe */ } }, post: (S) => { try { postLight(S); } catch (e) { /* keep safe */ } } });
     if (E043A) E043A.evA.push((S) => { const out = []; for (const fn of evC) { try { out.push(...(fn(S) || [])); } catch (e) { /* skip */ } } return out; });
+  }
+
+  // ================================================================ H2-E043 ENGINE PASS B · 1 · THE SHIPYARD LAUNCH (stage, 2026-12-04, no motion level)
+  // Guide: pipeline/h2/guide/set-pieces.md "H2-E043 pass B — the shipyard launch". Every item is OPT-IN (a new key the shot must name): a
+  // piece / crowd / object without them draws exactly as before.
+  //   plate_piece keys (on top of the H2-E039 / H2-E041 pass C piece — `path`, `place`, `cover` … keep working):
+  //     water  { y | poly, at?, foam? (true), splash? (true), color? }  — cut at the water line (below `y`, or inside `poly`) + foam where the
+  //                                                                     hull meets the water, a big splash where it first goes in
+  //     wash   { at?, from: [x, y], dir? (±1), speed? (px/s 300), reach? (px 1400), h? (px 46), len? (px 260), over?: [[x, y]…],
+  //              boats?: ["<id>"] | false, color?, foam? }              — the displacement wave rolling across the basin, spilling over the
+  //                                                                     quay edge `over`, boats in its way heave (roll + pitch keys)
+  //     rock   [[t0, t1, deg, period?]] | { at, until?, deg?, period?, heave? }  — afloat: rocking about the waterline, dying out
+  //     topple { at, dir? (±1), dur? (0.55), angle? (84), pivot?, slide? (px 10), bounce? (deg 6), dust? }  — a painted thing knocked out at
+  //                                                                     its foot (a timber shore): it tips about its foot and clatters flat
+  //   crowd kill wave `{ sweep: "<plate_piece id>" | { piece }, edge?: [[x, y], [x, y]], pad? (12), band?, style? ("crush"), fall? (0.3),
+  //     fx?, bury? (true), over? }`  — each one goes down as the moving piece's leading low edge reaches its feet (one line in
+  //     40a_combat_gunfire.js crowdKills dispatches to OBJ.__e43sweep), buried under it
+  //   object key `sweep: "<plate_piece id>" | { piece, edge?, pt?: [x, y] }` on any object — it folds flat and is gone as the edge passes
+  //   H2Stage.E043B.sweepTimes(S, id) / waterTimes / ripTimes (module 2) / events (module 9).
+  {
+    const PP0 = OBJ.plate_piece; if (!PP0) throw new Error("H2 stage: E043 pass B needs plate_piece (99s_e039_passC.js)");
+    const E43 = (typeof window !== "undefined" && window.H2Stage && window.H2Stage.E043B) || {};
+    if (typeof window !== "undefined" && window.H2Stage) window.H2Stage.E043B = E43;
+    const f1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString(), f3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const hid = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
+    const rnd = (s) => (hash(String(s)) % 100003) / 100003;
+    const sm = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const I6 = [1, 0, 0, 1, 0, 0];
+    const mul = (A, B) => [A[0] * B[0] + A[2] * B[1], A[1] * B[0] + A[3] * B[1], A[0] * B[2] + A[2] * B[3], A[1] * B[2] + A[3] * B[3], A[0] * B[4] + A[2] * B[5] + A[4], A[1] * B[4] + A[3] * B[5] + A[5]];
+    const ap = (M, p) => [M[0] * p[0] + M[2] * p[1] + M[4], M[1] * p[0] + M[3] * p[1] + M[5]];
+    const Tm = (x, y) => [1, 0, 0, 1, x, y];
+    const Rm = (deg, c) => { const a = deg * D2R, ca = Math.cos(a), sa = Math.sin(a); return [ca, sa, -sa, ca, c[0] - ca * c[0] + sa * c[1], c[1] - sa * c[0] - ca * c[1]]; };
+    const matS = (m) => `matrix(${m.map((v) => (Number.isFinite(v) ? Math.round(v * 10000) / 10000 : 0)).join(",")})`;
+    const parseM = (s) => { const r = /matrix\(([^)]*)\)/.exec(s || ""); if (!r) return I6.slice(); const v = r[1].split(",").map(Number); return v.length === 6 && v.every(Number.isFinite) ? v : I6.slice(); };
+    const box = (o) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of o.poly || []) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); } return [x0, y0, x1, y1]; };
+    const defs = (S) => S.sinkDefs || (S.sinkDefs = el("defs", {}, S.svg));
+    const circ = (c, rx, ry) => `M${f1(c[0] - rx)},${f1(c[1])} a${f1(rx)},${f1(ry ?? rx)} 0 1,0 ${f1(2 * rx)},0 a${f1(rx)},${f1(ry ?? rx)} 0 1,0 ${f1(-2 * rx)},0 Z`;
+    const P = (parent, attrs) => el("path", Object.assign({ fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" }, attrs || {}), parent);
+    const pool = (E, key, g, list) => { const A = E[key] || (E[key] = []); for (let i = 0; i < list.length; i++) { const q = list[i], e = A[i] || (A[i] = P(g, {})); e.setAttribute("d", q.d); e.setAttribute("fill", q.fill || "none"); e.setAttribute("stroke", q.stroke || "none"); e.setAttribute("stroke-width", f1(q.sw ?? 0)); e.setAttribute("opacity", f3(q.op ?? 1)); } for (let i = list.length; i < A.length; i++) A[i].setAttribute("opacity", 0); };
+    let UID43 = 0;
+    const has43 = (o) => !!(o && (o.water != null || o.wash || o.rock || o.topple != null || o._swz43 != null));
+    const passC = (o) => !!(o && (o.place || o.path || o.tip || o.lights || o.tow || o.anchors || o.carry || o.breakup || o.haze));
+    const pieceOf = (S, id) => { const ob = S && S.objs && S.objs.find((x) => x.o.type === "plate_piece" && x.o.id === id); return ob || null; };
+    // the earlier passes' matrix at t (pass C's travel / tip; identity for a still piece) — mount-time geometry, the draw reads the drawn one
+    const m0At = (S, o, t) => { if (passC(o) && typeof E041C !== "undefined" && E041C.pieceM && o.id) { const M = E041C.pieceM(S, o.id, t); if (M) return M; } return I6; };
+    const watOf = (o) => (o.water == null ? null : typeof o.water === "number" ? { y: o.water } : o.water);
+    const wy43 = (W) => (W.y != null ? W.y : W.poly ? Math.min(...W.poly.map((p) => p[1])) : null);
+    const topOf = (o) => (o.topple == null ? null : typeof o.topple === "number" ? { at: o.topple } : o.topple);
+    const rockList = (o) => { const R = o.rock; if (!R) return []; if (Array.isArray(R)) return R.filter((r) => Array.isArray(r)).map((r) => ({ at: r[0], until: r[1], deg: r[2] ?? 2, period: r[3] ?? 2.6 })); return [{ at: R.at ?? 0, until: R.until ?? (R.at ?? 0) + 8, deg: R.deg ?? 2, period: R.period ?? 2.6, heave: R.heave }]; };
+
+    // ---- topple: the angle about its foot (gravity: slow, then fast), a slide of the foot first, a bounce flat
+    function toppleX(o, M0, t) {
+      const T = topOf(o); if (!T || !Number.isFinite(T.at) || t < T.at) return null;
+      const B = box(o), dir = (T.dir ?? 1) < 0 ? -1 : 1, dur = T.dur ?? 0.55, ang = T.angle ?? 84, sl = T.slide ?? 10, u = (t - T.at) / dur;
+      const piv = ap(M0, T.pivot || [dir > 0 ? B[2] : B[0], B[3]]), kick = sl * sm(Math.min(1, (t - T.at) / 0.16)) * -dir;
+      let th; if (u < 1) th = ang * u * u; else { const w = t - T.at - dur; th = ang - (T.bounce ?? 6) * Math.abs(Math.sin(w * 13)) * Math.exp(-w * 7); }
+      return { M: mul(Tm(kick, 0), Rm(dir * th, piv)), landed: u >= 1, tl: T.at + dur, tip: ap(mul(Tm(kick, 0), Rm(dir * ang, piv)), ap(M0, [(B[0] + B[2]) / 2, B[1]])), piv };
+    }
+    // ---- rock: rocking about the waterline under its middle, dying out; a small heave
+    function rockX(o, M0, t) {
+      const L = rockList(o); if (!L.length) return null; const B = box(o), W = watOf(o), c = ap(M0, [(B[0] + B[2]) / 2, B[3]]), piv = [c[0], W && wy43(W) != null ? wy43(W) : c[1]];
+      let a = 0, h = 0;
+      for (const r of L) { if (t < r.at || t > r.until) continue; const v = t - r.at, k = Math.pow(1 - v / Math.max(0.1, r.until - r.at), 2), ph = (2 * Math.PI * v) / r.period; a += r.deg * Math.sin(ph) * k; h += (r.heave ?? r.deg * 2.2) * Math.sin(ph + Math.PI / 2) * k * Math.min(1, v * 2); }
+      return a || h ? mul(Tm(0, h), Rm(a, piv)) : null;
+    }
+    // the full matrix this pass draws (mount-time: pass C's matrix × topple × rock)
+    function fullM(S, o, t) { const M0 = m0At(S, o, t), T = toppleX(o, M0, t); let M = T ? mul(T.M, M0) : M0; const R = rockX(o, M0, t); if (R) M = mul(R, M); return M; }
+
+    // ---- water: when the hull first goes under the line (the splash), and the crossings of the outline with the line now
+    const inPoly43 = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+    function crossings(Q, wy) { const xs = []; for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length]; if ((a[1] - wy) * (b[1] - wy) < 0) xs.push(a[0] + ((wy - a[1]) * (b[0] - a[0])) / (b[1] - a[1])); } return xs.sort((p, q) => p - q); }
+    function waterTimes(S, o) {
+      if (o._wt43 && o._wt43.S === S) return o._wt43; const W = watOf(o); if (!W) return hid(o, "_wt43", { S, tIn: null });
+      const wy = wy43(W), dur = S.shotDur || 30; let tIn = null, xIn = null;
+      if (wy != null) for (let t = W.at ?? 0; t <= dur + 1e-6; t += 1 / 30) { const M = fullM(S, o, t), Q = (o.poly || []).map((p) => ap(M, p)); if (Q.some((p) => p[1] > wy + 2 && (!W.poly || inPoly43(W.poly, p[0], p[1])))) { tIn = Math.round(t * 30) / 30; const xs = crossings(Q, wy); xIn = xs.length ? xs[xs.length - 1] : Q.reduce((m, p) => (p[1] > m[1] ? p : m), Q[0])[0]; break; } }
+      return hid(o, "_wt43", { S, tIn, xIn, wy });
+    }
+    E43.waterTimes = (S, id) => { const ob = pieceOf(S, id); return ob ? waterTimes(S, ob.o) : null; };
+
+    // ---- the wash: the crest's x at t, its height (dies out with distance), when it reaches a point / the quay edge
+    const washOf = (o) => { const W = o.wash; if (!W || !W.from) return null; const tw = waterTimes(o._stage || CUR, o); return { at: W.at ?? (tw && tw.tIn != null ? tw.tIn + 0.15 : 0), from: W.from, dir: (W.dir ?? 1) < 0 ? -1 : 1, speed: W.speed ?? 300, reach: W.reach ?? 1400, h: W.h ?? 46, len: W.len ?? 260, over: W.over || null, color: W.color || "#33505c", foam: W.foam !== false }; };
+    const washAt = (Wv, x) => Wv.at + Math.abs(x - Wv.from[0]) / Wv.speed;
+
+    OBJ.plate_piece = {
+      ...PP0,
+      draw(E, o, t, on, S) {
+        PP0.draw.call(this, E, o, t, on, S);
+        if (!has43(o) || !E.img) return;
+        S = S || o._stage;
+        if (!E.wc43) {
+          E.u43 = "e43pp" + ++UID43; E.wc43 = el("g", {}, null); E.pg.insertBefore(E.wc43, E.img); E.wc43.appendChild(E.img);
+          E.fm43 = el("g", {}, E.pg); E.wash43 = el("g", {}, E.G); E.dust43 = el("g", {}, E.G);
+          const W = watOf(o); if (W) { const cp = el("clipPath", { id: E.u43 + "w", clipPathUnits: "userSpaceOnUse" }, defs(S)); const d = W.poly ? `M-4000,-4000 H6000 V6000 H-4000 Z M${W.poly.map((p) => f1(p[0]) + "," + f1(p[1])).join(" L")} Z` : `M-4000,-4000 H6000 V${f1(W.y)} H-4000 Z`; el("path", { d, "clip-rule": "evenodd" }, cp); E.clip43 = `url(#${E.u43}w)`; }
+        }
+        // the matrix: what the earlier passes drew × topple × rock
+        const M0 = parseM(E.img.getAttribute ? E.img.getAttribute("transform") : ""), T = toppleX(o, M0, t);
+        let M = T ? mul(T.M, M0) : M0; const R = rockX(o, M0, t); if (R) M = mul(R, M);
+        if (T || R) E.img.setAttribute("transform", matS(M));
+        if (T && o.cover && E.cov) E.cov.setAttribute("opacity", on ? 1 : 0);
+        if (o._swz43 != null && E.L) E.L.z = Math.max(E.L.z ?? -1e9, o._swz43); // a sweep: the hull draws over the ones it goes over
+        const W = watOf(o), B = box(o);
+        if (W && E.clip43) { if (t >= (W.at ?? -1e9)) E.wc43.setAttribute("clip-path", E.clip43); else E.wc43.removeAttribute ? E.wc43.removeAttribute("clip-path") : E.wc43.setAttribute("clip-path", "none"); }
+        // ---- foam where the hull meets the water + the splash where it first went in
+        const fl = [];
+        if (W && on && W.foam !== false) {
+          const wy = wy43(W), Q = (o.poly || []).map((p) => ap(M, p)), xs = wy != null ? crossings(Q, wy).filter((x) => !W.poly || inPoly43(W.poly, x, wy + 3)) : [];
+          const Mp = fullM(S, o, Math.max(0, t - 0.15)), c1 = ap(M, [(B[0] + B[2]) / 2, (B[1] + B[3]) / 2]), c0 = ap(Mp, [(B[0] + B[2]) / 2, (B[1] + B[3]) / 2]);
+          const sp = Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) / 0.15, k = clamp(sp / 60, 0.22, 1), W2 = B[2] - B[0], fc = W.color || "#eef4f2";
+          if (xs.length >= 2) {
+            const x0 = xs[0], x1 = xs[xs.length - 1], n = clamp(Math.round((x1 - x0) / 26), 4, 40);
+            for (let i = 0; i <= n; i++) { const r1 = rnd(E.u43 + "f" + i), x = lerp(x0, x1, i / n) + Math.sin(t * 3 + i) * 4, rx = (10 + 14 * r1) * (0.6 + 0.6 * k), ry = rx * 0.32; fl.push({ d: circ([x, wy + 1 + Math.sin(t * 5 + i * 1.7) * 1.5], rx, ry), fill: fc, op: (0.55 + 0.35 * r1) * (0.5 + 0.5 * k) }); }
+            for (const xe of [x0, x1]) for (let i = 0; i < 4; i++) { const r1 = rnd(E.u43 + "e" + i + xe.toFixed(0)), up = (8 + 30 * k) * (0.5 + 0.5 * Math.abs(Math.sin(t * 7 + i * 2.1))); fl.push({ d: circ([xe + (r1 - 0.5) * 30, wy - up * 0.6], 7 + 9 * k * r1, 5 + 7 * k), fill: fc, op: 0.5 * k }); }
+          }
+          const tw = waterTimes(S, o);
+          if (tw.tIn != null && W.splash !== false && t >= tw.tIn && t < tw.tIn + 2.4) {
+            const v = t - tw.tIn, life = clamp(v / 0.12, 0, 1) * clamp(1 - (v - 0.6) / 1.8, 0, 1), Hs = Math.max(60, W2 * 0.09) * (W.big ?? 1);
+            for (let i = 0; i < 16; i++) { const r1 = rnd(E.u43 + "s" + i), r2 = rnd(E.u43 + "t" + i), rise = Hs * (0.4 + 0.6 * r2) * Math.sin(Math.min(Math.PI, v * 2.2 + r1 * 0.4)), x = tw.xIn + (r1 - 0.5) * Hs * 1.4 * (0.6 + v), y = wy - Math.max(0, rise); fl.push({ d: circ([x, y], (10 + 18 * r2) * (1 + v * 0.6), (8 + 14 * r1) * (1 + v * 0.5)), fill: i % 4 ? fc : "#cfe0e4", op: 0.75 * life * (0.6 + 0.4 * r1) }); }
+          }
+        }
+        pool(E, "fp43", E.fm43, fl); E.fm43.setAttribute("opacity", on ? 1 : 0);
+        // ---- the wash: a dark rolling hump with a white crest, spilling over the quay edge
+        const wl = [], Wv = o.wash ? washOf(o) : null;
+        if (Wv && on && t >= Wv.at) {
+          const v = t - Wv.at, xc = Wv.from[0] + Wv.dir * Wv.speed * v, dist = Math.abs(xc - Wv.from[0]), k = Math.pow(clamp(1 - dist / Wv.reach, 0, 1), 0.7), wy = Wv.from[1];
+          if (k > 0.01) {
+            const hh = Wv.h * k * clamp(v / 0.3, 0, 1), L = Wv.len, n = 18; let d = `M${f1(xc - Wv.dir * L * 1.6)},${f1(wy)} `, crest = "";
+            for (let i = 0; i <= n; i++) { const s = -1.6 + (2.2 * i) / n, x = xc + Wv.dir * s * L, prof = s < 0 ? Math.exp(-((s * 1.1) ** 2)) : Math.exp(-((s * 3.2) ** 2)), y = wy - hh * prof; d += `L${f1(x)},${f1(y)} `; if (s > -0.5 && s < 0.35) crest += `${crest ? "L" : "M"}${f1(x)},${f1(y - 1)} `; }
+            d += `L${f1(xc + Wv.dir * L * 0.6)},${f1(wy + 6)} L${f1(xc - Wv.dir * L * 1.6)},${f1(wy + 6)} Z`;
+            wl.push({ d, fill: Wv.color, op: 0.9 }, { d: crest || "M0,0", stroke: "#f1f6f4", sw: 3 + 4 * k, op: 0.85 });
+            if (Wv.foam) for (let i = 0; i < 10; i++) { const r1 = rnd("wf" + i), x = xc - Wv.dir * (r1 * L * 1.3), y = wy - hh * 0.25 * r1 + Math.sin(t * 4 + i) * 2; wl.push({ d: circ([x, y], 8 + 10 * r1, 3 + 3 * r1), fill: "#e9f1ef", op: 0.55 * k }); }
+          }
+          // over the quay edge: a sheet of water + spray, then it drains away (a wet sheen lingers)
+          const ov = Wv.over;
+          if (ov && ov.length >= 2) {
+            const xs = ov.map((p) => p[0]), xe = Wv.dir > 0 ? Math.min(...xs) : Math.max(...xs), te = washAt(Wv, xe), ke = Math.pow(clamp(1 - Math.abs(xe - Wv.from[0]) / Wv.reach, 0, 1), 0.7);
+            if (t >= te && ke > 0.02) {
+              const u = t - te, up = Wv.h * ke * 1.6, life = clamp(u / 0.15, 0, 1) * clamp(1 - (u - 1.0) / 2.2, 0, 1);
+              let sh = ""; ov.forEach((p, i) => { const tp = washAt(Wv, p[0]), w = clamp((t - tp) / 0.35, 0, 1); sh += `${i ? "L" : "M"}${f1(p[0])},${f1(p[1] - up * 0.35 * w * life)} `; }); for (let i = ov.length - 1; i >= 0; i--) sh += `L${f1(ov[i][0])},${f1(ov[i][1] + 10)} `; sh += "Z";
+              wl.push({ d: sh, fill: "#c9dde2", op: 0.7 * life });
+              for (let i = 0; i < 14; i++) { const r1 = rnd("ws" + i), r2 = rnd("wt" + i), p = ov[Math.floor(r1 * ov.length) % ov.length], tp = washAt(Wv, p[0]), w = t - tp; if (w < 0 || w > 1.6) continue; const h2 = up * (0.6 + r2) * Math.sin(Math.min(Math.PI, w * 2.6)); wl.push({ d: circ([p[0] + (r2 - 0.5) * 40, p[1] - Math.max(0, h2)], 8 + 12 * r2, 6 + 8 * r1), fill: "#f0f5f3", op: 0.7 * clamp(1 - w / 1.6, 0, 1) }); }
+              if (u > 0.4 && u < 7) { let wt = ""; ov.forEach((p, i) => { wt += `${i ? "L" : "M"}${f1(p[0])},${f1(p[1] + 2)} `; }); for (let i = ov.length - 1; i >= 0; i--) wt += `L${f1(ov[i][0])},${f1(ov[i][1] + 18 * ke)} `; wl.push({ d: wt + "Z", fill: "#0e1418", op: 0.28 * clamp((u - 0.4) / 0.5, 0, 1) * clamp(1 - (u - 3) / 4, 0, 1) }); }
+            }
+          }
+        }
+        pool(E, "wp43", E.wash43, wl); E.wash43.setAttribute("opacity", on ? 1 : 0);
+        // ---- topple: dust where its top lands
+        const dl = []; const TT = topOf(o);
+        if (T && T.landed && on && TT.dust !== false) { const v = t - T.tl, life = clamp(v / 0.1, 0, 1) * clamp(1 - (v - 0.5) / 1.2, 0, 1), Wd = Math.max(30, (B[3] - B[1]) * 0.35), dc = TT.dustColor || "#8c8273"; for (let i = 0; i < 9; i++) { const r1 = rnd(E.u43 + "d" + i), gr = 1 - Math.exp(-v * 2.5); if (life > 0.01) dl.push({ d: circ([T.tip[0] + (r1 - 0.5) * Wd * (1 + gr), T.tip[1] - Wd * 0.25 * gr * r1], Wd * (0.22 + 0.2 * gr), Wd * (0.16 + 0.14 * gr)), fill: dc, op: 0.3 * life }); } }
+        pool(E, "dp43", E.dust43, dl);
+      },
+    };
+
+    // ---- the wash heaves the boats in its way: roll + pitch keys from the moment the crest reaches them (originals kept for a re-mount)
+    function washBoats(S, o) {
+      const Wv = washOf(o); if (!Wv || o.wash.boats === false) return;
+      const ids = Array.isArray(o.wash.boats) ? o.wash.boats : null;
+      for (const ob of S.objs) {
+        const b = ob.o; if (b.type !== "boat" || (ids && !ids.includes(b.id))) continue;
+        const bx = Number.isFinite(b.x) ? b.x : null; if (bx == null) continue; const dist = (bx - Wv.from[0]) * Wv.dir; if (!ids && (dist < 0 || dist > Wv.reach)) continue;
+        const k = Math.pow(clamp(1 - Math.abs(dist) / Wv.reach, 0.15, 1), 0.7), tb = washAt(Wv, bx), a = 7 * k * (b.washK ?? 1);
+        if (!("_roll43" in b)) { hid(b, "_roll43", b.roll || null); hid(b, "_pitch43", b.pitch || null); }
+        const keys = (base, amp) => { const own = (base || []).filter((q) => q[0] < tb - 0.05 || q[0] > tb + 3.2); const add = [[tb - 0.05, 0], [tb + 0.35, amp], [tb + 0.95, -amp * 0.7], [tb + 1.7, amp * 0.35], [tb + 2.7, 0]]; return own.concat(add).sort((p, q) => p[0] - q[0]); };
+        b.roll = keys(b._roll43, a * Wv.dir); b.pitch = keys(b._pitch43, a * 0.5);
+      }
+    }
+    // ---- the sweep: when a moving piece's leading low edge reaches a point
+    function sweepGeo(S, o, spec) {
+      const key = JSON.stringify(spec && spec.edge ? spec.edge : null);
+      if (o._swg43 && o._swg43.S === S && o._swg43.key === key) return o._swg43;
+      const B = box(o), dur = S.shotDur || 30, c = [(B[0] + B[2]) / 2, (B[1] + B[3]) / 2], cA = ap(fullM(S, o, 0), c), cB = ap(fullM(S, o, dur), c), v = [cB[0] - cA[0], cB[1] - cA[1]];
+      const edge = spec && spec.edge ? spec.edge : Math.abs(v[0]) >= Math.abs(v[1]) ? (v[0] >= 0 ? [[B[2], B[1]], [B[2], B[3]]] : [[B[0], B[1]], [B[0], B[3]]]) : v[1] >= 0 ? [[B[0], B[3]], [B[2], B[3]]] : [[B[0], B[1]], [B[2], B[1]]];
+      const samples = []; for (let t = 0; t <= dur + 1e-6; t += 1 / 30) { const M = fullM(S, o, t); samples.push({ t, a: ap(M, edge[0]), b: ap(M, edge[1]) }); }
+      return hid(o, "_swg43", { S, key, edge, samples, v });
+    }
+    // first t ≥ 0 the edge has passed point p(t) (it was ahead of the edge before), or null
+    function sweepT(G, pAt, spec) {
+      const pad = spec.pad ?? 12; let prev = null;
+      for (const s of G.samples) {
+        const e = [s.b[0] - s.a[0], s.b[1] - s.a[1]], len = Math.hypot(e[0], e[1]) || 1, n0 = [-e[1] / len, e[0] / len], n = n0[0] * G.v[0] + n0[1] * G.v[1] >= 0 ? n0 : [-n0[0], -n0[1]];
+        const p = pAt(s.t), d = (p[0] - s.a[0]) * n[0] + (p[1] - s.a[1]) * n[1], u = ((p[0] - s.a[0]) * e[0] + (p[1] - s.a[1]) * e[1]) / (len * len);
+        const lowB = s.b[1] >= s.a[1], band = (spec.band ?? 0.35 * len) / len, lo = -pad / len - (lowB ? 0 : band), hi = 1 + pad / len + (lowB ? band : 0);
+        if (u >= lo && u <= hi) { if (d <= 0 && prev != null && prev > 0) return s.t; prev = d; } else prev = d > 0 ? d : prev;
+      }
+      return null;
+    }
+    // crowd kill wave `sweep` — dispatched from crowdKills (40a): uses the stage being drawn / mounted (CUR)
+    OBJ.__e43sweep = function (C, members, W, out) {
+      const S = CUR, id = typeof W.sweep === "string" ? W.sweep : W.sweep && W.sweep.piece, ob = pieceOf(S, id);
+      if (!ob) { if (S) (S._e43warn || hid(S, "_e43warn", [])).push(`crowd kill sweep: no plate_piece "${id}" in the shot`); return; }
+      const G = sweepGeo(S, ob.o, W), sd = S.shotDur ?? 30;
+      members.forEach((m, i) => {
+        if (out[i] != null && W.over !== true) return;
+        const t = sweepT(G, (tt) => { const p = crowdState(C, m, tt); return [p.x, p.y]; }, W); if (t == null || t > sd + 0.05) return;
+        const jit = ((m.ph * 131.7) % 1) * (W.jitter ?? 0.06);
+        out[i] = { t: t + jit, style: W.style || "crush", fx: W.fx !== false, dur: W.fall ?? 0.3 }; hid(out[i], "_sw43", { bury: W.bury !== false, o: ob.o });
+      });
+    };
+    // an object with `sweep`: the moment the edge passes its point
+    function objSweepT(S, o) {
+      const sp = typeof o.sweep === "string" ? { piece: o.sweep } : o.sweep, ob = pieceOf(S, sp && sp.piece); if (!ob) return null;
+      const pb = o.type === "plate_piece" ? box(o) : null, pt = sp.pt || (pb ? [(pb[0] + pb[2]) / 2, pb[3]] : [o.x ?? (o.box ? (o.box[0] + o.box[2]) / 2 : 960), o.y ?? (o.box ? o.box[3] : 600)]);
+      return sweepT(sweepGeo(S, ob.o, sp), () => pt, sp);
+    }
+    E43.sweepTimes = (S, id) => { const out = {}; for (const cw of (S && S.crowds) || []) { const K = cw.C._kills; if (K) K.forEach((k, i) => { if (k && k._sw43 && (!id || k._sw43.o.id === id)) out[`${cw.C.id || "crowd"}:${i}`] = k.t; }); } for (const ob of (S && S.objs) || []) if (ob.o.sweep && ob.o._swt43 != null) out[ob.o.id || ob.o.type] = ob.o._swt43; return out; };
+
+    HOOKS.onMount("e043b_launch", {
+      pre(S) {
+        for (const ob of S.objs) { const o = ob.o; if (o.type === "plate_piece" && has43(o)) { for (const k of ["_wt43", "_swg43"]) if (o[k] !== undefined) hid(o, k, undefined); } }
+        for (const ob of S.objs) if (ob.o.type === "plate_piece" && ob.o.wash) washBoats(S, ob.o);
+      },
+      post(S) {
+        const prev = CUR; CUR = S;
+        try {
+          for (const ob of S.objs) { const o = ob.o; if (o.sweep) hid(o, "_swt43", objSweepT(S, o)); }
+          const st = S.shot.stage || {}, shake = (t, d, a) => { st.fx = st.fx || {}; st.fx.shake = st.fx.shake || []; if (!st.fx.shake.some((q) => Math.abs(q[0] - t) < 0.05)) st.fx.shake.push([t, d, a]); };
+          for (const ob of S.objs) { const o = ob.o; if (o.type !== "plate_piece" || !o.water || o.water.shake == null) continue; const tw = waterTimes(S, o); if (tw.tIn != null) shake(tw.tIn, 0.6, o.water.shake); }
+          // a crowd with a sweep wave: its kills computed now, on this stage (the dispatch in crowdKills reads CUR)
+          for (const cw of S.crowds || []) { const C = cw.C, ws = C.kill ? (Array.isArray(C.kill) ? C.kill : [C.kill]) : []; if (ws.some((w) => w && w.sweep)) { C._kills = null; crowdKills(C, cw.m); } }
+          // the piece sorts in front of what it sweeps (`under: false` on the wave / the object = keep the depth sort)
+          for (const ob of S.objs) if (ob.o.type === "plate_piece") hid(ob.o, "_swz43", null);
+          const zUp = (id, y) => { const pc = pieceOf(S, id); if (pc && Number.isFinite(y)) hid(pc.o, "_swz43", Math.max(pc.o._swz43 ?? -1e9, y + 1)); };
+          for (const cw of S.crowds || []) { const K = cw.C._kills; if (!K) continue; cw.m.forEach((m, i) => { const k = K[i]; if (!k || !k._sw43) return; const ws = Array.isArray(cw.C.kill) ? cw.C.kill : [cw.C.kill], W = ws.find((w) => w && w.sweep); if (W && W.under === false) return; const p = crowdState(cw.C, m, k.t); zUp(k._sw43.o.id, p.y); }); }
+          for (const ob of S.objs) { const o = ob.o; if (!o.sweep || o._swt43 == null) continue; const sp = typeof o.sweep === "string" ? { piece: o.sweep } : o.sweep; if (sp.under !== false) zUp(sp.piece, o.type === "plate_piece" ? box(o)[3] : o.y ?? (o.box ? o.box[3] : null)); }
+        } finally { CUR = prev; }
+      },
+    });
+    // the swept: buried under the hull (faded out as it passes over them); swept objects fold flat and are gone
+    HOOKS.onFrame("e043b_sweep", (S, t) => {
+      if (!S) return;
+      for (const cw of S.crowds || []) { const K = cw.C._kills; if (!K) continue; cw.m.forEach((m, i) => { const k = K[i]; if (!k || !k._sw43 || !k._sw43.bury || !m.F || !m.F.g || t < k.t) return; const a = 1 - sm((t - k.t - 0.12) / 0.35); if (a < 1) m.F.g.setAttribute("opacity", f3(a)); }); }
+      for (const ob of S.objs) {
+        const o = ob.o; if (!o.sweep) continue; const ts = o._swt43; if (o.type === "plate_piece" && o.cover && ob.E && ob.E.cov && ts != null && t >= ts) ob.E.cov.setAttribute("opacity", 1); /* a painted thing swept: its cover (the empty twin) shows */ const gs = [...(o.type === "plate_piece" ? [] : [ob.g, ob.E && ob.E.back]), ...(((ob.E && ob.E.layers) || []).map((l) => l.g))].filter((g) => g && g.setAttribute);
+        if (ts == null || t < ts) { if (ob._sw43on) { for (const g of gs) { g.setAttribute("transform", ""); g.setAttribute("opacity", 1); } ob._sw43on = false; } continue; }
+        const pb = o.type === "plate_piece" ? box(o) : null, u = sm((t - ts) / 0.28), base = pb ? [(pb[0] + pb[2]) / 2, pb[3]] : [o.x ?? 960, o.y ?? 600], k = 1 - 0.78 * u, M = [1 + 0.25 * u, 0, 0, k, base[0] - (1 + 0.25 * u) * base[0], base[1] - k * base[1]], a = 1 - sm((t - ts - 0.25) / 0.35);
+        for (const g of gs) { g.setAttribute("transform", matS(M)); g.setAttribute("opacity", f3(a)); } ob._sw43on = true;
+      }
+    }, 46);
+  }
+
+  // ================================================================ H2-E043 ENGINE PASS B · 2 · CHAINS: drag chains + the windlass run (stage, 2026-12-04)
+  // Guide: pipeline/h2/guide/boats.md "H2-E043 pass B — windlass + drag chains". No motion level: new object types + steps only.
+  //   OBJ drag_chain { id, pile: [x, y] (the heap's foot), to: [x, y] | { obj: "<id>", pt?: "<anchor>" } (a plate_piece anchor rides the hull),
+  //     slack? (px, 0.6 × the start distance: the chain in the heap), rip? (t | false; default when it pays out fully), heap? (9 loops),
+  //     k? (px per unit: link size), color? ("#6b4630"), dust? (true), drag? (true: the torn heap is dragged after the hull) }
+  //     — a heap of heavy chain shackled to the hull: as she slides it pays out (the heap shrinks), goes taut and TEARS its pile off its bed
+  //       (rust burst, loops thrown, links whipping), then the end is dragged along behind her. H2Stage.E043B.ripTimes(S) = { id: t }.
+  //   OBJ windlass_run { id, path: [[x, y]…] (the PAINTED chain: gypsy → hawse pipe), brake?: { x, y, r, tilt? (0.42), rot? (deg), spokes? (6),
+  //     color? }, run?: [[t0, t1]] (default: from a brake_release step to the next brake_set), speed? (links/s, 16), stop?: t (the shudder; default
+  //     the run's end), sparks?: true | false | [x, y], rust?: true | false | { dir: [dx, dy] }, link? (px), color?, k? }
+  //     — moving links over the painted chain, the roar (motion streak), sparks at the gypsy + the hawse, rust blowing across the deck, a shudder
+  //       when it stops; the brake handwheel spun loose / heaved shut.
+  //   Steps `{ t, brake_release: "<windlass id>" | { obj, dur? } }` / `{ t, brake_set: … }` — both hands on the wheel's rim, a hard spin (release)
+  //     / a heave (set); the wheel turns with the hands. The actor stands at the wheel (the planner places it; the hands reach by IK).
+  {
+    const E43 = (window.H2Stage && window.H2Stage.E043B) || {};
+    if (window.H2Stage) window.H2Stage.E043B = E43;
+    const f1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString(), f3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const hid = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
+    const rnd = (s) => (hash(String(s)) % 100003) / 100003;
+    const sm = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const circ = (c, rx, ry) => `M${f1(c[0] - rx)},${f1(c[1])} a${f1(rx)},${f1(ry ?? rx)} 0 1,0 ${f1(2 * rx)},0 a${f1(rx)},${f1(ry ?? rx)} 0 1,0 ${f1(-2 * rx)},0 Z`;
+    const ell = (c, rx, ry, a) => { const ca = Math.cos(a), sa = Math.sin(a), pts = []; for (let i = 0; i < 12; i++) { const th = (i / 12) * 2 * Math.PI, x = rx * Math.cos(th), y = ry * Math.sin(th); pts.push([c[0] + x * ca - y * sa, c[1] + x * sa + y * ca]); } return "M" + pts.map((p) => f1(p[0]) + "," + f1(p[1])).join(" L") + " Z"; };
+    const P = (parent, attrs) => el("path", Object.assign({ fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" }, attrs || {}), parent);
+    const pool = (E, key, g, list) => { const A = E[key] || (E[key] = []); for (let i = 0; i < list.length; i++) { const q = list[i], e = A[i] || (A[i] = P(g, {})); e.setAttribute("d", q.d); e.setAttribute("fill", q.fill || "none"); e.setAttribute("stroke", q.stroke || "none"); e.setAttribute("stroke-width", f1(q.sw ?? 0)); e.setAttribute("opacity", f3(q.op ?? 1)); } for (let i = list.length; i < A.length; i++) A[i].setAttribute("opacity", 0); };
+    const INK = "#141414";
+    const kOf = (o, S, p) => o.k ?? clamp(scaleAt(S ? S.plate : null, p[1], p[0]), 0.5, 6); // px per figure unit at that point
+    // a point spec: [x, y] | { obj, pt?, dx?, dy? } (an object's named point at t)
+    function ptAt(S, spec, t) {
+      if (Array.isArray(spec)) return spec;
+      if (spec && spec.obj && S) { const ob = S.objs.find((x) => x.o.id === spec.obj); if (ob && OBJ[ob.o.type] && OBJ[ob.o.type].point) { const p = OBJ[ob.o.type].point(ob.E, ob.o, spec.pt || "pin", t, S); if (p) return [p[0] + (spec.dx || 0), p[1] + (spec.dy || 0)]; } if (ob && Number.isFinite(ob.o.x)) return [ob.o.x + (spec.dx || 0), (ob.o.y ?? 0) + (spec.dy || 0)]; }
+      return null;
+    }
+    // ---- a chain drawn along a polyline (link dashes), from code: the ink under, the colour over
+    function chainLine(list, pts, k, col, op) {
+      const d = "M" + pts.map((p) => f1(p[0]) + "," + f1(p[1])).join(" L");
+      list.push({ d, stroke: INK, sw: 1.35 * k + 1.1, op }, { d, stroke: col, sw: 1.35 * k, op });
+      list.push({ d, stroke: "#2a1d14", sw: 0.5 * k, op: 0.55 * op });
+    }
+
+    // ================================================================ drag_chain
+    function dcGeo(o, S) {
+      if (o._dc43 && o._dc43.S === S) return o._dc43;
+      const A = o.pile, B0 = ptAt(S, o.to, 0) || [A[0] + 200, A[1]], d0 = Math.hypot(B0[0] - A[0], B0[1] - A[1]), slack = o.slack ?? d0 * 0.6, L = d0 + slack, dur = S.shotDur || 30;
+      let tr = typeof o.rip === "number" ? o.rip : null;
+      if (o.rip !== false && tr == null) for (let t = 0; t <= dur + 1e-6; t += 1 / 60) { const B = ptAt(S, o.to, t); if (B && Math.hypot(B[0] - A[0], B[1] - A[1]) >= L) { tr = Math.round(t * 60) / 60; break; } }
+      return hid(o, "_dc43", { S, A, d0, slack, L, tr });
+    }
+    OBJ.drag_chain = {
+      make(g, o) { const E = { G: el("g", {}, g) }; E.lo = el("g", {}, E.G); E.hi = el("g", {}, E.G); return E; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on || !o.pile) return;
+        const G = dcGeo(o, S), A = G.A, B = ptAt(S, o.to, t) || A, k = kOf(o, S, A), col = o.color || "#6b4630", lo = [], hi = [], n = o.heap ?? 9;
+        const d = Math.hypot(B[0] - A[0], B[1] - A[1]), ripped = G.tr != null && t >= G.tr, u = [(B[0] - A[0]) / (d || 1), (B[1] - A[1]) / (d || 1)], nrm = [-u[1], u[0]];
+        // the heap: shrinks as it pays out (whole before the hull moves)
+        const frac = ripped ? 0 : 1 - clamp((d - G.d0) / Math.max(1, G.slack), 0, 1), Wh = 14 * k, Hh = 7 * k;
+        lo.push({ d: circ([A[0], A[1] + 0.5 * k], Wh * (0.7 + 0.5 * Math.max(frac, 0.15)), 2.4 * k), fill: "#000", op: 0.28 });
+        const loops = (cnt, c, sc, tag, fly) => { for (let i = 0; i < cnt; i++) { const r1 = rnd(tag + i), r2 = rnd(tag + "b" + i), h = (i / Math.max(1, cnt - 1)) * sc; let p = [c[0] + (r1 - 0.5) * Wh * (1.1 - h * 0.7), c[1] - h * Hh - 0.6 * k], a = (r2 - 0.5) * 1.6; if (fly) { const w = fly.v, dir = fly.dir; p = [p[0] + dir[0] * (60 + 90 * r1) * w * k / 4 + (r2 - 0.5) * 40 * w * k / 4, p[1] + dir[1] * (60 + 90 * r1) * w * k / 4 - (90 * r2 * w - 160 * w * w) * k / 4]; a += w * 8 * (r1 - 0.5); if (p[1] > c[1]) p[1] = c[1]; } const e = ell(p, 2.1 * k, 1.05 * k, a); hi.push({ d: e, stroke: INK, sw: 1.2 * k + 1, op: 1 }, { d: e, stroke: col, sw: 1.0 * k, op: 1 }); } };
+        if (!ripped) loops(Math.max(1, Math.ceil(n * Math.max(frac, 0.12))), A, Math.max(frac, 0.12), (o.id || "dc") + "h", null);
+        // the line: lying out from the heap to the shackle; taut it quivers; after the rip it whips and drags the torn end
+        let E0 = A;
+        if (ripped) { const v = t - G.tr; E0 = d > G.L ? [B[0] - u[0] * G.L, B[1] - u[1] * G.L] : A; if (o.drag === false) E0 = A; if (v < 1.2) loops(Math.max(2, Math.round(n * 0.6)), A, 0.5, (o.id || "dc") + "f", { v: Math.min(v, 1.2), dir: u }); loops(3, E0, 0.3, (o.id || "dc") + "e", null); }
+        const pts = [], N = 16, quiv = !ripped && G.tr != null && t > G.tr - 0.35 ? 1.4 * k * 0.25 * Math.sin(t * 160) : 0, whip = ripped ? 7 * k * Math.exp(-(t - G.tr) * 3.2) : 0;
+        for (let i = 0; i <= N; i++) { const s = i / N, p = [E0[0] + (B[0] - E0[0]) * s, E0[1] + (B[1] - E0[1]) * s], w = Math.sin(Math.PI * s) * (quiv + whip * Math.sin(s * 9.4 - (t - (G.tr || 0)) * 38)); pts.push([p[0] + nrm[0] * w, p[1] + nrm[1] * w]); }
+        chainLine(lo, pts, k, col, 1);
+        // the shackle at the hull
+        lo.push({ d: circ(B, 1.7 * k, 1.4 * k), stroke: INK, sw: 1.2 * k + 1 }, { d: circ(B, 1.7 * k, 1.4 * k), stroke: "#8c8f8a", sw: 0.9 * k });
+        // rust burst + dust at the rip; a dust trail behind the dragged end
+        if (ripped && o.dust !== false) {
+          const v = t - G.tr, life = clamp(v / 0.08, 0, 1) * clamp(1 - (v - 0.5) / 1.6, 0, 1);
+          for (let i = 0; i < 12; i++) { const r1 = rnd((o.id || "dc") + "r" + i), r2 = rnd((o.id || "dc") + "s" + i), gr = 1 - Math.exp(-v * (2 + r2)); if (life > 0.01) hi.push({ d: circ([A[0] + (r1 - 0.5) * 30 * k * (0.4 + gr), A[1] - (4 + 18 * r2) * k * gr], (3 + 6 * r2 + 6 * gr) * k, (2.4 + 4 * r1 + 4 * gr) * k), fill: i % 3 ? "#8a5f3e" : "#a98b6c", op: 0.4 * life }); }
+          if (o.drag !== false && v > 0.2) for (let i = 0; i < 5; i++) { const r1 = rnd((o.id || "dc") + "t" + i), back = (6 + 14 * i) * k; hi.push({ d: circ([E0[0] - u[0] * back + (r1 - 0.5) * 6 * k, E0[1] - 2 * k - r1 * 4 * k], (3 + 2 * i) * k, (2 + 1.4 * i) * k), fill: "#9d8a72", op: 0.22 * clamp(1 - i / 5, 0, 1) }); }
+        }
+        pool(E, "l", E.lo, lo); pool(E, "h", E.hi, hi);
+      },
+      point(E, o, name, t, S) { S = S || o._stage; const G = dcGeo(o, S); return name === "to" ? ptAt(S, o.to, t ?? 0) : G.A; },
+    };
+    E43.ripTimes = (S) => { const out = {}; for (const ob of (S && S.objs) || []) if (ob.o.type === "drag_chain" && ob.o.pile) { const G = dcGeo(ob.o, S); if (G.tr != null) out[ob.o.id || "drag_chain"] = G.tr; } return out; };
+
+    // ================================================================ windlass_run
+    function wlGeo(o) {
+      if (o._wlg43) return o._wlg43; const pts = o.path || [], cum = [0];
+      for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      const at = (s) => { s = clamp(s, 0, cum[cum.length - 1]); let i = 1; while (i < cum.length - 1 && cum[i] < s) i++; const a = pts[i - 1], b = pts[i], w = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1); return { p: [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w], ang: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
+      return hid(o, "_wlg43", { pts, L: cum[cum.length - 1], at });
+    }
+    // the run's windows: written `run`, else from the brake steps (release → the next set)
+    function wlRuns(o, S) {
+      if (o._wlr43 && o._wlr43.S === S) return o._wlr43.R; let R = Array.isArray(o.run) ? o.run.map((r) => [r[0], r[1] ?? 1e9]) : [];
+      if (!R.length) { const ev = (o._br43 || []).slice().sort((a, b) => a.t - b.t); for (const e of ev) { if (e.kind === "release") R.push([e.t + 0.12, 1e9]); else if (R.length && R[R.length - 1][1] >= 1e9) R[R.length - 1][1] = e.t + 0.1; } }
+      if (o.stop != null && R.length) R[R.length - 1][1] = Math.min(R[R.length - 1][1], o.stop);
+      hid(o, "_wlr43", { S, R }); return R;
+    }
+    // links/s at t (spins up heavy, stops hard) and the run's offset (links) — integrated by closed form per window
+    function wlOff(o, S, t) {
+      const R = wlRuns(o, S), v0 = o.speed ?? 16, up = 0.8, dn = 0.18; let off = 0, v = 0, sh = 0, stopT = null;
+      for (const [a, b] of R) {
+        if (t <= a) break; const te = Math.min(t, b), tu = Math.min(te, a + up) - a; // the ramp: v = v0 (u/up)²
+        off += v0 * (tu * tu * tu) / (3 * up * up); if (te > a + up) off += v0 * (te - a - up);
+        v = v0 * Math.min(1, ((te - a) / up) ** 2);
+        if (t > b) { const tb = Math.min(t - b, dn), vb = v0 * Math.min(1, ((b - a) / up) ** 2); off += vb * (tb - (tb * tb) / (2 * dn)); v = vb * Math.max(0, 1 - (t - b) / dn); stopT = b; }
+      }
+      if (stopT != null && t > stopT) { const w = t - stopT; sh = 0.35 * Math.sin(w * 34) * Math.exp(-w * 7); }
+      return { off: off + sh, v, stopT, running: R.some(([a, b]) => t > a && t < b + dn) };
+    }
+    // the brake handwheel's angle (deg): a hard spin at a release, a heave at a set
+    function wheelAng(o, t) { let a = 0; for (const e of o._br43 || []) { if (t < e.t - 0.3) continue; if (e.kind === "release") a += -120 * (1 - Math.pow(1 - clamp((t - e.t + 0.15) / 0.45, 0, 1), 2)); else a += 160 * sm((t - e.t + 0.25) / 0.6); } return a; }
+    function rimPt(o, th) { const Bk = o.brake, rx = Bk.r, ry = Bk.r * (Bk.tilt ?? 0.42), rot = (Bk.rot ?? 0) * D2R, x = rx * Math.cos(th), y = ry * Math.sin(th); return [Bk.x + x * Math.cos(rot) - y * Math.sin(rot), Bk.y + x * Math.sin(rot) + y * Math.cos(rot)]; }
+    OBJ.windlass_run = {
+      make(g, o) { const E = { G: el("g", {}, g) }; E.c = el("g", {}, E.G); E.w = el("g", {}, E.G); E.fx = el("g", {}, E.G); return E; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const G = wlGeo(o), cl = [], wl = [], fx = [];
+        if (G.pts.length >= 2) {
+          const lk = o.link ?? Math.max(8, kOf(o, S, G.pts[0]) * 8), col = o.color || "#6e4a32", R = wlOff(o, S, t), fast = clamp((R.v - 5) / 9, 0, 1), sp = lk;
+          // the dark bed over the painted chain, then the links (alternately face-on and edge-on), blurred into a streak when fast
+          const bed = "M" + G.pts.map((p) => f1(p[0]) + "," + f1(p[1])).join(" L");
+          cl.push({ d: bed, stroke: "#231b16", sw: lk * 0.95, op: 1 });
+          const shift = ((R.off * sp) % (2 * sp) + 2 * sp) % (2 * sp), nL = Math.ceil(G.L / sp) + 2;
+          let dF = "", dE = "";
+          for (let i = -2; i <= nL; i++) {
+            const s = i * sp + shift; if (s < -sp * 0.5 || s > G.L + sp * 0.5) continue; const q = G.at(s), ca = Math.cos(q.ang), sa = Math.sin(q.ang);
+            if (i % 2 === 0) dF += ell(q.p, sp * 0.62, sp * 0.34, q.ang) + " ";
+            else { const hx = sp * 0.58, hy = sp * 0.12; dE += `M${f1(q.p[0] - ca * hx + sa * hy)},${f1(q.p[1] - sa * hx - ca * hy)} L${f1(q.p[0] + ca * hx + sa * hy)},${f1(q.p[1] + sa * hx - ca * hy)} L${f1(q.p[0] + ca * hx - sa * hy)},${f1(q.p[1] + sa * hx + ca * hy)} L${f1(q.p[0] - ca * hx - sa * hy)},${f1(q.p[1] - sa * hx + ca * hy)} Z `; }
+          }
+          const lop = 1 - 0.55 * fast;
+          cl.push({ d: dF || "M0,0", stroke: INK, sw: sp * 0.26 + 1, op: lop }, { d: dF || "M0,0", stroke: col, sw: sp * 0.18, op: lop }, { d: dE || "M0,0", fill: col, stroke: INK, sw: 1.1, op: lop });
+          if (fast > 0) { cl.push({ d: bed, stroke: col, sw: sp * 0.62, op: 0.55 * fast }, { d: bed, stroke: "#b07a52", sw: sp * 0.14, op: 0.35 * fast }); }
+          // sparks at the gypsy and the hawse; rust blowing off the links across the deck
+          const run = R.running && R.v > 1.5, gy = Array.isArray(o.sparks) ? o.sparks : G.pts[Math.min(1, G.pts.length - 1)], hw = G.pts[G.pts.length - 1], fr = Math.floor(t * 30);
+          if (run && o.sparks !== false) for (const [pp, tag] of [[gy, "g"], [hw, "h"]]) { const nS = Math.round(3 + 7 * clamp(R.v / (o.speed ?? 16), 0, 1)); for (let i = 0; i < nS; i++) { const r1 = rnd(tag + fr + ":" + i), r2 = rnd(tag + "b" + fr + ":" + i), a = -Math.PI * (0.1 + 0.8 * r1), len = (10 + 26 * r2) * (lk / 10), x1 = pp[0] + Math.cos(a) * len * 0.3, y1 = pp[1] + Math.sin(a) * len * 0.3; fx.push({ d: `M${f1(x1)},${f1(y1)} L${f1(x1 + Math.cos(a) * len)},${f1(y1 + Math.sin(a) * len + len * 0.3)}`, stroke: i % 3 ? "#ffd36a" : "#fff4c8", sw: 1.6 + r2, op: 0.95 }); } }
+          if (o.rust !== false) { const wd = o.rust && o.rust.dir ? o.rust.dir : [70, -12]; for (let j = 0; j < 44; j++) { const tj = (fr - j) / 30, Rj = wlOff(o, S, tj); if (!(Rj.running && Rj.v > 2)) continue; const r1 = rnd("rs" + (fr - j)), r2 = rnd("rt" + (fr - j)), q = G.at(r1 * G.L), age = t - tj, x = q.p[0] + wd[0] * age + (r2 - 0.5) * 30 * age, y = q.p[1] + wd[1] * age - 14 * age + 20 * age * age; fx.push({ d: circ([x, y], (1.6 + 3 * r2) * (1 + age * 1.5), (1.2 + 2 * r1) * (1 + age * 1.5)), fill: j % 3 ? "#8a5a3a" : "#a57a55", op: 0.6 * clamp(1 - age / 1.45, 0, 1) }); } }
+          // the stop: a jolt cloud of rust at the gypsy
+          if (R.stopT != null && t > R.stopT && t < R.stopT + 1.6 && o.rust !== false) { const w = t - R.stopT, life = clamp(1 - w / 1.6, 0, 1); for (let i = 0; i < 7; i++) { const r1 = rnd("st" + i); fx.push({ d: circ([gy[0] + (r1 - 0.5) * 40 * (0.5 + w), gy[1] - 10 * w * (0.5 + r1)], (8 + 10 * r1) * (0.6 + w), (6 + 7 * r1) * (0.6 + w)), fill: "#8f6f55", op: 0.3 * life }); } }
+        }
+        // the brake handwheel
+        if (o.brake) {
+          const Bk = o.brake, a0 = wheelAng(o, t) * D2R, ns = Bk.spokes ?? 6, wc = Bk.color || "#56635d";
+          let rim = ""; for (let i = 0; i <= 24; i++) { const p = rimPt(o, (i / 24) * 2 * Math.PI); rim += `${i ? "L" : "M"}${f1(p[0])},${f1(p[1])} `; }
+          let sk = ""; for (let i = 0; i < ns; i++) { const p = rimPt(o, a0 + (i / ns) * 2 * Math.PI); sk += `M${f1(Bk.x)},${f1(Bk.y)} L${f1(p[0])},${f1(p[1])} `; }
+          const rw = Math.max(3, Bk.r * 0.12);
+          wl.push({ d: sk, stroke: INK, sw: rw * 0.7 + 1.6 }, { d: sk, stroke: wc, sw: rw * 0.7 }, { d: rim, stroke: INK, sw: rw + 2.2 }, { d: rim, stroke: wc, sw: rw }, { d: rim, stroke: "#8fa098", sw: rw * 0.3, op: 0.7 }, { d: circ([Bk.x, Bk.y], rw * 1.3, rw * 1.3 * (Bk.tilt ?? 0.42) + rw * 0.4), fill: wc, stroke: INK, sw: 1.6 });
+        }
+        pool(E, "c", E.c, cl); pool(E, "w", E.w, wl); pool(E, "f", E.fx, fx);
+      },
+      point(E, o, name, t) { if (name === "brake" && o.brake) return [o.brake.x, o.brake.y]; if (name === "rim" && o.brake) return rimPt(o, -Math.PI / 2 + wheelAng(o, t ?? 0) * D2R); const G = wlGeo(o); return G.pts[name === "hawse" ? G.pts.length - 1 : Math.min(1, G.pts.length - 1)] || [0, 0]; },
+    };
+    E43.windlass = (S, id) => { const ob = S && S.objs.find((x) => x.o.type === "windlass_run" && (!id || x.o.id === id)); if (!ob) return null; const R = wlRuns(ob.o, S); return { runs: R.map((r) => r.slice()), brakes: (ob.o._br43 || []).map((e) => ({ ...e })) }; };
+
+    // ---- the brake steps → the windlass's brake events + the hands on the rim (joints hook)
+    HOOKS.onMount("e043b_chains", {
+      pre(S) {
+        for (const ob of S.objs) { const o = ob.o; if (o.type === "windlass_run") { hid(o, "_br43", []); hid(o, "_wlr43", null); } if (o.type === "drag_chain") hid(o, "_dc43", null); }
+        for (const A of S.list) {
+          if (!A || !(A.do || []).some((q) => q && (q.brake_release || q.brake_set))) continue;
+          const keep = [];
+          for (const q of A.do) {
+            if (!q || !(q.brake_release || q.brake_set)) { keep.push(q); continue; }
+            const kind = q.brake_release ? "release" : "set", spec = q.brake_release || q.brake_set, id = typeof spec === "string" ? spec : spec.obj, ob = S.objs.find((x) => x.o.type === "windlass_run" && (id == null || x.o.id === id));
+            const { brake_release, brake_set, ...rest } = q; if (Object.keys(rest).length > 1) keep.push(rest);
+            if (!ob || !ob.o.brake) { (S._e43warn || hid(S, "_e43warn", [])).push(`${A.key}: ${kind === "release" ? "brake_release" : "brake_set"} — no windlass_run "${id}" with a brake`); continue; }
+            ob.o._br43.push({ t: q.t, kind, actor: A.key });
+            (A._br43 || hid(A, "_br43", [])).push({ t: q.t, kind, o: ob.o, dur: (typeof spec === "object" && spec.dur) || (kind === "release" ? 0.55 : 0.8) });
+          }
+          A.do = keep;
+        }
+      },
+    });
+    HOOKS.onJoints("e043b_brake", (A, st, t, depth, J) => {
+      if (!A || !A._br43 || !J || !J.sh || st.down) return J;
+      for (const B of A._br43) {
+        const t0 = B.t - 0.35, t1 = B.t + B.dur; if (t < t0 || t > t1 + 0.3) continue;
+        const env = sm((t - t0) / 0.25) * sm((t1 + 0.3 - t) / 0.3); if (env <= 0) continue;
+        const hs = (st.sNow || 1) * ((A.spec && A.spec.height) || 1), f = st.face || 1, o = B.o, wa = wheelAng(o, Math.min(t, t1)) * D2R;
+        const rel = (p) => [((p[0] - st.x) / hs) * f, (p[1] - st.y) / hs];
+        const out = { ...J, hip: J.hip.slice(), neck: J.neck.slice(), sh: J.sh.slice(), head: { ...J.head, c: J.head.c.slice() }, elbow: J.elbow.slice(), hand: J.hand.slice() };
+        // the body: bent into a release spin, heaving back on a set
+        const u = (t - B.t) / B.dur, lean = (B.kind === "release" ? 16 * Math.sin(Math.PI * clamp((t - t0) / (t1 - t0), 0, 1)) : -12 * Math.sin(Math.PI * clamp(u * 1.6, 0, 1)) + 10 * sm((t - t0) / 0.3) * (1 - sm(u * 2))) * env;
+        if (lean) { const c = out.hip, r = lean * D2R, R = (p) => { const x = p[0] - c[0], y = p[1] - c[1]; return [c[0] + x * Math.cos(r) - y * Math.sin(r), c[1] + x * Math.sin(r) + y * Math.cos(r)]; }; out.neck = R(out.neck); out.sh = R(out.sh); out.head.c = R(out.head.c); }
+        for (let i = 0; i < 2; i++) {
+          const tg = rel(rimPt(o, -Math.PI / 2 + wa + (i ? 0.55 : -0.55))), cur = J.hand[i], g = [cur[0] + (tg[0] - cur[0]) * env, cur[1] + (tg[1] - cur[1]) * env];
+          const [e, h] = H.ik(out.sh, g, 15, 14, "down"); out.elbow[i] = e; out.hand[i] = h;
+        }
+        return out;
+      }
+      return J;
+    });
+  }
+
+  // ================================================================ H2-E043 ENGINE PASS B · 3 · SMALL ITEMS (stage, 2026-12-04, no motion level)
+  // Guides: pipeline/h2/guide/boats.md "compass_view", set-pieces.md "fall_through wood", climbing.md "slide". OPT-IN: new object types / keys.
+  //   OBJ compass_view { at?, until?, bearing: deg | [[t, deg]…], target?: [x, y] (frame px: the light on the horizon, the lubber line under
+  //     it), flash?: period s | true (4) | false, swing? (deg 3: the card settles after every new reading), scale? (px per degree 22), band?
+  //     ([y0, y1] the card band, [610, 880]), r? (the eyepiece radius 500), color? ("#eaf6e4"), lubber? ("#ff7a3c") }
+  //     — the hand-bearing compass seen through its prism: the round eyepiece over the picture, the floating card with every degree ticked
+  //       and every ten numbered, the lubber line, the reading swinging and settling (270 at midnight … 274). Frame-fixed (like nvg_view).
+  //   step fall_through `{ wood: true | { … } }` — `{ t, fall_through: { wood: true, depth? (px: down to the landing), dur?, dx?, land?
+  //     ("sit_treat47"), hurt?: "leg_r" | { at, by } (motion ≥ 47), ground?, hole?: false | { w }, crack? (true), cut? (false) } }` — a rotten
+  //     tread gives way: a crack, it breaks (splinters + dust + a jagged hole with broken plank ends), the figure drops to the landing below
+  //     and stays there (land pose, clutching the ankle). The glass / skylight fall_through is unchanged.
+  //   OBJ wood_break { x, y (the tread's top at the break), w?, at, crack? (true), hole? (true), th? (tread thickness px), color? } — the same
+  //     break on its own (a plank / a tread / a floorboard).
+  {
+    const E43 = (window.H2Stage && window.H2Stage.E043B) || {};
+    if (window.H2Stage) window.H2Stage.E043B = E43;
+    const f1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString(), f3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const hid = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
+    const rnd = (s) => (hash(String(s)) % 100003) / 100003;
+    const sm = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const circ = (c, rx, ry) => `M${f1(c[0] - rx)},${f1(c[1])} a${f1(rx)},${f1(ry ?? rx)} 0 1,0 ${f1(2 * rx)},0 a${f1(rx)},${f1(ry ?? rx)} 0 1,0 ${f1(-2 * rx)},0 Z`;
+    const P = (parent, attrs) => el("path", Object.assign({ fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" }, attrs || {}), parent);
+    const pool = (E, key, g, list) => { const A = E[key] || (E[key] = []); for (let i = 0; i < list.length; i++) { const q = list[i], e = A[i] || (A[i] = P(g, {})); e.setAttribute("d", q.d); e.setAttribute("fill", q.fill || "none"); e.setAttribute("stroke", q.stroke || "none"); e.setAttribute("stroke-width", f1(q.sw ?? 0)); e.setAttribute("opacity", f3(q.op ?? 1)); } for (let i = list.length; i < A.length; i++) A[i].setAttribute("opacity", 0); };
+    const INK = "#141414";
+    let UID = 0;
+
+    // ================================================================ compass_view
+    // the reading at t: each new key swings in like a damped card (overshoot, settle) + a little hand drift
+    function bearingAt(o, t) {
+      const K = typeof o.bearing === "number" ? [[o.at ?? 0, o.bearing]] : Array.isArray(o.bearing) && o.bearing.length ? o.bearing : [[0, 0]];
+      const sw = o.swing ?? 3; let i = 0; while (i + 1 < K.length && t >= K[i + 1][0]) i++;
+      const v = K[i][1], prev = i > 0 ? K[i - 1][1] : v + sw, w = Math.max(0, t - Math.max(K[i][0], o.at ?? 0));
+      return v + (prev - v) * Math.exp(-2.6 * w) * Math.cos(5.2 * w) + 0.32 * Math.sin(t * 1.7) + 0.18 * Math.sin(t * 3.1 + 1);
+    }
+    E43.bearingAt = bearingAt;
+    OBJ.compass_view = {
+      make(g, o) {
+        const S = o._stage, host = S && S.cam && S.cam.parentNode, E = { S, id: "e43cv" + ++UID };
+        const svg = el("svg", { viewBox: "0 0 1920 1080", width: 1920, height: 1080 }, null);
+        try { svg.setAttribute("style", "position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;overflow:hidden"); (host || g).appendChild(svg); } catch (e) { g.appendChild(svg); }
+        const defs = el("defs", {}, svg), R = o.r ?? 500, cx = 960, cy = 540, band = o.band || [610, 880];
+        const mf = el("filter", { id: E.id + "b", x: "-20%", y: "-20%", width: "140%", height: "140%" }, defs); el("feGaussianBlur", { stdDeviation: 22 }, mf);
+        const mask = el("mask", { id: E.id + "m", maskUnits: "userSpaceOnUse", x: -50, y: -50, width: 2020, height: 1180 }, defs);
+        el("rect", { x: -50, y: -50, width: 2020, height: 1180, fill: "#fff" }, mask); el("circle", { cx, cy, r: R, fill: "#000", filter: `url(#${E.id}b)` }, mask);
+        const cp = el("clipPath", { id: E.id + "c", clipPathUnits: "userSpaceOnUse" }, defs); el("circle", { cx, cy, r: R - 6 }, cp);
+        E.root = el("g", { opacity: 0 }, svg);
+        // the flash of the light on the horizon (under the eyepiece)
+        E.fl = el("g", {}, E.root); E.flG = el("circle", { r: 34, fill: "#fff1b8", opacity: 0 }, E.fl); E.flC = el("circle", { r: 7, fill: "#ffffff", opacity: 0 }, E.fl);
+        // the card band inside the eyepiece
+        E.card = el("g", { "clip-path": `url(#${E.id}c)` }, E.root);
+        el("path", { d: `M${cx - R},${band[0] + 26} Q${cx},${band[0] - 24} ${cx + R},${band[0] + 26} L${cx + R},${band[1]} L${cx - R},${band[1]} Z`, fill: "#0b1312", opacity: 0.86 }, E.card);
+        el("path", { d: `M${cx - R},${band[0] + 26} Q${cx},${band[0] - 24} ${cx + R},${band[0] + 26}`, fill: "none", stroke: "#3c5a52", "stroke-width": 3, opacity: 0.9 }, E.card);
+        E.ticks = P(E.card, { stroke: o.color || "#eaf6e4", "stroke-width": 3 }); E.ticks2 = P(E.card, { stroke: o.color || "#eaf6e4", "stroke-width": 5 });
+        E.nums = []; for (let i = 0; i < 7; i++) { const tx = el("text", { x: 0, y: band[0] + 150, "font-family": "IBM Plex Mono, monospace", "font-weight": 700, "font-size": 72, fill: o.color || "#eaf6e4", stroke: "#0b1312", "stroke-width": 8, "paint-order": "stroke", "text-anchor": "middle", opacity: 0 }, E.card); tx.textContent = ""; E.nums.push(tx); }
+        // the lubber line (fixed) + the sight above it
+        const lc = o.lubber || "#ff7a3c";
+        E.lub = el("g", {}, E.root);
+        el("path", { d: `M${cx},${band[0] - 40} L${cx},${band[1] - 6}`, stroke: INK, "stroke-width": 9, fill: "none" }, E.lub); el("path", { d: `M${cx},${band[0] - 40} L${cx},${band[1] - 6}`, stroke: lc, "stroke-width": 4.5, fill: "none" }, E.lub);
+        el("path", { d: `M${cx - 16},${band[0] - 62} L${cx + 16},${band[0] - 62} L${cx},${band[0] - 36} Z`, fill: lc, stroke: INK, "stroke-width": 3 }, E.lub);
+        el("path", { d: `M${cx},${cy - R + 40} L${cx},${band[0] - 90}`, stroke: lc, "stroke-width": 2, opacity: 0.55, fill: "none" }, E.lub);
+        // the eyepiece: black outside the round view, a dark rim
+        el("rect", { x: -50, y: -50, width: 2020, height: 1180, fill: "#030505", mask: `url(#${E.id}m)` }, E.root);
+        el("circle", { cx, cy, r: R + 4, fill: "none", stroke: "#1b2220", "stroke-width": 16, opacity: 0.9 }, E.root);
+        E.svg = svg; E.cx = cx; E.band = band; E.R = R;
+        return E;
+      },
+      draw(E, o, t, on) {
+        const a = on ? sm((t - (o.at ?? 0)) / 0.2) * (o.until != null ? sm((o.until - t) / 0.2) : 1) : 0;
+        E.root.setAttribute("opacity", f3(a)); if (a <= 0) return;
+        const b = bearingAt(o, t), px = o.scale ?? 22, cx = E.cx, y0 = E.band[0], R = E.R, X = (d) => cx + R * 1.05 * Math.sin(((d - b) * px) / (R * 1.05));
+        let d1 = "", d2 = ""; const lo = Math.floor(b - R / px) - 1, hi = Math.ceil(b + R / px) + 1;
+        for (let d = lo; d <= hi; d++) { const x = X(d), top = y0 + 26 - 50 * (1 - Math.pow((x - cx) / R, 2)) * 0.5 + 14; if (d % 10 === 0) d2 += `M${f1(x)},${f1(top)} v42 `; else d1 += `M${f1(x)},${f1(top)} v${d % 5 === 0 ? 28 : 15} `; }
+        E.ticks.setAttribute("d", d1 || "M0,0"); E.ticks2.setAttribute("d", d2 || "M0,0");
+        let k = 0; for (let d = Math.ceil(lo / 10) * 10; d <= hi && k < E.nums.length; d += 10) { const x = X(d), edge = Math.abs(x - cx) / R, tx = E.nums[k++]; tx.setAttribute("x", f1(x)); tx.setAttribute("opacity", f3(clamp(1.15 - edge * 1.1, 0, 1))); tx.textContent = String(((d % 360) + 360) % 360).padStart(3, "0"); }
+        for (; k < E.nums.length; k++) E.nums[k].setAttribute("opacity", 0);
+        // the light: flashing at its period
+        const T = o.target, per = o.flash === false ? 0 : o.flash === true || o.flash == null ? 4 : o.flash;
+        if (T && per > 0) { const ph = ((t % per) + per) % per, on2 = ph < 0.3 ? Math.sin((ph / 0.3) * Math.PI) : 0; for (const c of [E.flG, E.flC]) { c.setAttribute("cx", f1(T[0])); c.setAttribute("cy", f1(T[1])); } E.flG.setAttribute("opacity", f3(0.55 * on2)); E.flC.setAttribute("opacity", f3(on2)); }
+        else { E.flG.setAttribute("opacity", 0); E.flC.setAttribute("opacity", 0); }
+        const sw = o.sway ?? 4; try { E.root.setAttribute("transform", `translate(${f1(Math.sin(t * 0.9) * sw)},${f1(Math.cos(t * 0.7) * sw * 0.6)})`); } catch (e) { /* */ }
+      },
+    };
+
+    // ================================================================ wood_break — a rotten tread / plank giving way
+    OBJ.wood_break = {
+      make(g, o) { const S = o._stage, E = { G: el("g", {}, g) }; E.h = el("g", {}, E.G); E.fr = el("g", {}, S && S.front ? S.front : g); return E; },
+      draw(E, o, t, on) {
+        const at = o.at ?? 0, w = o.w ?? 60, th = o.th ?? Math.max(4, w * 0.1), col = o.color || "#8a6a48", x = o.x, y = o.y, hl = [], fl = [];
+        E.G.setAttribute("opacity", on ? 1 : 0); E.fr.setAttribute("opacity", on ? 1 : 0);
+        if (on && o.crack !== false && t >= at - 0.3 && t < at) { let d = `M${f1(x - w * 0.42)},${f1(y + th * 0.4)} `; for (let i = 1; i <= 6; i++) d += `L${f1(x - w * 0.42 + (w * 0.84 * i) / 6)},${f1(y + th * (i % 2 ? 0.15 : 0.7))} `; hl.push({ d, stroke: INK, sw: 1.6, op: sm((t - at + 0.3) / 0.2) }); }
+        if (on && t >= at && o.hole !== false) {
+          const r = (i) => rnd((o.seed ?? x) + "w" + i), x0 = x - w / 2, x1 = x + w / 2;
+          let gap = `M${f1(x0)},${f1(y - 1)} `; for (let i = 1; i < 7; i++) gap += `L${f1(x0 + (w * i) / 7)},${f1(y - 1 + (r(i) - 0.3) * th * 0.8)} `; gap += `L${f1(x1)},${f1(y - 1)} L${f1(x1 - w * 0.06)},${f1(y + th * 1.6)} L${f1(x0 + w * 0.06)},${f1(y + th * 1.6)} Z`;
+          hl.push({ d: gap, fill: "#120e0b", stroke: INK, sw: 1.4 });
+          // the broken plank ends hanging down (a slow sag after the break)
+          const sag = 18 + 16 * sm((t - at) / 0.4);
+          for (const [sx, dir] of [[x0, 1], [x1, -1]]) { const a = sag * D2R, L = w * 0.32, ex = sx + dir * Math.cos(a) * L, ey = y + Math.sin(a) * L; let d = `M${f1(sx)},${f1(y)} L${f1(ex)},${f1(ey)} L${f1(ex - dir * 3)},${f1(ey + th * 0.6)} L${f1(ex + dir * 2)},${f1(ey + th * 1.1)} L${f1(sx)},${f1(y + th)} Z`; hl.push({ d, fill: col, stroke: INK, sw: 1.6 }); }
+          // splinters thrown and falling, dust
+          const v = t - at;
+          if (v < 1.6) for (let i = 0; i < 14; i++) { const r1 = r(10 + i), r2 = r(40 + i), vx = (r1 - 0.5) * w * 3.2, vy = -(40 + 120 * r2), px = x + (r2 - 0.5) * w * 0.6 + vx * v, py = y + vy * v + 520 * v * v, a = (r1 * 6 + v * (8 + 10 * r2)), L = 5 + 9 * r2, ca = Math.cos(a), sa = Math.sin(a); if (py > y + w * 3) continue; fl.push({ d: `M${f1(px - ca * L)},${f1(py - sa * L)} L${f1(px + ca * L)},${f1(py + sa * L)}`, stroke: i % 3 ? col : "#c9a77d", sw: 2.4, op: clamp(1.6 - v, 0, 1) }); }
+          if (v < 1.8) { const life = clamp(v / 0.08, 0, 1) * clamp(1 - (v - 0.3) / 1.4, 0, 1); for (let i = 0; i < 7; i++) { const r1 = r(70 + i), gr = 1 - Math.exp(-v * 3); fl.push({ d: circ([x + (r1 - 0.5) * w * (1 + gr), y + th - w * 0.3 * gr * r1], w * (0.16 + 0.22 * gr), w * (0.12 + 0.16 * gr)), fill: "#a8957d", op: 0.3 * life }); } }
+        }
+        pool(E, "h", E.h, hl); pool(E, "f", E.fr, fl);
+      },
+      point(E, o) { return [o.x, o.y]; },
+    };
+
+    // ---- step `stairs { …, from: "here" }` (E041 kit gap "a stair climb can't start mid-flight"): the E041 step walks to the foot (up) /
+    // the platform (down) first and draws a figure already ON the flight behind the stairs' side. With `from: "here"` it starts from the
+    // tread under the actor: up = from there to the head (its share of the treads × pace), down = straight down to the foot; the figure
+    // sorts in front of the flight from the shot's first frame when it starts on it. `test` is not combined with it (plain up).
+    function stairsHere(S, A, q) {
+      const M = typeof q.stairs === "string" ? { id: q.stairs } : q.stairs, ob = S.objs.find((x) => x.o.type === "mobile_stairs" && x.o.id === (M.id || M.obj));
+      if (!ob || typeof E041C === "undefined" || !E041C.msGeo) return null;
+      const o = ob.o, t0 = q.t ?? 0, G = E041C.msGeo(o, S, t0), n = G.n, P0 = posBefore(A, t0), F = G.F, Hd = G.H, v = [Hd[0] - F[0], Hd[1] - F[1]], L2 = v[0] * v[0] + v[1] * v[1] || 1;
+      const u = clamp(((P0[0] - F[0]) * v[0] + (P0[1] - F[1]) * v[1]) / L2, 0, 1), pace = M.pace ?? 0.36, gait = M.gait || "walk", zc = (o.z ?? F[1]) + 0.7, down = M.dir === "down";
+      const { stairs, ...rest } = q, out = []; let t = t0;
+      if (Object.keys(rest).length > 1) out.push({ ...rest, t });
+      const P = (a, b, w) => [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w];
+      out.push({ t, ground: o.id, z: zc });
+      if (down) { const d = Math.max(0.3, u * n * pace); out.push({ t, go: { to: [F[0], F[1]], dur: +d.toFixed(3), gait, ground: o.id, ease: "none" } }); t += d; out.push({ t, ground: null, z: null }); }
+      else { const d = Math.max(0.3, (1 - u) * n * pace); out.push({ t, go: { to: Hd, dur: +d.toFixed(3), gait, ground: o.id, ease: "none" } }); t += d; out.push({ t, ground: o.id + ":top" }, { t, go: { to: P(G.H, G.T, 0.55), dur: 0.6, gait, ground: o.id + ":top" } }); t += 0.6; }
+      for (const th of M.then ? [].concat(M.then) : []) out.push({ ...th, t: t + (th.t ?? 0) });
+      // standing on the flight before the step: in front of the stairs' side from the first frame
+      const onIt = A.ground === o.id || (u > 0.02 && u < 0.98 && Math.abs((P0[0] - F[0]) * v[1] - (P0[1] - F[1]) * v[0]) / Math.sqrt(L2) < 40);
+      if (onIt && !(A.do || []).some((r) => r !== q && r.z !== undefined && (r.t ?? 0) <= t0)) out.push({ t: 0, z: zc, ...(A.ground ? {} : { ground: o.id }) });
+      return out;
+    }
+    HOOKS.onMount("e043b_stairs", {
+      pre(S) {
+        for (const A of S.list) {
+          if (!A || !(A.do || []).some((q) => q && q.stairs && typeof q.stairs === "object" && q.stairs.from === "here")) continue;
+          const out = [];
+          for (const q of A.do) { if (q && q.stairs && typeof q.stairs === "object" && q.stairs.from === "here") { const r = stairsHere(S, A, q); if (r) { out.push(...r); continue; } } out.push(q); }
+          A.do = out.sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+        }
+      },
+    });
+
+    // ---- fall_through { wood } → the actor's own steps (the glass fall_through of 80d never sees it) + a wood_break object
+    HOOKS.onMount("e043b_small", {
+      pre(S) {
+        for (const A of S.list) {
+          if (!A || !(A.do || []).some((q) => q && q.fall_through && typeof q.fall_through === "object" && q.fall_through.wood)) continue;
+          const keep = [], add = [];
+          for (const q of A.do) {
+            if (!(q && q.fall_through && typeof q.fall_through === "object" && q.fall_through.wood)) { keep.push(q); continue; }
+            const { fall_through: R0, ...rest } = q; if (Object.keys(rest).length > 1) keep.push(rest);
+            const R = typeof R0.wood === "object" ? { ...R0, ...R0.wood } : R0, t = q.t ?? 0, P0 = posBefore(A, t), x = P0[0], y = P0[1];
+            const hs = scaleAt(S.plate, y, x, A.ground) * ((A.spec && A.spec.height) || 1), depth = R.depth ?? hs * 55, pxm = (hs * 100) / 1.8;
+            const dur = R.dur ?? clamp(Math.sqrt((2 * depth) / Math.max(1, 9.8 * pxm)), 0.28, 0.8), z = A.spec && A.spec.kind === "zombie";
+            const pose = R.pose || (z ? "z_fall" : "jump_air"), land = R.land || (z ? "crouch" : POSE.sit_treat47 ? "sit_treat47" : "sit_floor"), tl = t + 0.08 + dur, to = [x + (R.dx ?? 0), y + depth];
+            add.push({ t, pose: "crouch", blend: 0.06 }, { t: t + 0.08, pose, blend: 0.08 }, { t: t + 0.08, go: { to, dur: +dur.toFixed(3), ease: "in", pose, offWalk: true, ...(R.ground !== undefined ? { ground: R.ground } : {}) } }, { t: tl, pose: "land", blend: 0.05 }, { t: tl + 0.16, pose: land, blend: 0.28 });
+            if (R.cut) add.push({ t: t + 0.08, sink: { depth: 0, edge: "straight", to: 1.0, dur: dur * 0.9, at: 0 } });
+            if (R.hurt) add.push({ t: tl + 0.04, hurt: typeof R.hurt === "string" ? { at: R.hurt, by: "fall" } : { by: "fall", ...R.hurt } });
+            const o2 = { type: "wood_break", x, y, w: (R.hole && R.hole.w) || hs * 34, at: t, crack: R.crack !== false, hole: R.hole !== false, seed: hash(A.key || "w") % 997 }; o2._stage = S;
+            const g = el("g", {}, S.back || null); S.objs.push({ o: o2, g, E: OBJ.wood_break.make(g, o2), sortable: false });
+            (S._e43wood || hid(S, "_e43wood", [])).push({ actor: A.key, t, tl, x, y });
+          }
+          A.do = [...keep, ...add].sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+        }
+      },
+    });
+  }
+
+  // ================================================================ H2-E043 ENGINE PASS B · 9 · FOLEY EVENTS (stage, 2026-12-04, no motion level)
+  // Guide: pipeline/h2/guide/foley.md "H2-E043 pass B". Chained into H2Stage.E039B.events (read by pipeline/h2/foley.mjs, unchanged): nothing
+  // unless a shot uses the pass's names. Existing kit groups only (no new sounds):
+  //   plate_piece path start (with water / wash) → stack-groan · water entry → splash-body + dust-rumble · wash over the quay → splash-small ·
+  //   topple → cp-crash-wood · crowd sweep → dust-rumble (first one under the hull) · drag_chain rip → chain-snap-taut + container-crash ·
+  //   windlass run → boat-anchor-drop (every ≈ 3 s while it runs) · its stop → e40-brake-clunk · brake_release / brake_set → e40-brake-clunk ·
+  //   wood fall_through → cp-creak (the crack) + cp-crash-wood (the break) + fall-wood (the landing).
+  //   H2Stage.E043B = the pass's helpers (waterTimes, sweepTimes, ripTimes, windlass, bearingAt, events).
+  {
+    const E43 = (window.H2Stage && window.H2Stage.E043B) || {};
+    if (window.H2Stage) window.H2Stage.E043B = E43;
+    const fin = (v) => Number.isFinite(v);
+    function eventsE043B(S) {
+      const ev = []; if (!S || !S.objs) return ev;
+      for (const ob of S.objs) {
+        const o = ob.o; if (!o) continue; const id = o.id || o.type;
+        try {
+          if (o.type === "plate_piece" && (o.water != null || o.wash || o.topple != null)) {
+            const p0 = Array.isArray(o.path) && o.path.length ? o.path[0].at : null; if (fin(p0) && (o.water != null || o.wash)) ev.push({ T: p0, g: "stack-groan", why: "the hull starts to move: a long groan of timber and steel", key: "e43g" + id, vol: 0.9 });
+            const tw = E43.waterTimes ? E43.waterTimes(S, o.id) : null;
+            if (tw && fin(tw.tIn)) { ev.push({ T: tw.tIn, g: "splash-body", why: "the hull goes into the water: a huge splash", key: "e43w" + id, x: tw.xIn, vol: 1 }); ev.push({ T: tw.tIn + 0.2, g: "dust-rumble", why: "the water heaving as she goes in", key: "e43r" + id, vol: 0.8 }); }
+            const W = o.wash; if (W && W.over && W.over.length && fin(W.from && W.from[0])) { const at = W.at ?? (tw && fin(tw.tIn) ? tw.tIn + 0.15 : 0), xe = (W.dir ?? 1) < 0 ? Math.max(...W.over.map((p) => p[0])) : Math.min(...W.over.map((p) => p[0])); ev.push({ T: at + Math.abs(xe - W.from[0]) / (W.speed ?? 300), g: "splash-small", why: "the wave slops over the quay edge", key: "e43q" + id, x: xe, vol: 0.85 }); }
+            const T = o.topple == null ? null : typeof o.topple === "number" ? { at: o.topple } : o.topple; if (T && fin(T.at)) ev.push({ T: T.at + (T.dur ?? 0.55), g: "cp-crash-wood", why: "the timber shore clatters down flat", key: "e43t" + id, vol: 0.85 });
+          }
+          if (o.type === "drag_chain" && E43.ripTimes) { const R = E43.ripTimes(S); if (fin(R[id])) { ev.push({ T: R[id], g: "chain-snap-taut", why: "the drag chain goes taut and tears its pile off the ground", key: "e43c" + id, x: o.pile && o.pile[0], vol: 1 }); ev.push({ T: R[id] + 0.05, g: "container-crash", why: "the heap of chain thrown and dragged", key: "e43d" + id, x: o.pile && o.pile[0], vol: 0.8 }); } }
+          if (o.type === "windlass_run" && E43.windlass) {
+            const W = E43.windlass(S, o.id); if (!W) continue; const x = o.brake ? o.brake.x : o.path && o.path[0] ? o.path[0][0] : undefined;
+            for (const b of W.brakes) ev.push({ T: b.t, g: "e40-brake-clunk", why: b.kind === "release" ? "the brake wheel spun loose" : "the brake slammed on", key: "e43b" + id + b.t, x, vol: 0.9 });
+            for (const r of W.runs) { const end = Math.min(r[1], (S.shotDur || 30) + 1); for (let t = r[0]; t < end; t += 3) ev.push({ T: t, g: "boat-anchor-drop", why: "the anchor chain roars out over the gypsy", key: "e43a" + id + t.toFixed(2), x, vol: 1 }); if (r[1] < 1e8) ev.push({ T: r[1], g: "e40-brake-clunk", why: "the chain stops with a shudder", key: "e43s" + id, x, vol: 0.8 }); }
+          }
+        } catch (e) { /* a broken object must not stop the foley */ }
+      }
+      for (const cw of S.crowds || []) { const K = cw.C._kills; if (!K) continue; let first = null; K.forEach((k) => { if (k && k._sw43 && (first == null || k.t < first)) first = k.t; }); if (fin(first)) ev.push({ T: first, g: "dust-rumble", why: "the dead under the hull go down as it slides over them", key: "e43k" + (cw.C.id || ""), vol: 0.9 }); }
+      for (const w of S._e43wood || []) { ev.push({ T: w.t - 0.25, g: "cp-creak", why: "the rotten tread cracks under her", key: "e43x" + w.actor + w.t, x: w.x, actor: w.actor, vol: 0.7 }); ev.push({ T: w.t, g: "cp-crash-wood", why: "the tread breaks through", key: "e43y" + w.actor + w.t, x: w.x, actor: w.actor, vol: 0.9 }); ev.push({ T: w.tl, g: "fall-wood", why: "she lands on the landing below", key: "e43z" + w.actor + w.t, x: w.x, actor: w.actor, vol: 0.9 }); }
+      return ev;
+    }
+    E43.events = eventsE043B;
+    if (window.H2Stage && window.H2Stage.E039B && !window.H2Stage.E039B._e43b) { const ev0 = window.H2Stage.E039B.events; window.H2Stage.E039B = { ...window.H2Stage.E039B, events: (S) => (ev0 ? ev0(S) : []).concat(eventsE043B(S)), _e43b: true }; }
   }
 
 })();
