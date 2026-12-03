@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CHANNEL_DIR, readJson, parseArgs } from "../lib/common.mjs";
 import { loadPlatesMeta } from "./data.mjs";
+import { requireVoice } from "./voice-first.mjs";
 
 const args = parseArgs();
 const dir = path.resolve(args._[0] || "");
@@ -25,6 +26,7 @@ if (args.plate) {
 }
 const part = Number(args.part);
 if (!part) { console.error("--part N is required (or --plate id)"); process.exit(2); }
+requireVoice(dir, "part-pack"); // voice first (owner 2026-12-03): no part is planned on the estimated timeline
 
 const ep = readJson(path.join(dir, "episode.json"));
 const plan = readJson(path.join(dir, "shots.json"));

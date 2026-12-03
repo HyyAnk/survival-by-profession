@@ -37,13 +37,15 @@ const ep = readJson(path.join(dir, "episode.json"));
 const partOf = Object.fromEntries(ep.lines.map((l) => [l.id, l.part]));
 const byId = Object.fromEntries(plan.shots.map((s) => [s.id, s]));
 let n = 0;
-const problems = [];
+const problems = [], gapShots = [];
 for (const f of files) {
   const P = readJson(path.join(pdir, path.basename(f)));
   for (const s of expandTakes(P.shots || [], byId)) {
     const t = byId[s.id];
     if (!t) { problems.push(`${f}: unknown shot ${s.id}`); continue; }
     for (const k of ["stage", "sfx", "fx", "focus", "motion", "marks", "foley", "cut"]) if (s[k] !== undefined) t[k] = s[k]; // foley: false = no auto foley (guide/foley.md)
+    // engine gap (2026-12-03): a stand-in shot waiting for a batched engine pass — kept on the shot so merge / status can list it
+    if (s.gap) { t.gap = s.gap; gapShots.push(`${s.id}: ${String(s.gap).slice(0, 140)}`); } else delete t.gap;
     // SFX cue times may be "40%" of the shot like stage times: resolved against the current (voiced) length
     const dur = (t.end ?? 0) - (t.start ?? 0);
     const pc = (v) => (typeof v === "string" && /^-?[\d.]+%$/.test(v) ? +((parseFloat(v) / 100) * dur).toFixed(3) : v);
@@ -155,6 +157,7 @@ if (noArt.length) problems.push(`SURVIVAL RULE card(s) without an illustration: 
 const missing = plan.shots.filter((s) => (!s.layout || s.layout === "full") && !s.stage).map((s) => s.id);
 log(`merged ${n} shots from ${files.length} part file(s); ${missing.length} full shots still without a stage`);
 for (const p of problems) log(`  ! ${p}`);
+if (gapShots.length) { log(`  ! ${gapShots.length} shot(s) still a stand-in for an ENGINE GAP — fill them in one batched opt-in engine pass before render (node pipeline/h2/engine-gaps.mjs <ep>):`); for (const g of gapShots.slice(0, 12)) log(`      ${g}`); if (gapShots.length > 12) log(`      … ${gapShots.length - 12} more`); }
 // ---------------------------------------------------------------- parallel QA gate suite (2026-11-30 P0)
 // Runs all 22 read-only H2 QA gates concurrently (capped at 4 workers; auto-throttled to 2 when free RAM < 4 GB or a GPU
 // render holds ~/.cache/sbp/gpu.lock). Mutating passes (fuse-takes, carry, shots.json write, filenotes) ran sequentially

@@ -4,7 +4,7 @@
 //   node pipeline/run.mjs dashboard          web dashboard of every episode → http://localhost:4317  [--port N] [--lan]
 //   node pipeline/run.mjs youtube <auth|whoami|upload|sync> [<E###>] …   YouTube Data API (= pipeline/youtube.mjs)
 //   node pipeline/run.mjs status   <E###>    where is this episode in the pipeline?
-//   node pipeline/run.mjs cut      <E###>    estimated timeline → shot cut (locked), so plan + images can run while the voice records
+//   node pipeline/run.mjs cut      <E###>    estimated timeline → shot cut (locked), so plates can run while the voice records — parts are planned only AFTER `voice` (voice-first.mjs, owner 2026-12-03)
 //   node pipeline/run.mjs voice    <E###>    TTS → narration.wav + timeline.json → shots/cast skeleton (re-times existing plans)
 //                                            --only <ids> --keep-timing: retakes keep their old length (timeline stays put → patch)
 //   node pipeline/run.mjs images   <E###>    character sheets + shot images (10 lanes, fallback) → contact sheets

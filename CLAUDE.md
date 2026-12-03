@@ -108,8 +108,12 @@ new engine pass goes into its module (or a new one listed in `pipeline/h2/GUIDE_
    `channel/h2/hair_catalog.png`. ONE style per woman per story (Ep. 1 + Ep. 2, every part) and a different style from
    other stories: `h2-init` lists the unused ones, `h2-cast` records the story in `channel/h2/hair_registry.json` and
    STOPs if Ep. 2 differs from Ep. 1. Women get hair even when the script look omits it.
-4. **Voice**: `voice/direction.json` as `docs/episode-start.md` step 2 → `node pipeline/run.mjs cut E###` (shot ids, so planning can
-   start) and `node pipeline/run.mjs voice E###` (re-times; check `! QC` lines).
+4. **Voice**: `voice/direction.json` as `docs/episode-start.md` step 2 → `node pipeline/run.mjs cut E###` (shot ids, so plates can
+   start) and `node pipeline/run.mjs voice E###` (check `! QC` lines). **Voice first** (owner 2026-12-03): no part is planned before it —
+   part-pack / part-gates STOP on an estimated timeline (`pipeline/h2/voice-first.mjs`; `--estimated-ok` only for a deliberate test).
+   **4b. Engine gap scan** (owner 2026-12-03: engine additions during a build are needed — found early, done in batches, opt-in only): one
+   `h2-engine` agent per `pipeline/h2/GAP_SCAN_BRIEF.md` → `h2/engine_gaps.md` → ONE engine pass before planning; a gap found later = a
+   stand-in shot with `"gap"` (never a stop), listed by part-gates / h2-merge / `engine-gaps.mjs`, filled in one more batched pass.
 5. **Plates**: `node pipeline/run.mjs h2-light E### --scenes` (the times of day each place needs) → write `h2/plates.json` (one EMPTY plate per location, `base` for same camera / other light — one per light the place needs) →
    `node pipeline/run.mjs h2-plates E###` → look at every plate (`h2/grids/`). Then `h2/plates_meta.json`
    (ground = figure height at two foot lines, MEASURED against a known object — a door ≈ 2 m, a seat ≈ 0.45 m —

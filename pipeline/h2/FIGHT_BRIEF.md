@@ -65,6 +65,9 @@ The bar: `pipeline/h2/guide/action-detail.md` (owner 2026-11-19: "mass kills and
    logical, decisive and DETAILED flow.
 7. Handoff `h2/fights/<ID>.handoff.md` = blocking map + the end state (who lies where, positions, poses, hands, weapons, ammo / fuel,
    doors, fire, animals) for the next planner and the next fight.
+8. **Engine gaps (2026-12-03):** a move the engine cannot draw never stops the fight: stage the closest honest stand-in, put
+   `"gap": "<what is missing>"` on the shot, list it in the handoff; never edit the engine yourself (one batched opt-in pass fills the
+   gaps after the wave — `GAP_SCAN_BRIEF.md`; `node pipeline/h2/engine-gaps.mjs <ep>` lists them).
 
 ## Report (≤ 200 words)
 Shots, kills per fighter (= % CAST), the four phases (shot ids) for a mass kill, gate results, weak spots (shot id · mm:ss), script

@@ -24,12 +24,13 @@ import { fileURLToPath } from "node:url";
 import { gateFeatures } from "./gate-features.mjs";
 import { castHasInjury } from "./injury-lib.mjs";
 import { loadPlatesMeta } from "./data.mjs";
+import { requireVoice } from "./voice-first.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const opt = (k, d = null) => { const i = argv.indexOf(k); return i >= 0 && argv[i + 1] != null ? argv[i + 1] : d; };
 const flag = (k) => argv.includes(k);
-const dir = argv.find((a, i) => !a.startsWith("--") && !(i > 0 && argv[i - 1].startsWith("--") && !["--list", "--all-warnings", "--fix"].includes(argv[i - 1])));
+const dir = argv.find((a, i) => !a.startsWith("--") && !(i > 0 && argv[i - 1].startsWith("--") && !["--list", "--all-warnings", "--fix", "--estimated-ok"].includes(argv[i - 1])));
 const PART = opt("--part");
 let FILE = opt("--file");
 const MAX = Math.max(3, Number(opt("--max", 15)) || 15);
@@ -78,6 +79,7 @@ const pad2 = (n) => String(n).padStart(2, "0");
 if (!FILE) FILE = `h2/parts/p${pad2(PART)}.json`;
 const abs = path.isAbsolute(FILE) ? FILE : path.join(dir, FILE);
 if (!fs.existsSync(abs)) { console.error(`part-gates: no ${FILE}`); process.exit(2); }
+requireVoice(dir, "part-gates"); // voice first (owner 2026-12-03)
 let doc;
 try { doc = JSON.parse(fs.readFileSync(abs, "utf8")); } catch (e) { console.error(`part-gates: ${FILE} is not valid JSON — ${e.message}`); process.exit(1); }
 const shots = Array.isArray(doc) ? doc : doc.shots || [];
@@ -217,5 +219,9 @@ const failing = bad.filter((b) => !b.warnOnly);
 if (clean.length) console.log(`clean: ${clean.join(", ")}`);
 if (skipped.length) console.log(`not needed (feature absent): ${skipped.join(", ")}`);
 if (partOnlySkipped.length) console.log(`part file only (run after splicing into the part, or h2-merge): ${partOnlySkipped.join(", ")}`);
+// engine gaps (2026-12-03): a shot the engine cannot draw yet carries `gap: "<what is missing>"` and a closest stand-in; the gaps are
+// filled in ONE batched opt-in engine pass (pipeline/h2/engine-gaps.mjs collects them), then only these shots are redone — not a fail
+const gaps = shots.filter((s) => s && s.gap);
+if (gaps.length) console.log(`engine gaps (stand-ins, not a fail — node pipeline/h2/engine-gaps.mjs <ep>): ${gaps.length}\n` + gaps.map((s) => `    ${s.id}: ${String(s.gap).slice(0, 160)}`).join("\n"));
 console.log(`part-gates · ${label} · ${shots.length} shots · ${failing.length ? `${failing.length} gate(s) with problems: ${failing.map((b) => b.g.name).join(", ")}` : "all clean"} · ${((Date.now() - t0) / 1000).toFixed(0)} s, ${CONC} worker${CONC === 1 ? "" : "s"}`);
 process.exit(failing.length ? 1 : 0);
