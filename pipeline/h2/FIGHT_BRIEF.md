@@ -28,7 +28,8 @@ The bar: `pipeline/h2/guide/action-detail.md` (owner 2026-11-19: "mass kills and
    - **Strict `Armed allies fight` (`nofight` discipline, owner 2026-11-21)**: every armed ally who stays in the scene fights in every shot it is in (blows / aimed rounds / reload / shove) unless it flees (gate code `ARMED`); NEVER use `nofight` to bypass `ARMED` unless literally unable to fight (wounded, driving/piloting, carrying someone, unarmed, explicit stealth hold-fire) — never "surprised" or "watching".
    - **Melee mix & friendly fire (owner 2026-11-20/22)**: mix free hand/feet (shoves, kicks, elbows, knees) with weapons, and CQB / fire-on-the-move with guns; when allies fire near the hero, the hero visibly ducks/dives out of the line of fire; unarmed protected allies actively evade, never freeze.
 4. Write ONLY `h2/parts/_fight_<ID>.json` = `{ "part": N, "shots": [ …every shot id of your range… ] }` (+ a generator
-   `h2/fights/<ID>_gen.mjs` — edit it and re-run, never the JSON by hand afterwards; + `h2/fights/<shot>.fight.json` for fight-gen;
+   `h2/fights/<ID>_gen.mjs` — the generator BUILDS the blocking; once `part-gates --fix` has written the fragment (step 5) the JSON is
+   the source and the generator is never re-run, see step 5; + `h2/fights/<shot>.fight.json` for fight-gen;
    + `h2/inserts.d/<ID>.json`; + `diagram_art` for a RULE card in the range). Stages at the episode's motion level.
    **The generator imports `pipeline/h2/fight-kit.mjs` — never re-write its helpers** (token pass 2026-12-01; the header comment of
    `fight-kit.mjs` is its whole manual, read only that):
@@ -40,7 +41,8 @@ The bar: `pipeline/h2/guide/action-detail.md` (owner 2026-11-19: "mass kills and
    …  K.write({ part: N, note, scenes });  K.endState(["you", …Z.KEYS]);
    ```
    Write in the generator only what is this scene's: cast factories, loadouts, plate constants, the dead, crowds, the shots.
-   Change the generator with **Edit** (small diffs) and re-run it — never re-Write the whole 30–70 KB file after the first draft.
+   While you are still blocking the fight (before step 5's `--fix`), change the generator with **Edit** (small diffs) and re-run it —
+   never re-Write the whole 30–70 KB file after the first draft.
 5. Gates in ONE call: `node pipeline/h2/part-gates.mjs <ep> --file h2/parts/_fight_<ID>.json` (runs `validate` (0 errors) · `fight-tempo` ·
    `fight-level` · `fight-variety` · `reach-check` · `threat-check` · **`action-detail`** · **`fight-read` · `carry` · `pop-check`** (these three
    read your fragment over the part files, as join-parts will splice it — token pass 4) · director + the kit gates, only problems printed;
@@ -48,6 +50,10 @@ The bar: `pipeline/h2/guide/action-detail.md` (owner 2026-11-19: "mass kills and
    **Gate-fix pass (2026-12-03, fight agents ran gates a median 21×):** the first time it fails, run it ONCE with `--fix` (same `--file`):
    unpop · unthrough · unread (OVERLAP / SKATE / FLIP / RUSH) · unslow · unjig · unidle (IDLE) write the fragment, then every gate re-runs.
    Hand-fix only what is left, in batches (one gate run per batch, not per edit); never loop `--fix`; preview the changed shots once.
+   **One way only — generator first, then the JSON (2026-12-03):** get the blocking right in `<ID>_gen.mjs` first; `--fix` then writes
+   `_fight_<ID>.json`, and from that moment every change is an **Edit on the JSON** (find the shot with `shot-inspect.mjs … --file`) —
+   re-running the generator would wipe every fix. Only a real re-block (a different fight, not a gate row) goes back to the generator:
+   re-run it, then `part-gates … --fix` once more. In the handoff, say "JSON edited after --fix" so nobody re-runs the generator later.
    **Required (unpop pass 2026-12-01, H2-E040: 483 POPIN):** `pop-check` (POPIN / VANISH), `carry` and `fight-read` SLOW clean already on the
    fragment, and again with `part-gates --part N` once it is in `pNN.json`. Read a shot with `node pipeline/h2/shot-inspect.mjs <ep> <ids>
    --file h2/parts/_fight_<ID>.json`. Nobody appears / vanishes inside the picture: the dead "bursting out of the crowd"

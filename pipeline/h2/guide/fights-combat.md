@@ -802,5 +802,7 @@ every fix is measured in the engine and kept only when its row is gone and nothi
   `restless`. Never moves a time or a spot. Left for hand: a dead one within 1.5 m on the same floor (needs a blow, shove or dodge), seated / slumped
   figures, moving crowds, waits over ≈ 5.4 s. action-detail (same pass): `seated` crowds are exempt and BRACE_NEAR counts only the dead on the
   figure's own floor (foot lines within 0.35 × height — the dead on a deck below no longer cancel a brace).
+- Generator → JSON is ONE way: block the fight in `h2/fights/<ID>_gen.mjs`, then `--fix` writes `_fight_<ID>.json`, and every later change
+  is an Edit on the JSON — re-running the generator wipes the fixes (a real re-block = re-run it, then `--fix` again; FIGHT_BRIEF step 5).
 - unslow.mjs (SLOW), unjig.mjs (JITTER), unpop.mjs (POPIN / VANISH) now take `--file` too. unthrough.mjs (cross-check THROUGH): `guide/climbing.md`.
 - Known engine bug (open): unpop's `enter: { from: "crowd" }` hand-off can crash `drawHit` (stage.js) in a later frame — the re-run gates show it as a crash.

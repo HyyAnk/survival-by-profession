@@ -179,6 +179,10 @@ if (flag("--fix")) {
   for (let round = 0; round < 2; round++) { if (!(await fixRound(codesNow()))) break; rounds++; await rerun(); }
   for (const l of fixLines) console.log(l);
   if (rounds) console.log(`(--fix: ${rounds} fix round(s); all ${results.length} active gate(s) re-run after each)`);
+  // generator → JSON is one way (FIGHT_BRIEF step 5): re-running the fight generator rewrites the fragment and wipes these fixes
+  const gm = rounds && opt("--file") ? /^_fight_(.+)\.json$/.exec(path.basename(FILE)) : null;
+  if (gm && fs.existsSync(path.join(dir, "h2", "fights", `${gm[1]}_gen.mjs`)))
+    console.log(`(--fix wrote ${path.basename(FILE)}: from now on edit THE JSON — re-running h2/fights/${gm[1]}_gen.mjs wipes these fixes; a real re-block = re-run it, then --fix again)`);
   else if (!fixLines.length) console.log("--fix: no failing row has a fixer");
 }
 
