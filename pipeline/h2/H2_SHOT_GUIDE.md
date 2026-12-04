@@ -323,7 +323,7 @@ color?, alpha?, grow? (s to full density), front: true }` — falling hailstones
    Look at a shot with `node pipeline/h2/shot-inspect.mjs <ep dir> <id[,id] | a..b>` (a few lines per shot) and edit it in the
    part file with Edit — never dump or patch part JSON through `node -e`, `python << EOF`, `sed` or `cat` (token pass 4;
    `node pipeline/h2/json-compact.mjs <ep dir>` puts a part file written by hand into the short form first).
-4. `node pipeline/h2/preview.mjs <ep dir> --file h2/parts/pNN.json --tag pNN` → look at the contact sheets it prints
+4. `node pipeline/h2/preview.mjs <ep dir> --file h2/parts/pNN.json --tag pNN` → look at the contact sheets it prints — it draws the build (fused Master Takes as one clip tagged `take k/n`, carried shots opening on the last frame before; `--raw` = as written)
    (`contact-sheet-N.jpg`, 9 frames each; single frames there only for a doubtful shot). Check: figures stand on the floor at a
    believable size, nobody inside a wall/desk, faces readable, the action of the line is visible, no two shots
    in a row look the same. Fix what is broken, then STOP and report: the picky visual pass is done by a FRESH review

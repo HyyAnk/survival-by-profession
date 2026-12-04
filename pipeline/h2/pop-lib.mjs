@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { camRect } from "./engine-node.mjs";
 import { collapseTakes, takeIdAt, expandTakes } from "./takes.mjs";
+import { fragmentIds } from "./part-overlay.mjs";
 
 // drop_down (E039 prison kit: hangs from a duct / vent opening, then drops) added 2026-12-01 — E040 sh_s8_014 … were false POPINs
 export const SAFE = /^(board|alight|get_out|get_in|emerge|wall_out|surface|climb_out|climb_cab|mount|dismount|rope|fast_rope|abseil|drop_in|drop_down|enter|exit)$/;
@@ -26,11 +27,25 @@ export async function checkPlan(dir, opts = {}) {
     if (q.cut !== undefined) t.cut = q.cut; else delete t.cut;
   }
   const cast = JSON.parse(fs.readFileSync(path.join(dir, "h2", "cast.json"), "utf8"));
+  // opts.scope = shot ids (2026-12-04, preview build view): fuse + carry only the scenes those shots are in. Both passes work inside one
+  // scene (fuse-takes canFusePair and carry stop at a scene change; weather carry restarts per scene), so the scoped shots come out exactly
+  // as the whole-episode pass makes them — in ~5 s instead of ~60 s on a 50-minute episode. Shots are changed in place: `plan` holds them.
+  // opts.scopeParts = [N] → the shots of those parts; opts.scopeFrag → the fragment's shots (take members included)
+  let sub = plan, scope = opts.scope || null;
+  if (!scope && opts.scopeFrag && opts.frag) scope = [...(fragmentIds(plan, opts.frag) || [])];
+  if (!scope && opts.scopeParts) { const P = new Set(opts.scopeParts.map(Number)); scope = plan.shots.filter((t) => P.has(Number(t.story_part))).map((t) => t.id); }
+  if (scope) {
+    const ids = new Set(scope), sc = new Set(plan.shots.filter((t) => ids.has(t.id)).map((t) => String(t.scene)));
+    sub = { ...plan, shots: plan.shots.filter((t) => sc.has(String(t.scene))) };
+  }
   if (cast.fuse_takes && opts.fuse !== false) {
     const { applyFuseTakes } = await import("./fuse-takes.mjs");
-    applyFuseTakes(dir, plan, { report: false, quiet: true, ...(opts.parts ? { parts: opts.parts } : {}) });
+    applyFuseTakes(dir, sub, { report: false, quiet: true, ...(opts.parts ? { parts: opts.parts } : {}) });
   }
-  const { applyCarry } = await import("./carry.mjs"); applyCarry(dir, plan, { report: false, quiet: true });
+  // opts.carryOnly / opts.onCarry (carry --check): the carry pass's boundary report, its notes printed for the boundaries carryOnly picks
+  const { applyCarry } = await import("./carry.mjs");
+  const crep = applyCarry(dir, sub, { report: false, quiet: !opts.carryOnly, ...(opts.carryOnly ? { only: opts.carryOnly } : {}) });
+  if (opts.onCarry) opts.onCarry(crep);
   return plan;
 }
 

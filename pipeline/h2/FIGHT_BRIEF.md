@@ -61,7 +61,7 @@ The bar: `pipeline/h2/guide/action-detail.md` (owner 2026-11-19: "mass kills and
    = actor `enter: { from: "crowd" }`, out of a door / from behind a cut-out / running in from off-frame — never `hidden` + `show` in view.
    Fixers (dry run first, then `--write`): `node pipeline/h2/unpop.mjs <ep> --parts N` (POPIN / VANISH), `unslow.mjs` (SLOW), `unjig.mjs` (JITTER).
 6. Preview `node pipeline/h2/preview.mjs <ep> --file h2/parts/_fight_<ID>.json --tag <id> --shots <≤ 4 ids> --at 0.15,0.4,0.65,0.9`
-   (contact sheet first; full frames for a doubtful blow, a contact beat, a heap). LOOK and fix until it reads as one continuous,
+   — it draws the build (fused Master Takes as one clip tagged `take k/n`, carried shots opening on the last frame before; `--raw` = as written) (contact sheet first; full frames for a doubtful blow, a contact beat, a heap). LOOK and fix until it reads as one continuous,
    logical, decisive and DETAILED flow.
 7. Handoff `h2/fights/<ID>.handoff.md` = blocking map + the end state (who lies where, positions, poses, hands, weapons, ammo / fuel,
    doors, fire, animals) for the next planner and the next fight.

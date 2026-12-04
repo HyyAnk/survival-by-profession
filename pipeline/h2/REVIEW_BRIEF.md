@@ -13,7 +13,7 @@ The episode's plan brief may add story-specific checks; this file is the standar
 3. Your part file `h2/parts/pNN.json` and the episode's `h2/plan_brief.md` (its story-specific sections only).
 
 ## Look
-`node pipeline/h2/preview.mjs <ep dir> --file h2/parts/pNN.json --tag rNN --shots <≤ 4 ids>` (several agents preview at once: ≤ 4
+`node pipeline/h2/preview.mjs <ep dir> --file h2/parts/pNN.json --tag rNN --shots <≤ 4 ids>` — it draws the build (fused Master Takes as one clip tagged `take k/n`, carried shots opening on the last frame before; `--raw` = as written) (several agents preview at once: ≤ 4
 shots per call, never two previews at the same time from one agent). Open the contact sheet of every batch. Open a single frame at
 full size (`h2/preview/rNN/snaps/frame-*.png`) when the check depends on small detail: hands on a prop or a body, feet near an
 occluder edge, a pour or rope source, text on a phone / screen / paper, a door edge, faces behind glass. A frame you have already

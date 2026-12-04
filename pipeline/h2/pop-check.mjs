@@ -31,7 +31,7 @@ const opt = (k) => { const i = args.indexOf("--" + k); return i >= 0 ? args[i + 
 const part = opt("part") ? +opt("part") : null;
 // --with <fragment> (token pass 4, part-overlay.mjs): with --check, a fight / fix fragment laid on last; only its shots are reported
 const frag = withArg(dir, args);
-const plan = args.includes("--check") ? await checkPlan(dir, { ...(part ? { parts: [part] } : {}), frag }) : JSON.parse(fs.readFileSync(path.join(dir, "shots.json"), "utf8"));
+const plan = args.includes("--check") ? await checkPlan(dir, { ...(part ? { scopeParts: [part] } : {}), frag, ...(frag ? { scopeFrag: true } : {}) }) : JSON.parse(fs.readFileSync(path.join(dir, "shots.json"), "utf8"));
 const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 const E = loadEngine(dir);
 const fragIds = fragmentIds(plan, frag);

@@ -19,7 +19,7 @@ import path from "node:path";
 import { loadEngine } from "./engine-node.mjs";
 import { jitterChains } from "./brace.mjs";
 import { collapseTakes } from "./takes.mjs";
-import { withArg, overlayDocs, applyOverlay, fragmentIds } from "./part-overlay.mjs";
+import { withArg, fragmentIds } from "./part-overlay.mjs";
 
 const args = process.argv.slice(2), dir = path.resolve(args.find((a) => !a.startsWith("--")) || ".");
 const opt = (k) => { const i = args.indexOf("--" + k); return i >= 0 ? args[i + 1] : undefined; };
@@ -28,10 +28,13 @@ const plan = JSON.parse(fs.readFileSync(path.join(dir, "shots.json"), "utf8"));
 // so several agents can check their parts at once. --with <fragment>: a fight / fix fragment (h2/parts/_fight_F04.json) laid on last,
 // and only its shots are read (part-gates --file passes it; token pass 4)
 const frag = withArg(dir, args);
+// 2026-12-04: the Master Take compiler too (it skipped fuse-takes, so a take that h2-merge fuses was read as separate shots), and only the
+// scenes of the part / fragment (pop-lib checkPlan scope: same result for those shots, ~60 s → a few s)
 if (args.includes("--check")) {
-  applyOverlay(plan, overlayDocs(dir, frag));
-  const { applyCarry } = await import("./carry.mjs");
-  applyCarry(dir, plan, { report: false, quiet: true });
+  const { checkPlan } = await import("./pop-lib.mjs");
+  const p0 = opt("part") ? +opt("part") : null;
+  const B = await checkPlan(dir, { frag, ...(frag ? { scopeFrag: true } : p0 ? { scopeParts: [p0] } : {}) });
+  plan.shots = B.shots;
 }
 const fragIds = fragmentIds(plan, frag);
 const part = opt("part") && !fragIds ? +opt("part") : null, from = opt("from") != null ? +opt("from") : -1, to = opt("to") != null ? +opt("to") : 1e9;

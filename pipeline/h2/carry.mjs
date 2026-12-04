@@ -494,7 +494,9 @@ export function applyCarry(dir, plan, opts = {}) {
   return rep;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// the CLI runs in an async function, not as top-level await: carry --check imports pop-lib → fuse-takes, which imports this module back;
+// a top-level await here would leave this module unfinished and that import would hang (2026-12-04)
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) (async () => {
   const dir = path.resolve(process.argv[2] || ".");
   const sp = path.join(dir, "shots.json"), plan = readJson(sp);
   // --check [--parts 3,4]: the part files' CURRENT stages (and `cut`) over shots.json, in memory; prints the notes of those parts;
@@ -502,14 +504,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const ai = process.argv.indexOf("--parts");
   // --with <fragment> (token pass 4): a fight / fix fragment laid on last; only the boundaries into / out of its shots are reported
   if (process.argv.includes("--check")) {
-    const { withArg, overlayDocs, applyOverlay, fragmentIds } = await import("./part-overlay.mjs");
+    const { withArg, fragmentIds } = await import("./part-overlay.mjs");
     const frag = withArg(dir, process.argv.slice(3));
     const want = ai > 0 && !frag ? new Set(String(process.argv[ai + 1]).split(",").map(Number)) : null;
-    const byId = applyOverlay(plan, overlayDocs(dir, frag));
+    // 2026-12-04: as h2-merge — the Master Take compiler first (pop-lib checkPlan; a fused take has no boundary inside it), and only the
+    // scenes of the part(s) / fragment (carry never crosses a scene: same notes, ~60 s → a few s)
+    const { checkPlan } = await import("./pop-lib.mjs");
+    const byId = Object.fromEntries(plan.shots.map((t) => [t.id, t])); // story_part comes from shots.json
     const ids = fragmentIds(plan, frag);
     const partOf = (id) => (byId[id] && byId[id].story_part) || 0;
     const mineOf = (x) => (ids ? ids.has(x.next) || ids.has(x.prev) : !want || want.has(partOf(x.next)));
-    const rep = applyCarry(dir, plan, { report: false, only: mineOf });
+    let rep = null;
+    await checkPlan(dir, { frag, ...(frag ? { scopeFrag: true } : want ? { scopeParts: [...want] } : {}), carryOnly: mineOf, onCarry: (r) => { rep = r; } });
     if (!rep) { console.error("carry is off: h2/cast.json has no `carry: 1`"); process.exit(1); }
     const mine = rep.items.filter((x) => mineOf(x) && ["POP", "JUMP", "STATE", "DEAD_IDLE", "ERROR"].includes(x.code));
     console.log(`${mine.length} boundary problem(s) (POP / JUMP / STATE / DEAD_IDLE / ERROR) in ${frag ? frag.file : want ? "part(s) " + [...want].join(",") : "the episode"}`);
@@ -519,4 +525,4 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const rep = applyCarry(dir, plan, { quiet: process.argv.includes("--quiet") });
   if (!rep) { console.error("carry is off: h2/cast.json has no `carry: 1`"); process.exit(1); }
   writeJson(sp, plan);
-}
+})();
