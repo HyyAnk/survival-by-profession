@@ -139,8 +139,15 @@
           if (side) ang = mu ? upA + (two ? 12 : -14) : dnA + (two ? 16 : -14);
           else { const d0 = (front ? 1 : -1) * (two ? -1 : 1); ang = mu ? (d0 > 0 ? -125 : -55) : d0 > 0 ? 55 : 125; }
           g.layer = side ? "b" : front ? "bc" : "o";
+          if (s.low && mu && LONG_TOOL21[ty] == null) { // E043 pass E (opt-in `low: true`): hung LOW and diagonal — the head at the shoulder blade (not beside the
+            // ear, where it read as horns), the handle down across the back past the opposite hip; c is solved so the haft under the head lands there
+            if (side) { ang = upA + (two ? 20 : -20); g.hd = at(J.sh, two ? -5.6 : -4.4, 5.2); }
+            else { const d0 = (front ? 1 : -1) * (two ? -1 : 1); ang = d0 > 0 ? -128 : -52; const hs = Math.sign(Math.cos(ang * D2R)) || 1; g.hd = at(lerpP(J.sh, J.hip, 0.2), hs * 5, 0); }
+            g.low = true;
+          }
         }
         const mid = LONG_TOOL21[ty] ?? gunMid21(ty || "carbine");
+        if (g.low) c = sub(g.hd, mul(R21([36 - mid, 3], ang), sc)); // local x 36 = the haft under the axe head
         Object.assign(g, { c, ang, mid, grip: add(c, mul(R21([-mid, 3], ang), sc)), gripAng: ang });
         g.s1 = add(c, mul(R21([18 - mid, 1.4], ang), sc)); g.s0 = add(c, mul(R21([-10.5 - mid, 0.6], ang), sc));
         const stock = add(c, mul(R21([-12 - mid, 0], ang), sc)), sg = Math.sign(stock[0] - c[0]) || 1;
