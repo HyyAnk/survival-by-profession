@@ -1906,3 +1906,10 @@ Module `channel/h2/src/rig/99zq_e043c_items.js`. Demo `episodes/H2-E043_sailor-c
   and two tails at the back of the head (side / back views). A cast variant: `"face": [{ "type": "face_rag" }]`.
 - **POSES** `shell_thumb43` (gun low across the waist, lead hand cupped under the port), `shell_look43` (palm up at the chest, gun at the hip, head
   down), `hang_strap43` (both arms straight up on a strap, legs loose), `carry2_43` (both arms out and up: the hurt one of a two-man carry).
+
+## H2-E043 pass F — covered food tray (2026-12-04, no motion level, opt-in)
+Module `channel/h2/src/rig/99zt_e043F_cloche.js`. Demo `episodes/H2-E043_sailor-cruise_zombie/h2/_engine_F/f_cloche.json`.
+- **PROP `food_tray` `cover`** `{ type: "food_tray", cover?: true, lift?: t, color? ("#c9ced2" steel) }` — a domed steel cloche (rim, knob, a
+  highlight) over the tray; the food is hidden under it. `lift: t` = at shot time t the cloche tips up off the tray on its far rim (0.45 s,
+  forward of the carrier) and stays open, the sandwiches + cup show. Example: `"prop": { "type": "food_tray", "cover": true }` ("a covered
+  tray"). Without `cover` the tray draws exactly as before.
