@@ -788,7 +788,7 @@ in `episodes/H2-E018_teacher_zombie/h2/_demo/v13f_fight.json`.
 
 ## Gate fixers (gate-fix pass 2026-12-03)
 
-Fight agents ran the gates a median 21 times each, hand-editing mechanical rows. `node pipeline/h2/part-gates.mjs <ep> (--part N | --file h2/parts/<frag>.json) --fix`
+Fight agents ran the gates a median 21 times each, hand-editing mechanical rows (reach-check alone failed 398 runs in 12 days → unreach). `node pipeline/h2/part-gates.mjs <ep> (--part N | --file h2/parts/<frag>.json) --fix`
 runs the fixers ONCE with `--write` on that target, then every active gate again (a fix can break a clean one). Each fixer also runs alone
 (`<ep dir> (--part N | --parts N,M | --file f) [--write] [--json out]`, no `--write` = the list; last line `<name> · <target> · fixed K / found M (left: L)`;
 every fix is measured in the engine and kept only when its row is gone and nothing new appears; backups in `h2/parts/_bak/`, which join-parts skips):
@@ -802,6 +802,18 @@ every fix is measured in the engine and kept only when its row is gone and nothi
   `restless`. Never moves a time or a spot. Left for hand: a dead one within 1.5 m on the same floor (needs a blow, shove or dodge), seated / slumped
   figures, moving crowds, waits over ≈ 5.4 s. action-detail (same pass): `seated` crowds are exempt and BRACE_NEAR counts only the dead on the
   figure's own floor (foot lines within 0.35 × height — the dead on a deck below no longer cancel a brace).
+- **unreach.mjs** (reach-check: blows out of reach, 2026-12-04): reads reach-check's own rows (`reach-check --json out`: the contact frame's
+  dx / dy, feet, scale) and tries, smallest first: `vary: false` on the written strike when the engine's variant (`pose~u6`) misses → the
+  attacker's last `go` before the blow lands dx further / nearer (its `to` only) → a short `walk` / `walk_back` step before the wind-up
+  (`face` kept) → its start `x` → a held spot (`step: false` + the attacker placed by the contact frame: the engine's step-in never steps
+  back, and re-picks the blow at the new distance, so a small scan both ways) → the dead target's `go` / start. A target on another foot
+  line also gets its y (same ground line). Never outside the walk area / across a plates_meta obstacle, never a take, never "you" as the
+  moved target. Every candidate is measured as a copy of the shot (`stage.vseed` = its id) in one reach-check run per round; kept only when
+  its row is gone and no other blow of the shot misses (a ≥ 15 % nearer one is taken tentatively, ≤ 3 in a chain); then fight-read, carry,
+  action-detail, threat-check, fight-variety, fight-tempo before → after (a new row reverts that shot, bans the edit, one more try). Backup
+  `_bak_unreach_<file>` beside it. Left for hand: gunfire bores, STANDS ON THE BODY, blows whose struck point is far above / below the
+  blow (`swing_low` at a standing head, a kick at a crouched chest: the dead one's pose or the blow's `pt` is wrong), engine-added blows.
+  E043 test: F11 10 → 2, F12 4 → 1 (the gun row), an old F06 12 → 9, no other gate changed. reach-check rows carry no ALL-CAPS code.
 - Generator → JSON is ONE way: block the fight in `h2/fights/<ID>_gen.mjs`, then `--fix` writes `_fight_<ID>.json`, and every later change
   is an Edit on the JSON — `fight-kit` refuses (exit 3) to re-run a generator over a fragment changed since it wrote it (sha in
   `h2/fights/<ID>.gen_sha`); a real re-block = `node …_gen.mjs --reblock`, then `--fix` again (FIGHT_BRIEF step 5).

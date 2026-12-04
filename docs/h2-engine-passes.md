@@ -430,3 +430,16 @@ Built on branch `e042-engine` for `H2-E042` (`Outlaw Biker`); 100 % opt-in (new 
 
 ## H2-E043 pass C — gap items from planning (2026-12-05, no motion level, opt-in)
 - One line: rig props `shells_palm` / `count_fingers` / `hand_flares` (`lit`) / `ring_box` / `ring` (+ BODY `ring`), facewear `face_rag` (guide/cast-items.md "H2-E043 pass C"); steps `count_shells`, `count`, `strap_hang`, drag `lift`, support `with` (two-man carry) (everyday-acting.md "H2-E043 pass C"); OBJ `lead_rope`, `bed_frame`, `hand_pump` `painted` / `pivot` + `tip` + `cover`, `rope_ladder` keyed `sway` / `foam: false` (set-pieces.md "H2-E043 pass C"); `drag_chain` `cover` (heap-free twin) + sweep `under: false` stays opaque (boats.md "H2-E043 pass C"); `free { by: "hand" }` (restraints.md). Modules `99zq_e043c_items.js` (rig), `99zr_e043C_1acts.js` / `99zr_e043C_2objs.js` (stage), one line in 99u_restraints; build.mjs / preview.mjs ship the drag-chain cover plate.
+
+## Gate fixer unreach — blows out of reach (2026-12-04, tooling only: no engine change, no motion level)
+- `node pipeline/h2/unreach.mjs <ep> [--part N | --parts N,M | --file h2/parts/<f>.json] [--write] [--json out] [--rounds N] [--verbose]` fixes
+  reach-check rows (the most-failed gate without a fixer: 398 failing part-gates runs in 12 days). `reach-check.mjs --json out` (additive, the
+  printed output byte-identical) writes every row as an object (contact frame dx / dy, feet, px per unit, kind). Candidates, smallest first:
+  `vary: false` on a varied written strike → the attacker's last `go` before the blow (its `to`) → a short walk / walk_back step before the
+  wind-up → its start `x` → a held spot (`step: false` + the attacker placed by the contact frame) → the dead target's `go` / start; same
+  ground line (y) for a target on another foot line; never outside the walk area / across an obstacle / in a take. Measured in the engine
+  (shot copies with `stage.vseed`), verified against fight-read / carry / action-detail / threat-check / fight-variety / fight-tempo.
+  Guide `pipeline/h2/guide/fights-combat.md` "Gate fixers"; part-gates wiring (main session): reach-check rows have no ALL-CAPS code.
+- Proof (H2-E043 copy `episodes/_fixtest_unreach`, deleted after): reach-check F11 10 → 2, F12 4 → 1 (a gunfire bore), the pre-unslow F06
+  12 → 9; part-gates otherwise identical before → after (F11 / F12 clean but for reach-check, F06 the same fight-read / action-detail /
+  fight-tempo rows). ≈ 35–120 s per fragment.
