@@ -742,13 +742,27 @@ for (const n of segNums) {
     }
     if (s.layout === "scorecard") {
       const lines = narr.filter((e) => s.lines.includes(e.id));
-      const at = (re, i) => L((lines.find((e) => re.test(e.text)) || lines[i] || lines[lines.length - 1]).start);
+      // the time a row fills: the line that names it. H2-E043 (2026-12-04): the regexes were anchored (^trapped …), so a script that reads
+      // all three scores in ONE line ("Trapped: five out of ten. Breakout: three … Together: four …") matched only TRAPPED — BREAKOUT /
+      // TOGETHER fell back to lines 2 / 3 (unrelated narration, filled 30 s early) and TRAPPED filled last, still empty at a mid-card frame.
+      // Now the label is found anywhere in the line (a sentence start: line start or after . ! ? ; :), and several rows in one line fill
+      // at their word's place in it (character share of the line's voice time).
+      const at = (re, i) => {
+        for (const e of lines) {
+          const m = re.exec(e.text);
+          if (!m) continue;
+          const len = Math.max(1, e.text.length), d = Math.max(0, (e.end ?? e.start) - e.start);
+          return L(e.start + (m.index / len) * d);
+        }
+        return L((lines[i] || lines[lines.length - 1]).start);
+      };
       const sc = F.scores || {};
       // v5 (Ep. 2): TRAPPED / BREAKOUT / TOGETHER (scores.trapped/breakout/together), after a lead question line;
       // older scripts: ALONE / IN A GROUP / LONG RUN
+      const SOS = "(?:^|[.!?;:]\\s+)";
       const SCORE_ROWS = sc.trapped != null || sc.breakout != null
-        ? [["TRAPPED", "trapped", /^trapped/i], ["BREAKOUT", "breakout", /^break(ing)?\s*out/i], ["TOGETHER", "together", /^together/i]]
-        : [["ALONE", "alone", /^alone/i], ["IN A GROUP", "in_a_group", /^in a group/i], ["LONG RUN", "long_run", /^long run/i]];
+        ? [["TRAPPED", "trapped", new RegExp(SOS + "trapped\\b", "i")], ["BREAKOUT", "breakout", new RegExp(SOS + "break(ing)?\\s*out\\b", "i")], ["TOGETHER", "together", new RegExp(SOS + "together\\b", "i")]]
+        : [["ALONE", "alone", new RegExp(SOS + "alone\\b", "i")], ["IN A GROUP", "in_a_group", new RegExp(SOS + "in a group\\b", "i")], ["LONG RUN", "long_run", new RegExp(SOS + "long run\\b", "i")]];
       const LEAD = lines.length && /\?$/.test(lines[0].text.trim()) ? 1 : 0;
       const label = String(sc.label || "").toUpperCase();
       const stampLine = lines.find((e) => label && e.text.toUpperCase().includes(label)) || lines[lines.length - 1];

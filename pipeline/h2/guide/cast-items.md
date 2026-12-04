@@ -1463,6 +1463,14 @@ swap with no slot named first tries the old rule (the same slot as before for ev
 motion ≥ 52). So "stow before the rope climb / a carry" works with no loadout entry; before, validate warned `no free slot` / `slot back
 takes a long, not …` and the tool stayed in the hand. A later `draw` / `draw: "crash_axe"` takes it back from that slot.
 
+**Fire axe hung low on the back — slot key `low: true` (H2-E043 pass E, 2026-12-04, opt-in, no motion level):** `{ "slot": "back",
+"item": "fire_axe", "low": true }` (also `back2`, and any head-up short long-slot tool that is not a pole). The default head-up hang puts
+the axe head beside the ear — in front / back view it reads as horns or an axe in the skull (E043 hero, Iris). With `low` the head sits at
+the shoulder blade (front / back view: ⅕ down the torso, 5 off the spine on the head's side; side view: just under the shoulder, behind
+the back) and the handle runs diagonally down across the back past the OPPOSITE hip to the thigh (front / back 38° off vertical, side 20°;
+the strap follows). Front view still cuts the torso out (only the head by one shoulder and the butt by the other thigh show). The grip a
+`draw` reaches for moves with it. Without the key every figure draws exactly as before. Demo: `episodes/H2-E043_sailor-cruise_zombie/h2/_engine_E/e_axe_low.json`.
+
 Any other slot id draws as `back`. A slotted weapon HIDES only while THAT weapon is in a hand: the hand's prop carries `m21: "<slot>"`
 (the steps set it; a hand prop with no `m21` hides the first slot with the same type — so a plain `prop: "pistol"` empties the hip);
 `m21: "free"` = a second gun of the same type (picked up / caught) that hides nothing. A pistol in hand never hides the rifle on the back.
