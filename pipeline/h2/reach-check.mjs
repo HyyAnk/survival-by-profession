@@ -1,9 +1,11 @@
 // H2 — does every blow actually reach what it hits? (owner 2026-10-31: some blows landed from out of reach)
-//   node pipeline/h2/reach-check.mjs <episode dir> [--file h2/_demo/fight_demos.json] [--shots a,b] [--gap 6] [--all]
+//   node pipeline/h2/reach-check.mjs <episode dir> [--file h2/_demo/fight_demos.json] [--shots a,b] [--gap 6] [--all] [--json out.json]
 // Runs the engine (rig.js + stage.js) in node, renders each `strike` / `combo` contact frame and measures the gap between the
 // striking hand / foot / elbow / knee / held-tool tip (crowbar 33 units, a pose's `reachTip` — staff, sword along its blade —, else the strike's smear `tip`) (whichever reaches furthest toward the target, as the engine's step-in does) and the struck
 // point on the target (head surface, chest, knee). Prints the blows whose gap is over --gap rig units (--all: every blow).
 // Exit 1 when any blow misses.
+// --json out.json (gate-fix pass 2026-12-04, for unreach.mjs): also writes every printed row as an object (id, T, by, target, pose, pt,
+// gap, n, dx, dy, side, face, ax/ay/bx/by_ feet, hsA/hsB px per unit, kind blow|drone|hold|burn|gun, miss) — the printed output is unchanged.
 // H2-E029 CQB kit: a blow with a `hand` (or a CQB pose: its striking hand) is measured from THAT hand and its own blade — the held
 // knife's real length (short ≈ 10 units, long 12.6), the club along the gun — combo hits may name their own `target` / `hand`; and
 // every `gunfire` with `turn: false` prints its bore: the angle at each round, the target point and how far the bore line passes
@@ -107,6 +109,7 @@ function laserCut19(A, B, T) {
 }
 
 let bad = 0;
+const JROWS = []; // --json
 for (const s of shots) {
   const dur = Math.max(0.5, (s.end ?? 0) - (s.start ?? 0)) || 4;
   const root = new E("div"), cam = root.appendChild(new E("div")); cam.setAttribute("class", "h2cam");
@@ -142,6 +145,7 @@ for (const s of shots) {
         const fist = world(A, A.J.hand[1]), tip = world(A, ctx.H2.toolTip(A.J, len, 1));
         let m = Infinity; for (let k = 0; k <= 24; k++) { const u = k / 24, x = fist[0] + (tip[0] - fist[0]) * u, y = fist[1] + (tip[1] - fist[1]) * u; m = Math.min(m, Math.hypot(x - P.x, y - P.y)); }
         const d = Math.max(0, (m - 9 * P.s) / hsA), miss = d > MAXGAP; if (miss) bad++;
+        if (miss || args.all) JROWS.push({ id: s.id, T: K.T, t, by: K.by, target: K.target, pose: K.pose, kind: "drone", gap: d, miss });
         if (miss || args.all) rows.push(`${miss ? "!" : " "} ${K.T.toFixed(2).padStart(6)}s ${K.by}→${K.target} ${String(K.pose).padEnd(16)} drone gap ${d.toFixed(1).padStart(5)} u (the blade vs the drone's body)`);
         continue;
       }
@@ -149,7 +153,7 @@ for (const s of shots) {
     if (!A || !B || !A.J || !B.J) continue;
     if (K.hold && ctx.H2 && ctx.H2.gunMuzzle) { // H2-E038 A (engine pass): the cable loop (catch_pole muzzle) vs the held dead one's neck — the engine walks it into the loop
       const m = ctx.H2.gunMuzzle(A.J, { type: "catch_pole", hand: 1 }), hsA = world(A, [0, 0])[2];
-      if (m) { const L = world(A, m.p), N = world(B, B.J.neck), d = Math.hypot(L[0] - N[0], L[1] - N[1]) / hsA, miss = d > 14; if (miss) bad++; if (miss || args.all) rows.push(`${miss ? "!" : " "} ${K.T.toFixed(2).padStart(6)}s ${K.by}→${K.target} pole_hold · loop ${d.toFixed(1)} u from the neck`); continue; }
+      if (m) { const L = world(A, m.p), N = world(B, B.J.neck), d = Math.hypot(L[0] - N[0], L[1] - N[1]) / hsA, miss = d > 14; if (miss) bad++; if (miss || args.all) JROWS.push({ id: s.id, T: K.T, t, by: K.by, target: K.target, pose: K.pose, kind: "hold", gap: d, miss }); if (miss || args.all) rows.push(`${miss ? "!" : " "} ${K.T.toFixed(2).padStart(6)}s ${K.by}→${K.target} pole_hold · loop ${d.toFixed(1)} u from the neck`); continue; }
     }
     if (K.burn) { // H2-E038 A: the flame reaches ≈ 4 m — horizontal distance hand → body, the target in front
       const hsA = world(A, [0, 0])[2], ax = A.cur.x, side = Math.sign(B.cur.x - ax) || A.cur.face;
@@ -158,6 +162,7 @@ for (const s of shots) {
       const d = Math.max(0, near - hx) / hsA, behind = side !== A.cur.face && Math.abs(B.cur.x - ax) / hsA > 10, dy = (B.cur.y - A.cur.y) / hsA;
       const miss = d > BURN_REACH || behind;
       if (miss) bad++;
+      if (miss || args.all) JROWS.push({ id: s.id, T: K.T, t, by: K.by, target: K.target, pose: K.pose, kind: "burn", gap: d, behind, side, face: A.cur.face, ax, ay: A.cur.y, bx: B.cur.x, by_: B.cur.y, hsA, miss });
       if (miss || args.all) rows.push(`${miss ? "!" : " "} ${K.T.toFixed(2).padStart(6)}s ${K.by}→${K.target} burn (${String(K.pose)}) catch · flame ${d.toFixed(0)} u of ${BURN_REACH} from the hand${behind ? " · BEHIND the attacker (facing away)" : ""} · feet ${Math.abs(dy).toFixed(0)} u ${dy >= 0 ? "lower" : "higher"}`);
       continue;
     }
@@ -266,6 +271,7 @@ for (const s of shots) {
     }
     const miss = best.d > MAXGAP || !!onBody;
     if (miss) bad++;
+    if (miss || args.all) JROWS.push({ id: s.id, T: K.T, t, by: K.by, target: K.target, pose: K.pose, pt: K.pt, kind: "blow", gap: best.d, n: best.n, dx: best.dx, dy: best.dy, onBody: !!onBody, side, face: A.cur.face, ax: A.cur.x, ay: A.cur.y, bx: B.cur.x, by_: B.cur.y, hsA: world(A, [0, 0])[2], hsB, miss });
     if (miss || args.all) rows.push(`${miss ? "!" : " "} ${K.T.toFixed(2).padStart(6)}s ${K.by}→${K.target} ${String(K.pose).padEnd(16)} ${K.pt.padEnd(5)}${onBody} gap ${best.d.toFixed(1).padStart(5)} u (${best.n}; target ${Math.abs(best.dx).toFixed(1)} u ${best.dx >= 0 ? "beyond" : "behind"} it, ${Math.abs(best.dy).toFixed(1)} u ${best.dy >= 0 ? "below" : "above"})`);
   }
   // H2-E029 CQB kit: gunfire turn:false — the bore at each round (angle in the shooter's frame: 0 forward, 180 back), the target
@@ -286,7 +292,7 @@ for (const s of shots) {
       const p1 = A.cur.prop, p2 = A.cur.prop2, ty = (p) => p && (typeof p === "string" ? p : p.type), gun = (p) => ctx.H2.isGun(ty(p));
       const hand = o.hand ?? (gun(p1) ? 1 : gun(p2) ? 0 : 1), held = hand === 0 ? p2 : p1;
       const m = ctx.H2.gunMuzzle(A.J, held ? { ...(typeof held === "string" ? { type: held } : held), hand } : null);
-      if (!m) { bad++; rows.push(`! ${T.toFixed(2).padStart(6)}s ${o.actor} gunfire turn:false: no gun in hand ${hand}`); return; }
+      if (!m) { bad++; JROWS.push({ id: s.id, T, t, by: o.actor, kind: "gun", miss: true }); rows.push(`! ${T.toFixed(2).padStart(6)}s ${o.actor} gunfire turn:false: no gun in hand ${hand}`); return; }
       const [mx, my, hs] = world(A, m.p), ang = m.ang;
       let px, py, name;
       if (typeof cur === "string" && S.actors[cur] && S.actors[cur].J) { const B = S.actors[cur]; [px, py] = world(B, (B.J.head && o.pt !== "chest") ? B.J.head.c : B.J.sh); name = cur; }
@@ -295,6 +301,7 @@ for (const s of shots) {
       const a = (A.cur.face > 0 ? ang : 180 - ang) * Math.PI / 180, dx = px - mx, dy = py - my, along = dx * Math.cos(a) + dy * Math.sin(a), off = Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)) / hs;
       const miss = along < 0 || off > MAXGAP;
       if (miss) bad++;
+      if (miss || args.all) JROWS.push({ id: s.id, T, t, by: o.actor, target: name, kind: "gun", gap: off, miss });
       if (miss || args.all) rows.push(`${miss ? "!" : " "} ${T.toFixed(2).padStart(6)}s ${o.actor}→${name} gunfire turn:false hand ${hand} bore ${ang.toFixed(1)}° (shooter frame) · target point (${px.toFixed(0)}, ${py.toFixed(0)}) · bore passes ${off.toFixed(1)} u from it${along < 0 ? " · BEHIND the muzzle" : ""}`);
     });
   }
@@ -303,5 +310,6 @@ for (const s of shots) {
   // only shots with something to show (a miss, or --all) print, so a long fight part stays a few lines
   if (rows.length || args.verbose) { console.log(`${s.id}: ${nb} blows`); rows.forEach((r) => console.log("  " + r)); }
 }
+if (args.json && args.json !== true) fs.writeFileSync(path.resolve(args.json), JSON.stringify(JROWS));
 console.log(bad ? `${bad} blow(s) out of reach (gap > ${MAXGAP} rig units) · ${blows} blows in ${shots.length} shots checked` : `every blow reaches its target (${blows} blows in ${shots.length} shots)`);
 process.exit(bad ? 1 : 0);

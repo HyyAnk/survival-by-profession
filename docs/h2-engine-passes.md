@@ -432,3 +432,16 @@ Built on branch `e042-engine` for `H2-E042` (`Outlaw Biker`); 100 % opt-in (new 
 - One line: rig props `shells_palm` / `count_fingers` / `hand_flares` (`lit`) / `ring_box` / `ring` (+ BODY `ring`), facewear `face_rag` (guide/cast-items.md "H2-E043 pass C"); steps `count_shells`, `count`, `strap_hang`, drag `lift`, support `with` (two-man carry) (everyday-acting.md "H2-E043 pass C"); OBJ `lead_rope`, `bed_frame`, `hand_pump` `painted` / `pivot` + `tip` + `cover`, `rope_ladder` keyed `sway` / `foam: false` (set-pieces.md "H2-E043 pass C"); `drag_chain` `cover` (heap-free twin) + sweep `under: false` stays opaque (boats.md "H2-E043 pass C"); `free { by: "hand" }` (restraints.md). Modules `99zq_e043c_items.js` (rig), `99zr_e043C_1acts.js` / `99zr_e043C_2objs.js` (stage), one line in 99u_restraints; build.mjs / preview.mjs ship the drag-chain cover plate.
 ## H2-E043 pass D — fused-take fixes, tender exit, pole reach (2026-12-04, no motion level, opt-in)
 - One line: fuse-takes — a rope / chain tied to a figure (`from`/`to` `{actor}`) ends with the last shot naming it (motion ≥ 54; E043 `lead_in` drew a 1000 px line through sh_s5_003-009), the per-shot keys one level down on the take clock (`shear.at`, `strain`, `lock.changes` / `lock.strain`, gap_arms `faces[].at/until/press`, `grab[].at/free`, `hits[].at`) and a later shot's door keys kept by the take's door (`mergeDoorKeys`: E043 sh_s2_063_2 + 064 now fuse, no NaN) — self-test `node pipeline/h2/fuse-selftest.mjs`; fight-read rows name the shot inside a take + fixers write on that shot's clock (guide/fights-combat.md "Gate fixers"); ashore `via: "bow" | "stern"` / boat `exit` (guide/boats.md); pole `reach: "fit"` (guide/fight-matrix.md "Pole reach fitted to the gap"). Code `99zs_e043D_pole.js` + lines in `99w_boats49.js` / `99x_boarding.js`.
+
+## Gate fixer unreach — blows out of reach (2026-12-04, tooling only: no engine change, no motion level)
+- `node pipeline/h2/unreach.mjs <ep> [--part N | --parts N,M | --file h2/parts/<f>.json] [--write] [--json out] [--rounds N] [--verbose]` fixes
+  reach-check rows (the most-failed gate without a fixer: 398 failing part-gates runs in 12 days). `reach-check.mjs --json out` (additive, the
+  printed output byte-identical) writes every row as an object (contact frame dx / dy, feet, px per unit, kind). Candidates, smallest first:
+  `vary: false` on a varied written strike → the attacker's last `go` before the blow (its `to`) → a short walk / walk_back step before the
+  wind-up → its start `x` → a held spot (`step: false` + the attacker placed by the contact frame) → the dead target's `go` / start; same
+  ground line (y) for a target on another foot line; never outside the walk area / across an obstacle / in a take. Measured in the engine
+  (shot copies with `stage.vseed`), verified against fight-read / carry / action-detail / threat-check / fight-variety / fight-tempo.
+  Guide `pipeline/h2/guide/fights-combat.md` "Gate fixers"; part-gates wiring (main session): reach-check rows have no ALL-CAPS code.
+- Proof (H2-E043 copy `episodes/_fixtest_unreach`, deleted after): reach-check F11 10 → 2, F12 4 → 1 (a gunfire bore), the pre-unslow F06
+  12 → 9; part-gates otherwise identical before → after (F11 / F12 clean but for reach-check, F06 the same fight-read / action-detail /
+  fight-tempo rows). ≈ 35–120 s per fragment.
