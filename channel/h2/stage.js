@@ -60996,7 +60996,9 @@
       const out = [].concat(S._bdbad || []).map((p) => ({ ...p }));
       for (const w of S._bdwarn || []) out.push({ code: "WARN", t: 0, obj: "-", msg: w });
       dur = dur || S.shotDur || 99;
-      const near = (A, t) => (A.do || []).some((q) => Math.abs((q.t ?? 0) - t) < 0.7 && Object.keys(q).some((k) => STEPPY.test(k))) || (S._bdRec || []).some((r) => r.key === A.key && Math.abs(r.tC - t) < 0.1);
+      // E043 pass D2: an `alight { via }` walks the aisle and out of the canopy door first — its ride ends up to its `dur` after the step's t
+      const viaEnd = (q) => q.alight && typeof q.alight === "object" && q.alight.via ? (q.t ?? 0) + (q.alight.dur ?? 3.5) : null;
+      const near = (A, t) => (A.do || []).some((q) => (Math.abs((q.t ?? 0) - t) < 0.7 && Object.keys(q).some((k) => STEPPY.test(k))) || (viaEnd(q) != null && t >= (q.t ?? 0) - 0.05 && t <= viaEnd(q) + 0.7)) || (S._bdRec || []).some((r) => r.key === A.key && Math.abs(r.tC - t) < 0.1);
       const riders = (S.list || []).filter((A) => A.ride && typeof A.ride === "string" && Array.isArray(A.rideOn));
       for (const A of riders) {
         const ob = objB(S, A.ride); if (!ob) continue;
