@@ -157,3 +157,9 @@ step_through + pick, bolt cutters), `restraint_fight` (front-tied and back-tied 
 - An actor anchor (lead / pole) clamps the led body without a jolt / strain cycle (only fixed anchors snap and strain).
 - A dropped binding is not left on the floor (cut rope / cuffs): add a free `prop` if the shot needs it.
 - Back-tied seen front-on: the hands sit at the hip sides (the wrists drawn hidden), it reads as "behind" only with the context.
+
+## H2-E043 pass C — untie by hand (2026-12-05, opt-in)
+`free { target, by: "hand", what?, dur? (2.0 s), drop?: false | { until?, color? } }` — no tool: the freer's fingers pick at the knot (both
+hands on the bind, small fast moves), foley `rope_creak` → `rope_knot` → `rope_creak`; only a ROPE bind (a warning otherwise). The rope falls
+away from the bind (three loose loops) and lies on the floor (`drop.until` hides it, e.g. when a `rope_flake` starts). Code: 99u (the step) +
+99zr_e043C_1acts.js (the fallen rope). `{ "t": 0.2, "free": { "target": "pavel", "by": "hand", "what": "ankles" } }`.

@@ -3532,3 +3532,24 @@ down to the landing and STAYS there (land, then the land pose clutching the leg)
 `wood` = the old step). OBJ **`wood_break`** `{ x, y (the tread's top), w?, at, crack?, hole?, th?, color? }` = the same break on its own;
 with a broken twin plate (`clinic_dawn_broken`) give `hole: false` and `plate_fade` to the twin at the break. Foley: `cp-creak` (the crack),
 `cp-crash-wood` (the break), `fall-wood` (the landing) — automatic.
+
+## H2-E043 pass C — lead rope, painted pump lever, bed frame, ladder sway (2026-12-05, no motion level, opt-in)
+Module `channel/h2/src/stage/99zr_e043C_2objs.js`. Demo `episodes/H2-E043_sailor-cruise_zombie/h2/_engine_C/c_objs.json`.
+- **OBJ `lead_rope`** `{ from: { actor, at? ("neck" | "hand0" | "hand1" | a body point) }, lenM? (2.5 m) | len? (px), color? ("#c9c2a8"), collar?
+  (true at the neck: a loop round it), k?, layer? }` — a rope tied round a neck / held in a hand whose free end drags on the floor behind the
+  walker: a slack drop from the tie to the floor just behind the feet, then lying along the path he came (it slides after him; standing, the rest
+  lies straight back in a lazy S). Sorts with the figures just in front of its walker (`layer: "back"` = behind everything).
+  `{ "type": "lead_rope", "id": "lr", "from": { "actor": "ines", "at": "neck" }, "lenM": 2.5 }` (F09: replaces the neck → ankle `chain_line`).
+- **`hand_pump` over a PAINTED lever** — keys `painted: "pump"` (reads the shot plate's plates_meta `pump { pivot, tip }`) or `pivot: [x, y]` +
+  `tip: [x, y]`; `swing?` (50° down per stroke), `grip?` (0.8: where along the lever the hands hold), `cover?: "#wall colour"` (a strip + a disc
+  over the painted lever and its ball, the stage `tint` repeated on it), `w?` (px), `color?`. At rest the code lever lies exactly on the painted
+  one; on a stroke it swings down from it; `grip: { obj, hand: "both" }` puts both hands on the grip point. Foley: `lift-jolt-clank` at the
+  bottom of each stroke. tender_lobby: the painted lever is high — the hands are at head height at rest, at the chest at the stroke's
+  bottom; stand the pumper at x ≈ 1215. `{ "type": "hand_pump", "id": "pump", "x": 1316, "y": 593, "painted": "pump", "grip": 0.6, "cover":
+  "#5f7e8c", "paint": false, "squeal": false, "water": false, "strokes": [[2, 99]] }`. Without `painted` / `pivot` the pump draws as before.
+- **OBJ `bed_frame`** `{ quad: [[x, y] ×4] (TL, TR, BR, BL where it ends), up?: { at, dur? (0.8), from?: [dx, dy] (px; default [0, 40 % of its
+  height]), rot? (deg) }, wire?: [[x, y, t], …], color? ("#7b8389"), mesh?: true, shake?: [[t, dur, amp]] }` — a steel bed frame (tube rim, a
+  sagging diamond spring mesh) lifted into place across a doorway; each `wire` is a twisted tie that appears and twists tight at its time
+  (foley `wire-twist`; the lift `cp-scrape-metal`). The hands: the actor's poses (`raise_hand`, `boost_high`) / `hands`.
+- **`rope_ladder` keys** `sway: [[t, amp], …]` (keyed amplitude: "swings once, then hangs still" = `[[0, 2.2], [1.4, 0.6], [2.6, 0]]`) and
+  `foam: false` (no foam ring at its foot). A number `sway` as before.

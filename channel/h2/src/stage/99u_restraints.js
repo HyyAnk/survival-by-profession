@@ -14,7 +14,7 @@
   //    front, by?: cuffs | zip, dur? } · zip_tie { target, hands?, dur? } · tie_hands { target, how: stand | seat | chair | post, hands?,
   //    to?, point?, dur? } (the plain E039 `tie_hands { target, dur }` = kneeling at a man lying face down: left to that kit) ·
   //    chain_to { target?, point, base?, len?, at?, anchor?, obj?, actor?, dur? } · lead_prisoner { target, to: [x, y], dur?, gait?,
-  //    hold?: arm | collar } · free { target?, by: key | knife | bolt_cutter | pick | break, what?: hands | ankles | chain | gag |
+  //    hold?: arm | collar } · free { target?, by: key | knife | bolt_cutter | pick | break | hand (H2-E043 C: fingers work the knot, no tool), what?: hands | ankles | chain | gag |
   //    blindfold | hood | all, dur? } · on the bound one: struggle { dur?, hard? } (replaces the old pair-sway `struggle` for a BOUND
   //    actor only), slip_out { dur? }, step_through { dur? } (cuffed hands from behind to the front).
   //  · A chained / leashed dead one: `bound: { to: { point, len } }` — its lunges stop at the chain's end (jolt, z_strain, taut chain,
@@ -199,12 +199,13 @@
         if (q.free) {
           drop.add(q);
           const w = typeof q.free === "string" ? { by: q.free } : q.free, B = (w.target && S.actors[w.target]) || A, Rb = R(B), Bc = stateAt(Rb, T);
-          const by = ["key", "knife", "bolt_cutter", "pick", "break"].includes(w.by) ? w.by : "key";
+          const by = ["key", "knife", "bolt_cutter", "pick", "break", "hand"].includes(w.by) ? w.by : "key";
           const what = w.what || (by === "bolt_cutter" && Bc && Bc.to ? "chain" : "hands");
           if (!Bc) { Rb.warn.push(`FREE ${B.key}: free at ${T} but not bound then`); continue; }
           if (by === "break" && Bc.by === "cuffs" && (what === "hands" || what === "all")) Rb.warn.push(`${B.key}: cuffs cannot be broken (free by: "break" at ${T}) — key / pick / bolt_cutter`);
           if (by === "knife" && (Bc.by === "cuffs" || Bc.by === "chain") && (what === "hands" || what === "all")) Rb.warn.push(`${B.key}: a knife does not cut ${Bc.by} (free at ${T})`);
-          const du = w.dur ?? { key: 1.2, knife: 1.4, bolt_cutter: 1.0, pick: 3.0, break: 1.6 }[by];
+          if (by === "hand" && Bc.by !== "rope") Rb.warn.push(`${B.key}: only a rope knot is untied by hand (free by: "hand" at ${T}, bound by ${Bc.by})`); // H2-E043 C
+          const du = w.dur ?? { key: 1.2, knife: 1.4, bolt_cutter: 1.0, pick: 3.0, break: 1.6, hand: 2.0 }[by];
           const [bx] = posAt(B, T), rel = T + du;
           if (B !== A) {
             const pp = prevPropAt(A, T), tool = by === "key" || by === "pick" ? { type: "key", hand: 1 } : by === "bolt_cutter" ? { type: "bolt_cutters", hand: 1 } : by === "knife" ? (pp && /knife|blade|machete/.test(typeof pp === "string" ? pp : pp.type || "") ? null : { type: "combat_knife", hand: 1 }) : null;
@@ -212,6 +213,7 @@
             push(A, { t: T, pose: gat === "foot" ? "rs_kneel_lock" : "untie", blend: 0.3 }, { t: T + 0.1, grip: { actor: B.key, at: gat, hand: "both", spread: 2, blend: 0.22 } });
             if (tool) push(A, { t: Math.max(0, T - 0.3), prop: tool }, { t: rel + 0.3, prop: pp ?? null });
             if (by === "knife") for (let k = 1; T + 0.2 + k * 0.18 < rel - 0.05; k++) push(A, { t: T + 0.2 + k * 0.18, grip: { actor: B.key, at: gat, hand: "both", spread: 2, dx: k % 2 ? 2.2 : -1.2, blend: 0.1 } });
+            if (by === "hand") for (let k = 1; T + 0.25 + k * 0.14 < rel - 0.1; k++) push(A, { t: T + 0.25 + k * 0.14, grip: { actor: B.key, at: gat, hand: "both", spread: k % 3 === 0 ? 3.4 : 1.4, dx: k % 2 ? 1.4 : -0.8, dy: k % 3 === 1 ? -1 : 0.6, blend: 0.08 } }); // H2-E043 C: fingers picking at the knot
             if (by === "bolt_cutter") push(A, { t: rel - 0.15, jolt: { lean: 6, dur: 0.3, in: 0.05 } });
             push(A, { t: rel + 0.05, grip: null }, { t: rel + 0.1, pose: "stand", blend: 0.45 });
           } else if (by === "pick") Rb.strug.push({ t0: T, t1: rel, hard: false, soft: true });
@@ -227,6 +229,7 @@
           if (by === "key") { ev(Ra, T + 0.2, "key_jingle", bx); ev(Ra, rel - 0.15, "cuff_open", bx); }
           else if (by === "pick") { for (let s = T + 0.3; s < rel - 0.4; s += 0.9) ev(Ra, s, "lock_pick", bx); ev(Ra, rel - 0.1, "cuff_open", bx); }
           else if (by === "knife") { ev(Ra, T + 0.3, "rope_creak", bx); ev(Ra, rel - 0.05, Bc.by === "zip" ? "zip_snap" : "rope_cut", bx); }
+          else if (by === "hand") { ev(Ra, T + 0.3, "rope_creak", bx); ev(Ra, T + du * 0.6, "rope_knot", bx); ev(Ra, rel, "rope_creak", bx); } // H2-E043 C
           else if (by === "bolt_cutter") ev(Ra, rel - 0.1, "bolt_cut", bx);
           else ev(Ra, rel - 0.05, Bc.by === "zip" ? "zip_snap" : Bc.by === "rope" ? "rope_snap" : "chain_clank", bx);
           continue;

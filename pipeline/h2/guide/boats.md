@@ -359,3 +359,15 @@ Modules `channel/h2/src/stage/99zq_e043B_2chains.js` (windlass + drag chains + t
   floating card band with every degree ticked and every ten numbered in big figures (`270`, `280` …), the orange lubber line with the sight
   above it, the reading swinging in and settling at each new key (overshoot, damped), a little hand drift; `target` + `flash` = the light
   blinking under the sight. Day 23: `bearing: [[0, 270], [<t of the line>, 274]]` on `wing_port_storm`, the lighthouse at the sight.
+
+## H2-E043 pass C — drag-chain heap cover, a sweep in front of the hull (2026-12-05, opt-in)
+Module `channel/h2/src/stage/99zr_e043C_2objs.js`.
+- **`drag_chain` key `cover`**: `"pile_a"` | `{ heap: "pile_a", at? (0 | "rip" | t), dur? (0.12) }` (the shot plate's plates_meta `kit.heaps[heap]
+  = { poly, cover: "<heap-free twin>" }`) or `{ poly: [[x, y], …], plate?: "<plate id>" | color?: "#hex", at?, dur?, soft? (px blur) }` — that
+  piece of the heap-free twin is drawn under every figure and object (with the stage `tint`), so the PAINTED heap is gone and only the code
+  heap shows: it shrinks as it pays out and tears away at the rip. Default `at: 0` (the code heap replaces the painted one from the start).
+  launch_dusk(_empty): heaps `pile_a`–`pile_d` (feet [900, 850], [1090, 872], [1250, 905], …), twins `launch_dusk_noheaps` / `launch_dusk_empty_noheaps`.
+  `{ "type": "drag_chain", "id": "dc_c_a", "pile": [900, 850], "to": { "obj": "ferry", "pt": "c_a" }, "rip": 1.6, "cover": "pile_a" }`.
+  build.mjs / preview.mjs ship the twin plate.
+- **Crowd sweep `under: false`** (pass B key): the swept dead fold flat and stay OPAQUE, lying in front of the hull (they faded to see-through
+  zig-zags before); `bury: true` on the wave = the old fade.

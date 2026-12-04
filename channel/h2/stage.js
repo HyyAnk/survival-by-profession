@@ -54287,7 +54287,7 @@
   //    front, by?: cuffs | zip, dur? } · zip_tie { target, hands?, dur? } · tie_hands { target, how: stand | seat | chair | post, hands?,
   //    to?, point?, dur? } (the plain E039 `tie_hands { target, dur }` = kneeling at a man lying face down: left to that kit) ·
   //    chain_to { target?, point, base?, len?, at?, anchor?, obj?, actor?, dur? } · lead_prisoner { target, to: [x, y], dur?, gait?,
-  //    hold?: arm | collar } · free { target?, by: key | knife | bolt_cutter | pick | break, what?: hands | ankles | chain | gag |
+  //    hold?: arm | collar } · free { target?, by: key | knife | bolt_cutter | pick | break | hand (H2-E043 C: fingers work the knot, no tool), what?: hands | ankles | chain | gag |
   //    blindfold | hood | all, dur? } · on the bound one: struggle { dur?, hard? } (replaces the old pair-sway `struggle` for a BOUND
   //    actor only), slip_out { dur? }, step_through { dur? } (cuffed hands from behind to the front).
   //  · A chained / leashed dead one: `bound: { to: { point, len } }` — its lunges stop at the chain's end (jolt, z_strain, taut chain,
@@ -54472,12 +54472,13 @@
         if (q.free) {
           drop.add(q);
           const w = typeof q.free === "string" ? { by: q.free } : q.free, B = (w.target && S.actors[w.target]) || A, Rb = R(B), Bc = stateAt(Rb, T);
-          const by = ["key", "knife", "bolt_cutter", "pick", "break"].includes(w.by) ? w.by : "key";
+          const by = ["key", "knife", "bolt_cutter", "pick", "break", "hand"].includes(w.by) ? w.by : "key";
           const what = w.what || (by === "bolt_cutter" && Bc && Bc.to ? "chain" : "hands");
           if (!Bc) { Rb.warn.push(`FREE ${B.key}: free at ${T} but not bound then`); continue; }
           if (by === "break" && Bc.by === "cuffs" && (what === "hands" || what === "all")) Rb.warn.push(`${B.key}: cuffs cannot be broken (free by: "break" at ${T}) — key / pick / bolt_cutter`);
           if (by === "knife" && (Bc.by === "cuffs" || Bc.by === "chain") && (what === "hands" || what === "all")) Rb.warn.push(`${B.key}: a knife does not cut ${Bc.by} (free at ${T})`);
-          const du = w.dur ?? { key: 1.2, knife: 1.4, bolt_cutter: 1.0, pick: 3.0, break: 1.6 }[by];
+          if (by === "hand" && Bc.by !== "rope") Rb.warn.push(`${B.key}: only a rope knot is untied by hand (free by: "hand" at ${T}, bound by ${Bc.by})`); // H2-E043 C
+          const du = w.dur ?? { key: 1.2, knife: 1.4, bolt_cutter: 1.0, pick: 3.0, break: 1.6, hand: 2.0 }[by];
           const [bx] = posAt(B, T), rel = T + du;
           if (B !== A) {
             const pp = prevPropAt(A, T), tool = by === "key" || by === "pick" ? { type: "key", hand: 1 } : by === "bolt_cutter" ? { type: "bolt_cutters", hand: 1 } : by === "knife" ? (pp && /knife|blade|machete/.test(typeof pp === "string" ? pp : pp.type || "") ? null : { type: "combat_knife", hand: 1 }) : null;
@@ -54485,6 +54486,7 @@
             push(A, { t: T, pose: gat === "foot" ? "rs_kneel_lock" : "untie", blend: 0.3 }, { t: T + 0.1, grip: { actor: B.key, at: gat, hand: "both", spread: 2, blend: 0.22 } });
             if (tool) push(A, { t: Math.max(0, T - 0.3), prop: tool }, { t: rel + 0.3, prop: pp ?? null });
             if (by === "knife") for (let k = 1; T + 0.2 + k * 0.18 < rel - 0.05; k++) push(A, { t: T + 0.2 + k * 0.18, grip: { actor: B.key, at: gat, hand: "both", spread: 2, dx: k % 2 ? 2.2 : -1.2, blend: 0.1 } });
+            if (by === "hand") for (let k = 1; T + 0.25 + k * 0.14 < rel - 0.1; k++) push(A, { t: T + 0.25 + k * 0.14, grip: { actor: B.key, at: gat, hand: "both", spread: k % 3 === 0 ? 3.4 : 1.4, dx: k % 2 ? 1.4 : -0.8, dy: k % 3 === 1 ? -1 : 0.6, blend: 0.08 } }); // H2-E043 C: fingers picking at the knot
             if (by === "bolt_cutter") push(A, { t: rel - 0.15, jolt: { lean: 6, dur: 0.3, in: 0.05 } });
             push(A, { t: rel + 0.05, grip: null }, { t: rel + 0.1, pose: "stand", blend: 0.45 });
           } else if (by === "pick") Rb.strug.push({ t0: T, t1: rel, hard: false, soft: true });
@@ -54500,6 +54502,7 @@
           if (by === "key") { ev(Ra, T + 0.2, "key_jingle", bx); ev(Ra, rel - 0.15, "cuff_open", bx); }
           else if (by === "pick") { for (let s = T + 0.3; s < rel - 0.4; s += 0.9) ev(Ra, s, "lock_pick", bx); ev(Ra, rel - 0.1, "cuff_open", bx); }
           else if (by === "knife") { ev(Ra, T + 0.3, "rope_creak", bx); ev(Ra, rel - 0.05, Bc.by === "zip" ? "zip_snap" : "rope_cut", bx); }
+          else if (by === "hand") { ev(Ra, T + 0.3, "rope_creak", bx); ev(Ra, T + du * 0.6, "rope_knot", bx); ev(Ra, rel, "rope_creak", bx); } // H2-E043 C
           else if (by === "bolt_cutter") ev(Ra, rel - 0.1, "bolt_cut", bx);
           else ev(Ra, rel - 0.05, Bc.by === "zip" ? "zip_snap" : Bc.by === "rope" ? "rope_snap" : "chain_clank", bx);
           continue;
@@ -75788,6 +75791,428 @@
     }
     E43.events = eventsE043B;
     if (window.H2Stage && window.H2Stage.E039B && !window.H2Stage.E039B._e43b) { const ev0 = window.H2Stage.E039B.events; window.H2Stage.E039B = { ...window.H2Stage.E039B, events: (S) => (ev0 ? ev0(S) : []).concat(eventsE043B(S)), _e43b: true }; }
+  }
+
+  // ================================================================ H2-E043 ENGINE PASS C · 1. acting steps (stage, no motion level, 2026-12-05)
+  // guide/everyday-acting.md "H2-E043 pass C — counts, hangs, two-man carry". OPT-IN step keys only; shots without them draw as before.
+  //   step `count_shells: n | { n, every? (0.45 s a shell), keep?: true }` — the gun (prop, hand 1) held low across the waist, the shells thumbed
+  //     out of the tube one by one into the lead hand's palm (prop2 `shells_palm` n = 1 … n), then the palm raised to the chest and looked at.
+  //     `keep: false` = 1.2 s later the shells are gone again (prop2 back) and the held pose returns.
+  //   step `count: { look?: ["<actor>" | [x, y], …], n? (without look), every? (0.6 s), hand? (0: prop2 | 1: prop), from? (1) }` — a hand raised
+  //     at the shoulder counting on its fingers (prop `count_fingers` 1 … 5, then round again), the head turning to each person in turn.
+  //   drag key `lift: true | "<pose>"` (with `alive: true`) — the target is crouched / kneeling (a dead one on top of someone): it is yanked up
+  //     onto its feet (z_stand / stand, or that pose) as the dragger grips, then hauled backward on its feet by the collar (the motion-54 standing
+  //     haul) instead of the floor drag.
+  //   step `strap_hang: { from: [x, y] | { actor, at? ("hand1") }, len? (6 units strap below the anchor to the hands), sway? (7 deg), strap? ("#6a5f3a" |
+  //     false), until?, pull?: "<actor>", release?: t }` — hanging below a rail / a hand by a bag strap: the arms straight up on the strap, the body
+  //     swinging under the anchor and dying out; the strap drawn from the anchor to the chest. `pull` = that actor (a dead one) hangs from his feet
+  //     below him; at `release` it drops away.
+  //   support key `with: "<actor>"` (two-man carry) — a second helper on her other side: he walks with the first (his walks copied, offset), his
+  //     arm round her waist, her other arm over his shoulders, her bad leg (`leg`: 0 | 1, default 1) held off the ground (`hop: false` = not).
+  //   free `by: "hand"` (restraints kit, 99u): fingers picking at the knot; here: the rope falls away from the bind and lies on the floor
+  //     (`drop: false` = not drawn, `drop: { until }`).
+  {
+    const hidC = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); } catch (e) { /* frozen */ } return v; };
+    const fC = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString();
+    const PC = (p) => `${fC(p[0])},${fC(p[1])}`;
+    const byT = (a, b) => (a.t ?? 0) - (b.t ?? 0);
+    const sm = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const hsOf = (A, st) => (st.rideS || st.sNow || 1) * ((A.spec && A.spec.height) || 1);
+    const pxH = (S, A, p) => 100 * scaleAt(S.plate, p[1], p[0]) * (A.scale || 1) * ((A.spec && A.spec.height) || 1); // figure px height at a point
+    const mapJ = (J, f) => {
+      const O = { ...J, hip: f(J.hip), neck: f(J.neck), sh: f(J.sh), knee: J.knee.map(f), foot: J.foot.map(f), toe: (J.toe || []).map(f), elbow: J.elbow.map(f), hand: J.hand.map(f) };
+      if (J.head) O.head = { ...J.head, c: f(J.head.c) };
+      return O;
+    };
+    const rotP = (c, deg) => { const a = deg * D2R, ca = Math.cos(a), sa = Math.sin(a); return (p) => [c[0] + (p[0] - c[0]) * ca - (p[1] - c[1]) * sa, c[1] + (p[0] - c[0]) * sa + (p[1] - c[1]) * ca]; };
+    const ik2 = (A, T, l1, l2) => { // two bones from A to T, the elbow / knee bent down-and-out
+      const dx = T[0] - A[0], dy = T[1] - A[1], dist = Math.hypot(dx, dy) || 0.001, d = Math.max(Math.abs(l1 - l2) + 0.01, Math.min(l1 + l2 - 0.01, dist));
+      const base = Math.atan2(dy, dx), al = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+      const c1 = [A[0] + l1 * Math.cos(base + al), A[1] + l1 * Math.sin(base + al)], c2 = [A[0] + l1 * Math.cos(base - al), A[1] + l1 * Math.sin(base - al)];
+      const mid = c1[1] > c2[1] ? c1 : c2, end = dist > l1 + l2 ? [A[0] + (dx / dist) * (l1 + l2 - 0.01), A[1] + (dy / dist) * (l1 + l2 - 0.01)] : T;
+      return [mid, end];
+    };
+    const L2 = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+    const prop2Before = (A, t) => { let p = A.prop2 ?? null; for (const s of A.do || []) { if ((s.t ?? 0) >= t) break; if (s.prop2 !== undefined) p = s.prop2; } return p; };
+    const propBefore = (A, t) => { let p = A.prop ?? null; for (const s of A.do || []) { if ((s.t ?? 0) >= t) break; if (s.prop !== undefined) p = s.prop; } return p; };
+    // another actor's joints / px point at t, computed (not this frame's cache: seek-safe)
+    const otherJ = (B, t, depth) => { try { const bs = actorState(B, t, CUR.plate, depth + 1); if (!bs || !Number.isFinite(bs.x)) return null; return { bs, J: actorJoints(B, bs, t, depth + 1), hs: hsOf(B, bs) }; } catch (e) { return null; } };
+    const wpt = (O, p) => [O.bs.x + (O.bs.face || 1) * p[0] * O.hs, O.bs.y + p[1] * O.hs];
+
+    // ================================================================ mount (pre: runs before the restraints / motion-20 / motion-54 kits)
+    function preActs(S) {
+      for (const A of S.list || []) {
+        if (!A || !Array.isArray(A.do)) continue;
+        const has = A.do.some((q) => q && (q.count_shells != null || q.count || q.strap_hang || (q.drag && q.drag.lift) || (q.support && q.support.with)));
+        if (!has) continue;
+        const add = [];
+        A.do = A.do.map((q) => {
+          if (!q) return q;
+          const t = q.t ?? 0;
+          if (q.count_shells != null) { // ---- shells thumbed out and counted
+            const C = typeof q.count_shells === "number" ? { n: q.count_shells } : q.count_shells || {}, { count_shells, ...rest } = q;
+            const n = clamp(Math.round(C.n ?? 5), 1, 8), ev = C.every ?? 0.45, p2 = prop2Before(A, t), back = poseBefore(A, t);
+            if (rest.pose === undefined) { rest.pose = "shell_thumb43"; rest.blend = 0.3; }
+            if (rest.look === undefined) rest.look = [0.3, 0.9];
+            for (let k = 1; k <= n; k++) add.push({ t: +(t + 0.4 + (k - 1) * ev).toFixed(3), prop2: { type: "shells_palm", n: k, scale: C.scale ?? 1.4 }, jolt: { lean: 2, dur: 0.16, in: 0.04 } });
+            const tE = t + 0.4 + (n - 1) * ev + 0.35;
+            add.push({ t: +tE.toFixed(3), pose: "shell_look43", blend: 0.35, look: [0.35, 1] });
+            if (C.keep === false) add.push({ t: +(tE + 1.2).toFixed(3), prop2: p2, pose: back, blend: 0.4 });
+            hidC(A, "_cs43", [...(A._cs43 || []), { t, n, ev }]);
+            return rest;
+          }
+          if (q.count) { // ---- counting heads on the fingers
+            const C = q.count === true ? {} : q.count, { count, ...rest } = q, look = Array.isArray(C.look) ? C.look : [], n = look.length || clamp(Math.round(C.n ?? 3), 1, 20), ev = C.every ?? 0.6, hand = C.hand === 1 ? 1 : 0;
+            const key = hand ? "prop" : "prop2", prev = hand ? propBefore(A, t) : prop2Before(A, t), here = posBefore(A, t), f = faceBefore(A, t) || 1, hp = here[1] - 0.86 * pxH(S, A, here);
+            rest.hands = hand ? [null, [15, -77]] : [[15, -77], null];
+            for (let i = 0; i < n; i++) {
+              const ti = +(t + 0.25 + i * ev).toFixed(3), st = { t: ti, [key]: { type: "count_fingers", scale: C.scale ?? 1.3, n: (((C.from ?? 1) - 1 + i) % 5) + 1 } }, L = look[i];
+              let tp = null; if (typeof L === "string" && S.actors[L]) { const T = S.actors[L], p = posBefore(T, ti); tp = [p[0], p[1] - 0.8 * pxH(S, T, p)]; } else if (Array.isArray(L)) tp = L;
+              if (tp) { const dx = (tp[0] - here[0]) * f, dy = tp[1] - hp, d = Math.hypot(dx, dy) || 1; st.look = [+clamp((dx / d) * 1.4, -2.2, 2.2).toFixed(2), +clamp((dy / d) * 1.4, -1.6, 1.6).toFixed(2)]; }
+              add.push(st);
+            }
+            add.push({ t: +(t + 0.25 + n * ev).toFixed(3), hands: null, [key]: prev });
+            return rest;
+          }
+          if (q.drag && q.drag.lift && q.drag.alive && q.drag.target && S.actors[q.drag.target]) { // ---- the crouched dead one yanked up first
+            const B = S.actors[q.drag.target], pose = typeof q.drag.lift === "string" ? q.drag.lift : B.spec && B.spec.kind === "zombie" ? "z_stand" : "stand";
+            B.do = [...(B.do || []), { t: +Math.max(0, t - 0.01).toFixed(3), pose, blend: q.drag.liftDur ?? 0.45 }].sort(byT);
+            return q;
+          }
+          if (q.strap_hang) { // ---- hanging under a rail by a strap
+            const Hs = q.strap_hang, { strap_hang, ...rest } = q;
+            if (rest.pose === undefined) { rest.pose = "hang_strap43"; rest.blend = 0.3; }
+            hidC(A, "_hang43", [...(A._hang43 || []), { t, ...Hs }]);
+            if (Hs.pull && S.actors[Hs.pull] && S.actors[Hs.pull] !== A) { const D = S.actors[Hs.pull]; D.do = [...(D.do || []), { t, pose: "hang_strap43", blend: 0.3 }].sort(byT); hidC(D, "_hpull43", { by: A, t, release: Hs.release ?? null, until: Hs.until ?? null }); }
+            return rest;
+          }
+          if (q.support && q.support.with && S.actors[q.support.with] && S.actors[q.support.target]) { // ---- two-man carry: the second helper
+            const C = S.actors[q.support.with], B = S.actors[q.support.target]; if (C === A || C === B) return q;
+            const stops = A.do.filter((s) => s && s.support === null && (s.t ?? 0) > t).map((s) => s.t), t1 = stops.length ? Math.min(...stops) : Infinity;
+            const side = q.support.side === "far" ? -1 : 1, pa = posBefore(A, t), g1 = A.do.find((g) => g && g.go && g.go.to && (g.t ?? 0) >= t && (g.t ?? 0) < t1), F = (g1 && Math.sign(g1.go.to[0] - pa[0])) || faceBefore(A, t) || 1, u = pxH(S, A, pa) / 100, off = [F * 10 * u, side * 8 * u]; // he walks a little ahead of her, on her other side
+            const slot = [pa[0] + off[0], pa[1] + off[1]], pc = posBefore(C, t), d0 = Math.hypot(slot[0] - pc[0], slot[1] - pc[1]), ta = d0 > 4 * u ? clamp(d0 / (140 * u), 0.25, 1.0) : 0;
+            const cAdd = [];
+            if (ta) cAdd.push({ t, go: { to: [Math.round(slot[0]), Math.round(slot[1])], dur: +ta.toFixed(3), gait: "walk" } });
+            cAdd.push({ t: +(t + ta + 0.05).toFixed(3), face: F, pose: "stand", blend: 0.2, grip: { actor: B.key, at: "waist", hand: 0, blend: 0.3 } });
+            for (const g of A.do) if (g && g.go && g.go.to && (g.t ?? 0) >= t && (g.t ?? 0) < t1) cAdd.push({ t: +Math.max((g.t ?? 0) + 0.02, t + ta + 0.06).toFixed(3), go: { ...g.go, to: [Math.round(g.go.to[0] + off[0]), Math.round((g.go.to[1] ?? pa[1]) + off[1])] } });
+            if (Number.isFinite(t1)) cAdd.push({ t: +t1.toFixed(3), grip: null });
+            C.do = [...(C.do || []), ...cAdd].sort(byT);
+            hidC(B, "_two43", { A, C, t0: t, t1, leg: q.support.leg === 0 ? 0 : 1, hop: q.support.hop !== false });
+            return q;
+          }
+          return q;
+        });
+        if (add.length) A.do = [...A.do, ...add].sort(byT);
+      }
+    }
+
+    // ================================================================ joints: hanging bodies, the two-man carry
+    HOOKS.onJoints("e043c_acts", (A, st, t, depth, J) => {
+      if (!A || !st || !J || !J.hand || !CUR || (depth || 0) > 2) return J;
+      try {
+        if (A._hang43) {
+          const H = A._hang43.filter((h) => t >= h.t && (h.until == null || t < h.until)).pop();
+          if (H) {
+            const hs = hsOf(A, st), f = st.face || 1;
+            let aw = Array.isArray(H.from) ? H.from : null;
+            if (!aw && H.from && H.from.actor && CUR.actors[H.from.actor] && CUR.actors[H.from.actor] !== A) { const O = otherJ(CUR.actors[H.from.actor], t, depth || 0); if (O) aw = wpt(O, bodyPt(O.J, H.from.at || "hand1")); }
+            if (aw) {
+              const aL = [(aw[0] - st.x) / (f * hs), (aw[1] - st.y) / hs], hm = L2(J.hand[0], J.hand[1], 0.5), tg = [aL[0], aL[1] + (H.len ?? 6)], w = sm((t - H.t) / 0.4);
+              let O = mapJ(J, (p) => [p[0] + (tg[0] - hm[0]) * w, p[1] + (tg[1] - hm[1]) * w]);
+              const tau = t - H.t, th = (H.sway ?? 7) * Math.exp(-tau * 0.7) * Math.sin(tau * 2.4) * w;
+              if (th) { const R = rotP(aL, th); O = mapJ(O, R); }
+              O.air = true; return O;
+            }
+          }
+        }
+        if (A._hpull43) {
+          const P = A._hpull43;
+          if (t >= P.t && (P.until == null || t < P.until)) {
+            const O = otherJ(P.by, Math.min(t, P.release ?? t), depth || 0);
+            if (O) {
+              const hs = hsOf(A, st), f = st.face || 1, fw = wpt(O, L2(O.J.foot[0], O.J.foot[1], 0.5)), fL = [(fw[0] - st.x) / (f * hs), (fw[1] - st.y) / hs];
+              const hm = L2(J.hand[0], J.hand[1], 0.5), w = sm((t - P.t) / 0.4), tau = P.release != null ? Math.max(0, t - P.release) : 0, drop = 280 * tau * tau;
+              const X = mapJ(J, (p) => [p[0] + (fL[0] - hm[0]) * w, p[1] + (fL[1] - hm[1]) * w + drop + (tau > 1.3 ? 4000 : 0)]);
+              X.air = true; return X;
+            }
+          }
+        }
+        if (A._two43) {
+          const T2 = A._two43, w = Math.min(sm((t - T2.t0 - 0.3) / 0.4), 1 - sm((t - T2.t1) / 0.3));
+          if (w > 0) {
+            let O = { ...J, knee: J.knee.slice(), foot: J.foot.slice(), toe: (J.toe || []).slice(), elbow: J.elbow.slice(), hand: J.hand.slice() };
+            if (T2.hop) { // the bad leg held off the ground, bent back at the knee
+              const i = T2.leg, kn = [J.hip[0] + 3, J.hip[1] + 18], ft = [kn[0] - 9, kn[1] + 9];
+              O.knee[i] = L2(J.knee[i], kn, w); O.foot[i] = L2(J.foot[i], ft, w); if (O.toe[i]) O.toe[i] = L2(J.toe[i], [ft[0] + 2.4, ft[1] + 0.4], w);
+            }
+            if (J.view === "side" || !J.view) { // her other arm over the second helper's shoulders
+              const C = otherJ(T2.C, t, depth || 0);
+              if (C) {
+                const hs = hsOf(A, st), f = st.face || 1, cw = wpt(C, bodyPt(C.J, "shoulders")), cL = [(cw[0] - st.x) / (f * hs), (cw[1] - st.y) / hs];
+                const tgt = L2(J.hand[1], cL, w), l1 = Math.hypot(J.elbow[1][0] - J.sh[0], J.elbow[1][1] - J.sh[1]) || 15, l2 = Math.hypot(J.hand[1][0] - J.elbow[1][0], J.hand[1][1] - J.elbow[1][1]) || 14;
+                const [e, h] = ik2(J.sh, tgt, l1, l2); O.elbow[1] = e; O.hand[1] = h;
+              }
+            }
+            return O;
+          }
+        }
+      } catch (e) { /* keep the frame */ }
+      return J;
+    });
+
+    // ================================================================ objects: the strap of a hanging body, the rope fallen from an untied knot
+    const P1 = (g, a) => el("path", Object.assign({ fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, a || {}), g);
+    OBJ.__hang43 = {
+      make: (g) => ({ G: g, i: P1(g, { stroke: INK }), s: P1(g, {}) }),
+      draw(E, o, t) {
+        const A = o._A, H = o._H, on = t >= H.t && (H.until == null || t < H.until) && A.J && A.cur && A.hsNow;
+        E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        let aw = Array.isArray(H.from) ? H.from : null;
+        if (!aw && H.from && H.from.actor) { const B = o._stage.actors[H.from.actor]; if (B && B.handPx && B.J) { const at = H.from.at || "hand1"; aw = /^hand[01]$/.test(at) ? B.handPx[+at.slice(4)] : [B.cur.x + B.cur.face * bodyPt(B.J, at)[0] * B.hsNow, B.cur.y + bodyPt(B.J, at)[1] * B.hsNow]; } }
+        if (!aw) { E.G.setAttribute("opacity", 0); return; }
+        const c = A.cur, hs = A.hsNow, J = A.J, ch = L2(J.sh, J.hip, 0.35), cw = [c.x + c.face * ch[0] * hs, c.y + ch[1] * hs], k = hs; // px per figure unit
+        const d = `M${PC(aw)} L${PC(cw)} L${PC([c.x + c.face * (J.hip[0] - 4) * hs, c.y + J.hip[1] * hs])}`;
+        E.i.setAttribute("d", d); E.i.setAttribute("stroke-width", fC(Math.max(1.6, 1.3 * k + 1.6))); E.s.setAttribute("d", d); E.s.setAttribute("stroke", H.strap || "#6a5f3a"); E.s.setAttribute("stroke-width", fC(Math.max(1, 1.3 * k)));
+        o._z = c.y + 0.3;
+      },
+    };
+    OBJ.__untie43 = {
+      make: (g) => ({ G: g, i: P1(g, { stroke: INK }), s: P1(g, {}) }),
+      draw(E, o, t) {
+        const R = o._R, B = R.B, on = t >= R.rel && (R.until == null || t < R.until) && B.J && B.cur && B.hsNow;
+        E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const c = B.cur, hs = B.hsNow, J = B.J, f = c.face || 1, W = (p) => [c.x + f * p[0] * hs, c.y + p[1] * hs], k = hs; // px per figure unit
+        const b = R.what === "ankles" ? L2(J.foot[0], J.foot[1], 0.5) : L2(J.hand[0], J.hand[1], 0.5), b0 = W([b[0], b[1] - 1]), floor = c.y + 0.5 * k;
+        const u = sm((t - R.rel) / 0.4), y = lerp(b0[1], floor, u * u), x = b0[0] + f * hs * u, r = 3.2 * k, flat = lerp(0.8, 0.28, u);
+        let d = ""; for (let i = 0; i < 3; i++) { const cx = x + (i - 1) * r * 0.7, cy = y - r * flat - i * 0.3 * k; d += `M${fC(cx - r)},${fC(cy)} a${fC(r)},${fC(r * flat)} 0 1,0 ${fC(2 * r)},0 a${fC(r)},${fC(r * flat)} 0 1,0 ${fC(-2 * r)},0 `; } // three loose loops
+        d += `M${fC(x + r * 1.6)},${fC(y - r * flat)} q${fC(r * 1.4)},${fC(r * 0.2)} ${fC(r * 2.6)},${fC(r * flat * 0.8 + 1)}`;
+        E.i.setAttribute("d", d); E.i.setAttribute("stroke-width", fC(Math.max(1.6, 0.9 * k + 1.5))); E.s.setAttribute("d", d); E.s.setAttribute("stroke", R.color || "#c9b48a"); E.s.setAttribute("stroke-width", fC(Math.max(0.9, 0.9 * k)));
+        o._z = c.y + 1;
+      },
+    };
+    function postActs(S) {
+      for (const A of S.list || []) for (const H of A._hang43 || []) if (H.strap !== false && H.from) { const o = { type: "__hang43", _stage: S }; hidC(o, "_A", A); hidC(o, "_H", H); const g = el("g", {}, S.back); S.objs.push({ o, g, E: OBJ.__hang43.make(g, o), sortable: true }); }
+      // free by hand: the rope falls away (read from the shot's own steps — the restraints kit removes the step)
+      for (const a of (S.shot && S.shot.stage && S.shot.stage.actors) || []) {
+        const key = a.key || String(a.who || "").split("@")[0];
+        for (const q of a.do || []) {
+          if (!q || !q.free || typeof q.free !== "object" || q.free.by !== "hand" || q.free.drop === false) continue;
+          const B = S.actors[q.free.target || key]; if (!B) continue;
+          const rel = (q.t ?? 0) + (q.free.dur ?? 2.0), dr = typeof q.free.drop === "object" ? q.free.drop : {};
+          const o = { type: "__untie43", _stage: S }; hidC(o, "_R", { B, rel, what: q.free.what || "hands", until: dr.until ?? null, color: dr.color || null });
+          const g = el("g", {}, S.back); S.objs.push({ o, g, E: OBJ.__untie43.make(g, o), sortable: true });
+        }
+      }
+    }
+    for (const k of ["__hang43", "__untie43"]) { const v = OBJ[k]; delete OBJ[k]; Object.defineProperty(OBJ, k, { value: v, enumerable: false, configurable: true, writable: true }); } // internal: not plannable types
+    HOOKS.onMount("e043c_acts", { pre: (S) => { try { preActs(S); } catch (e) { /* keep safe */ } }, post: (S) => { try { postActs(S); } catch (e) { /* keep safe */ } } });
+    if (E043A && E043A.evA) E043A.evA.push((S) => { // foley: chained into H2Stage.E043A.events (existing kit groups only)
+      const out = [];
+      for (const A of S.list || []) {
+        for (const c of A._cs43 || []) for (let k = 0; k < c.n; k++) out.push({ T: c.t + 0.4 + k * c.ev, g: "rs-cuff-click", why: "a shell thumbed out of the tube", actor: A.key, x: A.x, vol: 0.5 });
+        for (const H of A._hang43 || []) out.push({ T: H.t + 0.1, g: "rs-rope-creak", why: "the strap takes his weight", actor: A.key, x: A.x, vol: 0.6 });
+        const lit = new Set(); for (const p of [A.prop, A.prop2, ...(A.do || []).flatMap((s) => (s ? [s.prop, s.prop2] : []))]) if (p && typeof p === "object" && p.type === "hand_flares" && typeof p.lit === "number") lit.add(p.lit);
+        for (const T of lit) { out.push({ T, g: "match-strike", why: "the hand flare struck on its cap", actor: A.key, x: A.x, vol: 0.7 }); out.push({ T: T + 0.12, g: "e40-flare-hiss", why: "the red flare burning", actor: A.key, x: A.x, vol: 0.6 }); }
+      }
+      return out;
+    });
+  }
+
+  // ================================================================ H2-E043 ENGINE PASS C · 2. objects (stage, no motion level, 2026-12-05)
+  // guide/boats.md + set-pieces.md "H2-E043 pass C". OPT-IN: new object types and new keys only; shots without them draw as before, except
+  // the crowd `sweep` with `under: false` (a pass-B key used only by H2-E043): the swept dead no longer fade out in front of the hull.
+  //   OBJ lead_rope { from: { actor, at? ("neck" | "hand0" | "hand1" | a body point) }, lenM? (2.5 m) | len? (px), color? ("#c9c2a8"), collar?
+  //     (true when at the neck: a loop round it), k? } — a rope tied round a neck / held in a hand, its free end dragging on the floor behind the
+  //     walker: it drops from the tie to the floor and lies along the path the walker came (slides after him; standing, it lies straight back).
+  //   hand_pump keys `pivot: [x, y]`, `tip: [x, y]` (the PAINTED lever: its pivot and its end at rest, from plates_meta `pump`) + `swing?` (50°
+  //     down on a stroke), `grip?` (0.8: where along the lever the hands hold), `cover?: "#hex"` (a strip in the wall colour over the painted
+  //     lever, under the code one), `w?` (px) — the code lever lies exactly on the painted one at rest and strokes down from it; `grip: { obj,
+  //     hand: "both" }` puts both hands on it. Without `pivot` + `tip` the pump draws as before.
+  //   rope_ladder keys `sway: [[t, amp], …]` (keyed: "swings once, then hangs still" = [[0, 1.4], [1.4, 0.4], [2.4, 0]]) and `foam: false` (no
+  //     foam ring at its foot).
+  //   OBJ bed_frame { quad: [[x, y] ×4] (TL, TR, BR, BL where it ends up), up?: { at, dur? (0.8), from?: [dx, dy] (px; default [0, 40 % of its
+  //     height]), rot? (deg) }, wire?: [[x, y, t], …] (twisted wire ties appearing and twisting at t), color? ("#7b8389"), mesh?: true, shake?:
+  //     [[t, dur, amp]] } — a steel bed frame (tube rim, spring mesh) wired across a doorway.
+  //   crowd sweep `under: false` → the swept fold flat and stay opaque (`bury: true` on the wave = the old fade).
+  //   drag_chain key `cover: { poly: [[x, y], …], plate?: "<plate id>" (a heap-free twin) | color?: "#hex", at? (0 | "rip" | t), dur? (0.12),
+  //     soft? (px 0) }` — the painted heap under the code one is hidden by that piece of the twin plate (drawn under every figure and object).
+  {
+    const hidC = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); } catch (e) { /* frozen */ } return v; };
+    const fC = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString();
+    const f3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const PC = (p) => `${fC(p[0])},${fC(p[1])}`;
+    const sm = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const L2 = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+    const P1 = (g, a) => el("path", Object.assign({ fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, a || {}), g);
+    const keyAt = (K, t) => { // [[t, v], …] → v at t (smooth between keys)
+      if (!Array.isArray(K) || !K.length) return 0; if (t <= K[0][0]) return K[0][1];
+      for (let i = 0; i < K.length - 1; i++) if (t < K[i + 1][0]) return lerp(K[i][1], K[i + 1][1], sm((t - K[i][0]) / Math.max(1e-3, K[i + 1][0] - K[i][0])));
+      return K[K.length - 1][1];
+    };
+
+    // ================================================================ lead_rope
+    if (OBJ.lead_rope || OBJ.bed_frame) throw new Error("H2 stage: E043C object name taken");
+    OBJ.lead_rope = {
+      make: (g) => ({ G: g, i: P1(g, { stroke: INK }), s: P1(g, {}), ci: P1(g, { stroke: INK }), c: P1(g, {}) }),
+      draw(E, o, t, on, S) {
+        S = S || o._stage; const A = S && o.from && S.actors[o.from.actor];
+        if (!on || !A || !A.J || !A.cur || !A.hsNow) { E.G.setAttribute("opacity", 0); return; }
+        E.G.setAttribute("opacity", 1);
+        const c = A.cur, hs = A.hsNow, f = c.face || 1, J = A.J, at = o.from.at || "neck", W = (p) => [c.x + f * p[0] * hs, c.y + p[1] * hs];
+        const start = /^hand[01]$/.test(at) && A.handPx ? A.handPx[+at.slice(4)] : W(at === "neck" ? L2(J.neck, J.sh, 0.4) : bodyPt(J, at));
+        const k = o.k ?? hs, len = o.len ?? (o.lenM ?? 2.5) * 57 * hs;
+        // the floor point the rope comes down to: just behind the feet
+        const fb = [c.x - f * 7 * hs, c.y - 0.5 * hs];
+        const drop = Math.hypot(fb[0] - start[0], fb[1] - start[1]) * 1.08;
+        // the path the walker came: his root at earlier times (aligned to where he is now)
+        const pNow = posBefore(A, t), dx = c.x - pNow[0], dy = c.y - pNow[1], pts = [fb];
+        let rem = Math.max(0, len - drop), last = fb, dir = [-f, 0];
+        for (let tau = t - 0.04; rem > 0 && tau > t - 8; tau -= 0.04) {
+          const p0 = posBefore(A, Math.max(0, tau)), p = [p0[0] + dx - f * 7 * hs, p0[1] + dy - 0.5 * hs], d = Math.hypot(p[0] - last[0], p[1] - last[1]);
+          if (d < 1.5) { if (tau <= 0) break; continue; }
+          if (d >= rem) { pts.push(L2(last, p, rem / d)); rem = 0; break; }
+          dir = [(p[0] - last[0]) / d, (p[1] - last[1]) / d]; pts.push(p); rem -= d; last = p;
+          if (tau <= 0) break;
+        }
+        if (rem > 0) { // standing / the path used up: the rest lies straight on, a lazy S
+          const n = Math.max(2, Math.ceil(rem / (6 * hs))), nrm = [-dir[1], dir[0]];
+          for (let i = 1; i <= n; i++) { const u = i / n, w = Math.sin(u * Math.PI * 1.5) * 2.2 * hs; pts.push([last[0] + dir[0] * rem * u + nrm[0] * w * 0.4, last[1] + dir[1] * rem * u * 0.35 + nrm[1] * w * 0.15]); }
+        }
+        // the hanging part: a slack curve from the tie to the floor
+        const mid = [lerp(start[0], fb[0], 0.5) + f * 2 * hs, lerp(start[1], fb[1], 0.6)];
+        let d = `M${PC(start)} Q${PC(mid)} ${PC(fb)}`; for (let i = 1; i < pts.length; i++) d += ` L${PC(pts[i])}`;
+        const lw = Math.max(1, 1.1 * k), col = o.color || "#c9c2a8";
+        E.i.setAttribute("d", d); E.i.setAttribute("stroke-width", fC(lw + 1.6)); E.s.setAttribute("d", d); E.s.setAttribute("stroke", col); E.s.setAttribute("stroke-width", fC(lw));
+        if (at === "neck" && o.collar !== false) { const n = W(L2(J.neck, J.sh, 0.4)), rx = 3.6 * hs, ry = 1.4 * hs, cd = `M${fC(n[0] - rx)},${fC(n[1])} a${fC(rx)},${fC(ry)} 0 1,0 ${fC(2 * rx)},0 a${fC(rx)},${fC(ry)} 0 1,0 ${fC(-2 * rx)},0`; E.ci.setAttribute("d", cd); E.ci.setAttribute("stroke-width", fC(lw + 1.6)); E.c.setAttribute("d", cd); E.c.setAttribute("stroke", col); E.c.setAttribute("stroke-width", fC(lw)); }
+        else { E.ci.setAttribute("d", ""); E.c.setAttribute("d", ""); }
+        o._z = c.y + 0.5;
+      },
+    };
+
+    // ================================================================ hand_pump over a PAINTED lever
+    const HP0 = OBJ.hand_pump;
+    if (HP0) {
+      const hpGeo = (o, t) => {
+        const V = pv(o), piv = V.pivot, tip = V.tip, L = Math.hypot(tip[0] - piv[0], tip[1] - piv[1]) || 1, a0 = Math.atan2(tip[1] - piv[1], tip[0] - piv[0]), dir = Math.sign(tip[0] - piv[0]) || 1;
+        let u = 0, ph = 0, active = false; for (const [a, b] of o.strokes || []) if (t >= a && t < (b ?? 1e9)) { ph = (t - a) * (o.rate ?? 0.9); u = (1 - Math.cos(ph * 2 * Math.PI)) / 2; active = true; }
+        const ang = a0 + dir * (o.swing ?? 50) * D2R * u, end = [piv[0] + Math.cos(ang) * L, piv[1] + Math.sin(ang) * L], gf = typeof o.grip === "number" ? o.grip : 0.8;
+        return { piv, tip, end, L, ph, active, rising: active && Math.sin(ph * 2 * Math.PI) < 0, grip: [piv[0] + Math.cos(ang) * L * gf, piv[1] + Math.sin(ang) * L * gf] };
+      };
+      // the painted lever: `pivot` + `tip`, or `painted: "<plates_meta key>"` (e.g. "pump": the shot plate's { pivot, tip })
+      const pv = (o) => { if (o._pv43 !== undefined) return o._pv43; let r = null; if (Array.isArray(o.pivot) && Array.isArray(o.tip)) r = { pivot: o.pivot, tip: o.tip }; else if (typeof o.painted === "string" && o._stage) { const q = (plateMeta(o._stage.plate) || {})[o.painted]; if (q && Array.isArray(q.pivot) && Array.isArray(q.tip)) r = { pivot: q.pivot, tip: q.tip }; } return hidC(o, "_pv43", r); };
+      const own = (o) => !!pv(o);
+      OBJ.hand_pump = {
+        ...HP0,
+        make(g, o, id) {
+          if (!own(o)) return HP0.make(g, o, id);
+          const G = el("g", {}, g), st = (o._stage && o._stage.shot && o._stage.shot.stage) || {}, tc = st.tint && o.cover ? st.tint.color || "#06142a" : "none", ta = st.tint ? st.tint.alpha ?? 0.35 : 0;
+          // the cover strip over the painted lever; the stage tint is an HTML layer UNDER the svg, so it is repeated on the cover
+          return { _hp43: true, G, cov: P1(G, { stroke: o.cover || "none" }), covB: el("circle", { fill: o.cover || "none" }, G), covT: P1(G, { stroke: tc, opacity: ta }), covTB: el("circle", { fill: tc, opacity: ta }, G), hdl: P1(G, { stroke: INK }), hdlC: P1(G, { stroke: o.color || "#3a4a44" }), pv: el("circle", { fill: "#2a2f2c", stroke: INK, "stroke-width": 1.2 }, G), sq: P1(G, { stroke: "#f4f1e8", "stroke-width": 1.8, opacity: 0 }) };
+        },
+        draw(E, o, t, on, S) {
+          if (!E || !E._hp43) return HP0.draw(E, o, t, on, S);
+          E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+          const Q = hpGeo(o, t), w = o.w ?? Math.max(3, 0.06 * Q.L);
+          if (o.cover) { const cd = `M${PC(Q.piv)} L${PC(Q.tip)}`; for (const e of [E.cov, E.covT]) { e.setAttribute("d", cd); e.setAttribute("stroke-width", fC(w * 2.4)); } for (const e of [E.covB, E.covTB]) { e.setAttribute("cx", fC(Q.tip[0])); e.setAttribute("cy", fC(Q.tip[1])); e.setAttribute("r", fC(w * 1.9)); } }
+          const d = `M${PC(Q.piv)} L${PC(Q.end)}`; E.hdl.setAttribute("d", d); E.hdl.setAttribute("stroke-width", fC(w + 2.4)); E.hdlC.setAttribute("d", d); E.hdlC.setAttribute("stroke-width", fC(w));
+          E.pv.setAttribute("cx", fC(Q.piv[0])); E.pv.setAttribute("cy", fC(Q.piv[1])); E.pv.setAttribute("r", fC(w * 0.75));
+          if (o.squeal !== false && Q.rising) { const ph = (t * 6) % 1, c = Q.piv, R = 0.12 * Q.L * (1 + ph); E.sq.setAttribute("d", `M${fC(c[0] + R * 0.4)},${fC(c[1] - R)} l${fC(R * 0.3)},${fC(-R * 0.5)} l${fC(R * 0.2)},${fC(R * 0.4)} l${fC(R * 0.3)},${fC(-R * 0.5)}`); E.sq.setAttribute("opacity", f3(0.9 * (1 - ph))); } else E.sq.setAttribute("opacity", 0);
+        },
+        gripPt: (o, t, S) => (own(o) ? hpGeo(o, t).grip : HP0.gripPt(o, t, S)),
+        point: (E, o, name, t) => (own(o) ? (name === "pivot" ? pv(o).pivot : hpGeo(o, t ?? 0).grip) : HP0.point(E, o, name, t)),
+      };
+    }
+
+    // ================================================================ rope_ladder: keyed sway, no foam ring
+    const RL0 = OBJ.rope_ladder;
+    if (RL0) OBJ.rope_ladder = {
+      ...RL0,
+      draw(E, o, t, on, S) {
+        const keyed = Array.isArray(o.sway);
+        if (!keyed && o.foam !== false) return RL0.draw(E, o, t, on, S);
+        let oo = o; if (keyed) { oo = Object.create(o); oo.sway = keyAt(o.sway, t); }
+        const r = RL0.draw(E, oo, t, on, S);
+        if (oo !== o && Object.prototype.hasOwnProperty.call(oo, "_z")) o._z = oo._z;
+        if (o.foam === false && E && E.f) E.f.setAttribute("opacity", "0");
+        return r;
+      },
+    };
+
+    // ================================================================ bed_frame
+    const bil = (Q, u, v) => { const a = L2(Q[0], Q[1], u), b = L2(Q[3], Q[2], u); return L2(a, b, v); };
+    OBJ.bed_frame = {
+      make(g, o) { const G = el("g", {}, g); return { G, mi: P1(G, { stroke: INK }), m: P1(G, {}), ri: P1(G, { stroke: INK }), r: P1(G, {}), hi: P1(G, { stroke: "#c3c9ce", opacity: 0.8 }), wi: P1(G, { stroke: INK }), w: P1(G, { stroke: "#cfd2d4" }) }; },
+      draw(E, o, t, on) {
+        E.G.setAttribute("opacity", on && Array.isArray(o.quad) && o.quad.length === 4 ? 1 : 0); if (!on || !Array.isArray(o.quad) || o.quad.length !== 4) return;
+        const Q0 = o.quad, cx = Q0.reduce((s, p) => s + p[0], 0) / 4, cy = Q0.reduce((s, p) => s + p[1], 0) / 4, hgt = Math.hypot(Q0[3][0] - Q0[0][0], Q0[3][1] - Q0[0][1]), wid = Math.hypot(Q0[1][0] - Q0[0][0], Q0[1][1] - Q0[0][1]);
+        let off = [0, 0], rot = 0;
+        if (o.up) { const U = o.up, e = sm((t - (U.at ?? 0)) / (U.dur ?? 0.8)), fr = U.from || [0, 0.4 * hgt]; off = [fr[0] * (1 - e), fr[1] * (1 - e)]; rot = (U.rot ?? 0) * (1 - e); }
+        let sh = [0, 0]; for (const [a, d, amp] of o.shake || []) if (t >= a && t < a + (d ?? 0.3)) { const k = (1 - (t - a) / (d ?? 0.3)) * (amp ?? 3); sh = [Math.sin(t * 61) * k, Math.cos(t * 47) * k * 0.6]; }
+        const ca = Math.cos(rot * D2R), sa = Math.sin(rot * D2R), X = (p) => [cx + (p[0] - cx) * ca - (p[1] - cy) * sa + off[0] + sh[0], cy + (p[0] - cx) * sa + (p[1] - cy) * ca + off[1] + sh[1]], Q = Q0.map(X);
+        const tw = Math.max(3, 0.045 * Math.min(hgt, wid)), col = o.color || "#7b8389";
+        const rim = `M${PC(Q[0])} L${PC(Q[1])} L${PC(Q[2])} L${PC(Q[3])} Z`;
+        let mesh = "";
+        if (o.mesh !== false) { // the spring mesh: a diamond lattice inside the rim, a little sag in the middle
+          const n = Math.max(4, Math.round(wid / Math.max(10, tw * 4))), m = Math.max(4, Math.round(hgt / Math.max(10, tw * 4))), ins = 0.06;
+          const Pm = (u, v) => { const p = bil(Q, ins + (1 - 2 * ins) * u, ins + (1 - 2 * ins) * v); return [p[0], p[1] + Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * tw * 0.6]; };
+          for (let i = -m; i <= n; i++) { let s = ""; for (let j = 0; j <= m; j++) { const u = (i + j) / n, v = j / m; if (u < 0 || u > 1) continue; s += `${s ? "L" : "M"}${PC(Pm(u, v))}`; } mesh += s + " "; }
+          for (let i = 0; i <= n + m; i++) { let s = ""; for (let j = 0; j <= m; j++) { const u = (i - j) / n, v = j / m; if (u < 0 || u > 1) continue; s += `${s ? "L" : "M"}${PC(Pm(u, v))}`; } mesh += s + " "; }
+        }
+        E.mi.setAttribute("d", mesh); E.mi.setAttribute("stroke-width", fC(tw * 0.35 + 1)); E.m.setAttribute("d", mesh); E.m.setAttribute("stroke", "#9aa2a8"); E.m.setAttribute("stroke-width", fC(tw * 0.35));
+        E.ri.setAttribute("d", rim); E.ri.setAttribute("stroke-width", fC(tw + 2.4)); E.r.setAttribute("d", rim); E.r.setAttribute("stroke", col); E.r.setAttribute("stroke-width", fC(tw));
+        E.hi.setAttribute("d", `M${PC(L2(Q[0], Q[1], 0.04))} L${PC(L2(Q[0], Q[1], 0.96))}`); E.hi.setAttribute("stroke-width", fC(tw * 0.3));
+        let wd = ""; for (const wq of o.wire || []) { if (!Array.isArray(wq) || t < (wq[2] ?? 0)) continue; const u = sm((t - (wq[2] ?? 0)) / 0.6), r = tw * 0.9, c = [wq[0] + sh[0], wq[1] + sh[1]]; let s = `M${fC(c[0] - r * 1.6)},${fC(c[1] - r * 1.2)}`; const turns = 1 + 2 * u; for (let k = 0; k <= 18; k++) { const a = (k / 18) * turns * 2 * Math.PI, rr = r * (0.5 + 0.5 * k / 18); s += ` L${fC(c[0] + Math.cos(a) * rr)},${fC(c[1] + Math.sin(a) * rr * 0.6)}`; } s += ` l${fC(r * 1.4 * u)},${fC(r * 1.6 * u)} m${fC(-r * 0.4)},${fC(-r * 1.2 * u)} l${fC(r * 1.2 * u)},${fC(r * 1.1 * u)}`; wd += s + " "; }
+        E.wi.setAttribute("d", wd); E.wi.setAttribute("stroke-width", fC(Math.max(1.4, tw * 0.25 + 1))); E.w.setAttribute("d", wd); E.w.setAttribute("stroke-width", fC(Math.max(0.8, tw * 0.25)));
+      },
+    };
+
+    // ================================================================ crowd sweep under: false → no fade in front of the hull
+    const SW0 = OBJ.__e43sweep;
+    if (SW0) OBJ.__e43sweep = function (C, members, W, out) {
+      SW0(C, members, W, out);
+      if (W && W.under === false && W.bury !== true) for (const k of out) if (k && k._sw43) k._sw43.bury = false;
+    };
+
+    // ================================================================ drag_chain cover: a heap-free piece of a twin plate under the code heap
+    const DC0 = OBJ.drag_chain;
+    if (DC0) OBJ.drag_chain = {
+      ...DC0,
+      draw(E, o, t, on, S) {
+        const r = DC0.draw(E, o, t, on, S); const cv = o._cv43;
+        if (cv) { const C = cv.C, at = C.at === "rip" ? (cv.tr ?? 1e9) : C.at ?? 0, du = C.dur ?? 0.12; cv.g.setAttribute("opacity", on && t >= at ? f3(du > 0 ? clamp((t - at) / du, 0, 1) : 1) : 0); }
+        return r;
+      },
+    };
+    function postCover(S) {
+      const st = (S.shot && S.shot.stage) || {};
+      for (const ob of S.objs || []) {
+        const o = ob.o; if (o.type !== "drag_chain" || !o.cover || !S.back) continue;
+        // `cover: "<heap>"` | { heap, at?, dur? } = the plate's measured heap (plates_meta[plate].kit.heaps[heap] = { poly, cover: "<heap-free twin>" })
+        let C = typeof o.cover === "string" ? { heap: o.cover } : o.cover;
+        if (C.heap && !Array.isArray(C.poly)) { const kh = ((plateMeta(S.plate) || {}).kit || {}).heaps || {}, hp = kh[C.heap]; if (hp && Array.isArray(hp.poly)) C = { ...C, poly: hp.poly, plate: C.plate || hp.cover }; else { (S._e43warn || hidC(S, "_e43warn", [])).push(`drag_chain ${o.id}: cover heap "${C.heap}" not in plates_meta ${S.plate} kit.heaps`); continue; } }
+        if (!Array.isArray(C.poly) || C.poly.length < 3) continue;
+        const uid = `${String((S.shot && S.shot.id) || "s").replace(/[^a-zA-Z0-9_-]/g, "")}dc43${String(o.id || "").replace(/[^a-zA-Z0-9_-]/g, "")}`;
+        const g = el("g", { opacity: 0 }, null); S.back.insertBefore(g, S.back.firstChild);
+        const defs = el("defs", {}, g), cp = el("clipPath", { id: uid }, defs); el("polygon", { points: C.poly.map((p) => p.join(",")).join(" ") }, cp);
+        let mask = null; if (C.soft) { const f = el("filter", { id: uid + "f", x: "-20%", y: "-20%", width: "140%", height: "140%" }, defs); el("feGaussianBlur", { stdDeviation: C.soft }, f); const m = el("mask", { id: uid + "m", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: 1920, height: 1080 }, defs); el("polygon", { points: C.poly.map((p) => p.join(",")).join(" "), fill: "#fff", filter: `url(#${uid}f)` }, m); mask = `url(#${uid}m)`; }
+        const inner = el("g", mask ? { mask } : { "clip-path": `url(#${uid})` }, g);
+        if (C.plate) el("image", { href: (data().plateUrl || "assets/img/h2/{id}.jpg").replace("{id}", C.plate), x: -7.5, y: 0, width: 1935, height: 1080, preserveAspectRatio: "none" }, inner);
+        else el("polygon", { points: C.poly.map((p) => p.join(",")).join(" "), fill: C.color || "#6b6156" }, inner);
+        if (st.tint) el("rect", { x: 0, y: 0, width: 1920, height: 1080, fill: st.tint.color || "#06142a", opacity: st.tint.alpha ?? 0.35 }, inner);
+        let tr = null; try { const R = window.H2Stage && window.H2Stage.E043B && window.H2Stage.E043B.ripTimes ? window.H2Stage.E043B.ripTimes(S) : {}; tr = R[o.id || "drag_chain"] ?? null; } catch (e) { tr = null; }
+        hidC(o, "_cv43", { g, tr, C });
+      }
+    }
+    HOOKS.onMount("e043c_objs", { post: (S) => { try { postCover(S); } catch (e) { /* keep safe */ } for (const ob of S.objs || []) if (ob.o.type === "lead_rope" && ob.o.layer !== "back") ob.sortable = true; } }); // a lead rope sorts with the figures (just in front of its walker)
+    if (E043A && E043A.evA) E043A.evA.push((S) => { // foley: chained into H2Stage.E043A.events (existing kit groups only)
+      const out = [];
+      for (const ob of S.objs || []) {
+        const o = ob.o;
+        if (o.type === "hand_pump" && o._pv43) for (const [a, b] of o.strokes || []) { const end = Math.min(b ?? 1e9, (S.shotDur || 30) + 0.5); for (let s = a + 0.5 / (o.rate ?? 0.9); s < end; s += 1 / (o.rate ?? 0.9)) out.push({ T: s, g: "lift-jolt-clank", why: "the pump lever clanks at the bottom of the stroke", x: o._pv43.pivot[0], vol: 0.7 }); }
+        if (o.type === "bed_frame") { if (o.up) out.push({ T: o.up.at ?? 0, g: "cp-scrape-metal", why: "the steel bed frame lifted up into the doorway", x: o.quad && o.quad[0][0], vol: 0.7 }); for (const w of o.wire || []) if (Array.isArray(w)) out.push({ T: w[2] ?? 0, g: "wire-twist", why: "wire twisted tight round the frame", x: w[0], vol: 0.5 }); }
+      }
+      return out;
+    });
   }
 
 })();

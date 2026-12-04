@@ -660,3 +660,25 @@ shot draws as before. Demo `episodes/H2-E041B_Bdemo/h2/_demo/b_demo.json` (BV_ai
 { "kind": "human", "mix": "aurelia_passengers", "n": 20, "seats": [[688, 746], …], "view": "back", "behavior": "seated",
   "pose": "sit_belt_grip", "belted": true }
 ```
+
+## H2-E043 pass C — counts, a strap hang, the two-man carry, the collar lift (2026-12-05, no motion level, opt-in)
+Module `channel/h2/src/stage/99zr_e043C_1acts.js` (mount pre hook — runs before the restraints / motion-20 / motion-54 kits — + joints hook
+`e043c_acts`). Demo `episodes/H2-E043_sailor-cruise_zombie/h2/_engine_C/c_acts.json`.
+- **Step `count_shells: n | { n, every? (0.45 s), keep?: true, scale? (1.4) }`** — on an actor holding a pump gun (`prop`, hand 1): the gun low across
+  the waist (`shell_thumb43`), the shells thumbed out one by one into the lead palm (prop2 `shells_palm` n = 1 … n, a small jolt and a click each),
+  then the palm raised to the chest and looked at (`shell_look43`). `keep: false` = 1.2 s later prop2 + pose return. `{ "t": 0.35, "count_shells": 5 }`.
+- **Step `count: { look?: ["<actor>" | [x, y], …], n? (without look), every? (0.6 s), hand? (0 = prop2 | 1), from? (1), scale? (1.3) }`** — the hand
+  raised at the shoulder (`hands`) counting on its fingers (`count_fingers` 1 … 5, round again), the head turning to each person in turn; at the end
+  `hands: null` and the hand's prop back. `{ "t": 1.5, "count": { "look": ["leo", "agnes", "greer", "sofia"], "every": 0.6 } }`.
+- **Drag key `lift: true | "<pose>"`** (with `alive: true`, `at: "collar"`) — the target is crouched / kneeling / on top of someone: it is yanked up to
+  `z_stand` / `stand` (or the pose; `liftDur` 0.45 s) as the dragger arrives, then hauled backward on its feet (the motion-54 standing haul,
+  injuries.md §8) — no floor drag. `{ "t": 1.9, "drag": { "target": "d5", "at": "collar", "alive": true, "lift": true, "to": [1010, 925], "dur": 1.2 } }`.
+- **Step `strap_hang: { from: [x, y] | { actor, at? ("hand1") }, len? (6 units of strap above the hands), sway? (7°), strap? ("#6a5f3a" | false),
+  until?, pull?: "<actor>", release?: t }`** — hanging under a rail by a bag strap: arms straight up (`hang_strap43`), the hands `len` under the
+  anchor, the body swinging and dying out (no ground shadow), the strap drawn from the anchor to his chest. Outboard of a rail = put the hull /
+  deck edge in front as an `fg` cut-out (E043 sh_s2_020: `deck_edge`, z 690) and the anchor ON the rail top (only hands and head show). `pull` = a
+  dead one hangs from his feet below him; at `release` it drops away. (Named `strap_hang`: the E037 `hang` step is another kit.)
+- **Support key `with: "<actor>"`** (two-man carry) — on the first helper's `support { target, side, with }`: the second helper walks up to her other
+  side (a little ahead of her, 8 units the other way in depth), grips her waist (`grip { at: "waist", hand: 0 }`), copies every walk of the first
+  helper (offset) until its `support: null`; her other arm is over his shoulders (IK, side view), her bad leg held off the ground, bent back (`leg`:
+  0 | 1, default 1; `hop: false` = not). Side view stacks three figures: frame it 3/4 or from the front for a clear read.
