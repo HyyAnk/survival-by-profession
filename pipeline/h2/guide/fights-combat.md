@@ -820,6 +820,17 @@ every fix is measured in the engine and kept only when its row is gone and nothi
   `_bak_unreach_<file>` beside it. Left for hand: gunfire bores, STANDS ON THE BODY, blows whose struck point is far above / below the
   blow (`swing_low` at a standing head, a kick at a crouched chest: the dead one's pose or the blow's `pt` is wrong), engine-added blows.
   E043 test: F11 10 → 2, F12 4 → 1 (the gun row), an old F06 12 → 9, no other gate changed. reach-check rows carry no ALL-CAPS code.
+- **untempo.mjs** (fight-tempo LATE / START / GAP, 2026-12-04; `--codes`): rows from fight-tempo itself (`--file <doc> --json`); edits the HERO
+  only, never moves a written time / spot / blow. START → one `brace` from max(0, first action − 4 s) up to his first action (no action at all:
+  4 s from 0); GAP → a `brace` over the gap (≤ 4 s, a longer one centred; to the cut when threats are left), or his brace just before / after it
+  widened when the union fits 4 s. LATE → his first action starts in the shot: a motion-26 `fend` (push 10: no kill, no knock-down) 0.12 s after a
+  closing dead one arrives in reach on his ground line; arriving only at the cut → its last run starts earlier (same spot, same dur) when nothing
+  of its own is in the way; stopping short (≤ 3.2 heights, plates_meta `ground`) → he steps in (walk / run to 0.55 heights off it on its ground
+  line, ending as it arrives) and fends; the START / GAP rows the new fight brings are braced in the same run (the shot goes back to its original
+  if one is left). A rider braces in his held pose (written into the brace). Verified per shot: fight-tempo + action-detail (a brace with the hero
+  still IDLE in it = a dead one within 1.5 m → reverted), a LATE fix also reach-check, fight-read --check + carry --check (shot + next) and
+  fight-variety. Left for hand: a hero seated / down / gripping an object (pumping, hauling — work, often a waiver), the dead beyond 3.2 heights
+  or arriving with < 0.9 s left, a hero already moving at the contact, motion < 26, a brace that does not count (dead at arm's reach).
 - Generator → JSON is ONE way: block the fight in `h2/fights/<ID>_gen.mjs`, then `--fix` writes `_fight_<ID>.json`, and every later change
   is an Edit on the JSON — `fight-kit` refuses (exit 3) to re-run a generator over a fragment changed since it wrote it (sha in
   `h2/fights/<ID>.gen_sha`); a real re-block = `node …_gen.mjs --reblock`, then `--fix` again (FIGHT_BRIEF step 5).

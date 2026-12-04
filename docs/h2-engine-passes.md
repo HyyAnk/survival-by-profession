@@ -445,3 +445,6 @@ Built on branch `e042-engine` for `H2-E042` (`Outlaw Biker`); 100 % opt-in (new 
 - Proof (H2-E043 copy `episodes/_fixtest_unreach`, deleted after): reach-check F11 10 → 2, F12 4 → 1 (a gunfire bore), the pre-unslow F06
   12 → 9; part-gates otherwise identical before → after (F11 / F12 clean but for reach-check, F06 the same fight-read / action-detail /
   fight-tempo rows). ≈ 35–120 s per fragment.
+
+## Gate fixer untempo — fight-tempo LATE / START / GAP (2026-12-04, pipeline only, no engine change)
+- One line: `node pipeline/h2/untempo.mjs <ep> (--part N | --parts N,M | --file h2/parts/<f>.json) [--codes LATE,START,GAP] [--write]` fills the hero's dead time — START / GAP = one `brace` (≤ 4 s, merged with his brace beside it), LATE = a motion-26 `fend` when a closing dead one arrives in reach (its run started earlier when it arrives only at the cut; a step-in walk / run when it stops ≤ 3.2 heights short) + braces for the START / GAP the new fight brings; each fix verified (fight-tempo, action-detail, and for LATE reach-check / fight-read / carry / fight-variety) and reverted otherwise; backups `h2/parts/_bak/_bak_untempo_<file>` — rules and what is left for hand: `guide/fights-combat.md` "Gate fixers". Wiring into `part-gates.mjs` FIXERS (gate `fight-tempo`, codes LATE / START / GAP, `passCodes`) is done by the main session.
