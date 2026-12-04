@@ -189,3 +189,8 @@ first one under the hull); `drag_chain` rip → `chain-snap-taut` + `container-c
 its stop + every `brake_release` / `brake_set` → `e40-brake-clunk`; `fall_through { wood }` → `cp-creak` (crack) + `cp-crash-wood` (break) +
 `fall-wood` (landing). Better sources to add with the SFX fill one day: "anchor-chain-roar-long" (a windlass paying out 10 s), "ship-launch-
 groan" (a hull sliding down greased ways). FOLEY_V unchanged.
+
+## H2-E043 pass C (2026-12-05)
+Chained into `H2Stage.E043A.events` (existing kit groups only): `count_shells` → `rs-cuff-click` per shell · `strap_hang` → `rs-rope-creak` ·
+`hand_flares` `lit` → `match-strike` + `e40-flare-hiss` · `hand_pump` (painted lever) → `lift-jolt-clank` per stroke · `bed_frame` → `cp-scrape-metal`
+(lift) + `wire-twist` per tie. `free { by: "hand" }` → the restraints events (`rope_creak`, `rope_knot`).

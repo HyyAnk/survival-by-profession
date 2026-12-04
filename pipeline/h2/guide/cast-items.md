@@ -1879,3 +1879,22 @@ Rig `channel/h2/src/rig/99zp_e043a_props.js`, stage `99zp_e043a_1ship.js` (rope_
 - **OBJ `rope_flake`** `{ x, y, by?: "<actor>", grow: [[t, 0..1]], style?: "eights" | "coil", r? (m, 0.45), color?, feed?: true }` — rope flaked down in
   figure-eights (or coiled) on the floor, the laid part growing; `by`'s hands work at the end of the laid rope (crouch / kneel the actor yourself),
   a line runs up from the floor to its hands.
+
+## H2-E043 pass C — small items (2026-12-05, no motion level, opt-in)
+Module `channel/h2/src/rig/99zq_e043c_items.js`. Demo `episodes/H2-E043_sailor-cruise_zombie/h2/_engine_C/c_acts.json` (C_shells, C_count, C_flare, C_rag, C_ring).
+- **PROP `shells_palm`** `{ n? (1, 0–8), color? ("#b8262b") }` — shotgun shells lying in a cupped open palm (screen-up). Written for you by the
+  step `count_shells` (everyday-acting.md "H2-E043 pass C"), as `prop2` with `scale: 1.4`.
+- **PROP `count_fingers`** `{ n (0–5; 0 = a fist) }` — a counting hand, n fingers up (screen-up). Written by the step `count`.
+- **PROP `hand_flares`** `{ n? (1–3 red road flares in the fist), lit?: t | true | false, smoke?: true, color? ("#c8322a") }` — the first flare is
+  struck at shot time `lit` (a white flash, the cap gone, a red flame with sparks, pink smoke rising). Its light on the room = a `glow` with
+  `follow: "<actor>", from: "hand"`, `at` = the strike. Foley: `match-strike` + `e40-flare-hiss` at `lit`. Example: `"prop": { "type":
+  "hand_flares", "n": 3 }` (handed over) · `"prop": { "type": "hand_flares", "lit": 1.2 }` (struck and raised: `raise_hand`).
+- **PROP `ring_box`** `{ open?: t | true, color? ("#6d1530" velvet), ring?: true, glint?: [[t0, t1]] }` — a small velvet box held in the palm; the
+  lid flips up at `open`: a gold ring with a stone in the cream slot, a glint. Small: give `scale` 1.5–2 in a close shot.
+- **PROP `ring`** `{ color? ("#e2b93b"), stone?: true, glint?: [[t0, t1]] }` — a gold ring worn on that hand (round the fist, a star glint
+  inside `glint`): `"prop2": { "type": "ring", "glint": [[1.9, 3.8]] }` + `hands` / `raise_hand` to hold it up. **BODY `ring`** `{ hand? (0), color?,
+  stone?, glint? }` = the same ring on a cast variant.
+- **FACEWEAR `face_rag`** `{ color? ("#8b8f7c") }` — a cloth tied over the nose and mouth (lower face covered, the talking mouth hidden), the knot
+  and two tails at the back of the head (side / back views). A cast variant: `"face": [{ "type": "face_rag" }]`.
+- **POSES** `shell_thumb43` (gun low across the waist, lead hand cupped under the port), `shell_look43` (palm up at the chest, gun at the hip, head
+  down), `hang_strap43` (both arms straight up on a strap, legs loose), `carry2_43` (both arms out and up: the hurt one of a two-man carry).
