@@ -1470,6 +1470,11 @@ the shoulder blade (front / back view: ⅕ down the torso, 5 off the spine on th
 the back) and the handle runs diagonally down across the back past the OPPOSITE hip to the thigh (front / back 38° off vertical, side 20°;
 the strap follows). Front view still cuts the torso out (only the head by one shoulder and the butt by the other thigh show). The grip a
 `draw` reaches for moves with it. Without the key every figure draws exactly as before. Demo: `episodes/H2-E043_sailor-cruise_zombie/h2/_engine_E/e_axe_low.json`.
+**Pass E2 (2026-12-04, same key):** the head lies FLAT on the back, so the `low` axe head is drawn foreshortened across the haft (local-y
+scale `ys`): side view 0.3 (edge-on: a short red nub behind the shoulder blade — the full blade stuck out sideways at shoulder height),
+front view 0.3 with the head on the spine ≈ 0.3 down the torso (hidden behind the body; only the handle shows, diagonal past the opposite
+hip), back view 0.6 with the head 3 off the spine ≈ 0.28 down (the whole axe diagonal over the back, the blade inside the silhouette).
+Demo: `episodes/H2-E043_sailor-cruise_zombie/h2/_engine_E2/e2_demo.json` (shot `E2_axe`).
 
 Any other slot id draws as `back`. A slotted weapon HIDES only while THAT weapon is in a hand: the hand's prop carries `m21: "<slot>"`
 (the steps set it; a hand prop with no `m21` hides the first slot with the same type — so a plain `prop: "pistol"` empties the hip);

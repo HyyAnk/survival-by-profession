@@ -58323,7 +58323,9 @@
           for (let i = 0; i <= 7; i++) { const x = lerp(x0 + 14, x1 - 20, i / 7); for (const sd of [1, -1]) posts.push([[x, 72, sd * (wA - 1.5)], [x + 4, 104, sd * (wA - 7.5)]]); }
           lines.push({ pts: posts, st: { w: 2.2, col: W, inkW: 0.9 } });
           lines.push({ pts: [sheerLine(HR, 1, 1, 0.2, x0 - 30, x1 + 4), sheerLine(HR, -1, 1, 0.2, x0 - 30, x1 + 4)], st: { w: 3, col: W, inkW: 1.1 } });
-          lines.push({ pts: [sheerLine(HR, 1, 8, 3, x1 + 6, 270), sheerLine(HR, -1, 8, 3, x1 + 6, 270)], st: { w: 1.6, col: "#cfd5da", inkW: 1 } });
+          // H2-E043 pass E2: the foredeck rails lie ON the deck edge (a toe rail, 1.5 up, 3 in) — raised 8 with no stanchions they floated as two
+          // grey rods past the bow's outline when the boat was angled; one line per side, so each sorts by its own depth (the far one never over the hull)
+          for (const sd of [1, -1]) lines.push({ pts: [sheerLine(HR, sd, 1.5, 3, x1 + 6, 270)], st: { w: 1.6, col: "#cfd5da", inkW: 1 } });
           if (o.searchlight) { parts.push({ M: shiftM(cylYM(5, K.roofY, K.roofY + 10, 8), [-150, 0, 0]), mat: { fill: "#2b2f33", lw: 1.2, noClip: true } }); parts.push({ M: shiftM(cylZM(8, -9, 9, 10), [-150, K.roofY + 18, 0]), mat: { fill: "#3a3f44", lw: 1.3, noClip: true } }); }
           return { parts, lines, HR };
         } };

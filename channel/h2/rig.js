@@ -14754,14 +14754,17 @@
           g.layer = side ? "b" : front ? "bc" : "o";
           if (s.low && mu && LONG_TOOL21[ty] == null) { // E043 pass E (opt-in `low: true`): hung LOW and diagonal — the head at the shoulder blade (not beside the
             // ear, where it read as horns), the handle down across the back past the opposite hip; c is solved so the haft under the head lands there
-            if (side) { ang = upA + (two ? 20 : -20); g.hd = at(J.sh, two ? -5.6 : -4.4, 5.2); }
-            else { const d0 = (front ? 1 : -1) * (two ? -1 : 1); ang = d0 > 0 ? -128 : -52; const hs = Math.sign(Math.cos(ang * D2R)) || 1; g.hd = at(lerpP(J.sh, J.hip, 0.2), hs * 5, 0); }
+            // E043 pass E2: the head lies FLAT on the back, so its blade is drawn foreshortened (g.ys = the local-y scale) — edge-on in the
+            // side view (a short red nub behind the shoulder blade, not a blade sticking out sideways at shoulder height), hidden behind the
+            // torso in the front view (only the handle shows, diagonal past the opposite hip), a touch lower and inside the silhouette from the back
+            if (side) { ang = upA + (two ? 20 : -20); g.hd = at(J.sh, two ? -5.6 : -4.4, 5.2); g.ys = 0.3; }
+            else { const d0 = (front ? 1 : -1) * (two ? -1 : 1); ang = d0 > 0 ? -128 : -52; const hs = Math.sign(Math.cos(ang * D2R)) || 1; g.hd = at(lerpP(J.sh, J.hip, front ? 0.3 : 0.28), front ? 0 : hs * 3, 0); g.ys = front ? 0.3 : 0.6; }
             g.low = true;
           }
         }
         const mid = LONG_TOOL21[ty] ?? gunMid21(ty || "carbine");
-        if (g.low) c = sub(g.hd, mul(R21([36 - mid, 3], ang), sc)); // local x 36 = the haft under the axe head
-        Object.assign(g, { c, ang, mid, grip: add(c, mul(R21([-mid, 3], ang), sc)), gripAng: ang });
+        if (g.low) c = sub(g.hd, mul(R21([36 - mid, 3 * g.ys], ang), sc)); // local x 36 = the haft under the axe head (y foreshortened, pass E2)
+        Object.assign(g, { c, ang, mid, grip: add(c, mul(R21([-mid, g.low ? 3 * g.ys : 3], ang), sc)), gripAng: ang });
         g.s1 = add(c, mul(R21([18 - mid, 1.4], ang), sc)); g.s0 = add(c, mul(R21([-10.5 - mid, 0.6], ang), sc));
         const stock = add(c, mul(R21([-12 - mid, 0], ang), sc)), sg = Math.sign(stock[0] - c[0]) || 1;
         if (side) g.strap = `M${P(g.s0)} L${P(at(J.sh, 1.4, 0.6))} L${P(g.s1)}`;
@@ -14845,7 +14848,7 @@
           const p = E.p, sd = (e, d) => { if (e) e.setAttribute("d", d); };
           gw.setAttribute("opacity", 1); E.strap.setAttribute("d", "");
           if (k === "long" || (k === "tool" && p.ig)) {
-            if (p.ig) p.ig.setAttribute("transform", k === "long" ? `translate(${P(gg.c)}) rotate(${n2(gg.ang)}) scale(${n2(gg.sc)}) translate(${n2(-gg.mid)},3)` : `translate(${P(gg.c)}) rotate(${n2(gg.rot)}) scale(${n2(gg.sc)})`); // set even when hidden: one DOM per t (seek-safe)
+            if (p.ig) p.ig.setAttribute("transform", k === "long" ? `translate(${P(gg.c)}) rotate(${n2(gg.ang)}) scale(${n2(gg.sc)}${gg.low ? "," + n2(gg.sc * gg.ys) : ""}) translate(${n2(-gg.mid)},3)` : `translate(${P(gg.c)}) rotate(${n2(gg.rot)}) scale(${n2(gg.sc)})`); // set even when hidden: one DOM per t (seek-safe)
             if (!show || !p.ig) { gw.setAttribute("opacity", 0); continue; }
             if (k === "long") { E.strap.setAttribute("d", gg.strap || ""); if (gg.layer === "bc") clipOn = true; }
           } else if (p.pouch) { sd(p.pouch, gg.pouch || ""); sd(p.clip, gg.clip || ""); sd(p.grip, show && gg.gripD ? gg.gripD : ""); }

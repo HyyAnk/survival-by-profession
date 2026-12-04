@@ -312,6 +312,9 @@ Engine `channel/h2/src/stage/99zp_e043a_1ship.js` / `99zp_e043a_2crowd.js` / `99
   show through the glass: the helmsman at `helm` reads through the aft windows), white crowned roof, open foredeck (`bow`) + stern deck (`stern`),
   seats `helm`, `sit1`…`sit8` (inside), `bow`, `stern`; keys `color`, `roof`, `glass`, `boot`. 10 m long: give `s` so a rider matches the plate
   (a figure = 100 hull units tall). `{ "type": "boat", "kind": "tender", "id": "t4", "x": 1000, "y": 760, "s": 0.42, "searchlight": true }`.
+  Pass E2 (2026-12-04): the two grey foredeck rails lie ON the deck edge (toe rails 1.5 up, 3 in, one line per side sorting on its own
+  depth) — raised 8 with no stanchions they floated past the bow's outline as two rods when the boat was angled (yaw). Demo
+  `_engine_E2/e2_demo.json` shots `E2_tender_a` / `E2_tender_b`.
 - **Boat key `searchlight`** (any boat): `true | [[t0, t1]] | { at?: [bx, by, bz] (boat units; default the roof lamp), aim?: [x, y] | [[t, [x, y]], …],
   on?, m? (28 m), angle? (11°), color? ("#fff4d6"), haze? (0.2) }` — a lamp on the cabin roof (the tender draws its lamp housing) and a soft
   visible cone that rides the boat as it bobs; in a `stage.dark` shot also a real `light_beam` (it opens the darkness). Aim keys sweep it.
