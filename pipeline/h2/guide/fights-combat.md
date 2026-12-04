@@ -835,6 +835,20 @@ every fix is measured in the engine and kept only when its row is gone and nothi
   is an Edit on the JSON — `fight-kit` refuses (exit 3) to re-run a generator over a fragment changed since it wrote it (sha in
   `h2/fights/<ID>.gen_sha`); a real re-block = `node …_gen.mjs --reblock`, then `--fix` again (FIGHT_BRIEF step 5).
 - unslow.mjs (SLOW), unjig.mjs (JITTER), unpop.mjs (POPIN / VANISH) now take `--file` too. unthrough.mjs (cross-check THROUGH): `guide/climbing.md`.
+- **unjump.mjs** (carry JUMP, 2026-12-04; FIXERS entry `{ name: "unjump", gate: "carry", codes: ["JUMP"] }`): carry keeps the measured seam on each
+  JUMP item (`jump.moves` prev / seam / raw, `jump.late`, `jump.intr` + `jump.keep`); per boundary in time order, per figure: **start** — the next
+  shot's `x` / `y` moved by the drawn offset to where the previous shot leaves it (x only on a `ground`); **end** — when the next shot pins the
+  figure from t 0 (a door action, a seat, a step-in) or it must act within 1.2 s, the previous shot's LAST go (only looks / faces / poses / breath /
+  talk after it) is re-aimed by the same offset, else a short walk (1.3 heights / s, a run over 2.4) is added in a quiet tail; **keep** — a figure
+  "left out of this shot, but standing in its framing" is written into the shot where it stood (pose, props; a living one looks at the nearest
+  figure, a body stays down) unless it is a live dead one, the shot is `close`, or it would stand on one of the shot's own figures; **vehicle
+  start** — a rider on the same vehicle in the same seat on both sides: the vehicle's plain `x` / `y` start moves by the rider's offset. Each trial
+  re-checks the scene (pop-lib checkPlan: fuse + carry) and is kept only when the figure left the row and nothing new appears, then reach-check, fight-variety
+  and fight-read run on the edited shot (no new row); a moved spot never leaves the walk box (plain floor) or crosses a measured obstacle it did
+  not cross before; a row that stays a cut keeps none of its figure fixes. Cap 1.5 × the figure's height. Left for hand: seat swaps, a path
+  vehicle, a change of `ground`, a live dead one left out in the framing, a busy end of the previous shot, a pinned spot off the walk area, a
+  start that a blow / facing depends on (reach-check / FLIP).
+  Same pass: fuse-takes no longer doubles an event written on both shots of a take (a vehicle `jump` spanning the cut — H2-E042 sh_s1_062).
 - Known engine bug (open): unpop's `enter: { from: "crowd" }` hand-off can crash `drawHit` (stage.js) in a later frame — the re-run gates show it as a crash.
 
 ## H2-E043 pass A — the thrown rope loop (2026-12-04, no motion level, opt-in)

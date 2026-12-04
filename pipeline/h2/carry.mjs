@@ -315,7 +315,7 @@ export function applyCarry(dir, plan, opts = {}) {
       if (!A) { const c = prevList.filter((P) => base(P.who) === base(a.who) && !used.has(P) && ok(P, a)); const n2 = acts.filter((q) => base(q.who) === base(a.who)).length; if (c.length === 1 && n2 === 1) A = c[0]; }
       return A || null;
     };
-    const pops = [], pairs = [], kept = [], late = [];
+    const pops = [], pairs = [], kept = [], late = [], lateDet = [], rawPos = {};
     let changed = 0;
     for (const a of acts) {
       if (a.ride || a.seat || a.rideOn || a.hidden) continue;
@@ -329,6 +329,7 @@ export function applyCarry(dir, plan, opts = {}) {
       if (turnedEnd(A, pT) && !deadPlanned(a)) { a.turned = A._tn53.bite ? { bite: A._tn53.bite } : true; changed++; add("TURNED", prev, next, `${idOf(a)} turned in ${prev.id}: \`turned\` written on this shot's actor`); }
       const P = A.cur; if (!P || P.hidden || !Number.isFinite(P.x)) continue;
       const N = SN.actors[idOf(a)], Q = N && N.cur ? N.cur : { x: a.x, y: a.y, face: a.face, pose: a.pose };
+      if (Number.isFinite(Q.x) && Number.isFinite(Q.y)) rawPos[idOf(a)] = [r1(Q.x), r1(Q.y)];
       const dead = downAt(A, pT);
       const nDown = startsDown(a);
       const keepY = !(a.ground || A.ground);
@@ -366,7 +367,10 @@ export function applyCarry(dir, plan, opts = {}) {
             const run = d / dur > 230;
             steps.unshift({ t: 0.02, go: { to: [tx, keepY ? ty : a.y], gait: run ? "run" : "walk", dur: +dur.toFixed(2) }, _carry: 1 });
             if (plannedFace) steps.push({ t: +(0.04 + dur).toFixed(2), face: plannedFace, _carry: 1 });
-          } else if (firstAct && firstAct.t < 1.2) late.push(`${idOf(a)} must act at ${firstAct.t} s but starts ${Math.round(d)} px from its planned spot`);
+          } else if (firstAct && firstAct.t < 1.2) {
+            late.push(`${idOf(a)} must act at ${firstAct.t} s but starts ${Math.round(d)} px from its planned spot`);
+            lateDet.push({ key: idOf(a), prev: [r1(P.x), r1(P.y)], planned: [tx, ty], t: firstAct.t, d: Math.round(d), h: Math.round(hOf(A)) });
+          }
         }
         changed++;
       }
@@ -420,12 +424,19 @@ export function applyCarry(dir, plan, opts = {}) {
     {
       const S2 = mount(next); E.render(S2, 0, next.start || 0);
       const jumps = [];
+      // unjump.mjs (2026-12-04): the measured seam per figure, kept on the JUMP item as `jump` (the message stays as it was)
+      const det = { moves: [], late: lateDet, intr: [] };
       const all = [...pairs];
       for (const a of next.stage.actors || []) if ((a.ride || a.seat || a.rideOn) && !pairs.some((q) => q[1] === a)) { const A = prevList.find((P) => idOf(P) === idOf(a)); if (A) all.push([A, a]); }
       for (const [A, a] of all) {
         const B = S2.actors[idOf(a)]; if (!B || !B.cur || B.cur.hidden || !A.cur || A.cur.hidden) continue;
         const dd = Math.hypot(A.cur.x - B.cur.x, A.cur.y - B.cur.y);
-        if (dd > 25 && inRect(pc.r, A.cur.x, A.cur.y, hOf(A))) jumps.push(`${idOf(a)} ${Math.round(dd)} px`);
+        if (dd > 25 && inRect(pc.r, A.cur.x, A.cur.y, hOf(A))) {
+          jumps.push(`${idOf(a)} ${Math.round(dd)} px`);
+          const raw = rawPos[idOf(a)];
+          det.moves.push({ key: idOf(a), prev: [r1(A.cur.x), r1(A.cur.y)], seam: [r1(B.cur.x), r1(B.cur.y)], ...(raw ? { raw } : {}), d: Math.round(dd), h: Math.round(hOf(A)),
+            ...(a.ride || a.seat || a.rideOn || A.ride || A.seat || A.rideOn ? { ride: true } : {}), ...(a.ground || A.ground ? { ground: [A.ground ?? null, a.ground ?? null] } : {}) });
+        }
       }
       // someone kept from the shot before (the planner left them out) who stands inside this shot's own framing once the camera has
       // arrived — the shot was composed without them (a close-up on a hand would be filled by a body) → a cut until the plan says
@@ -438,9 +449,12 @@ export function applyCarry(dir, plan, opts = {}) {
       }
       jumps.push(...late);
       if (intr.size) jumps.push(`${[...intr].join(", ")} (left out of this shot, but standing in its framing)`);
+      det.intr = [...intr];
+      if (intr.size) det.keep = (next.stage.actors || []).filter((q) => intr.has(q.key)).map((q) => ({ ...JSON.parse(JSON.stringify(q)), _h: Math.round(hOf(S2.actors[q.key])) }));
       if (jumps.length) {
         next.stage.actors = was; rep.cut++;
         add("JUMP", prev, next, `${jumps.join(", ")} between ${prev.id}'s last frame and this shot's first → stays a CUT: start them where ${prev.id} leaves them (same ground), or move the change of ground inside one shot`);
+        rep.items[rep.items.length - 1].jump = det;
         continue;
       }
     }

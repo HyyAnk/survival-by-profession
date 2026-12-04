@@ -21,7 +21,9 @@ make those boundaries continuous by fixing the part file, so the place reads as 
   first shot) standing / acting where they are at next's start — with small acting, never a frozen extra; a live dead one in prev
   must be doing its thing (shambling at the group, banging on the door…). If they ARRIVE in next → start them off-frame (outside
   the camera of prev's last frame) or behind a door that opens, and bring them in with a `go`.
-- **JUMP** (more than a step away at the seam): start them in next where prev leaves them (same x / y, same `ground`); a change of
+- **JUMP** (more than a step away at the seam): first `node pipeline/h2/unjump.mjs <ep dir> --part N --write` (the mechanical ones:
+  start spots, a pinned start reached by the previous shot's last walk, a left-out figure put back where it stood; it lists what is left
+  and why). Then by hand: start them in next where prev leaves them (same x / y, same `ground`); a change of
   ground (onto a bridge deck, up a ladder, into a seat) happens INSIDE a shot (a `go` onto the deck, a `mount`, `ride` from a step),
   never across the cut. "left out of this shot, but standing in its framing" = a person you dropped from next stands inside next's
   medium / close framing: put them in next on purpose (acting, part of the composition) or move next's camera so the framing looks

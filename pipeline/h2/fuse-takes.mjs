@@ -957,7 +957,10 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
         const norm = (v, off) => (v == null ? [] : arr(v) ? v : typeof v === "number" ? [[r3(off), v]] : null);
         const A = norm(a, 0), B = norm(b, m.off);
         if (!A || !B) { why.push(k); continue; }
-        X[k] = [...A, ...B].sort((p, q) => tOf(p) - tOf(q));
+        // one event written on both shots (a jump / skid that spans the cut, its `at` negative in the later shot) is the SAME event once
+        // shifted onto the take clock — kept once, never doubled (2026-12-04, H2-E042 sh_s1_062: a 300 px jump arc drawn twice → carry JUMP)
+        const seen = new Set();
+        X[k] = [...A, ...B].filter((e) => { const j = JSON.stringify(e); if (seen.has(j)) return false; seen.add(j); return true; }).sort((p, q) => tOf(p) - tOf(q));
       } else if (JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)) why.push(k);
     }
     const s0 = vehStart(o), drift = Math.hypot(s0[0] - V.end[0], s0[1] - V.end[1]);
