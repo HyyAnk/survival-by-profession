@@ -792,6 +792,12 @@ Fight agents ran the gates a median 21 times each, hand-editing mechanical rows.
 runs the fixers ONCE with `--write` on that target, then every active gate again (a fix can break a clean one). Each fixer also runs alone
 (`<ep dir> (--part N | --parts N,M | --file f) [--write] [--json out]`, no `--write` = the list; last line `<name> · <target> · fixed K / found M (left: L)`;
 every fix is measured in the engine and kept only when its row is gone and nothing new appears; backups in `h2/parts/_bak/`, which join-parts skips):
+- **Fused takes (H2-E043 pass D, 2026-12-04):** since the gates see the build (fuse), fight-read names the SHOT a row's moment falls in
+  (`takeIdAt`; `t` = video time, the message adds `[take clock; <shot> own clock N s]`) and reads a take when any of its shots is asked
+  (`--shots` / a fragment of followers). unread / unslow map the row to that shot's own clock (t − its start) and never write a step before 0 or
+  past its end (unread: refused as "a step outside the shot's own clock"); unpop refuses an edit outside the row's shot (the add's take time −
+  the shot's offset). unjig / unidle / unthrough read the part files as written (no fused clock). Before, unread wrote t 28.15 into the 3.45 s
+  sh_s1_002_1 (E043).
 - **unread.mjs** (fight-read OVERLAP / SKATE / FLIP / RUSH; `--codes`): SKATE — the held pose comes off the go, a gait with no cycle walks, a blow's
   step-in slide becomes a short walk / run to the contact spot; RUSH — the go's `dur` grows to ≤ 2.6 heights / s (it starts earlier when a blow fixes
   the arrival); FLIP — carry's glide-in is written with the kept facing, or the in-between face steps hold it; OVERLAP — the less busy figure moves

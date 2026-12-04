@@ -331,6 +331,7 @@
       KB.tender = { L: 560, B: 190, vMax: 150, tau: 0.6, sway: 0.85, color: "#f26b1d", H: { L: 560, B: 190, fs: 44, sb: 14, ss: 6, D: 26, tr: 0.55, bs: 0.5, se: 0.22, bp: 0.7, rake: 18, cw: 0.78, ch: 0.55, flare: 0.05 },
         seats: { helm: [-206, 6, 0, "helm"], sit1: [-150, 6, -44, "sit"], sit2: [-150, 6, 44, "sit"], sit3: [-80, 6, -44, "sit"], sit4: [-80, 6, 44, "sit"], sit5: [-10, 6, -44, "sit"], sit6: [-10, 6, 44, "sit"], sit7: [60, 6, -44, "sit"], sit8: [60, 6, 44, "sit"], bow: [222, 50, 0, "stand"], stern: [-262, 44, 0, "stand"] },
         alias: { hatch: "stern", mid1: "sit1", mid2: "sit2", inside1: "sit3", inside2: "sit4", lean: "bow" }, cleats: { bow: [276, 60, 0], stern: [-278, 50, 0] }, exhaust: [-282, 46, 34], roofY: 120,
+        exits: { bow: [[150, 6, 0], [176, 30, 0], [196, 50, 0]], stern: [[-226, 6, 0], [-246, 28, 0], [-252, 44, 0]] }, // H2-E043 pass D: ashore `via` (the canopy door → the open deck)
         build(o, K) {
           const HR = hullRings(K.H), col = o.color || K.color, W = o.roof || "#f4f4f0", gl = o.glass || "#9cc3d3", x0 = -244, x1 = 168;
           const parts = [{ M: hullM(HR), mat: { fill: col, inner: true, innerFill: shadeHex(col, 0.8), skipRe: /^deck|^top$/, lw: 2.4 }, dec: bandDec(HR, -2, 4, o.boot || "#23272b") }];
@@ -831,7 +832,35 @@
         return { grip, root, motor: false };
       }
       // jumping aboard / ashore: an arc from where it stood to the seat (or the seat to the shore point)
+      // H2-E043 pass D (opt-in: ashore `via: "bow" | "stern"` or the boat key `exit`): off an ENCLOSED boat on foot — up from the seat,
+      // along the aisle inside (seen through the windows), out through the canopy door (kind `exits`) onto the open deck, then a short step
+      // across to the shore point (a low hop, never an arc over the roof). The way in boat units: seat → aisle → door → deck.
+      function viaWalk(K, o, A, via) {
+        if (via !== "bow" && via !== "stern") return null;
+        const sp = seatSpec(K, o, A.seat), dk = K.seats[via] ? seatSpec(K, o, via).p : [via === "bow" ? K.L * 0.4 : -K.L * 0.45, 40, 0];
+        const ex = (K.exits && K.exits[via]) || [], pts = [sp.p.slice(), [sp.p[0], sp.p[1], 0], ...ex.map((q) => q.slice()), [dk[0], dk[1], 0]];
+        const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]));
+        return { pts, cum, len: cum[cum.length - 1], walk: 0.25 + cum[cum.length - 1] / 115 };
+      }
+      const viaAt = (V, u) => { const L = u * V.len; let i = 1; while (i < V.pts.length - 1 && V.cum[i] < L) i++; const a = V.pts[i - 1], b = V.pts[i], k = clamp((L - V.cum[i - 1]) / Math.max(1e-6, V.cum[i] - V.cum[i - 1]), 0, 1); return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)]; };
+      function viaNow(o, A, cur, t, S, P, R, J) {
+        const V = J.via, scr = (w) => [...PJ(P.C, w), (P.kS * P.C.F) / Math.max(P.C.dmin, w[2])], zIn = riderZ(P, Math.max(1, RLn(o, t, S)), R.i ?? 0);
+        if (t < J.tw) { // on foot inside: stand up (0.25 s), then walk the way at an even pace
+          const u = clamp((t - J.t0 - 0.25) / Math.max(0.05, J.tw - J.t0 - 0.25), 0, 1), q = scr(P.wpt(viaAt(V, u))), q2 = scr(P.wpt(viaAt(V, Math.min(1, u + 0.02))));
+          cur.x = q[0]; cur.y = q[1]; cur.rideS = q[2]; cur.rideRot = 0; cur.z = zIn; cur.hands = null;
+          if (t - J.t0 < 0.25) { cur.pose = "crouch"; cur.cyc = null; } else { cur.pose = "stand"; cur.cyc = { name: "walk", t0: J.t0 + 0.25, rate: 1.1 }; cur.face = Math.abs(q2[0] - q[0]) > 0.05 ? Math.sign(q2[0] - q[0]) : cur.face || P.face; }
+          return;
+        }
+        // the step across: from the deck edge to the shore point, a low hop (a fifth of the old arc)
+        const a = J._deck || (J._deck = scr(pose(o, J.tw).wpt(V.pts[V.pts.length - 1]))), b = [J.to[0], J.to[1], scaleAt(S.plate, J.to[1], M13() ? J.to[0] : undefined)];
+        const u = clamp((t - J.tw) / Math.max(0.05, J.t1 - J.tw), 0, 1), e = smooth(u), sNow = lerp(a[2], b[2], e), h = 0.16 * 100 * sNow;
+        cur.x = lerp(a[0], b[0], e); cur.y = lerp(a[1], b[1], e) - h * 4 * u * (1 - u); cur.rideS = sNow; cur.rideRot = 0; cur.cyc = null; cur.hands = null;
+        cur.face = Math.sign(b[0] - a[0]) || cur.face || 1;
+        cur.pose = u < 0.15 ? "crouch" : u < 0.8 ? "jump_air" : "crouch";
+        cur.z = lerp(zIn, b[1], e);
+      }
       function jumpNow(o, A, cur, t, S, P, R, J) {
+        if (J.via) return viaNow(o, A, cur, t, S, P, R, J);
         const u = clamp((t - J.t0) / (J.t1 - J.t0), 0, 1), e = smooth(u);
         const seatNow = PJ(P.C, R.w), sSeat = (P.kS * P.C.F) / Math.max(P.C.dmin, R.w[2]);
         const a = J.type === "board" ? J.from : (J._fromSeat || (J._fromSeat = (() => { const P0 = pose(o, J.t0); const w0 = P0.wpt(R.sp.p); return [...PJ(P0.C, w0), (P0.kS * P0.C.F) / Math.max(P0.C.dmin, w0[2])]; })()));
@@ -1188,8 +1217,9 @@
               A.rideOn = [[s.t, ...(A.rideOn && A.rideOn[0] && A.rideOn[0][1] < 1e9 ? [A.rideOn[0][1]] : [1e9])]];
             }
             if (s.ashore && A.ride === o.id) {
-              const B = B49of(A), d = s.ashore.dur ?? 0.7, to = s.ashore.to || [A.x, A.y];
-              (B.jumps ||= []).push({ type: "ashore", t0: s.t, t1: s.t + d, to });
+              const B = B49of(A), to = s.ashore.to || [A.x, A.y], vw = viaWalk(K, o, A, s.ashore.via ?? o.exit);
+              const d = vw ? s.ashore.dur ?? vw.walk + (s.ashore.hop ?? 0.5) : s.ashore.dur ?? 0.7;
+              (B.jumps ||= []).push({ type: "ashore", t0: s.t, t1: s.t + d, to, ...(vw ? { via: vw, tw: s.t + Math.max(0.3, d - Math.min(s.ashore.hop ?? 0.5, d * 0.45)) } : {}) });
               const r0 = (A.rideOn && A.rideOn[0]) || [0, 1e9]; A.rideOn = [[r0[0], s.t + d]];
               A.do = (A.do || []).concat([{ t: s.t + d - 0.02, go: { to, dur: 0.01 } }]).sort((a, b) => a.t - b.t);
             }

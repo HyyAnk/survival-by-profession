@@ -219,7 +219,7 @@ function remapActorRefs(node, map) {
 }
 
 // Shift all time-bearing fields inside an object by +off, clamping shot-local windows to [off, off + dur]
-function shiftObject(rawObj, off, dur, keyMap, clampWindow = false) {
+export function shiftObject(rawObj, off, dur, keyMap, clampWindow = false) {
   const o = remapActorRefs(resolvePct(clone(rawObj), dur), keyMap);
   if (typeof o.at === "number") o.at = r3(o.at + off);
   else if (Array.isArray(o.at)) o.at = o.at.map((v) => (typeof v === "number" ? r3(v + off) : v));
@@ -246,6 +246,7 @@ function shiftObject(rawObj, off, dur, keyMap, clampWindow = false) {
   if (o.ignite && typeof o.ignite === "object" && typeof o.ignite.at === "number") o.ignite.at = r3(o.ignite.at + off);
   if (typeof o.ignite === "number") o.ignite = r3(o.ignite + off);
   if (o.from && o.to && typeof o.dur === "number" && o.at == null && off > 0) o.at = r3(off);
+  if (off) shiftNested(o, off);
   // engine pass G: a loupe's content keeps its own times (page turns, write-on windows, the redrawn objects' windows)
   if (o.type === "loupe" && o.content && typeof o.content === "object" && off) {
     const C = o.content, sh = (v) => (typeof v === "number" ? r3(v + off) : v), shW = (P) => { if (P && Array.isArray(P.write)) P.write = P.write.map(sh); };
@@ -254,6 +255,52 @@ function shiftObject(rawObj, off, dur, keyMap, clampWindow = false) {
     for (const q of C.objects || []) { if (typeof q.at === "number") q.at = sh(q.at); if (typeof q.until === "number") q.until = sh(q.until); }
   }
   return o;
+}
+
+// H2-E043 pass D (2026-12-04): object keys whose times sit one level down, on the take clock too — before, a follower's lock opened /
+// a face pressed / an arm grabbed at its SHOT time inside the take (sh_s5_002_1/005: a lock opened in a follower stayed locked):
+//   hinge / slidedoor / rolldoor `shear.at`, `strain` windows, `lock.changes` ([[t, state]] | [t, state]) + `lock.strain`;
+//   gap_arms `faces[].at / until / press`, `grab[].at / free`, `hits[].at`
+const SH = (v, off) => (typeof v === "number" ? r3(v + off) : v);
+const listT = (x) => (x == null ? null : Array.isArray(x) && (x.length === 0 || Array.isArray(x[0]) || (x[0] && typeof x[0] === "object")) ? x : [x]);
+const shiftWin = (w, off) => (Array.isArray(w) ? w.map((v, i) => (i < 2 ? SH(v, off) : v)) : w && typeof w === "object" ? { ...w, ...["from", "to", "t0", "t1", "t", "at"].reduce((m, k) => (typeof w[k] === "number" && !(k === "to" && Array.isArray(w.to)) ? { ...m, [k]: SH(w[k], off) } : m), {}) } : SH(w, off));
+function shiftNested(o, off) {
+  if (o.shear && typeof o.shear === "object" && typeof o.shear.at === "number") o.shear = { ...o.shear, at: SH(o.shear.at, off) };
+  if (o.strain != null && o.type !== "gap_arms") o.strain = (listT(o.strain) || []).map((w) => shiftWin(w, off));
+  if (o.lock && typeof o.lock === "object") {
+    const L = { ...o.lock };
+    if (L.changes != null) L.changes = (listT(L.changes) || []).map((c) => (Array.isArray(c) ? [SH(c[0], off), ...c.slice(1)] : c && typeof c === "object" ? { ...c, t: SH(c.t, off), ...(typeof c.at === "number" ? { at: SH(c.at, off) } : {}) } : c));
+    if (L.strain != null) L.strain = (listT(L.strain) || []).map((w) => shiftWin(w, off));
+    o.lock = L;
+  }
+  if (o.type === "gap_arms") {
+    if (Array.isArray(o.faces)) o.faces = o.faces.map((f) => (f && typeof f === "object" ? { ...f, ...(typeof f.at === "number" ? { at: SH(f.at, off) } : {}), ...(typeof f.until === "number" ? { until: SH(f.until, off) } : {}), ...(Array.isArray(f.press) ? { press: f.press.map((w) => shiftWin(w, off)) } : {}) } : f));
+    if (Array.isArray(o.grab)) o.grab = o.grab.map((g) => (g && typeof g === "object" ? { ...g, ...(typeof g.at === "number" ? { at: SH(g.at, off) } : {}), ...(typeof g.free === "number" ? { free: SH(g.free, off) } : {}) } : g));
+    if (Array.isArray(o.hits)) o.hits = o.hits.map((h) => (h && typeof h === "object" && typeof h.at === "number" ? { ...h, at: SH(h.at, off) } : h));
+  }
+}
+// a door planned again in a later shot of the take: its other per-shot keys (already on the take clock) join the take's door — a `shear`
+// first written there, `strain` windows and `lock.changes` / `lock.strain` appended, any key the first copy lacks (H2-E043 sh_s2_063_2 +
+// sh_s2_064: the shear of the follower was lost, so `gap_arms { shear: "door1" }` had no gap: NaN stroke widths)
+export function mergeDoorKeys(ex, o, off = 0) {
+  // a later shot that restates its lock in another state (written as that shot opens): the take's lock changes there
+  if (ex.lock && typeof ex.lock === "object" && o.lock && typeof o.lock === "object" && o.lock.state != null) {
+    let st = ex.lock.state; for (const c of listT(ex.lock.changes) || []) { const tc = Array.isArray(c) ? c[0] : c && c.t; if (typeof tc === "number" && tc <= off + 1e-3) st = Array.isArray(c) ? c[1] : c.state; }
+    if (st != null && st !== o.lock.state) o = { ...o, lock: { ...o.lock, changes: [...(listT(o.lock.changes) || []), [r3(off), o.lock.state]] } };
+  }
+  for (const k of Object.keys(o)) {
+    if (k === "open" || k === "at" || k === "until") continue;
+    if (k === "strain") { ex.strain = [...(listT(ex.strain) || []), ...(o.strain || [])]; continue; }
+    if (k === "lock" && ex.lock && typeof ex.lock === "object" && o.lock && typeof o.lock === "object") {
+      const L = { ...ex.lock };
+      for (const [f, v] of Object.entries(o.lock)) {
+        if (f === "changes" || f === "strain") L[f] = [...(listT(L[f]) || []), ...(listT(v) || [])].sort((a, b) => (Array.isArray(a) ? a[0] : a.t ?? a.from ?? 0) - (Array.isArray(b) ? b[0] : b.t ?? b.from ?? 0));
+        else if (L[f] === undefined) L[f] = v;
+      }
+      ex.lock = L; continue;
+    }
+    if (ex[k] === undefined) ex[k] = o[k];
+  }
 }
 
 // the shot a shifted step came from (by its offset): the second remap pass touches only that shot's own steps (round 3: a time window
@@ -942,7 +989,10 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
         if (!existing) {
           doorsByKey.set(dk, o);
           masterObjects.push(o);
-        } else if (Array.isArray(o.open) && o.open.length) {
+          continue;
+        }
+        mergeDoorKeys(existing, o, m.off);
+        if (Array.isArray(o.open) && o.open.length) {
           // a door written with a static `open: <0..1>` (no keys) holds that value from the take's start (H2-E037, 2026-11-29)
           const prevOpen = Array.isArray(existing.open) ? existing.open : Number.isFinite(existing.open) ? [[0, existing.open]] : [];
           existing.open = [...prevOpen, ...o.open].sort((a, b) => a[0] - b[0]);
@@ -973,6 +1023,10 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
             continue;
           }
           const o = shiftObject(rawO, m.off, m.d, kmap, t === "writing" || t === "paper" || t === "sign");
+          // H2-E043 pass D (motion 54): a rope / chain tied to a FIGURE (an end `{ actor }`) lives only as long as the shots name it — the
+          // `match` above extends it shot by shot; before, it stayed to the end of the take (sh_s5_002 `lead_in`: the captain's hand → a
+          // point off to the left, drawn as a 1000 px line through sh_s5_003-009 while he walked on). As written = as fused.
+          if (m54 && o.until == null && [rawO.from, rawO.to, rawO.a, rawO.b].some((v) => v && typeof v === "object" && !Array.isArray(v) && v.actor)) o.until = r3(m.off + m.d);
           // engine pass G: a page / note / sign with other words at the same place takes over from the one still showing there
           const prev = rep && m.j > 0 ? staticObjs.find((x) => x.type === t && open(x) && samePlace(x, rawO)) : null;
           if (prev) { prev.until = r3(m.off); o.at = r3(m.off); }

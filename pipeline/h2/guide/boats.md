@@ -315,6 +315,13 @@ Engine `channel/h2/src/stage/99zp_e043a_1ship.js` / `99zp_e043a_2crowd.js` / `99
 - **Boat key `searchlight`** (any boat): `true | [[t0, t1]] | { at?: [bx, by, bz] (boat units; default the roof lamp), aim?: [x, y] | [[t, [x, y]], …],
   on?, m? (28 m), angle? (11°), color? ("#fff4d6"), haze? (0.2) }` — a lamp on the cabin roof (the tender draws its lamp housing) and a soft
   visible cone that rides the boat as it bobs; in a `stage.dark` shot also a real `light_beam` (it opens the darkness). Aim keys sweep it.
+- **Ashore through the cabin door — `via`** (H2-E043 pass D, any 3-D boat; meant for the enclosed `tender`): step `alight: { vehicle, to, via:
+  "bow" | "stern", dur?, hop? }` (or `ashore: { to, via }`; boat key `exit: "bow"` = every ashore of that boat) — the rider stands up (0.25 s),
+  walks the aisle INSIDE (seen through the windows), out through the canopy door (kind `exits`: tender bow door → foredeck, stern door → stern
+  deck) and takes a low step across to `to` (a fifth of the old arc: never over the roof). `dur` = the whole move (default the walk at ≈ 1.15
+  heights / s + `hop` 0.5 s: ≈ 2.4–3.2 s from sit1–sit8 / helm), so stagger riders ≈ 0.4–0.6 s apart and start their own walks after it.
+  `{ "t": 0.1, "alight": { "vehicle": "t4", "to": [1222, 843], "via": "bow" } }`. Without `via` / `exit`: the old jump arc. Demo
+  `episodes/H2-E043_sailor-cruise_zombie/h2/_engine_D/d_tender_via.json`.
 - **OBJ `davit`** `{ x, y (the davit foot on the deck edge), side? (1 = outboard to the right), h?, reach?, pair? (px), out: [[t, 0..1]], boat: "<id>",
   lower?: [t0, t1] | [[t0, t1]], water? (y), drop?, color? }` — two arms swing the named boat out and lower it on the falls to the water (it is afloat
   from the end of `lower`: run / moves after). Write the boat at the water point under the swung-out head; a 3-D boat lifts off the water while it

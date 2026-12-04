@@ -18,7 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadEngine } from "./engine-node.mjs";
 import { jitterChains } from "./brace.mjs";
-import { collapseTakes } from "./takes.mjs";
+import { collapseTakes, takeIdAt } from "./takes.mjs";
 import { withArg, fragmentIds } from "./part-overlay.mjs";
 
 const args = process.argv.slice(2), dir = path.resolve(args.find((a) => !a.startsWith("--")) || ".");
@@ -51,7 +51,7 @@ const CYC = /walk|run|sprint|shamble|sneak|limp|trot|crawl|climb|lunge|stagger|s
 const out = [];
 for (const s of collapseTakes(plan.shots)) {
   if (!s.stage || !s.stage.plate || (s.layout && s.layout !== "full")) continue;
-  if (only && !only.has(s.id)) continue;
+  if (only && !only.has(s.id) && !(s.takeShots || []).some((x) => only.has(x.id))) continue; // a fused take: read when any of its shots is asked
   if (part && s.story_part !== part) continue;
   if (s.start < from || s.start > to) continue;
   if (!args.includes("--all") && !isFight(s)) continue;
@@ -69,7 +69,10 @@ for (const s of collapseTakes(plan.shots)) {
       (tr[k] ||= []).push({ t, x: c.x, y: c.y, h: Number.isFinite(h) && h > 20 ? h : 400, face: c.face, dead, cyc: !!(c.cyc || (A._mv && A._mv.gait)), pose: c.pose, A });
     }
   }
-  const add = (code, who, t, msg) => out.push({ code, id: s.id, t: s.start + t, who, msg });
+  // a fused take (2026-12-04, H2-E043 pass D): the row names the SHOT the moment falls in (takeIdAt), `t` stays video time — so a fixer
+  // that writes into that shot maps it to the shot's own clock (t - its start); before, rows named the take's first shot with a take-clock
+  // time (unread wrote a step at 28.15 s into the 3.45 s sh_s1_002_1)
+  const add = (code, who, t, msg) => { const id = takeIdAt(s, t); if (!only || only.has(id) || !s.takeShots) { const m = s.takeShots && s.takeShots.length > 1 ? s.takeShots.find((x) => x.id === id) : null; out.push({ code, id, t: s.start + t, who, msg: m ? `${msg} [take clock; ${id} own clock ${(t - (m.off || 0)).toFixed(2)} s]` : msg }); } };
   for (const [k, L] of Object.entries(tr)) {
     if (L.length < 3) continue;
     const A = L[0].A;

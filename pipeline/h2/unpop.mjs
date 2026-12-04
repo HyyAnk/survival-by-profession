@@ -62,6 +62,7 @@ const WATER = /^(splash|sink_bubbles|floodwater|water|wade|tide_flow|current|dea
 const keyOf = (a) => a.key || String(a.who || "").split("@")[0];
 const stepAt = (a, t, k, off = 0) => (a.do || []).findIndex((q) => typeof q.t === "number" && Math.abs(q.t + off - t) < 0.006 && q[k] !== undefined && q[k] !== false);
 // apply one edit (times on the COLLAPSED clock) to an actor whose own clock is `off` earlier
+const PLAN0 = JSON.parse(fs.readFileSync(path.join(dir, "shots.json"), "utf8")), durOfShot = (id) => { const t = PLAN0.shots.find((x) => x.id === id); return t ? (t.end ?? 0) - (t.start ?? 0) : 0; };
 function applyEdit(a, ed, off) {
   a.do = (a.do || []).map((q) => ({ ...q }));
   for (const r of ed.remove || []) {
@@ -264,6 +265,9 @@ for (const [mid, list] of byShot) {
     for (const ed of eds) {
       // only the steps the part file really has are removed (a step the take compiler made stays on both sides)
       const ed2 = { ...ed, remove: (ed.remove || []).filter((r) => stepAt(ctx.pa, r.t, r.k, ctx.off) >= 0) };
+      // H2-E043 pass D: in a fused take the edit is written into the row's own shot (its clock = take clock − off): never before 0 / past its end
+      if (!Array.isArray(ctx.ps.s.take) && ctx.off > 0) { const dM = durOfShot(ctx.ps.s.id), ts = [...(ed2.add || []).map((q) => q.t), ...(ed2.xy && ed2.xyBefore != null ? [ed2.xyBefore - 0.03] : [])];
+        if (dM > 0 && ts.some((t) => t - ctx.off < -0.01 || t - ctx.off > dM + 0.01)) { refused.push(`${ed2.rule}: outside the shot's own clock`); continue; } }
       const trial = clone(work), ta = trial.actors.find((a) => keyOf(a) === row.who);
       applyEdit(ta, ed2, 0);
       let after; try { after = rowsFor(cs, trial, row.who).length; } catch { continue; }

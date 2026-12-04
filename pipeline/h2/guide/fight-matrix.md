@@ -453,3 +453,15 @@ steps as before — `{ t, pin: { target, to, hold, kill } }`, `{ t, fend: { targ
 Demo `episodes/H2-E041B_Fdemo/h2/_demo/f_pole.json` (FP_pin · FP_fend · FP_shove (the far-wall warning) · FP_ally · FP_kick).
 Not covered: a body moved by `attach` (a drag) is still aimed at its planned spot; a blow from BEHIND a dead one recoils its body
 toward the striker (the hit jolt leans "back"), so a placed thrust at its back lands ≈ 17 units deep in reach-check (FP_ally).
+
+## Pole reach fitted to the gap (H2-E043 pass D, 2026-12-04, opt-in, any motion level)
+
+A long-pole blow (pole / staff / sword / point family: boat_hook, pike_pole, knife_pole, light_pole, staff …) written with **`reach: "fit"`**
+on a `pin` / `fend` / `strike` keeps the bearer on his WRITTEN spot — no step-in (as `step: false`), no keep-range step back, no motion-54
+walk-in — and slides the pole through his hands instead (the rig's `pslide`: choked up / run out) so the lead end lands on the body: variant
+pose `<blow>~r<n>` (n = units slid; the lead-in pose, the thrust and a pin's held thrust share it). Caps: run out ≤ the butt behind the rear
+fist (boat hook / pike poles 10, light_pole 60), choked ≤ 110 (the lead end still ≥ 40 past the fist; the rest of the shaft sticks out behind
+him) — past a cap S._e43dwarn lists it and reach-check shows the miss. Code `channel/h2/src/stage/99zs_e043D_pole.js`.
+`{ "t": 1, "pin": { "target": "d6", "to": [1215, 1032], "hold": 1.7, "kill": false, "reach": "fit" } }` ·
+`{ "t": 2.3, "strike": { "target": "d6", "pose": "pole_jab", "pt": "chest", "down": false, "hit": { "push": 5 }, "reach": "fit" } }`
+(E043 sh_s6_034 / 035: 30 / 18 units out → 0.8 / 4.5). Demo `episodes/H2-E043_sailor-cruise_zombie/h2/_engine_D/d_pole_fit.json`.

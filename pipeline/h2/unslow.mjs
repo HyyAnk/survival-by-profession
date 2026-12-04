@@ -24,6 +24,7 @@ const r = spawnSync(process.execPath, [path.join(here, "fight-read.mjs"), dir, "
 if (!fs.existsSync(jf)) { console.error(r.stderr || "fight-read failed"); process.exit(1); }
 const rows = JSON.parse(fs.readFileSync(jf, "utf8")).filter((o) => o.code === "SLOW"); fs.rmSync(jf, { force: true });
 const plan = JSON.parse(fs.readFileSync(path.join(dir, "shots.json"), "utf8")), start = Object.fromEntries(plan.shots.map((s) => [s.id, s.start]));
+const durOf = Object.fromEntries(plan.shots.map((s) => [s.id, (s.end ?? 0) - (s.start ?? 0)])); // a row inside a fused take names its own shot: t - start = that shot's clock
 const pdir = path.join(dir, "h2", "parts"), files = {}, n = { run: 0, creep: 0 };
 const shotsOf = (P) => (Array.isArray(P) ? P : P.shots || []);
 if (FILE) files[FKEY] = JSON.parse(fs.readFileSync(fabs, "utf8"));
@@ -31,16 +32,17 @@ const fileOf = FILE ? (id) => (shotsOf(files[FKEY]).some((s) => s && s.id === id
 for (const o of rows) {
   const f = fileOf(o.id); if (!f) continue;
   const s = shotsOf(files[f]).find((x) => x.id === o.id), A = s && s.stage && (s.stage.actors || []).find((a) => (a.key || a.who) === o.who); if (!A) continue;
-  const tl = +(o.t - (start[o.id] ?? 0)).toFixed(3), q = (A.do || []).find((x) => x.go && typeof x.t === "number" && Math.abs(x.t - tl) < 0.02); if (!q) continue;
+  const tl = +(o.t - (start[o.id] ?? 0)).toFixed(3); if (tl < -0.02 || (durOf[o.id] > 0 && tl > durOf[o.id] + 0.02)) continue; // never past the shot (H2-E043 pass D)
+  const q = (A.do || []).find((x) => x.go && typeof x.t === "number" && Math.abs(x.t - tl) < 0.02); if (!q) continue;
   const m = /at ([\d.]+) x its height/.exec(o.msg) || /\(([\d.]+) x its height/.exec(o.msg), v = m ? +m[1] : 0, du = q.go.dur || 0.6;
   if (/creeps/.test(o.msg)) {
     const lead = 0.45; q.go = { ...q.go, gait: "lunge", dur: lead };
-    if (du - lead > 0.3) A.do.push({ t: +(q.t + lead).toFixed(2), struggle: { dur: +(du - lead).toFixed(2), amp: 0, lean: 10, rate: 1.4 } });
+    if (du - lead > 0.3 && !(durOf[o.id] > 0 && q.t + lead >= durOf[o.id])) A.do.push({ t: +(q.t + lead).toFixed(2), struggle: { dur: +(du - lead).toFixed(2), amp: 0, lean: 10, rate: 1.4 } });
     n.creep++; console.log(`${o.id.padEnd(14)} ${o.who.padEnd(8)} creep → lunge 0.45 s + snap`);
   } else if (v > 0.05) {
     const nd = Math.max(0.25, +(du * v / 2.4).toFixed(2)); q.go = { ...q.go, dur: nd };
     // it arrives sooner: the time saved is spent pressing in place (it strains forward, swaying), never standing idle beside the living
-    if (du - nd > 0.35) A.do.push({ t: +(q.t + nd).toFixed(2), struggle: { dur: +(du - nd).toFixed(2), amp: 0, lean: 10, rate: 1.4 } });
+    if (du - nd > 0.35 && !(durOf[o.id] > 0 && q.t + nd >= durOf[o.id])) A.do.push({ t: +(q.t + nd).toFixed(2), struggle: { dur: +(du - nd).toFixed(2), amp: 0, lean: 10, rate: 1.4 } });
     n.run++; console.log(`${o.id.padEnd(14)} ${o.who.padEnd(8)} ${q.go.gait} ${du}s → ${nd}s (${v} → 2.4 x height / s)`);
   }
   A.do.sort((a, b) => (a.t ?? 0) - (b.t ?? 0));

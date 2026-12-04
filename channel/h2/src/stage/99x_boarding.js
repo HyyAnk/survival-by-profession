@@ -655,7 +655,7 @@
         }
         if (q.alight && q.alight.vehicle) {
           const vid = q.alight.vehicle, ob = objB(S, vid), H = !ob && S.actors[vid];
-          if (ob && famB(ob) === "boat") { q.ashore = { to: q.alight.to || [A.x, A.y], dur: q.alight.dur }; delete q.alight; }
+          if (ob && famB(ob) === "boat") { q.ashore = { to: q.alight.to || [A.x, A.y], dur: q.alight.dur, ...(q.alight.via ? { via: q.alight.via } : {}), ...(q.alight.hop != null ? { hop: q.alight.hop } : {}) }; delete q.alight; }
           else if (ob && famB(ob) === "tw") { q.dismount = { ...(q.alight.dur ? { dur: q.alight.dur } : {}) }; delete q.alight; }
           else if (ob && ob.o.type === "vehicle" && ob.o.kind === "combine") { q.climb_cab = { vehicle: vid, down: true }; delete q.alight; }
           else if (H && H.spec && H.spec.kind === "animal") { q.dismount = { ...(q.alight.to ? { to: q.alight.to } : {}), ...(q.alight.dur ? { dur: q.alight.dur } : {}) }; delete q.alight; }

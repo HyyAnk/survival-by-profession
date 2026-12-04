@@ -58307,6 +58307,7 @@
       KB.tender = { L: 560, B: 190, vMax: 150, tau: 0.6, sway: 0.85, color: "#f26b1d", H: { L: 560, B: 190, fs: 44, sb: 14, ss: 6, D: 26, tr: 0.55, bs: 0.5, se: 0.22, bp: 0.7, rake: 18, cw: 0.78, ch: 0.55, flare: 0.05 },
         seats: { helm: [-206, 6, 0, "helm"], sit1: [-150, 6, -44, "sit"], sit2: [-150, 6, 44, "sit"], sit3: [-80, 6, -44, "sit"], sit4: [-80, 6, 44, "sit"], sit5: [-10, 6, -44, "sit"], sit6: [-10, 6, 44, "sit"], sit7: [60, 6, -44, "sit"], sit8: [60, 6, 44, "sit"], bow: [222, 50, 0, "stand"], stern: [-262, 44, 0, "stand"] },
         alias: { hatch: "stern", mid1: "sit1", mid2: "sit2", inside1: "sit3", inside2: "sit4", lean: "bow" }, cleats: { bow: [276, 60, 0], stern: [-278, 50, 0] }, exhaust: [-282, 46, 34], roofY: 120,
+        exits: { bow: [[150, 6, 0], [176, 30, 0], [196, 50, 0]], stern: [[-226, 6, 0], [-246, 28, 0], [-252, 44, 0]] }, // H2-E043 pass D: ashore `via` (the canopy door → the open deck)
         build(o, K) {
           const HR = hullRings(K.H), col = o.color || K.color, W = o.roof || "#f4f4f0", gl = o.glass || "#9cc3d3", x0 = -244, x1 = 168;
           const parts = [{ M: hullM(HR), mat: { fill: col, inner: true, innerFill: shadeHex(col, 0.8), skipRe: /^deck|^top$/, lw: 2.4 }, dec: bandDec(HR, -2, 4, o.boot || "#23272b") }];
@@ -58807,7 +58808,35 @@
         return { grip, root, motor: false };
       }
       // jumping aboard / ashore: an arc from where it stood to the seat (or the seat to the shore point)
+      // H2-E043 pass D (opt-in: ashore `via: "bow" | "stern"` or the boat key `exit`): off an ENCLOSED boat on foot — up from the seat,
+      // along the aisle inside (seen through the windows), out through the canopy door (kind `exits`) onto the open deck, then a short step
+      // across to the shore point (a low hop, never an arc over the roof). The way in boat units: seat → aisle → door → deck.
+      function viaWalk(K, o, A, via) {
+        if (via !== "bow" && via !== "stern") return null;
+        const sp = seatSpec(K, o, A.seat), dk = K.seats[via] ? seatSpec(K, o, via).p : [via === "bow" ? K.L * 0.4 : -K.L * 0.45, 40, 0];
+        const ex = (K.exits && K.exits[via]) || [], pts = [sp.p.slice(), [sp.p[0], sp.p[1], 0], ...ex.map((q) => q.slice()), [dk[0], dk[1], 0]];
+        const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]));
+        return { pts, cum, len: cum[cum.length - 1], walk: 0.25 + cum[cum.length - 1] / 115 };
+      }
+      const viaAt = (V, u) => { const L = u * V.len; let i = 1; while (i < V.pts.length - 1 && V.cum[i] < L) i++; const a = V.pts[i - 1], b = V.pts[i], k = clamp((L - V.cum[i - 1]) / Math.max(1e-6, V.cum[i] - V.cum[i - 1]), 0, 1); return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)]; };
+      function viaNow(o, A, cur, t, S, P, R, J) {
+        const V = J.via, scr = (w) => [...PJ(P.C, w), (P.kS * P.C.F) / Math.max(P.C.dmin, w[2])], zIn = riderZ(P, Math.max(1, RLn(o, t, S)), R.i ?? 0);
+        if (t < J.tw) { // on foot inside: stand up (0.25 s), then walk the way at an even pace
+          const u = clamp((t - J.t0 - 0.25) / Math.max(0.05, J.tw - J.t0 - 0.25), 0, 1), q = scr(P.wpt(viaAt(V, u))), q2 = scr(P.wpt(viaAt(V, Math.min(1, u + 0.02))));
+          cur.x = q[0]; cur.y = q[1]; cur.rideS = q[2]; cur.rideRot = 0; cur.z = zIn; cur.hands = null;
+          if (t - J.t0 < 0.25) { cur.pose = "crouch"; cur.cyc = null; } else { cur.pose = "stand"; cur.cyc = { name: "walk", t0: J.t0 + 0.25, rate: 1.1 }; cur.face = Math.abs(q2[0] - q[0]) > 0.05 ? Math.sign(q2[0] - q[0]) : cur.face || P.face; }
+          return;
+        }
+        // the step across: from the deck edge to the shore point, a low hop (a fifth of the old arc)
+        const a = J._deck || (J._deck = scr(pose(o, J.tw).wpt(V.pts[V.pts.length - 1]))), b = [J.to[0], J.to[1], scaleAt(S.plate, J.to[1], M13() ? J.to[0] : undefined)];
+        const u = clamp((t - J.tw) / Math.max(0.05, J.t1 - J.tw), 0, 1), e = smooth(u), sNow = lerp(a[2], b[2], e), h = 0.16 * 100 * sNow;
+        cur.x = lerp(a[0], b[0], e); cur.y = lerp(a[1], b[1], e) - h * 4 * u * (1 - u); cur.rideS = sNow; cur.rideRot = 0; cur.cyc = null; cur.hands = null;
+        cur.face = Math.sign(b[0] - a[0]) || cur.face || 1;
+        cur.pose = u < 0.15 ? "crouch" : u < 0.8 ? "jump_air" : "crouch";
+        cur.z = lerp(zIn, b[1], e);
+      }
       function jumpNow(o, A, cur, t, S, P, R, J) {
+        if (J.via) return viaNow(o, A, cur, t, S, P, R, J);
         const u = clamp((t - J.t0) / (J.t1 - J.t0), 0, 1), e = smooth(u);
         const seatNow = PJ(P.C, R.w), sSeat = (P.kS * P.C.F) / Math.max(P.C.dmin, R.w[2]);
         const a = J.type === "board" ? J.from : (J._fromSeat || (J._fromSeat = (() => { const P0 = pose(o, J.t0); const w0 = P0.wpt(R.sp.p); return [...PJ(P0.C, w0), (P0.kS * P0.C.F) / Math.max(P0.C.dmin, w0[2])]; })()));
@@ -59164,8 +59193,9 @@
               A.rideOn = [[s.t, ...(A.rideOn && A.rideOn[0] && A.rideOn[0][1] < 1e9 ? [A.rideOn[0][1]] : [1e9])]];
             }
             if (s.ashore && A.ride === o.id) {
-              const B = B49of(A), d = s.ashore.dur ?? 0.7, to = s.ashore.to || [A.x, A.y];
-              (B.jumps ||= []).push({ type: "ashore", t0: s.t, t1: s.t + d, to });
+              const B = B49of(A), to = s.ashore.to || [A.x, A.y], vw = viaWalk(K, o, A, s.ashore.via ?? o.exit);
+              const d = vw ? s.ashore.dur ?? vw.walk + (s.ashore.hop ?? 0.5) : s.ashore.dur ?? 0.7;
+              (B.jumps ||= []).push({ type: "ashore", t0: s.t, t1: s.t + d, to, ...(vw ? { via: vw, tw: s.t + Math.max(0.3, d - Math.min(s.ashore.hop ?? 0.5, d * 0.45)) } : {}) });
               const r0 = (A.rideOn && A.rideOn[0]) || [0, 1e9]; A.rideOn = [[r0[0], s.t + d]];
               A.do = (A.do || []).concat([{ t: s.t + d - 0.02, go: { to, dur: 0.01 } }]).sort((a, b) => a.t - b.t);
             }
@@ -60908,7 +60938,7 @@
         }
         if (q.alight && q.alight.vehicle) {
           const vid = q.alight.vehicle, ob = objB(S, vid), H = !ob && S.actors[vid];
-          if (ob && famB(ob) === "boat") { q.ashore = { to: q.alight.to || [A.x, A.y], dur: q.alight.dur }; delete q.alight; }
+          if (ob && famB(ob) === "boat") { q.ashore = { to: q.alight.to || [A.x, A.y], dur: q.alight.dur, ...(q.alight.via ? { via: q.alight.via } : {}), ...(q.alight.hop != null ? { hop: q.alight.hop } : {}) }; delete q.alight; }
           else if (ob && famB(ob) === "tw") { q.dismount = { ...(q.alight.dur ? { dur: q.alight.dur } : {}) }; delete q.alight; }
           else if (ob && ob.o.type === "vehicle" && ob.o.kind === "combine") { q.climb_cab = { vehicle: vid, down: true }; delete q.alight; }
           else if (H && H.spec && H.spec.kind === "animal") { q.dismount = { ...(q.alight.to ? { to: q.alight.to } : {}), ...(q.alight.dur ? { dur: q.alight.dur } : {}) }; delete q.alight; }
@@ -76213,6 +76243,70 @@
       }
       return out;
     });
+  }
+
+  // ================================================================ H2-E043 ENGINE PASS D · pole reach fitted to the written spot (stage, no motion level, 2026-12-04)
+  // guide/fight-matrix.md "Pole reach fitted to the gap (H2-E043 pass D)". OPT-IN: a long-pole blow (pole / staff / sword / point family:
+  // boat_hook, pike_pole, knife_pole, light_pole, staff …) written with `reach: "fit"` — a `pin` / `fend` key, or a `strike` key:
+  //   { "t": 1, "pin": { "target": "d6", "to": [1215, 1032], "hold": 1.7, "kill": false, "reach": "fit" } }
+  //   { "t": 2.3, "strike": { "target": "d6", "pose": "pole_jab", "reach": "fit", … } }
+  // The bearer stays on his WRITTEN spot: no step-in (as `step: false`), no keep-range step back / walk-in (pre26 keepRange, the motion-54
+  // approach) — and the pole slides through his hands instead (pose `pslide`: the rig's choked / extended grip) so its lead end lands on
+  // the target's body: a variant pose `<blow>~r<n>` (n = units slid, − = choked up) for the thrust and the held pin. The slide is capped
+  // (+ ≤ the butt behind the rear fist: boat hook / pike poles 10, light_pole 60; − ≤ 110: the lead end still ≥ 40 past the fist); a gap past the cap is listed in S._e43dwarn.
+  // Shots without `reach: "fit"` draw exactly as before.
+  {
+    const hidD = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
+    const nearD = (a, b) => Math.abs(a - b) < 1e-6;
+    const LONGD = new Set(["staff", "pole", "sword", "point"]);
+    const PLUS = { light_pole: 60 }; // how far the pole may slide forward (units): its butt behind the rear fist − a hand width
+    const tyD = (p) => (p ? (typeof p === "string" ? p : p.type) : null);
+    const propAtD = (A, t) => { let p = A.prop ?? null; for (const q of A.do || []) { if (q.t > t + 1e-6) break; if (q.prop !== undefined) p = q.prop; } return p; };
+    const longD = (A, t) => { const ty = tyD(propAtD(A, t)), M = H.MATRIX, w = ty && M && M.WEAPON[ty]; return w && LONGD.has(w.fam) && ty !== "pitchfork" ? { ty, fam: w.fam, len: w.len } : null; };
+    // pre (runs before the motion-26 / motion-54 pre hooks): the written fits — pins / fends (expanded into strikes by pre26) and strikes
+    function preD(S) {
+      for (const A of S.list) for (const q of A.do || []) {
+        if (!q) continue;
+        for (const k of ["pin", "fend"]) if (q[k] && q[k].reach === "fit" && q[k].target) (S._fitD || hidD(S, "_fitD", [])).push({ A, t: q.t, target: q[k].target, kind: k, hold: k === "pin" ? q[k].hold ?? 0.9 : 0 });
+        if (q.strike && typeof q.strike === "object" && q.strike.reach === "fit" && q.strike.target) { q.strike = { ...q.strike, step: false }; (S._fitD || hidD(S, "_fitD", [])).push({ A, t: q.t, target: q.strike.target, kind: "strike", hold: 0 }); }
+      }
+    }
+    // post (after pre26 + post54, before addStrikes): the pin / fend thrust holds its spot; the range-keeping walks of it are dropped
+    function postD(S) {
+      for (const F of S._fitD || []) {
+        if (F.kind === "strike") continue;
+        const A = F.A, L = A.do || [], q = L.find((r) => r.strike && nearD(r.t, F.t) && r.strike.target === F.target); if (!q) continue;
+        q.strike = { ...q.strike, step: false, reach: "fit" };
+        A.do = L.filter((r) => !(r.go && r.t < F.t && r.t >= F.t - 1.6 && (r.go._p54 || (nearD(r.t, F.t - 0.62) && r.go.dur === 0.3 && r.go.gait === "walk" && r.go.face !== undefined))));
+      }
+    }
+    HOOKS.onMount("e043d_pole", { pre: preD, post: postD });
+    // after addStrikes: the slide that puts the lead end on the body from where he stands
+    function fitD(S) {
+      const warn = hidD(S, "_e43dwarn", []), M = H.MATRIX;
+      for (const F of S._fitD || []) {
+        const A = F.A, B = S.actors[F.target], L = A.do || [], q = L.find((r) => r.strike && nearD(r.t, F.t) && r.strike.target === F.target);
+        if (!B || !q || typeof q.strike.pose !== "string" || !POSE[q.strike.pose]) continue;
+        const f = longD(A, F.t); if (!f) { warn.push(`${A.key}: reach "fit" at ${F.t} wants a long pole in hand — ignored`); continue; }
+        const T = F.t, K = q.strike, hs = hsStrike(S, A, T), hb = hsStrike(S, B, T);
+        const ax = posBefore(A, T)[0] + slidesLive54(A, T, hs), bx = posBefore(B, T)[0] + ((knockAt(S, B, T) || {}).dx || 0);
+        const gapU = (Math.abs(bx - ax) - 4 * hb) / hs; // to the body's near side
+        let tip; try { tip = M.strikePoint(K.pose, M.famKind(f.fam), f.len ?? M.FLEN[f.fam])[0]; } catch (e) { continue; }
+        const plus = PLUS[f.ty] ?? 10, want = gapU - tip, d = Math.round(clamp(want, -110, plus));
+        if (Math.abs(want - d) > 3) warn.push(`${A.key}: the ${f.ty} at ${T} needs ${Math.round(want)} units more reach than its hands can slide (${d}) — the gap to ${F.target} is ${Math.round(gapU)} units`);
+        if (Math.abs(d) < 2) continue;
+        const name = `${K.pose}~r${d}`;
+        if (!POSE[name]) { const src = K.pose; POSE[name] = () => { const p = POSE[src](); return { ...p, pslide: (p.pslide || 0) + d, reachTip: (p.reachTip ?? f.len) + d }; }; }
+        const base = K.pose, t1 = T + Math.max(0.45, F.hold + 0.3);
+        q.strike = { ...K, pose: name };
+        // the thrust as drawn (its lead-in pose step) and the held thrust (a pin's hold go / pose) keep the same grip
+        for (let i = 0; i < L.length; i++) { const r = L[i]; if (r === q || r.t < T - 0.7 || r.t > t1) continue; // the lead-in pose addStrikes wrote (T − 0.07: the drawn thrust) too
+          if (r.pose === base) L[i] = { ...r, pose: name };
+          else if (r.go && r.go.pose === base) L[i] = { ...r, go: { ...r.go, pose: name } }; }
+      }
+    }
+    const fD = FIX50.afterStrikes;
+    FIX50.afterStrikes = function (S) { if (S._fitD && S._fitD.length) fitD(S); return fD.call(this, S); };
   }
 
 })();

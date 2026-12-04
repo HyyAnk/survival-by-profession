@@ -37,6 +37,10 @@ const write = args.includes("--write"), here = path.dirname(fileURLToPath(import
 const CODES = new Set((opt("codes") || "OVERLAP,SKATE,FLIP,RUSH").split(",").map((s) => s.trim().toUpperCase()).filter(Boolean));
 const pdir = path.join(dir, "h2", "parts"), planText = fs.readFileSync(path.join(dir, "shots.json"), "utf8");
 const planOrder = JSON.parse(planText).shots.map((s) => s.id);
+// H2-E043 pass D: a fused take's row names the shot its moment falls in (fight-read takeIdAt) with a video time, so `I.t - start` is that
+// shot's own clock; a candidate that would still write a step outside the shot (before 0 / past its end) is refused
+const durById = Object.fromEntries(JSON.parse(planText).shots.map((s) => [s.id, (s.end ?? 0) - (s.start ?? 0)]));
+const outside = (st, d) => (st.actors || []).reduce((n, a) => n + (a.do || []).filter((q) => typeof q.t === "number" && (q.t < -0.01 || (d > 0 && q.t > d + 0.01))).length, 0);
 const r2 = (v) => Math.round(v * 100) / 100, sgn = (v) => (v < 0 ? -1 : 1);
 const BLOW = /^(strike|combo|shoot|gunfire|stab|kick|shove|slam|takedown|trip|pin|clinch|fend|pole_hold)$/;
 const CYC = /walk|run|sprint|shamble|sneak|limp|trot|crawl|climb|lunge|stagger|swim|wade|jump/;
@@ -298,7 +302,7 @@ for (const rel of files) {
     const variants = await Promise.all([...Array(K).keys()].map(async (v) => {
       const V = JSON.parse(JSON.stringify(P)), vs = Array.isArray(V) ? V : V.shots, vb = Object.fromEntries(vs.filter((s) => s && s.id).map((s) => [s.id, s]));
       const on = [];
-      for (const p of pick) { const C = p.C[v]; if (!C) continue; try { C.apply(vb[p.I.id].stage); on.push(p); } catch (e) { p.I.lastFix = C.fix; p.I.lastWhy = `crashed (${e.message})`; vb[p.I.id].stage = JSON.parse(JSON.stringify(byId[p.I.id].stage)); } }
+      for (const p of pick) { const C = p.C[v]; if (!C) continue; try { const d0 = durById[p.I.id], n0 = outside(vb[p.I.id].stage, d0); C.apply(vb[p.I.id].stage); if (outside(vb[p.I.id].stage, d0) > n0) throw new Error("a step outside the shot's own clock"); on.push(p); } catch (e) { p.I.lastFix = C.fix; p.I.lastWhy = `crashed (${e.message})`; vb[p.I.id].stage = JSON.parse(JSON.stringify(byId[p.I.id].stage)); } }
       if (!on.length) return { on, after: [], reach: {}, carry: [], detail: [] };
       const tv = tmpOf(rel, `v${v}`); dump(V, tv);
       const ids = new Set(); for (const { I } of on) { ids.add(I.id); const n = nextOf(I.id); if (n) ids.add(n); }
