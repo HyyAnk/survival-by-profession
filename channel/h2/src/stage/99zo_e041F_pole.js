@@ -35,7 +35,7 @@
     const hid54 = (o, k, v) => { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); return v; };
     const ty54 = (p) => (p ? (typeof p === "string" ? p : p.type) : null);
     const propAt54 = (A, t) => { let p = A.prop ?? null; for (const q of A.do || []) { if (q.t > t + 1e-6) break; if (q.prop !== undefined) p = q.prop; } return p; };
-    const famAt54 = (A, t) => { const ty = ty54(propAt54(A, t)), M = H.MATRIX, w = ty && M && M.WEAPON[ty]; return { ty, fam: w ? w.fam : null, len: w ? w.len : null }; };
+    const famAt54 = (A, t) => { const ty = ty54(propAt54(A, t)), M = H.MATRIX, w = ty && M && M.WEAPON[ty]; const hk = w && M.hookLen ? M.hookLen(propAt54(A, t)) : null; /* pass E4: a `len` boat hook */ return hk ? { ty, fam: w.fam, len: hk, hk } : { ty, fam: w ? w.fam : null, len: w ? w.len : null }; };
     const longAt54 = (A, t) => { const f = famAt54(A, t); return f.ty !== "pitchfork" && LONG54.has(f.fam) ? f : null; };
     const near = (a, b) => Math.abs(a - b) < 1e-6;
     const isPin = (K) => !!(K && K.hit && K.hit.pose === "z_pin_wall" && K.recover === false);
@@ -44,7 +44,7 @@
     // where the dead one IS at T: its walks + the knock-backs no later go has folded in
     const liveX = (S, B, T) => posBefore(B, T)[0] + ((knockAt(S, B, T) || {}).dx || 0);
     const hsAt = (S, A, t) => hsStrike(S, A, t);
-    const want54 = (f, pose) => { const M = H.MATRIX; try { return Math.max(40, M.strikePoint(pose, M.famKind(f.fam), f.len ?? M.FLEN[f.fam])[0] - 5); } catch (e) { return 60; } };
+    const want54 = (f, pose) => { const M = H.MATRIX; try { return Math.max(40, M.strikePoint(f.hk ? M.hookPose(pose, f.hk) : pose, M.famKind(f.fam), f.len ?? M.FLEN[f.fam])[0] - 5); } catch (e) { return 60; } };
     // pre (runs before the motion-26 pre hook): each written pin's hold, and the steps the shot itself gives the pinned dead one
     function pre54(S) {
       if (!S.m54) return;

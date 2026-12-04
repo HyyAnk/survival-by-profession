@@ -10486,8 +10486,13 @@
     // behind the fist; the head always leads (pend is ignored). Carried upright: head UP, butt on the floor. Pose pole_hold_off = the
     // hook end jammed into a lunging chest, braced back (hold it off at the pole's length).
     {
-      const PT = 150, PB = -14, PC = (PT + PB) / 2;
+      const PT0 = 150, PB = -14;
+      // H2-E043 pass E4 (2026-12-04, opt-in): `len` (40–240 units past the rear fist; default 150) = a shorter / longer hook — the head
+      // stays at the lead end, same size; a pole pose's slide is scaled with it (lead end = (150 + pslide) × len / 150 = the pose
+      // variant `<pose>~h<len>`'s reachTip, H2_MATRIX.hookPose). No `len` = today's hook, byte for byte.
+      const hookLenE4 = (o) => { const v = o && typeof o === "object" ? +o.len : NaN; return Number.isFinite(v) && v > 0 ? Math.round(Math.max(40, Math.min(240, v))) : PT0; };
       PROPS.boat_hook = (g, o) => {
+        const PT = hookLenE4(o), PC = (PT + PB) / 2;
         const col = (o && o.color) || "#b08a5a", st0 = "#8a9299";
         const R = el("g", {}, g), S = el("g", {}, R);
         pole(S, `M0,${PB} L0,${PT - 4}`, col, 3.2, 1.8);
@@ -10506,10 +10511,10 @@
           let tr, k = 0;
           if (J.aim != null && i === 1) { // a pole technique: along the rear forearm, the head leading
             const ang = Math.atan2(h[1] - e[1], h[0] - e[0]) / D2R - 90 + (cur.rot || 0);
-            tr = `translate(${P(h)}) rotate(${n2(ang)}) scale(${n2(sc)}) translate(0,${n2(J.pslide || 0)})`;
+            tr = `translate(${P(h)}) rotate(${n2(ang)}) scale(${n2(sc)}) translate(0,${n2(PT === PT0 ? J.pslide || 0 : ((J.pslide || 0) * PT) / PT0)})`;
           } else {
             const mode = J.pcarry || cur.carry || "upright";
-            if (mode === "shoulder") { const q = add(J.sh, [1, -3.5]); tr = `translate(${P(q)}) rotate(${n2(-78 + (cur.rot || 0))}) scale(${n2(sc)}) translate(0,${n2(56 - PT)})`; }
+            if (mode === "shoulder") { const q = add(J.sh, [1, -3.5]), fw = PT === PT0 ? 56 : (56 * (PT - PB)) / (PT0 - PB); tr = `translate(${P(q)}) rotate(${n2(-78 + (cur.rot || 0))}) scale(${n2(sc)}) translate(0,${n2(fw - PT)})`; }
             else if (mode === "trail") { const back = PT - PB - 22, th = Math.asin(Math.max(0, Math.min(0.9, -h[1] / back))) / D2R; tr = `translate(${P(h)}) rotate(${n2(-th - 90 + (cur.rot || 0))}) scale(${n2(sc)}) translate(0,${n2(22 - PT)})`; }
             else { k = 1; const tl = cur.tilt ?? 6, foot = -h[1] / Math.cos(tl * D2R) / sc; tr = `translate(${P(h)}) rotate(${n2(tl + (cur.rot || 0))}) scale(${n2(sc)}) translate(0,${n2(Math.min(0, foot - PT))})`; }
           }
@@ -10518,7 +10523,18 @@
           return true;
         };
       };
-      if (H2_MATRIX) H2_MATRIX.WEAPON.boat_hook = { fam: "pole", len: PT };
+      if (H2_MATRIX) H2_MATRIX.WEAPON.boat_hook = { fam: "pole", len: PT0 };
+      // H2-E043 pass E4: the pole pose drawn with a `len` hook — `<pose>~h<len>`, reachTip × len / 150 (pslide kept: the prop scales it).
+      // A pose without the pole geometry (aim + reachTip, pole family / pole_*) or len 150 → the name unchanged.
+      if (H2_MATRIX && !H2_MATRIX.hookPose) H2_MATRIX.hookPose = (name, len) => {
+        const Lh = hookLenE4({ len }); if (Lh === PT0 || typeof name !== "string" || /~h\d/.test(name) || !POSE[name]) return name;
+        const base = name.split("~")[0]; if (!(H2_MATRIX.FAMILY_OF[base] === "pole" || /^pole_/.test(base))) return name;
+        let P0; try { P0 = POSE[name](); } catch (e) { return name; } if (!P0 || P0.aim == null || P0.reachTip == null) return name;
+        const v = `${name}~h${Lh}`;
+        if (!POSE[v]) POSE[v] = (arg) => { const p = POSE[name](arg); return { ...p, reachTip: (p.reachTip * Lh) / PT0 }; };
+        return v;
+      };
+      if (H2_MATRIX && !H2_MATRIX.hookLen) H2_MATRIX.hookLen = (p) => (p && typeof p === "object" && p.type === "boat_hook" && p.len != null ? hookLenE4(p) : null);
       // pole_hold_off: braced back, the boat hook level at chest height, the head ≈ 120 ahead of the rear fist (a chest at arm + pole)
       if (H2_E020P && H2_E020P.pp && !POSE.pole_hold_off) POSE.pole_hold_off = () => H2_E020P.pp({ lean: -14, bob: 6, ht: -2, legs: [{ ik: [26, 0] }, { ik: [-26, 0] }] }, -10, -4, { slide: -30 });
     }

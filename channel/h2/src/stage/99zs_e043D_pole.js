@@ -15,7 +15,7 @@
     const PLUS = { light_pole: 60 }; // how far the pole may slide forward (units): its butt behind the rear fist − a hand width
     const tyD = (p) => (p ? (typeof p === "string" ? p : p.type) : null);
     const propAtD = (A, t) => { let p = A.prop ?? null; for (const q of A.do || []) { if (q.t > t + 1e-6) break; if (q.prop !== undefined) p = q.prop; } return p; };
-    const longD = (A, t) => { const ty = tyD(propAtD(A, t)), M = H.MATRIX, w = ty && M && M.WEAPON[ty]; return w && LONGD.has(w.fam) && ty !== "pitchfork" ? { ty, fam: w.fam, len: w.len } : null; };
+    const longD = (A, t) => { const ty = tyD(propAtD(A, t)), M = H.MATRIX, w = ty && M && M.WEAPON[ty]; if (!(w && LONGD.has(w.fam) && ty !== "pitchfork")) return null; const hk = M.hookLen ? M.hookLen(propAtD(A, t)) : null; /* pass E4: a `len` boat hook */ return hk ? { ty, fam: w.fam, len: hk, k: w.len / hk } : { ty, fam: w.fam, len: w.len }; };
     // pre (runs before the motion-26 / motion-54 pre hooks): the written fits — pins / fends (expanded into strikes by pre26) and strikes
     function preD(S) {
       for (const A of S.list) for (const q of A.do || []) {
@@ -45,11 +45,11 @@
         const ax = posBefore(A, T)[0] + slidesLive54(A, T, hs), bx = posBefore(B, T)[0] + ((knockAt(S, B, T) || {}).dx || 0);
         const gapU = (Math.abs(bx - ax) - 4 * hb) / hs; // to the body's near side
         let tip; try { tip = M.strikePoint(K.pose, M.famKind(f.fam), f.len ?? M.FLEN[f.fam])[0]; } catch (e) { continue; }
-        const plus = PLUS[f.ty] ?? 10, want = gapU - tip, d = Math.round(clamp(want, -110, plus));
+        const plus = PLUS[f.ty] ?? 10, want = gapU - tip, d = Math.round(clamp(want, f.k ? -(f.len - 40) : -110, plus));
         if (Math.abs(want - d) > 3) warn.push(`${A.key}: the ${f.ty} at ${T} needs ${Math.round(want)} units more reach than its hands can slide (${d}) — the gap to ${F.target} is ${Math.round(gapU)} units`);
         if (Math.abs(d) < 2) continue;
         const name = `${K.pose}~r${d}`;
-        if (!POSE[name]) { const src = K.pose; POSE[name] = () => { const p = POSE[src](); return { ...p, pslide: (p.pslide || 0) + d, reachTip: (p.reachTip ?? f.len) + d }; }; }
+        if (!POSE[name]) { const src = K.pose; POSE[name] = () => { const p = POSE[src](); return { ...p, pslide: (p.pslide || 0) + (f.k ? d * f.k : d), reachTip: (p.reachTip ?? f.len) + d }; }; }
         const base = K.pose, t1 = T + Math.max(0.45, F.hold + 0.3);
         q.strike = { ...K, pose: name };
         // the thrust as drawn (its lead-in pose step) and the held thrust (a pin's hold go / pose) keep the same grip

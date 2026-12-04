@@ -853,6 +853,20 @@ redraws on a `badge_light` change; the pole block exports `pp`; fight-gen / reac
   head up, butt on the floor. New pose **`pole_hold_off`**: braced back, the hook level at chest height (≈ 120 units ahead of the rear
   fist) — holding a lunging dead one off at the pole's length: put the dead one's chest ≈ 125 × s px ahead of the hero's feet.
   Jab = strike `{ target, pose: "pole_jab", wind: "pole_jab_wind" }` (reach 110).
+  **Shorter / longer hook (H2-E043 pass E4, 2026-12-04, opt-in, any motion level):** `"prop": { "type": "boat_hook", "len": 90 }` — `len` =
+  units from the rear fist to the head (40–240; default 150 ≈ 2.7 m; 90 ≈ 1.6 m, −40 %). The head stays at the lead end, same size; the
+  butt still 14 behind the fist. Carried upright the butt stays on the floor (the head ≈ head height at 90), on the shoulder the balance
+  point keeps its share of the length, trailed the butt drags on the floor. In a pole pose the pose's slide is scaled with the length
+  (lead end = (150 + pslide) × len / 150), and every blow reaches with that: right before the strikes are built the bearer's pole
+  pose becomes the variant `<pose>~h<len>` (reachTip × len / 150; `H2.MATRIX.hookPose(name, len)`) — the engine's step-in, an `auto` /
+  motion-33 placement (`_sp`), motion 54 pin / fend range, pass D `reach: "fit"` (its slide caps follow the len), fight-gen's spacing and
+  reach-check all read it. An `auto` (or a varied head blow) picked for the 150 hook is re-picked for the short tip's height (never the
+  same blow twice in a row when another meets it). Tip points at 90 (units ahead / above the feet, standing): `pole_up` 112 / −83,
+  `pole_chop` 122 / −81 (standing heads), `pole_thrust` 117 / −72 and `pole_rise` 103 / −71 (neck / a stooped head), `pole_mid` 119 / −58
+  (chest), `pole_low` 125 / −43, `pole_hold_off` 77 / −57 (put the lunging chest ≈ 80 × s px ahead of his feet), drops only ≈ 0.5 m below
+  the deck (`pole_drop` 44 / −29). No `len` = the 150 hook, byte for byte. Code `channel/h2/src/rig/60d_e033_island.js` (prop, `hookPose`,
+  `hookLen`) + `src/stage/99zt_e043E4_hook.js` (the rename) + guarded lines in 99zo / 99zs; demo
+  `episodes/H2-E043_sailor-cruise_zombie/h2/_engine_E4/e4_demo.json` (+ `e4_ep.json`: sh_s1_071 / 075 / 076 with len 90).
 - **`fire_extinguisher { hang: true }`** — carried hanging by its carry handle (black head, lever, gauge, red cylinder, a plain white band,
   the hose down its side), swinging a little with the walk. Without `hang` the old one (along the forearm, swung as a club) is unchanged.
 - **`protein_bar_box`** `{ open?: true, color? (#c9a46a card), band? (#2f8f6a) }` — a small card box held by its top (upright); `open` =

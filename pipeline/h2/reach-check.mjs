@@ -172,7 +172,8 @@ for (const s of shots) {
     // a held tool: its known length, else the smear `tip` the shot gives the swing
     // H2-E023 (2026-10-31): a staff_* pose names its striking end itself (`reachTip`, − = the back end)
     const P0 = K.pose && ctx.H2.POSE[K.pose] ? ctx.H2.POSE[K.pose]() : null, rt = P0 ? P0.reachTip : null;
-    const tl = rt ?? TIP[prop] ?? (prop ? K.tip : null);
+    const hkE4 = prop === "boat_hook" && ctx.H2.MATRIX && ctx.H2.MATRIX.hookLen ? ctx.H2.MATRIX.hookLen(A.cur.prop) : null; // H2-E043 pass E4: a `len` boat hook
+    const tl = rt ?? hkE4 ?? TIP[prop] ?? (prop ? K.tip : null);
     // H2-E029 CQB kit: a blow by one hand (strike / hit `hand`, or a CQB pose's striking hand) reaches only with THAT hand and its own
     // tool: a held combat_knife's real point (short / long), else the pose's reachTip (the club along the gun)
     const sh = K.hand ?? (P0 && P0.cqb ? P0.cqb.hand : null);

@@ -685,6 +685,10 @@ for (const b of beats) {
   // motion 33 (weapon profiles): a blow written by KIND with a long weapon in the striking hand (swing / club / punch with a rod, bar,
   // bat, slasher …) reaches with that weapon's real length (fight matrix WEAPON len): the dead one is spaced for it, the strike carries
   // `tool` (engine step-in, smear, reach-check) — a kick / shove / knee keeps the body's reach
+  // H2-E043 pass E4: a boat hook with `len` (shorter / longer than 150) reaches with its own length — the dead one is spaced for the
+  // pole pose's `~h<len>` variant (the engine strikes with the same variant; an `auto` blow's point recomputed for it)
+  { const HM = H.MATRIX, hk = HM && HM.hookLen ? HM.hookLen(heldBy(A, hand ?? 1, T)) : null;
+    if (hk && typeof reachPose === "string") { const v = HM.hookPose(reachPose, hk); if (v !== reachPose) { reachPose = v; if (z._pick && kind === "auto") z._pick = { ...z._pick, sp: HM.strikePoint(v, HM.famKind("pole"), hk) }; } } }
   let toolLen = null;
   if (!["auto", "blade", "brace", "ground"].includes(kind) && typeof reachPose === "string" && !/kick|shove|knee|stomp|push/.test(reachPose) && H.POSE[reachPose] && H.POSE[reachPose]().reachTip == null) {
     const hh = heldBy(A, hand ?? 1, T), Wt = hh && H.MATRIX && H.MATRIX.WEAPON[hh.type];
