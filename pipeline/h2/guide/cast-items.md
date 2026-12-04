@@ -1475,6 +1475,12 @@ scale `ys`): side view 0.3 (edge-on: a short red nub behind the shoulder blade �
 front view 0.3 with the head on the spine ≈ 0.3 down the torso (hidden behind the body; only the handle shows, diagonal past the opposite
 hip), back view 0.6 with the head 3 off the spine ≈ 0.28 down (the whole axe diagonal over the back, the blade inside the silhouette).
 Demo: `episodes/H2-E043_sailor-cruise_zombie/h2/_engine_E2/e2_demo.json` (shot `E2_axe`).
+**Pass E3 (2026-12-04, same key; supersedes E2 for side / back):** the red head still read as a wing / collar beside the shoulder. Side
+view: the head sits on the spine ≈ 0.34 down the torso INSIDE the torso cut-out (layer `bc`, the front view's clip: hidden behind the
+body), the haft 8° off the spine (back2 16°) so only the handle end trails below the hip at the BACK. Front view unchanged (hidden, the
+handle past the opposite hip). Back view: 20° off vertical, the blade turned down (`ys` −0.3), the head shape centred on the spine ≈ 0.36
+down — inside the body outline, never above the shoulder line. The strap now ends on the haft (prop x 4 → shoulder → x 28), not in the air
+past the handle. Demo: `episodes/H2-E043_sailor-cruise_zombie/h2/_engine_E3/e3_demo.json` (shot `E3_axe`: side ±1, front, back, back2, iris@axe).
 
 Any other slot id draws as `back`. A slotted weapon HIDES only while THAT weapon is in a hand: the hand's prop carries `m21: "<slot>"`
 (the steps set it; a hand prop with no `m21` hides the first slot with the same type — so a plain `prop: "pistol"` empties the hip);

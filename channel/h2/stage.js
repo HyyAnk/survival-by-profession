@@ -58316,8 +58316,14 @@
           const sa = (x) => sheerAt(HR, x), wA = Math.min(sa(x0).b, sa(x1).b) - 4;
           // the canopy walls + the window band as open rings (no lids: a lid would paint over the riders standing inside)
           const ring = (x0, x1, y0, y1, w, o) => { const wt = o.wt ?? w * 0.92, rk = o.rk ?? 0, ra = o.ra ?? 0; return loft([[[x1, y0, w], [x1, y0, -w], [x0, y0, -w], [x0, y0, w]], [[x1 - rk, y1, wt], [x1 - rk, y1, -wt], [x0 + ra, y1, -wt], [x0 + ra, y1, wt]]], ["F", "P", "B", "S"], false); };
-          parts.push({ M: ring(x0, x1, 40, 72, wA, { wt: wA - 2, rk: 6, ra: 4 }), mat: { fill: col, lw: 2.2, noClip: true } });
-          parts.push({ M: ring(x0 + 4, x1 - 6, 72, 104, wA - 2, { wt: wA - 8, rk: 18, ra: 6 }), mat: { fill: gl, flat: true, op: 0.38, lw: 1.6, noClip: true } });
+          // H2-E043 pass E3: each wall / window face is its OWN part (same centre → same depth sort, same order). One part per open ring drew
+          // its ink as the convex hull of every face seen — the forward bulkhead's far corner joined to the near wall's aft corner, so the
+          // canopy read as a second, offset orange hull and black diagonals ran through the windows; now every face is outlined on its own edges
+          // — and the canopy walls take the roof's white (key `wall` = another colour): orange walls on the inset ring read as a second hull above
+          // the real one whatever the yaw; orange = the hull only, white = the cabin
+          const faces = (M) => M.f.map((f, i) => ({ v: M.v, f: [f], fk: [M.fk[i]], c: M.c }));
+          for (const M of faces(ring(x0, x1, 40, 72, wA, { wt: wA - 2, rk: 6, ra: 4 }))) parts.push({ M, mat: { fill: o.wall || W, lw: 2.2, noClip: true } });
+          for (const M of faces(ring(x0 + 4, x1 - 6, 72, 104, wA - 2, { wt: wA - 8, rk: 18, ra: 6 }))) parts.push({ M, mat: { fill: gl, flat: true, op: 0.38, lw: 1.6, noClip: true } });
           parts.push({ M: house(x0 + 10, x1 - 24, 104, K.roofY, wA - 8, { wt: wA - 22, rk: 14, ra: 12 }), mat: { fill: W, lw: 2.2, noClip: true } });
           const lines = [], posts = [];
           for (let i = 0; i <= 7; i++) { const x = lerp(x0 + 14, x1 - 20, i / 7); for (const sd of [1, -1]) posts.push([[x, 72, sd * (wA - 1.5)], [x + 4, 104, sd * (wA - 7.5)]]); }

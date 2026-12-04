@@ -308,13 +308,17 @@ the new kind exists only in 3-D). Demos `episodes/H2-E040_navy-seal_citadel_zomb
 ## H2-E043 pass A — ship + crowd (2026-12-04, no motion level, opt-in)
 Engine `channel/h2/src/stage/99zp_e043a_1ship.js` / `99zp_e043a_2crowd.js` / `99zp_e043a_3acts.js` (+ the `tender` kind and two `_dv43` lines in
 `99w_boats49.js`, two in `20b_vehicles_boats_trains.js`). Demos `episodes/H2-E043_sailor-cruise_zombie/h2/_engine_A/*.json` (REPORT.md there).
-- **Boat kind `tender`** (3-D only) — the ENCLOSED cruise-ship tender: orange hull + canopy walls, a row of windows all round (the riders inside
+- **Boat kind `tender`** (3-D only) — the ENCLOSED cruise-ship tender: orange hull, white canopy walls (pass E3), a row of windows all round (the riders inside
   show through the glass: the helmsman at `helm` reads through the aft windows), white crowned roof, open foredeck (`bow`) + stern deck (`stern`),
-  seats `helm`, `sit1`…`sit8` (inside), `bow`, `stern`; keys `color`, `roof`, `glass`, `boot`. 10 m long: give `s` so a rider matches the plate
+  seats `helm`, `sit1`…`sit8` (inside), `bow`, `stern`; keys `color`, `roof`, `glass`, `boot`, `wall`. 10 m long: give `s` so a rider matches the plate
   (a figure = 100 hull units tall). `{ "type": "boat", "kind": "tender", "id": "t4", "x": 1000, "y": 760, "s": 0.42, "searchlight": true }`.
   Pass E2 (2026-12-04): the two grey foredeck rails lie ON the deck edge (toe rails 1.5 up, 3 in, one line per side sorting on its own
   depth) — raised 8 with no stanchions they floated past the bow's outline as two rods when the boat was angled (yaw). Demo
   `_engine_E2/e2_demo.json` shots `E2_tender_a` / `E2_tender_b`.
+  Pass E3 (2026-12-04): ONE hull — the canopy walls are white (the roof colour; new key `wall` = another colour) and every wall / window
+  face is its own part with its own ink outline. Orange walls on the inset ring, inked as one convex hull per ring (the forward bulkhead's
+  far corner joined to the near wall's aft corner), read as a second offset orange hull with black diagonals through the windows when the
+  boat was angled (H2-E043 sh_s6_006_2). Orange = the hull only. Demo `_engine_E3/e3_demo.json` shots `E3_tender_a` / `E3_tender_b`.
 - **Boat key `searchlight`** (any boat): `true | [[t0, t1]] | { at?: [bx, by, bz] (boat units; default the roof lamp), aim?: [x, y] | [[t, [x, y]], …],
   on?, m? (28 m), angle? (11°), color? ("#fff4d6"), haze? (0.2) }` — a lamp on the cabin roof (the tender draws its lamp housing) and a soft
   visible cone that rides the boat as it bobs; in a `stage.dark` shot also a real `light_beam` (it opens the darkness). Aim keys sweep it.

@@ -14757,8 +14757,13 @@
             // E043 pass E2: the head lies FLAT on the back, so its blade is drawn foreshortened (g.ys = the local-y scale) — edge-on in the
             // side view (a short red nub behind the shoulder blade, not a blade sticking out sideways at shoulder height), hidden behind the
             // torso in the front view (only the handle shows, diagonal past the opposite hip), a touch lower and inside the silhouette from the back
-            if (side) { ang = upA + (two ? 20 : -20); g.hd = at(J.sh, two ? -5.6 : -4.4, 5.2); g.ys = 0.3; }
-            else { const d0 = (front ? 1 : -1) * (two ? -1 : 1); ang = d0 > 0 ? -128 : -52; const hs = Math.sign(Math.cos(ang * D2R)) || 1; g.hd = at(lerpP(J.sh, J.hip, front ? 0.3 : 0.28), front ? 0 : hs * 3, 0); g.ys = front ? 0.3 : 0.6; }
+            // E043 pass E3: the red head still showed as a wing / collar past the shoulder — side view: the head sits low on the spine inside the
+            // torso cut-out (layer "bc": hidden behind the body), the haft nearly along the spine so only the handle end trails below the hip at the
+            // back; back view: the axe lies across the back at 20° off vertical, the blade turned down toward the spine (ys < 0), the head shape
+            // centred on the spine a third down the torso (inside the body outline, never above the shoulder line)
+            if (side) { ang = upA + (two ? 16 : 8); g.hd = at(lerpP(J.sh, J.hip, 0.34), two ? -2.6 : -1.4, 0); g.ys = 0.3; g.layer = "bc"; }
+            else if (front) { const d0 = two ? -1 : 1; ang = d0 > 0 ? -128 : -52; g.hd = at(lerpP(J.sh, J.hip, 0.3), 0, 0); g.ys = 0.3; }
+            else { const d0 = two ? 1 : -1; ang = d0 > 0 ? -110 : -70; g.ys = -0.3; g.hd = sub(at(lerpP(J.sh, J.hip, 0.36), 0, 0), mul(R21([0, -3.4 * g.ys], ang), sc)); }
             g.low = true;
           }
         }
@@ -14766,6 +14771,7 @@
         if (g.low) c = sub(g.hd, mul(R21([36 - mid, 3 * g.ys], ang), sc)); // local x 36 = the haft under the axe head (y foreshortened, pass E2)
         Object.assign(g, { c, ang, mid, grip: add(c, mul(R21([-mid, g.low ? 3 * g.ys : 3], ang), sc)), gripAng: ang });
         g.s1 = add(c, mul(R21([18 - mid, 1.4], ang), sc)); g.s0 = add(c, mul(R21([-10.5 - mid, 0.6], ang), sc));
+        if (g.low) { g.s1 = add(c, mul(R21([28 - mid, 0], ang), sc)); g.s0 = add(c, mul(R21([4 - mid, 0], ang), sc)); } // E043 pass E3: the strap ends ON the haft (gun's sling points hung in the air past the handle end)
         const stock = add(c, mul(R21([-12 - mid, 0], ang), sc)), sg = Math.sign(stock[0] - c[0]) || 1;
         if (side) g.strap = `M${P(g.s0)} L${P(at(J.sh, 1.4, 0.6))} L${P(g.s1)}`;
         else if (front && g.layer === "bc") g.strap = `M${P(at(J.sh, sg * 6.4, 0.8))} L${P(at(J.hip, -sg * 6.6, -1.5))}`;
