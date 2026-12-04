@@ -75,7 +75,7 @@ never Read a whole guide module, shots.json, part file or engine source — use 
 Token pass 4 (2026-12-01): a shot = `node pipeline/h2/shot-inspect.mjs <ep> <ids>`, edited with Edit (no `node -e` / `python << EOF` patches);
 JSON is written compact-pretty (`writeJson`, `json-compact.mjs`); `part-gates --file <fragment>` now runs fight-read / carry / pop-check too.
 Gate-fix pass (2026-12-03, gate runs + fix loops ≈ 25 % of tokens): the first failing `part-gates` → re-run ONCE with `--fix` (fixers unpop · unthrough ·
-unread · unslow · unjig · unidle, then every gate), hand-fix only the rest in batches; `guide/fights-combat.md` "Gate fixers".
+unread · unslow · unjig · unidle · untempo · unreach · unjump, then every gate), hand-fix only the rest in batches; `guide/fights-combat.md` "Gate fixers".
 
 **Engine source (2026-11-22, Gói 3): edit the modules in `channel/h2/src/rig/` + `src/stage/` (manifest.json), then
 `node pipeline/run.mjs h2-bundle` rebuilds `rig.js` / `stage.js` — NEVER edit the two dists by hand (the next bundle wipes it; `run.mjs build`

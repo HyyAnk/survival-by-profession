@@ -48,7 +48,7 @@ The bar: `pipeline/h2/guide/action-detail.md` (owner 2026-11-19: "mass kills and
    read your fragment over the part files, as join-parts will splice it — token pass 4) · director + the kit gates, only problems printed;
    `--only <name>` to re-run one while fixing; never call them one by one) — all clean, or each kept line explained.
    **Gate-fix pass (2026-12-03, fight agents ran gates a median 21×):** the first time it fails, run it ONCE with `--fix` (same `--file`):
-   unpop · unthrough · unread (OVERLAP / SKATE / FLIP / RUSH) · unslow · unjig · unidle (IDLE) write the fragment, then every gate re-runs.
+   unpop · unthrough · unread (OVERLAP / SKATE / FLIP / RUSH) · unslow · unjig · unidle (IDLE) · untempo (LATE / START / GAP) · unreach (reach-check) · unjump (carry JUMP) write the fragment, then every gate re-runs.
    Hand-fix only what is left, in batches (one gate run per batch, not per edit); never loop `--fix`; preview the changed shots once.
    **One way only — generator first, then the JSON (2026-12-03):** get the blocking right in `<ID>_gen.mjs` first; `--fix` then writes
    `_fight_<ID>.json`, and from that moment every change is an **Edit on the JSON** (find the shot with `shot-inspect.mjs … --file`) —

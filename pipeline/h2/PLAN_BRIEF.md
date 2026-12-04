@@ -39,7 +39,7 @@ clean in part-gates. Never `hidden` + `show` / `hide` inside the picture: the de
 `exit: { into: "crowd" }`), else out of a painted-open door / from behind a cut-out / running in from off-frame (`guide/everyday-acting.md`
 "Entrances and exits"). Fixers (dry run, then `--write`): `node pipeline/h2/unpop.mjs <ep> --parts N` (POPIN / VANISH), `unslow.mjs` (SLOW),
 `unjig.mjs` (JITTER) — re-run part-gates after. **Gate-fix pass (2026-12-03): the first time part-gates fails, run it ONCE with `--fix`**
-(`node pipeline/h2/part-gates.mjs <ep> --part N --fix`: unpop · unthrough THROUGH · unread OVERLAP/SKATE/FLIP/RUSH · unslow · unjig · unidle IDLE
+(`node pipeline/h2/part-gates.mjs <ep> --part N --fix`: unpop · unthrough THROUGH · unread OVERLAP/SKATE/FLIP/RUSH · unslow · unjig · unidle IDLE · untempo LATE/START/GAP · unreach (reach-check) · unjump JUMP
 write the part, then every gate re-runs); hand-fix only what is left, in batches. Never loop `--fix`; preview the changed shots once.
 **Engine gaps (2026-12-03):** the episode's `h2/engine_gaps.md` (pre-plan scan, `GAP_SCAN_BRIEF.md`) lists what was added for it — use it.
 A gap the scan missed never stops the part: stage the closest honest stand-in, put `"gap": "<what is missing>"` on the shot, name it in

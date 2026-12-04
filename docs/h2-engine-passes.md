@@ -442,7 +442,7 @@ Built on branch `e042-engine` for `H2-E042` (`Outlaw Biker`); 100 % opt-in (new 
   wind-up → its start `x` → a held spot (`step: false` + the attacker placed by the contact frame) → the dead target's `go` / start; same
   ground line (y) for a target on another foot line; never outside the walk area / across an obstacle / in a take. Measured in the engine
   (shot copies with `stage.vseed`), verified against fight-read / carry / action-detail / threat-check / fight-variety / fight-tempo.
-  Guide `pipeline/h2/guide/fights-combat.md` "Gate fixers"; part-gates wiring (main session): reach-check rows have no ALL-CAPS code.
+  Guide `pipeline/h2/guide/fights-combat.md` "Gate fixers"; wired in part-gates `--fix` (FIXERS `codes: ["*"]`: reach-check rows have no ALL-CAPS code, it runs whenever the gate fails).
 - Proof (H2-E043 copy `episodes/_fixtest_unreach`, deleted after): reach-check F11 10 → 2, F12 4 → 1 (a gunfire bore), the pre-unslow F06
   12 → 9; part-gates otherwise identical before → after (F11 / F12 clean but for reach-check, F06 the same fight-read / action-detail /
   fight-tempo rows). ≈ 35–120 s per fragment.

@@ -147,17 +147,24 @@ const FIXERS = [
   { name: "unslow", gate: "fight-read", codes: ["SLOW"] },
   { name: "unjig", gate: "fight-read", codes: ["JITTER"] },
   { name: "unidle", gate: "action-detail", codes: ["IDLE"] },
+  // 2026-12-04 (step 3 of the build-cost review: the most-failed rows without a fixer in 12 days of part-gates runs)
+  { name: "untempo", gate: "fight-tempo", codes: ["LATE", "START", "GAP"], passCodes: true },
+  { name: "unreach", gate: "reach-check", codes: ["*"] }, // reach-check rows carry no ALL-CAPS code: runs whenever the gate fails
+  { name: "unjump", gate: "carry", codes: ["JUMP"] },
 ];
 const fixLines = [];
 if (flag("--fix")) {
   const target = opt("--file") ? ["--file", FILE] : ["--part", partN];
   // gate name → the ALL-CAPS codes of its failing rows
   const codesNow = () => { const m = {}; for (const r of results) { if (!(r.status !== 0 || (r.g.ok && !r.g.ok.test(r.stdout)))) continue; const set = (m[r.g.name] = new Set());
-    for (const l of lines(r.stdout)) { const c = l.trim().split(/\s+/).find((w) => /^[A-Z][A-Z_]{2,}$/.test(w)); if (c) set.add(c); } } return m; };
+    for (const l of lines(r.stdout)) {
+      // summary lines name every code ("1 boundary problem(s) (POP / JUMP / …)", "[hh:mm:ss] carry …: POP 1 · SKIP 1") — never a trigger
+      if (/boundary problem\(s\)|^\[\d|fight-read:|fight-tempo:/.test(l.trim()) && !/^\[[\d:]+\]\s+[A-Z_]{3,}\s/.test(l.trim())) continue;
+      const c = l.trim().replace(/^\[[\d:]+\]\s+/, "").split(/\s+/).find((w) => /^[A-Z][A-Z_]{2,}$/.test(w)); if (c) set.add(c); } } return m; };
   const done = new Set(); // "fixer:CODE" already tried
   const fixRound = async (codes) => { let ran = 0;
     for (const F of FIXERS) {
-      const have = codes[F.gate] || new Set(), want = F.codes.filter((c) => have.has(c) && !done.has(`${F.name}:${c}`));
+      const have = codes[F.gate] || new Set(), want = F.codes[0] === "*" ? (codes[F.gate] && !done.has(`${F.name}:*`) ? ["*"] : []) : F.codes.filter((c) => have.has(c) && !done.has(`${F.name}:${c}`));
       if (!want.length) continue;
       for (const c of want) done.add(`${F.name}:${c}`);
       const script = path.join(HERE, `${F.name}.mjs`);
