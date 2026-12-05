@@ -194,3 +194,10 @@ groan" (a hull sliding down greased ways). FOLEY_V unchanged.
 Chained into `H2Stage.E043A.events` (existing kit groups only): `count_shells` → `rs-cuff-click` per shell · `strap_hang` → `rs-rope-creak` ·
 `hand_flares` `lit` → `match-strike` + `e40-flare-hiss` · `hand_pump` (painted lever) → `lift-jolt-clank` per stroke · `bed_frame` → `cp-scrape-metal`
 (lift) + `wire-twist` per tie. `free { by: "hand" }` → the restraints events (`rope_creak`, `rope_knot`).
+
+## H2-E045 pass B (2026-12-05)
+`H2Stage.E045B.events` chained into `H2Stage.E039B.events` (foley.mjs unchanged, existing kit groups, no new sounds; nothing unless a shot
+uses `suspension_bridge`): a loaded bridge (load ≥ 0.4) → `rs-rope-creak` every ≈ 2.8 s until the first snap · each cable snap (and the
+implied one at `fall`) → `chain-snap-taut` + `stack-groan` (the deck rolling) · `fall` → `dust-rumble` (its src includes "bridge-collapse").
+The fire kill of a `crowd_sea` is heard through its fuel sheet (`ignite`, `fire-bed`). SFX fill wanted: "steel-cable-snap-whip" (a big
+cable parting with a whip crack), "rope-bridge-creak-loaded", "wind-gorge-gust".

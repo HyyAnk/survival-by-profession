@@ -116,3 +116,18 @@ so a hand-placed explosion / crackle ambience is never doubled.
 - The thrown landing is on the ground at the actor's own depth (no walls / rails stop the flight); a blast next to stairs throws along
   the flat — give `blast: false` and stage it by hand there.
 - The aftermath carries on ONE plate; it does not follow a cut to another angle of the place.
+
+## smoke_path / fog_bank from below (H2-E045 pass B, 2026-12-05, no motion level, opt-in)
+Module `channel/h2/src/stage/99t_e045b_3smoke.js`; demo `episodes/H2-E045_parish-priest-shrine_zombie/h2/_engine_B/b_smoke.json`.
+- **`smoke_path { path: [[x, y], …] (the route the smoke's head travels: from the fire UP the cliff face into the window), from?: [[x, y], …]
+  (the fire line: plumes rise from it into the stream's foot), at? (0), speed? (px/s, 140), w? (px at the foot, 150), grow? (1.8 × at the
+  head), density? (0.85), color? ("#3d3936"), edge? (halo, "#262322"), reverse?: { at, to: [[x, y], …], speed? } (the wind swings round:
+  the stream bends at its head and pours along `to` — back down into the grotto / the conduit), fill?: "<room_smoke id>" (that
+  room_smoke's `at` is set to the moment the head arrives at the end of the route: the grate view fills, then the coughing), until?, fade?
+  (3), front?: true }`** — a thick soft stream of billows flowing along the route, swelling as it climbs, thinning at the head. Behind the
+  figures by default. Give the fire under it `smoke: false` (path_fire / fuel_sheet) so the two columns don't double.
+  `H2Stage.E045B.smokeArrive(o)` = the arrival time. Day 27 camera I / the grotto: the 45 m fire line = `path_fire`, this stream up the
+  face; the inside = `room_smoke` with `fill` naming it.
+- **`fog_bank { from: "below", edge? (y: the rim / col edge it comes up over; default `bottom`), top? (y it climbs to, 300), at?, dur? (6),
+  density?, until? / fade? }`** — the cloud rises from below the edge with a billowing top, the far layers first, and spills over toward
+  the camera (the layers still sort with the figures: a figure behind more layers greys out). Day 47 the cloud coming up over the col.
