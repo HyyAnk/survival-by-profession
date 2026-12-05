@@ -287,6 +287,14 @@
       "agnes": { "name": "Agnes", "style": "curly_bun", "color": "#eeeae2", "episode": "H2-E043" },
       "ines": { "name": "Ines", "style": "sleek_bob", "color": "#c9ccd0", "episode": "H2-E043" },
       "ship_s_doctor": { "name": "Ship's doctor", "style": "high_ponytail", "color": "#a8a59e", "episode": "H2-E043" }
+    },
+    "H2-E045": {
+      "ilse_varden": { "name": "Ilse Varden", "style": "low_bun", "color": "#cbbd98", "episode": "H2-E045" },
+      "wynne": { "name": "Wynne", "style": "long_braid", "color": "#b4441f", "episode": "H2-E045" },
+      "lotte": { "name": "Lotte", "style": "twin_buns", "color": "#6b4a2f", "episode": "H2-E045" },
+      "hedwig": { "name": "Hedwig", "style": "curly_puff", "color": "#efece6", "episode": "H2-E045" },
+      "imogen_pask": { "name": "Imogen Pask", "style": "fringe_bob", "color": "#4a3222", "episode": "H2-E045" },
+      "bea": { "name": "Bea", "style": "curly_cloud", "color": "#a0703c", "episode": "H2-E045" }
     }
   }
 }

@@ -9615,6 +9615,886 @@
           "color": "#6a2a35"
         }
       ]
+    },
+    "zaw_pil_a": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "messy_short",
+        "color": "#3b2a20"
+      },
+      "body": [
+        {
+          "type": "polo",
+          "color": "#6a8fb5"
+        },
+        {
+          "type": "scarf",
+          "color": "#e0b13a"
+        }
+      ]
+    },
+    "zaw_pil_b": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "bob",
+        "color": "#6b4a2f"
+      },
+      "body": [
+        {
+          "type": "dress",
+          "color": "#c8504a"
+        }
+      ]
+    },
+    "zaw_pil_c": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "bald",
+        "color": ""
+      },
+      "body": [
+        {
+          "type": "work_shirt",
+          "color": "#e0d6b8",
+          "rolled": true
+        },
+        {
+          "type": "scarf",
+          "color": "#2f5d9a"
+        }
+      ]
+    },
+    "zaw_pil_d": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "ponytail",
+        "color": "#c99a52"
+      },
+      "body": [
+        {
+          "type": "jersey",
+          "color": "#f2efe6"
+        }
+      ]
+    },
+    "zaw_pil_e": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "long_straggly",
+        "color": "#4a423b"
+      },
+      "body": [
+        {
+          "type": "dress",
+          "color": "#3f7f86"
+        }
+      ]
+    },
+    "zaw_pil_f": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "curly",
+        "color": "#1b1b1b"
+      },
+      "body": [
+        {
+          "type": "polo",
+          "color": "#b5542a"
+        }
+      ]
+    },
+    "zaw_pil_g": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "wispy",
+        "color": "#d9d6cc"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#a59f8a",
+          "length": "jacket"
+        },
+        {
+          "type": "scarf",
+          "color": "#f2efe6"
+        }
+      ]
+    },
+    "zaw_pil_h": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "bob",
+        "color": "#2b2b2b"
+      },
+      "body": [
+        {
+          "type": "jersey",
+          "color": "#d97aa6"
+        }
+      ]
+    },
+    "zaw_pil_i": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "headwear": [
+        {
+          "type": "straw_hat",
+          "color": "#d8c48a"
+        }
+      ],
+      "body": [
+        {
+          "type": "polo",
+          "color": "#e8e2d0"
+        }
+      ]
+    },
+    "zaw_pil_j": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "messy_short",
+        "color": "#6b4a2f"
+      },
+      "body": [
+        {
+          "type": "polo",
+          "color": "#5a7a4a"
+        },
+        {
+          "type": "shorts",
+          "color": "#8a7a5a"
+        }
+      ]
+    },
+    "zaw_pil_k": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "strands",
+        "color": "#4a423b"
+      },
+      "body": [
+        {
+          "type": "dress",
+          "color": "#e0b13a"
+        }
+      ]
+    },
+    "zaw_pil_l": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "slick_back",
+        "color": "#5a4a3a"
+      },
+      "body": [
+        {
+          "type": "work_shirt",
+          "color": "#7a8aa5",
+          "rolled": true
+        },
+        {
+          "type": "scarf",
+          "color": "#c8504a"
+        }
+      ]
+    },
+    "zaw_sick_a": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "wispy",
+        "color": "#c9c6bf"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#a9c8e0",
+          "length": "coat"
+        }
+      ]
+    },
+    "zaw_sick_b": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "long_straggly",
+        "color": "#8a8580"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#a9c8e0",
+          "length": "coat"
+        }
+      ]
+    },
+    "zaw_sick_c": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "bald",
+        "color": ""
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#a9c8e0",
+          "length": "coat"
+        }
+      ]
+    },
+    "zaw_sick_d": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "bob",
+        "color": "#a8a59e"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#a9c8e0",
+          "length": "coat"
+        }
+      ]
+    },
+    "zaw_sick_e": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "messy_short",
+        "color": "#5a4a3a"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#a9c8e0",
+          "length": "coat"
+        }
+      ]
+    },
+    "zaw_bearer_a": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "messy_short",
+        "color": "#6b4a2f"
+      },
+      "body": [
+        {
+          "type": "polo",
+          "color": "#f4f2ec"
+        },
+        {
+          "type": "wrist_tape",
+          "hand": 0,
+          "color": "#d0202e"
+        }
+      ]
+    },
+    "zaw_bearer_b": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "ponytail",
+        "color": "#3b2a20"
+      },
+      "body": [
+        {
+          "type": "polo",
+          "color": "#f4f2ec"
+        },
+        {
+          "type": "wrist_tape",
+          "hand": 0,
+          "color": "#d0202e"
+        }
+      ]
+    },
+    "zaw_police_a": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "headwear": [
+        {
+          "type": "police_cap",
+          "color": "#1f2b48"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#1f2b48",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zaw_police_b": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "buzz",
+        "color": "#2b2b2b"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#1f2b48",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zaw_police_c": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "hair": {
+        "style": "ponytail",
+        "color": "#6b4a2f"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#1f2b48",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zaw_police_d": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "ashwell",
+      "headwear": [
+        {
+          "type": "police_cap",
+          "color": "#1f2b48"
+        }
+      ],
+      "hair": {
+        "style": "messy_short",
+        "color": "#a0703c"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#1f2b48",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zmr_anorak_red": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "mountain",
+      "hair": {
+        "style": "messy_short",
+        "color": "#3b2a20"
+      },
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#b03a2e"
+        }
+      ]
+    },
+    "zmr_anorak_blue": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "mountain",
+      "hair": {
+        "style": "ponytail",
+        "color": "#c99a52"
+      },
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#2f6fa0"
+        },
+        {
+          "type": "backpack",
+          "color": "#4a4f56"
+        }
+      ]
+    },
+    "zmr_hiker_a": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "mountain",
+      "headwear": [
+        {
+          "type": "bucket_hat",
+          "color": "#8a7a52"
+        }
+      ],
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#c0602a"
+        },
+        {
+          "type": "backpack",
+          "color": "#5a5f6a"
+        }
+      ]
+    },
+    "zmr_hiker_b": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "mountain",
+      "hair": {
+        "style": "buzz",
+        "color": "#6b4a2f"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#4a6a3a",
+          "length": "jacket"
+        },
+        {
+          "type": "backpack",
+          "color": "#8a3b2a"
+        }
+      ]
+    },
+    "zmr_hiker_c": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "mountain",
+      "hair": {
+        "style": "bob",
+        "color": "#3b2a20"
+      },
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#3f7f86"
+        }
+      ]
+    },
+    "zmr_coach_a": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "mountain",
+      "hair": {
+        "style": "wispy",
+        "color": "#d9d6cc"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#b8a888",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zmr_coach_b": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "mountain",
+      "hair": {
+        "style": "bob",
+        "color": "#8a8580"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#6a4a5a",
+          "length": "coat"
+        }
+      ]
+    },
+    "zmr_coach_c": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "mountain",
+      "hair": {
+        "style": "bald",
+        "color": ""
+      },
+      "body": [
+        {
+          "type": "polo",
+          "color": "#7a8aa5"
+        }
+      ]
+    },
+    "zmr_coach_d": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "mountain",
+      "hair": {
+        "style": "long_straggly",
+        "color": "#5a4a3a"
+      },
+      "body": [
+        {
+          "type": "dress",
+          "color": "#5a6b8a"
+        }
+      ]
+    },
+    "zmr_local": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "mountain",
+      "headwear": [
+        {
+          "type": "flat_cap",
+          "color": "#5a5048"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#6b5a3a",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zawv_pil_a": {
+      "kind": "human",
+      "where": "ashwell",
+      "hair": {
+        "style": "messy_short",
+        "color": "#3b2a20"
+      },
+      "body": [
+        {
+          "type": "polo",
+          "color": "#6a8fb5"
+        },
+        {
+          "type": "scarf",
+          "color": "#e0b13a"
+        }
+      ]
+    },
+    "zawv_pil_b": {
+      "kind": "human",
+      "where": "ashwell",
+      "hair": {
+        "style": "bob",
+        "color": "#6b4a2f"
+      },
+      "body": [
+        {
+          "type": "dress",
+          "color": "#c8504a"
+        }
+      ]
+    },
+    "zawv_pil_c": {
+      "kind": "human",
+      "where": "ashwell",
+      "hair": {
+        "style": "bald",
+        "color": ""
+      },
+      "body": [
+        {
+          "type": "work_shirt",
+          "color": "#e0d6b8",
+          "rolled": true
+        },
+        {
+          "type": "scarf",
+          "color": "#2f5d9a"
+        }
+      ]
+    },
+    "zawv_pil_d": {
+      "kind": "human",
+      "where": "ashwell",
+      "hair": {
+        "style": "ponytail",
+        "color": "#c99a52"
+      },
+      "body": [
+        {
+          "type": "jersey",
+          "color": "#f2efe6"
+        }
+      ]
+    },
+    "zawv_pil_e": {
+      "kind": "human",
+      "where": "ashwell",
+      "hair": {
+        "style": "long_straggly",
+        "color": "#4a423b"
+      },
+      "body": [
+        {
+          "type": "dress",
+          "color": "#3f7f86"
+        }
+      ]
+    },
+    "zawv_pil_f": {
+      "kind": "human",
+      "where": "ashwell",
+      "hair": {
+        "style": "curly",
+        "color": "#1b1b1b"
+      },
+      "body": [
+        {
+          "type": "polo",
+          "color": "#b5542a"
+        }
+      ]
+    },
+    "zawv_pil_g": {
+      "kind": "human",
+      "where": "ashwell",
+      "hair": {
+        "style": "wispy",
+        "color": "#d9d6cc"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#a59f8a",
+          "length": "jacket"
+        },
+        {
+          "type": "scarf",
+          "color": "#f2efe6"
+        }
+      ]
+    },
+    "zawv_pil_h": {
+      "kind": "human",
+      "where": "ashwell",
+      "hair": {
+        "style": "bob",
+        "color": "#2b2b2b"
+      },
+      "body": [
+        {
+          "type": "jersey",
+          "color": "#d97aa6"
+        }
+      ]
+    },
+    "zawv_pil_i": {
+      "kind": "human",
+      "where": "ashwell",
+      "headwear": [
+        {
+          "type": "straw_hat",
+          "color": "#d8c48a"
+        }
+      ],
+      "body": [
+        {
+          "type": "polo",
+          "color": "#e8e2d0"
+        }
+      ]
+    },
+    "zawv_pil_j": {
+      "kind": "human",
+      "where": "ashwell",
+      "hair": {
+        "style": "messy_short",
+        "color": "#6b4a2f"
+      },
+      "body": [
+        {
+          "type": "polo",
+          "color": "#5a7a4a"
+        },
+        {
+          "type": "shorts",
+          "color": "#8a7a5a"
+        }
+      ]
+    },
+    "zawv_pil_k": {
+      "kind": "human",
+      "where": "ashwell",
+      "hair": {
+        "style": "strands",
+        "color": "#4a423b"
+      },
+      "body": [
+        {
+          "type": "dress",
+          "color": "#e0b13a"
+        }
+      ]
+    },
+    "zawv_pil_l": {
+      "kind": "human",
+      "where": "ashwell",
+      "hair": {
+        "style": "slick_back",
+        "color": "#5a4a3a"
+      },
+      "body": [
+        {
+          "type": "work_shirt",
+          "color": "#7a8aa5",
+          "rolled": true
+        },
+        {
+          "type": "scarf",
+          "color": "#c8504a"
+        }
+      ]
+    },
+    "zawv_sick": {
+      "kind": "human",
+      "where": "ashwell",
+      "hair": {
+        "style": "wispy",
+        "color": "#c9c6bf"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#a9c8e0",
+          "length": "coat"
+        }
+      ]
+    },
+    "zawv_sick_b": {
+      "kind": "human",
+      "where": "ashwell",
+      "hair": {
+        "style": "bob",
+        "color": "#a8a59e"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#a9c8e0",
+          "length": "coat"
+        }
+      ]
+    },
+    "zawv_volunteer": {
+      "kind": "human",
+      "where": "ashwell",
+      "hair": {
+        "style": "curly",
+        "color": "#3b2a20"
+      },
+      "body": [
+        {
+          "type": "polo",
+          "color": "#f4f2ec"
+        },
+        {
+          "type": "wrist_tape",
+          "hand": 0,
+          "color": "#d0202e"
+        }
+      ]
+    },
+    "zawv_hotel_robe": {
+      "kind": "human",
+      "where": "hotel",
+      "hair": {
+        "style": "slick_back",
+        "color": "#5a4a3a"
+      },
+      "body": [
+        {
+          "type": "robe",
+          "color": "#f4f2ec"
+        }
+      ]
+    },
+    "zawv_hotel_robe_b": {
+      "kind": "human",
+      "where": "hotel",
+      "hair": {
+        "style": "bob",
+        "color": "#c99a52"
+      },
+      "body": [
+        {
+          "type": "robe",
+          "color": "#f4f2ec"
+        }
+      ]
+    },
+    "zawv_hotel_linen": {
+      "kind": "human",
+      "where": "hotel",
+      "hair": {
+        "style": "wispy",
+        "color": "#d9d6cc"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#d8cfb8",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zawv_hotel_dress": {
+      "kind": "human",
+      "where": "hotel",
+      "hair": {
+        "style": "ponytail",
+        "color": "#2b2b2b"
+      },
+      "body": [
+        {
+          "type": "dress",
+          "color": "#2f5d9a"
+        }
+      ]
+    },
+    "zawv_hotel_staff": {
+      "kind": "human",
+      "where": "hotel",
+      "hair": {
+        "style": "messy_short",
+        "color": "#2b2b2b"
+      },
+      "body": [
+        {
+          "type": "waistcoat",
+          "color": "#2b2b2b"
+        }
+      ]
     }
   },
   "crowd_mix": {
@@ -11025,6 +11905,108 @@
       "zlrv_tux",
       "zlrv_blazer",
       "zlrv_fleece"
+    ],
+    "ashwell_pilgrims": [
+      "zaw_pil_a",
+      "zaw_pil_b",
+      "zaw_pil_c",
+      "zaw_pil_d",
+      "zaw_pil_e",
+      "zaw_pil_f",
+      "zaw_pil_g",
+      "zaw_pil_h",
+      "zaw_pil_i",
+      "zaw_pil_j",
+      "zaw_pil_k",
+      "zaw_pil_l",
+      "zaw_pil_a",
+      "zaw_pil_b",
+      "zaw_sick_a",
+      "zaw_bearer_a",
+      "z_plain"
+    ],
+    "ashwell_sick": [
+      "zaw_sick_a",
+      "zaw_sick_b",
+      "zaw_sick_c",
+      "zaw_sick_d",
+      "zaw_sick_e",
+      "zaw_bearer_a",
+      "zaw_bearer_b",
+      "zaw_sick_a",
+      "zaw_sick_c",
+      "zaw_pil_g",
+      "zaw_pil_b"
+    ],
+    "ashwell_police": [
+      "zaw_police_a",
+      "zaw_police_b",
+      "zaw_police_c",
+      "zaw_police_d",
+      "zaw_police_a",
+      "zaw_police_b"
+    ],
+    "mountain_road": [
+      "zmr_anorak_red",
+      "zmr_anorak_blue",
+      "zmr_hiker_a",
+      "zmr_hiker_b",
+      "zmr_hiker_c",
+      "zmr_coach_a",
+      "zmr_coach_b",
+      "zmr_coach_c",
+      "zmr_coach_d",
+      "zmr_local",
+      "zaw_pil_a",
+      "zaw_pil_e",
+      "zaw_pil_i",
+      "z_plain"
+    ],
+    "ashwell_procession": [
+      "zawv_pil_a",
+      "zawv_pil_b",
+      "zawv_pil_c",
+      "zawv_pil_d",
+      "zawv_pil_e",
+      "zawv_pil_f",
+      "zawv_pil_g",
+      "zawv_pil_h",
+      "zawv_pil_i",
+      "zawv_pil_j",
+      "zawv_pil_k",
+      "zawv_pil_l",
+      "zawv_pil_a",
+      "zawv_pil_b",
+      "zawv_pil_d",
+      "zawv_sick",
+      "zawv_volunteer"
+    ],
+    "ashwell_survivors": [
+      "zawv_pil_a",
+      "zawv_pil_b",
+      "zawv_pil_c",
+      "zawv_pil_d",
+      "zawv_pil_e",
+      "zawv_pil_f",
+      "zawv_pil_g",
+      "zawv_pil_h",
+      "zawv_pil_i",
+      "zawv_pil_j",
+      "zawv_pil_k",
+      "zawv_pil_l",
+      "zawv_sick",
+      "zawv_sick_b",
+      "zawv_volunteer",
+      "zawv_hotel_robe"
+    ],
+    "ashwell_hotel": [
+      "zawv_hotel_robe",
+      "zawv_hotel_robe_b",
+      "zawv_hotel_linen",
+      "zawv_hotel_dress",
+      "zawv_hotel_staff",
+      "zawv_pil_i",
+      "zawv_pil_d"
     ]
   },
   "motion": {
@@ -11068,5 +12050,6 @@
   "note_calloway": "H2-E040 (Navy SEAL, Northgate Citadel, 2026-11-25): zcl_* = the dead of Calloway — office shirts + torn ties, nightwear (robe, pyjamas, nightdress), solid orange / yellow work vests (tabard), garrison soldiers in solid olive (no camo), refugees in coats / blankets / bags; zcl_wet_* = the same dripping with weed (river bed, canal, flooded underpass, shallows). Mixes \"calloway_city\" (the city), \"calloway_citadel\" (the walls, ramp, kill lane, tents, yards), \"calloway_water\" (in the water). zclv_* = the LIVING (kind human, white heads): \"calloway_refugees\" (the tent city, the lines at the landing zones) and \"calloway_garrison\" (olive soldiers). At most three items each, solid colours, no text / badges / stripes.",
   "note_copperbend": "H2-E037 v02 (Electrician, Walmart Supercenter #2217, Copper Bend, 2026-11-29): zcb_* = the dead of Copper Bend — Black Friday shoppers in solid winter coats / puffers, store staff in the plain solid BLUE vest (tabard, no text / logo / name tag), townspeople, truckers in solid colours (no plaid), solid orange hi-vis (no stripes), farmers in overalls, dam workers in YELLOW / ORANGE hard hats (never white = You). Mixes \"copperbend_store\" (the store, Day 0–30), \"copperbend_town\" (the river road, Alder, the overpass, the interstate), \"copperbend_dam\" (the dam, switchyard, powerhouse), \"copperbend_stockers\" (the five night stockers in receiving, Day 7). zcbv_* = the LIVING (kind human, white heads): \"blackfriday_shoppers\" (the Day 0 crowd in the lot / at the doors). At most three items each, solid colours.",
   "note_aurelia": "H2-E041 (Flight Attendant, Aurelia 618 → Hollin Ridge → Carrick Hill, 2026-12-01): zau_* = the dead of the jet — passengers in plain travel clothes (hoodies, coats, neck pillows, the airline's blue-grey blankets) + a few crew in solid navy; zhr_* = the townspeople of Hollin + the base's soldiers in SOLID olive (no camo); zck_* = Carrick's townspeople, airport ground staff in solid hi-vis yellow / orange (NO reflective bands), check-in staff, kitchen staff in white (hats, aprons, hairnets). Mixes \"aurelia_cabin\" (inside the jet), \"hollin_plateau\" (round the jet, the runway, the base, the plateau road), \"carrick_hill\" (the town, the hill, the apron, the white jet), \"carrick_kitchen\" (the catering building). zauv_* / zhrv_* = the LIVING (kind human, white heads): \"aurelia_passengers\" (the upper deck) and \"hollin_soldiers\" (far figures at the gate). At most three items each, solid colours, no text / badges / stripes.",
-  "note_laurentia": "H2-E043 (Sailor, the cruise ship Laurentia → Port Delling → the shipyard, 2026-12-04): zlr_* = the dead of the ship — New Year's Eve guests in party clothes (tuxedos, suits, dresses; sequins drawn as ONE solid colour, no paper hats) + crew: stewards in white, deckhands in RUST coveralls (never navy: that is the hero), cooks, crew fleeces in maroon, an engineer in grey overalls; zpd_* = Port Delling — port workers in SOLID hi-vis (no reflective bands), dock guards in dark navy, townspeople; zsy_* = shipyard workers in hard hats + overalls / boiler suits. Mixes \"laurentia_party\" (pool deck, lounge, promenade), \"laurentia_crew\" (crew stairs, forecastle, Deck 2 corridor, tender lobby), \"port_dock\" (pier, beach, city, marina, terminal gate), \"shipyard\" (the yard). zlrv_* = the LIVING (kind human): \"laurentia_guests\" (the pool deck at midnight) and \"laurentia_survivors\" (the bridge deck). At most three items each, solid colours, no text / badges / stripes."
+  "note_laurentia": "H2-E043 (Sailor, the cruise ship Laurentia → Port Delling → the shipyard, 2026-12-04): zlr_* = the dead of the ship — New Year's Eve guests in party clothes (tuxedos, suits, dresses; sequins drawn as ONE solid colour, no paper hats) + crew: stewards in white, deckhands in RUST coveralls (never navy: that is the hero), cooks, crew fleeces in maroon, an engineer in grey overalls; zpd_* = Port Delling — port workers in SOLID hi-vis (no reflective bands), dock guards in dark navy, townspeople; zsy_* = shipyard workers in hard hats + overalls / boiler suits. Mixes \"laurentia_party\" (pool deck, lounge, promenade), \"laurentia_crew\" (crew stairs, forecastle, Deck 2 corridor, tender lobby), \"port_dock\" (pier, beach, city, marina, terminal gate), \"shipyard\" (the yard). zlrv_* = the LIVING (kind human): \"laurentia_guests\" (the pool deck at midnight) and \"laurentia_survivors\" (the bridge deck). At most three items each, solid colours, no text / badges / stripes.",
+  "note_ashwell": "H2-E045 (Parish Priest, the Shrine of Our Lady of Ashwell → the pilgrim road to Morrow Fell, high summer, 2026-12-05): zaw_* = the dead of the shrine — pilgrims in summer clothes (solid polos, dresses, rolled shirts, jerseys, a straw hat) with pilgrim scarves of other parishes (yellow, blue, white, red — green is Morrow Fell's, kept for the named group), the sick in long pale-blue hospital gowns, stretcher-bearers in white polos with the red band on the left forearm, the police detail in dark navy (some peaked caps, no badges, no bands); zmr_* = the mountain road — coach passengers (cardigans, coats) and hikers in anoraks with plain solid backpacks. Mixes \"ashwell_pilgrims\" (esplanade, ramps, terrace, candle chapels), \"ashwell_sick\" (the house for the sick), \"ashwell_police\" (the detail, the police post), \"mountain_road\" (the river road, pass, hamlet, bridge). zawv_* = the LIVING (kind human): \"ashwell_procession\" (the torchlight procession Day 0), \"ashwell_survivors\" (the nave, the group), \"ashwell_hotel\" (the Grand Hôtel guests). Candles / paper shields are held props per shot. At most three items each, solid colours, no text / badges / stripes."
 }
