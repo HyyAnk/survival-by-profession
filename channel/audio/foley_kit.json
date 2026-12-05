@@ -393,7 +393,8 @@
     "body-drop-floor": ["fol-body-drop-floor-1", "fol-body-drop-floor-2"],
     "crawl-grab": ["fol-crawl-grab-1"],
     "axe-chop-floor": ["fol-axe-chop-floor-1", "fol-axe-chop-floor-2"],
-    "pull-down": ["fol-pull-down-1"]
+    "pull-down": ["fol-pull-down-1"], "e45-bell-toll": ["fol-e45-bell-toll-1"], "e45-bite": ["fol-e45-bite-1"],
+    "e45-candle-drop": ["fol-e45-candle-drop-1"]
   },
-  "updated": "2026-12-02"
+  "updated": "2026-12-05"
 }

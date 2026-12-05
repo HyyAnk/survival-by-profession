@@ -42688,6 +42688,24 @@
       "loop": false, "duration": 4.48, "source": "elevenlabs sound-generation",
       "license": "ElevenLabs (account plan terms)",
       "prompt": "cruiser fade distance, clean single sound effect, no music"
+    },
+    {
+      "id": "fol-e45-bell-toll-1", "type": "sfx", "file": "sfx/foley/e45-bell-toll_1.mp3",
+      "tags": ["foley", "e45-bell-toll"], "duration": 3, "mix": "loud", "foley": "e45-bell-toll",
+      "source": "sliced from tower-bell-single-strike (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e45-bite-1", "type": "sfx", "file": "sfx/foley/e45-bite_1.mp3", "tags": ["foley", "e45-bite"],
+      "duration": 0.6, "mix": "normal", "foley": "e45-bite",
+      "source": "sliced from bite-snap (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "fol-e45-candle-drop-1", "type": "sfx", "file": "sfx/foley/e45-candle-drop_1.mp3",
+      "tags": ["foley", "e45-candle-drop"], "duration": 0.9, "mix": "soft", "foley": "e45-candle-drop",
+      "source": "sliced from candle-knock-roll (pipeline/foley-kit.mjs)",
+      "license": "ElevenLabs (account plan terms)"
     }
   ]
 }

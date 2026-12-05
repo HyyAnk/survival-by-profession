@@ -9915,8 +9915,8 @@
           "color": "#f4f2ec"
         },
         {
-          "type": "wrist_tape",
-          "hand": 0,
+          "type": "armband",
+          "arm": 1,
           "color": "#d0202e"
         }
       ]
@@ -9935,8 +9935,8 @@
           "color": "#f4f2ec"
         },
         {
-          "type": "wrist_tape",
-          "hand": 0,
+          "type": "armband",
+          "arm": 1,
           "color": "#d0202e"
         }
       ]
@@ -10419,8 +10419,8 @@
           "color": "#f4f2ec"
         },
         {
-          "type": "wrist_tape",
-          "hand": 0,
+          "type": "armband",
+          "arm": 1,
           "color": "#d0202e"
         }
       ]
