@@ -40,7 +40,11 @@
     el("rect", { x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: 14, fill: "#f7f6f2", stroke: "#d6d3ca", "stroke-width": 2 }, svg);
     const g = el("g", { "clip-path": `url(#${id})` }, svg);
     const s = (o.s || 5.2) / (spec.height || 1);
-    put(g, spec, cx - 3 * s * (spec.height || 1), cy + 85.5 * s * (spec.height || 1) + 0.18 * h, s, o.pose || POSE.stand(), { expr, exprOver: o.exprOver, talk: o.talk, face: o.face });
+    const pose = o.pose || POSE.stand(), x0 = cx - 3 * s * (spec.height || 1), y0 = cy + 85.5 * s * (spec.height || 1) + 0.18 * h, po = { expr, exprOver: o.exprOver, talk: o.talk, face: o.face };
+    const F = put(g, spec, x0, y0, s, pose, po);
+    // H2-E045 A2: a body item that moves the head (stoop) pushed it out of the crop — re-centre on where the head was actually drawn
+    const h0 = joints(pose).head.c, h1 = F && F.J && F.J.head && F.J.head.c, k = s * (spec.height || 1);
+    if (h1 && Math.hypot(h1[0] - h0[0], h1[1] - h0[1]) > 0.5) draw(F, { x: x0 - (o.face === -1 ? -1 : 1) * k * (h1[0] - h0[0]), y: y0 - k * (h1[1] - h0[1]), s, face: o.face || 1, pose, expr, exprOver: Object.assign({ noBlink: true }, o.exprOver || {}), t: o.t || 0.3, talk: o.talk });
     if (label) text(svg, cx, cy + h / 2 + 24, label, 17, MUTED, 400, "middle");
   }
   const label = (svg, x, y, s) => text(svg, x, y, s, 17, MUTED, 400, "middle");

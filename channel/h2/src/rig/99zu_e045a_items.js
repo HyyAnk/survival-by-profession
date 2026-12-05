@@ -9,10 +9,11 @@
   //     staff_* technique swings it along the forearm; carried in any other pose it stands beside the body, cross UP, foot on the floor.
   //   PROP ice_axe { color? ("#c8a46a" ash), head? ("#8f989f") } — a mountaineer's ice axe in the forearm frame: ash shaft, the curved PICK on −x
   //     (leads every chop), the adze on +x, a steel spike at the butt. WEAPON = bar, 30 (one-handed like the fire axe).
-  //   BODY surplice { color? ("#f4f2ec"), len? (0.45: hem from the hip toward the knee) } — a white over-garment with wide bell sleeves, over the
-  //     cassock / jeans (list it after the main garment).
+  //   BODY surplice { color? ("#f4f2ec"), len? (0.42: hem from the hip toward the knee) } — a server's white surplice: short wide A-line, wide
+  //     bell sleeves, over the cassock / jeans (list it after the main garment).
   //   BODY armband { arm? (1: the near arm | 0), color? ("#b8322c") } — a plain solid band round the upper arm (no text, no badge).
-  //   BODY stoop { deg? (12) } — a stooped old man: the upper body bent forward from the hip whenever he stands / walks upright (side view).
+  //   BODY stoop { deg? (12): the real torso angle } — a stooped old man: the upper body bent forward from the hip whenever he stands / walks
+  //     upright (side view); resting arms hang.
   //   BODY cassock `rolled: true` — the sleeves rolled up to mid-forearm with a turned cuff; without `rolled` the old cassock.
   //   prop key `wrapped: true | "#hex"` on any melee weapon of the fight matrix (except the hammer, which has its own) — a cloth sock pulled over
   //     the head / blade (Day 49 "wrap every blade in socks"): drawn only when the key is set.
@@ -143,32 +144,63 @@
 
     // ---- BODY surplice: the white over-garment with bell sleeves
     BODY.surplice = {
+      // E045 A2 (cast book: it read as a lab coat / white trench coat — long, narrow, one sleeve over the body like a front opening,
+      // the hand dots on the panel like buttons): now a server's surplice — a short wide A-line (yoke → flared hem at mid-thigh, no
+      // opening line), wide bell sleeves that flare to the mouth and stop above the hand (the hand shows below the cuff). Front / back
+      // view: both sleeves over the body, mirrored, nudged out to the yoke corners; side view: the far sleeve behind, the near one over.
       make: (F, a, g) => {
         const c = a.color || "#f4f2ec";
         const sl = () => el("path", { fill: c, stroke: INK, "stroke-width": 1.1, "stroke-linejoin": "round" }, g);
-        const back = sl(), robe = el("path", { fill: c, stroke: INK, "stroke-width": 1.2, "stroke-linejoin": "round" }, g), front = sl();
-        return { sleeves: [back, front], robe };
+        const back = sl(), robe = el("path", { fill: c, stroke: INK, "stroke-width": 1.2, "stroke-linejoin": "round" }, g), f0 = sl(), front = sl();
+        return { sleeves: [back, front], f0, robe };
       },
       draw: (o, J, a) => {
         const u = J.up, perp = [-u[1], u[0]], side = J.view === "side";
-        const w1 = side ? 4.6 : 6.6, top = add(J.sh, mul(u, 1.4)), hip = add(J.hip, mul(u, 1));
-        const kn = lerpP(J.knee[0], J.knee[1], 0.5), hem = lerpP(J.hip, kn, a.len ?? 0.45), hw = side ? 8 : 10;
-        o.robe.setAttribute("d", `M${P(add(top, mul(perp, -w1)))} Q${P(add(top, mul(u, 1.2)))} ${P(add(top, mul(perp, w1)))} L${P(add(hip, mul(perp, w1 + 1.6)))} L${P(add(hem, mul(perp, hw)))} Q${P(add(hem, mul(u, -1.4)))} ${P(add(hem, mul(perp, -hw)))} L${P(add(hip, mul(perp, -w1 - 1.6)))} Z`);
-        [0, 1].forEach((i) => {
-          const s0 = side ? J.sh : add(J.sh, mul(perp, (i === 0 ? -1 : 1) * w1 * 0.75)), e = J.elbow[i], end = lerpP(e, J.hand[i], 0.55);
+        const w1 = side ? 4.4 : 5.6, top = add(J.sh, mul(u, 1.6));
+        const kn = lerpP(J.knee[0], J.knee[1], 0.5), hem = lerpP(J.hip, kn, a.len ?? 0.42), hw = side ? 11.5 : 13;
+        o.robe.setAttribute("d", `M${P(add(top, mul(perp, -w1)))} Q${P(add(top, mul(u, 1.4)))} ${P(add(top, mul(perp, w1)))} L${P(add(hem, mul(perp, hw)))} Q${P(add(hem, mul(u, -1.2)))} ${P(add(hem, mul(perp, -hw)))} Z`);
+        const bell = (i) => {
+          const sg = i === 0 ? -1 : 1, h = J.hand[i], rel = sub(h, J.sh), along = -(rel[0] * u[0] + rel[1] * u[1]), lat = rel[0] * perp[0] + rel[1] * perp[1];
+          let s0, e, end; const wm = 7.4;
+          const fa = sub(h, J.elbow[i]), LF = Math.hypot(fa[0], fa[1]) || 1;
+          if (!side && along > 14 && Math.abs(lat) < 12) { // front / back, the arm hanging: the bell hangs at the robe's side, the hand pokes out of its mouth
+            const n = mul(perp, sg), t0 = add(J.sh, mul(u, -1)), s1 = add(t0, mul(n, w1 + 0.2)), m0 = add(h, mul(u, 0.9));
+            const TI = add(s1, mul(n, -2.4)), TO = add(s1, mul(n, 1.4)), MI = add(m0, mul(n, -3.2)), MO = add(add(m0, mul(n, 8.6)), mul(u, -1.2));
+            return `M${P(TI)} L${P(MI)} Q${P(add(add(m0, mul(n, 2)), mul(u, -1.4)))} ${P(MO)} Q${P(add(lerpP(TO, MO, 0.55), mul(n, 1.4)))} ${P(TO)} Z`;
+          } else {
+            s0 = side ? add(J.sh, mul(u, -0.6)) : add(add(J.sh, mul(u, -1)), mul(perp, sg * w1 * 0.85)); e = J.elbow[i];
+            end = add(J.elbow[i], mul(fa, Math.max(0.2, (LF - 1.8) / LF))); // the mouth ≈ 1.8 above the hand (the hand peeks out)
+          }
           const d1 = sub(e, s0), L1 = Math.hypot(d1[0], d1[1]) || 1, n1 = [-d1[1] / L1, d1[0] / L1];
           const d2 = sub(end, e), L2 = Math.hypot(d2[0], d2[1]) || 1, n2v = [-d2[1] / L2, d2[0] / L2];
-          const pts = [add(s0, mul(n1, 2.6)), add(e, mul(n1, 3.4)), add(end, mul(n2v, 6.2)), add(end, mul(n2v, -6.2)), add(e, mul(n1, -3.4)), add(s0, mul(n1, -2.6))];
-          o.sleeves[i].setAttribute("d", `M${P(pts[0])} L${P(pts[1])} L${P(pts[2])} Q${P(add(end, mul(d2, 0.12 / L2 * 10)))} ${P(pts[3])} L${P(pts[4])} L${P(pts[5])} Z`);
-        });
+          const pts = [add(s0, mul(n1, 2.2)), add(e, mul(n1, 3.8)), add(end, mul(n2v, wm)), add(end, mul(n2v, -wm)), add(e, mul(n1, -3.8)), add(s0, mul(n1, -2.2))];
+          return `M${P(pts[0])} L${P(pts[1])} L${P(pts[2])} Q${P(add(end, mul(d2, 1.4 / L2)))} ${P(pts[3])} L${P(pts[4])} L${P(pts[5])} Z`;
+        };
+        if (side) { o.sleeves[0].setAttribute("d", bell(0)); o.f0.setAttribute("d", ""); o.sleeves[1].setAttribute("d", bell(1)); }
+        else { o.sleeves[0].setAttribute("d", ""); o.f0.setAttribute("d", bell(0)); o.sleeves[1].setAttribute("d", bell(1)); }
       },
     };
     // ---- BODY armband
     BODY.armband = {
       make: (F, a, g) => ({ b: el("path", { fill: "none", stroke: INK, "stroke-width": 4.4, "stroke-linecap": "butt" }, g), c: el("path", { fill: "none", stroke: a.color || "#b8322c", "stroke-width": 3.2, "stroke-linecap": "butt" }, g) }),
-      draw: (o, J, a) => {
-        const i = a.arm === 0 ? 0 : 1, s = J.sh, e = J.elbow[i], d = sub(e, s), L = Math.hypot(d[0], d[1]) || 1, ax = [d[0] / L, d[1] / L], nr = [-ax[1], ax[0]];
-        const c = add(s, mul(d, 0.42)), w = 2.9, p0 = add(c, mul(nr, -w)), p1 = add(c, mul(nr, w));
+      // E045 A2 (cast book): the stick arm starts at the ONE shoulder point (the chest centre in front / back view) and the garment's torso
+      // panel is drawn over the hanging arms — the band at 0.42 of sh→elbow landed mid-chest and read as a badge. Now: the arm's visible
+      // shoulder (front / back: the torso corner on that arm's side, like the polo / shirt sleeves), the band 5 units down the upper arm;
+      // an arm lying inside the torso panel = hidden behind it: side view → no band, front / back view → the band rides the torso's outer
+      // edge (where the hanging arm's outline is). An arm drawn over the body (`freeArm`) always shows it where it is.
+      draw: (o, J, a, st) => {
+        const i = a.arm === 0 ? 0 : 1, side = J.view === "side", u = J.up, perp = [-u[1], u[0]], sg = i === 0 ? -1 : 1, tw = side ? 4.4 : 6.4;
+        const s = side ? J.sh : add(J.sh, mul(perp, sg * tw * 0.75)), e = J.elbow[i], d = sub(e, s), L = Math.hypot(d[0], d[1]) || 1, ax = [d[0] / L, d[1] / L], nr = [-ax[1], ax[0]];
+        let c = add(s, mul(ax, Math.min(5, L * 0.45)));
+        const free = st && (st.freeArm === i || st.freeArm === "both");
+        if (!free) {
+          const rel = sub(c, J.sh), along = -(rel[0] * u[0] + rel[1] * u[1]), lat = rel[0] * perp[0] + rel[1] * perp[1], tl = Math.hypot(J.sh[0] - J.hip[0], J.sh[1] - J.hip[1]);
+          if (along > -2 && along < tl + 2 && Math.abs(lat) < tw * 0.92) {
+            if (side) { o.b.setAttribute("d", ""); o.c.setAttribute("d", ""); return; }
+            c = add(c, mul(perp, sg * tw - lat)); // front / back: onto the torso's outer edge on that arm's side
+          }
+        }
+        const w = 2.9, p0 = add(c, mul(nr, -w)), p1 = add(c, mul(nr, w));
         const dd = `M${P(p0)} L${P(p1)}`; o.b.setAttribute("d", dd); o.c.setAttribute("d", dd);
       },
     };
@@ -179,14 +211,20 @@
       lockArm: (K, a) => {
         if (K.view && K.view !== "side") return;
         const up = K.up || [0, -1]; if (up[1] > -0.86) return; // only near-upright torsos (standing / walking): never a lying / bent pose
-        const deg = a.deg ?? 12, r = deg * D2R, ca = Math.cos(r), sa = Math.sin(r), c = K.hip;
+        // E045 A2: `deg` = the real torso angle from vertical (the pose's own lean counts toward it: a walk leaning 4° bends 14 more);
+        // the head pitches only a quarter of the bend (he cranes to look ahead); J.up turns only 40 % so the garment hem stays under the
+        // hips (a full turn swung the coat's hem back behind the legs and the whole figure read 25–30°); a resting arm keeps its world
+        // direction and moves with the shoulder (hangs down, gravity) instead of turning glued along the bent torso.
+        const deg = a.deg ?? 12, cur = Math.atan2(up[0], -up[1]) / D2R, rot = Math.max(0, Math.min(deg + 10, deg - cur));
+        if (rot < 0.05) return;
+        const r = rot * D2R, ca = Math.cos(r), sa = Math.sin(r), c = K.hip;
         const R = (p) => [c[0] + (p[0] - c[0]) * ca - (p[1] - c[1]) * sa, c[1] + (p[0] - c[0]) * sa + (p[1] - c[1]) * ca];
-        const sh0 = K.sh, sh1 = R(sh0);
-        K.neck = R(K.neck); K.sh = sh1; K.up = [up[0] * ca - up[1] * sa, up[0] * sa + up[1] * ca];
-        if (K.head) K.head = { ...K.head, c: R(K.head.c), ang: (K.head.ang || 0) + deg * 0.5 };
+        const sh0 = K.sh, sh1 = R(sh0), mv = sub(sh1, sh0), ru = rot * 0.4 * D2R, cu = Math.cos(ru), su = Math.sin(ru);
+        K.neck = R(K.neck); K.sh = sh1; K.up = [up[0] * cu - up[1] * su, up[0] * su + up[1] * cu];
+        if (K.head) K.head = { ...K.head, c: R(K.head.c), ang: (K.head.ang || 0) + rot * 0.25 };
         for (let i = 0; i < 2; i++) {
           const raised = K.hand[i][1] < sh0[1] - 2; // a hand reaching up (a rope, a shelf) stays where it reached: the elbow re-solved
-          if (!raised) { K.elbow[i] = R(K.elbow[i]); K.hand[i] = R(K.hand[i]); continue; }
+          if (!raised) { K.elbow[i] = add(K.elbow[i], mv); K.hand[i] = add(K.hand[i], mv); continue; }
           const l1 = Math.hypot(K.elbow[i][0] - sh0[0], K.elbow[i][1] - sh0[1]) || 15, l2 = Math.hypot(K.hand[i][0] - K.elbow[i][0], K.hand[i][1] - K.elbow[i][1]) || 14, T = K.hand[i];
           const dx = T[0] - sh1[0], dy = T[1] - sh1[1], dist = Math.max(Math.abs(l1 - l2) + 0.01, Math.min(l1 + l2 - 0.01, Math.hypot(dx, dy) || 0.01)), base = Math.atan2(dy, dx), al = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist))));
           const e1 = [sh1[0] + l1 * Math.cos(base + al), sh1[1] + l1 * Math.sin(base + al)], e2 = [sh1[0] + l1 * Math.cos(base - al), sh1[1] + l1 * Math.sin(base - al)];

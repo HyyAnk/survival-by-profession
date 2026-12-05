@@ -1953,9 +1953,14 @@ Module `channel/h2/src/rig/99zu_e045a_items.js`. Shots / cast without these name
   WEAPON `bar`, len 30 (one-handed like the fire axe); reach-check tip 30.
 - prop key `wrapped: true | "#hex"` on any melee weapon of the fight matrix (the hammer keeps its own `hammer_wrapped`) — a cloth sock over the
   head / blade ("wrap every blade in socks"): `"prop": { "type": "ice_axe", "wrapped": true }`.
-- BODY `surplice { color? ("#f4f2ec"), len? (0.45) }` — white over-garment with bell sleeves; list it after the main garment.
+- BODY `surplice { color? ("#f4f2ec"), len? (0.42) }` — a server's white surplice: short wide A-line to mid-thigh, wide bell sleeves; list it after the main garment.
 - BODY `armband { arm? (1 near | 0), color? ("#b8322c") }` — a plain solid band round the upper arm (no text, no badge).
 - BODY `stoop { deg? (12) }` — a stooped old man: the upper body bent forward from the hip whenever he stands / walks upright in side view
-  (a raised hand keeps its target). Subtle at 12°; use 18–22 for a clear read in a wide.
+  (a raised hand keeps its target). `deg` = the real torso angle (the pose's own lean counts). Subtle at 12°; 18–22 reads clearly in a wide.
 - BODY `cassock { rolled: true }` — sleeves rolled to mid-forearm with a turned cuff; without `rolled` the old cassock.
 - POSES `anoint_kneel45`, `anoint_stand45`, `bless45`, `crucifix_up45`, `read_book45`, `bite45`, `drag_back45`, `heave45`; CYCLE `bell_pull45`.
+- **E045 A2 fix (2026-12-06, cast book):** `armband` sits 5 units down the upper arm from the arm's visible shoulder (front / back: the torso
+  corner, like shirt sleeves) — hidden in side view while that arm lies inside the torso panel, riding the torso's outer edge in front / back
+  (a `freeArm` shows it where it is); `surplice` redrawn (no front-opening line, symmetric bells over the body in front / back, the hand at the
+  bell mouth); `stoop` turns `J.up` only 40 % (the coat hem stays under the hips), the head 25 %, resting arms hang (moved with the shoulder,
+  not turned). The cast sheet's expression crop re-centres on the drawn head (`sheet-pages.js head()`). Only E045 uses them; regress identical.
