@@ -3590,3 +3590,55 @@ Module `channel/h2/src/stage/99zu_e045a_3crowd.js`.
   handles, walks every move), moves: [{ at, dur, to: [x, y], ease? }], jam?: [[t0, t1]] (judders in the crush), grab?: { at, by?, pull? (26),
   dur? (0.5) } (yanked back by a dead one's hands), tip?: { at, dir? (1 | -1), dur? (0.5) } (an EMPTY chair only), scale?, color? }` — foley
   `cart-roll` / `cart-rattle`. `{ "type": "wheelchair", "id": "w1", "x": 520, "y": 900, "rider": "r1", "by": "agathe", "moves": [{ "at": 0.5, "dur": 3.5, "to": [980, 900] }] }`.
+
+## H2-E045 pass B — the Pilgrims' Bridge, the crowd sea in a fire / on a curved band (2026-12-05, no motion level, opt-in)
+Modules `channel/h2/src/stage/99t_e045b_1bridge.js` (bridge), `99t_e045b_2sea.js` (crowd_sea keys), `99t_e045b_9events.js` (foley). Demos
+`episodes/H2-E045_parish-priest-shrine_zombie/h2/_engine_B/b_bridge.json` (cameras V and U), `b_sea.json` (fire kill, curved band).
+
+**`suspension_bridge`** — a footbridge of steel cables + planks over a gorge: towers at both ends, two main cables sagging between them,
+hangers down to the deck edges, a plank deck with a dark side face. `{ type: "suspension_bridge", id, near: [[xL, yL], [xR, yR]] (the deck's
+two edges at the near anchor, stage px), far: [[xL, yL], [xR, yR]] (at the far anchor), len? (m, 80), width? (m, 2), mpx? (px per metre at
+the near end; default the plate scale there when the plate has a ground, else near width ÷ width — GIVE IT on a gorge plate: ≈ a 1.75 m
+figure's px height ÷ 1.75), depth? (far ÷ near distance; default near width ÷ far width — perspective-correct planks, hangers, sag),
+towers?: false | { h (m, 4.5) }, low? (m, 1.1: the cables' height above the deck mid-span), hang? (m, 2.5), planks? (m, 0.6), sag? (m, 1.2
+at rest), loadSag? (m, 2.4 more when full), load?: 0..1 | [[t, v]] (default 0.5 when anything rides it), sway?: m | [[t, m]] (0.25 + 0.2 ×
+load), period? (s, 3.2), snap?: [{ at, side: "L" | "R", u? (0.02: where along the cable it parts, 0 = near tower) }], roll? (deg, 70), fall?:
+t (default = the second snap), gorge? (y, 1180), cover?: "<plate>" | { plate, poly? }, color?, steel?, railsFront?: true }`.
+- Before any snap it sways (mid-span most, a second harmonic), bobs and sags with the load. A **snap**: white flash + sparks where the
+  cable parts, the snapped cable whips (a damped wave running along it) and drops slack with the deck edge, the deck ROLLS toward that
+  side about the intact cable (70°, the ends held by the abutments, a small wobble). The **fall** (or the second snap): the other cable
+  goes too and the span drops — the middle first, the ends tear free ≈ 1.1–2.5 s later — out of the frame below `gorge` (cut there).
+- **Riders**: a real crowd `on: "<bridge id>"` (stands / walks where placed: give `s`, the gorge plate has no ground there), a
+  **`crowd_sea` `ride: "<bridge id>"`** (NOT `on` — every object's `on` is its visibility window) with its `quad` = the deck (far edge first:
+  `[far L, far R, near R, near L]`) — the packed 400 = `rows: 120, rowGap: 0.06, per: 6` and an all-dead sea `dead: { at: -9, speed: 99,
+  share: 1, down: 0 }`; an actor `ride: "<bridge id>", seat: u | "deck:u" | { u, w (m from the centre) } | [[t, u], …]`. Each one moves with
+  the deck point under its feet (sway, sag, roll — real figures tilt with it), slides to the low side once the deck under it passes
+  18–32° of roll, goes over the edge, falls tumbling (real figures; the sea's tiny ones fall upright) and vanishes below `gorge`; whoever is
+  still on it goes down with the fall. Near the abutments the roll is small: the dead there hold on until the fall.
+- **Cover**: `cover: "<empty-gorge twin>"` draws that plate under everything in the back layer (`poly` = only there), so the painted
+  bridge is replaced by the code one in every shot that names the object; without a twin, draw it over the painted bridge (match `near` /
+  `far`, `sag`, `low` to the painting) or use the twin as the shot's plate. preview.mjs / build.mjs ship the cover plate.
+- **Takes**: `fuse-takes.mjs` keeps ONE bridge per id across a Master Take (no take cut for it): its `snap[].at`, `fall`, `sway` / `load`
+  keys move to the take clock, a later shot's copy joins the first (per side the earliest snap, the earliest fall, keys appended). Write
+  the bridge with the same id in every shot on the plate; a shot after a snap restates it with a time before its own start (`snap: [{ at:
+  -2, side: "L" }]` = it already went) — the fused take keeps the real time, a cut (unfused) shot opens with the deck already rolled.
+- Camera V (the bridge running away across the frame): `near` = the north end's two deck corners big on one side, `far` small across the
+  gorge. Camera U (along it from the south end): `near` wide at the bottom, `far` small up the frame (a gate of two posts at the near end).
+- Points: `point(name)` `near` / `far` / `mid` / `deck:0.4` (for ropes, cameras). `H2Stage.E045B.bridge` = `{ geo, state, move, snaps,
+  fallAt, deckPt, cablePt }`.
+
+**`crowd_sea` `kill: { fire }`** — the packed far dead in a fire drop in rows as the front passes: `kill: { fire: "<fuel_sheet | path_fire
+id>" | [ids], front?: { from: [x, y], speed (px/s, 220), at, persp? (0.45) } (a front without a sheet), frac? (1), flame? (true: a small
+flame flick as each one sinks), heap? (true: a dark burnt band where they fell), embers? (true), sink? (0.5 s) }` — each member's time =
+when the sheet's fire reaches its feet (`OBJ.fuel_sheet.ignAt`; a `path_fire` = all its sheets); members never on the sheet live. Day 27
+candle chapels: the wax = `fuel_sheet` over the chapels' floor (`alpha` low, `sheen: false`, `ignite { at, from: <the grate>, speed }`), the
+near rows real crowds with `kill: { fire }`, the far ones this sea. `H2Stage.E045B.seaFireTimes(S, o)`.
+
+**`crowd_sea` `band: { path: [[x, y], …] (FAR end first), w: px | [far px, near px] }`** — the members laid on a curved band (the Day 0 crowd
+surging up the two curving ramps: one sea per ramp) instead of the straight quad; `quad` may be left out (made from the band's ends;
+`size` still sets the far / near figure heights). Surge, panic, dead, kill and ride work on the laid-out positions.
+
+**Thrown candle into wax (checked, no new code)**: `throw: { style: "lob", to: [x, y], prop: "candle", end: "land", rest: [x, y], flight:
+0.7 }` on the thrower + a small `fire { x, y, w: 6, h: 10, at: <landing>, until: <catch> }` at the rest spot ("it just burns a moment") +
+the wax `fuel_sheet` with `ignite: { at: <landing + 1–1.5 s>, from: <rest spot>, speed: 40–80 (slow, then it runs) }`. Demo
+`h2/_engine_B/b_candle.json`.

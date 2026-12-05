@@ -200,3 +200,10 @@ Chained into `H2Stage.E043A.events` (existing kit groups only): `count_shells` �
 `anoint` oil cap → `rs-cuff-click` · `wheelchair` move / jam → `cart-roll` / `cart-rattle` · `strap_lace` grow / creak / snap → `rope-tie` /
 `rs-rope-creak` / `cable-whip-snap` · crowd_barrier `heave` / drop → `cp-scrape-metal` · dropped candles → `e45-candle-drop`. New kit groups
 `e45-bell-toll`, `e45-bite`, `e45-candle-drop` (pipeline/foley-kit.mjs): build them once with `node pipeline/foley-kit.mjs --only <group>`.
+
+## H2-E045 pass B (2026-12-05)
+`H2Stage.E045B.events` chained into `H2Stage.E039B.events` (foley.mjs unchanged, existing kit groups, no new sounds; nothing unless a shot
+uses `suspension_bridge`): a loaded bridge (load ≥ 0.4) → `rs-rope-creak` every ≈ 2.8 s until the first snap · each cable snap (and the
+implied one at `fall`) → `chain-snap-taut` + `stack-groan` (the deck rolling) · `fall` → `dust-rumble` (its src includes "bridge-collapse").
+The fire kill of a `crowd_sea` is heard through its fuel sheet (`ignite`, `fire-bed`). SFX fill wanted: "steel-cable-snap-whip" (a big
+cable parting with a whip crack), "rope-bridge-creak-loaded", "wind-gorge-gust".

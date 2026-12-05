@@ -265,6 +265,13 @@ const SH = (v, off) => (typeof v === "number" ? r3(v + off) : v);
 const listT = (x) => (x == null ? null : Array.isArray(x) && (x.length === 0 || Array.isArray(x[0]) || (x[0] && typeof x[0] === "object")) ? x : [x]);
 const shiftWin = (w, off) => (Array.isArray(w) ? w.map((v, i) => (i < 2 ? SH(v, off) : v)) : w && typeof w === "object" ? { ...w, ...["from", "to", "t0", "t1", "t", "at"].reduce((m, k) => (typeof w[k] === "number" && !(k === "to" && Array.isArray(w.to)) ? { ...m, [k]: SH(w[k], off) } : m), {}) } : SH(w, off));
 function shiftNested(o, off) {
+  // H2-E045 pass B: a suspension_bridge's event times (cable snaps, the fall, sway / load keys) run on the take clock
+  if (o.type === "suspension_bridge") {
+    const shS = (q) => (q && typeof q === "object" && typeof q.at === "number" ? { ...q, at: SH(q.at, off) } : q);
+    if (Array.isArray(o.snap)) o.snap = o.snap.map(shS); else if (o.snap) o.snap = shS(o.snap);
+    if (typeof o.fall === "number") o.fall = SH(o.fall, off);
+    for (const k of ["sway", "load"]) if (Array.isArray(o[k])) o[k] = o[k].map((q) => (Array.isArray(q) && typeof q[0] === "number" ? [SH(q[0], off), ...q.slice(1)] : q));
+  }
   if (o.shear && typeof o.shear === "object" && typeof o.shear.at === "number") o.shear = { ...o.shear, at: SH(o.shear.at, off) };
   if (o.strain != null && o.type !== "gap_arms") o.strain = (listT(o.strain) || []).map((w) => shiftWin(w, off));
   if (o.lock && typeof o.lock === "object") {
@@ -278,6 +285,27 @@ function shiftNested(o, off) {
     if (Array.isArray(o.grab)) o.grab = o.grab.map((g) => (g && typeof g === "object" ? { ...g, ...(typeof g.at === "number" ? { at: SH(g.at, off) } : {}), ...(typeof g.free === "number" ? { free: SH(g.free, off) } : {}) } : g));
     if (Array.isArray(o.hits)) o.hits = o.hits.map((h) => (h && typeof h === "object" && typeof h.at === "number" ? { ...h, at: SH(h.at, off) } : h));
   }
+}
+// H2-E045 pass B: a suspension_bridge written again in a later shot of the take (already on the take clock) joins the first copy: per
+// side the earliest snap, the earliest fall, sway / load keys appended (a plain number in a later shot = a key at its start); a later
+// shot restating an earlier snap with a time before its own start (the "already snapped" convention: `snap: [{ at: -2, side: "L" }]`)
+// is the same snap and keeps the earlier time
+export function mergeBridge(ex, o, off = 0) {
+  const list = (v) => (Array.isArray(v) ? v : v ? [v] : []).filter((q) => q && typeof q.at === "number");
+  const bySide = new Map(); for (const q of list(ex.snap)) { const k = q.side === "R" ? "R" : "L", p = bySide.get(k); if (!p || q.at < p.at) bySide.set(k, q); }
+  for (const q of list(o.snap)) { const k = q.side === "R" ? "R" : "L", p = bySide.get(k); if (p && q.at < off - 1e-3) continue; if (!p || q.at < p.at) bySide.set(k, q); } // a restated (already snapped) one keeps the real time
+  if (bySide.size) ex.snap = [...bySide.values()].sort((a, b) => a.at - b.at);
+  if (typeof o.fall === "number" && !(typeof ex.fall === "number" && (ex.fall <= o.fall || o.fall < off - 1e-3))) ex.fall = o.fall;
+  for (const k of ["sway", "load"]) {
+    if (o[k] == null) continue;
+    const toK = (v, t0) => (Array.isArray(v) ? v.filter((q) => Array.isArray(q)) : typeof v === "number" ? [[t0, v]] : []);
+    const A = [...toK(ex[k], typeof ex.at === "number" ? ex.at : 0), ...toK(o[k], off)].sort((a, b) => a[0] - b[0]), out = [];
+    for (const q of A) { if (out.length && Math.abs(out[out.length - 1][0] - q[0]) < 0.04) out[out.length - 1] = q; else out.push(q); }
+    ex[k] = out;
+  }
+  for (const key of Object.keys(o)) if (ex[key] === undefined && !["at", "until"].includes(key)) ex[key] = o[key];
+  if (o.until == null) delete ex.until; else if (typeof ex.until === "number") ex.until = Math.max(ex.until, o.until);
+  return ex;
 }
 // a door planned again in a later shot of the take: its other per-shot keys (already on the take clock) join the take's door — a `shear`
 // first written there, `strain` windows and `lock.changes` / `lock.strain` appended, any key the first copy lacks (H2-E043 sh_s2_063_2 +
@@ -978,6 +1006,7 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
   const masterObjects = [];
   const doorsByKey = new Map();
   const staticObjs = [];
+  const bridgesById = new Map(); // H2-E045 pass B: suspension_bridge per id
   const vehByKey = new Map(); // action fusing: "type:id" -> { o, end: [x, y], j }
 
   for (const m of measured) {
@@ -985,6 +1014,11 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
     for (const rawO of m.s.stage.objects || []) {
       const t = rawO.type;
       if (action && VEH_FUSE.has(t) && rawO.id) { mergeVehicle(rawO, m); continue; }
+      if (t === "suspension_bridge" && rawO.id) { // H2-E045 pass B: ONE bridge per id across the take (no take cut for it)
+        const o = shiftObject(rawO, m.off, m.d, kmap, false), ex = bridgesById.get(rawO.id);
+        if (!ex) { bridgesById.set(rawO.id, o); masterObjects.push(o); } else mergeBridge(ex, o, m.off);
+        continue;
+      }
       if (DOOR_TYPES.has(t)) {
         const dk = `${t}:${rawO.door || rawO.id || "d"}`;
         const o = shiftObject(rawO, m.off, m.d, kmap, false);
