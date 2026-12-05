@@ -1938,3 +1938,24 @@ Module `channel/h2/src/rig/99zt_e043F_cloche.js`. Demo `episodes/H2-E043_sailor-
   highlight) over the tray; the food is hidden under it. `lift: t` = at shot time t the cloche tips up off the tray on its far rim (0.45 s,
   forward of the carrier) and stays open, the sandwiches + cup show. Example: `"prop": { "type": "food_tray", "cover": true }` ("a covered
   tray"). Without `cover` the tray draws exactly as before.
+
+## H2-E045 pass A — priest kit (2026-12-05, no motion level, opt-in)
+Module `channel/h2/src/rig/99zu_e045a_items.js`. Shots / cast without these names / keys draw exactly as before.
+- PROP `crucifix { color? ("#4a2f1e"), metal? ("#d9b24a") }` — a hand cross held screen-up; lift it with pose `crucifix_up45`.
+- PROP `ritual_book { color? ("#2f4f8f"), open?: true }` — a small book screen-up in the hand (pose `read_book45`).
+- PROP `oil_stock { open?: true, color? ("#c9ced3") }` — a tiny screw-top oil vial (the `anoint` step hands it over by itself, everyday-acting.md).
+- PROP `procession_candle { color? }` — a white candle in a paper shield, lit, with a soft halo (crowd `hold: "candle"` uses it, set-pieces.md).
+- PROP `processional_cross { bent?: deg | [[t, deg]…], color? ("#6b4a2f"), brass? ("#d4a531") }` — a tall brass cross on a wooden shaft
+  (32 behind the fist, head 68 past it). WEAPON matrix `staff`, len 68: every `staff_*` technique swings it along the forearm; in any other
+  pose it stands beside the body, cross UP, foot on the floor. `bent` kinks the shaft at 0.55 of its length (animated by keys: bent after a blow).
+  `"prop": { "type": "processional_cross", "bent": [[0, 0], [2.4, 0], [2.5, 28]] }`.
+- PROP `ice_axe { color? ("#c8a46a"), head? ("#8f989f") }` — ash shaft, curved PICK on −x (leads every chop), adze on +x, spike at the butt.
+  WEAPON `bar`, len 30 (one-handed like the fire axe); reach-check tip 30.
+- prop key `wrapped: true | "#hex"` on any melee weapon of the fight matrix (the hammer keeps its own `hammer_wrapped`) — a cloth sock over the
+  head / blade ("wrap every blade in socks"): `"prop": { "type": "ice_axe", "wrapped": true }`.
+- BODY `surplice { color? ("#f4f2ec"), len? (0.45) }` — white over-garment with bell sleeves; list it after the main garment.
+- BODY `armband { arm? (1 near | 0), color? ("#b8322c") }` — a plain solid band round the upper arm (no text, no badge).
+- BODY `stoop { deg? (12) }` — a stooped old man: the upper body bent forward from the hip whenever he stands / walks upright in side view
+  (a raised hand keeps its target). Subtle at 12°; use 18–22 for a clear read in a wide.
+- BODY `cassock { rolled: true }` — sleeves rolled to mid-forearm with a turned cuff; without `rolled` the old cassock.
+- POSES `anoint_kneel45`, `anoint_stand45`, `bless45`, `crucifix_up45`, `read_book45`, `bite45`, `drag_back45`, `heave45`; CYCLE `bell_pull45`.

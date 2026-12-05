@@ -194,3 +194,9 @@ groan" (a hull sliding down greased ways). FOLEY_V unchanged.
 Chained into `H2Stage.E043A.events` (existing kit groups only): `count_shells` → `rs-cuff-click` per shell · `strap_hang` → `rs-rope-creak` ·
 `hand_flares` `lit` → `match-strike` + `e40-flare-hiss` · `hand_pump` (painted lever) → `lift-jolt-clank` per stroke · `bed_frame` → `cp-scrape-metal`
 (lift) + `wire-twist` per tie. `free { by: "hand" }` → the restraints events (`rope_creak`, `rope_knot`).
+
+## H2-E045 pass A events (2026-12-05)
+`H2Stage.E045A.events` (pipeline/h2/foley.mjs, tag `e045a`): `church_bell` stroke → `e45-bell-toll` (not roomed) · `bite` → `e45-bite` ·
+`anoint` oil cap → `rs-cuff-click` · `wheelchair` move / jam → `cart-roll` / `cart-rattle` · `strap_lace` grow / creak / snap → `rope-tie` /
+`rs-rope-creak` / `cable-whip-snap` · crowd_barrier `heave` / drop → `cp-scrape-metal` · dropped candles → `e45-candle-drop`. New kit groups
+`e45-bell-toll`, `e45-bite`, `e45-candle-drop` (pipeline/foley-kit.mjs): build them once with `node pipeline/foley-kit.mjs --only <group>`.

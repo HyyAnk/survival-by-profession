@@ -744,6 +744,16 @@ function runShot(s) {
       add("e043a", e.g, at, e.vol ?? 0.7, e.why, e.key || `e043a_${e.g}_${e.T.toFixed(2)}`, { pan, dist: 0, room: indoor && !/splash|gun-/.test(e.g) });
     }
   }
+  // ---- H2-E045 pass A (2026-12-05, no motion level): church_bell strokes, the anoint oil-stock cap, a bite, rope_free / strap_lace creak /
+  // tie / snap, wheelchair roll / rattle, a crowd_barrier heaved, candles dropped (H2Stage.E045A.events — new kit groups e45-*)
+  if (H2Stage.E045A && H2Stage.E045A.events) {
+    let ev = []; try { ev = H2Stage.E045A.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const pan = Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0;
+      add("e045a", e.g, at, e.vol ?? 0.7, e.why, e.key || `e045a_${e.g}_${e.T.toFixed(2)}`, { pan, dist: 0, room: indoor && e.g !== "e45-bell-toll" });
+    }
+  }
   // ---- engine pass G (2026-11-30, no motion level: only OBJ loupe makes events): the zoom bubble pops open (soft paper), its page turns,
   // its lines write on (a pen), it closes (H2Stage.LOUPE.events)
   if (H2Stage.LOUPE && H2Stage.LOUPE.events) {

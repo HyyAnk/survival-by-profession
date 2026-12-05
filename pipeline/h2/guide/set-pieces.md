@@ -3558,3 +3558,35 @@ Module `channel/h2/src/stage/99zr_e043C_2objs.js`. Demo `episodes/H2-E043_sailor
 Module `channel/h2/src/stage/99z_e042_dead_sea_v4.js`. Active automatically at `motion >= 53` (or at any motion level with `look: "v4"`; pass `look: "legacy"` / `"dots"` for the old pinhead sticks).
 - Draws every distant horde figure (`h = 10..48 px`) as a miniature style-v4.1 W01 stick-figure zombie sorted into back-to-front depth bands: round grey-green head (`#8c9b87` / `#7d8d79` / `#95a38e`, `0.24 * h` diameter) with proportional `#0d0f12` outline (`max(1.1, h * 0.065)`) and dark dot eyes facing its travel/target direction (`h >= 14`), `12°–24°` forward-hunched spine, two animated shambling/dragging bent legs (asymmetric limp), two uneven outstretched/clawing arms, and a soft elliptical ground shadow on dry road (`water: true` adds water rings on flooded shots).
 - **Scale & lane rules**: always match `size: [farPx, nearPx]` to the plate's true exterior perspective scale (or omit `size` to read `100 * scaleAt(plate, y, x, ground)`), never mix miniature `dead_sea` figures on the same ground plane as full-size `crowd` zombies, and keep `quad` on open asphalt/apron lanes using `holes: [[x, y, r] | [x, y, rx, ry]]` or `avoid: [[[x, y], …]]` around painted vehicles, pumps, or piers.
+
+## H2-E045 pass A — church bell, rope, wicket peep (2026-12-05, no motion level, opt-in)
+Module `channel/h2/src/stage/99zu_e045a_2bell.js` (new object types / step keys only).
+- OBJ `church_bell { id, x, y (the headstock axle = pivot), size? (px across the mouth; 0.6 of a figure at y), face? (1: wheel + rope on the
+  right | -1), swing: [[t0, t1]…], rate? (strokes/s, 0.5), amp? (deg, 150 = full-circle ringing | 40 = a chime), falter?: [[t0, t1]] (dips
+  to 45 %, loses its beat), stop?: t (dies out over ≈ 2 s, then hangs dead), frame?: true, wheel?: true, rope?: { y, x?, len? (60) } | false,
+  rings?: true, color? ("#b07d3a"), cover?: [[x, y]…] + coverColor? (hide the painted still bell), sound?: false }` — swings with momentum
+  (builds over ≈ 2.4 strokes, decays after the end), the clapper lags and strikes at each swing end (rings + foley `e45-bell-toll`), the wheel
+  turns with it and feeds the rope. `{ "type": "church_bell", "id": "b1", "x": 960, "y": 300, "swing": [[0.5, 6]], "rope": { "y": 820 } }`.
+- step `bell_pull: "<bell id>" | { obj, until?, hand? }` — the ringer hauls the rope (cycle `bell_pull45` in step with the bell: hands on the
+  sally, pulled to the hip, riding back up, up on the toes); `until` = the bell's end / stop + 1 s. Stand the ringer on the rope's fall line.
+- OBJ `rope_free { x, y (top), len (px), swing?: [[t, deg]…], period? (2.4), stop?: { at, by?: "<actor>", hand? (1) }, wrist?: { actor,
+  hand? (1), at? (0) }, sally?: true, color? }` — a bell rope still swinging after the bell stopped; `stop.by` = that actor's hand reaches the
+  rope's end and stills it; `wrist` = the end tied round a wrist (drawn to the hand with a loop) — e.g. a lying figure's.
+- OBJ `peep_view { box: [x0, y0, x1, y1], shape?: "grille" | "slot" | "rect", bars?: { n (5), dir: "v" | "h" | "grid", w (12) } | false,
+  rim? ("#4b3b26"), open?: [[t, 0..1]] (a shutter slides over it; 1 = open), sway? (px, 4), at?, until? }` — POV through the wicket grille:
+  the door fills the frame round the opening (always in front), iron bars + rivets, the visitors seen through. Stage the visitors normally.
+
+## H2-E045 pass A — procession candles, wheelchairs (2026-12-05, no motion level, opt-in)
+Module `channel/h2/src/stage/99zu_e045a_3crowd.js`.
+- crowd_sea key `candles: true | { color? ("#ffcf5a"), shield? (true), glow? (0.22), share? (1), drop?: { at, share? (0.6), spread? (s, 1.2:
+  front rows first) } }` — every member holds a small flame at chin height (raised when it panics); `drop` = the candles fall to the flags and
+  gutter out over ≈ 4 s (foley `e45-candle-drop`). Pair `drop.at` with the sea's `panic` keys.
+- crowd key `hold: "candle" | "phone" | <prop> | { type, share? (1), drop?: t | true (= the crowd's first panic / run phase), plain? }` — each
+  member (the share) carries the prop (`candle` = `procession_candle`; `plain: true` = the old pink candle); dropped ones lie lit and gutter out.
+  `"hold": { "type": "candle", "drop": true }`.
+- OBJ `candle_field { quad: [farL, farR, nearR, nearL], rows? (16), per? (60), size?: [far, near] (px; 0.09 of a figure), lit?: true | false |
+  [[t0, t1]], burnt?: true (white stubs in grey shields, many lying over), shields? (true), seed? }` — the carpet of vigil candles / stubs.
+- OBJ `wheelchair { id, x, y, face? (1), rider?: "<actor>" (rides it, pose sit_chair), by?: "<actor>" (pusher snapped behind, hands on the
+  handles, walks every move), moves: [{ at, dur, to: [x, y], ease? }], jam?: [[t0, t1]] (judders in the crush), grab?: { at, by?, pull? (26),
+  dur? (0.5) } (yanked back by a dead one's hands), tip?: { at, dir? (1 | -1), dur? (0.5) } (an EMPTY chair only), scale?, color? }` — foley
+  `cart-roll` / `cart-rattle`. `{ "type": "wheelchair", "id": "w1", "x": 520, "y": 900, "rider": "r1", "by": "agathe", "moves": [{ "at": 0.5, "dur": 3.5, "to": [980, 900] }] }`.

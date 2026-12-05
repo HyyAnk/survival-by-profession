@@ -682,3 +682,15 @@ Module `channel/h2/src/stage/99zr_e043C_1acts.js` (mount pre hook — runs befor
   side (a little ahead of her, 8 units the other way in depth), grips her waist (`grip { at: "waist", hand: 0 }`), copies every walk of the first
   helper (offset) until its `support: null`; her other arm is over his shoulders (IK, side view), her bad leg held off the ground, bent back (`leg`:
   0 | 1, default 1; `hop: false` = not). Side view stacks three figures: frame it 3/4 or from the front for a clear read.
+
+## H2-E045 pass A — the rite (2026-12-05, no motion level, opt-in)
+Module `channel/h2/src/stage/99zu_e045a_1rite.js` (step keys only).
+- step `anoint: "<actor>" | { target, mode?: "oil" | "cross" (oil), dur? (2.2), kneel?: true | false (auto: a lying / floor-sitting /
+  kneeling / downed target = kneel) }` — the near hand reaches the target's forehead and the thumb traces a small cross (down, then across);
+  `oil` = the `oil_stock` in hand 0, opened at +0.35 s (foley `rs-cuff-click`), a soft gleam left on the forehead for 3 s. Pose `anoint_kneel45` /
+  `anoint_stand45` + facing are set for the step, the pose before comes back at the end. Living or dead, lying / seated / standing target.
+  Place the anointer at the HEAD end of a lying target, ≈ 0.25–0.3 heights off (kneeling over the body reads wrong).
+  `{ "t": 0.2, "anoint": { "target": "d1", "dur": 2.6 } }`.
+- step `bless: true | "self" | { over?: "self" | "<actor>" | [x, y], dur? (1.6) }` — the sign of the cross: `self` = forehead → chest → far
+  shoulder → near shoulder; `over` = the hand raised in front (pose `bless45`) traces a cross in the air, turned to `over`.
+  `{ "t": 0.5, "bless": { "over": "d1" } }`.

@@ -266,3 +266,13 @@ No motion level. Modules `99z_e037c_bales.js`, `99z_e037c_kit.js`. Demo `episode
   plate door) sags and tips in from the top; the wedge gap above it shows the dark opening (a dead one behind the door shows through it). gap_arms
   `shear: "<hinge id>"` = arms reaching in over the leaf through the wedge (shape `car_window` on the wedge, `at` = when it opened); clamber
   `obj: "<hinge id>"` = a dead one in headfirst through the wedge. Foley `door-slam-metal`.
+
+## H2-E045 pass A — pews and straps (2026-12-05, no motion level, opt-in)
+Module `channel/h2/src/stage/99zu_e045a_3crowd.js`.
+- furniture `kind: "pew"` — an oak church pew 220 × 45 × 50 units (seat, back, book ledge, under-panel, two end panels); every furniture key
+  works (`yaw`, `lay: "side"` = stood on end / on its side, `topple`, `moves` = spilled / shoved); `pair_carry { load: "pew" }` carries one.
+  `{ "type": "furniture", "id": "pw1", "kind": "pew", "x": 640, "y": 740, "yaw": 0 }`.
+- OBJ `strap_lace { through: [[x, y] | "<furniture id>" | { obj, dx?, dy? } …], color? ("#2a3f6a"), w? (1.4), grow?: { at, dur, by? } (laced
+  on along its length, `by`'s hand follows the end; foley `rope-tie`), creak?: [t…] (a jolt + `rs-rope-creak`), snap?: t (tears in the middle,
+  ends whip and drop; `cable-whip-snap`), sag? (0.05) }` — luggage straps threaded through pews and the gate bars.
+  `{ "type": "strap_lace", "through": [[420, 700], "pw1", "pw2", [1420, 690]], "grow": { "at": 0.4, "dur": 2.4, "by": "jory" }, "snap": 4.6 }`.

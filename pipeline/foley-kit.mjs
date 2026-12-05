@@ -514,6 +514,10 @@ const R = {
   "bd-slide": { mix: "loud", opt: ["--first", "--len", "1.8"], src: ["slide-inflate-bang"] },
   "bd-slide-down": { mix: "normal", opt: ["--first", "--len", "1.4"], src: ["slide-drag"] },
   "bd-bang": { mix: "normal", opt: ["--first", "--len", "0.7"], src: ["car-door-thud-pushed", "van-door-kick", "door-thump"] },
+  // H2-E045 engine pass A (2026-12-05): a church bell stroke, a bite snap / tear, a candle dropped (H2Stage.E045A.events)
+  "e45-bell-toll": { mix: "loud", opt: ["--first", "--len", "3.0"], src: ["tower-bell-strike", "tower-bell-single-strike"] },
+  "e45-bite": { mix: "normal", opt: ["--first", "--len", "0.6"], src: ["bite-snap", "bite-jacket-tear"] },
+  "e45-candle-drop": { mix: "soft", opt: ["--first", "--len", "0.9"], src: ["candle-knock-roll"] },
 };
 
 const libP = path.join(CHANNEL_DIR, "audio", "library.json"), kitP = path.join(CHANNEL_DIR, "audio", "foley_kit.json");

@@ -173,3 +173,9 @@ press + topple), `push_fence.json` (an engine-drawn fence through the climbing r
 - Crowds `freeze` intervals are not mapped into the hold clock (rare); crowd members held never climb over a standing thing (use the
   climbing pass for people who should).
 - Two-sided presses (hero vs. crowd) cancel as vectors; a sideways press on a thin thing still tips it about a long edge.
+
+## H2-E045 pass A — barrier heave (2026-12-05, no motion level, opt-in)
+Module `channel/h2/src/stage/99zu_e045a_3crowd.js`. crowd_barrier key `heave: { at, by?: "<actor>", end?: "L" | "R" (R), h? (units, 9: a
+hand's width), dur? (0.6), drop?: t, grip? }` — a barrier lying on someone (`down: true`): one end lifted about the far foot, the heaver's hands
+on it (pose `heave45`, foley `cp-scrape-metal`); the pinned actor crawls out with its own steps while it is up; at `drop` it falls back. Give the
+barrier a `z` above the pinned actor. `{ "type": "crowd_barrier", "id": "cb1", "x": 960, "y": 840, "down": true, "z": 990, "heave": { "at": 1, "by": "you", "drop": 3.8 } }`.

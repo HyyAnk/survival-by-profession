@@ -860,3 +860,16 @@ every fix is measured in the engine and kept only when its row is gone and nothi
   the thrower's feet) and lying there; `fire` = it goes off at the sky on the yank. Foley `swish-heavy`, `rs-rope-creak`, `body-drop-floor`,
   `fall-metal`, `gun-shotgun`. `{ "t": 0.6, "rope_throw": { "target": "g1", "result": "disarm", "fire": true } }`.
 - The `marlinspike` (cast-items.md "H2-E043 pass A") fights as the spike family.
+
+## H2-E045 pass A — bites, drag back (2026-12-05, no motion level, opt-in)
+Module `channel/h2/src/stage/99zu_e045a_1rite.js`. Cartoon: no blood, a dust puff at the tear.
+- step on a DEAD actor `bite: { target, at?: "hand" | "forearm" | "neck" | "shoulder" | "face" (hand), dur? (0.8), tear?: t, arm? (1) }` — the
+  head locks on the body point (hand / forearm: the pair meet halfway, the victim's arm pulled to the teeth, the dead's hands grab it; neck:
+  the victim's hands push the head off), chewing judder; at `tear` (else t + dur) the victim tears free: dust puff, victim pose `clutch_arm` for
+  0.9 s, the dead jerks back. Foley `e45-bite`. Place them within ≈ 0.35 heights. `{ "t": 0.5, "bite": { "target": "v1", "at": "hand", "tear": 1.7 } }`.
+- step on a DEAD actor `drag_back: { target, at?: "ankle" | "leg" | "collar" (ankle), to: [x, y], dur? (2) }` = the close-quarters floor
+  `drag { alive: true, lie: true }` done by the dead: grips at t + 0.3, walks backward to `to`; the lying victim slides, both arms clawing past
+  the head in turn. Lay the victim FEET toward `to` (a lying figure's head points to −face: victim `face` = sign(to.x − its x)), else
+  `H2Stage.E045A.warn(S)` lists it. `{ "t": 0.6, "drag_back": { "target": "v3", "to": [1060, 900], "dur": 2.4 } }`.
+- `processional_cross` fights as the staff family, `ice_axe` as the bar family (cast-items.md "H2-E045 pass A"); any matrix blade can be
+  `wrapped`.
