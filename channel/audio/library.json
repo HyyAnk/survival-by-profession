@@ -42376,6 +42376,318 @@
       "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
       "license": "ElevenLabs (account plan terms)",
       "prompt": "heavy gloved palm slapping thick welded truck steel plate"
+    },
+    {
+      "id": "whistle-tune-short", "type": "sfx", "file": "sfx/el/whistle-tune-short.mp3",
+      "tags": ["whistle-tune-short", "whistle", "tune", "short"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a man whistling a short happy three-note tune to himself, close, quiet room"
+    },
+    {
+      "id": "rail-clang-body", "type": "sfx", "file": "sfx/el/rail-clang-body.mp3",
+      "tags": ["rail-clang-body", "rail", "clang", "body"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "rail clang body, clean single sound effect, no music"
+    },
+    {
+      "id": "rifle-raise-cloth", "type": "sfx", "file": "sfx/el/rifle-raise-cloth.mp3",
+      "tags": ["rifle-raise-cloth", "rifle", "raise", "cloth"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "rifle raise cloth, clean single sound effect, no music"
+    },
+    {
+      "id": "steel-stair-footsteps", "type": "sfx", "file": "sfx/el/steel-stair-footsteps.mp3",
+      "tags": ["steel-stair-footsteps", "steel", "stair", "footsteps"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "steel stair footsteps, clean single sound effect, no music"
+    },
+    {
+      "id": "timber-shore-fall", "type": "sfx", "file": "sfx/el/timber-shore-fall.mp3",
+      "tags": ["timber-shore-fall", "timber", "shore", "fall"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a heavy wooden ship's shore knocked out at its foot, tipping and clattering flat on a concrete slipway at night, one hollow wooden bang and a short rattle"
+    },
+    {
+      "id": "whistle-blow-soft", "type": "sfx", "file": "sfx/el/whistle-blow-soft.mp3",
+      "tags": ["whistle-blow-soft", "whistle", "blow", "soft"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a small brass bosun's whistle blown once, softly and briefly, by a child inside a quiet boat wheelhouse, a gentle fading tone"
+    },
+    {
+      "id": "shackle-pin-clank", "type": "sfx", "file": "sfx/el/shackle-pin-clank.mp3",
+      "tags": ["shackle-pin-clank", "shackle", "pin", "clank"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a heavy steel shackle pin screwed home and a big drag chain clanking taut against a ship's steel hull outdoors, one ringing metal clank"
+    },
+    {
+      "id": "ship-launch-splash", "type": "sfx", "file": "sfx/el/ship-launch-splash.mp3",
+      "tags": ["ship-launch-splash", "ship", "launch", "splash"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a huge ship's stern hitting harbour water at speed: a deep heavy boom of water, a wall of spray and a rolling wave"
+    },
+    {
+      "id": "lifeboat-davit-clank", "type": "sfx", "file": "sfx/el/lifeboat-davit-clank.mp3",
+      "tags": ["lifeboat-davit-clank", "lifeboat", "davit", "clank"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "lifeboat davit clank, clean single sound effect, no music"
+    },
+    {
+      "id": "door-metal-slam", "type": "sfx", "file": "sfx/el/door-metal-slam.mp3",
+      "tags": ["door-metal-slam", "door", "metal", "slam"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "door metal slam, clean single sound effect, no music"
+    },
+    {
+      "id": "footsteps-crowd-deck", "type": "sfx", "file": "sfx/el/footsteps-crowd-deck.mp3",
+      "tags": ["footsteps-crowd-deck", "footsteps", "crowd", "deck"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "footsteps crowd deck, clean single sound effect, no music"
+    },
+    {
+      "id": "ship-light-clunk-far", "type": "sfx", "file": "sfx/el/ship-light-clunk-far.mp3",
+      "tags": ["ship-light-clunk-far", "ship", "light", "clunk", "far"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "far across calm black water at night, one heavy electrical switch clunks on aboard a big ship, a faint metallic echo"
+    },
+    {
+      "id": "footsteps-pacing-cabin-muffled", "type": "sfx",
+      "file": "sfx/el/footsteps-pacing-cabin-muffled.mp3",
+      "tags": ["footsteps-pacing-cabin-muffled", "footsteps", "pacing", "cabin", "muffled"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "slow footsteps pacing round and round on a carpeted cabin floor behind a closed wooden door, muffled, steady, endless, at night"
+    },
+    {
+      "id": "ship-generators-far", "type": "sfx", "file": "sfx/el/ship-generators-far.mp3",
+      "tags": ["ship-generators-far", "ship", "generators", "far"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "far across black water at night, a big cruise ship's diesel generators rumbling into life one after another, a deep distant hum that swells and holds"
+    },
+    {
+      "id": "rust-chain-knock", "type": "sfx", "file": "sfx/el/rust-chain-knock.mp3",
+      "tags": ["rust-chain-knock", "rust", "chain", "knock"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "steel tools knocking rust and dried grease off a heap of heavy ship's chain outdoors, rapid dull metallic taps and a gritty rattle"
+    },
+    {
+      "id": "boots-gravel-group", "type": "sfx", "file": "sfx/el/boots-gravel-group.mp3",
+      "tags": ["boots-gravel-group", "boots", "gravel", "group"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "boots gravel group, clean single sound effect, no music"
+    },
+    {
+      "id": "drag-chain-rip", "type": "sfx", "file": "sfx/el/drag-chain-rip.mp3",
+      "tags": ["drag-chain-rip", "drag", "chain", "rip"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a pile of heavy rusty ship's drag chain ripped off the ground by a launching hull: a thunderous rattle, a rust burst and a whip"
+    },
+    {
+      "id": "child-sigh-sleep", "type": "sfx", "file": "sfx/el/child-sigh-sleep.mp3",
+      "tags": ["child-sigh-sleep", "child", "sigh", "sleep"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a small feverish child letting out one long sleepy sigh, settling, very soft"
+    },
+    {
+      "id": "ship-launch-groan", "type": "sfx", "file": "sfx/el/ship-launch-groan.mp3",
+      "tags": ["ship-launch-groan", "ship", "launch", "groan"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a huge steel ship's hull groaning and creaking as it breaks free and starts to grind slowly down greased wooden launch ways"
+    },
+    {
+      "id": "pen-scratch-paper", "type": "sfx", "file": "sfx/el/pen-scratch-paper.mp3",
+      "tags": ["pen-scratch-paper", "pen", "scratch", "paper"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "pen scratch paper, clean single sound effect, no music"
+    },
+    {
+      "id": "gate-metal-bang", "type": "sfx", "file": "sfx/el/gate-metal-bang.mp3",
+      "tags": ["gate-metal-bang", "gate", "metal", "bang"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "gate metal bang, clean single sound effect, no music"
+    },
+    {
+      "id": "door-metal-open", "type": "sfx", "file": "sfx/el/door-metal-open.mp3",
+      "tags": ["door-metal-open", "door", "metal", "open"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "door metal open, clean single sound effect, no music"
+    },
+    {
+      "id": "tin-cans-shelf-clink", "type": "sfx", "file": "sfx/el/tin-cans-shelf-clink.mp3",
+      "tags": ["tin-cans-shelf-clink", "tin", "cans", "shelf", "clink"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "tin cans shelf clink, clean single sound effect, no music"
+    },
+    {
+      "id": "door-metal-bang", "type": "sfx", "file": "sfx/el/door-metal-bang.mp3",
+      "tags": ["door-metal-bang", "door", "metal", "bang"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "door metal bang, clean single sound effect, no music"
+    },
+    {
+      "id": "helm-wheel-turn", "type": "sfx", "file": "sfx/el/helm-wheel-turn.mp3",
+      "tags": ["helm-wheel-turn", "helm", "wheel", "turn"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "an old wooden tug wheel turned hard by hand, the steering chain rattling and the rudder gear clunking below deck"
+    },
+    {
+      "id": "old-sailor-grunt-approval", "type": "sfx", "file": "sfx/el/old-sailor-grunt-approval.mp3",
+      "tags": ["old-sailor-grunt-approval", "old", "sailor", "grunt", "approval"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "an old sailor's short low satisfied grunt, one gruff 'hmph' of approval, close, dry"
+    },
+    {
+      "id": "boat-grind-sand-far", "type": "sfx", "file": "sfx/el/boat-grind-sand-far.mp3",
+      "tags": ["boat-grind-sand-far", "boat", "grind", "sand", "far"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a fibreglass boat hull grinding up onto wet sand in small surf, heard from far off across the water"
+    },
+    {
+      "id": "foil-sachet-rustle", "type": "sfx", "file": "sfx/el/foil-sachet-rustle.mp3",
+      "tags": ["foil-sachet-rustle", "foil", "sachet", "rustle"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "foil sachet rustle, clean single sound effect, no music"
+    },
+    {
+      "id": "velvet-box-open", "type": "sfx", "file": "sfx/el/velvet-box-open.mp3",
+      "tags": ["velvet-box-open", "velvet", "box", "open"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a small velvet ring box snapped open in a silent room, one soft hinge click"
+    },
+    {
+      "id": "furniture-topple-wood", "type": "sfx", "file": "sfx/el/furniture-topple-wood.mp3",
+      "tags": ["furniture-topple-wood", "furniture", "topple", "wood"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "furniture topple wood, clean single sound effect, no music"
+    },
+    {
+      "id": "jerrycan-clank", "type": "sfx", "file": "sfx/el/jerrycan-clank.mp3",
+      "tags": ["jerrycan-clank", "jerrycan", "clank"], "loop": false, "duration": 3,
+      "source": "elevenlabs sound-generation", "license": "ElevenLabs (account plan terms)",
+      "prompt": "a full plastic jerrycan set down too hard on a carpeted steel deck: one hollow knock and a slosh"
+    },
+    {
+      "id": "amb-launch-engine-idle--take3", "type": "sfx",
+      "file": "sfx/el/amb-launch-engine-idle--take3.mp3",
+      "tags": ["amb-launch-engine-idle", "take"], "loop": true, "takeOf": "amb-launch-engine-idle", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "a small boat's inboard diesel engine running slow and steady, low chug, water slapping the hull, heard from on board"
+    },
+    {
+      "id": "amb-bridge-underside-night--take4", "type": "sfx",
+      "file": "sfx/el/amb-bridge-underside-night--take4.mp3",
+      "tags": ["amb-bridge-underside-night", "take"], "loop": true, "takeOf": "amb-bridge-underside-night",
+      "duration": 30, "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "under a big steel road bridge at night beside the sea: small waves lapping on rocks, wind moaning softly through steel girders, slow metallic ticks overhead, no music"
+    },
+    {
+      "id": "amb-bridge-underside-night--take5", "type": "sfx",
+      "file": "sfx/el/amb-bridge-underside-night--take5.mp3",
+      "tags": ["amb-bridge-underside-night", "take"], "loop": true, "takeOf": "amb-bridge-underside-night",
+      "duration": 30, "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "under a big steel road bridge at night beside the sea: small waves lapping on rocks, wind moaning softly through steel girders, slow metallic ticks overhead, no music"
+    },
+    {
+      "id": "amb-beach-dusk--take4", "type": "sfx", "file": "sfx/el/amb-beach-dusk--take4.mp3",
+      "tags": ["amb-beach-dusk", "take"], "loop": true, "takeOf": "amb-beach-dusk", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "an empty shingle beach at dusk: small waves breaking and dragging shingle, a light wind in dune grass, no gulls, no people, no music, clean, no hiss"
+    },
+    {
+      "id": "amb-ship-storeroom--take3", "type": "sfx", "file": "sfx/el/amb-ship-storeroom--take3.mp3",
+      "tags": ["amb-ship-storeroom", "take"], "loop": true, "takeOf": "amb-ship-storeroom", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "a huge cold ship's storeroom: steady hum of white work lights, a hollow steel echo, a faint drip in a water tank, no voices, no music"
+    },
+    {
+      "id": "amb-launch-engine-idle--take4", "type": "sfx",
+      "file": "sfx/el/amb-launch-engine-idle--take4.mp3",
+      "tags": ["amb-launch-engine-idle", "take"], "loop": true, "takeOf": "amb-launch-engine-idle", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "a small boat's inboard diesel engine running slow and steady, low chug, water slapping the hull, heard from on board"
+    },
+    {
+      "id": "amb-launch-engine-idle--take5", "type": "sfx",
+      "file": "sfx/el/amb-launch-engine-idle--take5.mp3",
+      "tags": ["amb-launch-engine-idle", "take"], "loop": true, "takeOf": "amb-launch-engine-idle", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "a small boat's inboard diesel engine running slow and steady, low chug, water slapping the hull, heard from on board"
+    },
+    {
+      "id": "amb-beach-dusk--take3", "type": "sfx", "file": "sfx/el/amb-beach-dusk--take3.mp3",
+      "tags": ["amb-beach-dusk", "take"], "loop": true, "takeOf": "amb-beach-dusk", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "an empty shingle beach at dusk: small waves breaking and dragging shingle, a light wind in dune grass, no gulls, no people, no music, clean, no hiss"
+    },
+    {
+      "id": "amb-cruise-ship-outside--take5", "type": "sfx",
+      "file": "sfx/el/amb-cruise-ship-outside--take5.mp3",
+      "tags": ["amb-cruise-ship-outside", "take"], "loop": true, "takeOf": "amb-cruise-ship-outside", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "outside a huge silent cruise ship at anchor in light fog: water lapping against a tall steel hull, soft sea wind, a rope creaking, faint distant muffled thumps from deep inside the ship, no voices, no music, clean recording, no hiss"
+    },
+    {
+      "id": "amb-cruise-ship-outside--take4", "type": "sfx",
+      "file": "sfx/el/amb-cruise-ship-outside--take4.mp3",
+      "tags": ["amb-cruise-ship-outside", "take"], "loop": true, "takeOf": "amb-cruise-ship-outside", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "outside a huge silent cruise ship at anchor in light fog: water lapping against a tall steel hull, soft sea wind, a rope creaking, faint distant muffled thumps from deep inside the ship, no voices, no music, clean recording, no hiss"
+    },
+    {
+      "id": "amb-cruise-ship-outside--take3", "type": "sfx",
+      "file": "sfx/el/amb-cruise-ship-outside--take3.mp3",
+      "tags": ["amb-cruise-ship-outside", "take"], "loop": true, "takeOf": "amb-cruise-ship-outside", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "outside a huge silent cruise ship at anchor in light fog: water lapping against a tall steel hull, soft sea wind, a rope creaking, faint distant muffled thumps from deep inside the ship, no voices, no music, clean recording, no hiss"
+    },
+    {
+      "id": "tyre-screech-short", "type": "sfx", "file": "sfx/el/tyre-screech-short.mp3",
+      "tags": ["tyre-screech-short", "tyre", "screech", "short"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "tyre screech short, clean single sound effect, no music"
+    },
+    {
+      "id": "fire-crackle-low", "type": "sfx", "file": "sfx/el/fire-crackle-low.mp3",
+      "tags": ["fire-crackle-low", "fire", "crackle", "low"],
+      "loop": false, "duration": 3.4, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "Dying diesel embers crackling softly in cold pre-dawn coastal wind"
+    },
+    {
+      "id": "cruiser-fade-distance", "type": "sfx", "file": "sfx/el/cruiser-fade-distance.mp3",
+      "tags": ["cruiser-fade-distance", "cruiser", "fade", "distance"],
+      "loop": false, "duration": 4.48, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "cruiser fade distance, clean single sound effect, no music"
     }
   ]
 }

@@ -297,3 +297,4 @@ box doors until rebuilt.
 
 
 - (2026-12-05, H2-E043) board-check LEFT false flag on `alight {via:"bow"}` (engine pass D): the boarding pre-pass consumes the via step, so `near()` in 99x_boarding.js (~716) never sees it — the D2 `viaEnd` window did not help. Check against the computed exit record (`S._bdRec`) instead. Waived sh_s6_004 / sh_s6_005.
+- (2026-12-05, H2-E043 MK1) `pour_off` falls: party-dress skirts do not rotate with the tumbling body (loose triangles mid-air) — E043 used the crew mix instead. Rotate skirt / long-coat hems with the fall.
