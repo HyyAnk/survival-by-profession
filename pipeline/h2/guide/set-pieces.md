@@ -3553,3 +3553,8 @@ Module `channel/h2/src/stage/99zr_e043C_2objs.js`. Demo `episodes/H2-E043_sailor
   (foley `wire-twist`; the lift `cp-scrape-metal`). The hands: the actor's poses (`raise_hand`, `boost_high`) / `hands`.
 - **`rope_ladder` keys** `sway: [[t, amp], …]` (keyed amplitude: "swings once, then hangs still" = `[[0, 2.2], [1.4, 0.6], [2.6, 0]]`) and
   `foam: false` (no foam ring at its foot). A number `sway` as before.
+
+## Distant zombie hordes (`dead_sea` look v4, 2026-12-05)
+Module `channel/h2/src/stage/99z_e042_dead_sea_v4.js`. Active automatically at `motion >= 53` (or at any motion level with `look: "v4"`; pass `look: "legacy"` / `"dots"` for the old pinhead sticks).
+- Draws every distant horde figure (`h = 10..48 px`) as a miniature style-v4.1 W01 stick-figure zombie sorted into back-to-front depth bands: round grey-green head (`#8c9b87` / `#7d8d79` / `#95a38e`, `0.24 * h` diameter) with proportional `#0d0f12` outline (`max(1.1, h * 0.065)`) and dark dot eyes facing its travel/target direction (`h >= 14`), `12°–24°` forward-hunched spine, two animated shambling/dragging bent legs (asymmetric limp), two uneven outstretched/clawing arms, and a soft elliptical ground shadow on dry road (`water: true` adds water rings on flooded shots).
+- **Scale & lane rules**: always match `size: [farPx, nearPx]` to the plate's true exterior perspective scale (or omit `size` to read `100 * scaleAt(plate, y, x, ground)`), never mix miniature `dead_sea` figures on the same ground plane as full-size `crowd` zombies, and keep `quad` on open asphalt/apron lanes using `holes: [[x, y, r] | [x, y, rx, ry]]` or `avoid: [[[x, y], …]]` around painted vehicles, pumps, or piers.

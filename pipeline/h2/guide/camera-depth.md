@@ -52,20 +52,25 @@ margin squeezes a strip at that edge (the gain cap keeps it small) — prefer `_
 near actor (a muzzle flash of a far shooter) do not shift with it (k of the main actors ≈ 0, so theirs are right); a back-layer
 crowd (`layer: "back"`) is not shifted. Browser only (WebGL): validate / reach-check / regress see the flat stage.
 
-## Slow motion (any motion level, opt-in)
+## Slow motion & Speed-Ramp combat curves (any motion level, opt-in)
 
-`stage.slowmo: { at, dur? (0.6), rate? (0.3), ease? (0.15), push? (0.05), look? (true), sfx? (true) }` or a list of two (apart).
+`stage.slowmo: { at, curve?: "whip" | "dash" | "blitz" | "impact" | "launch", startFast? (false), dur? (0.6), rate? (0.3), ease? (0.15), burst? (1), burstDur? (0.5), burstIn? (0.07), brake?, snap? (1), snapDur? (0.3), snapIn? (0.08), outEase?, push? (0.05), pull?, look? (true), lines?, sfx? (true) }` or a list of two (apart).
 
-- `at` / `dur` are on the STAGE clock (the one every step is written in): the shot ramps down over `ease` s, plays the `dur` s of
-  action at `rate` × speed, ramps back. Walks, rounds, falls, crowds, camera keys — everything slows as one piece (pass R's warp).
-- The shot keeps its length (the voice). The stage clock ends `dur × (1/rate − 1) + ease × (1 − rate)` s early (0.6 s at 0.3 ≈
-  1.5 s): leave that quiet tail in the plan — validate warns on steps written after the clock's end.
-- Look: the camera leans in (`push` × zoom), contrast up, colour down, a soft dark vignette — eased with the ramp (`look: false` = none).
-- Sound: h2-merge re-times the shot's SFX `at` from the stage clock to the shot clock (`clock: "shot"` on a cue keeps it) and adds
-  `slowmo-whoosh-in` / `slowmo-release` (generated once by `audio-lib fill`; `sfx: false` on the window = none).
-- Use it 3–5 times a video, on the ONE frame that matters: the mass kill's peak, the near-death, the jump across the gap, the
-  round that saves someone. Not on every kill; never two shots in a row. A shot that already has `stage.time` (cold open / recap
-  copy) ignores it.
+- `at` / `dur` are ALWAYS on the STAGE clock (the one every step is written in): the slow-motion plateau begins at exact stage second `at` and spans `[at, at + dur]` at `rate` × speed. Walks, sprints, vehicle jumps, rounds, falls, crowds, camera keys — everything warps together as one piece (`stage.time.ramp`).
+- **Asymmetric Speed-Ramp curves (`curve` presets, 2026-12-05 — "rush in fast → hard brake → bullet-time → whip release"):**
+  Instead of gently easing `1× → 0.3× → 1×`, combat & stunt peaks hit hardest with a fast pre-impact **burst** (`2.3–3.0×`), a steep **2–3 frame brake** (`0.05–0.08 s`) locking into deep slow motion (`0.16–0.25×`), and an energetic **whip-snap** (`1.65–1.90×`) releasing out of the hit (recovering part of the slow-motion time budget so the shot stays taut):
+  - **`"blitz"`** *(Surprise ambush / shock rescue entrance — **MAX SPEED FROM FRAME 0**)*: `startFast: true`, `burst: 2.8`, `brake: 0.06`, `rate: 0.22`, `dur: 0.48`, `snap: 1.85`, `snapDur: 0.38`, `push: 0.085`, `pull: 0.025`, `lines: true`. Speed is ALREADY `2.8×` on Frame 0 (zero `1× → burst` ramp-up!). **Rule for surprise rescues / ambushes (owner 2026-12-05):** NEVER show a slow roll-in / `expoIn` pre-roll before a surprise rescue! Keep the hero/vehicle off-screen until the cut (optional 0.4 s J-cut engine/footstep sound at the tail of the prior shot), then burst across the frame edge at **full linear / `expoOut` velocity under `"blitz"` (or `startFast: true` on `"launch"` / `"whip"`)** so the entire entrance → impact/apex happens in `0.35–0.50 s` screen time before slamming into bullet-time.
+  - **`"whip"`** *(On-screen melee rush-in → kill)*: `burst: 2.4`, `burstDur: 0.52`, `brake: 0.07`, `rate: 0.22`, `dur: 0.42`, `snap: 1.65`, `snapDur: 0.30`, `push: 0.075`, `pull: 0.02`, `lines: true`. Pair with `go: { gait: "sprint", ease: "lunge" }` into the strike at `at` (add `startFast: true` when vaulting/lunging from Frame 0).
+  - **`"dash"`** *(Flash-step / long gap-closer)*: `burst: 3.0`, `burstDur: 0.56`, `brake: 0.05`, `rate: 0.16`, `dur: 0.30`, `snap: 1.80`, `snapDur: 0.30`, `push: 0.085`, `pull: 0.025`, `lines: true`.
+  - **`"impact"`** *(Standing / point-blank breach or heavy blow)*: `burst: 1.55`, `burstDur: 0.24`, `brake: 0.05`, `rate: 0.18`, `dur: 0.34`, `snap: 1.75`, `snapDur: 0.32`, `push: 0.07`, `pull: 0.01`, `lines: false`.
+  - **`"launch"`** *(Vehicle ramp jump / ram / airborne stunt)*: `burst: 2.5`, `burstDur: 0.65`, `brake: 0.08`, `rate: 0.25`, `dur: 0.72`, `snap: 1.85`, `snapDur: 0.45`, `push: 0.08`, `pull: 0.025`, `lines: true` (combine with `startFast: true, burst: 3.0` + `moves[].ease: "none"` when bursting in at 60 mph from the frame edge so there is zero approach hesitation).
+  - Any explicit field overrides its `curve` default; omitting `curve` / `burst` / `snap` / `brake` keeps the classic symmetric `ease` ramp.
+- **Combat & vehicle movement eases (`EASE` on `go.ease`, `vehicle.moves[].ease`, `cam.ease`):** `"expoIn"` (coil then rocket into a ramp/breach), `"expoOut"` (fast skid/pan biting to a sharp stop), `"whip"` (quartic S-snap), and `"lunge"` ($C^1$ combat dash covering ~79 % of distance in the first 35 % of time with planted-foot stride sync).
+- **Script pacing rule for stunt / rescue peaks:** if a physical 2–4 s jump, breach, or rescue kill is narrated across 6–10 blow-by-blow sentences (forcing vehicles/fighters to crawl across cuts), merge the excess lines with `% CUT · <old line>` in local `source/script_final.md`, re-voice the tightened 2–4 lines (`pause_after: 0.6–1.5` gives the speed-ramp room to breathe), and stage one decisive continuous arc.
+- The shot keeps its length (the voice). The stage clock ends `lag` s early (`validate` warns on steps written after `dur - lag`).
+- Look: subtle camera slingshot pull-back (`pull`) during the burst, crisp zoom-in (`push`), knee contrast snap at the brake, peripheral ink/highlight speed streaks (`lines: true`, keeping a clear 540 px central zone), and soft vignette — never camera shake or roll.
+- Sound: `h2-merge` re-times the shot's SFX `at` from the stage clock to the shot clock (`clock: "shot"` keeps it) and adds `whoosh-short` (on `burst > 1.25`), `slowmo-whoosh-in`, and `slowmo-release` (`sfx: false` = none).
+- Use it 3–5 times a video, on the ONE frame that matters: the mass kill's peak, the near-death, the vehicle jump across the gap, the round/blow that saves someone. Not on every kill; never two shots in a row. A shot that already has `stage.time` ignores it.
 
 ## Light on the figures (motion 29, automatic)
 

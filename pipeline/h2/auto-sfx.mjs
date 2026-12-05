@@ -20,9 +20,12 @@ export function addAutoSfx(t) {
   // motion 28 slow motion: each window gets a whoosh in + a release out (`sfx: false` on the window = none)
   if (st.slowmo && !st.time) {
     const { W } = slowPlan(st.slowmo);
-    for (const w of W) if (w.sfx) (t.sfx ||= []).push(
-      { name: "slowmo-whoosh-in", at: +Math.max(0, w.t0 - 0.2).toFixed(3), vol: 0.5, desc: "cinematic slow motion transition: a deep soft whoosh that sinks in pitch and muffles, airy low boom tail, no music", _m28: true },
-      { name: "slowmo-release", at: +Math.max(0, w.t2 - 0.12).toFixed(3), vol: 0.42, desc: "cinematic slow motion ending: a short reversed air swell rushing back up to normal speed, clean, no music", _m28: true });
+    for (const w of W) if (w.sfx) {
+      if (w.burst > 1.25) (t.sfx ||= []).push({ name: "whoosh-short", at: +Math.max(0, w.tb0).toFixed(3), vol: 0.44, desc: "fast rush-in burst whoosh before slow-motion brake", _m28: true });
+      (t.sfx ||= []).push(
+        { name: "slowmo-whoosh-in", at: +Math.max(0, w.t0 - 0.2).toFixed(3), vol: 0.5, desc: "cinematic slow motion transition: a deep soft whoosh that sinks in pitch and muffles, airy low boom tail, no music", _m28: true },
+        { name: "slowmo-release", at: +Math.max(0, w.t2 - 0.12).toFixed(3), vol: 0.42, desc: "cinematic slow motion ending: a short reversed air swell rushing back up to normal speed, clean, no music", _m28: true });
+    }
   }
   // motion 29 suspense: a `notice` step (the moment someone sees the threat) gets a sting (`sting: false` on the step = none)
   // one sting per moment: several people noticing together (H2-E041 sh_s8_041: 6 actors → 6 stacked stings, a clipped stem) = ONE sting

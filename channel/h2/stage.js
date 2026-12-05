@@ -199,7 +199,13 @@
     return { layers, unit, drawU, hideU };
   })();
   const blendJ =(A, B, u, o) => (M2() ? H.blendJ2 : blendJ1)(A, B, u, o);
-  const EASE = { none: (u) => u, in: (u) => u * u, out: (u) => 1 - (1 - u) * (1 - u), inOut: smooth };
+  const EASE = {
+    none: (u) => u, in: (u) => u * u, out: (u) => 1 - (1 - u) * (1 - u), inOut: smooth,
+    expoOut: (u) => (u >= 1 ? 1 : 1 - Math.pow(2, -10 * u)),
+    expoIn: (u) => (u <= 0 ? 0 : Math.pow(2, 10 * (u - 1))),
+    whip: (u) => (u < 0.5 ? 8 * u * u * u * u : 1 - Math.pow(-2 * u + 2, 4) / 2),
+    lunge: (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u < 0.08 ? (625 / 27) * u * u : (4 / 27) + (23 / 27) * (1 - Math.pow(1 - (u - 0.08) / 0.92, 4))),
+  };
   // H2-E001 (2026-10-17): climb = side-on ladder, climb_back = face-on ladder (seen from behind), crawl = hands and
   // knees under smoke, slide = down a pole (one held pose). A ladder/pole move usually sets the actor's `s` by hand.
   const GAIT = { tuck_roll: { stride: 100, cyc: "tuck_roll" }, z_crawl: { stride: 44, cyc: "z_crawl" }, walk: { stride: 176, cyc: "walk" }, run: { stride: 300, cyc: "run" }, sneak: { stride: 120, cyc: "sneak" }, shamble: { stride: 130, cyc: "shamble" }, sprint: { stride: 340, cyc: "sprint" }, limp: { stride: 110, cyc: "limp" },
@@ -24547,55 +24553,183 @@
       if (st.time && st.time.dur) S.dur = st.time.dur;
       S._Rin = true;
       const smk = st.slowmo && SLOWMO28 ? SLOWMO28.k(S, tc) : 0; // motion 28: how deep in slow motion this frame is (0 … 1)
-      if (st.slowmo) S._smPush = smk > 0 ? 1 + SLOWMO28.push(st) * smk : 0;
+      if (st.slowmo) S._smPush = SLOWMO28 ? SLOWMO28.zoom(S, st, tc, smk) : 0;
       try { renderShot(S, st.time ? warp(st.time, tc) : tc, gt == null ? gt : gt - (t - tc)); } finally { S._Rin = false; S.dur = d0; }
-      if (st.slowmo && SLOWMO28) try { SLOWMO28.look(S, smk); } catch (e) { /* validator DOM */ }
+      if (st.slowmo && SLOWMO28) try { SLOWMO28.look(S, smk, tc); } catch (e) { /* validator DOM */ }
       if (C) try { if (cold) applyCold(S, C, t); else apply(S, C, t); } catch (e) { /* validator DOM */ }
     }
     return { warp, render, BAR, coldClock: (st, S, t) => { const C = conf(st); return C && C.kind === "cold" ? coldClock(C, S, t) : t; } };
   })();
   // ---- H2-E033 engine pass R END
-  // ---- motion 28 (2026-11-21, owner: "make the videos more gripping") — SLOW MOTION on a key beat. Any motion level (opt-in field).
-  // stage.slowmo = { at, dur? (0.6), rate? (0.3), ease? (0.15), push? (0.05), look? (true) } | [ … ] (≤ 2 per shot, apart)
-  //   at / dur = STAGE seconds (the clock every step is written in) of the stretch played slowly: the shot clock reaches `at` with a
-  //   ramp down of `ease` s, plays dur / rate shot seconds at `rate`, then ramps back up. The shot keeps its length (the voice): the
-  //   stage clock ends dur × (1 / rate − 1) + ease × (1 − rate) s EARLIER — leave that much quiet tail in the plan (validate warns).
-  //   Compiled at mount into stage.time { ramp, dur } (pass R's warp: walks, rounds, crowds, camera keys all slow as one piece).
-  //   look: the picture leans in (`push` × zoom), contrast up, colour down a little, a soft dark vignette — all eased with the ramp.
-  //   h2-merge re-times the shot's SFX `at` (written on the STAGE clock) through the warp and adds a whoosh in / a release out
-  //   (`sfx: false` on the window = none). pipeline/h2/slowmo.mjs = the same maths for the tools. Guide: guide/camera-depth.md.
+  // ---- motion 28 (2026-11-21; 2026-12-05 speed-ramp curves) — SLOW MOTION & SPEED-RAMP COMBAT on a key beat. Any motion level (opt-in).
+  // stage.slowmo = { at, curve?: "whip" | "dash" | "impact", dur? (0.6), rate? (0.3), ease? (0.15), burst? (1), burstDur? (0.5),
+  //   burstIn? (0.07), brake?, snap? (1), snapDur? (0.3), snapIn? (0.08), outEase?, push? (0.05), pull?, look? (true), lines?, sfx? (true) } | [ … ] (≤ 2, apart)
+  //   at / dur = STAGE seconds of the slow plateau (s(t1) === at, s(t2) === at + dur). With `curve` or `burst > 1` / `snap > 1`, time surges
+  //   to `burst`× before `at`, slams the brakes over `brake` shot s into `rate`×, holds `dur` stage s in bullet-time, then whips out at `snap`×
+  //   back to 1×. Compiled at mount into stage.time { ramp, dur }; pipeline/h2/slowmo.mjs shares the exact maths. Guide: guide/camera-depth.md.
   const SLOWMO28 = (() => {
-    const wins = (sm) => (Array.isArray(sm) ? sm : [sm]).filter((q) => q && Number.isFinite(+q.at)).map((q) => ({ at: +q.at, dur: Math.max(0.05, +(q.dur ?? 0.6)), rate: clamp(+(q.rate ?? 0.3), 0.08, 0.9), r: clamp(+(q.ease ?? 0.15), 0.04, 0.6), push: q.push ?? 0.05, look: q.look !== false })).sort((a, b) => a.at - b.at).slice(0, 2);
-    function plan(sm) { // → [{ …win, t0 (shot s the ramp down starts), t1 (slow from), t2 (slow until), t3 (back to 1) }], lag
-      const out = []; let lag = 0, last = 0;
+    const CURVES = {
+      whip:   { burst: 2.4, burstDur: 0.52, burstIn: 0.07, brake: 0.07, rate: 0.22, dur: 0.42, snap: 1.65, snapDur: 0.30, snapIn: 0.08, outEase: 0.10, push: 0.075, pull: 0.02, lines: true },
+      dash:   { burst: 3.0, burstDur: 0.56, burstIn: 0.06, brake: 0.05, rate: 0.16, dur: 0.30, snap: 1.80, snapDur: 0.30, snapIn: 0.07, outEase: 0.10, push: 0.085, pull: 0.025, lines: true },
+      blitz:  { burst: 2.8, burstDur: 1.50, startFast: true, brake: 0.06, rate: 0.22, dur: 0.48, snap: 1.85, snapDur: 0.38, snapIn: 0.07, outEase: 0.10, push: 0.085, pull: 0.025, lines: true },
+      impact: { burst: 1.55, burstDur: 0.24, burstIn: 0.06, brake: 0.05, rate: 0.18, dur: 0.34, snap: 1.75, snapDur: 0.32, snapIn: 0.07, outEase: 0.10, push: 0.07, pull: 0.01, lines: false },
+      launch: { burst: 2.5, burstDur: 0.65, burstIn: 0.08, brake: 0.08, rate: 0.25, dur: 0.72, snap: 1.85, snapDur: 0.45, snapIn: 0.08, outEase: 0.12, push: 0.08, pull: 0.025, lines: true },
+    };
+    const wins = (sm) => (Array.isArray(sm) ? sm : [sm]).filter((raw) => raw && Number.isFinite(+raw.at)).map((raw) => {
+      const q = { ...(raw.curve && CURVES[raw.curve] ? CURVES[raw.curve] : {}), ...raw };
+      const burst = clamp(+(q.burst ?? 1), 1, 4), snap = clamp(+(q.snap ?? 1), 1, 3), r = clamp(+(q.ease ?? 0.15), 0.04, 0.6);
+      const startFast = !!(q.startFast && burst > 1.001);
+      const hasRamp = burst > 1.001 || snap > 1.001 || q.brake != null || q.outEase != null || startFast;
+      return {
+        at: +q.at, dur: Math.max(0.05, +(q.dur ?? 0.6)), rate: clamp(+(q.rate ?? 0.3), 0.08, 0.9), r,
+        burst, burstDur: Math.max(0.05, +(q.burstDur ?? 0.5)), burstIn: clamp(+(q.burstIn ?? 0.07), 0.03, 0.4), startFast,
+        brake: q.brake != null ? clamp(+q.brake, 0.03, 0.6) : r,
+        snap, snapDur: Math.max(0.05, +(q.snapDur ?? 0.3)), snapIn: clamp(+(q.snapIn ?? 0.08), 0.03, 0.4),
+        outEase: q.outEase != null ? clamp(+q.outEase, 0.03, 0.6) : r,
+        push: q.push ?? 0.05, pull: q.pull ?? (burst > 1.2 ? 0.018 : 0),
+        look: q.look !== false, lines: !!(q.lines && burst > 1.2), hasRamp,
+      };
+    }).sort((a, b) => a.at - b.at).slice(0, 2);
+    function plan(sm) { // → { W: [{ …win, tb0, tb1, t0, t1, t2, ts1, ts2, t3, K }], K, lag }
+      const out = [], K = [[0, 1]]; let lag = 0, last = 0, sPrev = 0;
+      const pushK = (arr, t, v) => { const p = arr[arr.length - 1]; if (!p || Math.abs(p[0] - t) > 1e-6 || Math.abs(p[1] - v) > 1e-6) arr.push([t, v]); };
       for (const q of wins(sm)) {
-        const t1 = q.at + lag + (q.r * (1 - q.rate)) / 2, t0 = t1 - q.r;
-        if (t0 < last - 1e-6) continue; // overlaps the window before: dropped (validate warns)
-        const t2 = t1 + q.dur / q.rate, t3 = t2 + q.r;
-        out.push({ ...q, t0: Math.max(0, t0), t1, t2, t3 }); last = t3;
-        lag += q.r * (1 - q.rate) + q.dur * (1 / q.rate - 1);
+        if (!q.hasRamp) {
+          const t1 = q.at + lag + (q.r * (1 - q.rate)) / 2, t0 = t1 - q.r;
+          if (t0 < last - 1e-6) continue;
+          const t2 = t1 + q.dur / q.rate, t3 = t2 + q.r, t0c = Math.max(0, t0);
+          const wk = [[t0c, 1], [t1, q.rate], [t2, q.rate], [t3, 1]];
+          out.push({ ...q, tb0: t0c, tb1: t0c, t0: t0c, t1, t2, ts1: t3, ts2: t3, t3, K: wk });
+          K.push(...wk); last = t3;
+          lag += q.r * (1 - q.rate) + q.dur * (1 / q.rate - 1);
+          sPrev = t3 - lag;
+          continue;
+        }
+        const avail = q.at - sPrev;
+        if (avail < 0.02) continue;
+        let bIn = q.burstIn, brk = q.brake, tb0, tb1, t0, t1, fast0 = false;
+        if (q.startFast && sPrev === 0 && q.burst > 1.001) {
+          fast0 = true;
+          let sBrk = ((q.burst + q.rate) / 2) * brk, sHold = 0;
+          if (sBrk > avail) { brk = avail / Math.max(1e-6, (q.burst + q.rate) / 2); sBrk = avail; }
+          else sHold = avail - sBrk;
+          tb0 = 0; tb1 = 0; t0 = sHold / q.burst; t1 = t0 + brk;
+        } else if (q.burst > 1.001) {
+          const sSpan = Math.min(q.burstDur, avail);
+          let sIn = ((1 + q.burst) / 2) * bIn, sBrk = ((q.burst + q.rate) / 2) * brk, sHold = 0;
+          if (sIn + sBrk > sSpan) { const f = sSpan / Math.max(1e-6, sIn + sBrk); bIn *= f; brk *= f; sIn *= f; sBrk *= f; }
+          else sHold = sSpan - sIn - sBrk;
+          const s0 = q.at - (sIn + sHold + sBrk);
+          tb0 = Math.max(last, s0 + lag); tb1 = tb0 + bIn; t0 = tb1 + sHold / q.burst; t1 = t0 + brk;
+        } else {
+          let sBrk = ((1 + q.rate) / 2) * brk;
+          if (sBrk > avail) { brk = avail / ((1 + q.rate) / 2); sBrk = avail; }
+          const s0 = q.at - sBrk;
+          t0 = Math.max(last, s0 + lag); tb0 = t0; tb1 = t0; t1 = t0 + brk;
+        }
+        const t2 = t1 + q.dur / q.rate;
+        let ts1, ts2, t3, sEnd;
+        if (q.snap > 1.001) {
+          const dsIn = ((q.rate + q.snap) / 2) * q.snapIn, dsOut = ((q.snap + 1) / 2) * q.outEase;
+          const sHold2 = Math.max(0, Math.max(dsIn + dsOut, q.snapDur) - dsIn - dsOut);
+          ts1 = t2 + q.snapIn; ts2 = ts1 + sHold2 / q.snap; t3 = ts2 + q.outEase;
+          sEnd = q.at + q.dur + dsIn + sHold2 + dsOut;
+        } else {
+          ts1 = t2 + q.outEase; ts2 = ts1; t3 = ts1;
+          sEnd = q.at + q.dur + ((q.rate + 1) / 2) * q.outEase;
+        }
+        const wk = [];
+        if (fast0) { K[0] = [0, q.burst]; pushK(wk, 0, q.burst); pushK(wk, t0, q.burst); }
+        else { pushK(wk, tb0, 1); if (q.burst > 1.001) { pushK(wk, tb1, q.burst); pushK(wk, t0, q.burst); } }
+        pushK(wk, t1, q.rate); pushK(wk, t2, q.rate);
+        if (q.snap > 1.001) { pushK(wk, ts1, q.snap); pushK(wk, ts2, q.snap); }
+        pushK(wk, t3, 1);
+        out.push({ ...q, tb0, tb1, t0, t1, t2, ts1, ts2, t3, K: wk });
+        for (const p of wk) pushK(K, p[0], p[1]);
+        last = t3; sPrev = sEnd; lag = t3 - sEnd;
       }
-      return { W: out, lag };
+      return { W: out, K, lag };
     }
     function time(sm, dur) {
-      const { W, lag } = plan(sm), K = [[0, 1]];
-      for (const w of W) K.push([w.t0, 1], [w.t1, w.rate], [w.t2, w.rate], [w.t3, 1]);
+      const { K, lag } = plan(sm);
       return { offset: 0, ramp: K, dur: Math.max(0.3, dur - lag), _m28: true };
     }
     function k(S, t) {
       const P = (S._sm28 ||= plan(S.shot.stage.slowmo)); let v = 0;
-      for (const w of P.W) { if (!w.look) continue; const u = t < w.t0 || t > w.t3 ? 0 : t < w.t1 ? (t - w.t0) / Math.max(1e-3, w.t1 - w.t0) : t <= w.t2 ? 1 : 1 - (t - w.t2) / Math.max(1e-3, w.t3 - w.t2); v = Math.max(v, smooth(clamp(u, 0, 1))); }
+      for (const w of P.W) {
+        if (!w.look) continue;
+        const tOut = w.hasRamp ? w.ts1 : w.t3;
+        const u = t < w.t0 || t > tOut ? 0 : t < w.t1 ? (t - w.t0) / Math.max(1e-3, w.t1 - w.t0) : t <= w.t2 ? 1 : 1 - (t - w.t2) / Math.max(1e-3, tOut - w.t2);
+        v = Math.max(v, smooth(clamp(u, 0, 1)));
+      }
       return v;
     }
     const push = (st) => { const w = wins(st.slowmo)[0]; return w ? +w.push || 0 : 0; };
-    function look(S, kk) {
+    function zoom(S, st, t, smk) {
+      const P = (S._sm28 ||= plan(st.slowmo));
+      if (!P.W.some((w) => w.hasRamp)) return smk > 0 ? 1 + push(st) * smk : 0;
+      let dz = 0;
+      for (const w of P.W) {
+        const tOut = w.hasRamp ? w.ts1 : w.t3;
+        const uSm = t < w.t0 || t > tOut ? 0 : t < w.t1 ? (t - w.t0) / Math.max(1e-3, w.t1 - w.t0) : t <= w.t2 ? 1 : 1 - (t - w.t2) / Math.max(1e-3, tOut - w.t2);
+        const uBk = w.burst > 1.001 && t >= w.tb0 && t <= w.t1 ? (t < w.tb1 ? (t - w.tb0) / Math.max(1e-3, w.tb1 - w.tb0) : t <= w.t0 ? 1 : 1 - (t - w.t0) / Math.max(1e-3, w.t1 - w.t0)) : 0;
+        dz += (+w.push || 0) * smooth(clamp(uSm, 0, 1)) - (+w.pull || 0) * smooth(clamp(uBk, 0, 1));
+      }
+      return Math.abs(dz) > 1e-4 ? 1 + dz : 0;
+    }
+    function look(S, kk, t) {
       const cam = S.cam; if (!cam || !cam.style || !cam.parentNode) return;
       if (S._smF0 === undefined) S._smF0 = cam.style.filter || "";
+      const P = (S._sm28 ||= plan(S.shot.stage.slowmo));
+      if (!P.W.some((w) => w.hasRamp)) {
+        if (!S._smV && kk > 0) { const v = document.createElement("div"); v.className = "h2smo"; v.setAttribute("style", "position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;opacity:0;background:radial-gradient(ellipse 72% 76% at 50% 50%, rgba(0,0,0,0) 46%, rgba(6,10,16,0.72) 100%);"); cam.parentNode.appendChild(v); S._smV = v; }
+        if (S._smV) S._smV.style.opacity = kk.toFixed(3);
+        cam.style.filter = kk > 0.001 ? `${S._smF0 ? S._smF0 + " " : ""}contrast(${(1 + 0.14 * kk).toFixed(3)}) saturate(${(1 - 0.22 * kk).toFixed(3)})` : S._smF0;
+        return;
+      }
+      let knee = 0, lns = 0;
+      if (t != null) for (const w of P.W) {
+        if (!w.look) continue;
+        if (w.burst > 1.25 && t >= w.t0 && t <= w.t1 + 0.05) {
+          const u = t <= w.t1 ? (t - w.t0) / Math.max(1e-3, w.t1 - w.t0) : 1 - (t - w.t1) / 0.05;
+          knee = Math.max(knee, clamp(u, 0, 1));
+        }
+        if (w.lines && t >= w.tb0 && t <= w.t1) {
+          const u = t < w.tb1 ? (t - w.tb0) / Math.max(1e-3, w.tb1 - w.tb0) : t <= w.t0 ? 1 : 1 - (t - w.t0) / Math.max(1e-3, w.t1 - w.t0);
+          lns = Math.max(lns, clamp(u, 0, 1));
+        }
+      }
       if (!S._smV && kk > 0) { const v = document.createElement("div"); v.className = "h2smo"; v.setAttribute("style", "position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;opacity:0;background:radial-gradient(ellipse 72% 76% at 50% 50%, rgba(0,0,0,0) 46%, rgba(6,10,16,0.72) 100%);"); cam.parentNode.appendChild(v); S._smV = v; }
       if (S._smV) S._smV.style.opacity = kk.toFixed(3);
-      cam.style.filter = kk > 0.001 ? `${S._smF0 ? S._smF0 + " " : ""}contrast(${(1 + 0.14 * kk).toFixed(3)}) saturate(${(1 - 0.22 * kk).toFixed(3)})` : S._smF0;
+      if (lns > 0.02) {
+        if (!S._smL) {
+          const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+          svg.setAttribute("viewBox", "0 0 1920 1080"); svg.setAttribute("class", "h2sml");
+          svg.setAttribute("style", "position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;opacity:0;");
+          const polys = [];
+          for (let i = 0; i < 22; i++) {
+            const p = document.createElementNS(ns, "polygon");
+            p.setAttribute("fill", i % 3 === 0 ? "#f5f8ff" : "#0d1117");
+            svg.appendChild(p); polys.push(p);
+          }
+          cam.parentNode.appendChild(svg); S._smL = { svg, polys };
+        }
+        const f = Math.floor((t || 0) * 30 + 1e-6), r = rng(hash("sml:" + (S.shot && S.shot.id) + ":" + f));
+        S._smL.svg.style.opacity = (0.55 * lns).toFixed(3);
+        for (let i = 0; i < S._smL.polys.length; i++) {
+          const ang = (i / S._smL.polys.length) * Math.PI * 2 + (r() - 0.5) * 0.22;
+          const ca = Math.cos(ang), sa = Math.sin(ang), nx = -sa, ny = ca;
+          const rIn = 540 + 210 * r(), rOut = 980 + 240 * r(), hw = 1.6 + 2.8 * r();
+          const x0 = 960 + ca * rOut * 1.12, y0 = 560 + sa * rOut * 0.68;
+          const x1 = 960 + ca * rIn * 1.12, y1 = 560 + sa * rIn * 0.68;
+          S._smL.polys[i].setAttribute("points", `${(x0 + nx * hw).toFixed(1)},${(y0 + ny * hw).toFixed(1)} ${(x0 - nx * hw).toFixed(1)},${(y0 - ny * hw).toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`);
+          S._smL.polys[i].setAttribute("opacity", (i % 3 === 0 ? 0.72 : 0.58 * (0.5 + 0.5 * r())).toFixed(2));
+        }
+      } else if (S._smL) S._smL.svg.style.opacity = "0";
+      const ct = 1 + 0.14 * kk + 0.10 * knee, stt = 1 - 0.22 * kk, br = 1 + 0.03 * knee;
+      cam.style.filter = (kk > 0.001 || knee > 0.001) ? `${S._smF0 ? S._smF0 + " " : ""}contrast(${ct.toFixed(3)}) saturate(${stt.toFixed(3)})${knee > 0.005 ? ` brightness(${br.toFixed(3)})` : ""}` : S._smF0;
     }
-    return { time, plan, k, push, look };
+    return { time, plan, k, push, zoom, look, CURVES };
   })();
   // ---- motion 28 PLATE PARALLAX (2026-11-21; 2026-11-27 safety + accuracy pass): the painted plate gets depth as the camera moves.
   // Gate: cast / stage motion ≥ 28 AND depth map (`plate-depth.mjs` → `<id>__kmap.png`) AND moving camera (clamped to the plate) AND
@@ -67231,6 +67365,324 @@
       },
     });
   }
+
+  // ================================================================ H2-E042 ENGINE PASS D · DISTANT W01 STICK-FIGURE HORDE (`dead_sea` look "v4", 2026-12-05)
+  // Guide: pipeline/h2/guide/set-pieces.md "Distant zombie hordes (`dead_sea` look v4)".
+  // Upgrades `OBJ.dead_sea` so distant figures (h = 10..48 px) read unmistakably as miniature style-v4.1 W01 stick-figure zombies
+  // rather than legless pinhead sticks:
+  //   · Round grey-green W01 head (`#8c9b87` / `#7d8d79` / `#95a38e` per seed, ~0.24 * h diameter) with crisp `#0d0f12` outline
+  //     (proportional per-depth-band stroke width `max(1.1, h * 0.065)`) + dark dot eyes facing travel/target when `h >= 14`.
+  //   · Hunched pure-black stick spine leaning 12°–24° forward in the shambling direction.
+  //   · Two animated shambling/dragging bent stick legs (asymmetric zombie limp so one leg drags behind the other, never fused).
+  //   · Two uneven outstretched / clawing / dangling zombie arms swaying with the shambling phase.
+  //   · Soft elliptical ground contact shadow under the feet on dry asphalt/ground (`water: true` adds water rings when flooded).
+  //   · Optional `avoid: [[[x,y], …], …]` polygon exclusions alongside `holes: [[x, y, r] | [x, y, rx, ry]]`.
+  // Gate: `(o.look === "v4" || (motion >= 53 && o.look !== "dots" && o.look !== "legacy"))` — all motion <= 52 episodes,
+  // regression sets, and visual-smoke fixtures remain 100 % byte-identical.
+  {
+    const DS0 = OBJ.dead_sea;
+    if (DS0 && !DS0._e42v4) {
+      const INK4 = "#0d0f12";
+      const HEADS4 = ["#8f9f8a", "#82927d", "#9aa994"];
+      const f1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString();
+      const f2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 0).toString();
+      const sm4 = (u) => { const x = clamp(u, 0, 1); return x * x * (3 - 2 * x); };
+      const circ4 = (x, y, r) => `M${f1(x - r)},${f1(y)}a${f1(r)},${f1(r)} 0 1,0 ${f1(2 * r)},0a${f1(r)},${f1(r)} 0 1,0 ${f1(-2 * r)},0`;
+      const ell4 = (x, y, rx, ry) => `M${f1(x - rx)},${f1(y)}a${f1(rx)},${f1(ry)} 0 1,0 ${f1(2 * rx)},0a${f1(rx)},${f1(ry)} 0 1,0 ${f1(-2 * rx)},0`;
+      const rng4 = (seed) => {
+        let h = 2166136261;
+        const s = String(seed);
+        for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+        return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; };
+      };
+      const isV4 = (o, S) => {
+        if (!o || o.look === "dots" || o.look === "legacy") return false;
+        if (o.look === "v4") return true;
+        const st = S || o._stage;
+        if (st && (st.m53 || (st.motion != null && st.motion >= 53) || (st.shot && st.shot.stage && st.shot.stage.motion >= 53))) return true;
+        const c = typeof window !== "undefined" && window.H2_DATA && window.H2_DATA.cast;
+        return !!(c && c.motion >= 53);
+      };
+      const surgeOf4 = (S, id) => {
+        if (!S || !id) return null;
+        const q = (S.objs || []).find((x) => x.o && x.o.type === "water_surge" && x.o.id === id);
+        return q ? q.o : null;
+      };
+      const surgeT4 = (so, p) => {
+        if (!so || !so.from) return null;
+        const area = so.area || [[-4000, -4000], [6000, -4000], [6000, 6000], [-4000, 6000]];
+        if (!inPoly(area, p[0], p[1])) return null;
+        return (so.at ?? 0) + Math.hypot(p[0] - so.from[0], (p[1] - so.from[1]) / (so.flatten ?? 0.45)) / (so.speed ?? 1100);
+      };
+      const lookState4 = (o, t, y01) => {
+        let up = 0, cam = o.faces ? 1 : 0;
+        for (const L of o.look || []) {
+          const st = (L.at ?? 0) + (L.spread ?? 1.2) * (1 - y01);
+          const u = sm4((t - st) / (L.dur ?? 0.5));
+          if (u <= 0) continue;
+          if (L.to === "up") { up = Math.max(up, u); cam = Math.max(cam, u); }
+          else { cam = Math.max(cam, u); up *= 1 - u; }
+        }
+        return { up, cam };
+      };
+      const inHole4 = (holes, av, x, y) => {
+        if (holes) {
+          for (const H of holes) {
+            if (!H || H.length < 3) continue;
+            if (H.length >= 4) {
+              const rx = Math.max(1, H[2]), ry = Math.max(1, H[3]);
+              if (Math.hypot((x - H[0]) / rx, (y - H[1]) / ry) < 1) return true;
+            } else if (Math.hypot(x - H[0], (y - H[1]) * 2) < H[2]) return true;
+          }
+        }
+        if (av) {
+          for (const poly of av) if (Array.isArray(poly) && poly.length >= 3 && inPoly(poly, x, y)) return true;
+        }
+        return false;
+      };
+
+      const wrapped = {
+        ...DS0,
+        make(g, o, id) {
+          const S = o._stage;
+          if (!isV4(o, S)) return DS0.make(g, o, id);
+          const E = { _v4: true, G: el("g", {}, g), P: [], B: [] };
+          if (!Array.isArray(o.quad) || o.quad.length < 4) return E;
+          const [fL, fR, nR, nL] = o.quad;
+          const rows = Math.max(1, o.rows ?? 14), per = Math.max(1, o.per ?? 40);
+          const r = rng4("dsv4:" + (o.seed ?? id));
+          const plate = S && S.plate;
+          const sz0 = o.size ? o.size[0] : 100 * scaleAt(plate, (fL[1] + fR[1]) / 2, (fL[0] + fR[0]) / 2, o.ground);
+          const sz1 = o.size ? o.size[1] : 100 * scaleAt(plate, (nL[1] + nR[1]) / 2, (nL[0] + nR[0]) / 2, o.ground);
+          const nearSpan = Math.max(1, Math.hypot(nR[0] - nL[0], nR[1] - nL[1]));
+          for (let q = 0; q < rows; q++) {
+            const v = rows > 1 ? q / (rows - 1) : 1, vv = Math.pow(v, 1.35);
+            const L = [lerp(fL[0], nL[0], vv), lerp(fL[1], nL[1], vv)];
+            const R = [lerp(fR[0], nR[0], vv), lerp(fR[1], nR[1], vv)];
+            const szBase = Math.max(8, lerp(sz0, sz1, vv));
+            const rowSpan = Math.hypot(R[0] - L[0], R[1] - L[1]);
+            const n = Math.max(2, Math.round(per * (rowSpan / nearSpan) * (sz1 / Math.max(1, szBase)) * 0.9));
+            for (let i = 0; i < n; i++) {
+              const u = clamp((i + 0.5 + (r() - 0.5) * 0.82) / n, 0.02, 0.98);
+              const x = lerp(L[0], R[0], u);
+              const y = lerp(L[1], R[1], u) + (r() - 0.5) * szBase * 0.16;
+              if (inHole4(o.holes, o.avoid, x, y)) continue;
+              const sz = szBase * (0.93 + 0.14 * r());
+              E.P.push({
+                x, y, sz,
+                ph: r() * 6.283185,
+                w: r(),
+                hc: Math.floor(r() * 3),
+                hunch: r(),
+                limp: r(),
+                arm: Math.floor(r() * 3),
+                fdir: r() < 0.5 ? -1 : 1,
+                k: E.P.length,
+              });
+            }
+          }
+          E.P.sort((a, b) => a.y - b.y);
+          E.y0 = E.P.length ? E.P[0].y : 0;
+          E.y1 = E.P.length ? E.P[E.P.length - 1].y : 1;
+          E.maxSz = E.P.reduce((m, p) => Math.max(m, p.sz), sz1 || 20);
+          const nb = Math.min(Math.max(1, E.P.length), Math.min(rows, 10));
+          const wet = o.water === true;
+          for (let bi = 0; bi < nb; bi++) {
+            const i0 = Math.floor((bi * E.P.length) / nb);
+            const i1 = Math.floor(((bi + 1) * E.P.length) / nb);
+            const slice = E.P.slice(i0, i1);
+            if (!slice.length) continue;
+            const avgSz = slice.reduce((acc, p) => acc + p.sz, 0) / slice.length;
+            const sw = clamp(avgSz * 0.06, 1.15, 2.35);
+            const hsw = clamp(avgSz * 0.054, 1.05, 2.05);
+            const BG = el("g", {}, E.G);
+            const sh = el("path", { fill: "#0d1115", opacity: 0.25 }, BG);
+            const rg = wet ? el("path", { fill: "none", stroke: "#cfe4ea", "stroke-width": f2(Math.max(0.75, avgSz * 0.032)), opacity: 0.52 }, BG) : null;
+            const body = el("path", { fill: "none", stroke: INK4, "stroke-width": f2(sw), "stroke-linecap": "round", "stroke-linejoin": "round" }, BG);
+            const heads = HEADS4.map((col) => el("path", { fill: col, stroke: INK4, "stroke-width": f2(hsw), "stroke-linejoin": "round" }, BG));
+            const eyes = el("path", { fill: INK4, stroke: "none" }, BG);
+            const fx = el("path", { fill: "none", stroke: "#dff6ff", "stroke-width": f2(Math.max(1.0, sw * 0.85)), "stroke-linecap": "round", opacity: 0 }, BG);
+            E.B.push({ list: slice, sh, rg, body, heads, eyes, fx });
+          }
+          return E;
+        },
+
+        draw(E, o, t, on, S) {
+          if (!E || !E._v4) return DS0.draw(E, o, t, on, S);
+          E.G.setAttribute("opacity", on ? 1 : 0);
+          if (!on || !E.B.length) return;
+          const so = o.shock ? surgeOf4(S, o.shock) : null;
+          const stiff = o.style === "shock_stiff";
+          const tw = o.toward, sp = o.speed ?? 14, tt = Math.max(0, t - (o.at ?? 0));
+          const refSz = (o.size && o.size[1]) || E.maxSz || 20;
+          const hasLook = !!(o.faces || (o.look && o.look.length));
+
+          for (const B of E.B) {
+            let shD = "", rgD = "", bodyD = "", eyeD = "", fxD = "";
+            const headD = ["", "", ""];
+            for (const P of B.list) {
+              const h = P.sz;
+              let x = P.x, y = P.y;
+              let dx = o.face === -1 ? -1 : o.face === 1 ? 1 : P.fdir, dy = 0;
+              if (tw) {
+                dx = tw[0] - P.x; dy = tw[1] - P.y;
+                const L = Math.hypot(dx, dy) || 1;
+                const d = Math.min(L * 0.9, sp * (h / Math.max(1, refSz)) * tt * (0.72 + 0.56 * P.w));
+                x = P.x + (dx / L) * d;
+                y = P.y + (dy / L) * d * 0.5;
+              }
+              let tk = null;
+              if (so) {
+                if (P._tk4 === undefined) P._tk4 = surgeT4(so, [P.x, P.y]);
+                tk = P._tk4 != null ? P._tk4 + P.w * 0.05 : null;
+                if (tk != null && tw && t >= tk) {
+                  const L = Math.hypot(dx, dy) || 1;
+                  const d = Math.min(L * 0.9, sp * (h / Math.max(1, refSz)) * Math.max(0, tk - (o.at ?? 0)) * (0.72 + 0.56 * P.w));
+                  x = P.x + (dx / L) * d;
+                  y = P.y + (dy / L) * d * 0.5;
+                }
+              }
+              const Ldir = Math.hypot(dx, dy) || 1;
+              const dirx = Math.abs(dx) > 0.22 * Math.abs(dy) ? (dx >= 0 ? 1 : -1) : P.fdir;
+              const sideK = clamp(Math.abs(dx) / Ldir, 0.74, 1.0);
+              const dead = tk != null && t >= tk;
+              const rigid = dead && stiff && t < tk + 0.5;
+              const fu = dead ? sm4(stiff ? (t - tk - 0.5) / 0.45 : (t - tk - 0.12) / 0.68) : 0;
+
+              if (B.rg) rgD += ell4(x, y, h * 0.16, h * 0.042);
+
+              // Fully collapsed dead body on ground
+              if (fu >= 1) {
+                shD += ell4(x + dirx * h * 0.06, y + h * 0.01, h * 0.24, h * 0.048);
+                const hxC = x + dirx * h * 0.20, hyC = y - h * 0.075, hrC = h * 0.11;
+                bodyD += `M${f1(x - dirx * h * 0.22)},${f1(y)}L${f1(x - dirx * h * 0.05)},${f1(y - h * 0.05)}L${f1(hxC - dirx * hrC * 0.7)},${f1(hyC + hrC * 0.3)}`;
+                bodyD += `M${f1(x - dirx * h * 0.16)},${f1(y + h * 0.02)}L${f1(x - dirx * h * 0.04)},${f1(y - h * 0.03)}`;
+                bodyD += `M${f1(x + dirx * h * 0.08)},${f1(y - h * 0.04)}L${f1(x + dirx * h * 0.24)},${f1(y + h * 0.015)}`;
+                headD[P.hc] += circ4(hxC, hyC, hrC);
+                continue;
+              }
+
+              // Shambling / asymmetric dragging-leg kinematics
+              const rate = (2.15 + 0.85 * P.w) * (sp > 0 ? clamp(sp / 9.5, 0.6, 1.65) : 0.45);
+              const th = (dead ? tk : t) * rate + P.ph;
+              const s1 = dead ? 0 : Math.sin(th), c1 = dead ? 0 : Math.cos(th);
+              const jit = rigid ? Math.sin(t * 88 + P.ph * 7) * h * 0.016 : 0;
+
+              // Lead stepping foot & dragging zombie foot
+              const stride = 0.078 + 0.022 * P.limp;
+              const fx1 = x + jit + dirx * sideK * (0.075 + stride * s1) * h * (1 - 0.5 * fu);
+              const fy1 = y - Math.max(0, c1) * 0.038 * h * (1 - fu);
+              const fx2 = x + jit + dirx * sideK * (-0.088 - stride * 0.78 * s1) * h * (1 - 0.4 * fu);
+              const fy2 = y - Math.max(0, -c1) * 0.015 * h * (1 - fu);
+
+              // Ground contact shadow anchored under feet midpoint
+              shD += ell4((fx1 + fx2) * 0.5, y + h * 0.014, h * (0.17 + 0.05 * fu), h * 0.045);
+
+              // Hip, hunched spine (12°–24° forward lean), shoulder & head
+              const bob = dead ? 0 : (0.018 * Math.max(0, s1) + 0.008 * Math.abs(c1)) * h;
+              const lurch = dead ? 0 : dirx * sideK * 0.018 * s1 * h;
+              const hipX = x + jit - dirx * sideK * 0.022 * h + lurch + dirx * fu * 0.06 * h;
+              const hipY = y - h * (0.43 * (1 - 0.65 * fu)) + bob;
+
+              // Crooked zombie knees
+              const kx1 = lerp(hipX, fx1, 0.52) + dirx * sideK * (0.038 + 0.018 * Math.max(0, c1)) * h * (1 - fu);
+              const ky1 = lerp(hipY, fy1, 0.50);
+              const kx2 = lerp(hipX, fx2, 0.55) + dirx * sideK * 0.016 * h * (1 - fu);
+              const ky2 = lerp(hipY, fy2, 0.54);
+
+              const hunchDeg = 12 + 12 * P.hunch + (dead ? 0 : 2.8 * Math.sin(th - 0.4));
+              const ang = (hunchDeg * Math.PI) / 180 + fu * 1.15;
+              const torso = 0.32 * h * (1 - 0.25 * fu);
+              const shX = hipX + dirx * sideK * Math.sin(ang) * torso;
+              const shY = hipY - Math.cos(ang) * torso;
+              const spMidX = (hipX + shX) * 0.5 - dirx * sideK * 0.018 * h * (1 - fu);
+              const spMidY = (hipY + shY) * 0.5 - 0.014 * h * (1 - fu);
+
+              const hr = 0.12 * h;
+              const headX = shX + dirx * sideK * (0.052 + 0.03 * fu) * h;
+              const headY = shY - hr * (0.94 - 0.45 * fu);
+
+              // Legs + curved hunched spine + neck
+              bodyD += `M${f1(fx2)},${f1(fy2)}L${f1(kx2)},${f1(ky2)}L${f1(hipX)},${f1(hipY)}L${f1(kx1)},${f1(ky1)}L${f1(fx1)},${f1(fy1)}`;
+              bodyD += `M${f1(hipX)},${f1(hipY)}Q${f1(spMidX)},${f1(spMidY)} ${f1(shX)},${f1(shY)}L${f1(headX - dirx * sideK * hr * 0.25)},${f1(headY + hr * 0.72)}`;
+
+              // Outstretched / uneven zombie clawing & dangling arms
+              const ay0 = shY + 0.025 * h;
+              if (rigid) {
+                bodyD += `M${f1(shX - h * 0.22)},${f1(ay0 - h * 0.02)}L${f1(shX + h * 0.22)},${f1(ay0 - h * 0.02)}`;
+              } else {
+                const sw1 = dead ? 0 : Math.sin(th + 0.85) * 0.028 * h;
+                const sw2 = dead ? 0 : Math.sin(th + 2.35) * 0.025 * h;
+                let e1x, e1y, h1x, h1y, e2x, e2y, h2x, h2y;
+                if (P.arm === 1) {
+                  // One high clawing arm + one bent dangling lower arm
+                  e1x = shX + dirx * sideK * 0.12 * h; e1y = ay0 + 0.012 * h + sw1 * 0.5;
+                  h1x = shX + dirx * sideK * 0.24 * h; h1y = ay0 - 0.016 * h + sw1 + fu * 0.08 * h;
+                  e2x = shX + dirx * sideK * 0.055 * h; e2y = ay0 + 0.105 * h + sw2 * 0.5;
+                  h2x = shX + dirx * sideK * 0.125 * h; h2y = ay0 + 0.185 * h + sw2;
+                } else if (P.arm === 2) {
+                  // Crooked-elbow reaching shambler
+                  e1x = shX + dirx * sideK * 0.115 * h; e1y = ay0 + 0.048 * h + sw1 * 0.5;
+                  h1x = shX + dirx * sideK * 0.225 * h; h1y = ay0 + 0.012 * h + sw1 + fu * 0.08 * h;
+                  e2x = shX + dirx * sideK * 0.088 * h; e2y = ay0 + 0.088 * h + sw2 * 0.5;
+                  h2x = shX + dirx * sideK * 0.185 * h; h2y = ay0 + 0.068 * h + sw2 + fu * 0.06 * h;
+                } else {
+                  // Classic W01 twin uneven outstretched zombie arms
+                  e1x = shX + dirx * sideK * 0.12 * h; e1y = ay0 + 0.032 * h + sw1 * 0.5;
+                  h1x = shX + dirx * sideK * 0.238 * h; h1y = ay0 + 0.022 * h + sw1 + fu * 0.08 * h;
+                  e2x = shX + dirx * sideK * 0.098 * h; e2y = ay0 + 0.078 * h + sw2 * 0.5;
+                  h2x = shX + dirx * sideK * 0.198 * h; h2y = ay0 + 0.096 * h + sw2 + fu * 0.06 * h;
+                }
+                bodyD += `M${f1(shX)},${f1(ay0)}L${f1(e1x)},${f1(e1y)}L${f1(h1x)},${f1(h1y)}`;
+                bodyD += `M${f1(shX)},${f1(ay0 + 0.015 * h)}L${f1(e2x)},${f1(e2y)}L${f1(h2x)},${f1(h2y)}`;
+              }
+
+              // Round grey-green zombie head
+              headD[P.hc] += circ4(headX, headY, hr);
+
+              // Tiny dark dot eyes facing travel/target direction when h >= 14
+              if (!dead && h >= 14) {
+                const er = clamp(h * 0.023, 0.55, 1.3);
+                if (hasLook) {
+                  const L = lookState4(o, t, E.y1 > E.y0 ? (P.y - E.y0) / (E.y1 - E.y0) : 1);
+                  const camU = L.cam;
+                  const e1x = lerp(headX + dirx * hr * 0.22, headX - hr * 0.30, camU);
+                  const e2x = lerp(headX + dirx * hr * 0.56, headX + hr * 0.30, camU);
+                  const ey = headY - hr * (0.06 + 0.34 * L.up);
+                  eyeD += circ4(e1x, ey, er);
+                  if (h >= 17 || camU > 0.25) eyeD += circ4(e2x, ey, er * 0.92);
+                } else {
+                  eyeD += circ4(headX + dirx * hr * 0.22, headY - hr * 0.06, er);
+                  if (h >= 17) eyeD += circ4(headX + dirx * hr * 0.56, headY - hr * 0.04, er * 0.9);
+                }
+              }
+
+              // Shock flash / electrical crackle support
+              if (dead && !stiff && t < tk + 0.14) {
+                fxD += circ4(headX, headY, hr * 1.3);
+              } else if (rigid) {
+                const rj = rng4("shkv4:" + P.k + ":" + Math.floor(t * 24));
+                let cx = x + (rj() - 0.5) * h * 0.2, cy = y - h * (0.2 + rj() * 0.4);
+                fxD += `M${f1(cx)},${f1(cy)}`;
+                for (let j = 0; j < 3; j++) { cx += (rj() - 0.5) * h * 0.25; cy += (rj() - 0.5) * h * 0.2; fxD += `L${f1(cx)},${f1(cy)}`; }
+              }
+            }
+
+            B.sh.setAttribute("d", shD || "M0,0");
+            if (B.rg) B.rg.setAttribute("d", rgD || "M0,0");
+            B.body.setAttribute("d", bodyD || "M0,0");
+            for (let c = 0; c < 3; c++) B.heads[c].setAttribute("d", headD[c] || "M0,0");
+            B.eyes.setAttribute("d", eyeD || "M0,0");
+            B.fx.setAttribute("d", fxD || "M0,0");
+            B.fx.setAttribute("opacity", fxD ? 0.9 : 0);
+          }
+        },
+      };
+      Object.defineProperty(wrapped, "_e42v4", { value: true, enumerable: false });
+      OBJ.dead_sea = wrapped;
+    }
+  }
+  // ---- H2-E042 engine pass D · dead_sea look v4 END
 
   // ================================================================ ENGINE PASS G · THE LOUPE (2026-11-30, owner on H2-E037 41:19 — no motion level, opt-in by name)
   // Guide: pipeline/h2/guide/writing-text.md "Loupe — the zoom bubble (engine pass G)". "Zooming into the logbook is so blurry it can't be

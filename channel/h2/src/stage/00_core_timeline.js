@@ -182,7 +182,13 @@
     return { layers, unit, drawU, hideU };
   })();
   const blendJ =(A, B, u, o) => (M2() ? H.blendJ2 : blendJ1)(A, B, u, o);
-  const EASE = { none: (u) => u, in: (u) => u * u, out: (u) => 1 - (1 - u) * (1 - u), inOut: smooth };
+  const EASE = {
+    none: (u) => u, in: (u) => u * u, out: (u) => 1 - (1 - u) * (1 - u), inOut: smooth,
+    expoOut: (u) => (u >= 1 ? 1 : 1 - Math.pow(2, -10 * u)),
+    expoIn: (u) => (u <= 0 ? 0 : Math.pow(2, 10 * (u - 1))),
+    whip: (u) => (u < 0.5 ? 8 * u * u * u * u : 1 - Math.pow(-2 * u + 2, 4) / 2),
+    lunge: (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u < 0.08 ? (625 / 27) * u * u : (4 / 27) + (23 / 27) * (1 - Math.pow(1 - (u - 0.08) / 0.92, 4))),
+  };
   // H2-E001 (2026-10-17): climb = side-on ladder, climb_back = face-on ladder (seen from behind), crawl = hands and
   // knees under smoke, slide = down a pole (one held pose). A ladder/pole move usually sets the actor's `s` by hand.
   const GAIT = { tuck_roll: { stride: 100, cyc: "tuck_roll" }, z_crawl: { stride: 44, cyc: "z_crawl" }, walk: { stride: 176, cyc: "walk" }, run: { stride: 300, cyc: "run" }, sneak: { stride: 120, cyc: "sneak" }, shamble: { stride: 130, cyc: "shamble" }, sprint: { stride: 340, cyc: "sprint" }, limp: { stride: 110, cyc: "limp" },

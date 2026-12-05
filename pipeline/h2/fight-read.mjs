@@ -87,13 +87,16 @@ for (const s of collapseTakes(plan.shots)) {
     // covers less than 1.8 x its height per second (the legs pump, the body drifts: a slow-motion run), or that CREEPS (a shamble / walk
     // `go` of 0.8 s or more at under 0.3 x its height per second) — the dead charge at a run (CLAUDE.md "Fights are relentless")
     if ((sw53 != null || !living(A)) && A.spec && A.spec.kind !== "animal") {
-      // speed in heights / s measured on the DRAWN frames (each step over the figure's own height there: a run toward the camera grows)
-      const speed = (t0, t1) => { let sum = 0; for (let i = 1; i < L.length; i++) { const p = L[i - 1], q = L[i]; if (q.t <= t0 || p.t >= t1 || p.dead || q.dead) continue; sum += Math.hypot(q.x - p.x, q.y - p.y) / ((p.h + q.h) / 2); } return sum / Math.max(0.05, t1 - t0); };
+      // speed in heights / s measured on the DRAWN frames (mapped to STAGE clock when a slowmo / speed-ramp warp is active)
+      const TM0 = s.stage.time || (S.shot && S.shot.stage && S.shot.stage.time);
+      const toSt = (u) => (TM0 && E.H2Stage.warp ? E.H2Stage.warp(TM0, u) : u);
+      const dSt = toSt(d);
+      const speed = (t0, t1) => { let sum = 0; for (let i = 1; i < L.length; i++) { const p = L[i - 1], q = L[i], ps = toSt(p.t), qs = toSt(q.t); if (qs <= t0 || ps >= t1 || p.dead || q.dead) continue; sum += Math.hypot(q.x - p.x, q.y - p.y) / ((p.h + q.h) / 2); } return sum / Math.max(0.05, t1 - t0); };
       let said = 0, px = Number.isFinite(A.x) ? A.x : null, py = Number.isFinite(A.y) ? A.y : null;
       for (const q of (A.do || []).slice().sort((x, y) => (x.t ?? 0) - (y.t ?? 0))) {
         const g = q.go; if (!g || !Array.isArray(g.to) || typeof q.t !== "number") continue;
         const fx = px ?? g.to[0], fy = py ?? g.to[1], dpx = Math.hypot(g.to[0] - fx, g.to[1] - fy); px = g.to[0]; py = g.to[1];
-        const du = Math.max(0.05, g.dur || 0.6), gait = g.gait || "walk", t1 = Math.min(d, q.t + du); if (t1 - q.t < 0.3) continue;
+        const du = Math.max(0.05, g.dur || 0.6), gait = g.gait || "walk", t1 = Math.min(dSt, q.t + du); if (t1 - q.t < 0.3) continue;
         if (sw53 != null && q.t < sw53) continue; // still living: its own pace
         const v = speed(q.t, t1);
         if (said < 2 && /^(run|sprint|lunge|charge)/.test(gait) && v * (t1 - q.t) > 0.5 && v < 1.6) { add("SLOW", k, q.t, `${gait} at ${v.toFixed(1)} x its height / s over ${du.toFixed(2)} s — a dead one charges at ≥ 2 x: a shorter dur`); said++; }
@@ -110,6 +113,7 @@ for (const s of collapseTakes(plan.shots)) {
         // a walk cycle drawn? the engine's moving state isn't exposed: a gait go active at the mid time = walking legs
         // the steps are written on the STAGE clock: a slow-motion shot maps shot time → stage time first
         const mid = (a.t + b.t) / 2, TM = s.stage.time || (S.shot && S.shot.stage && S.shot.stage.time), ms = TM && E.H2Stage.warp ? E.H2Stage.warp(TM, mid) : mid;
+        const ds = TM && E.H2Stage.warp ? Math.max(1 / 30, E.H2Stage.warp(TM, b.t) - E.H2Stage.warp(TM, a.t)) : dt;
         const go = (A.do || []).find((q) => q.go && q.t <= ms + 1e-3 && q.t + (q.go.dur || 0.6) >= ms - 1e-3 && !q.go.pose);
         // moved by someone else (supported, carried, gripped, a pair carry) or sinking: not a slide of its own
         const near = (q) => typeof q.t === "number" && q.t <= ms + 0.05 && q.t >= a.t - 1.6;
@@ -119,7 +123,7 @@ for (const s of collapseTakes(plan.shots)) {
           S.list.some((B) => B !== A && (B.do || []).some((q) => (q.support || q.lift || q.carry || q.grip || q.drag) && JSON.stringify(q).includes(`"${k}"`)));
         const legs = !!(go && CYC.test(go.go.gait || "walk")) || passive;
         if (!legs && dist > 0.45 * h) add("SKATE", k, a.t, `slides ${Math.round(dist)} px (${(dist / h).toFixed(2)} × its height) in ${dt.toFixed(2)} s without stepping (pose ${b.pose || "?"})`);
-        if (!passive && living(A) && dist / dt > 3.2 * h && dist > 0.8 * h) add("RUSH", k, a.t, `${Math.round(dist / dt)} px/s = ${(dist / dt / h).toFixed(1)} × its height per second`);
+        if (!passive && living(A) && dist / Math.max(dt, ds) > 3.2 * h && dist > 0.8 * h) add("RUSH", k, a.t, `${Math.round(dist / Math.max(dt, ds))} px/s = ${(dist / Math.max(dt, ds) / h).toFixed(1)} × its height per second`);
         i0 = null;
       }
     }

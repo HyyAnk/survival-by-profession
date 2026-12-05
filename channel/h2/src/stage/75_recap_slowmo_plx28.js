@@ -163,55 +163,183 @@
       if (st.time && st.time.dur) S.dur = st.time.dur;
       S._Rin = true;
       const smk = st.slowmo && SLOWMO28 ? SLOWMO28.k(S, tc) : 0; // motion 28: how deep in slow motion this frame is (0 … 1)
-      if (st.slowmo) S._smPush = smk > 0 ? 1 + SLOWMO28.push(st) * smk : 0;
+      if (st.slowmo) S._smPush = SLOWMO28 ? SLOWMO28.zoom(S, st, tc, smk) : 0;
       try { renderShot(S, st.time ? warp(st.time, tc) : tc, gt == null ? gt : gt - (t - tc)); } finally { S._Rin = false; S.dur = d0; }
-      if (st.slowmo && SLOWMO28) try { SLOWMO28.look(S, smk); } catch (e) { /* validator DOM */ }
+      if (st.slowmo && SLOWMO28) try { SLOWMO28.look(S, smk, tc); } catch (e) { /* validator DOM */ }
       if (C) try { if (cold) applyCold(S, C, t); else apply(S, C, t); } catch (e) { /* validator DOM */ }
     }
     return { warp, render, BAR, coldClock: (st, S, t) => { const C = conf(st); return C && C.kind === "cold" ? coldClock(C, S, t) : t; } };
   })();
   // ---- H2-E033 engine pass R END
-  // ---- motion 28 (2026-11-21, owner: "make the videos more gripping") — SLOW MOTION on a key beat. Any motion level (opt-in field).
-  // stage.slowmo = { at, dur? (0.6), rate? (0.3), ease? (0.15), push? (0.05), look? (true) } | [ … ] (≤ 2 per shot, apart)
-  //   at / dur = STAGE seconds (the clock every step is written in) of the stretch played slowly: the shot clock reaches `at` with a
-  //   ramp down of `ease` s, plays dur / rate shot seconds at `rate`, then ramps back up. The shot keeps its length (the voice): the
-  //   stage clock ends dur × (1 / rate − 1) + ease × (1 − rate) s EARLIER — leave that much quiet tail in the plan (validate warns).
-  //   Compiled at mount into stage.time { ramp, dur } (pass R's warp: walks, rounds, crowds, camera keys all slow as one piece).
-  //   look: the picture leans in (`push` × zoom), contrast up, colour down a little, a soft dark vignette — all eased with the ramp.
-  //   h2-merge re-times the shot's SFX `at` (written on the STAGE clock) through the warp and adds a whoosh in / a release out
-  //   (`sfx: false` on the window = none). pipeline/h2/slowmo.mjs = the same maths for the tools. Guide: guide/camera-depth.md.
+  // ---- motion 28 (2026-11-21; 2026-12-05 speed-ramp curves) — SLOW MOTION & SPEED-RAMP COMBAT on a key beat. Any motion level (opt-in).
+  // stage.slowmo = { at, curve?: "whip" | "dash" | "impact", dur? (0.6), rate? (0.3), ease? (0.15), burst? (1), burstDur? (0.5),
+  //   burstIn? (0.07), brake?, snap? (1), snapDur? (0.3), snapIn? (0.08), outEase?, push? (0.05), pull?, look? (true), lines?, sfx? (true) } | [ … ] (≤ 2, apart)
+  //   at / dur = STAGE seconds of the slow plateau (s(t1) === at, s(t2) === at + dur). With `curve` or `burst > 1` / `snap > 1`, time surges
+  //   to `burst`× before `at`, slams the brakes over `brake` shot s into `rate`×, holds `dur` stage s in bullet-time, then whips out at `snap`×
+  //   back to 1×. Compiled at mount into stage.time { ramp, dur }; pipeline/h2/slowmo.mjs shares the exact maths. Guide: guide/camera-depth.md.
   const SLOWMO28 = (() => {
-    const wins = (sm) => (Array.isArray(sm) ? sm : [sm]).filter((q) => q && Number.isFinite(+q.at)).map((q) => ({ at: +q.at, dur: Math.max(0.05, +(q.dur ?? 0.6)), rate: clamp(+(q.rate ?? 0.3), 0.08, 0.9), r: clamp(+(q.ease ?? 0.15), 0.04, 0.6), push: q.push ?? 0.05, look: q.look !== false })).sort((a, b) => a.at - b.at).slice(0, 2);
-    function plan(sm) { // → [{ …win, t0 (shot s the ramp down starts), t1 (slow from), t2 (slow until), t3 (back to 1) }], lag
-      const out = []; let lag = 0, last = 0;
+    const CURVES = {
+      whip:   { burst: 2.4, burstDur: 0.52, burstIn: 0.07, brake: 0.07, rate: 0.22, dur: 0.42, snap: 1.65, snapDur: 0.30, snapIn: 0.08, outEase: 0.10, push: 0.075, pull: 0.02, lines: true },
+      dash:   { burst: 3.0, burstDur: 0.56, burstIn: 0.06, brake: 0.05, rate: 0.16, dur: 0.30, snap: 1.80, snapDur: 0.30, snapIn: 0.07, outEase: 0.10, push: 0.085, pull: 0.025, lines: true },
+      blitz:  { burst: 2.8, burstDur: 1.50, startFast: true, brake: 0.06, rate: 0.22, dur: 0.48, snap: 1.85, snapDur: 0.38, snapIn: 0.07, outEase: 0.10, push: 0.085, pull: 0.025, lines: true },
+      impact: { burst: 1.55, burstDur: 0.24, burstIn: 0.06, brake: 0.05, rate: 0.18, dur: 0.34, snap: 1.75, snapDur: 0.32, snapIn: 0.07, outEase: 0.10, push: 0.07, pull: 0.01, lines: false },
+      launch: { burst: 2.5, burstDur: 0.65, burstIn: 0.08, brake: 0.08, rate: 0.25, dur: 0.72, snap: 1.85, snapDur: 0.45, snapIn: 0.08, outEase: 0.12, push: 0.08, pull: 0.025, lines: true },
+    };
+    const wins = (sm) => (Array.isArray(sm) ? sm : [sm]).filter((raw) => raw && Number.isFinite(+raw.at)).map((raw) => {
+      const q = { ...(raw.curve && CURVES[raw.curve] ? CURVES[raw.curve] : {}), ...raw };
+      const burst = clamp(+(q.burst ?? 1), 1, 4), snap = clamp(+(q.snap ?? 1), 1, 3), r = clamp(+(q.ease ?? 0.15), 0.04, 0.6);
+      const startFast = !!(q.startFast && burst > 1.001);
+      const hasRamp = burst > 1.001 || snap > 1.001 || q.brake != null || q.outEase != null || startFast;
+      return {
+        at: +q.at, dur: Math.max(0.05, +(q.dur ?? 0.6)), rate: clamp(+(q.rate ?? 0.3), 0.08, 0.9), r,
+        burst, burstDur: Math.max(0.05, +(q.burstDur ?? 0.5)), burstIn: clamp(+(q.burstIn ?? 0.07), 0.03, 0.4), startFast,
+        brake: q.brake != null ? clamp(+q.brake, 0.03, 0.6) : r,
+        snap, snapDur: Math.max(0.05, +(q.snapDur ?? 0.3)), snapIn: clamp(+(q.snapIn ?? 0.08), 0.03, 0.4),
+        outEase: q.outEase != null ? clamp(+q.outEase, 0.03, 0.6) : r,
+        push: q.push ?? 0.05, pull: q.pull ?? (burst > 1.2 ? 0.018 : 0),
+        look: q.look !== false, lines: !!(q.lines && burst > 1.2), hasRamp,
+      };
+    }).sort((a, b) => a.at - b.at).slice(0, 2);
+    function plan(sm) { // → { W: [{ …win, tb0, tb1, t0, t1, t2, ts1, ts2, t3, K }], K, lag }
+      const out = [], K = [[0, 1]]; let lag = 0, last = 0, sPrev = 0;
+      const pushK = (arr, t, v) => { const p = arr[arr.length - 1]; if (!p || Math.abs(p[0] - t) > 1e-6 || Math.abs(p[1] - v) > 1e-6) arr.push([t, v]); };
       for (const q of wins(sm)) {
-        const t1 = q.at + lag + (q.r * (1 - q.rate)) / 2, t0 = t1 - q.r;
-        if (t0 < last - 1e-6) continue; // overlaps the window before: dropped (validate warns)
-        const t2 = t1 + q.dur / q.rate, t3 = t2 + q.r;
-        out.push({ ...q, t0: Math.max(0, t0), t1, t2, t3 }); last = t3;
-        lag += q.r * (1 - q.rate) + q.dur * (1 / q.rate - 1);
+        if (!q.hasRamp) {
+          const t1 = q.at + lag + (q.r * (1 - q.rate)) / 2, t0 = t1 - q.r;
+          if (t0 < last - 1e-6) continue;
+          const t2 = t1 + q.dur / q.rate, t3 = t2 + q.r, t0c = Math.max(0, t0);
+          const wk = [[t0c, 1], [t1, q.rate], [t2, q.rate], [t3, 1]];
+          out.push({ ...q, tb0: t0c, tb1: t0c, t0: t0c, t1, t2, ts1: t3, ts2: t3, t3, K: wk });
+          K.push(...wk); last = t3;
+          lag += q.r * (1 - q.rate) + q.dur * (1 / q.rate - 1);
+          sPrev = t3 - lag;
+          continue;
+        }
+        const avail = q.at - sPrev;
+        if (avail < 0.02) continue;
+        let bIn = q.burstIn, brk = q.brake, tb0, tb1, t0, t1, fast0 = false;
+        if (q.startFast && sPrev === 0 && q.burst > 1.001) {
+          fast0 = true;
+          let sBrk = ((q.burst + q.rate) / 2) * brk, sHold = 0;
+          if (sBrk > avail) { brk = avail / Math.max(1e-6, (q.burst + q.rate) / 2); sBrk = avail; }
+          else sHold = avail - sBrk;
+          tb0 = 0; tb1 = 0; t0 = sHold / q.burst; t1 = t0 + brk;
+        } else if (q.burst > 1.001) {
+          const sSpan = Math.min(q.burstDur, avail);
+          let sIn = ((1 + q.burst) / 2) * bIn, sBrk = ((q.burst + q.rate) / 2) * brk, sHold = 0;
+          if (sIn + sBrk > sSpan) { const f = sSpan / Math.max(1e-6, sIn + sBrk); bIn *= f; brk *= f; sIn *= f; sBrk *= f; }
+          else sHold = sSpan - sIn - sBrk;
+          const s0 = q.at - (sIn + sHold + sBrk);
+          tb0 = Math.max(last, s0 + lag); tb1 = tb0 + bIn; t0 = tb1 + sHold / q.burst; t1 = t0 + brk;
+        } else {
+          let sBrk = ((1 + q.rate) / 2) * brk;
+          if (sBrk > avail) { brk = avail / ((1 + q.rate) / 2); sBrk = avail; }
+          const s0 = q.at - sBrk;
+          t0 = Math.max(last, s0 + lag); tb0 = t0; tb1 = t0; t1 = t0 + brk;
+        }
+        const t2 = t1 + q.dur / q.rate;
+        let ts1, ts2, t3, sEnd;
+        if (q.snap > 1.001) {
+          const dsIn = ((q.rate + q.snap) / 2) * q.snapIn, dsOut = ((q.snap + 1) / 2) * q.outEase;
+          const sHold2 = Math.max(0, Math.max(dsIn + dsOut, q.snapDur) - dsIn - dsOut);
+          ts1 = t2 + q.snapIn; ts2 = ts1 + sHold2 / q.snap; t3 = ts2 + q.outEase;
+          sEnd = q.at + q.dur + dsIn + sHold2 + dsOut;
+        } else {
+          ts1 = t2 + q.outEase; ts2 = ts1; t3 = ts1;
+          sEnd = q.at + q.dur + ((q.rate + 1) / 2) * q.outEase;
+        }
+        const wk = [];
+        if (fast0) { K[0] = [0, q.burst]; pushK(wk, 0, q.burst); pushK(wk, t0, q.burst); }
+        else { pushK(wk, tb0, 1); if (q.burst > 1.001) { pushK(wk, tb1, q.burst); pushK(wk, t0, q.burst); } }
+        pushK(wk, t1, q.rate); pushK(wk, t2, q.rate);
+        if (q.snap > 1.001) { pushK(wk, ts1, q.snap); pushK(wk, ts2, q.snap); }
+        pushK(wk, t3, 1);
+        out.push({ ...q, tb0, tb1, t0, t1, t2, ts1, ts2, t3, K: wk });
+        for (const p of wk) pushK(K, p[0], p[1]);
+        last = t3; sPrev = sEnd; lag = t3 - sEnd;
       }
-      return { W: out, lag };
+      return { W: out, K, lag };
     }
     function time(sm, dur) {
-      const { W, lag } = plan(sm), K = [[0, 1]];
-      for (const w of W) K.push([w.t0, 1], [w.t1, w.rate], [w.t2, w.rate], [w.t3, 1]);
+      const { K, lag } = plan(sm);
       return { offset: 0, ramp: K, dur: Math.max(0.3, dur - lag), _m28: true };
     }
     function k(S, t) {
       const P = (S._sm28 ||= plan(S.shot.stage.slowmo)); let v = 0;
-      for (const w of P.W) { if (!w.look) continue; const u = t < w.t0 || t > w.t3 ? 0 : t < w.t1 ? (t - w.t0) / Math.max(1e-3, w.t1 - w.t0) : t <= w.t2 ? 1 : 1 - (t - w.t2) / Math.max(1e-3, w.t3 - w.t2); v = Math.max(v, smooth(clamp(u, 0, 1))); }
+      for (const w of P.W) {
+        if (!w.look) continue;
+        const tOut = w.hasRamp ? w.ts1 : w.t3;
+        const u = t < w.t0 || t > tOut ? 0 : t < w.t1 ? (t - w.t0) / Math.max(1e-3, w.t1 - w.t0) : t <= w.t2 ? 1 : 1 - (t - w.t2) / Math.max(1e-3, tOut - w.t2);
+        v = Math.max(v, smooth(clamp(u, 0, 1)));
+      }
       return v;
     }
     const push = (st) => { const w = wins(st.slowmo)[0]; return w ? +w.push || 0 : 0; };
-    function look(S, kk) {
+    function zoom(S, st, t, smk) {
+      const P = (S._sm28 ||= plan(st.slowmo));
+      if (!P.W.some((w) => w.hasRamp)) return smk > 0 ? 1 + push(st) * smk : 0;
+      let dz = 0;
+      for (const w of P.W) {
+        const tOut = w.hasRamp ? w.ts1 : w.t3;
+        const uSm = t < w.t0 || t > tOut ? 0 : t < w.t1 ? (t - w.t0) / Math.max(1e-3, w.t1 - w.t0) : t <= w.t2 ? 1 : 1 - (t - w.t2) / Math.max(1e-3, tOut - w.t2);
+        const uBk = w.burst > 1.001 && t >= w.tb0 && t <= w.t1 ? (t < w.tb1 ? (t - w.tb0) / Math.max(1e-3, w.tb1 - w.tb0) : t <= w.t0 ? 1 : 1 - (t - w.t0) / Math.max(1e-3, w.t1 - w.t0)) : 0;
+        dz += (+w.push || 0) * smooth(clamp(uSm, 0, 1)) - (+w.pull || 0) * smooth(clamp(uBk, 0, 1));
+      }
+      return Math.abs(dz) > 1e-4 ? 1 + dz : 0;
+    }
+    function look(S, kk, t) {
       const cam = S.cam; if (!cam || !cam.style || !cam.parentNode) return;
       if (S._smF0 === undefined) S._smF0 = cam.style.filter || "";
+      const P = (S._sm28 ||= plan(S.shot.stage.slowmo));
+      if (!P.W.some((w) => w.hasRamp)) {
+        if (!S._smV && kk > 0) { const v = document.createElement("div"); v.className = "h2smo"; v.setAttribute("style", "position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;opacity:0;background:radial-gradient(ellipse 72% 76% at 50% 50%, rgba(0,0,0,0) 46%, rgba(6,10,16,0.72) 100%);"); cam.parentNode.appendChild(v); S._smV = v; }
+        if (S._smV) S._smV.style.opacity = kk.toFixed(3);
+        cam.style.filter = kk > 0.001 ? `${S._smF0 ? S._smF0 + " " : ""}contrast(${(1 + 0.14 * kk).toFixed(3)}) saturate(${(1 - 0.22 * kk).toFixed(3)})` : S._smF0;
+        return;
+      }
+      let knee = 0, lns = 0;
+      if (t != null) for (const w of P.W) {
+        if (!w.look) continue;
+        if (w.burst > 1.25 && t >= w.t0 && t <= w.t1 + 0.05) {
+          const u = t <= w.t1 ? (t - w.t0) / Math.max(1e-3, w.t1 - w.t0) : 1 - (t - w.t1) / 0.05;
+          knee = Math.max(knee, clamp(u, 0, 1));
+        }
+        if (w.lines && t >= w.tb0 && t <= w.t1) {
+          const u = t < w.tb1 ? (t - w.tb0) / Math.max(1e-3, w.tb1 - w.tb0) : t <= w.t0 ? 1 : 1 - (t - w.t0) / Math.max(1e-3, w.t1 - w.t0);
+          lns = Math.max(lns, clamp(u, 0, 1));
+        }
+      }
       if (!S._smV && kk > 0) { const v = document.createElement("div"); v.className = "h2smo"; v.setAttribute("style", "position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;opacity:0;background:radial-gradient(ellipse 72% 76% at 50% 50%, rgba(0,0,0,0) 46%, rgba(6,10,16,0.72) 100%);"); cam.parentNode.appendChild(v); S._smV = v; }
       if (S._smV) S._smV.style.opacity = kk.toFixed(3);
-      cam.style.filter = kk > 0.001 ? `${S._smF0 ? S._smF0 + " " : ""}contrast(${(1 + 0.14 * kk).toFixed(3)}) saturate(${(1 - 0.22 * kk).toFixed(3)})` : S._smF0;
+      if (lns > 0.02) {
+        if (!S._smL) {
+          const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+          svg.setAttribute("viewBox", "0 0 1920 1080"); svg.setAttribute("class", "h2sml");
+          svg.setAttribute("style", "position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;opacity:0;");
+          const polys = [];
+          for (let i = 0; i < 22; i++) {
+            const p = document.createElementNS(ns, "polygon");
+            p.setAttribute("fill", i % 3 === 0 ? "#f5f8ff" : "#0d1117");
+            svg.appendChild(p); polys.push(p);
+          }
+          cam.parentNode.appendChild(svg); S._smL = { svg, polys };
+        }
+        const f = Math.floor((t || 0) * 30 + 1e-6), r = rng(hash("sml:" + (S.shot && S.shot.id) + ":" + f));
+        S._smL.svg.style.opacity = (0.55 * lns).toFixed(3);
+        for (let i = 0; i < S._smL.polys.length; i++) {
+          const ang = (i / S._smL.polys.length) * Math.PI * 2 + (r() - 0.5) * 0.22;
+          const ca = Math.cos(ang), sa = Math.sin(ang), nx = -sa, ny = ca;
+          const rIn = 540 + 210 * r(), rOut = 980 + 240 * r(), hw = 1.6 + 2.8 * r();
+          const x0 = 960 + ca * rOut * 1.12, y0 = 560 + sa * rOut * 0.68;
+          const x1 = 960 + ca * rIn * 1.12, y1 = 560 + sa * rIn * 0.68;
+          S._smL.polys[i].setAttribute("points", `${(x0 + nx * hw).toFixed(1)},${(y0 + ny * hw).toFixed(1)} ${(x0 - nx * hw).toFixed(1)},${(y0 - ny * hw).toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`);
+          S._smL.polys[i].setAttribute("opacity", (i % 3 === 0 ? 0.72 : 0.58 * (0.5 + 0.5 * r())).toFixed(2));
+        }
+      } else if (S._smL) S._smL.svg.style.opacity = "0";
+      const ct = 1 + 0.14 * kk + 0.10 * knee, stt = 1 - 0.22 * kk, br = 1 + 0.03 * knee;
+      cam.style.filter = (kk > 0.001 || knee > 0.001) ? `${S._smF0 ? S._smF0 + " " : ""}contrast(${ct.toFixed(3)}) saturate(${stt.toFixed(3)})${knee > 0.005 ? ` brightness(${br.toFixed(3)})` : ""}` : S._smF0;
     }
-    return { time, plan, k, push, look };
+    return { time, plan, k, push, zoom, look, CURVES };
   })();
   // ---- motion 28 PLATE PARALLAX (2026-11-21; 2026-11-27 safety + accuracy pass): the painted plate gets depth as the camera moves.
   // Gate: cast / stage motion ≥ 28 AND depth map (`plate-depth.mjs` → `<id>__kmap.png`) AND moving camera (clamped to the plate) AND

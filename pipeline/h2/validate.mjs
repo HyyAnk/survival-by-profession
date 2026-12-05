@@ -68,7 +68,9 @@ for (const s of shots) {
   if (st.focus) W(s.id, "stage.focus (focus pull) was removed from the engine (owner 2026-11-22) — ignored; delete it");
   if (st.slowmo) { // motion 28: slow motion — the stage clock ends `lag` s before the shot; steps written after that never play
     if (st.time) W(s.id, "slowmo is ignored on a shot that already has stage.time (cold open / recap copy)");
-    else { const P = slowPlan(st.slowmo), end = dur - P.lag;
+    else {
+      for (const raw of (Array.isArray(st.slowmo) ? st.slowmo : [st.slowmo])) if (raw && raw.curve && !["whip", "dash", "blitz", "impact", "launch"].includes(raw.curve)) W(s.id, `slowmo unknown curve "${raw.curve}" (use whip / dash / blitz / impact / launch)`);
+      const P = slowPlan(st.slowmo), end = dur - P.lag;
       if (P.dropped.length) W(s.id, `slowmo window at ${P.dropped.map((q) => q.at).join(", ")} overlaps the one before — dropped`);
       const late = []; (function walk(v) { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") { if (typeof v.t === "number" && v.t > end + 0.05) late.push(v.t); Object.values(v).forEach(walk); } })([st.actors, st.crowd]);
       if (late.length) W(s.id, `slowmo eats ${P.lag.toFixed(2)} s: the stage clock ends at ${end.toFixed(2)} — steps at ${[...new Set(late)].slice(0, 4).join(", ")} never play (move them earlier or shorten the slow stretch)`); } }
