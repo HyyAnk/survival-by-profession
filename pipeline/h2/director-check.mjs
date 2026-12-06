@@ -210,6 +210,10 @@ for (const f of files) {
     if (L.some((s) => K.has(s.stage))) continue;
     const s = L.find((x) => K.re.test(clauseOf(x)) && !(K.quoted === false && quoted(clauseOf(x)))); if (!s) continue;
     const m = K.re.exec(clauseOf(s));
+    // H2-E045 pass C: "in the dark" that is only a dark room seen through an open door / hatch while the power is on (the painted
+    // doorway interior) — the shot opens a door object, and the words are the place-in-the-dark kind (never a torch / the power out);
+    // or a scene shot says so: `stage.dark_ok: "<why>"`
+    if (K.code === "DARK" && (L.some((x) => x.stage && x.stage.dark_ok) || (/in the dark|darkness/i.test(m[0]) && !/power|black ?out|lights?|torch|flashlight|pitch|total/i.test(m[0]) && (s.stage.objects || []).some((o) => o && /^(hinge|slidedoor|rolldoor|door|hatch|trapdoor)$/.test(o.type) && (o.open == null || (typeof o.open === "number" ? o.open > 0.15 : true)))))) continue;
     flag(K.code, s, `"${m[0]}" and no shot of the scene uses the kit`, K.fix);
   }
 }

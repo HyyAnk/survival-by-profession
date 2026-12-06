@@ -89,6 +89,7 @@ for (const s of shots) {
   const st = s.stage, dur = s.dur || ((s.end ?? 0) - (s.start ?? 0)) || 4, motion = st.motion || cast.motion || 1;
   const day = st.day != null ? +st.day : dayOfBar(s.bar || ((plan.scenes || {})[s.scene] || {}).bar);
   let counted = false;
+  const mem = st.look === "memory"; // H2-E045 pass C: a memory shot (another day) neither checks nor sets the scene's continuity
   for (const a of st.actors) {
     if (isDead(a)) continue;
     const key = a.key || idOf(a), id = idOf(a);
@@ -96,7 +97,7 @@ for (const s of shots) {
     const hurts = steps.filter((q) => q && q.hurt).map((q) => ({ t: tOf(q.t, dur), n: norm(typeof q.hurt === "string" ? { at: q.hurt } : { sev: q.hurt.by === "crush" || q.hurt.by === "blast" ? "bad" : "light", ...q.hurt }) })).filter((h) => h.n);
     const treats = steps.filter((q) => q && q.treat).map((q) => { const T = typeof q.treat === "string" ? { how: q.treat } : q.treat; return { t: tOf(q.t, dur), at: T.at, how: HOWS.includes(T.how) ? T.how : "bandage" }; });
     const L0 = active(cast, a, st, day);
-    if (!L0.length && !hurts.length && !treats.length) { const p = last.get(id); if (p && p.scene != null && p.scene === s.scene && p.L.size && a.injury === false) for (const at of p.L.keys()) add("GONE", s, key, `${at} was there at the end of the shot before (same scene) — \`injury: false\` takes it off`); last.set(id, { scene: s.scene, L: new Map() }); continue; }
+    if (!L0.length && !hurts.length && !treats.length) { if (mem) continue; const p = last.get(id); if (p && p.scene != null && p.scene === s.scene && p.L.size && a.injury === false) for (const at of p.L.keys()) add("GONE", s, key, `${at} was there at the end of the shot before (same scene) — \`injury: false\` takes it off`); last.set(id, { scene: s.scene, L: new Map() }); continue; }
     counted = true;
     if (motion < 47) { add("LOW", s, key, `injuries / hurt / treat at motion ${motion} — the engine draws them from motion 47 (stage.motion: 47 or cast.json motion)`); }
     // the state at the start (entries + their dressings) and at the end (after the shot's hurts / treats)
@@ -106,7 +107,7 @@ for (const s of shots) {
     for (const r of treats) { const at = r.at || [...end.keys()].find((k) => !end.get(k).kinds) || [...end.keys()][0]; const x = end.get(at); if (!x) continue; const kn = kinds(x.e, r.how); if (kn) end.set(at, { ...x, kinds: (r.how === "sling" ? [...new Set([...x.kinds.split("+").filter(Boolean).filter((k) => k !== "patch"), ...kn])] : kn).slice().sort().join("+") }); }
     // continuity against the shot before in the same scene
     const prev = last.get(id);
-    if (prev && prev.scene != null && prev.scene === s.scene) {
+    if (!mem && prev && prev.scene != null && prev.scene === s.scene) {
       for (const [at, x] of start) {
         if (hurts.some((h) => h.n.at === at && h.t < 0.05)) continue;
         const p = prev.L.get(at);
@@ -115,7 +116,7 @@ for (const s of shots) {
       }
       for (const at of prev.L.keys()) if (!start.has(at)) add("GONE", s, key, `${at} was there at the end of the shot before (same scene) and is gone — heal it between scenes (\`heal\` day)`);
     }
-    last.set(id, { scene: s.scene, L: new Map([...end].map(([k, v]) => [k, v.kinds])) });
+    if (!mem) last.set(id, { scene: s.scene, L: new Map([...end].map(([k, v]) => [k, v.kinds])) });
     // what the injuries forbid in this shot
     const all = [...end.values()].map((x) => ({ ...x.e, from: x.hurtT ?? -1 }));
     const legs = all.filter((e) => e.part === "leg"), arms = all.filter((e) => e.part === "arm" || e.part === "hand" || e.part === "shoulder");

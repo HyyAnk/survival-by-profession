@@ -276,3 +276,15 @@ Module `channel/h2/src/stage/99zu_e045a_3crowd.js`.
   on along its length, `by`'s hand follows the end; foley `rope-tie`), creak?: [t…] (a jolt + `rs-rope-creak`), snap?: t (tears in the middle,
   ends whip and drop; `cable-whip-snap`), sag? (0.05) }` — luggage straps threaded through pews and the gate bars.
   `{ "type": "strap_lace", "through": [[420, 700], "pw1", "pw2", [1420, 690]], "grow": { "at": 0.4, "dur": 2.4, "by": "jory" }, "snap": 4.6 }`.
+
+## H2-E045 pass C — bench, chair break, stretcher on furniture (2026-12-06, no motion level, opt-in)
+Stage `channel/h2/src/stage/99zv_e045c_3objs.js`; demo `episodes/H2-E045_parish-priest-shrine_zombie/h2/_engine_C/c_objs.json`.
+- furniture **`kind: "bench"`** — a short plain wooden bench, 83 × 20 × 25 units (≈ 1.5 m; a pew is 220): every furniture key (moves / lay / tilt /
+  topple / stack), pair_carry load `bench`. Wedged under a door handle: `{ "type": "furniture", "kind": "bench", "x": 1500, "y": 760, "tilt": 30 }`.
+- furniture **`break: { at, dir? ("back" | "front" | "left" | "right"), dur? (0.5) }`** on a `kind: "chair"` — at `at` the back (the rear posts
+  above the seat + the rail) snaps off and topples to the floor, the seat stays on four short legs; foley `cp-crash-wood` at `at`, `panel-drop`
+  when it lands. `{ "type": "furniture", "kind": "chair", "x": 790, "y": 815, "yaw": -90, "break": { "at": 1.2 } }`.
+- **OBJ `stretcher45`** `{ x, y (floor point under its middle), len? (110 units ≈ 2 m), lift? (25 = a pew / bench seat; a table 42; the floor 0),
+  rot?, color?, pole?, z? }` — a canvas stretcher lying ON furniture; it sorts just in front of the furniture at the same y (z = y + 1). The one
+  on it: `pose: "lie_back"`, `y` = stretcher y − lift × the figure scale there, `s` = that scale, `z` = stretcher y + 2.
+  `{ "type": "stretcher45", "x": 1450, "y": 940, "lift": 25 }` + `{ "who": "margit_sell", "x": 1620, "y": 854, "s": 3.46, "z": 942, "pose": "lie_back" }`.

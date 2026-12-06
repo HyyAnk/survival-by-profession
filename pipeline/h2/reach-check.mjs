@@ -179,7 +179,8 @@ for (const s of shots) {
     const sh = K.hand ?? (P0 && P0.cqb ? P0.cqb.hand : null);
     if (sh != null && ctx.H2.CQB) {
       const held = sh === 0 ? A.cur.prop2 : A.cur.prop, ht = held && (typeof held === "string" ? held : held.type);
-      const len = ht === "combat_knife" || ht === "kunai" ? ctx.H2.CQB.knifeLen(typeof held === "object" ? held : {}) : tl;
+      // H2-E045 pass C: hand 0 measures ITS tool (prop2), not hand 1's — a left-hand bar was measured at the bare fist
+      const len = ht === "combat_knife" || ht === "kunai" ? ctx.H2.CQB.knifeLen(typeof held === "object" ? held : {}) : sh === 0 && ht ? rt ?? TIP[ht] ?? K.tip ?? tl : tl;
       pts.length = 0; pts.push(["hand" + sh, A.J.hand[sh]]);
       if (len) pts.push([ht === "combat_knife" || ht === "kunai" ? "blade" + sh : "tip", ctx.H2.toolTip(A.J, len, sh)]);
     } else

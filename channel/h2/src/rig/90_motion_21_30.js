@@ -117,8 +117,8 @@
     const propOf21 = (s) => { if (!s || !s.item) return null; const p = { type: s.item }; for (const k in s) if (!NOPROP21.has(k)) p[k] = s[k]; return p; };
     const R21 = (p, a) => { const r = a * D2R, c = Math.cos(r), s = Math.sin(r); return [p[0] * c - p[1] * s, p[0] * s + p[1] * c]; };
     const gunMid21 = (ty) => { const G = GUN[ty] || GUN.carbine; return (G.muzzle[0] - (ty === "marksman" ? 15.5 : 12.5)) / 2; };
-    const TOOL_UP21 = new Set(["hatchet", "fire_axe", "hammer", "hammer_wrapped", "sledgehammer", "halligan", "crash_axe"]); // hung head up (the head on the belt)
-    const TOOL_LEN21 = { hatchet: 16, fire_axe: 30, hammer: 15, hammer_wrapped: 15, sledgehammer: 40, halligan: 34, crash_axe: 20, bike_chain: 18 };
+    const TOOL_UP21 = new Set(["hatchet", "fire_axe", "hammer", "hammer_wrapped", "sledgehammer", "halligan", "crash_axe", "ice_axe"]); // hung head up (the head on the belt) — ice_axe: H2-E045 pass C
+    const TOOL_LEN21 = { hatchet: 16, fire_axe: 30, hammer: 15, hammer_wrapped: 15, sledgehammer: 40, halligan: 34, crash_axe: 20, bike_chain: 18, ice_axe: 30 };
     // where slot s puts its weapon on joints J (figure frame): c / ang / sc (gun: translate(c) rotate(ang) scale(sc) translate(−mid, 3)),
     // grip (the point a hand takes it by) + gripAng (a held gun's angle that matches the slot drawing: the stage blends J.aim from it),
     // layer: "b" behind the body, "bc" behind with the torso cut out (front / back view: only the ends show), "o" over the body

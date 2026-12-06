@@ -8154,6 +8154,14 @@
   function fitBlow(pose, sp, headY, fam) {
     const dyFit = clamp(headY - sp[1], -6, M8() ? 10 : 16);
     if (fam === "sword" || Math.abs(dyFit) <= 4) return { pose, sp: sp.slice() };
+    // H2-E045 pass C (motion 55: shot / cast motion ≥ 55 via H2.MATRIX.E45C.on): an arm placed by `ik` (figure space) stayed where it was while the
+    // knees bent, so the striking point did not drop with the body — the ik targets now move with it (variant name `…~d5k`)
+    const P00 = (window.H2 && window.H2.MATRIX && window.H2.MATRIX.E45C && window.H2.MATRIX.E45C.on) ? POSE[pose]() : null;
+    if (P00 && (P00.arms || []).some((ar) => ar && ar.ik)) {
+      const nk = `${pose}~${dyFit > 0 ? "d" : "u"}${Math.round(Math.abs(dyFit))}k`;
+      if (!POSE[nk]) { const J0 = joints(P00); POSE[nk] = () => { const P = POSE[pose](); return { ...P, legs: J0.foot.map((ft, i) => ({ ik: [ft[0], ft[1]], ...((P00.legs || [])[i] && P00.legs[i].bend ? { bend: P00.legs[i].bend } : {}) })), bob: (P00.bob || 0) + dyFit, arms: (P.arms || []).map((ar) => (ar && ar.ik ? { ...ar, ik: [ar.ik[0], ar.ik[1] + dyFit] } : ar)) }; }; }
+      return { pose: nk, sp: [sp[0], sp[1] + dyFit] };
+    }
     const name = `${pose}~${dyFit > 0 ? "d" : "u"}${Math.round(Math.abs(dyFit))}`;
     if (!POSE[name]) { const P0 = POSE[pose](), J0 = joints(P0); POSE[name] = () => ({ ...POSE[pose](), legs: J0.foot.map((ft, i) => ({ ik: [ft[0], ft[1]], ...((P0.legs || [])[i] && P0.legs[i].bend ? { bend: P0.legs[i].bend } : {}) })), bob: (P0.bob || 0) + dyFit }); }
     return { pose: name, sp: [sp[0], sp[1] + dyFit] };
@@ -37816,7 +37824,7 @@
       // fire_axe only at motion ≥ 52) — before, a stow with no free slot was skipped with a warning and the tool stayed in the hand
       const free21 = (s, ty, strict) => content.get(s.slot) == null && MZ.accepts(s.slot, ty, strict);
       const freeFor = (ty) => slots.find((s) => free21(s, ty, 1) && s.slot !== "chest") || slots.find((s) => free21(s, ty, 1)) || slots.find((s) => free21(s, ty) && s.slot !== "chest") || slots.find((s) => free21(s, ty)) || homeFor21(ty);
-      const homeFor21 = (ty) => { if (!MZ.HOME || !MZ.HOME[ty] || (ty === "fire_axe" && !S.m52)) return null; const id = MZ.HOME[ty].find((h) => content.get(h) == null); return id ? { slot: id } : null; };
+      const homeFor21 = (ty) => { if (!MZ.HOME || !MZ.HOME[ty] || (ty === "fire_axe" && !S.m52) || (ty === "hatchet" && !S.m55) /* H2-E045 pass C: the hatchet's home only at motion ≥ 55 */) return null; const id = MZ.HOME[ty].find((h) => content.get(h) == null); return id ? { slot: id } : null; };
       const homeOf = (P) => (P && typeof P.m21 === "string" && P.m21 !== "free" ? P.m21 : null);
       const win = (t0, dur, hand, k, aim, k2) => { const P = R.W[R.W.length - 1]; if (P && P.t1 > t0 - 0.02) P.t1 = Math.max(P.t0 + 0.05, t0 - 0.02); const W = { t0, t1: t0 + dur, hand, k, aim, k2 }; R.W.push(W); return W; };
       const st0 = (t) => { const [x, y] = posBefore(A, t), f = faceBefore(A, t) === -1 ? -1 : 1, hs = (A.s || scaleAt(S.plate, y, x)) * (A.scale || 1) * (A.spec.height || 1); return { x, y, f, hs }; };
@@ -53294,9 +53302,12 @@
 
     // ---------------------------------------------------------------- riders: a stage point on the deck now
     function invert(G, p) { // bilinear inverse of the rest quad (near L, near R, far R, far L) → [screen fraction s, across fraction b]
-      let a = 0.5, b = 0.5;
+      const X = (aa, bb) => [lerp(lerp(G.nL[0], G.nR[0], bb), lerp(G.fL[0], G.fR[0], bb), aa), lerp(lerp(G.nL[1], G.nR[1], bb), lerp(G.fL[1], G.fR[1], bb), aa)];
+      // pass C (2026-12-06): start from the nearest grid point — from (0.5, 0.5) Newton left a long thin deck seen end-on (MK2) and the rider
+      // fell as NaN (gone off screen mid-fall / a crowd rider drawn at 0,0)
+      let a = 0.5, b = 0.5, best = Infinity;
+      for (let ia = 0; ia <= 20; ia++) for (let ib = -5; ib <= 15; ib++) { const q = X(ia / 20, ib / 10), d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2; if (d < best) { best = d; a = ia / 20; b = ib / 10; } }
       for (let i = 0; i < 12; i++) {
-        const X = (aa, bb) => [lerp(lerp(G.nL[0], G.nR[0], bb), lerp(G.fL[0], G.fR[0], bb), aa), lerp(lerp(G.nL[1], G.nR[1], bb), lerp(G.fL[1], G.fR[1], bb), aa)];
         const q = X(a, b), qa = X(a + 1e-3, b), qb = X(a, b + 1e-3), J = [(qa[0] - q[0]) / 1e-3, (qa[1] - q[1]) / 1e-3, (qb[0] - q[0]) / 1e-3, (qb[1] - q[1]) / 1e-3];
         const det = J[0] * J[3] - J[2] * J[1]; if (Math.abs(det) < 1e-9) break;
         const ex = p[0] - q[0], ey = p[1] - q[1]; a += (J[3] * ex - J[2] * ey) / det; b += (-J[1] * ex + J[0] * ey) / det;
@@ -53314,7 +53325,7 @@
         if (y < 1) {
           const tc = St.first.at + (1 - Math.cbrt(1 - y)) * ROLL_D, dt = t - tc;
           if (dt > 0) {
-            const acc = 3.2 + h1 * 2, d = 0.5 * acc * dt * dt, edgeD = G.W / 2 + sg * w + 0.15; // metres to the low edge
+            const acc = 3.2 + h1 * 2, d = 0.5 * acc * dt * dt, edgeD = Math.max(0.02, G.W / 2 + sg * w + 0.15); // metres to the low edge (pass C: never < 0 → no NaN fall)
             if (d < edgeD) ww = w - sg * d;
             else { const te = tc + Math.sqrt((2 * edgeD) / acc); free = { te, v: acc * (te - tc) }; ww = -sg * (G.W / 2 + 0.15); }
           }
@@ -78172,6 +78183,211 @@
       events: (S) => { const out = []; for (const fn of E45.fns) { try { out.push(...(fn(S) || [])); } catch (e) { /* one collector failing keeps the rest */ } } return out.filter((e) => e && Number.isFinite(e.T)).sort((a, b) => a.T - b.T); },
       warn: (S) => (S && S._e45warn ? S._e45warn.slice() : []),
     };
+  }
+
+  // ================================================================ H2-E045 ENGINE PASS C · 1 · suspension_bridge riders (stage, 2026-12-06, no motion level)
+  // Guide: pipeline/h2/guide/set-pieces.md "suspension_bridge riders (H2-E045 pass C)". Wraps OBJ.suspension_bridge.seat (pass B).
+  //   FIX: a rider gone below the gorge had a NaN seat → a NaN sort depth that scrambled the z-order of the whole actor layer (an actor listed
+  //     before the riders sorted under a plate occluder and vanished, MK2 sh_s9_023). A gone rider now sorts at the very back (z −1e6).
+  //   NEW (opt-in) keyed seats with a sideways offset: `seat: [[t, u, w], …]` (w = m across the deck from its centre line, + = the deck's
+  //     R edge; an entry without w keeps the last one) or `seat: { u: u | [[t, u], …], w: m | [[t, w], …] }` — runners spread across the deck
+  //     instead of single file. Plain `u` / "deck:u" / `{ u, w }` / `[[t, u]]` seats draw exactly as before.
+  //   NEW (opt-in) step `alight: { to?: [x, y] | "<plates_meta spot>", gait? ("walk"), dur?, pose? }` on a rider of a suspension_bridge (no
+  //     `vehicle`, or `vehicle` = the bridge id): at t the rider steps off the deck where his seat has him (run his seat to u 0 / 1 = the deck
+  //     end first) and walks to `to` (default: 0.8 m past the nearer deck end); his ride ends at t (rideOn clipped), his ground x / y = that
+  //     deck point. board-check counts it as an alight (no LEFT).
+  {
+    const E45 = (window.H2Stage && window.H2Stage.E045B) || {}, B = E45.bridge, SB = OBJ.suspension_bridge;
+    if (B && SB && SB.seat) {
+      const hidC = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); } catch (e) { /* frozen */ } return v; };
+      const kvC = (k, t, d0) => { if (k == null) return d0; if (typeof k === "number") return k; if (!Array.isArray(k) || !k.length) return d0; if (t <= k[0][0]) return k[0][1]; for (let i = 0; i < k.length - 1; i++) if (t < k[i + 1][0]) return lerp(k[i][1], k[i + 1][1], (t - k[i][0]) / Math.max(1e-6, k[i + 1][0] - k[i][0])); return k[k.length - 1][1]; };
+      const REST = (o, S) => ({ G: B.geo(o, S), t: 0, load: 0, amp: 0, per: 3.2, sag: o.sag ?? 1.2, th: 0, side: "L", first: null, tf: null, tauF: -1, sn: [] });
+      // a keyed seat with a lateral key → { U: [[t, u]], W: [[t, w]] } | null (null = the pass-B forms, untouched)
+      const keyed = (seat) => {
+        if (Array.isArray(seat) && seat.length && seat.every((k) => Array.isArray(k)) && seat.some((k) => k.length >= 3)) {
+          let w = 0; const U = [], W = [];
+          for (const k of seat) { U.push([k[0], k[1]]); if (Number.isFinite(k[2])) w = k[2]; W.push([k[0], w]); }
+          return { U, W };
+        }
+        if (seat && typeof seat === "object" && !Array.isArray(seat) && (Array.isArray(seat.u) || Array.isArray(seat.w))) return { U: seat.u ?? 0.5, W: seat.w ?? 0 };
+        return null;
+      };
+      // the seat's deck point is known exactly: hand move() its (screen fraction, across fraction) instead of inverting the screen point
+      const exact = (G, u, w) => { const k = 1 / (1 + u * (G.r - 1)); return { _inv45: [u * G.r * k, w / G.W + 0.5] }; };
+      SB.seat = function (o, seat, t, S) {
+        S = S || o._stage;
+        const K = keyed(seat), G = B.geo(o, S);
+        let u = 0.5, w = 0, key;
+        if (K) { u = clamp(kvC(K.U, t, 0.5), 0, 1); w = clamp(kvC(K.W, t, 0), -G.W / 2, G.W / 2); key = `${o.id}k${String(JSON.stringify(seat)).length}`; }
+        else { // the pass-B forms, parsed as pass B did (same random key per rider)
+          if (Array.isArray(seat)) u = kvC(seat, t, 0.5); else if (seat && typeof seat === "object") { u = seat.u ?? 0.5; w = seat.w ?? 0; } else if (seat != null) u = +String(seat).replace(/^deck:/, "") || 0.5;
+          u = clamp(u, 0, 1); key = `${o.id}a${String(JSON.stringify(seat)).length}${u.toFixed(2)}`;
+        }
+        const R = B.move(o, S, B.deckPt(REST(o, S), u, w, 0), t, key, exact(G, u, w));
+        if (R.gone || !(Number.isFinite(R.p[0]) && Number.isFinite(R.p[1]))) return { x: NaN, y: NaN, z: -1e6 };
+        return { x: R.p[0], y: R.p[1], s: R.s, face: 1, z: R.p[1], rot: R.rot || 0 };
+      };
+      SB.seat.__e45c = true;
+
+      // ---------------------------------------------------------------- the alight step
+      function preAlight(S) {
+        for (const A of S.list || []) {
+          if (!A || !A.ride || typeof A.ride !== "string" || !Array.isArray(A.do)) continue;
+          const ob = (S.objs || []).find((x) => x.o && x.o.type === "suspension_bridge" && x.o.id === A.ride); if (!ob) continue;
+          const q = A.do.find((s) => s && s.alight && !s._bd && (typeof s.alight !== "object" || !s.alight.vehicle || s.alight.vehicle === A.ride)); if (!q) continue;
+          const o = ob.o, t0 = q.t ?? 0, C = typeof q.alight === "object" ? q.alight : {};
+          const p = SB.seat(o, A.seat, Math.max(-50, t0 - 1e-3), S);
+          if (!(Number.isFinite(p.x) && Number.isFinite(p.y))) { (S._e45warn || hidC(S, "_e45warn", [])).push(`alight: ${A.key} is not on ${o.id} at ${t0.toFixed(2)} s`); continue; }
+          const G = B.geo(o, S), R0 = REST(o, S), K = keyed(A.seat), uNow = K ? kvC(K.U, t0, 0.5) : Array.isArray(A.seat) ? kvC(A.seat, t0, 0.5) : typeof A.seat === "object" && A.seat ? A.seat.u ?? 0.5 : +String(A.seat ?? 0.5).replace(/^deck:/, "") || 0.5;
+          let to = C.to;
+          if (typeof to === "string") { const pm = S.plate ? plateMeta(S.plate) : null, sp = pm && pm.spots && pm.spots[to]; to = Array.isArray(sp) ? sp : null; }
+          if (!Array.isArray(to)) { const end = uNow < 0.5 ? 0 : 1, a = B.deckPt(R0, end, 0, 0), b = B.deckPt(R0, end === 0 ? 0.06 : 0.94, 0, 0), d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m = 0.8 * G.mpx * (end === 0 ? 1 : 1 / G.r); to = [Math.round(p.x + ((a[0] - b[0]) / d) * m), Math.round(p.y + ((a[1] - b[1]) / d) * m)]; }
+          const gait = C.gait || "walk", dist = Math.hypot(to[0] - p.x, to[1] - p.y), dur = C.dur ?? Math.max(0.45, Math.min(2.5, dist / (gait === "run" ? 260 : 110)));
+          // the ride ends at t0; on the ground he starts where the deck had him
+          const win = Array.isArray(A.rideOn) ? A.rideOn.filter(([a]) => a < t0).map(([a, b]) => [a, Math.min(b, t0)]) : [[-1e9, t0]];
+          A.rideOn = win.length ? win : [[-1e9, t0]];
+          A.x = Math.round(p.x * 10) / 10; A.y = Math.round(p.y * 10) / 10;
+          const { vehicle, ...rest } = C; q.alight = { ...rest, bridge: o.id }; hidC(q, "_bd", true);
+          const face = Math.abs(to[0] - p.x) > 2 ? (to[0] > p.x ? 1 : -1) : A.face || 1;
+          const add = [{ t: t0, go: { to, gait, dur: +dur.toFixed(3), face } }];
+          if (A.do.some((s) => s && (s.t ?? 0) < t0 && s.cycle)) add.push({ t: +(t0 + dur).toFixed(3), pose: C.pose || "stand", blend: 0.3 });
+          for (const s of add) hidC(s, "_bd", true);
+          A.do = A.do.concat(add).sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+          (S._bdRec || hidC(S, "_bdRec", [])).push({ key: A.key, kind: "alight", ob: o.id, e: "deck_end", et: "bridge_deck", seat: A.seat, how: "step", t0, tA: t0, tB: t0 + dur, tC: t0, D: null, own: false, side: 0 });
+        }
+      }
+      HOOKS.onMount("e045c_bridge", { pre: (S) => { try { preAlight(S); } catch (e) { /* keep safe */ } } });
+    }
+  }
+
+  // ================================================================ H2-E045 ENGINE PASS C · 2 · hand-0 bar + low axe chops (stage, 2026-12-06)
+  // Guide: pipeline/h2/guide/fight-matrix.md "Hand-0 bar + low axe chops (H2-E045 pass C)". The rig side (99zv_e045c_items.js) answers
+  // pickBlow / candidates / strikePoint for a bar-family weapon in hand 0 and for a short axe at a head on the floor — only while
+  // H2.MATRIX.E45C.on, which this mount pre hook sets per shot from S.m55 (shot / cast motion ≥ 55). A hand-0 auto bar blow also gets its
+  // smear on hand 0 (resolveAutoBlows gives every non-knife smear to hand 1).
+  {
+    const MX = window.H2 && window.H2.MATRIX;
+    if (MX && MX.E45C) {
+      const propType = (p) => (!p ? null : typeof p === "string" ? p : p.type || null);
+      const prop2At = (A, t) => { let p = A.prop2 ?? null; for (const s of A.do || []) { if (!s || (s.t ?? 0) > t) break; if (s.prop2 !== undefined) p = s.prop2; } return propType(p); };
+      HOOKS.onMount("e045c_fight", { pre: (S) => {
+        MX.E45C.on = !!S.m55;
+        if (!S.m55) return;
+        try {
+          for (const A of S.list || []) for (const q of A.do || []) {
+            const K = q && q.strike; if (!K || K.pose !== "auto" || K.hand !== 0 || K.smear !== undefined) continue;
+            const ty = K.weapon || prop2At(A, q.t ?? 0), W = ty && MX.WEAPON[ty];
+            if (W && (W.fam === "bar" || W.fam === "bat")) K.smear = { hand: 0, tip: W.len || 30 };
+          }
+        } catch (e) { /* keep safe */ }
+      } });
+    }
+  }
+
+  // ================================================================ H2-E045 ENGINE PASS C · 3 · small objects (stage, 2026-12-06, no motion level: new names / keys)
+  // Guide: pipeline/h2/guide/barricades.md "H2-E045 pass C — bench, chair break, stretcher on furniture". Shots without them draw as before.
+  //   furniture `kind: "bench"` — a short plain wooden bench, 83 × 20 × 25 units (≈ 1.5 m long, seat 0.45 m): plank seat + two plank legs
+  //     (every furniture key: moves / lay / tilt / topple / stack, a pair_carry load `bench`). A pew is 220 long.
+  //   furniture `break: { at, dir? ("back" | "front" | "left" | "right": where the back flies, "back"), dur? (0.5) }` on a `kind: "chair"` —
+  //     at `at` the back (the two rear posts above the seat + the rail) snaps off and topples to the floor; the seat on its four short legs
+  //     stays. H2Stage.E045A.events → foley `cp-crash-wood` at `at`, `panel-drop` at at + dur (existing groups).
+  //   OBJ stretcher45 { x, y (the floor point under its middle), len? (110 units ≈ 2 m), lift? (25: the top of what it lies on — a pew /
+  //     bench seat 25, a table 42, the floor 0), rot? (deg, 0 = level, along the screen), color? (canvas "#6b7356"), pole? ("#7a5a3a"), z? }
+  //     — a canvas stretcher (two poles + the canvas) lying ON furniture: it sorts just in front of the furniture standing at the same y
+  //     (o.z = y + 1). The one lying on it: `pose: "lie_back"`, `y` = the stretcher's y − lift × the figure scale there, `s` = that scale,
+  //     `z` = the stretcher's y + 2 (an actor `z` sorts it; else the furniture at its feet line would cover it).
+  //   LAP HOLD (rig poses lap_hold45 / lap_hold_floor45): a staff-family prop (staff, broom, pitchfork, spear / pole, processional cross …)
+  //     is drawn along the forearm — this pre hook turns it level for the pose (prop `rot` = −the pose's forearm angle) for the steps / the
+  //     actor pose that name a lap pose; a gun lies level by the pose's `aim: 0`.
+  {
+    const B46 = window.H2Stage && window.H2Stage.B46, FURc = B46 && B46.FUR;
+    const hidD = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); } catch (e) { /* frozen */ } return v; };
+    if (FURc && !FURc.bench) {
+      const W = 83, D = 20;
+      FURc.bench = { W, D, H: 25, body: "#8a6440", top: "#9c7450", dark: "#5e4228", parts: [
+        { c: [0, 22, 0], s: [W, 3, D], col: "top" }, // the seat plank
+        { c: [-(W / 2 - 8), 0, 0], s: [3, 22, D - 4], col: "body" }, { c: [W / 2 - 8, 0, 0], s: [3, 22, D - 4], col: "body" }, // two plank legs
+        { c: [0, 8, 0], s: [W - 22, 3, 2], col: "dark" }, // the stretcher rail between the legs
+      ] };
+    }
+    if (FURc && FURc.chair && !FURc.chair_seat45c) {
+      FURc.chair_seat45c = { ...FURc.chair, parts: [
+        { c: [0, 22, 0], s: [25, 3, 25], col: "top" }, { c: [-10.5, 0, -10.5], s: [2.4, 22, 2.4], col: "body" }, { c: [10.5, 0, -10.5], s: [2.4, 22, 2.4], col: "body" },
+        { c: [-10.5, 0, 10.5], s: [2.4, 25.5, 2.4], col: "body" }, { c: [10.5, 0, 10.5], s: [2.4, 24.5, 2.4], col: "body" }] }; // the rear legs: broken stubs
+      FURc.chair_back45c = { ...FURc.chair, W: 25, D: 3, parts: [
+        { c: [0, 0, 10.5], s: [0.01, 0.01, 0.01], col: "dark" }, // keeps the floor under it (the piece stands where it broke off)
+        { c: [-10.5, 25.5, 10.5], s: [2.4, 24.5, 2.4], col: "body" }, { c: [10.5, 24.5, 10.5], s: [2.4, 25.5, 2.4], col: "body" }, { c: [0, 38, 10.8], s: [21, 11, 2], col: "body" }] };
+    }
+    if (typeof PC25 !== "undefined" && PC25 && PC25.LOAD && PC25.LOAD.pew && !PC25.LOAD.bench) PC25.LOAD.bench = { ...PC25.LOAD.pew, span: 75 };
+
+    // ---- the chair break → three pieces (the whole chair until `at`, then the seat + the back that topples)
+    function preBreak(S) {
+      for (const ob of (S.objs || []).slice()) {
+        const o = ob.o; if (!o || o.type !== "furniture" || o.kind !== "chair" || !o.break || o._brk45) continue;
+        const B = typeof o.break === "object" ? o.break : { at: +o.break }; if (!Number.isFinite(B.at)) continue;
+        hidD(o, "_brk45", true);
+        const at = B.at, dur = B.dur ?? 0.5, dir = /^(front|left|right)$/.test(B.dir || "") ? B.dir : "back";
+        const base = { ...o }; delete base.break; delete base.topple; delete base.until; delete base.at;
+        o.until = Math.min(o.until ?? 1e9, at);
+        const mk = (q) => { hidD(q, "_stage", S); const g = el("g", {}); if (ob.g && ob.g.parentNode && !ob.sortable) ob.g.parentNode.appendChild(g); const nb = { o: q, g, E: OBJ.furniture.make(g, q, `${o.id || "chair"}_brk45_${q.kind}`), sortable: ob.sortable }; S.objs.push(nb); return nb; };
+        mk({ ...base, kind: "chair_seat45c", at });
+        mk({ ...base, kind: "chair_back45c", at, topple: { at: at + 0.02, dur, dir } });
+        (S._brk45 || hidD(S, "_brk45", [])).push({ at, dur, x: o.x, y: o.y });
+      }
+    }
+
+    // ---- OBJ stretcher45
+    OBJ.stretcher45 = {
+      make(g, o) { const G = el("g", {}, g); return { G, far: el("path", { fill: "none", "stroke-linecap": "round" }, G), cv: el("path", { "stroke-linejoin": "round" }, G), near: el("path", { fill: "none", "stroke-linecap": "round" }, G) }; },
+      draw(E, o, t, on, S) {
+        S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on || !S) return;
+        if (!E.d) {
+          const s = scaleAt(S.plate, o.y, o.x), L = (o.len ?? 110) * s, lift = (o.lift ?? 25) * s, r = (o.rot || 0) * D2R, ca = Math.cos(r), sa = Math.sin(r);
+          const P = (u, h, dz) => { const x = u * L / 2; return [o.x + x * ca, o.y + x * sa - lift - h * s - dz * s]; }; // dz: the far pole, up the screen
+          const f = (p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`, cU = 0.82; // the canvas spans 82 % of the poles
+          const near = `M${f(P(-1, 1.5, 0))} L${f(P(1, 1.5, 0))}`, far = `M${f(P(-1, 1.5, 5))} L${f(P(1, 1.5, 5))}`;
+          const cv = `M${f(P(-cU, 2.2, 0))} L${f(P(cU, 2.2, 0))} L${f(P(cU, 2.2, 5))} L${f(P(-cU, 2.2, 5))} Z`;
+          E.far.setAttribute("d", far); E.near.setAttribute("d", near); E.cv.setAttribute("d", cv);
+          const lw = Math.max(1.2, 2.6 * s); E.far.setAttribute("stroke", o.pole || "#7a5a3a"); E.near.setAttribute("stroke", o.pole || "#7a5a3a"); E.far.setAttribute("stroke-width", lw.toFixed(2)); E.near.setAttribute("stroke-width", (lw * 1.15).toFixed(2));
+          E.cv.setAttribute("fill", o.color || "#6b7356"); E.cv.setAttribute("stroke", INK); E.cv.setAttribute("stroke-width", Math.max(0.8, 1.4 * s).toFixed(2));
+          E.d = true;
+        }
+      },
+    };
+    // ---- the lap hold: a forearm-drawn long prop turned level for the lap poses
+    const LAP = /^lap_hold(_floor)?45$/, LONGP = new Set(["staff", "broom", "pitchfork", "knife_pole", "pike_pole", "spear", "processional_cross", "boat_hook", "pole"]);
+    const lapRot = {};
+    const rotFor = (pz) => { if (lapRot[pz] != null) return lapRot[pz]; const J = joints(POSE[pz]()), h = J.hand[1], e = J.elbow[1]; return (lapRot[pz] = Math.round(-Math.atan2(h[1] - e[1], h[0] - e[0]) / D2R * 10) / 10); };
+    const longP = (p) => { const ty = !p ? null : typeof p === "string" ? p : p.type; if (!ty || (H.isGun && H.isGun(ty))) return false; const W = H.MATRIX && H.MATRIX.WEAPON && H.MATRIX.WEAPON[ty]; return LONGP.has(ty) || !!(W && (W.fam === "staff" || W.fam === "pole")); };
+    const asObj = (p) => (typeof p === "string" ? { type: p } : { ...p });
+    function preLap(S) {
+      for (const A of S.list || []) {
+        const L = A.do || [], anyLap = (typeof A.pose === "string" && LAP.test(A.pose)) || L.some((q) => q && typeof q.pose === "string" && LAP.test(q.pose)); if (!anyLap) continue;
+        let p1 = A.prop ?? null, inLap = typeof A.pose === "string" && LAP.test(A.pose) ? A.pose : null, base = p1;
+        if (inLap && longP(p1)) A.prop = { ...asObj(p1), rot: rotFor(A.pose) };
+        const out = [];
+        for (const q of L.slice().sort((a, b) => (a.t ?? 0) - (b.t ?? 0))) {
+          if (!q) { out.push(q); continue; }
+          let n = q;
+          if (q.prop !== undefined) { base = q.prop; if (inLap && longP(base)) n = { ...n, prop: { ...asObj(base), rot: rotFor(inLap) } }; }
+          if (typeof q.pose === "string" || (q.pose && typeof q.pose === "object")) {
+            const lap = typeof q.pose === "string" && LAP.test(q.pose) ? q.pose : null;
+            if (lap && longP(base)) { n = { ...n, prop: { ...asObj(base), rot: rotFor(lap) } }; inLap = lap; }
+            else if (inLap) { if (longP(base) && n.prop === undefined) n = { ...n, prop: base }; inLap = null; }
+          }
+          out.push(n);
+        }
+        A.do = out;
+      }
+    }
+    HOOKS.onMount("e045c_objs", { pre: (S) => {
+      try { preBreak(S); } catch (e) { /* keep safe */ }
+      try { preLap(S); } catch (e) { /* keep safe */ }
+      for (const ob of S.objs || []) if (ob.o && ob.o.type === "stretcher45" && !ob.sortable) { ob.sortable = true; if (ob.o.z == null) hidD(ob.o, "_z", (ob.o.y || 0) + 1); if (ob.g && ob.g.parentNode) ob.g.parentNode.removeChild(ob.g); }
+    } });
+    // foley: the crack + the knock of the broken back
+    const EV = window.H2Stage && window.H2Stage.__E45A;
+    if (EV && EV.fns) EV.fns.push((S) => (S && S._brk45 ? S._brk45.flatMap((b) => [{ T: b.at, g: "cp-crash-wood", vol: 0.75, why: "chair back snaps", x: b.x }, { T: b.at + b.dur, g: "panel-drop", vol: 0.55, why: "chair back lands", x: b.x }]) : []));
   }
 
 })();

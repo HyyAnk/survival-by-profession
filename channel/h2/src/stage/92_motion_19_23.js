@@ -1106,7 +1106,7 @@
       // fire_axe only at motion ≥ 52) — before, a stow with no free slot was skipped with a warning and the tool stayed in the hand
       const free21 = (s, ty, strict) => content.get(s.slot) == null && MZ.accepts(s.slot, ty, strict);
       const freeFor = (ty) => slots.find((s) => free21(s, ty, 1) && s.slot !== "chest") || slots.find((s) => free21(s, ty, 1)) || slots.find((s) => free21(s, ty) && s.slot !== "chest") || slots.find((s) => free21(s, ty)) || homeFor21(ty);
-      const homeFor21 = (ty) => { if (!MZ.HOME || !MZ.HOME[ty] || (ty === "fire_axe" && !S.m52)) return null; const id = MZ.HOME[ty].find((h) => content.get(h) == null); return id ? { slot: id } : null; };
+      const homeFor21 = (ty) => { if (!MZ.HOME || !MZ.HOME[ty] || (ty === "fire_axe" && !S.m52) || (ty === "hatchet" && !S.m55) /* H2-E045 pass C: the hatchet's home only at motion ≥ 55 */) return null; const id = MZ.HOME[ty].find((h) => content.get(h) == null); return id ? { slot: id } : null; };
       const homeOf = (P) => (P && typeof P.m21 === "string" && P.m21 !== "free" ? P.m21 : null);
       const win = (t0, dur, hand, k, aim, k2) => { const P = R.W[R.W.length - 1]; if (P && P.t1 > t0 - 0.02) P.t1 = Math.max(P.t0 + 0.05, t0 - 0.02); const W = { t0, t1: t0 + dur, hand, k, aim, k2 }; R.W.push(W); return W; };
       const st0 = (t) => { const [x, y] = posBefore(A, t), f = faceBefore(A, t) === -1 ? -1 : 1, hs = (A.s || scaleAt(S.plate, y, x)) * (A.scale || 1) * (A.spec.height || 1); return { x, y, f, hs }; };

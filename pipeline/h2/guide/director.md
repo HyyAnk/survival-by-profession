@@ -33,3 +33,11 @@ motion would break a fast run): `dirOk: ["NOTICE"]` (or `true`) on the shot in t
 (REVIEW_BRIEF check G) judges the startle, the feeling in the body and the slow-motion contact in the frames.
 
 The gate reads the part files only (no engine run, < 1 s); `run.mjs h2-merge` prints its summary.
+
+## DARK: a dark doorway with the power on (H2-E045 pass C, 2026-12-06)
+"below, in the dark, something is eating" over an open door into an unlit stairwell is not the darkness kit: the DARK cue is skipped when the
+shot opens a door object (hinge / slidedoor / rolldoor / door / hatch / trapdoor) and the words are the place-in-the-dark kind (never a torch,
+the power out, pitch black), or when a scene shot says so: `stage.dark_ok: "<why>"` (e.g. "the stairwell behind the open ward door").
+Other gate false flags fixed the same day: injury-check POP / ITEM / GONE skip `look: "memory"` shots (they neither check nor set the scene's
+continuity); fight-read SKATE skips the re-anchored feet of a `rise` (lying → sitting keeps the hip); tired-check reads a composite pose
+`{ base, arms, legs }` (`arms: "clutch_arm"` counts as clutching); reach-check measures a hand-0 blow with the prop2's own length.

@@ -75,6 +75,8 @@ for (const s of shots) {
     for (const q of A.do || []) {
       if (evacT.length && evacPose(q)) continue;
       if (typeof q.pose === "string" && (REST.has(q.pose) || (T23[q.pose] && breathAt(q.t + 0.01)))) take(q.t, q.pose, "step");
+      // H2-E045 pass C: a composite pose { base, arms, legs } rests in its parts too (sit_floor + arms clutch_arm = clutching)
+      else if (q.pose && typeof q.pose === "object") for (const p of [q.pose.arms, q.pose.base, q.pose.legs]) if (typeof p === "string" && REST.has(p)) { take(q.t, p, "step"); break; }
       if (q.cycle && (q.cycle === "pant" || q.cycle.name === "pant")) take(q.t, "pant", "cycle");
     }
     if (A.cycle && (A.cycle === "pant" || A.cycle.name === "pant")) take(0, "pant", "cycle");
