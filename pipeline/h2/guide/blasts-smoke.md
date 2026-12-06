@@ -87,6 +87,9 @@ Props: `molotov { color? ("#5f7f4a" green glass, "#8a5a2a" brown), rag?, fill? }
   **Soft edges (H2-E045 pass D, 2026-12-06):** at motion ≥ 55 (or `soft: true | px` on any level) the dense top and the haze band are
   blurred (`soft` px, 34): a box narrower than the frame no longer reads as a grey rectangle with hard sides / top / band; `soft: false` =
   the old hard layer. `smoke_path` billows are blurred by `soft` × w (0.13; was 0.05 — a hard-edged column).
+  **H2-E045 pass E:** a soft layer's billows along the edge are soft too — no outline, blurred (0.45 × `soft`), each its own size, height
+  and drift (a rigid row of identical scalloped cartoon puffs ran along the top of the frame, look2 28:21). E045 shots still at motion 54
+  need `soft: true` on the room_smoke.
 - **`smoke_grenade { x, y (where the canister lies), at, dur? (12 s of pouring), color? ("#d8d6d0"; coloured "#d06a3a" / "#6a8fd0"),
   spread? (m, 4), dir? (±1), can?: false }`** — the canister on the floor, a jet hissing out sideways, billows piling up and rolling out
   along the ground into a wall that hides what is behind it, thinning over 6 s after `dur`. Step **`throw_smoke: { to, pour? (12),

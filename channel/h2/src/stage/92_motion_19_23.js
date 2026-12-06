@@ -1124,7 +1124,7 @@
           const id = D.slot ?? homeOf(P) ?? (freeFor(P.type) || {}).slot;
           if (!id) { w(`t ${t}: stow — no free slot for a ${P.type} (give \`slot\`, or add one to the loadout)`); continue; }
           slotOf(id);
-          const c = content.get(id); if (c && homeOf(P) !== id) w(`t ${t}: stow into a taken slot "${id}" (it holds a ${c.type})`);
+          const c = content.get(id); if (c && homeOf(P) !== id && !(S.m55 && c.type === P.type)) w( /* H2-E045 pass E: the same item already in the slot (a hand prop with no m21 hid it) = one item, no warning */`t ${t}: stow into a taken slot "${id}" (it holds a ${c.type})`);
           if (c && homeOf(P) !== id && MZ.LONG(c.type) && MZ.LONG(P.type)) w(`t ${t}: two long guns in slot "${id}"`);
           if (MZ.SLOT[id] && !MZ.accepts(id, P.type)) w(`t ${t}: slot "${id}" takes a ${MZ.slotKind(id)}, not ${P.type}`);
           const long = MZ.LONG(P.type), sf = !!q.sling_front, dur = D.dur ?? (sf ? 0.5 : long ? 0.7 : 0.45), ug = sf ? 0.5 : long ? 0.55 : 0.5, tg = t + ug * dur, gun = isGun(P.type) && i === 1;

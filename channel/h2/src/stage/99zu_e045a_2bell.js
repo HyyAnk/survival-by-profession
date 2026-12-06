@@ -79,6 +79,9 @@
       const feed = (b.ang * D2R) * WHEEL_R * k * f; // the rope wound on / off the rim
       return { x, y: y0 + feed * 0.55, top: [x, o.y], dn: clamp(0.5 + (b.ang / Math.max(40, bellCfg(o).amp)) * 0.5 * f, 0, 1) };
     }
+    // H2-E045 pass E: the cover twin and the swinging painted bell are plate pieces in the SVG, above the shot's tint layer — they take
+    // the tint like a cut-out occluder (S.fgTint), or they read as a paler smear / strip round the bell under a sunset tint (look2 28:08)
+    function tint45(S, parent) { const T = S && S.shot && S.shot.stage && S.shot.stage.tint; if (!T || !S.fgTint) return; const r = el("rect", { x: -60, y: -60, width: 2040, height: 1200, fill: T.color || "#06142a", opacity: T.alpha ?? 0.35 }, parent); S.fgTint.push(r); }
     OBJ.church_bell = {
       make(g, o, id) {
         const E = { G: el("g", {}, g) }, c = o.color || "#b07d3a";
@@ -90,11 +93,11 @@
         if (o.cover && !Array.isArray(o.cover) && S0 && S0.back) {
           const C = typeof o.cover === "string" ? { plate: o.cover } : o.cover, cg = el("g", {}, null);
           if (C.poly && C.poly.length > 2) { const d = el("defs", {}, cg), cp = el("clipPath", { id: uid + "cv" }, d); el("path", { d: polyD(C.poly) }, cp); cg.setAttribute("clip-path", `url(#${uid}cv)`); }
-          plateImage(S0, cg, {}, C.plate); S0.back.insertBefore(cg, S0.back.firstChild); E.cov = cg;
+          plateImage(S0, cg, {}, C.plate); S0.back.insertBefore(cg, S0.back.firstChild); E.cov = cg; tint45(S0, cg);
         }
         if (o.art && Array.isArray(o.art.poly) && o.art.poly.length > 2 && S0) {
           E.art = el("g", {}, null); const d = el("defs", {}, E.art), cp = el("clipPath", { id: uid + "ar" }, d); el("path", { d: polyD(o.art.poly) }, cp);
-          plateImage(S0, el("g", { "clip-path": `url(#${uid}ar)` }, E.art), {}, o.art.plate || undefined);
+          const ag = el("g", { "clip-path": `url(#${uid}ar)` }, E.art); plateImage(S0, ag, {}, o.art.plate || undefined); tint45(S0, ag);
         }
         E.fr = el("g", {}, E.G);
         E.wh = el("g", {}, E.G); // the wheel (turns)

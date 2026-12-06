@@ -830,6 +830,9 @@
       L.frame.setAttribute("d", fr); L.hi.setAttribute("d", P(inner)); L.tint.setAttribute("d", P(inner));
       L.refl.setAttribute("d", P([B(0.22, fv), B(0.42, fv), B(0.26, 1 - fv), B(0.08 + fu, 1 - fv)]));
       const al = G.alpha ?? 0.22; E.pieces.forEach((p) => p.g.setAttribute("opacity", f3(al)));
+      // H2-E045 pass E (motion ≥ 55): a glass leaf painted CLOSED and still shut shows the painting's own frame — the code frame, tint and
+      // streak fade in over the first 6 % of the swing (look2 11:31: a grey outlined rectangle over a shut glass ward door)
+      if (o._stage && o._stage.m55 && D.painted !== "open") { const k = smooth(clamp(v / 0.06, 0, 1)); L.frame.setAttribute("opacity", f3(k)); L.hi.setAttribute("opacity", f3(0.8 * k)); L.refl.setAttribute("opacity", f3((G.reflect === false ? 0 : 0.16) * k)); L.tint.setAttribute("opacity", f3((G.tintAlpha ?? 0.14) * k)); }
     }
     { const h0 = OBJ.hinge, hm = h0.make, hd = h0.draw;
       OBJ.hinge = { ...h0, make: (g, o, id) => { const E = hm(g, o, id); if (o.glass && E && E.plateDoor && E.D && E.D.kind === "leaf") glassMake(E, o); return E; }, draw: (E, o, t, on, S) => { const r = hd(E, o, t, on, S); if (E && E.gl) glassDraw(E, o, t, on); return r; } }; }

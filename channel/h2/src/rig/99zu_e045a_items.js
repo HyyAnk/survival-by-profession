@@ -152,9 +152,9 @@
         const c = a.color || "#f4f2ec";
         const sl = () => el("path", { fill: c, stroke: INK, "stroke-width": 1.1, "stroke-linejoin": "round" }, g);
         const back = sl(), robe = el("path", { fill: c, stroke: INK, "stroke-width": 1.2, "stroke-linejoin": "round" }, g), f0 = sl(), front = sl();
-        return { sleeves: [back, front], f0, robe };
+        return { sleeves: [back, front], f0, robe, F };
       },
-      draw: (o, J, a) => {
+      draw: (o, J, a, st) => {
         const u = J.up, perp = [-u[1], u[0]], side = J.view === "side";
         const w1 = side ? 4.4 : 5.6, top = add(J.sh, mul(u, 1.6));
         const kn = lerpP(J.knee[0], J.knee[1], 0.5), hem = lerpP(J.hip, kn, a.len ?? 0.42), hw = side ? 11.5 : 13;
@@ -178,6 +178,18 @@
         };
         if (side) { o.sleeves[0].setAttribute("d", bell(0)); o.f0.setAttribute("d", ""); o.sleeves[1].setAttribute("d", bell(1)); }
         else { o.sleeves[0].setAttribute("d", ""); o.f0.setAttribute("d", bell(0)); o.sleeves[1].setAttribute("d", bell(1)); }
+        // H2-E045 pass E (look2 frame 20, Jory lie_back): a LYING figure's resting hands sat as two ink dots on the white panel and read as
+        // coat buttons (look rule). A hand inside the robe's outline while the body lies (|up.y| < 0.6) stays tucked in its bell sleeve
+        // (the dot hidden by opacity; display stays with the motion-21 hand code); an arm drawn over the body (`freeArm`) keeps its hand.
+        const Fh = o.F && o.F.hands; if (Fh) {
+          const lying = Math.abs(u[1]) < 0.6, tl = Math.hypot(hem[0] - top[0], hem[1] - top[1]) || 1;
+          for (let i = 0; i < 2; i++) {
+            const free = st && (st.freeArm === i || st.freeArm === "both"), rel = sub(J.hand[i], top), al = -(rel[0] * u[0] + rel[1] * u[1]), lt = rel[0] * perp[0] + rel[1] * perp[1];
+            const inR = al > 0.5 && al < tl - 0.5 && Math.abs(lt) < w1 + (hw - w1) * (al / tl) - 0.8;
+            const hide = lying && !free && inR;
+            if (hide) { Fh[i].setAttribute("opacity", 0); o["_hh" + i] = 1; } else if (o["_hh" + i]) { Fh[i].removeAttribute("opacity"); o["_hh" + i] = 0; }
+          }
+        }
       },
     };
     // ---- BODY armband

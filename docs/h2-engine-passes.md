@@ -490,6 +490,19 @@ Built on branch `e042-engine` for `H2-E042` (`Outlaw Biker`); 100 % opt-in (new 
   episode (no engine): seamless `bridge_chapel_gone` twin (bridge only, colour-matched), hinge `interior` on every dark closed door of
   plates_meta, pew occluders on the nave camera (`h2/_engine_D/`). Gated: only motion-55 stages (E045) and E045-kit objects change.
 
+## H2-E045 pass E (2026-12-06) — systemic look fixes from look2 (painted doorways, soft billows, thin crowd rims, bell tint)
+- One line: hinge `interior.paint` (painted room: perspective planes, light pool, joints, grain; `vp` / `depth` / `square` / `reach`) + door
+  `arch { spring, kind }` (leaf + opening cut to the arch) (set-pieces.md "A door that opens onto a room") · room_smoke soft billows (no outline,
+  blurred, varied; on `soft` / motion ≥ 55) (blasts-smoke.md) · fuel_sheet `ignite.bed: false` (default at m55 on `alpha: 0`) · motion ≥ 55
+  crowd stroke rim thin (camera-depth.md "Light on the figures") · motion ≥ 55 shut glass leaf: no code frame (set-pieces.md "Glass doors") ·
+  burnt `candle_field` = melted stubs, flat shields · church_bell `cover` / `art` take the shot tint. No new motion level: data opt-in
+  (`paint`, `arch`, `bed`), E045-kit objects, or motion ≥ 55 (only E045). Episode data (`h2/_engine_E/`): 51 door interiors `paint`, recon
+  chapel arch, bronze double doors shared vp, AI bell-free twin composited inside the cover poly only, bridge chapel painted rope erased,
+  nave_reverse pew-back occluders (48 strips).
+- Actor `loadout` (motion ≥ 55): `{ slots: [...] }` or `{ belt: "ice_axe" }` merged slot by slot into the cast loadout (also a `body_add`
+  loadout) → the slot draws from t = 0 and `draw` / `stow` see it; the stopgap hand `prop` + t 0 `stow` into the same item's slot draws one
+  item, no warning (cast-items.md "Loadout"). Rig: a lying `surplice` wearer's resting hands tuck into the sleeves (no button dots). Plate data: `morrow_church` steps re-measured head-on (an `area` ground, no `line` / `steps`).
+
 ## H2-E044 pass A — metro architect rig, weapons & acting steps (2026-12-06, no motion level, opt-in)
 - PROPS `ranging_pole { short, stain }` (`pole` 105 / `short` 68 via `hookLen`/`hookPose`, compact horn-free `loadout` `back` carry), `pickaxe` (`sledge` 44), `felling_axe` (`bar` 36 + low horn-free `axe_back` / `loadout` `back`), `bread_knife` (`knife` 19), `steel_rule { folded }`, `drawing_tube { open }`, `mug { text }`; HEADWEAR `bobble_hat`, `hijab` (dynamic neck/shoulder drape); BODY `cab_belt`; gait/cycle `balance_walk`, poses `sit_pole_lap` / `beam_wobble` / `z_seat_claw` (+ seated kill-slump) / `lean_wheel_bar` / `draw_on_hand`; steps `plant_brace` (`heave` / `ally` + `dropPole`), `pass_hole` (stage-clipped brick-hole duck), `unwind_bandage` (white ribbon + dark cartoon bite crescent), `stair_slide` & `tumble { endOverEnd, across }`; OBJ `mattress_roll`, `well_drop` (`railHit` sparks + `ash`/`smoke` puff), `stretcher_floor` (supine `rider` + blanket), `plaque`; foley `H2Stage.E044A.events`. Modules `channel/h2/src/{rig,stage}/99zv_e044a_*.js`; guides `cast-items.md` / `fights-combat.md` / `everyday-acting.md` / `set-pieces.md` "H2-E044 pass A"; demos `episodes/H2-E044_architecture-student-metro_zombie/h2/_engine_A/`.
 

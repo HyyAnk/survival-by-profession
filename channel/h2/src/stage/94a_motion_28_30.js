@@ -369,8 +369,11 @@
         X.lit = true; applyF29(F); if (F._r29) F._r29.setAttribute("opacity", 0);
       } else {
         if (!F._r29) { F._r29 = el("path", { fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round", opacity: 0 }, null); F.g.insertBefore(F._r29, F.body); } // over the cast halo, under the black line
-        F._r29.setAttribute("d", F.body.getAttribute("d") || ""); F._r29.setAttribute("stroke", c); F._r29.setAttribute("stroke-width", ((F.spec.line || 2.6) + 3.4).toFixed(2));
-        F._r29.setAttribute("transform", `translate(${(1.6 * lx).toFixed(2)},${(1.6 * ly).toFixed(2)})`); F._r29.setAttribute("opacity", op.toFixed(3));
+        // H2-E045 pass E (motion ≥ 55): a thin lit edge only on the light's side (line + 1.2, shifted 0.9) — the old fat copy (line + 3.4,
+        // shifted 1.6) read as pale see-through second legs behind every figure of a packed seated crowd (look2 S4 25:44)
+        const m55r = !!S.m55, rw = m55r ? 1.2 : 3.4, rs = m55r ? 0.9 : 1.6;
+        F._r29.setAttribute("d", F.body.getAttribute("d") || ""); F._r29.setAttribute("stroke", c); F._r29.setAttribute("stroke-width", ((F.spec.line || 2.6) + rw).toFixed(2));
+        F._r29.setAttribute("transform", `translate(${(rs * lx).toFixed(2)},${(rs * ly).toFixed(2)})`); F._r29.setAttribute("opacity", (m55r ? op * 0.8 : op).toFixed(3));
       }
       if (F.headC && F.head) { // the lit side of the head: a radial wash toward the light (head units; the head turns with J.head.ang)
         if (!F._h29) { const gid = `l29${idx}_${(hash(F.id) % 99991)}`, D = S.sinkDefs || el("defs", {}, S.svg); const gr = el("radialGradient", { id: gid, cx: 0.5, cy: 0.5, r: 0.5 }, D); F._g29 = { gr, s0: el("stop", { offset: 0 }, gr), s1: el("stop", { offset: 0.55 }, gr), s2: el("stop", { offset: 1, "stop-opacity": 0 }, gr) }; F._h29 = el("circle", { r: 8.8, fill: `url(#${gid})`, opacity: 0 }, null); F.head.insertBefore(F._h29, F.headC.nextSibling); }

@@ -1181,6 +1181,8 @@ plates): `O_marks.json` (→ `O_marks_1.jpg`, `_2.jpg`, `O_torch.jpg`), `O_colla
 BEHIND it (feet above the door's `z`) shows through with a faint tint + a reflection streak; one in front can press its hands on it
 (pose `{ base: "push", view: "back" }`; the one behind `{ base: "push", view: "front" }`). Works on a door painted OPEN that code shuts
 (its patch still hides the painted open leaf). Demo `O_glass.json`: lamp_room_dawn `glass_door`, the turned father behind, Mara outside.
+H2-E045 pass E (motion ≥ 55): on a leaf painted CLOSED the code frame, tint and streak fade in over the first 6 % of the swing — a shut glass
+door shows the painting's own frame (a grey outlined rectangle stood over the shut ward door, H2-E045 look2 11:31).
 
 ### The fort collapse kit (Day 107 mass kill)
 The painted hill / wall is cut out of the plate itself and moved; code stones; a soft puff dust cloud (radial-gradient puffs) that hides
@@ -1594,6 +1596,9 @@ drifts, 40), die?: [t, dur] }, burnt?: true (the sheet goes black under the fire
 in depth bands — a body in front of a band is drawn over its flames) | "front" | "back", seed? }` — the sheet lies on the ground (behind
 the figures); the fire front spreads from `ignite.from` at `speed` (and waits for the fuel where the sheet has not reached yet), each
 spot flares up, roars, then burns lower; heavy black smoke rolls off the burning spots; an orange glow over the fire.
+- **`ignite.bed: false`** (H2-E045 pass E, any level): no glowing bed under the fire sheet (motion 30's orange glow masked to the sheet). At
+  motion ≥ 55 a sheet with `alpha: 0` (an invisible carrier: fire running over stalls / a slope seen from above) has no bed by default
+  (`bed: true` keeps it) — the bed read as a lit haze box with straight sides round the stalls (H2-E045 look2 28:11 / 28:33).
 - **The herd caught**: crowd `kill: { fire: "<fuel_sheet id>", frac? (1), style? ("mix"), fall?, jitter? (0.25), fx? }` — each member drops
   the moment the fire front reaches its feet (a dry puff, eyes closed, lies still; cartoon, never gory); members never on the sheet live.
   Works with a moving crowd (the herd running into it). `OBJ.fuel_sheet.ignAt(o, x, y)` = when the fire reaches that point (null = never).
@@ -1784,6 +1789,18 @@ A `hinge` on a door painted CLOSED used to fill the opening with a flat colour (
   camera) mapped onto the opening (`src` = that plate's region in stage px; default the door's own box), dimmed by the shot's tint; the
   colour underneath where it does not cover. On the hinge object only (build / preview ship that plate). Demo C_hinge15_plate.
 `insidePlate` (same-camera twin) is unchanged and wins over `interior`.
+- **H2-E045 pass E (2026-12-06) — `interior.paint` + door `arch`** (no motion level; data opt-in, set in `plates_meta[plate].doors.<door>`):
+  - `interior: { paint: true, color?, light?, reach? (0.55: how far the threshold light reaches in), vp?: [u, v] (vanishing point in the
+    opening, [0.5, 0.52]), depth? (0.42: back wall ÷ opening), square?: true (a level back wall: a pointed / slanted-top leaf; a double door =
+    `vp: [1, v]` on the left leaf + `[0, v]` on the right, both `square`), grain? (0.07), jamb? }` — a PAINTED room through the opening:
+    ceiling, side walls, back wall and floor in one-point perspective (soft-edged, darker going back), the outside light as a soft pool on the
+    floor, faint joints running to the vanishing point, a soft shadow inside the frame and a light paint grain. The plain interior (a dark
+    gradient + a flat floor shape) read as a flat slab with a flat floor plank in every open doorway (H2-E045 look2 0:17, 3:56, 13:25, 24:17,
+    28:37, 31:22). The plain interior's `floor` is ignored under `paint` (use `reach`).
+  - door `arch: { spring: v (0.2: where the arch springs, a fraction of the quad's height from its top), kind?: "pointed" | "round" }` — an
+    arched door measured as a quad: the leaf AND the opening behind it are cut to the arch, so the quad's top corners (painted wall) neither
+    swing with the leaf nor show as dark slab corners. E045 data: `recon_chapel.chapel_door` `arch { spring 0.23 }`, every interior `paint`,
+    bronze double doors `vp` + `square`, sacristy rooms `#211b15` (scripts `episodes/H2-E045_…/h2/_engine_E/paint_doors.mjs`, `door_fixes.mjs`).
 
 ## H2-E037 engine pass C2 (2026-11-19): a painted thing that moves — plate_patch `move` + `ride`
 A piece cut from a plate travels over a clean plate (a parade float rolling down the street). Any motion level; no `move` = unchanged.
@@ -3592,6 +3609,11 @@ Module `channel/h2/src/stage/99zu_e045a_2bell.js` (new object types / step keys 
   - `rope.y` = the sally's REST height: put it at the ringer's chest (feet y − 0.65 × figure height), never at the head — `bell_pull` lifts
     the hands to it and the arms vanish behind the head.
   Demo `episodes/H2-E045_parish-priest-shrine_zombie/h2/_engine_D/d_bell.json` (bell_chamber_dusk + the interim twin `bell_chamber_dusk_nobell`).
+- **H2-E045 pass E (2026-12-06):** the `cover` twin and the swinging `art` take the shot's `tint` like a cut-out occluder (they sit in the SVG
+  above the tint layer — under a sunset tint they read as a pale smear round the bell and a pale strip down the rope line). The twin
+  `bell_chamber_dusk_nobell` is now an AI repaint (h2-plates `base`) used ONLY inside the cover polygon, the base plate everywhere else
+  (`_engine_E/bell_twin_E.py`: the repaint also dropped the oak frame). Bridge chapel: the painted rope is erased from `bridge_chapel` /
+  `bridge_chapel_gone` (texture clone, `_engine_E/rope_erase.py`) — the code rope is the only rope; with `bell_pull` it ends in the hands.
 
 ## H2-E045 pass A — procession candles, wheelchairs (2026-12-05, no motion level, opt-in)
 Module `channel/h2/src/stage/99zu_e045a_3crowd.js`.
@@ -3603,6 +3625,8 @@ Module `channel/h2/src/stage/99zu_e045a_3crowd.js`.
   `"hold": { "type": "candle", "drop": true }`.
 - OBJ `candle_field { quad: [farL, farR, nearR, nearL], rows? (16), per? (60), size?: [far, near] (px; 0.09 of a figure), lit?: true | false |
   [[t0, t1]], burnt?: true (white stubs in grey shields, many lying over), shields? (true), seed? }` — the carpet of vigil candles / stubs.
+  H2-E045 pass E: a burnt-out field (`burnt` / `lit: false`) = low melted wax stubs on pale puddles, shields lying crumpled flat, thin
+  low-contrast edges (the standing grey shield round each white stub read as hundreds of tiny white boxes, look2 10:11).
 - OBJ `wheelchair { id, x, y, face? (1), rider?: "<actor>" (rides it, pose sit_chair), by?: "<actor>" (pusher snapped behind, hands on the
   handles, walks every move), moves: [{ at, dur, to: [x, y], ease? }], jam?: [[t0, t1]] (judders in the crush), grab?: { at, by?, pull? (26),
   dur? (0.5) } (yanked back by a dead one's hands), tip?: { at, dir? (1 | -1), dur? (0.5) } (an EMPTY chair only), scale?, color? }` — foley
