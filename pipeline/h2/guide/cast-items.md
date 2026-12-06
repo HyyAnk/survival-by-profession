@@ -1455,6 +1455,11 @@ warns. The body item and the holds draw at any level (new names: nothing old cha
 
 **Body `loadout { slots: [ { slot, item, color?, suppressor?, kind?, muzzle?: "up", empty?: true, scale?, side?, strap? } ] }`** — several
 weapons on one figure, each in its slot, each the item's own solid art (no text, no detail added), on its sling strap. One weapon per slot.
+**Actor `loadout` (H2-E045 pass E, 2026-12-06, motion ≥ 55):** a shot may add / change slots without a new variant — actor
+`loadout: { slots: [{ slot: "belt", item: "ice_axe" }] }` (or the shorthand `loadout: { belt: "ice_axe" }`) is MERGED slot by slot into the
+cast's loadout (the actor's entry wins; `{ slot, empty: true }` clears one); a `body_add` loadout merges the same way. The slot draws from
+t = 0 and a later `draw` / `stow` uses it. Below motion 55 the key is ignored as before (old episodes unchanged). The older stopgap — hand
+`prop` + `{ t: 0, stow: { slot, dur: 0.01 } }` — still works with it and draws ONE item (the stow into the same item's slot is silent).
 
 | slot | takes | side view | front view | back view |
 |---|---|---|---|---|
@@ -1954,6 +1959,8 @@ Module `channel/h2/src/rig/99zu_e045a_items.js`. Shots / cast without these name
 - prop key `wrapped: true | "#hex"` on any melee weapon of the fight matrix (the hammer keeps its own `hammer_wrapped`) — a cloth sock over the
   head / blade ("wrap every blade in socks"): `"prop": { "type": "ice_axe", "wrapped": true }`.
 - BODY `surplice { color? ("#f4f2ec"), len? (0.42) }` — a server's white surplice: short wide A-line to mid-thigh, wide bell sleeves; list it after the main garment.
+  Pass E (2026-12-06): a LYING wearer's hands that rest inside the surplice outline stay tucked in the sleeves (the ink dots read as coat
+  buttons on the white panel); a raised hand / a `freeArm` shows as before.
 - BODY `armband { arm? (1 near | 0), color? ("#b8322c") }` — a plain solid band round the upper arm (no text, no badge).
 - BODY `stoop { deg? (12) }` — a stooped old man: the upper body bent forward from the hip whenever he stands / walks upright in side view
   (a raised hand keeps its target). `deg` = the real torso angle (the pose's own lean counts). Subtle at 12°; 18–22 reads clearly in a wide.

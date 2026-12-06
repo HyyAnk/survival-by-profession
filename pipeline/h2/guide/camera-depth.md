@@ -89,6 +89,9 @@ cost grows with very big crowds near a light.
 Fix 2026-11-22 (H2-E018 jetty fight: stick limbs turned white under constant gunfire): the inner rim is capped at 0.34 × the figure's
 line width and the spill at 0.45 × (an edge, never the whole limb), and a muzzle flash on a DAY plate lights figures at 0.3 × (day =
 `stage.light: "day"`, or no `stage.light` and a plate id without night / dusk / dawn / dark / evening). regress m29_check rebased.
+H2-E045 pass E (motion ≥ 55): the crowd members' stroke rim is a thin edge on the light's side only (line + 1.2, shifted 0.9, × 0.8
+opacity; was line + 3.4 shifted 1.6) — in a packed seated crowd the fat copies read as pale see-through second legs behind every figure
+(H2-E045 look2 25:44).
 
 ## Air: motes (motion 29)
 

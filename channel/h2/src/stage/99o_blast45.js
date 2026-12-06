@@ -429,7 +429,12 @@
         // (`soft`: px, 34; false = the old hard box) so a box narrower than the frame never reads as a grey rectangle
         const sf = o.soft ?? (o._stage && o._stage.m55 ? true : false);
         if (sf) { const sd = sf === true ? 34 : +sf || 34, [bx0, by0, bx1, by1] = o.box || [0, 0, 1920, 1080], fid = "rs45s" + String(id).replace(/[^a-zA-Z0-9_-]/g, ""), F = el("filter", { id: fid, filterUnits: "userSpaceOnUse", x: bx0 - 4 * sd, y: by0 - 4 * sd - 60, width: bx1 - bx0 + 8 * sd, height: by1 - by0 + 8 * sd + 60 }, el("defs", {}, E.G)); el("feGaussianBlur", { stdDeviation: sd }, F); E.softF = `url(#${fid})`; E.body.setAttribute("filter", E.softF); }
-        E.lobes = Array.from({ length: n }, (_, i) => ({ e: el("path", { fill: o.color || "#4f4b47", stroke: "#2c2926", "stroke-width": 1.6, "stroke-opacity": 0.55, "stroke-linejoin": "round" }, E.G), i, s: r() }));
+        // H2-E045 pass E (soft layers only): the billows along the edge are soft too — no outline, blurred, each its own size, height and
+        // drift (look2 S2 28:21: a rigid row of identical scalloped cartoon puffs along the top of the frame)
+        let lobeF = null; if (E.softF) { const sd = sf === true ? 34 : +sf || 34, lid = "rs45l" + String(id).replace(/[^a-zA-Z0-9_-]/g, ""), F2 = el("filter", { id: lid, x: "-60%", y: "-60%", width: "220%", height: "220%" }, el("defs", {}, E.G)); el("feGaussianBlur", { stdDeviation: Math.max(4, Math.round(sd * 0.45)) }, F2); lobeF = `url(#${lid})`; }
+        E.softL = !!lobeF;
+        E.lobes = Array.from({ length: n }, (_, i) => ({ e: el("path", lobeF ? { fill: o.color || "#4f4b47", filter: lobeF } : { fill: o.color || "#4f4b47", stroke: "#2c2926", "stroke-width": 1.6, "stroke-opacity": 0.55, "stroke-linejoin": "round" }, E.G), i, s: r() }));
+        if (lobeF) for (const P of E.lobes) { P.s2 = (P.s * 7.137 + P.i * 0.618) % 1; P.s3 = (P.s * 13.71 + P.i * 0.382) % 1; } // derived: the rng sequence stays as before
         E.haze = el("path", { fill: o.color || "#4f4b47", opacity: 0 }, E.G);
         if (E.softF) E.haze.setAttribute("filter", E.softF);
         E.n = n;
@@ -443,7 +448,7 @@
         const fx = o.from ? o.from[0] : (x0 + x1) / 2, half = ((x1 - x0) / 2 + 200) * K.span, L = Math.max(x0, fx - half - ((x1 - x0) / 2) * K.span), Rr = Math.min(x1, fx + half + ((x1 - x0) / 2) * K.span);
         const yb = Math.max(y0 + 30, K.y), lw = (x1 - x0) / E.n, roll = (o.roll ?? 18) * t;
         setD45(E.body, `M${q1(L)},${q1(y0 - 40)} L${q1(Rr)},${q1(y0 - 40)} L${q1(Rr)},${q1(yb - lw * 0.25)} L${q1(L)},${q1(yb - lw * 0.25)} Z`);
-        E.lobes.forEach((P) => { let cx = x0 + ((P.i + 0.5) * lw + roll + P.s * lw) % (x1 - x0 + lw) - lw * 0.25; if (cx < L - lw * 0.3 || cx > Rr + lw * 0.3) return op45(P.e, 0); const rr = lw * (0.62 + 0.18 * P.s); setD45(P.e, cloudD(cx, yb - rr * 0.15, rr, rr * 0.62, t * 0.4, P.s, 6)); op45(P.e, 1); });
+        E.lobes.forEach((P) => { let cx = x0 + ((P.i + 0.5) * lw + roll + P.s * lw) % (x1 - x0 + lw) - lw * 0.25; if (cx < L - lw * 0.3 || cx > Rr + lw * 0.3) return op45(P.e, 0); if (E.softL) { const rr = lw * (0.45 + 0.55 * P.s2) , dy = (P.s3 - 0.35) * lw * 0.9 + Math.sin(t * (0.35 + 0.3 * P.s) + P.s * 9) * lw * 0.12; setD45(P.e, cloudD(cx, yb + dy - rr * 0.15, rr * (0.9 + 0.5 * P.s3), rr * (0.5 + 0.3 * P.s2), t * 0.3, P.s, 6)); op45(P.e, 0.55 + 0.45 * P.s2); return; } const rr = lw * (0.62 + 0.18 * P.s); setD45(P.e, cloudD(cx, yb - rr * 0.15, rr, rr * 0.62, t * 0.4, P.s, 6)); op45(P.e, 1); });
         const hz = o.haze ?? 0.28, hb = yb + lw * 0.9;
         setD45(E.haze, `M${q1(L)},${q1(yb)} L${q1(Rr)},${q1(yb)} L${q1(Rr)},${q1(hb)} C${q1(lerp(L, Rr, 0.7))},${q1(hb + lw * 0.25 * Math.sin(t * 0.7))} ${q1(lerp(L, Rr, 0.3))},${q1(hb - lw * 0.2)} ${q1(L)},${q1(hb)} Z`); op45(E.haze, hz);
       },

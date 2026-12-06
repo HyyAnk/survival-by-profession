@@ -121,9 +121,23 @@
   // H2-E037 pass C (any motion level, only when written): actor `body_add: [{ type, … }]` = body items worn in THIS shot only (the
   // cast's chest radio on one shot, a rope coil a variant lacks); `body_hide: ["<type>", …]` = cast body items / headwear left off
   // in this shot. The approved cast spec is never edited (a copy for this actor).
-  function bodyEdit15(spec, a) {
+  // H2-E045 pass E (motion ≥ 55, the `m55` arg): actor `loadout: { slots: [ { slot, item, … } ] }` (or the shorthand `{ belt: "ice_axe" }`)
+  // = this shot's slots MERGED into the figure's loadout slot by slot (the actor's entry wins, `empty: true` clears one); a `body_add`
+  // loadout merges the same way. Before, an actor `loadout` key was ignored and a second loadout item was unknown to the stow / draw plan
+  // (a belt item never drew at t = 0, a later `draw` warned "draw from an empty slot").
+  function loadoutMerge45(body, a) {
+    const L = a.loadout, add = !L ? [] : Array.isArray(L) ? L : Array.isArray(L.slots) ? L.slots : typeof L === "object" ? Object.entries(L).filter(([k]) => k !== "type").map(([slot, item]) => (typeof item === "string" ? { slot, item } : { slot, ...item })) : [];
+    const los = body.filter((b) => b && b.type === "loadout");
+    if (!add.length && los.length < 2) return body;
+    const m = new Map(); for (const lo of los) for (const s of lo.slots || []) m.set(s.slot, { ...s }); for (const s of add) if (s && s.slot) m.set(s.slot, { ...s });
+    const i0 = body.findIndex((b) => b && b.type === "loadout"), out = body.filter((b) => !(b && b.type === "loadout"));
+    out.splice(i0 < 0 ? out.length : i0, 0, { ...(los[0] || {}), type: "loadout", slots: [...m.values()] });
+    return out;
+  }
+  function bodyEdit15(spec, a, m55) {
     const hide = new Set(a.body_hide || []), out = { ...spec };
     out.body = (spec.body || []).filter((b) => !hide.has(b.type)).concat((a.body_add || []).map((b) => (typeof b === "string" ? { type: b } : { ...b })));
+    if (m55) out.body = loadoutMerge45(out.body, a);
     if (spec.headwear && hide.size) out.headwear = spec.headwear.filter((w) => !hide.has(w.type));
     return out;
   }

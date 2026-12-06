@@ -5832,6 +5832,16 @@
     return { poly, img, g };
   }
   const HINGE_OF = { left: [0, 0, 3, 3], right: [1, 1, 2, 2], top: [0, 1, 1, 0], bottom: [3, 2, 2, 3] }; // hinge corner per corner
+  // H2-E045 pass E: plates_meta door `arch: { spring: v (0.2: where the arch springs, a fraction of the height from the top), kind?:
+  // "pointed" (default) | "round" }` — an arched door measured as a quad: the leaf and the opening behind it are cut to the arch, so
+  // the quad's top corners (painted wall) never swing with the leaf nor turn into a dark slab corner (look2 S3 0:17)
+  function archUV45(A) {
+    const vs = clamp(A.spring ?? 0.2, 0.02, 0.9), out = [[0, 1], [0, vs]], n = 12;
+    if (A.kind === "round") { for (let i = 1; i < 2 * n; i++) { const th = Math.PI - (i / (2 * n)) * Math.PI; out.push([0.5 + 0.5 * Math.cos(th), vs - vs * Math.sin(th)]); } }
+    else { const kv = vs / 0.866; for (let i = 1; i <= n; i++) { const u = 0.5 * i / n; out.push([u, vs - kv * Math.sqrt(Math.max(0, 1 - (u - 1) * (u - 1)))]); } for (let i = n - 1; i >= 1; i--) { const u = 0.5 * i / n; out.push([1 - u, vs - kv * Math.sqrt(Math.max(0, 1 - (u - 1) * (u - 1)))]); } }
+    out.push([1, vs], [1, 1]); return out;
+  }
+  const archPts45 = (UV, C) => UV.map(([u, v]) => { const a = [lerp(C[0][0], C[1][0], u), lerp(C[0][1], C[1][1], u)], b = [lerp(C[3][0], C[2][0], u), lerp(C[3][1], C[2][1], u)]; return [lerp(a[0], b[0], v), lerp(a[1], b[1], v)]; });
   function makePlateDoor(g, o, id) {
     const S = o._stage, D = (plateMeta(S.plate).doors || {})[o.door];
     if (!D) throw new Error(`door "${o.door}" is not measured on plate ${S.plate} (plates_meta.doors)`);
@@ -5865,7 +5875,13 @@
       // H2-E015: `seeThrough: true` (a gate leaf) moves only the ironwork (the plate's __iron.png) and leaves no flat opening, so a
       // crowd pressed on the far side shows between the bars; pair it with the shot's `fgOff: ["bars"]` (no doubled ironwork)
       E.seeThrough = !!o.seeThrough;
-      E.pieces.push(texPiece(S, E.G, defs, `${id}a`, E.seeThrough), texPiece(S, E.G, defs, `${id}b`, E.seeThrough));
+      let LG = E.G;
+      if (D.arch && D.kind === "leaf") { // H2-E045 pass E: the arched cut (opening: static; leaf: follows the swinging corners)
+        E.archUV = archUV45(D.arch);
+        el("polygon", { points: archPts45(E.archUV, D.quad).map(P2).join(" ") }, el("clipPath", { id: `${id}ao` }, udefs)); E.under.setAttribute("clip-path", `url(#${id}ao)`);
+        E.archP = el("polygon", { points: "0,0" }, el("clipPath", { id: `${id}al` }, defs)); LG = el("g", { "clip-path": `url(#${id}al)` }, E.G);
+      }
+      E.pieces.push(texPiece(S, LG, defs, `${id}a`, E.seeThrough), texPiece(S, LG, defs, `${id}b`, E.seeThrough));
     }
     E.tint = shade(E.G);
     return E;
@@ -5891,6 +5907,7 @@
       shade(pg);
       return;
     }
+    if (I.paint) return interiorPaint45(under, defs, id, D, I, col, Q, lp); // H2-E045 pass E: a painted room, not a flat slab
     const gid = `${id}g15`, gr = el("linearGradient", { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
     el("stop", { offset: "0", "stop-color": shadeCol15(col, 0.55) }, gr); el("stop", { offset: "0.7", "stop-color": col }, gr); el("stop", { offset: "1", "stop-color": shadeCol15(col, 1.25) }, gr);
     const ys = Q.map((q) => q[1]);
@@ -5900,6 +5917,56 @@
     if (fl > 0) { const [tl, tr, br, bl] = Q, a = lp(bl, tl, fl * 0.35), b = lp(br, tr, fl * 0.35), c = lp(lp(bl, br, 0.12), lp(tl, tr, 0.12), fl), d = lp(lp(bl, br, 0.88), lp(tl, tr, 0.88), fl); el("polygon", { points: [bl, br, b, d, c, a].map(P2).join(" "), fill: I.light || "#c9b48a", opacity: 0.22 }, under); }
     if (I.jamb !== false) { const hc = HINGE_OF[D.hinge || "left"], hi = [0, 1, 2, 3].filter((i) => hc[i] === i); if (hi.length === 2) { const [p, q] = hi.map((i) => Q[i]), mid = Q.reduce((m, r) => [m[0] + r[0] / 4, m[1] + r[1] / 4], [0, 0]), w = 0.09; el("polygon", { points: [p, q, lp(q, mid, w * 2), lp(p, mid, w * 2)].map(P2).join(" "), fill: shadeCol15(col, 1.7), opacity: 0.85 }, under); } }
     el("polygon", { points: pts, fill: "none", stroke: INK, "stroke-width": 1.2, opacity: 0.6 }, under);
+  }
+  // ---- H2-E045 engine pass E (2026-12-06; guide/set-pieces.md "A door that opens onto a room" → `paint`): `interior: { paint: true,
+  // color?, light?, reach? (0.55: how far the threshold light reaches in; the flat interior's `floor` is ignored), vp?: [u, v] (the vanishing point in the opening, [0.5, 0.52]),
+  // depth? (0.42: the back wall's size ÷ the opening's), square?: true (a level back wall — a pointed / slanted-top leaf, a double door's
+  // halves with vp [1, v] / [0, v] then join into one wall), grain? (0.07), jamb? }` — a painted room seen through the opening: ceiling, side walls,
+  // a back wall and a floor in one-point perspective (soft-edged planes, darker going back), the outside light falling in as a soft
+  // pool on the floor, a few faint joints in the walls / floor running to the vanishing point, a soft shadow inside the frame and a
+  // light paint grain — so an open door never reads as a flat slab with a flat floor shape (look2 S3: 0:17, 3:56, 13:25, 24:17, 28:37,
+  // 31:22). Opt-in (the door's plates_meta `interior` or the hinge object): every other interior draws as before.
+  function interiorPaint45(under, defs, id, D, I, col, Q, lp) {
+    const [tl, tr, br, bl] = Q, pts = Q.map(P2).join(" "), cid = `${id}ip45`, sh = (k) => shadeCol15(col, k), lt = I.light || "#c9b48a";
+    el("polygon", { points: pts }, el("clipPath", { id: cid }, defs));
+    const G = el("g", { "clip-path": `url(#${cid})` }, under);
+    const w = Math.max(8, (Math.hypot(tr[0] - tl[0], tr[1] - tl[1]) + Math.hypot(br[0] - bl[0], br[1] - bl[1])) / 2), h = Math.max(8, (Math.hypot(bl[0] - tl[0], bl[1] - tl[1]) + Math.hypot(br[0] - tr[0], br[1] - tr[1])) / 2);
+    const vu = (I.vp && I.vp[0]) ?? 0.5, vv = (I.vp && I.vp[1]) ?? 0.52, at = (u, v) => lp(lp(tl, bl, v), lp(tr, br, v), u), VP = at(vu, vv), dk = clamp(I.depth ?? 0.42, 0.15, 0.85);
+    const B = Q.map((q) => lp(VP, q, dk));
+    if (I.square) { const yT = Math.min(B[0][1], B[1][1]), yB = Math.max(B[2][1], B[3][1]); B[0] = [B[0][0], yT]; B[1] = [B[1][0], yT]; B[2] = [B[2][0], yB]; B[3] = [B[3][0], yB]; } // a pointed leaf: a level back wall
+    const [btl, btr, bbr, bbl] = B, poly = (a) => a.map(P2).join(" ");
+    const blur = (sd, nm) => { const f = el("filter", { id: `${id}${nm}`, x: "-30%", y: "-30%", width: "160%", height: "160%" }, defs); el("feGaussianBlur", { stdDeviation: Math.max(0.6, sd).toFixed(2) }, f); return `url(#${id}${nm})`; };
+    const lin = (nm, a, b, stops) => { const g = el("linearGradient", { id: `${id}${nm}`, gradientUnits: "userSpaceOnUse", x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1) }, defs); for (const [o, c, op] of stops) el("stop", { offset: o, "stop-color": c, "stop-opacity": op ?? 1 }, g); return `url(#${id}${nm})`; };
+    // the planes (soft edges: blurred a little), each darker toward the back
+    const P = el("g", { filter: blur(Math.min(w, h) * 0.025, "pb45") }, G);
+    el("polygon", { points: pts, fill: sh(0.7) }, P);
+    el("polygon", { points: poly([tl, tr, btr, btl]), fill: lin("ce45", lp(tl, tr, 0.5), lp(btl, btr, 0.5), [[0, sh(0.62)], [1, sh(0.4)]]) }, P); // ceiling
+    el("polygon", { points: poly([tl, btl, bbl, bl]), fill: lin("wl45", lp(tl, bl, 0.5), lp(btl, bbl, 0.5), [[0, sh(1.0)], [1, sh(0.62)]]) }, P); // left wall
+    el("polygon", { points: poly([btr, tr, br, bbr]), fill: lin("wr45", lp(tr, br, 0.5), lp(btr, bbr, 0.5), [[0, sh(0.95)], [1, sh(0.58)]]) }, P); // right wall
+    el("polygon", { points: poly([bbl, bbr, br, bl]), fill: lin("fl45", lp(bl, br, 0.5), lp(bbl, bbr, 0.5), [[0, sh(1.3)], [1, sh(0.78)]]) }, P); // floor
+    el("polygon", { points: poly(B), fill: lin("bw45", lp(btl, btr, 0.5), lp(bbl, bbr, 0.5), [[0, sh(0.42)], [0.7, sh(0.55)], [1, sh(0.66)]]) }, P); // back wall
+    // a few faint joints: floor joints running to the vanishing point, courses on the side walls, a skirting line on the back wall
+    const J = [], jc = sh(1.55);
+    for (const u of [0.22, 0.42, 0.62, 0.82]) J.push([lp(bl, br, u), lp(bbl, bbr, u)]);
+    for (const v of [0.3, 0.62]) { J.push([lp(tl, bl, v), lp(btl, bbl, v)]); J.push([lp(tr, br, v), lp(btr, bbr, v)]); }
+    J.push([lp(bbl, btl, 0.08), lp(bbr, btr, 0.08)]);
+    el("path", { d: J.map(([a, b]) => `M${P2(a)} L${P2(b)}`).join(" "), fill: "none", stroke: jc, "stroke-width": Math.max(0.5, w * 0.006).toFixed(2), opacity: 0.22, "stroke-linecap": "round", filter: blur(0.5, "jb45") }, G);
+    // the light falling in: a soft pool on the floor from the threshold, fading as it goes in (and a faint spill up the near walls)
+    const fl = clamp(I.reach ?? 0.55, 0, 1);
+    if (fl > 0) {
+      const pa = lp(bl, bbl, fl), pb = lp(br, bbr, fl), Lg = lin("lp45", lp(bl, br, 0.5), lp(pa, pb, 0.5), [[0, lt, 0.5], [0.55, lt, 0.2], [1, lt, 0]]);
+      el("polygon", { points: poly([lp(bl, br, 0.06), lp(bl, br, 0.94), lp(pb, pa, 0.12), lp(pb, pa, 0.88)]), fill: Lg, filter: blur(w * 0.06, "lb45") }, G);
+      el("polygon", { points: poly([lp(tl, bl, 0.55), lp(btl, bbl, 0.55), bbl, bl]), fill: lt, opacity: 0.07, filter: blur(w * 0.05, "ls45") }, G);
+      el("polygon", { points: poly([lp(tr, br, 0.55), lp(btr, bbr, 0.55), bbr, br]), fill: lt, opacity: 0.06, filter: blur(w * 0.05, "lr45") }, G);
+    }
+    // the shadow inside the frame (the lintel and the jambs cast in), soft
+    el("polygon", { points: pts, fill: "none", stroke: sh(0.25), "stroke-width": (Math.min(w, h) * 0.16).toFixed(1), opacity: 0.55, filter: blur(Math.min(w, h) * 0.06, "fs45") }, G);
+    el("polygon", { points: poly([tl, tr, lp(tr, br, 0.12), lp(tl, bl, 0.12)]), fill: sh(0.3), opacity: 0.45, filter: blur(h * 0.04, "ls245") }, G);
+    // a light paint grain (the plates are painted, not flat)
+    const gr = I.grain ?? 0.07;
+    if (gr > 0) { const f = el("filter", { id: `${id}gn45`, x: 0, y: 0, width: 1, height: 1 }, defs); el("feTurbulence", { type: "fractalNoise", baseFrequency: "0.07", numOctaves: 2, seed: 7, result: "n" }, f); el("feColorMatrix", { in: "n", type: "matrix", values: "0 0 0 0 0.5  0 0 0 0 0.45  0 0 0 0 0.4  0 0 0 1.4 -0.55" }, f); const xs = Q.map((q) => q[0]), ys = Q.map((q) => q[1]); el("rect", { x: Math.min(...xs).toFixed(1), y: Math.min(...ys).toFixed(1), width: (Math.max(...xs) - Math.min(...xs)).toFixed(1), height: (Math.max(...ys) - Math.min(...ys)).toFixed(1), fill: "#fff", filter: `url(#${id}gn45)`, opacity: gr }, G); }
+    if (I.jamb !== false) { const hc = HINGE_OF[D.hinge || "left"], hi = [0, 1, 2, 3].filter((i) => hc[i] === i); if (hi.length === 2) { const [p, q] = hi.map((i) => Q[i]), mid = Q.reduce((m, r) => [m[0] + r[0] / 4, m[1] + r[1] / 4], [0, 0]); el("polygon", { points: [p, q, lp(q, mid, 0.14), lp(p, mid, 0.14)].map(P2).join(" "), fill: sh(1.5), opacity: 0.7, filter: blur(1, "jm45") }, G); } }
+    el("polygon", { points: pts, fill: "none", stroke: INK, "stroke-width": 1.2, opacity: 0.45 }, under);
   }
   function shadeCol15(hex, k) { const m = /^#?([0-9a-f]{6})$/i.exec(String(hex)); if (!m) return hex; const n = parseInt(m[1], 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(v * k)))); return "#" + c.map((v) => v.toString(16).padStart(2, "0")).join(""); }
   function drawPlateDoor(E, o, t, on) {
@@ -5960,6 +6027,7 @@
     if (D.tex) { const [a, b] = D.tex.u || [0, 1], [c2, d2] = D.tex.v || [0, 1], B = (u, w) => { const t0 = [lerp(src[0][0], src[1][0], u), lerp(src[0][1], src[1][1], u)], b0 = [lerp(src[3][0], src[2][0], u), lerp(src[3][1], src[2][1], u)]; return [lerp(t0[0], b0[0], w), lerp(t0[1], b0[1], w)]; }; src = [B(a, c2), B(b, c2), B(b, d2), B(a, d2)]; }
     const tris = [[0, 1, 3], [1, 2, 3]];
     E.pieces.forEach((p, k) => { const T = tris[k]; p.poly.setAttribute("points", grow(T.map((i) => cur[i]), 0.7).map(P2).join(" ")); p.img.setAttribute("transform", affine(T.map((i) => src[i]), T.map((i) => cur[i]))); p.g.setAttribute("opacity", on ? 1 : 0); });
+    if (E.archP) E.archP.setAttribute("points", grow(archPts45(E.archUV, cur), 0.7).map(P2).join(" ")); // H2-E045 pass E: the arched leaf
     if (E.tint) E.tint.setAttribute("points", on ? cur.map(P2).join(" ") : "0,0");
     E.under.setAttribute("opacity", on && !E.seeThrough && (D.painted === "open" ? v < 0.999 : v > 0.001) ? 1 : 0);
     o._z = o.z ?? D.z ?? Math.max(...[0, 1, 2, 3].filter((i) => hc[i] === i).map((i) => Q[i][1]), E.cover != null ? E.cover + 0.5 : -1e9);
@@ -6066,7 +6134,7 @@
         spec.id = (a.key || a.who) + ":" + (gm ? gm[1] : a.seed ?? k);
       } else if (/^animal:/.test(a.who || "")) spec = { kind: "animal", species: String(a.who).slice(7).split("@")[0], ...(a.dress || {}), id: (a.key || a.who) + ":" + k }; // animals pass 1 (2026-11-23): an animal with no cast entry (`dress` = its look: color, headColor, mane, blaze, tack, height)
       else spec = resolve(cast, a.who, world, k);
-      if (a.body_add || a.body_hide) spec = bodyEdit15(spec, a); // H2-E037 pass C: one shot's own body items (add / hide), any motion level
+      if (a.body_add || a.body_hide || (S.m55 && a.loadout)) spec = bodyEdit15(spec, a, S.m55); // H2-E037 pass C: one shot's own body items (add / hide), any motion level; H2-E045 pass E: actor `loadout` merged (m55)
       const key = a.key || a.who.split("@")[0];
       const F = figure(actL, spec, { tag: `:${S.seed}:${k}` });
       const A = { ...a, spec, F, key, phase: a.phase || 0 };
@@ -7715,9 +7783,23 @@
   // H2-E037 pass C (any motion level, only when written): actor `body_add: [{ type, … }]` = body items worn in THIS shot only (the
   // cast's chest radio on one shot, a rope coil a variant lacks); `body_hide: ["<type>", …]` = cast body items / headwear left off
   // in this shot. The approved cast spec is never edited (a copy for this actor).
-  function bodyEdit15(spec, a) {
+  // H2-E045 pass E (motion ≥ 55, the `m55` arg): actor `loadout: { slots: [ { slot, item, … } ] }` (or the shorthand `{ belt: "ice_axe" }`)
+  // = this shot's slots MERGED into the figure's loadout slot by slot (the actor's entry wins, `empty: true` clears one); a `body_add`
+  // loadout merges the same way. Before, an actor `loadout` key was ignored and a second loadout item was unknown to the stow / draw plan
+  // (a belt item never drew at t = 0, a later `draw` warned "draw from an empty slot").
+  function loadoutMerge45(body, a) {
+    const L = a.loadout, add = !L ? [] : Array.isArray(L) ? L : Array.isArray(L.slots) ? L.slots : typeof L === "object" ? Object.entries(L).filter(([k]) => k !== "type").map(([slot, item]) => (typeof item === "string" ? { slot, item } : { slot, ...item })) : [];
+    const los = body.filter((b) => b && b.type === "loadout");
+    if (!add.length && los.length < 2) return body;
+    const m = new Map(); for (const lo of los) for (const s of lo.slots || []) m.set(s.slot, { ...s }); for (const s of add) if (s && s.slot) m.set(s.slot, { ...s });
+    const i0 = body.findIndex((b) => b && b.type === "loadout"), out = body.filter((b) => !(b && b.type === "loadout"));
+    out.splice(i0 < 0 ? out.length : i0, 0, { ...(los[0] || {}), type: "loadout", slots: [...m.values()] });
+    return out;
+  }
+  function bodyEdit15(spec, a, m55) {
     const hide = new Set(a.body_hide || []), out = { ...spec };
     out.body = (spec.body || []).filter((b) => !hide.has(b.type)).concat((a.body_add || []).map((b) => (typeof b === "string" ? { type: b } : { ...b })));
+    if (m55) out.body = loadoutMerge45(out.body, a);
     if (spec.headwear && hide.size) out.headwear = spec.headwear.filter((w) => !hide.has(w.type));
     return out;
   }
@@ -25861,6 +25943,9 @@
       L.frame.setAttribute("d", fr); L.hi.setAttribute("d", P(inner)); L.tint.setAttribute("d", P(inner));
       L.refl.setAttribute("d", P([B(0.22, fv), B(0.42, fv), B(0.26, 1 - fv), B(0.08 + fu, 1 - fv)]));
       const al = G.alpha ?? 0.22; E.pieces.forEach((p) => p.g.setAttribute("opacity", f3(al)));
+      // H2-E045 pass E (motion ≥ 55): a glass leaf painted CLOSED and still shut shows the painting's own frame — the code frame, tint and
+      // streak fade in over the first 6 % of the swing (look2 11:31: a grey outlined rectangle over a shut glass ward door)
+      if (o._stage && o._stage.m55 && D.painted !== "open") { const k = smooth(clamp(v / 0.06, 0, 1)); L.frame.setAttribute("opacity", f3(k)); L.hi.setAttribute("opacity", f3(0.8 * k)); L.refl.setAttribute("opacity", f3((G.reflect === false ? 0 : 0.16) * k)); L.tint.setAttribute("opacity", f3((G.tintAlpha ?? 0.14) * k)); }
     }
     { const h0 = OBJ.hinge, hm = h0.make, hd = h0.draw;
       OBJ.hinge = { ...h0, make: (g, o, id) => { const E = hm(g, o, id); if (o.glass && E && E.plateDoor && E.D && E.D.kind === "leaf") glassMake(E, o); return E; }, draw: (E, o, t, on, S) => { const r = hd(E, o, t, on, S); if (E && E.gl) glassDraw(E, o, t, on); return r; } }; }
@@ -29038,6 +29123,9 @@
             // the burning bed on the sheet (behind the figures): the lit area glows orange under the flames
             E.bed30 = el("g", { mask: `url(#${u}sm)`, opacity: 0 }, g); E.bedC30 = el("path", { d: "M0,0" }, el("clipPath", { id: u + "bf" }, defs)); // the bed trails the flame front (no glow ahead of it)
             el("rect", { x: bb[0] - 40, y: bb[1] - 40, width: bb[2] - bb[0] + 80, height: bb[3] - bb[1] + 80, fill: "#ff7a24", opacity: 0.42 }, el("g", { "clip-path": `url(#${u}bf)` }, el("g", { filter: (() => { const F = el("filter", { id: u + "bd30", x: "-20%", y: "-40%", width: "140%", height: "180%" }, fd); el("feGaussianBlur", { stdDeviation: 18 }, F); return `url(#${u}bd30)`; })() }, E.bed30)));
+            // H2-E045 pass E: `ignite.bed: false` = no glow bed (an invisible carrier sheet over stalls / a slope read as a lit haze box, look2 S2
+            // 28:11); motion ≥ 55 drops it by default on a sheet with `alpha: 0` (`bed: true` keeps it)
+            if (I.bed === false || (S && S.m55 && o.alpha === 0 && I.bed !== true)) { E.bed30.setAttribute("display", "none"); E.bed30 = null; }
           }
           if (M13()) { // M13 painted fire (F13): per band a bed / outer / mid / soft-core layer; heavier smoke; embers
             E.m13 = true; E.m17 = !!(S && S.m17); const K = F13.kit(fd, u), BL = bands.map((B) => (E.m17 ? F17 : F13).layers(B, K));
@@ -37842,7 +37930,7 @@
           const id = D.slot ?? homeOf(P) ?? (freeFor(P.type) || {}).slot;
           if (!id) { w(`t ${t}: stow — no free slot for a ${P.type} (give \`slot\`, or add one to the loadout)`); continue; }
           slotOf(id);
-          const c = content.get(id); if (c && homeOf(P) !== id) w(`t ${t}: stow into a taken slot "${id}" (it holds a ${c.type})`);
+          const c = content.get(id); if (c && homeOf(P) !== id && !(S.m55 && c.type === P.type)) w( /* H2-E045 pass E: the same item already in the slot (a hand prop with no m21 hid it) = one item, no warning */`t ${t}: stow into a taken slot "${id}" (it holds a ${c.type})`);
           if (c && homeOf(P) !== id && MZ.LONG(c.type) && MZ.LONG(P.type)) w(`t ${t}: two long guns in slot "${id}"`);
           if (MZ.SLOT[id] && !MZ.accepts(id, P.type)) w(`t ${t}: slot "${id}" takes a ${MZ.slotKind(id)}, not ${P.type}`);
           const long = MZ.LONG(P.type), sf = !!q.sling_front, dur = D.dur ?? (sf ? 0.5 : long ? 0.7 : 0.45), ug = sf ? 0.5 : long ? 0.55 : 0.5, tg = t + ug * dur, gun = isGun(P.type) && i === 1;
@@ -39052,8 +39140,11 @@
         X.lit = true; applyF29(F); if (F._r29) F._r29.setAttribute("opacity", 0);
       } else {
         if (!F._r29) { F._r29 = el("path", { fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round", opacity: 0 }, null); F.g.insertBefore(F._r29, F.body); } // over the cast halo, under the black line
-        F._r29.setAttribute("d", F.body.getAttribute("d") || ""); F._r29.setAttribute("stroke", c); F._r29.setAttribute("stroke-width", ((F.spec.line || 2.6) + 3.4).toFixed(2));
-        F._r29.setAttribute("transform", `translate(${(1.6 * lx).toFixed(2)},${(1.6 * ly).toFixed(2)})`); F._r29.setAttribute("opacity", op.toFixed(3));
+        // H2-E045 pass E (motion ≥ 55): a thin lit edge only on the light's side (line + 1.2, shifted 0.9) — the old fat copy (line + 3.4,
+        // shifted 1.6) read as pale see-through second legs behind every figure of a packed seated crowd (look2 S4 25:44)
+        const m55r = !!S.m55, rw = m55r ? 1.2 : 3.4, rs = m55r ? 0.9 : 1.6;
+        F._r29.setAttribute("d", F.body.getAttribute("d") || ""); F._r29.setAttribute("stroke", c); F._r29.setAttribute("stroke-width", ((F.spec.line || 2.6) + rw).toFixed(2));
+        F._r29.setAttribute("transform", `translate(${(rs * lx).toFixed(2)},${(rs * ly).toFixed(2)})`); F._r29.setAttribute("opacity", (m55r ? op * 0.8 : op).toFixed(3));
       }
       if (F.headC && F.head) { // the lit side of the head: a radial wash toward the light (head units; the head turns with J.head.ang)
         if (!F._h29) { const gid = `l29${idx}_${(hash(F.id) % 99991)}`, D = S.sinkDefs || el("defs", {}, S.svg); const gr = el("radialGradient", { id: gid, cx: 0.5, cy: 0.5, r: 0.5 }, D); F._g29 = { gr, s0: el("stop", { offset: 0 }, gr), s1: el("stop", { offset: 0.55 }, gr), s2: el("stop", { offset: 1, "stop-opacity": 0 }, gr) }; F._h29 = el("circle", { r: 8.8, fill: `url(#${gid})`, opacity: 0 }, null); F.head.insertBefore(F._h29, F.headC.nextSibling); }
@@ -49525,7 +49616,12 @@
         // (`soft`: px, 34; false = the old hard box) so a box narrower than the frame never reads as a grey rectangle
         const sf = o.soft ?? (o._stage && o._stage.m55 ? true : false);
         if (sf) { const sd = sf === true ? 34 : +sf || 34, [bx0, by0, bx1, by1] = o.box || [0, 0, 1920, 1080], fid = "rs45s" + String(id).replace(/[^a-zA-Z0-9_-]/g, ""), F = el("filter", { id: fid, filterUnits: "userSpaceOnUse", x: bx0 - 4 * sd, y: by0 - 4 * sd - 60, width: bx1 - bx0 + 8 * sd, height: by1 - by0 + 8 * sd + 60 }, el("defs", {}, E.G)); el("feGaussianBlur", { stdDeviation: sd }, F); E.softF = `url(#${fid})`; E.body.setAttribute("filter", E.softF); }
-        E.lobes = Array.from({ length: n }, (_, i) => ({ e: el("path", { fill: o.color || "#4f4b47", stroke: "#2c2926", "stroke-width": 1.6, "stroke-opacity": 0.55, "stroke-linejoin": "round" }, E.G), i, s: r() }));
+        // H2-E045 pass E (soft layers only): the billows along the edge are soft too — no outline, blurred, each its own size, height and
+        // drift (look2 S2 28:21: a rigid row of identical scalloped cartoon puffs along the top of the frame)
+        let lobeF = null; if (E.softF) { const sd = sf === true ? 34 : +sf || 34, lid = "rs45l" + String(id).replace(/[^a-zA-Z0-9_-]/g, ""), F2 = el("filter", { id: lid, x: "-60%", y: "-60%", width: "220%", height: "220%" }, el("defs", {}, E.G)); el("feGaussianBlur", { stdDeviation: Math.max(4, Math.round(sd * 0.45)) }, F2); lobeF = `url(#${lid})`; }
+        E.softL = !!lobeF;
+        E.lobes = Array.from({ length: n }, (_, i) => ({ e: el("path", lobeF ? { fill: o.color || "#4f4b47", filter: lobeF } : { fill: o.color || "#4f4b47", stroke: "#2c2926", "stroke-width": 1.6, "stroke-opacity": 0.55, "stroke-linejoin": "round" }, E.G), i, s: r() }));
+        if (lobeF) for (const P of E.lobes) { P.s2 = (P.s * 7.137 + P.i * 0.618) % 1; P.s3 = (P.s * 13.71 + P.i * 0.382) % 1; } // derived: the rng sequence stays as before
         E.haze = el("path", { fill: o.color || "#4f4b47", opacity: 0 }, E.G);
         if (E.softF) E.haze.setAttribute("filter", E.softF);
         E.n = n;
@@ -49539,7 +49635,7 @@
         const fx = o.from ? o.from[0] : (x0 + x1) / 2, half = ((x1 - x0) / 2 + 200) * K.span, L = Math.max(x0, fx - half - ((x1 - x0) / 2) * K.span), Rr = Math.min(x1, fx + half + ((x1 - x0) / 2) * K.span);
         const yb = Math.max(y0 + 30, K.y), lw = (x1 - x0) / E.n, roll = (o.roll ?? 18) * t;
         setD45(E.body, `M${q1(L)},${q1(y0 - 40)} L${q1(Rr)},${q1(y0 - 40)} L${q1(Rr)},${q1(yb - lw * 0.25)} L${q1(L)},${q1(yb - lw * 0.25)} Z`);
-        E.lobes.forEach((P) => { let cx = x0 + ((P.i + 0.5) * lw + roll + P.s * lw) % (x1 - x0 + lw) - lw * 0.25; if (cx < L - lw * 0.3 || cx > Rr + lw * 0.3) return op45(P.e, 0); const rr = lw * (0.62 + 0.18 * P.s); setD45(P.e, cloudD(cx, yb - rr * 0.15, rr, rr * 0.62, t * 0.4, P.s, 6)); op45(P.e, 1); });
+        E.lobes.forEach((P) => { let cx = x0 + ((P.i + 0.5) * lw + roll + P.s * lw) % (x1 - x0 + lw) - lw * 0.25; if (cx < L - lw * 0.3 || cx > Rr + lw * 0.3) return op45(P.e, 0); if (E.softL) { const rr = lw * (0.45 + 0.55 * P.s2) , dy = (P.s3 - 0.35) * lw * 0.9 + Math.sin(t * (0.35 + 0.3 * P.s) + P.s * 9) * lw * 0.12; setD45(P.e, cloudD(cx, yb + dy - rr * 0.15, rr * (0.9 + 0.5 * P.s3), rr * (0.5 + 0.3 * P.s2), t * 0.3, P.s, 6)); op45(P.e, 0.55 + 0.45 * P.s2); return; } const rr = lw * (0.62 + 0.18 * P.s); setD45(P.e, cloudD(cx, yb - rr * 0.15, rr, rr * 0.62, t * 0.4, P.s, 6)); op45(P.e, 1); });
         const hz = o.haze ?? 0.28, hb = yb + lw * 0.9;
         setD45(E.haze, `M${q1(L)},${q1(yb)} L${q1(Rr)},${q1(yb)} L${q1(Rr)},${q1(hb)} C${q1(lerp(L, Rr, 0.7))},${q1(hb + lw * 0.25 * Math.sin(t * 0.7))} ${q1(lerp(L, Rr, 0.3))},${q1(hb - lw * 0.2)} ${q1(L)},${q1(hb)} Z`); op45(E.haze, hz);
       },
@@ -77879,6 +77975,9 @@
       const feed = (b.ang * D2R) * WHEEL_R * k * f; // the rope wound on / off the rim
       return { x, y: y0 + feed * 0.55, top: [x, o.y], dn: clamp(0.5 + (b.ang / Math.max(40, bellCfg(o).amp)) * 0.5 * f, 0, 1) };
     }
+    // H2-E045 pass E: the cover twin and the swinging painted bell are plate pieces in the SVG, above the shot's tint layer — they take
+    // the tint like a cut-out occluder (S.fgTint), or they read as a paler smear / strip round the bell under a sunset tint (look2 28:08)
+    function tint45(S, parent) { const T = S && S.shot && S.shot.stage && S.shot.stage.tint; if (!T || !S.fgTint) return; const r = el("rect", { x: -60, y: -60, width: 2040, height: 1200, fill: T.color || "#06142a", opacity: T.alpha ?? 0.35 }, parent); S.fgTint.push(r); }
     OBJ.church_bell = {
       make(g, o, id) {
         const E = { G: el("g", {}, g) }, c = o.color || "#b07d3a";
@@ -77890,11 +77989,11 @@
         if (o.cover && !Array.isArray(o.cover) && S0 && S0.back) {
           const C = typeof o.cover === "string" ? { plate: o.cover } : o.cover, cg = el("g", {}, null);
           if (C.poly && C.poly.length > 2) { const d = el("defs", {}, cg), cp = el("clipPath", { id: uid + "cv" }, d); el("path", { d: polyD(C.poly) }, cp); cg.setAttribute("clip-path", `url(#${uid}cv)`); }
-          plateImage(S0, cg, {}, C.plate); S0.back.insertBefore(cg, S0.back.firstChild); E.cov = cg;
+          plateImage(S0, cg, {}, C.plate); S0.back.insertBefore(cg, S0.back.firstChild); E.cov = cg; tint45(S0, cg);
         }
         if (o.art && Array.isArray(o.art.poly) && o.art.poly.length > 2 && S0) {
           E.art = el("g", {}, null); const d = el("defs", {}, E.art), cp = el("clipPath", { id: uid + "ar" }, d); el("path", { d: polyD(o.art.poly) }, cp);
-          plateImage(S0, el("g", { "clip-path": `url(#${uid}ar)` }, E.art), {}, o.art.plate || undefined);
+          const ag = el("g", { "clip-path": `url(#${uid}ar)` }, E.art); plateImage(S0, ag, {}, o.art.plate || undefined); tint45(S0, ag);
         }
         E.fr = el("g", {}, E.G);
         E.wh = el("g", {}, E.G); // the wheel (turns)
@@ -78262,8 +78361,12 @@
           for (let i = 0; i < n; i++) { const q = rndC(seed + r * 131.7 + i * 7.31), u = (i + 0.5 + (q - 0.5) * 0.9) / n; if (u < 0 || u > 1) continue; const p = L2(A, B, u); E.P.push({ x: p[0], y: p[1] + (rndC(q * 91) - 0.5) * s * 0.5, s, q, k: E.P.length }); }
         }
         E.P.sort((a, b) => a.y - b.y);
-        E.sh = PA(E.G, { fill: o.burnt ? "#b9b4aa" : "#f3e7c8", stroke: "#6f6a60" });
-        E.st = PA(E.G, { fill: "#f4f1e8", stroke: "#77736a" });
+        // H2-E045 pass E: a burnt-out field (burnt / lit false) = low warm wax stubs on pale puddles and paper shields lying flat, soft
+        // low-contrast edges — the standing grey shield round a white stub read as hundreds of tiny white boxes (look2 10:11)
+        E.burnt45 = !!o.burnt || o.lit === false;
+        E.pu = E.burnt45 ? PA(E.G, { fill: "#d6ccb6", stroke: "none", opacity: 0.55 }) : null;
+        E.sh = PA(E.G, E.burnt45 ? { fill: "#bdb6a6", stroke: "#968d7c", opacity: 0.8 } : { fill: o.burnt ? "#b9b4aa" : "#f3e7c8", stroke: "#6f6a60" });
+        E.st = PA(E.G, E.burnt45 ? { fill: "#e6dcc4", stroke: "#8d8270" } : { fill: "#f4f1e8", stroke: "#77736a" });
         E.wk = PA(E.G, { fill: "none", stroke: "#2a2622" });
         E.gl = PA(E.G, { fill: "#ffb347", stroke: "none", opacity: 0.2 });
         E.fl = PA(E.G, { fill: "#ffcf5a", stroke: "none" });
@@ -78272,18 +78375,25 @@
       draw(E, o, t, on) {
         E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
         const burnt = !!o.burnt || o.lit === false, lit = !burnt && (o.lit == null || o.lit === true || inWc(o.lit, t));
-        let sh = "", st = "", wk = "", gl = "", fl = "", sw = 0.4;
+        let sh = "", st = "", wk = "", gl = "", fl = "", pu = "", sw = 0.4;
         for (const P of E.P) {
           const s = P.s, x = P.x, y = P.y, lying = burnt && P.q < 0.45, hh = (burnt ? 0.35 : 0.8) * s, w = 0.12 * s; sw = Math.max(sw, s * 0.03);
           if (s < 3) { if (lit) fl += circ(x, y - hh, Math.max(0.4, 0.12 * s)); else st += circ(x, y, Math.max(0.3, 0.1 * s)); continue; }
           if (lying) { const a = (P.q * 7 % 1 - 0.5) * 0.8, ca = Math.cos(a), sa = Math.sin(a); st += `M${fC(x)},${fC(y)}L${fC(x + ca * hh * 1.6)},${fC(y + sa * hh * 1.6)}L${fC(x + ca * hh * 1.6 - sa * w)},${fC(y + sa * hh * 1.6 + ca * w)}L${fC(x - sa * w)},${fC(y + ca * w)}Z`; if (o.shields !== false && P.q < 0.25) sh += `M${fC(x - 0.4 * s)},${fC(y + 0.1 * s)}L${fC(x + 0.5 * s)},${fC(y - 0.05 * s)}L${fC(x + 0.45 * s)},${fC(y + 0.2 * s)}Z`; continue; }
+          if (E.burnt45) { // a melted stub: short, rounded top, on its puddle; a shield (if any) lies crumpled flat beside it
+            const h2 = hh * (0.55 + 0.5 * P.q); pu += `M${fC(x - 0.34 * s)},${fC(y)}a${fC(0.34 * s)},${fC(0.09 * s)} 0 1,0 ${fC(0.68 * s)},0a${fC(0.34 * s)},${fC(0.09 * s)} 0 1,0 ${fC(-0.68 * s)},0Z`;
+            st += `M${fC(x - w * 1.15)},${fC(y)}L${fC(x - w)},${fC(y - h2)}Q${fC(x)},${fC(y - h2 - w * 0.9)} ${fC(x + w)},${fC(y - h2)}L${fC(x + w * 1.15)},${fC(y)}Z`;
+            if (o.shields !== false && P.q > 0.7) { const d = (P.q * 13 % 1 - 0.5) * s; sh += `M${fC(x + d - 0.3 * s)},${fC(y + 0.06 * s)}L${fC(x + d + 0.25 * s)},${fC(y - 0.02 * s)}L${fC(x + d + 0.32 * s)},${fC(y + 0.1 * s)}L${fC(x + d - 0.2 * s)},${fC(y + 0.15 * s)}Z`; }
+            continue;
+          }
           st += `M${fC(x - w)},${fC(y)}L${fC(x - w)},${fC(y - hh)}L${fC(x + w)},${fC(y - hh)}L${fC(x + w)},${fC(y)}Z`;
           if (o.shields !== false && P.q > 0.4) sh += `M${fC(x - 0.32 * s)},${fC(y - 0.1 * s)}L${fC(x - 0.4 * s)},${fC(y - hh - 0.25 * s)}L${fC(x + 0.4 * s)},${fC(y - hh - 0.25 * s)}L${fC(x + 0.32 * s)},${fC(y - 0.1 * s)}Z`;
           if (lit) { const out = Array.isArray(o.lit) ? (() => { const w0 = o.lit.find((w) => t >= w[0] && t < (w[1] ?? 1e9)); return w0 && w0[1] != null ? clamp((t - (w0[1] - 3 * P.q - 0.5)) / 0.4, 0, 1) : 0; })() : 0; if (out < 1) { const fh = 0.45 * s * (1 + 0.18 * Math.sin(t * 15 + P.k * 1.3)) * (1 - out); fl += flameD(x, y - hh, fh, 0.11 * s); gl += circ(x, y - hh - fh * 0.4, 0.9 * s); } }
           else wk += `M${fC(x)},${fC(y - hh)}l${fC(0.04 * s)},${fC(-0.18 * s)}`;
         }
+        if (E.pu) E.pu.setAttribute("d", pu);
         E.sh.setAttribute("d", sh); E.st.setAttribute("d", st); E.wk.setAttribute("d", wk); E.gl.setAttribute("d", gl); E.fl.setAttribute("d", fl);
-        const w = fC2(Math.max(0.3, sw)); E.sh.setAttribute("stroke-width", w); E.st.setAttribute("stroke-width", w); E.wk.setAttribute("stroke-width", w);
+        const w = fC2(Math.max(0.3, sw) * (E.burnt45 ? 0.6 : 1)); E.sh.setAttribute("stroke-width", w); E.st.setAttribute("stroke-width", w); E.wk.setAttribute("stroke-width", w);
       },
     };
 

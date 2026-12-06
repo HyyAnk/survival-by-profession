@@ -441,6 +441,9 @@
             // the burning bed on the sheet (behind the figures): the lit area glows orange under the flames
             E.bed30 = el("g", { mask: `url(#${u}sm)`, opacity: 0 }, g); E.bedC30 = el("path", { d: "M0,0" }, el("clipPath", { id: u + "bf" }, defs)); // the bed trails the flame front (no glow ahead of it)
             el("rect", { x: bb[0] - 40, y: bb[1] - 40, width: bb[2] - bb[0] + 80, height: bb[3] - bb[1] + 80, fill: "#ff7a24", opacity: 0.42 }, el("g", { "clip-path": `url(#${u}bf)` }, el("g", { filter: (() => { const F = el("filter", { id: u + "bd30", x: "-20%", y: "-40%", width: "140%", height: "180%" }, fd); el("feGaussianBlur", { stdDeviation: 18 }, F); return `url(#${u}bd30)`; })() }, E.bed30)));
+            // H2-E045 pass E: `ignite.bed: false` = no glow bed (an invisible carrier sheet over stalls / a slope read as a lit haze box, look2 S2
+            // 28:11); motion ≥ 55 drops it by default on a sheet with `alpha: 0` (`bed: true` keeps it)
+            if (I.bed === false || (S && S.m55 && o.alpha === 0 && I.bed !== true)) { E.bed30.setAttribute("display", "none"); E.bed30 = null; }
           }
           if (M13()) { // M13 painted fire (F13): per band a bed / outer / mid / soft-core layer; heavier smoke; embers
             E.m13 = true; E.m17 = !!(S && S.m17); const K = F13.kit(fd, u), BL = bands.map((B) => (E.m17 ? F17 : F13).layers(B, K));

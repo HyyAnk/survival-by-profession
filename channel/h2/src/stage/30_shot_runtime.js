@@ -99,7 +99,7 @@
         spec.id = (a.key || a.who) + ":" + (gm ? gm[1] : a.seed ?? k);
       } else if (/^animal:/.test(a.who || "")) spec = { kind: "animal", species: String(a.who).slice(7).split("@")[0], ...(a.dress || {}), id: (a.key || a.who) + ":" + k }; // animals pass 1 (2026-11-23): an animal with no cast entry (`dress` = its look: color, headColor, mane, blaze, tack, height)
       else spec = resolve(cast, a.who, world, k);
-      if (a.body_add || a.body_hide) spec = bodyEdit15(spec, a); // H2-E037 pass C: one shot's own body items (add / hide), any motion level
+      if (a.body_add || a.body_hide || (S.m55 && a.loadout)) spec = bodyEdit15(spec, a, S.m55); // H2-E037 pass C: one shot's own body items (add / hide), any motion level; H2-E045 pass E: actor `loadout` merged (m55)
       const key = a.key || a.who.split("@")[0];
       const F = figure(actL, spec, { tag: `:${S.seed}:${k}` });
       const A = { ...a, spec, F, key, phase: a.phase || 0 };

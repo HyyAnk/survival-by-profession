@@ -168,8 +168,12 @@
           for (let i = 0; i < n; i++) { const q = rndC(seed + r * 131.7 + i * 7.31), u = (i + 0.5 + (q - 0.5) * 0.9) / n; if (u < 0 || u > 1) continue; const p = L2(A, B, u); E.P.push({ x: p[0], y: p[1] + (rndC(q * 91) - 0.5) * s * 0.5, s, q, k: E.P.length }); }
         }
         E.P.sort((a, b) => a.y - b.y);
-        E.sh = PA(E.G, { fill: o.burnt ? "#b9b4aa" : "#f3e7c8", stroke: "#6f6a60" });
-        E.st = PA(E.G, { fill: "#f4f1e8", stroke: "#77736a" });
+        // H2-E045 pass E: a burnt-out field (burnt / lit false) = low warm wax stubs on pale puddles and paper shields lying flat, soft
+        // low-contrast edges — the standing grey shield round a white stub read as hundreds of tiny white boxes (look2 10:11)
+        E.burnt45 = !!o.burnt || o.lit === false;
+        E.pu = E.burnt45 ? PA(E.G, { fill: "#d6ccb6", stroke: "none", opacity: 0.55 }) : null;
+        E.sh = PA(E.G, E.burnt45 ? { fill: "#bdb6a6", stroke: "#968d7c", opacity: 0.8 } : { fill: o.burnt ? "#b9b4aa" : "#f3e7c8", stroke: "#6f6a60" });
+        E.st = PA(E.G, E.burnt45 ? { fill: "#e6dcc4", stroke: "#8d8270" } : { fill: "#f4f1e8", stroke: "#77736a" });
         E.wk = PA(E.G, { fill: "none", stroke: "#2a2622" });
         E.gl = PA(E.G, { fill: "#ffb347", stroke: "none", opacity: 0.2 });
         E.fl = PA(E.G, { fill: "#ffcf5a", stroke: "none" });
@@ -178,18 +182,25 @@
       draw(E, o, t, on) {
         E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
         const burnt = !!o.burnt || o.lit === false, lit = !burnt && (o.lit == null || o.lit === true || inWc(o.lit, t));
-        let sh = "", st = "", wk = "", gl = "", fl = "", sw = 0.4;
+        let sh = "", st = "", wk = "", gl = "", fl = "", pu = "", sw = 0.4;
         for (const P of E.P) {
           const s = P.s, x = P.x, y = P.y, lying = burnt && P.q < 0.45, hh = (burnt ? 0.35 : 0.8) * s, w = 0.12 * s; sw = Math.max(sw, s * 0.03);
           if (s < 3) { if (lit) fl += circ(x, y - hh, Math.max(0.4, 0.12 * s)); else st += circ(x, y, Math.max(0.3, 0.1 * s)); continue; }
           if (lying) { const a = (P.q * 7 % 1 - 0.5) * 0.8, ca = Math.cos(a), sa = Math.sin(a); st += `M${fC(x)},${fC(y)}L${fC(x + ca * hh * 1.6)},${fC(y + sa * hh * 1.6)}L${fC(x + ca * hh * 1.6 - sa * w)},${fC(y + sa * hh * 1.6 + ca * w)}L${fC(x - sa * w)},${fC(y + ca * w)}Z`; if (o.shields !== false && P.q < 0.25) sh += `M${fC(x - 0.4 * s)},${fC(y + 0.1 * s)}L${fC(x + 0.5 * s)},${fC(y - 0.05 * s)}L${fC(x + 0.45 * s)},${fC(y + 0.2 * s)}Z`; continue; }
+          if (E.burnt45) { // a melted stub: short, rounded top, on its puddle; a shield (if any) lies crumpled flat beside it
+            const h2 = hh * (0.55 + 0.5 * P.q); pu += `M${fC(x - 0.34 * s)},${fC(y)}a${fC(0.34 * s)},${fC(0.09 * s)} 0 1,0 ${fC(0.68 * s)},0a${fC(0.34 * s)},${fC(0.09 * s)} 0 1,0 ${fC(-0.68 * s)},0Z`;
+            st += `M${fC(x - w * 1.15)},${fC(y)}L${fC(x - w)},${fC(y - h2)}Q${fC(x)},${fC(y - h2 - w * 0.9)} ${fC(x + w)},${fC(y - h2)}L${fC(x + w * 1.15)},${fC(y)}Z`;
+            if (o.shields !== false && P.q > 0.7) { const d = (P.q * 13 % 1 - 0.5) * s; sh += `M${fC(x + d - 0.3 * s)},${fC(y + 0.06 * s)}L${fC(x + d + 0.25 * s)},${fC(y - 0.02 * s)}L${fC(x + d + 0.32 * s)},${fC(y + 0.1 * s)}L${fC(x + d - 0.2 * s)},${fC(y + 0.15 * s)}Z`; }
+            continue;
+          }
           st += `M${fC(x - w)},${fC(y)}L${fC(x - w)},${fC(y - hh)}L${fC(x + w)},${fC(y - hh)}L${fC(x + w)},${fC(y)}Z`;
           if (o.shields !== false && P.q > 0.4) sh += `M${fC(x - 0.32 * s)},${fC(y - 0.1 * s)}L${fC(x - 0.4 * s)},${fC(y - hh - 0.25 * s)}L${fC(x + 0.4 * s)},${fC(y - hh - 0.25 * s)}L${fC(x + 0.32 * s)},${fC(y - 0.1 * s)}Z`;
           if (lit) { const out = Array.isArray(o.lit) ? (() => { const w0 = o.lit.find((w) => t >= w[0] && t < (w[1] ?? 1e9)); return w0 && w0[1] != null ? clamp((t - (w0[1] - 3 * P.q - 0.5)) / 0.4, 0, 1) : 0; })() : 0; if (out < 1) { const fh = 0.45 * s * (1 + 0.18 * Math.sin(t * 15 + P.k * 1.3)) * (1 - out); fl += flameD(x, y - hh, fh, 0.11 * s); gl += circ(x, y - hh - fh * 0.4, 0.9 * s); } }
           else wk += `M${fC(x)},${fC(y - hh)}l${fC(0.04 * s)},${fC(-0.18 * s)}`;
         }
+        if (E.pu) E.pu.setAttribute("d", pu);
         E.sh.setAttribute("d", sh); E.st.setAttribute("d", st); E.wk.setAttribute("d", wk); E.gl.setAttribute("d", gl); E.fl.setAttribute("d", fl);
-        const w = fC2(Math.max(0.3, sw)); E.sh.setAttribute("stroke-width", w); E.st.setAttribute("stroke-width", w); E.wk.setAttribute("stroke-width", w);
+        const w = fC2(Math.max(0.3, sw) * (E.burnt45 ? 0.6 : 1)); E.sh.setAttribute("stroke-width", w); E.st.setAttribute("stroke-width", w); E.wk.setAttribute("stroke-width", w);
       },
     };
 
