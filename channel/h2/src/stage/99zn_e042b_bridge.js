@@ -4,8 +4,10 @@
   //   · `pickup` opt-in keys: `armored?: true` (welded flank plates, bull-bar ram bumper, windscreen rebar, rollbar),
   //     `hatch?: 0..1 | [[t, v]]` (roof hatch ring + hinged lid + waist-up `seat: "hatch"` for Rafe's roof-hatch rifleman!),
   //     `flood?: [[t0, t1]]` (twin blinding roof floodlights for Day 49 Mile 90 tollbooth).
-  //   · OBJ `guardrail_ramp`: `{ type: "guardrail_ramp", x, y, s?, face?, len? (4.0), h? (0.55), w? (0.6), built?: 0..1 | [[t, 0..1]] }`
-  //     — 4 m knee-high 60 cm narrow launch ramp of two parallel highway guardrail beams bolted on iron wedges at the bridge lip.
+  //   · OBJ `guardrail_ramp`: `{ type: "guardrail_ramp", x, y, s?, face?, view?: "side"|"deck_fwd"|"deck_rev", tail?: [tx, ty],
+  //     w_px?, tail_w?, len? (4.0), h? (0.55), w? (0.6), built?: 0..1 | [[t, 0..1]], z? }`
+  //     — 4 m knee-high 60 cm wide flush twin-beam steel plank ramp bolted edge-to-edge (zero gap) over solid concrete wedge cribbing.
+  //   · Vehicle `chasm_x: [x0, x1]` & `no_ground: [[t0, t1]]` — suppresses deck shadow & road headlight cone over open air while body lamps glow.
   //   · Vehicle `plunge_off`: `{ at, dur? (1.8), vx? (180), vy0? (55), g? (680), roll? (155), pitch? (-64), yaw? (46), wheel_trip?: true,
   //     reverse_shove?: true, water_y?: 980, splash?: true }` — 3-D vehicle trips one wheel on ramp / gets shoved, tumbles BELOW ground into sea + huge splash!
   //   · Crowd `pour_off`: `{ lip_x, dir? (1), water_y (960), vx? (140), g? (980), spread_x? (50), over_vehicle?: "<id>", splash?: true, frac? (1) }`
@@ -107,66 +109,350 @@
       });
     }
 
-    // ================================================================ 2. OBJ `guardrail_ramp` (Day 51/55 4 m × 60 cm twin-beam ramp)
+    // ================================================================ 2. OBJ `guardrail_ramp` (Day 51/55 4 m × 60 cm wide flush twin-beam steel ramp)
     if (!OBJ.guardrail_ramp) {
+      const qD = (pts) => `M${pts.map((p) => `${f1(p[0])},${f1(p[1])}`).join(" L")} Z`;
+      const segD = (a, b) => `M${f1(a[0])},${f1(a[1])} L${f1(b[0])},${f1(b[1])} `;
       OBJ.guardrail_ramp = {
         make(g, o) {
           const root = el("g", {}, g);
           const S = o._stage; if (S) { const ob = S.objs.find((x) => x.o === o); if (ob) ob.sortable = true; }
-          const wedges = el("path", { fill: "#3e444b", stroke: INK, "stroke-width": 1.8, "stroke-linejoin": "round" }, root);
-          const beamFar = el("path", { fill: "#7d858e", stroke: INK, "stroke-width": 1.8, "stroke-linejoin": "round" }, root);
-          const beamNear = el("path", { fill: "#9aa2ab", stroke: INK, "stroke-width": 2.0, "stroke-linejoin": "round" }, root);
-          const corrug = el("path", { fill: "none", stroke: "#505760", "stroke-width": 1.4, "stroke-linecap": "round" }, root);
+          const cribBack = el("path", { d: "M0,0", fill: "#3e444b", stroke: INK, "stroke-width": 1.8, "stroke-linejoin": "round", opacity: 0 }, root);
+          const cribFront = el("path", { d: "M0,0", fill: "#525860", stroke: INK, "stroke-width": 2.0, "stroke-linejoin": "round", opacity: 0 }, root);
+          const cribJoints = el("path", { d: "M0,0", fill: "none", stroke: "#262b30", "stroke-width": 1.4, "stroke-linecap": "round", opacity: 0 }, root);
+          const flange = el("path", { d: "M0,0", fill: "#5c646e", stroke: INK, "stroke-width": 1.8, "stroke-linejoin": "round", opacity: 0 }, root);
+          const plankFar = el("path", { d: "M0,0", fill: "#89939e", stroke: INK, "stroke-width": 1.9, "stroke-linejoin": "round", opacity: 0 }, root);
+          const plankNear = el("path", { d: "M0,0", fill: "#9ea7b2", stroke: INK, "stroke-width": 2.0, "stroke-linejoin": "round", opacity: 0 }, root);
+          const apron = el("path", { d: "M0,0", fill: "#b0b9c4", stroke: INK, "stroke-width": 1.6, "stroke-linejoin": "round", opacity: 0 }, root);
+          const lipFace = el("path", { d: "M0,0", fill: "#464d56", stroke: INK, "stroke-width": 1.9, "stroke-linejoin": "round", opacity: 0 }, root);
+          const corrug = el("path", { d: "M0,0", fill: "none", stroke: "#505862", "stroke-width": 1.45, "stroke-linecap": "round", opacity: 0 }, root);
+          const corrugHi = el("path", { d: "M0,0", fill: "none", stroke: "#bcc5d0", "stroke-width": 1.0, "stroke-linecap": "round", opacity: 0 }, root);
+          const seam = el("path", { d: "M0,0", fill: "none", stroke: INK, "stroke-width": 1.6, "stroke-linecap": "round", opacity: 0 }, root);
+          const straps = el("path", { d: "M0,0", fill: "#69727d", stroke: INK, "stroke-width": 1.2, "stroke-linejoin": "round", opacity: 0 }, root);
           const bolts = el("g", {}, root);
-          const boltEls = Array.from({ length: 6 }, () => el("circle", { r: 2.4, fill: "#282c31", stroke: INK, "stroke-width": 0.8 }, bolts));
-          return { root, wedges, beamFar, beamNear, corrug, boltEls };
+          const boltEls = Array.from({ length: 8 }, () => el("circle", { cx: 0, cy: 0, r: 2.4, fill: "#262a30", stroke: INK, "stroke-width": 0.85, opacity: 0 }, bolts));
+          return { root, cribBack, cribFront, cribJoints, flange, plankFar, plankNear, apron, lipFace, corrug, corrugHi, seam, straps, boltEls };
         },
         draw(E, o, t, on, S) {
           E.root.setAttribute("opacity", on ? 1 : 0);
           if (!on) return;
-          const x = o.x ?? 1160, y = o.y ?? 720, f = o.face ?? 1, sc = o.s || (S ? scaleAt(S.plate, y, x) : 1);
+          const x = o.x ?? 1160, y = o.y ?? 720, f = o.face ?? 1;
+          const sc = o.s || (S ? scaleAt(S.plate, y, x) : 1);
           const ppm = 55.6 * sc;
           const Lpx = (o.len ?? 4.0) * ppm, Hpx = (o.h ?? 0.55) * ppm, Wpx = (o.w ?? 0.6) * ppm;
-          const built = clamp(kvP(o.built, t, 1), 0, 1);
-          const x0 = x - f * Lpx, x1 = x, y0 = y, y1 = y - Hpx;
-          const dxF = -f * Wpx * 0.25, dyF = -Wpx * 0.42; // 3-D foreshortened far beam offset
-          // iron wedges under the launch lip (appear at built >= 0.25)
-          if (built >= 0.25) {
-            const xw0 = lerp(x0, x1, 0.55), yw0 = lerp(y0, y1, 0.55);
-            E.wedges.setAttribute("d", `M${f1(xw0)},${f1(y0)} L${f1(x1)},${f1(y0)} L${f1(x1)},${f1(y1)} L${f1(xw0)},${f1(yw0)} Z M${f1(xw0 + dxF)},${f1(y0 + dyF)} L${f1(x1 + dxF)},${f1(y0 + dyF)} L${f1(x1 + dxF)},${f1(y1 + dyF)} Z`);
-            E.wedges.setAttribute("opacity", f2(clamp((built - 0.2) / 0.25, 0, 1)));
-          } else E.wedges.setAttribute("opacity", 0);
-          // far guardrail beam (built >= 0.5)
-          const th = Math.max(4, 7 * sc);
-          if (built >= 0.5) {
-            E.beamFar.setAttribute("d", `M${f1(x0 + dxF)},${f1(y0 + dyF)} L${f1(x1 + dxF)},${f1(y1 + dyF)} L${f1(x1 + dxF)},${f1(y1 + dyF + th)} L${f1(x0 + dxF)},${f1(y0 + dyF + th)} Z`);
-            E.beamFar.setAttribute("opacity", f2(clamp((built - 0.48) / 0.22, 0, 1)));
-          } else E.beamFar.setAttribute("opacity", 0);
-          // near guardrail beam + W-beam corrugation crease (built > 0)
-          E.beamNear.setAttribute("d", `M${f1(x0)},${f1(y0)} L${f1(x1)},${f1(y1)} L${f1(x1)},${f1(y1 + th * 1.15)} L${f1(x0)},${f1(y0 + th * 1.15)} Z`);
-          E.beamNear.setAttribute("opacity", f2(clamp(built / 0.25, 0, 1)));
-          E.corrug.setAttribute("d", `M${f1(x0)},${f1(y0 + th * 0.55)} L${f1(x1)},${f1(y1 + th * 0.55)}`);
-          E.corrug.setAttribute("opacity", f2(clamp(built / 0.25, 0, 1)));
-          // steel anchor bolts along the two beams (built >= 0.78)
-          const bOp = clamp((built - 0.75) / 0.25, 0, 1);
-          E.boltEls.forEach((b, i) => {
-            const u = 0.2 + (i % 3) * 0.34, far = i >= 3;
-            b.setAttribute("cx", f1(lerp(x0, x1, u) + (far ? dxF : 0)));
-            b.setAttribute("cy", f1(lerp(y0, y1, u) + (far ? dyF : 0) + th * 0.4));
-            b.setAttribute("opacity", f2(bOp));
-          });
+          const inTake = !!(S && S.shot && (S.shot.take || (S.shot.stage && S.shot.stage.take)));
+          const tb = Array.isArray(o.built) && inTake && (o.at || 0) > 0 && o.built.length && Array.isArray(o.built[0]) && o.built[0][0] < o.at ? t - o.at : t;
+          const built = clamp(kvP(o.built, tb, 1), 0, 1);
+          const p1 = clamp(built / 0.28, 0, 1);
+          const pw = built >= 0.25 ? clamp((built - 0.25) / 0.27, 0, 1) : 0;
+          const p2 = built >= 0.50 ? clamp((built - 0.50) / 0.26, 0, 1) : 0;
+          const pb = built >= 0.75 ? clamp((built - 0.75) / 0.25, 0, 1) : 0;
+          const sl = (1 - smooth(p2)) * 0.22; // slides second wide plank flush edge-to-edge (0 gap at p2 = 1)
+          const view = o.view || "side";
+
+          if (view === "side") {
+            const x0 = Array.isArray(o.tail) && o.tail.length >= 2 ? +o.tail[0] || 0 : x - f * Lpx;
+            const y0 = Array.isArray(o.tail) && o.tail.length >= 2 ? +o.tail[1] || 0 : y;
+            const x1 = x, y1 = y - Hpx;
+            const deckW = Math.max(16, o.w_px || Wpx * 0.68);
+            const dxW = -f * deckW * 0.34, dyW = -deckW * 0.80;
+            const hx = dxW * 0.5, hy = dyW * 0.5;
+            const slx = dxW * sl, sly = dyW * sl;
+            const ov = (1 - clamp(sl * 5, 0, 1)) * 0.045, ox = -dxW * ov, oy = -dyW * ov;
+            const flH = Math.max(6, 9.5 * sc);
+            const P = (u, v, sx = 0, sy = 0) => [lerp(x0, x1, u) + dxW * v + sx, lerp(y0, y1, u) + dyW * v + sy];
+
+            // Solid cracked concrete wedge blocks & steel cribbing right up to the lip (no floating empty triangle)
+            if (pw > 0.01) {
+              const uA = 0.28, bx0 = lerp(x0, x1, uA), by0 = y0, ty0 = Math.min(y0, lerp(y0, y1, uA) + flH * 0.88);
+              const bx1 = x1, by1 = y0, ty1 = y1 + flH * 0.88;
+              const fx0 = bx0 + dxW * 0.94, fy0 = by0 + dyW * 0.94;
+              const fx1 = bx1 + dxW * 0.94, fy1b = by1 + dyW * 0.94, fy1t = y1 + dyW * 0.94 + flH * 0.52;
+              E.cribBack.setAttribute("d", qD([[bx0, by0], [fx0, fy0], [fx1, fy1b], [fx1, fy1t], [bx1, ty1]]));
+              E.cribFront.setAttribute("d", qD([[bx0, by0], [bx1, by1], [bx1, ty1], [bx0, ty0]]));
+              const uM1 = 0.56, uM2 = 0.80, xm1 = lerp(x0, x1, uM1), xm2 = lerp(x0, x1, uM2);
+              const ym1 = Math.min(y0, lerp(y0, y1, uM1) + flH * 0.9), ym2 = Math.min(y0, lerp(y0, y1, uM2) + flH * 0.9);
+              const yh = lerp(y0, ty1, 0.46);
+              let jd = segD([xm1, y0], [xm1, ym1]) + segD([xm2, y0], [xm2, ym2]) + segD([xm1, yh], [bx1, yh]) + segD([bx1, yh], [fx1, yh + dyW * 0.94]);
+              jd += segD([xm2, ym2 + 2.2 * sc], [bx1, ty1 + 2.2 * sc]); // dark steel shim under lip
+              jd += `M${f1(lerp(xm1, xm2, 0.45))},${f1(y0)} L${f1(lerp(xm1, xm2, 0.55))},${f1(lerp(y0, ym2, 0.55))} L${f1(lerp(xm1, xm2, 0.48))},${f1(ym1)} `;
+              jd += `M${f1(lerp(xm2, bx1, 0.55))},${f1(yh)} L${f1(lerp(xm2, bx1, 0.42))},${f1(lerp(yh, y0, 0.65))} `;
+              E.cribJoints.setAttribute("d", jd);
+              E.cribBack.setAttribute("opacity", f2(pw));
+              E.cribFront.setAttribute("opacity", f2(pw));
+              E.cribJoints.setAttribute("opacity", f2(pw * 0.85));
+            } else {
+              E.cribBack.setAttribute("opacity", 0); E.cribFront.setAttribute("opacity", 0); E.cribJoints.setAttribute("opacity", 0);
+            }
+
+            // Thick rolled steel side flange + front lip face
+            const uF1 = 0.12, uF2 = 0.28;
+            E.flange.setAttribute("d", qD([
+              [x0, y0], [x1, y1], [x1, y1 + flH],
+              [lerp(x0, x1, uF2), Math.min(y0, lerp(y0, y1, uF2) + flH)],
+              [lerp(x0, x1, uF1), Math.min(y0, lerp(y0, y1, uF1) + flH * 0.72)],
+            ]));
+            E.flange.setAttribute("opacity", f2(p1));
+
+            // Far & near wide corrugated steel planks bolted flush edge-to-edge (zero gap!)
+            E.plankFar.setAttribute("fill", "#89939e");
+            E.plankNear.setAttribute("fill", "#9ea7b2");
+            if (p2 > 0.01) {
+              E.plankFar.setAttribute("d", qD([[x0 + hx + ox + slx, y0 + hy + oy + sly], [x1 + hx + ox + slx, y1 + hy + oy + sly], [x1 + dxW + slx, y1 + dyW + sly], [x0 + dxW + slx, y0 + dyW + sly]]));
+              E.plankFar.setAttribute("opacity", f2(p2));
+            } else E.plankFar.setAttribute("opacity", 0);
+
+            E.plankNear.setAttribute("d", qD([[x0, y0], [x1, y1], [x1 + hx, y1 + hy], [x0 + hx, y0 + hy]]));
+            E.plankNear.setAttribute("opacity", f2(p1));
+
+            const topFar = p2 > 0.05 ? [x1 + dxW + slx, y1 + dyW + sly] : [x1 + hx, y1 + hy];
+            E.lipFace.setAttribute("d", qD([[x1, y1], topFar, [topFar[0], topFar[1] + flH * 0.78], [x1, y1 + flH]]));
+            E.lipFace.setAttribute("opacity", f2(p1));
+
+            // Bevelled steel entry apron flush on road at tail
+            const aw = p2 > 0.05 ? [dxW + slx, dyW + sly] : [hx, hy];
+            const ax0 = x0 - f * 4.5 * sc, ay0 = y0, ax1 = lerp(x0, x1, 0.075), ay1 = lerp(y0, y1, 0.075);
+            E.apron.setAttribute("d", qD([[ax0, ay0], [ax1, ay1], [ax1 + aw[0], ay1 + aw[1]], [ax0 + aw[0], ay0 + aw[1]]]));
+            E.apron.setAttribute("opacity", f2(p1));
+
+            // Longitudinal W-beam corrugation grooves + ridge highlights along both wide planks
+            let cd = segD(P(0.07, 0.17), P(0.98, 0.17)) + segD(P(0.07, 0.34), P(0.98, 0.34));
+            let hd = segD(P(0.08, 0.255), P(0.97, 0.255));
+            if (p2 > 0.15) {
+              cd += segD(P(0.07, 0.66, slx, sly), P(0.98, 0.66, slx, sly)) + segD(P(0.07, 0.83, slx, sly), P(0.98, 0.83, slx, sly));
+              hd += segD(P(0.08, 0.745, slx, sly), P(0.97, 0.745, slx, sly));
+            }
+            E.corrug.setAttribute("d", cd); E.corrug.setAttribute("opacity", f2(p1 * 0.9));
+            E.corrugHi.setAttribute("d", hd); E.corrugHi.setAttribute("opacity", f2(p1 * 0.65));
+
+            // Tight flush center butt-seam
+            E.seam.setAttribute("d", segD([x0 + hx, y0 + hy], [x1 + hx, y1 + hy]));
+            E.seam.setAttribute("opacity", f2(p2));
+
+            // 4 transverse steel splice straps & 8 anchor bolts
+            const rows = [0.18, 0.41, 0.64, 0.87];
+            if (pb > 0.01) {
+              let sd = "";
+              for (const u of rows) sd += qD([P(u - 0.013, 0.26), P(u + 0.013, 0.26), P(u + 0.013, 0.74), P(u - 0.013, 0.74)]) + " ";
+              E.straps.setAttribute("d", sd);
+              E.straps.setAttribute("opacity", f2(pb * 0.92));
+            } else E.straps.setAttribute("opacity", 0);
+
+            const br = clamp(2.2 * sc, 1.7, 3.5);
+            E.boltEls.forEach((b, i) => {
+              const u = rows[i >> 1], v = i & 1 ? 0.64 : 0.36;
+              const bp = P(u, v, i & 1 ? slx : 0, i & 1 ? sly : 0);
+              b.setAttribute("cx", f1(bp[0])); b.setAttribute("cy", f1(bp[1])); b.setAttribute("r", f1(br));
+              b.setAttribute("opacity", f2(pb));
+            });
+          } else if (view === "deck_fwd") {
+            const L1 = [x, y - Hpx];
+            const L0 = Array.isArray(o.tail) && o.tail.length >= 2 ? [+o.tail[0] || 0, +o.tail[1] || 0] : [x - f * Lpx * 0.92, y + Hpx * 0.42];
+            const w0 = o.tail_w ?? Math.max(54, Wpx * 1.45), w1 = o.w_px ?? Math.max(40, Wpx * 1.08);
+            const dx = L1[0] - L0[0], dy = L1[1] - L0[1], len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+            let rx = -uy, ry = ux * 0.62;
+            if (Math.abs(uy) > 0.55) { if (rx < 0) { rx = -rx; ry = -ry; } } else if (ry < 0) { rx = -rx; ry = -ry; }
+            const rl = Math.hypot(rx, ry) || 1, tx = rx / rl, ty = ry / rl;
+            const P = (u, s, ds = 0) => {
+              const cx = lerp(L0[0], L1[0], u), cy = lerp(L0[1], L1[1], u), w = lerp(w0, w1, u);
+              return [cx + tx * w * (s + ds), cy + ty * w * (s + ds)];
+            };
+            const flH = Math.max(5, 8.5 * sc), dsF = -sl * 0.6, ovS = (1 - clamp(sl * 5, 0, 1)) * 0.022;
+
+            // Concrete wedge cribbing tucked solidly beneath raised [x, y - Hpx] lip down to [x, y]
+            if (pw > 0.01) {
+              const pA = P(0.42, 0.48), pB = P(1, 0.48), pC = P(1, -0.48);
+              const roadB = [pB[0], pB[1] + Hpx], roadC = [pC[0], pC[1] + Hpx], roadA = [pA[0], Math.max(pA[1] + flH * 0.75, lerp(L0[1] + ty * w0 * 0.48, roadB[1], 0.42))];
+              E.cribBack.setAttribute("d", qD([[pC[0], pC[1] + flH * 0.8], [pB[0], pB[1] + flH * 0.8], roadB, roadC]));
+              E.cribFront.setAttribute("d", qD([[pA[0], pA[1] + flH * 0.72], [pB[0], pB[1] + flH * 0.85], roadB, roadA]));
+              const mMidA = [lerp(pA[0], pB[0], 0.52), lerp(pA[1] + flH * 0.78, pB[1] + flH * 0.85, 0.52)];
+              const mMidB = [mMidA[0], lerp(roadA[1], roadB[1], 0.52)];
+              let jd = segD(mMidA, mMidB) + segD([lerp(pA[0], pB[0], 0.35), lerp(pA[1] + flH, roadB[1], 0.52)], [pB[0], lerp(pB[1] + flH, roadB[1], 0.52)]);
+              jd += segD([pC[0], pC[1] + flH * 1.12], [pB[0], pB[1] + flH * 1.12]);
+              E.cribJoints.setAttribute("d", jd);
+              E.cribBack.setAttribute("opacity", f2(pw)); E.cribFront.setAttribute("opacity", f2(pw)); E.cribJoints.setAttribute("opacity", f2(pw * 0.85));
+            } else {
+              E.cribBack.setAttribute("opacity", 0); E.cribFront.setAttribute("opacity", 0); E.cribJoints.setAttribute("opacity", 0);
+            }
+
+            // Steel side-wall thickness along right/near outer edge + lip thickness
+            const sN0 = P(0.06, 0.5), sN1 = P(1, 0.5), sN2 = P(0.20, 0.5);
+            E.flange.setAttribute("d", qD([sN0, sN1, [sN1[0], sN1[1] + flH], [sN2[0], sN2[1] + flH * 0.65]]));
+            E.flange.setAttribute("opacity", f2(p1));
+
+            // Left/far wide plank (#8b95a0) & right/near wide plank (#9da6b0) meeting flush along center butt-seam
+            E.plankFar.setAttribute("fill", "#8b95a0");
+            E.plankNear.setAttribute("fill", "#9da6b0");
+            if (p2 > 0.01) {
+              E.plankFar.setAttribute("d", qD([P(0, -0.5, dsF), P(1, -0.5, dsF), P(1, ovS, dsF), P(0, ovS, dsF)]));
+              E.plankFar.setAttribute("opacity", f2(p2));
+            } else E.plankFar.setAttribute("opacity", 0);
+            E.plankNear.setAttribute("d", qD([P(0, 0), P(1, 0), P(1, 0.5), P(0, 0.5)]));
+            E.plankNear.setAttribute("opacity", f2(p1));
+
+            const lL = p2 > 0.05 ? P(1, -0.5, dsF) : P(1, 0), lR = P(1, 0.5);
+            E.lipFace.setAttribute("d", qD([lL, lR, [lR[0], lR[1] + flH * 0.85], [lL[0], lL[1] + flH * 0.85]]));
+            E.lipFace.setAttribute("opacity", f2(p1));
+
+            // Bevelled entry lip plate at tail
+            const sMin = p2 > 0.05 ? -0.5 + dsF : 0;
+            E.apron.setAttribute("d", qD([P(0, sMin), P(0.075, sMin), P(0.075, 0.5), P(0, 0.5)]));
+            E.apron.setAttribute("opacity", f2(p1));
+
+            // Longitudinal W-corrugation ribs on both planks
+            let cd = segD(P(0.07, 0.16), P(0.98, 0.16)) + segD(P(0.07, 0.34), P(0.98, 0.34));
+            let hd = segD(P(0.08, 0.25), P(0.97, 0.25));
+            if (p2 > 0.15) {
+              cd += segD(P(0.07, -0.16, dsF), P(0.98, -0.16, dsF)) + segD(P(0.07, -0.34, dsF), P(0.98, -0.34, dsF));
+              hd += segD(P(0.08, -0.25, dsF), P(0.97, -0.25, dsF));
+            }
+            E.corrug.setAttribute("d", cd); E.corrug.setAttribute("opacity", f2(p1 * 0.9));
+            E.corrugHi.setAttribute("d", hd); E.corrugHi.setAttribute("opacity", f2(p1 * 0.65));
+
+            E.seam.setAttribute("d", segD(P(0, 0), P(1, 0)));
+            E.seam.setAttribute("opacity", f2(p2));
+
+            // 4 cross splice straps & 4 × 2 = 8 visible steel bolts
+            const rows = [0.16, 0.39, 0.63, 0.86];
+            if (pb > 0.01) {
+              let sd = "";
+              for (const u of rows) sd += qD([P(u - 0.014, -0.22), P(u + 0.014, -0.22), P(u + 0.014, 0.22), P(u - 0.014, 0.22)]) + " ";
+              E.straps.setAttribute("d", sd);
+              E.straps.setAttribute("opacity", f2(pb * 0.92));
+            } else E.straps.setAttribute("opacity", 0);
+
+            E.boltEls.forEach((b, i) => {
+              const u = rows[i >> 1], s = i & 1 ? 0.15 : -0.15;
+              const bp = P(u, s, i & 1 ? 0 : dsF);
+              b.setAttribute("cx", f1(bp[0])); b.setAttribute("cy", f1(bp[1]));
+              b.setAttribute("r", f1(clamp(lerp(2.9, 2.2, u) * sc, 1.8, 3.8)));
+              b.setAttribute("opacity", f2(pb));
+            });
+          } else {
+            // view === "deck_rev": reverse on-deck perspective looking back across chasm at oncoming ramp lip
+            const L1 = [x, y - Hpx];
+            const L0 = Array.isArray(o.tail) && o.tail.length >= 2 ? [+o.tail[0] || 0, +o.tail[1] || 0] : [x + (o.face != null ? o.face : 1) * 38 * sc, y - Hpx - 26 * sc];
+            const w1 = o.w_px ?? Math.max(44, Wpx * 1.18), w0 = o.tail_w ?? Math.max(30, w1 * 0.72);
+            const dxR = L0[0] - L1[0], dyR = L0[1] - L1[1];
+            const ryR = clamp((-dxR / Math.max(40, Math.abs(dyR) + 36)) * 0.18, -0.28, 0.28), rlR = Math.hypot(1, ryR) || 1;
+            const tx = 1 / rlR, ty = ryR / rlR;
+            const P = (u, s, ds = 0) => {
+              const cx = lerp(L0[0], L1[0], u), cy = lerp(L0[1], L1[1], u), w = lerp(w0, w1, u);
+              return [cx + tx * w * (s + ds), cy + ty * w * (s + ds)];
+            };
+            const flH = Math.max(7, 10.5 * sc), dsF = -sl * 0.6, ovS = (1 - clamp(sl * 5, 0, 1)) * 0.022;
+            const sdSide = dxR >= 0 ? 0.48 : -0.48;
+
+            // Heavy concrete wedge cribbing under raised steel lip [x, y - Hpx] down to concrete edge [x, y]
+            if (pw > 0.01) {
+              const cbL = [x - tx * w1 * 0.48, y - ty * w1 * 0.48], cbR = [x + tx * w1 * 0.48, y + ty * w1 * 0.48];
+              const ctL = [P(1, -0.48)[0], P(1, -0.48)[1] + flH * 0.88], ctR = [P(1, 0.48)[0], P(1, 0.48)[1] + flH * 0.88];
+              const pFarT = [P(0.36, sdSide)[0], P(0.36, sdSide)[1] + flH * 0.65];
+              const pFarB = [pFarT[0], pFarT[1] + Math.max(4, Hpx * 0.42)];
+              const cNearB = dxR >= 0 ? cbR : cbL, cNearT = dxR >= 0 ? ctR : ctL;
+              E.cribBack.setAttribute("d", qD([cNearB, pFarB, pFarT, cNearT]));
+              E.cribFront.setAttribute("d", qD([cbL, cbR, ctR, ctL]));
+              const mL = [lerp(cbL[0], ctL[0], 0.48), lerp(cbL[1], ctL[1], 0.48)], mR = [lerp(cbR[0], ctR[0], 0.48), lerp(cbR[1], ctR[1], 0.48)];
+              let jd = segD(mL, mR) + segD([(cbL[0] + cbR[0]) * 0.5, (cbL[1] + cbR[1]) * 0.5], [(ctL[0] + ctR[0]) * 0.5, (ctL[1] + ctR[1]) * 0.5]);
+              jd += segD([ctL[0], ctL[1] + 2 * sc], [ctR[0], ctR[1] + 2 * sc]);
+              E.cribJoints.setAttribute("d", jd);
+              E.cribBack.setAttribute("opacity", f2(pw)); E.cribFront.setAttribute("opacity", f2(pw)); E.cribJoints.setAttribute("opacity", f2(pw * 0.88));
+            } else {
+              E.cribBack.setAttribute("opacity", 0); E.cribFront.setAttribute("opacity", 0); E.cribJoints.setAttribute("opacity", 0);
+            }
+
+            // Receding steel side flange
+            const sEdge = dxR >= 0 ? 0.5 : -0.5, f0 = P(0.08, sEdge), f1p = P(1, sEdge);
+            E.flange.setAttribute("d", qD([f0, f1p, [f1p[0], f1p[1] + flH], [f0[0], f0[1] + flH * 0.55]]));
+            E.flange.setAttribute("opacity", f2(p1));
+
+            // Two wide flush-bolted corrugated steel planks receding up the approach lane
+            E.plankFar.setAttribute("fill", "#8b95a0");
+            E.plankNear.setAttribute("fill", "#9ea7b2");
+            if (p2 > 0.01) {
+              E.plankFar.setAttribute("d", qD([P(0, -0.5, dsF), P(1, -0.5, dsF), P(1, ovS, dsF), P(0, ovS, dsF)]));
+              E.plankFar.setAttribute("opacity", f2(p2));
+            } else E.plankFar.setAttribute("opacity", 0);
+            E.plankNear.setAttribute("d", qD([P(0, 0), P(1, 0), P(1, 0.5), P(0, 0.5)]));
+            E.plankNear.setAttribute("opacity", f2(p1));
+
+            // Bevelled tail apron at far end L0
+            const sMin = p2 > 0.05 ? -0.5 + dsF : 0;
+            E.apron.setAttribute("d", qD([P(0, sMin), P(0.10, sMin), P(0.10, 0.5), P(0, 0.5)]));
+            E.apron.setAttribute("opacity", f2(p1));
+
+            // Longitudinal W-beam corrugation grooves + highlights
+            let cd = segD(P(0.08, 0.16), P(0.98, 0.16)) + segD(P(0.08, 0.33), P(0.98, 0.33));
+            let hd = segD(P(0.09, 0.245), P(0.97, 0.245));
+            if (p2 > 0.15) {
+              cd += segD(P(0.08, -0.16, dsF), P(0.98, -0.16, dsF)) + segD(P(0.08, -0.33, dsF), P(0.98, -0.33, dsF));
+              hd += segD(P(0.09, -0.245, dsF), P(0.97, -0.245, dsF));
+            }
+            E.corrug.setAttribute("d", cd); E.corrug.setAttribute("opacity", f2(p1 * 0.92));
+            E.corrugHi.setAttribute("d", hd); E.corrugHi.setAttribute("opacity", f2(p1 * 0.68));
+
+            E.seam.setAttribute("d", segD(P(0, 0), P(1, 0)));
+            E.seam.setAttribute("opacity", f2(p2));
+
+            // Thick steel front lip face directly facing camera across the chasm
+            const lL = p2 > 0.05 ? P(1, -0.5, dsF) : P(1, 0), lR = P(1, 0.5);
+            E.lipFace.setAttribute("d", qD([lL, lR, [lR[0], lR[1] + flH], [lL[0], lL[1] + flH]]));
+            E.lipFace.setAttribute("opacity", f2(p1));
+
+            // 4 cross splice straps & 8 clearly readable steel bolts (zoom 1.0–1.4)
+            const rows = [0.18, 0.42, 0.66, 0.88];
+            if (pb > 0.01) {
+              let sd = "";
+              for (const u of rows) sd += qD([P(u - 0.018, -0.22), P(u + 0.018, -0.22), P(u + 0.018, 0.22), P(u - 0.018, 0.22)]) + " ";
+              E.straps.setAttribute("d", sd);
+              E.straps.setAttribute("opacity", f2(pb * 0.92));
+            } else E.straps.setAttribute("opacity", 0);
+
+            E.boltEls.forEach((b, i) => {
+              const u = rows[i >> 1], s = i & 1 ? 0.16 : -0.16;
+              const bp = P(u, s, i & 1 ? 0 : dsF);
+              b.setAttribute("cx", f1(bp[0])); b.setAttribute("cy", f1(bp[1]));
+              b.setAttribute("r", f1(clamp(lerp(2.0, 2.7, u) * sc, 1.9, 3.8)));
+              b.setAttribute("opacity", f2(pb));
+            });
+          }
           hidP(o, "_z", o.z ?? (y + 2));
         },
       };
     }
 
-    // ================================================================ 3. 3-D VEHICLE `plunge_off` + OCEAN SPLASHES
+    // ================================================================ 3. 3-D VEHICLE `plunge_off`, `chasm_x` / `no_ground` + OCEAN SPLASHES
+    const applyNoGround42 = (o, t, P) => {
+      if (!o || !P || P._noGround) return P;
+      let ng = o.no_ground != null && onRngP(o.no_ground, t);
+      if (!ng && Array.isArray(o.chasm_x) && o.chasm_x.length >= 2) {
+        const xMin = Math.min(o.chasm_x[0], o.chasm_x[1]), xMax = Math.max(o.chasm_x[0], o.chasm_x[1]);
+        const vx = P.ground && Number.isFinite(P.ground[0]) ? P.ground[0] : P.px ? P.px[0] : o.x;
+        if (Number.isFinite(vx) && vx >= xMin && vx <= xMax) ng = true;
+      }
+      if (ng) { P._noGround = true; if (P.skid) P.skid = 0; }
+      return P;
+    };
+    if (V24 && V24.pose && !V24._e42ChasmPose) {
+      const pose0 = V24.pose;
+      V24.pose = (o, t) => applyNoGround42(o, t, pose0(o, t));
+      hidP(V24, "_e42ChasmPose", true);
+    }
     if (OBJ.vehicle && !OBJ.vehicle._e42PlungeClip) {
-      const mkV0 = OBJ.vehicle.make;
+      const mkV0 = OBJ.vehicle.make, drV0 = OBJ.vehicle.draw;
       OBJ.vehicle.make = (g, o, id) => {
         // auto-apply SVG waterline clipPath so a plunging vehicle sinks cleanly behind water_y
         if (o && o.plunge_off && o.plunge_off.water_y != null && o.water == null) hidP(o, "water", o.plunge_off.water_y);
-        return mkV0(g, o, id);
+        const E = mkV0(g, o, id);
+        // keep convex headlamp lens + halo visible across x = 960 during side-profile chasm jumps
+        if (E && E.m && E.m.parts && o && (o.chasm_x || o.no_ground != null)) {
+          for (const pt of E.m.parts) if (Array.isArray(pt.dec)) for (const dc of pt.dec) if (dc && dc.role === "head" && (dc.vmin == null || dc.vmin > -0.45)) dc.vmin = -0.45;
+        }
+        return E;
+      };
+      OBJ.vehicle.draw = (E, o, t, on, S) => {
+        if (E && E.v24 && on && o && (o.chasm_x || o.no_ground != null) && V24 && V24.pose) V24.pose(o, t);
+        return drV0(E, o, t, on, S);
       };
       OBJ.vehicle._e42PlungeClip = true;
     }
