@@ -10495,6 +10495,657 @@
           "color": "#2b2b2b"
         }
       ]
+    },
+    "zhc_suit_grey": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollow_cross",
+      "hair": {
+        "style": "messy_short",
+        "color": "#3b3530"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#6e7378",
+          "length": "jacket"
+        },
+        {
+          "type": "necktie",
+          "color": "#2b2f35"
+        }
+      ]
+    },
+    "zhc_suit_navy": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollow_cross",
+      "hair": {
+        "style": "slick_back",
+        "color": "#2b2420"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#2f3e56",
+          "length": "jacket"
+        },
+        {
+          "type": "necktie",
+          "color": "#7a242c"
+        }
+      ]
+    },
+    "zhc_coat_brn": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollow_cross",
+      "hair": {
+        "style": "bob",
+        "color": "#4a3525"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#5c4a3e",
+          "length": "coat"
+        },
+        {
+          "type": "scarf",
+          "color": "#8a2c36"
+        }
+      ]
+    },
+    "zhc_coat_slate": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollow_cross",
+      "hair": {
+        "style": "long_straggly",
+        "color": "#3a3530"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#4b535e",
+          "length": "coat"
+        },
+        {
+          "type": "shoulder_bag",
+          "color": "#2b2d30"
+        }
+      ]
+    },
+    "zhc_coat_camel": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollow_cross",
+      "hair": {
+        "style": "ponytail",
+        "color": "#6b4a2f"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#a88958",
+          "length": "coat"
+        }
+      ]
+    },
+    "zhc_coat_plum": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollow_cross",
+      "hair": {
+        "style": "wispy",
+        "color": "#c4c1ba"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#5e3a4c",
+          "length": "coat"
+        }
+      ]
+    },
+    "zhc_parka_blue": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollow_cross",
+      "hair": {
+        "style": "curly",
+        "color": "#1f1f1f"
+      },
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#35586c"
+        }
+      ]
+    },
+    "zhc_parka_rust": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollow_cross",
+      "headwear": [
+        {
+          "type": "beanie",
+          "color": "#2b2f33"
+        }
+      ],
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#8a4230"
+        }
+      ]
+    },
+    "zhc_blazer_a": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollow_cross",
+      "height": 0.88,
+      "hair": {
+        "style": "ponytail",
+        "color": "#3b2a20"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#1f3558",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zhc_blazer_b": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollow_cross",
+      "height": 0.9,
+      "hair": {
+        "style": "messy_short",
+        "color": "#4a3626"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#5a2330",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zhc_cardigan": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollow_cross",
+      "hair": {
+        "style": "strands",
+        "color": "#524a42"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#6d685f",
+          "length": "jacket"
+        },
+        {
+          "type": "scarf",
+          "color": "#3b5c6e"
+        }
+      ]
+    },
+    "zhc_staff": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollow_cross",
+      "hair": {
+        "style": "buzz",
+        "color": "#2b2b2b"
+      },
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#5e2d79"
+        }
+      ]
+    },
+    "zhc_track_org": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollow_cross",
+      "headwear": [
+        {
+          "type": "hard_hat",
+          "color": "#f4f2ec"
+        }
+      ],
+      "body": [
+        {
+          "type": "waistcoat",
+          "color": "#f06d1a"
+        }
+      ]
+    },
+    "zhc_track_org_b": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollow_cross",
+      "hair": {
+        "style": "bald",
+        "color": ""
+      },
+      "body": [
+        {
+          "type": "waistcoat",
+          "color": "#f06d1a"
+        }
+      ]
+    },
+    "zhc_track_ylw": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollow_cross",
+      "headwear": [
+        {
+          "type": "hard_hat",
+          "color": "#e8c13a"
+        }
+      ],
+      "body": [
+        {
+          "type": "overalls",
+          "color": "#3d4652"
+        }
+      ]
+    },
+    "zhc_track_cap": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollow_cross",
+      "headwear": [
+        {
+          "type": "beanie",
+          "color": "#26282b"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#f06d1a",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zhc_guard_a": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollow_cross",
+      "hair": {
+        "style": "buzz",
+        "color": "#2b2b2b"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#767c82",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zhc_guard_b": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "hollow_cross",
+      "hair": {
+        "style": "messy_short",
+        "color": "#5a4636"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#767c82",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zkh_parka_rust": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "halden",
+      "headwear": [
+        {
+          "type": "beanie",
+          "color": "#4a5d4e"
+        }
+      ],
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#7a3b32"
+        }
+      ]
+    },
+    "zkh_parka_slate": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "halden",
+      "hair": {
+        "style": "messy_short",
+        "color": "#3b2a20"
+      },
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#3d5266"
+        },
+        {
+          "type": "scarf",
+          "color": "#b5483a"
+        }
+      ]
+    },
+    "zkh_parka_olive": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "halden",
+      "headwear": [
+        {
+          "type": "fur_hat",
+          "color": "#5c4938"
+        }
+      ],
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#555e42"
+        }
+      ]
+    },
+    "zkh_coat_dark": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "halden",
+      "hair": {
+        "style": "slick_back",
+        "color": "#524a42"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#3f434a",
+          "length": "coat"
+        }
+      ]
+    },
+    "zkh_coat_berry": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "halden",
+      "headwear": [
+        {
+          "type": "scarf_ears",
+          "color": "#7a2e3a"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#5a4a42",
+          "length": "coat"
+        }
+      ]
+    },
+    "zkh_coat_tan": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "halden",
+      "hair": {
+        "style": "long_straggly",
+        "color": "#8a857c"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#9a7d56",
+          "length": "coat"
+        }
+      ]
+    },
+    "zkh_beanie_blue": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "halden",
+      "headwear": [
+        {
+          "type": "beanie",
+          "color": "#2e4c70"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#6b5848",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zkh_police": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "halden",
+      "headwear": [
+        {
+          "type": "police_cap",
+          "color": "#1e3a6e"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#1e3a6e",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zkh_shopper": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "halden",
+      "hair": {
+        "style": "bob",
+        "color": "#2b2b2b"
+      },
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#6a445c"
+        },
+        {
+          "type": "backpack",
+          "color": "#3a3f46"
+        }
+      ]
+    },
+    "zkh_old": {
+      "kind": "zombie",
+      "line": 2.8,
+      "where": "halden",
+      "headwear": [
+        {
+          "type": "flat_cap",
+          "color": "#4e4a44"
+        }
+      ],
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#62666c",
+          "length": "coat"
+        }
+      ]
+    },
+    "zhcv_coat_a": {
+      "kind": "human",
+      "where": "hollow_cross",
+      "hair": {
+        "style": "messy_short",
+        "color": "#5a4230"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#4c5664",
+          "length": "coat"
+        }
+      ]
+    },
+    "zhcv_coat_b": {
+      "kind": "human",
+      "where": "hollow_cross",
+      "hair": {
+        "style": "bob",
+        "color": "#3b2a20"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#6e4756",
+          "length": "coat"
+        }
+      ]
+    },
+    "zhcv_coat_c": {
+      "kind": "human",
+      "where": "hollow_cross",
+      "hair": {
+        "style": "ponytail",
+        "color": "#9e7b46"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#9a7d56",
+          "length": "coat"
+        },
+        {
+          "type": "shoulder_bag",
+          "color": "#2e3136"
+        }
+      ]
+    },
+    "zhcv_suit_a": {
+      "kind": "human",
+      "where": "hollow_cross",
+      "hair": {
+        "style": "slick_back",
+        "color": "#2b2420"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#3d4a5d",
+          "length": "jacket"
+        },
+        {
+          "type": "necktie",
+          "color": "#6e2b32"
+        }
+      ]
+    },
+    "zhcv_suit_b": {
+      "kind": "human",
+      "where": "hollow_cross",
+      "hair": {
+        "style": "bald",
+        "color": ""
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#585d66",
+          "length": "jacket"
+        },
+        {
+          "type": "necktie",
+          "color": "#2b3d54"
+        }
+      ]
+    },
+    "zhcv_parka_a": {
+      "kind": "human",
+      "where": "hollow_cross",
+      "hair": {
+        "style": "curly",
+        "color": "#2b2b2b"
+      },
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#7a4434"
+        }
+      ]
+    },
+    "zhcv_parka_b": {
+      "kind": "human",
+      "where": "hollow_cross",
+      "headwear": [
+        {
+          "type": "beanie",
+          "color": "#4a5d4e"
+        }
+      ],
+      "body": [
+        {
+          "type": "padded_jacket",
+          "color": "#35586c"
+        }
+      ]
+    },
+    "zhcv_blazer": {
+      "kind": "human",
+      "where": "hollow_cross",
+      "height": 0.88,
+      "hair": {
+        "style": "ponytail",
+        "color": "#2b2018"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#1f3558",
+          "length": "jacket"
+        }
+      ]
+    },
+    "zhcv_old": {
+      "kind": "human",
+      "where": "hollow_cross",
+      "hair": {
+        "style": "wispy",
+        "color": "#c9c6bf"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#5c4a3e",
+          "length": "coat"
+        }
+      ]
+    },
+    "zhcv_sweater": {
+      "kind": "human",
+      "where": "hollow_cross",
+      "hair": {
+        "style": "bob",
+        "color": "#6b4a2f"
+      },
+      "body": [
+        {
+          "type": "jacket",
+          "color": "#4a6358",
+          "length": "jacket"
+        }
+      ]
     }
   },
   "crowd_mix": {
@@ -12007,6 +12658,78 @@
       "zawv_hotel_staff",
       "zawv_pil_i",
       "zawv_pil_d"
+    ],
+    "hollow_commuters": [
+      "zhc_suit_grey",
+      "zhc_suit_navy",
+      "zhc_coat_brn",
+      "zhc_coat_slate",
+      "zhc_coat_camel",
+      "zhc_coat_plum",
+      "zhc_parka_blue",
+      "zhc_parka_rust",
+      "zhc_blazer_a",
+      "zhc_blazer_b",
+      "zhc_cardigan",
+      "zhc_staff",
+      "zhc_coat_brn",
+      "zhc_parka_blue",
+      "z_plain"
+    ],
+    "hollow_tracks": [
+      "zhc_track_org",
+      "zhc_track_org_b",
+      "zhc_track_ylw",
+      "zhc_track_cap",
+      "zhc_guard_a",
+      "zhc_guard_b",
+      "zhc_suit_grey",
+      "zhc_coat_slate",
+      "zhc_parka_blue",
+      "zhc_track_org",
+      "z_plain"
+    ],
+    "halden_winter": [
+      "zkh_parka_rust",
+      "zkh_parka_slate",
+      "zkh_parka_olive",
+      "zkh_coat_dark",
+      "zkh_coat_berry",
+      "zkh_coat_tan",
+      "zkh_beanie_blue",
+      "zkh_police",
+      "zkh_shopper",
+      "zkh_old",
+      "zhc_coat_brn",
+      "zhc_parka_blue",
+      "zhc_blazer_a",
+      "z_plain"
+    ],
+    "hollow_rush": [
+      "zhcv_coat_a",
+      "zhcv_coat_b",
+      "zhcv_coat_c",
+      "zhcv_suit_a",
+      "zhcv_suit_b",
+      "zhcv_parka_a",
+      "zhcv_parka_b",
+      "zhcv_blazer",
+      "zhcv_old",
+      "zhcv_sweater",
+      "zhcv_coat_a",
+      "zhcv_suit_a"
+    ],
+    "hollow_survivors": [
+      "zhcv_coat_a",
+      "zhcv_coat_b",
+      "zhcv_parka_a",
+      "zhcv_parka_b",
+      "zhcv_suit_a",
+      "zhcv_blazer",
+      "zhcv_old",
+      "zhcv_sweater",
+      "zhcv_coat_c",
+      "zhcv_suit_b"
     ]
   },
   "motion": {
@@ -12051,5 +12774,6 @@
   "note_copperbend": "H2-E037 v02 (Electrician, Walmart Supercenter #2217, Copper Bend, 2026-11-29): zcb_* = the dead of Copper Bend — Black Friday shoppers in solid winter coats / puffers, store staff in the plain solid BLUE vest (tabard, no text / logo / name tag), townspeople, truckers in solid colours (no plaid), solid orange hi-vis (no stripes), farmers in overalls, dam workers in YELLOW / ORANGE hard hats (never white = You). Mixes \"copperbend_store\" (the store, Day 0–30), \"copperbend_town\" (the river road, Alder, the overpass, the interstate), \"copperbend_dam\" (the dam, switchyard, powerhouse), \"copperbend_stockers\" (the five night stockers in receiving, Day 7). zcbv_* = the LIVING (kind human, white heads): \"blackfriday_shoppers\" (the Day 0 crowd in the lot / at the doors). At most three items each, solid colours.",
   "note_aurelia": "H2-E041 (Flight Attendant, Aurelia 618 → Hollin Ridge → Carrick Hill, 2026-12-01): zau_* = the dead of the jet — passengers in plain travel clothes (hoodies, coats, neck pillows, the airline's blue-grey blankets) + a few crew in solid navy; zhr_* = the townspeople of Hollin + the base's soldiers in SOLID olive (no camo); zck_* = Carrick's townspeople, airport ground staff in solid hi-vis yellow / orange (NO reflective bands), check-in staff, kitchen staff in white (hats, aprons, hairnets). Mixes \"aurelia_cabin\" (inside the jet), \"hollin_plateau\" (round the jet, the runway, the base, the plateau road), \"carrick_hill\" (the town, the hill, the apron, the white jet), \"carrick_kitchen\" (the catering building). zauv_* / zhrv_* = the LIVING (kind human, white heads): \"aurelia_passengers\" (the upper deck) and \"hollin_soldiers\" (far figures at the gate). At most three items each, solid colours, no text / badges / stripes.",
   "note_laurentia": "H2-E043 (Sailor, the cruise ship Laurentia → Port Delling → the shipyard, 2026-12-04): zlr_* = the dead of the ship — New Year's Eve guests in party clothes (tuxedos, suits, dresses; sequins drawn as ONE solid colour, no paper hats) + crew: stewards in white, deckhands in RUST coveralls (never navy: that is the hero), cooks, crew fleeces in maroon, an engineer in grey overalls; zpd_* = Port Delling — port workers in SOLID hi-vis (no reflective bands), dock guards in dark navy, townspeople; zsy_* = shipyard workers in hard hats + overalls / boiler suits. Mixes \"laurentia_party\" (pool deck, lounge, promenade), \"laurentia_crew\" (crew stairs, forecastle, Deck 2 corridor, tender lobby), \"port_dock\" (pier, beach, city, marina, terminal gate), \"shipyard\" (the yard). zlrv_* = the LIVING (kind human): \"laurentia_guests\" (the pool deck at midnight) and \"laurentia_survivors\" (the bridge deck). At most three items each, solid colours, no text / badges / stripes.",
-  "note_ashwell": "H2-E045 (Parish Priest, the Shrine of Our Lady of Ashwell → the pilgrim road to Morrow Fell, high summer, 2026-12-05): zaw_* = the dead of the shrine — pilgrims in summer clothes (solid polos, dresses, rolled shirts, jerseys, a straw hat) with pilgrim scarves of other parishes (yellow, blue, white, red — green is Morrow Fell's, kept for the named group), the sick in long pale-blue hospital gowns, stretcher-bearers in white polos with the red band on the left forearm, the police detail in dark navy (some peaked caps, no badges, no bands); zmr_* = the mountain road — coach passengers (cardigans, coats) and hikers in anoraks with plain solid backpacks. Mixes \"ashwell_pilgrims\" (esplanade, ramps, terrace, candle chapels), \"ashwell_sick\" (the house for the sick), \"ashwell_police\" (the detail, the police post), \"mountain_road\" (the river road, pass, hamlet, bridge). zawv_* = the LIVING (kind human): \"ashwell_procession\" (the torchlight procession Day 0), \"ashwell_survivors\" (the nave, the group), \"ashwell_hotel\" (the Grand Hôtel guests). Candles / paper shields are held props per shot. At most three items each, solid colours, no text / badges / stripes."
+  "note_ashwell": "H2-E045 (Parish Priest, the Shrine of Our Lady of Ashwell → the pilgrim road to Morrow Fell, high summer, 2026-12-05): zaw_* = the dead of the shrine — pilgrims in summer clothes (solid polos, dresses, rolled shirts, jerseys, a straw hat) with pilgrim scarves of other parishes (yellow, blue, white, red — green is Morrow Fell's, kept for the named group), the sick in long pale-blue hospital gowns, stretcher-bearers in white polos with the red band on the left forearm, the police detail in dark navy (some peaked caps, no badges, no bands); zmr_* = the mountain road — coach passengers (cardigans, coats) and hikers in anoraks with plain solid backpacks. Mixes \"ashwell_pilgrims\" (esplanade, ramps, terrace, candle chapels), \"ashwell_sick\" (the house for the sick), \"ashwell_police\" (the detail, the police post), \"mountain_road\" (the river road, pass, hamlet, bridge). zawv_* = the LIVING (kind human): \"ashwell_procession\" (the torchlight procession Day 0), \"ashwell_survivors\" (the nave, the group), \"ashwell_hotel\" (the Grand Hôtel guests). Candles / paper shields are held props per shot. At most three items each, solid colours, no text / badges / stripes.",
+  "note_hollow_cross": "H2-E044 (Architecture Student, Hollow Cross metro interchange & 1942 deep shelter -> Kellside bowl & Kell Hill, 2026-12-06): zhc_* = underground metro dead — rush-hour commuters in winter coats, scarves, suits, school blazers, station fleece + track maintenance workers in SOLID orange/yellow vests (no stripes) and grey-jacket security guards; zkh_* = Halden winter surface dead — parkas, coats, beanies, ear-scarves, fur hats, police. Mixes \"hollow_commuters\" (platforms, corridor, gate, shaft), \"hollow_tracks\" (tunnels, track store, lobby/shaft mix), \"halden_winter\" (Hollow Park, square, police yard, arcade car park, Kellside bowl & ice rink). zhcv_* = LIVING (kind human): \"hollow_rush\" (Day 0 rush hour) and \"hollow_survivors\" (the deep-shelter civilians). <= 3 solid items each, zero text/badges/stripes."
 }

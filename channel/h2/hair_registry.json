@@ -295,6 +295,16 @@
       "hedwig": { "name": "Hedwig", "style": "curly_puff", "color": "#efece6", "episode": "H2-E045" },
       "imogen_pask": { "name": "Imogen Pask", "style": "fringe_bob", "color": "#4a3222", "episode": "H2-E045" },
       "bea": { "name": "Bea", "style": "curly_cloud", "color": "#a0703c", "episode": "H2-E045" }
+    },
+    "H2-E044": {
+      "mira_castell": { "name": "Mira Castell", "style": "curly_topknot", "color": "#5c3a24", "episode": "H2-E044" },
+      "dorota": { "name": "Dorota", "style": "stick_bun", "color": "#9e9e98", "episode": "H2-E044" },
+      "rosa_lowry": { "name": "Rosa Lowry", "style": "short_curls", "color": "#221a15", "episode": "H2-E044" },
+      "woman_in_the_red_beret": {
+        "name": "Woman in the red beret", "style": "blunt_bob", "color": "#2c221c", "episode": "H2-E044"
+      },
+      "hana": { "name": "Hana", "style": "fringe_pixie", "color": "#18181a", "episode": "H2-E044" },
+      "june_abbott": { "name": "June Abbott", "style": "tousled_pixie", "color": "#e6e3dc", "episode": "H2-E044" }
     }
   }
 }
