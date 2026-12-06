@@ -3,7 +3,7 @@
 // down move onto the take clock, and a door planned again in a later shot of the take keeps that shot's keys.
 //   node pipeline/h2/fuse-selftest.mjs        exit 1 on any failure
 import assert from "node:assert/strict";
-import { shiftObject, mergeDoorKeys } from "./fuse-takes.mjs";
+import { shiftObject, mergeDoorKeys, fuseArrowObj } from "./fuse-takes.mjs";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log(`  ok ${name}`); };
@@ -31,5 +31,34 @@ const d3 = shiftObject({ type: "hinge", door: "gate", lock: { kind: "chain_padlo
 mergeDoorKeys(d0, d3, 30);
 ok("a later shot written locked again → a change at its start", () => assert.deepEqual(d0.lock.changes, [[11.5, "open"], [30, "locked"]]));
 ok("shot 0 (no offset) unchanged", () => assert.deepEqual(shiftObject({ type: "hinge", door: "g", shear: { at: 1 } }, 0, 4, {}).shear, { at: 1 }));
+
+// (c) H2-E042 pass E (sh_s1_085..087): pre-stuck `arrow` (`at < 0`) never shifts onto a positive take time or duplicates mid-take
+{
+  const shifted = shiftObject({ type: "arrow", id: "bt_wall_bolt", at: -1, flight: 0.1, stick: "wood", to: [1220, 460] }, 5.48, 4.84, {}, true);
+  ok("pre-stuck arrow (at < 0) keeps negative at in shiftObject", () => { assert.equal(shifted.at, -1); assert.equal(shifted.until, 10.32); });
+
+  const master = [];
+  const raw = { type: "arrow", id: "bt_wall_bolt", at: -1, flight: 0.1, stick: "wood", from: [820, 440], to: [1220, 460] };
+  fuseArrowObj(master, raw, { j: 0, off: 0, d: 5.48 });
+  fuseArrowObj(master, raw, { j: 1, off: 5.48, d: 4.84 });
+  fuseArrowObj(master, raw, { j: 2, off: 10.32, d: 4.2 });
+  ok("3 consecutive pre-stuck arrow shots fuse into 1 arrow with extended until", () => {
+    assert.equal(master.length, 1);
+    assert.equal(master[0].at, -1);
+    assert.equal(master[0].until, 14.52);
+  });
+
+  const master2 = [];
+  fuseArrowObj(master2, { type: "arrow", at: 1.8, flight: 0.12, stick: "wood", from: [820, 440], to: [1220, 460] }, { j: 0, off: 0, d: 5.0 });
+  fuseArrowObj(master2, { type: "arrow", at: -1, flight: 0.1, stick: "wood", from: [820, 440], to: [1222, 461] }, { j: 1, off: 5.0, d: 4.5 });
+  ok("fired arrow in shot 0 + restated at: -1 arrow at same landing spot in shot 1 extends until without duplicate", () => {
+    assert.equal(master2.length, 1);
+    assert.equal(master2[0].at, 1.8);
+    assert.equal(master2[0].until, 9.5);
+  });
+
+  const psCar = shiftObject({ type: "vehicle", kind: "car", x: 640, y: 710, plow_shove: { by: "ib", at: 1.45, to: [665, 672] } }, 4.2, 3.8, {});
+  ok("vehicle plow_shove.at shifts onto the take clock", () => assert.equal(psCar.plow_shove.at, 5.65));
+}
 
 console.log(`fuse-selftest: ${n} checks passed`);

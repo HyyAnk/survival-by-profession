@@ -221,9 +221,11 @@ function remapActorRefs(node, map) {
 // Shift all time-bearing fields inside an object by +off, clamping shot-local windows to [off, off + dur]
 export function shiftObject(rawObj, off, dur, keyMap, clampWindow = false) {
   const o = remapActorRefs(resolvePct(clone(rawObj), dur), keyMap);
-  if (typeof o.at === "number") o.at = r3(o.at + off);
+  const preStuckArrow = o.type === "arrow" && ((typeof rawObj.at === "number" && rawObj.at < 0) || (typeof rawObj.t === "number" && rawObj.t < 0));
+  if (typeof o.at === "number") o.at = o.type === "arrow" && rawObj.at < 0 ? rawObj.at : r3(o.at + off);
   else if (Array.isArray(o.at)) o.at = o.at.map((v) => (typeof v === "number" ? r3(v + off) : v));
-  else if (clampWindow && off > 0) o.at = r3(off);
+  else if (clampWindow && off > 0 && !preStuckArrow) o.at = r3(off);
+  if (o.type === "arrow" && typeof o.t === "number") o.t = rawObj.t < 0 ? rawObj.t : r3(o.t + off);
 
   if (typeof o.until === "number") o.until = r3(o.until + off);
   else if (clampWindow) o.until = r3(off + dur);
@@ -325,6 +327,35 @@ function shiftNested(o, off) {
     if (typeof o.openAt === "number") o.openAt = SH(o.openAt, off);
   }
   if (o.type === "horn_panel" && typeof o.switchAt === "number") o.switchAt = SH(o.switchAt, off);
+  // H2-E042 pass E: stalled-car V-plow shove `plow_shove.at` shifts onto the take clock (negative `at` stays pre-shoved)
+  if (o.plow_shove && typeof o.plow_shove === "object" && typeof o.plow_shove.at === "number" && o.plow_shove.at >= 0) {
+    o.plow_shove = { ...o.plow_shove, at: SH(o.plow_shove.at, off) };
+  }
+}
+
+export function fuseArrowObj(masterObjects, rawO, m, kmap = null) {
+  const preStuck = (typeof rawO.at === "number" && rawO.at < 0) || (typeof rawO.t === "number" && rawO.t < 0);
+  if (m.j > 0 && preStuck) {
+    const tgtAct = rawO.to && !Array.isArray(rawO.to) && rawO.to.actor ? (kmap && kmap.get ? kmap.get(rawO.to.actor) : kmap && kmap[rawO.to.actor]) || rawO.to.actor : null;
+    const ex = masterObjects.find((x) => x.type === "arrow" && (
+      (rawO.id && x.id === rawO.id) ||
+      (Array.isArray(rawO.to) && Array.isArray(x.to) && Math.hypot(rawO.to[0] - x.to[0], rawO.to[1] - x.to[1]) < 10) ||
+      (tgtAct && x.to && !Array.isArray(x.to) && x.to.actor === tgtAct && (rawO.to.pt || "head") === (x.to.pt || "head"))
+    ) && (x.until == null || x.until >= m.off - 0.05));
+    if (ex) {
+      ex.until = typeof rawO.until === "number" ? r3(rawO.until + m.off) : r3(m.off + m.d);
+      if (ex._preStuckOn && Array.isArray(ex.on) && ex.on.length === 1) ex.on[0][1] = ex.until;
+      return ex;
+    }
+  }
+  const o = shiftObject(rawO, m.off, m.d, kmap, true);
+  if (m.j > 0 && preStuck && !o.on) {
+    o.on = [[r3(m.off), o.until ?? r3(m.off + m.d)]];
+    Object.defineProperty(o, "_preStuckOn", { value: true, enumerable: false, configurable: true });
+  }
+  Object.defineProperty(o, "_raw", { value: rawO, enumerable: false, configurable: true });
+  masterObjects.push(o);
+  return o;
 }
 const E44_FUSE_SETPIECES = new Set(["roof_fold", "trench_fire", "bunk_gate", "brick_breach", "horn_panel", "hand_wheel", "arch_plan", "blueprint_roll"]);
 export function mergeSetPiece44(ex, o, off = 0) {
@@ -1053,6 +1084,11 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
       if (Array.isArray(wc.gurgle)) wc.gurgle = wc.gurgle.map((v, i) => (i < 2 && typeof v === "number" ? r3(v + off) : v));
       o.water_crash = wc;
     }
+    if (o.plow_shove && typeof o.plow_shove === "object") {
+      const ps = { ...o.plow_shove };
+      if (typeof ps.at === "number" && ps.at >= 0) ps.at = r3(ps.at + off);
+      o.plow_shove = ps;
+    }
     if (typeof o.until === "number") o.until = r3(o.until + off);
     if (typeof o.at === "number") o.at = r3(o.at + off);
     return o;
@@ -1080,7 +1116,19 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
         }
         continue;
       }
+      if (k === "plow_shove") {
+        const a = X.plow_shove, b = o.plow_shove;
+        if (b && !a) X.plow_shove = b;
+        else if (a && b) {
+          if (!a.done && b.done) X.plow_shove = a;
+          else if (a.done && !b.done) X.plow_shove = b;
+          else if (typeof b.at === "number" && (typeof a.at !== "number" || (b.at >= m.off - 1e-3 && b.at < a.at))) X.plow_shove = { ...a, ...b };
+        }
+        continue;
+      }
+      if (k === "steer" && (X.plow_shove || o.plow_shove)) { X.steer = false; continue; }
       const a = X[k], b = o[k];
+      if (k === "yaw" && o.plow_shove && o.plow_shove.done && X.plow_shove && !X.plow_shove.done && typeof b === "number" && Math.abs(b - (X.plow_shove.yawTo ?? (typeof a === "number" ? a : 0))) < 1.5) continue;
       if (arr(a) || arr(b)) {
         // timed keys: a scalar on one side is a constant key from that shot's start
         const norm = (v, off) => (v == null ? [] : arr(v) ? v : typeof v === "number" ? [[r3(off), v]] : null);
@@ -1092,7 +1140,10 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
         X[k] = [...A, ...B].filter((e) => { const j = JSON.stringify(e); if (seen.has(j)) return false; seen.add(j); return true; }).sort((p, q) => tOf(p) - tOf(q));
       } else if (JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)) why.push(k);
     }
-    const s0 = vehStart(o), drift = Math.hypot(s0[0] - V.end[0], s0[1] - V.end[1]);
+    const psDone = !!(o.plow_shove && o.plow_shove.done);
+    const s0 = psDone && Array.isArray(o.plow_shove.to) ? o.plow_shove.to : vehStart(o);
+    const expEnd = psDone && X.plow_shove && Array.isArray(X.plow_shove.to) ? X.plow_shove.to : (!psDone && X.plow_shove && !X.plow_shove.done ? [X.x, X.y] : V.end);
+    const drift = Math.hypot(s0[0] - expEnd[0], s0[1] - expEnd[1]);
     if (pathy(X) !== pathy(o) && ((X.moves && X.moves.length) || (o.moves && o.moves.length) || pathy(X) || pathy(o))) why.push("path/moves");
     if (drift > 30) why.push(`jump ${Math.round(drift)}px`);
     if (!pathy(o) && (o.face ?? 1) !== (X.face ?? 1)) why.push("face");
@@ -1100,7 +1151,8 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
     if (pathy(o)) { X.legs = [...(X.legs || (X.path ? [X.path] : [])), ...(o.legs || [o.path])]; delete X.path; }
     else if (o.moves && o.moves.length) X.moves = [...(X.moves || []), ...(drift > 0.5 ? [{ at: r3(m.off), dur: 0.12, to: [o.x, o.y], ease: "inOut" }] : []), ...o.moves];
     if (o.until != null) X.until = o.until;
-    V.end = vehEnd(o); V.j = m.j;
+    V.end = X.plow_shove && Array.isArray(X.plow_shove.to) && (X.plow_shove.done || typeof X.plow_shove.at === "number" || psDone) ? X.plow_shove.to : vehEnd(o);
+    V.j = m.j;
   }
 
   // 5. Objects — deduplicate static props, merge door keyframes, time-shift gunfire & events
@@ -1166,7 +1218,7 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
 
       if (PERSISTENT_TYPES.has(t)) {
         // Check if this exact static prop already exists in masterObjects
-        const hasAnim = !!(rawO.moves || rawO.keys || rawO.drop || rawO.open || rawO.ignite || rawO.at != null || rawO.until != null || (t === "writing" && rawO.dur != null));
+        const hasAnim = !!(rawO.moves || rawO.keys || rawO.drop || rawO.open || rawO.ignite || rawO.plow_shove || rawO.at != null || rawO.until != null || (t === "writing" && rawO.dur != null));
         if (!hasAnim) {
           const rep = REPLACE_TYPES.has(t), open = (x) => x.until == null || x.until >= m.off - 0.01;
           const match = staticObjs.find((x) => x.type === t && (!rep || (open(x) && contentKey(rawO) === contentKey(x._raw))) && (
@@ -1202,6 +1254,8 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
         masterObjects.push(shiftObject(rawO, m.off, m.d, kmap, true));
         continue;
       }
+
+      if (t === "arrow") { fuseArrowObj(masterObjects, rawO, m, kmap); continue; }
 
       // Event / gunfire / FX objects: shift all times by +off
       const clampWin = !["gunfire", "bullet_hit", "explosion", "he_burst", "ringwaves", "sparks", "impact", "dust_puffs", "splash"].includes(t);
