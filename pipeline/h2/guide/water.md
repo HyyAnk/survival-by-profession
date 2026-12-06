@@ -234,3 +234,9 @@ with array ends.
 
 **Engine pass 3 (2026-10-21):**
 - **Coloured pours**: `water { …, color, core }` — grain `#d9b75e`/`#f4e2a6`, diesel `#c8322a`/`#f08a6a`, milk `#f4f2ec`.
+
+
+## H2-E044 pass B — crowd `enter_water` (flooded ramp pursuit, 2026-12-06, opt-in)
+Module `channel/h2/src/stage/99zw_e044b_5water.js`.
+- **Crowd / phase `enter_water`:**
+  On a `crowd` object (`"enter_water": { ... }`) or any entry in `crowd.phases[]` (`{ "at": 0.6, "chase": [1080, 815], "speed": 1.45, "enter_water": { "water_y": 790, "maxSink"?: 0.96, "splash"?: true, "stopInWater"?: true } }`), chasing zombies charge down a ramp into floodwater below `water_y`: each runner triggers an entry splash + ripple ring on crossing `water_y`, clips cleanly at the undulating waterline, wades deeper (`maxSink`), and slows to a motionless standing halt in deep black water (`stopInWater: true`) without resurfacing or counting as drowning kills. Pair with `vehicle` `water_crash` (`guide/vehicles.md`).

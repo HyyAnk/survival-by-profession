@@ -314,3 +314,12 @@ stage.js block "H2-E016 engine pass B" (shared with set-pieces.md "H2-E016 Merid
 - **The city bus (Day 57)**: `vehicle { kind: "bus" }` (plain, no text) with `moves` out of the garage gate, `horn_blast { obj: "<bus id>",
   pt: [150, -110], blasts }`, and the herd turning after it = crowd phase `follow { obj: "<bus id>", trail: { lanes } }` (robots.md);
   fading into the distance = the bus's `moves` off frame + the crowd's `until`.
+
+
+## H2-E044 pass B — metro `headsign` & cab `driver` (2026-12-06, opt-in)
+Module `channel/h2/src/stage/99zw_e044b_6breach_train.js`.
+- **`train` `headsign` & `driver`:**
+  On `OBJ.train` (`kind: "metro"` / `"commuter"`, side view or `view: "front"`):
+  - `"headsign": "NOT IN SERVICE"` — renders an amber LED destination matrix board on the front cab brow (`view: "front"`) and side cab frieze (automatically counter-scaled when `face: -1` so text always reads left-to-right, never mirrored).
+  - `"driver": true | { "pose"?: "controls" | "slump", "claw"?: true }` — draws a belted dead driver figure inside the cab behind the windscreen / side cab window (`claw: true` raises a scratching hand against the glass as the empty code train slides past).
+  `{ "type": "train", "id": "t1746", "kind": "metro", "cars": 3, "x": 1820, "y": 725, "s": 1.24, "face": -1, "lit": true, "headlights": true, "headsign": "NOT IN SERVICE", "driver": { "pose": "controls", "claw": true }, "moves": [{ "at": 0, "dur": 4.8, "to": [780, 725], "ease": "out" }] }`

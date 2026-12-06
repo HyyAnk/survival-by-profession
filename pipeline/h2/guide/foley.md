@@ -207,3 +207,7 @@ uses `suspension_bridge`): a loaded bridge (load ≥ 0.4) → `rs-rope-creak` ev
 implied one at `fall`) → `chain-snap-taut` + `stack-groan` (the deck rolling) · `fall` → `dust-rumble` (its src includes "bridge-collapse").
 The fire kill of a `crowd_sea` is heard through its fuel sheet (`ignite`, `fire-bed`). SFX fill wanted: "steel-cable-snap-whip" (a big
 cable parting with a whip crack), "rope-bridge-creak-loaded", "wind-gorge-gust".
+
+
+## H2-E044 pass B (2026-12-06)
+`H2Stage.E044B.events` chained into `H2Stage.E039B.events` (`99zw_e044b_9events.js`, existing kit groups only, zero output unless an E044B object/key is present): `blueprint_roll` unroll / passGap -> `paper-flip` · `horn_panel` `switchAt` -> `switch-throw-clunk` + `arc-zap` · `roof_fold` `sag` -> `stack-groan`, `v_fold` snap (`at`) -> `chain-snap-taut` + `stack-groan`, impact -> `stack-crash` + `dust-rumble`, `horn` -> `boat-horn` + `bale-thud` at `buryAt` · `trench_fire` flare -> `e40-flare-hiss`, catch -> `ignite` + `fire-roar` + `fire-bed`, `topBlast` -> `fire-catch` + `fire-roar` · `bunk_gate` `lean` -> `fence-strain` + `chain-rattle`, `tear.at` -> `chain-snap-taut` + `fence-collapse` + `debris-fall` + `e40-gate-groan` · `hand_wheel` `jamBar` creep -> `e40-gate-groan`, `at` -> `lk-bar` + `grate-clang` · `vehicle` `water_crash` -> `splash-body` + `boat-gurgle` (stopping before `gurgle[1]`) · `crowd` `enter_water` -> staggered `splash-small` / `splash-body` · `brick_breach` `hits` -> `knock-heavy`, `firstBrick` / `openAt` -> `sl-clatter-stone` + `debris-fall`.

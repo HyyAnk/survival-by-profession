@@ -685,3 +685,11 @@ Added for `H2-E042` (`Outlaw Biker`, `99zn_e042a_biker.js`, `99zn_e042b_ironbeas
   Any 3-D vehicle accepts `plunge_off: { at, dur? (1.4), vx? (190), vy0? (18), g? (640), roll? (165), pitch? (-68), yaw? (44), wheel_trip?: true, trip_dur? (0.24), reverse_shove?: true, water_y?: 980, splash?: true, splash_size? (3.4) }`. With `wheel_trip: true`, one wheel catches the narrow ramp and twists sharply before pitching & rolling nose-down below ground level (suppressing deck shadow/headlight beam automatically); clips cleanly behind `water_y` into a huge sea-foam splash crown + expanding ripple ring, submerges riders, and fires foley `cp-scrape-metal` + `splash-body`.
 - **3-D vehicle `chasm_x: [x0, x1]` & `no_ground: [[t0, t1]]` (airborne chasm jump polish):**
   On any 3-D vehicle (`cruiser`, `pickup`, `car`, etc.), `chasm_x: [xMin, xMax]` (stage X span of an open bridge gap) or `no_ground: [[t0, t1]]` suppresses the deck ground shadow and flat road-surface headlight cone while over open ocean air, while keeping the convex headlamp lens & halo glowing cleanly on the vehicle body across the full jump.
+
+
+## H2-E044 pass B — vehicle `water_crash` (flooded Level 4 sump, 2026-12-06, opt-in)
+Module `channel/h2/src/stage/99zw_e044b_5water.js` (`fuse-takes.mjs` shifts & merges `water_crash` across takes).
+- **Vehicle `water_crash`:**
+  Any 2-D or 3-D `OBJ.vehicle` (including `kind: "minibus"`) accepts `"water_crash": { "at": 1.15, "water_y": 790, "sinkTo"?: 0.82 (0..1 hull submergence), "dur"?: 2.2, "pitch"?: 16 (nose-down deg in `face` direction), "splash"?: true, "gurgle"?: [1.25, 4.30] | true }`.
+  At `at`, the vehicle hits `water_y` nose-first with a white foam splash crown, airborne droplets, and expanding wake rings; clips cleanly at the undulating waterline (`water_y`) as it pitches nose-down and settles to `sinkTo`, dims headlamps into murky underwater cones, and emits underwater muffled horn vibration rings + rising grille air bubbles during `gurgle` that stop cleanly at `gurgle[1]` when the horn dies.
+  `{ "type": "vehicle", "id": "van1", "kind": "minibus", "x": 540, "y": 640, "s": 1.18, "face": 1, "lights": true, "moves": [{ "at": 0, "dur": 1.15, "to": [1080, 800], "ease": "in" }], "water_crash": { "at": 1.15, "water_y": 790, "sinkTo": 0.80, "dur": 2.1, "pitch": 16, "gurgle": [1.25, 4.30] } }`
