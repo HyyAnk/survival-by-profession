@@ -131,3 +131,7 @@ Module `channel/h2/src/stage/99t_e045b_3smoke.js`; demo `episodes/H2-E045_parish
 - **`fog_bank { from: "below", edge? (y: the rim / col edge it comes up over; default `bottom`), top? (y it climbs to, 300), at?, dur? (6),
   density?, until? / fade? }`** — the cloud rises from below the edge with a billowing top, the far layers first, and spills over toward
   the camera (the layers still sort with the figures: a figure behind more layers greys out). Day 47 the cloud coming up over the col.
+
+
+## H2-E044 pass B — escalator trench effect (`trench_fire`, 2026-12-06, opt-in)
+- **OBJ `trench_fire { id, quad: [nearL, nearR, farR, farL], at?, delay?, runDur?, rows?, h?, flare?, topBlast?, draft?, twin?, smoke? }`** (`99zw_e044b_3fire.js`) — King's Cross inclined wooden-escalator trench flashover: road flare sputters on bottom grease/timber (`delay`), then a perspective-foreshortened sheet of multi-tongue flame accelerates upslope (`runDur`), bursts out of the upper ticket-hall mouth (`topBlast`), pulls lobby draft streaks (`draft`), and ignites `crowd` + `crowd_sea` row-by-row via `kill: { fire: "<id>" }`. Full keys & example in `guide/set-pieces.md` "H2-E044 pass B".

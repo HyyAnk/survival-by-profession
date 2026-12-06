@@ -276,3 +276,13 @@ Module `channel/h2/src/stage/99zu_e045a_3crowd.js`.
   on along its length, `by`'s hand follows the end; foley `rope-tie`), creak?: [t…] (a jolt + `rs-rope-creak`), snap?: t (tears in the middle,
   ends whip and drop; `cable-whip-snap`), sag? (0.05) }` — luggage straps threaded through pews and the gate bars.
   `{ "type": "strap_lace", "through": [[420, 700], "pw1", "pw2", [1420, 690]], "grow": { "at": 0.4, "dur": 2.4, "by": "jory" }, "snap": 4.6 }`.
+
+
+## H2-E044 pass B — `bunk_gate` & `hand_wheel` `jamBar` (2026-12-06, opt-in)
+Module `channel/h2/src/stage/99zw_e044b_4gate.js`.
+- **OBJ `bunk_gate`:**
+  `{ "type": "bunk_gate", "id": "bg1", "quad": [[tlx, tly], [trx, try], [brx, bry], [blx, bly]], "gap"?: [x0, y0, x1, y1] (40 cm chest-high fighting slot across the middle; auto-computed if omitted), "frames"?: 6 (bolted tubular steel bunk frames + wire mesh + chains), "chains"?: [[wx, wy], ...] (wall anchor bolts), "lean"?: 0 | [[0, 2], [2.4, 8]] (inward load bow + rattling chains on Day 13), "tear"?: { "at": 1.35, "dur"?: 0.72, "hingeSide"?: "far" | "R" | "L", "swingDeg"?: 72, "dir"?: 1, "spall"?: true } (Day 17: near-wall anchor bolts rip out of wet tiled brick with tile/mortar spall chunks + snapped dangling chains and the whole gate swings open like a hinged door around the far anchor), "cover"?: "<plate>", "color"?, "chainColor"?, "z"? }`.
+  Pair with `gap_arms { "gate": "bg1", "count": 6, "side": "L" | "R" }` (auto-fills `box` from the `bunk_gate` chest slot and stops reaching arms when `tear.at` swings the gate open) and hero `ranging_pole` thrusts through the slot.
+- **`hand_wheel` `jamBar`:**
+  Existing `OBJ.hand_wheel` accepts `"jamBar": { "at": 1.25 (0 = already wedged), "by"?: "dorota", "angle"?: -28, "creep"?: [[0, 0], [1.25, 36]] (slow wheel turn + judder under dead shoving before `at`), "len"?: px, "barColor"?: "#2d323a" }` — slides a heavy steel pry-claw crowbar cleanly through the blast-door wheel spokes against the bulkhead stop with a metallic spark + rebound jolt (`by` grips the handle and hides any duplicate held prop).
+  `{ "type": "hand_wheel", "id": "hw_s", "x": 1568, "y": 592, "r": 54, "jamBar": { "at": 1.25, "by": "dorota", "angle": -26, "creep": [[0, 0], [1.25, 38]] } }`

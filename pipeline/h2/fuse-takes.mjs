@@ -205,7 +205,7 @@ function remapActorRefs(node, map) {
   if (Array.isArray(node)) return node.map((v) => remapActorRefs(v, map));
   const out = {};
   for (const [k, v] of Object.entries(node)) {
-    if ((k === "target" || k === "actor" || k === "follow" || k === "to" || k === "by" || k === "victim" || k === "who") && typeof v === "string" && map.has(v)) {
+    if ((k === "target" || k === "actor" || k === "follow" || k === "to" || k === "by" || k === "victim" || k === "who" || k === "writer") && typeof v === "string" && map.has(v)) {
       out[k] = map.get(v);
     } else if ((k === "targets" || k === "cleave" || k === "actors") && Array.isArray(v)) {
       out[k] = v.map((x) => (typeof x === "string" && map.has(x) ? map.get(x) : remapActorRefs(x, map)));
@@ -283,8 +283,92 @@ function shiftNested(o, off) {
   if (o.type === "gap_arms") {
     if (Array.isArray(o.faces)) o.faces = o.faces.map((f) => (f && typeof f === "object" ? { ...f, ...(typeof f.at === "number" ? { at: SH(f.at, off) } : {}), ...(typeof f.until === "number" ? { until: SH(f.until, off) } : {}), ...(Array.isArray(f.press) ? { press: f.press.map((w) => shiftWin(w, off)) } : {}) } : f));
     if (Array.isArray(o.grab)) o.grab = o.grab.map((g) => (g && typeof g === "object" ? { ...g, ...(typeof g.at === "number" ? { at: SH(g.at, off) } : {}), ...(typeof g.free === "number" ? { free: SH(g.free, off) } : {}) } : g));
-    if (Array.isArray(o.hits)) o.hits = o.hits.map((h) => (h && typeof h === "object" && typeof h.at === "number" ? { ...h, at: SH(h.at, off) } : h));
+    if (Array.isArray(o.hits)) o.hits = o.hits.map((h) => (h && typeof h === "object" ? { ...h, at: SH(h.at, off) } : h));
   }
+  // H2-E044 pass B: shift nested take-clock times on arch_plan/sketch, blueprint_roll, roof_fold, trench_fire, bunk_gate, hand_wheel, brick_breach, horn_panel
+  if (o.type === "sketch" || o.type === "arch_plan") {
+    if (Array.isArray(o.draw)) o.draw = o.draw.map((v, i) => (i < 2 ? SH(v, off) : v));
+    else if (typeof o.draw === "number") o.draw = SH(o.draw, off);
+    if (Array.isArray(o.highlight)) o.highlight = o.highlight.map((h) => (Array.isArray(h) ? [SH(h[0], off), ...h.slice(1)] : h && typeof h === "object" && typeof h.at === "number" ? { ...h, at: SH(h.at, off) } : h));
+  }
+  if (o.type === "blueprint_roll") {
+    if (Array.isArray(o.unroll)) o.unroll = o.unroll.map((q) => (Array.isArray(q) ? [SH(q[0], off), ...q.slice(1)] : SH(q, off)));
+    if (o.passGap && typeof o.passGap === "object" && !Array.isArray(o.passGap) && typeof o.passGap.at === "number") o.passGap = { ...o.passGap, at: SH(o.passGap.at, off) };
+    if (Array.isArray(o.smoke)) o.smoke = o.smoke.map((w) => shiftWin(w, off));
+  }
+  if (o.type === "roof_fold") {
+    if (Array.isArray(o.sag)) o.sag = o.sag.map((q) => (Array.isArray(q) && typeof q[0] === "number" ? [SH(q[0], off), ...q.slice(1)] : q));
+    if (o.horn && typeof o.horn === "object") {
+      const H = { ...o.horn };
+      if (Array.isArray(H.on)) H.on = H.on.map((w) => shiftWin(w, off));
+      if (typeof H.buryAt === "number") H.buryAt = SH(H.buryAt, off);
+      o.horn = H;
+    }
+    if (o.settle && typeof o.settle === "object" && typeof o.settle.at === "number") o.settle = { ...o.settle, at: SH(o.settle.at, off) };
+  }
+  if (o.type === "trench_fire" && o.twin && typeof o.twin === "object" && typeof o.twin.at === "number") {
+    o.twin = { ...o.twin, at: SH(o.twin.at, off) };
+  }
+  if (o.type === "bunk_gate") {
+    if (Array.isArray(o.lean)) o.lean = o.lean.map((q) => (Array.isArray(q) && typeof q[0] === "number" ? [SH(q[0], off), ...q.slice(1)] : q));
+    if (o.tear && typeof o.tear === "object" && typeof o.tear.at === "number") o.tear = { ...o.tear, at: SH(o.tear.at, off) };
+  }
+  if (o.type === "hand_wheel" && o.jamBar && typeof o.jamBar === "object") {
+    const J = { ...o.jamBar };
+    if (typeof J.at === "number") J.at = SH(J.at, off);
+    if (Array.isArray(J.creep)) J.creep = J.creep.map((q) => (Array.isArray(q) && typeof q[0] === "number" ? [SH(q[0], off), ...q.slice(1)] : q));
+    o.jamBar = J;
+  }
+  if (o.type === "brick_breach") {
+    if (Array.isArray(o.hits)) o.hits = o.hits.map((v) => SH(v, off));
+    if (typeof o.firstBrick === "number") o.firstBrick = SH(o.firstBrick, off);
+    if (typeof o.openAt === "number") o.openAt = SH(o.openAt, off);
+  }
+  if (o.type === "horn_panel" && typeof o.switchAt === "number") o.switchAt = SH(o.switchAt, off);
+}
+const E44_FUSE_SETPIECES = new Set(["roof_fold", "trench_fire", "bunk_gate", "brick_breach", "horn_panel", "hand_wheel", "arch_plan", "blueprint_roll"]);
+export function mergeSetPiece44(ex, o, off = 0) {
+  const toKeys = (v, t0) => (Array.isArray(v) && (!v.length || Array.isArray(v[0])) ? v : typeof v === "number" ? [[t0, v]] : null);
+  for (const k of ["sag", "lean", "turn"]) {
+    if (o[k] == null) continue;
+    const A = toKeys(ex[k], typeof ex.at === "number" ? ex.at : 0), B = toKeys(o[k], off);
+    if (A && B) {
+      const M = [...A, ...B].sort((a, b) => a[0] - b[0]), out = [];
+      for (const q of M) { if (out.length && Math.abs(out[out.length - 1][0] - q[0]) < 0.04) out[out.length - 1] = q; else out.push(q); }
+      ex[k] = out;
+    } else if (ex[k] === undefined) ex[k] = o[k];
+  }
+  // Keep earliest real event time when restated negative (`at < off`) in a follower shot
+  const keepEarly = (tA, tB) => (typeof tA === "number" ? (typeof tB === "number" && tB >= off - 1e-3 && tB < tA ? tB : tA) : tB);
+  if (o.type === "roof_fold" || o.type === "trench_fire") {
+    if (typeof o.at === "number") ex.at = keepEarly(ex.at, o.at);
+    if (o.v_fold && !ex.v_fold) ex.v_fold = o.v_fold;
+    if (o.horn) ex.horn = ex.horn ? { ...ex.horn, ...o.horn, on: Array.isArray(ex.horn.on) && Array.isArray(o.horn.on) ? [...ex.horn.on, ...o.horn.on] : (o.horn.on ?? ex.horn.on), ...(o.horn.buryAt != null ? { buryAt: keepEarly(ex.horn.buryAt, o.horn.buryAt) } : {}) } : o.horn;
+  }
+  if (o.type === "bunk_gate" && o.tear) {
+    if (!ex.tear) ex.tear = o.tear;
+    else if (typeof o.tear.at === "number") ex.tear = { ...ex.tear, ...o.tear, at: keepEarly(ex.tear.at, o.tear.at) };
+  }
+  if (o.type === "hand_wheel" && o.jamBar) {
+    if (!ex.jamBar) ex.jamBar = o.jamBar;
+    else ex.jamBar = { ...ex.jamBar, ...o.jamBar, at: keepEarly(ex.jamBar.at, o.jamBar.at) };
+  }
+  if (o.type === "brick_breach") {
+    if (Array.isArray(o.hits)) ex.hits = [...new Set([...(ex.hits || []), ...o.hits.filter((t) => t >= off - 1e-3)])].sort((a, b) => a - b);
+    if (typeof o.firstBrick === "number") ex.firstBrick = keepEarly(ex.firstBrick, o.firstBrick);
+    if (typeof o.openAt === "number") ex.openAt = keepEarly(ex.openAt, o.openAt);
+  }
+  if (o.type === "horn_panel" && typeof o.switchAt === "number") ex.switchAt = keepEarly(ex.switchAt, o.switchAt);
+  if ((o.type === "arch_plan" || o.type === "sketch") && Array.isArray(o.highlight)) {
+    ex.highlight = [...(ex.highlight || []), ...o.highlight];
+  }
+  if (o.type === "blueprint_roll" && o.unroll !== undefined) {
+    if (Array.isArray(o.unroll) && typeof o.unroll[0] === "number") ex.unroll = o.unroll;
+    else if (ex.unroll === undefined) ex.unroll = o.unroll;
+  }
+  for (const key of Object.keys(o)) if (ex[key] === undefined && !["at", "until"].includes(key)) ex[key] = o[key];
+  if (o.until == null) delete ex.until; else if (typeof ex.until === "number") ex.until = Math.max(ex.until, o.until);
+  return ex;
 }
 // H2-E045 pass B: a suspension_bridge written again in a later shot of the take (already on the take clock) joins the first copy: per
 // side the earliest snap, the earliest fall, sway / load keys appended (a plain number in a later shot = a key at its start); a later
@@ -906,6 +990,7 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
           if (C.go) phase.go = C.go;
           if (C.face) phase.face = C.face;
           if (C.gait) phase.gait = C.gait;
+          if (C.enter_water) phase.enter_water = C.enter_water;
           // round 2: the member's own pose / panic / expr / amp / cycle / restless (a phase inherits the crowd's base, not the phase before)
           const own = {};
           for (const k of CROWD_PHASE_KEYS) if (C[k] !== undefined && JSON.stringify(C[k]) !== JSON.stringify(MC[k] ?? null)) own[k] = C[k];
@@ -962,6 +1047,12 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
     }
     if (o.path && o.path.points) o.path = { ...o.path, at: r3((o.path.at ?? 0) + off) };
     if (Array.isArray(o.legs)) o.legs = o.legs.map((g) => ({ ...g, at: r3((g.at ?? 0) + off) }));
+    if (o.water_crash && typeof o.water_crash === "object") {
+      const wc = { ...o.water_crash };
+      if (typeof wc.at === "number") wc.at = r3(wc.at + off);
+      if (Array.isArray(wc.gurgle)) wc.gurgle = wc.gurgle.map((v, i) => (i < 2 && typeof v === "number" ? r3(v + off) : v));
+      o.water_crash = wc;
+    }
     if (typeof o.until === "number") o.until = r3(o.until + off);
     if (typeof o.at === "number") o.at = r3(o.at + off);
     return o;
@@ -979,6 +1070,16 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
     const tOf = (e) => (Array.isArray(e) ? e[0] : (e && (e.at ?? e.t)) ?? 0);
     for (const k of new Set([...Object.keys(X), ...Object.keys(o)])) {
       if (VEH_FREE.has(k)) continue;
+      if (k === "water_crash") {
+        const a = X.water_crash, b = o.water_crash;
+        if (b && !a) X.water_crash = b;
+        else if (a && b) {
+          const at = typeof b.at === "number" && b.at >= m.off - 1e-3 && b.at < a.at ? b.at : a.at;
+          const gurgle = Array.isArray(a.gurgle) && Array.isArray(b.gurgle) ? [Math.min(a.gurgle[0], b.gurgle[0]), Math.max(a.gurgle[1], b.gurgle[1])] : (b.gurgle ?? a.gurgle);
+          X.water_crash = { ...a, ...b, at, ...(gurgle !== undefined ? { gurgle } : {}) };
+        }
+        continue;
+      }
       const a = X[k], b = o[k];
       if (arr(a) || arr(b)) {
         // timed keys: a scalar on one side is a constant key from that shot's start
@@ -1007,6 +1108,7 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
   const doorsByKey = new Map();
   const staticObjs = [];
   const bridgesById = new Map(); // H2-E045 pass B: suspension_bridge per id
+  const setPieces44 = new Map(); // H2-E044 pass B: stateful scene set-pieces + crowd_sea kill waves across a take
   const vehByKey = new Map(); // action fusing: "type:id" -> { o, end: [x, y], j }
 
   for (const m of measured) {
@@ -1017,6 +1119,24 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
       if (t === "suspension_bridge" && rawO.id) { // H2-E045 pass B: ONE bridge per id across the take (no take cut for it)
         const o = shiftObject(rawO, m.off, m.d, kmap, false), ex = bridgesById.get(rawO.id);
         if (!ex) { bridgesById.set(rawO.id, o); masterObjects.push(o); } else mergeBridge(ex, o, m.off);
+        continue;
+      }
+      if ((E44_FUSE_SETPIECES.has(t) || (t === "sketch" && (rawO.preset || rawO.quad || rawO.writer || rawO.highlight))) && rawO.id) {
+        const spk = `${t}:${rawO.id}`, o = shiftObject(rawO, m.off, m.d, kmap, false), ex = setPieces44.get(spk);
+        if (!ex) { setPieces44.set(spk, o); masterObjects.push(o); } else mergeSetPiece44(ex, o, m.off);
+        continue;
+      }
+      if (t === "crowd_sea" && rawO.id) {
+        const spk = `crowd_sea:${rawO.id}`, o = shiftObject(rawO, m.off, m.d, kmap, false);
+        if (o.kill && typeof o.kill === "object") {
+          const K = { ...o.kill };
+          if (typeof K.at === "number") K.at = r3(K.at + m.off);
+          if (K.front && typeof K.front === "object" && typeof K.front.at === "number") K.front = { ...K.front, at: r3(K.front.at + m.off) };
+          o.kill = K;
+        }
+        const ex = setPieces44.get(spk);
+        if (!ex) { setPieces44.set(spk, o); masterObjects.push(o); }
+        else { if (o.kill && !ex.kill) ex.kill = o.kill; if (o.until == null) delete ex.until; else if (typeof ex.until === "number") ex.until = Math.max(ex.until, o.until); }
         continue;
       }
       if (DOOR_TYPES.has(t)) {

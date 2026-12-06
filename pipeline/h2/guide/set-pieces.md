@@ -3646,3 +3646,24 @@ surging up the two curving ramps: one sea per ramp) instead of the straight quad
 0.7 }` on the thrower + a small `fire { x, y, w: 6, h: 10, at: <landing>, until: <catch> }` at the rest spot ("it just burns a moment") +
 the wax `fuel_sheet` with `ignite: { at: <landing + 1–1.5 s>, from: <rest spot>, speed: 40–80 (slow, then it runs) }`. Demo
 `h2/_engine_B/b_candle.json`.
+
+
+## H2-E044 pass B — ice rink V-fold (`roof_fold`), `horn_panel`, `trench_fire` & `brick_breach` (2026-12-06, opt-in)
+Modules `channel/h2/src/stage/99zw_e044b_{2rink,3fire,6breach_train}.js`; `fuse-takes.mjs` merges `roof_fold`, `horn_panel`, `trench_fire`, `brick_breach`, `bunk_gate` and `crowd_sea` cleanly across multi-shot takes.
+
+- **Mass Kill #2 — Kellside Ice Rink (`roof_fold` `sag` + `v_fold` + `horn`, `crowd_sea.kill.under`, `OBJ.horn_panel`):**
+  - **`roof_fold` opt-in keys (`sag`, `v_fold`, `horn`, `cover`, `settle`):**
+    `{ "type": "roof_fold", "id": "rink_roof", "at": 1.35 (99 before collapse), "sag"?: 22 | [[0, 20], [3.5, 34]] (bowed open steel Pratt-truss chords + diagonals creaking overhead before `at` — no indoor snow shown until roof opens), "v_fold": { "left": [[x0,y0],[x1,y1],[x2,y2],[x3,y3]], "right": [[x0,y0],[x1,y1],[x2,y2],[x3,y3]], "hinge_x"?: 960, "land_y"?: 805, "land"?: [y0, y1], "hold"?: 0.30, "fall"?: 0.68, "snow"?: true, "snowColor"?: "#eef3f8" }, "horn"?: { "x": 960, "y": 292, "w"?: 82, "h"?: 46, "on"?: [[0.1, 1.55]] | true, "buryAt"?: 1.62, "wireTo"?: [1560, 410] }, "cover"?: "<plate>" | { "plate", "at"?, "dur"? }, "settle"?: "<plate>" | { "plate", "at"?, "dur"? } }`
+    Single wide-span mid-roof V-hinge fold (no columns): open bowed steel trusses sag (`sag`), snap at the centre splice (`at`), fold down in a single V-hinge (`v_fold`) dumping heavy rain-soaked grey-white snow slabs + sculpted V-wing snow-and-steel heap + soft radial snow-mist billows + `fx.shake`, while the centre-ice scoreboard/goal `horn` rides `sag` down into the V-trough and muffles out over `0.45 s` at `buryAt`. Exposes `point("sag" | "mid" | "hinge" | "horn")` for `laser_measure`.
+  - **`crowd_sea` & `crowd` `kill: { under: "<roof_fold id>" }`:**
+    `{ "type": "crowd_sea", "id": "rink_sea", "quad": [[520,560],[1410,560],[1580,825],[360,825]], "count": 380, "size": [26, 66], "kill": { "under": "rink_roof", "pad"?: 28, "at"?: 1.75, "dur"?: 0.55, "frac"?: 1, "sink"?: 0.38, "snow"?: true } }` — crushes all `crowd_sea` (and foreground `crowd`) members inside the `v_fold` footprint as the V-hinge hits the ice, burying fallen bodies under wet snow mounds.
+  - **OBJ `horn_panel`:**
+    `{ "type": "horn_panel", "id"?: "hp", "x": 1110, "y": 575, "s"?: 1.15, "battery"?: [1020, 690] | true, "wire"?: [720, 260] | true, "switchAt"?: 1.0, "on"?: bool, "by"?: "<actor>", "hand"?: "R" | "L" }` — glass-booth goal-horn switch box wired to a heavy 12 V ice-resurfacer battery with red/black jumper clamps (`switchAt` flips toggle + red LED + terminal spark; `by` reaches to flip it).
+
+- **Mass Kill #1 — Escalator Trench Fire (`OBJ.trench_fire` + `crowd` / `crowd_sea` `kill: { fire }`):**
+  `{ "type": "trench_fire", "id": "esc_fire", "quad": [[nearLx, nearLy], [nearRx, nearRy], [farRx, farRy], [farLx, farLy]] (NEAR/bottom end of shaft first -> FAR/top arch last), "at"?: 0.1, "delay"?: 0.7 (road-flare sputter on wooden steps before trench effect catches), "runDur"?: 2.2 (accelerating Coanda flashover `u ~ tau^1.65` up the 30 deg wooden trench), "rows"?: 24, "h"?: 1.1, "flare"?: [x, y] | true, "topBlast"?: true | { "x", "y", "w", "h" } (ticket-hall mouth fireball), "draft"?: true (inrush air streaks + orange floor glare), "twin"?: "<lit plate>" | { "plate", "at"?, "dur"? }, "smoke"?: true, "padAcross"?: 0.22 }`
+  Exposes `OBJ.trench_fire.ignAt(o, x, y)` and wires directly into both `crowd` `kill: { "fire": "esc_fire" }` and `crowd_sea` `kill: { "fire": "esc_fire", "dur"?: 1.15 }` so ~400 packed zombies ignite and collapse row-by-row as the flame front overtakes their shaft depth (cartoon silhouette drop + dust puff, never gore).
+
+- **Brick Infill Breach (`OBJ.brick_breach` — `sh_s4_067–068`):**
+  `{ "type": "brick_breach", "id": "nt_hole", "quad": [[tlx, tly], [trx, try], [brx, bry], [blx, bly]] (doorway opening INSIDE the brick wall below the intact masonry arch), "hits"?: [0.45, 1.25, 2.05] (pickaxe mortar puffs + stepped cracks), "firstBrick"?: 2.25 (one brick tumbles inward into black void), "openAt"?: 0.85 (14 bricks tumble inward/downward opening dark crawl hole framed by ragged stepped courses + floor rubble), "holePlate"?: "north_tube_west_hole", "rubble"?: true, "brickColor"?, "mortarColor"? }`
+  Pair with Pass A `pickaxe` strikes and step `pass_hole` to duck cleanly through the opened void while keeping the arch overhead 100 % intact.
