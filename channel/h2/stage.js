@@ -79768,7 +79768,7 @@
         E.inner = el("path", { fill: col, stroke: INK, "stroke-width": 1.5, "stroke-linejoin": "round" }, E.G);
         E.patina = el("path", { fill: "none", stroke: "#6c8c79", "stroke-width": 1.6, "stroke-linecap": "round", opacity: 0.42 }, E.G);
         E.rivets = [0, 1, 2, 3].map(() => el("circle", { fill: "#7d9686", stroke: INK, "stroke-width": 1.1 }, E.G));
-        E.TG = el("g", {}, E.G);
+        E.TG = el("g", { "data-layout-allow-overlap": "" }, E.G); // a plaque on a carried / fused cut cross-dissolves over its own twin on purpose (hyperframes check: content_overlap, H2-E044 12:38)
         E.texts = rows.map((r) => {
           const tx = el("text", {
             "text-anchor": "middle", "font-family": "IBM Plex Mono, Georgia, serif",
