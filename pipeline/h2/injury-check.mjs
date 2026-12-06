@@ -50,7 +50,7 @@ if (!anyInjury) { console.log("injury-check: no injuries"); if (JOUT) fs.writeFi
 const hAt = (plate, y) => { const g = ((plates[plate] || {}).ground) || [[540, 160], [1080, 330]]; const [[y0, h0], [y1, h1]] = g; return Math.max(20, h0 + ((y - y0) * (h1 - h0)) / ((y1 - y0) || 1)); };
 const LEGACY = { bandage_leg: ["leg", "leg"], burn_wrap: ["leg", "leg"], ankle_wrap: ["leg", "leg"], arm_sling: ["arm", "hand"], limp_arm: ["arm", "hand"], bandage_arm: ["arm", "hand"], bandage_hand: ["hand", "hand"], splint: ["arm", "hand"], wrist_tape: ["hand", "hand"], hand_wrap: ["hand", "hand"] };
 const LEGACY_DEF = { bandage_leg: 1, burn_wrap: 0, ankle_wrap: 1, arm_sling: 1, limp_arm: 0, bandage_arm: 1, bandage_hand: 1, splint: null, wrist_tape: 1, hand_wrap: 1 };
-const TWO_W = /^(sledge|sledgehammer|splitting_axe|fire_axe_2h|light_pole|track_bar|log|beam|stretcher)$/;
+const TWO_W = /^(sledge|sledgehammer|splitting_axe|pickaxe|fire_axe_2h|light_pole|ranging_pole|track_bar|log|beam|stretcher)$/;
 const LONG_GUN = /^(carbine|marksman|shotgun|rifle|smg|lmg|hunting_rifle|air_rifle)$/;
 const KICKP = /kick|knee|sweep/;
 

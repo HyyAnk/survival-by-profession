@@ -763,6 +763,16 @@ function runShot(s) {
       add("loupe", e.g, at, e.vol ?? 0.5, e.why, e.key, { pan: Number.isFinite(e.x) ? panOf(e.x, camAt(at)) * 0.5 : 0, dist: 0, room: false });
     }
   }
+  // ---- H2-E044 pass A (2026-12-06, no motion level): planted ranging-pole catch & drop, mattress drill jabs, stairwell/ash drops,
+  // brick-hole step, hand bandage unwind, escalator stair_slide & end-over-end shaft tumbles (H2Stage.E044A.events)
+  if (H2Stage.E044A && H2Stage.E044A.events) {
+    let ev = []; try { ev = H2Stage.E044A.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      const pan = Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0;
+      add("e044a", e.g, at, e.vol ?? 0.6, e.why, e.key || `e044a_${e.g}_${e.T.toFixed(2)}`, { pan, dist: 0, room: indoor });
+    }
+  }
   // ---- turn pass (motion 53, 2026-12-02, guide/turning.md): a living actor turning into one of the dead — the choking cry at the bite /
   // the convulsions (hurt-bad-m / -f by voice), the first growl of a waking body, the first snarl at the rise / the lurch (H2Stage.TURN53.events);
   // the collapse and the rise's thuds come from the ordinary down / footfall events
