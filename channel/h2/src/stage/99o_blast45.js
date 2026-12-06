@@ -425,8 +425,13 @@
         if (o._stage && o._stage.front && o.layer !== "back" && o.front !== false && g.parentNode !== o._stage.front) o._stage.front.appendChild(g); // OVER the figures (a layer, never a fade)
         const r = rng(hash("rs45" + (o.seed ?? 0) + id)), E = { G: el("g", { opacity: 0 }, g) }, [x0, , x1] = o.box || [0, 0, 1920, 1080], n = Math.max(6, Math.round((x1 - x0) / 140));
         E.body = el("path", { fill: o.color || "#4f4b47" }, E.G);
+        // H2-E045 pass D (motion 55 or `soft`): the layer's box edges are soft — the dense top, its sides and the haze band blurred
+        // (`soft`: px, 34; false = the old hard box) so a box narrower than the frame never reads as a grey rectangle
+        const sf = o.soft ?? (o._stage && o._stage.m55 ? true : false);
+        if (sf) { const sd = sf === true ? 34 : +sf || 34, [bx0, by0, bx1, by1] = o.box || [0, 0, 1920, 1080], fid = "rs45s" + String(id).replace(/[^a-zA-Z0-9_-]/g, ""), F = el("filter", { id: fid, filterUnits: "userSpaceOnUse", x: bx0 - 4 * sd, y: by0 - 4 * sd - 60, width: bx1 - bx0 + 8 * sd, height: by1 - by0 + 8 * sd + 60 }, el("defs", {}, E.G)); el("feGaussianBlur", { stdDeviation: sd }, F); E.softF = `url(#${fid})`; E.body.setAttribute("filter", E.softF); }
         E.lobes = Array.from({ length: n }, (_, i) => ({ e: el("path", { fill: o.color || "#4f4b47", stroke: "#2c2926", "stroke-width": 1.6, "stroke-opacity": 0.55, "stroke-linejoin": "round" }, E.G), i, s: r() }));
         E.haze = el("path", { fill: o.color || "#4f4b47", opacity: 0 }, E.G);
+        if (E.softF) E.haze.setAttribute("filter", E.softF);
         E.n = n;
         return E;
       },
