@@ -79121,6 +79121,940 @@
   }
   // ---- H2-E042 engine pass D · 3-D Gunfight Cover & Guardrail Beam END
 
+  // ================================================================ H2-E044 ENGINE PASS A · stage steps, objects & foley hooks
+  // (2026-12-06, 100% opt-in, no motion level: untouched shots render byte-identical)
+  // Guides: guide/fights-combat.md, guide/set-pieces.md, guide/everyday-acting.md, guide/cast-items.md ("H2-E044 pass A").
+  //   · `ranging_pole` strike / reach scaling (`hookPose` -> `<pose>~h105` or `<pose>~h68` for `short: true`).
+  //   · GAIT `balance_walk` (from rig `CYCLE.balance_walk`, foot-travel stride, zero skate on I-beams).
+  //   · `z_seat_claw` auto cab-belt (`BODY.cab_belt`) + seated kill-slump (`sit_slump` on lethal strike instead of floor fall).
+  //   · step `plant_brace { target, butt?: [dx, dy] | [wx, wy], worldButt?: bool, catchAt?: t, hold?: number (1.1),
+  //       finish?: "heave" | "ally" | false, dropPole?: bool, dropTo?: [x, y] }` — planted ranging-pole catch & upward heave / ally finish.
+  //   · step `pass_hole { hole: [x0, y0, x1, y1] | string, to: [x, y], dir?: "in" | "out" ("in"), dur?: number (1.1), hideEnd?: bool }`
+  //       — living actor ducking/stepping cleanly through a breached brick wall opening (stage-space clip behind the wall).
+  //   · step `unwind_bandage { hand?: "l" | "r" | 0 | 1 ("l"), dur?: number (1.4), mark?: bool (true) }`
+  //       — unwinding a hand `mitt` wrap to reveal a dark 2-day-old cartoon bite crescent (Penhale Day 11, sh_s2_049).
+  //   · step `stair_slide { from?: [x, y], to: [x, y], dur?: number (0.95), pose?: "back" | "feet" ("back"), stayDown?: bool (true) }`
+  //       — rapid back/heel slide down steep wooden escalator steps (Day 25, sh_s4_023–027).
+  //   · `tumble` opt-in `{ endOverEnd: true, to?: [x, y], across?: "<actor>", dur?: number (1.15), spins?: number (2), bounce?: number (14) }`
+  //       — splayed end-over-end ragdoll shaft tumble, optionally landing across a survivor's legs.
+  //   · OBJ `mattress_roll { id?, x, y, s?, color?, stripe?, strap?, hits?: [t…] }` — strapped shelter mattress drill target (sh_s3_032).
+  //   · OBJ `well_drop { id?, prop, from: [x, y], to: [x, y], at, dur?: number (1.6), s0?, s1?: number (0.18), spin?: number (420),
+  //       railHit?: number | bool, puff?: "ash" | "smoke" | false, vanish?: bool }` — perspective-shrinking stairwell / ash drop.
+  //   · OBJ `stretcher_floor { id?, x, y, s?, face?: 1 | -1, angle?: number (0), rider?: "<actor>", blanket?: color | false,
+  //       pillow?: color | false, color?, pole? }` — static floor stretcher with lying wounded rider & blanket cover (sh_s3_088).
+  //   · OBJ `plaque { id?, x?, y?, w?, h?, quad?: [tl, tr, br, bl], lines, color?, rim?, textColor?, rivets?: bool }`
+  //       — bevelled green-patinated 1942 cast-bronze shelter plaque (sh_s10_024–025).
+  {
+    const hid44 = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); } catch (e) { /* frozen */ } return v; };
+    const f44 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString();
+    const f44_3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const P44 = (p) => `${f44(p[0])},${f44(p[1])}`;
+    const byT44 = (a, b) => (a.t ?? 0) - (b.t ?? 0);
+    const sm44 = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const L2_44 = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+    const hsOf44 = (A, st) => (st.rideS || st.sNow || 1) * ((A.spec && A.spec.height) || 1);
+    const ev44 = (S) => S._e44ev || hid44(S, "_e44ev", []);
+    const warn44 = (S) => S._e44warn || hid44(S, "_e44warn", []);
+    let uid44 = 0;
+
+    const ik2_44 = (A, T, l1, l2, upPref) => {
+      const dx = T[0] - A[0], dy = T[1] - A[1], dist = Math.hypot(dx, dy) || 0.001, d = Math.max(Math.abs(l1 - l2) + 0.01, Math.min(l1 + l2 - 0.01, dist));
+      const base = Math.atan2(dy, dx), al = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+      const c1 = [A[0] + l1 * Math.cos(base + al), A[1] + l1 * Math.sin(base + al)], c2 = [A[0] + l1 * Math.cos(base - al), A[1] + l1 * Math.sin(base - al)];
+      const mid = upPref ? (c1[1] < c2[1] ? c1 : c2) : (c1[1] > c2[1] ? c1 : c2);
+      const end = dist > l1 + l2 ? [A[0] + (dx / dist) * (l1 + l2 - 0.01), A[1] + (dy / dist) * (l1 + l2 - 0.01)] : T;
+      return [mid, end];
+    };
+    const armTo44 = (J, O, i, T, w, upPref) => {
+      if (!(w > 0)) return;
+      const l1 = Math.hypot(J.elbow[i][0] - J.sh[0], J.elbow[i][1] - J.sh[1]) || 15;
+      const l2 = Math.hypot(J.hand[i][0] - J.elbow[i][0], J.hand[i][1] - J.elbow[i][1]) || 14;
+      const [e, h] = ik2_44(J.sh, L2_44(J.hand[i], T, w), l1, l2, upPref);
+      O.elbow[i] = e; O.hand[i] = h;
+    };
+
+    // ================================================================ 1. `ranging_pole` strike / reach scaling (like E043 pass E4 `boat_hook`)
+    {
+      const tyOf = (p) => (p ? (typeof p === "string" ? p : p.type) : null);
+      const propAt = (A, t) => { let p = A.prop ?? null; for (const q of A.do || []) { if (!q || q.t > t + 1e-6) break; if (q.prop !== undefined) p = q.prop; } return p; };
+      function hookPole44(S) {
+        const M = H.MATRIX; if (!M || !M.hookPose || !M.hookLen) return;
+        for (const A of S.list || []) {
+          if (!A || !A.do || !A.do.length) continue;
+          const usesRP = tyOf(A.prop) === "ranging_pole" || A.do.some((q) => q && q.prop && tyOf(q.prop) === "ranging_pole");
+          if (!usesRP) continue;
+          let prevPz = null;
+          for (let i = 0; i < A.do.length; i++) {
+            const q = A.do[i], K = q && q.strike;
+            if (!K || typeof K !== "object" || K.hand === 0) continue;
+            const p = propAt(A, q.t); if (tyOf(p) !== "ranging_pole") continue;
+            const L = M.hookLen(p); if (!L) continue;
+            const full0 = 150, wFull = (M.WEAPON.ranging_pole && M.WEAPON.ranging_pole.len) || 105;
+            const out = { ...K }; let ch = false;
+            if ((K._auto || (K._varied && (K.pt || "head") === "head")) && !K.ground && typeof K.pose === "string" && M.BLOWS.pole && M.VARIANTS.pole) {
+              const raw = K.pose.split("~")[0];
+              const tipY = (pz, l) => { try { return M.strikePoint(l === full0 ? pz : M.hookPose(pz, l), "pole", l)[1]; } catch (e) { return null; } };
+              const want = K._sp ? K._sp[1] : tipY(raw, full0), cur = tipY(raw, L);
+              if (want != null && cur != null && Math.abs(cur - want) > 6) {
+                const kind = M.blowKind ? M.blowKind(raw) : null;
+                const pool = [...M.VARIANTS.pole.map((v) => [v[0], v[1], v[2]]), ...M.BLOWS.pole.filter((b) => !b[2] && !M.VARIANTS.pole.some((v) => v[0] === b[0])).map((b) => [b[0], b[1], null])];
+                let best = null;
+                for (const [pz, w, k] of pool) {
+                  if (!POSE[pz]) continue;
+                  const y = tipY(pz, L); if (y == null) continue;
+                  const d = Math.abs(y - want) + (K._varied && k !== kind ? 8 : 0) + (pz === prevPz ? 5 : 0);
+                  if (!best || d < best.d - 1e-6) best = { pz, w, d };
+                }
+                if (best && best.pz !== raw) { out.pose = best.pz; out.wind = best.w; ch = true; }
+              }
+            }
+            if (typeof out.pose === "string") {
+              const v = M.hookPose(out.pose, L);
+              if (v !== out.pose) {
+                out.pose = v; ch = true;
+                if (K._sp) { const base = v.split("~")[0]; try { out._sp = M.strikePoint(v, M.famKind(M.FAMILY_OF[base] || "pole"), L); } catch (e) { /* keep */ } }
+              }
+            }
+            if (K.tool === full0 || K.tool === wFull) { out.tool = L; ch = true; }
+            if (K._len === full0 || K._len === wFull) { out._len = L; ch = true; }
+            if (ch) A.do[i] = { ...q, strike: out };
+            if (typeof out.pose === "string") prevPz = out.pose.split("~")[0];
+          }
+        }
+      }
+      if (H2_E029CQB && H2_E029CQB.pre) {
+        const pre0 = H2_E029CQB.pre;
+        H2_E029CQB.pre = function (S) { const r = pre0.call(this, S); hookPole44(S); return r; };
+      }
+    }
+
+    // ================================================================ 2. GAIT `balance_walk`
+    if (CYCLE.balance_walk && !GAIT.balance_walk) {
+      let travel = 0, prev = null;
+      for (let k = 0; k <= 240; k++) {
+        const J = H.joints(CYCLE.balance_walk(k / 240));
+        if (prev) for (const i of [0, 1]) travel += Math.max(0, prev[i] - J.foot[i][0]);
+        prev = [J.foot[0][0], J.foot[1][0]];
+      }
+      GAIT.balance_walk = { stride: (travel > 5 ? travel : 44) * REF_S, cyc: "balance_walk" };
+      SPEED.balance_walk = 36;
+      if (typeof RAMP_GAITS !== "undefined") RAMP_GAITS.balance_walk = 0.4;
+    }
+
+    // ================================================================ 3. Internal FX overlay (`__e44a_fx`: dust puffs, unwinding ribbon + bite crescent, pole drop)
+    OBJ.__e44a_fx = {
+      make(g) {
+        return {
+          G: el("g", {}, g),
+          puffs: Array.from({ length: 16 }, () => el("circle", { fill: "#d8d4ca", stroke: INK, "stroke-width": 0.6, opacity: 0 }, g)),
+          ribI: el("path", { fill: "none", stroke: INK, "stroke-linecap": "round", opacity: 0 }, g),
+          ribW: el("path", { fill: "none", stroke: "#f2efe6", "stroke-linecap": "round", opacity: 0 }, g),
+          mitt: el("circle", { fill: "#f2efe6", stroke: INK, opacity: 0 }, g),
+          mark: el("path", { fill: "none", stroke: "#24272c", "stroke-linecap": "round", opacity: 0 }, g),
+        };
+      },
+      draw(E, o, t, on, S) {
+        S = S || o._stage;
+        if (!on || !S) {
+          E.puffs.forEach((p) => p.setAttribute("opacity", 0));
+          E.ribI.setAttribute("opacity", 0); E.ribW.setAttribute("opacity", 0);
+          E.mitt.setAttribute("opacity", 0); E.mark.setAttribute("opacity", 0);
+          return;
+        }
+        if (!E._ad) { E._ad = true; const ob = S.objs.find((x) => x.E === E); if (ob) ob.sortable = true; }
+        o._z = 9999;
+        // (a) dust bursts (plant_brace catch, stair_slide / endOverEnd bounces)
+        let pi = 0;
+        for (const B of o.bursts || []) {
+          const dt = t - B.t;
+          if (dt < 0 || dt > (B.dur || 0.55)) continue;
+          const u = dt / (B.dur || 0.55), n = Math.min(4, E.puffs.length - pi);
+          for (let k = 0; k < n; k++) {
+            const p = E.puffs[pi++], ang = (B.ang0 || 0) + (k - 1.5) * 0.62, dist = (B.r0 || 4) + (B.spread || 22) * Math.sqrt(u) * (0.75 + 0.2 * k);
+            p.setAttribute("cx", f44(B.x + Math.cos(ang) * dist));
+            p.setAttribute("cy", f44(B.y + Math.sin(ang) * dist * 0.65 - 6 * u));
+            p.setAttribute("r", f44((B.sz || 4.5) * (0.6 + 0.9 * u)));
+            p.setAttribute("fill", B.col || "#d8d4ca");
+            p.setAttribute("opacity", f44_3((1 - u) * (B.op ?? 0.62)));
+          }
+        }
+        while (pi < E.puffs.length) E.puffs[pi++].setAttribute("opacity", 0);
+
+        // (b) unwind_bandage visual overlay (mitt -> unwinding white cloth ribbon -> dark cartoon bite crescent)
+        const U = o.unwind;
+        if (!U || !S.actors[U.actor] || t < U.t0) {
+          E.ribI.setAttribute("opacity", 0); E.ribW.setAttribute("opacity", 0);
+          E.mitt.setAttribute("opacity", 0); E.mark.setAttribute("opacity", 0);
+          return;
+        }
+        const A = S.actors[U.actor], ta = aClock(A, t), st = actorState(A, ta, S.plate, 1), J = actorJoints(A, st, ta, 1);
+        if (!J || !J.hand || !Number.isFinite(st.x)) return;
+        const hs = hsOf44(A, st), fc = st.face === -1 ? -1 : 1;
+        const wp = (p) => [st.x + fc * p[0] * hs, st.y + p[1] * hs];
+        const hi = U.idx, oi = 1 - hi, hW = wp(J.hand[hi]), eW = wp(J.elbow[hi]), hO = wp(J.hand[oi]);
+        const u = clamp((t - U.t0) / U.dur, 0, 1), splitU = 0.62;
+        o._z = st.y + 1.5;
+        if (u < splitU) {
+          // shrinking white mitt on the hurt hand while the other hand circles & pulls the white bandage tail
+          const k = 1 - 0.45 * (u / splitU);
+          E.mitt.setAttribute("cx", f44(hW[0])); E.mitt.setAttribute("cy", f44(hW[1]));
+          E.mitt.setAttribute("r", f44(2.7 * k * hs)); E.mitt.setAttribute("stroke-width", f44(0.9 * hs));
+          E.mitt.setAttribute("opacity", 1);
+          const sag = 8 * hs * (u / splitU), mid = [(hW[0] + hO[0]) / 2, (hW[1] + hO[1]) / 2 + sag], tail = [hO[0] + fc * 1.5 * hs, hO[1] + (6 + 10 * (u / splitU)) * hs];
+          const d = `M${P44(hW)} Q${P44(mid)} ${P44(hO)} L${P44(tail)}`;
+          E.ribI.setAttribute("d", d); E.ribI.setAttribute("stroke-width", f44(2.5 * hs)); E.ribI.setAttribute("opacity", 1);
+          E.ribW.setAttribute("d", d); E.ribW.setAttribute("stroke-width", f44(1.4 * hs)); E.ribW.setAttribute("opacity", 1);
+          E.mark.setAttribute("opacity", 0);
+        } else {
+          // mitt off: loose unwound white strip hangs from the other hand; dark cartoon bite crescent shows on bare wrist/back of hand
+          E.mitt.setAttribute("opacity", 0);
+          const fadeTail = t > U.t0 + U.dur + 1.6 ? Math.max(0, 1 - (t - (U.t0 + U.dur + 1.6)) / 0.5) : 1;
+          const sw = Math.sin(t * 5.2) * 2.2 * hs;
+          const d = `M${P44(hO)} Q${P44([hO[0] + sw * 0.5, hO[1] + 9 * hs])} ${P44([hO[0] + sw, hO[1] + 17 * hs])}`;
+          E.ribI.setAttribute("d", d); E.ribI.setAttribute("stroke-width", f44(2.4 * hs)); E.ribI.setAttribute("opacity", f44_3(fadeTail));
+          E.ribW.setAttribute("d", d); E.ribW.setAttribute("stroke-width", f44(1.35 * hs)); E.ribW.setAttribute("opacity", f44_3(fadeTail));
+          if (U.mark !== false) {
+            const dx = hW[0] - eW[0], dy = hW[1] - eW[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+            const mc = [hW[0] - ux * 1.1 * hs, hW[1] - uy * 1.1 * hs], r = 1.65 * hs;
+            const p0 = [mc[0] - nx * r, mc[1] - ny * r], p1 = [mc[0] + nx * r, mc[1] + ny * r], pm = [mc[0] + ux * r * 0.95, mc[1] + uy * r * 0.95];
+            E.mark.setAttribute("d", `M${P44(p0)} Q${P44(pm)} ${P44(p1)}`);
+            E.mark.setAttribute("stroke-width", f44(Math.max(1.1, 0.95 * hs)));
+            E.mark.setAttribute("opacity", 0.92);
+          } else E.mark.setAttribute("opacity", 0);
+        }
+      },
+    };
+    { const v = OBJ.__e44a_fx; delete OBJ.__e44a_fx; Object.defineProperty(OBJ, "__e44a_fx", { value: v, enumerable: false, configurable: true, writable: true }); }
+
+    // ================================================================ 4. OBJ `mattress_roll` (strapped shelter mattress drill target, sh_s3_032)
+    OBJ.mattress_roll = {
+      make(g, o) {
+        const col = o.color || "#6d767e", stp = o.stripe || "#4a525a", str = o.strap || "#3a3228";
+        const E = { G: el("g", {}, g) };
+        E.sh = el("ellipse", { fill: "#000", opacity: 0.22 }, E.G);
+        E.B = el("g", {}, E.G);
+        E.body = el("path", { fill: col, stroke: INK, "stroke-linejoin": "round" }, E.B);
+        E.stripes = el("path", { fill: "none", stroke: stp, "stroke-linecap": "round", opacity: 0.65 }, E.B);
+        E.top = el("ellipse", { fill: H.shadeOf ? H.shadeOf(col, 1.14) : "#808991", stroke: INK }, E.B);
+        E.spiral = el("path", { fill: "none", stroke: INK, "stroke-linecap": "round", opacity: 0.75 }, E.B);
+        E.straps = el("path", { fill: "none", stroke: str, "stroke-linecap": "butt" }, E.B);
+        E.strapInk = el("path", { fill: "none", stroke: INK, "stroke-linecap": "butt", opacity: 0.7 }, E.B);
+        E.chalk = el("path", { fill: "none", stroke: "#ece9de", "stroke-linecap": "round", opacity: 0.85 }, E.B);
+        E.puffs = Array.from({ length: 6 }, () => el("circle", { fill: "#dfdacf", stroke: INK, "stroke-width": 0.5, opacity: 0 }, E.G));
+        return E;
+      },
+      draw(E, o, t, on, S) {
+        S = S || o._stage;
+        E.G.setAttribute("opacity", on ? 1 : 0);
+        if (!on || !S) return;
+        if (!E._ad) { E._ad = true; const ob = S.objs.find((x) => x.E === E); if (ob) ob.sortable = true; }
+        const s = o.s || scaleAt(S.plate, o.y, o.x) * (o.scale || 1), f = o.face === -1 ? -1 : 1;
+        const hw = (o.w ?? 12.5) * s, hh = (o.h ?? 72) * s, ry = hw * 0.34;
+        const hits = o._allHits44 || o.hits || [];
+        let rock = o.tilt || 0, dent = 0, activeDt = -1;
+        for (const ht of hits) {
+          const dt = t - ht;
+          if (dt >= 0 && dt < 0.45) {
+            const env = Math.exp(-7.5 * dt);
+            rock += f * 9.5 * env * Math.sin(dt * 24);
+            dent = Math.max(dent, 3.6 * s * env * Math.max(0, Math.sin(dt * 22)));
+            if (activeDt < 0 || dt < activeDt) activeDt = dt;
+          }
+        }
+        o._z = o.z ?? o.y + 0.5;
+        E.sh.setAttribute("cx", f44(o.x)); E.sh.setAttribute("cy", f44(o.y + 1.2 * s));
+        E.sh.setAttribute("rx", f44(hw * 1.18)); E.sh.setAttribute("ry", f44(ry * 1.15));
+        E.B.setAttribute("transform", `translate(${P44([o.x, o.y])}) rotate(${f44(rock)})`);
+        // cylinder body with slight jab indent on near side (`-f * hw`)
+        const dx = -f * dent, ym = -hh * 0.58;
+        const L0 = f > 0 ? [-hw + dent, -hh] : [-hw, -hh], R0 = f > 0 ? [hw, -hh] : [hw - dent, -hh];
+        const dBody = f > 0
+          ? `M${f44(-hw)},${f44(-hh)} L${f44(-hw)},${f44(ym - 8 * s)} Q${f44(-hw - dx)},${f44(ym)} ${f44(-hw)},${f44(ym + 8 * s)} L${f44(-hw)},0 C${f44(-hw)},${f44(ry)} ${f44(hw)},${f44(ry)} ${f44(hw)},0 L${f44(hw)},${f44(-hh)} Z`
+          : `M${f44(-hw)},${f44(-hh)} L${f44(-hw)},0 C${f44(-hw)},${f44(ry)} ${f44(hw)},${f44(ry)} ${f44(hw)},0 L${f44(hw)},${f44(ym + 8 * s)} Q${f44(hw - dx)},${f44(ym)} ${f44(hw)},${f44(ym - 8 * s)} L${f44(hw)},${f44(-hh)} Z`;
+        E.body.setAttribute("d", dBody); E.body.setAttribute("stroke-width", f44(Math.max(1.1, 1.15 * s)));
+        let stD = "";
+        for (const k of [-0.62, -0.22, 0.22, 0.62]) {
+          const sx = hw * k;
+          stD += `M${f44(sx)},${f44(-hh + ry * 0.7)} L${f44(sx)},${f44(-ry * 0.4)} `;
+        }
+        E.stripes.setAttribute("d", stD); E.stripes.setAttribute("stroke-width", f44(Math.max(0.6, 0.65 * s)));
+        E.top.setAttribute("cx", "0"); E.top.setAttribute("cy", f44(-hh));
+        E.top.setAttribute("rx", f44(hw)); E.top.setAttribute("ry", f44(ry));
+        E.top.setAttribute("stroke-width", f44(Math.max(1.0, 1.05 * s)));
+        // spiral mattress roll line on top
+        E.spiral.setAttribute("d", `M0,${f44(-hh)} C${f44(hw * 0.35)},${f44(-hh - ry * 0.35)} ${f44(hw * 0.55)},${f44(-hh + ry * 0.35)} 0,${f44(-hh + ry * 0.5)} C${f44(-hw * 0.6)},${f44(-hh + ry * 0.45)} ${f44(-hw * 0.65)},${f44(-hh - ry * 0.55)} ${f44(hw * 0.4)},${f44(-hh - ry * 0.55)}`);
+        E.spiral.setAttribute("stroke-width", f44(Math.max(0.6, 0.65 * s)));
+        // two cinch straps at 0.28 and 0.74 height
+        let spD = "";
+        for (const yf of [0.26, 0.74]) {
+          const sy = -hh * yf;
+          spD += `M${f44(-hw * 1.02)},${f44(sy)} C${f44(-hw * 0.5)},${f44(sy + ry * 0.7)} ${f44(hw * 0.5)},${f44(sy + ry * 0.7)} ${f44(hw * 1.02)},${f44(sy)} `;
+        }
+        E.strapInk.setAttribute("d", spD); E.strapInk.setAttribute("stroke-width", f44(Math.max(2.2, 2.8 * s)));
+        E.straps.setAttribute("d", spD); E.straps.setAttribute("stroke-width", f44(Math.max(1.3, 1.7 * s)));
+        // chalk target X at chest height
+        const cx = -f * hw * 0.35, cy = -hh * 0.58, cr = 3.8 * s;
+        E.chalk.setAttribute("d", `M${f44(cx - cr)},${f44(cy - cr)} L${f44(cx + cr)},${f44(cy + cr)} M${f44(cx + cr)},${f44(cy - cr)} L${f44(cx - cr)},${f44(cy + cr)}`);
+        E.chalk.setAttribute("stroke-width", f44(Math.max(1.0, 1.15 * s)));
+        // dust puffs on impact
+        if (activeDt >= 0 && activeDt < 0.38) {
+          const u = activeDt / 0.38, px0 = o.x - f * hw, py0 = o.y - hh * 0.58;
+          E.puffs.forEach((p, k) => {
+            const ang = (f > 0 ? Math.PI : 0) + (k - 2.5) * 0.45, r = (3 + 18 * Math.sqrt(u)) * s;
+            p.setAttribute("cx", f44(px0 + Math.cos(ang) * r));
+            p.setAttribute("cy", f44(py0 + Math.sin(ang) * r * 0.7 - 4 * u * s));
+            p.setAttribute("r", f44((2.2 + 3.4 * u) * s));
+            p.setAttribute("opacity", f44_3(0.68 * (1 - u)));
+          });
+        } else E.puffs.forEach((p) => p.setAttribute("opacity", 0));
+      },
+    };
+
+    // ================================================================ 5. OBJ `well_drop` (depth-shrinking fall: Day 30 stairwell pole & Day 55 warehouse ash tube)
+    OBJ.well_drop = {
+      make(g, o) {
+        const it = typeof o.prop === "string" ? { type: o.prop } : { ...(o.prop || { type: "ranging_pole" }) };
+        delete it.lying;
+        const E = { G: el("g", {}, g), P: el("g", { opacity: 0 }, g), FX: el("g", {}, g), it };
+        (H.PROPS[it.type] || H.PROPS.ranging_pole)(E.P, it);
+        E.sparks = Array.from({ length: 4 }, () => el("path", { fill: "none", stroke: "#ffd87a", "stroke-width": 1.6, "stroke-linecap": "round", opacity: 0 }, E.FX));
+        E.cloud = Array.from({ length: 8 }, () => el("circle", { opacity: 0 }, E.FX));
+        return E;
+      },
+      draw(E, o, t, on, S) {
+        S = S || o._stage;
+        E.G.setAttribute("opacity", on ? 1 : 0);
+        if (!on || !S || t < (o.at ?? 0)) {
+          E.P.setAttribute("opacity", 0);
+          E.sparks.forEach((p) => p.setAttribute("opacity", 0));
+          E.cloud.forEach((p) => p.setAttribute("opacity", 0));
+          return;
+        }
+        const from = o.from || [960, 260], to = o.to || [960, 860], dur = Math.max(0.2, o.dur ?? 1.6);
+        const s0 = o.s0 ?? scaleAt(S.plate, from[1], from[0]), s1 = o.s1 ?? 0.18;
+        const tau = t - (o.at ?? 0), u = clamp(tau / dur, 0, 1);
+        const uGrav = u * u, uDepth = 1 - Math.pow(1 - u, 1.85);
+        const rh = o.railHit === true ? 0.28 : (typeof o.railHit === "number" ? o.railHit : null);
+        // optional rail ricochet kink in x & spin when catching on the spiral stair rail
+        let x = lerp(from[0], to[0], u), y = lerp(from[1], to[1], uGrav);
+        if (rh != null && u > rh) {
+          const w = Math.sin(Math.PI * clamp((u - rh) / Math.max(0.1, 1 - rh), 0, 1));
+          x += 16 * s0 * w;
+        }
+        const sNow = lerp(s0, s1, uDepth);
+        const spinTot = o.spin ?? 420, ang = (o.angle0 || -24) + spinTot * (rh != null && u > rh ? rh + (u - rh) * 1.35 : u);
+        const puffKind = o.puff === undefined ? "ash" : o.puff;
+        const vanish = o.vanish !== undefined ? !!o.vanish : (puffKind === "smoke" || s1 < 0.2);
+        const after = tau - dur;
+
+        if (u < 1) {
+          E.P.setAttribute("opacity", vanish && u > 0.82 ? f44_3((1 - u) / 0.18) : 1);
+          E.P.setAttribute("transform", `translate(${P44([x, y])}) rotate(${f44(ang)}) scale(${f44_3(sNow)})`);
+        } else if (!vanish) {
+          const lieAng = 88 + ((Math.round(spinTot / 180) % 2) * 180);
+          E.P.setAttribute("opacity", 1);
+          E.P.setAttribute("transform", `translate(${P44([to[0], to[1]])}) rotate(${f44(lieAng)}) scale(${f44_3(s1)})`);
+        } else {
+          E.P.setAttribute("opacity", 0);
+        }
+
+        // rail-clang sparks around `rh * dur`
+        if (rh != null) {
+          const dtR = tau - rh * dur;
+          if (dtR >= 0 && dtR < 0.26) {
+            const q = dtR / 0.26, rx = lerp(from[0], to[0], rh), ry = lerp(from[1], to[1], rh * rh);
+            E.sparks.forEach((sp, k) => {
+              const a = (-0.9 + k * 0.65), r0 = (4 + 22 * q) * s0, r1 = r0 + 6 * s0;
+              sp.setAttribute("d", `M${f44(rx + Math.cos(a) * r0)},${f44(ry + Math.sin(a) * r0)} L${f44(rx + Math.cos(a) * r1)},${f44(ry + Math.sin(a) * r1)}`);
+              sp.setAttribute("opacity", f44_3(1 - q));
+            });
+          } else E.sparks.forEach((sp) => sp.setAttribute("opacity", 0));
+        } else E.sparks.forEach((sp) => sp.setAttribute("opacity", 0));
+
+        // landing puff ("ash" dark soot plume | "smoke" pale grey swirl)
+        if (puffKind && after >= 0 && after < 1.1) {
+          const q = after / 1.1, isAsh = puffKind === "ash";
+          const col = isAsh ? "#23252a" : "#8b9098", strokeCol = isAsh ? "#111215" : "none";
+          E.cloud.forEach((c, k) => {
+            const side = (k % 2 ? 1 : -1) * (0.35 + (k >> 1) * 0.36);
+            const cx = to[0] + side * 44 * Math.max(0.25, s1 * 2.2) * Math.sqrt(q);
+            const cy = to[1] - (6 + (k % 3) * 8) * Math.max(0.25, s1 * 2.2) * q;
+            const r = (5 + k * 1.8 + 16 * q) * Math.max(0.28, s1 * 2.1);
+            c.setAttribute("cx", f44(cx)); c.setAttribute("cy", f44(cy)); c.setAttribute("r", f44(r));
+            c.setAttribute("fill", col); c.setAttribute("stroke", strokeCol); c.setAttribute("stroke-width", isAsh ? "0.7" : "0");
+            c.setAttribute("opacity", f44_3((isAsh ? 0.78 : 0.45) * (1 - q)));
+          });
+        } else E.cloud.forEach((c) => c.setAttribute("opacity", 0));
+      },
+    };
+
+    // ================================================================ 6. OBJ `stretcher_floor` (static floor stretcher + lying wounded rider, sh_s3_088)
+    const strScale44 = (o, S) => o.s || scaleAt(S.plate, o.y, o.x) * (o.scale || 1);
+    OBJ.stretcher_floor = {
+      make(g, o) {
+        const col = o.color || "#5e6b54", poleCol = o.pole || "#8a9198";
+        const E = { G: el("g", {}, g), F: el("g", {}, null), col, poleCol };
+        E.sh = el("ellipse", { fill: "#000", opacity: 0.24 }, E.G);
+        E.legsB = el("path", { fill: "none", stroke: INK, "stroke-linecap": "round", "stroke-linejoin": "round" }, E.G);
+        E.poleB_i = el("path", { fill: "none", stroke: INK, "stroke-linecap": "round" }, E.G);
+        E.poleB_c = el("path", { fill: "none", stroke: poleCol, "stroke-linecap": "round" }, E.G);
+        E.bed = el("path", { fill: col, stroke: INK, "stroke-linejoin": "round" }, E.G);
+        E.pillow = el("path", { fill: o.pillow || "#d8d4c8", stroke: INK, "stroke-linejoin": "round" }, E.G);
+        // front layer (drawn over the lying rider: blanket + near stretcher pole + near stirrup feet)
+        E.blank = el("path", { stroke: INK, "stroke-linejoin": "round" }, E.F);
+        E.fold = el("path", { stroke: INK, "stroke-linejoin": "round" }, E.F);
+        E.legsF = el("path", { fill: "none", stroke: INK, "stroke-linecap": "round", "stroke-linejoin": "round" }, E.F);
+        E.poleF_i = el("path", { fill: "none", stroke: INK, "stroke-linecap": "round" }, E.F);
+        E.poleF_c = el("path", { fill: "none", stroke: poleCol, "stroke-linecap": "round" }, E.F);
+        return E;
+      },
+      seat(o, sk, t, S) {
+        S = S || o._stage;
+        const s = strScale44(o, S), f = o.face === -1 ? -1 : 1, ang = o.angle || 0;
+        // `lie_back` places feet at root [0,0] and head at ~[-89, +2]: shift root to foot end (+38) & lift (-12.5) + 4 deg pillow incline!
+        const ca = Math.cos(ang * D2R), sa = Math.sin(ang * D2R);
+        const rx = o.x + f * 38 * s * ca, ry = o.y + f * 38 * s * sa - 12.2 * s;
+        return { x: rx, y: ry, face: f, s: s * 0.90, z: o.z ?? o.y, rot: ang + f * 4.5, pose: "lie_back" };
+      },
+      seatCur(o, A, cur, t, S, p) {
+        cur.rideS = p.s / ((A.spec && A.spec.height) || 1);
+        if (!A.do || !A.do.some((s2) => s2.pose && s2.t <= t)) cur.pose = p.pose;
+        if (!cur.expr && (!A.do || !A.do.some((s2) => s2.expr && s2.t <= t))) cur.expr = { eyes: "tired", mouth: "flat" };
+      },
+      draw(E, o, t, on, S) {
+        S = S || o._stage;
+        E.G.setAttribute("opacity", on ? 1 : 0);
+        E.F.setAttribute("opacity", on ? 1 : 0);
+        if (!on || !S) return;
+        if (S.front && E.F.parentNode !== S.front) { try { S.front.appendChild(E.F); } catch (e) { /* headless */ } }
+        if (!E._ad) { E._ad = true; const ob = S.objs.find((x) => x.E === E); if (ob) ob.sortable = true; }
+        const s = strScale44(o, S), f = o.face === -1 ? -1 : 1, ang = o.angle || 0;
+        o._z = (o.z ?? o.y) - 0.5; // canvas sorts right under its rider; E.F sorts in S.front over the rider
+        const tr = `translate(${P44([o.x, o.y])}) rotate(${f44(ang)}) scale(${f44_3(f * s)},${f44_3(s)})`;
+        E.G.setAttribute("transform", tr);
+        E.F.setAttribute("transform", tr);
+        // local stretcher coords (units, origin = floor centre under stretcher, head on -x [-52], feet on +x [+50] matching lie_back face=1)
+        E.sh.setAttribute("cx", "0"); E.sh.setAttribute("cy", "1.2");
+        E.sh.setAttribute("rx", "62"); E.sh.setAttribute("ry", "6.5");
+        // far pole at y = -9.5, near pole at y = -3.8
+        E.legsB.setAttribute("d", "M-45,-9.5 L-43,-3.2 L-38,-3.2 L-36,-9.5 M36,-9.5 L38,-3.2 L43,-3.2 L45,-9.5");
+        E.legsB.setAttribute("stroke-width", "1.8");
+        E.poleB_i.setAttribute("d", "M-63,-9.5 L61,-9.5"); E.poleB_i.setAttribute("stroke-width", "3.2");
+        E.poleB_c.setAttribute("d", "M-63,-9.5 L61,-9.5"); E.poleB_c.setAttribute("stroke-width", "1.8");
+        E.bed.setAttribute("d", "M-52,-9.5 L50,-9.5 L52,-3.8 Q0,-1.8 -50,-3.8 Z");
+        E.bed.setAttribute("stroke-width", "1.1");
+        if (o.pillow !== false) {
+          E.pillow.setAttribute("d", "M-49,-9.2 Q-40,-14.2 -30,-9.0 Q-39,-4.8 -48,-5.2 Z");
+          E.pillow.setAttribute("stroke-width", "0.95");
+        } else E.pillow.setAttribute("d", "");
+
+        if (o.blanket !== false) {
+          const bCol = typeof o.blanket === "string" ? o.blanket : "#4b535d";
+          const fCol = H.shadeOf ? H.shadeOf(bCol, 1.24) : "#656f7b";
+          // covers torso to shins (-24 .. +44), leaving head & shoulders visible on the pillow
+          E.blank.setAttribute("d", "M-24,-15.6 C-8,-16.8 18,-14.8 44,-11.0 L46,-2.2 L-23,-2.2 Z");
+          E.blank.setAttribute("fill", bCol); E.blank.setAttribute("stroke-width", "1.1");
+          E.fold.setAttribute("d", "M-24,-15.6 L-20,-15.7 L-19,-2.2 L-23,-2.2 Z");
+          E.fold.setAttribute("fill", fCol); E.fold.setAttribute("stroke-width", "0.85");
+        } else {
+          E.blank.setAttribute("d", ""); E.fold.setAttribute("d", "");
+        }
+        E.legsF.setAttribute("d", "M-44,-3.8 L-42,0.4 L-37,0.4 L-35,-3.8 M35,-3.8 L37,0.4 L42,0.4 L44,-3.8");
+        E.legsF.setAttribute("stroke-width", "2.1");
+        E.poleF_i.setAttribute("d", "M-64,-3.8 L62,-3.8"); E.poleF_i.setAttribute("stroke-width", "3.5");
+        E.poleF_c.setAttribute("d", "M-64,-3.8 L62,-3.8"); E.poleF_c.setAttribute("stroke-width", "2.0");
+      },
+    };
+
+    // ================================================================ 7. OBJ `plaque` (green-aged 1942 bronze shelter plaque, sh_s10_024–025)
+    OBJ.plaque = {
+      make(g, o) {
+        const col = o.color || "#364b3f", rim = o.rim || "#587363", tc = o.textColor || "#c3d4c7";
+        const rows = Array.isArray(o.lines) ? o.lines : String(o.lines || "PUBLIC SHELTER NO. 2\n1942").split(/\n/);
+        const E = { G: el("g", {}, g), rows };
+        E.outer = el("path", { fill: rim, stroke: INK, "stroke-width": 2.4, "stroke-linejoin": "round" }, E.G);
+        E.inner = el("path", { fill: col, stroke: INK, "stroke-width": 1.5, "stroke-linejoin": "round" }, E.G);
+        E.patina = el("path", { fill: "none", stroke: "#6c8c79", "stroke-width": 1.6, "stroke-linecap": "round", opacity: 0.42 }, E.G);
+        E.rivets = [0, 1, 2, 3].map(() => el("circle", { fill: "#7d9686", stroke: INK, "stroke-width": 1.1 }, E.G));
+        E.TG = el("g", {}, E.G);
+        E.texts = rows.map((r) => {
+          const tx = el("text", {
+            "text-anchor": "middle", "font-family": "IBM Plex Mono, Georgia, serif",
+            "font-weight": 700, fill: tc, "letter-spacing": "1.2"
+          }, E.TG);
+          tx.textContent = r;
+          return tx;
+        });
+        return E;
+      },
+      draw(E, o, t, on) {
+        E.G.setAttribute("opacity", on ? 1 : 0);
+        if (!on) return;
+        let q = o.quad;
+        if (!Array.isArray(q) || q.length !== 4) {
+          const cx = o.x ?? 960, cy = o.y ?? 540, hw = (o.w ?? 360) / 2, hh = (o.h ?? 150) / 2;
+          q = [[cx - hw, cy - hh], [cx + hw, cy - hh], [cx + hw, cy + hh], [cx - hw, cy + hh]];
+        }
+        const bilerp = (u, v) => {
+          const top = L2_44(q[0], q[1], u), bot = L2_44(q[3], q[2], u);
+          return L2_44(top, bot, v);
+        };
+        const poly = (pts) => pts.map((p, i) => (i ? "L" : "M") + P44(p)).join(" ") + " Z";
+        E.outer.setAttribute("d", poly(q));
+        const iq = [bilerp(0.045, 0.09), bilerp(0.955, 0.09), bilerp(0.955, 0.91), bilerp(0.045, 0.91)];
+        E.inner.setAttribute("d", poly(iq));
+        if (o.verdigris !== false) {
+          E.patina.setAttribute("d", `M${P44(bilerp(0.12, 0.12))} L${P44(bilerp(0.12, 0.36))} M${P44(bilerp(0.86, 0.12))} L${P44(bilerp(0.86, 0.30))}`);
+        } else E.patina.setAttribute("d", "");
+        const rPos = [[0.085, 0.17], [0.915, 0.17], [0.915, 0.83], [0.085, 0.83]];
+        const wPx = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) || 300;
+        const hPx = Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1]) || 120;
+        const rr = o.rivets === false ? 0 : Math.max(2.2, Math.min(6.5, hPx * 0.038));
+        E.rivets.forEach((rv, i) => {
+          const c = bilerp(rPos[i][0], rPos[i][1]);
+          rv.setAttribute("cx", f44(c[0])); rv.setAttribute("cy", f44(c[1])); rv.setAttribute("r", f44(rr));
+        });
+        const mid = bilerp(0.5, 0.5), topM = bilerp(0.5, 0), rightM = bilerp(1, 0.5);
+        const ux = (rightM[0] - mid[0]) * 2, uy = (rightM[1] - mid[1]) * 2;
+        const vx = (mid[0] - topM[0]) * 2, vy = (mid[1] - topM[1]) * 2;
+        E.TG.setAttribute("transform", `matrix(${f44_3(ux / wPx)},${f44_3(uy / wPx)},${f44_3(vx / hPx)},${f44_3(vy / hPx)},${f44(mid[0])},${f44(mid[1])})`);
+        const n = E.texts.length, maxLen = Math.max(6, ...E.rows.map((r) => r.length));
+        const sz = o.size ?? Math.min((hPx * 0.54) / Math.max(1, n), (wPx * 1.28) / maxLen);
+        E.texts.forEach((tx, i) => {
+          tx.setAttribute("x", "0");
+          tx.setAttribute("y", f44(sz * 0.35 + (i - (n - 1) / 2) * sz * 1.28));
+          tx.setAttribute("font-size", f44(sz));
+        });
+      },
+    };
+
+    // ================================================================ 8. Mount Pre / Post, actorState wrapper, onJoints & onFrame hooks
+    const holeBoxOf44 = (S, h) => {
+      if (Array.isArray(h) && h.length === 4 && typeof h[0] === "number") return h;
+      const pm = plateMeta(S.plate) || {};
+      const q = (Array.isArray(h) && Array.isArray(h[0])) ? h
+        : (pm.doors && pm.doors[h] && pm.doors[h].quad) || (pm.obstacles && pm.obstacles[h] && pm.obstacles[h].quad);
+      if (Array.isArray(q) && q.length >= 3) {
+        const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
+        return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      }
+      return [860, 420, 1060, 760];
+    };
+
+    function ensureFx44(S) {
+      if (S._fx44) return S._fx44;
+      const o = { type: "__e44a_fx", id: `__e44a_fx_${++uid44}`, bursts: [] };
+      hid44(o, "_stage", S);
+      const g = el("g", {});
+      if (S.actorsG) S.actorsG.appendChild(g);
+      const E = OBJ.__e44a_fx.make(g, o);
+      S.objs.push({ o, g, E, sortable: true });
+      return hid44(S, "_fx44", o);
+    }
+
+    function pre44(S) {
+      // (a) stretcher_floor auto-rider wiring + well_drop / mattress_roll foley & auto-hits
+      for (const ob of S.objs || []) {
+        const o = ob.o; if (!o) continue;
+        if (o.type === "stretcher_floor") {
+          if (!o.id) o.id = `str44_${++uid44}`;
+          if (o.rider && S.actors[o.rider] && !S.actors[o.rider].ride) {
+            const R = S.actors[o.rider];
+            R.ride = o.id; R.seat = R.seat || "lie";
+          }
+        } else if (o.type === "well_drop") {
+          const at = o.at ?? 0, dur = Math.max(0.2, o.dur ?? 1.6);
+          const rh = o.railHit === true ? 0.28 : (typeof o.railHit === "number" ? o.railHit : null);
+          if (rh != null) ev44(S).push({ T: at + rh * dur, g: "grate-clang", vol: 0.6, x: (o.from || [960])[0], why: "falling prop clangs on stair rail" });
+          if (o.puff !== false) ev44(S).push({ T: at + dur, g: o.puff === "smoke" ? "fall-soft" : "bale-thud", vol: 0.42, x: (o.to || [960])[0], why: "dropped prop lands below" });
+        } else if (o.type === "mattress_roll") {
+          const auto = [];
+          if (o.autoHits !== false) {
+            for (const A of S.list || []) for (const q of A.do || []) {
+              if (q && q.strike && !q.strike.target && Math.abs(posBefore(A, q.t)[0] - o.x) < 280) auto.push(q.t);
+            }
+          }
+          const all = [...(o.hits || []), ...auto].sort((a, b) => a - b);
+          hid44(o, "_allHits44", all);
+          for (const ht of all) ev44(S).push({ T: ht, g: "bale-thud", vol: 0.55, x: o.x, why: "pole jab hits strapped mattress" });
+        }
+      }
+
+      // (b) z_seat_claw: auto cab_belt + seated kill slump (`sit_slump`) on lethal blows
+      const seatZ = new Set();
+      for (const A of S.list || []) {
+        if (!A) continue;
+        const hasSeatClaw = A.pose === "z_seat_claw" || A.cycle === "z_seat_claw" || (A.do || []).some((q) => q && (q.pose === "z_seat_claw" || q.cycle === "z_seat_claw"));
+        if (!hasSeatClaw) continue;
+        seatZ.add(A.key);
+        hid44(A, "_cabBelt44", true);
+        // ensure figure has a `cab_belt` body visual if not already declared in cast
+        if (A.F && !A.F._cb44 && H.BODY && H.BODY.cab_belt) {
+          const gB = el("g", {}, A.F.body || A.F.g);
+          const mk = H.BODY.cab_belt.make(A.F, { always: true }, gB);
+          (A.F.hooks ||= []).push((view, J, st) => H.BODY.cab_belt.draw(mk, J, { always: true }, st));
+          hid44(A.F, "_cb44", true);
+        }
+      }
+      if (seatZ.size) {
+        for (const A of S.list || []) for (const q of A.do || []) {
+          if (q && q.strike && seatZ.has(q.strike.target) && q.strike.weight === "kill") {
+            const Z = S.actors[q.strike.target];
+            q.strike = { ...q.strike, down: false, hit: { ...(q.strike.hit || {}), push: 0, pose: "sit_slump" } };
+            if (Z) {
+              Z.do = [...(Z.do || []), {
+                t: +(q.t + 0.06).toFixed(3), pose: "sit_slump", cycle: null, blend: 0.2,
+                expr: { eyes: "closed", mouth: "none", noBlink: true }
+              }].sort(byT44);
+            }
+          }
+        }
+      }
+
+      // (c) Actor steps: `plant_brace`, `pass_hole`, `unwind_bandage`, `stair_slide`, `tumble { endOverEnd }`
+      for (const A of S.list || []) {
+        if (!A || !Array.isArray(A.do)) continue;
+        const hasStep = A.do.some((q) => q && (q.plant_brace || q.pass_hole || q.unwind_bandage || q.stair_slide || (q.tumble && q.tumble.endOverEnd)));
+        if (!hasStep) continue;
+        const add = [];
+        A.do = A.do.map((q) => {
+          if (!q) return q;
+          const t = q.t ?? 0;
+
+          // ---- 1) `plant_brace`
+          if (q.plant_brace) {
+            const C = typeof q.plant_brace === "string" ? { target: q.plant_brace } : q.plant_brace;
+            const { plant_brace, ...rest } = q;
+            const B = S.actors[C.target];
+            if (!B || B === A) { warn44(S).push(`${A.key}: plant_brace missing target "${C.target}"`); return rest; }
+            const [ax, ay] = posBefore(A, t), [bx0, by0] = posBefore(B, t);
+            const hs = scaleAt(S.plate, ay, ax) * (A.scale || 1) * ((A.spec && A.spec.height) || 1);
+            const dir = Math.sign(bx0 - ax) || faceBefore(A, t) || 1;
+            const catchT = C.catchAt ?? +(t + 0.36).toFixed(3);
+            const allyKill = S.list.flatMap((X) => (X !== A ? (X.do || []).filter((r) => r && r.strike && r.strike.target === B.key && r.t > catchT && r.strike.weight === "kill") : [])).sort(byT44)[0];
+            const finish = C.finish !== undefined ? C.finish : (allyKill ? "ally" : "heave");
+            const hold = C.hold ?? 1.05;
+            const endT = finish === "ally" && allyKill ? allyKill.t : +(catchT + hold).toFixed(3);
+            const backPose = poseBefore(A, t) || "pole_ready";
+
+            // world butt spot (planted firmly on bench leg / bunk post — never slides!)
+            let buttW;
+            if (Array.isArray(C.butt) && (C.worldButt || Math.abs(C.butt[0]) > 140)) buttW = [C.butt[0], C.butt[1]];
+            else {
+              const bd = Array.isArray(C.butt) ? C.butt : [-18, -2];
+              buttW = [ax + dir * bd[0] * hs, ay + bd[1] * hs];
+            }
+            const catchX = ax + dir * 68 * hs, catchY = ay;
+            if (rest.face === undefined) rest.face = dir;
+            if (rest.pose === undefined) { rest.pose = "plant_brace44"; rest.blend = 0.18; }
+            ev44(S).push({ T: t + 0.06, g: "grate-clang", vol: 0.48, x: buttW[0], why: "ranging pole butt planted against steel leg/post" });
+
+            // ensure runner charges onto the angled point at catchT if not already moving there
+            const bAtCatch = posBefore(B, catchT);
+            if (Math.abs(bAtCatch[0] - catchX) > 14 * hs) {
+              const runDur = Math.max(0.18, catchT - t);
+              B.do = [...(B.do || []), { t, go: { to: [Math.round(catchX), Math.round(catchY)], dur: +runDur.toFixed(3), gait: "run", face: -dir } }].sort(byT44);
+            }
+            B.do = [...(B.do || []),
+              { t: catchT, pose: "z_plant_caught44", face: -dir, blend: 0.08, jolt: { lean: -8, dur: 0.2 } }
+            ].sort(byT44);
+            const fx = ensureFx44(S);
+            fx.bursts.push({ t: catchT, x: ax + dir * 56 * hs, y: ay - 54 * hs, r0: 3, spread: 20 * hs, sz: 4.2 * hs });
+            ev44(S).push({ T: catchT, g: "pole-shove", vol: 0.72, x: catchX, why: "charging dead caught on planted ranging pole" });
+            add.push({ t: catchT, jolt: { lean: -5, dur: 0.22 } });
+
+            if (finish === "heave") {
+              add.push({ t: endT, pose: "plant_heave44", blend: 0.14 });
+              add.push({
+                t: +(endT + 0.12).toFixed(3),
+                strike: { target: B.key, pose: "pole_rise", wind: "plant_brace44", weight: "kill", step: false, vary: false, reach: "fit" }
+              });
+              if (C.dropPole) {
+                const pCur = (() => { let p = A.prop; for (const r of A.do || []) if (r && r.t <= endT && r.prop !== undefined) p = r.prop; return typeof p === "string" ? { type: p } : { ...(p || { type: "ranging_pole" }) }; })();
+                const dropT = +(endT + 0.28).toFixed(3);
+                add.push({ t: dropT, prop: null, pose: "stand", blend: 0.35 });
+                const dropObj = {
+                  type: "v13_drop", id: `${A.key}_pbdrop_${++uid44}`, actor: A.key, hand: 1,
+                  item: pCur, at: dropT, ahead: 34, to: C.dropTo || [Math.round(ax + dir * 36 * hs), Math.round(ay + 2)], dur: 0.38
+                };
+                hid44(dropObj, "_stage", S);
+                if (OBJ.v13_drop) {
+                  const dg = el("g", {});
+                  if (S.actorsG) S.actorsG.appendChild(dg);
+                  S.objs.push({ o: dropObj, g: dg, E: OBJ.v13_drop.make(dg, dropObj), sortable: true });
+                }
+                ev44(S).push({ T: dropT + 0.36, g: "cp-clang", vol: 0.55, x: ax + dir * 36 * hs, why: "ranging pole clatters down" });
+              } else {
+                add.push({ t: +(endT + 0.42).toFixed(3), pose: backPose, blend: 0.35 });
+              }
+            } else if (finish === "ally") {
+              add.push({ t: +(endT + 0.18).toFixed(3), pose: backPose, blend: 0.35 });
+            } else {
+              B.do = [...(B.do || []), { t: endT, pose: "z_stand", blend: 0.25 }].sort(byT44);
+              add.push({ t: +(endT + 0.15).toFixed(3), pose: backPose, blend: 0.35 });
+            }
+
+            hid44(A, "_pb44", [...(A._pb44 || []), { t0: t, catchT, endT, finish, buttW, dir, B }]);
+            hid44(B, "_pbc44", [...(B._pbc44 || []), { catchT, endT, A, dir }]);
+            return rest;
+          }
+
+          // ---- 2) `pass_hole` (stepping & ducking cleanly through breached brick opening)
+          if (q.pass_hole) {
+            const C = q.pass_hole, { pass_hole, ...rest } = q;
+            const box = holeBoxOf44(S, C.hole), to = Array.isArray(C.to) ? C.to : posBefore(A, t);
+            const dur = Math.max(0.45, C.dur ?? 1.1), dirMode = C.dir === "out" ? "out" : "in";
+            const [ax, ay] = posBefore(A, t);
+            const face = Math.sign(to[0] - ax) || faceBefore(A, t) || 1;
+            const midX = (box[0] + box[2]) / 2, sillY = Math.max(box[3], Math.min(ay, to[1]));
+            const backPose = poseBefore(A, t) || "stand";
+
+            if (rest.face === undefined) rest.face = face;
+            A.offWalk = true;
+            add.push(
+              { t: +(t + 0.08 * dur).toFixed(3), pose: "pass_duck44", blend: 0.22 * dur },
+              { t, go: { to: [Math.round(midX), Math.round(sillY)], dur: +(0.48 * dur).toFixed(3), gait: "walk", pose: "pass_duck44", face } },
+              { t: +(t + 0.48 * dur).toFixed(3), go: { to: [Math.round(to[0]), Math.round(to[1])], dur: +(0.52 * dur).toFixed(3), gait: "walk", pose: "pass_duck44", face } },
+              { t: +(t + 0.86 * dur).toFixed(3), pose: C.endPose || backPose, blend: 0.28 }
+            );
+            if (dirMode === "in" && C.hideEnd) add.push({ t: +(t + dur).toFixed(3), hide: true });
+            hid44(A, "_ph44", [...(A._ph44 || []), { t0: t, dur, box, dir: dirMode, hideEnd: !!C.hideEnd }]);
+            ev44(S).push({ T: t + 0.42 * dur, g: "step-stone-walk", vol: 0.45, x: midX, why: "boots step over brick sill through wall hole" });
+            return rest;
+          }
+
+          // ---- 3) `unwind_bandage` (Penhale Day 11, sh_s2_049)
+          if (q.unwind_bandage) {
+            const C = q.unwind_bandage === true ? {} : q.unwind_bandage;
+            const { unwind_bandage, ...rest } = q;
+            const idx = C.hand === "r" || C.hand === 1 ? 1 : 0, dur = Math.max(0.6, C.dur ?? 1.4);
+            const backPose = poseBefore(A, t) || "stand";
+            if (rest.pose === undefined) { rest.pose = "treat47_stand"; rest.blend = 0.28; }
+            add.push({ t: +(t + dur + 1.2).toFixed(3), pose: backPose, blend: 0.4 });
+            const fx = ensureFx44(S);
+            fx.unwind = { actor: A.key, idx, t0: t, dur, mark: C.mark !== false };
+            hid44(A, "_ub44", { idx, t0: t, dur, splitT: t + 0.62 * dur });
+            ev44(S).push({ T: t + 0.18, g: "cp-cloth", vol: 0.42, x: posBefore(A, t)[0], why: "hand bandage unwound" });
+            return rest;
+          }
+
+          // ---- 4) `stair_slide` (Hana & Sully sliding down wooden steps on their backs, sh_s4_023–027)
+          if (q.stair_slide) {
+            const C = q.stair_slide, { stair_slide, ...rest } = q;
+            const from = Array.isArray(C.from) ? C.from : posBefore(A, t);
+            const to = Array.isArray(C.to) ? C.to : [from[0] + 180, from[1] + 220];
+            const dur = Math.max(0.3, C.dur ?? 0.95), face = Math.sign(to[0] - from[0]) || faceBefore(A, t) || 1;
+            const slidePose = C.pose === "feet" ? "stair_slide_feet44" : "stair_slide_back44";
+            A.offWalk = true;
+            if (Array.isArray(C.from)) { rest.x = from[0]; rest.y = from[1]; }
+            rest.face = face;
+            add.push(
+              { t, go: { to: [Math.round(to[0]), Math.round(to[1])], dur, pose: slidePose, ease: "in", face } },
+              { t: +(t + dur).toFixed(3), pose: C.stayDown === false ? "crouch" : "sit_legs_out", blend: 0.22 }
+            );
+            const fx = ensureFx44(S);
+            for (const f of [0.25, 0.55, 0.85]) {
+              fx.bursts.push({ t: t + f * dur, x: lerp(from[0], to[0], f), y: lerp(from[1], to[1], f), r0: 2, spread: 16, sz: 3.5, op: 0.45 });
+            }
+            const slopeDeg = clamp((Math.atan2(to[1] - from[1], Math.abs(to[0] - from[0]) || 1) / D2R) * 0.45, 0, 26);
+            hid44(A, "_e44move", [...(A._e44move || []), { kind: "slide", t0: t, dur, slopeDeg, face }]);
+            ev44(S).push({ T: t + 0.05, g: "bd-slide-down", vol: 0.65, x: from[0], why: "sliding fast down wooden escalator steps" });
+            return rest;
+          }
+
+          // ---- 5) `tumble { endOverEnd: true }` (6 dead tumbling end-over-end down the shaft, one across Sully's legs)
+          if (q.tumble && q.tumble.endOverEnd) {
+            const C = q.tumble, { tumble, ...rest } = q;
+            const from = posBefore(A, t), dur = Math.max(0.4, C.dur ?? 1.15);
+            let to = Array.isArray(C.to) ? C.to.slice() : null;
+            if (!to && C.across && S.actors[C.across]) {
+              const V = S.actors[C.across], vp = posBefore(V, t + dur), vf = faceBefore(V, t + dur) || 1;
+              const vhs = scaleAt(S.plate, vp[1], vp[0]) * (V.scale || 1) * ((V.spec && V.spec.height) || 1);
+              to = [Math.round(vp[0] + vf * 24 * vhs), Math.round(vp[1] + 3)];
+            }
+            if (!to) to = [from[0] + 180, from[1] + 240];
+            const face = Math.sign(to[0] - from[0]) || faceBefore(A, t) || 1;
+            const spins = Math.max(1, Math.round(C.spins ?? 2)), bounce = C.bounce ?? 14;
+            A.offWalk = true;
+            rest.face = face;
+            add.push(
+              { t, go: { to: [Math.round(to[0]), Math.round(to[1])], dur, pose: "tumble_flail44", ease: "in", face } },
+              { t: +(t + dur).toFixed(3), down: { style: C.style || "back", dur: 0.14, alive: C.dead === false } }
+            );
+            const fx = ensureFx44(S);
+            for (let b = 1; b <= spins * 2; b++) {
+              const uf = b / (spins * 2 + 0.4);
+              fx.bursts.push({ t: t + uf * dur, x: lerp(from[0], to[0], uf), y: lerp(from[1], to[1], uf), r0: 3, spread: 18, sz: 4, op: 0.5 });
+            }
+            hid44(A, "_e44move", [...(A._e44move || []), { kind: "eoe", t0: t, dur, spins, bounce, dead: C.dead !== false }]);
+            ev44(S).push({ T: t + 0.22 * dur, g: "fall-wood", vol: 0.62, x: lerp(from[0], to[0], 0.3), why: "body tumbles end-over-end down wooden steps" });
+            ev44(S).push({ T: t + dur, g: "fall-wood", vol: 0.72, x: to[0], why: "tumbling body crashes at foot of shaft" });
+            return rest;
+          }
+
+          return q;
+        });
+        if (add.length) A.do = A.do.concat(add).sort(byT44);
+      }
+    }
+
+    function post44(S) {
+      // Suppress any `inj47` mitt on the unwound hand after `splitT` so the bare hand + dark bite crescent show cleanly
+      for (const A of S.list || []) {
+        if (!A || !A._ub44 || !A.F || !Array.isArray(A.F.bodyItems)) continue;
+        const U = A._ub44;
+        for (const bi of A.F.bodyItems) {
+          if (bi && bi.a && bi.a.type === "inj47" && bi.a.kind === "mitt" && (bi.a.idx || 0) === U.idx && Array.isArray(bi.a.on)) {
+            bi.a.on = bi.a.on.map(([w0, w1]) => [w0, Math.min(w1, U.splitT)]).filter(([w0, w1]) => w1 > w0);
+          }
+        }
+      }
+    }
+
+    HOOKS.onMount("e044a_steps", {
+      pre: (S) => { try { pre44(S); } catch (e) { warn44(S).push("e044a pre: " + e.message); } },
+      post: (S) => { try { post44(S); } catch (e) { /* safe */ } },
+    });
+
+    // Wrap `actorState` (zero-cost pass-through unless `A._e44move` or `A._cabBelt44` is set)
+    const asPrev44 = actorState;
+    actorState = function (A, t, plate, depth) {
+      const st = asPrev44(A, t, plate, depth);
+      if (!A || (!A._e44move && !A._cabBelt44)) return st;
+      if (A._cabBelt44) st._cabBelt44 = true;
+      if (A._e44move) {
+        for (const M of A._e44move) {
+          const tau = t - M.t0;
+          if (tau < 0 || tau > M.dur) continue;
+          const u = clamp(tau / M.dur, 0, 1), hs = hsOf44(A, st);
+          if (M.kind === "slide") {
+            const bump = Math.sin(u * Math.PI * 14) * 1.35 * hs * (1 - 0.35 * u);
+            st.y += bump;
+            st.tipPivot = [0, -24];
+            st.tipNow = M.slopeDeg;
+          } else if (M.kind === "eoe") {
+            // full end-over-end head-over-heels rotation + irregular stair-bounce arcs
+            const hops = M.spins * 2;
+            const arc = Math.abs(Math.sin(u * Math.PI * hops)) * M.bounce * hs * (1 - 0.35 * u);
+            st.y -= arc;
+            st.tipPivot = [0, -46];
+            st.tipNow = 360 * M.spins * sm44(u);
+            if (M.dead && u > 0.25) st.exprDown = { eyes: "closed", mouth: "none", noBlink: true };
+          }
+        }
+      }
+      return st;
+    };
+
+    // `onJoints` hook for `plant_brace` (planted butt + shaft grip + snapping caught runner) & `unwind_bandage` (circling hand)
+    HOOKS.onJoints("e044a_joints", (A, st, t, depth, J) => {
+      if (!A || !J || (!A._pb44 && !A._pbc44 && !A._ub44)) return J;
+      try {
+        const hs = hsOf44(A, st), fc = st.face === -1 ? -1 : 1;
+        const toLocal = (wp) => [(wp[0] - st.x) / (fc * hs), (wp[1] - st.y) / hs];
+
+        // (1) Bearer in `plant_brace`
+        if (A._pb44) {
+          for (const P of A._pb44) {
+            const endHold = P.finish === "heave" ? P.endT + 0.14 : P.endT;
+            if (t < P.t0 || t > endHold) continue;
+            const O = { ...J, elbow: J.elbow.slice(), hand: J.hand.slice() };
+            const buttL = toLocal(P.buttW);
+            let tipL;
+            if (t < P.catchT) {
+              const u = sm44((t - P.t0) / Math.max(0.08, P.catchT - P.t0));
+              tipL = [lerp(56, 68, u), lerp(-64, -56, u)];
+            } else if (t <= P.endT) {
+              const strain = Math.sin((t - P.catchT) * 28) * 1.1;
+              tipL = [66 + strain, -56 - Math.abs(strain) * 0.5];
+            } else {
+              // upward heave into the jaw/head
+              const u = sm44((t - P.endT) / 0.14);
+              tipL = [lerp(66, 62, u), lerp(-56, -84, u)];
+            }
+            O._plant44 = { butt: buttL, tip: tipL };
+            armTo44(J, O, 0, L2_44(buttL, tipL, 0.30), 1);
+            armTo44(J, O, 1, L2_44(buttL, tipL, 0.52), 1);
+            return O;
+          }
+        }
+
+        // (2) Caught runner in `plant_brace` (snapping & clawing forward a metre from bearer's face)
+        if (A._pbc44) {
+          for (const C of A._pbc44) {
+            if (t < C.catchT || t > C.endT) continue;
+            const ph = (t - C.catchT) * 15, s = Math.sin(ph), c = Math.cos(ph * 1.3);
+            const O = { ...J, elbow: J.elbow.slice(), hand: J.hand.slice() };
+            if (O.head) O.head = { ...O.head, ang: (O.head.ang || 0) + 7 * s };
+            armTo44(J, O, 0, [26 + 5 * s, -62 + 4 * c], 0.85);
+            armTo44(J, O, 1, [28 - 5 * s, -56 - 4 * c], 0.85);
+            return O;
+          }
+        }
+
+        // (3) `unwind_bandage` circling opposite hand
+        if (A._ub44) {
+          const U = A._ub44;
+          if (t >= U.t0 && t <= U.t0 + U.dur) {
+            const u = (t - U.t0) / U.dur, O = { ...J, elbow: J.elbow.slice(), hand: J.hand.slice() };
+            const hi = U.idx, oi = 1 - hi, base = J.hand[hi];
+            if (u < 0.62) {
+              const ang = (u / 0.62) * Math.PI * 5; // 2.5 unwinding turns around the wrapped wrist
+              armTo44(J, O, oi, [base[0] + Math.cos(ang) * 4.2, base[1] + Math.sin(ang) * 3.8], 0.92);
+            } else {
+              const v = sm44((u - 0.62) / 0.38);
+              armTo44(J, O, hi, [19, -58], v); // hold bare marked hand forward clearly
+              armTo44(J, O, oi, [8, -48], v);  // pull loose bandage strip aside
+            }
+            return O;
+          }
+        }
+      } catch (e) { /* keep frame safe */ }
+      return J;
+    });
+
+    // `onFrame` hook for `pass_hole`: clip actor's stage node `A.g` to the brick hole when on the far side of the wall
+    HOOKS.onFrame("e044a_pass_hole", (S, t) => {
+      if (!S || !S.list) return;
+      for (const A of S.list) {
+        if (!A || !A._ph44 || !A.g) continue;
+        let clipBox = null;
+        for (const P of A._ph44) {
+          if (t < P.t0 - 0.02 || t > P.t0 + P.dur + 0.02) {
+            if (P.dir === "in" && t > P.t0 + P.dur && !P.hideEnd) clipBox = P.box;
+            continue;
+          }
+          const u = clamp((t - P.t0) / P.dur, 0, 1);
+          if ((P.dir === "in" && u >= 0.48) || (P.dir === "out" && u <= 0.52)) clipBox = P.box;
+        }
+        if (clipBox) {
+          if (!A._phClip44 && S.svg) {
+            const cid = `ph44_${++uid44}`, defs = S.defs || el("defs", {}, S.svg);
+            const cp = el("clipPath", { id: cid }, defs), rect = el("rect", {}, cp);
+            hid44(A, "_phClip44", { cid, rect });
+          }
+          if (A._phClip44) {
+            const [x0, y0, x1, y1] = clipBox;
+            A._phClip44.rect.setAttribute("x", f44(x0)); A._phClip44.rect.setAttribute("y", f44(y0));
+            A._phClip44.rect.setAttribute("width", f44(Math.max(1, x1 - x0)));
+            A._phClip44.rect.setAttribute("height", f44(Math.max(1, y1 - y0)));
+            A.g.setAttribute("clip-path", `url(#${A._phClip44.cid})`);
+          }
+        } else if (A._phClip44) {
+          A.g.removeAttribute("clip-path");
+        }
+      }
+    }, 18);
+
+    // Export `H2Stage.E044A` for foley.mjs & validate diagnostics
+    if (window.H2Stage) {
+      window.H2Stage.E044A = {
+        events: (S) => (S && S._e44ev ? S._e44ev.filter((e) => e && Number.isFinite(e.T)).sort((a, b) => a.T - b.T) : []),
+        warn: (S) => (S && S._e44warn ? S._e44warn.slice() : []),
+      };
+    }
+  }
+
   // ================================================================ H2-E045 ENGINE PASS C · 1 · suspension_bridge riders (stage, 2026-12-06, no motion level)
   // Guide: pipeline/h2/guide/set-pieces.md "suspension_bridge riders (H2-E045 pass C)". Wraps OBJ.suspension_bridge.seat (pass B).
   //   FIX: a rider gone below the gorge had a NaN seat → a NaN sort depth that scrambled the z-order of the whole actor layer (an actor listed
@@ -79324,6 +80258,3020 @@
     // foley: the crack + the knock of the broken back
     const EV = window.H2Stage && window.H2Stage.__E45A;
     if (EV && EV.fns) EV.fns.push((S) => (S && S._brk45 ? S._brk45.flatMap((b) => [{ T: b.at, g: "cp-crash-wood", vol: 0.75, why: "chair back snaps", x: b.x }, { T: b.at + b.dur, g: "panel-drop", vol: 0.55, why: "chair back lands", x: b.x }]) : []));
+  }
+
+  // ================================================================ H2-E044 ENGINE PASS B · 1 · ARCHITECTURAL SKETCHES, QUAD CHALK PLANS & BLUEPRINT ROLLS
+  // (stage, 2026-12-06, no motion level). Guide: pipeline/h2/guide/writing-text.md & set-pieces.md "H2-E044 pass B".
+  // Strictly OPT-IN: `OBJ.sketch` without the new keys (`quad`, `preset`, `writer`, `highlight`, `surface`, `sheet`, `done`, `draw`)
+  // delegates byte-identically to its base definition; `OBJ.arch_plan` is an explicit alias; `OBJ.blueprint_roll` is a new object type.
+  {
+    const E44 = (window.H2Stage && window.H2Stage.E044B) || {};
+    if (window.H2Stage) window.H2Stage.E044B = E44;
+    const a1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString();
+    const a2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 0).toString();
+    const a3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const aP = (p) => `${a1(p[0])},${a1(p[1])}`;
+    const hidA = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); } catch (e) { /* frozen */ } return v; };
+    const distA = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const smA = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const kvA = (k, t, d0) => {
+      if (k == null) return d0;
+      if (typeof k === "number") return k;
+      if (!Array.isArray(k) || !k.length) return d0;
+      if (typeof k[0] === "number" && k.length === 2) return smA((t - k[0]) / Math.max(0.02, k[1] - k[0]));
+      if (t <= k[0][0]) return k[0][1];
+      for (let i = 0; i < k.length - 1; i++) {
+        if (t < k[i + 1][0]) return lerp(k[i][1], k[i + 1][1], smA((t - k[i][0]) / Math.max(0.01, k[i + 1][0] - k[i][0])));
+      }
+      return k[k.length - 1][1];
+    };
+    const inRngA = (r, t) => r === true || (typeof r === "number" ? t >= r : Array.isArray(r) && r.some((w) => (Array.isArray(w) ? t >= w[0] && t <= (w[1] ?? 1e9) : t >= w)));
+
+    // ---------------------------------------------------------------- Homography ([tl, tr, br, bl] -> projective map on [0..1, 0..1])
+    function quadOfA(o) {
+      if (Array.isArray(o.quad) && o.quad.length === 4) return o.quad.map((p) => [+p[0] || 0, +p[1] || 0]);
+      const w = o.w ?? 420, h = o.h ?? 260, x0 = o.x ?? 750, y0 = o.y ?? 410;
+      // When x,y is centre (`surface` / `arch_plan`) vs top-left (`sketch` legacy): arch_plan defaults to top-left if w,h given unless centered
+      const cx = o.centered ? x0 : x0 + w / 2, cy = o.centered ? y0 : y0 + h / 2;
+      const r = (o.rot || 0) * D2R, fl = clamp(o.flat ?? 0, 0, 0.88);
+      const tw = 1 - 0.22 * fl, hh = h * (1 - 0.52 * fl);
+      const L = [[-w * tw / 2, -hh / 2], [w * tw / 2, -hh / 2], [w / 2, hh / 2], [-w / 2, hh / 2]];
+      return L.map(([px, py]) => [cx + px * Math.cos(r) - py * Math.sin(r), cy + px * Math.sin(r) + py * Math.cos(r)]);
+    }
+    function homogA(Q) {
+      const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = Q;
+      const dx3 = x0 - x1 + x2 - x3, dy3 = y0 - y1 + y2 - y3;
+      if (Math.abs(dx3) < 1e-8 && Math.abs(dy3) < 1e-8) return [x1 - x0, x3 - x0, x0, y1 - y0, y3 - y0, y0, 0, 0];
+      const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2;
+      const det = dx1 * dy2 - dx2 * dy1 || 1e-9;
+      const g = (dx3 * dy2 - dx2 * dy3) / det, h = (dx1 * dy3 - dx3 * dy1) / det;
+      return [x1 - x0 + g * x1, x3 - x0 + h * x3, x0, y1 - y0 + g * y1, y3 - y0 + h * y3, y0, g, h];
+    }
+    const hmapA = (M, u, v) => {
+      const w = M[6] * u + M[7] * v + 1 || 1e-6;
+      return [(M[0] * u + M[1] * v + M[2]) / w, (M[3] * u + M[4] * v + M[5]) / w];
+    };
+
+    // ---------------------------------------------------------------- Architectural stroke helpers (unit [0..1, 0..1] space)
+    const boxS = (u0, v0, u1, v1) => [[u0, v0], [u1, v0], [u1, v1], [u0, v1], [u0, v0]];
+    const xMark = (u, v, r = 0.014) => [[[u - r, v - r * 1.2], [u + r, v + r * 1.2]], [[u + r, v - r * 1.2], [u - r, v + r * 1.2]]];
+    const arrowS = (a, b, hl = 0.022) => {
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      return [
+        [a, b],
+        [[b[0] - hl * Math.cos(ang - 0.55), b[1] - hl * Math.sin(ang - 0.55)], b, [b[0] - hl * Math.cos(ang + 0.55), b[1] - hl * Math.sin(ang + 0.55)]],
+      ];
+    };
+    const arcS = (cu, cv, ru, rv, a0, a1, n = 16) => {
+      const P = [];
+      for (let i = 0; i <= n; i++) {
+        const a = (a0 + ((a1 - a0) * i) / n) * D2R;
+        P.push([cu + ru * Math.cos(a), cv + rv * Math.sin(a)]);
+      }
+      return P;
+    };
+    const dashLine = (a, b, segs = 9) => {
+      const out = [];
+      for (let i = 0; i < segs; i++) {
+        const u0 = (i * 2) / (segs * 2 - 1), u1 = Math.min(1, (i * 2 + 1) / (segs * 2 - 1));
+        out.push([[lerp(a[0], b[0], u0), lerp(a[1], b[1], u0)], [lerp(a[0], b[0], u1), lerp(a[1], b[1], u1)]]);
+      }
+      return out;
+    };
+
+    // ---------------------------------------------------------------- 7 E044 Architectural Presets (matching owner-approved v1 layout sheets)
+    // Each preset returns { strokes: [{ pts, w?, op?, col? }], regions: { <name>: [u0, v0, u1, v1] } }
+    function buildPreset(name) {
+      const S = [], R = {};
+      const add = (pts, w = 1, op = 1, col = null) => { if (pts && pts.length >= 2) S.push({ pts, w, op, col }); };
+      const addAll = (list, w = 1, op = 1, col = null) => { for (const p of list) add(p, w, op, col); };
+
+      if (name === "station_section") {
+        // Long section through Hollow Cross (WEST on LEFT, EAST on RIGHT; matching H2-E044_section_hollow_cross_v1.png)
+        R.surface = [0.04, 0.08, 0.96, 0.28];
+        R.line1 = [0.18, 0.44, 0.58, 0.62];
+        R.shaft = [0.58, 0.22, 0.80, 0.72];
+        R.shelter = [0.06, 0.68, 0.62, 0.86];
+        R.infill = [0.04, 0.66, 0.14, 0.82];
+        // Surface ground line: Hollow Park rising left, pillbox at u=0.53, dip at Hollow Cross Square right
+        add([[0.04, 0.18], [0.50, 0.18], [0.50, 0.11], [0.55, 0.11], [0.55, 0.18], [0.68, 0.18], [0.71, 0.22], [0.94, 0.22], [0.96, 0.18]], 1.25);
+        // Ticket Hall (-1) under Square
+        add(boxS(0.71, 0.22, 0.94, 0.31), 1.05);
+        // Spiral stair vertical shaft (30 m from pillbox down to shelter, 2 landings)
+        add([[0.515, 0.18], [0.515, 0.73]], 1.0);
+        add([[0.538, 0.18], [0.538, 0.73]], 1.0);
+        for (let v = 0.23; v <= 0.70; v += 0.045) add([[0.515, v], [0.538, v + 0.015]], 0.7, 0.85);
+        // Line 2 (-2) box & dead escalator down to Line 1 island
+        add(boxS(0.28, 0.34, 0.43, 0.43), 0.95);
+        add([[0.33, 0.43], [0.30, 0.50]], 0.95);
+        // West tunnel + Line 1 (-3) platform & 6-carriage train + corridor + bunk-frame gate tick
+        add([[0.04, 0.51], [0.20, 0.51]], 0.85, 0.8);
+        add([[0.04, 0.59], [0.20, 0.59]], 0.85, 0.8);
+        add(boxS(0.20, 0.49, 0.49, 0.61), 1.15);
+        // 17:46 train carriages inside Line 1
+        add(boxS(0.22, 0.515, 0.475, 0.565), 0.85);
+        for (let u = 0.26; u < 0.47; u += 0.042) add([[u, 0.52], [u, 0.56]], 0.7);
+        // Corridor east + bunk-frame gate vertical double bar + stair down to lobby
+        add([[0.49, 0.53], [0.57, 0.53], [0.60, 0.68]], 0.95);
+        add([[0.49, 0.58], [0.56, 0.58], [0.59, 0.73]], 0.95);
+        add([[0.51, 0.52], [0.51, 0.59]], 1.25);
+        // 1938 Wooden Escalator Shaft (30 deg rising east from lobby [0.61,0.72] to ticket hall [0.73,0.26])
+        add([[0.60, 0.73], [0.725, 0.25]], 1.2);
+        add([[0.625, 0.74], [0.745, 0.28]], 1.2);
+        for (let k = 1; k <= 8; k++) {
+          const u = k / 9;
+          add([[lerp(0.604, 0.725, u), lerp(0.73, 0.26, u)], [lerp(0.624, 0.744, u), lerp(0.738, 0.282, u)]], 0.65, 0.8);
+        }
+        // Blast door at east end of Shelter (-4) + Upper Deck & Lower Deck + Medical Bay + Sump (-37 m)
+        add([[0.595, 0.67], [0.595, 0.76]], 1.4);
+        add(boxS(0.09, 0.68, 0.595, 0.79), 1.15);
+        add([[0.09, 0.735], [0.595, 0.735]], 0.95); // deck divider
+        // 'the stairs' & medical bay 3 steps down at east end + sump below
+        add([[0.55, 0.735], [0.53, 0.79]], 0.85);
+        add(boxS(0.575, 0.77, 0.605, 0.82), 0.85);
+        addAll(dashLine([0.45, 0.79], [0.45, 0.85], 3), 0.7, 0.8);
+        add(boxS(0.42, 0.85, 0.48, 0.91), 0.9);
+        // 1956 one-brick infill at west end + dashed Track Store
+        add([[0.09, 0.68], [0.09, 0.735]], 1.3);
+        addAll(dashLine([0.04, 0.67], [0.09, 0.67], 3), 0.8, 0.85);
+        addAll(dashLine([0.04, 0.74], [0.09, 0.74], 3), 0.8, 0.85);
+        add([[0.04, 0.67], [0.04, 0.74]], 0.8, 0.85);
+        // Dead X markers in Line 1 & shaft top
+        for (const [ux, vx] of [[0.25, 0.59], [0.35, 0.59], [0.44, 0.59], [0.76, 0.27], [0.83, 0.27]]) addAll(xMark(ux, vx, 0.011), 0.85);
+      } else if (name === "valley_section") {
+        // Day 29 Valley Cross-Section: NORTH ON THE LEFT, SOUTH ON THE RIGHT (matching H2-E044_section_valley_v1.png!)
+        R.kell_hill = [0.04, 0.08, 0.20, 0.34];
+        R.kellside = [0.20, 0.40, 0.35, 0.64];
+        R.hollow_cross = [0.51, 0.62, 0.66, 0.94];
+        R.brook = [0.42, 0.58, 0.88, 0.86];
+        // Topographic profile: Kell Hill summit (+120 m, left) -> Old Town slope -> Kellside Bowl (+45 m) -> School ridge (+70 m)
+        // -> Hollow Park slope -> Hollow Cross Square hollow (0 m, bottom) -> low centre rise (+8 m) -> River (-15 m, right)
+        add([
+          [0.04, 0.22], [0.09, 0.16], [0.15, 0.27], [0.21, 0.41],
+          [0.25, 0.53], [0.29, 0.53], [0.33, 0.40], [0.40, 0.47],
+          [0.48, 0.56], [0.56, 0.70], [0.60, 0.70], [0.69, 0.66],
+          [0.80, 0.70], [0.93, 0.78], [0.97, 0.78],
+        ], 1.35);
+        // Summit reservoir vault & Terminus white clock tower tick on left
+        add(boxS(0.075, 0.135, 0.105, 0.16), 0.9);
+        add([[0.125, 0.225], [0.125, 0.175], [0.133, 0.16], [0.141, 0.175], [0.141, 0.245]], 0.9);
+        // Kellside Bowl rink flat roof box + St Hilda's spire tick mid-slope
+        add(boxS(0.255, 0.50, 0.288, 0.53), 0.95);
+        add([[0.455, 0.535], [0.455, 0.49], [0.462, 0.468], [0.469, 0.49], [0.469, 0.548]], 0.85);
+        // Dotted underground Line 1 tunnel from Terminus down to Hollow Cross low point
+        addAll(dashLine([0.13, 0.24], [0.27, 0.58], 7), 0.75, 0.78);
+        addAll(dashLine([0.27, 0.58], [0.58, 0.80], 8), 0.75, 0.78);
+        addAll(dashLine([0.58, 0.80], [0.76, 0.76], 5), 0.75, 0.78);
+        // Dashed buried Hollow Brook culvert into Hollow Cross & out under the rise to the river
+        addAll(dashLine([0.42, 0.56], [0.57, 0.74], 5), 0.85, 0.85);
+        addAll(dashLine([0.57, 0.74], [0.70, 0.71], 4), 0.85, 0.85);
+        addAll(dashLine([0.70, 0.71], [0.93, 0.81], 6), 0.85, 0.85);
+        // Hollow Cross station shaft & Deep Shelter (-30 m) at the very bottom of the valley
+        add(boxS(0.568, 0.70, 0.594, 0.88), 1.05);
+        add(boxS(0.548, 0.84, 0.594, 0.875), 1.15);
+        // Downhill drift arrows + dead X clusters settled in BOTH hollows (Kellside Bowl & Hollow Cross)
+        addAll(arrowS([0.18, 0.35], [0.242, 0.48], 0.018), 1.05);
+        addAll(arrowS([0.33, 0.37], [0.292, 0.48], 0.018), 1.05);
+        for (const u of [0.252, 0.268, 0.284]) addAll(xMark(u, 0.512, 0.009), 0.95);
+        addAll(arrowS([0.49, 0.59], [0.555, 0.68], 0.018), 1.1);
+        addAll(arrowS([0.66, 0.64], [0.605, 0.685], 0.018), 1.1);
+        for (const u of [0.562, 0.576, 0.590, 0.604]) addAll(xMark(u, 0.684, 0.010), 1.0);
+        // Datum baseline + N / S orientation ticks
+        add([[0.04, 0.93], [0.96, 0.93]], 0.7, 0.65);
+        add([[0.07, 0.11], [0.07, 0.06], [0.09, 0.11], [0.09, 0.06]], 1.0); // "N" on LEFT
+      } else if (name === "rink_plan") {
+        // Day 51 School Blackboard Plan: Ice Rink + Smashed West Doors + Centre Horn + South Gallery + East Burnt Warehouse Beams
+        R.doors = [0.06, 0.30, 0.18, 0.64];
+        R.horn = [0.33, 0.34, 0.49, 0.58];
+        R.gallery = [0.28, 0.68, 0.68, 0.88];
+        R.beams = [0.68, 0.38, 0.95, 0.82];
+        // Rink hall outer box (WEST left, EAST right, NORTH top, SOUTH bottom)
+        add(boxS(0.10, 0.18, 0.68, 0.78), 1.25);
+        // Smashed WEST entrance doors + inflow arrows of the 400 dead
+        add([[0.10, 0.36], [0.08, 0.33]], 1.1);
+        add([[0.10, 0.56], [0.08, 0.59]], 1.1);
+        addAll(arrowS([0.03, 0.43], [0.18, 0.43], 0.02), 1.05);
+        addAll(arrowS([0.03, 0.50], [0.18, 0.50], 0.02), 1.05);
+        // 60x30 m Ice Pad with rounded corners + dashed roof-sag contour ovals
+        add(boxS(0.15, 0.25, 0.63, 0.67), 0.95);
+        add(arcS(0.40, 0.46, 0.16, 0.14, 0, 360, 20), 0.65, 0.7);
+        add(arcS(0.40, 0.46, 0.09, 0.08, 0, 360, 16), 0.75, 0.8);
+        // Centre-ice Scoreboard + Goal Horn + sound wave arcs + dead X cluster
+        add(boxS(0.37, 0.43, 0.43, 0.49), 1.25);
+        add(arcS(0.40, 0.46, 0.055, 0.055, -55, 55, 8), 0.9);
+        add(arcS(0.40, 0.46, 0.055, 0.055, 125, 235, 8), 0.9);
+        for (const [ux, vx] of [[0.34, 0.41], [0.46, 0.41], [0.35, 0.52], [0.45, 0.52], [0.40, 0.37], [0.40, 0.55]]) addAll(xMark(ux, vx, 0.010), 0.85);
+        // SOUTH Gallery (6 m high) + Gallery Stair + Control Room (battery + wire to horn) + Warehouse Door at east end
+        add(boxS(0.30, 0.70, 0.68, 0.78), 1.1);
+        add(boxS(0.41, 0.65, 0.45, 0.70), 0.9); // stair
+        for (let v = 0.66; v < 0.70; v += 0.013) add([[0.41, v], [0.45, v]], 0.65);
+        add(boxS(0.29, 0.78, 0.39, 0.87), 1.0); // control room
+        addAll(dashLine([0.34, 0.78], [0.40, 0.49], 6), 0.75, 0.85); // horn wire
+        // Adjoining Burnt Warehouse on EAST (grid of bare steel I-beams) + approach arrow from school on south slope
+        add(boxS(0.68, 0.42, 0.95, 0.80), 1.15);
+        for (let u = 0.735; u < 0.95; u += 0.055) add([[u, 0.42], [u, 0.80]], 0.8);
+        add([[0.68, 0.58], [0.95, 0.58]], 0.8);
+        add([[0.68, 0.74], [0.95, 0.74]], 1.25); // the beam line they walk
+        addAll(arrowS([0.92, 0.93], [0.92, 0.77], 0.02), 1.05);
+        addAll(arrowS([0.91, 0.74], [0.69, 0.74], 0.02), 1.1);
+      } else if (name === "infill_arch") {
+        // Day 27 Chalk Breach Diagram on 1956 Brick Infill: structural arch carrying load around non-load-bearing doorway rectangle
+        R.arch = [0.10, 0.06, 0.90, 0.38];
+        R.hole = [0.24, 0.32, 0.76, 0.96];
+        add(arcS(0.50, 0.44, 0.40, 0.34, 195, 345, 20), 1.3);
+        add(arcS(0.50, 0.44, 0.33, 0.27, 195, 345, 18), 1.05);
+        for (let a = 205; a <= 335; a += 18) {
+          const r = a * D2R;
+          add([[0.50 + 0.33 * Math.cos(r), 0.44 + 0.27 * Math.sin(r)], [0.50 + 0.40 * Math.cos(r), 0.44 + 0.34 * Math.sin(r)]], 0.75);
+        }
+        // Load-transfer arrows flowing down the arch piers (showing infill carries zero load)
+        addAll(arrowS([0.36, 0.14], [0.14, 0.34], 0.026), 1.0);
+        addAll(arrowS([0.64, 0.14], [0.86, 0.34], 0.026), 1.0);
+        // Chalked rectangular opening to knock out
+        add([[0.25, 0.96], [0.25, 0.34], [0.75, 0.34], [0.75, 0.96]], 1.45);
+        addAll(xMark(0.50, 0.62, 0.045), 0.95, 0.85);
+      } else if (name === "rink_roof_load") {
+        // Day 47 / 51 Wide-Span Flat Truss Snow-Load Sag & V-Fold Diagram
+        R.sag = [0.30, 0.28, 0.70, 0.62];
+        // Side walls
+        add([[0.10, 0.88], [0.10, 0.28]], 1.3);
+        add([[0.90, 0.88], [0.90, 0.28]], 1.3);
+        add([[0.06, 0.88], [0.94, 0.88]], 1.0);
+        // Snow load layer + downward load arrows
+        add([[0.09, 0.28], [0.91, 0.28]], 1.0);
+        add([[0.09, 0.19], [0.28, 0.17], [0.50, 0.20], [0.72, 0.17], [0.91, 0.19]], 1.05);
+        for (const u of [0.22, 0.36, 0.50, 0.64, 0.78]) addAll(arrowS([u, 0.10], [u, 0.24], 0.022), 0.95);
+        // Bowed steel Pratt truss (sagging 40 -> 60 cm in middle)
+        const topC = [], botC = [];
+        for (let i = 0; i <= 8; i++) {
+          const t = i / 8, u = lerp(0.10, 0.90, t), sag = Math.sin(Math.PI * t) * 0.09;
+          topC.push([u, 0.28 + sag]);
+          botC.push([u, 0.37 + sag * 1.15]);
+        }
+        add(topC, 1.2);
+        add(botC, 1.2);
+        for (let i = 0; i <= 8; i++) {
+          add([topC[i], botC[i]], 0.8);
+          if (i < 8) add([topC[i], botC[i + 1]], 0.75);
+        }
+        // Centre hanging scoreboard/horn + dashed V-collapse hinge lines
+        add([[0.50, 0.47], [0.50, 0.54]], 1.0);
+        add(boxS(0.46, 0.54, 0.54, 0.61), 1.15);
+        addAll(dashLine([0.10, 0.34], [0.50, 0.82], 6), 0.85, 0.85);
+        addAll(dashLine([0.90, 0.34], [0.50, 0.82], 6), 0.85, 0.85);
+        addAll(arrowS([0.50, 0.64], [0.50, 0.80], 0.025), 1.15);
+      } else if (name === "contours") {
+        // Day 37 St Hilda's Bell Tower Sketchbook: Kell Hill contour lines + Kellside Bowl depression + summit clock tower
+        R.summit = [0.38, 0.08, 0.64, 0.28];
+        R.bowl = [0.28, 0.48, 0.72, 0.76];
+        // Nested summit contours (top)
+        add(arcS(0.52, 0.18, 0.34, 0.12, 10, 170, 18), 0.9);
+        add(arcS(0.52, 0.18, 0.22, 0.08, 5, 175, 16), 0.95);
+        add(arcS(0.52, 0.16, 0.10, 0.045, 0, 360, 16), 1.05);
+        // Clock tower at summit edge
+        add([[0.50, 0.16], [0.50, 0.08], [0.52, 0.05], [0.54, 0.08], [0.54, 0.16]], 1.15);
+        // Kellside bowl depression contours (middle) with hachure ticks & inward drift arrows
+        add(arcS(0.48, 0.61, 0.30, 0.15, 0, 360, 24), 1.0);
+        add(arcS(0.48, 0.61, 0.18, 0.09, 0, 360, 20), 1.05);
+        add(boxS(0.43, 0.58, 0.53, 0.64), 1.15); // rink in bowl floor
+        addAll(arrowS([0.30, 0.47], [0.40, 0.55], 0.02), 0.95);
+        addAll(arrowS([0.66, 0.48], [0.56, 0.55], 0.02), 0.95);
+        addAll(arrowS([0.48, 0.80], [0.48, 0.69], 0.02), 0.95);
+        // Ridge route bypassing bowl on east side up to summit
+        addAll(dashLine([0.62, 0.90], [0.76, 0.62], 5), 1.15);
+        addAll(dashLine([0.76, 0.62], [0.56, 0.20], 6), 1.15);
+      } else if (name === "reservoir_door") {
+        // Day 60 Sketchbook: Grassed 1942 Reservoir brick vault at summit, south-facing steel handle-door, hillside & clock tower below
+        R.door = [0.54, 0.38, 0.74, 0.78];
+        // Hillside falling away to the left + distant clock tower below
+        add([[0.05, 0.78], [0.36, 0.58], [0.48, 0.42], [0.64, 0.34], [0.90, 0.38], [0.95, 0.50]], 1.2);
+        add([[0.18, 0.70], [0.18, 0.56], [0.20, 0.51], [0.22, 0.56], [0.22, 0.68]], 0.95); // clock tower below
+        // Brick retaining wall + recessed steel handle-door + bronze plaque rectangle
+        add([[0.48, 0.42], [0.48, 0.76], [0.86, 0.76], [0.86, 0.38]], 1.25);
+        for (let v = 0.48; v < 0.74; v += 0.065) add([[0.49, v], [0.85, v]], 0.6, 0.65);
+        add(boxS(0.58, 0.45, 0.70, 0.76), 1.35);
+        add([[0.67, 0.61], [0.69, 0.61]], 1.3); // lever handle!
+        add(boxS(0.73, 0.52, 0.80, 0.58), 1.0); // 1942 bronze plate
+        add([[0.06, 0.84], [0.94, 0.80]], 0.85);
+      }
+      return { strokes: S, regions: R };
+    }
+    const ARCH_NAMES = new Set(["station_section", "valley_section", "rink_plan", "infill_arch", "rink_roof_load", "contours", "reservoir_door"]);
+
+    // Highlight strokes for a region [u0, v0, u1, v1] (double chalk loop + pointer tick)
+    function regionHighlight(box) {
+      const [u0, v0, u1, v1] = box, cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, ru = (u1 - u0) * 0.54, rv = (v1 - v0) * 0.56;
+      const P1 = [], P2 = [];
+      for (let i = 0; i <= 28; i++) {
+        const a = (-140 + (i * 395) / 28) * D2R;
+        P1.push([cu + ru * Math.cos(a), cv + rv * Math.sin(a)]);
+        P2.push([cu + ru * 1.06 * Math.cos(a + 0.12), cv + rv * 1.06 * Math.sin(a + 0.12)]);
+      }
+      return [P1, P2];
+    }
+
+    const partPoly = (pl, cum, len, jit) => {
+      let d = `M${a1(pl[0][0] + (jit ? jit[0][0] : 0))},${a1(pl[0][1] + (jit ? jit[0][1] : 0))}`, end = pl[0];
+      for (let i = 1; i < pl.length; i++) {
+        if (cum[i] <= len) {
+          end = pl[i];
+          d += ` L${a1(pl[i][0] + (jit ? jit[i][0] : 0))},${a1(pl[i][1] + (jit ? jit[i][1] : 0))}`;
+        } else {
+          const u = (len - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]);
+          end = [lerp(pl[i - 1][0], pl[i][0], u), lerp(pl[i - 1][1], pl[i][1], u)];
+          d += ` L${a1(end[0])},${a1(end[1])}`;
+          break;
+        }
+      }
+      return { d, end };
+    };
+
+    const usesArch = (o) => !!(o && (o.type === "arch_plan" || o.quad || o.preset || o.writer || o.highlight || o.surface || o.sheet || o.done || o.draw !== undefined || ARCH_NAMES.has(o.art)));
+
+    function prepArch(o) {
+      if (o._ap44) return o._ap44;
+      const Q = quadOfA(o), M = homogA(Q);
+      const W = (distA(Q[0], Q[1]) + distA(Q[3], Q[2])) / 2, Hh = (distA(Q[0], Q[3]) + distA(Q[1], Q[2])) / 2;
+      const pName = o.preset || (ARCH_NAMES.has(o.art) ? o.art : null);
+      const P = pName ? buildPreset(pName) : { strokes: (o.strokes || []).map((pts) => ({ pts, w: 1, op: 1 })), regions: {} };
+      const surf = o.surface || (o.sheet ? "paper" : "chalk_wall");
+      const isPaper = surf === "paper" || surf === "sketchbook";
+      const col = o.color || (isPaper ? "#262a30" : "#f2efe4");
+      const w0 = o.width ?? Math.max(1.5, Math.min(W, Hh) * (isPaper ? 0.0085 : 0.0105));
+      const r = rng(hash("ap44" + (o.id || "") + (pName || "") + (o.seed ?? 1)));
+      const pad = o.pad ?? 0.04;
+      const mapUV = ([u, v]) => hmapA(M, pad + u * (1 - 2 * pad), pad + v * (1 - 2 * pad));
+
+      const S = P.strokes.map((st) => {
+        const pl = st.pts.map(mapUV), cum = [0];
+        for (let i = 1; i < pl.length; i++) cum.push(cum[i - 1] + distA(pl[i - 1], pl[i]));
+        const jit = pl.map(() => [(r() - 0.5) * w0 * 1.35, (r() - 0.5) * w0 * 1.35]);
+        return { pl, cum, L: cum[cum.length - 1] || 0.01, jit, w: st.w ?? 1, op: st.op ?? 1, col: st.col || col };
+      });
+      const totL = S.reduce((acc, q) => acc + q.L, 0) || 1;
+      const done = o.done === true || o.draw === false;
+      const t0 = Array.isArray(o.draw) ? o.draw[0] : typeof o.draw === "number" ? o.draw : o.at ?? 0;
+      const t1 = Array.isArray(o.draw) ? o.draw[1] : t0 + (o.dur ?? 5.5);
+
+      const HL = (o.highlight || []).map((h) => {
+        const [ht, reg, hdur] = Array.isArray(h) ? h : [h.at ?? 0, h.region || h.box, h.dur];
+        const box = Array.isArray(reg) && reg.length === 4 ? reg : P.regions[reg] || [0.35, 0.35, 0.65, 0.65];
+        const pls = regionHighlight(box).map((pts) => {
+          const pl = pts.map(mapUV), cum = [0];
+          for (let i = 1; i < pl.length; i++) cum.push(cum[i - 1] + distA(pl[i - 1], pl[i]));
+          return { pl, cum, L: cum[cum.length - 1] || 0.01 };
+        });
+        return { at: ht, dur: hdur ?? 0.55, col: (h && h.color) || (isPaper ? "#b8322a" : "#ffe082"), pls, tot: pls.reduce((x, y) => x + y.L, 0) || 1 };
+      });
+
+      const windows = [];
+      if (!done && t1 > t0 + 0.02 && S.length) windows.push([t0, t1]);
+      for (const h of HL) windows.push([h.at, h.at + h.dur]);
+
+      return hidA(o, "_ap44", { Q, M, W, Hh, mapUV, regions: P.regions, S, totL, done, t0, t1, HL, windows, col, w0, isPaper, sheet: !!(o.sheet || isPaper), side: o.side ?? -1, hs: 1 });
+    }
+
+    function tipAtArch(L, t) {
+      // Check active highlight window first
+      for (const h of L.HL) {
+        if (t >= h.at && t <= h.at + h.dur) {
+          let left = h.tot * clamp((t - h.at) / Math.max(0.02, h.dur), 0, 1);
+          for (const p of h.pls) {
+            if (left <= p.L) return partPoly(p.pl, p.cum, left, null).end;
+            left -= p.L;
+          }
+        }
+      }
+      if (!L.done && L.S.length) {
+        const u = clamp((t - L.t0) / Math.max(0.02, L.t1 - L.t0), 0, 1);
+        let left = L.totL * u;
+        for (const q of L.S) {
+          if (left <= q.L) return partPoly(q.pl, q.cum, left, null).end;
+          left -= q.L;
+        }
+        return L.S[L.S.length - 1].pl[L.S[L.S.length - 1].pl.length - 1];
+      }
+      return hmapA(L.M, 0.5, 0.5);
+    }
+
+    function gripOfArch(o, t) {
+      const L = prepArch(o), p = tipAtArch(L, t), hs = L.hs || 1, sd = L.side < 0 ? -1 : 1;
+      // Chalk/pencil grip sits ~3.2 figure units back from tip toward writer
+      return [p[0] + sd * 3.0 * hs, p[1] + 1.4 * hs];
+    }
+
+    function makeArch(g, o) {
+      const S0 = o._stage;
+      if (o.front && S0 && S0.front) S0.front.appendChild(g);
+      const L = prepArch(o), E = { G: el("g", {}, g), items: [], hl: [] };
+      if (L.sheet && o.bg !== false) {
+        const shD = "M" + L.Q.map(aP).join(" L") + " Z";
+        el("path", { d: `M${L.Q.map(([x, y]) => `${a1(x + 3)},${a1(y + 4)}`).join(" L")} Z`, fill: "#000", opacity: 0.24 }, E.G);
+        el("path", { d: shD, fill: o.bg || "#f4efe1", stroke: INK, "stroke-width": 1.6, "stroke-linejoin": "round" }, E.G);
+      }
+      for (const q of L.S) {
+        const sw = L.w0 * q.w;
+        const a = el("path", { fill: "none", stroke: q.col, "stroke-width": a2(sw), "stroke-linecap": "round", "stroke-linejoin": "round", opacity: a2(0.9 * q.op) }, E.G);
+        const b = o.rough === false ? null : el("path", { fill: "none", stroke: q.col, "stroke-width": a2(sw * 0.52), "stroke-linecap": "round", "stroke-linejoin": "round", opacity: a2(0.36 * q.op) }, E.G);
+        E.items.push({ q, a, b });
+      }
+      for (const h of L.HL) {
+        const paths = h.pls.map((p) => el("path", { fill: "none", stroke: h.col, "stroke-width": a2(L.w0 * 1.35), "stroke-linecap": "round", "stroke-linejoin": "round", opacity: 0.94 }, E.G));
+        E.hl.push({ h, paths });
+      }
+      E.tip = el("circle", { r: a2(L.w0 * 1.25), fill: L.col, opacity: 0 }, E.G);
+      // Small chalk/pencil stick drawn at writer tip while actively drawing
+      E.tool = el("path", { fill: "none", stroke: L.isPaper ? "#d4a438" : "#f7f5ec", "stroke-width": a2(Math.max(2.2, L.w0 * 1.5)), "stroke-linecap": "round", opacity: 0 }, E.G);
+      return E;
+    }
+
+    function drawArch(E, o, t, on, S) {
+      if (!E || !E.G) return;
+      E.G.setAttribute("opacity", on ? 1 : 0);
+      if (!on) return;
+      const L = prepArch(o);
+      let activeTip = null;
+      if (L.done) {
+        for (const it of E.items) {
+          const R = partPoly(it.q.pl, it.q.cum, it.q.L + 1, null);
+          it.a.setAttribute("d", R.d);
+          if (it.b) it.b.setAttribute("d", partPoly(it.q.pl, it.q.cum, it.q.L + 1, it.q.jit).d);
+        }
+      } else {
+        const u = clamp((t - L.t0) / Math.max(0.02, L.t1 - L.t0), 0, 1);
+        let left = L.totL * u;
+        for (const it of E.items) {
+          if (left <= 0.01) {
+            it.a.setAttribute("d", "");
+            if (it.b) it.b.setAttribute("d", "");
+            continue;
+          }
+          const ln = Math.min(it.q.L, left), R = partPoly(it.q.pl, it.q.cum, ln, null);
+          it.a.setAttribute("d", R.d);
+          if (it.b) it.b.setAttribute("d", partPoly(it.q.pl, it.q.cum, ln, it.q.jit).d);
+          if (ln < it.q.L && u > 0 && u < 1) activeTip = R.end;
+          left -= it.q.L;
+        }
+      }
+      for (const H of E.hl) {
+        const { h, paths } = H;
+        if (t < h.at) { paths.forEach((p) => p.setAttribute("d", "")); continue; }
+        let left = h.tot * clamp((t - h.at) / Math.max(0.02, h.dur), 0, 1);
+        h.pls.forEach((plObj, idx) => {
+          if (left <= 0.01) { paths[idx].setAttribute("d", ""); return; }
+          const ln = Math.min(plObj.L, left), R = partPoly(plObj.pl, plObj.cum, ln, null);
+          paths[idx].setAttribute("d", R.d);
+          if (ln < plObj.L && t <= h.at + h.dur) activeTip = R.end;
+          left -= plObj.L;
+        });
+      }
+      if (activeTip && o.tip !== false) {
+        E.tip.setAttribute("cx", a1(activeTip[0]));
+        E.tip.setAttribute("cy", a1(activeTip[1]));
+        E.tip.setAttribute("opacity", 0.78);
+        if (o.writer) {
+          const gp = gripOfArch(o, t), ex = gp[0] + (gp[0] - activeTip[0]) * 0.55, ey = gp[1] + (gp[1] - activeTip[1]) * 0.55;
+          E.tool.setAttribute("d", `M${aP(activeTip)} L${a1(ex)},${a1(ey)}`);
+          E.tool.setAttribute("opacity", 0.95);
+        } else E.tool.setAttribute("opacity", 0);
+      } else {
+        E.tip.setAttribute("opacity", 0);
+        E.tool.setAttribute("opacity", 0);
+      }
+      if (o.z != null) o._z = o.z;
+    }
+
+    function pointArch(E, o, name, t) {
+      const L = prepArch(o);
+      if (name === "tip") return tipAtArch(L, t);
+      if (name === "grip") return gripOfArch(o, t);
+      if (name && L.regions && L.regions[name]) {
+        const b = L.regions[name];
+        return L.mapUV([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]);
+      }
+      return hmapA(L.M, 0.5, 0.5);
+    }
+
+    if (OBJ.sketch && !OBJ.sketch._e44b) {
+      const baseSk = OBJ.sketch;
+      OBJ.sketch = {
+        ...baseSk,
+        make: (g, o, id) => (usesArch(o) ? makeArch(g, o, id) : baseSk.make(g, o, id)),
+        draw: (E, o, t, on, S) => (usesArch(o) ? drawArch(E, o, t, on, S) : baseSk.draw(E, o, t, on, S)),
+        gripPt: (o, t) => (usesArch(o) ? gripOfArch(o, t) : [o.x ?? 0, o.y ?? 0]),
+        point: (E, o, name, t) => (usesArch(o) ? pointArch(E, o, name, t) : [o.x ?? 0, o.y ?? 0]),
+        _e44b: true,
+      };
+    }
+    OBJ.arch_plan = {
+      make: (g, o, id) => makeArch(g, o, id),
+      draw: (E, o, t, on, S) => drawArch(E, o, t, on, S),
+      gripPt: (o, t) => gripOfArch(o, t),
+      point: (E, o, name, t) => pointArch(E, o, name, t),
+    };
+
+    // ================================================================ OBJ `blueprint_roll` — 1942 cyanotype sheet unrolling / passed through gap
+    // { type: "blueprint_roll", id?, x, y (sheet centre when unrolled, stage px), w? (164), h? (102), s?, rot? (0), flat? (0.52),
+    //   unroll?: [t0, t1] | number (0 = rolled cylinder, 1 = open flat), passGap?: { from: [x0, y0], to: [x1, y1], at? (0), dur? (1.1),
+    //   clip?: [[x, y], ...] } | [x, y], color? ("#1c4476"), ink? ("#e8f3fc"), art?: "shelter_1942" | "tubes_infill" | "fan_shafts",
+    //   title?: string, smoke?: bool | [[t0, t1]] (thin smoke wisp drifting across/near the sheet, Day 26/27), by?: "<actor>", hand?: 1,
+    //   front?, layer?, z? }
+    function bpArtStrokes(art) {
+      const L = [];
+      // Outer border + bottom-right 1942 title block
+      L.push(boxS(0.04, 0.06, 0.96, 0.94), boxS(0.66, 0.76, 0.96, 0.94), [[0.66, 0.85], [0.96, 0.85]], [[0.80, 0.76], [0.80, 0.94]]);
+      if (art === "tubes_infill") {
+        // Zoomed 1942 west end of north tube + 1956 brick infill + track store + Line 1 tunnel door
+        L.push(boxS(0.10, 0.24, 0.44, 0.68), [[0.44, 0.30], [0.90, 0.30]], [[0.44, 0.62], [0.90, 0.62]], [[0.44, 0.46], [0.90, 0.46]]);
+        L.push([[0.44, 0.28], [0.44, 0.64]], ...xMark(0.44, 0.46, 0.03), ...arrowS([0.56, 0.38], [0.34, 0.38], 0.025));
+        L.push([[0.10, 0.48], [0.05, 0.42]], boxS(0.14, 0.30, 0.28, 0.40));
+      } else if (art === "fan_shafts") {
+        // 1942 ventilation fan housing + intake shafts rising to station
+        L.push(arcS(0.32, 0.56, 0.12, 0.16, 0, 360, 18), [[0.20, 0.56], [0.44, 0.56]], [[0.32, 0.40], [0.32, 0.72]]);
+        L.push([[0.44, 0.48], [0.68, 0.48], [0.78, 0.16]], [[0.44, 0.60], [0.72, 0.60], [0.83, 0.16]]);
+        L.push(...arrowS([0.79, 0.22], [0.70, 0.50], 0.024), ...arrowS([0.64, 0.54], [0.48, 0.54], 0.024));
+      } else {
+        // Default `shelter_1942`: parallel North & South tubes, cross-passage mid-span, spiral stair, blast door, west infill
+        L.push(boxS(0.14, 0.22, 0.84, 0.38), boxS(0.14, 0.52, 0.84, 0.68));
+        L.push(boxS(0.46, 0.38, 0.52, 0.52)); // mid cross-passage
+        L.push(arcS(0.75, 0.45, 0.04, 0.055, 0, 360, 14)); // spiral stair between tubes
+        L.push([[0.84, 0.50], [0.84, 0.70]], [[0.84, 0.56], [0.92, 0.20]]); // blast door + shaft
+        L.push([[0.14, 0.22], [0.14, 0.38]], boxS(0.06, 0.24, 0.14, 0.36)); // 1956 infill + store
+        for (let u = 0.22; u <= 0.76; u += 0.135) L.push([[u, 0.17], [u, 0.20]], [[u, 0.70], [u, 0.73]]);
+      }
+      return L;
+    }
+
+    function bpPosAt(o, t) {
+      let cx = o.x ?? 960, cy = o.y ?? 680;
+      const PG = o.passGap;
+      if (PG && typeof PG === "object" && !Array.isArray(PG) && Array.isArray(PG.from) && Array.isArray(PG.to)) {
+        const u = smA((t - (PG.at ?? o.at ?? 0)) / Math.max(0.05, PG.dur ?? 1.1));
+        cx = lerp(PG.from[0], PG.to[0], u);
+        cy = lerp(PG.from[1], PG.to[1], u);
+      }
+      let un = 1;
+      if (o.unroll !== undefined) un = clamp(kvA(o.unroll, t, 0), 0, 1);
+      else if (PG) un = 0;
+      return { cx, cy, un };
+    }
+
+    OBJ.blueprint_roll = {
+      make(g, o, id) {
+        const S0 = o._stage, uid = String(id || "bp").replace(/[^a-zA-Z0-9_-]/g, "") + "bp";
+        let host = g;
+        if (o.front && S0 && S0.front) host = S0.front;
+        const defs = el("defs", {}, host);
+        let root = host;
+        if (o.passGap && o.passGap.clip && o.passGap.clip.length >= 3) {
+          const cp = el("clipPath", { id: uid + "gc" }, defs);
+          el("path", { d: "M" + o.passGap.clip.map(aP).join(" L") + " Z" }, cp);
+          root = el("g", { "clip-path": `url(#${uid}gc)` }, host);
+        }
+        const E = { G: el("g", {}, root), uid, art: bpArtStrokes(o.art || "shelter_1942") };
+        E.shClip = el("path", { d: "M0,0" }, el("clipPath", { id: uid + "sc" }, defs));
+        E.shadow = el("path", { fill: "#000", opacity: 0.28 }, E.G);
+        E.sheetG = el("g", { "clip-path": `url(#${uid}sc)` }, E.G);
+        E.paper = el("path", { fill: o.color || "#1c4476", stroke: INK, "stroke-width": 1.8, "stroke-linejoin": "round" }, E.sheetG);
+        E.grid = el("path", { fill: "none", stroke: "#4c7ab0", "stroke-width": 0.65, opacity: 0.45 }, E.sheetG);
+        E.lines = el("path", { fill: "none", stroke: o.ink || "#e8f3fc", "stroke-width": 1.45, "stroke-linecap": "round", "stroke-linejoin": "round" }, E.sheetG);
+        E.crease = el("path", { fill: "none", stroke: "#0f294a", "stroke-width": 1.0, opacity: 0.45 }, E.sheetG);
+        if (o.title) {
+          E.title = el("text", { "text-anchor": "middle", "font-family": "IBM Plex Mono, monospace", "font-weight": 700, fill: o.ink || "#e8f3fc", opacity: 0.92 }, E.sheetG);
+          E.title.textContent = String(o.title);
+        }
+        // Left anchor curl + right rolling cylinder (cream paper backing + Prussian blue inner lip + spiral end)
+        E.rollL = el("path", { fill: "#dfd7c2", stroke: INK, "stroke-width": 1.6, "stroke-linejoin": "round" }, E.G);
+        E.rollR = el("path", { fill: "#e6dec8", stroke: INK, "stroke-width": 1.8, "stroke-linejoin": "round" }, E.G);
+        E.rollEnd = el("path", { fill: "#28538a", stroke: INK, "stroke-width": 1.3 }, E.G);
+        E.band = el("path", { fill: "none", stroke: "#8c3b2b", "stroke-width": 2.0, "stroke-linecap": "round" }, E.G);
+        E.smoke = Array.from({ length: 5 }, () => el("circle", { fill: "#cfd6dc", opacity: 0 }, E.G));
+        return E;
+      },
+      draw(E, o, t, on, S) {
+        if (o.layer === "actors" && S && S.actL && E.G.parentNode !== S.actL) { o.sortable = true; S.actL.appendChild(E.G); }
+        E.G.setAttribute("opacity", on ? 1 : 0);
+        if (!on) return;
+        const { cx, cy, un } = bpPosAt(o, t);
+        const sc = o.s ?? 1, w = (o.w ?? 164) * sc, h = (o.h ?? 102) * sc;
+        const Q = quadOfA({ x: cx, y: cy, w, h, centered: true, rot: o.rot || 0, flat: o.flat ?? (o.front ? 0 : 0.52) });
+        const M = homogA(Q);
+        o._z = o.z ?? Math.max(Q[2][1], Q[3][1]);
+
+        const uEdge = clamp(0.06 + 0.94 * un, 0.06, 1);
+        const cQ = [hmapA(M, 0, 0), hmapA(M, uEdge, 0), hmapA(M, uEdge, 1), hmapA(M, 0, 1)];
+        E.shClip.setAttribute("d", "M" + cQ.map(aP).join(" L") + " Z");
+
+        if (un > 0.02) {
+          E.shadow.setAttribute("d", "M" + cQ.map(([px, py]) => `${a1(px + 3 * sc)},${a1(py + 5 * sc)}`).join(" L") + " Z");
+          E.paper.setAttribute("d", "M" + Q.map(aP).join(" L") + " Z");
+          let gd = "", ld = "";
+          for (let k = 1; k <= 5; k++) {
+            const u = k / 6;
+            gd += `M${aP(hmapA(M, u, 0.06))} L${aP(hmapA(M, u, 0.94))} `;
+          }
+          for (let k = 1; k <= 3; k++) {
+            const v = k / 4;
+            gd += `M${aP(hmapA(M, 0.04, v))} L${aP(hmapA(M, 0.96, v))} `;
+          }
+          for (const st of E.art) ld += "M" + st.map(([u, v]) => aP(hmapA(M, u, v))).join(" L") + " ";
+          E.grid.setAttribute("d", gd);
+          E.lines.setAttribute("d", ld);
+          E.lines.setAttribute("stroke-width", a2(Math.max(1.1, 1.45 * sc)));
+          E.crease.setAttribute("d", `M${aP(hmapA(M, 0.5, 0.04))} L${aP(hmapA(M, 0.5, 0.96))}`);
+          if (E.title) {
+            const tp = hmapA(M, 0.5, 0.14);
+            E.title.setAttribute("x", a1(tp[0]));
+            E.title.setAttribute("y", a1(tp[1]));
+            E.title.setAttribute("font-size", a1(Math.max(8, h * 0.095)));
+          }
+          E.sheetG.setAttribute("opacity", 1);
+          E.shadow.setAttribute("opacity", 0.28);
+        } else {
+          E.sheetG.setAttribute("opacity", 0);
+          E.shadow.setAttribute("opacity", 0);
+        }
+
+        // Left small edge curl + right rolling tube (thick when rolled up, thin curl when fully open)
+        const radR = Math.max(3.2, (11.5 - 7.2 * un) * sc), radL = Math.max(2.6, 4.2 * sc);
+        const cylD = (uPos, rPx) => {
+          const pT = hmapA(M, uPos, 0), pB = hmapA(M, uPos, 1);
+          const dx = pB[0] - pT[0], dy = pB[1] - pT[1], ln = Math.hypot(dx, dy) || 1, nx = -dy / ln, ny = dx / ln;
+          return {
+            body: `M${a1(pT[0] - nx * rPx)},${a1(pT[1] - ny * rPx - rPx * 0.35)} L${a1(pT[0] + nx * rPx)},${a1(pT[1] + ny * rPx - rPx * 0.35)} L${a1(pB[0] + nx * rPx)},${a1(pB[1] + ny * rPx)} L${a1(pB[0] - nx * rPx)},${a1(pB[1] - ny * rPx)} Z`,
+            end: `M${a1(pB[0] - nx * rPx)},${a1(pB[1] - ny * rPx)} a${a1(rPx)},${a1(rPx * 0.55)} 0 1,0 ${a1(2 * nx * rPx)},${a1(2 * ny * rPx)} a${a1(rPx)},${a1(rPx * 0.55)} 0 1,0 ${a1(-2 * nx * rPx)},${a1(-2 * ny * rPx)} Z`,
+            mid: [(pT[0] + pB[0]) / 2, (pT[1] + pB[1]) / 2, nx, ny],
+          };
+        };
+        const CR = cylD(un <= 0.02 ? 0.5 : uEdge, radR);
+        E.rollR.setAttribute("d", CR.body);
+        E.rollEnd.setAttribute("d", CR.end);
+        if (un > 0.08) {
+          E.rollL.setAttribute("d", cylD(0, radL).body);
+          E.rollL.setAttribute("opacity", 1);
+          E.band.setAttribute("opacity", 0);
+        } else {
+          E.rollL.setAttribute("opacity", 0);
+          const [mx, my, nx, ny] = CR.mid;
+          E.band.setAttribute("d", `M${a1(mx - nx * radR)},${a1(my - ny * radR)} L${a1(mx + nx * radR)},${a1(my + ny * radR)}`);
+          E.band.setAttribute("opacity", 0.95);
+        }
+
+        // Optional smoke test wisp rising & bending across the sheet (Day 26/27 air-draft test!)
+        const smOn = inRngA(o.smoke, t);
+        E.smoke.forEach((c, i) => {
+          if (!smOn) { c.setAttribute("opacity", 0); return; }
+          const age = (t * 0.65 + i / 5) % 1, sp = hmapA(M, 0.25 + age * 0.38, 0.55 - age * 0.25);
+          c.setAttribute("cx", a1(sp[0] + Math.sin(t * 2.4 + i) * 6 * sc));
+          c.setAttribute("cy", a1(sp[1] - age * 38 * sc));
+          c.setAttribute("r", a1((4 + age * 14) * sc));
+          c.setAttribute("opacity", a3(0.36 * Math.sin(Math.PI * age)));
+        });
+      },
+      gripPt(o, t) {
+        const { cx, cy, un } = bpPosAt(o, t), sc = o.s ?? 1, w = (o.w ?? 164) * sc, h = (o.h ?? 102) * sc;
+        const Q = quadOfA({ x: cx, y: cy, w, h, centered: true, rot: o.rot || 0, flat: o.flat ?? 0.52 });
+        const M = homogA(Q);
+        return hmapA(M, un <= 0.02 ? 0.5 : clamp(0.06 + 0.94 * un, 0.06, 1), 0.5);
+      },
+      point(E, o, name, t) {
+        return OBJ.blueprint_roll.gripPt(o, t);
+      },
+    };
+
+    // ---------------------------------------------------------------- Mount `pre` hook: writer hand-tracking + blueprint `by` grip
+    function heldAtA(A, t, h) {
+      let p = h === 0 ? A.prop2 : A.prop;
+      for (const q of A.do || []) {
+        if (typeof q.t !== "number" || q.t > t) continue;
+        const v = h === 0 ? q.prop2 : q.prop;
+        if (v !== undefined) p = v;
+      }
+      return p ?? null;
+    }
+
+    function preArch(S) {
+      let seq = 0;
+      for (const ob of S.objs || []) {
+        const o = ob.o;
+        if (!o) continue;
+        if ((o.type === "sketch" || o.type === "arch_plan") && usesArch(o) && o.writer) {
+          const A = S.actors && S.actors[o.writer];
+          if (!A) continue;
+          if (!o.id) hidA(o, "id", `__ap44_${seq++}`);
+          const L = prepArch(o);
+          if (!L.windows.length) continue;
+          let st0 = null;
+          try { st0 = actorState(A, L.windows[0][0], S.plate); } catch (e) { st0 = null; }
+          const hs = st0 && Number.isFinite(st0.sNow) ? st0.sNow * (A.spec.height || 1) : 1;
+          L.hs = hs;
+          const cx = (L.Q[0][0] + L.Q[1][0] + L.Q[2][0] + L.Q[3][0]) / 4;
+          if (o.side == null && st0) L.side = st0.x < cx ? -1 : 1;
+          const hand = o.hand ?? 1, pk = hand === 0 ? "prop2" : "prop";
+          const merged = [];
+          for (const w of L.windows.slice().sort((a, b) => a[0] - b[0])) {
+            const lst = merged[merged.length - 1];
+            if (lst && w[0] - lst[1] < 0.65) lst[1] = Math.max(lst[1], w[1]);
+            else merged.push([w[0], w[1]]);
+          }
+          const add = [];
+          for (const [a, b] of merged) {
+            const keep = heldAtA(A, a - 0.26, hand);
+            add.push({ t: Math.max(0, a - 0.25), grip: { obj: o.id, hand, blend: 0.25, elbow: "down" }, [pk]: null, _auto: true, _ap44: o.id });
+            add.push({ t: b + 0.12, grip: null, [pk]: keep, _auto: true, _ap44: o.id });
+          }
+          if (st0 && o.follow !== false) {
+            const face = L.side < 0 ? 1 : -1, off = (o.reachOff ?? 22) * hs, goes = (A.do || []).filter((q) => q.go);
+            const free = (a, b) => !goes.some((q) => q.t < b && q.t + (q.go.dur || 1) > a);
+            let cur = st0.x, last = -9;
+            for (const [a, b] of merged) {
+              if (!free(a - 0.4, b + 0.4)) continue;
+              for (let ts = Math.max(0, a - 0.3); ts <= b; ts += 0.1) {
+                const tip = tipAtArch(L, clamp(ts + 0.35, a, b)), want = tip[0] - face * off;
+                if (Math.abs(want - cur) > 15 * hs && ts - last > 0.55) {
+                  const to = want + 4 * hs * Math.sign(want - cur);
+                  add.push({ t: ts, go: { to: [to, st0.y], dur: 0.38, gait: "walk" }, _auto: true, _ap44: o.id });
+                  cur = to; last = ts;
+                }
+              }
+            }
+          }
+          A.do = [...(A.do || []).filter((q) => q._ap44 !== o.id), ...add].sort((p, q) => (p.t ?? 0) - (q.t ?? 0));
+        } else if (o.type === "blueprint_roll" && o.by) {
+          const A = S.actors && S.actors[o.by];
+          if (!A) continue;
+          if (!o.id) hidA(o, "id", `__bp44_${seq++}`);
+          const hand = o.hand ?? 1;
+          const a = Array.isArray(o.unroll) ? o.unroll[0] : (o.passGap && o.passGap.at) ?? o.at ?? 0;
+          const b = Array.isArray(o.unroll) ? o.unroll[1] : a + ((o.passGap && o.passGap.dur) ?? 1.2);
+          const add = [
+            { t: Math.max(0, a - 0.2), grip: { obj: o.id, hand, blend: 0.25, elbow: "down" }, _auto: true, _bp44: o.id },
+            { t: b + 0.15, grip: null, _auto: true, _bp44: o.id },
+          ];
+          A.do = [...(A.do || []).filter((q) => q._bp44 !== o.id), ...add].sort((p, q) => (p.t ?? 0) - (q.t ?? 0));
+        }
+      }
+    }
+    HOOKS.onMount("e044b_arch", { pre: (S) => { try { preArch(S); } catch (e) { /* safe */ } } });
+  }
+
+  // ================================================================ H2-E044 ENGINE PASS B · 2 · KELLSIDE ICE RINK MASS KILL #2:
+  // `roof_fold` (`sag`, `v_fold`, `horn`, `cover`/`settle`), `crowd_sea.kill.under` (~400 dead), & OBJ `horn_panel`
+  // (stage, 2026-12-06, no motion level). Guide: pipeline/h2/guide/set-pieces.md "H2-E044 pass B".
+  // Strictly OPT-IN: untouched `roof_fold`, `crowd_sea`, and `crowd` shots render byte-identical.
+  {
+    const E44 = (window.H2Stage && window.H2Stage.E044B) || {};
+    if (window.H2Stage) window.H2Stage.E044B = E44;
+    const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString();
+    const r2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 0).toString();
+    const r3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const rP = (p) => `${r1(p[0])},${r1(p[1])}`;
+    const polyR = (pts) => "M" + pts.map(rP).join(" L") + " Z";
+    const hidR = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); } catch (e) { /* frozen */ } return v; };
+    const smR = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const hzR = (s) => (hash(String(s)) % 100003) / 100003;
+    const kvR = (k, t, d0) => {
+      if (k == null) return d0;
+      if (typeof k === "number") return k;
+      if (!Array.isArray(k) || !k.length) return d0;
+      if (t <= k[0][0]) return k[0][1];
+      for (let i = 0; i < k.length - 1; i++) {
+        if (t < k[i + 1][0]) return lerp(k[i][1], k[i + 1][1], smR((t - k[i][0]) / Math.max(0.01, k[i + 1][0] - k[i][0])));
+      }
+      return k[k.length - 1][1];
+    };
+    const inRngR = (r, t) => r === true || (typeof r === "number" ? t >= r : Array.isArray(r) && r.some((w) => (Array.isArray(w) ? t >= w[0] && t <= (w[1] ?? 1e9) : t >= w)));
+
+    // ---------------------------------------------------------------- V-Fold + Sag + Scoreboard/Horn Geometry
+    function vfSpec(o) {
+      if (o._vf44) return o._vf44;
+      const V = o.v_fold || null;
+      const at = o.at ?? 9999; // pre-collapse shots (Day 47 sag check) may omit `at` so roof never collapses!
+      const Lq = (V && V.left) || [[120, 70], [960, 88], [960, 148], [120, 132]];
+      const Rq = (V && V.right) || [[960, 88], [1800, 70], [1800, 132], [960, 148]];
+      const hx = (V && V.hinge_x) ?? (Lq[1][0] + Rq[0][0]) / 2;
+      const hy0 = (Lq[2][1] + Rq[3][1]) / 2;
+      const eaveL = [(Lq[0][0] + Lq[3][0]) / 2, (Lq[0][1] + Lq[3][1]) / 2];
+      const eaveR = [(Rq[1][0] + Rq[2][0]) / 2, (Rq[1][1] + Rq[2][1]) / 2];
+      const landY = (V && V.land_y) ?? (o.floor ? (o.floor[0] + o.floor[1]) / 2 : 800);
+      const hold = (V && V.hold) ?? 0.30, fall = (V && V.fall) ?? 0.68;
+      const tLand = at + hold + fall;
+      const landBox = (V && V.land) || [Math.min(eaveL[0], Lq[0][0]) + 40, landY - 120, Math.max(eaveR[0], Rq[1][0]) - 40, landY + 95];
+      return hidR(o, "_vf44", { hasV: !!V, Lq, Rq, hx, hy0, eaveL, eaveR, at, hold, fall, tLand, landY, landBox, snow: !V || V.snow !== false, snowCol: (V && V.snowColor) || "#dde5ee" });
+    }
+
+    function sagPxAt(o, t) {
+      const G = vfSpec(o);
+      const base = kvR(o.sag, t, o.v_fold ? 18 : 0);
+      if (t < G.at - 0.85) return base;
+      if (t < G.at) return base + 16 * smR((t - (G.at - 0.85)) / 0.85);
+      return base + 16;
+    }
+
+    // State of the V-fold at time t:
+    //   ph 0 (t < at): intact truss bowing smoothly by `sagPx` at mid-span `hx`
+    //   ph 1 (at <= t < at+hold): centre hinge buckles sharply downward while outer eaves still hang onto the walls
+    //   ph 2 (at+hold <= t < tLand): entire wide-span roof folds inward in ONE V-piece, centre hitting `landY` first & outer eaves tearing free and dropping in
+    //   ph 3 (t >= tLand): folded steel V-trough + snow heap resting across the rink floor
+    function vfState(o, t) {
+      const G = vfSpec(o), sag = sagPxAt(o, t);
+      if (!G.hasV || t < G.at) {
+        return { G, ph: 0, sag, uB: 0, uF: 0, midY: G.hy0 + sag, eaveDrop: 0, inPull: 0 };
+      }
+      const uB = smR((t - G.at) / Math.max(0.04, G.hold));
+      const uF = clamp((t - (G.at + G.hold)) / Math.max(0.05, G.fall), 0, 1);
+      const gF = uF * uF; // gravitational acceleration
+      const midBuckle = sag + 58 * uB;
+      const midY = lerp(G.hy0 + midBuckle, G.landY - 14, clamp(gF * 1.12, 0, 1));
+      // Outer eaves tear loose partway through the V-fold and crash down to form the V-wings on the ice
+      const uE = clamp((uF - 0.18) / 0.82, 0, 1);
+      const eaveDrop = (G.landY - 95 - G.eaveL[1]) * (uE * uE);
+      const inPull = (90 * uB + 145 * smR(uF)); // eaves pull inward as the roof folds into a V
+      return { G, ph: t >= G.tLand ? 3 : t >= G.at + G.hold ? 2 : 1, sag, uB, uF, midY, eaveDrop, inPull };
+    }
+
+    // Map any point [x, y] on the left (`side = -1`) or right (`side = +1`) half of the roof at time t
+    function vfMapPt(St, side, p) {
+      const { G, ph, sag, midY, eaveDrop, inPull } = St;
+      const ex = side < 0 ? G.eaveL[0] : G.eaveR[0], ey0 = side < 0 ? G.eaveL[1] : G.eaveR[1];
+      const span = Math.max(1, Math.abs(G.hx - ex));
+      // u = 0 at outer wall eave, u = 1 at mid-span centre hinge
+      const u = clamp(Math.abs(p[0] - ex) / span, 0, 1);
+      const dyLocal = p[1] - lerp(ey0, G.hy0, u);
+      if (ph === 0) {
+        const bow = Math.sin(Math.PI * 0.5 * u) ** 1.25 * sag;
+        return [p[0], lerp(ey0, G.hy0, u) + bow + dyLocal];
+      }
+      const curEx = ex - side * inPull, curEy = ey0 + eaveDrop;
+      const curHx = G.hx, curHy = midY;
+      const bx = lerp(curEx, curHx, u), by = lerp(curEy, curHy, u);
+      const ang = Math.atan2(curHy - curEy, curHx - curEx) - Math.atan2(G.hy0 - ey0, G.hx - ex);
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      return [bx - dyLocal * sa, by + dyLocal * ca];
+    }
+
+    // When does the V-fold crush a figure standing at [x, y] on the ice?
+    function vfCrushTime(o, x, y, pad = 28) {
+      const G = vfSpec(o);
+      if (!G.hasV) return null;
+      const B = G.landBox;
+      if (x < B[0] - pad || x > B[2] + pad || y < B[1] - pad || y > B[3] + pad) return null;
+      const halfSpan = Math.max(1, (B[2] - B[0]) / 2);
+      const distMid = clamp(Math.abs(x - G.hx) / halfSpan, 0, 1);
+      // Centre hinge hits the ice slightly before the outer wings slap down!
+      return G.at + G.hold + G.fall * (0.72 + 0.28 * distMid);
+    }
+
+    function hornPosAt(o, t) {
+      const H = o.horn;
+      if (!H) return null;
+      const St = vfState(o, t), G = St.G;
+      const hx = H.x ?? G.hx, hyRest = H.y ?? (G.hy0 + 54);
+      const hangLen = hyRest - G.hy0;
+      const pTop = vfMapPt(St, -1, [hx, G.hy0]);
+      const y = Math.min(G.landY - 8, pTop[1] + hangLen * (St.ph >= 2 ? lerp(1, 0.25, St.uF) : 1));
+      const tilt = St.ph >= 1 ? Math.sin(St.uF * 5) * 14 * (1 - St.uF * 0.5) + St.uF * 18 : 0;
+      const buryAt = H.buryAt ?? (G.hasV ? G.at + G.hold + G.fall * 0.82 : 1e9);
+      return { x: pTop[0], y, topY: pTop[1], tilt, buryAt, muffled: clamp((t - buryAt) / 0.45, 0, 1) };
+    }
+
+    const usesRinkFold = (o) => !!(o && (o.sag != null || o.v_fold || o.horn || o.cover || o.settle));
+
+    Object.defineProperty(OBJ, "__rf44V", { enumerable: false, configurable: true, value: { make: () => ({}), draw: () => {} } });
+    if (OBJ.roof_fold && !OBJ.roof_fold._e44b) {
+      const baseRF = OBJ.roof_fold;
+      OBJ.roof_fold = {
+        ...baseRF,
+        times(o) {
+          const T = baseRF.times(o);
+          if (!o || !o.v_fold) return T;
+          const G = vfSpec(o);
+          return {
+            ...T,
+            creak: Math.min(T.creak, G.at - (o.creak ?? 0.85)),
+            roar: Math.min(T.roar, G.at),
+            lands: [...(T.lands || []), G.tLand],
+            patter: Math.max(T.patter || 0, G.tLand + 0.45),
+          };
+        },
+        make(g, o, id) {
+          if (!usesRinkFold(o)) return baseRF.make(g, o, id);
+          const S = o._stage, uid = String(id || "rf").replace(/[^a-zA-Z0-9_-]/g, "") + "rf44";
+          // If `v_fold` is used without columns/slabs, suppress base default debris rain unless requested, and let our V-fold drive the shake
+          const hadShake = o.shake;
+          if (o.v_fold && !(o.slabs && o.slabs.length)) hidR(o, "wall", o.wall ?? false);
+          const E = baseRF.make(g, o, id);
+          E._e44 = true;
+          const B = (S && S.back) || g, FR = (S && S.front) || g;
+          const G = vfSpec(o), r = rng(hash("vf44" + uid + (o.seed ?? 0)));
+
+          // Optional `cover` (back twin shown behind opened sky) & `settle` (twin plate crossfaded in after collapse, e.g. `rink_collapsed_night`)
+          if (o.cover && S && S.back) {
+            const C = typeof o.cover === "string" ? { plate: o.cover } : o.cover, cg = el("g", { opacity: 0 }, null);
+            if (C.poly && C.poly.length > 2) {
+              const d = el("defs", {}, cg), cp = el("clipPath", { id: uid + "cv" }, d);
+              el("path", { d: polyR(C.poly) }, cp);
+              cg.setAttribute("clip-path", `url(#${uid}cv)`);
+            }
+            plateImage(S, cg, {}, C.plate);
+            S.back.insertBefore(cg, S.back.firstChild);
+            E.cov44 = cg;
+          }
+          if (o.settle && S && S.back) {
+            const Stl = typeof o.settle === "string" ? { plate: o.settle } : o.settle, sg = el("g", { opacity: 0 }, B);
+            plateImage(S, sg, {}, Stl.plate);
+            E.settle44 = { g: sg, cfg: Stl };
+          }
+
+          // Sky opening behind V-fold (covers full upper truss zone down to eave bottoms once V-fold tears open)
+          if (G.hasV) {
+            const skyCol = o.sky || "#0d1520";
+            const topY = Math.min(0, G.Lq[0][1] - 40);
+            const holePoly = [[G.Lq[0][0], topY], [G.Rq[1][0], topY], G.Rq[2], G.Rq[3], G.Lq[3], G.Lq[0]];
+            E.vHole = el("path", { d: polyR(holePoly), fill: skyCol, opacity: 0 }, B);
+          }
+
+          // Sortable mid-rink layer for V-fold halves, snow avalanche, and hanging scoreboard/horn (sorts OVER the crushed dead!)
+          const zFold = o.z ?? (G.landBox[3] + 2);
+          E.vLayer = el("g", {}, null);
+          E.vObj = { type: "__rf44V", z: zFold };
+          if (S && S.objs) S.objs.push({ o: E.vObj, g: E.vLayer, E: {}, sortable: true });
+          else g.appendChild(E.vLayer);
+
+          // Pre-collapse / folding steel truss & V-fold halves
+          E.trussG = el("g", {}, E.vLayer);
+          E.deckL = el("path", { fill: "#2a313a", stroke: INK, "stroke-width": 2.4, "stroke-linejoin": "round", opacity: G.hasV ? 1 : 0 }, E.trussG);
+          E.deckR = el("path", { fill: "#262d36", stroke: INK, "stroke-width": 2.4, "stroke-linejoin": "round", opacity: G.hasV ? 1 : 0 }, E.trussG);
+          E.snowCapL = el("path", { fill: G.snowCol, stroke: INK, "stroke-width": 1.8, "stroke-linejoin": "round", opacity: 0 }, E.trussG);
+          E.snowCapR = el("path", { fill: G.snowCol, stroke: INK, "stroke-width": 1.8, "stroke-linejoin": "round", opacity: 0 }, E.trussG);
+          E.webs = el("path", { fill: "none", stroke: "#48525e", "stroke-width": 3.2, "stroke-linecap": "round", "stroke-linejoin": "round" }, E.trussG);
+          E.chords = el("path", { fill: "none", stroke: INK, "stroke-width": 4.4, "stroke-linecap": "round" }, E.trussG);
+          E.chordsIn = el("path", { fill: "none", stroke: "#636e7b", "stroke-width": 2.2, "stroke-linecap": "round" }, E.trussG);
+
+          // Creak grit specks before collapse + massive wet-snow dump sheets & slush cloud on V-fold!
+          E.grit = Array.from({ length: 14 }, () => ({ u: 0.25 + 0.5 * r(), ph: r() * 6.28, sp: 180 + 220 * r(), e: el("circle", { r: 2.2, fill: "#c8d2dc", opacity: 0 }, E.trussG) }));
+          E.snowSheets = Array.from({ length: G.hasV && G.snow ? 28 : 0 }, () => ({
+            side: r() < 0.5 ? -1 : 1,
+            u: 0.08 + 0.88 * r(),
+            dly: r() * 0.36,
+            w: 22 + 48 * r(),
+            h: 16 + 34 * r(),
+            vx: (r() - 0.5) * 160,
+            e: el("path", { fill: r() < 0.45 ? "#eef3f8" : G.snowCol, stroke: "#8a99a8", "stroke-width": 1.1, opacity: 0 }, E.vLayer),
+          }));
+          E.vHeap = el("g", { opacity: 0 }, E.vLayer);
+          E.vHeapSteel = el("path", { fill: "#2e353e", stroke: INK, "stroke-width": 2.6, "stroke-linejoin": "round" }, E.vHeap);
+          E.vHeapSnow = el("path", { fill: G.snowCol, stroke: INK, "stroke-width": 2.4, "stroke-linejoin": "round" }, E.vHeap);
+          E.vHeapSlush = el("path", { fill: "#eef4fa", stroke: "none", opacity: 0.85 }, E.vHeap);
+          E.vHeapRibs = el("path", { fill: "none", stroke: "#3a424c", "stroke-width": 3.4, "stroke-linecap": "round", "stroke-linejoin": "round" }, E.vHeap);
+
+          // Soft snow/slush impact billow puffs in front layer (soft radial gradient, NEVER hard soap-bubble circle strokes!)
+          const fdefs = el("defs", {}, FR);
+          const puffGrad = el("radialGradient", { id: uid + "spg" }, fdefs);
+          el("stop", { offset: "0%", "stop-color": "#f0f5fa", "stop-opacity": 0.82 }, puffGrad);
+          el("stop", { offset: "58%", "stop-color": "#cfdbe6", "stop-opacity": 0.45 }, puffGrad);
+          el("stop", { offset: "100%", "stop-color": "#bccad8", "stop-opacity": 0 }, puffGrad);
+          E.snowSpray = Array.from({ length: G.hasV && G.snow ? 22 : 0 }, (_, i) => ({
+            u: i / 21,
+            r0: 36 + 52 * r(),
+            dx: (r() - 0.5) * 260,
+            dy: -45 - 135 * r(),
+            dly: r() * 0.22,
+            e: el("circle", { fill: `url(#${uid}spg)`, stroke: "none", opacity: 0 }, FR),
+          }));
+
+          // Hanging centre-ice Scoreboard + Red Goal Horns + Wire + Sound-Wave Arcs
+          if (o.horn) {
+            E.hornWire = el("path", { fill: "none", stroke: "#1f2328", "stroke-width": 2.2 }, E.vLayer);
+            E.hornCables = el("path", { fill: "none", stroke: "#454d56", "stroke-width": 2.0 }, E.vLayer);
+            E.hornG = el("g", {}, E.vLayer);
+            const hw = (o.horn.w ?? 76) / 2, hh = (o.horn.h ?? 44) / 2;
+            // Dark scoreboard cube
+            el("path", { d: `M${-hw},${-hh} L${hw},${-hh} L${hw},${hh} L${-hw},${hh} Z`, fill: "#1d2228", stroke: INK, "stroke-width": 2.4, "stroke-linejoin": "round" }, E.hornG);
+            el("path", { d: `M${-hw + 6},${-hh + 6} L${-4},${-hh + 6} L${-4},${hh - 6} L${-hw + 6},${hh - 6} Z M4,${-hh + 6} L${hw - 6},${-hh + 6} L${hw - 6},${hh - 6} L4,${hh - 6} Z`, fill: "#101418", stroke: "#3b434c", "stroke-width": 1.2 }, E.hornG);
+            // Twin red goal-horn trumpets mounted on top/sides of the scoreboard
+            el("path", { d: `M-12,${-hh} L-28,${-hh - 13} L-28,${-hh + 1} L-12,${-hh + 4} Z M12,${-hh} L28,${-hh - 13} L28,${-hh + 1} L12,${-hh + 4} Z`, fill: "#c82e29", stroke: INK, "stroke-width": 2.0, "stroke-linejoin": "round" }, E.hornG);
+            E.hornLed = el("circle", { cx: 0, cy: -hh + 3, r: 3.4, fill: "#521816" }, E.hornG);
+            E.hornArcs = el("path", { fill: "none", stroke: "#ffd8cc", "stroke-linecap": "round", opacity: 0 }, FR);
+            E.hornSnow = el("path", { d: `M${-hw - 14},${hh + 4} Q${-hw * 0.4},${-hh - 12} 0,${-hh - 6} Q${hw * 0.5},${-hh - 14} ${hw + 16},${hh + 4} Z`, fill: G.snowCol, stroke: INK, "stroke-width": 1.8, opacity: 0 }, E.hornG);
+          }
+
+          if (G.hasV && hadShake !== false && S && S.shot && S.shot.stage) {
+            const stg = S.shot.stage;
+            stg.fx = stg.fx || {};
+            stg.fx.shake = [...(stg.fx.shake || []), [G.at, 0.5, 7], [G.tLand - 0.05, 1.35, typeof hadShake === "number" ? hadShake : 18]];
+          }
+          return E;
+        },
+        draw(E, o, t, on0, S) {
+          baseRF.draw(E, o, t, on0, S);
+          if (!E || !E._e44) return;
+          const on = on0 && (o.until == null || t < o.until);
+          const St = vfState(o, t), G = St.G;
+          if (E.vLayer) E.vLayer.setAttribute("opacity", on ? 1 : 0);
+          if (E.cov44) E.cov44.setAttribute("opacity", on && G.hasV && t >= G.at + 0.06 ? 1 : 0);
+          if (E.vHole) E.vHole.setAttribute("opacity", on && G.hasV && t >= G.at + 0.06 ? 1 : 0);
+
+          let settleU = 0;
+          if (E.settle44) {
+            const scfg = E.settle44.cfg, sa = scfg.at ?? (G.tLand + 0.35), sd = scfg.dur ?? 1.1;
+            settleU = on ? smR((t - sa) / Math.max(0.05, sd)) : 0;
+            E.settle44.g.setAttribute("opacity", r3(settleU));
+          }
+          if (!on) {
+            if (E.hornArcs) E.hornArcs.setAttribute("opacity", 0);
+            E.snowSpray.forEach((p) => p.e.setAttribute("opacity", 0));
+            return;
+          }
+
+          // Draw bowed steel truss + V-fold roof panels
+          const nBay = 7;
+          let cd = "", wd = "";
+          const sideTruss = (side, Q) => {
+            const topP = [], botP = [];
+            for (let i = 0; i <= nBay; i++) {
+              const u = i / nBay;
+              const pT0 = side < 0 ? [lerp(Q[0][0], Q[1][0], u), lerp(Q[0][1], Q[1][1], u)] : [lerp(Q[1][0], Q[0][0], u), lerp(Q[1][1], Q[0][1], u)];
+              const pB0 = side < 0 ? [lerp(Q[3][0], Q[2][0], u), lerp(Q[3][1], Q[2][1], u)] : [lerp(Q[2][0], Q[3][0], u), lerp(Q[2][1], Q[3][1], u)];
+              topP.push(vfMapPt(St, side, pT0));
+              botP.push(vfMapPt(St, side, pB0));
+            }
+            cd += "M" + topP.map(rP).join(" L") + " M" + botP.map(rP).join(" L") + " ";
+            for (let i = 0; i <= nBay; i++) {
+              wd += `M${rP(topP[i])} L${rP(botP[i])} `;
+              if (i < nBay) wd += `M${rP(topP[i])} L${rP(botP[i + 1])} `;
+            }
+            return { topP, botP, poly: [...topP, ...botP.slice().reverse()] };
+          };
+          const TL = sideTruss(-1, G.Lq), TR = sideTruss(1, G.Rq);
+          const trussOp = 1 - settleU * 0.95;
+          E.trussG.setAttribute("opacity", r3(trussOp));
+          E.chords.setAttribute("d", cd);
+          E.chordsIn.setAttribute("d", cd);
+          E.webs.setAttribute("d", wd);
+
+          if (G.hasV && St.ph >= 1) {
+            E.deckL.setAttribute("d", polyR(TL.poly));
+            E.deckR.setAttribute("d", polyR(TR.poly));
+            E.deckL.setAttribute("opacity", r3(1 - smR((t - G.tLand) / 0.22)));
+            E.deckR.setAttribute("opacity", r3(1 - smR((t - G.tLand) / 0.22)));
+            if (G.snow) {
+              const snowBand = (topP) => {
+                const up = topP.map(([px, py], idx) => [px, py - (16 + 10 * Math.sin((idx / nBay) * Math.PI)) * (1 - St.uF * 0.5)]);
+                return polyR([...up, ...topP.slice().reverse()]);
+              };
+              E.snowCapL.setAttribute("d", snowBand(TL.topP));
+              E.snowCapR.setAttribute("d", snowBand(TR.topP));
+              E.snowCapL.setAttribute("opacity", r3(smR((t - G.at) / 0.12) * (1 - smR((t - G.tLand) / 0.25))));
+              E.snowCapR.setAttribute("opacity", r3(smR((t - G.at) / 0.12) * (1 - smR((t - G.tLand) / 0.25))));
+            }
+          } else {
+            // Pre-collapse (`t < at`): snow is outside on the roof — show ONLY the bowed open steel truss chords & webs inside!
+            E.deckL.setAttribute("opacity", 0);
+            E.deckR.setAttribute("opacity", 0);
+            E.snowCapL.setAttribute("opacity", 0);
+            E.snowCapR.setAttribute("opacity", 0);
+          }
+
+          // Pre-collapse frost/rust grit shedding from sagging mid-span
+          E.grit.forEach((gr, gi) => {
+            const active = St.sag > 6 && t < G.at;
+            if (!active) { gr.e.setAttribute("opacity", 0); return; }
+            const cyc = (t * 0.85 + gi * 0.23) % 1;
+            const px = lerp(G.eaveL[0], G.eaveR[0], gr.u);
+            const p0 = vfMapPt(St, px < G.hx ? -1 : 1, [px, G.hy0]);
+            gr.e.setAttribute("cx", r1(p0[0] + Math.sin(t * 3 + gr.ph) * 4));
+            gr.e.setAttribute("cy", r1(p0[1] + cyc * gr.sp));
+            gr.e.setAttribute("opacity", r3(0.75 * (1 - cyc)));
+          });
+
+          // Falling wet-snow slabs during the V-fold
+          E.snowSheets.forEach((sh) => {
+            const t0 = G.at + sh.dly;
+            if (t < t0 || t > G.tLand + 0.55) { sh.e.setAttribute("opacity", 0); return; }
+            const dt = t - t0;
+            const ex = sh.side < 0 ? G.eaveL[0] : G.eaveR[0];
+            const px0 = lerp(ex, G.hx, sh.u), pStart = vfMapPt(vfState(o, t0), sh.side, [px0, G.hy0 - 10]);
+            const x = pStart[0] + sh.vx * dt, y = Math.min(G.landY + 12, pStart[1] + 95 * dt + 0.5 * 1450 * dt * dt);
+            const hw = sh.w * 0.5, hh = sh.h * 0.5 * (y >= G.landY ? 0.35 : 1);
+            sh.e.setAttribute("d", `M${r1(x - hw)},${r1(y)} Q${r1(x)},${r1(y - hh * 1.4)} ${r1(x + hw)},${r1(y)} Q${r1(x)},${r1(y + hh * 0.5)} ${r1(x - hw)},${r1(y)} Z`);
+            sh.e.setAttribute("opacity", r3((1 - smR((t - (G.tLand + 0.15)) / 0.4)) * (1 - settleU)));
+          });
+
+          // Landed V-folded steel + sculpted 50-day wet-snow mound + protruding bent truss ribs across the rink
+          if (G.hasV && t >= G.tLand - 0.08) {
+            const hu = smR((t - (G.tLand - 0.08)) / 0.28);
+            const [bx0, by0, bx1, by1] = G.landBox, spanW = bx1 - bx0;
+            const midX = G.hx;
+            E.vHeapSteel.setAttribute("d", polyR([
+              [bx0 - 24, by1 - 8], [bx0 + 18, by0 - 18], [bx0 + spanW * 0.26, by0 + 18],
+              [midX, by0 + 52], [bx1 - spanW * 0.26, by0 + 18], [bx1 - 18, by0 - 18], [bx1 + 24, by1 - 8],
+            ]));
+            // Sculpted multi-hump snowdrift in V-shape (higher at the folded wings, deep V-saddle in the middle over the buried horn!)
+            const snPts = [[bx0 - 16, by1 + 4]];
+            for (let i = 0; i <= 14; i++) {
+              const u = i / 14, x = lerp(bx0 - 8, bx1 + 8, u);
+              const wing = Math.abs(u - 0.5) * 2; // 1 at outer wings, 0 at centre V-crease
+              const bump = Math.sin(u * 19 + 0.7) * 9 + Math.cos(u * 11) * 6;
+              const y = lerp(by0 + 56, by0 - 8, Math.pow(wing, 0.75)) + bump + (i === 0 || i === 14 ? 46 : 0);
+              snPts.push([x, Math.min(by1 + 2, y)]);
+            }
+            snPts.push([bx1 + 16, by1 + 4]);
+            E.vHeapSnow.setAttribute("d", polyR(snPts));
+            E.vHeapSlush.setAttribute("d", `M${r1(bx0 + 55)},${r1(by1 - 4)} Q${r1(midX)},${r1(by0 + 62)} ${r1(bx1 - 55)},${r1(by1 - 4)} Z`);
+            // Bent steel truss chords sticking out of the V-wings
+            let rb = `M${r1(bx0 + 22)},${r1(by0 - 12)} L${r1(midX - 38)},${r1(by0 + 48)} M${r1(bx1 - 22)},${r1(by0 - 12)} L${r1(midX + 38)},${r1(by0 + 48)} `;
+            for (const f of [0.14, 0.28, 0.72, 0.86]) {
+              const rx = lerp(bx0, bx1, f), ry = lerp(by0 + 48, by0 + 4, Math.abs(f - 0.5) * 1.8);
+              rb += `M${r1(rx)},${r1(ry + 18)} L${r1(rx + (f < 0.5 ? -18 : 18))},${r1(ry - 16)} `;
+            }
+            E.vHeapRibs.setAttribute("d", rb);
+            E.vHeap.setAttribute("opacity", r3(hu * (1 - settleU * 0.92)));
+          } else E.vHeap.setAttribute("opacity", 0);
+
+          // Snow impact billow cloud
+          E.snowSpray.forEach((sp) => {
+            const t0 = G.tLand - 0.06 + sp.dly;
+            if (t < t0 || t > t0 + 2.8) { sp.e.setAttribute("opacity", 0); return; }
+            const u = clamp((t - t0) / 2.8, 0, 1), e = 1 - Math.pow(1 - u, 2.4);
+            const x = lerp(G.landBox[0], G.landBox[2], sp.u) + sp.dx * e;
+            const y = G.landY + sp.dy * e + 28 * u * u;
+            sp.e.setAttribute("cx", r1(x));
+            sp.e.setAttribute("cy", r1(y));
+            sp.e.setAttribute("r", r1(sp.r0 * (0.45 + 1.15 * e)));
+            sp.e.setAttribute("opacity", r3(0.78 * (1 - smR((u - 0.35) / 0.65))));
+          });
+
+          // Centre scoreboard + red goal horn + muffling sound waves
+          if (o.horn && E.hornG) {
+            const H = o.horn, hp = hornPosAt(o, t), hw = (H.w ?? 76) / 2;
+            E.hornG.setAttribute("transform", `translate(${r1(hp.x)},${r1(hp.y)}) rotate(${r2(hp.tilt)})`);
+            E.hornG.setAttribute("opacity", r3(1 - settleU * 0.85));
+            E.hornCables.setAttribute("d", `M${r1(hp.x - hw * 0.65)},${r1(hp.topY)} L${r1(hp.x - hw * 0.65)},${r1(hp.y - 18)} M${r1(hp.x + hw * 0.65)},${r1(hp.topY)} L${r1(hp.x + hw * 0.65)},${r1(hp.y - 18)}`);
+            E.hornCables.setAttribute("opacity", r3((St.ph >= 2 ? 1 - St.uF : 1) * (1 - settleU)));
+            if (H.wireTo) {
+              const [wx, wy] = H.wireTo, sagW = 24 + St.uF * 60;
+              E.hornWire.setAttribute("d", `M${r1(wx)},${r1(wy)} Q${r1((wx + hp.x) / 2)},${r1((wy + hp.y) / 2 + sagW)} ${r1(hp.x)},${r1(hp.y - 12)}`);
+              E.hornWire.setAttribute("opacity", r3(1 - settleU));
+            } else E.hornWire.setAttribute("d", "");
+
+            const hornOn = inRngR(H.on ?? true, t) && hp.muffled < 1;
+            const amp = hornOn ? 1 - hp.muffled : 0;
+            E.hornLed.setAttribute("fill", amp > 0.05 ? "#ff453a" : "#521816");
+            E.hornSnow.setAttribute("opacity", r3(hp.muffled));
+            if (amp > 0.02) {
+              let ad = "";
+              for (const dir of [-1, 1]) {
+                for (let k = 0; k < 3; k++) {
+                  const ph = ((t * 2.4) + k / 3) % 1;
+                  // As `hp.muffled` rises 0 -> 1, the horn sound arcs shrink & choke under the snow!
+                  const R = (24 + (145 * (1 - 0.72 * hp.muffled)) * ph), half = 0.52 * (1 - 0.35 * hp.muffled);
+                  const ay = hp.y - 18;
+                  ad += `M${r1(hp.x + dir * R * Math.cos(half))},${r1(ay - R * Math.sin(half))} A${r1(R)},${r1(R)} 0 0,${dir > 0 ? 1 : 0} ${r1(hp.x + dir * R * Math.cos(half))},${r1(ay + R * Math.sin(half))} `;
+                }
+              }
+              E.hornArcs.setAttribute("d", ad);
+              E.hornArcs.setAttribute("stroke-width", r2(2.2 + 2.4 * amp));
+              E.hornArcs.setAttribute("opacity", r3(0.82 * amp));
+            } else E.hornArcs.setAttribute("opacity", 0);
+          }
+        },
+        point(E, o, name, t) {
+          if (usesRinkFold(o)) {
+            const St = vfState(o, t ?? 0), G = St.G;
+            if (name === "sag" || name === "mid" || name === "hinge") return vfMapPt(St, -1, [G.hx, G.hy0]);
+            if (name === "horn" && o.horn) { const hp = hornPosAt(o, t ?? 0); return [hp.x, hp.y]; }
+          }
+          return baseRF.point ? baseRF.point(E, o, name, t) : null;
+        },
+        _e44b: true,
+      };
+    }
+
+    // Mount post hook: `crowd` `kill: { under: "<roof_fold id>" }` when `roof_fold` uses `v_fold`
+    const FALL_STYLES_R = ["back", "fold", "fwd", "crumple", "knees", "spin"];
+    function postRinkCrowdUnder(S) {
+      for (const cw of S.crowds || []) {
+        const C = cw.C, members = cw.m;
+        if (!C || !C.kill || !members || !members.length) continue;
+        const waves = Array.isArray(C.kill) ? C.kill : [C.kill];
+        const vWaves = waves.filter((W) => W && W.under && (S.objs || []).some((x) => x.o.type === "roof_fold" && x.o.id === W.under && x.o.v_fold));
+        if (!vWaves.length) continue;
+        const out = (C._kills && C._kills.length === members.length) ? C._kills.slice() : new Array(members.length).fill(null);
+        const sd = S.shotDur ?? S.dur;
+        for (const W of vWaves) {
+          const ob = (S.objs || []).find((x) => x.o.type === "roof_fold" && x.o.id === W.under), rf = ob && ob.o;
+          if (!rf) continue;
+          const G = vfSpec(rf), pad = W.pad ?? 28, frac = W.frac ?? 1;
+          members.forEach((m, i) => {
+            if (out[i] != null || ((m.ph * 613.7) % 1) >= frac) return;
+            const p = crowdState(C, m, crowdClock(C, G.tLand));
+            let tk = vfCrushTime(rf, p.x, p.y, pad);
+            if (tk == null && W.at != null) tk = W.at + ((m.ph * 977.31) % 1) * (W.dur ?? 0.8);
+            if (tk != null) tk += ((m.ph * 131.7) % 1) * (W.jitter ?? 0.08) - 0.04;
+            if (tk != null && sd != null && tk > sd + 0.05) tk = null;
+            if (tk != null) {
+              const sty = W.style && W.style !== "mix" ? W.style : FALL_STYLES_R[Math.floor(Math.abs(m.ph * 7.13) % FALL_STYLES_R.length)];
+              out[i] = { t: crowdClock(C, tk), style: sty, fx: W.fx !== false, dur: W.fall ?? 0.42 };
+            }
+          });
+        }
+        hidR(C, "_kills", out);
+      }
+    }
+
+    // ---------------------------------------------------------------- `crowd_sea` opt-in `kill: { under: "<roof_fold id>" }` (~400 dead on the ice!)
+    function seaUnderTimes(E, o, S) {
+      if (E._ut44 && E._ut44S === S) return E._ut44;
+      const K = o.kill || {}, rfOb = S && (S.objs || []).find((q) => q.o.type === "roof_fold" && q.o.id === K.under);
+      const rf = rfOb && rfOb.o, M = new Map();
+      if (!rf) return M;
+      const all = E.all || E.P || [], pad = K.pad ?? 28, frac = K.frac ?? 1;
+      const slabs = (rf.slabs || []).map((s) => {
+        const xs = s.poly.map((p) => p[0]), ys = s.poly.map((p) => p[1]);
+        const b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+        const land = s.land || [b[0], 900, b[2], 980];
+        const t0 = (rf.at ?? 0) + (s.t ?? 1.0), tl = t0 + (s.hold ?? 0.34) + (s.fall ?? 0.55);
+        return { land, tl };
+      });
+      for (const P of all) {
+        const x = P.x0 ?? P.x, y = P.y0 ?? P.y;
+        if (hzR((o.id || "sea") + ":" + (P.k ?? 0) + ":u") >= frac) continue;
+        let tC = rf.v_fold ? vfCrushTime(rf, x, y, pad) : null;
+        if (tC == null) {
+          for (const s of slabs) {
+            const B = s.land;
+            if (x >= B[0] - pad && x <= B[2] + pad && y >= B[1] - pad && y <= B[3] + pad) {
+              if (tC == null || s.tl < tC) tC = s.tl;
+            }
+          }
+        }
+        if (tC == null && K.at != null) tC = K.at + hzR((P.k ?? 0) + "ua") * (K.dur ?? 0.6);
+        if (tC != null) M.set(P, tC + (hzR((P.k ?? 0) + "uj") - 0.5) * 0.10);
+      }
+      E._ut44S = S;
+      return (E._ut44 = M);
+    }
+
+    if (OBJ.crowd_sea && !OBJ.crowd_sea._e44bUnder) {
+      const baseCS = OBJ.crowd_sea;
+      OBJ.crowd_sea = {
+        ...baseCS,
+        make(g, o, id) {
+          const E = baseCS.make(g, o, id);
+          if (o && o.kill && o.kill.under && E && E.G) {
+            for (const P of E.all || E.P || []) {
+              if (P.x0 == null) hidR(P, "x0", P.x);
+              if (P.y0 == null) hidR(P, "y0", P.y);
+            }
+            E.uHeap44 = el("path", { fill: "#282e35", stroke: "none", opacity: 0.86 }, null);
+            E.G.insertBefore(E.uHeap44, E.G.firstChild);
+            E.uSnow44 = el("path", { fill: "#dce4ec", stroke: "none", opacity: 0.85 }, E.G);
+          }
+          return E;
+        },
+        draw(E, o, t, on) {
+          if (!(o && o.kill && o.kill.under) || !E || !E.G) return baseCS.draw(E, o, t, on);
+          const S = o._stage, all = E.all || E.P || [];
+          const UT = on ? seaUnderTimes(E, o, S) : null, K = o.kill || {}, sinkD = K.sink ?? 0.36;
+          const dead = new Set();
+          let heap = "", snow = "";
+          for (const P of all) {
+            const x = P.x0 ?? P.x, y0 = P.y0 ?? P.y, tC = UT ? UT.get(P) : null;
+            if (tC != null && t >= tC) {
+              const a = t - tC, s = P.sz || 12;
+              if (K.heap !== false) heap += `M${r1(x - s * 0.28)},${r1(y0)} Q${r1(x)},${r1(y0 - s * 0.18)} ${r1(x + s * 0.28)},${r1(y0)} Z `;
+              if (K.snow !== false && a < sinkD + 0.5) {
+                const k = Math.sin(Math.PI * clamp(a / (sinkD + 0.5), 0, 1)), rad = Math.max(1.2, s * 0.26 * k);
+                snow += `M${r1(x - rad)},${r1(y0 - s * 0.08)} a${r1(rad)},${r1(rad * 0.65)} 0 1,0 ${r1(2 * rad)},0 a${r1(rad)},${r1(rad * 0.65)} 0 1,0 ${r1(-2 * rad)},0 Z `;
+              }
+              if (a >= sinkD) { dead.add(P); continue; }
+              P.x = x;
+              P.y = y0 + smR(a / sinkD) * s * 0.82;
+              continue;
+            }
+            P.x = x;
+            P.y = y0;
+          }
+          let saved = null;
+          if (dead.size) {
+            if (E.L) { saved = E.L.map((Ly) => Ly.rows); E.L.forEach((Ly) => { Ly.rows = Ly.rows.map((row) => row.filter((P) => !dead.has(P))); }); }
+            else if (E.P) { saved = E.P; E.P = E.P.filter((P) => !dead.has(P)); }
+          }
+          try { baseCS.draw(E, o, t, on); } finally {
+            if (saved) { if (E.L) E.L.forEach((Ly, i) => { Ly.rows = saved[i]; }); else E.P = saved; }
+            for (const P of all) { P.x = P.x0; P.y = P.y0; }
+          }
+          if (E.uHeap44) {
+            E.uHeap44.setAttribute("d", on ? heap : "");
+            E.uSnow44.setAttribute("d", on ? snow : "");
+          }
+        },
+        _e44bUnder: true,
+      };
+    }
+
+    // ================================================================ OBJ `horn_panel` — Rink Control Booth Switch + Resurfacer Battery
+    // { type: "horn_panel", id?, x, y (panel centre, stage px), s? (1), battery?: true | [bx, by] (12V resurfacer battery + jumper leads),
+    //   wire?: true | [wx, wy] (cable running up toward the centre horn), switchAt?: t, on?: [[t0, t1]] | bool, by?: "<actor>", hand?: 1,
+    //   front?, layer?, z? }
+    OBJ.horn_panel = {
+      make(g, o) {
+        const S0 = o._stage;
+        if (o.front && S0 && S0.front) S0.front.appendChild(g);
+        const E = { G: el("g", {}, g) };
+        E.cable = el("path", { fill: "none", stroke: "#1c2026", "stroke-width": 3.2, "stroke-linecap": "round" }, E.G);
+        E.leads = el("path", { fill: "none", stroke: "#b82e28", "stroke-width": 2.6, "stroke-linecap": "round" }, E.G);
+        E.leadsBlk = el("path", { fill: "none", stroke: "#23272d", "stroke-width": 2.6, "stroke-linecap": "round" }, E.G);
+        // Steel control box
+        E.box = el("g", {}, E.G);
+        el("path", { d: "M-26,-32 L26,-32 L26,28 L-26,28 Z", fill: "#505862", stroke: INK, "stroke-width": 2.4, "stroke-linejoin": "round" }, E.box);
+        el("path", { d: "M-20,-26 L20,-26 L20,22 L-20,22 Z", fill: "#3b424a", stroke: INK, "stroke-width": 1.4 }, E.box);
+        E.ledHalo = el("circle", { cx: 0, cy: -14, r: 12, fill: "#ff3b30", opacity: 0 }, E.box);
+        E.led = el("circle", { cx: 0, cy: -14, r: 4.5, fill: "#5a1d1a", stroke: INK, "stroke-width": 1.4 }, E.box);
+        // Red horn toggle lever
+        el("circle", { cx: 0, cy: 5, r: 6.5, fill: "#23272c", stroke: INK, "stroke-width": 1.6 }, E.box);
+        E.lever = el("path", { fill: "#d1322c", stroke: INK, "stroke-width": 1.8, "stroke-linejoin": "round" }, E.box);
+        // Heavy 12V ice-resurfacer battery
+        if (o.battery !== false) {
+          E.bat = el("g", {}, E.G);
+          el("path", { d: "M-30,-18 L30,-18 L30,20 L-30,20 Z", fill: "#22262b", stroke: INK, "stroke-width": 2.4, "stroke-linejoin": "round" }, E.bat);
+          el("path", { d: "M-32,-22 L32,-22 L30,-16 L-30,-16 Z", fill: "#363c44", stroke: INK, "stroke-width": 2.0, "stroke-linejoin": "round" }, E.bat);
+          // Positive (red) & Negative (grey) terminal clamps
+          el("path", { d: "M-19,-28 L-11,-28 L-11,-22 L-19,-22 Z", fill: "#cc2e28", stroke: INK, "stroke-width": 1.5 }, E.bat);
+          el("path", { d: "M11,-28 L19,-28 L19,-22 L11,-22 Z", fill: "#7a828c", stroke: INK, "stroke-width": 1.5 }, E.bat);
+          el("path", { d: "M-18,-4 L18,-4 L18,8 L-18,8 Z", fill: "#d8cfc0", stroke: INK, "stroke-width": 1.2 }, E.bat);
+        }
+        E.spark = el("path", { fill: "none", stroke: "#ffe47a", "stroke-width": 2.2, "stroke-linecap": "round", opacity: 0 }, E.G);
+        return E;
+      },
+      draw(E, o, t, on, S) {
+        if (o.layer === "actors" && S && S.actL && E.G.parentNode !== S.actL) { o.sortable = true; S.actL.appendChild(E.G); }
+        E.G.setAttribute("opacity", on ? 1 : 0);
+        if (!on) return;
+        const sc = o.s ?? 1, x = o.x ?? 960, y = o.y ?? 620;
+        o._z = o.z ?? (y + 30 * sc);
+        E.box.setAttribute("transform", `translate(${r1(x)},${r1(y)}) scale(${r2(sc)})`);
+        const swOn = o.switchAt != null ? t >= o.switchAt : inRngR(o.on, t);
+        const uSw = o.switchAt != null ? smR((t - (o.switchAt - 0.12)) / 0.22) : swOn ? 1 : 0;
+        const ly = lerp(14, -6, uSw);
+        E.lever.setAttribute("d", `M-4,5 L4,5 L6,${r1(ly)} L-6,${r1(ly)} Z`);
+        E.led.setAttribute("fill", swOn ? "#ff453a" : "#5a1d1a");
+        E.ledHalo.setAttribute("opacity", swOn ? r3(0.45 + 0.12 * Math.sin(t * 14)) : 0);
+
+        if (E.bat) {
+          const [bx, by] = Array.isArray(o.battery) ? o.battery : [x + 56 * sc, y + 34 * sc];
+          E.bat.setAttribute("transform", `translate(${r1(bx)},${r1(by)}) scale(${r2(sc)})`);
+          E.leads.setAttribute("d", `M${r1(bx - 15 * sc)},${r1(by - 26 * sc)} Q${r1((bx + x) / 2)},${r1(by + 12 * sc)} ${r1(x - 10 * sc)},${r1(y + 26 * sc)}`);
+          E.leads.setAttribute("stroke-width", r2(Math.max(1.6, 2.6 * sc)));
+          E.leadsBlk.setAttribute("d", `M${r1(bx + 15 * sc)},${r1(by - 26 * sc)} Q${r1((bx + x) / 2 + 10 * sc)},${r1(by + 18 * sc)} ${r1(x + 10 * sc)},${r1(y + 26 * sc)}`);
+          E.leadsBlk.setAttribute("stroke-width", r2(Math.max(1.6, 2.6 * sc)));
+          if (o.switchAt != null && t >= o.switchAt - 0.04 && t <= o.switchAt + 0.22) {
+            const sx = bx - 15 * sc, sy = by - 27 * sc;
+            E.spark.setAttribute("d", `M${r1(sx - 9 * sc)},${r1(sy - 7 * sc)} L${r1(sx + 8 * sc)},${r1(sy + 5 * sc)} M${r1(sx + 7 * sc)},${r1(sy - 9 * sc)} L${r1(sx - 6 * sc)},${r1(sy + 7 * sc)}`);
+            E.spark.setAttribute("opacity", 0.95);
+          } else E.spark.setAttribute("opacity", 0);
+        }
+        if (o.wire) {
+          const [wx, wy] = Array.isArray(o.wire) ? o.wire : [x - 120 * sc, y - 160 * sc];
+          E.cable.setAttribute("d", `M${r1(x)},${r1(y - 30 * sc)} Q${r1(lerp(x, wx, 0.45))},${r1(lerp(y, wy, 0.35))} ${r1(wx)},${r1(wy)}`);
+          E.cable.setAttribute("stroke-width", r2(Math.max(1.8, 3.2 * sc)));
+        } else E.cable.setAttribute("d", "");
+      },
+      gripPt(o) {
+        const sc = o.s ?? 1;
+        return [(o.x ?? 960), (o.y ?? 620) + 4 * sc];
+      },
+      point(E, o, name) {
+        const sc = o.s ?? 1, x = o.x ?? 960, y = o.y ?? 620;
+        if (name === "battery") return Array.isArray(o.battery) ? o.battery : [x + 56 * sc, y + 34 * sc];
+        return [x, y + 4 * sc];
+      },
+    };
+
+    // Mount pre hook: `horn_panel` `by: "<actor>"` auto-reaches to throw the switch at `switchAt`
+    HOOKS.onMount("e044b_rink", {
+      pre(S) {
+        let seq = 0;
+        for (const ob of S.objs || []) {
+          const o = ob.o;
+          if (!o || o.type !== "horn_panel" || !o.by || o.switchAt == null) continue;
+          const A = S.actors && S.actors[o.by];
+          if (!A) continue;
+          if (!o.id) hidR(o, "id", `__hp44_${seq++}`);
+          const hand = o.hand ?? 1, ts = o.switchAt;
+          const add = [
+            { t: Math.max(0, ts - 0.32), grip: { obj: o.id, hand, blend: 0.24, elbow: "down" }, _auto: true, _hp44: o.id },
+            { t: ts + 0.25, grip: null, _auto: true, _hp44: o.id },
+          ];
+          A.do = [...(A.do || []).filter((q) => q._hp44 !== o.id), ...add].sort((p, q) => (p.t ?? 0) - (q.t ?? 0));
+        }
+      },
+      post(S) {
+        try { postRinkCrowdUnder(S); } catch (e) { /* safe */ }
+      },
+    });
+
+    E44.rink = { vfSpec, vfState, sagPxAt, hornPosAt, vfCrushTime };
+  }
+
+  // ================================================================ H2-E044 ENGINE PASS B · 3 · 1938 WOODEN ESCALATOR TRENCH-EFFECT CHIMNEY FIRE
+  // (Mass Kill #1, ~400 dead; stage, 2026-12-06, no motion level). Guide: pipeline/h2/guide/blasts-smoke.md & set-pieces.md "H2-E044 pass B".
+  // Strictly OPT-IN: new object type `OBJ.trench_fire` + opt-in fire-id lookup in `crowd.kill.fire` and `crowd_sea.kill.fire`.
+  {
+    const E44 = (window.H2Stage && window.H2Stage.E044B) || {};
+    if (window.H2Stage) window.H2Stage.E044B = E44;
+    const t1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString();
+    const t2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 0).toString();
+    const t3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const tP = (p) => `${t1(p[0])},${t1(p[1])}`;
+    const polyT = (pts) => "M" + pts.map(tP).join(" L") + " Z";
+    const hidT = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); } catch (e) { /* frozen */ } return v; };
+    const smT = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const hzT = (s) => (hash(String(s)) % 100003) / 100003;
+
+    // ---------------------------------------------------------------- Trench Shaft Geometry & Coanda Acceleration
+    // `quad: [nearL, nearR, farR, farL]` — `nearL..nearR` = lowest wooden step at the lobby foot; `farL..farR` = receding ticket-hall arch at top.
+    function tfGeo(o) {
+      if (o._tf44) return o._tf44;
+      const Q = Array.isArray(o.quad) && o.quad.length === 4 ? o.quad.map((p) => [+p[0] || 0, +p[1] || 0]) : [[620, 880], [1300, 880], [1070, 210], [850, 210]];
+      const [nL, nR, fR, fL] = Q;
+      const wNear = Math.max(8, Math.hypot(nR[0] - nL[0], nR[1] - nL[1]));
+      const wFar = Math.max(4, Math.hypot(fR[0] - fL[0], fR[1] - fL[1]));
+      const nMid = [(nL[0] + nR[0]) / 2, (nL[1] + nR[1]) / 2];
+      const fMid = [(fL[0] + fR[0]) / 2, (fL[1] + fR[1]) / 2];
+      const dx = fMid[0] - nMid[0], dy = fMid[1] - nMid[1], Lpx = Math.max(10, Math.hypot(dx, dy));
+      const dir = [dx / Lpx, dy / Lpx]; // unit screen vector up the shaft
+      const at = o.at ?? 0, delay = o.delay ?? 1.2, runDur = Math.max(0.2, o.runDur ?? 2.4);
+      const tRun = at + delay, tTop = tRun + runDur;
+      // Perspective ratio `perspR = wNear / wFar`: world distance `u` (0..1) -> screen fraction `s` (bunches near the far arch)
+      const perspR = clamp(wNear / wFar, 1, 8);
+      const uToScreen = (u) => { u = clamp(u, 0, 1); return (u * perspR) / (1 + u * (perspR - 1)); };
+      const screenToU = (s) => { s = clamp(s, 0, 1); return s / Math.max(1e-5, perspR - s * (perspR - 1)); };
+      const pt = (s, a) => {
+        const L = [lerp(nL[0], fL[0], s), lerp(nL[1], fL[1], s)];
+        const R = [lerp(nR[0], fR[0], s), lerp(nR[1], fR[1], s)];
+        return [lerp(L[0], R[0], a), lerp(L[1], R[1], a)];
+      };
+      const widthAt = (s) => lerp(wNear, wFar, s);
+      return hidT(o, "_tf44", { Q, nL, nR, fR, fL, wNear, wFar, nMid, fMid, dir, Lpx, at, delay, runDur, tRun, tTop, perspR, uToScreen, screenToU, pt, widthAt });
+    }
+
+    // Coanda trench effect: fire lies flat along the 30° wooden trough and accelerates quadratically (`u = tau^1.65`) up the shaft!
+    function tfFrontU(o, t) {
+      const G = tfGeo(o);
+      if (t < G.at) return -1;
+      if (t < G.tRun) return 0.045 * smT((t - G.at) / Math.max(0.05, G.delay));
+      return clamp(0.045 + 0.955 * Math.pow(clamp((t - G.tRun) / G.runDur, 0, 1), 1.65), 0, 1);
+    }
+
+    // Inverse bilinear projection of stage point `[x, y]` onto `[nL, nR, fR, fL]` -> `[across 0..1, screenAlong 0..1]`
+    function invShaft(G, x, y) {
+      let a = 0.5, s = 0.5;
+      for (let i = 0; i < 10; i++) {
+        const q = G.pt(s, a), qa = G.pt(s, a + 1e-3), qs = G.pt(s + 1e-3, a);
+        const j0 = (qa[0] - q[0]) / 1e-3, j1 = (qa[1] - q[1]) / 1e-3, j2 = (qs[0] - q[0]) / 1e-3, j3 = (qs[1] - q[1]) / 1e-3;
+        const det = j0 * j3 - j2 * j1;
+        if (Math.abs(det) < 1e-8) break;
+        const ex = x - q[0], ey = y - q[1];
+        a += (j3 * ex - j2 * ey) / det;
+        s += (-j1 * ex + j0 * ey) / det;
+      }
+      return [a, s];
+    }
+
+    // Exact time when the racing trench flame sheet reaches `[x, y]` (null = outside shaft)
+    function tfIgnAt(o, x, y) {
+      const G = tfGeo(o);
+      const [a, s] = invShaft(G, x, y);
+      const padA = o.padAcross ?? 0.22;
+      if (a < -padA || a > 1 + padA || s < -0.08 || s > 1.06) return null;
+      const u = G.screenToU(clamp(s, 0, 1));
+      if (u <= 0.045) return G.at + G.delay * clamp(u / 0.045, 0.15, 1);
+      return G.tRun + G.runDur * Math.pow(clamp((u - 0.045) / 0.955, 0, 1), 1 / 1.65);
+    }
+
+    function radGrad(defs, id, stops) {
+      const g = el("radialGradient", { id }, defs);
+      for (const [of, c, op] of stops) el("stop", { offset: of, "stop-color": c, "stop-opacity": op }, g);
+      return `url(#${id})`;
+    }
+
+    Object.defineProperty(OBJ, "__tf44R", { enumerable: false, configurable: true, value: { make: () => ({}), draw: () => {} } });
+    OBJ.trench_fire = {
+      ignAt: (o, x, y) => tfIgnAt(o, x, y),
+      times: (o) => { const G = tfGeo(o); return { flare: G.at, rush: G.tRun, top: G.tTop }; },
+      make(g, o, id) {
+        const S = o._stage, uid = String(id || "tf").replace(/[^a-zA-Z0-9_-]/g, "") + "tf44";
+        const G = tfGeo(o), r = rng(hash("tf44" + uid + (o.seed ?? 0)));
+        const B = (S && S.back) || g, FR = (S && S.front) || g;
+        const E = { G: el("g", {}, g), uid, rows: [], streaks: [], smoke: [], blastU: [] };
+        const defs = el("defs", {}, E.G);
+
+        // Optional fire-lit plate twin (`shaft_up_fire` / `lobby_fire`) fading in as the trench fire climbs!
+        if (o.twin && S && S.back) {
+          const Tw = typeof o.twin === "string" ? { plate: o.twin } : o.twin, tg = el("g", { opacity: 0 }, B);
+          plateImage(S, tg, {}, Tw.plate);
+          E.twin = { g: tg, cfg: Tw };
+        }
+
+        // Warm lobby/shaft draft glare in back layer + char + molten trench sheet clipped to the shaft quad
+        E.backG = el("g", {}, B);
+        const bdefs = el("defs", {}, E.backG);
+        const glareFill = radGrad(bdefs, uid + "gl", [[0, "#ff922e", 0.62], [0.4, "#e85818", 0.34], [0.75, "#9c280a", 0.12], [1, "#9c280a", 0]]);
+        E.footGlare = el("ellipse", { cx: G.nMid[0], cy: G.nMid[1] + 24, rx: G.wNear * 0.95, ry: Math.max(90, G.wNear * 0.42), fill: glareFill, opacity: 0 }, E.backG);
+
+        const cpShaft = el("clipPath", { id: uid + "qc" }, bdefs);
+        el("path", { d: polyT(G.Q) }, cpShaft);
+        const shBack = el("g", { "clip-path": `url(#${uid}qc)` }, E.backG);
+        const bedBlur = el("filter", { id: uid + "bb", x: "-30%", y: "-30%", width: "160%", height: "160%" }, bdefs);
+        el("feGaussianBlur", { stdDeviation: 10 }, bedBlur);
+        E.charP = el("path", { fill: "#130e0b", opacity: 0.78 }, shBack);
+        E.sheetOuter = el("path", { fill: "#e85418", filter: `url(#${uid}bb)`, opacity: 0.88 }, shBack);
+        E.sheetCore = el("path", { fill: "#ffbe42", filter: `url(#${uid}bb)`, opacity: 0.82 }, shBack);
+
+        // Sputtering red-white road flare under the lowest wooden step (`flare !== false`)
+        if (o.flare !== false) {
+          const fp = Array.isArray(o.flare) ? o.flare : [G.nMid[0], G.nMid[1] - 4];
+          E.flarePt = fp;
+          E.flareG = el("g", { opacity: 0 }, B);
+          el("circle", { cx: fp[0], cy: fp[1], r: 54, fill: radGrad(bdefs, uid + "flh", [[0, "#ff4a3a", 0.72], [0.45, "#ff3b28", 0.26], [1, "#ff3b28", 0]]) }, E.flareG);
+          el("path", { d: `M${t1(fp[0] - 9)},${t1(fp[1] + 2)} L${t1(fp[0] + 9)},${t1(fp[1] - 2)}`, stroke: "#b82820", "stroke-width": 4.2, "stroke-linecap": "round" }, E.flareG);
+          E.flareCore = el("circle", { cx: fp[0] + 9, cy: fp[1] - 2, r: 6.5, fill: "#fff5ee" }, E.flareG);
+          E.flareSparks = el("path", { fill: "none", stroke: "#ffd2b8", "stroke-width": 1.8, "stroke-linecap": "round" }, E.flareG);
+        }
+
+        // Perspective-foreshortened F13 painted flame rows sorted by depth `y` so dead in front silhouette against flames behind, and flames in front lick over dead behind!
+        const K13 = F13.kit(defs, uid);
+        const nRows = o.rows ?? 22;
+        for (let ri = 0; ri < nRows; ri++) {
+          // Sample denser near the far arch in world space -> smooth screen spacing
+          const u = (ri + 0.35) / nRows, s = G.uToScreen(u);
+          const mid = G.pt(s, 0.5), wRow = G.widthAt(s);
+          const rowG = el("g", {}, null);
+          const zRow = (o.z != null ? o.z : mid[1]) + 0.4;
+          if (S && S.objs) S.objs.push({ o: { type: "__tf44R", z: zRow }, g: rowG, E: {}, sortable: true });
+          else E.G.appendChild(rowG);
+          const L13 = F13.layers(rowG, K13);
+          const nU = clamp(Math.round(3 + (wRow / 95)), 3, 9);
+          const units = [];
+          for (let j = 0; j < nU; j++) {
+            const a = (j + 0.5 + (r() - 0.5) * 0.45) / nU;
+            const p = G.pt(s, clamp(a, 0.05, 0.95));
+            // Foreshortened height: proportional to row width on screen so the receding shaft shrinks cleanly to the arch!
+            const hBase = Math.max(10, wRow * (0.34 + 0.24 * r()) * (o.h ?? 1));
+            const bw = Math.max(4, (wRow / nU) * (0.58 + 0.32 * r()));
+            const tCatch = tfIgnAt(o, p[0], p[1]) + (r() - 0.5) * 0.08;
+            units.push({ p, hBase, bw, tCatch, seed: r(), U: F13.unit(L13, K13), a });
+          }
+          E.rows.push({ u, s, mid, wRow, rowG, units });
+        }
+
+        // Ticket-hall arch flashover / `mouth_blast` at the top of the shaft (`topBlast !== false`)
+        if (o.topBlast !== false) {
+          const TB = typeof o.topBlast === "object" && o.topBlast ? o.topBlast : {};
+          const bx = TB.x ?? G.fMid[0], by = TB.y ?? G.fMid[1], bw = TB.w ?? Math.max(90, G.wFar * 1.45), bh = TB.h ?? Math.max(85, G.wFar * 1.15);
+          E.tbCfg = { bx, by, bw, bh };
+          E.tbG = el("g", { opacity: 0 }, FR);
+          const tdefs = el("defs", {}, E.tbG);
+          E.tbGlow = el("ellipse", { cx: bx, cy: by - bh * 0.2, rx: bw * 1.5, ry: bh * 1.35, fill: radGrad(tdefs, uid + "tbg", [[0, "#ffd875", 0.82], [0.45, "#f0681e", 0.42], [1, "#a82408", 0]]) }, E.tbG);
+          const tbK = F13.kit(tdefs, uid + "tb"), tbL = F13.layers(E.tbG, tbK);
+          for (let k = 0; k < 5; k++) {
+            const u = (k - 2) / 2.2;
+            E.blastU.push({ x: bx + u * bw * 0.42, y: by + Math.abs(u) * 8, bw: bw * (0.28 - Math.abs(u) * 0.05), h: bh * (1.15 - Math.abs(u) * 0.22), seed: r(), U: F13.unit(tbL, tbK) });
+          }
+        }
+
+        // Front-layer upslope embers, black chimney smoke billows, and lobby air-inrush draft streaks
+        E.frontG = el("g", {}, FR);
+        const fdefs = el("defs", {}, E.frontG);
+        const smDark = radGrad(fdefs, uid + "smd", [[0, "#181a1f", 0.52], [0.55, "#24272e", 0.28], [1, "#2e323a", 0]]);
+        if (o.smoke !== false) {
+          E.smoke = Array.from({ length: 22 }, (_, i) => ({ i, s: r(), a: (i % 2 ? 0.88 : 0.12) + (r() - 0.5) * 0.22, e: el("circle", { fill: smDark, opacity: 0 }, E.frontG) }));
+        }
+        E.embers = F13.embers(E.frontG, 42, uid + "em");
+        if (o.draft !== false) {
+          E.draftP = el("path", { fill: "none", stroke: "#ffcf8a", "stroke-width": 1.8, "stroke-linecap": "round", opacity: 0 }, E.frontG);
+        }
+        return E;
+      },
+      draw(E, o, t, on, S) {
+        const G = tfGeo(o), vis = on && t >= G.at - 0.05;
+        E.G.setAttribute("opacity", vis ? 1 : 0);
+        E.backG.setAttribute("opacity", vis ? 1 : 0);
+        E.frontG.setAttribute("opacity", vis ? 1 : 0);
+        for (const R of E.rows) R.rowG.setAttribute("opacity", vis ? 1 : 0);
+        if (!vis) {
+          if (E.twin) E.twin.g.setAttribute("opacity", 0);
+          if (E.tbG) E.tbG.setAttribute("opacity", 0);
+          for (const R of E.rows) for (const u of R.units) F13.hideU(u.U);
+          return;
+        }
+
+        const uFront = tfFrontU(o, t), sFront = G.uToScreen(Math.max(0, uFront));
+
+        // Fire-lit twin crossfade (`shaft_up_fire` / `lobby_fire`)
+        if (E.twin) {
+          const tc = E.twin.cfg, ta = tc.at ?? G.tRun, td = tc.dur ?? (G.runDur * 0.75);
+          E.twin.g.setAttribute("opacity", t3(smT((t - ta) / Math.max(0.1, td))));
+        }
+
+        // Sputtering road flare under the lowest wooden step
+        if (E.flareG) {
+          const flOp = clamp((t - G.at) / 0.12, 0, 1) * (1 - 0.55 * smT((t - (G.tRun + 1.2)) / 2.0));
+          E.flareG.setAttribute("opacity", t3(flOp));
+          const [fx, fy] = E.flarePt;
+          E.flareCore.setAttribute("r", t1(5.5 + 2.2 * Math.sin(t * 37)));
+          let sp = "";
+          for (let k = 0; k < 5; k++) {
+            const an = -0.3 - (k * 0.52) + Math.sin(t * 19 + k) * 0.25, r0 = 4 + ((t * 28 + k * 7) % 18);
+            sp += `M${t1(fx + 9 + Math.cos(an) * r0 * 0.4)},${t1(fy - 2 + Math.sin(an) * r0 * 0.4)} L${t1(fx + 9 + Math.cos(an) * r0)},${t1(fy - 2 + Math.sin(an) * r0)} `;
+          }
+          E.flareSparks.setAttribute("d", sp);
+        }
+
+        // Molten Coanda trench bed hugging the 30° slope up to `sFront` (with ragged noisy flame front)
+        if (sFront > 0.005) {
+          const topPts = [];
+          for (let i = 0; i <= 10; i++) {
+            const a = i / 10, jag = Math.sin(a * 9 + t * 14) * 0.028 * (1 - sFront * 0.4);
+            topPts.push(G.pt(clamp(sFront + jag, 0, 1), a));
+          }
+          const bedPoly = [G.nL, G.nR, ...topPts.slice().reverse()];
+          E.charP.setAttribute("d", polyT(bedPoly));
+          E.sheetOuter.setAttribute("d", polyT(bedPoly));
+          const corePts = [];
+          for (let i = 0; i <= 8; i++) {
+            const a = 0.12 + 0.76 * (i / 8);
+            corePts.push(G.pt(clamp(sFront * 0.92 + Math.sin(a * 7 + t * 18) * 0.02, 0, 1), a));
+          }
+          E.sheetCore.setAttribute("d", polyT([G.pt(0, 0.12), G.pt(0, 0.88), ...corePts.slice().reverse()]));
+          E.footGlare.setAttribute("opacity", t3((0.35 + 0.65 * smT((t - G.tRun) / 0.9)) * (0.9 + 0.1 * Math.sin(t * 13))));
+        } else {
+          E.charP.setAttribute("d", "");
+          E.sheetOuter.setAttribute("d", "");
+          E.sheetCore.setAttribute("d", "");
+          E.footGlare.setAttribute("opacity", t3(0.22 * smT((t - G.at) / 0.4)));
+        }
+
+        // Perspective-scaled F13 flame rows leaning upslope along `G.dir`!
+        const lean = clamp(G.dir[0] * 1.45, -0.95, 0.95);
+        const embSrc = [];
+        for (const R of E.rows) {
+          for (const u of R.units) {
+            const dt = t - u.tCatch;
+            if (dt < 0) { F13.hideU(u.U); continue; }
+            // Surge tall as the trench front passes, then burn steady up the wooden steps
+            const surge = dt < 0.28 ? smT(dt / 0.28) * 1.35 : dt < 0.9 ? lerp(1.35, 1.0, smT((dt - 0.28) / 0.62)) : 0.92;
+            const hh = u.hBase * surge;
+            // Lean flames inward + upslope toward the ticket-hall chimney arch!
+            const sp = lean + (0.5 - u.a) * 0.35;
+            F13.drawU(u.U, u.p[0], u.p[1], u.bw, hh, t, u.seed, sp, 1);
+            if (embSrc.length < 36) embSrc.push({ x: u.p[0], y: u.p[1], h: hh });
+          }
+        }
+
+        // Top ticket-hall `mouth_blast` eruption when the trench sheet reaches the arch!
+        if (E.tbG && E.tbCfg) {
+          const dtB = t - (G.tTop - 0.12);
+          if (dtB <= 0) {
+            E.tbG.setAttribute("opacity", 0);
+            E.blastU.forEach((b) => F13.hideU(b.U));
+          } else {
+            const opB = smT(dtB / 0.28);
+            E.tbG.setAttribute("opacity", t3(opB));
+            const pulse = 1 + 0.22 * Math.sin(dtB * 9) * Math.exp(-dtB * 0.5);
+            E.blastU.forEach((b) => {
+              F13.drawU(b.U, b.x, b.y, b.bw * pulse, b.h * opB * pulse, t * 1.15, b.seed, G.dir[0] * 0.6, opB);
+            });
+          }
+        }
+
+        // Upslope chimney embers + rolling black smoke + lobby air-inrush draft streaks at the foot
+        F13.drawEmbers(E.embers, embSrc, t, G.at, G.dir[0] * 110, 0.95, E.uid);
+        E.smoke.forEach((sm) => {
+          const per = 2.8, tt = t - (G.tRun + 0.15) - sm.s * per;
+          if (tt < 0 || uFront < 0.08) { sm.e.setAttribute("opacity", 0); return; }
+          const age = (tt % per) / per;
+          // Distribute along `[0 .. sFront * 0.96]` without clamping all puffs onto a single point at the arch!
+          const sPos = ((sm.s + age * 0.42) % 1) * Math.min(0.96, sFront);
+          const p = G.pt(sPos, sm.a), wR = G.widthAt(sPos);
+          const sideOut = (sm.a - 0.5) * wR * (0.45 + 0.65 * age);
+          sm.e.setAttribute("cx", t1(p[0] + sideOut + G.dir[0] * age * 35 + Math.sin(t * 1.8 + sm.i) * 8));
+          sm.e.setAttribute("cy", t1(p[1] - wR * 0.34 - age * 125 * (wR / G.wNear + 0.35)));
+          sm.e.setAttribute("r", t1(clamp(wR * (0.11 + 0.18 * age), 14, 92)));
+          sm.e.setAttribute("opacity", t3(0.46 * Math.sin(Math.PI * clamp(age, 0, 1))));
+        });
+
+        if (E.draftP) {
+          const drOn = t >= G.tRun;
+          if (!drOn) E.draftP.setAttribute("opacity", 0);
+          else {
+            let dd = "";
+            for (let k = 0; k < 6; k++) {
+              const cyc = (t * 2.1 + k / 6) % 1, a = 0.12 + 0.76 * ((k * 0.37) % 1);
+              const target = G.pt(0.06, a);
+              const start = [target[0] - G.dir[0] * 130 + (a - 0.5) * 90, target[1] - G.dir[1] * 95 + 35];
+              const p0 = [lerp(start[0], target[0], cyc * 0.65), lerp(start[1], target[1], cyc * 0.65)];
+              const p1 = [lerp(start[0], target[0], Math.min(1, cyc * 0.65 + 0.28)), lerp(start[1], target[1], Math.min(1, cyc * 0.65 + 0.28))];
+              dd += `M${tP(p0)} L${tP(p1)} `;
+            }
+            E.draftP.setAttribute("d", dd);
+            E.draftP.setAttribute("opacity", t3(0.38 * smT((t - G.tRun) / 0.6)));
+          }
+        }
+      },
+      point(E, o, name) {
+        const G = tfGeo(o);
+        if (name === "top" || name === "arch") return G.fMid;
+        return G.nMid;
+      },
+    };
+
+    // ---------------------------------------------------------------- Hook `trench_fire` into `crowd.kill.fire` (via onMount post) AND `crowd_sea.kill.fire`!
+    const FALL_STYLES_T = ["back", "fold", "fwd", "crumple", "knees", "spin"];
+    HOOKS.onMount("e044b_trench", {
+      post(S) {
+        try {
+          for (const cw of S.crowds || []) {
+            const C = cw.C, members = cw.m;
+            if (!C || !C.kill || !members || !members.length) continue;
+            const waves = Array.isArray(C.kill) ? C.kill : [C.kill];
+            const tWaves = waves.filter((W) => W && W.fire && (S.objs || []).some((x) => x.o.type === "trench_fire" && x.o.id === W.fire));
+            if (!tWaves.length) continue;
+            const out = (C._kills && C._kills.length === members.length) ? C._kills.slice() : new Array(members.length).fill(null);
+            const sd = S.shotDur ?? S.dur;
+            for (const W of tWaves) {
+              const ob = (S.objs || []).find((x) => x.o.type === "trench_fire" && x.o.id === W.fire), tf = ob && ob.o;
+              if (!tf) continue;
+              const frac = W.frac ?? 1;
+              members.forEach((m, i) => {
+                if (out[i] != null || ((m.ph * 613.7) % 1) >= frac) return;
+                const p0 = crowdState(C, m, crowdClock(C, tf.at ?? 0));
+                let ti = tfIgnAt(tf, p0.x, p0.y);
+                if (ti != null) {
+                  const p1 = crowdState(C, m, crowdClock(C, ti));
+                  const ti2 = tfIgnAt(tf, p1.x, p1.y);
+                  if (ti2 != null) ti = ti2;
+                  ti += 0.14 + ((m.ph * 131.7) % 1) * (W.jitter ?? 0.16);
+                }
+                if (ti != null && sd != null && ti > sd + 0.05) ti = null;
+                if (ti != null) {
+                  const sty = W.style && W.style !== "mix" ? W.style : FALL_STYLES_T[Math.floor(Math.abs(m.ph * 7.13) % FALL_STYLES_T.length)];
+                  out[i] = { t: crowdClock(C, ti), style: sty, fx: W.fx !== false, dur: W.fall ?? 0.65 };
+                }
+              });
+            }
+            hidT(C, "_kills", out);
+          }
+        } catch (e) { /* safe */ }
+      },
+    });
+
+    if (OBJ.crowd_sea && !OBJ.crowd_sea._e44bTrench) {
+      const baseCS = OBJ.crowd_sea;
+      OBJ.crowd_sea = {
+        ...baseCS,
+        draw(E, o, t, on) {
+          if (on && o && o.kill && o.kill.fire != null && E && !E._tf44Done) {
+            const S = o._stage, ids = Array.isArray(o.kill.fire) ? o.kill.fire : [o.kill.fire];
+            const tfs = (S && S.objs ? S.objs : []).filter((q) => q.o.type === "trench_fire" && ids.includes(q.o.id)).map((q) => q.o);
+            if (tfs.length) {
+              const E45 = window.H2Stage && window.H2Stage.E045B;
+              const M = (E45 && E45.seaFireTimes ? E45.seaFireTimes(S, o) : null) || new Map();
+              const frac = o.kill.frac ?? 1;
+              for (const P of E.all || E.P || []) {
+                const x = P.x0 ?? P.x, y = P.y0 ?? P.y;
+                if (hzT((o.id || "sea") + ":" + (P.k ?? 0) + ":tf") >= frac) continue;
+                let best = M.has(P) ? M.get(P) : null;
+                for (const tf of tfs) {
+                  const ti = tfIgnAt(tf, x, y);
+                  if (Number.isFinite(ti) && (best == null || ti < best)) best = ti + hzT((P.k ?? 0) + "tfj") * 0.14;
+                }
+                if (best != null) M.set(P, best);
+              }
+              E._ft45 = M;
+              E._tf44Done = true;
+            }
+          }
+          return baseCS.draw(E, o, t, on);
+        },
+        _e44bTrench: true,
+      };
+    }
+
+    E44.trenchFire = { tfGeo, tfFrontU, tfIgnAt };
+  }
+
+  // ================================================================ H2-E044 ENGINE PASS B · 4 · CHAINED 6-BUNK-FRAME CORRIDOR GATE &
+  // BLAST-DOOR `hand_wheel` CROWBAR JAM (`jamBar`) (stage, 2026-12-06, no motion level).
+  // Guide: pipeline/h2/guide/barricades.md & locks.md "H2-E044 pass B".
+  // Strictly OPT-IN: `OBJ.bunk_gate` is a new object type; `OBJ.hand_wheel` without `jamBar` renders byte-identically.
+  {
+    const E44 = (window.H2Stage && window.H2Stage.E044B) || {};
+    if (window.H2Stage) window.H2Stage.E044B = E44;
+    const g1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString();
+    const g2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 0).toString();
+    const g3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const gP = (p) => `${g1(p[0])},${g1(p[1])}`;
+    const polyG = (pts) => "M" + pts.map(gP).join(" L") + " Z";
+    const hidG = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); } catch (e) { /* frozen */ } return v; };
+    const smG = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const kvG = (k, t, d0) => {
+      if (k == null) return d0;
+      if (typeof k === "number") return k;
+      if (!Array.isArray(k) || !k.length) return d0;
+      if (t <= k[0][0]) return k[0][1];
+      for (let i = 0; i < k.length - 1; i++) {
+        if (t < k[i + 1][0]) return lerp(k[i][1], k[i + 1][1], smG((t - k[i][0]) / Math.max(0.01, k[i + 1][0] - k[i][0])));
+      }
+      return k[k.length - 1][1];
+    };
+
+    // ================================================================ OBJ `bunk_gate` — 6 Chained Steel Bunk Frames across 1.5 m Corridor
+    // { type: "bunk_gate", id?, quad: [tl, tr, br, bl] (the gate across the narrow corridor; Camera G: seen edge-on / 3/4, dead LEFT, defenders RIGHT),
+    //   gap?: [x0, y0, x1, y1] (40 cm chest-high fighting slot; default centered chest-high slot inside `quad`),
+    //   frames? (6), chains?: [[x, y], ...], lean?: deg | [[t, deg]] (+deg leans toward defenders on RIGHT against taut chains, Day 13),
+    //   tear?: { at, dur? (0.65), hingeSide?: "far" | "R" | "L", swingDeg?: 72, dir?: 1, spall?: true } (Day 17: near south-wall bolts tear out
+    //   with tile spall & the whole gate swings inward around its far north-wall end!),
+    //   cover?: "<plate>" | { plate, poly? } (corridor_open_* / _breached twin hiding painted closed gate), color? ("#4a525c"), z? }
+    function bgBaseQuad(o) {
+      if (Array.isArray(o.quad) && o.quad.length === 4) return o.quad.map((p) => [+p[0] || 0, +p[1] || 0]);
+      const b = o.box || [880, 220, 990, 880];
+      return [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
+    }
+
+    function bgState(o, t) {
+      const Q0 = bgBaseQuad(o);
+      const leanDeg = kvG(o.lean, t, 0);
+      const T = o.tear || null;
+      let swing = 0, torn = false, tau = -1;
+      if (T && Number.isFinite(T.at) && t >= T.at) {
+        torn = true;
+        tau = t - T.at;
+        const dur = Math.max(0.12, T.dur ?? 0.65), u = clamp(tau / dur, 0, 1);
+        const swMax = T.swingDeg ?? 72;
+        const reb = tau > dur ? -swMax * 0.06 * Math.exp(-5 * (tau - dur)) * Math.abs(Math.sin(14 * (tau - dur))) : 0;
+        swing = swMax * (1 - Math.pow(1 - u, 2.6)) + reb;
+      }
+      // Map normalized `(u across gate width 0=far/north .. 1=near/south or left..right, v height 0=top .. 1=floor)` -> stage `[x, y]`
+      // In Camera G (side view looking north across corridor): `Q0[0]..Q0[1]` is top/far-north end, `Q0[3]..Q0[2]` is bottom/near-south bolted end!
+      // Also supports `hingeSide: "L" | "R"` when a gate is seen face-on.
+      const hSide = (T && T.hingeSide) || "far";
+      const swDir = (T && T.dir) ?? 1; // +1 = swings RIGHT into the defenders' corridor
+      const mapUV = (u, v) => {
+        const top = [lerp(Q0[0][0], Q0[1][0], u), lerp(Q0[0][1], Q0[1][1], u)];
+        const bot = [lerp(Q0[3][0], Q0[2][0], u), lerp(Q0[3][1], Q0[2][1], u)];
+        let px = lerp(top[0], bot[0], v), py = lerp(top[1], bot[1], v);
+        // Lean under dead pressure: upper/middle bows rightward (+x) while floor/wall bolts hold
+        if (Math.abs(leanDeg) > 0.01) {
+          const bow = Math.sin(Math.PI * clamp(v, 0, 1) * 0.85) * leanDeg * 2.1;
+          px += bow;
+          py += Math.abs(bow) * 0.08;
+        }
+        if (swing > 0.01) {
+          const th = swing * D2R;
+          if (hSide === "L" || hSide === "R") {
+            const hx = hSide === "L" ? (Q0[0][0] + Q0[3][0]) / 2 : (Q0[1][0] + Q0[2][0]) / 2;
+            const dx = px - hx;
+            px = hx + dx * Math.cos(th) + swDir * Math.abs(dx) * Math.sin(th) * 0.45;
+            py -= Math.abs(dx) * Math.sin(th) * 0.14;
+          } else {
+            // `hingeSide: "far"` (default Camera G layout rule!): far north wall (`v = 0..0.18` / `Q0[0]..Q0[1]`) stays hinged,
+            // while near south wall (`v -> 1`, bolted by camera) tears loose and swings RIGHT (`+swDir`) into the corridor!
+            const arm = Math.max(0, v - 0.06) * Math.hypot(Q0[3][0] - Q0[0][0], Q0[3][1] - Q0[0][1]);
+            px += swDir * arm * Math.sin(th) * 0.72;
+            py -= arm * (1 - Math.cos(th)) * 0.28;
+          }
+        }
+        return [px, py];
+      };
+
+      // Chest-high 40 cm fighting slot in normalized `[u0, v0, u1, v1]`
+      let gu0 = 0.18, gv0 = 0.34, gu1 = 0.82, gv1 = 0.50;
+      if (Array.isArray(o.gap) && o.gap.length === 4) {
+        const bx = [Math.min(Q0[0][0], Q0[3][0]), Math.min(Q0[0][1], Q0[1][1]), Math.max(Q0[1][0], Q0[2][0]), Math.max(Q0[2][1], Q0[3][1])];
+        const bw = Math.max(10, bx[2] - bx[0]), bh = Math.max(10, bx[3] - bx[1]);
+        gu0 = clamp((o.gap[0] - bx[0]) / bw, 0.08, 0.75);
+        gu1 = clamp((o.gap[2] - bx[0]) / bw, gu0 + 0.12, 0.92);
+        gv0 = clamp((o.gap[1] - bx[1]) / bh, 0.15, 0.72);
+        gv1 = clamp((o.gap[3] - bx[1]) / bh, gv0 + 0.08, 0.86);
+      }
+      const gapPts = [mapUV(gu0, gv0), mapUV(gu1, gv0), mapUV(gu1, gv1), mapUV(gu0, gv1)];
+      const gapBox = [
+        Math.min(...gapPts.map((p) => p[0])),
+        Math.min(...gapPts.map((p) => p[1])),
+        Math.max(...gapPts.map((p) => p[0])),
+        Math.max(...gapPts.map((p) => p[1])),
+      ];
+      return { Q0, leanDeg, swing, torn, tau, mapUV, gu0, gv0, gu1, gv1, gapPts, gapBox };
+    }
+
+    // Chain link path between two stage points `a` and `b` (`sag` = 0 when taut!)
+    function chainLinksD(a, b, sag = 0) {
+      const n = Math.max(3, Math.min(18, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 12)));
+      let d = `M${gP(a)}`;
+      for (let i = 1; i <= n; i++) {
+        const u = i / n;
+        const px = lerp(a[0], b[0], u), py = lerp(a[1], b[1], u) + Math.sin(Math.PI * u) * sag;
+        d += ` L${g1(px)},${g1(py)}`;
+      }
+      return d;
+    }
+
+    OBJ.bunk_gate = {
+      gapBox: (o, t) => bgState(o, t ?? 0).gapBox,
+      make(g, o, id) {
+        const S = o._stage, uid = String(id || "bg").replace(/[^a-zA-Z0-9_-]/g, "") + "bg44";
+        const r = rng(hash("bg44" + uid + (o.seed ?? 0)));
+        const E = { G: el("g", {}, g), uid, spall: [] };
+        if (o.cover && S && S.back) {
+          const C = typeof o.cover === "string" ? { plate: o.cover } : o.cover, cg = el("g", { opacity: 0 }, null);
+          if (C.poly && C.poly.length > 2) {
+            const d = el("defs", {}, cg), cp = el("clipPath", { id: uid + "cv" }, d);
+            el("path", { d: polyG(C.poly) }, cp);
+            cg.setAttribute("clip-path", `url(#${uid}cv)`);
+          }
+          plateImage(S, cg, {}, C.plate);
+          S.back.insertBefore(cg, S.back.firstChild);
+          E.cov = cg;
+        }
+        const steel = o.color || "#4a525c", steelHi = "#697380", chCol = o.chainColor || "#7d8690";
+        // Shadow + welded wire-mesh slats + 6 heavy tubular steel bunk frames (cut clear around the 40 cm chest-high fighting slot!)
+        E.mesh = el("path", { fill: "none", stroke: "#2d333b", "stroke-width": 2.4, "stroke-linecap": "round" }, E.G);
+        E.framesInk = el("path", { fill: "none", stroke: INK, "stroke-width": 10.5, "stroke-linecap": "round", "stroke-linejoin": "round" }, E.G);
+        E.frames = el("path", { fill: "none", stroke: steel, "stroke-width": 6.4, "stroke-linecap": "round", "stroke-linejoin": "round" }, E.G);
+        E.framesHi = el("path", { fill: "none", stroke: steelHi, "stroke-width": 2.0, "stroke-linecap": "round" }, E.G);
+        // Chest-high fighting slot reinforced steel collar
+        E.slotRimInk = el("path", { fill: "none", stroke: INK, "stroke-width": 8.4, "stroke-linejoin": "round" }, E.G);
+        E.slotRim = el("path", { fill: "none", stroke: "#68727e", "stroke-width": 4.4, "stroke-linejoin": "round" }, E.G);
+        // Heavy iron chains + wall anchor bolts
+        E.chInk = el("path", { fill: "none", stroke: INK, "stroke-width": 7.4, "stroke-linecap": "round", "stroke-dasharray": "8 4" }, E.G);
+        E.ch = el("path", { fill: "none", stroke: chCol, "stroke-width": 4.0, "stroke-linecap": "round", "stroke-dasharray": "8 4" }, E.G);
+        E.bolts = el("path", { fill: "#2c3138", stroke: INK, "stroke-width": 1.6 }, E.G);
+        // Near-wall bolt tear-out scar + flying cream tile shards & dust puffs (Day 17)
+        E.scar = el("path", { fill: "#2b2622", stroke: INK, "stroke-width": 1.8, opacity: 0 }, E.G);
+        if (o.tear && o.tear.spall !== false) {
+          for (let k = 0; k < 16; k++) {
+            const tile = k % 3 !== 0;
+            E.spall.push({
+              v: 0.55 + 0.42 * r(),
+              vx: 90 + 260 * r(),
+              vy: -140 - 220 * r(),
+              sz: tile ? 5 + 7 * r() : 3.5 + 4 * r(),
+              rot: (r() - 0.5) * 520,
+              dly: r() * 0.08,
+              e: el("path", { fill: tile ? "#e6dfd0" : "#454c54", stroke: INK, "stroke-width": 1.2, opacity: 0 }, E.G),
+            });
+          }
+          E.puffs = Array.from({ length: 8 }, (_, i) => ({
+            v: 0.58 + 0.38 * (i / 7),
+            r0: 14 + 20 * r(),
+            dx: 20 + 75 * r(),
+            dy: (r() - 0.5) * 45,
+            e: el("circle", { fill: "#cfc8ba", opacity: 0 }, E.G),
+          }));
+        } else E.puffs = [];
+        return E;
+      },
+      draw(E, o, t, on, S) {
+        if (S && S.actL && E.G.parentNode !== S.actL && o.front !== true) { o.sortable = true; S.actL.appendChild(E.G); }
+        E.G.setAttribute("opacity", on ? 1 : 0);
+        if (E.cov) E.cov.setAttribute("opacity", on ? 1 : 0);
+        if (!on) return;
+        const St = bgState(o, t), M = St.mapUV, nf = Math.max(3, o.frames ?? 6);
+        o._z = o.z ?? Math.max(St.Q0[2][1], St.Q0[3][1]);
+
+        const inSlot = (u, v) => u > St.gu0 + 0.01 && u < St.gu1 - 0.01 && v > St.gv0 + 0.01 && v < St.gv1 - 0.01;
+        let fd = "", md = "";
+        // Outer perimeter + 6 vertical/cross bunk-frame rails, cleanly interrupted by the 40 cm chest-high fighting slot!
+        for (let i = 0; i < nf; i++) {
+          const u = i / (nf - 1);
+          if (u > St.gu0 && u < St.gu1) {
+            fd += `M${gP(M(u, 0))} L${gP(M(u, St.gv0))} M${gP(M(u, St.gv1))} L${gP(M(u, 1))} `;
+          } else {
+            fd += `M${gP(M(u, 0))} L${gP(M(u, 1))} `;
+          }
+        }
+        // Horizontal bunk cross-members (top, above slot, below slot, knee, bottom)
+        for (const v of [0.02, 0.18, St.gv0, St.gv1, 0.68, 0.85, 0.98]) {
+          if (v > St.gv0 + 0.01 && v < St.gv1 - 0.01) {
+            fd += `M${gP(M(0, v))} L${gP(M(St.gu0, v))} M${gP(M(St.gu1, v))} L${gP(M(1, v))} `;
+          } else {
+            fd += `M${gP(M(0, v))} L${gP(M(1, v))} `;
+          }
+        }
+        // Bunk spring mesh grid inside upper & lower bays (keeping the fighting slot 100% open!)
+        for (let k = 1; k <= 11; k++) {
+          const v = k / 12;
+          if (Math.abs(v - St.gv0) < 0.02 || Math.abs(v - St.gv1) < 0.02) continue;
+          if (v > St.gv0 && v < St.gv1) {
+            md += `M${gP(M(0.03, v))} L${gP(M(St.gu0, v))} M${gP(M(St.gu1, v))} L${gP(M(0.97, v))} `;
+          } else {
+            md += `M${gP(M(0.03, v))} L${gP(M(0.97, v))} `;
+          }
+        }
+        for (let k = 1; k <= 8; k++) {
+          const u = k / 9;
+          if (u > St.gu0 && u < St.gu1) {
+            md += `M${gP(M(u, 0.03))} L${gP(M(u, St.gv0))} M${gP(M(u, St.gv1))} L${gP(M(u, 0.97))} `;
+          } else {
+            md += `M${gP(M(u, 0.03))} L${gP(M(u, 0.97))} `;
+          }
+        }
+        E.mesh.setAttribute("d", md);
+        E.framesInk.setAttribute("d", fd);
+        E.frames.setAttribute("d", fd);
+        E.framesHi.setAttribute("d", fd);
+
+        const sr = polyG(St.gapPts);
+        E.slotRimInk.setAttribute("d", sr);
+        E.slotRim.setAttribute("d", sr);
+
+        // Chains: taut when leaning (`leanDeg > 0`), snapped & hanging from the near edge after `tear.at`!
+        const Cpts = Array.isArray(o.chains) && o.chains.length
+          ? o.chains
+          : [[St.Q0[1][0] + 22, lerp(St.Q0[1][1], St.Q0[2][1], 0.22)], [St.Q0[2][0] + 26, lerp(St.Q0[1][1], St.Q0[2][1], 0.74)]];
+        let cd = "", bd = "";
+        Cpts.forEach((anc, idx) => {
+          const v = idx === 0 ? 0.22 : 0.74, gPt = M(0.85, v);
+          if (St.torn && idx > 0) {
+            // Torn near chain hangs down swinging from the swinging gate!
+            const sw = Math.sin(St.tau * 9) * Math.exp(-St.tau * 1.4) * 14;
+            cd += chainLinksD(gPt, [gPt[0] + sw, gPt[1] + 54], 6) + " ";
+          } else {
+            const sag = St.leanDeg > 1 ? 0.5 : 8;
+            cd += chainLinksD(gPt, anc, sag) + " ";
+          }
+          const rB = 4.5;
+          bd += `M${g1(anc[0] - rB)},${g1(anc[1])} a${rB},${rB} 0 1,0 ${2 * rB},0 a${rB},${rB} 0 1,0 ${-2 * rB},0 Z `;
+        });
+        // Wrap-chains lashing the 6 bunk frames together around the chest-high slot
+        cd += chainLinksD(M(0.08, St.gv0 - 0.03), M(0.92, St.gv0 - 0.03), 3) + " ";
+        cd += chainLinksD(M(0.08, St.gv1 + 0.03), M(0.92, St.gv1 + 0.03), 3);
+        E.chInk.setAttribute("d", cd);
+        E.ch.setAttribute("d", cd);
+        E.bolts.setAttribute("d", bd);
+
+        // Near south-wall bolt tear-out scar + tile spall & dust puffs!
+        if (St.torn) {
+          const bA = [lerp(St.Q0[0][0], St.Q0[3][0], 0.65), lerp(St.Q0[0][1], St.Q0[3][1], 0.65)];
+          const bB = [St.Q0[3][0] + 10, St.Q0[3][1] - 8];
+          E.scar.setAttribute("d", `M${g1(bA[0] - 8)},${g1(bA[1])} L${g1(bA[0] + 12)},${g1(bA[1] + 18)} L${g1(bB[0] + 10)},${g1(bB[1])} L${g1(bB[0] - 10)},${g1(bB[1] - 12)} Z`);
+          E.scar.setAttribute("opacity", 0.9);
+          const floorY = Math.max(St.Q0[2][1], St.Q0[3][1]) + 10;
+          E.spall.forEach((sp) => {
+            const dt = St.tau - sp.dly;
+            if (dt < 0 || dt > 1.35) { sp.e.setAttribute("opacity", 0); return; }
+            const p0 = [lerp(St.Q0[0][0], St.Q0[3][0], sp.v), lerp(St.Q0[0][1], St.Q0[3][1], sp.v)];
+            const x = p0[0] + sp.vx * dt, y = Math.min(floorY, p0[1] + sp.vy * dt + 0.5 * 1350 * dt * dt);
+            const s = sp.sz, a = (sp.rot * dt) * D2R, ca = Math.cos(a), sa = Math.sin(a);
+            const pts = [[-s, -s * 0.6], [s, -s * 0.5], [s * 0.8, s * 0.7], [-s * 0.7, s * 0.6]].map(([qx, qy]) => [x + qx * ca - qy * sa, y + qx * sa + qy * ca]);
+            sp.e.setAttribute("d", polyG(pts));
+            sp.e.setAttribute("opacity", g3(1 - smG((dt - 0.85) / 0.5)));
+          });
+          E.puffs.forEach((pf) => {
+            if (St.tau > 1.1) { pf.e.setAttribute("opacity", 0); return; }
+            const u = clamp(St.tau / 1.1, 0, 1), p0 = [lerp(St.Q0[0][0], St.Q0[3][0], pf.v), lerp(St.Q0[0][1], St.Q0[3][1], pf.v)];
+            pf.e.setAttribute("cx", g1(p0[0] + pf.dx * Math.sqrt(u)));
+            pf.e.setAttribute("cy", g1(p0[1] + pf.dy * u - 18 * u));
+            pf.e.setAttribute("r", g1(pf.r0 * (0.4 + 0.95 * Math.sqrt(u))));
+            pf.e.setAttribute("opacity", g3(0.75 * (1 - u)));
+          });
+        } else {
+          E.scar.setAttribute("opacity", 0);
+          E.spall.forEach((sp) => sp.e.setAttribute("opacity", 0));
+          E.puffs.forEach((pf) => pf.e.setAttribute("opacity", 0));
+        }
+      },
+      gripPt(o, t) {
+        const St = bgState(o, t ?? 0);
+        return St.mapUV(0.85, 0.48);
+      },
+      point(E, o, name, t) {
+        const St = bgState(o, t ?? 0);
+        if (name === "gap" || name === "slot") {
+          const B = St.gapBox;
+          return [(B[0] + B[2]) / 2, (B[1] + B[3]) / 2];
+        }
+        return St.mapUV(0.5, 0.5);
+      },
+    };
+
+    // ================================================================ `OBJ.hand_wheel` opt-in `jamBar` (Dorota's crowbar wedged in spokes, Day 30)
+    // `jamBar: { at, by?: "<actor>", angle?: deg (-28), creep?: [[t, deg]], len?: px (2.4 * r), barColor?: "#3b4149" }`
+    function jbAngle(o, t) {
+      const J = o.jamBar;
+      if (!J) return 0;
+      const tJam = J.at ?? 0, tClamp = Math.min(t, tJam);
+      let a = kvG(J.creep, tClamp, 0);
+      if (t < tJam && J.creep) a += Math.sin(t * 42) * 0.9; // straining judder while creeping
+      if (t >= tJam) {
+        const dt = t - tJam;
+        // Sharp metallic stop-jolt as the crowbar locks against the spokes & door frame
+        a += -2.8 * Math.exp(-9 * dt) * Math.sin(28 * dt);
+      }
+      return a;
+    }
+
+    function jbBarPts(o, t) {
+      const J = o.jamBar || {}, R = o.r || 42, ang = (J.angle ?? -28) * D2R;
+      const L = J.len ?? Math.max(96, R * 2.85);
+      // Tip wedged past opposite spoke (`-1.08 R`), handle extending out (`+L - 0.45 R`) where Dorota leans her weight
+      const pTip = [o.x - Math.cos(ang) * R * 1.08, o.y - Math.sin(ang) * R * 1.08];
+      const pEnd = [o.x + Math.cos(ang) * (L - R * 0.45), o.y + Math.sin(ang) * (L - R * 0.45)];
+      const pGrip = [lerp(pTip[0], pEnd[0], 0.80), lerp(pTip[1], pEnd[1], 0.80)];
+      return { pTip, pEnd, pGrip, ang, R };
+    }
+
+    if (OBJ.hand_wheel && !OBJ.hand_wheel._e44bJam) {
+      const baseHW = OBJ.hand_wheel;
+      OBJ.hand_wheel = {
+        ...baseHW,
+        make(g, o, id) {
+          const E = baseHW.make(g, o, id);
+          if (o && o.jamBar && E && E.G) {
+            E.jbG = el("g", { opacity: 0 }, E.G);
+            E.jbInk = el("path", { fill: "none", stroke: INK, "stroke-width": Math.max(9.0, (o.r || 40) * 0.24), "stroke-linecap": "round", "stroke-linejoin": "round" }, E.jbG);
+            E.jbBar = el("path", { fill: "none", stroke: o.jamBar.barColor || "#56606c", "stroke-width": Math.max(5.2, (o.r || 40) * 0.14), "stroke-linecap": "round", "stroke-linejoin": "round" }, E.jbG);
+            E.jbHi = el("path", { fill: "none", stroke: "#9aa5b2", "stroke-width": 1.8, "stroke-linecap": "round" }, E.jbG);
+            E.jbSpark = el("path", { fill: "none", stroke: "#ffe082", "stroke-width": 2.2, "stroke-linecap": "round", opacity: 0 }, E.jbG);
+          }
+          return E;
+        },
+        draw(E, o, t, on, S) {
+          baseHW.draw(E, o, t, on, S);
+          if (!on || !o || !o.jamBar || !E || !E.W) return;
+          // Apply creep + lock rotation on top of base wheel rotation
+          const curTr = E.W.getAttribute("transform") || "";
+          const mRot = /rotate\(([-\d.]+)/.exec(curTr);
+          const baseAng = mRot ? +mRot[1] : 0;
+          const totAng = baseAng + jbAngle(o, t);
+          E.W.setAttribute("transform", `rotate(${g2(totAng)} ${g1(o.x)} ${g1(o.y)})`);
+
+          const J = o.jamBar, tJam = J.at ?? 0;
+          if (t < tJam - 0.14) {
+            E.jbG.setAttribute("opacity", 0);
+            return;
+          }
+          // Slide crowbar smoothly through the spokes over 0.14 s into `tJam`
+          const uIn = smG((t - (tJam - 0.14)) / 0.14);
+          const { pTip, pEnd, ang } = jbBarPts(o, t);
+          const slide = (1 - uIn) * 34;
+          const sx = Math.cos(ang) * slide, sy = Math.sin(ang) * slide;
+          const a = [pTip[0] + sx, pTip[1] + sy], b = [pEnd[0] + sx, pEnd[1] + sy];
+          // Forged curved pry-claw at the wedged tip!
+          const nx = -Math.sin(ang), ny = Math.cos(ang);
+          const claw = [a[0] - Math.cos(ang) * 9 + nx * 8, a[1] - Math.sin(ang) * 9 + ny * 8];
+          const d = `M${gP(claw)} Q${gP(a)} ${g1(lerp(a[0], b[0], 0.12))},${g1(lerp(a[1], b[1], 0.12))} L${gP(b)}`;
+          E.jbInk.setAttribute("d", d);
+          E.jbBar.setAttribute("d", d);
+          E.jbHi.setAttribute("d", `M${g1(lerp(a[0], b[0], 0.15))},${g1(lerp(a[1], b[1], 0.15))} L${gP(b)}`);
+          E.jbG.setAttribute("opacity", 1);
+
+          const dt = t - tJam;
+          if (dt >= 0 && dt <= 0.18) {
+            E.jbSpark.setAttribute("d", `M${g1(o.x - 10)},${g1(o.y - 8)} L${g1(o.x - 20)},${g1(o.y - 16)} M${g1(o.x + 8)},${g1(o.y - 10)} L${g1(o.x + 18)},${g1(o.y - 18)}`);
+            E.jbSpark.setAttribute("opacity", g3(1 - dt / 0.18));
+          } else E.jbSpark.setAttribute("opacity", 0);
+        },
+        gripPt(o, t) {
+          if (o && o.jamBar && (t ?? 0) >= (o.jamBar.at ?? 0) - 0.2) return jbBarPts(o, t ?? 0).pGrip;
+          return baseHW.gripPt(o, t);
+        },
+        point(E, o, name, t) {
+          if (o && o.jamBar && (name === "bar" || name === "jam")) return jbBarPts(o, t ?? 0).pGrip;
+          return baseHW.point(E, o, name, t);
+        },
+        _e44bJam: true,
+      };
+    }
+
+    // Mount pre hook:
+    //  1) `gap_arms` with `gate: "<bunk_gate id>"` inherits `bunk_gate`'s fighting-slot `box` automatically if `box` is omitted.
+    //  2) `hand_wheel` with `jamBar.by` grips the wedged crowbar and hides the actor's duplicate held `track_bar` once wedged!
+    HOOKS.onMount("e044b_gate", {
+      pre(S) {
+        let seq = 0;
+        for (const ob of S.objs || []) {
+          const o = ob.o;
+          if (!o) continue;
+          if (o.type === "gap_arms" && o.gate && !o.box) {
+            const gb = (S.objs || []).find((q) => q.o.type === "bunk_gate" && q.o.id === o.gate);
+            if (gb) o.box = bgState(gb.o, 0).gapBox;
+          }
+          if (o.type === "hand_wheel" && o.jamBar && o.jamBar.by) {
+            const A = S.actors && S.actors[o.jamBar.by];
+            if (!A) continue;
+            if (!o.id) hidG(o, "id", `__hw44_${seq++}`);
+            const tj = o.jamBar.at ?? 0;
+            const add = [
+              { t: Math.max(0, tj - 0.18), grip: { obj: o.id, hand: 1, blend: 0.22, elbow: "down" }, prop: null, _auto: true, _jb44: o.id },
+            ];
+            A.do = [...(A.do || []).filter((q) => q._jb44 !== o.id), ...add].sort((p, q) => (p.t ?? 0) - (q.t ?? 0));
+          }
+        }
+      },
+    });
+
+    E44.gate = { bgState, jbBarPts };
+  }
+
+  // ================================================================ H2-E044 ENGINE PASS B · 5 · DAY 41 KELLGATE CAR PARK FLOODED LEVEL 4:
+  // Vehicle `water_crash` (driverless `minibus` nose-first splash, waterline clip sink, underwater horn `gurgle` + bubbles stopping on cue)
+  // & Crowd `enter_water` (28+ dead splash down submerged ramp and halt motionless in deep black water).
+  // (stage, 2026-12-06, no motion level). Guide: pipeline/h2/guide/vehicles.md & water.md "H2-E044 pass B".
+  // Strictly OPT-IN: untouched vehicles and crowds render byte-identically.
+  {
+    const E44 = (window.H2Stage && window.H2Stage.E044B) || {};
+    if (window.H2Stage) window.H2Stage.E044B = E44;
+    const w1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString();
+    const w2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 0).toString();
+    const w3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const hidW = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); } catch (e) { /* frozen */ } return v; };
+    const smW = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const hzW = (s) => (hash(String(s)) % 100003) / 100003;
+
+    // ---------------------------------------------------------------- 1. Vehicle `water_crash`
+    // `water_crash: { at, water_y, sinkTo?: 0.82 (fraction of ~160-unit body height submerged), dur?: 2.2, pitch?: 15 (deg nose-down),
+    //   splash?: true, gurgle?: [t0, t1] | true (underwater muffled horn rings + rising air bubbles stopping cleanly at t1!) }`
+    function wcState(o, t, S) {
+      const WC = o && o.water_crash;
+      if (!WC) return null;
+      const at = WC.at ?? 0, wy = WC.water_y ?? 760, dur = Math.max(0.25, WC.dur ?? 2.2);
+      const sinkTo = WC.sinkTo ?? 0.82, f = o.face || 1;
+      if (t < at) return { hit: false, at, wy, sinkU: 0, dyPx: 0, pitch: 0, gurgleAmp: 0, f };
+      const tau = t - at, u = clamp(tau / dur, 0, 1);
+      // Fast nose plunge + buoyant bobbing settle into half-submerged rest
+      const sinkU = sinkTo * (1 - Math.pow(1 - u, 2.3)) + 0.035 * Math.exp(-2.2 * tau) * Math.sin(7.5 * tau);
+      const [vx, vy] = tractorAt(o, t);
+      const sc = o.s || (S && S.plate ? scaleAt(S.plate, vy, vx) : 1);
+      const bodyH = ((VEH[o.kind || "minibus"] && VEH[o.kind || "minibus"].L) ? 156 : 145) * sc;
+      // Ensure wheels/belly drop cleanly below `wy` to `wy + sinkU * bodyH`
+      const targetWheelY = wy + sinkU * bodyH;
+      const dyPx = Math.max(0, targetWheelY - vy) * smW(tau / Math.min(0.55, dur * 0.4));
+      // Nose-first pitch: peaks at ~0.35 s after entry, settles nose-heavy (~58% of peak pitch)
+      const pMax = WC.pitch ?? 15;
+      const pitch = f * pMax * (tau < 0.35 ? smW(tau / 0.35) : lerp(1, 0.58, smW((tau - 0.35) / Math.max(0.3, dur - 0.35))));
+
+      // Underwater horn gurgle & grille bubble stream window `[g0, g1]` — stops 100% cleanly at `g1`!
+      let g0 = at + 0.12, g1 = at + 3.6, hasG = !!WC.gurgle;
+      if (Array.isArray(WC.gurgle)) { g0 = WC.gurgle[0]; g1 = WC.gurgle[1]; hasG = true; }
+      let gurgleAmp = 0;
+      if (hasG && t >= g0 && t < g1) {
+        const sputter = g1 - t < 0.75 ? clamp((g1 - t) / 0.75, 0, 1) * (0.55 + 0.45 * Math.sin(t * 29)) : 1;
+        gurgleAmp = smW((t - g0) / 0.18) * clamp(sputter, 0, 1);
+      }
+      return { hit: true, tau, at, wy, dur, sinkU, dyPx, pitch, sc, vx, vy: vy + dyPx, f, gurgleAmp, g0, g1 };
+    }
+
+    if (OBJ.vehicle && !OBJ.vehicle._e44bWC) {
+      const baseVeh = OBJ.vehicle;
+      OBJ.vehicle = {
+        ...baseVeh,
+        make(g, o, id) {
+          if (!(o && o.water_crash)) return baseVeh.make(g, o, id);
+          const S = o._stage, uid = String(id || o.id || "vwc").replace(/[^a-zA-Z0-9_-]/g, "") + "wc44";
+          const defs = el("defs", {}, g);
+          // Above-water clip group so submerged hull cuts crisply along the Level 4 black floodwater line!
+          const cp = el("clipPath", { id: uid + "abv" }, defs);
+          const clipP = el("path", { d: "M-20000,-20000 L40000,-20000 L40000,20000 L-20000,20000 Z" }, cp);
+          const clipWrap = el("g", { "clip-path": `url(#${uid}abv)` }, g);
+          const V = baseVeh.make(clipWrap, o, id);
+          const r = rng(hash("wc44" + uid + (o.seed ?? 0)));
+          const fxG = el("g", {}, (S && S.front) || g);
+          const murkGlow = el("ellipse", { rx: 64, ry: 22, fill: "#7ad4d0", opacity: 0 }, g);
+          const wakeLine = el("path", { fill: "none", stroke: "#dce8f0", "stroke-width": 2.4, "stroke-linecap": "round", opacity: 0 }, fxG);
+          const crown = el("path", { fill: "#eef5fa", stroke: "#7a90a4", "stroke-width": 1.6, "stroke-linejoin": "round", opacity: 0 }, fxG);
+          const drops = Array.from({ length: 18 }, () => ({
+            vx: (r() - 0.35) * 320,
+            vy: -180 - 290 * r(),
+            r0: 3.5 + 6.5 * r(),
+            dly: r() * 0.12,
+            e: el("circle", { fill: "#edf4f8", stroke: "#6c8296", "stroke-width": 1.0, opacity: 0 }, fxG),
+          }));
+          const rings = Array.from({ length: 4 }, () => el("ellipse", { fill: "none", stroke: "#d4e4ee", "stroke-width": 2.0, opacity: 0 }, fxG));
+          const gurgleRings = Array.from({ length: 3 }, () => el("ellipse", { fill: "none", stroke: "#eef6fa", "stroke-width": 2.2, "stroke-dasharray": "9 5", opacity: 0 }, fxG));
+          const bubbles = Array.from({ length: 16 }, (_, i) => ({
+            i,
+            ph: r(),
+            dx: (r() - 0.5) * 38,
+            r0: 2.5 + 4.8 * r(),
+            e: el("circle", { fill: "#e6f4fa", stroke: "#6c8fa4", "stroke-width": 1.1, opacity: 0 }, fxG),
+          }));
+          V._wc44 = { uid, clipWrap, clipP, fxG, murkGlow, wakeLine, crown, drops, rings, gurgleRings, bubbles };
+          return V;
+        },
+        draw(V, o, t, on, S) {
+          baseVeh.draw(V, o, t, on, S);
+          const W = V && V._wc44;
+          if (!W) return;
+          W.fxG.setAttribute("opacity", on ? 1 : 0);
+          if (!on) return;
+          const St = wcState(o, t, S);
+          if (!St || !St.hit) {
+            W.clipP.setAttribute("d", "M-20000,-20000 L40000,-20000 L40000,20000 L-20000,20000 Z");
+            W.clipWrap.removeAttribute("transform");
+            W.murkGlow.setAttribute("opacity", 0);
+            W.wakeLine.setAttribute("opacity", 0);
+            W.crown.setAttribute("opacity", 0);
+            W.drops.forEach((d) => d.e.setAttribute("opacity", 0));
+            W.rings.forEach((rg) => rg.setAttribute("opacity", 0));
+            W.gurgleRings.forEach((rg) => rg.setAttribute("opacity", 0));
+            W.bubbles.forEach((b) => b.e.setAttribute("opacity", 0));
+            return;
+          }
+
+          const { tau, wy, dyPx, pitch, sc, vx, f, gurgleAmp } = St;
+          // Apply sink offset + nose-down pitch in stage space, while keeping `clipP` in stage coordinates at `water_y`!
+          // Since `clipWrap` has `clip-path`, put transform on `V.g` (or `V.v24` group inside `clipWrap`) so `clipP` stays fixed at `wy`!
+          const targetG = V.g || (W.clipWrap.firstChild);
+          if (targetG) {
+            const baseTr = targetG.getAttribute("transform") || "";
+            targetG.setAttribute("transform", `translate(0,${w1(dyPx)}) rotate(${w2(pitch)},${w1(vx)},${w1(wy)}) ` + baseTr);
+          }
+
+          // Undulating stage-space waterline clip at `wy`
+          let wd = `M${w1(vx - 900)},-6000 L${w1(vx + 900)},-6000 L${w1(vx + 900)},${w1(wy)} `;
+          let foamD = "";
+          const hullHalf = 210 * sc;
+          for (let i = 16; i >= 0; i--) {
+            const u = i / 16, px = lerp(vx - hullHalf * 1.4, vx + hullHalf * 1.4, u);
+            const rip = Math.sin(u * 12 - t * 8) * 5.5 * Math.exp(-tau * 0.45) * sc;
+            wd += `L${w1(px)},${w1(wy + rip)} `;
+            if (u >= 0.12 && u <= 0.88) foamD += `${foamD ? "L" : "M"}${w1(px)},${w1(wy + rip)} `;
+          }
+          wd += `L${w1(vx - 900)},${w1(wy)} Z`;
+          W.clipP.setAttribute("d", wd);
+          W.wakeLine.setAttribute("d", foamD);
+          W.wakeLine.setAttribute("opacity", w3(clamp(0.85 - tau * 0.12, 0.28, 0.85)));
+
+          // Submerged headlights dim into a murky cyan-amber underwater glow ahead of the submerged nose, dying out smoothly
+          const noseX = vx + f * 175 * sc;
+          const lightAlive = o.lights && tau < 4.5 ? clamp(1 - tau / 4.2, 0, 1) : 0;
+          if (V.glow) V.glow.setAttribute("opacity", 0); // suppress dry-air headlight cone once nose is underwater
+          W.murkGlow.setAttribute("cx", w1(noseX + f * 24 * sc));
+          W.murkGlow.setAttribute("cy", w1(wy + 16 * sc));
+          W.murkGlow.setAttribute("rx", w1(68 * sc));
+          W.murkGlow.setAttribute("ry", w1(20 * sc));
+          W.murkGlow.setAttribute("opacity", w3(0.38 * lightAlive));
+
+          // Big nose-first impact splash crown + flying water droplets + expanding surface wave rings (`o.water_crash.splash !== false`)
+          if (o.water_crash.splash !== false && tau < 1.35) {
+            const uS = clamp(tau / 0.85, 0, 1), hS = Math.sin(Math.PI * clamp(tau / 0.78, 0, 1)) * 135 * sc;
+            const spX = vx + f * 120 * sc, spW = (75 + 115 * uS) * sc;
+            if (hS > 2) {
+              W.crown.setAttribute("d",
+                `M${w1(spX - spW)},${w1(wy)} Q${w1(spX - spW * 0.7)},${w1(wy - hS * 0.95)} ${w1(spX - spW * 0.35)},${w1(wy - hS * 0.45)} ` +
+                `Q${w1(spX)},${w1(wy - hS * 1.25)} ${w1(spX + spW * 0.38)},${w1(wy - hS * 0.5)} ` +
+                `Q${w1(spX + spW * 0.75)},${w1(wy - hS * 1.05)} ${w1(spX + spW)},${w1(wy)} Z`
+              );
+              W.crown.setAttribute("opacity", w3(0.92 * (1 - smW((tau - 0.35) / 0.5))));
+            } else W.crown.setAttribute("opacity", 0);
+
+            W.drops.forEach((d) => {
+              const dt = tau - d.dly;
+              if (dt < 0 || dt > 1.1) { d.e.setAttribute("opacity", 0); return; }
+              const dx = spX + (d.vx + f * 95) * dt * sc, dy = wy + d.vy * dt * sc + 0.5 * 920 * dt * dt * sc;
+              if (dy > wy + 4) { d.e.setAttribute("opacity", 0); return; }
+              d.e.setAttribute("cx", w1(dx));
+              d.e.setAttribute("cy", w1(dy));
+              d.e.setAttribute("r", w1(d.r0 * sc));
+              d.e.setAttribute("opacity", w3(1 - dt / 1.1));
+            });
+          } else {
+            W.crown.setAttribute("opacity", 0);
+            W.drops.forEach((d) => d.e.setAttribute("opacity", 0));
+          }
+
+          W.rings.forEach((rg, i) => {
+            const dt = tau - i * 0.24;
+            if (dt < 0 || dt > 2.6) { rg.setAttribute("opacity", 0); return; }
+            const uR = dt / 2.6;
+            rg.setAttribute("cx", w1(vx + f * 60 * sc));
+            rg.setAttribute("cy", w1(wy + 4));
+            rg.setAttribute("rx", w1((95 + 290 * uR) * sc));
+            rg.setAttribute("ry", w1((14 + 42 * uR) * sc));
+            rg.setAttribute("opacity", w3(0.68 * (1 - uR)));
+          });
+
+          // Underwater muffled horn vibration rings + rising grille air bubbles (`gurgle: [t0, t1]`, stopping cleanly at `t1`!)
+          const gx = vx + f * 148 * sc;
+          W.gurgleRings.forEach((rg, i) => {
+            if (gurgleAmp <= 0.01) { rg.setAttribute("opacity", 0); return; }
+            const ph = ((t * 1.9) + i / 3) % 1;
+            rg.setAttribute("cx", w1(gx));
+            rg.setAttribute("cy", w1(wy + 3));
+            rg.setAttribute("rx", w1((22 + 95 * ph) * sc * (0.5 + 0.5 * gurgleAmp)));
+            rg.setAttribute("ry", w1((5 + 20 * ph) * sc * (0.5 + 0.5 * gurgleAmp)));
+            rg.setAttribute("opacity", w3(0.75 * gurgleAmp * (1 - ph)));
+          });
+          W.bubbles.forEach((b) => {
+            if (gurgleAmp <= 0.01) { b.e.setAttribute("opacity", 0); return; }
+            const cyc = ((t * 2.3) + b.ph) % 1;
+            const bx = gx + b.dx * sc + Math.sin(t * 9 + b.i) * 4 * sc;
+            // Bubbles break the surface right along `wy` (`wy + 6` up to `wy - 8` foam pop)
+            const by = wy + 6 * sc - cyc * 16 * sc;
+            b.e.setAttribute("cx", w1(bx));
+            b.e.setAttribute("cy", w1(by));
+            b.e.setAttribute("r", w1(b.r0 * sc * (0.6 + 0.55 * cyc) * (0.5 + 0.5 * gurgleAmp)));
+            b.e.setAttribute("opacity", w3(0.88 * gurgleAmp * Math.sin(Math.PI * cyc)));
+          });
+        },
+        _e44bWC: true,
+      };
+    }
+
+    // ---------------------------------------------------------------- 2. Crowd `enter_water` (28+ dead splash down ramp & halt motionless below!)
+    // Works on top-level `C.enter_water` OR inside `C.phases[k].enter_water`:
+    //   `enter_water: { water_y, maxSink?: 0.88 (or >= 1.02 to submerge completely below black surface!), splash?: true, stopInWater?: true }`
+    function clipMemberAbove(S, F, key, wy) {
+      if (wy == null) {
+        if (F._cw44On) { F.g.removeAttribute("clip-path"); F._cw44On = false; }
+        return;
+      }
+      const xy = F._xy;
+      if (!xy) return;
+      if (!F._cw44) {
+        const cp = el("clipPath", { id: key }, S.sinkDefs || el("defs", {}, S.svg));
+        F._cw44 = el("rect", { x: -400, y: -400, width: 800, height: 400 }, cp);
+        F._cw44id = key;
+      }
+      const [, y, , s] = xy;
+      const localWy = (wy - y) / Math.max(0.01, s);
+      F._cw44.setAttribute("height", w1(Math.max(0, 400 + localWy)));
+      if (!F._cw44On) { F.g.setAttribute("clip-path", `url(#${F._cw44id})`); F._cw44On = true; }
+    }
+
+    function postCrowdWater(S) {
+      const sid = String((S && S.shot && S.shot.id) || "s").replace(/[^a-zA-Z0-9_-]/g, "");
+      const splashPool = [];
+      for (let ci = 0; ci < (S.crowds || []).length; ci++) {
+        const cw = S.crowds[ci], C = cw.C;
+        if (!C) continue;
+        const hasEW = C.enter_water || (C.phases || []).some((p) => p && p.enter_water);
+        if (!hasEW) continue;
+
+        // Pre-scan entry times per member for surface splash crowns & foley!
+        const entryInfo = new Array(cw.m.length).fill(null);
+        const dur = Math.max(1, S.shotDur || 8);
+        cw.m.forEach((m, mi) => {
+          for (let ts = 0; ts <= dur; ts += 0.08) {
+            const tz = crowdClock(C, ts), cs = crowdState(C, m, tz);
+            const EW = (cs.P && cs.P.enter_water) || C.enter_water;
+            if (EW && cs.y >= EW.water_y - 2) {
+              const j = hzW(`ew44_${ci}_${mi}`);
+              entryInfo[mi] = { tHit: ts, tzHit: tz, xHit: cs.x, wy: EW.water_y, j };
+              if (EW.splash !== false) splashPool.push({ t: ts, x: cs.x, y: EW.water_y, j });
+              break;
+            }
+          }
+        });
+        hidW(C, "_ew44", entryInfo);
+
+        const prev = C._e25;
+        hidW(C, "_e25", (C2, m, mi, tz, plate, zz) => {
+          const cs = crowdState(C2, m, tz);
+          const EW = (cs.P && cs.P.enter_water) || C2.enter_water;
+          const info = entryInfo[mi];
+          if (!EW || !info || tz < info.tzHit) {
+            clipMemberAbove(S, m.F, `${sid}c${ci}m${mi}ew`, null);
+            return prev ? prev(C2, m, mi, tz, plate, zz) : null;
+          }
+          const wy = EW.water_y, dt = tz - info.tzHit;
+          const ms = scaleAt(plate, wy, cs.x, C2.ground) * (C2.scale || 1);
+          const figH = 100 * ms;
+          const maxSink = (EW.maxSink ?? 0.96) * (0.88 + 0.24 * info.j);
+          // Decelerate smoothly in deep water over ~1.15 s (`stopInWater !== false`) and sink down the submerged ramp!
+          const uStop = smW(dt / (1.0 + 0.55 * info.j));
+          const x = EW.stopInWater === false ? cs.x : lerp(info.xHit, cs.x, 1 - 0.62 * uStop);
+          const sinkFrac = maxSink * uStop;
+          const yFoot = wy + sinkFrac * figH;
+          const f0 = cs.dir || (cs.mv && cs.mv.tx < cs.mv.sx ? -1 : 1) || m.face || -1;
+
+          // Fully submerged below black floodwater -> invisible & motionless below surface (zero resurfacing, zero kill count!)
+          if (sinkFrac >= 1.02) {
+            m.cy = -9999;
+            draw(m.F, { x, y: yFoot, s: ms, face: f0, joints: joints(POSE.z_stand()), expr: zz ? "zombie" : "worried", t: tz, alpha: 0, noShadow: true });
+            clipMemberAbove(S, m.F, `${sid}c${ci}m${mi}ew`, null);
+            return true;
+          }
+
+          // Wading slows to a dead motionless stand in the black water (`uStop -> 1` freezes gait into still `z_stand`!)
+          const J = uStop < 0.85
+            ? joints(CYCLE.z_shamble ? CYCLE.z_shamble(dt * (2.6 * (1 - uStop * 0.85)) + m.ph) : POSE.z_stand())
+            : joints(POSE.z_stand());
+          m.cy = wy + 1;
+          draw(m.F, { x, y: yFoot, s: ms, face: f0, joints: J, expr: zz ? "zombie" : "worried", t: tz, alpha: 1, noShadow: true });
+          clipMemberAbove(S, m.F, `${sid}c${ci}m${mi}ew`, wy);
+          return true;
+        });
+      }
+
+      if (splashPool.length && S.front) {
+        const sg = el("g", {}, S.front);
+        const items = splashPool.slice(0, 40).map((sp) => ({
+          ...sp,
+          crown: el("path", { fill: "#edf4f8", stroke: "#6c8296", "stroke-width": 1.2, opacity: 0 }, sg),
+          ring: el("ellipse", { fill: "none", stroke: "#d4e4ee", "stroke-width": 1.6, opacity: 0 }, sg),
+        }));
+        S.objs.push({
+          o: { type: "__ew44Sp" },
+          g: sg,
+          E: { items },
+          sortable: false,
+        });
+        OBJ.__ew44Sp = {
+          make: () => ({ items: [] }),
+          draw(E, o, t, on) {
+            for (const it of E.items || []) {
+              const dt = t - it.t;
+              if (!on || dt < 0 || dt > 1.35) {
+                it.crown.setAttribute("opacity", 0);
+                it.ring.setAttribute("opacity", 0);
+                continue;
+              }
+              if (dt < 0.45) {
+                const h = Math.sin(Math.PI * (dt / 0.45)) * (22 + 16 * it.j), w = 14 + 22 * (dt / 0.45);
+                it.crown.setAttribute("d", `M${w1(it.x - w)},${w1(it.y)} Q${w1(it.x - w * 0.4)},${w1(it.y - h)} ${w1(it.x)},${w1(it.y - h * 0.55)} Q${w1(it.x + w * 0.4)},${w1(it.y - h * 1.1)} ${w1(it.x + w)},${w1(it.y)} Z`);
+                it.crown.setAttribute("opacity", w3(0.88 * (1 - dt / 0.45)));
+              } else it.crown.setAttribute("opacity", 0);
+              const uR = dt / 1.35;
+              it.ring.setAttribute("cx", w1(it.x));
+              it.ring.setAttribute("cy", w1(it.y + 2));
+              it.ring.setAttribute("rx", w1(14 + 54 * uR));
+              it.ring.setAttribute("ry", w1(3 + 11 * uR));
+              it.ring.setAttribute("opacity", w3(0.65 * (1 - uR)));
+            }
+          },
+        };
+      }
+    }
+
+    HOOKS.onMount("e044b_water", { post: (S) => { try { postCrowdWater(S); } catch (e) { /* safe */ } } });
+    E44.water = { wcState };
+  }
+
+  // ================================================================ H2-E044 ENGINE PASS B · 6 · DAY 27 1956 BRICK INFILL BREACH (`brick_breach`)
+  // & DAY 0 ARRIVING 17:46 CODE METRO (`train` `headsign: "NOT IN SERVICE"` + `driver` cab silhouette)
+  // (stage, 2026-12-06, no motion level). Guide: pipeline/h2/guide/set-pieces.md & trains.md "H2-E044 pass B".
+  // Strictly OPT-IN: `OBJ.brick_breach` is a new object type; `OBJ.train` without `headsign`/`driver` renders byte-identically.
+  {
+    const E44 = (window.H2Stage && window.H2Stage.E044B) || {};
+    if (window.H2Stage) window.H2Stage.E044B = E44;
+    const b1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString();
+    const b2 = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 0).toString();
+    const b3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString();
+    const bP = (p) => `${b1(p[0])},${b1(p[1])}`;
+    const polyB = (pts) => "M" + pts.map(bP).join(" L") + " Z";
+    const smB = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+
+    // ================================================================ 1. OBJ `brick_breach` — 1956 Single-Brick Infill under Intact Arch
+    // { type: "brick_breach", id?, quad: [tl, tr, br, bl] (the chalked rectangular breach inside the intact arch on `north_tube_west_intact`),
+    //   hits?: [t, ...] (pickaxe blows -> mortar dust puffs + stepped mortar cracks),
+    //   firstBrick?: t (sh_s4_067: ONE brick falls through into the dark store, leaving a dark brick-sized hole!),
+    //   openAt?: t (sh_s4_068: a dozen bricks tumble inward/downward opening the ragged doorway while the arch above stays untouched!),
+    //   holePlate?: "<twin>" (e.g. "north_tube_west_hole" revealed inside the ragged opening!),
+    //   rubble?: true, brickColor?: "#8f3f31", z? }
+    function bbQuad(o) {
+      if (Array.isArray(o.quad) && o.quad.length === 4) return o.quad.map((p) => [+p[0] || 0, +p[1] || 0]);
+      const b = o.box || [560, 340, 820, 820];
+      return [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
+    }
+    const bbMap = (Q, u, v) => {
+      const top = [lerp(Q[0][0], Q[1][0], u), lerp(Q[0][1], Q[1][1], u)];
+      const bot = [lerp(Q[3][0], Q[2][0], u), lerp(Q[3][1], Q[2][1], u)];
+      return [lerp(top[0], bot[0], v), lerp(top[1], bot[1], v)];
+    };
+
+    // Stepped jagged masonry hole polygon inside `quad` (leaves curved arch above `quad[0]..quad[1]` 100% untouched!)
+    function raggedHolePoly(Q) {
+      const uv = [
+        [0.14, 0.05], [0.34, 0.02], [0.68, 0.03], [0.88, 0.07],
+        [0.94, 0.22], [0.89, 0.38], [0.96, 0.56], [0.91, 0.76], [0.95, 0.99],
+        [0.05, 0.99], [0.09, 0.78], [0.04, 0.58], [0.11, 0.40], [0.06, 0.20],
+      ];
+      return uv.map(([u, v]) => bbMap(Q, u, v));
+    }
+
+    OBJ.brick_breach = {
+      make(g, o, id) {
+        const S = o._stage, uid = String(id || "bb").replace(/[^a-zA-Z0-9_-]/g, "") + "bb44";
+        const Q = bbQuad(o), r = rng(hash("bb44" + uid + (o.seed ?? 0)));
+        const bCol = o.brickColor || "#8f3f31", bDark = "#662a20", mCol = o.mortarColor || "#bfb6a6";
+        const E = { G: el("g", {}, g), uid, Q, bricks: [], hitPuffs: [], openPuffs: [] };
+        const defs = el("defs", {}, E.G);
+
+        const holePts = raggedHolePoly(Q);
+        const cpHole = el("clipPath", { id: uid + "hc" }, defs);
+        el("path", { d: polyB(holePts) }, cpHole);
+
+        // Full breach opening: either reveals `holePlate` (`north_tube_west_hole`) or draws deep dark store void, always framed by stepped broken brick jambs!
+        E.openG = el("g", { opacity: 0 }, E.G);
+        if (o.holePlate && S) {
+          const pg = el("g", { "clip-path": `url(#${uid}hc)` }, E.openG);
+          plateImage(S, pg, {}, o.holePlate);
+        } else {
+          el("path", { d: polyB(holePts), fill: "#0c0f14", stroke: INK, "stroke-width": 2.4, "stroke-linejoin": "round" }, E.openG);
+        }
+        // Stepped broken brick courses along left & right jambs of the hole so the breach edge always reads as broken masonry
+        {
+          let jambD = "";
+          for (let k = 0; k < 10; k++) {
+            const v0 = 0.08 + k * 0.088, v1 = v0 + 0.055;
+            const pL0 = bbMap(Q, 0.02, v0), pL1 = bbMap(Q, 0.12 + (k % 2) * 0.04, v1);
+            const pR0 = bbMap(Q, 0.88 - (k % 2) * 0.04, v0), pR1 = bbMap(Q, 0.98, v1);
+            jambD += `M${b1(pL0[0])},${b1(pL0[1])} L${b1(pL1[0])},${b1(pL0[1])} L${b1(pL1[0])},${b1(pL1[1])} L${b1(pL0[0])},${b1(pL1[1])} Z `;
+            jambD += `M${b1(pR0[0])},${b1(pR0[1])} L${b1(pR1[0])},${b1(pR0[1])} L${b1(pR1[0])},${b1(pR1[1])} L${b1(pR0[0])},${b1(pR1[1])} Z `;
+          }
+          el("path", { d: jambD, fill: bCol, stroke: INK, "stroke-width": 1.6, "stroke-linejoin": "round" }, E.openG);
+        }
+        el("path", { d: polyB(holePts), fill: "none", stroke: INK, "stroke-width": 2.4, "stroke-linejoin": "round" }, E.openG);
+
+        // Stepped mortar cracks growing with pickaxe `hits`
+        E.cracks = el("path", { fill: "none", stroke: "#1c1816", "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round", opacity: 0 }, E.G);
+        // Single-brick dark hole (`firstBrick` on sh_s4_067!) + that 1 brick tumbling inward
+        const fbQ = [bbMap(Q, 0.41, 0.38), bbMap(Q, 0.59, 0.38), bbMap(Q, 0.59, 0.45), bbMap(Q, 0.41, 0.45)];
+        E.oneHole = el("path", { d: polyB(fbQ), fill: "#0a0d12", stroke: INK, "stroke-width": 2.0, opacity: 0 }, E.G);
+        E.oneBrick = el("path", { fill: bCol, stroke: INK, "stroke-width": 1.6, opacity: 0 }, E.G);
+
+        // 14 tumbling red bricks at `openAt` -> settling into floor rubble heap (`rubble !== false`)
+        const bw0 = Math.max(14, Math.hypot(Q[1][0] - Q[0][0], Q[1][1] - Q[0][1]) * 0.14);
+        const bh0 = Math.max(7, bw0 * 0.46);
+        for (let i = 0; i < 14; i++) {
+          const u0 = 0.16 + 0.68 * ((i * 0.37 + r() * 0.2) % 1);
+          const v0 = 0.12 + 0.72 * Math.floor(i / 3) / 4.5 + (r() - 0.5) * 0.08;
+          const p0 = bbMap(Q, u0, clamp(v0, 0.08, 0.88));
+          const floorPt = bbMap(Q, clamp(u0 + (r() - 0.5) * 0.65, -0.1, 1.1), 0.98 + 0.06 * r());
+          E.bricks.push({
+            p0,
+            floorPt,
+            dly: (i * 0.025) + r() * 0.09,
+            vx: (floorPt[0] - p0[0]) * 1.35,
+            vy: -45 - 85 * r(),
+            rot0: (r() - 0.5) * 18,
+            spin: (r() - 0.5) * 440,
+            inward: i % 3 === 0, // 1 in 3 tumbles away into the dark store (shrinks & fades inside hole)
+            bw: bw0 * (0.85 + 0.28 * r()),
+            bh: bh0 * (0.85 + 0.28 * r()),
+            e: el("path", { fill: i % 2 ? bCol : bDark, stroke: INK, "stroke-width": 1.6, "stroke-linejoin": "round", opacity: 0 }, E.G),
+          });
+        }
+
+        E.hitPuffs = Array.from({ length: 6 }, () => ({ dx: (r() - 0.5) * 55, dy: (r() - 0.5) * 45, r0: 10 + 14 * r(), e: el("circle", { fill: mCol, opacity: 0 }, E.G) }));
+        E.openPuffs = Array.from({ length: 12 }, (_, i) => ({ u: i / 11, dx: (r() - 0.5) * 110, dy: -20 - 80 * r(), r0: 18 + 26 * r(), e: el("circle", { fill: i % 2 ? mCol : "#9e8e80", opacity: 0 }, E.G) }));
+        return E;
+      },
+      draw(E, o, t, on, S) {
+        if (o.layer === "actors" && S && S.actL && E.G.parentNode !== S.actL) { o.sortable = true; S.actL.appendChild(E.G); }
+        E.G.setAttribute("opacity", on ? 1 : 0);
+        if (!on) return;
+        const Q = E.Q;
+        o._z = o.z ?? Math.max(Q[2][1], Q[3][1]) - 2;
+
+        const hits = (o.hits || []).filter((th) => t >= th);
+        const tFirst = o.firstBrick, tOpen = o.openAt;
+        const isOpen = tOpen != null && t >= tOpen;
+        const hasFirst = !isOpen && tFirst != null && t >= tFirst;
+
+        // Progressive mortar cracks before full breach
+        if (!isOpen && (hits.length > 0 || hasFirst)) {
+          const nC = Math.min(4, hits.length + (hasFirst ? 2 : 0));
+          let cd = "";
+          const paths = [
+            [[0.40, 0.38], [0.40, 0.30], [0.52, 0.30], [0.52, 0.22]],
+            [[0.59, 0.42], [0.68, 0.42], [0.68, 0.52], [0.78, 0.52]],
+            [[0.41, 0.45], [0.30, 0.45], [0.30, 0.60], [0.22, 0.60]],
+            [[0.50, 0.45], [0.50, 0.58], [0.62, 0.58], [0.62, 0.74]],
+          ];
+          for (let i = 0; i < nC; i++) cd += "M" + paths[i].map(([u, v]) => bP(bbMap(Q, u, v))).join(" L") + " ";
+          E.cracks.setAttribute("d", cd);
+          E.cracks.setAttribute("opacity", 0.9);
+        } else E.cracks.setAttribute("opacity", 0);
+
+        // Pickaxe blow mortar puffs (`hits`)
+        const lastHit = hits.length ? hits[hits.length - 1] : null;
+        E.hitPuffs.forEach((pf, idx) => {
+          const dt = lastHit != null ? t - lastHit : -1;
+          if (dt < 0 || dt > 0.55) { pf.e.setAttribute("opacity", 0); return; }
+          const c = bbMap(Q, 0.5, 0.42), u = dt / 0.55;
+          pf.e.setAttribute("cx", b1(c[0] + pf.dx * Math.sqrt(u) + (idx - 2.5) * 6));
+          pf.e.setAttribute("cy", b1(c[1] + pf.dy * u - 10 * u));
+          pf.e.setAttribute("r", b1(pf.r0 * (0.4 + 0.85 * Math.sqrt(u))));
+          pf.e.setAttribute("opacity", b3(0.76 * (1 - u)));
+        });
+
+        // `firstBrick` (1 brick knocked through into the dark store!)
+        E.oneHole.setAttribute("opacity", hasFirst ? 1 : 0);
+        if (hasFirst) {
+          const dt1 = t - tFirst;
+          if (dt1 < 0.65) {
+            const p0 = bbMap(Q, 0.5, 0.415), sc1 = Math.max(0.25, 1 - dt1 * 1.15);
+            const bx = p0[0] + 14 * dt1, by = p0[1] + 25 * dt1 + 0.5 * 620 * dt1 * dt1;
+            const hw = 16 * sc1, hh = 8 * sc1, a = dt1 * 4.2, ca = Math.cos(a), sa = Math.sin(a);
+            const pts = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([qx, qy]) => [bx + qx * ca - qy * sa, by + qx * sa + qy * ca]);
+            E.oneBrick.setAttribute("d", polyB(pts));
+            E.oneBrick.setAttribute("opacity", b3(1 - smB((dt1 - 0.3) / 0.35)));
+          } else E.oneBrick.setAttribute("opacity", 0);
+        } else E.oneBrick.setAttribute("opacity", 0);
+
+        // `openAt`: dozen bricks tumble down/inward revealing `north_tube_west_hole` under the intact arch!
+        E.openG.setAttribute("opacity", isOpen ? 1 : 0);
+        E.bricks.forEach((bk) => {
+          if (!isOpen) { bk.e.setAttribute("opacity", 0); return; }
+          const dt = t - tOpen - bk.dly;
+          if (dt < 0) { bk.e.setAttribute("opacity", 0); return; }
+          const tFall = 0.52, u = clamp(dt / tFall, 0, 1);
+          const x = lerp(bk.p0[0], bk.floorPt[0], u), y = u >= 1 ? bk.floorPt[1] : bk.p0[1] + bk.vy * dt + (bk.floorPt[1] - bk.p0[1] - bk.vy * tFall) * u * u;
+          const sc = bk.inward ? lerp(1, 0.45, u) : 1;
+          if (bk.inward && dt > tFall) { bk.e.setAttribute("opacity", 0); return; }
+          if (!bk.inward && o.rubble === false && dt > tFall + 0.15) { bk.e.setAttribute("opacity", 0); return; }
+          const ang = (bk.rot0 + bk.spin * Math.min(dt, tFall)) * D2R, ca = Math.cos(ang), sa = Math.sin(ang);
+          const hw = bk.bw * 0.5 * sc, hh = bk.bh * 0.5 * sc;
+          const pts = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([qx, qy]) => [x + qx * ca - qy * sa, y + qx * sa + qy * ca]);
+          bk.e.setAttribute("d", polyB(pts));
+          bk.e.setAttribute("opacity", bk.inward ? b3(1 - u * 0.85) : 1);
+        });
+
+        E.openPuffs.forEach((pf) => {
+          if (!isOpen) { pf.e.setAttribute("opacity", 0); return; }
+          const dt = t - tOpen;
+          if (dt < 0 || dt > 1.45) { pf.e.setAttribute("opacity", 0); return; }
+          const u = dt / 1.45, p0 = bbMap(Q, 0.2 + 0.6 * pf.u, 0.72);
+          pf.e.setAttribute("cx", b1(p0[0] + pf.dx * Math.sqrt(u)));
+          pf.e.setAttribute("cy", b1(p0[1] + pf.dy * u));
+          pf.e.setAttribute("r", b1(pf.r0 * (0.45 + 1.05 * Math.sqrt(u))));
+          pf.e.setAttribute("opacity", b3(0.74 * (1 - u)));
+        });
+      },
+      point(E, o) {
+        return bbMap(bbQuad(o), 0.5, 0.55);
+      },
+    };
+
+    // ================================================================ 2. `OBJ.train` opt-in `headsign` ("NOT IN SERVICE") & `driver` silhouette
+    // `headsign?: string` (glowing amber LED destination box on cab front & side frieze, auto counter-flipped when `face < 0` so text NEVER mirrors!)
+    // `driver?: true | { pose?: "controls" | "slump", claw?: bool }` (belted dead cab driver behind cab window on Day 0 arriving 17:46!)
+    if (OBJ.train && !OBJ.train._e44bTrain) {
+      const baseTr = OBJ.train;
+      OBJ.train = {
+        ...baseTr,
+        make(svg, o, id) {
+          const T = baseTr.make(svg, o, id);
+          if (!(o && (o.headsign || o.driver)) || !T || !T.body) return T;
+          const uid = (T.uid || String(id || "tr").replace(/[^a-zA-Z0-9_-]/g, "")) + "e44";
+          const defs = T.g ? (T.g.querySelector("defs") || el("defs", {}, T.g)) : el("defs", {}, svg);
+
+          // Helper to attach front-face LED headsign + windscreen driver silhouette
+          const attachFront = (parent, tag) => {
+            const fg = el("g", {}, parent);
+            if (o.driver) {
+              const cpW = el("clipPath", { id: uid + "fdr" + tag }, defs);
+              el("path", { d: "M-62,-196 L-5,-198 L-5,-146 L-64,-143 Z M5,-198 L62,-196 L64,-143 L5,-146 Z" }, cpW);
+              const dg = el("g", { "clip-path": `url(#${uid}fdr${tag})` }, fg);
+              // Driver seated on cab seat behind windscreen (`x = -32`), diagonal belt across chest
+              el("path", { d: "M-46,-142 L-44,-166 Q-32,-173 -20,-166 L-18,-142 Z", fill: "#232830", stroke: INK, "stroke-width": 2.0 }, dg);
+              el("path", { d: "M-44,-166 L-20,-144", stroke: "#111317", "stroke-width": 3.4 }, dg); // diagonal cab belt
+              el("circle", { cx: -32, cy: -178, r: 9.5, fill: "#9fb09c", stroke: INK, "stroke-width": 2.0 }, dg);
+              el("circle", { cx: -35, cy: -179.5, r: 1.8, fill: "#f4f6f2" }, dg);
+              el("circle", { cx: -29, cy: -179.5, r: 1.8, fill: "#f4f6f2" }, dg);
+            }
+            if (o.headsign) {
+              const hsG = el("g", {}, fg);
+              el("rect", { x: -50, y: -211, width: 100, height: 14, rx: 2.5, fill: "#0e1115", stroke: INK, "stroke-width": 2.0 }, hsG);
+              const tx = el("text", { x: 0, y: -201.2, "text-anchor": "middle", "font-family": "IBM Plex Mono, monospace", "font-weight": 700, "font-size": 9.2, fill: "#ffb636", "letter-spacing": 0.4 }, hsG);
+              tx.textContent = String(o.headsign);
+            }
+            return fg;
+          };
+
+          if (T.front) {
+            T._e44Front = attachFront(T.body, "m");
+            return T;
+          }
+
+          // Side-view arriving metro (`line1_bench_lit` with `face: -1` or `1`):
+          //  (a) `driver` seated behind the front cab side window (`[-122, -178] .. [-58, -124]`), upright in diagonal seatbelt!
+          if (o.driver) {
+            const cpCab = el("clipPath", { id: uid + "sdr" }, defs);
+            el("path", { d: "M-122,-178 L-58,-178 L-58,-124 L-122,-124 Z" }, cpCab);
+            const dg = el("g", { "clip-path": `url(#${uid}sdr)` }, T.body);
+            // Dark cab interior backdrop + control console at nose (`x = -62`)
+            el("rect", { x: -124, y: -180, width: 68, height: 58, fill: "#131920" }, dg);
+            el("path", { d: "M-58,-124 L-72,-124 L-68,-144 L-58,-148 Z", fill: "#282e36", stroke: INK, "stroke-width": 1.6 }, dg);
+            // High-back driver seat + Leon Varga's torso + diagonal seatbelt holding him upright + grey-green zombie head & clawing arm!
+            el("path", { d: "M-114,-124 L-108,-166 L-101,-166 L-104,-124 Z", fill: "#2c323b", stroke: INK, "stroke-width": 1.6 }, dg);
+            const slump = typeof o.driver === "object" && o.driver.pose === "slump" ? 5 : 0;
+            el("path", { d: `M-104,-124 L${b1(-98 + slump)},-152 Q${b1(-91 + slump)},-156 ${b1(-85 + slump)},-150 L-86,-124 Z`, fill: "#2b3542", stroke: INK, "stroke-width": 2.0 }, dg);
+            el("path", { d: `M-105,-154 L-85,-128`, stroke: "#101215", "stroke-width": 3.4, "stroke-linecap": "round" }, dg); // seatbelt!
+            T._e44DrvArm = el("path", { fill: "none", stroke: INK, "stroke-width": 3.2, "stroke-linecap": "round" }, dg);
+            el("circle", { cx: -90 + slump, cy: -161 + slump * 0.4, r: 9.5, fill: "#a6b5a0", stroke: INK, "stroke-width": 2.1 }, dg);
+            el("circle", { cx: -86 + slump, cy: -162.5 + slump * 0.4, r: 1.9, fill: "#f4f6f2" }, dg);
+            el("circle", { cx: -84.5 + slump, cy: -156.5 + slump * 0.4, r: 1.6, fill: "#5a1a1a" }, dg);
+            // Subtle cab window reflection over driver so he clearly sits INSIDE behind the glass
+            el("path", { d: "M-114,-128 L-96,-174 L-88,-174 L-106,-128 Z", fill: "#ffffff", opacity: 0.12 }, dg);
+          }
+
+          //  (b) `headsign`: glowing amber LED destination box on side frieze (`cx = -255, cy = -187`) + nose brow indicator!
+          if (o.headsign) {
+            // Angled glowing amber nose-brow LED strip visible in side profile
+            el("path", { d: "M-38,-202 L-14,-192 L-16,-184 L-40,-194 Z", fill: "#111418", stroke: INK, "stroke-width": 1.8 }, T.body);
+            el("path", { d: "M-35,-198 L-17,-190", stroke: "#ffb636", "stroke-width": 3.0, "stroke-linecap": "round" }, T.body);
+            // Side destination LED board (counter-scaled around `cx = -255` when `face < 0` so text NEVER mirrors!)
+            const cx = -258, cy = -186;
+            const sg = el("g", { transform: `translate(${cx},${cy})` }, T.body);
+            el("rect", { x: -88, y: -11.5, width: 176, height: 23, rx: 3, fill: "#0e1115", stroke: INK, "stroke-width": 2.2 }, sg);
+            const tx = el("text", { x: 0, y: 4.8, "text-anchor": "middle", "font-family": "IBM Plex Mono, monospace", "font-weight": 700, "font-size": 13.8, fill: "#ffb636", "letter-spacing": 0.5 }, sg);
+            tx.textContent = String(o.headsign);
+            T._e44Sign = { sg, cx, cy };
+          }
+          if (T.faceG) attachFront(T.faceG, "p");
+          return T;
+        },
+        draw(T, o, t, on, S) {
+          baseTr.draw(T, o, t, on, S);
+          if (!on || !T) return;
+          if (T._e44Sign) {
+            const f = o.face || 1;
+            T._e44Sign.sg.setAttribute("transform", `translate(${T._e44Sign.cx},${T._e44Sign.cy}) scale(${f < 0 ? -1 : 1},1)`);
+          }
+          if (T._e44DrvArm) {
+            const claw = !(typeof o.driver === "object" && o.driver.claw === false);
+            const sw = claw ? Math.sin(t * 5.4) * 3.5 : 0;
+            T._e44DrvArm.setAttribute("d", `M-90,-147 L-76,${b1(-146 + sw * 0.5)} L-64,${b1(-149 - sw)}`);
+          }
+        },
+        _e44bTrain: true,
+      };
+    }
+
+    E44.breach = { bbQuad, raggedHolePoly };
+  }
+
+  // ================================================================ H2-E044 ENGINE PASS B · 9 · FOLEY EVENTS (stage, 2026-12-06, no motion level)
+  // Guide: pipeline/h2/guide/foley.md "H2-E044 pass B". Chained into H2Stage.E039B.events (read by pipeline/h2/foley.mjs):
+  // emits ZERO cues unless a shot uses Pass B objects/keys, using only verified existing kit groups.
+  {
+    const E44 = (window.H2Stage && window.H2Stage.E044B) || {};
+    if (window.H2Stage) window.H2Stage.E044B = E44;
+    const fin = (v) => Number.isFinite(v);
+
+    function eventsE044B(S) {
+      const ev = [];
+      if (!S) return ev;
+      const dur = (S.shotDur || 30) + 0.5;
+
+      for (const ob of S.objs || []) {
+        const o = ob.o;
+        if (!o) continue;
+        const id = o.id || o.type || "o";
+        try {
+          // 1. Blueprint roll unrolling
+          if (o.type === "blueprint_roll" && Array.isArray(o.unroll) && o.unroll.length) {
+            let tUn = fin(o.unroll[0]) ? o.unroll[0] : null;
+            if (tUn == null) {
+              for (let i = 1; i < o.unroll.length; i++) {
+                if (Array.isArray(o.unroll[i]) && Array.isArray(o.unroll[i - 1]) && o.unroll[i][1] > o.unroll[i - 1][1]) { tUn = o.unroll[i - 1][0]; break; }
+              }
+            }
+            if (fin(tUn) && tUn >= 0 && tUn < dur) ev.push({ T: tUn, g: "paper-flip", why: "blueprint unrolls", key: "e44bp" + id, x: o.x ?? 960, vol: 0.72 });
+          }
+
+          // 2. Ice rink control booth `horn_panel` switch
+          if (o.type === "horn_panel" && fin(o.switchAt)) {
+            ev.push({ T: o.switchAt, g: "switch-throw-clunk", why: "goal horn switch thrown", key: "e44hp" + id, x: o.x ?? 960, vol: 0.85 });
+            if (o.battery !== false) ev.push({ T: o.switchAt + 0.03, g: "arc-zap", why: "battery clamp spark", key: "e44hps" + id, x: o.x ?? 960, vol: 0.45 });
+          }
+
+          // 3. Kellside Ice Rink `roof_fold` (`sag` / `v_fold` / `horn`)
+          if (o.type === "roof_fold" && (o.v_fold || o.horn || o.sag != null) && E44.rink) {
+            const G = E44.rink.vfSpec(o), x = G.hx;
+            if (G.hasV && G.at < dur) {
+              if (G.at > 0.6) ev.push({ T: Math.max(0, G.at - 0.65), g: "stack-groan", why: "snow-loaded steel roof trusses groan", key: "e44rfg" + id, x, vol: 0.85 });
+              ev.push({ T: G.at, g: "chain-snap-taut", why: "rink mid-span roof chord buckles", key: "e44rfs" + id, x, vol: 0.95 });
+              ev.push({ T: G.at + 0.1, g: "stack-groan", why: "wide-span roof folds inward in a V", key: "e44rfv" + id, x, vol: 1.0 });
+              ev.push({ T: G.tLand - 0.04, g: "stack-crash", why: "V-folded steel roof and snow slam onto the ice", key: "e44rfc" + id, x, vol: 1.15 });
+              ev.push({ T: G.tLand + 0.12, g: "dust-rumble", why: "50-day wet snow avalanche buries the rink", key: "e44rfd" + id, x, vol: 1.0 });
+            } else if (o.sag != null && !G.hasV) {
+              ev.push({ T: 0.35, g: "stack-groan", why: "sagging roof trusses creak under wet snow", key: "e44rfsag" + id, x, vol: 0.55 });
+            }
+            if (o.horn) {
+              const hp0 = E44.rink.hornPosAt(o, 0), bury = hp0 ? hp0.buryAt : 1e9;
+              const win = Array.isArray(o.horn.on) ? o.horn.on : o.horn.on === false ? [] : [[0, dur]];
+              for (const [a, b] of win) {
+                const endH = Math.min(b ?? dur, bury, dur);
+                for (let t = Math.max(0.05, a); t < endH - 0.2; t += 2.6) {
+                  ev.push({ T: t, g: "boat-horn", why: "rink goal horn blares over centre ice", key: "e44hn" + id + t.toFixed(1), x, vol: 0.88 });
+                }
+              }
+              if (fin(bury) && bury < dur) {
+                ev.push({ T: bury + 0.08, g: "bale-thud", why: "buried goal horn muffles out under snow", key: "e44hnb" + id, x, vol: 0.78 });
+              }
+            }
+          }
+
+          // 4. Escalator shaft `trench_fire`
+          if (o.type === "trench_fire" && E44.trenchFire) {
+            const G = E44.trenchFire.tfGeo(o), x = G.nMid[0];
+            if (o.flare !== false && G.at >= 0 && G.at < dur) {
+              ev.push({ T: G.at + 0.05, g: "e40-flare-hiss", why: "road flare hisses under the lowest wooden step", key: "e44tff" + id, x, vol: 0.72 });
+            }
+            if (G.tRun < dur) {
+              ev.push({ T: Math.max(0, G.tRun), g: "ignite", why: "grease and wooden treads catch into a trench sheet", key: "e44tfi" + id, x, vol: 0.95 });
+              ev.push({ T: Math.max(0, G.tRun + 0.22), g: "fire-roar", why: "trench fire accelerates up the 30-degree escalator shaft", key: "e44tfr" + id, x, vol: 1.05 });
+              for (let t = Math.max(0.2, G.tRun + 1.8); t < dur; t += 2.7) {
+                ev.push({ T: t, g: "fire-bed", why: "escalator chimney fire roars", key: "e44tfb" + id + t.toFixed(1), x, vol: 0.85 });
+              }
+            }
+            if (o.topBlast !== false && G.tTop < dur) {
+              ev.push({ T: Math.max(0, G.tTop - 0.08), g: "fire-catch", why: "chimney fire erupts into the ticket hall arch", key: "e44tft" + id, x: G.fMid[0], vol: 1.1 });
+            }
+          }
+
+          // 5. Chained `bunk_gate` & `hand_wheel.jamBar`
+          if (o.type === "bunk_gate" && E44.gate) {
+            const Q = o.quad || [[900, 300], [960, 300], [960, 850], [900, 850]], x = (Q[0][0] + Q[1][0]) / 2;
+            if (o.lean != null) {
+              const tL = Array.isArray(o.lean) && o.lean.length ? o.lean[0][0] : 0.3;
+              if (tL < dur) {
+                ev.push({ T: Math.max(0.05, tL), g: "fence-strain", why: "chained bunk-frame gate strains under dead weight", key: "e44bgl" + id, x, vol: 0.8 });
+                ev.push({ T: Math.max(0.15, tL + 0.25), g: "chain-rattle", why: "corridor gate chains pull taut", key: "e44bgc" + id, x, vol: 0.78 });
+              }
+            }
+            if (o.tear && fin(o.tear.at) && o.tear.at < dur) {
+              ev.push({ T: o.tear.at, g: "chain-snap-taut", why: "south-wall gate bolts rip out of the tiles", key: "e44bgt" + id, x, vol: 1.0 });
+              ev.push({ T: o.tear.at + 0.08, g: "fence-collapse", why: "bunk-frame gate swings inward like a door", key: "e44bgs" + id, x, vol: 1.05 });
+              if (o.tear.spall !== false) ev.push({ T: o.tear.at + 0.14, g: "debris-fall", why: "torn corridor tile spall clatters", key: "e44bgd" + id, x, vol: 0.72 });
+            }
+          }
+          if (o.type === "hand_wheel" && o.jamBar) {
+            const tj = o.jamBar.at ?? 0, x = o.x ?? 960;
+            if (o.jamBar.creep && tj > 0.4) {
+              ev.push({ T: 0.15, g: "e40-gate-groan", why: "blast-door wheel creeps under pressure", key: "e44hwc" + id, x, vol: 0.7 });
+            }
+            if (tj >= 0 && tj < dur) {
+              ev.push({ T: tj, g: "lk-bar", why: "crowbar wedged hard through blast-door wheel spokes", key: "e44hwj" + id, x, vol: 0.95 });
+              ev.push({ T: tj + 0.05, g: "grate-clang", why: "wheel spokes lock against steel crowbar", key: "e44hwk" + id, x, vol: 0.82 });
+            }
+          }
+
+          // 6. Vehicle `water_crash` (`minibus` into flooded Level 4 + underwater horn `gurgle`)
+          if (o.type === "vehicle" && o.water_crash && E44.water) {
+            const WC = o.water_crash, at = WC.at ?? 0;
+            const [vx] = tractorAt(o, Math.max(0, at));
+            if (at >= 0 && at < dur && WC.splash !== false) {
+              ev.push({ T: at, g: "splash-body", why: "minibus crashes nose-first into flooded Level 4", key: "e44wcs" + id, x: vx, vol: 1.15 });
+            }
+            if (WC.gurgle) {
+              const g0 = Array.isArray(WC.gurgle) ? WC.gurgle[0] : at + 0.15;
+              const g1 = Array.isArray(WC.gurgle) ? WC.gurgle[1] : at + 3.6;
+              for (let t = Math.max(0.05, g0); t < Math.min(dur, g1 - 0.18); t += 1.35) {
+                const fade = g1 - t < 0.8 ? 0.55 : 0.85;
+                ev.push({ T: t, g: "boat-gurgle", why: "jammed minibus horn gurgles underwater with air bubbles", key: "e44wcg" + id + t.toFixed(1), x: vx, vol: fade });
+              }
+            }
+          }
+
+          // 7. `brick_breach` (1956 single-brick infill)
+          if (o.type === "brick_breach") {
+            const Q = o.quad || [[600, 400], [800, 400], [800, 800], [600, 800]], x = (Q[0][0] + Q[1][0]) / 2;
+            (o.hits || []).forEach((th, idx) => {
+              if (fin(th) && th >= 0 && th < dur) ev.push({ T: th, g: "knock-heavy", why: "pickaxe strikes brick infill", key: "e44bbh" + id + idx, x, vol: 0.82 });
+            });
+            if (fin(o.firstBrick) && o.firstBrick >= 0 && o.firstBrick < dur) {
+              ev.push({ T: o.firstBrick, g: "sl-clatter-stone", why: "first loose brick drops into the dark store", key: "e44bbf" + id, x, vol: 0.78 });
+            }
+            if (fin(o.openAt) && o.openAt >= 0 && o.openAt < dur) {
+              ev.push({ T: o.openAt, g: "debris-fall", why: "dozen bricks tumble inward opening the infill hole", key: "e44bbo" + id, x, vol: 0.95 });
+            }
+          }
+        } catch (e) { /* safe */ }
+      }
+
+      // 8. Crowd `enter_water` splashes (throttled so overlapping entries sound natural, never machine-gun stacked)
+      for (let ci = 0; ci < (S.crowds || []).length; ci++) {
+        const C = S.crowds[ci] && S.crowds[ci].C;
+        if (!C || !C._ew44) continue;
+        const times = C._ew44.filter((e) => e && fin(e.tHit) && e.tHit >= 0 && e.tHit < dur).sort((a, b) => a.tHit - b.tHit);
+        let lastT = -9;
+        for (const info of times) {
+          if (info.tHit - lastT < 0.24) continue;
+          lastT = info.tHit;
+          ev.push({ T: info.tHit, g: "splash-small", why: "chasing dead splash into Level 4 black floodwater", key: `e44ew${ci}_${info.tHit.toFixed(2)}`, x: info.xHit, vol: 0.72 });
+        }
+      }
+      return ev;
+    }
+
+    E44.events = eventsE044B;
+    if (window.H2Stage && window.H2Stage.E039B && !window.H2Stage.E039B._e44b) {
+      const ev0 = window.H2Stage.E039B.events;
+      window.H2Stage.E039B = {
+        ...window.H2Stage.E039B,
+        events: (S) => (ev0 ? ev0(S) : []).concat(eventsE044B(S)),
+        _e44b: true,
+      };
+    }
   }
 
 })();
