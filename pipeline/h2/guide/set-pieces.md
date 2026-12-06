@@ -3579,6 +3579,19 @@ Module `channel/h2/src/stage/99zu_e045a_2bell.js` (new object types / step keys 
 - OBJ `peep_view { box: [x0, y0, x1, y1], shape?: "grille" | "slot" | "rect", bars?: { n (5), dir: "v" | "h" | "grid", w (12) } | false,
   rim? ("#4b3b26"), open?: [[t, 0..1]] (a shutter slides over it; 1 = open), sway? (px, 4), at?, until? }` — POV through the wicket grille:
   the door fills the frame round the opening (always in front), iron bars + rivets, the visitors seen through. Stage the visitors normally.
+- **H2-E045 pass D (2026-12-06) — a PAINTED bell that swings.** A flat `cover` polygon next to a code bell reads as two bells (the code
+  bell's shape never matches a painting). On a plate with a painted bell:
+  - `art: { poly: [[x, y]…] (the painted bell's outline: crown, body, lip, clapper; stage px), plate? (default the shot's plate), rope?: [x, y]
+    (where the painted rope leaves the clapper) }` — the painting itself is cut out and swings about `x, y` (put them on the crown, where the
+    straps hold it); the code bell and clapper are not drawn; the sound rings start at the painted lip.
+  - `cover: "<twin>" | { plate, poly? }` — a plate twin painted WITHOUT the bell (and its rope) under everything in the back layer, so the
+    swinging bell never shows the still one behind it (same as `suspension_bridge` cover; build / preview ship it). Keep `amp` a chime
+    (20–30°) unless the twin is clean. The flat `cover: [[x, y]…]` + `coverColor` stays for a tiny bell in a dark bell-cote.
+  - `wheel: false` → the rope is tied to the clapper (`art.rope` or the code clapper) and swings with the bell down to the sally; the rope
+    is at most `rope.w` px wide (6; a 400 px bell used to draw a 14 px cream pole); `rope.color` (e.g. `"#7a5236"`, the painted rope's brown).
+  - `rope.y` = the sally's REST height: put it at the ringer's chest (feet y − 0.65 × figure height), never at the head — `bell_pull` lifts
+    the hands to it and the arms vanish behind the head.
+  Demo `episodes/H2-E045_parish-priest-shrine_zombie/h2/_engine_D/d_bell.json` (bell_chamber_dusk + the interim twin `bell_chamber_dusk_nobell`).
 
 ## H2-E045 pass A — procession candles, wheelchairs (2026-12-05, no motion level, opt-in)
 Module `channel/h2/src/stage/99zu_e045a_3crowd.js`.

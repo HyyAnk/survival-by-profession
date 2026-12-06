@@ -5,7 +5,8 @@
   //     falter?: [[t0, t1]] (the swing dips to 45 % and loses its beat), stop?: t (the last stroke: the swing dies out over ≈ 2 s, then hangs
   //     dead), frame?: true (the oak frame), wheel?: true, rope?: { y (the sally's rest height, px), x? (the rope's fall line; default the wheel
   //     rim), len? (px of tail below the sally, 60) } | false, rings?: true (sound rings at each stroke), color? (bronze "#b07d3a"),
-  //     cover?: [[x, y]…] + coverColor? (a flat patch over the painted still bell; or cut the plate twin) }` — the bell swings with momentum
+  //     cover?: [[x, y]…] + coverColor? (a flat patch over the painted still bell) | "<twin>" | { plate, poly? } (pass D: the plate twin
+  //     without the bell), art?: { poly, plate?, rope? } (pass D: the painted bell itself swings) }` — the bell swings with momentum
   //     (builds up over the first strokes, decays after the end), the clapper lags and strikes at each swing end (rings + foley
   //     `e45-bell-toll`), the wheel turns with it, the rope rides up and down by the wheel's turn.
   //   step `bell_pull: "<bell id>" | { obj, until?, hand? }` — the ringer hauls the rope: cycle bell_pull45 in step with the bell (hands on the
@@ -82,9 +83,23 @@
       make(g, o, id) {
         const E = { G: el("g", {}, g) }, c = o.color || "#b07d3a";
         if (Array.isArray(o.cover) && o.cover.length > 2) E.cover = PA(E.G, { d: "M" + o.cover.map(PB).join("L") + "Z", fill: o.coverColor || "#2a2420", stroke: "none" });
+        // E045 pass D: `cover: "<twin>" | { plate, poly? }` — the plate twin painted without the bell (back layer, under everything), like
+        // suspension_bridge's cover; `art: { poly, plate? }` — the PAINTED bell (cut from the plate by its outline) swings about (x, y)
+        // instead of the code-drawn one (the painting's own shape, light and colour: no double bell next to a code bell)
+        const S0 = o._stage, uid = String(id).replace(/[^a-zA-Z0-9_-]/g, "") + "cb45";
+        if (o.cover && !Array.isArray(o.cover) && S0 && S0.back) {
+          const C = typeof o.cover === "string" ? { plate: o.cover } : o.cover, cg = el("g", {}, null);
+          if (C.poly && C.poly.length > 2) { const d = el("defs", {}, cg), cp = el("clipPath", { id: uid + "cv" }, d); el("path", { d: polyD(C.poly) }, cp); cg.setAttribute("clip-path", `url(#${uid}cv)`); }
+          plateImage(S0, cg, {}, C.plate); S0.back.insertBefore(cg, S0.back.firstChild); E.cov = cg;
+        }
+        if (o.art && Array.isArray(o.art.poly) && o.art.poly.length > 2 && S0) {
+          E.art = el("g", {}, null); const d = el("defs", {}, E.art), cp = el("clipPath", { id: uid + "ar" }, d); el("path", { d: polyD(o.art.poly) }, cp);
+          plateImage(S0, el("g", { "clip-path": `url(#${uid}ar)` }, E.art), {}, o.art.plate || undefined);
+        }
         E.fr = el("g", {}, E.G);
         E.wh = el("g", {}, E.G); // the wheel (turns)
         E.bl = el("g", {}, E.G); // the bell + headstock (turns)
+        if (E.art) { E.G.insertBefore(E.art, E.bl); E.bl.setAttribute("opacity", 0); } // the painted bell swings, the code one stays hidden
         E.rope = PA(E.G, { fill: "none", stroke: INKB }); E.ropeC = PA(E.G, { fill: "none", stroke: "#d9c9a4" });
         E.sal = PA(E.G, { fill: "none", stroke: INKB }); E.salC = PA(E.G, { fill: "none", stroke: "#a3322a" });
         E.R = el("g", {}, E.G);
@@ -112,7 +127,7 @@
       },
       draw(E, o, t, on, S) {
         S = S || o._stage;
-        E.G.setAttribute("opacity", on ? 1 : 0); if (!on || !S) return;
+        E.G.setAttribute("opacity", on ? 1 : 0); if (E.cov) E.cov.setAttribute("opacity", on ? 1 : 0); if (!on || !S) return;
         const k = bellScale(o, S), f = o.face === -1 ? -1 : 1, b = bellAt(o, t), base = `translate(${PB([o.x, o.y])}) scale(${fB3(k * f)},${fB3(k)})`;
         E.fr.setAttribute("transform", base);
         E.wh.setAttribute("transform", `${base} rotate(${fB(b.ang)})`);
@@ -120,21 +135,27 @@
         // the clapper lags the bell: it swings less, and at each swing end it meets the lip
         const lag = b.env * Math.sin(b.ph - 0.35) * 0.82;
         E.clap.setAttribute("transform", `rotate(${fB(lag - b.ang)},0,14)`);
+        if (E.art) E.art.setAttribute("transform", `rotate(${fB(b.ang * f)},${PB([o.x, o.y])})`);
         // the rope
         const sp = sallyAt(o, t, S);
         if (sp) {
           let hand = null; const pl = E._puller;
           if (pl && pl.A && pl.A.handPx && t >= pl.t0 && t < pl.t1 && !(pl.A.cur && pl.A.cur.hidden)) hand = pl.A.handPx[1];
           const sx = hand ? hand[0] : sp.x, sy = hand ? hand[1] : sp.y, R = o.rope || {}, tail = (R.len ?? 60) * Math.max(0.6, k);
-          const dRope = `M${PB(sp.top)} L${PB([sx, sy])} L${PB([sx + Math.sin(t * 1.3) * 2, sy + tail])}`;
-          const lw = Math.max(1.2, 2.2 * k);
+          // E045 pass D: no wheel = the rope is tied to the clapper (it swings with the bell); `art.rope` = the painted rope's top
+          let top = sp.top;
+          if (o.wheel === false) { const th = b.ang * f * D2R; if (o.art && Array.isArray(o.art.rope)) { const dx = o.art.rope[0] - o.x, dy = o.art.rope[1] - o.y; top = [o.x + dx * Math.cos(th) - dy * Math.sin(th), o.y + dx * Math.sin(th) + dy * Math.cos(th)]; } else top = [o.x - Math.sin(b.ang * D2R) * 72 * k * f, o.y + Math.cos(b.ang * D2R) * 72 * k]; }
+          const dRope = `M${PB(top)} L${PB([sx, sy])} L${PB([sx + Math.sin(t * 1.3) * 2, sy + tail])}`;
+          const lw = Math.max(1.2, Math.min(R.w ?? 6, 2.2 * k)); // E045 pass D: a rope stays a rope on a big bell (never a 14 px pole)
+          if (R.color && !E._rc) { E.ropeC.setAttribute("stroke", R.color); E._rc = 1; }
           E.rope.setAttribute("d", dRope); E.rope.setAttribute("stroke-width", fB(lw + 1.6)); E.ropeC.setAttribute("d", dRope); E.ropeC.setAttribute("stroke-width", fB(lw));
           const ds = `M${PB([sx, sy - 9 * Math.max(0.6, k)])} L${PB([sx, sy + 9 * Math.max(0.6, k)])}`;
           E.sal.setAttribute("d", ds); E.sal.setAttribute("stroke-width", fB(lw * 2.4 + 1.6)); E.salC.setAttribute("d", ds); E.salC.setAttribute("stroke-width", fB(lw * 2.4));
         }
         // the sound rings at each stroke
         const st = bellStrokes(o), last = st.filter((s) => s <= t).pop(), a = last != null ? t - last : 9;
-        const mouth = [o.x + Math.sin(-b.ang * D2R) * 70 * k * f, o.y + Math.cos(b.ang * D2R) * 70 * k];
+        const mR = E.art ? Math.max(...o.art.poly.map((p) => p[1])) - o.y - 8 : 70 * k; // the painted bell's own mouth
+        const mouth = [o.x + Math.sin(-b.ang * D2R) * mR * f, o.y + Math.cos(b.ang * D2R) * mR];
         E.rings.forEach((e, i) => {
           const u = (a - i * 0.12) / 0.9; if (o.rings === false || u < 0 || u > 1) { e.setAttribute("opacity", 0); return; }
           const r = (30 + 70 * u) * k; e.setAttribute("opacity", fB3(0.7 * (1 - u)));

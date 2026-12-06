@@ -39,7 +39,7 @@
     OBJ.smoke_path = {
       make(g, o, id) {
         const uid = String(id).replace(/[^a-zA-Z0-9_-]/g, "") + "spb", c = o.color || "#3d3936", w0 = o.w ?? 150;
-        const d = el("defs", {}, g), f = el("filter", { id: uid, x: "-30%", y: "-30%", width: "160%", height: "160%" }, d); el("feGaussianBlur", { stdDeviation: Math.max(2, Math.round(w0 * 0.05)) }, f);
+        const d = el("defs", {}, g), f = el("filter", { id: uid, x: "-30%", y: "-30%", width: "160%", height: "160%" }, d); el("feGaussianBlur", { stdDeviation: Math.max(2, Math.round(w0 * (o.soft ?? 0.13))) }, f); // E045 pass D: soft billows (was w × 0.05: a hard-edged column)
         const E = { G: el("g", { opacity: 0, filter: `url(#${uid})` }, g) };
         E.halo = el("path", { fill: o.edge || "#262322", stroke: "none", opacity: 0.4 }, E.G);
         E.body = el("path", { fill: c, stroke: "none" }, E.G);
