@@ -104,6 +104,12 @@
         E.bl = el("g", {}, E.G); // the bell + headstock (turns)
         if (E.art) { E.G.insertBefore(E.art, E.bl); E.bl.setAttribute("opacity", 0); } // the painted bell swings, the code one stays hidden
         E.rope = PA(E.G, { fill: "none", stroke: INKB }); E.ropeC = PA(E.G, { fill: "none", stroke: "#d9c9a4" });
+        // H2-E045 pass F: `rope.fade: { y, len? (36) }` (stage px) — the rope comes out of a dark vault / ceiling hole at y: hidden above it, fading in
+        // over `len` px (look3 45:26: the bridge chapel's rope stopped dead at the arch apex and read as ending in mid-air)
+        { const Rf = o.rope && o.rope.fade; if (Rf && Number.isFinite(+Rf.y)) { const fy = +Rf.y, fl = Math.max(4, +Rf.len || 36), md = el("defs", {}, E.G), gr = el("linearGradient", { id: uid + "rf", gradientUnits: "userSpaceOnUse", x1: 0, y1: fy, x2: 0, y2: fy + fl }, md);
+          el("stop", { offset: 0, "stop-color": "#000" }, gr); el("stop", { offset: 0.35, "stop-color": "#555" }, gr); el("stop", { offset: 1, "stop-color": "#fff" }, gr);
+          const mk = el("mask", { id: uid + "rm", maskUnits: "userSpaceOnUse", maskContentUnits: "userSpaceOnUse", x: -4000, y: -4000, width: 10000, height: 10000 }, md); el("rect", { x: -4000, y: -4000, width: 10000, height: 10000, fill: `url(#${uid}rf)` }, mk);
+          E.rope.setAttribute("mask", `url(#${uid}rm)`); E.ropeC.setAttribute("mask", `url(#${uid}rm)`); } }
         E.sal = PA(E.G, { fill: "none", stroke: INKB }); E.salC = PA(E.G, { fill: "none", stroke: "#a3322a" });
         E.R = el("g", {}, E.G);
         E.rings = [0, 1, 2].map(() => PA(E.R, { fill: "none", stroke: "#fff3c4" }));

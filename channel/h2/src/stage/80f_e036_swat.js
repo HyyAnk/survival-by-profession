@@ -433,10 +433,19 @@
                 const tall = rr() < 0.13; if (tall) hv[hv.length - 1] *= 1.55 + 0.5 * rr(); else hv[hv.length - 1] *= 0.7 + 0.5 * rr();
                 tl[xs.length - 1] = tall; wv[xs.length - 1] = 0.6 + 1.1 * rr() * rr() + (tall ? 0.35 : 0); mg[xs.length - 1] = rr() < 0.22; { const pn = Math.sin(x * 0.012 + yy * 0.047 + (o.seed ?? 0) * 2.1) + 0.7 * Math.sin(x * 0.029 - yy * 0.083 + 1.7) + 0.4 * Math.sin(x * 0.067 + yy * 0.11 + 4.2); pt[xs.length - 1] = pn > 0.35 ? 0.85 + 0.6 * rr() : pn > -0.25 ? (rr() < 0.5 ? 0 : 0.3 + 0.3 * rr()) : 0; /* burning PATCHES (clustered), bare glowing water between */ } fq[xs.length - 1] = 6 + 9 * rr(); }
               if (ti.some((v) => v != null)) { const bi = Math.min(nb - 1, Math.max(0, Math.floor((yy - bb[1]) / bh))), L = RL[bi];
-                rows.push({ y: yy, H, sp, xs, ti, hv, ph, yj, wv, mg, pt, fq, tl, el: { l: el("path", { fill: G30.l, stroke: G30.l, "stroke-width": 1.2, "stroke-linejoin": "round", opacity: 0 }, L.l), o: el("path", { fill: G30.o, opacity: 0 }, L.o), m: el("path", { fill: K3.mid, opacity: 0 }, L.m), c: el("path", { fill: "#fff3b4", opacity: 0 }, L.c) } }); }
+                rows.push({ bi, y: yy, H, sp, xs, ti, hv, ph, yj, wv, mg, pt, fq, tl, el: { l: el("path", { fill: G30.l, stroke: G30.l, "stroke-width": 1.2, "stroke-linejoin": "round", opacity: 0 }, L.l), o: el("path", { fill: G30.o, opacity: 0 }, L.o), m: el("path", { fill: K3.mid, opacity: 0 }, L.m), c: el("path", { fill: "#fff3b4", opacity: 0 }, L.c) } }); }
               yy += dy;
             }
             E.rows30 = rows;
+            // H2-E045 pass F (look3 28:11 MK1, motion ≥ 55): the fringes read as flat orange stickers on the roofs / grass — no light around them.
+            // Each band gets a GLOW layer under its fringes: the row's outer outline, blurred (≈ 0.25 of the flame height) and screen-blended,
+            // so every burning patch throws a warm halo onto what it burns; the dark outline layer is lighter (0.6).
+            if (S && S.m55 && rows.length) {
+              const Hm = Hcap((y0 + y1) / 2, xm), gf = el("filter", { id: u + "g55", x: "-40%", y: "-80%", width: "180%", height: "260%" }, fd); el("feGaussianBlur", { stdDeviation: f1(Math.max(3, Hm * 0.3)) }, gf);
+              const GW = bands.map((B) => { const gg = el("g", { filter: `url(#${u}g55)`, style: "mix-blend-mode:screen" }, null); B.insertBefore(gg, B.firstChild); return gg; });
+              for (const R of rows) R.el.gw = el("path", { fill: "#ffa646", stroke: "#ff8a2a", "stroke-width": f1(Math.max(3, R.H * 0.4)), "stroke-linejoin": "round", opacity: 0 }, GW[R.bi] || GW[0]);
+              E.g55 = true;
+            }
             if (E.ring) { if (E.ring.remove) E.ring.remove(); else if (E.ring.parentNode) E.ring.parentNode.removeChild(E.ring); E.ring = null; } // (node validator DOM has no .remove) the surge of the rows IS the front (no clean white ellipse)
             // the burning bed on the sheet (behind the figures): the lit area glows orange under the flames
             E.bed30 = el("g", { mask: `url(#${u}sm)`, opacity: 0 }, g); E.bedC30 = el("path", { d: "M0,0" }, el("clipPath", { id: u + "bf" }, defs)); // the bed trails the flame front (no glow ahead of it)
@@ -517,7 +526,7 @@
               };
               const dO = build(1), on3 = dO ? 1 : 0;
               R.el.l.setAttribute("d", dO || "M0,0"); R.el.o.setAttribute("d", dO || "M0,0"); R.el.m.setAttribute("d", on3 ? build(0.64) || "M0,0" : "M0,0"); R.el.c.setAttribute("d", on3 ? build(0.32) || "M0,0" : "M0,0");
-              R.el.l.setAttribute("opacity", on3 * 0.95); R.el.o.setAttribute("opacity", on3 * 0.97); R.el.m.setAttribute("opacity", on3 * 0.95); R.el.c.setAttribute("opacity", on3 * 0.55);
+              R.el.l.setAttribute("opacity", on3 * (E.g55 ? 0.6 : 0.95)); if (R.el.gw) { R.el.gw.setAttribute("d", dO || "M0,0"); R.el.gw.setAttribute("opacity", on3 * 0.9); } R.el.o.setAttribute("opacity", on3 * 0.97); R.el.m.setAttribute("opacity", on3 * 0.95); R.el.c.setAttribute("opacity", on3 * 0.55);
             }
           }
           E.fl.forEach((F, i) => {

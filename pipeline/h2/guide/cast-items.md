@@ -1460,6 +1460,12 @@ weapons on one figure, each in its slot, each the item's own solid art (no text,
 cast's loadout (the actor's entry wins; `{ slot, empty: true }` clears one); a `body_add` loadout merges the same way. The slot draws from
 t = 0 and a later `draw` / `stow` uses it. Below motion 55 the key is ignored as before (old episodes unchanged). The older stopgap — hand
 `prop` + `{ t: 0, stow: { slot, dur: 0.01 } }` — still works with it and draws ONE item (the stow into the same item's slot is silent).
+**H2-E045 pass F — packs on the lying, leather holster (2026-12-06, motion ≥ 55; rig `99zw_e045f_items.js` + stage mount hook `e045f_m55`,
+which marks every actor / crowd figure of an m55 shot `F.m55`):** a loadout `pistol` slot with no `color` of its own draws its pouch in tan
+leather (#7a5434) with a dark belt loop — the black holster on a black cassock read as a pocket (look rule; look3 48:25); give the slot a
+`color` to choose another. The body `backpack` is soft-cornered (a bag, not a sharp code box) and follows the body down: a figure tilting past
+~40° with its back toward the ground slides the pack under itself (gone when flat on its back); lying face down it rides flush on the back
+(look3 39:55 / 42:44 / 45:51: grey / purple boxes floating beside the dead).
 
 | slot | takes | side view | front view | back view |
 |---|---|---|---|---|
@@ -1892,6 +1898,9 @@ need motion ≥ 54 (`h2/cast.json motion` or the shot's `stage.motion: 54`).
   leaning back 3°; front / back walks at motion 25 too). A hand holding a prop stays on it (only the under-hand grips). **`set_down:
   { target }`** of a hip carry: she bends (`hip_lower`) and stands the child on its feet beside her (default `pose: "stand"`, facing her
   way, ≈ 13 units ahead), ending in `stand` (`end` to change). `lift: { target, carry: "hip", dur: 0 }` = already on her hip from `t`.
+  H2-E045 pass F (motion ≥ 55): the child rides pose `ride_hip45` — a clean straddle seen side-on (front thigh forward-down round her belly,
+  back thigh back round her back, both shins hanging) instead of `ride_hip`'s near shin folded back under the thigh, which read as a zig-zag
+  (look3 29:56, Bea on Imogen).
 - Demo `episodes/H2-E041B_Cdemo` (shots C_inhaler / C_radio / C_brace / C_hip).
 
 ## H2-E043 pass A — sailor kit (2026-12-04, no motion level, opt-in)
@@ -1961,6 +1970,9 @@ Module `channel/h2/src/rig/99zu_e045a_items.js`. Shots / cast without these name
 - BODY `surplice { color? ("#f4f2ec"), len? (0.42) }` — a server's white surplice: short wide A-line to mid-thigh, wide bell sleeves; list it after the main garment.
   Pass E (2026-12-06): a LYING wearer's hands that rest inside the surplice outline stay tucked in the sleeves (the ink dots read as coat
   buttons on the white panel); a raised hand / a `freeArm` shows as before.
+  Pass F (2026-12-06, motion ≥ 55): lying (|up.y| < 0.6) the surplice lies FLAT along the body — hugging the chest on the sky side (0.85 →
+  1.15 × the yoke), draping a little onto the floor on the ground side (0.6 × the flare), bell mouths 4.6 instead of 7.4 — instead of the
+  A-line laid in profile, which read as a big wedge (p03 sh_s3_044_2 / 045, 20:05).
 - BODY `armband { arm? (1 near | 0), color? ("#b8322c") }` — a plain solid band round the upper arm (no text, no badge).
 - BODY `stoop { deg? (12) }` — a stooped old man: the upper body bent forward from the hip whenever he stands / walks upright in side view
   (a raised hand keeps its target). `deg` = the real torso angle (the pose's own lean counts). Subtle at 12°; 18–22 reads clearly in a wide.
