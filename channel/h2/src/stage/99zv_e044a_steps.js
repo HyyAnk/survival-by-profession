@@ -499,7 +499,8 @@
         const sz = o.size ?? Math.min((hPx * 0.54) / Math.max(1, n), (wPx * 1.28) / maxLen);
         E.texts.forEach((tx, i) => {
           tx.setAttribute("x", "0");
-          tx.setAttribute("y", f44(sz * 0.35 + (i - (n - 1) / 2) * sz * 1.28));
+          // row pitch 1.40 × size (H2-E044 build: IBM Plex Mono's text box is ≈ 1.37 × size — at 1.28 two rows overlapped, hyperframes check content_overlap)
+          tx.setAttribute("y", f44(sz * 0.35 + (i - (n - 1) / 2) * sz * 1.4));
           tx.setAttribute("font-size", f44(sz));
         });
       },
