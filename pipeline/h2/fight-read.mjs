@@ -120,6 +120,8 @@ for (const s of collapseTakes(plan.shots)) {
         const passive = (A.do || []).some((q) => (q.sink || q.support || q.on || q.attach || q.grip || q.draped || q.lift) && typeof q.t === "number" && q.t <= ms + 0.05) || A.sink != null ||
           (A.do || []).some((q) => near(q) && (q.climb || q.emerge || q.vault || q.fall || q.tumble || q.fall_off || q.down || q.hit || q.slam || q.knocked || q.wall_out)) ||
           (S._clPlans || []).some((C) => C.A === A && ms >= C.tA - 0.15 && ms <= C.t1 + 0.8) ||
+          // H2-E045 pass C: a `rise` (lying → sitting / standing) re-anchors the feet so the hip stays put — not a slide
+          (A.do || []).some((q) => q.rise && typeof q.t === "number" && ms >= q.t - 0.05 && ms <= q.t + ((typeof q.rise === "object" && q.rise.dur) || 1.2) + 0.3) ||
           S.list.some((B) => B !== A && (B.do || []).some((q) => (q.support || q.lift || q.carry || q.grip || q.drag) && JSON.stringify(q).includes(`"${k}"`)));
         const legs = !!(go && CYC.test(go.go.gait || "walk")) || passive;
         if (!legs && dist > 0.45 * h) add("SKATE", k, a.t, `slides ${Math.round(dist)} px (${(dist / h).toFixed(2)} × its height) in ${dt.toFixed(2)} s without stepping (pose ${b.pose || "?"})`);

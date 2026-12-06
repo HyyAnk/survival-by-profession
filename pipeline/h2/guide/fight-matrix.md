@@ -465,3 +465,18 @@ him) — past a cap S._e43dwarn lists it and reach-check shows the miss. Code `c
 `{ "t": 1, "pin": { "target": "d6", "to": [1215, 1032], "hold": 1.7, "kill": false, "reach": "fit" } }` ·
 `{ "t": 2.3, "strike": { "target": "d6", "pose": "pole_jab", "pt": "chest", "down": false, "hit": { "push": 5 }, "reach": "fit" } }`
 (E043 sh_s6_034 / 035: 30 / 18 units out → 0.8 / 4.5). Demo `episodes/H2-E043_sailor-cruise_zombie/h2/_engine_D/d_pole_fit.json`.
+
+## Hand-0 bar + low axe chops (H2-E045 pass C, motion 55, 2026-12-06)
+Rig `channel/h2/src/rig/99zv_e045c_items.js` + stage `99zv_e045c_2fight.js` (the per-mount switch `H2.MATRIX.E45C.on` = shot / cast motion
+≥ 55); demos `episodes/H2-E045_parish-priest-shrine_zombie/h2/_engine_C/c_bar.json`, `c_chop.json`. Below motion 55 nothing changes.
+- **Left-hand bar** (a bar / bat family weapon in hand 0 = `prop2`: steel_bar, pry_bar, fire_axe, hammer, baton, hatchet, ice_axe, crash_axe,
+  machete, bat …; Bastien with his right arm in a splint): a `strike { pose: "auto", hand: 0 }` takes the family's blow MIRRORED onto arm 0
+  (`bar_chop_l`, `swing_low_l`, `bar_low_l`, `bar_ground_chop_l` …, winds `_l`; motion-8 variety picks among `VARIANTS.bar_l` / `bat_l`), sized
+  and placed by the hand-0 tip at the weapon's length, its smear on hand 0. Before, it took the hand-1 blow and missed a standing head by ≈ 21 u.
+  `{ "t": 0.8, "strike": { "target": "d1", "pose": "auto", "weight": "heavy", "hand": 0 } }`. A hand-written `_l` blow is kept as written.
+  reach-check measures hand 0 with its own prop2 (before: the bare fist).
+- **Low axe chops:** a short chopping tool (ice_axe, hatchet, crash_axe, machete) at a head on the floor picks, among `bar_ground_chop` and the
+  deeper `axe_floor45a` / `b` / `c` (each also `_l`), the one whose END at the tool's own length is nearest the head (bar_ground_chop measured
+  every tool at 34: the ice axe stopped ≈ 8 u, the hatchet ≈ 16 u short of a head on a nearer ground line, MK2 sh_s9_018).
+- **Fitted knees move ik arms:** a fitted variant `<blow>~dN` / `~uN` of a pose whose arms are placed by `ik` (swing_low, swing_high …) now moves
+  the ik targets with the body (name `…~dNk`) — before, the hand stayed put while the knees bent, so the end did not drop to the head.

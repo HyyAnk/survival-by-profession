@@ -92,9 +92,12 @@
 
     // ---------------------------------------------------------------- riders: a stage point on the deck now
     function invert(G, p) { // bilinear inverse of the rest quad (near L, near R, far R, far L) → [screen fraction s, across fraction b]
-      let a = 0.5, b = 0.5;
+      const X = (aa, bb) => [lerp(lerp(G.nL[0], G.nR[0], bb), lerp(G.fL[0], G.fR[0], bb), aa), lerp(lerp(G.nL[1], G.nR[1], bb), lerp(G.fL[1], G.fR[1], bb), aa)];
+      // pass C (2026-12-06): start from the nearest grid point — from (0.5, 0.5) Newton left a long thin deck seen end-on (MK2) and the rider
+      // fell as NaN (gone off screen mid-fall / a crowd rider drawn at 0,0)
+      let a = 0.5, b = 0.5, best = Infinity;
+      for (let ia = 0; ia <= 20; ia++) for (let ib = -5; ib <= 15; ib++) { const q = X(ia / 20, ib / 10), d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2; if (d < best) { best = d; a = ia / 20; b = ib / 10; } }
       for (let i = 0; i < 12; i++) {
-        const X = (aa, bb) => [lerp(lerp(G.nL[0], G.nR[0], bb), lerp(G.fL[0], G.fR[0], bb), aa), lerp(lerp(G.nL[1], G.nR[1], bb), lerp(G.fL[1], G.fR[1], bb), aa)];
         const q = X(a, b), qa = X(a + 1e-3, b), qb = X(a, b + 1e-3), J = [(qa[0] - q[0]) / 1e-3, (qa[1] - q[1]) / 1e-3, (qb[0] - q[0]) / 1e-3, (qb[1] - q[1]) / 1e-3];
         const det = J[0] * J[3] - J[2] * J[1]; if (Math.abs(det) < 1e-9) break;
         const ex = p[0] - q[0], ey = p[1] - q[1]; a += (J[3] * ex - J[2] * ey) / det; b += (-J[1] * ex + J[0] * ey) / det;
@@ -112,7 +115,7 @@
         if (y < 1) {
           const tc = St.first.at + (1 - Math.cbrt(1 - y)) * ROLL_D, dt = t - tc;
           if (dt > 0) {
-            const acc = 3.2 + h1 * 2, d = 0.5 * acc * dt * dt, edgeD = G.W / 2 + sg * w + 0.15; // metres to the low edge
+            const acc = 3.2 + h1 * 2, d = 0.5 * acc * dt * dt, edgeD = Math.max(0.02, G.W / 2 + sg * w + 0.15); // metres to the low edge (pass C: never < 0 → no NaN fall)
             if (d < edgeD) ww = w - sg * d;
             else { const te = tc + Math.sqrt((2 * edgeD) / acc); free = { te, v: acc * (te - tc) }; ww = -sg * (G.W / 2 + 0.15); }
           }

@@ -1964,3 +1964,16 @@ Module `channel/h2/src/rig/99zu_e045a_items.js`. Shots / cast without these name
   (a `freeArm` shows it where it is); `surplice` redrawn (no front-opening line, symmetric bells over the body in front / back, the hand at the
   bell mouth); `stoop` turns `J.up` only 40 % (the coat hem stays under the hips), the head 25 %, resting arms hang (moved with the shoulder,
   not turned). The cast sheet's expression crop re-centres on the drawn head (`sheet-pages.js head()`). Only E045 uses them; regress identical.
+
+## H2-E045 pass C — belt slots, lap hold, broom (2026-12-06; the hatchet home at motion 55, the rest no motion level)
+Rig `channel/h2/src/rig/99zv_e045c_items.js`, stage `99zv_e045c_3objs.js` (lap hold); demo `episodes/H2-E045_parish-priest-shrine_zombie/h2/_engine_C/c_items.json`.
+- **Belt slot for the ice axe and the hatchet:** `ice_axe` hangs on `belt` / `belt2` head up like the hatchet (TOOL_UP21 / TOOL_LEN21 30) and a
+  `stow` with no slot named and no loadout entry sends it to its home `belt` → `belt2` (the hatchet too, at motion ≥ 55); `draw: "ice_axe"`
+  takes it back. "The axe vanishes when stowed" is fixed: `{ "t": 0.4, "stow": true }` … `{ "t": 3.0, "draw": "ice_axe" }` (motion ≥ 21 steps).
+- **Lap hold:** poses `lap_hold45` (seated on a chair / bench / pew) and `lap_hold_floor45` (on the floor, back to a wall, knees up) — a long gun
+  lies level across the thighs / knees (`aim: 0`, the support hand on it by `grip2`); a staff-family prop (staff, broom, pitchfork, knife_pole,
+  pike_pole, spear, processional_cross, boat_hook) is turned level for those poses by the mount (prop `rot` = −the forearm angle) and put back at
+  the next pose. Seat the figure on the furniture with an actor `z` just above the furniture's y (it sits in front of the seat).
+  `{ "who": "ilse_varden@shotgun", "prop": { "type": "shotgun" }, "pose": "lap_hold45", "z": 898, … }`.
+- **PROP `broom`** `{ color? (handle), head? (bristles), band? }` — a yard broom (handle 22 behind / 44 ahead of the fist, bristle head to 60);
+  carried upright with the bristles on the floor, every staff technique along the forearm (WEAPON staff, 58: a training spear).

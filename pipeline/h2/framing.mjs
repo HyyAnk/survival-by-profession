@@ -17,11 +17,14 @@
 //   · never reveals a figure the old frame kept out (an actor waiting off frame, one that has walked out, an extra) and keeps
 //     a moving vehicle's start / end outside when the old frame did;
 //   · fixes headroom (≥ 7 %) and ankle cuts by moving the camera up / down.
+//   · a shot fused into a Master Take (shots.json `stage.take.auto`, fuse-takes) is measured + fixed from its OWN part-file stage and
+//     camera (own clock), never the take camera on the take clock (H2-E045 pass C; framing-take.mjs + its self-test).
 // Exit 1 in report mode when close shots take over 12 % of the screen time or a rule is broken (--list prints every shot).
 import fs from "node:fs";
 import path from "node:path";
 import { readJson, parseArgs, compactJson } from "../lib/common.mjs";
 import { loadEngine, camRect, figureBox } from "./engine-node.mjs";
+import { fixBase, camFits } from "./framing-take.mjs";
 
 const args = parseArgs();
 const dir = path.resolve(args._[0]);
@@ -202,20 +205,22 @@ const rows = [];
 let prevScene = null, run = 0;
 const t0 = Date.now();
 for (const s of shots) {
-  const cam = origCam[s.id] || s.stage.cam || { from: [960, 540, 1] };
-  const M = measure(s, cam), h = sizeIn(M);
+  // a shot fused into a Master Take: --fix measures + scales its OWN part-file camera (own clock), never the take camera (framing-take.mjs)
+  const fb = args.fix ? fixBase(s, srcOf[s.id].s, origCam[s.id]) : { shot: s, cam: s.stage.cam || { from: [960, 540, 1] } };
+  const cam = fb.cam, ms = fb.shot;
+  const M = measure(ms, cam), h = sizeIn(M);
   const opener = s.scene != null && s.scene !== prevScene; // a scene (Situation Bar) opens on a new place / time
   prevScene = s.scene;
   const row = { id: s.id, plate: s.stage.plate, dur: durOf(s), h, opener, flags: compoFlags(M), M };
   if (args.fix && !cam.frame && !cam.follow) {
-    const keep = s.stage.look === "recap" ? "recap (re-staged from the previous episode: change its override, re-run recap-import)" : s.stage.framing === "close" ? "marked close" : isAccent(cam) ? "accent" : readableIn(s.stage, M) ? "readable" : null;
+    const keep = ms.stage.look === "recap" ? "recap (re-staged from the previous episode: change its override, re-run recap-import)" : ms.stage.framing === "close" ? "marked close" : isAccent(cam) ? "accent" : readableIn(ms.stage, M) ? "readable" : null;
     let target = h;
     if (!keep && h > 0) target = opener ? Math.min(h, 0.25) : run >= 3 ? Math.min(h, 0.25) : squeeze(h);
     let best = null;
-    const mv = movers(s.stage), zf = zFloor(s.stage);
+    const mv = movers(ms.stage), zf = zFloor(ms.stage);
     if (!keep && h > 0 && target < h * 0.97) {
       for (let k = target / h; k <= 1.0001; k += 0.04) {
-        const c = scaledCam(cam, Math.min(1, k), 0, zf), Mn = measure(s, c);
+        const c = scaledCam(cam, Math.min(1, k), 0, zf), Mn = measure(ms, c);
         if (revealOk(M, Mn, mv)) { best = { c, Mn, k: Math.min(1, k) }; break; }
       }
     }
@@ -223,7 +228,7 @@ for (const s of shots) {
     if (!keep) {
       const base = best || { c: cam, Mn: M, k: 1 }, dy = compoShift(base.Mn);
       if (Math.abs(dy) >= 6) {
-        const c = scaledCam(cam, base.k, Math.round(dy), zf), Mn = measure(s, c);
+        const c = scaledCam(cam, base.k, Math.round(dy), zf), Mn = measure(ms, c);
         if (revealOk(M, Mn, mv) && compoFlags(Mn).length <= compoFlags(base.Mn).length) best = { c, Mn, k: base.k, dy };
       }
     }
@@ -237,6 +242,7 @@ for (const s of shots) {
     if (!best && origCam[s.id] && JSON.stringify(cam) !== onDisk) best = { c: cam, Mn: M }; // back to the plan
     if (best) { row.newH = sizeIn(best.Mn); row.newFlags = compoFlags(best.Mn); }
     if (best && JSON.stringify(best.c) !== onDisk) row.newCam = best.c;
+    if (row.newCam && fb.take === "auto" && !camFits(row.newCam, durOf(s))) { console.log(`  ! ${s.id}: a camera with keys past the shot (take clock?) — not written`); delete row.newCam; }
   }
   const hh = row.newH ?? row.h;
   run = hh > 0.45 ? run + 1 : 0;

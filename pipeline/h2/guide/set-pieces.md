@@ -3646,3 +3646,18 @@ surging up the two curving ramps: one sea per ramp) instead of the straight quad
 0.7 }` on the thrower + a small `fire { x, y, w: 6, h: 10, at: <landing>, until: <catch> }` at the rest spot ("it just burns a moment") +
 the wax `fuel_sheet` with `ignite: { at: <landing + 1–1.5 s>, from: <rest spot>, speed: 40–80 (slow, then it runs) }`. Demo
 `h2/_engine_B/b_candle.json`.
+
+## suspension_bridge riders (H2-E045 pass C, 2026-12-06, no motion level, opt-in)
+Module `channel/h2/src/stage/99zv_e045c_1bridge.js` (wraps `OBJ.suspension_bridge.seat`); demo `episodes/H2-E045_parish-priest-shrine_zombie/h2/_engine_C/c_bridge.json`.
+- **Fix (every bridge shot):** a rider gone below the gorge used to return a NaN seat — its NaN sort depth scrambled the whole actor layer, so an
+  actor listed before the riders could sort under a plate occluder and vanish (MK2 sh_s9_023 / 024: Ilse). A gone rider now sorts at the back
+  (z −1e6). The seat's deck point is handed to the fall exactly (no screen-point inverse any more: on a long thin deck seen end-on that inverse
+  diverged and the rider fell as NaN — gone mid-air, a crowd rider at 0,0); the pass-B `invert` is grid-seeded for the crowd riders.
+- **Keyed seats with a sideways offset:** `seat: [[t, u, w], …]` (w = m across the deck from its centre line, + toward the deck's R edge; an entry
+  without w keeps the last) or `seat: { u: u | [[t, u], …], w: m | [[t, w], …] }` — runners spread across the deck instead of single file.
+  `{ "who": "dead@hiker", "key": "f1", "ride": "pb", "seat": [[0, 0.5, -0.7], [3.2, 0.12]], "do": [{ "t": 0, "cycle": { "name": "run" } }] }`.
+  The old forms (`u`, `"deck:u"`, `{ u, w }`, `[[t, u]]`) draw as before.
+- **`alight` off the deck:** a rider's step `{ t, alight: { to?: [x, y] | "<plates_meta spot>", gait? ("walk"), dur?, pose? } }` (no `vehicle`, or
+  `vehicle` = the bridge id) — run the seat to the deck end (u 0 / 1) by `t`; at `t` the ride ends (rideOn clipped), his ground x / y become that
+  deck point and he walks / runs to `to` (default 0.8 m past the nearer deck end); a cycle before it ends in `pose` ("stand"). board-check counts
+  it (no LEFT). `{ "t": 2.0, "alight": { "gait": "run", "to": [960, 900] } }`.

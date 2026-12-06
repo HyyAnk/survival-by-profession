@@ -170,6 +170,14 @@
   function fitBlow(pose, sp, headY, fam) {
     const dyFit = clamp(headY - sp[1], -6, M8() ? 10 : 16);
     if (fam === "sword" || Math.abs(dyFit) <= 4) return { pose, sp: sp.slice() };
+    // H2-E045 pass C (motion 55: shot / cast motion ≥ 55 via H2.MATRIX.E45C.on): an arm placed by `ik` (figure space) stayed where it was while the
+    // knees bent, so the striking point did not drop with the body — the ik targets now move with it (variant name `…~d5k`)
+    const P00 = (window.H2 && window.H2.MATRIX && window.H2.MATRIX.E45C && window.H2.MATRIX.E45C.on) ? POSE[pose]() : null;
+    if (P00 && (P00.arms || []).some((ar) => ar && ar.ik)) {
+      const nk = `${pose}~${dyFit > 0 ? "d" : "u"}${Math.round(Math.abs(dyFit))}k`;
+      if (!POSE[nk]) { const J0 = joints(P00); POSE[nk] = () => { const P = POSE[pose](); return { ...P, legs: J0.foot.map((ft, i) => ({ ik: [ft[0], ft[1]], ...((P00.legs || [])[i] && P00.legs[i].bend ? { bend: P00.legs[i].bend } : {}) })), bob: (P00.bob || 0) + dyFit, arms: (P.arms || []).map((ar) => (ar && ar.ik ? { ...ar, ik: [ar.ik[0], ar.ik[1] + dyFit] } : ar)) }; }; }
+      return { pose: nk, sp: [sp[0], sp[1] + dyFit] };
+    }
     const name = `${pose}~${dyFit > 0 ? "d" : "u"}${Math.round(Math.abs(dyFit))}`;
     if (!POSE[name]) { const P0 = POSE[pose](), J0 = joints(P0); POSE[name] = () => ({ ...POSE[pose](), legs: J0.foot.map((ft, i) => ({ ik: [ft[0], ft[1]], ...((P0.legs || [])[i] && P0.legs[i].bend ? { bend: P0.legs[i].bend } : {}) })), bob: (P0.bob || 0) + dyFit }); }
     return { pose: name, sp: [sp[0], sp[1] + dyFit] };
