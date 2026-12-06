@@ -177,6 +177,15 @@
         E.wk = PA(E.G, { fill: "none", stroke: "#2a2622" });
         E.gl = PA(E.G, { fill: "#ffb347", stroke: "none", opacity: 0.2 });
         E.fl = PA(E.G, { fill: "#ffcf5a", stroke: "none" });
+        // H2-E045 pass F (look3 10:11, motion ≥ 55): the cream wax stubs / white lying candles still read as tiny white boxes on the pale stone,
+        // next to the plate's own painted remains (dark glass votive rings). A burnt field at m55 draws SOOTED VOTIVES in that style: squat
+        // dark glass cups with a dark rim ellipse, toppled ones lying dark, the dropped paper shields muted and edge-less; no white anywhere.
+        if (E.burnt45 && S && S.m55) {
+          E.soot = true; E.pu.setAttribute("fill", "#2e2924"); E.pu.setAttribute("opacity", 0.14);
+          E.sh.setAttribute("fill", "#a49a88"); E.sh.setAttribute("stroke", "none"); E.sh.setAttribute("opacity", 0.42);
+          E.st.setAttribute("fill", "#40372f"); E.st.setAttribute("stroke", "#1d1916");
+          E.wk.setAttribute("fill", "#6a6055"); E.wk.setAttribute("stroke", "#1d1916");
+        }
         return E;
       },
       draw(E, o, t, on) {
@@ -186,6 +195,14 @@
         for (const P of E.P) {
           const s = P.s, x = P.x, y = P.y, lying = burnt && P.q < 0.45, hh = (burnt ? 0.35 : 0.8) * s, w = 0.12 * s; sw = Math.max(sw, s * 0.03);
           if (s < 3) { if (lit) fl += circ(x, y - hh, Math.max(0.4, 0.12 * s)); else st += circ(x, y, Math.max(0.3, 0.1 * s)); continue; }
+          if (E.soot) { // m55 burnt: a sooted votive cup (standing) or a toppled one (lying); a muted dropped shield now and then
+            const cw = w * 1.25, ch = hh * (0.6 + 0.45 * P.q);
+            pu += `M${fC(x - 0.3 * s)},${fC(y)}a${fC(0.3 * s)},${fC(0.08 * s)} 0 1,0 ${fC(0.6 * s)},0a${fC(0.3 * s)},${fC(0.08 * s)} 0 1,0 ${fC(-0.6 * s)},0Z`;
+            if (lying) { const a = (P.q * 7 % 1 - 0.5) * 0.8, ca = Math.cos(a), sa = Math.sin(a), L = ch * 1.1; st += `M${fC(x - sa * cw * 0.5)},${fC(y + ca * cw * 0.5 - cw)}L${fC(x + ca * L - sa * cw * 0.5)},${fC(y + sa * L + ca * cw * 0.5 - cw)}L${fC(x + ca * L + sa * cw * 0.5)},${fC(y + sa * L - ca * cw * 0.5 - cw)}L${fC(x + sa * cw * 0.5)},${fC(y - ca * cw * 0.5 - cw)}Z`; }
+            else { st += `M${fC(x - cw * 1.05)},${fC(y)}L${fC(x - cw)},${fC(y - ch)}L${fC(x + cw)},${fC(y - ch)}L${fC(x + cw * 1.05)},${fC(y)}Z`; wk += `M${fC(x - cw)},${fC(y - ch)}a${fC(cw)},${fC(cw * 0.38)} 0 1,0 ${fC(2 * cw)},0a${fC(cw)},${fC(cw * 0.38)} 0 1,0 ${fC(-2 * cw)},0Z`; }
+            if (o.shields !== false && P.q > 0.82) { const d = (P.q * 13 % 1 - 0.5) * s; sh += `M${fC(x + d - 0.3 * s)},${fC(y + 0.06 * s)}L${fC(x + d + 0.25 * s)},${fC(y - 0.02 * s)}L${fC(x + d + 0.32 * s)},${fC(y + 0.1 * s)}L${fC(x + d - 0.2 * s)},${fC(y + 0.15 * s)}Z`; }
+            continue;
+          }
           if (lying) { const a = (P.q * 7 % 1 - 0.5) * 0.8, ca = Math.cos(a), sa = Math.sin(a); st += `M${fC(x)},${fC(y)}L${fC(x + ca * hh * 1.6)},${fC(y + sa * hh * 1.6)}L${fC(x + ca * hh * 1.6 - sa * w)},${fC(y + sa * hh * 1.6 + ca * w)}L${fC(x - sa * w)},${fC(y + ca * w)}Z`; if (o.shields !== false && P.q < 0.25) sh += `M${fC(x - 0.4 * s)},${fC(y + 0.1 * s)}L${fC(x + 0.5 * s)},${fC(y - 0.05 * s)}L${fC(x + 0.45 * s)},${fC(y + 0.2 * s)}Z`; continue; }
           if (E.burnt45) { // a melted stub: short, rounded top, on its puddle; a shield (if any) lies crumpled flat beside it
             const h2 = hh * (0.55 + 0.5 * P.q); pu += `M${fC(x - 0.34 * s)},${fC(y)}a${fC(0.34 * s)},${fC(0.09 * s)} 0 1,0 ${fC(0.68 * s)},0a${fC(0.34 * s)},${fC(0.09 * s)} 0 1,0 ${fC(-0.68 * s)},0Z`;

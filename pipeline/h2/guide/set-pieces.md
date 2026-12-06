@@ -1599,6 +1599,10 @@ spot flares up, roars, then burns lower; heavy black smoke rolls off the burning
 - **`ignite.bed: false`** (H2-E045 pass E, any level): no glowing bed under the fire sheet (motion 30's orange glow masked to the sheet). At
   motion ≥ 55 a sheet with `alpha: 0` (an invisible carrier: fire running over stalls / a slope seen from above) has no bed by default
   (`bed: true` keeps it) — the bed read as a lit haze box with straight sides round the stalls (H2-E045 look2 28:11 / 28:33).
+- **Fire glow (H2-E045 pass F, motion ≥ 55, every motion-30 fire sheet — `fuel_sheet` ignite and every `path_fire`):** each depth band gets
+  a GLOW layer under its fringes — the row's outline filled + stroked (0.4 × flame height) in warm orange, blurred (≈ 0.3 × the flame height),
+  `mix-blend-mode: screen`, opacity 0.9 — so each burning patch throws a halo of light onto the roofs / grass it burns; the dark outline layer
+  drops to 0.6. Before, the fringes read as flat orange stickers (look3 28:11 MK1).
 - **The herd caught**: crowd `kill: { fire: "<fuel_sheet id>", frac? (1), style? ("mix"), fall?, jitter? (0.25), fx? }` — each member drops
   the moment the fire front reaches its feet (a dry puff, eyes closed, lies still; cartoon, never gory); members never on the sheet live.
   Works with a moving crowd (the herd running into it). `OBJ.fuel_sheet.ignAt(o, x, y)` = when the fire reaches that point (null = never).
@@ -3614,6 +3618,12 @@ Module `channel/h2/src/stage/99zu_e045a_2bell.js` (new object types / step keys 
   `bell_chamber_dusk_nobell` is now an AI repaint (h2-plates `base`) used ONLY inside the cover polygon, the base plate everywhere else
   (`_engine_E/bell_twin_E.py`: the repaint also dropped the oak frame). Bridge chapel: the painted rope is erased from `bridge_chapel` /
   `bridge_chapel_gone` (texture clone, `_engine_E/rope_erase.py`) — the code rope is the only rope; with `bell_pull` it ends in the hands.
+- **`rope.fade: { y, len? (36) }`** (H2-E045 pass F, 2026-12-06, any level, opt-in): the rope comes out of a dark vault / ceiling hole at
+  stage y `y` — hidden above it, fading in over `len` px (a luminance mask on the rope's ink + colour strokes; the sally is untouched). Use
+  it wherever the rope's top would otherwise stop dead at a painted edge (look3 45:26: the bridge chapel's rope ended at the arch apex and
+  read as hanging from mid-air). Bridge chapel: `"rope": { "y": 705, "x": 1483, "len": 60, "fade": { "y": 600, "len": 56 } }` — the plates
+  `bridge_chapel` / `bridge_chapel_gone` carry a soft vault shadow in the top of the porch arch for it (`_engine_F/vault_shade.py`). Demo
+  `h2/_engine_F/f_rope.json`.
 
 ## H2-E045 pass A — procession candles, wheelchairs (2026-12-05, no motion level, opt-in)
 Module `channel/h2/src/stage/99zu_e045a_3crowd.js`.
@@ -3627,6 +3637,9 @@ Module `channel/h2/src/stage/99zu_e045a_3crowd.js`.
   [[t0, t1]], burnt?: true (white stubs in grey shields, many lying over), shields? (true), seed? }` — the carpet of vigil candles / stubs.
   H2-E045 pass E: a burnt-out field (`burnt` / `lit: false`) = low melted wax stubs on pale puddles, shields lying crumpled flat, thin
   low-contrast edges (the standing grey shield round each white stub read as hundreds of tiny white boxes, look2 10:11).
+  H2-E045 pass F (motion ≥ 55): a burnt field draws SOOTED VOTIVES — squat dark glass cups with a dark rim ellipse, toppled ones lying
+  dark, dropped paper shields muted with no edge, a faint dark puddle; nothing white (the cream stubs / white lying candles still read as
+  tiny white boxes on pale stone at 10:11, next to the plate's own painted dark votive rings, which this matches).
 - OBJ `wheelchair { id, x, y, face? (1), rider?: "<actor>" (rides it, pose sit_chair), by?: "<actor>" (pusher snapped behind, hands on the
   handles, walks every move), moves: [{ at, dur, to: [x, y], ease? }], jam?: [[t0, t1]] (judders in the crush), grab?: { at, by?, pull? (26),
   dur? (0.5) } (yanked back by a dead one's hands), tip?: { at, dir? (1 | -1), dur? (0.5) } (an EMPTY chair only), scale?, color? }` — foley
@@ -3686,6 +3699,10 @@ the wax `fuel_sheet` with `ignite: { at: <landing + 1–1.5 s>, from: <rest spot
 
 ## suspension_bridge riders (H2-E045 pass C, 2026-12-06, no motion level, opt-in)
 Module `channel/h2/src/stage/99zv_e045c_1bridge.js` (wraps `OBJ.suspension_bridge.seat`); demo `episodes/H2-E045_parish-priest-shrine_zombie/h2/_engine_C/c_bridge.json`.
+- **Drawn towers (H2-E045 pass F, 2026-12-06, motion ≥ 55):** the towers were flat grey code boxes (look3 45:26–45:51). At m55 each post is
+  weathered timber — a lit front face + a darker side face, a cap block, two grain lines, an iron band under the top — and the cross beam has
+  a shadowed underside; ink scales with the bridge (`lw`). Same geometry as before (`towers.h`), older shots unchanged (module
+  `99t_e045b_1bridge.js`, `tw55Make` / `tw55Draw`).
 - **Fix (every bridge shot):** a rider gone below the gorge used to return a NaN seat — its NaN sort depth scrambled the whole actor layer, so an
   actor listed before the riders could sort under a plate occluder and vanish (MK2 sh_s9_023 / 024: Ilse). A gone rider now sorts at the back
   (z −1e6). The seat's deck point is handed to the fall exactly (no screen-point inverse any more: on a long thin deck seen end-on that inverse

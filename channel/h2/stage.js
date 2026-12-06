@@ -29115,10 +29115,19 @@
                 const tall = rr() < 0.13; if (tall) hv[hv.length - 1] *= 1.55 + 0.5 * rr(); else hv[hv.length - 1] *= 0.7 + 0.5 * rr();
                 tl[xs.length - 1] = tall; wv[xs.length - 1] = 0.6 + 1.1 * rr() * rr() + (tall ? 0.35 : 0); mg[xs.length - 1] = rr() < 0.22; { const pn = Math.sin(x * 0.012 + yy * 0.047 + (o.seed ?? 0) * 2.1) + 0.7 * Math.sin(x * 0.029 - yy * 0.083 + 1.7) + 0.4 * Math.sin(x * 0.067 + yy * 0.11 + 4.2); pt[xs.length - 1] = pn > 0.35 ? 0.85 + 0.6 * rr() : pn > -0.25 ? (rr() < 0.5 ? 0 : 0.3 + 0.3 * rr()) : 0; /* burning PATCHES (clustered), bare glowing water between */ } fq[xs.length - 1] = 6 + 9 * rr(); }
               if (ti.some((v) => v != null)) { const bi = Math.min(nb - 1, Math.max(0, Math.floor((yy - bb[1]) / bh))), L = RL[bi];
-                rows.push({ y: yy, H, sp, xs, ti, hv, ph, yj, wv, mg, pt, fq, tl, el: { l: el("path", { fill: G30.l, stroke: G30.l, "stroke-width": 1.2, "stroke-linejoin": "round", opacity: 0 }, L.l), o: el("path", { fill: G30.o, opacity: 0 }, L.o), m: el("path", { fill: K3.mid, opacity: 0 }, L.m), c: el("path", { fill: "#fff3b4", opacity: 0 }, L.c) } }); }
+                rows.push({ bi, y: yy, H, sp, xs, ti, hv, ph, yj, wv, mg, pt, fq, tl, el: { l: el("path", { fill: G30.l, stroke: G30.l, "stroke-width": 1.2, "stroke-linejoin": "round", opacity: 0 }, L.l), o: el("path", { fill: G30.o, opacity: 0 }, L.o), m: el("path", { fill: K3.mid, opacity: 0 }, L.m), c: el("path", { fill: "#fff3b4", opacity: 0 }, L.c) } }); }
               yy += dy;
             }
             E.rows30 = rows;
+            // H2-E045 pass F (look3 28:11 MK1, motion ≥ 55): the fringes read as flat orange stickers on the roofs / grass — no light around them.
+            // Each band gets a GLOW layer under its fringes: the row's outer outline, blurred (≈ 0.25 of the flame height) and screen-blended,
+            // so every burning patch throws a warm halo onto what it burns; the dark outline layer is lighter (0.6).
+            if (S && S.m55 && rows.length) {
+              const Hm = Hcap((y0 + y1) / 2, xm), gf = el("filter", { id: u + "g55", x: "-40%", y: "-80%", width: "180%", height: "260%" }, fd); el("feGaussianBlur", { stdDeviation: f1(Math.max(3, Hm * 0.3)) }, gf);
+              const GW = bands.map((B) => { const gg = el("g", { filter: `url(#${u}g55)`, style: "mix-blend-mode:screen" }, null); B.insertBefore(gg, B.firstChild); return gg; });
+              for (const R of rows) R.el.gw = el("path", { fill: "#ffa646", stroke: "#ff8a2a", "stroke-width": f1(Math.max(3, R.H * 0.4)), "stroke-linejoin": "round", opacity: 0 }, GW[R.bi] || GW[0]);
+              E.g55 = true;
+            }
             if (E.ring) { if (E.ring.remove) E.ring.remove(); else if (E.ring.parentNode) E.ring.parentNode.removeChild(E.ring); E.ring = null; } // (node validator DOM has no .remove) the surge of the rows IS the front (no clean white ellipse)
             // the burning bed on the sheet (behind the figures): the lit area glows orange under the flames
             E.bed30 = el("g", { mask: `url(#${u}sm)`, opacity: 0 }, g); E.bedC30 = el("path", { d: "M0,0" }, el("clipPath", { id: u + "bf" }, defs)); // the bed trails the flame front (no glow ahead of it)
@@ -29199,7 +29208,7 @@
               };
               const dO = build(1), on3 = dO ? 1 : 0;
               R.el.l.setAttribute("d", dO || "M0,0"); R.el.o.setAttribute("d", dO || "M0,0"); R.el.m.setAttribute("d", on3 ? build(0.64) || "M0,0" : "M0,0"); R.el.c.setAttribute("d", on3 ? build(0.32) || "M0,0" : "M0,0");
-              R.el.l.setAttribute("opacity", on3 * 0.95); R.el.o.setAttribute("opacity", on3 * 0.97); R.el.m.setAttribute("opacity", on3 * 0.95); R.el.c.setAttribute("opacity", on3 * 0.55);
+              R.el.l.setAttribute("opacity", on3 * (E.g55 ? 0.6 : 0.95)); if (R.el.gw) { R.el.gw.setAttribute("d", dO || "M0,0"); R.el.gw.setAttribute("opacity", on3 * 0.9); } R.el.o.setAttribute("opacity", on3 * 0.97); R.el.m.setAttribute("opacity", on3 * 0.95); R.el.c.setAttribute("opacity", on3 * 0.55);
             }
           }
           E.fl.forEach((F, i) => {
@@ -37540,7 +37549,7 @@
       else if (R.kind === "back") { a = W([cJ.hip[0] - 12, cJ.hip[1] - 9]); f = cF; dz = -0.5; }
       else if (R.kind === "hip") { a = W([cJ.hip[0] + 8, cJ.hip[1] + 2]); f = cF; dz = 0.5; } // motion 54: astride his hip, facing his way
       else { const q = W([cJ.sh[0] + 1.5, cJ.sh[1] + 1]); a = [q[0], q[1] - 2 * hsR]; f = -cF; dz = 0.5; } // = the `on` placement
-      let J = joints(poseOf(RIDE_POSE[R.kind]));
+      let J = joints(poseOf(R.kind === "hip" && CUR && CUR.m55 && POSE.ride_hip45 ? "ride_hip45" : RIDE_POSE[R.kind])); // H2-E045 pass F: m55 hip ride = clean straddle (ride_hip45)
       // limp swing: the arms / head / shins of a carried body trail the carrier's bounce, settling after the lift
       const mv = cs.moving && !cs.moving.pose, ph = cs.movePh || 0, run = mv && /run|sprint/.test(cs.moving.gait || "");
       let th = mv ? (run ? 9 : 5) * Math.sin(2 * Math.PI * 2 * ph - 1.1) : 1.2 * Math.sin(t * 2.4 + 0.7);
@@ -53444,6 +53453,27 @@
 
     // ---------------------------------------------------------------- draw
     const P = (parent, attrs) => el("path", Object.assign({ fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" }, attrs || {}), parent);
+    // H2-E045 pass F (look3 45:26–45:51, motion ≥ 55): the towers were flat grey code boxes. Now weathered timber: each post a lit front face +
+    // a darker side face, a cap block, two grain lines and an iron band under the top; the cross beam with its shadowed underside.
+    const tw55Make = (parent) => { const g = el("g", {}, parent); return { side: P(g, { fill: "#3f2d1f", stroke: INK }), face: P(g, { fill: "#6e5238", stroke: INK }), grain: P(g, { stroke: "#3a2a1c", opacity: 0.75 }), band: P(g, { stroke: "#23262a" }), cap: P(g, { fill: "#4f3a28", stroke: INK }) }; };
+    const tw55Draw = (T, R0, G, u, W2, lw) => {
+      const F = frame(G, u), pw = 0.14 * F.V, sd = 0.75 * pw, sk = -0.3 * pw, Q = (pts) => "M" + pts.map(P2).join(" L") + " Z ";
+      let face = "", side = "", grain = "", band = "", cap = "";
+      for (const w of [-W2, W2]) {
+        const a = deckPt(R0, u, w, -0.6), b = deckPt(R0, u, w, G.Ht + 0.3);
+        face += Q([[a[0] - pw, a[1]], [b[0] - pw, b[1]], [b[0] + pw, b[1]], [a[0] + pw, a[1]]]);
+        side += Q([[a[0] + pw, a[1]], [b[0] + pw, b[1]], [b[0] + pw + sd, b[1] + sk], [a[0] + pw + sd, a[1] + sk]]);
+        for (const fx of [-0.42, 0.3]) { const x0 = a[0] + fx * pw, x1 = b[0] + fx * pw, my = (a[1] + b[1]) / 2; grain += `M${P2([x0, a[1] - 0.15 * (a[1] - b[1])])} Q${P2([(x0 + x1) / 2 + 0.18 * pw * Math.sign(fx), my])} ${P2([x1, b[1] + 0.25 * (a[1] - b[1])])} `; }
+        const by = b[1] + 1.6 * pw; band += `M${P2([b[0] - pw, by])} L${P2([b[0] + pw + sd, by + sk])} `;
+        cap += Q([[b[0] - 1.3 * pw, b[1]], [b[0] - 1.1 * pw, b[1] - 0.7 * pw], [b[0] + 1.1 * pw + sd, b[1] - 0.7 * pw + sk], [b[0] + 1.3 * pw + sd, b[1] + sk]]);
+      }
+      const c0 = deckPt(R0, u, -W2, G.Ht), c1 = deckPt(R0, u, W2, G.Ht), bw = 0.8 * pw;
+      side += Q([[c0[0], c0[1] + bw], [c1[0], c1[1] + bw], [c1[0], c1[1] + 1.7 * bw], [c0[0], c0[1] + 1.7 * bw]]);
+      face += Q([[c0[0], c0[1] - bw], [c1[0], c1[1] - bw], [c1[0], c1[1] + bw], [c0[0], c0[1] + bw]]);
+      grain += `M${P2([c0[0], c0[1] - 0.1 * bw])} L${P2([c1[0], c1[1] - 0.1 * bw])} `;
+      T.face.setAttribute("d", face); T.side.setAttribute("d", side); T.grain.setAttribute("d", grain); T.band.setAttribute("d", band); T.cap.setAttribute("d", cap);
+      const k = lw(1.3); T.face.setAttribute("stroke-width", k); T.side.setAttribute("stroke-width", k); T.cap.setAttribute("stroke-width", k); T.grain.setAttribute("stroke-width", lw(0.6)); T.band.setAttribute("stroke-width", lw(1.6));
+    };
     OBJ.suspension_bridge = {
       make(g, o, id) {
         const S = o._stage, E = { G: el("g", {}, g), uid: String(id).replace(/[^a-zA-Z0-9_-]/g, "") + "sb" }, steel = o.steel || "#2b3236", wood = o.color || "#7d6143";
@@ -53455,6 +53485,7 @@
         const defs = el("defs", {}, E.G), cr = el("clipPath", { id: E.uid + "gz" }, defs); el("rect", { x: -4000, y: -4000, width: 10000, height: 4000 + (o.gorge ?? 1180) }, cr);
         E.W = el("g", { "clip-path": `url(#${E.uid}gz)` }, E.G);
         E.towF = P(E.W, { fill: "#4b5257", stroke: INK, "stroke-width": 1.4 });
+        if (S && S.m55) E.t55F = tw55Make(E.W); // H2-E045 pass F: drawn timber towers (motion ≥ 55)
         E.cabF = P(E.W, { stroke: steel, "stroke-width": 1.6 }); E.hanF = P(E.W, { stroke: steel, "stroke-width": 0.9, opacity: 0.85 });
         E.side = P(E.W, { fill: "#3a2d22", stroke: INK, "stroke-width": 1.1 });
         E.deck = P(E.W, { fill: wood, stroke: INK, "stroke-width": 1.4 });
@@ -53464,6 +53495,7 @@
         if (o.railsFront && S && S.front) { E.nearG = el("g", { "clip-path": `url(#${E.uid}gz)` }, null); S.front.appendChild(E.nearG); }
         E.cabN = P(E.nearG, { stroke: steel, "stroke-width": 2.2 }); E.hanN = P(E.nearG, { stroke: steel, "stroke-width": 1.1 });
         E.towN = P(E.nearG, { fill: "#4b5257", stroke: INK, "stroke-width": 1.6 });
+        if (S && S.m55) E.t55N = tw55Make(E.nearG);
         E.spark = P(E.G, { stroke: "#ffe27a", "stroke-width": 2.2 }); E.flash = P(E.G, { fill: "#fff8dc", stroke: "none", opacity: 0.85 });
         return E;
       },
@@ -53497,7 +53529,8 @@
         // towers: two posts + a cross beam at each end (fixed)
         if (o.towers !== false) {
           const R0 = REST0({ ...St, sn: [] }), tw = (u) => { const F = frame(G, u), pw = 0.14 * F.V; let d = ""; for (const w of [-W2, W2]) { const a = deckPt(R0, u, w, -0.6), b = deckPt(R0, u, w, G.Ht + 0.3); d += `M${f1(a[0] - pw)},${f1(a[1])} L${f1(b[0] - pw)},${f1(b[1])} L${f1(b[0] + pw)},${f1(b[1])} L${f1(a[0] + pw)},${f1(a[1])} Z `; } const c0 = deckPt(R0, u, -W2, G.Ht), c1 = deckPt(R0, u, W2, G.Ht); d += `M${f1(c0[0])},${f1(c0[1] - pw)} L${f1(c1[0])},${f1(c1[1] - pw)} L${f1(c1[0])},${f1(c1[1] + pw)} L${f1(c0[0])},${f1(c0[1] + pw)} Z`; return d; };
-          E.towF.setAttribute("d", tw(1)); E.towN.setAttribute("d", tw(0));
+          if (E.t55F) { tw55Draw(E.t55F, R0, G, 1, W2, lw); tw55Draw(E.t55N, R0, G, 0, W2, lw); E.towF.setAttribute("d", ""); E.towN.setAttribute("d", ""); }
+          else { E.towF.setAttribute("d", tw(1)); E.towN.setAttribute("d", tw(0)); }
         }
         // sparks + a white flash where a cable parts (0.35 s)
         let sp = "", fl = "";
@@ -78000,6 +78033,12 @@
         E.bl = el("g", {}, E.G); // the bell + headstock (turns)
         if (E.art) { E.G.insertBefore(E.art, E.bl); E.bl.setAttribute("opacity", 0); } // the painted bell swings, the code one stays hidden
         E.rope = PA(E.G, { fill: "none", stroke: INKB }); E.ropeC = PA(E.G, { fill: "none", stroke: "#d9c9a4" });
+        // H2-E045 pass F: `rope.fade: { y, len? (36) }` (stage px) — the rope comes out of a dark vault / ceiling hole at y: hidden above it, fading in
+        // over `len` px (look3 45:26: the bridge chapel's rope stopped dead at the arch apex and read as ending in mid-air)
+        { const Rf = o.rope && o.rope.fade; if (Rf && Number.isFinite(+Rf.y)) { const fy = +Rf.y, fl = Math.max(4, +Rf.len || 36), md = el("defs", {}, E.G), gr = el("linearGradient", { id: uid + "rf", gradientUnits: "userSpaceOnUse", x1: 0, y1: fy, x2: 0, y2: fy + fl }, md);
+          el("stop", { offset: 0, "stop-color": "#000" }, gr); el("stop", { offset: 0.35, "stop-color": "#555" }, gr); el("stop", { offset: 1, "stop-color": "#fff" }, gr);
+          const mk = el("mask", { id: uid + "rm", maskUnits: "userSpaceOnUse", maskContentUnits: "userSpaceOnUse", x: -4000, y: -4000, width: 10000, height: 10000 }, md); el("rect", { x: -4000, y: -4000, width: 10000, height: 10000, fill: `url(#${uid}rf)` }, mk);
+          E.rope.setAttribute("mask", `url(#${uid}rm)`); E.ropeC.setAttribute("mask", `url(#${uid}rm)`); } }
         E.sal = PA(E.G, { fill: "none", stroke: INKB }); E.salC = PA(E.G, { fill: "none", stroke: "#a3322a" });
         E.R = el("g", {}, E.G);
         E.rings = [0, 1, 2].map(() => PA(E.R, { fill: "none", stroke: "#fff3c4" }));
@@ -78370,6 +78409,15 @@
         E.wk = PA(E.G, { fill: "none", stroke: "#2a2622" });
         E.gl = PA(E.G, { fill: "#ffb347", stroke: "none", opacity: 0.2 });
         E.fl = PA(E.G, { fill: "#ffcf5a", stroke: "none" });
+        // H2-E045 pass F (look3 10:11, motion ≥ 55): the cream wax stubs / white lying candles still read as tiny white boxes on the pale stone,
+        // next to the plate's own painted remains (dark glass votive rings). A burnt field at m55 draws SOOTED VOTIVES in that style: squat
+        // dark glass cups with a dark rim ellipse, toppled ones lying dark, the dropped paper shields muted and edge-less; no white anywhere.
+        if (E.burnt45 && S && S.m55) {
+          E.soot = true; E.pu.setAttribute("fill", "#2e2924"); E.pu.setAttribute("opacity", 0.14);
+          E.sh.setAttribute("fill", "#a49a88"); E.sh.setAttribute("stroke", "none"); E.sh.setAttribute("opacity", 0.42);
+          E.st.setAttribute("fill", "#40372f"); E.st.setAttribute("stroke", "#1d1916");
+          E.wk.setAttribute("fill", "#6a6055"); E.wk.setAttribute("stroke", "#1d1916");
+        }
         return E;
       },
       draw(E, o, t, on) {
@@ -78379,6 +78427,14 @@
         for (const P of E.P) {
           const s = P.s, x = P.x, y = P.y, lying = burnt && P.q < 0.45, hh = (burnt ? 0.35 : 0.8) * s, w = 0.12 * s; sw = Math.max(sw, s * 0.03);
           if (s < 3) { if (lit) fl += circ(x, y - hh, Math.max(0.4, 0.12 * s)); else st += circ(x, y, Math.max(0.3, 0.1 * s)); continue; }
+          if (E.soot) { // m55 burnt: a sooted votive cup (standing) or a toppled one (lying); a muted dropped shield now and then
+            const cw = w * 1.25, ch = hh * (0.6 + 0.45 * P.q);
+            pu += `M${fC(x - 0.3 * s)},${fC(y)}a${fC(0.3 * s)},${fC(0.08 * s)} 0 1,0 ${fC(0.6 * s)},0a${fC(0.3 * s)},${fC(0.08 * s)} 0 1,0 ${fC(-0.6 * s)},0Z`;
+            if (lying) { const a = (P.q * 7 % 1 - 0.5) * 0.8, ca = Math.cos(a), sa = Math.sin(a), L = ch * 1.1; st += `M${fC(x - sa * cw * 0.5)},${fC(y + ca * cw * 0.5 - cw)}L${fC(x + ca * L - sa * cw * 0.5)},${fC(y + sa * L + ca * cw * 0.5 - cw)}L${fC(x + ca * L + sa * cw * 0.5)},${fC(y + sa * L - ca * cw * 0.5 - cw)}L${fC(x + sa * cw * 0.5)},${fC(y - ca * cw * 0.5 - cw)}Z`; }
+            else { st += `M${fC(x - cw * 1.05)},${fC(y)}L${fC(x - cw)},${fC(y - ch)}L${fC(x + cw)},${fC(y - ch)}L${fC(x + cw * 1.05)},${fC(y)}Z`; wk += `M${fC(x - cw)},${fC(y - ch)}a${fC(cw)},${fC(cw * 0.38)} 0 1,0 ${fC(2 * cw)},0a${fC(cw)},${fC(cw * 0.38)} 0 1,0 ${fC(-2 * cw)},0Z`; }
+            if (o.shields !== false && P.q > 0.82) { const d = (P.q * 13 % 1 - 0.5) * s; sh += `M${fC(x + d - 0.3 * s)},${fC(y + 0.06 * s)}L${fC(x + d + 0.25 * s)},${fC(y - 0.02 * s)}L${fC(x + d + 0.32 * s)},${fC(y + 0.1 * s)}L${fC(x + d - 0.2 * s)},${fC(y + 0.15 * s)}Z`; }
+            continue;
+          }
           if (lying) { const a = (P.q * 7 % 1 - 0.5) * 0.8, ca = Math.cos(a), sa = Math.sin(a); st += `M${fC(x)},${fC(y)}L${fC(x + ca * hh * 1.6)},${fC(y + sa * hh * 1.6)}L${fC(x + ca * hh * 1.6 - sa * w)},${fC(y + sa * hh * 1.6 + ca * w)}L${fC(x - sa * w)},${fC(y + ca * w)}Z`; if (o.shields !== false && P.q < 0.25) sh += `M${fC(x - 0.4 * s)},${fC(y + 0.1 * s)}L${fC(x + 0.5 * s)},${fC(y - 0.05 * s)}L${fC(x + 0.45 * s)},${fC(y + 0.2 * s)}Z`; continue; }
           if (E.burnt45) { // a melted stub: short, rounded top, on its puddle; a shield (if any) lies crumpled flat beside it
             const h2 = hh * (0.55 + 0.5 * P.q); pu += `M${fC(x - 0.34 * s)},${fC(y)}a${fC(0.34 * s)},${fC(0.09 * s)} 0 1,0 ${fC(0.68 * s)},0a${fC(0.34 * s)},${fC(0.09 * s)} 0 1,0 ${fC(-0.68 * s)},0Z`;
@@ -83811,5 +83867,18 @@
     };
   }
   // ---- H2-E042 engine pass E · V-Plow Stalled-Car Parting END
+
+  // ================================================================ H2-E045 ENGINE PASS F · stage (2026-12-06, no new motion level)
+  // Guides: cast-items.md "H2-E045 pass F — packs on the lying, leather holster", set-pieces.md "H2-E045 pass F — look3 systemic fixes".
+  // Marks every figure of a shot at motion ≥ 55 (`S.m55`: shot / cast motion) with `F.m55`, so the rig's pass-F body-item fixes (a backpack
+  // slides under a body lying on its back; a loadout pistol holster in tan leather) draw only there. The other pass-F fixes live in their
+  // objects' own modules (suspension_bridge towers, church_bell `rope.fade`, candle_field sooted votives, fuel_sheet glow) and read S.m55.
+  {
+    HOOKS.onMount("e045f_m55", { post: (S) => {
+      if (!S.m55) return;
+      for (const A of S.list || []) if (A && A.F) A.F.m55 = true;
+      for (const c of S.crowds || []) for (const m of c.m || []) if (m && m.F) m.F.m55 = true;
+    } });
+  }
 
 })();

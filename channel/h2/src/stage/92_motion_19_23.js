@@ -734,7 +734,7 @@
       else if (R.kind === "back") { a = W([cJ.hip[0] - 12, cJ.hip[1] - 9]); f = cF; dz = -0.5; }
       else if (R.kind === "hip") { a = W([cJ.hip[0] + 8, cJ.hip[1] + 2]); f = cF; dz = 0.5; } // motion 54: astride his hip, facing his way
       else { const q = W([cJ.sh[0] + 1.5, cJ.sh[1] + 1]); a = [q[0], q[1] - 2 * hsR]; f = -cF; dz = 0.5; } // = the `on` placement
-      let J = joints(poseOf(RIDE_POSE[R.kind]));
+      let J = joints(poseOf(R.kind === "hip" && CUR && CUR.m55 && POSE.ride_hip45 ? "ride_hip45" : RIDE_POSE[R.kind])); // H2-E045 pass F: m55 hip ride = clean straddle (ride_hip45)
       // limp swing: the arms / head / shins of a carried body trail the carrier's bounce, settling after the lift
       const mv = cs.moving && !cs.moving.pose, ph = cs.movePh || 0, run = mv && /run|sprint/.test(cs.moving.gait || "");
       let th = mv ? (run ? 9 : 5) * Math.sin(2 * Math.PI * 2 * ph - 1.1) : 1.2 * Math.sin(t * 2.4 + 0.7);

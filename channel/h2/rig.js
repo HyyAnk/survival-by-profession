@@ -18368,10 +18368,18 @@
         const u = J.up, perp = [-u[1], u[0]], side = J.view === "side";
         const w1 = side ? 4.4 : 5.6, top = add(J.sh, mul(u, 1.6));
         const kn = lerpP(J.knee[0], J.knee[1], 0.5), hem = lerpP(J.hip, kn, a.len ?? 0.42), hw = side ? 11.5 : 13;
+        // H2-E045 pass F (p03 sh_s3_044_2 / 045, Jory lie_back): lying (|up.y| < 0.6) at motion ≥ 55 the A-line laid in profile read as a big
+        // wedge / megaphone. Lying, the robe lies FLAT along the body: on the sky side it hugs the chest (0.85 → 1.15 × the yoke), only the
+        // ground side drapes a little onto the floor (0.6 × the flare), and the bell sleeves' mouths are narrower (4.6 instead of 7.4).
+        const lyF = !!(o.F && o.F.m55) && Math.abs(u[1]) < 0.6;
+        if (lyF) {
+          const sky = perp[1] < 0 ? perp : mul(perp, -1);
+          o.robe.setAttribute("d", `M${P(add(top, mul(sky, w1 * 0.85)))} Q${P(add(top, mul(u, 1.4)))} ${P(add(top, mul(sky, -w1)))} L${P(add(hem, mul(sky, -hw * 0.6)))} Q${P(add(hem, mul(u, -1.2)))} ${P(add(hem, mul(sky, w1 * 1.15)))} Z`);
+        } else
         o.robe.setAttribute("d", `M${P(add(top, mul(perp, -w1)))} Q${P(add(top, mul(u, 1.4)))} ${P(add(top, mul(perp, w1)))} L${P(add(hem, mul(perp, hw)))} Q${P(add(hem, mul(u, -1.2)))} ${P(add(hem, mul(perp, -hw)))} Z`);
         const bell = (i) => {
           const sg = i === 0 ? -1 : 1, h = J.hand[i], rel = sub(h, J.sh), along = -(rel[0] * u[0] + rel[1] * u[1]), lat = rel[0] * perp[0] + rel[1] * perp[1];
-          let s0, e, end; const wm = 7.4;
+          let s0, e, end; const wm = lyF ? 4.6 : 7.4;
           const fa = sub(h, J.elbow[i]), LF = Math.hypot(fa[0], fa[1]) || 1;
           if (!side && along > 14 && Math.abs(lat) < 12) { // front / back, the arm hanging: the bell hangs at the robe's side, the hand pokes out of its mouth
             const n = mul(perp, sg), t0 = add(J.sh, mul(u, -1)), s1 = add(t0, mul(n, w1 + 0.2)), m0 = add(h, mul(u, 0.9));
@@ -19246,6 +19254,60 @@
     // ---- 4. belt homes (the table is read by the stage's stow)
     const MZ = window.H2 && window.H2.M21;
     if (MZ && MZ.HOME) { if (!MZ.HOME.ice_axe) MZ.HOME.ice_axe = ["belt", "belt2"]; if (!MZ.HOME.hatchet) MZ.HOME.hatchet = ["belt", "belt2"]; }
+  }
+
+  // ================================================================ H2-E045 ENGINE PASS F · rig (2026-12-06, no new motion level: the fixes are ON only on a
+  // figure the stage marks `F.m55` — an actor / crowd member of a shot at motion ≥ 55 (stage hook `e045f_m55`); every older shot draws as before)
+  // Guide: cast-items.md "H2-E045 pass F — packs on the lying, leather holster".
+  //   1. BACKPACK ON A LYING BODY (look3 39:55 / 42:44 / 45:51: a grey / purple box floating beside the dead): a body that tilts past ~40° with
+  //      its back toward the ground slides the pack under itself (thinner and closer as it tilts; gone flat on the back); lying face down the
+  //      pack rides flush on the back. At m55 the pack is soft-cornered (a bag, not a sharp code box) standing too.
+  //   2. LEATHER HOLSTER (look3 48:25: the black hip holster on the black cassock read as a pocket — look rule): a loadout `pistol` slot with no
+  //      `color` of its own draws its pouch in tan leather (#7a5434) with a darker belt loop, so the grip + pouch read as a holster on any garment.
+  //   3. POSE ride_hip45 (the child on the hip at m55, see below).
+  {
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const bp0 = BODY.backpack;
+    if (bp0 && !bp0._e45f) {
+      BODY.backpack = {
+        ...bp0, _e45f: true,
+        draw: (o, J, a, st, F) => {
+          const u = J.up;
+          if (!F || !F.m55 || J.view === "front") return bp0.draw(o, J, a, st, F);
+          const perp = [-u[1], u[0]], side = J.view === "side", back = mul(perp, -1);
+          const c = add(lerpP(J.sh, J.hip, 0.36), mul(u, -((st && st.sec && st.sec.bob) || 0))), tilt = clamp((0.77 - Math.abs(u[1])) / 0.37, 0, 1); // 0 = upright-ish … 1 = flat
+          // a soft-cornered pack (rounded, a bag — never a sharp code box); same place and size as the old box
+          const quad = (cc, hw, hh) => { const r = Math.min(2.4, hw * 0.45, hh * 0.45), Q = (x, y) => add(add(cc, mul(perp, x)), mul(u, y)); return `M${P(Q(-hw + r, hh))} L${P(Q(hw - r, hh))} Q${P(Q(hw, hh))} ${P(Q(hw, hh - r))} L${P(Q(hw, -hh + r))} Q${P(Q(hw, -hh))} ${P(Q(hw - r, -hh))} L${P(Q(-hw + r, -hh))} Q${P(Q(-hw, -hh))} ${P(Q(-hw, -hh + r))} L${P(Q(-hw, hh - r))} Q${P(Q(-hw, hh))} ${P(Q(-hw + r, hh))} Z`; };
+          if (tilt <= 0) { o.st.setAttribute("d", ""); o.box.setAttribute("d", side ? quad(add(c, mul(perp, -9.4)), 4.6, 7.4) : quad(c, 7, 7.6)); return; }
+          o.st.setAttribute("d", "");
+          if (!side) { o.box.setAttribute("d", tilt > 0.5 ? "" : quad(c, 7 * (1 - tilt), 7.6)); return; } // back / 3-4 view lying: the pack is under the body
+          if (back[1] > 0.2) { // the back faces the ground: the pack goes under the body
+            const k = 1 - tilt; if (k < 0.08) { o.box.setAttribute("d", ""); return; }
+            o.box.setAttribute("d", quad(add(c, mul(perp, -(4.8 + 4.6 * k))), 4.6 * k, 7.4)); return;
+          }
+          o.box.setAttribute("d", quad(add(c, mul(perp, -(9.4 - 3.2 * tilt))), 4.6 - 1.2 * tilt, 7.4)); // face down: flush on the back
+        },
+      };
+    }
+    // 3. CHILD ON THE HIP (look3 29:56, Bea on Imogen: the near shin folded back under a forward thigh read as a pink zig-zag): pose
+    //    `ride_hip45` — astride her hip seen side-on, the front leg's thigh forward-down round her belly, the back leg's thigh back round her
+    //    back, both shins hanging down (a clean "A" round her waist). The stage's hip carry uses it at motion ≥ 55 (`ride_hip` below).
+    if (!POSE.ride_hip45) POSE.ride_hip45 = () => ({ lean: -2, ht: -6, legs: [{ a: 52, k: 66 }, { a: -38, k: -50 }], arms: [{ a: 6, e: 64 }, { a: 150, e: 40 }] });
+    const lo0 = BODY.loadout;
+    if (lo0 && !lo0._e45f) {
+      BODY.loadout = {
+        ...lo0, _e45f: true,
+        draw: (o, J, a, st, F) => {
+          const r = lo0.draw(o, J, a, st, F);
+          if (F && F.m55 && o.E) for (const E of o.E) {
+            const p = E.p; if (!p || !p.pouch || E.s.color || p._e45f === p.pouch) continue;
+            p.pouch.setAttribute("fill", "#7a5434"); if (p.clip) { p.clip.setAttribute("stroke", "#3e2a19"); p.clip.setAttribute("stroke-width", 1); }
+            p._e45f = p.pouch;
+          }
+          return r;
+        },
+      };
+    }
   }
 
 })();

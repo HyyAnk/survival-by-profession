@@ -490,6 +490,24 @@ Built on branch `e042-engine` for `H2-E042` (`Outlaw Biker`); 100 % opt-in (new 
   episode (no engine): seamless `bridge_chapel_gone` twin (bridge only, colour-matched), hinge `interior` on every dark closed door of
   plates_meta, pew occluders on the nave camera (`h2/_engine_D/`). Gated: only motion-55 stages (E045) and E045-kit objects change.
 
+## H2-E045 pass F (2026-12-06) — systemic look fixes from look3 (packs on the lying, leather holster, timber bridge towers, rope fade, sooted votives, fire glow)
+- One line: motion ≥ 55 (stage hook `e045f_m55` marks each figure `F.m55`; rig `99zw_e045f_items.js`): body `backpack` soft-cornered and slid
+  under a body lying on its back (flush on the back face down) · loadout `pistol` slot without `color` = tan leather pouch (no "pocket" on a
+  dark garment) (cast-items.md "H2-E045 pass F") · `suspension_bridge` towers drawn as weathered timber (faces, cap, grain, iron band) ·
+  burnt `candle_field` = sooted dark votives, no white · every motion-30 fire sheet (`fuel_sheet` ignite, `path_fire`) gets a blurred,
+  screen-blended glow layer under its fringes and a lighter outline (set-pieces.md) · church_bell `rope.fade: { y, len }` (any level, opt-in):
+  the rope fades in out of a vault at y. No new motion level (only E045 runs m55; older shots unchanged). Episode data (`h2/_engine_F/`):
+  `bridge_chapel` / `bridge_chapel_gone` soft vault shadow in the porch arch top (`vault_shade.py`, backups `plates_pre/`).
+- Checked, not engine: the nave_lit seated crowd — the pew-back occluders (fg/nave_lit.json `pew_*`) do cut it, but the plate's left-block pews
+  are painted ≈ 0.78 of the plate ground's scale and the members' feet sat on the pew rails → shot-level `scale: 0.78` + feet to the pew back's
+  bottom edge (`_engine_F/pew_reseat.py`). The 10-px black band at 14:25 = the last frame of the day card's wipe (`dayCard` clip-path inset
+  ending at t + 1.5 s), not the plate.
+- Follow-ups (same pass): hip carry at m55 rides pose `ride_hip45` (clean straddle, no folded shin) · a lying `surplice` lies flat along the
+  body at m55 (cast-items.md) · `sacristy` / `sacristy_candle` plates_meta: bench seat top re-measured 642 (was 594 = the back-rest), spot
+  `bench_seat` [960, 643]. Checked: chained `go` legs 0–0.12 s apart follow on in the raw engine, the fuse-takes compile and the build view
+  (checkPlan) — not reproduced; the only fold rule is fuse-takes' "first nudge-back folded into the next move" (a dead one's first leg in a
+  fused shot ending within 0.4 figure heights of where it stands, the next leg < 0.15 s after it).
+
 ## H2-E045 pass E (2026-12-06) — systemic look fixes from look2 (painted doorways, soft billows, thin crowd rims, bell tint)
 - One line: hinge `interior.paint` (painted room: perspective planes, light pool, joints, grain; `vp` / `depth` / `square` / `reach`) + door
   `arch { spring, kind }` (leaf + opening cut to the arch) (set-pieces.md "A door that opens onto a room") · room_smoke soft billows (no outline,

@@ -133,6 +133,27 @@
 
     // ---------------------------------------------------------------- draw
     const P = (parent, attrs) => el("path", Object.assign({ fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" }, attrs || {}), parent);
+    // H2-E045 pass F (look3 45:26–45:51, motion ≥ 55): the towers were flat grey code boxes. Now weathered timber: each post a lit front face +
+    // a darker side face, a cap block, two grain lines and an iron band under the top; the cross beam with its shadowed underside.
+    const tw55Make = (parent) => { const g = el("g", {}, parent); return { side: P(g, { fill: "#3f2d1f", stroke: INK }), face: P(g, { fill: "#6e5238", stroke: INK }), grain: P(g, { stroke: "#3a2a1c", opacity: 0.75 }), band: P(g, { stroke: "#23262a" }), cap: P(g, { fill: "#4f3a28", stroke: INK }) }; };
+    const tw55Draw = (T, R0, G, u, W2, lw) => {
+      const F = frame(G, u), pw = 0.14 * F.V, sd = 0.75 * pw, sk = -0.3 * pw, Q = (pts) => "M" + pts.map(P2).join(" L") + " Z ";
+      let face = "", side = "", grain = "", band = "", cap = "";
+      for (const w of [-W2, W2]) {
+        const a = deckPt(R0, u, w, -0.6), b = deckPt(R0, u, w, G.Ht + 0.3);
+        face += Q([[a[0] - pw, a[1]], [b[0] - pw, b[1]], [b[0] + pw, b[1]], [a[0] + pw, a[1]]]);
+        side += Q([[a[0] + pw, a[1]], [b[0] + pw, b[1]], [b[0] + pw + sd, b[1] + sk], [a[0] + pw + sd, a[1] + sk]]);
+        for (const fx of [-0.42, 0.3]) { const x0 = a[0] + fx * pw, x1 = b[0] + fx * pw, my = (a[1] + b[1]) / 2; grain += `M${P2([x0, a[1] - 0.15 * (a[1] - b[1])])} Q${P2([(x0 + x1) / 2 + 0.18 * pw * Math.sign(fx), my])} ${P2([x1, b[1] + 0.25 * (a[1] - b[1])])} `; }
+        const by = b[1] + 1.6 * pw; band += `M${P2([b[0] - pw, by])} L${P2([b[0] + pw + sd, by + sk])} `;
+        cap += Q([[b[0] - 1.3 * pw, b[1]], [b[0] - 1.1 * pw, b[1] - 0.7 * pw], [b[0] + 1.1 * pw + sd, b[1] - 0.7 * pw + sk], [b[0] + 1.3 * pw + sd, b[1] + sk]]);
+      }
+      const c0 = deckPt(R0, u, -W2, G.Ht), c1 = deckPt(R0, u, W2, G.Ht), bw = 0.8 * pw;
+      side += Q([[c0[0], c0[1] + bw], [c1[0], c1[1] + bw], [c1[0], c1[1] + 1.7 * bw], [c0[0], c0[1] + 1.7 * bw]]);
+      face += Q([[c0[0], c0[1] - bw], [c1[0], c1[1] - bw], [c1[0], c1[1] + bw], [c0[0], c0[1] + bw]]);
+      grain += `M${P2([c0[0], c0[1] - 0.1 * bw])} L${P2([c1[0], c1[1] - 0.1 * bw])} `;
+      T.face.setAttribute("d", face); T.side.setAttribute("d", side); T.grain.setAttribute("d", grain); T.band.setAttribute("d", band); T.cap.setAttribute("d", cap);
+      const k = lw(1.3); T.face.setAttribute("stroke-width", k); T.side.setAttribute("stroke-width", k); T.cap.setAttribute("stroke-width", k); T.grain.setAttribute("stroke-width", lw(0.6)); T.band.setAttribute("stroke-width", lw(1.6));
+    };
     OBJ.suspension_bridge = {
       make(g, o, id) {
         const S = o._stage, E = { G: el("g", {}, g), uid: String(id).replace(/[^a-zA-Z0-9_-]/g, "") + "sb" }, steel = o.steel || "#2b3236", wood = o.color || "#7d6143";
@@ -144,6 +165,7 @@
         const defs = el("defs", {}, E.G), cr = el("clipPath", { id: E.uid + "gz" }, defs); el("rect", { x: -4000, y: -4000, width: 10000, height: 4000 + (o.gorge ?? 1180) }, cr);
         E.W = el("g", { "clip-path": `url(#${E.uid}gz)` }, E.G);
         E.towF = P(E.W, { fill: "#4b5257", stroke: INK, "stroke-width": 1.4 });
+        if (S && S.m55) E.t55F = tw55Make(E.W); // H2-E045 pass F: drawn timber towers (motion ≥ 55)
         E.cabF = P(E.W, { stroke: steel, "stroke-width": 1.6 }); E.hanF = P(E.W, { stroke: steel, "stroke-width": 0.9, opacity: 0.85 });
         E.side = P(E.W, { fill: "#3a2d22", stroke: INK, "stroke-width": 1.1 });
         E.deck = P(E.W, { fill: wood, stroke: INK, "stroke-width": 1.4 });
@@ -153,6 +175,7 @@
         if (o.railsFront && S && S.front) { E.nearG = el("g", { "clip-path": `url(#${E.uid}gz)` }, null); S.front.appendChild(E.nearG); }
         E.cabN = P(E.nearG, { stroke: steel, "stroke-width": 2.2 }); E.hanN = P(E.nearG, { stroke: steel, "stroke-width": 1.1 });
         E.towN = P(E.nearG, { fill: "#4b5257", stroke: INK, "stroke-width": 1.6 });
+        if (S && S.m55) E.t55N = tw55Make(E.nearG);
         E.spark = P(E.G, { stroke: "#ffe27a", "stroke-width": 2.2 }); E.flash = P(E.G, { fill: "#fff8dc", stroke: "none", opacity: 0.85 });
         return E;
       },
@@ -186,7 +209,8 @@
         // towers: two posts + a cross beam at each end (fixed)
         if (o.towers !== false) {
           const R0 = REST0({ ...St, sn: [] }), tw = (u) => { const F = frame(G, u), pw = 0.14 * F.V; let d = ""; for (const w of [-W2, W2]) { const a = deckPt(R0, u, w, -0.6), b = deckPt(R0, u, w, G.Ht + 0.3); d += `M${f1(a[0] - pw)},${f1(a[1])} L${f1(b[0] - pw)},${f1(b[1])} L${f1(b[0] + pw)},${f1(b[1])} L${f1(a[0] + pw)},${f1(a[1])} Z `; } const c0 = deckPt(R0, u, -W2, G.Ht), c1 = deckPt(R0, u, W2, G.Ht); d += `M${f1(c0[0])},${f1(c0[1] - pw)} L${f1(c1[0])},${f1(c1[1] - pw)} L${f1(c1[0])},${f1(c1[1] + pw)} L${f1(c0[0])},${f1(c0[1] + pw)} Z`; return d; };
-          E.towF.setAttribute("d", tw(1)); E.towN.setAttribute("d", tw(0));
+          if (E.t55F) { tw55Draw(E.t55F, R0, G, 1, W2, lw); tw55Draw(E.t55N, R0, G, 0, W2, lw); E.towF.setAttribute("d", ""); E.towN.setAttribute("d", ""); }
+          else { E.towF.setAttribute("d", tw(1)); E.towN.setAttribute("d", tw(0)); }
         }
         // sparks + a white flash where a cable parts (0.35 s)
         let sp = "", fl = "";
