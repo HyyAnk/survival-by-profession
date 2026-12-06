@@ -3646,3 +3646,10 @@ surging up the two curving ramps: one sea per ramp) instead of the straight quad
 0.7 }` on the thrower + a small `fire { x, y, w: 6, h: 10, at: <landing>, until: <catch> }` at the rest spot ("it just burns a moment") +
 the wax `fuel_sheet` with `ignite: { at: <landing + 1–1.5 s>, from: <rest spot>, speed: 40–80 (slow, then it runs) }`. Demo
 `h2/_engine_B/b_candle.json`.
+
+## H2-E044 pass A — stairwell / ash `well_drop`, floor stretchers, mattress target, 1942 bronze plaque (2026-12-06, no motion level, opt-in)
+Module `channel/h2/src/stage/99zv_e044a_steps.js`.
+- **OBJ `well_drop`** `{ id?, prop: "<prop>" | { type, … }, from: [x, y], to: [x, y], at, dur? (1.6), s0?, s1? (0.18), spin? (420), railHit?: number | bool, puff?: "ash" | "smoke" | false, vanish?: bool }` — spinning perspective-shrinking drop (`s0 → s1` under gravity) for deep stairwells and multi-storey drops. `railHit: 0.28` (or `true`) adds a stair-rail clang deflection + sparks + `grate-clang` foley mid-fall; `puff: "ash"` raises a dark charcoal soot plume and leaves the tiny prop lying in the ash (`vanish: false`), while `puff: "smoke"` swallows the prop into smoke (`vanish: true`).
+- **OBJ `stretcher_floor`** `{ id?, x, y, s?, face? (1 | -1), angle? (0), rider?: "<actor>", blanket?: color | false ("#4b535d"), pillow?: color | false, color? ("#5e6b54"), pole? ("#8a9198") }` — static collapsible canvas-and-pole floor stretcher on stirrup feet; automatically seats `rider` supine (`lie_back`, tired expression) between the back pole/pillow and the front pole/blanket cover (`sh_s3_088`).
+- **OBJ `mattress_roll`** `{ id?, x, y, s?, face?, hits?: [t…] }` — strapped upright shelter mattress drill target with chalked X, rocking & puffing dust on jabs (see `fights-combat.md` "H2-E044 pass A").
+- **OBJ `plaque`** `{ id?, x?, y?, w? (360), h? (150), quad?: [tl, tr, br, bl], lines: string | string[], color? ("#364b3f"), rim? ("#587363"), textColor? ("#c3d4c7"), rivets?: bool, verdigris?: bool }` — bevelled green-patinated 1942 cast-bronze shelter plaque (`Public Shelter No. 2 / 1942`), flat or homography-mapped to a measured `quad`.

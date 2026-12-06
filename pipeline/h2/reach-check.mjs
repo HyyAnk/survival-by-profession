@@ -40,7 +40,7 @@ let shots = args.file ? expandTakes(readJson(path.resolve(dir, args.file)).shots
 if (args.shots) { const w = new Set(String(args.shots).split(",")); shots = shots.filter((s) => w.has(s.id)); }
 shots = collapseTakes(shots).filter((s) => s.stage && s.stage.look !== "recap" && (JSON.stringify(s.stage).match(/"(strike|combo|pole_hold|fend|pin|trip|takedown|clinch)"/) || (s.stage.objects || []).some((o) => o.type === "gunfire" && (o.turn === false || (args.guns && o.target)))));
 const MAXGAP = Number(args.gap ?? 6);
-const TIP = { halligan: 34, fire_axe: 34, ice_axe: 30, cake_knife: 20.2, pruning_shears: 7.4, pry_bar: 33, crowbar: 33, wheel_brace: 32, wheel_brace_l: 26, light_clamp: 26, light_pole: 150, boat_hook: 150, sling_shackle: 33, weeder_wand: 40, catch_pole: 86, hedge_slasher: 46, spade: 46, bike_chain: 36 }; // + H2-E020 v05 (pole poses name their own reachTip) // rig units a held tool reaches past the fist (H2_SHOT_GUIDE crowbar)
+const TIP = { halligan: 34, fire_axe: 34, ice_axe: 30, felling_axe: 36, pickaxe: 44, bread_knife: 19, cake_knife: 20.2, pruning_shears: 7.4, pry_bar: 33, crowbar: 33, wheel_brace: 32, wheel_brace_l: 26, light_clamp: 26, light_pole: 150, boat_hook: 150, ranging_pole: 105, sling_shackle: 33, weeder_wand: 40, catch_pole: 86, hedge_slasher: 46, spade: 46, bike_chain: 36 }; // + H2-E020 v05 (pole poses name their own reachTip) // rig units a held tool reaches past the fist (H2_SHOT_GUIDE crowbar)
 const HEAD_R = 9.5;
 let blows = 0;
 
@@ -172,7 +172,7 @@ for (const s of shots) {
     // a held tool: its known length, else the smear `tip` the shot gives the swing
     // H2-E023 (2026-10-31): a staff_* pose names its striking end itself (`reachTip`, − = the back end)
     const P0 = K.pose && ctx.H2.POSE[K.pose] ? ctx.H2.POSE[K.pose]() : null, rt = P0 ? P0.reachTip : null;
-    const hkE4 = prop === "boat_hook" && ctx.H2.MATRIX && ctx.H2.MATRIX.hookLen ? ctx.H2.MATRIX.hookLen(A.cur.prop) : null; // H2-E043 pass E4: a `len` boat hook
+    const hkE4 = (prop === "boat_hook" || prop === "ranging_pole") && ctx.H2.MATRIX && ctx.H2.MATRIX.hookLen ? ctx.H2.MATRIX.hookLen(A.cur.prop) : null; // H2-E043 pass E4 / E044A: `boat_hook` len & `ranging_pole` (105 / short 68)
     const tl = rt ?? hkE4 ?? TIP[prop] ?? (prop ? K.tip : null);
     // H2-E029 CQB kit: a blow by one hand (strike / hit `hand`, or a CQB pose's striking hand) reaches only with THAT hand and its own
     // tool: a held combat_knife's real point (short / long), else the pose's reachTip (the club along the gun)
