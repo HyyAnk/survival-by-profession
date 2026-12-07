@@ -1806,6 +1806,68 @@ A `hinge` on a door painted CLOSED used to fill the opening with a flat colour (
     swing with the leaf nor show as dark slab corners. E045 data: `recon_chapel.chapel_door` `arch { spring 0.23 }`, every interior `paint`,
     bronze double doors `vp` + `square`, sacristy rooms `#211b15` (scripts `episodes/H2-E045_…/h2/_engine_E/paint_doors.mjs`, `door_fixes.mjs`).
 
+## H2-E045 pass G (2026-12-07): grates and code-drawn leaves — `swing_leaf`; hinge `gap` / `follow`
+No motion level; opt-in names / keys (engine `99zz_e045g_doors.js`). Which tool:
+| The thing | Build it with |
+|---|---|
+| a door / gate / hatch PAINTED on the plate (closed or open) | `hinge { door }` (core "Doors that move") — unchanged |
+| a grate / barred gate / iron or plank door that is NOT painted (painted open arch, an empty doorway, a grate in front of the camera) | `swing_leaf` |
+| a painted leaf opened "a hand's width" / a crack someone looks through | `hinge { door, open: 0.1, gap: "hand" }` |
+
+### `swing_leaf` — a code-drawn hinged leaf
+```json
+{ "type": "swing_leaf", "id": "grate", "quad": [[560, 470], [860, 470], [860, 890], [560, 890]], "hinge": "left", "swing": "in",
+  "look": "bars", "spikes": true, "push": { "by": "you", "dur": 0.75, "to": 0.92 } }
+{ "type": "swing_leaf", "id": "irondoor", "door": "cellar_arch", "open": [[0, 0], [0.4, 0.07], [0.62, 0]], "shake": [[0.4, 0.35, 2.2]] }
+{ "type": "swing_leaf", "id": "grate_l", "quad": [...], "hinge": "left", "locked": [[0.35, 0.7], [1.55, 0.8]] }
+```
+- Where: `quad` = the CLOSED leaf `[tl, tr, br, bl]` in stage px (bottom corners on the floor), or `door` = a plates_meta door (below).
+  `hinge` `left | right | top | bottom` (default the door's / left), `swing` `in` (away from the camera, default) | `out` (toward it), `dir` ±1
+  forces the sense.
+- Look (style v4.1, one solid colour, ink edges, no small details): `look` `bars` (frame + n vertical bars + `rails` [0.5]; `bars` n (from
+  the shape), `bar` (0.018), `frame` (0.05), `spikes: true` = pointed finials) · `grille` (bars + 3 rails) · `iron` (plate, raised border,
+  two straps) · `planks` (plank seams, two battens, a Z brace — `brace: false`); `color` (bars #2d3033, iron #3b3d3e, planks #6b4a2e — the
+  shot's `tint` is mixed in unless `tint: false`); `latch: false`; `thick` (0.05 of the height: the edge face seen when it turns). An `arch`
+  on the door cuts the leaf to it.
+- Motion: `open` `[[t, 0..2]]` or a number (0 shut, 1 = 90°, 2 = flat back against the wall; eased between keys) · `push: { by?: actor key
+  (its first push / shove / kick pose + 0.2 s when `at` is missing), at?, dur? (0.7), to? (0.85), settle? (true: a small swing back and
+  forth at the end) }` — the eased shove; keep the actor's own `pose: "push"` step · `locked: [[at, dur, amp?]] | true` — rattles against
+  its latch (a jolt of 1–2 % + a side judder) and never opens; `locked: true` with a `push` = the push only rattles · `shake: [[at, dur,
+  amp]]` (judder) · `at` / `until`.
+- Depth: the leaf sorts with the actors at its MOVING foot line (the middle of its bottom edge; `z` fixes it): someone behind the closed bars
+  shows between them, someone walking through the open gate passes in front of the swung leaf. `inside: true | colour` paints the dark
+  opening behind the leaf (an empty doorway in a wall; not needed when the plate paints the opening dark). `cuts: ["<fg id>"]` masks those
+  occluders inside the closed quad while it is open (an occluder that holds something painted in the doorway).
+- Perspective: with no measured `open` corners the quad is lifted to 3-D from the plate's ground scale at its foot and turned about the
+  hinge edge — `ground: "<grounds id>"` when it stands on a stair / another ground, `horizon` / `vp` (960) / `focal` (1700) to override, `foot`
+  = the ground line under a RAISED leaf (a hatch up a wall: the leaf is above that line). With measured `open` corners (door `open` or
+  `open_quad`) it runs on the plate-door ellipse.
+- Foley (automatic, `H2Stage.E045G.events`): opening = `door-open-metal` (bars / iron) / `door-open` (planks) + a hinge `cp-creak` on a
+  push or a slow opening, `grate-clang` when a pushed grate reaches its stop, shut = `door-close` / `door-slam(-metal)` (< 0.35 s), every
+  0.6 s of `locked` = `lk-gate-rattle` / `lk-rattle`, each `shake` = `cp-rattle-metal` / `cp-creak`.
+- Measuring a leaf into a PAINTED OPEN doorway / arch (no leaf painted): `python pipeline/h2/plate_zoom.py h2/plates/<plate>.jpg x0,y0,x1,y1
+  out.png --step 10 [--quad …]` → `plates_meta[plate].doors.<name> = { kind: "leaf", quad: the opening [tl, tr, br, bl] (bottom = the
+  threshold), hinge, painted: "none", swing, ground?, foot?, arch?: { spring, kind } (a round / pointed head), leaf_look?: "iron" | "bars" |
+  "planks" | "grille", leaf?: { color, … any swing_leaf look key } }`; then `swing_leaf { door: "<name>" }`. `painted: "none"` is for
+  swing_leaf only (a `hinge` on it would move a copy of the dark opening). Every light twin of the place that uses it gets the same entry.
+  E045: `conduit_night.doors.cellar_arch` (quad [[158,166],[296,170],[296,385],[158,386]], hinge right, swing out, `ground: "cellar_stair"`,
+  iron #2c2e2f). A door PAINTED closed stays a `hinge` (measured like any plate door; `interior.paint` for the room behind): E045
+  `morrow_fell.doors.granary_hatch` (plank hatch up on the stilts, swing out) and `cellar_door` (the cheese cellar = the plank door by
+  `house_door`).
+- Demo `episodes/H2-E045_parish-priest-shrine_zombie/h2/_engine_G/g_demo.json` (`G1_grate` push open, `G1_locked`, `G3_cellar` shoved from
+  inside, `G3_cellar_open`, `G3_granary`, `G3_cheese`).
+
+### hinge `gap` / `follow` — a readable slit, occluders that move with the leaf
+- `hinge { door, open: [[t0, 0], [t1, 0.1]], gap: "hand" | "head" | "body" | px, gapAt? (0.1) }` — at `open` = `gapAt` the free edge stands
+  `gap` px off its closed place (hand 0.16 / head 0.26 / body 0.42 of a figure's height at the door's foot). A head-on leaf moves its free
+  edge only by W (1 − cos θ), so open 0.08–0.1 used to show no slit at all. The angle is remapped continuously (0 → 0, `gapAt` → the slit,
+  1 = 90° unchanged); nothing changes when the leaf already opens wider than `gap` there.
+- `follow: true` (implied by `gap`; `follow: false` with `gap` keeps the motion-51 cut only) — the plate occluders that hold the painted
+  leaf (named `cuts`, else the ones in the door's plane: |z − door z| ≤ `cutZ` 40, overlapping the quad) lose their part inside the closed
+  quad while the leaf is open (also below motion 51) and a copy of that part rides the leaf's corners AT THE OCCLUDER'S OWN z. Whoever stands
+  in the slit (feet just behind the door's z) shows through it; the leaf — closed part and swung part — still hides what is behind it.
+- E045 P6: `G2_before` (open 0.1, no gap: the abbess is hidden) vs `G2_gap` (`gap: "hand"`: her face in the slit).
+
 ## H2-E037 engine pass C2 (2026-11-19): a painted thing that moves — plate_patch `move` + `ride`
 A piece cut from a plate travels over a clean plate (a parade float rolling down the street). Any motion level; no `move` = unchanged.
 - The shot's `plate` = a plate-locked twin painted WITHOUT the thing (`parade_route_night_empty`); `fgOff: ["<its occluder id>"]` when

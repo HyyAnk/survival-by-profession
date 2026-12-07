@@ -763,6 +763,15 @@ function runShot(s) {
       add("loupe", e.g, at, e.vol ?? 0.5, e.why, e.key, { pan: Number.isFinite(e.x) ? panOf(e.x, camAt(at)) * 0.5 : 0, dist: 0, room: false });
     }
   }
+  // ---- H2-E045 pass G (2026-12-07, no motion level): swing_leaf — a grate / iron / plank leaf swung open (creak, the stop clang), shut /
+  // slammed, rattling locked against its latch, shaken (H2Stage.E045G.events; existing kit groups door-* / grate-clang / lk-* / cp-*)
+  if (H2Stage.E045G && H2Stage.E045G.events) {
+    let ev = []; try { ev = H2Stage.E045G.events(S) || []; } catch (e) { ev = []; }
+    for (const e of ev) {
+      const at = toShot(e.T); if (!Number.isFinite(at) || at < 0 || at > dur) continue;
+      add("door", e.g, at, e.vol ?? 0.6, e.why, e.key || `e045g_${e.g}_${e.T.toFixed(2)}`, { pan: Number.isFinite(e.x) ? panOf(e.x, camAt(at)) : 0, room: indoor });
+    }
+  }
   // ---- H2-E044 pass A (2026-12-06, no motion level): planted ranging-pole catch & drop, mattress drill jabs, stairwell/ash drops,
   // brick-hole step, hand bandage unwind, escalator stair_slide & end-over-end shaft tumbles (H2Stage.E044A.events)
   if (H2Stage.E044A && H2Stage.E044A.events) {
