@@ -1606,6 +1606,7 @@ spot flares up, roars, then burns lower; heavy black smoke rolls off the burning
 - **The herd caught**: crowd `kill: { fire: "<fuel_sheet id>", frac? (1), style? ("mix"), fall?, jitter? (0.25), fx? }` — each member drops
   the moment the fire front reaches its feet (a dry puff, eyes closed, lies still; cartoon, never gory); members never on the sheet live.
   Works with a moving crowd (the herd running into it). `OBJ.fuel_sheet.ignAt(o, x, y)` = when the fire reaches that point (null = never).
+- **Seen from above** (a plan-view plate): `view: "top"` on the fuel_sheet / path_fire — "Top-down fire (H2-E045 pass I)" below.
 - **Painted fire (motion 13, H2-E036 fix pass 2026-11-16, stage.js `F13`)**: the ignite flames and every `fire` object (not `gas`) are drawn
   as real cartoon fire instead of single orange triangles — each flame = 2–4 licking tongues of varied height, each flickering and swaying
   on its own, a dark-red → orange → yellow gradient with a thin red outline, an inner orange tongue, a soft blurred pale-yellow core and a
@@ -3758,6 +3759,49 @@ surging up the two curving ramps: one sea per ramp) instead of the straight quad
 0.7 }` on the thrower + a small `fire { x, y, w: 6, h: 10, at: <landing>, until: <catch> }` at the rest spot ("it just burns a moment") +
 the wax `fuel_sheet` with `ignite: { at: <landing + 1–1.5 s>, from: <rest spot>, speed: 40–80 (slow, then it runs) }`. Demo
 `h2/_engine_B/b_candle.json`.
+
+## Top-down fire (H2-E045 pass I, 2026-12-07, no motion level, opt-in)
+Module `channel/h2/src/stage/99zy_e045i_topfire.js`. Demo `episodes/H2-E045_parish-priest-shrine_zombie/h2/_engine_I/i_topfire.json`
+(Day 27 MK1 seen from the bell chamber: sh_s4_064 / 065 / 069 on `tower_down_dusk`). The old `fuel_sheet` / `path_fire` flames are rows
+of upright tongues for a side / three-quarter camera; from straight above they read as scattered flame stickers. For a plan-view plate
+(`plates_meta.topdown`, a camera looking down from a tower, a roof, a drone) write the fire with **`view: "top"`**:
+
+- **`fuel_sheet { …, view: "top", top?: { … } }`** and **`path_fire { …, view: "top", top?: { … } }`** (every path sheet of it; same
+  `paths` / `width` / `from` / `at` / `speed` / `h`) — the wet film stays as before; the fire is drawn in plan view: a **continuous
+  burning bed** of overlapping cells, each lit when the front reaches it (flare ≈ 0.25 s, roar, then down to `low` over `burn` s), **flame
+  tongues seen from above** (lobed radial flicker: a hot white-yellow core, orange, a red-orange body and a **dark-red rim** round the
+  sheet's outside edge), the **bright advancing front** (white-hot cells at the front), **char** spreading behind it with glowing specks,
+  a **glow** spilling onto the floor round the fire (screen-blended, blurred), the **walls** you name lit by it, **embers** spiralling up
+  and out, and **smoke puffs** that grow, drift and thin as they rise toward the lens.
+- `ignite.edge: [[x, y], …]` (fuel_sheet, view top) — the front starts along that line (the wax lit along a wall) instead of the point
+  `ignite.from`. `persp` defaults to **1** in view top (the spread is not foreshortened); `ignAt` follows both, so every crowd / crowd_sea
+  `kill: { fire }` stays in step with the drawn front.
+- `top` keys (all optional): `size` (1.3: cell radius × the figure height × 0.42 × `ignite.h`), `r` (px: a fixed cell radius instead),
+  `gap` (1.0: cell spacing ÷ radius), `max` (420 cells a sheet), `ragged` (0.18 s: jitter of the front), `low` (0.5), `burn` (s, `ignite.burn`
+  or 5), `lean` ([0, −0.3]: tongue lean in cell radii, up the frame = away from a camera tilted forward), `wind` (number or [x, y]: extra
+  lean; default from `ignite.wind`), `flicker` (1), `flames` ("under" = the tongues lie under the crowd seas so the burning bodies read
+  on the bed — default; "over" = sorted with the figures, over them, under a near occluder), `under: false` (do not move the floor layer
+  under the crowd seas), `glow` (false = off), `glowAlpha` (0.8), `spill` (px blur, 1.4 × cell radius), `walls` ([[poly], …]: cliff
+  faces / walls lit by the fire, light falling off with distance), `wallAlpha` (0.5), `wallSpill` (px), `smoke` (default `ignite.smoke`;
+  `{ n, dens (0.5), life (3.4 s), grow (2.4), wind [x, y] px/s, color, under }` or false), `embers` (false | a count), colours `bed`,
+  `char`, `rim`, `outer`, `mid`, `core`, `glowColor`, `wallColor`, `z` (the flame / smoke band's sort depth, default the sheet's bottom).
+- **`crowd_sea` in a top fire** (automatic when its `kill.fire` names a view-top sheet; `view: "top"` or `kill.top: true` forces it,
+  `kill.top: false` keeps the old sink) — each member caught by the front **slumps** (knees give, 0.25 s), **tips over sideways**
+  (72–98°, accelerating, a small bounce) and **lies where it fell** with eyes closed, arms flung out, a flame of its own licking over the
+  torso for ≈ 2.5 s, sooting darker in three steps. Nobody vanishes (the old kill sank them a few px and removed them, which reads as a
+  pop from above); a surging member falls where the surge had carried it. Cartoon, never gory.
+- Smoke: give `smoke: false` on the sheet when a `smoke_path` already carries the column (065 / 069), or a light `top.smoke: { n: 18,
+  dens: 0.4 }` when nothing else smokes (064).
+- Cost: one path per layer (bed, char, rim, outer, mid, core, hot, embers) + ≤ 34 smoke circles + one blurred glow per sheet, like the
+  side-view fire; the fallen bodies are ≈ 20 paths per sea.
+
+```json
+{ "type": "path_fire", "id": "edge", "view": "top",
+  "top": { "smoke": { "n": 18, "dens": 0.4 }, "walls": [[[1140, 260], [1330, 260], [1330, 830], [1140, 830]]] },
+  "paths": [[[700, 800], [697, 560], [693, 300]], [[730, 772], [1125, 772]], [[742, 595], [1125, 595]], [[756, 431], [1090, 431]]],
+  "width": 4.6, "from": [700, 800], "at": -0.9, "speed": 260, "h": 1.05, "smoke": false, "burnt": true }
+```
+`H2Stage.E045I.topOf(o, S)` = the resolved `top` options of a sheet (null = side view).
 
 ## suspension_bridge riders (H2-E045 pass C, 2026-12-06, no motion level, opt-in)
 Module `channel/h2/src/stage/99zv_e045c_1bridge.js` (wraps `OBJ.suspension_bridge.seat`); demo `episodes/H2-E045_parish-priest-shrine_zombie/h2/_engine_C/c_bridge.json`.

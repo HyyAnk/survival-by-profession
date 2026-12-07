@@ -533,6 +533,22 @@ default, which waits for motion 56. Demo `episodes/H2-E045_parish-priest-shrine_
 - Church bell scale (left over from pass C), checked in the build view of p04 (sh_s4_053 / 068 / 072): every bell shot draws the PAINTED
   bell (`art` + `cover`, pass D/E), so it matches the plate. Nothing to fix.
 
+## H2-E045 pass I (2026-12-07) — top-down fire for mass kills (no motion level, opt-in)
+- Gap: MK1 (Day 27, the candle chapels, ~400 dead) seen from the bell chamber (sh_s4_064 / 065 / 069, plate `tower_down_dusk`) drew the
+  fire as scattered side-view flame blobs. New keys: `fuel_sheet` / `path_fire` **`view: "top"`** (+ `top: { … }`) = a plan-view fire —
+  continuous burning bed of overlapping cells lit by the spreading front (flare, roar, lower burn), tongues seen from above (lobed radial
+  flicker, hot core, dark-red rim round the sheet), white-hot front, char + glowing specks, blurred screen glow onto the floor and named
+  `walls`, embers, smoke puffs that grow and thin toward the lens; `ignite.edge` (a front starting along a line), `persp` 1 by default.
+  `crowd_sea` caught by a view-top sheet (automatic; `kill.top: false` = old) slumps, tips over sideways and LIES where it fell (eyes closed,
+  its own flame ≈ 2.5 s, soot in three steps) — never removed, so nobody pops from above.
+- Code `channel/h2/src/stage/99zy_e045i_topfire.js` (wraps `OBJ.fuel_sheet` make / draw / ignAt and `OBJ.crowd_sea` draw outermost; the
+  old drawing runs for every sheet / sea without the keys, no DOM added for them). `H2Stage.E045I.topOf`. Guide set-pieces.md "Top-down
+  fire (H2-E045 pass I)". Demo `episodes/H2-E045_parish-priest-shrine_zombie/h2/_engine_I/i_topfire.json` (preview tags `i_final`, `i_c`).
+- Proof: regress e029_pre, m2_e029, m3–m10_check, turn_pre, turn_pre2, m45_check + a new set `e045i_pre` (442 shots of H2-E045 / E044 /
+  E038 + E038 demos) all identical; h2-smoke 14/14.
+- Replacing the stand-in in H2-E045 (owner's call, the episode is rendered): add `"view": "top"` to the `path_fire` `edge` in sh_s4_064 /
+  065 / 069 and `edge2` in 069 (+ `top.walls` for the cliff face, `top.smoke` only in 064 where no `smoke_path` runs) → render patch.
+
 ## H2-E045 pass E (2026-12-06) — systemic look fixes from look2 (painted doorways, soft billows, thin crowd rims, bell tint)
 - One line: hinge `interior.paint` (painted room: perspective planes, light pool, joints, grain; `vp` / `depth` / `square` / `reach`) + door
   `arch { spring, kind }` (leaf + opening cut to the arch) (set-pieces.md "A door that opens onto a room") · room_smoke soft billows (no outline,
