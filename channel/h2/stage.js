@@ -83882,6 +83882,345 @@
     } });
   }
 
+  // ================================================================ H2-E045 ENGINE PASS I · TOP-DOWN FIRE (stage, 2026-12-07, no motion level: opt-in keys)
+  // Guide: pipeline/h2/guide/set-pieces.md "Top-down fire (H2-E045 pass I)"; docs/h2-engine-passes.md "H2-E045 pass I".
+  // The fuel_sheet / path_fire flames are drawn for a side / three-quarter camera (rows of upright tongues); seen from straight above
+  // (Day 27 MK1: the bell chamber looking down on the candle chapels) they read as scattered flame stickers. New OPT-IN keys:
+  //   fuel_sheet { view: "top", top?: { … } } and path_fire { view: "top", top?: { … } } (every path sheet of it) — the sheet keeps its
+  //     wet film (drawn by the old code with the flames taken out) and gets a PLAN-VIEW fire instead of the side-view one:
+  //     a continuous burning bed (overlapping cells, each lit when the front reaches it: a flare, a roar, then a lower burn), flame tongues
+  //     seen from above (lobed radial flicker, hot white-yellow core, orange, a dark-red rim on the outside of the sheet), the bright
+  //     advancing front, char behind it, a warm glow spilling onto the floor (and `walls`), drifting embers and soft smoke puffs that grow,
+  //     drift and thin as they rise toward the camera. `ignite.edge: [[x, y], …]` = the front starts along a line (a wall of fuel lit
+  //     along its edge) instead of the point `ignite.from`. persp defaults to 1 (plan view: no foreshortening of the spread).
+  //   crowd_sea { view: "top" } (automatic when its kill.fire names a top sheet; `kill.top: false` = old behaviour) — the dead caught by
+  //     the front SLUMP (knees give), TIP OVER sideways and LIE where they fell (eyes closed), sooting darker; nobody vanishes (the old
+  //     kill sank them a few px and removed them, which reads as a pop from above).
+  // Shots without these keys draw exactly as before (no DOM is added for them).
+  {
+    const E45 = (window.H2Stage && window.H2Stage.E045B) || {};
+    const E45I = {}; if (window.H2Stage) window.H2Stage.E045I = E45I;
+    const fI = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : 0).toString();
+    const hidI = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); } catch (e) { /* frozen */ } return v; };
+    const hzI = (s) => (hash(String(s)) % 100003) / 100003;
+    const smI = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const inPolyI = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const xi = P[i][0], yi = P[i][1], xj = P[j][0], yj = P[j][1]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / ((yj - yi) || 1e-9) + xi) c = !c; } return c; };
+    const bbI = (P) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of P) { a = Math.min(a, p[0]); b = Math.min(b, p[1]); c = Math.max(c, p[0]); d = Math.max(d, p[1]); } return [a, b, c, d]; };
+    const polyDI = (P) => (P && P.length ? "M" + P.map((p) => fI(p[0]) + "," + fI(p[1])).join("L") + "Z" : "M0,0");
+    const circI = (x, y, r) => `M${fI(x - r)},${fI(y)}a${fI(r)},${fI(r)} 0 1,0 ${fI(2 * r)},0a${fI(r)},${fI(r)} 0 1,0 ${fI(-2 * r)},0`;
+    const hexI = (c) => (/^#[0-9a-f]{6}$/i.test(String(c)) ? [1, 3, 5].map((i) => parseInt(String(c).slice(i, i + 2), 16)) : null);
+    const mixI = (a, b, k) => { const A = hexI(a), B = hexI(b); if (!A || !B || k <= 0.001) return a; return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * Math.min(1, k)).toString(16).padStart(2, "0")).join(""); };
+    const INKI = "#141414";
+
+    // ---------------------------------------------------------------- which sheets are top-down
+    function topOf(o, S) {
+      if (!o) return null;
+      if (o._top45i !== undefined) return o._top45i;
+      let T = null;
+      if (o.view === "top") T = { ...(o.top || {}) };
+      else if (S && o.id != null && String(o.id).includes("#")) {
+        const pid = String(o.id).slice(0, String(o.id).lastIndexOf("#")), pf = (S.objs || []).find((q) => q.o && q.o.type === "path_fire" && q.o.id === pid);
+        if (pf && pf.o.view === "top") { T = { ...(pf.o.top || {}) }; hidI(o, "view", "top"); if (o.persp == null) hidI(o, "persp", pf.o.persp ?? 1); }
+      }
+      return hidI(o, "_top45i", T);
+    }
+    // nearest point of a polyline under the sheet's persp metric (y distances ÷ persp)
+    function nearOnLine(L, p, k) {
+      let best = null, bd = 1e18;
+      for (let i = 0; i < L.length - 1 || (L.length === 1 && i === 0); i++) {
+        const a = L[i], b = L[i + 1] || L[i], ax = a[0], ay = a[1] / k, bx = b[0], by = b[1] / k, px = p[0], py = p[1] / k, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+        const u = l2 > 1e-9 ? clamp(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1) : 0, qx = ax + dx * u, qy = ay + dy * u, d = (px - qx) ** 2 + (py - qy) ** 2;
+        if (d < bd) { bd = d; best = [qx, qy * k]; }
+        if (L.length === 1) break;
+      }
+      return best;
+    }
+
+    // one flame cell seen from above: lobes round a hot core, tips flickering out and leaning
+    function lobe(cx, cy, R, n, ph, t, lx, ly, fr) {
+      let d = "";
+      const v = (j) => { const a = ph + (j + 0.5) * 6.2832 / n; return [cx + Math.cos(a) * R * 0.74 + lx * R * 0.25, cy + Math.sin(a) * R * 0.74 + ly * R * 0.25]; };
+      let p0 = v(0); d += `M${fI(p0[0])},${fI(p0[1])}`;
+      for (let j = 0; j < n; j++) {
+        const a = ph + (j + 1) * 6.2832 / n + 0.2 * Math.sin(t * 2.7 + j * 1.9 + ph), fl = 0.5 + 0.5 * Math.sin(t * fr * (1 + j * 0.13) + ph * 3 + j * 2.1);
+        const rt = R * (0.95 + 0.4 * fl) * 1.2, q = [cx + Math.cos(a) * rt + lx * R * (0.35 + 0.75 * fl), cy + Math.sin(a) * rt + ly * R * (0.35 + 0.75 * fl)], p1 = v(j + 1);
+        d += `Q${fI(q[0])},${fI(q[1])} ${fI(p1[0])},${fI(p1[1])}`;
+      }
+      return d + "Z";
+    }
+
+    // ---------------------------------------------------------------- fuel_sheet view "top"
+    const FS0 = OBJ.fuel_sheet;
+    if (FS0 && !FS0._e045i) {
+      const ign0 = FS0.ignAt;
+      const ignAt = (o, x, y) => {
+        if (!o || o.view !== "top") return ign0(o, x, y);
+        const I = o.ignite; if (!I) return null;
+        const k = o.persp ?? 1, prox = { ...o, persp: k };
+        if (Array.isArray(I.edge) && I.edge.length && Array.isArray(I.edge[0])) { const q = nearOnLine(I.edge, [x, y], k); prox.ignite = { ...I, from: q }; }
+        return ign0(prox, x, y);
+      };
+      // a sheet without its flames for the old drawing (wet film, sheen, edge): the flames are drawn here
+      const bare = (o) => { if (o._bare45i) return o._bare45i; const b = { ...o, ignite: undefined, persp: o.persp ?? 1 }; b._stage = o._stage; return hidI(o, "_bare45i", b); };
+
+      function cellsOf(o, S, T) {
+        const poly = o.poly, bb = bbI(poly), I = o.ignite || {};
+        const scl = (x, y) => { try { return S && S.plate ? scaleAt(S.plate, y, x) : 0.45; } catch (e) { return 0.45; } };
+        const rAt = (x, y) => (T.r != null ? T.r : Math.max(4, (I.h ?? 1) * 100 * scl(x, y) * 0.42 * (T.size ?? 1.3)));
+        const cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2, rAv = rAt(cx, cy);
+        let step = rAv * (T.gap ?? 1.0), out = [];
+        const maxN = T.max ?? 420, r = rng(hash("tf45i" + (o.id ?? "") + (o.seed ?? 0)));
+        for (let pass = 0; pass < 4; pass++) {
+          out = []; const rs = rng(hash("tf45i" + (o.id ?? "") + ":" + (o.seed ?? 0)));
+          let row = 0;
+          for (let y = bb[1] + step * 0.4; y <= bb[3]; y += step * 0.87, row++) {
+            for (let x = bb[0] + step * 0.4 + (row % 2 ? step * 0.5 : 0); x <= bb[2]; x += step) {
+              const jx = x + (rs() - 0.5) * step * 0.55, jy = y + (rs() - 0.5) * step * 0.5;
+              if (inPolyI(poly, jx, jy)) out.push([jx, jy]);
+            }
+          }
+          if (out.length <= maxN) break;
+          step *= Math.sqrt(out.length / maxN) * 1.02;
+        }
+        if (!out.length) { // a sliver: one cell per vertex mid
+          for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; out.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); }
+        }
+        const rag = T.ragged ?? 0.18, C = [];
+        for (const [x, y] of out) {
+          let ti = null; try { ti = ignAt(o, x, y); } catch (e) { ti = null; }
+          if (!Number.isFinite(ti)) continue;
+          const rc = Math.max(rAt(x, y), step * 0.62);
+          C.push({ x, y, r: rc, ti: ti + (r() - 0.5) * 2 * rag, ph: r() * 6.283, ph2: r() * 6.283, n: 6 + Math.floor(r() * 3), w: 0.85 + r() * 0.3 });
+        }
+        let t0 = Infinity; for (const c of C) t0 = Math.min(t0, c.ti);
+        return { C, bb, step, cx, cy, rAv, t0 };
+      }
+
+      function make(g, o, id) {
+        const S = o._stage, T = topOf(o, S);
+        if (!T) return FS0.make(g, o, id);
+        const E = { top45i: true, T };
+        E.base = FS0.make(g, bare(o), id); // the wet sheet as before, no flames
+        const I = o.ignite;
+        if (!I || !Array.isArray(o.poly) || o.poly.length < 3) return E;
+        const u = String(id || "tf").replace(/[^a-zA-Z0-9_-]/g, "") + "t45i", geo = cellsOf(o, S, T); Object.assign(E, geo);
+        const bb = geo.bb, pad = Math.max(80, geo.rAv * 6), reg = { filterUnits: "userSpaceOnUse", x: fI(bb[0] - pad), y: fI(bb[1] - pad), width: fI(bb[2] - bb[0] + 2 * pad), height: fI(bb[3] - bb[1] + 2 * pad) };
+        // the floor layer (behind the figures): glow spill, walls lit, char, the burning bed
+        const B = el("g", {}, g), defs = el("defs", {}, B); E.B = B;
+        el("path", { d: polyDI(o.poly) }, el("clipPath", { id: u + "p" }, defs));
+        const gb = el("filter", { id: u + "gb", ...reg }, defs); el("feGaussianBlur", { stdDeviation: fI(T.spill ?? geo.rAv * 1.4) }, gb);
+        const glowOn = T.glow !== false && I.glow !== false;
+        if (Array.isArray(T.walls) && T.walls.length && glowOn) {
+          const wb = el("filter", { id: u + "wb", filterUnits: "userSpaceOnUse", x: -400, y: -400, width: 2720, height: 1880 }, defs); el("feGaussianBlur", { stdDeviation: fI(T.wallSpill ?? geo.rAv * 3.2) }, wb);
+          el("path", { d: T.walls.map(polyDI).join(" ") }, el("clipPath", { id: u + "wc" }, defs));
+          E.walls = el("path", { d: "", fill: T.wallColor || "#ffa046", opacity: 0, filter: `url(#${u}wb)` }, el("g", { "clip-path": `url(#${u}wc)`, style: "mix-blend-mode:screen" }, B));
+        }
+        E.glow = glowOn ? el("path", { d: "", fill: T.glowColor || "#ff8a2a", opacity: 0, filter: `url(#${u}gb)`, style: "mix-blend-mode:screen" }, B) : null;
+        E.rim = el("path", { d: "", fill: T.rim || "#5c1a0a", opacity: 0.9 }, B);
+        const CL = el("g", { "clip-path": `url(#${u}p)` }, B);
+        E.char = o.burnt === false ? null : el("path", { d: "", fill: T.char || "#1b1411", opacity: 0.84 }, CL);
+        E.bed = el("path", { d: "", fill: T.bed || "#c23a16", opacity: 0.92 }, CL);
+        E.ash = el("path", { d: "", fill: "#ff8a2a", opacity: 0.85 }, CL); // glowing specks left in the char
+        // keep the floor layer under the crowd seas it burns (a path_fire sheet is appended after them at mount)
+        try {
+          const par = g.parentNode, kids = par && par.children ? Array.prototype.slice.call(par.children) : [];
+          if (T.under !== false && kids.length) {
+            const me = kids.indexOf(g); let first = -1;
+            for (const q of (S && S.objs) || []) if (q.o && q.o.type === "crowd_sea" && q.g && q.g.parentNode === par) { const i = kids.indexOf(q.g); if (i >= 0 && (first < 0 || i < first)) first = i; }
+            if (first >= 0 && me > first) par.insertBefore(g, kids[first]);
+          }
+        } catch (e) { /* validator */ }
+        // the flames + smoke + embers: sorted with the figures (over the burning bodies, under a near occluder)
+        const zF = T.z ?? bb[3] + 1;
+        const mkBand = (z) => { const bg = el("g", {}, null); if (S && S.objs) S.objs.push({ o: { type: "__fs_band", z, _stage: S }, g: bg, E: {}, sortable: true }); else g.appendChild(bg); return bg; };
+        // flames: under the crowd seas by default (the bodies read on the fire bed, each dying one carries its own flame), `flames: "over"`
+        // = sorted with the figures over them
+        const FB = T.flames === "over" ? mkBand(zF) : el("g", {}, B); E.FB = FB;
+        E.outer = el("path", { d: "", fill: T.outer || "#e4471c" }, FB);
+        E.mid = el("path", { d: "", fill: T.mid || "#ff9628" }, FB);
+        E.core = el("path", { d: "", fill: T.core || "#ffd84e" }, FB);
+        E.hot = el("path", { d: "", fill: "#fff5cc", opacity: 0.9 }, FB);
+        const smokeOn = T.smoke != null ? T.smoke !== false : I.smoke !== false, SM = typeof T.smoke === "object" && T.smoke ? T.smoke : {};
+        const embOn = T.embers !== false;
+        if (smokeOn || embOn) {
+          const SB = mkBand(zF + 0.5); E.SB = SB; const sd = el("defs", {}, SB);
+          if (smokeOn) {
+            const sb = el("filter", { id: u + "sb", filterUnits: "userSpaceOnUse", x: fI(bb[0] - pad * 3), y: fI(bb[1] - pad * 3), width: fI(bb[2] - bb[0] + 6 * pad), height: fI(bb[3] - bb[1] + 6 * pad) }, sd);
+            el("feGaussianBlur", { stdDeviation: fI(geo.rAv * 0.55) }, sb);
+            const SG = el("g", { filter: `url(#${u}sb)` }, SB), n = SM.n ?? clamp(Math.round(geo.C.length / 9), 8, 34), rS = rng(hash(u + "sm"));
+            E.smk = Array.from({ length: n }, (_, j) => ({ e: el("circle", { cx: 0, cy: 0, r: 0, fill: SM.color || "#3b3532", opacity: 0 }, SG), L: (SM.life ?? 3.4) * (0.75 + rS() * 0.5), ph: rS(), j }));
+            E.SM = SM;
+          }
+          if (embOn) { E.embA = el("path", { d: "", fill: "#fff0b0" }, SB); E.embB = el("path", { d: "", fill: "#ff9a3a", opacity: 0.85 }, SB); E.nE = typeof T.embers === "number" ? T.embers : clamp(Math.round(geo.C.length / 3), 18, 110); }
+        }
+        return E;
+      }
+
+      function draw(E, o, t, on) {
+        if (!E || !E.top45i) return FS0.draw(E, o, t, on);
+        if (E.base) FS0.draw(E.base, bare(o), t, on);
+        const I = o.ignite; if (!I || !E.C) return;
+        const show = (v) => { const op = v ? 1 : 0; E.B.setAttribute("opacity", op); if (E.FB.parentNode !== E.B) E.FB.setAttribute("opacity", op); if (E.SB) E.SB.setAttribute("opacity", op); };
+        const ia = I.at ?? 0;
+        if (!on || !(t >= Math.min(ia, E.t0) - 0.05)) { show(false); return; }
+        show(true);
+        const T = E.T, low = T.low ?? Math.max(I.low ?? 0.45, 0.5), burn = T.burn ?? I.burn ?? 5, die = I.die ? 1 - smI((t - I.die[0]) / (I.die[1] ?? 2)) : 1;
+        const lean = T.lean || [0, -0.3], wind = T.wind != null ? T.wind : [((I.wind ?? 40) / 160) * 0.5, 0], lx = lean[0] + (Array.isArray(wind) ? wind[0] : wind), ly = lean[1] + (Array.isArray(wind) ? wind[1] : 0);
+        const fr = 7.5 * (T.flicker ?? 1);
+        const grow = (a) => (a < 0 ? 0 : a < 0.25 ? smI(a / 0.25) * 1.3 : a < 1.0 ? 1.3 - 0.3 * smI((a - 0.25) / 0.75) : 1 - (1 - low) * smI((a - 1) / burn));
+        let bed = "", ch = "", ash = "", gl = "", wl = "", rim = "", ou = "", mi = "", co = "", ho = "", sum = 0, nLit = 0;
+        for (const c of E.C) {
+          const a = t - c.ti; if (a < 0) continue;
+          const k = grow(a) * die, fl = 0.92 + 0.16 * Math.sin(t * 6.3 + c.ph);
+          if (E.char && a > 0.5) { const cr = c.r * 1.12 * smI((a - 0.5) / 1.4); if (cr > 0.6) ch += circI(c.x, c.y, cr); }
+          if (a > 1.6 && (c.ph * 7) % 1 < 0.45 && Math.sin(t * 3.1 + c.ph2 * 4) > -0.2) ash += circI(c.x + Math.cos(c.ph2) * c.r * 0.5, c.y + Math.sin(c.ph2) * c.r * 0.4, Math.max(0.6, c.r * 0.07) * (0.3 + 0.7 * die));
+          if (k <= 0.02) continue;
+          nLit++; sum += k;
+          const R = c.r * k * fl * c.w;
+          bed += circI(c.x, c.y, c.r * 1.02 * Math.max(Math.min(k, 1), die * 0.7) * smI(a / 0.18));
+          if (E.glow && (c.ph2 * 5) % 1 < 0.6) gl += circI(c.x, c.y, c.r * 2.3 * Math.min(1.2, k));
+          if (R < 0.8) continue;
+          if (E.walls) wl += circI(c.x, c.y, c.r * 2.6 * Math.min(1.2, k));
+          rim += lobe(c.x, c.y, R * 1.25, c.n, c.ph, t, lx, ly, fr);
+          ou += lobe(c.x, c.y, R, c.n, c.ph, t, lx, ly, fr);
+          mi += lobe(c.x + lx * R * 0.12, c.y + ly * R * 0.12, R * 0.7, c.n, c.ph + 0.7, t * 1.1, lx, ly, fr * 1.15);
+          co += lobe(c.x + lx * R * 0.2, c.y + ly * R * 0.2, R * 0.44, Math.max(5, c.n - 1), c.ph2, t * 1.25, lx * 0.6, ly * 0.6, fr * 1.3);
+          if (a < 0.6 || k > 1.08) ho += circI(c.x + lx * R * 0.22, c.y + ly * R * 0.22, R * 0.24 * (a < 0.6 ? 1.3 - a : 1));
+        }
+        E.bed.setAttribute("d", bed); E.ash.setAttribute("d", ash); if (E.char) E.char.setAttribute("d", ch);
+        E.rim.setAttribute("d", rim); E.outer.setAttribute("d", ou); E.mid.setAttribute("d", mi); E.core.setAttribute("d", co); E.hot.setAttribute("d", ho);
+        const share = E.C.length ? Math.min(1, sum / E.C.length) : 0, flick = 0.88 + 0.12 * Math.sin(t * 5.3) * Math.sin(t * 2.1 + 0.7);
+        if (E.glow) { E.glow.setAttribute("d", gl); E.glow.setAttribute("opacity", fI((T.glowAlpha ?? 0.8) * flick * 10) / 10); }
+        if (E.walls) { E.walls.setAttribute("d", wl); E.walls.setAttribute("opacity", Math.round((T.wallAlpha ?? 0.5) * flick * 1000) / 1000); }
+        E45I.lastShare = share;
+        // smoke puffs: born on burning cells, drift with the wind and outward (rising toward the lens), grow and thin out
+        if (E.smk) {
+          const SM = E.SM, wv = SM.wind || [Array.isArray(wind) ? wind[0] * 60 : wind * 60, -14], dens = SM.dens ?? 0.5, gr = SM.grow ?? 2.4;
+          for (const P of E.smk) {
+            const cyc = Math.floor((t + P.ph * P.L) / P.L), birth = cyc * P.L - P.ph * P.L, age = t - birth, uu = age / P.L;
+            let c = null; for (let tr = 0; tr < 3 && !c; tr++) { const q = E.C[Math.floor(hzI(P.j * 31 + cyc * 7 + tr) * E.C.length) % E.C.length]; if (q && q.ti <= birth) c = q; }
+            if (!c || birth < ia - 0.01) { P.e.setAttribute("opacity", 0); continue; }
+            const dx = c.x - E.cx, dy = c.y - E.cy, dl = Math.hypot(dx, dy) || 1, out = age * E.rAv * 0.35;
+            const x = c.x + wv[0] * age + (dx / dl) * out + Math.sin(age * 1.7 + P.j) * E.rAv * 0.3, y = c.y + wv[1] * age + (dy / dl) * out;
+            const rr = E.rAv * (0.9 + gr * uu), op = dens * smI(uu / 0.15) * Math.pow(1 - uu, 1.6) * die;
+            P.e.setAttribute("cx", fI(x)); P.e.setAttribute("cy", fI(y)); P.e.setAttribute("r", fI(rr)); P.e.setAttribute("opacity", Math.round(op * 1000) / 1000);
+            P.e.setAttribute("fill", uu < 0.22 ? SM.under || "#5a3322" : SM.color || "#3b3532");
+          }
+        }
+        // embers: sparks off the burning cells, spiralling up and out (growing as they rise toward the lens)
+        if (E.embA) {
+          let ea = "", eb = ""; const n = E.nE;
+          for (let j = 0; j < n; j++) {
+            const L = 1.3 + 1.1 * hzI("e" + j), ph = hzI("p" + j) * L, cyc = Math.floor((t + ph) / L), birth = cyc * L - ph, age = t - birth, uu = age / L;
+            const c = E.C[Math.floor(hzI(j * 13 + cyc * 5) * E.C.length) % E.C.length]; if (!c || c.ti > birth || birth < ia) continue;
+            const ka = grow(birth - c.ti) * die; if (ka < 0.25) continue;
+            const dx = c.x - E.cx, dy = c.y - E.cy, dl = Math.hypot(dx, dy) || 1, sp = E.rAv * (0.6 + hzI("s" + j) * 0.9);
+            const x = c.x + (dx / dl) * sp * age + Math.sin(age * 4 + j) * E.rAv * 0.35 + (Array.isArray(wind) ? wind[0] : wind) * 30 * age, y = c.y + (dy / dl) * sp * age - E.rAv * 0.9 * age + Math.cos(age * 3.3 + j) * E.rAv * 0.2;
+            const rr = Math.max(0.7, E.rAv * 0.05) * (1 + 0.9 * uu) * (1 - uu * 0.4);
+            if (Math.sin(t * 13 + j * 2.3) > 0.1 && uu < 0.7) ea += circI(x, y, rr); else eb += circI(x, y, rr * 0.85);
+          }
+          E.embA.setAttribute("d", ea); E.embB.setAttribute("d", eb);
+        }
+      }
+
+      OBJ.fuel_sheet = { ...FS0, ignAt, make, draw, _e045i: true };
+      E45I.topOf = topOf;
+    }
+
+    // ---------------------------------------------------------------- crowd_sea view "top": the dead in the fire tip over and stay down
+    const GARM45I = ["#3b6fb6", "#c8572e", "#e58a7a", "#7a4a2e", "#2f7a46", "#e9e4d6", "#d9a43a", "#8a3d6e", "#2c3442", "#6aa3d8", "#b8322c", "#5d6b3a"];
+    const CS0 = OBJ.crowd_sea;
+    if (CS0 && !CS0._e045i) {
+      function isTopSea(E, o, S) {
+        if (E._top45i !== undefined) return E._top45i;
+        const K = o.kill; let v = false;
+        if (K && K.fire != null && K.top !== false) {
+          if (o.view === "top" || K.top === true) v = true;
+          else { const ids = Array.isArray(K.fire) ? K.fire : [K.fire]; for (const q of (S && S.objs) || []) if (q.o && q.o.type === "fuel_sheet" && ids.some((id) => q.o.id === id || String(q.o.id || "").startsWith(id + "#")) && topOf(q.o, S)) { v = true; break; } }
+        }
+        E._top45i = v; return v;
+      }
+      function layersOf(E) {
+        if (E.f45i) return E.f45i;
+        const par = E.G && E.G.parentNode; if (!par) return null;
+        const G = el("g", {}, par), L = { G, gar: {}, legs: el("path", { fill: "none", stroke: INKI, "stroke-linecap": "round", "stroke-linejoin": "round" }, null) };
+        G.appendChild(L.legs); // garments are made on demand (one path per colour), then arms, heads, soot, eyes on top
+        L.garG = el("g", {}, G);
+        L.arms = el("path", { fill: "none", stroke: INKI, "stroke-linecap": "round" }, G);
+        L.head = el("path", { fill: "#fbfaf6", stroke: INKI }, G);
+        L.zh = el("path", { fill: "#9fb08f", stroke: INKI }, G);
+        L.soot = [0.18, 0.32, 0.45].map((op) => el("path", { fill: "#1d1714", opacity: op }, G));
+        L.eyes = el("path", { fill: "none", stroke: INKI, "stroke-linecap": "round" }, G);
+        L.fo = el("path", { fill: "#e4471c", opacity: 0.95 }, G); L.fm = el("path", { fill: "#ff9628" }, G); L.fc = el("path", { fill: "#ffd84e" }, G); // its own flame
+        return (E.f45i = L);
+      }
+      function draw(E, o, t, on) {
+        const S = o && o._stage;
+        if (!E || !o || !o.kill || !isTopSea(E, o, S)) return CS0.draw(E, o, t, on);
+        const L = layersOf(E);
+        const all = E.all || E.P || [];
+        const FT = on && E45.seaFireTimes ? E45.seaFireTimes(S, o) || new Map() : new Map();
+        const dying = new Set(); if (on) for (const P of all) { const tI = FT.get(P); if (tI != null && t >= tI) dying.add(P); }
+        // the living with the old draw (the fallen taken out for this frame, the kill handled here)
+        let saved = null; const K = o.kill;
+        if (dying.size) {
+          if (E.L) { saved = E.L.map((Ly) => Ly.rows); E.L.forEach((Ly) => { Ly.rows = Ly.rows.map((r) => r.filter((P) => !dying.has(P))); }); }
+          else if (E.P) { saved = E.P; E.P = E.P.filter((P) => !dying.has(P)); }
+        }
+        try { o.kill = undefined; CS0.draw(E, o, t, on); } finally {
+          o.kill = K;
+          if (saved) { if (E.L) E.L.forEach((Ly, i) => { Ly.rows = saved[i]; }); else E.P = saved; }
+          for (const P of all) if (P.x0 != null) { P.x = P.x0; P.y = P.y0; }
+        }
+        if (!L) return;
+        L.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+        const su = o.surge, GA = o.colors || GARM45I, D = o.dead;
+        let legs = "", arms = "", head = "", zh = "", eyes = "", soot = ["", "", ""], sMax = 0, fo = "", fm = "", fc = ""; const gar = {}, flm = K.flame !== false;
+        for (const P of dying) {
+          const tI = FT.get(P), a = t - tI, s = P.sz || 30, hr = s * 0.11;
+          let x = P.x0 ?? P.x, y = P.y0 ?? P.y;
+          if (su && Array.isArray(su.to)) { // where the surge had carried it when the fire came
+            const lag = (1 - (P.v ?? 0)) * 0.9 + (P.w ?? 0) * 0.3, uu = smooth(clamp((tI - su.at - lag) / (su.dur ?? 2.5), 0, 1)), dx = su.to[0] - x, dy = su.to[1] - y, Ld = Math.hypot(dx, dy) || 1, d = (su.dist ?? 60) * (s / 60) * uu;
+            x += (dx / Ld) * d; y += (dy / Ld) * d * 0.5;
+          }
+          const side = P.side || (hzI((o.id || "sea") + (P.k ?? 0) + "sd") < 0.5 ? -1 : 1), thM = side * (72 + 26 * hzI((P.k ?? 0) + "th")) * Math.PI / 180;
+          const hk = 1 - 0.2 * smI(a / 0.25), uf = clamp((a - 0.18) / 0.42, 0, 1), bo = a > 0.6 ? 0.07 * Math.sin((a - 0.6) * 18) * Math.exp(-(a - 0.6) * 6) : 0;
+          const th = thM * (uf * uf + bo * (uf >= 1 ? 1 : 0)), ax = Math.sin(th), ay = -Math.cos(th), px = Math.cos(th), py = Math.sin(th);
+          const Lb = s * 0.78 * hk, at = (f) => [x + ax * Lb * f, y + ay * Lb * f];
+          const hip = at(0.42), nk = at(0.72), sh = at(0.68), hc = at(1 - hr / Math.max(1, Lb)), spr = s * (0.05 + 0.03 * uf);
+          legs += `M${fI(x - px * spr)},${fI(y - py * spr)}L${fI(hip[0])},${fI(hip[1])}L${fI(x + px * spr)},${fI(y + py * spr)}M${fI(hip[0])},${fI(hip[1])}L${fI(nk[0])},${fI(nk[1])}`;
+          const g0 = at(0.38), g1 = at(0.76), gw = s * 0.1, gq = `M${fI(g0[0] - px * gw)},${fI(g0[1] - py * gw)}L${fI(g0[0] + px * gw)},${fI(g0[1] + py * gw)}L${fI(g1[0] + px * gw * 0.9)},${fI(g1[1] + py * gw * 0.9)}L${fI(g1[0] - px * gw * 0.9)},${fI(g1[1] - py * gw * 0.9)}Z`;
+          const gc = P.g != null ? (D ? mixI(GA[P.g % GA.length], "#4a4d45", 0.5) : GA[P.g % GA.length]) : "#4a4d45";
+          gar[gc] = (gar[gc] || "") + gq;
+          // arms: hanging (zombie reach, forward) → flung out as it lands
+          const aL = s * 0.3, sp1 = lerp(0.35, 1.1 + 0.4 * hzI((P.k ?? 0) + "a1"), uf), sp2 = lerp(0.35, 0.8 + 0.6 * hzI((P.k ?? 0) + "a2"), uf);
+          const dirA = (ang) => [Math.cos(th + Math.PI / 2 + ang) , Math.sin(th + Math.PI / 2 + ang)]; // along the body toward the feet = th + 90°
+          const d1 = dirA(-sp1), d2 = dirA(sp2);
+          arms += `M${fI(sh[0])},${fI(sh[1])}l${fI(d1[0] * aL)},${fI(d1[1] * aL)}M${fI(sh[0])},${fI(sh[1])}l${fI(d2[0] * aL)},${fI(d2[1] * aL)}`;
+          const zombie = !!(D && (P.w ?? 0) < (D.share ?? 0.3));
+          if (zombie) zh += circI(hc[0], hc[1], hr); else head += circI(hc[0], hc[1], hr);
+          if (s >= 24) { const e = s * 0.032, el2 = s * 0.022; for (const sg of [-1, 1]) { const cx = hc[0] + px * e * sg + ax * hr * 0.15, cy = hc[1] + py * e * sg + ay * hr * 0.15; eyes += `M${fI(cx - px * el2 * 0.5)},${fI(cy - py * el2 * 0.5)}l${fI(px * el2)},${fI(py * el2)}`; } }
+          const b = a < 0.5 ? -1 : a < 1.6 ? 0 : a < 3.2 ? 1 : 2; if (b >= 0) soot[b] += gq + circI(hc[0], hc[1], hr * 0.95);
+          if (flm && a < 2.6) { // the body's own flame: catches at once, licks over the torso while it falls, sinks into the bed
+            const kf = smI(a / 0.2) * (1 - smI((a - 1.3) / 1.3)), R = s * 0.3 * kf, c = at(0.55), ph = (P.k ?? 0) * 1.37;
+            if (R > 0.8) { fo += lobe(c[0], c[1], R, 6, ph, t, 0, -0.35, 8); fm += lobe(c[0], c[1] - R * 0.08, R * 0.66, 6, ph + 0.7, t * 1.1, 0, -0.3, 9); fc += lobe(c[0], c[1] - R * 0.12, R * 0.36, 5, ph + 1.9, t * 1.2, 0, -0.2, 10); }
+          }
+          sMax = Math.max(sMax, s);
+        }
+        const lw = Math.max(0.55, sMax * 0.026), ow = Math.max(0.35, sMax * 0.015);
+        L.legs.setAttribute("d", legs); L.legs.setAttribute("stroke-width", fI(lw * 10) / 10 || 1);
+        L.arms.setAttribute("d", arms); L.arms.setAttribute("stroke-width", fI(lw * 8.5) / 10 || 1);
+        for (const c in L.gar) if (!gar[c]) L.gar[c].setAttribute("d", "");
+        for (const c in gar) { if (!L.gar[c]) L.gar[c] = el("path", { fill: c, stroke: INKI, "stroke-linejoin": "round" }, L.garG); L.gar[c].setAttribute("d", gar[c]); L.gar[c].setAttribute("stroke-width", fI(ow * 10) / 10 || 0.4); }
+        L.head.setAttribute("d", head); L.zh.setAttribute("d", zh); L.head.setAttribute("stroke-width", fI(ow * 10) / 10 || 0.4); L.zh.setAttribute("stroke-width", fI(ow * 10) / 10 || 0.4);
+        L.soot.forEach((p, i) => p.setAttribute("d", soot[i]));
+        L.eyes.setAttribute("d", eyes); L.eyes.setAttribute("stroke-width", fI(ow * 10) / 10 || 0.4);
+        L.fo.setAttribute("d", fo); L.fm.setAttribute("d", fm); L.fc.setAttribute("d", fc);
+      }
+      OBJ.crowd_sea = { ...CS0, draw, _e045i: true };
+    }
+  }
+
   // ================================================================ H2-E045 ENGINE PASS G · doors & grates (2026-12-07, no motion level)
   // Guide: pipeline/h2/guide/set-pieces.md "H2-E045 pass G — swing_leaf, hinge gap / follow" (+ H2_SHOT_GUIDE "Doors that move" points there).
   // Everything is opt-in (a new object type + new keys on `hinge`): shots without them draw exactly as before.
@@ -84203,6 +84542,187 @@
       return out.filter((e) => Number.isFinite(e.T)).sort((a, b) => a.T - b.T);
     }
     window.H2Stage.E045G = { events: eventsG, lift3, gapTheta: gapThetaG, leafV: leafVG };
+  }
+
+  // ================================================================ H2-E045 ENGINE PASS H · stage (2026-12-07; motion 56 only for the hip-carry default)
+  // Guides: cast-items.md "H2-E045 pass H — skidding drop, loupe fist, bandage roll, hip-carry free arm", writing-text.md (loupe fist),
+  // foley.md "H2-E045 pass H". Shots without these keys draw exactly as before.
+  //   1. `drop { …, skid: true | { dx?, dy?, to?, dur?, spin? } }` (any held weapon the motion-21 drop takes): the gun lands at the drop's
+  //      `to` / `ahead` point, then slides along the floor line with friction (constant deceleration), turning a little (`spin` turns about
+  //      the vertical axis, ending in its rest facing), and stops. The m21_gun object lies at the REST point, so a later `pick_up` of its
+  //      `id` takes it there. Foley: the clatter at the landing + a scrape (H2Stage.E045H.events, chained into H2Stage.E039B.events).
+  //      Mount pre hook `e045h_skid` (registered last → runs first: rewrites the step's `to` = rest on a copy of the actor's steps) +
+  //      wrapped `OBJ.m21_gun.draw` (only objects listed in `S._skid45h`).
+  //   2. OBJ `fist` — a big code-drawn hand closed round an object, for loupe `object` content (or any stage close-up): skin = the owner's
+  //      head colour (`of: "<actor key>"`, living white / dead grey-green) or `skin`; `hold` = a cloth `strip` or any rig prop between
+  //      the palm and the fingers; `open` uncurls the fingers.
+  //   3. Hip carry (`lift { carry: "hip" }`): rider actor key `tuck: "chest" | "around" | "free"` sets the free arm (arm 0): her hand on
+  //      her own chest, or round the carrier's neck beside the other hand. Default at motion ≥ 56: "chest"; below it: "free" (as before).
+  //      onJoints hook `e045h_tuck` (side view only; the front / back depth ride already tucks it).
+  {
+    if (OBJ.fist) throw new Error("H2 stage: E045H object name taken: fist");
+    const hidH = (o, k, v) => { Object.defineProperty(o, k, { value: v, enumerable: false, writable: true, configurable: true }); return v; };
+    const smH = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const wrapH = (a) => { a = ((a + 180) % 360 + 360) % 360 - 180; return a; };
+    const r2 = (v) => Math.round(v * 100) / 100;
+    const E45H = (window.H2Stage && window.H2Stage.E045H) || {};
+
+    // ---------------------------------------------------------------- 1. skidding drop
+    HOOKS.onMount("e045h_skid", { pre: (S) => {
+      const M = new Map();
+      for (const A of S.list || []) {
+        if (!A || !Array.isArray(A.do) || !A.do.some((q) => q && q.drop && typeof q.drop === "object" && q.drop.skid)) continue;
+        let k = 0;
+        A.do = A.do.map((q) => {
+          if (!q || !q.drop || typeof q.drop !== "object" || !q.drop.skid) return q;
+          const D = q.drop, K = D.skid === true ? {} : D.skid, t = q.t;
+          const [x, y] = posBefore(A, t), f = faceBefore(A, t) === -1 ? -1 : 1, hs = (A.s || scaleAt(S.plate, y, x)) * (A.scale || 1) * (A.spec.height || 1);
+          const land = Array.isArray(D.to) ? D.to.slice(0, 2) : [Math.round(x + f * (D.ahead ?? 16) * hs), Math.round(y + 2)];
+          const dx = K.dx ?? f * 40 * hs, dy = K.dy ?? 0;
+          const rest = Array.isArray(K.to) ? K.to.slice(0, 2) : [Math.round(land[0] + dx), Math.round(land[1] + dy)];
+          const id = D.id || `${A.key}_skid${k++}`;
+          const units = Math.hypot(rest[0] - land[0], rest[1] - land[1]) / Math.max(0.05, hs);
+          M.set(id, { land, rest, dur: K.dur ?? clamp(0.3 + units / 110, 0.35, 1.1), spin: K.spin ?? 0.5, rock: K.rock ?? 6, by: A.key });
+          return { ...q, drop: { ...D, to: rest, id } };
+        });
+      }
+      if (M.size) hidH(S, "_skid45h", M);
+    } });
+    { const d0 = OBJ.m21_gun.draw;
+      OBJ.m21_gun.draw = (E, o, t, on, S) => {
+        const S2 = S || o._stage, K = S2 && S2._skid45h && o.id != null ? S2._skid45h.get(o.id) : null;
+        d0(E, o, t, on, S);
+        if (!K || o.m22arc != null || !on || t < o.at || !E.k || !E.k.b || !E.k.b.floor) return;
+        const { a, b } = E.k, dur = o.dur || 0.45, tau = t - o.at, lift = b.y - b.p[1];
+        const L = [K.land[0], K.land[1] - lift], s = b.s;
+        let x, y, ang, sx = a.f;
+        if (tau < dur) { // the fall to the landing point (gravity), turning onto its side
+          const u = clamp(tau / dur, 0, 1);
+          x = a.p[0] + (L[0] - a.p[0]) * u; y = a.p[1] + (L[1] - a.p[1]) * u * u; ang = a.a + wrapH(b.a - a.a) * u;
+        } else { // the slide: constant deceleration from the landing to the rest point, a low hop at the impact, a yaw spin
+          const ts = tau - dur, v = clamp(ts / K.dur, 0, 1), e = 1 - (1 - v) * (1 - v);
+          x = L[0] + (b.p[0] - L[0]) * e; y = L[1] + (b.p[1] - L[1]) * e;
+          if (ts < 0.18) y -= 1.6 * s * Math.sin(Math.PI * ts / 0.18) * (1 - ts / 0.18);
+          const flip = a.f !== b.f; let n = Math.max(0, Math.round(2 * K.spin)); if ((n % 2 === 1) !== flip) n += 1;
+          const ph = Math.PI * n * e;
+          sx = a.f * Math.cos(ph);
+          ang = b.a + K.rock * Math.sin(ph) * (1 - e) + (ts < 0.12 ? 7 * (1 - ts / 0.12) : 0);
+        }
+        E.P.setAttribute("transform", `translate(${x.toFixed(2)},${y.toFixed(2)}) scale(${(sx * s).toFixed(4)},${s.toFixed(4)}) rotate(${ang.toFixed(2)})`);
+      };
+    }
+    function skidEvents(S) {
+      const ev = [], M = S && S._skid45h; if (!M) return ev;
+      for (const ob of S.objs || []) {
+        const o = ob.o; if (!o || o.type !== "m21_gun" || !M.has(o.id)) continue;
+        const K = M.get(o.id), tl = (o.at || 0) + (o.dur || 0.42), dist = Math.hypot(K.rest[0] - K.land[0], K.rest[1] - K.land[1]);
+        ev.push({ T: tl, g: "sl-clatter-stone", why: `${o.id}: the dropped gun lands`, key: `e45h_land_${o.id}`, x: K.land[0], vol: 0.7 });
+        if (dist > 6) ev.push({ T: tl + 0.03, g: "cp-scrape-metal", why: `${o.id}: the gun skids along the floor`, key: `e45h_skid_${o.id}`, x: (K.land[0] + K.rest[0]) / 2, vol: clamp(0.4 + dist / 400, 0.45, 0.8) });
+      }
+      return ev;
+    }
+
+    // ---------------------------------------------------------------- 2. OBJ fist
+    // Local frame: 100 units across the knuckles, (0, 0) = the middle of the fist, knuckles up, the curled fingers facing the camera,
+    // the thumb across them at the lower left (`side: -1` mirrors). `size` = px across the knuckles; `rot` turns it (deg).
+    const SKIN = { living: "#ffffff", dead: "#a9b8a3" };
+    const skinOf = (o, S) => {
+      if (o.skin && SKIN[o.skin]) return SKIN[o.skin];
+      if (typeof o.skin === "string" && /^#/.test(o.skin)) return o.skin;
+      const A = o.of && S && S.actors ? S.actors[o.of] : null;
+      if (A) { const c = A.F && A.F.headC && A.F.headC.getAttribute && A.F.headC.getAttribute("fill"); return c || (A.spec && A.spec.head && A.spec.head.fill) || "#ffffff"; }
+      return "#ffffff";
+    };
+    const openAt = (o, t) => {
+      const v = o.open; if (v == null || v === false) return 0;
+      if (v === true) return 1;
+      if (typeof v === "number") return smH((t - v) / 0.5);
+      if (Array.isArray(v) && v.length) { const w = Array.isArray(v[0]) ? v[0] : v; return smH((t - w[0]) / Math.max(0.05, (w[1] ?? w[0] + 0.5) - w[0])); }
+      return 0;
+    };
+    const INKH = "#111";
+    OBJ.fist = {
+      make(g, o) {
+        const E = { R: el("g", { opacity: 0 }, g) }, lw = o.lw ?? 4.2, pa = { stroke: INKH, "stroke-width": lw, "stroke-linejoin": "round", "stroke-linecap": "round" };
+        E.M = el("g", {}, E.R); // mirror (side) + rotation + scale
+        if (o.arm !== false) E.arm = el("path", { d: "M-27,26 L-31,150 L31,150 L27,26 Z", ...pa }, E.M);
+        E.palm = el("path", { d: "M-44,-18 Q-46,44 -16,46 L18,46 Q46,44 44,-18 Z", ...pa }, E.M);
+        E.HOLD = el("g", {}, E.M);
+        const HD = o.hold;
+        if (HD && (HD.kind === "strip" || HD.strip)) { // a torn cloth strip through the fist: a long tail hanging out under it, a short one above
+          const c = HD.color || (typeof HD.strip === "string" ? HD.strip : null) || "#6a2c8a", len = HD.len ?? 120, w = HD.w ?? 26, top = -(HD.top ?? 66), tilt = HD.tilt ?? -8, b = 30 + len;
+          const sg = el("g", { transform: `rotate(${tilt})` }, E.HOLD);
+          el("path", { d: `M${-w / 2},${top} L${-w / 4},${top - 8} L0,${top + 1} L${w / 4},${top - 9} L${w / 2},${top} L${w / 2 + 3},${b} L${w / 4},${b - 8} L0,${b + 2} L${-w / 4},${b - 8} L${-w / 2 - 2},${b} Z`, fill: c, ...pa }, sg);
+          el("path", { d: `M${w / 2 - 6},${top + 8} L${w / 2 - 4},${b - 12}`, fill: "none", stroke: "#000", "stroke-opacity": 0.22, "stroke-width": lw * 1.2 }, sg);
+        } else if (HD && HD.prop && H.PROPS && H.PROPS[HD.prop]) {
+          const pg = el("g", { transform: `translate(${HD.dx ?? 0},${HD.dy ?? 0}) rotate(${HD.rot ?? 0}) scale(${HD.scale ?? 8})` }, E.HOLD);
+          const args = { ...HD }; delete args.prop; delete args.dx; delete args.dy; delete args.rot; delete args.scale;
+          H.PROPS[HD.prop](pg, args);
+        }
+        E.fing = [0, 1, 2, 3].map((i) => {
+          const fg = el("g", {}, E.M);
+          return { g: fg, body: el("path", { ...pa }, fg), crease: el("path", { fill: "none", ...pa, "stroke-width": lw * 0.6 }, fg), x: -39 + i * 19.6, h: [30, 34, 33, 28][i] };
+        });
+        E.thumb = el("g", {}, E.M);
+        E.thumbP = el("path", { d: "M-50,2 Q-54,24 -34,28 L4,22 Q16,18 12,6 Q8,-2 -4,0 L-36,4 Z", ...pa }, E.thumb);
+        el("path", { d: "M-6,4 Q2,12 -4,20", fill: "none", ...pa, "stroke-width": lw * 0.6 }, E.thumb);
+        return E;
+      },
+      draw(E, o, t, on, S) {
+        S = S || o._stage;
+        if (!on || t < (o.at ?? -1e9) || (o.until != null && t >= o.until)) { E.R.setAttribute("opacity", 0); return; }
+        if (!E.col) { E.col = skinOf(o, S); for (const p of [E.arm, E.palm, E.thumbP, ...E.fing.map((q) => q.body)]) if (p) p.setAttribute("fill", E.col); }
+        else if (o.of) { const c = skinOf(o, S); if (c !== E.col) { E.col = c; for (const p of [E.arm, E.palm, E.thumbP, ...E.fing.map((q) => q.body)]) if (p) p.setAttribute("fill", c); } } // a fist that turns mid-shot
+        const u = openAt(o, t), sz = (o.size ?? 40) / 100, side = o.side === -1 ? -1 : 1;
+        let rot = o.rot ?? 0;
+        if (o.tremble) rot += (typeof o.tremble === "number" ? o.tremble : 1.6) * Math.sin(t * 2 * Math.PI * 7.3) * Math.cos(t * 2 * Math.PI * 2.1);
+        E.M.setAttribute("transform", `translate(${r2(o.x ?? 0)},${r2(o.y ?? 0)}) rotate(${r2(rot)}) scale(${r2(sz * side * 1000) / 1000},${r2(sz * 1000) / 1000})`);
+        // fingers: curled = short rounded tabs over the strip (tips tucked in); open = they straighten up off the palm (the object shows)
+        for (const F of E.fing) {
+          const top = -40 - (F.h - 30) * 0.5 - 62 * u, bot = 8 - 34 * u, w = 18.6, x0 = F.x - w / 2 + 0.5, rx = 9;
+          F.body.setAttribute("d", `M${r2(x0)},${r2(bot - rx)} L${r2(x0)},${r2(top + rx)} Q${r2(x0)},${r2(top)} ${r2(x0 + rx)},${r2(top)} Q${r2(x0 + w)},${r2(top)} ${r2(x0 + w)},${r2(top + rx)} L${r2(x0 + w)},${r2(bot - rx)} Q${r2(x0 + w)},${r2(bot)} ${r2(x0 + rx)},${r2(bot)} Q${r2(x0)},${r2(bot)} ${r2(x0)},${r2(bot - rx)} Z`);
+          const cy = lerp(top, bot, u > 0.5 ? 0.42 : 0.5);
+          F.crease.setAttribute("d", u > 0.85 ? "M0,0" : `M${r2(x0 + 4)},${r2(cy)} L${r2(x0 + w - 4)},${r2(cy)}`);
+        }
+        E.thumb.setAttribute("transform", `rotate(${r2(-62 * u)},-44,22) translate(${r2(-10 * u)},0)`);
+        E.R.setAttribute("opacity", 1);
+      },
+    };
+
+    // ---------------------------------------------------------------- 3. hip carry: the rider's free arm
+    const ikH = (S0, T, l1, l2, low) => {
+      const dx = T[0] - S0[0], dy = T[1] - S0[1], dist = Math.hypot(dx, dy) || 0.001, d = Math.max(Math.abs(l1 - l2) + 0.01, Math.min(l1 + l2 - 0.01, dist));
+      const base = Math.atan2(dy, dx), al = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+      const e1 = [S0[0] + l1 * Math.cos(base + al), S0[1] + l1 * Math.sin(base + al)], e2 = [S0[0] + l1 * Math.cos(base - al), S0[1] + l1 * Math.sin(base - al)];
+      return [low ? (e1[1] >= e2[1] ? e1 : e2) : e1, [S0[0] + d * Math.cos(base), S0[1] + d * Math.sin(base)]];
+    };
+    HOOKS.onJoints("e045h_tuck", (A, st, t, depth, J) => {
+      if (!A || !st || !st._m20J || !J || !J.elbow || !A._m20 || J.view === "front" || J.view === "back") return J;
+      const mode = A.tuck != null ? A.tuck : CUR && CUR.m56 ? "chest" : null;
+      if (!mode || mode === "free") return J;
+      const R = (A._m20.rides || []).find((r) => r.kind === "hip" && t >= r.tg && !(r.sd && t >= r.sd.te)); if (!R) return J;
+      let w = 1;
+      if (t < R.tr) w = smH((t - R.tg) / Math.max(0.01, R.tr - R.tg));
+      else if (R.sd && t >= R.sd.tm) w = 1 - smH((t - R.sd.tm) / Math.max(0.01, R.sd.te - R.sd.tm));
+      if (w <= 0) return J;
+      const sh = J.sh, l1 = Math.hypot(J.elbow[0][0] - sh[0], J.elbow[0][1] - sh[1]) || 15, l2 = Math.hypot(J.hand[0][0] - J.elbow[0][0], J.hand[0][1] - J.elbow[0][1]) || 14;
+      const T0 = mode === "around" ? [J.hand[1][0] - 3, J.hand[1][1] + 5] : [sh[0] + 4.5, sh[1] + 11];
+      const T = [lerp(J.hand[0][0], T0[0], w), lerp(J.hand[0][1], T0[1], w)];
+      const [e, h] = ikH(sh, T, l1, l2, true);
+      const elbow = J.elbow.slice(), hand = J.hand.slice(); elbow[0] = e; hand[0] = h;
+      return { ...J, elbow, hand };
+    });
+
+    // ---------------------------------------------------------------- foley + export
+    E45H.events = (S) => skidEvents(S);
+    E45H.skids = (S) => (S && S._skid45h ? [...S._skid45h.entries()].map(([id, K]) => ({ id, ...K })) : []);
+    if (window.H2Stage) {
+      window.H2Stage.E045H = E45H;
+      if (window.H2Stage.E039B && !window.H2Stage.E039B._e45h) {
+        const ev0 = window.H2Stage.E039B.events;
+        window.H2Stage.E039B = { ...window.H2Stage.E039B, events: (S) => (ev0 ? ev0(S) : []).concat(skidEvents(S)), _e45h: true };
+      }
+    }
   }
 
 })();
