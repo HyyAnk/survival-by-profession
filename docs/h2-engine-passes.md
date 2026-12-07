@@ -508,6 +508,31 @@ Built on branch `e042-engine` for `H2-E042` (`Outlaw Biker`); 100 % opt-in (new 
   (checkPlan) — not reproduced; the only fold rule is fuse-takes' "first nudge-back folded into the next move" (a dead one's first leg in a
   fused shot ending within 0.4 figure heights of where it stands, the next leg < 0.15 s after it).
 
+## Motion 56 (2026-12-07): H2-E045 pass H — skidding drop, loupe fist, bandage roll, hip-carry free arm
+Modules `channel/h2/src/stage/99zz_e045h_items.js`, `channel/h2/src/rig/99zz_e045h_items.js`. Everything is opt-in except the hip-carry
+default, which waits for motion 56. Demo `episodes/H2-E045_parish-priest-shrine_zombie/h2/_engine_H/h_demo.json` (7 shots).
+- **`drop { …, skid: true | { dx?, dy?, to?, dur?, spin?, rock? } }`** (cast-items.md "H2-E045 pass H"): the weapon lands at the drop's
+  `to` / `ahead` point, then slides along the floor with friction. `dx` is in px (default 40 units in the dropper's facing direction).
+  `to` = the rest point, `dur` = the slide time (it grows with the distance, 0.35–1.1 s), `spin` = turns about the vertical axis (0.5; it always
+  ends in its rest facing). The m21_gun object lies at the REST point, so a later `pick_up` of its `id` takes it there (reach-check reads
+  the rest). Mount pre hook `e045h_skid` (registered last, so it runs first) rewrites the step on a copy of the actor's steps. The wrapped
+  `OBJ.m21_gun.draw` acts only on ids in `S._skid45h`. Foley: `sl-clatter-stone` on landing + `cp-scrape-metal` for the slide
+  (`H2Stage.E045H.events`, chained into `H2Stage.E039B.events`). Limits: only weapons that the motion-21 drop takes (guns, knives, bars…).
+  The ≥ m36 drop of other props (`v13_drop`) and engine-made drops (m34 `disarm`) do not skid.
+- **OBJ `fist`** (writing-text.md "Loupe" → "Fist in a loupe"): a big code-drawn hand, knuckles up, closed round an object. It is meant for
+  loupe `object` content. `of: "<actor key>"` takes that actor's head colour (living white / dead grey-green, read live, so a `turn`
+  shows) or `skin: "living" | "dead" | "#hex"`. `hold: { kind: "strip", color, len?, w?, tilt? }` = a torn cloth strip, or
+  `hold: { prop, scale?, dx?, dy?, rot?, …prop args }` = any rig prop. `open: t | [t0, t1] | true` uncurls the fingers and swings the thumb out.
+  Other keys: `size` (px across the knuckles, 40), `rot`, `side: -1`, `tremble`, `arm: false`.
+- **PROP `bandage_roll { color?, tail?, left? }`** + **POSE `show_up45`** (cast-items.md): a small white roll held screen-up, its spiral
+  end toward the camera; hand it over with `give` (motion 22). E044's `unwind_bandage` takes a bandage OFF a wrist (no roll); there is no
+  wrap-on step yet.
+- **Hip carry free arm: rider actor key `tuck: "chest" | "around" | "free"`** (cast-items.md "H2-E041 pass C" → "pass H"). onJoints hook
+  `e045h_tuck` works in side view only (the depth ride already tucks the arm). `chest` = the hand on her own chest, `around` = beside the
+  other hand round the carrier's neck. Default `chest` at motion ≥ 56; below that, `free` = as before (the arm pokes forward).
+- Church bell scale (left over from pass C), checked in the build view of p04 (sh_s4_053 / 068 / 072): every bell shot draws the PAINTED
+  bell (`art` + `cover`, pass D/E), so it matches the plate. Nothing to fix.
+
 ## H2-E045 pass E (2026-12-06) — systemic look fixes from look2 (painted doorways, soft billows, thin crowd rims, bell tint)
 - One line: hinge `interior.paint` (painted room: perspective planes, light pool, joints, grain; `vp` / `depth` / `square` / `reach`) + door
   `arch { spring, kind }` (leaf + opening cut to the arch) (set-pieces.md "A door that opens onto a room") · room_smoke soft billows (no outline,

@@ -1997,6 +1997,27 @@ Rig `channel/h2/src/rig/99zv_e045c_items.js`, stage `99zv_e045c_3objs.js` (lap h
 - **PROP `broom`** `{ color? (handle), head? (bristles), band? }` — a yard broom (handle 22 behind / 44 ahead of the fist, bristle head to 60);
   carried upright with the bristles on the floor, every staff technique along the forearm (WEAPON staff, 58: a training spear).
 
+## H2-E045 pass H — skidding drop, bandage roll, hip-carry free arm (2026-12-07; the tuck default at motion 56, the rest opt-in)
+Modules `channel/h2/src/stage/99zz_e045h_items.js` + `channel/h2/src/rig/99zz_e045h_items.js`. Demo
+`episodes/H2-E045_parish-priest-shrine_zombie/h2/_engine_H/h_demo.json`. The loupe `fist` is in writing-text.md "Fist in a loupe".
+- **Step `drop` key `skid: true | { dx?, dy?, to?: [x, y], dur?, spin? (0.5), rock? (6) }`**: a dropped weapon (anything the motion-21
+  `drop` takes: pistol, long gun, knife, bar…) lands at the drop's `to` / `ahead` point, SLIDES along the floor with friction (fast at first,
+  then slower, then it stops) and turns a little about the vertical axis (`spin` in turns; it always ends in its rest facing). `dx` / `dy` in px
+  (default 40 units in the dropper's facing direction) or `to` = the rest point. `dur` = the slide time (default from the distance,
+  0.35–1.1 s). The object lies at the REST point: a later `pick_up` with the same `id` takes it there (stand the picker 22–28 units
+  from the rest point). Foley comes by itself: a clatter on landing + a metal scrape for the slide.
+  `{ "t": 0.45, "drop": { "hand": 0, "id": "ilse_gun", "to": [940, 870], "skid": { "dx": 128 } } }` → `{ "t": 2.3, "pick_up": { "prop": "ilse_gun" } }`.
+  Not for engine-made drops (m34 `disarm`) or non-weapon props (`v13_drop`).
+- **PROP `bandage_roll`** `{ color? ("#f6f4ee"), tail?: true | len (a loose end, units), left? (0.35–1: how much is left on the roll) }`:
+  a small white roll held screen-up, its spiral end toward the camera. It works as a free floor `prop` too. Hand it over with `give`
+  (motion 22): `{ "t": 2.5, "give": { "to": "emrys", "hand": 1, "dur": 0.7 } }`. (E044's `unwind_bandage` takes a bandage off a wrist;
+  there is no wrap-on step.)
+- **POSE `show_up45`**: a small thing lifted to eye level in front of the face, the elbow down ("she shows the roll", a key, a vial).
+- **Hip carry: rider actor key `tuck: "chest" | "around" | "free"`** (with `lift { carry: "hip" }`, E041 pass C above): the rider's free
+  arm (arm 0). `chest` = her hand on her own chest, `around` = round the carrier's neck beside her other hand, `free` = the old arm that pokes
+  forward. Default `chest` at motion ≥ 56; below it, `free`. Side view only (the front / back depth ride already tucks it).
+  `{ "who": "bea", "key": "bea", "x": 880, "y": 790, "face": -1, "tuck": "around" }`.
+
 ## H2-E044 pass A — metro architect & shelter cast kit (2026-12-06, no motion level, opt-in)
 Modules `channel/h2/src/rig/99zv_e044a_rig.js`, `channel/h2/src/stage/99zv_e044a_steps.js`. Untouched shots and characters draw byte-identical.
 - **PROP `ranging_pole`** `{ short?: bool (68 units = Rosa's 1.3 m spear; default 105 = 2 m steel survey pole), len?: number, stain?: bool, bands?: number (6 full / 4 short), color? ("#c8382e"), white? ("#f2efe6"), point?: "up" | "down", lying?: bool }` — red-and-white survey pole with hardened pointed steel foot. Fight matrix `WEAPON.ranging_pole` (`fam: "pole"`, `len: 105`; `hookLen` / `hookPose` scales reach to `105` or `68` when `short: true`). In `BODY.loadout` `back` / `back2` (`HOME21.ranging_pole = ["back", "back2"]`) it rides on a compact steep diagonal (`scale` 0.64 by default) tucked below the crown so no horns stick out beside the head in any view.

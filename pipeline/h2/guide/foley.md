@@ -195,6 +195,11 @@ Chained into `H2Stage.E043A.events` (existing kit groups only): `count_shells` �
 `hand_flares` `lit` → `match-strike` + `e40-flare-hiss` · `hand_pump` (painted lever) → `lift-jolt-clank` per stroke · `bed_frame` → `cp-scrape-metal`
 (lift) + `wire-twist` per tie. `free { by: "hand" }` → the restraints events (`rope_creak`, `rope_knot`).
 
+## H2-E045 pass H events (2026-12-07)
+`H2Stage.E045H.events` is chained into `H2Stage.E039B.events` (foley.mjs is unchanged; it uses existing kit groups, no new sounds). A
+`drop { skid }` → `sl-clatter-stone` when the gun lands + `cp-scrape-metal` for the slide (volume grows with the distance). Nothing for
+shots without `skid`.
+
 ## H2-E045 pass A events (2026-12-05)
 `H2Stage.E045A.events` (pipeline/h2/foley.mjs, tag `e045a`): `church_bell` stroke → `e45-bell-toll` (not roomed) · `bite` → `e45-bite` ·
 `anoint` oil cap → `rs-cuff-click` · `wheelchair` move / jam → `cart-roll` / `cart-rattle` · `strap_lace` grow / creak / snap → `rope-tie` /

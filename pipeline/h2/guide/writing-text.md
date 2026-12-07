@@ -167,6 +167,15 @@ page writing follows that window (before, the pages of every shot of a take drew
 static `paper` / `writing` / `sign` over at the boundary when the next shot writes OTHER words at the same place (± 40 px): the earlier one
 ends there, the next starts there, no pop cut (before: a paper with new words was dropped as a duplicate).
 
+**Fist in a loupe (H2-E045 pass H, 2026-12-07, no motion level).** OBJ **`fist`** `{ x, y, size? (px across the knuckles, 40), rot?,
+side?: -1, of?: "<actor key>" | skin?: "living" | "dead" | "#hex", hold?: { kind: "strip", color, len?, w?, tilt? } | { prop, scale? (8),
+dx?, dy?, rot?, …prop args }, open?: t | [t0, t1] | true, tremble?: deg, arm?: false, at?, until? }`: a big code-drawn hand, knuckles up,
+the curled fingers toward the camera, closed round the held thing (drawn between the palm and the fingers). The skin is the owner's head
+colour, read at draw time (a dead boy's grey-green, the living white; it follows a `turn`). `open` uncurls the fingers and swings the
+thumb out over 0.5 s (or over `[t0, t1]`). Put it in a loupe's `object` content (stage px, scale it to the box):
+`"content": { "kind": "object", "box": [-24, -20, 24, 20], "bg": "#3a3f47", "objects": [{ "type": "fist", "of": "elias", "x": 2, "y": -4,
+"size": 30, "rot": -12, "hold": { "kind": "strip", "color": "#6a2c8a" }, "tremble": 1.2 }] }`. Code `channel/h2/src/stage/99zz_e045h_items.js`.
+
 ## Checks
 
 - `node pipeline/h2/validate.mjs <ep> --file h2/parts/pNN.json` — `writing / sign:` warnings (letters under 16 px on screen, an
