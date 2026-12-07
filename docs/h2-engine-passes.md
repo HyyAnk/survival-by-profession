@@ -635,3 +635,13 @@ default, which waits for motion 56. Demo `episodes/H2-E045_parish-priest-shrine_
   - `OBJ.crowd_sea`: `shape: "ellipse"` shapes large herds into an organic elliptical cluster instead of a rigid rectangle.
 - Overlays/Build (`pipeline/lib/overlays.mjs`, `pipeline/build.mjs`): `survivalRuleCard` sets inline `Inter` 900 + `-4°` stamp tilt so digit `7` reads unmistakably as `7`; `scorecard` adds `summaryLines` progression + Ken-Burns zoom + auto-shrinking 1-line Polaroid job title (inline styles only, `SEGMENT_CSS` untouched for block cache parity); `STATUS` Polaroids resolve `plates.json` `where` / `place` before falling back to scene bar.
 - Gates (`pipeline/h2/validate.mjs`, `pipeline/h2/reach-check.mjs`): added `ROOF_RECOLLAPSE`, `ZOMBIE_DOOR_OP`, `SPLIT_REPLAY`, `EXPR_TONE`, `ALLY_SKEWER`, and `FRIENDLY_FIRE`.
+
+## H2-E046 Pass — Riot Police, Water Cannon & Canal Lock (`water_cannon`, 3-D `riot_van`, `canal_lock`, `water_murk`, `bus.overturned`, `fall_through.roof`) (2026-12-07, opt-in)
+- Rig `channel/h2/src/rig/99zza_e046_riot.js`:
+  - `PROPS.riot_shield`: opt-in `scorch` (diagonal petrol-bomb soot + char edge clipped to shield face) and `crack` (static or timed `[t0, t1]` rim-to-rim polycarbonate fracture + flash).
+  - `PROPS.windlass`: L-shaped canal lock crank iron with wooden handle sleeve and forged square spindle socket; `PROPS.evidence_bag` opt-in `inside` (`"machete"`, `"knife"`, `"pistol"`) + `tag` (unchanged when omitted).
+  - `POSE.lock_sit` (astride a balance beam) and `POSE.crank_paddle` / `CYCLE.crank_paddle` (two-hand canal paddle cranking).
+- Stage `channel/h2/src/stage/99zza_e046_riot.js` (100% opt-in; legacy 2-D `riot_van` without `mesh: true` and normal `bus` untouched; full guide in `pipeline/h2/guide/e046-pass.md`):
+  - `V24.KIND.water_cannon`: white armoured police water cannon with cab grille, tank sight-glass gauge (`tankLevel`), roof monitor turret (`pan`, `elev`, `aim`), high-pressure `jet` stream + spray cone, `ram_barrier`, `plow_crowd`, `water_sweep` (knocks crowd down & blasts `climbers` off bonnets), and 3-D `tip`.
+  - `V24.KIND.riot_van` (only when `mesh: true`): 3-D white riot van, blue beacons, `ram_barrier`, `cage` rear mesh partition + silhouettes, `plow_crowd`, and 3-D `tip` rollover.
+  - `climbers` / `"bonnet"` seat on 3-D vehicles; free `OBJ.prop` `stand: true`; `OBJ.canal_lock` (animated `water` synced to docked `boat`, mitre `gates`, `beam.crush` hand lock via `onJoints`, step `crank_paddle`); `OBJ.floodwater { murk: true }` / `OBJ.water_murk` (translucent murky overlay + passing boat shadow); `bus { overturned: true }`; step `fall_through { roof: true }` (`wood_break` breach + splinters); foley events `H2Stage.E046.events`.
