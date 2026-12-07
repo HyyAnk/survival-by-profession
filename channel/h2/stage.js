@@ -42503,7 +42503,7 @@
     const lift3 = (S, x, y, s) => [(x - CX25) / s, (y - HZ(S)) / s, F25 / s]; // a screen point at the depth whose figure scale is s (px / unit)
     const pj3 = (S, p) => { const k = F25 / Math.max(1, p[2]); return [CX25 + p[0] * k, HZ(S) + p[1] * k]; };
     const groundTo3 = (S, x, y) => lift3(S, x, y, scaleAt(S.plate, y, x));
-    const spec25 = (o) => { const L = LOAD25[o.load || "crate"] || LOAD25.crate, sp = { ...L }; for (const k of ["w", "h", "r", "color", "grip", "over"]) if (o[k] != null) sp[k] = o[k]; if (o.len != null) sp.span = Math.max(10, o.len - 2 * sp.over); sp.grip = sp.grip || "low"; return sp; };
+    const spec25 = (o) => { const L = LOAD25[o.load || "crate"] || LOAD25.crate, sp = { ...L }; for (const k of ["w", "h", "r", "color", "grip", "over", "pole"]) if (o[k] != null) sp[k] = o[k]; if (o.len != null) sp.span = Math.max(10, o.len - 2 * sp.over); sp.grip = sp.grip || "low"; return sp; };
     const floorH = (sp) => (sp.kind === "box" ? (sp.center ? sp.h / 2 : sp.h * 0.8) : sp.kind === "log" ? sp.r : sp.kind === "stretcher" ? 7 : 3);
     // ---------- mount: the plan, the walk-in to the load (`at`), b's follow steps, who leads when (a walk back the other way swaps)
     const posAt = (X, t) => { let x = X.x ?? 0, y = X.y ?? 0, end = -1e9; for (const q of X.do || []) { if (q.t > t) break; if (q.go && q.go.to) { x = q.go.to[0]; y = q.go.to[1]; end = q.t + (q.go.dur || 0); } } return { x, y, end }; };
@@ -42591,10 +42591,10 @@
       const sp = P.sp, side = J.view === "side", zc = J.view === "back" ? -1 : 1, fr = front25(P, role, t);
       if (ph.c > 0.001) {
         const cr = side ? { lean: lerp(28, 16, fr), bob: 21, ht: 4, legs: [{ ik: [9, 0] }, { ik: [-7, 0] }] } : { view: J.view, bob: 23, legs: [{ ik3: [-7.5, 0, 5], pole: [-0.5, 0, 1] }, { ik3: [7.5, 0, 5], pole: [0.5, 0, 1] }] };
-        J = H.blendJ2(J, joints({ ...cr, arms: [{ a: 20, e: 30 }, { a: 20, e: 30 }] }), ph.c);
+        J = H.blendJ2(J, joints({ ...cr, arms: [{ a: 20, e: 30 }, { a: 20, e: 30 }] }), ph.c * (P.cMax ?? 1)); // H2-E045 pass J: a set-down onto furniture bends less (99zz_e045j_onto.js)
       }
       if (ph.g <= 0.001) return J;
-      const y = lerp(-45, -floorH(sp) - 1.5, ph.c), sh = sp.grip === "shoulder" ? ph.sh : 0;
+      const y = lerp(-45, -(P.ontoH ?? floorH(sp)) - 1.5, ph.c), sh = sp.grip === "shoulder" ? ph.sh : 0;
       const elbow = J.elbow.map((e) => e.slice()), hand = J.hand.map((h) => h.slice());
       const put = (i, e, h, w) => { elbow[i] = lerp25P(J.elbow[i], e, w); hand[i] = lerp25P(J.hand[i], h, w); };
       for (let i = 0; i < 2; i++) {
@@ -42624,6 +42624,7 @@
       // on the floor: where it lies — `spot`, else where they pick it up (their places at the lift) / where they set it down (at the end
       // of the put): it never slides along with a bearer walking in or away
       const floorAt = (tt) => {
+        if (P.ontoEnds && P.put != null && tt >= P.put) return P.ontoEnds; // H2-E045 pass J: set down onto furniture (99zz_e045j_onto.js)
         if (P.atEnds && (P.lift == null || tt <= P.lift + P.dur)) return P.atEnds;
         const key = P.lift != null && tt <= P.lift + P.dur ? "L" : P.put != null && tt >= P.put ? "P" : null, t0 = key === "L" ? P.lift : key === "P" ? P.put + P.dur : tt;
         if (key && P.fl[key]) return P.fl[key];
@@ -42648,12 +42649,18 @@
       if (S && !E._ad) { E._ad = true; const ob = S.objs.find((x) => x.E === E); if (ob) ob.sortable = true; }
       E.G.setAttribute("opacity", on && S ? 1 : 0); if (!on || !S || !o._P25) return;
       const Q = ends25(S, o, t); if (!Q) return;
-      const sp = o._P25.sp, cmds = [];
+      drawQ25(E, S, o._P25.sp, Q);
+      // sort: between the bearers when one is clearly nearer (a walk along the depth), else just in front of both
+      const sMean = (Q.a.s + Q.b.s) / 2, ya = Q.a.st.y, yb = Q.b.st.y; o._z = o.z ?? (Math.abs(ya - yb) > 10 * sMean ? (ya + yb) / 2 : Math.max(ya, yb) + 0.3);
+    }
+    // the load drawn from its two ends Q.ea / Q.eb (3-D) — H2-E045 pass J: also for a load at rest (Q.sM = the line scale, no bearers)
+    function drawQ25(E, S, sp, Q) {
+      const cmds = [];
       let u = v3.sub(Q.eb, Q.ea); const len = Math.hypot(u[0], u[1], u[2]) || 1; u = v3.mul(u, 1 / len);
       let sd = v3.cross(u, [0, -1, 0]); if (Math.hypot(sd[0], sd[1], sd[2]) < 0.05) sd = [1, 0, 0]; sd = v3.norm(sd);
       let up = v3.norm(v3.cross(sd, u)); if (up[1] > 0) up = v3.mul(up, -1);
       const p0 = v3.sub(Q.ea, v3.mul(u, sp.over)), p1 = v3.add(Q.eb, v3.mul(u, sp.over));
-      const sMean = (Q.a.s + Q.b.s) / 2, sw = clamp(1.05 * sMean, 1.1, 4.6), col = sp.color;
+      const sMean = Q.sM ?? (Q.a.s + Q.b.s) / 2, sw = clamp(1.05 * sMean, 1.1, 4.6), col = sp.color;
       const P3 = (a, j, k) => v3.add(v3.add(a, v3.mul(sd, j)), v3.mul(up, k));
       const vis = (n, c) => v3.dot(n, c) < 0;
       const face = (pts, n, fill) => { const c = pts.reduce((m, p) => v3.add(m, v3.mul(p, 1 / pts.length)), [0, 0, 0]); if (vis(n, c)) cmds.push({ d: PD(pts.map((p) => pj3(S, p))), fill, z: c[2] }); };
@@ -42697,8 +42704,6 @@
       cmds.sort((a, b) => b.z - a.z); // far first
       paths25(E, cmds.length);
       cmds.forEach((c, i) => { const p = E.P[i]; p.setAttribute("d", c.d); p.setAttribute("fill", c.fill || "none"); p.setAttribute("stroke", c.stroke || INK25); p.setAttribute("stroke-width", n25(c.sw || sw)); });
-      // sort: between the bearers when one is clearly nearer (a walk along the depth), else just in front of both
-      const ya = Q.a.st.y, yb = Q.b.st.y; o._z = o.z ?? (Math.abs(ya - yb) > 10 * sMean ? (ya + yb) / 2 : Math.max(ya, yb) + 0.3);
     }
     OBJ.pair_carry = {
       make(g) { return { G: el("g", {}, g), P: [] }; },
@@ -42723,7 +42728,7 @@
         return { x: (a[0] + b[0]) / 2 + fc * 49 * s, y: (a[1] + b[1]) / 2, s, face: fc, z, pose: "lie_back" };
       },
     };
-    PC25 = { joints: joints25, LOAD: LOAD25, phase: phase25 };
+    PC25 = { joints: joints25, LOAD: LOAD25, phase: phase25, ends: ends25, front: front25, posAt, floorH, lift3, pj3, groundTo3, v3, spec: spec25, drawQ: drawQ25 }; // H2-E045 pass J: + the 3-D helpers for 99zz_e045j_onto.js
   }
   // ---- motion 25 carry pass END
   // ===== motion 26 melee pass (2026-11-21, owner: "are the fights with long / short weapons varied enough in methods and stances?") =====
@@ -84927,6 +84932,143 @@
         window.H2Stage.E039B = { ...window.H2Stage.E039B, events: (S) => (ev0 ? ev0(S) : []).concat(skidEvents(S)), _e45h: true };
       }
     }
+  }
+
+  // ================================================================ H2-E045 ENGINE PASS J · pair_carry set-down ONTO furniture (stage, 2026-12-07, no motion level: new keys)
+  // Guide: pipeline/h2/guide/everyday-acting.md "Motion 25" → "Set down onto furniture (pass J)" + barricades.md "pass C" (stretcher45 `look`).
+  // Shots without `onto` / `look: "carry"` draw exactly as before (the hook lines in 96_motion_24_27_3d.js read P.cMax / P.ontoH / P.ontoEnds /
+  // Q.sM, unset unless these keys are written; draw25's drawing moved into drawQ25 unchanged).
+  //   pair_carry `onto: { x, y (the floor point under the middle of where it ends up), lift? (25: a pew / bench seat; a table 42; 0 = the floor),
+  //     rot? (deg, screen tilt like stretcher45), z?, walk? (false: no grip walks) }` with `put: t` — at `put` the bearers lower the load to
+  //     `lift` at that spot instead of to the floor where they stand: they bend only as far as the height needs (P.cMax), the hands stop at
+  //     the top of the furniture (P.ontoH), the load's ends land on the spot (at put + 0.58 × liftDur) and stay there. Before `put` each
+  //     bearer walks to his grip spot at his end (a's end = the end nearer to a), facing the way they carried it — or, with no time for
+  //     a walk, his last walk before `put` is aimed there.
+  //   The landed load keeps the carry's 3-D drawing (no swap, no pop) with its line scale frozen to the spot's scale; it sorts by the
+  //     carry's own z until the bearers have let go (put + liftDur), then at onto.z ?? y + 1.
+  //   load "stretcher" + a rider (`ride: <id>, seat: "bed"`): during the lowering the rider glides from the carry seat to the stretcher45
+  //     rider rule and is EXACTLY on it from the landing: pose lie_back, x = x + face × 49 × s (along rot), y = y − lift × s, s = scaleAt(y),
+  //     face = feet toward a's end (× −1 with `headFront`), z = (onto.z ?? y + 1) + 1.
+  //   OBJ stretcher45 `look: "carry"` — the same stretcher drawn with the pair_carry 3-D drawing from { x, y, lift, rot, len (the whole
+  //     length, default 124 = a carried stretcher), color, pole } — the continuation of a set-down in the next shot / take: the same keys
+  //     give the same pixels. H2Stage.ONTO45.rest(S, id) → { stretcher, rider } (the keys the next shot writes).
+  {
+    const hidJ = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, writable: true, configurable: true, enumerable: false }); } catch (e) { /* frozen */ } return v; };
+    const smJ = (u) => smooth(clamp(u, 0, 1));
+    // the resting place of a load: its two ends (the centre line) in 3-D at the spot's depth; a stretcher: its NEAR pole on the stretcher45
+    // pole line (y − lift × s − 1.5 s), the centre line half its width behind it
+    function restGeo(S, sp, N) {
+      const K = PC25, V = K.v3, X = +N.x, Y = +N.y, isSt = sp.kind === "stretcher", lift = Math.max(0, +(N.lift ?? 25) || 0), rot = +N.rot || 0, r = rot * D2R, ca = Math.cos(r), sa = Math.sin(r);
+      const s = scaleAt(S.plate, Y, X), half = sp.span / 2, h = lift + (isSt ? 1.5 : K.floorH(sp));
+      const scr = (u) => [X + u * ca * s, Y + u * sa * s - h * s];
+      const end3 = (u) => { const q = scr(u), p = K.lift3(S, q[0], q[1], s); return isSt ? V.add(p, [0, 0, sp.w / 2]) : p; };
+      return { X, Y, s, lift, rot, ca, sa, half, h, isSt, e1: end3(half), e2: end3(-half), g1: [X + half * ca * s, Y + half * sa * s], g2: [X - half * ca * s, Y - half * sa * s] };
+    }
+    function prepOnto(S) {
+      if (!PC25 || !PC25.lift3) return;
+      const K = PC25, V = K.v3;
+      for (const ob of S.objs || []) {
+        const o = ob.o; if (!o || o.type !== "pair_carry" || !o.onto || typeof o.onto !== "object") continue;
+        const P = o._P25; if (!P || P.put == null || P.ontoEnds) continue;
+        const N = o.onto; if (!Number.isFinite(+N.x) || !Number.isFinite(+N.y)) continue;
+        const sp = P.sp, G = restGeo(S, sp, N), { X, Y, s, lift, rot, ca, sa, h } = G;
+        // a's end = the one nearer a when the set-down starts
+        const pa = K.posAt(P.A, P.put), aFirst = Math.hypot(pa.x - G.g1[0], pa.y - G.g1[1]) <= Math.hypot(pa.x - G.g2[0], pa.y - G.g2[1]);
+        const ea = aFirst ? G.e1 : G.e2, eb = aFirst ? G.e2 : G.e1;
+        const hH = Math.max(h, K.floorH(sp)); // the hands never go lower than for a floor set-down
+        P.ontoEnds = { ea, eb }; P.ontoH = hH;
+        P.cMax = clamp((45 - hH - 1.5) / (45 - K.floorH(sp) - 1.5), 0.12, 1);
+        // the grip spots (the floor rest's own geometry turned round: 9 / 12 units outside the ends) + a short walk there before `put`
+        let n = V.sub(eb, ea); n[1] = 0; n = V.norm(n);
+        const fa = K.front(P, "a", P.put), gr = (e) => V.add(e, [0, h, 0]);
+        const ga = V.sub(gr(ea), V.mul(n, lerp(-12, 9, fa))), gb = V.add(gr(eb), V.mul(n, lerp(-9, 12, fa)));
+        const tdir = fa >= 0.5 ? -n[0] : n[0], fc = Math.abs(tdir) > 0.25 ? (tdir > 0 ? 1 : -1) : null; // the way they carried it
+        const grips = [];
+        for (const [Xa, g3] of [[P.A, ga], [P.B, gb]]) {
+          const sp2 = K.pj3(S, g3), to = [Math.round(sp2[0] * 10) / 10, Math.round(sp2[1] * 10) / 10]; grips.push(to);
+          if (N.walk === false) continue;
+          const here = K.posAt(Xa, P.put - 0.13), dpx = Math.hypot(sp2[0] - here.x, sp2[1] - here.y);
+          if (dpx <= 6) continue;
+          const need = Math.max(0.45, dpx / (SPEED.walk || 95)), t1 = P.put - 0.12, t0 = Math.max(here.end + 0.02, 0, t1 - need);
+          if (t1 - t0 <= 0.15) {
+            // no time for a walk of its own: the bearer's last walk before the set-down (ending close to it) is aimed at the grip spot instead
+            const last = (Xa.do || []).filter((q) => q.go && q.go.to && !q.go.cycle && q.t < P.put && q.t + (q.go.dur || 0) <= P.put + 0.05).sort((p, q) => p.t - q.t).pop();
+            if (last && last.t + (last.go.dur || 0) >= P.put - 0.9 && dpx < 50 * s) Xa.do = Xa.do.map((q) => (q === last ? { ...q, go: { ...q.go, to }, _j45: 1 } : q));
+            continue;
+          }
+          const go = { to, dur: Math.round((t1 - t0) * 100) / 100, gait: "walk" };
+          if (fc != null) go.face = fc;
+          Xa.do = (Xa.do || []).concat([{ t: Math.round(t0 * 100) / 100, go, _j45: 1 }]).sort((p, q) => (p.t ?? 0) - (q.t ?? 0));
+        }
+        const D = P.dur, J = { e1: G.e1, e2: G.e2, put: P.put, tLand: P.put + 0.58 * D, tFree: P.put + D, X, Y, s, lift, rot, z45: N.z ?? Y + 1, zSet: N.z, R: null, grips, sp };
+        if (G.isSt) {
+          // the rider on it: the stretcher45 rule (barricades.md pass C)
+          const fA = Math.sign(K.pj3(S, ea)[0] - K.pj3(S, eb)[0]) || 1, face = (o.headFront ? -1 : 1) * fA;
+          J.R = { x: X + face * 49 * s * ca, y: Y + face * 49 * s * sa - lift * s, s, face, z: J.z45 + 1, pose: "lie_back" };
+          if (rot) J.R.rot = rot;
+        }
+        hidJ(P, "onto45", J);
+      }
+    }
+    HOOKS.onMount("e045j_onto", { post: prepOnto });
+
+    if (OBJ.pair_carry && !OBJ.pair_carry._j45) {
+      const draw0 = OBJ.pair_carry.draw, seat0 = OBJ.pair_carry.seat;
+      OBJ.pair_carry = { ...OBJ.pair_carry, _j45: true,
+        draw(E, o, t, on, S) {
+          const J = o._P25 && o._P25.onto45;
+          if (!J || !S || t < J.put) { if (J) { hidJ(o, "x", undefined); hidJ(o, "y", undefined); } return draw0.call(this, E, o, t, on, S); }
+          // the set-down: the carry's own drawing, its line scale easing to the spot's scale (frozen there once it lies on the furniture)
+          if (!E._ad) { E._ad = true; const ob = S.objs.find((x) => x.E === E); if (ob) ob.sortable = true; }
+          E.G.setAttribute("opacity", on ? 1 : 0); if (!on) return;
+          const Q = PC25.ends(S, o, t); if (!Q) return;
+          const w = t >= J.tLand ? 1 : smJ((t - J.put) / Math.max(0.05, J.tLand - J.put)), sB = (Q.a.s + Q.b.s) / 2;
+          const Qd = t >= J.tLand ? { ea: J.e1, eb: J.e2, a: Q.a, b: Q.b, sM: J.s } /* the stretcher45 look: "carry" order — same paths */ : { ...Q, sM: lerp(sB, J.s, w) };
+          PC25.drawQ(E, S, o._P25.sp, Qd);
+          if (t >= J.tLand) { hidJ(o, "x", J.X); hidJ(o, "y", J.Y); } else { hidJ(o, "x", undefined); hidJ(o, "y", undefined); } // a stretcher45's parallax / sort point
+          const ya = Q.a.st.y, yb = Q.b.st.y;
+          o._z = t >= J.tFree ? J.z45 : o.z ?? (Math.abs(ya - yb) > 10 * sB ? (ya + yb) / 2 : Math.max(ya, yb) + 0.3);
+        },
+        seat(o, seat, t, S) {
+          const J = o._P25 && o._P25.onto45, p = seat0.call(this, o, seat, t, S);
+          if (!J || !J.R || t < J.put) return p;
+          const R = J.R, w = t >= J.tLand ? 1 : smJ((t - J.put) / Math.max(0.05, J.tLand - J.put));
+          if (!(Number.isFinite(p.x) && Number.isFinite(p.y)) || (w >= 1 && t >= J.tFree)) return { ...R };
+          const z = t >= J.tFree ? R.z : p.z;
+          if (w >= 1) return { ...R, z };
+          // the lowering: the carry seat → the stretcher45 rider spot (a side-view carry is already lie_back; a depth carry turns on landing)
+          return { ...p, x: lerp(p.x, R.x, w), y: lerp(p.y, R.y, w), s: lerp(p.s, R.s, w), z, ...(R.rot || p.rot ? { rot: lerp(p.rot || 0, R.rot || 0, w) } : {}) };
+        },
+      };
+    }
+
+    // OBJ stretcher45 `look: "carry"`: the pair_carry drawing of a stretcher at rest (the continuation of a set-down)
+    if (OBJ.stretcher45 && !OBJ.stretcher45._j45) {
+      const make0 = OBJ.stretcher45.make, drawS0 = OBJ.stretcher45.draw;
+      OBJ.stretcher45 = { ...OBJ.stretcher45, _j45: true,
+        make(g, o) { const E = make0.call(this, g, o); if (o && o.look === "carry") E.C = { G: el("g", {}, E.G), P: [] }; return E; },
+        draw(E, o, t, on, S) {
+          if (!(o && o.look === "carry" && E.C && PC25 && PC25.drawQ)) return drawS0.call(this, E, o, t, on, S);
+          S = S || o._stage; E.G.setAttribute("opacity", on ? 1 : 0); if (!on || !S || E.dC) return;
+          const sp = PC25.spec({ load: "stretcher", ...(o.len != null ? { len: o.len } : {}), ...(o.color ? { color: o.color } : {}), ...(o.pole ? { pole: o.pole } : {}) });
+          const G = restGeo(S, sp, o);
+          PC25.drawQ(E.C, S, sp, { ea: G.e1, eb: G.e2, sM: G.s });
+          E.dC = true;
+        },
+      };
+    }
+
+    // the stage keys that continue a set-down in the next shot (a stretcher45 with the carry look + a lying rider)
+    const W = window.H2Stage || (window.H2Stage = {});
+    W.ONTO45 = {
+      rest(S, id) {
+        const ob = (S.objs || []).find((x) => x.o && x.o.type === "pair_carry" && (id == null || x.o.id === id)); const J = ob && ob.o._P25 && ob.o._P25.onto45; if (!J) return null;
+        const r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000, sp = J.sp;
+        const st = sp.kind === "stretcher" ? { type: "stretcher45", look: "carry", x: J.X, y: J.Y, lift: J.lift, len: sp.span + 2 * sp.over, ...(J.rot ? { rot: J.rot } : {}), ...(J.zSet != null ? { z: J.zSet } : {}), color: sp.color, pole: sp.pole } : null;
+        const r2 = (v) => Math.round(v * 100) / 100, rider = J.R ? { x: r2(J.R.x), y: r2(J.R.y), s: r3(J.R.s), z: r1(J.R.z), face: J.R.face, pose: "lie_back" } : null;
+        return { stretcher: st, rider, grips: J.grips, land: r3(J.tLand), free: r3(J.tFree) };
+      },
+    };
   }
 
 })();

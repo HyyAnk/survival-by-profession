@@ -549,6 +549,42 @@ default, which waits for motion 56. Demo `episodes/H2-E045_parish-priest-shrine_
 - Replacing the stand-in in H2-E045 (owner's call, the episode is rendered): add `"view": "top"` to the `path_fire` `edge` in sh_s4_064 /
   065 / 069 and `edge2` in 069 (+ `top.walls` for the cliff face, `top.smoke` only in 064 where no `smoke_path` runs) → render patch.
 
+## H2-E045 pass J (2026-12-07) — pair_carry set-down ONTO furniture, stretcher45 `look: "carry"` (no motion level, opt-in)
+- Gap: H2-E045 v07 sh_s1_005 → sh_s1_006 (Day 0 chapel): two bearers carry a strapped figure on a canvas stretcher and must LAY it across two
+  pews; `pair_carry` could only `put` it on the floor where they stood, so the episode cut from the floor to a `stretcher45` on the pews (a
+  visible jump: other place, other drawing, the rider re-posed).
+- New keys:
+  - pair_carry **`onto: { x, y, lift? (25), rot?, z?, walk? }`** with `put: t` — lowered to `lift` (units: pew / bench seat 25, table 42, floor 0)
+    at the measured floor point `x, y` (stretcher45 convention). The bearers bend only as far as the height needs (`P.cMax`), their hands stop
+    at the top (`P.ontoH`, never lower than a floor set-down), the ends land at `put + 0.58 × liftDur` on the spot (`P.ontoEnds`; a stretcher:
+    its near pole exactly on the stretcher45 pole line `y − lift × s − 1.5 s`, the centre line half its width deeper) and stay. Grip walks:
+    before `put` each bearer walks to his grip spot (a's end = the end nearer a when the put starts; 9 / 12 units outside the ends like the
+    floor rest; facing the carry way); no time for one → his last walk before `put` (ending ≤ 0.9 s before it, < 50 units off) is aimed there;
+    `walk: false` = neither. Sort: the carry's own z until `put + liftDur`, then `onto.z ?? y + 1`; the landed load also gets the stretcher45
+    parallax / sort point (hidden `o.x` / `o.y`). Its line scale eases to the spot's scale over the lowering and stays frozen there (the
+    bearers walking away no longer change the pole width).
+  - The stretcher rider (`ride`, `seat: "bed"`) glides from the carry seat onto the **stretcher45 rider rule** over the lowering and is exactly
+    on it from the landing: `lie_back`, `x = x + face × 49 × s` (along `rot`, `rideRot` = rot), `y = y − lift × s`, `s = scaleAt(y)`, feet toward
+    a's end (`headFront` flips), z = `(onto.z ?? y + 1) + 1` once the bearers let go. Its own `struggle` / `snap` steps keep running.
+  - OBJ stretcher45 **`look: "carry"`** — drawn by the pair_carry 3-D drawing (`PC25.drawQ`) from `{ x, y, lift, rot, len (whole length,
+    default 124), color, pole }`: the next shot / take continues a set-down with the SAME paths (checked byte for byte: shot end vs next shot
+    start, both stretchers + every figure transform identical). `H2Stage.ONTO45.rest(S, id)` → `{ stretcher, rider, grips, land, free }` = the
+    exact keys for the next shot.
+  - pair_carry `pole` (colour) is now read like `color` (spec25 key list).
+- Code: `channel/h2/src/stage/99zz_e045j_onto.js` (mount post hook `e045j_onto` after `m25_carry`; wraps OBJ.pair_carry draw / seat and
+  OBJ.stretcher45 make / draw; `H2Stage.ONTO45`) + hook lines in `96_motion_24_27_3d.js`: `P.cMax` (crouch blend), `P.ontoH` (hand height),
+  `P.ontoEnds` (floorAt after `put`), draw25's drawing moved unchanged into `drawQ25(E, S, sp, Q)` (+ `Q.sM` line-scale override), PC25 exports
+  `ends / front / posAt / floorH / lift3 / pj3 / groundTo3 / v3 / spec / drawQ`.
+- fuse-takes: a pair_carry's `lift` / `put` now shift to the take clock (`shiftNested`; before, a later member's `put` fired at take time `put`),
+  and the same-id pair_carry of consecutive members (same a / b / load) is ONE object (`carriesById`: `until` extended, a later `lift` / `put` /
+  `onto` / `liftDur` lands on it) — the rider no longer rides a first copy that never sets down. carry.mjs needed nothing: the rider's last
+  frame (R45) matches the plain lying actor of the next shot (no JUMP / STATE).
+- Guides: everyday-acting.md "Motion 25" → "Set down onto furniture", barricades.md "pass C" (`look: "carry"`, the rider's x). Demo
+  `episodes/H2-E045_parish-priest-shrine_zombie/h2/_engine_J/j_onto.json` (sh_s1_005 with pcA set down on the floor `lift 0` and pcB laid
+  across the pews `lift 25`, then the continuing sh_s1_006 with `look: "carry"` stretchers + the riders from `ONTO45.rest`); preview tag `j45c`.
+- Proof: regress e029_pre, m2_e029, m3–m10_check, m29_check, m46_check + a new set `e045j_pre` (399 shots of E038 / E039 / E040 / E042 + E038
+  demos incl. every pair_carry shot) all identical; h2-smoke (see the commit).
+
 ## H2-E045 pass E (2026-12-06) — systemic look fixes from look2 (painted doorways, soft billows, thin crowd rims, bell tint)
 - One line: hinge `interior.paint` (painted room: perspective planes, light pool, joints, grain; `vp` / `depth` / `square` / `reach`) + door
   `arch { spring, kind }` (leaf + opening cut to the arch) (set-pieces.md "A door that opens onto a room") · room_smoke soft billows (no outline,

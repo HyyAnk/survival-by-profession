@@ -274,6 +274,9 @@ function shiftNested(o, off) {
     if (typeof o.fall === "number") o.fall = SH(o.fall, off);
     for (const k of ["sway", "load"]) if (Array.isArray(o[k])) o[k] = o[k].map((q) => (Array.isArray(q) && typeof q[0] === "number" ? [SH(q[0], off), ...q.slice(1)] : q));
   }
+  // H2-E045 pass J: a pair_carry's lift / set-down times run on the take clock too (before: left on the shot clock — a later member's `put`
+  // fired at take time `put`, not `off + put`)
+  if (o.type === "pair_carry") { if (typeof o.lift === "number") o.lift = SH(o.lift, off); if (typeof o.put === "number") o.put = SH(o.put, off); }
   if (o.shear && typeof o.shear === "object" && typeof o.shear.at === "number") o.shear = { ...o.shear, at: SH(o.shear.at, off) };
   if (o.strain != null && o.type !== "gap_arms") o.strain = (listT(o.strain) || []).map((w) => shiftWin(w, off));
   if (o.lock && typeof o.lock === "object") {
@@ -1160,6 +1163,7 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
   const doorsByKey = new Map();
   const staticObjs = [];
   const bridgesById = new Map(); // H2-E045 pass B: suspension_bridge per id
+  const carriesById = new Map(); // H2-E045 pass J: pair_carry per id
   const setPieces44 = new Map(); // H2-E044 pass B: stateful scene set-pieces + crowd_sea kill waves across a take
   const vehByKey = new Map(); // action fusing: "type:id" -> { o, end: [x, y], j }
 
@@ -1168,6 +1172,18 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
     for (const rawO of m.s.stage.objects || []) {
       const t = rawO.type;
       if (action && VEH_FUSE.has(t) && rawO.id) { mergeVehicle(rawO, m); continue; }
+      if (t === "pair_carry" && rawO.id) { // H2-E045 pass J: ONE carry per id across the take (same bearers + load): a later shot's lift / put /
+        // onto lands on it (before: two objects with one id — the rider kept riding the first, which never set down)
+        const o = shiftObject(rawO, m.off, m.d, kmap, true), ex = carriesById.get(rawO.id);
+        if (ex && ex.a === o.a && ex.b === o.b && (ex.load || "crate") === (o.load || "crate")) {
+          ex.until = o.until;
+          if (typeof o.lift === "number" && typeof ex.lift !== "number") { ex.lift = o.lift; if (o.spot) ex.spot = o.spot; if (o.liftDur != null) ex.liftDur = o.liftDur; }
+          if (typeof o.put === "number") { ex.put = o.put; if (o.onto) ex.onto = o.onto; if (o.liftDur != null) ex.liftDur = o.liftDur; }
+          continue;
+        }
+        carriesById.set(rawO.id, o); masterObjects.push(o);
+        continue;
+      }
       if (t === "suspension_bridge" && rawO.id) { // H2-E045 pass B: ONE bridge per id across the take (no take cut for it)
         const o = shiftObject(rawO, m.off, m.d, kmap, false), ex = bridgesById.get(rawO.id);
         if (!ex) { bridgesById.set(rawO.id, o); masterObjects.push(o); } else mergeBridge(ex, o, m.off);
