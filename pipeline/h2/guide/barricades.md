@@ -288,6 +288,11 @@ Stage `channel/h2/src/stage/99zv_e045c_3objs.js`; demo `episodes/H2-E045_parish-
   rot?, color?, pole?, z? }` — a canvas stretcher lying ON furniture; it sorts just in front of the furniture at the same y (z = y + 1). The one
   on it: `pose: "lie_back"`, `y` = stretcher y − lift × the figure scale there, `s` = that scale, `z` = stretcher y + 2.
   `{ "type": "stretcher45", "x": 1450, "y": 940, "lift": 25 }` + `{ "who": "margit_sell", "x": 1620, "y": 854, "s": 3.46, "z": 942, "pose": "lie_back" }`.
+  The rider's `x` = stretcher x + face × 49 × s (the body centred on it; face = the feet's side).
+  - **`look: "carry"`** (H2-E045 pass J, 2026-12-07; `99zz_e045j_onto.js`) — the same stretcher drawn with the pair_carry 3-D drawing (two inked
+    poles, sagging canvas; `len` = the whole length, default 124 = a carried stretcher; `color` / `pole` as the pair_carry's) — the
+    continuation of a pair_carry `onto` set-down (everyday-acting.md "Set down onto furniture"): the same keys draw the same pixels, so the
+    shot after the set-down (or the take) carries on with no pop. Without `look` = the flat drawing above, as before.
 
 ## H2-E044 pass B — `bunk_gate` & `hand_wheel` `jamBar` (2026-12-06, opt-in)
 Module `channel/h2/src/stage/99zw_e044b_4gate.js`.

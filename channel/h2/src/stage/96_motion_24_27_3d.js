@@ -1423,7 +1423,7 @@
     const lift3 = (S, x, y, s) => [(x - CX25) / s, (y - HZ(S)) / s, F25 / s]; // a screen point at the depth whose figure scale is s (px / unit)
     const pj3 = (S, p) => { const k = F25 / Math.max(1, p[2]); return [CX25 + p[0] * k, HZ(S) + p[1] * k]; };
     const groundTo3 = (S, x, y) => lift3(S, x, y, scaleAt(S.plate, y, x));
-    const spec25 = (o) => { const L = LOAD25[o.load || "crate"] || LOAD25.crate, sp = { ...L }; for (const k of ["w", "h", "r", "color", "grip", "over"]) if (o[k] != null) sp[k] = o[k]; if (o.len != null) sp.span = Math.max(10, o.len - 2 * sp.over); sp.grip = sp.grip || "low"; return sp; };
+    const spec25 = (o) => { const L = LOAD25[o.load || "crate"] || LOAD25.crate, sp = { ...L }; for (const k of ["w", "h", "r", "color", "grip", "over", "pole"]) if (o[k] != null) sp[k] = o[k]; if (o.len != null) sp.span = Math.max(10, o.len - 2 * sp.over); sp.grip = sp.grip || "low"; return sp; };
     const floorH = (sp) => (sp.kind === "box" ? (sp.center ? sp.h / 2 : sp.h * 0.8) : sp.kind === "log" ? sp.r : sp.kind === "stretcher" ? 7 : 3);
     // ---------- mount: the plan, the walk-in to the load (`at`), b's follow steps, who leads when (a walk back the other way swaps)
     const posAt = (X, t) => { let x = X.x ?? 0, y = X.y ?? 0, end = -1e9; for (const q of X.do || []) { if (q.t > t) break; if (q.go && q.go.to) { x = q.go.to[0]; y = q.go.to[1]; end = q.t + (q.go.dur || 0); } } return { x, y, end }; };
@@ -1511,10 +1511,10 @@
       const sp = P.sp, side = J.view === "side", zc = J.view === "back" ? -1 : 1, fr = front25(P, role, t);
       if (ph.c > 0.001) {
         const cr = side ? { lean: lerp(28, 16, fr), bob: 21, ht: 4, legs: [{ ik: [9, 0] }, { ik: [-7, 0] }] } : { view: J.view, bob: 23, legs: [{ ik3: [-7.5, 0, 5], pole: [-0.5, 0, 1] }, { ik3: [7.5, 0, 5], pole: [0.5, 0, 1] }] };
-        J = H.blendJ2(J, joints({ ...cr, arms: [{ a: 20, e: 30 }, { a: 20, e: 30 }] }), ph.c);
+        J = H.blendJ2(J, joints({ ...cr, arms: [{ a: 20, e: 30 }, { a: 20, e: 30 }] }), ph.c * (P.cMax ?? 1)); // H2-E045 pass J: a set-down onto furniture bends less (99zz_e045j_onto.js)
       }
       if (ph.g <= 0.001) return J;
-      const y = lerp(-45, -floorH(sp) - 1.5, ph.c), sh = sp.grip === "shoulder" ? ph.sh : 0;
+      const y = lerp(-45, -(P.ontoH ?? floorH(sp)) - 1.5, ph.c), sh = sp.grip === "shoulder" ? ph.sh : 0;
       const elbow = J.elbow.map((e) => e.slice()), hand = J.hand.map((h) => h.slice());
       const put = (i, e, h, w) => { elbow[i] = lerp25P(J.elbow[i], e, w); hand[i] = lerp25P(J.hand[i], h, w); };
       for (let i = 0; i < 2; i++) {
@@ -1544,6 +1544,7 @@
       // on the floor: where it lies — `spot`, else where they pick it up (their places at the lift) / where they set it down (at the end
       // of the put): it never slides along with a bearer walking in or away
       const floorAt = (tt) => {
+        if (P.ontoEnds && P.put != null && tt >= P.put) return P.ontoEnds; // H2-E045 pass J: set down onto furniture (99zz_e045j_onto.js)
         if (P.atEnds && (P.lift == null || tt <= P.lift + P.dur)) return P.atEnds;
         const key = P.lift != null && tt <= P.lift + P.dur ? "L" : P.put != null && tt >= P.put ? "P" : null, t0 = key === "L" ? P.lift : key === "P" ? P.put + P.dur : tt;
         if (key && P.fl[key]) return P.fl[key];
@@ -1568,12 +1569,18 @@
       if (S && !E._ad) { E._ad = true; const ob = S.objs.find((x) => x.E === E); if (ob) ob.sortable = true; }
       E.G.setAttribute("opacity", on && S ? 1 : 0); if (!on || !S || !o._P25) return;
       const Q = ends25(S, o, t); if (!Q) return;
-      const sp = o._P25.sp, cmds = [];
+      drawQ25(E, S, o._P25.sp, Q);
+      // sort: between the bearers when one is clearly nearer (a walk along the depth), else just in front of both
+      const sMean = (Q.a.s + Q.b.s) / 2, ya = Q.a.st.y, yb = Q.b.st.y; o._z = o.z ?? (Math.abs(ya - yb) > 10 * sMean ? (ya + yb) / 2 : Math.max(ya, yb) + 0.3);
+    }
+    // the load drawn from its two ends Q.ea / Q.eb (3-D) — H2-E045 pass J: also for a load at rest (Q.sM = the line scale, no bearers)
+    function drawQ25(E, S, sp, Q) {
+      const cmds = [];
       let u = v3.sub(Q.eb, Q.ea); const len = Math.hypot(u[0], u[1], u[2]) || 1; u = v3.mul(u, 1 / len);
       let sd = v3.cross(u, [0, -1, 0]); if (Math.hypot(sd[0], sd[1], sd[2]) < 0.05) sd = [1, 0, 0]; sd = v3.norm(sd);
       let up = v3.norm(v3.cross(sd, u)); if (up[1] > 0) up = v3.mul(up, -1);
       const p0 = v3.sub(Q.ea, v3.mul(u, sp.over)), p1 = v3.add(Q.eb, v3.mul(u, sp.over));
-      const sMean = (Q.a.s + Q.b.s) / 2, sw = clamp(1.05 * sMean, 1.1, 4.6), col = sp.color;
+      const sMean = Q.sM ?? (Q.a.s + Q.b.s) / 2, sw = clamp(1.05 * sMean, 1.1, 4.6), col = sp.color;
       const P3 = (a, j, k) => v3.add(v3.add(a, v3.mul(sd, j)), v3.mul(up, k));
       const vis = (n, c) => v3.dot(n, c) < 0;
       const face = (pts, n, fill) => { const c = pts.reduce((m, p) => v3.add(m, v3.mul(p, 1 / pts.length)), [0, 0, 0]); if (vis(n, c)) cmds.push({ d: PD(pts.map((p) => pj3(S, p))), fill, z: c[2] }); };
@@ -1617,8 +1624,6 @@
       cmds.sort((a, b) => b.z - a.z); // far first
       paths25(E, cmds.length);
       cmds.forEach((c, i) => { const p = E.P[i]; p.setAttribute("d", c.d); p.setAttribute("fill", c.fill || "none"); p.setAttribute("stroke", c.stroke || INK25); p.setAttribute("stroke-width", n25(c.sw || sw)); });
-      // sort: between the bearers when one is clearly nearer (a walk along the depth), else just in front of both
-      const ya = Q.a.st.y, yb = Q.b.st.y; o._z = o.z ?? (Math.abs(ya - yb) > 10 * sMean ? (ya + yb) / 2 : Math.max(ya, yb) + 0.3);
     }
     OBJ.pair_carry = {
       make(g) { return { G: el("g", {}, g), P: [] }; },
@@ -1643,7 +1648,7 @@
         return { x: (a[0] + b[0]) / 2 + fc * 49 * s, y: (a[1] + b[1]) / 2, s, face: fc, z, pose: "lie_back" };
       },
     };
-    PC25 = { joints: joints25, LOAD: LOAD25, phase: phase25 };
+    PC25 = { joints: joints25, LOAD: LOAD25, phase: phase25, ends: ends25, front: front25, posAt, floorH, lift3, pj3, groundTo3, v3, spec: spec25, drawQ: drawQ25 }; // H2-E045 pass J: + the 3-D helpers for 99zz_e045j_onto.js
   }
   // ---- motion 25 carry pass END
   // ===== motion 26 melee pass (2026-11-21, owner: "are the fights with long / short weapons varied enough in methods and stances?") =====

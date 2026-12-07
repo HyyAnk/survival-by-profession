@@ -145,6 +145,25 @@ Owner 2026-11-21: "add carrying heavy / big things — and two people carrying o
   - Stretcher rider: actor `ride: "<pair_carry id>", seat: "bed"` — lies along the canvas, head toward b unless `headFront: true`: across
     the plate `lie_back`; carried along the depth the body is shortened to the canvas and turned along it — a profile lying face up when
     the canvas runs across the screen, seen from the feet / head when it runs up / down the screen.
+  - **Set down onto furniture (H2-E045 pass J, 2026-12-07, no motion level)** — `onto: { x, y, lift?, rot?, z?, walk? }` with `put: t`:
+    "they lay the stretcher across the two pews", "the crate goes on the table". `x, y` = the floor point under the middle of where the
+    load ends up (MEASURED like a stretcher45: on a pew the floor line in front of it), `lift` = the top it lies on in units (pew / bench
+    seat 25, table 42, `0` = the floor — use it also for a floor set-down that the next shot continues), `rot` = screen tilt (deg).
+    The bearers bend only as far as the height needs, their hands stop at the top, the load's ends land on the spot at `put + 0.58 ×
+    liftDur` and stay; hands off by `put + liftDur`. Before `put` each walks to his grip spot at his end (a's end = the one nearer a;
+    9 / 12 units outside the ends; facing the way they carried it) — or, with no time for a walk, his last walk before `put` is aimed
+    there (`walk: false` = neither). Write a's / b's last walks to about there (`H2Stage.ONTO45.rest(S, id).grips` = the exact spots).
+    A stretcher rider glides onto the stretcher45 rider rule during the lowering and is exactly on it from the landing (`lie_back`,
+    `x = x + face × 49 × s`, `y = y − lift × s`, `s = scaleAt(y)`, feet toward a's end, `z = (onto.z ?? y + 1) + 1`); a `struggle` /
+    `snap` on the rider keeps running. The load keeps the carry's own 3-D drawing (no swap) and sorts behind the bearers once they let go
+    (`onto.z ?? y + 1`). **The next shot / take continues it** with `{ "type": "stretcher45", "look": "carry", x, y, lift, len, color?,
+    pole? }` (len = the carry's whole length: `len` of the pair_carry, default 124) + the rider as a plain actor `{ x, y, s, z, face,
+    "pose": "lie_back" }` — the same pixels (barricades.md "pass C"). In a fused take the same-id pair_carry is ONE object (fuse-takes
+    merges it and shifts `lift` / `put` to the take clock). Give the pair_carry `color` / `pole` when the later stretcher45 has its own.
+    `{ "type": "pair_carry", "id": "pcB", "a": "man_b", "b": "corin", "load": "stretcher", "len": 110, "put": 3.0, "onto": { "x": 1240,
+    "y": 800, "lift": 25 } }` → next shot `{ "type": "stretcher45", "look": "carry", "x": 1240, "y": 800, "lift": 25, "len": 110 }` +
+    `{ "who": "margit_sell@dead", "x": 1052.09, "y": 704.13, "s": 3.835, "z": 802, "face": -1, "pose": "lie_back" }`.
+    Demo: `episodes/H2-E045_parish-priest-shrine_zombie/h2/_engine_J/j_onto.json` (floor + pews, then the continuing shot).
   - Old manual kits stay as they were: `stretcher_carry` (hands written by hand), `strap_load` (the strap drum).
 - **A person carried by one (motion 20 `lift`) along the depth**: at motion 25 the carrier's load walk may go toward / away from the
   camera (before: always side-on, a crab walk). Shoulder (fireman): her hips on his shoulder, the shins hanging in front of his chest,
