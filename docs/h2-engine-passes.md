@@ -530,3 +530,23 @@ Built on branch `e042-engine` for `H2-E042` (`Outlaw Biker`); 100 % opt-in (new 
 ## H2-E042 pass E — Pre-stuck `arrow` Master-Take fix & V-Plow stalled-car parting `plow_shove` (2026-12-06, no motion level, opt-in)
 - **`fuse-takes.mjs` pre-stuck `arrow` (`at < 0`) deduplication:** `shiftObject` preserves negative `at` / `t` on `type: "arrow"` (already embedded before the shot started, instead of shifting `at: -1` onto positive follower offsets and re-firing phantom flights mid-take, e.g. `H2-E042` `sh_s1_085`..`087`), and `fuseArrowObj` merges follower `at < 0` arrows onto the matching earlier `arrow` (`id`, `to` within `10 px`, or `{ actor, pt }`) by extending `until`.
 - **V-Plow stalled-car parting (`plow_shove`) & 3-D `suv` (`channel/h2/src/stage/99zx_e042e_plow_cars.js`):** Opt-in `plow_shove: { by?, at?, to: [x, y], yawTo?, roll?, jolt_roll?, dur? (0.62), hit_dist?, done?, sparks? }` on any 3-D `vehicle` (`car`, new 3-D `suv`, `van`, `pickup`, `saloon`, `police_car`, etc.): `done: true` holds the shoved `[to, yawTo, roll]` continuously from `t = 0`; otherwise resolves `tHit` from explicit `at` or `HOOKS.onMount` (`post`) 30-fps V-plow prow/wing proximity scan against `by`, shoves `[x, y] -> to` + `yaw -> yawTo` + shuddering `roll` with cubic `expoOut` while updating live z-sort & `PLX28` depth, draws bright orange/white grinding metal sparks + dust/paint puffs over `[tHit, tHit + 0.42]`, emits `cp-scrape-metal` foley via `H2Stage.E042B._ev`, and merges cleanly across fused takes in `fuse-takes.mjs`. Guide: `pipeline/h2/guide/vehicles.md`. Proof: `e029_pre` (4433f), `m2_e029` (852f), `m28_check` (213f), `m29_check` (185f) identical; `fuse-selftest` 13/13 PASS; `h2-smoke` 14/14 PASS.
+
+## H2-E045 pass G — swing_leaf (code-drawn grates / iron / plank leaves), hinge `gap` / `follow` (2026-12-07, no motion level, opt-in)
+- One line: OBJ `swing_leaf` (a barred grate / grille / iron door / plank door drawn in code from a closed quad — inline `quad` or a plates_meta
+  door measured into a painted OPEN doorway — swinging in true perspective (`push` / `open` keys, `locked` rattle, `shake`, edge thickness,
+  sorts at its moving foot line, `inside` opening, `cuts`, foley) + `hinge { door, gap: "hand" | px, follow }` (a readable slit for "a hand's
+  width"; the plate occluders that hold the painted leaf move with it). Guide `pipeline/h2/guide/set-pieces.md` "H2-E045 pass G".
+- Engine `channel/h2/src/stage/99zz_e045g_doors.js` (wraps `OBJ.hinge` outermost; mount post hook `e045g_follow` — registered after motion 51's
+  `doors51`, so it runs after it; `H2Stage.E045G.events / lift3 / gapTheta / leafV`); foley block in `pipeline/h2/foley.mjs` (existing groups
+  `door-open-metal` / `door-open` / `cp-creak` / `grate-clang` / `door-slam(-metal)` / `door-close` / `lk-gate-rattle` / `lk-rattle` /
+  `cp-rattle-metal`). Shots without `swing_leaf` / `gap` / `follow` draw exactly as before (regress sets identical).
+- The 3-D lift (swing_leaf without measured `open` corners): the closed quad's bottom corners stand on the plate's ground (horizon from the
+  ground scale at the leaf's foot — `ground: "<grounds id>"` for a stair —, or `horizon`), the top corners above them; the free edge turns
+  about the hinge edge (Rodrigues) and is projected back (`vp` 960, `focal` 1700). A raised leaf (hatch / shutter up a wall): `foot` = the
+  ground line under it. With measured `open` corners the plate-door ellipse is used (same motion as a painted `hinge`).
+- Why `gap`: a head-on leaf moves its free edge only by W (1 − cos θ) on screen, so the measured convent gate at open 0.08–0.1 ("a hand's
+  width") showed NO slit and the abbess behind it vanished (H2-E045 P6 sh_s6_004–012 stand-in = open 0.6 + a hand-shrunk fg leaf). `gap`
+  remaps the angle (continuous, 1 = 90° unchanged) so the free edge stands `gap` px off its place at `open` = `gapAt` (0.1).
+- E045 data (`episodes/H2-E045_…/h2/_engine_G/`, backup `plates_meta.pre_G.json`): `conduit_night.doors.cellar_arch` (painted `none`, iron,
+  hinge right, swings out onto `cellar_stair`), `morrow_fell.doors.granary_hatch` + `cellar_door` (painted closed plank doors, interior paint).
+  Demos `g_demo.json` (generator `mk_demo.mjs`), previews `h2/preview/g_final/`.
