@@ -359,27 +359,27 @@ export function survivalRuleCard(id, { n, text, art = "", kit = {} }, t, dur) {
     const fs2 = len > 34 ? 70 : len > 24 ? 80 : 92;
     return {
       stampAt: t + stampAt,
-      html: `<div id="${id}" class="clip srule art" data-start="${t.toFixed(3)}" data-duration="${dur.toFixed(3)}" data-track-index="5">${kit.desk ? `<img class="desk" src="${kit.desk}" alt="">` : ""}<div class="sheet">${kit.inside ? `<img class="tex" src="${kit.inside}" alt="">` : ""}<div class="ill"><img src="${art}" alt=""></div><div class="tape" style="left:300px;top:22px;transform:rotate(-4deg)"></div><div class="col"><div class="kick">SURVIVAL RULE</div>${n != null ? `<div class="num">${escapeHtml(String(n))}</div>` : ""}<div class="txt" style="font-size:${fs2}px">${words}</div></div></div></div>`,
-      js: `tl.fromTo("#${id}", { opacity: 0 }, { opacity: 1, duration: 0.2 }, ${T(0)});
-tl.fromTo("#${id} .sheet", { y: 140, rotation: -4, opacity: 0 }, { y: 0, rotation: -0.8, opacity: 1, duration: 0.42, ease: "power3.out" }, ${T(0)});
-tl.fromTo("#${id} .ill", { scale: 1.12, rotation: -6, opacity: 0 }, { scale: 1, rotation: -1.5, opacity: 1, duration: 0.4, ease: "back.out(1.4)" }, ${T(0.2)});
-tl.fromTo("#${id} .kick", { opacity: 0 }, { opacity: 1, duration: 0.2 }, ${T(0.4)});
-tl.fromTo("#${id} .w", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.16, stagger: 0.09, ease: "power2.out" }, ${T(0.5)});
-tl.fromTo("#${id} .num", { scale: 2.2, rotation: -20, opacity: 0, filter: "blur(6px)" }, { scale: 1, rotation: -8, opacity: 0.92, filter: "blur(0px)", duration: 0.2, ease: "power4.in" }, ${T(stampAt - 0.2)});
+      html: `<div id="${id}" class="clip srule art" data-start="${t.toFixed(3)}" data-duration="${dur.toFixed(3)}" data-track-index="5">${kit.desk ? `<img class="desk" src="${kit.desk}" alt="">` : ""}<div class="sheet">${kit.inside ? `<img class="tex" src="${kit.inside}" alt="">` : ""}<div class="ill"><img src="${art}" alt=""></div><div class="tape" style="left:300px;top:22px;transform:rotate(-4deg)"></div><div class="col"><div class="kick">SURVIVAL RULE</div>${n != null ? `<div class="num" style="font-family:'Inter',sans-serif;font-weight:900;font-size:148px;line-height:194px">${escapeHtml(String(n))}</div>` : ""}<div class="txt" style="font-size:${fs2}px">${words}</div></div></div></div>`,
+      js: `tl.fromTo("#${id}", { opacity: 0 }, { opacity: 1, duration: 0.18 }, ${T(0)});
+tl.fromTo("#${id} .sheet", { y: 140, rotation: -4, opacity: 0 }, { y: 0, rotation: -0.8, opacity: 1, duration: 0.36, ease: "power3.out" }, ${T(0)});
+tl.fromTo("#${id} .ill", { scale: 1.12, rotation: -6, opacity: 0 }, { scale: 1, rotation: -1.5, opacity: 1, duration: 0.36, ease: "back.out(1.4)" }, ${T(0.18)});
+tl.fromTo("#${id} .kick", { opacity: 0 }, { opacity: 1, duration: 0.18 }, ${T(0.32)});
+tl.fromTo("#${id} .w", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.14, stagger: 0.055, ease: "power2.out" }, ${T(0.4)});
+tl.fromTo("#${id} .num", { scale: 2.2, rotation: -18, opacity: 0, filter: "blur(6px)" }, { scale: 1, rotation: -4, opacity: 0.92, filter: "blur(0px)", duration: 0.18, ease: "power4.in" }, ${T(stampAt - 0.18)});
 tl.to("#${id} .sheet", { x: 5, duration: 0.05, yoyo: true, repeat: 3 }, ${T(stampAt)});
-tl.to("#${id}", { opacity: 0, duration: 0.25 }, ${T(dur - 0.25)});`,
+tl.to("#${id}", { opacity: 0, duration: 0.22 }, ${T(dur - 0.22)});`,
     };
   }
   return {
     stampAt: t + stampAt,
-    html: `<div id="${id}" class="clip srule" data-start="${t.toFixed(3)}" data-duration="${dur.toFixed(3)}" data-track-index="5">${kit.desk ? `<img class="desk" src="${kit.desk}" alt="">` : ""}<div class="sheet">${kit.inside ? `<img class="tex" src="${kit.inside}" alt="">` : ""}<div class="lines"></div><div class="margin"></div><div class="tape" style="left:90px;transform:rotate(-6deg)"></div><div class="tape" style="right:90px;transform:rotate(5deg)"></div><div class="kick">SURVIVAL RULE</div><div class="txt">${words}</div>${n != null ? `<div class="num">${escapeHtml(String(n))}</div>` : ""}</div></div>`,
-    js: `tl.fromTo("#${id}", { opacity: 0 }, { opacity: 1, duration: 0.2 }, ${T(0)});
-tl.fromTo("#${id} .sheet", { y: 140, rotation: -5, opacity: 0 }, { y: 0, rotation: -1.2, opacity: 1, duration: 0.42, ease: "power3.out" }, ${T(0)});
-tl.fromTo("#${id} .kick", { opacity: 0 }, { opacity: 1, duration: 0.2 }, ${T(0.35)});
-tl.fromTo("#${id} .w", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.16, stagger: 0.09, ease: "power2.out" }, ${T(0.45)});
-tl.fromTo("#${id} .num", { scale: 2.2, rotation: -20, opacity: 0, filter: "blur(6px)" }, { scale: 1, rotation: -8, opacity: 0.92, filter: "blur(0px)", duration: 0.2, ease: "power4.in" }, ${T(stampAt - 0.2)});
+    html: `<div id="${id}" class="clip srule" data-start="${t.toFixed(3)}" data-duration="${dur.toFixed(3)}" data-track-index="5">${kit.desk ? `<img class="desk" src="${kit.desk}" alt="">` : ""}<div class="sheet">${kit.inside ? `<img class="tex" src="${kit.inside}" alt="">` : ""}<div class="lines"></div><div class="margin"></div><div class="tape" style="left:90px;transform:rotate(-6deg)"></div><div class="tape" style="right:90px;transform:rotate(5deg)"></div><div class="kick">SURVIVAL RULE</div><div class="txt">${words}</div>${n != null ? `<div class="num" style="font-family:'Inter',sans-serif;font-weight:900;font-size:178px;line-height:242px">${escapeHtml(String(n))}</div>` : ""}</div></div>`,
+    js: `tl.fromTo("#${id}", { opacity: 0 }, { opacity: 1, duration: 0.18 }, ${T(0)});
+tl.fromTo("#${id} .sheet", { y: 140, rotation: -5, opacity: 0 }, { y: 0, rotation: -1.2, opacity: 1, duration: 0.36, ease: "power3.out" }, ${T(0)});
+tl.fromTo("#${id} .kick", { opacity: 0 }, { opacity: 1, duration: 0.18 }, ${T(0.3)});
+tl.fromTo("#${id} .w", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.14, stagger: 0.055, ease: "power2.out" }, ${T(0.38)});
+tl.fromTo("#${id} .num", { scale: 2.2, rotation: -18, opacity: 0, filter: "blur(6px)" }, { scale: 1, rotation: -4, opacity: 0.92, filter: "blur(0px)", duration: 0.18, ease: "power4.in" }, ${T(stampAt - 0.18)});
 tl.to("#${id} .sheet", { x: 5, duration: 0.05, yoyo: true, repeat: 3 }, ${T(stampAt)});
-tl.to("#${id}", { opacity: 0, duration: 0.25 }, ${T(dur - 0.25)});`,
+tl.to("#${id}", { opacity: 0, duration: 0.22 }, ${T(dur - 0.22)});`,
   };
 }
 
@@ -424,26 +424,46 @@ tl.to("#${id} .lesson", { y: 160, opacity: 0, duration: 0.3, ease: "power2.in" }
  * A special episode without scores (H2-SP01, README 2026-11-19): rows = [], stamp = null, lines = [{text, at}] — the
  * SCORECARD lines typed onto the panel as they are read, no axes, no stamp.
  */
-export function scorecard(id, { photo, caption, job, rows, stamp, lines = [], start, dur }) {
+export function scorecard(id, { photo, caption, job, rows, stamp, lines = [], summaryLines = [], start, dur }) {
   const rowHtml = rows
     .map(
       (r, i) =>
         `<div class="row" id="${id}-r${i}"><div class="lab"><span>${escapeHtml(r.label)}</span><span class="num">${r.score}/10</span></div><div class="cells">${Array.from({ length: 10 }, (_, k) => `<div class="cell"><div class="fill${k < r.score ? " on" : ""}"></div></div>`).join("")}</div></div>`,
     )
     .join("");
+  const sumBox = !lines.length && summaryLines.length
+    ? `<div id="${id}-sum" style="position:absolute;left:820px;top:635px;width:980px;height:135px;pointer-events:none">${summaryLines.map((l, i) => `<div id="${id}-sm${i}" style="position:absolute;left:0;top:0;right:0;padding:12px 20px;background:rgba(20,20,20,0.05);border-left:6px solid #C8102E;font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:26px;line-height:1.35;color:#2a2118;opacity:0">${escapeHtml(l.text)}</div>`).join("")}</div>`
+    : "";
+  const capHtml = Array.isArray(caption)
+    ? caption.map((c, i) => `<span class="l${i + 1}"${i === 0 && String(c).length > 15 ? ` style="font-size:${Math.max(22, Math.round((34 * 15) / String(c).length))}px"` : ""}>${escapeHtml(c)}</span>`).join("")
+    : escapeHtml(caption);
   // the job title stays on ONE line (long jobs shrink): a wrapped title ("SECURITY GUARD", H1-E003) pushed the rows under the stamp
   const html = `<div id="${id}" class="clip score" data-start="${start.toFixed(3)}" data-duration="${dur.toFixed(3)}" data-track-index="0">
-  <div class="photo"><img src="${photo}" alt=""><div class="cap">${Array.isArray(caption) ? caption.map((c, i) => `<span class="l${i + 1}">${escapeHtml(c)}</span>`).join("") : escapeHtml(caption)}</div></div>
+  <div class="photo"><img src="${photo}" alt=""><div class="cap">${capHtml}</div></div>
   <div class="panel"><div class="head">SURVIVAL FILE</div><div class="title"${String(job).length > 12 ? ` style="font-size:${Math.max(72, Math.round((120 * 12) / String(job).length))}px"` : ""}>${escapeHtml(job)}</div>${rowHtml}${lines.map((l, i) => `<div class="sline" id="${id}-l${i}">${escapeHtml(l.text)}</div>`).join("")}</div>
+  ${sumBox}
   ${stamp ? `<div class="stamp"${stamp.text.length > 12 ? ` style="font-size:${Math.round((116 * 12) / stamp.text.length)}px"` : ""}>${escapeHtml(stamp.text)}</div>` : ""}
 </div>`;
   let js = `tl.fromTo("#${id} .photo", { x: -700, rotation: -8 }, { x: 0, rotation: -2.5, duration: 0.6, ease: "power3.out" }, ${(start + 0.05).toFixed(3)});
+tl.fromTo("#${id} .photo img", { scale: 1 }, { scale: 1.06, duration: ${dur.toFixed(3)}, ease: "none" }, ${start.toFixed(3)});
 tl.fromTo("#${id} .panel", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, ${(start + 0.2).toFixed(3)});
 tl.set("#${id} .fill", { scaleX: 0, transformOrigin: "left center" }, ${start.toFixed(3)});
 tl.set("#${id} .num", { opacity: 0 }, ${start.toFixed(3)});
 ${stamp ? `tl.set("#${id} .stamp", { opacity: 0 }, ${start.toFixed(3)});` : ""}
 ${lines.length ? `tl.set("#${id} .sline", { opacity: 0 }, ${start.toFixed(3)});` : ""}
 `;
+  if (sumBox) {
+    const sumEnd = stamp ? Math.max(start + 0.5, stamp.at - 0.15) : start + dur - 0.5;
+    summaryLines.forEach((l, i) => {
+      const nxt = summaryLines[i + 1] ? summaryLines[i + 1].at - 0.06 : sumEnd;
+      const outAt = Math.max(l.at + 0.35, Math.min(nxt, (l.end ?? nxt) + 0.15));
+      js += `tl.fromTo("#${id}-sm${i}", { opacity: 0, x: 14 }, { opacity: 1, x: 0, duration: 0.28, ease: "power2.out" }, ${l.at.toFixed(3)});
+tl.to("#${id}-sm${i}", { opacity: 0, duration: 0.2 }, ${outAt.toFixed(3)});
+`;
+    });
+    js += `tl.to("#${id}-sum", { opacity: 0, duration: 0.2 }, ${Math.max(start + 0.4, sumEnd - 0.18).toFixed(3)});
+`;
+  }
   lines.forEach((l, i) => {
     js += `tl.fromTo("#${id}-l${i}", { opacity: 0, x: 18 }, { opacity: 1, x: 0, duration: 0.35, ease: "power2.out" }, ${l.at.toFixed(3)});
 `;

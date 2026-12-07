@@ -272,9 +272,29 @@ for (const s of shots) {
       if (inside) onBody = " · STANDS ON THE BODY (turn the dead: head toward the attacker)";
     }
     const miss = best.d > MAXGAP || !!onBody;
-    if (miss) bad++;
-    if (miss || args.all) JROWS.push({ id: s.id, T: K.T, t, by: K.by, target: K.target, pose: K.pose, pt: K.pt, kind: "blow", gap: best.d, n: best.n, dx: best.dx, dy: best.dy, onBody: !!onBody, side, face: A.cur.face, ax: A.cur.x, ay: A.cur.y, bx: B.cur.x, by_: B.cur.y, hsA: world(A, [0, 0])[2], hsB, miss });
-    if (miss || args.all) rows.push(`${miss ? "!" : " "} ${K.T.toFixed(2).padStart(6)}s ${K.by}→${K.target} ${String(K.pose).padEnd(16)} ${K.pt.padEnd(5)}${onBody} gap ${best.d.toFixed(1).padStart(5)} u (${best.n}; target ${Math.abs(best.dx).toFixed(1)} u ${best.dx >= 0 ? "beyond" : "behind"} it, ${Math.abs(best.dy).toFixed(1)} u ${best.dy >= 0 ? "below" : "above"})`);
+    let skewer = "";
+    {
+      const isLiving = (X) => X && X.J && !X.cur.hidden && !X.cur.down && !X.cur.turned && !/^z_|^dead\b|zombie/.test(String(X.spec?.who || X.key || ""));
+      if (isLiving(A) && !isLiving(B)) {
+        const ax0 = A.cur.x, bx0 = B.cur.x, loX = Math.min(ax0, bx0), hiX = Math.max(ax0, bx0);
+        const shW = world(A, A.J.sh), tipW = W.find(([n]) => n === best.n)?.[1] || world(A, A.J.hand[1]);
+        for (const C of S.list) {
+          if (C === A || C === B || !isLiving(C)) continue;
+          if (C.cur.x <= loX + 12 || C.cur.x >= hiX - 12) continue;
+          const hsC = world(C, [0, 0])[2];
+          if (Math.abs(C.cur.y - A.cur.y) > 45 * hsC) continue;
+          const cPt = world(C, C.J.neck);
+          const q = near(cPt, shW, tipW);
+          if (Math.hypot(cPt[0] - q[0], cPt[1] - q[1]) <= 26 * hsC) {
+            skewer = ` · ALLY_SKEWER (${C.key} stands inside melee line)`;
+            break;
+          }
+        }
+      }
+    }
+    if (miss || skewer) bad++;
+    if (miss || skewer || args.all) JROWS.push({ id: s.id, T: K.T, t, by: K.by, target: K.target, pose: K.pose, pt: K.pt, kind: "blow", gap: best.d, n: best.n, dx: best.dx, dy: best.dy, onBody: !!onBody, skewer: !!skewer, side, face: A.cur.face, ax: A.cur.x, ay: A.cur.y, bx: B.cur.x, by_: B.cur.y, hsA: world(A, [0, 0])[2], hsB, miss: miss || !!skewer });
+    if (miss || skewer || args.all) rows.push(`${(miss || skewer) ? "!" : " "} ${K.T.toFixed(2).padStart(6)}s ${K.by}→${K.target} ${String(K.pose).padEnd(16)} ${K.pt.padEnd(5)}${onBody}${skewer} gap ${best.d.toFixed(1).padStart(5)} u (${best.n}; target ${Math.abs(best.dx).toFixed(1)} u ${best.dx >= 0 ? "beyond" : "behind"} it, ${Math.abs(best.dy).toFixed(1)} u ${best.dy >= 0 ? "below" : "above"})`);
   }
   // H2-E029 CQB kit: gunfire turn:false — the bore at each round (angle in the shooter's frame: 0 forward, 180 back), the target
   // point and the miss (rig units between the bore line and the point; a round that misses by more than --gap counts as a miss)
@@ -302,9 +322,27 @@ for (const s of shots) {
       else return;
       const a = (A.cur.face > 0 ? ang : 180 - ang) * Math.PI / 180, dx = px - mx, dy = py - my, along = dx * Math.cos(a) + dy * Math.sin(a), off = Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)) / hs;
       const miss = along < 0 || off > MAXGAP;
-      if (miss) bad++;
-      if (miss || args.all) JROWS.push({ id: s.id, T, t, by: o.actor, target: name, kind: "gun", gap: off, miss });
-      if (miss || args.all) rows.push(`${miss ? "!" : " "} ${T.toFixed(2).padStart(6)}s ${o.actor}→${name} gunfire turn:false hand ${hand} bore ${ang.toFixed(1)}° (shooter frame) · target point (${px.toFixed(0)}, ${py.toFixed(0)}) · bore passes ${off.toFixed(1)} u from it${along < 0 ? " · BEHIND the muzzle" : ""}`);
+      let ffire = "";
+      {
+        const isLiving = (X) => X && X.J && !X.cur.hidden && !X.cur.down && !X.cur.turned && !/^z_|^dead\b|zombie/.test(String(X.spec?.who || X.key || ""));
+        const vx = px - mx, vy = py - my, l2 = vx * vx + vy * vy || 1;
+        for (const C of S.list) {
+          if (C === A || !isLiving(C)) continue;
+          const pn = typeof C.cur.pose === "string" ? C.cur.pose : String(C.cur.pose?.base || C.cur.pose?.legs || "");
+          if (/crouch|duck|kneel|lie|sit|prone|crawl|tuck/.test(pn)) continue;
+          const hsC = world(C, [0, 0])[2];
+          for (const ptC of [C.J.head.c, C.J.neck]) {
+            const cW = world(C, ptC), u = ((cW[0] - mx) * vx + (cW[1] - my) * vy) / l2;
+            if (u <= 0.08 || u >= 0.96) continue;
+            const qx = mx + u * vx, qy = my + u * vy;
+            if (Math.hypot(cW[0] - qx, cW[1] - qy) <= 18 * hsC) { ffire = ` · FRIENDLY_FIRE (${C.key} upright in line of fire)`; break; }
+          }
+          if (ffire) break;
+        }
+      }
+      if (miss || ffire) bad++;
+      if (miss || ffire || args.all) JROWS.push({ id: s.id, T, t, by: o.actor, target: name, kind: "gun", gap: off, ffire: !!ffire, miss: miss || !!ffire });
+      if (miss || ffire || args.all) rows.push(`${(miss || ffire) ? "!" : " "} ${T.toFixed(2).padStart(6)}s ${o.actor}→${name} gunfire turn:false hand ${hand} bore ${ang.toFixed(1)}° (shooter frame) · target point (${px.toFixed(0)}, ${py.toFixed(0)}) · bore passes ${off.toFixed(1)} u from it${along < 0 ? " · BEHIND the muzzle" : ""}${ffire}`);
     });
   }
   const nb = contacts({ actors: S.list }, dur).length; // the mounted steps (fend / pin / trip … are strikes only there)

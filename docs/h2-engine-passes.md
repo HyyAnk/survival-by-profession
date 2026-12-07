@@ -591,3 +591,11 @@ default, which waits for motion 56. Demo `episodes/H2-E045_parish-priest-shrine_
 - E045 data (`episodes/H2-E045_…/h2/_engine_G/`, backup `plates_meta.pre_G.json`): `conduit_night.doors.cellar_arch` (painted `none`, iron,
   hinge right, swings out onto `cellar_stair`), `morrow_fell.doors.granary_hatch` + `cellar_door` (painted closed plank doors, interior paint).
   Demos `g_demo.json` (generator `mk_demo.mjs`), previews `h2/preview/g_final/`.
+
+## H2-E044 Polish Pass — `roof_fold.settled` / `cover.feather`, `vehicle.pitch` / `plow_crowd`, `crowd_sea.shape: "ellipse"`, Card/Gate Hardening (2026-12-07, opt-in)
+- Engine `channel/h2/src/stage/99zz_e044p_polish.js`:
+  - `OBJ.roof_fold`: `settled: true` holds the collapsed V-heap + lingering dust (`dust`) with zero repeat drop/shake/foley; `cover.feather` applies a Gaussian `<mask>` instead of a hard rectangular `<clipPath>`.
+  - `OBJ.vehicle`: `pitch: deg | [[t, deg]]` tilts the chassis along sloped ramps before impact; `plow_crowd: true | { radius, style, dur, from }` knocks down crowd zombies along the vehicle's swept path.
+  - `OBJ.crowd_sea`: `shape: "ellipse"` shapes large herds into an organic elliptical cluster instead of a rigid rectangle.
+- Overlays/Build (`pipeline/lib/overlays.mjs`, `pipeline/build.mjs`): `survivalRuleCard` sets inline `Inter` 900 + `-4°` stamp tilt so digit `7` reads unmistakably as `7`; `scorecard` adds `summaryLines` progression + Ken-Burns zoom + auto-shrinking 1-line Polaroid job title (inline styles only, `SEGMENT_CSS` untouched for block cache parity); `STATUS` Polaroids resolve `plates.json` `where` / `place` before falling back to scene bar.
+- Gates (`pipeline/h2/validate.mjs`, `pipeline/h2/reach-check.mjs`): added `ROOF_RECOLLAPSE`, `ZOMBIE_DOOR_OP`, `SPLIT_REPLAY`, `EXPR_TONE`, `ALLY_SKEWER`, and `FRIENDLY_FIRE`.

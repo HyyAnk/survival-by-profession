@@ -44,6 +44,7 @@ const CINEMA_AUDIO = (CAST_CFG.motion >= 31) || !!CAST_CFG.cinema_audio || !!arg
 // episode that takes it (cast.json `foley: 1`, written by h2-init; `--foley` for a one-off) — older builds stay identical
 const FOLEY = foleyOn(dir) || args.foley ? readJson(path.join(dir, "h2", "foley.json"), null) : null;
 const FOLEY_PL = FOLEY ? plateInfo(dir) : null;
+const H2_PLATES = H2 ? (readJson(path.join(dir, "h2", "plates.json"), {}).plates || {}) : {};
 const FOLEY_SIGS = FOLEY ? foleySigMap(plan.shots || [], FOLEY_PL) : null; // Master Take (round 3): take shots carry the take's signature (foley-lib foleySigMap)
 const foleyStat = { cues: 0, stale: [], missing: 0 };
 // Flashback (owner 2026-11-17, H2-E036 only so far): episode.json → flashback = { day: 0, label: "YESTERDAY", grade?: { hold: 4, fade: 3 } }.
@@ -584,7 +585,11 @@ for (const n of segNums) {
       let prevPic = plan.shots.slice(0, k).reverse().find(hasPic);
       // a card that opens a NEW scene (its caption = the new place) shows that place, not the last picture of the old one (2026-11-10)
       if (prevPic && s.scene != null && prevPic.scene !== s.scene) prevPic = plan.shots.slice(k + 1).find((x) => x.scene === s.scene && hasPic(x)) || prevPic;
-      const where = String(plan.scenes?.[String(s.scene)]?.bar || "").split("·").pop().trim().toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+      const firstScenePic = plan.shots.find((x) => x.scene === s.scene && hasPic(x));
+      const prevPlate = prevPic?.stage?.plate;
+      const scenePlate = firstScenePic?.stage?.plate;
+      const plateWhere = prevPlate ? (H2_PLATES[prevPlate]?.where || (prevPlate !== scenePlate && H2_PLATES[prevPlate]?.place)) : "";
+      const where = String(s.card.where || plateWhere || String(plan.scenes?.[String(s.scene)]?.bar || "").split("·").pop().trim().toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase()));
       // a status card right after a new day's bar opens after the DAY N card (never both at once)
       const dc = s.day_card ? s.day_card.dur : 0, tc = t + dc;
       // H2-SP01 (owner pick 2026-11-19, card B): a special episode with status_fields — the UNIT NINE diagnostic drawing (from the
@@ -768,6 +773,10 @@ for (const n of segNums) {
       const stampLine = lines.find((e) => label && e.text.toUpperCase().includes(label)) || lines[lines.length - 1];
       // a special episode without scores (H2-SP01): the SCORECARD lines as text, no axes, no stamp
       const TEXT_SC = !!ep.roles?.text_scorecard && !F.scores;
+      const firstRowAt = Math.min(...SCORE_ROWS.map(([, , re], k) => at(re, k + LEAD)));
+      const summaryLines = !TEXT_SC ? lines
+        .filter((e) => !/(^|\s)file closed\.?$/i.test(e.text) && L(e.start) < firstRowAt - 0.15)
+        .map((e) => ({ text: e.text, at: L(e.start), end: L(e.end ?? e.start) })) : [];
       const o = scorecard(sid, TEXT_SC ? {
         photo: img(s.id),
         caption: [JOB, String(F.world?.name || "").toUpperCase()],
@@ -783,6 +792,7 @@ for (const n of segNums) {
         caption: [JOB, String(F.world?.name || "").toUpperCase()],
         job: F.profession?.name || "",
         rows: SCORE_ROWS.map(([label, key, re], k) => ({ label, score: Math.round(sc[key] ?? 0), at: at(re, k + LEAD) + 0.4 })),
+        summaryLines,
         stamp: { text: `${label} · ${scoreText(sc)}`, at: L(stampLine.start) + 0.15 },
         start: t,
         dur,

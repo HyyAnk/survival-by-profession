@@ -55,6 +55,12 @@ const metas = ctx.H2_DATA.plates;
 let errors = 0, warns = 0;
 const W = (id, m) => { warns++; console.log(`  ! ${id}: ${m}`); };
 const frames = [];
+const roofCollapseByScene = new Map();
+const splitBase = (id) => { const m = /^(.+)_(\d+)$/.exec(String(id || "")); return m ? [m[1], +m[2]] : null; };
+const isDeadKey = (st, k) => {
+  const a = (st.actors || []).find((x) => (x.key || String(x.who || "").split("@")[0]) === k);
+  return !!(a && (/^z_|@dead\b|zombie/.test(a.who || "") || a.turned === true || (a.do || []).some((q) => q && q.turned === true)));
+};
 // first `NaN` in any drawn attribute under a node (also used by nan-scan.mjs's idea, here on validate's own renders)
 function findNaN(n, t) { const st = [n]; while (st.length) { const e = st.pop(); for (const [k, v] of Object.entries(e.attrs || {})) if (/NaN/.test(v)) return `t=${t.toFixed(2)} <${e.tagName}${e.attrs.class ? ` .${e.attrs.class}` : ""}> ${k}="${String(v).slice(0, 50)}"`;
   if (e.style && typeof e.style.transform === "string" && /NaN/.test(e.style.transform)) return `t=${t.toFixed(2)} <${e.tagName}> transform ${e.style.transform.slice(0, 50)}`; st.push(...(e.children || [])); } return null; }
@@ -91,6 +97,60 @@ for (const s of shots) {
   };
   chkPlx(st.parallax, "stage");
   if (meta) chkPlx(meta.parallax, `plates_meta["${st.plate}"]`);
+  // 2026-12-07 E044 polish gates: ROOF_RECOLLAPSE, ZOMBIE_DOOR_OP, SPLIT_REPLAY, EXPR_TONE
+  for (const o of st.objects || []) {
+    if (o.type === "roof_fold" && (o.v_fold || (o.slabs && o.slabs.length)) && !o.settled && (o.at ?? 9999) < dur) {
+      const prevRoof = roofCollapseByScene.get(s.scene);
+      if (prevRoof) { errors++; console.log(`ERROR ${s.id}: ROOF_RECOLLAPSE — scene ${s.scene} already collapsed a roof_fold in ${prevRoof}; set settled: true on post-collapse shots`); }
+      else roofCollapseByScene.set(s.scene, s.id);
+    }
+    if (["hand_wheel", "hinge", "rolldoor", "slidedoor", "lock"].includes(o.type)) {
+      const ops = [o.by, o.jamBar && o.jamBar.by].filter(Boolean);
+      for (const op of ops) if (isDeadKey(st, op)) { errors++; console.log(`ERROR ${s.id}: ZOMBIE_DOOR_OP — dead/turned actor "${op}" cannot operate ${o.type}`); }
+    }
+  }
+  {
+    const doorIds = new Set((st.objects || []).filter((o) => ["hand_wheel", "hinge", "rolldoor", "slidedoor", "lock"].includes(o.type) && o.id).map((o) => o.id));
+    for (const a of st.actors || []) {
+      const ak = a.key || String(a.who || "").split("@")[0];
+      if (!isDeadKey(st, ak)) continue;
+      for (const q of a.do || []) {
+        if (q && (q.lock || (q.grip && typeof q.grip === "object" && doorIds.has(q.grip.obj)))) {
+          errors++; console.log(`ERROR ${s.id}: ZOMBIE_DOOR_OP — dead/turned actor "${ak}" cannot grip/lock door or wheel`);
+        }
+      }
+    }
+  }
+  {
+    const idxNow = shots.indexOf(s);
+    const prev = idxNow > 0 ? shots[idxNow - 1] : null;
+    const sb0 = prev && splitBase(prev.id), sb1 = splitBase(s.id);
+    if (prev && sb0 && sb1 && sb0[0] === sb1[0] && sb1[1] === sb0[1] + 1 && prev.stage?.plate === st.plate && !st.cut) {
+      const pMap = new Map((prev.stage.actors || []).map((a) => [a.key || String(a.who || "").split("@")[0], a]));
+      for (const a of st.actors || []) {
+        const ak = a.key || String(a.who || "").split("@")[0], pa = pMap.get(ak);
+        if (!pa) continue;
+        const g0 = (pa.do || []).find((q) => q && q.go && Array.isArray(q.go.to));
+        const g1 = (a.do || []).find((q) => q && q.go && Array.isArray(q.go.to));
+        if (g0 && g1 && Math.hypot(g0.go.to[0] - g1.go.to[0], g0.go.to[1] - g1.go.to[1]) < 4 && Math.hypot((a.x ?? 0) - g1.go.to[0], (a.y ?? 0) - g1.go.to[1]) > 40 && Math.abs((g0.t ?? 0) - (g1.t ?? 0)) < 0.05) {
+          W(s.id, `SPLIT_REPLAY — ${ak} repeats identical go to [${g1.go.to.join(",")}] from ${prev.id}`);
+        }
+        const k0 = (pa.do || []).find((q) => q && q.strike && q.strike.target);
+        const k1 = (a.do || []).find((q) => q && q.strike && q.strike.target);
+        if (k0 && k1 && k0.strike.target === k1.strike.target && k0.strike.pose === k1.strike.pose && Math.abs((k0.t ?? 0) - (k1.t ?? 0)) < 0.05) {
+          W(s.id, `SPLIT_REPLAY — ${ak} repeats identical strike on ${k1.strike.target} from ${prev.id}`);
+        }
+      }
+    }
+    if ((s.tags || []).some((t) => t === "FIGHT" || t === "DANGER") && !st.exprOk) {
+      for (const a of st.actors || []) {
+        const ak = a.key || String(a.who || "").split("@")[0];
+        if (isDeadKey(st, ak)) continue;
+        const badExpr = [a.expr, ...(a.do || []).map((q) => q && q.expr)].find((e) => /^(happy|smile|laugh)$/.test(String(e || "")));
+        if (badExpr) W(s.id, `EXPR_TONE — living actor "${ak}" has expr "${badExpr}" during FIGHT/DANGER shot`);
+      }
+    }
+  }
   // owner 2026-10-21: a door that moves is the plate's painted door, measured once in plates_meta doors (never a guessed box)
   for (const o of st.objects || []) if (o.type === "slidedoor" && !(o.door && meta && meta.doors && meta.doors[o.door] && meta.doors[o.door].kind === "slide")) W(s.id, `slidedoor needs "door" = a plates_meta["${st.plate}"].doors entry of kind "slide" (quad, dir, travel?)`);
   // H2-E022: fighter variants, the tow link, cable cars
