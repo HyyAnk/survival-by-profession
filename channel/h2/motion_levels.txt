@@ -59,3 +59,4 @@
 53 | 2026-12-02 | turn: living to dead in one shot | guide/turning.md
 54 | 2026-12-02 | E041 engine pass: seated back view, inhaler, hip carry, bodies, cabin plates, pole fighter | pipeline/h2/guide/e041-pass.md
 55 | 2026-12-06 | E045 pass C: hand-0 bar blows, low axe floor chops, ik arms follow fitted knees, hatchet belt home | pipeline/h2/guide/fight-matrix.md
+56 | 2026-12-07 | H2-E045 pass H: hip-carry rider free arm tucked (tuck default chest) | pipeline/h2/guide/cast-items.md
