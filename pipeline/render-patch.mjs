@@ -13,6 +13,18 @@
 //                                  entry / segment before <s> unchanged and after it moved by exactly Δ (whole frames), the
 //                                  head's last frame = the old render's matching frame (PSNR), frame count, join frames.
 //                                  With --shots <the changed shots> (H2-E022 2026-10-31, owner: "render only what changed")
+//        [--shifts auto | t1:Δ1,t2:Δ2,…]  several constant shifts (piecewise, 2026-12-08 H2-E045 v07): the map old → new is read
+//                                  off the build (every timeline entry, segment host and clip in both states = old→new points;
+//                                  two neighbouring points with one whole-frame Δ = the old picture, moved). Changed zones (a
+//                                  line / clip whose length changed, sub-frame or mixed Δs, new / removed lines and clips,
+//                                  changed plates, --shots) grow to the shot cuts and render fresh; the old render's pieces
+//                                  between them (cut at its keyframes, ≥ --min-piece 20 s) are stream-copied to their new place.
+//                                  A list t:Δ (old seconds : cumulative Δ seconds) must agree with that map or it refuses.
+//                                  Like --shift-at, moved clips' hashes are not compared (any re-merge changes them): name the
+//                                  really changed shots with --shots. Checks: every point inside a copied piece moved by its Δ,
+//                                  pieces + fresh = the build's frames, each fresh range's unchanged edge frames = the old
+//                                  render's mapped frames (PSNR ≥ 32), decoded frames on both sides of every join, frame
+//                                  count; sound = a fresh full mix + loudness. --dry-run prints every fresh range / copied piece.
 //        [--audio-only]            keep every picture frame, only re-mix the sound (a voice retake when the build's picture
 //                                  also changed for unrelated reasons, e.g. shared engine/template edits; implies a new mix)
 //        [--ignore-env]            ignore "narration level (talking mouths)" changes (a voice retake re-levels the whole narration,
@@ -122,7 +134,9 @@ const D = diffStates(old, cur, { shots: forced });
 if (args["ignore-env"]) { const n = D.spans.length; D.spans = D.spans.filter((x) => x[2] !== "narration level (talking mouths)"); if (n !== D.spans.length) log(`! ignoring ${n - D.spans.length} narration-level (talking mouth) span(s) (--ignore-env)`); }
 if (D.unknownShots.length) stop(2, `--shots: no clip in the build for ${D.unknownShots.join(", ")}`);
 const SHIFT = args["shift-at"] !== undefined ? Number(args["shift-at"]) : null;
-if (D.moved.length && SHIFT === null) {
+const SHIFTS = args.shifts !== undefined && args.shifts !== true ? String(args.shifts).trim() : args.shifts === true ? "auto" : null;
+if (SHIFT !== null && SHIFTS !== null) stop(2, "--shift-at and --shifts: pick one (--shifts auto also finds a single shift)");
+if (D.moved.length && SHIFT === null && SHIFTS === null) {
   console.error(`STOP: the timeline moved since the last full render — a full render is required (node pipeline/run.mjs render ${EP}):`);
   for (const m of D.moved.slice(0, 12)) console.error(`  - ${m}`);
   console.error(`  (retake voice lines with \`node pipeline/run.mjs voice ${EP} --only <ids> --keep-timing\` so the timeline stays put)`);
@@ -147,7 +161,7 @@ const fps = cur.fps;
 const total = Number(probe(["-select_streams", "v:0", "-show_entries", "stream=nb_frames", "-of", "csv=p=0", final]).trim());
 // a dry run still lists the shot ranges when the final does not match (no keyframe alignment then)
 const mismatch = total !== cur.frames;
-if (mismatch && !args["dry-run"] && SHIFT === null) stop(3, `${path.basename(final)} has ${total} frames but the build makes ${cur.frames} — full render.`);
+if (mismatch && !args["dry-run"] && SHIFT === null && SHIFTS === null) stop(3, `${path.basename(final)} has ${total} frames but the build makes ${cur.frames} — full render.`);
 const vStart = Number(probe(["-select_streams", "v:0", "-show_entries", "stream=start_time", "-of", "csv=p=0", final]).trim()) || 0;
 function keyframes(from, to) {
   const txt = probe(["-select_streams", "v:0", "-read_intervals", `${Math.max(0, from).toFixed(3)}%${to.toFixed(3)}`, "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", final]);
@@ -181,8 +195,10 @@ const hasChunkCache = () => !args.src && !args["state-dir"] && fs.existsSync(chu
 // would reuse old pixels as up to date. Those patches leave the cache as it was (its old hashes still re-render on demand).
 const reseedSkip = () => (args["no-reseed"] ? "--no-reseed" : args["ignore-global"] ? "--ignore-global: unpatched shots still show the old build" : args["audio-only"] ? "--audio-only: picture kept from the old build" : null);
 const reseedNote = () => { const why = reseedSkip(); return why ? `existing .chunks/${kind}/ kept untouched (${why})` : `will auto re-seed .chunks/${kind}/ after patch`; };
+// --shifts: the piecewise plan (fresh ranges + old pieces at their new place) replaces the changed ranges; exits after a --dry-run
+const PIECE = SHIFTS !== null ? planShifts() : null;
 const ranges = [];
-for (const r of rangesFromSpans(D.spans, cur, { mergeGap: Number(args["merge-gap"] ?? 2) })) {
+for (const r of PIECE ? [] : rangesFromSpans(D.spans, cur, { mergeGap: Number(args["merge-gap"] ?? 2) })) {
   let f1 = Math.floor(r.start * fps + 1e-6);
   const f2 = Math.ceil(r.end * fps - 1e-6);
   let k1 = mismatch ? f1 : alignDown(f1);
@@ -198,6 +214,7 @@ for (const r of rangesFromSpans(D.spans, cur, { mergeGap: Number(args["merge-gap
   } else ranges.push({ ...r, k1, k2 });
 }
 const secs = ranges.reduce((a, r) => a + (r.k2 - r.k1) / fps, 0);
+if (!PIECE) {
 console.log(`\n${EP} ${kind} — patch against the full render of ${old.created?.slice(0, 16) || "?"} (${path.basename(final)})`);
 if (mismatch) console.log(`  ! ${path.basename(final)} has ${total} frames, the build ${cur.frames}: it is not this build's render — ranges below are shot ranges only (no keyframe alignment); a patch would refuse`);
 if (!ranges.length) console.log("  picture: nothing changed");
@@ -214,6 +231,7 @@ if (args["dry-run"] && SHIFT === null) process.exit(0);
 if (!ranges.length && !D.audio && SHIFT === null) {
   log("nothing to patch");
   process.exit(0);
+}
 }
 
 // H2 pre-render QA gate (2026-11-30 P0, opt-in via cast.json gate: 1 or --gate):
@@ -233,7 +251,7 @@ if (!args["dry-run"] && !args["skip-qa"] && !(args["audio-only"] && !ranges.leng
         }
       }
       const changedShots = new Set();
-      for (const r of ranges) for (const sid of r.shots || []) {
+      for (const r of PIECE ? PIECE.fresh : ranges) for (const sid of r.shots || []) {
         changedShots.add(sid);
         for (const m of takeMembers.get(sid) || []) changedShots.add(m);
       }
@@ -288,6 +306,7 @@ function psnr(a, ta, b, tb) {
 }
 const t0 = Date.now();
 if (SHIFT !== null) { shiftPatch(); process.exit(0); }
+if (PIECE) { piecewisePatch(PIECE); process.exit(0); }
 function shiftPatch() {
   const EPSs = 0.002, d = cur.duration - old.duration, df = cur.frames - old.frames;
   if (!df || Math.abs(d * fps - df) > 0.51) stop(4, `--shift-at: length moved ${d.toFixed(3)} s = ${(d * fps).toFixed(2)} frames — not a whole-frame shift`);
@@ -369,6 +388,264 @@ function shiftPatch() {
   writeState(stateDir, kind, cur, final, { render: old.render, patches: [...(old.patches || []), { at: new Date().toISOString(), shift: { at: SHIFT, frames: df }, head: [0, H], from: old.created }] });
   log(`shift-patched: ${(H / fps).toFixed(1)} s head re-rendered + old tail from ${mmss(K / fps)} + sound re-mixed in ${((Date.now() - t0) / 60000).toFixed(1)} min → ${final} (${mmss(cur.frames / fps)})`);
   reseedChunks();
+}
+// ---- --shifts: several constant timeline shifts (piecewise, 2026-12-08, H2-E045 v07) ----
+// The map old → new is read off the build itself: every timeline.json entry, segment host and clip that exists in both
+// states is a pair of points (old start → new start, old end → new end). Between two neighbouring points (new time) that
+// moved by the same WHOLE-frame Δ the picture is the old one, just later/earlier; anything else (a point that moved by a
+// fraction of a frame, two Δs meeting, a line / clip whose start and end moved differently, new / removed lines and clips,
+// changed plates, --shots) is a changed zone → grown to the shot cuts → rendered fresh. The old render's pieces between the
+// changed zones are cut at its own keyframes and stream-copied to their new place.
+function planShifts() {
+  const ptsGroup = 0.001; // points closer than 1 ms (new time) are one instant
+  const EPSs = 0.002, minPiece = Number(args["min-piece"] ?? 20), name = path.basename(final);
+  if (!old.timeline || !cur.timeline) stop(4, "--shifts needs timeline.json in both the render state and the build");
+  if (old.fps !== cur.fps) stop(4, `--shifts: fps ${old.fps} → ${cur.fps} — full render`);
+  if (total !== old.frames) stop(3, `${name} has ${total} frames but its render state says ${old.frames} — it is not the render of that state`);
+  const wf = (d) => { const f = Math.round(d * fps); return Math.abs(d * fps - f) <= EPSs * fps ? f : null; }; // whole-frame Δ (frames) or null
+  const dfEnd = cur.frames - total;
+  if (wf(cur.duration - old.duration) === null) stop(4, `--shifts: length moved ${(cur.duration - old.duration).toFixed(3)} s = ${((cur.duration - old.duration) * fps).toFixed(2)} frames — not whole frames`);
+  const pts = [], zones = [], oldZones = []; // zones: [newStart, newEnd, why, shot] · oldZones: [oldStart, oldEnd, why]
+  const pt = (o, n) => pts.push({ o, n, df: wf(n - o) });
+  const zone = (a, b, why, shot) => zones.push([a, Math.max(b, a + 1 / fps), why, shot]);
+  pt(0, 0);
+  pt(old.duration, cur.duration);
+  // timeline.json lines
+  const prevE = new Map(old.timeline.entries.map((e) => [e[0], e])), curE = new Set();
+  for (const e of cur.timeline.entries) {
+    curE.add(e[0]);
+    const o = prevE.get(e[0]), ce = e[2] ?? e[1];
+    if (!o) { zone(e[1], ce, `new line ${e[0]}`); continue; }
+    const oe = o[2] ?? o[1];
+    pt(o[1], e[1]); pt(oe, ce);
+    if (wf(e[1] - o[1]) === null || wf(e[1] - o[1]) !== wf(ce - oe)) zone(e[1], ce, `line ${e[0]} re-timed`);
+  }
+  for (const o of old.timeline.entries) if (!curE.has(o[0])) oldZones.push([o[1], o[2] ?? o[1], `removed line ${o[0]}`]);
+  // segment hosts
+  for (const h of cur.hosts) {
+    const o = old.hosts.find((x) => x.id === h.id);
+    if (!o) { zone(h.start, h.start + h.dur, `new segment ${h.id}`); continue; }
+    pt(o.start, h.start); pt(o.start + o.dur, h.start + h.dur);
+  }
+  for (const o of old.hosts) if (!cur.hosts.some((h) => h.id === o.id)) oldZones.push([o.start, o.start + o.dur, `removed segment ${o.id}`]);
+  // clips (shots, bars, cards…): their cut points join the map; a clip whose length changed is a changed zone. Clip HASHES are
+  // not compared: a clip that moved inside its segment, or any re-merge, changes them (like --shift-at, the content of the
+  // moved shots is trusted — list the really changed ones with --shots).
+  const changedPlates = new Set(Object.keys({ ...old.plates, ...cur.plates }).filter((p) => old.plates[p] !== cur.plates[p]));
+  const isForced = (f, id, c) => { const bare = id.replace(/^seg\d+-/, ""), n = String(f).replace(/_/g, "-"); return f === c.shot || f === id || bare === n || bare.startsWith(n + "-"); };
+  let hashOnly = 0;
+  const frameChanged = [];
+  for (const [sid, seg] of Object.entries(cur.segments)) {
+    const os = old.segments[sid];
+    if (os && os.frame !== seg.frame) frameChanged.push(sid);
+    for (const [id, c] of Object.entries(seg.clips)) {
+      const o = os?.clips[id];
+      if (forced.some((f) => isForced(f, id, c))) zone(c.s, c.s + c.d, "--shots", c.shot);
+      if ((c.plates || []).some((p) => changedPlates.has(p))) zone(c.s, c.s + c.d, `plate ${(c.plates || []).filter((p) => changedPlates.has(p)).join(", ")} changed`, c.shot);
+      if (!o) { zone(c.s, c.s + c.d, `new ${id}`, c.shot); continue; }
+      pt(o.s, c.s); pt(o.s + o.d, c.s + c.d);
+      if (wf(c.s - o.s) === null || wf(c.s - o.s) !== wf(c.s + c.d - o.s - o.d)) zone(c.s, c.s + c.d, `${id} re-timed`, c.shot);
+      else if (o.h !== c.h) hashOnly++;
+    }
+    if (os) for (const [id, o] of Object.entries(os.clips)) if (!seg.clips[id]) oldZones.push([o.s, o.s + o.d, `removed ${id}`]);
+  }
+  // the map: group the points by new time; a gap between two groups is rigid when both carry one and the same whole-frame Δ
+  pts.sort((a, b) => a.n - b.n || a.o - b.o);
+  const groups = [];
+  for (const p of pts) {
+    const g = groups[groups.length - 1];
+    if (g && p.n - g.n <= ptsGroup) g.dfs.add(p.df); else groups.push({ n: p.n, dfs: new Set([p.df]) });
+  }
+  const one = (g) => (g.dfs.size === 1 && !g.dfs.has(null) ? [...g.dfs][0] : null);
+  const runs = []; // [newStart, newEnd, df]
+  for (let i = 0; i + 1 < groups.length; i++) {
+    const a = groups[i], b = groups[i + 1], df = one(a);
+    if (df !== null && df === one(b)) {
+      const r = runs[runs.length - 1];
+      if (r && r[2] === df && Math.abs(r[1] - a.n) <= ptsGroup) r[1] = b.n; else runs.push([a.n, b.n, df]);
+    } else zone(a.n, b.n, "timeline moved unevenly");
+  }
+  for (const [s, e, why] of oldZones) {
+    const r = runs.find((x) => s >= x[0] - x[2] / fps - ptsGroup && s < x[1] - x[2] / fps);
+    if (r) zone(s + r[2] / fps, e + r[2] / fps, why);
+  }
+  // explicit --shifts t:Δ,… = the expected map (old seconds : Δ seconds, cumulative); auto = whatever the build says
+  let expect = null;
+  if (SHIFTS !== "auto") {
+    expect = SHIFTS.split(",").map((x) => x.trim()).filter(Boolean).map((x) => {
+      const m = x.match(/^([\d.]+)\s*:\s*([+-]?[\d.]+)$/);
+      if (!m) stop(2, `--shifts: "${x}" is not <old seconds>:<Δ seconds>`);
+      const df = wf(Number(m[2]));
+      if (df === null) stop(4, `--shifts: Δ ${m[2]} s is not a whole number of frames at ${fps} fps`);
+      return { t: Number(m[1]), df };
+    }).sort((a, b) => a.t - b.t);
+  }
+  const expDf = (oldT) => { let d = 0; for (const x of expect) if (oldT >= x.t - EPSs) d = x.df; return d; };
+  // changed zones → shot cuts (the current build) → merged
+  const fz = rangesFromSpans(zones.map(([a, b, why, shot]) => [Math.max(0, a), Math.min(cur.duration, b), why, shot]), cur, { mergeGap: Number(args["merge-gap"] ?? 2) });
+  // the old render's pieces: the runs minus the changed zones, shrunk to the old render's keyframes
+  const pieces = [];
+  for (const [A, B, df] of runs) {
+    let cand = [[A, B]];
+    for (const z of fz) cand = cand.flatMap(([a, b]) => (z.end <= a || z.start >= b ? [[a, b]] : [[a, z.start], [z.end, b]].filter(([x, y]) => y - x > 1 / fps)));
+    for (const [a, b] of cand) {
+      const o1 = Math.ceil(a * fps - 1e-6) - df, o2 = Math.floor(b * fps + 1e-6) - df;
+      if (o2 - o1 < minPiece * fps) continue;
+      const K1 = o1 <= 0 ? 0 : alignUp(o1);
+      let K2 = o2 >= total ? total : alignDown(o2);
+      // a fresh range never starts inside a main-level clip (fade): end the piece before it
+      for (let pass = 0; pass < 3; pass++) {
+        const mc = mainClips.find(([x, y]) => x < (K2 + df) / fps && (K2 + df) / fps < y);
+        if (!mc || K2 >= total) break;
+        K2 = alignDown(Math.floor(mc[0] * fps + 1e-6) - df);
+      }
+      if (K2 - K1 < minPiece * fps) continue;
+      pieces.push({ K1, K2, df, cand: [a, b] });
+    }
+  }
+  pieces.sort((x, y) => x.K1 + x.df - (y.K1 + y.df));
+  // fresh = everything the pieces leave
+  const fresh = [];
+  let at = 0, prevP = null;
+  const shotsIn = (f1, f2) => {
+    const ids = new Set();
+    for (const seg of Object.values(cur.segments)) for (const c of Object.values(seg.clips)) if (c.shot && c.s < f2 / fps - 0.01 && c.s + c.d > f1 / fps + 0.01) ids.add(c.shot);
+    return [...ids];
+  };
+  const whyIn = (f1, f2) => [...new Set(fz.filter((z) => z.start < f2 / fps && z.end > f1 / fps).flatMap((z) => z.why))];
+  for (const p of [...pieces, null]) {
+    const n1 = p ? p.K1 + p.df : cur.frames;
+    if (n1 < at) stop(6, `--shifts: pieces overlap at new frame ${n1} (< ${at}) — internal error, nothing rendered`);
+    if (n1 > at) fresh.push({ f1: at, f2: n1, left: prevP, right: p, shots: shotsIn(at, n1), why: whyIn(at, n1) });
+    if (p) { at = p.K2 + p.df; prevP = p; }
+  }
+  // guards: every point inside a piece moved by its Δ, no changed zone inside it, the pieces + fresh ranges cover the build
+  const bad = [];
+  for (const p of pieces) {
+    const n1 = (p.K1 + p.df) / fps, n2 = (p.K2 + p.df) / fps;
+    for (const g of groups) if (g.n > n1 + ptsGroup && g.n < n2 - ptsGroup && one(g) !== p.df) bad.push(`point at ${mmss(g.n)} moved by ${[...g.dfs].join("/")} f inside a piece shifted by ${p.df} f`);
+    for (const z of zones) if (z[0] < n2 - 1e-3 && z[1] > n1 + 1e-3) bad.push(`${z[2]} (${mmss(z[0])}) inside a copied piece`);
+    if (p.K2 + p.df > cur.frames || p.K1 < 0 || p.K2 > total) bad.push(`piece ${p.K1}–${p.K2} (Δ ${p.df} f) runs off the video`);
+    if (expect && expDf(p.K1 / fps) !== p.df) bad.push(`old ${mmss(p.K1 / fps)} – ${mmss(p.K2 / fps)} moved by ${(p.df / fps).toFixed(3)} s but --shifts says ${(expDf(p.K1 / fps) / fps).toFixed(3)} s there`);
+  }
+  const last = pieces[pieces.length - 1];
+  if (last && last.K2 === total && last.df !== dfEnd) bad.push(`the last piece ends the old video but moved by ${last.df} f, the length by ${dfEnd} f`);
+  const sum = pieces.reduce((a, p) => a + p.K2 - p.K1, 0) + fresh.reduce((a, f) => a + f.f2 - f.f1, 0);
+  if (sum !== cur.frames) bad.push(`pieces + fresh ranges = ${sum} frames, the build ${cur.frames}`);
+  if (bad.length) stop(4, `--shifts: not a clean piecewise shift — ${bad.slice(0, 6).join("; ")}${bad.length > 6 ? ` … +${bad.length - 6}` : ""}`);
+
+  // ---- the plan ----
+  const freshS = fresh.reduce((a, f) => a + (f.f2 - f.f1) / fps, 0), copyS = pieces.reduce((a, p) => a + (p.K2 - p.K1) / fps, 0);
+  const sg = (df) => `${df >= 0 ? "+" : "−"}${(Math.abs(df) / fps).toFixed(3)} s (${df} f)`;
+  console.log(`\n${EP} ${kind} — piecewise shift patch against the render of ${old.created?.slice(0, 16) || "?"} (${name}: ${mmss(old.duration)} → build ${mmss(cur.duration)}, ${sg(dfEnd)})`);
+  console.log(`  map (new time): ${runs.filter((r) => r[1] - r[0] >= minPiece).map((r) => `${mmss(r[0])}–${mmss(r[1])} ${sg(r[2])}`).join(" · ") || "no run ≥ min-piece"}`);
+  const items = [...fresh.map((f) => ({ n: f.f1, f })), ...pieces.map((p) => ({ n: p.K1 + p.df, p }))].sort((a, b) => a.n - b.n);
+  let fi = 0;
+  for (const it of items) {
+    if (it.f) {
+      const f = it.f, sh = f.shots;
+      console.log(`  FRESH #${++fi} new ${mmss(f.f1 / fps)} – ${mmss(f.f2 / fps)}  (${((f.f2 - f.f1) / fps).toFixed(1)} s, frames ${f.f1}–${f.f2 - 1})`);
+      console.log(`      shots: ${sh.slice(0, 8).join(", ")}${sh.length > 8 ? ` … +${sh.length - 8}` : ""}`);
+      if (f.why.length) console.log(`      why:   ${f.why.slice(0, 4).join(" · ")}${f.why.length > 4 ? ` · +${f.why.length - 4} more` : ""}`);
+    } else {
+      const p = it.p;
+      console.log(`  copy  old ${mmss(p.K1 / fps)} – ${mmss(p.K2 / fps)} → new ${mmss((p.K1 + p.df) / fps)} – ${mmss((p.K2 + p.df) / fps)}  (${((p.K2 - p.K1) / fps).toFixed(1)} s, ${sg(p.df)})`);
+    }
+  }
+  if (hashOnly || frameChanged.length || D.global.length)
+    console.log(`  not re-rendered (like --shift-at; add --shots if they really look different): ${hashOnly} clip(s) differ by hash only${frameChanged.length ? `, segment frame/script changed in ${frameChanged.join(", ")}` : ""}${D.global.length ? `, global ${D.global.join(", ")}${args["ignore-global"] ? " (--ignore-global)" : ""}` : ""}`);
+  console.log(`  sound: fresh full mix (audio-only pass) + loudness ${CFG.audio.final_lufs} LUFS`);
+  if (hasChunkCache()) console.log(`  cache: ${reseedNote()}`);
+  const estMin = freshS * 2.1 / 60 + fresh.length * 0.5 + 8; // H2-E045 v05: 93 s head in 3.3 min at 4 workers; the 1 fps sound pass ≈ 8 min
+  console.log(`  to render: ${freshS.toFixed(1)} s fresh in ${fresh.length} range(s) of ${cur.duration.toFixed(0)} s (${((100 * freshS) / cur.duration).toFixed(1)} %), ${pieces.length} old piece(s) copied (${copyS.toFixed(1)} s) · ≈ ${Math.round(estMin)} min\n`);
+  if (args["dry-run"]) process.exit(0);
+  return { fresh, pieces, runs };
+}
+
+function piecewisePatch({ fresh, pieces }) {
+  const name = path.basename(final);
+  const inCand = (f, df) => pieces.some((p) => p.df === df && f / fps >= p.cand[0] + 0.05 && (f + 1) / fps <= p.cand[1] - 0.05);
+  for (const [i, f] of fresh.entries()) {
+    f.file = path.join(tmp, `fresh${i + 1}.mp4`);
+    const n = f.f2 - f.f1, cn = `_patch_fresh${i + 1}.html`;
+    comp(cn, trimmed(f.f1 / fps, n / fps, false, `f${i + 1}_`));
+    log(`fresh #${i + 1}: ${mmss(f.f1 / fps)} – ${mmss(f.f2 / fps)} (${n} frames)`);
+    run("npx", ["--yes", HF_RENDER, "render", `"${SRC}"`, "--composition", cn, "-o", `"${f.file}"`, ...flags], { env: segmentEnv(ENV, n, workersOf(flags)) });
+    const got = Number(probe(["-select_streams", "v:0", "-show_entries", "stream=nb_frames", "-of", "csv=p=0", f.file]).trim());
+    if (got !== n) stop(6, `fresh #${i + 1} rendered ${got} frames, expected ${n} — nothing replaced.`);
+    // line-up: an edge frame outside the changed zones must be the old render's frame at its old time
+    let checked = 0;
+    for (const [fr, side, df, label] of [[f.f1, f.left, f.left?.df, "first"], [f.f2 - 1, f.right, f.right?.df, "last"]]) {
+      if (!side || !inCand(fr, df)) continue;
+      const p = psnr(f.file, (fr - f.f1) / fps, final, (fr - df) / fps + vStart);
+      log(`  ${label} frame vs the old render's frame ${fr - df}: ${p.toFixed(1)} dB`);
+      if (p < 32) stop(6, `fresh #${i + 1}: its ${label} frame (unchanged, old frame ${fr - df}) does not match the old render (${p.toFixed(1)} dB) — the shift map or the trimmed composition is off; nothing replaced (${f.file}).`);
+      checked++;
+    }
+    if (!checked && (f.left || f.right)) log(`  ! fresh #${i + 1}: no unchanged edge frame to line up with the old render (joins still checked after the splice)`);
+  }
+  // sound: always a fresh full mix (the timing moved)
+  const target = CFG.audio.final_lufs, araw = path.join(tmp, "audio_raw.mp4"), am = path.join(tmp, "audio.m4a");
+  comp("_patch_audio.html", trimmed(0, cur.duration, true));
+  log("sound: audio-only pass of the full timeline (1 fps picture)");
+  run("npx", ["--yes", HF_RENDER, "render", `"${SRC}"`, "--composition", "_patch_audio.html", "-o", `"${araw}"`, "--fps", "1", "--quality", "draft", "--workers", "1"]);
+  const meas = measureLoudness(araw, target);
+  run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", araw, "-vn", "-t", (cur.frames / fps).toFixed(6), ...loudnormArgs(meas, target), am]);
+  log(`loudness ${meas.input_i} LUFS → ${target} LUFS`);
+  const q = (x) => `file '${x.replace(/\\/g, "/").replace(/'/g, "'\\''")}'`;
+  const timescale = Number(probe(["-select_streams", "v:0", "-show_entries", "stream=time_base", "-of", "csv=p=0", final]).trim().split("/")[1]) || 15360;
+  const next = path.join(out, `${EP}_${kind}.patching.mp4`), list = path.join(tmp, "concat.txt");
+  const st = new Map(), startOf = (f) => { if (!st.has(f)) st.set(f, Number(probe(["-select_streams", "v:0", "-show_entries", "stream=start_time", "-of", "csv=p=0", f]).trim()) || 0); return st.get(f); };
+  const md5 = (file, f, base = 0) =>
+    (spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-ss", Math.max(0, (f - base) / fps + startOf(file) - 0.005).toFixed(6), "-i", file, "-map", "0:v:0", "-frames:v", "2", "-f", "framemd5", "-"], { encoding: "utf8", maxBuffer: 1 << 24 }).stdout || "")
+      .split(/\r?\n/).filter((l) => l && !l.startsWith("#")).map((l) => l.split(",").pop().trim());
+  const same = (a, b) => a.length === 2 && a.every((x, i) => x === b[i]);
+  const go = (video) => {
+    const items = [...fresh.map((f) => ({ n: f.f1, f })), ...pieces.map((p) => ({ n: p.K1 + p.df, p }))].sort((a, b) => a.n - b.n);
+    const lines = ["ffconcat version 1.0"];
+    for (const it of items) {
+      if (it.f) { lines.push(q(it.f.file), `duration ${((it.f.f2 - it.f.f1) / fps).toFixed(6)}`); continue; }
+      // the old picture from keyframe K1 to keyframe K2 (as splice(): inpoint lands ON K1, K2 is the first frame dropped)
+      lines.push(q(video));
+      if (it.p.K1 > 0) lines.push(`inpoint ${(it.p.K1 / fps + vStart + 0.0005).toFixed(6)}`);
+      if (it.p.K2 < total) lines.push(`outpoint ${(it.p.K2 / fps + vStart - 0.0005).toFixed(6)}`);
+    }
+    fs.writeFileSync(list, lines.join("\n") + "\n");
+    run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", list, "-i", am, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-bsf:v", `setts=ts=N/(${fps}*TB)`, "-video_track_timescale", String(timescale), "-c:a", "copy", "-movflags", "+faststart", next]);
+    st.delete(next);
+    const nf = Number(probe(["-select_streams", "v:0", "-show_entries", "stream=nb_frames", "-of", "csv=p=0", next]).trim());
+    if (nf !== cur.frames) return `the spliced video has ${nf} frames, the build ${cur.frames}`;
+    const badJ = [];
+    for (const [i, f] of fresh.entries()) {
+      if (f.left && !same(md5(next, f.f1 - 2), md5(final, f.f1 - 2 - f.left.df))) badJ.push(`#${i + 1} before ${mmss(f.f1 / fps)}`);
+      if (!same(md5(next, f.f1), md5(f.file, f.f1, f.f1))) badJ.push(`#${i + 1} start ${mmss(f.f1 / fps)}`);
+      if (!same(md5(next, f.f2 - 2), md5(f.file, f.f2 - 2, f.f1))) badJ.push(`#${i + 1} end ${mmss(f.f2 / fps)}`);
+      if (f.right && !same(md5(next, f.f2), md5(final, f.f2 - f.right.df))) badJ.push(`#${i + 1} after ${mmss(f.f2 / fps)}`);
+    }
+    return badJ.length ? `decoded frames differ at the joins: ${badJ.join(", ")}` : null;
+  };
+  let prob = go(final);
+  if (prob) {
+    log(`! ${prob} — retrying from a picture-only copy`);
+    const vonly = path.join(tmp, "final_video.mp4");
+    run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", final, "-map", "0:v:0", "-c", "copy", vonly]);
+    prob = go(vonly);
+  }
+  if (prob) stop(6, `${prob} — ${name} left as it was (${next} and ${tmp} kept to inspect)`);
+  const ad = Number(probe(["-select_streams", "a:0", "-show_entries", "stream=duration", "-of", "csv=p=0", next]).trim());
+  if (Math.abs(ad - cur.frames / fps) > 0.25) log(`! sound is ${ad.toFixed(2)} s for ${(cur.frames / fps).toFixed(2)} s of picture — check the end`);
+  const prevF = path.join(out, `${EP}_${kind}.prepatch.mp4`);
+  fs.rmSync(prevF, { force: true });
+  try { fs.renameSync(final, prevF); } catch (e) { stop(6, `cannot move ${name} (${e.code}) — the patched video is ${next}`); }
+  fs.renameSync(next, final);
+  if (!args["keep-old"]) fs.rmSync(prevF, { force: true });
+  fs.rmSync(tmp, { recursive: true, force: true });
+  const freshS = fresh.reduce((a, f) => a + (f.f2 - f.f1) / fps, 0);
+  writeState(stateDir, kind, cur, final, { render: old.render, patches: [...(old.patches || []), { at: new Date().toISOString(), shifts: pieces.map((p) => ({ old: [p.K1, p.K2], frames: p.df })), ranges: fresh.map((f) => [f.f1, f.f2]), audio: true, from: old.created }] });
+  log(`shift-patched (piecewise): ${freshS.toFixed(1)} s in ${fresh.length} range(s) re-rendered + ${pieces.length} old piece(s) moved + sound re-mixed in ${((Date.now() - t0) / 60000).toFixed(1)} min → ${final} (${mmss(cur.frames / fps)})`);
+  reseedChunks();
+  if (args["keep-old"]) log(`old render kept: ${prevF}`);
+  if (kind === "final" && fs.existsSync(path.join(out, "shorts"))) log(`! Shorts are cut from the final: re-cut them (the timeline moved)`);
 }
 for (const [i, r] of ranges.entries()) {
   r.file = path.join(tmp, `range${i + 1}.mp4`);

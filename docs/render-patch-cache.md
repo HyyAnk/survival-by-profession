@@ -55,6 +55,17 @@ Moved out of CLAUDE.md on 2026-11-06 (CLAUDE.md is loaded into every agent's con
    (ranges, `--shift-at` head) now set `HF_SEGMENT_FRAMES = ceil(frames / workers)` per render (`lib/segments.mjs`, capped at 3000,
    so full renders and their `--resume` plan are unchanged); an explicit `HF_SEGMENT_FRAMES` in the environment wins. Blocks
    rendered this way can carry extra keyframes inside; joins by stream copy are unaffected.
+   **Several timeline shifts: `--shifts auto` (2026-12-08, H2-E045 v07: P1 rewritten +62.1 s, then +63.8 / +65.233 / +64.667 s
+   at three later edits).** `--shift-at` handles ONE constant Δ; `patch E### --shifts auto --ignore-global --shots <changed shots>
+   --dry-run` reads a piecewise map off the build (old→new points from every timeline entry, segment host and clip; a gap
+   between two points with the same whole-frame Δ = old picture, moved), renders fresh every changed zone (re-timed lines /
+   clips, mixed or sub-frame Δs, new / removed lines and clips, changed plates, `--shots`) grown to the shot cuts, and
+   stream-copies the old render's pieces between them (cut at its keyframes, each ≥ `--min-piece` 20 s) to their new place.
+   The dry run prints the map, every FRESH range (new time) and copied piece, and ≈ minutes (2.1 s per fresh second + the
+   ~8 min sound pass). `--shifts t1:Δ1,t2:Δ2` (old seconds : cumulative Δ) = the same plan, refused if the build disagrees.
+   Checks: points inside each piece, frame totals, PSNR of each fresh range's unchanged edge frames vs the old render's
+   mapped frames, decoded frames at every join, a fresh full mix + −14 LUFS. Clip hashes of moved shots are NOT compared
+   (any re-merge changes them; the dry run counts them) — list every shot whose content changed in `--shots`.
 
 ## Pre-render H2 QA gate, parallel merge gates & HyperFrames pinning (2026-11-30 P0)
 
