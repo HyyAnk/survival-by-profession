@@ -35,8 +35,8 @@ make those boundaries continuous by fixing the part file, so the place reads as 
 - A boundary that SHOULD be a cut (a real time skip the words do not say, a deliberate shock cut on the same plate): put
   `"cut": "<reason>"` on the next shot in the part file — rare, and say why in your report.
 - Never change shot ids, timing, narration, voice, plates or the cut. Keep every fight rule (relentless, reach, levels, variety —
-  `docs/fight-rules.md`); a fight shot you change must stay clean on `node pipeline/h2/reach-check.mjs <ep> --file h2/parts/pNN.json`
-  and `node pipeline/h2/fight-tempo.mjs <ep> --part N`.
+  `docs/fight-rules.md`); a fight shot you change must not add new reach-check / fight-tempo rows (advice under gate lean, 2026-12-08 —
+  don't loop on rows that were there before you).
 
 ## Check, then stop
 - `node pipeline/h2/part-gates.mjs <ep> --part N` (ONE call: carry, validate, fight-read, pop-check and every gate the part

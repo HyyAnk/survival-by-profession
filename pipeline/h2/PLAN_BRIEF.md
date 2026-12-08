@@ -20,13 +20,20 @@ Rules live in CLAUDE.md (already loaded in your context) and the guide — the e
 Write only your `h2/parts/pNN.json` (+ `h2/fights/<shot>.fight.json`, `h2/inserts.d/pNN.json` for your shots).
 `node pipeline/h2/part-gates.mjs <ep> --part N` (ALL the gates below in one call, only problems printed; `--only <name>` to re-run one
 while fixing — never call the gates one by one: token pass 2026-12-01) → `node pipeline/h2/preview.mjs <ep> --file h2/parts/pNN.json --tag pNN`
-once — it draws the build (fused Master Takes as one clip tagged `take k/n`, carried shots opening on the last frame before; `--raw` = as written) (contact sheet first, single frames only where a shot looks wrong) → fix → stop. The gates it runs: every part with the dead on screen:
-`threat-check.mjs <ep> --part N` clean (§3 rule 11, `guide/threat-staging.md`). Fight parts: `fight-tempo.mjs`,
-`fight-variety.mjs`, `fight-level.mjs`, `action-detail.mjs` (`--part N`) and `reach-check.mjs --file …` clean; a part with a fight or a
+once — it draws the build (fused Master Takes as one clip tagged `take k/n`, carried shots opening on the last frame before; `--raw` = as written) (contact sheet first, single frames only where a shot looks wrong) → fix → stop.
+**Gate lean (owner 2026-12-08, `docs/gate-lean.md`): at most TWO part-gates runs per part.** Only ✗ BLOCK rows must be fixed (validate
+errors, pop-check, carry, cross-check, pose-pops, kit gates, fight-read FLIP / JITTER, crashes): run 1 with `--fix` (breakage fixers:
+unpop · unthrough · unjig · unjump), hand-fix the rest in ONE batch, run 2 to confirm, stop. The `advice` block (threat, director,
+fight-read SLOW/SKATE/OVERLAP/RUSH, action-detail IDLE/DENSITY, tempo, level, variety, reach, tired) is NOT a fail and never a loop — the
+rules below are how you WRITE the part; fix an advice row only where the preview shows a viewer would notice it, with a motivated move,
+never a filler `brace` / `struggle` to clear the row (blind A/B 2026-12-08: such fixes bought ~5–10 % and sometimes made the shot worse).
+What the advice gates watch: every part with the dead on screen:
+`threat-check.mjs` (§3 rule 11, `guide/threat-staging.md`). Fight parts: `fight-tempo.mjs`,
+`fight-variety.mjs`, `fight-level.mjs`, `action-detail.mjs` and `reach-check.mjs`; a part with a fight or a
 mass kill meets `guide/action-detail.md` (owner 2026-11-19: contact on screen, no idle figures, natural heaps, four mass-kill phases). Every
 winded / hurt / sick beat: the rest the line says + a breath (`guide/everyday-acting.md` "Tired, winded, hurt (motion 23)"; never hands_on_knees
-by default) — `tired-check.mjs <ep> --part N` clean. Long output `| tail -n 40`.
-**Fights read (owner 2026-11-23)** — `fight-read.mjs <ep> --check --part N` clean: one facing per beat (`back: true` to back off, never
+by default) — `tired-check.mjs` (advice). Long output `| tail -n 40`.
+**Fights read (owner 2026-11-23)** — `fight-read` (FLIP / JITTER block, the rest advice): one facing per beat (`back: true` to back off, never
 gait walk_back across the screen), each fighter on its own spot (no two living figures inside each other), in reach before a blow (no
 slides), no round through an ally, no JITTER: a figure waiting for the charge writes ONE `brace` step (steady ready stance) — never gos
 back and forth, an aim rocking or looks flipping side to side to look busy (`guide/everyday-acting.md` "Brace").
@@ -34,13 +41,11 @@ back and forth, an aim rocking or looks flipping side to side to look busy (`gui
 (h2-merge's carry.mjs: the camera glides from the last frame, people carry over). Plan them as a take: each shot starts where the one
 before ends (same people, spots, `ground`, props, the dead still down), newcomers enter from off-frame / a door, framing changes are camera
 moves; `node pipeline/h2/carry.mjs <ep> --check --parts N` → 0 POP / POP_VEHICLE / JUMP / STATE.
-**Nobody pops (unpop pass 2026-12-01, H2-E040: 483 POPIN + 65 VANISH)** — required gates: `pop-check` (POPIN / VANISH) and `fight-read` SLOW
+**Nobody pops (unpop pass 2026-12-01, H2-E040: 483 POPIN + 65 VANISH)** — required (BLOCK) gate: `pop-check` (POPIN / VANISH)
 clean in part-gates. Never `hidden` + `show` / `hide` inside the picture: the dead out of a crowd = actor `enter: { from: "crowd" }` (into it:
 `exit: { into: "crowd" }`), else out of a painted-open door / from behind a cut-out / running in from off-frame (`guide/everyday-acting.md`
-"Entrances and exits"). Fixers (dry run, then `--write`): `node pipeline/h2/unpop.mjs <ep> --parts N` (POPIN / VANISH), `unslow.mjs` (SLOW),
-`unjig.mjs` (JITTER) — re-run part-gates after. **Gate-fix pass (2026-12-03): the first time part-gates fails, run it ONCE with `--fix`**
-(`node pipeline/h2/part-gates.mjs <ep> --part N --fix`: unpop · unthrough THROUGH · unread OVERLAP/SKATE/FLIP/RUSH · unslow · unjig · unidle IDLE · untempo LATE/START/GAP · unreach (reach-check) · unjump JUMP
-write the part, then every gate re-runs); hand-fix only what is left, in batches. Never loop `--fix`; preview the changed shots once.
+"Entrances and exits"). Fixers (dry run, then `--write`): `node pipeline/h2/unpop.mjs <ep> --parts N` (POPIN / VANISH),
+`unjig.mjs` (JITTER) — all run by `part-gates --fix` (run 1 of the two above). Never `--fix-all` / `--strict` unless the owner asks.
 **Engine gaps (2026-12-03):** the episode's `h2/engine_gaps.md` (pre-plan scan, `GAP_SCAN_BRIEF.md`) lists what was added for it — use it.
 A gap the scan missed never stops the part: stage the closest honest stand-in, put `"gap": "<what is missing>"` on the shot, name it in
 your report; never edit the engine yourself. The gaps are filled in ONE batched opt-in pass after the wave, then only those shots redone.

@@ -47,23 +47,28 @@ The bar: `pipeline/h2/guide/action-detail.md` (owner 2026-11-19: "mass kills and
 5. Gates in ONE call: `node pipeline/h2/part-gates.mjs <ep> --file h2/parts/_fight_<ID>.json` (runs `validate` (0 errors) · `fight-tempo` ·
    `fight-level` · `fight-variety` · `reach-check` · `threat-check` · **`action-detail`** · **`fight-read` · `carry` · `pop-check`** (these three
    read your fragment over the part files, as join-parts will splice it — token pass 4) · director + the kit gates, only problems printed;
-   `--only <name>` to re-run one while fixing; never call them one by one) — all clean, or each kept line explained.
-   **Gate-fix pass (2026-12-03, fight agents ran gates a median 21×):** the first time it fails, run it ONCE with `--fix` (same `--file`):
-   unpop · unthrough · unread (OVERLAP / SKATE / FLIP / RUSH) · unslow · unjig · unidle (IDLE) · untempo (LATE / START / GAP) · unreach (reach-check) · unjump (carry JUMP) write the fragment, then every gate re-runs.
-   Hand-fix only what is left, in batches (one gate run per batch, not per edit); never loop `--fix`; preview the changed shots once.
+   `--only <name>` to re-run one while fixing; never call them one by one).
+   **Gate lean (owner 2026-12-08, `docs/gate-lean.md`): at most TWO gate runs per fragment.** Only BLOCK rows (✗: validate errors, pop-check,
+   carry, cross-check, pose-pops, kit gates, fight-read FLIP / JITTER, crashes) must be fixed: run 1 with `--fix` (breakage fixers only:
+   unpop · unthrough · unjig · unjump), hand-fix what is left in ONE batch, run 2 to confirm — then stop. The `advice` block (IDLE, SLOW,
+   SKATE, OVERLAP, tempo, reach, threat, variety, level, director) is NOT a fail and never a loop: blind A/B tests showed fixing it buys
+   ~5–10 % at ≈ 25 % of the tokens, and the auto-fixers made shots worse (a 0.2 s snap step into the dead, a combat brace on a calm line).
+   Fix an advice row only if the preview shows a viewer would notice it (a blow that visibly misses, a hero frozen while the dead charge),
+   with a motivated move — never a filler `brace` / `struggle` added just to clear the row. Never `--fix-all` / `--strict` unless the owner asks.
    **One way only — generator first, then the JSON (2026-12-03):** get the blocking right in `<ID>_gen.mjs` first; `--fix` then writes
    `_fight_<ID>.json`, and from that moment every change is an **Edit on the JSON** (find the shot with `shot-inspect.mjs … --file`) —
    re-running the generator would wipe every fix, so `fight-kit` REFUSES it (exit 3: the fragment no longer matches the sha it wrote in
    `h2/fights/<ID>.gen_sha`). Only a real re-block (a different fight, not a gate row) goes back to the generator:
    `node h2/fights/<ID>_gen.mjs --reblock`, then `part-gates … --fix` once more. In the handoff, say "JSON edited after --fix" so nobody re-runs the generator later.
-   **Required (unpop pass 2026-12-01, H2-E040: 483 POPIN):** `pop-check` (POPIN / VANISH), `carry` and `fight-read` SLOW clean already on the
+   **Required (unpop pass 2026-12-01, H2-E040: 483 POPIN):** `pop-check` (POPIN / VANISH) and `carry` clean already on the
    fragment, and again with `part-gates --part N` once it is in `pNN.json`. Read a shot with `node pipeline/h2/shot-inspect.mjs <ep> <ids>
    --file h2/parts/_fight_<ID>.json`. Nobody appears / vanishes inside the picture: the dead "bursting out of the crowd"
    = actor `enter: { from: "crowd" }`, out of a door / from behind a cut-out / running in from off-frame — never `hidden` + `show` in view.
-   Fixers (dry run first, then `--write`): `node pipeline/h2/unpop.mjs <ep> --parts N` (POPIN / VANISH), `unslow.mjs` (SLOW), `unjig.mjs` (JITTER).
+   Fixers (dry run first, then `--write`): `node pipeline/h2/unpop.mjs <ep> --parts N` (POPIN / VANISH), `unjig.mjs` (JITTER).
 6. Preview `node pipeline/h2/preview.mjs <ep> --file h2/parts/_fight_<ID>.json --tag <id> --shots <≤ 4 ids> --at 0.15,0.4,0.65,0.9`
-   — it draws the build (fused Master Takes as one clip tagged `take k/n`, carried shots opening on the last frame before; `--raw` = as written) (contact sheet first; full frames for a doubtful blow, a contact beat, a heap). LOOK and fix until it reads as one continuous,
-   logical, decisive and DETAILED flow.
+   — it draws the build (fused Master Takes as one clip tagged `take k/n`, carried shots opening on the last frame before; `--raw` = as written) (contact sheet first; full frames for a doubtful blow, a contact beat, a heap). LOOK as a viewer — who hits whom, does it land, are
+   weapons held the right way round, does an ally's weapon pass through the hero, is anyone cut by the frame edge — fix what reads wrong in
+   ONE batch, preview once more, then hand off (no third round).
 7. Handoff `h2/fights/<ID>.handoff.md` = blocking map + the end state (who lies where, positions, poses, hands, weapons, ammo / fuel,
    doors, fire, animals) for the next planner and the next fight.
 8. **Engine gaps (2026-12-03):** a move the engine cannot draw never stops the fight: stage the closest honest stand-in, put

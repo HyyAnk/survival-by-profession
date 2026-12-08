@@ -4,6 +4,11 @@ Moved VERBATIM out of CLAUDE.md on 2026-12-01 (token pass: every agent loaded th
 touch a fight). **Binding** for every agent that plans, reviews, choreographs, fixes or engine-changes a fight / kill / mass kill: read this
 file first. The one-paragraph summary stays in CLAUDE.md.
 
+**Gate lean (owner 2026-12-08, `docs/gate-lean.md`):** the rules below stay binding as WRITING rules, but the gates named with them
+(fight-read SLOW / SKATE / OVERLAP / RUSH / FIRE, fight-tempo, fight-variety, fight-level, action-detail, reach-check, threat-check) are
+ADVICE in `part-gates` — "clean" below means "no row a viewer would notice", not a loop until the gate is green. Only fight-read FLIP /
+JITTER, pop-check, carry and validate errors block.
+
 **Fights must read (owner 2026-11-23, H2-E018: "the fights look chaotic, figures move erratically"):** motion 44 (h2-init writes 44) —
 short steps keep the facing, `walk_back` sideways = backing off (`guide/everyday-acting.md` "Motion 44"); every fight part:
 `node pipeline/h2/fight-read.mjs <ep> --part N` clean (FLIP / SKATE / RUSH / OVERLAP / FIRE / JITTER; `--check` reads the part files without a merge),

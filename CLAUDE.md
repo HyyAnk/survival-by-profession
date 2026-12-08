@@ -74,8 +74,10 @@ goes to an agent (Explore or the h2 types) that returns a short report; images g
 never Read a whole guide module, shots.json, part file or engine source — use `part-pack`, `guide-find`, `part-gates`.
 Token pass 4 (2026-12-01): a shot = `node pipeline/h2/shot-inspect.mjs <ep> <ids>`, edited with Edit (no `node -e` / `python << EOF` patches);
 JSON is written compact-pretty (`writeJson`, `json-compact.mjs`); `part-gates --file <fragment>` now runs fight-read / carry / pop-check too.
-Gate-fix pass (2026-12-03, gate runs + fix loops ≈ 25 % of tokens): the first failing `part-gates` → re-run ONCE with `--fix` (fixers unpop · unthrough ·
-unread · unslow · unjig · unidle · untempo · unreach · unjump, then every gate), hand-fix only the rest in batches; `guide/fights-combat.md` "Gate fixers".
+**Gate lean (owner 2026-12-08, blind A/B on E045: the gate-looped cut was only ~5–10 % better than the raw draft, for ≈ 25 % of tokens):**
+`part-gates` BLOCKS only picture breakage (validate errors, pop, carry, cross, pose-pops, kit gates, fight-read FLIP/JITTER, crashes); taste
+gates (IDLE, SLOW, tempo, reach, threat, variety, level, director…) print as `advice`, never a fail or a loop; `--fix` = breakage fixers only
+(unpop · unthrough · unjig · unjump); at most TWO part-gates runs per part / fragment; the reviewer is the viewer pass. `docs/gate-lean.md`.
 
 **Engine source (2026-11-22, Gói 3): edit the modules in `channel/h2/src/rig/` + `src/stage/` (manifest.json), then
 `node pipeline/run.mjs h2-bundle` rebuilds `rig.js` / `stage.js` — NEVER edit the two dists by hand (the next bundle wipes it; `run.mjs build`
@@ -185,7 +187,7 @@ blows chained 0.45–0.65 s, the dead charge at a run) but never fidget (a waiti
 shake on blows; body blows only knock the dead down (`hit.getup`), only head blows kill; every blow reaches (same ground line); no repeated
 blow / fall; each hero fights at its job's combat level × weapon tier; armed allies fight in every shot (`nofight` only for a literal
 inability); every [FIGHT] / mass kill gets its own choreography agent and meets `guide/action-detail.md`; melee mixes hands + feet, the hero
-dodges allies' fire. Gates (all in `part-gates.mjs`): fight-read, fight-tempo, fight-variety, fight-level, action-detail, reach-check.
+dodges allies' fire. Gates (all in `part-gates.mjs`, advice under gate lean except fight-read FLIP/JITTER): fight-read, fight-tempo, fight-variety, fight-level, action-detail, reach-check.
 **For every planned scene (owner 2026-11-27/28, H2-E040):** act WHILE the narration speaks (motion from t = 0–0.25 s, no dead pauses); live
 dead react and charge at once on any sound / sight; look ahead 1–2 shots to pre-roll vehicles, arrivals and prop prep (`POP_VEHICLE`); rapid
 dialogue = distinct voices (`direction.json` `voices`/`parts`) + synced mouths, trim "X said" tags; talk-only ≥ 15–20 s gets motion
