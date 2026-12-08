@@ -9,11 +9,23 @@
 //   node pipeline/h2/part-gates.mjs <ep dir> --part N                       part file h2/parts/pNN.json
 //   node pipeline/h2/part-gates.mjs <ep dir> --file h2/parts/_fight_F05.json  a fragment (fight agents) or any part file
 //        [--only a,b] [--skip a,b] [--max 15] [--workers N] [--all-warnings] [--list] [--fix]
-//   --fix: at most two fix rounds — the failing rows' codes → the mechanical fixers with --write on the same target (unpop POPIN/VANISH ·
-//          unthrough THROUGH · unread OVERLAP/SKATE/FLIP/RUSH · unslow SLOW · unjig JITTER · unidle IDLE), one line each, then every
-//          active gate runs again (a fix can break a clean one); a second round runs only for codes the first round brought in that no fixer has tried, then the usual output follows (a fixer not installed yet is skipped with a note).
+//        [--strict] [--fix-all]
+//   --fix: at most two fix rounds — the failing BLOCK rows' codes → the breakage fixers with --write on the same target (unpop POPIN/VANISH ·
+//          unthrough THROUGH · unjig JITTER · unjump JUMP), one line each, then every active gate runs again (a fix can break a clean
+//          one); a second round runs only for codes the first round brought in that no fixer has tried, then the usual output follows.
+//   --fix-all: the old fixer set too (unread · unslow · unidle · untempo · unreach) — only on purpose: the blind A/B of 2026-12-08 found
+//          them neutral or harmful to the picture (unreach's 0.2 s snap step, unidle's combat brace on a calm line).
 //
-// Exit 1 when any gate reports a problem or crashes. A gate's own command (printed with its problems) shows the full detail.
+// GATE LEAN (owner 2026-12-08, docs/gate-lean.md): the owner judged the fully gate-looped + reviewed fight only ~5–10 % better than the raw
+// draft — not worth ≈ 25 % of the tokens. Two tiers now:
+//   BLOCK  = picture breakage a viewer always sees: validate errors, pop-check, carry (POP/JUMP/STATE), cross-check, pose-pops, the kit gates,
+//            fight-read FLIP / JITTER, any gate crash → exit 1, fix it.
+//   ADVISE = taste / timing heuristics (threat-check, director-check, fight-read SLOW/SKATE/OVERLAP/RUSH/FIRE, action-detail, fight-tempo,
+//            fight-level, fight-variety, reach-check, tired-check): printed as a short list with shot ids for the viewer look — NOT a fail,
+//            never a fix loop. Fix one only when watching the shot shows a viewer would notice it.
+//   --strict = the old behaviour (every gate blocks).
+//
+// Exit 1 when a BLOCK gate reports a problem or any gate crashes. A gate's own command (printed with its problems) shows the full detail.
 // Gates are read-only; none writes the h2/*.json reports h2-merge keeps (no --json). text-fit, framing and foley read the merged
 // shots.json, so they stay in h2-merge. Feature gates run only when the part uses the feature (gate-features.mjs, as h2-merge).
 import fs from "node:fs";
@@ -30,7 +42,15 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const opt = (k, d = null) => { const i = argv.indexOf(k); return i >= 0 && argv[i + 1] != null ? argv[i + 1] : d; };
 const flag = (k) => argv.includes(k);
-const dir = argv.find((a, i) => !a.startsWith("--") && !(i > 0 && argv[i - 1].startsWith("--") && !["--list", "--all-warnings", "--fix", "--estimated-ok"].includes(argv[i - 1])));
+const dir = argv.find((a, i) => !a.startsWith("--") && !(i > 0 && argv[i - 1].startsWith("--") && !["--list", "--all-warnings", "--fix", "--fix-all", "--strict", "--estimated-ok"].includes(argv[i - 1])));
+const STRICT = flag("--strict");
+const DO_FIX = flag("--fix") || flag("--fix-all");
+const FIX_ALL = flag("--fix-all") || (STRICT && flag("--fix"));
+// gate lean (owner 2026-12-08): advisory gates never fail the run; their listed codes still block (picture breakage, not taste)
+const ADVISE = new Set(["threat-check", "director-check", "fight-read", "action-detail", "fight-tempo", "fight-level", "fight-variety", "reach-check", "tired-check"]);
+const BLOCK_CODES = { "fight-read": ["FLIP", "JITTER"] };
+const ADV_MAX = 4; // advice rows shown per gate (the gate's own command lists them all)
+const isBlockRow = (gname, l) => (BLOCK_CODES[gname] || []).some((c) => new RegExp(`^(\\[[\\d:]+\\]\\s+)?${c}\\s`).test(l.trim()));
 const PART = opt("--part");
 let FILE = opt("--file");
 const MAX = Math.max(3, Number(opt("--max", 15)) || 15);
@@ -141,19 +161,21 @@ const lines = (s) => (s || "").split(/\r?\n/).map((l) => l.replace(/\s+$/, "")).
 // --fix (gate-fix pass 2026-12-03): the mechanical fixers run once, with --write, on the same target, then every active gate runs again.
 // A row's code = its first ALL-CAPS token; only the codes of the gate that owns them are read.
 const FIXERS = [
-  { name: "unpop", gate: "pop-check", codes: ["POPIN", "VANISH"] },
-  { name: "unthrough", gate: "cross-check", codes: ["THROUGH"] },
-  { name: "unread", gate: "fight-read", codes: ["OVERLAP", "SKATE", "FLIP", "RUSH"], passCodes: true },
+  // lean: true = fixes picture breakage (run by --fix); the rest invent motion to satisfy a taste gate (only --fix-all / --strict --fix)
+  { name: "unpop", gate: "pop-check", codes: ["POPIN", "VANISH"], lean: true },
+  { name: "unthrough", gate: "cross-check", codes: ["THROUGH"], lean: true },
+  { name: "unread", gate: "fight-read", codes: ["FLIP"], passCodes: true, lean: true }, // FLIP blocks: dropping a stray turn is safe
+  { name: "unread", gate: "fight-read", codes: ["OVERLAP", "SKATE", "RUSH"], passCodes: true },
   { name: "unslow", gate: "fight-read", codes: ["SLOW"] },
-  { name: "unjig", gate: "fight-read", codes: ["JITTER"] },
+  { name: "unjig", gate: "fight-read", codes: ["JITTER"], lean: true },
   { name: "unidle", gate: "action-detail", codes: ["IDLE"] },
   // 2026-12-04 (step 3 of the build-cost review: the most-failed rows without a fixer in 12 days of part-gates runs)
   { name: "untempo", gate: "fight-tempo", codes: ["LATE", "START", "GAP"], passCodes: true },
   { name: "unreach", gate: "reach-check", codes: ["*"] }, // reach-check rows carry no ALL-CAPS code: runs whenever the gate fails
-  { name: "unjump", gate: "carry", codes: ["JUMP"] },
-];
+  { name: "unjump", gate: "carry", codes: ["JUMP"], lean: true },
+].filter((F) => F.lean || FIX_ALL);
 const fixLines = [];
-if (flag("--fix")) {
+if (DO_FIX) {
   const target = opt("--file") ? ["--file", FILE] : ["--part", partN];
   // gate name → the ALL-CAPS codes of its failing rows
   const codesNow = () => { const m = {}; for (const r of results) { if (!(r.status !== 0 || (r.g.ok && !r.g.ok.test(r.stdout)))) continue; const set = (m[r.g.name] = new Set());
@@ -212,17 +234,31 @@ for (const g of GATES) {
     else if (warn.length) { rows = [...warn, sum]; problem = "warn"; }
   }
   if (!problem) { clean.push(`${g.name} ${(r.ms / 1000).toFixed(0)}s`); continue; }
-  if (crashed || (r.status !== 0 && !out.length)) rows = [`CRASH (exit ${r.status}): ${err.slice(-3).join(" | ") || "no output"}`];
+  const isCrash = crashed || (r.status !== 0 && !out.length);
+  // gate lean: an advisory gate is advice unless it crashed or a row carries one of its BLOCK codes
+  let tier = problem === "warn" ? "warn" : "block";
+  if (tier === "block" && !STRICT && !isCrash && ADVISE.has(g.name)) {
+    const blockRows = rows.filter((l) => isBlockRow(g.name, l));
+    if (blockRows.length) rows = blockRows;
+    else tier = "advise";
+  }
+  if (isCrash) rows = [`CRASH (exit ${r.status}): ${err.slice(-3).join(" | ") || "no output"}`];
+  else if (tier === "advise") { const n = rows.length; rows = rows.slice(0, ADV_MAX); if (n > ADV_MAX) rows.push(`… ${n - ADV_MAX} more — run: %CMD%`); }
   else if (g.name !== "validate" && rows.length > MAX) rows = [...rows.slice(0, MAX - 2), `… ${rows.length - MAX + 1} more lines — run: %CMD%`, rows[rows.length - 1]];
-  bad.push({ g, warnOnly: problem === "warn", rows: rows.map((l) => l.replace("%CMD%", cmdOf(g))), ms: r.ms });
+  bad.push({ g, tier, warnOnly: tier !== "block", rows: rows.map((l) => l.replace("%CMD%", cmdOf(g))), ms: r.ms });
 }
 
 const label = isPartFile ? `part ${partN}` : FILE;
-for (const b of bad) {
+const advice = bad.filter((b) => b.tier === "advise");
+for (const b of bad.filter((x) => x.tier !== "advise")) {
   console.log(`${b.warnOnly ? "~" : "✗"} ${b.g.name} (${(b.ms / 1000).toFixed(0)}s)${b.warnOnly ? " — warnings only" : ""}`);
   for (const l of b.rows) console.log(`    ${l.length > 260 ? l.slice(0, 260) + " …" : l}`);
 }
-const failing = bad.filter((b) => !b.warnOnly);
+if (advice.length) {
+  console.log(`advice — NOT a fail, never a fix loop (gate lean 2026-12-08): fix one only if watching the shot shows a viewer would notice`);
+  for (const b of advice) { console.log(`  · ${b.g.name}`); for (const l of b.rows) console.log(`      ${l.length > 220 ? l.slice(0, 220) + " …" : l}`); }
+}
+const failing = bad.filter((b) => b.tier === "block");
 if (clean.length) console.log(`clean: ${clean.join(", ")}`);
 if (skipped.length) console.log(`not needed (feature absent): ${skipped.join(", ")}`);
 if (partOnlySkipped.length) console.log(`part file only (run after splicing into the part, or h2-merge): ${partOnlySkipped.join(", ")}`);
@@ -230,5 +266,5 @@ if (partOnlySkipped.length) console.log(`part file only (run after splicing into
 // filled in ONE batched opt-in engine pass (pipeline/h2/engine-gaps.mjs collects them), then only these shots are redone — not a fail
 const gaps = shots.filter((s) => s && s.gap);
 if (gaps.length) console.log(`engine gaps (stand-ins, not a fail — node pipeline/h2/engine-gaps.mjs <ep>): ${gaps.length}\n` + gaps.map((s) => `    ${s.id}: ${String(s.gap).slice(0, 160)}`).join("\n"));
-console.log(`part-gates · ${label} · ${shots.length} shots · ${failing.length ? `${failing.length} gate(s) with problems: ${failing.map((b) => b.g.name).join(", ")}` : "all clean"} · ${((Date.now() - t0) / 1000).toFixed(0)} s, ${CONC} worker${CONC === 1 ? "" : "s"}`);
+console.log(`part-gates · ${label} · ${shots.length} shots · ${failing.length ? `${failing.length} gate(s) with problems: ${failing.map((b) => b.g.name).join(", ")}` : "all clean"}${advice.length ? ` · advice: ${advice.map((b) => b.g.name).join(", ")}` : ""}${STRICT ? " · STRICT" : ""} · ${((Date.now() - t0) / 1000).toFixed(0)} s, ${CONC} worker${CONC === 1 ? "" : "s"}`);
 process.exit(failing.length ? 1 : 0);

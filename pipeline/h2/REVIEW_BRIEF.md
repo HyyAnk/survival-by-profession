@@ -19,6 +19,14 @@ full size (`h2/preview/rNN/snaps/frame-*.png`) when the check depends on small d
 occluder edge, a pour or rope source, text on a phone / screen / paper, a door edge, faces behind glass. A frame you have already
 judged and did not change: do not open it again. After a fix, preview only the shots you changed.
 
+## Gate lean (owner 2026-12-08, `docs/gate-lean.md`) — you are the VIEWER, not a gate runner
+Blind A/B tests (E045) showed the gate loops bought ~5–10 % for ≈ 25 % of the tokens, while the wins of the shipped cut came from a
+reviewer's eye (allies fighting on the line, a prop that makes "locked" read, a map card over a frozen talk shot) and the misses no gate
+saw: a pitchfork held backwards, an ally's weapon through the hero, the hero idle while the dead flood in, a door too small to read, a
+person cut by the frame edge, "head in his hands" never drawn. So: the gate names in A–G below are ADVICE (part-gates prints them under
+`advice`, not a fail) — the checks themselves are what you look for in the pictures. Fix what a viewer would notice, with a motivated
+move; never add a filler `brace` / `struggle` just to clear a row. part-gates at most TWICE (see "Fix, then report").
+
 ## Check every shot (a picky film editor)
 **A. Objects** — the right prop for the line, readable, real size, held as a person holds it (`carry`); picked up from somewhere
 visible, put down where it stays (a free `prop` from then on); nothing appears or vanishes without a cut or an action; pours, ropes,
@@ -42,9 +50,9 @@ rest pose — `node pipeline/h2/tired-check.mjs <ep dir> --part N` clean (`guide
 shots; up to ≈ 50 % of a part's shots WIDE is fine (owner 2026-11-09 likes many wides — don't push in to lower it, only where a figure is too small to read);
 a new place opens wide; calm camera (SHOT_GUIDE §4), no shake on blows. One place = one take + Lookahead pre-roll (owner 2026-11-23/28, §3 rule 2):
 `node pipeline/h2/carry.mjs <ep dir> --check --parts N` → 0 POP / POP_VEHICLE / JUMP / STATE (verify heavy vehicles/cranes/containers enter smoothly 1–2 shots ahead, and long talk stretches ≥ 15–20 s use `tactical_card` motion graphics or visual cutaways; fixes: `pipeline/h2/CARRY_BRIEF.md`); fights:
-`node pipeline/h2/fight-read.mjs <ep dir> --check --part N` clean (fixes: `pipeline/h2/FIGHT_READ_BRIEF.md`). Required (unpop pass 2026-12-01):
-`pop-check` POPIN / VANISH and fight-read SLOW clean — fixers `node pipeline/h2/unpop.mjs <ep dir> --parts N [--write]` (crowd hand-off
-`enter` / `exit`, doorway, cut-out, run in / out of frame), `unslow.mjs`, `unjig.mjs`; what unpop lists is a hand fix (`guide/everyday-acting.md`
+`node pipeline/h2/fight-read.mjs <ep dir> --check --part N` (FLIP / JITTER block, the rest advice; `pipeline/h2/FIGHT_READ_BRIEF.md`). Required (BLOCK, unpop pass 2026-12-01):
+`pop-check` POPIN / VANISH clean — fixers `node pipeline/h2/unpop.mjs <ep dir> --parts N [--write]` (crowd hand-off
+`enter` / `exit`, doorway, cut-out, run in / out of frame), `unjig.mjs`; what unpop lists is a hand fix (`guide/everyday-acting.md`
 "Entrances and exits").
 **E. Fights and guns** (if any; read `docs/fight-rules.md` first — the owner fight rules, moved out of CLAUDE.md 2026-12-01) — validate runs reach-check: fix every "out of reach" line; body blows knock down (`hit.getup` →
 `rise`), only head blows kill; rounds go AT a visible zombie and drop it (`gunfire` `target`); fights fast and dense. The bar is `guide/action-detail.md`
@@ -60,14 +68,18 @@ hears the threat, `feel` on the person the line says feels it, one slow-motion p
 for 6 s. Judge each one in the frames: the startle reads, the feeling shows in the body, the slow motion lands on the contact.
 Scene kits (DARK / LOOT / DAYS / TRAP): the dark scene shows its light cutting the dark (the face lit, every contact lit), the looting
 shows the hand taking each thing, the days-pass shot reads the days (light + tally + chores), the trap is set on screen and then springs.
+**H. What no gate sees (the 2026-12-08 A/B misses)** — weapons and tools held the right way round (prongs / blade / muzzle toward the
+target); no ally weapon passing through the hero or another living figure; the hero never idle while the dead charge; the thing the
+line names (a push bar, a handle, a chain, a map) big enough to read; nobody the line is about cut by the frame edge or the top of the
+frame; the gesture the line names actually drawn ("head in his hands", "wraps the pots"); a clump of overlapping figures nobody can read.
 
 ## Fix, then report
-**Gates in ONE call (token pass 2026-12-01):** `node pipeline/h2/part-gates.mjs <ep dir> --part N` runs every gate named in A–G (and
-the kit gates the part needs) at once and prints only problems — never call them one by one; while fixing one gate re-run it with
-`--only <name>`. The first time it fails, run it ONCE with `--fix` (mechanical fixers for POPIN/VANISH, THROUGH, OVERLAP/SKATE/FLIP/RUSH,
-SLOW, JITTER, IDLE; every gate re-runs after; gate-fix pass 2026-12-03), then hand-fix what is left in batches — never loop `--fix`. Edit only `h2/parts/pNN.json` (and `h2/inserts.d/pNN.json` for its inserts). Never shared files (rig.js, stage.js, cast.json,
-plates*, fg/, shots.json, other parts). part-gates must end with validate at 0 errors and the other gates clean;
-explain every warning you keep. If the engine cannot do something, stage the closest honest picture, put `"gap": "<what is missing>"`
+**Gates — at most TWO runs (gate lean, owner 2026-12-08):** `node pipeline/h2/part-gates.mjs <ep dir> --part N --fix` once (every gate,
+breakage fixers unpop / unthrough / unjig / unjump only), hand-fix the ✗ BLOCK rows left in ONE batch, run part-gates once more to confirm,
+stop. Read the `advice` block as a list of places to LOOK, not a list to clear. Never `--fix-all` / `--strict` unless the owner asks.
+Edit only `h2/parts/pNN.json` (and `h2/inserts.d/pNN.json` for its inserts). Never shared files (rig.js, stage.js, cast.json,
+plates*, fg/, shots.json, other parts). part-gates must end with validate at 0 errors and no ✗ BLOCK gate;
+list the advice rows you looked at and left (shot id · why it reads fine). If the engine cannot do something, stage the closest honest picture, put `"gap": "<what is missing>"`
 on the shot and report it — never stop for it (engine gaps are filled in one batched opt-in pass: `pipeline/h2/GAP_SCAN_BRIEF.md`).
 Report (short): shots changed (id + what was wrong → what you did); weak spots left, each with its shot id AND its video time
 mm:ss (the part pack prints it) and why; engine gaps; contact-sheet paths.

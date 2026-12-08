@@ -1,5 +1,8 @@
 # H2 — fight readability pass (fresh agent, 1–3 parts)
 
+Gate lean (owner 2026-12-08, `docs/gate-lean.md`): this pass runs only when the owner asks for it. Inside `part-gates` only FLIP and
+JITTER block; OVERLAP / SKATE / RUSH / SLOW / FIRE are advice — fix them here only where the frames show a viewer would notice.
+
 Owner 2026-11-23 (H2-E018): "the fights look chaotic, the figures move erratically, not like a normal fight". Motion 44 already
 stops figures spinning on short steps (`guide/everyday-acting.md` "Motion 44"). What is left is BLOCKING in the plan, measured by
 `node pipeline/h2/fight-read.mjs <ep dir> --part N` (what the engine draws, 30 fps):

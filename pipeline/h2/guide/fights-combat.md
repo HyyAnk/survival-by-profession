@@ -788,6 +788,11 @@ in `episodes/H2-E018_teacher_zombie/h2/_demo/v13f_fight.json`.
 
 ## Gate fixers (gate-fix pass 2026-12-03)
 
+**Gate lean (owner 2026-12-08, `docs/gate-lean.md`):** `part-gates --fix` now runs only the breakage fixers (unpop · unthrough · unjig ·
+unjump). unread · unslow · unidle · untempo · unreach run only with `--fix-all` (or `--strict --fix`), on the owner's word: the blind A/B
+found them neutral or harmful (E045 sh_s3_053: unreach's 0.2 s step walked Tobias into the dead; p08 sh_s8_034: unidle's brace became a
+combat crouch during a calm line). The descriptions below stay for those runs.
+
 Fight agents ran the gates a median 21 times each, hand-editing mechanical rows (reach-check alone failed 398 runs in 12 days → unreach). `node pipeline/h2/part-gates.mjs <ep> (--part N | --file h2/parts/<frag>.json) --fix`
 runs the fixers ONCE with `--write` on that target, then every active gate again (a fix can break a clean one). Each fixer also runs alone
 (`<ep dir> (--part N | --parts N,M | --file f) [--write] [--json out]`, no `--write` = the list; last line `<name> · <target> · fixed K / found M (left: L)`;
