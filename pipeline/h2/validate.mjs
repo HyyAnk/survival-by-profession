@@ -61,6 +61,14 @@ const isDeadKey = (st, k) => {
   const a = (st.actors || []).find((x) => (x.key || String(x.who || "").split("@")[0]) === k);
   return !!(a && (/^z_|@dead\b|zombie/.test(a.who || "") || a.turned === true || (a.do || []).some((q) => q && q.turned === true)));
 };
+const isZombieActor = (a, castChars, atT) => {
+  if (!a) return false;
+  const baseWho = String(a.who || "").split("@")[0];
+  if (baseWho === "dead" || /^(zd_|z_)|@dead\b|zombie/.test(a.who || "") || (castChars[baseWho] && castChars[baseWho].kind === "zombie") || a.turned === true) return true;
+  if (atT != null && typeof atT === "number") return (a.do || []).some((r) => r && r.turned === true && typeof r.t === "number" && r.t <= atT);
+  return false;
+};
+const ZOMBIE_BAD_POSE = /^(kick|front_kick|roundhouse|side_kick|back_kick|high_kick|push_kick|sweep_kick|lie_back_kick|stomp_head|stamp|stamp_up|knee_strike|hk_.*kick.*|jab|cross|hook|uppercut|lunge_punch|elbow_strike|palm_strike|parry|guard|block_high|block_mid|block_low|sanchin_.*|salute|bow_salute|horse_stance|breakfall_.*)(_load|_wind)?$|^(pole_|staff_|bar_|bat_|sledge_|blade_|knife_|sword_|point_|spike_|stand_|butt_|gun_club|ext_|shield_bash|bayo_)/;
 // first `NaN` in any drawn attribute under a node (also used by nan-scan.mjs's idea, here on validate's own renders)
 function findNaN(n, t) { const st = [n]; while (st.length) { const e = st.pop(); for (const [k, v] of Object.entries(e.attrs || {})) if (/NaN/.test(v)) return `t=${t.toFixed(2)} <${e.tagName}${e.attrs.class ? ` .${e.attrs.class}` : ""}> ${k}="${String(v).slice(0, 50)}"`;
   if (e.style && typeof e.style.transform === "string" && /NaN/.test(e.style.transform)) return `t=${t.toFixed(2)} <${e.tagName}> transform ${e.style.transform.slice(0, 50)}`; st.push(...(e.children || [])); } return null; }
@@ -117,6 +125,34 @@ for (const s of shots) {
       for (const q of a.do || []) {
         if (q && (q.lock || (q.grip && typeof q.grip === "object" && doorIds.has(q.grip.obj)))) {
           errors++; console.log(`ERROR ${s.id}: ZOMBIE_DOOR_OP — dead/turned actor "${ak}" cannot grip/lock door or wheel`);
+        }
+      }
+    }
+  }
+  {
+    const castChars = (ctx.H2_DATA.cast && ctx.H2_DATA.cast.characters) || {};
+    const effMotion = Math.max((ctx.H2_DATA.cast && ctx.H2_DATA.cast.motion) || 1, st.motion || 0);
+    for (const a of st.actors || []) {
+      const ak = a.key || String(a.who || "").split("@")[0];
+      const chkZPose = (poseVal, t, kindLabel) => {
+        const p = typeof poseVal === "string" ? poseVal : poseVal && typeof poseVal.base === "string" ? poseVal.base : null;
+        if (!p || !isZombieActor(a, castChars, t)) return;
+        const b = p.split("~")[0];
+        if (ZOMBIE_BAD_POSE.test(b)) {
+          errors++;
+          console.log(`ERROR ${s.id}: ZOMBIE_MARTIAL — zombie "${ak}" cannot use human martial/weapon pose "${p}" (${kindLabel}; zombies only lunge/claw/grapple/bite)`);
+        } else if (kindLabel === "strike" && b === "auto" && effMotion < 57 && !st.zombieAttacks) {
+          errors++;
+          console.log(`ERROR ${s.id}: ZOMBIE_MARTIAL — zombie "${ak}" uses strike pose "auto" at motion ${effMotion} (< 57 falls back to boot kicks); use z_claw_high / z_claw_swipe / lunge / z_lunge_low or motion >= 57`);
+        }
+      };
+      chkZPose(a.pose, 0, "pose");
+      for (const q of a.do || []) {
+        if (!q) continue;
+        chkZPose(q.pose, q.t, "pose");
+        if (q.strike) chkZPose(q.strike.pose, q.t, "strike");
+        if (q.combo && Array.isArray(q.combo.hits)) {
+          for (const h of q.combo.hits) chkZPose(typeof h === "string" ? h : h && h.pose, q.t, "strike");
         }
       }
     }

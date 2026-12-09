@@ -480,3 +480,9 @@ Rig `channel/h2/src/rig/99zv_e045c_items.js` + stage `99zv_e045c_2fight.js` (the
   every tool at 34: the ice axe stopped ≈ 8 u, the hatchet ≈ 16 u short of a head on a nearer ground line, MK2 sh_s9_018).
 - **Fitted knees move ik arms:** a fitted variant `<blow>~dN` / `~uN` of a pose whose arms are placed by `ik` (swing_low, swing_high …) now moves
   the ik targets with the body (name `…~dNk`) — before, the hand stayed put while the knees bent, so the end did not drop to the head.
+
+## Zombie attack family (motion 57, 2026-12-08)
+Rig `channel/h2/src/rig/99zzb_zombie_attacks.js` + stage `99zzb_zombie_attacks.js` (gate `S.m57`: `cast.motion >= 57`, `stage.motion >= 57`, or `stage.zombieAttacks`).
+- **Why:** unarmed living fighters with `pose: "auto"` take `boot` kicks (`roundhouse`, `front_kick`, `stomp_head`), which looked wrong when a planner wrote `pose: "auto"` on a zombie (`kind: "zombie"` / `turned: true`).
+- **What `pose: "auto"` picks for a zombie (high → floor):** `z_claw_high` (`-78`) · `z_claw_swipe` (`-67`) · `lunge` (`-61`) · `z_lunge_low` (`-42`) · floor `z_pounce_floor` (`-8`, winds `z_lunge_wind` / `z_claw_wind`); `VARIANTS.zombie` mixes those standing lunges/claws cleanly with zero kicks or weapon smears.
+- **Gate (`validate.mjs` `ZOMBIE_MARTIAL`):** hard error on any zombie using human martial-arts or weapon poses (`*kick*`, `roundhouse`, `jab`, `cross`, `hook`, `uppercut`, `pole_*`, etc.) or `strike: { pose: "auto" }` at `motion < 57`.
