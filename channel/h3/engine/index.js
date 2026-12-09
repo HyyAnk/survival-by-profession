@@ -1,0 +1,36 @@
+import { createDirector, samplePath } from "./director.js";
+
+export * from "./materials.js";
+export * from "./renderer.js";
+export * from "./colliders.js";
+export * from "./rig.js";
+export * from "./anim.js";
+export * from "./prefabs.js";
+export * from "./fx.js";
+export { createDirector, samplePath };
+
+/**
+ * High-level browser entrypoint: loads world.json, cast.json, scene.json
+ * and mounts a deterministic seekable 3D director onto the target canvas.
+ */
+export async function mountH3Scene(canvas, { world, cast, scene, baseUrl = "./assets", textureBase = "./assets/textures" } = {}) {
+  const fetchJson = async (url) => {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Failed to load ${url}: ${res.status}`);
+    return res.json();
+  };
+
+  const [worldData, castData, sceneData] = await Promise.all([
+    world ?? fetchJson(`${baseUrl}/world.json`),
+    cast ?? fetchJson(`${baseUrl}/cast.json`),
+    scene ?? fetchJson(`${baseUrl}/scene.json`),
+  ]);
+
+  return createDirector({
+    world: worldData,
+    cast: castData,
+    scene: sceneData,
+    canvas,
+    textureBase,
+  });
+}

@@ -1,0 +1,255 @@
+// H3 camera gate (2026-12-09): can the camera SEE the people the shot is about — and is the camera work in measure?
+//
+//   node pipeline/h3/cam-gate.mjs <episodeDir> [--verbose] [--scene other.json]
+//
+// Plain node, no browser. For every camera shot it computes the camera (channel/h3/engine/camera-kit.js for `frame`
+// shots, pos0 / pos1 otherwise) and the cutaway (channel/h3/engine/cutaway.js) with the same functions the director
+// uses, then walks the shot in steps and casts two sight lines per actor (head, chest) against the structure that is
+// still standing.
+//
+//   BREAKAGE — errors
+//   [CAM_BLOCKED]  a SUBJECT of the shot (shot `subjects`, else the framed actors, else the hero) is in frame but
+//                  behind structure for half the shot or more   -> move the camera, or `cut: { room }` / `cut.hide`
+//   [CAM_IN_WALL]  the camera sits inside a wall that is still standing
+//   [CAM_CUT]      a cut names a room / prefab id that world.json does not have, or an unknown lens
+//   [CAM_FRAME]    a `frame` names an actor the scene does not have, or one that is never on stage in the shot
+//
+//   TASTE — warnings (advice, never a fail)
+//   [CAM_RHYTHM]   owner 2026-12-09: cinematic set-ups only on the beats that need emphasis, in moderation. Accents
+//                  (close-up, low / high angle, push-in, arc, crane, travelling, tele) over 15 % of the running time
+//                  (scene.camera.accentMax), two accents back to back, or an accent without its `beat`.
+//                  Only for scenes that use the camera kit.
+//   [CAM_AXIS]     two shots of the same pair in a row from opposite sides of the line between them (180° rule)
+//   [CAM_BLOCKED]  another actor is in frame the whole shot but never seen (behind a wall on purpose?)
+//   [CAM_CUT]      a cut that hides nothing
+//
+// Limits: positions come from path / motion track / track `pos` (a body = feet + a head 1.5 m above them — a body on
+// the floor is judged as if standing; the director itself frames from the posed figures); doors and furniture are not
+// occluders (a door may be open). validate.mjs runs it for every stage.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { ROOT, readJson } from "../lib/common.mjs";
+
+const ENGINE = path.join(ROOT, "channel", "h3", "engine");
+const imp = (f) => import(pathToFileURL(path.join(ENGINE, f)).href);
+
+const OCCLUDER_TYPES = new Set(["wall_box", "ceiling_plane", "floor_plane", "roller_shutter", "storm_backdrop"]);
+const STEP = 0.5; // seconds between samples
+const HEAD = 1.5, CHEST = 1.05;
+const ACCENT_MAX = 0.15;
+
+/** id -> (t) => { x, z } | null for every actor of the scene. */
+async function actorPositions(scene, cast, kit) {
+  const specs = scene.actors || {};
+  const entries = Array.isArray(cast.actors) ? cast.actors.map((a) => [a.id, a]) : Object.entries(cast.actors || {});
+  let tracks = new Map(), rootAt = null;
+  if (Object.values(specs).some((a) => a.motion)) {
+    try {
+      await imp("clips/index.js");
+      const mt = await imp("motion-track.js");
+      const { dimsForRig } = await imp("motion-ik.js");
+      rootAt = mt.rootAt;
+      tracks = mt.compileSceneTracks(scene, entries, (id, cfg) => dimsForRig(cfg.rig ?? cast.rig, cfg), (id, t) => {
+        const sp = specs[id];
+        return sp?.path ? kit.pathAt(sp.path, t) : kit.trackPosAt(sp?.tracks, t);
+      });
+    } catch (e) {
+      console.warn(`[H3 CAM GATE] motion tracks not compiled (${e.message}); using track positions.`);
+    }
+  }
+  const out = new Map();
+  for (const [id, sp] of Object.entries(specs)) {
+    const tr = tracks.get(id);
+    out.set(id, (t) => {
+      if ((sp.showAt != null && t < sp.showAt) || (sp.hideAt != null && t >= sp.hideAt)) return null;
+      if (tr) { const r = rootAt(tr, t); return { x: r.x, z: r.z }; }
+      if (sp.path) return kit.pathAt(sp.path, t);
+      return kit.trackPosAt(sp.tracks, t);
+    });
+  }
+  return out;
+}
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+/** Is the point inside the 16:9 frame of this camera? */
+function inFrame(cam, p) {
+  const f = norm(sub(cam.look, cam.pos));
+  const r = norm(cross(f, [0, 1, 0]));
+  const u = cross(r, f);
+  const d = sub(p, cam.pos);
+  const z = dot(d, f);
+  if (z < 0.1) return false;
+  const tv = Math.tan((cam.fov * Math.PI) / 360);
+  return Math.abs(dot(d, u)) <= z * tv && Math.abs(dot(d, r)) <= z * tv * (16 / 9);
+}
+
+const label = (sp, i) => sp.id || `${sp.type}#${i}`;
+
+export async function camGate({ world, cast, scene }) {
+  const errors = [], warnings = [], report = [];
+  const { resolveCut, prefabBox, segmentHitsBox, lensFov } = await imp("cutaway.js");
+  const kit = await imp("camera-kit.js");
+  const prefabs = world.prefabs || [];
+  const boxes = prefabs.map((sp) => (sp?.type && (sp.pos || sp.pivot) ? prefabBox(sp) : null));
+  const posOf = await actorPositions(scene, cast, kit);
+  // the kit's view of a body: feet + a head 1.5 m above them
+  const at = (id, t) => {
+    const p = posOf.get(id)?.(t);
+    return p ? { x: p.x, z: p.z, hx: p.x, hy: HEAD, hz: p.z } : null;
+  };
+  const hero = world.hero?.actor || "you";
+  const defaultFov = scene.camera?.fov ?? 52;
+  const shots = scene.camera?.shots || [];
+  const usesKit = shots.some(kit.isKitShot);
+  const kinds = [];
+
+  shots.forEach((shot, si) => {
+    const name = `camera shot ${si} (${shot.t0}–${shot.t1}s)`;
+    const isKit = kit.isKitShot(shot);
+    if (!isKit && (!Array.isArray(shot.pos0) || !Array.isArray(shot.pos1) || !Array.isArray(shot.look0) || !Array.isArray(shot.look1))) { kinds.push(null); return; }
+    if (shot.lens != null && lensFov(shot.lens) == null) errors.push(`[CAM_CUT] ${name}: lens "${shot.lens}" is not a preset (wide, normal, long, tele) or a focal length in mm`);
+
+    if (isKit) {
+      const ids = kit.kitSubjects(shot);
+      const unknown = ids.filter((id) => !posOf.has(id));
+      if (!ids.length) errors.push(`[CAM_FRAME] ${name}: frame needs "on", "two" or "ots"`);
+      for (const id of unknown) errors.push(`[CAM_FRAME] ${name}: frame names "${id}", which is not an actor of the scene`);
+      const size = shot.frame.size;
+      if (size != null && typeof size !== "number" && !["wide", "full", "medium", "close"].includes(size)) errors.push(`[CAM_FRAME] ${name}: size "${size}" is not wide, full, medium, close or a number of metres`);
+      if (!unknown.length && ids.length && !kit.cameraAt(shot, (shot.t0 + shot.t1) / 2, at, defaultFov)) {
+        errors.push(`[CAM_FRAME] ${name}: a framed actor (${ids.join(", ")}) is never on stage in this shot`);
+      }
+      if (unknown.length || !ids.length || !kit.cameraAt(shot, (shot.t0 + shot.t1) / 2, at, defaultFov)) { kinds.push(null); return; }
+    }
+    const camAt = (t) => kit.cameraAt(shot, t, at, defaultFov) || kit.cameraAt(shot, (shot.t0 + shot.t1) / 2, at, defaultFov);
+
+    const cut = resolveCut(world, shot, isKit ? kit.cameraSamples(shot, at, defaultFov) : null);
+    for (const e of cut.errors) errors.push(`[CAM_CUT] ${name}: ${e}`);
+    if (shot.cut && !cut.hidden.size && !cut.errors.length) warnings.push(`[CAM_CUT] ${name}: the cut hides nothing (the camera is inside the room, or nothing stands in the way)`);
+
+    const standing = [];
+    prefabs.forEach((sp, i) => OCCLUDER_TYPES.has(sp.type) && boxes[i] && !cut.hidden.has(i) && standing.push(i));
+
+    const times = [];
+    for (let t = shot.t0; t < shot.t1 - 1e-6; t += STEP) times.push(t);
+    times.push(shot.t1 - 0.01);
+
+    // camera inside a wall
+    const inWall = new Set();
+    for (const t of times) {
+      const c = camAt(t).pos;
+      for (const i of standing) {
+        if (prefabs[i].type !== "wall_box") continue;
+        const b = boxes[i], pad = isKit ? 0.3 : 0.1; // a kit camera is built from estimated bodies here: keep it clear of walls
+        if (c[0] > b.min[0] - pad && c[0] < b.max[0] + pad && c[1] > b.min[1] - pad && c[1] < b.max[1] + pad && c[2] > b.min[2] - pad && c[2] < b.max[2] + pad) inWall.add(i);
+      }
+    }
+    for (const i of inWall) errors.push(`[CAM_IN_WALL] ${name}: the camera is inside ${label(prefabs[i], i)} — move it (frame.from / size), or hide the wall (cut.hide)`);
+
+    // sight lines
+    const subjects = (shot.subjects || (isKit ? kit.kitSubjects(shot) : [hero])).filter((id) => posOf.has(id));
+    const seen = [];
+    for (const [id, pos] of posOf) {
+      let framed = 0, blocked = 0;
+      const by = new Map();
+      for (const t of times) {
+        const p = pos(t);
+        if (!p) continue;
+        const cam = camAt(t);
+        const head = [p.x, HEAD, p.z], chest = [p.x, CHEST, p.z];
+        if (!inFrame(cam, head) && !inFrame(cam, chest)) continue;
+        framed++;
+        const hitHead = standing.find((i) => segmentHitsBox(cam.pos, head, boxes[i]));
+        const hitChest = hitHead == null ? null : standing.find((i) => segmentHitsBox(cam.pos, chest, boxes[i]));
+        if (hitHead != null && hitChest != null) {
+          blocked++;
+          by.set(hitHead, (by.get(hitHead) || 0) + 1);
+        }
+      }
+      if (!framed) continue;
+      const share = blocked / framed;
+      const worst = [...by].sort((a, b) => b[1] - a[1])[0]?.[0];
+      const behind = worst != null ? label(prefabs[worst], worst) : "";
+      seen.push({ id, framed: framed / times.length, blocked: share, behind });
+      if (subjects.includes(id) && share >= 0.5) {
+        errors.push(`[CAM_BLOCKED] ${name}: "${id}" is behind ${behind} for ${Math.round(share * 100)} % of the shot — move the camera, or film from outside with cut: { room } (cut.hide: ["${behind}"] for one wall)`);
+      } else if (!subjects.includes(id) && share >= 0.999 && framed / times.length >= 0.5) {
+        warnings.push(`[CAM_BLOCKED] ${name}: "${id}" is in frame but never seen (behind ${behind}) — on purpose?`);
+      }
+    }
+
+    const kind = kit.shotKind(shot, at, defaultFov);
+    kinds.push({ ...kind, si, dur: shot.t1 - shot.t0, name, beat: shot.beat, axis: kit.kitAxis(shot), cam: camAt((shot.t0 + shot.t1) / 2), tMid: (shot.t0 + shot.t1) / 2 });
+    const c0 = camAt(shot.t0);
+    report.push({
+      shot: si, t0: shot.t0, t1: shot.t1, fov: +c0.fov.toFixed(1), lens: shot.lens ?? null, kind: kind.kind, why: kind.why,
+      setup: isKit ? `${shot.frame.ots ? "ots" : shot.frame.two ? "two" : "on"} ${kit.kitSubjects(shot).join("+")} ${shot.frame.size ?? (shot.frame.ots ? "" : "full")}`.trim() : null,
+      pos: c0.pos.map((v) => +v.toFixed(2)), hidden: [...cut.hidden].map((i) => label(prefabs[i], i)), subjects, seen,
+    });
+  });
+
+  // ---- taste: the measure of the camera work (advice only)
+  const done = kinds.filter(Boolean);
+  const total = done.reduce((s, k) => s + k.dur, 0) || 1;
+  const share = (kind) => done.filter((k) => k.kind === kind).reduce((s, k) => s + k.dur, 0) / total;
+  const rhythm = { still: share("still"), pan: share("pan"), drift: share("drift"), accent: share("accent"), max: scene.camera?.accentMax ?? ACCENT_MAX };
+  if (usesKit) {
+    if (rhythm.accent > rhythm.max + 1e-6) {
+      warnings.push(`[CAM_RHYTHM] accents take ${Math.round(rhythm.accent * 100)} % of the running time (limit ${Math.round(rhythm.max * 100)} %): keep the cinematic set-ups for the beats that need them — calm the weakest (${done.filter((k) => k.kind === "accent").map((k) => `shot ${k.si}: ${k.why.join(" + ")}`).join("; ")})`);
+    }
+    for (let i = 0; i < kinds.length; i++) {
+      const k = kinds[i];
+      if (!k || k.kind !== "accent") continue;
+      if (!k.beat) warnings.push(`[CAM_RHYTHM] ${k.name}: an accent (${k.why.join(" + ")}) without a "beat" — name the story beat it emphasises, or make it plain coverage`);
+      if (kinds[i + 1]?.kind === "accent") warnings.push(`[CAM_RHYTHM] ${k.name} and the next shot are both accents (${k.why.join(" + ")} -> ${kinds[i + 1].why.join(" + ")}): put calm coverage between them`);
+    }
+  }
+  // 180° line: two shots of one pair in a row must stay on one side of the line between them
+  for (let i = 0; i + 1 < kinds.length; i++) {
+    const a = kinds[i], b = kinds[i + 1];
+    if (!a?.axis || !b?.axis) continue;
+    if ([...a.axis].sort().join("|") !== [...b.axis].sort().join("|")) continue;
+    const sa = kit.axisSide(a.axis, a.cam, at, a.tMid), sb = kit.axisSide(a.axis, b.cam, at, b.tMid);
+    if (sa && sb && sa !== sb) warnings.push(`[CAM_AXIS] ${b.name}: crosses the line between "${a.axis[0]}" and "${a.axis[1]}" (the shot before is on the other side) — they would swap sides on screen; mirror it (frame.from / shoulder)`);
+  }
+  return { errors, warnings, report, rhythm, usesKit };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+  const args = process.argv.slice(2);
+  const epArg = args.find((a, i) => !a.startsWith("-") && args[i - 1] !== "--scene");
+  if (!epArg) {
+    console.error("Usage: node pipeline/h3/cam-gate.mjs <episodeDir> [--verbose] [--scene other.json]");
+    process.exit(1);
+  }
+  const epDir = path.resolve(epArg);
+  const sceneFile = args.includes("--scene") ? args[args.indexOf("--scene") + 1] : "scene.json";
+  if (!fs.existsSync(path.join(epDir, "world.json"))) {
+    console.error(`No world.json in ${epDir}`);
+    process.exit(1);
+  }
+  const world = readJson(path.join(epDir, "world.json"));
+  const cast = readJson(path.join(epDir, "cast.json"));
+  const scene = readJson(path.join(epDir, sceneFile));
+  const res = await camGate({ world, cast, scene });
+  const pct = (x) => `${Math.round(x * 100)} %`;
+  if (args.includes("--verbose")) {
+    for (const r of res.report) {
+      console.log(`shot ${r.shot}  ${r.t0}–${r.t1}s  ${r.kind.toUpperCase()}${r.why.length ? ` (${r.why.join(" + ")})` : ""}  ${r.setup ? `[${r.setup}]  ` : ""}fov ${r.fov}°${r.lens != null ? ` (lens ${r.lens})` : ""}  cam ${r.pos.join(", ")}`);
+      if (r.hidden.length) console.log(`   hidden (${r.hidden.length}): ${r.hidden.join(", ")}`);
+      for (const s of r.seen) console.log(`   ${s.id.padEnd(12)} in frame ${String(Math.round(s.framed * 100)).padStart(3)} %   hidden ${String(Math.round(s.blocked * 100)).padStart(3)} %${s.behind ? `  (${s.behind})` : ""}${r.subjects.includes(s.id) ? "  <- subject" : ""}`);
+    }
+  }
+  if (res.usesKit || args.includes("--verbose")) {
+    console.log(`[H3 CAM GATE] rhythm: still ${pct(res.rhythm.still)} · pan ${pct(res.rhythm.pan)} · drift ${pct(res.rhythm.drift)} · accent ${pct(res.rhythm.accent)} (limit ${pct(res.rhythm.max)})`);
+  }
+  for (const w of res.warnings) console.warn(`[H3 WARN] ${w}`);
+  for (const e of res.errors) console.error(`[H3 ERROR] ${e}`);
+  console.log(`[H3 CAM GATE] ${res.errors.length ? "FAIL" : "PASS"}: ${res.report.length} shots, ${res.errors.length} errors, ${res.warnings.length} warnings`);
+  process.exit(res.errors.length ? 1 : 0);
+}

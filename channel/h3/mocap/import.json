@@ -1,0 +1,561 @@
+{
+ "_": "Moves taken from motion capture. Sources live in raw/ (see SOURCES.md). After an edit: node pipeline/h3/mocap-import.mjs  ->  engine/clips/mocap.js. Pick frame ranges with: node pipeline/h3/mocap-import.mjs --inspect raw/<file> 0.25",
+ "clips": [
+  {
+   "name": "getup_back_mocap",
+   "label": "Đứng dậy từ nằm ngửa (mocap)",
+   "kind": "oneshot",
+   "source": "cmu/77_18.bvh",
+   "frames": [
+    100,
+    640
+   ],
+   "lieStart": "supine",
+   "also": [
+    {
+     "name": "z_getup_mocap",
+     "label": "Zombie đứng dậy (mocap)",
+     "expr": [
+      [
+       0,
+       "dead_snarl"
+      ],
+      [
+       0.3,
+       "bite_open"
+      ],
+      [
+       0.85,
+       "dead_snarl"
+      ]
+     ],
+     "previewFrom": "z_knockdown_back"
+    }
+   ],
+   "previewFrom": "slip_back_mocap"
+  },
+  {
+   "name": "limp_mocap",
+   "label": "Đi khập khiễng, đau chân phải (mocap)",
+   "kind": "cycle",
+   "source": "cmu/77_19.bvh",
+   "frames": [
+    140,
+    960
+   ],
+   "also": [
+    {
+     "name": "z_limp_mocap",
+     "label": "Zombie khập khiễng (mocap)",
+     "expr": "dead_snarl"
+    }
+   ]
+  },
+  {
+   "name": "punch_mocap",
+   "label": "Bước tới đấm (mocap)",
+   "kind": "oneshot",
+   "source": "bandai/dataset-1_punch_normal_001.bvh",
+   "frames": [
+    14,
+    50
+   ],
+   "rootYaw": false,
+   "facing": "strike",
+   "expr": [
+    [
+     0,
+     "grim"
+    ],
+    [
+     0.4,
+     "shout"
+    ],
+    [
+     0.75,
+     "grim"
+    ]
+   ]
+  },
+  {
+   "name": "walk_tired_mocap",
+   "label": "Đi mệt mỏi (mocap)",
+   "kind": "cycle",
+   "source": "bandai/dataset-1_walk_tired_001.bvh",
+   "frames": [
+    20,
+    200
+   ],
+   "expr": "sad"
+  },
+  {
+   "name": "z_mummy_mocap",
+   "label": "Zombie đi kiểu xác ướp (mocap)",
+   "kind": "cycle",
+   "source": "cmu/91_05.bvh",
+   "frames": [
+    300,
+    1700
+   ],
+   "expr": "dead_snarl"
+  },
+  {
+   "name": "z_drunk_mocap",
+   "label": "Zombie lảo đảo (mocap)",
+   "kind": "cycle",
+   "source": "cmu/91_09.bvh",
+   "frames": [
+    400,
+    2400
+   ],
+   "expr": "dead_snarl"
+  },
+  {
+   "name": "dragleg_mocap",
+   "label": "Đi kéo lê chân đau (mocap)",
+   "kind": "cycle",
+   "source": "cmu/91_25.bvh",
+   "frames": [
+    300,
+    1900
+   ],
+   "expr": "grim",
+   "also": [
+    {
+     "name": "z_dragleg_mocap",
+     "label": "Zombie kéo lê chân (mocap)",
+     "expr": "dead_snarl"
+    }
+   ]
+  },
+  {
+   "name": "hurt_stomach_mocap",
+   "label": "Đi ôm bụng, bị thương (mocap)",
+   "kind": "cycle",
+   "source": "cmu/91_26.bvh",
+   "frames": [
+    300,
+    1700
+   ],
+   "expr": "sad",
+   "also": [
+    {
+     "name": "z_hurt_mocap",
+     "label": "Zombie gập người lết đi (mocap)",
+     "expr": "dead_snarl"
+    }
+   ]
+  },
+  {
+   "name": "walk_scared_mocap",
+   "label": "Đi sợ sệt (mocap)",
+   "kind": "cycle",
+   "source": "cmu/91_32.bvh",
+   "frames": [
+    400,
+    2200
+   ],
+   "expr": "panic"
+  },
+  {
+   "name": "sneak_mocap",
+   "label": "Đi rón rén (mocap)",
+   "kind": "cycle",
+   "source": "cmu/77_29.bvh",
+   "frames": [
+    300,
+    1800
+   ],
+   "expr": "focused"
+  },
+  {
+   "name": "run_careful_mocap",
+   "label": "Bước nhanh dè chừng, khom người (mocap)",
+   "kind": "cycle",
+   "smooth": 3,
+   "source": "cmu/77_10.bvh",
+   "frames": [
+    60,
+    680
+   ],
+   "cycleDur": [
+    0.4,
+    0.95
+   ],
+   "expr": "focused"
+  },
+  {
+   "name": "walk_back_mocap",
+   "label": "Đi lùi (mocap)",
+   "kind": "cycle",
+   "source": "bandai/dataset-1_walk-back_tired_001.bvh",
+   "frames": [
+    20,
+    200
+   ],
+   "backward": true,
+   "expr": "panic"
+  },
+  {
+   "name": "run_tired_mocap",
+   "label": "Chạy mệt (mocap)",
+   "kind": "cycle",
+   "source": "bandai/dataset-1_run_tired_001.bvh",
+   "frames": [
+    10,
+    125
+   ],
+   "cycleDur": [
+    0.4,
+    1.4
+   ],
+   "expr": "sad"
+  },
+  {
+   "name": "walk_old_mocap",
+   "label": "Đi kiểu người già (mocap)",
+   "kind": "cycle",
+   "source": "bandai/dataset-1_walk_old_001.bvh",
+   "frames": [
+    20,
+    270
+   ],
+   "expr": "sad"
+  },
+  {
+   "name": "fall_face_mocap",
+   "label": "Nhảy lên rồi rơi sấp mặt, kiểu đóng thế (mocap)",
+   "kind": "oneshot",
+   "source": "cmu/90_16.bvh",
+   "frames": [
+    270,
+    680
+   ],
+   "rootYaw": false,
+   "expr": [
+    [
+     0,
+     "surprised"
+    ],
+    [
+     0.5,
+     "blink"
+    ]
+   ]
+  },
+  {
+   "name": "slip_back_mocap",
+   "label": "Trượt chân ngã ngửa (mocap)",
+   "kind": "oneshot",
+   "source": "cmu/90_17.bvh",
+   "frames": [
+    320,
+    600
+   ],
+   "rootYaw": false,
+   "expr": [
+    [
+     0,
+     "surprised"
+    ],
+    [
+     0.6,
+     "blink"
+    ]
+   ],
+   "also": [
+    {
+     "name": "z_slip_back_mocap",
+     "label": "Zombie ngã ngửa (mocap)",
+     "expr": [
+      [
+       0,
+       "bite_open"
+      ],
+      [
+       0.5,
+       "dead_snarl"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "rug_fall_mocap",
+   "label": "Bị giật chân ngã (mocap)",
+   "kind": "oneshot",
+   "source": "cmu/90_18.bvh",
+   "frames": [
+    20,
+    340
+   ],
+   "rootYaw": false,
+   "expr": [
+    [
+     0,
+     "surprised"
+    ],
+    [
+     0.5,
+     "blink"
+    ]
+   ]
+  },
+  {
+   "name": "getup_quick_mocap",
+   "label": "Đứng dậy nhanh (mocap)",
+   "kind": "oneshot",
+   "source": "cmu/77_16.bvh",
+   "frames": [
+    200,
+    560
+   ],
+   "lieStart": "supine",
+   "previewFrom": "slip_back_mocap",
+   "also": [
+    {
+     "name": "z_getup_quick_mocap",
+     "label": "Zombie đứng dậy nhanh (mocap)",
+     "expr": [
+      [
+       0,
+       "dead_snarl"
+      ],
+      [
+       0.3,
+       "bite_open"
+      ]
+     ],
+     "previewFrom": "z_knockdown_back"
+    }
+   ]
+  },
+  {
+   "name": "duck_mocap",
+   "label": "Cúi né (mocap)",
+   "kind": "oneshot",
+   "source": "cmu/77_09.bvh",
+   "frames": [
+    200,
+    470
+   ],
+   "rootYaw": false,
+   "expr": [
+    [
+     0,
+     "surprised"
+    ],
+    [
+     0.7,
+     "focused"
+    ]
+   ]
+  },
+  {
+   "name": "scared_mocap",
+   "label": "Hoảng sợ tại chỗ (mocap)",
+   "kind": "oneshot",
+   "source": "cmu/79_73.bvh",
+   "frames": [
+    60,
+    660
+   ],
+   "rootYaw": false,
+   "expr": "panic",
+   "hands": "spread"
+  },
+  {
+   "name": "look_around_mocap",
+   "label": "Nhìn quanh cảnh giác (mocap)",
+   "kind": "oneshot",
+   "source": "cmu/77_01.bvh",
+   "frames": [
+    120,
+    840
+   ],
+   "rootYaw": false,
+   "expr": "focused"
+  },
+  {
+   "name": "kick_mocap",
+   "label": "Đá (mocap)",
+   "kind": "oneshot",
+   "source": "bandai/dataset-1_kick_normal_001.bvh",
+   "frames": [
+    45,
+    105
+   ],
+   "rootYaw": false,
+   "expr": [
+    [
+     0,
+     "grim"
+    ],
+    [
+     0.4,
+     "shout"
+    ],
+    [
+     0.75,
+     "grim"
+    ]
+   ],
+   "facing": "strike"
+  },
+  {
+   "name": "slash_mocap",
+   "label": "Chém (mocap)",
+   "kind": "oneshot",
+   "source": "bandai/dataset-1_slash_normal_001.bvh",
+   "frames": [
+    60,
+    120
+   ],
+   "rootYaw": false,
+   "expr": [
+    [
+     0,
+     "grim"
+    ],
+    [
+     0.4,
+     "shout"
+    ],
+    [
+     0.75,
+     "grim"
+    ]
+   ],
+   "hands": "grip",
+   "facing": "strike"
+  },
+  {
+   "name": "punch_combo_mocap",
+   "label": "Đấm liên hoàn (mocap)",
+   "kind": "oneshot",
+   "source": "bandai/dataset-1_punch_normal_002.bvh",
+   "frames": [
+    120,
+    180
+   ],
+   "rootYaw": false,
+   "expr": "grim",
+   "facing": "strike"
+  },
+  {
+   "name": "boxing_mocap",
+   "label": "Ra đòn liên tục kiểu quyền anh (mocap)",
+   "kind": "oneshot",
+   "source": "cmu/13_17.bvh",
+   "frames": [
+    480,
+    780
+   ],
+   "rootYaw": false,
+   "expr": "grim",
+   "facing": "strike"
+  },
+  {
+   "name": "sword_mocap",
+   "label": "Vung vũ khí dài (mocap)",
+   "kind": "oneshot",
+   "source": "cmu/02_07.bvh",
+   "frames": [
+    1560,
+    1860
+   ],
+   "rootYaw": false,
+   "expr": "grim",
+   "hands": "grip",
+   "facing": "strike"
+  },
+  {
+   "name": "chop_mocap",
+   "label": "Bổ từ trên xuống (mocap)",
+   "kind": "oneshot",
+   "source": "cmu/79_01.bvh",
+   "frames": [
+    220,
+    460
+   ],
+   "rootYaw": false,
+   "expr": [
+    [
+     0,
+     "grim"
+    ],
+    [
+     0.3,
+     "shout"
+    ],
+    [
+     0.6,
+     "grim"
+    ]
+   ],
+   "hands": "grip",
+   "facing": "strike"
+  },
+  {
+   "name": "back_punch_mocap",
+   "label": "Lùi rồi đấm (mocap)",
+   "kind": "oneshot",
+   "source": "cmu/76_01.bvh",
+   "frames": [
+    540,
+    870
+   ],
+   "rootYaw": false,
+   "expr": "grim",
+   "facing": "strike"
+  },
+  {
+   "name": "push_mocap",
+   "label": "Đẩy vật nặng (mocap)",
+   "kind": "oneshot",
+   "source": "cmu/81_05.bvh",
+   "frames": [
+    560,
+    1040
+   ],
+   "expr": "grim",
+   "hands": "flat"
+  },
+  {
+   "name": "pickup_mocap",
+   "label": "Ngồi xuống nhặt đồ (mocap)",
+   "kind": "oneshot",
+   "source": "cmu/69_70.bvh",
+   "frames": [
+    240,
+    520
+   ],
+   "rootYaw": false,
+   "expr": "focused",
+   "hands": "open"
+  },
+  {
+   "name": "kneel_help_mocap",
+   "label": "Quỳ xuống đỡ người (mocap)",
+   "kind": "oneshot",
+   "source": "cmu/23_03.bvh",
+   "frames": [
+    40,
+    780
+   ],
+   "expr": "sad",
+   "hands": "open"
+  },
+  {
+   "name": "stumble_mocap",
+   "label": "Loạng choạng lao tới (mocap)",
+   "kind": "oneshot",
+   "source": "cmu/22_12.bvh",
+   "frames": [
+    20,
+    300
+   ],
+   "expr": "surprised"
+  }
+ ]
+}

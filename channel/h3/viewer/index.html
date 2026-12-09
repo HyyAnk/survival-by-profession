@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>H3 · Xem nhân vật 3D</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body { height: 100%; background: #14171b; color: #e6e3da; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+      #app { display: flex; height: 100%; }
+      #stage { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; gap: 8px; }
+      #frame { position: relative; width: 100%; max-height: calc(100% - 76px); aspect-ratio: 16 / 9; }
+      #c { width: 100%; height: 100%; display: block; background: #0c1014; border-radius: 6px; cursor: grab; touch-action: none; }
+      #c:active { cursor: grabbing; }
+      #hint { color: #8f948f; font-size: 12.5px; }
+      #err { position: absolute; left: 10px; top: 10px; right: 10px; color: #ffb4a8; background: rgba(60, 14, 10, 0.85); padding: 8px 10px; border-radius: 4px; font: 12px/1.4 Consolas, monospace; white-space: pre-wrap; display: none; }
+      #stats { position: absolute; left: 10px; bottom: 8px; color: rgba(230, 227, 218, 0.6); font: 12px Consolas, monospace; pointer-events: none; }
+      #panel { width: 340px; flex: none; overflow-y: auto; background: #1b1f24; border-left: 1px solid #2a2f36; padding: 14px 14px 30px; }
+      h1 { font-size: 16px; margin-bottom: 2px; }
+      .sub { color: #8f948f; font-size: 12px; margin-bottom: 12px; }
+      h2 { font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa0a6; margin: 16px 0 8px; padding-top: 12px; border-top: 1px solid #2a2f36; }
+      label.row { display: grid; grid-template-columns: 112px 1fr 44px; align-items: center; gap: 8px; margin: 5px 0; }
+      label.row.wide { grid-template-columns: 112px 1fr; }
+      label.check { display: flex; align-items: center; gap: 8px; margin: 6px 0; cursor: pointer; }
+      select, button { width: 100%; background: #262b32; color: #e6e3da; border: 1px solid #39404a; border-radius: 4px; padding: 6px 8px; font: inherit; }
+      button { cursor: pointer; }
+      button:hover, select:hover { border-color: #5b6573; }
+      input[type="range"] { width: 100%; accent-color: #d8b25a; }
+      .val { font: 12px Consolas, monospace; color: #9aa0a6; text-align: right; }
+      .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0; }
+      .note { color: #8f948f; font-size: 12px; margin: 6px 0; }
+      .dim { opacity: 0.45; pointer-events: none; }
+      /* Motion mode: transport under the picture */
+      #transport { display: none; width: 100%; align-items: center; gap: 10px; }
+      #transport.on { display: flex; }
+      #transport button { width: auto; min-width: 92px; }
+      #transport select { width: auto; }
+      #transport input[type="range"] { flex: 1; }
+      #transport .time { font: 12.5px Consolas, monospace; color: #c9c6bd; min-width: 150px; text-align: right; }
+      #mstats { position: absolute; right: 10px; top: 8px; padding: 4px 8px; border-radius: 4px; background: rgba(12, 16, 20, 0.62); color: rgba(236, 233, 224, 0.95); font: 12px/1.5 Consolas, monospace; text-align: right; pointer-events: none; white-space: pre; }
+      #mstats:empty { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="stage">
+        <div id="frame">
+          <canvas id="c"></canvas>
+          <div id="err"></div>
+          <div id="stats"></div>
+          <div id="mstats"></div>
+        </div>
+        <div id="transport"></div>
+        <div id="hint">Kéo chuột trái: xoay · kéo chuột phải: dời khung hình · lăn chuột: phóng to, thu nhỏ</div>
+      </div>
+      <aside id="panel"></aside>
+    </div>
+    <script type="module" src="./viewer.js"></script>
+  </body>
+</html>

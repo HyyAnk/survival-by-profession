@@ -1,0 +1,929 @@
+import * as THREE from "../vendor/three.module.js";
+import { loadTextureMap, makeToonGradient, makeScorchShieldTexture } from "./materials.js";
+import { createH3Renderer, createOutlineComposer } from "./renderer.js";
+import { createWorldColliders, separateActorCapsules, enforceFigureColliders } from "./colliders.js";
+import {
+  createFigure,
+  setPistolHolstered,
+  setPistolSlideKick,
+  blendPoseStates,
+  applyPoseState,
+  getBodyPointWorld,
+  solveArmIK,
+  lookHeadAt,
+} from "./rig.js";
+import { createFigure3 } from "./rig3.js";
+import { createCineComposer } from "./cine.js";
+import { createHeroHighlight } from "./hero.js";
+import { preloadRigAssets, rigAssetsFor } from "./assets.js";
+import { createPrefabContext, buildWorldPrefabs } from "./prefabs.js";
+import { createCutter, shotFov } from "./cutaway.js";
+import { isKitShot, resolveKitCamera, cameraSamples, tableAt } from "./camera-kit.js";
+import { createFxSystem } from "./fx.js";
+import {
+  clamp,
+  lerp,
+  smoothstep,
+  easeOutCubic,
+  springDecay,
+  evalEyeBlink,
+  evalZombieChomp,
+  evalTacticalWalk,
+  evalPistolDraw,
+  evalTacticalAim,
+  evalZombieSprint,
+  evalStaggerBack,
+  evalDeskThrash,
+  evalWrestleHeave,
+  evalConstableTakedown,
+  evalZombieKneelDrag,
+  evalDeskKillCollapse,
+  evalStandingKillCollapse,
+  evalAirborneLunge,
+  evalDoorSlamCollapse,
+  evalStandAlert,
+} from "./anim.js";
+// motion core (opt-in): clips, crossfades, layers, foot locking — docs/h3-architecture.md "Motion core"
+// (the clip library itself is loaded only by a scene that uses it: see createDirector)
+import { qposeFromPose, blendQPose } from "./motion.js";
+import { dimsFromFig } from "./motion-ik.js";
+import { compileSceneTracks, compileTrack, evalTrack, applyTrackResult, rootAt, firstEvent } from "./motion-track.js";
+import { attachLongGun, attachMelee, applyProps } from "./motion-props.js";
+import { createSevers } from "./sever.js";
+import { createVehicle, applyVehicle } from "./motion-vehicle.js";
+
+function hexOrNum(c, fallback) {
+  if (c == null) return fallback;
+  return typeof c === "string" ? parseInt(c.replace("#", ""), 16) : c;
+}
+
+/**
+ * Sample a polyline waypoint schedule `[[t, x, z], ...]` returning `{ x, z, dirX, dirZ, speed, dist }`.
+ */
+export function samplePath(waypoints, t) {
+  if (!waypoints || waypoints.length === 0) {
+    return { x: 0, z: 0, dirX: 0, dirZ: 1, speed: 0, dist: 0 };
+  }
+  const cumDist = [0];
+  for (let i = 1; i < waypoints.length; i++) {
+    const dx = waypoints[i][1] - waypoints[i - 1][1];
+    const dz = waypoints[i][2] - waypoints[i - 1][2];
+    cumDist.push(cumDist[i - 1] + Math.hypot(dx, dz));
+  }
+
+  const lastForwardDir = (uptoIdx) => {
+    for (let j = uptoIdx; j >= 1; j--) {
+      const dx = waypoints[j][1] - waypoints[j - 1][1];
+      const dz = waypoints[j][2] - waypoints[j - 1][2];
+      const L = Math.hypot(dx, dz);
+      if (L > 1e-4) return [dx / L, dz / L];
+    }
+    return [0, 1];
+  };
+
+  if (t <= waypoints[0][0]) {
+    const [dx, dz] = waypoints.length > 1
+      ? [waypoints[1][1] - waypoints[0][1], waypoints[1][2] - waypoints[0][2]]
+      : [0, 1];
+    const L = Math.hypot(dx, dz) || 1;
+    return { x: waypoints[0][1], z: waypoints[0][2], dirX: dx / L, dirZ: dz / L, speed: 0, dist: 0 };
+  }
+  const n = waypoints.length - 1;
+  if (t >= waypoints[n][0]) {
+    const [dirX, dirZ] = lastForwardDir(n);
+    return { x: waypoints[n][1], z: waypoints[n][2], dirX, dirZ, speed: 0, dist: cumDist[n] };
+  }
+
+  for (let i = 0; i < n; i++) {
+    const [t0, x0, z0] = waypoints[i];
+    const [t1, x1, z1] = waypoints[i + 1];
+    if (t >= t0 && t <= t1) {
+      const dt = Math.max(1e-4, t1 - t0);
+      const u = (t - t0) / dt;
+      const dx = x1 - x0;
+      const dz = z1 - z0;
+      const segLen = Math.hypot(dx, dz);
+      let dirX = 0;
+      let dirZ = 1;
+      if (segLen > 1e-4) {
+        dirX = dx / segLen;
+        dirZ = dz / segLen;
+      } else {
+        [dirX, dirZ] = lastForwardDir(i);
+      }
+      return {
+        x: lerp(x0, x1, u),
+        z: lerp(z0, z1, u),
+        dirX,
+        dirZ,
+        speed: segLen / dt,
+        dist: cumDist[i] + segLen * u,
+      };
+    }
+  }
+  return { x: waypoints[0][1], z: waypoints[0][2], dirX: 0, dirZ: 1, speed: 0, dist: 0 };
+}
+
+function buildLights(scene, lightSpecs = [], prefabsById) {
+  const flickerLights = [];
+  for (const sp of lightSpecs) {
+    if (sp.type === "hemisphere") {
+      scene.add(new THREE.HemisphereLight(hexOrNum(sp.sky, 0xc8dedd), hexOrNum(sp.ground, 0x3b494c), sp.intensity ?? 0.92));
+    } else if (sp.type === "directional") {
+      const dl = new THREE.DirectionalLight(hexOrNum(sp.color, 0xf2f7f6), sp.intensity ?? 1.12);
+      dl.position.set(...sp.pos);
+      if (sp.target) dl.target.position.set(...sp.target);
+      if (sp.castShadow) {
+        dl.castShadow = true;
+        const sz = sp.shadowSize ?? 2048;
+        dl.shadow.mapSize.set(sz, sz);
+        dl.shadow.camera.near = 1.0;
+        dl.shadow.camera.far = sp.far ?? 32;
+        const [l, r, top, bot] = sp.bounds ?? [-13, 13, 8, -8];
+        dl.shadow.camera.left = l;
+        dl.shadow.camera.right = r;
+        dl.shadow.camera.top = top;
+        dl.shadow.camera.bottom = bot;
+        dl.shadow.bias = -0.0004;
+        if (sp.shadowRadius != null) dl.shadow.radius = sp.shadowRadius;
+      }
+      scene.add(dl, dl.target);
+    } else if (sp.type === "point") {
+      const pl = new THREE.PointLight(hexOrNum(sp.color, 0xffffff), sp.intensity ?? 1.0, sp.distance ?? 10, sp.decay ?? 2);
+      pl.position.set(...sp.pos);
+      scene.add(pl);
+      if (sp.flickerOnBoom) {
+        flickerLights.push({
+          light: pl,
+          baseIntensity: sp.intensity ?? 1.0,
+          boomInst: prefabsById.get(sp.flickerOnBoom.boomSource),
+          speed: sp.flickerOnBoom.speed ?? 19,
+          drop: sp.flickerOnBoom.drop ?? 0.55,
+        });
+      }
+    } else if (sp.type === "spot") {
+      const sl = new THREE.SpotLight(
+        hexOrNum(sp.color, 0xa2d6d0),
+        sp.intensity ?? 2.0,
+        sp.distance ?? 14,
+        sp.angle ?? 0.65,
+        sp.penumbra ?? 0.5,
+        sp.decay ?? 2
+      );
+      sl.position.set(...sp.pos);
+      if (sp.target) sl.target.position.set(...sp.target);
+      if (sp.castShadow) {
+        sl.castShadow = true;
+        const sz = sp.shadowSize ?? 1024;
+        sl.shadow.mapSize.set(sz, sz);
+        sl.shadow.bias = -0.0005;
+      }
+      scene.add(sl, sl.target);
+    }
+  }
+  return flickerLights;
+}
+
+function evalCurve(kind, k) {
+  if (kind === "linear") return clamp(k, 0, 1);
+  if (kind === "easeOut") return easeOutCubic(k);
+  return smoothstep(0, 1, k);
+}
+
+/**
+ * Resolve any world target specification (`[x,y,z]` or `{ actor, yOffset }`).
+ */
+function resolveTargetVec(spec, actorPosMap, out) {
+  if (Array.isArray(spec)) {
+    out.set(spec[0], spec[1], spec[2]);
+    return out;
+  }
+  if (spec && spec.actor) {
+    const p = actorPosMap.get(spec.actor);
+    if (p) {
+      out.set(p.x, (p.y ?? 0) + (spec.yOffset ?? 1.38), p.z);
+      return out;
+    }
+  }
+  return out.set(0, 1.32, 0);
+}
+
+function aimFromPos(posX, posZ, targetVec) {
+  const dx = targetVec.x - posX;
+  const dz = targetVec.z - posZ;
+  const dy = targetVec.y - 1.32;
+  const horiz = Math.max(0.25, Math.hypot(dx, dz));
+  return { yaw: Math.atan2(dx, dz), pitch: -Math.atan2(dy, horiz) };
+}
+
+function inWindows(windows, t) {
+  if (!windows) return false;
+  for (const w of windows) {
+    if (t >= w[0] && t <= w[1]) return true;
+  }
+  return false;
+}
+
+/**
+ * Create a pure JSON-driven H3 Scene Director.
+ * Zero per-episode JavaScript required.
+ */
+export async function createDirector({ world, cast, scene: sceneSpec, canvas, textureBase = "./assets/textures" }) {
+  const renderer = createH3Renderer(canvas);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(world.background ?? "#1c2a2e");
+  if (world.fog) {
+    const fc = hexOrNum(world.fog.color, 0x1c2a2e);
+    scene.fog = world.fog.density != null
+      ? new THREE.FogExp2(fc, world.fog.density)
+      : new THREE.Fog(fc, world.fog.near ?? 8, world.fog.far ?? 36);
+  }
+
+  const defaultFov = sceneSpec.camera?.fov ?? 52;
+  const camera = new THREE.PerspectiveCamera(defaultFov, 16 / 9, 0.08, 65);
+
+  const excludeFromOutline = [];
+  const colliders = createWorldColliders();
+  const toonGrad = makeToonGradient();
+  const inkMat = new THREE.MeshBasicMaterial({ color: 0x0b0d10 });
+  const scorchShieldTex = makeScorchShieldTexture();
+
+  const textures = await loadTextureMap(world.textures || {}, textureBase);
+  const prefabCtx = createPrefabContext(scene, textures, toonGrad, colliders, excludeFromOutline);
+  prefabCtx.wallCap = world.wallCap ?? null; // opt-in: ink caps on full-height walls (prefabs.js wall_box)
+  const { built: prefabInstances, byId: prefabsById } = buildWorldPrefabs(prefabCtx, world.prefabs || []);
+  const flickerLights = buildLights(scene, world.lights || [], prefabsById);
+
+  // Build actors from cast.json (supports either map or array)
+  const castEntries = Array.isArray(cast.actors)
+    ? cast.actors.map((a) => [a.id, a])
+    : Object.entries(cast.actors || {});
+  // rig v3 variant D wears sculpted accessories (GLB): load them before the first figure is built
+  if (castEntries.some(([, cfg]) => (cfg.rig ?? cast.rig) === "d")) await preloadRigAssets(rigAssetsFor(castEntries, sceneSpec));
+  const figures = new Map();
+  for (const [id, cfg] of castEntries) {
+    // rig v3 look test: opt-in through cast.json `rig` (top level or per actor); absent = rig v2
+    const rigVariant = cfg.rig ?? cast.rig;
+    const figShared = { toonGrad, inkMat, scorchShieldTex };
+    const fig = rigVariant ? createFigure3({ ...cfg, rig: rigVariant }, figShared) : createFigure(cfg, figShared);
+    scene.add(fig.root);
+    figures.set(id, fig);
+  }
+
+  // motion core: a long gun from cast.json (`longGun`), and a compiled motion track for every actor whose
+  // scene entry has a `motion` block. Actors without one run the eval* actions below, untouched.
+  for (const [id, cfg] of castEntries) if (cfg.longGun && figures.get(id)) attachLongGun(figures.get(id), cfg.longGun);
+  for (const [id, cfg] of castEntries) if (cfg.melee && figures.get(id)) attachMelee(figures.get(id), cfg.melee);
+  // the clip library (hand-keyed moves, baked gaits, motion capture) is loaded only when a scene asks for a clip:
+  // a scene without one loads exactly what it loaded before the motion core existed
+  const usesClips = Object.values(sceneSpec.actors || {}).some((a) => a.motion || (a.tracks || []).some((seg) => seg.action === "clip"));
+  if (usesClips) await import("./clips/index.js");
+  const motionTracks = compileSceneTracks(sceneSpec, castEntries, (id) => dimsFromFig(figures.get(id)), (id, t) => {
+    const sp = sceneSpec.actors?.[id];
+    if (sp?.path) {
+      const p = samplePath(sp.path, t);
+      return { x: p.x, z: p.z };
+    }
+    const seg = sp?.tracks?.[0];
+    return seg?.pos ? { x: seg.pos[0], z: seg.pos[1] } : null;
+  });
+  for (const tr of motionTracks.values()) tr.unholsterAt = firstEvent(tr, "unholster");
+  // vehicles (scene.vehicles, motion-vehicle.js): simple moving things that can hit — a scene without any builds nothing
+  const vehicles = (sceneSpec.vehicles || []).map(createVehicle);
+  for (const v of vehicles) scene.add(v.group);
+  const castById = new Map(castEntries);
+  const clipSegTracks = new Map(); // track action "clip": one small motion track per segment
+  const BLINKABLE = new Set(["calm", "focused", "grim"]);
+
+  const fx = createFxSystem(scene, excludeFromOutline, world.fx || {});
+  // limbs a heavy round takes off (ballistics.js -> track.severs): null when no track has one — nothing is built
+  const severs = createSevers(scene, figures, motionTracks, excludeFromOutline);
+  // world.look.mode "cine" = the opt-in cinematic composer (cine.js); absent = the default toon + ink outline look
+  const composer = world.look?.mode === "cine"
+    ? createCineComposer(renderer, scene, camera, world.look)
+    : createOutlineComposer(renderer, scene, camera, { excludeFromOutline, inkStrength: world.outline ?? 1 });
+  // world.hero = the opt-in hero highlight (hero.js): one figure reads first among the extras and the dead
+  const heroFig = world.hero ? figures.get(world.hero.actor || "you") : null;
+  const heroFx = heroFig ? createHeroHighlight(renderer, scene, camera, heroFig, world.hero, excludeFromOutline) : null;
+
+  const shotEvents = (sceneSpec.shots || []).map((s) => ({
+    t: s.t,
+    actor: s.actor || "you",
+    target: new THREE.Vector3(...s.target),
+    muzzle: s.muzzle ? new THREE.Vector3(...s.muzzle) : null,
+    ejectRight: s.ejectRight || [0.75, 0, 0.55],
+  }));
+
+  const boomInst = world.fx?.boomSource ? prefabsById.get(world.fx.boomSource) : null;
+  const boomSpot = world.fx?.boomSpot ? new THREE.Vector3(...world.fx.boomSpot) : null;
+  const floorImpacts = (world.fx?.floorImpacts || []).map((fi) => ({
+    t: fi.t,
+    pos: new THREE.Vector3(...fi.pos),
+  }));
+
+  const _ptA = new THREE.Vector3();
+  const _ptB = new THREE.Vector3();
+  const _tgtV = new THREE.Vector3();
+  const _prevTgtV = new THREE.Vector3();
+  const _muzzleWorld = new THREE.Vector3();
+  const _posSnapshot = new Map();
+
+  function activeWeaponKinematics(actorId, t) {
+    let activeRecoil = 0;
+    let slideKick = 0;
+    for (const ev of shotEvents) {
+      if (ev.actor !== actorId) continue;
+      const dt = t - ev.t;
+      if (dt >= 0 && dt < 0.35) {
+        activeRecoil = Math.max(activeRecoil, Math.max(0, springDecay(dt, 18, 11)));
+        slideKick = Math.max(slideKick, Math.exp(-dt * 28));
+      }
+    }
+    return { activeRecoil, slideKick };
+  }
+
+  function evalTrackSegment(actorId, actorSpec, seg, t, pathSample, depth = 0) {
+    const act = seg.action;
+    let px = pathSample ? pathSample.x : (seg.pos?.[0] ?? 0);
+    let pz = pathSample ? pathSample.z : (seg.pos?.[1] ?? 0);
+    let yaw = pathSample ? Math.atan2(pathSample.dirX, pathSample.dirZ) : (seg.yaw ?? 0);
+    const { activeRecoil } = activeWeaponKinematics(actorId, t);
+
+    let state;
+    if (act === "walk_tactical") {
+      if (seg.yaw != null) yaw = seg.yaw;
+      else if (seg.yawOffset != null) yaw += seg.yawOffset;
+      const spdDiv = seg.speedDiv ?? 0.9;
+      state = evalTacticalWalk(pathSample ? pathSample.dist : 0, t, {
+        shieldRaise: seg.shieldRaise ?? 0.25,
+        lookYaw: seg.lookYaw ?? 0,
+        speedMix: pathSample ? clamp(pathSample.speed / spdDiv, 0, 1) : 0,
+      });
+      if (seg.loweredPistol) {
+        state.shR = seg.loweredPistol.shR || [-0.28, 0.04, -0.06];
+        state.elR = seg.loweredPistol.elR ?? -0.42;
+      }
+    } else if (act === "pistol_draw") {
+      const spdDiv = seg.speedDiv ?? 0.9;
+      const baseWalk = evalTacticalWalk(pathSample ? pathSample.dist : 0, t, {
+        shieldRaise: seg.shieldRaise ?? 0.25,
+        speedMix: pathSample ? clamp(pathSample.speed / spdDiv, 0, 1) : 0,
+      });
+      const drawK = smoothstep(seg.drawT0 ?? seg.t0, seg.drawT1 ?? seg.t1, t);
+      state = evalPistolDraw(drawK, baseWalk);
+    } else if (act === "tactical_aim") {
+      const walkYaw = pathSample ? Math.atan2(pathSample.dirX, pathSample.dirZ) : (seg.yaw ?? 0);
+      const baseWalk = evalTacticalWalk(pathSample ? pathSample.dist : 0, t, {
+        shieldRaise: seg.shieldRaise ?? 0.25,
+        speedMix: pathSample ? clamp(pathSample.speed / (seg.speedDiv ?? 0.9), 0, 1) : 0,
+      });
+      if (seg.loweredPistol) {
+        baseWalk.shR = seg.loweredPistol.shR || [-0.28, 0.04, -0.06];
+        baseWalk.elR = seg.loweredPistol.elR ?? -0.42;
+      }
+
+      const targetSpec = (seg.trackUntil != null && t < seg.trackUntil && seg.trackTarget)
+        ? seg.trackTarget
+        : seg.target;
+      resolveTargetVec(targetSpec, _posSnapshot, _tgtV);
+      const curAim = aimFromPos(px, pz, _tgtV);
+
+      let useYaw = curAim.yaw;
+      let usePitch = curAim.pitch;
+
+      if (seg.pivotFrom && seg.pivotDur) {
+        resolveTargetVec(seg.pivotFrom, _posSnapshot, _prevTgtV);
+        const prevAim = aimFromPos(px, pz, _prevTgtV);
+        const pivMix = smoothstep(seg.t0, seg.t0 + seg.pivotDur, t);
+        useYaw = lerp(prevAim.yaw, curAim.yaw, pivMix);
+        usePitch = lerp(prevAim.pitch, curAim.pitch, pivMix);
+      }
+
+      const aimSt = evalTacticalAim(t, {
+        pitch: usePitch,
+        torsoYaw: seg.torsoYaw ?? 0,
+        recoil: activeRecoil,
+        walkDist: pathSample ? pathSample.dist : 0,
+        walkSpeed: pathSample ? pathSample.speed : 0,
+      });
+
+      state = aimSt;
+      yaw = useYaw;
+
+      if (seg.blendInDur) {
+        const mix = smoothstep(seg.t0, seg.t0 + seg.blendInDur, t);
+        const fromYaw = walkYaw + (seg.fromYawOffset ?? 0);
+        yaw = lerp(fromYaw, useYaw, mix);
+        state = blendPoseStates(baseWalk, aimSt, mix);
+      } else if (seg.blendOutStart != null) {
+        const mix = smoothstep(seg.blendOutStart, seg.t1, t);
+        const toYaw = seg.toYaw != null ? seg.toYaw : walkYaw;
+        yaw = lerp(useYaw, toYaw, mix);
+        if (seg.fromPoseAtT0) {
+          const prevAim = evalTacticalAim(t, { pitch: usePitch });
+          state = blendPoseStates(prevAim, baseWalk, mix);
+        } else {
+          state = blendPoseStates(aimSt, baseWalk, mix);
+        }
+      }
+    } else if (act === "stand_alert") {
+      let gestureK = 0;
+      if (seg.gestureWindow) {
+        const [g0, g1] = seg.gestureWindow;
+        gestureK = smoothstep(g0, (g0 + g1) * 0.5, t) * (1 - smoothstep((g0 + g1) * 0.5, g1, t));
+      }
+      let flinchK = 0;
+      if (seg.flinchWindow) {
+        const [f0, f1] = seg.flinchWindow;
+        flinchK = t >= f0 && t < f1 ? Math.exp(-(t - f0) * 5) : 0;
+      }
+      state = evalStandAlert(t, { gestureK, flinchK, calmBreath: !!seg.calmBreath });
+    } else if (act === "wrestle_heave") {
+      const phase = seg.phase ?? 0;
+      if (seg.freezeAt != null && t >= seg.freezeAt) {
+        const freezeMix = smoothstep(seg.freezeAt, seg.freezeAt + (seg.freezeBlendDur ?? 0.35), t);
+        state = blendPoseStates(
+          evalWrestleHeave(seg.freezeAt, phase, {}),
+          evalWrestleHeave(t, phase, { frozen: true }),
+          freezeMix
+        );
+      } else {
+        let flinchK = 0;
+        if (seg.flinchWindow && t >= seg.flinchWindow[0] && t < seg.flinchWindow[1]) {
+          flinchK = Math.exp(-(t - seg.flinchWindow[0]) * 6);
+        }
+        state = evalWrestleHeave(t, phase, { flinchK });
+      }
+    } else if (act === "desk_thrash") {
+      let biteK = 0;
+      if (seg.biteWindows) {
+        for (const [b0, b1] of seg.biteWindows) {
+          const mid = (b0 + b1) * 0.5;
+          const k = smoothstep(b0, b0 + (mid - b0) * 0.5, t) * (1 - smoothstep(b1 - (b1 - mid) * 0.5, b1, t));
+          biteK = Math.max(biteK, k);
+        }
+      }
+      state = evalDeskThrash(t, { biteK, surfaceY: seg.surfaceY ?? 1.13 });
+    } else if (act === "desk_kill_collapse") {
+      const age = t - seg.t0;
+      const slideK = smoothstep(0, seg.slideDur ?? 0.45, age);
+      px = lerp(seg.pos0[0], seg.pos1[0], slideK);
+      pz = lerp(seg.pos0[1], seg.pos1[1], slideK);
+      const col = evalDeskKillCollapse(age, { surfaceY: seg.surfaceY ?? 1.13 });
+      const prev = evalDeskThrash(seg.t0, { biteK: 0, surfaceY: seg.surfaceY ?? 1.13 });
+      state = blendPoseStates(prev, col, smoothstep(0, seg.blendInDur ?? 0.08, age));
+    } else if (act === "constable_takedown") {
+      const fallStart = seg.fallStart ?? 21.3;
+      const hitFloorT = seg.hitFloorT ?? 22.46;
+      const settledT = seg.settledT ?? 49.0;
+      const k = t < fallStart ? 0 : t < hitFloorT ? smoothstep(fallStart, hitFloorT, t) : 1;
+      px = lerp(seg.pos0[0], seg.pos1[0], k);
+      pz = lerp(seg.pos0[1], seg.pos1[1], k);
+      yaw = lerp(seg.yaw0, seg.yaw1, k);
+      state = evalConstableTakedown(t, { fallStart, hitFloorT, settledT });
+    } else if (act === "zombie_kneel_drag") {
+      const kneelMix = seg.kneelT0 != null ? smoothstep(seg.kneelT0, seg.kneelT1 ?? seg.kneelT0 + 1.0, t) : 1;
+      state = evalZombieKneelDrag(t, seg.phase ?? 0, kneelMix);
+    } else if (act === "zombie_stand_up") {
+      const standMix = smoothstep(seg.t0, seg.t1, t);
+      yaw = lerp(seg.yaw0, seg.yaw1, standMix);
+      const kneel = evalZombieKneelDrag(seg.t0, seg.fromPhase ?? 0, 1);
+      const sprint0 = evalZombieSprint(0, t, seg.seed ?? 0);
+      state = blendPoseStates(kneel, sprint0, standMix);
+    } else if (act === "zombie_sprint") {
+      const dur = Math.max(0.01, seg.t1 - seg.t0);
+      const k = clamp((t - seg.t0) / dur, 0, 1);
+      const zk = seg.zSmoothstep ? smoothstep(0, 1, k) : k;
+      px = lerp(seg.pos0[0], seg.pos1[0], k);
+      pz = lerp(seg.pos0[1], seg.pos1[1], zk);
+      const dist = Math.hypot(px - seg.pos0[0], pz - seg.pos0[1]) + (seg.startDist ?? 0);
+      if (seg.lookAt) {
+        const refX = seg.dynamicLookAt ? px : seg.pos0[0];
+        const refZ = seg.dynamicLookAt ? pz : seg.pos0[1];
+        yaw = Math.atan2(seg.lookAt[0] - refX, seg.lookAt[1] - refZ);
+      }
+      state = evalZombieSprint(dist, t, seg.seed ?? 0);
+    } else if (act === "airborne_lunge") {
+      const k = smoothstep(seg.t0, seg.t1, t);
+      px = lerp(seg.pos0[0], seg.pos1[0], k);
+      pz = lerp(seg.pos0[1], seg.pos1[1], k);
+      if (seg.lookAt) {
+        yaw = Math.atan2(seg.lookAt[0] - px, seg.lookAt[1] - pz);
+      }
+      const lng = evalAirborneLunge(k, t);
+      if (seg.blendFromSprintDist != null) {
+        const spr = evalZombieSprint(seg.blendFromSprintDist, t, seg.seed ?? 0);
+        state = blendPoseStates(spr, lng, smoothstep(0, 0.45, k));
+      } else {
+        state = lng;
+      }
+    } else if (act === "standing_kill_collapse") {
+      const age = t - seg.t0;
+      const moveK = seg.ease === "smoothstep"
+        ? smoothstep(0, seg.skidDur ?? 0.55, age)
+        : easeOutCubic(age / (seg.skidDur ?? 0.58));
+      px = lerp(seg.pos0[0], seg.pos1[0], moveK);
+      pz = lerp(seg.pos0[1], seg.pos1[1], moveK);
+      const col = evalStandingKillCollapse(age, {
+        fallBack: seg.fallBack ?? true,
+        roll: seg.roll ?? 0.20,
+        bounceAmp: seg.bounceAmp ?? 0.05,
+      });
+      const prevSeg = findPrevSegment(actorSpec, seg);
+      if (prevSeg && depth === 0) {
+        const prevEval = evalTrackSegment(actorId, actorSpec, prevSeg, seg.t0, pathSample, 1);
+        state = blendPoseStates(prevEval.state, col, smoothstep(0, seg.blendInDur ?? 0.07, age));
+        if (seg.yaw == null) yaw = prevEval.yaw;
+      } else {
+        state = col;
+      }
+    } else if (act === "door_slam_collapse") {
+      const age = t - seg.t0;
+      const flyK = easeOutCubic(age / (seg.flyDur ?? 0.45));
+      px = lerp(seg.pos0[0], seg.pos1[0], flyK);
+      pz = lerp(seg.pos0[1], seg.pos1[1], flyK);
+      if (seg.lookAt) yaw = Math.atan2(seg.lookAt[0] - seg.pos0[0], seg.lookAt[1] - seg.pos0[1]);
+      const slam = evalDoorSlamCollapse(age);
+      const pre = evalAirborneLunge(1, seg.t0);
+      state = blendPoseStates(pre, slam, smoothstep(0, seg.blendInDur ?? 0.06, age));
+    } else if (act === "pose") {
+      // explicit joint angles over the neutral stand (cast sheets, rig tests): seg.pose = { shR: [x, y, z], elR, hipL: […], kneeL, … }
+      state = { ...evalStandAlert(t, {}), ...(seg.pose || {}) };
+    } else if (act === "stagger_back") {
+      const k = smoothstep(seg.t0, seg.t1, t);
+      state = evalStaggerBack(k, t);
+    } else {
+      state = evalStandAlert(t, {});
+    }
+
+    return { px, pz, yaw, state };
+  }
+
+  /** An actor driven by the motion core: pose, props, hands, face — a pure function of t. */
+  function applyMotion(id, spec, fig, track, res, t) {
+    if (fig.pistolGroup) {
+      const until = track.unholsterAt ?? spec.holsterUntil;
+      if (until != null) setPistolHolstered(fig, t < until);
+      if (fig.pistolSlide) setPistolSlideKick(fig, activeWeaponKinematics(id, t).slideKick);
+    }
+    applyTrackResult(fig, res);
+    applyProps(fig, res);
+    if (fig.setHands) {
+      const shapesOf = (h) => {
+        const o = typeof h === "string" ? { L: h, R: h } : { ...(h || {}) };
+        if (fig.melee) o.R = "grip";
+        return o;
+      };
+      const now = shapesOf(res.hands);
+      // a change of hand shape in the last three frames: the new shape settles in (scene tracks: their results are remembered)
+      let settle = null;
+      if (track.memoOn) {
+        for (let k = 1; k <= 3; k++) {
+          const before = shapesOf(evalTrack(track, Math.max(0, t - k / 30)).hands);
+          for (const side of ["L", "R"]) if (before[side] !== now[side] && !(settle && settle[side])) (settle ||= {})[side] = 1 - 0.16 * (1 - (k - 1) / 3) ** 2;
+        }
+      }
+      fig.setHands(fig.melee ? { ...(typeof res.hands === "string" ? { L: res.hands } : res.hands || {}), R: "grip" } : res.hands ?? undefined, settle);
+    }
+    if (res.expr) fig.setExpr(!fig.isZombie && BLINKABLE.has(res.expr) && evalEyeBlink(t, track.seed) ? "blink" : res.expr);
+    evalActorExpression(fig, spec, t); // an explicit exprTracks entry still wins
+    _posSnapshot.set(id, { x: res.root.x, y: 0, z: res.root.z });
+  }
+
+  /** Track action "clip": { action: "clip", clip, pos, yaw, to, fade, upper, hits, aim, look } inside an eval* track. */
+  function evalClipSegment(id, spec, fig, seg, t, pathSample) {
+    let tr = clipSegTracks.get(seg);
+    if (!tr) {
+      const cfg = castById.get(id) || {};
+      tr = compileTrack(
+        { start: { pos: seg.pos ?? [0, 0], yaw: seg.yaw ?? 0 }, segs: [{ t0: seg.t0, clip: seg.clip, to: seg.to, treadmill: seg.treadmill, rate: seg.rate }], upper: seg.upper, hits: seg.hits, aim: seg.aim, look: seg.look },
+        {
+          dims: dimsFromFig(fig), duration: Math.min(seg.t1, sceneSpec.duration ?? seg.t1),
+          shots: shotEvents.filter((e) => e.actor === id).map((e) => e.t),
+          weapon: cfg.longGun ? "longgun" : cfg.pistol ? "pistol" : null, zombie: !!cfg.zombie, seed: seg.seed ?? 0,
+          actorPos: (other) => _posSnapshot.get(other) || null,
+        }
+      );
+      tr.unholsterAt = firstEvent(tr, "unholster");
+      clipSegTracks.set(seg, tr);
+    }
+    const res = evalTrack(tr, t);
+    // crossfade from what the segment before it shows at the cut (any eval* action -> any clip)
+    const prev = findPrevSegment(spec, seg);
+    const fade = seg.fade ?? 0.25;
+    if (prev && prev.action !== "clip" && fade > 0 && t < seg.t0 + fade) {
+      const from = evalTrackSegment(id, spec, prev, seg.t0, pathSample, 1);
+      res.pose = blendQPose(qposeFromPose(from.state), res.pose, smoothstep(seg.t0, seg.t0 + fade, t));
+    }
+    applyMotion(id, spec, fig, tr, res, t);
+  }
+
+  function findPrevSegment(actorSpec, seg) {
+    const idx = actorSpec.tracks.indexOf(seg);
+    return idx > 0 ? actorSpec.tracks[idx - 1] : null;
+  }
+
+  function evalActorExpression(fig, actorSpec, t) {
+    const exprTracks = actorSpec.exprTracks || [];
+    for (const et of exprTracks) {
+      if (t >= et.t0 && t < et.t1) {
+        if (et.kind === "chomp") {
+          fig.setExpr(evalZombieChomp(t, et.speed ?? 7.5, et.seed ?? 0));
+          return;
+        }
+        if (et.kind === "blink_or") {
+          fig.setExpr(evalEyeBlink(t, et.blinkSeed ?? 0) ? "blink" : (et.expr || "calm"));
+          return;
+        }
+        if (et.kind === "kill_fade") {
+          const age = t - et.t0;
+          fig.setExpr(age > (et.delay ?? 0.14) ? "dead_closed" : (et.preExpr || "bite_open"));
+          return;
+        }
+        fig.setExpr(et.expr || "calm");
+        return;
+      }
+    }
+  }
+
+  function evaluateAllActors(t) {
+    const actorSpecs = sceneSpec.actors || {};
+
+    // First pass: position & base kinematic pose
+    for (const [id, spec] of Object.entries(actorSpecs)) {
+      const fig = figures.get(id);
+      if (!fig) continue;
+
+      const visible = (spec.showAt == null || t >= spec.showAt) && (spec.hideAt == null || t < spec.hideAt);
+      fig.root.visible = visible;
+      if (!visible) continue;
+
+      const pathSample = spec.path ? samplePath(spec.path, t) : null;
+      if (pathSample) {
+        _posSnapshot.set(id, { x: pathSample.x, y: 0, z: pathSample.z });
+      }
+      const mt = motionTracks.get(id);
+      if (mt) {
+        const r = rootAt(mt, t);
+        _posSnapshot.set(id, { x: r.x, y: 0, z: r.z });
+      }
+    }
+
+    // Evaluate full pose segments (now that path positions are snapshotted for tracking)
+    for (const v of vehicles) applyVehicle(v, t);
+    for (const [id, spec] of Object.entries(actorSpecs)) {
+      const fig = figures.get(id);
+      if (!fig || !fig.root.visible) continue;
+
+      const motionTrack = motionTracks.get(id);
+      if (motionTrack) {
+        applyMotion(id, spec, fig, motionTrack, evalTrack(motionTrack, t), t);
+        continue;
+      }
+
+      const pathSample = spec.path ? samplePath(spec.path, t) : null;
+      const tracks = spec.tracks || [];
+      let activeSeg = tracks[tracks.length - 1];
+      for (const seg of tracks) {
+        if (t >= seg.t0 && t < seg.t1) {
+          activeSeg = seg;
+          break;
+        }
+      }
+
+      if (spec.holsterUntil != null) {
+        setPistolHolstered(fig, t < spec.holsterUntil);
+      }
+      const { slideKick } = activeWeaponKinematics(id, t);
+      if (fig.pistolSlide) {
+        setPistolSlideKick(fig, slideKick);
+      }
+
+      if (activeSeg && activeSeg.action === "clip") {
+        evalClipSegment(id, spec, fig, activeSeg, t, pathSample);
+        continue;
+      }
+      if (activeSeg) {
+        const res = evalTrackSegment(id, spec, activeSeg, t, pathSample);
+        fig.root.position.set(res.px, 0, res.pz);
+        fig.root.rotation.y = res.yaw;
+        applyPoseState(fig, res.state);
+        // rig v3 D: hand shape per track segment ("hands": "<shape>" | { L, R }, see rig3.js setHands); none = the cast's default
+        if (fig.setHands) fig.setHands(activeSeg.hands);
+        // rig v3 D: wrists from the pose ("pose": { wristL: [x, y, z], wristR: [...] }); none = straight
+        if (fig.setWrists) fig.setWrists(res.state.wristL, res.state.wristR);
+        _posSnapshot.set(id, { x: res.px, y: 0, z: res.pz });
+      }
+
+      evalActorExpression(fig, spec, t);
+    }
+
+    // Second pass: capsule separation
+    const capsuleEntries = [];
+    for (const [id, spec] of Object.entries(actorSpecs)) {
+      const fig = figures.get(id);
+      if (!fig || !fig.root.visible) continue;
+      if (spec.capsule === false) continue;
+      if (motionTracks.has(id) && !spec.capsule) continue; // motion-core actors keep their own root unless asked
+      const c = spec.capsule || {};
+      const noSeparate = c.noSeparate || inWindows(c.noSeparateWindows, t) || inWindows(c.onSurfaceWindows, t);
+      const pinned = c.pinned || inWindows(c.pinnedWindows, t);
+      capsuleEntries.push({ fig, noSeparate, pinned, radius: c.radius });
+    }
+    separateActorCapsules(capsuleEntries, sceneSpec.capsuleRadius ?? 0.21);
+
+    // Third pass: weighted IK & head lookAt
+    for (const ik of sceneSpec.ik || []) {
+      if (t < ik.t0 || t >= ik.t1) continue;
+      const fig = figures.get(ik.actor);
+      const targetFig = figures.get(ik.targetActor);
+      if (!fig || !targetFig || !fig.root.visible || !targetFig.root.visible) continue;
+      let w = ik.weight ?? 0.92;
+      if (ik.fadeIn) w *= smoothstep(ik.t0, ik.t0 + ik.fadeIn, t);
+      if (ik.fadeOut) w *= 1 - smoothstep(ik.t1 - ik.fadeOut, ik.t1, t);
+      if (w <= 0.01) continue;
+      getBodyPointWorld(targetFig, ik.point, _ptA);
+      solveArmIK(fig, ik.side, _ptA, null, w, ik.surfaceOffset ?? 0.08);
+    }
+
+    for (const lk of sceneSpec.lookAt || []) {
+      if (t < lk.t0 || t >= lk.t1) continue;
+      const fig = figures.get(lk.actor);
+      const targetFig = figures.get(lk.targetActor);
+      if (!fig || !targetFig || !fig.root.visible || !targetFig.root.visible) continue;
+      getBodyPointWorld(targetFig, lk.point, _ptB);
+      lookHeadAt(fig, _ptB, lk.weight ?? 0.75);
+    }
+
+    // Fourth pass: WorldCollider clamping (walls, doors, desk/bench surfaces, floor)
+    for (const [id, spec] of Object.entries(actorSpecs)) {
+      const fig = figures.get(id);
+      if (!fig || !fig.root.visible) continue;
+      if (spec.noWorldCollider || inWindows(spec.noWorldColliderWindows, t)) continue;
+      if (motionTracks.has(id) && !spec.worldCollider) continue; // the motion core grounds its own feet and bodies
+      const c = spec.capsule || {};
+      const isOnSurface = !!c.onSurface || inWindows(c.onSurfaceWindows, t);
+      enforceFigureColliders(fig, colliders, {
+        isOnSurface,
+        bodyRadius: c.bodyRadius ?? 0.24,
+      });
+    }
+  }
+
+  // Bake each gunshot's exact muzzle world position at ev.t so shells/smoke work on arbitrary seeking!
+  for (const ev of shotEvents) {
+    if (ev.muzzle) continue;
+    for (const inst of prefabInstances) inst.update?.(ev.t);
+    evaluateAllActors(ev.t);
+    const shooter = figures.get(ev.actor);
+    if (shooter?.muzzleNode) {
+      shooter.root.updateMatrixWorld(true);
+      const baked = new THREE.Vector3();
+      shooter.muzzleNode.getWorldPosition(baked);
+      ev.muzzle = baked;
+    }
+  }
+
+  // camera kit (camera-kit.js, opt-in per camera shot: `frame`): set-ups by name, built from where the bodies ARE.
+  // Bake every actor's feet and head over the whole scene once (10 Hz), so the camera can lock to where a body stood
+  // at the cut and follow it smoothly, at any seek time. No shot with a `frame` = no bake, nothing changes.
+  let kitAt = null;
+  if ((sceneSpec.camera?.shots || []).some(isKitShot)) {
+    const KIT_HZ = 10;
+    const dur = sceneSpec.duration ?? 72.25;
+    const rows = {};
+    for (const id of figures.keys()) rows[id] = [];
+    const head = new THREE.Vector3();
+    for (let i = 0; i <= Math.ceil(dur * KIT_HZ); i++) {
+      const tt = Math.min(dur, i / KIT_HZ);
+      for (const inst of prefabInstances) inst.update?.(tt);
+      evaluateAllActors(tt);
+      for (const [id, fig] of figures) {
+        if (!fig.root.visible) { rows[id].push(null); continue; }
+        fig.root.updateMatrixWorld(true);
+        if (fig.head) fig.head.getWorldPosition(head);
+        else head.set(fig.root.position.x, fig.root.position.y + 1.5, fig.root.position.z);
+        rows[id].push([fig.root.position.x, fig.root.position.z, head.x, head.y, head.z]);
+      }
+    }
+    kitAt = tableAt(rows, KIT_HZ);
+  }
+
+  // cutaway (cutaway.js, opt-in per camera shot: `cut`): the walls between the camera and the filmed room are hidden
+  // for the whole shot. No shot with a `cut` = no cutter, nothing changes.
+  const cutter = (sceneSpec.camera?.shots || []).some((cs) => cs.cut)
+    ? createCutter(world, sceneSpec.camera.shots, prefabInstances, kitAt ? (cs) => (isKitShot(cs) ? cameraSamples(cs, kitAt, defaultFov) : null) : null)
+    : null;
+  let lastKitCam = null;
+
+  function updateCamera(t) {
+    const camShots = sceneSpec.camera?.shots || [];
+    let activeCam = camShots[camShots.length - 1];
+    for (const cs of camShots) {
+      if (t >= cs.t0 && t < cs.t1) {
+        activeCam = cs;
+        break;
+      }
+    }
+    if (!activeCam) return;
+    cutter?.apply(camShots.indexOf(activeCam));
+
+    const span = Math.max(0.01, activeCam.t1 - activeCam.t0);
+    const rawK = clamp((t - activeCam.t0) / span, 0, 1);
+    const k = evalCurve(activeCam.ease ?? "smoothstep", rawK);
+
+    // a kit shot (`frame`): the camera is computed from the bodies; a framed actor off stage keeps the last camera
+    const kitCam = kitAt && isKitShot(activeCam) ? (lastKitCam = resolveKitCamera(activeCam, t, kitAt, defaultFov) || lastKitCam) : null;
+
+    const targetFov = kitCam ? kitCam.fov : shotFov(activeCam, defaultFov); // `fov`, else `lens` (cutaway.js presets), else the scene default
+    if (Math.abs(camera.fov - targetFov) > 0.01) {
+      camera.fov = targetFov;
+      camera.updateProjectionMatrix();
+    }
+
+    if (kitCam) {
+      camera.position.set(kitCam.pos[0], kitCam.pos[1], kitCam.pos[2]);
+      _ptA.set(kitCam.look[0], kitCam.look[1], kitCam.look[2]);
+    } else {
+      camera.position.set(
+        lerp(activeCam.pos0[0], activeCam.pos1[0], k),
+        lerp(activeCam.pos0[1], activeCam.pos1[1], k),
+        lerp(activeCam.pos0[2], activeCam.pos1[2], k)
+      );
+      _ptA.set(
+        lerp(activeCam.look0[0], activeCam.look1[0], k),
+        lerp(activeCam.look0[1], activeCam.look1[1], k),
+        lerp(activeCam.look0[2], activeCam.look1[2], k)
+      );
+    }
+
+    if (activeCam.drift) {
+      const amp = activeCam.drift.amp ?? 0.008;
+      const fxFreq = activeCam.drift.freqX ?? 0.8;
+      const fyFreq = activeCam.drift.freqY ?? 1.1;
+      camera.position.x += Math.sin(t * fxFreq) * amp;
+      camera.position.y += Math.cos(t * fyFreq) * amp * 0.7;
+    }
+    if (activeCam.boomShakeFrom) {
+      const inst = prefabsById.get(activeCam.boomShakeFrom);
+      const bk = inst?.getBoomK ? inst.getBoomK(t) : 0;
+      if (bk > 0.01) camera.position.y += bk * 0.015;
+    }
+
+    camera.lookAt(_ptA);
+    composer.setFocusPoint?.(heroFx && world.hero.focus ? heroFx.focusPoint() : _ptA);
+  }
+
+  function renderAt(timeSec) {
+    const t = clamp(timeSec, 0, sceneSpec.duration ?? 72.25);
+
+    for (const inst of prefabInstances) {
+      inst.update?.(t);
+    }
+
+    for (const fl of flickerLights) {
+      const bk = fl.boomInst?.getBoomK ? fl.boomInst.getBoomK(t) : 0;
+      fl.light.intensity = bk > 0.05
+        ? fl.baseIntensity * (1 - fl.drop + Math.sin(t * fl.speed) * 0.25)
+        : fl.baseIntensity;
+    }
+
+    evaluateAllActors(t);
+    severs?.apply(t);
+
+    const activeGunFig = figures.get(sceneSpec.primaryShooter || "you");
+    let activeMuzzle = null;
+    if (activeGunFig?.muzzleNode) {
+      activeGunFig.root.updateMatrixWorld(true);
+      activeGunFig.muzzleNode.getWorldPosition(_muzzleWorld);
+      activeMuzzle = _muzzleWorld;
+    }
+
+    const shedFig = world.fx?.shedActorId ? figures.get(world.fx.shedActorId) : null;
+    const shedActorPos = shedFig ? shedFig.root.position : null;
+
+    fx.update(t, {
+      shotEvents,
+      activeMuzzle,
+      shedActorPos,
+      shedWindow: world.fx?.shedWindow || null,
+      boomHits: boomInst ? (world.prefabs.find((p) => p.id === world.fx.boomSource)?.booms || []) : [],
+      boomSpot,
+      floorImpacts,
+    });
+
+    updateCamera(t);
+    composer.render();
+    heroFx?.render();
+  }
+
+  return {
+    duration: sceneSpec.duration ?? 72.25,
+    renderAt,
+    dispose() {
+      composer.dispose();
+      heroFx?.dispose();
+      renderer.dispose();
+    },
+  };
+}

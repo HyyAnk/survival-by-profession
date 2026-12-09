@@ -1,0 +1,212 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { ROOT, readJson } from "../lib/common.mjs";
+
+const EPISODE_CODE_RE = /\b(?:H[123]-[A-Z]{2,4}-?)?E\d{3}\b/i;
+
+export async function validateH3Episode(epDirInput) {
+  const epDir = path.resolve(epDirInput);
+  const errors = [];
+  const warnings = [];
+
+  if (!fs.existsSync(epDir)) {
+    throw new Error(`Episode directory not found: ${epDir}`);
+  }
+
+  const worldPath = path.join(epDir, "world.json");
+  const castPath = path.join(epDir, "cast.json");
+  const scenePath = path.join(epDir, "scene.json");
+
+  for (const p of [worldPath, castPath, scenePath]) {
+    if (!fs.existsSync(p)) errors.push(`Missing required JSON file: ${path.basename(p)}`);
+  }
+  if (errors.length) return { ok: false, errors, warnings };
+
+  const world = readJson(worldPath);
+  const cast = readJson(castPath);
+  const scene = readJson(scenePath);
+
+  const { hasPrefab, PREFAB_TYPES } = await import(
+    pathToFileURL(path.join(ROOT, "channel", "h3", "engine", "prefabs.js")).href
+  );
+
+  // 1) World textures
+  const sharedTexRoot = path.join(ROOT, "channel", "h3", "textures");
+  const epTexRoot = path.join(epDir, "textures");
+  for (const [key, spec] of Object.entries(world.textures || {})) {
+    const rel = typeof spec === "string" ? spec : spec?.file;
+    if (!rel) {
+      errors.push(`world.textures.${key} missing file path`);
+      continue;
+    }
+    const inEp = path.join(epTexRoot, rel);
+    const inShared = path.join(sharedTexRoot, rel);
+    if (!fs.existsSync(inEp) && !fs.existsSync(inShared)) {
+      errors.push(`Texture "${key}" (${rel}) not found in ${epTexRoot} or ${sharedTexRoot}`);
+    }
+  }
+
+  // 2) World prefabs
+  if (!Array.isArray(world.prefabs) || world.prefabs.length === 0) {
+    errors.push("world.prefabs must be a non-empty array");
+  } else {
+    for (let i = 0; i < world.prefabs.length; i++) {
+      const sp = world.prefabs[i];
+      if (!sp?.type || !hasPrefab(sp.type)) {
+        errors.push(`world.prefabs[${i}] has unknown type "${sp?.type}". Valid: ${PREFAB_TYPES.join(", ")}`);
+      }
+    }
+  }
+
+  // 3) Cast registry
+  const castMap = new Map();
+  if (Array.isArray(cast.actors)) {
+    for (const a of cast.actors) {
+      if (!a?.id) errors.push("cast.actors entry missing id");
+      else castMap.set(a.id, a);
+    }
+  } else if (cast.actors && typeof cast.actors === "object") {
+    for (const [id, a] of Object.entries(cast.actors)) {
+      castMap.set(id, a);
+    }
+  } else {
+    errors.push("cast.actors must be an array or object");
+  }
+
+  // 4) Scene duration & camera coverage
+  const duration = Number(scene.duration);
+  if (!Number.isFinite(duration) || duration <= 0) {
+    errors.push(`scene.duration must be > 0 (got ${scene.duration})`);
+  }
+
+  const camShots = scene.camera?.shots || [];
+  if (camShots.length === 0) {
+    errors.push("scene.camera.shots must contain at least one camera shot");
+  } else {
+    const sorted = [...camShots].sort((a, b) => a.t0 - b.t0);
+    if (sorted[0].t0 > 0.001) {
+      errors.push(`Camera timeline gap at start: first shot starts at ${sorted[0].t0}s`);
+    }
+    for (let i = 0; i < sorted.length; i++) {
+      const s = sorted[i];
+      if (!(s.t1 > s.t0)) errors.push(`Camera shot ${i} invalid range [${s.t0}, ${s.t1}]`);
+      // a camera-kit shot (`frame`) is built from the bodies and checked by the camera gate
+      if (!s.frame && (!Array.isArray(s.pos0) || !Array.isArray(s.pos1) || !Array.isArray(s.look0) || !Array.isArray(s.look1))) {
+        errors.push(`Camera shot ${i} missing pos0/pos1/look0/look1 vectors`);
+      }
+      if (i > 0 && sorted[i].t0 > sorted[i - 1].t1 + 0.02) {
+        errors.push(`Camera gap between ${sorted[i - 1].t1}s and ${sorted[i].t0}s`);
+      }
+    }
+    const endT = sorted[sorted.length - 1].t1;
+    if (Number.isFinite(duration) && endT < duration - 0.05) {
+      errors.push(`Camera ends at ${endT}s before scene.duration (${duration}s)`);
+    }
+  }
+
+  // 5) Scene actors, IK, lookAt, shots
+  for (const id of Object.keys(scene.actors || {})) {
+    if (!castMap.has(id)) errors.push(`scene.actors.${id} is not defined in cast.json`);
+  }
+  for (let i = 0; i < (scene.ik || []).length; i++) {
+    const b = scene.ik[i];
+    if (!castMap.has(b.actor)) errors.push(`scene.ik[${i}] unknown actor "${b.actor}"`);
+    if (!castMap.has(b.targetActor)) errors.push(`scene.ik[${i}] unknown targetActor "${b.targetActor}"`);
+  }
+  for (let i = 0; i < (scene.lookAt || []).length; i++) {
+    const l = scene.lookAt[i];
+    if (!castMap.has(l.actor)) errors.push(`scene.lookAt[${i}] unknown actor "${l.actor}"`);
+    if (!castMap.has(l.targetActor)) errors.push(`scene.lookAt[${i}] unknown targetActor "${l.targetActor}"`);
+  }
+  for (let i = 0; i < (scene.shots || []).length; i++) {
+    const sh = scene.shots[i];
+    if (sh.actor && !castMap.has(sh.actor)) errors.push(`scene.shots[${i}] unknown actor "${sh.actor}"`);
+    if (!Array.isArray(sh.target) || sh.target.length !== 3) {
+      errors.push(`scene.shots[${i}] missing 3D target vector`);
+    }
+  }
+
+  // 6) Audio stems
+  for (const [stem, file] of Object.entries(scene.audio || {})) {
+    if (!file) continue;
+    const ap = path.join(epDir, "audio", file);
+    if (!fs.existsSync(ap)) errors.push(`Audio stem "${stem}" missing file: ${ap}`);
+  }
+
+  // 7) No episode code on screen
+  for (const bar of scene.overlays?.situationBars || []) {
+    const txt = `${bar.location || ""} ${bar.label || ""} ${bar.note || ""}`;
+    if (EPISODE_CODE_RE.test(txt)) {
+      errors.push(`On-screen overlay text contains internal episode code: "${txt}"`);
+    }
+  }
+
+  // 8) Check coplanar overlapping wall_box pairs (Z-fighting prevention)
+  const wallBoxes = [];
+  for (let i = 0; i < (world.prefabs || []).length; i++) {
+    const sp = world.prefabs[i];
+    if (sp?.type === "wall_box" && Array.isArray(sp.pos) && Array.isArray(sp.size)) {
+      wallBoxes.push({
+        idx: i,
+        id: sp.id || `wall_box[${i}]`,
+        pos: sp.pos,
+        min: [sp.pos[0] - sp.size[0] * 0.5, sp.pos[1] - sp.size[1] * 0.5, sp.pos[2] - sp.size[2] * 0.5],
+        max: [sp.pos[0] + sp.size[0] * 0.5, sp.pos[1] + sp.size[1] * 0.5, sp.pos[2] + sp.size[2] * 0.5],
+      });
+    }
+  }
+  for (let i = 0; i < wallBoxes.length; i++) {
+    for (let j = i + 1; j < wallBoxes.length; j++) {
+      const a = wallBoxes[i];
+      const b = wallBoxes[j];
+      const ov = [0, 1, 2].map((k) => Math.min(a.max[k], b.max[k]) - Math.max(a.min[k], b.min[k]));
+      if (ov[0] <= 0.001 || ov[1] <= 0.001 || ov[2] <= 0.001) continue;
+      const strictCount = ov.filter((v) => v > 0.005).length;
+      if (strictCount < 2) continue;
+      for (const k of [0, 1, 2]) {
+        const minSame = Math.abs(a.min[k] - b.min[k]) < 0.008;
+        const maxSame = Math.abs(a.max[k] - b.max[k]) < 0.008;
+        if (!minSame && !maxSame) continue;
+        if (k === 1) {
+          // Ignore perpendicular L-corners whose shared horizontal plane sits flush on floor/ceiling
+          const sharedY = minSame ? a.min[1] : a.max[1];
+          const atFloorOrCeil = sharedY <= 0.02 || sharedY >= 3.20;
+          const thinCorner = Math.min(ov[0], ov[2]) <= 0.35;
+          if (atFloorOrCeil && thinCorner) continue;
+        }
+        errors.push(
+          `[COPLANAR_ZFIGHT] ${a.id} (${a.pos.join(",")}) and ${b.id} (${b.pos.join(",")}) overlap with coplanar faces on axis ${["X", "Y", "Z"][k]}`
+        );
+        break;
+      }
+    }
+  }
+
+  // 9) Camera gate: cut specs, camera inside a wall, a subject hidden behind structure (pipeline/h3/cam-gate.mjs)
+  if (!errors.length) {
+    const { camGate } = await import("./cam-gate.mjs");
+    const cam = await camGate({ world, cast, scene });
+    errors.push(...cam.errors);
+    warnings.push(...cam.warnings);
+  }
+
+  return { ok: errors.length === 0, errors, warnings, world, cast, scene };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+  const target = process.argv[2];
+  if (!target) {
+    console.error("Usage: node pipeline/h3/validate.mjs <episodeDir>");
+    process.exit(1);
+  }
+  const res = await validateH3Episode(target);
+  if (res.warnings.length) {
+    for (const w of res.warnings) console.warn(`[H3 WARN] ${w}`);
+  }
+  if (!res.ok) {
+    for (const e of res.errors) console.error(`[H3 ERROR] ${e}`);
+    process.exit(1);
+  }
+  console.log(`[H3 VALIDATE] PASS: ${path.resolve(target)} (${res.scene.duration}s, ${Object.keys(res.scene.actors || {}).length} scene actors, ${res.scene.camera.shots.length} shots)`);
+}

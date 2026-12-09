@@ -1,0 +1,858 @@
+{
+  "version": 6,
+  "about": "H3 wardrobe table (rig D): what each job's protagonist and the stock side characters wear, as far as today's blocks can draw it. A figure = at most three items, one solid colour each: head (hair or headwear) · one main garment · one signature item (look rule 5.9: no text, logos, pockets, zips, laces, stripes). `look` = the words of the locked script (the source of truth; `source` = its episode folder, never shown on screen). `cast` = the rig-D cast entry built from existing blocks only. `fit`: exact | close (right block, a detail missing) | stand_in (another block in its place). `missing` = ids from `blocks.missing`; `props` = hand props, outside the wardrobe. The protagonist never has a beard. Sheet + gap list: python pipeline/h3/wardrobe_sheet.py",
+  "blocks": {
+    "have": {
+      "shirt": "tee: short sleeves, hem at the hip (sculpted, torn version for the dead) — not drawn under a hoodie, coat, jacket, robe or suit",
+      "shirt + sleeves: long": "the same shirt with sleeves to the wrist (sculpted; the dead wear the torn tee)",
+      "hoodie": "hoodie with its hood (sculpted; the dead wear the engine's torn one)",
+      "coat": "long coat to mid-thigh, stand collar, front closing (sculpted, torn version for the dead)",
+      "jacket": "the coat cut at the hip: suit jacket, chef's jacket, work / field jacket, cardigan (sculpted, torn version for the dead)",
+      "robe": "the coat down to the ankles: cassock, greatcoat, habit (sculpted, torn version for the dead)",
+      "trousers": "trousers (sculpted, torn version for the dead)",
+      "overalls": "tee + trousers in ONE colour: scrubs, prison overalls, a plain uniform",
+      "overalls + sleeves: long": "ONE piece from the stand collar to the ankles: coverall, combat uniform (sculpted; the dead wear the torn tee + trousers)",
+      "vest": "sleeveless vest over the top: armour, work vest, leather vest (field-made, no folds; torn lower edge for the dead)",
+      "tie": "necktie on a shirt",
+      "cap": "baseball cap (sculpted)",
+      "helmet": "riot helmet: dome + clear visor; `visor: false` = a combat helmet without it; `goggles: \"#hex\"` = night-vision goggles flipped up on it",
+      "hair": "hatless hair (hair3.js, one thick shell each; long lengths bend with the pose, tails and plaits drape): men buzz · side_part · slick_back · curly_top · receding · man_bun; women pixie · top_bun · ponytail · braid · twin_braids · lob · long · long_wavy · curly_cloud; older caps crop · swept_crop · shaggy · bob · curly_bun; messy_zombie for the dead. Catalogue: `hair` below",
+      "backpack": "backpack (sculpted); `pack: \"cube\" | \"tank\" | \"tube\"` = a delivery box, a tank on a frame, a drawing tube on a sash instead",
+      "shield": "riot shield",
+      "pistol": "pistol",
+      "hardhat": "hard hat: a level shell with a brim all round",
+      "glasses": "glasses in the given colour, drawn on the face (the dead keep theirs, knocked askew)",
+      "scarf": "scarf wound round the neck, one end hanging on the chest (sculpted, skinned; over a hoodie a wider winding is used; the dead wear it dulled)",
+      "collar": "clerical collar: a band in the given colour inside the stand collar",
+      "dress": "dress: short sleeves, a neck band, a skirt to mid-calf (sculpted, torn version for the dead)",
+      "beanie": "beanie pulled over the ears; `bobble: \"#hex\"` = a bobble on top",
+      "peakedCap": "peaked uniform cap: band, flat crown, short dark peak",
+      "beard": "short jaw beard in the given colour, drawn on the face (side characters only — never the protagonist)",
+      "lanyard": "lanyard in the given colour with a plain badge (`badge: \"#hex\"`, default off-white) (sculpted, skinned)",
+      "towel": "side towel tucked at the left hip (sculpted, skinned)",
+      "stole": "stole over both shoulders, its ends hanging to the thighs (sculpted, skinned)",
+      "apron": "bib apron to the knee with a neck loop and waist ties (sculpted, skinned)",
+      "suit": "suit jacket: lapels round a V, a shirt front in it (`shirt` colours the front, `tie` shows in it) (sculpted, torn version for the dead)",
+      "hat": "hat with a brim; `hatKind`: \"straw\" (default), \"flat\" (flat cap), \"beret\" — the hair shows below it",
+      "hijab": "hijab: the head covered but for the face, the cloth falling round the neck onto the chest",
+      "veil": "veil over the head, hanging down the back (nun, bride)"
+    },
+    "missing": {}
+  },
+  "jobs": [
+    {
+      "id": "ceo",
+      "label_vi": "CEO",
+      "label": "CEO",
+      "source": "H2-E019_ceo_zombie",
+      "look": "close-cropped auburn hair, dove-grey suit with an open collar, a silver fountain pen",
+      "items": {
+        "head": "auburn crop",
+        "garment": "dove-grey suit",
+        "signature": "silver fountain pen"
+      },
+      "cast": {
+        "hair": "crop",
+        "hairColor": "#7a3b22",
+        "suit": "#9a9ea6",
+        "shirt": "#ecece6",
+        "trousers": "#8d9199",
+        "shoes": "#2a2522"
+      },
+      "fit": "exact",
+      "missing": [],
+      "props": [
+        "fountain pen"
+      ]
+    },
+    {
+      "id": "intern",
+      "label_vi": "Thực tập sinh",
+      "label": "Intern",
+      "source": "H2-E020_intern_zombie",
+      "look": "shaggy brown hair, pale-blue anti-static smock, a green lanyard with a plain white badge",
+      "items": {
+        "head": "shaggy brown hair",
+        "garment": "pale-blue smock",
+        "signature": "green lanyard"
+      },
+      "cast": {
+        "hair": "shaggy",
+        "hairColor": "#5a4030",
+        "coat": "#a9c4d6",
+        "trousers": "#39404a",
+        "shoes": "#d8d8d2",
+        "lanyard": "#2f8f4e"
+      },
+      "fit": "exact",
+      "missing": [],
+      "props": []
+    },
+    {
+      "id": "unemployed",
+      "label_vi": "Thất nghiệp",
+      "label": "Unemployed",
+      "source": "H2-E030_unemployed_zombie",
+      "look": "short black hair, slate-blue work shirt, orange cube delivery backpack",
+      "items": {
+        "head": "short black hair",
+        "garment": "slate-blue work shirt",
+        "signature": "orange delivery backpack"
+      },
+      "cast": {
+        "hair": "crop",
+        "hairColor": "#1c1a19",
+        "shirt": "#4f6177",
+        "sleeves": "long",
+        "trousers": "#2f333a",
+        "backpack": "#d9702a",
+        "shoes": "#3a3530",
+        "pack": "cube"
+      },
+      "fit": "exact",
+      "missing": [],
+      "props": []
+    },
+    {
+      "id": "commando",
+      "label_vi": "Đặc nhiệm",
+      "label": "Special Forces Commando",
+      "source": "H2-E033_commando_zombie_part2",
+      "look": "olive helmet with black flip-up night goggles, charcoal combat shirt, tan chest rig",
+      "items": {
+        "head": "olive helmet with goggles",
+        "garment": "charcoal combat shirt",
+        "signature": "tan chest rig"
+      },
+      "cast": {
+        "helmet": "#4d5238",
+        "visor": false,
+        "goggles": "#16171a",
+        "shirt": "#3a3d42",
+        "sleeves": "long",
+        "vest": "#9b8662",
+        "trousers": "#34373c",
+        "shoes": "#2b2926"
+      },
+      "fit": "exact",
+      "missing": [],
+      "props": []
+    },
+    {
+      "id": "chef",
+      "label_vi": "Đầu bếp",
+      "label": "Chef",
+      "source": "H2-E035_chef_zombie",
+      "look": "shaved head, black chef's jacket, a white side towel tucked at the left hip",
+      "items": {
+        "head": "shaved head",
+        "garment": "black chef's jacket",
+        "signature": "white side towel"
+      },
+      "cast": {
+        "jacket": "#1f2023",
+        "trousers": "#2c2f35",
+        "shoes": "#1b1b1c",
+        "towel": "#f2f2ee"
+      },
+      "fit": "exact",
+      "missing": [],
+      "props": []
+    },
+    {
+      "id": "electrician",
+      "label_vi": "Thợ điện",
+      "label": "Electrician",
+      "source": "H2-E037_electrician_zombie",
+      "look": "white hard hat, orange work vest, tan canvas jacket; clean-shaven",
+      "items": {
+        "head": "white hard hat",
+        "garment": "tan canvas jacket",
+        "signature": "orange work vest"
+      },
+      "cast": {
+        "hardhat": "#e8e8e3",
+        "jacket": "#b89a6a",
+        "vest": "#e07b28",
+        "trousers": "#3b3f47",
+        "shoes": "#5d4737"
+      },
+      "fit": "exact",
+      "missing": [],
+      "props": []
+    },
+    {
+      "id": "farmer",
+      "label_vi": "Nông dân",
+      "label": "Farmer",
+      "source": "H2-E038_farmer_zombie",
+      "look": "faded olive-green cap, rust-brown work shirt with rolled sleeves, a steel-grey fuel tank on his back with a long black burner wand",
+      "items": {
+        "head": "olive cap",
+        "garment": "rust-brown work shirt, sleeves rolled",
+        "signature": "fuel tank with burner wand"
+      },
+      "cast": {
+        "cap": "#6d7350",
+        "shirt": "#9a4f2c",
+        "trousers": "#3d4a5c",
+        "backpack": "#7c838a",
+        "shoes": "#4a3a2c",
+        "pack": "tank"
+      },
+      "fit": "exact",
+      "missing": [],
+      "props": [
+        "burner wand"
+      ]
+    },
+    {
+      "id": "arms_dealer",
+      "label_vi": "Lái buôn vũ khí",
+      "label": "Arms Dealer",
+      "source": "H2-E039_arms-dealer_zombie",
+      "look": "head shaved close, short dark beard, a row of numbers tattooed on his left wrist, faded orange prison overalls with the sleeves rolled; from Day 0 the red armoury key",
+      "items": {
+        "head": "shaved head (the beard is dropped: protagonist rule)",
+        "garment": "faded orange prison overalls",
+        "signature": "red armoury key"
+      },
+      "cast": {
+        "overalls": "#cf7f45",
+        "shoes": "#d8d4cb"
+      },
+      "fit": "close",
+      "missing": [],
+      "props": [
+        "armoury key"
+      ]
+    },
+    {
+      "id": "navy_seal",
+      "label_vi": "Lính SEAL",
+      "label": "Navy SEAL",
+      "source": "H2-E040_navy-seal_citadel_zombie",
+      "look": "charcoal-grey combat uniform, helmet with a night-vision mount, plate carrier, a knife on the chest, a suppressed carbine",
+      "items": {
+        "head": "helmet with night-vision mount",
+        "garment": "charcoal combat uniform",
+        "signature": "plate carrier"
+      },
+      "cast": {
+        "helmet": "#3b3e42",
+        "visor": false,
+        "goggles": "#1d1f22",
+        "overalls": "#474a4f",
+        "sleeves": "long",
+        "vest": "#2e3135",
+        "shoes": "#26282b"
+      },
+      "fit": "close",
+      "missing": [],
+      "props": [
+        "carbine",
+        "knife"
+      ]
+    },
+    {
+      "id": "biker",
+      "label_vi": "Biker",
+      "label": "Outlaw Biker",
+      "source": "H2-E042_outlaw-biker_zombie",
+      "look": "shaggy dark-brown hair, black leather vest, dark-grey crossbow",
+      "items": {
+        "head": "shaggy dark-brown hair",
+        "garment": "black leather vest",
+        "signature": "crossbow"
+      },
+      "cast": {
+        "hair": "shaggy",
+        "hairColor": "#3a2a20",
+        "shirt": "#5a5d62",
+        "vest": "#17181a",
+        "trousers": "#2a2f3a",
+        "shoes": "#1f1c1a"
+      },
+      "fit": "exact",
+      "missing": [],
+      "props": [
+        "crossbow"
+      ]
+    },
+    {
+      "id": "sailor",
+      "label_vi": "Thủy thủ",
+      "label": "Sailor",
+      "source": "H2-E043_sailor-cruise_zombie",
+      "look": "short dark hair, navy coveralls, coil of white rope on one shoulder",
+      "items": {
+        "head": "short dark hair",
+        "garment": "navy coveralls",
+        "signature": "coil of white rope"
+      },
+      "cast": {
+        "hair": "crop",
+        "hairColor": "#2a2422",
+        "overalls": "#24344d",
+        "sleeves": "long",
+        "shoes": "#2b2926"
+      },
+      "fit": "exact",
+      "missing": [],
+      "props": [
+        "rope coil"
+      ]
+    },
+    {
+      "id": "architect",
+      "label_vi": "Sinh viên kiến trúc",
+      "label": "Architecture Student",
+      "source": "H2-E044_architecture-student-metro_zombie",
+      "look": "messy dark hair, thin-rimmed glasses, charcoal wool coat, mustard scarf, borrowed hi-vis vest, drawing tube across his back",
+      "items": {
+        "head": "messy dark hair",
+        "garment": "charcoal wool coat",
+        "signature": "mustard scarf"
+      },
+      "cast": {
+        "hair": "shaggy",
+        "hairColor": "#2b2523",
+        "coat": "#3f4146",
+        "trousers": "#2c2f36",
+        "shoes": "#3b2f27",
+        "glasses": "#2a2a2e",
+        "scarf": "#c9a227",
+        "backpack": "#3a3d42",
+        "pack": "tube"
+      },
+      "fit": "exact",
+      "missing": [],
+      "props": []
+    },
+    {
+      "id": "priest",
+      "label_vi": "Linh mục",
+      "label": "Parish Priest",
+      "source": "H2-E045_parish-priest-shrine_zombie",
+      "look": "short dark hair, black cassock, white clerical collar, purple stole on Day 0, a small oil stock in his pocket",
+      "items": {
+        "head": "short dark hair",
+        "garment": "black cassock",
+        "signature": "white clerical collar"
+      },
+      "cast": {
+        "hair": "crop",
+        "hairColor": "#2a2422",
+        "robe": "#17171a",
+        "trousers": "#17171a",
+        "shoes": "#141415",
+        "collar": "#f2f2ee"
+      },
+      "fit": "exact",
+      "missing": [],
+      "props": [],
+      "note": "the purple stole of Day 0: add `stole: \"#6b3a8c\"`"
+    },
+    {
+      "id": "machine",
+      "label_vi": "Cỗ máy",
+      "label": "Machine from the Future",
+      "source": "H2-SP01_machine_zombie",
+      "look": "short dark hair, charcoal-grey field jacket, the white shell showing where his skin tears",
+      "items": {
+        "head": "short dark hair",
+        "garment": "charcoal field jacket",
+        "signature": "white shell under torn skin"
+      },
+      "cast": {
+        "hair": "crop",
+        "hairColor": "#2a2422",
+        "jacket": "#45474b",
+        "trousers": "#2f3238",
+        "shoes": "#26282b"
+      },
+      "fit": "close",
+      "missing": [],
+      "props": []
+    },
+    {
+      "id": "riot_police",
+      "label_vi": "Cảnh sát cơ động",
+      "label": "Riot Police Officer",
+      "source": "H2-E046_riot-police-station_zombie",
+      "look": "short dark hair, black riot helmet with a clear visor and a white number, navy fire-resistant overalls, black body armour, forearm and shin guards, a long riot shield",
+      "items": {
+        "head": "black riot helmet with visor (no number: look rule)",
+        "garment": "navy overalls",
+        "signature": "black body armour + riot shield"
+      },
+      "cast": {
+        "helmet": "#1a1c1f",
+        "overalls": "#1f2a3d",
+        "sleeves": "long",
+        "vest": "#15171a",
+        "shield": true,
+        "shoes": "#1a1b1d"
+      },
+      "fit": "exact",
+      "missing": [],
+      "props": []
+    }
+  ],
+  "extras": [
+    {
+      "id": "office_worker",
+      "label_vi": "Nhân viên văn phòng",
+      "label": "Office worker",
+      "seen_in": "white shirtsleeves, loosened tie, office clothes (CEO, Unemployed, Navy SEAL)",
+      "cast": {
+        "hair": "crop",
+        "hairColor": "#4a3b30",
+        "shirt": "#e4e7ea",
+        "sleeves": "long",
+        "tie": "#7d2b2b",
+        "trousers": "#3a3f48",
+        "shoes": "#22262b"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "security_guard",
+      "label_vi": "Bảo vệ",
+      "label": "Security guard",
+      "seen_in": "dark security uniform, security jacket, radio (CEO, Unemployed, Sailor, Architecture Student)",
+      "cast": {
+        "cap": "#1b1d22",
+        "jacket": "#262a33",
+        "trousers": "#262a33",
+        "shoes": "#1c1d1f"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "store_staff",
+      "label_vi": "Nhân viên cửa hàng",
+      "label": "Store staff",
+      "seen_in": "blue store vest, steel-rimmed glasses (Electrician)",
+      "cast": {
+        "hair": "crop",
+        "hairColor": "#d9d9d4",
+        "shirt": "#d9dcdf",
+        "vest": "#2f5fa8",
+        "trousers": "#3b3f47",
+        "shoes": "#2b2926",
+        "glasses": "#8a8d92"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "lab_tech",
+      "label_vi": "Kỹ thuật viên phòng thí nghiệm",
+      "label": "Lab technician",
+      "seen_in": "white / teal lab coat, glasses (Intern, Commando, Navy SEAL)",
+      "cast": {
+        "hair": "bob",
+        "hairColor": "#1d1a19",
+        "coat": "#eef0ee",
+        "trousers": "#3a3f48",
+        "shoes": "#2b2926",
+        "glasses": "#2a2a2e"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "medic",
+      "label_vi": "Y tá, bác sĩ thú y",
+      "label": "Medic in scrubs",
+      "seen_in": "bottle-green vet scrubs, dark green paramedic uniform (Farmer, Unemployed)",
+      "cast": {
+        "hair": "curly_bun",
+        "hairColor": "#2a211c",
+        "overalls": "#2f6b4f",
+        "shoes": "#d8d8d2"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "inmate",
+      "label_vi": "Tù nhân",
+      "label": "Inmate",
+      "seen_in": "orange overalls (Arms Dealer)",
+      "cast": {
+        "hair": "swept_crop",
+        "hairColor": "#5a4a3a",
+        "overalls": "#d9792f",
+        "shoes": "#d8d4cb",
+        "beard": "#3a2f28"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "soldier",
+      "label_vi": "Lính",
+      "label": "Soldier",
+      "seen_in": "soldiers in camouflage (one solid colour here), grey uniforms and helmets (Navy SEAL, Commando)",
+      "cast": {
+        "helmet": "#4a4f3a",
+        "visor": false,
+        "overalls": "#5b6046",
+        "sleeves": "long",
+        "vest": "#3f4433",
+        "shoes": "#2b2926"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "police_officer",
+      "label_vi": "Cảnh sát",
+      "label": "Police officer",
+      "seen_in": "dark blue police jacket, peaked cap, dark blue-black officer's uniform (Parish Priest, Arms Dealer, Architecture Student)",
+      "cast": {
+        "jacket": "#24324a",
+        "trousers": "#1c2530",
+        "pistol": true,
+        "shoes": "#22262b",
+        "peakedCap": "#1a2233"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "teen_hoodie",
+      "label_vi": "Thiếu niên áo hoodie",
+      "label": "Teen in a hoodie",
+      "seen_in": "oversized blue hoodie, red backpack; white hoodie (Arms Dealer, CEO)",
+      "cast": {
+        "hair": "swept_crop",
+        "hairColor": "#5a4030",
+        "hoodie": "#3f6fae",
+        "trousers": "#2c3038",
+        "backpack": "#b23a30",
+        "shoes": "#d8d8d2"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "old_man",
+      "label_vi": "Ông cụ mũ lưỡi trai, áo len",
+      "label": "Old man in a flat cap and a cardigan",
+      "seen_in": "old man in a flat cap and a cardigan; navy cardigan, reading glasses on a cord (Navy SEAL, CEO, Commando)",
+      "cast": {
+        "hat": "#6b5a43",
+        "hatKind": "flat",
+        "hair": "crop",
+        "hairColor": "#e6e6e2",
+        "jacket": "#2c3854",
+        "trousers": "#4a4a44",
+        "shoes": "#3b2f27",
+        "glasses": "#6b5a3a"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "woman_coat",
+      "label_vi": "Phụ nữ áo khoác dài",
+      "label": "Woman in a wool coat",
+      "seen_in": "plum wool coat, lavender coat, moss-green wool coat, teal coat (Commando, Sailor, Machine)",
+      "cast": {
+        "hair": "curly_bun",
+        "hairColor": "#8a8d92",
+        "coat": "#6b3a55",
+        "trousers": "#2c2f36",
+        "shoes": "#2b2926"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "woman_dress",
+      "label_vi": "Phụ nữ váy dài",
+      "label": "Woman in a dress",
+      "seen_in": "sage-green bridesmaid dress, emerald evening dress, white wedding dress (Chef, Sailor)",
+      "cast": {
+        "hair": "bob",
+        "hairColor": "#6b5444",
+        "shoes": "#c9c5bb",
+        "dress": "#9bb59a"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "cook",
+      "label_vi": "Phụ bếp",
+      "label": "Cook",
+      "seen_in": "white chef's jacket, white aprons and caps, long blue apron (Chef, Intern, Commando, CEO)",
+      "cast": {
+        "hair": "crop",
+        "hairColor": "#2a2422",
+        "jacket": "#eceae4",
+        "trousers": "#33363c",
+        "shoes": "#1b1b1c",
+        "apron": "#3b5a8c"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "dock_worker",
+      "label_vi": "Công nhân áo cam",
+      "label": "Worker in orange",
+      "seen_in": "orange dock jacket, grey wool beanie, track workers in orange vests (Chef, Commando, Architecture Student)",
+      "cast": {
+        "shirt": "#4a4d52",
+        "vest": "#e07b28",
+        "trousers": "#33363c",
+        "shoes": "#4a3a2c",
+        "beanie": "#8a8d92"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "farmhand",
+      "label_vi": "Ông lão mũ rơm",
+      "label": "Old farmhand in a straw hat",
+      "seen_in": "white side-whiskers, a frayed straw hat, a denim-blue work jacket (Farmer)",
+      "cast": {
+        "hat": "#c9a25a",
+        "hatKind": "straw",
+        "hair": "crop",
+        "hairColor": "#e6e6e2",
+        "jacket": "#5a7fa6",
+        "trousers": "#4a4a44",
+        "shoes": "#4a3a2c"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "woman_hijab",
+      "label_vi": "Phụ nữ khăn trùm đầu",
+      "label": "Woman in a hijab",
+      "seen_in": "black hijab, yellow backpack, stethoscope round her neck (Architecture Student)",
+      "cast": {
+        "hijab": "#1a1a1c",
+        "shirt": "#7a8794",
+        "sleeves": "long",
+        "trousers": "#2c2f36",
+        "backpack": "#d8b21a",
+        "shoes": "#2b2926"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "nun",
+      "label_vi": "Nữ tu",
+      "label": "Nun",
+      "seen_in": "grey habit, white veil, sleeves rolled (Parish Priest)",
+      "cast": {
+        "veil": "#f0efe9",
+        "robe": "#8a8d92",
+        "shoes": "#2b2926"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "woman_ponytail",
+      "label_vi": "Phụ nữ tóc đuôi ngựa",
+      "label": "Woman with a ponytail",
+      "seen_in": "copper high ponytail, forest-green utility jacket, white medical satchel (Outlaw Biker)",
+      "cast": {
+        "hair": "ponytail",
+        "hairColor": "#b0522a",
+        "jacket": "#2f5d3a",
+        "trousers": "#2c2f36",
+        "shoes": "#3b2f27"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "woman_long_hair",
+      "label_vi": "Phụ nữ tóc dài",
+      "label": "Woman with long hair",
+      "seen_in": "black shoulder-length hair, thin silver glasses, moss-green wool coat (Machine)",
+      "cast": {
+        "hair": "long",
+        "hairColor": "#1c1a19",
+        "glasses": "#b8bcc4",
+        "coat": "#55633a",
+        "trousers": "#2c2f36",
+        "shoes": "#2b2926"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "woman_braid",
+      "label_vi": "Nữ thợ máy tóc bím",
+      "label": "Woman mechanic with a braid",
+      "seen_in": "black hair in a short braid, navy coveralls, black work gloves (Electrician)",
+      "cast": {
+        "hair": "braid",
+        "hairColor": "#1c1a19",
+        "overalls": "#24344d",
+        "sleeves": "long",
+        "shoes": "#2b2926"
+      },
+      "fit": "exact",
+      "missing": []
+    },
+    {
+      "id": "woman_beret",
+      "label_vi": "Phụ nữ mũ nồi",
+      "label": "Woman in a beret",
+      "seen_in": "red beret, camel coat, scarf round her wrist (Architecture Student)",
+      "cast": {
+        "hat": "#b23a30",
+        "hatKind": "beret",
+        "hair": "bob",
+        "hairColor": "#3a2a20",
+        "coat": "#b08a5a",
+        "trousers": "#2c2f36",
+        "shoes": "#3b2f27"
+      },
+      "fit": "exact",
+      "missing": []
+    }
+  ],
+  "hair": {
+    "about": "Hair for a figure WITHOUT headwear (rig D). One style per character per story, picked so two characters in one scene differ; any style takes `hairColor`. Under a brimmed `hat` the hair still shows, pressed flat at the crown; beanie, caps, helmets, hijab and veil hide it. The protagonist never has a beard (hair is free). Test stages: episodes/_h3_rig3_hair_m, _h3_rig3_hair_f, _h3_rig3_hair_l.",
+    "men": [
+      {
+        "id": "buzz",
+        "label_vi": "đầu đinh (cắt sát)",
+        "label": "buzz cut",
+        "suits": "soldier, guard, athlete, convict"
+      },
+      {
+        "id": "crop",
+        "label_vi": "tóc ngắn gọn",
+        "label": "short crop",
+        "suits": "anyone; the default"
+      },
+      {
+        "id": "side_part",
+        "label_vi": "rẽ ngôi lệch",
+        "label": "side parting",
+        "suits": "office worker, teacher, salesman"
+      },
+      {
+        "id": "slick_back",
+        "label_vi": "chải ngược ra sau",
+        "label": "combed back",
+        "suits": "CEO, lawyer, dealer, banker"
+      },
+      {
+        "id": "swept_crop",
+        "label_vi": "ngắn, mái hất",
+        "label": "swept crop",
+        "suits": "young man, officer"
+      },
+      {
+        "id": "curly_top",
+        "label_vi": "xoăn trên, hai bên cắt ngắn",
+        "label": "curly top, short sides",
+        "suits": "student, cook, mechanic"
+      },
+      {
+        "id": "shaggy",
+        "label_vi": "bù xù",
+        "label": "shaggy",
+        "suits": "drifter, artist, survivor weeks in"
+      },
+      {
+        "id": "receding",
+        "label_vi": "hói đỉnh, tóc quanh gáy",
+        "label": "receding, bald crown",
+        "suits": "older man, shopkeeper, janitor"
+      },
+      {
+        "id": "man_bun",
+        "label_vi": "buộc túm sau đầu",
+        "label": "tied back, small bun",
+        "suits": "chef, carpenter, barista"
+      }
+    ],
+    "women": [
+      {
+        "id": "pixie",
+        "label_vi": "tóc tém, mái lệch",
+        "label": "pixie cut",
+        "suits": "medic, pilot, engineer"
+      },
+      {
+        "id": "bob",
+        "label_vi": "tóc bob ngắn",
+        "label": "bob",
+        "suits": "anyone; the default"
+      },
+      {
+        "id": "lob",
+        "label_vi": "bob ngang cằm, có mái bằng",
+        "label": "chin-length bob with a fringe",
+        "suits": "clerk, teacher, journalist"
+      },
+      {
+        "id": "top_bun",
+        "label_vi": "búi cao trên đỉnh",
+        "label": "top bun",
+        "suits": "nurse, scientist, dancer"
+      },
+      {
+        "id": "curly_bun",
+        "label_vi": "búi thấp, xoăn (người lớn tuổi)",
+        "label": "low curly bun",
+        "suits": "older woman, librarian"
+      },
+      {
+        "id": "ponytail",
+        "label_vi": "đuôi ngựa",
+        "label": "ponytail",
+        "suits": "runner, cop, student"
+      },
+      {
+        "id": "braid",
+        "label_vi": "tết một bím sau lưng",
+        "label": "plait down the back",
+        "suits": "farmer, soldier, climber"
+      },
+      {
+        "id": "twin_braids",
+        "label_vi": "tết hai bím",
+        "label": "two plaits",
+        "suits": "young woman, villager"
+      },
+      {
+        "id": "long",
+        "label_vi": "dài, thẳng",
+        "label": "long, straight",
+        "suits": "anyone; reads feminine from behind"
+      },
+      {
+        "id": "long_wavy",
+        "label_vi": "dài, gợn sóng",
+        "label": "long, wavy",
+        "suits": "singer, mother, shop owner"
+      },
+      {
+        "id": "curly_cloud",
+        "label_vi": "xoăn bồng ngang cằm",
+        "label": "curly, full",
+        "suits": "student, DJ, doctor"
+      }
+    ]
+  }
+}

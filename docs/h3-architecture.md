@@ -1,0 +1,768 @@
+# H3 3D Production Engine Architecture
+
+H3 is a **pure-JSON, 3D real-time WebGL + HyperFrames** production pipeline completely isolated from H2 (`channel/h2/`, `pipeline/h2/`, `pipeline/build.mjs`, `pipeline/run.mjs` remain untouched).
+
+## Strict Isolation & Layout
+
+```
+channel/h3/
+  vendor/           Local self-contained Three.js r183 + GSAP 3.13 (zero CDN)
+  textures/common/  Shared 1024px AI hand-painted textures (walls, floors, wood, steel)
+  engine/
+    materials.js    Deterministic PRNG (mulberry32), texture loader, 4-step toon gradient, canvas decals
+    renderer.js     MSAA HalfFloat render target + Sobel Normal/Depth outline composer (ZERO grain)
+    colliders.js    Auto WorldColliders (surface/solid/door OBB) + capsule separation + limb clamping
+    rig.js          Style v4.1 3D articulated stick figure (2-spine, ankles, holster, surface-offset IK)
+    anim.js         Library of continuous kinematics, collapses, takedowns, blinks & zombie chomps
+    prefabs.js      Data-driven 3D architectural prefabs (walls, desks, benches, hinged/cell doors)
+    fx.js           Rain streaks, shedding droplets, muzzle flash, tracer, brass casings, smoke & puffs
+    director.js     Generic JSON timeline evaluator, path sampler, shot muzzle baker, camera & IK pass
+    cutaway.js      Cutaway camera: wild walls, lifted roof / storeys, lens presets (pure data — "Cutaway camera" below)
+    camera-kit.js   Camera kit: set-ups by name (sizes, two-shot, over-the-shoulder, pan / track, push-in, arc) + calm / accent
+    motion.js       Motion core 1: pose channels, the clip format, the generic sampler, blends, layer masks
+    motion-ik.js    Motion core 2: skeleton dimensions, FK, two-bone leg / arm IK, body-on-ground
+    motion-track.js Motion core 3: one actor's motion track — compile (root, gait phase, planted feet) + evaluate
+    motion-props.js Props placed by the motion core (the long gun both hands hold)
+    clips/          The clip library: gait.js (foot-space gaits baked to keys), human.js, zombie.js, index.js
+    index.js        High-level mountH3Scene() entrypoint
+
+pipeline/h3/
+  validate.mjs      Checks world/cast/scene JSON schemas, prefab types, camera continuity & audio stems (+ the camera gate)
+  cam-gate.mjs      Camera gate: a subject hidden behind a wall, the camera inside a wall, bad cut specs (plain node)
+  build.mjs         Copies H3 assets + JSON -> <ep>/video/, generates index.html & runs hyperframes check
+  snapshot.mjs      Renders PNG verification frames via hyperframes@0.8.156 (--browser-gpu)
+  render.mjs        Acquires GPU lock, runs segmented render (hyperframes@0.9.28) + -14 LUFS loudnorm
+  motion-check.mjs  Measures a motion-core stage in plain node: planted-foot drift, ground slide, floor, pops
+  motion-gauntlet.mjs  Writes the motion test stage episodes/_h3_motion_test/ (shot targets read off the tracks)
+  mocap-import.mjs  BVH motion capture -> clips (channel/h3/mocap/import.json -> engine/clips/mocap.js)
+
+episodes/<H3-EP>/   ONLY data (world.json, cast.json, scene.json, audio/, optional textures/) — NO JS
+```
+
+## Key Guarantees
+
+- **Zero Grain**: No post-process noise shader anywhere in `renderer.js`; crisp clean ink contours on hand-painted toon materials.
+- **Zero Mesh Clipping**:
+  1. Furniture/door prefabs (`booking_desk`, `holding_bench`, `cell_door`, `wall_box`) auto-register `WorldColliders`.
+  2. `solveArmIK(..., surfaceOffset = 0.08)` offsets hand grips radially away from target radius so hands never burrow into chests.
+  3. `enforceFigureColliders` clamps knees/ankles upward onto horizontal furniture (`surface`), enforces floor contact, and pushes bodies outside swinging door OBBs (`hinged`/`cell_door`) and solid obstacles.
+  4. `separateActorCapsules` maintains minimum horizontal separation between nearby actors.
+- **Zero Z-Fighting**: Mounted boards/glass/screens/papers keep `>= 6–25 mm` normal separation with zero overlapping box volumes; architectural walls and door frames use exact butt joints, enforced by `[COPLANAR_ZFIGHT]` in `pipeline/h3/validate.mjs`.
+- **Fast Multi-Episode Workflow**: Reuse shared `channel/h3/textures/` and `PREFAB_BUILDERS`; new episodes only require authoring `world.json`, `cast.json`, and `scene.json` + audio stems, then running:
+
+```powershell
+node pipeline/h3/validate.mjs episodes/H3-TEST-E046_custody
+node pipeline/h3/build.mjs episodes/H3-TEST-E046_custody
+node pipeline/h3/snapshot.mjs episodes/H3-TEST-E046_custody --at "1.5,8.5,13.5,18.5,23.0,39.77,48.90,59.85,70.0"
+node pipeline/h3/render.mjs episodes/H3-TEST-E046_custody
+```
+
+## Rig v3 look test, cinematic look, character viewer (2026-12-08, opt-in — the default path renders pixel-identical)
+
+- `engine/rig3.js` — `createFigure3`: same skeleton / joint names / pose API as `rig.js`; chosen with `cast.json → "rig": "a" | "b" | "c" | "d"` (top level or per actor). `d` = the owner's "stylized 3D" reference: soft lit surfaces, drawn expressive face (`richFace`), the dead with glowing eyes, hoodie / trousers / cap / backpack.
+- `engine/skinmesh.js` — one-piece skins for variant `d`: body and every garment are one smooth-blended distance-field surface each (surface nets, authored in an A-pose), the body is cut away under clothes, half-rotation helper joints (bones 12–15) keep shoulders and hips from collapsing.
+- `engine/cine.js` — cinematic composer, `world.json → "look": { "mode": "cine", tone, exposure, env, ao, bloom, dof, vignette }`; uses `vendor/addons/` (files copied from npm `three@0.187.0`).
+- `director.js` additions: rig dispatch, look switch, `world.outline` (ink strength 0..1), light `shadowRadius`, track action `"pose"` (explicit joint angles: `pose: { shR: [x, y, z], elR, hipL: […], kneeL, … }`); `prefabs.js`: `glow_orb`.
+- **Viewer** — `node pipeline/h3/viewer.mjs --open` (or `Mo H3 Viewer.bat`, or the `h3-viewer` launch config) → http://localhost:4318/viewer/ : orbit a figure, switch rig / outfit / expression / look, play a motion, drive single joints with sliders, tint the under-body pink to spot poke-through, save a PNG. Static and read-only.
+- Test stages: `episodes/_h3_rig3_looktest/` (old showcase cast), `episodes/_h3_rig3_d_cine/` (night, cine), `episodes/_h3_rig3_armpit/` (joint stress poses — run it after any body / garment change).
+- **Sculpted accessories (Blender)** — `pipeline/h3/blender/build_assets.py` builds cap, shoe (upper + sole), fist, the open hand shapes (`hand`, `hand_*` — one parametric builder, table `HAND_SHAPES`: bend + fan per finger, a thumb path), the claws (`claw`, `claw_reach`, `claw_limp`, table `CLAW_SHAPES`), backpack (pack + flap + strap), hood (hood + collar, rigid on the upper chest — the fallback) and the skinned hoodie (below) and writes `channel/h3/models/*.glb` in rig coordinates: `"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python pipeline/h3/blender/build_assets.py -- channel/h3/models [names…]` (names = only those assets). Soft parts are unions of simple closed shapes fused by a voxel remesh (`fuse()`, `keep` < 1 thins the result), then touched up per vertex (`sculpt()`): the script is the only source, no hand edits. `shade_creases()` bakes drawn-in crease shading into a part as vertex colours (`COLOR_0`; today the fist — the gaps between its fingers); `assets.js` keeps that attribute and `rigAssetMeshes(name, (part, hasColor) => …)` lets the rig pick a vertex-colour material for it. `engine/assets.js` loads them (`await preloadRigAssets()` — the director does it when a cast uses rig `d`); a part that is not loaded falls back to the procedural shape, and with `hood.glb` loaded the hoodie skin leaves its own hood lump out (`skinGeometry(…, { hood: false })`). `build.mjs` copies `models/` into the composition. Close-up stage: `episodes/_h3_rig3_assets/`; hood / pack from behind in the stress poses: `episodes/_h3_rig3_hoodback/`.
+- **Hands (variant D)** — every hand joint carries a base hand plus whichever other shapes are loaded; `fig.setHands()` shows one. `cast.json` actor `"hands": "<shape>" | { "L": …, "R": … }` sets the default, a track segment's `"hands"` overrides it for that segment. A shape that is not loaded falls back to the base hand; the swap is instant (no finger animation).
+
+  | shape | the living — use | | shape | the dead — use |
+  |---|---|---|---|---|
+  | `fist` (base) | standing, fighting | | `claw` (base) | walking, clawing |
+  | `open` | relaxed, walking, talking | | `reach` | lunge, grab: fingers thrown wide |
+  | `flat` | stop, push, a hand on a door | | `limp` | a body that is down — automatic with `dead_closed` |
+  | `spread` | fright, surrender, "wait" | | | |
+  | `point` | pointing | | | |
+  | `thumb` | thumbs-up | | | |
+  | `two` | "two", a V | | | |
+  | `grip` | a thick handle (bat, bar, rail) | | | |
+  | `pinch` | a small thing between thumb and index | | | |
+  | `trigger` | the pistol hand — automatic for the hand with the drawn pistol (the gun is seated in it: `fig.pistolGrip`) | | | |
+  | `cup` | carrying, receiving, offering | | | |
+  | `grab` | snatching, catching an edge, climbing | | | |
+
+  The shield hand stays a fist. **Wrists**: pose keys `wristL` / `wristR` = `[x, y, z]` rad on the hand joint (`fig.setWrists()`): `y` turns the palm about the forearm, `z` bends the hand toward its palm / its back (left hand: + = back), `x` tilts it sideways; the wrist of every hand asset is a ball, so nothing opens. Examples in `episodes/_h3_rig3_hands/scene.json` (stop = `wristL: [0, -1.57, 1.2]`, `wristR: [0, 1.57, -1.2]` with `flat`). **Loading**: the director loads only what a production names — `rigAssetsFor(cast, scene)` = base set + the shapes in cast / track `hands` + `hand_trigger` for an armed actor + `claw_limp` for the dead (the viewer loads everything). Sources: `HAND_SHAPES` / `CLAW_SHAPES` tables in `build_assets.py` (a new shape = one table entry + its name in `assets.js`). The hoodie sleeve gathers into a cuff over its last centimetres (`skinmesh.js`, `gather`). Viewer: "Bàn tay" + wrist sliders. Test stage: `episodes/_h3_rig3_hands/` (every shape, claws, pistol hand, wrists).
+- **Skinned hoodie with cloth folds (variant D, 2026-12-09)** — `hoodie.glb` is the WHOLE hoodie as one surface: `build_assets.py build_hoodie()` runs `pipeline/h3/blender/export_skin_base.mjs` (node: the engine's own field-made hoodie without its hood lump, A-pose, 5 mm grid — `skinGeometry(…, { hood: false, h: 0.005 })`), fuses the sculpted hood onto it (`hood_mesh(0)` + a filler under the cushion's edge, seam relaxed), mirrors it (`mirror_x`), models the cloth in sleeve coordinates (`arm_frame`: along / radius / angle) — cuff and hem bands with the fabric stacking above them, three tilted forearm folds, elbow creases + bag, tension folds out of the armpit, two flank folds, each a `fold()` ridge + valley of ≤ 5 mm, all functions of |x| so left = right — thins it (collapse, seam kept dense), bakes crease shading (`shade_creases(blur=2)`) and writes attribute `_RIGID` (1 on the hood and collar). **No weights in the file**: `skinmesh.js skinAssetGeometry(vk, V, name, geo)` skins it with the SAME weight function as the body and the field-made garments, read at each vertex, so it moves with them exactly; the `_rigid` share of a vertex follows the upper chest only (the hood never twists with the neck). `rig3.js`: variant `d` + asset loaded → this mesh (vertex-colour cloth material) and no separate hood; otherwise the old path (field-made hoodie + rigid `hood.glb`, or the hood lump) — verified pixel-identical with the file removed. `assets.js` `GARMENT_ASSETS`: `hoodie` + `hood` are loaded only for a cast that wears a hoodie. Needs `node` on PATH when building. The body under it is unchanged (still cut away under the garment). Another garment the same way = a base in `export_skin_base.mjs`, a builder, a `GARMENT_ASSETS` entry and its branch in `rig3.js`.
+- **Skinned tee, coat and trousers (variant D, the living, 2026-12-09)** — `tee.glb`, `coat.glb`, `trousers.glb`, built the same way (`build_tee` / `build_coat` / `build_trousers`, shared `skin_base()` + `finish_garment()`), skinned by `skinAssetGeometry`; `rig3.js` `sculpted(asset, colour, torn)` picks them for rig `d` when loaded and the clothes are not torn — **the dead keep the engine's torn garments**, and a missing file = the field-made garment (verified against the old snapshots with the files removed). Their bases are the `sculpt` variants of the engine's fields (`skinGeometry(…, { sculpt: true, h: 0.004 })`, never drawn at run time — too fine for the 12.5 mm grid): every opening is **hollow** behind a 1 cm rim, 16–30 mm deep (`mouth()`: tee sleeve mouths + hem, coat cuffs + hem, trouser cuffs), cut almost square (the rim must stay thicker than a grid cell; Blender rolls the lip); the **coat's skirt is one tube around both thighs** (a stadium section following the A-pose legs, narrowing into the waist — the field-made coat is a tongue between the legs) and the coat has a **stand collar** with a V at the front. Blender: `mirror_x`, folds on outward-facing cloth only (`limb_out` / `trunk_out`, so the inside of an opening is never pushed), lips smoothed, collapse with the rims kept dense, `shade_creases`, then **the inside of every opening darkened** (`in_mouth` → vertex colour × 0.14) — and `softMat`'s rim light is switched off where the baked colour is that dark (`rimK`, below every other asset's shading, so nothing else changed). Folds: tee = hanging folds toward the hem, flank folds, armpit fan, sleeve and hem stitch lines, a low neck band; coat = two winding forearm folds, elbow creases + bag, waist fold, skirt flutes, back vent, turned hems, the front closing as a soft step (the wearer's left side over the right: the ONE deliberate asymmetry, 2.8 mm) and `_RIGID` on the collar; trousers = stacking above the cuff, knee hollow + kneecap bag, a thigh fold, crotch fan, seat fold (ridges only below y 0.83, so nothing pushes through a shirt or hoodie hem; the waist is untouched). `GARMENT_ASSETS`: `shirt → tee`, `overalls → tee + trousers`, `coat`, `trousers`, loaded for the living only. Test stage `episodes/_h3_rig3_garments` (tee + coat figure, six poses; `snaps_before` = the field-made garments).
+- **Four more garment blocks (variant D, 2026-12-09, owner: "cả bốn khối áo")** — cast keys: `jacket: "#hex"` (the coat cut at the hip: suit / chef's / work jacket, cardigan), `robe: "#hex"` (the coat down to the ankles: cassock, greatcoat), `sleeves: "long"` on a `shirt` (sleeves to the wrist) and on `overalls` (then ONE piece from a stand collar to the ankles, a coverall, instead of tee + trousers in one colour). `skinmesh.js` kinds `jacket`, `robe` (always one tube around both legs), `shirtlong`, `coverall` exist both as run-time fields (the fallback, and the torn jacket / robe of the dead) and as `sculpt` bases; `jacket.glb`, `robe.glb`, `shirtlong.glb`, `coverall.glb` come from `build_coat(name, hem, skirt, flute, vent)`, `build_tee(name, long=True)` and `build_coverall()` (shared `long_sleeve()`, `leg_folds()`, `stand_collar()`, `top_inside()`); `assets.js` `LONG_SLEEVE_ASSETS`. The dead: `sleeves: "long"` is ignored (torn tee, torn tee + trousers). Variants A–C draw a jacket or robe as their one coat; the old rig (v2) does not know these keys. Do not wear a shirt under a coat / jacket / robe (same offset, the surfaces would fight); a `vest` goes over any of them. The robe follows each leg by the body's own weights, so in a long stride it wraps the front leg and pulls taut behind; taut cloth keeps the normals of its rest shape and would glow in the rim light, so the robe's skirt carries a rim mask: `softMat` multiplies the rim by the baked colour's ALPHA (`finish_garment(rim=…)`, 0.15 below the hip of the robe, 1 everywhere else and on every other asset). A per-pixel test of the surface against its shading normal was tried first and drew dark hatching in the hoodie's armpit. An attempt to skin the skirt as a tent between the legs let the knee push through it and was dropped. Test stage `episodes/_h3_rig3_blocks` (four figures, six poses + the dead).
+- **Identity items (variant D, 2026-12-09, owner: "Làm nhóm này")** — what tells one figure from the next. In `rig3.js`, drawn by code: `hair: "shaggy"` (a mop with an uneven fringe and locks lying off it); `helmet` + `visor: false` (a combat helmet: the riot visor is left out) + `goggles: "#hex"` (strap and two lenses pushed up above the brow); `hardhat: "#hex"` (a level shell with a brim all round); `glasses: "#hex"` — drawn ON the rich face (`richFace(expr, isZombie, glasses)`), because the face slides toward the camera and a 3-D frame would stay behind (the living only); `collar: "#hex"` (clerical collar: a band inside the stand collar, rigid on the upper chest). Sculpted (`build_assets.py`): `scarf.glb` (`scarf: "#hex"`: wound once round the neck, one end on the left of the chest, laid on the coat's own surface by ray casts, skinned by `skinAssetGeometry`, the winding `_RIGID` — over a coat, jacket, robe, coverall or shirt, not over a hoodie) and three more things for the back, chosen with `pack: "cube" | "tank" | "tube"` next to `backpack: "#hex"` (`pack_cube.glb` a delivery box, `pack_tank.glb` a tank on a frame, `pack_tube.glb` a drawing tube on one sash; parts `pack` / `flap` / `strap` like the backpack, shared `pack_straps()`; not loaded = the backpack). `assets.js` `PACK_ASSETS`; scarf and pack variants are loaded only for a cast that names them. Also: the coat's skirt now carries the rim mask too (0.35). Test stage `episodes/_h3_rig3_identity` (five wardrobe entries, five poses).
+- **The rest of the wardrobe + fixes (variant D, 2026-12-09, owner: "làm tiếp các món còn thiếu và khắc phục các điểm còn yếu")** — New cast keys. By code in `rig3.js`: `beanie: "#hex"` (+ `bobble: "#hex"`), `peakedCap: "#hex"` (band, flat crown, dark peak), `beard: "#hex"` (a shell round the jaw; side characters only — a beard DRAWN on the face read as a grin and was dropped). Garment `dress: "#hex"` (`skinmesh.js` kind `dress`: short sleeves, no collar, the robe's tube skirt to mid-calf; `dress.glb` from `build_coat(…, dress=True)`). Cloth worn over a garment, sculpted and skinned like the scarf (`rig3.js` `worn()`, `assets.js` `WORN_ASSETS`; the dead wear the same pieces dulled): `lanyard: "#hex"` (+ `badge`; GLB parts `band`, `badge`), `towel` (side towel at the left hip), `stole` (over both shoulders, ends to the thighs), `apron` (bib, skirt to the knee, neck loop, waist ties) — built with `surface()` / `band_on()` / `sheet_on()` in `build_assets.py`: every piece is pressed onto the garment base it belongs on (nearest points, ray casts), so it sits on the cloth and gets its weights. Fixes: shaggy hair = locks lying along the head (not spikes); `goggles` = night-vision tubes flipped up on a mount; glasses also on the dead (askew) and on the simple faces of variants A–C; **pack straps are skinned**: `strap_part()` presses the old guide lines onto the coat's own surface in the A-pose (`band_on`) and writes the part `strap` in the SKIN's coordinates with `_RIGID` (the back end stays with the pack) — the pack and flap stay upper-chest local — so a raised arm lifts the straps; simply skinning the old rigid straps sank them into the cloth and was dropped; the delivery box is no wider than the back; the rim mask of coat / robe / dress skirts now covers only the strip between the legs (their sides keep the rim); under a robe or dress the body's legs are not drawn above the hem (a raised knee pushed a bare leg through a dress). `pipeline/h3/build.mjs` copies only the models the cast and scene load (`rigAssetsFor`), not the whole folder. Test stages `episodes/_h3_rig3_worn`, `episodes/_h3_rig3_heads`.
+- **Last wardrobe round (variant D, 2026-12-09, owner: "làm tiếp các điểm chưa được sửa và năm món còn lại")** — **Free skirts**: robe, dress and the sculpted coat carry `_SKIRT` (below the hip): `skinmesh.js` `skirtWeights` blends the two legs across the body (each leg's own side follows it, the 14 cm between them span as a tent), follows the knee's bend by 45 % and lets the back hang a little from the seat — the long stride no longer wraps the front leg like a trouser leg. To make that safe nothing is drawn inside such a skirt: body cover `skirt` (legs gone above the hem) and the trousers lose every triangle above the hem (`rig3.js` `freeSkirt`, `garmentHems()`; field-made trousers get `opts.under`). The dead's and the fallback coat stay the old tongue and keep the legs. **Layering**: an outer garment (hoodie, coat, jacket, robe, suit) hides the shirt — the shirt is not drawn, so the two no longer flicker; a tie shows on a shirt or in a suit's V only. **Suit** (`suit: "#hex"` + `shirt` for the front, `tie` optional): `skinmesh.js` kind `suit` (the jacket without stand collar), `suit.glb` = part `suit` (lapels round a V down to a button point, modelled as relief, the closing below it) + part `front` (the shirt in the V, laid on the base by `sheet_on`), coloured by `sculpted(…, others)`. **Scarf over a hoodie**: `scarf_hoodie.glb`, the same builder with a wider winding over the hood's rolled collar, picked automatically. **Headwear / hair by code**: `hat: "#hex"` + `hatKind: "straw" | "flat" | "beret"` (the hair shows below it), `hijab`, `veil`, `hair: "ponytail" | "braid" | "long"`; the beard shell is thinner. **The dead**: torn hoodie (the engine's own, hem in teeth, stained) and torn vest (lower edge in teeth). A missing variable scope made every figure fail silently once — a syntax check is not enough, look at the frames.
+- **Zombie skin (variant D, owner 2026-12-09: "da tay da mặt nên hơi xanh green")** — the dead's face and hands are grey-green, the body stays dark grey: `rig3.js` variant `zSkin` (hands, material `zskin_d`) and the base + grey blotches of `zombieHeadTexture`. Other variants unchanged.
+- **Weak-spot round (variant D, 2026-12-09, owner: "nếu còn thì phải sửa đổi, khắc phục cho hợp lý")** — supersedes the "nothing is drawn inside a free skirt" part of the round above. **Skirts**: a garment's `_SKIRT` share is skinned to eight helper bones (`rig3.js` `skirtBones`, bones 16–23 of the A-pose skeleton; `skinmesh.js` `skirtWeights`): per leg a FRONT panel that follows the thigh only as far as it points forward and a BACK panel that follows it only as far as it points back (and a thigh raised past ~30° more and more, so a seated figure's skirt lies under it), each with a lower bone below the knee that hangs straight down in the pelvis' frame unless the shin pushes it its own way; no twist. Front / back blend by the direction from the leg's axis (both faces of a hem's lip get the same weights), the two legs blend between their inner faces. Legs and trousers inside are drawn whole again, with `softMat` option `sink` (their part above the hem is drawn 10 cm deeper than it is, so the cloth wins where a bend lets them touch). A raised knee now lifts the front of the skirt and the cloth falls from the knee; the foot stays on its leg. **Hair tails**: `sweepGeometry` (a tube swept along points) — the ponytail is one lock that swells behind its tie and runs to a point, the plait three strands woven in figures of eight, each with a tie ring. **What hangs from the head** (`hangOn(pivot, follow, gravity, away)`): the lengths of long hair, the tail, the plait, a veil's fall and a hijab's drape sit in a group that undoes `follow` of the head's turn against the upper chest and leans by `gravity` toward the real down — a pure function of the pose (seekable), a tail is kept out of the skull by `away`. Hats stay rigid on the head (they are). **Suit lapels**: `suit.glb` gets a third part `lapel` — two flaps of the suit's cloth laid on the chest (`sheet_on`, 6.5 mm thick, a notch below the collar, underside and edge walls darker), instead of relief in the main surface; `rig3.js` colours `front` with the shirt, every other part with the suit. **The dead's hoodie**: left sleeve torn off below the elbow, right one in rags above the wrist (`skinmesh.js` `tornSleeve`; the body shows as far as the rags end). **Straps**: the weights of a `*_strap` part are evened out along the band (14 rounds toward the neighbours' mean), so it bends as one strip over the shoulder. **Folds that follow the pose**: `skinmesh.js` `addBendFolds` gives every garment four morph targets (`BEND_TARGETS` elbowL, elbowR, kneeL, kneeR: ridges of gathered cloth on the inside of the joint, with normal deltas); a watcher object under the root sets their weights from the joint angles on every frame. The baked folds stay as the rest state. **Old rig**: `rig.js` `castForV2` maps every item rig v2 does not know to the nearest one it has (robe / jacket / suit / dress -> coat, hoodie -> shirt, hardhat -> helmet, cap / hat / beanie -> peakedCap, hijab / veil -> a bob in the cloth's colour, braid -> ponytail, long -> bob, shaggy -> swept_crop); a cast of its own items comes back untouched, so the default stage is unchanged. **Model size**: `build_assets.py` `pack_glb` rewrites every exported GLB compact (KHR_mesh_quantization: 16-bit positions with scale + offset on the node, x symmetric about 0; 8-bit normals and shading; 16-bit indices) — about a third smaller with no visible change; `assets.js` `floatAttribute` turns the attributes back into floats before anything else reads them (`H3_NO_PACK=1` keeps the raw export). Test stages: `_h3_rig3_skirt` (stride, knee up, seated, kick, heel back, legs apart), `_h3_rig3_hang` (nod, look up, turn, tilt, bow), `_h3_rig3_bend` (elbows, knees, arms forward), `_h3_rig3_v2map` (new items on the old rig). Lesson again: a patch written through a shell heredoc turned `\\n` inside a JS string into a real line break and every frame came out blank — `shoot.sh` in the scratchpad now checks the syntax as a module and flags blank frames before anything is looked at.
+- **Hair round (variant D, 2026-12-09, owner: "Tạo phương án, sửa đổi khắc phục các điểm yếu còn lại" + hair for characters without headwear)** — supersedes the hair-tail, long-hair and veil parts of the weak-spot round above. **`hair3.js`** (new module, rig3.js `addHeadwear` asks it first): every style is ONE closed shell with a real thickness (`shellGeometry`: rows from the crown down a meridian to `end(pf)`, an outer and an inner wall joined at the tip; past `dep` the shell leaves the head and hangs, with `out(pf, h)` for flare / lying on the back / waves and `ridge(pf, u, h)` for strands, partings, curls). What hangs bends with the pose without a seam: each vertex turns about the head centre by its own share (`hangW`, 0 on the head → 1 at the tips) of the `hangOn` group's turn (`bendShell`, 20 slerp levels, positions and normals rewritten when the turn changes) — turning about the head centre keeps every point's distance to it, so a length can never pass through the head. Tails and plaits are tubes bound to a centre line (`tailRest`: each vertex keeps its point and its place in that point's frame); `bendTail` rebuilds the line on every pose — the follow-only turn of `hangOn`, then each segment turned toward the real down by k (kRoot at the tie → kTip by 60 % of the length) — and pushes a point back out where it would come nearer the head centre than 1.08 R + its radius (or its rest distance), keeping segment lengths: a ponytail drapes over the crown in a deep bow, a plait wraps round the back of the head. Pure functions of the pose (seekable). Styles (`HAIR_STYLES`): men buzz (its colour mixed a little toward the skin) · side_part (parting groove, volume to one side) · slick_back (comb lines, high hairline) · curly_top (curl bumps, short sides) · receding (bald crown: a band that loses its thickness where it runs out) · man_bun; women pixie · top_bun · ponytail · braid · twin_braids · lob (straight fringe, chin length) · long · long_wavy · curly_cloud. Short men's cuts taper to a soft point at the nape; long styles keep the cheeks clear (`faceLine`: the face slides up to ~45° round the head toward the camera). Under a brimmed `hat` the crown is pressed to the hat's radius. The older caps (crop, swept_crop, shaggy, bob, curly_bun, messy_zombie) stay in rig3.js; `sweepGeometry` and the old ponytail / braid / long code are gone. **Veil** = a hair3 shell too (`buildVeil3`: crown, shoulders at the sides, shoulder blades behind, soft folds widening to the hem). Rig v2 maps every new style to its nearest cap (`rig.js` `V2_NEAREST_HAIR`). Catalogue with Vietnamese labels and who each suits: `channel/h3/wardrobe.json` `hair` (v6). **Skirt insides** (`build_assets.py` `finish_garment` with `skirt`): where a garment hangs as a skirt, the inside is one even moderate shade over the whole inner wall, chosen by the normal (`trunk_out`), instead of the opening's dark strip that ended in a ragged line a few cm up — coat, robe, dress rebuilt. **More pose folds**: `BEND_TARGETS` adds shoulderL / shoulderR (arm lifted: ridges across the top of the shoulder), hipL / hipR (thigh forward: ridges across the fold of the hip, not under a free skirt) and waist (lower spine bent forward: rolls across the belly) — nine morph targets; rig3.js' watcher drives them from the arm's lift, the thigh's forward swing and the spine's forward bend. Test stages: `_h3_rig3_hair_m`, `_h3_rig3_hair_f`, `_h3_rig3_hair_l` (front, 3/4, side, back, nod, look up, bow, deep bow, head turned), `_h3_rig3_folds2` (arms up, seated, bow, arms forward).
+- **Last two weak spots (2026-12-09, owner: "tiếp tục khắc phục các điểm còn yếu")** — **Heel kicked back under a long skirt**: `rig3.js` `skirtDir` let every lower skirt bone hang at least ~20° below level, so with the shin swung back and up (heel to the seat, a running stride) the back panel stood off as a wedge and the calf came out through its top. The BACK lower bone now follows the shin while it swings back, drooping only a little (its limit rises from −0.35 to +0.12 as the shin goes back): the cloth lies on the calf and the hem ends near the ankle; the front panel still hangs from the knee, so a tent of cloth spans between them. Stride, raised knee and seat are unchanged. **Rig v2 headwear and long skirts**: `rig.js` `castForV2` no longer swaps a v3 item for a different v2 one — it sets internal keys no v2 cast uses (`v2hat` {straw, flat, beret}, `v2cap`, `v2beanie` (+ bobble), `v2hardhat`, `v2hijab`, `v2veil`, `v2skirt`) and `createFigure` draws each in v2's simple shapes: straw hat (crown + wide brim), flat cap (low crown that clears the short hair + a darker peak), beret (a tilted disc), baseball cap (dome + bill), beanie (dome + rolled band), hard hat (dome + brim), hijab (the head covered round the face + a drape round the neck), veil (the same wrap, shorter, + a fall down the back), and an A-line skirt from the hips for a robe (long) or a dress (to mid-shin) under v2's coat. A cast of v2's own items still comes back untouched — default stage identical. Stage `_h3_rig3_v2map` now has all of them (priest, nun, hijab, straw hat, beret, flat cap, hard hat, beanie, cap, dress).
+- **Weak-spot round 3 (2026-12-09, owner: "tiếp tục khắc phục các điểm còn yếu")** — **Skirt kick folds**: `skinmesh.js` `BEND_TARGETS` adds `skirtKickL` / `skirtKickR` (eleven targets): on a free skirt's `_skirt` share below the knee, pleats down the flanks (pushed sideways only — the underside of a rolled hem faces down) plus a sag of the hem where the cloth is shared between the hanging front and the lifted back panel (`4·wF·(1−wF)` squared, so a vertex of the front alone never drops below the hem); rig3.js' watcher drives them from how far the shin points back seen from the pelvis. The cloth between knee and heel now falls in folds with a curved lower edge instead of one flat triangle. **Rig v2 accessories**: `castForV2` maps glasses, backpack (+ `pack` cube / tank / tube), scarf, lanyard + badge, apron, towel and stole to internal keys (`v2glasses` … `v2stole`) and `createFigure` draws them in v2's simple shapes (rims on the face decal's eyes, askew on the dead; pack + straps; scarf ring + end; cords + badge; bib + skirt panel; towel at the hip; stole band + two strips; dulled on the dead). **Rig v2 skirt**: four pieces — FRONT and BACK halves that fold at knee depth (above it the cloth turns over the thigh, below it it hangs from that ring, turned only as far as the shin needs, down to ONE level hem), each turn the least that keeps both legs inside (bisection over points along thighs and shins, per frame in `updateMatrix`, so seekable), plus two side pieces a little inside them that hang straight and fill the side gap. Stride, raised knee, seat, heel kicked back, straight leg forward: no leg passes through, the cloth lies over a raised knee and falls from it. Stage `_h3_rig3_v2acc` (accessory wearers on the old rig, skirt pose set).
+- **Weak-spot round 4 (2026-12-09, owner: "khắc phục các điểm còn yếu")** — **Rig v2 skirt as one surface**: the four pieces are replaced by ONE cone (32 round × 20 down) reshaped every frame from two turn pairs — the FRONT (t over the thigh, tl below knee depth, level hem) and the BACK, each the least that keeps the legs inside (same bisection) — and each vertex takes the front pair, the back pair or a blend by its direction round the axis (smoothstep of cos φ). The flanks run smoothly from front to back: no side pieces, no gap, no straight inner panel in a wide stride, no facets. **Rig v2 hanging accessories**: `hang(parent, hinge, parts, {out, push})` — a group at the hinge that turns its down toward the real down every frame, never into the body (`out`: front items swing only forward, a hip towel only outward) and, for the apron, at least as far as the thighs push it (least forward angle that keeps each thigh / shin point behind the panel). Scarf end, lanyard + badge and the two stole strips hang free of a bowed chest; the apron lies over a raised thigh or a lap. Stage `_h3_rig3_v2bend` (accessories on the old rig, head / bow pose set).
+- **Wardrobe table (2026-12-09, owner: build the wardrobe from blocks, the table first)** — `channel/h3/wardrobe.json`: `jobs` (the protagonist of every job that has an episode — `look` = the locked script's words, `source` = its folder) and `extras` (stock side characters that recur in the scripts), each as `items` (head · main garment · signature item, rule 5.9), a rig-D `cast` entry made of EXISTING blocks only, `fit` (`exact` | `close` | `stand_in`) and `missing` (ids of `blocks.missing`: the garments, headwear, hair and neck / face / back items rig D cannot draw yet, each with its stand-in). `python pipeline/h3/wardrobe_sheet.py` checks the table, writes the stage `episodes/_h3_wardrobe`, renders it and composes `wardrobe_jobs.jpg` + `wardrobe_extras.jpg` (figure, name, fit, missing blocks) and prints the gap list, most wanted block first (`--no-render` = checks + list only). The viewer lists every entry after its own presets (`Nghề · …`, `Phụ · …`, `*` = a block is missing). A new job = one entry from its script look; a new block = remove its id from `blocks.missing`, add it to `blocks.have`, update the entries that waited for it. Hand props (crossbow, rope, pen …) are named in `props` but are not wardrobe.
+- **Polishing with the live Blender MCP server (`blender` tools, 2026-12-08)** — the loop that works: edit `build_assets.py` → headless run into a scratch folder → import the GLBs into the open Blender next to a reference mannequin (the engine's own skins exported as OBJ: `skinGeometry` runs in plain node) → `look` / `measure check` → engine stages. The server's guarded exec policy has no file access, so the script cannot be run inside the live Blender; nothing is modelled by hand there.
+
+## Motion core (2026-12-09, opt-in — actors without a `motion` block run the old `eval*` actions, pixel-identical)
+
+One clip format, one sampler, one crossfade, body layers and analytic correctors replace "one hand-written `eval*` function per
+scene + one hand-coded blend per action pair". Everything is a pure function of `(track, t)`: a track is compiled once from the
+scene JSON (tables at 120 Hz) and never changes, so HyperFrames can seek any frame in any order. No simulation, no `Math.random`.
+
+**Files** — `engine/motion.js` (channels, clips, sampler, blends, masks) · `engine/motion-ik.js` (dimensions, FK, IK, ground) ·
+`engine/motion-track.js` (`compileTrack` / `evalTrack` / `applyTrackResult`, `compileSceneTracks`, `trackEvents`) ·
+`engine/motion-props.js` (long gun) · `engine/clips/*.js` (the library). All of it runs in plain node (no DOM).
+
+**Pose channels** = the rig's pose state (Euler XYZ per joint, hinges as numbers — the keys of `neutralPoseState`) plus `wristL` /
+`wristR`, the weapon frame `wpnPos` / `wpnRot` (chest space, +z = barrel) and three weights: `wpnK` (right arm follows the weapon
+frame), `suppK` (left hand on the weapon), `groundK` (0 = the feet carry the body, 1 = the body rests on the ground). Inside a clip
+channels are interpolated one by one (like f-curves); between clips and layers poses are blended as quaternions (shortest arc).
+
+**Clip format** (`defineClip`, data only — see the comment block in `motion.js`):
+
+```js
+{ name, label, kind: "cycle" | "oneshot" | "pose" | "additive", dur, mask,
+  stride, backward,                       // cycle: metres per cycle at height 1 -> phase = distance / stride (feet never skate)
+  base: { ...pose },                      // what every channel starts from (default: the rest pose)
+  keys: [{ u: 0..1, ease, pose: { shL: [x, y, z], elL, pelvisPos: [...], … } }],
+                                          // a key lists only the channels it sets: channels are keyed independently, so shifting
+                                          // a key in u gives overlap. ease = how the channel ARRIVES: "spline" (default) |
+                                          // "linear" | "inOut" | "in" | "out" | "back" (overshoot) | "hold"
+  contacts: { L: [[u0, u1]], R: [...] },  // flat-foot intervals: the foot is pinned to the ground there
+  root: [{ u, z, x, yaw, ease }],         // one-shot root motion in the actor's frame (z = forward)
+  events: [{ u, name }],                  // named moments (unholster, leap, hit_ground, step_L …) -> `trackEvents(track)` for foley
+  expr: [[u, "bite_open"], …], hands: [[u, "reach"], …] }   // face + hand shapes from u on
+```
+
+Gaits are written in **foot space** (`clips/gait.js bakeGait`: where each ankle is relative to the body through one cycle — stance,
+swing arc, heel strike / toe-off — plus pelvis bob / sway / turn, spine counter-turn, arm swing) and baked to 24 keyed poses per cycle,
+so they are ordinary keyed clips for the sampler. Everything else is keyed by hand on the rig's own channels.
+
+**Motion track** (`scene.json → actors.<id>.motion`):
+
+```jsonc
+"motion": {
+  "start": { "pos": [x, z], "yaw": 1.57 },
+  "segs":  [ { "t0": 0, "clip": "idle_alert" },                    // the full-body track: any clip -> any clip, crossfade `fade`
+             { "t0": 1.2, "clip": "walk", "to": [x, z], "fade": 0.4 },   // a cycle travels to `to` and arrives at the next t0
+             { "t0": 3.4, "clip": "run",  "to": [x, z], "fade": 0.4 },   // walk <-> run stay in step (shared gait phase)
+             { "t0": 5.2, "clip": "idle_alert", "yaw": 1.57, "fade": 0.45 },
+             { "t0": 9.0, "clip": "z_lunge_bite", "fade": 0.14 } ],      // a one-shot brings its own root motion (`to` scales it)
+  "upper": [ { "t0": 5.75, "clip": "pistol_draw", "fade": 0.12 }, { "t0": 6.61, "clip": "pistol_aim", "fade": 0.08 },
+             { "t0": 12, "clip": null, "fade": 0.5 } ],             // upper-body layer track (null = hand the upper body back)
+  "layers": [ { "mask": "armL", "segs": [...] } ],                  // more partial layers; masks: lower upper arms armL armR head torso
+  "add":   [ { "t0": 3, "t1": 4, "clip": "…additive clip…" } ],
+  "hits":  [ { "t": 8.6, "dir": [1, 0], "strength": 1, "side": 0.5 } ],   // impact reaction by direction (world push) and strength
+  "aim":   [ { "t0": 6.45, "t1": 7.95, "target": { "actor": "z3", "y": 1.6 }, "fade": 0.3 } ],   // or [x, y, z]
+  "look":  [ { "t0": 10, "t1": 18, "target": { "actor": "z2", "y": 0.7 }, "weight": 0.8 } ]
+}
+```
+
+Shots still come from `scene.shots` (`actor` = the shooter): they drive recoil. `cast.json`: `"pistol": true` (rig prop) or
+`"longGun": true | { wood, metal }` (motion-props; carried at low ready by itself — `motion.carry`). `exprTracks` still wins over a
+clip's own expression. An `eval*` track can also hold single clips: `{ "action": "clip", "clip": "idle_alert", "pos": [x, z], "yaw", "fade" }`
+(crossfades from whatever the segment before it shows).
+
+**Layers** — lower body (the full-body track: locomotion, falls) · upper body (aim, carry … → "run while aiming" needs no clip of its
+own) · additive (clips in `add`, plus analytic breath, the dead's twitch, recoil, hit reactions) · head look-at · face / hand tags.
+
+**Correctors** (all analytic, in `evalTrack`, in this order): follow-through (spine, then head and arms trail the hips by 30 / 60 ms,
+`motion.overlap`) → body and ground (nothing under the ground; a kneeling figure is carried by its knees; a lying body rests on it —
+`groundK`; the big head makes the spine arch until it rests) → planted feet (the blended contact tags give intervals — flickering tags of
+measured data are joined or turned into a step; the ankle is
+pinned to the world spot it has when the interval starts, flat, heading kept; the pelvis comes down as far as a pinned leg needs; a
+foot left behind or standing off its spot takes one settling step, one foot at a time) → two-bone leg IK → weapon (aim turns spine +
+chest and the weapon frame, the kick is added on the frame, both hands are put on it by arm IK with the keyed elbow as pole, wrists
+follow the gun) → limbs over the ground → look-at. Root: every segment starts where the one before it ended; positions are eased with
+a moving average (wide on gaits, narrow inside one-shots), so a start from rest and a stop take about 0.7 s INSIDE their segment —
+time a move a little longer than distance / speed.
+
+**How to add a move** — (1) write a clip spec in `clips/human.js` / `clips/zombie.js` (or a gait description for `bakeGait`) and add it
+to the exported list; a new cycle needs `stride`, a move that stands or lands needs `contacts`, a move that lies down keys `groundK`,
+a move that travels needs `root`; (2) look at it: viewer → "Bật chế độ Motion" (below); (3) use it in a stage and run
+`node pipeline/h3/motion-check.mjs <episodeDir>`. No engine code, no director change.
+
+**Proof set (wave 1)** — the living: `idle_alert`, `walk`, `run`, `startle_back`, `backpedal`, upper: `pistol_draw`, `pistol_aim`,
+`pistol_low`, `longgun_ready`, `longgun_raise`, `longgun_aim`; the dead: `z_idle`, `z_shamble`, `z_run`, `z_lunge_bite`,
+`z_knockdown_back` (body hit — it is not dead), `z_getup_back`, `z_dead_back`, `z_dead_crumple` (the two head-shot falls).
+
+**Judging tools**
+- Viewer Motion mode (`node pipeline/h3/viewer.mjs --open` → "Bật chế độ Motion"): pick a clip, a "from →" clip (transition, with a
+  fade slider), an upper-body layer (a gun outfit adds shots → recoil), a hit from a side; play / pause, frame steps, scrub, 1× / 0.5× /
+  0.25× / 0.1×; ground grid (1 m), foot markers (green = pinned, yellow = settling step, grey = in the air), camera follow, a live
+  planted-foot drift number. A gait runs laps of a circle (steady state, with turning).
+- `node pipeline/h3/motion-check.mjs <episodeDir>` — per actor: planted-foot drift (mm / frame), ground slide of unpinned flat feet,
+  lowest body point, pops (a joint step the frames around it do not explain; jumps right after a shot / hit / landing are listed apart).
+- Test stage `episodes/_h3_motion_test/` (22 s gauntlet, written by `node pipeline/h3/motion-gauntlet.mjs`): hero idle → walk → run →
+  stop → draw → fire; dead: shamble → run → lunge; knocked down and up again; two head-shot falls; startled backpedal; long gun.
+
+**Motion capture (pilot, 2026-12-09)** — `channel/h3/mocap/`: `raw/` = BVH files as downloaded (CMU database mirror, Bandai Namco
+Research dataset 1; sources + licences in `SOURCES.md`), `import.json` = which moves are taken from them.
+`node pipeline/h3/mocap-import.mjs` retargets them and writes `engine/clips/mocap.js` (generated; `clips/index.js` registers it).
+- Retarget is by DIRECTION, not by copying angles: limbs take the directions of the source bones, the torso frames are built from the
+  joint positions (hip line, shoulder line, spine), the head keeps its turn against its own average, the pelvis its height in leg
+  lengths. The rest pose of a file is never trusted (the Bandai skeleton has none that stands upright). Both skeletons are mapped in
+  `MAPS`; another source = one more entry there.
+- Clips come out **dense** (`dense: { n, channels }` in the clip format: n evenly spaced samples, rotations as quaternions — no Euler
+  wrap or gimbal trouble); contacts are detected (foot low and still), a lying body gets `groundK` from its pelvis height.
+- `"kind": "oneshot"`: frames `[f0, f1]`, the travel becomes root motion; heading options `rootYaw: false` (+ `facing: "travel"`) and
+  `lieStart: "supine"` (starts in the engine's own lying orientation, turns to the standing heading as the hips come up).
+- `"kind": "cycle"`: the importer finds the pair of left touch-downs that match best inside `frames`, closes the loop, takes the travel
+  out and measures the stride — the result is an ordinary gait for `"to"` moves (phase 0 = left foot down).
+- `"also": [{ name, label, expr, … }]` registers the same motion under more names (e.g. a `z_` name for the dead).
+- Pick ranges with `node pipeline/h3/mocap-import.mjs --inspect channel/h3/mocap/raw/<file>.bvh 0.25` (pelvis height, travel, heading,
+  foot contacts every 0.25 s, and "front · travel" — negative on a walk would mean a mirrored source).
+- Library (2026-12-09, 38 clips from 38 source files, 36 MB raw, `mocap.js` 859 KB):
+  - gaits — the living: `limp_mocap`, `dragleg_mocap`, `hurt_stomach_mocap`, `walk_tired_mocap`, `walk_old_mocap`, `walk_scared_mocap`,
+    `sneak_mocap`, `run_careful_mocap`, `run_tired_mocap`, `walk_back_mocap` (backward); the dead: `z_mummy_mocap`, `z_drunk_mocap`,
+    `z_dragleg_mocap`, `z_hurt_mocap`, `z_limp_mocap`
+  - falls + getting up — `slip_back_mocap`, `rug_fall_mocap` (clean backward fall), `fall_face_mocap` (a stunt: jump, land flat),
+    `getup_back_mocap`, `getup_quick_mocap`, `z_slip_back_mocap`, `z_getup_mocap`, `z_getup_quick_mocap`
+  - fear, caution — `duck_mocap`, `scared_mocap`, `look_around_mocap`, `stumble_mocap`
+  - fight — `punch_mocap`, `punch_combo_mocap`, `boxing_mocap`, `back_punch_mocap`, `kick_mocap`, `slash_mocap`, `sword_mocap`, `chop_mocap`
+  - world, care — `push_mocap`, `pickup_mocap`, `kneel_help_mocap`
+  Measured like the hand-keyed ones (idle -> clip -> idle): planted-foot drift 0.00 mm on all 38, nothing under the ground in the clips
+  themselves (a get-up tested from a standing idle shows the blend, not the clip).
+- More tools: `--brief <files…>` (one line per file: length, travel, pelvis height every 0.5 s — finds falls, ducks, kneels) and
+  `--brief … --limbs` (fastest wrist / ankle per 0.5 s — finds strikes). `"backward": true` for a gait that travels against its facing;
+  `"cycleDur": [min, max]` narrows the cycle search (runs: `[0.4, 0.95]`).
+- Not there yet: strafes (the core has no sideways travel), fingers / wrists from mocap, two-actor moves (pull, carry: both sides exist
+  in CMU as subject A / B), and no clip of a person being shot — the head-shot falls stay hand-keyed.
+- The pelvis of a retargeted pose is the middle of the source's two HIP JOINTS (its root joint sits higher: used as the pelvis it
+  kept every leg overstretched and the knees popped); a foot counts as standing only while it is flat (not once the heel lifts).
+- Test stage `episodes/_h3_mocap_reel/` (38.5 s, written by `node pipeline/h3/mocap-reel.mjs`): a scout (look around -> sneak -> duck ->
+  scared -> back away -> falls backward -> gets up -> limps off), a brawl (punch -> kick -> knocked down -> gets up -> punch combo),
+  a parade of eight gaits. `motion-check.mjs` on it: planted drift 0.00 mm, 7 pops (drunk gait).
+- The clip library is loaded by the director only for a scene that uses a clip (`motion` block or track action `"clip"`).
+- **Regression check and GPU load**: `_h3_cast_showcase` compared with its reference shows single pixels off by one level, at places
+  that change from run to run, whenever something else animates on the GPU (a viewer tab that plays). That is capture noise, not a code
+  change: close or pause the viewer tabs and repeat (3 / 3 identical on 2026-12-09) before suspecting the engine.
+
+**Two bodies that touch — `reach` (2026-12-09)** — a hand or a foot goes to a point of the world or of ANOTHER actor's body and
+stays on it: grabs, pushes, a punch or kick that lands, a second hand on a handle, an arm round a shoulder.
+- `motion.reach: [{ t0, t1, limb: "handL" | "handR" | "footL" | "footR", target: { actor, point, offset, frame } | [x, y, z], fade,
+  fadeOut, weight, surface, lean, hand, freezeAt, push }]`. Points: `head chest pelvis neck shoulderL/R elbowL/R handL/R kneeL/R
+  footL/R`. `offset` is in the other actor's own frame (x = its left, z = its front) or, with `frame: "joint"`, in a held hand's frame
+  (a second hand on a bat: +z runs along it). The hand stops at the skin (`surface`, default by point), the torso leans in when the
+  arm is too short (`lean`), `hand` = hand shape while it holds.
+- A shove: `freezeAt` (the spot stays where it was — the palms do not chase a body that flies off) + `push: { t, dist, dur }` (the
+  spot moves away from the one who pushes, so the arms extend INTO the shove); start the pushed one's fall about 0.1 s before `push.t`.
+- The other body is read WITHOUT its own reaches (two actors may hold each other, no recursion) — still a pure function of t.
+- `scene.json → contacts` writes reaches (and hit reactions) from one line each:
+  `{ kind: "strike", t, by, limb, on, point, strength, side, lead }` (the limb lands at t, the struck one gets a hit from that side)
+  and `{ kind: "hold", t0, t1, by, limb, on, point, offset, frame, hand, release, push }`.
+- Mocap strikes say when and with what they land: an import entry with `"facing": "strike"` turns the clip so the blow goes along the
+  root's front and stores `clip.strike = { u, limb }` (+ a `strike` event) — a stage computes the hit time from it.
+- `motion-check.mjs` reports the **contact gap**: how far the hand / foot stays from the spot while it holds.
+- Also new: segment option `match: 0.3` (a one-shot may start up to that share into itself, at the sample closest to the pose it takes
+  over from — a compile-time search); `cast.json → "melee": "bat" | "pipe" | "machete"` (motion-props, in the right fist) with the
+  upper clip `melee_ready`; a pinned gait foot is let go when its leg would lock straight (3-D reach), and stays free for the rest of
+  that stance.
+- Test stage `episodes/_h3_contact_test/` (27.5 s, `node pipeline/h3/motion-contact.mjs`): lunge -> face to the face, hands on the
+  shoulders -> both palms on the chest -> shove -> down; a two-handed bat blow on the head; a wounded walker supported by a helper; a
+  person on the ground and the dead going for the nearest part (the legs).
+
+**The dead bite — `bite` (owner rule 2026-12-09)** — a zombie that reaches a person is there to BITE, not to push or hold: its face
+always strains toward the prey (hand, arm or face of someone standing; the NEAREST part — face, arm, leg, belly — of someone on the
+ground), its hands grab and cling, and it never lunges in with its head down.
+- `motion.bite: [{ t0, t1, target: { actor, point: "nearest" | "head" | "handL" | … }, fade, crouch }]`, or one line in `scene.contacts`:
+  `{ kind: "bite", t0, t1, by, on, point, hands: [pointForLeftHand, pointForRightHand] | "nearest" | false, handsFrom }` (bite + the two grabbing hands).
+- What it does, before the feet are pinned: the hips keep a torso's length from the bite (closer and the head would shoot past it) and
+  sink for a low target; the torso leans along the line hips -> bite so the head leads; the face stops at the prey's skin, coming from
+  its own side and level with it; in step 5 the head turns onto the prey (it may crane far up out of a leaning torso); the mouth is
+  open on the way in and snaps once the face is within half a metre. "nearest" is a soft choice between the prey's head, hands, feet
+  and belly — it glides from one part to the next, it never jumps.
+- `z_lunge_bite` lands upright behind its face now (the old end pose bowed).
+- `motion-check.mjs`: per biter "face to the prey" (distance, and how many degrees the face looks away from it at most), and per pair of
+  actors "bodies inside each other" (torso / head spheres).
+- A held weapon lands with its END: reach / strike option `tip: [0, 0, 0.55]` — the hand stops a weapon's length short and the wrist
+  lays the weapon on the spot.
+
+**Two bodies never share a place — keep-apart, and who sees whom (2026-12-09, on by default for scene tracks)**
+- *Keep-apart* (`evalTrack` step 1c, before the feet are pinned): the torso and head spheres of every other motion actor within
+  1.6 m push this body's pelvis sideways (over a body that rests on the ground also upward) until they only touch; the skin is soft
+  (it starts to give 4 cm before the touch — no jolt at the meeting). A body that rests on the ground (`groundK`) is not moved; the
+  others go round it. A reach's lean stops where the chest or the head would enter the other body. `scene.apart: false` or
+  `motion.apart: false` switches it off (a carried body, a pile).
+- *Who sees whom* — two actors may hold each other, so reading "the other body" is ordered and never circular. Three levels per
+  actor and time: **bare** (no reaches, no bite, no keep-apart) -> **provisional** (its reaches worked out against everyone's bare
+  body) -> **final**. An actor sees the FINAL body of everyone before it in the order and the PROVISIONAL body of everyone after it.
+  Order: the dead first, the living after them (the living put their hands exactly on the body that comes at them and lean away
+  from it; the dead grab the arms that push them); `motion.rank` overrides. Results are remembered per (actor, level, time), so a
+  frame costs at most three evaluations per actor.
+- *Share of an overlap*: all of it against a final or a resting body, half against a provisional one (it will give way too), all of
+  it again for the one that drives in (a biter stops at the skin by itself).
+- *Reach points added*: `armL` / `armR` = the spot of that arm (shoulder - elbow - hand) that lies about two thirds of an arm's
+  length from the reaching shoulder — a soft choice that glides along the arm (a grab takes the arm where it can get it; with two
+  big heads touching, shoulders and chest are out of reach). `nearest` on a hand of a biter = beside the spot it bites.
+  A sole stops at the skin too (foot reaches).
+- *Both hands on one handle*: a reach onto the actor's OWN hand (`target: { actor: <itself>, point: "handR", offset, frame: "joint" }`)
+  is solved last, against the body as it is by then (after the strike's own reach), and where that arm would be too short the
+  other hand comes in toward its shoulder (soft limit from 82 % of the arm's length) — the second hand never leaves the handle.
+- `bite` contact: `hands` default = the arms of a prey on its feet, `"nearest"` (both hands at the spot it bites) for a prey that is
+  down; `handsFrom` starts the grab later than the bite (after the landing of a leap). A `nearest` bite follows where the part has
+  been over the last 0.3 s (a kicking leg does not throw the biter about); knees count as parts.
+- Segment option `by: [dx, dz]` = a move from wherever the segment starts (a body that crawls on from where it fell).
+- A foot that a change of stance (a crossfade of two standing poses) carries along the ground is lifted, not dragged.
+- New clips: `hold_off` (braced, leaning AWAY, arms forward — the base under a `hold` on something that bites) and
+  `ground_kick_back` (on the back, on the elbows, kicking and pushing itself away; a cycle that travels against its facing, events
+  `kick_L` / `kick_R` — a stage turns them into `strike` contacts with `limb: "footL" | "footR"`).
+- Hand shapes are separate models (no finger joints): a change of shape cannot be blended, so the new shape comes in at 84 % size
+  and settles over three frames (`fig.setHands(want, settle)`, motion actors only).
+- `motion-check.mjs`: the contact gap is now measured against the other body AS DRAWN (its final pose), a hand that has let go
+  (a shove) no longer counts, and a shove counts as an impact for the one who shoves.
+- Mocap importer: every gait loop closes exactly on every channel (what is left between u = 1 and u = 0 after the per-channel
+  closing — the pelvis against the travelling root — is spread over the cycle); `smooth: <passes>` on an entry smooths a source cycle
+  with a jerk in it round the loop (`run_careful_mocap`: 3). `node pipeline/h3/motion-seams.mjs`: seam step against the steps
+  inside the cycle — all 15 mocap gaits are inside or within 12 % of their own fastest in-cycle step.
+
+**Combat system — one line per blow (2026-12-09)** — `scene.contacts`:
+`{ kind: "attack", t, by, on, move, point, result, fall, after, gap, rate, strength }` — `t` is the moment the blow LANDS.
+- The attacker gets the attack clip timed so that its `strike` falls on `t`, steps in (or back) to the clip's own `range` of the
+  target point and faces it; an upper-body stance (a weapon held ready) lets go for the blow and returns after it; a second attack
+  may start before the first one's recover (a chain). The blow lands through the `strike` reach — hand, foot, or the END of the
+  weapon (`tip`). The one who is hit gets a hit reaction and, by `result`, its clip: **a weapon blow to the head kills
+  (`z_dead_back`), a blow to the body only knocks down or staggers** (owner rule; `result` / `fall` override). A kill ends that
+  actor's later segments and whatever it held or bit.
+- Attack clips live in `clips/combat.js`, **hand-keyed for this rig** — a head 45 cm across on a short body: motion-captured
+  swings drag the hands through the head and twist the spine (the first bat scene). Each carries `strike { u, limb, tip, both }`,
+  `range` (root to target centre, figure metres), `level` (high / mid / low) and a step in its root motion. Now: `bat_overhead`,
+  `bat_side`, `bat_down` (a target on the ground), `shove`; for the dead `z_grapple` (it surges against the arms that hold it) and
+  `z_knockoff_crouch` (thrown onto its back from a crouch — it does not stand up first).
+- Segment targets that follow another body: `to: { actor, point, gap, at }` (a gait walks to `gap` metres short of it; a clip with a
+  step has the step scaled, also backward) and `face: { actor, at }`. The scene is then compiled in three passes — a track sees the
+  others as the pass before left them, never a circle. A blow that cannot reach its range is reported once
+  (`[H3 motion] … cannot reach its range`).
+- `hold` contact option `strut: true | <0..1>`: the holding arm is a strut — the held spot cannot come closer to the holder's
+  shoulder than most of the arm (the clinch: both palms on the head that snaps at him, the face strains and does not get there).
+- Evaluation levels are four now: bare (nothing) -> raw (its bite, no reaches) -> provisional -> final; the hands that push a biter
+  find it where the bite has put it.
+- A hand or a free foot is pushed out of another body's torso / head (step 3c); hand reaches keep the elbow down and outward (no flip).
+- Judging a move without the browser: `node pipeline/h3/motion-strip.mjs <clip> [--weapon bat --grip --target dist,height]` draws
+  the skeleton from the side and the front at N moments (`motion_strip.py`, Pillow).
+- **Wave 1 of the move list (same day)** — clips: `clips/combat.js` builder `attack({ family, blow, level, range, tip, wind, hit, follow })`
+  + the bat family complete (`bat_backhand`, `bat_thrust`, `bat_low`), the blade family (machete, one hand: `blade_cut_side` /
+  `_cut_down` / `_thrust` / `_floor`), the knife family (`knife_thrust` / `_up` / `_icepick` — reverse grip, the prop turns in the
+  fist / `_slash` / `_floor`), kicks (`kick_front`, `kick_push`); `clips/zombie-combat.js`: `z_claw_high`, `z_claw_swipe`,
+  `z_lunge_low`, `z_pounce_floor` (stays crouched over the body), `z_grab_back`, and the falls `z_dead_spin` / `_thrown` / `_fold` /
+  `_fwd` / `_knees`, `z_dead_still` (killed where it lies).
+- **The picker**: `move: "auto"` (or no `move`) takes a blow of the attacker's FAMILY (`cast.melee`: bat / pipe -> "bat", machete
+  -> "blade", knife -> "knife", none -> "unarmed", a zombie -> "zombie") at the LEVEL of the target point when the blow lands
+  (floor < 0.32 m, low < 0.62, mid < 1.12, high), never the `blow` kind it struck before, by preference one that flows on
+  (side -> back, down -> side …). A kill's fall is picked by the kind of blow (`fallFor` on the fall clips) and is never the fall
+  before it. A weapon is held in its ready stance by itself and a long one with both hands (`motion.upper: []` / `grip: false` = no).
+- **Run-up**: a target further than twice the step that is in the blow -> the attacker runs up first (`approach: false | "<gait>"`).
+  A stage says who strikes whom when; it does not count metres.
+- **Settling**: scenes with moves that go to other bodies are compiled in passes until no root moves any more (at most 24; only the
+  tracks whose targets moved are compiled again). Two actors that each go to the other never settle — the compile says so.
+- Stage `episodes/_h3_combat_test/` (`pipeline/h3/motion-combat.mjs`): bat x3 dead, machete x3, knife x2 + bare hands, the dead on the living.
+- **A fight is continuous (owner rule 2026-12-09: the dead never run up and stand waiting to be hit — the swing starts while they
+  still charge)**:
+  - `t: "meet"` on an `attack` — the blow lands the moment the two are in range of each other (the attacker where it is when the
+    blow starts, the other where it is when it lands). `dt` = at the earliest that long after this attacker's blow before (a
+    chain, default 0.55 s), `from` = not before. A target that is DOWN or never comes is gone after (`chase: false` = it waits).
+  - gait option `through: true` = a charge: it does not slow toward its goal; segments with `impact: true` (the fall, the stagger,
+    the knockdown the combat system inserts) are hard moments — the root smoothing never reaches across them (it used to slow a
+    runner down BEFORE the blow that kills it).
+  - a body blow that only staggers plays `z_stagger_back` and the dead comes on again; a knockdown is followed by default by a
+    get-up after 1.6 s and the same charge again (`then: [...]` overrides, `then: []` = it stays down).
+  - other contacts may hang on a blow: `t0: "@<attack id>+0.1"`.
+  - the estimates the expansion needs (meet time, level, run-up) come from rough single-actor compiles: `lite` (moves go at where
+    the log says the others stood) and `alone` (moves go at the others' `lite` tracks).
+- **Two hands on one handle**: reach option `grip: <metres along the handle>` — the second FIST (not its wrist) sits on the handle's
+  own line, the hand takes the other hand's orientation (the mirrored hand closes round it from the other side); automatic for
+  `cast.melee` bat / pipe. The handle runs 0.16 below the right fist now. Check grips on a close-up:
+  `node pipeline/h3/motion-closeup.mjs <episode> --actor <id> --part handR --at "t1,t2"` -> `episodes/_h3_closeup/`.
+- **The fall system (2026-12-09) — every way down, by CAUSE x ZONE x DIRECTION** (`clips/falls.js`, `goDown` / `pickFallClip` in
+  `compileSceneTracks`). One line per fall: `scene.contacts: { kind: "fall", t, actor, cause, zone, from, dir, kill, then, land, to }`.
+  - `cause`: shot | melee | push | vehicle | blast | trip | height · `zone`: head | torso | leg · `from`: `{ actor }` or `[x, z]` — where
+    the hit comes FROM. The body falls AWAY from it, by quarters of its own facing: from the front -> onto its back, from behind ->
+    onto its front, from its left -> to its right, from its right -> to its left (`dir` says it outright). It turns into its fall.
+  - `kill` (default: the dead with zone "head" — owner rule: only a head hit kills the dead) closes the eyes and lets the hands go
+    limp on the segment (`expr` / `hands` on a segment override the clip's tags); the clips themselves serve both. One that is not
+    killed gets up by itself after 1.6 s — `z_getup_back` or `z_getup_front` by how the fall `ends` — and takes up what it was
+    doing (`then: [...]` overrides, `then: []` = stays down). One that already lies does not fall again (`z_dead_still`).
+  - Every fall clip carries `fall: { dir, zones, causes, ends, rank, side }`; `rank` may differ by cause (a SHOT in the belly folds
+    it — `z_gut_fold` —, a BLOW in the body throws it back). No two falls in a row are the same.
+  - Clips: back `z_dead_back` / `_spin` / `_thrown`, `z_knockdown_back`, `z_gut_fold`, `z_sweep_back` (legs taken from under it),
+    `z_vehicle_back` (thrown 4 m) · front `z_dead_fwd` / `_crumple` / `_fold`, `z_knockdown_fwd`, `z_leg_out_r` / `_l` (a leg shot
+    from under it), `z_thrown_fwd` · sides `z_dead_side_r` / `_l`, `z_dead_knees`, `z_knockdown_side_r` / `_l` · get-ups
+    `z_getup_back`, `z_getup_front`. Left twins are mirrored (`mirrorClip`); **every fall has a twin for the living** from the
+    living stance (`fall_back`, `fall_side_l`, `knockdown_fwd`, `gut_fold`, `leg_out_r`, `vehicle_back`, `getup_front` … — `livingTwin`).
+  - **Height**: the root has a `y` now — `start.y`, a segment's `y` (it stands on something that high), a segment with
+    `drop: { to }` (it comes down as a stone falls, pure in t). `cause: "height"` puts the body in the air (`z_fall_air` / `fall_air`)
+    until the ground, then lands it: `land: "front" | "back"` (`z_land_front` / `_back` + twins) or, the living only, `"feet"`
+    (`land_feet`). The blob shadow stays on the ground below.
+  - An `attack` uses the same system for the one it hits (hit from the side or from behind: the directional falls; a low blow at
+    the legs from the front: `z_sweep_back`).
+  - Stage `episodes/_h3_fall_test/` (`pipeline/h3/motion-falls.mjs`): 7 shot scenarios, sweep, side blow, thrown both ways, 4 drops.
+  - NOT there yet: falls steered off a pile, a wall slump, a fall THROUGH something (glass, a roof), a vehicle that turns.
+- **Hazards (2026-12-09): the things that do the hitting — vehicles, a leg shot that leaves a crawler, stairs, a rail**
+  (stage `episodes/_h3_hazard_test/`, `pipeline/h3/motion-hazards.mjs`).
+  - **Vehicles** (`engine/motion-vehicle.js`, drawn by the director): `scene.vehicles: [{ id, type: "car" | "van" | "pickup",
+    color, ease, path: [{ t, pos: [x, z] }, …] }]` — a simple box model (body, cabin, glass bands, bumpers, lamps, wheels) on a
+    path that is a pure function of t (`vehicleAt(spec, t)` -> x, z, yaw, speed); `ease: "brake"` eases the LAST leg to a stop.
+    A fall with `from: { vehicle: id }` and NO `t` happens the moment the front of that vehicle reaches the body; `cause:
+    "vehicle"` is implied. The body is thrown the way the vehicle travels, as far as its speed says (throw x speed / 8 m/s,
+    0.5–1.6): hit from the front -> `z_vehicle_back`, from behind -> `z_thrown_fwd`, side-on -> `z_knockdown_side_*` thrown far.
+    STAGE RULE: the driver brakes on the hit — a path knot AT the hit, then a `brake` leg shorter than the throw (≈ 2.5 m at
+    9 m/s), or the bumper ends on the body it threw. The vehicle is not a collider: nobody walks round it, it is not ground.
+  - **Crawling on after a leg hit**: one of the dead that loses a leg and is not killed does not get up — it CRAWLS on after
+    what it was after (`z_crawl`, 0.5 m/s, toward the same `to: { actor }`), or, if it was going nowhere, lies propped on an arm
+    and claws (`z_prone_reach`). Killed where it crawls -> `z_dead_still_front` (on its back: `z_dead_still`). `then: [...]`
+    overrides. (Core fix with it: a rest clip that cuts a gait before it arrives starts at its own `t0` — it used to wait for
+    the arrival that never came.)
+  - **Stairs**: `{ kind: "fall", t, actor, cause: "stairs", toPos: [x, z], toY }` — `z_stairs_tumble` / `stairs_tumble` (one and
+    a half turns, head over heels, 2.1 s) while the root comes down the slope (segment `ramp: { to, over }`); the actor starts
+    on the landing with `start.y`. The get-up waits for the fall to end (max(1.6 s, fall + 0.25)).
+  - **A rail** (waist high): `cause: "rail"`, `from` = where the push comes from (pushed from the front -> over BACKWARD,
+    `dir: "front"` or a push from behind -> over FORWARD), `to` = the height of the ground on the far side (a balcony: lower).
+    Two clips each way: over it (`z_over_rail_back` / `_fwd`, the hips stop on the rail, the body goes on, head down), the drop
+    if the far side is lower (segment `drop: { to, after }`), and the landing (`z_rail_land_front` / `_back`): it comes down
+    on its head and topples away from the rail — backward over the rail ends PRONE, forward ends SUPINE, the head toward the
+    rail. STAGE RULE: the body stands ~0.4 m in front of the rail (the clips travel 0.8 m over it + 1.05 m in the landing).
+  - Every clip above has its twin for the living (`stairs_tumble`, `over_rail_back`, …) except the crawl (the dead only).
+  - Limits: steps are not ground (the tumble follows a straight ramp and crosses the step edges); rail and vehicle are not
+    colliders (the stage puts the body where the clip expects them); a crawler's hands are not pinned (they slide a little as
+    it hauls); a vehicle only drives straight legs (no turn, no skid, no suspension, the wheels do not spin).
+- The list of moves H3 still needs, judged against what the built H2 episodes use: `channel/h3/moves-roadmap.md`.
+
+**Bodies on the ground are ground — treading on them, piles, going round (2026-12-09, `scene.piles: false` = off)**
+
+OWNER RULE (2026-12-09): two bodies on their feet may be inside each other by at most ~10 % of the thickness of the thinner
+part; once one of them is DOWN, by ~40 % — so the living can tread on the dead, the dead can climb over each other, and a mass
+kill leaves a real pile. `SINK = { up: 0.1, down: 0.4, foot: 0.25 }` in `motion-track.js` (a foot presses in less than a body
+that lies on another: it must read as standing ON it — the owner confirmed 25 % on 2026-12-09).
+
+- **Who counts as ground**: a body in an INERT stretch — its clips say it rests on the ground (`groundK > 0.3`) and nothing of
+  its own reaches, bites or is held there (`downSpans` / `inertSpan`; `motion.inert: false` = never). A corpse, one that is
+  knocked down until it gets up. It becomes ground over the time it takes to come to rest and stops being ground as it rises.
+- **One body for everyone, no circle**: an inert body is read by all at ONE level (final). It reads only inert bodies that went
+  down BEFORE it and, while it still falls, the others "alone" (level `a`: their clips and the floor). Order of levels:
+  alone < inert final (by the time each went down) < bare < raw < provisional < final (by rank).
+- **A pile (step 1d)**: a body that goes down where others lie comes to rest ON them. Its final lie is worked out ONCE, for the
+  pose it comes to rest in (`lieSnapshot`): hips, chest and head each get the height the bodies under them ask for, the torso
+  tilts between them, arms and legs hang down to the floor or to what lies under them. While it falls it only blends toward
+  that. Straight up and down only: a pile grows upward, nobody is shoved aside.
+- **Feet (steps 1a + 2)**: a planted foot stands on what lies under its spot; between two stands the foot is carried over
+  whatever lies between them; the hips ride half-way between the two feet. Under a foot EVERY part of a body is ground: torso,
+  head, legs, arms and hands (owner 2026-12-09: a foot must not pass through an arm). Nobody steps up onto a head (under a foot
+  a body counts at most as high as a chest is thick). A body that LIES DOWN on others does not count their arms (an arm that
+  sticks up out of a pile would carry the next body on its hand). `evalTrack` returns `standsOn: { L, R }` (metres over the floor).
+- **Round or across** — `motion.corpses`: `"around"` (default of the living) = a gait bows round the torsos that lie in its
+  way, sideways only, and is back on its line at both ends of the segment (what follows starts from an exact spot);
+  `"over"` (default of the dead) = straight across, treading on them. One segment: `over: true`.
+- **The three treads** (stage recipes, `pipeline/h3/motion-pile.mjs`):
+  across a body to get on = a gait segment with `over: true` ·
+  one foot up on it = walk to ~0.42 m short of it, then clip `foot_on_body` (the lifted foot finds its own height) ·
+  both feet on it = a gait `to: [x, z]` ON the body with `over: true`, then a standing clip.
+- **Measured** (`motion-check.mjs`): "bodies deeper inside each other than the rule allows" (10 % / 40 %), the deepest overlap
+  anywhere, "feet planted on a body". `--no-piles` = the same stage without these rules (A/B).
+- Limits: limbs of two lying bodies can still cross (a lying body rests on torsos, heads and legs, not on arms); a body that
+  falls takes ~0.5 s to become ground — a foot that crosses it sooner passes through it; a fall is not steered away from a
+  pile (the clip decides where it lands); a runner that meets one staggering backward still runs into it.
+
+### Rounds that land: the gun x the zone (owner 2026-12-09, opt-in)
+
+What a body does when it is shot is a table — the GUN x the ZONE x where the round came from (`engine/ballistics.js`,
+`shotPlan`). It is asked by the fall system (`goDown`) only when a `kind: "fall"` contact with `cause: "shot"` names the
+gun (`gun: "pistol" | "long" | "heavy"`) or the scene sets `ballistics: true` (then the gun is the shooter's, from the
+cast: `gun`, else `heavyGun` / `longGun` / `pistol`). A contact with `clip` or `dir`, or a scene without either switch,
+falls as before.
+
+| | head | torso / shoulder / arm | leg |
+|---|---|---|---|
+| **pistol** | drops straight down onto its seat where it stands, sits a beat, tips over — back / left / right / forward by a seeded throw (`topple` says it outright). A kill. Clips `z_head_sit_back / _l / _r / _front` | NO fall: a jolt (a `hits` entry), the shoulder that is hit goes back — the trunk turns —, it walks on | the leg goes from under it: wherever the round came from it turns that way as the leg gives and goes down on its FACE toward it (`z_leg_out_l / _r`). Owner 2026-12-09: the dead NEVER get up again after a leg shot — they crawl by the arms (`z_crawl`, 40 %) at their prey, or at what shot them, and lie there clawing (`z_prone_reach`); only a head shot ends them |
+| **long** | thrown AWAY from the round (front: `z_dead_thrown` / `_back` / `_spin` in turn; flank: onto the far side; behind: forward). A kill | reels to the SIDE that was hit (`side: "L" / "R"`, else seeded) and goes down, gets up, comes on. `side: "C"` / zone `"belly"`: folds and goes over backward. A round from its flank with no side said: over away from it | as the pistol |
+| **heavy** | the head comes off (owner 2026-12-09: "cho rời đầu"), the body is thrown hard. A kill | the arm on that side comes off (zone `"arm"`: at the elbow, else at the shoulder; `at` says it), the body is thrown. A kill | the leg comes off (at the knee; `at: "hip"`), down toward the round. A kill |
+
+- Contact fields added: `gun`, `zone` also `"shoulder" | "arm" | "belly"`, `side: "L" | "R" | "C"` (where on the body),
+  `topple`, `at`, `sever: false` (this round takes nothing off). `scene.dismember: false` = no limb comes off
+  anywhere in the scene (the falls and kills stay).
+- A heavy round kills whatever it hits — the one exception to "only a head hit kills" (`kill: false` overrides).
+- **Limbs that come off** (`engine/sever.js`, `track.severs`): cartoon, never gory — like a doll's: no blood, no wound, a
+  ball at the joint on both sides (a head: a ball on the neck), a puff of dust. At mount the figure is posed at the moment of the hit and the limb is
+  COPIED out of it as a rigid piece (the skinned triangles of the limb's bones baked in that pose + the rigid meshes on
+  those bones: hand, shoe; sleeves and trouser legs come along because they are skinned to the same bones). From the hit
+  on, the limb's root bone on the body is scaled to nothing and the piece flies: a closed-form throw away from the round
+  (arc, one bounce, a short slide; a tumble that ends lying flat). Pure in t; nothing is built in a scene without a sever.
+- Stage `node pipeline/h3/motion-shots.mjs` -> `episodes/_h3_shot_test/` (41.5 s, 30 actors, 30 rounds, one patch and one
+  gunner per take; the generator prints what every round did).
+- Limits: the jolt does not break the stride; several that crawl at one prey can end partly on top of each other (each stops
+  at its own seeded distance, 0.9–1.8 m); a foot that is in the air when the round lands can travel fast for a frame (up to 10 cm) as
+  the fall clip plants it; pieces rest on the floor only (not on bodies) and are not ground for feet; a whole arm or leg
+  (`at: "shoulder" | "hip"`) keeps the bend it had and may lie a little into the floor; no heavy-gun prop (the stage uses
+  a dark long gun); the living fall by the same table (twins) but nothing takes a limb off the living unless a scene
+  aims a heavy gun at them.
+
+### Paces: one speed scale (owner 2026-12-09, opt-in — `engine/pace.js`)
+
+100 % = a person walking normally (`walk`: 1.21 m/s on rig d at height 1). Every pace has a gait whose natural speed IS the pace.
+
+| pace | % | gait | |
+|---|---|---|---|
+| `walk` | 100 | `walk` | a person walking |
+| `jog` | 200 | `jog` (new) | a person running lightly |
+| `sprint` | 280 | `run` | flat out (my addition; not in the owner's list) |
+| `z_wander` | 20 | `z_wander` (new) | the dead drifting about, nothing to go at |
+| `z_chase` | 160 | `z_chase` (new) | the dead going at what stirred them — a fast lurch, one foot always down: they have NO run |
+| `z_crawl` | 60 | `z_crawl_active` (new) | the dead crawling on purpose, legs sound (arm hauls, the other knee pushes) |
+| `z_crawl_hurt` | 40 | `z_crawl` | by the arms alone, legs dragged — after a leg shot |
+
+Multipliers `mods` (names or numbers, multiplied in; `paceK` = one more number): `carry` 0.9, `heavy` 0.7 (`jog` x `heavy` = 140 %,
+the owner's "running with a heavy thing"), `hurt` 0.7, `tired` 0.85, `hurry` 1.2, `chased` 1.15 — carry / heavy / the 140 % are
+the owner's, the rest first values to tune.
+
+- A gait segment: `{ t0, pace: "z_chase", mods: ["hurt"], to: … }` — the clip is the pace's own unless `clip` is given, and with
+  no `arrive` the body travels at that speed (the time follows from the way). A segment with `arrive` is timed as before.
+- `paceMps(pace, dims, mods)` = metres per second for a figure (stages place their actors with it).
+- `z_run` (270 %) and `z_shamble` (47 %) stay in the library for the older stages; new scenes use the paces.
+- Stage `node pipeline/h3/motion-pace.mjs` -> `episodes/_h3_pace_test/` (11 s, nine lanes; the generator measures every lane off
+  the tracks and prints the table — all nine on the scale to the percent).
+- Limits: a pace only sets the speed along a `to` — nothing yet chooses the pace from the story (who is stirred, who carries
+  what); no load is drawn for `carry` / `heavy`; `jog`, `z_wander`, `z_chase`, `z_crawl_active` are first hand-set gaits, judged
+  on frame sheets only.
+
+**Limits (wave 1)** — the head has no neck channel (a lying head is placed by arching the spine); toe-off and heel strike are not
+pinned (only the flat part of a stance); turning on the spot is a chain of settling steps, not an authored turn; hits are additive
+only (the fall is a clip the stage picks); a knee / elbow under the ground is lifted by turning the limb, cloth is not; a reach
+moves one limb — it does not move the roots (two bodies must be staged within arm's length); keep-apart knows torsos and heads
+only, plus hands and free feet against them (an arm of one body may still cross a leg of another; bodies on the ground: see above); the dead see the living one's
+PROVISIONAL arms, so a grab on an arm that is itself reaching can sit a few centimetres off; with two big heads face to face,
+shoulders and chest are out of each other's reach — hands go to the head or the arms; attack clips exist for the bat only (see
+the roadmap), there is no blow picker, no hit-stop, no fight gates yet.
+
+### Everyday acting (2026-12-09, roadmap rows 24–27 — new clips, nothing old changed)
+
+`clips/acting.js` (`ACTING_CLIPS`, registered in `clips/index.js`), 29 clips. Test stage `episodes/_h3_acting_test/`
+(`node pipeline/h3/motion-acting.mjs`, 30 s, 24 actors, one group per row).
+
+| Group | Clips | How to use |
+|---|---|---|
+| standing | `stand_relaxed`, `hands_on_hips`, `arms_crossed`, `wait_shift` (pose clips, loop) | instead of `idle_alert` when nobody is under threat |
+| low work | `crouch`, `kneel` (left foot forward, right knee down), `kneel_tend` (both knees, pressing a patient — stage it ~0.7 m from the lying body, facing it), `pick_floor` (oneshot, `then` back up), `reach_forward` / `reach_up` (upper masks: layer them over a standing clip) | kneeling is carried by the knees (the ground corrector lifts a knee that sinks) |
+| sit / lie | `sit_chair_down` → `sit_chair` → `sit_chair_up`; `sit_floor_down` → `sit_floor` → `sit_floor_up`; `sit_slump` (back against a wall, ~0.3 m in front of it), `lie_back`, `lie_side` | the chair clips fit the `chair` prefab (seat 0.42 m): the actor stands where the FEET go, ~0.4 m in front of the chair's centre, facing away from its back (seated, the pelvis sits 0.39 behind the feet). Floor / slump / lie use `groundK: 1` (the core settles the body on the ground, any rig) |
+| gestures | `point` (pose), `beckon` / `wave` / `talk` (cycles), `nod` / `shake_head` (oneshot, mask `head`), `hand_to_ear`, `look_far`, `hold_phone` (prop `phone:L`), `phone_to_ear` (prop `phone:R`) | upper-body layers over a standing clip (`upper: [{ t0, clip }]`); nod / shake on a `head` layer. Side-on reads best for `point` / `beckon` (an arm toward the camera foreshortens) |
+
+- **Arms by target, not by angle**: `armTo(side, wrist, pole)` in `acting.js` solves the arm with the engine IK for a wrist
+  position in chest space (rig-v2 units: shoulders ±0.15 / 0.22, arm 0.28 + 0.26, head centre 0.5 up) and writes the Euler
+  triplet NEAREST the hanging arm — the two Euler triplets of one turn interpolate very differently per channel, the other one
+  swings the arm round the long way. An arm straight overhead sits near the Euler pole: write it by hand (`reach_up`).
+- **A channel keyed only in later keys holds its first value from u 0** (channels are keyed independently): a transition that
+  ends on the ground must key `groundK: 0` (and `shadowScale`) at its start, or the body "lies" from frame 1 and drops.
+- **Props**: a clip's `prop: "phone:L" | "phone:R" | "can:L" | "can:R"` shows that prop in that hand (`motion-props.js PROP_MAKERS`); like `hands` /
+  `expr`, the leading clip's tag wins unless an upper layer weighs ≥ 0.5.
+- **Prefab `chair`**: `{ type: "chair", pos, yaw, seatH 0.42, width 0.46, depth 0.44, color, id }` (`prefabs.js`), back on its −z side; an `id` adds a "surface" collider.
+- **Hand shapes of motion clips**: `assets.js rigAssetsFor` loads every hand shape for an actor with a `motion` block (before,
+  only the shapes a cast / old track named were loaded, so every clip hand tag fell back to the fist).
+- **Wrists by direction**: a flat / cupped hand at the head needs its wrist turned so the fingers point the right way (the hand
+  continues the forearm otherwise and climbs over the head) — the angles in `look_far` / `hand_to_ear` / `phone_to_ear` were
+  solved for finger + palm direction in chest space.
+- **Standing knees (engine, 2026-12-09)**: `HUMAN_STAND` puts the ankle at y ≈ 0 while a planted foot is held flat at
+  `ankleH` (0.034) — every planted stand bent its knees 25–40 degrees. `motion-track.js standOnFeet` (end of `preIKPose`)
+  lifts a body by up to ankleH, ONLY for clips marked `stand: true` (`idle_alert`, `stand_relaxed`, `hands_on_hips`,
+  `arms_crossed`, `wait_shift`, `reach_up`), by their share of the blend; the lift fades as a knee nears the ground, as
+  the hips come down (crouch, seat, a fall) and with groundK, and never lets a planted leg reach past 99 % (the lock,
+  `compileLocks maxLeg`, now holds to 99.5 %, was 98.5 %). The standing weight leg now bends ~15 degrees. Gaits, blows,
+  startles and falls are NOT lifted (lifted, a stride locks its leg straight and the knee snaps when the lock lets go).
+  Checked on all ten H3 motion stages: pops 35 against 36 before, planted drift unchanged.
+- **Picking up**: prefab `can` (`{ type: "can", pos, color, hideAt }`) + clip `pick_floor` (`prop` "can:R" from the grab,
+  u 0.48) + a following segment `prop: "can:R"` (a segment's own `prop` wins over its clip's) — the floor can hides at the
+  grab, the same can is in the hand from then on. Place the floor can under the hand at the grab (stage `a09`).
+- **Timed prefabs**: any prefab takes `showAt` / `hideAt` (seconds) — `prefabs.js buildWorldPrefabs`.
+- **Hand axes (rig D)**: fingers = the hand's −y; the PALM is the hand's −x on the right hand (+x on the left). A fold of
+  the fingers toward the palm is a turn about the hand's z (`beckon`); a turn about x swings them sideways.
+- **CPR** (`kneel_tend`, a 0.6 s pose loop = 100 a minute): up on both knees, thighs upright, chest pitched ~0.75 rad, arms
+  straight down onto the sternum, hands stacked; stage the knees ~0.33 m from the patient's centre line, facing it (the
+  stage puts the rescuer on the far side, facing the camera).
+- **Coat / robe / dress on a seated or squatting body** (`rig3.js skirtBones`): with the thigh raised forward the BACK
+  panel's lower bone now goes on along the thigh (a lap) instead of dropping from the knee to the floor as a curtain.
+- **Floor sit**: `FLOOR` puts the feet flat ~0.47 m in front of the hips and the hips 0.55 m behind the root, so the
+  feet stay where they stood (the old pose folded the shins under the floor and the ground clamp bent them back).
+- Measured on the stage: planted-foot drift 0.00 mm, pops 0, lowest point −3.5 mm; the floor sitter's back foot slides
+  2.35 mm/frame for a few frames as it sits (idle_alert stands with that foot back, the floor sit is symmetric).
+
+## Hero highlight (2026-12-09, opt-in — a world without `"hero"` renders as before)
+
+`channel/h3/engine/hero.js` (`createHeroHighlight`) makes one figure read first among the extras and the dead — the H3 answer to
+the H2 rig's `halo` stroke. Screen-space, drawn over the finished frame of either composer (toon + ink or cine); no rig, material
+or composer is touched. The director mounts it when `world.json` has `"hero": { "actor": "you", … }`.
+**Owner's pick (2026-12-09, comparison variant 2): colour + line + glow** — `"hero": { "actor": "you" }` alone gives exactly that
+(`line: false` / `glow: false` switch one off); rim, pool and focus stay off unless a scene asks for them:
+
+- `line { color, width, strength }` — light outline round the VISIBLE silhouette (an occlusion-tested mask: a figure passing in
+  front cuts the line), `glow { width, strength }` — soft falloff outside it.
+- `rim { color, width, strength, dir }` — back-light edge inside the silhouette on the side facing `dir` (screen x right, y up).
+- `pool { radius, strength }` — the frame falls off in brightness away from the hero (radius = fraction of the frame height).
+- `focus: true` — cine look: depth of field focuses on the hero's head instead of the camera's look point.
+- `auto` (default on) — line / glow / rim fade as the hero fills the frame (full ≤ 35 % of the frame height, 30 % at ≥ 75 %).
+
+The colour layer is cast data, not engine: the hero wears the one saturated garment, extras are pulled ≈ 75 % towards grey.
+Comparison stage `episodes/_h3_hero_test/` (`hero_compare_toon.jpg`, `hero_compare_cine.jpg`: five variants × wide / medium).
+Cost: two extra scene draws per frame (flat materials, shadows not re-rendered) + one full-screen quad. Not built yet: more than
+one highlighted figure, a per-shot on / off or strength track.
+
+**In motion (2026-12-09)** — test stage `episodes/_h3_hero_motion/`, written by `node pipeline/h3/hero-highlight-test.mjs
+[--look toon|cine] [--hero on|off]` (12 s: walk, run, draw, two shots; a person walks the other way in front of the hero, people
+stand in front of and behind its path, one of the dead crosses in front; still wide, panning wide, push-in to medium, tracking
+medium). `--hero off` renders the same stage without the highlight, so (on − off) frame by frame is the highlight alone.
+- **The line and the glow sit at the hero's own depth** (`cover`, default 0.3 m): the mask target also keeps the frame's depth, and
+  a hero pixel lights a neighbouring pixel only when what stands there is not more than `cover` nearer the camera. Before this
+  the ring was drawn on whoever covered the hero — the person in front looked outlined. Edge pixels hold part hero, part
+  neighbour with one depth value for both, so the hero side reads the farthest depth around a pixel and the receiving side the
+  nearest (otherwise a thin grey ghost of the line runs along the person in front).
+- At a medium framing (hero ≈ 60–70 % of the frame height) `auto` leaves the line at about half strength — it is barely there.
+  The owner saw it and kept it (2026-12-09); `auto: false` or a higher `line.strength` in a world brings it back when asked.
+
+## Cutaway camera: film a room from outside it (2026-12-09, opt-in — a camera shot without `cut` / `lens` renders as before)
+
+A 3-D room is a closed box. A camera inside it is pinned against a wall and needs a 20 mm lens (every stage before this
+pass sits at `fov` 50–54), a wide shot of a small room is impossible and a wall or a floor above always stands in the way.
+`engine/cutaway.js` gives the camera what a film set has — walls that come out and no roof — from data, and
+`pipeline/h3/cam-gate.mjs` checks that the camera really sees the people the shot is about.
+
+**World side** (`world.json`, once per place):
+
+```jsonc
+"rooms":  { "hall": { "box": [[-9.375, 0, -4.075], [5.675, 3.65, 4.375]] } },   // the room's CLEAR inside (inner faces)
+"levels": [ { "id": 0, "y": [0, 3.66] }, { "id": 1, "y": [3.66, 7.2] } ],        // storeys — only for a place with more than one
+"wallCap": "#12161a",                                                            // optional: full-height walls get a flat ink top face
+// per prefab, all optional:  "cut": "wall" | "mount" | "keep" | "backdrop"   "on": "<prefab id>"   "level": n   "cap": "#hex"
+```
+
+Every prefab has a class: **wall** (structure: `wall_box`, `ceiling_plane`, doors, shutter), **mount** (hangs on a wall or
+ceiling: clock, board, lamp, pipe, CCTV, alarm), **backdrop** (`storm_backdrop`: a painted view behind a door, made for a camera
+inside — gone in every shot from outside) or **keep** (floor, furniture, anything unknown). `cut` overrides it — a
+`wall_box` used as a crate or a counter gets `"cut": "keep"`. `on` ties a thing to one prefab (hidden with it, and only with it).
+A prefab's storey is read from its height (`ceiling_plane` belongs to the storey under it); `level` overrides.
+
+**Shot side** (`scene.json → camera.shots[]`):
+
+```jsonc
+{ "t0": 8, "t1": 17, "lens": "normal", "cut": { "room": "hall" }, "subjects": ["you", "officer1"],
+  "pos0": [-2.6, 3.0, 19.4], "pos1": [-1.4, 3.0, 19.4], "look0": [-2.2, 1.3, 0], "look1": [-1.6, 1.3, 0] }
+```
+
+- `cut.room` — the room being filmed, or a list (`["hall", "corridor"]` = the floor plan in one frame, `["hall", "office_up"]` =
+  two storeys like a dollhouse). `cut.hide` / `cut.keep` = prefab ids added to / taken out of the result. `cut.lift: n` hides
+  every storey above `n` (`false` = never); `cut.share` = the threshold of step 1 (default 0.12); `cut.shadows: true` = the
+  hidden things still cast their shadows in this shot (default: they cast none, see below).
+- `lens` — `"wide"` 24 mm · `"normal"` 35 mm · `"long"` 50 mm · `"tele"` 85 mm, or a focal length in mm; an explicit `fov` wins.
+  Outside the room the camera is far back on a longer lens: the whole room in frame without wide-angle distortion.
+- `subjects` — who the shot is about, for the gate (default: the hero, `world.hero.actor` or `you`).
+
+**The rule** (`resolveCut(world, shot)`, the same function in the browser and in the gate):
+
+1. Structure goes when it **hides a real share of the room from the camera**: sight lines run from the camera to points filling
+   the room's air, and a wall-class prefab that cuts 12 % of them or more is hidden. The wall in front goes; a corner view takes
+   two walls; a camera high above takes the ceiling; a side wall seen edge-on, a post or a pillar in the foreground stays.
+   A prefab wholly inside a filmed room never goes, and nothing goes while the camera is inside the room.
+2. With the camera above the room's top, **every storey above the room's is lifted off whole** — walls, floors and furniture —
+   and the room's own ceiling goes too (a `ceiling_plane` has no upper face; its lamps would hang in the air).
+3. What belongs to a wall that went goes with it: the other pieces of the same wall plane around the room (a lintel, the strip
+   over a window), the doors standing in it, the mounted things nearer to it than to a wall that stays.
+
+The hidden set is **fixed for the whole shot** (the union over the start, middle and end of the camera move): nothing appears or
+vanishes inside a take; it changes only at a cut. **The lamps of hidden things still shine** (a hidden mesh is skipped in every
+camera pass — colour, ink outline, AO, hero mask — by emptying its draw range in `onBeforeRender`; `visible` is not touched, so
+lights inside a prefab stay on): the room's brightness was measured the same in all eight test shots. **Hidden things cast no
+shadow** by default — in the first test they still did, and the shadow of a wall or door that is not there (a strip along the
+opened edge, a door's patch on the floor) was the most visible flaw. `cut.shadows: true` keeps them (the shadow pass does not
+call `onBeforeRender`, so the mesh is still drawn into the shadow maps): for a sun-lit place whose lifted roof must keep the
+room as dark as in the shots from inside.
+The cast is never cut.
+
+**Gate** — `node pipeline/h3/cam-gate.mjs <episodeDir> [--verbose] [--scene other.json]`, run by `validate.mjs` (so by `build.mjs`):
+
+| code | level | meaning |
+|---|---|---|
+| `[CAM_BLOCKED]` | error | a subject is in frame but behind standing structure for half the shot or more (head and chest lines both cut) |
+| `[CAM_IN_WALL]` | error | the camera is inside a `wall_box` that is still standing |
+| `[CAM_CUT]` | error | a cut names a room or prefab id that `world.json` does not have, or an unknown lens |
+| `[CAM_BLOCKED]` | warning | another actor is in frame the whole shot but never seen — behind a wall on purpose? |
+| `[CAM_CUT]` | warning | a cut that hides nothing |
+
+`--verbose` prints, per shot, the lens, the hidden prefabs and how long each actor is in frame / hidden and behind what — read it
+before taking a snapshot. Limits: an actor is two points (1.5 m and 1.05 m above the feet: a body on the floor is judged as if
+standing); doors and furniture are not occluders; prefab boxes of doors and decor are estimates (`prefabBox`).
+
+**Wall caps** — `world.wallCap` (or `cap` on one `wall_box`) draws the TOP face of full-height walls (≥ 2 m) in flat ink: from
+above a cut wall reads as a cut wall, not as a stretched wall texture. Opt-in, because low `wall_box` blocks show their tops in
+ordinary shots.
+
+**Building a place for it** — the floor must run under every room (a back room without floor is a hole from above); the outside
+faces of walls and whatever stands outside (rain, a dark shell behind a door) are in the picture once the camera is outside.
+
+**A tool, not the default look** (owner 2026-12-09: "this is a film system") — the shots of an episode are film / TV camera
+work: eye-level and over-the-shoulder set-ups inside the scene, close and medium sizes on the beats, moves that follow the
+action. The cutaway is there for when a shot needs it. Its everyday use is the invisible one — a wall taken out behind the
+camera so a normal film shot can stand back on a longer lens (the viewer never notices a wall is gone). The views that SHOW the
+cut (dollhouse, two storeys, the floor plan from above) are rare beats: an establishing shot of a place, a layout the story
+needs the viewer to understand — never the way a scene is covered.
+
+**Planning notes** — a room wants one camera side per scene (keep the 180° line: the same wall stays out); a cut state never
+changes inside a take; the void beyond an opened wall is the world's `background` colour, so keep the frame on the room or let
+the dark read as the set's edge; a new prefab type gets its class in `CLASS_BY_TYPE` and, if it is not a plain box, its box in
+`prefabBox`. Test stage: `episodes/_h3_cutaway_test` (the custody hall + corridor with an upper storey; eight shots — the old
+pinned camera, wild wall, corner, crane with the roof and upper storey off, two storeys, the floor plan, a corridor travelling
+shot, a long lens through the wall; `scene_blocked.json` = the wild-wall shot without its cut, which the gate refuses).
+Not in this pass: a true section cut (a clipping plane with the cut faces filled in ink, orthographic camera) and the section
+sliding through a building — the rule above removes whole prefabs, it does not slice them.
+
+## Camera kit: film set-ups by name (2026-12-09, opt-in — a camera shot without `frame` is the old pos0 / pos1 shot)
+
+**Owner rule (2026-12-09), the reason for the design:** this is a film system, so the kit speaks film — but cinematic camera
+work goes ONLY on the beats that need emphasis, in moderation: a viewer tired by camera work misses the story. The kit therefore
+has two halves, and the gate keeps the second one rare.
+
+| CALM coverage — the body of every scene | ACCENTS — a few beats per scene |
+|---|---|
+| `wide`, `full`, `medium`; a two-shot; over-the-shoulder | `close`; `angle: "low" / "high"`; a `move` (push-in, pull-out, arc, crane) |
+| locked off (`follow: "still"`) or a tripod pan (`"pan"`, default) | `follow: "track"` (the camera travels with the subject); a tele lens |
+
+`engine/camera-kit.js` (pure arithmetic, shared by the director and the gate) builds the camera from where the bodies are:
+
+```jsonc
+// scene.json → camera.shots[]
+{ "t0": 17, "t1": 21.3, "frame": { "two": ["officer1", "officer2"], "size": "medium", "from": 0 } },             // calm
+{ "t0": 26, "t1": 30.5, "frame": { "ots": ["you", "zHoodie"], "shoulder": "right" } },                            // calm
+{ "t0": 30.5, "t1": 34.5, "frame": { "on": "you", "size": "medium", "from": 60, "axis": ["you", "zHoodie"] },
+  "move": { "size": "close" }, "beat": "the first shots" },                                                        // accent
+{ "t0": 42.5, "t1": 50, "frame": { "on": "you", "size": "full", "from": 0 }, "follow": "pan", "cut": { "room": "hall" } }
+```
+
+- **`frame`** — who: `on: "id"` or a list (all of them in frame), `two: [a, b]` (square to the line between them), `ots: [a, b]`
+  (over a's shoulder onto b; `shoulder`, `back` = metres behind it, default 2.2). **`size`**: `wide` (the figure ≈ 25 % of the
+  frame height), `full` (≈ 43 %), `medium` (waist up), `close` (head and shoulders), or a number = the metres of height the frame
+  shows at the subject. **`from`**: where the camera stands, compass degrees round the subject — 0 = on the +z side looking
+  toward −z, 90 = on the +x side (a two-shot takes the side of the line nearer to it). `angle: "eye" | "low" | "high"` or
+  `height` (camera y); `shift: [x, y]` puts the subject off-centre (0.33 = a third); `axis: [a, b]` marks a single as part of a pair.
+- **`follow`** — `"pan"` (default): the camera stands where the shot starts and turns with the subject; `"track"`: it travels
+  with the subject; `"still"`: nothing moves. The subject is followed through a 0.7 s window, so the camera does not copy a twitch.
+- **`move`** — the END state: `size` (push-in / pull-out, even to the eye), `from` (arc), `height` (crane), `back` (ots), `ease`.
+- **`lens`** as in the cutaway pass; default by size: wide / full 35 mm, medium and ots 50 mm, close 85 mm.
+- **`beat`** — the story beat an accent is there for. An accent without one is advice from the gate.
+- **With the cutaway** — a framed camera often lands where a wall is, or outside the room: add `cut: { room }` and the wall
+  behind the camera is out (the invisible use — nothing of the cut is in frame at `full` or tighter; a `wide` from outside
+  shows the floor's edge and the void, so it reads as a cut).
+
+**Where the bodies are** — the director bakes every actor's feet and head from the POSED figures once at load (10 Hz over the
+scene, only when a shot has `frame`), so a body on the floor is framed where it lies and the camera can lock to where a body
+stood at the cut. The gate has no figures: it estimates from path / motion track / track `pos` with the head 1.5 m up.
+
+**Gate** (`pipeline/h3/cam-gate.mjs`, same command) — errors: `[CAM_FRAME]` (unknown actor, an actor never on stage in the
+shot, bad size) next to the cutaway's `[CAM_BLOCKED]` / `[CAM_IN_WALL]` / `[CAM_CUT]`, now run on the kit's camera (a kit camera
+keeps 0.3 m clear of walls, because the gate's bodies are estimates). Advice, never a fail, and only for a scene that uses the kit:
+
+| code | meaning |
+|---|---|
+| `[CAM_RHYTHM]` | accents take more than 15 % of the running time (`scene.camera.accentMax`), two accents back to back, or an accent without `beat` |
+| `[CAM_AXIS]` | two shots of one pair in a row from opposite sides of the line between them (180° rule) |
+
+Every run prints the rhythm line — `still 42 % · pan 43 % · drift 0 % · accent 15 % (limit 15 %)` — and `--verbose` the kind of
+each shot with its reasons, the set-up and the camera position.
+
+**Test stage** `episodes/_h3_camera_kit_test` — the custody scene covered in 13 shots: a wide, pans with the hero, a two-shot,
+an over-the-shoulder, a medium, full shots from where a wall is, and three accents with their beats (push-in on the first shots,
+low close-up when cell four bursts open, an arc at the end) = 15 % of 72 s. `scene_loud.json` is the same scene shot the wrong
+way (accents on 49 %, the line crossed): the gate's advice in full.
+
+**Known limits** — `from` is a compass direction, not "in front of / behind" the actor (no facing is read); other bodies and
+furniture between the camera and the subject are not checked (look at the frame); the over-the-shoulder head is large on this
+rig (≈ a third of the frame width); no rack focus, no handheld; a `wide` needs room — in a small place it wants the cutaway.
