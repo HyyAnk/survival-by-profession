@@ -305,6 +305,33 @@
       },
       "hana": { "name": "Hana", "style": "fringe_pixie", "color": "#18181a", "episode": "H2-E044" },
       "june_abbott": { "name": "June Abbott", "style": "tousled_pixie", "color": "#e6e3dc", "episode": "H2-E044" }
+    },
+    "H2-E046": {
+      "you": { "name": "You", "style": "crop", "color": "#1c1c1e", "episode": "H2-E046" },
+      "saskia_lorne": { "name": "Saskia Lorne", "style": "curly_bun", "color": "#221a16", "episode": "H2-E046" },
+      "sergeant_pruitt": { "name": "Sergeant Pruitt", "style": "swept_crop", "color": "#b6b8bc", "episode": "H2-E046" },
+      "sergeant_rhona_pike": {
+        "name": "Sergeant Rhona Pike", "style": "tousled_pixie", "color": "#c2bda8", "episode": "H2-E046"
+      },
+      "imani_shaw": { "name": "Imani Shaw", "style": "curly_puff", "color": "#1b1918", "episode": "H2-E046" },
+      "jace": { "name": "Jace", "style": "short_curls", "color": "#241d18", "episode": "H2-E046" },
+      "benny_cole": { "name": "Benny Cole", "style": "soft_crop", "color": "#d4d4d0", "episode": "H2-E046" },
+      "pc_nolan": { "name": "PC Nolan", "style": "crop", "color": "#4a3828", "episode": "H2-E046" },
+      "grace_adeyemi": { "name": "Grace Adeyemi", "style": "tight_curls", "color": "#181514", "episode": "H2-E046" },
+      "sola": { "name": "Sola", "style": "twin_braids", "color": "#181514", "episode": "H2-E046" },
+      "tobi": { "name": "Tobi", "style": "short_curls", "color": "#181514", "episode": "H2-E046" },
+      "ruth_calder": { "name": "Ruth Calder", "style": "high_ponytail", "color": "#a8acb0", "episode": "H2-E046" },
+      "inspector_garrow": {
+        "name": "Inspector Garrow", "style": "swept_crop", "color": "#8e9196", "episode": "H2-E046"
+      },
+      "pc_dolan": { "name": "PC Dolan", "style": "crop", "color": "#5c422c", "episode": "H2-E046" },
+      "man_in_long_coat": {
+        "name": "Man in the long coat", "style": "swept_crop", "color": "#3b2c22", "episode": "H2-E046"
+      },
+      "coat_man_wife": { "name": "His wife", "style": "blunt_bob", "color": "#523a28", "episode": "H2-E046" },
+      "greyhurst_cadet": { "name": "Greyhurst cadet", "style": "crop", "color": "#332a24", "episode": "H2-E046" },
+      "police_officer": { "name": "Police officer", "style": "crop", "color": "#2c2824", "episode": "H2-E046" },
+      "dead_officer": { "name": "Dead officer", "style": "crop", "color": "#2c2824", "episode": "H2-E046" }
     }
   }
 }

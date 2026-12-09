@@ -432,7 +432,7 @@ export function scorecard(id, { photo, caption, job, rows, stamp, lines = [], su
     )
     .join("");
   const sumBox = !lines.length && summaryLines.length
-    ? `<div id="${id}-sum" style="position:absolute;left:820px;top:635px;width:980px;height:135px;pointer-events:none">${summaryLines.map((l, i) => `<div id="${id}-sm${i}" style="position:absolute;left:0;top:0;right:0;padding:12px 20px;background:rgba(20,20,20,0.05);border-left:6px solid #C8102E;font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:26px;line-height:1.35;color:#2a2118;opacity:0">${escapeHtml(l.text)}</div>`).join("")}</div>`
+    ? `<div id="${id}-sum" style="position:absolute;left:820px;top:805px;width:980px;height:130px;pointer-events:none">${summaryLines.map((l, i) => `<div id="${id}-sm${i}" style="position:absolute;left:0;top:0;right:0;padding:12px 20px;background:rgba(20,20,20,0.05);border-left:6px solid #C8102E;font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:26px;line-height:1.35;color:#2a2118;opacity:0">${escapeHtml(l.text)}</div>`).join("")}</div>`
     : "";
   const capHtml = Array.isArray(caption)
     ? caption.map((c, i) => `<span class="l${i + 1}"${i === 0 && String(c).length > 15 ? ` style="font-size:${Math.max(22, Math.round((34 * 15) / String(c).length))}px"` : ""}>${escapeHtml(c)}</span>`).join("")

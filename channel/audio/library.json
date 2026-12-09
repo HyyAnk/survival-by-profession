@@ -42706,6 +42706,359 @@
       "tags": ["foley", "e45-candle-drop"], "duration": 0.9, "mix": "soft", "foley": "e45-candle-drop",
       "source": "sliced from candle-knock-roll (pipeline/foley-kit.mjs)",
       "license": "ElevenLabs (account plan terms)"
+    },
+    {
+      "id": "door-creak-old", "type": "sfx", "file": "sfx/el/door-creak-old.mp3",
+      "tags": ["door-creak-old", "door", "creak", "old"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a heavy old oak chapel door creaking slowly open on iron strap hinges, close"
+    },
+    {
+      "id": "ladder-climb-wood", "type": "sfx", "file": "sfx/el/ladder-climb-wood.mp3",
+      "tags": ["ladder-climb-wood", "ladder", "climb", "wood"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "light boots climbing a wooden ladder leaning on a small wooden shed, rungs creaking, close, outdoors in wind"
+    },
+    {
+      "id": "cloth-wrap-soft", "type": "sfx", "file": "sfx/el/cloth-wrap-soft.mp3",
+      "tags": ["cloth-wrap-soft", "cloth", "wrap", "soft"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "soft cloth being wrapped and tucked round a metal tool, wool socks rustling, very quiet, close"
+    },
+    {
+      "id": "plastic-panel-crack", "type": "sfx", "file": "sfx/el/plastic-panel-crack.mp3",
+      "tags": ["plastic-panel-crack", "plastic", "panel", "crack"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a brittle old plastic roof panel cracking under a tap of knuckles, a sharp splintering crack, close, outdoors"
+    },
+    {
+      "id": "plastic-panel-creak", "type": "sfx", "file": "sfx/el/plastic-panel-creak.mp3",
+      "tags": ["plastic-panel-creak", "plastic", "panel", "creak"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a thin dusty plastic roof panel flexing and creaking under a foot, a sharp brittle tick, close, outdoors"
+    },
+    {
+      "id": "tape-wrap-pole", "type": "sfx", "file": "sfx/el/tape-wrap-pole.mp3",
+      "tags": ["tape-wrap-pole", "tape", "wrap", "pole"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a strip of cloth tape wound tightly round a wooden hiking pole and a knife handle, a soft repeated squeak and tear, indoors"
+    },
+    {
+      "id": "e45-muffled-prayer-door", "type": "sfx", "file": "sfx/el/e45-muffled-prayer-door.mp3",
+      "tags": ["e45-muffled-prayer-door", "e45", "muffled", "prayer", "door"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "an old man's feverish voice murmuring a prayer behind a thick oak door in a stone crypt, muffled, words unclear, slowly fading away to silence"
+    },
+    {
+      "id": "amb-e45-pilgrim-path-morning", "type": "sfx",
+      "file": "sfx/el/amb-e45-pilgrim-path-morning.mp3",
+      "tags": ["amb-e45-pilgrim-path-morning", "amb", "e45", "pilgrim", "path", "morning"],
+      "loop": true, "duration": 30, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a high mountain slope on an early summer morning: a steady wind through waist-high grass, skylarks, crickets, now and then a faint dull knock from a stopped coach far below"
+    },
+    {
+      "id": "amb-e45-mountain-road-noon", "type": "sfx", "file": "sfx/el/amb-e45-mountain-road-noon.mp3",
+      "tags": ["amb-e45-mountain-road-noon", "amb", "e45", "mountain", "road", "noon"],
+      "loop": true, "duration": 30, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a hot dry mountain road in high summer: loud steady cicadas in dry grass, a faint warm wind, a river far below in the gorge"
+    },
+    {
+      "id": "lever-handle-turn", "type": "sfx", "file": "sfx/el/lever-handle-turn.mp3",
+      "tags": ["lever-handle-turn", "lever", "handle", "turn"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a heavy steel cold-store lever handle turning slowly from inside, the seal sighing open"
+    },
+    {
+      "id": "boot-slip-wet", "type": "sfx", "file": "sfx/el/boot-slip-wet.mp3",
+      "tags": ["boot-slip-wet", "boot", "slip", "wet"], "loop": false, "duration": 3,
+      "source": "elevenlabs sound-generation", "license": "ElevenLabs (account plan terms)",
+      "prompt": "a boot skidding on wet asphalt and a body hitting the ground hard, a grunt"
+    },
+    {
+      "id": "wind-cloud-rising", "type": "sfx", "file": "sfx/el/wind-cloud-rising.mp3",
+      "tags": ["wind-cloud-rising", "wind", "cloud", "rising"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a cold damp gust rising up a mountain face as low cloud spills over the edge of a col"
+    },
+    {
+      "id": "knife-tape-wrap", "type": "sfx", "file": "sfx/el/knife-tape-wrap.mp3",
+      "tags": ["knife-tape-wrap", "knife", "tape", "wrap"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a few turns of tape pulled tight round a wooden pole"
+    },
+    {
+      "id": "e45-dark-eating", "type": "sfx", "file": "sfx/el/e45-dark-eating.mp3",
+      "tags": ["e45-dark-eating", "e45", "dark", "eating"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "far below in a dark concrete stairwell, something slowly chewing and tearing wet, low animal grunts, muffled and echoing, no screams, no voice"
+    },
+    {
+      "id": "handle-rattle-steel", "type": "sfx", "file": "sfx/el/handle-rattle-steel.mp3",
+      "tags": ["handle-rattle-steel", "handle", "rattle", "steel"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "fingers scraping and rattling a steel cold-store lever handle that will not turn"
+    },
+    {
+      "id": "door-forced-creak", "type": "sfx", "file": "sfx/el/door-forced-creak.mp3",
+      "tags": ["door-forced-creak", "door", "forced", "creak"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a stiff metal door forced open with a shoulder, a crack and a long creak"
+    },
+    {
+      "id": "door-glass-push", "type": "sfx", "file": "sfx/el/door-glass-push.mp3",
+      "tags": ["door-glass-push", "door", "glass", "push"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a glass shop door pushed open on a dry hinge, then swinging shut"
+    },
+    {
+      "id": "amb-e45-terrace-night", "type": "sfx", "file": "sfx/el/amb-e45-terrace-night.mp3",
+      "tags": ["amb-e45-terrace-night", "amb", "e45", "terrace", "night"],
+      "loop": true, "duration": 30, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a floodlit stone terrace high on a rock at night: a steady wind over a gorge, a floodlight hum, the river far below"
+    },
+    {
+      "id": "cupboard-metal-open", "type": "sfx", "file": "sfx/el/cupboard-metal-open.mp3",
+      "tags": ["cupboard-metal-open", "cupboard", "metal", "open"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a small steel cupboard door pulled open with a squeak, boxes shifting on a shelf"
+    },
+    {
+      "id": "whisper-through-door", "type": "sfx", "file": "sfx/el/whisper-through-door.mp3",
+      "tags": ["whisper-through-door", "whisper", "through", "door"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a frightened man's whisper muffled through a thick steel door"
+    },
+    {
+      "id": "knuckle-tap-steel-door", "type": "sfx", "file": "sfx/el/knuckle-tap-steel-door.mp3",
+      "tags": ["knuckle-tap-steel-door", "knuckle", "tap", "steel", "door"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "three soft knuckle taps on a thick steel cold-store door"
+    },
+    {
+      "id": "gunshot-echo-valley", "type": "sfx", "file": "sfx/el/gunshot-echo-valley.mp3",
+      "tags": ["gunshot-echo-valley", "gunshot", "echo", "valley"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "the boom of two shotgun blasts rolling away down a long mountain valley, echoing off the far slopes like a huge door slamming, fading"
+    },
+    {
+      "id": "wood-pole-tap", "type": "sfx", "file": "sfx/el/wood-pole-tap.mp3",
+      "tags": ["wood-pole-tap", "wood", "pole", "tap"], "loop": false, "duration": 3,
+      "source": "elevenlabs sound-generation", "license": "ElevenLabs (account plan terms)",
+      "prompt": "a few wooden broom handles knocking together during a drill"
+    },
+    {
+      "id": "amb-e45-parapet-night", "type": "sfx", "file": "sfx/el/amb-e45-parapet-night.mp3",
+      "tags": ["amb-e45-parapet-night", "amb", "e45", "parapet", "night"],
+      "loop": true, "duration": 30, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a high stone parapet over a town square at night: open air, a soft wind, the river far off, a very distant moaning crowd"
+    },
+    {
+      "id": "amb-e45-mountain-post-day", "type": "sfx", "file": "sfx/el/amb-e45-mountain-post-day.mp3",
+      "tags": ["amb-e45-mountain-post-day", "amb", "e45", "mountain", "post", "day"],
+      "loop": true, "duration": 30, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a high mountain road bend in late summer morning: steady wind over a gorge, a far waterfall rumbling below, a bird now and then"
+    },
+    {
+      "id": "amb-e45-cafe-inside", "type": "sfx", "file": "sfx/el/amb-e45-cafe-inside.mp3",
+      "tags": ["amb-e45-cafe-inside", "amb", "e45", "cafe", "inside"],
+      "loop": true, "duration": 30, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "inside an empty roadside café on a mountain pass with no power: still air, a faint tick of cooling metal, wind at the big windows"
+    },
+    {
+      "id": "amb-e45-herd-at-gate", "type": "sfx", "file": "sfx/el/amb-e45-herd-at-gate.mp3",
+      "tags": ["amb-e45-herd-at-gate", "amb", "e45", "herd", "at", "gate"],
+      "loop": true, "duration": 30, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "sixty of the dead packed on a stone ramp against an iron gate at night: a low continuous moaning, shuffling feet, iron bars rattling now and then"
+    },
+    {
+      "id": "amb-e45-hamlet-morning", "type": "sfx", "file": "sfx/el/amb-e45-hamlet-morning.mp3",
+      "tags": ["amb-e45-hamlet-morning", "amb", "e45", "hamlet", "morning"],
+      "loop": true, "duration": 30, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a quiet stone hamlet high in the mountains on a summer morning: a soft wind between old barns, a far cowbell, swallows, no people"
+    },
+    {
+      "id": "amb-e45-col-morning", "type": "sfx", "file": "sfx/el/amb-e45-col-morning.mp3",
+      "tags": ["amb-e45-col-morning", "amb", "e45", "col", "morning"],
+      "loop": true, "duration": 30, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a bare mountain pass at two thousand metres on a still summer morning: a thin cold wind over concrete and rock, a far chough, no traffic"
+    },
+    {
+      "id": "amb-e45-ridge-dusk", "type": "sfx", "file": "sfx/el/amb-e45-ridge-dusk.mp3",
+      "tags": ["amb-e45-ridge-dusk", "amb", "e45", "ridge", "dusk"],
+      "loop": true, "duration": 30, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a grassy mountain ridge at dusk: a cool steady wind through long grass, far crickets, a wide empty valley below"
+    },
+    {
+      "id": "amb-e45-col-fog", "type": "sfx", "file": "sfx/el/amb-e45-col-fog.mp3",
+      "tags": ["amb-e45-col-fog", "amb", "e45", "col", "fog"],
+      "loop": true, "duration": 30, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "thick mountain cloud over a petrol station on a pass: muffled dead air, a faint damp drip from a canopy, a far low wind under it"
+    },
+    {
+      "id": "amb-e45-col-night", "type": "sfx", "file": "sfx/el/amb-e45-col-night.mp3",
+      "tags": ["amb-e45-col-night", "amb", "e45", "col", "night"],
+      "loop": true, "duration": 30, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a high mountain pass at night in summer: cold still air, a soft wind over the grass, far crickets, a candle flame"
+    },
+    {
+      "id": "amb-e45-waterfall-roar", "type": "sfx", "file": "sfx/el/amb-e45-waterfall-roar.mp3",
+      "tags": ["amb-e45-waterfall-roar", "amb", "e45", "waterfall", "roar"],
+      "loop": true, "duration": 30, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a big waterfall roaring into a rock gorge close by, a deep steady thunder of white water with spray hiss"
+    },
+    {
+      "id": "amb-e45-cloister-afternoon", "type": "sfx", "file": "sfx/el/amb-e45-cloister-afternoon.mp3",
+      "tags": ["amb-e45-cloister-afternoon", "amb", "e45", "cloister", "afternoon"],
+      "loop": true, "duration": 30, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "a small stone cloister on a hot summer afternoon: swifts screaming high over the roofs, a far bell-less tower, a light warm wind in the arcades"
+    },
+    {
+      "id": "amb-moor-wind--take5", "type": "sfx", "file": "sfx/el/amb-moor-wind--take5.mp3",
+      "tags": ["amb-moor-wind", "take"], "loop": true, "takeOf": "amb-moor-wind", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "a cold dawn wind over a high open moor, steady gusts through frozen grass, no birds, lonely and wide"
+    },
+    {
+      "id": "amb-tunnel-drip--take5", "type": "sfx", "file": "sfx/el/amb-tunnel-drip--take5.mp3",
+      "tags": ["amb-tunnel-drip", "take"], "loop": true, "takeOf": "amb-tunnel-drip", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "inside a long dark brick railway tunnel at night: slow water drips echoing, a faint cold draught, hollow distant echoes, no voices"
+    },
+    {
+      "id": "amb-moor-wind--take4", "type": "sfx", "file": "sfx/el/amb-moor-wind--take4.mp3",
+      "tags": ["amb-moor-wind", "take"], "loop": true, "takeOf": "amb-moor-wind", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "a cold dawn wind over a high open moor, steady gusts through frozen grass, no birds, lonely and wide"
+    },
+    {
+      "id": "amb-cold-store-silent--take3", "type": "sfx",
+      "file": "sfx/el/amb-cold-store-silent--take3.mp3",
+      "tags": ["amb-cold-store-silent", "take"], "loop": true, "takeOf": "amb-cold-store-silent", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "inside a huge unpowered cold store warehouse: deep still silence, hollow cavernous air, a faint tick of frost on steel racks, a distant creak, no hum, no voices, clean recording, no hiss"
+    },
+    {
+      "id": "amb-station-panic--take4", "type": "sfx", "file": "sfx/el/amb-station-panic--take4.mp3",
+      "tags": ["amb-station-panic", "take"], "loop": true, "takeOf": "amb-station-panic", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "a huge Victorian railway station in panic: a dense echoing wash of crowd screams and running feet under a glass roof, no distinct words"
+    },
+    {
+      "id": "amb-bunker-2051--take3", "type": "sfx", "file": "sfx/el/amb-bunker-2051--take3.mp3",
+      "tags": ["amb-bunker-2051", "take"], "loop": true, "takeOf": "amb-bunker-2051", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "a low concrete bunker deep underground: old consoles humming and clicking, a ventilation drone, a far generator, faint dripping"
+    },
+    {
+      "id": "amb-cold-store-silent--take4", "type": "sfx",
+      "file": "sfx/el/amb-cold-store-silent--take4.mp3",
+      "tags": ["amb-cold-store-silent", "take"], "loop": true, "takeOf": "amb-cold-store-silent", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "inside a huge unpowered cold store warehouse: deep still silence, hollow cavernous air, a faint tick of frost on steel racks, a distant creak, no hum, no voices, clean recording, no hiss"
+    },
+    {
+      "id": "amb-bunker-2051--take5", "type": "sfx", "file": "sfx/el/amb-bunker-2051--take5.mp3",
+      "tags": ["amb-bunker-2051", "take"], "loop": true, "takeOf": "amb-bunker-2051", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "a low concrete bunker deep underground: old consoles humming and clicking, a ventilation drone, a far generator, faint dripping"
+    },
+    {
+      "id": "amb-station-panic--take3", "type": "sfx", "file": "sfx/el/amb-station-panic--take3.mp3",
+      "tags": ["amb-station-panic", "take"], "loop": true, "takeOf": "amb-station-panic", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "a huge Victorian railway station in panic: a dense echoing wash of crowd screams and running feet under a glass roof, no distinct words"
+    },
+    {
+      "id": "amb-tunnel-drip--take4", "type": "sfx", "file": "sfx/el/amb-tunnel-drip--take4.mp3",
+      "tags": ["amb-tunnel-drip", "take"], "loop": true, "takeOf": "amb-tunnel-drip", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "inside a long dark brick railway tunnel at night: slow water drips echoing, a faint cold draught, hollow distant echoes, no voices"
+    },
+    {
+      "id": "amb-bunker-2051--take4", "type": "sfx", "file": "sfx/el/amb-bunker-2051--take4.mp3",
+      "tags": ["amb-bunker-2051", "take"], "loop": true, "takeOf": "amb-bunker-2051", "duration": 30,
+      "source": "elevenlabs sound-generation take", "license": "ElevenLabs (account plan terms)",
+      "prompt": "a low concrete bunker deep underground: old consoles humming and clicking, a ventilation drone, a far generator, faint dripping"
+    },
+    {
+      "id": "zombie-jam-barn-doorway", "type": "sfx", "file": "sfx/el/zombie-jam-barn-doorway.mp3",
+      "tags": ["zombie-jam-barn-doorway", "zombie", "jam", "barn", "doorway"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "five of the dead jammed together in an old wooden barn doorway outdoors, snarling and groaning over each other, bodies thumping and scraping the wooden door frame, close"
+    },
+    {
+      "id": "crowd-groan-banks", "type": "sfx", "file": "sfx/el/crowd-groan-banks.mp3",
+      "tags": ["crowd-groan-banks", "crowd", "groan", "banks"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "low unsettling crowd groan of dozens of zombies echoing off canal stone walls"
+    },
+    {
+      "id": "shield-bash", "type": "sfx", "file": "sfx/el/shield-bash.mp3", "tags": ["shield-bash", "shield", "bash"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "shield bash, clean single sound effect, no music"
+    },
+    {
+      "id": "footstep-stone-land", "type": "sfx", "file": "sfx/el/footstep-stone-land.mp3",
+      "tags": ["footstep-stone-land", "footstep", "stone", "land"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "boots landing hard on wet stone towpath"
+    },
+    {
+      "id": "shield-bash-impact", "type": "sfx", "file": "sfx/el/shield-bash-impact.mp3",
+      "tags": ["shield-bash-impact", "shield", "bash", "impact"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "hard plastic riot shield slamming into a body"
+    },
+    {
+      "id": "thud-roof-heavy", "type": "sfx", "file": "sfx/el/thud-roof-heavy.mp3",
+      "tags": ["thud-roof-heavy", "thud", "roof", "heavy"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "heavy muffled thud of a body landing on a wooden narrowboat roof"
+    },
+    {
+      "id": "axe-chop-flesh", "type": "sfx", "file": "sfx/el/axe-chop-flesh.mp3",
+      "tags": ["axe-chop-flesh", "axe", "chop", "flesh"],
+      "loop": false, "duration": 3, "source": "elevenlabs sound-generation",
+      "license": "ElevenLabs (account plan terms)",
+      "prompt": "heavy felling axe head strike with a dull wooden handle snap"
     }
   ]
 }

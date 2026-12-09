@@ -44,7 +44,6 @@ const CINEMA_AUDIO = (CAST_CFG.motion >= 31) || !!CAST_CFG.cinema_audio || !!arg
 // episode that takes it (cast.json `foley: 1`, written by h2-init; `--foley` for a one-off) — older builds stay identical
 const FOLEY = foleyOn(dir) || args.foley ? readJson(path.join(dir, "h2", "foley.json"), null) : null;
 const FOLEY_PL = FOLEY ? plateInfo(dir) : null;
-const H2_PLATES = H2 ? (readJson(path.join(dir, "h2", "plates.json"), {}).plates || {}) : {};
 const FOLEY_SIGS = FOLEY ? foleySigMap(plan.shots || [], FOLEY_PL) : null; // Master Take (round 3): take shots carry the take's signature (foley-lib foleySigMap)
 const foleyStat = { cues: 0, stale: [], missing: 0 };
 // Flashback (owner 2026-11-17, H2-E036 only so far): episode.json → flashback = { day: 0, label: "YESTERDAY", grade?: { hold: 4, fade: 3 } }.
@@ -132,6 +131,7 @@ place(path.join(dir, "voice", "narration.wav"), "assets/audio/narration.wav");
 
 // ---------- H2 (puppet animation): shots with a `stage` are live SVG puppets on an empty plate ----------
 const H2 = plan.shots.some((s) => s.stage) && fs.existsSync(path.join(dir, "h2", "cast.json"));
+const H2_PLATES = H2 ? (readJson(path.join(dir, "h2", "plates.json"), {}).plates || {}) : {};
 let H2_HEAD = "";
 if (H2) {
   ensureDir(path.join(V, "assets/h2")); ensureDir(path.join(V, "assets/img/h2"));
@@ -720,7 +720,7 @@ for (const n of segNums) {
         portrait: sc ? img(sc.id) : "",
         photos: chosen.map((x) => img(x.id)),
         lines: [`SUBJECT ..... ${JOB}`, `WORLD ....... ${String(F.world?.name || "").toUpperCase()}`, F.scores ? `VERDICT ..... ${String(S.label || "").toUpperCase()} · ${scoreText(S)}` : `CASE ........ CLOSED · DAY ${String(F.days || "").split("-").pop() || "?"}`], // special (text scorecard, no scores): no "?/10"
-        label: [`SUBJECT: ${JOB}`, `WORLD: ${String(F.world?.name || "").toUpperCase()}`, "SURVIVAL BY PROFESSION"],
+        label: [`SUBJECT: ${JOB}`, `WORLD: ${String(F.world?.name || "").toUpperCase()}`, F.scores ? `VERDICT: ${String(S.label || "").toUpperCase()} · ${scoreText(S)}` : "SURVIVAL BY PROFESSION"],
         kit: Object.fromEntries(["desk", "inside", "stamp", "cover"].map((k) => {
           const ext = k === "stamp" || k === "cover" ? "png" : "jpg";
           // the ending kit belongs to the episode's WORLD (each world has its own look)
