@@ -12,6 +12,26 @@
       "port": 4317
     },
     {
+      "name": "h3-viewer",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "pipeline/h3/viewer.mjs",
+        "--port",
+        "4318"
+      ],
+      "port": 4318
+    },
+    {
+      "name": "kho-3d",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "pipeline/atlas/item-gallery.mjs",
+        "--port",
+        "4321"
+      ],
+      "port": 4321
+    },
+    {
       "name": "site",
       "runtimeExecutable": "python",
       "runtimeArgs": [

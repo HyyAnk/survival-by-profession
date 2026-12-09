@@ -1,0 +1,550 @@
+{
+  "version": 1,
+  "status": "approved 2026-12-09 (owner) — frozen as versions/v1",
+  "region": "Greywater Region",
+  "units": "world coordinates in km; x = east, y = south; origin = north-west corner",
+  "world": { "w": 160, "h": 120 },
+  "size_classes_km2": { "S": 0.04, "M": 0.25, "L": 1.0 },
+  "speeds": { "car_kmh": 70, "foot_km_day": 25, "bike_km_day": 60, "boat_kmh": 20 },
+
+  "terrain": {
+    "sea": [[0,112],[14,110],[30,112],[46,111],[58,108],[66,104],[70,106],[74,103],[80,101],[85,99],[89,96],[92,94],[95,94.5],[98,95.5],[101,95],[102.5,92],[102,88],[104,84.5],[109,82],[116,80.5],[124,79.5],[132,80],[136,81],[138.4,84],[138.8,90],[139.6,96],[141.5,100.5],[146,102.5],[152,102],[160,100.5],[160,120],[0,120]],
+    "land_over_sea": [
+      { "name": "Bellhaven Peninsula", "poly": [[112,85],[118,84],[125,84.2],[131,85.5],[134,89],[134.5,95],[137,98],[137.5,104],[133,106.5],[126,106],[120,108],[115,105],[111.5,100],[109.5,95],[110,89.5]] },
+      { "name": "Gull Rock", "poly": [[144,108],[148,107.5],[149,111],[145,112]] },
+      { "name": "Pelican Key", "poly": [[152,106],[157,105],[158.2,108.5],[153,110]] }
+    ],
+    "mountains": [[0,0],[160,0],[160,16],[140,20],[122,22],[104,18],[88,22],[72,20],[58,14],[50,12],[36,18],[22,16],[10,22],[0,24]],
+    "peaks": [
+      { "name": "Mount Corrin", "at": [30,8], "m": 2810 },
+      { "name": "Harrow Peak", "at": [66,6], "m": 2460 },
+      { "name": "Kessel Ridge", "at": [120,10], "m": 2190 },
+      { "name": "Wren Crag", "at": [12,12], "m": 1980 }
+    ],
+    "forest": [
+      { "name": "Wildwood Forest", "poly": [[0,24],[10,22],[22,16],[36,18],[44,22],[40,26],[30,25],[24,32],[26,42],[40,46],[50,42],[56,46],[50,58],[38,64],[22,70],[0,72]] },
+      { "name": "Kessel Woods", "poly": [[104,18],[122,22],[140,20],[160,16],[160,52],[150,56],[138,52],[128,44],[116,36],[106,30]] },
+      { "name": "Thornwood Forest", "poly": [[147,60],[160,54],[160,100.5],[152,102],[147.5,101],[151.5,96],[151.5,86],[150.5,79],[147.5,70]] }
+    ],
+    "hills": [
+      { "name": "Greyrock Hills", "poly": [[80,30],[96,26],[108,32],[112,44],[104,54],[92,50],[84,42]] }
+    ],
+    "farmland": [
+      { "name": "Westvale Plains", "poly": [[6,76],[24,72],[40,68],[52,66],[60,74],[62,86],[56,98],[40,104],[20,104],[6,98]] },
+      { "name": "Eastmoor Farms", "poly": [[108,52],[124,56],[140,60],[150,64],[138,67],[118,68],[106,62]] }
+    ],
+    "marsh": [
+      { "name": "Kestrel Flats", "poly": [[104,76],[118,72],[136,70],[150,68],[156,72],[148,76],[140,79],[124,79.5],[110,81.5]] }
+    ],
+    "lakes": [
+      { "name": "Lake Wren (reservoir)", "poly": [[44,14],[50,12.5],[54,14],[52,18],[46,19.2]] }
+    ],
+    "rivers": [
+      { "name": "Greywater River", "width": 0.3, "line": [[47,20],[44,24],[40,28],[38,32],[40,37],[46,42],[54,46],[62,50],[68,54],[72,57],[76,62],[80,70],[84,78],[88,85],[92,90],[93.5,94]] },
+      { "name": "Ash Creek", "width": 0.1, "line": [[96,30],[90,38],[82,46],[76,51],[72,57]] }
+    ]
+  },
+
+  "cities": [
+    {
+      "id": "ALD", "name": "Aldercrest", "theme": "mountain & forest city — dam, ski resort, army base, timber",
+      "population": 410000, "label_at": [33,23.6],
+      "summary": "A valley city at the foot of Mount Corrin where the Greywater leaves the mountains. Old stone town on the river, timber mills, a college, a hydro dam above the town, a ski resort and cable car, an army base in the woods and a small mountain airfield. The gateway north through the Corrin Pass.",
+      "districts": [
+        { "code": "OLD", "name": "Old Town", "zone": "downtown", "grid": { "size": 0.2, "angle": 8 }, "poly": [[35,29],[40,29],[41,33],[36,34.5],[34,32]] },
+        { "code": "RIV", "name": "Riverside", "zone": "commercial", "grid": { "size": 0.3, "angle": 35 }, "poly": [[40,33],[44,35],[46,39],[42,40],[39,36]] },
+        { "code": "PIN", "name": "Pine Hill", "zone": "residential", "grid": { "size": 0.5, "angle": -10 }, "poly": [[28,26],[34,25],[36,28],[33,32],[28,31]] },
+        { "code": "NGT", "name": "Northgate", "zone": "residential", "grid": { "size": 0.5, "angle": 15 }, "poly": [[37,25],[43,24],[44,28],[40,29],[36,28]] },
+        { "code": "MIL", "name": "Mill District", "zone": "industrial", "grid": { "size": 0.55, "angle": 30 }, "poly": [[42,36],[47,35],[50,38],[48,41],[44,40]] },
+        { "code": "COL", "name": "College Heights", "zone": "residential_dense", "grid": { "size": 0.3, "angle": 0 }, "poly": [[29,32],[33,32],[34,36],[30,37],[27,35]] },
+        { "code": "SFD", "name": "South Fields", "zone": "residential", "grid": { "size": 0.5, "angle": 5 }, "poly": [[33,35],[39,36],[41,40],[36,42],[31,39]] }
+      ],
+      "metro": [
+        { "name": "Old Town Funicular", "color": "#8e44ad", "kind": "funicular (tunnel under Pine Hill)", "line": [[36.5,31.5],[33,28.5],[31,27]], "stations": [["Old Town",36.5,31.5],["Pine Hill",33,28.5],["Cable Car Base",31,27]] },
+        { "name": "Summit Cable Car", "color": "#c0392b", "kind": "cable car", "line": [[31,27],[28.8,20.4]], "stations": [["Cable Car Base",31,27],["Corrin Summit",28.8,20.4]] }
+      ]
+    },
+    {
+      "id": "IRV", "name": "Ironvale", "theme": "mining & industrial city — open-pit mine, steelworks, refinery, prison",
+      "population": 620000, "label_at": [73,47.2],
+      "summary": "A hard-working valley city where Ash Creek meets the Greywater. Steelworks and a coal power station on the river, a refinery and a chemical plant to the east, the Greyrock open-pit mine and an underground colliery in the hills, the region's main rail yard, a cargo airport, a speedway and a state prison. The crossroads of the region: Route 1, the Bay Expressway and the east road meet here.",
+      "districts": [
+        { "code": "DTN", "name": "Downtown", "zone": "downtown", "grid": { "size": 0.2, "angle": 0 }, "poly": [[71,54],[76,54],[77,58],[72,59],[70,57]] },
+        { "code": "FUR", "name": "Furnace Row", "zone": "industrial", "grid": { "size": 0.55, "angle": 30 }, "poly": [[62,55],[69,53],[70,59],[66,62],[61,60]] },
+        { "code": "REF", "name": "Refinery Flats", "zone": "industrial", "grid": { "size": 0.6, "angle": -15 }, "poly": [[78,58],[84,57],[86,62],[81,64],[77,61]] },
+        { "code": "CTW", "name": "Company Town", "zone": "residential_dense", "grid": { "size": 0.3, "angle": 0 }, "poly": [[72,59],[77,59],[79,63],[74,66],[70,63]] },
+        { "code": "SLG", "name": "Slag Hill", "zone": "residential", "grid": { "size": 0.5, "angle": 10 }, "poly": [[70,49],[77,48],[79,53],[71,54]] },
+        { "code": "ASH", "name": "Ash Creek", "zone": "commercial", "grid": { "size": 0.3, "angle": 20 }, "poly": [[77,52],[84,51],[86,56],[78,57]] },
+        { "code": "RLY", "name": "Railyards", "zone": "industrial", "grid": { "size": 0.6, "angle": 25 }, "poly": [[74,63],[80,63],[81,67],[75,68]] }
+      ],
+      "metro": [
+        { "name": "Ironvale Light Rail", "color": "#e67e22", "kind": "light rail, underground under Downtown", "line": [[70,50],[73,53],[74.5,56],[75.8,58.4],[76.5,62],[78,65]], "stations": [["Slag Hill",70,50],["Mercy",73,53],["Civic Center",74.5,56],["Central",75.8,58.4],["Company Town",76.5,62],["Railyards",78,65]] }
+      ]
+    },
+    {
+      "id": "SLT", "name": "Saltmere", "theme": "coastal port city — container port, navy, beach, lighthouse",
+      "population": 540000, "label_at": [89,79.6],
+      "summary": "A port city on both banks of the Greywater mouth. Fishing old quarter on the west bank, harbor center and the region's container terminal on the east bank, a cruise & ferry terminal, a shipyard, a naval station and the Cape Wren lighthouse to the west, a beach boardwalk with an amusement pier. Linked to Bellhaven by the Bay Bridge and by the Shore Road over the Kestrel Flats.",
+      "districts": [
+        { "code": "HBR", "name": "Harbor Center", "zone": "downtown", "grid": { "size": 0.2, "angle": -20 }, "poly": [[93,87],[98,86],[100,90],[96,93],[93,91]] },
+        { "code": "PRT", "name": "Container Port", "zone": "port", "grid": { "size": 0.6, "angle": -20 }, "poly": [[98,90],[102,88],[102.3,93],[100,95],[97,93.5]] },
+        { "code": "OLQ", "name": "Old Quarter", "zone": "residential_dense", "grid": { "size": 0.28, "angle": 15 }, "poly": [[86,90],[91,88],[92.5,92],[89,95.5],[85,96]] },
+        { "code": "BWK", "name": "Boardwalk", "zone": "commercial", "grid": { "size": 0.3, "angle": -15 }, "poly": [[78,99],[84,97],[86,98.5],[80,101]] },
+        { "code": "GUL", "name": "Gull Heights", "zone": "residential", "grid": { "size": 0.5, "angle": 0 }, "poly": [[86,82],[94,81],[96,86],[91,88],[85,87]] },
+        { "code": "WSH", "name": "Westshore", "zone": "residential", "grid": { "size": 0.5, "angle": 15 }, "poly": [[78,90],[85,88],[86,94],[84,97],[78,98]] },
+        { "code": "NDK", "name": "North Docks", "zone": "industrial", "grid": { "size": 0.55, "angle": -10 }, "poly": [[96,82],[101,83],[102,87],[98,86],[95,85]] }
+      ],
+      "metro": [
+        { "name": "Saltmere Harbor Line", "color": "#16a085", "kind": "metro, tunnel under the river mouth", "line": [[82,95],[86,92.5],[89,91],[92,91.5],[93.5,91.5],[95.5,90],[97,88],[99,89.5]], "stations": [["Westshore",82,95],["Old Quarter",86,92.5],["Fish Market",89,91],["River Tunnel",93.5,91.5],["Harbor Center",95.5,90],["Station Square",97,88],["Port Gate",99,89.5]] }
+      ]
+    },
+    {
+      "id": "BEL", "name": "Bellhaven", "theme": "peninsula metropolis — international airport, stadium, 3 metro lines, skyscrapers",
+      "population": 1850000, "label_at": [122.5,111.5],
+      "summary": "The region's metropolis on a peninsula in Bellhaven Bay, joined to three cities only by bridges and tunnels: the Bay Bridge west to Saltmere, the Narrows Bridge, the low Causeway and the Red Line metro tunnel north to Kestrel, and the East Channel lift bridge east to Thornwood. Financial towers, midtown, an old harbor with an aquarium, a university, a stadium, a zoo, a central park, and the international airport on reclaimed land at the south-east tip.",
+      "districts": [
+        { "code": "FIN", "name": "Financial District", "zone": "downtown", "grid": { "size": 0.2, "angle": 0 }, "poly": [[118.5,90],[123.5,89.5],[124.5,92.8],[121,94.5],[117.5,92.8]] },
+        { "code": "MID", "name": "Midtown", "zone": "downtown", "grid": { "size": 0.22, "angle": 0 }, "poly": [[123.5,89.5],[129.5,88.5],[130.5,94],[126,95.5],[124.5,92.8]] },
+        { "code": "OHB", "name": "Old Harbor", "zone": "commercial", "grid": { "size": 0.3, "angle": -10 }, "poly": [[110.5,90],[116,89],[117.5,92.8],[114,97],[110,95]] },
+        { "code": "NBK", "name": "Northbank", "zone": "residential_dense", "grid": { "size": 0.3, "angle": 0 }, "poly": [[113,85.5],[120,84.8],[126,85],[127,88.5],[118,89.5],[112,89]] },
+        { "code": "EST", "name": "Eastside", "zone": "residential", "grid": { "size": 0.45, "angle": 5 }, "poly": [[130,86],[133.5,89],[134,95],[131,96],[130,90]] },
+        { "code": "UNI", "name": "University Hill", "zone": "residential_dense", "grid": { "size": 0.3, "angle": 10 }, "poly": [[117,95],[122,95.5],[123,100],[118,101],[115,99]] },
+        { "code": "SPT", "name": "Southport", "zone": "residential", "grid": { "size": 0.5, "angle": -5 }, "poly": [[113,100.5],[117,100.5],[119.5,104.5],[116,105.2],[113.5,102.5]] },
+        { "code": "STD", "name": "Stadium District", "zone": "commercial", "grid": { "size": 0.35, "angle": 0 }, "poly": [[123,99],[129,97],[131,102],[126,105],[121,104]] }
+      ],
+      "metro": [
+        { "name": "Red Line", "color": "#d63031", "kind": "metro, tunnel under the Narrows", "line": [[119,78.8],[119,80.6],[119,84.3],[118.5,86.5],[120.5,90],[122,92.5],[120.5,95.5],[119.6,98.4],[116.5,101.5],[115,103]], "stations": [["Kestrel Flats",119,78.8],["Northbank",118.5,86.5],["Tower Square",120.5,90],["Central",122,92.5],["Convention",120.5,95.5],["University",119.6,98.4],["Southport",115,103]] },
+        { "name": "Blue Line", "color": "#0984e3", "kind": "metro", "line": [[111.5,92],[114.5,92.5],[118,91.5],[122,92.5],[126,92],[129.5,91.5],[132.5,94.5],[133.6,97.5],[134.6,100.4]], "stations": [["Old Harbor",111.5,92],["Aquarium",114.5,92.5],["Financial",118,91.5],["Central",122,92.5],["Midtown",126,92],["Galleria",129.5,91.5],["Eastside",132.5,94.5],["Airport",134.6,100.4]] },
+        { "name": "Green Line", "color": "#00b894", "kind": "metro loop", "line": [[122,92.5],[124.5,95.5],[126.5,99.5],[124,102],[119.6,98.4],[120.5,95.5],[122,92.5]], "stations": [["Central",122,92.5],["Lantern Park",124.5,95.5],["Stadium",126.5,99.5],["Harbor South",124,102],["University",119.6,98.4]] }
+      ]
+    },
+    {
+      "id": "KES", "name": "Kestrel", "theme": "north-shore energy & logistics city — oil terminal, freight rail, marshes",
+      "population": 520000, "label_at": [123,66.8],
+      "summary": "A flat, windy city on the north shore of the Narrows, built on drained marsh where the Bay Expressway meets the shore. Oil and fuel terminal on the water, the region's logistics hub and freight rail terminal, truck yards, a ballpark, wind farms and a wildlife refuge on the remaining flats. Linked to Bellhaven by the Narrows Bridge, the low Causeway (it floods) and the Red Line metro tunnel; to Ironvale by the Bay Expressway; to Saltmere by the Shore Road; to Thornwood by the Bayshore Road.",
+      "districts": [
+        { "code": "HFR", "name": "Harborfront", "zone": "downtown", "grid": { "size": 0.2, "angle": 8 }, "poly": [[119.5,74.5],[125,74],[126,78.3],[124.5,78.9],[120,79.4]] },
+        { "code": "CWQ", "name": "Causeway Quarter", "zone": "residential_dense", "grid": { "size": 0.3, "angle": 12 }, "poly": [[112.5,76.2],[119.5,74.5],[120,79.4],[116,80.2],[112.5,80.5]] },
+        { "code": "FLE", "name": "Flats East", "zone": "commercial", "grid": { "size": 0.5, "angle": 0 }, "poly": [[126,74],[133,73],[134,78.6],[128,79.4],[126,78.3]] },
+        { "code": "FRY", "name": "Freightyards", "zone": "industrial", "grid": { "size": 0.55, "angle": -10 }, "poly": [[113.5,70],[122,69],[123,74],[119.5,74.5],[113,75.6]] },
+        { "code": "NMR", "name": "Northmarsh", "zone": "residential", "grid": { "size": 0.5, "angle": 5 }, "poly": [[123,69],[131,68],[133,73],[126,74],[123,74]] },
+        { "code": "PTD", "name": "Point Docks", "zone": "port", "grid": { "size": 0.6, "angle": 20 }, "poly": [[133,73],[138.5,72.5],[139,78],[136,80.2],[134,78.6]] }
+      ],
+      "metro": [
+        { "name": "Red Line (Kestrel branch)", "color": "#d63031", "kind": "metro, surface on the flats", "line": [[119,78.8],[121.5,76.5],[124,72],[128,70.5]], "stations": [["Kestrel Flats",119,78.8],["Harborfront",121.5,76.5],["Freightyards",124,72],["Northmarsh",128,70.5]] }
+      ]
+    },
+    {
+      "id": "THW", "name": "Thornwood", "theme": "forest & sea-cliff city — timber port, paper mill, national park, island ferries",
+      "population": 460000, "label_at": [145.5,78.2],
+      "summary": "A timber city on the east shore of Bellhaven Bay where the Thornwood Forest runs down to the sea cliffs. Old mill harbor and log port, a paper mill, a national park on the doorstep, lodges in the woods, ferries to Pelican Key and Gull Rock, a nuclear station and the Cape Kessel launch complex on the southern cape. Linked to Bellhaven by the East Channel lift bridge, to Kestrel by the Bayshore Road and to Ironvale through the forest by Route 21.",
+      "districts": [
+        { "code": "MHB", "name": "Mill Harbor", "zone": "downtown", "grid": { "size": 0.2, "angle": -5 }, "poly": [[139.4,86],[143.5,85.5],[144,90],[140.6,91],[139.4,89]] },
+        { "code": "CHS", "name": "Channel Side", "zone": "commercial", "grid": { "size": 0.3, "angle": 5 }, "poly": [[139.8,91.3],[144,90.2],[144.5,95],[141,96.5],[140.2,94]] },
+        { "code": "TBD", "name": "Timber Docks", "zone": "industrial", "grid": { "size": 0.55, "angle": 25 }, "poly": [[140.8,96.8],[145,95.5],[147.5,101.6],[143.2,101.1],[141.6,100.3]] },
+        { "code": "FRN", "name": "Fernhill", "zone": "residential", "grid": { "size": 0.5, "angle": -8 }, "poly": [[140,81.8],[149,80],[150,85.8],[144,85.5],[139.8,85.6]] },
+        { "code": "OPN", "name": "Old Pines", "zone": "residential_dense", "grid": { "size": 0.3, "angle": 0 }, "poly": [[144,85.5],[150,85.8],[150.5,91],[144.4,90.2]] },
+        { "code": "SCF", "name": "Southcliff", "zone": "residential", "grid": { "size": 0.5, "angle": 10 }, "poly": [[144.4,90.2],[150.5,91],[151,97],[147,99.5],[145,95.5],[144.5,95]] }
+      ],
+      "metro": [
+        { "name": "Thornwood Streetcar", "color": "#6c5ce7", "kind": "streetcar", "line": [[140.4,92.4],[142,88.2],[145,86.8],[147.6,83],[148,89],[147.5,95.5],[143.5,97.5]], "stations": [["Channel Bridge",140.4,92.4],["Mill Harbor",142,88.2],["Old Pines",145,86.8],["Fernhill",147.6,83],["Pine Square",148,89],["Southcliff",147.5,95.5],["Timber Docks",143.5,97.5]] }
+      ]
+    }
+  ],
+
+  "landmarks": [
+    { "id": "ALD-dam", "city": "ALD", "name": "Aldercrest Dam", "type": "dam", "tier": "mega", "at": [47,19.6], "size": [1.2,0.3], "angle": 10, "jobs": ["dam engineer","electrician","diver"] },
+    { "id": "ALD-hydro", "city": "ALD", "name": "Lake Wren Hydro Plant", "type": "power_plant", "tier": "special", "at": [47.4,20.5], "size": [0.35,0.25], "angle": 10, "jobs": ["electrician","engineer"] },
+    { "id": "ALD-ski", "city": "ALD", "name": "Corrin Ski Resort", "type": "ski_resort", "tier": "mega", "at": [28.5,19.5], "size": [2.5,1.6], "angle": 0, "hosts": ["hotel","cabin_cluster"], "jobs": ["ski patrol","mountain guide","chef"] },
+    { "id": "ALD-obs", "city": "ALD", "name": "Corrin Observatory", "type": "observatory", "tier": "special", "at": [30,9.5], "size": [0.3,0.25], "angle": 0, "jobs": ["astronomer","scientist"] },
+    { "id": "ALD-fort", "city": "ALD", "name": "Fort Hallam Army Base", "type": "military_base", "tier": "mega", "at": [54,24.5], "size": [3,2.2], "angle": 0, "hosts": ["hangar","field_hospital","helipad"], "jobs": ["soldier","army medic","mechanic"] },
+    { "id": "ALD-airfield", "city": "ALD", "name": "Aldercrest Mountain Airfield", "type": "airport", "tier": "mega", "at": [19,40.5], "size": [2.2,0.5], "angle": 15, "hosts": ["private_jet_terminal","hangar","fuel_farm"], "jobs": ["bush pilot","mechanic"] },
+    { "id": "ALD-sawmill", "city": "ALD", "name": "Greywater Sawmill", "type": "factory", "tier": "special", "at": [43,41.3], "size": [0.8,0.5], "angle": 40, "jobs": ["lumberjack","sawyer","forklift driver"] },
+    { "id": "ALD-sanatorium", "city": "ALD", "name": "Pine Hill Psychiatric Hospital (old sanatorium wings)", "type": "hospital", "tier": "special", "at": [26.5,28], "size": [0.4,0.3], "angle": -10, "jobs": ["urban explorer","security guard"] },
+    { "id": "ALD-lodge", "city": "ALD", "name": "Wildwood Park Lodge", "type": "lodge", "tier": "special", "at": [15,30], "size": [0.3,0.2], "angle": 0, "hosts": ["hotel","cabin_cluster"], "jobs": ["park ranger","hunter"] },
+    { "id": "ALD-college", "city": "ALD", "name": "Aldercrest College", "type": "university", "tier": "special", "at": [30,34.5], "size": [0.8,0.6], "angle": 0, "hosts": ["research_lab"], "jobs": ["professor","student","janitor"] },
+    { "id": "ALD-arena", "city": "ALD", "name": "Aldercrest Ice Arena", "type": "stadium", "tier": "special", "at": [38,38.5], "size": [0.35,0.3], "angle": 5, "hosts": ["hotel"], "jobs": ["hockey coach","zamboni driver"] },
+    { "id": "ALD-hospital", "city": "ALD", "name": "Aldercrest General Hospital", "type": "hospital", "tier": "core", "at": [36.5,35], "size": [0.3,0.25], "angle": 0, "hosts": ["clinic_wing"], "jobs": ["nurse","doctor","paramedic"] },
+    { "id": "ALD-police", "city": "ALD", "name": "Aldercrest Police Station", "type": "police_station", "tier": "core", "at": [37.5,31], "size": [0.15,0.12], "angle": 8, "jobs": ["police officer","detective"] },
+    { "id": "ALD-fire", "city": "ALD", "name": "Aldercrest Fire Station 1", "type": "fire_station", "tier": "core", "at": [36,30.2], "size": [0.12,0.1], "angle": 8, "jobs": ["firefighter"] },
+    { "id": "ALD-hall", "city": "ALD", "name": "Aldercrest City Hall", "type": "city_hall", "tier": "core", "at": [37,32.2], "size": [0.15,0.12], "angle": 8, "jobs": ["mayor","clerk"] },
+    { "id": "ALD-mall", "city": "ALD", "name": "Pinecrest Mall", "type": "mall", "tier": "core", "at": [36.5,39.7], "size": [0.35,0.25], "angle": 5, "jobs": ["security guard","shop clerk"] },
+    { "id": "ALD-school", "city": "ALD", "name": "Pine Hill High School", "type": "school", "tier": "core", "at": [32,30], "size": [0.25,0.2], "angle": -10, "jobs": ["teacher","janitor"] },
+    { "id": "ALD-super", "city": "ALD", "name": "Valley Fresh Supermarket", "type": "supermarket", "tier": "core", "at": [34,37], "size": [0.15,0.12], "angle": 0, "jobs": ["cashier","butcher"] },
+    { "id": "ALD-station", "city": "ALD", "name": "Aldercrest Railway Station", "type": "rail_station", "tier": "core", "at": [41,35.2], "size": [0.3,0.12], "angle": 45, "jobs": ["train driver","conductor"] },
+
+    { "id": "IRV-pit", "city": "IRV", "name": "Greyrock Open-Pit Mine", "type": "mine", "tier": "mega", "at": [93,40], "size": [4,3], "angle": 10, "jobs": ["miner","blaster","haul truck driver","geologist"] },
+    { "id": "IRV-colliery", "city": "IRV", "name": "Deepshaft Colliery (underground mine)", "type": "mine", "tier": "mega", "at": [100,47], "size": [0.8,0.6], "angle": 0, "jobs": ["miner","mine rescuer","electrician"] },
+    { "id": "IRV-tailings", "city": "IRV", "name": "Greyrock Tailings Pond", "type": "industrial_water", "tier": "special", "at": [97,52.5], "size": [1.6,1.0], "angle": 0 },
+    { "id": "IRV-steel", "city": "IRV", "name": "Ironvale Steelworks", "type": "factory", "tier": "mega", "at": [65,57], "size": [1.6,0.9], "angle": 30, "jobs": ["steelworker","crane operator","welder"] },
+    { "id": "IRV-refinery", "city": "IRV", "name": "Ironvale Refinery", "type": "refinery", "tier": "mega", "at": [82,60], "size": [1.6,1.0], "angle": -15, "jobs": ["refinery operator","firefighter","chemist"] },
+    { "id": "IRV-power", "city": "IRV", "name": "Greywater Power Station (coal)", "type": "power_plant", "tier": "mega", "at": [68,51.5], "size": [0.9,0.6], "angle": 30, "jobs": ["power plant operator","electrician"] },
+    { "id": "IRV-yard", "city": "IRV", "name": "Ironvale Rail Yard", "type": "rail_yard", "tier": "mega", "at": [80,64.5], "size": [2.2,0.5], "angle": 61, "jobs": ["train driver","rail mechanic","signalman"] },
+    { "id": "IRV-prison", "city": "IRV", "name": "Blackwater Correctional Facility", "type": "prison", "tier": "mega", "at": [57,63], "size": [1.0,0.8], "angle": 0, "jobs": ["prison guard","inmate","warden"] },
+    { "id": "IRV-airport", "city": "IRV", "name": "Ironvale Regional Airport (cargo)", "type": "airport", "tier": "mega", "at": [88,53], "size": [3.0,0.8], "angle": 70, "hosts": ["private_jet_terminal","hangar","fuel_farm","hotel"], "jobs": ["cargo pilot","air traffic controller","baggage handler"] },
+    { "id": "IRV-speedway", "city": "IRV", "name": "Ironvale Speedway", "type": "stadium", "tier": "mega", "at": [64,66], "size": [1.2,0.7], "angle": 0, "hosts": ["hotel"], "jobs": ["race driver","pit mechanic"] },
+    { "id": "IRV-chem", "city": "IRV", "name": "Vantor Chemical Plant", "type": "factory", "tier": "special", "at": [86.5,65.5], "size": [0.8,0.6], "angle": -15, "jobs": ["chemist","hazmat technician"] },
+    { "id": "IRV-quarry", "city": "IRV", "name": "Westhill Quarry", "type": "mine", "tier": "special", "at": [58,47.5], "size": [0.8,0.6], "angle": 0, "jobs": ["quarry worker","blaster"] },
+    { "id": "IRV-hospital", "city": "IRV", "name": "Ironvale Mercy Hospital", "type": "hospital", "tier": "core", "at": [73.5,55.3], "size": [0.3,0.25], "angle": 0, "hosts": ["clinic_wing"], "jobs": ["nurse","doctor","paramedic"] },
+    { "id": "IRV-police", "city": "IRV", "name": "Ironvale Police HQ", "type": "police_station", "tier": "core", "at": [74.5,56.6], "size": [0.18,0.14], "angle": 0, "jobs": ["police officer","detective"] },
+    { "id": "IRV-fire", "city": "IRV", "name": "Ironvale Fire HQ", "type": "fire_station", "tier": "core", "at": [71,53.6], "size": [0.14,0.1], "angle": 0, "jobs": ["firefighter"] },
+    { "id": "IRV-hall", "city": "IRV", "name": "Ironvale City Hall", "type": "city_hall", "tier": "core", "at": [75.2,55], "size": [0.15,0.12], "angle": 0 },
+    { "id": "IRV-union", "city": "IRV", "name": "Miners' Union Hall", "type": "civic", "tier": "special", "at": [77.5,56], "size": [0.12,0.1], "angle": 0, "jobs": ["union organiser","miner"] },
+    { "id": "IRV-mall", "city": "IRV", "name": "Forge Center Mall", "type": "mall", "tier": "core", "at": [80.5,54.5], "size": [0.4,0.3], "angle": 20, "jobs": ["security guard","shop clerk"] },
+    { "id": "IRV-school", "city": "IRV", "name": "Slag Hill High School", "type": "school", "tier": "core", "at": [74,51], "size": [0.25,0.2], "angle": 10, "jobs": ["teacher","janitor"] },
+    { "id": "IRV-super", "city": "IRV", "name": "Company Store Supermarket", "type": "supermarket", "tier": "core", "at": [78.5,61], "size": [0.15,0.12], "angle": 0, "jobs": ["cashier"] },
+    { "id": "IRV-station", "city": "IRV", "name": "Ironvale Central Station", "type": "rail_station", "tier": "core", "at": [75.8,58.4], "size": [0.35,0.12], "angle": 60, "jobs": ["train driver","conductor"] },
+
+    { "id": "SLT-port", "city": "SLT", "name": "Saltmere Container Terminal", "type": "port_terminal", "tier": "mega", "at": [100.6,90.4], "size": [1.2,2.2], "angle": -20, "hosts": ["warehouse","cold_store"], "jobs": ["crane operator","dock worker","customs officer"] },
+    { "id": "SLT-cruise", "city": "SLT", "name": "Saltmere Cruise & Ferry Terminal", "type": "cruise_terminal", "tier": "mega", "at": [95.6,94.15], "size": [0.6,0.3], "angle": -15, "hosts": ["hotel","marina"], "jobs": ["sailor","ferry captain","cruise staff"] },
+    { "id": "SLT-navy", "city": "SLT", "name": "Naval Station Saltmere", "type": "military_base", "tier": "mega", "at": [75,100], "size": [2.5,1.2], "angle": -18, "hosts": ["hangar","helipad"], "jobs": ["navy sailor","marine","diver"] },
+    { "id": "SLT-lighthouse", "city": "SLT", "name": "Cape Wren Lighthouse", "type": "lighthouse", "tier": "special", "at": [70,105.2], "size": [0.12,0.12], "angle": 0, "jobs": ["lighthouse keeper"] },
+    { "id": "SLT-pier", "city": "SLT", "name": "Gull Point Amusement Pier", "type": "amusement", "tier": "special", "at": [82,100.9], "size": [0.1,0.7], "angle": -15, "water": true, "jobs": ["ride operator","lifeguard"] },
+    { "id": "SLT-seaplane", "city": "SLT", "name": "Saltmere Seaplane Base", "type": "airport", "tier": "special", "at": [89.6,95.5], "size": [0.3,0.2], "angle": -30, "water": true, "hosts": ["private_jet_terminal"], "jobs": ["seaplane pilot"] },
+    { "id": "SLT-shipyard", "city": "SLT", "name": "Saltmere Shipyard & Dry Dock", "type": "shipyard", "tier": "mega", "at": [102,86], "size": [0.8,0.5], "angle": -60, "jobs": ["welder","shipwright","crane operator"] },
+    { "id": "SLT-arena", "city": "SLT", "name": "Saltmere Arena", "type": "stadium", "tier": "special", "at": [94.4,89.1], "size": [0.3,0.25], "angle": -20, "hosts": ["hotel"], "jobs": ["event security","concert crew"] },
+    { "id": "SLT-fish", "city": "SLT", "name": "Saltmere Fish Market", "type": "market", "tier": "special", "at": [91.3,92.6], "size": [0.25,0.15], "angle": 15, "jobs": ["fisherman","fishmonger"] },
+    { "id": "SLT-desal", "city": "SLT", "name": "Saltmere Desalination Plant", "type": "utility_water", "tier": "special", "at": [97,83.2], "size": [0.4,0.3], "angle": -10, "jobs": ["plant operator","engineer"] },
+    { "id": "SLT-coastguard", "city": "SLT", "name": "Saltmere Coast Guard Station", "type": "coast_guard", "tier": "special", "at": [98.5,94.6], "size": [0.15,0.12], "angle": -20, "jobs": ["coast guard","rescue swimmer"] },
+    { "id": "SLT-hospital", "city": "SLT", "name": "Saltmere Bay Hospital", "type": "hospital", "tier": "core", "at": [95,88], "size": [0.3,0.25], "angle": -20, "hosts": ["clinic_wing"], "jobs": ["nurse","doctor","paramedic"] },
+    { "id": "SLT-police", "city": "SLT", "name": "Saltmere Harbor Police", "type": "police_station", "tier": "core", "at": [96.2,89.8], "size": [0.15,0.12], "angle": -20, "jobs": ["police officer","detective"] },
+    { "id": "SLT-fire", "city": "SLT", "name": "Saltmere Fire Station 3", "type": "fire_station", "tier": "core", "at": [94,90.8], "size": [0.12,0.1], "angle": -20, "jobs": ["firefighter"] },
+    { "id": "SLT-hall", "city": "SLT", "name": "Saltmere City Hall", "type": "city_hall", "tier": "core", "at": [96.8,88.2], "size": [0.15,0.12], "angle": -20 },
+    { "id": "SLT-mall", "city": "SLT", "name": "Harborview Mall", "type": "mall", "tier": "core", "at": [86.5,84.5], "size": [0.35,0.25], "angle": 0, "jobs": ["security guard","shop clerk"] },
+    { "id": "SLT-school", "city": "SLT", "name": "Gull Heights High School", "type": "school", "tier": "core", "at": [92.5,83], "size": [0.25,0.2], "angle": 0, "jobs": ["teacher","janitor"] },
+    { "id": "SLT-super", "city": "SLT", "name": "Old Quarter Supermarket", "type": "supermarket", "tier": "core", "at": [87,92.2], "size": [0.15,0.12], "angle": 15, "jobs": ["cashier"] },
+    { "id": "SLT-station", "city": "SLT", "name": "Saltmere Station", "type": "rail_station", "tier": "core", "at": [94.3,86.5], "size": [0.35,0.12], "angle": -20, "jobs": ["train driver","conductor"] },
+
+    { "id": "BEL-airport", "city": "BEL", "name": "Bellhaven International Airport", "type": "airport", "tier": "mega", "at": [134.4,101.8], "size": [3.6,1.6], "angle": -25, "hosts": ["private_jet_terminal","hangar","fuel_farm","hotel","cargo_hangar"], "jobs": ["pilot","flight attendant","air traffic controller","airport firefighter","baggage handler"] },
+    { "id": "BEL-stadium", "city": "BEL", "name": "Harbor Stadium", "type": "stadium", "tier": "mega", "at": [126.5,101], "size": [0.35,0.28], "angle": 0, "hosts": ["hotel","parking"], "jobs": ["athlete","groundskeeper","event security"] },
+    { "id": "BEL-central", "city": "BEL", "name": "Bellhaven Central Station", "type": "rail_station", "tier": "mega", "at": [122,92.5], "size": [0.4,0.2], "angle": 0, "jobs": ["train driver","metro operator","station guard"] },
+    { "id": "BEL-tower", "city": "BEL", "name": "Bellhaven Tower (tallest skyscraper)", "type": "office_tower", "tier": "mega", "at": [121,91.4], "size": [0.08,0.08], "angle": 0, "jobs": ["window cleaner","office worker","elevator technician"] },
+    { "id": "BEL-convention", "city": "BEL", "name": "Bellhaven Convention Center", "type": "convention_center", "tier": "special", "at": [123,96.2], "size": [0.5,0.3], "angle": 0, "hosts": ["hotel"], "jobs": ["event planner","security guard"] },
+    { "id": "BEL-aquarium", "city": "BEL", "name": "Bellhaven Aquarium", "type": "aquarium", "tier": "special", "at": [113,95.5], "size": [0.3,0.2], "angle": -10, "jobs": ["marine biologist","diver"] },
+    { "id": "BEL-uni", "city": "BEL", "name": "Bellhaven University", "type": "university", "tier": "mega", "at": [119.5,98], "size": [1.2,0.9], "angle": 10, "hosts": ["research_lab"], "jobs": ["professor","student","lab technician"] },
+    { "id": "BEL-hall", "city": "BEL", "name": "Bellhaven City Hall", "type": "city_hall", "tier": "core", "at": [120.5,93.4], "size": [0.15,0.12], "angle": 0, "jobs": ["mayor","clerk"] },
+    { "id": "BEL-police", "city": "BEL", "name": "Bellhaven Police HQ", "type": "police_station", "tier": "core", "at": [123.4,93.9], "size": [0.2,0.15], "angle": 0, "jobs": ["police officer","SWAT","detective"] },
+    { "id": "BEL-fire", "city": "BEL", "name": "Bellhaven Fire HQ", "type": "fire_station", "tier": "core", "at": [119,92], "size": [0.14,0.1], "angle": 0, "jobs": ["firefighter"] },
+    { "id": "BEL-hospital", "city": "BEL", "name": "Bellhaven General Hospital", "type": "hospital", "tier": "core", "at": [125,91], "size": [0.35,0.3], "angle": 0, "hosts": ["clinic_wing"], "jobs": ["nurse","doctor","surgeon","paramedic"] },
+    { "id": "BEL-mall", "city": "BEL", "name": "Bayside Galleria", "type": "mall", "tier": "core", "at": [128,92], "size": [0.4,0.3], "angle": 0, "jobs": ["security guard","shop clerk"] },
+    { "id": "BEL-zoo", "city": "BEL", "name": "Bellhaven Zoo", "type": "zoo", "tier": "special", "at": [131.5,92.5], "size": [0.6,0.5], "angle": 5, "jobs": ["zookeeper","vet"] },
+    { "id": "BEL-park", "city": "BEL", "name": "Lantern Park", "type": "park", "tier": "special", "at": [126,98], "size": [1.0,0.7], "angle": 0, "jobs": ["gardener","jogger"] },
+    { "id": "BEL-ferry", "city": "BEL", "name": "Old Harbor Ferry Terminal", "type": "ferry_terminal", "tier": "special", "at": [110.6,92], "size": [0.2,0.2], "angle": -10, "hosts": ["marina"], "jobs": ["ferry captain","deckhand"] },
+    { "id": "BEL-water", "city": "BEL", "name": "Southport Water Treatment Plant", "type": "utility_water", "tier": "special", "at": [114.6,103.2], "size": [0.3,0.25], "angle": 0, "jobs": ["plant operator"] },
+    { "id": "BEL-school", "city": "BEL", "name": "Northbank High School", "type": "school", "tier": "core", "at": [121,87], "size": [0.25,0.2], "angle": 0, "jobs": ["teacher","janitor"] },
+    { "id": "BEL-super", "city": "BEL", "name": "Northbank Supermarket", "type": "supermarket", "tier": "core", "at": [116,86.8], "size": [0.15,0.12], "angle": 0, "jobs": ["cashier"] },
+
+    { "id": "RUR-gullrock", "city": null, "name": "Gull Rock Research Station (island, old fort + lighthouse)", "type": "research_station", "tier": "special", "at": [146.5,109.8], "size": [0.6,0.5], "angle": 0, "jobs": ["historian","lighthouse keeper"] },
+    { "id": "RUR-oilrig", "city": null, "name": "Kessel Offshore Platform", "type": "oil_platform", "tier": "special", "at": [140,114], "size": [0.12,0.12], "angle": 0, "water": true, "jobs": ["rig worker","helicopter pilot","diver"] },
+    { "id": "KES-oilterminal", "city": "KES", "name": "Kestrel Oil Terminal", "type": "refinery", "tier": "special", "at": [111.5,80.6], "size": [0.8,0.4], "angle": -15, "jobs": ["tanker crew","refinery operator"] },
+
+    { "id": "BEL-bank", "city": "BEL", "name": "Bellhaven Mutual Bank Tower", "type": "office_tower", "tier": "mega", "at": [119.6,90.6], "size": [0.1,0.1], "angle": 0, "jobs": ["bank teller","accountant","security guard"] },
+    { "id": "BEL-hotel", "city": "BEL", "name": "Grand Meridian Hotel (tower)", "type": "hotel", "tier": "mega", "at": [122.8,90.4], "size": [0.12,0.1], "angle": 0, "jobs": ["hotel receptionist","chef","bodyguard"] },
+    { "id": "BEL-skyring", "city": "BEL", "name": "Sky Ring Tower (wedding & banquet)", "type": "hotel", "tier": "special", "at": [123.6,91.2], "size": [0.1,0.1], "angle": 0, "jobs": ["chef","waiter","singer"] },
+    { "id": "BEL-construction", "city": "BEL", "name": "Harborline Tower (under construction)", "type": "construction", "tier": "special", "at": [127.2,93.6], "size": [0.12,0.12], "angle": 0, "jobs": ["construction worker","crane operator"] },
+    { "id": "BEL-dept", "city": "BEL", "name": "Harlow's Department Store", "type": "megastore", "tier": "special", "at": [120.1,91.9], "size": [0.15,0.1], "angle": 0, "jobs": ["salesperson","makeup artist"] },
+    { "id": "BEL-library", "city": "BEL", "name": "Bellhaven Public Library", "type": "library", "tier": "special", "at": [118.8,93.6], "size": [0.14,0.12], "angle": 0, "jobs": ["writer","student"] },
+    { "id": "BEL-electronics", "city": "BEL", "name": "Volt Electronics Megastore", "type": "megastore", "tier": "special", "at": [127.5,90.8], "size": [0.14,0.1], "angle": 0, "jobs": ["phone repair technician","salesperson"] },
+    { "id": "BEL-tv", "city": "BEL", "name": "Channel 6 Studios", "type": "studio", "tier": "special", "at": [129.6,89.6], "size": [0.3,0.2], "angle": 0, "jobs": ["journalist","actor","makeup artist"] },
+    { "id": "BEL-skytower", "city": "BEL", "name": "Bellhaven Sky Tower (broadcast mast)", "type": "tower", "tier": "mega", "at": [133,91], "size": [0.06,0.06], "angle": 0, "jobs": ["journalist","tour guide"] },
+    { "id": "BEL-robotics", "city": "BEL", "name": "Arcturus Robotics HQ (two towers)", "type": "research_lab", "tier": "special", "at": [126.5,89.5], "size": [0.2,0.12], "angle": 0, "hosts": ["research_lab"], "jobs": ["software engineer","scientist"] },
+    { "id": "BEL-biotech", "city": "BEL", "name": "Helix Biotech Tower", "type": "research_lab", "tier": "special", "at": [127.8,94.6], "size": [0.1,0.1], "angle": 0, "jobs": ["scientist","lab technician"] },
+    { "id": "BEL-theatre", "city": "BEL", "name": "Lantern Square (theatre district)", "type": "plaza", "tier": "special", "at": [125.2,94.5], "size": [0.3,0.2], "angle": 0, "jobs": ["actor","singer","tour guide"] },
+    { "id": "BEL-museum", "city": "BEL", "name": "Bellhaven Museum of Natural History", "type": "museum", "tier": "special", "at": [124.9,97.4], "size": [0.3,0.2], "angle": 0, "jobs": ["tour guide","security guard"] },
+    { "id": "BEL-opera", "city": "BEL", "name": "Bellhaven Opera House", "type": "theatre", "tier": "mega", "at": [111.2,94], "size": [0.25,0.2], "angle": -10, "jobs": ["singer","actor"] },
+    { "id": "BEL-science", "city": "BEL", "name": "Harborside Science Centre & Planetarium", "type": "museum", "tier": "special", "at": [114.5,90.5], "size": [0.25,0.2], "angle": -10, "jobs": ["scientist","teacher"] },
+    { "id": "BEL-markethall", "city": "BEL", "name": "Old Harbor Market Hall", "type": "market", "tier": "special", "at": [115.2,93.8], "size": [0.2,0.15], "angle": -10, "jobs": ["restaurant owner","baker","butcher"] },
+    { "id": "BEL-marina", "city": "BEL", "name": "Old Harbor Marina", "type": "marina", "tier": "special", "at": [110.4,98.4], "size": [0.4,0.3], "angle": -10, "water": true, "jobs": ["ship captain","fisherman"] },
+    { "id": "BEL-parliament", "city": "BEL", "name": "Greywater Regional Parliament", "type": "civic", "tier": "mega", "at": [116.3,91.2], "size": [0.25,0.18], "angle": -10, "jobs": ["lawyer","journalist","security guard"] },
+    { "id": "BEL-consulate", "city": "BEL", "name": "Consulate Row compound", "type": "civic", "tier": "special", "at": [131.2,87.6], "size": [0.3,0.25], "angle": 5, "jobs": ["interpreter","bodyguard","CIA agent"] },
+    { "id": "BEL-unihosp", "city": "BEL", "name": "Bellhaven University Hospital", "type": "hospital", "tier": "mega", "at": [121.2,99.6], "size": [0.4,0.3], "angle": 10, "hosts": ["clinic_wing"], "jobs": ["surgeon","nurse","doctor"] },
+    { "id": "BEL-halls", "city": "BEL", "name": "University Student Halls", "type": "apartment_block", "tier": "special", "at": [117.4,99.4], "size": [0.3,0.25], "angle": 10, "jobs": ["student","janitor"] },
+    { "id": "BEL-resitower", "city": "BEL", "name": "Northbank Tower (40 floors, residential)", "type": "apartment_block", "tier": "special", "at": [123.4,86.4], "size": [0.08,0.08], "angle": 0, "jobs": ["janitor","delivery driver"] },
+    { "id": "BEL-olympic", "city": "BEL", "name": "Bayfront Olympic Stadium", "type": "stadium", "tier": "mega", "at": [123.5,102.8], "size": [0.3,0.25], "angle": 0, "hosts": ["hotel","field_hospital"], "jobs": ["sprinter","athlete","groundskeeper"] },
+    { "id": "BEL-aquatics", "city": "BEL", "name": "Bayfront Aquatics Centre", "type": "stadium", "tier": "special", "at": [128.6,102.4], "size": [0.2,0.15], "angle": 0, "jobs": ["swimmer","lifeguard"] },
+    { "id": "BEL-busdepot", "city": "BEL", "name": "Southport Bus Depot", "type": "depot", "tier": "special", "at": [117.2,103.6], "size": [0.3,0.2], "angle": -5, "jobs": ["bus driver","mechanic"] },
+    { "id": "BEL-tunnelworks", "city": "BEL", "name": "Line 4 Tunnel Works (launch shaft)", "type": "construction", "tier": "special", "at": [113.2,86.6], "size": [0.15,0.15], "angle": 0, "jobs": ["civil engineer","miner","construction worker"] },
+
+    { "id": "SLT-casino", "city": "SLT", "name": "Saltmere Grand Casino Resort", "type": "hotel", "tier": "mega", "at": [83,98.6], "size": [0.25,0.2], "angle": -15, "jobs": ["bartender","security guard","singer"] },
+    { "id": "SLT-waterpark", "city": "SLT", "name": "Surfside Water Park", "type": "amusement", "tier": "special", "at": [80.4,99.8], "size": [0.3,0.2], "angle": -15, "jobs": ["lifeguard","swimmer"] },
+    { "id": "SLT-themepark", "city": "SLT", "name": "Wonderbay Theme Park", "type": "amusement", "tier": "mega", "at": [66,101], "size": [1.0,0.7], "angle": -10, "jobs": ["ride operator","actor","security guard"] },
+    { "id": "SLT-golf", "city": "SLT", "name": "Cape Wren Golf Club", "type": "golf", "tier": "special", "at": [68.7,101.2], "size": [1.0,0.6], "angle": -10, "hosts": ["hotel"], "jobs": ["golfer","groundskeeper"] },
+    { "id": "SLT-studios", "city": "SLT", "name": "Saltmere Studios (film lot)", "type": "film_studio", "tier": "mega", "at": [83.5,86.3], "size": [0.7,0.5], "angle": 0, "jobs": ["actor","makeup artist","photographer"] },
+    { "id": "SLT-nightmarket", "city": "SLT", "name": "Flyover Night Market", "type": "market", "tier": "special", "at": [91,86.2], "size": [0.3,0.12], "angle": 37, "jobs": ["restaurant owner","chef"] },
+    { "id": "SLT-furniture", "city": "SLT", "name": "Westshore Home Megastore", "type": "megastore", "tier": "special", "at": [81,89.4], "size": [0.3,0.25], "angle": 15, "jobs": ["salesperson","warehouse worker"] },
+    { "id": "SLT-concert", "city": "SLT", "name": "Saltmere Harbour Concert Hall", "type": "theatre", "tier": "special", "at": [94.4,92.6], "size": [0.22,0.16], "angle": -20, "jobs": ["singer","event planner"] },
+    { "id": "SLT-truckpark", "city": "SLT", "name": "Route 1 Truck Park & Cold Storage", "type": "depot", "tier": "special", "at": [84,73.6], "size": [0.5,0.3], "angle": 60, "jobs": ["truck driver","warehouse worker"] },
+
+    { "id": "IRV-carfactory", "city": "IRV", "name": "Ironvale Motor Works (car factory)", "type": "factory", "tier": "mega", "at": [85.8,63.4], "size": [1.2,0.6], "angle": -15, "jobs": ["factory worker","mechanic","welder"] },
+    { "id": "IRV-food", "city": "IRV", "name": "Greywater Foods Processing Plant", "type": "factory", "tier": "special", "at": [68.3,64.2], "size": [0.5,0.35], "angle": 0, "jobs": ["factory worker","butcher"] },
+    { "id": "IRV-callcentre", "city": "IRV", "name": "Ash Creek Call Centre", "type": "office", "tier": "special", "at": [81.6,52.6], "size": [0.2,0.15], "angle": 20, "jobs": ["IT support","HR specialist"] },
+    { "id": "IRV-hypermarket", "city": "IRV", "name": "Ash Creek Supercenter", "type": "supermarket", "tier": "special", "at": [82.6,55.8], "size": [0.3,0.2], "angle": 20, "jobs": ["cashier","warehouse worker"] },
+    { "id": "IRV-stack", "city": "IRV", "name": "Ironvale Stack (Route 1 / Route 7 interchange)", "type": "interchange", "tier": "mega", "at": [77.2,59.4], "size": [0.5,0.5], "angle": 0, "jobs": ["truck driver","civil engineer"] },
+
+    { "id": "ALD-castle", "city": "ALD", "name": "Aldercrest Castle", "type": "castle", "tier": "mega", "at": [36.6,26.6], "size": [0.4,0.3], "angle": 0, "jobs": ["tour guide","historian"] },
+    { "id": "ALD-datacampus", "city": "ALD", "name": "Wren Data Campus (hydro-powered)", "type": "data_centre", "tier": "special", "at": [48,22.4], "size": [0.6,0.4], "angle": 10, "jobs": ["IT support","software engineer","electrician"] },
+    { "id": "ALD-electronics", "city": "ALD", "name": "Northgate Electronics Campus", "type": "factory", "tier": "mega", "at": [41.2,25.2], "size": [0.6,0.4], "angle": 15, "jobs": ["factory worker","intern","engineer"] },
+    { "id": "ALD-institute", "city": "ALD", "name": "Corrin Institute (research campus)", "type": "research_lab", "tier": "special", "at": [26.4,32], "size": [0.5,0.4], "angle": 0, "hosts": ["research_lab"], "jobs": ["scientist","professor"] },
+    { "id": "ALD-skijump", "city": "ALD", "name": "Corrin Ski Jump & Winter Sports Centre", "type": "stadium", "tier": "special", "at": [25.6,20.6], "size": [0.3,0.4], "angle": 0, "jobs": ["athlete","ski patrol"] },
+    { "id": "ALD-cablebase", "city": "ALD", "name": "Summit Cable Car (valley station)", "type": "rail_station", "tier": "special", "at": [31,27], "size": [0.1,0.1], "angle": 0, "jobs": ["cable car operator","mountain guide"] },
+    { "id": "ALD-festival", "city": "ALD", "name": "Wildwood Festival Fields", "type": "festival", "tier": "special", "at": [37,46.5], "size": [1.2,0.8], "angle": 0, "jobs": ["singer","security guard"] },
+    { "id": "RUR-mansion", "city": null, "name": "Ashby Hall Estate (country mansion)", "type": "mansion", "tier": "special", "at": [31,73], "size": [0.6,0.5], "angle": 0, "jobs": ["butler","chef","gardener"] },
+
+    { "id": "RUR-highmoor", "city": "IRV", "name": "Highmoor Reserve Airfield (plateau, military)", "type": "airport", "tier": "mega", "at": [110,38], "size": [3.2,0.6], "angle": 20, "hosts": ["hangar","field_hospital"], "jobs": ["pilot","flight attendant","soldier"] },
+    { "id": "RUR-deeplab", "city": null, "name": "Greyrock Deep Lab (underground, old mine levels)", "type": "research_lab", "tier": "mega", "at": [103,36], "size": [0.4,0.3], "angle": 0, "jobs": ["scientist","miner","engineer"] },
+    { "id": "RUR-shrine", "city": null, "name": "Shrine of St. Corrin (gorge sanctuary)", "type": "shrine", "tier": "mega", "at": [78,23.5], "size": [1.0,0.6], "angle": 0, "jobs": ["parish priest","nurse","police officer"] },
+    { "id": "THW-launch", "city": "THW", "name": "Cape Kessel Launch Complex", "type": "launch_site", "tier": "mega", "at": [156.8,99.2], "size": [1.2,0.8], "angle": 0, "jobs": ["engineer","scientist","pilot"] },
+    { "id": "THW-nuclear", "city": "THW", "name": "Cape Thorn Nuclear Station", "type": "power_plant", "tier": "mega", "at": [150.5,100.3], "size": [0.9,0.6], "angle": -15, "jobs": ["power plant operator","firefighter"] },
+    { "id": "KES-logistics", "city": "KES", "name": "Kestrel Logistics Hub", "type": "warehouse", "tier": "mega", "at": [108,71.8], "size": [0.8,0.5], "angle": 20, "jobs": ["warehouse worker","truck driver"] },
+    { "id": "RUR-racecourse", "city": null, "name": "Westvale Racecourse", "type": "stadium", "tier": "special", "at": [46,93.6], "size": [1.0,0.6], "angle": 0, "jobs": ["jockey","vet","livestock farmer"] },
+    { "id": "RUR-greenhouse", "city": null, "name": "Eastmoor Glasshouses", "type": "farm", "tier": "special", "at": [128,61.5], "size": [0.8,0.5], "angle": 0, "jobs": ["farmer","scientist"] },
+    { "id": "RUR-showground", "city": null, "name": "Eastmoor Showground", "type": "festival", "tier": "special", "at": [119,63.5], "size": [0.6,0.4], "angle": 0, "jobs": ["livestock farmer","vet"] },
+    { "id": "RUR-pelican", "city": null, "name": "Pelican Key Resort (island)", "type": "hotel", "tier": "mega", "at": [155,107.8], "size": [1.0,0.6], "angle": -10, "jobs": ["chef","diver","bartender"] },
+    { "id": "KES-windbase", "city": "KES", "name": "Kestrel Wind Farm Service Base", "type": "utility", "tier": "special", "at": [138.6,73.6], "size": [0.3,0.2], "angle": 0, "jobs": ["electrician","engineer"] },
+    { "id": "RUR-services", "city": null, "name": "Mile 40 Services (highway service station)", "type": "service_station", "tier": "special", "at": [52.8,47.4], "size": [0.4,0.25], "angle": 30, "jobs": ["truck driver","cashier","chef"] },
+    { "id": "RUR-silos", "city": null, "name": "Westvale Grain Silos & Mill", "type": "farm", "tier": "special", "at": [42,96], "size": [0.3,0.2], "angle": 0, "jobs": ["farmer","truck driver"] },
+
+    { "id": "KES-freight", "city": "KES", "name": "Kestrel Freight Rail Terminal", "type": "rail_yard", "tier": "mega", "at": [117,71.6], "size": [1.4,0.4], "angle": -10, "jobs": ["train driver","warehouse worker","truck driver"] },
+    { "id": "KES-ballpark", "city": "KES", "name": "Flats Ballpark", "type": "stadium", "tier": "mega", "at": [130.5,75.8], "size": [0.3,0.3], "angle": 0, "hosts": ["hotel"], "jobs": ["baseball player","groundskeeper"] },
+    { "id": "KES-refuge", "city": "KES", "name": "Kestrel Flats Wildlife Refuge", "type": "park", "tier": "special", "at": [144,74], "size": [2.0,1.4], "angle": 0, "jobs": ["park ranger","birdwatcher"] },
+    { "id": "KES-fuelfarm", "city": "KES", "name": "Point Docks Fuel Tank Farm", "type": "refinery", "tier": "special", "at": [136.6,77.6], "size": [0.7,0.5], "angle": 20, "jobs": ["refinery operator","firefighter"] },
+    { "id": "THW-papermill", "city": "THW", "name": "Thornwood Paper Mill", "type": "factory", "tier": "mega", "at": [145.4,98.2], "size": [0.8,0.5], "angle": 25, "jobs": ["factory worker","electrician"] },
+    { "id": "THW-logport", "city": "THW", "name": "Thornwood Timber Port", "type": "port_terminal", "tier": "mega", "at": [143.6,101.35], "size": [0.6,0.4], "angle": 24, "water": true, "hosts": ["warehouse"], "jobs": ["dock worker","crane operator","lumberjack"] },
+    { "id": "THW-ferry", "city": "THW", "name": "Thornwood Island Ferry Terminal", "type": "ferry_terminal", "tier": "special", "at": [148.6,102.3], "size": [0.2,0.2], "angle": 0, "water": true, "hosts": ["marina"], "jobs": ["ferry captain","deckhand"] },
+    { "id": "THW-parkhq", "city": "THW", "name": "Thornwood National Park Visitor Centre", "type": "lodge", "tier": "special", "at": [154,84], "size": [0.3,0.2], "angle": 0, "hosts": ["cabin_cluster"], "jobs": ["park ranger","hunter","tour guide"] },
+    { "id": "THW-lodge", "city": "THW", "name": "Treetop Lodge Resort", "type": "hotel", "tier": "special", "at": [153.6,90.6], "size": [0.3,0.2], "angle": 0, "hosts": ["cabin_cluster"], "jobs": ["chef","hotel receptionist"] },
+    { "id": "THW-loggingcamp", "city": "THW", "name": "Thornwood Logging Camp", "type": "logging_camp", "tier": "special", "at": [155,70], "size": [0.5,0.4], "angle": 0, "jobs": ["lumberjack","truck driver"] }
+  ],
+
+  "venue_sites": {
+    "V001": ["BEL-airport"], "V002": ["BEL-central"], "V003": ["BEL-central"], "V004": ["SLT-port"], "V005": ["BEL-ferry","SLT-cruise"],
+    "V006": ["SLT-cruise"], "V007": ["SLT-cruise"], "V008": ["BEL-busdepot"], "V009": ["IRV-stack"], "V010": ["F-narrows"],
+    "V011": ["ALD-dam"], "V012": ["IRV-power"], "V013": ["BEL-water"], "V014": ["KES-windbase"], "V015": ["RUR-oilrig"],
+    "V016": ["IRV-carfactory"], "V017": ["IRV-steel"], "V018": ["SLT-shipyard"], "V019": ["IRV-chem"], "V020": ["IRV-food"],
+    "V021": ["KES-logistics"], "V022": ["ALD-datacampus"], "V023": ["IRV-pit","IRV-quarry","IRV-colliery"], "V024": ["BEL-construction"], "V025": ["BEL-tower"],
+    "V026": ["BEL-bank"], "V027": ["BEL-convention"], "V028": ["BEL-convention"], "V029": ["IRV-callcentre"], "V030": ["BEL-tv"],
+    "V031": ["SLT-studios"], "V032": ["BEL-mall","IRV-mall","SLT-mall","ALD-mall"], "V033": ["BEL-dept"], "V034": ["IRV-hypermarket"], "V035": ["SLT-furniture"],
+    "V036": ["BEL-electronics"], "V037": ["BEL-markethall","SLT-fish"], "V038": ["SLT-nightmarket"], "V039": ["BEL-stadium"], "V040": ["BEL-olympic"],
+    "V041": ["SLT-arena"], "V042": ["ALD-arena"], "V043": ["BEL-aquatics"], "V044": ["IRV-speedway"], "V045": ["RUR-racecourse"],
+    "V046": ["ALD-ski"], "V047": ["ALD-cablebase"], "V048": ["SLT-themepark"], "V049": ["SLT-waterpark"], "V050": ["BEL-zoo"],
+    "V051": ["BEL-aquarium"], "V052": ["SLT-casino"], "V053": ["ALD-festival"], "V054": ["BEL-marina"], "V055": ["BEL-park"],
+    "V056": ["BEL-museum"], "V057": ["BEL-science"], "V058": ["BEL-opera"], "V059": ["IRV-mall","BEL-mall"], "V060": ["BEL-library"],
+    "V061": ["BEL-uni","ALD-college"], "V062": ["BEL-school","IRV-school","SLT-school","ALD-school"], "V063": ["BEL-hospital","IRV-hospital","SLT-hospital","ALD-hospital"], "V064": ["BEL-unihosp"], "V065": ["ALD-sanatorium"],
+    "V066": ["IRV-prison"], "V067": ["BEL-hall"], "V068": ["ALD-fort","SLT-navy"], "V069": ["BEL-airport"], "V070": ["IRV-airport"],
+    "V071": ["THW-launch"], "V072": ["ALD-obs"], "V073": ["BEL-resitower"], "V074": ["BEL-hotel"], "V075": ["BEL-airport"],
+    "V076": ["RUR-pelican"], "V077": ["RUR-mansion"], "V078": ["BEL-halls"], "V079": ["RUR-services"], "V080": ["SLT-truckpark"],
+    "V081": ["RUR-silos"], "V082": ["RUR-greenhouse"], "V083": ["RUR-showground"], "V084": ["BEL-theatre"], "V085": ["BEL-parliament"],
+    "V086": ["BEL-consulate"], "V087": ["ALD-castle"], "V088": ["RUR-deeplab"], "V089": ["THW-nuclear"], "V090": ["ALD-institute"],
+    "V091": ["BEL-biotech"], "V092": ["BEL-convention"], "V093": ["SLT-golf"], "V094": ["ALD-skijump"], "V095": ["SLT-concert"],
+    "V096": ["BEL-skytower"], "V097": ["IRV-yard"], "V098": ["IRV-airport"], "V099": ["SLT-port","SLT-truckpark"], "V100": ["BEL-tunnelworks"],
+    "V101": ["BEL-robotics"], "V102": ["RUR-gullrock"], "V103": ["BEL-skyring"], "V104": ["ALD-electronics"], "V105": ["IRV-prison"],
+    "V106": ["IRV-hypermarket"], "V107": ["RUR-highmoor"], "V108": ["RUR-shrine"], "V109": ["BEL-police"]
+  },
+
+  "reserves": [
+    { "id": "ALD-R1", "city": "ALD", "name": "Pine Hill Meadow", "at": [29.5,29.5], "size": [0.7,0.5], "angle": -10, "caps": ["park"], "filler": "park" },
+    { "id": "ALD-R2", "city": "ALD", "name": "South Fields Pasture", "at": [38,43], "size": [1.2,0.9], "angle": 5, "caps": ["flat_large"], "filler": "field" },
+    { "id": "ALD-R3", "city": "ALD", "name": "Sawmill East Yard", "at": [48.5,40], "size": [0.6,0.4], "angle": 30, "caps": ["industrial"], "filler": "yard" },
+    { "id": "IRV-R1", "city": "IRV", "name": "Furnace Row Brownfield", "at": [62.5,61], "size": [1.2,0.8], "angle": 30, "caps": ["industrial","flat_large"], "filler": "vacant_lot" },
+    { "id": "IRV-R2", "city": "IRV", "name": "Ash Creek Parking Lot", "at": [84,54], "size": [0.5,0.35], "angle": 20, "caps": ["central"], "filler": "parking_lot" },
+    { "id": "IRV-R3", "city": "IRV", "name": "Slag Hill Park", "at": [73.5,49.8], "size": [0.6,0.4], "angle": 10, "caps": ["park"], "filler": "park" },
+    { "id": "IRV-R4", "city": "IRV", "name": "East Industrial Reserve", "at": [89,61], "size": [1.4,1.0], "angle": -15, "caps": ["industrial","flat_large"], "filler": "field" },
+    { "id": "SLT-R1", "city": "SLT", "name": "Gull Heights Park", "at": [90.3,83.2], "size": [0.6,0.4], "angle": 0, "caps": ["park"], "filler": "park" },
+    { "id": "SLT-R2", "city": "SLT", "name": "Westshore Sports Fields", "at": [80.5,93], "size": [1.2,0.9], "angle": 15, "caps": ["flat_large"], "filler": "sports_fields" },
+    { "id": "SLT-R3", "city": "SLT", "name": "North Docks Yard", "at": [99.5,84.3], "size": [0.6,0.4], "angle": -10, "caps": ["industrial","waterfront"], "filler": "container_yard" },
+    { "id": "BEL-R1", "city": "BEL", "name": "South Reach (reclaimed land)", "at": [129.5,105], "size": [1.6,0.8], "angle": 0, "caps": ["flat_large","waterfront"], "filler": "field" },
+    { "id": "BEL-R2", "city": "BEL", "name": "Northbank Rail Sidings", "at": [116.3,88], "size": [0.9,0.35], "angle": 50, "caps": ["industrial","central"], "filler": "yard" },
+    { "id": "BEL-R3", "city": "BEL", "name": "Eastside Park", "at": [132.2,88.6], "size": [0.6,0.5], "angle": 5, "caps": ["park"], "filler": "park" },
+    { "id": "BEL-R4", "city": "BEL", "name": "Midtown Parking Block", "at": [128.3,89.8], "size": [0.22,0.2], "angle": 0, "caps": ["central"], "filler": "parking_garage" },
+    { "id": "BEL-R5", "city": "BEL", "name": "Old Harbor Pier 9", "at": [111,97.2], "size": [0.4,0.3], "angle": -10, "caps": ["waterfront","central"], "filler": "parking_lot" }
+  ],
+
+  "roads": [
+    { "id": "R1", "name": "Route 1 · Greywater Highway", "class": "freeway", "line": [[37,0],[36.5,5],[37.5,10],[37,13],[37.4,17],[38,23],[38.5,29],[40,35],[48,44],[58,50],[66,54],[72,56.5],[76,60],[78,64],[82,72],[86,80],[90,85],[94,88]] },
+    { "id": "R7", "name": "Route 7 · Bay Expressway", "class": "freeway", "line": [[77.2,59.4],[80,57.8],[84,58.2],[92,66],[104,72],[114,76],[120,78.5],[124,79.5],[124,84.2],[124.5,88]] },
+    { "id": "R4", "name": "Route 4 · Bay Bridge Road", "class": "freeway", "line": [[96,90],[98,93.2],[100.6,93.8],[102.3,93],[109.7,93.5],[113,93]] },
+    { "id": "R5", "name": "Route 5 · Shore Road", "class": "highway", "line": [[96,84],[100,80],[104,76],[110,78.5],[115,80.5],[115,84.6],[116.5,87]] },
+    { "id": "R9", "name": "Route 9 · Forest & Coast Road", "class": "highway", "line": [[34,36],[28,44],[22,54],[20,64],[24,76],[34,90],[48,100],[60,104.5],[70,103.5],[78,98.5],[84,93],[88,90]] },
+    { "id": "R12", "name": "Route 12 · Mine Road", "class": "road", "line": [[80,54],[86,48],[91,43],[94.5,41.5]] },
+    { "id": "R12b", "name": "Colliery Road", "class": "road", "line": [[91,43],[97,45],[100,47]] },
+    { "id": "R20", "name": "Route 20 · East Road", "class": "highway", "line": [[84,57],[100,58],[116,60],[132,58],[146,56],[160,55]] },
+    { "id": "R30", "name": "Route 30 · West Road", "class": "highway", "line": [[33,33],[24,34],[14,36],[0,38]] },
+    { "id": "R31", "name": "Dam Road", "class": "road", "line": [[40,30],[43,26],[46.5,21]] },
+    { "id": "R32", "name": "Fort Road", "class": "road", "line": [[43,26],[49,24.5],[52.5,24.5]] },
+    { "id": "R33", "name": "Ski Road", "class": "road", "line": [[34,27],[31,23],[29,20.5]] },
+    { "id": "R34", "name": "Airfield Road", "class": "road", "line": [[24,34],[21,38],[19.5,40]] },
+    { "id": "R35", "name": "Prison Road", "class": "road", "line": [[66,54],[60,58],[57.5,62.5]] },
+    { "id": "R36", "name": "Highmoor Road", "class": "road", "line": [[100,47],[104,42],[108.5,38.5]] },
+    { "id": "R37", "name": "Pilgrim Road", "class": "road", "line": [[52.5,24.5],[62,25.2],[72,24.6],[77.4,23.8]] },
+    { "id": "R38", "name": "Cape Thorn Road", "class": "road", "line": [[146.5,96.5],[150.5,98.8],[155.8,98.6]] },
+    { "id": "R39", "name": "Bayshore Road", "class": "highway", "line": [[124,79.5],[129,79.6],[134.5,79.9],[137.6,80.4],[139.6,83.6],[141.6,86.4]] },
+    { "id": "R21", "name": "Route 21 · Thornwood Highway", "class": "highway", "line": [[146,56],[148,64],[149,72],[147.6,80.4],[145.4,85.4]] },
+    { "id": "R41", "name": "East Channel Road", "class": "highway", "line": [[132.2,94.6],[134.4,93.2],[139,92.6],[141.4,91.6],[142.6,89.4]] }
+  ],
+
+  "rail": [
+    { "id": "RL1", "name": "Greywater Line (passenger + freight)", "line": [[41,35.2],[45,40],[52,45],[60,49],[68,53.5],[75.8,58.4],[80,66],[84,75],[89,81],[94.3,86.5],[99,84],[104,80],[110,79.5],[115,80.5],[115,84.6],[118,88],[122,92.5]] },
+    { "id": "RL2", "name": "Greyrock Freight Spur (mine)", "line": [[80,64.5],[84,58],[90,48],[93,42]] },
+    { "id": "RL3", "name": "Port Spur", "line": [[94.3,86.5],[97.5,88.5],[100,91]] },
+    { "id": "RL4", "name": "Kestrel Freight Spur", "line": [[110,79.5],[112.2,75.5],[115.4,72]] }
+  ],
+
+  "features": [
+    { "id": "F-baybridge", "name": "Bay Bridge (cable-stayed, 7 km)", "type": "bridge", "carries": ["road"], "line": [[102.3,93],[109.7,93.5]] },
+    { "id": "F-eastchannel", "name": "East Channel Bridge (lift span for ships)", "type": "bridge", "carries": ["road"], "line": [[134.4,93.2],[139,92.6]] },
+    { "id": "F-narrows", "name": "Narrows Bridge (suspension)", "type": "bridge", "carries": ["road"], "line": [[124,79.5],[124,84.2]] },
+    { "id": "F-causeway", "name": "Narrows Causeway (low road + rail, floods)", "type": "causeway", "carries": ["road","rail"], "line": [[115,80.5],[115,84.6]] },
+    { "id": "F-metrotunnel", "name": "Narrows Metro Tunnel (Red Line, under water)", "type": "tunnel", "carries": ["metro"], "line": [[119,80.6],[119,84.3]] },
+    { "id": "F-rivertunnel", "name": "Saltmere River Tunnel (Harbor Line)", "type": "tunnel", "carries": ["metro"], "line": [[92,91.5],[95,91]] },
+    { "id": "F-corrintunnel", "name": "Corrin Tunnel (Route 1)", "type": "tunnel", "carries": ["road"], "line": [[37,13],[37.4,17]] },
+    { "id": "F-corrinpass", "name": "Corrin Pass (switchbacks, snow)", "type": "pass", "carries": ["road"], "line": [[36.5,5],[37.5,10],[37,13]] },
+    { "id": "F-dam", "name": "Aldercrest Dam crest road", "type": "bridge", "carries": ["road"], "line": [[46.4,19.5],[47.6,19.7]] },
+    { "id": "F-r1river", "name": "Greywater Viaduct (Route 1 over the river)", "type": "bridge", "carries": ["road"], "line": [[46.5,42.6],[48,44]] },
+    { "id": "F-irvbridge", "name": "Ironvale River Bridge (Route 1)", "type": "bridge", "carries": ["road"], "line": [[71.6,56.1],[72.8,57.1]] }
+  ],
+
+  "pois": [
+    { "id": "P01", "name": "Pass Lookout Rest Area", "type": "rest_area", "at": [37.6,9], "road": "R1" },
+    { "id": "P02", "name": "Corrin Toll Plaza", "type": "toll_plaza", "at": [38,21], "road": "R1" },
+    { "id": "P04", "name": "Greywater Rest Area", "type": "rest_area", "at": [61.8,51.6], "road": "R1" },
+    { "id": "P05", "name": "Route 1 Weigh Station", "type": "weigh_station", "at": [81.5,70.5], "road": "R1" },
+    { "id": "P06", "name": "Halfway Motel", "type": "motel", "at": [85,77.5], "road": "R1" },
+    { "id": "P07", "name": "Saltmere Toll Plaza", "type": "toll_plaza", "at": [88.8,83.6], "road": "R1" },
+    { "id": "P08", "name": "Flats Gas Station", "type": "gas_station", "at": [103,71.6], "road": "R7" },
+    { "id": "P09", "name": "Kestrel Trailer Park", "type": "trailer_park", "at": [109,76.5], "road": "R7" },
+    { "id": "P10", "name": "Bay Expressway Toll Plaza", "type": "toll_plaza", "at": [121,78.6], "road": "R7" },
+    { "id": "P12", "name": "Wildwood Ranger Station", "type": "ranger_station", "at": [26.6,47.5], "road": "R9" },
+    { "id": "P13", "name": "Pinewood Campground", "type": "campground", "at": [18.5,52], "road": "R9" },
+    { "id": "P14", "name": "Logging Camp 3", "type": "logging_camp", "at": [21.8,59], "road": "R9" },
+    { "id": "P15", "name": "Miller Farm", "type": "farm", "at": [30,82], "road": "R9" },
+    { "id": "P17", "name": "Cliffside Motel", "type": "motel", "at": [57,104.2], "road": "R9" },
+    { "id": "P18", "name": "Coast Road Gas Station", "type": "gas_station", "at": [67,103.2], "road": "R9" },
+    { "id": "P19", "name": "Greyrock Radio Mast", "type": "radio_mast", "at": [102,30], "road": null },
+    { "id": "P20", "name": "Eastmoor Dairy", "type": "farm", "at": [124,62], "road": "R20" },
+    { "id": "P21", "name": "East Road Diner", "type": "diner", "at": [116,59.4], "road": "R20" },
+    { "id": "P22", "name": "Wren Lake Boathouse", "type": "boathouse", "at": [51,16.6], "road": null }
+  ],
+
+  "exits": [
+    { "name": "North — Corrin Pass to the interior", "at": [37,0], "road": "R1" },
+    { "name": "East — Route 20 to the eastern states", "at": [160,55], "road": "R20" },
+    { "name": "West — Route 30 over the plains", "at": [0,38], "road": "R30" },
+    { "name": "Sea — shipping lane out of Bellhaven Bay", "at": [120,120], "road": null }
+  ],
+
+  "trips": [
+    { "name": "Aldercrest → Ironvale", "legs": [["R1",[38.5,29],[72,56.5]]] },
+    { "name": "Ironvale → Saltmere", "legs": [["R1",[72,56.5],[94,88]]] },
+    { "name": "Ironvale → Bellhaven (Narrows Bridge)", "legs": [["R7",[77.2,59.4],[124.5,88]]] },
+    { "name": "Saltmere → Bellhaven (Bay Bridge)", "legs": [["R4",[96,90],[113,93]]] },
+    { "name": "Saltmere → Bellhaven (Shore Road + Causeway)", "legs": [["R5",[96,84],[116.5,87]]] },
+    { "name": "Aldercrest → Saltmere (Forest & Coast Road)", "legs": [["R9",[34,36],[88,90]]] },
+    { "name": "Aldercrest → Bellhaven (Route 1 + Route 7)", "legs": [["R1",[38.5,29],[76,60]],["R7",[77.2,59.4],[124.5,88]]] },
+    { "name": "Ironvale → Greyrock Mine", "legs": [["R12",[80,54],[94.5,41.5]]] },
+    { "name": "Aldercrest → North exit (Corrin Pass)", "legs": [["R1",[38.5,29],[37,0]]] },
+    { "name": "Bellhaven → Kestrel (Narrows Bridge)", "legs": [["R7",[124.5,88],[121,78.8]]] },
+    { "name": "Bellhaven → Thornwood (East Channel Bridge)", "legs": [["R41",[132.2,94.6],[142.6,89.4]]] },
+    { "name": "Kestrel → Thornwood (Bayshore Road)", "legs": [["R39",[124,79.5],[141.6,86.4]]] },
+    { "name": "Ironvale → Thornwood (Route 20 + Route 21)", "legs": [["R20",[84,57],[146,56]],["R21",[146,56],[145.4,85.4]]] },
+    { "name": "Ironvale → Kestrel (Bay Expressway)", "legs": [["R7",[77.2,59.4],[120,78.5]]] }
+  ],
+
+  "core_program": {
+    "note": "Owner-approved 2026-12-09: every city has these. Authored landmarks of the same type count first; atlas-build places the rest automatically (lot = converts a filler lot into a named core landmark; edge = places it on open land just outside the city). Counts are minimums.",
+    "names": {
+      "saint": ["St. Mary's","St. Luke's","Mercy","St. Jude's","Good Shepherd","St. Anne's","Holy Cross","St. Brendan's","Our Lady","St. Michael's","Trinity","St. Agnes"],
+      "fort": ["Redwater","Brannock","Ashby","Kell","Whitmore","Garrow","Linden","Avery","Harlan","Tolland","Merritt","Corwin","Danby","Halloran"]
+    },
+    "sites": [
+      { "key": "city_hall",   "label": "City hall & courthouse",              "types": ["city_hall"],   "count": 1, "place": "lot",  "zones": ["downtown"], "sizes": ["S","M"], "prefer": "center", "name": ["{city} City Hall & Courthouse"] },
+      { "key": "police",      "label": "Police HQ + district precincts",      "types": ["police_station"], "count": 4, "place": "lot", "zones": ["downtown","commercial","residential_dense","residential"], "sizes": ["S","M"], "prefer": "spread", "name": ["{city} Police HQ","{district} Precinct"] },
+      { "key": "fire",        "label": "Fire HQ + fire stations",             "types": ["fire_station"], "count": 4, "place": "lot", "zones": ["downtown","commercial","residential_dense","residential","industrial"], "sizes": ["S","M"], "prefer": "spread", "name": ["{city} Fire HQ","Fire Station {n}"] },
+      { "key": "ambulance",   "label": "Ambulance stations",                  "types": ["ambulance_station"], "count": 2, "place": "lot", "zones": ["commercial","residential_dense","residential"], "sizes": ["S","M"], "prefer": "spread", "name": ["{district} Ambulance Station"] },
+      { "key": "eoc",         "label": "Emergency operations centre / evacuation point", "types": ["emergency_center"], "count": 1, "place": "lot", "zones": ["downtown","commercial"], "sizes": ["M"], "prefer": "center", "name": ["{city} Emergency Operations Center"] },
+      { "key": "armory",      "label": "National Guard armory",               "types": ["armory"], "count": 1, "place": "lot", "zones": ["industrial","commercial"], "sizes": ["M"], "prefer": "spread", "name": ["{city} National Guard Armory"] },
+      { "key": "jail",        "label": "Jail / detention centre",             "types": ["jail","prison"], "count": 1, "place": "lot", "zones": ["industrial","commercial","downtown"], "sizes": ["M","L"], "prefer": "spread", "name": ["{city} County Jail"] },
+      { "key": "military",    "label": "Military bases",                  "types": ["military_base"], "count": 2, "place": "edge", "size": [2.0,1.4], "ring": [3,16], "tier": "mega", "name": ["Fort {fort}","Camp {fort}"] },
+      { "key": "hospital",    "label": "Hospitals",                       "types": ["hospital"], "count": 2, "place": "lot", "zones": ["downtown","commercial","residential_dense","residential"], "sizes": ["M"], "prefer": "spread", "name": ["{city} General Hospital","{saint} Hospital"] },
+      { "key": "cemetery",    "label": "Cemetery & funeral home",             "types": ["cemetery"], "count": 1, "place": "edge", "size": [0.6,0.4], "ring": [0.6,5], "name": ["{city} Memorial Cemetery"] },
+      { "key": "rail",        "label": "Central railway station",             "types": ["rail_station"], "count": 1, "place": "lot", "zones": ["downtown","commercial"], "sizes": ["S","M"], "prefer": "center", "name": ["{city} Central Station"] },
+      { "key": "bus",         "label": "Bus terminal & depot",                "types": ["depot"], "count": 1, "place": "lot", "zones": ["industrial","commercial"], "sizes": ["M"], "prefer": "spread", "name": ["{city} Bus Depot"] },
+      { "key": "airport",     "label": "Airport (scale varies)",              "types": ["airport"], "count": 1, "place": "edge", "size": [2.2,0.45], "ring": [4,14], "tier": "mega", "name": ["{city} Municipal Airport"] },
+      { "key": "mall",        "label": "Shopping malls with cinema",      "types": ["mall"], "count": 2, "place": "lot", "zones": ["commercial","downtown"], "sizes": ["M","L"], "prefer": "spread", "name": ["{district} Mall","{city} Galleria"] },
+      { "key": "high_school", "label": "High schools",                    "types": ["school"], "count": 2, "place": "lot", "zones": ["residential","residential_dense"], "sizes": ["M"], "prefer": "spread", "name": ["{district} High School"] },
+      { "key": "university",  "label": "University or college",               "types": ["university"], "count": 1, "place": "lot", "zones": ["residential_dense","residential","commercial"], "sizes": ["M","L"], "prefer": "spread", "name": ["{city} University"] },
+      { "key": "library",     "label": "Public library",                      "types": ["library"], "count": 1, "place": "lot", "zones": ["downtown","commercial"], "sizes": ["S","M"], "prefer": "center", "name": ["{city} Public Library"] },
+      { "key": "museum",      "label": "Museum",                              "types": ["museum"], "count": 1, "place": "lot", "zones": ["downtown","commercial"], "sizes": ["S","M"], "prefer": "center", "name": ["{city} Museum"] },
+      { "key": "cathedral",   "label": "Cathedral",                           "types": ["cathedral","shrine"], "count": 1, "place": "lot", "zones": ["downtown","commercial"], "sizes": ["S","M"], "prefer": "center", "name": ["{saint} Cathedral"] },
+      { "key": "stadium",     "label": "Stadium or arena",                    "types": ["stadium"], "count": 1, "place": "lot", "zones": ["commercial","residential"], "sizes": ["M","L"], "prefer": "spread", "name": ["{city} Stadium"] },
+      { "key": "park",        "label": "Central park",                        "types": ["park"], "count": 1, "place": "lot", "zones": ["residential","residential_dense","downtown"], "sizes": ["M","L"], "prefer": "center", "name": ["{city} Central Park"] },
+      { "key": "water",       "label": "Water treatment plant",               "types": ["utility_water"], "count": 1, "place": "edge", "size": [0.6,0.4], "ring": [0.6,6], "name": ["{city} Water Treatment Plant"] },
+      { "key": "power",       "label": "Power plant or substation",           "types": ["power_plant","substation"], "count": 1, "place": "lot", "zones": ["industrial","port","commercial"], "sizes": ["S","M"], "prefer": "spread", "name": ["{city} Power Substation"] },
+      { "key": "sewage",      "label": "Wastewater plant",                    "types": ["sewage_plant"], "count": 1, "place": "edge", "size": [0.6,0.4], "ring": [0.6,6], "name": ["{city} Wastewater Plant"] },
+      { "key": "landfill",    "label": "Landfill",                            "types": ["landfill"], "count": 1, "place": "edge", "size": [1.0,0.7], "ring": [2,10], "name": ["{city} Landfill"] },
+      { "key": "media",       "label": "Radio & TV station",                  "types": ["studio","radio_station"], "count": 1, "place": "lot", "zones": ["downtown","commercial"], "sizes": ["S","M"], "prefer": "spread", "name": ["{city} Radio & TV"] },
+      { "key": "junkyard",    "label": "Salvage / junk yard",                 "types": ["junkyard"], "count": 1, "place": "lot", "zones": ["industrial","port","commercial"], "sizes": ["M","L"], "prefer": "spread", "name": ["{city} Salvage Yard"] },
+      { "key": "trailers",    "label": "Trailer park",                        "types": ["trailer_park"], "count": 1, "place": "edge", "size": [0.4,0.3], "ring": [0.6,5], "name": ["{city} Trailer Park"] }
+    ],
+    "services": {
+      "note": "Small and medium businesses: many in every city. The quota is per 500k people (Bellhaven gets ~3.7×). They are filler lots with a named main tenant: swappable until featured.",
+      "per_500k": {
+        "restaurant": 30, "cafe": 20, "bar": 15, "bank": 10, "hotel": 8, "motel": 4, "garage": 10, "car_dealer": 5,
+        "gas_station": 10, "supermarket": 6, "hardware_store": 5, "gun_store": 4, "pharmacy": 8, "clinic": 8, "dental_clinic": 4,
+        "vet_clinic": 3, "gym": 6, "parish_church": 8, "barbershop": 6, "bakery": 6, "parking_garage": 8, "water_tower": 3, "construction_site": 2
+      },
+      "zones": {
+        "restaurant": ["downtown","commercial","residential_dense"], "cafe": ["downtown","commercial","residential_dense"], "bar": ["downtown","commercial","residential_dense"],
+        "bank": ["downtown","commercial"], "hotel": ["downtown","commercial"], "motel": ["commercial","industrial"], "garage": ["commercial","industrial","residential"],
+        "car_dealer": ["commercial","industrial"], "gas_station": ["commercial","industrial","residential"], "supermarket": ["commercial","residential_dense","residential"],
+        "hardware_store": ["commercial","industrial"], "gun_store": ["commercial","industrial"], "pharmacy": ["downtown","commercial","residential_dense","residential"],
+        "clinic": ["downtown","commercial","residential_dense","residential"], "dental_clinic": ["downtown","commercial","residential_dense"], "vet_clinic": ["commercial","residential"],
+        "gym": ["downtown","commercial","residential_dense"], "parish_church": ["residential","residential_dense"], "barbershop": ["commercial","residential_dense"],
+        "bakery": ["commercial","residential_dense","residential"], "parking_garage": ["downtown","commercial"], "water_tower": ["residential","industrial"], "construction_site": ["downtown","commercial"]
+      }
+    },
+    "optional_not_in_program": ["primary school / kindergarten (content limit: no children in danger — background only)", "psychiatric hospital", "zoo or aquarium", "casino", "coast guard station"]
+  },
+
+  "fillers": {
+    "downtown":          { "S": [["office_tower",3],["mixed_midrise",3],["plaza",1],["parking_garage",1]], "M": [["office_tower",3],["mixed_midrise",2],["plaza",1],["parking_garage",1]], "L": [["plaza",2],["parking_lot",2],["construction_site",1]], "XL": [["park",2],["parking_lot",1]] },
+    "commercial":        { "S": [["shops_row",4],["diner",1],["gas_station",1]], "M": [["shops_row",3],["strip_mall",2],["parking_lot",1],["gas_station",1]], "L": [["parking_lot",3],["big_box_store",1],["construction_site",1]], "XL": [["parking_lot",2],["park",1]] },
+    "residential_dense": { "S": [["apartment_block",4],["rowhouses",3],["corner_shop",1]], "M": [["apartment_block",4],["rowhouses",2],["pocket_park",1]], "L": [["park",2],["sports_court",1]], "XL": [["park",1]] },
+    "residential":       { "S": [["houses",5],["pocket_park",1]], "M": [["houses",8],["church",1],["pocket_park",1]], "L": [["park",2],["sports_fields",1]], "XL": [["park",2],["sports_fields",1],["field",1]] },
+    "industrial":        { "S": [["workshop",2],["warehouse",2]], "M": [["warehouse",4],["factory_shed",2],["truck_yard",1],["vacant_lot",1]], "L": [["yard",3],["vacant_lot",2]], "XL": [["yard",2],["vacant_lot",2]] },
+    "port":              { "S": [["workshop",1],["warehouse",1]], "M": [["warehouse",2],["container_yard",3]], "L": [["container_yard",4],["vacant_lot",1]], "XL": [["container_yard",2]] }
+  },
+  "swap_friendly": ["park","pocket_park","plaza","parking_lot","parking_garage","construction_site","vacant_lot","yard","field","sports_fields","sports_court","container_yard","truck_yard"],
+
+  "types": {
+    "hotel":                { "sizes": ["S","M"], "zones": ["downtown","commercial"], "attach": ["airport","ski_resort","stadium","convention_center","cruise_terminal","lodge"], "reserve_caps": ["central","waterfront"], "wild": { "terrains": ["forest","coast"], "w": 0.15, "h": 0.1, "road_km": 1.5 } },
+    "private_jet_terminal": { "attach": ["airport"], "note": "a private-aviation terminal + hangars beside an existing airport (realistic and cheapest)" },
+    "private_airstrip":     { "reserve_caps": ["flat_large"], "wild": { "terrains": ["farmland","marsh"], "w": 1.4, "h": 0.15, "road_km": 3, "clear_of": ["mountains","hills","city"], "clear_km": 2 } },
+    "hospital":             { "sizes": ["M"], "zones": ["downtown","commercial","residential_dense","residential"], "attach": ["hospital","military_base"], "reserve_caps": ["central","flat_large"] },
+    "field_hospital":       { "attach": ["military_base","stadium","convention_center"], "reserve_caps": ["flat_large","park"] },
+    "police_station":       { "sizes": ["S","M"], "zones": ["downtown","commercial","residential_dense"] },
+    "fire_station":         { "sizes": ["S","M"], "zones": ["downtown","commercial","residential_dense","residential","industrial"] },
+    "school":               { "sizes": ["M"], "zones": ["residential","residential_dense"] },
+    "supermarket":          { "sizes": ["S","M"], "zones": ["commercial","residential_dense","residential"] },
+    "mall":                 { "sizes": ["L"], "zones": ["commercial"], "reserve_caps": ["central","flat_large"] },
+    "warehouse":            { "sizes": ["M","L"], "zones": ["industrial","port"], "attach": ["port_terminal"], "reserve_caps": ["industrial"] },
+    "factory":              { "sizes": ["M","L"], "zones": ["industrial"], "reserve_caps": ["industrial","flat_large"] },
+    "research_lab":         { "sizes": ["S","M"], "zones": ["commercial","industrial"], "attach": ["university","military_base"], "reserve_caps": ["central","industrial"], "wild": { "terrains": ["forest"], "w": 0.3, "h": 0.2, "road_km": 2 } },
+    "prison":               { "reserve_caps": ["flat_large"], "wild": { "terrains": ["farmland","forest"], "w": 1.0, "h": 0.8, "road_km": 3, "clear_of": ["city"], "clear_km": 3 } },
+    "stadium":              { "reserve_caps": ["flat_large"] },
+    "power_plant":          { "reserve_caps": ["industrial","flat_large"], "wild": { "terrains": ["farmland","marsh"], "w": 0.9, "h": 0.6, "road_km": 3 } },
+    "marina":               { "attach": ["cruise_terminal","ferry_terminal"], "reserve_caps": ["waterfront"], "wild": { "terrains": ["coast"], "w": 0.3, "h": 0.2, "road_km": 2 } },
+    "motel":                { "sizes": ["S","M"], "zones": ["commercial"], "wild": { "terrains": ["farmland","forest","coast","marsh"], "w": 0.1, "h": 0.06, "road_km": 0.3 } },
+    "gas_station":          { "sizes": ["S"], "zones": ["commercial","industrial"], "wild": { "terrains": ["farmland","forest","coast","marsh"], "w": 0.08, "h": 0.06, "road_km": 0.15 } },
+    "farm":                 { "wild": { "terrains": ["farmland"], "w": 0.6, "h": 0.5, "road_km": 3 } },
+    "cabin_cluster":        { "attach": ["ski_resort","lodge"], "wild": { "terrains": ["forest","hills"], "w": 0.2, "h": 0.15, "road_km": 4 } },
+    "military_base":        { "reserve_caps": ["flat_large"], "wild": { "terrains": ["forest","farmland","hills"], "w": 2.0, "h": 1.5, "road_km": 4, "clear_of": ["city"], "clear_km": 3 } },
+    "church":               { "sizes": ["S","M"], "zones": ["residential","residential_dense","downtown"], "wild": { "terrains": ["farmland","forest"], "w": 0.08, "h": 0.06, "road_km": 1 } },
+    "apartment_block":      { "sizes": ["S","M"], "zones": ["residential_dense","downtown","commercial"] },
+    "office_tower":         { "sizes": ["S","M"], "zones": ["downtown"] }
+  },
+
+  "changelog": [
+    { "version": 1, "date": "2026-12-09", "change": "First draft: 4 cities (Aldercrest, Ironvale, Saltmere, Bellhaven), connectors, landmarks, reserves, filler rules." },
+    { "version": 1, "date": "2026-12-09", "change": "Owner: 6 cities (+ Kestrel north shore, Thornwood east shore; Bellhaven bridged to Saltmere, Kestrel and Thornwood), core program (jail, 2 military bases, 2 hospitals, 2 high schools, 2 malls per city + many small/medium businesses). Approved and frozen as v1." }
+  ]
+}

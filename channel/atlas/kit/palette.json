@@ -1,0 +1,103 @@
+{
+  "version": 2,
+  "note": "The only colours a city model may use: models name SLOTS, never hex values. A list = one pick per building (by seed); the three wall slots pick the same index so they stay a matching set; trim, roofs, doors, awnings and accents each pick on their own. themes.<CITY> overrides slots, so one model gives six city looks. Change only on purpose: it repaints every city.",
+  "slots": {
+    "wall_a": ["#cfc8bb", "#bfb3a2", "#d9d2c4", "#a9b0b3", "#e3dccb", "#9c8f84"],
+    "wall_b": ["#b3aa9a", "#a3978a", "#c2b9a8", "#8f989c", "#cbc3b0", "#877b71"],
+    "wall_c": ["#8d8578", "#7f7468", "#9a9184", "#6f787c", "#a39a88", "#665d55"],
+    "trim": ["#3a3f42", "#e6e1d6", "#5a4a3c"], "roof_flat": ["#6d7173", "#5a5d60", "#7d7a72"],
+    "roof_pitch": ["#5c5450", "#474b50", "#7a4a3a"], "glass": "#8fb4c6", "glass_shop": "#a9cbd6",
+    "glass_dark": "#3f5560",
+    "door": ["#4a3a30", "#2f4a4f", "#6a2f2a", "#2f3a2f"],
+    "metal": "#8c979c", "metal_dark": "#4b5357",
+    "awning": ["#b4483a", "#2f6b5c", "#c98a2b", "#3b5f8a", "#7a4b7a", "#d9d2c0"],
+    "sign": "#f1ead8",
+    "accent": ["#b4483a", "#2f6b5c", "#c98a2b", "#3b5f8a", "#7a4b7a", "#566b3a", "#8a8f94"],
+    "chimney": "#7a5a4a", "wood": "#8a6a4c", "concrete": "#b9b8b2", "sidewalk": "#c9c6bd", "asphalt": "#5a5d60",
+    "grass": "#8fae6e", "water": "#7fb3d1", "car_1": "#b8473c", "car_2": "#3b5f8a", "car_3": "#e6e1d6",
+    "car_4": "#3a3f42", "car_5": "#c9a23a", "car_6": "#5d7a5a", "car_7": "#8a8f94", "tire": "#23272a",
+    "leaf_a": "#6f9a5a", "leaf_b": "#547f4c", "leaf_c": "#8aa85f", "leaf_dark": "#3f6048", "trunk": "#6a5240",
+    "soil": "#7a6a55", "line": "#e9e4d4", "car_8": "#7a2f3a", "car_9": "#2f5a5a", "car_10": "#d9cfb8",
+    "car_11": "#1f2a44", "chrome": "#c9ced1", "lamp_glow": "#f6e8b0", "tail": "#c0392b", "bark_light": "#d9d4c4",
+    "leaf_gold": "#c9a84a", "leaf_red": "#a8553a", "blossom": "#e7b8c6", "leaf_a_dk": "#587f48", "leaf_b_dk": "#42683d",
+    "leaf_c_dk": "#6f8c4b", "leaf_dark_dk": "#2f4a38", "leaf_gold_dk": "#a4873a", "leaf_red_dk": "#86432e",
+    "blossom_dk": "#cf97aa", "trunk_dk": "#4a3a2e", "gun_metal": "#3b4045", "gun_black": "#24282b", "blade": "#b9c1c7",
+    "brass": "#b8913a", "wood_stock": "#7a5235", "wood_light": "#b08a5c", "rubber": "#2b2d2f", "leather": "#6b4a32",
+    "canvas": "#9a8d6a", "olive": "#5d6648", "tan": "#b59c72", "rope": "#a88a5a",
+    "fabric": ["#4f6b8a", "#8a4a3a", "#5d6b4a", "#6b5d7a", "#7a7266"],
+    "plastic_red": "#c0392b", "plastic_blue": "#2f6db0", "plastic_yellow": "#e0b030", "plastic_orange": "#e07a2a",
+    "plastic_green": "#3f8a4a", "plastic_white": "#e8e6e0", "plastic_black": "#2a2c2e", "cardboard": "#b8956a",
+    "paper": "#f1ede2", "rust": "#8a4b2a", "soot": "#2a2624", "glass_clear": "#cfe3ea", "glass_bottle": "#5f8a5a",
+    "liquid_water": "#8fc3dc", "liquid_fuel": "#c9a23a", "liquid_dark": "#3a2a20", "screen_on": "#9fd3e8",
+    "screen_off": "#1d2326", "lens": "#2a3a48", "light_red": "#e0392b", "light_blue": "#2f6dff",
+    "light_amber": "#f0a020", "flame": "#ffb347"
+  },
+  "items": {
+    "note": "v2 (2026-12-09): item slots added (gun_metal … flame) for docs/item-models.md. 'clear' slots render see-through; 'emissive' slots glow (screens, lamps, beacons, flames). No city theme overrides them.",
+    "clear": ["glass_clear", "glass_bottle", "liquid_water", "liquid_fuel"],
+    "emissive": ["screen_on", "light_red", "light_blue", "light_amber", "flame", "lamp_glow", "tail"]
+  },
+  "themes": {
+    "ALD": {
+      "_look": "mountain city: pale stone and render, dark timber trim, steep slate roofs",
+      "wall_a": ["#ded6c8", "#cdbda4", "#e6dfd2", "#bcae9b", "#a79a8c", "#efe9de"],
+      "wall_b": ["#c4b8a4", "#b5a58c", "#cfc6b6", "#a39684", "#93877a", "#d9d2c5"],
+      "wall_c": ["#8b8478", "#8a7a66", "#958d80", "#786d60", "#6f665d", "#a59d90"],
+      "trim": ["#4f3d2e", "#3a2f26", "#e9e2d2"], "roof_pitch": ["#55626b", "#454f57", "#6a5a4f"],
+      "door": ["#5a3f2b", "#2f4a3f", "#6a2f2a"],
+      "awning": ["#8a3b2f", "#2f5d50", "#3f5873", "#a8772a"],
+      "accent": ["#8a3b2f", "#2f5d50", "#3f5873", "#a8772a", "#6b5a48", "#d8cdb8"]
+    },
+    "IRV": {
+      "_look": "industrial valley: red and brown brick, soot-dark trim, iron roofs",
+      "wall_a": ["#a9644f", "#8f5544", "#b57a5c", "#84776d", "#c08f6c", "#6f5a52"],
+      "wall_b": ["#93543f", "#7c4838", "#9f6a4e", "#74685f", "#a97a5a", "#604d46"],
+      "wall_c": ["#5f5550", "#574c47", "#6a5c54", "#55504c", "#6e5a4c", "#46403d"],
+      "trim": ["#2f2e2d", "#d8d0c0", "#4a3a30"], "roof_pitch": ["#474543", "#3a3d40", "#5a4038"],
+      "roof_flat": ["#57585a", "#484a4c"], "door": ["#2f3a33", "#3a2f2a", "#2f3540"],
+      "awning": ["#c98a2b", "#2f4f4a", "#7a2f2a", "#3d4f66"],
+      "accent": ["#c98a2b", "#2f4f4a", "#7a2f2a", "#3d4f66", "#8f6a3a", "#3a3f42"]
+    },
+    "SLT": {
+      "_look": "port city: sun-bleached pastels, white trim, terracotta roofs",
+      "wall_a": ["#ead6b4", "#cfe0e3", "#f0cbb6", "#d9e6c9", "#f3e2a8", "#e4c7d2"],
+      "wall_b": ["#dcc49c", "#b9cfd4", "#e3b59d", "#c5d6b2", "#e3cf8e", "#d1b0bd"],
+      "wall_c": ["#b9a78a", "#93a9af", "#b98f7c", "#9fae90", "#b8a56e", "#a58b96"],
+      "trim": ["#f4f1e8", "#e6d9c0", "#2f5f6e"], "roof_pitch": ["#b5553c", "#a8623f", "#c97a52"],
+      "door": ["#2f5f6e", "#3f7f5a", "#a8492f", "#e0b23a"],
+      "awning": ["#2f7f95", "#d1603d", "#e0b23a", "#3f8f6a"],
+      "accent": ["#2f7f95", "#d1603d", "#e0b23a", "#3f8f6a", "#f4f1e8", "#c76a8a"]
+    },
+    "BEL": {
+      "_look": "metropolis: cool stone and concrete, graphite trim, much glass",
+      "wall_a": ["#c8ccd0", "#b8aa98", "#d8d2c4", "#9aa7b0", "#e2dccf", "#7f8f8a"],
+      "wall_b": ["#aeb4ba", "#a09382", "#c2bcae", "#84929c", "#cac4b6", "#6d7d78"],
+      "wall_c": ["#6f777e", "#6e6459", "#84807a", "#5c6870", "#8d897f", "#4f5d59"],
+      "trim": ["#2e3438", "#e8e4da", "#4a4f55"], "glass": "#86b2cc", "glass_shop": "#a3cde0",
+      "awning": ["#2e3438", "#a83a34", "#2f5f8a", "#c49a2c"],
+      "accent": ["#2e3438", "#a83a34", "#2f5f8a", "#c49a2c", "#566b7a", "#d8d2c4"],
+      "roof_pitch": ["#4f5459", "#5c5450", "#3f4a52"], "door": ["#2e3438", "#4a3a30", "#2f4a5f"]
+    },
+    "KES": {
+      "_look": "energy and logistics city on the flats: plain concrete, sheet metal, safety colours",
+      "wall_a": ["#bfc3bd", "#a9b0ae", "#d0cabb", "#9fa89d", "#d9d6cc", "#8e9aa3"],
+      "wall_b": ["#a8ada7", "#939b99", "#bab4a5", "#8a9388", "#c2bfb4", "#7b8790"],
+      "wall_c": ["#70756f", "#636b69", "#7d786c", "#5f675d", "#86847b", "#58636b"],
+      "trim": ["#3d4446", "#dcd8cc", "#566066"], "roof_pitch": ["#6a7377", "#555d61"],
+      "roof_flat": ["#7b8083", "#686d70"],
+      "awning": ["#e08a1e", "#2f5f8a", "#3f7f5a", "#b33a2f"],
+      "accent": ["#e08a1e", "#2f5f8a", "#3f7f5a", "#b33a2f", "#6f7a52", "#d0cabb"],
+      "door": ["#3d4446", "#e08a1e", "#2f5f8a"]
+    },
+    "THW": {
+      "_look": "forest city: stained timber boards in red-brown and green, cream trim, dark shingle roofs",
+      "wall_a": ["#8d5b3f", "#6f7f5c", "#a8794f", "#c9bfa6", "#7d3f33", "#4f6a6b"],
+      "wall_b": ["#7a4d35", "#5f6f4e", "#936843", "#b3a98f", "#6b352b", "#425b5c"],
+      "wall_c": ["#6b6258", "#59604f", "#75695b", "#857d6d", "#5c4a42", "#48524f"],
+      "trim": ["#efe6d2", "#3a2f26", "#d8c8a0"], "roof_pitch": ["#3f4a3c", "#4a3f36", "#2f3a3a"],
+      "door": ["#3a4a3c", "#7d3f33", "#c9a04a"],
+      "awning": ["#3f5f46", "#8a3b2f", "#c9a04a", "#34566b"],
+      "accent": ["#3f5f46", "#8a3b2f", "#c9a04a", "#34566b", "#efe6d2", "#6a4a7a"]
+    }
+  }
+}

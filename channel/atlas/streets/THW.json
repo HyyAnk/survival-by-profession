@@ -1,0 +1,43 @@
+{
+  "city": "THW",
+  "status": "trial 2026-12-09 — street plan v2 proposal (not part of the frozen atlas v1)",
+  "note": "Thornwood: a long coastal timber town between the East Channel / bay (west, south) and the Thornwood Forest (east); the footprint follows the shore on the water side and stops short of the forest and the Kestrel Flats marsh. Coordinates in world km (x east, y south).",
+  "seed": 7,
+  "domain": { "poly": [
+    [135.6, 79.55], [139.0, 79.4], [142.0, 79.05], [145.0, 78.65], [147.9, 78.25], [149.9, 78.35],
+    [150.25, 79.5], [150.55, 82.0], [150.9, 84.5], [151.3, 86.2], [151.35, 90.0], [151.3, 93.0], [151.2, 95.9],
+    [150.0, 97.5], [148.6, 99.2], [147.4, 100.9], [148.9, 101.5], [148.9, 102.26],
+    [146.0, 102.5], [141.5, 100.5], [139.6, 96.0], [138.8, 90.0], [138.4, 84.0], [136.0, 81.0], [135.6, 80.9]
+  ] },
+  "drive": { "inset": 0.06, "name": "Timberline Drive" },
+  "outer": { "hood_km": 2.2, "hood_names": ["Hemlock Rise", "Cedar Point", "Driftwood Bay", "Larch Hollow", "Ravenscar", "Mossbank", "Bracken Hill", "Gullcliff", "Alder Green", "Tidewater", "Firwood", "Saltspray Heights"],
+             "code": "OUT", "name": "Outer neighbourhoods", "zone": "residential",
+             "pattern": "grid", "angle": 12, "along": 0.2, "across": 0.15, "noise": 30, "wiggle": 24,
+             "art": 1.3, "deadends": 0.4, "run": 0.6 },
+  "districts": {
+    "MHB": { "pattern": "grid", "angle": 86, "along": 0.18, "across": 0.08, "noise": 3, "art": 0.55, "deadends": 0, "run": 3 },
+    "CHS": { "pattern": "grid", "angle": -20, "along": 0.26, "across": 0.12, "noise": 5, "art": 0.7, "deadends": 0.02, "run": 2.2 },
+    "TBD": { "pattern": "grid", "angle": 22, "along": 0.36, "across": 0.24, "noise": 1.5, "art": 1.1, "deadends": 0.02, "run": 4 },
+    "FRN": { "pattern": "grid", "angle": -8, "along": 0.2, "across": 0.14, "noise": 32, "wiggle": 30, "art": 1.15, "deadends": 0.45, "run": 0.45 },
+    "OPN": { "pattern": "grid", "angle": 4, "along": 0.08, "across": 0.068, "noise": 45, "wiggle": 22, "art": 1.0, "deadends": 0.02, "run": 0.3 },
+    "SCF": { "pattern": "grid", "angle": 72, "along": 0.42, "across": 0.13, "noise": 38, "wiggle": 10, "art": 1.3, "deadends": 0.5, "run": 1.2 }
+  },
+  "roads": [
+    { "id": "THW-X1", "name": "Thornwood Highway", "class": "freeway", "continues": "R21",
+      "line": [[147.95, 78.25], [147.6, 80.4], [145.4, 85.4], [144.35, 88.3], [144.25, 91.5], [144.6, 94.3], [144.3, 96.0], [143.75, 97.2], [142.75, 99.6]] },
+    { "id": "THW-A1", "name": "Bayshore Road", "class": "arterial", "continues": "R39",
+      "line": [[135.8, 80.1], [137.6, 80.4], [139.6, 83.6], [141.6, 86.4], [142.6, 89.4]] },
+    { "id": "THW-A2", "name": "East Channel Road", "class": "arterial", "continues": "R41",
+      "line": [[139.2, 92.6], [141.4, 91.6], [142.6, 89.4], [144.35, 88.3]] },
+    { "id": "THW-A3", "name": "Cape Thorn Road", "class": "arterial", "continues": "R38",
+      "line": [[144.6, 94.3], [146.5, 96.5], [148.5, 97.7], [149.5, 98.1]] },
+    { "id": "THW-A4", "name": "Ferry Road", "class": "arterial",
+      "line": [[146.5, 96.5], [147.3, 98.5], [147.9, 100.4], [148.4, 101.9]] }
+  ],
+  "rail": [],
+  "obstacle_min_km": 0.25,
+  "sheets": { "core": [138.0, 84.6, 147.2, 97.4], "core_title": "Mill Harbor · Channel Side · Old Pines", "street": [138.6, 86.4, 142.2, 88.8], "street_title": "the Mill Harbor waterfront" },
+  "parks_every_km": 1.7,
+  "piers": [ { "district": "MHB", "every": 0.32, "length": 0.4, "width": 0.09 }, { "district": "TBD", "every": 0.45, "length": 0.5, "width": 0.12 } ],
+  "lot_max_km2": { "downtown": 0.02, "commercial": 0.03, "residential_dense": 0.025, "residential": 0.035, "industrial": 0.08, "port": 0.08 }
+}
