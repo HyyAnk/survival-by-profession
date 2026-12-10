@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { ROOT, HF_RENDER, ensureDir, readJson } from "../lib/common.mjs";
 import { validateH3Episode } from "./validate.mjs";
+import { buildH3Overlays } from "./overlays.mjs";
 
 function copyRecursive(src, dst) {
   if (!fs.existsSync(src)) return;
@@ -19,7 +20,7 @@ function copyRecursive(src, dst) {
   }
 }
 
-function buildIndexHtml(sceneSpec) {
+function buildIndexHtml(sceneSpec, ov) {
   const duration = Number(sceneSpec.duration).toFixed(3);
   const title = sceneSpec.title || "H3 Scene";
   const audioTags = Object.entries(sceneSpec.audio || {})
@@ -29,14 +30,10 @@ function buildIndexHtml(sceneSpec) {
       return `      <audio id="audio-${stem}" src="assets/audio/${file}" data-start="0" data-duration="${duration}" data-track-index="${10 + idx}" data-volume="${vol}" preload="auto"></audio>`;
     })
     .join("\n");
-
-  const barsJson = JSON.stringify(sceneSpec.overlays?.situationBars || []);
-  const firstBar = (sceneSpec.overlays?.situationBars || [])[0] || {
-    t: 0.4,
-    end: 5.8,
-    label: "",
-  };
+  const allAudioTags = [audioTags, ov.audioTags].filter(Boolean).join("\n");
+  const showsJson = JSON.stringify([...(sceneSpec.overlays?.shows || []), ...(sceneSpec.shows || [])]);
   const fadeOutStart = Math.max(0, Number(sceneSpec.duration) - 0.75).toFixed(3);
+  const fadeTrack = Math.max(9, ov.nextTrackIndex + 1);
 
   return `<!doctype html>
 <html lang="en">
@@ -49,24 +46,11 @@ function buildIndexHtml(sceneSpec) {
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0c1317; }
       #main { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #0c1317; }
-      #h3-canvas { position: absolute; inset: 0; width: 1920px; height: 1080px; display: block; z-index: 1; }
-      .sitbar-wrap { position: absolute; left: 56px; top: 50px; z-index: 40; pointer-events: none; }
-      .sitbar {
-        display: inline-flex; align-items: center; gap: 16px;
-        padding: 14px 26px 14px 20px;
-        background: #F4EEDF;
-        border: 4px solid #141414;
-        box-shadow: 7px 7px 0 rgba(0, 0, 0, 0.85);
-        font-family: "IBM Plex Mono", "Consolas", monospace;
-        font-weight: 700;
-        font-size: 32px;
-        letter-spacing: 0.04em;
-        color: #141414;
-        text-transform: uppercase;
-        white-space: nowrap;
-        opacity: 0;
-      }
-      .sitbar .dot { display: block; width: 18px; height: 18px; background: #C8102E; flex: none; }
+      .clip { position: absolute; inset: 0; }
+      #h3-canvas { position: absolute; inset: 0; width: 1920px; height: 1080px; display: block; }
+      .show-wrap { position: absolute; inset: 0; width: 1920px; height: 1080px; z-index: 35; pointer-events: none; }
+      #show-canvas { position: absolute; inset: 0; width: 1920px; height: 1080px; display: block; }
+${ov.css}
       .fade { position: absolute; inset: 0; pointer-events: none; z-index: 60; }
     </style>
   </head>
@@ -76,65 +60,87 @@ function buildIndexHtml(sceneSpec) {
         <canvas id="h3-canvas" width="1920" height="1080" data-layout-allow-overflow></canvas>
       </div>
 
-      <div id="sitbar-clip" class="clip sitbar-wrap" data-start="0" data-duration="${duration}" data-track-index="2">
-        <div id="sitbar-inner" class="sitbar">
-          <span class="dot"></span>
-          <span id="sit-text">${firstBar.label || ""}</span>
-        </div>
+      <div id="show-clip" class="clip show-wrap" data-start="0" data-duration="${duration}" data-track-index="2" data-layout-allow-overflow>
+        <canvas id="show-canvas" width="1920" height="1080" data-layout-allow-overflow></canvas>
       </div>
-
-      <div id="fade-in-clip" class="clip fade" data-start="0" data-duration="0.6" data-track-index="9">
+${ov.html}
+      <div id="fade-in-clip" class="clip fade" data-start="0" data-duration="0.6" data-track-index="${fadeTrack}">
         <div id="fade-in-fill" style="width:100%;height:100%;background:#000;"></div>
       </div>
-      <div id="fade-out-clip" class="clip fade" data-start="${fadeOutStart}" data-duration="0.750" data-track-index="9">
+      <div id="fade-out-clip" class="clip fade" data-start="${fadeOutStart}" data-duration="0.750" data-track-index="${fadeTrack}">
         <div id="fade-out-fill" style="width:100%;height:100%;background:#000;opacity:0;"></div>
       </div>
 
-${audioTags}
+${allAudioTags}
     </div>
 
     <script type="module">
-      import { mountH3Scene } from "./assets/h3/index.js";
+      import { mountH3Scene, updateShowOverlays } from "./assets/h3/index.js";
 
       const DURATION = ${duration};
-      const SIT_BARS = ${barsJson};
+      const SHOWS = ${showsJson};
+      const OVERLAY_WINDOWS = ${JSON.stringify(ov.windows)};
+      const CAPTURE_BINDINGS = ${JSON.stringify(ov.captureBindings)};
 
       window.__hf = window.__hf || {};
       window.__hf.buildReady = window.__hf.buildReady || {};
       window.__hf.buildReady["h3"] = false;
       window.__timelines = window.__timelines || {};
 
-      function updateOverlays(t) {
-        const barEl = document.getElementById("sitbar-inner");
-        const txtEl = document.getElementById("sit-text");
-        if (!barEl || SIT_BARS.length === 0) return;
+      function captureFrame(director, at, recapGrade) {
+        const cv = document.getElementById("h3-canvas");
+        if (!director || !cv) return "";
+        director.renderAt(at);
+        if (!recapGrade) return cv.toDataURL("image/jpeg", 0.92);
+        const off = document.createElement("canvas");
+        off.width = 1920;
+        off.height = 1080;
+        const ctx = off.getContext("2d");
+        ctx.filter = "saturate(0.45) contrast(1.04)";
+        ctx.drawImage(cv, 0, 0);
+        ctx.filter = "none";
+        ctx.fillStyle = "rgba(32,58,82,0.22)";
+        ctx.fillRect(0, 0, 1920, 1080);
+        ctx.fillStyle = "rgba(242,194,134,0.16)";
+        ctx.fillRect(0, 0, 1920, 1080);
+        return off.toDataURL("image/jpeg", 0.92);
+      }
 
-        let active = null;
-        for (const b of SIT_BARS) {
-          if (t >= b.t && t <= b.end) { active = b; break; }
+      function updateOverlays(t) {
+        for (let i = 0; i < OVERLAY_WINDOWS.length; i++) {
+          const w = OVERLAY_WINDOWS[i];
+          const el = document.getElementById(w.id);
+          if (el) el.style.visibility = t >= w.start - 1e-4 && t < w.end - 1e-4 ? "visible" : "hidden";
         }
-        if (!active) {
-          barEl.style.opacity = "0";
-          return;
-        }
-        const fadeIn = Math.min(1, (t - active.t) / 0.35);
-        const fadeOut = Math.min(1, (active.end - t) / 0.35);
-        const op = Math.max(0, Math.min(fadeIn, fadeOut));
-        barEl.style.opacity = String(op);
-        barEl.style.transform = "translateX(" + ((op - 1) * 40).toFixed(2) + "px)";
-        const label = active.location ? active.location + " · " + active.label : active.label;
-        if (txtEl.textContent !== label) txtEl.textContent = label;
       }
 
       async function init() {
         const canvas = document.getElementById("h3-canvas");
+        const showCanvas = document.getElementById("show-canvas");
         const director = await mountH3Scene(canvas, {
           baseUrl: "./assets",
           textureBase: "./assets/textures",
         });
+
+        const decodes = [];
+        for (const cb of CAPTURE_BINDINGS) {
+          const url = captureFrame(director, cb.at, cb.recapGrade);
+          if (!url) continue;
+          for (const im of document.querySelectorAll(cb.selector)) {
+            im.src = url;
+            if (im.decode) decodes.push(im.decode().catch(() => {}));
+          }
+        }
+        if (decodes.length) await Promise.all(decodes);
         if (document.fonts && document.fonts.ready) {
           await document.fonts.ready;
         }
+
+        const clock = { t: 0 };
+        const tl = gsap.timeline({ paused: true });
+        tl.fromTo("#fade-in-fill", { opacity: 1 }, { opacity: 0, duration: 0.55, ease: "none" }, 0);
+        tl.fromTo("#fade-out-fill", { opacity: 0 }, { opacity: 1, duration: 0.70, ease: "sine.in" }, ${fadeOutStart});
+${ov.js ? ov.js.replace(/^/gm, "        ") : ""}
 
         let lastRendered = -1;
         function renderDeterministic(t) {
@@ -142,21 +148,17 @@ ${audioTags}
           if (Math.abs(clamped - lastRendered) < 1e-5) return;
           lastRendered = clamped;
           director.renderAt(clamped);
+          updateShowOverlays(showCanvas, SHOWS, clamped);
           updateOverlays(clamped);
         }
 
-        renderDeterministic(0);
-
-        const clock = { t: 0 };
-        const tl = gsap.timeline({ paused: true });
-        tl.fromTo("#fade-in-fill", { opacity: 1 }, { opacity: 0, duration: 0.55, ease: "none" }, 0);
-        tl.fromTo("#fade-out-fill", { opacity: 0 }, { opacity: 1, duration: 0.70, ease: "sine.in" }, ${fadeOutStart});
         tl.to(clock, {
           t: DURATION,
           duration: DURATION,
           ease: "none",
           onUpdate: () => renderDeterministic(clock.t),
         }, 0);
+        renderDeterministic(0);
 
         window.addEventListener("hf-seek", (e) => {
           if (e && e.detail && typeof e.detail.time === "number") {
@@ -312,7 +314,23 @@ export async function buildH3Episode(epDirInput, { skipCheck = false } = {}) {
     const rf = await buildFoleyFor(epDir, val, Number(val.scene.duration), path.join(assetsDir, "audio", "foley_auto.wav"));
     if (rf) sceneForHtml = { ...sceneForHtml, audio: { ...(sceneForHtml.audio || {}), foley: rf.file } };
   }
-  fs.writeFileSync(path.join(videoDir, "index.html"), buildIndexHtml(sceneForHtml), "utf8");
+  const ov = buildH3Overlays({
+    compDir: epDir,
+    videoDir,
+    assetsDir,
+    places: [{ id: path.basename(epDir), dir: epDir, scene: sceneForHtml, start: 0, duration: Number(val.scene.duration) }],
+    rootOverlays: {
+      scorecard: sceneForHtml.overlays?.scorecard || null,
+      fileclosed: sceneForHtml.overlays?.fileclosed || null,
+      seriesOpen: sceneForHtml.overlays?.seriesOpen || null,
+    },
+    compiledFrom: sceneForHtml.compiled?.from || 0,
+    narrationWavPath: sceneForHtml.audio?.narration ? path.join(epDir, "audio", sceneForHtml.audio.narration) : null,
+    trackBase: 4,
+    audioTrackBase: 100,
+    duration: Number(val.scene.duration),
+  });
+  fs.writeFileSync(path.join(videoDir, "index.html"), buildIndexHtml(sceneForHtml, ov), "utf8");
   fs.writeFileSync(
     path.join(videoDir, "hyperframes.json"),
     JSON.stringify({ width: 1920, height: 1080, fps: 30, duration: val.scene.duration }, null, 2) + "\n",

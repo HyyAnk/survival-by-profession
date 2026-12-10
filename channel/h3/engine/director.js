@@ -21,6 +21,7 @@ import { createCutter, shotFov } from "./cutaway.js";
 import { isKitShot, resolveKitCamera, cameraSamples, tableAt, cityBlocker, avoidCity } from "./camera-kit.js";
 import { createFxSystem } from "./fx.js";
 import { createFxScene } from "./fx-scene.js";
+import { createLookController, warpStageTime } from "./looks.js";
 import {
   clamp,
   lerp,
@@ -325,16 +326,25 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       attachHoseNozzle(fig);
     }
   }
-  // City Kit items in the hands (W7, docs/world-loader.md, opt-in): cast `items: [{ id, params, hand, grip, roll, hang, light }]`
+  // City Kit items in the hands (W7, docs/world-loader.md, opt-in): cast `items: [{ id, params, hand, grip, roll, hang, light, screen }]`
   let itemsApi = null;
+  const itemScreens = [];
   if (castEntries.some(([, cfg]) => cfg.items?.length)) {
     itemsApi = await import("./items.js");
     const itemKit = await itemsApi.loadItemKit(new URL("../../atlas/kit/", import.meta.url).href);
-    for (const [id, cfg] of castEntries) for (const it of cfg.items || []) {
+    for (const [id, cfg] of castEntries) {
       const fig = figures.get(id); if (!fig) continue;
-      const item = itemsApi.makeItem(itemKit, it.id, { params: it.params || {}, pose: it.pose || {}, toonGrad });
-      itemsApi.holdItem(fig, item, { hand: it.hand || "R", grip: it.grip || null, roll: it.roll || 0, hang: it.hang ?? null, aim: !!it.aim, aimPitch: it.aimPitch ?? 12, shape: it.shape ?? "grip" });
-      if (it.light || it.params?.on) itemsApi.itemLight(item, { noInk: excludeFromOutline, ...(typeof it.light === "object" ? it.light : {}) });
+      (cfg.items || []).forEach((it, idx) => {
+        const item = itemsApi.makeItem(itemKit, it.id, { params: it.params || {}, pose: it.pose || {}, toonGrad });
+        itemsApi.holdItem(fig, item, { hand: it.hand || "R", grip: it.grip || null, roll: it.roll || 0, hang: it.hang ?? null, aim: !!it.aim, aimPitch: it.aimPitch ?? 12, shape: it.shape ?? "grip" });
+        if (it.light || it.params?.on) itemsApi.itemLight(item, { noInk: excludeFromOutline, ...(typeof it.light === "object" ? it.light : {}) });
+        const sceneScr = (sceneSpec.screens || []).find((s) => s.actor === id && (s.itemIndex == null || s.itemIndex === idx))?.show;
+        const scrSpec = it.screen || sceneScr;
+        if (scrSpec) {
+          const scr = itemsApi.attachItemScreen(item, scrSpec, { excludeFromOutline });
+          if (scr) itemScreens.push(scr);
+        }
+      });
     }
   }
   // the clip library (hand-keyed moves, baked gaits, motion capture) is loaded only when a scene asks for a clip:
@@ -929,7 +939,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   let kitAt = null;
   if ((sceneSpec.camera?.shots || []).some(isKitShot)) {
     const KIT_HZ = 10;
-    const dur = sceneSpec.duration ?? 72.25;
+    const dur = Math.max(sceneSpec.duration ?? 72.25, sceneSpec.time?.dur ?? 0);
     const rows = {};
     for (const id of figures.keys()) rows[id] = [];
     const head = new THREE.Vector3();
@@ -972,6 +982,8 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     : null;
   let lastKitCam = null;
 
+  const lookCtrl = createLookController(canvas, sceneSpec);
+
   function updateCamera(t) {
     const camShots = sceneSpec.camera?.shots || [];
     let activeCam = camShots[camShots.length - 1];
@@ -981,7 +993,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
         break;
       }
     }
-    if (!activeCam) return;
+    if (!activeCam) return null;
     cutter?.apply(camShots.indexOf(activeCam));
 
     const span = Math.max(0.01, activeCam.t1 - activeCam.t0);
@@ -1029,10 +1041,14 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     fxScene?.shake(t, camera.position, _ptA);   // explosions only (owner rule: never on blows)
     camera.lookAt(_ptA);
     composer.setFocusPoint?.(heroFx && world.hero.focus ? heroFx.focusPoint() : _ptA);
+    return activeCam;
   }
 
   function renderAt(timeSec) {
-    const t = clamp(timeSec, 0, sceneSpec.duration ?? 72.25);
+    const realT = clamp(timeSec, 0, sceneSpec.duration ?? 72.25);
+    const t = sceneSpec.time
+      ? clamp(warpStageTime(sceneSpec.time, realT), 0, sceneSpec.time.dur ?? sceneSpec.duration ?? 72.25)
+      : realT;
 
     for (const inst of prefabInstances) {
       inst.update?.(t, crowdSim?.doorState(inst.id, t) || null);
@@ -1052,6 +1068,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     shocks?.apply(t);
     pairProps?.apply(t);
     if (itemsApi) for (const fig of figures.values()) itemsApi.updateHeld(fig);
+    for (const scr of itemScreens) scr.update(t);
 
     const activeGunFig = figures.get(sceneSpec.primaryShooter || "you");
     let activeMuzzle = null;
@@ -1075,21 +1092,23 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     });
     fxScene?.apply(t);
 
-    updateCamera(t);
+    const activeCam = updateCamera(t);
     crowdRenderer?.apply(t, camera.position);
-    city?.setTime?.(timeSec);   // the water's streaks / foam move with the timeline (seekable)
+    city?.setTime?.(t);   // the water's streaks / foam move with the timeline (seekable)
     city?.update(camera);   // tiles pick their level for this camera
-    city?.paint?.update(camera, timeSec, renderer, { everyFrame: true });   // grass tufts + wind on the timeline (the mask redrawn each frame: seekable)
+    city?.paint?.update(camera, t, renderer, { everyFrame: true });   // grass tufts + wind on the timeline (the mask redrawn each frame: seekable)
     if (sky) { sky.update(t, camera); composer.setFog?.(scene.fog.near, scene.fog.far); }   // after the camera: rain / snow wrap round it
     fxScene?.prepass(renderer, camera);   // the scene's depth for soft smoke / fire (fx-scene.js)
     composer.render();
     heroFx?.render();
+    lookCtrl.apply(realT, activeCam);
   }
 
   return {
     duration: sceneSpec.duration ?? 72.25,
     renderAt,
     dispose() {
+      lookCtrl.dispose();
       composer.dispose();
       heroFx?.dispose();
       renderer.dispose();

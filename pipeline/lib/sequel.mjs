@@ -12,8 +12,86 @@ export function seriesOf(ep) {
 
 const scoreText = (s) => `${s.index ?? "?"}/${s.profile != null || s.index > 10 ? 100 : 10}`; // = build.mjs scoreText
 
+const pickExisting = (dir, cands) => {
+  for (const c of cands) {
+    if (!c) continue;
+    const p = path.isAbsolute(c) ? c : path.resolve(dir, c);
+    if (fs.existsSync(p)) return p;
+  }
+  return "";
+};
+
+function prevH3FileCard(dir, ep, endFade) {
+  const tl = readJson(path.join(dir, "timeline.json"), { entries: [] });
+  const meta = readJson(path.join(dir, "h3", "ending", "meta.json"), null);
+  const F = ep.front || {};
+  const JOB = String(F.profession?.name || "").toUpperCase();
+  const WORLD = String(F.world?.name || "").toUpperCase();
+  const S = F.scores || null;
+  const narr = (tl.entries || []).filter((e) => e.kind === "narration");
+  const line = [...narr].reverse().find((e) => /(^|\s)file closed\.?$/i.test(String(e.text || "").trim()));
+  const total = tl.duration ?? meta?.total ?? (line ? line.end + 4.2 : 10);
+
+  // Check the compiled ending chunk if meta.json wasn't written yet
+  let fcSpec = meta?.fileclosed || null;
+  if (!fcSpec) {
+    const h3Dir = path.join(dir, "h3");
+    if (fs.existsSync(h3Dir)) {
+      const chunks = fs.readdirSync(h3Dir).filter((d) => fs.existsSync(path.join(h3Dir, d, "h3_episode.json"))).sort();
+      for (const c of chunks.reverse()) {
+        const man = readJson(path.join(h3Dir, c, "h3_episode.json"), {});
+        if (man.overlays?.fileclosed) {
+          const from = Number(man.compiled?.from || 0);
+          fcSpec = {
+            start: from + Number(man.overlays.fileclosed.start || 0),
+            duration: Number(man.overlays.fileclosed.duration || 0),
+            stampAt: man.overlays.fileclosed.stampAt,
+          };
+          break;
+        }
+      }
+    }
+  }
+
+  const cardStart = fcSpec?.start ?? (line ? Math.max(0, line.start - 2.2) : Math.max(0, total - 6.4));
+  const dur = fcSpec?.duration && fcSpec.duration > 0 ? fcSpec.duration : Math.max(3.0, total - cardStart);
+  const stampAt = fcSpec?.stampAt ?? ((line ? line.end - cardStart : 1.0) + 0.08);
+  const closeAt = Math.max(1.3, stampAt - 0.8);
+  const at = Math.max(Math.min(dur, total - endFade - cardStart), stampAt + 0.5);
+  const portrait = pickExisting(dir, [meta?.portrait, "h3/ending/portrait.jpg", "h3/ending/portrait.png"]);
+  const photos = (meta?.photos || [0, 1, 2].map((i) => [`h3/ending/pol${i}.jpg`, `h3/ending/pol${i}.png`]))
+    .map((c) => pickExisting(dir, Array.isArray(c) ? c : [c]))
+    .filter(Boolean);
+  const lastDay = String(F.days || "").split("-").pop() || "?";
+  return {
+    dir,
+    id: ep.episode_id,
+    shotId: "fileclosed",
+    dur,
+    stampAt,
+    closeAt,
+    at,
+    total,
+    world: String(F.world?.id || "").toUpperCase(),
+    portrait,
+    photos,
+    photoIds: photos.map((_, i) => `pol${i}`),
+    lines: [
+      `SUBJECT ..... ${JOB}`,
+      `WORLD ....... ${WORLD}`,
+      S ? `VERDICT ..... ${String(S.label || "").toUpperCase()} · ${scoreText(S)}` : `CASE ........ CLOSED · DAY ${lastDay}`,
+    ],
+    label: [
+      `SUBJECT: ${JOB}`,
+      `WORLD: ${WORLD}`,
+      S ? `VERDICT: ${String(S.label || "").toUpperCase()} · ${scoreText(S)}` : "SURVIVAL BY PROFESSION",
+    ],
+    music: meta?.music || [],
+  };
+}
+
 /**
- * The previous episode's "File closed." card, as its build drew it.
+ * The previous episode's "File closed." card, as its build drew it (H2 or H3).
  * → { dir, id, shotId, dur, stampAt, closeAt, at, portrait, photos, lines, label, world, total }
  *   portrait / photos = absolute image paths ("" when missing); at = the card's local time of the frame the sequel opens on
  *   (the last frame before the master fade-out: `endFade` = channel.config edit.end_fade_s).
@@ -21,7 +99,11 @@ const scoreText = (s) => `${s.index ?? "?"}/${s.profile != null || s.index > 10 
 export function prevFileCard(prevId, endFade = 3.4) {
   const dir = episodeDir(prevId);
   const ep = readJson(path.join(dir, "episode.json"));
-  const plan = readJson(path.join(dir, "shots.json"));
+  const shotsPath = path.join(dir, "shots.json");
+  if (ep.method === "H3" || !fs.existsSync(shotsPath)) {
+    return prevH3FileCard(dir, ep, endFade);
+  }
+  const plan = readJson(shotsPath);
   const tl = readJson(path.join(dir, "timeline.json"));
   const F = ep.front || {};
   const JOB = String(F.profession?.name || "").toUpperCase();

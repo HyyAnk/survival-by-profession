@@ -19,11 +19,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { readJson, writeJson, ensureDir, parseArgs, episodeDir } from "../lib/common.mjs";
+import { readJson, writeJson, ensureDir, parseArgs, episodeDir, loadConfig } from "../lib/common.mjs";
 import { castIds } from "../lib/script.mjs";
+import { seriesOf } from "../lib/sequel.mjs";
 import { placeOfBar, barPlace } from "../lib/atlas-sites.mjs";
 import { bindEpisode, readLayouts, layoutFor, stageFor, propItems, handsFor, fortifyFor, zoneStateOn, words, placeKey, ALIGN } from "./compile/layout.mjs";
 import { buildSet } from "./compile/set.mjs";
+import { compileShowForScene } from "./compile/show.mjs";
 import { camGate } from "./cam-gate.mjs";
 import { castFromLook, groupCount, VERBS, COMBAT, NEGATED, STATE_CLIPS, ZOMBIE_STATE } from "./compile/lexicon.mjs";
 
@@ -66,31 +68,59 @@ const pick = (spec) => {
 };
 const wantParts = pick(args.parts), wantScenes = pick(args.scenes);
 const skipSeg = new Set([ep.roles?.scorecard, ep.roles?.coda].filter((x) => x != null));
+const cfg = loadConfig();
 
 // ---------- the scenes (one per Situation Bar) ----------
 const scenes = [];
 for (const l of ep.lines) {
   if (skipSeg.has(l.segment)) continue;
-  if (l.kind === "bar") scenes.push({ n: l.scene, part: l.part, bar: l, cast: null, lines: [] });
+  if (l.kind === "bar") scenes.push({ n: l.scene, part: l.part, bar: l, cast: null, lines: [], cards: [] });
   const sc = scenes[scenes.length - 1];
   if (!sc || sc.n !== l.scene) continue;
   if (l.kind === "cast") sc.cast = l;
+  if (l.kind === "card") {
+    const t = T.get(l.id);
+    if (t && t.start != null) sc.cards.push({ ...l, t0: t.start, t1: t.end ?? t.start + 3.2 });
+  }
   if (l.kind === "narration") {
     const t = T.get(l.id);
     if (!t || t.start == null) continue;
     sc.lines.push({ ...l, t0: t.start, t1: t.end ?? t.start + 2 });
   }
 }
+
+// Ending lines (Scorecard + "The <job> file closed.")
+const scoreNar = ep.lines
+  .filter((l) => skipSeg.has(l.segment) && l.kind === "narration")
+  .map((l) => {
+    const t = T.get(l.id);
+    return t && t.start != null ? { ...l, start: t.start, end: t.end ?? t.start + 2 } : null;
+  })
+  .filter(Boolean);
+const closingLine = [...scoreNar].reverse().find((l) => /(^|\s)file closed\.?$/i.test(String(l.text || "").trim())) || null;
+const scoreLines = closingLine ? scoreNar.filter((l) => l.id !== closingLine.id) : scoreNar;
+const scoreStart = scoreLines.length ? scoreLines[0].start : null;
+const fileClosedStart = closingLine ? Math.max(scoreStart ?? 0, closingLine.start - Number(cfg.edit?.file_card_lead_s ?? 2.2)) : null;
+const endingStart = scoreStart ?? fileClosedStart;
+
 for (let i = 0; i < scenes.length; i++) {
   const s = scenes[i];
-  s.start = T.get(s.bar.id)?.start ?? s.lines[0]?.t0 ?? 0;
+  s.start = T.get(s.bar.id)?.start ?? s.lines[0]?.t0 ?? s.cards[0]?.t0 ?? 0;
   const next = scenes[i + 1];
   const nextStart = next ? T.get(next.bar.id)?.start : null;
-  const lastEnd = s.lines.length ? s.lines[s.lines.length - 1].t1 : s.start + 2;
-  s.end = nextStart != null && next.part === s.part ? nextStart : lastEnd + 0.8;
+  const lastNarrEnd = s.lines.length ? s.lines[s.lines.length - 1].t1 : s.start + 2;
+  const lastCardEnd = s.cards.length ? s.cards[s.cards.length - 1].t1 : 0;
+  const lastEnd = Math.max(lastNarrEnd, lastCardEnd);
+  if (i === scenes.length - 1 && endingStart != null && endingStart > lastEnd - 0.1) {
+    s.end = endingStart;
+  } else {
+    s.end = nextStart != null && (next.part === s.part || next.bar?.recap || s.bar?.recap) ? nextStart : lastEnd + 0.8;
+  }
 }
-const chosen = scenes.filter((s) => (!wantParts || wantParts.has(s.part)) && (!wantScenes || wantScenes.has(s.n)) && s.lines.length);
-if (!chosen.length) { console.error("STOP: no scene with voiced lines in the selection"); process.exit(2); }
+const recapScene = scenes.find((s) => s.bar?.recap) || null;
+const storyScenes = scenes.filter((s) => !s.bar?.recap);
+const chosen = storyScenes.filter((s) => (!wantParts || wantParts.has(s.part)) && (!wantScenes || wantScenes.has(s.n)) && (s.lines.length || s.cards.length));
+if (!chosen.length && !recapScene) { console.error("STOP: no scene with voiced lines in the selection"); process.exit(2); }
 
 const report = { episode: ep.episode_id, compiled_at: new Date().toISOString(), align: ALIGN, stages: [], gaps: [], totals: {} };
 const gapSeen = new Set();
@@ -575,12 +605,6 @@ async function compileStage(scene, idx, keepOnly = false) {
   const dd = set.world.prefabs.find((x) => x.type === "gym_double_doors");
   if (dd) dd.booms = L.filter((l) => /\b(boom|booms|bow|bows|bang|bangs|shudder|shake|push on)\b/i.test(l.text)).map((l) => r2(l.a + 0.4));
   if (fights.length) gap(stage, { kind: "move", what: `fight stub(s) ${fights.map((f) => `${f.t0.toFixed(1)}–${f.t1.toFixed(1)} s`).join(", ")}: hand choreography (fight agent)`, at: stage.id });
-  for (const s of [].concat(scene.cast?.show || [])) {
-    const talk = L.filter((l) => l.dialogue);
-    const t0 = talk.length ? talk[0].a : L[0].a, t1 = talk.length ? talk[talk.length - 1].b : L[L.length - 1].b;
-    stage.todo.push({ kind: "show", t0: r3(t0), t1: r3(t1), what: s, brief: "A motion graphic or a cutaway of this while they talk (owner 2026-11-28). H3 has no motion-graphic layer yet." });
-    gap(stage, { kind: "other", what: `% SHOW "${s}": no H3 motion-graphic / insert layer yet`, at: stage.id });
-  }
 
   // --- camera: calm coverage, accents only on [BEAT] ---
   const FROMS = [0, -28, 24, -42, 36, 12, -16];
@@ -664,9 +688,11 @@ async function compileStage(scene, idx, keepOnly = false) {
       else { shot = { frame: { on: "you", size: "full", from: nextFrom() }, follow: "still" }; key = "full:you"; }
     }
     const subjects = [].concat(shot.frame.on || shot.frame.ots || shot.frame.two || []);
+    const isMemoryLine = (l.tags || []).includes("MEMORY");
+    if (isMemoryLine) { shot.look = "memory"; key = `mem:${key}`; }
     const prev = shotsCam[shotsCam.length - 1];
     const short = U.b - U.a < 2.2 && !accentLines.has(U.i);
-    if (prev && (key === lastKey || (short && !prev.beat))) { prev.t1 = U.b; continue; }
+    if (prev && (key === lastKey || (short && !prev.beat && Boolean(prev.look === "memory") === isMemoryLine))) { prev.t1 = U.b; continue; }
     shotsCam.push({ t0: U.a, t1: U.b, ...shot, subjects });
     lastKey = key;
   }
@@ -677,6 +703,20 @@ async function compileStage(scene, idx, keepOnly = false) {
   const doorIds = set.world.prefabs.filter((x) => /^(gym_double_doors|roller_shutter)$/.test(x.type)).map((x) => x.id);
   const camShots = shotsCam.map(({ subjects, ...s }) => ({ ...s, t0: r3(s.t0), t1: r3(s.t1), cut: { room: roomsOf(subjects, s.t0, s.t1), ...(doorIds.length ? { keep: doorIds } : {}) }, subjects }));
   const accentS = camShots.filter((s) => s.move || s.beat).reduce((a, s) => a + s.t1 - s.t0, 0);
+
+  // --- % SHOW motion graphics & live 3D screens ---
+  const showOut = compileShowForScene({ scene, L, front, entry, placeName, set, people, at, fortify, camShots });
+  const compiledShows = showOut.shows || [];
+  for (const sh of compiledShows) {
+    stage.todo.push({
+      kind: "show", t0: sh.t0, t1: sh.t1, mode: sh.mode, draft: true, what: sh.title,
+      brief: `Compiled into scene.overlays.shows (${sh.mode}, layout ${sh.layout}). Tune JSON or set done_by to lock.`,
+    });
+  }
+  for (const u of showOut.unresolved || []) {
+    stage.todo.push({ kind: "show", t0: u.t0, t1: u.t1, what: u.what, brief: u.why });
+    gap(stage, { kind: "other", what: `% SHOW "${u.what}": ${u.why}`, at: stage.id });
+  }
 
   // --- cast.json ---
   const actorsCast = {};
@@ -718,14 +758,36 @@ async function compileStage(scene, idx, keepOnly = false) {
   }
   // the fight agent's actor list: where each one stands when the window opens and when it closes
   for (const t of stage.todo) if (t.kind === "fight") for (const a of t.actors) { a.pos = posAt(a.id, t.t0 - 0.01)?.map(r3) || a.pos; a.pos_end = posAt(a.id, t.t1)?.map(r3) || null; }
+  const ruleCards = [
+    ...(scene.cards || []).filter((c) => c.card?.type === "rule").map((c) => ({
+      id: c.id, n: c.card.n, text: c.card.text, label: c.card.label,
+      t: r3(c.t0 - scene.start), end: r3(c.t1 - scene.start),
+    })),
+    ...L.filter((l) => (l.tags || []).includes("RULE")).map((l) => ({
+      id: l.id, text: l.text, kind: "rule", t: r3(l.a), end: r3(l.b),
+    })),
+  ];
+  const dayCards = scene.bar.day_card ? [{
+    day: scene.bar.day, t: 0, end: r3(scene.bar.day_card),
+    ...(scene.bar.day_card_earlier ? { earlier: scene.bar.day_card_earlier } : {}),
+  }] : [];
+  const barT = scene.bar.day_card ? r3(scene.bar.day_card + 0.1) : 0.4;
+  const situationBars = scene.bar.hide ? [] : [{ t: barT, end: Math.min(D - 0.2, barT + 5.4), label: scene.bar.text }];
+
   const scenePlay = {
     title: `${placeName} · ${scene.bar.text}`,
     compiled: { by: "pipeline/h3/compile-scene.mjs", episode: ep.episode_id, scene: scene.n, from: stage.start, lines: L.map((l) => l.id) },
     duration: D,
     primaryShooter: "you",
     capsuleRadius: 0.21,
+    ...(scene.bar.memory ? { look: "memory" } : {}),
     audio: { narration: "narration.wav" },
-    overlays: { situationBars: [{ t: 0.4, end: Math.min(D - 0.2, 5.8), label: scene.bar.text }] },
+    overlays: {
+      situationBars,
+      ...(dayCards.length ? { dayCards } : {}),
+      ...(ruleCards.length ? { ruleCards } : {}),
+      ...(compiledShows.length ? { shows: compiledShows } : {}),
+    },
     camera: { fov: 50, accentMax: 0.15, shots: camShots },
     actors,
     ...(shots.length ? { shots } : {}),
@@ -764,8 +826,9 @@ async function compileStage(scene, idx, keepOnly = false) {
   cutAudio(NARR, scene.start, D, path.join(dir, "audio", "narration.wav"));
 
   const stubS = stage.todo.filter((t) => t.kind === "fight").reduce((s, t) => s + (t.t1 - t.t0), 0);
-  Object.assign(stage, { duration: D, people: people.length, shots: camShots.length, accent_share: r3(accentS / D), fight_s: r3(stubS), show: stage.todo.filter((t) => t.kind === "show").length, speech: speech.length });
-  console.log(`  ${id}: ${D.toFixed(1)} s · ${people.length} people · ${camShots.length} shots (accent ${(accentS / D * 100).toFixed(0)} %) · ${speech.length} spoken · fight stub ${stubS.toFixed(1)} s · ${stage.gaps.length} gap(s)`);
+  const showS = compiledShows.reduce((s, x) => s + (x.t1 - x.t0), 0);
+  Object.assign(stage, { duration: D, people: people.length, shots: camShots.length, accent_share: r3(accentS / D), fight_s: r3(stubS), show: compiledShows.length, show_stubs: (showOut.unresolved || []).length, show_s: r3(showS), speech: speech.length });
+  console.log(`  ${id}: ${D.toFixed(1)} s · ${people.length} people · ${camShots.length} shots (accent ${(accentS / D * 100).toFixed(0)} %) · ${speech.length} spoken · ${compiledShows.length} show(s) · fight stub ${stubS.toFixed(1)} s · ${stage.gaps.length} gap(s)`);
   return { stage, dir, duration: D };
 }
 function splitExpr(list, D, base) {
@@ -794,7 +857,7 @@ console.log(`[S3] ${ep.episode_id}: ${chosen.length} scene(s) → ${OUT}`);
 // hands of the day per character (provisional Đ4 `hands` / loadout words), and % STAGE "<item> right hand" for you
 const results = [];
 {
-  const inParts = scenes.filter((s) => (!wantParts || wantParts.has(s.part)) && s.lines.length);
+  const inParts = storyScenes.filter((s) => (!wantParts || wantParts.has(s.part)) && (s.lines.length || s.cards.length));
   for (const [k, s] of inParts.entries()) {
     const r = await compileStage(s, k, !chosen.includes(s));
     if (r) results.push(r);
@@ -815,24 +878,185 @@ function withHands(list, day, stageHands) {
   return list;
 }
 
+// ---------- sequel recap resolution (docs/series-sequel-h3.md) ----------
+function resolveSequelRecap(recapSc, firstStoryResult) {
+  const ser = seriesOf(ep);
+  if (!recapSc || !ser) return null;
+  const rLines = recapSc.lines || [];
+  if (!rLines.length) return null;
+  const openLine = rLines[0];
+  const picLines = rLines.slice(1);
+  const openStart = recapSc.start;
+  const openEnd = picLines.length ? picLines[0].t0 : recapSc.end;
+  const seriesOpen = {
+    prev: ser.prev,
+    start: 0,
+    duration: r3(Math.max(2.6, openEnd - openStart)),
+    typeAt: r3(Math.max(0.2, openLine.t0 - openStart)),
+    tag: "PREVIOUSLY",
+  };
+
+  let prevStages = [];
+  let prevDir = null;
+  try {
+    prevDir = episodeDir(ser.prev);
+    const rep = readJson(path.join(prevDir, "h3", "compile_report.json"), null);
+    const stDir = path.join(prevDir, "h3", "stages");
+    if (rep?.stages?.length) {
+      prevStages = rep.stages.map((s) => ({ ...s, dir: path.join(stDir, s.id) })).filter((s) => fs.existsSync(path.join(s.dir, "scene.json")));
+    } else if (fs.existsSync(stDir)) {
+      prevStages = fs.readdirSync(stDir)
+        .filter((d) => fs.existsSync(path.join(stDir, d, "scene.json")))
+        .sort()
+        .map((id) => {
+          const sc = readJson(path.join(stDir, id, "scene.json"));
+          return { id, place: sc.title?.split("·")[0]?.trim() || id, bar: sc.title?.split("·").slice(1).join("·").trim() || "", duration: sc.duration, dir: path.join(stDir, id) };
+        });
+    }
+  } catch {}
+
+  const recapPlaces = [];
+  const firstSite = firstStoryResult ? placeOfBar(front, firstStoryResult.stage.bar)?.site : null;
+  const firstPlaceName = firstStoryResult?.stage?.place || "";
+
+  if (!prevStages.length && picLines.length) {
+    report.gaps.push({ kind: "place", what: `sequel recap (${ser.prev}): no compiled h3/stages/ found in ${ser.prev} — compile ${ser.prev} first to re-film [RECAP] lines`, first: "recap" });
+  } else {
+    picLines.forEach((rl, idx) => {
+      const isLast = idx === picLines.length - 1;
+      const lineWords = new Set(words(rl.text));
+      let best = prevStages[Math.min(prevStages.length - 1, idx)];
+      let bestScore = -1;
+      for (const ps of prevStages) {
+        let sc = 0;
+        if (isLast && firstPlaceName && placeKey(ps.place) === placeKey(firstPlaceName)) sc += 20;
+        if (isLast && firstSite && ps.bar && new RegExp(placeKey(firstPlaceName), "i").test(ps.bar)) sc += 10;
+        const pWords = new Set([...words(ps.place), ...words(ps.bar)]);
+        for (const w of lineWords) if (pWords.has(w)) sc += 2;
+        if (sc > bestScore) { bestScore = sc; best = ps; }
+      }
+      const nextT = idx + 1 < picLines.length ? picLines[idx + 1].t0 : recapSc.end;
+      const dur = r3(Math.max(1.3, nextT - rl.t0));
+      const srcDur = Number(best.duration || 6);
+      const winLen = Math.min(srcDur, dur);
+      const cap = (best.bar || best.place || "").split("·").map((x) => x.trim()).filter((x) => x && !/^\d{1,2}:\d{2}$/.test(x)).join(" · ");
+      recapPlaces.push({
+        recap: true,
+        id: `recap_${idx + 1}`,
+        dir: best.dir,
+        start: rl.t0,
+        duration: dur,
+        window: [0, r3(winLen)],
+        ...(idx === 0 ? { hold: 0.25 } : {}),
+        look: "recap",
+        caption: cap || best.place?.toUpperCase() || "PREVIOUSLY",
+        tag: "PREVIOUSLY",
+        audio: ["foley", "sky"],
+        stage: { id: `recap_${idx + 1}`, part: 1, place: best.place, bar: cap, start: rl.t0, duration: dur },
+      });
+    });
+  }
+  return { openStart, seriesOpen, recapPlaces, firstSite };
+}
+
 // ---------- episode files: one per part, ≤ 12 places ----------
 const byPart = new Map();
 for (const r of results) { if (!byPart.has(r.stage.part)) byPart.set(r.stage.part, []); byPart.get(r.stage.part).push(r); }
+const sequelRecap = (!wantParts || wantParts.has(1)) ? resolveSequelRecap(recapScene, (byPart.get(1) || [])[0]) : null;
+if (sequelRecap && sequelRecap.recapPlaces.length && byPart.has(1)) {
+  const p1 = byPart.get(1);
+  if (p1[0]) p1[0].recapWipeFrom = sequelRecap.recapPlaces[sequelRecap.recapPlaces.length - 1].caption;
+  byPart.set(1, [...sequelRecap.recapPlaces, ...p1]);
+}
+
 const episodes = [];
-for (const [part, list] of byPart) {
+const partKeys = [...byPart.keys()].sort((a, b) => a - b);
+const maxStoryPart = Math.max(...storyScenes.map((s) => s.part || 1), 1);
+
+for (const part of partKeys) {
+  const list = byPart.get(part);
   for (let c = 0; c * 12 < list.length; c++) {
     const chunk = list.slice(c * 12, c * 12 + 12);
+    const isFirstP1Chunk = part === 1 && c === 0 && sequelRecap;
+    const isLastChunk = part === maxStoryPart && (c + 1) * 12 >= list.length;
     const name = `p${String(part).padStart(2, "0")}${list.length > 12 ? String.fromCharCode(97 + c) : ""}`;
     const edir = path.join(OUT, name);
     ensureDir(path.join(edir, "audio"));
-    const t0 = chunk[0].stage.start;
-    const places = chunk.map((r, k) => ({
-      id: r.stage.id, dir: path.relative(edir, r.dir).replace(/\\/g, "/"), start: r3(r.stage.start - t0), audio: [],
-      ...(k > 0 ? { fadeIn: 0.3 } : {}), ...(k < chunk.length - 1 ? { fadeOut: 0.3 } : {}),
-    }));
-    const dur = chunk[chunk.length - 1].stage.start + chunk[chunk.length - 1].duration - t0;
+    const t0 = isFirstP1Chunk ? sequelRecap.openStart : chunk[0].stage.start;
+
+    const places = chunk.map((r, k) => {
+      if (r.recap) {
+        return {
+          id: r.id,
+          dir: path.relative(edir, r.dir).replace(/\\/g, "/"),
+          start: r3(r.start - t0),
+          duration: r.duration,
+          window: r.window,
+          ...(r.hold ? { hold: r.hold } : {}),
+          look: "recap",
+          caption: r.caption,
+          tag: r.tag,
+          stripBar: true,
+          audio: r.audio,
+        };
+      }
+      return {
+        id: r.stage.id,
+        dir: path.relative(edir, r.dir).replace(/\\/g, "/"),
+        start: r3(r.stage.start - t0),
+        audio: [],
+        ...(r.recapWipeFrom ? { transition: "recap_wipe", recap: { caption: r.recapWipeFrom, tag: "PREVIOUSLY" } } : {}),
+        ...(k > 0 && !r.recapWipeFrom && !chunk[k - 1]?.recap ? { fadeIn: 0.3 } : {}),
+        ...(k < chunk.length - 1 && !chunk[k + 1]?.recap ? { fadeOut: 0.3 } : {}),
+      };
+    });
+
+    const ov = {};
+    if (isFirstP1Chunk) {
+      ov.seriesOpen = {
+        ...sequelRecap.seriesOpen,
+        ...(sequelRecap.recapPlaces.length ? { divePlace: sequelRecap.recapPlaces[0].id } : {}),
+      };
+    }
+
+    let dur = chunk[chunk.length - 1].stage.start + chunk[chunk.length - 1].duration - t0;
+    if (isLastChunk && (scoreLines.length || closingLine)) {
+      if (scoreLines.length) {
+        const scEnd = fileClosedStart ?? tl.duration;
+        ov.scorecard = {
+          start: r3(scoreStart - t0),
+          end: r3(scEnd - t0),
+          duration: r3(scEnd - scoreStart),
+          job: front.profession?.name || "",
+          worldName: front.world?.name || "",
+          scores: front.scores || null,
+          ...(ep.roles?.text_scorecard ? { text_scorecard: true } : {}),
+          lines: scoreLines.map((l) => ({ id: l.id, text: l.text, start: r3(l.start - t0), end: r3(l.end - t0) })),
+        };
+      }
+      if (closingLine) {
+        ov.fileclosed = {
+          start: r3(fileClosedStart - t0),
+          end: r3(tl.duration - t0),
+          duration: r3(tl.duration - fileClosedStart),
+          lineEnd: r3(closingLine.end - t0),
+          job: front.profession?.name || "",
+          worldName: front.world?.name || "",
+          days: front.days || "",
+          scores: front.scores || null,
+        };
+      }
+      dur = r3(tl.duration - t0);
+    }
+
     cutAudio(NARR, t0, dur, path.join(edir, "audio", "narration.wav"));
-    writeJson(path.join(edir, "h3_episode.json"), { title: `${front.title || ep.episode_id} · Part ${part}`, compiled: { from: r3(t0), by: "pipeline/h3/compile-scene.mjs" }, audio: { narration: "narration.wav" }, places });
+    writeJson(path.join(edir, "h3_episode.json"), {
+      title: `${front.title || ep.episode_id} · Part ${part}`,
+      compiled: { from: r3(t0), by: "pipeline/h3/compile-scene.mjs" },
+      audio: { narration: "narration.wav" },
+      ...(Object.keys(ov).length ? { overlays: ov } : {}),
+      places,
+    });
     episodes.push({ name, dir: edir, from: r3(t0), duration: r3(dur), places: places.length });
   }
 }
@@ -843,12 +1067,12 @@ const film = stages.reduce((s, x) => s + (x.duration || 0), 0);
 const fightS = stages.reduce((s, x) => s + (x.fight_s || 0), 0);
 report.stages = stages;
 report.episodes = episodes;
-report.totals = { stages: stages.length, film_s: r3(film), fight_stub_s: r3(fightS), auto_s: r3(film - fightS), auto_share: r3((film - fightS) / film), show_stubs: stages.reduce((s, x) => s + (x.show || 0), 0), gaps: report.gaps.length };
+report.totals = { stages: stages.length, film_s: r3(film), fight_stub_s: r3(fightS), auto_s: r3(film - fightS), auto_share: r3((film - fightS) / film), shows_compiled: stages.reduce((s, x) => s + (x.show || 0), 0), show_stubs: stages.reduce((s, x) => s + (x.show_stubs || 0), 0), gaps: report.gaps.length };
 writeJson(path.join(OUT, "compile_report.json"), report);
 writeJson(path.join(OUT, "gaps.json"), report.gaps);
 const md = [
   `# S3 compile report · ${ep.episode_id}`, "",
-  `${stages.length} stage(s), ${film.toFixed(1)} s of film: ${(film - fightS).toFixed(1)} s compiled (calm coverage, dialogue, walks), ${fightS.toFixed(1)} s in fight stubs (\`todo: fight\`${draftFights ? ", with a gun / blow draft" : ""}), ${report.totals.show_stubs} % SHOW stub(s).`, "",
+  `${stages.length} stage(s), ${film.toFixed(1)} s of film: ${(film - fightS).toFixed(1)} s compiled (calm coverage, dialogue, walks, ${report.totals.shows_compiled} % SHOW graphic(s)), ${fightS.toFixed(1)} s in fight stubs (\`todo: fight\`${draftFights ? ", with a gun / blow draft" : ""}), ${report.totals.show_stubs} unresolved % SHOW stub(s).`, "",
   "| stage | place | s | people | shots | accent | spoken | fight stub | gaps |", "|---|---|---|---|---|---|---|---|---|",
   ...stages.map((s) => `| ${s.id}${s.kept ? ` (kept: ${s.kept})` : ""} | ${s.place} | ${s.duration?.toFixed(1)} | ${s.people} | ${s.shots} | ${s.kept ? "–" : `${((s.accent_share || 0) * 100).toFixed(0)} %`} | ${s.speech} | ${(s.fight_s || 0).toFixed(1)} s | ${s.kept ? "–" : s.gaps.length} |`),
   "", "## Hand work (todo)", "",

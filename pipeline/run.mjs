@@ -102,7 +102,7 @@ if (idMethod && idMethod !== METHOD) {
 }
 // H3 (3-D): ingest → voice → compile (S3 scene compiler, docs/script-h3-bridge.md) → build → snapshot → render.
 // The H3 steps are handled in h3Steps() below, before the H1/H2 switch; every other step STOPs for an H3 episode.
-const H3_STEPS = ["status", "voice", "compile", "build", "snapshot", "render"];
+const H3_STEPS = ["status", "voice", "compile", "build", "ending-stills", "snapshot", "render"];
 if (METHOD === "H3" && !H3_STEPS.includes(stage)) {
   console.error(`STOP: ${stage} is not an H3 step — H3 runs ${H3_STEPS.join(" / ")} (docs/h3-architecture.md "Scene compiler").`);
   process.exit(2);
@@ -256,6 +256,9 @@ function h3Steps() {
     }
     case "build":
       for (const d of pickDirs()) sh("node", [P(args.stage ? "h3/build.mjs" : "h3/episode.mjs"), d]);
+      return;
+    case "ending-stills":
+      for (const d of pickDirs()) sh("node", [P("h3/ending-stills.mjs"), d, ...pass]);
       return;
     case "snapshot":
       for (const d of pickDirs()) sh("node", [P("h3/snapshot.mjs"), d, ...(args.at ? ["--at", String(args.at)] : [])]);

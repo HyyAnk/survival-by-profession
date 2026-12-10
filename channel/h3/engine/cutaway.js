@@ -59,7 +59,7 @@ const CLASS_BY_TYPE = {
   wall_box: "wall", ceiling_plane: "wall", roller_shutter: "wall", hinged_door: "wall", gym_double_doors: "wall",
   cell_door: "wall", storm_backdrop: "backdrop",
   corkboard: "mount", wall_clock: "mount", cctv_dome: "mount", fire_alarm: "mount", conduit_pipe: "mount",
-  fluorescent_strip: "mount", corridor_lamp: "mount", hatch_claw: "mount",
+  fluorescent_strip: "mount", corridor_lamp: "mount", hatch_claw: "mount", screen_wall: "mount", display_screen: "mount",
 };
 const DOOR_TYPES = new Set(["hinged_door", "gym_double_doors", "cell_door", "roller_shutter"]);
 
@@ -118,6 +118,16 @@ export function prefabBox(sp) {
       return box(p[0], p[1], p[2], s?.[0] ?? 1.45, 0.07, s?.[1] ?? 0.34);
     case "corkboard":
       return box(p[0], p[1], p[2], 0.2, 1.0, 1.4);
+    case "screen_wall": {
+      const w = sp.width ?? 4.6, h = sp.height ?? 1.9;
+      const alongZ = Math.abs(Math.sin(sp.rotY || 0)) > 0.7;
+      return box(p[0], p[1], p[2], alongZ ? 0.14 : w, h, alongZ ? w : 0.14);
+    }
+    case "display_screen": {
+      const w = s?.[0] ?? 1.2, h = s?.[1] ?? 0.72;
+      const alongZ = Math.abs(Math.sin(sp.rotY || 0)) > 0.7;
+      return box(p[0], p[1], p[2], alongZ ? 0.12 : w, h, alongZ ? w : 0.12);
+    }
     default:
       return s && s.length === 3 ? box(p[0], p[1], p[2], s[0], s[1], s[2]) : box(p[0], p[1], p[2], 0.3, 0.3, 0.3);
   }

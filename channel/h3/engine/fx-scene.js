@@ -433,13 +433,13 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
       }
       // a blue-white flash that flickers with the current (a light at the wire, one at the chest)
       const seed = rnd() * 50, flick = (tt) => (tt < t0 || tt > t1 ? 0 : 0.55 + 0.45 * Math.abs(Math.sin(tt * 61 + seed) * Math.sin(tt * 23.7 + seed * 2)));
-      lightSources.push({ pos: at.clone(), color: 0x9cd2ff, k: (tt) => 16 * P * flick(tt) });
+      lightSources.push({ pos: at.clone().add(new THREE.Vector3(0, 0.35, 0)), color: 0x9cd2ff, k: (tt) => 9 * P * flick(tt) });
       const chestFn = () => fig.upperChest.getWorldPosition(new THREE.Vector3());
       lightSources.push({ pos: chestFn, color: 0x7fbfff, k: (tt) => 8 * P * flick(tt + 0.013) });
       // scorched (not burnt): a quick light char, a faint glow at the rims; thin smoke off the chest for a few seconds
       if (ev.high) {
         const cloneMap = new Map();
-        chars.push({ mats: charMaterials(fig.root, cloneMap), tb: t0 + 0.15, dur: 1.6, max: 0.42, ramp: 0.8, tufts: [] });
+        chars.push({ mats: charMaterials(fig.root, cloneMap), tb: t0 + 0.15, dur: 1.6, max: 0.5, ramp: 0.8, emb: 0.12, tufts: [] }); // (soot, hardly any glowing rims: not a burn)
         const chest = addAnchor(() => fig.upperChest.getWorldPosition(wp));
         const head = addAnchor(() => fig.head.getWorldPosition(wp));
         for (let b = t0 + 0.3; b < Math.min(duration, t1 + 5); b += 0.22) {
@@ -1446,7 +1446,7 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
         }
         for (const m of c.mats) {
           m.userData.uChar.value = ch * (c.max ?? 0.72);   // ~3/4 of the body black char, the rest sooty cloth with glowing rims
-          m.userData.uEmb.value = emb;
+          m.userData.uEmb.value = emb * (c.emb ?? 1);
         }
       }
       // lights: the strongest sources take the slots
