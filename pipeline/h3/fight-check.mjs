@@ -69,6 +69,7 @@ for (const c of scene.contacts || []) {
 // ---- compile (the engine refuses a zombie attack with a human move by itself)
 let tracks = null;
 try {
+  if ((scene.vehicles || []).some((v) => v.model)) await (await imp("vehicle-geo.js")).prepareVehicles(scene, pathToFileURL(path.join(ROOT, "channel", "atlas", "kit")).href + "/"); // (wave 6)
   tracks = compileSceneTracks(scene, entries, (id, cfg) => dimsForRig(cfg.rig ?? cast.rig, cfg));
 } catch (e) {
   if (/ZOMBIE_MARTIAL/.test(String(e.message))) {

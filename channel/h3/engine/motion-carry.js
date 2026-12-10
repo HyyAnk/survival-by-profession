@@ -22,6 +22,18 @@
 //                          lowest part rests on the floor — a dragged body: the collar in the hands, the heels on the ground
 //     fade: 0.4, fadeOut: 0.3 }]
 //
+// Wave 6 — riding a VEHICLE (scene.vehicles, motion-vehicle.js): the same entry with `vehicle` instead of `on`:
+//   { t0, t1, vehicle: "car", seat: "seat_driver",   a seat anchor of the model (seat_driver, seat_front, seat_rear_l …)
+//     point: "pelvis", offset: [x, y, z],            the rider's point put at the seat + offset (MODEL metres, its frame:
+//                                                    x = the vehicle's left, z = its nose; default SEAT_OFFSET: the pelvis
+//                                                    a little up and back against the backrest)
+//     yaw: 0, rot, at: [dx, dz],                     as above; `at` defaults to the seat's own spot
+//     sway: 1,                                       how much the upper body goes with the drive: leans out of a turn,
+//                                                    lurches forward on the brake / back on the throttle (0 = none)
+//     fade, fadeOut }
+// The rider follows the vehicle's whole frame (yaw, roll, pitch) every frame; its hands go on the wheel with `reach`
+// targets `{ vehicle, point: "wheel_l" | "wheel_r" | <anchor> }` (motion-track.js reachTarget).
+//
 // Rules (no recursion, still a pure function of t): the rider reads the carrier's FINAL body at t; the carrier never reads
 // the rider — its arms round the rider are keyed in its own clip, never a reach onto the rider (a guard skips such a
 // circle and says so once). The pair does not keep apart and is not ground for each other; a rider keeps apart from
@@ -39,6 +51,10 @@
 import * as THREE from "../vendor/three.module.js";
 import { clamp, lerp, smooth01 } from "./motion.js";
 import { fkPose } from "./motion-ik.js";
+import { vehicleAt, vehicleFrame, vehicleLocalPoint, vehicleScale } from "./motion-vehicle.js";
+
+/** Where a rider's pelvis sits against a seat anchor (model metres): up off the anchor, back against the backrest. */
+export const SEAT_OFFSET = [0, 0.03, -0.13];
 
 const V3 = THREE.Vector3;
 const Q4 = THREE.Quaternion;
@@ -70,7 +86,7 @@ const POINT = (F, name) => {
 
 function norm(r) {
   return {
-    ...r, joint: r.joint ?? "chest", point: r.point ?? "pelvis", offset: r.offset ?? [0, 0, 0],
+    ...r, joint: r.joint ?? "chest", point: r.point ?? "pelvis", offset: r.offset ?? (r.vehicle ? SEAT_OFFSET : [0, 0, 0]),
     frame: r.frame ?? (r.joint === "hands" ? "root" : "joint"), yaw: r.yaw ?? 0, at: r.at ?? [0, 0],
     fade: r.fade ?? 0.4, fadeOut: r.fadeOut ?? 0.3, mid: (r.t0 + r.t1) / 2,
   };
@@ -90,6 +106,7 @@ export function rideFilter(sceneSpec) {
   for (const [id, a] of Object.entries(sceneSpec.actors || {})) {
     for (const r of (a.motion && a.motion.ride) || []) {
       riders.add(id);
+      if (!r.on) continue; // (wave 6: a vehicle seat — nobody to pair with)
       link(id, r.on);
       link(r.on, id);
     }
@@ -136,13 +153,34 @@ const doneBy = (R, t) => R.list.reduce((n, e) => n + (t > e.mid ? 1 : 0), 0);
  * After the scene has settled: rewrite every rider's root tables (its own root -> the carrier's + `at` while it rides,
  * moved rigidly after each hand-off) and re-plant its feet (`relock(track)`). Mutates the tracks.
  */
-export function settleRides(tracks, relock, downSpans = null) {
+export function settleRides(tracks, relock, downSpans = null, vehicles = null) {
   for (const [id, tr] of tracks) {
     const spec = (tr.spec && tr.spec.ride) || [];
-    const list = spec.filter((r) => r && r.on !== id && tracks.has(r.on) && r.t1 > r.t0).map(norm).sort((a, b) => a.t0 - b.t0);
+    const vOf = (r) => (r.vehicle && vehicles ? vehicles.get(r.vehicle) : null);
+    const list = spec.filter((r) => r && r.t1 > r.t0 && (vOf(r) || (r.on && r.on !== id && tracks.has(r.on)))).map(norm).sort((a, b) => a.t0 - b.t0);
     if (!list.length) continue;
     const R = { list, rx: tr.rx.slice(), rz: tr.rz.slice(), ryaw: tr.ryaw.slice(), deltas: [] };
     list.forEach((e, k) => {
+      e.vspec = vOf(e);
+      if (e.vspec) {
+        // a vehicle "carrier": its root tables (the frame under its middle), the rider's `at` = its seat's own spot
+        const C = { rx: [], rz: [], ryaw: [] };
+        for (let j = 0; j < tr.N; j++) {
+          const p = vehicleAt(e.vspec, j / HZ);
+          C.rx.push(p.x);
+          C.rz.push(p.z);
+          C.ryaw.push(j ? C.ryaw[j - 1] + wrapPi(p.yaw - C.ryaw[j - 1]) : p.yaw);
+        }
+        e.carrier = C;
+        if (!e._atSet && !(e.at && (e.at[0] || e.at[1]))) {
+          const sp = vehicleLocalPoint(e.vspec, e.seat || "seat_driver", e.t0);
+          const sc = vehicleScale(e.vspec);
+          if (sp) e.at = [(sp.x + e.offset[0]) * sc, (sp.z + e.offset[2]) * sc];
+        }
+        const b = baseAt(R, k, e.t1), r = rideRoot(e.carrier, e, e.t1);
+        R.deltas.push({ px: b.x, pz: b.z, tx: r.x, tz: r.z, dyaw: wrapPi(r.yaw - b.yaw) });
+        return;
+      }
       e.carrier = tracks.get(e.on);
       const b = baseAt(R, k, e.t1), r = rideRoot(e.carrier, e, e.t1);
       R.deltas.push({ px: b.x, pz: b.z, tx: r.x, tz: r.z, dyaw: wrapPi(r.yaw - b.yaw) });
@@ -218,6 +256,29 @@ export function rideAttach(track, t, root, P) {
     for (const e of act) {
       const w = weightAt(e, t);
       if (w <= 0) continue;
+      if (e.vspec) {
+        // (wave 6: a seat of a vehicle — its whole frame at t, the seat anchor + offset in model metres)
+        const VF = vehicleFrame(e.vspec, t);
+        const seat = vehicleLocalPoint(e.vspec, e.seat || "seat_driver", t, VF.at) || new V3();
+        const target = seat.add(new V3(...e.offset)).multiplyScalar(VF.scale).applyQuaternion(VF.quat).add(VF.pos);
+        const Qf = VF.quat.clone().multiply(ry(e.yaw));
+        if (e.rot) Qf.multiply(new Q4().setFromEuler(new THREE.Euler(e.rot[0], e.rot[1], e.rot[2], "XYZ")));
+        const v = POINT(F, e.point).sub(F.pelvisP).applyQuaternion(Qf).multiplyScalar(D.scale);
+        pos.lerp(target.clone().sub(v), w);
+        quat.slerp(Qf.clone().multiply(P.q.pelvisRot), w);
+        wSum = Math.max(wSum, w);
+        // the upper body goes with the drive, a beat late: out of a turn, forward on the brake
+        const k = (e.sway ?? 1) * w;
+        if (k > 0) {
+          const late = vehicleAt(e.vspec, Math.max(0, t - 0.12)), early = vehicleAt(e.vspec, Math.max(0, t - 0.32));
+          const lat = late.speed * late.speed * late.kappa;
+          const acc = (late.vel - early.vel) / 0.2; // (along the nose: backing away fast throws them forward too)
+          const sway = clamp(lat * 0.045, -0.13, 0.13) * k, lurch = clamp(-acc * 0.035, -0.12, 0.12) * k;
+          if (Math.abs(sway) + Math.abs(lurch) > 1e-4) P.q.lowSpineRot.premultiply(new Q4().setFromEuler(new THREE.Euler(lurch * 0.6, 0, sway * 0.6, "XYZ")));
+          if (Math.abs(sway) + Math.abs(lurch) > 1e-4) P.q.upChestRot.premultiply(new Q4().setFromEuler(new THREE.Euler(lurch * 0.4, 0, sway * 0.4, "XYZ")));
+        }
+        continue;
+      }
       const J = track.actorJoints(e.on, t, "final");
       if (!J) continue;
       const [pk, qk] = JOINTS[e.joint] || JOINTS.chest;

@@ -9,9 +9,10 @@ Sample to copy: `channel/atlas/kit/models/flashlight.mjs` — sheet `channel/atl
 What to build: `channel/atlas/kit/items.json` (57 models, wave 1 = 24). Why these: `docs/model-wanted-props-vehicles-weapons.md`
 (usage counted in 15 H2 episodes). Brief for an agent: `pipeline/atlas/ITEM_BRIEF.md`.
 
-**Not done yet (owner session, later):** the H3 engine loader for items (attach by `grip_*`, pose `joint`s on the timeline,
-lights at `light` points, live pictures at `screen` / `page` points, colliders). Until then an item is seen through its
-sheet only — exactly like a City Kit building.
+**H3 loader:** an item in a hand — `engine/items.js` (W7: cast `items`, attach by `grip_*`, lights at `light` points);
+a vehicle placed in a scene with its joints on the timeline, riders on its `seat_*` anchors, hands on its steering wheel —
+wave 6a (`engine/vehicle-geo.js`, `engine/motion-vehicle.js`, `docs/h3-architecture.md` "Wave 6a"). Still not done: live
+pictures at `screen` / `page` points, colliders, placed props other than vehicles.
 
 ## 1. Files
 

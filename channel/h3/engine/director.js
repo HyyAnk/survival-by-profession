@@ -315,6 +315,15 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   // a scene without one loads exactly what it loaded before the motion core existed
   const usesClips = Object.values(sceneSpec.actors || {}).some((a) => a.motion || (a.tracks || []).some((seg) => seg.action === "clip"));
   if (usesClips) await import("./clips/index.js");
+  // wave 6: City Kit vehicles (`scene.vehicles[].model`) — their geometry (seats, wheel, doors) before the tracks are
+  // compiled, the kit's item modules to draw them; a scene without a model vehicle loads neither
+  let vehicleItems = null;
+  if ((sceneSpec.vehicles || []).some((v) => v.model)) {
+    const kitBase = new URL("../../atlas/kit/", import.meta.url).href;
+    await (await import("./vehicle-geo.js")).prepareVehicles(sceneSpec, kitBase);
+    const api = itemsApi || (await import("./items.js"));
+    vehicleItems = { api, kit: await api.loadItemKit(kitBase) };
+  }
   const motionTracks = compileSceneTracks(sceneSpec, castEntries, (id) => dimsFromFig(figures.get(id)), (id, t) => {
     const sp = sceneSpec.actors?.[id];
     if (sp?.path) {
@@ -326,7 +335,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   });
   for (const tr of motionTracks.values()) tr.unholsterAt = firstEvent(tr, "unholster");
   // vehicles (scene.vehicles, motion-vehicle.js): simple moving things that can hit — a scene without any builds nothing
-  const vehicles = (sceneSpec.vehicles || []).map(createVehicle);
+  const vehicles = (sceneSpec.vehicles || []).map((v) => createVehicle(v, vehicleItems, toonGrad));
   for (const v of vehicles) scene.add(v.group);
   const castById = new Map(castEntries);
   const clipSegTracks = new Map(); // track action "clip": one small motion track per segment

@@ -6,7 +6,7 @@ import {
   clamp, lerp, frac, smooth01, getClip, clipNames, sampleClip, clipContact, clipRoot, clipTag,
   blendQPose, addQPose, maskOf, cloneQPose, restQPose, MASKS, hash01,
 } from "./motion.js";
-import { vehicleAt, vehicleHalfLength } from "./motion-vehicle.js";
+import { vehicleAt, vehicleHalfLength, vehicleHalfReach, vehiclePoint } from "./motion-vehicle.js";
 import { shotPlan, gunOf } from "./ballistics.js";
 import { paceSpeed, withPaceClips } from "./pace.js";
 import { hitStopView, eventsToReal, segTau, segTimeAt, blowWeight, hitStopFor, attackLayout, TEMPO, HITSTOP_DEFAULT } from "./hitstop.js"; // (system pass: hit-stop + blow tempo)
@@ -183,6 +183,7 @@ function compileTrackCore(spec, opts) {
     shots: (opts.shots || []).slice().sort((a, b) => a - b),
     weapon: opts.weapon ? WEAPONS[opts.weapon] : null, weaponName: opts.weapon || null,
     zombie: !!opts.zombie, seed: opts.seed ?? 0, actorPos: opts.actorPos || null,
+    vehicleSpecs: opts.vehicles || null, // (wave 6: reach targets on a vehicle — `{ vehicle, point }`)
     overlap: spec.overlap ?? 1, lockFeet: spec.lockFeet !== false,
     // other bodies: `others` = ids this body keeps clear of (scene tracks; `apart: false` in the spec = never)
     apart: spec.apart !== false, others: opts.others || null,
@@ -1869,9 +1870,12 @@ function carriedPole(track, rc, side, t, F, sh, tf, root) {
     if (Math.abs(ang) <= lim) state = rawN.clone();
     else state.applyAxisAngle(line, Math.sign(ang) * lim);
   };
+  // (wave 6: a spot on a vehicle moves with it — the earlier steps look at where it WAS, not where it is now)
+  const moving = !!(rc.target && rc.target.vehicle);
   for (let k = k0; k <= k1; k++) {
     const tk = k * POLE_STEP, Fk = fkPose(preIKPose(track, tk), D);
-    take(armHint(Fk, side, Fk["sh" + side + "P"], toFigure(rootAt(track, tk), D, world)), Fk.chestQ);
+    const wk = moving ? (reachTarget(track, rc, tk) || { world }).world : world;
+    take(armHint(Fk, side, Fk["sh" + side + "P"], toFigure(rootAt(track, tk), D, wk)), Fk.chestQ);
   }
   take(now, F.chestQ);
   return state ? state.applyQuaternion(F.chestQ) : now.pole;
@@ -1881,6 +1885,12 @@ function carriedPole(track, rc, side, t, F, sh, tf, root) {
 function reachTarget(track, rc, t, own = null, from = null, pre = false) {
   const tg = rc.target;
   if (Array.isArray(tg)) return { world: new V3(tg[0], tg[1], tg[2]), surface: 0 };
+  if (tg && tg.vehicle) {
+    // (wave 6: a point of a vehicle — a seat, the steering-wheel rim turned with the steering — motion-vehicle.js)
+    const vs = track.vehicleSpecs && track.vehicleSpecs.get(tg.vehicle);
+    const world = vs ? vehiclePoint(vs, tg.point || "wheel_l", t) : null;
+    return world ? { world, surface: rc.surface ?? 0 } : null;
+  }
   if (!tg || !tg.actor || (!own && !track.actorJoints)) return null;
   // `freezeAt`: from that moment on the hand goes to where the spot WAS (a shove: the palms push through and let go,
   // they do not chase the body that flies off)
@@ -2093,6 +2103,7 @@ export function fxPoint(at, t, rootOf) {
 
 export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos = null) {
   let tracks = new Map();
+  const vehSpecs = new Map((sceneSpec.vehicles || []).map((v) => [v.id, v])); // (wave 6: seats, wheel grips)
   // what a track sees of the others while it is compiled (see the passes at the end); at draw time = the final tracks
   let view = tracks;
   const cast = new Map(castEntries);
@@ -2717,7 +2728,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     for (let t = c.after ?? 0; t <= sceneSpec.duration; t += 1 / 120) {
       const p = vehicleAt(veh, t), a = rootAt(tr, t);
       const dx = a.x - p.x, dz = a.z - p.z, along = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw), across = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw);
-      if (Math.abs(across) < 1.05 && along > -half && along < half + 0.3 && p.speed > 0.5) {
+      if (Math.abs(across) < vehicleHalfReach(veh) && along > -half && along < half + 0.3 && p.speed > 0.5) {
         c.t = t;
         break;
       }
@@ -2806,7 +2817,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
       const base = motions[id];
       const motion = extra[id] ? { ...base, reach: [...(base.reach || []), ...extra[id].reach], hits: [...(base.hits || []), ...extra[id].hits], bite: [...(base.bite || []), ...extra[id].bite], struts: [...(base.struts || []), ...extra[id].struts] } : base;
       out.set(id, compileTrack(motion, {
-        id, actorJoints: jointsFor(id),
+        id, actorJoints: jointsFor(id), vehicles: vehSpecs,
         others: rideX.others(id, apartOn(id) ? ids.filter((o) => o !== id && apartOn(o)) : null),
         around: rideX.around(id, pilesOn ? ids.filter((o) => o !== id) : null), rank: rank.get(id), downOf: pilesOn ? downOf : null,
         severs: extra[id] ? extra[id].severs : null,
@@ -2833,7 +2844,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
   settleRides(tracks, (tr) => {
     tr.locks = { L: [], R: [] };
     if (tr.lockFeet) compileLocks(tr);
-  }, downSpans);
+  }, downSpans, vehSpecs);
   for (const tr of tracks.values()) {
     tr.memoOn = true;
     for (const s of tr.segs) if (s.warn) console.warn(s.warn);

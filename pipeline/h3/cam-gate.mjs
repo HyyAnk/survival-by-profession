@@ -53,6 +53,7 @@ async function actorPositions(scene, cast, kit) {
       const mt = await imp("motion-track.js");
       const { dimsForRig } = await imp("motion-ik.js");
       rootAt = mt.rootAt;
+      if ((scene.vehicles || []).some((v) => v.model)) await (await imp("vehicle-geo.js")).prepareVehicles(scene, pathToFileURL(path.join(ROOT, "channel", "atlas", "kit")).href + "/"); // (wave 6)
       tracks = mt.compileSceneTracks(scene, entries, (id, cfg) => dimsForRig(cfg.rig ?? cast.rig, cfg), (id, t) => {
         const sp = specs[id];
         return sp?.path ? kit.pathAt(sp.path, t) : kit.trackPosAt(sp?.tracks, t);

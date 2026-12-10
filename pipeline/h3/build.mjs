@@ -219,7 +219,8 @@ export function stageAtlas(stageDirs, assetsDir, videoDir) {
   let needKit = false;
   for (const dir of stageDirs) {
     const world = readJson(path.join(dir, "world.json"));
-    const usesItems = castEntries(readCast(dir)).some(([, a]) => a.items?.length);
+    const sceneFile = path.join(dir, "scene.json");
+    const usesItems = castEntries(readCast(dir)).some(([, a]) => a.items?.length) || (fs.existsSync(sceneFile) && (readJson(sceneFile).vehicles || []).some((v) => v.model)); // (wave 6: City Kit vehicles)
     if (world.city?.layout) {
       const src = path.join(ROOT, "channel", "atlas", "build", "layout", `${world.city.layout}.json`);
       if (!fs.existsSync(src)) throw new Error(`world.city.layout "${world.city.layout}" not found — run: node pipeline/atlas/city-layout.mjs <CITY> --name <name>`);

@@ -27,6 +27,8 @@ channel/h3/
     motion-ik.js    Motion core 2: skeleton dimensions, FK, two-bone leg / arm IK, body-on-ground
     motion-track.js Motion core 3: one actor's motion track — compile (root, gait phase, planted feet) + evaluate
     motion-props.js Props placed by the motion core (the long gun both hands hold)
+    motion-vehicle.js Vehicles: old box cars on straight runs + (wave 6) City Kit models on turning paths — steering, roll, joints, seat / wheel points
+    vehicle-geo.js  Wave 6: a City Kit vehicle's geometry (anchors, joints, wheel rim) from its code model, for the motion core
     clips/          The clip library: gait.js (foot-space gaits baked to keys), human.js, zombie.js, index.js
     index.js        High-level mountH3Scene() entrypoint
     city.js         City loader (W7): a city layout → ground + City Kit models per tile at 3 LODs, massing, colliders, anchors, fog (docs/world-loader.md)
@@ -468,7 +470,45 @@ ground), its hands grab and cling, and it never lunges in with its head down.
   - Every clip above has its twin for the living (`stairs_tumble`, `over_rail_back`, …) except the crawl (the dead only).
   - Limits: steps are not ground (the tumble follows a straight ramp and crosses the step edges); rail and vehicle are not
     colliders (the stage puts the body where the clip expects them); a crawler's hands are not pinned (they slide a little as
-    it hauls); a vehicle only drives straight legs (no turn, no skid, no suspension, the wheels do not spin).
+    it hauls); a vehicle only drives straight legs (no turn, no skid, no suspension, the wheels do not spin) — lifted by wave 6a
+    below for a vehicle with a `model` and `curve: true`.
+- **Wave 6a (2026-12-10): vehicles you ride — City Kit models, turning paths, riders on the seats, hands on the wheel**
+  (moves roadmap rows 39–40; stage `episodes/_h3_wave6_vehicles/`, `node pipeline/h3/motion-wave6-vehicles.mjs [--probe]`).
+  - **The model**: `scene.vehicles[]` gets `model: "car" | { id, variant, state, seed }` (any vehicle of `channel/atlas/kit/
+    items.json`: car, van, pickup, truck, bus, emergency, motorbike). `engine/vehicle-geo.js` builds its geometry from the code
+    model (anchors, joints, bbox, wheel radius / base, the steering-wheel rim measured from its mesh) — `await prepareVehicles(
+    scene, kitBase)` before `compileSceneTracks` (the director and `motion-check.mjs` do it; kit.mjs is only loaded then). The
+    director draws it through `engine/items.js` (`makeItem`); `build.mjs` copies the kit when a scene has a model vehicle.
+    Size: `scale`, default `VEHICLE_SCALE` (car 1.16 — at the kit's real size a seated figure's 45 cm head meets the roof and
+    its knees the wheel). Without `model` the old boxes are drawn exactly as before.
+  - **Turning paths** (`curve: true`): straight runs between the `path` points, each corner rounded `round` m back along both
+    runs (cubic Bézier, curvature 0 where it meets the runs; key `round` overrides; a key on the straight between its
+    neighbours is a pass-through — it times the drive, e.g. a brake right after a hit, and does not shrink the corners); distance(t) = a monotone cubic through the
+    keys (`v` = a key's speed; `ease` start / brake / smooth = from rest / to a stop / both); `stop: true` = a cusp, `reverse:
+    [[t0, t1]]` = legs driven backwards (the body faces against the travel). Tables at 120 Hz, still a pure function of t:
+    `vehicleAt` -> x, z, yaw, speed, vel (signed), dist, steer (bicycle model from the curvature, ±35°, smoothed both ways),
+    roll (out of a turn) and pitch (brake dive / squat), ≤ 2°. The fall search times a hit on the curve by the model's bumper
+    and width (`vehicleHalfLength` / `vehicleHalfReach`).
+  - **Joints** (`applyVehicle`): `steer_fl/_fr` (motorbike `steer`) = the steering, `steering_wheel` = −steer × `STEER_RATIO`
+    3.5 (± ≈ 120°: a real ratio would need hand-over-hand), `wheel_*` spin by the signed distance; any joint can be keyed:
+    `joints: { door_fl: [[t, deg], …] }` (eased between keys; a key list for the steering overrides it).
+  - **Riders**: `motion.ride: [{ t0, t1, vehicle, seat: "seat_driver" | "seat_front" | "seat_rear_l" …, offset, sway }]`
+    (motion-carry.js): the pelvis sits at the seat anchor + `SEAT_OFFSET` (model metres: 3 cm up, 13 cm back to the backrest),
+    the body takes the vehicle's whole frame (yaw, roll, pitch), the root follows the seat (blob shadow, others' checks), the
+    upper body sways out of turns and lurches on brake / throttle a beat late (`sway`, 0 = off). No foot contacts: the feet
+    ride with the car. Hands on the wheel: `reach` targets `{ vehicle, point: "wheel_l" | "wheel_r" }` (the rim at ten to two,
+    turning with the wheel up to ±45°, then the rim slides through the hands — further round a hand drops behind the dash) or `wheel@<deg>` / any anchor; the
+    elbow-pole memory reads where the spot WAS at earlier steps (a spot on a moving car).
+  - **Clips** (`clips/vehicles.js`): `sit_drive` (car seat legs, both hands forward, eyes on the road), `sit_ride` (a passenger:
+    hands on the thighs, looks out), `sit_drive_back` (backing up: looks over the right shoulder, hands stay on the wheel). The legs are fitted to the kit car: thighs up ≈ 20°, knees splayed past the rim, shins
+    almost upright so the feet go under the dash.
+  - **Filming it**: the wheel sits low behind the dash — the hands read through the DRIVER'S SIDE WINDOW from a little above
+    (`frame: { on: driver, size: 3.2, from: <the inside of the turn>, height: 2.9 }, follow: "pan"`), not through the windscreen.
+  - **Seat gate**: `motion-wave6-vehicles.mjs --probe` — head under the roof, hands on the rim (≤ 2 cm), knees clear of the rim
+    over the whole stage (`HEAD_ROOF` / `HAND_OFF` / `KNEE_RIM`).
+  - Not yet (waves 6b–6e): getting in / out (the ride starts at t0 already seated), the high seats, two-wheelers (the motorbike
+    model loads, but no lean and no rider clip), fights from a vehicle; the pickup / van kit models put the driver on −x (the
+    car on +x) and have no steering-wheel joint.
 - **Wave 1b (2026-12-09): the rest of wave 1 of the move list — roadmap rows 1, 4, 5, 9, 13–17 + the wall slump.**
   - *The living* (`clips/combat2.js`, stage `episodes/_h3_wave1b_living/`, `node pipeline/h3/motion-wave1b-living.mjs`):
     `brace` / `brace_low` (THE one held guard while the dead come — never fidgeting; the weapon stances ride on top as the upper

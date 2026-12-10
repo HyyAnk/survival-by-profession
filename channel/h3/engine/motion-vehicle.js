@@ -1,20 +1,56 @@
-// H3 motion core: simple vehicles — a moving thing that can HIT (the fall system's cause "vehicle").
-// scene.json:  "vehicles": [{ "id": "car", "type": "car" | "van" | "pickup", "color": "#8a2f2a",
-//                              "path": [{ "t": 0, "pos": [x, z] }, { "t": 2.4, "pos": [x, z] }, …], "ease": "linear" | "brake" }]
-// The place on the path is a pure function of t (keys are joined by straight runs; "brake": the last run eases
-// to a stop). The vehicle looks along its travel. No physics: the stage says where it drives; the fall system
-// finds the moment its front reaches a body and throws the body the way the vehicle travels.
+// H3 motion core: vehicles — a moving thing that can HIT (the fall system's cause "vehicle") and, since wave 6, a City Kit
+// model that turns, steers, rolls, opens its doors and carries riders (motion-carry.js `ride: [{ vehicle, seat }]`).
+//
+// scene.json "vehicles": [{
+//   id, type: "car" | "van" | "pickup",          the OLD box drawing (no `model`) — unchanged
+//   model: "car" | { id, variant, state, seed },  wave 6: a City Kit model (channel/atlas/kit/models/<id>.mjs), drawn by
+//                                                 engine/items.js; its geometry (seats, wheel, doors) via vehicle-geo.js
+//   scale: 1.12,                                  the model's size (default VEHICLE_SCALE below)
+//   color,
+//   path: [{ t, pos: [x, z], v?, stop? }, …],     where it is when
+//   curve: true, round: 4,                        wave 6: straight runs between the points, each corner rounded `round` m
+//                                                 back along both runs (key `round` overrides), heading = its tangent, distance(t) a monotone cubic through the keys
+//                                                 (`v` = the speed at a key, m/s; `stop: true` = a cusp: it stops there
+//                                                 and the next leg may run the other way). Without `curve` the old
+//                                                 straight runs apply, exactly as before.
+//   ease: "linear" | "brake" | "smooth" | "start", the ends of the speed curve: brake = stops at the last key, start = sets
+//                                                 off from rest at the first, smooth = both
+//   reverse: [[t0, t1]],                          windows driven backwards (the legs in them; set `stop` keys at their ends)
+//   joints: { door_fl: [[t, deg], …], … },        keyed joints of the model (doors, tailgate, hood, stand …), eased
+//                                                 between keys; the steering, the steering wheel and the wheels follow the
+//                                                 path by themselves (a key list for them overrides)
+//   steerRatio: 3.5, roll: true, pitch: true }]   the steering wheel turns 3.5 x the front wheels; body roll / brake dive
+//
+// Everything is a pure function of t (tables at 120 Hz built once per spec). No physics: the stage says where it drives.
 import * as THREE from "../vendor/three.module.js";
+import { vehicleGeo, modelOf } from "./vehicle-geo.js";
 
 const SIZES = {
   car: { len: 4.2, wid: 1.75, body: 0.62, cabin: 0.5, cabinLen: 2.1, cabinBack: -0.25, wheel: 0.32, clear: 0.24 },
   van: { len: 4.9, wid: 1.9, body: 0.75, cabin: 0.95, cabinLen: 3.9, cabinBack: -0.35, wheel: 0.34, clear: 0.26 },
   pickup: { len: 5.0, wid: 1.85, body: 0.68, cabin: 0.62, cabinLen: 1.7, cabinBack: 0.55, wheel: 0.36, clear: 0.3 },
 };
+/** The size a model is drawn at: the channel figure (a 45 cm head on a 1.83 m body) needs a little more cabin than the
+ *  kit's real-size cars give — at 1.0 the head of a seated rider meets the roof (wave 6 measurement, 2026-12-10). */
+export const VEHICLE_SCALE = { car: 1.16, pickup: 1.08, van: 1.04, truck: 1, bus: 1, emergency: 1, motorbike: 1 };
 const smooth = (x) => x * x * (3 - 2 * x);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const HZ = 120;
+/** The steering wheel turns this many times the front wheels: a real car ~15, but then the hands would have to go hand over
+ *  hand round a full turn — at 3.5 the wheel goes at most ±120° and both hands stay on the rim (wave 6a). */
+export const STEER_RATIO = 3.5;
+const GRIP_HOLD = 45;
+const DEG = 180 / Math.PI;
 
-/** Place of a vehicle at t: { x, z, yaw, speed (m/s), dist (m travelled — the wheels turn by it) }. Pure. */
-export function vehicleAt(spec, t) {
+export const vehicleScale = (spec) => {
+  const m = modelOf(spec);
+  return m ? spec.scale ?? VEHICLE_SCALE[m.id] ?? 1 : 1;
+};
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The old straight runs (no `curve`) — unchanged
+// ---------------------------------------------------------------------------------------------------------------------
+function straightAt(spec, t) {
   const P = spec.path || [];
   if (!P.length) return { x: 0, z: 0, yaw: spec.yaw ?? 0, speed: 0, dist: 0 };
   const at = (tt) => {
@@ -22,7 +58,6 @@ export function vehicleAt(spec, t) {
     for (let i = 0; i + 1 < P.length; i++) {
       if (tt <= P[i + 1].t) {
         let k = (tt - P[i].t) / Math.max(1e-6, P[i + 1].t - P[i].t);
-        // "brake": the last run slows to a stop (it covers the same ground: starts at twice the mean speed … no — ease out)
         if (spec.ease === "brake" && i === P.length - 2) k = 1 - (1 - k) * (1 - k);
         else if (spec.ease === "smooth") k = smooth(k);
         return { x: P[i].pos[0] + (P[i + 1].pos[0] - P[i].pos[0]) * k, z: P[i].pos[1] + (P[i + 1].pos[1] - P[i].pos[1]) * k, i };
@@ -32,7 +67,6 @@ export function vehicleAt(spec, t) {
     return { x: L.pos[0], z: L.pos[1], i: P.length - 2 };
   };
   const a = at(t), b = at(t + 1 / 120), c = at(Math.max(P[0].t, t - 1 / 120));
-  // heading: along the run it is on (a parked vehicle keeps the heading of its first / last run)
   const i = Math.max(0, Math.min(P.length - 2, a.i));
   const yaw = P.length > 1 ? Math.atan2(P[i + 1].pos[0] - P[i].pos[0], P[i + 1].pos[1] - P[i].pos[1]) : spec.yaw ?? 0;
   let dist = 0;
@@ -41,11 +75,340 @@ export function vehicleAt(spec, t) {
   return { x: a.x, z: a.z, yaw, speed: Math.hypot(b.x - c.x, b.z - c.z) * 60, dist };
 }
 
-/** Half length of a vehicle type (root is its middle): where its bumper is. */
-export const vehicleHalfLength = (spec) => (SIZES[spec.type] || SIZES.car).len / 2;
+// ---------------------------------------------------------------------------------------------------------------------
+// Curves (wave 6)
+// ---------------------------------------------------------------------------------------------------------------------
+const PLAN = new WeakMap();
 
-/** Build the vehicle: a body, a cabin with dark glass, four wheels, two lamps. Returns { group, wheels, spec }. */
-export function createVehicle(spec) {
+/** A drive line through keys: straight runs joined by rounded corners (a cubic Bézier fillet each, `round` metres back
+ *  from the corner along both runs — its curvature is 0 where it meets the runs, so the steering eases in and out).
+ *  -> { pts: [{ x, z }], keyIdx: [sample index of each key: the key itself at the ends, the middle of its fillet inside] } */
+function driveLine(keys, roundDefault, per = 36) {
+  // (keys that repeat a place — a vehicle that waits — share one point of the line)
+  const P = [], R = [], map = [];
+  for (const k of keys) {
+    const last = P.at(-1);
+    if (!last || Math.hypot(k.pos[0] - last[0], k.pos[1] - last[1]) > 1e-4) {
+      P.push(k.pos);
+      R.push(k.round);
+    }
+    map.push(P.length - 1);
+  }
+  // (a point on the straight between its neighbours is a pass-through: it times the drive, it is not a corner — the
+  //  corners round off as if it was not there)
+  const turn = (a, b, c) => {
+    const ux = b[0] - a[0], uz = b[1] - a[1], vx = c[0] - b[0], vz = c[1] - b[1];
+    return Math.abs(Math.atan2(ux * vz - uz * vx, ux * vx + uz * vz));
+  };
+  const pass = P.map((p, i) => i > 0 && i < P.length - 1 && turn(P[i - 1], p, P[i + 1]) < 0.012);
+  const corner = P.map((p, i) => i).filter((i) => !pass[i]);
+  const out = [{ x: P[0][0], z: P[0][1] }];
+  const at = new Array(P.length).fill(0);
+  if (P.length === 1) return { pts: out, keyIdx: map.map(() => 0) };
+  const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const along = (a, b, d) => { const l = len(a, b) || 1; return [a[0] + ((b[0] - a[0]) * d) / l, a[1] + ((b[1] - a[1]) * d) / l]; };
+  const line = (a, b) => {
+    const n = Math.max(1, Math.ceil(len(a, b) / 0.25));
+    for (let k = 1; k <= n; k++) out.push({ x: a[0] + ((b[0] - a[0]) * k) / n, z: a[1] + ((b[1] - a[1]) * k) / n });
+  };
+  let from = P[0];
+  for (let c = 1; c < corner.length - 1; c++) {
+    const i = corner[c], pi = P[corner[c - 1]], ni = P[corner[c + 1]];
+    const r = Math.min(R[i] ?? roundDefault, 0.48 * len(pi, P[i]), 0.48 * len(P[i], ni));
+    const A = along(P[i], pi, r), B = along(P[i], ni, r);
+    line(from, A);
+    const c1 = [A[0] + (P[i][0] - A[0]) * 0.72, A[1] + (P[i][1] - A[1]) * 0.72], c2 = [B[0] + (P[i][0] - B[0]) * 0.72, B[1] + (P[i][1] - B[1]) * 0.72];
+    for (let k = 1; k <= per; k++) {
+      const u = k / per, w = 1 - u;
+      out.push({ x: w * w * w * A[0] + 3 * w * w * u * c1[0] + 3 * w * u * u * c2[0] + u * u * u * B[0], z: w * w * w * A[1] + 3 * w * w * u * c1[1] + 3 * w * u * u * c2[1] + u * u * u * B[1] });
+      if (k === per / 2) at[i] = out.length - 1;
+    }
+    from = B;
+  }
+  line(from, P.at(-1));
+  at[P.length - 1] = out.length - 1;
+  // a pass-through key = the sample nearest to it (they are 25 cm apart on a straight), never before the key ahead of it
+  for (let i = 1; i < P.length - 1; i++) {
+    if (!pass[i]) continue;
+    let best = at[i - 1], bd = Infinity;
+    for (let k = at[i - 1]; k < out.length; k++) {
+      const d = Math.hypot(out[k].x - P[i][0], out[k].z - P[i][1]);
+      if (d < bd) { bd = d; best = k; }
+      if (d > bd + 1) break;
+    }
+    at[i] = best;
+  }
+  return { pts: out, keyIdx: map.map((u) => at[u]) };
+}
+
+/** Monotone cubic Hermite through (ts[i], ss[i]) with end-slope rules -> { at(t), d(t) }. */
+function monotone(ts, ss, m0Zero, mnZero, vKeys) {
+  const n = ts.length;
+  const h = [], d = [];
+  for (let i = 0; i + 1 < n; i++) {
+    h.push(Math.max(1e-6, ts[i + 1] - ts[i]));
+    d.push((ss[i + 1] - ss[i]) / h[i]);
+  }
+  const m = new Array(n).fill(0);
+  if (n > 1) {
+    m[0] = m0Zero ? 0 : d[0];
+    m[n - 1] = mnZero ? 0 : d[n - 2];
+    for (let i = 1; i < n - 1; i++) {
+      if (d[i - 1] * d[i] <= 0) m[i] = 0;
+      else {
+        const w1 = 2 * h[i] + h[i - 1], w2 = h[i] + 2 * h[i - 1];
+        m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
+      }
+    }
+    for (let i = 0; i < n; i++) if (vKeys[i] != null) m[i] = vKeys[i];
+    // (keep it monotone: a key speed that would overshoot is cut to 3 x the secant)
+    for (let i = 0; i + 1 < n; i++) {
+      if (Math.abs(d[i]) < 1e-9) m[i] = m[i + 1] = 0;
+      else {
+        m[i] = clamp(m[i], 0, 3 * d[i]);
+        m[i + 1] = clamp(m[i + 1], 0, 3 * d[i]);
+      }
+    }
+  }
+  const seg = (t) => {
+    let i = 0;
+    while (i < n - 2 && t > ts[i + 1]) i++;
+    return i;
+  };
+  return {
+    at(t) {
+      if (n === 1 || t <= ts[0]) return ss[0];
+      if (t >= ts[n - 1]) return ss[n - 1];
+      const i = seg(t), u = (t - ts[i]) / h[i], u2 = u * u, u3 = u2 * u;
+      return (2 * u3 - 3 * u2 + 1) * ss[i] + (u3 - 2 * u2 + u) * h[i] * m[i] + (-2 * u3 + 3 * u2) * ss[i + 1] + (u3 - u2) * h[i] * m[i + 1];
+    },
+  };
+}
+
+/** The driving plan of a curve spec: tables at 120 Hz. */
+function planOf(spec) {
+  let pl = PLAN.get(spec);
+  if (pl) return pl;
+  const P = (spec.path || []).slice().sort((a, b) => a.t - b.t);
+  const rev = spec.reverse || [];
+  const inRev = (t) => rev.some(([a, b]) => t > a && t < b);
+  // legs: split at `stop` keys and at keys that start / end a reverse window (nearest key)
+  const cut = new Set();
+  P.forEach((k, i) => { if (k.stop && i > 0 && i < P.length - 1) cut.add(i); });
+  for (const [a, b] of rev) for (const tt of [a, b]) {
+    let best = -1, bd = 0.26;
+    P.forEach((k, i) => { if (i > 0 && i < P.length - 1 && Math.abs(k.t - tt) < bd) { bd = Math.abs(k.t - tt); best = i; } });
+    if (best > 0) cut.add(best);
+  }
+  const idx = [0, ...[...cut].sort((a, b) => a - b), P.length - 1];
+  const geo = vehicleGeo(spec), sc = vehicleScale(spec);
+  const L = geo ? geo.wheelbase * sc : 2.6;
+  // samples along each leg: { x, z, s (cumulative over all legs), head (travel direction), leg }
+  const S = [];
+  const legs = [];
+  let s0 = 0;
+  for (let l = 0; l + 1 < idx.length; l++) {
+    const keys = P.slice(idx[l], idx[l + 1] + 1);
+    if (keys.length < 2) continue;
+    const { pts: smp, keyIdx } = driveLine(keys, spec.round ?? 4);
+    const first = S.length;
+    let s = s0;
+    smp.forEach((p, i) => {
+      if (i) s += Math.hypot(p.x - smp[i - 1].x, p.z - smp[i - 1].z);
+      S.push({ x: p.x, z: p.z, s, leg: legs.length });
+    });
+    const ks = keyIdx.map((i) => S[first + i].s);
+    const midT = (keys[0].t + keys.at(-1).t) / 2;
+    const back = inRev(midT);
+    const firstLeg = l === 0, lastLeg = l + 2 === idx.length;
+    const zeroStart = !firstLeg || spec.ease === "smooth" || spec.ease === "start";
+    const zeroEnd = !lastLeg || spec.ease === "smooth" || spec.ease === "brake";
+    legs.push({ t0: keys[0].t, t1: keys.at(-1).t, i0: first, i1: S.length - 1, back, time: monotone(keys.map((k) => k.t), ks, zeroStart, zeroEnd, keys.map((k) => k.v ?? null)) });
+    s0 = s;
+  }
+  // heading of travel per sample (central difference), unwrapped; curvature dθ/ds over ±0.4 m
+  for (let i = 0; i < S.length; i++) {
+    let a = i, b = i;
+    while (b < S.length - 1 && S[b + 1].leg === S[i].leg && S[b].s - S[i].s < 0.05) b++;
+    while (a > 0 && S[a - 1].leg === S[i].leg && S[i].s - S[a].s < 0.05) a--;
+    if (S[b].s - S[a].s < 1e-6) { S[i].head = i ? S[i - 1].head : 0; continue; }
+    S[i].head = Math.atan2(S[b].x - S[a].x, S[b].z - S[a].z);
+  }
+  for (let i = 1; i < S.length; i++) {
+    if (S[i].leg !== S[i - 1].leg) continue;
+    S[i].head = S[i - 1].head + Math.atan2(Math.sin(S[i].head - S[i - 1].head), Math.cos(S[i].head - S[i - 1].head));
+  }
+  for (let i = 0; i < S.length; i++) {
+    let a = i, b = i;
+    while (a > 0 && S[a - 1].leg === S[i].leg && S[i].s - S[a - 1].s < 0.4) a--;
+    while (b < S.length - 1 && S[b + 1].leg === S[i].leg && S[b + 1].s - S[i].s < 0.4) b++;
+    S[i].k = b > a && S[b].s > S[a].s ? (S[b].head - S[a].head) / (S[b].s - S[a].s) : 0;
+  }
+  const sampleAt = (s) => {
+    let lo = 0, hi = S.length - 1;
+    if (s <= S[0].s) return { ...S[0] };
+    if (s >= S[hi].s) return { ...S[hi] };
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (S[m].s <= s) lo = m;
+      else hi = m;
+    }
+    const A = S[lo], B = S[hi], k = (s - A.s) / Math.max(1e-9, B.s - A.s);
+    if (A.leg !== B.leg) return { ...A };
+    return { x: A.x + (B.x - A.x) * k, z: A.z + (B.z - A.z) * k, s, head: A.head + (B.head - A.head) * k, k: A.k + (B.k - A.k) * k, leg: A.leg };
+  };
+  // the tables
+  const T0 = P.length ? P[0].t : 0, T1 = P.length ? P.at(-1).t : 0;
+  const N = Math.max(2, Math.ceil((T1 - T0) * HZ) + 2);
+  const tab = { x: [], z: [], yaw: [], s: [], sd: [], speed: [], steer: [], roll: [], pitch: [], k: [], acc: [] };
+  const legAt = (t) => legs.find((g) => t >= g.t0 && t <= g.t1) || (t < T0 ? legs[0] : legs.at(-1));
+  let sd = 0, prevS = null;
+  for (let j = 0; j < N; j++) {
+    const t = T0 + j / HZ;
+    const g = legAt(t);
+    const s = g ? g.time.at(clamp(t, g.t0, g.t1)) : 0;
+    const p = sampleAt(s);
+    const back = g ? g.back : false;
+    let yaw = p.head + (back ? Math.PI : 0);
+    if (j && Math.abs(yaw - tab.yaw[j - 1]) > Math.PI) yaw = tab.yaw[j - 1] + Math.atan2(Math.sin(yaw - tab.yaw[j - 1]), Math.cos(yaw - tab.yaw[j - 1]));
+    if (prevS != null) sd += (s - prevS) * (back ? -1 : 1);
+    prevS = s;
+    tab.x.push(p.x); tab.z.push(p.z); tab.yaw.push(yaw); tab.s.push(s); tab.sd.push(sd);
+    tab.k.push((back ? -1 : 1) * (p.k || 0));
+  }
+  // speeds (m/s, signed by the body: backing = negative), smoothed acceleration
+  for (let j = 0; j < N; j++) {
+    const a = Math.max(0, j - 1), b = Math.min(N - 1, j + 1);
+    tab.speed.push(b > a ? ((tab.sd[b] - tab.sd[a]) * HZ) / (b - a) : 0);
+  }
+  for (let j = 0; j < N; j++) {
+    const a = Math.max(0, j - 12), b = Math.min(N - 1, j + 12);
+    tab.acc.push(b > a ? ((tab.speed[b] - tab.speed[a]) * HZ) / (b - a) : 0);
+  }
+  // steering: front-wheel angle of a bicycle model from the body curvature, smoothed both ways (no lag, no snap)
+  const raw = tab.k.map((k) => clamp(Math.atan(L * k), -0.61, 0.61));
+  const ema = (arr, tau) => {
+    const a = 1 - Math.exp(-1 / (HZ * tau));
+    const f = arr.slice();
+    for (let j = 1; j < f.length; j++) f[j] = f[j - 1] + (f[j] - f[j - 1]) * a;
+    for (let j = f.length - 2; j >= 0; j--) f[j] = f[j + 1] + (f[j] - f[j + 1]) * a;
+    return f;
+  };
+  tab.steer = ema(raw, 0.12);
+  // body roll out of a turn (lateral acceleration v² κ), dive on the brake / squat on the throttle — a few degrees at most
+  const latK = spec.roll === false ? 0 : 0.012, lonK = spec.pitch === false ? 0 : 0.006;
+  tab.roll = ema(tab.speed.map((v, j) => clamp(v * v * tab.k[j] * latK, -0.035, 0.035)), 0.18);
+  tab.pitch = ema(tab.acc.map((a) => clamp(-a * lonK, -0.025, 0.025)), 0.15);
+  pl = { T0, T1, N, tab };
+  PLAN.set(spec, pl);
+  return pl;
+}
+
+const lookup = (arr, f) => {
+  const i = Math.min(arr.length - 2, Math.max(0, Math.floor(f)));
+  const k = clamp(f - i, 0, 1);
+  return arr[i] + (arr[i + 1] - arr[i]) * k;
+};
+
+/** Place of a vehicle at t: { x, z, yaw, speed (m/s), vel (m/s along its nose: < 0 backing up), dist (m — the wheels turn by it), steer (rad, front wheels; + = left),
+ *  roll, pitch (rad), kappa }. Pure. */
+export function vehicleAt(spec, t) {
+  if (!spec.curve) {
+    const p = straightAt(spec, t);
+    return { steer: 0, roll: 0, pitch: 0, kappa: 0, vel: p.speed, ...p };
+  }
+  const pl = planOf(spec);
+  if (pl.N < 2 || !(spec.path || []).length) return { x: 0, z: 0, yaw: spec.yaw ?? 0, speed: 0, dist: 0, steer: 0, roll: 0, pitch: 0, kappa: 0 };
+  const f = clamp((t - pl.T0) * HZ, 0, pl.N - 1);
+  const T = pl.tab;
+  return { x: lookup(T.x, f), z: lookup(T.z, f), yaw: lookup(T.yaw, f), speed: Math.abs(lookup(T.speed, f)), vel: lookup(T.speed, f), dist: lookup(T.sd, f), steer: lookup(T.steer, f), roll: lookup(T.roll, f), pitch: lookup(T.pitch, f), kappa: lookup(T.k, f) };
+}
+
+/** Half length of a vehicle (root is its middle): where its front bumper is. */
+export const vehicleHalfLength = (spec) => {
+  const g = vehicleGeo(spec);
+  return g ? g.front * vehicleScale(spec) : (SIZES[spec.type] || SIZES.car).len / 2;
+};
+/** How far to the side of the vehicle's line a body is still hit (the old boxes: 1.05 m). */
+export const vehicleHalfReach = (spec) => {
+  const g = vehicleGeo(spec);
+  return g ? g.halfW * vehicleScale(spec) + 0.15 : 1.05;
+};
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The body frame, joints and points of a model vehicle
+// ---------------------------------------------------------------------------------------------------------------------
+const Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
+/** The vehicle's frame at t: { pos (ground point under its middle), quat (yaw, then pitch, then roll), scale, at }. */
+export function vehicleFrame(spec, t) {
+  const p = vehicleAt(spec, t);
+  const q = new THREE.Quaternion().setFromAxisAngle(Y, p.yaw).multiply(new THREE.Quaternion().setFromAxisAngle(X, p.pitch)).multiply(new THREE.Quaternion().setFromAxisAngle(Z, p.roll));
+  return { pos: new THREE.Vector3(p.x, 0, p.z), quat: q, scale: vehicleScale(spec), at: p };
+}
+
+const easeKeys = (keys, t, rest) => {
+  if (!keys || !keys.length) return rest;
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 0; i + 1 < keys.length; i++) if (t <= keys[i + 1][0]) return keys[i][1] + (keys[i + 1][1] - keys[i][1]) * smooth((t - keys[i][0]) / Math.max(1e-6, keys[i + 1][0] - keys[i][0]));
+  return keys.at(-1)[1];
+};
+/** The value of one model joint at t (hinge deg, slide m, spin deg). */
+export function jointAt(spec, name, t, at = null) {
+  const g = vehicleGeo(spec);
+  const j = g && g.joints[name];
+  const keys = spec.joints && spec.joints[name];
+  if (keys) return easeKeys(keys, t, j ? j.rest : 0);
+  if (!j) return 0;
+  const p = at || vehicleAt(spec, t);
+  if (/^steer(_f[lr])?$/.test(name)) return clamp(p.steer * DEG, j.min ?? -35, j.max ?? 35);
+  if (name === "steering_wheel") return clamp(-p.steer * DEG * (spec.steerRatio ?? STEER_RATIO), j.min ?? -450, j.max ?? 450);
+  if (j.kind === "spin") return (p.dist / (g.wheelR || 0.32) / vehicleScale(spec)) * DEG;
+  return j.rest ?? 0;
+}
+
+/** A point of the model in its OWN frame (metres, unscaled) at t: an anchor, or a point on the steering-wheel rim
+ *  (`wheel_l` / `wheel_r` = the hands at ten to two, `wheel_top`, or `wheel@<deg>` — 0 = the car's left, 90 = up) turned with the wheel. */
+export function vehicleLocalPoint(spec, name, t, at = null) {
+  const g = vehicleGeo(spec);
+  if (!g) return null;
+  if (/^wheel(_l|_r|_top|@-?[\d.]+)$/.test(name) && g.wheel) {
+    const W = g.wheel;
+    const deg = name === "wheel_l" ? 28 : name === "wheel_r" ? 152 : name === "wheel_top" ? 90 : Number(name.split("@")[1]);
+    // (the joint turns the rim about its axis: a rim point at angle φ goes to φ + θ — φ - θ when the plane's v was flipped;
+    //  the hand grips `wheel_l` / `wheel_r` go with the rim up to ±GRIP_HOLD°, past that the rim slides through the hands —
+    //  further round, the shoulders could not follow)
+    let th = jointAt(spec, "steering_wheel", t, at);
+    if (name === "wheel_l" || name === "wheel_r") th = GRIP_HOLD * Math.tanh(th / GRIP_HOLD);
+    const a = ((deg + W.sgn * th) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+    return new THREE.Vector3(W.pivot[0] + W.r * (c * W.u[0] + s * W.v[0]), W.pivot[1] + W.r * (c * W.u[1] + s * W.v[1]), W.pivot[2] + W.r * (c * W.u[2] + s * W.v[2]));
+  }
+  const A = g.anchors[name];
+  return A ? new THREE.Vector3(...A.pos) : null;
+}
+/** The same point in the world at t. */
+export function vehiclePoint(spec, name, t) {
+  const F = vehicleFrame(spec, t);
+  const p = vehicleLocalPoint(spec, name, t, F.at);
+  return p ? p.multiplyScalar(F.scale).applyQuaternion(F.quat).add(F.pos) : null;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Drawing
+// ---------------------------------------------------------------------------------------------------------------------
+/** Build the vehicle. With a `model` and the item kit (`items` = { api: engine/items.js, kit: loadItemKit() }) it is the
+ *  City Kit model; else the old boxes: a body, a cabin with dark glass, four wheels, two lamps. */
+export function createVehicle(spec, items = null, toonGrad = null) {
+  const m = modelOf(spec);
+  if (m && items) {
+    const item = items.api.makeItem(items.kit, m.id, { params: m.params, toonGrad });
+    const g = new THREE.Group();
+    const body = new THREE.Group();
+    body.add(item.group);
+    body.scale.setScalar(vehicleScale(spec));
+    g.add(body);
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = o.castShadow !== false; o.receiveShadow = true; } });
+    return { group: g, body, item, wheels: [], spec };
+  }
   const S = SIZES[spec.type] || SIZES.car;
   const g = new THREE.Group();
   const paint = new THREE.MeshStandardMaterial({ color: new THREE.Color(spec.color || "#8a2f2a"), roughness: 0.45, metalness: 0.25 });
@@ -53,12 +416,12 @@ export function createVehicle(spec) {
   const tyre = new THREE.MeshStandardMaterial({ color: 0x101113, roughness: 0.9 });
   const lamp = new THREE.MeshStandardMaterial({ color: 0xfff1c9, emissive: 0xffe2a0, emissiveIntensity: spec.lights === false ? 0 : 2.2 });
   const box = (w, h, l, mat, x, y, z) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), mat);
-    m.position.set(x, y, z);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    g.add(m);
-    return m;
+    const mm = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), mat);
+    mm.position.set(x, y, z);
+    mm.castShadow = true;
+    mm.receiveShadow = true;
+    g.add(mm);
+    return mm;
   };
   box(S.wid, S.body, S.len, paint, 0, S.clear + S.body / 2, 0);
   box(S.wid * 0.9, S.cabin, S.cabinLen, paint, 0, S.clear + S.body + S.cabin / 2, S.cabinBack);
@@ -84,8 +447,16 @@ export function createVehicle(spec) {
   return { group: g, wheels, spec };
 }
 
-/** Put a built vehicle where it is at t. */
+/** Put a built vehicle where it is at t (and, for a model, pose its joints). */
 export function applyVehicle(v, t) {
+  if (v.item) {
+    const F = vehicleFrame(v.spec, t);
+    v.group.position.copy(F.pos);
+    v.group.quaternion.copy(F.quat);
+    const g = vehicleGeo(v.spec);
+    if (g) for (const name of Object.keys(g.joints)) v.item.setJoint(name, jointAt(v.spec, name, t, F.at));
+    return;
+  }
   const p = vehicleAt(v.spec, t);
   v.group.position.set(p.x, 0, p.z);
   v.group.rotation.y = p.yaw;
