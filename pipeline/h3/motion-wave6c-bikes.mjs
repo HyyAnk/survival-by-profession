@@ -24,7 +24,7 @@ const cast = {
   actors: {
     dr: { height: 1, expr: "focused", shirt: "#2f5a7a", trousers: "#2a2c33", shoes: "#3b2f27", cap: "#1d1f25" },
     rd: { height: 1, expr: "focused", coat: "#3d2f28", trousers: "#1c1e23", shoes: "#2a2320", hair: "crop", hairColor: "#1e1a18" },
-    pl: { height: 0.95, expr: "calm", hoodie: "#7a5a2e", trousers: "#2a2c33", shoes: "#5d4737", hair: "high_ponytail", hairColor: "#3a2a1e" },
+    pl: { height: 0.95, expr: "calm", hoodie: "#7a5a2e", trousers: "#2a2c33", shoes: "#5d4737", hair: "ponytail", hairColor: "#3a2a1e" },
     cy: { height: 1, expr: "calm", shirt: "#4c6b3a", trousers: "#2a2c33", shoes: "#d8d2c8", hair: "crop", hairColor: "#2a2422" },
   },
 };
@@ -149,6 +149,8 @@ if (process.argv.includes("--probe")) {
       const J = joints(id, t);
       for (const r of reaches) {
         if (t < r.t0 + r.fade || t > r.t1 - r.fadeOut) continue;
+        // (a later reach of the same limb takes over once it starts: the engine solves the list in order)
+        if (reaches.some((q) => q !== r && q.limb === r.limb && q.t0 > r.t0 && t >= q.t0 && t <= q.t1)) continue;
         let want;
         if (r.target.vehicle) {
           const p = V.vehiclePoint(VS.get(r.target.vehicle), r.target.point, t);
@@ -164,6 +166,8 @@ if (process.argv.includes("--probe")) {
       }
       for (const r of seats) {
         if (t < r.t0 + r.fade || t > Math.min(r.t1, DURATION) - (r.fadeOut || 0)) continue;
+        // (a later pelvis ride takes over once it starts — the lift off the peg of a tall seat hands over to the seat)
+        if (seats.some((q) => q !== r && q.t0 > r.t0 && t >= q.t0 && t <= q.t1)) continue;
         const v = VS.get(r.vehicle), F = V.vehicleFrame(v, t);
         // (the seat + the ride's path — the slide toward the foot at a stop — + the pelvis offset)
         const pp = [0, 0, 0], K = r.path || [];

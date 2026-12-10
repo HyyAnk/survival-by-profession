@@ -4,6 +4,7 @@ import { makeRng } from "./materials.js";
 import { fxPoint, rootAt } from "./motion-track.js";
 import { createDebris } from "./fx-debris.js";
 import { createBreakables } from "./fx-break.js";
+import { stuntDust } from "./bike-decor.js";
 
 /**
  * Scene FX (docs/h3-fx-roadmap.md F0–F4, first pass): fire, smoke columns, explosions with their aftermath, and
@@ -26,7 +27,9 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
   // (a `burn` — in scene.fx or scene.contacts — is planned by motion-track.js and arrives here as tracks[id].burns)
   const events = (sceneSpec.fx || []).map((e, i) => ({ ...e, _i: i })).filter((e) => e.kind !== "burn");
   const burners = [...(tracks?.entries?.() || [])].filter(([, tr]) => tr.burns && tr.burns.length);
-  if (!events.length && !burners.length) return null;
+  // (two-wheeler stunts kick up dust and strike sparks — bike-decor.js, wave 6c-2)
+  const puffs = stuntDust(sceneSpec.vehicles);
+  if (!events.length && !burners.length && !puffs.length) return null;
 
   const G = 9.81;
   const wind = sceneSpec.fxWind || [0.35, 0.05];
@@ -350,6 +353,21 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
     else if (e.kind === "explosion") addExplosion(e, rnd);
     else if (brk.kinds.includes(e.kind)) brk.add(e, rnd);
   });
+  {
+    const rnd = makeRng(4241);
+    for (const q of puffs) {
+      const n = q.n ?? 3, P = q.power ?? 1;
+      for (let i = 0; i < n; i++) {
+        const j = () => lerpR(rnd, -0.12, 0.12), back = -(q.speed || 0) * lerpR(rnd, 0.1, 0.3);
+        if (q.kind === "spark") pools.spark.add({ ground: 0, t: q.t + rnd() * 0.04, life: lerpR(rnd, 0.25, 0.55), p0: [q.x + j(), 0.05, q.z + j()],
+          v: [q.dir[0] * (q.speed || 0) * lerpR(rnd, 0.6, 1.1) + lerpR(rnd, -1.5, 1.5), lerpR(rnd, 0.8, 2.6) * P, q.dir[1] * (q.speed || 0) * lerpR(rnd, 0.6, 1.1) + lerpR(rnd, -1.5, 1.5)],
+          acc: [0, -G, 0], drag: 0.8, s0: 0.09, s1: 0.04, alpha: 1, seed: rnd() });
+        else pools.dust.add({ ground: 0, t: q.t + rnd() * 0.05, life: lerpR(rnd, 0.9, 1.7), p0: [q.x + j() * 2, 0.08, q.z + j() * 2],
+          v: [q.dir[0] * back + lerpR(rnd, -0.7, 0.7) * P, lerpR(rnd, 0.3, 0.8), q.dir[1] * back + lerpR(rnd, -0.7, 0.7) * P], acc: [wind[0], 0.1, wind[1]], drag: 2.2,
+          s0: 0.22 * P, s1: lerpR(rnd, 0.8, 1.3) * P, alpha: 0.36, fadeIn: 0.05, color: [0.42, 0.39, 0.35].map((c) => c * lerpR(rnd, 0.9, 1.1)), seed: rnd() });
+      }
+    }
+  }
   const meshes = Object.values(pools).map((p) => p.build(scene, noInk)).filter(Boolean);
   // soft particles: the scene's depth (opaque things only), drawn by prepass() just before each frame
   const depthU = { tex: { value: null }, has: { value: 0 }, near: { value: 0.1 }, far: { value: 1000 } };

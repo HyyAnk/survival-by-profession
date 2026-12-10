@@ -423,8 +423,9 @@ const bikeThrown = {
       hipL: [0.0, 0, 0.14], kneeL: 0.9, ankleL: 0.7, hipR: [0.05, 0, -0.2], kneeR: 0.5, ankleR: 0.7, shL: [-2.6, 0, 0.7], elL: -0.5, shR: [-2.5, 0, -0.6], elR: -0.5, groundK: 1 } },
     { u: 0.29, pose: { pelvisPos: [0, 0.22, 0], kneeL: 0.5, kneeR: 0.9, headRot: [-0.5, 0.3, 0], groundK: 0.6 } },
     { u: 0.38, pose: { pelvisPos: [0, 0.14, 0], kneeL: 0.7, kneeR: 0.6, headRot: [-0.4, 0.5, 0], groundK: 1 } },
-    { u: 0.72, pose: { kneeL: 0.4, kneeR: 0.6, shL: [-2.2, 0, 0.8], shR: [-2.1, 0, -0.8] } },
-    { u: 1, pose: { ...PRONE } },
+    { u: 0.72, pose: { kneeL: 0.2, kneeR: 0.3, hipL: [-0.04, 0, 0.12], hipR: [-0.04, 0, -0.2], shL: [-2.2, 0, 0.8], shR: [-2.1, 0, -0.8] } },
+    // (lying flat: the legs down along the ground, not the shins up — 6c-2 pass 2)
+    { u: 1, pose: { ...PRONE, kneeL: 0.04, kneeR: 0.08, hipL: [-0.08, 0, 0.12], hipR: [-0.08, 0, -0.2] } },
   ],
 };
 const BIKE_CLIPS = [bikeRide, bikeTuck, bikeLookBack, pillionRide, bikeMount, bikeThrown];
@@ -436,9 +437,23 @@ for (const c of BIKE_CLIPS) if (c.events) c.events = c.events.map((e) => (e.name
   const up = (k) => (k.u > 0.32 && k.u < 0.7 ? { ...k, pose: { ...k.pose, pelvisRot: [Math.min(0.3, k.pose.pelvisRot ? k.pose.pelvisRot[0] : 0.3), 0, 0], hipL: [Math.max(-0.28, k.pose.hipL ? k.pose.hipL[0] : -0.2), 0, k.pose.hipL ? k.pose.hipL[2] : 0.12] } } : k);
   const pm = { ...bikeMount, name: "pillion_mount", label: "Lên ngồi sau xe máy (vắt chân qua yên sau)", keys: bikeMount.keys.map(up) };
   BIKE_CLIPS.push(pm, reverseClip(pm, "pillion_dismount", "Xuống khỏi yên sau xe máy"));
+  // (6c-2 pass 2: off the pillion peg — both feet leave the ground at 0.3, the body rises on the peg over the backrest)
+  //  the leg goes OUT to the side, nearly straight, and over — not kicked back (the backrest is right behind)
+  const side = (k) => (k.u > 0.36 && k.u < 0.66 ? { ...k, pose: { ...k.pose, hipR: [0.25, 0, -1.25], kneeR: 0.15 } } : k);
+  const pp = { ...pm, name: "pillion_mount_peg", label: "Lên yên sau (bước lên gác chân sau)", contacts: { L: [[0, 0.3]], R: [[0, 0.31]] }, keys: pm.keys.map(side) };
+  BIKE_CLIPS.push(pp, reverseClip(pp, "pillion_dismount_peg", "Xuống yên sau (đứng trên gác chân sau rồi bước xuống)"));
 }
 // (6c-2: from its right — the same, mirrored: the left leg goes over)
 BIKE_CLIPS.push(mirrorClip(bikeMount, "bike_mount_r", "Lên xe máy / xe đạp từ bên phải"), mirrorClip(BIKE_CLIPS.find((c) => c.name === "bike_dismount"), "bike_dismount_r", "Xuống xe máy / xe đạp sang bên phải"));
+// (6c-2 pass 2: a TALL seat — dirt bike, bicycle: the near foot leaves the ground as the machine is pulled upright and
+//  steps up onto its peg / pedal (the engine's reach); the body rises on it (a ride) so the leg clears the saddle)
+{
+  // (risen on the peg the leg needs less kick behind: the hip extension down a little)
+  const less = (k) => (k.u > 0.36 && k.u < 0.66 && k.pose.hipR ? { ...k, pose: { ...k.pose, hipR: [k.pose.hipR[0] * 0.88, k.pose.hipR[1], k.pose.hipR[2]] } } : k);
+  const peg = { ...bikeMount, name: "bike_mount_peg", label: "Lên xe yên cao (bước lên gác chân rồi vắt chân)", contacts: { L: [[0, 0.3]], R: [[0, 0.31]] }, keys: bikeMount.keys.map(less) };
+  const pegOut = reverseClip(peg, "bike_dismount_peg", "Xuống xe yên cao (đứng trên gác chân rồi bước xuống)");
+  BIKE_CLIPS.push(peg, pegOut, mirrorClip(peg, "bike_mount_peg_r", "Lên xe yên cao từ bên phải"), mirrorClip(pegOut, "bike_dismount_peg_r", "Xuống xe yên cao sang bên phải"));
+}
 
 const BOARD_CLIPS = [carGetIn, carGetOut, carDiveIn];
 const BOARD_MIRRORED = BOARD_CLIPS.map((c) => mirrorClip(c, c.name + "_m", c.label + " (bên kia)"));

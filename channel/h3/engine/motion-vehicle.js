@@ -329,6 +329,8 @@ export function vehicleAt(spec, t) {
   const p = plainAt(spec, t);
   return spec.stunts ? applyStunts(spec, t, p, (tt) => plainAt(spec, tt), vehicleScale(spec)) : p;
 }
+/** The place WITHOUT the stunts (bike-decor.js: where a jump's ramp stands). */
+export const vehiclePlainAt = (spec, t) => plainAt(spec, t);
 function plainAt(spec, t) {
   if (!spec.curve) {
     const p = straightAt(spec, t);

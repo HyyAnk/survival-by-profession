@@ -52,6 +52,7 @@ import { compileSceneTracks, compileTrack, evalTrack, applyTrackResult, rootAt, 
 import { attachLongGun, attachMelee, applyProps } from "./motion-props.js";
 import { createSevers } from "./sever.js";
 import { createVehicle, applyVehicle } from "./motion-vehicle.js";
+import { createBikeDecor } from "./bike-decor.js";
 import { createPairProps } from "./props-pair.js"; // (wave 4: a stretcher / crate / beam carried by two — scene.pairProps)
 
 function hexOrNum(c, fallback) {
@@ -337,6 +338,9 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   // vehicles (scene.vehicles, motion-vehicle.js): simple moving things that can hit — a scene without any builds nothing
   const vehicles = (sceneSpec.vehicles || []).map((v) => createVehicle(v, vehicleItems, toonGrad));
   for (const v of vehicles) scene.add(v.group);
+  // (two-wheeler stunts: the jump ramps, tyre / scrape marks — bike-decor.js, wave 6c-2)
+  const bikeDecor = createBikeDecor(sceneSpec.vehicles, excludeFromOutline);
+  if (bikeDecor) scene.add(bikeDecor.group);
   const castById = new Map(castEntries);
   const clipSegTracks = new Map(); // track action "clip": one small motion track per segment
   const BLINKABLE = new Set(["calm", "focused", "grim"]);
@@ -728,6 +732,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
 
     // Evaluate full pose segments (now that path positions are snapshotted for tracking)
     for (const v of vehicles) applyVehicle(v, t);
+    if (bikeDecor) bikeDecor.apply(t);
     for (const [id, spec] of Object.entries(actorSpecs)) {
       const fig = figures.get(id);
       if (!fig || !fig.root.visible) continue;

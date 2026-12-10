@@ -240,13 +240,30 @@ function climbPlan(kind, vs, g, door, D, ev) {
     const reaches = pill
       ? hands.map(([limb, target, point]) => ({ limb, target, point, u0: B.bars[0], u1: 1, f: 0.05, pole: WAIST_POLE[limb.slice(-1)] }))
       : [{ limb: "hand" + far, point: "grip_bar_" + far.toLowerCase(), u0: B.far[0], u1: 1, f: 0.06, pole: GRIP_POLE[far] }, { limb: "hand" + near, point: "grip_bar_" + near.toLowerCase(), u0: B.bars[0], u1: 1, f: 0.05, pole: GRIP_POLE[near] }];
+    // (6c-2 pass 2: a tall seat — over PEG_SEAT —, a seat with a pillion seat + backrest behind it (the cruiser) and the
+    //  pillion itself: the near foot steps up onto its peg / pedal and the body rises on it while the other leg goes over
+    //  the saddle; it sits down from there. Only a low plain seat (street, scooter) is mounted standing on the ground)
+    const seatH = g.anchors[seat] ? g.anchors[seat].pos[1] : 0.7, peg = pill ? !right : seatH > PEG_SEAT || !!g.anchors.seat_pillion;
+    const lift = [];
+    if (peg) {
+      // (standing on the near peg / pedal: the pelvis over it at a standing leg's height; the rise over the seat line follows)
+      const pp = pill ? "pillion_l" : (g.joints.crank ? "pedal_" : "foot_") + near.toLowerCase();
+      const pv = vehicleLocalPoint(vs, pp, ev.t) || new THREE.Vector3(sg * 0.2, 0.38, 0);
+      const rise = Math.max(0.04, pv.y + PEG_LEG - (sp.y + BIKE_OFFSET[1])), px = pv.x * 0.6, pz = pill ? 0 : pv.z - sp.z; // (a pillion stays back off the rider)
+      reaches.push({ limb: "foot" + near, point: pp, u0: 0.3, u1: B.seat[0] + 0.06, f: 0.06 });
+      // (it springs up once the far foot has left the ground (the peg clip lets both feet go at 0.3))
+      lift.push({ anchor: seat, point: "pelvis", offset: BIKE_OFFSET, sway: 0, u0: 0.31, u1: B.seat[1], fadeIn: 0.09, fadeOut: 0.04, layer: 0,
+        keys: [{ u: 0.31, pos: [px, rise - 0.03, pz], yaw: 0 }, { u: B.swing[0] + 0.06, pos: [px * 0.8, rise, pz * 0.8], yaw: 0 },
+          { u: B.swing[1] - 0.02, pos: [px * 0.2, rise * 0.6, pz * 0.2], yaw: 0 }, { u: B.seat[0] + 0.05, pos: [0, 0.04, 0], yaw: 0 }] });
+    }
+    const pegClip = peg ? "_peg" : "";
     return {
-      clip: pill ? "pillion_mount" : right ? "bike_mount_r" : "bike_mount", out: pill ? "pillion_dismount" : right ? "bike_dismount_r" : "bike_dismount", dur: B.dur, side: ev.side,
+      clip: pill ? `pillion_mount${pegClip}` : (right ? `bike_mount${pegClip}_r` : `bike_mount${pegClip}`), out: pill ? `pillion_dismount${pegClip}` : (right ? `bike_dismount${pegClip}_r` : `bike_dismount${pegClip}`), dur: B.dur, side: ev.side,
       // (standing astride, the root (between the feet) is still a little toward the side it came from: the planted foot stays
       //  in reach — the seat ride takes the pelvis the rest of the way over)
       root: [{ u: 0 }, { u: 0.1, yaw: yawF, ease: "inOut" }, { u: B.swing[0], pos: mountW, yaw: yawF }, { u: B.swing[1], pos: astride, yaw: yawF, ease: "inOut" }],
       rootOut: [{ u: 0, pos: astride, yaw: yawF }, { u: 1 - B.swing[1], pos: astride, yaw: yawF }, { u: 1 - B.swing[0], pos: mountW, yaw: yawF, ease: "inOut" }],
-      rides: [{ anchor: seat, point: "pelvis", offset: BIKE_OFFSET, sway: 0, keys: [{ u: B.seat[0], pos: [0, 0, 0], yaw: 0 }], u0: B.seat[0], fadeIn: B.seat[1] - B.seat[0], fadeOut: 0, persistent: true }],
+      rides: [...lift, { anchor: seat, point: "pelvis", offset: BIKE_OFFSET, sway: 0, keys: [{ u: B.seat[0], pos: [0, 0, 0], yaw: 0 }], u0: B.seat[0], fadeIn: B.seat[1] - B.seat[0], fadeOut: 0, persistent: true }],
       reaches,
       // (off its stand it is tipped toward the rider while the leg goes over — a tall seat further — and stood up as it sits)
       joints: pill ? [] : [...(g.joints.stand ? [{ name: "stand", keys: [[B.lift[0], STAND_DOWN], [B.lift[1], 0]] }] : []),
@@ -405,6 +422,7 @@ const GRIP_POLE = { L: [1, -0.55, -0.25], R: [-1, -0.55, -0.25] };
 const WAIST_POLE = { L: [1, -0.35, 0], R: [-1, -0.35, 0] };
 // (a few degrees: tipped further, a tall seat comes over into the hip of the one standing beside it)
 const mountTilt = (g) => 6 + Math.max(0, (g.anchors.seat_driver ? g.anchors.seat_driver.pos[1] : 0.7) - 0.72) * 40;
+const PEG_SEAT = 0.85, PEG_LEG = 0.76; // (a seat over 0.85 m is mounted off the near peg / pedal: the pelvis rises to a standing leg over it)
 const BIKE_OFFSET = [0, 0.05, 0.05]; // (the pelvis over a saddle: a little above its top, a touch ahead of the anchor — a cruiser's forward pegs in reach)
 const STAND_DOWN = 44, STOP_LEAN = 6, MOVING = 0.7;
 // ---------------------------------------------------------------------------------------------------------------------
@@ -476,5 +494,13 @@ function bikeFeet(m, b, vs, duration, addDoor) {
     }
   });
   if (lean.length) addDoor(vs, "_lean", lean);
+  // (over a jump the rider stands up on the pegs — up off the seat, the knees taking the landing — 6c-2 pass 2)
+  if (b.ride) for (const s of vs.stunts || []) {
+    if (!s || s.kind !== "jump" || s.t0 < b.tSeat + 0.5 || s.t1 > b.t1 - 0.5) continue;
+    const up = [0, STAND_UP, -0.06];
+    b.ride.path.push({ t: s.t0 - 0.5, pos: [0, 0, 0], yaw: 0, lead: 0 }, { t: s.t0 - 0.2, pos: up, yaw: 0, lead: 0 }, { t: s.t1, pos: up, yaw: 0, lead: 0 },
+      { t: s.t1 + 0.12, pos: [0, STAND_UP * 0.45, -0.03], yaw: 0, lead: 0 }, { t: s.t1 + 0.45, pos: [0, 0, 0], yaw: 0, lead: 0 });
+  }
   if (b.ride) b.ride.path.sort((p, q) => p.t - q.t);
 }
+const STAND_UP = 0.27;

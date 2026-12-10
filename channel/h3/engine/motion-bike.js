@@ -7,6 +7,8 @@
 //   { kind: "stoppie", t0, t1, angle: 14 }                            the rear comes up about the front wheel's contact
 //   { kind: "jump",    t0, t1, h: 0.9 }                               off the ground at t0, lands at t1 (nose up at the lip,
 //                                                                     level in the air, a dip in the forks on landing)
+//                      ramp: true | { len: 2.4, h: 0.5, w: 1.3 }      off a kicker ramp (drawn by bike-decor.js): up its slope,
+//                                                                     its lip where the rear tyre leaves at t0, an arc to t1
 //   { kind: "crash",   t, side: "left" | "right", mu: 0.9, spin: 0.6 }  it goes down onto `side` and slides along the way it
 //                                                                     was going until friction stops it (the authored path after
 //                                                                     t is not used); every rider on it is thrown (motion-board.js)
@@ -63,6 +65,37 @@ const liftFor = (o, roll) => {
  * Lay the stunts over a place `p` from vehicleAt (mutated + returned): x, z, yaw, roll, pitch, speed, vel, dist, and `y`
  * (the frame lifted off the ground). `base(t)` = the plain place at another time (no stunts), `sc` = the model's scale.
  */
+// ---- the kicker ramp of a jump (`ramp: true | { len: 2.4, h: 0.5, w: 1.3 }`): its lip is where the rear tyre leaves at t0
+const RAMPS = new WeakMap();
+/** A jump's ramp: { len, h, w, slope, lipDist, lipX, lipZ, yaw, tEnter, y0, vy0, g, pitch0 } (cached per stunt). */
+export function rampOf(spec, s, base, sc = 1) {
+  let R = RAMPS.get(s);
+  if (R) return R;
+  const o = prep(spec, base, sc);
+  const r = typeof s.ramp === "object" ? s.ramp : {};
+  const len = r.len ?? 2.4, h = r.h ?? 0.5, w = r.w ?? 1.3, slope = h / len;
+  const p0 = base(s.t0), lipDist = p0.dist + o.zr;
+  const fx = Math.sin(p0.yaw), fz = Math.cos(p0.yaw);
+  // (the time its front tyre reaches the foot of the ramp: from there the climb is laid on)
+  let lo = s.t0 - 6, hi = s.t0;
+  for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (base(m).dist + o.zf < lipDist - len) lo = m; else hi = m; }
+  R = { len, h, w, slope, lipDist, lipX: p0.x + fx * o.zr, lipZ: p0.z + fz * o.zr, yaw: p0.yaw, tEnter: hi };
+  const at0 = rampSit(o, R, p0.dist);
+  const T = Math.max(0.2, s.t1 - s.t0);
+  R.y0 = at0.y; R.pitch0 = at0.pitch; R.vy0 = Math.max(0.5, p0.speed) * slope;
+  R.g = Math.max(3, (2 * (R.y0 + R.vy0 * T)) / (T * T));
+  RAMPS.set(s, R);
+  return R;
+}
+// (on the ramp: each tyre on the slope (the front past the lip still on the slope's line), the frame through the two)
+function rampSit(o, R, dist) {
+  const foot = R.lipDist - R.len;
+  const surf = (x) => (x <= foot ? 0 : R.h * ((x - foot) / R.len));
+  const yf = surf(dist + o.zf), yr = surf(dist + o.zr);
+  const pitch = -Math.asin(clamp((yf - yr) / (o.zf - o.zr), -0.9, 0.9));
+  return { y: yf + o.zf * Math.sin(pitch), pitch };
+}
+
 export function applyStunts(spec, t, p, base, sc = 1) {
   const L = listOf(spec);
   if (!L.length) return p;
@@ -117,6 +150,27 @@ export function applyStunts(spec, t, p, base, sc = 1) {
       p.z += Math.cos(p.yaw) * along;
       p.y += Math.abs(zp) * Math.sin(a);
       p.pitch += th;
+    }
+    if (s.kind === "jump" && s.ramp) {
+      // (off a kicker ramp: up its slope, airborne from its lip, a real arc down to the landing at t1 — 6c-2 pass 2)
+      const R = rampOf(spec, s, base, sc);
+      if (t > R.tEnter - 0.05 && t < s.t1 + 0.4) {
+        const T = Math.max(0.2, s.t1 - s.t0);
+        if (t < s.t0) {
+          const st = rampSit(o, R, p.dist);
+          p.y += st.y;
+          p.pitch += st.pitch;
+        } else {
+          const tau = Math.min(t - s.t0, T), u = tau / T;
+          const y = R.y0 + R.vy0 * tau - (R.g * tau * tau) / 2;
+          p.y += Math.max(0, y);
+          p.pitch += u <= 1 && t <= s.t1 ? R.pitch0 + (0.025 - R.pitch0) * smooth(u) : 0.025 * (1 - smooth((t - s.t1) / 0.15));
+        }
+        const low = Math.min(-o.zf * Math.sin(p.pitch), -o.zr * Math.sin(p.pitch));
+        if (t >= s.t1) p.y = Math.max(p.y, -low);
+        else if (t >= s.t0 && p.y + low < 0) p.y = -low;
+      }
+      continue;
     }
     if (s.kind === "jump" && t > s.t0 - 0.15 && t < s.t1 + 0.4) {
       const T = Math.max(0.2, s.t1 - s.t0), h = s.h ?? (G * T * T) / 8;

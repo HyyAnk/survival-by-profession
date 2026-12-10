@@ -29,7 +29,7 @@ channel/h3/
     motion-props.js Props placed by the motion core (the long gun both hands hold)
     motion-vehicle.js Vehicles: old box cars on straight runs + (wave 6) City Kit models on turning paths — steering, roll, joints, seat / wheel points
     vehicle-geo.js  Wave 6: a City Kit vehicle's geometry (anchors, joints, wheel rim, side doors) from its code model, for the motion core
-    motion-board.js Wave 6b/6c: getting in / out through a car door, up a high cab, over a pickup's tailgate, astride a two-wheeler (+ its feet at stops, thrown in a crash); motion-bike.js (6c-2) the two-wheeler stunts — `motion.board` / `motion.alight` expanded into clip, rides, reaches, door / tailgate / stand keys
+    motion-board.js Wave 6b/6c: getting in / out through a car door, up a high cab, over a pickup's tailgate, astride a two-wheeler (+ its feet at stops, thrown in a crash); motion-bike.js (6c-2) the two-wheeler stunts; bike-decor.js the ramps, tyre / scrape marks, dust and sparks — `motion.board` / `motion.alight` expanded into clip, rides, reaches, door / tailgate / stand keys
     clips/          The clip library: gait.js (foot-space gaits baked to keys), human.js, zombie.js, index.js
     index.js        High-level mountH3Scene() entrypoint
     city.js         City loader (W7): a city layout → ground + City Kit models per tile at 3 LODs, massing, colliders, anchors, fog (docs/world-loader.md)
@@ -633,9 +633,27 @@ ground), its hands grab and cling, and it never lunges in with its head down.
       of one vehicle no longer step round each other (`rideFilter` pairs them: a pillion's leg over the seat behind the
       rider pushed the rider's pelvis).
     - **Stunt gate**: `motion-wave6c-stunts.mjs --probe` (the same limb / seat checks as the bike gate) + motion-check.
-  - Not yet: pillion pegs and a pillion seat on the other variants (models); the dead pulling a rider off; a ramp for
-    the jump; skid marks / dust; standing on the pegs over a jump; the tall seats' swing still passes ~0.2 m into the
-    seat line at its lowest (a peg-step mount for tall seats would clear it).
+  - **6c-2 pass 2 (2026-12-10, owner: "Khắc phục các điểm yếu còn lại")**:
+    - **Off the peg**: a tall seat (over 0.85 m: dirt bike, bicycle), a seat with a pillion seat + backrest behind it
+      (the cruiser) and the pillion itself are mounted off the near peg / pedal (`bike_mount_peg[_r]` /
+      `bike_dismount_peg[_r]`, `pillion_mount_peg` / `pillion_dismount_peg`: both feet leave the ground at 0.3): the near
+      foot reaches its `foot_l` / `pedal_l` / `pillion_l`, a pelvis ride (`motion-board.js`, PEG_LEG 0.76 m over the
+      peg) lifts the body on it while the leg goes over, then hands over to the seat ride. The pillion's leg goes out to
+      the side, nearly straight (not kicked back into the backrest), its pelvis kept back off the rider. Clearance of the
+      swung leg over the machine top (+ 4 cm): dirt +5 cm (was −21), cruiser rider +4 / +4 (−18 / −2), pillion +13 / +13
+      (−27 / −28), bicycle −4 / +6 (−23 / −23). Only a low plain seat (street, scooter) is still mounted from the ground.
+    - **The ramp**: `jump.ramp: true | { len: 2.4, h: 0.5, w: 1.3 }` — a plywood kicker (`engine/bike-decor.js`) whose lip
+      is where the rear tyre leaves at t0; the tyres climb its slope, the arc from the lip lands at t1 (`rampOf`, gravity
+      solved to land on time), level to a touch nose-down. The rider stands up on the pegs over every jump (+0.2 m on the
+      seat ride's path, knees taking the landing).
+    - **Marks + dust** (`bike-decor.js`, hooked in `director.js` + `fx-scene.js`): the rear tyre's black streak through a
+      skid, a short mark at a landing and under a stoppie's front; the crash's two grey scratches (bar end, peg) to where
+      it stops; dust from the skid, the landing, the ramp lip, the crash; sparks along the slide. Ribbons at 12 mm over
+      the ground, growing with t (draw range), not inked.
+    - `bike_thrown` ends lying flat (legs down along the ground; the falls' PRONE had the shins up).
+    - The gates skip a reach / seat ride while a later one of the same limb / point has taken over.
+  - Not yet: pillion pegs and a pillion seat on the other variants (models); the dead pulling a rider off; a crash
+    into something (it only goes down on open ground); the bicycle's swing still grazes the saddle at its lowest.
   - Not yet: `hatch_in` (no kit model has a roof hatch), getting in or out of a MOVING vehicle (the vehicle must stand still
     from `t` to the end of the clip; not checked), sliding doors (`side_door` of the van), the bus, the fire engine's crew
     cab (only its front doors measured: a step 0.54 m found), the steering wheel of the pickup / truck (no joint).
