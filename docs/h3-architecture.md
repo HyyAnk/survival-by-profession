@@ -152,15 +152,22 @@ node pipeline/run.mjs render H3-E###        # render.mjs per part (GPU lock, ≤
 **Gaps** (`gaps.json`, the same idea as Đ6 `needs`): items with no model / prefab, moves with no clip, layout tokens the reader
 did not understand, crowds over 12 bodies, walks that do not fit their line, camera-gate leftovers.
 
-**Đ3 / Đ4 reader** (`pipeline/h3/compile/layout.mjs`): PROVISIONAL — written before the format landed; every field it reads is in its
-`ALIGN` list and the report. The real format (branch `claude/happy-swanson-f961e9`, `episode.json → h3` from `pipeline/lib/layout.mjs`)
-differs: zones carry no size and marks no coordinates or kind (the compiler must size zones from the site / `what` and take the mark kind
-from its `item` / `what`), `% STAGE` arrives parsed (`h3.stage[].clauses` with `ref` / `kind` / `hold`), hands are `h3.loadout`
-(`carryOn(loadout, who, day)`), props `item` = items.json id, doors carry `prefab`. Only `layout.mjs` changes when it merges.
+**Đ3 / Đ4 reader** (`pipeline/h3/compile/layout.mjs`, 2026-12-10): reads `episode.json → h3` (ingest, `pipeline/lib/layout.mjs`; writer
+rule `docs/script-agent-layout-continuity-prompt.md`). The script names spots, never metres, so the reader guesses — every guess is in its
+`ASSUME` list and the report: zone kind + size from its id / `what` (corridor, cells, hall / gym, dock, small room, lobby / control, yard /
+roof), widened for what stands on its walls; zones side by side in door-chain order (a door between zones that do not touch in that row →
+a back-wall doorway + gap); mark kind from its `item` (`furniture.desk` → desk) or the words of `what` / id ("the foot of the stair" = a
+spot); zone ids are spots too (the zone's middle); a zone with no marks behind one door (the gym behind the gym doors) is not built —
+its door is a back-wall door and the zone id means that door; doors to `outside` take a free end wall first (double doors: the back wall,
+the only wall `gym_double_doors` stands in today); door state open / broken = an open gap; two things on one wall slide apart. `% STAGE`
+clauses map `at / by / behind / near / on …` → at, `from / through / via` → from, `to / into / toward / past` → to, `exit`; `hold`
+(`<item> right hand`) overrides that scene's loadout for its holder. Hands = `carryOn(loadout, who, day)` (`both` = two-handed; a pistol on
+the belt is holstered, drawn on the first shot), zone states follow `then` by day, fortify = `h3.fortify` from `day` to `broken_day`.
+A script without the blocks (no `episode.json → h3`) compiles too: stand-in rooms, empty hands, `% STAGE` kept as text for the agents.
 
-First sample: `pipeline/fixtures/H3-E900_script_final.md` + `H3-E900_layout.md` (E046 Part 1 scenes 1–3 + the control room,
-rewritten in the H3 format) → `episodes/H3-E900_s3_fixture/` (data only). Numbers and the cannot-do list: `docs/script-h3-bridge.md`
-"S3 — status".
+Sample: `pipeline/fixtures/H3-E902_script_final.md` (E046 Part 1 scenes 1–3 + the control room, in the H3 format with Đ1–Đ5 blocks)
+→ `episodes/H3-E902_s3_fixture/` (data only; the first run, on a provisional reader, is `episodes/H3-E900_s3_fixture/`). Numbers and the
+cannot-do list: `docs/script-h3-bridge.md` "S3 — trạng thái".
 
 ## Rig v3 look test, cinematic look, character viewer (2026-12-08, opt-in — the default path renders pixel-identical)
 

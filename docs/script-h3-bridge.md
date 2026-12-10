@@ -196,10 +196,11 @@ theo động từ của câu, thoại (quay mặt người nghe, `talk`, `speech
 cổng camera chạy ngay trong compiler. Phần tay: `todo` (fight có bản nháp súng / đòn để stage vẫn build, `% SHOW`) + `gaps.json`
 (như Đ6 `needs`). Stage có `"hand": true` hoặc todo `done_by` không bao giờ bị biên dịch đè.
 
-**Mẫu chứng minh.** Fixture `pipeline/fixtures/H3-E900_script_final.md` + `H3-E900_layout.md` (E046 Part 1 cảnh 1–3 + phòng điều
-khiển, viết lại theo định dạng H3, có thoại, `[BEAT]`, `% STAGE` theo mốc, `% SHOW`) → `episodes/H3-E900_s3_fixture/`:
+**Mẫu chứng minh.** Fixture `pipeline/fixtures/H3-E902_script_final.md` (E046 Part 1 cảnh 1–3 + phòng điều khiển, viết lại theo
+định dạng H3: thoại, `[BEAT]`, `% SHOW`, `building_map[].layout`, `% STAGE` theo mốc, `props` / `loadout` / `fortify`) →
+`episodes/H3-E902_s3_fixture/` (lần chạy đầu với bộ đọc tạm: `episodes/H3-E900_s3_fixture/`, có trận đánh s01 dựng tay + render):
 4 nơi, 187.7 s; biên dịch ≈ 10 s CPU, **0 token**; 128.7 s (69 %) tự động, 59.0 s là 2 trận đánh (todo). Build + hyperframes check
-qua, snapshot + render (`renders/H3-E900_final.mp4`, 187.7 s, render 329 s = 1.75× với 4 worker GPU; bản render
+qua, snapshot + render (`H3-E900_s3_fixture/renders/H3-E900_final.mp4`, 187.7 s, render 329 s = 1.75× với 4 worker GPU; bản render
 trước lần sửa cuối "giữ cửa trong khung cutaway" — sửa đó đã build + snapshot lại, chưa render lại). Nhìn ảnh 3 vòng (agent h2-look) → sửa compiler sau mỗi vòng: sàn ngoài set,
 ghế dưới người ngồi, ngồi sàn tránh đồ đạc, khoảng cách 0.8 m (cả ở đích đi bộ), xác chết không đi xuyên cửa đóng, cảnh rộng
 ống kính rộng + góc cao, khung trận đánh theo vị trí lúc quay.
@@ -218,9 +219,9 @@ Trận đánh vẫn đắt như dựng tay (6.1k/s ≈ 5k/s): tiết kiệm đ�
 "fight generator" từ `% STAGE` + câu (nhịp chạy 160 %, khoảng cách, góc bắn) để agent chỉ còn chỉnh — xem danh sách dưới.
 
 **Compiler CHƯA làm được (pilot H3-E047 cần):**
-1. **Đ3/Đ4 thật** — bộ đọc hiện là tạm (`compile/layout.mjs → ALIGN`). Bản thật (`episode.json → h3`, `pipeline/lib/layout.mjs`):
-   zone không có kích thước, mốc không có toạ độ / loại (compiler phải tự định cỡ phòng theo site / `what`, lấy loại mốc từ `item` /
-   `what`), `% STAGE` đã phân tích sẵn (`h3.stage[].clauses`), tay = `h3.loadout` (`carryOn`), cửa có `prefab`. Chỉ sửa `layout.mjs`.
+1. **Kích thước / vị trí** — Đ3/Đ4 thật đã gộp và được đọc (`compile/layout.mjs`, 2026-12-10), nhưng kịch bản không ghi mét nên cỡ phòng,
+   thứ tự phòng và chỗ đặt mốc / cửa là đoán (danh sách `ASSUME` trong báo cáo). Pilot cần: mặt bằng thật của site (atlas / City Kit) hoặc
+   một "prefab layout" cho loại nơi thường gặp (đồn cảnh sát, bệnh viện…), để bộ đọc chỉ còn đặt mốc vào đó.
 2. **Nội thất thật** — set là hộp đơn giản đặt các phòng thành một dãy; chưa dùng mặt bằng atlas / City Kit, chưa có ngoại cảnh
    (phố, mái nhà: places ngoài trời đang thành phòng 10 × 8 m + gap).
 3. **Cửa** — cửa bản lề ở tường bất kỳ, cửa đôi mở / hé, cửa phòng giam mở ra ngoài: chưa có trạng thái mở trong prefab → xác chết
@@ -234,5 +235,5 @@ Trận đánh vẫn đắt như dựng tay (6.1k/s ≈ 5k/s): tiết kiệm đ�
 7. **Âm thanh** — chỉ có lời dẫn; chưa foley / ambience / SFX cho H3; chưa có scorecard + thẻ hồ sơ kết H3.
 8. **Nhịp đi lại** — câu ngắn mà quãng đường dài được báo gap nhưng chưa tự đổi sang chạy / bỏ bước; người đứng gần xác chết
    trước trận đánh (s01: 21.8 s trong 2 m) chưa bị bắt.
-9. Fixture dùng id `H3-E900` trùng tên với fixture Đ3/Đ4 (`H3-E900_layout_ok.md` ở nhánh kia) — khác file, nên đổi một bên khi gộp.
+9. Cửa bản lề (`wood` / `steel` / `glass` → prefab `hinged_door`) chưa dùng: prefab có khung cố định theo một hướng tường — cần sửa engine trước.
 

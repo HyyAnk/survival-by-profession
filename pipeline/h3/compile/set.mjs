@@ -33,6 +33,7 @@ export function buildSet(layout, { name, hour = 12, fortify = [], seed = 1 } = {
   // 2. marks → points
   const marks = new Map();
   const sideCount = new Map();
+  const onWall = new Map(); // zone:wall → [[centre along the wall, half width]]
   for (const m of layout?.marks || []) {
     const Z = zoneAt(m.zone);
     if (!zones.has(m.zone)) gaps.push({ kind: "layout", what: `mark ${m.id}: zone "${m.zone}" not in the layout — put in ${Z.id}` });
@@ -52,11 +53,29 @@ export function buildSet(layout, { name, hour = 12, fortify = [], seed = 1 } = {
     }
     px = Math.min(Z.x1, Math.max(Z.x0, px)); pz = Math.min(Z.z1, Math.max(Z.z0, pz));
     // the wall it stands against (for door kinds and things on a wall), from `side` or the nearest wall
-    if (!wall && /door|shutter|cell|screen_wall|lockers|stair|window/.test(m.kind || "")) {
-      const dd = [["back", pz - Z.z0], ["front", Z.z1 - pz], ["left", px - Z.x0], ["right", Z.x1 - px]].sort((a, b) => a[1] - b[1]);
+    if (!wall && /door|shutter|cell|screen_wall|lockers|stair|window|bench/.test(m.kind || "") && m.kind !== "doorway") {
+      // never the front wall: the camera films from that side and cuts it away (what waits behind it would show); a bench
+      // stands along the back wall (holding_bench runs along x)
+      const dd = [["back", pz - Z.z0], ...(m.kind === "bench" ? [] : [["left", px - Z.x0], ["right", Z.x1 - px]])].sort((a, b) => a[1] - b[1]);
       wall = dd[0][0];
     }
     if (wall === "back") pz = Z.z0; else if (wall === "front") pz = Z.z1; else if (wall === "left") px = Z.x0; else if (wall === "right") px = Z.x1;
+    // two things on one wall never overlap (openings would cut the same wall twice): slide along it
+    if (wall) {
+      const key = `${Z.id}:${wall}`, along = wall === "back" || wall === "front";
+      const half = (DOOR_W[m.kind] ?? 1.6) / 2 + 0.3;
+      const lo = (along ? Z.x0 : Z.z0) + half, hi = (along ? Z.x1 : Z.z1) - half;
+      const taken = onWall.get(key) || [];
+      let c = Math.min(hi, Math.max(lo, along ? px : pz));
+      const hit = (v) => taken.some(([o, h]) => Math.abs(v - o) < h + half);
+      for (let k = 1; hit(c) && k < 12; k++) {
+        const step = Math.ceil(k / 2) * 0.8 * (k % 2 ? 1 : -1);
+        const v = Math.min(hi, Math.max(lo, (along ? px : pz) + step));
+        if (!hit(v)) { c = v; break; }
+      }
+      taken.push([c, half]); onWall.set(key, taken);
+      if (along) px = c; else pz = c;
+    }
     // where a person stands "at" it: in front of it, toward the zone centre
     const inward = { back: [0, 1], front: [0, -1], left: [1, 0], right: [-1, 0] }[wall] || null;
     const standOff = { desk: 1.0, bench: 0.9, chair: 0.7, screen_wall: 1.6, lockers: 1.1, cell: 1.0, door: 1.1, double_door: 1.3, shutter: 1.3, stair: 1.2 }[m.kind] ?? 0;
@@ -179,7 +198,7 @@ export function buildSet(layout, { name, hour = 12, fortify = [], seed = 1 } = {
         prefabs.push({ type: "wall_box", cut: "mount", pos: along ? [r3(m.x + a), r3(y), r3(m.z + into * 0.04)] : [r3(m.x + into * 0.04), r3(y), r3(m.z + a)], size: along ? [0.72, 0.56, 0.05] : [0.05, 0.56, 0.72], color: (r + c) % 3 ? "#203a4c" : "#2f5872" });
       }
       gaps.push({ kind: "item", what: `${m.id}: screens are dark panels (no lit / animated screen prefab yet)` });
-    } else if (!/^(point|door|double_door|shutter|stair)$/.test(m.kind)) gaps.push({ kind: "item", what: `mark ${m.id}: kind "${m.kind}" has no prefab — a bare floor point` });
+    } else if (!/^(point|zone|doorway|door|double_door|shutter|stair)$/.test(m.kind)) gaps.push({ kind: "item", what: `mark ${m.id}: kind "${m.kind}" has no prefab — a bare floor point` });
   }
   // fortifications standing that day (stand-ins: boxes where the item has no prefab)
   for (const f of fortify) {

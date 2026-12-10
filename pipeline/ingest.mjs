@@ -97,7 +97,7 @@ if (parsed.one_video) log(`  story ${parsed.story.story_id} · ONE VIDEO · days
 else if (parsed.story) log(`  story ${parsed.story.story_id} · Ep. ${parsed.story.ep} "${parsed.story.ep_title}" · days ${parsed.story.days} · other video: ${parsed.story.other_episode} · script format v5`);
 log(`  title: ${f.title}`);
 log(`  world: ${f.world?.id} ${f.world?.name} · profession: ${f.profession?.name}`);
-log(`  build method: ${parsed.method}${parsed.method === "H2" ? " (puppet animation — runbook: CLAUDE.md → H2)" : parsed.method === "H3" ? " (3-D — docs/h3-architecture.md; run.mjs has only status / voice for H3 so far)" : " (AI image per shot — runbook: CLAUDE.md → H1)"}`);
+log(`  build method: ${parsed.method}${parsed.method === "H2" ? " (puppet animation — runbook: CLAUDE.md → H2)" : parsed.method === "H3" ? " (3-D — docs/h3-architecture.md: run.mjs voice → compile → build → snapshot → render)" : " (AI image per shot — runbook: CLAUDE.md → H1)"}`);
 log(`  ${parsed.stats.words} words · ${parsed.stats.narration_lines} narration lines · ${parsed.stats.bars} situation bars`);
 if (parsed.parts?.length) log(`  ${parsed.parts.length} parts (shorts) · ${parsed.stats.cards} card line(s): ${parsed.parts.map((p) => `${p.n}:${p.words}w`).join(" ")}`);
 // combat levels (owner 2026-11-08, docs/script-agent-combat-level-prompt.md): every new script names the hero's fighting level

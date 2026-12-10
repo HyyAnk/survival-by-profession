@@ -5,7 +5,7 @@
 //   node pipeline/h3/compile-scene.mjs <ep> [--parts 1,2] [--scenes 1-4] [--out <dir>] [--estimated-ok] [--no-draft]
 //
 // Reads  <ep>/episode.json (ingest), <ep>/timeline.json + voice/voice.json + voice/narration.wav (voice FIRST — an estimated
-//        timeline STOPs unless --estimated-ok), the layout data (pipeline/h3/compile/layout.mjs: PROVISIONAL Đ3/Đ4 reader).
+//        timeline STOPs unless --estimated-ok), episode.json → h3 (Đ3 / Đ4 layout, % STAGE clauses, loadout, props, fortify — read by pipeline/h3/compile/layout.mjs).
 // Writes <out> (default <ep>/h3/):
 //   stages/sNN_<place>/  world.json (the set: zones, marks, doors, furniture, lamps by the hour, fortify of the day)
 //                        cast.json  (rig D from the script looks, hands from hands / loadout)
@@ -22,7 +22,7 @@ import { spawnSync } from "node:child_process";
 import { readJson, writeJson, ensureDir, parseArgs, episodeDir } from "../lib/common.mjs";
 import { castIds } from "../lib/script.mjs";
 import { placeOfBar, barPlace } from "../lib/atlas-sites.mjs";
-import { readLayouts, layoutFor, parseStage, propItems, handsFor, fortifyFor, words, placeKey, ALIGN } from "./compile/layout.mjs";
+import { bindEpisode, readLayouts, layoutFor, stageFor, propItems, handsFor, fortifyFor, zoneStateOn, words, placeKey, ALIGN } from "./compile/layout.mjs";
 import { buildSet } from "./compile/set.mjs";
 import { camGate } from "./cam-gate.mjs";
 import { castFromLook, groupCount, VERBS, COMBAT, NEGATED, STATE_CLIPS, ZOMBIE_STATE } from "./compile/lexicon.mjs";
@@ -48,8 +48,10 @@ const OUT = path.resolve(args.out || path.join(epDir, "h3"));
 const front = ep.front || {};
 const T = new Map(tl.entries.map((e) => [e.id, e]));
 const roster = castIds(front);
-const layouts = readLayouts(epDir, front);
-const props = propItems(front);
+// Đ3 / Đ4 data (ingest → episode.json → h3, pipeline/lib/layout.mjs); without it every place is a stand-in room
+if (!bindEpisode(ep)) console.log("[S3] no episode.json → h3 (the script uses no layout / loadout blocks): stand-in rooms, empty hands");
+const layouts = readLayouts();
+const props = propItems();
 const draftFights = !args["no-draft"];
 const NARR = path.join(epDir, "voice", "narration.wav");
 
@@ -204,21 +206,24 @@ async function compileStage(scene, idx, keepOnly = false) {
   const day = scene.bar.day ?? scene.bar.cold_day ?? 0;
   const hm = scene.bar.text.match(/\b(\d{1,2}):(\d{2})\b/);
   const hour = hm ? Number(hm[1]) + Number(hm[2]) / 60 : 12;
-  const layout = layoutFor(layouts, entry, bp);
+  const layout0 = layoutFor(layouts, entry, bp);
+  // zone states of the day (`then` changes): lost / held decide where the dead wander
+  const layout = layout0 && { ...layout0, zones: layout0.zones.map((z) => ({ ...z, state: zoneStateOn(placeName, z.id, day) || z.state })) };
+  for (const g of layout0?.gaps || []) gap(stage, g);
   if (!entry) gap(stage, { kind: "place", what: `bar "${bp}" matches no building_map entry` });
   // fortify: built on day D shows from the NEXT visit of the place (it is built during the scene that tells it)
-  const fortify = fortifyFor(front, placeName, day).filter((f) => f.day < day || visited.has(placeKey(placeName)));
+  const fortify = fortifyFor(placeName, day).filter((f) => f.day < day || visited.has(placeKey(placeName)));
   visited.add(placeKey(placeName));
   const set = buildSet(layout, { name: `${placeName} · ${scene.bar.text.split("·")[1]?.trim() || ""}`, hour, fortify });
   for (const g of set.gaps) gap(stage, g);
   const D = r3(scene.end - scene.start);
   const L = scene.lines.map((l) => ({ ...l, a: r3(l.t0 - scene.start), b: r3(l.t1 - scene.start) }));
-  const st = parseStage(scene.cast?.stage || "");
+  const st = stageFor(scene);
   const people = withHands(peopleOf(scene, stage), day, st.hands);
   const P = new Map(people.map((p) => [p.id, p]));
-  for (const raw of st.raw) gap(stage, { kind: "layout", what: `% STAGE token not by marks: "${raw}" (kept for the fight agent)` });
+  for (const raw of st.raw) gap(stage, { kind: "layout", what: `% STAGE part not by marks: "${raw}" (kept for the fight agent)` });
   const markOf = (mid) => {
-    const m = set.marks.get(mid);
+    const m = set.marks.get(mid) || set.marks.get(layout?.alias?.[mid]); // a zone off the set / outside = its door
     if (!m) gap(stage, { kind: "layout", what: `% STAGE mark "${mid}" is not in the layout` });
     return m;
   };
@@ -506,7 +511,7 @@ async function compileStage(scene, idx, keepOnly = false) {
       if (l.dialogue) continue;
       const sj = subjectOf(l, people);
       const shooter = sj && !sj.zombie ? sj : you;
-      const gun = /\b(fires?|shoots?|shot|drops?|goes still|down)\b/i.test(l.text) && /pistol|shotgun|carbine|rifle/.test(`${shooter.hands?.R}`);
+      const gun = /\b(fires?|shoots?|shot|drops?|goes still|down)\b/i.test(l.text) && /pistol|shotgun|carbine|rifle/.test(`${shooter.hands?.R} ${shooter.hands?.holster}`);
       const blow = /\b(baton|bat|axe|machete|crowbar|pipe)\b|\b(strikes?|clubs?|kicks?|punch(es)?)\b/i.test(l.text) && !/\bfires?\b/i.test(l.text);
       const melee = blow ? (people.find((p) => !p.zombie && new RegExp(`\\b${p.id}['’]s\\b`, "i").test(l.text)) || shooter) : shooter;
       if (/\b(lunges?|comes? at you|charges?|come through|comes? through)\b/i.test(l.text)) {
@@ -683,6 +688,7 @@ async function compileStage(scene, idx, keepOnly = false) {
     if (p.zombie) delete c.helmet;
     const h = p.hands || {};
     const items = [];
+    if (h.holster === "pistol") c.pistol = true; // on the belt: drawn on the first shot (holsterUntil)
     for (const [hand, itemId] of [["R", h.R], ["L", h.L]]) {
       if (!itemId) continue;
       if (itemId === "pistol") { c.pistol = true; continue; }
@@ -704,7 +710,7 @@ async function compileStage(scene, idx, keepOnly = false) {
     const a = { motion: { start: { pos: p.pos, yaw: p.yaw }, segs, ...(upper.length ? { upper } : {}), ...(t.look.length ? { look: t.look } : {}), ...(t.aim.length ? { aim: t.aim } : {}) } };
     const blink = { kind: "blink_or", expr: actorsCast[p.id].expr, blinkSeed: 1 + (people.indexOf(p) % 9) };
     a.exprTracks = p.zombie ? [{ t0: 0, t1: D, expr: "dead_snarl" }] : splitExpr(t.expr, D, blink);
-    if (p.id === "you" || /pistol/.test(`${p.hands?.R}`)) {
+    if (p.id === "you" || /pistol/.test(`${p.hands?.R} ${p.hands?.holster}`)) {
       const armedScene = zombies.length > 0;
       a.holsterUntil = !armedScene ? 9999 : (p.drawAt != null ? r3(p.drawAt) : 0);
     }
@@ -798,8 +804,12 @@ const results = [];
 function withHands(list, day, stageHands) {
   for (const p of list) {
     if (p.zombie) continue;
-    const h = handsFor(front, p.id, day);
-    if (p.id === "you") for (const x of stageHands) h[x.hand] = x.item === "shield" ? "riot_shield" : x.item;
+    const h = handsFor(p.id, day);
+    // `% STAGE · <item> right hand` wins for that scene (the loadout check already warned when it disagrees)
+    for (const x of stageHands.filter((x) => (x.who || "you") === p.id)) {
+      if (x.hand === "both") { h.R = x.item; h.L = null; h.both = true; } else h[x.hand] = x.item;
+      if (h.holster && (h.R === h.holster || h.L === h.holster)) delete h.holster;
+    }
     p.hands = h;
   }
   return list;
@@ -845,7 +855,7 @@ const md = [
   ...stages.flatMap((s) => s.todo.map((t) => `- ${s.id} ${t.t0.toFixed(1)}–${t.t1.toFixed(1)} s · **${t.kind}**${t.done_by ? ` (done by ${t.done_by})` : ""} · ${t.kind === "fight" ? t.lines.map((l) => l.id).join(", ") : t.what}`)),
   "", "## Gaps (like Đ6 needs: make these before or while building)", "",
   ...report.gaps.map((g) => `- [${g.kind}] ${g.what}${g.first ? ` (${g.first})` : ""}`),
-  "", "## Provisional Đ3/Đ4 fields read (align when the script format lands)", "", ...ALIGN.map((a) => `- ${a}`), "",
+  "", "## What the layout reader assumed (Đ3 / Đ4 name spots, never metres — pipeline/h3/compile/layout.mjs)", "", ...ALIGN.map((a) => `- ${a}`), "",
   "## Next", "", ...episodes.map((e) => `- \`node pipeline/run.mjs build ${ep.episode_id}\` → ${path.relative(epDir, e.dir)} (${e.places} place(s), ${e.duration.toFixed(1)} s)`),
 ].join("\n");
 fs.writeFileSync(path.join(OUT, "compile_report.md"), md + "\n");
