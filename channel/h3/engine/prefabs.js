@@ -101,6 +101,46 @@ const PREFAB_BUILDERS = {
     // from above (cutaway crane shots) reads as a cut wall instead of a stretched wall texture
     const capCol = sp.cap ?? (sp.size[1] >= 2 ? ctx.wallCap : null);
     const capMat = capCol != null ? new THREE.MeshBasicMaterial({ color: hexOrNum(capCol, 0x0e1013) }) : null;
+    // opt-in `openings: [{ x, y, w, h }]` (2026-12-10): window / door holes cut in ONE wall (x = the hole's centre along the
+    // wall from the wall's centre, y = its bottom above the wall's base). Box pieces round an opening leave a seam line
+    // (AO / ink) at every joint; one holed wall has none. uv runs 0..1 over the wall like a box face (the `tile` map fits).
+    if (Array.isArray(sp.openings) && sp.openings.length) {
+      const alongX = sp.size[0] >= sp.size[2], L = alongX ? sp.size[0] : sp.size[2], H = sp.size[1], D = alongX ? sp.size[2] : sp.size[0];
+      const shape = new THREE.Shape([new THREE.Vector2(-L / 2, -H / 2), new THREE.Vector2(L / 2, -H / 2), new THREE.Vector2(L / 2, H / 2), new THREE.Vector2(-L / 2, H / 2)]);
+      for (const o of sp.openings) {
+        const x0 = o.x - o.w / 2, x1 = o.x + o.w / 2, y0 = -H / 2 + o.y, y1 = y0 + o.h;
+        shape.holes.push(new THREE.Path([new THREE.Vector2(x0, y0), new THREE.Vector2(x0, y1), new THREE.Vector2(x1, y1), new THREE.Vector2(x1, y0)]));
+      }
+      const g = new THREE.ExtrudeGeometry(shape, { depth: D, bevelEnabled: false, steps: 1 });
+      g.translate(0, 0, -D / 2);
+      const pa = g.attributes.position, uv = g.attributes.uv;
+      for (let i = 0; i < pa.count; i++) uv.setXY(i, (pa.getX(i) + L / 2) / L, (pa.getY(i) + H / 2) / H);
+      if (!alongX) g.rotateY(Math.PI / 2);
+      g.computeVertexNormals();
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.position.set(sp.pos[0], sp.pos[1], sp.pos[2]);
+      mesh.castShadow = sp.cast ?? false;
+      mesh.receiveShadow = sp.receive ?? true;
+      ctx.scene.add(mesh);
+      if (sp.collider && sp.id) {
+        // the solid parts round each opening (left of the first, between, right of the last, under and over each)
+        const ops = [...sp.openings].sort((a, b) => a.x - b.x), part = (k, c, len, y0, h) => {
+          if (len <= 0.01 || h <= 0.01) return;
+          const pos = alongX ? [sp.pos[0] + c, sp.pos[1] - H / 2 + y0 + h / 2, sp.pos[2]] : [sp.pos[0], sp.pos[1] - H / 2 + y0 + h / 2, sp.pos[2] - c];
+          ctx.colliders.setBox(`${sp.id}:${k}`, pos, alongX ? [len, h, D] : [D, h, len], sp.collider);
+        };
+        let left = -L / 2;
+        ops.forEach((o, i) => {
+          const a = o.x - o.w / 2, b = o.x + o.w / 2;
+          part(`p${i}`, (left + a) / 2, a - left, 0, H);
+          part(`s${i}`, o.x, o.w, 0, o.y);
+          part(`h${i}`, o.x, o.w, o.y + o.h, H - o.y - o.h);
+          left = b;
+        });
+        part(`p${ops.length}`, (left + L / 2) / 2, L / 2 - left, 0, H);
+      }
+      return { mesh };
+    }
     const mesh = addBox(
       ctx.scene,
       sp.size[0],
@@ -161,7 +201,7 @@ const PREFAB_BUILDERS = {
       return k * k * (3 - 2 * k);
     };
 
-    const update = (t) => {
+    const update = (t, crowd = null) => {
       let ang = sp.baseAngle ?? -0.28;
       if (sp.openAnim) {
         const a = sp.openAnim;
@@ -169,7 +209,18 @@ const PREFAB_BUILDERS = {
         const ck = easeInOut((t - a.closeStart) / a.closeDur);
         ang = (a.baseAngle ?? -0.28) + ok * ((a.openAngle ?? -1.32) - (a.baseAngle ?? -0.28)) + ck * ((a.restAngle ?? -0.64) - (a.openAngle ?? -1.32));
       }
+      if (crowd) {
+        if (crowd.broken) {
+          const swing = Math.min(1, crowd.openAge / 0.48);
+          ang = (sp.baseAngle ?? 0) - alignX * (1 - Math.pow(1 - swing, 3)) * 1.48;
+        } else {
+          ang += alignX * (crowd.bow + crowd.rattle);
+        }
+      }
       piv.rotation.y = ang;
+      if (sp.collider || sp.crowdBreak) {
+        ctx.colliders.setDoor(sp.id || "hinged_door", [px, py, pz], w, h, th, ang, alignX);
+      }
     };
 
     return { group: piv, update };
@@ -318,6 +369,7 @@ const PREFAB_BUILDERS = {
     const [gx, gy, gz] = sp.pos;
     const g = new THREE.Group();
     g.position.set(gx, gy, gz);
+    if (sp.rotY) g.rotation.y = sp.rotY;
     ctx.scene.add(g);
 
     // Jamb
@@ -325,28 +377,32 @@ const PREFAB_BUILDERS = {
     addBox(g, 0.14, 2.40, 0.34, ctx.darkMetalMat, 1.15, 1.20, 0);
     addBox(g, 2.44, 0.14, 0.34, ctx.darkMetalMat, 0, 2.47, 0);
 
-    // Dark chamber behind doors
-    addBox(g, 3.2, 3.2, 0.2, ctx.darkInteriorMat, 0, 1.6, -1.3, { cast: false, receive: false });
-    addBox(g, 0.2, 3.2, 1.3, ctx.darkInteriorMat, -1.5, 1.6, -0.65, { cast: false, receive: false });
-    addBox(g, 0.2, 3.2, 1.3, ctx.darkInteriorMat, 1.5, 1.6, -0.65, { cast: false, receive: false });
+    // Dark chamber behind doors (skipped when openInterior: true reveals a real room behind)
+    if (!sp.openInterior) {
+      addBox(g, 3.2, 3.2, 0.2, ctx.darkInteriorMat, 0, 1.6, -1.3, { cast: false, receive: false });
+      addBox(g, 0.2, 3.2, 1.3, ctx.darkInteriorMat, -1.5, 1.6, -0.65, { cast: false, receive: false });
+      addBox(g, 0.2, 3.2, 1.3, ctx.darkInteriorMat, 1.5, 1.6, -0.65, { cast: false, receive: false });
+    }
 
     const glow = new THREE.PointLight(0x88b4b8, 2.2, 4.5);
     glow.position.set(0, 1.75, -0.65);
     g.add(glow);
 
     const silGroup = new THREE.Group();
-    const silMat = new THREE.MeshBasicMaterial({ color: 0x1b2426 });
-    for (let i = 0; i < 6; i++) {
-      const sg = new THREE.Group();
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), silMat);
-      head.position.y = 1.62;
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.72, 8), silMat);
-      body.position.y = 1.15;
-      sg.add(head, body);
-      sg.position.set(-0.8 + i * 0.32, 0, -0.35 - (i % 2) * 0.22);
-      silGroup.add(sg);
+    if (!sp.hideSilhouettes) {
+      const silMat = new THREE.MeshBasicMaterial({ color: 0x1b2426 });
+      for (let i = 0; i < 6; i++) {
+        const sg = new THREE.Group();
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), silMat);
+        head.position.y = 1.62;
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.72, 8), silMat);
+        body.position.y = 1.15;
+        sg.add(head, body);
+        sg.position.set(-0.8 + i * 0.32, 0, -0.35 - (i % 2) * 0.22);
+        silGroup.add(sg);
+      }
+      g.add(silGroup);
     }
-    g.add(silGroup);
 
     const leafMat = ctx.toonMat({ color: 0x62787c });
     const makeLeaf = (hingeX, dir) => {
@@ -378,7 +434,7 @@ const PREFAB_BUILDERS = {
     ctx.colliders.setBox(sp.id || "gym_doors", [gx, gy + 1.25, gz], [2.4, 2.5, 0.3], "solid");
 
     const booms = sp.booms || [];
-    const update = (t) => {
+    const update = (t, crowd = null) => {
       let boomK = 0;
       for (const bt of booms) {
         const age = t - bt;
@@ -386,11 +442,26 @@ const PREFAB_BUILDERS = {
           boomK = Math.max(boomK, Math.exp(-age * 6.5) * Math.abs(Math.cos(age * 24)));
         }
       }
-      leftPivot.rotation.y = -boomK * 0.14;
-      rightPivot.rotation.y = boomK * 0.14;
-      bolt.position.z = 0.09 + boomK * 0.04;
-      alarmLight.intensity = 0.8 + (Math.sin(t * 9.0) * 0.5 + 0.5) * (boomK > 0.05 ? 4.2 : 1.5);
-      lampMat.color.setHex(boomK > 0.1 ? 0xff5a42 : 0xc63224);
+      if (crowd?.broken) {
+        const swing = Math.min(1, crowd.openAge / 0.45);
+        const openA = (1 - Math.pow(1 - swing, 3)) * 1.48;
+        leftPivot.rotation.y = -openA;
+        rightPivot.rotation.y = openA;
+        bolt.visible = crowd.openAge < 0.35;
+        bolt.position.y = 1.18 - Math.pow(Math.max(0, crowd.openAge), 2) * 4.9;
+        bolt.position.z = 0.09 + crowd.openAge * 1.4;
+      } else {
+        const cBow = crowd ? crowd.bow + crowd.rattle : 0;
+        const k = Math.max(boomK * 0.14, cBow);
+        leftPivot.rotation.y = -k;
+        rightPivot.rotation.y = k;
+        bolt.visible = true;
+        bolt.position.y = 1.18;
+        bolt.position.z = 0.09 + Math.max(boomK * 0.04, cBow * 0.32);
+      }
+      const pressPulse = crowd?.pressure > 0 && !crowd?.broken ? Math.min(1, crowd.pressure / 5) : 0;
+      alarmLight.intensity = 0.8 + (Math.sin(t * 9.0) * 0.5 + 0.5) * (boomK > 0.05 || pressPulse > 0.3 ? 4.2 : 1.5);
+      lampMat.color.setHex(boomK > 0.1 || pressPulse > 0.4 ? 0xff5a42 : 0xc63224);
 
       silGroup.children.forEach((sg, idx) => {
         sg.position.z = -0.35 - (idx % 2) * 0.18 + Math.sin(t * 4.5 + idx * 1.4) * 0.09 + boomK * 0.12;
@@ -435,7 +506,7 @@ const PREFAB_BUILDERS = {
       leaf.add(win);
       addBox(leaf, 0.06, 0.22, 0.09, ctx.darkMetalMat, -0.36, -0.05, dir * 0.05);
 
-      const update = (t) => {
+      const update = (t, crowd = null) => {
         let ang = 0;
         const sw = sp.swing;
         if (sw) {
@@ -454,6 +525,10 @@ const PREFAB_BUILDERS = {
               : 0;
             ang = -(easeOut * 1.80 + rebound - slamJolt);
           }
+        }
+        if (crowd) {
+          if (crowd.broken) ang = -(1 - Math.pow(1 - Math.min(1, crowd.openAge / 0.45), 3)) * 1.7;
+          else ang -= (crowd.bow + crowd.rattle);
         }
         piv.rotation.y = ang;
         ctx.colliders.setDoor(sp.id || "cell_door", [piv.position.x, piv.position.y, piv.position.z], 1.04, 2.24, 0.10, ang, -1);
@@ -713,15 +788,16 @@ export function buildWorldPrefabs(ctx, prefabs = []) {
     if (!fn) throw new Error(`Unknown H3 prefab type: ${sp.type}`);
     const n0 = ctx.scene.children.length;
     const inst = fn(ctx, sp) || {};
+    inst.id = sp.id || sp.type;
     // what this prefab put into the scene (meshes, groups, its lights) — the cutaway hides / shows a prefab by it
     inst.objects = ctx.scene.children.slice(n0);
     // `showAt` / `hideAt` (seconds): the prefab is there only in that window (an object picked up, one put down)
     if (sp.showAt != null || sp.hideAt != null) {
       const own = inst.update;
-      inst.update = (t) => {
+      inst.update = (t, crowd) => {
         const on = (sp.showAt == null || t >= sp.showAt) && (sp.hideAt == null || t < sp.hideAt);
         for (const o of inst.objects) o.visible = on;
-        own?.(t);
+        own?.(t, crowd);
       };
     }
     built.push(inst);

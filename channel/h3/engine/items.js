@@ -32,7 +32,7 @@ export function makeItem(kit, id, { params = {}, pose = {}, lod = 0, toonGrad = 
   const it = buildItem(THREE, { mod, meta: mod.meta, palette: kit.palette, LIB: kit.LIB, toon, params, lod, pose });
   it.g.name = `item:${id}`;
   const anchors = Object.fromEntries((it.r.anchors || []).map((a) => [a.name, a]));
-  return { group: it.g, setJoint: it.setJoint, anchors, anchor: (n) => anchors[n] || null, meta: mod.meta, params: it.p, result: it.r };
+  return { group: it.g, setJoint: it.setJoint, part: it.part, anchors, anchor: (n) => anchors[n] || null, meta: mod.meta, params: it.p, result: it.r };
 }
 
 const FIST = { R: [0.012, -0.071, 0], L: [-0.012, -0.071, 0] };

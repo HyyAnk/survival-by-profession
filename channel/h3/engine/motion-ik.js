@@ -14,19 +14,19 @@ export const REF_LEG = 0.44;
 
 // Per rig look: leg share, head radius, body contact radii (how thick the body is where it can lie on the ground)
 const RIG_BUILD = {
+  // v2 = the reference skeleton the clips are authored on (no figure is built with it since 2026-12-10)
   v2: { legK: 1.0, headR: 0.175 * 1.11, chestR: 0.05, pelvisR: 0.045, limbR: 0.032, handR: 0.035, refTop: null },
-  v3a: { legK: 1.0, headR: 0.178 * 1.1, chestR: 0.045, pelvisR: 0.04, limbR: 0.03, handR: 0.033 },
-  v3b: { legK: 0.94, headR: 0.194 * 1.09, chestR: 0.06, pelvisR: 0.055, limbR: 0.04, handR: 0.046 },
-  v3c: { legK: 0.86, headR: 0.212 * 1.08, chestR: 0.1, pelvisR: 0.095, limbR: 0.05, handR: 0.056 },
   v3d: { legK: 0.9, headR: 0.215, chestR: 0.1, pelvisR: 0.098, limbR: 0.052, handR: 0.05 },
 };
 
 /**
  * Skeleton dimensions for a cast entry without building a figure (node tools, tests).
- * `rig` = cast "rig" ("a" | "b" | "c" | "d") or nothing for the default rig.
+ * `rig` = null for the clips' reference skeleton; anything else (a cast "rig" or nothing) = rig3 D, the only figure.
  */
 export function dimsForRig(rig, cfg = {}) {
-  const key = rig ? `v3${rig}` : "v2";
+  // null = the REFERENCE skeleton the clips are authored on (old rig v2 proportions — the clips' own `dimsForRig(null)`);
+  // anything else (a cast `rig`, or none) = the figure itself: rig3 D, the only H3 figure since 2026-12-10
+  const key = rig === null ? "v2" : "v3d";
   const B = RIG_BUILD[key] || RIG_BUILD.v2;
   const legLen = REF_LEG * B.legK;
   const s0 = -2 * (REF_LEG - legLen);
@@ -46,8 +46,8 @@ export function dimsForRig(rig, cfg = {}) {
 
 /** The same, read from a built figure (authoritative for the skeleton; radii from the rig look). */
 export function dimsFromFig(fig, cfg = {}) {
-  const key = fig.rig || "v2";
-  const B = RIG_BUILD[key] || RIG_BUILD.v2;
+  const key = "v3d";   // every built figure is rig3 D (fig.rig "v3d")
+  const B = RIG_BUILD.v3d;
   const stance = fig.pelvis.parent;
   const neckBase = fig.neck.parent === fig.upperChest ? fig.neck : fig.neck.parent;
   const legLen = -fig.kneeL.position.y;

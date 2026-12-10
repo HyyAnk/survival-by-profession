@@ -38,7 +38,8 @@ export function buildItem(THREE, { mod, meta, palette, LIB, toon, params = {}, l
     if (j.kind === 'slide') outer.position.addScaledVector(ax, v); else outer.quaternion.setFromAxisAngle(ax, (v * Math.PI) / 180);
   };
   for (const j of r.joints) setJoint(j.name, pose[j.name] ?? j.rest ?? 0);
-  return { g: root, r, p, setJoint };
+  // part(name) = the group of one joint (H3 F7: a bonnet or a door blown off a car is hidden here and flown as a copy)
+  return { g: root, r, p, setJoint, part: (name) => (outers.get(name) || {}).outer || null };
 }
 
 // anchors: grips magenta (arrow = handle axis toward the thumb, short green = toward the palm), points blue (arrow = dir)

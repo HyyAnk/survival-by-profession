@@ -184,60 +184,230 @@ export function build(k, p) {
   }
 
   if (piece === 'car') {
-    // a side-view body with a sloped nose and tail, a glass cabin under a coloured roof, round wheels with hubs,
-    // lamps, bumpers, mirrors. Nine vehicle kinds; x runs along the car, the front is at +x · dir.
+    // Sculpted street-parked vehicles: bevelled multi-station loft body with real recessed wheel wells,
+    // tumblehome glass greenhouse with A/B/C pillars, crowned roof, multi-part lamps/grille/bumpers,
+    // mirrors, handles, and 16-sided wheels with alloy rims. Nine kinds; x runs along car, front at +x * dir.
     const kind = k.pick(p.short ? ['sedan', 'sedan', 'hatch', 'wagon', 'suv', 'van', 'compact'] : ['sedan', 'sedan', 'hatch', 'wagon', 'suv', 'pickup', 'van', 'compact', 'truck'], 'vehicle'),   // p.short: only what fits a 5 m bay
       col = k.pick(CAR), dir = k.chance(0.5) ? 1 : -1;
-    const taxi = kind === 'sedan' && k.chance(0.15), rack = (kind === 'wagon' || kind === 'suv') && k.chance(0.5), boxCol = k.pick(['car_3', 'car_10', 'car_7', 'car_2']), near = k.lod === 0;
+    const taxi = kind === 'sedan' && k.chance(0.15), rack = (kind === 'wagon' || kind === 'suv') && k.chance(0.5),
+      rollbar = kind === 'pickup' && k.chance(0.4), boxCol = k.pick(['car_3', 'car_10', 'car_7', 'car_2']), near = k.lod === 0;
     const T = {
-      sedan: { L: 4.5, W: 1.8, belt: 0.86, H: 1.42, r: 0.32, cab: [-0.30, 0.20, -0.17, 0.08] }, hatch: { L: 3.9, W: 1.75, belt: 0.88, H: 1.45, r: 0.31, cab: [-0.47, 0.20, -0.40, 0.06] },
-      compact: { L: 3.4, W: 1.62, belt: 0.86, H: 1.48, r: 0.29, cab: [-0.46, 0.24, -0.36, 0.10] }, wagon: { L: 4.7, W: 1.8, belt: 0.88, H: 1.46, r: 0.32, cab: [-0.47, 0.20, -0.43, 0.07] },
-      suv: { L: 4.6, W: 1.9, belt: 1.02, H: 1.74, r: 0.38, cab: [-0.47, 0.19, -0.43, 0.08] }, pickup: { L: 5.3, W: 1.9, belt: 1.0, H: 1.7, r: 0.38, cab: [-0.06, 0.22, -0.03, 0.11] },
-      van: { L: 5.0, W: 1.95, belt: 1.05, H: 1.98, r: 0.34, cab: [-0.49, 0.36, -0.485, 0.24], panel: true }, truck: { L: 6.2, W: 2.1, belt: 0.98, H: 1.95, r: 0.4, cab: [0.2, 0.42, 0.21, 0.32] },
+      sedan:   { L: 4.55, W: 1.80, belt: 0.86, H: 1.44, r: 0.32, cab: [-0.31, 0.21, -0.17, 0.08], hoodDrop: 0.14, tailDrop: 0.04, tumble: 0.26 },
+      hatch:   { L: 3.98, W: 1.76, belt: 0.87, H: 1.47, r: 0.31, cab: [-0.46, 0.21, -0.37, 0.07], hoodDrop: 0.14, tailDrop: 0.03, tumble: 0.24 },
+      compact: { L: 3.48, W: 1.64, belt: 0.85, H: 1.48, r: 0.29, cab: [-0.45, 0.24, -0.35, 0.09], hoodDrop: 0.14, tailDrop: 0.03, tumble: 0.22 },
+      wagon:   { L: 4.72, W: 1.80, belt: 0.87, H: 1.49, r: 0.32, cab: [-0.46, 0.20, -0.40, 0.07], hoodDrop: 0.13, tailDrop: 0.03, tumble: 0.22 },
+      suv:     { L: 4.68, W: 1.90, belt: 1.00, H: 1.74, r: 0.38, cab: [-0.46, 0.19, -0.40, 0.07], hoodDrop: 0.12, tailDrop: 0.02, tumble: 0.20 },
+      pickup:  { L: 5.28, W: 1.90, belt: 0.99, H: 1.72, r: 0.38, cab: [-0.05, 0.22, -0.02, 0.10], hoodDrop: 0.11, tailDrop: 0.02, tumble: 0.20 },
+      van:     { L: 5.05, W: 1.94, belt: 1.02, H: 1.98, r: 0.34, cab: [-0.48, 0.36, -0.46, 0.24], hoodDrop: 0.18, tailDrop: 0.02, tumble: 0.16, panel: true },
+      truck:   { L: 6.20, W: 2.08, belt: 0.98, H: 1.96, r: 0.40, cab: [ 0.20, 0.42,  0.22, 0.32], hoodDrop: 0.16, tailDrop: 0.02, tumble: 0.15 },
     }[kind];
-    const { L, W, belt, H, r } = T, g = r * 0.62, X = (x) => x * dir, paint = taxi ? 'car_5' : col;
-    const [rb, fb, rt, ft] = T.cab.map((f) => f * L), zs = (W - 0.16) / 2;
-    k.profile([0, 0, 0], [[-L / 2, g + 0.22], [-L / 2 + 0.16, g], [L / 2 - 0.16, g], [L / 2, g + 0.22], [L / 2 - 0.03, belt - 0.2], [fb + 0.05, belt], [-L / 2 + 0.35, belt], [-L / 2 + 0.02, belt - 0.14]].map(([x, y]) => [X(x), y]), W, paint, { lod: 1, name: 'body' });
-    k.profile([0, 0, 0], [[rb, belt - 0.02], [fb, belt - 0.02], [ft, H - 0.06], [rt, H - 0.06]].map(([x, y]) => [X(x), y]), W - 0.16, T.panel ? paint : 'glass_dark', { lod: 1, name: 'cabin' });
-    k.profile([0, 0, 0], [[rt - 0.04, H - 0.06], [ft + 0.04, H - 0.06], [ft - 0.06, H], [rt + 0.06, H]].map(([x, y]) => [X(x), y]), W - 0.14, paint, { lod: 1, name: 'roof' });
-    if (T.panel) {                                        // a panel van: only the windscreen and the cab windows are glass
-      k.profile([0, 0, 0], [[fb + 0.045, belt + 0.04], [ft + 0.045, H - 0.1], [ft, H - 0.1], [fb, belt + 0.04]].map(([x, y]) => [X(x), y]), W - 0.4, 'glass_dark', { lod: 1, name: 'windscreen' });
-      for (const z of [-1, 1]) k.box([X(ft - 0.55), belt + 0.2, z * (zs + 0.012)], [0.8, 0.5, 0.03], 'glass_dark', { lod: 1, ...O });
-    } else if (near) {                                    // pillars over the glass
-      for (const z of [-1, 1]) {
-        k.limb([X(fb), belt, z * zs], [X(ft), H - 0.04, z * zs], 0.04, paint, { seg: 5, lod: 0, caps: false });
-        k.limb([X(rb), belt, z * zs], [X(rt), H - 0.04, z * zs], 0.045, paint, { seg: 5, lod: 0, caps: false });
-        if (rt - ft < -1.3) k.limb([X((rb + fb) / 2 - 0.1), belt, z * zs], [X((rt + ft) / 2 - 0.1), H - 0.04, z * zs], 0.035, paint, { seg: 5, lod: 0, caps: false });
+    const { L, W, belt, H, r, hoodDrop, tailDrop, tumble } = T, g = r * 0.58, X = (x) => x * dir, paint = taxi ? 'car_5' : col;
+    const [rb, fb, rt, ft] = T.cab.map((f) => f * L);
+    const axF = kind === 'truck' ? L / 2 - 0.88 : L / 2 - (kind === 'compact' ? 0.68 : 0.84);
+    const axR = kind === 'truck' ? -L / 2 + 1.45 : -L / 2 + (kind === 'compact' ? 0.66 : 0.84);
+    const isOffroad = kind === 'suv' || kind === 'pickup' || kind === 'truck';
+    const trimCol = isOffroad ? 'metal_dark' : paint;
+
+    // Helper: body upper height and lateral width taper at longitudinal position x (in unflipped car coords)
+    const bodyAt = (x) => {
+      let yTop = belt, wScale = 1.0;
+      if (x > fb) {
+        const t = Math.min(1, (x - fb) / (L / 2 - fb));
+        yTop = belt - hoodDrop * (t * t * 0.55 + t * 0.45);
+        wScale = t > 0.68 ? 1.0 - 0.11 * ((t - 0.68) / 0.32) : 1.0 - 0.02 * t;
+      } else if (x < rb) {
+        const t = Math.min(1, (rb - x) / (rb + L / 2));
+        yTop = belt - tailDrop * t;
+        wScale = t > 0.65 ? 1.0 - 0.08 * ((t - 0.65) / 0.35) : 1.0;
       }
-    }
-    if (kind === 'pickup') {                              // an open bed behind the cab
-      const b0 = -L / 2 + 0.1, b1 = rb - 0.08, bl = b1 - b0;
-      for (const z of [-1, 1]) k.box([X((b0 + b1) / 2), belt - 0.02, z * (W / 2 - 0.06)], [bl, 0.3, 0.08], paint, { lod: 1, ...O });
-      k.box([X(b0 + 0.04), belt - 0.02, 0], [0.08, 0.3, W - 0.26], paint, { lod: 1, ...O });
-      if (near) k.box([X((b0 + b1) / 2), belt, 0], [bl - 0.2, 0.03, W - 0.3], 'metal_dark', { lod: 0, ...O });
-    }
-    if (kind === 'truck') k.box([X((-L / 2 + 0.06 + rb - 0.12) / 2), belt - 0.02, 0], [rb - 0.12 + L / 2 - 0.06, 1.95, W + 0.08], boxCol, { lod: 1, ...O, name: 'cargo box' });
-    // wheels: round, with a bright hub when the camera is close
-    const axles = [L / 2 - 0.85, kind === 'truck' ? -L / 2 + 1.45 : -L / 2 + 0.85], zw = W / 2 - 0.11;
-    for (const ax of axles) {
-      if (near) for (const z of [-1, 1]) {
-        k.limb([X(ax), r, z * (zw - 0.12)], [X(ax), r, z * (zw + 0.13)], r, 'tire', { seg: 12, lod: 0 });
-        k.limb([X(ax), r, z * (zw + 0.13)], [X(ax), r, z * (zw + 0.15)], r * 0.56, 'chrome', { seg: 8, lod: 0 });
-      } else k.limb([X(ax), r, -(zw + 0.13)], [X(ax), r, zw + 0.13], r, 'tire', { seg: 8, lod: 1 });
-    }
+      return { yTop, wScale };
+    };
+
+    // ---- 1. Sculpted lower body (near: 9-station loft with recessed wheel wells & bevelled shoulders; mid: 4-station loft) ----
+    const archTop = r * 2.12;
+    const bodySection = (x, archCut, endPinch) => {
+      const { yTop, wScale } = bodyAt(x);
+      const hw = (W / 2) * wScale, inZ = Math.min(hw * 0.68, Math.max(0.28, hw - 0.26));
+      const yG = endPinch ? g + 0.05 : g;
+      const yOutBot = archCut > 0 ? Math.min(yTop - 0.09, g + archCut * (archTop - g)) : (endPinch ? g + 0.09 : g + 0.03);
+      const yMid = Math.max(yOutBot + 0.04, yTop - 0.24);
+      const ySh = yTop - 0.05;
+      const yCr = endPinch ? yTop + 0.01 : yTop + 0.026;
+      const botW = endPinch ? hw * 0.88 : hw * 0.92;
+      return [
+        [ inZ, yG], [ botW, yOutBot], [ hw, yMid], [ hw * 0.92, ySh], [ hw * 0.42, yCr],
+        [-hw * 0.42, yCr], [-hw * 0.92, ySh], [-hw, yMid], [-botW, yOutBot], [-inZ, yG],
+      ];
+    };
+
     if (near) {
-      const fx = X(L / 2 - 0.02), bx = X(-L / 2 + 0.02);
+      const st = [
+        [-L / 2, 0, true],
+        [axR - r * 1.04, 0, false], [axR, 1.0, false], [axR + r * 1.04, 0, false],
+        [axF - r * 1.04, 0, false], [axF, 1.0, false], [axF + r * 1.04, 0, false],
+        [L / 2 - 0.16, 0, false], [L / 2, 0, true],
+      ];
+      k.loft(st.map(([x]) => [X(x), 0, 0]), (i) => bodySection(st[i][0], st[i][1], st[i][2]), paint, { lod: 0, lodOnly: 0, name: 'body' });
+    } else {
+      const st = [[-L / 2, true], [rb, false], [fb, false], [L / 2, true]];
+      k.loft(st.map(([x]) => [X(x), 0, 0]), (i) => {
+        const { yTop, wScale } = bodyAt(st[i][0]), hw = (W / 2) * wScale, end = st[i][1];
+        const yBot = end ? g + 0.08 : g + 0.02, ySh = yTop - 0.05;
+        return [[hw * 0.90, yBot], [hw, yTop - 0.20], [hw * 0.86, ySh], [-hw * 0.86, ySh], [-hw, yTop - 0.20], [-hw * 0.90, yBot]];
+      }, paint, { lod: 1, lodOnly: 1, name: 'body' });
+    }
+
+    // ---- 2. Tapered cabin (tumblehome greenhouse) & crowned roof ----
+    const hwCabBot = W * 0.435, hwCabTop = Math.max(0.45, hwCabBot - tumble * 0.5);
+    const cabMat = T.panel ? paint : 'glass_dark';
+    const cabStations = [
+      { x: rb, hw: hwCabBot, y0: belt - 0.015, y1: belt + 0.03 },
+      { x: rt, hw: hwCabTop, y0: belt - 0.015, y1: H - 0.055 },
+      { x: ft, hw: hwCabTop, y0: belt - 0.015, y1: H - 0.055 },
+      { x: fb, hw: hwCabBot, y0: belt - 0.015, y1: belt + 0.03 },
+    ];
+    k.loft(
+      cabStations.map((s) => [X(s.x), 0, 0]),
+      (i) => {
+        const s = cabStations[i];
+        return [[s.hw, s.y0], [s.hw * 0.96, s.y1], [-s.hw * 0.96, s.y1], [-s.hw, s.y0]];
+      },
+      cabMat, { lod: 1, name: 'cabin' }
+    );
+
+    // Crowned, bevelled roof cap (near: 4-pt tapered loft; mid: low box)
+    const rLen = ft - rt, rMid = (rt + ft) / 2, hwR = hwCabTop + 0.02;
+    if (near) {
+      k.loft(
+        [[X(rt - 0.03), 0, 0], [X(ft + 0.03), 0, 0]],
+        () => [[hwR, H - 0.06], [hwR * 0.84, H], [-hwR * 0.84, H], [-hwR, H - 0.06]],
+        paint, { lod: 0, lodOnly: 0, name: 'roof' }
+      );
+    } else {
+      k.box([X(rMid), H - 0.06, 0], [rLen + 0.06, 0.055, hwR * 2], paint, { lod: 1, lodOnly: 1, skip: ['-y'], name: 'roof' });
+    }
+
+    // Panel van windscreen + angled cab door windows
+    if (T.panel) {
+      const wsSt = [
+        [ft - 0.01, hwCabTop * 0.84, H - 0.11],
+        [fb - 0.01, hwCabBot * 0.86, belt + 0.05],
+        [fb + 0.025, hwCabBot * 0.84, belt + 0.03],
+      ];
+      k.loft(
+        wsSt.map(([x]) => [X(x), 0, 0]),
+        (i) => { const [, hw, y] = wsSt[i]; return [[hw, y - 0.03], [hw, y], [-hw, y], [-hw, y - 0.03]]; },
+        'glass_dark', { lod: 1, name: 'windscreen' }
+      );
       for (const z of [-1, 1]) {
-        k.box([fx, belt - 0.4, z * (W / 2 - 0.32)], [0.07, 0.15, 0.36], 'lamp_glow', { lod: 0, ...O, name: 'headlight' });
-        k.box([bx, belt - 0.34, z * (W / 2 - 0.26)], [0.06, 0.14, 0.3], 'tail', { lod: 0, ...O, name: 'tail light' });
-        k.box([X(fb - 0.12), belt + 0.03, z * (W / 2 + 0.05)], [0.13, 0.1, 0.16], paint, { lod: 0, ...O, name: 'mirror' });
+        k.box([X(ft - 0.52), belt + 0.16, z * (hwCabBot - 0.015)], [0.84, 0.50, 0.04], 'glass_dark', { lod: 1, skip: [z > 0 ? '-z' : '+z'], ...O, name: 'cab window' });
+        if (near) {
+          k.box([X((rb + ft - 0.98) / 2), belt + 0.38, z * (hwCabTop + 0.065)], [Math.max(0.6, ft - 0.98 - rb - 0.3), 0.32, 0.03], paint, { lod: 0, skip: [z > 0 ? '-z' : '+z'], ...O });
+        }
       }
-      k.box([fx, belt - 0.43, 0], [0.05, 0.17, W * 0.42], 'metal_dark', { lod: 0, ...O, name: 'grille' });
-      k.box([X(L / 2 - 0.04), g + 0.06, 0], [0.13, 0.15, W - 0.06], kind === 'pickup' || kind === 'truck' ? 'chrome' : 'metal_dark', { lod: 0, ...O, name: 'front bumper' });
-      k.box([X(-L / 2 + 0.04), g + 0.06, 0], [0.13, 0.15, W - 0.06], 'metal_dark', { lod: 0, ...O, name: 'rear bumper' });
-      k.box([X(-L / 2 + 0.005), g + 0.3, 0], [0.03, 0.12, 0.44], 'sign', { lod: 0, ...O, name: 'plate' });
-      if (taxi) k.box([X((rt + ft) / 2), H, 0], [0.34, 0.13, 0.2], 'lamp_glow', { lod: 0, ...O, name: 'taxi light' });
-      if (rack) { for (const z of [-1, 1]) k.limb([X(rt + 0.2), H + 0.07, z * (zs - 0.12)], [X(ft - 0.2), H + 0.07, z * (zs - 0.12)], 0.022, 'metal_dark', { seg: 4, lod: 0 }); for (const x of [rt + 0.4, ft - 0.4]) k.limb([X(x), H + 0.07, -zs + 0.08], [X(x), H + 0.07, zs - 0.08], 0.022, 'metal_dark', { seg: 4, lod: 0 }); }
+    } else if (near) {
+      // A, B, C pillars following exact tumblehome slope
+      for (const z of [-1, 1]) {
+        k.limb([X(fb - 0.02), belt + 0.01, z * hwCabBot], [X(ft + 0.01), H - 0.055, z * hwCabTop], 0.038, paint, { seg: 4, lod: 0, caps: false });
+        k.limb([X(rb + 0.02), belt + 0.01, z * hwCabBot], [X(rt - 0.01), H - 0.055, z * hwCabTop], 0.044, paint, { seg: 4, lod: 0, caps: false });
+        if (rLen > 1.15) {
+          const bx0 = (rb + fb) / 2 - 0.06, bx1 = (rt + ft) / 2 - 0.04;
+          k.limb([X(bx0), belt + 0.01, z * hwCabBot], [X(bx1), H - 0.055, z * hwCabTop], 0.032, 'metal_dark', { seg: 4, lod: 0, caps: false });
+        }
+      }
+    }
+
+    // ---- 3. Pickup open bed / Box truck cargo box ----
+    if (kind === 'pickup') {
+      const b0 = -L / 2 + 0.14, b1 = rb - 0.04, bl = b1 - b0, bc = (b0 + b1) / 2;
+      k.box([X((b0 + 0.11 + b1) / 2), belt - 0.02, 0], [bl - 0.11, 0.05, W - 0.34], 'metal_dark', { lod: 1, ...O, name: 'bed floor' });
+      for (const z of [-1, 1]) {
+        k.box([X(bc), belt, z * (W / 2 - 0.09)], [bl, 0.26, 0.09], paint, { lod: 1, ...O, name: 'bed wall' });
+        if (near) k.box([X(bc), belt + 0.26, z * (W / 2 - 0.09)], [bl, 0.03, 0.10], 'metal_dark', { lod: 0, ...O });
+      }
+      k.box([X(b0 + 0.05), belt, 0], [0.09, 0.26, W - 0.28], paint, { lod: 1, ...O, name: 'tailgate' });
+      if (rollbar && near) {
+        for (const z of [-1, 1]) k.limb([X(b1 - 0.16), belt + 0.25, z * (W / 2 - 0.16)], [X(b1 - 0.36), H - 0.06, z * (W / 2 - 0.24)], 0.032, 'chrome', { seg: 6, lod: 0 });
+        k.limb([X(b1 - 0.36), H - 0.06, -(W / 2 - 0.24)], [X(b1 - 0.36), H - 0.06, W / 2 - 0.24], 0.032, 'chrome', { seg: 6, lod: 0 });
+      }
+    }
+    if (kind === 'truck') {
+      const c0 = -L / 2 + 0.08, c1 = rb - 0.12, cl = c1 - c0, cc = (c0 + c1) / 2, cH = 1.98, cW = W + 0.08;
+      k.box([X(cc), belt - 0.02, 0], [cl, cH, cW], boxCol, { lod: 1, ...O, name: 'cargo box' });
+      // Cab aero roof fairing + cargo box edge rails & rear roll-up door ribs
+      k.loft(
+        [[X(rt - 0.04), 0, 0], [X(ft + 0.04), 0, 0]],
+        (i) => i === 0
+          ? [[hwCabTop, H - 0.04], [hwCabTop * 0.9, H + 0.42], [-hwCabTop * 0.9, H + 0.42], [-hwCabTop, H - 0.04]]
+          : [[hwCabTop, H - 0.04], [hwCabTop * 0.9, H + 0.04], [-hwCabTop * 0.9, H + 0.04], [-hwCabTop, H - 0.04]],
+        paint, { lod: 1, name: 'cab fairing' }
+      );
+      if (near) {
+        for (const z of [-1, 1]) {
+          k.box([X(cc), belt + cH - 0.05, z * (cW / 2 + 0.005)], [cl + 0.03, 0.06, 0.04], 'metal', { lod: 0, ...O });
+          k.box([X(cc), belt + 0.04, z * (cW / 2 + 0.005)], [cl + 0.03, 0.06, 0.04], 'metal', { lod: 0, ...O });
+          k.box([X(axR - r * 0.95), g, z * (W / 2 - 0.12)], [0.04, 0.34, 0.24], 'tire', { lod: 0, ...O });
+        }
+        k.box([X(c0 - 0.015), belt + 0.12, 0], [0.03, cH - 0.24, cW - 0.28], 'metal_dark', { lod: 0, ...O, name: 'roll door' });
+        k.box([X(c0 - 0.06), g + 0.16, 0], [0.16, 0.10, cW - 0.16], 'metal_dark', { lod: 0, ...O, name: 'rear step' });
+      }
+    }
+
+    // ---- 4. Wheels (near: 10-sided smooth tire + 8-sided alloy rim; mid: 6-sided axle) ----
+    const zw = W / 2 - 0.14;
+    for (const ax of [axF, axR]) {
+      if (near) {
+        for (const z of [-1, 1]) {
+          k.limb([X(ax), r, z * (zw - 0.10)], [X(ax), r, z * (zw + 0.105)], r, 'tire', { seg: 10, lod: 0 });
+          k.limb([X(ax), r, z * (zw + 0.09)], [X(ax), r, z * (zw + 0.125)], r * 0.56, 'chrome', { seg: 8, lod: 0 });
+        }
+      } else {
+        k.limb([X(ax), r, -(zw + 0.12)], [X(ax), r, zw + 0.12], r, 'tire', { seg: 6, lod: 1 });
+      }
+    }
+
+    // ---- 5. Front & rear automotive trim, lights, bumpers, mirrors, handles, exhaust (near) ----
+    if (near) {
+      const fBody = bodyAt(L / 2 - 0.12), rBody = bodyAt(-L / 2 + 0.12);
+      const fx = X(L / 2 - 0.025), bx = X(-L / 2 + 0.025);
+      const fBack = dir > 0 ? '-x' : '+x', rBack = dir > 0 ? '+x' : '-x';
+      const fFront = dir > 0 ? '+x' : '-x', rFront = dir > 0 ? '-x' : '+x';
+      const fW = W * fBody.wScale, rW = W * rBody.wScale;
+      const headY = fBody.yTop - 0.21, tailY = rBody.yTop - 0.20;
+
+      // Sculpted front & rear bumpers
+      k.box([X(L / 2 - 0.025), g + 0.07, 0], [0.14, 0.14, fW - 0.04], kind === 'pickup' || kind === 'truck' ? 'chrome' : 'metal_dark', { lod: 0, skip: [fBack, '-y'], ...O, name: 'front bumper' });
+      if (kind !== 'truck') k.box([X(-L / 2 + 0.025), g + 0.07, 0], [0.14, 0.14, rW - 0.04], kind === 'pickup' ? 'chrome' : 'metal_dark', { lod: 0, skip: [rBack, '-y'], ...O, name: 'rear bumper' });
+
+      // Grille surround + central bright bar
+      k.box([fx, headY - 0.02, 0], [0.05, 0.15, fW * 0.40], 'metal_dark', { lod: 0, faces: [fFront, '+y', '+z', '-z'], ...O, name: 'grille' });
+      k.box([X(L / 2 + 0.005), headY + 0.035, 0], [0.025, 0.03, fW * 0.34], 'chrome', { lod: 0, faces: [fFront], ...O, name: 'grille bar' });
+
+      for (const z of [-1, 1]) {
+        const zOut = z > 0 ? '+z' : '-z';
+        // Headlight & taillight (crisp lenses with corner side wrap)
+        k.box([fx, headY + 0.01, z * (fW / 2 - 0.24)], [0.05, 0.12, 0.28], 'lamp_glow', { lod: 0, faces: [fFront, '+y', '-y', zOut], ...O, name: 'headlight' });
+        k.box([bx, tailY + 0.01, z * (rW / 2 - 0.22)], [0.05, 0.12, 0.26], 'tail', { lod: 0, faces: [rFront, '+y', '-y', zOut], ...O, name: 'tail light' });
+
+        // Side-view mirror
+        k.box([X(fb - 0.10), belt + 0.03, z * (W / 2 + 0.055)], [0.11, 0.085, 0.14], paint, { lod: 0, skip: ['-y'], ...O, name: 'mirror' });
+
+        // Door handle (front)
+        k.box([X(fb - 0.38), belt - 0.11, z * (W / 2 - 0.01)], [0.15, 0.03, 0.035], 'metal_dark', { lod: 0, faces: [zOut, '+y'], ...O, name: 'door handle' });
+      }
+
+      // Rear license plate & exhaust pipe
+      k.box([X(-L / 2 - 0.005), g + 0.28, 0], [0.025, 0.11, 0.42], 'sign', { lod: 0, faces: [rFront], ...O, name: 'plate' });
+      k.limb([X(-L / 2 + 0.20), g + 0.03, -rW * 0.28], [X(-L / 2 - 0.04), g + 0.03, -rW * 0.28], 0.03, 'chrome', { seg: 6, lod: 0 });
+
+      if (taxi) {
+        k.box([X(rMid), H + 0.01, 0], [0.34, 0.11, 0.20], 'lamp_glow', { lod: 0, skip: ['-y'], ...O, name: 'taxi light' });
+      }
+      if (rack) {
+        const zs = hwCabTop - 0.06;
+        for (const z of [-1, 1]) k.limb([X(rt + 0.18), H + 0.065, z * zs], [X(ft - 0.18), H + 0.065, z * zs], 0.022, 'metal_dark', { seg: 4, lod: 0 });
+        for (const x of [rt + 0.4, ft - 0.4]) k.limb([X(x), H + 0.065, -zs], [X(x), H + 0.065, zs], 0.022, 'metal_dark', { seg: 4, lod: 0 });
+      }
     }
     return;
   }

@@ -635,7 +635,206 @@ const takeFrom = {
   ],
 };
 
+// ===================================================================================================================
+// Smoke and gas (FX cluster 2, docs/h3-fx-roadmap.md F2, 2026-12-10) — motion-track.js lays cover_mouth + cough on the
+// living whose head is in thick smoke by itself (fx-expand.js smokeAreas); they can also be put by hand.
+// ===================================================================================================================
+// the right forearm (the sleeve) across the nose and mouth, the elbow up and out in front, the head bowed a little
+// (layer `mask: "armR"`: the left arm keeps swinging with the gait; with the cough below on top)
+const coverKey = (k) => ({ ...armTo("R", [0.03 + k, 0.41 + k, 0.22], [-1, 0.55, 0.7]), wristR: [0.15, -0.3, -0.1] });
+const coverMouth = {
+  name: "cover_mouth", label: "Che mũi miệng bằng tay áo (lớp tay phải)", kind: "pose", dur: 2.2, mask: "armR", expr: "grim", hands: { R: "grip" },
+  base: { ...STAND, headRot: [0.14, 0, 0], ...coverKey(0) },
+  keys: [
+    { u: 0, pose: coverKey(0) },
+    { u: 0.5, ease: "inOut", pose: coverKey(0.006) },
+  ],
+};
+// a cough (ADDITIVE, `motion.add: [{ t0, t1, clip: "cough", mask: "torso" }]`): two sharp jerks of the chest and head
+// forward, the shoulders hunching, then a breath — every 1.6 s
+// (the head jerks with the chest, hardly on its own: a sleeve held over the mouth stays over it)
+const coughJerk = (k) => ({ upChestRot: [0.17 * k, 0, 0], lowSpineRot: [0.07 * k, 0, 0], headRot: [0.05 * k, 0, 0], shL: [0, 0, -0.05 * k], shR: [0, 0, 0.05 * k] });
+const cough = {
+  name: "cough", label: "Ho sặc (lớp cộng)", kind: "additive", dur: 1.6, mask: "torso",
+  events: [{ u: 0.08, name: "cough" }, { u: 0.33, name: "cough" }],
+  keys: [
+    { u: 0, ease: "out", pose: coughJerk(0) },
+    { u: 0.08, ease: "inOut", pose: coughJerk(1) },
+    { u: 0.2, ease: "inOut", pose: coughJerk(-0.12) },
+    { u: 0.33, ease: "inOut", pose: coughJerk(0.85) },
+    { u: 0.48, ease: "inOut", pose: coughJerk(-0.1) },
+    { u: 0.75, ease: "inOut", pose: coughJerk(0) },
+  ],
+};
+// bent over coughing (tear gas, thick smoke): the left hand on the knee, the right fist at the mouth, the chest heaving
+const coughBentKey = (c) => {
+  const b = body([0, 0.8 - c * 0.02, -0.12], [0.42, 0, 0], [0.2 + c * 0.6, 0, 0], [0.16 + c, 0, 0], [-0.3 + c * 0.5, 0, 0], KNEE_FEET, 0.2);
+  const F = fkD(b);
+  const k = F.knLP, h = F.hipLP, pk = k.clone().lerp(h, 0.2);
+  // (the head sphere's centre is ~0.2 above headP; the mouth on its front, a little below the middle)
+  const mouth = new THREE.Vector3(0, 0.05, 0.24).applyQuaternion(F.headQ).add(F.headP);
+  return { ...b, ...armAt(b, "L", [pk.x + 0.02, pk.y + 0.035, pk.z + 0.04], [1, 0.2, -0.6]), ...armAt(b, "R", [mouth.x + 0.04, mouth.y - 0.05, mouth.z + 0.06], [-1, -0.6, 0.2]), wristL: [0.5, 0, 0], wristR: [0.2, -0.4, 0] };
+};
+const coughBent = {
+  name: "cough_bent", label: "Cúi gập người ho", kind: "pose", dur: 1.8, base: coughBentKey(0), contacts: BOTH, expr: "grim", hands: { L: "flat", R: "grip" },
+  events: [{ u: 0.1, name: "cough" }, { u: 0.35, name: "cough" }, { u: 0.6, name: "cough" }],
+  keys: [
+    { u: 0, ease: "inOut", pose: coughBentKey(0) },
+    { u: 0.1, ease: "inOut", pose: coughBentKey(0.14) },
+    { u: 0.22, ease: "inOut", pose: coughBentKey(0) },
+    { u: 0.35, ease: "inOut", pose: coughBentKey(0.12) },
+    { u: 0.47, ease: "inOut", pose: coughBentKey(0) },
+    { u: 0.6, ease: "inOut", pose: coughBentKey(0.1) },
+    { u: 0.78, ease: "inOut", pose: coughBentKey(-0.02) },
+  ],
+};
+
+// ===================================================================================================================
+// Water vs fire (FX Phase F8, docs/h3-fx-roadmap.md §10): extinguisher, fire hose, douse (water / dirt / stomp / blanket)
+// ===================================================================================================================
+const EXT_FEET = { L: [0.16, AH, 0.08], R: [-0.16, AH, -0.16] };
+const extSprayKey = (aimY, sweep) => {
+  const b = body([0, 0.83, -0.02], [0.06, -0.1, 0], [0.08, 0.04, 0], [0.1, 0.06 + sweep, 0], [-0.14, 0.02 - sweep * 0.4, 0], EXT_FEET, 0.16);
+  return {
+    ...b,
+    ...armTo("R", [-0.2, -0.12, 0.18], [-0.55, -1, -0.4]),
+    ...armTo("L", [0.02 + sweep * 0.25, aimY, 0.44], [0.45, -0.8, -0.2]),
+    wristL: [0.1, 0, 0], wristR: [0.15, 0, 0],
+  };
+};
+const extSpray = {
+  name: "ext_spray", label: "Xịt bình chữa cháy (tầm ngang)", kind: "pose", dur: 2.2, prop: "ext_spray",
+  base: extSprayKey(0.06, 0), contacts: BOTH, expr: "focused", hands: { L: "grip", R: "grip" },
+  keys: [
+    { u: 0, pose: extSprayKey(0.06, -0.05) },
+    { u: 0.5, ease: "inOut", pose: extSprayKey(0.06, 0.05) },
+  ],
+};
+const extSprayLow = {
+  name: "ext_spray_low", label: "Xịt bình chữa cháy (cúi thấp)", kind: "pose", dur: 2.2, prop: "ext_spray",
+  base: { ...extSprayKey(-0.14, 0), lowSpineRot: [0.22, 0.04, 0], upChestRot: [0.22, 0.06, 0], headRot: [-0.32, 0, 0] },
+  contacts: BOTH, expr: "focused", hands: { L: "grip", R: "grip" },
+  keys: [
+    { u: 0, pose: { ...extSprayKey(-0.14, -0.06), lowSpineRot: [0.22, 0.04, 0], upChestRot: [0.22, 0.0, 0], headRot: [-0.32, 0, 0] } },
+    { u: 0.5, ease: "inOut", pose: { ...extSprayKey(-0.14, 0.06), lowSpineRot: [0.22, 0.04, 0], upChestRot: [0.22, 0.1, 0], headRot: [-0.32, -0.04, 0] } },
+  ],
+};
+const extSprayHigh = {
+  name: "ext_spray_high", label: "Xịt bình chữa cháy (hướng lên)", kind: "pose", dur: 2.2, prop: "ext_spray",
+  base: extSprayKey(0.24, 0), contacts: BOTH, expr: "focused", hands: { L: "grip", R: "grip" },
+  keys: [
+    { u: 0, pose: extSprayKey(0.24, -0.05) },
+    { u: 0.5, ease: "inOut", pose: extSprayKey(0.24, 0.05) },
+  ],
+};
+const EXT_PIN_BASE = {
+  ...body([0, 0.85, 0], [0.03, 0, 0], [0.05, 0, 0], [0.06, 0, 0], [0.16, 0, 0]),
+  ...armTo("R", [-0.14, 0.02, 0.24], [-0.5, -1, -0.2]),
+  ...armTo("L", [-0.02, 0.08, 0.26], [0.5, -1, -0.2]),
+};
+const extPin = {
+  name: "ext_pin", label: "Rút chốt bình chữa cháy", kind: "oneshot", dur: 0.85, prop: "ext_pin",
+  base: EXT_PIN_BASE, contacts: BOTH, expr: "focused", hands: { L: "pinch", R: "grip" },
+  events: [{ u: 0.55, name: "pin_out" }],
+  keys: [
+    { u: 0, pose: EXT_PIN_BASE },
+    { u: 0.35, ease: "inOut", pose: { ...EXT_PIN_BASE, ...armTo("L", [-0.06, 0.08, 0.26], [0.5, -1, -0.2]) } },
+    { u: 0.65, ease: "out", pose: { ...EXT_PIN_BASE, ...armTo("L", [0.18, 0.1, 0.26], [0.7, -0.8, -0.2]) } },
+    { u: 1, ease: "inOut", pose: { ...extSprayKey(0.06, 0) } },
+  ],
+};
+const EXT_GUARD_BASE = {
+  ...body([0, 0.82, -0.02], [0.07, -0.14, 0], [0.06, 0.04, 0], [0.08, 0.04, 0], [-0.14, 0.08, 0], EXT_FEET, 0.18),
+  ...armTo("R", [-0.14, 0.06, 0.18], [-0.6, -1, -0.3]),
+  ...armTo("L", [0.02, 0.1, 0.35], [0.5, -1, -0.2]),
+  wristL: [0.3, 0, 0], wristR: [0.6, 0, 0],
+};
+const extGuard = {
+  name: "ext_guard", label: "Thủ thế bình chữa cháy (hai tay)", kind: "pose", dur: 2.6, prop: "ext_ram",
+  base: EXT_GUARD_BASE, contacts: BOTH, expr: "grim", hands: "grip",
+  keys: [
+    { u: 0, pose: EXT_GUARD_BASE },
+    { u: 0.5, ease: "inOut", pose: { ...EXT_GUARD_BASE, pelvisPos: [0, 0.824, -0.024], upChestRot: [0.06, 0.04, 0] } },
+  ],
+};
+const hoseSprayKey = (sw) => {
+  const b = body([0, 0.81, -0.04], [-0.05, -0.1, 0], [0.05, 0.03, 0], [0.06, 0.05 + sw, 0], [-0.05, 0, 0], EXT_FEET, 0.22);
+  return {
+    ...b,
+    ...armTo("R", [-0.16, -0.06, 0.24], [-0.6, -1, -0.3]),
+    ...armTo("L", [0.02 + sw * 0.2, 0.06, 0.44], [0.5, -0.8, -0.2]),
+    wristL: [0.2, 0, 0], wristR: [0.3, 0, 0],
+  };
+};
+const hoseSpray = {
+  name: "hose_spray", label: "Giữ vòi cứu hỏa phun nước", kind: "pose", dur: 2.4, prop: "hose",
+  base: hoseSprayKey(0), contacts: BOTH, expr: "grim", hands: "grip",
+  keys: [
+    { u: 0, pose: hoseSprayKey(-0.04) },
+    { u: 0.5, ease: "inOut", pose: hoseSprayKey(0.04) },
+  ],
+};
+// douse with water (bucket / pot heave forward)
+const douseWater = {
+  name: "douse_water", label: "Tạt nước dập lửa", kind: "oneshot", dur: 1.2, prop: "bucket:R",
+  base: STAND, contacts: BOTH, expr: "focused", hands: "grip",
+  events: [{ u: 0.48, name: "splash" }],
+  keys: [
+    { u: 0, pose: { ...STAND, ...armTo("L", [0.15, -0.06, 0.26], [0.7, -1, -0.2]), ...armTo("R", [-0.15, -0.06, 0.26], [-0.7, -1, -0.2]) } },
+    { u: 0.24, ease: "out", pose: { ...body([0, 0.82, -0.05], [0.12, -0.18, 0], [0.1, -0.1, 0], [0.12, -0.15, 0], [-0.16, 0.2, 0]), ...armTo("L", [0.04, -0.08, 0.14], [0.6, -1, -0.3]), ...armTo("R", [-0.16, -0.08, 0.12], [-0.6, -1, -0.3]) } },
+    { u: 0.48, ease: "in", pose: { ...body([0, 0.82, 0.06], [0.22, 0.1, 0], [0.16, 0.08, 0], [0.18, 0.12, 0], [-0.26, -0.1, 0]), ...armTo("L", [0.1, 0.1, 0.48], [0.7, -0.6, 0]), ...armTo("R", [-0.1, 0.1, 0.48], [-0.7, -0.6, 0]) } },
+    { u: 0.72, pose: { ...body([0, 0.84, 0.04], [0.14, 0.06, 0], [0.12, 0.04, 0], [0.12, 0.06, 0], [-0.18, -0.05, 0]), ...armTo("L", [0.12, 0.04, 0.4], [0.7, -0.7, 0]), ...armTo("R", [-0.12, 0.04, 0.4], [-0.7, -0.7, 0]) } },
+    { u: 1, ease: "inOut", pose: { ...STAND, ...STAND_ARMS } },
+  ],
+};
+// douse with dirt (crouch scoop + toss forward)
+const douseDirt = {
+  name: "douse_dirt", label: "Hốt đất ném dập lửa", kind: "oneshot", dur: 1.1,
+  base: STAND, contacts: BOTH, expr: "focused", hands: [[0, "open"], [0.25, "cup"], [0.55, "spread"], [0.85, "open"]],
+  events: [{ u: 0.5, name: "throw_dirt" }],
+  keys: [
+    { u: 0, pose: { ...STAND, ...STAND_ARMS } },
+    { u: 0.28, ease: "inOut", pose: { ...body([0, 0.62, -0.08], [0.55, 0, 0], [0.35, 0, 0], [0.25, 0, 0], [-0.45, 0, 0], KNEE_FEET, 0.2), ...armTo("L", [0.12, -0.08, 0.34], [0.7, -0.8, 0]), ...armTo("R", [-0.12, -0.08, 0.34], [-0.7, -0.8, 0]) } },
+    { u: 0.52, ease: "out", pose: { ...body([0, 0.82, 0.04], [0.18, 0, 0], [0.12, 0, 0], [0.12, 0, 0], [-0.22, 0, 0]), ...armTo("L", [0.12, 0.14, 0.46], [0.7, -0.6, 0]), ...armTo("R", [-0.12, 0.14, 0.46], [-0.7, -0.6, 0]) } },
+    { u: 1, ease: "inOut", pose: { ...STAND, ...STAND_ARMS } },
+  ],
+};
+// stomp out embers (alternating sharp heel stomps)
+const stompKey = (side, lift) => {
+  const fL = side === "L" ? [0.14, AH + lift * 0.18, 0.16 * lift - 0.02] : [0.15, AH, -0.02];
+  const fR = side === "R" ? [-0.14, AH + lift * 0.18, 0.16 * lift - 0.02] : [-0.15, AH, -0.06];
+  return {
+    ...body([0, 0.84 - (1 - lift) * 0.02, 0], [0.12, 0, 0], [0.12, 0, 0], [0.14, 0, 0], [0.18, 0, 0], { L: fL, R: fR }, 0.15),
+    shL: [0.1, 0, 0.32], elL: -0.5, shR: [0.1, 0, -0.32], elR: -0.5,
+  };
+};
+const stompFire = {
+  name: "stomp_fire", label: "Giậm chân dập tàn lửa", kind: "cycle", dur: 0.9,
+  base: stompKey("R", 0), contacts: { L: [[0.3, 1]], R: [[0, 0.45], [0.8, 1]] }, expr: "grim", hands: "fist",
+  events: [{ u: 0.25, name: "stomp" }, { u: 0.75, name: "stomp" }],
+  keys: [
+    { u: 0, pose: stompKey("L", 0.9) },
+    { u: 0.25, ease: "in", pose: stompKey("L", 0) },
+    { u: 0.5, pose: stompKey("R", 0.9) },
+    { u: 0.75, ease: "in", pose: stompKey("R", 0) },
+  ],
+};
+// douse with blanket (spread and press blanket down over fire)
+const douseBlanket = {
+  name: "douse_blanket", label: "Phủ chăn dập lửa", kind: "oneshot", dur: 1.3,
+  base: STAND, contacts: BOTH, expr: "focused", hands: "flat",
+  events: [{ u: 0.55, name: "cover" }],
+  keys: [
+    { u: 0, pose: { ...STAND, ...armTo("L", [0.24, 0.16, 0.32], [0.8, -0.7, 0]), ...armTo("R", [-0.24, 0.16, 0.32], [-0.8, -0.7, 0]) } },
+    { u: 0.55, ease: "inOut", pose: { ...body([0, 0.66, 0.02], [0.48, 0, 0], [0.28, 0, 0], [0.24, 0, 0], [-0.36, 0, 0], KNEE_FEET, 0.2), ...armTo("L", [0.22, -0.02, 0.44], [0.8, -0.6, 0]), ...armTo("R", [-0.22, -0.02, 0.44], [-0.8, -0.6, 0]) } },
+    { u: 0.78, pose: { ...body([0, 0.68, 0.01], [0.44, 0, 0], [0.26, 0, 0], [0.22, 0, 0], [-0.34, 0, 0], KNEE_FEET, 0.2), ...armTo("L", [0.2, 0.0, 0.42], [0.8, -0.6, 0]), ...armTo("R", [-0.2, 0.0, 0.42], [-0.8, -0.6, 0]) } },
+    { u: 1, ease: "inOut", pose: { ...STAND, ...STAND_ARMS } },
+  ],
+};
+
 export const ACTING2_CLIPS = [
+  coverMouth, cough, coughBent,
+  extSpray, extSprayLow, extSprayHigh, extPin, extGuard, hoseSpray, douseWater, douseDirt, stompFire, douseBlanket,
   cower, handsUp, handsToFace, hugKnees,
   handsOnKnees, leanWall, slideWall, sitWall, clutchArm, clutchSide, breathLight, breathHard, breathSpent,
   doorPush, doorPull, doorShut, doorHold, pushHeavy, pullHeavy, carryBox, carryStand, pickBox, putBox, handOver, takeFrom,

@@ -474,8 +474,50 @@ const getupFast = {
   ],
 };
 
+// ===================================================================================================================
+// Fire extinguisher base blows (FX Phase F8, docs/h3-fx-roadmap.md §10): family "ext", both hands on the bottle
+// ===================================================================================================================
+const EXT_READY = {
+  ...BRACE,
+  ...arms([[-0.02, 0.14, 0.34], POLE_L], [[-0.14, 0.08, 0.18], POLE_R]),
+  wristL: [0.3, 0, 0], wristR: [0.6, 0, 0],
+};
+const extRam = blow({
+  name: "ext_ram", label: "Bình chữa cháy: húc thẳng bằng đáy bình", limb: "handR", family: "ext", blow: "thrust",
+  level: "high", range: 0.96, dur: 0.72, strikeU: 0.46, step: 0.22, ready: EXT_READY,
+  extra: { weapon: true, twoHanded: true, prop: "ext_ram", strike: { u: 0.46, limb: "handR", tip: [0, 0, 0.36], both: true } },
+  wind: { pelvisPos: [0, 0.8, -0.02], lowSpineRot: [0.04, -0.1, 0], upChestRot: [0.06, -0.12, 0], ...arms([[-0.02, 0.16, 0.24], POLE_L], [[-0.12, 0.12, 0.12], POLE_R]), wristL: [0.3, 0, 0], wristR: [0.7, 0, 0] },
+  hit: { pelvisPos: [0, 0.79, 0.06], pelvisRot: [0.08, -0.05, 0], lowSpineRot: [0.12, 0.08, 0], upChestRot: [0.14, 0.12, 0], headRot: [-0.2, -0.08, 0], ...LEGS_IN, ...arms([[-0.04, 0.42, 0.44], POLE_L], [[-0.12, 0.38, 0.32], POLE_R]), wristL: [0.3, 0, 0], wristR: [1.1, 0, 0] },
+  follow: { pelvisPos: [0, 0.8, 0.05], upChestRot: [0.12, 0.08, 0], ...arms([[-0.04, 0.36, 0.38], POLE_L], [[-0.12, 0.32, 0.26], POLE_R]), wristL: [0.3, 0, 0], wristR: [1.0, 0, 0] },
+});
+const extSmash = blow({
+  name: "ext_smash", label: "Bình chữa cháy: giơ lên giáng xuống đầu", limb: "handR", family: "ext", blow: "down",
+  level: "high", range: 0.92, dur: 0.88, strikeU: 0.5, windU: 0.28, step: 0.2, ready: EXT_READY,
+  extra: { weapon: true, twoHanded: true, prop: "ext_ram", strike: { u: 0.5, limb: "handR", tip: [0, 0, 0.36], both: true } },
+  wind: { pelvisPos: [0, 0.84, -0.02], lowSpineRot: [-0.08, 0, 0], upChestRot: [-0.12, 0, 0], headRot: [0.12, 0, 0], shL: [-2.1, 0, 0.12], elL: -0.9, shR: [-2.1, 0, -0.12], elR: -0.9, wristL: [0.3, 0, 0], wristR: [0.7, 0, 0] },
+  hit: { pelvisPos: [0, 0.77, 0.04], pelvisRot: [0.1, 0, 0], lowSpineRot: [0.2, 0, 0], upChestRot: [0.24, 0, 0], headRot: [-0.3, 0, 0], ...LEGS_IN, ...arms([[0.04, 0.28, 0.42], POLE_L], [[-0.08, 0.26, 0.32], POLE_R]), wristL: [0.4, 0, 0], wristR: [0.9, 0, 0] },
+  follow: { pelvisPos: [0, 0.76, 0.05], lowSpineRot: [0.24, 0, 0], upChestRot: [0.26, 0, 0], ...arms([[0.04, 0.14, 0.38], POLE_L], [[-0.08, 0.12, 0.28], POLE_R]), wristL: [0.4, 0, 0], wristR: [0.9, 0, 0] },
+});
+const extHook = blow({
+  name: "ext_hook", label: "Bình chữa cháy: vung ngang", limb: "handR", family: "ext", blow: "side",
+  level: "high", range: 0.95, dur: 0.82, strikeU: 0.48, windU: 0.25, step: 0.18, ready: EXT_READY,
+  extra: { weapon: true, twoHanded: true, prop: "ext_ram", strike: { u: 0.48, limb: "handR", tip: [0, 0, 0.36], both: true } },
+  wind: { pelvisPos: [0, 0.8, -0.02], pelvisRot: [0.06, -0.28, 0], lowSpineRot: [0.06, -0.18, 0], upChestRot: [0.08, -0.26, 0], headRot: [-0.1, 0.4, 0], ...arms([[-0.08, 0.24, 0.28], POLE_L], [[-0.22, 0.22, 0.14], POLE_R]), wristR: [0.8, 0, 0] },
+  hit: { pelvisPos: [0, 0.79, 0.04], pelvisRot: [0.08, 0.16, 0], lowSpineRot: [0.12, 0.18, 0], upChestRot: [0.14, 0.26, 0], headRot: [-0.2, -0.35, 0], ...LEGS_IN, ...arms([[0.02, 0.4, 0.42], POLE_L], [[-0.08, 0.38, 0.32], POLE_R]), wristR: [1.0, 0, 0] },
+  follow: { pelvisPos: [0, 0.8, 0.04], pelvisRot: [0.08, 0.26, 0], upChestRot: [0.14, 0.34, 0], headRot: [-0.18, -0.45, 0], ...arms([[0.12, 0.36, 0.34], POLE_L], [[0.0, 0.34, 0.24], POLE_R]), wristR: [1.0, 0, 0] },
+});
+const extDrop = blow({
+  name: "ext_drop", label: "Bình chữa cháy: nện xuống mục tiêu dưới sàn", limb: "handR", family: "ext", blow: "down",
+  level: "floor", range: 0.82, dur: 0.92, strikeU: 0.52, windU: 0.28, step: 0.2, ready: EXT_READY,
+  extra: { weapon: true, twoHanded: true, prop: "ext_ram", strike: { u: 0.52, limb: "handR", tip: [0, 0, 0.36], both: true } },
+  wind: { pelvisPos: [0, 0.83, -0.02], lowSpineRot: [-0.04, 0, 0], upChestRot: [-0.08, 0, 0], headRot: [0.35, 0, 0], shL: [-2.0, 0, 0.12], elL: -0.9, shR: [-2.0, 0, -0.12], elR: -0.9, wristR: [0.7, 0, 0] },
+  hit: { pelvisPos: [0, 0.62, 0.04], pelvisRot: [0.3, 0, 0], lowSpineRot: [0.38, 0, 0], upChestRot: [0.38, 0, 0], headRot: [-0.45, 0, 0], hipL: [-1.15, 0, 0.1], kneeL: 1.15, ankleL: -0.12, hipR: [0.05, 0, -0.1], kneeR: 0.95, ankleR: -0.75, ...arms([[0.04, 0.06, 0.42], POLE_L], [[-0.08, 0.04, 0.34], POLE_R]), wristR: [0.8, 0, 0] },
+  follow: { pelvisPos: [0, 0.62, 0.04], pelvisRot: [0.3, 0, 0], lowSpineRot: [0.4, 0, 0], upChestRot: [0.4, 0, 0], ...arms([[0.04, 0.04, 0.4], POLE_L], [[-0.08, 0.02, 0.32], POLE_R]), wristR: [0.8, 0, 0] },
+});
+
 export const COMBAT2_CLIPS = [
   brace, braceLow, punchJab, punchCross, punchHook, punchUppercut, elbow, kneeClinch, kickSide,
+  extRam, extSmash, extHook, extDrop,
   fend, pin, pinHold, zPinned,
   groundGuard, groundPushOff, groundRollAway, getupKneel, getupFast,
   hitGut, hitHead, hitStagger,

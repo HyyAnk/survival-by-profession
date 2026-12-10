@@ -122,6 +122,30 @@ const shove = {
   ],
 };
 
+// --- an overhand lob (a grenade, a bottle with a burning rag): the arm goes up and back, the left hand points at the
+// target, a step in with the left foot, the hand lets go at u = 0.52 over the shoulder (fx-expand.js THROW_CLIP)
+const throwLob = {
+  name: "throw_lob", label: "Ném vồng tay trên (lựu đạn, chai xăng)", kind: "oneshot", dur: 1.0, base: STAND, previewFrom: "idle_alert",
+  root: STEP_ROOT(0.16), contacts: STEP_CONTACTS,
+  events: [{ u: 0.52, name: "release" }], expr: [[0, "focused"], [0.3, "shout"], [0.75, "focused"]], hands: "fist",
+  keys: [
+    { u: 0, pose: { ...STAND } },
+    { u: 0.3, ease: "out", pose: {
+      pelvisPos: [0, 0.84, -0.05], lowSpineRot: [-0.1, -0.3, 0], upChestRot: [-0.2, -0.45, 0], headRot: [0.04, 0.55, 0],
+      shR: [-3.05, 0, -0.3], elR: -2.05, wristR: [0.5, 0, 0], shL: [-1.35, 0, 0.25], elL: -0.3, ...LEG.swing,
+    } },
+    { u: 0.52, ease: "in", pose: {
+      pelvisPos: [0, 0.82, 0.05], lowSpineRot: [0.16, 0.18, 0], upChestRot: [0.2, 0.3, 0], headRot: [-0.12, -0.3, 0],
+      shR: [-2.1, 0, -0.18], elR: -0.3, shL: [-0.55, 0, 0.35], elL: -1.25, ...LEG.lunge,
+    } },
+    { u: 0.72, pose: {
+      pelvisPos: [0, 0.81, 0.07], lowSpineRot: [0.24, 0.26, 0], upChestRot: [0.28, 0.36, 0], headRot: [-0.18, -0.34, 0],
+      shR: [-0.95, 0, 0.35], elR: -0.45, shL: [-0.35, 0, 0.3], elL: -1.1, ...LEG.lunge,
+    } },
+    { u: 1, pose: { ...STAND } },
+  ],
+};
+
 // --- the dead in a clinch: it does not stand still against the arms that hold it — it surges in, is forced back,
 // surges again, the legs driving (the `bite` layer lays the torso and the face onto the prey on top of this)
 const Z_STAND = {
@@ -330,7 +354,7 @@ const bladeReady = stance("blade_ready", "Cầm dao rựa (sẵn sàng)", READY_
 const knifeReady = stance("knife_ready", "Cầm dao (sẵn sàng)", READY_KNIFE);
 
 export const COMBAT_CLIPS = [
-  batOverhead, batSide, batDown, batBackhand, batThrust, batLow, shove,
+  batOverhead, batSide, batDown, batBackhand, batThrust, batLow, shove, throwLob,
   bladeReady, bladeCutSide, bladeCutDown, bladeThrust, bladeFloor,
   knifeReady, knifeThrust, knifeUp, knifeIcepick, knifeSlash, knifeFloor,
   kickFront, kickPush,

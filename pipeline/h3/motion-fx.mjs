@@ -84,7 +84,8 @@ actors.lh = { motion: { start: { pos: [-0.6, -2.4], yaw: R }, segs: [{ t0: 0, cl
 const cam = (t0, t1, pos0, look0, pos1 = pos0, look1 = look0, fov = 42) => ({ t0, t1, fov, pos0, pos1, look0, look1, ease: "smoothstep" });
 
 // the last shot: close on one of the burnt dead (z2 lands near [8.6, -2.0]) — the char, scorched patches, embers
-const CLOSE = cam(12.4, DURATION, [11.4, 1.7, 1.0], [8.4, 0.2, -2.0], [11.1, 1.6, 0.7], [8.4, 0.2, -2.0], 38);
+// pulled back + up: a burning body sat at the lens (out of focus = 4 white bokeh blobs, 2026-12-10)
+const CLOSE = cam(12.4, DURATION, [12.9, 2.6, 2.3], [8.2, 0.25, -2.0], [12.5, 2.45, 1.9], [8.2, 0.25, -2.0], 38);
 
 const scene = {
   title: "H3 FX demo",

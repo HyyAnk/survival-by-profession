@@ -152,7 +152,7 @@ const longgunRaise = {
     // the muzzle leads, the stock comes into the shoulder a beat later
     { u: 0.55, pose: { wpnRot: [0.12, 0.36, 0], wpnPos: [-0.09, 0.2, 0.27], shR: [-0.5, 0.4, -0.5], elR: -1.85, shL: [-1.05, -0.55, 0], elL: -0.9 } },
     { u: 0.7, pose: { lowSpineRot: [0.06, -0.11, 0], upChestRot: [0.08, -0.18, 0] } },
-    { u: 0.85, pose: { headRot: [0.06, 0.26, -0.08] } },
+    { u: 0.85, pose: { headRot: [0.12, 0.08, 0.22] } }, // (the head goes down to the sights last: on its way to the cheek weld)
     { u: 1, ease: "out", pose: { ...LG_AIM } },
   ],
 };

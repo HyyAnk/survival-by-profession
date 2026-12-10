@@ -201,7 +201,7 @@ export async function stageModels(stageDirs, assetsDir) {
   for (const dir of stageDirs) {
     const cast = readCast(dir);
     const entries = castEntries(cast);
-    if (!entries.some(([, cfg]) => (cfg.rig ?? cast.rig) === "d")) continue;
+    if (!entries.length) continue;   // every figure is rig3 D (2026-12-10)
     const sceneFile = path.join(dir, "scene.json");
     const { rigAssetsFor } = await import(pathToFileURL(path.join(ROOT, "channel", "h3", "engine", "assets.js")).href);
     for (const name of rigAssetsFor(entries, fs.existsSync(sceneFile) ? readJson(sceneFile) : null)) {
@@ -252,6 +252,23 @@ export async function buildSkyFor(stageDir, duration, outFile) {
   return r;
 }
 
+/** auto-foley for one stage (pipeline/h3/fx-foley.mjs) → outFile; null when silent or hand fx/foley already set. */
+export async function buildFoleyFor(stageDir, data, duration, outFile, opts = {}) {
+  const world = data?.world || readJson(path.join(stageDir, "world.json"));
+  const cast = data?.cast || readJson(path.join(stageDir, "cast.json"), { actors: {} });
+  const scene = data?.scene || readJson(path.join(stageDir, "scene.json"));
+  if (scene.foley === false) return null;
+  if ((scene.audio?.fx || scene.audio?.foley) && scene.foley !== true) return null;
+  ensureDir(path.dirname(outFile));
+  const { buildH3Foley } = await import("./fx-foley.mjs");
+  const r = await buildH3Foley({ epDir: stageDir, world, cast, scene, duration, outFile, ...opts });
+  if (r) {
+    const summary = Object.entries(r.byKind || {}).map(([k, v]) => `${k} ${v}`).join(", ");
+    console.log(`[H3 BUILD] Auto-foley: ${r.cues.length} cues (${summary})${r.cached ? " (cached)" : ""}`);
+  }
+  return r;
+}
+
 export { copyRecursive };
 
 export async function buildH3Episode(epDirInput, { skipCheck = false } = {}) {
@@ -280,7 +297,12 @@ export async function buildH3Episode(epDirInput, { skipCheck = false } = {}) {
   let sceneForHtml = val.scene;
   {
     const r = await buildSkyFor(epDir, Number(val.scene.duration), path.join(assetsDir, "audio", "sky_weather.wav"));
-    if (r) sceneForHtml = { ...val.scene, audio: { ...(val.scene.audio || {}), sky: r.file } };
+    if (r) sceneForHtml = { ...sceneForHtml, audio: { ...(sceneForHtml.audio || {}), sky: r.file } };
+  }
+  // auto-foley (pipeline/h3/fx-foley.mjs): footsteps, impacts, gunfire, blasts, fire by screen %, steam/smoke hiss, breaks, collapses, cars
+  {
+    const rf = await buildFoleyFor(epDir, val, Number(val.scene.duration), path.join(assetsDir, "audio", "foley_auto.wav"));
+    if (rf) sceneForHtml = { ...sceneForHtml, audio: { ...(sceneForHtml.audio || {}), foley: rf.file } };
   }
   fs.writeFileSync(path.join(videoDir, "index.html"), buildIndexHtml(sceneForHtml), "utf8");
   fs.writeFileSync(

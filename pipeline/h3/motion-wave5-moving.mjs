@@ -100,7 +100,7 @@ const R0 = 0; // every lane walks toward +z
   const x = X(5);
   const fz = MP.fence.z * S, top = MP.fence.top * S;
   prefabs.push(box(x, 0, top, fz - 0.015, fz + 0.015, 3.0, "#8a9096"));
-  prefabs.push(box(x, top - 0.03, top + 0.03, fz - 0.03, fz + 0.03, 3.0, "#5a6068"));
+  prefabs.push(box(x, top - 0.03, top + 0.03, fz - 0.03, fz + 0.03, 3.04, "#5a6068"));
   actors.fF = { motion: { start: { pos: [x, 0], yaw: R0 }, segs: [
     { t0: 0, clip: "idle_alert" }, { t0: 0.6, clip: "climb_fence", fade: 0.25 }, { t0: 4.0, clip: "idle_alert", fade: 0.3 },
     { t0: 5.0, pace: "walk", to: [x, 6], fade: 0.4 },

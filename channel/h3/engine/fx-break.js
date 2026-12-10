@@ -7,7 +7,11 @@ import { rootAt } from "./motion-track.js";
  *   { kind: "glass", t, at: [x, y, z] | [x, z], w: 1.2, h: 1.0, yaw: 0 (degrees; the pane faces +z at 0), sill: 0.9,
  *     from: [x, z], crackAt, hit: [u, v] (-0.5..0.5 on the pane), frame: true, power: 1, ground: 0,
  *     by: "<actor>" (instead of t: it breaks when that body passes through it — a figure through a window),
- *     sheet: true (a free sheet: tips over whole about its bottom edge, away from `from`, shatters where it lands) }
+ *     sheet: true (a free sheet: tips over whole about its bottom edge, away from `from`, shatters where it lands),
+ *     skylight: true (a pane lying FLAT at height at[1] — `at` must be [x, y, z]; w along yaw, h = its depth; the shards
+ *       drop (`up: true`: thrown up first, the default when a blast breaks it)), lead: 0.06 (by: break this long before the
+ *       root crosses — 0.3 for a vault / dive, the hands and head go first), blast: true (an explosion in scene.fx whose
+ *       reach covers the pane breaks it — no `t` needed; it breaks at the blast if that comes before `t`; false = never) }
  *        a free-standing pane — or { kind: "glass", prefab: "<id>", t | by, from, crackAt }: every glass pane of a prefab.
  *        Pre-fractured: Voronoi cells packed round the hit (thin prisms), jagged edge pieces stay in a frame, fine bits,
  *        glints where the shards lie.
@@ -101,10 +105,25 @@ export function createBreakables({ scene, noInk, pools, deb, prefabs, prefabCtx,
   const actions = [];
   const lerpR = (rnd, a, b) => a + (b - a) * rnd();
   const prefabSpec = (id) => (world?.prefabs || []).find((p) => p.id === id);
+  // explosions in scene.fx break the glass in their reach: reach = glassRange ?? 7 * size^0.7 m, the blast front at ~300 m/s
+  const blasts = (sceneSpec?.fx || []).filter((x) => x.kind === "explosion" && Array.isArray(x.at) && x.glass !== false).map((x) => {
+    const S = x.size ?? 1;
+    return { t: x.t ?? 0, p: new THREE.Vector3(x.at[0], x.at.length >= 3 ? x.at[1] : 0.6, x.at.at(-1)), R: x.glassRange ?? 7 * Math.pow(S, 0.7) };
+  });
+  const blastHit = (c) => {
+    let best = null;
+    for (const b of blasts) {
+      const d = b.p.distanceTo(c);
+      if (d > b.R) continue;
+      const t = b.t + 0.02 + d / 300;
+      if (!best || t < best.t) best = { t, from: [b.p.x, b.p.y, b.p.z], power: THREE.MathUtils.clamp(0.5 + 1.3 * (1 - d / b.R), 0.5, 1.6) };
+    }
+    return best;
+  };
   const sideSign = (center, normal, from) => {
     if (!from) return 1;
-    const fx = from[0], fz = from.length >= 3 ? from[2] : from[1];
-    return (center.x - fx) * normal.x + (center.z - fz) * normal.z >= 0 ? 1 : -1;
+    const fx = from[0], fz = from.length >= 3 ? from[2] : from[1], fy = from.length >= 3 ? from[1] : center.y;
+    return (center.x - fx) * normal.x + (center.y - fy) * normal.y + (center.z - fz) * normal.z >= 0 ? 1 : -1;
   };
   const dustPuff = (rnd, t, p, n, dir, { spread = 0.6, speed = 2, s0 = 0.35, s1 = 1.8, alpha = 0.5, life = [1.6, 2.8], color = [0.42, 0.39, 0.35], ground = 0 } = {}) => {
     for (let i = 0; i < n; i++) {
@@ -216,7 +235,8 @@ export function createBreakables({ scene, noInk, pools, deb, prefabs, prefabCtx,
       } else {
         const drop = dist > 0.45 && rnd() < 0.55;
         const sp = drop ? lerpR(rnd, 0.05, 0.5) : lerpR(rnd, 0.9, 3.0) * Math.sqrt(power) * (1.25 - 0.8 * Math.min(1, dist));
-        v = [n.x * sp + pu.x * lerpR(rnd, 0, 0.8), drop ? lerpR(rnd, -0.2, 0.3) : lerpR(rnd, 0.2, 1.4) + pu.y * 0.6, n.z * sp + pu.z * lerpR(rnd, 0, 0.8)];
+        const vy = n.y < -0.5 ? n.y * sp * 0.55 + lerpR(rnd, -0.7, 0.1) : (drop ? lerpR(rnd, -0.2, 0.3) : lerpR(rnd, 0.2, 1.4) + pu.y * 0.6);
+        v = [n.x * sp + pu.x * lerpR(rnd, 0, 0.8), vy, n.z * sp + pu.z * lerpR(rnd, 0, 0.8)];
       }
       const rest = deb.add("mesh", { mesh, t: t + rnd() * 0.03, p0: P.toArray(), v, ground, scale: ONE.toArray(), half: 0.004, q0, flat: true,
         axis: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], spin: lerpR(rnd, 6, 16) * (ground_ ? 0.3 : 1), flip: rnd() < 0.5, yawRest: rnd() * 6.283 });
@@ -230,7 +250,8 @@ export function createBreakables({ scene, noInk, pools, deb, prefabs, prefabCtx,
     for (let i = 0; i < nb; i++) {
       P.set(hu + lerpR(rnd, -0.3, 0.3) * w, hv + lerpR(rnd, -0.3, 0.3) * h, 0).applyMatrix4(Mw);
       const sp = ground_ ? lerpR(rnd, 0.3, 1.4) : lerpR(rnd, 0.8, 3.2) * Math.sqrt(power), s = lerpR(rnd, 0.015, 0.04);
-      const v = ground_ ? [lerpR(rnd, -sp, sp), lerpR(rnd, 0.2, 1), lerpR(rnd, -sp, sp)] : [n.x * sp + ax.x * lerpR(rnd, -0.6, 0.6), lerpR(rnd, 0.2, 1.6), n.z * sp + ax.z * lerpR(rnd, -0.6, 0.6)];
+      const vy = n.y < -0.5 ? n.y * sp * 0.5 + lerpR(rnd, -0.6, 0.2) : lerpR(rnd, 0.2, 1.6);
+      const v = ground_ ? [lerpR(rnd, -sp, sp), lerpR(rnd, 0.2, 1), lerpR(rnd, -sp, sp)] : [n.x * sp + ax.x * lerpR(rnd, -0.6, 0.6), vy, n.z * sp + ax.z * lerpR(rnd, -0.6, 0.6)];
       deb.add("glass", { t: t + rnd() * 0.03, p0: P.toArray(), v, ground, scale: [s, 0.004, s * lerpR(rnd, 0.6, 1.2)], q0,
         axis: [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], spin: lerpR(rnd, 8, 20), color: [0.2, 0.29, 0.33].map((c) => c * lerpR(rnd, 0.8, 1.25)), flip: rnd() < 0.5 });
     }
@@ -238,7 +259,7 @@ export function createBreakables({ scene, noInk, pools, deb, prefabs, prefabCtx,
     for (let i = 0; i < 12; i++) {
       P.set(hu + lerpR(rnd, -0.35, 0.35) * w, hv + lerpR(rnd, -0.35, 0.35) * h, 0).applyMatrix4(Mw);
       const sp = lerpR(rnd, 1, 3.5);
-      pools.glint.add({ ground: ground - 1, t: t + rnd() * 0.05, life: lerpR(rnd, 0.25, 0.5), p0: P.toArray(), v: ground_ ? [lerpR(rnd, -1, 1), lerpR(rnd, 0.5, 1.5), lerpR(rnd, -1, 1)] : [n.x * sp, lerpR(rnd, 0.2, 1.5), n.z * sp], acc: [0, -6, 0], drag: 0.5,
+      pools.glint.add({ ground: ground - 1, t: t + rnd() * 0.05, life: lerpR(rnd, 0.25, 0.5), p0: P.toArray(), v: ground_ ? [lerpR(rnd, -1, 1), lerpR(rnd, 0.5, 1.5), lerpR(rnd, -1, 1)] : [n.x * sp, n.y < -0.5 ? n.y * sp * 0.4 + lerpR(rnd, -0.5, 0.2) : lerpR(rnd, 0.2, 1.5), n.z * sp], acc: [0, -6, 0], drag: 0.5,
         s0: 0.1, s1: 0.04, alpha: 0.9, fadeIn: 0.01, color: [0.92, 0.95, 0.95], seed: rnd() });
     }
     dustPuff(rnd, t, pos, 5, ground_ ? new THREE.Vector3(0, 0.3, 0) : n, { spread: 0.35 * w, speed: 1.2, s0: 0.2, s1: 0.9, alpha: 0.18, life: [0.8, 1.4], color: [0.7, 0.76, 0.78], ground });
@@ -253,19 +274,47 @@ export function createBreakables({ scene, noInk, pools, deb, prefabs, prefabCtx,
     return m;
   }
   /** `by: actor`: the moment that actor's body passes through the pane (a figure through a window) and where it came from */
-  function crossing(actor, c, n, ax, halfW) {
+  function crossing(actor, c, n, ax, halfW, lead = 0.06) {
     const tr = tracks?.get?.(actor);
     if (!tr) return null;
     let prev = null;
     for (let t = 0; t <= duration; t += 1 / 60) {
       const r = rootAt(tr, t), d = (r.x - c.x) * n.x + (r.z - c.z) * n.z, u = (r.x - c.x) * ax.x + (r.z - c.z) * ax.z;
-      if (prev && Math.sign(d) !== Math.sign(prev.d) && Math.abs(u) < halfW + 0.4) return { t: Math.max(0, t - 0.06), from: [prev.x, prev.z] };
+      if (prev && Math.sign(d) !== Math.sign(prev.d) && Math.abs(u) < halfW + 0.4) return { t: Math.max(0, t - lead), from: [prev.x, prev.z] };
       prev = { d, x: r.x, z: r.z };
     }
     return null;
   }
+  function crossingSkylight(actor, c, yaw, w, h, lead = 0.06) {
+    const tr = tracks?.get?.(actor);
+    if (!tr) return null;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const inside = (rx, rz) => {
+      const dx = rx - c.x, dz = rz - c.z;
+      const lx = dx * cy - dz * sy, lz = dx * sy + dz * cy;
+      return Math.abs(lx) <= w * 0.5 + 0.35 && Math.abs(lz) <= h * 0.5 + 0.35;
+    };
+    let prev = null;
+    for (let t = 0; t <= duration; t += 1 / 60) {
+      const r = rootAt(tr, t);
+      const curIn = inside(r.x, r.z);
+      const dY = (r.y ?? 0) - c.y;
+      if (prev && curIn && prev.dY > 0.05 && dY <= 0.05) return { t: Math.max(0, t - lead), from: [r.x, r.z] };
+      if (curIn && Math.abs(dY) <= 0.45 && (!prev || !prev.in || Math.abs(prev.dY) > 0.45)) return { t: Math.max(0, t - lead), from: prev ? [prev.x, prev.z] : [r.x, r.z] };
+      prev = { in: curIn, dY, x: r.x, z: r.z };
+    }
+    return null;
+  }
   function addGlass(e, rnd) {
-    const power = e.power ?? 1, ground = e.ground ?? 0, hit = e.hit || [lerpR(rnd, -0.15, 0.15), lerpR(rnd, -0.1, 0.15)];
+    let power = e.power ?? 1;
+    const ground = e.ground ?? 0, hit = e.hit || [lerpR(rnd, -0.15, 0.15), lerpR(rnd, -0.1, 0.15)];
+    // a blast in reach breaks it (no t: only the blast; with t: whichever comes first)
+    const byBlast = (c) => {
+      const bl = e.blast === false ? null : blastHit(c);
+      if (!bl || (e.by && e.t == null) || (e.t != null && bl.t >= e.t)) return false;
+      T = bl.t; from = e.from || bl.from; power = Math.max(power, bl.power);
+      return true;
+    };
     const crackAt = e.crackAt;
     let T = e.t ?? 0, from = e.from;
     if (e.prefab) {
@@ -278,11 +327,16 @@ export function createBreakables({ scene, noInk, pools, deb, prefabs, prefabCtx,
       if (e.by) {
         panes[0].updateWorldMatrix(true, false);
         const c = new THREE.Vector3().setFromMatrixPosition(panes[0].matrixWorld), n = new THREE.Vector3(0, 0, 1).transformDirection(panes[0].matrixWorld), ax = new THREE.Vector3(1, 0, 0).transformDirection(panes[0].matrixWorld);
-        const cr = crossing(e.by, c, n, ax, (panes[0].geometry.parameters?.width ?? 0.5) / 2);
+        const cr = crossing(e.by, c, n, ax, (panes[0].geometry.parameters?.width ?? 0.5) / 2, e.lead ?? 0.06);
         if (!cr) return console.warn(`[H3 fx] glass: "${e.by}" never passes through ${e.prefab} — skipped`);
         T = cr.t;
         from = from || cr.from;
         inst.update?.(T);
+      }
+      if (!e.by) {
+        panes[0].updateWorldMatrix(true, false);
+        if (byBlast(new THREE.Vector3().setFromMatrixPosition(panes[0].matrixWorld))) inst.update?.(T);
+        else if (e.t == null) return console.warn(`[H3 fx] glass: prefab "${e.prefab}" has no t, no by, no blast in reach — skipped`);
       }
       for (const m of panes) {
         m.updateWorldMatrix(true, false);
@@ -301,18 +355,28 @@ export function createBreakables({ scene, noInk, pools, deb, prefabs, prefabCtx,
       }
       return;
     }
-    const w = e.w ?? 1.2, h = e.h ?? 1.0, yaw = (e.yaw ?? 0) * DEG, sheet = !!e.sheet;
+    const w = e.w ?? 1.2, h = e.h ?? 1.0, yaw = (e.yaw ?? 0) * DEG, sky = !!e.skylight, sheet = !!e.sheet && !sky;
+    if (sky && e.at.length < 3) return console.warn("[H3 fx] glass: a skylight needs at: [x, y, z] (y = its height) — skipped");
     const at = e.at.length >= 3 ? e.at : [e.at[0], (e.sill ?? (sheet ? 0 : 0.9)) + h / 2, e.at[1]];
     const g = new THREE.Group();
     g.position.set(at[0], at[1], at[2]);
+    g.rotation.order = "YXZ";
     g.rotation.y = yaw;
-    const nrm = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), axw = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-    if (e.by) {
-      const cr = crossing(e.by, g.position, nrm, axw, w / 2);
+    if (sky) g.rotation.x = -Math.PI / 2; // lying flat, its face up
+    const nrm = sky ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), axw = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    if (e.by && sky) {
+      const cr = crossingSkylight(e.by, g.position, yaw, w, h, e.lead ?? 0.06);
+      if (!cr) return console.warn(`[H3 fx] glass: "${e.by}" never passes through skylight at ${at.map((v) => v.toFixed(1))} — skipped`);
+      T = cr.t;
+      from = from || cr.from;
+    } else if (e.by) {
+      const cr = crossing(e.by, g.position, nrm, axw, w / 2, e.lead ?? 0.06);
       if (!cr) return console.warn(`[H3 fx] glass: "${e.by}" never passes through the pane at ${at.map((v) => v.toFixed(1))} — skipped`);
       T = cr.t;
       from = from || cr.from;
     }
+    const blasted = !e.by && byBlast(g.position);
+    if (!blasted && e.t == null && !e.by) return console.warn(`[H3 fx] glass at ${at.map((v) => v.toFixed(1))}: no t, no by, no blast in reach — skipped`);
     // (a sheet tips over whole about its bottom edge: the pane hangs in a pivot there)
     const pivot = new THREE.Group();
     pivot.position.set(0, -h / 2, 0);
@@ -334,7 +398,8 @@ export function createBreakables({ scene, noInk, pools, deb, prefabs, prefabCtx,
     const crack = crackAt != null ? crackOverlay(pane, w, h, hit, Math.floor(rnd() * 1e5), 0.003) : null;
     scene.add(g);
     g.updateMatrixWorld(true);
-    const sign = sideSign(g.position, nrm, from);
+    // a skylight: the shards drop (or pop up first when a blast breaks it)
+    const sign = sky ? ((e.up ?? blasted) ? 1 : -1) : sideSign(g.position, nrm, from);
     if (!sheet) {
       const res = shatter(rnd, T, pane.matrixWorld.clone(), w, h, sign, power, ground, { hit, stuck: e.frame !== false });
       actions.push((t) => {

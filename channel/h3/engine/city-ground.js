@@ -30,7 +30,7 @@ const OFF = { base: -0.16, lot: -0.07 };   // streets (city-streets.js): carriag
 const PIER_T = 0.06;        // m: a pier's deck over its slab top (so its surface sits clear of the apron)
 const FAR_CLASS = { sea: "#6f93a6", river: "#6f93a6", lake: "#6f93a6", beach: "#d9c9a0", marsh: "#7d8a5a", farm: "#b5b878", forest: "#5f7f55", hills: "#9aa36f", rock: "#8f8a84", snow: "#eef1f4", land: "#a4ae7c", urban: "#a9a69c" };
 
-export function createGround({ layout, colors, toon, toonGrad = null, stage = null, horizon = { near: 3000, far: 24000 }, noInk = [], bridgeKit = null }) {
+export function createGround({ layout, colors, toon, toonGrad = null, stage = null, horizon = { near: 3000, far: 24000 }, noInk = [], bridgeKit = null, disaster = null }) {
   const group = new THREE.Group(); group.name = "ground";
   const O = layout.frame?.origin_km || [0, 0];
   const terr = layout.terrain;
@@ -150,6 +150,13 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
       if (run.nb && kitNamed.has(run.nb.id)) {
         for (let k = 0; k < S.length; k++) { if (y[k] == null) continue; const pr = run.nb.proj(...S[k]); if (pr.d > 40 || KB.walkAt(S[k][0], S[k][1], y[k]) == null) continue; y[k] = run.nb.yAt(pr.s); kitK.add(k); }
         run.kit = { named: true };
+        const ks = [...kitK].sort((u, v) => u - v);
+        if (ks.length >= 2) {   // the streets draw only the road (and its markings) on the model's deck here
+          const k0 = ks[0], k1 = ks[ks.length - 1], pa = run.nb.proj(...S[k0]), pb = run.nb.proj(...S[k1]), on = (q) => { const st = run.nb.st, L = st[st.length - 1].s || 1, f = q.s / L; return [st[0].x + (st[st.length - 1].x - st[0].x) * f, st[0].z + (st[st.length - 1].z - st[0].z) * f]; };
+          let t0 = 0; for (let k = 1; k <= k0; k++) t0 += Math.hypot(S[k][0] - S[k - 1][0], S[k][1] - S[k - 1][1]);
+          let t1 = t0; for (let k = k0 + 1; k <= k1; k++) t1 += Math.hypot(S[k][0] - S[k - 1][0], S[k][1] - S[k - 1][1]);
+          KB.stretches.push({ road: r.id, named: run.nb.id, from: on(pa), to: on(pb), line: [on(pa), on(pb)], t0: +t0.toFixed(2), t1: +t1.toFixed(2), half: KB.halfOf(run.nb.id), surfaceAt: (x, z) => KB.walkAt(x, z) });
+        }
       } else if (!run.nb && KB.claimRun(run)) for (let k = run.kit.k0; k <= run.kit.k1; k++) kitK.add(k);   // the kit's stretch: its own deck, no city slab
     }
     deckOf.set(r.id, { S, y, wet });
@@ -274,9 +281,10 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   for (const lot of layout.lots) fillPoly(lot.poly, OFF.lot, colors.lot(lot.ground), heightAt, true);
   // streets (W6 pass 3, city-streets.js): carriageway + kerbed pavements (KERB over the road), rounded junction corners,
   // markings, crossings, surface texture — instead of the pass-1 ribbons
-  const ST = buildStreets({ layout, colors, landAt: (x, z) => deckAt(x, z) ?? pierAt(x, z) ?? heightAt(x, z), roadY, toon, seed: terr?.seed ?? 7, bridges: KB ? KB.stretches : [] });
+  KB?.finishMarks();   // the kit paints lane markings where no street stretch lies on a piece
+  const ST = buildStreets({ layout, colors, landAt: (x, z) => deckAt(x, z) ?? pierAt(x, z) ?? heightAt(x, z), roadY, toon, seed: terr?.seed ?? 7, bridges: KB ? KB.stretches : [], onDeck: (x, z) => deckAt(x, z) != null, disaster });
   group.add(ST.group); stats.tris += ST.stats.tris; stats.streets = ST.stats;
-  const walkUp = (x, z) => (deckAt(x, z) == null && pierAt(x, z) == null && ST.onWalk(x, z) ? KERB : 0);   // the pavement step (none on a deck or a pier)
+  const walkUp = (x, z) => (deckAt(x, z) == null && pierAt(x, z) == null && KB?.walkAt(x, z) == null && ST.onWalk(x, z) ? KERB : 0);   // the pavement step (none on a deck or a pier)
   // ---------- quays (kè): in the city every water edge is a vertical wall QUAY m over the water. The terrain drops
   // there at once, but the 8 m base lattice would show it as a slope: a solid wall block reaches 2.5 m out over the
   // water (hides the lattice's slant on that side) and a paved apron 16 m deep covers it on the land side ----------
@@ -640,7 +648,8 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   // what a body / a prop stands on includes the pavement step; the scene floor (stageY) is the surface at the stage point
   const surfaceUp = (x, z) => surfaceAt(x, z) + walkUp(x, z);
   const floorY = stageY + (stage ? walkUp(...(stage.at || [0, 0])) : 0);
-  return { group, heightAt, surfaceAt: surfaceUp, waterAt, stageY: floorY, yRange: [yMin, yMax], stats, terrain: T, bridges: KB ? [...spots, ...KB.spots] : spots, runs, named, bridgeKit: KB ? { place: KB.place, colliders: KB.colliders, stretches: KB.stretches, walkAt: KB.walkAt, stats: KB.stats } : null, setTime: T ? setTime : () => {}, streets: { inRoad: ST.inRoad, onWalk: ST.onWalk, cutRoad: ST.cutRoad } };
+  const surfaceUnder = (x, z) => { const y = (deckAt(x, z) ?? pierAt(x, z) ?? heightAt(x, z)); return y + (deckAt(x, z) == null && pierAt(x, z) == null && ST.onWalk(x, z) ? KERB : 0); };   // under a kit bridge: the land / quay
+  return { group, heightAt, surfaceAt: surfaceUp, surfaceUnder, waterAt, stageY: floorY, yRange: [yMin, yMax], stats, terrain: T, bridges: KB ? [...spots, ...KB.spots] : spots, runs, named, bridgeKit: KB ? { place: KB.place, colliders: KB.colliders, stretches: KB.stretches, walkAt: KB.walkAt, stats: KB.stats } : null, setTime: T ? setTime : () => {}, streets: { inRoad: ST.inRoad, onWalk: ST.onWalk, cutRoad: ST.cutRoad, junctions: ST.junctions } };
 }
 
 // ---------- helpers ----------

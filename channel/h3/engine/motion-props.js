@@ -242,9 +242,135 @@ function pmagIn(fig, side) {
   return (fig[key] = g);
 }
 
-const PROP_MAKERS = { phone: phoneIn, can: canIn, mag: magIn, shell: shellIn, pmag: pmagIn };
+// a bucket (`bucket:R` / `bucket:L`, for `douse_water`): carried by its bail handle, water surface inside
+function bucketIn(fig, side) {
+  const key = "bucket" + side;
+  if (fig[key]) return fig[key];
+  const g = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({ color: 0x62707a, roughness: 0.45, metalness: 0.45 });
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.082, 0.21, 14, 1, false), metal);
+  wall.position.set(0, -0.22, 0);
+  wall.castShadow = true;
+  const water = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.02, 14), new THREE.MeshStandardMaterial({ color: 0x4ca3d9, roughness: 0.2, transparent: true, opacity: 0.85 }));
+  water.position.set(0, -0.14, 0);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.008, 6, 16), metal);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.set(0, -0.115, 0);
+  const bail = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.006, 6, 14, Math.PI), new THREE.MeshStandardMaterial({ color: 0x2b3035, roughness: 0.5, metalness: 0.6 }));
+  bail.position.set(0, -0.115, 0);
+  g.add(wall, water, rim, bail);
+  g.position.set(side === "L" ? -0.01 : 0.01, -0.071, 0.01);
+  g.visible = false;
+  fig["hand" + side].add(g);
+  return (fig[key] = g);
+}
 
-const _v = new THREE.Vector3();
+/**
+ * Fire extinguisher (`cast.extinguisher: true | "powder" | "co2" | { kind, color, band }`):
+ * tank held at the handle in `handR` (hangs upright to carry/spray, rotates forward as a ram for `ext_ram` / `ext_*` blows),
+ * nozzle / CO2 horn in `handL` when spraying, flexible hose connecting valve to nozzle.
+ */
+export function attachExtinguisher(fig, cfg = {}) {
+  if (fig.extTank) return fig.extTank;
+  const spec = typeof cfg === "string" ? { kind: cfg } : cfg === true ? {} : cfg;
+  const co2 = spec.kind === "co2";
+  const red = new THREE.MeshStandardMaterial({ color: hex(spec.color, 0xc8261f), roughness: 0.42, metalness: 0.2 });
+  const bandMat = new THREE.MeshStandardMaterial({ color: hex(spec.band, co2 ? 0x17191b : 0x2f6fd0), roughness: 0.5 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1b1e22, roughness: 0.5, metalness: 0.4 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0xb89642, roughness: 0.35, metalness: 0.65 });
+
+  const tank = new THREE.Group();
+  const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.34, 16), red);
+  cyl.position.y = -0.25;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), red);
+  dome.position.y = -0.08;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0695, 0.0695, 0.065, 16), bandMat);
+  band.position.y = -0.17;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.045, 12), brass);
+  neck.position.y = -0.015;
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.014, 0.095), dark);
+  handle.position.set(0, 0.006, -0.025);
+  const lever = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.012, 0.08), dark);
+  lever.position.set(0, 0.024, -0.025);
+  lever.rotation.x = -0.16;
+  const valve = new THREE.Object3D();
+  valve.position.set(0, -0.01, 0.028);
+  const restTip = new THREE.Object3D();
+  restTip.position.set(0.065, -0.26, 0.04);
+  tank.add(cyl, dome, band, neck, handle, lever, valve, restTip);
+  tank.traverse((m) => m.isMesh && (m.castShadow = true));
+  tank.position.set(0.012, -0.071, 0);
+  fig.handR.add(tank);
+
+  // spray nozzle / CO2 horn held in left hand while spraying
+  const nz = new THREE.Group();
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.09, 10), dark);
+  grip.rotation.x = Math.PI / 2;
+  grip.position.set(0, 0, 0.02);
+  const cone = co2
+    ? new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.016, 0.16, 12), dark)
+    : new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.012, 0.1, 10), dark);
+  cone.rotation.x = Math.PI / 2;
+  cone.position.set(0, 0, co2 ? 0.12 : 0.09);
+  const tip = new THREE.Object3D();
+  tip.position.set(0, 0, co2 ? 0.2 : 0.145);
+  const hoseEnd = new THREE.Object3D();
+  hoseEnd.position.set(0, 0, -0.025);
+  nz.add(grip, cone, tip, hoseEnd);
+  nz.traverse((m) => m.isMesh && (m.castShadow = true));
+  nz.position.set(-0.012, -0.071, 0.01);
+  nz.visible = false;
+  fig.handL.add(nz);
+
+  // connecting rubber hose in root space
+  const hose = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 1, 8), dark);
+  hose.castShadow = true;
+  fig.root.add(hose);
+
+  fig.extTank = tank;
+  fig.extValve = valve;
+  fig.extRest = restTip;
+  fig.extNozzle = nz;
+  fig.extHoseEnd = hoseEnd;
+  fig.extNozzleNode = tip;
+  fig.extHose = hose;
+  fig.extKind = co2 ? "co2" : "powder";
+  return tank;
+}
+
+/** Fire-hose brass branchpipe nozzle held in `handL` (`prop: "hose"`). */
+export function attachHoseNozzle(fig) {
+  if (fig.hoseNozzle) return fig.hoseNozzle;
+  const g = new THREE.Group();
+  const brass = new THREE.MeshStandardMaterial({ color: 0xc29c44, roughness: 0.35, metalness: 0.65 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x262b30, roughness: 0.55 });
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.032, 0.24, 12), brass);
+  barrel.rotation.x = Math.PI / 2;
+  barrel.position.set(0, 0, 0.09);
+  const tipRing = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.022, 0.04, 12), dark);
+  tipRing.rotation.x = Math.PI / 2;
+  tipRing.position.set(0, 0, 0.21);
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.22, 12), new THREE.MeshStandardMaterial({ color: 0xd0a838, roughness: 0.6 }));
+  tail.rotation.x = Math.PI / 2;
+  tail.position.set(0, 0, -0.14);
+  const tip = new THREE.Object3D();
+  tip.position.set(0, 0, 0.23);
+  const tailNode = new THREE.Object3D();
+  tailNode.position.set(0, 0, -0.24);
+  g.add(barrel, tipRing, tail, tip, tailNode);
+  g.traverse((m) => m.isMesh && (m.castShadow = true));
+  g.position.set(-0.012, -0.071, 0.02);
+  g.visible = false;
+  fig.handL.add(g);
+  fig.hoseNozzle = g;
+  fig.hoseNozzleNode = tip;
+  fig.hoseTailNode = tailNode;
+  return g;
+}
+
+const PROP_MAKERS = { phone: phoneIn, can: canIn, mag: magIn, shell: shellIn, pmag: pmagIn, bucket: bucketIn };
+
+const _v = new THREE.Vector3(), _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 /** How far (weapon-frame z) the left hand is from `z0` along the gun — for a part that the hand works (pump, bolt). */
 function handAlongGun(fig, z0) {
   fig.handL.updateWorldMatrix(true, false);
@@ -255,7 +381,7 @@ function handAlongGun(fig, z0) {
 
 /** Place the props of a figure for one evaluated frame (res = evalTrack result). */
 export function applyProps(fig, res) {
-  // `prop: "<kind>:<L|R>"` (phone, can, mag, shell, pmag): that one is shown, every other prop made for this figure is hidden
+  // `prop: "<kind>:<L|R>"` (phone, can, mag, shell, pmag, bucket): that one is shown, every other prop made for this figure is hidden
   const [kind, hand] = typeof res.prop === "string" ? res.prop.split(":") : [null, null];
   for (const [k, make] of Object.entries(PROP_MAKERS)) {
     for (const side of ["L", "R"]) {
@@ -263,6 +389,26 @@ export function applyProps(fig, res) {
       else if (fig[k + side]) fig[k + side].visible = false;
     }
   }
+  if (fig.extTank) {
+    const spray = res.prop === "ext_spray", ram = res.prop === "ext_ram";
+    fig.extTank.rotation.set(ram ? Math.PI / 2 : 0, 0, 0);
+    if (fig.extNozzle) fig.extNozzle.visible = spray;
+    if (fig.extHose) {
+      fig.root.updateMatrixWorld(true);
+      fig.extValve.getWorldPosition(_va);
+      (spray ? fig.extHoseEnd : fig.extRest).getWorldPosition(_vb);
+      fig.root.worldToLocal(_va);
+      fig.root.worldToLocal(_vb);
+      const d = _vb.clone().sub(_va), len = d.length();
+      fig.extHose.visible = len > 0.02;
+      if (fig.extHose.visible) {
+        fig.extHose.position.copy(_va).addScaledVector(d, 0.5);
+        fig.extHose.scale.set(1, len, 1);
+        fig.extHose.quaternion.setFromUnitVectors(_up, d.normalize());
+      }
+    }
+  }
+  if (fig.hoseNozzle) fig.hoseNozzle.visible = res.prop === "hose";
   // a reverse grip (the clip says so): the weapon points out of the little-finger side of the fist
   if (fig.melee) fig.melee.rotation.y = res.reverseGrip ? Math.PI : 0;
   if (fig.longGun && res.weapon) {

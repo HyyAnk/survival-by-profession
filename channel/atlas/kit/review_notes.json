@@ -574,5 +574,13 @@
       "note": "",
       "done": false
     }
+  ],
+  "detached_house": [
+    {
+      "at": "2026-12-10T01:17:32.171Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
   ]
 }

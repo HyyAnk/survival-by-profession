@@ -69,6 +69,9 @@
     { "id": "metro_station_entrance", "group": "building", "pri": 3, "for": "street entrance, canopy, sign totem; platform interior is a separate set" },
     { "id": "marina", "group": "large", "pri": 3, "for": "pontoons, boats, clubhouse" },
     { "id": "lodge_cabin", "group": "building", "pri": 3, "for": "timber cabin / lodge (Aldercrest, Thornwood, countryside)" },
-    { "id": "farmstead", "group": "large", "pri": 3, "for": "farmhouse, barn, silo, fences (countryside)" }
+    { "id": "farmstead", "group": "large", "pri": 3, "for": "farmhouse, barn, silo, fences (countryside)" },
+    { "id": "apocalypse_debris", "group": "prop", "pri": 2, "for": "disaster overlay: paper scatter, trash piles, glass spills, rubble mounds, spilled luggage, tipped carts, road skid/scorch" },
+    { "id": "apocalypse_infra", "group": "prop", "pri": 2, "for": "disaster overlay: fallen poles, broken hydrants, burnt trees, looted shelves, overrun checkpoint ruins" },
+    { "id": "apocalypse_remains", "group": "prop", "pri": 2, "for": "disaster overlay: clean stylized slumped figures and skeletons in torn clothes (no gore)" }
   ]
 }

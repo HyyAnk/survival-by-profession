@@ -71,7 +71,7 @@ const triArea = (a, b, c) => {
   return 0.5 * Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]);
 };
 
-export function createKit({ lod = 0, seed = 1, library = null, depth = 0 } = {}) {
+export function createKit({ lod = 0, seed = 1, library = null, depth = 0, damage = null, group = 'building' } = {}) {
   const parts = [], anchors = [], signs = [], errors = [], notes = {}, joints = [], walks = [], extraColliders = [];
   let node = null; // the joint the parts being drawn now belong to (k.joint)
   let groundY = 0; // undersides at or below this level are never drawn (k.ground)
@@ -336,6 +336,7 @@ export function createKit({ lod = 0, seed = 1, library = null, depth = 0 } = {})
       if (w < 0.9 || h < 2.1) err(`door: ${w} × ${h} m is too small for a figure (min 0.9 × 2.1)`);
       if (frame && k.lod === 0) k.panel(of, face, { x, y: 0, w: w + 0.24, h: h + 0.12 }, frame, { proud: 0.03, lod: 0, skip: ['-y'] });
       const p = k.panel(of, face, { x, y: 0, w, h }, mat, { proud: 0.06, lod: 1, flat: k.lod >= 1, skip: ['-y'] });
+      if (p) p.kind = 'door';
       if (p && anchor) {
         const n = { '+z': [0, 0, 1], '-z': [0, 0, -1], '+x': [1, 0, 0], '-x': [-1, 0, 0] }[face];
         k.anchor(anchor, [p.at[0] + n[0] * 0.9, of.at[1], p.at[2] + n[2] * 0.9], { '+z': 0, '+x': 90, '-z': 180, '-x': 270 }[face], { door: [w, h] });
@@ -345,7 +346,7 @@ export function createKit({ lod = 0, seed = 1, library = null, depth = 0 } = {})
     // a sign board; the engine prints the tenant's name on it (the model never draws letters)
     sign(of, face, { x = 0, y, w, h = 0.7, mat = 'sign', slot = 'name' } = {}) {
       const p = k.panel(of, face, { x, y, w, h }, mat, { proud: 0.08, lod: 1 });
-      if (p) signs.push({ slot, face, center: [p.at[0], R(p.at[1] + h / 2), p.at[2]].map(R), size: [w, h], proud: 0.08 });
+      if (p) { p.kind = 'sign'; signs.push({ slot, face, center: [p.at[0], R(p.at[1] + h / 2), p.at[2]].map(R), size: [w, h], proud: 0.08 }); }
       return p;
     },
     // another model inside this one (a car in a car park, a tree in a park): at = where its origin goes, rotY in degrees.
@@ -468,15 +469,13 @@ export function createKit({ lod = 0, seed = 1, library = null, depth = 0 } = {})
         const top = k.loft(path.map((q) => up(q, h - r)), round, mat, { smooth: true, lod, name: name + '.top' });
         if (top) { top.railH = h; top.railBase = path.map((q) => q.map(R)); }
         k.loft(path.map((q) => up(q, style === 'posts' ? h * 0.5 : 0.12)), [[-0.025, -0.025], [0.025, -0.025], [0.025, 0.025], [-0.025, 0.025]], mat, { lod: style === 'posts' ? lod : 0, name: name + '.low' });
+        // 'mesh': a see-through screen of thin horizontal wires the whole length (a solid panel read as a wall up close)
+        if (k.lod === 0 && style === 'mesh') for (let j = 1; j <= 6; j++) k.loft(path.map((q) => up(q, 0.12 + ((h - 0.2) * j) / 7)), [[-0.009, -0.009], [0.009, -0.009], [0.009, 0.009], [-0.009, 0.009]], panel || mat, { lod: 0, name: name + '.mesh' });
         if (k.lod === 0) for (let i = 0; i < nP; i++) {
           const A = P[i], B = P[i + 1], seg = Math.hypot(B.p[0] - A.p[0], B.p[2] - A.p[2]);
           if (style === 'bars') {
             const nb = Math.max(1, Math.round(seg / bar));
             for (let j = 1; j < nb; j++) { const q = at(((i + j / nb) * len) / nP); k.box(up(q.p, 0.145), [0.022, h - 0.2, 0.022], mat, { lod: 0, rotY: q.yaw, faces: ['+z', '-z'], name: name + '.bar' }); }
-          } else if (style === 'mesh') {
-            const cy = Math.cos((A.yaw * Math.PI) / 180), sy = Math.sin((A.yaw * Math.PI) / 180);
-            const a2 = [A.p[0] + 0.04 * cy, A.p[1], A.p[2] - 0.04 * sy], b2 = [B.p[0] - 0.04 * cy, B.p[1], B.p[2] + 0.04 * sy];
-            k.loft([a2, b2], [[-0.012, 0.15], [0.012, 0.15], [0.012, h - 0.07], [-0.012, h - 0.07]], panel || mat, { frame: 'vertical', lod: 0, name: name + '.mesh' });
           } else if (style === 'lattice') {
             k.limb(up(A.p, 0.12), up(B.p, h - r), 0.018, mat, { seg: 4, caps: false, lod: 0, name: name + '.bar' });
             k.limb(up(B.p, 0.12), up(A.p, h - r), 0.018, mat, { seg: 4, caps: false, lod: 0, name: name + '.bar' });
@@ -499,6 +498,7 @@ export function createKit({ lod = 0, seed = 1, library = null, depth = 0 } = {})
 
     // ---- result ----
     result() {
+      if (depth === 0 && damage && damage.level > 0) applyBuildingDamage(k, parts, signs, damage, group);
       const tris = parts.reduce((n, p) => n + p.tris.length / 3, 0);
       const bb = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
       for (const p of parts) for (const v of p.tris) for (let i = 0; i < 3; i++) { if (v[i] < bb.min[i]) bb.min[i] = v[i]; if (v[i] > bb.max[i]) bb.max[i] = v[i]; }
@@ -546,7 +546,172 @@ export function resolvePalette(palette, city, seed = 1) {
 export function buildModel(mod, params = {}, lod = 0, library = null) {
   let p = { ...(mod.meta.defaults || {}), ...params };
   if (mod.meta.fit) p = mod.meta.fit(p);   // a model may normalise impossible combinations (e.g. a bridge kind that needs a minimum length)
-  const k = createKit({ lod, seed: p.seed ?? 1, library });
+  const k = createKit({ lod, seed: p.seed ?? 1, library, damage: p.damage || null, group: mod.meta?.group || 'building' });
   mod.build(k, p);
   return k.result();
+}
+
+// ---------- D2: Universal City Kit Building Damage Pass (docs/world-disaster.md) ----------
+function applyBuildingDamage(k, parts, signs, damage, group) {
+  const level = Math.min(3, Math.max(0, Number(damage.level) || 0));
+  if (!level) return;
+  const dSeed = damage.seed ?? k.seed ?? 1;
+  const h01 = (p, salt) => hash32(`${dSeed}:${salt}:${p.mat}:${p.at.join(',')}:${p.size.join(',')}`) / 4294967296;
+  const baseTris = parts.reduce((n, p) => n + p.tris.length / 3, 0);
+  const budgetMax = (BUDGETS[group] || BUDGETS.building)[k.lod] ?? 2500;
+  let addedTris = 0;
+  const canAdd = (n) => baseTris + addedTris + n <= budgetMax - 12;
+
+  const faceCoords = (p) => {
+    const { of, face } = p.on;
+    const [cx, by, cz] = of.at, [bw, , bd] = of.size;
+    const ux = face === '+z' ? p.at[0] - cx : face === '-z' ? cx - p.at[0] : face === '+x' ? cz - p.at[2] : p.at[2] - cz;
+    const uy = p.at[1] - by;
+    const gw = face[1] === 'z' ? p.size[0] : p.size[2];
+    const gh = p.size[1];
+    const fw = face[1] === 'z' ? bw : bd;
+    return { of, face, ux, uy, gw, gh, fw };
+  };
+
+  const tiltPart = (p, pivot, rxDeg, rzDeg) => {
+    const rx = (rxDeg * Math.PI) / 180, cx = Math.cos(rx), sx = Math.sin(rx);
+    const rz = (rzDeg * Math.PI) / 180, cz = Math.cos(rz), sz = Math.sin(rz);
+    const xform = (v, trans) => {
+      let x = trans ? v[0] - pivot[0] : v[0], y = trans ? v[1] - pivot[1] : v[1], z = trans ? v[2] - pivot[2] : v[2];
+      if (rx) { const y1 = y * cx - z * sx, z1 = y * sx + z * cx; y = y1; z = z1; }
+      if (rz) { const x1 = x * cz - y * sz, y1 = x * sz + y * cz; x = x1; y = y1; }
+      return trans ? [R(x + pivot[0]), R(y + pivot[1]), R(z + pivot[2])] : [x, y, z];
+    };
+    p.tris = p.tris.map((v) => xform(v, true));
+    p.nrm = p.nrm.map((n) => (n ? xform(n, false) : null));
+  };
+
+  const snap = parts.slice();
+  const scorchCandidates = [];
+  let roofTarget = null;
+
+  for (const p of snap) {
+    // 1. Broken glass & wood barricades (Level 1+)
+    if ((p.mat === 'glass_shop' || p.mat === 'glass' || p.mat === 'glass_dark') && p.on) {
+      const groundFloor = p.at[1] < 4.5;
+      const breakProb = groundFloor ? (level === 1 ? 0.60 : level === 2 ? 0.78 : 0.90) : (level === 1 ? 0.16 : level === 2 ? 0.34 : 0.54);
+      if (h01(p, 'brk') < breakProb) {
+        p.mat = 'screen_off';
+        const fc = faceCoords(p);
+        if (fc.face === '+z' || fc.face === '+x') scorchCandidates.push(fc);
+        // Jagged corner glass shards on large panes at LOD0
+        if (k.lod === 0 && p.prim === 'box' && fc.gw >= 1.1 && fc.gh >= 1.1 && canAdd(4)) {
+          const { of, face, ux, uy, gw, gh } = fc;
+          const sw = Math.min(0.65, gw * 0.34), sh = Math.min(0.75, gh * 0.38);
+          const shardMat = h01(p, 'shm') < 0.55 ? 'glass_shop' : 'glass_dark';
+          k.shape(of, face, [[ux - gw / 2, uy + gh], [ux - gw / 2, uy + gh - sh], [ux - gw / 2 + sw * 0.65, uy + gh - sh * 0.25], [ux - gw / 2 + sw, uy + gh]], shardMat, { proud: 0.074, lod: 0, flat: true });
+          k.shape(of, face, [[ux + gw / 2, uy], [ux + gw / 2 - sw, uy], [ux + gw / 2 - sw * 0.5, uy + sh * 0.35], [ux + gw / 2, uy + sh]], shardMat, { proud: 0.074, lod: 0, flat: true });
+          addedTris += 4;
+        }
+        // Hand-nailed wooden barricade planks on ground-floor openings (proud >= 0.116 clears 0.10 mullions)
+        const barProb = level === 1 ? 0.42 : 0.64;
+        if (groundFloor && p.prim === 'box' && k.lod <= 1 && fc.gw >= 0.85 && fc.gh >= 1.0 && h01(p, 'bar') < barProb && canAdd(8)) {
+          const { of, face, ux, uy, gw, gh } = fc;
+          const pw = Math.min(gw + 0.16, fc.fw - Math.abs(ux) * 0.2 - 0.08);
+          if (pw > 0.3) {
+            const x0 = ux - pw / 2, x1 = ux + pw / 2;
+            const planks = [0.24, 0.50, 0.74];
+            for (let bi = 0; bi < planks.length; bi++) {
+              if (bi === 2 && h01(p, 'b3') < 0.45) continue;
+              const py = uy + gh * planks[bi], ph = 0.17, tilt = (h01(p, 'bt' + bi) - 0.5) * 0.18;
+              k.shape(of, face, [[x0, py - tilt], [x1, py + tilt], [x1, py + ph + tilt], [x0, py + ph - tilt]], 'wood', { proud: 0.116, lod: 1, flat: true });
+              addedTris += 2;
+            }
+            if (h01(p, 'barx') < 0.78 && canAdd(2)) {
+              const yLo = uy + gh * 0.14, yHi = uy + gh * 0.82;
+              k.shape(of, face, [[x0, yLo], [x0 + 0.18, yLo], [x1, yHi], [x1 - 0.18, yHi]], 'wood', { proud: 0.132, lod: 1, flat: true });
+              addedTris += 2;
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Doors barricaded or kicked open (Level 1+)
+    if (p.kind === 'door' && p.on) {
+      const rDoor = h01(p, 'door');
+      if (rDoor < 0.18 + level * 0.06) {
+        p.mat = 'screen_off';   // kicked open / dark doorway
+      } else if (rDoor < 0.55 + level * 0.12 && k.lod <= 1 && canAdd(6)) {
+        const { of, face, ux, uy, gw, gh } = faceCoords(p);
+        const x0 = ux - gw * 0.55, x1 = ux + gw * 0.55;
+        k.shape(of, face, [[x0, uy + gh * 0.34], [x1, uy + gh * 0.34], [x1, uy + gh * 0.43], [x0, uy + gh * 0.43]], 'wood', { proud: 0.116, lod: 1, flat: true });
+        k.shape(of, face, [[x0, uy + gh * 0.62], [x1, uy + gh * 0.62], [x1, uy + gh * 0.71], [x0, uy + gh * 0.71]], 'wood', { proud: 0.116, lod: 1, flat: true });
+        k.shape(of, face, [[x0, uy + gh * 0.20], [x0 + 0.15, uy + gh * 0.20], [x1, uy + gh * 0.80], [x1 - 0.15, uy + gh * 0.80]], 'wood', { proud: 0.132, lod: 1, flat: true });
+        addedTris += 6;
+      }
+    }
+
+    // 3. Level 2+: Tilted / torn awnings & canopies
+    if (level >= 2 && (p.mat === 'awning' || p.name === 'canopy') && p.tris.length && h01(p, 'awn') < (level === 2 ? 0.55 : 0.80)) {
+      const side = h01(p, 'awns') < 0.5 ? 1 : -1;
+      tiltPart(p, [p.at[0] + side * p.size[0] * 0.48, p.at[1] + p.size[1], p.at[2] - p.size[2] * 0.48], 8 + h01(p, 'ax') * 10, side * (7 + h01(p, 'az') * 9));
+      if (level === 3 && h01(p, 'awnc') < 0.5) p.mat = 'soot';
+    }
+
+    // 4. Level 2+: Crooked hanging signs & billboards
+    if (level >= 2 && (p.kind === 'sign' || p.name === 'hanging sign' || p.name === 'billboard') && p.tris.length && h01(p, 'sgn') < (level === 2 ? 0.55 : 0.85)) {
+      const side = h01(p, 'sgns') < 0.5 ? 1 : -1;
+      tiltPart(p, [p.at[0] + side * p.size[0] * 0.45, p.at[1] + p.size[1], p.at[2]], 4, side * (12 + h01(p, 'srz') * 16));
+      p.mat = h01(p, 'sgnc') < 0.6 ? 'metal_dark' : 'soot';
+      if (p.kind === 'sign') signs.length = 0;   // damaged sign carries no crisp clean tenant text
+    }
+
+    // 5. Level 3: Rooftop equipment / parapet targets
+    if (level >= 3 && (p.name === 'air unit' || p.name === 'chimney' || p.name === 'stair bulkhead') && p.tris.length && h01(p, 'roofp') < 0.55) {
+      tiltPart(p, [p.at[0], p.at[1], p.at[2]], (h01(p, 'rx') - 0.5) * 18, (h01(p, 'rz') - 0.5) * 20);
+      if (h01(p, 'rc') < 0.5) p.mat = 'soot';
+    }
+    if (level >= 3 && (p.name === 'parapet' || p.name === 'cornice' || p.name === 'roof slab') && !roofTarget) {
+      roofTarget = p;
+    }
+  }
+
+  // 6. Level 2+: Jagged upward smoke/soot streaks rising directly from broken window lintels
+  if (level >= 2 && k.lod <= 1 && scorchCandidates.length) {
+    const maxPlumes = level === 2 ? 1 : 2;
+    let placed = 0;
+    for (const fc of scorchCandidates) {
+      if (placed >= maxPlumes || !canAdd(8)) break;
+      const key = `${fc.ux.toFixed(1)}:${fc.uy.toFixed(1)}`;
+      if (hash32(`${dSeed}:plume:${key}`) % 3 !== 0) continue;
+      const { of, face, ux, uy, gw, gh, fw } = fc;
+      const yBase = uy + gh - 0.08;
+      const availH = of.size[1] - yBase - 0.04;
+      if (availH < 0.8) continue;
+      const hPlume = Math.min(availH, 1.8 + level * 1.1);
+      const wSpan = Math.min(gw * 0.92, 2.2);
+      const tongues = Math.max(1, Math.min(3, Math.round(wSpan / 0.75)));
+      for (let ti = 0; ti < tongues && canAdd(3); ti++) {
+        const tx = ux - wSpan * 0.35 + (tongues === 1 ? wSpan * 0.35 : (ti / (tongues - 1)) * wSpan * 0.7);
+        const tw = Math.min(0.95, wSpan / tongues * 1.25);
+        const th = hPlume * (0.65 + (hash32(`${dSeed}:pt:${key}:${ti}`) % 35) / 100);
+        const x0 = Math.max(-fw / 2 + 0.08, tx - tw * 0.5), x1 = Math.min(fw / 2 - 0.08, tx + tw * 0.5);
+        const xm = Math.max(x0 + 0.1, Math.min(x1 - 0.1, tx + ((hash32(`${dSeed}:px:${key}:${ti}`) % 30) - 15) / 100));
+        if (x1 - x0 < 0.25) continue;
+        k.shape(of, face, [[x0, yBase], [x1, yBase], [xm + tw * 0.14, yBase + th * 0.55], [xm, yBase + th], [xm - tw * 0.16, yBase + th * 0.5]], 'soot', { proud: 0.108, lod: 1, flat: true });
+        addedTris += 3;
+      }
+      placed++;
+    }
+  }
+
+  // 7. Level 3: Exposed concrete slab & bent rebar stubs at a damaged parapet corner
+  if (level >= 3 && roofTarget && k.lod <= 1 && canAdd(24)) {
+    const [rx, ry, rz] = roofTarget.at, [rw, rh, rd] = roofTarget.size;
+    const sx = hash32(`${dSeed}:rcorn`) % 2 ? 1 : -1;
+    const cx = rx + sx * (rw * 0.30), cy = ry + rh, cz = rz + rd * 0.32;
+    k.box([cx, cy - 0.08, cz], [Math.min(1.8, rw * 0.28), 0.24, Math.min(1.2, rd * 0.22)], 'concrete', { lod: 1, solid: false, rotY: sx * 9, name: 'damaged slab' });
+    addedTris += 12;
+    for (let i = 0; i < 3 && canAdd(8); i++) {
+      const bx = cx + (i - 1) * 0.32;
+      k.limb([bx, cy + 0.12, cz], [bx + sx * (0.12 + i * 0.06), cy + 0.55 + (i % 2) * 0.2, cz + 0.34], 0.024, 'metal_dark', { seg: 4, caps: false, lod: 1, name: 'exposed rebar' });
+      addedTris += 8;
+    }
+  }
 }

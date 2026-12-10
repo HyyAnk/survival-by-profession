@@ -8,7 +8,10 @@ import {
 } from "./motion.js";
 import { vehicleAt, vehicleHalfLength, vehicleHalfReach, vehiclePoint } from "./motion-vehicle.js";
 import { shotPlan, gunOf } from "./ballistics.js";
+import { crushList } from "./fx-collapse.js";
 import { paceSpeed, withPaceClips } from "./pace.js";
+import { expandFx, fireAreas, smokeAreas, THROW_CLIP } from "./fx-expand.js";
+import { collectWaterSources } from "./fx-water.js";
 import { hitStopView, eventsToReal, segTau, segTimeAt, blowWeight, hitStopFor, attackLayout, TEMPO, HITSTOP_DEFAULT } from "./hitstop.js"; // (system pass: hit-stop + blow tempo)
 import { combatOf, levelPool, assertZombieMove } from "./combat-levels.js"; // (system pass: combat levels, ZOMBIE_MARTIAL)
 import { aimGait, WELD_HEAD } from "./clips/firefight.js"; // (wave 2: the gait for a travel angle while the body faces elsewhere)
@@ -253,6 +256,7 @@ function compileTrackCore(spec, opts) {
     // (the other's place comes from the compile pass before this one — see compileSceneTracks)
     if (s.to && !Array.isArray(s.to)) {
       const want = s.to;
+      s.toActor = want.actor ?? null; // (the bows round bodies that lie in the way leave this one out)
       const p = opts.actorPoint ? opts.actorPoint(want.actor, want.point ?? null, Math.min(want.at ?? s.arrive ?? s.t1, duration)) : null;
       s.to = null;
       if (p) {
@@ -399,9 +403,15 @@ function compileTrackCore(spec, opts) {
   // walks straight across instead: the feet find the body (see evalTrack).
   if (opts.obstacles && opts.obstacles.length) {
     const gate = new Float64Array(N);
+    // (a gait that goes TO a body that lies there — a run-up to finish it — does not bow round that body: it walks up to it;
+    //  bowed, a 1.3 m run-up became a 2.3 m S that the legs ran at 1.4 x their pace — _h3_fall_test fm 12.9 s)
+    const goal = new Array(N).fill(null);
     for (const s of segs) {
       if (!s.move || s.over || s.clip.kind !== "cycle") continue;
-      for (let j = Math.max(0, Math.ceil(s.t0 * HZ)); j < N && j / HZ <= s.move.t1; j++) gate[j] = smooth01((j / HZ - s.t0) / 0.35) * smooth01((s.move.t1 - j / HZ) / 0.35);
+      for (let j = Math.max(0, Math.ceil(s.t0 * HZ)); j < N && j / HZ <= s.move.t1; j++) {
+        gate[j] = smooth01((j / HZ - s.t0) / 0.35) * smooth01((s.move.t1 - j / HZ) / 0.35);
+        goal[j] = s.toActor ?? null;
+      }
     }
     const clear = 0.34 * D.scale;
     const dirAt = (j) => {
@@ -416,7 +426,7 @@ function compileTrackCore(spec, opts) {
       o.side = 0;
       for (let j = 0; j < N; j += 4) {
         const t = j / HZ;
-        if (gate[j] <= 0 || t < o.a - 0.15 || t > o.b) continue;
+        if (gate[j] <= 0 || t < o.a - 0.15 || t > o.b || (o.id != null && o.id === goal[j])) continue;
         const d = Math.hypot(track.rx[j] - o.cx, track.rz[j] - o.cz);
         const dir = d < best ? dirAt(j) : null;
         if (!dir) continue;
@@ -435,7 +445,7 @@ function compileTrackCore(spec, opts) {
         if (!dir) continue;
         const t = j / HZ, px = track.rx[j] + offX[j] * gate[j], pz = track.rz[j] + offZ[j] * gate[j];
         for (const o of opts.obstacles) {
-          if (!o.side || t < o.a - 0.15 || t > o.b) continue;
+          if (!o.side || t < o.a - 0.15 || t > o.b || (o.id != null && o.id === goal[j])) continue;
           // the body as a bar from head to feet, seen along the way: is it abeam, and how far sideways does it reach
           const R = clear + o.r;
           const a0 = (o.x0 - px) * dir[0] + (o.z0 - pz) * dir[1], a1 = (o.x1 - px) * dir[0] + (o.z1 - pz) * dir[1];
@@ -763,13 +773,17 @@ function compileLocks(track) {
     let blockedUntil = -1;
     let waitOff = false; // a gait foot that was let go stays free until its stance tag ends
     let blockedBy = null; // (the segment that led when the settling step was blocked)
+    const drops = track.segs.filter((s) => s.drop).map((s) => [s.t0, s.t1 ?? Infinity]);
     for (let j = 0; j < track.N; j++) {
       const t = j / HZ;
-      const tagged = contactAt(track, foot, t) >= 0.5;
+      // (a body falling from a height has no foot on the ground: a pin held while the root drops folds the knee, which
+      //  snaps when the pin lets go — _h3_fall_test lh / lh2)
+      const tagged = contactAt(track, foot, t) >= 0.5 && !drops.some(([d0, d1]) => t >= d0 && t < d1);
       if (!tagged) waitOff = false;
-      // (a gait that takes over during a one-shot's settling step plants on its own stance — the step is that gait's stride;
-      //  blocked, the foot skated flat on the ground through a run-up's first stance — _h3_fall_test fm 12.82–12.90 s)
-      if (!globalThis.process?.env?.H3_OFF_LOCK /*TMPTOGGLE*/ && t < blockedUntil && tagged && blockedBy && blockedBy.clip.kind !== "cycle") {
+      // (a gait that takes over at speed during a one-shot's settling step plants on its own stance — the step is that gait's
+      //  stride; blocked, the foot skated flat on the ground through a run-up's first stance — _h3_fall_test fm 12.82–12.90 s.
+      //  A slow gait keeps the settling step: cut short, its arc lands in a hurry — _h3_wave4_pairs cl 3.3 s)
+      if (t < blockedUntil && tagged && blockedBy && blockedBy.clip.kind !== "cycle" && track.speed[j] > 1.5 * track.dims.scale) {
         const lead = activeAt(track.segs, t).reduce((m, a) => (a.e > m.e ? a : m)).seg;
         if (lead !== blockedBy && lead.clip.kind === "cycle") blockedUntil = t;
       }
@@ -846,6 +860,8 @@ function compileLocks(track) {
       const gapNext = i + 1 < list.length ? list[i + 1].ta - I.tb : 1;
       I.din = Math.min(0.07, gapPrev * 0.45);
       I.dout = Math.min(0.15, gapNext * 0.6);
+      // (a pin that ends where a drop starts lets go at once: the body is already falling away from it)
+      if (track.segs.some((s) => s.drop && s.t0 >= I.tb - 0.04 && s.t0 <= I.tb + 0.04)) I.dout = Math.min(I.dout, 0.03);
       // a settling step: the foot is carried in one arc from this spot to the next one
       if (I.step && i + 1 < list.length && gapNext <= 0.45) {
         I.next = list[i + 1];
@@ -1878,8 +1894,9 @@ function armHint(F, side, sh, tf) {
 }
 function carriedPole(track, rc, side, t, F, sh, tf, root) {
   const now = armHint(F, side, sh, tf);
-  if (globalThis.process?.env?.H3_OFF_POLE) return now.pole; /*TMPTOGGLE*/
-  const D = track.dims, world = toWorld(root, D, tf);
+  // (a fixed spot of the world stays put in the world; a spot on a body — another's hand, its own — moves with this one: kept
+  //  where it is now in the figure's frame)
+  const D = track.dims, world = Array.isArray(rc.target) ? toWorld(root, D, tf) : null;
   const k1 = Math.ceil(t / POLE_STEP - 1e-6) - 1, k0 = Math.max(Math.ceil((rc.t0 ?? 0) / POLE_STEP - 1e-6), k1 - POLE_BACK);
   let state = null; // (unit, in the chest's frame)
   const take = (h, chestQ) => {
@@ -1888,7 +1905,8 @@ function carriedPole(track, rc, side, t, F, sh, tf, root) {
     const rawN = h.m > 1e-6 ? raw.multiplyScalar(1 / h.m) : null;
     if (state) {
       state.addScaledVector(line, -state.dot(line));
-      state = state.lengthSq() > 1e-10 ? state.normalize() : null;
+      // (a line that swings onto the carried plane leaves nothing of it: start again from the hint)
+      state = state.lengthSq() > 0.04 ? state.normalize() : null;
     }
     if (!state) {
       state = rawN ? rawN.clone() : null;
@@ -1900,12 +1918,23 @@ function carriedPole(track, rc, side, t, F, sh, tf, root) {
     if (Math.abs(ang) <= lim) state = rawN.clone();
     else state.applyAxisAngle(line, Math.sign(ang) * lim);
   };
+  // (the figure on the grid as it stands before any reach — the same pose the hint is read from at t: carried by another
+  //  body, its feet planted —, remembered per track once the scene is compiled: a pure cache, its own on a hit-stop view)
+  const memo = !track.memoOn ? null : Object.prototype.hasOwnProperty.call(track, "_poleMemo") ? track._poleMemo : (track._poleMemo = new Map());
   // (wave 6: a spot on a vehicle moves with it — the earlier steps look at where it WAS, not where it is now)
-  const moving = !!(rc.target && rc.target.vehicle);
+  const onVehicle = !!(rc.target && rc.target.vehicle);
   for (let k = k0; k <= k1; k++) {
-    const tk = k * POLE_STEP, Fk = fkPose(preIKPose(track, tk), D);
-    const wk = moving ? (reachTarget(track, rc, tk) || { world }).world : world;
-    take(armHint(Fk, side, Fk["sh" + side + "P"], toFigure(rootAt(track, tk), D, wk)), Fk.chestQ);
+    const tk = k * POLE_STEP;
+    let Fk = memo && memo.get(k);
+    if (!Fk) {
+      Fk = fkPose(evalTrack(track, tk, { noReach: true }).pose, D);
+      if (memo) {
+        if (memo.size > 256) memo.delete(memo.keys().next().value);
+        memo.set(k, Fk);
+      }
+    }
+    const wk = onVehicle ? (reachTarget(track, rc, tk) || {}).world || null : world;
+    take(armHint(Fk, side, Fk["sh" + side + "P"], wk ? toFigure(rootAt(track, tk), D, wk) : tf), Fk.chestQ);
   }
   take(now, F.chestQ);
   return state ? state.applyQuaternion(F.chestQ) : now.pole;
@@ -2131,7 +2160,7 @@ export function fxPoint(at, t, rootOf) {
   return at.dy != null ? [x, at.dy, z] : [x, z];
 }
 
-export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos = null) {
+export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos = null, world = null) {
   let tracks = new Map();
   const vehSpecs = new Map((sceneSpec.vehicles || []).map((v) => [v.id, v])); // (wave 6: seats, wheel grips)
   // what a track sees of the others while it is compiled (see the passes at the end); at draw time = the final tracks
@@ -2214,7 +2243,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
         const J = worldJoints(tr, evalTrack(tr, Math.min(I.b, I.a + 1.4), { noReach: true, noBite: true, alone: true }));
         // (the whole body, head to feet, as a bar 40 cm wide)
         const fx = (J.anLP.x + J.anRP.x) / 2, fz = (J.anLP.z + J.anRP.z) / 2;
-        out.push({ a: I.a, b: I.b, x0: J.headP.x, z0: J.headP.z, x1: fx, z1: fz, cx: (J.headP.x + fx) / 2, cz: (J.headP.z + fz) / 2, r: 0.2 * J._dims.scale });
+        out.push({ id: o, a: I.a, b: I.b, x0: J.headP.x, z0: J.headP.z, x1: fx, z1: fz, cx: (J.headP.x + fx) / 2, cz: (J.headP.z + fz) / 2, r: 0.2 * J._dims.scale });
       }
     }
     return out;
@@ -2238,13 +2267,37 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     const kind = !cfg.melee ? null : typeof cfg.melee === "string" ? cfg.melee : cfg.melee.kind || "bat";
     // (a long gun and no melee weapon: the gun is the club — butt_strike / gun_club_down, clips/firearms.js)
     if (!kind && cfg.longGun) return "longgun";
+    const hasExt = cfg.extinguisher || (sceneSpec.fx || []).some((e) => e && e.kind === "spray" && e.by === id) || (sceneSpec.actors[id]?.motion?.segs || []).some((s) => s.spray || /^ext_/.test(typeof s.clip === "string" ? s.clip : s.clip?.name || ""));
+    if (!kind && hasExt) return "ext";
     return !kind ? "unarmed" : kind === "machete" ? "blade" : kind === "knife" ? "knife" : "bat";
   };
   const STANCE = { bat: "melee_ready", blade: "blade_ready", knife: "knife_ready" };
+  const xzOrActor = (tgt) => Array.isArray(tgt) ? (Array.isArray(tgt[0]) ? xzOrActor(tgt[0][1]) : [tgt[0], tgt[tgt.length - 1]]) : (tgt && tgt.actor ? { actor: tgt.actor } : undefined);
+  const fallThroughSegs = [];
   const motions = {};
   for (const id of ids) {
     const m = sceneSpec.actors[id].motion;
-    motions[id] = { ...m, segs: withPaceClips(m.segs), upper: m.upper ? [...m.upper] : m.upper, reach: [...(m.reach || [])] };
+    const rawSegs = withPaceClips(m.segs).map((s) => {
+      let out = s;
+      if (s.spray) {
+        const sp = typeof s.spray === "object" ? s.spray : {};
+        out = { ...out, clip: s.clip || (sp.high ? "ext_spray_high" : sp.low ? "ext_spray_low" : "ext_spray"), face: s.face ?? xzOrActor(sp.target || sp.to || s.target) };
+      } else if (s.hose) {
+        const hs = typeof s.hose === "object" ? s.hose : {};
+        out = { ...out, clip: s.clip || "hose_spray", face: s.face ?? xzOrActor(hs.target || hs.to || s.target) };
+      } else if (s.douse) {
+        const ds = typeof s.douse === "object" ? s.douse : {};
+        const dw = ds.with || s.with || "water";
+        out = { ...out, clip: s.clip || (dw === "dirt" ? "douse_dirt" : dw === "stomp" ? "stomp_fire" : dw === "blanket" ? "douse_blanket" : "douse_water"), face: s.face ?? xzOrActor(ds.target || ds.at || s.target) };
+      }
+      if (s.fall_through || s.clip === "fall_through") {
+        const ft = typeof s.fall_through === "object" ? s.fall_through : {};
+        fallThroughSegs.push({ kind: "fall", cause: "height", actor: id, t: (s.t0 ?? 0) + (ft.after ?? s.after ?? 0), to: ft.to ?? s.toHeight ?? 0, land: ft.land ?? s.land ?? "front", kill: ft.kill ?? s.kill ?? false, clip: ft.clip ?? s.fallClip });
+        if (out.clip === "fall_through") out = { ...out, clip: out.to ? "run_careful" : "walk" };
+      }
+      return out;
+    });
+    motions[id] = { ...m, segs: rawSegs, upper: m.upper ? [...m.upper] : m.upper, reach: [...(m.reach || [])] };
     const fam = familyOf(id);
     // a weapon is held ready by itself (`upper: []` = no), a long one with both hands (`grip: false` = no)
     if (STANCE[fam] && !m.upper) motions[id].upper = [{ t0: 0, clip: STANCE[fam], fade: 0 }];
@@ -2431,7 +2484,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
       lastFall = name;
       // it turns into its fall: the clip's own fall axis points away from the hit
       const yaw = shot && shot.fall ? shot.yaw : !away ? undefined : dir === "back" ? Math.atan2(-away[0], -away[1]) : dir === "front" ? Math.atan2(away[0], away[1]) : dir === "right" ? Math.atan2(away[1], -away[0]) : Math.atan2(-away[1], away[0]);
-      V.segs.push({ t0: t, clip: name, yaw, fade: 0.07, impact: true, rootScale: scale, ...dead });
+      V.segs.push({ t0: t, clip: name, yaw, fade: 0.07, impact: true, rootScale: scale, ...(o.rate ? { rate: o.rate } : {}), ...dead });
       ends = (getClip(name).fall || {}).ends || "supine";
     }
     // what follows: `then` (counted from the hit), or by default — if it is not dead — it gets up and comes on again
@@ -2455,6 +2508,10 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
         const arriveDt = down + far / ((crawl.stride / crawl.dur) * DV.k * DV.scale) + 0.4;
         then = [{ dt: down, clip: "z_crawl", to: { actor: o.fromActor, gap, at: t + down }, arriveDt, fade: 0.45 }, { dt: arriveDt, clip: "z_prone_reach", fade: 0.5 }];
       } else then = [{ dt: down, clip: "z_prone_reach", fade: 0.5 }];
+    }
+    if (!then && !o.kill && ends === "feet") {
+      const lasts = getClip(V.segs[V.segs.length - 1].clip).dur || 0.9;
+      then = [{ dt: lasts + 0.08, clip: zombie ? "z_idle" : "idle_alert", fade: 0.25 }];
     }
     if (!then && !o.kill && ends !== "feet") {
       const up = (zombie ? "z_" : "") + (ends === "prone" ? "getup_front" : "getup_back");
@@ -2544,7 +2601,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     // (a `t: "meet"` blow — its time is the engine's to choose — whose run-up (below) does not fit between the recovery of the
     //  attacker's blow before and its wind-up lands later: the attacker runs there at its gait's own pace. Squeezed into the
     //  gap it ran at twice that pace, its legs cycling so fast the knee swung 70 degrees in two frames — _h3_fall_test fm 12.87 s)
-    if (!globalThis.process?.env?.H3_OFF_MEET /*TMPTOGGLE*/ && meet && spot && c.approach !== false && lastHit[c.by] != null) {
+    if (meet && spot && c.approach !== false && lastHit[c.by] != null) {
       const end = clipRoot(clip, 1), step = Math.hypot(end.x, end.z) * DA.k * DA.scale, gap0 = (c.gap ?? clip.range ?? 1) * DA.scale;
       const gait = getClip(typeof c.approach === "string" ? c.approach : zombieOf(c.by) ? "z_run" : "run");
       const speed = (gait.stride / gait.dur) * DA.k * DA.scale;
@@ -2553,8 +2610,10 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
         const from = rootAt(alone(c.by), Math.max(0, t0k));
         const d = Math.hypot(spot.x - from.x, spot.z - from.z);
         if (d - gap0 - step * 2 <= 0.05) break;
-        const short = clamp((d - gap0 - step) / speed + 0.3, 0.45, 2) - (t0k - lastHit[c.by] - 0.15);
-        if (short <= 1e-3) break;
+        const need = clamp((d - gap0 - step) / speed + 0.3, 0.45, 2), short = need - (t0k - lastHit[c.by] - 0.15);
+        // (a run-up a little short of its time just runs a little faster — only one squeezed by more than a quarter waits;
+        //  the first one counts, its later rounds only follow the target)
+        if (short <= (k === 0 ? need * 0.25 : 1e-3)) break;
         c.t += short;
         spot = targetOf(c);
       }
@@ -2716,7 +2775,36 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
   //   near (< r, default 2.6): thrown hard away from it; the dead are killed, lose limbs (dismember) and burn
   //   mid  (< r2, default 5.5): knocked down, gets up again          far (< r3, default 9): a jolt / flinch
   //   cast `blast: false | "flinch" | "knock"` caps what one actor takes. `{ kind: "burn", t, actor, dur }` sets one alight.
-  for (const e of sceneSpec.fx || []) {
+  // (cluster 1, fx-expand.js: a grenade / molotov becomes an explosion / a fuel sheet; its thrower gets throw_lob, turned to
+  // the target — the stance it was in comes back after the throw)
+  const XF = expandFx(sceneSpec.fx || [], (aid, tt) => (motions[aid] ? rootAt(lite(aid), tt) : null), sceneSpec.vehicles, sceneSpec.actors);
+  for (const th of XF.throws) {
+    const m = motions[th.actor];
+    if (!m) continue;
+    const before = m.segs.filter((sg) => sg.t0 <= th.t0).pop();
+    const back = before && !before.to && getClip(before.clip)?.kind !== "oneshot" ? { t0: th.t0 + THROW_CLIP.dur, clip: before.clip, yaw: th.yaw, fade: 0.3 } : null;
+    m.segs = [...m.segs, { t0: th.t0, clip: THROW_CLIP.name, yaw: th.yaw, fade: 0.2 }, ...(back ? [back] : [])].sort((a, b) => a.t0 - b.t0);
+  }
+  for (const wm of XF.waterMoves || []) {
+    const m = motions[wm.actor];
+    if (!m) continue;
+    const clip = wm.kind === "spray" ? (wm.high ? "ext_spray_high" : wm.low ? "ext_spray_low" : "ext_spray")
+      : wm.kind === "hose" ? "hose_spray"
+      : wm.with === "dirt" ? "douse_dirt" : wm.with === "stomp" ? "stomp_fire" : wm.with === "blanket" ? "douse_blanket" : "douse_water";
+    const t1 = Math.min(sceneSpec.duration, wm.until ?? (wm.t + (wm.kind === "douse" ? (getClip(clip)?.dur || 1.1) : 2.5)));
+    const before = m.segs.filter((sg) => sg.t0 <= wm.t).pop();
+    const hasLater = m.segs.some((sg) => sg.t0 > wm.t && sg.t0 < t1 - 0.1);
+    const face = xzOrActor(wm.target);
+    if (before && before.to && !before.arrive && wm.kind !== "douse") {
+      // spraying or holding hose while walking: drive upper body
+      m.upper = [...(m.upper || []), { t0: wm.t, clip, fade: 0.2 }, { t0: t1, clip: null, fade: 0.25 }].sort((a, b) => a.t0 - b.t0);
+    } else if (!hasLater) {
+      const restClip = before && !before.to && getClip(before.clip)?.kind !== "oneshot" ? before.clip : "idle_alert";
+      const nextExists = m.segs.some((sg) => Math.abs(sg.t0 - t1) < 0.15);
+      m.segs = [...m.segs.filter((sg) => Math.abs(sg.t0 - wm.t) > 0.15), { t0: wm.t, clip, ...(face ? { face } : {}), fade: 0.22 }, ...(!nextExists ? [{ t0: t1, clip: restClip, ...(face ? { face } : {}), fade: 0.28 }] : [])].sort((a, b) => a.t0 - b.t0);
+    }
+  }
+  for (const e of XF.fx) {
     if (e.kind !== "explosion" || e.zones === false) continue;
     const at = fxPoint(e.at, e.t ?? 0, (aid, tt) => (motions[aid] ? rootAt(lite(aid), tt) : null));
     if (!at) continue;
@@ -2748,8 +2836,180 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
       }
     }
   }
+  // --- structures coming down (fx-collapse.js, F6 — roof_fold / beam_fall / facade_fold / collapse): a body that a heavy piece
+  //   comes down on while it falls is killed where it stands (the dead crumple, eyes closed); cast `crush: false` = never
+  const liteC = {}; // (lite() compiles a whole track: once per body here)
+  for (const c of crushList(sceneSpec.fx || [], ids, (aid, tt) => (motions[aid] ? rootAt((liteC[aid] ??= lite(aid)), tt) : null), (aid) => (cast.get(aid) || {}).crush === false)) {
+    // (it goes down fast — the piece is on its way — and flinches at the first crack if there is time)
+    if (c.t - c.start > 0.3) add(c.actor, "hits", { t: c.start, from: c.from, strength: 0.5 });
+    // one standing there looks up at the crack and reaches for it (a walker keeps its line: the plan was read on it)
+    const tr = liteC[c.actor], r0 = tr && rootAt(tr, c.start), r1 = tr && rootAt(tr, c.t), tR = c.start + 0.12 + 0.18 * ((c.actor.charCodeAt(c.actor.length - 1) % 7) / 7);
+    if (r0 && r1 && c.t - tR > 0.35 && Math.hypot(r1.x - r0.x, r1.z - r0.z) < 0.15 && motions[c.actor]) {
+      const m = motions[c.actor];
+      m.segs = [...m.segs, { t0: tR, clip: zombieOf(c.actor) ? "z_claw_high" : "startle_back", face: c.from, fade: 0.14 }].sort((x, y) => x.t0 - y.t0);
+    }
+    contacts.push({ kind: "fall", t: c.t, actor: c.actor, cause: "push", zone: "torso", from: c.from, kill: true, strength: 0, clip: zombieOf(c.actor) ? "z_dead_crumple" : undefined, rate: 2.4, _crush: true });
+  }
   for (const c of [...contacts, ...(sceneSpec.fx || []).filter((e) => e.kind === "burn")]) if (c.kind === "burn" && motions[c.actor]) add(c.actor, "burns", { t: c.t, dur: c.dur ?? 14, char: c.char !== false });
-  const falls = contacts.filter((x) => x.kind === "fall");
+  // --- fire on the ground (fx-expand.js fireAreas: fires, fuel sheets, molotov pools): the dead 0.5 m–fleeR (3 + 1.5 × size, ≤ 8.5 m) from its edge
+  //   when it lights turn and shamble away from it (`flee`); the dead who walk into it while it burns catch fire and go down
+  //   2–3 s later (z_dead_crumple, they stay down); cast `fireproof` never burns, `fearless` never flees, the living burn
+  //   only with `burnable: true`.
+  const areas = fireAreas(XF.fx);
+  if (areas.length) {
+    const killedAt = (id) => Math.min(Infinity, ...contacts.filter((c) => c.kind === "fall" && c.actor === id && c.kill && typeof c.t === "number").map((c) => c.t));
+    for (const A of areas) {
+      if (!A.flee) continue;
+      for (const id of ids) {
+        const cfg = cast.get(id) || {};
+        if (!motions[id] || !zombieOf(id) || cfg.fearless || cfg.fireproof || killedAt(id) <= A.ignite) continue;
+        // (one of the dead on the charge — z_chase toward its prey — is fixed on it: it keeps coming, into the fire)
+        const cur = motions[id].segs.filter((sg) => sg.t0 <= A.ignite).pop();
+        if (cur && (cur.clip === "z_chase" || cur.clip?.name === "z_chase") && cur.to && !cfg.timid) continue;
+        const r = rootAt(lite(id), A.ignite), nr = A.near(r.x, r.z);
+        if (nr.d < 0.5 || nr.d > A.fleeR) continue;
+        const dx = r.x - nr.p[0], dz = r.z - nr.p[1], dc = Math.hypot(dx, dz) || 1e-6;
+        const h = hash01(dc * 5.3 + String(id).length * 2.1 + A.ignite), tf = A.ignite + 0.3 + h * 0.4, go = 3.8 + h * 1.8;
+        const to = [r.x + (dx / dc) * go, r.z + (dz / dc) * go];
+        // (it shies from the flames: its walk runs out to a stop (the walk's own ease-out, no skate), it stands facing them a
+        // beat, shuffles round on a curve — to one side and away — and hurries off. A step back cut into a walk, or a cycle
+        // that reverses in one stride, skates the feet (2026-12-10: 57–120 mm a frame))
+        const ux = dx / dc, uz = dz / dc, side = h < 0.5 ? 1 : -1, tStop = tf + 0.35;
+        const keep = motions[id].segs.filter((sg) => sg.t0 < tf), last = keep[keep.length - 1];
+        const lc = last && getClip(typeof last.clip === "string" ? last.clip : last.clip?.name);
+        if (last && last.to && lc && lc.kind === "cycle") {
+          const rs = rootAt(lite(id), tStop - 0.18); // (short of where it would be: the ease-out loses that much)
+          keep[keep.length - 1] = { ...last, to: [rs.x, rs.z], arrive: tStop, pace: undefined };
+        }
+        const r0 = rootAt(lite(id), tStop), p1 = [r0.x - uz * side * 0.9 + ux * 0.15, r0.z + ux * side * 0.9 + uz * 0.15]; // (first a quarter turn)
+        const tr2 = tStop + 0.35, tr3 = tr2 + 1.5;
+        motions[id].segs = [...keep, { t0: tStop, clip: "z_idle", face: nr.p, fade: 0.3 },
+          { t0: tr2, clip: "z_shamble", to: p1, arrive: tr3, fade: 0.35, smooth: 1.2 },
+          { t0: tr3, pace: "z_chase", clip: "z_chase", to, fade: 0.5, smooth: 1.2 }, { t0: tr3 + go / 1.7 + 1.0, clip: "z_idle", face: nr.p, fade: 0.5 }];
+      }
+    }
+    for (const id of ids) {
+      const cfg = cast.get(id) || {};
+      if (!motions[id] || cfg.fireproof || (!zombieOf(id) && !cfg.burnable)) continue;
+      const tr = lite(id), kAt = killedAt(id);
+      let tb = null, A0 = null;
+      for (let t = 0; t <= sceneSpec.duration && tb == null && t < kAt; t += 1 / 20) {
+        const r = rootAt(tr, t);
+        for (const A of areas) if (t <= A.t1 && A.inside(r.x, r.z) && t >= A.tAt(r.x, r.z)) { tb = t; A0 = A; break; }
+      }
+      if (tb == null || (extra[id] && extra[id].burns.some((b) => b.t <= tb))) continue;
+      add(id, "burns", { t: tb, dur: 8, char: true }); // (on the ground it burns out sooner than a body set alight on its own)
+      const tf = tb + 2 + hash01(tb * 3.1 + String(id).length) * 1.1;
+      // (on fire it does not keep its charge: it staggers on a short way — 0.8–1.4 m — and crumples there)
+      if (zombieOf(id) && tf < kAt && tf < sceneSpec.duration) {
+        const r = rootAt(tr, tb), go = 0.8 + hash01(tb * 7.7 + String(id).length) * 0.6;
+        motions[id].segs = [...motions[id].segs.filter((sg) => sg.t0 < tb + 0.15), { t0: tb + 0.15, clip: "z_shamble", to: [r.x + Math.sin(r.yaw) * go, r.z + Math.cos(r.yaw) * go], arrive: tf - 0.05, fade: 0.45, smooth: 0.8 }];
+      }
+      if (tf < kAt && tf < sceneSpec.duration) contacts.push({ kind: "fall", t: tf, actor: id, cause: "melee", zone: "head", kill: true, fall: zombieOf(id) ? "z_dead_crumple" : undefined, from: A0.centre, strength: 0 });
+    }
+  }
+  // --- smoke and gas (fx-expand.js smokeAreas; FX cluster 2): the living whose head is in thick smoke cover their mouth with
+  //   the right sleeve (`cover_mouth`, arm layer) and cough (`cough`, additive; bent over in tear gas when standing still);
+  //   crouched / crawling under a room's layer the head is clear. Not with the hands busy (own upper / arm layers, a gun,
+  //   crawling); cast `smokeReact: false` never; the dead never react.
+  const smokes = smokeAreas(XF.fx);
+  if (smokes.length) {
+    const LOW = /crawl/, CROUCH = /crouch|duck|kneel/, STOOP = /sneak|run_careful/, SEATED = /sit|lie|z_|dead/;
+    const clipAt = (m, t) => {
+      const s = m.segs.filter((sg) => sg.t0 <= t).pop();
+      return s ? (typeof s.clip === "string" ? s.clip : s.clip?.name || "") : "";
+    };
+    for (const id of ids) {
+      const cfg = cast.get(id) || {}, m = motions[id];
+      if (!m || zombieOf(id) || cfg.smokeReact === false) continue;
+      const tr = lite(id), hgt = cfg.height ?? 1, DT = 0.1, on = [];
+      let tear = false;
+      for (let t = 0; t <= sceneSpec.duration; t += DT) {
+        const c = clipAt(m, t);
+        if (SEATED.test(c)) { on.push(0); continue; }
+        const r = rootAt(tr, t), head = (LOW.test(c) ? 0.55 : CROUCH.test(c) ? 1.0 : STOOP.test(c) ? 1.3 : 1.5) * hgt + (r.y || 0);
+        let d = 0;
+        for (const S of smokes) {
+          const v = S.dens(r.x, head, r.z, t);
+          if (v > d) d = v;
+          if (v > 0.5 && S.tear) tear = true;
+        }
+        on.push(d >= 0.5 ? 1 : 0);
+      }
+      // runs of exposure (gaps < 1 s closed, runs < 0.5 s dropped)
+      const runs = [];
+      for (let i = 0; i < on.length; i++) {
+        if (!on[i]) continue;
+        const a = i * DT;
+        while (i < on.length && on[i]) i++;
+        const b = i * DT, last = runs[runs.length - 1];
+        if (last && a - last[1] < 1.0) last[1] = b;
+        else runs.push([a, b]);
+      }
+      const keep = runs.filter(([a, b]) => b - a >= 0.5);
+      if (!keep.length) continue;
+      const busy = (t) => (m.upper || []).some((u) => u.clip && u.t0 <= t) || (m.layers || []).length || cfg.gun || cfg.weapon || cfg.longgun;
+      const adds = [], segs = [];
+      for (const [a, b] of keep) {
+        adds.push({ t0: a + 0.25, t1: Math.min(sceneSpec.duration, b + 1.4), clip: "cough", mask: "torso", fade: 0.3, fadeOut: 0.6, weight: tear ? 1 : 0.85 });
+        // in tear gas, one standing still bends over coughing
+        if (tear) {
+          const st = m.segs.filter((sg) => sg.t0 < b && !sg.to && !sg.pace && (sg.t0 >= a || m.segs.filter((s2) => s2.t0 <= a).pop() === sg));
+          for (const sg of st) {
+            const c = clipAt(m, Math.max(sg.t0, a) + 0.01);
+            if (/idle|stand|alert/.test(c)) {
+              // (until the next thing it does — not over a walk that starts in the gas)
+              const t0 = Math.max(sg.t0, a) + 0.5, nx = m.segs.filter((s2) => s2.t0 > sg.t0).sort((x, y) => x.t0 - y.t0)[0];
+              const t1 = Math.min(b + 0.8, nx ? nx.t0 : sceneSpec.duration);
+              if (t1 - t0 > 1.5) m.segs = [...m.segs, { t0, clip: "cough_bent", fade: 0.5 }, { t0: t1, clip: c, fade: 0.5 }].sort((x, y) => x.t0 - y.t0);
+            }
+          }
+        }
+        // the sleeve over the mouth while the hands are free (not on the floor crawling)
+        let c0 = null;
+        for (let t = a; t <= b + 0.6 + 1e-6; t += DT) {
+          const free = !LOW.test(clipAt(m, t)) && !/cough_bent/.test(clipAt(m, t)) && !busy(t) && t < b + 0.6;
+          if (free && c0 == null) c0 = t;
+          if ((!free || t + DT > b + 0.6) && c0 != null) {
+            if (t - c0 >= 0.6) segs.push({ t0: Math.max(0, c0 - 0.1), clip: "cover_mouth", fade: 0.35 }, { t0: t, clip: null, fade: 0.45 });
+            c0 = null;
+          }
+        }
+      }
+      m.add = [...(m.add || []), ...adds];
+      if (segs.length) m.layers = [...(m.layers || []), { mask: "armR", segs }];
+    }
+  }
+  const falls = [
+    ...contacts.filter((x) => x.kind === "fall"),
+    ...contacts.filter((x) => x.kind === "fall_through").map((c) => ({ ...c, kind: "fall", cause: "height", t: (c.t ?? 0) + (c.after ?? 0) })),
+    ...fallThroughSegs,
+  ];
+  // skylight `fall_through`: `{ kind: "glass", skylight: true, by, at: [x, y, z] }` auto-drops the actor if no height fall is scheduled
+  for (const g of XF.fx) {
+    if (!g || g.kind !== "glass" || !g.skylight || !g.by || !motions[g.by] || !Array.isArray(g.at) || g.at.length < 3) continue;
+    if (falls.some((f) => f.actor === g.by && f.cause === "height")) continue;
+    const tr = lite(g.by), cy = Math.cos((g.yaw ?? 0) * Math.PI / 180), sy = Math.sin((g.yaw ?? 0) * Math.PI / 180);
+    const hw = (g.w ?? 1.2) * 0.5 + 0.22, hh = (g.h ?? 1.0) * 0.5 + 0.22;
+    for (let t = 0; t <= sceneSpec.duration; t += 1 / 60) {
+      const r = rootAt(tr, t);
+      const dx = r.x - g.at[0], dz = r.z - g.at[2];
+      const lx = dx * cy - dz * sy, lz = dx * sy + dz * cy;
+      if (Math.abs(lx) <= hw && Math.abs(lz) <= hh && Math.abs((r.y ?? 0) - g.at[1]) <= 0.45) {
+        falls.push({ kind: "fall", actor: g.by, t: t + (g.lead ?? 0), cause: "height", to: g.ground ?? 0, land: g.land ?? "front", kill: g.kill ?? false, clip: g.fallClip });
+        break;
+      }
+    }
+  }
+  // F8 high-pressure water_cannon / hose knockdowns
+  const waterInfo = collectWaterSources({
+    fx: XF.fx, world: world || sceneSpec._world || null, sceneSpec,
+    actorsAt: (t) => ids.filter((id) => motions[id]).map((id) => ({ id, ...rootAt(lite(id), t), cfg: cast.get(id) || {} })),
+    vehicles: sceneSpec.vehicles, duration: sceneSpec.duration,
+  });
+  for (const wk of waterInfo.waterKnockEvents()) {
+    if (motions[wk.actor] && !falls.some((f) => f.actor === wk.actor && Math.abs((f.t ?? 0) - wk.t) < 1.2)) falls.push({ kind: "fall", ...wk });
+  }
   const vehicleOf = (c) => (c.from && c.from.vehicle ? (sceneSpec.vehicles || []).find((v) => v.id === c.from.vehicle) : null);
   for (const c of falls) {
     const veh = vehicleOf(c);
@@ -2776,7 +3036,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     const gun = c.cause === "shot" ? c.gun ?? (sceneSpec.ballistics && c.from && c.from.actor ? gunOf(cast.get(c.from.actor)) : null) : null;
     const spot = c.zone ?? "torso";
     const zone = !gun || spot === "head" || spot === "leg" ? spot : "torso";
-    const went = goDown(c.actor, c.t, { cause: c.cause ?? (veh ? "vehicle" : "push"), zone, from, dir: c.dir, kill: c.kill ?? (gun === "heavy" || (zombieOf(c.actor) && zone === "head")), fall: c.clip, then: c.then, land: c.land, to: c.to, side: c.side,
+    const went = goDown(c.actor, c.t, { cause: c.cause ?? (veh ? "vehicle" : "push"), zone, from, dir: c.dir, kill: c.kill ?? (gun === "heavy" || (zombieOf(c.actor) && zone === "head")), fall: c.clip, rate: c.rate, then: c.then, land: c.land, to: c.to, side: c.side,
       gun, spot, at: c.at, sever: sceneSpec.dismember === false ? false : c.sever, topple: c.topple, fromActor: c.from && c.from.actor,
       speed: vp ? vp.speed : c.speed, toPos: c.toPos, toY: c.toY, throwK: c.throwK,
       before: motions[c.actor].segs.filter((s) => s.t0 <= c.t).sort((a, b) => a.t0 - b.t0).pop() });

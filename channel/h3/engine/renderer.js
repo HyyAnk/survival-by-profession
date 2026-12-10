@@ -142,11 +142,12 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
         // stepped line — only far land against the sky or itself keeps its line (mountains); a solid keeps every outline
         vec3 nC = texture2D(tNormal, vUv).rgb;
         vec3 S[9]; S[0] = nTL; S[1] = nTC; S[2] = nTR; S[3] = nML; S[4] = nC; S[5] = nMR; S[6] = nBL; S[7] = nBC; S[8] = nBR;
-        float solid = 0.0, sky = 0.0, sea = 0.0, land = 0.0;
+        float solid = 0.0, sky = 0.0, sea = 0.0, land = 0.0, veil = 0.0;
         for (int i = 0; i < 9; i++) {
           if (distance(S[i], uClearN) < 0.03) sky = 1.0;
           else if (distance(S[i], vec3(0.0, 0.08, 0.0)) < 0.03) sea = 1.0;
           else if (distance(S[i], vec3(0.08, 0.0, 0.0)) < 0.03) land = 1.0;
+          else if (distance(S[i], vec3(0.0, 0.0, 0.08)) < 0.03) veil = 1.0;
           else solid = 1.0;
         }
         if (solid < 0.5) {   // only sky / water / far land here
@@ -155,7 +156,7 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
         float normalInk = smoothstep(0.62, 1.35, edgeNormal) * 0.72;
         normalInk *= solid;   // the mask codes are flat colours, not normals
         float distFade = mix(1.0, 0.55, clamp((centerDist - 8.0) / 12.0, 0.0, 1.0));
-        float ink = clamp(max(depthInk, normalInk) * distFade, 0.0, 0.90) * uInkStrength;
+        float ink = clamp(max(depthInk, normalInk) * distFade, 0.0, 0.90) * uInkStrength * (1.0 - veil);
         ink *= 1.0 - smoothstep(uFogNear, uFogFar, centerDist);
 
         vec3 col = mix(baseCol.rgb, uInkColor, ink);
@@ -202,12 +203,15 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
       const prevLayers = camera.layers.mask;
       camera.layers.set(INK_MASK_LAYER);
       scene.overrideMaterial = maskMat;
-      for (const kind of ["sea", "land"]) {
-        maskMat.uniforms.uClear.value.setRGB(kind === "land" ? 0.08 : 0, kind === "land" ? 0 : 0.08, 0, THREE.LinearSRGBColorSpace);
-        for (const m of masks) { m.visible = (m.userData.inkMask === "land") === (kind === "land"); m.layers.enable(INK_MASK_LAYER); }
+      const prevAutoM = renderer.autoClear;
+      for (const kind of ["sea", "land", "veil"]) {   // veil (painted tree crowns, 2026-12-10): no line on it nor round it
+        if (kind === "veil") { if (!masks.some((m) => m.userData.inkMask === "veil")) break; renderer.autoClear = false; }   // drawn over the others (sea + land keep their behaviour: see the painted-look note)
+        maskMat.uniforms.uClear.value.setRGB(kind === "land" ? 0.08 : 0, kind === "sea" ? 0.08 : 0, kind === "veil" ? 0.08 : 0, THREE.LinearSRGBColorSpace);
+        for (const m of masks) { const mk = m.userData.inkMask === "land" || m.userData.inkMask === "veil" ? m.userData.inkMask : "sea"; m.visible = mk === kind; m.layers.enable(INK_MASK_LAYER); }
         renderer.render(scene, camera);
       }
       for (const m of masks) m.visible = false;
+      renderer.autoClear = prevAutoM;
       camera.layers.mask = prevLayers;
     }
     scene.overrideMaterial = normalMat;

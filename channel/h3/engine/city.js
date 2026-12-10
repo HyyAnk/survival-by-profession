@@ -10,13 +10,19 @@
 import * as THREE from "../vendor/three.module.js";
 import { buildModel, meshBySlotN, resolvePalette, hash32 } from "../../atlas/kit/kit.mjs";
 import { createGround } from "./city-ground.js";
+import { createPaint, createTufts } from "./city-paint.js";
+import { resolveDisaster, generateDisasterPlacements } from "./city-disaster.js";
+
+const DISASTER_VEHICLES = new Set(["car", "pickup", "van", "bus", "truck", "emergency", "military"]);
 
 /** Load the City Kit modules + palette (browser). base = URL of channel/atlas/kit/ (ends with '/'). */
 export async function loadCityKit(base) {
   const json = async (f) => (await fetch(base + f)).json();
-  const [wanted, palette] = await Promise.all([json("wanted.json"), json("palette.json")]);
+  const [wanted, items, palette] = await Promise.all([json("wanted.json"), json("items.json").catch(() => ({ models: [] })), json("palette.json")]);
   const LIB = {}, built = await builtModels(base);   // a built composition lists its model files (no 404s for models not made yet)
-  await Promise.all(wanted.models.filter((w) => !built || built.has(w.id)).map(async (w) => { try { LIB[w.id] = await import(`${base}models/${w.id}.mjs`); } catch { /* not built yet */ } }));
+  const wantedIds = new Set(wanted.models.map((w) => w.id));
+  const extraIds = (items.models || []).filter((m) => DISASTER_VEHICLES.has(m.id) && !wantedIds.has(m.id));
+  await Promise.all([...wanted.models, ...extraIds].filter((w) => !built || built.has(w.id)).map(async (w) => { try { LIB[w.id] = await import(`${base}models/${w.id}.mjs`); } catch { /* not built yet */ } }));
   return { LIB, palette };
 }
 
@@ -40,19 +46,36 @@ const Y = { base: -0.08, lot: -0.04, walk: 0.0, road: 0.02, line: 0.035 };   // 
  * @param {Array} [o.noInk]           planes the outline pass must skip (the composer's excludeFromOutline list)
  * @param {Array} [o.clear]           [[x, z, r]] layout metres: street pieces inside these circles are left out
  */
-export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 650], signs = true, noInk = [], clear = [], stage = null, horizon = undefined, massGlow = false }) {
+export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 650], signs = true, noInk = [], clear = [], stage = null, horizon = undefined, massGlow = false, look = "flat", disaster = null }) {
   const { LIB, palette } = kit, CITY = layout.city;
+  const D = resolveDisaster(disaster);
+  const blackout = D?.blackout === true;
   const group = new THREE.Group(); group.name = `city:${CITY}`;
   const mats = new Map();
   const glow = new Map();   // material key (hex) -> "glass" | "glass_shop" | "lamp_glow": windows and lamps sky.js lights at night
-  const toon =(hex, vc = false) => { const k = hex + (vc ? ":vc" : ""); if (!mats.has(k)) mats.set(k, new THREE.MeshToonMaterial({ color: hex.split("~")[0], gradientMap: toonGrad, vertexColors: vc })); return mats.get(k); };
+  // look "painted" (opt-in look test 2026-12-10, city-paint.js): grass / soil / paving / tree crowns get painterly shaders,
+  // keyed "<hex>~p:<kind>" — every other colour stays the flat toon material
+  const paint = look === "painted" ? createPaint({ toonGrad, decay: D?.decay ?? 0 }) : null;
+  const toon = (hex, vc = false) => {
+    const k = hex + (vc ? ":vc" : "");
+    if (!mats.has(k)) {
+      if (paint && hex.includes("~p:")) mats.set(k, paint.material(hex, vc));
+      else if (hex.endsWith("~clear")) mats.set(k, new THREE.MeshToonMaterial({ color: hex.split("~")[0], gradientMap: toonGrad, transparent: true, opacity: 0.42, depthWrite: false }));
+      else mats.set(k, new THREE.MeshToonMaterial({ color: hex.split("~")[0], gradientMap: toonGrad, vertexColors: vc }));
+    }
+    return mats.get(k);
+  };
   const base = resolvePalette(palette, CITY, 1);
   const stats = { tiles: 0, built: [0, 0, 0], placements: layout.place.length, massing: layout.mass.length, tris: [0, 0, 0], missing: {} };
 
   // ---------- ground (W6: draped on the atlas terrain, with water, road decks and the land to the horizon) ----------
+  // the ground's flat fills (lots, aprons): its grass / soil / paving colours take the painted kinds on world axes
+  const paintHex = paint ? new Map([[base.grass, "grass"], [base.soil, "soil"], [base.concrete, "pave"], [base.sidewalk, "pave"]]) : null;
+  const groundToon = paint ? Object.assign((hex, vc = false) => toon(!vc && paintHex.has(hex) ? `${hex}~p:${paintHex.get(hex)}:w` : hex, vc), { paint }) : toon;
   const G = createGround({
-    layout, toon, toonGrad, stage, noInk, ...(horizon !== undefined ? { horizon } : {}),
+    layout, toon: groundToon, toonGrad, stage, noInk, ...(horizon !== undefined ? { horizon } : {}),
     bridgeKit: LIB.bridge_kit ? { mod: LIB.bridge_kit, buildModel } : null,   // docs/bridges.md step 4: bridges from the City Kit model
+    disaster: D,
     colors: { base: base.concrete, lot: (g) => base[GROUND_SLOT[g] || "concrete"], walk: base.sidewalk, road: base.asphalt, line: base.line || "#e8e2c8", water: base.water || "#6f93a6", bed: base.soil || "#6e6250", deck: base.concrete },
   });
   const ground = G.group; group.add(ground);
@@ -82,12 +105,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     }
     return tiles.get(key);
   };
-  // clear: [[x, z, r]] (layout metres) — street pieces inside are left out, so a scene has room to stage
-  const cleared = (pl) => pl.prop && clear.some(([x, z, r]) => Math.hypot(pl.at[0] - x, pl.at[1] - z) < r);
-  // W6 pass 3: some street-plan roads run through lots (they don't split the plan's blocks); whatever would stand on such
-  // a carriageway: a building footprint with > 3 % (or 3 samples) on it is left out, a massing footprint is cut by the street
-  // (carriageway + pavement; the pieces that keep a body stay — a landmark podium a road runs through is not lost), a street
-  // piece on it is left out (parked cars excepted). stats.offStreet counts them.
+  const cleared = (pl) => (pl.prop || pl.disaster) && clear.some(([x, z, r]) => Math.hypot(pl.at[0] - x, pl.at[1] - z) < r);
   const ST = G.streets, off = (stats.offStreet = { mass: 0, massCut: 0, massPieces: 0, place: 0, props: 0 });
   const onCarriageway = (P) => {
     if (!ST) return false;
@@ -95,13 +113,104 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     for (let x = Math.min(...xs) + 0.5; x < Math.max(...xs); x += 1) for (let z = Math.min(...zs) + 0.5; z < Math.max(...zs); z += 1) if (inPolyXZ(x, z, P)) { n++; if (ST.inRoad(x, z)) hit++; }
     return hit >= 3 || (n > 0 && hit / n > 0.03);
   };
+  const buildingDamage = new Map();
+  if (D && D.day > 0 && D.density.damage > 0) {
+    const rate = Math.min(1, (0.28 + D.decay * 0.68) * D.density.damage);
+    layout.place.forEach((pl, idx) => {
+      if (pl.prop || pl.bridge || pl.m === "pocket_park" || pl.m === "parking_lot") return;
+      const bh = hash32(`bld:${pl.lot || ""}:${idx}:${D.seed}`) / 4294967296;
+      let lv = 0;
+      if (bh < rate * 0.14 && D.day >= 10) lv = 3;
+      else if (bh < rate * 0.46 && D.day >= 2) lv = 2;
+      else if (bh < rate) lv = 1;
+      if (lv > 0) buildingDamage.set(idx, lv);
+    });
+  }
+  const dis = D ? generateDisasterPlacements({
+    layout, streets: ST, waterAt: G.waterAt,
+    onDeck: G.bridgeKit?.walkAt ? (x, z) => !!G.bridgeKit.walkAt(x, z) : () => false,
+    disaster: D, clear, origin: stage?.at || [0, 0], buildingDamage,
+  }) : { skipIdx: new Set(), items: [], stats: null };
+  if (dis.stats) stats.disaster = dis.stats;
+  const disasterFx = { burns: [], poles: [], beacons: [] };
+  if (D && D.day > 0) {
+    const [fxOx, fxOz] = stage?.at || [0, 0];
+    const d2Ox = (x, z) => Math.hypot(x - fxOx, z - fxOz);
+    for (const h of D.hotspots || []) {
+      if (h.kind === "burn" && Array.isArray(h.at)) {
+        const yB = surfaceAt(h.at[0], h.at[1]);
+        disasterFx.burns.push({ x: h.at[0], y: (Number.isFinite(yB) ? yB : 0) + 4, z: h.at[1], w: Math.max(1.8, (h.radius || 20) * 0.14) });
+      }
+    }
+    const burnCands = [];
+    buildingDamage.forEach((lv, idx) => {
+      if (lv < 2) return;
+      const pl = layout.place[idx];
+      if (!pl) return;
+      const d = d2Ox(pl.at[0], pl.at[1]);
+      if (d >= 45 && d <= 780) burnCands.push({ pl, lv, d });
+    });
+    burnCands.sort((a, b) => a.d - b.d);
+    for (const cnd of burnCands) {
+      if (disasterFx.burns.length >= 6) break;
+      const yB = surfaceAt(cnd.pl.at[0], cnd.pl.at[1]);
+      disasterFx.burns.push({ x: cnd.pl.at[0], y: (Number.isFinite(yB) ? yB : 0) + (cnd.lv === 3 ? 11 : 8), z: cnd.pl.at[1], w: cnd.lv === 3 ? 2.5 : 1.9 });
+    }
+    if (disasterFx.burns.length < 5) {
+      const massCands = [];
+      for (const ms of layout.mass || []) {
+        const dm = hash32(`msdmg:${ms.lot || ""}:${ms.idx}:${D.seed}`) / 4294967296;
+        if (dm < 0.10 * D.decay * D.density.damage) {
+          const cen = centroid(ms.poly), d = d2Ox(cen[0], cen[1]);
+          if (d >= 55 && d <= 800) massCands.push({ cen, h: ms.h, d });
+        }
+      }
+      massCands.sort((a, b) => a.d - b.d);
+      for (const mc of massCands) {
+        if (disasterFx.burns.length >= 5) break;
+        const yB = surfaceAt(mc.cen[0], mc.cen[1]);
+        disasterFx.burns.push({ x: mc.cen[0], y: (Number.isFinite(yB) ? yB : 0) + Math.min(mc.h * 0.92, 34), z: mc.cen[1], w: 2.8 });
+      }
+    }
+    const poleCands = [], beaconCands = [];
+    for (const pl of dis.items) {
+      const d = d2Ox(pl.at[0], pl.at[1]);
+      if (pl.m === "apocalypse_infra" && pl.p?.piece === "fallen_pole" && d <= 220) {
+        const th = ((pl.rot || 0) * Math.PI) / 180, cp = Math.cos(th), sp = Math.sin(th);
+        const wx = 0.16 * cp + 1.45 * sp, wz = -0.16 * sp + 1.45 * cp;
+        const yP = surfaceAt(pl.at[0] + wx, pl.at[1] + wz);
+        poleCands.push({ x: pl.at[0] + wx, y: (Number.isFinite(yP) ? yP : 0) + 0.14, z: pl.at[1] + wz, seed: pl.p.seed ?? pl.idx, d });
+      } else if (
+        pl.p?.state !== "burnt" && d <= 220 &&
+        (pl.m === "emergency" || (pl.m === "car" && pl.p?.variant === "police") || (pl.m === "van" && pl.p?.variant === "ambulance"))
+      ) {
+        const yV = surfaceAt(pl.at[0], pl.at[1]);
+        const roofH = pl.m === "car" ? 1.56 : 2.18;
+        beaconCands.push({ x: pl.at[0], y: (Number.isFinite(yV) ? yV : 0) + roofH, z: pl.at[1], rot: pl.rot || 0, variant: pl.p?.variant, seed: pl.p?.seed ?? pl.idx, d });
+      }
+    }
+    poleCands.sort((a, b) => a.d - b.d);
+    beaconCands.sort((a, b) => a.d - b.d);
+    disasterFx.poles = poleCands.slice(0, 8);
+    disasterFx.beacons = beaconCands.slice(0, 5);
+  }
   layout.place.forEach((pl, idx) => {
+    if (dis.skipIdx.has(idx)) return;
     if (cleared(pl)) { stats.cleared = (stats.cleared || 0) + 1; return; }
     if (pl.prop && ST && pl.p?.piece !== "car" && [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([dx, dz]) => ST.inRoad(pl.at[0] + dx, pl.at[1] + dz))) { off.props++; return; }   // on it, or within 0.6 m
     getTile(tileOf(pl.at[0], pl.at[1])).items.push({ ...pl, idx });
   });
+  for (const pl of dis.items) {
+    getTile(tileOf(pl.at[0], pl.at[1])).items.push(pl);
+  }
   // bridge pieces (city-bridge-kit.js via city-ground): placements with their own base height and colliders
-  (G.bridgeKit?.place || []).forEach((pl, n) => getTile(tileOf(pl.at[0], pl.at[1])).items.push({ ...pl, idx: 1e6 + n }));
+  // each piece is its own tile with its full extent (a 400 m bridge must not hide or drop LOD with the 150 m cell at its centre)
+  (G.bridgeKit?.place || []).forEach((pl, n) => {
+    const a = (pl.rot * Math.PI) / 180, ux = Math.cos(a), uz = -Math.sin(a), L = (pl.p.piece === "pylon" ? pl.p.w : pl.len || pl.p.w) / 2 + 10, W = 45;
+    const ex = Math.abs(ux) * L + Math.abs(uz) * W, ez = Math.abs(uz) * L + Math.abs(ux) * W, key = `bridge:${n}`;
+    const t = { key, x0: pl.at[0] - ex, z0: pl.at[1] - ez, x1: pl.at[0] + ex, z1: pl.at[1] + ez, items: [{ ...pl, idx: 1e6 + n }], mass: [], levels: [null, null, null], shown: -1, group: new THREE.Group() };
+    t.group.name = `tile:${key}`; group.add(t.group); tiles.set(key, t); stats.tiles++;
+  });
   layout.mass.forEach((ms, idx) => {
     let polys = [ms.poly];
     if (onCarriageway(ms.poly)) {
@@ -112,7 +221,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   });
   const offRoad = new Map();   // placement idx -> its footprint is on a carriageway (decided once, at the first LOD built)
   const placeOnRoad = (pl, r, c, s) => {
-    if (pl.prop || pl.bridge || !r.bbox) return false;
+    if (pl.prop || pl.bridge || pl.disaster || !r.bbox) return false;
     if (!offRoad.has(pl.idx)) {
       const B = r.bbox, P = [[B.min[0], B.min[2]], [B.max[0], B.min[2]], [B.max[0], B.max[2]], [B.min[0], B.max[2]]].map(([x, z]) => { const [wx, wz] = rotXZ(x, z, c, s); return [wx + pl.at[0], wz + pl.at[1]]; });
       const v = onCarriageway(P); offRoad.set(pl.idx, v); if (v) off.place++;
@@ -120,17 +229,36 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     return offRoad.get(pl.idx);
   };
 
+  // a parked car sits on its four wheels: the plane through the ground under them (a kerb, a dropped kerb, a slope), lifted by
+  // the plane's twist so no wheel sinks — was the ground at the car's centre (2026-12-10: 59 of 2721 BEL_downtown cars sank
+  // 0.14 m into the pavement, 44 floated). tilt = the model-axes slope [dy/dx, dy/dz] (a shear: ≤ ~5°).
+  const carSeat = (pl, B, c, s) => {
+    if (seatCache.has(pl.idx)) return seatCache.get(pl.idx);
+    const bw = B.max[0] - B.min[0], bd = B.max[2] - B.min[2], alongZ = bd > bw;
+    const ax = Math.max(0.4, bw / 2 - (alongZ ? 0.15 : 0.8)), az = Math.max(0.4, bd / 2 - (alongZ ? 0.8 : 0.15));
+    const cx = (B.min[0] + B.max[0]) / 2, cz = (B.min[2] + B.max[2]) / 2;
+    const h = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([i, k]) => { const [wx, wz] = rotXZ(cx + i * ax, cz + k * az, c, s); return surfaceAt(wx + pl.at[0], wz + pl.at[1]); });
+    let out = null;
+    if (h.every(Number.isFinite)) {
+      const tx = (h[0] + h[1] - h[2] - h[3]) / (4 * ax), tz = (h[0] - h[1] + h[2] - h[3]) / (4 * az), tw = Math.abs(h[0] - h[1] - h[2] + h[3]) / 4;
+      const yc = (h[0] + h[1] + h[2] + h[3]) / 4 + tw - tx * cx - tz * cz;   // the plane at the model origin, lifted by the twist
+      out = { y: yc, tilt: Math.abs(tx) + Math.abs(tz) > 1e-4 ? [tx, tz] : null };
+    }
+    seatCache.set(pl.idx, out); return out || {};
+  };
+  const seatCache = new Map();
   const colliders = [...(G.bridgeKit?.colliders || [])], anchors = [], seenColl = new Set();   // a bridge's own colliders (railings, piers, towers, lamps), not its box
   const rotXZ = (x, z, c, s) => [x * c + z * s, -x * s + z * c];   // three.js rotation about +Y
 
   function buildLevel(t, lod) {
-    const buf = new Map(); // hex → { pos: [], nrm: [] }
-    const push = (hex, pos, nrm, pl, c, s) => {
-      if (!buf.has(hex)) buf.set(hex, { pos: [], nrm: [] });
-      const B = buf.get(hex);
+    const buf = new Map(); // hex → { pos: [], nrm: [], loc? }
+    const push = (hex, pos, nrm, pl, c, s, loc = false) => {
+      if (!buf.has(hex)) buf.set(hex, { pos: [], nrm: [], loc: loc ? [] : null });   // loc: true = model axes, or an array (2 per vertex: leaf-card uv)
+      const B = buf.get(hex), lu = pl.at[0] * c - pl.at[1] * s, lv = pl.at[0] * s + pl.at[1] * c;   // painted: the model's axes, one grid across placements that share a rotation
       for (let i = 0; i < pos.length; i += 3) {
-        const [x, z] = rotXZ(pos[i], pos[i + 2], c, s); B.pos.push(x + pl.at[0], pos[i + 1] + (pl.y || 0), z + pl.at[1]);
+        const [x, z] = rotXZ(pos[i], pos[i + 2], c, s); B.pos.push(x + pl.at[0], pos[i + 1] + (pl.y || 0) + (pl.tilt ? pos[i] * pl.tilt[0] + pos[i + 2] * pl.tilt[1] : 0), z + pl.at[1]);
         const [nx, nz] = rotXZ(nrm[i], nrm[i + 2], c, s); B.nrm.push(nx, nrm[i + 1], nz);
+        if (B.loc) { if (loc.length) B.loc.push(loc[(i / 3) * 2], loc[(i / 3) * 2 + 1]); else B.loc.push(pos[i] + lu, pos[i + 2] + lv); }
       }
     };
     const lg = new THREE.Group(); lg.name = `lod${lod}`;
@@ -138,20 +266,44 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     for (const pl of t.items) {
       const mod = LIB[pl.m]; if (!mod) { stats.missing[pl.m] = (stats.missing[pl.m] || 0) + 1; continue; }
       const p = { ...(mod.meta.defaults || {}), ...pl.p, city: CITY };
+      const dmgLevel = buildingDamage.get(pl.idx) || 0;
+      if (dmgLevel > 0) p.damage = { level: dmgLevel, seed: hash32(`bd:${pl.idx}:${D.seed}`) };
       let r; try { r = buildModel(mod, p, lod, LIB); } catch (e) { stats.missing[pl.m + " (error)"] = (stats.missing[pl.m + " (error)"] || 0) + 1; continue; }
+      if (r.joints?.length) bakeJointRest(r);
       const th = (pl.rot * Math.PI) / 180, c = Math.cos(th), s = Math.sin(th), col = resolvePalette(palette, CITY, p.seed ?? 1);
+      if (dmgLevel >= 2) {
+        const sootHex = palette.slots.soot || "#2a2624", kSoot = dmgLevel === 3 ? 0.18 : 0.09;
+        for (const sl of ["wall_a", "wall_b", "wall_c", "roof_flat", "roof_pitch"]) {
+          if (col[sl]) col[sl] = "#" + new THREE.Color(col[sl]).lerp(new THREE.Color(sootHex), kSoot).getHexString();
+        }
+      }
       if (placeOnRoad(pl, r, c, s)) continue;
-      const y0 = footY(pl, r), at = { at: pl.at, y: y0 };
+      const y0 = footY(pl, r), at = { at: pl.at, y: y0, tilt: null };
+      const isCar = (pl.m === "street_kit" && pl.p?.piece === "car") || (DISASTER_VEHICLES.has(pl.m) && pl.p?.state !== "overturned");
+      if (isCar && r.bbox) Object.assign(at, carSeat(pl, r.bbox, c, s));   // all four wheels on the ground (half on a kerb: the car leans)
+      const crown = paint && lod < 2 ? paint.crownCards(r, lod, pl.idx + 1, col) : null;   // painted: leaf cards + a dark core per leaf ball
+      if (crown) for (const it of crown.items) push(it.key, it.pos, it.nrm, at, c, s, it.uv || false);
       for (const [slot, { pos, nrm }] of Object.entries(meshBySlotN(r))) {
-        push(col[slot] || "#ff00ff", pos, nrm, at, c, s);
-        if (GLOW_SLOTS.has(slot) && col[slot]) glow.set(col[slot], slot);   // sky.js lights these at night
+        if (crown?.skip.has(slot)) continue;
+        const pk = paint && col[slot] ? paint.kindOf(slot) : null;
+        if (pk) push(`${col[slot]}~p:${pk}`, pos, nrm, at, c, s, pk === "pave" || pk === "soil");
+        else if (blackout && slot === "lamp_glow") push("#3e4347", pos, nrm, at, c, s);
+        else if (blackout && slot === "tail") push("#5e2620", pos, nrm, at, c, s);
+        else if (slot === "glass_clear") push(`${col[slot] || "#cfe3ea"}~clear`, pos, nrm, at, c, s);
+        else push(col[slot] || "#ff00ff", pos, nrm, at, c, s);
+        if (!blackout && GLOW_SLOTS.has(slot) && col[slot] && (D?.blackout !== "partial" || slot !== "lamp_glow")) glow.set(col[slot], slot);   // sky.js lights these at night
       }
       tris += r.tris || 0;
       if (!seenColl.has(pl.idx)) {             // colliders + anchors: once per placement (the same at every LOD)
         seenColl.add(pl.idx);
-        if (!pl.prop && !pl.bridge && r.bbox) {
+        if (pl.disaster && r.colliders?.length && pl.prop) {
+          for (const cb of r.colliders) {
+            const [wx, wz] = rotXZ(cb.center[0], cb.center[2], c, s);
+            colliders.push({ id: `dis:${pl.idx}:${colliders.length}`, model: pl.m, center: [+(wx + pl.at[0]).toFixed(2), +(wz + pl.at[1]).toFixed(2)], half: [cb.size[0] / 2, cb.size[2] / 2], rot: th + ((cb.rotY || 0) * Math.PI) / 180, h: cb.size[1], y0: +(y0 + cb.center[1] - cb.size[1] / 2).toFixed(2) });
+          }
+        } else if ((!pl.prop || pl.solid) && !pl.bridge && r.bbox) {
           const B = r.bbox, cx = (B.min[0] + B.max[0]) / 2, cz = (B.min[2] + B.max[2]) / 2, [wx, wz] = rotXZ(cx, cz, c, s);
-          colliders.push({ id: `${pl.lot}:${pl.idx}`, model: pl.m, center: [+(wx + pl.at[0]).toFixed(2), +(wz + pl.at[1]).toFixed(2)], half: [(B.max[0] - B.min[0]) / 2, (B.max[2] - B.min[2]) / 2], rot: th, h: B.max[1], y0: +y0.toFixed(2) });
+          colliders.push({ id: `${pl.lot || "dis"}:${pl.idx}`, model: pl.m, center: [+(wx + pl.at[0]).toFixed(2), +(wz + pl.at[1]).toFixed(2)], half: [(B.max[0] - B.min[0]) / 2, (B.max[2] - B.min[2]) / 2], rot: th, h: B.max[1], y0: +y0.toFixed(2) });
         }
         for (const a of r.anchors || []) {
           if (a.kind === "grip" || a.kind === "point") continue;
@@ -162,12 +314,19 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
       if (lod === 0 && signs && r.signs?.length && pl.name) for (const sg of r.signs) lg.add(signPlane(sg, pl, c, s, y0));
     }
     for (const ms of t.mass) tris += massing(ms, lod, push);
-    for (const [hex, { pos, nrm }] of buf) {
+    for (const [hex, { pos, nrm, loc }] of buf) {
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      const P = new Float32Array(pos);
+      if (paint && lod < 2 && /~p:leaf/.test(hex)) paint.crownDisplace(P);   // painted crowns: lumpy, broken edges
+      geo.setAttribute("position", new THREE.BufferAttribute(P, 3));
+      if (loc) geo.setAttribute(/~p:card/.test(hex) ? "uv" : "paintLoc", new THREE.Float32BufferAttribute(loc, 2));
       geo.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
       geo.computeBoundingSphere();
       const m = new THREE.Mesh(geo, toon(hex)); m.castShadow = lod < 2; m.receiveShadow = true; lg.add(m);
+      if (paint && /~p:(card|core)/.test(hex)) {   // painted crowns take no ink (like the reference) but still hide what lies behind from it
+        m.userData.inkMask = "veil"; noInk.push(m);
+        if (/~p:card/.test(hex)) m.customDepthMaterial = paint.cardDepth();
+      }
     }
     stats.built[lod]++; stats.tris[lod] += tris;
     t.group.add(lg); lg.visible = false; t.levels[lod] = lg;
@@ -186,13 +345,44 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     const tall = !gable && (ms.tiers || (H > 50 && (ms.kind === "@tower" || ms.kind === "@landmark")));
     const nT = tall ? ms.tiers || (H > 95 ? 3 : 2) : 1, cuts = nT === 3 ? [0, 0.56, 0.84, 1] : nT === 2 ? [0, 0.7 + (hash32(`t${ms.idx}`) % 10) / 100, 1] : [0, 1];
     let n = 0;
+    const dm = D && D.day > 0 && D.density.damage > 0 ? hash32(`msdmg:${ms.lot || ""}:${ms.idx}:${D.seed}`) / 4294967296 : 1;
+    const msScorch = D ? dm < (0.16 + D.decay * 0.24) * D.density.damage : false;
+    const msBurnTop = D && D.day >= 8 ? dm < 0.10 * D.decay * D.density.damage : false;
+    const sootCol = palette.slots.soot || "#2a2624";
     for (let k = 0; k < nT; k++) {
       const sc = 1 - 0.15 * k, P = P0.map(([x, z]) => [cen[0] + (x - cen[0]) * sc, cen[1] + (z - cen[1]) * sc]);
       const y0 = k ? H * cuts[k] : -1.2, y1 = H * cuts[k + 1], eave = gable ? H * 0.62 : y1;   // the first tier runs a little into the ground (slopes)
       const tri = [], nrm = [];
       const quadV = (a, b, ya, yb, nn) => { tri.push(a[0], ya, a[1], b[0], ya, b[1], b[0], yb, b[1], a[0], ya, a[1], b[0], yb, b[1], a[0], yb, a[1]); for (let q = 0; q < 6; q++) nrm.push(nn[0], 0, nn[1]); };
       for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; quadV(b, a, y0, eave, [dz / l, -dx / l]); }
-      push(massGlow ? `${wall}~mass` : wall, fixWind(tri, nrm), nrm, id, 1, 0); n += tri.length / 9;   // massGlow (a sky scene): its own material, sky.js draws lit windows on it at night
+      const tierWall = msBurnTop && k === nT - 1 ? "#" + new THREE.Color(wall).lerp(new THREE.Color(sootCol), 0.35).getHexString() : wall;
+      push(massGlow ? `${tierWall}~mass` : tierWall, fixWind(tri, nrm), nrm, id, 1, 0); n += tri.length / 9;   // massGlow (a sky scene): its own material, sky.js draws lit windows on it at night
+      if (msScorch && lod < 2 && eave - Math.max(0, y0) > 8) {
+        const st = [], sn = [], step = ms.kind === "@tower" || ms.kind === "@landmark" ? 3.4 : 3.1;
+        for (let i = 0; i < P.length; i++) {
+          if ((hash32(`msf:${ms.idx}:${k}:${i}:${D.seed}`) % 3) !== 0) continue;
+          const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+          if (l < 7) continue;
+          const nn = [dz / l, -dx / l], off = 0.09, u = 0.25 + (hash32(`msu:${ms.idx}:${i}`) % 50) / 100;
+          const bandY = Math.ceil((Math.max(1.5, y0) + step) / step) * step;
+          const ph = Math.min(eave - bandY - 0.8, 5 + (hash32(`msh:${ms.idx}:${i}`) % 8));
+          if (ph < 3.0) continue;
+          const bw = Math.min(l * 0.36, 4.2), cx = a[0] + dx * u + nn[0] * off, cz = a[1] + dz * u + nn[1] * off, ux = dx / l, uz = dz / l;
+          // Charred blown-out window bay sitting right on the floor band + 2 tapered soot tongues rising upward
+          const bL = [cx - ux * bw * 0.55, bandY + 0.35, cz - uz * bw * 0.55], bR = [cx + ux * bw * 0.55, bandY + 0.35, cz + uz * bw * 0.55];
+          const bTL = [cx - ux * bw * 0.55, bandY + 2.1, cz - uz * bw * 0.55], bTR = [cx + ux * bw * 0.55, bandY + 2.1, cz + uz * bw * 0.55];
+          st.push(...bR, ...bL, ...bTL, ...bR, ...bTL, ...bTR);
+          for (let q = 0; q < 6; q++) sn.push(nn[0], 0, nn[1]);
+          for (const [ox, kh] of [[-0.25, 1.0], [0.22, 0.72]]) {
+            const tx = cx + ux * bw * ox, tz = cz + uz * bw * ox, tw = bw * 0.34, th = ph * kh;
+            const tL = [tx - ux * tw, bandY + 2.0, tz - uz * tw], tR = [tx + ux * tw, bandY + 2.0, tz + uz * tw];
+            const tTip = [tx + ux * tw * 0.15, bandY + 2.0 + th, tz + uz * tw * 0.15];
+            st.push(...tR, ...tL, ...tTip);
+            for (let q = 0; q < 3; q++) sn.push(nn[0], 0, nn[1]);
+          }
+        }
+        if (st.length) { push(sootCol, fixWind(st, sn), sn, id, 1, 0); n += st.length / 9; }
+      }
       // storey bands (near + mid): a slightly proud strip every ~3.4 m reads as floors from afar
       if (!gable && lod < 2 && H > 9) {
         const bt = [], bn = [], step = ms.kind === "@tower" || ms.kind === "@landmark" ? 3.4 : 3.1, Q = offsetPoly(P, 0.06);
@@ -233,7 +423,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   }
 
   function levelFor(t, camPos) {
-    const dx = Math.max(t.x0 - camPos.x, 0, camPos.x - (t.x0 + tile)), dz = Math.max(t.z0 - camPos.z, 0, camPos.z - (t.z0 + tile));
+    const dx = Math.max(t.x0 - camPos.x, 0, camPos.x - (t.x1 ?? t.x0 + tile)), dz = Math.max(t.z0 - camPos.z, 0, camPos.z - (t.z1 ?? t.z0 + tile));
     const d = Math.hypot(dx, dz, Math.max(0, camPos.y - 40) * 0.6);
     return d < lodDist[0] ? 0 : d < lodDist[1] ? 1 : 2;
   }
@@ -244,7 +434,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     let fr = null;
     if (frustumCull) { camera.updateMatrixWorld(); fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
     for (const t of tiles.values()) {
-      const box = new THREE.Box3(new THREE.Vector3(t.x0 - 20, G.yRange[0] - 2, t.z0 - 20), new THREE.Vector3(t.x0 + tile + 20, G.yRange[1] + 400, t.z0 + tile + 20)).applyMatrix4(group.matrixWorld);
+      const box = new THREE.Box3(new THREE.Vector3(t.x0 - 20, G.yRange[0] - 2, t.z0 - 20), new THREE.Vector3((t.x1 ?? t.x0 + tile) + 20, G.yRange[1] + 400, (t.z1 ?? t.z0 + tile) + 20)).applyMatrix4(group.matrixWorld);
       if (fr && !fr.intersectsBox(box)) { t.group.visible = false; continue; }
       t.group.visible = true;
       const lv = levelFor(t, pos);
@@ -278,7 +468,10 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     }
     return best;
   }
-  return { group, ground, update, prepare, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, surfaceAt, waterAt: G.waterAt, stageY: G.stageY, bridges: G.bridges, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: G.setTime, groundStats: G.stats, terrain: G.terrain };
+  // painted: grass tufts near a low camera (city-paint.js createTufts); paint.update(camera, t, renderer) once a frame
+  const tufts = paint ? createTufts({ root: group, paint, grassHex: base.grass, noInk, toonGrad, weeds: D?.weeds ?? 0 }) : null;
+  const paintApi = paint ? { look, tufts, update: (camera, t, renderer, o) => tufts.update(camera, t, renderer, surfaceAt, o), stats: () => ({ ...paint.stats, tufts: { ...tufts.stats, count: tufts.count, visible: tufts.mesh.visible } }) } : null;
+  return { group, ground, update, prepare, paint: paintApi, disaster: D, disasterFx, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, surfaceAt, surfaceUnder: G.surfaceUnder, waterAt: G.waterAt, stageY: G.stageY, bridges: G.bridges, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: G.setTime, groundStats: G.stats, terrain: G.terrain };
 }
 
 /** City atmosphere: sky colour, fog that hides the edge of the built area, a far plane that fits it. */
@@ -341,4 +534,39 @@ function obbOf(P) { // minimum-area box of a convex-ish polygon, in the x/z plan
     if (!best || A < best.A) { const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2; best = { A, center: [+(cu * ux - cv * uz).toFixed(2), +(cu * uz + cv * ux).toFixed(2)], half: [(u1 - u0) / 2, (v1 - v0) / 2], rot: -Math.atan2(uz, ux) }; }
   }
   return best;
+}
+function bakeJointRest(r) {
+  const byName = new Map(r.joints.map((j) => [j.name, j]));
+  const mats = new Map();
+  const buildM = (name) => {
+    if (mats.has(name)) return mats.get(name);
+    const j = byName.get(name);
+    if (!j) return new THREE.Matrix4();
+    const pM = j.parent ? buildM(j.parent) : new THREE.Matrix4();
+    const v = j.rest ?? 0;
+    const loc = new THREE.Matrix4();
+    if (v && j.kind !== "scroll") {
+      const piv = new THREE.Vector3(...j.pivot), ax = new THREE.Vector3(...j.axis).normalize();
+      const op = j.kind === "slide" ? new THREE.Matrix4().makeTranslation(ax.x * v, ax.y * v, ax.z * v) : new THREE.Matrix4().makeRotationAxis(ax, (v * Math.PI) / 180);
+      loc.makeTranslation(piv.x, piv.y, piv.z).multiply(op).multiply(new THREE.Matrix4().makeTranslation(-piv.x, -piv.y, -piv.z));
+    }
+    const world = pM.clone().multiply(loc);
+    mats.set(name, world);
+    return world;
+  };
+  for (const j of r.joints) buildM(j.name);
+  const v3 = new THREE.Vector3(), nMat = new THREE.Matrix3();
+  for (const part of r.parts) {
+    if (!part.node) continue;
+    const M = mats.get(part.node); if (!M) continue;
+    nMat.getNormalMatrix(M);
+    for (let i = 0; i < part.tris.length; i++) {
+      v3.set(part.tris[i][0], part.tris[i][1], part.tris[i][2]).applyMatrix4(M);
+      part.tris[i] = [v3.x, v3.y, v3.z];
+      if (part.nrm[i]) {
+        v3.set(part.nrm[i][0], part.nrm[i][1], part.nrm[i][2]).applyMatrix3(nMat).normalize();
+        part.nrm[i] = [v3.x, v3.y, v3.z];
+      }
+    }
+  }
 }

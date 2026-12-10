@@ -1,11 +1,12 @@
 import * as THREE from "../vendor/three.module.js";
-import { createFigure as createFigureV2 } from "./rig.js";
+import { createGear } from "./rig.js";
 import { APOSE, skinGeometry, skinAssetGeometry, garmentHems } from "./skinmesh.js";
 import { rigAsset, rigAssetMeshes, HAND_SHAPE_ASSETS, CLAW_SHAPE_ASSETS } from "./assets.js";
 import { buildHair3, buildVeil3 } from "./hair3.js";
 
 /**
- * Rig v3 LOOK TEST (opt-in: cast.json `"rig": "a" | "b" | "c"`, top level or per actor).
+ * Rig v3 — THE H3 figure (variant D, owner 2026-12-10: the old rig v2 figure and the look-test variants A / B / C were
+ * removed; a cast's `rig` is ignored, every figure is D).
  *
  * Same skeleton, joint names and returned fields as rig.js, so anim.js / solveArmIK /
  * colliders / director run unchanged. What is new:
@@ -41,33 +42,6 @@ const Y_WRIST = Y_ELBOW - L2_ARM;
 const B = { pelvis: 0, lowSpine: 1, chest: 2, neck: 3, shL: 4, elL: 5, shR: 6, elR: 7, hipL: 8, kneeL: 9, hipR: 10, kneeR: 11 };
 
 export const RIG3_VARIANTS = {
-  // A — the 2D line figure, as is: thin even lines, flat ink
-  a: {
-    label: "A",
-    headR: 0.178, hull: 1.1, legK: 1.0,
-    arm: [0.029, 0.027, 0.025], leg: [0.032, 0.029, 0.027], spine: 0.032,
-    body: false, bulkX: 1.0, bulkZ: 1.0,
-    ink: 0x101316, lit: false,
-    hand: 0.033, handKind: "dot", shoe: [0.028, 0.026, 0.064],
-  },
-  // B — bold line: thicker tapered limbs, bigger head, mitten hands, lit charcoal ink
-  b: {
-    label: "B",
-    headR: 0.194, hull: 1.09, legK: 0.94,
-    arm: [0.041, 0.036, 0.03], leg: [0.047, 0.04, 0.033], spine: 0.044,
-    body: false, bulkX: 1.06, bulkZ: 1.14,
-    ink: 0x121518, lit: true,
-    hand: 0.046, handKind: "mitt", shoe: [0.04, 0.036, 0.08],
-  },
-  // C — figure with a body: the torso has volume, strong taper, big hands and boots
-  c: {
-    label: "C",
-    headR: 0.212, hull: 1.08, legK: 0.86,
-    arm: [0.05, 0.041, 0.033], leg: [0.062, 0.048, 0.037], spine: 0.044,
-    body: true, bulkX: 1.14, bulkZ: 1.28,
-    ink: 0x171b1f, lit: true,
-    hand: 0.056, handKind: "mitt", shoe: [0.052, 0.046, 0.1],
-  },
   // D — "stylized 3D, just enough" (owner reference 2026-12-08): the stick figure with volume, soft lit
   // surfaces + rim light instead of flat ink + hull outline, light fists, a drawn face with brows and
   // mouth shapes, the dead with glowing eyes, a cracked stained head and fingered claws
@@ -329,112 +303,6 @@ function garmentGeometry(vk, V, kind, ragged) {
 // Face: drawn big, on a patch that slides over the head toward the camera
 // ---------------------------------------------------------------------------
 const FACE_HALF = 0.31 * Math.PI;
-
-function faceTexture(expr, isZombie, glasses = null) {
-  return cached(FACES, `${isZombie ? "z" : "h"}_${expr}${glasses ? `_g${glasses}` : ""}`, () => {
-    const c = document.createElement("canvas");
-    c.width = 512;
-    c.height = 512;
-    const ctx = c.getContext("2d");
-    const ink = "#0b0d10";
-    ctx.strokeStyle = ink;
-    ctx.fillStyle = ink;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    const dot = (x, y, r) => {
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    };
-    const line = (x0, y0, x1, y1, w) => {
-      ctx.lineWidth = w;
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x1, y1);
-      ctx.stroke();
-    };
-    const curve = (x0, y0, cx, cy, x1, y1, w) => {
-      ctx.lineWidth = w;
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.quadraticCurveTo(cx, cy, x1, y1);
-      ctx.stroke();
-    };
-    const oval = (x, y, rx, ry, rot, fill, w) => {
-      ctx.beginPath();
-      ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
-      ctx.fillStyle = fill;
-      ctx.fill();
-      if (w) {
-        ctx.lineWidth = w;
-        ctx.stroke();
-      }
-      ctx.fillStyle = ink;
-    };
-    const EX = 82;
-    const EY = 218;
-
-    if (isZombie) {
-      // anchor W01_creature: blank white eyes of two sizes, a small dark mouth
-      if (expr === "dead_closed") {
-        line(256 - EX - 30, EY + 4, 256 - EX + 26, EY + 10, 12);
-        line(256 + EX - 22, EY + 12, 256 + EX + 24, EY + 6, 12);
-        oval(260, 332, 16, 9, -0.1, "#5f3a35", 7);
-      } else {
-        oval(256 - EX - 2, EY - 4, 33, 33, 0, "#f6f5ee", 12);
-        oval(256 + EX + 2, EY + 10, 25, 25, 0, "#f6f5ee", 11);
-        const m = { bite_open: [38, 44, 344], bite: [32, 34, 340], bite_snap: [36, 13, 334], dead_snarl: [25, 17, 332] }[expr] || [22, 15, 332];
-        oval(262, m[2], m[0], m[1], -0.12, "#5f3a35", 8);
-      }
-    } else if (expr === "dead_closed") {
-      curve(256 - EX - 24, EY, 256 - EX, EY + 16, 256 - EX + 24, EY, 11);
-      curve(256 + EX - 24, EY, 256 + EX, EY + 16, 256 + EX + 24, EY, 11);
-      line(236, 326, 276, 326, 10);
-    } else if (expr === "blink") {
-      line(256 - EX - 22, EY, 256 - EX + 22, EY, 11);
-      line(256 + EX - 22, EY, 256 + EX + 22, EY, 11);
-      line(230, 324, 282, 324, 10);
-    } else {
-      const big = expr === "panic" || expr === "shout";
-      dot(256 - EX, EY, big ? 25 : 22);
-      dot(256 + EX, EY, big ? 25 : 22);
-      if (expr === "focused" || expr === "grim" || expr === "shout") {
-        line(256 - EX - 40, EY - 52, 256 - EX + 34, EY - 34, 14);
-        line(256 + EX + 40, EY - 52, 256 + EX - 34, EY - 34, 14);
-      } else if (expr === "panic") {
-        line(256 - EX - 36, EY - 50, 256 - EX + 30, EY - 66, 12);
-        line(256 + EX + 36, EY - 50, 256 + EX - 30, EY - 66, 12);
-      }
-      if (expr === "grim") curve(220, 334, 256, 316, 292, 334, 12);
-      else if (expr === "focused") line(230, 326, 282, 326, 12);
-      else if (expr === "panic") oval(256, 334, 26, 21, 0, ink, 0);
-      else if (expr === "shout") oval(256, 338, 40, 34, 0, ink, 0);
-      else curve(224, 322, 256, 334, 288, 322, 11);
-    }
-    if (glasses) {
-      ctx.strokeStyle = glasses;
-      ctx.lineWidth = 8;
-      for (const side of [-1, 1]) {
-        ctx.beginPath();
-        ctx.ellipse(256 + side * EX, EY, 46, 44, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.beginPath();
-      ctx.moveTo(256 - EX + 46, EY - 4);
-      ctx.lineTo(256 + EX - 46, EY - 4);
-      ctx.moveTo(256 - EX - 46, EY - 6);
-      ctx.lineTo(14, EY - 22);
-      ctx.moveTo(256 + EX + 46, EY - 6);
-      ctx.lineTo(498, EY - 22);
-      ctx.stroke();
-      ctx.strokeStyle = ink;
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    return tex;
-  });
-}
 
 const _camLocal = new THREE.Vector3();
 function makeFace(skull, headR, faceMat) {
@@ -830,11 +698,14 @@ const RICH = {
 };
 const Z_MOUTH = { dead_snarl: 46, bite_open: 100, bite: 72, bite_snap: 24 };
 
-/** → { map, glow } — glow (emissive) only for the dead */
-function richFace(expr, isZombie, glasses = null) {
+/** → { map, glow } — glow (emissive) only for the dead.
+ *  talk 0–3 (speech.js, owner 2026-12-10 dialogue pass): the mouth opens that far while the brows, lids and eyes stay the
+ *  expression's — talking never flips the whole face. 0 = the expression's own mouth. The living only. */
+function richFace(expr, isZombie, glasses = null, talk = 0) {
   // glasses (cast `glasses: "#hex"`): drawn ON the face, so they slide with the features — a 3-D frame would
   // stay put on the head while the eyes move toward the camera. The dead keep theirs, knocked askew.
-  return cached(FACES, `rich_${isZombie ? "z" : "h"}_${expr}${glasses ? `_g${glasses}` : ""}`, () => {
+  const tk = isZombie ? 0 : Math.max(0, Math.min(3, Math.round(talk || 0)));
+  return cached(FACES, `rich_${isZombie ? "z" : "h"}_${expr}${glasses ? `_g${glasses}` : ""}${tk ? `_t${tk}` : ""}`, () => {
     const mk = () => {
       const c = document.createElement("canvas");
       c.width = 512;
@@ -989,7 +860,43 @@ function richFace(expr, isZombie, glasses = null) {
         }
       }
       const MY = 384;
-      if (E.mouth === "flat") stroke(230, MY, 282, MY, 12);
+      if (tk) {
+        // a talking mouth, three openings; the expression gives it its colour: a shout opens wider, a smile is wider and
+        // flatter, a frown pulls the corners down
+        const sc = E.mouth === "shout" ? 1.3 : 1;
+        const hw = [0, 22, 30, 34][tk] * sc * (E.mouth === "smile" ? 1.15 : 1);
+        const hh = [0, 11, 24, 36][tk] * sc * (E.mouth === "smile" ? 0.8 : 1);
+        const corner = E.mouth === "frown" ? 8 : E.mouth === "smile" ? -6 : 0;
+        const top = MY - hh * 0.35;
+        const lips = () => {
+          ctx.beginPath();
+          ctx.moveTo(256 - hw, top + corner);
+          ctx.quadraticCurveTo(256, top - hh * 0.35, 256 + hw, top + corner);
+          ctx.quadraticCurveTo(256 + hw * 0.95, top + hh, 256, top + hh);
+          ctx.quadraticCurveTo(256 - hw * 0.95, top + hh, 256 - hw, top + corner);
+          ctx.closePath();
+        };
+        lips();
+        ctx.fillStyle = "#3a1614";
+        ctx.fill();
+        if (tk >= 2) {
+          // teeth and tongue clipped INSIDE the lips (no outline of their own)
+          ctx.save();
+          lips();
+          ctx.clip();
+          ctx.fillStyle = "#fbfaf6";
+          ctx.fillRect(256 - hw - 4, top - hh, hw * 2 + 8, hh * (tk === 3 ? 1.3 : 1.22));   // upper teeth: a band under the top lip
+          ctx.beginPath();
+          ctx.ellipse(256, top + hh * 0.92, hw * 0.6, hh * 0.3, 0, 0, Math.PI * 2);
+          ctx.fillStyle = "#b3564e";
+          ctx.fill();
+          ctx.restore();
+        }
+        lips();   // one outline round the whole mouth (the tongue's path must not be the one stroked)
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = tk === 1 ? 7 : 8;
+        ctx.stroke();
+      } else if (E.mouth === "flat") stroke(230, MY, 282, MY, 12);
       else if (E.mouth === "frown") stroke(222, MY + 10, 290, MY + 10, 13, INK, 256, MY - 14);
       else if (E.mouth === "o") ell(ctx, 256, MY + 4, 17, 21, "#2a1414", 7);
       else {
@@ -1060,6 +967,17 @@ function richFace(expr, isZombie, glasses = null) {
 }
 
 // the dead's head: grey, blotched with grime, a few hairline cracks (equirect map; the face is at u = 0.25)
+/** a sphere whose texture u closes in on 0.5 near both poles: on a plain sphere the pole triangles span all of u in a few
+ *  pixels, each picks its own mip level and a head map shows a star at the crown (2026-12-10). The pole caps of the head
+ *  maps are plain colour, so the squeeze is never seen. */
+function poleSafeSphere(R, ws, hs) {
+  const g = new THREE.SphereGeometry(R, ws, hs), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    const v = uv.getY(i), p = Math.min(v, 1 - v), f = THREE.MathUtils.smoothstep(p, 0, 0.14);
+    uv.setX(i, 0.5 + (uv.getX(i) - 0.5) * f);
+  }
+  return g;
+}
 function zombieHeadTexture(seed) {
   return cached(FACES, `zhead_${seed}`, () => {
     const c = document.createElement("canvas");
@@ -1070,8 +988,9 @@ function zombieHeadTexture(seed) {
     ctx.fillRect(0, 0, 1024, 512);
     for (let i = 0; i < 15; i++) {
       const x = hash(seed * 13 + i * 1.7) * 1024;
-      const y = 60 + hash(seed * 7 + i * 3.3) * 400;
-      const r = 26 + hash(seed + i * 5.9) * 74;
+      // blotches stay clear of the poles (rows near 0 / 512 squeeze into a star at the crown and under the jaw)
+      const y = 130 + hash(seed * 7 + i * 3.3) * 250;
+      const r = Math.min(26 + hash(seed + i * 5.9) * 74, y - 70, 442 - y);
       const brown = hash(seed * 3 + i) > 0.45;
       for (const dx of [-1024, 0, 1024]) {
         const gr = ctx.createRadialGradient(x + dx, y, 2, x + dx, y, r);
@@ -1085,7 +1004,7 @@ function zombieHeadTexture(seed) {
     ctx.lineCap = "round";
     for (let k = 0; k < 7; k++) {
       let x = hash(seed * 5 + k * 9.1) * 1024;
-      let y = 30 + hash(seed * 11 + k * 2.7) * 200;
+      let y = 110 + hash(seed * 11 + k * 2.7) * 150;
       let a = Math.PI / 2 + (hash(seed + k * 4.3) - 0.5) * 1.6;
       ctx.lineWidth = 3.2;
       ctx.beginPath();
@@ -1217,7 +1136,7 @@ function addHood(upperChest, V, mat) {
 // createFigure3 — same contract as rig.js createFigure
 // ---------------------------------------------------------------------------
 export function createFigure3(cfg, shared) {
-  const vk = RIG3_VARIANTS[cfg.rig] ? cfg.rig : "b";
+  const vk = "d";   // the only variant (A / B / C and rig v2 removed 2026-12-10)
   const V = RIG3_VARIANTS[vk];
   const isZombie = !!cfg.zombie;
   const height = cfg.height ?? 1.0;
@@ -1634,7 +1553,7 @@ export function createFigure3(cfg, shared) {
   const headColor = isZombie ? 0xa7b59c : 0xf7f5ef;
   const zSeed = Math.floor(hash((cfg.height ?? 1) * 57.3 + (cfg.seed ?? 0)) * 4);
   const headSphere = new THREE.Mesh(
-    cached(GEO, `head_${R}`, () => new THREE.SphereGeometry(R, 40, 28)),
+    cached(GEO, `head_${R}`, () => poleSafeSphere(R, 40, 28)),
     soft
       ? softMat(isZombie ? 0xffffff : V.skin, isZombie ? { map: zombieHeadTexture(zSeed), roughness: 0.78 } : { roughness: 0.42 })
       : new THREE.MeshToonMaterial({ color: headColor, emissive: headColor, emissiveIntensity: 0.24, gradientMap: grad })
@@ -1661,7 +1580,7 @@ export function createFigure3(cfg, shared) {
         emissiveMap: richFace(expr0, isZombie, cfg.glasses).glow,
         emissiveIntensity: 2.8,
       })
-    : new THREE.MeshBasicMaterial({ map: faceTexture(expr0, isZombie, cfg.glasses), transparent: true, depthWrite: false });
+    : null;
   makeFace(skull, R, faceMat);
   if (beardHex && V.sdf) {
     // short jaw beard (cast `beard: "#hex"`; side characters only — the protagonist never has one): a shell round
@@ -1720,14 +1639,14 @@ export function createFigure3(cfg, shared) {
   ankleL.add(shoe());
   ankleR.add(shoe());
 
-  // props: borrowed from the v2 rig, unchanged (shield, pistol, holster)
+  // gear (rig.js createGear): shield on handL, pistol in handR, holster on the pelvis
   let shieldGroup = null;
   let pistolGroup = null;
   let pistolSlide = null;
   let muzzleNode = null;
   let holsterAnchor = null;
   if (cfg.shield || cfg.pistol) {
-    const donor = createFigureV2({ shield: cfg.shield, pistol: cfg.pistol }, shared);
+    const donor = createGear({ shield: cfg.shield, pistol: cfg.pistol }, shared);
     if (donor.shieldGroup) {
       shieldGroup = donor.shieldGroup;
       handL.add(shieldGroup);
@@ -1756,6 +1675,7 @@ export function createFigure3(cfg, shared) {
   // The shield hand stays a fist, the hand with the drawn pistol takes the trigger shape; a shape that is not
   // loaded falls back to the base hand.
   let exprNow = cfg.expr || (isZombie ? "dead_snarl" : "calm");
+  let talkNow = 0;   // mouth opening 0–3 while speaking (setTalk, speech.js)
   let handsWant;
   // `settle` (motion core): { L, R } = size of the shown shape (1 = full). A hand shape is a model of its own, so a
   // change of shape cannot be blended — the new shape comes in slightly small and settles over a few frames instead.
@@ -1805,13 +1725,23 @@ export function createFigure3(cfg, shared) {
         exprNow = expr;
         setHands(handsWant);
       }
-      const f = rich ? richFace(expr, isZombie, cfg.glasses) : null;
-      const tex = f ? f.map : faceTexture(expr, isZombie, cfg.glasses);
+      const f = rich ? richFace(expr, isZombie, cfg.glasses, talkNow) : null;
+      const tex = f.map;
       if (faceMat.map !== tex) {
         if (f && f.glow) faceMat.emissiveMap = f.glow;
         faceMat.map = tex;
         faceMat.needsUpdate = true;
       }
     },
+    /** mouth opening 0–3 while speaking (speech.js): the face keeps the expression's brows, lids and eyes and only the
+     *  mouth moves (the drawn face of variant D, the ink face of the others); the dead ignore it. The director calls it
+     *  after the expression on every frame of an actor that speaks in the scene. */
+    setTalk(level) {
+      const k = isZombie ? 0 : Math.max(0, Math.min(3, Math.round(level || 0)));
+      if (k === talkNow) return;
+      talkNow = k;
+      this.setExpr(exprNow);
+    },
+    get exprNow() { return exprNow; },
   };
 }

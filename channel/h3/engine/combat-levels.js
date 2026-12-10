@@ -91,7 +91,7 @@ export function levelPool(pool, lv) {
 // A zombie move = a clip named `z_…` or of family "zombie". A human martial / weapon / gun clip = any other clip that strikes
 // (has a `strike`), belongs to a fighting family (unarmed, bat, blade, knife, longgun, pistol …), carries a weapon, or is
 // named like one (stances, gun handling, mocap fight clips) — decided by the clip's metadata first, the name second.
-const MARTIAL_NAME = /^(punch|kick|knee|elbow|shove|fend|pin(_|$)|butt|muzzle|gun_|bat_|blade_|knife_|melee_|pistol_|longgun_|rifle_|shotgun_|brace|ground_push|ground_guard|slash|sword|chop|boxing|back_punch|headbutt|stomp|uppercut|hook|jab|cross|throw_over|slam|reload|aim_|fire_|shoot)/;
+const MARTIAL_NAME = /^(punch|kick|knee|elbow|shove|fend|pin(_|$)|butt|muzzle|gun_|bat_|blade_|knife_|melee_|pistol_|longgun_|rifle_|shotgun_|ext_|brace|ground_push|ground_guard|slash|sword|chop|boxing|back_punch|headbutt|stomp|uppercut|hook|jab|cross|throw_over|slam|reload|aim_|fire_|shoot)/;
 export const isZombieClip = (k) => !!k && (String(k.name || "").startsWith("z_") || k.family === "zombie");
 export function isMartialClip(k) {
   if (!k || isZombieClip(k)) return false;

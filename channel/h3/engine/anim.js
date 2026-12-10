@@ -325,7 +325,8 @@ export function evalZombieKneelDrag(t, phaseOffset = 0, kneelMix = 1) {
 /**
  * Desk headshot collapse: head drops -> arms slump -> knees settle safely ON tabletop.
  */
-export function evalDeskKillCollapse(age, surfaceY = 1.13) {
+export function evalDeskKillCollapse(age, opts = 1.13) {
+  const surfaceY = typeof opts === "number" ? opts : opts?.surfaceY ?? 1.13;   // the director passes { surfaceY } (was read as the number: NaN pelvis, NaN arms of everyone holding it)
   const s = neutralPoseState();
   const headDrop = easeOutCubic(age / 0.16);
   const armDrop = easeOutCubic((age - 0.10) / 0.45);
