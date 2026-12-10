@@ -7,6 +7,9 @@ export * from "./rig.js";
 export * from "./anim.js";
 export * from "./prefabs.js";
 export * from "./fx.js";
+export * from "./show-draw.js";
+export * from "./show-overlay.js";
+export * from "./screens3d.js";
 export { createDirector, samplePath };
 
 /**

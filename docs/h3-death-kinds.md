@@ -21,7 +21,7 @@ Two axes, so a new cause reuses what exists:
 | Torn by a heavy gun | heavy gun | parts off, down for good | **built** (`ballistics.js`) |
 | Smashed by a fall | fall from height onto hard ground | 3.5 m+: killed, half squashed · 7 m+: pressed nearly flat, parts loose · dust ring | **built 2026-12-10** (below) |
 | Burned | molotov, fuel, fire | staggers, drops, charred + smoulder | **built** (F1 / F4 `burns`) |
-| Electrocuted | live wire, rail, substation | jerks, sparks, scorched | open (job kill: electrician, rail) |
+| **Electrocuted** | live wire, rail, substation, fence, taser | locks stiff + jerks, arcs over the body, sparks; high: drops dead, sooty, smoking · low: thrown off, gets up | **built 2026-12-10** (below) |
 | **Pinned / run through** | arrow, bolt, spear, javelin, stake, rebar, pitchfork | the shaft stays in; pinned to a wall (head: hangs dead · body: struggles alive) or to the ground | **built 2026-12-10** (below) |
 | Drowned / sunk | water | sinks, or floats face down | open (F8 water exists) |
 | Head smashed | sledgehammer, stomp | whole body, head gone flat | open (re-use the crush head) |
@@ -137,3 +137,28 @@ contacts: [{ kind: "impale", t, actor, by: "<shooter>" | from: [x, y, z], item, 
 Demo: `node pipeline/h3/motion-impale.mjs [--probe]` → `episodes/_h3_impale_test/` (16 s: a crossbowman, a bolt through a head
 onto the wall, a thrown spear pinning one alive, a bolt in a body that walks on, an arrow in a thigh, a rebar and a stake
 driven down into two that lie). Seek gate clean at 1.45 / 3.4 / 10.1 / 12.3 s, motion-check clean (pops 0).
+
+## Electrocuted (built 2026-12-10, owner approved as built 2026-12-10: "Ổn, giữ nguyên")
+
+```
+contacts: [{ kind: "shock", t, actor, volt: "high" | "low", dur, at: [x, y, z], kill }]
+```
+
+- The body LOCKS the instant it touches (mid-stride: a walk that was slowing there is cut at full pace): up on its toes, back
+  arched, head thrown back, arms flung out, fingers spread — and jerks in small fast twitches while the current runs
+  (`z_shock` / `shock`, a 0.2 s loop). Jagged blue-white arcs (a bright core + a soft wide glow, redrawn 20× a second, each
+  flickering) jump from `at` to the nearest hand / foot and crawl over the body. Sparks fly off `at` (a burst at the first
+  touch); a blue flash light at `at` and one at the chest flicker with the current.
+- **high** (default; power line, third rail, substation, a live cable in water): `dur` 1.4 s, then a dead crumple where it
+  stands (`z_dead_crumple` / `fall_crumple`) — the dead die of it too (the current cooks the head). Sooty scorch (not a burn:
+  half dark, hardly any glowing rims), thin smoke off the chest and head for ~5 s.
+- **low** (taser, electric fence, car battery): `dur` 0.7 s, then thrown back off the source; the dead get up again, nobody
+  dies, no scorch. `kill` overrides the volt's default.
+- `at` = where the current goes in (the wire, the fence, the rail at the feet); default the right hand at t.
+- A shocked zombie lets go of what it held / bit.
+- Files: `engine/clips/shock.js` (the two clips), `engine/shock.js` (the arcs, pure in t), `fx-scene.js` (sparks, flash,
+  scorch, smoke: `tracks[id].shocks`), `motion-track.js` (the `shock` contacts), `director.js` (mount + apply).
+
+Demo: `node pipeline/h3/motion-shock.mjs [--probe]` → `episodes/_h3_shock_test/` (15 s, night: a zombie walks into a cable off a
+pole, one grabs an electric fence, a man leans on it, one steps onto a live rail). Seek gate clean at 2.5 / 2.7 / 5.5 / 8.3 /
+12 s; motion-check: the lock and jerks count as hits, the few pops left are in the walk starts and the stock knockdown.

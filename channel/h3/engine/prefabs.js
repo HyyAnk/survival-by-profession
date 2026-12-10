@@ -9,6 +9,7 @@ import {
 } from "./materials.js";
 import { makeCan } from "./motion-props.js";
 import { ACTING_PREFABS } from "./props-acting.js";
+import { createScreenSurface } from "./screens3d.js";
 
 function hexOrNum(c, fallback) {
   if (c == null) return fallback;
@@ -268,26 +269,38 @@ const PREFAB_BUILDERS = {
     ctx.colliders.setBox(sp.id || "booking_desk", [dx, dy + h * 0.5, dz], [w + 0.14, h, d], "surface");
 
     // Desk monitors, keyboards, folders, ledger, phone, mug, pen cup
-    const makeMon = (mx, mz, ry) => {
+    const deskScreens = [];
+    const defaultMonSpecs = [
+      { mode: "terminal", title: "DISPATCH LOG", lines: ["NET: ACTIVE", "UNITS: TRACKING", "SIGNAL: OK"] },
+      { mode: "radar", title: "SECTOR SCAN", center: "HQ", groups: [{ n: 8, label: "UNITS", color: "info", dir: "orbit" }] },
+    ];
+    const makeMon = (mx, mz, ry, idx) => {
       const mg = new THREE.Group();
       mg.position.set(mx, h, mz);
       mg.rotation.y = ry;
       addBox(mg, 0.18, 0.03, 0.14, ctx.darkMetalMat, 0, 0.015, 0);
       addBox(mg, 0.06, 0.14, 0.06, ctx.darkMetalMat, 0, 0.09, -0.02);
       addBox(mg, 0.48, 0.32, 0.05, ctx.darkMetalMat, 0, 0.28, 0);
-      const scr = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.42, 0.26),
-        new THREE.MeshBasicMaterial({ color: 0x76b8be })
-      );
+      let scrMat;
+      if (sp.staticMonitors) {
+        scrMat = new THREE.MeshBasicMaterial({ color: 0x76b8be });
+      } else {
+        const sSpec = (Array.isArray(sp.screens) && sp.screens[idx]) || defaultMonSpecs[idx] || defaultMonSpecs[0];
+        const surf = createScreenSurface(sSpec, { w: 384, h: 240, frameChrome: false, boost: 1.05 });
+        scrMat = surf.material;
+        deskScreens.push(surf);
+      }
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.26), scrMat);
       scr.position.set(0, 0.28, -0.034);
       scr.rotation.y = Math.PI;
       mg.add(scr);
+      ctx.excludeFromOutline?.push(scr);
       addBox(mg, 0.34, 0.02, 0.12, ctx.toonMat({ color: 0x2b3236 }), 0, 0.01, -0.18);
       addBox(mg, 0.06, 0.02, 0.09, ctx.toonMat({ color: 0x2b3236 }), -0.24, 0.01, -0.18);
       g.add(mg);
     };
-    makeMon(-1.55, -0.16, 0.18);
-    makeMon(-0.95, -0.16, -0.15);
+    makeMon(-1.55, -0.16, 0.18, 0);
+    makeMon(-0.95, -0.16, -0.15, 1);
 
     addBox(g, 0.34, 0.04, 0.25, ctx.toonMat({ color: 0xd9c28c }), -1.95, h + 0.02, 0.12);
     addBox(g, 0.32, 0.04, 0.24, ctx.toonMat({ color: 0xe3cf9d }), -1.93, h + 0.06, 0.10);
@@ -322,6 +335,7 @@ const PREFAB_BUILDERS = {
     }
 
     const update = (t) => {
+      for (const s of deskScreens) s.update(t);
       let flutter = 0;
       if (sp.flutter && t >= sp.flutter[0] && t <= sp.flutter[1]) {
         const u = (t - sp.flutter[0]) / Math.max(0.1, sp.flutter[1] - sp.flutter[0]);
@@ -769,6 +783,143 @@ const PREFAB_BUILDERS = {
   conduit_pipe(ctx, sp) {
     const m = addBox(ctx.scene, sp.size[0], sp.size[1], sp.size[2], ctx.toonMat({ color: 0x526166 }), sp.pos[0], sp.pos[1], sp.pos[2], { cast: false });
     return { mesh: m };
+  },
+
+  /**
+   * Animated wall of control-room / security monitors (`screen_wall`).
+   * Supports an optional large central `main` display + flanking CCTV/telemetry panels,
+   * or a uniform grid of monitors (`cols` x `rows`), each backed by a deterministic CanvasTexture.
+   */
+  screen_wall(ctx, sp) {
+    const g = new THREE.Group();
+    g.position.set(...(sp.pos || [0, 1.5, 0]));
+    if (sp.rotY) g.rotation.y = sp.rotY;
+    ctx.scene.add(g);
+
+    const W = sp.width ?? 4.6;
+    const H = sp.height ?? 1.9;
+    const cols = sp.cols ?? 5;
+    const rows = sp.rows ?? 3;
+    const gap = 0.06;
+    const cellW = (W - gap * (cols - 1)) / cols;
+    const cellH = (H - gap * (rows - 1)) / rows;
+    const surfaces = [];
+
+    // Mounting rack bar behind panels (clear of wall at z=0, panels sit +0.02..+0.07)
+    addBox(g, W + 0.1, 0.08, 0.025, ctx.darkMetalMat, 0, H * 0.22, 0.015, { cast: false });
+    addBox(g, W + 0.1, 0.08, 0.025, ctx.darkMetalMat, 0, -H * 0.22, 0.015, { cast: false });
+
+    const addMonitor = (cx, cy, mw, mh, scrSpec, resW = 384, resH = 256) => {
+      // Bezel housing (+0.03..+0.07)
+      addBox(g, mw, mh, 0.04, ctx.darkMetalMat, cx, cy, 0.05, { cast: false });
+      const surf = createScreenSurface(scrSpec, { w: resW, h: resH, frameChrome: false, boost: 1.05 });
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(mw - 0.05, mh - 0.05), surf.material);
+      plane.position.set(cx, cy, 0.082); // 12 mm proud of housing front (+0.070) — zero Z-fighting
+      g.add(plane);
+      ctx.excludeFromOutline?.push(plane);
+      surfaces.push(surf);
+    };
+
+    const occupied = new Set();
+    const screens = Array.isArray(sp.screens) ? sp.screens : [];
+    let sIdx = 0;
+
+    // Optional large central map/overview monitor (`main`) spanning center cells
+    if (sp.main || (cols >= 4 && rows >= 2 && sp.main !== false)) {
+      const spanC = sp.mainSpan?.[0] ?? Math.min(2, cols - 2);
+      const spanR = sp.mainSpan?.[1] ?? Math.min(2, rows);
+      const c0 = Math.floor((cols - spanC) * 0.5);
+      const r0 = Math.floor((rows - spanR) * 0.5);
+      let sx = 0, sy = 0;
+      for (let r = r0; r < r0 + spanR; r++) {
+        for (let c = c0; c < c0 + spanC; c++) {
+          occupied.add(`${r},${c}`);
+          sx += -W * 0.5 + cellW * 0.5 + c * (cellW + gap);
+          sy += H * 0.5 - cellH * 0.5 - r * (cellH + gap);
+        }
+      }
+      const n = spanC * spanR;
+      const mw = spanC * cellW + (spanC - 1) * gap;
+      const mh = spanR * cellH + (spanR - 1) * gap;
+      const mainSpec = sp.main || {
+        mode: "route",
+        title: "SECTOR DISPATCH",
+        dots: [
+          { label: "U-1", path: [[0.2, 0.3], [0.75, 0.35]], color: "blue" },
+          { label: "U-4", path: [[0.7, 0.75], [0.3, 0.7]], color: "blue" },
+        ],
+      };
+      addMonitor(sx / n, sy / n, mw, mh, mainSpec, 640, 400);
+    }
+
+    const defaultFeedSpec = (idx) => {
+      if (idx % 4 === 0) return { mode: "terminal", title: `SYS-${idx + 1}`, lines: ["FEED ACTIVE", "LINK: 98%"] };
+      return {
+        mode: "cctv_grid",
+        title: `CAM-${String(idx + 1).padStart(2, "0")}`,
+        cols: 1,
+        feeds: [{ id: `C-${idx + 1}`, label: ["GATE", "STREET", "BRIDGE", "DOCK", "YARD", "CORRIDOR"][idx % 6], status: "ok", offAt: sp.camOffAt?.[idx] ?? null }],
+      };
+    };
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (occupied.has(`${r},${c}`)) continue;
+        const cx = -W * 0.5 + cellW * 0.5 + c * (cellW + gap);
+        const cy = H * 0.5 - cellH * 0.5 - r * (cellH + gap);
+        const spec = screens[sIdx] || defaultFeedSpec(sIdx);
+        sIdx++;
+        addMonitor(cx, cy, cellW, cellH, spec, 320, 220);
+      }
+    }
+
+    if (sp.glow !== false) {
+      const pl = new THREE.PointLight(hexOrNum(sp.glowColor, 0x6ec6e8), sp.glowIntensity ?? 0.9, sp.glowDist ?? 5.5, 1.5);
+      pl.position.set(0, 0, 0.55);
+      g.add(pl);
+    }
+
+    return { group: g, update: (t) => { for (const s of surfaces) s.update(t); } };
+  },
+
+  /**
+   * Standalone animated 3D display (`display_screen`) — wall TV, standing kiosk, or briefing screen.
+   */
+  display_screen(ctx, sp) {
+    const g = new THREE.Group();
+    g.position.set(...(sp.pos || [0, 1.5, 0]));
+    if (sp.rotY) g.rotation.y = sp.rotY;
+    ctx.scene.add(g);
+
+    const w = sp.size?.[0] ?? 1.2;
+    const h = sp.size?.[1] ?? 0.72;
+    const body = new THREE.Group();
+    if (sp.tiltX) body.rotation.x = sp.tiltX;
+    g.add(body);
+
+    addBox(body, w + 0.06, h + 0.06, 0.04, ctx.darkMetalMat, 0, 0, 0, { cast: false });
+    const resW = Math.round(512 * Math.max(1, w / Math.max(0.4, h)));
+    const surf = createScreenSurface(sp.show || sp.screen || { mode: "terminal", title: "DISPLAY" }, {
+      w: Math.min(1024, resW),
+      h: 512,
+      frameChrome: false,
+      boost: sp.boost ?? 1.05,
+    });
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), surf.material);
+    plane.position.set(0, 0, 0.032); // 12 mm proud of housing front (+0.020)
+    body.add(plane);
+    ctx.excludeFromOutline?.push(plane);
+
+    if (sp.stand === "desk") {
+      addBox(g, 0.10, h * 0.45, 0.06, ctx.darkMetalMat, 0, -h * 0.5 - 0.12, -0.02, { cast: false });
+      addBox(g, 0.34, 0.03, 0.24, ctx.darkMetalMat, 0, -h * 0.5 - 0.34, 0, { cast: false });
+    } else if (sp.stand === "floor") {
+      const legH = Math.max(0.4, (sp.pos?.[1] ?? 1.5) - h * 0.5);
+      addBox(g, 0.12, legH, 0.12, ctx.darkMetalMat, 0, -h * 0.5 - legH * 0.5, -0.02, { cast: true });
+      addBox(g, 0.55, 0.04, 0.42, ctx.darkMetalMat, 0, -h * 0.5 - legH + 0.02, 0, { cast: false });
+    }
+
+    return { group: g, update: (t) => surf.update(t) };
   },
 };
 // everyday-acting props (prop_box: picked up / carried / pushed, a path baked from the hands) — engine/props-acting.js

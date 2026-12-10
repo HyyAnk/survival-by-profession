@@ -3105,7 +3105,10 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     const tr = lite(id), r = rootAt(tr, t), J = worldJoints(tr, evalTrack(tr, t, { noReach: true, noBite: true }));
     const at = Array.isArray(c.at) ? (c.at.length >= 3 ? [...c.at] : [c.at[0], 1.0, c.at[1]]) : J.haRP.toArray();
     const before = V.segs.filter((s) => s.t0 <= t).sort((a, b) => a.t0 - b.t0).pop();
-    V.segs = [...V.segs.filter((s) => s.t0 < t - 1e-6), { t0: t, clip: zombie ? "z_shock" : "shock", fade: 0.05, impact: true }];
+    // (it locks the instant it touches — mid-stride: a walk that was slowing to a stop there is not, or the lock comes early)
+    if (before && getClip(typeof before.clip === "string" ? before.clip : before.clip?.name)?.kind === "cycle") before.through = true;
+    V.segs = [...V.segs.filter((s) => s.t0 < t - 1e-6), { t0: t, clip: zombie ? "z_shock" : "shock", fade: 0.08, impact: true }];
+    add(id, "hits", { t, from: [at[0], at[2]], strength: 0 }); // (no jolt of its own: it marks the lock as a hit for the gates)
     for (const x of contacts) if (x.by === id && (x.kind === "bite" || x.kind === "hold") && (x.t1 == null || x.t1 > t)) x.t1 = t + 0.04;
     // (it drops when the current lets go: high = a dead crumple where it stands, low = thrown off the source, it gets up)
     const fromXZ = { x: at[0], z: at[2] };

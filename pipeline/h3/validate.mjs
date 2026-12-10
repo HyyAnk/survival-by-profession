@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { ROOT, readJson } from "../lib/common.mjs";
 
 const EPISODE_CODE_RE = /\b(?:H[123]-[A-Z]{2,4}-?)?E\d{3}\b/i;
+const VALID_LOOKS = new Set(["memory", "recap"]);
 
 export async function validateH3Episode(epDirInput) {
   const epDir = path.resolve(epDirInput);
@@ -29,6 +30,9 @@ export async function validateH3Episode(epDirInput) {
 
   const { hasPrefab, PREFAB_TYPES } = await import(
     pathToFileURL(path.join(ROOT, "channel", "h3", "engine", "prefabs.js")).href
+  );
+  const { SHOW_MODES } = await import(
+    pathToFileURL(path.join(ROOT, "channel", "h3", "engine", "show-draw.js")).href
   );
 
   // 1) World textures
@@ -191,13 +195,40 @@ export async function validateH3Episode(epDirInput) {
     if (!fs.existsSync(ap)) errors.push(`Audio stem "${stem}" missing file: ${ap}`);
   }
 
-  // 7) No episode code on screen
+  // 7) No episode code on screen (+ % SHOW schema check + overlay/look validation)
   for (const bar of scene.overlays?.situationBars || []) {
     const txt = `${bar.location || ""} ${bar.label || ""} ${bar.note || ""}`;
     if (EPISODE_CODE_RE.test(txt)) {
       errors.push(`On-screen overlay text contains internal episode code: "${txt}"`);
     }
   }
+  for (const rc of scene.overlays?.ruleCards || []) {
+    const txt = `${rc.label || ""} ${rc.head || ""} ${rc.text || ""}`;
+    if (EPISODE_CODE_RE.test(txt)) errors.push(`Rule card text contains internal episode code: "${txt}"`);
+    if (rc.t != null && rc.end != null && !(Number(rc.end) > Number(rc.t))) {
+      errors.push(`Rule card "${rc.id || rc.n || "?"}" needs t < end (got ${rc.t}..${rc.end})`);
+    }
+  }
+  for (const dc of scene.overlays?.dayCards || []) {
+    if (dc.label && EPISODE_CODE_RE.test(dc.label)) errors.push(`Day card label contains internal episode code: "${dc.label}"`);
+  }
+  if (scene.look && !VALID_LOOKS.has(scene.look)) errors.push(`Unknown scene.look "${scene.look}". Valid: memory, recap`);
+  for (const lk of scene.looks || []) {
+    if (lk?.look && !VALID_LOOKS.has(lk.look)) errors.push(`Unknown scene.looks[].look "${lk.look}"`);
+  }
+  for (let i = 0; i < camShots.length; i++) {
+    if (camShots[i]?.look && !VALID_LOOKS.has(camShots[i].look)) errors.push(`Unknown camera.shots[${i}].look "${camShots[i].look}"`);
+  }
+  const allShows = [...(scene.overlays?.shows || []), ...(scene.shows || [])];
+  allShows.forEach((sh, i) => {
+    const tag = `[SHOW_SCHEMA] shows[${i}]`;
+    const t0 = sh?.t0 ?? sh?.at;
+    const t1 = sh?.t1 ?? sh?.until;
+    if (t0 != null && t1 != null && !(Number(t1) > Number(t0))) errors.push(`${tag} needs t0 < t1 (got ${t0}..${t1})`);
+    if (sh?.mode && !SHOW_MODES.includes(sh.mode)) errors.push(`${tag} unknown mode "${sh.mode}". Valid: ${SHOW_MODES.join(", ")}`);
+    const raw = JSON.stringify(sh || {});
+    if (EPISODE_CODE_RE.test(raw)) errors.push(`${tag} contains internal episode code`);
+  });
 
   // 8) Check coplanar overlapping wall_box pairs (Z-fighting prevention)
   const wallBoxes = [];

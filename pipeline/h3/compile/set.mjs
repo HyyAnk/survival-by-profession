@@ -193,11 +193,23 @@ export function buildSet(layout, { name, hour = 12, fortify = [], seed = 1 } = {
     } else if (m.kind === "lockers") {
       for (let k = -3; k <= 3; k++) prefabs.push({ type: "wall_box", cut: "keep", pos: along ? [r3(m.x + k * 0.5), 0.95, r3(m.z + into * 0.36)] : [r3(m.x + into * 0.36), 0.95, r3(m.z + k * 0.5)], size: [0.48, 1.9, 0.48], color: k % 2 ? "#76828a" : "#7c878d", cast: true });
     } else if (m.kind === "screen_wall") {
-      for (let r = 0; r < 3; r++) for (let c = -4; c <= 4; c++) {
-        const y = 1.05 + r * 0.62, a = c * 0.78;
-        prefabs.push({ type: "wall_box", cut: "mount", pos: along ? [r3(m.x + a), r3(y), r3(m.z + into * 0.04)] : [r3(m.x + into * 0.04), r3(y), r3(m.z + a)], size: along ? [0.72, 0.56, 0.05] : [0.05, 0.56, 0.72], color: (r + c) % 3 ? "#203a4c" : "#2f5872" });
-      }
-      gaps.push({ kind: "item", what: `${m.id}: screens are dark panels (no lit / animated screen prefab yet)` });
+      const rotY = { back: 0, front: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 }[m.wall] || 0;
+      const wallSpan = along ? Z.x1 - Z.x0 : Z.z1 - Z.z0;
+      const w = Math.min(4.6, Math.max(2.4, wallSpan * 0.52));
+      const c = along
+        ? Math.min(Z.x1 - w * 0.5 - 0.25, Math.max(Z.x0 + w * 0.5 + 0.25, m.x))
+        : Math.min(Z.z1 - w * 0.5 - 0.25, Math.max(Z.z0 + w * 0.5 + 0.25, m.z));
+      prefabs.push({
+        id: m.id,
+        type: "screen_wall",
+        cut: "mount",
+        pos: along ? [r3(c), 1.68, r3(m.z + into * 0.02)] : [r3(m.x + into * 0.02), 1.68, r3(c)],
+        rotY: r3(rotY),
+        width: r3(w),
+        height: 1.85,
+        cols: 5,
+        rows: 3,
+      });
     } else if (!/^(point|zone|doorway|door|double_door|shutter|stair)$/.test(m.kind)) gaps.push({ kind: "item", what: `mark ${m.id}: kind "${m.kind}" has no prefab — a bare floor point` });
   }
   // fortifications standing that day (stand-ins: boxes where the item has no prefab)

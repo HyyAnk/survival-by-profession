@@ -8,6 +8,7 @@
 import * as THREE from "../vendor/three.module.js";
 import { buildItem } from "../../atlas/kit/item-three.js";
 import { builtModels } from "./city.js";
+import { createScreenSurface } from "./screens3d.js";
 
 /** Load the item catalog + modules (browser). base = URL of channel/atlas/kit/ (ends with '/'). */
 export async function loadItemKit(base) {
@@ -113,3 +114,30 @@ function solveHang(holder) {
 }
 /** Re-solve the hanging items of a figure after its pose changed (call once per frame, after applyPoseState). */
 export function updateHeld(fig) { for (const h of fig.heldItems || []) if (h.userData.hang) solveHang(h); }
+
+/**
+ * Mount a live animated CanvasTexture onto a City Kit item's `screen` or `page` anchor
+ * (phone, tablet, laptop, workstation, map, clipboard). Returns `{ mesh, update(t) }` or null.
+ */
+export function attachItemScreen(item, screenSpec, { excludeFromOutline = null, boost = 1.05 } = {}) {
+  const a = item.anchor("screen") || item.anchor("page");
+  if (!a || !screenSpec) return null;
+  const [sw, sh] = a.size || [0.16, 0.10];
+  const dir = new THREE.Vector3(...(a.dir || [0, 0, 1])).normalize();
+  const upIn = new THREE.Vector3(...(a.up || [0, 1, 0])).normalize();
+  const right = new THREE.Vector3().crossVectors(upIn, dir).normalize();
+  if (right.lengthSq() < 1e-4) right.set(1, 0, 0);
+  const orthoUp = new THREE.Vector3().crossVectors(dir, right).normalize();
+  const basis = new THREE.Matrix4().makeBasis(right, orthoUp, dir);
+
+  const resW = 512;
+  const resH = Math.max(160, Math.round(resW * (sh / Math.max(0.02, sw))));
+  const surf = createScreenSurface(screenSpec, { w: resW, h: resH, frameChrome: false, boost });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), surf.material);
+  mesh.position.set(...a.pos).addScaledVector(dir, 0.0025);
+  mesh.quaternion.setFromRotationMatrix(basis);
+  mesh.name = "item_screen";
+  item.group.add(mesh);
+  excludeFromOutline?.push(mesh);
+  return { mesh, update: surf.update };
+}
