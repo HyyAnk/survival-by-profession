@@ -35,7 +35,8 @@ export const PRIVACY = ["private", "unlisted", "public"];
 function apiCfg() {
   const y = loadConfig().youtube?.api || {};
   return {
-    account: y.account || null,
+    // Google login hint: kept out of the (public) repo — set SBP_YT_ACCOUNT on this machine
+    account: process.env.SBP_YT_ACCOUNT || (y.account && y.account.includes("@") ? y.account : null),
     category_id: String(y.category_id || "1"), // 1 = Film & Animation
     language: y.language || "en",
     synthetic_media: !!y.synthetic_media, // "Altered/synthetic content: No" — stylised animation, nothing realistic

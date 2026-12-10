@@ -142,8 +142,8 @@
   },
   "youtube": {
     "api": {
-      "note": "YouTube Data API upload (pipeline/youtube.mjs, dashboard). account = Google login hint; category_id 1 = Film & Animation; synthetic_media = AI disclosure flag (stylised animation: false); playlists = { W01: <playlist id> } adds the long video; consent_testing = OAuth app still in Testing (token lasts 7 days).",
-      "account": "(channel Google account)",
+      "note": "YouTube Data API upload (pipeline/youtube.mjs, dashboard). account = Google login hint (keep null here, set env SBP_YT_ACCOUNT locally); category_id 1 = Film & Animation; synthetic_media = AI disclosure flag (stylised animation: false); playlists = { W01: <playlist id> } adds the long video; consent_testing = OAuth app still in Testing (token lasts 7 days).",
+      "account": null,
       "category_id": "1",
       "language": "en",
       "synthetic_media": false,

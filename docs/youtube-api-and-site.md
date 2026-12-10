@@ -6,7 +6,7 @@ Moved out of CLAUDE.md on 2026-11-06 (CLAUDE.md is loaded into every agent's con
 
 `pipeline/youtube.mjs` (= `node pipeline/run.mjs youtube <auth|whoami|upload|sync> …`) + the dashboard's "YouTube API" section,
 Shorts cards and batch scheduler. Channel connected: **Your Job to Survive** (@your-job-to-survive, Google account
-(channel Google account)). Google Cloud project `sbp-uploader-512205` (YouTube Data API v3, OAuth client "SBP Dashboard", Desktop);
+set in env `SBP_YT_ACCOUNT`, not in the repo). Google Cloud project `sbp-uploader-512205` (YouTube Data API v3, OAuth client "SBP Dashboard", Desktop);
 secrets `ref & docs/.secrets/youtube_client_secret.json` + `youtube_token.json` (never print). Upload text = exactly the notes
 (`_youtube.md` title/description/tags, `_shorts.md` per Short; a Short's "Full story" line gets the long video's link once it is
 up), thumbnail A/B/C or the Short cover, category/language/AI flag/playlists in `channel.config.json → youtube.api`. Scheduling =
@@ -21,7 +21,7 @@ the brand account **Novy** (= the "Your Job to Survive" channel), NOT "Abdul Reh
 
 **Channel site** (`site/`, its own git repo → GitHub Pages https://hyyank.github.io/; v3 owner 2026-11-01: "artistic, introduce the
 CHANNEL, not an episode list"): canonical channel **Your Surviving Job** https://www.youtube.com/@YourSurvivingJob (UCIj0HB8Gah0lBGt4dY21sig,
-contact (contact email)). Plan + art direction `channel/branding/site/PLAN.md`; one page in acts: ECG preloader → hero
+contact email: see the site). Plan + art direction `channel/branding/site/PLAN.md`; one page in acts: ECG preloader → hero
 "Your shift starts now." (cursor = torch revealing the dead, canvas embers) → word-lit manifesto → pinned horizontal jobs gallery →
 pinned DAY 00→60 scene (trapped / breakout / file closed) → reel (`media/reel.mp4`, from the finals) → "What would your job do?" →
 giant wordmark footer. Static HTML + GSAP 3.12.5/ScrollTrigger + Lenis 1.1.13 (CDN), `main.js`, `style.css` (Anton · Instrument Serif ·
