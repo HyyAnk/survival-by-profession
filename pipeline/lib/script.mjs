@@ -13,6 +13,8 @@ export const KNOWN_TAGS = new Set([
   "JOB:SPARK", "JOB:REFLEX", "JOB:BACKFIRE", "JOB:GRIND", "JOB:FLASHBACK", "SURVIVAL",
   // H1-E004 (2026-10-20): a wide establishing view (city, bridge, skyline) — each [WIDE] line gets its own wide shot
   "WIDE",
+  // script bridge Đ5 (owner 2026-12-10): an emphasis beat — the only lines that get a cinematic camera (slow-mo, close, low angle); ≤ 15 % of lines
+  "BEAT",
   // H2-E015 (2026-10-26): a fight beat at the start of a line — voiced like DANGER, staged as action
   "FIGHT",
   // H2-E033 (2026-11-11, first sequel): a "Previously" line under the "> PREVIOUSLY" bar at the top of Part 1 — a picture of the
@@ -360,6 +362,15 @@ export function parseScript(md) {
       else warnings.push(`% STAGE line without a % CAST line in its scene (put it under % CAST): "${unescaped.slice(0, 60)}"`);
       continue;
     }
+    // "% SHOW · the canal map" (script bridge Đ5, owner 2026-12-10): what a long talk scene shows on screen (a map, a plan, a
+    // diagram, a cutaway) — never read aloud; rides on the scene's % CAST entry (`show`, a list) like % STAGE
+    if (/^%\s*SHOW\b/i.test(unescaped)) {
+      const txt = cleanSpoken(unescaped.replace(/^%\s*SHOW\s*[·:-]?\s*/i, ""));
+      const castLine = [...cur.lines].reverse().find((l) => l.kind === "cast" && l.scene === scene);
+      if (castLine) (castLine.show ||= []).push(txt);
+      else warnings.push(`% SHOW line without a % CAST line in its scene (put it under % CAST): "${unescaped.slice(0, 60)}"`);
+      continue;
+    }
     // "% CUT · <old line>" (owner 2026-11-13, H2-E034): a narration line merged into a neighbour or cut after the voice was made.
     // It keeps its number (so every later line id, voice take and shot id stays the same) but is never read or shown.
     // A whole scene cut (owner 2026-11-16, H2-E036): its Situation Bar becomes "% CUT · > DAY …" — it still counts as a scene
@@ -372,7 +383,7 @@ export function parseScript(md) {
       cur.lines.push({ kind: "held", text: cleanSpoken(inner.replace(/^>\s*/, "")), scene, part });
       continue;
     }
-    if (/^%\s*[A-Z]+\b/.test(unescaped)) { warnings.push(`Unknown % line (only % CAST and % STAGE; never read aloud): "${unescaped.slice(0, 60)}"`); continue; }
+    if (/^%\s*[A-Z]+\b/.test(unescaped)) { warnings.push(`Unknown % line (only % CAST, % STAGE, % SHOW, % CUT; never read aloud): "${unescaped.slice(0, 60)}"`); continue; }
     if (unescaped.startsWith("@")) {
       const card = parseCardLine(cleanSpoken(unescaped));
       if (card.type === "rule") {

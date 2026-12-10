@@ -151,6 +151,9 @@ maps, then cuts blocks and lots and places the core program on them.
 
 - The script agent reads `ATLAS_BIBLE.md` (cities, districts, landmarks with the jobs they serve, travel days, exits) and names
   places by their atlas names. A place not in the atlas is marked as new, so `atlas-fit` runs before planning.
+- Door-to-door trips: `node pipeline/atlas/atlas-route.mjs <from> <to> [--via id]` (shortest road path over the regional roads + every
+  city street; km, car / bicycle / foot time, the main roads passed). A locked H3 script writes its `building_map` sites to
+  `usage.json` as `featured` (ingest → `pipeline/lib/atlas-sites.mjs writeUsage`).
 - The Content Tracker venues are mapped in `venue_sites` (all 109); a venue used again goes back to the same site.
 - Past H2 episodes are **not** canon in the atlas (proposal, not yet confirmed by the owner): their places were painted
   plates, and only H3 episodes write to `usage.json`.

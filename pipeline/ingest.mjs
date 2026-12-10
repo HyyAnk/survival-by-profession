@@ -8,7 +8,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { EPISODES_DIR, parseArgs, sha, writeJson, ensureDir, log } from "./lib/common.mjs";
 import { parseScript } from "./lib/script.mjs";
-import { checkPlaces } from "./lib/atlas-sites.mjs";
+import { checkPlaces, writeUsage } from "./lib/atlas-sites.mjs";
+import { checkContinuity } from "./lib/continuity.mjs";
 
 const args = parseArgs();
 if (!args.file) {
@@ -72,6 +73,9 @@ if (atlasCheck.used) {
   parsed.warnings.push(...atlasCheck.warnings);
   parsed.atlas = { places: atlasCheck.places, needs: atlasCheck.needs };
 }
+// continuity (Đ5): [BEAT] share, travel vs the atlas, long talk without % SHOW — only once a script uses them
+const cont = await checkContinuity(f, parsed.lines);
+parsed.warnings.push(...cont.warnings);
 writeJson(path.join(dir, "episode.json"), { episode_id: epId, folder, ...parsed });
 
 log(`Ingested ${epId} → episodes/${folder}`);
@@ -89,7 +93,13 @@ if (["H2", "H3"].includes(parsed.method) && parsed.one_video) {
   else if (!["ELITE", "SKILLED", "ORDINARY", ...(parsed.special ? ["SPECIAL"] : [])].includes(lv)) parsed.warnings.push(`combat.level "${lv}" is not ELITE / SKILLED / ORDINARY${parsed.special ? " / SPECIAL" : ""}`);
   else log(`  combat level: ${lv}${f.combat.gun_level ? ` (guns ${String(f.combat.gun_level).toUpperCase()})` : ""}${f.combat.arc ? ` · arc ${[].concat(f.combat.arc).map((x) => `Day ${x.day} → ${x.level}`).join(", ")}` : ""}`);
 }
+// a locked H3 script's map places become canon in the atlas (usage.json featured; H2 plates are painted, never canon)
+if (parsed.atlas && parsed.method === "H3") {
+  const canon = writeUsage(epId, parsed.atlas.places);
+  log(`  atlas canon: ${canon.length ? canon.join(", ") : "none"} → channel/atlas/usage.json (featured)`);
+}
 if (parsed.atlas) log(`  atlas: ${parsed.atlas.places.filter((p) => p.site).length} place(s) on the map, ${parsed.atlas.places.filter((p) => p.new).length} new · ${parsed.atlas.needs.length} need(s) — node pipeline/script-needs.mjs ${folder}`);
+for (const a of cont.advice) log(`  advice: ${a}`);
 if (parsed.warnings.length) {
   log(`  ${parsed.warnings.length} warning(s):`);
   for (const w of parsed.warnings) log(`   - ${w}`);

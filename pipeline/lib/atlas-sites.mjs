@@ -54,6 +54,14 @@ export function venueSites(trappedIn) {
 const STOP = new Set(["the", "a", "an", "of", "at", "on", "in", "to", "and", "s"]);
 const words = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w && !STOP.has(w));
 const NEED_KINDS = ["place", "item", "move", "other"];
+/** The place part of a Situation Bar ("DAY 3 · 14:20 · THE CUSTODY SUITE" → "THE CUSTODY SUITE"). */
+export const barPlace = (text) => String(text).split("·").slice(2).join(" ").trim();
+/** The building_map entry a Situation Bar names (every word of the bar's place is in the entry's place / bar words). */
+export function placeOfBar(front, barText) {
+  const bw = words(barPlace(barText));
+  if (!bw.length) return null;
+  return [].concat(front.building_map || []).find((b) => b && typeof b === "object" && bw.every((w) => [...words(b.place), ...words(b.bar)].includes(w))) || null;
+}
 
 /** Checks the places and needs of a parsed script. Returns { used, warnings, places, needs }. */
 export function checkPlaces(front, lines) {
@@ -104,4 +112,21 @@ export function checkPlaces(front, lines) {
     out.needs.push({ ...n, from: "needs" });
   }
   return out;
+}
+
+/** A locked H3 script's map places become canon: channel/atlas/usage.json → episodes[<id>].lots[<site>] = "featured"
+ *  (docs/world-atlas.md "Exposure and locking"). Landmarks and lots only (a reserve or a `new` place has no lot yet: atlas-fit
+ *  gives it one, then re-ingest). Re-ingest replaces this episode's entry; other episodes are never touched. Returns the ids written. */
+export function writeUsage(epId, places) {
+  const file = path.join(ROOT, "channel", "atlas", "usage.json");
+  const usage = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { episodes: {} };
+  usage.episodes ||= {};
+  const prev = usage.episodes[epId]?.lots || {};
+  const lots = {};
+  for (const p of places || []) if (p.site && ["landmark", "lot"].includes(p.site.kind)) lots[p.site.id] = "featured";
+  for (const [id, lvl] of Object.entries(prev)) if (lvl === "background" && !lots[id]) lots[id] = lvl; // keep what the build marked as seen behind
+  if (Object.keys(lots).length) usage.episodes[epId] = { ...(usage.episodes[epId] || {}), lots };
+  else delete usage.episodes[epId];
+  fs.writeFileSync(file, JSON.stringify(usage, null, 2) + "\n");
+  return Object.keys(lots).filter((id) => lots[id] === "featured");
 }

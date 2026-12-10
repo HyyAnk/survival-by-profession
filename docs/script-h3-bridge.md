@@ -9,7 +9,9 @@ Ngày: 2026-12-10. Trạng thái: **ĐỀ XUẤT**, đang áp dụng dần. Đã
 - **S0 + Đ2 + Đ6** (chủ kênh "làm tiếp" 2026-12-10) — đã làm: ingest nhận `H3` (run.mjs mới chạy status / voice cho H3),
   `home_city` + `building_map[].site | new` + `needs` kiểm bằng `pipeline/lib/atlas-sites.mjs` (ingest + `tools/check.mjs` phòng viết),
   `pipeline/script-needs.mjs` tra cái đã có (atlas types, items.json, moves-roadmap); luật `docs/script-agent-places-needs-prompt.md`.
-  Chưa làm: `usage.json` featured khi khoá, `atlas-route.mjs`, Đ3–Đ5, S2–S4.
+  Sau đó ("Việc nhỏ của Đ2 + Đ5"): `usage.json` featured khi ingest bản khoá H3, `pipeline/atlas/atlas-route.mjs` (đường thật trên
+  mạng đường atlas + phố, km / giờ / tên đường), Đ5 (`[BEAT]`, `% SHOW`, kiểm tra `lib/continuity.mjs`, luật `docs/script-agent-continuity-prompt.md`).
+  Chưa làm: Đ3, Đ4, phần còn lại của Đ7, S3, S4.
 
 Nguồn đã đọc: Drive `00_README.md` (22/11), `Writing Rules v6` (v6.3), tracker tab Venues; repo
 `docs/h3-architecture.md`, `docs/h3-slice-e046-p1.md`, `docs/world-atlas.md`, `channel/atlas/ATLAS_BIBLE.md`,
