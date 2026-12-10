@@ -29,7 +29,7 @@ channel/h3/
     motion-props.js Props placed by the motion core (the long gun both hands hold)
     motion-vehicle.js Vehicles: old box cars on straight runs + (wave 6) City Kit models on turning paths — steering, roll, joints, seat / wheel points
     vehicle-geo.js  Wave 6: a City Kit vehicle's geometry (anchors, joints, wheel rim, side doors) from its code model, for the motion core
-    motion-board.js Wave 6b: getting in / out through a car door — `motion.board` / `motion.alight` expanded into clip, ride path, reaches, door keys
+    motion-board.js Wave 6b: getting in / out through a car door, up a high cab, over a pickup's tailgate — `motion.board` / `motion.alight` expanded into clip, rides, reaches, door / tailgate keys
     clips/          The clip library: gait.js (foot-space gaits baked to keys), human.js, zombie.js, index.js
     index.js        High-level mountH3Scene() entrypoint
     city.js         City loader (W7): a city layout → ground + City Kit models per tile at 3 LODs, massing, colliders, anchors, fog (docs/world-loader.md)
@@ -546,9 +546,37 @@ ground), its hands grab and cling, and it never lunges in with its head down.
     the origin).
   - **Board gate**: `motion-wave6b-board.mjs --probe` — every held hand on its door point / the wheel (≤ 3 cm, `HAND_OFF`),
     no body point through an open door leaf (`THROUGH_DOOR`), the head under the roof once inside (`HEAD_ROOF`).
-  - Not yet (6b-2): the high seats (`cab_climb_in` up a truck / fire-engine step, `bed_climb` over a pickup tailgate,
-    `stand_ride` in a bed / aisle), `hatch_in` (no kit model has a roof hatch), getting in or out of a MOVING vehicle (the
-    vehicle must stand still from `t` to the end of the clip; not checked), sliding doors (`side_door` of the van), the bus.
+  - **6b-2 (2026-12-10): the high places** (moves roadmap rows 38 + 40; stage `episodes/_h3_wave6b_climb/`,
+    `node pipeline/h3/motion-wave6b-climb.mjs [--probe]`). The same `board` / `alight`:
+    - **A high cab door** (its sill `yMin` × the vehicle's scale > 0.6 m: the box truck, the fire engine) picks
+      `cab_climb_in` (3.6 s, `_m` mirrored by the hinge side): the hand on the low outside handle, the door opens to 68°,
+      it faces the cab at `climb_<d>` (opposite the step), the hands on the frame's grab points `grab_<d>` (by the hinge) /
+      `grab2_<d>` (the opening's rear post), the leading foot on the step `tread_<d>` (a foot reach), up onto the cab floor, pulls
+      the door shut from the doorway (`CAB_PULL`: sitting, the open door is out of reach), sits. The way out =
+      `cab_climb_out` — the whole plan played backwards (down the step facing the cab, the door shut at the end).
+    - **The pickup's bed**: `board: [{ t, vehicle, onto: "bed", spot, hold }]` = `bed_climb` (4.2 s): from `tail_board`
+      (behind the shut tailgate) both hands on its top, the tailgate drops to 90° (`geo.tailgate`, keys by the engine), hands
+      on the bed floor inside the hinge, a push-hop (`HOP`: one knee drives up, the other leg pushes off) onto the tailgate — the knee's shin flat on it — both knees, stands, two steps up the bed, then
+      `stand_ride` with both hands on the back edge of the cab roof (`geo.roofBack`, found from the body) until it gets out.
+      `spot: [x, z]` (bed metres) moves where it stands, `hold: false` = no hands on the roof. Out = `bed_climb_out`: back
+      down the bed, over the tailgate, and it lifts the tailgate shut.
+    - **Floor rides**: the climbs are a floor ride (`point: "root"` — the soles on the step / tailgate / floor; the figure
+      lifted an ankle height, as the foot plant stands it on the ground) with the seat ride on top (`layer: 1` — a ride
+      drawn over the lower layers whatever its start). Their ground keys sit an ankle height lower and hold until the last
+      planted foot leaves (`off`): a root that rises under a planted foot sinks the pelvis, then pops.
+    - **Reversed clips**: `reverseClip(clip, name, label)` (clips/vehicles.js) plays a clip backwards — keys, eases (in <->
+      out), contacts, hand/expression tags, events (door_open <-> door_shut, sit <-> stand, tailgate_down -> _up).
+    - **Vehicle points** added: `climb_ / tread_ / grab_ / grab2_<d>` (body-fixed), `gate_px` / `gate_nx` (the tailgate's
+      top corners, turning with it), `tail_board`; any point + an offset in model metres: `"bed+0.3,1.01,1.04"`.
+    - **A wide cab** (the seat > 0.38 m in from the door: the pickup, 0.395; the car is 0.358): getting in, the hand on the door's edge draws it in to
+      32° while it sits, and its inside pull sits nearer the seat — the pull stays within reach.
+    - **Settling**: a vehicle path's tables run 1.5 s past the last point, standing — the brake dive / roll settle back to
+      level once it has stopped (before, the last sample's dive stayed on: a parked pickup's tail 8 cm up).
+    - **Climb gate**: `motion-wave6b-climb.mjs --probe` — held hands / feet on their points (≤ 3 cm), no body point through an
+      open door leaf, the head under the cab roof, the feet on the bed floor while it rides standing (± 3 cm).
+  - Not yet: `hatch_in` (no kit model has a roof hatch), getting in or out of a MOVING vehicle (the vehicle must stand still
+    from `t` to the end of the clip; not checked), sliding doors (`side_door` of the van), the bus, the fire engine's crew
+    cab (only its front doors measured: a step 0.54 m found), the steering wheel of the pickup / truck (no joint).
 - **Wave 1b (2026-12-09): the rest of wave 1 of the move list — roadmap rows 1, 4, 5, 9, 13–17 + the wall slump.**
   - *The living* (`clips/combat2.js`, stage `episodes/_h3_wave1b_living/`, `node pipeline/h3/motion-wave1b-living.mjs`):
     `brace` / `brace_low` (THE one held guard while the dead come — never fidgeting; the weapon stances ride on top as the upper

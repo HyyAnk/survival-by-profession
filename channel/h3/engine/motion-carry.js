@@ -71,7 +71,9 @@ const JOINTS = {
 // rider points (figure space of fkPose)
 const POINT = (F, name) => {
   switch (name) {
-    case "root": return new V3(0, 0, 0); // (wave 6b: standing ON a vehicle's floor — the feet's ground goes to the spot)
+    // (wave 6b: standing ON a vehicle's floor — the feet's ground goes to the spot: the soles, an ankle height under the
+    //  ankles, as the foot plant puts them on the ground)
+    case "root": return new V3(0, -0.034, 0);
     case "chest": return F.chestP.clone();
     case "neck": return F.neckP.clone();
     case "head": return F.headP.clone();
@@ -177,7 +179,8 @@ export function settleRides(tracks, relock, downSpans = null, vehicles = null) {
   for (const [id, tr] of tracks) {
     const spec = (tr.spec && tr.spec.ride) || [];
     const vOf = (r) => (r.vehicle && vehicles ? vehicles.get(r.vehicle) : null);
-    const list = spec.filter((r) => r && r.t1 > r.t0 && (vOf(r) || (r.on && r.on !== id && tracks.has(r.on)))).map(norm).sort((a, b) => a.t0 - b.t0);
+    const list = spec.filter((r) => r && r.t1 > r.t0 && (vOf(r) || (r.on && r.on !== id && tracks.has(r.on)))).map(norm).sort((a, b) => (a.layer ?? 0) - (b.layer ?? 0) || a.t0 - b.t0);
+    // (`layer`: drawn over the lower layers whatever its start — wave 6b-2: a seat ride over the floor ride of a climb)
     if (!list.length) continue;
     const R = { list, rx: tr.rx.slice(), rz: tr.rz.slice(), ryaw: tr.ryaw.slice(), deltas: [] };
     list.forEach((e, k) => {
@@ -202,6 +205,9 @@ export function settleRides(tracks, relock, downSpans = null, vehicles = null) {
           e.sc = vehicleScale(e.vspec);
           e.seatXZ = [(sp.x + e.offset[0]) * e.sc, (sp.z + e.offset[2]) * e.sc];
         }
+        // (getting in / out — motion-board.js: the actor's own root path already stands where the ride lets go; no hand-off
+        //  shift, several rides of one board / alight may overlap)
+        if (e.board) { R.deltas.push({ px: 0, pz: 0, tx: 0, tz: 0, dyaw: 0 }); return; }
         const b = baseAt(R, k, e.t1), r = rideRoot(e.carrier, e, e.t1);
         R.deltas.push({ px: b.x, pz: b.z, tx: r.x, tz: r.z, dyaw: wrapPi(r.yaw - b.yaw) });
         return;

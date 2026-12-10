@@ -87,8 +87,55 @@ export function geoFromModel(r, id, params, meshBySlotN) {
     geo.doors[j.name] = {
       pivot: j.pivot.slice(), axis: unit(j.axis), side, along, len: Math.abs(far[1]) || len,
       yMin, yMax, outerX: side > 0 ? xMax : xMin, innerX: side > 0 ? xMin : xMax,
-      open: Math.min(j.max ?? 70, 55),
+      open: Math.min(j.max ?? 70, 55), max: j.max ?? 70,
     };
+  }
+  // wave 6b-2: what is under a high door (a truck / fire-engine cab): the step — the highest flat face of the body below the
+  // sill, scanned from just outside the door inward at its middle (`step: { y (the lowest tread), x, treads }`; motion-board.js climbs a door whose
+  // sill is higher than 0.6 m at the vehicle's scale)
+  const upTris = [];
+  for (const { pos } of Object.values(meshBySlotN(r, null))) {
+    for (let i = 0; i < pos.length; i += 9) {
+      const a = [pos[i], pos[i + 1], pos[i + 2]], b = [pos[i + 3], pos[i + 4], pos[i + 5]], c = [pos[i + 6], pos[i + 7], pos[i + 8]];
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n);
+      if (l > 1e-9 && Math.abs(n[1] / l) > 0.85) upTris.push([a, b, c]);
+    }
+  }
+  const sgn2 = (p, q, o) => (p[0] - o[0]) * (q[2] - o[2]) - (q[0] - o[0]) * (p[2] - o[2]);
+  const topsAt = (x, z) => upTris.filter(([a, b, c]) => {
+    const P = [x, 0, z], d1 = sgn2(P, a, b), d2 = sgn2(P, b, c), d3 = sgn2(P, c, a);
+    return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+  }).map(([a, b, c]) => (a[1] + b[1] + c[1]) / 3);
+  for (const d of Object.values(geo.doors)) {
+    const zm = d.pivot[2] + d.along[1] * d.len * 0.5;
+    for (let k = 0; k <= 12 && !d.step; k++) {
+      const x = d.outerX + d.side * 0.05 - d.side * k * 0.04;
+      // (a step is a thin plate: its top and bottom faces both count — the faces are grouped, each group's top is a tread)
+      const ys = topsAt(x, zm).filter((y) => y > 0.15 && y < d.yMin - 0.08).sort((a, b) => a - b);
+      if (!ys.length) continue;
+      const treads = [];
+      for (const y of ys) { if (treads.length && y - treads.at(-1) < 0.07) treads[treads.length - 1] = y; else treads.push(y); }
+      d.step = { y: treads[0], x, treads };
+    }
+  }
+  // the tailgate (a hinge about the across axis at the back): where its free edge is, shut
+  const tg = r.joints.find((j) => j.name === "tailgate" && j.kind === "hinge");
+  if (tg) {
+    let mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+    for (const { pos } of Object.values(meshBySlotN(r, "tailgate"))) {
+      for (let i = 0; i < pos.length; i += 3) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], pos[i + k]); mx[k] = Math.max(mx[k], pos[i + k]); }
+    }
+    // (and the back edge of the cab roof ahead of the bed: what a rider standing in the bed holds — scanned forward along
+    //  the middle from the bed for the first flat face 0.6 m above the bed floor)
+    const bedA = geo.anchors.bed;
+    if (bedA) {
+      for (let z = bedA.pos[2]; z < bedA.pos[2] + 3; z += 0.02) {
+        const hi = topsAt(0, z).filter((y) => y > bedA.pos[1] + 0.6);
+        if (hi.length) { geo.roofBack = { y: Math.max(...hi), z }; break; }
+      }
+    }
+    if (mx[1] > mn[1]) geo.tailgate = { pivot: tg.pivot.slice(), axis: unit(tg.axis), top: mx[1], z: (mn[2] + mx[2]) / 2, halfW: (mx[0] - mn[0]) / 2, len: mx[1] - tg.pivot[1], open: Math.min(tg.max ?? 90, 90) };
   }
   return geo;
 }

@@ -265,7 +265,10 @@ function planOf(spec) {
   };
   // the tables
   const T0 = P.length ? P[0].t : 0, T1 = P.length ? P.at(-1).t : 0;
-  const N = Math.max(2, Math.ceil((T1 - T0) * HZ) + 2);
+  // (and a tail past the last point, standing there: the brake dive / the roll settle back once it has stopped — without
+  //  it the last sample's dive stayed on for good, the tail 8 cm up on a parked pickup; wave 6b-2)
+  const SETTLE = P.length > 1 ? 1.5 : 0;
+  const N = Math.max(2, Math.ceil((T1 - T0 + SETTLE) * HZ) + 2);
   const tab = { x: [], z: [], yaw: [], s: [], sd: [], speed: [], steer: [], roll: [], pitch: [], k: [], acc: [] };
   const legAt = (t) => legs.find((g) => t >= g.t0 && t <= g.t1) || (t < T0 ? legs[0] : legs.at(-1));
   let sd = 0, prevS = null;
@@ -408,11 +411,37 @@ export function vehicleLocalPoint(spec, name, t, at = null) {
     return new THREE.Vector3(W.pivot[0] + W.r * (c * W.u[0] + s * W.v[0]), W.pivot[1] + W.r * (c * W.u[1] + s * W.v[1]), W.pivot[2] + W.r * (c * W.u[2] + s * W.v[2]));
   }
   // wave 6b: points of a side door (`handle_fl`, `pull_fl`, `edge_fl`, `rim_fl` — they swing with the door), and the spots on the
-  // ground beside it (`board_fl` = where one stands to open it, `shut_fl` = where one stands to push it shut)
-  const dm = /^(handle|pull|edge|rim|board|shut)_(\w+)$/.exec(name);
+  // ground beside it (`board_fl` = where one stands to open it, `shut_fl` = where one stands to push it shut); a high cab door
+  // adds `grab_fl` / `grab2_fl` (the frame by the hinge / the rear post of the opening) and `climb_fl` (the ground facing its step)
+  const dm = /^(handle|pull|edge|rim|board|shut|grab|grab2|climb|tread)_(\w+)$/.exec(name);
   if (dm && g.doors && g.doors["door_" + dm[2]]) return doorPoint(spec, g.doors["door_" + dm[2]], "door_" + dm[2], dm[1], t, at);
+  // wave 6b-2: the tailgate — `gate_px` / `gate_nx` (its free edge, on the +x / −x side: shut it is the top, dropped the far
+  // end) and `tail_board` (the ground behind it, where one drops it and climbs)
+  if (g.tailgate && (name === "gate_px" || name === "gate_nx" || name === "tail_board")) {
+    const T = g.tailgate;
+    // (close enough to take the shut tailgate's top, and to put the hands on its end once it is down)
+    if (name === "tail_board") return new THREE.Vector3(0, 0, T.pivot[2] - 0.6);
+    const v = new THREE.Vector3(name === "gate_px" ? 0.32 : -0.32, T.top - 0.02 - T.pivot[1], T.z - T.pivot[2]);
+    v.applyAxisAngle(new THREE.Vector3(...T.axis), (jointAt(spec, "tailgate", t, at) * Math.PI) / 180);
+    return v.add(new THREE.Vector3(...T.pivot));
+  }
+  // any point + an offset in model metres: "bed_rail_l+0,0,-0.6"
+  const om = /^(.+)\+(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)$/.exec(name);
+  if (om) {
+    const p = vehicleLocalPoint(spec, om[1], t, at);
+    return p ? p.add(new THREE.Vector3(+om[2], +om[3], +om[4])) : null;
+  }
   const A = g.anchors[name];
   return A ? new THREE.Vector3(...A.pos) : null;
+}
+// how far along a door its inside pull is: 0.28 of it, or nearer the seat on a long door (a pickup's) — within reach of
+// the one sitting there (wave 6b-2; a high cab door is pulled shut standing in the doorway: 0.28)
+const PULL_SEAT = { door_fl: "seat_driver", door_fr: "seat_front", door_rl: "seat_rear_l", door_rr: "seat_rear_r" };
+function pullAlong(spec, d, joint) {
+  const A = vehicleGeo(spec).anchors[PULL_SEAT[joint]];
+  const base = d.len * 0.28;
+  // (only a wide cab: the seat far in from the door, as motion-board.js draws such a door in while sitting)
+  return A && d.yMin < 0.6 && Math.abs(d.innerX - A.pos[0]) > 0.38 ? Math.min(d.len * 0.5, Math.max(base, Math.abs(d.pivot[2] - A.pos[2]) - 0.24)) : base;
 }
 /** A point of a side door (model metres, its own frame), turned with the door's joint at t. */
 function doorPoint(spec, d, joint, kind, t, at) {
@@ -421,11 +450,17 @@ function doorPoint(spec, d, joint, kind, t, at) {
   //  as it stands open, to push it shut from outside)
   if (kind === "board") return new THREE.Vector3(P[0] + s * 0.42 + ax * d.len, 0, P[2] + az * (d.len + 0.3));
   if (kind === "shut") return new THREE.Vector3(d.outerX + s * 0.5, 0, P[2] + az * (d.len + 0.25));
+  // (a high cab: the spot facing its step, and the grab handles on the frame — they stay with the body, not the door)
+  if (kind === "climb") return new THREE.Vector3((d.step ? d.step.x : d.outerX) + s * 0.42, 0, P[2] + az * d.len * 0.5);
+  if (kind === "tread") return new THREE.Vector3(d.step ? d.step.x : d.outerX, d.step ? d.step.y : d.yMin * 0.5, P[2] + az * d.len * 0.5);
+  if (kind === "grab") return new THREE.Vector3(d.outerX - s * 0.06, d.yMin + 0.72, P[2] + az * 0.22);
+  if (kind === "grab2") return new THREE.Vector3(d.outerX - s * 0.04, d.yMin + 0.6, P[2] + az * (d.len + 0.03));
   // handle = outside, near the far end; pull = the inside pull, near the hinge (reachable from the seat with the door open);
   // edge = the panel's inner face at its far end, just under the window (held from inside, getting in / out); rim = its
   // outer face there (pushed from outside to shut it)
-  const p = kind === "handle" ? [d.outerX + s * 0.025, d.yMin + H * 0.55, P[2] + az * d.len * 0.8]
-    : kind === "pull" ? [d.innerX - s * 0.1, d.yMin + H * 0.5, P[2] + az * d.len * 0.28]
+  // (the handle of a high door is low on it — where the kit draws it — a hand from the ground reaches)
+  const p = kind === "handle" ? [d.outerX + s * 0.025, d.yMin > 0.6 ? d.yMin + 0.48 : d.yMin + H * 0.55, P[2] + az * d.len * 0.8]
+    : kind === "pull" ? [d.innerX - s * 0.1, d.yMin + H * 0.5, P[2] + az * pullAlong(spec, d, joint)]
       : kind === "edge" ? [d.innerX - s * 0.03, d.yMin + H * 0.56, P[2] + az * d.len * 0.9]
         : [d.outerX + s * 0.03, d.yMin + H * 0.56, P[2] + az * d.len * 0.9];
   const v = new THREE.Vector3(p[0] - P[0], p[1] - P[1], p[2] - P[2]);

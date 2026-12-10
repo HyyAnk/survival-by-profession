@@ -163,7 +163,156 @@ const carDiveIn = {
     { u: 1, pose: { ...SEATED } },
   ],
 };
+// ===================================================================================================================
+// Wave 6b-2: the high places — up a cab step, over a dropped tailgate into a pickup bed, standing in the bed. The way out is
+// the way in played backwards (`reverseClip`): down a truck step facing the cab, back over the tailgate — and the door / the
+// tailgate shut at the end. The body's path (up the step, onto the tailgate …) is the engine's floor ride (motion-board.js).
+// ===================================================================================================================
+/** The clip played backwards (keys, contacts, hand shapes, events: door_open <-> door_shut, sit <-> stand). */
+export function reverseClip(c, name, label) {
+  // (a key's ease is the way INTO it: backwards, the way into key i is the old way into the key after it — speeding up
+  //  becomes slowing down)
+  const EZ = { in: "out", out: "in" };
+  const keys = c.keys.slice().reverse().map((k, i) => {
+    const e = i ? c.keys[c.keys.length - i].ease : undefined;
+    return { ...k, u: +(1 - k.u).toFixed(4), ease: EZ[e] || e };
+  });
+  const flip = (w) => (w || []).map(([a, b]) => [+(1 - b).toFixed(4), +(1 - a).toFixed(4)]).reverse();
+  const tags = (list) => {
+    if (!Array.isArray(list)) return list;
+    const out = [];
+    for (let i = list.length - 1; i >= 0; i--) out.push([i === list.length - 1 ? 0 : +(1 - list[i + 1][0]).toFixed(4), list[i][1]]);
+    return out;
+  };
+  const SW = { door_open: "door_shut", door_shut: "door_open", sit: "stand", stand: "sit", tailgate_down: "tailgate_up" };
+  return {
+    ...c, name, label, base: { ...c.base, ...keys[0].pose },
+    keys, contacts: c.contacts ? { L: flip(c.contacts.L), R: flip(c.contacts.R) } : c.contacts,
+    hands: tags(c.hands), expr: tags(c.expr),
+    events: (c.events || []).map((e) => ({ ...e, u: +(1 - e.u).toFixed(4), name: SW[e.name] || e.name })).sort((a, b) => a.u - b.u),
+  };
+}
+/** u windows played backwards (the timing table of a reversed clip). */
+const flipTimes = (T) => Object.fromEntries(Object.entries(T).map(([k, v]) => [k, Array.isArray(v) ? [+(1 - v[1]).toFixed(4), +(1 - v[0]).toFixed(4)] : v]));
+
+// standing in a moving bed: feet wide, knees soft, weight low; a hand goes on the rail by a `reach` (motion-board `hold`)
+const RIDE_STAND = {
+  pelvisPos: [0, 0.855, 0], pelvisRot: [0.08, 0, 0], lowSpineRot: [0.06, 0, 0], upChestRot: [0.03, 0, 0], headRot: [-0.04, 0, 0],
+  hipL: [-0.2, 0, 0.16], kneeL: 0.38, ankleL: -0.16, hipR: [-0.2, 0, -0.16], kneeR: 0.38, ankleR: -0.16,
+  shL: [0.1, 0, 0.18], elL: -0.4, shR: [0.1, 0, -0.18], elR: -0.4,
+};
+const standRide = {
+  name: "stand_ride", label: "Đứng trên thùng xe (chân rộng, gối chùng)", kind: "pose", dur: 3.6, base: RIDE_STAND, expr: "focused",
+  keys: [
+    { u: 0, pose: { ...RIDE_STAND } },
+    { u: 0.35, pose: { pelvisPos: [0.01, 0.85, 0], upChestRot: [0.04, 0.08, 0], headRot: [-0.02, 0.25, 0] } },
+    { u: 0.7, pose: { pelvisPos: [-0.01, 0.855, 0], upChestRot: [0.03, -0.05, 0], headRot: [-0.05, -0.15, 0] } },
+    { u: 1, pose: { ...RIDE_STAND } },
+  ],
+};
+
+// --- over a dropped tailgate (facing the bed): drop it, hands on its end, hop a knee up, the other knee, stand in the bed
+export const CLIMB_TIMES = {
+  // (bed: the climb, then two careful steps up the bed to the cab, the hands on its roof)
+  bed_climb: { dur: 4.2, gate: [0.0, 0.143], drop: [0.043, 0.157], hands: [0.2, 0.36], ride: [0.243, 0.257], ground: 0.286, off: 0.286, hop: 0.33, knee: 0.371, kneel: 0.457, up: 0.557, spot: 0.93, hold: 0.9 },
+  // (cab: up the step, in, the door pulled shut from the doorway — sitting, the open door is out of reach — then down
+  //  into the seat)
+  cab_climb_in: { dur: 3.6, handle: [0.0, 0.18], open: [0.05, 0.22], step: [0.18, 0.3], ride: [0.31, 0.33], ground: 0.4, off: 0.44, tread: 0.52, floor: 0.64, tread0: 0.41, tread1: 0.57, grab: [0.28, 0.56], grab2: [0.4, 0.62], pull: [0.64, 0.82], shut: [0.7, 0.8], sit: [0.82, 0.96] },
+};
+CLIMB_TIMES.bed_climb_out = flipTimes(CLIMB_TIMES.bed_climb);
+CLIMB_TIMES.cab_climb_out = flipTimes(CLIMB_TIMES.cab_climb_in);
+const KNEE_UP = {
+  pelvisPos: [0, 0.5, -0.04], pelvisRot: [0.55, 0, 0], lowSpineRot: [0.3, 0, 0], upChestRot: [0.1, 0, 0], headRot: [-0.35, 0, 0],
+  // (the near shin flat on the gate, the foot out over its end; the other knee coming up behind)
+  hipR: [-0.5, 0, -0.06], kneeR: 1.55, ankleR: 0.5, hipL: [0.3, 0, 0.08], kneeL: 1.2, ankleL: 0.4,
+  ...arms([[0.18, -0.36, 0.3], [1, -0.3, -0.2]], [[-0.18, -0.36, 0.3], [-1, -0.3, -0.2]]),
+};
+// the hop up onto the gate: the arms push, the near knee drives up toward the gate's top, the other leg pushes off the
+// ground and trails extended (toe down)
+const HOP = {
+  pelvisPos: [0, 0.62, -0.03], pelvisRot: [0.5, 0, 0], lowSpineRot: [0.32, 0, 0], upChestRot: [0.1, 0, 0], headRot: [-0.35, 0, 0],
+  hipR: [-1.85, 0, -0.06], kneeR: 2.6, ankleR: 0.4, hipL: [0.3, 0, 0.08], kneeL: 0.25, ankleL: 0.5,
+  ...arms([[0.18, -0.2, 0.32], [1, -0.3, -0.2]], [[-0.18, -0.2, 0.32], [-1, -0.3, -0.2]]),
+};
+const KNEEL = {
+  ...KNEE_UP, pelvisPos: [0, 0.48, -0.04], pelvisRot: [0.4, 0, 0], lowSpineRot: [0.2, 0, 0], headRot: [-0.2, 0, 0],
+  // (both shins flat on the gate, the feet out behind)
+  hipR: [-0.38, 0, -0.06], kneeR: 1.55, ankleR: 0.5, hipL: [-0.38, 0, 0.06], kneeL: 1.55, ankleL: 0.5,
+};
+const CROUCH_LOAD = {
+  pelvisPos: [0, 0.74, -0.06], pelvisRot: [0.5, 0, 0], lowSpineRot: [0.3, 0, 0], upChestRot: [0.08, 0, 0], headRot: [-0.4, 0, 0],
+  hipL: [-0.75, 0, 0.1], kneeL: 1.0, ankleL: -0.3, hipR: [-0.75, 0, -0.1], kneeR: 1.0, ankleR: -0.3,
+  ...arms([[0.2, 0.05, 0.4], [1, -0.4, 0]], [[-0.2, 0.05, 0.4], [-1, -0.4, 0]]),
+};
+const bedClimb = {
+  name: "bed_climb", label: "Trèo lên thùng bán tải (hạ cửa hậu, lên tới cabin)", kind: "oneshot", dur: 4.2, base: STAND, expr: "focused",
+  hands: [[0, "grip"], [0.157, "open"], [0.2, "flat"], [0.357, "open"], [0.9, "grip"]],
+  contacts: { L: [[0, 0.295]], R: [[0, 0.27]] },
+  events: [{ u: 0.13, name: "tailgate_down" }, { u: 0.371, name: "land" }],
+  keys: [
+    { u: 0, pose: { ...STAND, ...arms([[0.2, 0.3, 0.36], [1, -0.4, 0]], [[-0.2, 0.3, 0.36], [-1, -0.4, 0]]) } },
+    { u: 0.086, pose: { ...STAND, lowSpineRot: [0.16, 0, 0], upChestRot: [0.06, 0, 0], ...arms([[0.2, 0.32, 0.4], [1, -0.4, 0]], [[-0.2, 0.32, 0.4], [-1, -0.4, 0]]) } },
+    { u: 0.157, pose: { ...STAND, pelvisPos: [0, 0.85, -0.02], lowSpineRot: [0.2, 0, 0], headRot: [0.15, 0, 0], ...arms([[0.2, 0.0, 0.4], [1, -0.4, 0]], [[-0.2, 0.0, 0.4], [-1, -0.4, 0]]) } },
+    { u: 0.214, pose: { ...STAND, lowSpineRot: [0.3, 0, 0], pelvisRot: [0.2, 0, 0], ...arms([[0.2, 0.0, 0.42], [1, -0.4, 0]], [[-0.2, 0.0, 0.42], [-1, -0.4, 0]]) } },
+    { u: 0.286, ease: "inOut", pose: { ...CROUCH_LOAD } },
+    { u: 0.33, ease: "inOut", pose: { ...HOP } },
+    { u: 0.371, ease: "inOut", pose: { ...KNEE_UP } },
+    { u: 0.457, ease: "inOut", pose: { ...KNEEL } },
+    { u: 0.557, ease: "inOut", pose: { ...STAND, pelvisPos: [0, 0.85, 0], kneeL: 0.35, kneeR: 0.35, lowSpineRot: [0.1, 0, 0] } },
+    // (two careful steps up the bed: left, pass, right, together — the hands go up to the cab roof)
+    { u: 0.65, pose: { ...STAND, pelvisPos: [0, 0.85, 0], hipL: [-0.42, 0, 0.08], kneeL: 0.25, ankleL: 0.05, hipR: [0.22, 0, -0.07], kneeR: 0.3, ankleR: -0.25 } },
+    { u: 0.74, pose: { ...STAND, pelvisPos: [0, 0.87, 0], hipL: [-0.05, 0, 0.07], kneeL: 0.1, hipR: [-0.35, 0, -0.07], kneeR: 0.95, ankleR: 0.1 } },
+    { u: 0.83, pose: { ...STAND, pelvisPos: [0, 0.85, 0], hipR: [-0.42, 0, -0.08], kneeR: 0.25, ankleR: 0.05, hipL: [0.22, 0, 0.07], kneeL: 0.3, ankleL: -0.25, ...arms([[0.2, 0.25, 0.4], [1, -0.4, 0]], [[-0.2, 0.25, 0.4], [-1, -0.4, 0]]) } },
+    { u: 0.93, ease: "inOut", pose: { ...RIDE_STAND, ...arms([[0.18, 0.2, 0.45], [1, -0.4, 0]], [[-0.18, 0.2, 0.45], [-1, -0.4, 0]]) } },
+    { u: 1, pose: { ...RIDE_STAND, ...arms([[0.18, 0.2, 0.45], [1, -0.4, 0]], [[-0.18, 0.2, 0.45], [-1, -0.4, 0]]) } },
+  ],
+};
+
+// --- up a cab step (facing the cab, hands on the grab handles): a foot on the tread, up, in, turn, down into the seat
+const FOOT_UP = {
+  pelvisPos: [0, 0.9, -0.05], pelvisRot: [0.25, 0, 0], lowSpineRot: [0.15, 0, 0], upChestRot: [0.05, 0, 0], headRot: [0.15, 0, 0],
+  hipR: [-1.75, 0, -0.08], kneeR: 1.85, ankleR: 0.1, hipL: [0.05, 0, 0.06], kneeL: 0.15, ankleL: -0.25,
+  // (the far hand down at the side until it takes the rear post — and back down there after, getting out)
+  ...arms([[0.22, 0.42, 0.3], [1, -0.4, 0]], null), shR: STAND.shR, elR: STAND.elR,
+};
+const STEP_ON = {
+  pelvisPos: [0, 0.86, -0.04], pelvisRot: [0.2, 0, 0], lowSpineRot: [0.12, 0, 0], upChestRot: [0.04, 0, 0], headRot: [0.05, 0, 0],
+  // (the trailing leg hangs under the body, toe down — kicked back it would hit the open door)
+  hipR: [-0.3, 0, -0.06], kneeR: 0.4, ankleR: -0.1, hipL: [-0.12, 0, 0.0], kneeL: 0.5, ankleL: 0.4,
+  ...arms([[0.22, 0.3, 0.25], [1, -0.4, 0]], [[-0.22, 0.22, 0.25], [-1, -0.4, 0]]),
+};
+const CAB_STAND = {
+  pelvisPos: [0, 0.8, 0], pelvisRot: [0.32, 0, 0], lowSpineRot: [0.25, 0, 0], upChestRot: [0.08, 0, 0], headRot: [-0.1, 0, 0],
+  hipL: [-0.4, 0, 0.08], kneeL: 0.55, ankleL: -0.15, hipR: [-0.3, 0, -0.08], kneeR: 0.45, ankleR: -0.15,
+  ...arms([[0.22, 0.2, 0.2], [1, -0.4, 0]], [[-0.22, 0.1, 0.2], [-1, -0.4, 0]]),
+};
+// pulling the door shut from the doorway: the chest turned out toward the hinge side, the near arm out and back
+const CAB_PULL = { ...CAB_STAND, pelvisRot: [0.2, 0.15, 0], lowSpineRot: [0.15, 0.35, -0.1], upChestRot: [0.05, 0.45, -0.08], headRot: [0, 0.7, 0] };
+const cabClimbIn = {
+  name: "cab_climb_in", label: "Leo lên cabin cao (bậc, tay nắm, đóng cửa, ngồi)", kind: "oneshot", dur: 3.6, base: STAND, expr: "focused",
+  hands: [[0, "open"], [0.03, "grip"], [0.18, "open"], [0.28, "grip"], [0.84, "open"]],
+  contacts: { L: [[0, 0.05], [0.12, 0.18], [0.24, 0.44]], R: [[0, 0.2], [0.27, 0.36]] },
+  events: [{ u: 0.15, name: "door_open" }, { u: 0.79, name: "door_shut" }, { u: 0.95, name: "sit" }],
+  keys: [
+    { u: 0, pose: { ...STAND } },
+    { u: 0.09, pose: { ...STAND, upChestRot: [0.05, 0.1, 0], headRot: [0.05, 0.2, 0], ...arms([[0.26, 0.05, 0.42], [1, -0.4, 0]], null) } },
+    { u: 0.2, pose: { ...STAND, headRot: [0.1, 0.2, 0] } },
+    { u: 0.28, pose: { ...STAND, pelvisPos: [0, 0.85, 0], ...arms([[0.22, 0.42, 0.3], [1, -0.4, 0]], null) } },
+    { u: 0.4, ease: "inOut", pose: { ...FOOT_UP } },
+    { u: 0.52, ease: "inOut", pose: { ...STEP_ON } },
+    { u: 0.64, ease: "inOut", pose: { ...CAB_STAND } },
+    { u: 0.73, ease: "inOut", pose: { ...CAB_PULL } },
+    { u: 0.82, ease: "inOut", pose: { ...CAB_STAND } },
+    { u: 0.96, ease: "inOut", pose: { ...SEATED } },
+    { u: 1, pose: { ...SEATED } },
+  ],
+};
+const CLIMB_CLIPS = [bedClimb, cabClimbIn, mirrorClip(cabClimbIn, "cab_climb_in_m", cabClimbIn.label + " (bên kia)")];
+CLIMB_CLIPS.push(reverseClip(bedClimb, "bed_climb_out", "Leo xuống thùng bán tải (nâng cửa hậu)"));
+CLIMB_CLIPS.push(reverseClip(cabClimbIn, "cab_climb_out", "Leo xuống cabin cao (quay mặt vào xe)"));
+CLIMB_CLIPS.push(reverseClip(CLIMB_CLIPS[2], "cab_climb_out_m", "Leo xuống cabin cao (bên kia)"));
+
 const BOARD_CLIPS = [carGetIn, carGetOut, carDiveIn];
 const BOARD_MIRRORED = BOARD_CLIPS.map((c) => mirrorClip(c, c.name + "_m", c.label + " (bên kia)"));
 
-export const VEHICLE_CLIPS = [sitDrive, sitRide, sitDriveBack, ...BOARD_CLIPS, ...BOARD_MIRRORED];
+export const VEHICLE_CLIPS = [sitDrive, sitRide, sitDriveBack, ...BOARD_CLIPS, ...BOARD_MIRRORED, standRide, ...CLIMB_CLIPS];
