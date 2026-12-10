@@ -16,6 +16,7 @@ Stop and report at any STOP.
      `--folder H2-E001-1_firefighter_zombie` (older: the parent folder name, e.g. `E001_doctor_zombie`).
    - `download_file_content` → decode base64 → save to the scratchpad (check the byte size equals Drive's `fileSize`) → ingest:
      `node pipeline/ingest.mjs --file <tmp.md> --folder <folder name> --drive-file-id <id> --drive-modified <modifiedTime>`
+     Since 2026-12-10 only H3 scripts are ingested (CLAUDE.md "H3 ONLY"); a finished H2 episode (or the E000 fixture) needs `--legacy-h2`.
    - Exit 2 = `status` is not `locked` → STOP. Exit 3 = a different locked script was already
      ingested → ask the user before `--force` (the old copy is kept).
    - Show the ingest warnings to the user (segment count, unknown tags, long Situation Bars,

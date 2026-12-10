@@ -13,7 +13,7 @@ import { checkContinuity } from "./lib/continuity.mjs";
 
 const args = parseArgs();
 if (!args.file) {
-  console.error("usage: node pipeline/ingest.mjs --file <script_final.md> [--folder E###_job_world] [--drive-file-id ID] [--drive-modified ISO] [--force]");
+  console.error("usage: node pipeline/ingest.mjs --file <script_final.md> [--folder E###_job_world] [--drive-file-id ID] [--drive-modified ISO] [--force] [--legacy-h2]");
   process.exit(1);
 }
 const md = fs.readFileSync(args.file, "utf8");
@@ -26,6 +26,11 @@ if (String(f.status).toLowerCase() !== "locked") {
 }
 if (String(parsed.method).startsWith("INVALID:")) {
   console.error(`STOP: production method is "${parsed.method.slice(8)}" — it must be H1, H2 or H3 and match the id prefix. Never build an H1 script with the H2 pipeline or the reverse.`);
+  process.exit(2);
+}
+// H3 only from 2026-12-10 (owner): a new H2 (or H1) script is not built any more; --legacy-h2 re-ingests a finished H2 episode
+if (parsed.method !== "H3" && !args["legacy-h2"]) {
+  console.error(`STOP: production_method is ${parsed.method}. Since 2026-12-10 every new story is H3 (CLAUDE.md "H3 ONLY"): ask the owner. Re-ingesting a finished H2 episode: add --legacy-h2.`);
   process.exit(2);
 }
 // one-video stories (Drive README 2026-10-19) have no episode_id: the story id IS the video id (H2-E003)
