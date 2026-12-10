@@ -15,6 +15,7 @@ import { aimGait, WELD_HEAD } from "./clips/firefight.js"; // (wave 2: the gait 
 import { fkPose, footPitchYaw, ankleFloorHeight, solveLeg, ankleForPitch, solveArm, bodyClearance } from "./motion-ik.js";
 import { rideFilter, settleRides, rideAttach } from "./motion-carry.js"; // (wave 4: one body carried by another — `motion.ride`)
 import { terrainSegs, terrainTrack, terrainRel } from "./motion-terrain.js"; // (wave 5: stairs, ladders, jumps, water, grips)
+import { expandBoards } from "./motion-board.js"; // (wave 6b: getting in / out of a vehicle — `motion.board` / `motion.alight`)
 
 const V3 = THREE.Vector3;
 const Q4 = THREE.Quaternion;
@@ -217,6 +218,32 @@ function compileTrackCore(spec, opts) {
   }
   for (const s of segs) {
     s.r0 = { ...cur };
+    // wave 6b: `rootPlan: [{ u, pos: [x, z] (world), yaw (world), turn: ±1, ease }]` — a one-shot's root path given in the
+    // world (getting in / out of a vehicle, motion-board.js): baked into this segment's own copy of the clip's root keys,
+    // from wherever the segment starts (keys without `pos` stay where it is)
+    if (s.rootPlan) {
+      const y0 = s.rootPlan[0].yaw ?? cur.yaw, c0 = Math.cos(y0), s0 = Math.sin(y0);
+      let last = 0;
+      const keys = s.rootPlan.map((k) => {
+        const dX = k.pos ? k.pos[0] - cur.x : 0, dZ = k.pos ? k.pos[1] - cur.z : 0;
+        let dy = k.yaw == null ? last : wrapPi(k.yaw - y0);
+        if (k.turn && Math.sign(dy) !== Math.sign(k.turn) && Math.abs(dy) > 1e-3) dy += Math.sign(k.turn) * 2 * Math.PI;
+        last = dy;
+        return { u: k.u, x: dX * c0 - dZ * s0, z: dX * s0 + dZ * c0, yaw: dy, ease: k.ease };
+      });
+      for (let i = 0; i < keys.length; i++) if (!s.rootPlan[i].pos) Object.assign(keys[i], i ? { x: keys[i - 1].x, z: keys[i - 1].z } : { x: 0, z: 0 });
+      s.clip = { ...s.clip, root: keys };
+      s.yaw = y0;
+      s.rootWorld = true;
+      s.rootPlan = null;
+    }
+    // `to: { vehicle, point }` = a spot of a vehicle (motion-vehicle.js: an anchor, `board_fl` beside a door …) where the
+    // vehicle is at the arrival
+    if (s.to && !Array.isArray(s.to) && s.to.vehicle) {
+      const vs = opts.vehicles && opts.vehicles.get(s.to.vehicle);
+      const p = vs ? vehiclePoint(vs, s.to.point || "board_fl", Math.min(s.to.at ?? s.arrive ?? s.t1, duration)) : null;
+      s.to = p ? [p.x, p.z] : null;
+    }
     let c = s.clip; // (a gait that faces elsewhere is swapped for the aim-set gait of its angle — see below)
     // `by: [dx, dz]` = a move from wherever the segment starts (a body that crawls on from where it fell)
     if (s.by && !s.to) s.to = [cur.x + s.by[0], cur.z + s.by[1]];
@@ -292,7 +319,8 @@ function compileTrackCore(spec, opts) {
       const prev = segs[i - 1], next = segs[i + 1];
       const fromRest = !prev || prev.clip.kind !== "cycle";
       // (`through: true`: a charge — it does not slow down toward its goal, it is there at `arrive` at full speed, whatever follows)
-      const toRest = !s.through && (!next || (next.clip.kind !== "cycle" && !next.clip.root.length));
+      // (wave 6b: a walk up to a car door comes to rest there — the get-in's own root path starts from a stand)
+      const toRest = !s.through && (!next || (next.clip.kind !== "cycle" && (!next.clip.root.length || !!next.rootPlan || !!next.rootWorld)));
       s.move.t0 = s.t0 + (fromRest ? s.smooth * 0.7 : 0);
       s.move.t1 = Math.max(s.move.t0 + 0.05, s.move.t1 - (toRest ? s.smooth * 0.7 : 0));
       // `pace` (engine/pace.js) and no `arrive`: it travels at that speed — the time follows from the way
@@ -504,7 +532,7 @@ function rawRoot(s, t, ws) {
       rz0 = -dx * sb + dz * cb;
       ryaw = r.yaw - b.yaw;
     }
-    const sc = ws * s.rootScale;
+    const sc = s.rootWorld ? 1 : ws * s.rootScale;
     const c = Math.cos(s.yawRaw), sn = Math.sin(s.yawRaw);
     return { x: r0.x + (rz0 * sn + rx0 * c) * sc, z: r0.z + (rz0 * c - rx0 * sn) * sc, yaw: s.yawRaw + ryaw };
   }
@@ -2226,6 +2254,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
       motions[id].carry = false;
     }
     if (fam === "bat" && m.grip !== false) motions[id].reach.push({ t0: 0, t1: sceneSpec.duration + 60, limb: "handL", target: { actor: id, point: "handR" }, grip: -0.1, fade: 0, surface: 0, hand: "grip", clipGrip: true });
+    if (m.board || m.alight) for (const w of expandBoards(motions[id], id, vehSpecs, sceneSpec.duration)) console.warn(w);
   }
   // `move: "auto"` (or none): the blow is picked — of the attacker's family, at the height of the target, never the
   // kind of blow it struck before, and by preference one that flows on from it (a swing -> the backhand …)
@@ -2241,7 +2270,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
   const rough = new Proxy({}, { get: (_, id) => (roughLog[id] ? roughLog[id][roughLog[id].length - 1] : undefined) });
   // two rough looks: `lite` = an actor whose moves toward others go at where the log says they stood; `alone` = an
   // actor whose moves go at the others' `lite` tracks (an attacker's step toward one who runs at it)
-  const opts0 = (id) => ({ id, dims: dimsOf(id, cast.get(id) || {}), duration: sceneSpec.duration, zombie: !!(cast.get(id) || {}).zombie });
+  const opts0 = (id) => ({ id, dims: dimsOf(id, cast.get(id) || {}), duration: sceneSpec.duration, zombie: !!(cast.get(id) || {}).zombie, vehicles: vehSpecs });
   const lite = (id) => compileTrack(motions[id], { ...opts0(id), actorPoint: (o, point, t) => roughAt(o, t) });
   const alone = (id) => compileTrack(motions[id], { ...opts0(id), actorPoint: (o, point, t) => {
     if (!motions[o]) return null;

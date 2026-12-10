@@ -65,6 +65,31 @@ export function geoFromModel(r, id, params, meshBySlotN) {
     if (v[1] < 0) { v = v.map((x) => -x); sgn = -1; }
     geo.wheel = { pivot: sw.pivot.slice(), axis: ax, r: rim > 0.05 ? rim - 0.012 : 0.16, u, v, sgn };
   }
+  // wave 6b: the side doors (a hinge about the vertical, named door_f* / door_r*), measured from their own meshes as they
+  // hang shut: which way the leaf runs from the hinge (`along`, flat), how long it is, its bottom / top, its outer / inner
+  // face — its handles and the spots to open / shut it from are derived from these (motion-vehicle.js doorPoint)
+  geo.doors = {};
+  for (const j of r.joints) {
+    if (j.kind !== "hinge" || !/^door_[fr]/.test(j.name) || Math.abs(unit(j.axis)[1]) < 0.9) continue;
+    let far = null, len = 0, yMin = Infinity, yMax = -Infinity, xMin = Infinity, xMax = -Infinity;
+    for (const { pos } of Object.values(meshBySlotN(r, j.name))) {
+      for (let i = 0; i < pos.length; i += 3) {
+        const dx = pos[i] - j.pivot[0], dz = pos[i + 2] - j.pivot[2], d = Math.hypot(dx, dz);
+        if (d > len) { len = d; far = [dx, dz]; }
+        yMin = Math.min(yMin, pos[i + 1]); yMax = Math.max(yMax, pos[i + 1]);
+        xMin = Math.min(xMin, pos[i]); xMax = Math.max(xMax, pos[i]);
+      }
+    }
+    if (!far || len < 0.3) continue;
+    const side = Math.sign(j.pivot[0]) || 1;
+    // (the leaf runs along the body: its direction is the flat part of the far corner, kept on the body's own line)
+    const along = [0, Math.sign(far[1]) || -1];
+    geo.doors[j.name] = {
+      pivot: j.pivot.slice(), axis: unit(j.axis), side, along, len: Math.abs(far[1]) || len,
+      yMin, yMax, outerX: side > 0 ? xMax : xMin, innerX: side > 0 ? xMin : xMax,
+      open: Math.min(j.max ?? 70, 55),
+    };
+  }
   return geo;
 }
 

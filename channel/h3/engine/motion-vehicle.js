@@ -190,6 +190,12 @@ function planOf(spec) {
   let pl = PLAN.get(spec);
   if (pl) return pl;
   const P = (spec.path || []).slice().sort((a, b) => a.t - b.t);
+  // (parked: fewer than two different places — vehicleAt stands it at the first)
+  if (!P.some((k) => k.pos[0] !== P[0].pos[0] || k.pos[1] !== P[0].pos[1])) {
+    pl = { N: 0, T0: 0 };
+    PLAN.set(spec, pl);
+    return pl;
+  }
   const rev = spec.reverse || [];
   const inRev = (t) => rev.some(([a, b]) => t > a && t < b);
   // legs: split at `stop` keys and at keys that start / end a reverse window (nearest key)
@@ -318,7 +324,11 @@ export function vehicleAt(spec, t) {
     return { steer: 0, roll: 0, pitch: 0, kappa: 0, vel: p.speed, ...p };
   }
   const pl = planOf(spec);
-  if (pl.N < 2 || !(spec.path || []).length) return { x: 0, z: 0, yaw: spec.yaw ?? 0, speed: 0, dist: 0, steer: 0, roll: 0, pitch: 0, kappa: 0 };
+  if (pl.N < 2 || !(spec.path || []).length) {
+    // (parked: one point, or the same point again — it stands there, nose to `yaw`)
+    const p0 = (spec.path && spec.path[0] && spec.path[0].pos) || [0, 0];
+    return { x: p0[0], z: p0[1], yaw: spec.yaw ?? 0, speed: 0, vel: 0, dist: 0, steer: 0, roll: 0, pitch: 0, kappa: 0 };
+  }
   const f = clamp((t - pl.T0) * HZ, 0, pl.N - 1);
   const T = pl.tab;
   return { x: lookup(T.x, f), z: lookup(T.z, f), yaw: lookup(T.yaw, f), speed: Math.abs(lookup(T.speed, f)), vel: lookup(T.speed, f), dist: lookup(T.sd, f), steer: lookup(T.steer, f), roll: lookup(T.roll, f), pitch: lookup(T.pitch, f), kappa: lookup(T.k, f) };
@@ -346,17 +356,32 @@ export function vehicleFrame(spec, t) {
   return { pos: new THREE.Vector3(p.x, 0, p.z), quat: q, scale: vehicleScale(spec), at: p };
 }
 
+// a key = [t, value] or [t, value, ease]: the way INTO that key — "smooth" (default), "in" (speeds up: a door slammed),
+// "out" (slows down), "linear"
+const KEY_EASE = { smooth, in: (u) => u * u * u, out: (u) => 1 - (1 - u) ** 3, linear: (u) => u };
 const easeKeys = (keys, t, rest) => {
   if (!keys || !keys.length) return rest;
   if (t <= keys[0][0]) return keys[0][1];
-  for (let i = 0; i + 1 < keys.length; i++) if (t <= keys[i + 1][0]) return keys[i][1] + (keys[i + 1][1] - keys[i][1]) * smooth((t - keys[i][0]) / Math.max(1e-6, keys[i + 1][0] - keys[i][0]));
+  for (let i = 0; i + 1 < keys.length; i++) {
+    if (t > keys[i + 1][0]) continue;
+    const e = KEY_EASE[keys[i + 1][2]] || smooth;
+    return keys[i][1] + (keys[i + 1][1] - keys[i][1]) * e((t - keys[i][0]) / Math.max(1e-6, keys[i + 1][0] - keys[i][0]));
+  }
   return keys.at(-1)[1];
 };
+// joint keys written by the engine itself (wave 6b: a door opened / shut by someone getting in or out — motion-board.js);
+// the stage's own `joints` keys win
+const AUTO = new WeakMap();
+/** Set (replace) the engine's keys of one joint of a vehicle. */
+export function setAutoJoint(spec, name, keys) {
+  const m = AUTO.get(spec) || AUTO.set(spec, {}).get(spec);
+  m[name] = keys;
+}
 /** The value of one model joint at t (hinge deg, slide m, spin deg). */
 export function jointAt(spec, name, t, at = null) {
   const g = vehicleGeo(spec);
   const j = g && g.joints[name];
-  const keys = spec.joints && spec.joints[name];
+  const keys = (spec.joints && spec.joints[name]) || (AUTO.get(spec) || {})[name];
   if (keys) return easeKeys(keys, t, j ? j.rest : 0);
   if (!j) return 0;
   const p = at || vehicleAt(spec, t);
@@ -382,8 +407,30 @@ export function vehicleLocalPoint(spec, name, t, at = null) {
     const a = ((deg + W.sgn * th) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
     return new THREE.Vector3(W.pivot[0] + W.r * (c * W.u[0] + s * W.v[0]), W.pivot[1] + W.r * (c * W.u[1] + s * W.v[1]), W.pivot[2] + W.r * (c * W.u[2] + s * W.v[2]));
   }
+  // wave 6b: points of a side door (`handle_fl`, `pull_fl`, `edge_fl`, `rim_fl` — they swing with the door), and the spots on the
+  // ground beside it (`board_fl` = where one stands to open it, `shut_fl` = where one stands to push it shut)
+  const dm = /^(handle|pull|edge|rim|board|shut)_(\w+)$/.exec(name);
+  if (dm && g.doors && g.doors["door_" + dm[2]]) return doorPoint(spec, g.doors["door_" + dm[2]], "door_" + dm[2], dm[1], t, at);
   const A = g.anchors[name];
   return A ? new THREE.Vector3(...A.pos) : null;
+}
+/** A point of a side door (model metres, its own frame), turned with the door's joint at t. */
+function doorPoint(spec, d, joint, kind, t, at) {
+  const s = d.side, [ax, az] = d.along, P = d.pivot, H = d.yMax - d.yMin;
+  // (both spots stand outside the arc the door's far end sweeps: board = behind it, to open it; shut = beside its far end
+  //  as it stands open, to push it shut from outside)
+  if (kind === "board") return new THREE.Vector3(P[0] + s * 0.42 + ax * d.len, 0, P[2] + az * (d.len + 0.3));
+  if (kind === "shut") return new THREE.Vector3(d.outerX + s * 0.5, 0, P[2] + az * (d.len + 0.25));
+  // handle = outside, near the far end; pull = the inside pull, near the hinge (reachable from the seat with the door open);
+  // edge = the panel's inner face at its far end, just under the window (held from inside, getting in / out); rim = its
+  // outer face there (pushed from outside to shut it)
+  const p = kind === "handle" ? [d.outerX + s * 0.025, d.yMin + H * 0.55, P[2] + az * d.len * 0.8]
+    : kind === "pull" ? [d.innerX - s * 0.1, d.yMin + H * 0.5, P[2] + az * d.len * 0.28]
+      : kind === "edge" ? [d.innerX - s * 0.03, d.yMin + H * 0.56, P[2] + az * d.len * 0.9]
+        : [d.outerX + s * 0.03, d.yMin + H * 0.56, P[2] + az * d.len * 0.9];
+  const v = new THREE.Vector3(p[0] - P[0], p[1] - P[1], p[2] - P[2]);
+  v.applyAxisAngle(new THREE.Vector3(...d.axis), (jointAt(spec, joint, t, at) * Math.PI) / 180);
+  return v.add(new THREE.Vector3(...P));
 }
 /** The same point in the world at t. */
 export function vehiclePoint(spec, name, t) {

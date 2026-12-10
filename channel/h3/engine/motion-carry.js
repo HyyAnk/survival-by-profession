@@ -71,6 +71,7 @@ const JOINTS = {
 // rider points (figure space of fkPose)
 const POINT = (F, name) => {
   switch (name) {
+    case "root": return new V3(0, 0, 0); // (wave 6b: standing ON a vehicle's floor — the feet's ground goes to the spot)
     case "chest": return F.chestP.clone();
     case "neck": return F.neckP.clone();
     case "head": return F.headP.clone();
@@ -86,7 +87,7 @@ const POINT = (F, name) => {
 
 function norm(r) {
   return {
-    ...r, joint: r.joint ?? "chest", point: r.point ?? "pelvis", offset: r.offset ?? (r.vehicle ? SEAT_OFFSET : [0, 0, 0]),
+    ...r, joint: r.joint ?? "chest", point: r.point ?? "pelvis", offset: r.offset ?? (r.vehicle && r.point !== "root" ? SEAT_OFFSET : [0, 0, 0]),
     frame: r.frame ?? (r.joint === "hands" ? "root" : "joint"), yaw: r.yaw ?? 0, at: r.at ?? [0, 0],
     fade: r.fade ?? 0.4, fadeOut: r.fadeOut ?? 0.3, mid: (r.t0 + r.t1) / 2,
   };
@@ -143,7 +144,26 @@ function rideRoot(carrier, e, t) {
   const i = Math.min(carrier.rx.length - 2, Math.floor(f));
   const cx = lerp(carrier.rx[i], carrier.rx[i + 1], f - i), cz = lerp(carrier.rz[i], carrier.rz[i + 1], f - i), cy = lerp(carrier.ryaw[i], carrier.ryaw[i + 1], f - i);
   const c = Math.cos(cy), s = Math.sin(cy);
+  if (e.path && e.seatXZ) {
+    const P = pathAt(e, t), y = e.yaw + P.yaw;
+    const ax = e.seatXZ[0] + P.pos[0] * e.sc + (P.lead || 0) * Math.sin(y), az = e.seatXZ[1] + P.pos[2] * e.sc + (P.lead || 0) * Math.cos(y);
+    return { x: cx + ax * c + az * s, z: cz - ax * s + az * c, yaw: cy + y };
+  }
   return { x: cx + e.at[0] * c + e.at[1] * s, z: cz - e.at[0] * s + e.at[1] * c, yaw: cy + e.yaw };
+}
+// wave 6b: a vehicle ride's `path: [{ t, pos: [x, y, z] (model metres, added to the seat), yaw (added), lead }]` — getting
+// in / out (motion-board.js): the pelvis goes from the seat's edge (facing out) onto the seat (facing forward); `lead` =
+// how far ahead of the pelvis the root (the feet) is in that pose, so the root tables stand where the feet stand
+function pathAt(e, t) {
+  const P = e.path;
+  if (t <= P[0].t) return P[0];
+  for (let i = 0; i + 1 < P.length; i++) {
+    const a = P[i], b = P[i + 1];
+    if (t > b.t) continue;
+    const k = smooth01((t - a.t) / Math.max(1e-6, b.t - a.t));
+    return { pos: [0, 1, 2].map((j) => lerp(a.pos[j], b.pos[j], k)), yaw: lerp(a.yaw, b.yaw, k), lead: lerp(a.lead || 0, b.lead || 0, k) };
+  }
+  return P.at(-1);
 }
 const blendRoot = (a, b, w) => ({ x: lerp(a.x, b.x, w), z: lerp(a.z, b.z, w), yaw: a.yaw + wrapPi(b.yaw - a.yaw) * w });
 // how many hand-offs have happened by t (each at the middle of its window, where the ride holds fully)
@@ -176,6 +196,11 @@ export function settleRides(tracks, relock, downSpans = null, vehicles = null) {
           const sp = vehicleLocalPoint(e.vspec, e.seat || "seat_driver", e.t0);
           const sc = vehicleScale(e.vspec);
           if (sp) e.at = [(sp.x + e.offset[0]) * sc, (sp.z + e.offset[2]) * sc];
+        }
+        if (e.path && e.path.length) {
+          const sp = vehicleLocalPoint(e.vspec, e.seat || "seat_driver", e.t0) || new V3();
+          e.sc = vehicleScale(e.vspec);
+          e.seatXZ = [(sp.x + e.offset[0]) * e.sc, (sp.z + e.offset[2]) * e.sc];
         }
         const b = baseAt(R, k, e.t1), r = rideRoot(e.carrier, e, e.t1);
         R.deltas.push({ px: b.x, pz: b.z, tx: r.x, tz: r.z, dyaw: wrapPi(r.yaw - b.yaw) });
@@ -260,8 +285,10 @@ export function rideAttach(track, t, root, P) {
         // (wave 6: a seat of a vehicle — its whole frame at t, the seat anchor + offset in model metres)
         const VF = vehicleFrame(e.vspec, t);
         const seat = vehicleLocalPoint(e.vspec, e.seat || "seat_driver", t, VF.at) || new V3();
+        const Pp = e.path && e.path.length ? pathAt(e, t) : null;
+        if (Pp) seat.add(new V3(...Pp.pos));
         const target = seat.add(new V3(...e.offset)).multiplyScalar(VF.scale).applyQuaternion(VF.quat).add(VF.pos);
-        const Qf = VF.quat.clone().multiply(ry(e.yaw));
+        const Qf = VF.quat.clone().multiply(ry(e.yaw + (Pp ? Pp.yaw : 0)));
         if (e.rot) Qf.multiply(new Q4().setFromEuler(new THREE.Euler(e.rot[0], e.rot[1], e.rot[2], "XYZ")));
         const v = POINT(F, e.point).sub(F.pelvisP).applyQuaternion(Qf).multiplyScalar(D.scale);
         pos.lerp(target.clone().sub(v), w);

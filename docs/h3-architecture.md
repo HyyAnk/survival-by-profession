@@ -28,7 +28,8 @@ channel/h3/
     motion-track.js Motion core 3: one actor's motion track — compile (root, gait phase, planted feet) + evaluate
     motion-props.js Props placed by the motion core (the long gun both hands hold)
     motion-vehicle.js Vehicles: old box cars on straight runs + (wave 6) City Kit models on turning paths — steering, roll, joints, seat / wheel points
-    vehicle-geo.js  Wave 6: a City Kit vehicle's geometry (anchors, joints, wheel rim) from its code model, for the motion core
+    vehicle-geo.js  Wave 6: a City Kit vehicle's geometry (anchors, joints, wheel rim, side doors) from its code model, for the motion core
+    motion-board.js Wave 6b: getting in / out through a car door — `motion.board` / `motion.alight` expanded into clip, ride path, reaches, door keys
     clips/          The clip library: gait.js (foot-space gaits baked to keys), human.js, zombie.js, index.js
     index.js        High-level mountH3Scene() entrypoint
     city.js         City loader (W7): a city layout → ground + City Kit models per tile at 3 LODs, massing, colliders, anchors, fog (docs/world-loader.md)
@@ -506,9 +507,48 @@ ground), its hands grab and cling, and it never lunges in with its head down.
     (`frame: { on: driver, size: 3.2, from: <the inside of the turn>, height: 2.9 }, follow: "pan"`), not through the windscreen.
   - **Seat gate**: `motion-wave6-vehicles.mjs --probe` — head under the roof, hands on the rim (≤ 2 cm), knees clear of the rim
     over the whole stage (`HEAD_ROOF` / `HAND_OFF` / `KNEE_RIM`).
-  - Not yet (waves 6b–6e): getting in / out (the ride starts at t0 already seated), the high seats, two-wheelers (the motorbike
+  - Not yet (waves 6b–6e): getting in / out (the ride starts at t0 already seated — car doors: wave 6b below), the high seats, two-wheelers (the motorbike
     model loads, but no lean and no rider clip), fights from a vehicle; the pickup / van kit models put the driver on −x (the
     car on +x) and have no steering-wheel joint.
+- **Wave 6b (2026-12-10): getting in and out of a car door** (moves roadmap row 37; stage `episodes/_h3_wave6b_board/`,
+  `node pipeline/h3/motion-wave6b-board.mjs [--probe]`).
+  - **Writing it**: `motion.board: [{ t, vehicle, door: "fl" | "fr" | "rl" | "rr", seat, how: "walk" | "dive", then, wheel }]`
+    and `motion.alight: [{ t, how: "step" | "quick", shut }]` (vehicle / door default to the last board). The actor walks to
+    the door first: a walk `to: { vehicle, point: "board_fl" }` (a vehicle point where the vehicle is at the arrival; a walk
+    whose next segment is a board comes to rest). `engine/motion-board.js` expands each event, inside `compileSceneTracks`, into
+    the clip segment, the ride and the reaches; the scene JSON is not changed.
+  - **Board** (`car_get_in`, 2.6 s): the near hand on the outside handle, the door swings to `geo.doors[d].open` (55°, or the
+    model's max), a step into the opening with its back to the seat (the segment's `rootPlan`: a root path in world points,
+    baked into its own copy of the clip's root keys), sits on the seat's edge facing out, the legs swing in while the ride's
+    `path` turns it to face forward onto the seat, leans out and pulls the door shut by the inside pull (the slam speeds up
+    into the frame: door key ease `"in"`). Then `sit_drive` (the driver, with the hands on `wheel_l` / `wheel_r` until it gets
+    out) or `sit_ride`, unless the stage writes its own segment by then. `how: "dive"` = `car_dive_in` (1.6 s): yanks it open,
+    goes in head first, slams it.
+  - **Alight** (`car_get_out`, 2.5 s): the near hand off the wheel first, the inside pull, the door opens, the legs swing out,
+    it stands up in the opening, steps out of the door's arc to `shut_<door>` (beside the open door's far end) and pushes it
+    shut by its far end (from there it stands on the door's inner side: the hand on `edge_<door>`). `how: "quick"` = ×1.6, the door left open, it stands in the opening. The stage writes the walk away.
+  - **Seat side**: the clips are authored for a door hinged on the LEFT of one who faces the car (the kit car's left doors);
+    a door on the other side uses the mirrored twin `_m` (`mirrorClip`), picked from the hinge's side. Default seat by door:
+    fl -> seat_driver, fr -> seat_front, rl / rr -> seat_rear_l / _r. The pickup / van / truck models put the driver's door on
+    −x: they get the mirrored clip by themselves.
+  - **Doors** (`vehicle-geo.js` `geo.doors`): every vertical-hinge `door_f*` / `door_r*` measured from its own mesh (leaf
+    length, bottom / top, outer / inner face); vehicle points that swing with the door: `handle_<d>` (outside, near the far
+    end), `pull_<d>` (inside, near the hinge — reachable from the seat with the door open), `edge_<d>` / `rim_<d>` (the
+    panel's inner / outer face at its far end, under the window: held from inside / a hand from outside); on the ground: `board_<d>` (behind the door, outside its arc), `shut_<d>` (beside the open door's far end). The
+    door keys come from the engine (`setAutoJoint`, several actors on one door are time-merged) unless the stage keys that
+    door in `joints` itself. Joint keys may carry an ease: `[t, deg, "in" | "out" | "linear"]`.
+  - **The ride's path** (motion-carry.js): a vehicle ride takes `path: [{ t, pos: [x, y, z] (model metres, added to the
+    seat), yaw (added), lead }]` — `lead` = how far ahead of the pelvis the feet are in that pose, so the root tables stand
+    where the feet stand and the hand-off ground <-> seat has no jump (the gap a board steps into is computed from the seat:
+    seat + `SEAT_OFFSET` + the edge + `lead`). `point: "root"` (no seat offset) = a body standing ON a vehicle floor —
+    the groundwork of `stand_ride` (6b-2).
+  - A parked vehicle: `path: [{ t: 0, pos }]` (one point) + `yaw` stands it there (before, a one-point curve path stood it at
+    the origin).
+  - **Board gate**: `motion-wave6b-board.mjs --probe` — every held hand on its door point / the wheel (≤ 3 cm, `HAND_OFF`),
+    no body point through an open door leaf (`THROUGH_DOOR`), the head under the roof once inside (`HEAD_ROOF`).
+  - Not yet (6b-2): the high seats (`cab_climb_in` up a truck / fire-engine step, `bed_climb` over a pickup tailgate,
+    `stand_ride` in a bed / aisle), `hatch_in` (no kit model has a roof hatch), getting in or out of a MOVING vehicle (the
+    vehicle must stand still from `t` to the end of the clip; not checked), sliding doors (`side_door` of the van), the bus.
 - **Wave 1b (2026-12-09): the rest of wave 1 of the move list — roadmap rows 1, 4, 5, 9, 13–17 + the wall slump.**
   - *The living* (`clips/combat2.js`, stage `episodes/_h3_wave1b_living/`, `node pipeline/h3/motion-wave1b-living.mjs`):
     `brace` / `brace_low` (THE one held guard while the dead come — never fidgeting; the weapon stances ride on top as the upper
