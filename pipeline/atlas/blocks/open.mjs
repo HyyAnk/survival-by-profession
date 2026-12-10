@@ -1,6 +1,6 @@
 // W5 block generator — open lots: plazas (six compositions) and parks (five). Each lot first finds its "square" (the
 // biggest free rectangle in its own frame), lays the composition there, then dresses the rest so nothing stays bare.
-import { LIFT, coverFree, edgeTrees, scatterTrees, clump, bench, lamp, greenBits } from './common.mjs';
+import { LIFT, coverFree, edgeTrees, scatterTrees, clump, looseGrove, bench, lamp, greenBits } from './common.mjs';
 import { chaikin } from './geom.mjs';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -9,6 +9,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function plaza(ctx) {
   const { R, occ } = ctx;
   const comp = ctx.compose([['axial', 3], ['forecourt', 2], ['market', 2], ['bosque', 2], ['garden', 2], ['water', 2]]);
+  ctx.treeKinds = ctx.kinds(R.int(2, 3));   // a square keeps to two or three species; every tree still its own form
   const rc = occ.maxRect({ minI: 5, minJ: 5 });
   // the paving field under everything: the square with a pattern, the rest of the lot plainer
   const base = occ.clone(), tone = R.seed();
@@ -40,9 +41,12 @@ function centrePiece(F, kind, u, v, size) {
   else { ctx.patch('bed', p, F.g.ax, size * 0.7, size * 0.7, { shape: 'round', lift: LIFT }); ctx.prop('lamp', p, 0); }
   F.g.takeDisc(p, size / 2 + 1.5);
 }
-function rowTrees(F, v, u0, u1, step, scale) {   // an allée: one species and size along the row (one seed)
-  const seed = F.ctx.R.seed();
-  for (let u = u0; u <= u1 + 0.01; u += step) { const p = W(F, u, v); if (F.g.freeAt(p[0], p[1])) { F.ctx.prop('tree', p, F.ctx.R() * 360, scale ? { scale, seed } : { seed }); F.g.takeDisc(p, 2); } }
+function rowTrees(F, v, u0, u1, step, scale = 1) {   // an allée: one species along the row, each tree its own form; a little off line, now and then a gap
+  const R = F.ctx.R, kind = R.pick(F.ctx.treeKinds || ['round']);
+  for (let u = u0 + R() * 1.5; u <= u1 + 0.01; u += step * (0.82 + R() * 0.36)) {
+    if (R.chance(0.08)) continue;
+    const p = W(F, u, v + (R() - 0.5) * 1.1); if (F.g.freeAt(p[0], p[1])) { F.ctx.prop('tree', p, R() * 360, { scale: scale * (0.82 + R() * 0.36), kind }); F.g.takeDisc(p, 2); }
+  }
 }
 
 function axial(F) {   // a fountain at the crossing of two axes, four lawn parterres, rows of trees on the long sides
@@ -67,12 +71,12 @@ function forecourt(F) {  // a monument on a raised round step, rings of paving, 
   const { ctx, cu, cv, W: w, D: d } = F, R = ctx.R, rr = clamp(Math.min(w, d) * 0.3, 6, 16);
   ctx.patch('paving', W(F, cu, cv), F.g.ax, rr * 2, rr * 2, { shape: 'round', pattern: 'rings', lift: LIFT });
   centrePiece(F, R.pick(['statue', 'monument', 'clock']), cu, cv, clamp(rr * 0.4, 3, 6));
-  const n = R.int(6, 10), c = W(F, cu, cv), ringSeed = R.seed();
+  const n = R.int(6, 10), c = W(F, cu, cv), ringKind = R.pick(ctx.treeKinds);
   for (let i = 0; i < n; i++) {   // planters with trees round the ring
     const a = (i / n) * Math.PI * 2 + R() * 0.2, p = W(F, cu + Math.cos(a) * (rr + 3), cv + Math.sin(a) * (rr + 3));
     if (!F.g.freeAt(p[0], p[1])) continue;
     if (!ctx.piece('plaza_kit', 'planter_ring', p, 0, { size: 3 })) ctx.patch('bed', p, F.g.ax, 2.6, 2.6, { shape: 'round', lift: LIFT });
-    ctx.prop('tree', p, R() * 360, { scale: 0.9, seed: ringSeed }); F.g.takeDisc(p, 2.4);
+    ctx.prop('tree', p, R() * 360, { scale: 0.8 + R() * 0.25, kind: ringKind }); F.g.takeDisc(p, 2.4);
   }
   for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4, p = W(F, cu + Math.cos(a) * (rr * 0.65), cv + Math.sin(a) * (rr * 0.65)); bench(ctx, F.g, p, toward(F, p, c)); }
   if (!ctx.piece('plaza_kit', 'flagpoles', W(F, cu, cv - rr - 6), ctx.rotOf(F.g.nv))) lamp(ctx, F.g, W(F, cu, cv - rr - 6));
@@ -89,29 +93,24 @@ function market(F) {     // rows of stalls on one half, café tables under a gri
     if (!ctx.piece('plaza_kit', 'stall', p, ctx.rotOf(f))) ctx.prop(R.chance(0.7) ? 'newsstand' : 'crates', p, ctx.rotOf(f));
     F.g.takeDisc(p, 1.8);
   }
-  for (let u = split + 4; u < S.u1 - 3; u += 7) for (let v = S.v0 + 4; v < S.v1 - 3; v += 7) {
-    const p = W(F, u, v); if (!F.g.freeAt(p[0], p[1])) continue;
-    ctx.prop('tree', p, R() * 360); F.g.takeDisc(p, 1.4);
-    const q = W(F, u + 3.5, v + 3.5); if (F.g.freeAt(q[0], q[1]) && R.chance(0.7)) { ctx.prop('cafe_set', q, R() * 360); F.g.takeDisc(q, 1.6); }
+  // café side: a loose stand of shade trees with tables in their shade (no grid)
+  for (const p of looseGrove(ctx, F.g, { u0: split + 3, u1: S.u1 - 2, v0: S.v0 + 3, v1: S.v1 - 2 }, 8.5)) {
+    const a = R() * 6.28, q = [p[0] + Math.cos(a) * 3.2, p[1] + Math.sin(a) * 3.2];
+    if (F.g.freeAt(q[0], q[1]) && R.chance(0.7)) { ctx.prop('cafe_set', q, ctx.rotOf(F.g.ax) + R.pick([0, 90]) + (R() - 0.5) * 24, { tables: R.chance(0.7) ? 1 : 2 }); F.g.takeDisc(q, 1.6); }
   }
   const k = W(F, cu, S.v1 - 4); if (!ctx.piece('plaza_kit', 'kiosk', k, ctx.rotOf(F.g.nv))) ctx.prop('newsstand', k, ctx.rotOf(F.g.nv));
   F.g.takeDisc(k, 3);
 }
 
-function bosque(F) {     // a grid of trees on gravel, benches between the rows, a small basin in the middle
-  const { ctx, S, cu, cv, W: w, D: d } = F, R = ctx.R, st = 6 + R() * 1.5;
+function bosque(F) {     // a loose wood on gravel (owner 2026-12-10: never a grid), a cross walk with benches, a small basin in the middle
+  const { ctx, S, cu, cv, W: w, D: d } = F, R = ctx.R;
   if (R.chance(0.6) && w > 24 && d > 24) centrePiece(F, 'basin', cu, cv, clamp(Math.min(w, d) * 0.18, 4, 9));
-  const nu = Math.floor((w - 4) / st), nv = Math.floor((d - 4) / st), ou = cu - (nu * st) / 2, ov = cv - (nv * st) / 2, seed = R.seed();
-  const mi = Math.round(nu / 2), mj = Math.round(nv / 2);
-  if (nu >= 4) ctx.patch('paving', W(F, ou + mi * st, cv), F.g.ax, 2.6, nv * st, { pattern: 'plain', lift: LIFT + 0.03 });
-  if (nv >= 4) ctx.patch('paving', W(F, cu, ov + mj * st), F.g.ax, nu * st, 2.6, { pattern: 'plain', lift: LIFT + 0.015 });
-  for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
-    if ((i === mi && nu >= 4) || (j === mj && nv >= 4)) continue;   // a cross walk through the grid
-    const p = W(F, ou + i * st, ov + j * st); if (!F.g.freeAt(p[0], p[1])) continue;
-    ctx.prop('tree', p, R() * 360, { seed, scale: 1 }); F.g.takeDisc(p, 1.2);
-    if (i < nu && j % 2 === 0 && R.chance(0.35)) { const q = W(F, ou + (i + 0.5) * st, ov + j * st); bench(ctx, F.g, q, F.g.nv); }
-  }
-  for (let i = 0; i < 4; i++) lamp(ctx, F.g, W(F, ou + (i % 2) * nu * st + 1, ov + Math.floor(i / 2) * nv * st + 1));
+  const wu = w > 28, wv = d > 28;
+  if (wu) { ctx.patch('paving', W(F, cu, cv), F.g.ax, 2.6, d - 2, { pattern: 'plain', lift: LIFT + 0.03 }); take(F, cu - 2.3, cu + 2.3, S.v0, S.v1); }
+  if (wv) { ctx.patch('paving', W(F, cu, cv), F.g.ax, w - 2, 2.6, { pattern: 'plain', lift: LIFT + 0.015 }); take(F, S.u0, S.u1, cv - 2.3, cv + 2.3); }
+  for (let u = S.u0 + 4; u < S.u1 - 3; u += 9 + R() * 6) if (wv && R.chance(0.6)) { const s = R.chance(0.5) ? 1 : -1, q = W(F, u, cv + s * 2.6); bench(ctx, F.g, q, s > 0 ? F.g.nv : [-F.g.nv[0], -F.g.nv[1]]); }
+  looseGrove(ctx, F.g, { u0: S.u0 + 1.5, u1: S.u1 - 1.5, v0: S.v0 + 1.5, v1: S.v1 - 1.5 }, 6.3);
+  for (let i = 0; i < 4; i++) lamp(ctx, F.g, W(F, cu + (i % 2 ? 1 : -1) * 3, cv + (i < 2 ? 1 : -1) * 3));
 }
 
 function garden(F) {     // lawn blocks between paved walks, beds along them, trees on the lawns, a pergola at one end
@@ -157,15 +156,29 @@ function rooms(ctx, g, comp) {
     const cu = (r.u0 + r.u1) / 2, cv = (r.v0 + r.v1) / 2, c = r.c;
     if (kind === 'grove') {
       ctx.patch('gravel', c, g.ax, r.w - 1, r.d - 1, { lift: LIFT });
-      const st = 5 + R() * 1.5, seed = R.seed(), nu = Math.max(0, Math.floor((r.w - 3) / st)), nv = Math.max(0, Math.floor((r.d - 3) / st));
-      for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) ctx.prop('tree', g.world(cu - (nu * st) / 2 + i * st, cv - (nv * st) / 2 + j * st), R() * 360, { seed, scale: 1 });
+      looseGrove(ctx, g, { u0: r.u0 + 1.5, u1: r.u1 - 1.5, v0: r.v0 + 1.5, v1: r.v1 - 1.5 }, 6.5 + R() * 1.5);
     } else if (kind === 'seats') {
       if (!ctx.piece('plaza_kit', 'planter_ring', c, 0, { size: Math.min(5, Math.min(r.w, r.d) - 3) })) ctx.patch('bed', c, g.ax, 3, 3, { shape: 'round', lift: LIFT });
       ctx.prop('tree', c, R() * 360, { scale: 1.1 });
       for (const [du, dv] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = g.world(cu + du * Math.min(r.w / 2 - 1, 4), cv + dv * Math.min(r.d / 2 - 1, 4)); ctx.prop('bench', p, ctx.rotOf([c[0] - p[0], c[1] - p[1]])); }
     } else if (kind === 'cafe') {
-      if (!ctx.piece('plaza_kit', 'kiosk', g.world(cu, r.v1 - 2.5), ctx.rotOf(g.nv))) ctx.prop('newsstand', g.world(cu, r.v1 - 2.5), ctx.rotOf(g.nv));
-      for (let u = r.u0 + 2; u < r.u1 - 1.5; u += 3.2) for (let v = r.v0 + 2; v < r.v1 - 5; v += 3.2) if (R.chance(0.75)) ctx.prop('cafe_set', g.world(u, v), R() * 360);
+      // a kiosk with a small terrace in front of it (owner 2026-12-10: never a field of tables on a grid): single tables and
+      // pairs set loosely, squared to the kiosk with a little slack, a planter or two at the terrace corners; the rest of the
+      // room stays free for the next room
+      const tw = Math.min(r.w, 10 + R() * 8), td = Math.min(r.d, 8 + R() * 5), tu = r.u0 + R() * (r.w - tw), T = { u0: tu, u1: tu + tw, v0: r.v1 - td, v1: r.v1 };
+      const kp = g.world(tu + tw / 2 + (R() - 0.5) * tw * 0.4, r.v1 - 2.5), face = ctx.rotOf(g.nv), base = ctx.rotOf(g.ax);
+      if (!ctx.piece('plaza_kit', 'kiosk', kp, face)) ctx.prop('newsstand', kp, face);
+      g.takeDisc(kp, 3);
+      const want = clamp(Math.round((tw * td) / 26), 2, 8), pts = [];
+      for (let t = 0; t < want * 25 && pts.length < want; t++) {
+        const two = R.chance(0.3), u = T.u0 + (two ? 3.4 : 1.6) + R() * Math.max(0.1, tw - (two ? 6.8 : 3.2)), v = T.v0 + 1.6 + R() * Math.max(0.1, td - 5.5);
+        if (pts.some(([pu, pv, pr]) => Math.hypot(u - pu, v - pv) < pr + (two ? 3.4 : 1.7) + 0.4 + R() * 0.8)) continue;
+        const p = g.world(u, v); if (!g.freeAt(p[0], p[1])) continue;
+        pts.push([u, v, two ? 3.4 : 1.7]);
+        ctx.prop('cafe_set', p, base + (two ? 0 : R.pick([0, 90])) + (R() - 0.5) * 22, { tables: two ? 2 : 1 });
+      }
+      for (const [du, dv] of [[0.8, 0.8], [tw - 0.8, 0.8]]) if (R.chance(0.6)) { const p = g.world(T.u0 + du, T.v0 + dv); if (g.freeAt(p[0], p[1])) ctx.prop('planter', p, base); }
+      g.takeRect(T, 0.5);
     } else if (kind === 'steps') {
       ctx.piece('plaza_kit', 'seat_steps', g.world(cu, r.v1 - 2), ctx.rotOf(g.nv), { size: Math.min(14, r.w - 2) });
       ctx.patch('lawn', g.world(cu, r.v0 + (r.d - 4) / 2), g.ax, r.w - 2, Math.max(1, r.d - 6), { lift: LIFT });
@@ -174,7 +187,7 @@ function rooms(ctx, g, comp) {
       const nt = clamp(Math.floor((r.w * r.d) / 60), 1, 6);
       for (let i = 0; i < nt; i++) ctx.prop('tree', g.world(r.u0 + 2 + R() * (r.w - 4), r.v0 + 2 + R() * (r.d - 4)), R() * 360, { scale: 0.9 + R() * 0.3 });
     }
-    g.takeCells(rc);
+    if (kind !== 'cafe') g.takeCells(rc);   // a café takes only its terrace
   }
 }
 
@@ -182,8 +195,8 @@ function rooms(ctx, g, comp) {
 export function park(ctx) {
   const { R, occ } = ctx;
   const small = ctx.area < 1400;
-  ctx.treeSeeds = [R.seed(), R.seed(), R.seed()];   // a park keeps to three kinds of tree
-  const comp = small ? ctx.compose([['pocket', 3], ['grove', 2], ['lawns', 2]]) : ctx.compose([['pond', 3], ['meadow', 2], ['woodland', 2], ['rooms', 2], ['pleasure', 2]]);
+  ctx.treeKinds = ctx.kinds(3);   // a park keeps to three species; every tree still its own form
+  const comp = small ? ctx.compose([['pocket', 3], ['grove', 2], ['lawns', 2]]) : ctx.compose([['pond', 3], ['meadow', 2], ['woodland', 1], ['rooms', 2], ['pleasure', 2]]);
   const rc = occ.maxRect({ minI: 4, minJ: 4 });
   const S = rc ? occ.rect(rc) : null;
   // hedge or low wall along the main street front, with a gap for the way in
@@ -218,12 +231,12 @@ export function park(ctx) {
   loop.push(loop[0]);
   // every park has water (owner 2026-12-10): a big natural pond in the middle for 'pond', a smaller one off-centre otherwise
   const mn = Math.min(S.w, S.d), big = comp === 'pond';
-  const pond = big ? clamp(mn * 0.55, 10, 30) : comp === 'woodland' ? clamp(mn * 0.2, 5, 9) : clamp(mn * 0.3, 6, 14);
+  const pond = big ? clamp(mn * 0.55, 12, 30) : comp === 'woodland' ? clamp(mn * 0.3, 8, 14) : clamp(mn * 0.38, 8, 20);
   if (pond >= 5 && mn >= 18) {
     const variant = big ? R.weighted([[0, 2], [1, 2], [2, 2], [3, 2]]) : R.weighted([[0, 3], [1, 2], [3, 1]]);
     const half = pond / 2 + 1.2, off = big ? 0 : Math.max(0, Math.min(S.w * 0.2, iu - half - 3.5)), pc = occ.world(cu + off * (R.chance(0.5) ? 1 : -1), cv);
-    if (ctx.piece('park_kit', 'pond', pc, ctx.rotOf(occ.nv), { size: pond, variant })) occ.takeDisc(pc, half + 1);
-    else { ctx.patch('basin', pc, occ.ax, pond, pond, { shape: 'round' }); occ.takeDisc(pc, half + 1); }
+    if (!ctx.piece('park_kit', 'pond', pc, ctx.rotOf(occ.nv), { size: pond, variant })) ctx.patch('basin', pc, occ.ax, pond, pond, { shape: 'round' });
+    occ.takeDisc(pc, half + 4);   // open lawn round the water: trees keep back so the pond reads from the air
     if (comp === 'pleasure' && ctx.has('park_kit')) {     // a gazebo by the water
       const gp = occ.world(cu, cv + (pond * 0.42 + 4.5) * (R.chance(0.5) ? 1 : -1));
       if (occ.freeAt(gp[0], gp[1])) { ctx.piece('park_kit', 'gazebo', gp, ctx.rotOf([pc[0] - gp[0], pc[1] - gp[1]]), { size: 5 }); occ.takeDisc(gp, 4.2); }
@@ -242,7 +255,7 @@ export function park(ctx) {
   const usedRoom = new Set();
   for (let i = 0; i < nRooms; i++) {
     const rr = occ.maxRect({ minI: 4, minJ: 4 }); if (!rr) break;
-    const q = occ.rect(rr), opts = [['playground', q.w >= 11 && q.d >= 9 ? 3 : 0], ['gazebo', q.w >= 8 && q.d >= 8 ? 2 : 0], ['picnic', q.w >= 9 && q.d >= 6 ? 2 : 0], ['pocket', q.w >= 14 && q.d >= 12 && ctx.has('pocket_park') ? 2 : 0]]
+    const q = occ.rect(rr), opts = [['playground', q.w >= 11 && q.d >= 9 ? 3 : 0], ['gazebo', q.w >= 8 && q.d >= 8 ? 2 : 0], ['picnic', q.w >= 9 && q.d >= 6 ? 2 : 0], ['pocket', 0]]   // pocket_park's courts carry their own trees and walls: not inside a big park
       .filter(([k, wt]) => wt && !usedRoom.has(k) && (k === 'pocket' || ctx.has('park_kit')));
     if (!opts.length) { occ.takeCells(rr); continue; }
     const kind = R.weighted(opts); usedRoom.add(kind);
@@ -256,7 +269,7 @@ export function park(ctx) {
       const w = kind === 'playground' ? size : kind === 'gazebo' ? size + 1 : size, d = kind === 'playground' ? size * 0.8 : kind === 'gazebo' ? size + 1.5 : 4;
       const cc = occ.world(q.u0 + w / 2 + 0.5, q.v0 + d / 2 + 0.5);
       ctx.piece('park_kit', kind, cc, ctx.rotOf(face), { size, variant: R.int(0, 3) });
-      occ.takePoly(ctx.quad(cc, occ.ax, w + 1, d + 1), 0.5);
+      occ.takePoly(ctx.quad(cc, occ.ax, w + 1, d + 1), 2.5);   // canopies keep clear of the piece
       if (kind === 'playground') for (const s of [-1, 1]) bench(ctx, occ, occ.world(q.u0 + w / 2 + 0.5 + s * (w / 2 - 1), q.v0 + d + 1.6), occ.nv);
     }
   }
@@ -275,10 +288,10 @@ export function park(ctx) {
     if (i % 4 === 1) bench(ctx, occ, p, [-out[0], -out[1]]); else lamp(ctx, occ, p);
   }
   // trees: clumps (woodland: many), scattered singles on the meadow
-  const nClumps = comp === 'woodland' ? Math.ceil(ctx.area / 500) : Math.ceil(ctx.area / 2200);   // open lawn between the clumps
+  const nClumps = comp === 'woodland' ? Math.ceil(ctx.area / 900) : Math.ceil(ctx.area / 2200);   // open lawn between the clumps
   const cells = occ.freeCells();
   for (let i = 0; i < nClumps && cells.length; i++) { const [ci, cj] = cells[Math.floor(R() * cells.length)]; clump(ctx, occ, occ.center(ci, cj), comp === 'woodland' ? R.int(6, 14) : R.int(4, 9), comp === 'woodland' ? 12 : 9); }
-  scatterTrees(ctx, occ, Math.ceil(ctx.area / (comp === 'meadow' ? 1100 : comp === 'woodland' ? 450 : 750)), 8);
+  scatterTrees(ctx, occ, Math.ceil(ctx.area / (comp === 'meadow' ? 1100 : comp === 'woodland' ? 600 : 750)), 8);
   if (comp === 'pleasure' || comp === 'meadow') for (let i = 0; i < 4; i++) { const rr = occ.maxRect({ minI: 3, minJ: 2 }); if (!rr) break; const q = occ.rect(rr); ctx.patch('bed', q.c, occ.ax, Math.min(10, q.w - 1), Math.min(3, q.d - 1)); occ.takeCells(rr); }
   benchesOnFree(ctx, occ, 2);
   return comp;
@@ -291,7 +304,10 @@ function walk(ctx, g, line, width) {
     const a = line[i], b = line[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.5) continue;
     const ax = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     if (!ctx.inside(c) || ctx.street.onStreet(c[0], c[1])) continue;
-    ctx.patch('path', c, ax, L, width, { seed });
+    // neighbours sit 12 mm apart (no shared top where they overlap) and a round pad 50 mm up joins each bend, so the walk turns
+    // smoothly instead of leaving a notch at every corner (owner 2026-12-10)
+    ctx.patch('path', c, ax, L, width, { seed, lift: i % 2 ? 0.012 : 0 });
+    if (i > 0) ctx.patch('path', a, ax, width, width, { seed, shape: 'round', lift: 0.05 });   // top 0.11: clear of both edging tops (0.085 / 0.097)
     g.takePoly(ctx.quad(c, ax, L, width), 0.8);
   }
 }

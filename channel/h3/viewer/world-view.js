@@ -15,14 +15,29 @@ window.addEventListener("unhandledrejection", (e) => fail(e.reason));
 
 const q = new URLSearchParams(location.search);
 const layouts = await (await fetch("/api/layouts")).json();
-const NAME = q.get("layout") && layouts.some((l) => l.name === q.get("layout")) ? q.get("layout") : (layouts.find((l) => l.name === "BEL_downtown") || layouts[0]).name;
+// always the newest version of an area (owner 2026-12-10): `layout=BEL_downtown` opens BEL_downtown_w5 when it exists; an older
+// version only when picked on purpose (`exact=1`, set by the "Bản cũ" entries of the list)
+const EXACT = q.get("exact") === "1";
+const newestOf = (name) => { const l = layouts.find((x) => x.name === name); return l ? (layouts.find((x) => x.base === l.base && x.latest) || l).name : null; };
+const asked = q.get("layout") && layouts.some((l) => l.name === q.get("layout")) ? q.get("layout") : null;
+const NAME = asked ? (EXACT ? asked : newestOf(asked)) : newestOf((layouts.find((l) => l.name === "BEL_downtown") || layouts[0]).name);
+const CUR = layouts.find((l) => l.name === NAME);
 const WEATHERS = Object.keys(SKY_WEATHERS);
 const WEATHER_VI = { clear: "Trời quang", cloudy: "Có mây", overcast: "Âm u", haze: "Mù nhẹ", fog: "Sương mù", rain: "Mưa", storm: "Bão", snow: "Tuyết", blizzard: "Bão tuyết" };
 const state = { mode: q.get("mode") === "walk" ? "walk" : "fly", hour: clampHour(+(q.get("hour") ?? 12)), weather: WEATHERS.includes(q.get("weather")) ? q.get("weather") : "clear", ink: q.get("ink") !== "0" };
 
 // ---------- the side panel ----------
-$("layout").innerHTML = layouts.map((l) => `<option value="${l.name}"${l.name === NAME ? " selected" : ""}>${l.name}${l.open_pins ? ` · ${l.open_pins} ghim` : ""}</option>`).join("");
-$("layout").onchange = () => { location.search = new URLSearchParams({ layout: $("layout").value, hour: state.hour, weather: state.weather, ink: state.ink ? 1 : 0 }).toString(); };
+const stageVi = (l) => (l.stage ? `W${l.stage}` : "bản gốc");
+const madeVi = (l) => { const d = new Date(l.made); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const opt = (l, exact) => `<option value="${l.name}${exact ? "|exact" : ""}"${l.name === NAME ? " selected" : ""}>${exact ? l.name : l.base} · ${stageVi(l)} · ${madeVi(l)}${l.open_pins ? ` · ${l.open_pins} ghim` : ""}</option>`;
+const olds = layouts.filter((l) => !l.latest);
+$("layout").innerHTML = `<optgroup label="Bản mới nhất">${layouts.filter((l) => l.latest).map((l) => opt(l, false)).join("")}</optgroup>`
+  + (olds.length ? `<optgroup label="Bản cũ">${olds.map((l) => opt(l, true)).join("")}</optgroup>` : "");
+$("layout").onchange = () => {
+  const [name, ex] = $("layout").value.split("|"), u = new URLSearchParams({ layout: name, hour: state.hour, weather: state.weather, ink: state.ink ? 1 : 0 });
+  if (ex) u.set("exact", "1"); location.search = u.toString();
+};
+$("ver").textContent = CUR ? `${CUR.latest ? "Bản mới nhất" : "Bản cũ"} · ${stageVi(CUR)} · làm lúc ${madeVi(CUR)} · tự tải lại khi có bản mới` : "";
 $("weather").innerHTML = WEATHERS.map((w) => `<option value="${w}"${w === state.weather ? " selected" : ""}>${WEATHER_VI[w] || w}</option>`).join("");
 $("hour").value = state.hour; $("ink").checked = state.ink;
 document.title = `Xem Thế Giới — ${NAME}`;
@@ -372,7 +387,7 @@ function loop(now) {
   if (now - urlT > 1000) {
     urlT = now; const t = state.mode === "walk" ? camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(10)) : fly.target;
     const u = new URLSearchParams({ layout: NAME, mode: state.mode, cam: [...camera.position.toArray(), ...t.toArray()].map((v) => v.toFixed(1)).join(","), hour: state.hour, weather: state.weather });
-    if (!state.ink) u.set("ink", "0"); if (layerOff.size) u.set("hide", [...layerOff].join(","));
+    if (!state.ink) u.set("ink", "0"); if (layerOff.size) u.set("hide", [...layerOff].join(",")); if (EXACT) u.set("exact", "1");
     history.replaceState(null, "", `?${u}`);
   }
   requestAnimationFrame(loop);
@@ -385,3 +400,20 @@ if (q.get("pin")) showPin(pins.find((p) => p.id === q.get("pin")));
 $("load").style.display = "none";
 window.__world = { NAME, loadMs, stats: city.stats, layers: () => [...layerSeen], city, scene, camera, fly, walker, state };
 requestAnimationFrame(loop);
+
+// ---------- always the newest version: reload when the layout is rewritten, a newer version appears or the kit changes ----------
+// (the URL already carries the camera, so a reload comes back to the same view; a change is taken once it has been still for one
+// poll, so a half-written file is never loaded; while a note is being typed the reload waits behind a button)
+{
+  const stampNow = async () => { try { return await (await fetch("/api/stamp", { cache: "no-store" })).json(); } catch { return null; } };
+  const key = (s) => s && JSON.stringify([s.kit, s.layouts[NAME], EXACT ? 0 : Object.keys(s.layouts).filter((n) => n.startsWith(CUR?.base ?? NAME)).sort()]);
+  let seen = key(await stampNow()), pending = null;
+  const reload = () => { $("load").style.display = "flex"; $("load").textContent = "Có bản mới — đang tải lại…"; location.reload(); };
+  setInterval(async () => {
+    const k = key(await stampNow()); if (!k || k === seen) { pending = null; return; }
+    if (pending !== k) { pending = k; return; }               // changed: wait one more poll for the write to settle
+    const typing = document.activeElement?.closest?.("input[type=text], input:not([type]), textarea");
+    if (!typing) return reload();
+    $("ver").innerHTML = `<button id="verGo" style="width:100%">Có bản mới — bấm để tải lại</button>`; $("verGo").onclick = reload; seen = k;
+  }, 3000);
+}

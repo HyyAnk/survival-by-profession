@@ -2,7 +2,7 @@
 // back from the street, a drive (often a car on it), a walk to the door, a hedge or low wall in front, a shed or garage,
 // a back yard with trees, a patio, sometimes a pool or beds; the middle of a deep block becomes allotments, a grove or a
 // shared green. Until `detached_house` is approved the house is an `@house` massing.
-import { scatterTrees, bench, greenBits } from './common.mjs';
+import { scatterTrees, bench, greenBits, canopyFree } from './common.mjs';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const STYLE = {   // parcel width, setback, depth
@@ -14,26 +14,51 @@ const STYLE = {   // parcel width, setback, depth
 export function houses(ctx) {
   const { R, occ, fronts } = ctx;
   const comp = ctx.compose([['suburb', 3], ['garden_city', 2], ['tight', 2]]), S = STYLE[comp];
-  ctx.treeSeeds = [R.seed(), R.seed(), R.seed()];   // a street keeps to three kinds of tree, not confetti
+  ctx.treeKinds = ctx.kinds(3);   // a street keeps to three species, not confetti (each tree still its own form)
   let parcels = 0;
-  for (const f of fronts) {
-    let t = 0.8 + R() * 1.5;
-    while (t < f.len - 9) {
-      const pw = Math.min(R.range(...S.pw), f.len - t - 0.5); if (pw < 10) break;
-      const at = (u, v) => [f.a[0] + f.ax[0] * (t + u) + f.nIn[0] * v, f.a[1] + f.ax[1] * (t + u) + f.nIn[1] * v];
-      const deep = ctx.rayDepth(at(pw / 2, 0.2), f.nIn);
-      let D = Math.min(R.range(...S.D), deep - 0.5), Q = null;
-      for (; D >= 18; D -= 2) { const q = rectQ(at, 0, pw, 2, D); if (occ.polyNoTaken(q)) { Q = q; break; } }
-      if (!Q) { t += 4; continue; }
-      parcel(ctx, f, at, pw, D, S);
-      occ.takePoly(rectQ(at, 0, pw, 0, D), 0);
-      parcels++;
-      t += pw;
-    }
-  }
+  // a close first: on a deep block a lane runs in from the longest front, houses on both sides face it (owner: no bare middles)
+  const f0 = [...fronts].sort((x, y) => y.len - x.len)[0];
+  if (f0 && f0.len > 60) parcels += laneClose(ctx, f0, S);
+  for (const f of fronts) parcels += row(ctx, f, S);
   // the middle of the block
-  commons(ctx);
+  commons(ctx, S);
   return comp + (parcels ? '' : ':no-parcels');
+}
+
+/** a row of parcels along front f (a street, or one side of a lane) */
+function row(ctx, f, S) {
+  const { R, occ } = ctx; let t = 0.8 + R() * 1.5, n = 0;
+  while (t < f.len - 9) {
+    const pw = Math.min(R.range(...S.pw), f.len - t - 0.5); if (pw < 10) break;
+    const at = (u, v) => [f.a[0] + f.ax[0] * (t + u) + f.nIn[0] * v, f.a[1] + f.ax[1] * (t + u) + f.nIn[1] * v];
+    const deep = ctx.rayDepth(at(pw / 2, 0.2), f.nIn);
+    let D = Math.min(R.range(...S.D), deep - 0.5), Q = null;
+    for (; D >= 18; D -= 2) { const q = rectQ(at, 0, pw, 2, D); if (occ.polyNoTaken(q)) { Q = q; break; } }
+    if (!Q) { t += 4; continue; }
+    parcel(ctx, f, at, pw, D, S);
+    occ.takePoly(rectQ(at, 0, pw, 0, D), 0);
+    n++; t += pw;
+  }
+  return n;
+}
+
+/** a lane in from the middle of front f, a turning circle at its end, a row of houses on each side facing the lane */
+function laneClose(ctx, f, S) {
+  const { R, occ } = ctx, m = [f.a[0] + f.ax[0] * f.len * (0.4 + R() * 0.2), f.a[1] + f.ax[1] * f.len * (0.4 + R() * 0.2)];
+  const deep = ctx.rayDepth([m[0] + f.nIn[0] * 0.5, m[1] + f.nIn[1] * 0.5], f.nIn);
+  if (deep < 85 || !R.chance(0.85)) return 0;
+  const Ll = Math.min(deep - 36, 160), lane = 5.5, P = (a, n) => [m[0] + f.nIn[0] * a + f.ax[0] * n, m[1] + f.nIn[1] * a + f.ax[1] * n];
+  const LQ = ctx.quad(P(Ll / 2, 0), f.nIn, Ll, lane);
+  if (!occ.polyNoTaken(LQ)) return 0;
+  ctx.patch('paving', P(Ll / 2 - 0.2, 0), f.nIn, Ll - 0.4, lane, { pattern: 'plain' });
+  ctx.patch('paving', P(Ll - 7, 0), f.nIn, 14, 14, { shape: 'round', pattern: 'plain', lift: 0.05 });   // the turning circle
+  occ.takePoly(LQ, 0.2); occ.takeDisc(P(Ll - 7, 0), 7.6);
+  let n = 0;
+  for (const s of [-1, 1]) {
+    const a = P(0.5, s * (lane / 2 + 0.3)), side = { a, ax: f.nIn, nIn: [f.ax[0] * s, f.ax[1] * s], len: Ll - 15 };
+    n += row(ctx, side, S);
+  }
+  return n;
 }
 
 /** world corners of the parcel rectangle u0..u1 × v0..v1 */
@@ -43,12 +68,16 @@ const mid = (at, u0, u1, v0, v1) => { const a = at((u0 + u1) / 2, (v0 + v1) / 2)
 function parcel(ctx, f, at, pw, D, S) {
   const { R, occ } = ctx, out = [-f.nIn[0], -f.nIn[1]], alongIn = f.nIn;
   const free = (q) => occ.polyFree(q), ok = (p) => occ.freeAt(p[0], p[1]);
-  const sb = R.range(...S.sb), driveRight = R.chance(0.5), dw = 3;
+  let sb = R.range(...S.sb); const driveRight = R.chance(0.5), dw = 3;
   // the house
   const form = R.weighted([['wide', 4], ['deep', 2], ['tall', 2], ['modern', 1]]);   // the ridge follows the long side
   let hw = form === 'deep' ? R.range(7.5, 9) : clamp(pw - R.range(4.5, 6.5), 8, 14), hd = form === 'deep' ? R.range(11, 14) : R.range(8, 10.5);
   let hp = null;
-  if (ctx.has('detached_house')) { hp = ctx.fit('detached_house', hw, Math.min(hd, D - sb - 6)); if (hp) { hw = hp.w; hd = hp.d; } }
+  if (ctx.has('detached_house')) {   // the real house model wherever it fits (a shallow parcel gets a shorter front garden)
+    const tryFit = (s) => { const dm = Math.min(Math.max(hd, 8), D - s - 5); return dm >= 8 && pw - 2 >= 8 ? ctx.fit('detached_house', clamp(Math.max(hw, 8), 8, Math.min(14, pw - 2)), dm) : null; };
+    hp = tryFit(sb); if (!hp && sb > 3) { hp = tryFit(3); if (hp) sb = 3; }
+    if (hp) { hw = hp.w; hd = hp.d; }
+  }
   const hu0 = driveRight ? 1.2 : pw - 1.2 - hw, hu1 = hu0 + hw;
   let built = false;
   for (const back of [0, 1.5, -1]) {
@@ -80,8 +109,8 @@ function parcel(ctx, f, at, pw, D, S) {
     occ.takePoly(rectQ(at, du - dw / 2, du + dw / 2, 0.3, dv1), 0.2);
   }
   const sv0 = Math.max(dv1, built.v1) + 0.6;   // behind the house line, at the end of the drive
-  if (R.chance(0.42) && sv0 + 6 < D - 1) {
-    const Q = rectQ(at, du - 1.9, du + 1.9, sv0, sv0 + 5.7);
+  if (R.chance(0.25) && sv0 + 5 < D - 1) {
+    const Q = rectQ(at, du - 1.5, du + 1.5, sv0, sv0 + 4.2);
     if (free(Q)) { ctx.mass('@shed', Q, R.range(2.7, 3.3), R.chance(0.5) ? 'gable' : 'flat', R.pick(['wall_b', 'wall_c', 'wood']), out); occ.takePoly(Q, 0.3); }
   }
   // a walk to the door
@@ -106,16 +135,17 @@ function parcel(ctx, f, at, pw, D, S) {
   const nt = yd > 6 ? R.int(1, 3) : yd > 3 ? 1 : 0;
   for (let i = 0; i < nt; i++) {
     const p = at(1.5 + R() * (pw - 3), yv0 + 2 + R() * Math.max(0.5, yd - 3));
-    if (ok(p)) { ctx.prop('tree', p, R() * 360, { scale: 0.8 + R() * 0.4, seed: R.pick(ctx.treeSeeds) }); occ.takeDisc(p, 2); }
+    if (canopyFree(occ, p, 1.8)) { ctx.prop('tree', p, R() * 360, { scale: 0.8 + R() * 0.4 }); occ.takeDisc(p, 2); }
   }
-  if (sb > 5 && R.chance(0.45)) { const p = at(driveRight ? 2.5 + R() * 3 : pw - 2.5 - R() * 3, sb * 0.45); if (ok(p)) { ctx.prop('tree', p, R() * 360, { scale: 0.75 + R() * 0.3, seed: ctx.treeSeeds[0] }); occ.takeDisc(p, 2); } }
+  if (sb > 5 && R.chance(0.45)) { const p = at(driveRight ? 2.5 + R() * 3 : pw - 2.5 - R() * 3, sb * 0.45); if (canopyFree(occ, p, 1.8)) { ctx.prop('tree', p, R() * 360, { scale: 0.75 + R() * 0.3, kind: ctx.treeKinds[0] }); occ.takeDisc(p, 2); } }
 }
 
-function commons(ctx) {
+function commons(ctx, S) {
   const { R, occ } = ctx; let last = null;
   for (let n = 0; n < 12; n++) {
     const rc = occ.maxRect({ minI: 5, minJ: 5 }); if (!rc) break;
-    const r = occ.rect(rc); occ.takeCells(rc);
+    const r = occ.rect(rc);
+    occ.takeCells(rc);
     const kind = R.weighted([['allotments', ctx.allot ? 0 : 2], ['green', 2], ['grove', 3], ['orchard', 2]].filter(([k, wt]) => wt && k !== last)); last = kind;
     if (kind === 'allotments') ctx.allot = true;   // one allotment field per lot
     if (kind === 'allotments') {          // rows of beds either side of a walk (rows across u or v), a shed
@@ -127,21 +157,38 @@ function commons(ctx) {
         for (let i = 0; i < rows; i++) if (R.chance(0.85)) ctx.patch(R.chance(0.2) ? 'lawn' : 'bed', P(ac, -LN / 2 + 1.4 + i * pitch), A, cw - 0.4, pitch * R.range(0.4, 0.6), {});
         if (c < cols - 1 || cols === 1) ctx.patch('path', P(cols === 1 ? -LA / 2 + 0.9 : ac + cw / 2 + 0.8, 0), N, LN - 1, 1.4, {});
       }
-      if (R.chance(0.5)) for (let t = 0; t < 3; t++) ctx.prop('tree', P(-LA / 2 + 1 + R() * (LA - 2), LN / 2 - 1), R() * 360, { scale: 0.7, seed: ctx.treeSeeds[0] });
+      if (R.chance(0.5)) for (let t = 0; t < 3; t++) ctx.prop('tree', P(-LA / 2 + 1 + R() * (LA - 2), LN / 2 - 1), R() * 360, { scale: 0.6 + R() * 0.25, kind: ctx.treeKinds[0] });
       const sq = ctx.quad(occ.world(r.u1 - 2.4, r.v1 - 2.4), occ.ax, 3, 2.4);
       ctx.mass('@shed', sq, 2.6, 'gable', 'wood', occ.nv);
     } else if (kind === 'green') {
       ctx.patch('lawn', r.c, occ.ax, r.w - 1, r.d - 1, {});
-      const nt = clamp(Math.floor((r.w * r.d) / 120), 1, 8);
-      for (let i = 0; i < nt; i++) ctx.prop('tree', occ.world(r.u0 + 2 + R() * (r.w - 4), r.v0 + 2 + R() * (r.d - 4)), R() * 360, { scale: 0.85 + R() * 0.4, seed: R.pick(ctx.treeSeeds) });
       bench(ctx, occ, occ.world(r.u0 + r.w / 2, r.v0 + 0.6), occ.nv);
+      if (r.w * r.d > 700) {   // a big green is a neighbourhood green: a walk across, a playground or picnic spot, tree clumps (never a bare lawn)
+        const along = r.w >= r.d, A = along ? occ.ax : occ.nv, L = along ? r.w : r.d;
+        ctx.patch('path', r.c, A, L - 2, 1.8, { lift: 0.13 });
+        const pc = occ.world(r.u0 + r.w * R.range(0.3, 0.7), r.v0 + r.d * (R.chance(0.5) ? 0.27 : 0.73));
+        const piece = R.weighted([['playground', 3], ['picnic', 2], ['gazebo', 1]]), sz = clamp(Math.min(r.w, r.d) * 0.4, 6, 14);
+        ctx.piece('park_kit', piece, pc, ctx.rotOf(occ.nv), { size: sz });
+        const nc = clamp(Math.floor((r.w * r.d) / 900), 1, 5);
+        for (let i = 0; i < nc; i++) {
+          const cc = occ.world(r.u0 + 4 + R() * (r.w - 8), r.v0 + 4 + R() * (r.d - 8));
+          if (Math.hypot(cc[0] - pc[0], cc[1] - pc[1]) < sz / 2 + 6) continue;
+          const m = R.int(3, 7), kind = R.pick(ctx.treeKinds);
+          for (let t = 0; t < m; t++) { const a = R() * Math.PI * 2, rr = Math.sqrt(R()) * 6; ctx.prop('tree', [cc[0] + Math.cos(a) * rr, cc[1] + Math.sin(a) * rr], R() * 360, { scale: 0.85 + R() * 0.4, kind }); }
+        }
+      } else {
+        const nt = clamp(Math.floor((r.w * r.d) / 120), 1, 6);
+        for (let i = 0; i < nt; i++) ctx.prop('tree', occ.world(r.u0 + 2 + R() * (r.w - 4), r.v0 + 2 + R() * (r.d - 4)), R() * 360, { scale: 0.85 + R() * 0.4 });
+      }
     } else if (kind === 'orchard') {      // fruit trees in rows, one kind
-      const st = R.range(4.5, 6), seed = R.seed(), nu = Math.floor((r.w - 2) / st), nv = Math.floor((r.d - 2) / st);
-      for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) ctx.prop('tree', occ.world((r.u0 + r.u1) / 2 - (nu * st) / 2 + i * st, (r.v0 + r.v1) / 2 - (nv * st) / 2 + j * st), R() * 360, { seed, scale: 0.75 });
+      // loose rows (hand-planted: a little off line, a gap where one died, young and old trees) — never a stamped grid
+      const st = R.range(4.5, 6), kind = R.pick(['round', 'blossom', 'round']), nu = Math.floor((r.w - 2) / st), nv = Math.floor((r.d - 2) / st);
+      for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) if (!R.chance(0.14)) ctx.prop('tree', occ.world((r.u0 + r.u1) / 2 - (nu * st) / 2 + i * st + (R() - 0.5) * 1.2, (r.v0 + r.v1) / 2 - (nv * st) / 2 + j * st + (R() - 0.5) * 1.2), R() * 360, { kind, scale: 0.55 + R() * 0.3 });
     } else {
       const nt = clamp(Math.floor((r.w * r.d) / 45), 2, 30);
-      for (let i = 0; i < nt; i++) ctx.prop('tree', occ.world(r.u0 + 1.5 + R() * (r.w - 3), r.v0 + 1.5 + R() * (r.d - 3)), R() * 360, { scale: 0.8 + R() * 0.5, seed: R.pick(ctx.treeSeeds) });
+      for (let i = 0; i < nt; i++) ctx.prop('tree', occ.world(r.u0 + 1.5 + R() * (r.w - 3), r.v0 + 1.5 + R() * (r.d - 3)), R() * 360, { scale: 0.8 + R() * 0.5 });
     }
   }
   greenBits(ctx, occ);
 }
+

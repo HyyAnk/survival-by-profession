@@ -66,7 +66,8 @@ export function placeOfBar(front, barText) {
 /** Checks the places and needs of a parsed script. Returns { used, warnings, places, needs }. */
 export function checkPlaces(front, lines) {
   const map = [].concat(front.building_map || []).filter((b) => b && typeof b === "object");
-  const used = !!(front.home_city || front.needs || map.some((b) => b.site || b.new));
+  // H3 scripts (the only method since 2026-12-10) always carry places; older scripts only once they use the keys
+  const used = /^h3$/i.test(String(front.production_method || "")) || !!(front.home_city || front.needs || map.some((b) => b.site || b.new));
   const out = { used, warnings: [], places: [], needs: [] };
   if (!used) return out;
   const W = (m) => out.warnings.push(m);

@@ -5,6 +5,16 @@ your job when the world breaks?". Scripts are written and locked on Google Drive
 folder turns a locked script into a finished video with HyperFrames.
 
 The user writes in Vietnamese; answer in Vietnamese. Scripts and on-screen text are English.
+## H3 ONLY from 2026-12-10 (owner: "tất cả mọi công việc sẽ sử dụng và áp dụng cho H3, tôi sẽ ngừng sử dụng H2")
+
+Every new story and all new work (scripts, rules, tools, engine, owner rules) is **H3**, the 3-D three.js method (`docs/h3-architecture.md`,
+`channel/h3/`, World Atlas + City Kit). H2 is stopped: no new H2 episode, no H2 engine pass; ingest STOPs on a new `production_method: H2`
+script (`--legacy-h2` only to re-ingest / patch a finished H2 episode). Ids continue the channel numbering as `H3-E###` (first **H3-E047**),
+Drive `02_Episodes/H3/`, tracker tab "Episodes H3"; venues and survival rules are Free again for H3 (anti-repeat counts within H3 only).
+Owner rules written for H2 (looks, no beard, no belly, fights, one place = one take, calm camera, dialogue, voice first…) carry over to H3.
+Script side: the script ↔ H3 bridge `docs/script-h3-bridge.md` (dialogue lines, atlas places + needs, continuity; Writing Rules v6.6).
+`run.mjs` runs only ingest / status / voice for H3 so far: the first H3 story is also the pilot (bridge S4). The H2 sections below stay
+only for maintaining finished H2 episodes.
 
 ## ONE VIDEO per story (Drive README 2026-10-19 — supersedes the two-video system below)
 
@@ -55,7 +65,7 @@ details on clothing — story text goes on a background or prop. Ingest warns on
 `jacket` (length jacket|coat; also cardigans), `backpack`, `hand_can`, facewear `beard`, plain `fire_helmet` (shield/badge
 only if explicitly set — never for H2 v5). Hair not in the look = no hair.
 
-## Build method: H2 only (owner 2026-11-06: H1 and the H3 trailer are not used)
+## Build method H2 (LEGACY since 2026-12-10 — finished H2 episodes only; owner 2026-11-06: H1 and the H3 trailer are not used)
 
 Every episode is H2, the puppet-animation method (style of `ref & docs/references video 2`): AI paints EMPTY plates only; the
 cast are code-drawn SVG stick figures (style v4.1) rigged with joints, animated over the plates, with occluders cut from the plate,

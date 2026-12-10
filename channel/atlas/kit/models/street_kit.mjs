@@ -13,14 +13,17 @@ export const meta = {
   serves: [],
   zones: ['downtown', 'commercial', 'residential_dense', 'residential', 'industrial', 'port'],
   pieces: ['tree', 'car', 'lamp', 'bench', 'bin', 'hydrant', 'bus_stop', 'cafe_set', 'planter', 'mailbox', 'bollards', 'crates', 'bike_rack', 'newsstand'],
-  footprint: [8, 5],
-  params: { piece: { any: 'pieces' } },
+  footprint: [9, 9],   // a spreading tree (form 2) is up to ~8.5 m across
+  params: { piece: { any: 'pieces' }, form: { min: 0, max: 6, step: 1 } },
   defaults: { piece: 'tree', seed: 1 },
   anchors: [],
   signs: [],
   samples: [
     { name: 'parked car', piece: 'car', seed: 7 },
     { name: 'tree', piece: 'tree', seed: 3 },
+    ...[0, 1, 2, 3, 4, 5, 6].map((form) => ({ name: `tree form ${form}`, piece: 'tree', seed: 11 + form, form, kind: 'round' })),
+    ...[0, 3, 5].map((form) => ({ name: `conifer form ${form}`, piece: 'tree', seed: 21 + form, form, kind: 'conifer' })),
+    { name: 'twin palm', piece: 'tree', seed: 31, form: 4, kind: 'palm' },
     { name: 'bus stop', piece: 'bus_stop', seed: 2 },
     { name: 'café tables', piece: 'cafe_set', seed: 5 },
     { name: 'street lamp', piece: 'lamp', seed: 4 },
@@ -30,23 +33,29 @@ export const meta = {
 };
 
 const CAR = ['car_1', 'car_2', 'car_3', 'car_3', 'car_4', 'car_4', 'car_5', 'car_6', 'car_7', 'car_7', 'car_8', 'car_9', 'car_10', 'car_11'];
-const TREES = {                                          // which trees line the streets of which city
+export const TREES = {                                   // which trees line the streets of which city (W5 parks pick from it too)
   any: ['round', 'round', 'plane', 'tall', 'conifer', 'birch', 'umbrella', 'blossom'],
   ALD: ['conifer', 'conifer', 'round', 'birch', 'birch', 'tall'], THW: ['conifer', 'conifer', 'conifer', 'round', 'birch', 'plane'],
   SLT: ['palm', 'palm', 'palm', 'umbrella', 'round', 'tall'], BEL: ['round', 'plane', 'plane', 'tall', 'umbrella', 'blossom'],
   IRV: ['round', 'plane', 'tall', 'birch'], KES: ['tall', 'tall', 'round', 'plane', 'birch'],
 };
+export const TREE_KINDS = ['round', 'plane', 'tall', 'conifer', 'birch', 'umbrella', 'blossom', 'palm'];   // p.kind; p.form 0–6 = its seven forms
 const O = { solid: false };
 
 export function build(k, p) {
   const piece = p.piece;
 
   if (piece === 'tree') {
-    // species by city, then size, lean and shape by seed. ONE leaf colour per tree (owner 2026-12-09: never green and
-    // pink clumps on one tree); the only second tone is the darker shade of that same leaf, underneath, for depth.
-    const kind = k.pick(TREES[p.city] || TREES.any, 'tree'), s = (0.8 + k.rng() * 0.55) * (p.scale || 1), near = k.lod === 0, det = near ? 1 : 0;   // p.scale: smaller trees for tight places
+    // species by city (or p.kind), then ONE OF SEVEN FORMS per species (p.form 0–6, else by seed — owner 2026-12-10: "6–7
+    // forms per kind so the trees never look copied"), then size, lean and detail by seed. ONE leaf colour per tree (owner
+    // 2026-12-09: never green and pink clumps on one tree); the only second tone is the darker shade of that same leaf,
+    // underneath, for depth.
+    const kind = TREE_KINDS.includes(p.kind) ? p.kind : k.pick(TREES[p.city] || TREES.any, 'tree');
+    const form = Number.isInteger(p.form) ? ((p.form % 7) + 7) % 7 : k.int(0, 6, 'form');
+    const s = (0.8 + k.rng() * 0.55) * (p.scale || 1) * (form === 6 ? 0.68 : 1), near = k.lod === 0, det = near ? 1 : 0;   // p.scale: smaller trees for tight places
     const autumn = k.chance(0.12), leaf = kind === 'blossom' ? 'blossom' : kind === 'conifer' ? k.pick(['leaf_dark', 'leaf_dark', 'leaf_b']) : kind === 'palm' ? 'leaf_b' : autumn ? k.pick(['leaf_gold', 'leaf_red']) : k.pick(['leaf_a', 'leaf_b', 'leaf_c']);
-    const under = leaf + '_dk', lean = [(k.rng() - 0.5) * 0.6, 0, (k.rng() - 0.5) * 0.6], n = k.int(5, 8), a0 = k.rng() * 6.28, rr = Array.from({ length: 40 }, () => k.rng());
+    const under = leaf + '_dk', a0 = k.rng() * 6.28, rr = Array.from({ length: 48 }, () => k.rng());
+    const lean = [(k.rng() - 0.5) * 0.6, 0, (k.rng() - 0.5) * 0.6];
     if (k.chance(0.7) && near && !p.scale) {              // a pit in the pavement with a kerb, not in a lawn
       k.box([0, 0, 0], [1.4, 0.04, 1.4], 'soil', { lod: 0, ...O, name: 'tree pit' });
       for (const z of [-1, 1]) k.box([0, 0, z * 0.76], [1.64, 0.07, 0.12], 'concrete', { lod: 0, ...O });
@@ -54,53 +63,123 @@ export function build(k, p) {
     }
 
     if (kind === 'conifer') {
-      const th = 1.8 * s, tiers = k.int(5, 7), step = 0.86 * s;
-      k.limb([0, 0, 0], [0, th + 1.0, 0], 0.2 * s, 'trunk', { rEnd: 0.13 * s, seg: near ? 8 : 5, lod: 1 });
+      // 0 cone · 1 narrow spire · 2 broad squat · 3 pine (bare trunk, crown high) · 4 ragged (uneven tiers) · 5 column
+      // (cypress, round top) · 6 young
+      const C = [[1, 1, 1, 0, 0], [0.62, 1.1, 1.15, 0, 0], [1.3, 0.8, 0.75, 0, 0], [0.85, 1.9, 0.8, 0, 0], [1, 1, 1, 0.4, 0.22], [0.5, 1.1, 0.95, 0, 0], [0.8, 0.7, 0.9, 0.1, 0]][form];
+      const [rM, thM, stM, jit, off] = C, th = 1.8 * s * thM, tiers = form === 5 ? k.int(6, 8) : form === 3 ? k.int(3, 4) : k.int(5, 7), step = 0.86 * s * stM;
+      const lx = form === 4 ? lean[0] * 2 : 0, lz = form === 4 ? lean[2] * 2 : 0;
+      k.limb([0, 0, 0], [lx, th + 1.0, lz], 0.2 * s, 'trunk', { rEnd: 0.13 * s, seg: near ? 8 : 5, lod: 1 });
       if (near) k.limb([0, 0, 0], [0, 0.35, 0], 0.3 * s, 'trunk', { rEnd: 0.2 * s, seg: 8, lod: 0, caps: false });
       for (let i = 0; i < tiers; i++) {
-        const f = 1 - i / (tiers + 0.4), r = (1.55 * f + 0.22 + (rr[i] - 0.5) * 0.14) * s, y = th + i * step;
-        k.cyl([0, y, 0], r, 1.5 * s, leaf, { lod: i === 0 ? 2 : 1, seg: i === 0 ? 6 : near ? 10 : 6, rTop: i === tiers - 1 ? 0.04 : r * 0.32, rotY: i * 17 });
-        if (near) k.cyl([0, y - 0.22 * s, 0], r * 0.5, 0.22 * s, under, { lod: 0, seg: 10, rTop: r * 0.985, rotY: i * 17 });   // the shaded underside of each tier
+        const f = form === 5 ? 1 - (i / tiers) * 0.35 : 1 - i / (tiers + 0.4), r = (1.55 * f + 0.22 + (rr[i] - 0.5) * (0.14 + jit)) * s * rM, t = (i + 1) / tiers;
+        const y = th + i * step * (1 + (rr[i + 10] - 0.5) * jit), ox = lx * t + (rr[i + 20] - 0.5) * off * s * 2, oz = lz * t + (rr[i + 30] - 0.5) * off * s * 2;
+        const rTop = form === 5 ? (i === tiers - 1 ? r * 0.5 : r * 0.92) : i === tiers - 1 ? 0.04 : r * 0.32;
+        k.cyl([ox, y, oz], r, 1.5 * s * stM, leaf, { lod: i === 0 ? 2 : 1, seg: i === 0 ? 6 : near ? 10 : 6, rTop, rotY: i * 17 + a0 * 30 });
+        if (near) k.cyl([ox, y - 0.22 * s, oz], r * 0.5, 0.22 * s, under, { lod: 0, seg: 10, rTop: r * 0.985, rotY: i * 17 + a0 * 30 });   // the shaded underside of each tier
       }
+      if (form === 5) k.ball([lx, th + tiers * step * stM * 0.98 + 0.5 * s, lz], 0.55 * s * rM * 1.6, leaf, { lod: 1, squash: [1, 0.8, 1] });   // the round top of a column
       return;
     }
     if (kind === 'palm') {
-      const h = (5.0 + rr[0] * 2.5) * s, m1 = [lean[0] * 1.2, h * 0.36, lean[2] * 1.2], m2 = [lean[0] * 1.9 + 0.2, h * 0.72, lean[2] * 1.9], top = [lean[0] * 1.5 + 0.55, h, lean[2] * 1.5];
-      const sg = near ? 8 : 5;
-      k.limb([0, 0, 0], m1, 0.22 * s, 'trunk', { rEnd: 0.18 * s, seg: sg, lod: 1 }); k.limb(m1, m2, 0.18 * s, 'trunk', { rEnd: 0.15 * s, seg: sg, lod: 1 }); k.limb(m2, top, 0.15 * s, 'trunk', { rEnd: 0.13 * s, seg: sg, lod: 1 });
-      if (near) { k.limb([0, 0, 0], [m1[0] * 0.08, 0.4, m1[2] * 0.08], 0.34 * s, 'trunk', { rEnd: 0.22 * s, seg: 8, lod: 0, caps: false }); for (let i = 1; i < 6; i++) { const t = i / 6, q = [m1[0] * t * 2.2, h * t * 0.8, m1[2] * t * 2.2]; k.limb([q[0], q[1], q[2]], [q[0], q[1] + 0.07, q[2]], 0.215 * s, 'trunk_dk', { seg: 8, lod: 0, caps: false }); } }
-      k.ball([top[0], top[1] + 0.1, top[2]], 0.8 * s, leaf, { lod: 2, squash: [1.6, 0.5, 1.6] });
-      const nf = near ? 6 : 4;
-      for (let i = 0; i < nf; i++) k.profile(top, [[0.1, 0.1], [0.85 * s, 0.7], [1.85 * s, 0.65], [2.6 * s, -0.1], [2.45 * s, -0.2], [0.85 * s, 0.38]], 0.5, leaf, { lod: 1, rotY: (i / nf) * 360 + a0 * 57 });           // upper fronds
-      for (let i = 0; i < nf; i++) k.profile(top, [[0.1, 0.0], [0.95 * s, 0.25], [1.8 * s, -0.25], [2.3 * s, -1.2], [2.15 * s, -1.25], [0.95 * s, -0.05]], 0.55, i % 2 ? leaf : under, { lod: near ? 0 : 1, rotY: ((i + 0.5) / nf) * 360 + a0 * 57 });   // lower, drooping fronds
-      if (near) for (let i = 0; i < 4; i++) k.ball([top[0] + Math.cos(i * 1.6) * 0.24, top[1] - 0.28, top[2] + Math.sin(i * 1.6) * 0.24], 0.15, 'trunk', { lod: 0 });
+      // 0 straight · 1 curved · 2 tall + thin · 3 short + stout · 4 twin (two trunks from one foot) · 5 drooping · 6 young
+      const P = [[1, 1, 1, 1], [1, 2.6, 1, 1], [1.35, 0.8, 0.8, 0.9], [0.62, 0.7, 1.35, 1.1], [0.9, 1.6, 0.9, 0.85], [1, 1.2, 1, 1], [0.45, 0.5, 1.1, 0.95]][form];
+      const [hM, lM, tM, fM] = P, droop = form === 5 ? 0.9 : 0, sg = near ? 8 : 5, nf = near ? 6 : form === 4 ? 3 : 4;   // twin: fewer fronds at mid (budget)
+      const one = (h, ld, tr, rot, lod2) => {
+        const L = [ld[0] * lM, 0, ld[2] * lM], m1 = [L[0] * 1.2, h * 0.36, L[2] * 1.2], m2 = [L[0] * 1.9 + 0.2, h * 0.72, L[2] * 1.9], top = [L[0] * 1.5 + 0.55, h, L[2] * 1.5];
+        k.limb([0, 0, 0], m1, 0.22 * s * tr, 'trunk', { rEnd: 0.18 * s * tr, seg: sg, lod: 1 }); k.limb(m1, m2, 0.18 * s * tr, 'trunk', { rEnd: 0.15 * s * tr, seg: sg, lod: 1 }); k.limb(m2, top, 0.15 * s * tr, 'trunk', { rEnd: 0.13 * s * tr, seg: sg, lod: 1 });
+        if (near) { k.limb([0, 0, 0], [m1[0] * 0.08, 0.4, m1[2] * 0.08], 0.34 * s * tr, 'trunk', { rEnd: 0.22 * s * tr, seg: 8, lod: 0, caps: false }); for (let i = 1; i < 6; i++) { const t = i / 6, q = [m1[0] * t * 2.2, h * t * 0.8, m1[2] * t * 2.2]; k.limb([q[0], q[1], q[2]], [q[0], q[1] + 0.07, q[2]], 0.215 * s * tr, 'trunk_dk', { seg: 8, lod: 0, caps: false }); } }
+        k.ball([top[0], top[1] + 0.1, top[2]], 0.8 * s * fM, leaf, { lod: lod2 ? 2 : 1, squash: [1.6, 0.5, 1.6] });
+        const f = s * fM;
+        for (let i = 0; i < nf; i++) k.profile(top, [[0.1, 0.1], [0.85 * f, 0.7 - droop * 0.5], [1.85 * f, 0.65 - droop], [2.6 * f, -0.1 - droop * 1.4], [2.45 * f, -0.2 - droop * 1.4], [0.85 * f, 0.38 - droop * 0.4]], 0.5, leaf, { lod: 1, rotY: (i / nf) * 360 + rot });           // upper fronds
+        for (let i = 0; i < nf; i++) k.profile(top, [[0.1, 0.0], [0.95 * f, 0.25 - droop * 0.4], [1.8 * f, -0.25 - droop], [2.3 * f, -1.2 - droop], [2.15 * f, -1.25 - droop], [0.95 * f, -0.05 - droop * 0.4]], 0.55, i % 2 ? leaf : under, { lod: near || form === 4 ? 0 : 1, rotY: ((i + 0.5) / nf) * 360 + rot });   // lower, drooping fronds
+        if (near) for (let i = 0; i < 4; i++) k.ball([top[0] + Math.cos(i * 1.6) * 0.24, top[1] - 0.28, top[2] + Math.sin(i * 1.6) * 0.24], 0.15, 'trunk', { lod: 0 });
+      };
+      const h = (5.0 + rr[0] * 2.5) * s * hM;
+      one(h, lean, tM, a0 * 57, true);
+      if (form === 4) one(h * (0.7 + rr[1] * 0.15), [-lean[0] - 0.35, 0, -lean[2] + 0.25], tM * 0.85, a0 * 57 + 30, false);
       return;
     }
 
-    // broadleaf trees: a bending trunk, forks, a crown of many leaf clumps with small tufts on its surface
-    const birch = kind === 'birch', bark = birch ? 'bark_light' : 'trunk', th = (kind === 'plane' || kind === 'umbrella' ? 3.3 : birch ? 3.5 : kind === 'tall' ? 1.9 : 2.6) * s * (0.9 + rr[1] * 0.3);
-    const R = (kind === 'tall' ? 1.15 : birch ? 1.05 : kind === 'umbrella' ? 2.2 : 1.8) * s, top = [lean[0], th, lean[2]], knee = [lean[0] * 0.75 + (rr[2] - 0.5) * 0.25, th * 0.52, lean[2] * 0.75 + (rr[3] - 0.5) * 0.25];
-    const tr = (birch ? 0.11 : 0.22) * s, sg = near ? 8 : 5;
-    k.limb([0, 0, 0], knee, tr, bark, { rEnd: tr * 0.8, seg: sg, lod: 1 }); k.limb(knee, top, tr * 0.8, bark, { rEnd: tr * 0.6, seg: sg, lod: 1 });
-    if (near && !birch) k.limb([0, 0, 0], [knee[0] * 0.1, 0.42, knee[2] * 0.1], tr * 1.6, bark, { rEnd: tr, seg: 8, lod: 0, caps: false });   // root flare
-    if (near && birch) for (let i = 0; i < 5; i++) { const t = 0.15 + i * 0.17, q = [knee[0] * t * 1.9, th * t, knee[2] * t * 1.9]; k.limb(q, [q[0], q[1] + 0.06 + rr[i] * 0.05, q[2]], tr * (1.02 - t * 0.3), 'trunk_dk', { seg: 8, lod: 0, caps: false }); }   // dark marks on white bark
-    const sq = kind === 'tall' ? [0.72, 1.7, 0.72] : kind === 'umbrella' ? [1.25, 0.5, 1.25] : kind === 'plane' ? [1.15, 0.75, 1.15] : [1, 0.88, 1];
-    const csq = kind === 'tall' ? [0.8, 1.3, 0.8] : kind === 'umbrella' ? [1.2, 0.6, 1.2] : [1, 0.85, 1], cy = th + R * sq[1] * 0.72;
-    k.ball([top[0], cy, top[2]], R, leaf, { lod: 2, detail: det, squash: sq });
-    for (let i = 0; i < n; i++) {                         // the clumps that make the outline bumpy
-      const a = a0 + (i / n) * 6.283 + rr[i + 4] * 0.5, off = R * (kind === 'tall' ? 0.3 : 0.74), cr = R * (0.44 + rr[i + 12] * 0.26);
-      const c = [top[0] + Math.cos(a) * off * sq[0], cy + (rr[i + 20] - 0.4) * R * sq[1] * (kind === 'tall' ? 1.5 : 0.95), top[2] + Math.sin(a) * off * sq[2]];
-      k.ball(c, cr, leaf, { lod: 1, detail: i < 6 ? det : 0, squash: csq });
-      if (near && i < 3 && kind !== 'tall') k.limb([top[0] * 0.85 + knee[0] * 0.15, th * 0.86, top[2] * 0.85 + knee[2] * 0.15], [c[0] * 0.75 + top[0] * 0.25, c[1] - cr * 0.3, c[2] * 0.75 + top[2] * 0.25], tr * 0.42, bark, { rEnd: tr * 0.22, seg: 5, lod: 0, caps: false });   // a fork into the crown
+    // broadleaf trees: a bending trunk (or several), forks, one or more crown lobes, each of leaf clumps with small tufts.
+    // Forms: 0 dome · 1 oval (tall, narrow) · 2 spreading (two lobes side by side on a fork) · 3 multi-stem (2–3 trunks
+    // from one foot) · 4 windswept (strong lean, crown blown to one side) · 5 cloud tiers (lobes stacked up the trunk) · 6 young
+    const birch = kind === 'birch', bark = birch ? 'bark_light' : 'trunk', tallK = kind === 'tall', sg = near ? 8 : 5;
+    const FM = [[1, 1, [1, 1, 1]], [1.15, 0.86, [0.8, 1.38, 0.8]], [0.86, 0.8, [1.08, 0.82, 1.08]], [0.92, 0.7, [1, 0.95, 1]], [0.95, 0.95, [1.12, 0.78, 0.92]], [1.05, 0.62, [1, 0.9, 1]], [0.85, 0.72, [0.92, 1.08, 0.92]]][form];
+    const th = (kind === 'plane' || kind === 'umbrella' ? 3.3 : birch ? 3.5 : tallK ? 1.9 : 2.6) * s * (0.9 + rr[1] * 0.3) * FM[0];
+    const R0 = (tallK ? 1.15 : birch ? 1.05 : kind === 'umbrella' ? 2.2 : 1.8) * s * FM[1], tr = (birch ? 0.11 : 0.22) * s * (form === 6 ? 0.7 : 1);
+    const sqK = tallK ? [0.72, 1.7, 0.72] : kind === 'umbrella' ? [1.25, 0.5, 1.25] : kind === 'plane' ? [1.15, 0.75, 1.15] : [1, 0.88, 1], sq = sqK.map((v, j) => v * FM[2][j]);
+    const csq = tallK ? [0.8, 1.3, 0.8] : kind === 'umbrella' ? [1.2, 0.6, 1.2] : [1, 0.85, 1];
+    const wl = form === 4 ? 2.4 : form === 6 ? 0.5 : 1, L = [lean[0] * wl, 0, lean[2] * wl];
+    if (form === 4) { const l = Math.hypot(L[0], L[2]) || 1, m = 0.9 * s; L[0] = (L[0] / l) * m; L[2] = (L[2] / l) * m; }   // windswept: a clear lean, one way
+    const lobes = [];   // { c: crown centre, R, sq, base: where its branch leaves the trunk }
+    const stem = (base, topP, r0) => {                    // a trunk from base to top with a knee
+      const knee = [base[0] + (topP[0] - base[0]) * 0.75 + (rr[2] - 0.5) * 0.25, base[1] + (topP[1] - base[1]) * 0.52, base[2] + (topP[2] - base[2]) * 0.75 + (rr[3] - 0.5) * 0.25];
+      k.limb(base, knee, r0, bark, { rEnd: r0 * 0.8, seg: sg, lod: 1 }); k.limb(knee, topP, r0 * 0.8, bark, { rEnd: r0 * 0.6, seg: sg, lod: 1 });
+      return knee;
+    };
+    const top = [L[0], th, L[2]];
+    if (form === 3) {                                     // multi-stem: 2–3 trunks splay from the foot, a crown on each
+      const ns = rr[4] < 0.5 ? 2 : 3;
+      for (let i = 0; i < ns; i++) {
+        const a = a0 + (i / ns) * 6.283 + (rr[5 + i] - 0.5) * 0.6, d = R0 * (0.55 + rr[8 + i] * 0.3), h = th * (0.85 + rr[11 + i] * 0.3);
+        const t = [Math.cos(a) * d + L[0], h, Math.sin(a) * d + L[2]], r = tr * (0.75 - i * 0.08);
+        k.limb([Math.cos(a) * 0.12, 0, Math.sin(a) * 0.12], t, r, bark, { rEnd: r * 0.6, seg: sg, lod: 1 });
+        lobes.push({ c: [t[0], h + R0 * sq[1] * 0.6, t[2]], R: R0 * (0.95 - i * 0.08), base: t });
+      }
+    } else if (form === 2) {                              // spreading: the trunk forks into two wide lobes
+      stem([0, 0, 0], top, tr);
+      for (const side of [0, 1]) {
+        const a = a0 + side * Math.PI + (rr[5 + side] - 0.5) * 0.7, d = R0 * (0.75 + rr[7 + side] * 0.25), Rl = R0 * (side ? 0.82 + rr[9] * 0.15 : 1);
+        lobes.push({ c: [top[0] + Math.cos(a) * d, th + Rl * sq[1] * (0.55 + rr[10 + side] * 0.3), top[2] + Math.sin(a) * d], R: Rl, base: top });
+      }
+    } else if (form === 5) {                              // cloud tiers: a taller trunk, lobes stacked and stepped sideways
+      const nl = tallK ? 2 : 3, hi = [L[0], th + R0 * 1.6 * (nl - 1) * sq[1], L[2]];
+      stem([0, 0, 0], hi, tr);
+      for (let i = 0; i < nl; i++) {
+        const t = nl === 1 ? 1 : i / (nl - 1), a = a0 + i * 2.4, d = i === nl - 1 ? 0 : R0 * (0.55 + rr[5 + i] * 0.3), Rl = R0 * (1.15 - t * 0.35);
+        const y = th + t * (hi[1] - th), b = [L[0] * (y / hi[1]), y, L[2] * (y / hi[1])];
+        lobes.push({ c: [b[0] + Math.cos(a) * d, y + Rl * sq[1] * 0.35, b[2] + Math.sin(a) * d], R: Rl, base: b });
+      }
+    } else {                                              // one crown: dome, oval, windswept, young
+      stem([0, 0, 0], top, tr);
+      const push = form === 4 ? 0.45 : 0, l = Math.hypot(L[0], L[2]) || 1;
+      lobes.push({ c: [top[0] + (L[0] / l) * R0 * push, th + R0 * sq[1] * 0.72, top[2] + (L[2] / l) * R0 * push], R: R0, base: top });
     }
-    for (let i = 0; i < 3; i++) {                         // the shaded underside: the same leaf, one tone darker
-      const a = a0 + 1 + i * 2.09;
-      k.ball([top[0] + Math.cos(a) * R * 0.42 * sq[0], cy - R * sq[1] * (kind === 'tall' ? 0.75 : 0.5), top[2] + Math.sin(a) * R * 0.42 * sq[2]], R * 0.52, under, { lod: 1, detail: 0, squash: [csq[0], csq[1] * 0.8, csq[2]] });
+    if (near && !birch && form !== 3) k.limb([0, 0, 0], [L[0] * 0.08, 0.42, L[2] * 0.08], tr * 1.6, bark, { rEnd: tr, seg: 8, lod: 0, caps: false });   // root flare
+    if (near && birch) for (let i = 0; i < 5; i++) { const t = 0.15 + i * 0.17, q = [L[0] * t, th * t, L[2] * t]; k.limb(q, [q[0], q[1] + 0.06 + rr[i] * 0.05, q[2]], tr * (1.02 - t * 0.3), 'trunk_dk', { seg: 8, lod: 0, caps: false }); }   // dark marks on white bark
+
+    // far: one ball round all lobes (the 20-face budget); mid + near: a ball per lobe
+    const many = lobes.length > 1;
+    if (many) {
+      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      for (const q of lobes) for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], q.c[j] - q.R * sq[j]); hi[j] = Math.max(hi[j], q.c[j] + q.R * sq[j]); }
+      const hr = Math.max((hi[0] - lo[0]) / 2, (hi[2] - lo[2]) / 2), hy = (hi[1] - lo[1]) / 2;
+      k.ball([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2], hr * 0.92, leaf, { lodOnly: 2, squash: [1, hy / hr, 1] });
     }
-    if (near) for (let i = 0; i < 6; i++) {               // small round tufts sitting on the surface
-      const a = a0 + i * 2.4, e = (rr[i + 28] - 0.25) * 1.3, ce = Math.cos(e);
-      k.ball([top[0] + Math.cos(a) * ce * R * sq[0] * 0.98, cy + Math.sin(e) * R * sq[1] * 0.98, top[2] + Math.sin(a) * ce * R * sq[2] * 0.98], R * (0.22 + rr[(i + 7) % 40] * 0.12), leaf, { lod: 0, detail: 1, squash: csq });
-    }
+    const n = form === 6 ? k.int(3, 4) : k.int(5, 8), sumR = lobes.reduce((a, q) => a + q.R * q.R, 0);
+    let ci = 0, ui = 0;
+    lobes.forEach((q, li) => {
+      const { c: cc, R } = q;
+      k.ball(cc, R, leaf, { lod: many ? 1 : 2, detail: li === 0 ? det : 0, squash: sq });
+      const nl = Math.max(2, Math.round((n * (R * R)) / sumR) - (many ? 1 : 0));
+      for (let i = 0; i < nl; i++, ci++) {                // the clumps that make the outline bumpy
+        const a = a0 + li * 1.3 + (i / nl) * 6.283 + rr[(ci + 4) % 48] * 0.5, off = R * (tallK ? 0.3 : 0.74), cr = R * (0.44 + rr[(ci + 12) % 48] * 0.26) * (form === 6 ? 0.85 : 1);
+        const c = [cc[0] + Math.cos(a) * off * sq[0], cc[1] + (rr[(ci + 20) % 48] - 0.4) * R * sq[1] * (tallK ? 1.5 : 0.95), cc[2] + Math.sin(a) * off * sq[2]];
+        if (form === 4 && Math.cos(a - Math.atan2(L[2], L[0])) < -0.55) continue;   // windswept: the windward side is bare
+        k.ball(c, cr, leaf, { lod: 1, detail: ci < 6 && li === 0 ? det : 0, squash: csq });
+        if (near && i < (many ? 1 : 3) && !tallK) k.limb([q.base[0] * 0.85 + L[0] * 0.15, q.base[1] * 0.86, q.base[2] * 0.85 + L[2] * 0.15], [c[0] * 0.75 + q.base[0] * 0.25, c[1] - cr * 0.3, c[2] * 0.75 + q.base[2] * 0.25], tr * 0.42, bark, { rEnd: tr * 0.22, seg: 5, lod: 0, caps: false });   // a fork into the crown
+      }
+      if (many && near) k.limb(q.base, [cc[0], cc[1] - R * sq[1] * 0.4, cc[2]], tr * 0.5, bark, { rEnd: tr * 0.3, seg: 5, lod: 0, caps: false });   // the bough up into this lobe
+      const nu = many ? (li < 2 ? 1 : 0) : 3;
+      for (let i = 0; i < nu; i++, ui++) {                // the shaded underside: the same leaf, one tone darker
+        const a = a0 + 1 + ui * 2.09;
+        k.ball([cc[0] + Math.cos(a) * R * 0.42 * sq[0], cc[1] - R * sq[1] * (tallK ? 0.75 : 0.5), cc[2] + Math.sin(a) * R * 0.42 * sq[2]], R * 0.52, under, { lod: 1, detail: 0, squash: [csq[0], csq[1] * 0.8, csq[2]] });
+      }
+      if (near) for (let i = 0, nt = form === 6 ? 2 : many ? (li === 0 ? 3 : 2) : 6; i < nt; i++) {   // small round tufts sitting on the surface
+        const a = a0 + li + i * 2.4, e = (rr[(i + 28 + li * 3) % 48] - 0.25) * 1.3, ce = Math.cos(e);
+        k.ball([cc[0] + Math.cos(a) * ce * R * sq[0] * 0.98, cc[1] + Math.sin(e) * R * sq[1] * 0.98, cc[2] + Math.sin(a) * ce * R * sq[2] * 0.98], R * (0.22 + rr[(i + 7) % 48] * 0.12), leaf, { lod: 0, detail: 1, squash: csq });
+      }
+    });
     return;
   }
 
@@ -208,7 +287,7 @@ export function build(k, p) {
   }
 
   if (piece === 'cafe_set') {
-    const n = k.int(1, 3), shade = k.pick(['parasol', 'parasol', 'none'], 'café shade'), chair = k.pick(['wood', 'metal', 'accent']);
+    const n = p.tables ? Math.max(1, Math.min(3, p.tables | 0)) : k.int(1, 3), shade = k.pick(['parasol', 'parasol', 'none'], 'café shade'), chair = k.pick(['wood', 'metal', 'accent']);
     for (let i = 0; i < n; i++) {
       const x = (i - (n - 1) / 2) * 2.3;
       k.cyl([x, 0.7, 0], 0.38, 0.05, 'sign', { lod: 1, seg: 6 }); k.cyl([x, 0, 0], 0.05, 0.7, 'metal_dark', { lod: 0, seg: 6 });

@@ -18,6 +18,13 @@ const pinFile = (name) => path.join(REVIEW, `${name}.json`);
 const readPins = (name) => { try { return JSON.parse(fs.readFileSync(pinFile(name), 'utf8')); } catch { return { layout: name, pins: [] }; } };
 const writePins = (name, doc) => { fs.mkdirSync(REVIEW, { recursive: true }); fs.writeFileSync(pinFile(name), JSON.stringify(doc, null, 1)); };
 const layoutNames = () => fs.readdirSync(LAYOUTS).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort();
+// versions of one area: `BEL_downtown` (the stand-in) → `BEL_downtown_w5` (block generator) …; the highest stage is the newest
+const stageOf = (name) => { const m = name.match(/^(.*)_w(\d+)$/); return m ? { base: m[1], stage: +m[2] } : { base: name, stage: 0 }; };
+const mtimeOf = (f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
+const KIT_DIR = path.join(ROOT, 'channel/atlas/kit');
+/** the newest change to the City Kit a city is drawn with (models, wanted list, palette) */
+const kitStamp = () => Math.max(mtimeOf(path.join(KIT_DIR, 'wanted.json')), mtimeOf(path.join(KIT_DIR, 'palette.json')),
+  ...fs.readdirSync(path.join(KIT_DIR, 'models')).filter((f) => f.endsWith('.mjs')).map((f) => mtimeOf(path.join(KIT_DIR, 'models', f))));
 
 // ---------- --pins: a text list for agents ----------
 if (args.includes('--pins')) {
@@ -50,11 +57,16 @@ const server = http.createServer(async (req, res) => {
   try {
     if (p === '/' || p === '/index.html') { res.writeHead(302, { location: '/channel/h3/viewer/world.html' }); res.end(); return; }
     if (p === '/api/layouts') {
-      return send(res, 200, layoutNames().map((name) => {
-        const st = fs.statSync(path.join(LAYOUTS, `${name}.json`));
+      const names = layoutNames(), top = {};
+      for (const n of names) { const s = stageOf(n); if (!(s.base in top) || s.stage > top[s.base]) top[s.base] = s.stage; }
+      return send(res, 200, names.map((name) => {
+        const st = fs.statSync(path.join(LAYOUTS, `${name}.json`)), s = stageOf(name);
         const open = readPins(name).pins.filter((q) => q.status !== 'fixed').length;
-        return { name, mb: +(st.size / 1e6).toFixed(1), made: st.mtime.toISOString(), open_pins: open };
+        return { name, base: s.base, stage: s.stage, latest: top[s.base] === s.stage, mb: +(st.size / 1e6).toFixed(1), made: st.mtime.toISOString(), open_pins: open };
       }));
+    }
+    if (p === '/api/stamp') {   // the viewer polls this: a layout rewritten or the kit changed → it reloads on the newest version
+      return send(res, 200, { kit: kitStamp(), layouts: Object.fromEntries(layoutNames().map((n) => [n, mtimeOf(path.join(LAYOUTS, `${n}.json`))])) });
     }
     const m = p.match(/^\/api\/pins\/([^/]+)$/);
     if (m) {

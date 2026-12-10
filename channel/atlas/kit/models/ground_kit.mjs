@@ -27,6 +27,7 @@ export const meta = {
     shape: { list: ['rect', 'round'] },
     pattern: { any: 'patterns' },
     lift: { min: 0, max: 0.3, step: 0.01 },
+    open: { min: 0, max: 15, step: 1 },   // lawn sides with no kerb (a tile inside a bigger lawn): 1 −z · 2 +z · 4 −x · 8 +x
   },
   defaults: { piece: 'paving', w: 12, d: 10, shape: 'rect', pattern: 'auto', lift: 0, seed: 1 },
   anchors: [],
@@ -67,15 +68,16 @@ export function build(k, p) {
   const slab = (y0, y1, slot, o = {}) => round
     ? k.cyl([0, y0, 0], r, y1 - y0, slot, { seg, ...O, ...o })
     : k.box([0, y0, 0], [w, y1 - y0, d], slot, { ...O, ...o });
+  const openS = round ? 0 : (p.open | 0) & 15;
   const kerb = (y1, t, slot, lod = 1) => {               // a raised edge round the piece, top at y1, t thick
     if (round) {                                         // a ring of short tangent blocks (no ring primitive)
       const n = k.lod === 0 ? 20 : 12, L = 2 * r * Math.tan(Math.PI / n) + 0.02;
-      for (let i = 0; i < n; i++) { const a = (i / n) * 360, rad = (a * Math.PI) / 180; k.box([Math.sin(rad) * (r - t / 2), B, Math.cos(rad) * (r - t / 2)], [L, y1 - B, t], slot, { ...O, lod: 1, rotY: a, name: 'kerb' }); }
+      for (let i = 0; i < n; i++) { const a = (i / n) * 360, rad = (a * Math.PI) / 180; k.box([Math.sin(rad) * (r - t / 2), B, Math.cos(rad) * (r - t / 2)], [L, y1 - B + (i % 2) * 0.012, t], slot,   /* every other block 12 mm higher: the overlapping corners never share a top */ { ...O, lod: 1, rotY: a, name: 'kerb' }); }
       return;
     }
     for (const s of [-1, 1]) {
-      k.box([0, B, s * (d / 2 - t / 2)], [w, y1 - B, t], slot, { ...O, lod, name: 'kerb' });
-      k.box([s * (w / 2 - t / 2), B, 0], [t, y1 - B, d - 2 * t], slot, { ...O, lod, name: 'kerb' });
+      if (!(openS & (s < 0 ? 1 : 2))) k.box([0, B, s * (d / 2 - t / 2)], [w, y1 - B, t], slot, { ...O, lod, name: 'kerb' });
+      if (!(openS & (s < 0 ? 4 : 8))) k.box([s * (w / 2 - t / 2), B, 0], [t, y1 - B, d - 2 * t], slot, { ...O, lod, name: 'kerb' });
     }
   };
   k.ground(0);
@@ -84,7 +86,10 @@ export function build(k, p) {
     const top = 0.04 + L, base = piece === 'gravel' ? 'tan' : tone;
     slab(B, top, base, { name: piece });
     if (piece === 'gravel') {                              // an edging strip near
-      if (!round && w > 2 && d > 2) for (const s of [-1, 1]) { k.box([0, top, s * (d / 2 - 0.06)], [w, 0.03, 0.12], edging, { ...O, lod: 0 }); k.box([s * (w / 2 - 0.06), top, 0], [0.12, 0.03, d - 0.24], edging, { ...O, lod: 0 }); }
+      if (!round && w > 2 && d > 2) for (const s of [-1, 1]) {   // `open` sides (a tile of a bigger gravel field) get no edging
+        if (!(openS & (s < 0 ? 1 : 2))) k.box([0, top, s * (d / 2 - 0.06)], [w, 0.03, 0.12], edging, { ...O, lod: 0 });
+        if (!(openS & (s < 0 ? 4 : 8))) k.box([s * (w / 2 - 0.06), top, 0], [0.12, 0.03, d - 0.24], edging, { ...O, lod: 0 });
+      }
       return;
     }
     const y = top, h = 0.025, pat = { ...O, lod: 1, faces: ['+y'] };
@@ -130,7 +135,10 @@ export function build(k, p) {
     if (w < 1.2 || d < 1.2) { slab(B, 0.12 + L, 'grass', { name: 'lawn' }); return; }
     kerb(0.16 + L, 0.15, edging === 'wood' ? 'wood' : 'concrete');
     if (round) k.cyl([0, B, 0], r - 0.12, 0.12 + L - B, 'grass', { seg, ...O, lod: 2, name: 'lawn' });
-    else k.box([0, B, 0], [w - 0.3, 0.12 + L - B, d - 0.3], 'grass', { ...O, lod: 2, name: 'lawn' });
+    else {   // an open side runs the grass to the tile edge, so tiles of one lawn join without a seam
+      const x0 = openS & 4 ? -w / 2 : -w / 2 + 0.15, x1 = openS & 8 ? w / 2 : w / 2 - 0.15, z0 = openS & 1 ? -d / 2 : -d / 2 + 0.15, z1 = openS & 2 ? d / 2 : d / 2 - 0.15;
+      k.box([(x0 + x1) / 2, B, (z0 + z1) / 2], [x1 - x0, 0.12 + L - B, z1 - z0], 'grass', { ...O, lod: 2, name: 'lawn' });
+    }
     return;
   }
 

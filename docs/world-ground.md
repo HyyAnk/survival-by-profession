@@ -190,6 +190,8 @@ cycle lanes, road wear by traffic.
 
 ## Viewer "Xem Thế Giới" (2026-12-10 — `pipeline/atlas/world-view.mjs`, `channel/h3/viewer/world.html` + `world-view.js`)
 
+**Always the newest version (owner 2026-12-10):** the list shows one entry per area under "Bản mới nhất" — the highest stage of it (`<area>_w5` from the block generator over the stand-in `<area>`), with its stage and the time it was made; older versions sit under "Bản cũ" (`exact=1`). `layout=<area>` opens its newest version. The page polls `/api/stamp` every 3 s and reloads on the same camera when its layout is rewritten, a newer stage appears or a City Kit model / `wanted.json` / `palette.json` changes (a change is taken once it is still for one poll; while a note is typed it waits behind a button).
+
 The owner's review tool: `Mo The Gioi.bat` (or `node pipeline/atlas/world-view.mjs --open`) → http://127.0.0.1:4324/.
 - Any layout in `channel/atlas/build/layout/` (picker; a switch reloads the page, ≈ 9–15 s per city).
 - **Bay** (orbit; WASD slides, double-click flies to a point) and **Đi bộ** (eye 1.65 m on `surfaceAt`, so kerbs and
