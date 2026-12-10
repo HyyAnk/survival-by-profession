@@ -40,8 +40,8 @@ export function build(k, p) {
       const x = (k.rng() - 0.5) * 3.4, z = (k.rng() - 0.5) * 3.4;
       const w = 0.22 + k.rng() * 0.24, d = 0.28 + k.rng() * 0.28;
       const mat = k.pick(['paper', 'paper', 'sign', 'cardboard']);
-      const ry = k.rng() * 360, rx = (k.rng() - 0.5) * 8, rz = (k.rng() - 0.5) * 8;
-      k.box([x, 0.015 + (i % 3) * 0.008, z], [w, 0.02, d], mat, { lod: i < 5 ? 1 : 0, rotY: ry, rotX: rx, rotZ: rz, ...O });
+      const ry = k.rng() * 360;
+      k.box([x, 0.014 + i * 0.012, z], [w, 0.02, d], mat, { lod: i < 5 ? 1 : 0, rotY: ry, ...O });
     }
     return;
   }
@@ -61,7 +61,8 @@ export function build(k, p) {
     k.box([0.55, 0.02, -0.28], [0.46, 0.22, 0.38], 'cardboard', { lod: 1, rotY: 32, rotZ: -12, ...O });
     if (near) {
       for (let i = 0; i < 6; i++) {
-        k.box([(k.rng() - 0.5) * 1.8, 0.015 + i * 0.004, (k.rng() - 0.5) * 1.8], [0.22, 0.02, 0.28], k.pick(['paper', 'cardboard']), { lod: 0, rotY: k.rng() * 360, ...O });
+        const ang = (i / 6) * Math.PI * 2 + k.rng() * 0.35, rad = 0.58 + (i % 2) * 0.28;
+        k.box([Math.cos(ang) * rad, 0.012 + i * 0.011, Math.sin(ang) * rad], [0.20, 0.02, 0.25], k.pick(['paper', 'cardboard']), { lod: 0, rotY: k.rng() * 360, rotX: 3 + i * 2.5, ...O });
       }
       k.cyl([0.35, 0.04, 0.55], 0.04, 0.14, 'plastic_red', { lod: 0, seg: 6, rotZ: 88, rotY: 40, ...O });
       k.cyl([-0.75, 0.04, 0.42], 0.04, 0.15, 'metal', { lod: 0, seg: 6, rotZ: 88, rotY: -25, ...O });
@@ -76,7 +77,7 @@ export function build(k, p) {
       const x = Math.sin(a) * dist, z = Math.cos(a) * dist * 0.7 - 0.3;
       const w = 0.10 + k.rng() * 0.22, d = 0.12 + k.rng() * 0.26;
       const mat = i % 3 === 0 ? 'glass_clear' : 'glass_dark';
-      k.wedge([x, 0.015 + (i % 2) * 0.006, z], [w, 0.022, d], mat, { lod: i < 6 ? 1 : 0, rotY: k.rng() * 360, ...O });
+      k.wedge([x, 0.014 + i * 0.010, z], [w, 0.022, d], mat, { lod: i < 6 ? 1 : 0, rotY: k.rng() * 360, rotX: 2 + (i % 5) * 3.5, rotZ: ((i % 3) - 1) * 4.5, ...O });
     }
     return;
   }
@@ -139,9 +140,9 @@ export function build(k, p) {
   // skid_scorch: dual curved tyre skid streaks leading to an irregular blast/fire scorch mark (raised +0.055 over road)
   const yRoad = 0.056;
   for (const side of [-0.65, 0.65]) {
-    k.box([side, yRoad, -0.8], [0.22, 0.02, 2.2], 'tire', { lod: 1, rotY: 6, ...O });
-    k.box([side + 0.16, yRoad, 0.7], [0.22, 0.02, 1.4], 'tire', { lod: 1, rotY: 16, ...O });
+    k.box([side, yRoad, -0.8], [0.22, 0.020, 2.1], 'tire', { lod: 1, rotY: 6, ...O });
+    k.box([side + 0.16, yRoad + 0.012, 1.0], [0.22, 0.020, 1.35], 'tire', { lod: 1, rotY: 16, ...O });
   }
-  k.cyl([0.2, yRoad + 0.012, 1.35], 1.15, 0.022, 'soot', { lod: 1, seg: 10, ...O });
-  if (near) k.cyl([-0.35, yRoad + 0.02, 1.05], 0.65, 0.02, 'soot', { lod: 0, seg: 8, ...O });
+  k.cyl([0.2, yRoad + 0.024, 1.35], 1.15, 0.022, 'soot', { lod: 1, seg: 10, ...O });
+  if (near) k.cyl([-0.35, yRoad + 0.038, 1.05], 0.65, 0.020, 'soot', { lod: 0, seg: 8, ...O });
 }

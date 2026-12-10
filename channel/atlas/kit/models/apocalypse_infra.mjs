@@ -86,7 +86,7 @@ export function build(k, p) {
       }
       if (near) {
         for (let i = 0; i < 5; i++) {
-          k.box([(k.rng() - 0.5) * 1.4, 0.02 + (i % 2) * 0.02, 0.65 + (k.rng() - 0.5) * 0.7], [0.22, 0.16, 0.18], k.pick(['cardboard', 'plastic_red', 'plastic_blue']), { lod: 0, rotY: k.rng() * 360, ...O });
+          k.box([(k.rng() - 0.5) * 1.4, 0.015 + i * 0.012, 0.65 + (k.rng() - 0.5) * 0.7], [0.22, 0.16, 0.18], k.pick(['cardboard', 'plastic_red', 'plastic_blue']), { lod: 0, rotY: k.rng() * 360, ...O });
         }
       }
     } else {
