@@ -85,6 +85,22 @@ const zChase = bakeGait({
   }),
 });
 
+// wounded / shot in the torso: uneven limp, right leg drags, torso hunched toward the hurt side (~72 % of walk)
+const zLimp = bakeGait({
+  name: "z_limp", label: "Zombie đi tập tễnh (bị thương)", period: 0.92, stride: 0.85, duty: 0.68, stepH: 0.065, stepW: 0.115, toeOut: 0.15,
+  pelvisH: 0.815, bob: 0.014, sway: 0.058, lurch: 0.032, pelvisYaw: 0.14, pelvisRoll: 0.09, lean: 0.36, chestYaw: 0.07,
+  armSwing: 0, elbow: 0.45, heelStrike: 0.08, toeOff: 0.45, phaseR: 0.43,
+  R: { stepH: 0.015, toeOff: 0.28, heelStrike: 0, stepW: 0.135, toeOut: 0.3, swingPitch: 0.35 },
+  expr: "bite_open", hands: "claw",
+  upper: (ph, { side, a, roll, lean }) => ({
+    lowSpineRot: [lean * 0.32, 0.06 * a, -roll * 0.28 + 0.08],
+    upChestRot: [lean * 0.26, 0.07 * a, -roll * 0.15 + 0.1],
+    headRot: [-lean * 0.78, -0.05 * a, 0.16 - 0.04 * side],
+    shL: [-0.95 + 0.14 * a, 0.1, 0.16], elL: -0.5 - 0.1 * a,
+    shR: [-0.5 - 0.06 * a, -0.1, -0.14], elR: -0.85 + 0.05 * a,
+  }),
+});
+
 // --- lunge to bite: load, leap, land on the prey, the head snaps in
 const zLunge = {
   name: "z_lunge_bite", label: "Zombie lao tới cắn", kind: "oneshot", dur: 1.0, base: STAND, previewFrom: "z_run",
@@ -267,6 +283,6 @@ const zDeadCrumple = {
   ],
 };
 
-export const ZOMBIE_CLIPS = [zIdle, zShamble, zWander, zChase, zRun, zLunge, zKnockdown, zGetup, zDeadBack, zDeadCrumple];
+export const ZOMBIE_CLIPS = [zIdle, zShamble, zWander, zChase, zLimp, zRun, zLunge, zKnockdown, zGetup, zDeadBack, zDeadCrumple];
 export const ZOMBIE_STAND = STAND;
 export const ZOMBIE_FALLS = { back: zDeadBack, crumple: zDeadCrumple };

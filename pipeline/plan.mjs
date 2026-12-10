@@ -298,7 +298,7 @@ if (!fs.existsSync(castPath) || args.force) {
     const k = String(x.who).toLowerCase().replace(/^the\s+/, "").replace(/\b(from|in|with|of)\b/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
     cast[k] = { name: x.who.replace(/^the\s+/i, ""), role: "extra", look: "", script_look: x.look ?? null, wardrobe_by_segment: {} };
   }
-  const CREATURE = { W01: ["zombies", "the zombies"], W02: ["machines", "the System's robots and drones"], W03: ["aliens", "the alien ships and walkers"] };
+  const CREATURE = { W01: ["zombies", "the zombies"] }; // zombie world only (owner 2026-12-10)
   const cr = CREATURE[f.world?.id];
   if (cr) cast[cr[0]] = { name: cr[1], role: "creature", sheet: `channel:${f.world.id}_creature`, look: "exactly as in the world design sheet" };
   writeJson(castPath, cast);

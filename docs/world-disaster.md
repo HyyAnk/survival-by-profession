@@ -2,7 +2,7 @@
 
 Status: **Draft v1 (2026-12-10)** — Architecture spec, `world.city.disaster` schema, `apocalypse_kit` catalog, and D1–D6 engine implementation roadmap.
 
-> **Core rule:** Never bake disaster destruction into the base World Atlas (`channel/atlas/atlas.json`, frozen `versions/`, W5 `blocks.mjs`, or W6 `city-ground.js` / `city-streets.js`). The base city stays intact for Day 0, `[MEMORY]` flashbacks, and other worlds (`W02` AI, `W03` alien, `W04` ice). Disaster state is an **opt-in deterministic layer** applied at H3 load/build time from `world.city.disaster`.
+> **Core rule:** Never bake disaster destruction into the base World Atlas (`channel/atlas/atlas.json`, frozen `versions/`, W5 `blocks.mjs`, or W6 `city-ground.js` / `city-streets.js`). The base city stays intact for Day 0, `[MEMORY]` flashbacks, and every later episode (the channel has one world, W01 zombies, since 2026-12-10). Disaster state is an **opt-in deterministic layer** applied at H3 load/build time from `world.city.disaster`.
 
 ---
 
@@ -31,7 +31,7 @@ Opt-in inside `world.city` (absent = intact Day-0 city):
   "origin": [-19.2, -34.5],
   "clear": [[4.83, 1.93, 12]],
   "disaster": {
-    "world": "W01",          // "W01" (zombies). Reserved: "W02", "W03", "W04"
+    "world": "W01",          // "W01" (zombies) — the only world (owner 2026-12-10)
     "day": 25,               // 0..60+ — drives severity curve below
     "seed": 7,               // deterministic seed for clusters & building damage
     "blackout": true,        // default: day >= 2 ? true : false ("partial" leaves rare generator windows)

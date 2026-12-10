@@ -23,6 +23,7 @@
 // Coordinates: layout metres (x east, z = atlas y, y up), the frame of city-ground.js. The world may move the city
 // (the director lifts it so the stage is at y = 0): `track` reads that from a ground mesh's matrixWorld.
 import * as THREE from "../vendor/three.module.js";
+import { erosionGrid } from "../../atlas/ground/terrain.mjs";
 
 export const TS_DIRS = 16;
 const CURV = 1 / (2 * 6371000);   // the earth falls away d² / 2R
@@ -131,13 +132,19 @@ export function packShade(baked, stamp = {}) {
   const grid = (g) => g && { x0: g.x0, z0: g.z0, step: g.step, nx: g.nx, nz: g.nz };
   for (const k of ["near", "far"]) if (baked[k]) baked[k].planes.forEach((p, q) => add(`${k}${q}`, p));
   if (baked.detail) add("detail", baked.detail.rg);
+  const E = baked.erosion;   // the land's erosion for this layout (terrain-erode.mjs), cropped: createTerrain reads it before anything is drawn
+  if (E) add("erosion", new Uint8Array(E.data.buffer, E.data.byteOffset, E.data.byteLength));
+  const LT = baked.trees;   // the countryside's trees (land-trees.js bakeLandTrees): positions (float32) + kind / size / turn / tone
+  if (LT?.n) { add("trees_pos", new Uint8Array(LT.pos.buffer, LT.pos.byteOffset, LT.pos.byteLength)); add("trees_attr", LT.attr); }
+  const LR = baked.rocks;   // crags / boulders (land-rocks.js bakeLandRocks)
+  if (LR?.n) { add("rocks_pos", new Uint8Array(LR.pos.buffer, LR.pos.byteOffset, LR.pos.byteLength)); add("rocks_attr", LR.attr); }
   const bytes = new Uint8Array(off); let o = 0; for (const c of chunks) { bytes.set(c, o); o += c.length; }
-  return { meta: { format: "sbp-terrain-shade v1", enc: TS_ENC, dirs: TS_DIRS, ...stamp, near: grid(baked.near), far: grid(baked.far), detail: grid(baked.detail), parts }, bytes };
+  return { meta: { format: "sbp-terrain-shade v1", enc: TS_ENC, dirs: TS_DIRS, ...stamp, near: grid(baked.near), far: grid(baked.far), detail: grid(baked.detail), erosion: E ? { x0: E.x0, y0: E.y0, step: E.step, nx: E.nx, ny: E.ny, scale: E.scale, id: E.id } : null, trees: LT?.n ? { n: LT.n, v: LT.v } : null, rocks: LR?.n ? { n: LR.n, v: LR.v } : null, parts }, bytes };
 }
 export function unpackShade(meta, buf) {
   const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf), get = (k) => { const [o, n] = meta.parts[k]; return u8.subarray(o, o + n); };
   const g = (k) => meta[k] && { ...meta[k], planes: [0, 1, 2, 3].map((q) => get(`${k}${q}`)) };
-  return { near: g("near"), far: g("far"), detail: meta.detail && { ...meta.detail, rg: get("detail") }, ms: 0, file: true };
+  return { near: g("near"), far: g("far"), detail: meta.detail && { ...meta.detail, rg: get("detail") }, erosion: meta.erosion && meta.parts.erosion ? erosionGrid(meta.erosion, get("erosion")) : null, trees: meta.trees?.n ? { n: meta.trees.n, v: meta.trees.v, pos: new Float32Array(get("trees_pos").slice().buffer), attr: get("trees_attr") } : null, rocks: meta.rocks?.n ? { n: meta.rocks.n, v: meta.rocks.v, pos: new Float32Array(get("rocks_pos").slice().buffer), attr: get("rocks_attr") } : null, ms: 0, file: true };
 }
 
 function textures(g) {
@@ -155,6 +162,8 @@ uniform vec4 uTsNG, uTsFG;          // grid: x0, z0, step, (unused)
 uniform vec2 uTsNS, uTsFS;          // grid size in points
 uniform mat4 uTsL;                  // world → layout
 uniform float uTsOn, uTsSoft, uTsAO, uTsHasN; uniform vec2 uTsEnc;
+#define TS_SHADE 1
+float tsSun = 1.0;                  // the first directional light (the sun) over the skyline: water dims its sheen with it
 float tsPick(vec4 a, vec4 b, vec4 c, vec4 d, int i) {
   i = i - (i / 16) * 16; vec4 v = i < 4 ? a : i < 8 ? b : i < 12 ? c : d; int k = i - (i / 4) * 4;
   return k == 0 ? v.x : k == 1 ? v.y : k == 2 ? v.z : v.w;
@@ -284,7 +293,7 @@ export function createTerrainShade({ height, near = null, far, detail = null, ba
           vTsW = (modelMatrix * tsP).xyz; vTsN = normalize(mat3(modelMatrix) * tsN);
         }
         #include <project_vertex>`);
-      const begin = THREE.ShaderChunk.lights_fragment_begin.replace(LIGHT_HOOK, `${LIGHT_HOOK}\n\t\tdirectLight.color *= mix(1.0, tsLight(directLight.direction, tsA, tsB, tsC, tsD), uTsOn);`);
+      const begin = THREE.ShaderChunk.lights_fragment_begin.replace(LIGHT_HOOK, `${LIGHT_HOOK}\n\t\t{ float tsL = tsLight(directLight.direction, tsA, tsB, tsC, tsD); if (UNROLLED_LOOP_INDEX == 0) tsSun = tsL; directLight.color *= mix(1.0, tsL, uTsOn); }`);
       sh.fragmentShader = sh.fragmentShader
         .replace("#include <common>", `#include <common>\n${COMMON}${rock ? ROCK : ""}`)
         .replace("#include <lights_fragment_begin>", `vec4 tsA, tsB, tsC, tsD; tsFetch((uTsL * vec4(vTsW, 1.0)).xyz, tsA, tsB, tsC, tsD);\n${begin}`)

@@ -31,6 +31,7 @@ import { fkPose, footPitchYaw } from "./motion-ik.js";
 const V3 = THREE.Vector3;
 const HZ = 120; // = motion-track.js (tables)
 const MARGIN = 1.5; // landings: how far past the flight the terrain still counts (metres)
+const SLOPE_MARGIN = 0.02; // ramp approach/exit blend (metres)
 
 const tableAt = (arr, t) => {
   const f = clamp(t * HZ, 0, arr.length - 1);
@@ -38,8 +39,148 @@ const tableAt = (arr, t) => {
   return lerp(arr[i], arr[i + 1], f - i);
 };
 
+function slopeSpecOf(p) {
+  const from = p.from || p.pos || [0, 0, 0];
+  let ux = 0, uz = 1, totalRun = p.run ?? 4.0, totalRise = p.rise ?? 1.2;
+  if (p.to) {
+    const dx = p.to[0] - from[0], dz = p.to[2] - from[2];
+    const d = Math.hypot(dx, dz) || 1;
+    ux = dx / d; uz = dz / d;
+    totalRun = p.run ?? d;
+    totalRise = p.rise ?? (p.to[1] - (from[1] ?? 0));
+  } else if (typeof p.dir === "number") {
+    ux = Math.sin(p.dir); uz = Math.cos(p.dir);
+  } else if (Array.isArray(p.dir)) {
+    const dx = p.dir[0] ?? 0, dz = p.dir.length >= 3 ? p.dir[2] : (p.dir[1] ?? 1);
+    const d = Math.hypot(dx, dz) || 1;
+    ux = dx / d; uz = dz / d;
+  } else if (p.rotY != null) {
+    ux = Math.sin(p.rotY); uz = Math.cos(p.rotY);
+  }
+  return {
+    id: p.id,
+    x0: from[0], y0: from[1] ?? 0, z0: from[2],
+    ux, uz, run: Math.max(0.1, totalRun), rise: totalRise,
+    half: (p.width ?? 1.6) * 0.5 + 0.15,
+  };
+}
+
+function stairsSpecOf(p) {
+  const from = p.from || p.pos || [0, 0, 0];
+  let ux = 0, uz = -1, totalRun, totalRise;
+  if (p.to) {
+    const dx = p.to[0] - from[0], dz = p.to[2] - from[2];
+    const d = Math.hypot(dx, dz) || 1;
+    ux = dx / d; uz = dz / d;
+    totalRun = p.run ?? d;
+    totalRise = p.rise ?? (p.to[1] - from[1]);
+  } else {
+    if (typeof p.dir === "number") { ux = Math.sin(p.dir); uz = Math.cos(p.dir); }
+    else if (Array.isArray(p.dir)) {
+      const dx = p.dir[0] ?? 0, dz = p.dir.length >= 3 ? p.dir[2] : (p.dir[1] ?? -1);
+      const d = Math.hypot(dx, dz) || 1;
+      ux = dx / d; uz = dz / d;
+    } else if (p.rotY != null) {
+      ux = Math.sin(p.rotY); uz = Math.cos(p.rotY);
+    }
+    const steps0 = p.steps ?? 12;
+    totalRun = p.run ?? steps0 * (p.stepRun ?? 0.28);
+    totalRise = p.rise ?? steps0 * (p.stepRise ?? 0.18);
+  }
+  const steps = Math.max(1, p.steps ?? Math.round(Math.abs(totalRise) / (p.stepRise ?? 0.18)));
+  return {
+    id: p.id,
+    fx: from[0], fy: from[1] ?? 0, fz: from[2],
+    tx: from[0] + ux * totalRun, ty: (from[1] ?? 0) + totalRise, tz: from[2] + uz * totalRun,
+    ux, uz, steps, stepRun: totalRun / steps, stepRise: totalRise / steps, width: p.width ?? 1.4,
+  };
+}
+
+/** Resolve string/prefab references on `s.stairs`, `s.ladder`, `s.water` against `world.prefabs`. */
+function bindWorldTerrain(segs, world, startPos) {
+  const prefabs = world?.prefabs;
+  if (!Array.isArray(prefabs) || !prefabs.length) return;
+  const stairsList = prefabs.filter((p) => p && (p.type === "stairs" || p.type === "stair_flight")).map(stairsSpecOf);
+  const ladderList = prefabs.filter((p) => p && p.type === "ladder");
+  const ropeList = prefabs.filter((p) => p && p.type === "rope");
+  const waterList = prefabs.filter((p) => p && (p.type === "water" || p.type === "water_surface"));
+  const ptOf = (v) => (Array.isArray(v) ? [v[0], v[v.length >= 3 ? 2 : 1]] : null);
+  let lastXZ = ptOf(startPos?.pos) || [startPos?.x ?? 0, startPos?.z ?? 0];
+
+  for (const s of segs) {
+    const cName = s.clip?.name || "";
+    const toXZ = ptOf(s.to) || ptOf(s.at);
+    const refXZ = toXZ || lastXZ;
+
+    if (stairsList.length && (typeof s.stairs === "string" || s.stairs?.prefab || (!s.stairs && /^(z_)?stairs_(up|down)$/.test(cName)))) {
+      const wantId = typeof s.stairs === "string" ? s.stairs : s.stairs?.prefab;
+      const st = wantId ? stairsList.find((x) => x.id === wantId) : stairsList.slice().sort((a, b) => Math.hypot((a.fx + a.tx) * 0.5 - refXZ[0], (a.fz + a.tz) * 0.5 - refXZ[1]) - Math.hypot((b.fx + b.tx) * 0.5 - refXZ[0], (b.fz + b.tz) * 0.5 - refXZ[1]))[0];
+      if (st) {
+        const dBot = Math.hypot(lastXZ[0] - st.fx, lastXZ[1] - st.fz);
+        const dTop = Math.hypot(lastXZ[0] - st.tx, lastXZ[1] - st.tz);
+        const down = (typeof s.stairs === "object" && s.stairs?.down) || /^(z_)?stairs_down$/.test(cName) || (toXZ && dTop + 0.1 < dBot);
+        const dir = down ? Math.atan2(-st.ux, -st.uz) : Math.atan2(st.ux, st.uz);
+        const from = down ? [st.tx, st.tz] : [st.fx, st.fz];
+        const rise = down ? -st.stepRise : st.stepRise;
+        const extra = typeof s.stairs === "object" && s.stairs !== null ? s.stairs : {};
+        s.stairs = { from, dir, run: st.stepRun, rise, steps: st.steps, width: st.width, ...extra };
+        delete s.stairs.prefab;
+        delete s.stairs.down;
+      }
+    }
+
+    const wantsRope = s.rope || s.clip?.rope || s.clip?.climb?.rope || /rope/.test(cName);
+    if (wantsRope && ropeList.length && (typeof s.rope === "string" || s.rope?.prefab || !s.ladder)) {
+      const wantId = typeof s.rope === "string" ? s.rope : s.rope?.prefab;
+      const rp = wantId ? ropeList.find((p) => p.id === wantId) : ropeList.slice().sort((a, b) => {
+        const ap = a.at || a.pos || [0, 0, 0], bp = b.at || b.pos || [0, 0, 0];
+        return Math.hypot(ap[0] - refXZ[0], ap[2] - refXZ[1]) - Math.hypot(bp[0] - refXZ[0], bp[2] - refXZ[1]);
+      })[0];
+      if (rp) {
+        const at = rp.at || rp.pos || [0, 0, 0];
+        if (wantId || Math.hypot(at[0] - refXZ[0], at[2] - refXZ[1]) <= 3.5) {
+          const base = rp.base ?? at[1] ?? 0;
+          const top = rp.top ?? (base + (rp.height ?? 3.6));
+          const extra = typeof s.rope === "object" && s.rope !== null ? s.rope : {};
+          s.ladder = { at: [at[0], at[2]], base, top, gap: 0.28, rope: true, ...extra };
+          delete s.ladder.prefab;
+        }
+      }
+    } else if (!wantsRope && ladderList.length && (typeof s.ladder === "string" || s.ladder?.prefab || (!s.ladder && (s.clip?.climb || /ladder/.test(cName))))) {
+      const wantId = typeof s.ladder === "string" ? s.ladder : s.ladder?.prefab;
+      const ld = wantId ? ladderList.find((p) => p.id === wantId) : ladderList.slice().sort((a, b) => {
+        const ap = a.at || a.pos || [0, 0, 0], bp = b.at || b.pos || [0, 0, 0];
+        return Math.hypot(ap[0] - refXZ[0], ap[2] - refXZ[1]) - Math.hypot(bp[0] - refXZ[0], bp[2] - refXZ[1]);
+      })[0];
+      if (ld) {
+        const at = ld.at || ld.pos || [0, 0, 0];
+        if (wantId || Math.hypot(at[0] - refXZ[0], at[2] - refXZ[1]) <= 3.5) {
+          const base = ld.base ?? at[1] ?? 0;
+          const top = ld.top ?? (base + (ld.height ?? 3.2));
+          const extra = typeof s.ladder === "object" && s.ladder !== null ? s.ladder : {};
+          s.ladder = { at: [at[0], at[2]], base, top, gap: ld.gap ?? 0.30, ...extra };
+          delete s.ladder.prefab;
+        }
+      }
+    }
+
+    if (waterList.length && (typeof s.water === "string" || s.water?.prefab || (s.water == null && s.clip?.floatY != null))) {
+      const wantId = typeof s.water === "string" ? s.water : s.water?.prefab;
+      const wt = wantId ? waterList.find((p) => p.id === wantId) : waterList.find((p) => {
+        const cp = p.pos || [0, 0, 0];
+        const hw = (p.size?.[0] ?? p.width ?? 8) * 0.5 + 0.3, hl = (p.size?.[1] ?? p.length ?? 8) * 0.5 + 0.3;
+        return Math.abs(refXZ[0] - cp[0]) <= hw && Math.abs(refXZ[1] - cp[2]) <= hl;
+      });
+      if (wt) s.water = wt.level ?? wt.y ?? wt.pos?.[1] ?? 0.4;
+    }
+
+    if (toXZ) lastXZ = toXZ;
+  }
+}
+
 /** Hook A (before the root and the phase are compiled): per-segment flags the core reads. */
-export function terrainSegs(segs, ws) {
+export function terrainSegs(segs, ws, world = null, startPos = null) {
+  bindWorldTerrain(segs, world, startPos);
   for (const s of segs) {
     const c = s.clip;
     if (!c) continue;
@@ -52,33 +193,35 @@ export function terrainSegs(segs, ws) {
   }
 }
 
-const used = (s) => s.stairs || s.settle || s.ladder || s.water != null || (s.clip && (s.clip.climb || s.clip.rootY || s.clip.grips || s.clip.floatY != null));
+const used = (s) => s.stairs || s.settle || s.ladder || s.rope || s.slope || s.water != null || (s.clip && (s.clip.climb || s.clip.rope || s.clip.rootY || s.clip.grips || s.clip.floatY != null));
 
 /**
- * Hook B (after the planted-foot intervals): the root height (stairs, ladder, jumps, water), feet put on treads, and the
- * reaches that hold hands / feet on rungs, tops and the ground. `api` = { segU, preIKPose } of motion-track.js.
+ * Hook B (after the planted-foot intervals): the root height (stairs, ladder, rope, jumps, slopes, water), feet put on treads, and the
+ * reaches that hold hands / feet on rungs, ropes, tops and the ground. `api` = { segU, preIKPose } of motion-track.js.
  */
-export function terrainTrack(track, api) {
+export function terrainTrack(track, api, opts = {}) {
   const segs = track.segs;
-  if (!segs.some(used)) return;
+  const worldSlopes = (opts.world?.prefabs || []).filter((p) => p && (p.type === "ramp" || p.type === "slope")).map(slopeSpecOf);
+  const surfaceAt = typeof opts.surfaceAt === "function" ? opts.surfaceAt : null;
+  if (!segs.some(used) && !worldSlopes.length && !surfaceAt) return;
   const D = track.dims;
   const N = track.N;
   const root0 = (t) => ({ x: tableAt(track.rx, t), z: tableAt(track.rz, t), yaw: tableAt(track.ryaw, t) });
 
-  // --- frames of the things in the world (ladders, walls, fences): a plane across the segment's facing
+  // --- frames of the things in the world (ladders, ropes, walls, fences): a plane across the segment's facing
   let lastLadder = null;
   for (const s of segs) {
     const c = s.clip;
     const r = root0(s.t0);
     const yaw = s.yawRaw ?? r.yaw;
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
-    const planeAt = (at, z) => (at ? { x: at[0], z: at[1] } : { x: r.x + fx * z * D.scale, z: r.z + fz * z * D.scale });
-    if (c && (c.ladderZ != null || c.climb || s.ladder)) {
-      // a new ladder, or the one of the segment before (the same object: its base is set once, below)
-      if (s.ladder || !lastLadder) {
-        const L = s.ladder || {};
-        s.lad = { p: planeAt(L.at, c.ladderZ ?? 0.42), fx, fz, base: L.base ?? (lastLadder ? lastLadder.base : null), gap: L.gap ?? (lastLadder ? lastLadder.gap : 0.3 * D.scale), top: L.top ?? (lastLadder ? lastLadder.top : null) };
-        if (!L.at && lastLadder) Object.assign(s.lad, { p: lastLadder.p, fx: lastLadder.fx, fz: lastLadder.fz });
+    const planeAt = (at, z) => (Array.isArray(at) ? { x: at[0], z: at[1] } : { x: r.x + fx * z * D.scale, z: r.z + fz * z * D.scale });
+    if (c && (c.ladderZ != null || c.climb || c.rope || s.ladder || s.rope)) {
+      const L0 = (s.ladder && typeof s.ladder === "object" ? s.ladder : null) || (s.rope && typeof s.rope === "object" ? s.rope : null);
+      if (L0 || !lastLadder) {
+        const L = L0 || {};
+        s.lad = { p: planeAt(L.at, c.ladderZ ?? 0.42), fx, fz, base: L.base ?? (lastLadder ? lastLadder.base : null), gap: L.gap ?? (lastLadder ? lastLadder.gap : 0.3 * D.scale), top: L.top ?? (lastLadder ? lastLadder.top : null), rope: !!(L.rope ?? c?.rope ?? c?.climb?.rope ?? lastLadder?.rope) };
+        if (!Array.isArray(L.at) && lastLadder) Object.assign(s.lad, { p: lastLadder.p, fx: lastLadder.fx, fz: lastLadder.fz });
         if (L.base == null && lastLadder) s.lad.baseFrom = lastLadder;
       } else s.lad = lastLadder;
       lastLadder = s.lad;
@@ -96,17 +239,33 @@ export function terrainTrack(track, api) {
     if (s.drop || s.ramp) curY = s.fallY(s.t1);
     else if (s.stairs) curY = s.y0 + (s.stairs.steps ?? 1) * (s.stairs.rise ?? 0.17);
     else if (c && c.climb) {
-      s.rise = 2 * s.lad.gap; // two rungs a cycle
-      s.yMax = s.lad.top != null ? Math.max(s.y0, s.lad.top - s.rise) : Infinity;
+      const dir = c.climb.dir ?? 1;
+      s.rise = dir * (c.climb.rope ? Math.abs(c.climb.rise ?? 0.56) * D.scale : 2 * s.lad.gap);
+      if (dir < 0) {
+        s.yMin = s.lad.base != null ? s.lad.base : 0;
+        s.yMax = Infinity;
+      } else {
+        s.yMax = s.lad.top != null ? Math.max(s.y0, s.lad.top - (c.climb.rope ? 0.9 * D.scale : s.rise)) : Infinity;
+      }
       curY = climbY(track, s, s.t1);
-    } else if (c && c.rootY && s.toY != null) curY = s.toY;
-    else if (c && c.floatY != null && s.water != null) curY = s.water - c.floatY * D.scale;
+    } else if (c && c.rootY) {
+      if (s.toY == null && s.lad) {
+        if (c.climbDownOn) s.toY = s.y0 - (s.lad.rope ? 1.2 * D.scale : 5 * s.lad.gap);
+        else if (c.climbDownOff && s.lad.base != null) s.toY = s.lad.base;
+        else if (!c.climbDownOn && s.lad.top != null) s.toY = s.lad.top;
+      } else if (s.toY == null && s.wall?.top != null) {
+        s.toY = s.wall.top;
+      }
+      if (s.toY != null) curY = s.toY;
+    } else if (c && c.floatY != null && s.water != null) curY = s.water - c.floatY * D.scale;
   }
   if (track.ry.length !== N) track.ry = new Float64Array(N);
 
-  // --- flights of stairs: world terrain for this actor
+  // --- flights of stairs + sloped ramps: world terrain for this actor
   const flights = [];
+  const slopes = [...worldSlopes];
   for (const s of segs) {
+    if (s.slope) slopes.push(slopeSpecOf(s.slope));
     if (!s.stairs) continue;
     const st = s.stairs;
     const from = st.from ? { x: st.from[0], z: st.from[1] } : { x: s.r0.x, z: s.r0.z };
@@ -118,13 +277,26 @@ export function terrainTrack(track, api) {
     } else [dx, dz] = [Math.sin(s.yawRaw), Math.cos(s.yawRaw)];
     flights.push({ x0: from.x, z0: from.z, ux: dx, uz: dz, run: Math.abs(st.run ?? 0.28), rise: st.rise ?? 0.17, steps: Math.max(1, st.steps ?? 1), y0: s.y0, half: (st.width ?? 1.2) / 2 + 0.2, seg: s });
   }
-  track.terrain = flights.length ? { flights, foot: { fwd: D.footFwd * D.scale, back: D.footBack * D.scale } } : null;
+  track.terrain = (flights.length || slopes.length || surfaceAt) ? { flights, slopes, surfaceAt, foot: { fwd: D.footFwd * D.scale, back: D.footBack * D.scale } } : null;
+  if (surfaceAt) track.handlesCityGround = true;
 
   // --- the root height table
   for (let j = 0, kk = 0; j < N; j++) {
     const t = j / HZ;
     while (kk + 1 < segs.length && segs[kk + 1].t0 <= t) kk++;
-    track.ry[j] = segY(track, segs, kk, t, api);
+    let ry = segY(track, segs, kk, t, api);
+    const s = segs[kk];
+    const onSpecial = s && (s.stairs || s.fallY || (s.clip && (s.clip.climb || s.clip.rootY || s.clip.floatY != null)));
+    if (!onSpecial && (slopes.length || surfaceAt)) {
+      const rx = tableAt(track.rx, t), rz = tableAt(track.rz, t);
+      const yaw = tableAt(track.ryaw, t);
+      const fx = Math.sin(yaw), fz = Math.cos(yaw);
+      const sh = terrainGroundAt(track.terrain, rx, rz);
+      const shF = terrainGroundAt(track.terrain, rx + fx * 0.25, rz + fz * 0.25);
+      const shB = terrainGroundAt(track.terrain, rx - fx * 0.25, rz - fz * 0.25);
+      if (sh != null) ry = Math.min(sh, shF ?? sh, shB ?? sh);
+    }
+    track.ry[j] = ry;
   }
 
   // the last step of a flight (or of a gait with `settle: true`) that stops: the feet come to rest on the stance of what follows
@@ -202,7 +374,8 @@ const toWorld = (root, D, p) => {
 
 function climbY(track, s, t) {
   const ph = tableAt(track.phase, Math.max(t, s.t0));
-  return Math.min(s.yMax, s.y0 + Math.max(0, ph - s.phaseRef) * s.rise);
+  const y = s.y0 + Math.max(0, ph - s.phaseRef) * s.rise;
+  return s.rise < 0 ? Math.max(s.yMin ?? 0, y) : Math.min(s.yMax ?? Infinity, y);
 }
 
 function curveAt(list, u) {
@@ -371,12 +544,43 @@ function flightOver(terrain, x, z) {
   return null;
 }
 
+/** Height of sloped ramps / city ground at (x, z) (null if none). */
+function terrainGroundAt(terrain, x, z) {
+  if (!terrain) return null;
+  let best = terrain.surfaceAt ? terrain.surfaceAt(x, z) : null;
+  if (best != null && !Number.isFinite(best)) best = null;
+  for (const sl of terrain.slopes || []) {
+    const ax = x - sl.x0, az = z - sl.z0;
+    const lat = Math.abs(ax * -sl.uz + az * sl.ux);
+    if (lat > sl.half) continue;
+    const s = ax * sl.ux + az * sl.uz;
+    if (s < -SLOPE_MARGIN || s > sl.run + SLOPE_MARGIN) continue;
+    const h = sl.y0 + clamp(s / sl.run, 0, 1) * sl.rise;
+    best = best == null ? h : Math.max(best, h);
+  }
+  return best;
+}
+
 /** Height (figure units, over the root) of the terrain at a world spot — 0 off the terrain. evalTrack adds it to the pile height. */
 export function terrainRel(track, root, x, z, spread = 1) {
   const T = track.terrain;
   if (!T) return 0;
-  const h = flightAt(T, x, z, spread > 1 ? 0.5 * (T.foot.fwd + T.foot.back) : 0);
+  const fh = T.flights.length ? flightAt(T, x, z, spread > 1 ? 0.5 * (T.foot.fwd + T.foot.back) : 0) : null;
+  const sh = (T.slopes?.length || T.surfaceAt) ? terrainGroundAt(T, x, z) : null;
+  const h = fh != null && sh != null ? Math.max(fh, sh) : (fh ?? sh);
   return h == null ? 0 : (h - (root.y || 0)) / track.dims.scale;
+}
+
+/** Forward slope pitch (radians, positive = toe down / negative = toe up) for a planted foot facing `yaw`. */
+export function terrainPitch(track, x, z, yaw) {
+  const T = track.terrain;
+  if (!T || (!T.slopes?.length && !T.surfaceAt)) return 0;
+  if (T.flights.length && flightAt(T, x, z) != null) return 0;
+  const eps = 0.12, fx = Math.sin(yaw), fz = Math.cos(yaw);
+  const hF = terrainGroundAt(T, x + fx * eps, z + fz * eps);
+  const hB = terrainGroundAt(T, x - fx * eps, z - fz * eps);
+  if (hF == null || hB == null) return 0;
+  return clamp(-Math.atan2(hF - hB, 2 * eps), -0.45, 0.45);
 }
 
 function snapToTread(T, I) {
@@ -471,10 +675,15 @@ function snapGrip(track, s, g, p, hand, t) {
     const n = Math.round((p.y - yOff - L.base) / L.gap);
     out.y = L.base + Math.max(0, n) * L.gap + yOff;
     plane(L, g.d ?? (hand ? -0.03 : -0.06));
+  } else if (g.on === "rope") {
+    const L = s.lad;
+    if (!L) return [p.x, p.y, p.z];
+    out.x = L.p.x;
+    out.z = L.p.z;
   } else if (g.on === "ledge") {
-    // a hand flat on the floor a ladder leads to (or the top of a wall), beyond the plane
+    // a hand flat on the floor a ladder / rope leads to (or the top of a wall), beyond the plane
     const fr = s.lad || s.wall;
-    const top = fr ? (s.lad ? s.lad.top : s.wall.top) : null;
+    const top = (s.clip?.rope && s.toY != null) ? s.toY : (fr ? (s.lad ? s.lad.top : s.wall.top) : null);
     if (top != null) out.y = top + (g.y ?? (hand ? D.handR : D.ankleH)) * D.scale;
     if (fr) plane(fr, g.d ?? 0.22);
   } else if (g.on === "top") {

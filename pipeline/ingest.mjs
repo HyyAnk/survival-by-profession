@@ -42,6 +42,12 @@ if (parsed.one_video ? !(parsed.special ? /^H2-SP\d{2,3}$/ : /^H[123]-E\d{3}$/).
   process.exit(2);
 }
 
+// zombie world only (owner 2026-12-10: "hệ thống chỉ chuyển riêng cho thế giới zombie")
+if (String(f.world?.id || "").toUpperCase() !== "W01") {
+  console.error(`STOP: world is "${f.world?.id || "?"} ${f.world?.name || ""}". The channel has only the zombie world W01 since 2026-12-10: ask the owner.`);
+  process.exit(2);
+}
+
 const slug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 const worldShort = slug(f.world?.name).split("_")[0];
 const folder = args.folder || `${epId}_${slug(f.profession?.name)}_${worldShort}`;

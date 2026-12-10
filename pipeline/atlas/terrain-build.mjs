@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { urbanPolys } from "./lib.mjs";
+import { urbanPolys, loadErosion } from "./lib.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
@@ -18,7 +18,7 @@ const opt = (n, d) => (args.includes(n) ? args[args.indexOf(n) + 1] : d);
 const atlas = JSON.parse(fs.readFileSync(path.join(ROOT, "channel/atlas/atlas.json"), "utf8"));
 const { createTerrain } = await import(pathToFileURL(path.join(ROOT, "channel/atlas/ground/terrain.mjs")).href);
 const W = atlas.world.w, H = atlas.world.h;
-const T = createTerrain(atlas.terrain, { seed: atlas.terrain_seed ?? 7, W, H, urban: urbanPolys(atlas) });
+const T = createTerrain(atlas.terrain, { seed: atlas.terrain_seed ?? 7, W, H, urban: urbanPolys(atlas), erosion: args.includes("--no-erosion") ? null : await loadErosion() });
 
 const box = (opt("--box", "") || `0,0,${W},${H}`).split(",").map(Number);
 const px = Number(opt("--px", args.includes("--box") ? 0.02 : 0.2));

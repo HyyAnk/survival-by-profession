@@ -72,6 +72,23 @@ export function groupCount(who) {
 // One verb → what the motion core plays. `full` = a full-body clip (lower track), `upper` = upper-body layer, `move` = travel.
 // `needs` = the clip / item it really wants (the gap is reported). Ordered: the first match wins.
 export const VERBS = [
+  { re: /\b(climbs?|scrambles?|goes|heads?)\s+down\b.*\b(ladder|rungs?)\b/, traversal: "ladder_down" },
+  { re: /\b(climbs?|scrambles?)\b.*\b(ladder|rungs?)\b/, traversal: "ladder_up" },
+  { re: /\b(rappels?|slides?|climbs?\s+down)\b.*\b(rope|cable)\b/, traversal: "rope_down" },
+  { re: /\b(climbs?|hauls?)\b.*\b(rope|cable)\b/, traversal: "rope_up" },
+  { re: /\b(goes|walks?|runs?|climbs?|heads?|rushes?|charges?)\s+up\b.*\b(stairs?|steps?|stairway|stairwell)\b/, traversal: "stairs_up" },
+  { re: /\b(goes|walks?|runs?|climbs?|heads?|rushes?|descends?)\s+down\b.*\b(stairs?|steps?|stairway|stairwell)\b/, traversal: "stairs_down" },
+  { re: /\b(climbs?|scrambles?)\s+(over\s+)?(the\s+)?(chain-?link\s+)?fence\b/, traversal: "climb_fence" },
+  { re: /\b(vaults?|leaps?\s+over|hops?\s+over)\b/, traversal: "vault" },
+  { re: /\b(climbs?|scrambles?)\s+(up|onto)\s+(the\s+)?(wall|roof|ledge|parapet)\b/, traversal: "wall_climb" },
+  { re: /\b(mantles?|pulls?\s+(yourself|himself|herself)\s+up\s+onto)\b/, traversal: "mantle" },
+  { re: /\b(jumps?|leaps?)\s+(across|over)\b/, traversal: "jump_across" },
+  { re: /\b(jumps?|hops?)\s+(up|onto)\b/, traversal: "jump_up" },
+  { re: /\b(jumps?|drops?|steps?)\s+(down|off)\b/, traversal: "jump_down" },
+  { re: /\b(crawls?)\b/, traversal: "crawl_hands_knees" },
+  { re: /\b(wades?)\b/, traversal: "wade" },
+  { re: /\b(swims?)\b/, traversal: "swim" },
+  { re: /\b(balances?)\b/, traversal: "balance_walk" },
   { re: /\b(runs?|sprints?|dash(es)?)\b(?!\s+off)/, move: "run" },
   { re: /\b(walks?|walking|crosses|cross|steps?|heads?|goes|go|comes?|moves?)\b.*\b(to|toward|towards|into|in|through|up|down|over|across|back)\b/, move: "walk" },
   { re: /\b(draws?|drawing) (your |his |her )?(pistol|gun|weapon)/, upper: ["pistol_draw", "pistol_aim"], needItem: "pistol" },
@@ -111,6 +128,16 @@ export const STATE_CLIPS = [
 ];
 export const ZOMBIE_STATE = [
   { re: /pinned|pinning|on the (booking )?desk/, full: "z_pinned" },
+  { re: /under (the )?(door|shutter|gate|gap)/, full: "z_reach_under_door" },
+  { re: /(door )?slit|crack(ed)? door|door gap|half[- ]open door/, full: "z_reach_door_slit" },
+  { re: /boarded|between (the )?(boards|planks)/, full: "z_reach_boards" },
+  { re: /low hole|crawlspace|bottom vent|dog door/, full: "z_reach_low_hole" },
+  { re: /wall hole|breach(ed)? wall|broken wall|hole in the wall/, full: "z_reach_wall_hole" },
+  { re: /over (the )?(wall|fence|gate|rail|top)/, full: "z_reach_over_top" },
+  { re: /car window|through the window|broken window/, full: "z_reach_in_window" },
+  { re: /slapping (the )?glass|against the glass|window glass/, full: "z_glass_slap" },
+  { re: /banging|pounding (the )?door/, full: "z_bang" },
+  { re: /straining|pressing (the )?(fence|rail|barricade)/, full: "z_strain" },
   { re: /hatch|through the (bars|hatch)|reaching through/, full: "z_reach_through" },
   { re: /lunging|lunge/, full: "z_idle" },
 ];

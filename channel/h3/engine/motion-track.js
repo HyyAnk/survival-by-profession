@@ -6,20 +6,21 @@ import {
   clamp, lerp, frac, smooth01, getClip, clipNames, sampleClip, clipContact, clipRoot, clipTag,
   blendQPose, addQPose, maskOf, cloneQPose, restQPose, MASKS, hash01,
 } from "./motion.js";
-import { vehicleAt, vehicleHalfLength, vehicleHalfReach, vehiclePoint } from "./motion-vehicle.js";
+import { vehicleAt, vehicleHalfLength, vehicleHalfReach, vehiclePoint, TWO_WHEEL, attachVehicleShoves, addVehicleBumps, resetVehicleBumps } from "./motion-vehicle.js";
 import { shotPlan, gunOf } from "./ballistics.js";
 import { crushList } from "./fx-collapse.js";
 import { blastZones } from "./blast-types.js";
 import { paceSpeed, withPaceClips } from "./pace.js";
 import { expandFx, fireAreas, smokeAreas, THROW_CLIP } from "./fx-expand.js";
 import { collectWaterSources } from "./fx-water.js";
+import { machineFrame } from "./machine.js"; // (the press line that catches people: `caught` contacts)
 import { hitStopView, eventsToReal, segTau, segTimeAt, blowWeight, hitStopFor, attackLayout, TEMPO, HITSTOP_DEFAULT } from "./hitstop.js"; // (system pass: hit-stop + blow tempo)
-import { combatOf, levelPool, assertZombieMove } from "./combat-levels.js"; // (system pass: combat levels, ZOMBIE_MARTIAL)
+import { combatOf, levelPool, assertZombieMove, assertZombieTraversal } from "./combat-levels.js"; // (system pass: combat levels, ZOMBIE_MARTIAL, ZOMBIE_LADDER)
 import { aimGait, WELD_HEAD } from "./clips/firefight.js"; // (wave 2: the gait for a travel angle while the body faces elsewhere)
 import { fkPose, footPitchYaw, ankleFloorHeight, solveLeg, ankleForPitch, solveArm, bodyClearance } from "./motion-ik.js";
 import { rideFilter, settleRides, rideAttach } from "./motion-carry.js"; // (wave 4: one body carried by another — `motion.ride`)
-import { terrainSegs, terrainTrack, terrainRel } from "./motion-terrain.js"; // (wave 5: stairs, ladders, jumps, water, grips)
-import { expandBoards } from "./motion-board.js"; // (wave 6b: getting in / out of a vehicle — `motion.board` / `motion.alight`)
+import { terrainSegs, terrainTrack, terrainRel, terrainPitch } from "./motion-terrain.js"; // (wave 5: stairs, ladders, ropes, walls, slopes, jumps, water, grips)
+import { expandBoards, releaseBoardLimbs } from "./motion-board.js"; // (wave 6b: getting in / out of a vehicle — `motion.board` / `motion.alight`; wave 6d: release grips)
 
 const V3 = THREE.Vector3;
 const Q4 = THREE.Quaternion;
@@ -150,7 +151,8 @@ function compileTrackCore(spec, opts) {
   const ws = D.k * D.scale; // clip metres -> world metres
   const segs = normaliseSegs(withPaceClips(spec.segs), duration);
   if (!segs.length) throw new Error("[H3 motion] a motion track needs at least one segment");
-  terrainSegs(segs, ws); // (wave 5, motion-terrain.js: stairs stride, ladder clock)
+  assertZombieTraversal(!!opts.zombie, segs, opts.id || "zombie");
+  terrainSegs(segs, ws, opts.world, spec.start); // (wave 5, motion-terrain.js: stairs stride, ladder/rope clock, world prefab binding)
   const layers = [];
   // a long gun is in both hands from the first frame: until the upper track says otherwise it is carried at low ready
   // (it steps aside while a full-body clip that holds the gun its own way plays — `upperOwn`: the cover clips)
@@ -521,7 +523,7 @@ function compileTrackCore(spec, opts) {
   // the spot it has at the start of the interval
   track.locks = { L: [], R: [] };
   if (track.lockFeet) compileLocks(track);
-  terrainTrack(track, { segU, preIKPose }); // (wave 5, motion-terrain.js: root height on stairs / ladders / jumps / water, grips)
+  terrainTrack(track, { segU, preIKPose }, { world: opts.world, surfaceAt: opts.surfaceAt }); // (wave 5, motion-terrain.js: root height on stairs / ladders / ropes / slopes / jumps / water, grips)
   return track;
 }
 
@@ -556,8 +558,56 @@ function tableAt(arr, t) {
   return lerp(arr[i], arr[i + 1], f - i);
 }
 
+// ---- frozen (freeze.js, `freeze` contacts): the actor's own clock — it runs on until t0, slows to a stop over D (ending
+// at t0 + D/2: half its motion again) and holds; `thaw`: from then on it starts again, up to full speed over THAW_R s.
+// evalTrack / rootAt / trackEvents read a frozen track on that clock, so every reader (director, gates, foley) sees the statue.
+export const THAW_R = 0.8;
+export function freezeFwd(fz, t) {
+  if (!fz || t <= fz.t0) return t;
+  const L = fz.t0 + fz.D / 2;
+  if (fz.thaw != null && t >= fz.thaw) {
+    const w = t - fz.thaw;
+    return L + (w < THAW_R ? (w * w) / (2 * THAW_R) : w - THAW_R / 2);
+  }
+  const u = Math.min(1, (t - fz.t0) / fz.D);
+  return fz.t0 + fz.D * (u - (u * u) / 2);
+}
+/** The actor's own time -> real time (the hold: its first frame; past the hold with no thaw: never — Infinity). */
+export function freezeInv(fz, u) {
+  if (!fz || u <= fz.t0) return u;
+  const L = fz.t0 + fz.D / 2;
+  if (u < L - 1e-9) return fz.t0 + fz.D * (1 - Math.sqrt(Math.max(0, 1 - (2 * (u - fz.t0)) / fz.D)));
+  if (fz.thaw == null) return u <= L + 1e-9 ? fz.t0 + fz.D : Infinity;
+  const x = u - L;
+  return fz.thaw + (x < THAW_R / 2 ? Math.sqrt(2 * THAW_R * x) : x + THAW_R / 2);
+}
+/** The moments of a freeze: lock (fully frozen), fall (it starts to tip), hit (it lies — and shatters), thaw. */
+export function freezeTimes(fz) {
+  const lock = fz.t0 + fz.D;
+  const fall = fz.thaw != null || fz.fall === false ? Infinity : typeof fz.fall === "number" ? Math.max(lock, fz.fall) : lock + (fz.stand ?? 0.8);
+  return { lock, fall, hit: fall + (fz.T ?? 0.62), thaw: fz.thaw ?? Infinity };
+}
+function freezeView(track, t) {
+  const fz = track.freeze;
+  if (!fz || track._fzView) return null;
+  let view = track._fzV;
+  if (!view) {
+    view = Object.create(track);
+    view._fzView = true;
+    view._memo = {}; // (its own memo: keyed by the actor's own time — the whole hold is one result)
+    view._hsV = undefined; // (hit-stop builds its own view of this one)
+    const inv = (x) => Math.min(freezeInv(fz, x), 1e6);
+    if (track.actorJoints) view.actorJoints = (id, x, ask) => track.actorJoints(id, inv(x), ask);
+    if (track.actorPos) view.actorPos = (id, x) => track.actorPos(id, inv(x));
+    if (track.downOf) view.downOf = (id, x) => track.downOf(id, inv(x));
+    track._fzV = view;
+  }
+  return { view, t: freezeFwd(fz, t) };
+}
+
 /** Root transform at t: world position on the ground + yaw. */
 export function rootAt(track, t) {
+  if (track.freeze && !track._fzView) t = freezeFwd(track.freeze, t);
   return { x: tableAt(track.rx, t), z: tableAt(track.rz, t), yaw: tableAt(track.ryaw, t), y: track.ry ? tableAt(track.ry, t) : 0 };
 }
 export const speedAt = (track, t) => tableAt(track.speed, t);
@@ -605,15 +655,17 @@ export function preIKPose(track, t) {
     const act = activeAt(L.segs, t, true);
     let Q = null;
     let alpha = 0;
+    let segMask = null;
     for (let i = act.length - 1; i >= 0; i--) {
       const a = act[i];
       if (a.seg.clip) {
         const S = sampleClip(a.seg.clip, segU(track, a.seg, t));
         Q = Q ? blendQPose(Q, S, a.w) : S;
         alpha = lerp(alpha, 1, a.w);
+        if (!segMask && a.seg.clip.mask && typeof a.seg.clip.mask === "object") segMask = a.seg.clip.mask;
       } else alpha = lerp(alpha, 0, a.w);
     }
-    if (Q && alpha > 0) P = blendQPose(P, Q, alpha, L.mask || MASKS.upper);
+    if (Q && alpha > 0) P = blendQPose(P, Q, alpha, segMask || L.mask || MASKS.upper);
   }
   // additive clips
   for (const a of track.adds) {
@@ -932,6 +984,9 @@ const windowWeight = (w, t) => {
  * Pure: the same (track, t) always gives the same result.
  */
 export function evalTrack(track, t, opt = {}) {
+  // (frozen: the actor's own clock, above)
+  const fzv = freezeView(track, t);
+  if (fzv) return evalTrack(fzv.view, fzv.t, opt);
   // (one result per variant is remembered: actors read each other's body at the same t several times)
   // (only scene tracks: nobody changes their results)
   // (hit-stop, engine/hitstop.js: a track with freezes is evaluated on its own clock — a view of it whose reads of other
@@ -1368,7 +1423,8 @@ function evalTrackNow(track, t, opt) {
           goal.pos.x = lerp(goal.pos.x, a.x, w);
           goal.pos.z = lerp(goal.pos.z, a.z, w);
           goal.pos.y = lerp(goal.pos.y, D.ankleH + lerp(heightAt(I.x, I.z), heightAt(J.x, J.z), ss) + lift * Math.sin(Math.PI * s), w);
-          goal.pitch = lerp(goal.pitch, 0.22 * Math.sin(Math.PI * s), w);
+          const spJ = terr ? lerp(terrainPitch(track, I.x, I.z, I.yaw), terrainPitch(track, J.x, J.z, J.yaw), ss) : 0;
+          goal.pitch = lerp(goal.pitch, spJ + 0.22 * Math.sin(Math.PI * s), w);
           goal.yawAdd = wrapPi(I.yaw + wrapPi(J.yaw - I.yaw) * ss - yawFree) * w;
           goal.w = Math.max(goal.w, w);
           goal.stepping = true;
@@ -1380,7 +1436,8 @@ function evalTrackNow(track, t, opt) {
         goal.pos.x = lerp(goal.pos.x, a.x, w);
         goal.pos.z = lerp(goal.pos.z, a.z, w);
         goal.pos.y = lerp(goal.pos.y, D.ankleH + heightAt(I.x, I.z), w) + lift;
-        goal.pitch = lerp(goal.pitch, 0, w);
+        const spI = terr ? terrainPitch(track, I.x, I.z, I.yaw) : 0;
+        goal.pitch = lerp(goal.pitch, spI, w);
         goal.yawAdd = lerp(goal.yawAdd, wrapPi(I.yaw - yawFree), w);
         goal.w = Math.max(goal.w, w);
       }
@@ -1737,13 +1794,20 @@ function evalTrackNow(track, t, opt) {
   }
 
   // 4) no limb goes under the ground (elbows, hands, knees, ankles)
+  const useTerrFloor = terr && !!(track.terrain.slopes?.length || track.terrain.surfaceAt);
   for (const s of ["L", "R"]) {
     const arm = clampChain(F["sh" + s + "P"], F["sh" + s + "Q"], P.n["el" + s], D.arm1, D.arm2, D.limbR, D.handR);
     if (arm) {
       P.q["sh" + s] = F.chestQ.clone().invert().multiply(arm.q);
       P.n["el" + s] = arm.hinge;
     }
-    const leg = clampChain(F["hip" + s + "P"], F["hip" + s + "Q"], P.n["knee" + s], D.legLen, D.legLen, D.limbR, D.ankleH * 0.9);
+    if (reaching["foot" + s] && reaching["foot" + s].w > 0.3) continue;
+    let floorOff = 0;
+    if (useTerrFloor) {
+      const wpFoot = toWorld(root, D, F["an" + s + "P"]);
+      floorOff = Math.min(0, terrainRel(track, root, wpFoot.x, wpFoot.z));
+    }
+    const leg = clampChain(F["hip" + s + "P"], F["hip" + s + "Q"], P.n["knee" + s], D.legLen, D.legLen, D.limbR + floorOff, D.ankleH * 0.9 + floorOff);
     if (leg) {
       P.q["hip" + s] = F.pelvisQ.clone().invert().multiply(leg.q);
       P.n["knee" + s] = leg.hinge;
@@ -2094,8 +2158,14 @@ export function trackEvents(track) {
       }
     }
   }
-  // (hit-stop: the actor's own time -> real time)
-  return eventsToReal(track, out).sort((a, b) => a.t - b.t);
+  // (hit-stop: the actor's own time -> real time; frozen: the same, and nothing after the hold unless it thaws)
+  eventsToReal(track, out);
+  if (track.freeze) {
+    const fz = track.freeze, L = fz.t0 + fz.D / 2;
+    for (const e of out) e.t = e.t > L + 1e-6 && fz.thaw == null ? Infinity : freezeInv(fz, e.t);
+    return out.filter((e) => e.t < Infinity).sort((a, b) => a.t - b.t);
+  }
+  return out.sort((a, b) => a.t - b.t);
 }
 
 /** Time of the first event with this name on the track (or null). */
@@ -2133,7 +2203,8 @@ export function applyTrackResult(fig, res) {
   const sc = lerp(P.n.shadowScale, 1.7, res.groundK);
   // (in the air the blob shadow stays on the ground below, smaller)
   const up0 = (fig.shadow.userData.y0 ??= fig.shadow.position.y);
-  const high = res.root.y || 0;
+  // (below y 0 — in deep water, down in a pit — it stays at the feet: lifted to y 0 it was a big disc over the water)
+  const high = Math.max(0, res.root.y || 0);
   fig.shadow.position.y = up0 - high / fig.root.scale.y;
   fig.shadow.scale.set(sc / (1 + high * 0.35), sc / (1 + high * 0.35), 1);
   // the blob shadow stays under the body, not under the root
@@ -2161,7 +2232,7 @@ export function fxPoint(at, t, rootOf) {
   return at.dy != null ? [x, at.dy, z] : [x, z];
 }
 
-export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos = null, world = null) {
+export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos = null, world = null, surfaceAtFor = null) {
   let tracks = new Map();
   const vehSpecs = new Map((sceneSpec.vehicles || []).map((v) => [v.id, v])); // (wave 6: seats, wheel grips)
   // what a track sees of the others while it is compiled (see the passes at the end); at draw time = the final tracks
@@ -2253,7 +2324,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
   //   { kind: "strike", t, by, limb, on, point, strength, side, lead, hold }     a blow that lands at t
   //   { kind: "hold", t0, t1, by, limb, on, point, offset, fade, fadeOut, hand } a hand that stays on a body
   const extra = {};
-  const add = (id, key, item) => ((extra[id] ||= { reach: [], hits: [], bite: [], struts: [], severs: [], burns: [], flats: [], impales: [], shocks: [] })[key].push(item));
+  const add = (id, key, item) => ((extra[id] ||= { reach: [], hits: [], bite: [], struts: [], severs: [], burns: [], flats: [], impales: [], shocks: [], heads: [], cuts: [], drowns: [], caught: [] })[key].push(item));
   // --- the combat system: one line per blow —
   //   { kind: "attack", t (the moment it lands), by, on, move: <attack clip>, point: "head" | "chest" | …,
   //     result: "kill" | "knockdown" | "stagger", fall: <clip of the one who is hit>, after: <clip the attacker returns to>,
@@ -2266,11 +2337,11 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     const cfg = cast.get(id) || {};
     if (cfg.zombie) return "zombie";
     const kind = !cfg.melee ? null : typeof cfg.melee === "string" ? cfg.melee : cfg.melee.kind || "bat";
-    // (a long gun and no melee weapon: the gun is the club — butt_strike / gun_club_down, clips/firearms.js)
-    if (!kind && cfg.longGun) return "longgun";
+    // (a long / heavy gun and no melee weapon: the gun is the club — butt_strike / gun_club_down, clips/firearms.js)
+    if (!kind && (cfg.longGun || cfg.heavyGun)) return "longgun";
     const hasExt = cfg.extinguisher || (sceneSpec.fx || []).some((e) => e && e.kind === "spray" && e.by === id) || (sceneSpec.actors[id]?.motion?.segs || []).some((s) => s.spray || /^ext_/.test(typeof s.clip === "string" ? s.clip : s.clip?.name || ""));
     if (!kind && hasExt) return "ext";
-    return !kind ? "unarmed" : kind === "machete" ? "blade" : kind === "knife" ? "knife" : "bat";
+    return !kind ? "unarmed" : kind === "machete" ? "blade" : kind === "knife" ? "knife" : (kind === "lance" || kind === "spear" || kind === "pole") ? "lance" : "bat";
   };
   const STANCE = { bat: "melee_ready", blade: "blade_ready", knife: "knife_ready" };
   const xzOrActor = (tgt) => Array.isArray(tgt) ? (Array.isArray(tgt[0]) ? xzOrActor(tgt[0][1]) : [tgt[0], tgt[tgt.length - 1]]) : (tgt && tgt.actor ? { actor: tgt.actor } : undefined);
@@ -2312,6 +2383,25 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     if (fam === "bat" && m.grip !== false) motions[id].reach.push({ t0: 0, t1: sceneSpec.duration + 60, limb: "handL", target: { actor: id, point: "handR" }, grip: -0.1, fade: 0, surface: 0, hand: "grip", clipGrip: true });
     if (m.board || m.alight) for (const w of expandBoards(motions[id], id, vehSpecs, sceneSpec.duration)) console.warn(w);
   }
+  resetVehicleBumps([...vehSpecs.values()]);
+  attachVehicleShoves([...vehSpecs.values()], sceneSpec.duration);
+  const busyLimbs = {};
+  const addBusyLimb = (id, limb, t0, t1) => { if (limb) (busyLimbs[id] ||= []).push({ limb, t0, t1 }); };
+  const riderAt = (id, t) => {
+    const rs = motions[id]?.ride;
+    const list = Array.isArray(rs) ? rs : rs ? [rs] : [];
+    for (const r of list) {
+      if (!r || !r.vehicle) continue;
+      if ((r.t0 != null && t < r.t0 - 1e-4) || (r.t1 != null && t > r.t1 + 1e-4)) continue;
+      const vs = vehSpecs.get(r.vehicle);
+      if (!vs) continue;
+      const vp = vehicleAt(vs, t);
+      const seat = r.seat || "seat_driver";
+      const sp = vehiclePoint(vs, seat, t);
+      return { r, vs, vp, seat, pos: sp ? { x: sp.x, y: sp.y, z: sp.z, yaw: vp.yaw } : { x: vp.x, y: vp.y || 0, z: vp.z, yaw: vp.yaw }, speed: vp.speed || 0 };
+    }
+    return null;
+  };
   // `move: "auto"` (or none): the blow is picked — of the attacker's family, at the height of the target, never the
   // kind of blow it struck before, and by preference one that flows on from it (a swing -> the backhand …)
   const LEVELS = ["floor", "low", "mid", "high"];
@@ -2326,7 +2416,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
   const rough = new Proxy({}, { get: (_, id) => (roughLog[id] ? roughLog[id][roughLog[id].length - 1] : undefined) });
   // two rough looks: `lite` = an actor whose moves toward others go at where the log says they stood; `alone` = an
   // actor whose moves go at the others' `lite` tracks (an attacker's step toward one who runs at it)
-  const opts0 = (id) => ({ id, dims: dimsOf(id, cast.get(id) || {}), duration: sceneSpec.duration, zombie: !!(cast.get(id) || {}).zombie, vehicles: vehSpecs });
+  const opts0 = (id) => ({ id, dims: dimsOf(id, cast.get(id) || {}), duration: sceneSpec.duration, zombie: !!(cast.get(id) || {}).zombie, vehicles: vehSpecs, world });
   const lite = (id) => compileTrack(motions[id], { ...opts0(id), actorPoint: (o, point, t) => roughAt(o, t) });
   const alone = (id) => compileTrack(motions[id], { ...opts0(id), actorPoint: (o, point, t) => {
     if (!motions[o]) return null;
@@ -2383,6 +2473,58 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     }
     return null;
   };
+  // --- Wave 1b: detect a solid wall right behind a falling body (`z_wall_slump` / `wall_slump`)
+  const wallBoxes = [];
+  for (const sp of (world || sceneSpec._world || {})?.prefabs || []) {
+    if (!sp || !sp.pos || !sp.size) continue;
+    const [px, py, pz] = sp.pos, [sx, sy, sz] = sp.size;
+    if (sp.type === "wall_box") {
+      if (Array.isArray(sp.openings) && sp.openings.length) {
+        const alongX = sx >= sz, L = alongX ? sx : sz, H = sy, D = alongX ? sz : sx;
+        const ops = [...sp.openings].sort((a, b) => a.x - b.x);
+        const pushPart = (c, len, y0, h) => {
+          if (len <= 0.02 || h <= 0.02) return;
+          const cx = alongX ? px + c : px, cz = alongX ? pz : pz - c, cy = py - H / 2 + y0 + h / 2;
+          const wx = alongX ? len : D, wz = alongX ? D : len;
+          wallBoxes.push([cx - wx / 2, cx + wx / 2, cy - h / 2, cy + h / 2, cz - wz / 2, cz + wz / 2]);
+        };
+        let left = -L / 2;
+        for (const o of ops) {
+          pushPart((left + (o.x - o.w / 2)) / 2, o.x - o.w / 2 - left, 0, H);
+          pushPart(o.x, o.w, 0, o.y);
+          pushPart(o.x, o.w, o.y + o.h, H - o.y - o.h);
+          left = o.x + o.w / 2;
+        }
+        pushPart((left + L / 2) / 2, L / 2 - left, 0, H);
+      } else {
+        wallBoxes.push([px - sx / 2, px + sx / 2, py - sy / 2, py + sy / 2, pz - sz / 2, pz + sz / 2]);
+      }
+    } else if (sp.type === "roller_shutter" && (sp.open ?? 0) < 0.25) {
+      wallBoxes.push([px - sx / 2, px + sx / 2, py - sy / 2, py + sy / 2, pz - sz / 2, pz + sz / 2]);
+    }
+  }
+  const wallBehind = (x, y, z, bx, bz, scale = 1) => {
+    if (!wallBoxes.length) return null;
+    const bl = Math.hypot(bx, bz);
+    if (bl < 1e-4) return null;
+    const ux = bx / bl, uz = bz / bl;
+    let best = null;
+    for (const [minX, maxX, minY, maxY, minZ, maxZ] of wallBoxes) {
+      if (minY > y + 0.55 * scale || maxY < y + 1.45 * scale) continue;
+      let tx0, tx1, tz0, tz1;
+      if (Math.abs(ux) < 1e-8) { if (x < minX || x > maxX) continue; tx0 = -Infinity; tx1 = Infinity; }
+      else { const a = (minX - x) / ux, b = (maxX - x) / ux; tx0 = Math.min(a, b); tx1 = Math.max(a, b); }
+      if (Math.abs(uz) < 1e-8) { if (z < minZ || z > maxZ) continue; tz0 = -Infinity; tz1 = Infinity; }
+      else { const a = (minZ - z) / uz, b = (maxZ - z) / uz; tz0 = Math.min(a, b); tz1 = Math.max(a, b); }
+      const tEnter = Math.max(tx0, tz0), tExit = Math.min(tx1, tz1);
+      if (tExit < tEnter || tEnter < 0.06 * scale || tEnter > 0.52 * scale) continue;
+      const nx = tx0 > tz0 ? (ux > 0 ? -1 : 1) : 0;
+      const nz = tx0 > tz0 ? 0 : (uz > 0 ? -1 : 1);
+      if (-(ux * nx + uz * nz) < 0.65) continue;
+      if (!best || tEnter < best.dist) best = { dist: tEnter, nx, nz };
+    }
+    return best;
+  };
   // --- pressed flat (owner 2026-12-10, squash.js): one of the dead crushed by a collapse or run over (a vehicle contact
   //   with `crush: true`), or smashed on hard ground by a fall from a height, is pressed flat — the head always squashed —
   //   and random arms / legs / the head come loose (sever.js `squash`: squeezed out sideways, flat too). `scene.flatten:
@@ -2401,6 +2543,56 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
       const at = part === "head" ? "neck" : part.startsWith("arm") ? (deep ? "shoulder" : "elbow") : deep ? "hip" : "knee";
       add(id, "severs", { t: t + 0.03, part, at, from, squash: true, ...(o.k ? { k: Math.max(o.k, 0.18) } : {}) });
     }
+  };
+  // --- a head smashed in (owner 2026-12-10, "đập nát đầu" → "chỉ lõm 1 chút và có vết nứt", docs/h3-death-kinds.md; drawn
+  //   by headsmash.js, the puff by fx-scene.js): a dent + cracks where the blow lands — the blow comes `down` (a stomp, a
+  //   hammer from above, a thing dropped on it) or from `from` (an actor id / [x, z] / [x, y, z]); `dent` = its depth as a
+  //   share of the head radius (default 0.14)
+  const smashHead = (id, t, o = {}) => {
+    if (!motions[id] || (extra[id] && extra[id].heads.length)) return;
+    const tr = lite(id), H = worldJoints(tr, evalTrack(tr, t, { noReach: true, noBite: true })).headP;
+    let d = [0, -1, 0];
+    const src = typeof o.from === "string" && motions[o.from] ? (() => { const b = rootAt(lite(o.from), t); return [b.x, (b.y || 0) + 1.4, b.z]; })()
+      : Array.isArray(o.from) ? (o.from.length >= 3 ? o.from : [o.from[0], H.y, o.from[1]]) : null;
+    if (src) {
+      const h = [H.x - src[0], 0, H.z - src[2]], l = Math.hypot(h[0], h[2]) || 1;
+      d = o.down ? [(h[0] / l) * 0.3, -1, (h[2] / l) * 0.3] : [h[0] / l, o.dy ?? (o.down === false ? 0 : -0.25), h[2] / l];
+    }
+    add(id, "heads", { t, dent: o.dent ?? 0.14, dir: d, dur: o.dur ?? 0.06, at: [H.x, H.y, H.z], ...(o.drop ? { drop: o.drop, dropH: o.dropH } : {}) });
+  };
+  // --- a body cut in half at the waist (owner 2026-12-10, "cắt đôi", docs/h3-death-kinds.md; the lower half is drawn by
+  //   cut.js): the upper half drops to the ground (`z_cut_drop` / `cut_drop`); the dead are not killed by it (only a head
+  //   blow kills them) — they crawl on by the arms at what cut them (or at what they were after), then lie clawing at it;
+  //   the living die of it. `from` = an actor id / [x, z] (where the blow came from), `kill` / `then` override.
+  const cutBody = (id, t, o = {}) => {
+    if (!motions[id] || (extra[id] && extra[id].cuts.length)) return;
+    const V = motions[id], zombie = zombieOf(id), DV = dimsOf(id, cast.get(id) || {}), tr = lite(id);
+    const r1 = rootAt(tr, t), r0 = rootAt(tr, Math.max(0, t - 0.06)), dt = Math.min(0.06, t) || 0.06;
+    const fromXZ = typeof o.from === "string" && motions[o.from] ? (() => { const b = rough[o.from] || rootAt(lite(o.from), t); return [b.x, b.z]; })() : Array.isArray(o.from) ? [o.from[0], o.from[o.from.length - 1]] : null;
+    add(id, "cuts", { t, from: fromXZ, vel: [(r1.x - r0.x) / dt, (r1.z - r0.z) / dt] });
+    const before = o.before ?? V.segs.filter((s) => s.t0 <= t).sort((a, b) => a.t0 - b.t0).pop();
+    const kill = o.kill ?? !zombie, name = zombie ? "z_cut_drop" : "cut_drop";
+    let then = o.then;
+    if (!then && !kill && zombie) {
+      const crawl = getClip("z_crawl"), down = getClip(name).dur + 0.05, pace = (crawl.stride / crawl.dur) * DV.k * DV.scale;
+      const prey = typeof o.from === "string" && motions[o.from] ? o.from : before && before.to && !Array.isArray(before.to) && before.to.actor ? before.to.actor : null;
+      if (prey) {
+        // (the half lies with its arms out at its prey: from the waist that is about its own length off — near enough
+        //  already, it only reaches; never a crawl backwards)
+        const goal = roughAt(prey, t) || r1;
+        const gap = 0.95 + 0.35 * (Math.abs(Math.sin(t * 91.7 + r1.x * 12.9 + r1.z * 78.2) * 43758.5453) % 1);
+        const far = Math.hypot(r1.x - goal.x, r1.z - goal.z) - gap, arriveDt = down + Math.max(0, far) / pace + 0.4;
+        then = far > 0.3
+          ? [{ dt: down, clip: "z_crawl", to: { actor: prey, gap, at: t + down }, arriveDt, fade: 0.45 }, { dt: arriveDt, clip: "z_prone_reach", fade: 0.5 }]
+          : [{ dt: down, clip: "z_prone_reach", face: { actor: prey, at: t + down }, fade: 0.5 }];
+      } else then = [{ dt: down, clip: "z_prone_reach", fade: 0.5 }];
+    }
+    // (it keeps the way it faces — it falls toward what cut it, never turns away; a body on the move is carried on over
+    //  the ground by its own speed while it drops: the clip's 0.25 m forward x the speed)
+    goDown(id, t, { cause: "cut", zone: "cut", kill, fall: name, then, before });
+    const sp = Math.hypot(r1.x - r0.x, r1.z - r0.z) / dt, drop = V.segs.find((s) => s.clip === name && Math.abs(s.t0 - t) < 1e-6);
+    if (drop) drop.fade = 0.12; // (arms flung out of a run: a little longer than a fall's 0.07)
+    if (drop && sp > 0.6) drop.rootScale = Math.min(6, (sp * 0.42) / 0.25);
   };
   /** Put `id` down at t: the fall by cause / zone / direction, eyes closed if it is a kill, the get-up after it if not. */
   const goDown = (id, t, o) => {
@@ -2422,8 +2614,40 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
         seed: [...String(id)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 9973, 7) })
       : null;
     if (shot && shot.nudge) {
-      // (a small round in the body: a jolt, it walks on)
+      // (a small round in the body: a jolt, breaks its stride and limps on)
       add(id, "hits", { t, from: o.from ? [o.from.x, o.from.z] : undefined, strength: shot.nudge.strength, side: shot.nudge.side });
+      const b = o.before, gait = b && getClip(b.clip);
+      const limpName = zombie ? "z_limp" : "limp";
+      if (gait && gait.kind === "cycle" && !/crawl|swim|stairs|ladder|rope|balance|wade/.test(gait.name) && sceneSpec.limp !== false && o.limp !== false) {
+        if (gait.name !== limpName || t - b.t0 > 0.35) {
+          const st = getClip(zombie ? "z_stagger_back" : "hit_gut");
+          const again = t + st.dur;
+          const limp = getClip(limpName);
+          const follow = V.segs.filter((s) => s.t0 > again).sort((a, b) => a.t0 - b.t0)[0];
+          V.segs = V.segs.filter((s) => s.t0 < t - 1e-6 || s.t0 > again + 0.3);
+          V.segs.push({ t0: t, clip: st.name, face: o.from ? [o.from.x, o.from.z] : undefined, fade: 0.08, impact: true, rootScale: 0.35 });
+          let arrive = undefined;
+          if (b.arrive != null && b.to) {
+            const atNow = rootAt(lite(id), Math.min(sceneSpec.duration, again));
+            const goal = Array.isArray(b.to) ? { x: b.to[0], z: b.to[1] } : (b.to.actor ? roughAt(b.to.actor, again) || atNow : atNow);
+            const gap = Array.isArray(b.to) ? 0 : (b.to.gap ?? 1);
+            const far = Math.max(0.2, Math.hypot(atNow.x - goal.x, atNow.z - goal.z) - gap);
+            arrive = again + far / ((limp.stride / limp.dur) * DV.k * DV.scale) + 0.25;
+            if (follow && Math.abs(follow.t0 - b.arrive) < 0.05) {
+              V.segs = V.segs.filter((s) => s !== follow);
+              V.segs.push({ ...follow, t0: arrive });
+            }
+          }
+          if (!V.segs.some((s) => s.t0 > t && s.t0 <= again + 0.3)) {
+            const nextSeg = { ...b, t0: again, clip: limpName, fade: 0.22 };
+            delete nextSeg.paceK; delete nextSeg.mods;
+            if (nextSeg.to && !Array.isArray(nextSeg.to)) nextSeg.to = { ...nextSeg.to, at: again };
+            if (arrive != null) { nextSeg.arrive = arrive; delete nextSeg.pace; }
+            else { delete nextSeg.arrive; nextSeg.pace = limpName; }
+            V.segs.push(nextSeg);
+          }
+        }
+      }
       return "nudge";
     }
     if (shot && shot.sever) add(id, "severs", { t, ...shot.sever, from: o.from ? [o.from.x, o.from.z] : null });
@@ -2499,44 +2723,67 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
       // (a leg that is SHOT from under it: it goes down forward over that leg, wherever the shot came from)
       if (!o.dir && o.zone === "leg" && o.cause === "shot") dir = "front";
       dir ??= "back";
+      // (Wave 1b: a head hit from the front with a solid wall right behind it slumps down the wall instead of clipping into it)
+      const backDir = away || [-Math.sin(r.yaw), -Math.cos(r.yaw)];
+      const wallHit = !o.fall && !o.topple && o.wallSlump !== false && sceneSpec.wallSlump !== false && !low && !lying
+        && dir === "back" && o.zone === "head" && o.gun !== "heavy" && ["melee", "shot", "push"].includes(o.cause)
+        ? wallBehind(r.x, r.y || 0, r.z, backDir[0], backDir[1], DV.scale) : null;
       // (hit from the front by a blow: the kind of blow shapes the fall, as before)
-      let name = (shot && shot.fall) || o.fall;
+      let name = wallHit ? (zombie ? "z_wall_slump" : "wall_slump") : (shot && shot.fall) || o.fall;
       if (!name && dir === "back" && zombie && o.cause === "melee" && o.zone === "head" && o.kill && o.blow) name = pickFall(o.blow);
       if (!name && low && zombie && dir === "back") name = "z_knockoff_crouch";
       // (a vehicle from the side: the side fall, thrown as far as a vehicle throws)
-      let scale = o.cause === "vehicle" ? clamp((o.speed ?? 8) / 8, 0.5, 1.6) : o.cause === "blast" && o.throwK ? o.throwK : shot && shot.fall ? shot.scale : undefined;
+      let scale = wallHit ? undefined : o.cause === "vehicle" ? clamp((o.speed ?? 8) / 8, 0.5, 1.6) : o.cause === "blast" && o.throwK ? o.throwK : shot && shot.fall ? shot.scale : undefined;
       if (!name && o.cause === "vehicle" && (dir === "left" || dir === "right")) {
         name = (zombie ? "z_" : "") + "knockdown_side_" + (dir === "right" ? "r" : "l");
         scale *= 3.2;
       }
       name ??= pickFallClip({ zombie, cause: o.cause, zone: o.zone, dir, side: o.side }) ?? (zombie ? "z_knockdown_back" : "knockdown_back");
       lastFall = name;
-      // it turns into its fall: the clip's own fall axis points away from the hit
-      const yaw = shot && shot.fall ? shot.yaw : !away ? undefined : dir === "back" ? Math.atan2(-away[0], -away[1]) : dir === "front" ? Math.atan2(away[0], away[1]) : dir === "right" ? Math.atan2(away[1], -away[0]) : Math.atan2(-away[1], away[0]);
+      // it turns into its fall: the clip's own fall axis points away from the hit (or faces out from the wall for wall slump)
+      const yaw = wallHit ? Math.atan2(wallHit.nx, wallHit.nz) : shot && shot.fall ? shot.yaw : !away ? undefined : dir === "back" ? Math.atan2(-away[0], -away[1]) : dir === "front" ? Math.atan2(away[0], away[1]) : dir === "right" ? Math.atan2(away[1], -away[0]) : Math.atan2(-away[1], away[0]);
       V.segs.push({ t0: t, clip: name, yaw, fade: 0.07, impact: true, rootScale: scale, ...(o.rate ? { rate: o.rate } : {}), ...dead });
       ends = (getClip(name).fall || {}).ends || "supine";
     }
     // what follows: `then` (counted from the hit), or by default — if it is not dead — it gets up and comes on again
     let then = o.then;
-    if (!then && !o.kill && zombie && o.zone === "leg" && ends === "prone") {
-      // a leg is gone: it does not get up — it crawls on after what it was after (or lies there, clawing)
+    if (!then && !o.kill && zombie && o.zone === "leg" && ends !== "feet") {
+      // a leg is gone: it does not get up — if it landed on its back, roll over onto its front first (`z_roll_prone` / `_turn`),
+      // then crawl on after what it was after (or lie there, clawing)
       const b = o.before, gait = b && getClip(b.clip), crawl = getClip("z_crawl");
       const down = (getClip(V.segs[V.segs.length - 1].clip).dur || 1.2) + 0.05;
+      const lies = rootAt(lite(id), Math.min(sceneSpec.duration, t + down));
+      const preyId = gait && gait.kind === "cycle" && b.to && !Array.isArray(b.to) ? b.to.actor
+        : (shot || o.cause === "shot") && o.fromActor && motions[o.fromActor] ? o.fromActor : null;
+      const goal = preyId ? (roughAt(preyId, t) || o.from || lies) : o.from;
+      let roll = null, rollDur = 0;
+      if (ends === "supine") {
+        let rollClip = "z_roll_prone";
+        if (goal) {
+          const toPrey = Math.atan2(goal.x - lies.x, goal.z - lies.z);
+          // `z_roll_prone` leaves the body facing `lies.yaw + pi`; `z_roll_prone_turn` turns back to `lies.yaw` (toward a prey in front)
+          if (Math.abs(wrapPi(toPrey - lies.yaw)) <= Math.PI * 0.5) rollClip = "z_roll_prone_turn";
+        }
+        roll = { dt: down, clip: rollClip, fade: 0.25 };
+        rollDur = getClip(rollClip).dur;
+      }
+      const startDt = down + rollDur;
       if (gait && gait.kind === "cycle" && b.to && !Array.isArray(b.to)) {
-        const lies = rootAt(lite(id), Math.min(sceneSpec.duration, t + down)), goal = roughAt(b.to.actor, t) || lies;
-        const far = Math.max(0.2, Math.hypot(lies.x - goal.x, lies.z - goal.z) - (b.to.gap ?? 1));
-        then = [{ dt: down, clip: "z_crawl", to: { ...b.to, at: t + down }, arriveDt: down + far / ((crawl.stride / crawl.dur) * DV.k * DV.scale) + 0.4, fade: 0.45 }];
+        const gTarget = roughAt(b.to.actor, t) || lies;
+        const far = Math.max(0.2, Math.hypot(lies.x - gTarget.x, lies.z - gTarget.z) - (b.to.gap ?? 1));
+        const arriveDt = startDt + far / ((crawl.stride / crawl.dur) * DV.k * DV.scale) + 0.4;
+        then = [...(roll ? [roll] : []), { dt: startDt, clip: "z_crawl", to: { ...b.to, at: t + startDt }, arriveDt, fade: 0.45 }];
         // (a round: when it is there it lies and claws at its prey — it does not get up)
-        if (shot) then.push({ dt: then[0].arriveDt, clip: "z_prone_reach", fade: 0.5 });
-      } else if (shot && o.fromActor && motions[o.fromActor]) {
+        if (shot || o.cause === "shot") then.push({ dt: arriveDt, clip: "z_prone_reach", fade: 0.5 });
+      } else if ((shot || o.cause === "shot") && o.fromActor && motions[o.fromActor]) {
         // (it was not after anyone: now it goes at what shot it — by its arms, the pace of a crawl with a dead leg)
-        const lies = rootAt(lite(id), Math.min(sceneSpec.duration, t + down)), goal = roughAt(o.fromActor, t) || o.from || lies;
+        const gTarget = roughAt(o.fromActor, t) || o.from || lies;
         // (how near it gets is a seeded throw: several that crawl at one prey do not end on the same spot)
         const gap = 0.9 + 0.9 * (Math.abs(Math.sin(t * 91.7 + lies.x * 12.9 + lies.z * 78.2) * 43758.5453) % 1);
-        const far = Math.max(0.2, Math.hypot(lies.x - goal.x, lies.z - goal.z) - gap);
-        const arriveDt = down + far / ((crawl.stride / crawl.dur) * DV.k * DV.scale) + 0.4;
-        then = [{ dt: down, clip: "z_crawl", to: { actor: o.fromActor, gap, at: t + down }, arriveDt, fade: 0.45 }, { dt: arriveDt, clip: "z_prone_reach", fade: 0.5 }];
-      } else then = [{ dt: down, clip: "z_prone_reach", fade: 0.5 }];
+        const far = Math.max(0.2, Math.hypot(lies.x - gTarget.x, lies.z - gTarget.z) - gap);
+        const arriveDt = startDt + far / ((crawl.stride / crawl.dur) * DV.k * DV.scale) + 0.4;
+        then = [...(roll ? [roll] : []), { dt: startDt, clip: "z_crawl", to: { actor: o.fromActor, gap, at: t + startDt }, arriveDt, fade: 0.45 }, { dt: arriveDt, clip: "z_prone_reach", fade: 0.5 }];
+      } else then = [...(roll ? [roll] : []), { dt: startDt, clip: "z_prone_reach", fade: 0.5 }];
     }
     if (!then && !o.kill && ends === "feet") {
       const lasts = getClip(V.segs[V.segs.length - 1].clip).dur || 0.9;
@@ -2571,6 +2818,17 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     ...(back.ref ? { offset: (t - back.ref[0]) * back.ref[2] + back.ref[1], rate: back.ref[2] } : {}) });
   const fightLog = []; // (system pass: every blow as it was expanded — read by pipeline/h3/fight-check.mjs as `tracks.fight`)
   const lastKill = {}; // (system pass: a level's kill spacing)
+  const pickRideBlow = (c, level, side) => {
+    const fam = c.family ?? familyOf(c.by);
+    const suf = side === "l" ? "_l" : "";
+    let base = "ride_strike_over";
+    if (fam === "lance") base = "ride_lance";
+    else if (fam === "knife") base = "ride_strike_thrust";
+    else if (fam === "blade") base = level === "low" || level === "floor" ? "ride_strike_under" : "ride_strike_over";
+    else if (fam === "bat" || fam === "longgun") base = lastBlow[c.by] === "down" ? "ride_strike_back" : "ride_strike_over";
+    else if (fam === "unarmed") base = (c.blow === "kick" || level === "low" || level === "floor") ? "ride_kick" : "ride_punch";
+    return getClip(base + suf) ? base + suf : base;
+  };
   for (const c of attacks) {
     const A = motions[c.by], V = motions[c.on];
     if (!A) throw new Error(`[H3 motion] attack: "${c.by}" has no motion`);
@@ -2583,16 +2841,18 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     const meet = typeof c.t !== "number";
     if (meet) {
       const known = c.move && c.move !== "auto" ? getClip(c.move) : null;
-      const reach = ((c.gap ?? (known && known.range) ?? REACH[c.family ?? familyOf(c.by)] ?? 1) + 0.2) * DA.scale;
-      const lead = known ? (known.strike.u * known.dur) / ((c.rate ?? 1) * (TP ? TP.pre : 1)) : 0.4;
+      const rider0 = riderAt(c.by, c.from ?? 0);
+      const reach = ((c.gap ?? (known && known.range) ?? (rider0 ? 1.55 : REACH[c.family ?? familyOf(c.by)]) ?? 1) + 0.2) * DA.scale;
+      const lead = known ? (known.strike.u * known.dur) / ((c.rate ?? 1) * (TP ? TP.pre : 1)) : 0.36;
       const ta = alone(c.by), tv = V ? lite(c.on) : null;
       // (a level: a blow that will kill comes no sooner than the level's kill spacing after its last kill — ORDINARY 1.2 s)
       const killNext = lvA && (c.result === "kill" || (c.result == null && (c.point ?? "head") === "head"));
       const first = Math.max(c.from ?? 0, (lastHit[c.by] ?? -9) + (c.dt ?? (TP ? TP.dt : 0.55)), lead, killNext ? (lastKill[c.by] ?? -9) + lvA.killGap : -9);
       let best = first, bestD = Infinity, found = null;
       for (let t = first; tv && t <= sceneSpec.duration; t += 1 / 60) {
-        // (the attacker where it is when the blow STARTS — the step of the blow comes on top —, the other where it is when it lands)
-        const a = rootAt(ta, t - lead), v = rootAt(tv, t);
+        // (the attacker where it is when the blow STARTS — or on its vehicle at t —, the other where it is when it lands)
+        const rs = riderAt(c.by, t);
+        const a = rs ? rs.pos : rootAt(ta, t - lead), v = rootAt(tv, t);
         const d = Math.hypot(v.x - a.x, v.z - a.z);
         if (d < bestD) {
           bestD = d;
@@ -2606,7 +2866,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
       c.t = found ?? best;
       // one that does not come (it lies where a blow left it, it stands off): the attacker goes to it — it does not
       // stand and wait for a body on the ground to get up (`chase: false` = it does wait)
-      if (tv && c.chase !== false) {
+      if (tv && c.chase !== false && !riderAt(c.by, first)) {
         const d0 = Math.hypot(rootAt(tv, first).x - rootAt(ta, first - lead).x, rootAt(tv, first).z - rootAt(ta, first - lead).z);
         const d1 = Math.hypot(rootAt(tv, first + 0.5).x - rootAt(ta, first - lead).x, rootAt(tv, first + 0.5).z - rootAt(ta, first - lead).z);
         // (only one that will never come, or one that is DOWN at that moment: a run that starts later is not "standing off")
@@ -2619,7 +2879,12 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     }
     let spot = V ? targetOf(c) : null;
     const level = spot ? levelOf(spot.y / DA.scale) : "high";
-    if (!c.move || c.move === "auto") c.move = pickBlow(c, level);
+    const ride = riderAt(c.by, c.t);
+    const vPosRide = ride && V ? rootAt(lite(c.on), c.t) : spot;
+    const rideAcross = ride && vPosRide ? (vPosRide.x - ride.vp.x) * Math.cos(ride.vp.yaw) - (vPosRide.z - ride.vp.z) * Math.sin(ride.vp.yaw) : -0.5;
+    const rideSide = rideAcross > 0.08 ? "l" : "r";
+    if (!c.move || c.move === "auto") c.move = ride ? pickRideBlow(c, level, rideSide) : pickBlow(c, level);
+    else if (ride && rideSide === "l" && !c.side && /^ride_/.test(c.move) && !c.move.endsWith("_l") && getClip(c.move + "_l")) c.move += "_l";
     const clip = getClip(c.move);
     if (!clip || !clip.strike) throw new Error(`[H3 motion] attack: "${c.move}" is not an attack clip (it needs a strike)`);
     assertZombieMove(zombieOf(c.by), clip, c); // (ZOMBIE_MARTIAL: the dead never use a human martial / weapon move)
@@ -2650,14 +2915,14 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     // (a tempo: the wind-up and the follow-through each at their own speed, the strike still on c.t)
     const LY = TP ? attackLayout(clip, c.t, rate, tempo) : null;
     const t0 = LY ? LY.t0 : c.t - clip.strike.u * dur, t1 = LY ? LY.t1 : t0 + dur;
-    const point = c.point ?? "head";
+    const point = c.point ?? (c.cut ? "pelvis" : "head"); // (a cut in half lands at the waist)
     const gap = (c.gap ?? clip.range ?? 1) * DA.scale;
     const zombieA = !!(cast.get(c.by) || {}).zombie;
     // (one that is hit keeps coming: where it was going before the blow)
     const before = V ? V.segs.filter((s) => s.t0 <= c.t).sort((a, b) => a.t0 - b.t0).pop() : null;
     // too far for the step that is in the blow: the attacker closes in first, at a run (`approach: false` = it does
     // not; `approach: "<gait>"` = with that gait) — a stage says who strikes whom when, it does not count metres
-    if (spot && c.approach !== false) {
+    if (spot && c.approach !== false && !ride) {
       const end = clipRoot(clip, 1);
       const step = Math.hypot(end.x, end.z) * DA.k * DA.scale;
       const from = rootAt(alone(c.by), Math.max(0, t0));
@@ -2672,46 +2937,60 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     }
     lastHit[c.by] = c.t;
     {
-      const r = rootAt(alone(c.by), Math.min(sceneSpec.duration, t1));
+      const r = ride ? ride.pos : rootAt(alone(c.by), Math.min(sceneSpec.duration, t1));
       roughLog[c.by].push({ t: t1, x: r.x, z: r.z });
     }
     // a clip that ends in a hold (the pin): the attacker stays in `clip.hold` for `holdFor` seconds after it (t1 -> t2)
     const holdClip = c.hold === false || !clip.hold ? null : getClip(clip.hold);
     const t2 = holdClip ? t1 + (c.holdFor ?? clip.holdFor ?? 2) : t1;
-    // the attacker: what lay in [t0, t2] gives way; after it, back to its stance
-    // (a blow that cuts into a gait: what that gait was to do on arriving is void)
-    {
-      const sorted = A.segs.slice().sort((x, y) => x.t0 - y.t0);
-      const cut = sorted.filter((x) => x.t0 <= t0).pop();
-      const next = cut ? sorted[sorted.indexOf(cut) + 1] : null;
-      if (cut && next && getClip(cut.clip) && getClip(cut.clip).kind === "cycle" && cut.arrive != null && Math.abs(next.t0 - cut.arrive) < 1e-6) A.segs = A.segs.filter((x) => x !== next);
-    }
-    A.segs = A.segs.filter((s) => s.t0 < t0 - 1e-6 || s.t0 > t2 + 1e-6);
-    // (a blow from a held pose — a push from the floor — keeps where it lies and its heading: no step, no turn)
-    // (`stepMin`: a short shuffle may still step back that many times its own length — one that is too close)
-    A.segs.push({ t0, clip: c.move, rate, fade: c.fade ?? (TP ? TP.fade : 0.16), ...(LY ? { rate: LY.pre, warp: LY.warp } : {}), ...(clip.kind === "pose" ? {} : { to: { actor: c.on, point, gap, at: c.t, ...(clip.stepMin != null ? { min: clip.stepMin } : {}) } }) });
-    if (holdClip) A.segs.push({ t0: t1, clip: holdClip.name, fade: 0.2 });
     let afterSeg = null, upperSeg = null;
-    if (c.after !== false && !A.segs.some((s) => s.t0 > t2 - 0.3 && s.t0 <= t2 + 1e-6)) A.segs.push((afterSeg = { t0: t2, clip: c.after ?? (zombieA ? "z_idle" : "idle_alert"), fade: 0.3 }));
-    if (A.upper && A.upper.length) {
-      // an upper-body stance (a weapon held ready) lets go for the blow and comes back after it
-      const held = A.upper.filter((s) => s.t0 <= t0).sort((a, b) => a.t0 - b.t0).pop();
-      A.upper = A.upper.filter((s) => s.t0 <= t0 || s.t0 > t2);
-      if (held && held.clip) A.upper.push({ t0: t0 + 0.02, clip: null, fade: 0.16 }, (upperSeg = { t0: t2 - 0.22, clip: held.clip, fade: 0.3, ...(held.stance ? { stance: true } : {}) }));
+    if (ride) {
+      // rider strike plays on a partial layer so the seated body + off-hand grip stay intact
+      (A.layers ||= []).push({
+        mask: clip.mask || MASKS.upper,
+        segs: [
+          { t0: Math.max(0, t0 - 0.08), clip: null, fade: 0 },
+          { t0, clip: c.move, rate, fade: c.fade ?? 0.12 },
+          ...(holdClip ? [{ t0: t1, clip: holdClip.name, fade: 0.15 }] : []),
+          { t0: t2, clip: null, fade: 0.18 },
+        ],
+      });
+      addBusyLimb(c.by, clip.strike.limb, t0 - 0.12, t2 + 0.14);
+    } else {
+      // the attacker: what lay in [t0, t2] gives way; after it, back to its stance
+      // (a blow that cuts into a gait: what that gait was to do on arriving is void)
+      {
+        const sorted = A.segs.slice().sort((x, y) => x.t0 - y.t0);
+        const cut = sorted.filter((x) => x.t0 <= t0).pop();
+        const next = cut ? sorted[sorted.indexOf(cut) + 1] : null;
+        if (cut && next && getClip(cut.clip) && getClip(cut.clip).kind === "cycle" && cut.arrive != null && Math.abs(next.t0 - cut.arrive) < 1e-6) A.segs = A.segs.filter((x) => x !== next);
+      }
+      A.segs = A.segs.filter((s) => s.t0 < t0 - 1e-6 || s.t0 > t2 + 1e-6);
+      // (a blow from a held pose — a push from the floor — keeps where it lies and its heading: no step, no turn)
+      // (`stepMin`: a short shuffle may still step back that many times its own length — one that is too close)
+      A.segs.push({ t0, clip: c.move, rate, fade: c.fade ?? (TP ? TP.fade : 0.16), ...(LY ? { rate: LY.pre, warp: LY.warp } : {}), ...(clip.kind === "pose" ? {} : { to: { actor: c.on, point, gap, at: c.t, ...(clip.stepMin != null ? { min: clip.stepMin } : {}) } }) });
+      if (holdClip) A.segs.push({ t0: t1, clip: holdClip.name, fade: 0.2 });
+      if (c.after !== false && !A.segs.some((s) => s.t0 > t2 - 0.3 && s.t0 <= t2 + 1e-6)) A.segs.push((afterSeg = { t0: t2, clip: c.after ?? (zombieA ? "z_idle" : "idle_alert"), fade: 0.3 }));
+      if (A.upper && A.upper.length) {
+        // an upper-body stance (a weapon held ready) lets go for the blow and comes back after it
+        const held = A.upper.filter((s) => s.t0 <= t0).sort((a, b) => a.t0 - b.t0).pop();
+        A.upper = A.upper.filter((s) => s.t0 <= t0 || s.t0 > t2);
+        if (held && held.clip) A.upper.push({ t0: t0 + 0.02, clip: null, fade: 0.16 }, (upperSeg = { t0: t2 - 0.22, clip: held.clip, fade: 0.3, ...(held.stance ? { stance: true } : {}) }));
+      }
     }
     // the result: the contact's, else the clip's own (fend: a stagger, pin: a pin), else by the blow and the zone
-    const result = c.result ?? clip.result ?? (point === "head" && clip.weapon ? "kill" : clip.push ? "knockdown" : "stagger");
+    // (`cut: true`: the blow cuts the body in half at the waist — cutBody below; the dead go down, the living die)
+    const result = c.cut ? (zombieOf(c.on) ? "knockdown" : "kill") : c.result ?? clip.result ?? (point === "head" && clip.weapon ? "kill" : clip.push ? "knockdown" : "stagger");
     // (`strike.reach: false` — an elbow, a knee — lands by its keyed pose: only the hit; `strike.offset` / `surface` —
     //  where on the point the striking hand goes: a shaft held crosswise)
-    const strike = { kind: "strike", t: c.t, by: c.by, limb: clip.strike.limb, on: c.on, point, offset: clip.strike.offset, tip: clip.weapon ? clip.strike.tip : undefined, surface: clip.strike.surface ?? (clip.weapon ? 0.1 : undefined), noReach: clip.strike.reach === false, freeze: clip.strike.freeze === true, keepHand: clip.strike.keepHand === true, strength: c.strength ?? (result === "kill" ? 0.8 : 1.1), lead: 0.16, hold: 0.04, lean: 0.6 };
+    const strike = { kind: "strike", t: c.t, by: c.by, limb: clip.strike.limb, on: c.on, point, offset: clip.strike.offset, tip: clip.weapon ? clip.strike.tip : undefined, surface: clip.strike.surface ?? (clip.weapon ? 0.1 : undefined), noReach: clip.strike.reach === false, freeze: clip.strike.freeze === true, keepHand: clip.strike.keepHand === true, strength: c.strength ?? (result === "kill" ? 0.8 : 1.1), lead: 0.16, hold: 0.04, lean: ride ? 0.25 : 0.6 };
     if (clip.strike.both) {
       contacts.push({ ...strike, limb: "handL", offset: [0.08, 0, 0] }, { ...strike, limb: "handR", offset: [-0.08, 0, 0], strength: 0 });
     } else contacts.push(strike);
-    // (system pass, engine/hitstop.js: HIT-STOP — the attacker and the one hit freeze 2 / 3 / 5 frames (light / heavy / kill) on
-    //  the contact, then catch up; `hitStop: 0` on the contact, `motion.hitStop: false` on an actor, `scene.hitStop: false` = none;
-    //  a grab is not a blow)
+    // (system pass, engine/hitstop.js: HIT-STOP — never at speed on a moving vehicle (`speed > 1.5 m/s`))
+    const movingRide = !!(ride && Math.abs(ride.speed) > 1.5);
     const weight = blowWeight(c, clip, result), HS = hitStopFor(weight, tempo, c.hitStop);
-    const hsOn = c.hitStop !== 0 && c.hitStop !== false && (sceneSpec.hitStop ?? HITSTOP_DEFAULT) !== false && clip.blow !== "grab" && HS.hold > 0;
+    const hsOn = !movingRide && c.hitStop !== 0 && c.hitStop !== false && (sceneSpec.hitStop ?? HITSTOP_DEFAULT) !== false && clip.blow !== "grab" && HS.hold > 0;
     // (the one hit catches up over the full catch-up of the weight — its fall is not "fierce", a short one would throw it)
     const catchOn = Math.max(HS.catch, hitStopFor(weight, null, c.hitStop).catch);
     if (hsOn) for (const id of new Set([c.by, c.on])) if (motions[id] && motions[id].hitStop !== false) motions[id].hitStops = [...(motions[id].hitStops || []), { t: c.t, hold: HS.hold, catch: id === c.by ? HS.catch : catchOn, by: c.by }];
@@ -2789,7 +3068,18 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     }
     if (V && result !== "stagger" && result !== "pin") {
       const zone = point === "head" ? "head" : /knee|foot/.test(point) ? "leg" : "torso";
-      goDown(c.on, c.t, { cause: clip.push ? "push" : "melee", zone, from: rough[c.by], kill: result === "kill", blow: clip.blow, fall: c.fall, then: c.then, before });
+      const rideFrom = movingRide && vPosRide ? (() => {
+        const lat = rideAcross >= 0 ? -1 : 1;
+        return { x: vPosRide.x - Math.sin(ride.vp.yaw) * 2.4 + Math.cos(ride.vp.yaw) * lat * 0.9, z: vPosRide.z - Math.cos(ride.vp.yaw) * 2.4 - Math.sin(ride.vp.yaw) * lat * 0.9 };
+      })() : null;
+      if (c.cut) cutBody(c.on, c.t, { from: rideFrom || c.by, before, kill: c.kill, then: c.then });
+      else goDown(c.on, c.t, { cause: movingRide ? "vehicle" : clip.push ? "push" : "melee", zone, from: rideFrom || (ride ? ride.pos : rough[c.by]), speed: movingRide ? Math.max(5.5, Math.abs(ride.speed)) : undefined, rate: movingRide ? 1.45 : undefined, kill: result === "kill", blow: clip.blow, fall: c.fall, then: c.then, before });
+      // (a head smashed flat: a stomp always, a sledgehammer / maul / club hammer on a head kill, or `smash: true | k`)
+      const mk = (() => { const m = (cast.get(c.by) || {}).melee; return typeof m === "string" ? m : m?.kind || ""; })();
+      const sm = c.smash ?? (clip.blow === "stomp" || /sledge|maul|hammer|mallet/.test(mk));
+      if (result === "kill" && zone === "head" && zombieOf(c.on) && sm) {
+        smashHead(c.on, c.t, { from: c.by, down: clip.blow === "stomp" || clip.level === "floor", dy: clip.blow === "down" ? -0.75 : undefined, dent: typeof sm === "number" ? sm : clip.blow === "stomp" ? 0.13 : /sledge|maul/.test(mk) ? 0.17 : 0.12 });
+      }
     }
   }
   // --- falls that are not blows: `{ kind: "fall", t, actor, cause, zone, from, dir, kill, then, height … }`
@@ -3047,6 +3337,61 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
   for (const wk of waterInfo.waterKnockEvents()) {
     if (motions[wk.actor] && !falls.some((f) => f.actor === wk.actor && Math.abs((f.t ?? 0) - wk.t) < 1.2)) falls.push({ kind: "fall", ...wk });
   }
+  // --- Wave 1b: `{ kind: "ankle_grab", by, on, t?, from?, foot?, hold?, trip?, kill?, then?, after?, fade? }`
+  // A lying/crawling zombie snatches a passerby's ankle (`z_ankle_grab`), holds it with both hands, and trips them (`cause: "trip"`).
+  const grabClip = getClip("z_ankle_grab");
+  for (const c of contacts.filter((x) => x.kind === "ankle_grab")) {
+    if (!motions[c.by] || !motions[c.on] || !grabClip) continue;
+    const tb = lite(c.by), ton = lite(c.on);
+    const Dby = dimsOf(c.by, cast.get(c.by) || {}), Don = dimsOf(c.on, cast.get(c.on) || {});
+    const reach = (grabClip.range ?? 0.95) * Dby.scale;
+    const wantFoot = c.foot === "L" || c.foot === "R" ? c.foot : null;
+    let tGrab = typeof c.t === "number" ? c.t : null, side = wantFoot, fx = 0, fz = 0;
+    if (tGrab == null) {
+      let best = null, fallback = null;
+      for (let t = c.from ?? 0; t <= sceneSpec.duration && !(best && best.done); t += 1 / 120) {
+        const rb = rootAt(tb, t), ro = rootAt(ton, t);
+        const hx = rb.x + Math.sin(rb.yaw) * reach, hz = rb.z + Math.cos(rb.yaw) * reach;
+        const J = worldJoints(ton, evalTrack(ton, t, { noReach: true, noBite: true }));
+        for (const s of best ? [best.s] : wantFoot ? [wantFoot] : ["L", "R"]) {
+          const a = J["an" + s + "P"];
+          const dh = Math.hypot(a.x - hx, a.z - hz);
+          const low = a.y - (ro.y || 0) < 0.14 * Don.scale;
+          if (!fallback || dh < fallback.dh) fallback = { t, s, x: a.x, z: a.z, dh };
+          if (!best && low && dh < 0.45 * Dby.scale) best = { t, s, x: a.x, z: a.z };
+          else if (best && low && dh < 0.55 * Dby.scale) { best.t = t; best.x = a.x; best.z = a.z; }
+          else if (best) best.done = true;
+        }
+      }
+      const pick = best || fallback;
+      if (!pick) continue;
+      if (!best && pick.dh > 0.65 * Dby.scale) console.warn(`[H3 motion] ankle_grab (${c.by} -> ${c.on}): foot never comes within reach (closest ${pick.dh.toFixed(2)} m at ${pick.t.toFixed(2)}s)`);
+      tGrab = pick.t; side = pick.s; fx = pick.x; fz = pick.z;
+    } else {
+      const rb = rootAt(tb, tGrab), J = worldJoints(ton, evalTrack(ton, tGrab, { noReach: true, noBite: true }));
+      if (!side) side = J.anLP.distanceTo(new V3(rb.x, J.anLP.y, rb.z)) <= J.anRP.distanceTo(new V3(rb.x, J.anRP.y, rb.z)) ? "L" : "R";
+      const a = J["an" + side + "P"];
+      fx = a.x; fz = a.z;
+    }
+    const rb = rootAt(tb, tGrab), foot = "foot" + side;
+    const t0 = Math.max(0, tGrab - grabClip.strike.u * grabClip.dur), t1 = t0 + grabClip.dur;
+    const faceYaw = Math.hypot(fx - rb.x, fz - rb.z) > 1e-4 ? Math.atan2(fx - rb.x, fz - rb.z) : rb.yaw;
+    const Vby = motions[c.by];
+    Vby.segs = Vby.segs.filter((s) => s.t0 < t0 - 1e-6 || s.t0 > t1 + 1e-6);
+    Vby.segs.push({ t0, clip: "z_ankle_grab", yaw: faceYaw, fade: c.fade ?? 0.12 });
+    if (c.after !== false && !Vby.segs.some((s) => s.t0 > t0 && s.t0 <= t1 + 0.3)) {
+      Vby.segs.push({ t0: t1, clip: c.after ?? "z_floor_claw", fade: 0.35 });
+    }
+    Vby.look = [...(Vby.look || []), { t0: Math.max(0, t0 - 0.5), t1: t1 + 1.2, target: { actor: c.on, point: foot }, weight: 0.7 }];
+    const holdEnd = tGrab + (c.hold ?? 0.3);
+    contacts.push(
+      { kind: "hold", t0: tGrab - 0.04, t1: holdEnd, by: c.by, limb: "handR", on: c.on, point: foot, hand: "claw", lean: 0, fade: 0.06, fadeOut: 0.22 },
+      { kind: "hold", t0: tGrab - 0.02, t1: holdEnd, by: c.by, limb: "handL", on: c.on, point: foot, offset: [0, 0.06, 0], hand: "claw", lean: 0, fade: 0.06, fadeOut: 0.22 }
+    );
+    if (c.trip !== false) {
+      falls.push({ kind: "fall", t: tGrab + 0.05, actor: c.on, cause: "trip", zone: "leg", dir: c.dir ?? "front", strength: c.strength ?? 0.5, ...(c.kill != null ? { kill: c.kill } : {}), ...(c.then ? { then: c.then } : {}) });
+    }
+  }
   const vehicleOf = (c) => (c.from && c.from.vehicle ? (sceneSpec.vehicles || []).find((v) => v.id === c.from.vehicle) : null);
   for (const c of falls) {
     const veh = vehicleOf(c);
@@ -3065,19 +3410,25 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
   for (const c of falls.sort((a, b) => a.t - b.t)) {
     if (!motions[c.actor]) continue;
     const veh = vehicleOf(c), vp = veh ? vehicleAt(veh, c.t) : null;
-    // (a vehicle hits from where it comes: a point well behind its front, on its line of travel)
-    const from = vp ? { x: vp.x - Math.sin(vp.yaw) * 3, z: vp.z - Math.cos(vp.yaw) * 3 }
+    const twoW = !!(veh && TWO_WHEEL(veh));
+    const aPre = vp ? rootAt(lite(c.actor), c.t) : null;
+    const vehAcross = vp && aPre ? (aPre.x - vp.x) * Math.cos(vp.yaw) - (aPre.z - vp.z) * Math.sin(vp.yaw) : 0;
+    // (a vehicle hits from where it comes: a point behind its front, pushed outward laterally for bikes/corner grazes)
+    const latSign = vehAcross >= 0 ? -1 : 1; // source on opposite side of centerline throws victim outward
+    const latPush = twoW ? latSign * 1.6 : Math.abs(vehAcross) > vehicleHalfReach(veh || {}) * 0.45 ? latSign * 1.1 : 0;
+    const from = vp ? { x: vp.x - Math.sin(vp.yaw) * 3 + Math.cos(vp.yaw) * latPush, z: vp.z - Math.cos(vp.yaw) * 3 - Math.sin(vp.yaw) * latPush }
       : Array.isArray(c.from) ? { x: c.from[0], z: c.from[1] } : c.from && c.from.actor ? (motions[c.from.actor] ? rootAt(lite(c.from.actor), c.t) : null) : null;
     // (a round: `gun` on the contact, or — with `scene.ballistics` — the shooter's own gun; `zone` may then also be
     //  "shoulder" | "arm" | "belly", `side: "L" | "R" | "C"` = where on the body, `at` / `sever` / `topple`: ballistics.js)
     const gun = c.cause === "shot" ? c.gun ?? (sceneSpec.ballistics && c.from && c.from.actor ? gunOf(cast.get(c.from.actor)) : null) : null;
     const spot = c.zone ?? "torso";
     const zone = !gun || spot === "head" || spot === "leg" ? spot : "torso";
-    // (run over — `crush: true` on a vehicle contact: knocked down under it, no throw, pressed flat as the front axle goes over)
-    const runOver = !!(veh && c.crush && zombieOf(c.actor) && sceneSpec.flatten !== false), a0 = runOver ? rootAt(lite(c.actor), c.t) : null;
+    // (run over — `crush: true` on a 4-wheel vehicle contact: knocked down under it, no throw, pressed flat; a bike NEVER flattens)
+    const runOver = !!(veh && !twoW && c.crush && zombieOf(c.actor) && sceneSpec.flatten !== false), a0 = runOver ? aPre : null;
     if (runOver) {
       c.kill = true;
       c.rate ??= 2.6; // (knocked flat at once: it is down before the wheels reach it)
+      addVehicleBumps(veh, [{ t: c.t, speed: vp?.speed || 6, side: vehAcross >= 0 ? 1 : -1 }]);
     }
     const went = goDown(c.actor, c.t, { cause: c.cause ?? (veh ? "vehicle" : "push"), zone, from, dir: c.dir, kill: c.kill ?? (gun === "heavy" || (zombieOf(c.actor) && zone === "head")), fall: c.clip, rate: c.rate, then: c.then, land: c.land, to: c.to, side: c.side, soft: c.soft, smash: c.smash,
       gun, spot, at: c.at, sever: sceneSpec.dismember === false ? false : c.sever, topple: c.topple, fromActor: c.from && c.from.actor,
@@ -3090,6 +3441,22 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
       const p = vehicleAt(veh, c.t), along = (a0.x - p.x) * Math.sin(p.yaw) + (a0.z - p.z) * Math.cos(p.yaw);
       flatten(c.actor, c.t + 0.05, [p.x + Math.sin(p.yaw) * along, p.z + Math.cos(p.yaw) * along], { dur: 0.16 });
     }
+  }
+  // --- a head smashed by a thing that is not a blow (owner 2026-12-10, docs/h3-death-kinds.md): `{ kind: "smash", t, actor,
+  //   from: <actor> | [x, z] | [x, y, z], down, k }` — a brick / a rock / an anvil dropped on it (`down: true`, the default
+  //   when there is no `from`), a car door slammed on it, a press; it is a kill (a head), whole body, the head flat
+  // --- `{ kind: "cut", t, actor, from?, kill?, then? }`: cut in half at the waist with no blow of an actor (a wire across
+  //   the road, a steel door, a sheet of glass, a rotor) — cutBody above; cut.js draws the lower half
+  for (const c of contacts.filter((x) => x.kind === "cut")) {
+    if (!motions[c.actor] || typeof c.t !== "number") continue;
+    cutBody(c.actor, c.t, { from: c.from, kill: c.kill, then: c.then });
+  }
+  for (const c of contacts.filter((x) => x.kind === "smash")) {
+    if (!motions[c.actor] || typeof c.t !== "number") continue;
+    const V = motions[c.actor], before = V.segs.filter((s) => s.t0 <= c.t).sort((a, b) => a.t0 - b.t0).pop();
+    const from = typeof c.from === "string" ? { actor: c.from } : Array.isArray(c.from) ? { x: c.from[0], z: c.from[c.from.length - 1] } : undefined;
+    goDown(c.actor, c.t, { cause: "melee", zone: "head", from, kill: c.kill ?? true, before, ...(c.fall ? { fall: c.fall } : {}) });
+    smashHead(c.actor, c.t, { from: c.from, down: c.down ?? !c.from, dent: c.dent, drop: c.drop, dropH: c.dropH });
   }
   // --- electrocuted (owner 2026-12-10, "điện giật", docs/h3-death-kinds.md; clips/shock.js, arcs: shock.js, sparks + scorch:
   //   fx-scene.js): `{ kind: "shock", t, actor, volt, dur, at: [x, y, z], kill }`
@@ -3115,6 +3482,108 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     if (kill) goDown(id, t + dur, { cause: "push", zone: "torso", from: fromXZ, kill: true, fall: zombie ? "z_dead_crumple" : "fall_crumple", strength: 0, before });
     else goDown(id, t + dur, { cause: "push", zone: "torso", from: Math.hypot(at[0] - r.x, at[2] - r.z) > 0.05 ? fromXZ : { x: r.x + Math.sin(r.yaw), z: r.z + Math.cos(r.yaw) }, kill: false, before });
     add(id, "shocks", { t, dur, at, high, kill });
+  }
+  // --- drowning (owner 2026-12-10, "chết đuối", docs/h3-death-kinds.md; clips/drown.js, the splashes / rings / bubbles
+  //   by drown.js): `{ kind: "drown", t, actor, water, dur?, under?, end?, kill? }` — from t it is in water over its head
+  //   (it walked / fell off an edge — a splash going in — or it was swimming and is spent)
+  //   water  the water line's y (default: the swim it was in)          dur  how long it fights at the surface (3.6 / 1.6 s)
+  //   the living: struggle → under (the arms go up, it sinks) → `end: "float"` (default: `under` s later, 2 s, it comes up
+  //     face down and floats there, dead) | "sink" (it stays under)
+  //   the dead (they do not breathe; only a head blow kills them): struggle → under → hang in the murk, swaying — out of
+  //     the fight, not dead (`kill: true`: it hangs there still)
+  for (const c of contacts.filter((x) => x.kind === "drown")) {
+    if (!motions[c.actor] || typeof c.t !== "number") continue;
+    const id = c.actor, t = c.t, V = motions[id], zombie = zombieOf(id);
+    const before = V.segs.filter((s) => s.t0 <= t).sort((a, b) => a.t0 - b.t0).pop();
+    const level = typeof c.water === "number" ? c.water : before && typeof before.water === "number" ? before.water : null;
+    if (level == null) continue;
+    const dur = c.dur ?? (zombie ? 1.6 : 3.6), end = zombie ? "hang" : c.end ?? "float";
+    const fell = !(before && before.water != null); // (it went in from the side: the root drops into the water — a splash)
+    const strug = zombie ? "z_drown_struggle" : "drown_struggle", under = zombie ? "z_drown_under" : "drown_under";
+    const t2 = t + dur, t3 = t2 + getClip(under).dur + (zombie ? 0 : end === "float" ? c.under ?? 2 : 1e3);
+    // (going under = the whole body sinks — the root's `rootY` curve down to `toY`: a pelvis lowered in the pose is held up by
+    //  the feet; the living ~1.15 m more (the head well under), the dead 0.6 m and they hang there)
+    const sc = dimsOf(id, cast.get(id) || {}).scale ?? 1, upF = getClip(strug).floatY;
+    const toY = level - (upF + (zombie ? 0.6 : 1.15)) * sc;
+    V.segs = [...V.segs.filter((s) => s.t0 < t - 1e-6), { t0: t, clip: strug, water: level, fade: fell ? 0.35 : 0.6, impact: fell }, { t0: t2, clip: under, water: level, toY, fade: 0.2 }];
+    if (zombie) V.segs.push({ t0: t3, clip: "z_drown_hang", water: level, fade: 0.6, ...(c.kill ? { expr: "dead_closed" } : {}) });
+    else if (end === "float") V.segs.push({ t0: t3, clip: "drown_float", water: level, fade: 2.4 });
+    for (const x of contacts) if (x.by === id && (x.kind === "bite" || x.kind === "hold") && (x.t1 == null || x.t1 > t)) x.t1 = t + 0.04;
+    add(id, "drowns", { t, t2, t3: end === "sink" ? null : t3, level, zombie, end, fell, cd: getClip(strug).dur, ud: getClip(under).dur });
+  }
+  // --- frozen (owner 2026-12-10, "đông cứng", docs/h3-death-kinds.md; drawn by freeze.js): `{ kind: "freeze", t, actor,
+  //   dur?, stand?, fall?, shatter?, from? }` — from t frost creeps up the body from the feet over `dur` s (2.2) and its motion
+  //   slows to a stop (its clock: freeze.js `frozenT`); a statue, it stands `stand` s (0.8) and topples over stiff (away
+  //   from `from` [x, z], else the way it was going) — `fall: false`: it stays standing. The dead shatter into ice where it
+  //   lands (`shatter`, default true for them: the head too — dead); the living lie there frozen (shatter default false).
+  const freezeOf = {};
+  for (const c of contacts.filter((x) => x.kind === "freeze")) {
+    if (!motions[c.actor] || typeof c.t !== "number") continue;
+    const id = c.actor, t = c.t, V = motions[id], zombie = zombieOf(id), D = c.dur ?? 2.2, L = t + D / 2;
+    const thaw = typeof c.thaw === "number" && c.thaw > t + D ? c.thaw : null;
+    // (its clock never passes t + D/2 — what comes after that is never seen —, unless it thaws: what is planned from the thaw
+    //  on is moved onto its clock)
+    const fzc = { t0: t, D, thaw };
+    V.segs = V.segs
+      .filter((s) => s.t0 < L - 1e-6 || (thaw != null && s.t0 >= thaw))
+      .map((s) => (s.t0 < L ? s : { ...s, t0: Math.max(L + 0.02, freezeFwd(fzc, s.t0)), ...(typeof s.arrive === "number" ? { arrive: freezeFwd(fzc, s.arrive) } : {}) }));
+    for (const x of contacts) if (x.by === id && (x.kind === "bite" || x.kind === "hold") && (x.t1 == null || x.t1 > t)) x.t1 = t + D * 0.6;
+    const r = rootAt(lite(id), t);
+    const dir = Array.isArray(c.from) ? [r.x - c.from[0], r.z - c.from[c.from.length - 1]] : null;
+    // (`fall: <t>`: knocked over then; `by: <actor>`: knocked over by that one's first blow after the lock — a kick, a shove)
+    freezeOf[id] = { t0: t, D, thaw, stand: c.stand ?? 0.8, fall: typeof c.fall === "number" ? c.fall : c.fall !== false, by: c.by ?? null, shatter: thaw != null ? false : c.shatter ?? zombie, dir };
+  }
+  // --- caught in a machine (owner 2026-12-10, "bị máy cuốn", docs/h3-death-kinds.md; clips/machine.js, the machine by
+  //   machine.js): `{ kind: "caught", t, actor, machine?, drag?, free?, then? }` — at t a hand is caught between the rollers
+  //   of `machine` (a `sceneSpec.machines` id; default the nearest): it is dragged to the mouth in jerks over `drag` s (1.3)
+  //   the dead: pulled in head first, through, and out of the far end on the belt pressed flat as paper; it drops off the
+  //     belt's end and lies there (dead: the head went through)
+  //   the living: pulled in and gone (never seen again — the machine jams: it stops, smokes, a red lamp)
+  //   `free: true`: torn loose at the last moment and thrown back — the dead leave the arm in the rollers (and come on:
+  //     `then`, default a stand), the living are let go
+  const machines = new Map((sceneSpec.machines || []).filter((m) => m && m.pos).map((m, i) => [m.id ?? `machine${i}`, { ...m, id: m.id ?? `machine${i}` }]));
+  for (const c of contacts.filter((x) => x.kind === "caught")) {
+    if (!motions[c.actor] || typeof c.t !== "number" || !machines.size) continue;
+    const id = c.actor, t = c.t, V = motions[id], zombie = zombieOf(id), r = rootAt(lite(id), t);
+    const m = machines.get(c.machine) || [...machines.values()].sort((p, q) => Math.hypot(p.pos[0] - r.x, p.pos.at(-1) - r.z) - Math.hypot(q.pos[0] - r.x, q.pos.at(-1) - r.z))[0];
+    const F = machineFrame(m), sc = dimsOf(id, cast.get(id) || {}).scale ?? 1;
+    const across = clamp((r.x - F.mouth[0]) * F.side[0] + (r.z - F.mouth[1]) * F.side[1], -0.2, 0.2);
+    // (it faces the machine; the right hand is caught: the hand ~0.18 m right of the body's middle line)
+    const right = [-Math.cos(F.yaw), Math.sin(F.yaw)];
+    const reachD = 0.74 * sc, Pm = F.at(-reachD, across), N = [F.mouth[0] + F.side[0] * across + right[0] * 0.17 * sc, F.mouth[1] + F.side[1] * across + right[1] * 0.17 * sc];
+    const drag = c.drag ?? 1.3, free = !!c.free, t1 = t + drag;
+    const before = V.segs.filter((s) => s.t0 <= t).sort((p, q) => p.t0 - q.t0).pop();
+    if (before && getClip(typeof before.clip === "string" ? before.clip : before.clip?.name)?.kind === "cycle") before.through = true;
+    V.segs = [...V.segs.filter((s) => s.t0 < t - 1e-6), { t0: t, clip: zombie ? "z_caught_drag" : "caught_drag", to: Pm, yaw: F.yaw, fade: 0.12, impact: true }];
+    for (const x of contacts) if (x.by === id && (x.kind === "bite" || x.kind === "hold") && (x.t1 == null || x.t1 > t)) x.t1 = t + 0.04;
+    const ev = { t, machine: F.id, free, t1 };
+    if (free) {
+      add(id, "reach", { t0: t, t1, limb: "handR", target: [N[0], F.H, N[1]], fade: 0.12, fadeOut: 0.08, hand: "grab", lean: 0 });
+      V.segs.push({ t0: t1, clip: zombie ? "z_caught_free" : "caught_free", to: F.at(-reachD - 0.95 * sc, across), yaw: F.yaw, fade: 0.06, impact: true });
+      if (zombie) add(id, "severs", { t: t1 + 0.02, part: "armR", at: "shoulder", from: N, swallow: true });
+      const tEnd = t1 + getClip("caught_free").dur;
+      if (c.then) for (const s of [].concat(c.then)) V.segs.push({ ...s, t0: tEnd + (s.dt ?? 0) });
+      else V.segs.push({ t0: tEnd, clip: zombie ? "z_idle" : "idle_alert", fade: 0.3 });
+    } else {
+      // (the hand stays at the nip until the body folds over it and goes in)
+      add(id, "reach", { t0: t, t1: t1 + 0.15, limb: "handR", target: [N[0], F.H, N[1]], fade: 0.12, fadeOut: 0.12, hand: "grab", lean: 0 });
+      const inDur = getClip("caught_in").dur, t2 = t1 + inDur;
+      // (the body goes in level with the nip: the prone pose's pelvis rides 0.12 over the root)
+      V.segs.push({ t0: t1, clip: zombie ? "z_caught_in" : "caught_in", to: F.at(F.L / 2, across), yaw: F.yaw, toY: F.H - 0.12 * sc, fade: 0.06 });
+      ev.t2 = t2;
+      if (zombie) {
+        // through the rollers (hidden in the housing), pressed flat there, out on the belt at its speed, off its end
+        const bEnd = F.at(F.L + F.OUT - 0.15, across), dist = Math.hypot(bEnd[0] - F.centre[0], bEnd[1] - F.centre[1]);
+        const tOut = t2 + 0.25, T = dist / F.speed, t3 = tOut + T;
+        // (pressed flat it lies ON the belt: the root back up to its top — inside the housing, unseen)
+        V.segs.push({ t0: tOut, clip: "caught_flat", to: bEnd, yaw: F.yaw, y: F.H, rate: 1 / T, fade: 0.04, expr: "dead_closed", hands: "limp" });
+        V.segs.push({ t0: t3, clip: "caught_drop", to: F.at(F.L + F.OUT + 0.55, across), yaw: F.yaw, toY: 0, fade: 0.04, expr: "dead_closed", hands: "limp" });
+        V.segs.push({ t0: t3 + getClip("caught_drop").dur, clip: "caught_lie", fade: 0.04, expr: "dead_closed", hands: "limp" });
+        flatten(id, t2 + 0.05, null, { k: 0.1, dur: 0.05, spread: 0.28, most: 0 });
+        Object.assign(ev, { out: tOut, t3 });
+      } else ev.jam = t2 + 0.1;
+    }
+    add(id, "caught", ev);
   }
   // --- run through / pinned (owner 2026-12-10, "bị ghim / xuyên", docs/h3-death-kinds.md; clips/impale.js, the shaft is
   //   drawn by impale.js): `{ kind: "impale", t, actor, by: "<shooter>" | from: [x, y, z], item, zone, side, pin, wall,
@@ -3182,7 +3651,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     return landed[m[1]] + Number(m[2] || 0);
   };
   for (const c of contacts) {
-    if (c.kind === "attack" || c.kind === "fall" || c.kind === "impale" || c.kind === "shock") continue;
+    if (c.kind === "attack" || c.kind === "fall" || c.kind === "ankle_grab" || c.kind === "impale" || c.kind === "shock" || c.kind === "smash" || c.kind === "cut" || c.kind === "drown" || c.kind === "caught" || c.kind === "freeze") continue;
     for (const k of ["t", "t0", "t1", "handsFrom", "handsUntil", "release"]) if (typeof c[k] === "string") c[k] = when(c[k]);
     const target = { actor: c.on, point: c.point, offset: c.offset, frame: c.frame };
     if (c.kind === "bite") {
@@ -3210,6 +3679,89 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
   // Three passes settle a chain "A goes to B, who goes to C". Without such moves: one pass, as before.
   // The passes go on until nothing moves any more (a chain "the dead comes to A, A steps to it, the next one comes to
   // where A stands by then …" settles one link per pass); a track is compiled again only when one it goes to has moved.
+  // Wave 6d: pillion shooting ahead auto-ducks the bike driver (`bike_duck`), and board grips release during aims/strikes/spans
+  for (const id of ids) {
+    const mP = motions[id];
+    const rsP = Array.isArray(mP.ride) ? mP.ride : mP.ride ? [mP.ride] : [];
+    const pill = rsP.find((r) => r && r.seat === "seat_pillion" && r.vehicle);
+    if (!pill || !mP.aim?.length) continue;
+    for (const w of mP.aim) {
+      const t0 = w.t0 ?? 0, t1 = w.t1 ?? sceneSpec.duration, tMid = (t0 + t1) * 0.5;
+      const vs = vehSpecs.get(pill.vehicle);
+      if (!vs) continue;
+      const vp = vehicleAt(vs, tMid), sp = vehiclePoint(vs, "seat_pillion", tMid);
+      if (!sp) continue;
+      let tx = null, tz = null;
+      if (Array.isArray(w.target)) { tx = w.target[0]; tz = w.target[w.target.length - 1]; }
+      else if (w.target?.actor && motions[w.target.actor]) { const a = roughAt(w.target.actor, tMid); if (a) { tx = a.x; tz = a.z; } }
+      else if (w.target?.x != null) { tx = w.target.x; tz = w.target.z; }
+      if (tx == null) continue;
+      const relYaw = wrapPi(Math.atan2(tx - sp.x, tz - sp.z) - vp.yaw);
+      if (Math.abs(relYaw) > 1.15) continue;
+      for (const dId of ids) {
+        if (dId === id) continue;
+        const mD = motions[dId];
+        const rsD = Array.isArray(mD.ride) ? mD.ride : mD.ride ? [mD.ride] : [];
+        if (!rsD.some((r) => r && r.vehicle === pill.vehicle && r.seat === "seat_driver" && (r.t0 == null || r.t0 <= t1) && (r.t1 == null || r.t1 >= t0))) continue;
+        if ((mD.upper || []).some((u) => /bike_duck|bike_tuck/.test(u.clip || "") && u.t0 <= tMid)) continue;
+        (mD.layers ||= []).push({ mask: maskOf(getClip("bike_duck").mask), segs: [{ t0: Math.max(0, t0 - 0.18), clip: null, fade: 0 }, { t0: Math.max(0, t0 - 0.16), clip: "bike_duck", fade: 0.16 }, { t0: Math.min(sceneSpec.duration, t1 + 0.12), clip: null, fade: 0.2 }] });
+      }
+    }
+  }
+  for (const id of ids) {
+    const m = motions[id], cfg = cast.get(id) || {};
+    const twoH = !!(cfg.longGun || cfg.heavyGun || cfg.crossbow);
+    // Rider one-hand rule: remove automatic 2-handed `clipGrip` (handL->handR) while seated on a vehicle
+    const rideList = Array.isArray(m.ride) ? m.ride : m.ride ? [m.ride] : [];
+    if (rideList.length && m.reach?.length) {
+      const clipped = [];
+      for (const rc of m.reach) {
+        if (!rc?.clipGrip) { clipped.push(rc); continue; }
+        let cur = { ...rc };
+        for (const rd of rideList.filter((r) => r?.vehicle).sort((a, b) => (a.t0 ?? 0) - (b.t0 ?? 0))) {
+          const a = rd.t0 ?? 0, b = rd.t1 ?? (sceneSpec.duration + 60);
+          if (b <= cur.t0 || a >= cur.t1) continue;
+          if (a > cur.t0 + 0.04) clipped.push({ ...cur, t1: a, fadeOut: 0.14 });
+          cur = b < cur.t1 - 0.04 ? { ...cur, t0: b, fade: 0.14 } : null;
+          if (!cur) break;
+        }
+        if (cur && cur.t1 > cur.t0 + 0.04) clipped.push(cur);
+      }
+      m.reach = clipped;
+    }
+    const checkSegs = (arr) => {
+      if (!arr?.length) return;
+      const sorted = arr.slice().sort((a, b) => a.t0 - b.t0);
+      for (let i = 0; i < sorted.length; i++) {
+        const seg = sorted[i];
+        if (!seg?.clip) continue;
+        const cObj = getClip(seg.clip);
+        const nxt = sorted[i + 1];
+        const end = seg.t1 ?? (cObj?.dur && cObj.kind === "oneshot" ? seg.t0 + cObj.dur / (seg.rate ?? 1) : nxt ? nxt.t0 : sceneSpec.duration);
+        if (/xbow_span|pillion_longgun|bed_shoot|hatch_gunner_aim/.test(seg.clip)) {
+          addBusyLimb(id, "handL", seg.t0 - 0.12, end + 0.12);
+          addBusyLimb(id, "handR", seg.t0 - 0.12, end + 0.12);
+        } else if (/bike_pistol_aim|car_window_aim/.test(seg.clip)) {
+          addBusyLimb(id, "handR", seg.t0 - 0.12, end + 0.12);
+        }
+      }
+    };
+    checkSegs(m.upper);
+    for (const l of m.layers || []) checkSegs(l.segs);
+    for (const w of m.aim || []) {
+      const t0 = w.t0 ?? 0, t1 = w.t1 ?? sceneSpec.duration;
+      if (!riderAt(id, (t0 + t1) * 0.5)) continue;
+      const rMid = riderAt(id, (t0 + t1) * 0.5);
+      if (twoH) {
+        addBusyLimb(id, "handL", t0 - 0.12, t1 + 0.12);
+        addBusyLimb(id, "handR", t0 - 0.12, t1 + 0.12);
+      } else if (cfg.pistol) {
+        addBusyLimb(id, "handR", t0 - 0.12, t1 + 0.12);
+      }
+      if (rMid?.seat === "seat_driver") addBusyLimb(id, "handR", t0 - 0.12, t1 + 0.12);
+    }
+    if (busyLimbs[id]?.length) releaseBoardLimbs(m, busyLimbs[id]);
+  }
   const goesTo = {};
   for (const id of ids) goesTo[id] = new Set(motions[id].segs.flatMap((s) => [s.to, s.face]).filter((x) => x && !Array.isArray(x)).map((x) => x.actor));
   // (one that goes round bodies on the ground needs to know where everyone comes to lie)
@@ -3246,10 +3798,11 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
         dims: dimsOf(id, cfg),
         duration: sceneSpec.duration,
         shots: (sceneSpec.shots || []).filter((s) => (s.actor || "you") === id).map((s) => s.t),
-        weapon: cfg.longGun ? "longgun" : cfg.pistol ? "pistol" : null,
+        weapon: (cfg.longGun || cfg.heavyGun || cfg.crossbow) ? "longgun" : cfg.pistol ? "pistol" : null,
         zombie: !!cfg.zombie,
         seed: spec.motion.seed ?? n * 1.7,
-        actorPos, actorPoint,
+        actorPos, actorPoint, world,
+        surfaceAt: typeof surfaceAtFor === "function" ? surfaceAtFor(id) : null,
       }));
       if (!sameRoot(out.get(id), tracks.get(id))) nowMoved.add(id);
     }
@@ -3275,6 +3828,21 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
   for (const [id, x] of Object.entries(extra)) if (x.flats.length && tracks.get(id)) tracks.get(id).flats = x.flats; // (squash.js)
   for (const [id, x] of Object.entries(extra)) if (x.impales.length && tracks.get(id)) tracks.get(id).impales = x.impales; // (impale.js)
   for (const [id, x] of Object.entries(extra)) if (x.shocks.length && tracks.get(id)) tracks.get(id).shocks = x.shocks; // (shock.js, fx-scene.js)
+  for (const [id, x] of Object.entries(extra)) if (x.heads.length && tracks.get(id)) tracks.get(id).heads = x.heads; // (headsmash.js, fx-scene.js)
+  for (const [id, x] of Object.entries(extra)) if (x.cuts.length && tracks.get(id)) tracks.get(id).cuts = x.cuts; // (cut.js)
+  for (const [id, x] of Object.entries(extra)) if (x.drowns.length && tracks.get(id)) tracks.get(id).drowns = x.drowns; // (drown.js)
+  for (const [id, x] of Object.entries(extra)) if (x.caught.length && tracks.get(id)) tracks.get(id).caught = x.caught; // (machine.js)
+  for (const [id, fz] of Object.entries(freezeOf)) {
+    if (!tracks.get(id)) continue;
+    if (fz.by && tracks.get(fz.by)) {
+      const ev = trackEvents(tracks.get(fz.by)).find((e) => e.t >= fz.t0 + fz.D - 0.05 && /^(strike|hit|push|kick|impact)/.test(e.name));
+      if (ev) {
+        fz.fall = ev.t;
+        if (!fz.dir) { const a = rootAt(tracks.get(fz.by), ev.t), b = rootAt(tracks.get(id), fz.t0); fz.dir = [b.x - a.x, b.z - a.z]; }
+      }
+    }
+    tracks.get(id).freeze = fz; // (freeze.js)
+  }
   tracks.fight = fightLog; // (system pass: the expanded blows, for pipeline/h3/fight-check.mjs)
   return tracks;
 }

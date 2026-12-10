@@ -43,7 +43,7 @@ const HEAD = 1.5, CHEST = 1.05;
 const ACCENT_MAX = 0.15;
 
 /** id -> (t) => { x, z } | null for every actor of the scene. */
-async function actorPositions(scene, cast, kit) {
+async function actorPositions(scene, cast, kit, world = null) {
   const specs = scene.actors || {};
   const entries = Array.isArray(cast.actors) ? cast.actors.map((a) => [a.id, a]) : Object.entries(cast.actors || {});
   let tracks = new Map(), rootAt = null;
@@ -57,7 +57,7 @@ async function actorPositions(scene, cast, kit) {
       tracks = mt.compileSceneTracks(scene, entries, (id, cfg) => dimsForRig(cfg.rig ?? cast.rig, cfg), (id, t) => {
         const sp = specs[id];
         return sp?.path ? kit.pathAt(sp.path, t) : kit.trackPosAt(sp?.tracks, t);
-      });
+      }, world);
     } catch (e) {
       console.warn(`[H3 CAM GATE] motion tracks not compiled (${e.message}); using track positions.`);
     }
@@ -133,7 +133,7 @@ export async function camGate({ world, cast, scene }) {
   const kit = await imp("camera-kit.js");
   const prefabs = world.prefabs || [];
   const boxes = prefabs.map((sp) => (sp?.type && (sp.pos || sp.pivot) ? prefabBox(sp) : null));
-  const posOf = await actorPositions(scene, cast, kit);
+  const posOf = await actorPositions(scene, cast, kit, world);
   // breaches (scene.fx wall_break, fx-break.js): from their time on, a sight line through the hole is clear
   const holes = new Map();
   for (const e of scene.fx || []) {

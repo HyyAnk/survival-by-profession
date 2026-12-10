@@ -24,7 +24,16 @@ import { seriesOf, prevFileCard, seriesOpenTimes } from "../lib/sequel.mjs";
 
 const PIPELINE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const fx3 = (n) => Number(n).toFixed(3);
-const scoreText = (s) => `${s.index ?? "?"}/${s.profile != null || s.index > 10 ? 100 : 10}`;
+const scoreText = (s) => {
+  if (!s) return "?/10";
+  let idx = s.index;
+  if (idx == null) {
+    const vals = [s.trapped ?? s.solo, s.breakout, s.together, s.alone, s.in_a_group, s.long_run]
+      .filter((v) => typeof v === "number" && Number.isFinite(v));
+    if (vals.length) idx = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+  }
+  return `${idx ?? "?"}/${s.profile != null || (idx != null && idx > 10) ? 100 : 10}`;
+};
 
 function placeFile(src, dst) {
   if (!src || !fs.existsSync(src)) return false;
@@ -207,14 +216,20 @@ export function buildH3Overlays({
 
   let sfxCounter = 0;
   const addSfx = (name, t, vol = 1, maxDur) => {
-    if (t < -0.05 || t >= totalDuration) return;
+    if (!Number.isFinite(t) || t < -0.05 || t >= totalDuration) return;
     const item = findSfxItem(lib, name);
     if (!item) return;
     const start = Math.max(0, t);
     const room = Math.max(0.15, totalDuration - start);
-    let d = Math.min(item.fit ? Math.min(item.duration / 0.8, maxDur || item.duration) : item.duration, maxDur || item.duration, room);
+    const baseDur = Number(item.duration || item.dur || maxDur || 1.5);
+    const cap = maxDur ? Number(maxDur) : baseDur;
+    let d = Math.min(item.fit ? Math.min(baseDur / 0.8, cap) : baseDur, cap, room);
+    if (!Number.isFinite(d) || d <= 0) d = Math.min(cap, room, 1.5);
     const pl = placeCue({ cls: mixClass(item), t: start, dur: d, voice });
-    d = Math.max(0.15, Math.min(pl.dur, room));
+    d = Math.max(0.15, Math.min(Number.isFinite(pl?.dur) ? pl.dur : d, room));
+    if (!Number.isFinite(d)) {
+      throw new Error(`Invalid SFX dur (${name}): t=${t}, start=${start}, total=${totalDuration}, room=${room}, baseDur=${baseDur}, cap=${cap}, pl=${JSON.stringify(pl)}`);
+    }
     ensureDir(path.join(assetsDir, "sfx"));
     const rel = masteredSfx({ channelDir: CHANNEL_DIR, projectDir: videoDir, item, target: pl.target, dur: d });
     const v = Math.min(2.4, vol).toFixed(3);
@@ -299,8 +314,9 @@ export function buildH3Overlays({
   for (const p of places) {
     const ov = p.scene.overlays || {};
     const tr = p.transition || p.scene.transition;
-    const isWipe = tr === "recap_wipe" || tr?.type === "recap_wipe";
-    const wipeWait = isWipe ? (tr?.at ?? 0) + (tr?.dur ?? 0.7) + 0.05 : 0;
+    const trObj = tr && typeof tr === "object" ? tr : {};
+    const isWipe = tr === "recap_wipe" || trObj.type === "recap_wipe";
+    const wipeWait = isWipe ? Number(trObj.at ?? 0) + Number(trObj.dur ?? 0.7) + 0.05 : 0;
 
     if (!p.stripBar) {
       for (const b of ov.situationBars || []) {
@@ -318,8 +334,8 @@ export function buildH3Overlays({
       if (r.t >= p.duration) continue;
       ruleCards.push({ ...r, _placeDir: p.dir, t: p.start + r.t, end: p.start + Math.min(p.duration, r.end ?? r.t + 3.2) });
     }
-    if (isWipe && tr?.riser !== false) {
-      const end = p.start + (tr?.at ?? 0) + (tr?.dur ?? 0.7);
+    if (isWipe && trObj.riser !== false) {
+      const end = p.start + Number(trObj.at ?? 0) + Number(trObj.dur ?? 0.7);
       addSfx(pick("riser-short", "riser"), Math.max(0, end - 2.2), 0.55, 2.2);
     }
   }
@@ -359,7 +375,11 @@ export function buildH3Overlays({
     const id = `h3-day-${idx}`;
     const dur = Math.max(0.8, (d.end ?? d.t + 1.3) - d.t);
     const o = dayCard(id, d.day, d.t, dur, d.label || null, d.earlier || null, d.flash ? d.flash : null);
-    html.push(fixTrack(o.html, trackIdx++));
+    const dayTxt = String(d.label || `DAY ${d.day ?? 0}`);
+    const scaledHtml = dayTxt.length > 10
+      ? o.html.replace('<div class="big">', `<div class="big" style="font-size:${Math.max(120, Math.round((300 * 10) / dayTxt.length))}px">`)
+      : o.html;
+    html.push(fixTrack(scaledHtml, trackIdx++));
     js.push(o.js);
     windows.push({ id, start: d.t, end: d.t + dur, opaque: true });
     if (d.earlier) {
@@ -377,13 +397,14 @@ export function buildH3Overlays({
   ruleCards.forEach((r, idx) => {
     const id = `h3-rule-${idx}`;
     const dur = Math.max(1.5, (r.end ?? r.t + 3.2) - r.t);
-    const isTypedRule = r.n != null || r.kind === "survival" || r.type === "rule";
+    const ruleNum = r.n ?? r.num ?? null;
+    const isTypedRule = ruleNum != null || r.kind === "survival" || r.type === "rule";
     if (isTypedRule) {
       const art = resolveDiagramArt(r.art || (r.id ? `rule_${r.id}` : ""), r._placeDir);
       const o = survivalRuleCard(
         id,
         {
-          n: r.n,
+          n: ruleNum,
           text: r.text,
           art,
           kit: { desk: endingKit(worldId, "desk"), inside: endingKit(worldId, "inside") },
@@ -400,12 +421,14 @@ export function buildH3Overlays({
     } else {
       const o = ruleCard(
         id,
-        { kicker: r.kicker || "SURVIVAL RULE", head: r.head || "RULE", text: r.text || "", icon: "" },
+        { kicker: r.kicker || "SURVIVAL RULE", head: r.head || "RULE", text: r.text || "", icon: r.icon || "" },
         r.t,
         dur
       );
-      html.push(fixTrack(o.html, trackIdx++));
-      js.push(o.js);
+      const cleanHtml = o.html.replace('<div class="kicker">', '<div class="kicker" style="font-size:28px">');
+      const cleanJs = r.icon ? o.js : o.js.replace(new RegExp(`^tl\\.fromTo\\("#${id} \\.icon"[^\\n]*\\n?`, "m"), "");
+      html.push(fixTrack(cleanHtml, trackIdx++));
+      js.push(cleanJs);
       windows.push({ id, start: r.t, end: r.t + dur, opaque: true });
       addSfx("paper-slide", r.t + 0.05, 0.6);
       addSfx(pick("hit-cinematic", "impact-low"), r.t + 0.38, 0.25);
@@ -436,8 +459,9 @@ export function buildH3Overlays({
     };
 
     const SOS = "(?:^|[.!?;:]\\s+)";
+    const trappedVal = sc.trapped ?? sc.solo;
     const SCORE_ROWS =
-      sc.trapped != null || sc.breakout != null
+      trappedVal != null || sc.breakout != null
         ? [
             ["TRAPPED", "trapped", new RegExp(`${SOS}trapped\\b`, "i")],
             ["BREAKOUT", "breakout", new RegExp(`${SOS}break(ing)?\\s*out\\b`, "i")],
@@ -448,6 +472,7 @@ export function buildH3Overlays({
             ["IN A GROUP", "in_a_group", new RegExp(`${SOS}in a group\\b`, "i")],
             ["LONG RUN", "long_run", new RegExp(`${SOS}long run\\b`, "i")],
           ];
+    const rowVal = (key) => (key === "trapped" ? trappedVal : sc[key]);
     const lead = lines.length && /\?$/.test(String(lines[0].text || "").trim()) ? 1 : 0;
     const label = String(sc.label || "SURVIVOR").toUpperCase();
     const stampLine = lines.find((e) => label && String(e.text || "").toUpperCase().includes(label)) || lines[lines.length - 1];
@@ -482,7 +507,7 @@ export function buildH3Overlays({
             job: scJob,
             rows: SCORE_ROWS.map(([lbl, key, re], k) => ({
               label: lbl,
-              score: Math.round(sc[key] ?? 0),
+              score: Math.round(rowVal(key) ?? 0),
               at: atExpr(re, k + lead) + 0.4,
             })),
             summaryLines,
@@ -509,7 +534,7 @@ export function buildH3Overlays({
     } else {
       for (const [k, [, key, re]] of SCORE_ROWS.entries()) {
         const rowAt = atExpr(re, k + lead) + 0.4;
-        const val = Math.round(sc[key] ?? 0);
+        const val = Math.round(rowVal(key) ?? 0);
         for (let c = 0; c < val; c++) addSfx("tick", rowAt + c * 0.09, 0.7);
       }
       addSfx(pick("file-closed-slam", "stamp-real", "stamp"), stampLineStart + 0.3, 1.3);
@@ -567,7 +592,13 @@ export function buildH3Overlays({
       dur,
       { closeAt, stampAt }
     );
-    html.push(fixTrack(o.html, trackIdx++));
+    let fcHtml = o.html
+      .replaceAll('class="fc-ch"', 'class="fc-ch" data-layout-allow-occlusion')
+      .replace(/(<div class="fc-label">)([\s\S]*?)(<\/div><\/div>)/, (_, a, mid, b) => a + mid.replaceAll("<div ", '<div data-layout-allow-occlusion ') + b);
+    if (!portraitSrc && places.length) {
+      fcHtml = fcHtml.replace(`<div class="fc-por" id="${id}-por"></div>`, `<div class="fc-por" id="${id}-por"><img src="" alt=""></div>`);
+    }
+    html.push(fixTrack(fcHtml, trackIdx++));
     js.push(o.js);
     windows.push({ id, start, end: start + dur, opaque: true });
 
@@ -604,7 +635,7 @@ export function buildH3Overlays({
   if (seriesOpenSpec) {
     const id = "h3-series-open";
     const start = Number(seriesOpenSpec.start || 0);
-    const dur = Math.max(2.6, Number(seriesOpenSpec.duration || 4.2));
+    const dur = Math.max(2.6, Number(seriesOpenSpec.duration || (seriesOpenSpec.end != null ? Number(seriesOpenSpec.end) - start : 0) || 4.2));
     const prevId = seriesOpenSpec.prev || seriesOf(epCtx.ep)?.prev;
     if (prevId) {
       const P = prevFileCard(prevId, endFade);
@@ -647,8 +678,11 @@ export function buildH3Overlays({
         dive: diveFile,
         tag: seriesOpenSpec.tag,
       });
-      html.push(fixTrack(o.html, trackIdx++));
-      js.push(o.js);
+      const soHtml = o.html
+        .replaceAll('class="fc-ch"', 'class="fc-ch" data-layout-allow-occlusion')
+        .replace(/(<div class="fc-label">)([\s\S]*?)(<\/div><img )/, (_, a, mid, b) => a + mid.replaceAll("<div ", '<div data-layout-allow-occlusion ') + b);
+      html.push(fixTrack(soHtml, trackIdx++));
+      js.push(`tl.set("#${id}", { opacity: 1 }, ${start.toFixed(3)});\n${o.js}`);
       windows.push({ id, start, end: start + dur, opaque: true });
 
       if (!diveFile) {

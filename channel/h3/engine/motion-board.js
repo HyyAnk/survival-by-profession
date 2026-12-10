@@ -504,3 +504,37 @@ function bikeFeet(m, b, vs, duration, addDoor) {
   if (b.ride) b.ride.path.sort((p, q) => p.t - q.t);
 }
 const STAND_UP = 0.27;
+
+/** Trim/split automatic `board` limb holds (wheel, handlebar, footpeg, rail) while combat or aiming uses that limb. */
+export function releaseBoardLimbs(m, busyWindows) {
+  if (!m?.reach?.length || !busyWindows?.length) return;
+  const byLimb = new Map();
+  for (const w of busyWindows) {
+    if (!w || w.t1 <= w.t0) continue;
+    if (!byLimb.has(w.limb)) byLimb.set(w.limb, []);
+    byLimb.get(w.limb).push([w.t0, w.t1]);
+  }
+  for (const [k, arr] of byLimb) {
+    arr.sort((a, b) => a[0] - b[0]);
+    const merged = [arr[0].slice()];
+    for (let i = 1; i < arr.length; i++) {
+      const last = merged[merged.length - 1];
+      if (arr[i][0] <= last[1] + 0.05) last[1] = Math.max(last[1], arr[i][1]);
+      else merged.push(arr[i].slice());
+    }
+    byLimb.set(k, merged);
+  }
+  const out = [];
+  for (const r of m.reach) {
+    if (!r?.board || !byLimb.has(r.limb)) { out.push(r); continue; }
+    let cur = { ...r };
+    for (const [a, b] of byLimb.get(r.limb)) {
+      if (b <= cur.t0 || a >= cur.t1) continue;
+      if (a > cur.t0 + 0.04) out.push({ ...cur, t1: a, fadeOut: Math.min(cur.fadeOut ?? 0.25, 0.24) });
+      cur = { ...cur, t0: b, fade: Math.min(cur.fade ?? 0.28, 0.26) };
+      if (cur.t0 >= cur.t1 - 0.04) { cur = null; break; }
+    }
+    if (cur && cur.t1 > cur.t0 + 0.04) out.push(cur);
+  }
+  m.reach = out;
+}

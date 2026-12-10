@@ -2,7 +2,7 @@
 // Coordinates: world km, x = east, y = south. See docs/world-atlas.md.
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const ATLAS_DIR = path.join(ROOT, 'channel', 'atlas');
@@ -164,6 +164,15 @@ export function nearestRoad(atlas, p) {
   return best;
 }
 export const fmt = (n, d = 1) => Number(n).toFixed(d);
+
+/** The region's baked erosion (pipeline/atlas/terrain-erode.mjs → channel/atlas/build/terrain/erosion.{json,bin}) as
+ *  createTerrain's `erosion` grid, or null when it is not baked (the land is then the plain atlas relief). */
+export async function loadErosion() {
+  const dir = path.join(ATLAS_DIR, 'build', 'terrain'), j = path.join(dir, 'erosion.json'), b = path.join(dir, 'erosion.bin');
+  if (!fs.existsSync(j) || !fs.existsSync(b)) return null;
+  const { erosionGrid } = await import(pathToFileURL(path.join(ATLAS_DIR, 'ground', 'terrain.mjs')).href);
+  return erosionGrid(JSON.parse(fs.readFileSync(j, 'utf8')), new Uint8Array(fs.readFileSync(b)));
+}
 
 /** The built-up land of every city (W6 ground: where water edges are quays and the land is coloured as city): the land
  *  its street plan fills (channel/atlas/streets/<CITY>.json → domain: a land_over_sea name or { poly }), else its districts. */

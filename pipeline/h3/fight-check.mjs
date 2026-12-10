@@ -35,6 +35,8 @@ const { dimsForRig } = await imp("motion-ik.js");
 const CL = await imp("combat-levels.js");
 
 const scene = readJson(path.join(epDir, "scene.json"));
+const worldPath = path.join(epDir, "world.json");
+const world = fs.existsSync(worldPath) ? readJson(worldPath) : null;
 const cast = readJson(path.join(epDir, "cast.json"));
 const entries = Array.isArray(cast.actors) ? cast.actors.map((a) => [a.id, a]) : Object.entries(cast.actors || {});
 const cfgOf = new Map(entries);
@@ -43,18 +45,25 @@ const name = path.basename(epDir);
 const block = [], advice = [];
 const f2 = (v) => Number(v).toFixed(2);
 
-// ---- ZOMBIE_MARTIAL, written: every clip a zombie actor is told to play
-const clipUse = (id, where, nm) => {
-  if (!nm || typeof nm !== "string") return;
+// ---- ZOMBIE_MARTIAL & ZOMBIE_LADDER, written: every clip a zombie actor is told to play
+const clipUse = (id, where, nm, seg = null) => {
+  if (!nm || typeof nm !== "string") {
+    if (seg && seg.ladder) block.push(`ZOMBIE_LADDER  ${id}: ${where} uses ladder — zombies can only walk stairs (z_stairs_up / z_stairs_down), never ladders`);
+    return;
+  }
   const k = getClip(nm);
   if (!k) return;
-  if (CL.isMartialClip(k)) block.push(`ZOMBIE_MARTIAL  ${id}: ${where} plays "${nm}" (family ${k.family || "-"}${k.strike ? ", strikes" : ""}${k.weapon ? ", weapon" : ""}) — the dead only claw, lunge, grab, bite`);
+  if (CL.isLadderClip(k) || (seg && seg.ladder && !k.climb?.rope)) {
+    block.push(`ZOMBIE_LADDER  ${id}: ${where} uses ladder clip "${nm}" — zombies can only walk stairs (z_stairs_up / z_stairs_down), never ladders`);
+  } else if (CL.isBlockedZombieTraversal(k, seg)) {
+    block.push(`ZOMBIE_CLIMB  ${id}: ${where} uses "${nm}" — zombies can only walk stairs (z_stairs_up / z_stairs_down), not climb ropes/walls/fences or vault`);
+  } else if (CL.isMartialClip(k)) block.push(`ZOMBIE_MARTIAL  ${id}: ${where} plays "${nm}" (family ${k.family || "-"}${k.strike ? ", strikes" : ""}${k.weapon ? ", weapon" : ""}) — the dead only claw, lunge, grab, bite`);
   else if (!CL.isZombieClip(k)) advice.push(`ZOMBIE_HUMAN_CLIP  ${id}: ${where} plays the living clip "${nm}" (a z_* twin reads as the dead)`);
 };
 for (const [id, spec] of Object.entries(scene.actors || {})) {
   if (!isZ(id)) continue;
   const m = spec.motion || {};
-  (m.segs || []).forEach((s, i) => clipUse(id, `motion.segs[${i}] @${s.t0}`, s.clip));
+  (m.segs || []).forEach((s, i) => clipUse(id, `motion.segs[${i}] @${s.t0}`, s.clip || (s.pace ? `pace:${s.pace}` : null), s));
   (m.upper || []).forEach((s, i) => clipUse(id, `motion.upper[${i}] @${s.t0}`, s.clip));
   (m.layers || []).forEach((l, j) => (l.segs || []).forEach((s, i) => clipUse(id, `motion.layers[${j}].segs[${i}] @${s.t0}`, s.clip)));
   (m.add || []).forEach((s, i) => clipUse(id, `motion.add[${i}] @${s.t0}`, s.clip));
@@ -70,10 +79,11 @@ for (const c of scene.contacts || []) {
 let tracks = null;
 try {
   if ((scene.vehicles || []).some((v) => v.model)) await (await imp("vehicle-geo.js")).prepareVehicles(scene, pathToFileURL(path.join(ROOT, "channel", "atlas", "kit")).href + "/"); // (wave 6)
-  tracks = compileSceneTracks(scene, entries, (id, cfg) => dimsForRig(cfg.rig ?? cast.rig, cfg));
+  tracks = compileSceneTracks(scene, entries, (id, cfg) => dimsForRig(cfg.rig ?? cast.rig, cfg), null, world);
 } catch (e) {
-  if (/ZOMBIE_MARTIAL/.test(String(e.message))) {
-    if (!block.some((b) => b.startsWith("ZOMBIE_MARTIAL"))) block.push(String(e.message).replace(/^\[H3 motion\] /, ""));
+  if (/ZOMBIE_(MARTIAL|LADDER|CLIMB)/.test(String(e.message))) {
+    const msg = String(e.message).replace(/^\[H3 motion\] /, "");
+    if (!block.some((b) => b === msg)) block.push(msg);
   } else throw e;
 }
 

@@ -46,7 +46,7 @@ const Y = { base: -0.08, lot: -0.04, walk: 0.0, road: 0.02, line: 0.035 };   // 
  * @param {Array} [o.noInk]           planes the outline pass must skip (the composer's excludeFromOutline list)
  * @param {Array} [o.clear]           [[x, z, r]] layout metres: street pieces inside these circles are left out
  */
-export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 650], signs = true, noInk = [], clear = [], stage = null, horizon = undefined, massGlow = false, look = "flat", terrainShade = true, disaster = null }) {
+export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 650], signs = true, noInk = [], clear = [], stage = null, horizon = undefined, massGlow = false, look = "flat", terrainShade = true, terrainFile = null, landTrees = true, landRocks = true, waterReflect = true, disaster = null }) {
   const { LIB, palette } = kit, CITY = layout.city;
   const D = resolveDisaster(disaster);
   const blackout = D?.blackout === true;
@@ -75,7 +75,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   const paintHex = paint ? new Map([[base.grass, "grass"], [base.soil, "soil"], [base.concrete, "pave"], [base.sidewalk, "pave"]]) : null;
   const groundToon = paint ? Object.assign((hex, vc = false) => toon(!vc && paintHex.has(hex) ? `${hex}~p:${paintHex.get(hex)}:w` : hex, vc), { paint }) : toon;
   const G = createGround({
-    layout, toon: groundToon, toonGrad, stage, noInk, terrainShade, ...(horizon !== undefined ? { horizon } : {}),
+    layout, toon: groundToon, toonGrad, stage, noInk, terrainShade, terrainFile, landTrees, landRocks, waterReflect, ...(horizon !== undefined ? { horizon } : {}),
     bridgeKit: LIB.bridge_kit ? { mod: LIB.bridge_kit, buildModel } : null,   // docs/bridges.md step 4: bridges from the City Kit model
     disaster: D,
     colors: { base: base.concrete, lot: (g) => base[GROUND_SLOT[g] || "concrete"], walk: base.sidewalk, road: base.asphalt, line: base.line || "#e8e2c8", water: base.water || "#6f93a6", bed: base.soil || "#6e6250", deck: base.concrete },
@@ -253,6 +253,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   const colliders = [...(G.bridgeKit?.colliders || [])], anchors = [], seenColl = new Set();   // a bridge's own colliders (railings, piers, towers, lamps), not its box
   const rotXZ = (x, z, c, s) => [x * c + z * s, -x * s + z * c];   // three.js rotation about +Y
 
+  const treeSize = new Map();   // tree placement idx → { y0, bbox } (model frame), recorded as its tile is built
   function buildLevel(t, lod) {
     const buf = new Map(); // hex → { pos: [], nrm: [], loc? }
     const push = (hex, pos, nrm, pl, c, s, loc = false) => {
@@ -282,6 +283,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
       }
       if (placeOnRoad(pl, r, c, s)) continue;
       const y0 = footY(pl, r), at = { at: pl.at, y: y0, tilt: null };
+      if (pl.prop && pl.p?.piece === "tree" && r.bbox && !(treeSize.get(pl.idx)?.lod <= lod)) treeSize.set(pl.idx, { y0, bbox: r.bbox, lod, c, s });   // treesNear(): its real crown (the nearest level seen)
       const isCar = (pl.m === "street_kit" && pl.p?.piece === "car") || (DISASTER_VEHICLES.has(pl.m) && pl.p?.state !== "overturned");
       if (isCar && r.bbox) Object.assign(at, carSeat(pl, r.bbox, c, s));   // all four wheels on the ground (half on a kerb: the car leans)
       const crown = paint && lod < 2 ? paint.crownCards(r, lod, pl.idx + 1, col) : null;   // painted: leaf cards + a dark core per leaf ball
@@ -449,6 +451,38 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     for (const t of tiles.values()) if (!t.levels[2]) buildLevel(t, 2);
     if (camera) update(camera, false);
   }
+  /** Street trees within `r` m of (x, z) (layout metres), each as a crown capsule for camera-kit.js treesInView:
+   *  { id: placement idx, x, z, y (foot), r (crown radius), ya / yb (crown bottom / top above the foot), rt (trunk) }.
+   *  From the tree's own built size when its tile is built (prepare() builds them all), else a typical street tree. */
+  function treesNear(x, z, r = 400) {
+    const out = [];
+    for (const t of tiles.values()) {
+      if ((t.x1 ?? t.x0 + tile) < x - r || t.x0 > x + r || (t.z1 ?? t.z0 + tile) < z - r || t.z0 > z + r) continue;
+      for (const pl of t.items) {
+        if (!pl.prop || pl.p?.piece !== "tree" || Math.hypot(pl.at[0] - x, pl.at[1] - z) > r) continue;
+        const k = treeSize.get(pl.idx), B = k?.bbox;
+        if (B) {   // the crown's own centre (windswept / spreading crowns sit off the foot), turned with the tree
+          const far = k.lod === 2, cx = (B.min[0] + B.max[0]) / 2, cz = (B.min[2] + B.max[2]) / 2, [ox, oz] = rotXZ(cx, cz, k.c, k.s);
+          const rad = Math.max(B.max[0] - B.min[0], B.max[2] - B.min[2]) / 2 * (far ? 1.25 : 1), H = B.max[1] * (far ? 1.08 : 1);
+          out.push({ id: pl.idx, x: pl.at[0] + ox, z: pl.at[1] + oz, y: k.y0, r: Math.max(0.8, rad), ya: far ? Math.max(0.8, B.min[1] * 0.85) : Math.min(H * 0.4, 3), yb: H, rt: 0.4, foot: pl.at });
+        } else out.push({ id: pl.idx, x: pl.at[0], z: pl.at[1], y: surfaceAt(pl.at[0], pl.at[1]) || 0, r: 3.6, ya: 2.4, yb: 9.5, rt: 0.45 });
+      }
+    }
+    return out;
+  }
+  /** Leave these placements out (idx list; e.g. trees in the camera's way): their tiles are rebuilt without them. */
+  function dropItems(idxs) {
+    const gone = new Set(idxs); let n = 0;
+    for (const t of tiles.values()) {
+      const keep = t.items.filter((pl) => !gone.has(pl.idx));
+      if (keep.length === t.items.length) continue;
+      n += t.items.length - keep.length; t.items = keep;
+      for (let i = 0; i < 3; i++) if (t.levels[i]) { t.group.remove(t.levels[i]); t.levels[i].traverse((o) => o.geometry?.dispose?.()); t.levels[i] = null; }
+      t.shown = -1; buildLevel(t, 2);
+    }
+    stats.dropped = (stats.dropped || 0) + n;
+    return n;
+  }
   /** Is the point (x, z) inside a building (with a margin)? For blocking and spawn checks. */
   function blocked(x, z, pad = 0.3) {
     for (const cb of colliders) {
@@ -474,7 +508,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   // painted: grass tufts near a low camera (city-paint.js createTufts); paint.update(camera, t, renderer) once a frame
   const tufts = paint ? createTufts({ root: group, paint, grassHex: base.grass, noInk, toonGrad, weeds: D?.weeds ?? 0 }) : null;
   const paintApi = paint ? { look, tufts, update: (camera, t, renderer, o) => tufts.update(camera, t, renderer, surfaceAt, o), stats: () => ({ ...paint.stats, tufts: { ...tufts.stats, count: tufts.count, visible: tufts.mesh.visible } }) } : null;
-  return { group, ground, update, prepare, paint: paintApi, disaster: D, disasterFx, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, surfaceAt, surfaceUnder: G.surfaceUnder, waterAt: G.waterAt, stageY: G.stageY, bridges: G.bridges, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: G.setTime, groundStats: G.stats, terrain: G.terrain, terrainShade: G.shade };
+  return { group, ground, update, prepare, treesNear, dropItems, paint: paintApi, disaster: D, disasterFx, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, surfaceAt, surfaceUnder: G.surfaceUnder, waterAt: G.waterAt, stageY: G.stageY, bridges: G.bridges, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: G.setTime, groundStats: G.stats, terrain: G.terrain, terrainShade: G.shade };
 }
 
 /** City atmosphere: sky colour, fog that hides the edge of the built area, a far plane that fits it. */

@@ -11,7 +11,7 @@ import { buildH3Episode } from "./build.mjs";
 
 function snapshotFrame(stageDir, atSec, outPng) {
   const videoDir = path.join(stageDir, "video");
-  const snapOut = path.join(stageDir, "_ending_snap");
+  const snapOut = path.join(videoDir, "_ending_snap");
   fs.rmSync(snapOut, { recursive: true, force: true });
   ensureDir(snapOut);
   const r = spawnSync(
@@ -105,9 +105,9 @@ export async function generateH3EndingStills(epDirInput, { force = false } = {})
           showAt: 0,
           hideAt: null,
           motion: heroSpec?.motion
-            ? { start: heroSpec.motion.start, segs: [{ t0: 0, clip: "idle_alert" }] }
+            ? { start: { ...heroSpec.motion.start, yaw: 0 }, segs: [{ t0: 0, clip: "idle_alert" }] }
             : undefined,
-          tracks: heroSpec?.tracks ? [{ ...heroSpec.tracks[heroSpec.tracks.length - 1], t0: 0, t1: 1 }] : undefined,
+          tracks: heroSpec?.tracks ? [{ ...heroSpec.tracks[heroSpec.tracks.length - 1], yaw: 0, t0: 0, t1: 1 }] : undefined,
         },
       },
     };
@@ -117,7 +117,7 @@ export async function generateH3EndingStills(epDirInput, { force = false } = {})
       snapshotFrame(tmpStage, 0.3, portraitPng);
       console.log(`[H3 ENDING] portrait (${picks[2]} @${lastT.toFixed(1)}s) -> ${portraitPng}`);
     } finally {
-      fs.rmSync(tmpStage, { recursive: true, force: true });
+      try { fs.rmSync(tmpStage, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 }); } catch {}
     }
   }
 

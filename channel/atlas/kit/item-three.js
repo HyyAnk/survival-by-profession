@@ -39,7 +39,12 @@ export function buildItem(THREE, { mod, meta, palette, LIB, toon, params = {}, l
   };
   for (const j of r.joints) setJoint(j.name, pose[j.name] ?? j.rest ?? 0);
   // part(name) = the group of one joint (H3 F7: a bonnet or a door blown off a car is hidden here and flown as a copy)
-  return { g: root, r, p, setJoint, part: (name) => (outers.get(name) || {}).outer || null };
+  // innerNode(name) = child frame inside that joint whose coordinates match model-space (for live anchor tracking)
+  return {
+    g: root, r, p, setJoint,
+    part: (name) => (outers.get(name) || {}).outer || null,
+    innerNode: (name) => inner.get(name ?? null) || null,
+  };
 }
 
 // anchors: grips magenta (arrow = handle axis toward the thumb, short green = toward the palm), points blue (arrow = dir)

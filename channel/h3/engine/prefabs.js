@@ -32,7 +32,8 @@ export function createPrefabContext(scene, textures, toonGrad, colliders, exclud
   const glassMat = new THREE.MeshBasicMaterial({
     map: makeWiredGlassTexture(),
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.56,
+    depthWrite: false,
     side: THREE.DoubleSide,
   });
 
@@ -162,69 +163,163 @@ const PREFAB_BUILDERS = {
   roller_shutter(ctx, sp) {
     const mat = ctx.toonMat({ map: makeShutterTexture(sp.color || "#78858a") });
     const g = new THREE.Group();
-    addBox(g, sp.size[0], sp.size[1], sp.size[2], mat, sp.pos[0], sp.pos[1], sp.pos[2]);
+    const [sx, sy, sz] = sp.size;
+    const alongX = sx >= sz;
+    const openFrac = THREE.MathUtils.clamp(sp.open ?? 0, 0, 0.92);
+    const curtainH = Math.max(0.18, sy * (1 - openFrac));
+    const curtainCy = sp.pos[1] + (sy - curtainH) * 0.5;
+    addBox(g, sx, curtainH, sz, mat, sp.pos[0], curtainCy, sp.pos[2]);
     // Side guide rails
-    const dz = sp.size[2] * 0.5 + 0.08;
-    addBox(g, sp.size[0] + 0.08, sp.size[1] + 0.1, 0.18, ctx.darkMetalMat, sp.pos[0], sp.pos[1], sp.pos[2] - dz);
-    addBox(g, sp.size[0] + 0.08, sp.size[1] + 0.1, 0.18, ctx.darkMetalMat, sp.pos[0], sp.pos[1], sp.pos[2] + dz);
+    if (alongX) {
+      const dz = sz * 0.5 + 0.08;
+      addBox(g, sx + 0.08, sy + 0.1, 0.18, ctx.darkMetalMat, sp.pos[0], sp.pos[1], sp.pos[2] - dz);
+      addBox(g, sx + 0.08, sy + 0.1, 0.18, ctx.darkMetalMat, sp.pos[0], sp.pos[1], sp.pos[2] + dz);
+    } else {
+      const dx = sx * 0.5 + 0.08;
+      addBox(g, 0.18, sy + 0.1, sz + 0.08, ctx.darkMetalMat, sp.pos[0] - dx, sp.pos[1], sp.pos[2]);
+      addBox(g, 0.18, sy + 0.1, sz + 0.08, ctx.darkMetalMat, sp.pos[0] + dx, sp.pos[1], sp.pos[2]);
+    }
     ctx.scene.add(g);
     return { group: g };
   },
 
   hinged_door(ctx, sp) {
-    const [px, py, pz] = sp.pivot;
+    const WALL_ROTY = { back: 0, front: Math.PI, left: Math.PI * 0.5, right: -Math.PI * 0.5 };
     const w = sp.width ?? 1.15;
     const h = sp.height ?? 2.24;
     const th = sp.thickness ?? 0.08;
-    const alignX = sp.alignX ?? 1;
+    const oriented = Boolean(sp.pos || sp.rotY != null || sp.wall);
+    const alignX = sp.alignX ?? (sp.hinge === "right" ? -1 : 1);
+    const rotY = oriented ? (sp.rotY ?? WALL_ROTY[sp.wall] ?? 0) : 0;
     const mat = ctx.toonMat({ map: ctx.getTex(sp.tex || "steelDoor") });
 
-    // Frame around doorway
-    const frame = new THREE.Group();
-    frame.position.set(px, py, pz + alignX * w * 0.5);
-    addBox(frame, 0.18, h, 0.12, ctx.darkMetalMat, 0, h * 0.5, -w * 0.5 - 0.06);
-    addBox(frame, 0.18, h, 0.12, ctx.darkMetalMat, 0, h * 0.5, w * 0.5 + 0.06);
-    addBox(frame, 0.18, 0.12, w + 0.24, ctx.darkMetalMat, 0, h + 0.06, 0);
-    ctx.scene.add(frame);
+    const root = new THREE.Group();
+    let gx = 0, gy = 0, gz = 0, localPx = 0, localPz = 0;
+    if (oriented) {
+      if (sp.pos) {
+        [gx, gy, gz] = sp.pos;
+      } else {
+        const [px0, py0, pz0] = sp.pivot;
+        gx = px0 + alignX * w * 0.5 * Math.cos(rotY);
+        gy = py0;
+        gz = pz0 - alignX * w * 0.5 * Math.sin(rotY);
+      }
+      root.position.set(gx, gy, gz);
+      root.rotation.y = rotY;
+      ctx.scene.add(root);
+
+      // Frame in the local XY doorway plane (door normal along +Z)
+      const frame = new THREE.Group();
+      addBox(frame, 0.12, h, 0.18, ctx.darkMetalMat, -w * 0.5 - 0.06, h * 0.5, 0);
+      addBox(frame, 0.12, h, 0.18, ctx.darkMetalMat, w * 0.5 + 0.06, h * 0.5, 0);
+      addBox(frame, w + 0.24, 0.12, 0.18, ctx.darkMetalMat, 0, h + 0.06, 0);
+      if (sp.interiorBacking && !sp.openInterior) {
+        addBox(frame, w + 0.3, h + 0.2, 0.06, ctx.darkInteriorMat, 0, h * 0.5, -0.35, { cast: false, receive: false });
+      }
+      root.add(frame);
+      localPx = -alignX * w * 0.5;
+    } else {
+      // Legacy Z-aligned doorway with leaf pivoting from sp.pivot along +X
+      const [px, py, pz] = sp.pivot;
+      gx = px; gy = py; gz = pz;
+      const frame = new THREE.Group();
+      frame.position.set(px, py, pz + alignX * w * 0.5);
+      addBox(frame, 0.18, h, 0.12, ctx.darkMetalMat, 0, h * 0.5, -w * 0.5 - 0.06);
+      addBox(frame, 0.18, h, 0.12, ctx.darkMetalMat, 0, h * 0.5, w * 0.5 + 0.06);
+      addBox(frame, 0.18, 0.12, w + 0.24, ctx.darkMetalMat, 0, h + 0.06, 0);
+      ctx.scene.add(frame);
+      root.position.set(px, py, pz);
+      ctx.scene.add(root);
+    }
 
     const piv = new THREE.Group();
-    piv.position.set(px, py, pz);
-    const leaf = addBox(piv, w, h, th, mat, alignX * w * 0.5, h * 0.5, 0);
+    piv.position.set(localPx, 0, localPz);
+    root.add(piv);
+
+    // Door leaf: real cutout window when glass is true so interiors/zombies are visible through glass
+    let leaf;
+    const leafCx = alignX * w * 0.5;
     if (sp.glass) {
-      const win = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.42), ctx.glassMat);
-      win.position.set(0.15, 0.42, th * 0.5 + 0.012);
+      leaf = new THREE.Group();
+      leaf.position.set(leafCx, h * 0.5, 0);
+      leaf.userData.doorLeaf = { width: w, height: h, depth: th };
+      const winW = Math.min(w * 0.58, sp.glassWidth ?? 0.52);
+      const winH = Math.min(h * 0.38, sp.glassHeight ?? 0.72);
+      const winYc = sp.glassY ?? 0.36; // relative to h*0.5
+      const winTop = winYc + winH * 0.5;
+      const winBot = winYc - winH * 0.5;
+      const railBotH = h * 0.5 + winBot;
+      const railTopH = h * 0.5 - winTop;
+      const stileW = Math.max(0.10, (w - winW) * 0.5);
+      if (railBotH > 0.04) addBox(leaf, w, railBotH, th, mat, 0, -h * 0.5 + railBotH * 0.5, 0);
+      if (railTopH > 0.04) addBox(leaf, w, railTopH, th, mat, 0, h * 0.5 - railTopH * 0.5, 0);
+      addBox(leaf, stileW, winH, th, mat, -w * 0.5 + stileW * 0.5, winYc, 0);
+      addBox(leaf, stileW, winH, th, mat, w * 0.5 - stileW * 0.5, winYc, 0);
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), ctx.glassMat);
+      win.position.set(0, winYc, 0);
+      win.userData.excludeFromOutline = true;
+      win.renderOrder = 16;
       leaf.add(win);
+      // Lever handle / push bar
+      const handleX = alignX * (w * 0.5 - 0.14);
+      addBox(leaf, 0.14, 0.04, th + 0.07, ctx.darkMetalMat, handleX, -0.06, 0);
+      piv.add(leaf);
+    } else {
+      leaf = addBox(piv, w, h, th, mat, leafCx, h * 0.5, 0);
+      leaf.userData.doorLeaf = { width: w, height: h, depth: th };
+      const handleX = alignX * (w * 0.5 - 0.14);
+      addBox(leaf, 0.14, 0.04, th + 0.07, ctx.darkMetalMat, handleX, -0.06, 0);
     }
-    ctx.scene.add(piv);
 
     const easeInOut = (u) => {
       const k = THREE.MathUtils.clamp(u, 0, 1);
       return k * k * (3 - 2 * k);
     };
 
+    const swingSign = (sp.swing === "out" ? 1 : -1) * alignX;
+    const defaultRest = oriented ? 0 : -0.28;
+    const stateAngle = (st) => {
+      if (st === "broken") return swingSign * (sp.openAngle ?? 1.48);
+      if (st === "open") return swingSign * (sp.openAngle ?? 1.40);
+      if (st === "ajar") return swingSign * (sp.ajarAngle ?? (sp.gap != null ? Math.min(1.2, Math.max(0.08, sp.gap / Math.max(0.5, w))) : 0.30));
+      if (st === "closed" || st === "locked") return 0;
+      return sp.baseAngle ?? defaultRest;
+    };
+
+    const cosR = Math.cos(rotY);
+    const sinR = Math.sin(rotY);
+    const worldPivot = oriented
+      ? [gx + localPx * cosR + localPz * sinR, gy, gz - localPx * sinR + localPz * cosR]
+      : [gx, gy, gz];
+
     const update = (t, crowd = null) => {
-      let ang = sp.baseAngle ?? -0.28;
+      let ang = stateAngle(sp.state);
       if (sp.openAnim) {
         const a = sp.openAnim;
-        const ok = easeInOut((t - a.openStart) / a.openDur);
-        const ck = easeInOut((t - a.closeStart) / a.closeDur);
-        ang = (a.baseAngle ?? -0.28) + ok * ((a.openAngle ?? -1.32) - (a.baseAngle ?? -0.28)) + ck * ((a.restAngle ?? -0.64) - (a.openAngle ?? -1.32));
+        const ok = easeInOut((t - a.openStart) / Math.max(0.01, a.openDur ?? 0.8));
+        const ck = a.closeStart != null ? easeInOut((t - a.closeStart) / Math.max(0.01, a.closeDur ?? 0.8)) : 0;
+        const b0 = a.baseAngle ?? ang;
+        const o0 = a.openAngle ?? (oriented ? swingSign * 1.38 : -1.32);
+        const r0 = a.restAngle ?? (oriented ? b0 : -0.64);
+        ang = b0 + ok * (o0 - b0) + ck * (r0 - o0);
       }
       if (crowd) {
         if (crowd.broken) {
           const swing = Math.min(1, crowd.openAge / 0.48);
-          ang = (sp.baseAngle ?? 0) - alignX * (1 - Math.pow(1 - swing, 3)) * 1.48;
+          const breakSign = oriented ? swingSign : -alignX;
+          ang = (sp.baseAngle ?? (oriented ? 0 : 0)) + breakSign * (1 - Math.pow(1 - swing, 3)) * 1.48;
         } else {
-          ang += alignX * (crowd.bow + crowd.rattle);
+          const pushSign = oriented ? -swingSign : alignX;
+          ang += pushSign * (crowd.bow + crowd.rattle);
         }
       }
       piv.rotation.y = ang;
-      if (sp.collider || sp.crowdBreak) {
-        ctx.colliders.setDoor(sp.id || "hinged_door", [px, py, pz], w, h, th, ang, alignX);
+      if (sp.collider !== false && (oriented || sp.collider || sp.crowdBreak || sp.state === "locked" || sp.state === "closed" || sp.state === "ajar" || sp.openAnim)) {
+        ctx.colliders.setDoor(sp.id || "hinged_door", worldPivot, w, h, th, rotY + ang, alignX);
       }
     };
 
-    return { group: piv, update };
+    return { group: piv, root, leaf, update };
   },
 
   storm_backdrop(ctx, sp) {
@@ -429,6 +524,8 @@ const PREFAB_BUILDERS = {
       addBox(panel, 1.04, 0.22, 0.08, leafMat, dir * 0.52, 2.31, 0);
       const gp = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.84), ctx.glassMat);
       gp.position.set(dir * 0.52, 1.78, 0);
+      gp.userData.excludeFromOutline = true;
+      gp.renderOrder = 16;
       panel.add(gp);
       addBox(panel, 0.72, 0.07, 0.08, ctx.darkMetalMat, dir * 0.52, 1.04, 0.07);
       piv.add(panel);
@@ -440,12 +537,34 @@ const PREFAB_BUILDERS = {
 
     const bolt = addBox(g, 0.48, 0.08, 0.06, ctx.toonMat({ color: 0x242c30 }), 0, 1.18, 0.09);
     const lampMat = new THREE.MeshBasicMaterial({ color: 0xd93a2b });
-    addBox(g, 0.36, 0.18, 0.14, lampMat, 0, 2.74, 0.15, { cast: false });
+    const alarmLamp = addBox(g, 0.36, 0.18, 0.14, lampMat, 0, 2.74, 0.15, { cast: false });
     const alarmLight = new THREE.PointLight(0xff3824, 1.2, 5.5);
     alarmLight.position.set(0, 2.65, 0.5);
     g.add(alarmLight);
+    if (sp.alarm === false) {
+      alarmLamp.visible = false;
+      alarmLight.intensity = 0;
+    }
 
-    ctx.colliders.setBox(sp.id || "gym_doors", [gx, gy + 1.25, gz], [2.4, 2.5, 0.3], "solid");
+    const doorId = sp.id || "gym_doors";
+    const rot = sp.rotY ?? 0;
+    const cosR = Math.cos(rot);
+    const sinR = Math.sin(rot);
+    const toWorld = (lx, lz) => [gx + lx * cosR + lz * sinR, gy, gz - lx * sinR + lz * cosR];
+    const pL = toWorld(-1.06, 0.02);
+    const pR = toWorld(1.06, 0.02);
+    const swingDir = sp.swing === "out" ? -1 : 1; // +1 = swings into local +Z (hallway), -1 = into -Z
+    const easeInOut = (u) => {
+      const k = THREE.MathUtils.clamp(u, 0, 1);
+      return k * k * (3 - 2 * k);
+    };
+    const stateAngle = () => {
+      if (sp.state === "broken") return sp.openAngle ?? 1.48;
+      if (sp.state === "open") return sp.openAngle ?? 1.38;
+      if (sp.state === "ajar") return sp.ajarAngle ?? (sp.gap != null ? Math.min(1.2, Math.max(0.08, sp.gap / 1.04)) : 0.28);
+      if (sp.state === "closed" || sp.state === "locked") return 0;
+      return sp.baseAngle ?? 0;
+    };
 
     const booms = sp.booms || [];
     const update = (t, crowd = null) => {
@@ -456,23 +575,43 @@ const PREFAB_BUILDERS = {
           boomK = Math.max(boomK, Math.exp(-age * 6.5) * Math.abs(Math.cos(age * 24)));
         }
       }
+      let baseA = stateAngle();
+      if (sp.openAnim) {
+        const a = sp.openAnim;
+        const ok = easeInOut((t - a.openStart) / Math.max(0.01, a.openDur ?? 0.8));
+        const ck = a.closeStart != null ? easeInOut((t - a.closeStart) / Math.max(0.01, a.closeDur ?? 0.8)) : 0;
+        const b0 = a.baseAngle ?? baseA;
+        const o0 = a.openAngle ?? 1.38;
+        const r0 = a.restAngle ?? b0;
+        baseA = b0 + ok * (o0 - b0) + ck * (r0 - o0);
+      }
+      let la = -swingDir * baseA;
+      let ra = swingDir * baseA;
       if (crowd?.broken) {
         const swing = Math.min(1, crowd.openAge / 0.45);
         const openA = (1 - Math.pow(1 - swing, 3)) * 1.48;
-        leftPivot.rotation.y = -openA;
-        rightPivot.rotation.y = openA;
-        bolt.visible = crowd.openAge < 0.35;
+        la = -swingDir * openA;
+        ra = swingDir * openA;
+        bolt.visible = sp.bolt !== false && crowd.openAge < 0.35 && baseA < 0.15;
         bolt.position.y = 1.18 - Math.pow(Math.max(0, crowd.openAge), 2) * 4.9;
         bolt.position.z = 0.09 + crowd.openAge * 1.4;
       } else {
         const cBow = crowd ? crowd.bow + crowd.rattle : 0;
         const k = Math.max(boomK * 0.14, cBow);
-        leftPivot.rotation.y = -k;
-        rightPivot.rotation.y = k;
-        bolt.visible = true;
+        la -= swingDir * k;
+        ra += swingDir * k;
+        bolt.visible = sp.bolt !== false && baseA < 0.08;
         bolt.position.y = 1.18;
         bolt.position.z = 0.09 + Math.max(boomK * 0.04, cBow * 0.32);
       }
+      leftPivot.rotation.y = la;
+      rightPivot.rotation.y = ra;
+
+      if (sp.collider !== false) {
+        ctx.colliders.setDoor(`${doorId}__L`, pL, 1.06, 2.4, 0.09, rot + la, 1);
+        ctx.colliders.setDoor(`${doorId}__R`, pR, 1.06, 2.4, 0.09, rot + ra, -1);
+      }
+
       const pressPulse = crowd?.pressure > 0 && !crowd?.broken ? Math.min(1, crowd.pressure / 5) : 0;
       alarmLight.intensity = 0.8 + (Math.sin(t * 9.0) * 0.5 + 0.5) * (boomK > 0.05 || pressPulse > 0.3 ? 4.2 : 1.5);
       lampMat.color.setHex(boomK > 0.1 || pressPulse > 0.4 ? 0xff5a42 : 0xc63224);
@@ -920,6 +1059,344 @@ const PREFAB_BUILDERS = {
     }
 
     return { group: g, update: (t) => surf.update(t) };
+  },
+
+  stairs(ctx, sp) {
+    const from = sp.from ? [...sp.from] : [...(sp.pos || [0, 0, 0])];
+    const [fx, fy, fz] = from;
+    let ux = 0, uz = -1, totalRun, totalRise;
+    if (sp.to) {
+      const dx = sp.to[0] - fx, dz = sp.to[2] - fz;
+      const d = Math.hypot(dx, dz) || 1;
+      ux = dx / d; uz = dz / d;
+      totalRun = sp.run ?? d;
+      totalRise = sp.rise ?? (sp.to[1] - fy);
+    } else {
+      if (typeof sp.dir === "number") { ux = Math.sin(sp.dir); uz = Math.cos(sp.dir); }
+      else if (Array.isArray(sp.dir)) {
+        const dx = sp.dir[0] ?? 0, dz = sp.dir.length >= 3 ? sp.dir[2] : (sp.dir[1] ?? -1);
+        const d = Math.hypot(dx, dz) || 1;
+        ux = dx / d; uz = dz / d;
+      } else if (sp.rotY != null) {
+        ux = Math.sin(sp.rotY); uz = Math.cos(sp.rotY);
+      }
+      const steps0 = sp.steps ?? 12;
+      totalRun = sp.run ?? steps0 * (sp.stepRun ?? 0.28);
+      totalRise = sp.rise ?? steps0 * (sp.stepRise ?? 0.18);
+    }
+    const steps = Math.max(1, sp.steps ?? Math.round(Math.abs(totalRise) / (sp.stepRise ?? 0.18)));
+    const stepRun = totalRun / steps;
+    const stepRise = totalRise / steps;
+    const width = sp.width ?? 1.4;
+    const yaw = Math.atan2(ux, uz);
+
+    const g = new THREE.Group();
+    g.position.set(fx, fy, fz);
+    g.rotation.y = yaw;
+    ctx.scene.add(g);
+
+    const treadMat = ctx.toonMat({ color: sp.treadColor ?? (sp.style === "steel" ? 0x5c6870 : 0x767c80) });
+    const riserMat = ctx.toonMat({ color: sp.riserColor ?? 0x4b5358 });
+    const railMat = ctx.darkMetalMat;
+
+    for (let k = 0; k < steps; k++) {
+      const syTop = (k + 1) * stepRise;
+      const sz = (k + 0.5) * stepRun;
+      addBox(g, width, 0.055, stepRun + 0.025, treadMat, 0, syTop - 0.0275, sz, { receive: true });
+      addBox(g, width, 0.014, 0.024, railMat, 0, syTop - 0.004, k * stepRun + 0.012, { cast: false });
+      if (!sp.openRisers) {
+        addBox(g, width - 0.04, Math.abs(stepRise), 0.03, riserMat, 0, k * stepRise + stepRise * 0.5, k * stepRun + 0.015, { receive: true });
+      }
+    }
+
+    // Stringer beams & handrails along both sides
+    const spanLen = Math.hypot(totalRun, totalRise);
+    const pitch = -Math.atan2(totalRise, totalRun);
+    for (const side of [-1, 1]) {
+      const sx = side * (width * 0.5 - 0.03);
+      const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, spanLen), railMat);
+      stringer.position.set(sx, totalRise * 0.5 - 0.06, totalRun * 0.5);
+      stringer.rotation.x = pitch;
+      stringer.castShadow = true;
+      stringer.receiveShadow = true;
+      g.add(stringer);
+      if (sp.rails !== false) {
+        for (const pFrac of [0.04, 0.5, 0.96]) {
+          addBox(g, 0.04, 0.92, 0.04, railMat, sx, pFrac * totalRise + 0.46, pFrac * totalRun);
+        }
+        const handrail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.045, spanLen + 0.08), railMat);
+        handrail.position.set(sx, totalRise * 0.5 + 0.92, totalRun * 0.5);
+        handrail.rotation.x = pitch;
+        handrail.castShadow = true;
+        g.add(handrail);
+      }
+    }
+
+    ctx.colliders.setStairs(sp.id || "stairs", {
+      from: [fx, fy, fz],
+      dir: [ux, uz],
+      run: totalRun,
+      rise: totalRise,
+      steps,
+      width,
+      stepRun,
+      stepRise,
+    });
+    return { group: g };
+  },
+
+  stair_flight(ctx, sp) {
+    return PREFAB_BUILDERS.stairs(ctx, sp);
+  },
+
+  ladder(ctx, sp) {
+    const WALL_ROTY = { back: 0, front: Math.PI, left: Math.PI * 0.5, right: -Math.PI * 0.5 };
+    const at = sp.at ? [...sp.at] : [...(sp.pos || [0, 0, 0])];
+    const base = sp.base ?? at[1] ?? 0;
+    const top = sp.top ?? (base + (sp.height ?? 3.2));
+    const gap = sp.gap ?? 0.30;
+    const width = sp.width ?? 0.48;
+    const rotY = sp.rotY ?? WALL_ROTY[sp.wall] ?? 0;
+    const H = Math.max(0.6, top - base);
+
+    const g = new THREE.Group();
+    g.position.set(at[0], base, at[2]);
+    g.rotation.y = rotY;
+    ctx.scene.add(g);
+
+    const railMat = ctx.toonMat({ color: sp.color ?? 0xd8a82e });
+    const rungMat = ctx.toonMat({ color: 0x2c3438 });
+    const extraTop = sp.topLoop === false ? 0 : 0.92;
+    const railH = H + extraTop;
+
+    addBox(g, 0.036, railH, 0.046, railMat, -width * 0.5, railH * 0.5, 0);
+    addBox(g, 0.036, railH, 0.046, railMat, width * 0.5, railH * 0.5, 0);
+    if (extraTop > 0) {
+      addBox(g, width + 0.04, 0.036, 0.046, railMat, 0, railH, 0);
+    }
+    const count = Math.max(2, Math.floor((H - 0.08) / gap));
+    const rungGeo = new THREE.CylinderGeometry(0.016, 0.016, width, 8);
+    rungGeo.rotateZ(Math.PI * 0.5);
+    for (let i = 0; i < count; i++) {
+      const y = (i + 0.85) * gap;
+      if (y > H + 0.05) break;
+      const rung = new THREE.Mesh(rungGeo, rungMat);
+      rung.position.set(0, y, 0);
+      rung.castShadow = true;
+      g.add(rung);
+    }
+    if (sp.standoff !== false) {
+      const bCount = Math.max(2, Math.round(H / 1.2) + 1);
+      for (let i = 0; i < bCount; i++) {
+        const y = Math.min(H - 0.15, 0.25 + (i / Math.max(1, bCount - 1)) * (H - 0.45));
+        addBox(g, 0.03, 0.03, 0.18, railMat, -width * 0.5, y, -0.09);
+        addBox(g, 0.03, 0.03, 0.18, railMat, width * 0.5, y, -0.09);
+      }
+    }
+
+    ctx.colliders.setLadder(sp.id || "ladder", {
+      at: [at[0], base, at[2]],
+      base,
+      top,
+      gap,
+      width,
+      fx: Math.sin(rotY),
+      fz: Math.cos(rotY),
+    });
+    return { group: g };
+  },
+
+  rope(ctx, sp) {
+    const at = sp.at ? [...sp.at] : [...(sp.pos || [0, 0, 0])];
+    const base = sp.base ?? at[1] ?? 0;
+    const top = sp.top ?? (base + (sp.height ?? 3.6));
+    const H = Math.max(0.6, top - base);
+    const radius = sp.radius ?? 0.022;
+
+    const g = new THREE.Group();
+    g.position.set(at[0], base, at[2]);
+    ctx.scene.add(g);
+
+    const ropeMat = ctx.toonMat({ color: sp.color ?? 0x9b8256 });
+    const knotMat = ctx.toonMat({ color: 0x735e3b });
+    const ropeGeo = new THREE.CylinderGeometry(radius, radius, H, 8);
+    const ropeMesh = new THREE.Mesh(ropeGeo, ropeMat);
+    ropeMesh.position.set(0, H * 0.5, 0);
+    ropeMesh.castShadow = true;
+    g.add(ropeMesh);
+
+    // Knots every ~0.55 m + top anchor ring
+    const knotCount = Math.floor(H / 0.55);
+    const knotGeo = new THREE.SphereGeometry(radius * 1.45, 8, 6);
+    for (let i = 1; i <= knotCount; i++) {
+      const k = new THREE.Mesh(knotGeo, knotMat);
+      k.position.set(0, i * 0.55, 0);
+      k.castShadow = true;
+      g.add(k);
+    }
+    if (sp.anchor !== false) {
+      addBox(g, 0.14, 0.06, 0.14, ctx.darkMetalMat, 0, H + 0.02, 0.04);
+    }
+    return { group: g };
+  },
+
+  ramp(ctx, sp) {
+    const from = sp.from ? [...sp.from] : [...(sp.pos || [0, 0, 0])];
+    const [fx, fy, fz] = from;
+    let ux = 0, uz = 1, totalRun = sp.run ?? 4.0, totalRise = sp.rise ?? 1.2;
+    if (sp.to) {
+      const dx = sp.to[0] - fx, dz = sp.to[2] - fz;
+      const d = Math.hypot(dx, dz) || 1;
+      ux = dx / d; uz = dz / d;
+      totalRun = sp.run ?? d;
+      totalRise = sp.rise ?? (sp.to[1] - fy);
+    } else if (typeof sp.dir === "number") {
+      ux = Math.sin(sp.dir); uz = Math.cos(sp.dir);
+    } else if (Array.isArray(sp.dir)) {
+      const dx = sp.dir[0] ?? 0, dz = sp.dir.length >= 3 ? sp.dir[2] : (sp.dir[1] ?? 1);
+      const d = Math.hypot(dx, dz) || 1;
+      ux = dx / d; uz = dz / d;
+    } else if (sp.rotY != null) {
+      ux = Math.sin(sp.rotY); uz = Math.cos(sp.rotY);
+    }
+    const width = sp.width ?? 1.6;
+    const yaw = Math.atan2(ux, uz);
+    const g = new THREE.Group();
+    g.position.set(fx, fy, fz);
+    g.rotation.y = yaw;
+    ctx.scene.add(g);
+
+    const deckMat = ctx.toonMat({ color: sp.color ?? 0x737980 });
+    const sideMat = ctx.toonMat({ color: sp.sideColor ?? 0x52585e });
+    const len = Math.hypot(totalRun, totalRise);
+    const pitch = -Math.atan2(totalRise, totalRun);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(width, 0.08, len), deckMat);
+    slab.position.set(0, totalRise * 0.5 - 0.04, totalRun * 0.5);
+    slab.rotation.x = pitch;
+    slab.castShadow = true;
+    slab.receiveShadow = true;
+    g.add(slab);
+
+    if (sp.curbs !== false) {
+      for (const s of [-1, 1]) {
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, len), sideMat);
+        curb.position.set(s * (width * 0.5 - 0.03), totalRise * 0.5 + 0.02, totalRun * 0.5);
+        curb.rotation.x = pitch;
+        curb.castShadow = true;
+        g.add(curb);
+      }
+    }
+    // Support wedge/post at high end
+    if (Math.abs(totalRise) > 0.15) {
+      const hEnd = Math.max(0.1, Math.abs(totalRise));
+      addBox(g, width - 0.06, hEnd, 0.16, sideMat, 0, Math.min(0, totalRise) + hEnd * 0.5, totalRise >= 0 ? totalRun - 0.08 : 0.08);
+    }
+
+    ctx.colliders.setSlope(sp.id || "ramp", {
+      from: [fx, fy, fz],
+      dir: [ux, uz],
+      run: totalRun,
+      rise: totalRise,
+      width,
+    });
+    return { group: g };
+  },
+
+  slope(ctx, sp) {
+    return PREFAB_BUILDERS.ramp(ctx, sp);
+  },
+
+  water(ctx, sp) {
+    const pos = sp.pos || [0, 0, 0];
+    const sx = sp.size?.[0] ?? sp.width ?? 8;
+    const sz = sp.size?.[1] ?? sp.length ?? 8;
+    const level = sp.level ?? sp.y ?? pos[1] ?? 0.4;
+    const depth = sp.depth ?? 0.6;
+    const bedY = level - depth;
+    const flow = sp.flow || [0.06, 0.02];
+
+    const g = new THREE.Group();
+    g.position.set(pos[0], 0, pos[2]);
+    ctx.scene.add(g);
+
+    // Dark submerged bed floor underneath water (well separated below water plane)
+    const bedMat = ctx.toonMat({ color: sp.bedColor ?? 0x2a3336 });
+    const bed = addBox(g, sx, 0.06, sz, bedMat, 0, bedY - 0.03, 0, { cast: false, receive: true });
+    bed.userData.receiveLight = true;
+
+    if (sp.rim) {
+      const rw = sp.rimWidth ?? 0.28;
+      const rh = level - bedY + 0.16;
+      const ry = bedY + rh * 0.5;
+      const rimMat = ctx.toonMat({ color: sp.rimColor ?? 0x626b6e });
+      addBox(g, sx + rw * 2, rh, rw, rimMat, 0, ry, -sz * 0.5 - rw * 0.5);
+      addBox(g, sx + rw * 2, rh, rw, rimMat, 0, ry, sz * 0.5 + rw * 0.5);
+      addBox(g, rw, rh, sz, rimMat, -sx * 0.5 - rw * 0.5, ry, 0);
+      addBox(g, rw, rh, sz, rimMat, sx * 0.5 + rw * 0.5, ry, 0);
+    }
+
+    // Procedural seek-safe ripple texture (DataTexture fallback when evaluated headless in Node)
+    let tex;
+    if (typeof document !== "undefined") {
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 256;
+      const c2 = canvas.getContext("2d");
+      c2.fillStyle = sp.surfaceCss || "rgba(44, 102, 114, 0.68)";
+      c2.fillRect(0, 0, 256, 256);
+      c2.strokeStyle = "rgba(186, 232, 240, 0.34)";
+      c2.lineWidth = 2;
+      for (let y = 12; y < 256; y += 28) {
+        c2.beginPath();
+        for (let x = 0; x <= 256; x += 16) {
+          const yy = y + Math.sin((x / 256) * Math.PI * 4 + y) * 3.5;
+          if (x === 0) c2.moveTo(x, yy);
+          else c2.lineTo(x, yy);
+        }
+        c2.stroke();
+      }
+      tex = new THREE.CanvasTexture(canvas);
+    } else {
+      tex = new THREE.DataTexture(new Uint8Array([44, 102, 114, 180]), 1, 1);
+      tex.needsUpdate = true;
+    }
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(Math.max(1, sx / 2.4), Math.max(1, sz / 2.4));
+
+    const surfMat = new THREE.MeshBasicMaterial({
+      map: tex,
+      color: sp.color ?? 0xffffff,
+      transparent: true,
+      opacity: sp.opacity ?? 0.74,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const surf = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz), surfMat);
+    surf.rotation.x = -Math.PI * 0.5;
+    surf.position.set(0, level, 0);
+    surf.userData.excludeFromOutline = true;
+    surf.renderOrder = 14;
+    g.add(surf);
+
+    ctx.colliders.setWater(sp.id || "water", {
+      center: [pos[0], level, pos[2]],
+      size: [sx, sz],
+      level,
+      bedY,
+      depth,
+    });
+
+    return {
+      group: g,
+      update: (t) => {
+        tex.offset.set((t * flow[0]) % 1, (t * flow[1]) % 1);
+      },
+    };
+  },
+
+  water_surface(ctx, sp) {
+    return PREFAB_BUILDERS.water(ctx, sp);
   },
 };
 // everyday-acting props (prop_box: picked up / carried / pushed, a path baked from the hands) — engine/props-acting.js

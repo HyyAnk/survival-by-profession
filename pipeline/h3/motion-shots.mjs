@@ -34,7 +34,7 @@ const cast = {
     // the picture). The gun class is read off the cast (`scene.ballistics`): pistol / longGun / `gun: "heavy"`
     ...Object.fromEntries(["p1", "p2", "p3"].map((id) => [id, { height: 1, hoodie: "#3a3e47", trousers: "#1c1e23", shoes: "#5d4737", cap: "#1d1f25", pistol: true, expr: "focused" }])),
     ...Object.fromEntries(["l1", "l2"].map((id) => [id, { height: 1.02, shirt: "#2b4257", vest: "#1a2026", helmet: "#1d2329", trousers: "#1c2530", shoes: "#22262b", longGun: true, expr: "focused" }])),
-    ...Object.fromEntries(["h1", "h2"].map((id) => [id, { height: 1.04, coat: "#3b3a2e", trousers: "#23261f", shoes: "#22262b", hair: "crop", hairColor: "#2a2422", longGun: { wood: "#2a2d31", metal: "#15181c" }, gun: "heavy", expr: "grim" }])),
+    ...Object.fromEntries(["h1", "h2"].map((id) => [id, { height: 1.04, coat: "#3b3a2e", trousers: "#23261f", shoes: "#22262b", hair: "crop", hairColor: "#2a2422", heavyGun: true, expr: "grim" }])),
     ...Object.fromEntries(DEAD.map((id, i) => [id, zombieLook(i)])),
   },
 };

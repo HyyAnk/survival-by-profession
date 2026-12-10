@@ -210,9 +210,21 @@ export async function fxCheck({ world, cast, scene }) {
       three.add(mesh);
       prefabs.set(sp.id, { mesh, objects: [mesh] });
     } else if (sp.type === "hinged_door") {
-      const w = sp.width ?? 1.15, h = sp.height ?? 2.24, th = sp.thickness ?? 0.08, ax = sp.alignX ?? 1;
+      const WALL_ROTY = { back: 0, front: Math.PI, left: Math.PI * 0.5, right: -Math.PI * 0.5 };
+      const w = sp.width ?? 1.15, h = sp.height ?? 2.24, th = sp.thickness ?? 0.08;
+      const ax = sp.alignX ?? (sp.hinge === "right" ? -1 : 1);
+      const oriented = Boolean(sp.pos || sp.rotY != null || sp.wall);
+      const rotY = oriented ? (sp.rotY ?? WALL_ROTY[sp.wall] ?? 0) : 0;
       const piv = new THREE.Group();
-      piv.position.set(...sp.pivot);
+      if (oriented) {
+        const [gx, gy, gz] = sp.pos || sp.pivot || [0, 0, 0];
+        const lpx = sp.pos ? -ax * w * 0.5 : 0;
+        piv.position.set(gx + lpx * Math.cos(rotY), gy, gz - lpx * Math.sin(rotY));
+        piv.rotation.y = rotY + (sp.baseAngle ?? 0);
+      } else {
+        piv.position.set(...(sp.pivot || [0, 0, 0]));
+        piv.rotation.y = sp.baseAngle ?? -0.28;
+      }
       const leaf = new THREE.Mesh(new THREE.BoxGeometry(w, h, th), new THREE.MeshStandardMaterial());
       leaf.position.set(ax * w * 0.5, h * 0.5, 0);
       if (sp.glass) {
@@ -221,9 +233,8 @@ export async function fxCheck({ world, cast, scene }) {
         leaf.add(win);
       }
       piv.add(leaf);
-      piv.rotation.y = sp.baseAngle ?? -0.28;
       three.add(piv);
-      prefabs.set(sp.id, { group: piv, objects: [piv] });
+      prefabs.set(sp.id, { group: piv, leaf, objects: [piv] });
     }
   }
   let crowdSim = null;

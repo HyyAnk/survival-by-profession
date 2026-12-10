@@ -102,7 +102,7 @@ const manifestPath = path.join(dir, "images", "thumb_manifest.json");
 const manifest = fs.existsSync(manifestPath) ? readJson(manifestPath) : {};
 let spent = 0;
 await pool(jobs, 3, async (j) => {
-  const cast = j.scene.cast || ["you", ...(castMeta.zombies ? ["zombies"] : castMeta.machines ? ["machines"] : castMeta.aliens ? ["aliens"] : [])];
+  const cast = j.scene.cast || ["you", ...(castMeta.zombies ? ["zombies"] : [])];
   const refs = cast.filter((c) => castMeta[c]).map((id) => ({ path: sheet(id), role: castMeta[id].role === "creature" ? "creature" : "character", name: castMeta[id].name }));
   // scene.base = an earlier art the owner liked (path from the episode folder): kept as THIS picture, changed only as the
   // scene says (owner 2026-10-24, H2-E010: "old v4 B, but with far more zombies")

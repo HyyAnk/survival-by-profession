@@ -134,6 +134,32 @@ export async function validateH3Episode(epDirInput) {
   for (const id of Object.keys(scene.actors || {})) {
     if (!castMap.has(id)) errors.push(`scene.actors.${id} is not defined in cast.json`);
   }
+  // 5a) Zombies only walk stairs, never climb ladders/ropes/walls/fences or vault (owner 2026-12-10)
+  const { isLadderClip, isBlockedZombieTraversal } = await import(
+    pathToFileURL(path.join(ROOT, "channel", "h3", "engine", "combat-levels.js")).href
+  );
+  const { getClip } = await import(
+    pathToFileURL(path.join(ROOT, "channel", "h3", "engine", "clips", "index.js")).href
+  );
+  for (const [id, sp] of Object.entries(scene.actors || {})) {
+    if (!castMap.get(id)?.zombie) continue;
+    const m = sp?.motion || {};
+    const checkList = [
+      ...(m.segs || []).map((s, i) => ({ s, where: `motion.segs[${i}]` })),
+      ...(m.upper || []).map((s, i) => ({ s, where: `motion.upper[${i}]` })),
+      ...((m.layers || []).flatMap((l, j) => (l.segs || []).map((s, i) => ({ s, where: `motion.layers[${j}].segs[${i}]` })))),
+      ...(m.add || []).map((s, i) => ({ s, where: `motion.add[${i}]` })),
+      ...(sp?.tracks || []).map((s, i) => ({ s, where: `tracks[${i}]` })),
+    ];
+    for (const { s, where } of checkList) {
+      const k = s?.clip ? getClip(s.clip) : null;
+      if (isLadderClip(k) || (s?.ladder && !k?.climb?.rope)) {
+        errors.push(`[ZOMBIE_LADDER] ${id} (${where}): zombies can only walk stairs (z_stairs_up / z_stairs_down), never climb ladders ("${s?.clip || "ladder"}")`);
+      } else if (isBlockedZombieTraversal(k, s)) {
+        errors.push(`[ZOMBIE_CLIMB] ${id} (${where}): zombies can only walk stairs (z_stairs_up / z_stairs_down), cannot use "${s?.clip}"`);
+      }
+    }
+  }
   for (let i = 0; i < (scene.ik || []).length; i++) {
     const b = scene.ik[i];
     if (!castMap.has(b.actor)) errors.push(`scene.ik[${i}] unknown actor "${b.actor}"`);
@@ -188,11 +214,67 @@ export async function validateH3Episode(epDirInput) {
     }
   }
 
-  // 6) Audio stems
+  // 5c) Scene Items (scene.items[], channel/h3/engine/items.js)
+  if (scene.items != null) {
+    if (!Array.isArray(scene.items)) errors.push("scene.items must be an array");
+    else {
+      const prefabIds = new Set((world.prefabs || []).map((p) => p?.id).filter(Boolean));
+      const MODES = new Set(["world", "hand", "stow", "holster", "prefab", "hidden"]);
+      scene.items.forEach((it, i) => {
+        const tag = `[ITEM_SCHEMA] scene.items[${i}]`;
+        if (!it?.id || typeof it.id !== "string") errors.push(`${tag} missing item id`);
+        else {
+          const modPath = path.join(ROOT, "channel", "atlas", "kit", "models", `${it.id}.mjs`);
+          if (!fs.existsSync(modPath)) errors.push(`${tag} unknown City Kit item "${it.id}" (no models/${it.id}.mjs)`);
+        }
+        if (it?.showAt != null && it?.hideAt != null && !(Number(it.hideAt) > Number(it.showAt))) {
+          errors.push(`${tag} needs showAt < hideAt (got ${it.showAt}..${it.hideAt})`);
+        }
+        if (it?.attach != null && !Array.isArray(it.attach)) errors.push(`${tag} attach must be an array`);
+        for (let k = 0; k < (it?.attach || []).length; k++) {
+          const st = it.attach[k];
+          if (st?.t != null && !Number.isFinite(Number(st.t))) errors.push(`${tag}.attach[${k}] non-numeric t`);
+          if (st?.mode && !MODES.has(st.mode)) errors.push(`${tag}.attach[${k}] invalid mode "${st.mode}"`);
+          if (st?.actor && !castMap.has(st.actor)) errors.push(`${tag}.attach[${k}] unknown actor "${st.actor}"`);
+          if (st?.hand && st.hand !== "R" && st.hand !== "L") errors.push(`${tag}.attach[${k}] invalid hand "${st.hand}"`);
+          if (st?.parent && !prefabIds.has(st.parent)) errors.push(`${tag}.attach[${k}] unknown parent prefab "${st.parent}"`);
+        }
+        if (it?.joints && typeof it.joints === "object") {
+          for (const [jName, keys] of Object.entries(it.joints)) {
+            if (Array.isArray(keys)) {
+              for (let k = 0; k < keys.length; k++) {
+                if (!Array.isArray(keys[k]) || !Number.isFinite(Number(keys[k][0])) || !Number.isFinite(Number(keys[k][1]))) {
+                  errors.push(`${tag}.joints.${jName}[${k}] must be [t, val, ease?]`);
+                }
+              }
+            } else if (typeof keys !== "number") {
+              errors.push(`${tag}.joints.${jName} must be number or [[t, val, ease?], ...]`);
+            }
+          }
+        }
+      });
+    }
+  }
+
+  // 6) Audio stems, ambience & music cues
   for (const [stem, file] of Object.entries(scene.audio || {})) {
     if (!file) continue;
     const ap = path.join(epDir, "audio", file);
     if (!fs.existsSync(ap)) errors.push(`Audio stem "${stem}" missing file: ${ap}`);
+  }
+  if (scene.ambience != null && typeof scene.ambience !== "boolean" && typeof scene.ambience !== "string" && typeof scene.ambience !== "object") {
+    errors.push("scene.ambience must be boolean, library id string, or { id?, secondary?, vol? }");
+  }
+  if (scene.music_cues != null) {
+    if (!Array.isArray(scene.music_cues)) errors.push("scene.music_cues must be an array");
+    else {
+      scene.music_cues.forEach((mc, i) => {
+        if (!mc?.mood || typeof mc.mood !== "string") errors.push(`scene.music_cues[${i}] missing mood`);
+        if (mc?.t0 != null && mc?.t1 != null && !(Number(mc.t1) > Number(mc.t0))) {
+          errors.push(`scene.music_cues[${i}] needs t0 < t1 (got ${mc.t0}..${mc.t1})`);
+        }
+      });
+    }
   }
 
   // 7) No episode code on screen (+ % SHOW schema check + overlay/look validation)

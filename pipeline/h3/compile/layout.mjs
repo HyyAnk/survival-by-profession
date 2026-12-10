@@ -50,7 +50,11 @@ const MARK_GUESS = [
   [/\b(cells?|hatch(es)?|bars|cage)\b/, "cell"],
   [/\b(lockers?|metal locker|gun locker|safe|filing cabinet|wardrobe|bookcase|shop shelf|shelf|shelves)\b/, "lockers"],
   [/\b(screens?|monitors?|cctv|console|desktop pc|tv|server rack|radio desk|board)\b/, "screen_wall"],
-  [/\b(stairs?|steps|stairway|ladder)\b/, "stair"],
+  [/\b(stairs?|steps|stairway)\b/, "stair"],
+  [/\b(ladder|rung|hatchway)\b/, "ladder"],
+  [/\b(ropes?|climbing rope|cable)\b/, "rope"],
+  [/\b(ramps?|slopes?|incline)\b/, "ramp"],
+  [/\b(water|canal|pool|pond|river|dock|basin|flooded)\b/, "water"],
   [/\b(window|windows)\b/, "window"],
   [/\b(shutter|roller)\b/, "shutter"],
   [/\b(door|doorway|gate|exit|entrance)\b/, "door"],
@@ -116,12 +120,12 @@ function layoutOf(P0) {
   const doors = [];
   const sideUse = new Map();
   for (const d of P.doors) {
-    const shut = !["open", "broken"].includes(d.state);
-    const kind = shut ? SET_DOOR[d.kind] || "hinged" : "open";
+    const kind = d.kind === "opening" ? "open" : SET_DOOR[d.kind] || "hinged";
     const [a, b] = d.zones;
     const inner = idx.has(a) && idx.has(b);
     for (const z of [a, b]) if ((z === "outside" || beyond.has(z)) && !alias[z]) alias[z] = d.id;
-    doors.push({ id: d.id, kind, between: [a, b], state: d.state, real: d.kind, prefab: d.prefab });
+    const hasGlass = d.glass ?? (d.kind === "double" || /glass|window|office|dispatch|front|lobby/i.test(`${d.id} ${d.what || ""}`));
+    doors.push({ id: d.id, kind, between: [a, b], state: d.state, real: d.kind, prefab: d.prefab, glass: hasGlass, wall: d.wall });
     if (inner && Math.abs(idx.get(a) - idx.get(b)) === 1) {
       // on the shared wall: a spot just inside the first zone's right wall, so "you to cage_door" has a place to go
       const L = zones[Math.min(idx.get(a), idx.get(b))];
@@ -129,12 +133,10 @@ function layoutOf(P0) {
       continue;
     }
     const zin = idx.has(a) ? a : idx.has(b) ? b : zones[0]?.id;
-    if (inner) gaps.push({ kind: "layout", what: `door ${d.id} joins ${a} and ${b}, which do not stand side by side in the set — a doorway in a back wall` });
     const i = idx.get(zin);
     const used = sideUse.get(zin) || [];
     const ends = [...(i === 0 ? ["left"] : []), ...(i === zones.length - 1 ? ["right"] : [])];
-    // a free end wall first (it reads as the way in), then the back wall — double doors only stand in a back wall today
-    const side = d.kind === "double" ? (!used.includes("back") ? "back" : "back") : ends.find((s) => !used.includes(s)) || "back";
+    const side = ends.find((s) => !used.includes(s)) || "back";
     used.push(side); sideUse.set(zin, used);
     marks.push({ id: d.id, zone: zin, kind: DOOR_MARK[d.kind] || "door", side, name: d.id.replace(/_/g, " "), synthetic: true });
   }

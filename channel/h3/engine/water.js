@@ -25,8 +25,9 @@ const NOISE = /* glsl */ `
  * @param {string} [o.sky]     the haze / sky colour the far water turns toward
  * @param {number} [o.deepAt]  metres of depth at which the water is fully "deep" (sea 7, river 4)
  * @param {number[]} [o.wind]  [x, z] wind direction for sea / lake streaks
+ * @param {object} [o.reflect] a water-reflect.js reflector: this water mirrors the city / land / sky (near water only)
  */
-export function waterMaterial({ color, toonGrad = null, sky = "#cddde4", deepAt = 7, wind = [0.8, 0.6], streaks = 1 }) {
+export function waterMaterial({ color, toonGrad = null, sky = "#cddde4", deepAt = 7, wind = [0.8, 0.6], streaks = 1, reflect = null }) {
   const base = new THREE.Color(color);
   const deep = base.clone().multiplyScalar(0.72);
   const shallow = base.clone().lerp(new THREE.Color("#a9d4cf"), 0.5);
@@ -35,9 +36,11 @@ export function waterMaterial({ color, toonGrad = null, sky = "#cddde4", deepAt 
     uDeep: { value: deep }, uShallow: { value: shallow }, uFoam: { value: new THREE.Color("#f3f6f4") }, uSky: { value: new THREE.Color(sky) },
     uDeepAt: { value: deepAt }, uTime: { value: 0 }, uWind: { value: new THREE.Vector2(...wind).normalize() }, uStreaks: { value: streaks },
   };
+  if (reflect) Object.assign(U, reflect.uniforms);
   m.userData.uniforms = U;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
+    if (reflect) sh.defines = { ...(sh.defines || {}), SBP_REFLECT: 1 };
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>
         attribute float aDepth; attribute float aFoam; attribute vec2 aFlow;
@@ -48,6 +51,9 @@ export function waterMaterial({ color, toonGrad = null, sky = "#cddde4", deepAt 
       .replace("#include <common>", `#include <common>
         uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uFoam; uniform vec3 uSky;
         uniform float uDeepAt; uniform float uTime; uniform vec2 uWind; uniform float uStreaks;
+        #ifdef SBP_REFLECT
+          uniform sampler2D uRefl; uniform mat4 uReflMat; uniform float uReflOn; uniform vec2 uReflPx; uniform float uReflAmt; uniform float uReflY;
+        #endif
         varying float vDepth; varying float vFoamK; varying vec2 vFlow; varying vec3 vWPos;
         ${NOISE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
@@ -73,10 +79,37 @@ export function waterMaterial({ color, toonGrad = null, sky = "#cddde4", deepAt 
       .replace("#include <opaque_fragment>", `
         // the sky in the water at a grazing view: far water and the horizon lighten
         float fres = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 3.5);
-        outgoingLight = mix(outgoingLight, uSky, fres * 0.75 * (1.0 - foam));
+        // in the land's shadow (terrain-shade.js: a valley lake at dusk) the sheen and the reflection dim with the sun
+        float wLit = 1.0;
+        #ifdef TS_SHADE
+          wLit = mix(1.0, mix(0.45, 1.0, tsSun), uTsOn);
+        #endif
+        float sheen = 0.75;
+        #ifdef SBP_REFLECT
+          // the reflection (water-reflect.js): wobbled by the waves (less far off), smeared up and down — a lamp or a lit
+          // window at night becomes a vertical streak — and mixed in softly, more at a grazing view, never over foam
+          if (uReflOn > 0.5) {
+            // water above / below the mirrored level (a river falls ~7 m across a city): its mirror world sits 2Δ higher
+            vec4 rc = uReflMat * vec4(vWPos - vec3(0.0, 2.0 * (vWPos.y - uReflY), 0.0), 1.0);
+            vec2 ruv = rc.xy / rc.w;
+            float rD = length(vViewPosition), rNear = 1.0 - smoothstep(150.0, 2500.0, rD);
+            ruv.x += (wNoise(vWPos.xz * 0.11 + vec2(uTime * 0.5, 0.0)) - 0.5) * 0.008 * rNear;
+            ruv.y += (wNoise(vWPos.xz * 0.05 + vec2(0.0, uTime * 0.3) + 5.0) - 0.5) * 0.006 * rNear;
+            vec3 rs = vec3(0.0); float rw = 0.0;
+            for (int k = -4; k <= 4; k++) {
+              float w = 1.0 - abs(float(k)) / 5.0;
+              rs += texture2D(uRefl, clamp(ruv + vec2(0.0, float(k) * uReflPx.y * 2.2), uReflPx, 1.0 - uReflPx)).rgb * w; rw += w;
+            }
+            rs /= rw;
+            float rk = (0.28 + 0.32 * fres) * (1.0 - foam) * (1.0 - 0.6 * streak) * uReflAmt * wLit;
+            outgoingLight = mix(outgoingLight, rs, rk);
+            sheen = 0.35;   // the sky is in the reflection now: only a little sheen on top
+          }
+        #endif
+        outgoingLight = mix(outgoingLight, uSky, fres * sheen * (1.0 - foam) * wLit);
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => "sbp-water-v1";
+  m.customProgramCacheKey = () => `sbp-water-v2${reflect ? "r" : ""}`;
   return m;
 }
 

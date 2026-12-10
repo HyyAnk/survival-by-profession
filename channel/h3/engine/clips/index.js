@@ -15,9 +15,17 @@ import { MOVING_CLIPS } from "./moving.js"; // wave 5: jump, vault, climb, stair
 import { FIREARM_CLIPS } from "./firearms.js"; // wave 2: long gun stances, pump / reload / dry fire, pistol set, the gun as a club
 import { FIREFIGHT_CLIPS } from "./firefight.js"; // wave 2 system: aim-set gaits (strafe, step back), run / roll to cover, pop up, flinch
 import { ZOMBIE_WAVE1B_CLIPS } from "./zombie-wave1b.js"; // wave 1 rest, the dead: barrier, on a body, floor, wall slump
+import { ZOMBIE_BARRIER_CLIPS } from "./zombie-barriers.js"; // doors, slits, under-door gaps, holes, boards, wall tops, car windows
 import { VEHICLE_CLIPS } from "./vehicles.js"; // wave 6: riding a vehicle seat (driver, passenger)
+import { VEHICLE_COMBAT_CLIPS } from "./vehicle-combat.js"; // wave 6d: combat attached to a vehicle (seat strikes, shooting, duck, hatch, xbow)
 import { IMPALE_CLIPS } from "./impale.js"; // the dead pinned to a wall by a shaft (owner 2026-12-10, docs/h3-death-kinds.md)
 import { SHOCK_CLIPS } from "./shock.js"; // electrocuted: locked stiff, jerking (owner 2026-12-10, docs/h3-death-kinds.md)
+import { SMASH_CLIPS } from "./smash.js"; // the stomp onto a head (owner 2026-12-10, docs/h3-death-kinds.md)
+import { CUT_CLIPS } from "./cut.js"; // the upper half drops when a body is cut in half (owner 2026-12-10, docs/h3-death-kinds.md)
+import { DROWN_CLIPS } from "./drown.js"; // drowning in deep water (owner 2026-12-10, docs/h3-death-kinds.md)
+import { MACHINE_CLIPS } from "./machine.js"; // caught in a machine's rollers (owner 2026-12-10, docs/h3-death-kinds.md)
+import { BITE_CLIPS } from "./bite.js"; // bites on the living: the dead hold + bite, the living bar / struggle / break free / are bitten (2026-12-10)
+import { TURN_CLIPS } from "./turn.js"; // turning on screen: slow / fast / wake (2026-12-10; the look: engine/turn.js)
 
 import { FALL_CLIPS_Z, FALL_META, LAND_FEET, livingTwin } from "./falls.js"; // the fall system: cause x zone x direction, twins for the living
 
@@ -26,7 +34,7 @@ const DEAD = [...ZOMBIE_CLIPS, ...ZOMBIE_COMBAT_CLIPS, ...FALL_CLIPS_Z, ...ZOMBI
 for (const c of DEAD) if (FALL_META[c.name]) c.fall = FALL_META[c.name];
 const TWINS = DEAD.filter((c) => c.fall || ["z_getup_back", "z_getup_front", "z_fall_air", "z_stagger_back"].includes(c.name)).filter((c) => c.name !== "z_knockoff_crouch").map(livingTwin);
 
-registerClips([...HUMAN_CLIPS, ...ACTING_CLIPS, ...ZOMBIE_CLIPS, ...MOCAP_CLIPS, ...COMBAT_CLIPS, ...ZOMBIE_COMBAT_CLIPS, ...FALL_CLIPS_Z, ...COMBAT2_CLIPS, ...ZOMBIE_WAVE1B_CLIPS, ...FIREARM_CLIPS, ...FIREFIGHT_CLIPS, ...ACTING2_CLIPS, ...TWOBODY_CLIPS, ...MOVING_CLIPS, ...VEHICLE_CLIPS, LAND_FEET, ...TWINS, ...IMPALE_CLIPS, ...SHOCK_CLIPS]);
+registerClips([...HUMAN_CLIPS, ...ACTING_CLIPS, ...ZOMBIE_CLIPS, ...MOCAP_CLIPS, ...COMBAT_CLIPS, ...ZOMBIE_COMBAT_CLIPS, ...FALL_CLIPS_Z, ...COMBAT2_CLIPS, ...ZOMBIE_WAVE1B_CLIPS, ...ZOMBIE_BARRIER_CLIPS, ...FIREARM_CLIPS, ...FIREFIGHT_CLIPS, ...ACTING2_CLIPS, ...TWOBODY_CLIPS, ...MOVING_CLIPS, ...VEHICLE_CLIPS, ...VEHICLE_COMBAT_CLIPS, LAND_FEET, ...TWINS, ...IMPALE_CLIPS, ...SHOCK_CLIPS, ...SMASH_CLIPS, ...CUT_CLIPS, ...DROWN_CLIPS, ...MACHINE_CLIPS, ...BITE_CLIPS, ...TURN_CLIPS]);
 
 /** Clips for a picker: [{ name, label, kind, dur, mask, zombie }]. */
 export function clipCatalog() {

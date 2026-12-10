@@ -1677,6 +1677,7 @@ export function createFigure3(cfg, shared) {
   let exprNow = cfg.expr || (isZombie ? "dead_snarl" : "calm");
   let talkNow = 0;   // mouth opening 0–3 while speaking (setTalk, speech.js)
   let handsWant;
+  const shownHands = { L: HAND_BASE, R: HAND_BASE };
   // `settle` (motion core): { L, R } = size of the shown shape (1 = full). A hand shape is a model of its own, so a
   // change of shape cannot be blended — the new shape comes in slightly small and settles over a few frames instead.
   const setHands = (want, settle = null) => {
@@ -1689,6 +1690,7 @@ export function createFigure3(cfg, shared) {
       if (side === "L" && shieldGroup) asked = HAND_BASE;
       if (side === "R" && pistolGroup && pistolGroup.visible && pistolGroup.parent === handR) asked = "trigger";
       const show = shapes[asked] ? asked : HAND_BASE;
+      shownHands[side] = show;
       for (const [shape, m] of Object.entries(shapes)) m.visible = shape === show;
       if (settle || shapes[show].userData.settled) {
         const k = (settle && settle[side]) || 1;
@@ -1696,6 +1698,11 @@ export function createFigure3(cfg, shared) {
         shapes[show].userData.settled = k !== 1;
       }
     }
+  };
+  const getHands = () => ({ ...shownHands });
+  const setHandSide = (side, shape, settle = null) => {
+    const next = { ...shownHands, [side]: shape };
+    setHands(next, settle);
   };
   // the pistol sits in the trigger hand: grip through the three closed fingers, trigger guard at the index
   const pistolGrip = pistolGroup && handShapes.R && handShapes.R.trigger ? [0.012, -0.071, 0.06] : null;
@@ -1718,6 +1725,8 @@ export function createFigure3(cfg, shared) {
     shieldGroup, pistolGroup, pistolSlide, holsterAnchor, muzzleNode,
     rig: `v3${vk}`,
     setHands,
+    getHands,
+    setHandSide,
     setWrists,
     pistolGrip,
     setExpr(expr) {

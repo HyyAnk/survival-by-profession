@@ -1,250 +1,711 @@
-// S3 compiler — the set: a place's zones / marks / doors (pipeline/h3/compile/layout.mjs) → an H3 world.json built from the
-// engine prefabs (walls with door openings, floor, ceilings, furniture at the marks, lamps by the hour) + where every mark is.
-//
-// Zones are laid out in the layout's order along +x, centred on z = 0, sharing a wall with the next zone. Inside a zone the back
-// wall is −z, the front +z (the side the calm camera films from: `from` 0 in the camera kit, the cutaway takes the front wall out).
-// The set is a stand-in for a real interior kit: plain boxes in the H3 toon look, sized from the layout — good enough for blocking
-// and calm coverage; a room that needs its look (painted textures, period props) is hand-dressed later (compile report).
+import { resolveAtlasSite, enrichLayout } from "./templates.mjs";
 
-const T = 0.2; // wall thickness
-const DOOR_W = { open: 2.4, hinged: 1.2, roller: 3.2, double: 3.0, bars: 1.2, door: 1.2, shutter: 3.2, double_door: 3.0, stair: 2.0 };
-const r3 = (n) => Math.round(n * 1000) / 1000;
-const HEIGHT = { hall: 3.6, room: 3.0, corridor: 3.2, yard: 0, street: 0 };
-const DEFAULT_SIZE = { hall: [12, 9], room: [7, 6], corridor: [12, 3.4], yard: [20, 16], street: [30, 14] };
+const r3 = (x) => Math.round(x * 1000) / 1000;
+const WALL_H = 3.2;
+const WALL_T = 0.22;
+const EDGE_EPS = 0.06;
 
-/** Build the set. Returns { world, zones: Map id → box, mark(id) → { x, z, wall, stand: [x, z], face }, gaps: [] }. */
-export function buildSet(layout, { name, hour = 12, fortify = [], seed = 1 } = {}) {
-  const gaps = [];
-  const zonesIn = layout?.zones?.length ? layout.zones : [{ id: "room", kind: "room", size: [10, 8], name: "stand-in room" }];
-  if (!layout?.zones?.length) gaps.push({ kind: "place", what: `${name}: no layout data — a 10 × 8 m stand-in room` });
-  // 1. zone boxes along +x
-  const total = zonesIn.reduce((s, z) => s + (z.size?.[0] ?? DEFAULT_SIZE[z.kind]?.[0] ?? 8) + T, T);
-  let x = -total / 2 + T;
-  const zones = new Map();
-  for (const z of zonesIn) {
-    const [w, d] = z.size || DEFAULT_SIZE[z.kind] || [8, 6];
-    const h = z.height ?? HEIGHT[z.kind] ?? 3.0;
-    zones.set(z.id, { id: z.id, kind: z.kind || "room", state: z.state || null, name: z.name || z.id, x0: x, x1: x + w, z0: -d / 2, z1: d / 2, h, outdoor: h === 0 });
-    x += w + T;
+const WALL_ROTY = {
+  back: 0,
+  front: Math.PI,
+  left: Math.PI * 0.5,
+  right: -Math.PI * 0.5,
+};
+
+const seededRand = (seed) => {
+  let s = (seed >>> 0) || 1;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+};
+
+function hourLighting(hour = 12, outdoor = false, category = "") {
+  const h = ((hour % 24) + 24) % 24;
+  if (h >= 20 || h < 5) {
+    return {
+      preset: outdoor ? "outdoorNight" : "interiorNight",
+      hour: r3(h),
+      exposure: outdoor ? 0.92 : 0.85,
+      bg: outdoor ? "#0c131c" : "#0b0e12",
+      fog: outdoor ? ["#0d1520", 14, 48] : undefined,
+      ambient: outdoor ? 0.42 : 0.34,
+    };
   }
-  const zoneList = [...zones.values()];
-  const zoneAt = (id) => zones.get(id) || zoneList[0];
+  if (h < 7 || h >= 17) {
+    return {
+      preset: outdoor ? "overcastDusk" : "interiorDusk",
+      hour: r3(h),
+      exposure: outdoor ? 1.0 : 0.94,
+      bg: outdoor ? "#3a4554" : "#181d22",
+      ambient: outdoor ? 0.58 : 0.44,
+    };
+  }
+  if (category === "roof" || outdoor) {
+    return {
+      preset: "overcastDay",
+      hour: r3(h),
+      exposure: 1.06,
+      bg: "#7f92a3",
+      ambient: 0.72,
+    };
+  }
+  return {
+    preset: "fluorescent",
+    hour: r3(h),
+    exposure: 1.0,
+    bg: "#171c22",
+    ambient: 0.54,
+  };
+}
 
-  // 2. marks → points
-  const marks = new Map();
-  const sideCount = new Map();
-  const onWall = new Map(); // zone:wall → [[centre along the wall, half width]]
-  for (const m of layout?.marks || []) {
-    const Z = zoneAt(m.zone);
-    if (!zones.has(m.zone)) gaps.push({ kind: "layout", what: `mark ${m.id}: zone "${m.zone}" not in the layout — put in ${Z.id}` });
-    const cx = (Z.x0 + Z.x1) / 2, cz = (Z.z0 + Z.z1) / 2;
-    let px, pz, wall = m.side || null;
-    if (Array.isArray(m.at)) { px = cx + m.at[0]; pz = cz + m.at[1]; }
-    else if (wall) {
-      const k = `${Z.id}:${wall}`;
-      const n = sideCount.get(k) || 0;
-      sideCount.set(k, n + 1);
-      const off = [0, -2.2, 2.2, -4.4, 4.4][n % 5];
-      if (wall === "back") { px = cx + off; pz = Z.z0; } else if (wall === "front") { px = cx + off; pz = Z.z1; }
-      else if (wall === "left") { px = Z.x0; pz = cz + off * 0.5; } else { px = Z.x1; pz = cz + off * 0.5; }
+function rectsOverlap(a, b, pad = 0.05) {
+  return !(a.x1 - pad <= b.x0 || a.x0 + pad >= b.x1 || a.z1 - pad <= b.z0 || a.z0 + pad >= b.z1);
+}
+
+/**
+ * Pack layout zones in 2D space so adjacent rooms connected by doors touch cleanly on shared walls.
+ */
+function placeZones2D(rawZones, doors = []) {
+  if (!rawZones.length) return new Map();
+  const placed = new Map();
+
+  const makeBox = (z, cx, cz) => {
+    const [w, d] = z.size || [z.w || 9, z.d || 7];
+    return {
+      id: z.id,
+      kind: z.kind || "room",
+      outdoor: !!z.outdoor,
+      state: z.state || "ok",
+      name: z.name || z.id,
+      tex: z.tex || null,
+      openSide: z.openSide || (z.outdoor ? null : "front"),
+      w,
+      d,
+      h: z.h || WALL_H,
+      cx: r3(cx),
+      cz: r3(cz),
+      y0: z.y0 || 0,
+      x0: r3(cx - w * 0.5),
+      x1: r3(cx + w * 0.5),
+      z0: r3(cz - d * 0.5),
+      z1: r3(cz + d * 0.5),
+    };
+  };
+
+  // Explicit coordinates first (templates supply clean 2D [cx, cz])
+  const unplaced = [];
+  for (const z of rawZones) {
+    if (Array.isArray(z.at) && z.at.length >= 2) {
+      placed.set(z.id, makeBox(z, z.at[0], z.at[1]));
     } else {
-      const n = marks.size;
-      px = cx + ((n % 3) - 1) * 2.2; pz = cz + (Math.floor(n / 3) % 2 ? 1.2 : -1.2);
+      unplaced.push(z);
     }
-    px = Math.min(Z.x1, Math.max(Z.x0, px)); pz = Math.min(Z.z1, Math.max(Z.z0, pz));
-    // the wall it stands against (for door kinds and things on a wall), from `side` or the nearest wall
-    if (!wall && /door|shutter|cell|screen_wall|lockers|stair|window|bench/.test(m.kind || "") && m.kind !== "doorway") {
-      // never the front wall: the camera films from that side and cuts it away (what waits behind it would show); a bench
-      // stands along the back wall (holding_bench runs along x)
-      const dd = [["back", pz - Z.z0], ...(m.kind === "bench" ? [] : [["left", px - Z.x0], ["right", Z.x1 - px]])].sort((a, b) => a[1] - b[1]);
-      wall = dd[0][0];
-    }
-    if (wall === "back") pz = Z.z0; else if (wall === "front") pz = Z.z1; else if (wall === "left") px = Z.x0; else if (wall === "right") px = Z.x1;
-    // two things on one wall never overlap (openings would cut the same wall twice): slide along it
-    if (wall) {
-      const key = `${Z.id}:${wall}`, along = wall === "back" || wall === "front";
-      const half = (DOOR_W[m.kind] ?? 1.6) / 2 + 0.3;
-      const lo = (along ? Z.x0 : Z.z0) + half, hi = (along ? Z.x1 : Z.z1) - half;
-      const taken = onWall.get(key) || [];
-      let c = Math.min(hi, Math.max(lo, along ? px : pz));
-      const hit = (v) => taken.some(([o, h]) => Math.abs(v - o) < h + half);
-      for (let k = 1; hit(c) && k < 12; k++) {
-        const step = Math.ceil(k / 2) * 0.8 * (k % 2 ? 1 : -1);
-        const v = Math.min(hi, Math.max(lo, (along ? px : pz) + step));
-        if (!hit(v)) { c = v; break; }
+  }
+
+  if (unplaced.length) {
+    const adj = new Map(rawZones.map((z) => [z.id, []]));
+    for (const dr of doors) {
+      const [a, b] = dr.between || dr.zones || [];
+      if (adj.has(a) && adj.has(b) && a !== b) {
+        if (!adj.get(a).includes(b)) adj.get(a).push(b);
+        if (!adj.get(b).includes(a)) adj.get(b).push(a);
       }
-      taken.push([c, half]); onWall.set(key, taken);
-      if (along) px = c; else pz = c;
     }
-    // where a person stands "at" it: in front of it, toward the zone centre
-    const inward = { back: [0, 1], front: [0, -1], left: [1, 0], right: [-1, 0] }[wall] || null;
-    const standOff = { desk: 1.0, bench: 0.9, chair: 0.7, screen_wall: 1.6, lockers: 1.1, cell: 1.0, door: 1.1, double_door: 1.3, shutter: 1.3, stair: 1.2 }[m.kind] ?? 0;
-    let stand = inward ? [px + inward[0] * standOff, pz + inward[1] * standOff] : [px, pz + (standOff ? standOff : 0)];
-    if (!inward && m.kind === "desk") stand = [px, pz + 1.0];
-    const face = inward ? Math.atan2(-inward[0], -inward[1]) : (m.kind === "desk" ? Math.PI : 0); // yaw that faces the thing
-    marks.set(m.id, { id: m.id, kind: m.kind || "point", zone: Z.id, x: px, z: pz, wall, stand: stand.map(r3), face: r3(face), name: m.name || m.id.replace(/_/g, " ") });
+
+    if (!placed.size) {
+      const z0 = unplaced.shift();
+      placed.set(z0.id, makeBox(z0, 0, 0));
+    }
+
+    const fits = (box) => {
+      for (const other of placed.values()) {
+        if (rectsOverlap(box, other, 0.08)) return false;
+      }
+      return true;
+    };
+
+    let guard = 0;
+    while (unplaced.length && guard++ < 64) {
+      let pickedIdx = -1;
+      let candidateBox = null;
+      for (let i = 0; i < unplaced.length; i++) {
+        const z = unplaced[i];
+        const [w, d] = z.size || [z.w || 9, z.d || 7];
+        const neighbors = (adj.get(z.id) || []).filter((n) => placed.has(n));
+        if (!neighbors.length) continue;
+        const anchor = placed.get(neighbors[0]);
+        const tries = [
+          [anchor.x1 + w * 0.5, anchor.cz],
+          [anchor.cx, anchor.z0 - d * 0.5],
+          [anchor.x0 - w * 0.5, anchor.cz],
+          [anchor.cx, anchor.z1 + d * 0.5],
+        ];
+        for (const [cx, cz] of tries) {
+          const box = makeBox(z, cx, cz);
+          if (fits(box)) { candidateBox = box; pickedIdx = i; break; }
+        }
+        if (candidateBox) break;
+      }
+      if (!candidateBox) {
+        const z = unplaced.shift();
+        const [w] = z.size || [z.w || 9, z.d || 7];
+        const maxX = Math.max(...[...placed.values()].map((b) => b.x1));
+        placed.set(z.id, makeBox(z, maxX + w * 0.5, 0));
+      } else {
+        const z = unplaced.splice(pickedIdx, 1)[0];
+        placed.set(z.id, candidateBox);
+      }
+    }
   }
 
-  // 3. openings: doors between zones (shared wall), door marks on a wall
-  const openings = []; // { zone, wall, c (coordinate along the wall), w, kind, id }
-  const zoneIdx = new Map(zoneList.map((z, i) => [z.id, i]));
-  for (const d of layout?.doors || []) {
-    const [a, b] = d.between || [];
-    const ia = zoneIdx.get(a), ib = zoneIdx.get(b);
-    if (ia != null && ib != null && Math.abs(ia - ib) === 1) {
-      const L = zoneList[Math.min(ia, ib)];
-      const R = zoneList[Math.max(ia, ib)];
-      const zc = (Math.max(L.z0, R.z0) + Math.min(L.z1, R.z1)) / 2;
-      openings.push({ zone: L.id, wall: "right", c: zc, w: Math.min(DOOR_W[d.kind] ?? 1.2, Math.min(L.z1 - L.z0, R.z1 - R.z0) - 0.4), kind: d.kind || "open", id: d.id, inner: true });
-    } else if (!marks.has(d.id)) {
-      const Z = zoneAt(ia != null ? a : b);
-      openings.push({ zone: Z.id, wall: "back", c: (Z.x0 + Z.x1) / 2, w: DOOR_W[d.kind] ?? 1.2, kind: d.kind || "hinged", id: d.id });
-      gaps.push({ kind: "layout", what: `door ${d.id}: no mark says where it is — put in the back wall of ${Z.id}` });
-    }
+  return placed;
+}
+
+function addWallOpening(wallSpec, worldPos, width = 1.2, height = 2.32) {
+  if (!wallSpec) return;
+  const alongX = wallSpec.size[0] >= wallSpec.size[2];
+  const offset = alongX ? worldPos[0] - wallSpec.pos[0] : wallSpec.pos[2] - worldPos[2];
+  wallSpec.openings ||= [];
+  if (wallSpec.openings.some((o) => Math.abs(o.x - offset) < Math.min(o.w, width) * 0.5)) return;
+  wallSpec.openings.push({ x: r3(offset), y: 0, w: r3(width), h: r3(height) });
+}
+
+function makeDoorPrefab(id, d, zoneBox, wallSide, pos, openInterior = true) {
+  const rotY = WALL_ROTY[wallSide] ?? 0;
+  const state = d.state || "closed";
+  const glass = d.glass ?? (d.kind === "double" || d.kind === "hinged");
+
+  if (d.kind === "double") {
+    return {
+      id,
+      type: "gym_double_doors",
+      pos: [r3(pos[0]), r3(pos[1]), r3(pos[2])],
+      rotY: r3(rotY),
+      width: 2.4,
+      state,
+      openInterior,
+      hideSilhouettes: d.between ? d.between.every((z) => z !== "outside") : true,
+      alarm: state === "locked" && d.between?.includes("outside"),
+    };
   }
-  for (const m of marks.values()) {
-    if (!/^(door|double_door|shutter|stair)$/.test(m.kind) || !m.wall) continue;
-    const door = (layout?.doors || []).find((d) => d.id === m.id);
-    const kind = door?.kind || { shutter: "roller", double_door: "double", stair: "open" }[m.kind] || "hinged";
-    const c = m.wall === "back" || m.wall === "front" ? m.x : m.z;
-    openings.push({ zone: m.zone, wall: m.wall, c, w: DOOR_W[kind] ?? DOOR_W[m.kind] ?? 1.2, kind, id: m.id, stair: m.kind === "stair" });
+  if (d.kind === "roller") {
+    const alongZ = wallSide === "left" || wallSide === "right";
+    return {
+      id,
+      type: "roller_shutter",
+      pos: [r3(pos[0]), r3(pos[1] + 1.35), r3(pos[2])],
+      size: alongZ ? [0.22, 2.7, 2.4] : [2.4, 2.7, 0.22],
+      open: state === "open" ? 1 : state === "ajar" ? 0.45 : 0,
+    };
+  }
+  if (d.kind === "bars") {
+    return {
+      id,
+      type: "cell_door",
+      pos: [r3(pos[0]), r3(pos[1]), r3(pos[2])],
+      dir: wallSide === "front" ? -1 : 1,
+      hinged: true,
+      state,
+    };
+  }
+  if (d.kind === "open") return null;
+
+  return {
+    id,
+    type: "hinged_door",
+    pos: [r3(pos[0]), r3(pos[1]), r3(pos[2])],
+    rotY: r3(rotY),
+    wall: wallSide,
+    width: d.width ?? 1.15,
+    height: d.height ?? 2.24,
+    glass: !!glass,
+    state,
+    hinge: d.hinge || "left",
+    swing: d.swing || "in",
+    openInterior,
+  };
+}
+
+/**
+ * Emit rich outdoor environment prefabs (streets, sidewalks, buildings, rooftops, parks, docks/water).
+ */
+function buildOutdoorSet({ prefabs, marks, category, zones, atlasSite, seed = 1 }) {
+  const pal = atlasSite.palette;
+  const rand = seededRand(seed + 137);
+  const allZ = [...zones.values()];
+  const minX = Math.min(...allZ.map((z) => z.x0));
+  const maxX = Math.max(...allZ.map((z) => z.x1));
+  const minZ = Math.min(...allZ.map((z) => z.z0));
+  const maxZ = Math.max(...allZ.map((z) => z.z1));
+  const cx = (minX + maxX) * 0.5;
+  const cz = (minZ + maxZ) * 0.5;
+  const W = Math.max(14, maxX - minX);
+  const D = Math.max(12, maxZ - minZ);
+
+  const addStaticBox = (id, pos, size, color, extra = {}) => {
+    prefabs.push({
+      id,
+      type: "wall_box",
+      cut: "keep",
+      pos: [r3(pos[0]), r3(pos[1]), r3(pos[2])],
+      size: [r3(size[0]), r3(size[1]), r3(size[2])],
+      color,
+      ...extra,
+    });
+  };
+
+  if (category === "roof") {
+    prefabs.push({ id: "roof_deck_floor", type: "floor_plane", pos: [r3(cx), 0, r3(cz)], size: [r3(W), r3(D)], tex: "concreteFloor", color: pal.roofFlat });
+    const pH = 1.05, pT = 0.28;
+    addStaticBox("roof_parapet_back", [cx, pH * 0.5 + 0.02, minZ - pT * 0.5], [W, pH, pT], pal.concrete);
+    addStaticBox("roof_parapet_front", [cx, pH * 0.5 + 0.02, maxZ + pT * 0.5], [W, pH, pT], pal.concrete);
+    addStaticBox("roof_parapet_left", [minX - pT * 0.5, pH * 0.5 + 0.02, cz], [pT, pH, D + pT * 2], pal.concrete);
+    addStaticBox("roof_parapet_right", [maxX + pT * 0.5, pH * 0.5 + 0.02, cz], [pT, pH, D + pT * 2], pal.concrete);
+
+    const bx = minX + 2.4, bz = minZ + 1.6;
+    addStaticBox("roof_bulkhead", [bx, 1.45, bz], [3.2, 2.84, 2.8], pal.wallB, {
+      openings: [{ x: 0.6, y: 0, w: 1.15, h: 2.24 }],
+    });
+    addStaticBox("roof_bulkhead_cap", [bx, 2.95, bz], [3.4, 0.14, 3.0], pal.trim);
+
+    const hx = maxX - 2.4, hz = minZ + 2.2;
+    addStaticBox("roof_hvac_1", [hx, 0.62, hz], [2.2, 1.2, 1.4], pal.stone);
+    addStaticBox("roof_hvac_1_top", [hx, 1.28, hz], [1.9, 0.10, 1.1], pal.trim);
+    addStaticBox("roof_hvac_2", [hx - 3.0, 0.48, hz - 0.2], [1.5, 0.92, 1.2], pal.wallC);
+    return;
   }
 
-  // 4. prefabs
+  if (category === "dock_water") {
+    const waterMark = [...marks.values()].find((m) => m.kind === "water");
+    const wz = waterMark ? waterMark.z : minZ + D * 0.22;
+    const wLen = waterMark?.size?.[1] || D * 0.44;
+    const wW = waterMark?.size?.[0] || W;
+    const quayZ0 = wz + wLen * 0.5;
+    const quayD = Math.max(5.5, maxZ - quayZ0);
+    prefabs.push({ id: "quay_deck", type: "floor_plane", pos: [r3(cx), 0, r3(quayZ0 + quayD * 0.5)], size: [r3(W), r3(quayD)], tex: "concreteFloor", color: pal.concrete });
+    addStaticBox("quay_wall", [cx, -0.58, quayZ0 - 0.16], [W, 1.2, 0.32], pal.stone);
+    for (let bx = minX + 1.8; bx <= maxX - 1.5; bx += 4.2) {
+      addStaticBox(`bollard_${Math.round(bx)}`, [bx, 0.28, quayZ0 + 0.35], [0.24, 0.52, 0.24], pal.trim);
+    }
+    if (!waterMark) {
+      prefabs.push({ id: "canal_basin", type: "water", pos: [r3(cx), 0, r3(wz)], size: [r3(wW), r3(wLen)], level: -0.22, depth: 1.35, color: pal.water, rim: false });
+    }
+    return;
+  }
+
+  const roadW = Math.min(8.2, Math.max(5.6, (atlasSite.nearestRoad?.widthM || 8.0) * 0.72));
+  const roadZ = cz + D * 0.08;
+  const swDepth = Math.max(2.6, roadZ - roadW * 0.5 - minZ);
+
+  if (category === "park") {
+    prefabs.push({ id: "park_lawn", type: "floor_plane", pos: [r3(cx), 0, r3(cz)], size: [r3(W + 6), r3(D + 4)], color: pal.grass });
+    addStaticBox("park_walk_main", [cx, 0.025, roadZ], [W + 4, 0.02, 2.4], pal.sidewalk);
+    const spurZ0 = minZ + 1.2, spurZ1 = roadZ - 1.24;
+    if (spurZ1 - spurZ0 > 0.6) {
+      addStaticBox("park_walk_spur", [cx - 2.0, 0.025, (spurZ0 + spurZ1) * 0.5], [2.2, 0.02, spurZ1 - spurZ0], pal.sidewalk);
+    }
+    prefabs.push({ id: "park_pond", type: "water", pos: [r3(cx + 3.2), 0, r3(minZ + D * 0.28)], size: [5.4, 3.6], level: -0.05, depth: 0.75, color: pal.water, rim: true, rimColor: pal.stone });
+    for (let i = 0; i < 6; i++) {
+      const tx = minX + 1.8 + i * ((W - 3.0) / 5.2) + (rand() - 0.5) * 1.1;
+      const tz = minZ + 1.5 + (i % 2 === 0 ? 0.8 : D - 2.4) + (rand() - 0.5) * 1.0;
+      const trunkH = 2.1 + rand() * 0.9;
+      addStaticBox(`tree_trunk_${i}`, [tx, trunkH * 0.5 + 0.02, tz], [0.28, trunkH, 0.28], pal.trunk);
+      addStaticBox(`tree_canopy_${i}`, [tx, trunkH + 0.85, tz], [1.9 + rand() * 0.9, 1.6 + rand() * 0.6, 1.8 + rand() * 0.8], i % 2 ? pal.leafA : pal.leafB);
+    }
+    addStaticBox("park_bench_1", [cx - 1.5, 0.26, roadZ - 1.5], [1.8, 0.48, 0.55], pal.trim);
+    return;
+  }
+
+  const roadColor = category === "yard" ? pal.concrete : pal.asphalt;
+  prefabs.push({ id: "street_asphalt", type: "floor_plane", pos: [r3(cx), 0, r3(cz)], size: [r3(W + 8), r3(D + 4)], color: roadColor });
+
+  if (category === "street") {
+    const swZc = roadZ - roadW * 0.5 - swDepth * 0.5;
+    addStaticBox("sidewalk_north", [cx, 0.08, swZc], [W + 8, 0.13, swDepth], pal.sidewalk);
+    const swSouthZc = roadZ + roadW * 0.5 + 1.2;
+    addStaticBox("sidewalk_south", [cx, 0.08, swSouthZc], [W + 8, 0.13, 2.4], pal.sidewalk);
+
+    for (let lx = minX - 2; lx <= maxX + 2; lx += 3.2) {
+      addStaticBox(`lane_dash_${Math.round(lx)}`, [lx, 0.024, roadZ], [1.5, 0.016, 0.14], 0xe6e0cf);
+    }
+
+    const facadeZ = swZc - swDepth * 0.5 - 1.4;
+    let fx = minX - 3.5;
+    let bIdx = 0;
+    const wallPalette = [pal.wallA, pal.wallB, pal.wallC];
+    while (fx < maxX + 3.5) {
+      const bw = 5.2 + Math.floor(rand() * 2) * 1.4;
+      const bh = 5.8 + (bIdx % 3) * 1.6;
+      const bColor = wallPalette[bIdx % wallPalette.length];
+      const bx = fx + bw * 0.5;
+      addStaticBox(`facade_blk_${bIdx}`, [bx, bh * 0.5 + 0.02, facadeZ], [bw - 0.12, bh, 2.6], bColor);
+      addStaticBox(`facade_awning_${bIdx}`, [bx, 2.85, facadeZ + 1.70], [bw - 0.6, 0.22, 0.72], bIdx % 2 ? pal.awning : pal.accent);
+      addStaticBox(`facade_win_${bIdx}`, [bx, 1.45, facadeZ + 1.35], [bw * 0.65, 1.75, 0.06], pal.glass);
+      fx += bw;
+      bIdx++;
+    }
+
+    for (let sx = minX - 1; sx <= maxX + 1; sx += 7.0) {
+      const lx = sx, lz = swZc + swDepth * 0.5 - 0.35;
+      addStaticBox(`lamp_pole_${Math.round(lx)}`, [lx, 2.06, lz], [0.14, 4.08, 0.14], pal.trim);
+      addStaticBox(`lamp_arm_${Math.round(lx)}`, [lx, 4.16, lz + 0.45], [0.10, 0.08, 0.92], pal.trim);
+      prefabs.push({ id: `lamp_glow_${Math.round(lx)}`, type: "glow_orb", pos: [r3(lx), 4.02, r3(lz + 0.85)], color: 0xffe4a0 });
+    }
+
+    for (let tx = minX + 1.5, tIdx = 0; tx <= maxX - 1.5; tx += 9.5, tIdx++) {
+      const tz = swZc + 0.2;
+      addStaticBox(`st_trunk_${tIdx}`, [tx, 1.15, tz], [0.22, 2.0, 0.22], pal.trunk);
+      addStaticBox(`st_leaf_${tIdx}`, [tx, 2.90, tz], [1.65, 1.45, 1.65], tIdx % 2 ? pal.leafA : pal.leafB);
+    }
+    addStaticBox("parked_sedan_body", [cx + 4.4, 0.48, roadZ - roadW * 0.3], [3.9, 0.68, 1.65], pal.cars[seed % pal.cars.length]);
+    addStaticBox("parked_sedan_cabin", [cx + 4.2, 1.08, roadZ - roadW * 0.3], [2.05, 0.48, 1.46], pal.glass);
+  } else {
+    const yH = 2.2;
+    addStaticBox("yard_wall_back", [cx, yH * 0.5 + 0.02, minZ - 0.14], [W, yH, 0.24], pal.wallB, {
+      openings: [{ x: 0, y: 0, w: 3.4, h: 2.1 }],
+    });
+    addStaticBox("yard_wall_left", [minX - 0.14, yH * 0.5 + 0.02, cz], [0.24, yH, D], pal.wallB);
+    addStaticBox("yard_wall_right", [maxX + 0.14, yH * 0.5 + 0.02, cz], [0.24, yH, D], pal.wallB);
+    addStaticBox("yard_dumpster", [minX + 1.8, 0.68, minZ + 1.4], [2.1, 1.3, 1.2], 0x355346);
+    addStaticBox("yard_crate_1", [cx - 2.6, 0.52, minZ + 2.2], [1.3, 1.0, 1.1], pal.stone);
+    if (category === "parking") {
+      for (let sx = minX + 2.5; sx <= maxX - 2.5; sx += 3.0) {
+        addStaticBox(`bay_line_${Math.round(sx)}`, [sx, 0.024, minZ + 2.6], [0.1, 0.016, 4.4], 0xe6e0cf);
+      }
+      addStaticBox("parked_car_body", [maxX - 3.0, 0.48, minZ + 2.6], [1.7, 0.68, 3.8], pal.cars[(seed + 1) % pal.cars.length]);
+      addStaticBox("parked_car_cab", [maxX - 3.0, 1.08, minZ + 2.7], [1.48, 0.48, 2.0], pal.glass);
+    }
+  }
+}
+
+/**
+ * Compile an H3 set layout into 3D world geometry, Atlas hooks, interactive doors, and motion marks.
+ */
+export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], seed = 1, site = null, place = "", look = "", bar = "", homeCity = null } = {}) {
+  const atlasSite = resolveAtlasSite({ site, homeCity, place, look, bar });
+  const L = enrichLayout(layout0, { place, look, bar, atlasSite });
+  const gaps = [...(L.gaps || []).map((g) => (typeof g === "string" ? g : g.what))];
+  const zones = placeZones2D(L.zones || [], L.doors || []);
   const prefabs = [];
-  const minX = zoneList[0].x0 - T, maxX = zoneList[zoneList.length - 1].x1 + T;
-  const minZ = Math.min(...zoneList.map((z) => z.z0)) - T, maxZ = Math.max(...zoneList.map((z) => z.z1)) + T;
-  prefabs.push({ id: "floor", type: "floor_plane", pos: [r3((minX + maxX) / 2), 0, r3((minZ + maxZ) / 2)], size: [r3(maxX - minX + 2), r3(maxZ - minZ + 2)], tex: "floorConcrete", repeat: [Math.ceil((maxX - minX) / 3), Math.ceil((maxZ - minZ) / 3)] });
-  // the ground round the set: a camera filming a room from outside (cutaway, docs/h3-architecture.md) sees floor, not a void
-  const GM = 40;
-  prefabs.push({ id: "ground_out", type: "floor_plane", pos: [r3((minX + maxX) / 2), -0.03, r3((minZ + maxZ) / 2)], size: [r3(maxX - minX + 2 * GM), r3(maxZ - minZ + 2 * GM)], color: "#2a3033" });
-  const wallSeg = (id, axis, fixed, a0, a1, h, y0 = 0, extra = {}) => {
-    if (a1 - a0 < 0.05 || h < 0.05) return;
-    const len = a1 - a0, mid = (a0 + a1) / 2;
-    const pos = axis === "x" ? [r3(mid), r3(y0 + h / 2), r3(fixed)] : [r3(fixed), r3(y0 + h / 2), r3(mid)];
-    const size = axis === "x" ? [r3(len), r3(h), T] : [T, r3(h), r3(len)];
-    prefabs.push({ id, type: "wall_box", pos, size, tex: "wallCorridor", repeat: [Math.max(1, Math.round(len / 3)), 1], collider: "solid", ...extra });
+  const wallsByZone = new Map();
+  const marks = new Map();
+  const openings = [];
+  const pal = atlasSite.palette;
+
+  const registerWall = (zid, side, spec) => {
+    if (!wallsByZone.has(zid)) wallsByZone.set(zid, {});
+    wallsByZone.get(zid)[side] = spec;
   };
-  // a wall along `axis` from a0 to a1 at `fixed`, cut by openings (centre c, width w): segments + lintels
-  const wallWithGaps = (id, axis, fixed, a0, a1, h, gapsOn) => {
-    const cuts = gapsOn.map((o) => [Math.max(a0, o.c - o.w / 2), Math.min(a1, o.c + o.w / 2), o]).filter(([p, q]) => q > p).sort((p, q) => p[0] - q[0]);
-    let cur = a0, k = 0;
-    for (const [p, q, o] of cuts) {
-      wallSeg(`${id}_${k++}`, axis, fixed, cur, p, h);
-      const dh = o.kind === "double" ? 2.6 : o.kind === "roller" ? 2.9 : 2.3;
-      wallSeg(`${id}_${k++}`, axis, fixed, p, q, h - dh, dh); // lintel
-      cur = q;
-    }
-    wallSeg(`${id}_${k}`, axis, fixed, cur, a1, h);
-  };
-  const rooms = {};
-  zoneList.forEach((Z, i) => {
-    rooms[Z.id] = { box: [[r3(Z.x0), 0, r3(Z.z0)], [r3(Z.x1), r3(Z.h || 6), r3(Z.z1)]] };
-    if (Z.outdoor) return;
-    const on = (wall) => openings.filter((o) => o.zone === Z.id && o.wall === wall);
-    wallWithGaps(`${Z.id}_back`, "x", Z.z0 - T / 2, Z.x0, Z.x1, Z.h, on("back")); // butt joints: the side walls take the corners
-    wallWithGaps(`${Z.id}_front`, "x", Z.z1 + T / 2, Z.x0, Z.x1, Z.h, on("front"));
-    if (i === 0) wallWithGaps(`${Z.id}_left`, "z", Z.x0 - T / 2, Z.z0 - T, Z.z1 + T, Z.h, on("left"));
-    const next = zoneList[i + 1];
-    if (next && !next.outdoor) {
-      const zz0 = Math.min(Z.z0, next.z0) - T, zz1 = Math.max(Z.z1, next.z1) + T;
-      wallWithGaps(`${Z.id}_right`, "z", Z.x1 + T / 2, zz0, zz1, Math.max(Z.h, next.h), [...on("right"), ...openings.filter((o) => o.zone === next.id && o.wall === "left")]);
-    } else wallWithGaps(`${Z.id}_right`, "z", Z.x1 + T / 2, Z.z0 - T, Z.z1 + T, Z.h, on("right"));
-    prefabs.push({ id: `${Z.id}_ceiling`, type: "ceiling_plane", pos: [r3((Z.x0 + Z.x1) / 2), r3(Z.h), r3((Z.z0 + Z.z1) / 2)], size: [r3(Z.x1 - Z.x0), r3(Z.z1 - Z.z0)], color: "#4f5a5e" });
-    const nStrips = Math.max(1, Math.round((Z.x1 - Z.x0) / 5));
-    for (let s = 0; s < nStrips; s++) prefabs.push({ type: "fluorescent_strip", pos: [r3(Z.x0 + (s + 0.5) * (Z.x1 - Z.x0) / nStrips), r3(Z.h - 0.06), r3((Z.z0 + Z.z1) / 2)] });
-  });
-  // what stands in the openings (dark doorway backing so a gap never shows the void)
-  for (const o of openings) {
-    const Z = zones.get(o.zone);
-    const horiz = o.wall === "back" || o.wall === "front";
-    const fixed = { back: Z.z0 - T, front: Z.z1 + T, left: Z.x0 - T, right: Z.x1 + T }[o.wall];
-    const out = { back: -1, front: 1, left: -1, right: 1 }[o.wall];
-    if (o.kind === "roller") {
-      prefabs.push({ id: o.id, type: "roller_shutter", pos: horiz ? [r3(o.c), 1.45, r3(fixed + out * 0.02)] : [r3(fixed + out * 0.02), 1.45, r3(o.c)], size: horiz ? [r3(o.w), 2.9, 0.14] : [0.14, 2.9, r3(o.w)], color: "#78858a" });
-    } else if (o.kind === "double" && o.wall === "back") {
-      prefabs.push({ id: o.id, type: "gym_double_doors", pos: [r3(o.c), 0, r3(Z.z0 - T / 2)] });
-    } else if (o.inner) {
-      // a doorway between two zones of the set: you see the next room through it
-    } else {
-      // a dark hall beyond the doorway (open doors, stairs, doors the layout does not animate)
-      const backing = { type: "wall_box", cut: "keep", color: o.stair ? "#0d1114" : "#151b1f" };
-      const depth = 1.6;
-      if (horiz) prefabs.push({ id: `${o.id}_beyond`, ...backing, pos: [r3(o.c), 1.25, r3(fixed + out * (depth / 2 + 0.05))], size: [r3(o.w + 0.4), 2.5, depth] });
-      else prefabs.push({ id: `${o.id}_beyond`, ...backing, pos: [r3(fixed + out * (depth / 2 + 0.05)), 1.25, r3(o.c)], size: [depth, 2.5, r3(o.w + 0.4)] });
-      if (o.kind === "double" || o.kind === "hinged" || o.kind === "bars") gaps.push({ kind: "item", what: `${o.id}: a ${o.kind} door in the ${o.wall} wall is an open doorway (no prefab for that side / kind)` });
+
+  // 1) Detect shared touching edges across the 2D zone graph so each partition emits once (zero Z-fighting)
+  const sharedPairs = [];
+  const zList = [...zones.values()];
+  for (let i = 0; i < zList.length; i++) {
+    for (let j = i + 1; j < zList.length; j++) {
+      const A = zList[i], B = zList[j];
+      if (A.outdoor && B.outdoor) continue;
+      if (Math.abs(A.x1 - B.x0) < EDGE_EPS && Math.min(A.z1, B.z1) - Math.max(A.z0, B.z0) > 0.6) {
+        sharedPairs.push({ A, B, sideA: "right", sideB: "left", axis: "z", coord: A.x1, span0: Math.max(A.z0, B.z0), span1: Math.min(A.z1, B.z1) });
+      } else if (Math.abs(B.x1 - A.x0) < EDGE_EPS && Math.min(A.z1, B.z1) - Math.max(A.z0, B.z0) > 0.6) {
+        sharedPairs.push({ A: B, B: A, sideA: "right", sideB: "left", axis: "z", coord: B.x1, span0: Math.max(A.z0, B.z0), span1: Math.min(A.z1, B.z1) });
+      } else if (Math.abs(A.z1 - B.z0) < EDGE_EPS && Math.min(A.x1, B.x1) - Math.max(A.x0, B.x0) > 0.6) {
+        sharedPairs.push({ A, B, sideA: "front", sideB: "back", axis: "x", coord: A.z1, span0: Math.max(A.x0, B.x0), span1: Math.min(A.x1, B.x1) });
+      } else if (Math.abs(B.z1 - A.z0) < EDGE_EPS && Math.min(A.x1, B.x1) - Math.max(A.x0, B.x0) > 0.6) {
+        sharedPairs.push({ A: B, B: A, sideA: "front", sideB: "back", axis: "x", coord: B.z1, span0: Math.max(A.x0, B.x0), span1: Math.min(A.x1, B.x1) });
+      }
     }
   }
-  // furniture and things on walls at the marks
-  for (const m of marks.values()) {
-    const Z = zones.get(m.zone);
-    const along = m.wall === "back" || m.wall === "front";
-    const into = { back: 1, front: -1, left: 1, right: -1 }[m.wall] || 0;
-    if (m.kind === "desk") prefabs.push({ id: m.id, type: "booking_desk", pos: [r3(m.x), 0, r3(m.z)], tex: "woodPanel" });
-    else if (m.kind === "bench") prefabs.push({ id: m.id, type: "holding_bench", pos: [r3(m.x), 0, r3(m.wall === "front" ? m.z - 0.45 : m.wall === "back" ? m.z + 0.45 : m.z)], tex: "woodPanel" });
-    else if (m.kind === "chair") prefabs.push({ id: m.id, type: "chair", pos: [r3(m.x), 0, r3(m.z)], yaw: m.face });
-    else if (m.kind === "cell") {
-      // a steel cell door 25 mm proud of the wall + a dark hatch (no z-fighting: ≥ 10 mm layers)
-      const pz = m.z + into * 0.0375, hz = m.z + into * 0.06;
-      if (along) {
-        prefabs.push({ id: m.id, type: "wall_box", cut: "mount", pos: [r3(m.x), 1.06, r3(pz)], size: [1.0, 2.1, 0.025], tex: "steelDoor" });
-        prefabs.push({ id: `${m.id}_hatch`, type: "wall_box", cut: "mount", pos: [r3(m.x), 1.35, r3(hz)], size: [0.42, 0.22, 0.02], color: "#0b0d0f" });
-      }
-    } else if (m.kind === "lockers") {
-      for (let k = -3; k <= 3; k++) prefabs.push({ type: "wall_box", cut: "keep", pos: along ? [r3(m.x + k * 0.5), 0.95, r3(m.z + into * 0.36)] : [r3(m.x + into * 0.36), 0.95, r3(m.z + k * 0.5)], size: [0.48, 1.9, 0.48], color: k % 2 ? "#76828a" : "#7c878d", cast: true });
-    } else if (m.kind === "screen_wall") {
-      const rotY = { back: 0, front: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 }[m.wall] || 0;
-      const wallSpan = along ? Z.x1 - Z.x0 : Z.z1 - Z.z0;
-      const w = Math.min(4.6, Math.max(2.4, wallSpan * 0.52));
-      const c = along
-        ? Math.min(Z.x1 - w * 0.5 - 0.25, Math.max(Z.x0 + w * 0.5 + 0.25, m.x))
-        : Math.min(Z.z1 - w * 0.5 - 0.25, Math.max(Z.z0 + w * 0.5 + 0.25, m.z));
+
+  const hasSharedWall = (zid, side) => sharedPairs.some((p) => (p.A.id === zid && p.sideA === side) || (p.B.id === zid && p.sideB === side));
+
+  for (const p of sharedPairs) {
+    const mid = (p.span0 + p.span1) * 0.5;
+    const len = p.span1 - p.span0;
+    const spec = p.axis === "z"
+      ? { id: `part_${p.A.id}_${p.B.id}`, type: "wall_box", pos: [r3(p.coord), r3(WALL_H * 0.5 + 0.015), r3(mid)], size: [WALL_T, WALL_H, r3(len)], tex: "plaster" }
+      : { id: `part_${p.A.id}_${p.B.id}`, type: "wall_box", pos: [r3(mid), r3(WALL_H * 0.5 + 0.015), r3(p.coord)], size: [r3(len), WALL_H, WALL_T], tex: "plaster" };
+    prefabs.push(spec);
+    registerWall(p.A.id, p.sideA, spec);
+    registerWall(p.B.id, p.sideB, spec);
+  }
+
+  const indoorZones = zList.filter((z) => !z.outdoor);
+  for (const Z of indoorZones) {
+    const fTex = Z.tex || (Z.kind === "office" || Z.kind === "classroom" || Z.kind === "residential" ? "woodFloor" : Z.kind === "corridor" || Z.kind === "ward" ? "linoleum" : "concreteFloor");
+    prefabs.push({ id: `floor_${Z.id}`, type: "floor_plane", pos: [Z.cx, 0, Z.cz], size: [Z.w, Z.d], tex: fTex });
+    prefabs.push({ id: `ceil_${Z.id}`, type: "ceiling_plane", pos: [Z.cx, r3(WALL_H + 0.03), Z.cz], size: [Z.w, Z.d], tex: "plaster" });
+
+    const lx = Z.w >= 11 ? [Z.cx - Z.w * 0.25, Z.cx + Z.w * 0.25] : [Z.cx];
+    for (let k = 0; k < lx.length; k++) {
+      prefabs.push({
+        id: `lamp_${Z.id}_${k}`,
+        type: Z.kind === "corridor" ? "corridor_lamp" : "fluorescent_strip",
+        pos: [r3(lx[k]), r3(WALL_H - 0.02), Z.cz],
+      });
+    }
+
+    const wallSpecs = [
+      ["back", Z.cx, Z.z0 - WALL_T * 0.5, Z.w, WALL_T],
+      ["front", Z.cx, Z.z1 + WALL_T * 0.5, Z.w, WALL_T],
+      ["left", Z.x0 - WALL_T * 0.5, Z.cz, WALL_T, Z.d],
+      ["right", Z.x1 + WALL_T * 0.5, Z.cz, WALL_T, Z.d],
+    ];
+    for (const [side, wx, wz, sw, sd] of wallSpecs) {
+      if (hasSharedWall(Z.id, side)) continue;
+      if (Z.openSide === side) continue;
+      const spec = {
+        id: `wall_${Z.id}_${side}`,
+        type: "wall_box",
+        pos: [r3(wx), r3(WALL_H * 0.5 + 0.015), r3(wz)],
+        size: [r3(sw), WALL_H, r3(sd)],
+        tex: Z.kind === "cells" || Z.kind === "garage" ? "concreteWall" : "plaster",
+        color: side === "back" ? pal.wallA : undefined,
+      };
+      prefabs.push(spec);
+      registerWall(Z.id, side, spec);
+    }
+  }
+
+  if (zList.some((z) => z.outdoor) || L.outdoor) {
+    buildOutdoorSet({ prefabs, marks, category: L.category, zones, atlasSite, seed });
+  }
+
+  // 2) Place doors across shared walls AND any exterior wall (back/front/left/right)
+  for (const d of L.doors || []) {
+    const [a, b] = d.between || [d.zone, "outside"];
+    const za = zones.get(a);
+    const zb = zones.get(b);
+    let pos = null;
+    let wallSide = d.wall || "back";
+    let hostZone = za || zb || zList[0];
+    let targetWall = null;
+
+    const pair = za && zb && sharedPairs.find((p) => (p.A.id === a && p.B.id === b) || (p.A.id === b && p.B.id === a));
+    if (pair) {
+      hostZone = pair.A;
+      wallSide = pair.sideA;
+      const mid = (pair.span0 + pair.span1) * 0.5;
+      pos = pair.axis === "z" ? [pair.coord, hostZone.y0, mid] : [mid, hostZone.y0, pair.coord];
+      targetWall = wallsByZone.get(hostZone.id)?.[wallSide];
+    } else if (hostZone) {
+      const mDoor = (L.marks || []).find((m) => m.id === d.id);
+      wallSide = mDoor?.side || d.wall || "back";
+      targetWall = wallsByZone.get(hostZone.id)?.[wallSide];
+      const halfT = WALL_T * 0.5;
+      if (wallSide === "back") pos = [hostZone.cx, hostZone.y0, hostZone.z0 - (hostZone.outdoor ? 0 : halfT)];
+      else if (wallSide === "front") pos = [hostZone.cx, hostZone.y0, hostZone.z1 + halfT];
+      else if (wallSide === "left") pos = [hostZone.x0 - halfT, hostZone.y0, hostZone.cz];
+      else pos = [hostZone.x1 + halfT, hostZone.y0, hostZone.cz];
+    }
+
+    if (!pos || !hostZone) continue;
+
+    const cutW = d.kind === "double" || d.kind === "roller" ? 2.42 : 1.18;
+    const cutH = d.kind === "double" || d.kind === "roller" ? 2.52 : 2.30;
+    addWallOpening(targetWall, pos, cutW, cutH);
+
+    const doorPrefab = makeDoorPrefab(d.id, d, hostZone, wallSide, pos, true);
+    if (doorPrefab) prefabs.push(doorPrefab);
+
+    if (Array.isArray(fortify) && fortify.some((f) => f === d.id || f?.mark === d.id || f?.at === d.id)) {
+      const alongZ = wallSide === "left" || wallSide === "right";
+      prefabs.push({
+        id: `fortify_${d.id}`,
+        type: "wall_box",
+        cut: "keep",
+        pos: [r3(pos[0] + (wallSide === "left" ? 0.22 : wallSide === "right" ? -0.22 : 0)), 1.05, r3(pos[2] + (wallSide === "back" ? 0.22 : wallSide === "front" ? -0.22 : 0))],
+        size: alongZ ? [0.14, 0.26, r3(cutW + 0.1)] : [r3(cutW + 0.1), 0.26, 0.14],
+        color: pal.trunk,
+      });
+    }
+
+    const inOff = wallSide === "back" ? [0, 0.9] : wallSide === "front" ? [0, -0.9] : wallSide === "left" ? [0.9, 0] : [-0.9, 0];
+    openings.push({ id: d.id, kind: d.kind, zone: hostZone.id, wall: wallSide, pos: pos.map(r3), width: cutW, state: d.state || "closed" });
+    marks.set(d.id, {
+      id: d.id,
+      kind: d.kind === "double" ? "double_door" : d.kind === "roller" ? "shutter" : "door",
+      zone: hostZone.id,
+      wall: wallSide,
+      x: r3(pos[0]),
+      y: r3(pos[1]),
+      z: r3(pos[2]),
+      stand: [r3(pos[0] + inOff[0]), r3(pos[2] + inOff[1])],
+      facing: WALL_ROTY[wallSide] ?? 0,
+    });
+  }
+
+  // 3) Place marks + furniture + stairs + ladders + water prefabs
+  const pointCursorByZone = new Map();
+  for (const m of L.marks || []) {
+    if (marks.has(m.id)) continue;
+    const Z = zones.get(m.zone) || zList[0];
+    if (!Z) continue;
+    let mx, mz;
+    if (Array.isArray(m.pos) && m.pos.length >= 2) {
+      mx = m.pos[0];
+      mz = m.pos[m.pos.length >= 3 ? 2 : 1];
+    } else if (Array.isArray(m.at) && m.at.length >= 2) {
+      mx = Z.cx + m.at[0];
+      mz = Z.cz + m.at[1];
+    } else {
+      const idx = pointCursorByZone.get(Z.id) || 0;
+      pointCursorByZone.set(Z.id, idx + 1);
+      const col = (idx % 3) - 1;
+      const row = Math.floor(idx / 3);
+      mx = Z.cx + col * Math.min(2.2, Z.w * 0.24);
+      mz = m.kind === "cell" || m.kind === "screen_wall" || m.kind === "lockers"
+        ? Z.z0 + 1.05
+        : Z.cz + (row - 0.5) * Math.min(1.6, Z.d * 0.22);
+    }
+
+    const facing = m.facing ?? (mz < Z.cz ? 0 : Math.PI);
+    if (m.kind === "stair") {
+      const dirX = Math.sin(facing);
+      const dirZ = Math.cos(facing);
+      prefabs.push({
+        id: `${m.id}_stairs`,
+        type: "stairs",
+        from: [r3(mx), 0, r3(mz)],
+        dir: [r3(dirX), r3(dirZ)],
+        steps: 10,
+        run: 2.8,
+        rise: 2.0,
+        width: 1.35,
+        style: Z.outdoor || L.outdoor ? "steel" : "concrete",
+      });
+    } else if (m.kind === "ladder") {
+      prefabs.push({
+        id: `${m.id}_ladder`,
+        type: "ladder",
+        at: [r3(mx), 0, r3(mz)],
+        base: L.category === "dock_water" ? -1.1 : 0,
+        top: L.category === "dock_water" ? 0.05 : 3.2,
+        gap: 0.30,
+        rotY: r3(facing),
+      });
+    } else if (m.kind === "rope") {
+      prefabs.push({
+        id: `${m.id}_rope`,
+        type: "rope",
+        at: [r3(mx), 0, r3(mz)],
+        base: 0,
+        top: m.top ?? 3.6,
+      });
+    } else if (m.kind === "ramp") {
+      const dirX = Math.sin(facing), dirZ = Math.cos(facing);
+      prefabs.push({
+        id: `${m.id}_ramp`,
+        type: "ramp",
+        from: [r3(mx), 0, r3(mz)],
+        dir: [r3(dirX), r3(dirZ)],
+        run: m.run ?? 4.0,
+        rise: m.rise ?? 1.2,
+        width: m.width ?? 1.6,
+      });
+    } else if (m.kind === "water") {
       prefabs.push({
         id: m.id,
-        type: "screen_wall",
-        cut: "mount",
-        pos: along ? [r3(c), 1.68, r3(m.z + into * 0.02)] : [r3(m.x + into * 0.02), 1.68, r3(c)],
-        rotY: r3(rotY),
-        width: r3(w),
-        height: 1.85,
-        cols: 5,
-        rows: 3,
+        type: "water",
+        pos: [r3(mx), 0, r3(mz)],
+        size: m.size || [Math.min(Z.w * 0.9, 10), Math.min(Z.d * 0.45, 5)],
+        level: m.level ?? -0.22,
+        depth: m.depth ?? 1.25,
+        color: pal.water,
+        rim: L.category !== "dock_water",
       });
-    } else if (!/^(point|zone|doorway|door|double_door|shutter|stair)$/.test(m.kind)) gaps.push({ kind: "item", what: `mark ${m.id}: kind "${m.kind}" has no prefab — a bare floor point` });
-  }
-  // fortifications standing that day (stand-ins: boxes where the item has no prefab)
-  for (const f of fortify) {
-    const m = marks.get(f.at);
-    const Z = zones.get(f.zone) || (m && zones.get(m.zone));
-    if (!m && !Z) { gaps.push({ kind: "layout", what: `fortify "${f.what}": no mark / zone to put it at` }); continue; }
-    const at = m ? [m.x, m.z] : [(Z.x0 + Z.x1) / 2, (Z.z0 + Z.z1) / 2];
-    if (/locker|barrier|crate|sofa|table|desk|plank|board/i.test(f.what)) {
-      for (let k = -2; k <= 2; k++) prefabs.push({ type: "wall_box", cut: "keep", pos: [r3(at[0] + k * 0.52), 0.95, r3(at[1] + 0.45)], size: [0.48, 1.9, 0.48], color: "#6f7a80", cast: true });
+    } else if (m.kind === "desk" || m.kind === "cover") {
+      prefabs.push({ id: `${m.id}_desk`, type: "booking_desk", pos: [r3(mx), 0, r3(mz)] });
+    } else if (m.kind === "bench") {
+      prefabs.push({ id: `${m.id}_bench`, type: "holding_bench", pos: [r3(mx), 0, r3(mz)] });
+    } else if (m.kind === "chair") {
+      prefabs.push({ id: `${m.id}_chair`, type: "chair", pos: [r3(mx), 0, r3(mz)], yaw: r3(facing) });
+    } else if (m.kind === "cell") {
+      prefabs.push({ id: `${m.id}_cell`, type: "cell_door", pos: [r3(mx), 0, r3(Z.z0 + 0.1)], dir: 1, hinged: true });
+    } else if (m.kind === "screen_wall") {
+      prefabs.push({ id: `${m.id}_screens`, type: "screen_wall", pos: [r3(mx), 1.55, r3(Z.z0 + 0.14)], width: Math.min(4.4, Z.w * 0.55), height: 1.75 });
+    } else if (m.kind === "lockers") {
+      prefabs.push({ id: `${m.id}_locker`, type: "wall_box", cut: "keep", pos: [r3(mx), 0.96, r3(Z.z0 + 0.36)], size: [1.8, 1.9, 0.54], color: 0x4c5860 });
+    } else if (m.kind === "window") {
+      const backW = wallsByZone.get(Z.id)?.back;
+      addWallOpening(backW, [mx, 0, Z.z0], 1.6, 1.25);
+      if (backW?.openings?.length) backW.openings[backW.openings.length - 1].y = 1.0;
     }
-    gaps.push({ kind: "item", what: `fortify "${f.what}" (day ${f.day}${f.broken_day ? `–${f.broken_day}` : ""}): ${/locker|barrier|crate/i.test(f.what) ? "box stand-ins" : "not drawn"}${f.item ? ` (wants item ${f.item})` : ""}` });
+
+    const standOff = m.kind === "stair" || m.kind === "ladder" ? -0.8 : m.kind === "desk" || m.kind === "cover" ? 0.95 : 0;
+    marks.set(m.id, {
+      id: m.id,
+      kind: m.kind,
+      zone: Z.id,
+      x: r3(mx),
+      y: 0,
+      z: r3(mz),
+      stand: [r3(mx), r3(mz + standOff)],
+      facing,
+    });
   }
 
-  // 5. light by the hour of the Situation Bar
-  const night = hour >= 19.5 || hour < 6.5;
-  const lights = [
-    { type: "hemisphere", sky: night ? "#a9c4c8" : "#dfe9ee", ground: night ? "#343f44" : "#59605f", intensity: night ? 0.8 : 1.15 },
-    { id: "keyDir", type: "directional", color: night ? "#e8f2f2" : "#fff6e8", intensity: night ? 0.9 : 1.3, pos: [r3(minX * 0.2), 9, r3(maxZ + 4)], target: [0, 0, 0], castShadow: true, shadowSize: 2048, bounds: [r3(minX - 1), r3(maxX + 1), r3(maxZ + 1), r3(minZ - 1)], far: 40 },
-    ...zoneList.filter((z) => !z.outdoor).map((Z) => ({ type: "point", color: night ? "#dff0ee" : "#fff4e0", intensity: 1.4, distance: Math.max(8, (Z.x1 - Z.x0) * 0.9), decay: 1.5, pos: [r3((Z.x0 + Z.x1) / 2), r3(Z.h - 0.3), r3((Z.z0 + Z.z1) / 2)] })),
-  ];
+  for (const Z of zList) {
+    if (!marks.has(Z.id)) {
+      marks.set(Z.id, { id: Z.id, kind: "zone", zone: Z.id, x: Z.cx, y: Z.y0, z: Z.cz, stand: [Z.cx, Z.cz], facing: Math.PI });
+    }
+  }
+
+  if (!L.outdoor && indoorZones.length) {
+    const firstZ = indoorZones[0];
+    if (!prefabs.some((p) => p.type === "wall_clock")) {
+      prefabs.push({ id: "set_clock", type: "wall_clock", pos: [r3(firstZ.cx - firstZ.w * 0.3), 2.45, r3(firstZ.z0 + 0.06)] });
+    }
+    if (!prefabs.some((p) => p.type === "fire_alarm")) {
+      prefabs.push({ id: "set_alarm", type: "fire_alarm", pos: [r3(firstZ.x0 + 0.65), 1.5, r3(firstZ.z0 + 0.08)] });
+    }
+    if (!prefabs.some((p) => p.type === "trash_bin")) {
+      prefabs.push({ id: "set_bin", type: "trash_bin", pos: [r3(firstZ.x1 - 0.55), 0, r3(firstZ.z0 + 0.55)] });
+    }
+  }
+
+  const allX0 = Math.min(...zList.map((z) => z.x0));
+  const allX1 = Math.max(...zList.map((z) => z.x1));
+  const allZ0 = Math.min(...zList.map((z) => z.z0));
+  const allZ1 = Math.max(...zList.map((z) => z.z1));
+
   const world = {
     name,
-    background: night ? "#11181c" : "#28323a",
-    fog: { color: night ? "#11181c" : "#28323a", density: 0.01 },
-    wallCap: "#12161a",
-    textures: {
-      wallCorridor: { file: "common/wall_corridor.jpg", repeatX: 1, repeatY: 1 },
-      floorConcrete: { file: "common/floor_concrete.jpg", repeatX: 3, repeatY: 3 },
-      woodPanel: { file: "common/wood_panel.jpg", repeatX: 1, repeatY: 1 },
-      steelDoor: { file: "common/steel_door.jpg", repeatX: 1, repeatY: 1 },
-    },
-    rooms,
-    lights,
+    category: L.category,
+    outdoor: !!L.outdoor,
+    levels: [{ id: 0, y: [-0.2, WALL_H + 0.6] }],
+    rooms: Object.fromEntries(zList.map((z) => [
+      z.id,
+      { level: 0, box: [[z.x0, z.y0, z.z0], [z.x1, z.y0 + z.h, z.z1]] },
+    ])),
+    lighting: hourLighting(hour, !!L.outdoor, L.category),
     prefabs,
   };
-  return { world, zones, marks, openings, gaps, bounds: { minX, maxX, minZ, maxZ } };
+
+  if (atlasSite.cityLayout && L.outdoor && L.category !== "roof") {
+    world.city = {
+      layout: atlasSite.cityLayout.layout,
+      origin: atlasSite.cityLayout.origin,
+      clear: Math.round(Math.max(allX1 - allX0, allZ1 - allZ0) * 0.7 + 10),
+    };
+  }
+
+  return {
+    world,
+    zones,
+    marks,
+    openings,
+    gaps,
+    atlas: atlasSite,
+    bounds: {
+      x0: r3(allX0),
+      x1: r3(allX1),
+      z0: r3(allZ0),
+      z1: r3(allZ1),
+      minX: r3(allX0),
+      maxX: r3(allX1),
+      minZ: r3(allZ0),
+      maxZ: r3(allZ1),
+    },
+  };
 }

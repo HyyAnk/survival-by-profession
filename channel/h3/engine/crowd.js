@@ -197,6 +197,21 @@ export function evalCrowdPose(ev, m, t) {
       elL = -0.25 * u;
       shR = [-0.15, 0, -1.05 * u];
       elR = -0.3 * u;
+    } else if (ev.fallKind === "crush") {
+      const uc = smooth(age / 0.16);
+      pelvisY = 0.835 * (1 - uc) + 0.08 * uc;
+      pelvisRot = [-1.57 * uc, 0, 0];
+      lowSpineRot = [0.02, 0, 0];
+      upChestRot = [0.02, 0, 0];
+      headRot = [0.08 * uc, 0.12 * side, 0];
+      hipL = [-0.08 * uc, 0, 0.24 * uc];
+      kneeL = 0.06;
+      hipR = [-0.08 * uc, 0, -0.24 * uc];
+      kneeR = 0.06;
+      shL = [0.05, 0, 1.15 * uc];
+      elL = -0.12;
+      shR = [0.05, 0, -1.15 * uc];
+      elR = -0.12;
     } else if (ev.fallKind === "back") {
       pelvisY = 0.835 * (1 - u) + 0.12 * u;
       pelvisRot = [-1.55 * u, 0, 0.06 * side * u];
@@ -477,7 +492,9 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
         fig.root.visible = true;
         fig.root.position.set(ev.x, 0, ev.z);
         fig.root.rotation.y = ev.state === CS_DEAD || ev.state === CS_FALL ? ev.fallYaw : ev.yaw;
-        fig.root.scale.setScalar(baseScale * m.height);
+        const crushY = ev.state === CS_DEAD && ev.fallKind === "crush" ? Math.max(0.16, 1 - 0.84 * Math.min(1, ev.killAge / 0.16)) : 1;
+        const crushXZ = 1 + (1 - crushY) * 0.24;
+        fig.root.scale.set(baseScale * m.height * crushXZ, baseScale * m.height * crushY, baseScale * m.height * crushXZ);
         applyPoseState(fig, {
           pelvisPos: [0, pose.pelvisY, 0],
           pelvisRot: pose.pelvisRot,
@@ -517,10 +534,12 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
       const pose = evalCrowdPose(ev, m, t);
       const yaw = ev.state === CS_DEAD || ev.state === CS_FALL ? ev.fallYaw : ev.yaw;
       const sc = m.height;
+      const crushY = ev.state === CS_DEAD && ev.fallKind === "crush" ? Math.max(0.16, 1 - 0.84 * Math.min(1, ev.killAge / 0.16)) : 1;
+      const crushXZ = 1 + (1 - crushY) * 0.24;
 
       Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
       P.set(ev.x, 0, ev.z);
-      S.set(sc, sc, sc);
+      S.set(sc * crushXZ, sc * crushY, sc * crushXZ);
       M_root.compose(P, Q, S);
       S.set(1, 1, 1);
 

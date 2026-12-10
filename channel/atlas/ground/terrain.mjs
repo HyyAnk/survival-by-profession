@@ -87,11 +87,40 @@ export function segIndex(segs, cell = 4) {
   };
 }
 
+/** The erosion grid from its file (pipeline/atlas/terrain-erode.mjs → erosion.{json,bin}, or a part of a city shade file):
+ *  meta { x0, y0, step, nx, ny, scale } + the Int16 bytes → createTerrain's `erosion`. */
+export function erosionGrid(meta, bytes) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const data = new Int16Array(u8.byteOffset % 2 ? u8.slice().buffer : u8.buffer, u8.byteOffset % 2 ? 0 : u8.byteOffset, meta.nx * meta.ny);
+  return { x0: meta.x0, y0: meta.y0, step: meta.step, nx: meta.nx, ny: meta.ny, scale: meta.scale, id: meta.id ?? null, data };
+}
+/** The part of an erosion grid inside box [x0, y0, x1, y1] (km), trimmed to where it changes anything; null = nothing there. */
+export function erosionCrop(E, box) {
+  if (!E) return null;
+  let i0 = Math.max(0, Math.floor((box[0] - E.x0) / E.step)), j0 = Math.max(0, Math.floor((box[1] - E.y0) / E.step));
+  let i1 = Math.min(E.nx - 1, Math.ceil((box[2] - E.x0) / E.step)), j1 = Math.min(E.ny - 1, Math.ceil((box[3] - E.y0) / E.step));
+  let a = Infinity, b = Infinity, c = -1, d = -1;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (E.data[j * E.nx + i]) { a = Math.min(a, i); b = Math.min(b, j); c = Math.max(c, i); d = Math.max(d, j); }
+  if (c < 0) return null;
+  i0 = Math.max(0, a - 1); j0 = Math.max(0, b - 1); i1 = Math.min(E.nx - 1, c + 1); j1 = Math.min(E.ny - 1, d + 1);
+  const nx = i1 - i0 + 1, ny = j1 - j0 + 1, data = new Int16Array(nx * ny);
+  for (let j = 0; j < ny; j++) data.set(E.data.subarray((j0 + j) * E.nx + i0, (j0 + j) * E.nx + i0 + nx), j * nx);
+  return { x0: E.x0 + i0 * E.step, y0: E.y0 + j0 * E.step, step: E.step, nx, ny, scale: E.scale, id: E.id, data };
+}
+
 /**
  * @param {object} terr   atlas.terrain (sea, land_over_sea, mountains, peaks, forest, hills, farmland, marsh, lakes, rivers)
  * @param {object} [o]    { seed = 7, W = 160, H = 120 (the region frame, km) }
  */
-export function createTerrain(terr, { seed = 7, W = 160, H = 120, urban = [] } = {}) {   // urban: city district polygons (km) — classAt says "urban" there
+export function createTerrain(terr, { seed = 7, W = 160, H = 120, urban = [], erosion = null } = {}) {   // urban: city district polygons (km) — classAt says "urban" there
+  // erosion (optional, pipeline/atlas/terrain-erode.mjs, docs/world-ground.md "Erosion"): a baked height change on a 50 m grid
+  // { x0, y0, step (km), nx, ny, scale (m per unit), data: Int16Array }, already zero in towns, near water and at the summits
+  const erodeAt = erosion ? (x, y) => {
+    const E = erosion, fx = (x - E.x0) / E.step, fy = (y - E.y0) / E.step;
+    if (!(fx >= 0 && fy >= 0 && fx < E.nx - 1 && fy < E.ny - 1)) return 0;
+    const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, k = j * E.nx + i, d = E.data;
+    return ((d[k] * (1 - u) + d[k + 1] * u) * (1 - v) + (d[k + E.nx] * (1 - u) + d[k + E.nx + 1] * u) * v) * E.scale;
+  } : null;
   const rnd = mulberry(seed * 9973 + 11);
   const nLow = createNoise2D(rnd), nMid = createNoise2D(rnd), nHi = createNoise2D(rnd), nRidge = createNoise2D(rnd), nFine = createNoise2D(rnd);
   const fbm = (n, x, y, oct, f0) => { let s = 0, a = 1, f = f0, t = 0; for (let o = 0; o < oct; o++) { s += a * n(x * f, y * f); t += a; a *= 0.5; f *= 2.03; } return s / t; };
@@ -215,6 +244,7 @@ export function createTerrain(terr, { seed = 7, W = 160, H = 120, urban = [] } =
     let h = baseAt(x, y);
     // the last few metres of detail first (strong on slopes, a whisper on the flat), so the shapes below stay exact
     h += (0.35 + 6 * Math.min(1, Math.max(0, (h - 40) / 400))) * nFine(x * 2.2, y * 2.2);
+    if (erodeAt) h += erodeAt(x, y);   // gullies and fans (zero near water and towns: the carving below stays exact)
     let urb = null, wet = false; const urban = () => (urb ??= urbanNear(x, y));
     for (const lk of lakes) if (inBox(x, y, lk.box)) {
       const inside = inPoly(x, y, lk.poly), d = lk.edge(x, y, 0.6).d;
@@ -315,7 +345,7 @@ export function createTerrain(terr, { seed = 7, W = 160, H = 120, urban = [] } =
   }
 
   return {
-    version: TERRAIN_VERSION, seed,
+    version: TERRAIN_VERSION, seed, eroded: !!erosion,
     heightAt, waterAt, classAt, coastDist, isSea, isUrban, urbanNear, shoreLines, QUAY,
     rivers: rivers.map(({ name, width, line, levels }) => ({ name, width, line, levels })),
     lakes: lakes.map(({ name, poly, level }) => ({ name, poly, level })),

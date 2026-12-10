@@ -56,6 +56,20 @@ const backpedal = bakeGait({
   }),
 });
 
+// wounded / shot in the torso: uneven limp (~65 % of walk), right hand guarding the ribs
+const limp = bakeGait({
+  name: "limp", label: "Đi tập tễnh (bị thương)", period: 1.05, stride: 0.88, duty: 0.66, stepH: 0.07, stepW: 0.095, toeOut: 0.12,
+  pelvisH: 0.83, bob: 0.015, sway: 0.044, lurch: 0.026, pelvisYaw: 0.11, pelvisRoll: 0.075, lean: 0.16, chestYaw: 0.06,
+  armBias: 0.02, armSwing: 0.22, elbow: 0.45, elbowSwing: 0.12, armOut: 0.11, heelStrike: 0.2, toeOff: 0.5, phaseR: 0.43,
+  R: { stepH: 0.02, toeOff: 0.32, heelStrike: 0.05, stepW: 0.115, toeOut: 0.2 },
+  expr: "grim",
+  upper: (ph, { a, roll, lean }) => ({
+    lowSpineRot: [lean * 0.3, 0.04 * a, -roll * 0.25 + 0.08],
+    upChestRot: [lean * 0.25, 0.05 * a, -roll * 0.15 + 0.08],
+    shR: [-0.32, 0.38, -0.14], elR: -1.45,
+  }),
+});
+
 // --- fear: the start of the backpedal — a flinch and a hop back
 const startle = {
   name: "startle_back", label: "Giật mình lùi", kind: "oneshot", dur: 0.52, base: STAND, previewThen: "backpedal",
@@ -259,5 +273,5 @@ const footOnBody = {
   ],
 };
 
-export const HUMAN_CLIPS = [idleAlert, walk, jog, run, startle, backpedal, pistolDraw, pistolAim, pistolLow, longgunReady, longgunRaise, longgunAim, meleeReady, holdOff, groundKick, footOnBody];
+export const HUMAN_CLIPS = [idleAlert, walk, jog, run, limp, startle, backpedal, pistolDraw, pistolAim, pistolLow, longgunReady, longgunRaise, longgunAim, meleeReady, holdOff, groundKick, footOnBody];
 export const HUMAN_STAND = STAND;

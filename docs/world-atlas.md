@@ -10,7 +10,7 @@ H2 episodes are not affected (H2 paints one plate per place); the atlas is for H
 ## Why
 
 Every story happens somewhere in one fictional region, the **Greywater Region** (160 × 120 km). Its geography never
-changes between worlds (W01 zombies, W04 ice…); only the disaster changes. A place built in 3D once is reused by every later
+changes (the channel has one world, W01 zombies, since 2026-12-10); only the disaster changes. A place built in 3D once is reused by every later
 episode that goes there; a new story place is fitted into land kept for it, never squeezed in at random.
 
 ## Files

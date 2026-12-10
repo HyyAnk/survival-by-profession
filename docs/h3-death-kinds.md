@@ -23,11 +23,11 @@ Two axes, so a new cause reuses what exists:
 | Burned | molotov, fuel, fire | staggers, drops, charred + smoulder | **built** (F1 / F4 `burns`) |
 | **Electrocuted** | live wire, rail, substation, fence, taser | locks stiff + jerks, arcs over the body, sparks; high: drops dead, sooty, smoking · low: thrown off, gets up | **built 2026-12-10** (below) |
 | **Pinned / run through** | arrow, bolt, spear, javelin, stake, rebar, pitchfork | the shaft stays in; pinned to a wall (head: hangs dead · body: struggles alive) or to the ground | **built 2026-12-10** (below) |
-| Drowned / sunk | water | sinks, or floats face down | open (F8 water exists) |
-| Head smashed | sledgehammer, stomp | whole body, head gone flat | open (re-use the crush head) |
-| Caught in a machine | roller door, lift, press, conveyor | crushed (re-use crush) | open (as crush with a machine fx) |
-| Cut in half | chainsaw, cable, blast door | the top half crawls on | open (needs a waist cut in `sever.js`) |
-| Frozen | cold store, winter | stiff, falls and shatters | open |
+| Drowned / sunk | deep water (off a quay, a bridge, out of a boat; a swimmer spent) | the living fight at the surface, go under, float face down (or stay under); the dead go under and hang in the murk | built 2026-12-10 (below) |
+| Head smashed | sledgehammer, stomp, bat, a brick from above | whole body, a small dent + cracks where it hit | built 2026-12-10 (below) |
+| Caught in a machine | the rollers of a press line (`sceneSpec.machines`) | the dead: through, out on the belt flat as paper · the living: pulled in and gone, the machine jams · `free`: torn loose (the dead leave the arm) | built 2026-12-10 (below) |
+| Cut in half | machete / sword / chainsaw, a wire, a blast door | the top half crawls on (the dead), the living die | built 2026-12-10 (below) |
+| Frozen | cold store, freezing night, liquid nitrogen | frost creeps up, it slows and locks, topples stiff · the dead shatter into ice, the living lie frozen | built 2026-12-10 (below) |
 | Rotting | the last days of 60 | weak, drops on its own | open (story clock) |
 
 ## Crushed — pressed flat (built 2026-12-10)
@@ -162,3 +162,145 @@ contacts: [{ kind: "shock", t, actor, volt: "high" | "low", dur, at: [x, y, z], 
 Demo: `node pipeline/h3/motion-shock.mjs [--probe]` → `episodes/_h3_shock_test/` (15 s, night: a zombie walks into a cable off a
 pole, one grabs an electric fence, a man leans on it, one steps onto a live rail). Seek gate clean at 2.5 / 2.7 / 5.5 / 8.3 /
 12 s; motion-check: the lock and jerks count as hits, the few pops left are in the walk starts and the stock knockdown.
+
+## Head smashed (built 2026-12-10, reworked the same day after the owner's look; owner approved the rework 2026-12-10: "Ổn, giữ nguyên")
+
+Owner 2026-12-10 on the first version (the whole head pressed flat along the blow): "bị đập dẹt quá hơi vô lý, chỉ nên lõm 1
+chút và có vết nứt ở chỗ bị đập". Now: a SMALL DENT where the blow lands + dark CRACKS running out of it; the rest of the head
+keeps its shape, the body stays whole. Cartoon, never gory: no blood, no pieces — a dent, cracks, a puff of grey dust. Always a
+kill (a head blow).
+- **Dent:** a smooth dimple, angular radius 0.5 rad round the hit point, depth `dent` × head radius (a little uneven), in 0.06 s.
+  Everything fixed on the skull dents with it (head, outline, cap, beard, the face patch — the face is re-laid every frame because
+  it turns to the camera); hair / veils that hang are left alone.
+- **Cracks:** 5–7 jagged radial cracks (0.4–0.72 rad long, most with a side branch) + two broken ring pieces at the dent's edge,
+  dark ribbons 11 mm above the dented skin, running out from the centre over 0.15 s. Under a cap they are hidden.
+- **Hit point** = the side the blow comes from: a stomp / floor blow → the top (world up); an overhead blow (`blow: "down"`) →
+  toward the striker, 37° up; a side swing → toward the striker, a little up; a `smash` contact with no `from` → straight up.
+- **Automatic on weapon blows:** an `attack` contact that kills on the head of a zombie smashes it when the clip's blow is
+  `stomp`, or the striker's cast `melee` is a sledge / maul / hammer / mallet. `smash: true` (or a number = dent depth) forces it
+  for any weapon (a bat), `smash: false` turns it off. dent: sledge / maul 0.17, stomp 0.13, other 0.12, `smash` contact 0.14.
+- **New clip `stomp_head`** (unarmed, right foot, floor level, 0.95 s): knee high, arms out, the heel drives down on a lying
+  head, steps back.
+- **`smash` contact** (no striker, e.g. something falls on it): `{ kind: "smash", t, actor, from?, down?, dent?, kill?, fall?,
+  drop?: "brick" | "rock", dropH? }` → a head kill + the dent; `drop` draws the brick / rock falling from `dropH` m (default 3)
+  straight onto the head at t, bouncing off to the side and lying on the ground (closed form, pure in t).
+- Melee kind `sledge` / `maul` is drawn (wooden handle + iron head) in `motion-props.js`.
+- Files: `engine/clips/smash.js`, `engine/headsmash.js` (dent, cracks, the dropped thing), `motion-track.js` (`smashHead`, the
+  attack hook, the `smash` contact, `tracks[id].heads`), `fx-scene.js` (the dust puff), `director.js`.
+
+Demo: `node pipeline/h3/motion-smash.mjs [--probe]` → `episodes/_h3_smash_test/` (13 s: a sledge, a stomp on a crawling one, a
+bat swing, a brick off a wall). Seek gate clean at 2.7 / 5.1 / 7.9 / 10.75 s; motion-check pops 0 (one 126 mm/frame foot set-down
+at the end of the stomp, 5.27 s).
+
+## Cut in half (built 2026-12-10, owner approved as built 2026-12-10: "Ổn, giữ nguyên")
+
+A body cut through at the waist (the hip line: between the pelvis and the spine). Cartoon, never gory: no blood, no insides —
+it parts like a doll's, each half closed by a flat cap in the trunk's outermost layer (a coat over a tee: the coat), a small
+grey puff.
+- **Lower half** (hips + both legs + what hangs there: the coat's skirt, a holster): copied out of the figure as it stands at
+  the cut into a rigid piece (`sever.js` `copyLimb` with a `skip` bone). It carries on with 55 % of the body's speed for
+  0.45 s, stands a beat (0.1–0.18 s) and topples over stiffly about its feet (~u² over 0.5–0.6 s, a small bounce) — on the
+  move to one side of the way it ran (never onto the upper half), standing still away from the blow.
+- **Upper half** = the figure: from the cut its pelvis bone is scaled to nothing (hips' skin and legs collapse into the
+  waist) and the spine scaled back up. It DROPS the height of its legs onto its hands (`z_cut_drop` / `cut_drop`, 0.85 s;
+  thrown on by its own speed when it was running). The dead are not killed by it (owner rule: only a head blow kills
+  them): they crawl on by the arms at what cut them / what they were after (`z_crawl`, 40 % pace), or lie reaching at it
+  when it is already near (never a crawl backwards); a head blow finishes them. The living die of it (lies still, eyes
+  closed).
+- **How:** an `attack` with `cut: true` (aims at the pelvis by itself; new clip `blade_cut_waist` — a machete swung flat at
+  the belt), or a `{ kind: "cut", t, actor, from?, kill?, then? }` contact with no striker (a wire across the road, a steel
+  door, a sheet of glass, a rotor). `kill` / `then` override the defaults.
+- Only the waist, only flat across: no diagonal or top-to-bottom cut (the figure is skinned: a cut through the mesh would
+  need a mesh slicer).
+- Files: `engine/cut.js` (the piece, the bone scales, caps, puff — pure in t), `engine/clips/cut.js` (`z_cut_drop`,
+  `cut_drop`, `blade_cut_waist`), `motion-track.js` (`cutBody`, the attack hook, the `cut` contact, `tracks[id].cuts`),
+  `sever.js` (`copyLimb` exported with `skip`), `director.js`.
+
+Demo: `node pipeline/h3/motion-cut.mjs [--probe]` → `episodes/_h3_cut_test/` (13 s: a machete at the waist, then the head; a
+zombie chasing into a wire across a street; one cut from the side standing). Seek gate clean at 2.75 / 6.1 / 6.6 / 10.7 s;
+motion-check pops 1 (a hip of the hidden legs at 6.07 s).
+
+## Drowned (built 2026-12-10, owner approved as built 2026-12-10: "Ổn, giữ nguyên")
+
+In water over the head (the scene's `water` prefab gives the line). Cartoon, never grim: no faces under water up close, no
+bodies on the bottom — splashes, rings and bubbles.
+- **The living**: they fight at the surface (`drown_struggle`, upright, the face turned up out of the water, the arms slapping
+  the water by turns — a splash and a ring at each slap — the legs kicking, the head bobbing under and up; 3.6 s), then go
+  under (`drown_under`: both arms reach up, the head goes down past them and the whole body sinks ~1.15 m, going slack, eyes
+  closed; bubbles from the head for ~3 s, thinning out). Then `end: "float"` (default): `under` s later (2 s) it comes up
+  slowly and floats face down at the surface, the arms hanging (`drown_float`, a slow ring); or `end: "sink"`: it stays under.
+- **The dead** do not breathe, and only a head blow kills them: they thrash and claw at the air (`z_drown_struggle`, 1.6 s),
+  go under, and hang in the murk ~0.5 m under the surface, swaying, the arms drifting up (`z_drown_hang`) — seen dimly
+  through the water, out of the fight, not dead (`kill: true`: it hangs still, eyes closed).
+- **How**: `{ kind: "drown", t, actor, water?, dur?, under?, end?, kill? }`. From t the actor is in the water: walked / ran /
+  fell off an edge before it (its root drops in with a big splash: a crown of droplets + two rings), or it was swimming (a
+  `swim` segment with `water`: it gives out where it is). `water` = the water line's y (default: that of its swim).
+- The body sinking is the root (`rootY` curve to the segment's `toY`); a pelvis lowered in the pose is held up by the feet.
+- Files: `engine/clips/drown.js` (the six clips, `DROWN_FLOAT`), `engine/drown.js` (droplets, rings, bubbles — pure in t),
+  `motion-track.js` (`drown` contacts → `tracks[id].drowns`), `director.js`.
+- Fixed on the way (any figure below y 0, swimmers too): the blob shadow was lifted to y 0 and scaled up — a big disc over the
+  water; it now stays at the feet (`motion-track.js`, the shadow in the pose apply).
+
+Demo: `node pipeline/h3/motion-drown.mjs [--probe]` → `episodes/_h3_drown_test/` (19 s: a man walks off a quay → floats; a
+zombie chases off it → hangs under; a swimmer gives out → sinks). Seek gate clean at 3.1 / 7.5 / 13.2 / 17.5 s; motion-check
+pops 0 (its "ground slide" up to 109 mm/frame is the bodies in the water, which it takes for standing on the ground).
+
+## Caught in a machine (built 2026-12-10, owner approved as built 2026-12-10: "Ổn, giữ nguyên")
+
+A press line (`engine/machine.js`): a steel housing with two big rollers at its mouth and a belt out of its far end. A hand
+is caught between the rollers; cartoon, never gory — no wounds, the body is never seen crushed in the rollers.
+- **Dragged in** (all): the hand held at the nip (IK), it is pulled to the mouth in jerks over `drag` s (1.3), leaning back,
+  the feet skidding, the free arm flailing (`caught_drag` / `z_caught_drag`); then bent down over the rollers, the head
+  brought to the nip, and pulled in head first, lifted level with it, the legs last (`caught_in`, 0.95 s).
+- **The dead**: through the rollers (hidden in the housing, pressed flat there — `squash.js`, 10 % thick, no loose parts)
+  and out of the far end on the belt at the belt's speed, flat as paper (`caught_flat`); it slides off the belt's end onto
+  the floor and lies there (`caught_drop`, `caught_lie`). The head went through: dead.
+- **The living**: pulled in and gone — nothing comes out (death by absence). The machine jams: the rollers and the belt
+  stop, the housing shudders, grey smoke from its top, the red lamp on top flashes.
+- **`free: true`**: torn loose at the last moment and thrown back two steps (`caught_free` / `z_caught_free`); the dead
+  leave the caught arm in the rollers (`sever.js` `swallow`: the piece is gone, a stump at the shoulder) and come on
+  (`then`, default a stand) — only a head blow kills them; the living are let go.
+- **How**: the machine in the scene — `machines: [{ id, type: "rollers", pos: [x, z], yaw, h?, len?, out?, speed?, color? }]`
+  (pos = the middle of the mouth; things travel along `yaw`; nip / belt height 0.8, housing 2.2, belt 1.8, 0.9 m/s) — and
+  `{ kind: "caught", t, actor, machine?, drag?, free?, then? }` (default machine: the nearest). The actor should be about
+  an arm's length in front of the mouth at t (it is pulled there either way, from within ~1.5 m).
+- Files: `engine/machine.js` (the machine, `machineFrame`, the jam — pure in t), `engine/clips/machine.js` (9 clips),
+  `motion-track.js` (`caught` contacts → `tracks[id].caught`), `sever.js` (`swallow`), `director.js`.
+- Not yet: other machines (an auger, a wood chipper, a combine's reel, a roller door / lift — those stay crushed); the
+  machine is no collider (others walk through it); no machine sounds (hum, clank, jam) in the foley yet.
+
+Demo: `node pipeline/h3/motion-machine.mjs [--probe]` → `episodes/_h3_machine_test/` (16 s: a zombie through machine A; a
+worker caught at machine B — it jams; a zombie torn loose at machine C, the arm left behind). Seek gate clean at 3.6 / 5.2 /
+10.4 / 13.4 s. motion-check pops 8: the pull into the nip (pelvis 5–8 cm/frame at 3.47–3.6 s and 9.67–9.8 s — the yank is
+fast on purpose), the root back onto the belt top inside the housing (4.3 s, unseen), and gait starts.
+
+## Frozen (built 2026-12-10, weak spots fixed 2026-12-10, waiting for the owner's look)
+
+Cartoon, never gory: ice blue and frost, and when it breaks only clear ice shards — nothing of a body inside.
+- **Frost**: from t it creeps up the body from the feet to over the head over `dur` s (2.2) — every material of the figure
+  (skin, clothes, hair, the face) turns ice blue below a rising, slightly ragged line, with white frost specks
+  (`engine/freeze.js`, a shader hook on cloned materials: other figures keep theirs). Sound: a frost crackle.
+- **Slows and locks**: its own clock slows to a stop over the same time (half its motion again, easing to nothing) and
+  holds — a statue mid-step, face and hands as they were, no blink. The clock lives in `motion-track.js` (`freezeFwd` /
+  `freezeInv`): `evalTrack`, `rootAt` and `trackEvents` read a frozen track on it, so the director, motion-check, the
+  gates and the foley all see the statue (no footsteps while frozen); what was planned after the lock is dropped.
+- **Topples**: it stands `stand` s (0.8) and tips over stiff about its feet (~0.6 s, faster and faster) — away from `from`
+  [x, z] if given, else the way it was going. **Knocked over**: `by: <actor>` = at that actor's first blow after the lock
+  (a kick, a shove — plan the striker's clip as usual; the statue falls away from the striker and starts tipping at once);
+  `fall: <t>` = at that moment; `fall: false` = it stays a statue.
+- **Shatters** (the dead, `shatter` default true): where it lands, into ~43 thin clear ice shards along the body (head,
+  trunk, arms, legs) thrown low along the ground — tumbling, one bounce, a short slide, settling flat — soft frost powder,
+  and a soft frost patch on the ground (12 mm up). The head too: dead. Sound: glass break + the crunch of the shards.
+  The living (`shatter` default false) lie there frozen stiff, a small rock as they land (thud + ice crack).
+- **Thaws** (`thaw: <t>`, after the lock): the frost melts off from the head down over 1.3 s, a dark puddle spreads at its
+  feet, and its clock starts again — up to full speed over 0.8 s — going on with what it was doing; what is planned from
+  the thaw on (segments with `t0` ≥ thaw, in scene time) is moved onto its clock. No fall, no shatter. Sound: ice crackle.
+- **How**: `{ kind: "freeze", t, actor, dur?, stand?, fall?, by?, shatter?, from?, thaw? }`.
+- Files: `engine/freeze.js` (frost, topple, shatter, thaw — pure in t), `motion-track.js` (the clock, `freeze` contacts →
+  `tracks[id].freeze`), `director.js` (mount, no blink), `pipeline/h3/fx-foley.mjs` (the sounds).
+- Not yet: a frozen body is no collider for others; a thawed zombie does not drip.
+
+Demo: `node pipeline/h3/motion-freeze.mjs [--probe]` → `episodes/_h3_freeze_test/` (22 s: a zombie frozen mid-step topples
+and shatters; a frozen statue kicked over by a man shatters — the probe prints the foot's distance to the body at the
+kick, 6 cm; a man freezes and lies there; a frozen zombie thaws and shambles on). Seek gate clean at 2.4 / 4.8 / 10.4 /
+15.6 / 18.8 s; motion-check pops 0; foley: frost ×3, shatter ×2 (break + crunch), frozen body lands, thaw.

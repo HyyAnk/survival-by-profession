@@ -4,6 +4,7 @@ import { makeRng } from "./materials.js";
 import { paceSpeed } from "./pace.js";
 import { expandFx, fireAreas } from "./fx-expand.js";
 import { COLLAPSE_KINDS, planCollapse } from "./fx-collapse.js";
+import { vehicleAt, vehicleBox, TWO_WHEEL, addVehicleBumps } from "./motion-vehicle.js";
 
 /**
  * Deterministic Crowd Simulator (pure JS + Three math — runs identically in Node gates and Browser).
@@ -122,33 +123,43 @@ function extractObstacles(world) {
         nz: Math.cos(rot),
         halfW: hw,
         halfD: hd,
-        openAt: sp.openAt ?? null,
+        openAt: sp.state === "open" ? 0 : (sp.openAt ?? sp.openAnim?.openStart ?? null),
         breakThreshold: sp.crowdBreak?.threshold ?? null,
         breakHold: sp.crowdBreak?.hold ?? 3.0,
-        brokenAt: sp.breakAt ?? null,
+        brokenAt: sp.state === "broken" ? 0 : (sp.breakAt ?? null),
       });
     } else if (sp.type === "hinged_door" || (sp.type === "cell_door" && sp.hinged)) {
       const id = sp.id || sp.type;
       const w = sp.width ?? 1.1;
-      const alignX = sp.alignX ?? (sp.type === "cell_door" ? -1 : 1);
-      const px = sp.pivot ? sp.pivot[0] : sp.pos[0] + 0.52;
-      const pz = sp.pivot ? sp.pivot[2] : sp.pos[2];
-      const cx = px + alignX * w * 0.5;
-      const openAt = sp.openAnim?.openStart ?? sp.swing?.openAt ?? null;
+      const oriented = sp.type === "hinged_door" && Boolean(sp.pos || sp.rotY != null || sp.wall);
+      const WALL_ROTY = { back: 0, front: Math.PI, left: Math.PI * 0.5, right: -Math.PI * 0.5 };
+      const rot = oriented ? (sp.rotY ?? WALL_ROTY[sp.wall] ?? 0) : 0;
+      const alignX = sp.alignX ?? (sp.type === "cell_door" ? -1 : sp.hinge === "right" ? -1 : 1);
+      let cx, cz;
+      if (oriented && sp.pos) {
+        cx = sp.pos[0];
+        cz = sp.pos[2];
+      } else {
+        const px = sp.pivot ? sp.pivot[0] : sp.pos[0] + 0.52;
+        const pz = sp.pivot ? sp.pivot[2] : sp.pos[2];
+        cx = px + alignX * w * 0.5 * Math.cos(rot);
+        cz = pz - alignX * w * 0.5 * Math.sin(rot);
+      }
+      const openAt = sp.state === "open" ? 0 : (sp.openAnim?.openStart ?? sp.swing?.openAt ?? sp.openAt ?? null);
       doors.set(id, {
         id,
         type: sp.type,
         cx,
-        cz: pz,
-        rotY: 0,
-        nx: 0,
-        nz: 1,
+        cz,
+        rotY: rot,
+        nx: Math.sin(rot),
+        nz: Math.cos(rot),
         halfW: w * 0.52,
         halfD: 0.14,
         openAt,
         breakThreshold: sp.crowdBreak?.threshold ?? null,
         breakHold: sp.crowdBreak?.hold ?? 3.0,
-        brokenAt: sp.breakAt ?? null,
+        brokenAt: sp.state === "broken" ? 0 : (sp.breakAt ?? null),
       });
     }
   }
@@ -388,6 +399,8 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
   });
   const N = members.length;
   if (!N) return null;
+  const vehs = (sceneSpec.vehicles || []).filter((v) => v && v.crowdHit !== false);
+  const vehicleHits = [];
 
   // FX awareness: fireAreas + explosions + collapses + scripted crowdKills
   const XF = expandFx(sceneSpec.fx || [], rootOf || (() => null), sceneSpec.vehicles || []);
@@ -542,6 +555,43 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
             s.fallKind = "crumple";
             s.fallYaw = s.yaw;
           }
+        }
+      }
+    }
+
+    // 1b) Moving vehicles hitting / crushing / flinging crowd members (Wave 6d)
+    for (const v of vehs) {
+      const vp = vehicleAt(v, t);
+      if (!vp || Math.abs(vp.speed || 0) < 0.8) continue;
+      const B = vehicleBox(v), twoW = TWO_WHEEL(v);
+      const cy = Math.cos(vp.yaw), sy = Math.sin(vp.yaw);
+      const frontPad = v.plow ? 0.55 : 0.25;
+      for (let i = 0; i < N; i++) {
+        const s = st[i];
+        if (s.killAt != null || (s.fallAt != null && (s.getupAt == null || t < s.getupAt))) continue;
+        const dx = s.x - vp.x, dz = s.z - vp.z;
+        const along = dx * sy + dz * cy, across = dx * cy - dz * sy;
+        if (Math.abs(across) > B.halfW + AGENT_RADIUS || along < -B.back * 0.55 || along > B.halfL + frontPad) continue;
+        const heavy = v.crush === true || /^(truck|bus|van|military)/.test(v.model?.id || "");
+        const underWheel = !twoW && !v.plow && v.crush !== false && heavy && Math.abs(across) <= B.halfW * 0.82;
+        if (underWheel) {
+          s.killAt = t;
+          s.fallKind = "crush";
+          s.fallYaw = vp.yaw;
+          s.throwVel = null;
+          addVehicleBumps(v, [{ t, speed: vp.speed || 6, side: across >= 0 ? 1 : -1 }]);
+          vehicleHits.push({ t, kind: "crush", vehicle: v.id, x: s.x, z: s.z, idx: i });
+        } else {
+          const sideSign = across >= 0 ? 1 : -1;
+          const sp = Math.min(11, Math.max(4.4, Math.abs(vp.speed || 6) * 0.88));
+          const vx = sy * sp * 0.52 + cy * sideSign * sp * 0.86;
+          const vz = cy * sp * 0.52 - sy * sideSign * sp * 0.86;
+          s.killAt = t;
+          s.fallKind = "thrown";
+          s.fallYaw = Math.atan2(-vx, -vz);
+          s.throwT0 = t;
+          s.throwVel = [vx, vz];
+          vehicleHits.push({ t, kind: "throw", vehicle: v.id, x: s.x, z: s.z, idx: i });
         }
       }
     }
@@ -853,6 +903,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
     count: N,
     duration,
     doors,
+    vehicleHits,
     evalMember,
     doorState,
     burners,

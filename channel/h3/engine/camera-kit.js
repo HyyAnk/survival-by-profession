@@ -479,3 +479,53 @@ function backView(shot, at, defaultFov, n = 5) {
   }
   return seen ? back / seen : 0;
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Trees in the way (docs/world-ground.md "Trees out of the camera's way", 2026-12-10; idea after crossps/world-turtle-3js,
+// which clears its scatter out of the camera corridor): a street tree whose crown or trunk cuts a sight line from the
+// camera to a subject's head / chest, or that stands right in front of the lens (leaves filling the frame), or that the
+// camera stands inside, is left out of the city for the WHOLE scene (never popping between shots: one place = one take).
+// trees: [{ id, x, z, y, r, ya, yb, rt, foot? }] in scene metres — crown centre (x, z), foot height y (foot [x, z] when the
+// crown sits off it), crown radius r between heights y + ya … y + yb (a vertical capsule), trunk radius rt below it. Shots with `trees: "keep"` are left alone. Pure (node or browser).
+// Returns { ids: Set, why: Map id → "line" | "lens" | "inside", shots: Map id → [shot indices] }.
+export function treesInView(shots, at, defaultFov = 52, trees = [], n = 7) {
+  const ids = new Set(), why = new Map(), byShot = new Map();
+  if (!trees.length) return { ids, why, shots: byShot };
+  const hit = (tr, kind, i) => { if (!ids.has(tr.id)) { ids.add(tr.id); why.set(tr.id, kind); } (byShot.get(tr.id) || byShot.set(tr.id, []).get(tr.id)).includes(i) || byShot.get(tr.id).push(i); };
+  // a vertical capsule vs the segment a → p (stops 0.6 m short of p: the subject's own spot)
+  const lineHits = (a, p, tr) => {
+    const dx = p[0] - a[0], dz = p[2] - a[2], L2 = dx * dx + dz * dz;
+    if (L2 < 1e-6) return false;
+    const u = ((tr.x - a[0]) * dx + (tr.z - a[2]) * dz) / L2, stop = 1 - 0.6 / Math.sqrt(L2);
+    if (u <= 0 || u >= stop) return false;
+    const d = Math.hypot(a[0] + dx * u - tr.x, a[2] + dz * u - tr.z), y = a[1] + (p[1] - a[1]) * u - tr.y;
+    if (d < tr.r * 0.9 && y > tr.ya - 0.3 && y < tr.yb) return true;   // the crown (its thin outer leaves forgiven)
+    const fx = tr.foot ? tr.foot[0] : tr.x, fz = tr.foot ? tr.foot[1] : tr.z;   // the trunk stands at the foot
+    const uf = ((fx - a[0]) * dx + (fz - a[2]) * dz) / L2; if (uf <= 0 || uf >= stop) return false;
+    const df = Math.hypot(a[0] + dx * uf - fx, a[2] + dz * uf - fz), yf = a[1] + (p[1] - a[1]) * uf - tr.y;
+    return df < tr.rt + 0.05 && yf >= 0 && yf <= tr.ya + 0.3;             // the trunk
+  };
+  shots.forEach((shot, i) => {
+    if (shot.trees === "keep") return;
+    const kit = isKitShot(shot), ids0 = kit ? kitSubjects(shot) : [];
+    for (let s = 0; s < n; s++) {
+      const t = lerp(shot.t0, shot.t1 - 0.01, n === 1 ? 0 : s / (n - 1));
+      const cam = cameraAt(shot, t, at, defaultFov); if (!cam) continue;
+      const C = cam.pos, targets = [];
+      for (const id of ids0) { const b = at(id, t); if (b) targets.push([b.hx, b.hy, b.hz], [b.hx, b.hy - 0.45, b.hz]); }
+      if (!targets.length && cam.look) targets.push(cam.look);
+      const lx = (cam.look?.[0] ?? C[0]) - C[0], lz = (cam.look?.[2] ?? C[2] + 1) - C[2], ll = Math.hypot(lx, lz) || 1;
+      const half = ((cam.fov ?? defaultFov) * 0.5 * 16) / 9 * Math.PI / 180 + 0.25;   // horizontal half-angle (16:9) + a margin
+      for (const tr of trees) {
+        const ex = tr.x - C[0], ez = tr.z - C[2], dh = Math.hypot(ex, ez);
+        if (dh > 400) continue;
+        const cy = C[1] - tr.y;
+        if (dh < tr.r * 0.8 && cy > tr.ya - 0.5 && cy < tr.yb + 0.5) { hit(tr, "inside", i); continue; }
+        // right in front of the lens: leaves within ~2 crown widths of the camera, inside the picture's width, at its height
+        if (dh < tr.r + 6 && (ex * lx + ez * lz) / ll > 0 && Math.acos(Math.max(-1, Math.min(1, (ex * lx + ez * lz) / (ll * dh || 1)))) < half && cy > tr.ya - 2.5 && cy < tr.yb + 2) { hit(tr, "lens", i); continue; }
+        if (targets.some((p) => lineHits(C, p, tr))) hit(tr, "line", i);
+      }
+    }
+  });
+  return { ids, why, shots: byShot };
+}

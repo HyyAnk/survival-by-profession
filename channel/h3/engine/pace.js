@@ -21,9 +21,11 @@ export const WALK = 1.32 / 1.02;
 
 export const PACE = {
   walk: { pct: 1.0, clip: "walk" },
+  limp: { pct: 0.65, clip: "limp" },
   jog: { pct: 2.0, clip: "jog" },
   sprint: { pct: 2.8, clip: "run" },
   z_wander: { pct: 0.2, clip: "z_wander" },
+  z_limp: { pct: 0.72, clip: "z_limp" },
   z_chase: { pct: 1.6, clip: "z_chase" },
   z_crawl: { pct: 0.6, clip: "z_crawl_active" },
   z_crawl_hurt: { pct: 0.4, clip: "z_crawl" },
@@ -36,6 +38,8 @@ export const PACE = {
   swim: { pct: 0.4894, clip: "swim" },
   stairs_up: { pct: 0.3864, clip: "stairs_up" },
   stairs_down: { pct: 0.4416, clip: "stairs_down" },
+  z_stairs_up: { pct: 0.3864, clip: "z_stairs_up" },
+  z_stairs_down: { pct: 0.4416, clip: "z_stairs_down" },
 };
 
 export const PACE_MODS = { carry: 0.9, heavy: 0.7, hurt: 0.7, tired: 0.85, hurry: 1.2, chased: 1.15 };

@@ -355,13 +355,13 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
     const { prepareVehicles } = await imp("vehicle-geo.js");
     await prepareVehicles(scene, pathToFileURL(path.join(ROOT, "channel", "atlas", "kit")).href + "/");
   }
-  const { compileSceneTracks, rootAt, trackEvents } = await imp("motion-track.js");
+  const { compileSceneTracks, rootAt, trackEvents, freezeTimes } = await imp("motion-track.js");
   const { dimsForRig } = await imp("motion-ik.js");
   const { createFxScene } = await imp("fx-scene.js");
   const { expandFx } = await imp("fx-expand.js");
   const { collectWaterSources } = await imp("fx-water.js");
   const kitCam = await imp("camera-kit.js");
-  const { vehicleAt, vehicleBox } = await imp("motion-vehicle.js");
+  const { vehicleAt, vehicleBox, vehicleShoves } = await imp("motion-vehicle.js");
   const { stuntDust } = await imp("bike-decor.js");
 
   let skyAt = null;
@@ -408,9 +408,21 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
       three.add(mesh);
       prefabs.set(sp.id, { mesh, objects: [mesh] });
     } else if (sp.type === "hinged_door") {
-      const w = sp.width ?? 1.15, h = sp.height ?? 2.24, th = sp.thickness ?? 0.08, ax = sp.alignX ?? 1;
+      const WALL_ROTY = { back: 0, front: Math.PI, left: Math.PI * 0.5, right: -Math.PI * 0.5 };
+      const w = sp.width ?? 1.15, h = sp.height ?? 2.24, th = sp.thickness ?? 0.08;
+      const ax = sp.alignX ?? (sp.hinge === "right" ? -1 : 1);
+      const oriented = Boolean(sp.pos || sp.rotY != null || sp.wall);
+      const rotY = oriented ? (sp.rotY ?? WALL_ROTY[sp.wall] ?? 0) : 0;
       const piv = new THREE.Group();
-      piv.position.set(...sp.pivot);
+      if (oriented) {
+        const [gx, gy, gz] = sp.pos || sp.pivot || [0, 0, 0];
+        const lpx = sp.pos ? -ax * w * 0.5 : 0;
+        piv.position.set(gx + lpx * Math.cos(rotY), gy, gz - lpx * Math.sin(rotY));
+        piv.rotation.y = rotY + (sp.baseAngle ?? 0);
+      } else {
+        piv.position.set(...(sp.pivot || [0, 0, 0]));
+        piv.rotation.y = sp.baseAngle ?? -0.28;
+      }
       const leaf = new THREE.Mesh(new THREE.BoxGeometry(w, h, th), new THREE.MeshStandardMaterial());
       leaf.position.set(ax * w * 0.5, h * 0.5, 0);
       if (sp.glass) {
@@ -419,9 +431,8 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
         leaf.add(win);
       }
       piv.add(leaf);
-      piv.rotation.y = sp.baseAngle ?? -0.28;
       three.add(piv);
-      prefabs.set(sp.id, { group: piv, objects: [piv] });
+      prefabs.set(sp.id, { group: piv, leaf, objects: [piv] });
     }
   }
 
@@ -759,11 +770,44 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
   const weaponClassForActor = (id, clipName = "") => {
     const cfg = castMap.get(id) || {};
     if (/^ext_/.test(clipName) || cfg.extinguisher) return { hit: "hit-ext", swish: "swish-heavy", w: "extinguisher" };
+    if (/^ride_(strike_under|strike_thrust)/.test(clipName)) return { hit: "hit-blade", swish: "swish-light", w: cfg.melee || "blade" };
+    if (/^ride_(strike_over|strike_back|lance)/.test(clipName)) return { hit: "hit-blunt", swish: "swish-heavy", w: cfg.melee || "blunt" };
+    if (/^ride_kick/.test(clipName)) return { hit: "hit-fist", swish: "swish-light", w: "kick" };
+    if (/^ride_punch/.test(clipName)) return { hit: "hit-fist", swish: "swish-light", w: "fist" };
     if (/^(blade|knife)_/.test(clipName) || (cfg.melee && BLADE.test(String(cfg.melee)))) return { hit: "hit-blade", swish: "swish-light", w: cfg.melee || "blade" };
     if (/^(bat|butt_strike|muzzle_shove|gun_club)_/.test(clipName) || cfg.melee) return { hit: "hit-blunt", swish: "swish-heavy", w: cfg.melee || "blunt" };
     if (/^z_/.test(clipName) || cfg.zombie) return { hit: "e45-bite", swish: "swish-light", w: "bite" };
     return { hit: "hit-fist", swish: "swish-light", w: /kick/.test(clipName) ? "kick" : "fist" };
   };
+
+  // frozen (engine/freeze.js, docs/h3-death-kinds.md): the frost crackles up the body, a frozen body lands with a thud and an
+  // ice crack, the dead shatter (glass break + crunch of the shards), a thaw crackles and drips
+  for (const [id, tr] of tracks.entries()) {
+    const fz = tr.freeze;
+    if (!fz) continue;
+    const T = freezeTimes(fz);
+    const at = (t) => {
+      const ap = rootAt(tr, t);
+      return spatialForPoint([ap.x, (ap.y || 0) + 0.9, ap.z], t, { heightScale: true });
+    };
+    let sp = at(fz.t0);
+    if (sp.vis) addCue("hiss", "frost-crackle-coats", fz.t0 + 0.05, 0.62 * sp.k, `${id} freezes (frost)`, `${id}fz`, sp);
+    if (T.hit < Infinity) {
+      sp = at(T.hit);
+      if (fz.shatter) {
+        addCue("smash", "glass-break", T.hit, 0.82 * Math.max(0.6, sp.k), `${id} shatters (ice)`, `${id}fzb`, sp);
+        addCue("debris", "glass-crunch", T.hit + 0.28, 0.5 * Math.max(0.6, sp.k), `${id} ice shards settle`, `${id}fzc`, sp);
+      } else {
+        const r = rootAt(tr, T.hit);
+        addCue("fall", fallGroup(surfaceAt(r.x, r.z, T.hit)), T.hit, 0.8 * sp.k, `${id} frozen body lands`, `${id}fzf`, sp);
+        addCue("glass_crack", "ice-pack-crackle", T.hit + 0.02, 0.6 * sp.k, `${id} ice cracks`, `${id}fzk`, sp);
+      }
+    }
+    if (T.thaw < Infinity) {
+      sp = at(T.thaw);
+      if (sp.vis) addCue("hiss", "ice-pack-crackle", T.thaw, 0.5 * sp.k, `${id} thaws`, `${id}fzt`, sp);
+    }
+  }
 
   for (const [id, tr] of tracks.entries()) {
     const cfg = castMap.get(id) || {};
@@ -833,7 +877,7 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
         if (sp.vis) addCue("pin", "pin-ext", Math.max(0, t - 0.03), 0.68 * sp.k, `${id} pulls extinguisher pin`, `${id}pn`, sp);
       } else if (ev.name === "dry_fire" || ev.name === "dry_click") {
         addCue("gun", "gun-dry", t, 0.7 * sp.k, `${id} dry fire`, `${id}df`, sp);
-      } else if (ev.name === "mag_in" || ev.name === "mag_tap" || ev.name === "pump_back" || ev.name === "pump_fwd" || ev.name === "shell_in") {
+      } else if (ev.name === "mag_in" || ev.name === "mag_tap" || ev.name === "pump_back" || ev.name === "pump_fwd" || ev.name === "shell_in" || ev.name === "xbow_latch") {
         if (sp.vis) addCue("gun", ["lk-turn", "rs-cuff-click", "rifle-bolt-click"], t, 0.45 * sp.k, `${id} ${ev.name}`, `${id}rl`, sp);
       } else if (ev.name === "door_open" || ev.name === "door_shut" || ev.name === "door_slam" || ev.name === "tailgate_down") {
         const isVeh = /car_|cab_|pillion|tailgate/.test(ev.clip || "") || ev.name === "tailgate_down";
@@ -933,6 +977,10 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
     const sp = spatialForPoint(pos, t, { heightScale: true, halfDist: true });
     let kind = "pistol";
     const gunStr = String(sh.weapon || cfg.longGun || cfg.gun || "");
+    if (cfg.crossbow || /crossbow|xbow/i.test(gunStr)) {
+      addCue("swish", ["twig-snap", "bat-swish"], t, 0.78 * clamp(sp.k, 0.6, 1.1), `${actor} crossbow bolt`, `${actor}xb${t}`, { pan: sp.pan, dist: sp.dist });
+      continue;
+    }
     if (/shotgun/i.test(gunStr)) kind = "shotgun";
     else if (cfg.longGun || cfg.heavyGun || /rifle|carbine|smg|ar|hmg/i.test(gunStr)) kind = "rifle";
     const grp = `gun-${kind}${sp.room ? "-in" : ""}`;
@@ -991,12 +1039,36 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
     }
   }
 
-  // Vehicle hits on actors (`contacts` cause: "vehicle") + bike stunt sparks
+  // Vehicle hits on actors (`contacts` cause: "vehicle"), crowd hits, plow_shove + bike stunt sparks
+  if (crowdSim?.vehicleHits?.length) {
+    let lastCrowdVeh = -9;
+    for (const h of crowdSim.vehicleHits) {
+      if (h.t - lastCrowdVeh < 0.14) continue;
+      lastCrowdVeh = h.t;
+      addCue("car_crash", h.kind === "crush" ? ["car-hit-body", "slump-tyre-thud"] : ["car-hit-body", "cp-clang"], h.t, 0.78, `${h.vehicle} hits crowd`, `cvh${h.vehicle}${h.t}`, spatialForPoint([h.x, 0.7, h.z], h.t));
+    }
+  }
+  for (const v of scene.vehicles || []) {
+    for (const s of vehicleShoves(v) || []) {
+      if (s.kind !== "target") continue;
+      const vp = vehicleAt(v, s.t0);
+      const p = vp ? [vp.x, 0.7, vp.z] : [0, 0.7, 0];
+      const sp = spatialForPoint(p, s.t0);
+      addCue("car_crash", ["cp-clang", "car-hit-body"], s.t0, 0.92, `${v.id} plow shove`, `shv${v.id}${s.t0}`, sp);
+      addCue("scrape", "cp-scrape-metal", s.t0 + 0.1, 0.72, `${v.id} metal scrape`, `shs${v.id}${s.t0}`, sp);
+    }
+  }
   for (const c of scene.contacts || []) {
     if (c.kind === "fall" && (c.cause === "vehicle" || c.from?.vehicle)) {
-      const ap = actorPosAt(c.actor, c.t ?? 0);
+      let ct = c.t;
+      if (ct == null && tracks.get(c.actor)) {
+        const hitSeg = (tracks.get(c.actor).segs || []).find((s) => s.impact);
+        if (hitSeg) ct = hitSeg.t0;
+      }
+      ct ??= 0;
+      const ap = actorPosAt(c.actor, ct);
       const p = ap ? [ap.x, 0.8, ap.z] : [0, 0.8, 0];
-      addCue("car_crash", ["car-hit-body", "cp-clang"], c.t ?? 0, 0.82, `${c.from?.vehicle || "vehicle"} hits ${c.actor}`, `vh${c.actor}${c.t}`, spatialForPoint(p, c.t ?? 0));
+      addCue("car_crash", ["car-hit-body", "cp-clang"], ct, 0.82, `${c.from?.vehicle || "vehicle"} hits ${c.actor}`, `vh${c.actor}${ct}`, spatialForPoint(p, ct));
     }
   }
   let lastStuntSpark = -9;
@@ -1084,7 +1156,7 @@ function mixBatch(list, out, dur) {
       return `[${i}:a]aformat=sample_fmts=fltp:channel_layouts=stereo${sp ? `,${sp}` : ""},adelay=${ms}|${ms},volume=${(p.vol ?? 1).toFixed(3)}[a${i}]`;
     })
     .join(";");
-  const graph = `${fl};${list.map((_, i) => `[a${i}]`).join("")}amix=inputs=${list.length}:normalize=0:dropout_transition=0,apad,atrim=0:${dur.toFixed(3)}[o]`;
+  const graph = `${fl};${list.map((_, i) => `[a${i}]`).join("")}amix=inputs=${list.length}:normalize=0:dropout_transition=0,apad=whole_dur=${dur.toFixed(3)},atrim=0:${dur.toFixed(3)}[o]`; // (a bare apad + atrim can spin forever in ffmpeg: whole_dur ends it)
   const r = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...inp, "-filter_complex", graph, "-map", "[o]", "-ar", "48000", "-ac", "2", out], { encoding: "utf8" });
   if (r.status !== 0) throw new Error(`fx-foley ffmpeg mix failed: ${(r.stderr || "").slice(-800)}`);
 }

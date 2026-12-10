@@ -57,10 +57,11 @@ const composer = createOutlineComposer(renderer, scene, camera, { excludeFromOut
 const toonGrad = makeToonGradient();
 applyCityAtmosphere(scene, camera, layout.terrain ? { near: 1200, far: 16000 } : { near: 330, far: 1450 });
 // the baked terrain shade (pipeline/atlas/terrain-shade-build.mjs); missing → the horizon is baked at load, no fine normals
-const shadeFile = q.get("tshade") === "0" || !layout.terrain ? null : await (async () => {
-  try { const base = `../../atlas/build/terrain/shade/${NAME}`, [m, b] = await Promise.all([fetch(`${base}.json`), fetch(`${base}.bin`)]); return m.ok && b.ok ? { meta: await m.json(), bytes: new Uint8Array(await b.arrayBuffer()) } : true; } catch { return true; }
+// the file also carries the land's erosion (terrain-erode.mjs): ?erosion=0 = the plain relief (a .noero file, --no-erosion)
+const shadeFile = !layout.terrain ? null : await (async () => {
+  try { const base = `../../atlas/build/terrain/shade/${NAME}${q.get("erosion") === "0" ? ".noero" : ""}`, [m, b] = await Promise.all([fetch(`${base}.json`), fetch(`${base}.bin`)]); return m.ok && b.ok ? { meta: await m.json(), bytes: new Uint8Array(await b.arrayBuffer()) } : true; } catch { return true; }
 })();
-const city = createCity({ layout, kit, toonGrad, noInk, look: state.look, terrainShade: shadeFile ?? false });   // terrain shade (owner approved 2026-12-10, terrain-shade.js): land shadows at any hour + rock on steep faces; tshade=0 = off   // painted ground + trees (approved 2026-12-10, docs/world-ground.md "Painted look")
+const city = createCity({ layout, kit, toonGrad, noInk, look: state.look, terrainShade: !!layout.terrain && q.get("tshade") !== "0", terrainFile: shadeFile && shadeFile !== true ? shadeFile : null, landTrees: q.get("ltrees") !== "0", landRocks: q.get("lrocks") !== "0", waterReflect: q.get("wrefl") !== "0" });   // terrain shade (owner approved 2026-12-10, terrain-shade.js): land shadows at any hour + rock on steep faces; tshade=0 = off   // painted ground + trees (approved 2026-12-10, docs/world-ground.md "Painted look")
 scene.add(city.group);
 city.prepare();
 const loadMs = Math.round(performance.now() - t0);

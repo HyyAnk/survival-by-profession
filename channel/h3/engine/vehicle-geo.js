@@ -10,6 +10,7 @@
 // Derived points (not anchors of the model): `wheel_l` / `wheel_r` / `wheel_top` on the steering-wheel rim (radius measured
 // from the joint's own mesh, the rim plane ⟂ its axis), turned by the wheel's angle at draw time (motion-vehicle.js).
 // (kit.mjs is imported only by prepareVehicles: a stage without a model vehicle never loads the kit)
+import { measureGlass } from "./vehicle-glass.js"; // (wave 6e: windows, windscreen, bonnet, grab poles)
 
 const GEO = new WeakMap();
 const DEFAULT_BASE = new URL("../../atlas/kit/", import.meta.url).href;
@@ -137,6 +138,7 @@ export function geoFromModel(r, id, params, meshBySlotN) {
     }
     if (mx[1] > mn[1]) geo.tailgate = { pivot: tg.pivot.slice(), axis: unit(tg.axis), top: mx[1], z: (mn[2] + mx[2]) / 2, halfW: (mx[0] - mn[0]) / 2, len: mx[1] - tg.pivot[1], open: Math.min(tg.max ?? 90, 90) };
   }
+  geo.glass = measureGlass(r, meshBySlotN, geo, params); // (wave 6e)
   return geo;
 }
 

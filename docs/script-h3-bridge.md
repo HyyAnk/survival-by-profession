@@ -216,7 +216,8 @@ ghế dưới người ngồi, ngồi sàn tránh đồ đạc, khoảng cách 0
 | Ước cho 1 tập 45 phút, ~20 % là đánh (540 s × 6.1k + ~15 vòng nhìn) | ≈ 4.3M | 2 700 | **≈ 1.6k (−68 %; thủ công ≈ 14M)** |
 
 Trận đánh vẫn đắt như dựng tay (6.1k/s ≈ 5k/s): tiết kiệm đến từ phần không đánh (≈ 0). Bước tiếp theo để giảm tiếp: một
-"fight generator" từ `% STAGE` + câu (nhịp chạy 160 %, khoảng cách, góc bắn) để agent chỉ còn chỉnh — xem danh sách dưới.
+"fight generator" từ `% STAGE` + câu (nhịp chạy 160 %, khoảng cách, góc bắn) để agent chỉ còn chỉnh — v1 đã có (mục 4 dưới);
+token / giây của trận đánh khi agent chỉ chỉnh trên bản sinh: chưa đo (đo ở pilot H3-E047).
 
 **Compiler CHƯA làm được (pilot H3-E047 cần):**
 1. **Kích thước / vị trí** — Đ3/Đ4 thật đã gộp và được đọc (`compile/layout.mjs`, 2026-12-10), nhưng kịch bản không ghi mét nên cỡ phòng,
@@ -226,8 +227,12 @@ Trận đánh vẫn đắt như dựng tay (6.1k/s ≈ 5k/s): tiết kiệm đ�
    (phố, mái nhà: places ngoài trời đang thành phòng 10 × 8 m + gap).
 3. **Cửa** — cửa bản lề ở tường bất kỳ, cửa đôi mở / hé, cửa phòng giam mở ra ngoài: chưa có trạng thái mở trong prefab → xác chết
    chờ sau cửa trong bản nháp, agent đánh nhau mở cửa (agent s01 phải tự khoét tường + cửa).
-4. **Trận đánh** — bản nháp chỉ để stage build được (agent s01: thiếu xác chết theo câu "two prisoners", bắn không theo khoảng cách,
-   khung máy quay không theo xác chết đang lao tới). Cần fight generator + luật fight H3.
+4. **Trận đánh** — **fight generator v1 đã có** (2026-12-10, `pipeline/h3/compile/fight.mjs`, mô tả: `docs/h3-architecture.md`
+   "Fight generator v1"): chia câu theo mệnh đề, xác lao tới ở 160 % (canh tới đúng lúc câu sau ra đòn, tới sớm thì vồ, không đứng chờ),
+   bắn theo khoảng cách (~5 m, trong tầm, trước khi tới; sát mặt khi câu nói vậy), ngã theo `ballistics.js` (đầu / chân → bò / thân),
+   đòn cận chiến = `attack` `meet` `auto`, tránh bắn qua đồng đội, camera theo người ra đòn + xác đang lao tới, ghi chú `todo.generated.notes`.
+   Fixture H3-E902: s01 5 phát / 5 chết, s02 12 xác (9 phát + 4 đòn baton), fight-check sạch, pop ít hơn bản nháp cũ. Còn thiếu:
+   lùi / né / đòn hụt cho ORDINARY, đòn mồi, lăn sấp trước khi bò (moves-roadmap.md); bố cục quá xa so với câu vẫn chỉ được ghi chú.
 5. **Đám đông** > 12 thân (60 tù nhân → 12), **khiên** treo dẹt trên clip motion core (thiếu clip cầm khiên), **màn hình** tối
    (chưa có prefab màn hình sáng / động), lớp **`% SHOW`** (motion graphic / insert) chưa có trong H3, **gõ phím / quấn xích**
    chưa có clip, tai nghe (`headset`) chưa có trên rig.

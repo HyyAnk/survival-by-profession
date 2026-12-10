@@ -6,7 +6,7 @@
  */
 import { hash32, mulberry32 } from "../../atlas/kit/kit.mjs";
 
-const VALID_WORLDS = new Set(["W01", "W02", "W03", "W04"]);
+const VALID_WORLDS = new Set(["W01"]) // zombie world only (owner 2026-12-10);
 const VALID_HOTSPOTS = new Set(["pileup", "checkpoint", "burn", "looting", "evac"]);
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));

@@ -53,6 +53,7 @@ pipeline/h3/
   fx-check.mjs      FX gate (validate runs it): FX_SCHEMA, FX_POOL_OVERFLOW, FX_ANCHORS_FULL + the FX timeline
   sky-audio.mjs     Generates continuous ambient weather audio stem (sky_auto.wav) when world.sky is present
   fx-foley.mjs      Auto-foley generator (F9): reads fxScene.timeline() + trackEvents + doors/vehicles/shots -> foley_auto.wav (auto-attached by build.mjs / episode.mjs unless scene.audio.fx or scene.audio.foley is already set or scene.foley === false)
+  audio-score.mjs   H3 Score & Spatial Ambience Engine: spatial room/exterior beds (`ambience_auto.wav`, shuffled multi-take crossfades) + beat/fight BGM (`bgm_auto.wav`), voice-ducked for -14 LUFS mastering
   fx-seek-check.mjs Seek gate: snapshots A, B, C, A — the two A frames must match (no state carried between frames)
   motion-gauntlet.mjs  Writes the motion test stage episodes/_h3_motion_test/ (shot targets read off the tracks)
   mocap-import.mjs  BVH motion capture -> clips (channel/h3/mocap/import.json -> engine/clips/mocap.js)
@@ -130,7 +131,7 @@ node pipeline/run.mjs render H3-E###        # render.mjs per part (GPU lock, ≤
 **One stage per Situation Bar** (one place = one continuous take, clock 0 = the bar's first line, end = the next bar). Per stage:
 - `world.json` — the set from the layout data (`pipeline/h3/compile/set.mjs`): zones side by side along +x (shared walls with
   doorways, butt-jointed corners — no coplanar faces), marks → furniture (`booking_desk`, `holding_bench`, `chair`, cell fronts,
-  lockers, screen panels), doors (`roller_shutter`, `gym_double_doors`, dark backing for unknown doorways), lamps by the bar's hour,
+  lockers, `screen_wall` / `display_screen`), doors (`roller_shutter`, `gym_double_doors`, dark backing for unknown doorways), lamps by the bar's hour,
   `rooms` for the cutaway camera, a dark ground round the set (a camera outside a room sees floor), Đ4 fortify of that day.
   A place without layout data gets a 10 × 8 m stand-in room (+ a gap).
 - `cast.json` — rig D from each script `look` (`compile/lexicon.mjs`: garment, hair, headwear, colours; never a beard on "You",
@@ -148,10 +149,43 @@ node pipeline/run.mjs render H3-E###        # render.mjs per part (GPU lock, ≤
 **Hand work = `todo`** in scene.json (also listed in `compile_report.md`):
 - `kind: "fight"` — a `[FIGHT]` line + the combat lines after it (+ the line that brings the dead in): `t0/t1`, the lines with
   times, the `% STAGE` blocking, marks with coordinates, the actors with positions and hands, a brief. With `draft: true` the
-  compiler already put a rough version in the tracks (charges, pistol head shots = `z_head_sit_back` with `shots` + `aim`, melee
-  = `bat_side`) so the stage builds and reads; the fight agent replaces the tracks inside the window, keeps t0 / t1 continuous,
-  sets `draft: false` + `done_by`. `--no-draft` leaves the window empty.
-- `kind: "show"` — a `% SHOW` picture (no H3 motion-graphic / insert layer yet).
+  **fight generator** (`pipeline/h3/compile/fight.mjs`, v1 2026-12-10) has already built the fight (below) and filled
+  `todo.generated` (`arrivals`, `rounds`, `kills`, `blows`, `notes`); the fight agent looks first and tunes only what reads wrong,
+  keeps t0 / t1 continuous, sets `done_by`. `--no-draft` leaves the window empty.
+
+**Fight generator v1** (`compile/fight.mjs`, called per `[FIGHT]` block by compile-scene.mjs). It writes only things the engine
+already knows — no new clips:
+- Each narration line splits at `, and` / `;` where a new living one acts ("You drop two, and Rhona's baton takes the third");
+  a clause with no living subject stays with the one before ("You fire, and the man on the booking desk goes still"). Each clause
+  gets its share of the line's time.
+- **Arrivals** ("comes at you", "lunges", "three come through", "twelve make it"): the dead charge at `z_chase` (160 % of a walk,
+  `engine/pace.js`), spread side by side, out of the door they were behind (a hinged / gym door opens on that line; another type
+  is a gap). "at you" / a name = that target, else each goes for the living one nearest it. A clause that only brings them in times
+  the charge to arrive as the NEXT blow / round of the narration comes (start no later than its own line); still early = it lunges
+  (`z_lunge_bite`, on a "lunges" line) or grabs (`z_grapple`) — never stands and waits (owner 2026-12-09).
+- **Rounds** (`fires`, `drop two`, `one drops`, a summary "five shots, five down" kills only what is still missing): one `shots`
+  entry + `aim` (one aim at a time, handed over) + `pistol_aim` + a `fall` contact `{ cause: "shot", gun, zone, from }` so
+  `engine/ballistics.js` decides the fall (head: sit then tip over; a leg = down toward the round and it crawls on; a pistol in the
+  body = a jolt). Zone only when the line says it ("in the leg", "into the chest"), else the head. Timing BY DISTANCE: a charging
+  body is shot at ~5 m inside the line, never out of range (pistol 12 m, long 25 m), never after it reaches; point-blank cues
+  ("a hand's width", "at your throat") fire as it lunges (`pistol_point_blank`); one shooter's rounds ≥ 0.5 s apart (long 0.75 s);
+  a standing body out of range is stirred by the shots and comes on first. A target with a living one on the line of fire is
+  skipped for one with a clear line (note if none, unless the line says "past"). Feet turn only past 0.6 rad (≈ 0.35 s a radian).
+- **Blows** ("Rhona's baton takes the third"): an `attack` `{ t: "meet", move: "auto", from }` — the engine steps in, picks the blow
+  and the hit-stop; the hand weapon becomes the cast's `melee` (baton → a black `pipe`, bat, machete, knife, sledge).
+- **Camera**: per line, who acts + who they kill + every dead body on the move then (`frame.on`, `follow: "pan"`); a `[BEAT]`
+  inside a fight frames the pair at medium instead of a push-in on one.
+- **Held door** (compile-scene.mjs crowd step): when a `[FIGHT]` sends the foreground dead through the door the crowd is behind,
+  the crowd (`scene.crowds[].held`) only presses on a point 0.9 m outside it and never breaks it (no `doorBreak` / `crowdBreak`)
+  unless a line floods them in ("pour in", "flood through", "swarm in"); the door's wall gets `collider` + an opening at the door,
+  the crowd is no wider than that wall; the bolt line opens the doors a body's width (0.55 rad), not wide. Living positions in the
+  generator are read at the time (`posL`), never `at` (= where a person ends up after every line).
+- **Fight camera side**: a fight shot takes the next angle of the round whose camera (≈ 6 m off the subjects) stays inside the
+  set's x-range and in front of its back wall (`fromInside`), never out behind a wall in the horde.
+- **Notes** (→ `todo.generated.notes` + gaps): fewer bodies than the line asks, no clear line of fire, a lunge line the layout
+  makes too far, a round after its line. Not yet: back-off / MISS set-ups for ORDINARY, set-up blows, the roll-over before a
+  crawl from a supine fall (moves-roadmap.md), fights from vehicles, bites on the living.
+- `kind: "show"` — fallback `todo` only if a `% SHOW` line could not be matched; normal `% SHOW` lines now compile automatically via `pipeline/h3/compile/show.mjs` into `scene.shows` + live 3D `screen_wall` / `booking_desk` feeds.
 - A stage with `"hand": true` or a `todo` with `done_by` is never recompiled (delete its folder to start over); `--scenes 2-4`
   recompiles only those and keeps the rest of the part in its episode file.
 
@@ -174,6 +208,20 @@ A script without the blocks (no `episode.json → h3`) compiles too: stand-in ro
 Sample: `pipeline/fixtures/H3-E902_script_final.md` (E046 Part 1 scenes 1–3 + the control room, in the H3 format with Đ1–Đ5 blocks)
 → `episodes/H3-E902_s3_fixture/` (data only; the first run, on a provisional reader, is `episodes/H3-E900_s3_fixture/`). Numbers and the
 cannot-do list: `docs/script-h3-bridge.md` "S3 — trạng thái".
+
+## Motion graphics & animated 3D screens (`% SHOW`, 2026-12-10, deterministic / seek-safe)
+
+Long talk stretches (`% SHOW · …` lines) and control-room / device displays render through one shared deterministic 2D Canvas engine (`channel/h3/engine/show-draw.js`, zero `Math.random()`, `mulberry32` only):
+
+- **10 visual modes (`SHOW_MODES`)**: `route` (city street map from `atlas.json` + `streets/<CITY>.json`, moving unit `dots`, `offAt` tracker loss + `[OFF]` red `X`, callout `rings`), `floorplan` (zones/doors/marks/actors/arrows), `cctv_grid` (multi-camera monitor grid with `alertAt` and deterministic `NO SIGNAL` static on `offAt`), `radar`, `bars`, `trend`, `compare`, `progress`, `checklist`, `terminal` (`dark`, `blueprint`, `casefile` themes).
+- **2D HUD overlays (`channel/h3/engine/show-overlay.js`)**: `#show-canvas` (z-index 35, under sitbar 40) driven per frame by `updateShowOverlays(canvas, shows, t)` with `card` / `right` / `left` / `pip` / `split` / `full` / `cutaway` layouts and deterministic 0.35 s slide-in / 0.30 s fade-out. `episode.mjs` shifts `shows`, `dots[].offAt`, `dots[].path[0]`, and `feeds[].offAt`/`alertAt` across places; `validate.mjs` checks `t0 < t1`, mode validity, and episode-code redaction.
+- **Animated 3D screens (`channel/h3/engine/screens3d.js`, `prefabs.js`, `items.js`, `director.js`)**: `createScreenSurface` maps `drawShowPanel` onto a 30fps-quantized `THREE.CanvasTexture` (`MeshBasicMaterial`, `toneMapped: false`, `excludeFromOutline: true` so Sobel ink passes never distort UI, screen planes offset `>= 12 mm` to prevent Z-fighting). Used on `screen_wall` (multi-monitor wall + central map), `display_screen` (wall/desk board), `booking_desk` twin monitors, `sceneSpec.screens`, and held items (`attachItemScreen` using City Kit v2 `screen`/`page` anchors on e.g. `phone.tablet`). `cutaway.js` classifies `screen_wall` and `display_screen` as `"mount"`.
+- **Scene compiler & demo (`pipeline/h3/compile/show.mjs`, `pipeline/h3/motion-show.mjs`)**: classifies `% SHOW` specs into `route` / `floorplan` / `cctv_grid` / `radar` / `compare` / `terminal` cards, generates maps directly from the home city's street graph + floorplans from compiled `set` zones/marks/openings/fortify, and upgrades `screen_wall` + `booking_desk` prefabs with live feeds. Demo & seek check: `node pipeline/h3/motion-show.mjs` → `episodes/_h3_show_test/`.
+
+## Overlay, Ending, Memory & Sequel Engine (2026-12-10, deterministic / seek-safe)
+
+- **Scene post-looks & time-warps (`channel/h3/engine/looks.js`, wired into `director.js`)**: `warpStageTime` deterministically maps stage playback (`offset`, `speed`, `ramp`, `hold`, `dur`); `createLookController` handles whole-stage/windowed/per-shot `look: "memory"` (warm faded sepia + cream inner glow vignette, zero grain on normal toon), `look: "recap"` (~45 % saturation, cool shadows `#203a52` / amber highlights `#f2c286`, vignette, 30 fps grain, 1-frame cut flicker, gate weave, 2.39 letterbox, bottom-left caption, top-right `PREVIOUSLY` tag), and `transition: "recap_wipe"` (left-to-right wipe with cream glow seam).
+- **Overlays, cards & ending pipeline (`pipeline/h3/overlays.mjs`, `build.mjs`, `episode.mjs`, `compile-scene.mjs`)**: renders `situationBars`, `dayCards`, `ruleCards` (`survivalRuleCard` on world desk art with diagram paper-alpha keying + `[RULE]` `ruleCard`), `scorecard`, `fileclosed` (`"The <job> file closed."` + animated cover/stamp/dust/lamp flicker), and sequel `seriesOpen` (`seriesOpenCard` + X-stamp + cover open + 16:9 polaroid dive + recap audio low-pass/reverb mastering + voice-ducked SFX). `ending-stills.mjs` (`node pipeline/run.mjs ending-stills <ep>`) renders 3D portrait/polaroids + `h3/ending/meta.json` (read by `pipeline/lib/sequel.mjs` `prevFileCard`); without pre-rendered stills, `CAPTURE_BINDINGS` captures mounted WebGL frames automatically at init.
 
 ## Dialogue: mouths from the voice, turn to the listener, speaker framing (2026-12-10, opt-in — a scene without `speech` renders as before)
 
@@ -780,6 +828,23 @@ ground), its hands grab and cling, and it never lunges in with its head down.
       the ground, growing with t (draw range), not inked.
     - `bike_thrown` ends lying flat (legs down along the ground; the falls' PRONE had the shins up).
     - The gates skip a reach / seat ride while a later one of the same limb / point has taken over.
+  - **6d (2026-12-10): fighting from vehicles** (roadmap rows 45–47; stage `episodes/_h3_wave6d_combat/`,
+    `node pipeline/h3/motion-wave6d-combat.mjs --probe`):
+    - **Blows from the seat (`clips/vehicle-combat.js`)**: `ride_strike_over` / `_under` / `_back` / `_thrust`, `ride_lance`
+      (`lance` / `spear` / `pole` geometry in `motion-props.js`), `ride_punch`, and `ride_kick` (+ `_l` left-side mirrors via
+      `mirrorCombatClip`). In `motion-track.js`, `riderAt` scans `t: "meet"` along the moving vehicle's seat trajectory, plays the
+      blow on a partial layer (`clip.mask`) so the off-hand stays on wheel / handlebar (`releaseBoardLimbs` in `motion-board.js`,
+      suppressing standing `clipGrip`), skips `hitStop` when `speed > 1.5 m/s`, and throws the struck zombie along vehicle travel.
+    - **Shooting from seat / window / bed / hatch & crossbow**: `bike_pistol_aim` (`suppK: 0`, off-hand stays on bar),
+      `pillion_longgun_aim` (auto-inserts `bike_duck` on motorbike `seat_driver` when aiming forward within ±1.15 rad),
+      `car_window_aim_l` / `_r` (torso & pistol extend outside door sills), `bed_shoot_aim`, `hatch_gunner` / `hatch_gunner_aim`
+      (`hatch_top`), and `xbow_aim_seat` / `xbow_span_seat` (`crossbow` prop in `motion-props.js` + `director.js` animating string
+      draw & bolt).
+    - **Run-down, crowd crush & `plow_shove`**: two-wheelers (`TWO_WHEEL`) always fling victims aside and never call `flatten`;
+      4-wheelers crushing bodies record axle-timed `addVehicleBumps` in `motion-vehicle.js`; `crowd-sim.js` + `crowd.js` test
+      vehicles against crowds (heavy 4-wheelers flatten under wheels with LOD0/LOD1 Y-squash + emit bumps; bikes/plows fling aside);
+      `attachVehicleShoves` computes seek-safe `plow_shove` impact kinematics (push, yaw spin, outside roll, friction decay) and
+      `fx-foley.mjs` adds rider combat, crossbow snap/latch, crowd thud, and shove scrape cues.
   - Not yet: pillion pegs and a pillion seat on the other variants (models); the dead pulling a rider off; a crash
     into something (it only goes down on open ground); the bicycle's swing still grazes the saddle at its lowest.
   - Not yet: `hatch_in` (no kit model has a roof hatch), getting in or out of a MOVING vehicle (the vehicle must stand still
@@ -814,12 +879,19 @@ ground), its hands grab and cling, and it never lunges in with its head down.
     `fall: "z_wall_slump"`, living twin `wall_slump`; stand it 0.25 figure-m in front of the wall). `z_roll_prone` / `_turn` take
     one on its back onto its front after a leg hit (the turn version ends facing its first way) — chain them in `then` before
     `z_crawl`.
-  - Measured: `_h3_wave1b_living` 0 drift, 2 pops (at the 15° threshold); `_h3_wave1b_dead` 0.02 mm drift, 0 pops; the older stages
-    (combat, contact, fall, hazard, shot) give their old numbers.
-  - Not yet: engine wiring that would make these one line each (a contact kind `ankle_grab`; the wall slump picked by a wall behind;
-    the roll-over before the crawl after a leg hit; `bite` option `hips: false`; a strut that pushes along the arm); a fall's `then`
+  - *Barrier / gap / hole / window extension (2026-12-10)* (`clips/zombie-barriers.js`, stage `episodes/_h3_barriers_test/`,
+    `node pipeline/h3/motion-barriers.mjs`): `z_reach_door_slit` (vertical cracked-open door gap), `z_reach_under_door` +
+    `z_reach_under_grab` (prone flat under door / raised shutter gap + floor ankle snatch), `z_reach_wall_hole` (chest-height
+    breach), `z_reach_low_hole` (kneeling low breach/vent), `z_reach_boards` (upper + lower plank gaps), `z_reach_over_top`
+    (reaching up and over a tall wall/fence), `z_glass_slap` + `z_reach_in_window` (car window slap / reach-in, roadmap row 48),
+    and `z_reach_recoil` / `z_reach_recoil_low` (arm-hit / door-slam recoils); mapped in `compile/lexicon.mjs` (`ZOMBIE_STATE`) and
+    kept in place by `compile-scene.mjs`.
+  - Measured: `_h3_wave1b_living` 0 drift, 2 pops (at the 15° threshold); `_h3_wave1b_dead` 0.02 mm drift, 0 pops;
+    `_h3_barriers_test` 0.00 mm drift, 0 pops, fight-check & validate clean; the older stages (combat, contact, fall, hazard,
+    shot) give their old numbers.
+  - Not yet: `bite` option `hips: false`, a strut that pushes along the arm; a fall's `then`
     cannot hold a later attack (falls are expanded after attacks); `z_drag_self` reaches only ~20 cm past the head (arm vs head size);
-    a bar / door / rail is not a collider.
+    a bar / door / rail is not a collider. (Completed 2026-12-10: `{ kind: "ankle_grab" }` contact wiring, auto-picking `z_wall_slump`/`wall_slump` from `wall_box`/`roller_shutter` behind the actor, and auto-chaining `z_roll_prone`/`z_roll_prone_turn` before `z_crawl` on supine leg hits.)
 - **Wave 3 (2026-12-10): everyday acting 2 — roadmap rows 28–30, new clips, nothing old changed** (`clips/acting2.js`, 25 clips;
   stage `episodes/_h3_wave3_acting/`, `node pipeline/h3/motion-wave3-acting.mjs`, 45 s). Fear: `cower` (forearms in front of the
   face — the head is too big for arms over it), `hands_up`, `hands_to_face` (palms on the cheeks), `hug_knees` (`groundK` 1; chain
@@ -863,22 +935,7 @@ ground), its hands grab and cling, and it never lunges in with its head down.
   - Not yet: ORDINARY's half-step back-off and MISS set-ups, the set-up share per level, "no two weapons"; the picker does not
     check range (an auto-pick can choose a blow that is too long for a body already in the arms); `rootAt` (planning, the
     director's position snapshot) is not remapped by a hit-stop — off by at most 0.17 s around a hit.
-- **Wave 5 (2026-12-10): getting around** (`clips/moving.js`, `engine/motion-terrain.js`, stage `episodes/_h3_wave5_moving/`,
-  `node pipeline/h3/motion-wave5-moving.mjs`). Clips: `jump_across` (a run-up leap of 2.6 m), `jump_up` (onto a 0.7 m block),
-  `jump_down` (off a ledge, `toY`), `land`, `vault` (both hands on a 0.9 m wall, legs over to the right), `ladder_on` /
-  `climb_ladder` (a cycle, rungs 0.3 m apart, R foot / L hand / L foot / R hand) / `ladder_off`, `climb_fence` (1.8 m: mesh, top
-  rail, astride, drop), `stairs_up` / `stairs_down`, `crawl_hands_knees`, `crawl_belly`, `balance_walk`, `wade`, `swim`; new paces
-  in `engine/pace.js`. Segment options (the module does nothing unless a segment uses one): `stairs: { rise, run, steps, from, dir,
-  width }` (feet snapped to the middle of each tread, the root at the lower supporting foot), `ladder: { at, base, gap, top }`
-  (later ladder segments inherit it), `toY` (the end height of a jump / `ladder_off`, through the clip's `rootY` curve), `top` /
-  `at` (the vault / fence plane, clip `planeZ` / `topY`), `water` (the surface; `swim` floats at `floatY`), `strideK`. Clip `grips`
-  become reach windows that pin hands / feet to rungs, ledges, tops, faces or the ground. Prop sizes and where they stand from the
-  clip's start: `MOVING_PROPS`. Not yet: a water prefab (the stage uses an opaque box), stairs / ladder prefabs, colliders, a
-  mirrored vault; `ladder_off` hands ~5 cm off the ledge while the body is pulled over; motion-check counts feet on treads as
-  "feet on a body". A flight of stairs that stops (and any gait with `settle: true`) ends on a planned last step (`motion-terrain.js`
-  `planStop`): each foot's landing during the stop is steered onto the stance of what follows, or the foot takes one short
-  settle step while the other stands, so the hand-over to idle is planted at any stop distance (on by default only for stairs —
-  on for every gait it changes the regression stages); the fence let-go is smooth (≤ 32°/frame) since the reach elbow plane is carried forward (below).
+- **Wave 5 + 5b (2026-12-10): getting around** (`clips/moving.js`, `engine/motion-terrain.js`, `prefabs.js`, stages `episodes/_h3_wave5_moving/` + `episodes/_h3_wave5b_climb/`, `node pipeline/h3/motion-wave5-moving.mjs` + `node pipeline/h3/motion-wave5b-climb.mjs --probe`). Clips: `jump_across` (a run-up leap of 2.6 m), `jump_up` (onto a 0.7 m block), `jump_down` (off a ledge, `toY`), `land`, `vault` / `vault_left` (mirrored, both hands on a 0.9 m wall), `mantle` (~1.25 m chest-high wall/crate), `wall_climb` (~1.95 m solid wall: catch lip, brace feet on wall face, haul up), `ladder_on` / `climb_ladder` / `ladder_off` & `ladder_down_on` / `climb_ladder_down` / `ladder_down_off` (ascending & descending rungs 0.3 m apart), `rope_on` / `climb_rope` / `climb_rope_down` / `rope_off` / `rope_down_off`, `climb_fence` (1.8 m: mesh, top rail, astride, drop), `stairs_up` / `stairs_down` + zombie `z_stairs_up` / `z_stairs_down`, `crawl_hands_knees`, `crawl_belly`, `balance_walk`, `wade`, `swim`; paces in `engine/pace.js`. Prefabs in `prefabs.js`: `stairs` / `stair_flight`, `ladder`, `rope`, `ramp` / `slope`, `water` / `water_surface`. Segment options: `stairs`, `ladder`, `rope`, `slope`, `toY`, `top` / `at`, `water`, `strideK`; plus `director.js` passes `city` `surfaceAt` into `compileSceneTracks` so `terrainTrack` adapts planted foot height & slope pitch (`terrainPitch`) on hills/bridges (`handlesCityGround`). **Zombie traversal rule**: zombies may walk stairs (`z_stairs_up` / `z_stairs_down` / `stairs_*`) and are blocked from climbing ladders (`ZOMBIE_LADDER`) or ropes/walls/fences/vaults (`ZOMBIE_CLIMB`) in `combat-levels.js` (`assertZombieTraversal`), `fight-check.mjs`, and `validate.mjs`. `compile/lexicon.mjs` + `compile-scene.mjs` + `compile/set.mjs` compile traversal verbs and `rope` / `ramp` marks automatically. A flight of stairs that stops (and any gait with `settle: true`) ends on a planned last step (`motion-terrain.js` `planStop`).
 - **Wave 2a (2026-12-10): firearm handling — roadmap rows 18–20, 22** (`clips/firearms.js`, props in `engine/motion-props.js`:
   the rifle model and tags `pump`, `charge`, `mag` / `nomag`, `mag:L`, `shell:L`, `pmag:L`, `holster`, `prack`; stage
   `episodes/_h3_wave2_guns/`, `node pipeline/h3/motion-wave2-guns.mjs`). Clips: `longgun_aim_kneel` / `_down` / `_up`,
@@ -991,12 +1048,11 @@ falls as before.
   (arc, one bounce, a short slide; a tumble that ends lying flat). Pure in t; nothing is built in a scene without a sever.
 - Stage `node pipeline/h3/motion-shots.mjs` -> `episodes/_h3_shot_test/` (41.5 s, 30 actors, 30 rounds, one patch and one
   gunner per take; the generator prints what every round did).
-- Limits: the jolt does not break the stride; several that crawl at one prey can end partly on top of each other (each stops
+- Limits: several that crawl at one prey can end partly on top of each other (each stops
   at its own seeded distance, 0.9–1.8 m); a foot that is in the air when the round lands can travel fast for a frame (up to 10 cm) as
   the fall clip plants it; pieces rest on the floor only (not on bodies) and are not ground for feet; a whole arm or leg
-  (`at: "shoulder" | "hip"`) keeps the bend it had and may lie a little into the floor; no heavy-gun prop (the stage uses
-  a dark long gun); the living fall by the same table (twins) but nothing takes a limb off the living unless a scene
-  aims a heavy gun at them.
+  (`at: "shoulder" | "hip"`) keeps the bend it had and may lie a little into the floor; the living fall by the same table (twins) but nothing takes a limb off the living unless a scene
+  aims a heavy gun at them. (Completed 2026-12-10: torso/jolt shots break stride and switch to `z_limp`/`limp`, supine leg hits auto-chain `z_roll_prone`/`z_roll_prone_turn` before `z_crawl`, and `heavyGun` builds its own heavy support-gun prop in `motion-props.js`.)
 
 ### Paces: one speed scale (owner 2026-12-09, opt-in — `engine/pace.js`)
 
@@ -1339,3 +1395,11 @@ way (accents on 49 %, the line crossed): the gate's advice in full.
 **Known limits** — `from` is a compass direction, not "in front of / behind" the actor (no facing is read); other bodies and
 furniture between the camera and the subject are not checked (look at the frame); the over-the-shoulder head is large on this
 rig (≈ a third of the frame width); no rack focus, no handheld; a `wide` needs room — in a small place it wants the cutaway.
+
+## Score & Spatial Ambience Engine (2026-12-10, `pipeline/h3/audio-score.mjs`)
+
+Complements `sky-audio.mjs` (weather) and `fx-foley.mjs` (F9 event foley) across `compile-scene.mjs`, `build.mjs`, and `episode.mjs`:
+
+- **Spatial Ambience (`resolveStageAmbience` + `buildStageAmbience`)**: classifies space from `set.mjs` (`world.category`, `world.outdoor`, `world.lighting.hour`, `world.rooms`, `world.prefabs`, `world.sky`) across `police_station` (control / booking / cells / dock), `sewer`, `metro_station`, `street`, `supermarket`, `hospital`, `school`, `fire_station`, `warehouse`, `office`, `residential`, `roof`, `dock_water`, `park`, `parking`/`yard`, and `default_interior`. Joins all library takes (`takeOf`) in a seeded non-repeating shuffle with 3 s equal-power crossfades and LUFS matching, applies indoor/tunnel EQ, trims `-2.5 dB` when `sky_weather.wav` is already active, and self-ducks via a 50 ms RMS / 400 ms smoothed voice profile (`100 ms` lookahead, ≥ 14.5 dB under narration: `MIX.ambience.gap` −33 LUFS / `under` −35+ LUFS).
+- **Script-Beat & Tension Score (`planSceneMusicCues` + `planEpisodeMusicCues` + `buildBgmStem`)**: plans `music_cues` from `[COLD]`/`[HOOK]` (`curious`/`suspense`), `[DANGER]` (`suspense`), `[FIGHT]`/`[BEAT]` (`tension`/`climax`, merged across adjacent beats and places), `[MEMORY]` (`somber`), `scorecard` (`calm`), and `fileclosed` (`ending`). Selects non-repeating full `gemini-*` tracks from `channel/audio/library.json` (4 s `acrossfade` chaining if a cue exceeds track length), applies a 2.4 kHz `-2.5 dB` speech presence carve, and ducks between `bgm_volume_under_voice` (0.11) and `bgm_volume_open` (0.32 in pauses ≥ 1.2 s) before `render.mjs`'s final −14 LUFS two-pass linear `loudnorm`.
+- **Opt-out / overrides**: silent test stages (`scene.audio: {}` without `narration`, `ambience`, or `music_cues`), `scene.ambience: false`, `scene.bgm: false`, or hand-mixed `scene.audio.fx` (without explicit `scene.ambience`) remain silent / untouched.

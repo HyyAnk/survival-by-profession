@@ -27,11 +27,13 @@ function shown(o, stop) {
   return true;
 }
 
-/** The limb under `bone`, copied out of the figure as it stands now, around the point `c0` (world). */
-function copyLimb(fig, bone, c0) {
+/** The limb under `bone`, copied out of the figure as it stands now, around the point `c0` (world). `skip` (cut.js): a
+ *  bone under `bone` whose own subtree stays on the body (a body cut at the waist: the pelvis and the legs, not the spine). */
+export function copyLimb(fig, bone, c0, skip = null) {
   const group = new THREE.Group();
-  const under = new Set();
-  bone.traverse((o) => under.add(o));
+  const under = new Set(), left = new Set();
+  if (skip) skip.traverse((o) => left.add(o));
+  bone.traverse((o) => { if (!left.has(o)) under.add(o); });
   let mat = null;
   fig.root.traverse((m) => {
     if (!m.isSkinnedMesh || !shown(m, fig.root.parent)) return;
@@ -80,7 +82,7 @@ function copyLimb(fig, bone, c0) {
   });
   // what hangs on the limb's bones as a mesh of its own (hand, shoe, a thing it holds)
   bone.traverse((o) => {
-    if (!o.isMesh || o.isSkinnedMesh || !shown(o, bone.parent)) return;
+    if (!o.isMesh || o.isSkinnedMesh || !under.has(o) || !shown(o, bone.parent)) return;
     const mesh = new THREE.Mesh(o.geometry, o.material);
     mesh.castShadow = true;
     mesh.matrixAutoUpdate = false;
@@ -185,7 +187,8 @@ export function createSevers(scene, figures, tracks, excludeFromOutline = []) {
     // (squash: no puff — a sphere of dust reads as a ball next to a flat body; the fall's dust ring / the collapse's dust
     //  are drawn by fx-scene.js)
     const puffs = [];
-    for (let i = 0; i < (sq ? 0 : 5); i++) {
+    // (`swallow`: taken in by a machine's rollers, machine.js — the piece is gone, only the stump is left; no puff)
+    for (let i = 0; i < (sq || ev.swallow ? 0 : 5); i++) {
       const m = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color: 0xe6eae8, transparent: true, opacity: 0, depthWrite: false }));
       m.visible = false;
       const a = h(10 + i) * Math.PI * 2;
@@ -207,7 +210,7 @@ export function createSevers(scene, figures, tracks, excludeFromOutline = []) {
         if (on) s.bone.scale.setScalar(1e-4);
         else s.bone.scale.copy(s.scale0);
         s.stump.visible = on;
-        s.group.visible = on;
+        s.group.visible = on && !s.ev.swallow;
         for (let i = 0; i < s.puffs.length; i++) {
           const m = s.puffs[i], k = tau / 0.5;
           m.visible = on && k < 1;
@@ -216,7 +219,7 @@ export function createSevers(scene, figures, tracks, excludeFromOutline = []) {
           m.scale.setScalar(s.r * (1.1 + 2.6 * k) * (0.8 + 0.08 * i));
           m.material.opacity = 0.7 * (1 - k) * (1 - k);
         }
-        if (!on) continue;
+        if (!on || s.ev.swallow) continue;
         let d, y;
         if (tau <= s.t1) {
           d = s.vh * tau;

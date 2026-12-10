@@ -22,10 +22,13 @@ export const GUN_PARTS = {
 /**
  * Build a pump shotgun in the weapon frame: origin = the pistol grip (where the right hand closes), +z = barrel,
  * +y = up. Returns { group, muzzleNode, fore }. `kind: "rifle"` builds a rifle instead (box magazine, charging
- * handle; no pump): { group, muzzleNode, fore: null, mag, bolt }.
+ * handle; no pump): { group, muzzleNode, fore: null, mag, bolt }. `kind: "heavy"` builds a heavy support gun
+ * (long fluted barrel + shroud, muzzle brake, optic, box drum, folded bipod) in the same weapon frame.
  */
 export function makeLongGun(cfg = {}) {
   if (cfg.kind === "rifle") return makeRifle(cfg);
+  if (cfg.kind === "crossbow") return makeCrossbow(cfg);
+  if (cfg.kind === "heavy") return makeHeavyGun(cfg);
   const wood = new THREE.MeshStandardMaterial({ color: hex(cfg.wood, 0x6b4a32), roughness: 0.62 });
   const metal = new THREE.MeshStandardMaterial({ color: hex(cfg.metal, 0x23272d), roughness: 0.42, metalness: 0.35 });
   const g = new THREE.Group();
@@ -85,12 +88,114 @@ function makeRifle(cfg) {
   return { group: g, muzzleNode, fore: null, mag, bolt };
 }
 
+/** A tactical crossbow in the same weapon frame (grip at origin, +z forward, fore-end at gripL). */
+function makeCrossbow(cfg) {
+  const bodyMat = new THREE.MeshStandardMaterial({ color: hex(cfg.wood, 0x262a2e), roughness: 0.58, metalness: 0.2 });
+  const metal = new THREE.MeshStandardMaterial({ color: hex(cfg.metal, 0x1b1e23), roughness: 0.4, metalness: 0.5 });
+  const prodMat = new THREE.MeshStandardMaterial({ color: hex(cfg.prod, 0x353b42), roughness: 0.48, metalness: 0.35 });
+  const g = new THREE.Group();
+  const add = (geo, mat, x, y, z, rxA = 0, ryA = 0, rzA = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.rotation.set(rxA, ryA, rzA);
+    m.castShadow = true;
+    g.add(m);
+    return m;
+  };
+  add(new THREE.BoxGeometry(0.036, 0.05, 0.52), bodyMat, 0, 0.015, 0.22); // rail + main frame
+  add(new THREE.BoxGeometry(0.044, 0.046, 0.19), bodyMat, 0, -0.025, 0.22); // foregrip
+  add(new THREE.BoxGeometry(0.03, 0.085, 0.04), bodyMat, 0, -0.045, -0.012, 0.32); // pistol grip
+  add(new THREE.BoxGeometry(0.032, 0.058, 0.25), bodyMat, 0, -0.012, -0.155, -0.1); // stock
+  add(new THREE.BoxGeometry(0.022, 0.032, 0.14), metal, 0, 0.056, 0.08); // optic rail
+  // prod limbs (swept back left and right at front of rail)
+  add(new THREE.BoxGeometry(0.28, 0.024, 0.036), prodMat, 0.13, 0.025, 0.44, 0, -0.32, 0);
+  add(new THREE.BoxGeometry(0.28, 0.024, 0.036), prodMat, -0.13, 0.025, 0.44, 0, 0.32, 0);
+  // foot stirrup at nose
+  add(new THREE.BoxGeometry(0.09, 0.012, 0.012), metal, 0, 0.015, 0.54);
+  // bowstring (moves back from z=0.39 to latch z=0.14)
+  const string = new THREE.Group();
+  const strMat = new THREE.MeshStandardMaterial({ color: 0xc2b8a3, roughness: 0.7 });
+  const sL = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.27, 6), strMat);
+  sL.position.set(0.13, 0.025, 0.06);
+  sL.rotation.set(0, -0.45, Math.PI / 2);
+  const sR = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.27, 6), strMat);
+  sR.position.set(-0.13, 0.025, 0.06);
+  sR.rotation.set(0, 0.45, Math.PI / 2);
+  string.add(sL, sR);
+  string.position.set(0, 0, 0.14);
+  g.add(string);
+  const boltArrow = add(new THREE.CylinderGeometry(0.005, 0.005, 0.42, 8), metal, 0, 0.044, 0.34, Math.PI / 2);
+  const muzzleNode = new THREE.Object3D();
+  muzzleNode.position.set(0, 0.042, 0.56);
+  g.add(muzzleNode);
+  return { group: g, muzzleNode, fore: null, mag: null, bolt: null, string, boltArrow };
+}
+
+/** A heavy gun (LMG / anti-materiel support weapon) in the same weapon frame so every long-gun clip fits it. */
+function makeHeavyGun(cfg) {
+  const furn = new THREE.MeshStandardMaterial({ color: hex(cfg.wood, 0x262925), roughness: 0.68 });
+  const metal = new THREE.MeshStandardMaterial({ color: hex(cfg.metal, 0x171a1f), roughness: 0.36, metalness: 0.48 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0xb89642, roughness: 0.35, metalness: 0.65 });
+  const g = new THREE.Group();
+  const add = (geo, mat, x, y, z, rxAngle = 0, parent = g) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.rotation.x = rxAngle;
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  };
+  // heavy receiver + top feed cover + rail + optic
+  add(new THREE.BoxGeometry(0.052, 0.074, 0.32), metal, 0, 0.026, 0.08);
+  add(new THREE.BoxGeometry(0.044, 0.018, 0.24), metal, 0, 0.072, 0.08);
+  const scope = add(new THREE.CylinderGeometry(0.015, 0.015, 0.14, 12), metal, 0, 0.1, 0.07);
+  scope.rotation.x = Math.PI / 2;
+  add(new THREE.BoxGeometry(0.022, 0.022, 0.025), metal, 0, 0.082, 0.03);
+  add(new THREE.BoxGeometry(0.022, 0.022, 0.025), metal, 0, 0.082, 0.11);
+  // heavy barrel + perforated shroud + gas block + muzzle brake
+  const barrel = add(new THREE.CylinderGeometry(0.0135, 0.0135, 0.52, 12), metal, 0, 0.034, 0.50);
+  barrel.rotation.x = Math.PI / 2;
+  const shroud = add(new THREE.CylinderGeometry(0.025, 0.025, 0.26, 12), metal, 0, 0.034, 0.36);
+  shroud.rotation.x = Math.PI / 2;
+  const gasTube = add(new THREE.CylinderGeometry(0.01, 0.01, 0.28, 10), metal, 0, 0.008, 0.38);
+  gasTube.rotation.x = Math.PI / 2;
+  add(new THREE.BoxGeometry(0.034, 0.034, 0.062), metal, 0, 0.034, 0.77); // muzzle brake
+  add(new THREE.BoxGeometry(0.012, 0.042, 0.014), metal, 0, 0.068, 0.72); // front sight post
+  // ribbed handguard (under `gripL` = [0, -0.05, 0.22]) + folded bipod legs under front shroud
+  add(new THREE.BoxGeometry(0.054, 0.056, 0.2), furn, 0, 0.014, 0.28);
+  for (const sx of [-0.026, 0.026]) {
+    const leg = add(new THREE.CylinderGeometry(0.007, 0.007, 0.18, 8), metal, sx, -0.016, 0.54);
+    leg.rotation.x = Math.PI / 2;
+    add(new THREE.BoxGeometry(0.016, 0.02, 0.022), metal, sx, -0.016, 0.63);
+  }
+  // pistol grip + reinforced stock + thick recoil buttpad
+  add(new THREE.BoxGeometry(0.034, 0.088, 0.044), furn, 0, -0.045, -0.012, 0.32);
+  add(new THREE.BoxGeometry(0.038, 0.074, 0.27), furn, 0, -0.012, -0.165, -0.1);
+  add(new THREE.BoxGeometry(0.042, 0.105, 0.024), metal, 0, -0.024, -0.305, -0.1);
+  // ammo drum / belt box + brass feed links
+  const mag = add(new THREE.BoxGeometry(0.078, 0.105, 0.088), metal, 0, -0.078, 0.11, 0.08);
+  add(new THREE.BoxGeometry(0.018, 0.036, 0.06), brass, 0.036, -0.015, 0.105);
+  const bolt = new THREE.Group();
+  bolt.position.set(...GUN_PARTS.bolt.pos);
+  add(new THREE.BoxGeometry(0.034, 0.016, 0.026), metal, 0, 0, 0, 0, bolt);
+  g.add(bolt);
+  const muzzleNode = new THREE.Object3D();
+  muzzleNode.position.set(0, 0.034, 0.80);
+  g.add(muzzleNode);
+  return { group: g, muzzleNode, fore: null, mag, bolt };
+}
+
+/** Hang a heavy gun on a figure (chest space). */
+export function attachHeavyGun(fig, cfg = {}) {
+  return attachLongGun(fig, { ...(cfg === true ? {} : cfg), kind: "heavy" });
+}
+
 /** Hang a long gun on a figure (chest space). The figure gets `longGun` and, when it has no pistol, `muzzleNode`. */
 export function attachLongGun(fig, cfg = {}) {
-  const { group, muzzleNode, fore, mag, bolt } = makeLongGun(cfg === true ? {} : cfg);
+  const { group, muzzleNode, fore, mag, bolt, string, boltArrow } = makeLongGun(cfg === true ? {} : cfg);
   fig.upperChest.add(group);
   fig.longGun = group;
-  fig.longGunParts = { fore: fore || null, mag: mag || null, bolt: bolt || null };
+  fig.longGunParts = { fore: fore || null, mag: mag || null, bolt: bolt || null, string: string || null, boltArrow: boltArrow || null };
   if (!fig.muzzleNode) fig.muzzleNode = muzzleNode;
   return group;
 }
@@ -112,6 +217,14 @@ export function attachMelee(fig, cfg) {
   };
   // (the handle runs 0.16 below the right fist: room for the second fist under it)
   if (spec.kind === "pipe") rod(0.014, 0.014, 0.84, -0.16, mat(spec.color ?? "#6f7880", { metalness: 0.5, roughness: 0.4 }));
+  else if (/sledge|maul/.test(spec.kind)) {
+    // (a sledgehammer: a long wooden handle, a heavy iron head across its end — owner 2026-12-10, the head smash)
+    rod(0.015, 0.017, 0.86, -0.16, mat(spec.color ?? "#8a623c"));
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.22, 0.085), mat("#4a4e54", { metalness: 0.5, roughness: 0.45 }));
+    head.position.set(0, 0, 0.66);
+    head.castShadow = true;
+    g.add(head);
+  }
   else if (spec.kind === "machete") {
     rod(0.016, 0.016, 0.16, -0.08, mat("#2a2622"));
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.055, 0.46), mat(spec.color ?? "#9aa3ab", { metalness: 0.6, roughness: 0.35 }));
@@ -124,6 +237,13 @@ export function attachMelee(fig, cfg) {
     blade.position.set(0, -0.004, 0.135);
     blade.castShadow = true;
     g.add(blade);
+  } else if (/lance|spear|pole/.test(spec.kind)) {
+    rod(0.014, 0.014, 1.45, -0.35, mat(spec.color ?? "#7a5838"));
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.16, 8), mat("#a5aeb5", { metalness: 0.65, roughness: 0.3 }));
+    tip.rotation.x = Math.PI / 2;
+    tip.position.set(0, 0, 1.16);
+    tip.castShadow = true;
+    g.add(tip);
   } else {
     rod(0.014, 0.017, 0.36, -0.16, mat(spec.color ?? "#8a623c"));
     rod(0.017, 0.031, 0.5, 0.2, mat(spec.color ?? "#8a623c"));
@@ -421,6 +541,11 @@ export function applyProps(fig, res) {
       if (P.fore) P.fore.position.z = GUN_PARTS.fore.z + (kind === "pump" ? Math.max(-GUN_PARTS.fore.travel, Math.min(0, handAlongGun(fig, GUN_PARTS.gripL[2]))) : 0);
       if (P.bolt) P.bolt.position.z = GUN_PARTS.bolt.pos[2] + (kind === "charge" ? Math.max(-GUN_PARTS.bolt.travel, Math.min(0, handAlongGun(fig, GUN_PARTS.bolt.pos[2] + 0.04))) : 0);
       if (P.mag) P.mag.visible = kind !== "mag" && kind !== "nomag";
+      if (P.string) {
+        const span = res.prop === "xbow_span";
+        P.string.position.z = span ? 0.24 : 0.14;
+        if (P.boltArrow) P.boltArrow.visible = !span;
+      }
     }
   }
   // the pistol (rig prop): `holster` = it is back on the hip (the clip `holster`, or a segment's own `prop: "holster"`

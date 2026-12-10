@@ -63,6 +63,144 @@ export const vehicleScale = (spec) => {
 //   { kind: "scrape_sparks", vehicle, t, until, point: "front" | "left" | "right" | "under" }
 // ---------------------------------------------------------------------------------------------------------------------
 const VFX = new WeakMap();
+const SHOVES = new WeakMap(); // vehicle spec -> resolved plow_shove displacements + pusher recoils
+const BUMPS = new WeakMap();  // vehicle spec -> [{ t, speed, sign }] run-over wheel bumps
+
+const _clamp6d = (x, a, b) => (x < a ? a : x > b ? b : x);
+const _wrapPi6d = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+
+export function resetVehicleBumps(vehicles) {
+  for (const v of vehicles || []) if (v) BUMPS.delete(v);
+}
+
+export function addVehicleBumps(spec, list) {
+  if (!spec || !list?.length) return;
+  const cur = BUMPS.get(spec) || [];
+  for (const b of list) {
+    if (!b || b.t == null) continue;
+    // dedupe near-simultaneous bumps on the same axle side
+    if (cur.some((e) => Math.abs(e.t - b.t) < 0.04 && (e.side || 0) === (b.side || 0))) continue;
+    cur.push({ t: b.t, speed: Math.max(1.5, Math.abs(b.speed || 6)), side: b.side || 0 });
+  }
+  cur.sort((a, b) => a.t - b.t);
+  BUMPS.set(spec, cur);
+}
+
+export function vehicleBumps(spec) {
+  return BUMPS.get(spec) || [];
+}
+
+export function vehicleShoves(spec) {
+  return SHOVES.get(spec) || [];
+}
+
+function findShoveContact(A, B, maxT) {
+  const Ba = vehicleBox(A), Bb = vehicleBox(B);
+  const dt = 0.03;
+  const probe = [[-Ba.halfW * 0.78, Ba.halfL], [0, Ba.halfL], [Ba.halfW * 0.78, Ba.halfL]];
+  for (let t = 0; t <= maxT; t += dt) {
+    const pa = plainAt(A, t), pb = plainAt(B, t);
+    if ((pa.speed || 0) < 0.4) continue;
+    const ca = Math.cos(pa.yaw), sa = Math.sin(pa.yaw);
+    const cb = Math.cos(pb.yaw), sb = Math.sin(pb.yaw);
+    for (const [lx, lz] of probe) {
+      const wx = pa.x + lx * ca + lz * sa;
+      const wz = pa.z - lx * sa + lz * ca;
+      const dx = wx - pb.x, dz = wz - pb.z;
+      const bx = dx * cb - dz * sb, bz = dx * sb + dz * cb;
+      if (Math.abs(bx) <= Bb.halfW + 0.14 && bz >= -Bb.back - 0.14 && bz <= Bb.halfL + 0.14) return t;
+    }
+  }
+  return null;
+}
+
+export function attachVehicleShoves(vehicles, duration = 20) {
+  if (!vehicles?.length) return [];
+  for (const v of vehicles) if (v) SHOVES.delete(v);
+  const byId = new Map(vehicles.filter((v) => v?.id).map((v) => [v.id, v]));
+  let maxT = Math.max(8, duration || 20);
+  for (const v of vehicles) for (const k of v?.path || []) if (k?.t > maxT) maxT = k.t + 1;
+  const events = [];
+  const pushShove = (spec, entry) => {
+    const cur = SHOVES.get(spec) || [];
+    cur.push(entry);
+    SHOVES.set(spec, cur);
+  };
+  for (const A of vehicles) {
+    const list = Array.isArray(A?.shoves) ? A.shoves : A?.shoves ? [A.shoves] : [];
+    for (const sh of list) {
+      const B = typeof sh.target === "string" ? byId.get(sh.target) : sh.target;
+      if (!B || B === A) continue;
+      const t0 = typeof sh.t === "number" ? sh.t : findShoveContact(A, B, maxT);
+      if (t0 == null) continue;
+      const pa = plainAt(A, t0), pb = plainAt(B, t0);
+      const Ba = vehicleBox(A), Bb = vehicleBox(B);
+      // B center in A's local frame (+x = left of rammer, +z = ahead of rammer)
+      const ca = Math.cos(pa.yaw), sa = Math.sin(pa.yaw);
+      const dx0 = pb.x - pa.x, dz0 = pb.z - pa.z;
+      const latA = dx0 * ca - dz0 * sa;
+      const side = sh.side === "l" ? 1 : sh.side === "r" ? -1 : (latA >= 0 ? 1 : -1);
+      const dist = sh.pushDist ?? Math.max(2.6, Ba.halfW + Bb.halfW + 1.2);
+      const fwdPush = sh.fwd ?? dist * 0.48;
+      const sidePush = side * (sh.aside ?? dist * 0.88);
+      const wxPush = sidePush * ca + fwdPush * sa;
+      const wzPush = -sidePush * sa + fwdPush * ca;
+      const dur = Math.max(0.35, sh.dur ?? 1.15);
+      // spin direction: pushing the nose of B spins B away from A's path
+      const cb = Math.cos(pb.yaw), sb = Math.sin(pb.yaw);
+      const aFrontX = pa.x + sa * Ba.halfL, aFrontZ = pa.z + ca * Ba.halfL;
+      const hitAlongB = (aFrontX - pb.x) * sb + (aFrontZ - pb.z) * cb;
+      const autoYaw = (hitAlongB >= 0 ? -1 : 1) * side * 0.72;
+      const dYaw = sh.yawTo != null ? _wrapPi6d(sh.yawTo - pb.yaw) : (sh.dYaw ?? autoYaw);
+      const roll = sh.roll ?? (-side * 0.12);
+      pushShove(B, { kind: "target", t0, dur, dx: wxPush, dz: wzPush, dYaw, roll });
+      if (sh.recoil !== false) pushShove(A, { kind: "pusher", t0, dur: Math.min(0.45, dur * 0.5), pitch: -0.028 });
+      events.push({ pusher: A.id, target: B.id, t0, dur, speed: pa.speed || 0, x: aFrontX, z: aFrontZ });
+    }
+  }
+  return events;
+}
+
+function applyShovesAndBumps(spec, t, p) {
+  const shoves = SHOVES.get(spec);
+  const bumps = BUMPS.get(spec);
+  if (!shoves?.length && !bumps?.length) return p;
+  let { x, y = 0, z, yaw, pitch = 0, roll = 0 } = p;
+  if (shoves) {
+    for (const s of shoves) {
+      if (t <= s.t0) continue;
+      if (s.kind === "pusher") {
+        const u = _clamp6d((t - s.t0) / s.dur, 0, 1);
+        pitch += s.pitch * Math.sin(Math.PI * u);
+      } else {
+        const u = _clamp6d((t - s.t0) / s.dur, 0, 1);
+        const k = 1 - Math.pow(1 - u, 2.3); // sharp impulse then tire friction decay
+        x += s.dx * k;
+        z += s.dz * k;
+        yaw += s.dYaw * k;
+        const rk = _clamp6d((t - s.t0) / (s.dur * 0.55), 0, 1);
+        roll += s.roll * Math.sin(Math.PI * rk) * (1 - rk * 0.4);
+      }
+    }
+  }
+  if (bumps && !TWO_WHEEL(spec)) {
+    const B = vehicleBox(spec);
+    const wb = Math.max(1.4, (B.halfL + B.back) * 0.62);
+    for (const b of bumps) {
+      const dtF = t - b.t;
+      if (dtF > -0.22 && dtF < 0.9) {
+        const wF = Math.exp(-((dtF / 0.085) ** 2));
+        const tRear = b.t + wb / b.speed;
+        const dtR = t - tRear;
+        const wR = Math.exp(-((dtR / 0.085) ** 2));
+        y += 0.055 * (wF + 0.85 * wR);
+        pitch += -0.042 * wF + 0.042 * wR;
+        if (b.side) roll += b.side * 0.048 * (wF + wR);
+      }
+    }
+  }
+  return { ...p, x, y, z, yaw, pitch, roll };
+}
 const GRAV = 9.81;
 /** The size of a vehicle box (scaled): { halfL (front), back, halfW, H (roof top) }. Model geo when prepared, else the old sizes. */
 export function vehicleBox(spec) {
@@ -479,8 +617,9 @@ const lookup = (arr, f) => {
 /** Place of a vehicle at t: { x, z, yaw, speed (m/s), vel (m/s along its nose: < 0 backing up), dist (m — the wheels turn by it), steer (rad, front wheels; + = left),
  *  roll, pitch (rad), kappa }. Pure. */
 export function vehicleAt(spec, t) {
-  const p = plainAt(spec, t);
-  return spec.stunts ? applyStunts(spec, t, p, (tt) => plainAt(spec, tt), vehicleScale(spec)) : p;
+  const p0 = plainAt(spec, t);
+  const p = spec.stunts ? applyStunts(spec, t, p0, (tt) => plainAt(spec, tt), vehicleScale(spec)) : p0;
+  return applyShovesAndBumps(spec, t, p);
 }
 /** The place WITHOUT the stunts (bike-decor.js: where a jump's ramp stands). */
 export const vehiclePlainAt = (spec, t) => plainAt(spec, t);

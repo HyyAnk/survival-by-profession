@@ -430,12 +430,13 @@ export function createBreakables({ scene, noInk, pools, deb, prefabs, prefabCtx,
   // ------------------------------------------------------------------ a door blown off
   function addDoorBlast(e, rnd) {
     const inst = prefabs?.get(e.prefab);
-    const leaf = inst?.group?.children?.find((c) => c.isMesh && c.geometry?.parameters?.width);
+    const leaf = inst?.leaf || inst?.group?.children?.find((c) => c.userData?.doorLeaf || (c.isMesh && c.geometry?.parameters?.width));
     if (!leaf) return console.warn(`[H3 fx] door_blast: no hinged_door "${e.prefab}" — skipped`);
     const T = e.t ?? 0, P = e.power ?? 1, ground = e.ground ?? 0;
     inst.update?.(T);
     leaf.updateWorldMatrix(true, true);
-    const { width: w, height: h, depth: th } = leaf.geometry.parameters;
+    const dims = leaf.userData?.doorLeaf || leaf.geometry?.parameters;
+    const { width: w, height: h, depth: th } = dims;
     const C0 = new THREE.Vector3(), Qd = new THREE.Quaternion(), S0 = new THREE.Vector3();
     leaf.matrixWorld.decompose(C0, Qd, S0);
     const nrm = new THREE.Vector3(0, 0, 1).applyQuaternion(Qd).setY(0).normalize();

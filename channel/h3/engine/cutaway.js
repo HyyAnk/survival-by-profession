@@ -77,6 +77,11 @@ const box = (cx, cy, cz, sx, sy, sz) => ({
   max: [cx + sx / 2, cy + sy / 2, cz + sz / 2],
 });
 
+const rotAABB = (cx, cy, cz, sx, sy, sz, rotY = 0) => {
+  const c = Math.abs(Math.cos(rotY)), sn = Math.abs(Math.sin(rotY));
+  return box(cx, cy, cz, c * sx + sn * sz, sy, sn * sx + c * sz);
+};
+
 /** Axis-aligned box of a prefab from its JSON (an estimate for the door / decor types; exact for boxes and planes). */
 export function prefabBox(sp) {
   const p = sp.pos || sp.pivot || [0, 0, 0];
@@ -86,22 +91,62 @@ export function prefabBox(sp) {
     case "conduit_pipe":
       return box(p[0], p[1], p[2], s[0], s[1], s[2]);
     case "roller_shutter":
-      return box(p[0], p[1], p[2], s[0] + 0.08, s[1] + 0.1, s[2] + 0.34);
+      return rotAABB(p[0], p[1], p[2], s[0] + 0.08, s[1] + 0.1, s[2] + 0.34, sp.rotY || 0);
     case "floor_plane":
     case "ceiling_plane":
     case "wet_puddle":
       return box(p[0], p[1], p[2], s[0], 0.02, s[1]);
+    case "water":
+    case "water_surface": {
+      const lev = sp.level ?? sp.y ?? p[1] ?? 0.4;
+      const d = sp.depth ?? 0.6;
+      return box(p[0], lev - d * 0.5, p[2], s?.[0] ?? sp.width ?? 8, d, s?.[1] ?? sp.length ?? 8);
+    }
+    case "stairs":
+    case "stair_flight": {
+      const from = sp.from || p;
+      let ux = 0, uz = -1;
+      if (typeof sp.dir === "number") { ux = Math.sin(sp.dir); uz = Math.cos(sp.dir); }
+      else if (Array.isArray(sp.dir)) {
+        const dx = sp.dir[0] ?? 0, dz = sp.dir.length >= 3 ? sp.dir[2] : (sp.dir[1] ?? -1);
+        const dl = Math.hypot(dx, dz) || 1;
+        ux = dx / dl; uz = dz / dl;
+      } else if (sp.rotY != null) {
+        ux = Math.sin(sp.rotY); uz = Math.cos(sp.rotY);
+      }
+      const run = sp.run ?? 3.2;
+      const rise = sp.rise ?? 2.4;
+      const w = sp.width ?? 1.4;
+      const to = sp.to || [from[0] + ux * run, from[1] + rise, from[2] + uz * run];
+      return {
+        min: [Math.min(from[0], to[0]) - w * 0.55, Math.min(from[1], to[1]) - 0.1, Math.min(from[2], to[2]) - w * 0.55],
+        max: [Math.max(from[0], to[0]) + w * 0.55, Math.max(from[1], to[1]) + 1.0, Math.max(from[2], to[2]) + w * 0.55],
+      };
+    }
+    case "ladder": {
+      const at = sp.at || p;
+      const base = sp.base ?? at[1] ?? 0;
+      const top = sp.top ?? (base + (sp.height ?? 3.2));
+      const w = sp.width ?? 0.48;
+      return { min: [at[0] - w, base, at[2] - 0.35], max: [at[0] + w, top + 0.9, at[2] + 0.35] };
+    }
     case "rubber_mat":
       return box(p[0], 0.009, p[2], s[0], 0.018, s[1]);
     case "storm_backdrop":
       return box(p[0], p[1], p[2], 0.02, s[1], s[0]);
     case "hinged_door": {
-      const w = sp.width ?? 1.15, h = sp.height ?? 2.24, a = sp.alignX ?? 1;
+      const w = sp.width ?? 1.15, h = sp.height ?? 2.24, a = sp.alignX ?? (sp.hinge === "right" ? -1 : 1);
+      if (sp.pos || sp.rotY != null || sp.wall) {
+        const WALL_ROTY = { back: 0, front: Math.PI, left: Math.PI * 0.5, right: -Math.PI * 0.5 };
+        const rot = sp.rotY ?? WALL_ROTY[sp.wall] ?? 0;
+        return rotAABB(p[0], p[1] + h * 0.5, p[2], w + 0.24, h + 0.12, w * 0.9 + 0.24, rot);
+      }
       // the frame (in the wall, along z) + the leaf swinging about the pivot (along x when shut)
       return { min: [p[0] - w, p[1], Math.min(p[2], p[2] + a * w) - 0.12], max: [p[0] + w, p[1] + h + 0.12, Math.max(p[2], p[2] + a * w) + 0.12] };
     }
     case "gym_double_doors":
-      return { min: [p[0] - 1.6, p[1], p[2] - 1.4], max: [p[0] + 1.6, p[1] + 3.2, p[2] + 0.17] };
+      if (sp.rotY) return rotAABB(p[0], p[1] + 1.6, p[2], 3.2, 3.2, sp.openInterior ? 0.5 : 1.6, sp.rotY);
+      return { min: [p[0] - 1.6, p[1], p[2] - (sp.openInterior ? 0.35 : 1.4)], max: [p[0] + 1.6, p[1] + 3.2, p[2] + 0.25] };
     case "cell_door": {
       const dir = sp.dir ?? 1;
       const back = sp.hinged ? 2.25 : 0.2; // the dark cell behind a hinged door is part of the prefab

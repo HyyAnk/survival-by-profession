@@ -156,9 +156,10 @@ export function makeCorkboardTexture() {
 
 export function makeWiredGlassTexture() {
   const [c, ctx] = makeCanvas(128, 128);
-  ctx.fillStyle = "rgba(162, 198, 206, 0.42)";
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.fillStyle = "rgba(156, 202, 214, 0.26)";
   ctx.fillRect(0, 0, 128, 128);
-  ctx.strokeStyle = "rgba(22, 30, 34, 0.65)";
+  ctx.strokeStyle = "rgba(22, 30, 34, 0.62)";
   ctx.lineWidth = 2;
   for (let i = -128; i < 256; i += 24) {
     ctx.beginPath();

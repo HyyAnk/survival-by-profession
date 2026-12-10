@@ -128,8 +128,10 @@ ${allAudioTags}
           if (!url) continue;
           for (const im of document.querySelectorAll(cb.selector)) {
             im.src = url;
-            if (im.decode) decodes.push(im.decode().catch(() => {}));
           }
+        }
+        for (const im of document.querySelectorAll("img")) {
+          if (im.getAttribute("src") && im.decode) decodes.push(im.decode().catch(() => {}));
         }
         if (decodes.length) await Promise.all(decodes);
         if (document.fonts && document.fonts.ready) {
@@ -222,7 +224,10 @@ export function stageAtlas(stageDirs, assetsDir, videoDir) {
   for (const dir of stageDirs) {
     const world = readJson(path.join(dir, "world.json"));
     const sceneFile = path.join(dir, "scene.json");
-    const usesItems = castEntries(readCast(dir)).some(([, a]) => a.items?.length) || (fs.existsSync(sceneFile) && (readJson(sceneFile).vehicles || []).some((v) => v.model)); // (wave 6: City Kit vehicles)
+    const sceneJson = fs.existsSync(sceneFile) ? readJson(sceneFile) : null;
+    const usesItems = castEntries(readCast(dir)).some(([, a]) => a.items?.length)
+      || (sceneJson?.items || []).length > 0
+      || (sceneJson?.vehicles || []).some((v) => v.model); // (W7 / wave 6: City Kit items & vehicles)
     if (world.city?.layout) {
       const src = path.join(ROOT, "channel", "atlas", "build", "layout", `${world.city.layout}.json`);
       if (!fs.existsSync(src)) throw new Error(`world.city.layout "${world.city.layout}" not found — run: node pipeline/atlas/city-layout.mjs <CITY> --name <name>`);
@@ -279,6 +284,38 @@ export async function buildFoleyFor(stageDir, data, duration, outFile, opts = {}
   return r;
 }
 
+/** spatial ambience bed for one stage (pipeline/h3/audio-score.mjs) → outFile; null when disabled/silent. */
+export async function buildAmbienceFor(stageDir, data, duration, outFile, opts = {}) {
+  const world = data?.world || readJson(path.join(stageDir, "world.json"));
+  const scene = data?.scene || readJson(path.join(stageDir, "scene.json"));
+  if (scene.ambience === false || scene.silent === true) return null;
+  if (scene.audio?.ambience && scene.ambience !== true) return null;
+  ensureDir(path.dirname(outFile));
+  const { buildStageAmbience } = await import("./audio-score.mjs");
+  const r = await buildStageAmbience({ stageDir, world, scene, duration, outFile, ...opts });
+  if (r) {
+    console.log(`[H3 BUILD] Ambience: ${r.id}${r.secondary ? `+${r.secondary}` : ""} (${r.takes} take(s), ${r.space})${r.cached ? " (cached)" : ""}`);
+  }
+  return r;
+}
+
+/** music score stem for one stage (pipeline/h3/audio-score.mjs) → outFile; null when no music_cues. */
+export async function buildBgmFor(stageDir, data, duration, outFile, opts = {}) {
+  const scene = data?.scene || readJson(path.join(stageDir, "scene.json"));
+  if (scene.bgm === false || scene.music === false || scene.silent === true) return null;
+  if ((scene.audio?.bgm || scene.audio?.music) && scene.bgm !== true) return null;
+  const cues = Array.isArray(scene.music_cues) ? scene.music_cues : [];
+  if (!cues.length) return null;
+  ensureDir(path.dirname(outFile));
+  const { buildBgmStem } = await import("./audio-score.mjs");
+  const narSrc = opts.voiceSource || (scene.audio?.narration ? path.join(stageDir, "audio", scene.audio.narration) : null);
+  const r = await buildBgmStem({ cues, duration, outFile, voiceSource: narSrc, seed: path.basename(stageDir), ...opts });
+  if (r) {
+    console.log(`[H3 BUILD] Music score: ${r.cues.length} cue(s)${r.tracks.length ? ` [${r.tracks.join(", ")}]` : ""}${r.cached ? " (cached)" : ""}`);
+  }
+  return r;
+}
+
 export { copyRecursive };
 
 export async function buildH3Episode(epDirInput, { skipCheck = false } = {}) {
@@ -313,6 +350,13 @@ export async function buildH3Episode(epDirInput, { skipCheck = false } = {}) {
   {
     const rf = await buildFoleyFor(epDir, val, Number(val.scene.duration), path.join(assetsDir, "audio", "foley_auto.wav"));
     if (rf) sceneForHtml = { ...sceneForHtml, audio: { ...(sceneForHtml.audio || {}), foley: rf.file } };
+  }
+  // spatial ambience & music score (pipeline/h3/audio-score.mjs): multi-take room/exterior bed + beat/fight BGM, voice-ducked
+  {
+    const ra = await buildAmbienceFor(epDir, val, Number(val.scene.duration), path.join(assetsDir, "audio", "ambience_auto.wav"));
+    if (ra) sceneForHtml = { ...sceneForHtml, audio: { ...(sceneForHtml.audio || {}), ambience: ra.file } };
+    const rb = await buildBgmFor(epDir, val, Number(val.scene.duration), path.join(assetsDir, "audio", "bgm_auto.wav"));
+    if (rb) sceneForHtml = { ...sceneForHtml, audio: { ...(sceneForHtml.audio || {}), bgm: rb.file } };
   }
   const ov = buildH3Overlays({
     compDir: epDir,

@@ -42,25 +42,161 @@ export function createWorldColliders() {
     map.set(id, { id, kind: "obb", center: [...center], half: [...half], rotY, reach: Math.hypot(half[0], half[2]) });
   }
 
+  function setStairs(id, spec) {
+    const from = spec.from || [0, 0, 0];
+    const steps = Math.max(1, spec.steps ?? 10);
+    const totalRun = spec.run ?? 3.0;
+    const totalRise = spec.rise ?? 2.2;
+    const stepRun = spec.stepRun ?? totalRun / steps;
+    const stepRise = spec.stepRise ?? totalRise / steps;
+    const width = spec.width ?? 1.4;
+    const [dx, dz] = spec.dir || [0, -1];
+    const dl = Math.hypot(dx, dz) || 1;
+    const ux = dx / dl, uz = dz / dl;
+    const fx = from[0], fy = from[1] ?? 0, fz = from[2];
+    const tx = fx + ux * totalRun, ty = fy + totalRise, tz = fz + uz * totalRun;
+    const halfW = width * 0.5;
+    map.set(id, {
+      id,
+      kind: "stairs",
+      fx, fy, fz, ux, uz,
+      steps, totalRun, totalRise, stepRun, stepRise, halfW,
+      min: [Math.min(fx, tx) - halfW - 0.1, Math.min(fy, ty) - 0.1, Math.min(fz, tz) - halfW - 0.1],
+      max: [Math.max(fx, tx) + halfW + 0.1, Math.max(fy, ty) + 0.1, Math.max(fz, tz) + halfW + 0.1],
+    });
+  }
+
+  function setLadder(id, spec) {
+    const at = spec.at || [0, 0, 0];
+    const base = spec.base ?? at[1] ?? 0;
+    const top = spec.top ?? base + 3.2;
+    const gap = spec.gap ?? 0.30;
+    const width = spec.width ?? 0.48;
+    map.set(id, {
+      id,
+      kind: "ladder",
+      at: [at[0], base, at[2]],
+      base,
+      top,
+      gap,
+      width,
+      fx: spec.fx ?? 0,
+      fz: spec.fz ?? 1,
+      min: [at[0] - width * 0.5, base, at[2] - 0.25],
+      max: [at[0] + width * 0.5, top + 0.9, at[2] + 0.25],
+    });
+  }
+
+  function setWater(id, spec) {
+    const [cx, , cz] = spec.center || [0, 0, 0];
+    const [sx, sz] = spec.size || [8, 8];
+    const level = spec.level ?? 0.4;
+    const bedY = spec.bedY ?? level - (spec.depth ?? 0.6);
+    map.set(id, {
+      id,
+      kind: "water",
+      level,
+      bedY,
+      depth: spec.depth ?? (level - bedY),
+      min: [cx - sx * 0.5, bedY, cz - sz * 0.5],
+      max: [cx + sx * 0.5, level, cz + sz * 0.5],
+    });
+  }
+
+  function setSlope(id, spec) {
+    const from = spec.from || [0, 0, 0];
+    const totalRun = spec.run ?? 4.0;
+    const totalRise = spec.rise ?? 1.2;
+    const width = spec.width ?? 1.6;
+    const [dx, dz] = spec.dir || [0, 1];
+    const dl = Math.hypot(dx, dz) || 1;
+    const ux = dx / dl, uz = dz / dl;
+    const fx = from[0], fy = from[1] ?? 0, fz = from[2];
+    const tx = fx + ux * totalRun, ty = fy + totalRise, tz = fz + uz * totalRun;
+    const halfW = width * 0.5;
+    map.set(id, {
+      id,
+      kind: "slope",
+      fx, fy, fz, ux, uz,
+      totalRun, totalRise, halfW,
+      min: [Math.min(fx, tx) - halfW - 0.1, Math.min(fy, ty) - 0.1, Math.min(fz, tz) - halfW - 0.1],
+      max: [Math.max(fx, tx) + halfW + 0.1, Math.max(fy, ty) + 0.1, Math.max(fz, tz) + halfW + 0.1],
+    });
+  }
+
   function list() {
     return Array.from(map.values());
   }
 
-  return { setBox, setDoor, setObb, list, map };
+  return { setBox, setDoor, setObb, setStairs, setLadder, setWater, setSlope, list, map };
+}
+
+/** Query stair tread top height at (x, z), or null if outside all stair colliders. */
+function stairHeightAt(x, z, colliders) {
+  let hitY = null;
+  for (const c of colliders) {
+    if (c.kind !== "stairs") continue;
+    const dx = x - c.fx, dz = z - c.fz;
+    const s = dx * c.ux + dz * c.uz;
+    const perp = Math.abs(dx * -c.uz + dz * c.ux);
+    if (perp > c.halfW + 0.08 || s < -0.25 || s > c.totalRun + 0.25) continue;
+    const stepIdx = s <= 0 ? 0 : s >= c.totalRun ? c.steps : Math.min(c.steps, Math.floor(s / c.stepRun) + 1);
+    const ty = c.fy + stepIdx * c.stepRise;
+    if (hitY == null || ty > hitY) hitY = ty;
+  }
+  return hitY;
+}
+
+/** Query sloped ramp top height at (x, z), or null if outside all slope colliders. */
+function slopeHeightAt(x, z, colliders) {
+  let hitY = null;
+  for (const c of colliders) {
+    if (c.kind !== "slope") continue;
+    const dx = x - c.fx, dz = z - c.fz;
+    const s = dx * c.ux + dz * c.uz;
+    const perp = Math.abs(dx * -c.uz + dz * c.ux);
+    if (perp > c.halfW + 0.08 || s < -0.25 || s > c.totalRun + 0.25) continue;
+    const u = THREE.MathUtils.clamp(s / Math.max(1e-4, c.totalRun), 0, 1);
+    const ty = c.fy + u * c.totalRise;
+    if (hitY == null || ty > hitY) hitY = ty;
+  }
+  return hitY;
+}
+
+/** Query water surface & bed at (x, z), or null if outside water colliders. */
+function waterAt(x, z, colliders) {
+  for (const c of colliders) {
+    if (c.kind !== "water") continue;
+    if (x >= c.min[0] && x <= c.max[0] && z >= c.min[2] && z <= c.max[2]) return c;
+  }
+  return null;
 }
 
 /**
- * Query whether (x, y, z) lies inside or below a horizontal "surface" collider's top plane.
+ * Query whether (x, y, z) lies inside or below a horizontal "surface" collider's top plane (or stair tread / water bed).
  */
 function surfaceFloorY(x, y, z, colliders, margin = 0.03) {
   let minY = margin;
   for (const c of colliders) {
-    if (c.kind !== "surface") continue;
-    if (x >= c.min[0] - 0.04 && x <= c.max[0] + 0.04 && z >= c.min[2] - 0.04 && z <= c.max[2] + 0.04) {
-      if (y <= c.max[1] + margin && y >= c.max[1] - 0.55) {
-        minY = Math.max(minY, c.max[1] + margin);
+    if (c.kind === "surface") {
+      if (x >= c.min[0] - 0.04 && x <= c.max[0] + 0.04 && z >= c.min[2] - 0.04 && z <= c.max[2] + 0.04) {
+        if (y <= c.max[1] + margin && y >= c.max[1] - 0.55) {
+          minY = Math.max(minY, c.max[1] + margin);
+        }
+      }
+    } else if (c.kind === "water") {
+      if (x >= c.min[0] && x <= c.max[0] && z >= c.min[2] && z <= c.max[2] && y <= c.level + 0.4) {
+        minY = Math.max(minY, c.bedY + margin);
       }
     }
+  }
+  const sy = stairHeightAt(x, z, colliders);
+  if (sy != null && y <= sy + margin + 0.16 && y >= sy - 0.65) {
+    minY = Math.max(minY, sy + margin);
+  }
+  const ry = slopeHeightAt(x, z, colliders);
+  if (ry != null && y <= ry + margin + 0.16 && y >= ry - 0.65) {
+    minY = Math.max(minY, ry + margin);
   }
   return minY;
 }
@@ -106,6 +242,8 @@ function pushOutOfDoor(pos, radius, door) {
   pos.x += pushLx * cw + pushLz * sw;
   pos.z += -pushLx * sw + pushLz * cw;
 }
+
+export { surfaceFloorY, stairHeightAt, slopeHeightAt, waterAt };
 
 /**
  * Push a 2D circle (center x,z, radius r) out of a solid AABB (furniture/walls).

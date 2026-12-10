@@ -326,6 +326,101 @@ Mount Corrin read as a flat blob.
   shader error. Open: the rock bands can read as contour lines on long gentle faces; the snow line is still the class
   colour per vertex (300 m far off), so the snow edge is soft, not following gullies; lakes / rivers take no mountain shadow.
 
+## Erosion (owner APPROVED 2026-12-10, default ON — `pipeline/atlas/terrain-erode.mjs`)
+
+Hydraulic erosion by droplets over the region's relief, after crossps/world-turtle-3js `tools/terrain.py` (MIT, ideas and
+the droplet loop). The noise relief had no drainage: slopes were even "crumpled paper" and the snow cap a smooth ring.
+- **Bake**: `node pipeline/atlas/terrain-erode.mjs [--map]` (~45 s) → `channel/atlas/build/terrain/erosion.{json,bin}`
+  (gitignored, deterministic): a HEIGHT CHANGE on the terrain's 50 m lattice over the mountains + hills box (Int16,
+  5 cm units, capped ±80 m). Droplets run with heights in 500 m units (`hscale`) so the slopes sit where the constants were
+  tuned; deposits count at 15 % (`fill`) so valleys keep a V instead of filling the noise pits flat. `--map` writes
+  shaded-relief crops `erosion_before.png` / `erosion_after.png`; tuning on a small box: `--box 22,0,42,14 --map --tag _x
+  --p capacity=3,erode=0.2,…` (never writes the real file).
+- **Masks** (the change is exactly 0 there, checked on 400 k random points + the river banks): towns + 1–2 km, water,
+  the coast, river valleys + 0.3 km, lakes + 0.6–1.2 km, the named summits (0.4–1.2 km), land under 20–120 m. So every
+  layout, street, quay, water level and peak height stays as the atlas gives it; ~31 % of the region moves > 0.5 m.
+- **Use**: `createTerrain(…, { erosion })` adds it before the rivers / lakes / coast are carved. Node tools read the
+  region file (`lib.mjs → loadErosion()`; `terrain-build.mjs` region map, `--no-erosion` = without). Cities get their
+  crop inside the shade file: `terrain-shade-build.mjs` crops the layout's far box (ALD ≈ 2 MB more, BEL none), stamps
+  `erosion_id`, and bakes the erosion first on a machine without it. City-ground reads the file before it builds the land
+  (`createCity({ terrainFile })`; the director passes `world.city.shade`, so `terrainShade: false` keeps the erosion).
+- Viewer: `?erosion=0` loads `<layout>.noero.*` (baked with `terrain-shade-build.mjs <layout> --no-erosion`) for a
+  before / after. Stills: `node pipeline/atlas/world-shot.mjs --port 4325 --layout ALD_river_w5 --shots … --q erosion=0`.
+- Seen (ALD_river_w5, Corrin at 16:30 / 9:00): gullies down the flanks, the snow edge breaks into fingers along them; the
+  plains round the city do not change. Open: the summit bell (base terrain) is still smooth; at 300 m (far ring) the gullies
+  show only through the 100 m fine normals; the range's interior is still noise-crested (short channels, no long valleys).
+
+## Trees out of the camera's way (owner APPROVED 2026-12-10, default ON in H3 episodes — `camera-kit.js treesInView`, `director.js`)
+
+After crossps/world-turtle-3js, which clears its scatter out of the camera corridor. Street trees (`street_kit` piece
+`tree`, ~4.7 k in Bellhaven downtown) are props without colliders, so the camera avoidance (`avoidCity`: buildings + land)
+never saw them: a crown in front of the lens or between the camera and a face stayed in the picture.
+- **When**: the director, right after `avoidCity` has moved the kit cameras (the final set-ups decide). Every camera shot
+  (kit and hand-placed) is sampled 7 times; a tree is left out when its crown or trunk cuts a sight line from the camera
+  to a subject's head / chest (`line`; hand-placed shots: to the look point), when it stands within ~one crown + 6 m in
+  front of the lens inside the picture's width at crown height (`lens`), or when the camera is inside its crown (`inside`).
+- **Whole scene**: a tree out for one shot is out for every shot of that scene (never popping between shots, owner rule
+  "one place = one take"); other scenes / places keep it.
+- **Crown size**: the tree's own built bounding box (crown centre turned with the tree: windswept / spreading crowns sit
+  off the foot; trunk tested at the foot), the far LOD's box inflated 25 %; `city.treesNear(x, z, r)` lists them.
+  `city.dropItems(idxs)` rebuilds the touched tiles without those placements.
+- **Switches**: `world.city.clearTrees: false` = keep every tree; a camera shot's `trees: "keep"` = not counted;
+  `world.city.treeReach` (default 450 m round the scene origin). The director logs `[H3 city trees]` (left out / of, per
+  tree: why, shots, scene x/z) and returns `cityTrees`.
+- Checked: `episodes/_h3_tree_test` (copy of `_h3_city_test` with a hand-placed camera behind a street tree, 2026-12-10):
+  off → the crown fills the first shot; on → the tree is gone, both people in view; the same tree is also absent in the
+  second shot (it stood in the background there); the third shot is unchanged. Open: only `street_kit` trees count (park
+  and grove trees are placed as the same piece); planters, lamps and trees drawn inside other models are not cleared; a tree that only brushes the frame edge from the side is kept.
+
+## Land trees (owner APPROVED 2026-12-10, default ON — `channel/h3/engine/land-trees.js`)
+
+The countryside round a city (woods, copses, hedgerows, lone trees), scattered by BIOME (the terrain class) × CLUMP noise,
+after crossps/world-turtle-3js. Before this the land past the city was bare colour (a flat green plain from the air).
+- **Where**: from the layout + 400 m (inside that the city's own street / park trees) out to 16 km, on forest, hills, land,
+  farm and marsh only (never water, beach, rock, snow, town); none above the treeline (~1.5–1.85 km) or on faces steeper
+  than ~35°; conifers from ~500 m up and in parts of the woods. The rest of a city past its layout is `urban`, so in
+  practice the trees start where the town ends (ALD ~6 km; BEL / KES ~12 km).
+- **Density per class**: forest 0.9 with clearings; hills scattered groves + hedgerows; land copses + hedgerows + a few lone
+  trees; farm hedgerows round the fields; marsh a few willows. Clumps = two octaves of simplex (~0.45 / 0.16 km);
+  hedgerows = thin ridges of another noise. The lattice is GLOBAL (atlas km), so a tree stands in the same spot whichever
+  layout bakes it.
+- **Two tiers** (a tree at 6 km is 1–3 px wide; single trees further out would shimmer in a render): NEAR (< 8 km from the
+  layout centre) single trees on a 20 m lattice — a broadleaf crown on a trunk, a conifer of two cones, a willow; FAR
+  (8–16 km) groves on a 70 m lattice — 3–4 overlapping low domes / cones per grove.
+- **Bake**: `bakeLandTrees` runs inside `terrain-shade-build.mjs` (classAt on a 100 m grid, exact only on class edges:
+  ~2.5 s for ALD) and rides in the layout's terrain file (`trees_pos` float32 + `trees_attr` kind / size / turn / tone;
+  ALD 94 k trees = +1.4 MB, BEL ~0.5–1.5 k, KES ~1.9 k); stamped `trees_v` so `--stale` re-bakes on a change.
+- **Draw**: `buildLandTrees` → instanced meshes per kind × 2 km chunk (culled), one shared vertex-colour toon material
+  (trunk / shade tones × the instance's leaf colour), terrain-shaded (mountain shadows fall on the woods), ink-free with
+  `inkMask: "land"`, fogged like the land. Cost at 1280×720 (ALD): +0.5 ms on a wide country view, nothing in the street.
+- **Switches**: `createCity({ landTrees })` (default true); H3 `world.city.landTrees: false`; viewer `?ltrees=0`. No
+  file = no land trees. They are never in a camera's way: scenes stand inside the layout, the trees start 400 m out.
+- Seen (ALD_river_w5): the flat plain south of the city becomes woods with clearings, dark conifer stands and groves to
+  the haze; the forest edge from 900 m reads as a treeline of trunks and crowns; the street / river views are unchanged.
+  Open: no autumn / blossom colours; the groves are the same 4-lobe shape turned and stretched; orchards / vineyards / field
+  crops are not drawn; the wider city past the layout is still bare `urban` ground (no street trees there).
+
+## Land rocks (owner APPROVED 2026-12-10, default ON — `channel/h3/engine/land-rocks.js`)
+
+"Cliff sowing" after crossps/world-turtle-3js: outcrops on the steep faces, so the mountains get relief and a broken edge
+on top of the ground shader's rock strata ("Terrain shade").
+- **Where**: slopes steeper than ~23° (all rock from ~45°), in LEDGES that follow the contour at a few heights (a sine of
+  the height, wobbled by noise — the same idea as the painted strata) and clumped by noise; a few loose rocks below them
+  from ~950 m. Above the snow line (~1.9–2.05 km) only sheer faces (> ~40°) show rock, frosted grey. Never on water, in
+  towns or inside the layout + 400 m. Of the cities only Aldercrest has mountains within 24 km (~2.5 k rocks; BEL / KES 0).
+- **An outcrop** = 1–4 faceted rocks (displaced icosahedra, 3 shapes, flat-shaded, tops lighter) strung along the contour,
+  leaning ~75 % with the face, a third sunk. Tiers by distance from the layout centre: < 8 km boulders 1.5–6 m (25 m
+  lattice), 8–16 km 6–18 m (60 m), 16–24 km crags 15–45 m (110 m) — a rock stays a few pixels wide.
+- **On the drawn land**: past the near ring the land is a 300 m lattice whose surface can sit tens of metres off the exact
+  height on a slope; `land-trees.js drawnHeight()` gives the height of the triangle actually drawn (same lattice, diagonal
+  and drop), used by the rocks and, since trees v3, by the land trees.
+- **Bake / draw / switches**: `bakeLandRocks` in `terrain-shade-build.mjs` (~1–2 s; `rocks_pos` + `rocks_attr`, stamped
+  `rocks_v`); `buildLandRocks` = instanced per shape × 3 km chunk, the shared vertex-colour toon material (terrain-shaded),
+  ink-free. `createCity({ landRocks })`, H3 `world.city.landRocks: false`, viewer `?lrocks=0`. Cost: within noise (~0–1 ms).
+- Seen (ALD_river_w5, Corrin at 14:00 / 16:30): outcrops along the gullies and the snow edge, a clean summit. First pass
+  (an even spatter, dark rocks on the snow dome) read as dirt — hence ledges, clusters and the snow rule. Open: no scree
+  fans at the foot of faces; no cliffs as such (a sheer wall needs its own model: Thornwood sea cliffs).
+
 ## Not done yet (next W6 passes)
 
 - Figures walking on slopes (motion engine ground height, foot IK on uneven ground) — then the stage need not be level.
@@ -342,7 +437,7 @@ Mount Corrin read as a flat blob.
   inside the Greywater River (and ~80 more wet road pieces there) — it becomes a long girder deck; a few Kestrel lots
   lie past the shore (not drawn).
 - Quays on lakes; slipways, steps down to the water, moored boats; the piers' look (warehouses, cranes) is W5 / kit.
-- Trees / scattered forest on the horizon rings; cliffs (Thornwood sea cliffs). Rock on steep faces + land shadows: "Terrain
+- Cliffs (Thornwood sea cliffs); land trees: "Land trees" above. Rock on steep faces + land shadows: "Terrain
   shade" above.
 - Water: reflections of buildings / bridges, a wake behind boats, foam round single piles and bridge piers, lake shore
   foam; tides / floods for stories (the causeway "floods").

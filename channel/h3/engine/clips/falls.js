@@ -24,6 +24,7 @@ const HEAD_SNAP = C.keys[1];
 // --- left <-> right: swap the limbs, mirror every rotation and offset in the body's middle plane
 const SWAP = { shL: "shR", shR: "shL", hipL: "hipR", hipR: "hipL", wristL: "wristR", wristR: "wristL", elL: "elR", elR: "elL", kneeL: "kneeR", kneeR: "kneeL", ankleL: "ankleR", ankleR: "ankleL" };
 const mirrorPose = (pose) => {
+  if (!pose) return pose;
   const out = {};
   for (const [k, v] of Object.entries(pose)) {
     const key = SWAP[k] || k;

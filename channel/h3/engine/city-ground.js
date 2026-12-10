@@ -16,9 +16,12 @@ import earcut from "../../atlas/vendor/earcut.js";
 import { createTerrain, segIndex } from "../../atlas/ground/terrain.mjs";
 import { BRIDGE, buildBridge, kindOfName, pickKind, strut } from "./city-bridges.js";
 import { waterMaterial, waterAttrs, setWaterTime } from "./water.js";
+import { createWaterReflect } from "./water-reflect.js";
 import { buildStreets, KERB } from "./city-streets.js";
 import { createBridgeKit, NAMED_ID } from "./city-bridge-kit.js";
 import { createTerrainShade, shadeBoxes, shadeStamp, unpackShade } from "./terrain-shade.js";
+import { buildLandTrees } from "./land-trees.js";
+import { buildLandRocks } from "./land-rocks.js";
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a, b, k) => a + (b - a) * k;
@@ -31,11 +34,17 @@ const OFF = { base: -0.16, lot: -0.07 };   // streets (city-streets.js): carriag
 const PIER_T = 0.06;        // m: a pier's deck over its slab top (so its surface sits clear of the apron)
 const FAR_CLASS = { sea: "#6f93a6", river: "#6f93a6", lake: "#6f93a6", beach: "#d9c9a0", marsh: "#7d8a5a", farm: "#b5b878", forest: "#5f7f55", hills: "#9aa36f", rock: "#8f8a84", snow: "#eef1f4", land: "#a4ae7c", urban: "#a9a69c" };
 
-export function createGround({ layout, colors, toon, toonGrad = null, stage = null, horizon = { near: 3000, far: 24000 }, noInk = [], bridgeKit = null, terrainShade = true, disaster = null }) {
+export function createGround({ layout, colors, toon, toonGrad = null, stage = null, horizon = { near: 3000, far: 24000 }, noInk = [], bridgeKit = null, terrainShade = true, terrainFile = null, landTrees = true, landRocks = true, waterReflect = true, disaster = null }) {
   const group = new THREE.Group(); group.name = "ground";
   const O = layout.frame?.origin_km || [0, 0];
   const terr = layout.terrain;
-  const T = terr ? createTerrain(terr.layers, { seed: terr.seed, W: terr.region_km?.[0], H: terr.region_km?.[1], urban: terr.urban }) : null;
+  // the layout's baked terrain file (pipeline/atlas/terrain-shade-build.mjs: land shadows + the land's erosion) when it
+  // matches this layout — `terrainFile`, or a file given as `terrainShade` (older callers)
+  const tFile = terrainFile || (terrainShade && typeof terrainShade === "object" ? terrainShade : null), tWant = shadeStamp(layout);
+  const tOk = !!(terr && tFile?.meta && Object.keys(tWant).every((k) => JSON.stringify(tFile.meta[k]) === JSON.stringify(tWant[k])));
+  if (terr && tFile?.meta && !tOk) console.warn(`terrain file does not match ${layout.city}/${layout.name} (re-run pipeline/atlas/terrain-shade-build.mjs) — no erosion, horizon baked now`);
+  const tBaked = tOk ? unpackShade(tFile.meta, tFile.bytes) : null;
+  const T = terr ? createTerrain(terr.layers, { seed: terr.seed, W: terr.region_km?.[0], H: terr.region_km?.[1], urban: terr.urban, erosion: tBaked?.erosion || null }) : null;
   const km = (x, z) => [O[0] + x / 1000, O[1] + z / 1000];
   const raw = (x, z) => (T ? T.heightAt(...km(x, z)) : 0);
   const waterAt = (x, z) => (T ? T.waterAt(...km(x, z)) : null);
@@ -480,6 +489,18 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   const wOpts = { color: colors.water, toonGrad, sky: colors.sky || "#cddde4" };
   const waterMats = [];
   const wmat = (o = {}) => { const m = waterMaterial({ ...wOpts, ...o }); waterMats.push(m); return m; };
+  // reflections (water-reflect.js, 2026-12-10): the NEAR water (city sea grid, rivers, lakes, the 3 km ring) mirrors the
+  // city / land / sky; the level mirrored = the first water ahead of the camera (rivers fall only ~1 m a km)
+  const refl = waterReflect && T ? createWaterReflect({ levelAt: (cw, fw) => {
+    const c = group.worldToLocal(_rv.copy(cw)), f = _rf.copy(fw).setY(0);
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1); f.normalize();
+    let w = null;
+    for (const d of [0, 25, 50, 90, 140, 200, 280, 380, 520, 700, 950, 1300, 1800, 2500]) { w = waterAt(c.x + f.x * d, c.z + f.z * d); if (w) break; }
+    if (!w) for (const r of [60, 200, 500, 1200]) { for (let a = 0; a < 8 && !w; a++) w = waterAt(c.x + r * Math.cos(a * Math.PI / 4), c.z + r * Math.sin(a * Math.PI / 4)); if (w) break; }
+    return group.localToWorld(_rv.set(c.x, w?.kind === "sea" ? 0 : w?.level ?? 0, c.z)).y;
+  } }) : null;
+  const _rv = new THREE.Vector3(), _rf = new THREE.Vector3();
+  const rmatW = (o = {}) => wmat({ ...o, reflect: refl });
   const waterMesh = (out, mat, name, attrs) => {
     const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(out, 3)); geo.computeVertexNormals();
     waterAttrs(geo, attrs);
@@ -518,10 +539,10 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
         if (!(isSea[a2] || isSea[b2] || isSea[d2] || isSea[e2])) continue;
         V(i, j); V(i, j + 1); V(i + 1, j); V(i + 1, j); V(i, j + 1); V(i + 1, j + 1);
       }
-      if (out.length) { const g = waterMesh(out, seaMat, "water:sea-near", { depth: D2, foam: F2 }); g.userData.inkMask = true; noInk.push(g); }
+      if (out.length) { const g = waterMesh(out, rmatW({ deepAt: 3 }), "water:sea-near", { depth: D2, foam: F2 }); g.userData.inkMask = true; noInk.push(g); refl?.hook(g); }
     }
     const reach = Math.max(W, D) / 2 + (horizon?.far ?? 14000);
-    const riverMat = wmat({ deepAt: 2.5 });
+    const riverMat = rmatW({ deepAt: 2.5 });
     for (const rv of T.rivers) {
       const line = rv.line.map(([x, y]) => [(x - O[0]) * 1000, (y - O[1]) * 1000]);
       const lv = rv.levels;
@@ -564,9 +585,9 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
           for (const [A, k] of [[Dp, 1], [Fo, 1], [Fl, 2]]) for (let j = 0; j < k; j++) { const q = A[(v + 1) * k + j]; A[(v + 1) * k + j] = A[(v + 2) * k + j]; A[(v + 2) * k + j] = q; }
         }
       }
-      waterMesh(out, riverMat, `water:${rv.name}`, { depth: Dp, foam: Fo, flow: Fl }); stats.water.push(rv.name);
+      refl?.hook(waterMesh(out, riverMat, `water:${rv.name}`, { depth: Dp, foam: Fo, flow: Fl })); stats.water.push(rv.name);
     }
-    const lakeMat = wmat({ deepAt: 6 });
+    const lakeMat = rmatW({ deepAt: 6 });
     for (const lk of T.lakes) {
       const P = offsetPoly(lk.poly.map(([x, y]) => [(x - O[0]) * 1000, (y - O[1]) * 1000]), 40);
       if (!P.some(([x, z]) => Math.abs(x) < reach + 10000 && Math.abs(z) < reach + 10000)) continue;
@@ -574,7 +595,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
       const tri = earcut(flat), out = [];
       for (let i = 0; i < tri.length; i += 3) for (const k of [tri[i], tri[i + 2], tri[i + 1]]) out.push(P[k][0], lk.level, P[k][1]);
       upFacing(out);
-      waterMesh(out, lakeMat, `water:${lk.name}`, { depth: 8 }); stats.water.push(lk.name);
+      refl?.hook(waterMesh(out, lakeMat, `water:${lk.name}`, { depth: 8 })); stats.water.push(lk.name);
     }
     // foam at the foot of every quay wall and along both long sides of every pier: a strip 3 m out, broken at its outer
     // edge (depth 0 at the wall → 0.75 m out there); it draws no ink (it lies on the sea grid, which masks the ink)
@@ -605,7 +626,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   // ---------- the land round the city, out to the horizon (two rings, coarser further out) ----------
   if (T && horizon) {
     const rings = [[horizon.near ?? 3000, 30, -0.5], [horizon.far ?? 24000, 300, -1.5]];
-    const ringWater = wmat({ deepAt: 3 });
+    const ringWater = wmat({ deepAt: 3 }), ringWaterR = rmatW({ deepAt: 3 });   // the 3 km ring's water reflects
     let hole = inner;
     for (const [R, step, drop] of rings) {
       const x0 = -W / 2 - R, z0 = -D / 2 - R, nx = Math.ceil((W + 2 * R) / step), nz = Math.ceil((D + 2 * R) / step);
@@ -639,7 +660,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
       if (wet.length) {
         const out = []; for (const v of wet) out.push(pos[v * 3], isW[v] === 2 || !isW[v] ? 0 : pos[v * 3 + 1], pos[v * 3 + 2]);
         upFacing(out);   // the lattice winds its cells clockwise seen from above: a down normal lit the ring water dark (a grey band)
-        const g = waterMesh(out, ringWater, `water:horizon${step}`, { depth: 40 }); g.userData.inkMask = true; noInk.push(g);
+        const g = waterMesh(out, step < 300 ? ringWaterR : ringWater, `water:horizon${step}`, { depth: 40 }); g.userData.inkMask = true; noInk.push(g); if (step < 300) refl?.hook(g);
       }
       hole = [-W / 2 - R, -D / 2 - R, W / 2 + R, D / 2 + R];
     }
@@ -650,22 +671,35 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   // The land's vertex-coloured material gets the rock; city.js patches every other city material for light only.
   let shade = null;
   if (terrainShade && T) {
-    // the baked file (pipeline/atlas/terrain-shade-build.mjs → terrainShade: { meta, bytes }) when it matches this layout;
-    // else the horizon is worked out now (~2 s) without the far land's fine normals
-    const o = typeof terrainShade === "object" ? terrainShade : {}, want = shadeStamp(layout);
-    const ok = o.meta && Object.keys(want).every((k) => JSON.stringify(o.meta[k]) === JSON.stringify(want[k]));
-    if (o.meta && !ok) console.warn(`terrain shade: the baked file does not match ${layout.city}/${layout.name} (re-run pipeline/atlas/terrain-shade-build.mjs) — baking the horizon now`);
-    shade = createTerrainShade({ height: raw, city: [W, D], ...shadeBoxes(layout, horizon || {}), detail: o.detail ? shadeBoxes(layout, horizon || {}).detail : null, baked: ok ? unpackShade(o.meta, o.bytes) : null });
+    // the baked file when it matches this layout (tBaked, above); else the horizon is worked out now (~2 s) without the
+    // far land's fine normals
+    shade = createTerrainShade({ height: raw, city: [W, D], ...shadeBoxes(layout, horizon || {}), detail: null, baked: tBaked });
     shade.patch(toon("#ffffff", true), { rock: true });
     group.traverse((o) => { if (o.isMesh && /^ground:(base|horizon)/.test(o.name)) shade.track(o); });
+    // the water takes the land's shadows too (a valley lake at dusk goes dark with the land round it; its sheen and
+    // reflection dim with the sun — water.js TS_SHADE)
+    for (const m of waterMats) shade.patch(m);
+    group.traverse((o) => { if (o.isMesh && /^water:/.test(o.name)) shade.track(o); });
     stats.shade = shade.stats;
+  }
+  // the countryside's trees (land-trees.js, 2026-12-10): baked into the terrain file; instanced crowns, ink-free like the land
+  if (landTrees && tBaked?.trees?.n) {
+    const LT = buildLandTrees({ trees: tBaked.trees, toon });
+    group.add(LT.group); for (const m of LT.group.children) noInk.push(m);
+    stats.landTrees = LT.stats;
+  }
+  // crags on the steep faces, boulders up high, rock through the snow (land-rocks.js, 2026-12-10), from the same file
+  if (landRocks && tBaked?.rocks?.n) {
+    const LR = buildLandRocks({ rocks: tBaked.rocks, toon });
+    group.add(LR.group); for (const m of LR.group.children) noInk.push(m);
+    stats.landRocks = LR.stats;
   }
 
   // what a body / a prop stands on includes the pavement step; the scene floor (stageY) is the surface at the stage point
   const surfaceUp = (x, z) => surfaceAt(x, z) + walkUp(x, z);
   const floorY = stageY + (stage ? walkUp(...(stage.at || [0, 0])) : 0);
   const surfaceUnder = (x, z) => { const y = (deckAt(x, z) ?? pierAt(x, z) ?? heightAt(x, z)); return y + (deckAt(x, z) == null && pierAt(x, z) == null && ST.onWalk(x, z) ? KERB : 0); };   // under a kit bridge: the land / quay
-  return { group, shade, heightAt, surfaceAt: surfaceUp, surfaceUnder, waterAt, stageY: floorY, yRange: [yMin, yMax], stats, terrain: T, bridges: KB ? [...spots, ...KB.spots] : spots, runs, named, bridgeKit: KB ? { place: KB.place, colliders: KB.colliders, stretches: KB.stretches, walkAt: KB.walkAt, stats: KB.stats } : null, setTime: T ? setTime : () => {}, streets: { inRoad: ST.inRoad, onWalk: ST.onWalk, cutRoad: ST.cutRoad, junctions: ST.junctions } };
+  return { group, shade, reflect: refl, heightAt, surfaceAt: surfaceUp, surfaceUnder, waterAt, stageY: floorY, yRange: [yMin, yMax], stats, terrain: T, bridges: KB ? [...spots, ...KB.spots] : spots, runs, named, bridgeKit: KB ? { place: KB.place, colliders: KB.colliders, stretches: KB.stretches, walkAt: KB.walkAt, stats: KB.stats } : null, setTime: T ? setTime : () => {}, streets: { inRoad: ST.inRoad, onWalk: ST.onWalk, cutRoad: ST.cutRoad, junctions: ST.junctions } };
 }
 
 // ---------- helpers ----------

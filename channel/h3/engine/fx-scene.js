@@ -43,7 +43,9 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
   const rings = [...(tracks?.entries?.() || [])].flatMap(([id, tr]) => (tr.flats || []).filter((f) => f.ring).map((f) => ({ id, f })));
   // (electrocuted bodies — motion-track.js `shock` contacts: sparks at the wire, a blue flash, scorch + smoke; the arcs: shock.js)
   const shockers = [...(tracks?.entries?.() || [])].filter(([, tr]) => tr.shocks && tr.shocks.length);
-  if (!events.length && !burners.length && !crowdBurners.length && !puffs.length && !rings.length && !shockers.length) return null;
+  // (a head smashed flat — headsmash.js, track.heads: a puff of dust where it was hit)
+  const smashes = [...(tracks?.entries?.() || [])].flatMap(([id, tr]) => (tr.heads || []).filter((h) => h.at).map((h) => ({ id, h })));
+  if (!events.length && !burners.length && !crowdBurners.length && !puffs.length && !rings.length && !shockers.length && !smashes.length) return null;
 
   const G = 9.81;
   const wind = sceneSpec.fxWind || [0.35, 0.05];
@@ -1341,6 +1343,16 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
     else if (brk.kinds.includes(e.kind)) brk.add(e, rnd);
     else if (COLLAPSE_KINDS.includes(e.kind)) clp.add(e, rnd);
   });
+  for (const { id, h } of smashes) {
+    // (a puff out round the head, low and quick: grey dust, a few bits of grit — no blood)
+    const rnd = makeRng(6151 + Math.round(h.t * 113) + id.length * 17), [x, y, z] = h.at;
+    for (let i = 0; i < 14; i++) {
+      const a = rnd() * Math.PI * 2, sp = lerpR(rnd, 0.6, 1.6);
+      pools.dust.add({ ground: 0, t: h.t + rnd() * 0.04, life: lerpR(rnd, 0.6, 1.1), p0: [x + Math.cos(a) * 0.12, y + lerpR(rnd, -0.05, 0.1), z + Math.sin(a) * 0.12],
+        v: [Math.cos(a) * sp, lerpR(rnd, 0.1, 0.6), Math.sin(a) * sp], acc: [wind[0], 0.05, wind[1]], drag: 3, s0: 0.12, s1: lerpR(rnd, 0.35, 0.6), alpha: 0.42, fadeIn: 0.03,
+        color: [0.55, 0.52, 0.47].map((c) => c * lerpR(rnd, 0.9, 1.1)), seed: rnd() });
+    }
+  }
   for (const { id, f } of rings) {
     const r = rootOf(id, f.t);
     if (r) addDustWave({ at: [r.x, r.z], t: f.t, r: 1.5 * f.ring, speed: 3.4 * f.ring, h: 0.35 * f.ring, hang: 1.4, color: [0.5, 0.46, 0.4] }, makeRng(7717 + Math.round(f.t * 97) + id.length * 31));

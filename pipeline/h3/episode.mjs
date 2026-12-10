@@ -35,7 +35,8 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { ROOT, HF_RENDER, ensureDir, readJson, loadConfig } from "../lib/common.mjs";
 import { validateH3Episode } from "./validate.mjs";
-import { stageEngine, stageModels, stageAtlas, buildSkyFor, buildFoleyFor, copyRecursive } from "./build.mjs";
+import { stageEngine, stageModels, stageAtlas, buildSkyFor, buildFoleyFor, buildAmbienceFor, copyRecursive } from "./build.mjs";
+import { planEpisodeMusicCues, buildBgmStem } from "./audio-score.mjs";
 import { buildH3Overlays, applyRecapAudioFilter } from "./overlays.mjs";
 
 const MAX_PLACES = 12;
@@ -133,6 +134,8 @@ export function loadEpisode(epDir) {
   return {
     title: man.title || path.basename(epDir),
     audio: man.audio || {},
+    music_cues: man.music_cues || null,
+    bgm: man.bgm ?? null,
     overlays: ov,
     compiled: man.compiled || null,
     places,
@@ -320,8 +323,10 @@ ${audioTags}
           if (!url) continue;
           for (const im of document.querySelectorAll(cb.selector)) {
             im.src = url;
-            if (im.decode) decodes.push(im.decode().catch(() => {}));
           }
+        }
+        for (const im of document.querySelectorAll("img")) {
+          if (im.getAttribute("src") && im.decode) decodes.push(im.decode().catch(() => {}));
         }
         if (decodes.length) await Promise.all(decodes);
         if (document.fonts && document.fonts.ready) await document.fonts.ready;
@@ -457,12 +462,21 @@ export async function buildH3MultiEpisode(epDirInput, { skipCheck = false } = {}
       });
       if (foley) { stems.foley = foley.file; autoFoley = foley.file; }
     }
+    let autoAmbience = null;
+    if (!p.keep || p.keep.has("ambience")) {
+      const amb = await buildAmbienceFor(p.dir, null, p.duration, path.join(assetsDir, "audio", p.id, "ambience_auto.wav"), {
+        voiceSource: epNarrationPath,
+        voiceOffset: p.start,
+      });
+      if (amb) { stems.ambience = amb.file; autoAmbience = amb.file; }
+    }
     const isRecap = p.look === "recap" || p.scene.look === "recap";
     for (const [stem, file] of Object.entries(stems)) {
-      if (!file || (p.keep && !p.keep.has(stem))) continue;
+      if (!file) continue;
+      if (p.keep ? !p.keep.has(stem) : (epNarrationPath && stem === "narration")) continue;
       let dstRel = `assets/audio/${p.id}/${file}`;
       const dstAbs = path.join(videoDir, dstRel);
-      if (stem !== "sky" && !(stem === "foley" && file === autoFoley)) {
+      if (stem !== "sky" && !(stem === "foley" && file === autoFoley) && !(stem === "ambience" && file === autoAmbience)) {
         const src = path.join(p.dir, "audio", file);
         if (!fs.existsSync(src)) throw new Error(`place "${p.id}" audio "${stem}": missing ${src}`);
         copyRecursive(src, dstAbs);
@@ -473,6 +487,26 @@ export async function buildH3MultiEpisode(epDirInput, { skipCheck = false } = {}
       }
       const vol = isRecap ? (stem === "fx" ? "0.72" : "0.78") : (stem === "fx" ? "0.95" : "1");
       tag(`audio-${p.id}-${stem}`, dstRel, p.start, p.duration, vol);
+    }
+  }
+
+  // Episode-wide Music Score (music_cues across places + ending scorecard/fileclosed), voice-ducked
+  if (ep.bgm !== false && !ep.audio?.bgm && !ep.audio?.music) {
+    const epCues = Array.isArray(ep.music_cues) && ep.music_cues.length
+      ? ep.music_cues
+      : planEpisodeMusicCues({ places: ep.places, overlays: ep.overlays, duration: ep.duration });
+    if (epCues.length) {
+      const bgmRes = await buildBgmStem({
+        cues: epCues,
+        duration: ep.duration,
+        outFile: path.join(assetsDir, "audio", "bgm_auto.wav"),
+        voiceSource: epNarrationPath,
+        seed: path.basename(epDir),
+      });
+      if (bgmRes) {
+        tag("audio-bgm", `assets/audio/${bgmRes.file}`, 0, ep.duration, "1");
+        console.log(`[H3 EPISODE] Music score: ${bgmRes.cues.length} cue(s)${bgmRes.tracks.length ? ` [${bgmRes.tracks.join(", ")}]` : ""}${bgmRes.cached ? " (cached)" : ""}`);
+      }
     }
   }
 

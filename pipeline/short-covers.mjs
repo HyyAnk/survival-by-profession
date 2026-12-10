@@ -31,7 +31,7 @@ const WEIGHT = { DANGER: 3, TWIST: 3, CLIFF: 2, RESCUE: 2, HOOK: 1, MYSTERY: 1 }
 function autoPick(u) {
   const score = (s) =>
     (s.tags || []).reduce((a, t) => a + (WEIGHT[t] || 0), 0) +
-    ((s.cast || []).some((c) => /zombie|machine|alien|creature/.test(c)) ? 4 : 0) +
+    ((s.cast || []).some((c) => /zombie|machine|creature/.test(c)) ? 4 : 0) +
     ((s.cast || []).length ? 1 : 0) +
     (["low", "close", "wide", "over"].includes(s.shot_type) ? 1 : 0) -
     (["detail", "top"].includes(s.shot_type) ? 1 : 0);

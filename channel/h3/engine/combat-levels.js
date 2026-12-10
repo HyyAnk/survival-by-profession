@@ -40,7 +40,7 @@ export function castTiers(cfg = {}) {
   const melee = cfg.melee ? (typeof cfg.melee === "string" ? cfg.melee : cfg.melee.kind || "bat") : null;
   const main = cfg.combat && typeof cfg.combat === "object" ? cfg.combat.main_weapon : null;
   const hand = melee ? "melee" : main && tierOf(main) === "melee" ? "melee" : "bare";
-  const guns = [cfg.longGun ? "long" : null, cfg.pistol ? "pistol" : null, main && isGunTier(tierOf(main)) ? tierOf(main) : null].filter(Boolean);
+  const guns = [cfg.heavyGun ? "heavy" : null, cfg.longGun ? "long" : null, cfg.pistol ? "pistol" : null, main && isGunTier(tierOf(main)) ? tierOf(main) : null].filter(Boolean);
   const gun = guns.length ? maxTier(guns) : null;
   return { hand, gun, main: gun ? maxTier([hand, gun]) : hand };
 }
@@ -101,4 +101,28 @@ export function isMartialClip(k) {
 export function assertZombieMove(byZombie, clip, c) {
   if (!byZombie || !clip || isZombieClip(clip)) return;
   throw new Error(`[H3 motion] ZOMBIE_MARTIAL: the dead "${c.by}" cannot use "${clip.name}" (family ${clip.family || "-"}${clip.weapon ? ", weapon" : ""}) — the dead only claw, lunge, grab and bite: use a z_* move or "auto"`);
+}
+
+// ---- zombies only walk stairs (stairs_up/down, z_stairs_up/down), NEVER climb ladders (owner rule 2026-12-10)
+const LADDER_RE = /^(ladder_on|climb_ladder|ladder_off|ladder_down_on|climb_ladder_down|ladder_down_off)$/;
+const ROPE_PARKOUR_RE = /^(rope_on|climb_rope|climb_rope_down|rope_off|rope_down_off|climb_fence|vault|vault_left|wall_climb|mantle)$/;
+export const isLadderClip = (k) => !!k && (LADDER_RE.test(String(k.name || "")) || (!!k.climb && !k.climb.rope));
+export const isBlockedZombieTraversal = (k, seg = null) => {
+  if (seg && seg.ladder && !k?.climb?.rope) return true;
+  if (!k) return false;
+  if (isLadderClip(k)) return true;
+  return ROPE_PARKOUR_RE.test(String(k.name || ""));
+};
+export function assertZombieTraversal(byZombie, segs, actorId = "zombie") {
+  if (!byZombie) return;
+  for (const s of segs || []) {
+    const k = s && s.clip && typeof s.clip === "object" ? s.clip : null;
+    const nm = k ? k.name : s?.clip;
+    if (isLadderClip(k) || (nm && LADDER_RE.test(String(nm))) || s?.ladder) {
+      throw new Error(`[H3 motion] ZOMBIE_LADDER: the dead "${actorId}" cannot climb ladders ("${nm || "ladder"}") — zombies can only walk stairs (z_stairs_up / z_stairs_down), never ladders`);
+    }
+    if ((k && ROPE_PARKOUR_RE.test(String(k.name || ""))) || (nm && ROPE_PARKOUR_RE.test(String(nm)))) {
+      throw new Error(`[H3 motion] ZOMBIE_CLIMB: the dead "${actorId}" cannot use "${nm}" — zombies can only walk stairs (z_stairs_up / z_stairs_down), not climb ropes/walls/fences or vault`);
+    }
+  }
 }

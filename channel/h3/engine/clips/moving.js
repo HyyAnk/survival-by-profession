@@ -7,6 +7,7 @@
 import * as THREE from "../../vendor/three.module.js";
 import { bakeGait } from "./gait.js";
 import { HUMAN_STAND as HS } from "./human.js";
+import { mirrorClip } from "./falls.js";
 import { qposeFromPose, smooth01, lerp, clamp, frac, clipRoot } from "../motion.js";
 import { dimsForRig, fkPose, solveLeg, solveArm, ankleForPitch } from "../motion-ik.js";
 
@@ -276,10 +277,10 @@ function offS(u) {
   ], u);
   // the hips follow the feet up, then go forward over the edge (the torso bends over the floor), then up to stand
   const pel = path([
-    [0, E.pose.pelvisPos], [0.18, [0.02, 1.0, -0.06]], [0.41, [-0.02, 1.32, -0.05]], [0.63, [0.02, 1.62, -0.02]],
-    [0.76, [0, 1.86, 0.2]], [0.86, [0, 2.0, 0.5]], [1, fin(HS.pelvisPos)],
+    [0, E.pose.pelvisPos], [0.18, [0.02, 1.0, -0.06]], [0.41, [-0.02, 1.32, -0.05]], [0.63, [0.02, 1.56, 0.05]],
+    [0.74, [0, 1.74, 0.26]], [0.86, [0, 1.98, 0.52]], [1, fin(HS.pelvisPos)],
   ], u);
-  const bend = path([[0, [0]], [0.3, [0.1]], [0.6, [0.3]], [0.78, [0.55]], [0.9, [0.3]], [1, [0]]], u)[0];
+  const bend = path([[0, [0]], [0.3, [0.15]], [0.6, [0.42]], [0.74, [0.64]], [0.9, [0.28]], [1, [0]]], u)[0];
   const pose = {
     pelvisPos: toFig(pel, r), pelvisRot: [lerp(0.14, HS.pelvisRot[0], sm(u, 0.85, 1)) + bend * 0.45, 0, 0],
     lowSpineRot: [0.05 + bend * 0.35, 0, 0], upChestRot: [0.04 + bend * 0.25, 0, 0], headRot: [-0.3 - bend * 0.55 + 0.25 * sm(u, 0.85, 1), 0, 0],
@@ -299,10 +300,76 @@ const ladderOff = bakeIK({
     { limb: "footR", u: [0.18, 0.47], on: "rung" }, { limb: "footR", u: [0.63, 0.81], on: "rung" },
     { limb: "footL", u: [0, 0.25], on: "rung" }, { limb: "footL", u: [0.41, 0.64], on: "rung" },
     { limb: "handL", u: [0, 0.12], on: "rung", lean: 0 }, { limb: "handR", u: [0, 0.33], on: "rung", lean: 0 },
-    { limb: "handL", u: [0.28, 0.7], on: "ledge", hand: "flat" }, { limb: "handR", u: [0.48, 0.72], on: "ledge", hand: "flat" },
+    { limb: "handL", u: [0.28, 0.68], on: "ledge", hand: "flat" }, { limb: "handR", u: [0.48, 0.70], on: "ledge", hand: "flat" },
   ],
   events: [{ u: 0.18, name: "rung_R" }, { u: 0.41, name: "rung_L" }, { u: 0.8, name: "step_L" }, { u: 0.95, name: "step_R" }],
   sample: offS,
+});
+
+// --- LADDER DOWN: climb down a vertical ladder (step back from top floor onto rungs, descend 2 rungs/cycle, step off onto ground)
+const climbLadderDown = bakeIK({
+  name: "climb_ladder_down", label: "Leo thang xuống (chu kỳ đi xuống)", kind: "cycle", dur: 1.6, stride: 1, n: 24,
+  climb: { rise: -C, dir: -1, top: 5 }, ladderZ: LZ, contacts: { L: [], R: [] }, expr: "focused", hands: "grip",
+  events: [{ u: 0.2, name: "rung_L" }, { u: 0.7, name: "rung_R" }],
+  grips: [
+    { limb: "footR", u: [0, 0.7], on: "rung" },
+    { limb: "footL", u: [0.5, 1.2], on: "rung" },
+    { limb: "handL", u: [0.85, 1.6], on: "rung", lean: 0 },
+    { limb: "handR", u: [0.35, 1.1], on: "rung", lean: 0 },
+  ],
+  sample: (u) => {
+    const S = climbS(1 - u);
+    // look slightly downward at the rungs while descending (kept consistent across start/end of cycle)
+    S.pose.headRot = [0.16, S.pose.headRot[1], S.pose.headRot[2]];
+    return S;
+  },
+});
+
+const DOWN_ON_ROOT = OFF_ROOT.slice().reverse().map((k) => ({ ...k, u: +(1 - k.u).toFixed(4), z: +(k.z - (LZ + 0.5)).toFixed(4) }));
+const DOWN_ON_Y = OFF_Y.slice().reverse().map(([u, y]) => [+(1 - u).toFixed(4), +(1 - y).toFixed(4)]);
+const ladderDownOn = bakeIK({
+  name: "ladder_down_on", label: "Xuống thang từ mép sàn (bám mép, bước xuống bậc)", kind: "oneshot", dur: 2.5, n: 50,
+  root: DOWN_ON_ROOT, rootY: DOWN_ON_Y, climbDownOn: true,
+  ladderZ: -0.5, contacts: { L: [[0, 0.16]], R: [[0, 0.03]] }, expr: [[0, "focused"], [0.25, "grim"], [0.8, "focused"]],
+  hands: [[0, "open"], [0.22, "flat"], [0.65, { L: "grip", R: "flat" }], [0.88, "grip"]],
+  grips: [
+    { limb: "handR", u: [0.30, 0.48], on: "ledge", hand: "flat" }, { limb: "handL", u: [0.32, 0.58], on: "ledge", hand: "flat" },
+    { limb: "handR", u: [0.67, 1], on: "rung", lean: 0 }, { limb: "handL", u: [0.88, 1], on: "rung", lean: 0 },
+    { limb: "footL", u: [0.36, 0.59], on: "rung" }, { limb: "footL", u: [0.75, 1], on: "rung" },
+    { limb: "footR", u: [0.19, 0.37], on: "rung" }, { limb: "footR", u: [0.53, 0.82], on: "rung" },
+  ],
+  events: [{ u: 0.2, name: "step_L" }, { u: 0.37, name: "rung_R" }, { u: 0.59, name: "rung_L" }, { u: 0.82, name: "rung_R" }],
+  sample: (u) => {
+    const v = 1 - u;
+    const S = offS(v);
+    const r0 = rootAtU(OFF_ROOT, v, OFF_Y, OFF_H);
+    const rNew = rootAtU(DOWN_ON_ROOT, u, DOWN_ON_Y, -OFF_H);
+    // keep world positions exact relative to the upper floor origin -> shift back to starting root
+    const dx = r0.x - (rNew.x + 0), dy = r0.y - (rNew.y + OFF_H), dz = r0.z - (rNew.z + LZ + 0.5);
+    S.pose.pelvisPos = [S.pose.pelvisPos[0] + dx, S.pose.pelvisPos[1] + dy, S.pose.pelvisPos[2] + dz];
+    S.pose.headRot = [lerp(S.pose.headRot[0], 0.16, sm(u, 0.7, 1)), S.pose.headRot[1], S.pose.headRot[2]];
+    return S;
+  },
+});
+
+const DOWN_OFF_ROOT = [{ u: 0.4, z: 0 }, { u: 0.92, z: -ON_RZ, ease: "inOut" }];
+const ladderDownOff = bakeIK({
+  name: "ladder_down_off", label: "Bước xuống khỏi chân thang ra mặt đất", kind: "oneshot", dur: 1.3, n: 26,
+  root: DOWN_OFF_ROOT, climbDownOff: true,
+  ladderZ: LZ, contacts: { L: [[0.44, 1]], R: [[0, 0.52], [0.8, 1]] }, expr: "focused",
+  hands: [[0, "grip"], [0.5, { L: "open", R: "grip" }], [0.7, "open"]],
+  grips: [{ limb: "handL", u: [0, 0.48], on: "rung", lean: 0 }, { limb: "handR", u: [0, 0.64], on: "rung", lean: 0 }, { limb: "footL", u: [0, 0.1], on: "rung" }],
+  events: [{ u: 0.44, name: "step_L" }, { u: 0.8, name: "step_R" }],
+  sample: (u) => {
+    const v = 1 - u;
+    const S = onS(v);
+    const r0 = rootAtU(ON_ROOT, v);
+    const rNew = rootAtU(DOWN_OFF_ROOT, u);
+    const dz = r0.z - (rNew.z + ON_RZ);
+    S.pose.pelvisPos = [S.pose.pelvisPos[0], S.pose.pelvisPos[1], S.pose.pelvisPos[2] + dz];
+    S.pose.headRot = [lerp(0.16, S.pose.headRot[0], sm(u, 0.1, 0.6)), S.pose.headRot[1], S.pose.headRot[2]];
+    return S;
+  },
 });
 
 // ---------------------------------------------------------------------------
@@ -436,6 +503,251 @@ const vault = bakeIK({
   grips: [{ limb: "handL", u: [0.2, 0.62], on: "top", d: 0.1, hand: "flat", lean: 0 }, { limb: "handR", u: [0.21, 0.46], on: "top", d: 0.1, hand: "flat", lean: 0 }],
   events: [{ u: 0.1, name: "step_L" }, { u: 0.2, name: "hands_on" }, { u: 0.62, name: "land" }, { u: 0.8, name: "step_L" }],
   sample: vaultS,
+});
+
+const SWAP_LIMB = { handL: "handR", handR: "handL", footL: "footR", footR: "footL" };
+function mirrorMovingClip(c, name, label) {
+  const m = mirrorClip(c, name, label);
+  if (c.grips) m.grips = c.grips.map((g) => ({ ...g, limb: SWAP_LIMB[g.limb] || g.limb }));
+  if (Array.isArray(c.hands)) m.hands = c.hands.map(([u, h]) => [u, h && typeof h === "object" ? { ...(h.L ? { R: h.L } : {}), ...(h.R ? { L: h.R } : {}) } : h]);
+  return m;
+}
+const vaultLeft = mirrorMovingClip(vault, "vault_left", "Vượt tường thấp / nắp ca-pô (chống hai tay, chân vung sang trái)");
+
+// ---------------------------------------------------------------------------
+// MANTLE & HIGH WALL CLIMB: solid walls / ledges / roofs without rungs
+// ---------------------------------------------------------------------------
+// mantle (~1.25 m chest-high wall/crate): plant both palms flat on top, hop/press up, step right foot onto ledge, stand
+const MH = 1.25, MZ = 0.48;
+const M_ROOT = [{ u: 0.15, z: 0 }, { u: 0.52, z: 0.32 }, { u: 0.86, z: MZ + 0.55, ease: "out" }, { u: 1, z: MZ + 0.62 }];
+const M_Y = [[0.22, 0], [0.56, 1]];
+function mantleS(u) {
+  const r = rootAtU(M_ROOT, u, M_Y, MH);
+  const fin = (p) => [p[0], p[1] + MH, p[2] + MZ + 0.62];
+  const topZ = MZ + 0.24;
+  const fR = limb([
+    { a: 0, b: 0.2, p: SF.anR },
+    { a: 0.54, b: 0.72, p: [-0.14, MH + AH, MZ + 0.36], via: [-0.22, MH + 0.28, MZ - 0.04] },
+    { a: 0.9, b: 1, p: fin(SF.anR) },
+  ], u);
+  const fL = limb([
+    { a: 0, b: 0.24, p: SF.anL },
+    { a: 0.78, b: 1, p: fin(SF.anL), via: [0.14, MH + 0.22, MZ + 0.02] },
+  ], u);
+  const hL = limb([
+    { a: 0, b: 0.02, p: SF.haL },
+    { a: 0.18, b: 0.54, p: [0.22, MH + D.handR, topZ], lift: 0.1 },
+    { a: 0.96, b: 1, p: fin(SF.haL) },
+  ], u);
+  const hR = limb([
+    { a: 0, b: 0.02, p: SF.haR },
+    { a: 0.18, b: 0.50, p: [-0.22, MH + D.handR, topZ], lift: 0.1 },
+    { a: 0.96, b: 1, p: fin(SF.haR) },
+  ], u);
+  const pel = path([
+    [0, HS.pelvisPos], [0.18, [0, 0.72, 0.04]], [0.36, [0, 1.15, 0.16]], [0.56, [0, MH + 0.56, MZ + 0.24]],
+    [0.74, [0, MH + 0.68, MZ + 0.48]], [1, fin(HS.pelvisPos)],
+  ], u);
+  const lean = path([[0, [0]], [0.2, [0.3]], [0.48, [0.55]], [0.7, [0.38]], [1, [0]]], u)[0];
+  return {
+    pose: {
+      pelvisPos: toFig(pel, r), pelvisRot: [HS.pelvisRot[0] + lean * 0.55, 0, 0],
+      lowSpineRot: [0.05 + lean * 0.35, 0, 0], upChestRot: [0.04 + lean * 0.25, 0, 0],
+      headRot: [-0.15 - lean * 0.45, 0, 0], wristL: [-0.5 * arc(u, 0.15, 0.65), 0, 0], wristR: [-0.5 * arc(u, 0.15, 0.55), 0, 0],
+    },
+    feet: { L: { p: toFig(fL, r), pole: [0.22, 0, 1] }, R: { p: toFig(fR, r), pole: [-0.28, 0.2, 1] } },
+    hands: { L: { p: toFig(hL, r), pole: [0.85, -0.25, -0.3] }, R: { p: toFig(hR, r), pole: [-0.85, -0.25, -0.3] } },
+  };
+}
+const mantle = bakeIK({
+  name: "mantle", label: "Chống tay trèo lên gờ / tường ngang ngực", kind: "oneshot", dur: 1.55, n: 36,
+  root: M_ROOT, rootY: M_Y, planeZ: MZ, topY: MH,
+  contacts: { L: [[0, 0.24], [0.78, 1]], R: [[0, 0.2], [0.54, 1]] }, expr: [[0, "focused"], [0.25, "grim"], [0.75, "focused"]],
+  hands: [[0, "open"], [0.16, "flat"], [0.68, "open"]],
+  grips: [
+    { limb: "handL", u: [0.18, 0.54], on: "top", d: 0.22, hand: "flat", lean: 0.25 },
+    { limb: "handR", u: [0.18, 0.50], on: "top", d: 0.22, hand: "flat", lean: 0.25 },
+  ],
+  events: [{ u: 0.18, name: "hands_on" }, { u: 0.54, name: "step_R" }, { u: 0.78, name: "step_L" }],
+  sample: mantleS,
+});
+
+// wall_climb (~1.95 m solid wall): hop/reach to catch top lip, brace feet on vertical face, haul chest over, step up on top
+const WH = 1.95, WZ = 0.42;
+const W_ROOT = [{ u: 0.45, z: 0 }, { u: 0.85, z: WZ + 0.55, ease: "inOut" }, { u: 1, z: WZ + 0.62 }];
+const W_Y = [[0.24, 0], [0.42, 0.36], [0.54, 0.52], [0.74, 0.54], [0.88, 1]];
+function wallClimbS(u) {
+  const r = rootAtU(W_ROOT, u, W_Y, WH);
+  const fin = (p) => [p[0], p[1] + WH, p[2] + WZ + 0.62];
+  const face = WZ - 0.06, topZ = WZ + 0.14;
+  const fR = limb([
+    { a: 0, b: 0.14, p: SF.anR },
+    { a: 0.28, b: 0.44, p: [-0.12, 0.72, face], back: 0.08 },
+    { a: 0.52, b: 0.64, p: [-0.14, 1.32, face], back: 0.1 },
+    { a: 0.74, b: 0.84, p: [-0.16, WH + AH, WZ + 0.34], via: [-0.24, WH + 0.26, WZ - 0.04] },
+    { a: 0.94, b: 1, p: fin(SF.anR) },
+  ], u);
+  const fL = limb([
+    { a: 0, b: 0.12, p: SF.anL },
+    { a: 0.36, b: 0.52, p: [0.12, 1.05, face], back: 0.08 },
+    { a: 0.86, b: 1, p: fin(SF.anL), via: [0.16, WH + 0.24, WZ - 0.02] },
+  ], u);
+  const hL = limb([
+    { a: 0, b: 0.02, p: SF.haL },
+    { a: 0.20, b: 0.62, p: [0.24, WH + D.handR, topZ], back: 0.08 },
+    { a: 0.97, b: 1, p: fin(SF.haL) },
+  ], u);
+  const hR = limb([
+    { a: 0, b: 0.02, p: SF.haR },
+    { a: 0.20, b: 0.60, p: [-0.24, WH + D.handR, topZ], back: 0.08 },
+    { a: 0.97, b: 1, p: fin(SF.haR) },
+  ], u);
+  const pel = path([
+    [0, HS.pelvisPos], [0.12, [0, 0.68, -0.02]], [0.24, [0, 1.18, -0.06]], [0.42, [0, 1.56, -0.04]],
+    [0.58, [0, WH + 0.18, 0.12]], [0.72, [0, WH + 0.58, WZ + 0.24]], [0.85, [0, WH + 0.74, WZ + 0.5]], [1, fin(HS.pelvisPos)],
+  ], u);
+  const lean = path([[0, [0]], [0.14, [0.15]], [0.32, [0.2]], [0.56, [0.58]], [0.74, [0.45]], [1, [0]]], u)[0];
+  return {
+    pose: {
+      pelvisPos: toFig(pel, r), pelvisRot: [HS.pelvisRot[0] + lean * 0.5, 0, 0],
+      lowSpineRot: [0.05 + lean * 0.35, 0, 0], upChestRot: [0.04 + lean * 0.25, 0, 0],
+      headRot: [-0.28 - lean * 0.4 + 0.25 * sm(u, 0.8, 1), 0, 0],
+      wristL: [-0.45 * arc(u, 0.18, 0.74), 0, 0], wristR: [-0.45 * arc(u, 0.18, 0.68), 0, 0],
+    },
+    feet: { L: { p: toFig(fL, r), pole: [0.25, 0, 1] }, R: { p: toFig(fR, r), pole: [-0.25, 0.1, 1] } },
+    hands: { L: { p: toFig(hL, r), pole: [0.9, -0.25, -0.25] }, R: { p: toFig(hR, r), pole: [-0.9, -0.25, -0.25] } },
+  };
+}
+const wallClimb = bakeIK({
+  name: "wall_climb", label: "Leo tường cao (nhảy bám mép, đạp tường kéo người lên)", kind: "oneshot", dur: 2.35, n: 48,
+  root: W_ROOT, rootY: W_Y, planeZ: WZ, topY: WH,
+  contacts: { L: [[0, 0.12], [0.86, 1]], R: [[0, 0.14], [0.74, 0.84], [0.94, 1]] }, expr: [[0, "focused"], [0.2, "shout"], [0.55, "grim"], [0.86, "focused"]],
+  hands: [[0, "open"], [0.16, "grab"], [0.48, "flat"], [0.76, "open"]],
+  grips: [
+    { limb: "handL", u: [0.20, 0.62], on: "top", d: 0.12, hand: "flat", lean: 0.3 },
+    { limb: "handR", u: [0.20, 0.60], on: "top", d: 0.12, hand: "flat", lean: 0.3 },
+    { limb: "footR", u: [0.28, 0.44], on: "face", d: -0.06 },
+    { limb: "footL", u: [0.36, 0.52], on: "face", d: -0.06 },
+    { limb: "footR", u: [0.52, 0.64], on: "face", d: -0.06 },
+  ],
+  events: [{ u: 0.14, name: "leap" }, { u: 0.2, name: "grab" }, { u: 0.28, name: "wall_R" }, { u: 0.74, name: "step_R" }],
+  sample: wallClimbS,
+});
+
+// ---------------------------------------------------------------------------
+// ROPE CLIMB: hand-over-hand climb up & controlled descent down a vertical rope
+// ---------------------------------------------------------------------------
+const ROPE_Z = 0.36, ROPE_C = 0.56, ROPE_H0 = 1.00;
+function climbRopeS(u) {
+  const w = Math.sin(2 * Math.PI * u);
+  return {
+    pose: {
+      pelvisPos: [0.015 * w, 0.78 + 0.02 * Math.cos(4 * Math.PI * u), -0.08],
+      pelvisRot: [0.1, 0.04 * w, 0.03 * w],
+      lowSpineRot: [0.06, -0.04 * w, 0], upChestRot: [0.06, -0.06 * w, 0],
+      headRot: [-0.34, 0.03 * w, 0], wristL: [0.2, 0, -0.2], wristR: [0.2, 0, 0.2],
+    },
+    feet: {
+      L: { p: [0.05, ladY(u, 0.5, 0.8, AH + 0.12), ROPE_Z - 0.04 + ladDz(u, 0.5, 0.8, 0.08)], pole: [0.45, 0, 1] },
+      R: { p: [-0.05, ladY(u, 0, 0.3, AH + 0.12), ROPE_Z - 0.04 + ladDz(u, 0, 0.3, 0.08)], pole: [-0.45, 0, 1] },
+    },
+    hands: {
+      L: { p: [0.02, ladY(u, 0.15, 0.42, ROPE_H0), ROPE_Z + ladDz(u, 0.15, 0.42, 0.05)], pole: [0.7, -0.3, -0.3] },
+      R: { p: [-0.02, ladY(u, 0.65, 0.92, ROPE_H0 + ROPE_C * 0.5), ROPE_Z + ladDz(u, 0.65, 0.92, 0.05)], pole: [-0.7, -0.3, -0.3] },
+    },
+  };
+}
+const climbRope = bakeIK({
+  name: "climb_rope", label: "Leo dây thừng lên (tay kéo luân phiên, chân kẹp dây)", kind: "cycle", dur: 1.45, stride: 1, n: 24,
+  climb: { rise: ROPE_C, rope: true, top: 5 }, ladderZ: ROPE_Z, contacts: { L: [], R: [] }, expr: "grim", hands: "grip",
+  events: [{ u: 0.15, name: "grab_L" }, { u: 0.65, name: "grab_R" }],
+  grips: [
+    { limb: "handL", u: [0.42, 1.15], on: "rope", lean: 0 },
+    { limb: "handR", u: [0.92, 1.65], on: "rope", lean: 0 },
+  ],
+  sample: climbRopeS,
+});
+const climbRopeDown = bakeIK({
+  name: "climb_rope_down", label: "Tụt / leo xuống theo dây thừng", kind: "cycle", dur: 1.4, stride: 1, n: 24,
+  climb: { rise: -ROPE_C, dir: -1, rope: true, top: 5 }, ladderZ: ROPE_Z, contacts: { L: [], R: [] }, expr: "focused", hands: "grip",
+  events: [{ u: 0.2, name: "grab_L" }, { u: 0.7, name: "grab_R" }],
+  grips: [
+    { limb: "handL", u: [0.85, 1.58], on: "rope", lean: 0 },
+    { limb: "handR", u: [0.35, 1.08], on: "rope", lean: 0 },
+  ],
+  sample: (u) => {
+    const S = climbRopeS(1 - u);
+    S.pose.headRot = [0.12, S.pose.headRot[1], S.pose.headRot[2]];
+    return S;
+  },
+});
+const ROPE_ON_Z = 0.14;
+const ROPE_ON_ROOT = [{ u: 0.1, z: 0 }, { u: 0.65, z: ROPE_ON_Z, ease: "inOut" }];
+const ropeOn = bakeIK({
+  name: "rope_on", label: "Nắm dây thừng, kẹp chân bắt đầu leo", kind: "oneshot", dur: 1.15, n: 24,
+  root: ROPE_ON_ROOT, ladderZ: ROPE_Z + ROPE_ON_Z, rope: true, contacts: { L: [[0, 0.45]], R: [[0, 0.25]] },
+  expr: "focused", hands: [[0, "open"], [0.32, "grip"]],
+  grips: [{ limb: "handR", u: [0.35, 1], on: "rope", lean: 0 }, { limb: "handL", u: [0.5, 1], on: "rope", lean: 0 }],
+  events: [{ u: 0.35, name: "grab" }],
+  sample: (u) => {
+    const r = rootAtU(ROPE_ON_ROOT, u), E = climbRopeS(0), inC = (p) => [p[0], p[1], p[2] + ROPE_ON_Z], k = sm(u, 0.05, 0.95);
+    const pose = {};
+    for (const ch of ["pelvisRot", "lowSpineRot", "upChestRot", "headRot"]) pose[ch] = mix(STAND_T[ch], E.pose[ch], k);
+    pose.pelvisPos = toFig(mix(HS.pelvisPos, inC(E.pose.pelvisPos), k), r);
+    pose.wristL = mix([0, 0, 0], E.pose.wristL, sm(u, 0.3, 0.6));
+    pose.wristR = mix([0, 0, 0], E.pose.wristR, sm(u, 0.2, 0.45));
+    const fR = limb([{ a: 0, b: 0.25, p: SF.anR }, { a: 0.72, b: 1, p: inC(E.feet.R.p), lift: 0.08 }], u);
+    const fL = limb([{ a: 0, b: 0.45, p: SF.anL }, { a: 0.9, b: 1, p: inC(E.feet.L.p), lift: 0.08 }], u);
+    const hR = limb([{ a: 0, b: 0.06, p: SF.haR }, { a: 0.35, b: 1, p: inC(E.hands.R.p), back: 0.05 }], u);
+    const hL = limb([{ a: 0, b: 0.2, p: SF.haL }, { a: 0.5, b: 1, p: inC(E.hands.L.p), back: 0.05 }], u);
+    return { pose, feet: { L: { p: toFig(fL, r), pole: [0.45, 0, 1] }, R: { p: toFig(fR, r), pole: [-0.45, 0, 1] } }, hands: { L: { p: toFig(hL, r), pole: [0.7, -0.3, -0.3] }, R: { p: toFig(hR, r), pole: [-0.7, -0.3, -0.3] } } };
+  },
+});
+const ROPE_OFF_ROOT = [{ u: 0.5, z: 0 }, { u: 0.95, z: ROPE_Z + 0.5, ease: "inOut" }];
+const ROPE_OFF_Y = [[0.05, 0], [0.45, 0.55], [0.78, 1]];
+const ropeOff = bakeIK({
+  name: "rope_off", label: "Lên tới đầu dây → trèo lên gờ / mái", kind: "oneshot", dur: 1.9, n: 38,
+  root: ROPE_OFF_ROOT, rootY: ROPE_OFF_Y, ladderZ: ROPE_Z, rope: true, contacts: { L: [[0.82, 1]], R: [[0.94, 1]] },
+  expr: [[0, "grim"], [0.8, "focused"]], hands: [[0, "grip"], [0.45, "flat"], [0.9, "open"]],
+  grips: [{ limb: "handL", u: [0, 0.3], on: "rope", lean: 0 }, { limb: "handR", u: [0.42, 0.7], on: "ledge", hand: "flat" }, { limb: "handL", u: [0.44, 0.7], on: "ledge", hand: "flat" }],
+  events: [{ u: 0.78, name: "step_L" }, { u: 0.94, name: "step_R" }],
+  sample: (u) => {
+    const H = 1.2, r = rootAtU(ROPE_OFF_ROOT, u, ROPE_OFF_Y, H), E = climbRopeS(0), fin = (p) => [p[0], p[1] + H, p[2] + ROPE_Z + 0.5];
+    const fR = limb([{ a: 0, b: 0.25, p: E.feet.R.p }, { a: 0.94, b: 1, p: fin(SF.anR), via: [-0.14, H + 0.22, ROPE_Z] }], u);
+    const fL = limb([{ a: 0, b: 0.35, p: E.feet.L.p }, { a: 0.78, b: 1, p: fin(SF.anL), via: [0.14, H + 0.24, ROPE_Z] }], u);
+    const hL = limb([{ a: 0, b: 0.28, p: E.hands.L.p }, { a: 0.44, b: 0.7, p: [0.22, H + D.handR, ROPE_Z + 0.2], lift: 0.1 }, { a: 0.98, b: 1, p: fin(SF.haL) }], u);
+    const hR = limb([{ a: 0, b: 0.24, p: E.hands.R.p }, { a: 0.42, b: 0.7, p: [-0.22, H + D.handR, ROPE_Z + 0.2], lift: 0.1 }, { a: 0.98, b: 1, p: fin(SF.haR) }], u);
+    const pel = path([[0, E.pose.pelvisPos], [0.42, [0, H + 0.08, 0.06]], [0.68, [0, H + 0.58, ROPE_Z + 0.26]], [1, fin(HS.pelvisPos)]], u);
+    const bend = path([[0, [0.1]], [0.55, [0.55]], [0.82, [0.25]], [1, [0]]], u)[0];
+    return {
+      pose: { pelvisPos: toFig(pel, r), pelvisRot: [0.1 + bend * 0.45, 0, 0], lowSpineRot: [0.06 + bend * 0.35, 0, 0], upChestRot: [0.05 + bend * 0.2, 0, 0], headRot: [-0.3 - bend * 0.35 + 0.3 * sm(u, 0.8, 1), 0, 0], wristL: [0, 0, 0], wristR: [0, 0, 0] },
+      feet: { L: { p: toFig(fL, r), pole: [0.3, 0, 1] }, R: { p: toFig(fR, r), pole: [-0.3, 0, 1] } },
+      hands: { L: { p: toFig(hL, r), pole: [0.8, -0.3, -0.3] }, R: { p: toFig(hR, r), pole: [-0.8, -0.3, -0.3] } },
+    };
+  },
+});
+const ROPE_DOWN_OFF_ROOT = [{ u: 0.35, z: 0 }, { u: 0.9, z: -ROPE_ON_Z, ease: "inOut" }];
+const ropeDownOff = bakeIK({
+  name: "rope_down_off", label: "Buông dây thừng tiếp đất ở chân dây", kind: "oneshot", dur: 1.15, n: 24,
+  root: ROPE_DOWN_OFF_ROOT, ladderZ: ROPE_Z, rope: true, climbDownOff: true, contacts: { L: [[0.55, 1]], R: [[0.75, 1]] },
+  expr: "focused", hands: [[0, "grip"], [0.55, "open"]],
+  grips: [{ limb: "handR", u: [0, 0.5], on: "rope", lean: 0 }, { limb: "handL", u: [0, 0.45], on: "rope", lean: 0 }],
+  events: [{ u: 0.55, name: "land" }],
+  sample: (u) => {
+    const v = 1 - u, r0 = rootAtU(ROPE_ON_ROOT, v), rNew = rootAtU(ROPE_DOWN_OFF_ROOT, u), E = climbRopeS(0), inC = (p) => [p[0], p[1], p[2] + ROPE_ON_Z], k = sm(u, 0.05, 0.95);
+    const dz = r0.z - (rNew.z + ROPE_ON_Z);
+    const pose = {};
+    for (const ch of ["pelvisRot", "lowSpineRot", "upChestRot", "headRot"]) pose[ch] = mix(E.pose[ch], STAND_T[ch], k);
+    pose.pelvisPos = toFig(mix(inC(E.pose.pelvisPos), HS.pelvisPos, k), r0);
+    pose.pelvisPos[2] += dz;
+    pose.wristL = mix(E.pose.wristL, [0, 0, 0], sm(u, 0.4, 0.7));
+    pose.wristR = mix(E.pose.wristR, [0, 0, 0], sm(u, 0.4, 0.7));
+    const fR = limb([{ a: 0, b: 0.2, p: inC(E.feet.R.p) }, { a: 0.75, b: 1, p: SF.anR, lift: 0.08 }], u);
+    const fL = limb([{ a: 0, b: 0.1, p: inC(E.feet.L.p) }, { a: 0.55, b: 1, p: SF.anL, lift: 0.08 }], u);
+    const hR = limb([{ a: 0, b: 0.5, p: inC(E.hands.R.p) }, { a: 0.94, b: 1, p: SF.haR, back: 0.05 }], u);
+    const hL = limb([{ a: 0, b: 0.45, p: inC(E.hands.L.p) }, { a: 0.94, b: 1, p: SF.haL, back: 0.05 }], u);
+    return { pose, feet: { L: { p: toFig(fL, r0), pole: [0.45, 0, 1] }, R: { p: toFig(fR, r0), pole: [-0.45, 0, 1] } }, hands: { L: { p: toFig(hL, r0), pole: [0.7, -0.3, -0.3] }, R: { p: toFig(hR, r0), pole: [-0.7, -0.3, -0.3] } } };
+  },
 });
 
 // ---------------------------------------------------------------------------
@@ -598,6 +910,39 @@ const stairsDown = bakeGait({
   pelvisH: 0.84, bob: 0.01, sway: 0.026, pelvisYaw: 0.06, pelvisRoll: 0.035, lean: -0.1, chestYaw: 0.05, headPitch: 0.2,
   armBias: 0.0, armSwing: 0.18, elbow: 0.38, elbowSwing: 0.15, armOut: 0.16, heelStrike: -0.08, toeOff: 0.3, heelOff: 0.78, swingPitch: 0.25,
 });
+// zombie on stairs (owner 2026-12-10: zombies can walk stairs up/down, NEVER climb ladders): hunched lurch, arms reaching out
+const zStairsUp = {
+  ...bakeGait({
+    name: "z_stairs_up", label: "Zombie bước lên cầu thang bộ", period: 1.12, stride: 0.56, duty: 0.64, stepH: 0.11, humpSkew: 0.6, stepW: 0.1, toeOut: 0.14,
+    pelvisH: 0.8, bob: 0.016, sway: 0.038, pelvisYaw: 0.08, pelvisRoll: 0.05, lean: 0.32, chestYaw: 0.08, headPitch: 0.08,
+    heelStrike: 0.05, toeOff: 0.4, heelOff: 0.72, expr: "dead_snarl", hands: "claw",
+    upper: (ph) => {
+      const s = Math.sin(2 * Math.PI * ph);
+      return {
+        shL: [-1.05 + 0.12 * s, 0.06, 0.18], elL: -0.45 + 0.08 * s,
+        shR: [-1.12 - 0.12 * s, -0.06, -0.18], elR: -0.42 - 0.08 * s,
+        headRot: [-0.08, 0.06 * s, 0.08 * Math.cos(2 * Math.PI * ph)],
+      };
+    },
+  }),
+  family: "zombie",
+};
+const zStairsDown = {
+  ...bakeGait({
+    name: "z_stairs_down", label: "Zombie bước xuống cầu thang bộ", period: 0.98, stride: 0.56, duty: 0.62, stepH: 0.06, humpSkew: 0.4, stepW: 0.105, toeOut: 0.15,
+    pelvisH: 0.82, bob: 0.014, sway: 0.04, pelvisYaw: 0.07, pelvisRoll: 0.05, lean: 0.04, chestYaw: 0.07, headPitch: 0.22,
+    heelStrike: -0.06, toeOff: 0.3, heelOff: 0.78, swingPitch: 0.22, expr: "dead_snarl", hands: "claw",
+    upper: (ph) => {
+      const s = Math.sin(2 * Math.PI * ph);
+      return {
+        shL: [-0.92 + 0.14 * s, 0.05, 0.2], elL: -0.5 + 0.08 * s,
+        shR: [-0.98 - 0.14 * s, -0.05, -0.2], elR: -0.46 - 0.08 * s,
+        headRot: [0.1, 0.06 * s, 0.07 * Math.cos(2 * Math.PI * ph)],
+      };
+    },
+  }),
+  family: "zombie",
+};
 
 // ---------------------------------------------------------------------------
 // CRAWL (the living: careful, the head up looking where it goes)
@@ -771,8 +1116,19 @@ const swim = bakeIK({
 });
 
 export const MOVING_CLIPS = [
-  jumpAcross, jumpUp, jumpDown, land, vault, ladderOn, climbLadder, ladderOff, climbFence,
-  stairsUp, stairsDown, crawlHK, crawlBelly, balanceWalk, wade, swim,
+  jumpAcross, jumpUp, jumpDown, land, vault, vaultLeft, mantle, wallClimb,
+  ladderOn, climbLadder, ladderOff, ladderDownOn, climbLadderDown, ladderDownOff,
+  ropeOn, climbRope, climbRopeDown, ropeOff, ropeDownOff,
+  climbFence, stairsUp, stairsDown, zStairsUp, zStairsDown, crawlHK, crawlBelly, balanceWalk, wade, swim,
 ];
 /** Numbers a stage needs to put the props where the clips expect them (figure units x the actor's dims.scale). */
-export const MOVING_PROPS = { ladder: { z: LZ, onZ: LZ + ON_RZ, gap: GAP, offRungs: 5 }, fence: { z: FZ, top: FTOP }, vault: { z: VZ, top: VTOP, depth: 0.25 }, jumpUp: { front: 0.45, height: JU_H }, swim: { floatY: 0.33 } };
+export const MOVING_PROPS = {
+  ladder: { z: LZ, onZ: LZ + ON_RZ, gap: GAP, offRungs: 5 },
+  rope: { z: ROPE_Z, onZ: ROPE_Z + ROPE_ON_Z },
+  fence: { z: FZ, top: FTOP },
+  vault: { z: VZ, top: VTOP, depth: 0.25 },
+  mantle: { z: MZ, top: MH },
+  wallClimb: { z: WZ, top: WH },
+  jumpUp: { front: 0.45, height: JU_H },
+  swim: { floatY: 0.33 },
+};

@@ -18,7 +18,7 @@ import { createHeroHighlight } from "./hero.js";
 import { preloadRigAssets, rigAssetsFor } from "./assets.js";
 import { createPrefabContext, buildWorldPrefabs } from "./prefabs.js";
 import { createCutter, shotFov } from "./cutaway.js";
-import { isKitShot, resolveKitCamera, cameraSamples, tableAt, cityBlocker, avoidCity } from "./camera-kit.js";
+import { isKitShot, resolveKitCamera, cameraSamples, tableAt, cityBlocker, avoidCity, treesInView } from "./camera-kit.js";
 import { createFxSystem } from "./fx.js";
 import { createFxScene } from "./fx-scene.js";
 import { createLookController, warpStageTime } from "./looks.js";
@@ -55,6 +55,11 @@ import { createSevers } from "./sever.js";
 import { createSquash } from "./squash.js";
 import { createImpales } from "./impale.js";
 import { createShocks } from "./shock.js";
+import { createHeadSmash } from "./headsmash.js";
+import { createCuts } from "./cut.js";
+import { createDrowns } from "./drown.js";
+import { createMachines } from "./machine.js";
+import { createFreezes } from "./freeze.js";
 import { createVehicle, applyVehicle } from "./motion-vehicle.js";
 import { createBikeDecor } from "./bike-decor.js";
 import { createPairProps } from "./props-pair.js"; // (wave 4: a stretcher / crate / beam carried by two — scene.pairProps)
@@ -277,7 +282,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       // W6: the land round the scene origin is levelled (stage r0, eased out to r1) and sits at y = 0; the city rises and falls round it
       stage: { at: [ox, oz], r0: world.city.stage?.r0 ?? 60, r1: world.city.stage?.r1 ?? 160 },
       massGlow: !!world.sky && disasterCfg?.blackout !== true,   // sky.js lights the stand-ins' windows at night (suppressed under full blackout)
-      terrainShade: world.city.terrainShade === false ? false : (world.city.shade || true),   // land shadows at any hour + rock (owner 2026-12-10)
+      terrainShade: world.city.terrainShade !== false, terrainFile: world.city.shade || null, landTrees: world.city.landTrees !== false, landRocks: world.city.landRocks !== false, waterReflect: world.city.waterReflect !== false,   // land shadows + erosion file   // land shadows at any hour + rock (owner 2026-12-10)
       look: world.city.look ?? "painted",   // the painted ground + tree crowns (owner 2026-12-10, docs/world-ground.md "Painted look"); "flat" = the old look
       disaster: world.city.disaster || null,
       ...(world.city.horizon !== undefined ? { horizon: world.city.horizon } : {}) });
@@ -310,9 +315,17 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     figures.set(id, fig);
   }
 
-  // motion core: a long gun from cast.json (`longGun`), and a compiled motion track for every actor whose
+  // motion core: a long / heavy gun from cast.json (`longGun` / `heavyGun`), and a compiled motion track for every actor whose
   // scene entry has a `motion` block. Actors without one run the eval* actions below, untouched.
-  for (const [id, cfg] of castEntries) if (cfg.longGun && figures.get(id)) attachLongGun(figures.get(id), cfg.longGun);
+  for (const [id, cfg] of castEntries) {
+    const fig = figures.get(id);
+    if (!fig || (!cfg.longGun && !cfg.heavyGun && !cfg.crossbow)) continue;
+    const gunCfg = cfg.crossbow ? { kind: "crossbow", ...(cfg.crossbow === true ? {} : cfg.crossbow) }
+      : cfg.heavyGun ? { ...(cfg.heavyGun === true ? {} : cfg.heavyGun), kind: "heavy" }
+      : cfg.gun === "heavy" && !(typeof cfg.longGun === "object" && cfg.longGun.kind) ? { ...(cfg.longGun === true ? {} : cfg.longGun), kind: "heavy" }
+      : cfg.longGun;
+    attachLongGun(fig, gunCfg);
+  }
   for (const [id, cfg] of castEntries) if (cfg.melee && figures.get(id)) attachMelee(figures.get(id), cfg.melee);
   for (const [id, cfg] of castEntries) {
     const fig = figures.get(id);
@@ -328,17 +341,27 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       attachHoseNozzle(fig);
     }
   }
-  // City Kit items in the hands (W7, docs/world-loader.md, opt-in): cast `items: [{ id, params, hand, grip, roll, hang, light, screen }]`
+  // City Kit items (W7, docs/world-loader.md, opt-in):
+  //   - cast `items: [{ id, params, pose, hand, grip, roll, hang, aim, light, screen, twoHand, joints }]`
+  //   - scene `items: [{ id, name, params, pose, attach: [{ t, mode, ... }], joints, light, screen }]`
   let itemsApi = null;
+  let sceneItems = null;
   const itemScreens = [];
-  if (castEntries.some(([, cfg]) => cfg.items?.length)) {
+  const hasCastItems = castEntries.some(([, cfg]) => cfg.items?.length);
+  const hasSceneItems = (sceneSpec.items || []).length > 0;
+  if (hasCastItems || hasSceneItems) {
     itemsApi = await import("./items.js");
     const itemKit = await itemsApi.loadItemKit(new URL("../../atlas/kit/", import.meta.url).href);
     for (const [id, cfg] of castEntries) {
       const fig = figures.get(id); if (!fig) continue;
       (cfg.items || []).forEach((it, idx) => {
         const item = itemsApi.makeItem(itemKit, it.id, { params: it.params || {}, pose: it.pose || {}, toonGrad });
-        itemsApi.holdItem(fig, item, { hand: it.hand || "R", grip: it.grip || null, roll: it.roll || 0, hang: it.hang ?? null, aim: !!it.aim, aimPitch: it.aimPitch ?? 12, shape: it.shape ?? "grip" });
+        itemsApi.holdItem(fig, item, {
+          hand: it.hand || "R", grip: it.grip || null, roll: it.roll || 0,
+          hang: it.hang ?? null, aim: !!it.aim, aimPitch: it.aimPitch ?? 12, shape: it.shape ?? "grip",
+          twoHand: it.twoHand, supportGrip: it.supportGrip, supportShape: it.supportShape,
+          supportRoll: it.supportRoll ?? 0, respectPalm: it.respectPalm, joints: it.joints,
+        });
         if (it.light || it.params?.on) itemsApi.itemLight(item, { noInk: excludeFromOutline, ...(typeof it.light === "object" ? it.light : {}) });
         const sceneScr = (sceneSpec.screens || []).find((s) => s.actor === id && (s.itemIndex == null || s.itemIndex === idx))?.show;
         const scrSpec = it.screen || sceneScr;
@@ -346,6 +369,13 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
           const scr = itemsApi.attachItemScreen(item, scrSpec, { excludeFromOutline });
           if (scr) itemScreens.push(scr);
         }
+      });
+    }
+    if (hasSceneItems) {
+      sceneItems = itemsApi.createSceneItems({
+        sceneSpec, figures, prefabsById,
+        heroActorId: world?.hero?.actor || null,
+        toonGrad, excludeFromOutline, scene, itemKit,
       });
     }
   }
@@ -370,7 +400,12 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     }
     const seg = sp?.tracks?.[0];
     return seg?.pos ? { x: seg.pos[0], z: seg.pos[1] } : null;
-  }, world);
+  }, world, (id) => {
+    if (!city) return null;
+    const mode = groundModeOf(sceneSpec.actors?.[id] || {});
+    if (mode !== "follow" && mode !== "under") return null;
+    return (x, z) => groundYAt(mode, x, z);
+  });
   for (const tr of motionTracks.values()) tr.unholsterAt = firstEvent(tr, "unholster");
   // dialogue (scene.speech, speech.js, owner 2026-12-10): mouths from the voice + the speaker turns to the listener
   const speech = compileSpeech(sceneSpec, new Set(figures.keys()));
@@ -400,8 +435,18 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   }
   // limbs a heavy round takes off (ballistics.js -> track.severs): null when no track has one — nothing is built
   const severs = createSevers(scene, figures, motionTracks, excludeFromOutline);
+  // bodies cut in half at the waist (cut.js -> track.cuts): the lower half a piece of its own, the upper half the figure
+  const cuts = createCuts(scene, figures, motionTracks, excludeFromOutline);
+  // drowning (drown.js -> track.drowns): the splashes, rings on the water and bubbles
+  const drowns = createDrowns(scene, motionTracks, excludeFromOutline);
+  // machines that catch people (machine.js: sceneSpec.machines, jammed by track.caught)
+  const machines = createMachines(scene, sceneSpec, motionTracks, toonGrad, excludeFromOutline);
+  // frozen (freeze.js -> track.freeze): the frost, the topple, the shatter (its clock: frozenT, below)
+  const freezes = createFreezes(scene, figures, motionTracks, toonGrad, excludeFromOutline);
   // bodies pressed flat (squash.js -> track.flats: crushed by a collapse / run over): null when none is
   const squash = createSquash(figures, motionTracks);
+  // heads smashed flat (headsmash.js -> track.heads: a stomp, a sledgehammer, a dropped brick): null when none is
+  const headSmash = createHeadSmash(scene, figures, motionTracks, toonGrad);
   // shafts that go in and stay (impale.js -> track.impales: arrows, spears, stakes …): null when none is
   const impales = await createImpales({ scene, figures, tracks: motionTracks, toonGrad });
   // electric arcs on a body (shock.js -> track.shocks): null when nobody is electrocuted
@@ -715,7 +760,9 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       }
       fig.setHands(fig.melee ? { ...(typeof res.hands === "string" ? { L: res.hands } : res.hands || {}), R: "grip" } : res.hands ?? undefined, settle);
     }
-    if (res.expr) fig.setExpr(!fig.isZombie && BLINKABLE.has(res.expr) && evalEyeBlink(t, track.seed) ? "blink" : res.expr);
+    // (frozen, freeze.js: no blink from the frost to the thaw)
+    const iced = track.freeze && t > track.freeze.t0 && !(t > (track.freeze.thaw ?? Infinity));
+    if (res.expr) fig.setExpr(!fig.isZombie && !iced && BLINKABLE.has(res.expr) && evalEyeBlink(t, track.seed) ? "blink" : res.expr);
     evalActorExpression(fig, spec, t); // an explicit exprTracks entry still wins
     _posSnapshot.set(id, { x: res.root.x, y: 0, z: res.root.z });
   }
@@ -730,7 +777,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
         {
           dims: dimsFromFig(fig), duration: Math.min(seg.t1, sceneSpec.duration ?? seg.t1),
           shots: shotEvents.filter((e) => e.actor === id).map((e) => e.t),
-          weapon: cfg.longGun ? "longgun" : cfg.pistol ? "pistol" : null, zombie: !!cfg.zombie, seed: seg.seed ?? 0,
+          weapon: (cfg.longGun || cfg.heavyGun) ? "longgun" : cfg.pistol ? "pistol" : null, zombie: !!cfg.zombie, seed: seg.seed ?? 0,
           actorPos: (other) => _posSnapshot.get(other) || null,
         }
       );
@@ -810,7 +857,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       const mt = motionTracks.get(id);
       if (mt) {
         const r = rootAt(mt, t);
-        _posSnapshot.set(id, { x: r.x, y: 0, z: r.z });
+        _posSnapshot.set(id, { x: r.x, y: r.y || 0, z: r.z });
       }
     }
 
@@ -823,6 +870,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
 
       const motionTrack = motionTracks.get(id);
       if (motionTrack) {
+        // (a frozen actor runs on its own clock — evalTrack reads it so: it slows to a stop and holds; freeze.js)
         applyMotion(id, spec, fig, motionTrack, evalTrack(motionTrack, t), t);
         continue;
       }
@@ -906,6 +954,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     for (const [id, spec] of Object.entries(actorSpecs)) {
       const fig = figures.get(id), mode = fig && fig.root.visible ? groundModeOf(spec) : null;
       if (mode !== "follow" && mode !== "under") continue;
+      if (motionTracks.get(id)?.handlesCityGround) continue;
       const off = groundYAt(mode, fig.root.position.x, fig.root.position.z);
       fig.root.position.y += off; groundOffset.set(id, off);
       const snap = _posSnapshot.get(id); if (snap) snap.y = off;
@@ -924,6 +973,63 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
         bodyRadius: c.bodyRadius ?? 0.24,
       });
     }
+
+    // Fifth pass: City Kit prop lifecycle, item joints, hanging/aim alignment, and two-hand IK onto grip_l/grip_r
+    if (itemsApi) {
+      const ikSuppressed = new Map();
+      for (const ik of sceneSpec.ik || []) {
+        if (t < ik.t0 || t >= ik.t1 || !ik.actor || !ik.side) continue;
+        if (!ikSuppressed.has(ik.actor)) ikSuppressed.set(ik.actor, new Set());
+        ikSuppressed.get(ik.actor).add(ik.side);
+      }
+      for (const fig of figures.values()) itemsApi.updateHeld(fig, t);
+      if (sceneItems) sceneItems.update(t);
+
+      const occupiedHands = new Map();
+      const markHand = (id, side) => {
+        if (!id || !side) return;
+        if (!occupiedHands.has(id)) occupiedHands.set(id, new Set());
+        occupiedHands.get(id).add(side);
+      };
+      for (const [id, fig] of figures) {
+        if (!fig?.root?.visible) continue;
+        if (fig.shieldGroup?.visible) markHand(id, "L");
+        if (fig.pistolGroup?.visible && fig.pistolGroup.parent === fig.handR) markHand(id, "R");
+        for (const h of fig.heldItems || []) if (h.visible && h.userData.hand) markHand(id, h.userData.hand);
+      }
+      if (sceneItems) {
+        for (const e of sceneItems.entries) {
+          if (e.wrapper.visible && e.active?.mode === "hand" && e.active.actor) markHand(e.active.actor, e.active.hand || "R");
+        }
+      }
+
+      for (const [id, fig] of figures) {
+        if (!fig?.root?.visible) continue;
+        for (const h of fig.heldItems || []) {
+          const item = h.userData.item;
+          const opts = h.userData.opts || {};
+          if (!item || !h.visible) continue;
+          const mainHand = h.userData.hand || "R";
+          const supportHand = mainHand === "L" ? "R" : "L";
+          const thSpec = opts.twoHand;
+          const thW = thSpec === false ? 0
+            : thSpec === true ? 1
+            : (thSpec != null ? itemsApi.evalKeys(thSpec, t, 0) : (itemsApi.isAutoTwoHandItem(item, !!h.userData.aim) ? 1 : 0));
+          if (thW <= 0.001) continue;
+          if (occupiedHands.get(id)?.has(supportHand)) continue;
+          if (ikSuppressed.get(id)?.has(supportHand)) continue;
+          itemsApi.solveTwoHandItemIK(fig, item, {
+            mainHand,
+            weight: thW,
+            supportGrip: opts.supportGrip,
+            supportShape: opts.supportShape,
+            supportRoll: opts.supportRoll ?? 0,
+            respectPalm: opts.respectPalm,
+          });
+        }
+      }
+      if (sceneItems) sceneItems.applyTwoHandAndHands(t, occupiedHands, ikSuppressed);
+    }
   }
 
   // Bake each gunshot's exact muzzle world position at ev.t so shells/smoke work on arbitrary seeking!
@@ -932,10 +1038,19 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     for (const inst of prefabInstances) inst.update?.(ev.t);
     evaluateAllActors(ev.t);
     const shooter = figures.get(ev.actor);
+    const namedKitItem = ev.item && sceneItems ? sceneItems.getItemByName(ev.item) : null;
+    const heldKitItem = namedKitItem
+      || sceneItems?.getActiveItemForActor(ev.actor, "muzzle")
+      || (shooter?.heldItems || []).map((h) => h.userData?.item).find((it) => it?.anchor?.("muzzle"))
+      || null;
     if (shooter?.muzzleNode) {
       shooter.root.updateMatrixWorld(true);
       const baked = new THREE.Vector3();
       shooter.muzzleNode.getWorldPosition(baked);
+      ev.muzzle = baked;
+    } else if (heldKitItem && itemsApi) {
+      const baked = new THREE.Vector3();
+      itemsApi.getAnchorWorld(heldKitItem, "muzzle", baked);
       ev.muzzle = baked;
     }
   }
@@ -980,6 +1095,22 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       else if (!r.clear) cityCam.push({ shot: i, clear: false });
     });
     if (cityCam.length && typeof console !== "undefined") console.info("[H3 city camera]", JSON.stringify(cityCam));
+  }
+
+  // street trees in the camera's way (camera-kit.js treesInView, docs/world-ground.md "Trees out of the camera's way",
+  // 2026-12-10): a tree cutting a sight line to a subject, filling the lens or round the camera is left out for the WHOLE
+  // scene (never popping between shots). world.city.clearTrees: false = keep every tree; a shot's `trees: "keep"` = not
+  // counted. After the camera moves above, so the final set-ups decide.
+  const cityTrees = [];
+  if (city && world.city.clearTrees !== false && sceneSpec.camera?.shots?.length) {
+    const [ox, oz] = world.city.origin || [0, 0], sy = city.stageY;
+    const trees = city.treesNear(ox, oz, world.city.treeReach ?? 450).map((t) => ({ ...t, x: t.x - ox, z: t.z - oz, y: t.y - sy, foot: t.foot ? [t.foot[0] - ox, t.foot[1] - oz] : null }));
+    const r = treesInView(sceneSpec.camera.shots, kitAt || (() => null), defaultFov, trees);
+    if (r.ids.size) {
+      city.dropItems([...r.ids]);
+      for (const id of r.ids) { const t = trees.find((q) => q.id === id); cityTrees.push({ tree: id, why: r.why.get(id), shots: r.shots.get(id), at: [+t.x.toFixed(1), +t.z.toFixed(1)] }); }
+      if (typeof console !== "undefined") console.info("[H3 city trees]", JSON.stringify({ left_out: cityTrees.length, of: trees.length, trees: cityTrees }));
+    }
   }
 
   // cutaway (cutaway.js, opt-in per camera shot: `cut`): the walls between the camera and the filmed room are hidden
@@ -1070,11 +1201,16 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
 
     evaluateAllActors(t);
     severs?.apply(t);
+    cuts?.apply(t);
+    drowns?.apply(t);
+    machines?.apply(t);
+    freezes?.apply(t);
     squash?.apply(t);
+    headSmash?.apply(t);
     impales?.apply(t);
     shocks?.apply(t);
     pairProps?.apply(t);
-    if (itemsApi) for (const fig of figures.values()) itemsApi.updateHeld(fig);
+    if (itemsApi) for (const fig of figures.values()) itemsApi.updateHeld(fig, t);
     for (const scr of itemScreens) scr.update(t);
 
     const activeGunFig = figures.get(sceneSpec.primaryShooter || "you");
@@ -1114,6 +1250,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
 
   return {
     duration: sceneSpec.duration ?? 72.25,
+    cityTrees,   // trees left out of the camera's way (gates / reports)
     renderAt,
     dispose() {
       lookCtrl.dispose();

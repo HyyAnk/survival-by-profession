@@ -88,10 +88,11 @@ const POINT = (F, name) => {
 };
 
 function norm(r) {
+  const t1 = r.t1 ?? 9999;
   return {
-    ...r, joint: r.joint ?? "chest", point: r.point ?? "pelvis", offset: r.offset ?? (r.vehicle && r.point !== "root" ? SEAT_OFFSET : [0, 0, 0]),
+    ...r, t1, joint: r.joint ?? "chest", point: r.point ?? "pelvis", offset: r.offset ?? (r.vehicle && r.point !== "root" ? SEAT_OFFSET : [0, 0, 0]),
     frame: r.frame ?? (r.joint === "hands" ? "root" : "joint"), yaw: r.yaw ?? 0, at: r.at ?? [0, 0],
-    fade: r.fade ?? 0.4, fadeOut: r.fadeOut ?? 0.3, mid: (r.t0 + r.t1) / 2,
+    fade: r.fade ?? (r.vehicle && r.t0 === 0 ? 0 : 0.4), fadeOut: r.t1 == null ? 0 : (r.fadeOut ?? 0.3), mid: (r.t0 + t1) / 2,
   };
 }
 const weightAt = (e, t) => {
@@ -186,7 +187,7 @@ export function settleRides(tracks, relock, downSpans = null, vehicles = null) {
   for (const [id, tr] of tracks) {
     const spec = (tr.spec && tr.spec.ride) || [];
     const vOf = (r) => (r.vehicle && vehicles ? vehicles.get(r.vehicle) : null);
-    const list = spec.filter((r) => r && r.t1 > r.t0 && (vOf(r) || (r.on && r.on !== id && tracks.has(r.on)))).map(norm).sort((a, b) => (a.layer ?? 0) - (b.layer ?? 0) || a.t0 - b.t0);
+    const list = spec.filter(Boolean).map(norm).filter((r) => r.t1 > r.t0 && (vOf(r) || (r.on && r.on !== id && tracks.has(r.on)))).sort((a, b) => (a.layer ?? 0) - (b.layer ?? 0) || a.t0 - b.t0);
     // (`layer`: drawn over the lower layers whatever its start — wave 6b-2: a seat ride over the floor ride of a climb)
     if (!list.length) continue;
     const R = { list, rx: tr.rx.slice(), rz: tr.rz.slice(), ryaw: tr.ryaw.slice(), deltas: [] };
