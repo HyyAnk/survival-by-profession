@@ -238,6 +238,9 @@ follow the H2 runbook above. The script rules every planner needs stay here:
 - Build only from the locked `<ID>_script_final.md` (never a draft Google Doc); the local `source/` copy is the input.
 - **Dialogue lines** (owner 2026-12-10): `NAME (how, to X): "…"` on its own line = that character's voice (`dialogue-voices.mjs`, run by
   `run.mjs voice`, fills `direction.json`; hand-tuned entries without `auto` are kept). Script-agent rule: `docs/script-agent-dialogue-prompt.md`.
+- **Places + needs** (owner 2026-12-10): `home_city`, `building_map[].site` (atlas id) or `new: { type, city, near }`, `needs: [{ kind, what }]` —
+  checked by ingest (`lib/atlas-sites.mjs`, only once a script uses them) → `episode.json → atlas`; `node pipeline/script-needs.mjs <ep>` after locking.
+  Rule: `docs/script-agent-places-needs-prompt.md`. Ingest accepts `production_method: H3` (S0); `run.mjs` runs only status / voice for H3 so far.
 - **Scripts are written in the Script Room** `F:/1a Cursor Project/SBP Script Room` (owner 2026-12-10; Claude Code AND Antigravity;
   its own CLAUDE.md → `.agents/rules`, `rules/drive/` Drive copies, `rules/repo/` copies of this repo's script rules + ATLAS_BIBLE via
   `tools/sync-agents.mjs`, `tools/check.mjs` = this repo's parser + v6 counts). A parser change here changes what writers see there.

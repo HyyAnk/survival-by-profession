@@ -477,12 +477,12 @@ export function parseScript(md) {
   // story-id prefix (H2-E001 → H2); a mismatch is INVALID (ingest STOPs). Older scripts: `build: H1|H2`,
   // missing = H1 (scripts locked before the field existed).
   const rawBuild = front.production_method ?? front.build ?? front.method;
-  const idPrefix = String(front.episode_id || front.story_id || "").toUpperCase().match(/^(H[12])-/)?.[1] || null;
+  const idPrefix = String(front.episode_id || front.story_id || "").toUpperCase().match(/^(H[123])-/)?.[1] || null;
   let method = "H1";
   if (rawBuild == null) {
     if (idPrefix) method = `INVALID:(missing production_method; id says ${idPrefix})`;
     else warnings.push("No `build:` in the frontmatter — using H1 (image method). Add `build: H1` or `build: H2` to the script.");
-  } else if (/^h[12]$/i.test(String(rawBuild).trim())) method = String(rawBuild).trim().toUpperCase();
+  } else if (/^h[123]$/i.test(String(rawBuild).trim())) method = String(rawBuild).trim().toUpperCase();
   else method = `INVALID:${rawBuild}`;
   if (idPrefix && !method.startsWith("INVALID:") && method !== idPrefix) method = `INVALID:${rawBuild} (the id ${front.episode_id || front.story_id} says ${idPrefix})`;
 
@@ -573,7 +573,7 @@ export function parseScript(md) {
     }
     // H2 look rule (Writing Rules 5.9, Drive README 2026-10-17): at most three solid-colour items (helmet or hair, one
     // main garment, one signature item); never text, numbers, logos, badges, unit codes, stripes or small details
-    if (String(rawBuild).toUpperCase() === "H2") {
+    if (["H2", "H3"].includes(String(rawBuild).toUpperCase())) { // H3 (3-D) keeps the H2 look rule (docs/script-h3-bridge.md)
       const people = [["protagonist", front.protagonist], ["heroine", front.heroine], ...(front.supporting || []).map((s) => [s.name, s]), ...(front.extras || []).map((x) => [x.who, x])];
       for (const [who, p] of people) {
         if (!p?.look) continue;

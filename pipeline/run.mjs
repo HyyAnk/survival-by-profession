@@ -93,9 +93,14 @@ const dir = episodeDir(epArg);
 const METHOD = buildMethod(dir);
 // v5 ids carry the method ("H2-E001-1"): it must agree with the script's production_method and with the stage
 // (Drive README: never build an H1 script with the H2 pipeline or the reverse)
-const idMethod = String(readJson(path.join(dir, "episode.json"), {}).episode_id || "").match(/^(H[12])-/)?.[1];
+const idMethod = String(readJson(path.join(dir, "episode.json"), {}).episode_id || "").match(/^(H[123])-/)?.[1];
 if (idMethod && idMethod !== METHOD) {
   console.error(`STOP: the id says ${idMethod} but the episode's method is ${METHOD} — re-check the script's production_method.`);
+  process.exit(2);
+}
+// H3 (3-D, docs/script-h3-bridge.md S0): ingest + voice work; the 3-D build is not wired into run.mjs yet (pipeline/h3/*)
+if (METHOD === "H3" && !["status", "voice"].includes(stage)) {
+  console.error(`STOP: ${stage} is not wired for H3 episodes yet — only status and voice. The 3-D build: docs/h3-architecture.md.`);
   process.exit(2);
 }
 if (stage === "h1-inherit" && METHOD !== "H1") {
@@ -274,7 +279,7 @@ switch (stage) {
     // dialogue lines (NAME: "…", docs/script-agent-dialogue-prompt.md) → each speaker's voice in voice/direction.json
     sh("node", [P("dialogue-voices.mjs"), dir]);
     sh("python", [P("tts.py"), dir, ...extra]);
-    sh("node", [P("plan.mjs"), dir]);
+    if (METHOD !== "H3") sh("node", [P("plan.mjs"), dir]); // the H2/H1 shot plan; H3 builds its own scenes
     break;
   case "images": {
     if (METHOD === "H2") {

@@ -6,6 +6,10 @@ Ngày: 2026-12-10. Trạng thái: **ĐỀ XUẤT**, đang áp dụng dần. Đã
 - **Hệ thống video được ghi lên Drive** (bỏ luật "Drive chỉ đọc") — gói sản xuất ở `03_Production_Pack/` trên Drive
   (folder id `1VbLgE8aBgCJQTcmLnGZ5A7HjJ8ay_vt8`; hiện có `00_PACK_README.md`, `Rule_Dialogue_Lines.md`, `ATLAS_BIBLE.md`,
   `Script_H3_Bridge_Proposal.md` — làm mới bằng cách tải bản mới lên; connector không sửa được nội dung file chủ kênh tạo).
+- **S0 + Đ2 + Đ6** (chủ kênh "làm tiếp" 2026-12-10) — đã làm: ingest nhận `H3` (run.mjs mới chạy status / voice cho H3),
+  `home_city` + `building_map[].site | new` + `needs` kiểm bằng `pipeline/lib/atlas-sites.mjs` (ingest + `tools/check.mjs` phòng viết),
+  `pipeline/script-needs.mjs` tra cái đã có (atlas types, items.json, moves-roadmap); luật `docs/script-agent-places-needs-prompt.md`.
+  Chưa làm: `usage.json` featured khi khoá, `atlas-route.mjs`, Đ3–Đ5, S2–S4.
 
 Nguồn đã đọc: Drive `00_README.md` (22/11), `Writing Rules v6` (v6.3), tracker tab Venues; repo
 `docs/h3-architecture.md`, `docs/h3-slice-e046-p1.md`, `docs/world-atlas.md`, `channel/atlas/ATLAS_BIBLE.md`,
