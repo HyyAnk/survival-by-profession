@@ -31,6 +31,7 @@ import { vehicleGeo } from "./vehicle-geo.js";
 import * as THREE from "../vendor/three.module.js";
 import { vehicleFrame, vehicleLocalPoint, vehicleAt, setAutoJoint, TWO_WHEEL } from "./motion-vehicle.js";
 import { SEAT_OFFSET } from "./motion-carry.js";
+import { crashOf } from "./motion-bike.js";
 
 // how far ahead of the pelvis the feet are, sitting on the seat's edge (clips/vehicles.js SIT_EDGE: 0.39 × the body scale)
 const LEAD = 0.405;
@@ -56,6 +57,19 @@ export function expandBoards(m, id, vehicles, duration) {
   ].sort((a, b) => a.t - b.t);
   if (!events.length) return [];
   const warn = [];
+  // (wave 6c-2: a two-wheeler that crashes throws whoever is on it — a later alight / board of it is dropped)
+  const crashT = (vid) => { const v = vehicles.get(vid), c = v && crashOf(v); return c ? c.t : null; };
+  let onV = null;
+  for (let i = 0; i < events.length; i++) {
+    const ev = events[i], vid = ev.vehicle ?? onV, tc = vid != null ? crashT(vid) : null;
+    if (tc != null && ev.t > tc && (ev.kind === "alight" ? onV === vid : true)) {
+      warn.push(`[H3 motion] ${id}: ${ev.kind} of "${vid}" at ${ev.t}s comes after it crashed (${tc}s) — dropped`);
+      events.splice(i--, 1);
+      if (ev.kind === "alight") onV = null;
+      continue;
+    }
+    onV = ev.kind === "board" ? vid : null;
+  }
   m.segs = [...(m.segs || [])];
   m.ride = [...(m.ride || [])];
   m.reach = [...(m.reach || [])];
@@ -84,7 +98,7 @@ export function expandBoards(m, id, vehicles, duration) {
         open.bike.tOff = ev.t;
       }
       const r = climbEvent({ m, id, ev, vid, vs, g, door, D, kind: climb, open, duration, addDoor, warn });
-      if (ev.kind === "board" && r && r.bike) bikes.push(r.bike);
+      if (ev.kind === "board" && r && r.bike) bikes.push(r.bike), (r.bike.res = r);
       open = ev.kind === "board" ? r : null;
       continue;
     }
@@ -184,6 +198,7 @@ export function expandBoards(m, id, vehicles, duration) {
     m.reach.push({ t0: open.wheel, t1: duration + 60, limb: "handL", target: { vehicle: open.vehicle, point: "wheel_l" }, fade: 0.3, fadeOut: 0, hand: "grip", board: true });
     m.reach.push({ t0: open.wheel, t1: duration + 60, limb: "handR", target: { vehicle: open.vehicle, point: "wheel_r" }, fade: 0.3, fadeOut: 0, hand: "grip", board: true });
   }
+  for (const b of bikes) bikeThrown(m, id, b, vehicles.get(b.vehicle), duration);
   for (const b of bikes) bikeFeet(m, b, vehicles.get(b.vehicle), duration, addDoor);
   for (const [vs, joints] of doorKeys) {
     for (const [joint, keys] of Object.entries(joints)) {
@@ -210,29 +225,34 @@ function climbPlan(kind, vs, g, door, D, ev) {
     // astride a two-wheeler, from its left: the hands on the grips (a pillion: round the rider's waist, `hold: <actor>`),
     // the stand folded as it is pulled upright, the right leg swung over (the root goes across to under the seat), the
     // seat ride takes the pelvis down onto the seat
-    const B = BIKE_TIMES.bike_mount, seat = ev.seat ?? "seat_driver", pill = seat === "seat_pillion";
+    // (6c-2: `side: "right"` = from its right — the clip mirrored, the left leg goes over, the near hand is the right)
+    const B = BIKE_TIMES.bike_mount, seat = ev.seat ?? "seat_driver", pill = seat === "seat_pillion", right = ev.side === "right", sg = right ? -1 : 1;
     const sp = L3(seat);
     if (!sp) return { error: `vehicle has no "${seat}"` };
-    const mountW = worldXZ(vs, L3(pill ? "mount_pillion" : "mount_l"), ev.t), seatW = worldXZ(vs, new THREE.Vector3(sp.x, 0, sp.z), ev.t);
+    const mountW = worldXZ(vs, L3(pill ? (right ? "mount_pillion_r" : "mount_pillion") : right ? "mount_r" : "mount_l"), ev.t), seatW = worldXZ(vs, new THREE.Vector3(sp.x, 0, sp.z), ev.t);
+    const astride = [seatW[0] + (mountW[0] - seatW[0]) * 0.25, seatW[1] + (mountW[1] - seatW[1]) * 0.25];
     const hands = pill
       ? (ev.hold ? [["handL", { actor: ev.hold, point: "pelvis", offset: [0.15, 0.1, 0.02] }], ["handR", { actor: ev.hold, point: "pelvis", offset: [-0.15, 0.1, 0.02] }]] : [])
       : [["handL", null, "grip_bar_l"], ["handR", null, "grip_bar_r"]];
     // (the far hand hangs until the body leans over the machine to swing the leg, then takes the far grip; it comes FIRST
     //  in the list: a reach the arm is short for leans the torso in, and the near hand is then solved on the leaned body)
+    const [near, far] = right ? ["R", "L"] : ["L", "R"];
     const reaches = pill
-      ? hands.map(([limb, target, point]) => ({ limb, target, point, u0: B.bars[0], u1: 1, f: 0.05 }))
-      : [{ limb: "handR", point: "grip_bar_r", u0: B.far[0], u1: 1, f: 0.06, pole: GRIP_POLE.R }, { limb: "handL", point: "grip_bar_l", u0: B.bars[0], u1: 1, f: 0.05, pole: GRIP_POLE.L }];
+      ? hands.map(([limb, target, point]) => ({ limb, target, point, u0: B.bars[0], u1: 1, f: 0.05, pole: WAIST_POLE[limb.slice(-1)] }))
+      : [{ limb: "hand" + far, point: "grip_bar_" + far.toLowerCase(), u0: B.far[0], u1: 1, f: 0.06, pole: GRIP_POLE[far] }, { limb: "hand" + near, point: "grip_bar_" + near.toLowerCase(), u0: B.bars[0], u1: 1, f: 0.05, pole: GRIP_POLE[near] }];
     return {
-      clip: "bike_mount", out: "bike_dismount", dur: B.dur,
-      root: [{ u: 0 }, { u: 0.1, yaw: yawF, ease: "inOut" }, { u: B.swing[0], pos: mountW, yaw: yawF }, { u: B.swing[1], pos: seatW, yaw: yawF, ease: "inOut" }],
-      rootOut: [{ u: 0, pos: seatW, yaw: yawF }, { u: 1 - B.swing[1], pos: seatW, yaw: yawF }, { u: 1 - B.swing[0], pos: mountW, yaw: yawF, ease: "inOut" }],
+      clip: pill ? "pillion_mount" : right ? "bike_mount_r" : "bike_mount", out: pill ? "pillion_dismount" : right ? "bike_dismount_r" : "bike_dismount", dur: B.dur, side: ev.side,
+      // (standing astride, the root (between the feet) is still a little toward the side it came from: the planted foot stays
+      //  in reach — the seat ride takes the pelvis the rest of the way over)
+      root: [{ u: 0 }, { u: 0.1, yaw: yawF, ease: "inOut" }, { u: B.swing[0], pos: mountW, yaw: yawF }, { u: B.swing[1], pos: astride, yaw: yawF, ease: "inOut" }],
+      rootOut: [{ u: 0, pos: astride, yaw: yawF }, { u: 1 - B.swing[1], pos: astride, yaw: yawF }, { u: 1 - B.swing[0], pos: mountW, yaw: yawF, ease: "inOut" }],
       rides: [{ anchor: seat, point: "pelvis", offset: BIKE_OFFSET, sway: 0, keys: [{ u: B.seat[0], pos: [0, 0, 0], yaw: 0 }], u0: B.seat[0], fadeIn: B.seat[1] - B.seat[0], fadeOut: 0, persistent: true }],
       reaches,
       // (off its stand it is tipped toward the rider while the leg goes over — a tall seat further — and stood up as it sits)
       joints: pill ? [] : [...(g.joints.stand ? [{ name: "stand", keys: [[B.lift[0], STAND_DOWN], [B.lift[1], 0]] }] : []),
-        { name: "_lean", keys: [[B.lift[1], 0], [B.swing[0] + 0.04, mountTilt(g)], [B.swing[1] - 0.06, mountTilt(g)], [B.seat[0] + 0.06, 0]] }],
+        { name: "_lean", keys: [[B.lift[1], 0], [B.swing[0] + 0.04, sg * mountTilt(g)], [B.swing[1] - 0.06, sg * mountTilt(g)], [B.seat[0] + 0.06, 0]] }],
       then: ev.then || (pill ? "pillion_ride" : "bike_ride"), seat,
-      holds: hands.map(([limb, target, point]) => ({ limb, target, point, u: 1, ...(pill ? {} : { pole: GRIP_POLE[limb.slice(-1)] }) })),
+      holds: hands.map(([limb, target, point]) => ({ limb, target, point, u: 1, pole: (pill ? WAIST_POLE : GRIP_POLE)[limb.slice(-1)] })),
       bike: { seat, pill },
     };
   }
@@ -318,7 +338,7 @@ function cabRoofEdge(g) {
 
 function climbEvent({ m, id, ev, vid, vs, g, door, D, kind, open, duration, addDoor, warn }) {
   const back = ev.kind === "alight";
-  const P = climbPlan(kind, vs, g, door, D, back ? { ...ev, seat: open.seat, hold: open.hold, spot: open.spot } : ev);
+  const P = climbPlan(kind, vs, g, door, D, back ? { ...ev, seat: open.seat, hold: open.hold, spot: open.spot, side: ev.side ?? open.side } : ev);
   if (P.error) { warn.push(`[H3 motion] ${id}: ${ev.kind} at ${ev.t}s — "${vid}": ${P.error}`); return open; }
   const rate = ev.rate ?? 1, dur = P.dur / rate;
   const U = (u) => (back ? 1 - u : u);
@@ -344,7 +364,7 @@ function climbEvent({ m, id, ev, vid, vs, g, door, D, kind, open, duration, addD
     if (r.sway != null) e.sway = r.sway;
     m.ride.push(e);
   }
-  const res = back ? null : { vehicle: vid, door, climb: kind, seat: P.seat, hold: ev.hold, spot: ev.spot, rides: m.ride.filter((x) => x.board && x.t1 > duration + 1 && x.vehicle === vid && x.t0 >= ev.t - 1e-6) };
+  const res = back ? null : { vehicle: vid, door, climb: kind, seat: P.seat, hold: ev.hold, spot: ev.spot, side: ev.side, rides: m.ride.filter((x) => x.board && x.t1 > duration + 1 && x.vehicle === vid && x.t0 >= ev.t - 1e-6) };
   for (const r of P.reaches) m.reach.push({ t0: at(back ? 1 - r.u1 : r.u0), t1: at(back ? 1 - r.u0 : r.u1), limb: r.limb, target: r.target || { vehicle: vid, point: r.point }, ...(r.pole ? { pole: r.pole } : {}), fade: r.f * dur, fadeOut: r.f * dur, ...(r.limb.startsWith("hand") ? { hand: "grip" } : {}), board: true });
   for (const j of P.joints) {
     if (vs.joints && vs.joints[j.name]) continue;
@@ -381,10 +401,44 @@ function mergeDoorKeys(keys) {
 // ---------------------------------------------------------------------------------------------------------------------
 // (the elbows on the bars: out to the side and a little down and back, in the chest's frame — +x = the figure's left)
 const GRIP_POLE = { L: [1, -0.55, -0.25], R: [-1, -0.55, -0.25] };
+// (round the rider's waist: the elbows out to the sides, a little down — 6c-2: no flip as the body bends to swing the leg)
+const WAIST_POLE = { L: [1, -0.35, 0], R: [-1, -0.35, 0] };
 // (a few degrees: tipped further, a tall seat comes over into the hip of the one standing beside it)
-const mountTilt = (g) => 6 + Math.max(0, (g.anchors.seat_driver ? g.anchors.seat_driver.pos[1] : 0.7) - 0.72) * 15;
+const mountTilt = (g) => 6 + Math.max(0, (g.anchors.seat_driver ? g.anchors.seat_driver.pos[1] : 0.7) - 0.72) * 40;
 const BIKE_OFFSET = [0, 0.05, 0.05]; // (the pelvis over a saddle: a little above its top, a touch ahead of the anchor — a cruiser's forward pegs in reach)
 const STAND_DOWN = 44, STOP_LEAN = 6, MOVING = 0.7;
+// ---------------------------------------------------------------------------------------------------------------------
+// Wave 6c-2: thrown off in a crash (`stunts: [{ kind: "crash", t, side, riders: { <actor>: "lie" | "getup" } }]` on the
+// vehicle, motion-bike.js) — the seat, the grips, the pegs let go; `bike_thrown` takes the body on from the seat, out over
+// the bars with the speed the machine had, onto its front, a skid; then it gets up (or lies there: "lie")
+// ---------------------------------------------------------------------------------------------------------------------
+const THROWN = { dur: 1.8, land: 0.21, stop: 0.72 };
+function bikeThrown(m, id, b, vs, duration) {
+  const c = crashOf(vs);
+  if (!c || c.t <= b.t0 || (b.tOff != null && b.tOff <= c.t)) return;
+  const tc = c.t, r = b.res;
+  b.t1 = tc + 0.03;
+  for (const e of r.rides || []) { e.t1 = tc + 0.2; e.fadeOut = 0.2; }
+  for (const h of r.holds || []) { h.t1 = tc + 0.03; h.fadeOut = 0.08; }
+  m.segs = m.segs.filter((s) => s.t0 < tc - 1e-6);
+  const p = vehicleAt(vs, tc), side = c.side === "right" ? -1 : 1;
+  const st = vehicleLocalPoint(vs, b.seat, tc);
+  const F = vehicleFrame(vs, tc), sw = st.clone().multiplyScalar(F.scale).applyQuaternion(F.quat).add(F.pos);
+  // (out over the bars the way it was going — the machine digs in and stops short (motion-bike mu 0.9), the bodies fly on —
+  //  angled away from the side it goes down on, clear of it; a pillion further out to that side, the two not on each other)
+  const v = p.speed, h = p.yaw + (p.vel < 0 ? Math.PI : 0) - side * (b.pill ? 0.42 : 0.16);
+  const fly = 0.5 + v * 0.42, skid = Math.min(9, (v * v) / (2 * 0.55 * 9.81));
+  const at = (d) => [sw.x + Math.sin(h) * d, sw.z + Math.cos(h) * d];
+  m.segs.push({
+    t0: tc, clip: "bike_thrown", fade: 0.1, impact: true, board: true,
+    rootPlan: [{ u: 0, pos: [sw.x, sw.z], yaw: h }, { u: THROWN.land, pos: at(fly) }, { u: THROWN.stop, pos: at(fly + skid), ease: "out" }, { u: 1, pos: at(fly + skid) }],
+  });
+  const how = (c.riders && c.riders[id]) || "getup";
+  if (how !== "lie") {
+    const up = tc + THROWN.dur + 0.6;
+    if (up < duration) m.segs.push({ t0: up, clip: "getup_front", fade: 0.3, board: true }, { t0: up + 2.2, clip: "idle_alert", fade: 0.3, board: true });
+  }
+}
 function bikeFeet(m, b, vs, duration, addDoor) {
   const g = vehicleGeo(vs);
   const reach = (limb, point, t0, t1, fade, fadeOut) => m.reach.push({ t0, t1, limb, target: { vehicle: b.vehicle, point }, fade, fadeOut, board: true });

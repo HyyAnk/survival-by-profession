@@ -106,15 +106,22 @@ export function rideFilter(sceneSpec) {
   const riders = new Set();
   const pair = new Map();
   const link = (a, b) => (pair.get(a) || pair.set(a, new Set()).get(a)).add(b);
+  const byVehicle = new Map();
   for (const [id, a] of Object.entries(sceneSpec.actors || {})) {
-    for (const r of (a.motion && a.motion.ride) || []) {
+    const m = a.motion || {};
+    // (wave 6c-2: the riders of one vehicle — its seats, or boarded — do not step round each other: a pillion's leg going
+    //  over the seat behind the rider)
+    for (const b of m.board || []) if (b.vehicle) (byVehicle.get(b.vehicle) || byVehicle.set(b.vehicle, new Set()).get(b.vehicle)).add(id);
+    for (const r of m.ride || []) {
       riders.add(id);
+      if (r.vehicle) (byVehicle.get(r.vehicle) || byVehicle.set(r.vehicle, new Set()).get(r.vehicle)).add(id);
       if (!r.on) continue; // (wave 6: a vehicle seat — nobody to pair with)
       link(id, r.on);
       link(r.on, id);
     }
   }
-  if (!riders.size) return { others: (id, l) => l, around: (id, l) => l };
+  for (const set of byVehicle.values()) for (const a of set) for (const b of set) if (a !== b) link(a, b);
+  if (!riders.size && !pair.size) return { others: (id, l) => l, around: (id, l) => l };
   return {
     others: (id, l) => (l == null ? l : riders.has(id) ? null : l.filter((o) => !riders.has(o))),
     around: (id, l) => (l == null ? l : l.filter((o) => !(pair.get(id) && pair.get(id).has(o)))),

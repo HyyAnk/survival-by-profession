@@ -9,7 +9,7 @@
 import * as THREE from "../../vendor/three.module.js";
 import { solveArm, dimsForRig } from "../motion-ik.js";
 import { HUMAN_STAND as STAND } from "./human.js";
-import { mirrorClip } from "./falls.js";
+import { mirrorClip, FALL_CLIPS_Z } from "./falls.js";
 
 const D = dimsForRig(null);
 const V = (a) => new THREE.Vector3(...a);
@@ -388,23 +388,57 @@ const bikeMount = {
   hands: [[0, "open"], [0.1, "grip"]],
   // (the feet are let go once it stands astride: the engine's reaches put them on the ground spot / the peg — a tall seat
   //  lifts the pelvis above a standing one's, a planted foot would hold it down)
-  contacts: { L: [[0, 0.7]], R: [[0, 0.36], [0.62, 0.7]] },
+  // (the swung leg is not planted again: it comes down by the clip and the engine's reach takes it — 6c-2)
+  contacts: { L: [[0, 0.7]], R: [[0, 0.36]] },
   events: [{ u: 0.26, name: "stand_up" }, { u: 0.86, name: "sit" }],
   keys: [
     { u: 0, pose: { ...STAND } },
     { u: 0.14, ease: "inOut", pose: { ...MOUNT_LEAN, ...arms([[0.22, -0.02, 0.42], [1, -0.6, -0.1]], null) } },
     { u: 0.3, ease: "inOut", pose: { ...MOUNT_LEAN, pelvisPos: [0, 0.84, 0], ...arms([[0.22, -0.02, 0.42], [1, -0.6, -0.1]], null) } },
-    { u: 0.4, ease: "inOut", pose: { ...SWING_BACK, hipR: [0.75, 0, -0.15], kneeR: 1.6, ...BARS } },
-    { u: 0.48, ease: "inOut", pose: { ...SWING_BACK, ...BARS } },
-    { u: 0.58, ease: "inOut", pose: { ...SWING_OVER, ...BARS } },
+    { u: 0.4, ease: "inOut", pose: { ...SWING_BACK, pelvisPos: [0, 0.87, 0], pelvisRot: [0.45, 0, 0], hipL: [-0.4, 0, 0.12], kneeL: 0.1, hipR: [1.0, 0, -0.3], kneeR: 1.45, ...BARS } },
+    { u: 0.48, ease: "inOut", pose: { ...SWING_BACK, pelvisPos: [0, 0.87, 0], pelvisRot: [0.55, 0, 0], hipL: [-0.5, 0, 0.12], kneeL: 0.1, hipR: [1.1, 0, -0.95], kneeR: 1.1, ...BARS } },
+    { u: 0.58, ease: "inOut", pose: { ...SWING_OVER, pelvisPos: [0, 0.87, 0], pelvisRot: [0.45, 0, 0], hipL: [-0.4, 0, 0.2], kneeL: 0.1, hipR: [0.6, 0, -1.45], kneeR: 0.8, ...BARS } },
     { u: 0.7, ease: "inOut", pose: { ...STRADDLE, ...BARS } },
     { u: 0.88, ease: "inOut", pose: { ...SIT_ASTRIDE, ...BARS } },
     { u: 1, pose: { ...SIT_ASTRIDE, ...BARS } },
   ],
 };
-const BIKE_CLIPS = [bikeRide, bikeTuck, bikeLookBack, pillionRide, bikeMount];
+// --- wave 6c-2: thrown off in a crash (motion-board.js bikeThrown: the root path out over the bars is the engine's, from
+// the machine's speed; land 0.21, skid to a stop by 0.72). From the seat: up and out head first, the arms thrown forward,
+// the legs trailing; onto the front, a bounce, the skid, lying face down (the end pose = the falls' PRONE: getup_front)
+const PRONE = FALL_CLIPS_Z.find((c) => c.name === "z_thrown_fwd").keys.at(-1).pose;
+const bikeThrown = {
+  name: "bike_thrown", label: "Ngã xe → văng qua tay lái, đập sấp, trượt dài", kind: "oneshot", dur: 1.8, base: BIKE_SEAT,
+  expr: [[0, "shout"], [0.3, "panic"]], hands: [[0, "grip"], [0.06, "spread"]],
+  contacts: { L: [], R: [] }, events: [{ u: 0.02, name: "hit" }, { u: 0.21, name: "hit_ground" }],
+  keys: [
+    { u: 0, pose: { ...BIKE_SEAT, groundK: 0 } },
+    // up off the seat, pitched over the bars, the hands still on them a moment
+    { u: 0.05, ease: "out", pose: { pelvisPos: [0, 0.82, 0.05], pelvisRot: [0.75, 0, 0], lowSpineRot: [0.1, 0, 0], upChestRot: [0, 0, 0], headRot: [-0.7, 0, 0],
+      hipL: [-0.6, 0, 0.25], kneeL: 1.0, ankleL: 0.3, hipR: [-0.5, 0, -0.25], kneeR: 0.9, ankleR: 0.3, ...arms([[0.25, 0.05, 0.5], [1, -0.4, 0]], [[-0.25, 0.05, 0.5], [-1, -0.4, 0]]), groundK: 0 } },
+    // flying head first: the arms out in front, the legs trailing up behind
+    { u: 0.13, pose: { pelvisPos: [0, 1.0, 0], pelvisRot: [1.25, 0, 0.06], lowSpineRot: [-0.1, 0, 0], upChestRot: [-0.15, 0, 0], headRot: [-0.7, 0, 0.1],
+      hipL: [0.25, 0, 0.2], kneeL: 0.6, ankleL: 0.5, hipR: [0.1, 0, -0.2], kneeR: 0.9, ankleR: 0.5, shL: [-2.5, 0, 0.6], elL: -0.3, shR: [-2.4, 0, -0.7], elR: -0.3, groundK: 0 } },
+    { u: 0.21, ease: "in", pose: { pelvisPos: [0, 0.14, 0], pelvisRot: [1.5, 0, 0.1], lowSpineRot: [-0.05, 0, 0], upChestRot: [-0.1, 0, 0], headRot: [-0.3, 0.5, 0],
+      hipL: [0.0, 0, 0.14], kneeL: 0.9, ankleL: 0.7, hipR: [0.05, 0, -0.2], kneeR: 0.5, ankleR: 0.7, shL: [-2.6, 0, 0.7], elL: -0.5, shR: [-2.5, 0, -0.6], elR: -0.5, groundK: 1 } },
+    { u: 0.29, pose: { pelvisPos: [0, 0.22, 0], kneeL: 0.5, kneeR: 0.9, headRot: [-0.5, 0.3, 0], groundK: 0.6 } },
+    { u: 0.38, pose: { pelvisPos: [0, 0.14, 0], kneeL: 0.7, kneeR: 0.6, headRot: [-0.4, 0.5, 0], groundK: 1 } },
+    { u: 0.72, pose: { kneeL: 0.4, kneeR: 0.6, shL: [-2.2, 0, 0.8], shR: [-2.1, 0, -0.8] } },
+    { u: 1, pose: { ...PRONE } },
+  ],
+};
+const BIKE_CLIPS = [bikeRide, bikeTuck, bikeLookBack, pillionRide, bikeMount, bikeThrown];
 BIKE_CLIPS.push(reverseClip(bikeMount, "bike_dismount", "Xuống xe máy / xe đạp (vắt chân ra, hạ chân chống)"));
 for (const c of BIKE_CLIPS) if (c.events) c.events = c.events.map((e) => (e.name === "stand_up" && c.name === "bike_dismount" ? { ...e, name: "stand_down" } : e));
+// (6c-2: the pillion — right behind the rider, it does not bend far over (its chest would go into the rider's back);
+//  hands on the rider's waist are the engine's reaches)
+{
+  const up = (k) => (k.u > 0.32 && k.u < 0.7 ? { ...k, pose: { ...k.pose, pelvisRot: [Math.min(0.3, k.pose.pelvisRot ? k.pose.pelvisRot[0] : 0.3), 0, 0], hipL: [Math.max(-0.28, k.pose.hipL ? k.pose.hipL[0] : -0.2), 0, k.pose.hipL ? k.pose.hipL[2] : 0.12] } } : k);
+  const pm = { ...bikeMount, name: "pillion_mount", label: "Lên ngồi sau xe máy (vắt chân qua yên sau)", keys: bikeMount.keys.map(up) };
+  BIKE_CLIPS.push(pm, reverseClip(pm, "pillion_dismount", "Xuống khỏi yên sau xe máy"));
+}
+// (6c-2: from its right — the same, mirrored: the left leg goes over)
+BIKE_CLIPS.push(mirrorClip(bikeMount, "bike_mount_r", "Lên xe máy / xe đạp từ bên phải"), mirrorClip(BIKE_CLIPS.find((c) => c.name === "bike_dismount"), "bike_dismount_r", "Xuống xe máy / xe đạp sang bên phải"));
 
 const BOARD_CLIPS = [carGetIn, carGetOut, carDiveIn];
 const BOARD_MIRRORED = BOARD_CLIPS.map((c) => mirrorClip(c, c.name + "_m", c.label + " (bên kia)"));

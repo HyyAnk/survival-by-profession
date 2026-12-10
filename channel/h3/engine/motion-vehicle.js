@@ -24,6 +24,7 @@
 // Everything is a pure function of t (tables at 120 Hz built once per spec). No physics: the stage says where it drives.
 import * as THREE from "../vendor/three.module.js";
 import { vehicleGeo, modelOf } from "./vehicle-geo.js";
+import { applyStunts, crashedAt } from "./motion-bike.js"; // (wave 6c-2: skid / wheelie / stoppie / jump / crash)
 
 const SIZES = {
   car: { len: 4.2, wid: 1.75, body: 0.62, cabin: 0.5, cabinLen: 2.1, cabinBack: -0.25, wheel: 0.32, clear: 0.24 },
@@ -325,6 +326,10 @@ const lookup = (arr, f) => {
 /** Place of a vehicle at t: { x, z, yaw, speed (m/s), vel (m/s along its nose: < 0 backing up), dist (m — the wheels turn by it), steer (rad, front wheels; + = left),
  *  roll, pitch (rad), kappa }. Pure. */
 export function vehicleAt(spec, t) {
+  const p = plainAt(spec, t);
+  return spec.stunts ? applyStunts(spec, t, p, (tt) => plainAt(spec, tt), vehicleScale(spec)) : p;
+}
+function plainAt(spec, t) {
   if (!spec.curve) {
     const p = straightAt(spec, t);
     return { steer: 0, roll: 0, pitch: 0, kappa: 0, vel: p.speed, ...p };
@@ -362,7 +367,7 @@ export function vehicleFrame(spec, t) {
   //  the engine's `_lean` keys — a foot put down at a stop, wave 6c)
   const roll = TWO_WHEEL(spec) ? p.roll + twoWheelLean(spec, t) : p.roll;
   const q = new THREE.Quaternion().setFromAxisAngle(Y, p.yaw).multiply(new THREE.Quaternion().setFromAxisAngle(X, p.pitch)).multiply(new THREE.Quaternion().setFromAxisAngle(Z, roll));
-  return { pos: new THREE.Vector3(p.x, 0, p.z), quat: q, scale: vehicleScale(spec), at: p };
+  return { pos: new THREE.Vector3(p.x, p.y || 0, p.z), quat: q, scale: vehicleScale(spec), at: p };
 }
 
 /** A motorbike / scooter / bicycle (the kit's `motorbike` family). */
@@ -372,6 +377,7 @@ export const TWO_WHEEL = (spec) => {
 };
 const STAND_DOWN = 44, STAND_LEAN = 0.16;
 function twoWheelLean(spec, t) {
+  if (spec.stunts && crashedAt(spec, t)) return 0; // (down on its side: the crash's own roll)
   const g = vehicleGeo(spec);
   const st = g && g.joints.stand ? jointAt(spec, "stand", t) : 0;
   // (`_lean` keys in degrees, + = toward its left: a foot put down at a stop)
@@ -468,11 +474,16 @@ export function vehicleLocalPoint(spec, name, t, at = null) {
     }
     // the spots to stand at to get on (the machine's left): beside the seat / the pillion seat; the pillion's feet (no pegs
     // drawn on the models yet: by the swingarm, under the pillion seat's front)
-    const S = g.anchors[name === "mount_pillion" || name === "pillion_l" || name === "pillion_r" ? "seat_pillion" : "seat_driver"];
+    // (6c-2: `mount_r` / `mount_pillion_r` = the same on its right)
+    const S = g.anchors[/^(mount_pillion|pillion_[lr])/.test(name) ? "seat_pillion" : "seat_driver"];
     // (the rider's spot: its near grip an easy arm's length ahead — the pillion's: beside its seat)
-    const G = g.anchors.grip_bar_l;
-    if (S && name === "mount_l") return new THREE.Vector3(S.pos[0] + 0.34, 0, G ? G.pos[2] - 0.42 : S.pos[2]);
-    if (S && name === "mount_pillion") return new THREE.Vector3(S.pos[0] + 0.42, 0, S.pos[2] + 0.05);
+    const G = g.anchors[name === "mount_r" ? "grip_bar_r" : "grip_bar_l"];
+    // (a tall seat: it stands further out — the machine is tipped over toward it as the leg goes over, motion-board mountTilt)
+    const out = 0.34 + Math.max(0, (g.anchors.seat_driver ? g.anchors.seat_driver.pos[1] : 0.7) - 0.72) * 0.35;
+    // (on its right it leans away on its kickstand, the grip further off: a step nearer)
+    if (S && (name === "mount_l" || name === "mount_r")) return new THREE.Vector3(S.pos[0] + (name === "mount_r" ? 0.03 - out : out), 0, G ? G.pos[2] - 0.42 : S.pos[2]);
+    // (the pillion: a little ahead of its seat — its leg goes over the seat, not the backrest behind it; not so far forward that it stands in the rider)
+    if (S && (name === "mount_pillion" || name === "mount_pillion_r")) return new THREE.Vector3(S.pos[0] + (name === "mount_pillion_r" ? -0.42 : 0.42), 0, S.pos[2] + 0.2);
     if (S && (name === "pillion_l" || name === "pillion_r")) return new THREE.Vector3(name === "pillion_l" ? 0.2 : -0.2, 0.3, S.pos[2] + 0.28);
   }
   // any point + an offset in model metres: "bed_rail_l+0,0,-0.6"
@@ -524,7 +535,7 @@ export function vehiclePoint(spec, name, t) {
   if (!p) return null;
   p.multiplyScalar(F.scale).applyQuaternion(F.quat).add(F.pos);
   // (a spot on the ground stays on the ground, however the machine leans: wave 6c)
-  if (/^(ground_[lr]|mount_l|mount_pillion)$/.test(name)) p.y = 0;
+  if (/^(ground_[lr]|mount_[lr]|mount_pillion(_r)?)$/.test(name)) p.y = 0;
   return p;
 }
 

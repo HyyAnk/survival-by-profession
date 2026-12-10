@@ -45,6 +45,8 @@ const from = (b, dx, dz) => [b[0] + dx, b[1] + dz];
 const yawTo = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]);
 const dbM = spot(db, "mount_l"), crM = spot(cr, "mount_l"), plM = spot(cr, "mount_pillion"), bcM = spot(bc, "mount_l");
 const dr0 = from(dbM, 1.0, -1.8), rd0 = from(crM, 1.0, -1.4), pl0 = from(plM, 1.6, -2.4), cy0 = from(bcM, 1.6, -1.4);
+// (off the pillion she steps clear of the rider getting off after her)
+const plAway = (() => { const p = V.vehiclePoint(cr, "mount_pillion", 21), b = V.vehiclePoint(cr, "seat_pillion", 21); const dx = p.x - b.x, dz = p.z - b.z, l = Math.hypot(dx, dz); return [p.x + (dx / l) * 1.1 - 0.6, p.z + (dz / l) * 1.1]; })();
 const walkTo = (vehicle, point, t0, arrive) => ({ t0, clip: "walk", to: { vehicle, point }, arrive, fade: 0.3 });
 const actors = {
   dr: { motion: {
@@ -61,7 +63,7 @@ const actors = {
   } },
   pl: { motion: {
     start: { pos: pl0, yaw: yawTo(pl0, plM) },
-    segs: [{ t0: 0, clip: "idle_alert" }, walkTo("cr", "mount_pillion", 2.0, 3.8), { t0: 21.0, clip: "idle_alert", fade: 0.3 }],
+    segs: [{ t0: 0, clip: "idle_alert" }, walkTo("cr", "mount_pillion", 2.0, 3.8), { t0: 21.1, clip: "walk", to: plAway, arrive: 23.2, fade: 0.4 }, { t0: 23.3, clip: "idle_alert", fade: 0.3 }],
     board: [{ t: 3.9, vehicle: "cr", seat: "seat_pillion", hold: "rd" }],
     alight: [{ t: 18.6 }],
   } },

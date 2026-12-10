@@ -29,7 +29,7 @@ channel/h3/
     motion-props.js Props placed by the motion core (the long gun both hands hold)
     motion-vehicle.js Vehicles: old box cars on straight runs + (wave 6) City Kit models on turning paths — steering, roll, joints, seat / wheel points
     vehicle-geo.js  Wave 6: a City Kit vehicle's geometry (anchors, joints, wheel rim, side doors) from its code model, for the motion core
-    motion-board.js Wave 6b/6c: getting in / out through a car door, up a high cab, over a pickup's tailgate, astride a two-wheeler (+ its feet at stops) — `motion.board` / `motion.alight` expanded into clip, rides, reaches, door / tailgate / stand keys
+    motion-board.js Wave 6b/6c: getting in / out through a car door, up a high cab, over a pickup's tailgate, astride a two-wheeler (+ its feet at stops, thrown in a crash); motion-bike.js (6c-2) the two-wheeler stunts — `motion.board` / `motion.alight` expanded into clip, rides, reaches, door / tailgate / stand keys
     clips/          The clip library: gait.js (foot-space gaits baked to keys), human.js, zombie.js, index.js
     index.js        High-level mountH3Scene() entrypoint
     city.js         City loader (W7): a city layout → ground + City Kit models per tile at 3 LODs, massing, colliders, anchors, fog (docs/world-loader.md)
@@ -602,8 +602,40 @@ ground), its hands grab and cling, and it never lunges in with its head down.
       Reaches are solved in list order: one whose arm is short leans the torso in, so the far hand comes first.
     - **Bike gate**: `motion-wave6c-bikes.mjs --probe` — hands on the grips, feet on the pegs / pedals / the ground spot
       (≤ 3 cm), the pelvis on the seat + its path (≤ 3 cm).
-  - Not yet (6c-2): `skid_stop`, `wheelie` / `stoppie`, a jump landing, `bike_crash` with the rider thrown; getting on from
-    the right; pillion pegs and a pillion seat on the other variants (models); the dead pulling a rider off.
+  - **6c-2 (2026-12-10): stunts, the crash, getting on from the right** (roadmap rows 42–44; stage
+    `episodes/_h3_wave6c_stunts/`, `node pipeline/h3/motion-wave6c-stunts.mjs [--probe]`). `engine/motion-bike.js`:
+    a vehicle's `stunts: [...]` laid over its driven path INSIDE `vehicleAt` (so the frame, the seats, the rides, the reaches
+    all follow; `vehicleFrame` now lifts `pos.y` by the place's `y`):
+    - `{ kind: "skid", t0, t1, side: "right" | "left", angle: 35, release }` — the rear swings out to `side` about the front
+      wheel's contact (the path should brake to a stop by t1); it stays at that angle (until `release`).
+    - `{ kind: "wheelie", t0, t1, angle: 28 }` / `{ kind: "stoppie", t0, t1, angle: 14 }` — up about the rear / front wheel's
+      contact (the frame goes up and along so that wheel stays on the ground), a small wobble while held.
+    - `{ kind: "jump", t0, t1, h }` — a parabola from t0 to t1 (`h` default g T² / 8), nose up at the lip, level, a touch
+      down for the landing; lifted so neither tyre goes into the ground. No ramp is drawn.
+    - `{ kind: "crash", t, side: "left" | "right", mu: 0.9, spin: 0.6, riders: { <actor>: "lie" | "getup" } }` — it goes
+      over onto `side` (78°, lifted by its lowest anchor: bar end / peg) and slides along the heading it had, slowing at
+      μ g; the authored path after t is not used; the stand / `_lean` stop. Everyone on it is thrown (`motion-board.js`
+      `bikeThrown`): seat ride, grips, pegs let go at t (0.2 s fade), `bike_thrown` (1.8 s: up off the seat, out over the
+      bars head first, onto the front at 0.21, a bounce, the skid to 0.72, PRONE) on a root path from the seat the way it
+      was going (flight 0.5 m + v · 0.42 s + skid v² / (2 · 0.55 g), angled away from the side it falls to — a pillion further out), then
+      `getup_front` + `idle_alert` (or it lies: `riders.<id>: "lie"`). Later alight / board events of that machine are
+      dropped (with a warning).
+    - **From the right**: `board: [{ t, vehicle, side: "right" }]` — `bike_mount_r` / `bike_dismount_r` (mirrored, the left
+      leg goes over), `mount_r` / `mount_pillion_r`, the far hand first, the tip toward the rider negative; the alight keeps
+      the side it got on from unless it says otherwise.
+    - **The swing over the seat** (owner review of 6c: the leg went through the seat): the body bends forward over the bars
+      and the leg kicks up behind (hip extended) before it goes over; standing astride the root is still a quarter of the
+      way toward the side it came from (the planted foot stays in reach; the seat ride takes the pelvis over); the swung
+      leg is not planted again (the engine's reach takes it). A tall seat (over 0.72 m) stands further out (+0.35 m per
+      metre) and tips the machine further toward the rider (6° + 40° per metre). The pillion: `pillion_mount` /
+      `pillion_dismount` (bent less — its chest would go into the rider's back), `mount_pillion` 0.2 m ahead of the front of
+      its seat (the leg goes over the seat more than the backrest), the hands round the waist with a `pole` (elbows out). Riders
+      of one vehicle no longer step round each other (`rideFilter` pairs them: a pillion's leg over the seat behind the
+      rider pushed the rider's pelvis).
+    - **Stunt gate**: `motion-wave6c-stunts.mjs --probe` (the same limb / seat checks as the bike gate) + motion-check.
+  - Not yet: pillion pegs and a pillion seat on the other variants (models); the dead pulling a rider off; a ramp for
+    the jump; skid marks / dust; standing on the pegs over a jump; the tall seats' swing still passes ~0.2 m into the
+    seat line at its lowest (a peg-step mount for tall seats would clear it).
   - Not yet: `hatch_in` (no kit model has a roof hatch), getting in or out of a MOVING vehicle (the vehicle must stand still
     from `t` to the end of the clip; not checked), sliding doors (`side_door` of the van), the bus, the fire engine's crew
     cab (only its front doors measured: a step 0.54 m found), the steering wheel of the pickup / truck (no joint).
