@@ -116,6 +116,40 @@ export function splitFrontmatter(md) {
 
 const TAG_TAIL = /((?:\s*\[[A-Z]+(?::[A-Z]+)?\])+)\s*$/;
 
+// Dialogue line (owner 2026-12-10, docs/script-h3-bridge.md Đ1, docs/script-agent-dialogue-prompt.md): a quoted line on its own
+// line with its speaker in capitals — `LENA (quiet, to you): "Then why is the door still shaking?"` — read in the speaker's
+// voice (dialogue-voices.mjs → voice/direction.json), never with a "she said" tag. `(…)` = how it is said, and `to <id>` whom.
+const DIALOGUE = /^([A-Z][A-Z0-9'’.\- ]{0,30}?)\s*(?:\(([^)]*)\))?\s*:\s*["“](.+?)["”]\s*$/;
+const idOf = (s) => String(s || "").toLowerCase().replace(/^(the|a|an)\s+/, "").replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+export function parseDialogue(spoken) {
+  const m = String(spoken || "").match(DIALOGUE);
+  if (!m) return null;
+  const bits = (m[2] || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const toBit = bits.find((b) => /^to\s+\S/i.test(b));
+  const manner = bits.filter((b) => b !== toBit).join(", ");
+  return { speaker: idOf(m[1]), say: m[3].trim(), ...(manner ? { manner } : {}), ...(toBit ? { to: idOf(toBit.replace(/^to\s+/i, "")) } : {}) };
+}
+/** Every character the frontmatter names, by id: protagonist = "you"; others `id`, else the first word of `name`, else `who`
+ *  without its article ("the custody sergeant" → custody_sergeant). Used to check dialogue speakers and to pick their voices. */
+export function castIds(front) {
+  const out = new Map();
+  const add = (c, role) => {
+    if (!c || typeof c !== "object") return;
+    const words = c.name ? String(c.name).trim().split(/\s+/) : [];
+    const id = idOf(c.id || words[0] || c.who);
+    if (!id) return;
+    const entry = { ...c, id, role };
+    if (!out.has(id)) out.set(id, entry);
+    // "Sergeant Pruitt" → also PRUITT (the last word of the name), when no other character has it
+    const last = words.length > 1 && !c.id ? idOf(words[words.length - 1]) : null;
+    if (last && !out.has(last)) out.set(last, entry);
+  };
+  out.set("you", { id: "you", role: "protagonist", ...(front.protagonist || {}) });
+  add(front.heroine, "heroine");
+  for (const k of ["companions", "supporting", "extras"]) for (const c of [].concat(front[k] || [])) add(c, k);
+  return out;
+}
+
 export function cleanSpoken(text) {
   return text
     .replace(/\*\*|__|(?<!\w)[*_](?!\w)/g, "") // markdown emphasis
@@ -360,6 +394,12 @@ export function parseScript(md) {
     for (const tag of tags) if (!KNOWN_TAGS.has(tag)) warnings.push(`Unknown tag [${tag}] in segment ${cur.n}`);
     const spoken = cleanSpoken(text);
     if (!spoken) continue;
+    const dlg = parseDialogue(spoken);
+    if (dlg) {
+      const { say, ...who } = dlg;
+      cur.lines.push({ kind: "narration", text: say, tags, scene, part, dialogue: true, ...who });
+      continue;
+    }
     // owner 2026-11-01 (H2-E019): the hero never weighs options aloud ("You could X, or Y") — he decides at once
     // Owner 2026-11-06: [CHOICE] lines are written as decisive actions by the script system — build them as written.
     // Only a leftover hesitation line ("You could X, or Y.") is still flagged.
@@ -445,6 +485,23 @@ export function parseScript(md) {
   } else if (/^h[12]$/i.test(String(rawBuild).trim())) method = String(rawBuild).trim().toUpperCase();
   else method = `INVALID:${rawBuild}`;
   if (idPrefix && !method.startsWith("INVALID:") && method !== idPrefix) method = `INVALID:${rawBuild} (the id ${front.episode_id || front.story_id} says ${idPrefix})`;
+
+  // dialogue lines (docs/script-agent-dialogue-prompt.md): every speaker / listener is a character of the frontmatter
+  const dlgLines = lines.filter((l) => l.dialogue);
+  if (dlgLines.length) {
+    const ids = castIds(front);
+    const unknown = new Map();
+    for (const l of dlgLines) for (const id of [l.speaker, l.to].filter(Boolean)) if (!ids.has(id)) unknown.set(id, unknown.get(id) || l.id);
+    for (const [id, at] of unknown) warnings.push(`Dialogue: "${id.toUpperCase()}" (first at ${at}) is no character of the frontmatter — give the character \`id: ${id}\` (heroine / companions / supporting / extras)`);
+    for (const id of new Set(dlgLines.map((l) => l.speaker))) {
+      const c = ids.get(id);
+      if (c && id !== "you" && !c.voice) warnings.push(`Dialogue: ${id} speaks but has no \`voice: { sex, age, tone }\` in the frontmatter — the voice is guessed`);
+    }
+    for (const l of dlgLines) if (l.text.split(/\s+/).length > 20) warnings.push(`Dialogue line ${l.id} has ${l.text.split(/\s+/).length} words (keep ≤ 12, ≤ 20 in a key scene): "${l.text.slice(0, 50)}"`);
+  }
+  // a quoted line still told inside narration ("…," the sergeant shouts.) — fine in old scripts, flagged once a script uses dialogue lines
+  if (dlgLines.length) for (const l of lines.filter((x) => x.kind === "narration" && !x.dialogue && /["“][^"”]{3,}["”]/.test(x.text)))
+    warnings.push(`Quoted speech inside narration (${l.id}) — write it as its own dialogue line NAME: "…": "${l.text.slice(0, 60)}"`);
 
   if (v5) {
     // a one-video story ends like the old Ep. 2 (scorecard + "file closed.") and opens like Ep. 1
@@ -552,5 +609,5 @@ export function parseScript(md) {
   if (partHeads.length && lines.some((l) => l.part == null)) warnings.push(`${lines.filter((l) => l.part == null).length} line(s) come before the first "### Part" heading and belong to no part`);
   const count = (k) => lines.filter((l) => l.kind === k).length;
   const story = v5 ? { story_id: front.story_id ?? null, ep: oneVideo ? null : Number(front.ep) || null, ep_title: front.ep_title ?? null, days: front.days ?? null, series: front.series ?? null, ...(front.cold_open ? { cold_open: front.cold_open } : {}), ...(front.exhibit ? { exhibit: front.exhibit } : {}), opening_frame: openingFrame(front), other_episode: oneVideo ? null : front.other_episode ?? null, one_video: oneVideo, ...(special ? { special: true } : {}) } : null;
-  return { method, format: v5 ? "v5" : "v4", roles: { scorecard: SCORE, coda: CODA, ...(special && !front.scores ? { text_scorecard: true } : {}) }, ...(oneVideo ? { one_video: true } : {}), ...(special ? { special: true } : {}), ...(story ? { story } : {}), front, segments: segments.map((s) => ({ n: s.n, name: s.name })), parts, lines, stats: { words, narration_lines: count("narration"), bars: count("bar"), cards: count("card"), parts: parts.length }, warnings };
+  return { method, format: v5 ? "v5" : "v4", roles: { scorecard: SCORE, coda: CODA, ...(special && !front.scores ? { text_scorecard: true } : {}) }, ...(oneVideo ? { one_video: true } : {}), ...(special ? { special: true } : {}), ...(story ? { story } : {}), front, segments: segments.map((s) => ({ n: s.n, name: s.name })), parts, lines, stats: { words, narration_lines: count("narration"), ...(dlgLines.length ? { dialogue_lines: dlgLines.length, speakers: [...new Set(dlgLines.map((l) => l.speaker))] } : {}), bars: count("bar"), cards: count("card"), parts: parts.length }, warnings };
 }

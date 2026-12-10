@@ -271,6 +271,8 @@ switch (stage) {
     sh("node", [P("h2/stills.mjs"), dir, ...extra]);
     break;
   case "voice":
+    // dialogue lines (NAME: "…", docs/script-agent-dialogue-prompt.md) → each speaker's voice in voice/direction.json
+    sh("node", [P("dialogue-voices.mjs"), dir]);
     sh("python", [P("tts.py"), dir, ...extra]);
     sh("node", [P("plan.mjs"), dir]);
     break;

@@ -8,7 +8,8 @@ The H2 runbook in CLAUDE.md points here: its step 1 = step 1 below, its step 4 =
 These are the steps the H2 runbook above points to (its step 1 = step 1 here, its step 4 = steps 2–2b here; the sound kit = step 5).
 Stop and report at any STOP.
 
-1. **Fetch the locked script from Drive (read-only — never create, edit, move or trash anything on Drive).**
+1. **Fetch the locked script from Drive.** (Since 2026-12-10 the video system may write on Drive — CLAUDE.md Rules — but fetching
+   a script changes nothing there; a locked script edited on Drive is a re-ingest with `--force`.)
    - Drive search: `title = 'H2-E001-1_script_final.md'` (v5; older: `E###_script_final.md`) (Drive connector `search_files`).
      Not found → STOP: the script is not locked yet; tell the user. Never use a draft Google Doc.
    - Folder name: v5 = the story folder name with the video number, e.g. Drive `H2-E001_firefighter_zombie` →

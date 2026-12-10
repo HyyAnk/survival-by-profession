@@ -98,7 +98,7 @@ fights-combat, trains, boats, aircraft, archery, tanks-rail, vehicles, set-piece
 new engine pass goes into its module (or a new one listed in `pipeline/h2/GUIDE_MODULES.md`), never appended to the core; re-run engine-index after it.
 `node pipeline/run.mjs status E###` shows H2 progress. Stop and report at any STOP.
 
-1. **Fetch + ingest**: `docs/episode-start.md` step 1 (Drive read-only).
+1. **Fetch + ingest**: `docs/episode-start.md` step 1.
 2. **Scaffold**: `node pipeline/run.mjs h2-init E###` → `h2/` (cast skeleton from the frontmatter, empty plates /
    filenotes / inserts files). STOP if the world has no H2 kit: the first H2 episode of a world designs it (copy
    `W01.json`'s structure, threat variants in style v4.1 + the world's `W##_creature` anchor) with owner approval.
@@ -235,7 +235,12 @@ Every engine pass: regress sets identical + `node pipeline/run.mjs h2-smoke` gre
 Read `docs/episode-start.md` before fetching/ingesting a script, writing `voice/direction.json`, running the voice, or filling
 sounds (`audio-lib.mjs fill` / `takes`): Drive fetch + ingest exits, voice direction rules (Chatterbox, Whisper QC), sound kit. Then
 follow the H2 runbook above. The script rules every planner needs stay here:
-- Drive is read-only; only the locked `<ID>_script_final.md` (never a draft Google Doc); the local `source/` copy is the input.
+- Build only from the locked `<ID>_script_final.md` (never a draft Google Doc); the local `source/` copy is the input.
+- **Dialogue lines** (owner 2026-12-10): `NAME (how, to X): "…"` on its own line = that character's voice (`dialogue-voices.mjs`, run by
+  `run.mjs voice`, fills `direction.json`; hand-tuned entries without `auto` are kept). Script-agent rule: `docs/script-agent-dialogue-prompt.md`.
+- **Scripts are written in the Script Room** `F:/1a Cursor Project/SBP Script Room` (owner 2026-12-10; Claude Code AND Antigravity;
+  its own CLAUDE.md → `.agents/rules`, `rules/drive/` Drive copies, `rules/repo/` copies of this repo's script rules + ATLAS_BIBLE via
+  `tools/sync-agents.mjs`, `tools/check.mjs` = this repo's parser + v6 counts). A parser change here changes what writers see there.
 - The `% CAST · …` line under each Situation Bar is the SOURCE OF TRUTH for who is in a scene, how many and their state; state
   counts exactly and never draw a person the line marks "voice only" or gone (part-pack prints it per scene).
 - Long lines are split at the narrator's breath; each piece carries `clause` = its words → draw THAT clause.
@@ -277,7 +282,11 @@ ref & docs/              reference video, image API docs, .secrets (API key — 
 
 ## Rules
 
-- Drive is read-only. The local copy in `episodes/<ep>/source/` is the production input; later
+- **Drive may be written (owner 2026-12-10, replaces "Drive is read-only")**: the video system may create and change folders,
+  files and data on Drive (rules docs, README, tracker, the production pack `03_Production_Pack/` that `docs/script-h3-bridge.md` Đ7
+  describes). Read a file before changing it, trash instead of deleting for good, and report each change with its link. The Drive
+  connector can usually change only files it created: for an owner-made file it refuses, tell the owner (or write a new version).
+  The local copy in `episodes/<ep>/source/` is the production input; later
   Drive edits do not change an episode already in production unless the user asks to re-ingest.
 - Never print, log or commit the API key (`ref & docs/.secrets/`).
 - Keep the channel look stable: change `channel/style/style.json` or overlays only on purpose,

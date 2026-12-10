@@ -1,6 +1,6 @@
 // Stage 1 — ingest a locked script into the local episode folder.
-// The .md is fetched from Drive by Claude (Drive connector, read-only) or Google Drive for Desktop,
-// then passed here with --file. Drive is never written to.
+// The .md is fetched from Drive by Claude (Drive connector) or Google Drive for Desktop, then passed here with --file.
+// Ingest itself never writes to Drive.
 //
 //   node pipeline/ingest.mjs --file <downloaded.md> --folder E001_doctor_zombie \
 //        [--drive-file-id <id>] [--drive-modified <iso>] [--force]
