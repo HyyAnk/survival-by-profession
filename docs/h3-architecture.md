@@ -29,7 +29,7 @@ channel/h3/
     motion-props.js Props placed by the motion core (the long gun both hands hold)
     motion-vehicle.js Vehicles: old box cars on straight runs + (wave 6) City Kit models on turning paths — steering, roll, joints, seat / wheel points
     vehicle-geo.js  Wave 6: a City Kit vehicle's geometry (anchors, joints, wheel rim, side doors) from its code model, for the motion core
-    motion-board.js Wave 6b: getting in / out through a car door, up a high cab, over a pickup's tailgate — `motion.board` / `motion.alight` expanded into clip, rides, reaches, door / tailgate keys
+    motion-board.js Wave 6b/6c: getting in / out through a car door, up a high cab, over a pickup's tailgate, astride a two-wheeler (+ its feet at stops) — `motion.board` / `motion.alight` expanded into clip, rides, reaches, door / tailgate / stand keys
     clips/          The clip library: gait.js (foot-space gaits baked to keys), human.js, zombie.js, index.js
     index.js        High-level mountH3Scene() entrypoint
     city.js         City loader (W7): a city layout → ground + City Kit models per tile at 3 LODs, massing, colliders, anchors, fog (docs/world-loader.md)
@@ -574,6 +574,36 @@ ground), its hands grab and cling, and it never lunges in with its head down.
       level once it has stopped (before, the last sample's dive stayed on: a parked pickup's tail 8 cm up).
     - **Climb gate**: `motion-wave6b-climb.mjs --probe` — held hands / feet on their points (≤ 3 cm), no body point through an
       open door leaf, the head under the cab roof, the feet on the bed floor while it rides standing (± 3 cm).
+  - **6c (2026-12-10): two wheels** (moves roadmap rows 41–43; stage `episodes/_h3_wave6c_bikes/`,
+    `node pipeline/h3/motion-wave6c-bikes.mjs [--probe]`). The kit's `motorbike` family (cruiser, dirt, street, scooter,
+    bicycle), `motion-vehicle.js` `TWO_WHEEL(spec)`:
+    - **The machine**: leans INTO a turn (`atan(v² κ / g)`, ±42°, instead of a car's roll out of it), leans over onto its
+      kickstand (9° with `stand` down), plus the engine's `_lean` keys (degrees, + = its left: a foot put down at a stop).
+      The grips `grip_bar_l/r` turn with the bars (the `steer` joint); a bicycle's chainring, cranks and pedals turn
+      together (`crank` joint, added to `channel/atlas/kit/models/motorbike.mjs`, one turn per 2.6 wheel turns) and
+      `pedal_l/r` = the `foot_l/r` points turned with it.
+    - **Getting on** (`board: [{ t, vehicle }]` on a two-wheeler = `bike_mount`, 2.4 s, from its LEFT): walk to `mount_l`
+      (beside it, the near grip an arm's length ahead), the near hand on its grip, the machine pulled upright (the stand
+      folds) and tipped a few degrees toward the rider, the right leg goes up behind and over the seat (the root goes across), the far hand takes its grip as the body
+      leans over, stands astride, the seat ride takes the pelvis onto the seat (`BIKE_OFFSET` [0, 0.05, 0.05]). Getting off
+      (`alight`) = `bike_dismount`, the plan played backwards (the stand goes down at the end). The rider leans WITH the
+      machine (the ride follows its whole frame; `sway: 0`).
+    - **The pillion**: `board: [{ t, vehicle, seat: "seat_pillion", hold: "<rider>" }]` (only the cruiser has one) — the
+      same mount from `mount_pillion`, the hands round the rider's waist (reaches to its pelvis, offsets ±0.15 m), the feet
+      up by the swingarm (`pillion_l/r`: no pegs on the models yet), `pillion_ride`.
+    - **The feet** (written by the engine, `bikeFeet`): on the pegs `foot_l/r` (a bicycle: on the turning pedals) while it
+      moves (> 0.7 m/s); at a stop the left foot steps down to `ground_l` (beside the seat, on the ground however it leans)
+      and the machine leans onto it — 6° on a low seat; a tall seat (dirt bike, bicycle) leans further (+45° per metre of
+      seat over 0.72 m) and the rider slides toward the foot, forward off the saddle (the seat ride's `path`). Just astride,
+      the left foot first steps (up, then down onto the spot).
+    - **Riding clips**: `bike_ride`, `bike_tuck` (flat out), `bike_look_back` (over the right shoulder), `pillion_ride`.
+    - **Reach `pole`**: a fixed elbow direction in the chest's frame (`motion-track.js` 3b) — the hands on the bars keep their
+      elbows out and down whatever the lean / the look back do to the clip's own elbow (the carried pole flipped there).
+      Reaches are solved in list order: one whose arm is short leans the torso in, so the far hand comes first.
+    - **Bike gate**: `motion-wave6c-bikes.mjs --probe` — hands on the grips, feet on the pegs / pedals / the ground spot
+      (≤ 3 cm), the pelvis on the seat + its path (≤ 3 cm).
+  - Not yet (6c-2): `skid_stop`, `wheelie` / `stoppie`, a jump landing, `bike_crash` with the rider thrown; getting on from
+    the right; pillion pegs and a pillion seat on the other variants (models); the dead pulling a rider off.
   - Not yet: `hatch_in` (no kit model has a roof hatch), getting in or out of a MOVING vehicle (the vehicle must stand still
     from `t` to the end of the clip; not checked), sliding doors (`side_door` of the van), the bus, the fire engine's crew
     cab (only its front doors measured: a step 0.54 m found), the steering wheel of the pickup / truck (no joint).

@@ -629,11 +629,15 @@ function buildBicycleBody(k, c) {
   k.ball([0, 0.95, -0.22], 0.088, seatMat, { lod: 1, squash: [0.80, 0.32, 1.45] });
   k.box([0, 0.86, -0.26], [0.04, 0.03, 0.03], tailMat, { lod: 1 });
 
-  k.limb([-0.045, 0.30, -0.06], [-0.035, 0.30, -0.06], 0.088, 'metal', { lod: 1, seg: Math.min(seg, 12) });
-  k.limb([-0.055, 0.30, -0.06], [-0.065, 0.37, 0.04], 0.011, chromeMat, { lod: 1, seg: 5 });
-  k.limb([0.055, 0.30, -0.06], [0.065, 0.23, -0.16], 0.011, chromeMat, { lod: 1, seg: 5 });
-  k.box([-0.105, 0.36, 0.04], [0.075, 0.022, 0.07], 'gun_black', { lod: 1 });
-  k.box([0.105, 0.22, -0.16], [0.075, 0.022, 0.07], 'gun_black', { lod: 1 });
+  // the chainring, crank arms and pedals turn together about the bottom bracket (`crank` joint, H3 wave 6c: the engine
+  // spins it with the distance ridden and puts the rider's feet on the pedals — the foot_l / foot_r points, turned with it)
+  k.joint('crank', { pivot: bb, axis: [1, 0, 0], kind: 'spin' }, () => {
+    k.limb([-0.045, 0.30, -0.06], [-0.035, 0.30, -0.06], 0.088, 'metal', { lod: 1, seg: Math.min(seg, 12) });
+    k.limb([-0.055, 0.30, -0.06], [-0.065, 0.37, 0.04], 0.011, chromeMat, { lod: 1, seg: 5 });
+    k.limb([0.055, 0.30, -0.06], [0.065, 0.23, -0.16], 0.011, chromeMat, { lod: 1, seg: 5 });
+    k.box([-0.105, 0.36, 0.04], [0.075, 0.022, 0.07], 'gun_black', { lod: 1 });
+    k.box([0.105, 0.22, -0.16], [0.075, 0.022, 0.07], 'gun_black', { lod: 1 });
+  });
 
   if (k.lod === 0) {
     k.limb([-0.04, 0.385, -0.06], [-0.04, 0.37, S.zAxleR], 0.005, 'gun_metal', { lod: 0, seg: 4 });

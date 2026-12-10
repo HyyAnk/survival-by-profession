@@ -1637,7 +1637,9 @@ function evalTrackNow(track, t, opt) {
         }
         // (the elbow keeps to where it was, pulled a little down and outward: it never flips over the top — and where that
         //  hint is nearly in line with the arm, the plane of the frames before is carried on: carriedPole)
-        const pole = carriedPole(track, rc, side, t, F, sh, tf, root);
+        // (`pole`: a fixed elbow direction in the chest's frame — the hands on a two-wheeler's bars, elbows out and down,
+        //  whatever the lean and the twist do to the clip's own elbow: wave 6c)
+        const pole = rc.pole ? new V3(...rc.pole).applyQuaternion(F.chestQ) : carriedPole(track, rc, side, t, F, sh, tf, root);
         const sol = solveArm(sh, tf, pole, D.arm1, D.arm2);
         P.q["sh" + side] = P.q["sh" + side].clone().slerp(F.chestQ.clone().invert().multiply(sol.q), w);
         P.n["el" + side] = lerp(P.n["el" + side], sol.elbow, w);

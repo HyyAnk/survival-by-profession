@@ -312,7 +312,101 @@ CLIMB_CLIPS.push(reverseClip(bedClimb, "bed_climb_out", "Leo xuống thùng bán
 CLIMB_CLIPS.push(reverseClip(cabClimbIn, "cab_climb_out", "Leo xuống cabin cao (quay mặt vào xe)"));
 CLIMB_CLIPS.push(reverseClip(CLIMB_CLIPS[2], "cab_climb_out_m", "Leo xuống cabin cao (bên kia)"));
 
+// ===================================================================================================================
+// Wave 6c: two wheels (the kit's `motorbike` family: cruiser, dirt, street, scooter, bicycle). The rider sits astride the
+// seat (motion.ride, the pelvis on `seat_driver`), leans WITH the machine (the ride follows its frame: the lean into a
+// turn, motion-vehicle.js), hands on the grips and feet on the pegs / the turning pedals by reaches the engine writes
+// (motion-board.js: feet on the pegs while it moves, the left foot down at a stop — the machine leans onto it).
+//   bike_ride        seated astride, a little forward, eyes ahead
+//   bike_tuck        flat out: chest down to the tank, head up
+//   bike_look_back   a look over the right shoulder (the hands stay on the grips)
+//   pillion_ride     the one behind: upright, the arms round the rider's waist (reaches)
+//   bike_mount       from the machine's LEFT: hands on the grips, pulls it upright off the kickstand, the right leg swings
+//                    back and over the seat, stands astride, sits; `bike_dismount` = played backwards
+// ===================================================================================================================
+const BIKE_SEAT = {
+  pelvisPos: [0, 0.62, 0], pelvisRot: [0.3, 0, 0], lowSpineRot: [0.2, 0, 0], upChestRot: [0.08, 0, 0], headRot: [-0.35, 0, 0],
+  hipL: [-1.25, 0, 0.25], kneeL: 1.5, ankleL: 0.05, hipR: [-1.25, 0, -0.25], kneeR: 1.5, ankleR: 0.05,
+  ...arms([[0.22, -0.02, 0.42], [1, -0.6, -0.1]], [[-0.22, -0.02, 0.42], [-1, -0.6, -0.1]]),
+};
+const bikeRide = {
+  name: "bike_ride", label: "Lái xe máy / xe đạp (ngồi dạng chân, nghiêng theo xe)", kind: "pose", dur: 5, base: BIKE_SEAT,
+  expr: "focused", hands: "grip", seat: true,
+  keys: [
+    { u: 0, pose: { headRot: [-0.35, 0, 0] } },
+    { u: 0.45, pose: { headRot: [-0.37, 0.1, 0] } },
+    { u: 0.8, pose: { headRot: [-0.34, -0.07, 0] } },
+  ],
+};
+const BIKE_TUCK = { ...BIKE_SEAT, pelvisRot: [0.55, 0, 0], lowSpineRot: [0.42, 0, 0], upChestRot: [0.2, 0, 0], headRot: [-0.8, 0, 0] };
+const bikeTuck = {
+  name: "bike_tuck", label: "Rạp người phóng hết ga", kind: "pose", dur: 4, base: BIKE_TUCK, expr: "focused", hands: "grip", seat: true,
+  keys: [{ u: 0, pose: { headRot: [-0.8, 0, 0] } }, { u: 0.5, pose: { headRot: [-0.82, 0.05, 0] } }],
+};
+const bikeLookBack = {
+  name: "bike_look_back", label: "Ngoái lại sau khi đang lái xe", kind: "pose", dur: 3,
+  base: { ...BIKE_SEAT, pelvisRot: [0.2, 0, 0], lowSpineRot: [0.15, -0.2, 0], upChestRot: [0.04, -0.45, 0], headRot: [-0.15, -1.0, 0] },
+  expr: "focused", hands: "grip", seat: true,
+  keys: [{ u: 0, pose: { headRot: [-0.15, -1.0, 0] } }, { u: 0.5, pose: { headRot: [-0.12, -1.08, 0.04] } }],
+};
+const PILLION_SEAT = {
+  ...BIKE_SEAT, pelvisRot: [0.12, 0, 0], lowSpineRot: [0.1, 0, 0], upChestRot: [0.06, 0, 0], headRot: [-0.1, 0, 0],
+  hipL: [-1.1, 0, 0.3], kneeL: 1.7, hipR: [-1.1, 0, -0.3], kneeR: 1.7,
+  ...arms([[0.2, -0.1, 0.3], [1, -0.4, -0.2]], [[-0.2, -0.1, 0.3], [-1, -0.4, -0.2]]),
+};
+const pillionRide = {
+  name: "pillion_ride", label: "Ngồi sau xe máy (ôm eo người lái)", kind: "pose", dur: 6, base: PILLION_SEAT, expr: "calm", hands: "open", seat: true,
+  keys: [
+    { u: 0, pose: { headRot: [-0.1, 0, 0] } },
+    { u: 0.35, pose: { headRot: [-0.08, 0.5, 0] } },
+    { u: 0.7, pose: { headRot: [-0.1, -0.25, 0] } },
+  ],
+};
+export const BIKE_TIMES = {
+  // bars: the near hand goes on its grip (far: the far hand takes its grip as the body leans over to swing the leg); lift: pulls it upright off the kickstand (the stand folds up); swing: the right leg
+  // back, over the seat, down on the far side (the root goes across); seat: the seat ride takes the pelvis down onto it
+  bike_mount: { dur: 2.4, bars: [0.03, 0.16], lift: [0.14, 0.3], swing: [0.44, 0.7], seat: [0.71, 0.88], far: [0.36, 0.48] },
+};
+BIKE_TIMES.bike_dismount = flipTimes(BIKE_TIMES.bike_mount);
+const MOUNT_LEAN = { ...STAND, pelvisPos: [0, 0.855, 0], pelvisRot: [0.06, 0, 0], lowSpineRot: [0.05, -0.1, -0.08], upChestRot: [0.03, -0.15, -0.06], headRot: [0, -0.1, 0] };
+const SWING_BACK = {
+  pelvisPos: [0, 0.84, 0], pelvisRot: [0.25, 0, 0], lowSpineRot: [0.1, 0, -0.08], upChestRot: [0.04, 0, 0], headRot: [-0.3, 0, 0],
+  hipL: [-0.05, 0, 0.12], kneeL: 0.15, ankleL: -0.1, hipR: [0.7, 0, -1.2], kneeR: 1.5, ankleR: 0.3,
+};
+const SWING_OVER = { ...SWING_BACK, hipR: [0.2, 0, -1.4], kneeR: 1.2, ankleR: 0.2 };
+const STRADDLE = {
+  pelvisPos: [0, 0.83, 0], pelvisRot: [0.22, 0, 0], lowSpineRot: [0.15, 0, 0], upChestRot: [0.05, 0, 0], headRot: [-0.2, 0, 0],
+  hipL: [-0.12, 0, 0.2], kneeL: 0.3, ankleL: -0.15, hipR: [-0.12, 0, -0.2], kneeR: 0.3, ankleR: -0.15,
+};
+const SIT_ASTRIDE = {
+  pelvisPos: [0, 0.7, 0], pelvisRot: [0.22, 0, 0], lowSpineRot: [0.15, 0, 0], upChestRot: [0.06, 0, 0], headRot: [-0.25, 0, 0],
+  hipL: [-0.75, 0, 0.28], kneeL: 0.8, ankleL: -0.1, hipR: [-0.75, 0, -0.28], kneeR: 0.8, ankleR: -0.1,
+};
+const BARS = arms([[0.22, -0.02, 0.42], [1, -0.6, -0.1]], [[-0.22, -0.02, 0.42], [-1, -0.6, -0.1]]);
+const bikeMount = {
+  name: "bike_mount", label: "Lên xe máy / xe đạp (gạt chân chống, vắt chân qua yên)", kind: "oneshot", dur: 2.4, base: STAND, expr: "focused",
+  hands: [[0, "open"], [0.1, "grip"]],
+  // (the feet are let go once it stands astride: the engine's reaches put them on the ground spot / the peg — a tall seat
+  //  lifts the pelvis above a standing one's, a planted foot would hold it down)
+  contacts: { L: [[0, 0.7]], R: [[0, 0.36], [0.62, 0.7]] },
+  events: [{ u: 0.26, name: "stand_up" }, { u: 0.86, name: "sit" }],
+  keys: [
+    { u: 0, pose: { ...STAND } },
+    { u: 0.14, ease: "inOut", pose: { ...MOUNT_LEAN, ...arms([[0.22, -0.02, 0.42], [1, -0.6, -0.1]], null) } },
+    { u: 0.3, ease: "inOut", pose: { ...MOUNT_LEAN, pelvisPos: [0, 0.84, 0], ...arms([[0.22, -0.02, 0.42], [1, -0.6, -0.1]], null) } },
+    { u: 0.4, ease: "inOut", pose: { ...SWING_BACK, hipR: [0.75, 0, -0.15], kneeR: 1.6, ...BARS } },
+    { u: 0.48, ease: "inOut", pose: { ...SWING_BACK, ...BARS } },
+    { u: 0.58, ease: "inOut", pose: { ...SWING_OVER, ...BARS } },
+    { u: 0.7, ease: "inOut", pose: { ...STRADDLE, ...BARS } },
+    { u: 0.88, ease: "inOut", pose: { ...SIT_ASTRIDE, ...BARS } },
+    { u: 1, pose: { ...SIT_ASTRIDE, ...BARS } },
+  ],
+};
+const BIKE_CLIPS = [bikeRide, bikeTuck, bikeLookBack, pillionRide, bikeMount];
+BIKE_CLIPS.push(reverseClip(bikeMount, "bike_dismount", "Xuống xe máy / xe đạp (vắt chân ra, hạ chân chống)"));
+for (const c of BIKE_CLIPS) if (c.events) c.events = c.events.map((e) => (e.name === "stand_up" && c.name === "bike_dismount" ? { ...e, name: "stand_down" } : e));
+
 const BOARD_CLIPS = [carGetIn, carGetOut, carDiveIn];
 const BOARD_MIRRORED = BOARD_CLIPS.map((c) => mirrorClip(c, c.name + "_m", c.label + " (bên kia)"));
 
-export const VEHICLE_CLIPS = [sitDrive, sitRide, sitDriveBack, ...BOARD_CLIPS, ...BOARD_MIRRORED, standRide, ...CLIMB_CLIPS];
+export const VEHICLE_CLIPS = [sitDrive, sitRide, sitDriveBack, ...BOARD_CLIPS, ...BOARD_MIRRORED, standRide, ...CLIMB_CLIPS, ...BIKE_CLIPS];
