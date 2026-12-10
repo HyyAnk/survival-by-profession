@@ -10,6 +10,7 @@
 //   node pipeline/atlas/blocks.mjs BEL_downtown_w5 --check      → bare lots, overlaps, things off their lot or on a street
 import fs from 'node:fs';
 import path from 'node:path';
+import { TREES } from '../../channel/atlas/kit/models/street_kit.mjs';
 import { pathToFileURL } from 'node:url';
 import { ROOT } from './lib.mjs';
 import { area, centroid, inside, segDist, rayDepth, overlap, quad, rotOf, footprint, r2, hash32, rng, streetIndex, LotGrid, mainAxis, edgeDist } from './blocks/geom.mjs';
@@ -132,12 +133,18 @@ function makeCtx({ lot, P, R, fronts, ax, occ, usable, avoid }) {
       for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
         const cu = -w / 2 + (i + 0.5) * tw, cv = -d / 2 + (j + 0.5) * td;
         const at = [c[0] + a[0] * cu + nv[0] * cv, c[1] + a[1] * cu + nv[1] * cv];
-        addPlace.push({ m: 'ground_kit', p: { piece, w: r2(Math.min(40, tw)), d: r2(Math.min(40, td)), shape: o.shape || 'rect', pattern: o.pattern || 'auto', seed }, at: at.map(r2), rot: r2(rotOf(nv)), lot: L, prop: true });
+        addPlace.push({ m: 'ground_kit', p: { piece, w: r2(Math.min(40, tw)), d: r2(Math.min(40, td)), shape: o.shape || 'rect', pattern: o.pattern || 'auto', seed, ...(o.lift ? { lift: o.lift } : {}), ...((piece === 'lawn' || piece === 'gravel') && (nx > 1 || nz > 1) ? { open: (j > 0 ? 1 : 0) | (j < nz - 1 ? 2 : 0) | (i > 0 ? 4 : 0) | (i < nx - 1 ? 8 : 0) } : {}) }, at: at.map(r2), rot: r2(rotOf(nv)), lot: L, prop: true });
         bump(stats.props, `ground:${piece}`);
       }
     },
     /** a street_kit piece (tree, bench, lamp…) */
-    prop(piece, at, rot = 0, p = {}) { addPlace.push({ m: 'street_kit', p: { piece, seed: piece === 'tree' && this.treeSeeds ? R.pick(this.treeSeeds) : R.seed(), ...p }, at: at.map(r2), rot: r2(rot), lot: L, prop: true }); bump(stats.props, piece); },
+    prop(piece, at, rot = 0, p = {}) {
+      let q = p;   // a tree: always its own seed = its own form / size / lean (owner 2026-12-10: no copied trees); the lot's species set keeps it from confetti
+      if (piece === 'tree') { const { seed: _s, ...rest } = p; q = { ...(this.treeKinds && !rest.kind ? { kind: R.pick(this.treeKinds) } : {}), ...rest }; }
+      addPlace.push({ m: 'street_kit', p: { piece, seed: R.seed(), ...q }, at: at.map(r2), rot: r2(rot), lot: L, prop: true }); bump(stats.props, piece);
+    },
+    /** n different tree species of this city (street_kit TREES), for one lot */
+    kinds(n) { const pool = [...new Set(TREES[city] || TREES.any)], out = []; while (out.length < Math.min(n, pool.length)) { const k = R.pick(pool); if (!out.includes(k)) out.push(k); } return out; },
     /** a kit piece of another model, as a prop (plaza_kit, park_kit, yard_kit) */
     piece(m, piece, at, rot = 0, p = {}) { if (!has(m)) return false; addPlace.push({ m, p: { piece, seed: R.seed(), ...p }, at: at.map(r2), rot: r2(rot), lot: L, prop: true }); bump(stats.props, `${m}:${piece}`); return true; },
     /** a building / large model standing with its front toward n, centre c */

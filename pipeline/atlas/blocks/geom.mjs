@@ -137,6 +137,7 @@ export class LotGrid {
         if (Math.hypot(u - cu, vv - cv) <= r) this.set(i, j, v);
       }
   }
+  cellOf(x, z) { const [u, v] = this.uv(x, z); return [Math.floor((u - this.u0) / this.cell), Math.floor((v - this.v0) / this.cell)]; }
   freeAt(x, z) { const [u, v] = this.uv(x, z); return this.at(Math.floor((u - this.u0) / this.cell), Math.floor((v - this.v0) / this.cell)) === 0; }
   /** is a world polygon entirely on free cells (sampled every cell)? */
   polyFree(Q) {
