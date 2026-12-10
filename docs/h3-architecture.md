@@ -108,6 +108,60 @@ node pipeline/h3/snapshot.mjs episodes/H3-SLICE-E046_p1 --at "98.2,98.6,163.85"
 node pipeline/h3/render.mjs episodes/H3-SLICE-E046_p1
 ```
 
+## Scene compiler (S3, 2026-12-10, `pipeline/h3/compile-scene.mjs` — a locked, voiced H3 script → stage folders)
+
+The bridge step S3 (`docs/script-h3-bridge.md` §3): the script data does the blocking, agents only finish what the compiler marks.
+
+```powershell
+node pipeline/run.mjs ingest H3-E###        # episode.json (H3)
+node pipeline/run.mjs voice H3-E###         # voice FIRST: compile STOPs on an estimated timeline (--estimated-ok = a test)
+node pipeline/run.mjs compile H3-E###       # → <ep>/h3/stages/sNN_<place>/ + h3/pNN/h3_episode.json + compile_report.md + gaps.json
+node pipeline/run.mjs build H3-E###         # every h3/pNN through episode.mjs (each place gated first); --stage s02 = one stage via build.mjs
+node pipeline/run.mjs snapshot H3-E### --at "3,20,45"
+node pipeline/run.mjs render H3-E###        # render.mjs per part (GPU lock, ≤ 4 workers) → renders/<ID>_final.mp4
+```
+
+**One stage per Situation Bar** (one place = one continuous take, clock 0 = the bar's first line, end = the next bar). Per stage:
+- `world.json` — the set from the layout data (`pipeline/h3/compile/set.mjs`): zones side by side along +x (shared walls with
+  doorways, butt-jointed corners — no coplanar faces), marks → furniture (`booking_desk`, `holding_bench`, `chair`, cell fronts,
+  lockers, screen panels), doors (`roller_shutter`, `gym_double_doors`, dark backing for unknown doorways), lamps by the bar's hour,
+  `rooms` for the cutaway camera, a dark ground round the set (a camera outside a room sees floor), Đ4 fortify of that day.
+  A place without layout data gets a 10 × 8 m stand-in room (+ a gap).
+- `cast.json` — rig D from each script `look` (`compile/lexicon.mjs`: garment, hair, headwear, colours; never a beard on "You",
+  women get hair) + hands of the day (Đ4 hands / loadout, then `% STAGE · <item> right hand`). Words with no rig item → gaps.
+- `scene.json` — `% STAGE` positions at marks (the dead "from" a door wait behind its wall until their line), state clips from the
+  `% CAST` notes (sitting → a seat is placed under them, on the floor → clear of the furniture), 0.8 m elbow room, entrances and walks
+  to marks / zones from the line verbs (walk 100 %, run per the pace scale), dialogue (`NAME: "…"` lines → speaker faces the
+  listener, `talk` clip unless armed, `look`, a `speech` entry for the mouth pass), calm camera from the camera kit (wide on the
+  first line / `[WIDE]`, over-the-shoulder on dialogue, full on the subject of a line, merged when the key repeats or a line is
+  < 2.2 s), accents (`beat` + `move`) **only on `[BEAT]` lines**, `cut.room` from where the subjects stand during the shot.
+  The camera gate (`cam-gate.mjs`) runs inside the compiler: a wall the camera sits in or films through is added to that shot's
+  `cut.hide` (≤ 3 rounds); what is left is a gap.
+- `audio/narration.wav` — the stage's cut of the narration (each stage builds / snapshots alone).
+
+**Hand work = `todo`** in scene.json (also listed in `compile_report.md`):
+- `kind: "fight"` — a `[FIGHT]` line + the combat lines after it (+ the line that brings the dead in): `t0/t1`, the lines with
+  times, the `% STAGE` blocking, marks with coordinates, the actors with positions and hands, a brief. With `draft: true` the
+  compiler already put a rough version in the tracks (charges, pistol head shots = `z_head_sit_back` with `shots` + `aim`, melee
+  = `bat_side`) so the stage builds and reads; the fight agent replaces the tracks inside the window, keeps t0 / t1 continuous,
+  sets `draft: false` + `done_by`. `--no-draft` leaves the window empty.
+- `kind: "show"` — a `% SHOW` picture (no H3 motion-graphic / insert layer yet).
+- A stage with `"hand": true` or a `todo` with `done_by` is never recompiled (delete its folder to start over); `--scenes 2-4`
+  recompiles only those and keeps the rest of the part in its episode file.
+
+**Gaps** (`gaps.json`, the same idea as Đ6 `needs`): items with no model / prefab, moves with no clip, layout tokens the reader
+did not understand, crowds over 12 bodies, walks that do not fit their line, camera-gate leftovers.
+
+**Đ3 / Đ4 reader** (`pipeline/h3/compile/layout.mjs`): PROVISIONAL — written before the format landed; every field it reads is in its
+`ALIGN` list and the report. The real format (branch `claude/happy-swanson-f961e9`, `episode.json → h3` from `pipeline/lib/layout.mjs`)
+differs: zones carry no size and marks no coordinates or kind (the compiler must size zones from the site / `what` and take the mark kind
+from its `item` / `what`), `% STAGE` arrives parsed (`h3.stage[].clauses` with `ref` / `kind` / `hold`), hands are `h3.loadout`
+(`carryOn(loadout, who, day)`), props `item` = items.json id, doors carry `prefab`. Only `layout.mjs` changes when it merges.
+
+First sample: `pipeline/fixtures/H3-E900_script_final.md` + `H3-E900_layout.md` (E046 Part 1 scenes 1–3 + the control room,
+rewritten in the H3 format) → `episodes/H3-E900_s3_fixture/` (data only). Numbers and the cannot-do list: `docs/script-h3-bridge.md`
+"S3 — status".
+
 ## Rig v3 look test, cinematic look, character viewer (2026-12-08, opt-in — the default path renders pixel-identical)
 
 - `engine/rig3.js` — `createFigure3`: same skeleton / joint names / pose API as `rig.js`; chosen with `cast.json → "rig": "a" | "b" | "c" | "d"` (top level or per actor). `d` = the owner's "stylized 3D" reference: soft lit surfaces, drawn expressive face (`richFace`), the dead with glowing eyes, hoodie / trousers / cap / backpack.
