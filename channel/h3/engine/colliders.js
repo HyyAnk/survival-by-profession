@@ -34,11 +34,19 @@ export function createWorldColliders() {
     });
   }
 
+  /**
+   * Register an oriented solid box (city buildings, world-loader.md): center [x, y, z], half sizes [hx, hy, hz],
+   * turned rotY radians about +Y (local = rotate the world offset by rotY, the city loader's convention).
+   */
+  function setObb(id, center, half, rotY) {
+    map.set(id, { id, kind: "obb", center: [...center], half: [...half], rotY, reach: Math.hypot(half[0], half[2]) });
+  }
+
   function list() {
     return Array.from(map.values());
   }
 
-  return { setBox, setDoor, list, map };
+  return { setBox, setDoor, setObb, list, map };
 }
 
 /**
@@ -202,6 +210,19 @@ export function enforceFigureColliders(fig, worldColliders, { isOnSurface = fals
             fig.root.position.x += pr.x - beforeX;
             fig.root.position.z += pr.z - beforeZ;
           }
+        }
+      } else if (c.kind === "obb") {
+        for (const pr of probes) {
+          const dx = pr.x - c.center[0], dz = pr.z - c.center[2];
+          if (Math.abs(dx) > c.reach + bodyRadius || Math.abs(dz) > c.reach + bodyRadius) continue;
+          if (pr.y < c.center[1] - c.half[1] || pr.y > c.center[1] + c.half[1]) continue;
+          const co = Math.cos(c.rotY), si = Math.sin(c.rotY);
+          const loc = { x: dx * co - dz * si, z: dx * si + dz * co };
+          pushOutOfSolidBox(loc, bodyRadius, { min: [-c.half[0], 0, -c.half[2]], max: [c.half[0], 0, c.half[2]] });
+          const wx = loc.x * co + loc.z * si, wz = -loc.x * si + loc.z * co;   // back to world
+          fig.root.position.x += wx - dx;
+          fig.root.position.z += wz - dz;
+          pr.x = c.center[0] + wx; pr.z = c.center[2] + wz;
         }
       }
     }

@@ -22,7 +22,7 @@ export function signedArea(poly) {
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) s += (poly[j][0] - poly[i][0]) * (poly[j][1] + poly[i][1]);
   return s / 2;
 }
-function chaikin(line, iters = 2, closed = false) {
+export function chaikin(line, iters = 2, closed = false) {
   let pts = line;
   for (let k = 0; k < iters; k++) {
     const out = [];
@@ -37,7 +37,7 @@ function chaikin(line, iters = 2, closed = false) {
   }
   return pts;
 }
-function resample(line, step, closed = false) {
+export function resample(line, step, closed = false) {
   const pts = closed ? [...line, line[0]] : line;
   const out = [pts[0]];
   let carry = 0;

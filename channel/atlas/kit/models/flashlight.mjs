@@ -7,7 +7,7 @@ export const meta = {
   kit: 2,
   group: 'item',
   title: 'Torch / headlamp / glow stick',
-  status: 'review',
+  status: 'approved',
   author: 'claude',
   params: {
     variant: { list: ['handheld', 'big_lantern_torch', 'headlamp', 'glow_stick'] },

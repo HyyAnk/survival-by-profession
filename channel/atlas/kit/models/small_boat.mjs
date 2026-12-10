@@ -1,14 +1,14 @@
-// Small boats (City Kit v2, docs/item-models.md): rowboat, skiff, rib, canoe.
+// Small boats (City Kit v2, docs/item-models.md): rowboat, skiff, rib, canoe, raft.
 // Frame: waterline origin (y = 0 = water surface; keel extends down to ~-0.25 m), centered on X & Z, bow pointing +Z (+X = port / left).
 export const meta = {
   id: 'small_boat',
   kit: 2,
   group: 'vehicle',
-  title: 'Small boats (rowboat, skiff, RIB, canoe)',
-  status: 'review',
+  title: 'Small boats & survival raft',
+  status: 'approved',
   author: 'antigravity',
   params: {
-    variant: { list: ['rowboat', 'skiff', 'rib', 'canoe'] },
+    variant: { list: ['rowboat', 'skiff', 'rib', 'canoe', 'raft'] },
     state: { list: ['clean', 'dirty', 'wrecked'] },
   },
   defaults: { variant: 'rowboat', state: 'clean', seed: 1 },
@@ -18,8 +18,10 @@ export const meta = {
     { name: 'skiff · clean', variant: 'skiff', state: 'clean', seed: 2 },
     { name: 'rib · clean', variant: 'rib', state: 'clean', seed: 3 },
     { name: 'canoe · clean', variant: 'canoe', state: 'clean', seed: 4 },
+    { name: 'raft · clean', variant: 'raft', state: 'clean', seed: 7 },
     { name: 'skiff · dirty', variant: 'skiff', state: 'dirty', seed: 5 },
     { name: 'rib · wrecked', variant: 'rib', state: 'wrecked', seed: 6 },
+    { name: 'raft · wrecked', variant: 'raft', state: 'wrecked', seed: 8 },
   ],
 };
 
@@ -150,7 +152,7 @@ export function build(k, p) {
 
   k.point('waterline', [0, 0, 0], [0, 1, 0]);
 
-  const dispatch = { rowboat, skiff, rib, canoe };
+  const dispatch = { rowboat, skiff, rib, canoe, raft };
   (dispatch[p.variant] || rowboat)(k, p, { st, dirty, wrecked, seg });
 }
 
@@ -617,4 +619,187 @@ function canoe(k, p, { dirty, wrecked, seg }) {
   k.point('seat_front', [0, 0.13, 1.15], [0, 0, 1]);
   k.point('seat_back', [0, 0.13, -1.25], [0, 0, 1]);
   k.point('bow_line', [0, 0.25, 2.40], [0, 0, 1]);
+}
+
+// =============================================================================
+// 5. RAFT (1.80 x 0.65 x 3.40 m) — Inflatable survival raft + 3 thwarts + 2 hinged oars
+// =============================================================================
+function raft(k, p, { dirty, wrecked, seg }) {
+  const tubePick = k.pick(['plastic_orange', 'plastic_yellow', 'olive'], 'raft tube');
+  const dirtyMat = tubePick === 'olive' ? 'tan' : (tubePick === 'plastic_orange' ? 'rust' : 'olive');
+  const tubeMat = wrecked ? (tubePick === 'olive' ? 'metal_dark' : 'rust') : (dirty ? dirtyMat : tubePick);
+  const floorMat = wrecked ? 'soot' : (dirty ? 'metal_dark' : 'gun_metal');
+  const strakeMat = wrecked ? 'soot' : 'rubber';
+  const ropeMat = k.pick(['rope', 'tan'], 'raft rope');
+  const metalMat = (dirty || wrecked) ? 'rust' : 'chrome';
+  const bladeMat = wrecked ? 'metal_dark' : (tubePick === 'plastic_yellow' ? 'plastic_orange' : 'plastic_yellow');
+
+  // 12-station rounded stadium/oval inflatable pontoon loop [x, y, z, r] (+X = port, +Z = bow)
+  // Bow sheer rises to y = 0.34 (top 0.54 m); midship tube y = 0.14 (top 0.36 m, bottom -0.08 m).
+  const baseRing = [
+    [0.00, 0.34, 1.48, 0.20],   // 0: bow apex (sheer bump)
+    [0.42, 0.26, 1.32, 0.21],   // 1: bow port shoulder
+    [0.65, 0.16, 0.82, 0.22],   // 2: fwd port quarter
+    [0.68, 0.14, 0.10, 0.22],   // 3: mid port
+    [0.66, 0.15, -0.78, 0.22],  // 4: aft port quarter
+    [0.42, 0.21, -1.31, 0.21],  // 5: stern port shoulder
+    [0.00, 0.24, -1.46, 0.21],  // 6: stern apex
+    [-0.42, 0.21, -1.31, 0.21], // 7: stern stbd shoulder
+    [-0.66, 0.15, -0.78, 0.22], // 8: aft stbd quarter
+    [-0.68, 0.14, 0.10, 0.22],  // 9: mid stbd
+    [-0.65, 0.16, 0.82, 0.22],  // 10: fwd stbd quarter
+    [-0.42, 0.26, 1.32, 0.21],  // 11: bow stbd shoulder
+  ];
+
+  // When wrecked, port (+X) side stations 1..5 droop and lose inflation pressure
+  const ring = baseRing.map(([x, y, z, r], i) => {
+    if (!wrecked || i < 1 || i > 5) return [x, y, z, r];
+    if (i === 1 || i === 5) return [x * 0.94, y - 0.05, z, r * 0.78];
+    if (i === 2 || i === 4) return [x * 0.85, y - 0.10, z, r * 0.56];
+    return [x * 0.80, y - 0.12, z, r * 0.48];
+  });
+
+  // Continuous inflatable pontoon ring (LOD2: 12 * 8 = 96 tris)
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length];
+    k.limb([a[0], a[1], a[2]], [b[0], b[1], b[2]], a[3], tubeMat, {
+      lod: 2,
+      seg,
+      rEnd: b[3],
+      caps: false,
+      name: 'raft pontoon',
+    });
+  }
+
+  // Smooth spherical knuckle joints at pontoon bends (LOD1)
+  if (k.lod <= 1) {
+    for (let i = 0; i < ring.length; i++) {
+      const [x, y, z, r] = ring[i];
+      k.ball([x, y, z], r * 0.99, tubeMat, { lod: 1, detail: k.lod === 0 ? 1 : 0, name: 'pontoon joint' });
+    }
+  }
+
+  // Self-bailing drop-stitch floor hull tucked cleanly inside the rockered pontoon ring (y = -0.09 to +0.04)
+  k.poly(hullPlan([
+    [-1.26, 0.22],
+    [-0.70, 0.54],
+    [0.70, 0.54],
+    [1.26, 0.22],
+  ], 1, 0.02), -0.09, 0.13, floorMat, { lod: 2, name: 'raft floor hull' });
+
+  // 3 tubular inflatable cross thwarts (front & center at LOD2, aft at LOD1)
+  // In wrecked state, front and center thwarts sit crooked and sagging on the deflated port side
+  const fwdA = [-0.56, 0.16, 0.68];
+  const fwdB = wrecked ? [0.42, 0.04, 0.84] : [0.56, 0.16, 0.68];
+  k.limb(fwdA, fwdB, 0.10, tubeMat, { lod: 2, seg: Math.min(seg, 8), rEnd: wrecked ? 0.065 : 0.10, caps: false, name: 'front thwart' });
+
+  const midA = [-0.58, 0.16, -0.05];
+  const midB = wrecked ? [0.44, 0.05, -0.16] : [0.58, 0.16, -0.05];
+  k.limb(midA, midB, 0.10, tubeMat, { lod: 2, seg: Math.min(seg, 8), rEnd: wrecked ? 0.07 : 0.10, caps: false, name: 'center thwart' });
+
+  const aftA = [-0.55, 0.16, -0.78];
+  const aftB = wrecked ? [0.42, 0.07, -0.74] : [0.55, 0.16, -0.78];
+  k.limb(aftA, aftB, 0.10, tubeMat, { lod: 1, seg: Math.min(seg, 8), rEnd: wrecked ? 0.075 : 0.10, caps: false, name: 'aft thwart' });
+
+  if (k.lod <= 1) {
+    // Bow grab handle mounted atop the bow sheer bump
+    const bowY = 0.535;
+    k.limb([-0.14, bowY - 0.02, 1.48], [-0.12, bowY + 0.03, 1.54], 0.014, strakeMat, { lod: 1, seg: 6, name: 'bow handle' });
+    k.limb([-0.12, bowY + 0.03, 1.54], [0.12, bowY + 0.03, 1.54], 0.016, strakeMat, { lod: 1, seg: 6, name: 'bow handle' });
+    k.limb([0.12, bowY + 0.03, 1.54], [0.14, bowY - 0.02, 1.48], 0.014, strakeMat, { lod: 1, seg: 6, name: 'bow handle' });
+
+    // Perimeter grab rope loops along outer port (1..5) and starboard (7..11) sponsons
+    const drawGrabRope = (indices) => {
+      for (let idx = 0; idx < indices.length - 1; idx++) {
+        const a = ring[indices[idx]], b = ring[indices[idx + 1]];
+        const sgn = a[0] >= 0 ? 1 : -1;
+        const ax = a[0] + sgn * (a[3] + 0.015), ay = a[1] + a[3] * 0.55, az = a[2];
+        const bx = b[0] + sgn * (b[3] + 0.015), by = b[1] + b[3] * 0.55, bz = b[2];
+        const mx = (ax + bx) * 0.5 + sgn * 0.02, my = Math.min(ay, by) - 0.055, mz = (az + bz) * 0.5;
+        k.limb([ax, ay, az], [mx, my, mz], 0.011, ropeMat, { lod: 1, seg: 5, caps: false, name: 'grab rope' });
+        k.limb([mx, my, mz], [bx, by, bz], 0.011, ropeMat, { lod: 1, seg: 5, caps: false, name: 'grab rope' });
+        k.ball([ax, ay, az], 0.022, strakeMat, { lod: 0, detail: 0, name: 'rope d-ring' });
+      }
+      const last = ring[indices[indices.length - 1]];
+      const sgn = last[0] >= 0 ? 1 : -1;
+      k.ball([last[0] + sgn * (last[3] + 0.015), last[1] + last[3] * 0.55, last[2]], 0.022, strakeMat, { lod: 0, detail: 0, name: 'rope d-ring' });
+    };
+    drawGrabRope([1, 2, 3, 4, 5]);
+    drawGrabRope([7, 8, 9, 10, 11]);
+
+    if (dirty || wrecked) {
+      // Waterline algae/scum & floor grime visible at mid + near distance
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length];
+        const lenA = Math.hypot(a[0], a[2]) || 1, lenB = Math.hypot(b[0], b[2]) || 1;
+        const ax = a[0] + (a[0] / lenA) * (a[3] * 0.96), az = a[2] + (a[2] / lenA) * (a[3] * 0.96);
+        const bx = b[0] + (b[0] / lenB) * (b[3] * 0.96), bz = b[2] + (b[2] / lenB) * (b[3] * 0.96);
+        k.limb([ax, 0.01, az], [bx, 0.01, bz], wrecked ? 0.028 : 0.022, wrecked ? 'soot' : 'leaf_dark', { lod: 1, seg: 5, caps: false, name: 'waterline scum' });
+      }
+      k.box([0.08, 0.055, -0.32], [0.38, 0.018, 0.58], 'soil', { lod: 1, rotY: 12, name: 'floor grime' });
+    }
+    if (wrecked) {
+      k.limb([0.52, 0.04, 0.55], [0.50, 0.03, -0.55], 0.038, 'soot', { lod: 1, seg: 6, name: 'tube tear grime' });
+      k.box([0.48, 0.09, 0.10], [0.16, 0.022, 0.42], 'soot', { lod: 1, rotY: -8, name: 'deflated fold' });
+    }
+  }
+
+  if (k.lod === 0) {
+    // Non-skid inflated I-beam floor tubes (standing cleanly proud of y = 0.04 floor top)
+    for (const fx of [-0.36, -0.18, 0.0, 0.18, 0.36]) {
+      const zSpan = Math.abs(fx) > 0.25 ? 0.88 : 1.10;
+      k.limb([fx, 0.044, -zSpan], [fx, 0.044, zSpan], 0.020, floorMat, { lod: 0, seg: 6, name: 'floor air beam' });
+    }
+    // Outer protective rubber rub strake around pontoon equator
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i + 1) % ring.length];
+      const lenA = Math.hypot(a[0], a[2]) || 1, lenB = Math.hypot(b[0], b[2]) || 1;
+      const ax = a[0] + (a[0] / lenA) * a[3], az = a[2] + (a[2] / lenA) * a[3];
+      const bx = b[0] + (b[0] / lenB) * b[3], bz = b[2] + (b[2] / lenB) * b[3];
+      k.limb([ax, a[1], az], [bx, b[1], bz], 0.024, strakeMat, { lod: 0, seg: 5, caps: false, name: 'rub strake' });
+    }
+    // Bow towing D-ring patch & metal D-ring
+    k.box([0, 0.31, 1.675], [0.10, 0.10, 0.03], strakeMat, { lod: 0, name: 'bow patch' });
+    k.limb([0, 0.34, 1.685], [0, 0.34, 1.725], 0.012, metalMat, { lod: 0, seg: 6, name: 'bow d-ring' });
+    // Inflation valves on inner sponson wall
+    for (const vz of [0.85, -0.85]) {
+      k.cyl([-0.46, 0.20, vz], 0.024, 0.022, 'plastic_black', { lod: 0, seg: 8, name: 'air valve' });
+    }
+  }
+
+  // Rowlocks + Hinged Oars (`oar_l` on +X port, `oar_r` on -X starboard)
+  // Pivot sits above tube crown (y = 0.41 vs tube top 0.36) so 0 -> 60° outward swing clears cleanly
+  for (const [jName, sgn, axis] of [['oar_l', 1, [0, -1, 0]], ['oar_r', -1, [0, 1, 0]]]) {
+    const portWrecked = wrecked && sgn === 1;
+    const baseTubeY = portWrecked ? 0.02 + 0.22 * 0.48 : 0.36;
+    const baseTubeX = portWrecked ? 0.544 : 0.68;
+    const piv = [sgn * (baseTubeX + 0.02), baseTubeY + 0.05, 0.10];
+
+    // Rubber rowlock base pad + metal/plastic pin & U-fork
+    k.box([sgn * baseTubeX, baseTubeY - 0.01, 0.10], [0.11, 0.028, 0.16], strakeMat, { lod: 1, name: 'rowlock pad' });
+    k.cyl([piv[0], baseTubeY + 0.01, piv[2]], 0.016, 0.042, metalMat, { lod: 1, seg: 8, name: 'rowlock pin' });
+    k.limb([piv[0], piv[1] - 0.005, piv[2] - 0.022], [piv[0], piv[1] + 0.028, piv[2] - 0.022], 0.008, metalMat, { lod: 0, seg: 5, name: 'rowlock horn' });
+    k.limb([piv[0], piv[1] - 0.005, piv[2] + 0.022], [piv[0], piv[1] + 0.028, piv[2] + 0.022], 0.008, metalMat, { lod: 0, seg: 5, name: 'rowlock horn' });
+
+    const restAngle = portWrecked ? 18 : 0;
+    k.joint(jName, { pivot: piv, axis, kind: 'hinge', min: -5, max: 60, rest: restAngle }, () => {
+      const inPt = [sgn * 0.26, piv[1] + 0.04, 0.28];
+      const outPt = [sgn * 0.94, piv[1] - 0.11, -0.88];
+      const stubEnd = [sgn * (baseTubeX + 0.12), piv[1] - 0.02, -0.02];
+      const shaftMat = portWrecked ? 'metal_dark' : 'chrome';
+
+      k.limb(inPt, portWrecked ? stubEnd : outPt, 0.018, shaftMat, { lod: 2, seg: Math.min(seg, 8), caps: false, name: 'oar shaft' });
+      k.limb([sgn * 0.15, piv[1] + 0.05, 0.33], inPt, 0.021, 'rubber', { lod: 0, seg: 6, name: 'oar grip' });
+      k.limb([sgn * (baseTubeX - 0.03), piv[1] + 0.006, 0.13], [sgn * (baseTubeX + 0.05), piv[1] - 0.008, 0.04], 0.025, 'plastic_black', { lod: 0, seg: 6, name: 'oar sleeve' });
+      if (!portWrecked) {
+        k.limb([sgn * 0.87, piv[1] - 0.07, -0.60], outPt, 0.020, bladeMat, { lod: 1, seg: 6, rEnd: 0.058, name: 'oar blade' });
+      }
+      k.point(jName, inPt, [0, 0, 1]);
+    });
+  }
+
+  k.point('seat_driver', [0, 0.26, -0.05], [0, 0, 1]);
+  k.point('seat_front', [0, 0.26, 0.68], [0, 0, 1]);
+  k.point('seat_back', [0, 0.26, -0.78], [0, 0, 1]);
+  k.point('bow_line', [0, 0.34, 1.72], [0, 0, 1]);
 }

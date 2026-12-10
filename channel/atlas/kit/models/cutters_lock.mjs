@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'item',
   title: 'Bolt cutters, chain, padlock, cuffs',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['bolt_cutters', 'padlock', 'chain', 'cuffs'] },

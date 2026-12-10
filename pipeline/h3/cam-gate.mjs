@@ -13,6 +13,8 @@
 //   [CAM_IN_WALL]  the camera sits inside a wall that is still standing
 //   [CAM_CUT]      a cut names a room / prefab id that world.json does not have, or an unknown lens
 //   [CAM_FRAME]    a `frame` names an actor the scene does not have, or one that is never on stage in the shot
+//   [CAM_CITY]     (world.city) a kit shot whose subject stays inside / behind the city's buildings from every set-up the
+//                  director tries (camera-kit.js avoidCity)   -> frame it from the street side, closer, or move the action
 //
 //   TASTE — warnings (advice, never a fail)
 //   [CAM_RHYTHM]   owner 2026-12-09: cinematic set-ups only on the beats that need emphasis, in moderation. Accents
@@ -22,6 +24,7 @@
 //   [CAM_AXIS]     two shots of the same pair in a row from opposite sides of the line between them (180° rule)
 //   [CAM_BLOCKED]  another actor is in frame the whole shot but never seen (behind a wall on purpose?)
 //   [CAM_CUT]      a cut that hides nothing
+//   [CAM_CITY]     (world.city) buildings were in the way: the director films this kit shot from another set-up (named)
 //
 // Limits: positions come from path / motion track / track `pos` (a body = feet + a head 1.5 m above them — a body on
 // the floor is judged as if standing; the director itself frames from the posed figures); doors and furniture are not
@@ -97,6 +100,27 @@ export async function camGate({ world, cast, scene }) {
   const prefabs = world.prefabs || [];
   const boxes = prefabs.map((sp) => (sp?.type && (sp.pos || sp.pivot) ? prefabBox(sp) : null));
   const posOf = await actorPositions(scene, cast, kit);
+  // breaches (scene.fx wall_break, fx-break.js): from their time on, a sight line through the hole is clear
+  const holes = new Map();
+  for (const e of scene.fx || []) {
+    if (e?.kind !== "wall_break" || !e.prefab) continue;
+    const i = prefabs.findIndex((p) => p.id === e.prefab && p.type === "wall_box");
+    if (i < 0) continue;
+    const sp = prefabs[i], alongX = sp.size[0] >= sp.size[2], H = sp.size[1], base = sp.pos[1] - H / 2;
+    const n = alongX ? 2 : 0, a = alongX ? 0 : 2, at = e.at ? (e.at.length >= 3 ? e.at : [e.at[0], null, e.at[1]]) : sp.pos;
+    const hw = ((e.w ?? 1.4) / 2) * 0.8, hh = Math.min(e.h ?? 1.6, H - 0.15) * 0.8;
+    const cv = e.floor ? null : at[1] ?? sp.pos[1];
+    const T = Array.isArray(e.hits) && e.hits.length ? e.hits[e.hits.length - 1] : e.t ?? 0;
+    const hole = { T: T + 0.05, n, a, plane: sp.pos[n], u0: at[a] - hw, u1: at[a] + hw, v0: e.floor ? base : cv - hh / 2, v1: e.floor ? base + hh : cv + hh / 2 };
+    (holes.get(i) || holes.set(i, []).get(i)).push(hole);
+  }
+  const throughHole = (i, t, A, B) => (holes.get(i) || []).some((h) => {
+    if (t < h.T || Math.abs(B[h.n] - A[h.n]) < 1e-6) return false;
+    const s = (h.plane - A[h.n]) / (B[h.n] - A[h.n]);
+    if (s < 0 || s > 1) return false;
+    const u = A[h.a] + (B[h.a] - A[h.a]) * s, v = A[1] + (B[1] - A[1]) * s;
+    return u > h.u0 && u < h.u1 && v > h.v0 && v < h.v1;
+  });
   // the kit's view of a body: feet + a head 1.5 m above them
   const at = (id, t) => {
     const p = posOf.get(id)?.(t);
@@ -106,6 +130,27 @@ export async function camGate({ world, cast, scene }) {
   const defaultFov = scene.camera?.fov ?? 52;
   const shots = scene.camera?.shots || [];
   const usesKit = shots.some(kit.isKitShot);
+
+  // World Atlas city (docs/world-loader.md): the same avoidance as the director, so the checks below judge the camera
+  // that will really be used
+  if (world.city?.layout && usesKit) {
+    const cb = await cityBoxes(world), blk = kit.cityBlocker(cb.boxes, 32, cb.ground);
+    // W6: the land is levelled only round the scene origin (world.city.stage r0): an actor beyond it walks on a level
+    // floor while the city's ground rises or falls under it
+    const r0 = world.city.stage?.r0 ?? 60;
+    for (const id of posOf.keys()) {
+      let far = 0; for (let t = 0; t <= (scene.duration ?? 60); t += 0.5) { const p = posOf.get(id)(t); if (p) far = Math.max(far, Math.hypot(p.x, p.z)); }
+      if (far > r0) warnings.push(`[CITY_STAGE] "${id}" goes ${Math.round(far)} m from the scene origin, past the level stage (${r0} m): the ground there is not level — widen world.city.stage.r0 (and r1), or keep the action nearer`);
+    }
+    shots.forEach((shot, si) => {
+      if (!kit.isKitShot(shot) || shot.city === "keep" || !kit.kitSubjects(shot).every((id) => posOf.has(id))) return;
+      const name = `camera shot ${si} (${shot.t0}–${shot.t1}s)`, r = kit.avoidCity(shot, at, defaultFov, blk, [...posOf.keys()]);
+      const desc = (f) => [f.from != null && `from ${Math.round(f.from)}`, f.swing && `swing ${f.swing}`, f.height != null && `height ${f.height}`, f.shoulder && `${f.shoulder} shoulder`, f.back != null && `back ${f.back}`].filter(Boolean).join(", ");
+      if (!r.clear) errors.push(`[CAM_CITY] ${name}: the subject is ${r.score.inside ? "filmed from inside a building" : `behind buildings / other people for ${Math.round(r.score.blocked * 100)} % of the sight lines`} from every set-up tried — frame it from the street side, closer, or move the action (or "city": "keep" on the shot)`);
+      else if (r.moved) warnings.push(`[CAM_CITY] ${name}: buildings or people in the way (${desc(shot.frame) || "as written"}) — the director films it with ${desc(r.shot.frame)}`);
+      if (r.moved) shots[si] = r.shot;
+    });
+  }
   const kinds = [];
 
   shots.forEach((shot, si) => {
@@ -164,8 +209,8 @@ export async function camGate({ world, cast, scene }) {
         const head = [p.x, HEAD, p.z], chest = [p.x, CHEST, p.z];
         if (!inFrame(cam, head) && !inFrame(cam, chest)) continue;
         framed++;
-        const hitHead = standing.find((i) => segmentHitsBox(cam.pos, head, boxes[i]));
-        const hitChest = hitHead == null ? null : standing.find((i) => segmentHitsBox(cam.pos, chest, boxes[i]));
+        const hitHead = standing.find((i) => segmentHitsBox(cam.pos, head, boxes[i]) && !throughHole(i, t, cam.pos, head));
+        const hitChest = hitHead == null ? null : standing.find((i) => segmentHitsBox(cam.pos, chest, boxes[i]) && !throughHole(i, t, cam.pos, chest));
         if (hitHead != null && hitChest != null) {
           blocked++;
           by.set(hitHead, (by.get(hitHead) || 0) + 1);
@@ -252,4 +297,24 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
   for (const e of res.errors) console.error(`[H3 ERROR] ${e}`);
   console.log(`[H3 CAM GATE] ${res.errors.length ? "FAIL" : "PASS"}: ${res.report.length} shots, ${res.errors.length} errors, ${res.warnings.length} warnings`);
   process.exit(res.errors.length ? 1 : 0);
+}
+
+// the city's buildings as oriented boxes in scene metres (the loader's own colliders, built in node)
+async function cityBoxes(world) {
+  const kitDir = path.join(ROOT, "channel", "atlas", "kit");
+  const layout = readJson(path.join(ROOT, "channel", "atlas", "build", "layout", `${world.city.layout}.json`));
+  const palette = readJson(path.join(kitDir, "palette.json")), LIB = {};
+  for (const w of readJson(path.join(kitDir, "wanted.json")).models) {
+    const f = path.join(kitDir, "models", `${w.id}.mjs`);
+    if (fs.existsSync(f)) try { LIB[w.id] = await import(pathToFileURL(f).href); } catch { /* broken model: no box */ }
+  }
+  const { createCity } = await imp("city.js");
+  const [ox, oz] = world.city.origin || [0, 0];
+  const c = createCity({ layout, kit: { LIB, palette }, toonGrad: null, signs: false, horizon: null,
+    stage: { at: [ox, oz], r0: world.city.stage?.r0 ?? 60, r1: world.city.stage?.r1 ?? 160 } });
+  c.prepare();
+  return {
+    boxes: c.colliders.map((b) => ({ center: [b.center[0] - ox, b.center[1] - oz], half: b.half, rot: b.rot, h: b.h, y0: (b.y0 ?? 0) - c.stageY })),
+    ground: (x, z) => c.heightAt(x + ox, z + oz) - c.stageY,
+  };
 }

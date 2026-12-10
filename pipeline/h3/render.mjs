@@ -27,7 +27,8 @@ if (!fs.existsSync(indexHtml)) {
   process.exit(1);
 }
 
-const scene = readJson(path.join(epDir, "scene.json"));
+// a multi-place episode (pipeline/h3/episode.mjs) has no scene.json: its length is in the built hyperframes.json
+const scene = fs.existsSync(path.join(epDir, "scene.json")) ? readJson(path.join(epDir, "scene.json")) : readJson(path.join(videoDir, "hyperframes.json"));
 const rendersDir = path.join(epDir, "renders");
 ensureDir(rendersDir);
 

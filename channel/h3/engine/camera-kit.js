@@ -19,7 +19,8 @@
  *                "angle": "eye" | "low" | "high",   or "height": <camera y in metres>
  *                "shift": [x, y],      where the subject sits in the frame, −1..1 of the half frame (0.33 = a third)
  *                "shoulder": "right" | "left", "back": 2.2     (ots) which shoulder, how far behind it
- *                "axis": ["a", "b"] },                    a single that belongs to a pair (for the 180° check)
+ *                "axis": ["a", "b"],                      a single that belongs to a pair (for the 180° check)
+ *                "swing": 0 },          two: degrees off the square to the pair (set by the city avoidance, or by hand)
  *     "follow": "pan" | "track" | "still",   pan (default) = camera locked where the shot starts, it turns with the
  *                                            subject; track = it travels with the subject; still = nothing moves
  *     "move": { "size": "close", "from": 60, "height": 3, "back": 0.9, "ease": "smoothstep" },   the END state of a
@@ -192,7 +193,7 @@ export function resolveKitCamera(shot, t, at, defaultFov = 52) {
     const [A, B] = anchorBodies;
     const perp = Math.atan2(-(B.hz - A.hz), B.hx - A.hx); // direction (sin, cos) perpendicular to A->B
     const d = Math.cos(perp - az);
-    az = (d >= 0 ? perp : perp + Math.PI) + ((shot.move?.from != null ? fr.from - (f.from ?? 0) : 0) * Math.PI) / 180;
+    az = (d >= 0 ? perp : perp + Math.PI) + (((shot.move?.from != null ? fr.from - (f.from ?? 0) : 0) + (f.swing ?? 0)) * Math.PI) / 180;   // swing: turn off the square (city avoidance)
   }
   const camY = cameraHeight(fr, aimA[1], dist);
   const dy = camY - aimA[1];
@@ -324,4 +325,152 @@ export function tableAt(rows, hz) {
     const u = f - i;
     return { x: lerp(a[0], b[0], u), z: lerp(a[1], b[1], u), hx: lerp(a[2], b[2], u), hy: lerp(a[3], b[3], u), hz: lerp(a[4], b[4], u) };
   };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// City buildings (W7, docs/world-loader.md): a kit camera must not stand inside a building or film its subject through
+// one. Boxes = the city loader's colliders in SCENE metres: { center: [x, z], half: [hx, hz], rot, h } (rot: local =
+// world offset turned by rot, the loader's convention). Pure arithmetic: the director and the camera gate share it.
+
+/** A spatial index of oriented boxes: inside(p, pad) and hit(a, b, pad, stopShort) -> the box or null. */
+export function cityBlocker(boxes, cell = 32, ground = null) {   // ground(x, z) -> land height (W6), or null = flat at 0
+  const grid = new Map();
+  const key = (i, j) => i + "," + j;
+  boxes.forEach((b, n) => {
+    const r = Math.hypot(b.half[0], b.half[1]);
+    for (let i = Math.floor((b.center[0] - r) / cell); i <= Math.floor((b.center[0] + r) / cell); i++)
+      for (let j = Math.floor((b.center[1] - r) / cell); j <= Math.floor((b.center[1] + r) / cell); j++) {
+        const k = key(i, j); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(n);
+      }
+  });
+  const near = (x0, z0, x1, z1) => {
+    const out = new Set();
+    for (let i = Math.floor(Math.min(x0, x1) / cell); i <= Math.floor(Math.max(x0, x1) / cell); i++)
+      for (let j = Math.floor(Math.min(z0, z1) / cell); j <= Math.floor(Math.max(z0, z1) / cell); j++) for (const n of grid.get(key(i, j)) || []) out.add(n);
+    return out;
+  };
+  const local = (b, x, z) => { const dx = x - b.center[0], dz = z - b.center[1], c = Math.cos(b.rot), s = Math.sin(b.rot); return [dx * c - dz * s, dx * s + dz * c]; };
+  function inside(p, pad = 0.3) {
+    for (const n of near(p[0], p[2], p[0], p[2])) {
+      const b = boxes[n], [lx, lz] = local(b, p[0], p[2]), y0 = b.y0 || 0;
+      if (Math.abs(lx) < b.half[0] + pad && Math.abs(lz) < b.half[1] + pad && p[1] < y0 + b.h + pad && p[1] > y0 - pad) return b;
+    }
+    if (ground && p[1] < ground(p[0], p[2]) + pad) return { id: "ground" };
+    return null;
+  }
+  function hit(a, bpt, pad = 0.15, stopShort = 0.8) {
+    const L = Math.hypot(bpt[0] - a[0], bpt[1] - a[1], bpt[2] - a[2]) || 1, end = Math.max(0, 1 - stopShort / L);
+    const e = [a[0] + (bpt[0] - a[0]) * end, a[1] + (bpt[1] - a[1]) * end, a[2] + (bpt[2] - a[2]) * end];
+    for (const n of near(a[0], a[2], e[0], e[2])) {
+      const b = boxes[n], [ax, az] = local(b, a[0], a[2]), [ex, ez] = local(b, e[0], e[2]);
+      let t0 = 0, t1 = 1;
+      for (const [p0, p1, h] of [[ax, ex, b.half[0] + pad], [az, ez, b.half[1] + pad]]) {
+        const d = p1 - p0;
+        if (Math.abs(d) < 1e-9) { if (Math.abs(p0) > h) { t0 = 2; break; } continue; }
+        let u0 = (-h - p0) / d, u1 = (h - p0) / d; if (u0 > u1) [u0, u1] = [u1, u0];
+        t0 = Math.max(t0, u0); t1 = Math.min(t1, u1); if (t0 > t1) break;
+      }
+      if (t0 > t1 || t0 > 1) continue;
+      const y0 = a[1] + (e[1] - a[1]) * t0, y1 = a[1] + (e[1] - a[1]) * t1, base = b.y0 || 0;
+      if (Math.min(y0, y1) < base + b.h && Math.max(y0, y1) > base) return b;
+    }
+    if (ground) {   // the land between: every ~4 m along the line
+      const L = Math.hypot(e[0] - a[0], e[2] - a[2]), n = Math.ceil(L / 4);
+      for (let k = 1; k < n; k++) { const u = k / n, x = a[0] + (e[0] - a[0]) * u, z = a[2] + (e[2] - a[2]) * u; if (a[1] + (e[1] - a[1]) * u < ground(x, z) - 0.05) return { id: "ground" }; }
+    }
+    return null;
+  }
+  return { inside, hit, boxes };
+}
+
+/** How badly the city spoils a kit shot: { inside: samples with the camera in a building, blocked: share of sight lines
+ *  (each subject's head + chest, n samples) that pass through a building }. */
+export function cityScore(shot, at, defaultFov, blk, n = 6, actors = []) {
+  const ids = kitSubjects(shot), others = actors.filter((id) => !ids.includes(id));
+  let inside = 0, lines = 0, blocked = 0;
+  for (let i = 0; i < n; i++) {
+    const t = lerp(shot.t0, shot.t1 - 0.01, n === 1 ? 0 : i / (n - 1));
+    const cam = cameraAt(shot, t, at, defaultFov); if (!cam) continue;
+    if (blk.inside(cam.pos, 0.4)) inside++;
+    for (const id of ids) {
+      const b = at(id, t); if (!b) continue;
+      const bodies = others.map((o) => at(o, t)).filter(Boolean);   // other people stand in the way too (a body = 0.3 m post)
+      for (const y of [b.hy, b.hy - 0.45]) { lines++; const p = [b.hx, y, b.hz]; if (blk.hit(cam.pos, p) || bodies.some((o) => bodyHit(cam.pos, p, o))) blocked++; }
+    }
+  }
+  return { inside, blocked: lines ? blocked / lines : 0 };
+}
+
+// does the sight line a -> p pass through a standing body o (feet o.x / o.z, head o.hy), short of p?
+function bodyHit(a, p, o, r = 0.3) {
+  const dx = p[0] - a[0], dz = p[2] - a[2], L2 = dx * dx + dz * dz || 1;
+  const u = ((o.hx - a[0]) * dx + (o.hz - a[2]) * dz) / L2;
+  if (u <= 0 || u >= 1 - 0.5 / Math.sqrt(L2)) return false;   // behind the camera, or at / beyond the subject
+  if (Math.hypot(a[0] + dx * u - o.hx, a[2] + dz * u - o.hz) > r) return false;
+  return a[1] + (p[1] - a[1]) * u < o.hy + 0.27;
+}
+
+/**
+ * Move a kit shot off the buildings (and off other people standing in front of the subject): try the nearest other set-ups (from ± 15°, 30° … 180°; a two-shot swings off the
+ * square and may take the other side of the pair; an over-the-shoulder takes the other shoulder or comes closer; then a
+ * higher camera) and keep the first one with the camera outside every building and ≤ 15 % of its sight lines blocked.
+ * Returns { shot, moved, clear, score, was } — `shot` is the original when it was already clear (or nothing better).
+ */
+export function avoidCity(shot, at, defaultFov, blk, actors = []) {
+  if (!isKitShot(shot)) return { shot, moved: false, clear: true };
+  const ok = (sc) => sc.inside === 0 && sc.blocked <= 0.15;
+  const s0 = cityScore(shot, at, defaultFov, blk, 6, actors);
+  if (ok(s0)) return { shot, moved: false, clear: true, score: s0 };
+  const f = shot.frame, cands = [];
+  const withFrame = (patch, move = null) => ({ ...shot, frame: { ...f, ...patch }, ...(move ? { move: { ...shot.move, ...move } } : {}) });
+  const steps = [15, -15, 30, -30, 45, -45, 60, -60, 90, -90, 120, -120, 150, -150, 180];
+  if (f.ots) {
+    cands.push(withFrame({ shoulder: f.shoulder === "left" ? "right" : "left" }));
+    for (const back of [1.6, 1.2]) { cands.push(withFrame({ back })); cands.push(withFrame({ back, shoulder: f.shoulder === "left" ? "right" : "left" })); }
+  } else if (f.two) {
+    for (const side of [0, 180]) for (const sw of [0, 15, -15, 30, -30, 45, -45, 60, -60]) if (side || sw) cands.push(withFrame({ from: (f.from ?? 0) + side, swing: (f.swing ?? 0) + sw }));
+  } else {
+    for (const d of steps) cands.push(withFrame({ from: (((f.from ?? 0) + d) % 360 + 360) % 360 }, shot.move?.from != null ? { from: shot.move.from + d } : null));
+  }
+  // a higher camera sees over low buildings and cars (only once the turns failed)
+  const base = cands.slice();
+  for (const h of [6, 12]) for (const c of [shot, ...base]) if (!c.frame.ots) cands.push({ ...c, frame: { ...c.frame, height: h } });
+  // among the clear set-ups: the nearest to what was written, but a single on a WALKING subject prefers its face to its
+  // back (a back view costs as much as turning 12 steps further round), and a camera that stands still is not walked
+  // into (the subject growing past 1.5× its size during the shot)
+  let best = { shot, score: s0 }, pick = null;
+  cands.forEach((c, k) => {
+    const sc = cityScore(c, at, defaultFov, blk, 6, actors);
+    if (ok(sc)) { const cost = k + 12 * backView(c, at, defaultFov) + 8 * walksIn(c, at, defaultFov); if (!pick || cost < pick.cost) pick = { shot: c, score: sc, cost }; }
+    else if (sc.inside < best.score.inside || (sc.inside === best.score.inside && sc.blocked < best.score.blocked)) best = { shot: c, score: sc };
+  });
+  if (pick) return { shot: pick.shot, moved: true, clear: true, score: pick.score, was: s0 };
+  return { shot: best.shot, moved: best.shot !== shot, clear: false, score: best.score, was: s0 };
+}
+
+// 1 when the subject of a single comes so near a camera that does not travel that it grows over 1.5× (0 otherwise)
+function walksIn(shot, at, defaultFov) {
+  const f = shot.frame;
+  if (f.two || f.ots || Array.isArray(f.on) || (shot.follow ?? "pan") === "track" || shot.move?.size != null) return 0;
+  const c0 = cameraAt(shot, shot.t0, at, defaultFov), c1 = cameraAt(shot, shot.t1 - 0.01, at, defaultFov);
+  const a = at(f.on, shot.t0), b = at(f.on, shot.t1 - 0.01);
+  if (!c0 || !c1 || !a || !b) return 0;
+  return Math.hypot(c1.pos[0] - b.hx, c1.pos[2] - b.hz) < Math.hypot(c0.pos[0] - a.hx, c0.pos[2] - a.hz) / 1.5 ? 1 : 0;
+}
+
+// share of a single's samples where the framed subject walks AWAY from the camera (0 for groups, two-shots, OTS)
+function backView(shot, at, defaultFov, n = 5) {
+  const f = shot.frame;
+  if (f.two || f.ots || Array.isArray(f.on)) return 0;
+  let back = 0, seen = 0;
+  for (let i = 0; i < n; i++) {
+    const t = lerp(shot.t0, shot.t1 - 0.01, i / (n - 1));
+    const a = at(f.on, t), b = at(f.on, t + 0.4), cam = cameraAt(shot, t, at, defaultFov);
+    if (!a || !b || !cam) continue;
+    const hx = b.x - a.x, hz = b.z - a.z, hl = Math.hypot(hx, hz);
+    if (hl < 0.15) continue;   // standing still: no facing to judge from the tracks
+    const cx = cam.pos[0] - a.x, cz = cam.pos[2] - a.z, cl = Math.hypot(cx, cz) || 1;
+    seen++; if ((hx * cx + hz * cz) / (hl * cl) < -0.3) back++;
+  }
+  return seen ? back / seen : 0;
 }

@@ -26,6 +26,9 @@ export async function mountH3Scene(canvas, { world, cast, scene, baseUrl = "./as
     scene ?? fetchJson(`${baseUrl}/scene.json`),
   ]);
 
+  // World Atlas city (docs/world-loader.md): the layout file the build staged under assets/city/
+  if (worldData.city?.layout && !worldData.city.data) worldData.city.data = await fetchJson(`${baseUrl}/city/${worldData.city.layout}.json`);
+
   return createDirector({
     world: worldData,
     cast: castData,

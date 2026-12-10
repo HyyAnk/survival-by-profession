@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Xem Thế Giới</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #15181b; color: #e8e6e0; font: 13px "Segoe UI", Arial, sans-serif; overflow: hidden; }
+  #view { position: absolute; inset: 0 0 0 290px; display: flex; align-items: center; justify-content: center; background: #0d0f11; }
+  #view canvas { max-width: 100%; max-height: 100%; aspect-ratio: 16 / 9; width: 100%; height: auto; display: block; outline: none; }
+  #view.pinning canvas { cursor: crosshair; }
+  #cross { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px; pointer-events: none; display: none; }
+  #cross::before, #cross::after { content: ""; position: absolute; background: #fff; box-shadow: 0 0 2px #000; }
+  #cross::before { left: 6px; top: 0; width: 2px; height: 14px; } #cross::after { top: 6px; left: 0; height: 2px; width: 14px; }
+  #side { position: absolute; left: 0; top: 0; bottom: 0; width: 290px; box-sizing: border-box; padding: 10px 12px; overflow-y: auto; background: #1d2125; border-right: 1px solid #2c3136; }
+  h1 { font-size: 17px; margin: 0 0 8px; } h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #9aa3a9; margin: 14px 0 6px; }
+  select, input[type=text], input[type=search], textarea { width: 100%; box-sizing: border-box; background: #2a2f34; color: #eee; border: 1px solid #3a4046; border-radius: 4px; padding: 5px 6px; font: inherit; }
+  button { background: #2f363c; color: #eee; border: 1px solid #454c53; border-radius: 4px; padding: 5px 9px; font: inherit; cursor: pointer; }
+  button:hover { background: #3a434a; } button.on { background: #2d6a8a; border-color: #3b88b0; }
+  .row { display: flex; gap: 6px; align-items: center; } .row > * { flex: 1; }
+  .hint { color: #8b949a; font-size: 12px; line-height: 1.45; margin-top: 6px; }
+  #layers label { display: inline-flex; gap: 4px; align-items: center; margin: 2px 8px 2px 0; font-size: 12px; }
+  #hud { position: absolute; left: 300px; top: 8px; padding: 5px 8px; background: rgba(15,17,19,.72); border-radius: 4px; font: 12px Consolas, monospace; pointer-events: none; white-space: pre; }
+  #mini { position: absolute; right: 10px; bottom: 10px; border: 1px solid #555; background: #222; cursor: pointer; }
+  #pins { position: absolute; right: 10px; top: 8px; width: 300px; max-height: 52%; overflow-y: auto; background: rgba(29,33,37,.94); border: 1px solid #3a4046; border-radius: 5px; padding: 8px; box-sizing: border-box; }
+  #pins .pin { border-top: 1px solid #333a40; padding: 6px 0; display: flex; gap: 6px; }
+  #pins .pin img { width: 96px; height: 54px; object-fit: cover; cursor: pointer; border: 1px solid #444; }
+  #pins .pin .t { flex: 1; font-size: 12px; } #pins .pin.fixed .t { color: #7d8a80; text-decoration: line-through; }
+  #pins .pin .b { display: flex; gap: 4px; margin-top: 4px; } #pins .pin .b button { padding: 1px 6px; font-size: 11px; }
+  #note { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); width: 420px; background: #20252a; border: 1px solid #4a535b; border-radius: 6px; padding: 12px; display: none; box-shadow: 0 6px 30px rgba(0,0,0,.6); }
+  #note textarea { height: 90px; margin: 6px 0; }
+  #load { position: absolute; inset: 0 0 0 290px; display: flex; align-items: center; justify-content: center; font-size: 16px; background: rgba(13,15,17,.85); }
+  #err { position: absolute; left: 300px; bottom: 10px; right: 260px; white-space: pre-wrap; color: #ff8a8a; font: 12px Consolas, monospace; display: none; background: rgba(0,0,0,.8); padding: 8px; cursor: pointer; }
+  kbd { background: #333a40; border-radius: 3px; padding: 0 4px; font: 11px Consolas, monospace; }
+</style>
+</head>
+<body>
+<div id="view"><div id="cross"></div></div>
+<div id="side">
+  <h1>Xem Thế Giới</h1>
+  <select id="layout"></select>
+  <h3>Cách xem</h3>
+  <div class="row"><button id="mFly" class="on">Bay</button><button id="mWalk">Đi bộ</button></div>
+  <div class="hint" id="modeHint"></div>
+  <h3>Đi tới</h3>
+  <input id="search" type="search" list="places" placeholder="tên phố, cửa hàng, cầu, ghim…"><datalist id="places"></datalist>
+  <div class="hint">Hoặc bấm vào bản đồ nhỏ ở góc dưới.</div>
+  <h3>Giờ và thời tiết</h3>
+  <div class="row"><input id="hour" type="range" min="0" max="23.5" step="0.5" value="12"><span id="hourT" style="flex:0 0 46px;text-align:right">12:00</span></div>
+  <select id="weather" style="margin-top:6px"></select>
+  <h3>Lớp hiển thị</h3>
+  <div id="layers"></div>
+  <label style="display:block;margin-top:6px"><input type="checkbox" id="ink" checked> Viền mực (tắt cho mượt hơn)</label>
+  <h3>Review</h3>
+  <button id="pinBtn" style="width:100%">📍 Ghim một chỗ cần sửa  <kbd>P</kbd></button>
+  <label style="display:block;margin-top:6px"><input type="checkbox" id="showFixed"> Hiện cả ghim đã sửa</label>
+  <div class="hint">Ghim lưu vào <code>channel/atlas/review/&lt;thành phố&gt;.json</code>, kèm toạ độ, góc máy và một ảnh nhỏ. Nói với Claude "xem ghim mới" là đủ.</div>
+</div>
+<div id="hud"></div>
+<canvas id="mini" width="240" height="240"></canvas>
+<div id="pins"><b id="pinsT">Ghim</b><div id="pinList"></div></div>
+<div id="note"><b id="noteT">Ghim mới</b><textarea id="noteText" placeholder="Chỗ này sai gì? (ví dụ: nhà đè lên vỉa hè, biển quay ngược…)"></textarea>
+  <div class="row"><button id="noteSave" class="on">Lưu ghim</button><button id="noteCancel">Huỷ</button></div></div>
+<div id="load">Đang tải…</div>
+<div id="err" title="Bấm để ẩn" onclick="this.style.display='none';this.textContent=''"></div>
+<script type="module" src="./world-view.js"></script>
+</body>
+</html>

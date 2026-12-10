@@ -105,6 +105,16 @@
         "episodes/H2-E034_ninja_zombie/video"
       ],
       "port": 4334
+    },
+    {
+      "name": "the-gioi",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "pipeline/atlas/world-view.mjs",
+        "--port",
+        "4324"
+      ],
+      "port": 4324
     }
   ]
 }

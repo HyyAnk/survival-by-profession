@@ -50,6 +50,17 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
   });
 
   const normalMat = new THREE.MeshNormalMaterial();
+  // ink masks (W6 2026-12-09): an excluded object with userData.inkMask still hides what lies behind it from the ink (it
+  // writes its depth) but draws no normal-pass shading: inkMask = true (water) writes MASK_SEA, "land" (the horizon
+  // rings) MASK_LAND. The composer then draws no line where only sky / water / far land meet, except far land against
+  // the sky or against itself (mountain silhouettes and ridges) — no band along the sea horizon, no stepped far coast.
+  // Real normals always have blue >= 0.5 (faces toward the camera), so these two codes never clash with a solid.
+  const INK_MASK_LAYER = 31;
+  const maskMat = new THREE.ShaderMaterial({
+    uniforms: { uClear: { value: new THREE.Color(0, 0, 0) } },
+    vertexShader: /* glsl */ "void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: "uniform vec3 uClear; void main() { gl_FragColor = vec4(uClear, 1.0); }",
+  });
   const postScene = new THREE.Scene();
   const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
@@ -63,6 +74,8 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
       uFar: { value: camera.far },
       uInkColor: { value: new THREE.Color(0x11171a) },
       uInkStrength: { value: inkStrength },
+      uFogNear: { value: 1e6 }, uFogFar: { value: 2e6 },   // sky.js: the ink fades into the fog like the colours do
+      uClearN: { value: new THREE.Color(0, 0, 0) },          // the normal pass's clear colour (the sky)
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -80,6 +93,9 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
       uniform float uFar;
       uniform vec3 uInkColor;
       uniform float uInkStrength;
+      uniform float uFogNear;
+      uniform float uFogFar;
+      uniform vec3 uClearN;
       varying vec2 vUv;
 
       float readDist(vec2 uv) {
@@ -122,9 +138,25 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
         float edgeNormal = sqrt(dot(gxN, gxN) + dot(gyN, gyN));
 
         float depthInk = smoothstep(0.16, 0.42, edgeDepth);
+        // where only sky / water / far land meet (no solid sample): the sea horizon drew a thick grey band, the far coast a
+        // stepped line — only far land against the sky or itself keeps its line (mountains); a solid keeps every outline
+        vec3 nC = texture2D(tNormal, vUv).rgb;
+        vec3 S[9]; S[0] = nTL; S[1] = nTC; S[2] = nTR; S[3] = nML; S[4] = nC; S[5] = nMR; S[6] = nBL; S[7] = nBC; S[8] = nBR;
+        float solid = 0.0, sky = 0.0, sea = 0.0, land = 0.0;
+        for (int i = 0; i < 9; i++) {
+          if (distance(S[i], uClearN) < 0.03) sky = 1.0;
+          else if (distance(S[i], vec3(0.0, 0.08, 0.0)) < 0.03) sea = 1.0;
+          else if (distance(S[i], vec3(0.08, 0.0, 0.0)) < 0.03) land = 1.0;
+          else solid = 1.0;
+        }
+        if (solid < 0.5) {   // only sky / water / far land here
+          depthInk *= land * max(sky, 1.0 - sea);   // far land against the sky or itself: yes; water against anything: no
+        }
         float normalInk = smoothstep(0.62, 1.35, edgeNormal) * 0.72;
+        normalInk *= solid;   // the mask codes are flat colours, not normals
         float distFade = mix(1.0, 0.55, clamp((centerDist - 8.0) / 12.0, 0.0, 1.0));
         float ink = clamp(max(depthInk, normalInk) * distFade, 0.0, 0.90) * uInkStrength;
+        ink *= 1.0 - smoothstep(uFogNear, uFogFar, centerDist);
 
         vec3 col = mix(baseCol.rgb, uInkColor, ink);
 
@@ -153,19 +185,36 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
     renderer.clear();
     renderer.render(scene, camera);
 
-    const prevVis = [];
+    const prevVis = [], masks = [];
     for (let i = 0; i < excludeFromOutline.length; i++) {
       const obj = excludeFromOutline[i];
       prevVis[i] = obj.visible;
+      if (obj.userData?.inkMask && obj.visible) masks.push(obj);
       obj.visible = false;
     }
     const prevBg = scene.background;
     scene.background = null;
-    scene.overrideMaterial = normalMat;
 
     renderer.setRenderTarget(normalDepthRT);
     renderer.clear();
+    if (masks.length) {   // the masks first: their depth, the background's colour
+      renderer.getClearColor(compositeMat.uniforms.uClearN.value);
+      const prevLayers = camera.layers.mask;
+      camera.layers.set(INK_MASK_LAYER);
+      scene.overrideMaterial = maskMat;
+      for (const kind of ["sea", "land"]) {
+        maskMat.uniforms.uClear.value.setRGB(kind === "land" ? 0.08 : 0, kind === "land" ? 0 : 0.08, 0, THREE.LinearSRGBColorSpace);
+        for (const m of masks) { m.visible = (m.userData.inkMask === "land") === (kind === "land"); m.layers.enable(INK_MASK_LAYER); }
+        renderer.render(scene, camera);
+      }
+      for (const m of masks) m.visible = false;
+      camera.layers.mask = prevLayers;
+    }
+    scene.overrideMaterial = normalMat;
+    const prevAuto = renderer.autoClear;
+    renderer.autoClear = !masks.length;
     renderer.render(scene, camera);
+    renderer.autoClear = prevAuto;
 
     scene.overrideMaterial = null;
     scene.background = prevBg;
@@ -186,5 +235,8 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
     quad.geometry.dispose();
   }
 
-  return { render, dispose };
+  /** sky.js: fade the ink with the scene fog (near / far in metres); never called = no fade */
+  function setFog(near, far) { compositeMat.uniforms.uFogNear.value = near; compositeMat.uniforms.uFogFar.value = far; }
+
+  return { render, dispose, setFog };
 }

@@ -13,7 +13,7 @@
     "awning": ["#b4483a", "#2f6b5c", "#c98a2b", "#3b5f8a", "#7a4b7a", "#d9d2c0"],
     "sign": "#f1ead8",
     "accent": ["#b4483a", "#2f6b5c", "#c98a2b", "#3b5f8a", "#7a4b7a", "#566b3a", "#8a8f94"],
-    "chimney": "#7a5a4a", "wood": "#8a6a4c", "concrete": "#b9b8b2", "sidewalk": "#c9c6bd", "asphalt": "#5a5d60",
+    "chimney": "#7a5a4a", "wood": "#8a6a4c", "concrete": "#b9b8b2", "stone": "#a39c8e", "cable": "#e6e4dc", "steel_green": "#2f5e4e", "sidewalk": "#c9c6bd", "asphalt": "#5a5d60",
     "grass": "#8fae6e", "water": "#7fb3d1", "car_1": "#b8473c", "car_2": "#3b5f8a", "car_3": "#e6e1d6",
     "car_4": "#3a3f42", "car_5": "#c9a23a", "car_6": "#5d7a5a", "car_7": "#8a8f94", "tire": "#23272a",
     "leaf_a": "#6f9a5a", "leaf_b": "#547f4c", "leaf_c": "#8aa85f", "leaf_dark": "#3f6048", "trunk": "#6a5240",

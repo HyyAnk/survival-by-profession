@@ -64,7 +64,8 @@ function faces(parts) { // drawn faces of unrotated boxes: { axis, dir, at, a0, 
 const label = (p) => `${p.prim}${p.name ? ' "' + p.name + '"' : ''} [${p.mat}] at ${p.at.join(',')}`;
 
 function checkBuild(meta, mod, sample, problems) {
-  const p = { ...(meta.defaults || {}), ...sample }, tag = sample.name || JSON.stringify(sample);
+  let p = { ...(meta.defaults || {}), ...sample }; const tag = sample.name || JSON.stringify(sample);
+  if (meta.fit) p = meta.fit(p);
   const item = isItem(meta), fp = [p.w ?? meta.footprint?.[0], p.d ?? meta.footprint?.[1]];
   if (!item && !(fp[0] > 0 && fp[1] > 0)) { problems.push(`${tag}: no footprint (params w/d or meta.footprint [w, d])`); return null; }
   const budget = BUDGETS[meta.group] || BUDGETS.building, res = [];
@@ -105,12 +106,13 @@ function checkBuild(meta, mod, sample, problems) {
   else if (meta.group !== 'prop') {
     if (!r2.tris) problems.push(`${tag}: nothing left at LOD2 — the massing parts must keep lod 2`);
     else if (r2.parts.length) {
-      const own = r0.parts.filter((t) => !t.placed).flatMap((t) => t.tris.map((v) => v[1])), h0 = own.length ? Math.max(...own) : 0, h2 = r2.bbox.max[1];   // placed props (lamps, trees) do not count
+      const own = r0.parts.filter((t) => !t.placed && Math.min(t.size[0], t.size[2]) >= 0.5).flatMap((t) => t.tris.map((v) => v[1])), h0 = own.length ? Math.max(...own) : 0, h2 = r2.bbox.max[1];   // placed props (lamps, trees) and thin things (poles, rails, wires < 0.5 m across) do not count
       if (h0 > 1.5 && h2 < h0 * 0.7) problems.push(`${tag}: far silhouette is ${h2.toFixed(1)} m tall, near is ${h0.toFixed(1)} m — keep the main mass in LOD2`);
     }
     if (meta.group === 'building' && !r0.colliders.length) problems.push(`${tag}: no collider (a solid lod-2 box of the main mass)`);
   }
   for (const a of meta.anchors || []) if (!r0.anchors.some((q) => q.name === a)) problems.push(`${tag}: anchor "${a}" promised in meta.anchors is missing`);
+  for (const lod of [1, 2]) if (JSON.stringify(res[lod].walks || []) !== JSON.stringify(r0.walks || [])) problems.push(`${tag}: walk surfaces differ between LOD0 and LOD${lod} (call every k.walk at every LOD, with the same points)`);
   for (const lod of [1, 2]) if (JSON.stringify(res[lod].anchors) !== JSON.stringify(r0.anchors)) problems.push(`${tag}: anchors differ between LOD0 and LOD${lod} (place doors / anchors outside "if (k.lod …)")`);
   for (const q of r0.signs) if (!(meta.signs || []).includes(q.slot)) problems.push(`${tag}: sign slot "${q.slot}" is not listed in meta.signs`);
   return res;
@@ -250,7 +252,7 @@ if (stressArg && ids.length) { // many random parameter sets, in every city: bud
     }
     const uniq = [...new Set(problems)]; worst += uniq.length;
     console.log(`${uniq.length ? 'FAIL' : 'OK  '} ${id} — ${N} random builds in 7 city settings · worst triangles ${max.join(' / ')} (budget ${BUDGETS[meta.group].join(' / ')})${uniq.length ? ` · ${uniq.length} problems` : ''}`);
-    for (const q of uniq.slice(0, 12)) console.log(`  - ${q}`); if (uniq.length > 12) console.log(`  … ${uniq.length - 12} more`);
+    for (const q of uniq.slice(0, flags.has("--all") ? 1e9 : 12)) console.log(`  - ${q}`); if (!flags.has("--all") && uniq.length > 12) console.log(`  … ${uniq.length - 12} more`);
   }
   process.exit(worst ? 1 : 0);
 }
@@ -265,7 +267,7 @@ let bad = 0;
 for (const f of todo) {
   if (!files.includes(f)) { console.log(`FAIL ${f}: no such file in channel/atlas/kit/models/`); bad++; continue; }
   const r = await checkModel(f);
-  if (r.problems.length) { bad++; console.log(`FAIL ${r.id} (${r.problems.length})`); for (const p of r.problems.slice(0, 30)) console.log(`  - ${p}`); if (r.problems.length > 30) console.log(`  … ${r.problems.length - 30} more`); }
+  if (r.problems.length) { bad++; console.log(`FAIL ${r.id} (${r.problems.length})`); for (const p of r.problems.slice(0, flags.has("--all") ? 1e9 : 30)) console.log(`  - ${p}`); if (!flags.has("--all") && r.problems.length > 30) console.log(`  … ${r.problems.length - 30} more`); }
   else console.log(`OK   ${r.id} — ${r.meta.group}, triangles ${r.stats.map((s) => s.tris).join(' / ')} (near / mid / far), ${r.stats[0].anchors.length} anchors, ${r.meta.samples.length} samples + range sweep${r.variety ? ` · variety in 40 seeds: ${r.variety.axes} axes, ${r.variety.mid} mid, ${r.variety.far} far silhouettes, top ${Math.round(r.variety.top * 100)} %, name signs ${Math.round(r.variety.name * 100)} %${r.variety.styles ? `, ${r.variety.styles} styles, roofline ±${(r.variety.roofline / 2).toFixed(1)} m` : ''}` : ''}`);
 }
 process.exit(bad ? 1 : 0);

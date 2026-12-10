@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'fixture',
   title: 'IV drip stand',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['iv_stand'] },

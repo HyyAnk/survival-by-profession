@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'vehicle_large',
   title: 'Houseboat / trawler / patrol boat',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['houseboat', 'trawler', 'patrol'] },

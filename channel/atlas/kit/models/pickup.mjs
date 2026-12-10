@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'vehicle',
   title: 'Pickup truck family',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['crew_cab', 'single_cab', 'old', 'armored'] },

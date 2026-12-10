@@ -6,7 +6,7 @@ export const meta = {
   kit: 2,
   group: 'fixture',
   title: 'Breaker box, valve wheel, keypad, generator, CCTV',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['breaker_box', 'valve_wheel', 'keypad', 'generator', 'cctv'] },

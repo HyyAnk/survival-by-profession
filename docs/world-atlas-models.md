@@ -11,6 +11,8 @@ Status: rules + kit + gate + one approved sample. **Not yet done** (next passes,
 that fills a lot with buildings, and the H3 engine loader (instancing, LOD switching, far camera). Until then a model is
 seen through its preview sheet only.
 
+**Phases, ownership and claiming for all agents: `docs/world-roadmap.md`.**
+
 ## 1. The idea
 
 - A model is **code, not a mesh file**: one small ES module that draws the building with the kit's primitives. No Blender,
@@ -133,6 +135,12 @@ Positions are `[x, y, z]` with **x, z = centre and y = bottom**; sizes are `[w, 
 | `k.door(box, face, { x, w, h, mat, frame, anchor })` | a door standing on the box bottom + an anchor 0.9 m in front of it at that height (`frame: null` = no frame, `anchor: 'back_door'`…) |
 | `k.sign(box, face, { x, y, w, h })` | a sign board; the engine prints the tenant's name |
 | `k.anchor(name, pos, facing)` | a named point (0° = facing +Z, 90° = +X) |
+| `k.loft(path, section, slot, { frame, smooth, caps, lod })` | (kit 2.1, bridges) a 2-D `section` `[[u, v], …]` (or `(i, point) => section`) swept along a 3-D `path`: `frame: 'vertical'` keeps `v` up (decks, kerbs, fascias, barriers on a grade), `'normal'` turns with the path (arch ribs, chords). Returns the part with `part.path` |
+| `k.cable(a, b, { sag, r, n, seg, slot })` | (kit 2.1) a hanging cable / wire: a parabola `sag` m deep between `a` and `b` made of `n` round bars |
+| `k.railing(path, { h, post, style, slot, panel, bar, name, lod, collider })` | (kit 2.1) a guard rail on a walk edge: posts every `post` m, a top rail `h` m over the path (1.10 for people), infill `'bars'` · `'mesh'` · `'lattice'` · `'posts'` · `'parapet'`; colliders every 10 m; every 3rd post at mid distance, infill near only |
+| `k.walk(name, [[x, y, z] × 4], extra)` | (kit 2.1) a walkable quad the engine's `surfaceAt` and the director use (road, sidewalks, stairs with `{ stair: steps }`); the same at every LOD (the gate checks) |
+| `k.collider(center, size, rotY, kind)` | (kit 2.1) an extra collider (a rotated wall, a lamp pole) besides the automatic lod-2 boxes |
+| `meta.fit(p) => p` | (kit 2.1, optional) normalises an impossible parameter set before building — `buildModel` and `model-check` call it (bridges: a pylon only for cable-stayed / suspension, a lift ≥ 110 m) |
 | `k.chance(p, name)` `k.pick(list, name)` `k.int(a, b, name)` `k.rng()` | seeded choices; a `name` makes the choice show in `model-check <id> --seeds=1-40` |
 | `k.lod` | 0, 1 or 2: the level being built |
 
@@ -175,7 +183,7 @@ Missing a primitive? Do not work around it with tricks — ask the atlas owner s
 2. Builds without errors for every sample AND at the corners of every parameter range (smallest, largest, each tenant).
 3. Only palette slots.
 4. Triangle budgets (near / mid / far): prop 1 400 / 300 / 20 · building 2 500 / 700 / 90 · large 24 000 / 5 000 / 200 ·
-   landmark 40 000 / 6 000 / 400. Each LOD lighter than the one before.
+   landmark 40 000 / 6 000 / 400 · bridge 45 000 / 8 000 / 800 (one model spans up to 280 m). Each LOD lighter than the one before.
 5. Inside the footprint (0.2 m tolerance below 2.4 m, 1.5 m above), nothing under the ground.
 6. **No coplanar faces** (owner rule, z-fighting): two faces looking the same way less than 8 mm apart that overlap. Use
    `k.panel` (it stands proud of the wall), make parts longer than their neighbours, or butt them.
@@ -191,6 +199,7 @@ Missing a primitive? Do not work around it with tricks — ask the atlas owner s
     | building | ≥ 7 | ≥ 5 | ≥ 32 of 40 | ≥ 10 | ≥ 2 m | ≤ 6 % | ≤ 30 % |
     | large | ≥ 4 | — | ≥ 12 | ≥ 3 | — | ≤ 20 % | ≤ 60 % |
     | landmark | ≥ 2 | — | ≥ 4 | ≥ 2 | — | ≤ 50 % | any |
+    | bridge | ≥ 3 | — | ≥ 4 | ≥ 2 | ≥ 0.5 m | — | any |
 
     A "named choice" is `k.pick(list, 'roof')` / `k.chance(0.5, 'door left')` / `k.int(0, 2, 'composition')`. The sample
     has 12: style (8) · roof (3–4 per style) · composition (3 per style) · shop height · floor height · massing (block,
@@ -269,5 +278,6 @@ atlas, the H3 engine. No commit unless the owner asks. Brief to hand to an agent
   the pieces; laying them out is generator work).
 - **Interiors** are separate sets (like the custody set of the H3 test), built only when an episode goes inside; the
   `entrance` anchor is where the two meet.
-- Curved or organic hero shapes the primitives cannot do (a dome, a suspension cable): added to the kit as new primitives
-  when the first model needs them.
+- Curved or organic hero shapes the primitives cannot do (a dome): added to the kit as new primitives when the first model
+  needs them (bridges added `loft`, `cable`, `railing`, `walk`, `collider` in kit 2.1 — `docs/bridges.md`; bridges also pass
+  `node pipeline/atlas/bridge-check.mjs`).

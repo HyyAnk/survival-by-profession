@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'vehicle_large',
   title: 'Truck family (cab + body)',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['box', 'flatbed', 'tow', 'army', 'bucket', 'semi'] },

@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'vehicle_large',
   title: 'Humvee / APC / tank',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['humvee', 'apc', 'tank', 'plow_beast'] },

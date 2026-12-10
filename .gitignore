@@ -57,6 +57,7 @@ channel/audio/_bak_*/
 # World Atlas / City Kit: regenerated outputs (atlas-build, model-preview); frozen versions keep their data, not their map images
 channel/atlas/build/
 channel/atlas/kit/preview/
+channel/atlas/kit/packs/
 channel/atlas/versions/*/maps/
 # Session scratch files
 scratchpad/

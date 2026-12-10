@@ -6,7 +6,7 @@ export const meta = {
   kit: 2,
   group: 'vehicle',
   title: 'Motorbike / scooter / bicycle family',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['cruiser', 'dirt', 'street', 'scooter', 'bicycle'] },

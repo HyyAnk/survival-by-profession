@@ -6,7 +6,7 @@ export const meta = {
   kit: 2,
   group: 'item',
   title: 'Camp cooking and light',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['camp_stove', 'lantern', 'candle', 'mug', 'kettle', 'pan'] },

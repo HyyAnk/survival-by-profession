@@ -6,7 +6,7 @@ export const meta = {
   kit: 2,
   group: 'weapon',
   title: 'Bolt-action / scoped rifle family',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['bolt', 'scoped', 'marksman'] },

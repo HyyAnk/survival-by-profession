@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'item',
   title: 'Phone / tablet / laptop / handheld screens',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['phone', 'tablet', 'laptop', 'rugged_tablet'] },

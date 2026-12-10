@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'vehicle',
   title: 'Van family',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['panel', 'minivan', 'ambulance'] },

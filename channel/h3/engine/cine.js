@@ -99,6 +99,11 @@ export function createCineComposer(renderer, scene, camera, look = {}) {
     render() {
       composer.render();
     },
+    /** FX particles (fx-scene.js overlayPass): drawn after the AO, before bloom — AO / ink never darken smoke or fire */
+    addFxPass(pass) {
+      const i = composer.passes.findIndex((p) => p instanceof GTAOPass);
+      composer.insertPass(pass, i >= 0 ? i + 1 : 1);
+    },
     /** the director calls this with the camera's look point every frame */
     setFocusPoint(point) {
       if (bokeh) bokeh.uniforms.focus.value = camera.position.distanceTo(point) + (look.dof.offset ?? 0);

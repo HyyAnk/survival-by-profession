@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'weapon',
   title: 'Shotgun family',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['pump', 'double_barrel', 'sawn_off'] },

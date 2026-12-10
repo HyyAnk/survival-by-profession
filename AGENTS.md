@@ -9,6 +9,7 @@
   - NEVER edit `.agents/rules/claude_part*.md`, `.agents/rules/claude_feedback_part*.md`, or `.agents/skills/` directly — any edits there will be overwritten.
   - Whenever updating project rules for either agent, edit `CLAUDE.md` directly (system/engine rules) or Claude's project `memory/` (owner feedback rules) and let hooks refresh automatically (or run `node pipeline/sync-agent-rules.mjs`).
   - Every custom subagent spawned by Antigravity (`h2-planner`, fight choreographer, reviewer) MUST read `.agents/rules/claude_part*.md` (or `CLAUDE.md`), `.agents/rules/claude_feedback_part*.md`, and its required brief (`PLAN_BRIEF.md` / `FIGHT_BRIEF.md` / `REVIEW_BRIEF.md`) before writing any stage JSON.
+- **World / 3D city work (H3 World Atlas, City Kit models, items)**: start at `docs/world-roadmap.md` (phases, ownership, claim protocol) before touching `channel/atlas/`.
 - **Required Briefs Before H2 Work** (must read before planning, staging, or reviewing):
   - Episode startup & Drive rules: `docs/episode-start.md`
   - Part planning: `pipeline/h2/PLAN_BRIEF.md` & `pipeline/h2/H2_SHOT_GUIDE.md` & `pipeline/h2/ENGINE_INDEX.md`

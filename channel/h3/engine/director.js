@@ -18,8 +18,9 @@ import { createHeroHighlight } from "./hero.js";
 import { preloadRigAssets, rigAssetsFor } from "./assets.js";
 import { createPrefabContext, buildWorldPrefabs } from "./prefabs.js";
 import { createCutter, shotFov } from "./cutaway.js";
-import { isKitShot, resolveKitCamera, cameraSamples, tableAt } from "./camera-kit.js";
+import { isKitShot, resolveKitCamera, cameraSamples, tableAt, cityBlocker, avoidCity } from "./camera-kit.js";
 import { createFxSystem } from "./fx.js";
+import { createFxScene } from "./fx-scene.js";
 import {
   clamp,
   lerp,
@@ -51,6 +52,7 @@ import { compileSceneTracks, compileTrack, evalTrack, applyTrackResult, rootAt, 
 import { attachLongGun, attachMelee, applyProps } from "./motion-props.js";
 import { createSevers } from "./sever.js";
 import { createVehicle, applyVehicle } from "./motion-vehicle.js";
+import { createPairProps } from "./props-pair.js"; // (wave 4: a stretcher / crate / beam carried by two — scene.pairProps)
 
 function hexOrNum(c, fallback) {
   if (c == null) return fallback;
@@ -252,7 +254,30 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   const prefabCtx = createPrefabContext(scene, textures, toonGrad, colliders, excludeFromOutline);
   prefabCtx.wallCap = world.wallCap ?? null; // opt-in: ink caps on full-height walls (prefabs.js wall_box)
   const { built: prefabInstances, byId: prefabsById } = buildWorldPrefabs(prefabCtx, world.prefabs || []);
-  const flickerLights = buildLights(scene, world.lights || [], prefabsById);
+  // world.sky (sky.js, opt-in) makes the sun / moon and the sky light: world.lights then keeps only its lamps
+  const skyLights = world.sky && world.sky.lights !== false;
+  const flickerLights = buildLights(scene, (world.lights || []).filter((l) => !skyLights || (l.type !== "hemisphere" && l.type !== "directional")), prefabsById);
+
+  // World Atlas city (W7, docs/world-loader.md, opt-in): world.city = { layout, data, origin: [x, z], fog: { near, far },
+  // sky, lodDist, signs } — the layout's point `origin` sits at the scene origin. Its buildings become oriented colliders.
+  let city = null;
+  if (world.city?.data) {
+    const { createCity, loadCityKit, applyCityAtmosphere } = await import("./city.js");
+    const kitBase = new URL("../../atlas/kit/", import.meta.url).href;
+    const [ox, oz] = world.city.origin || [0, 0];
+    city = createCity({ layout: world.city.data, kit: await loadCityKit(kitBase), toonGrad, noInk: excludeFromOutline, lodDist: world.city.lodDist, signs: world.city.signs !== false,
+      clear: (world.city.clear || []).map(([x, z, r]) => [x + ox, z + oz, r]),   // clear: [[x, z, radius]] in scene metres — street pieces left out (room to stage)
+      // W6: the land round the scene origin is levelled (stage r0, eased out to r1) and sits at y = 0; the city rises and falls round it
+      stage: { at: [ox, oz], r0: world.city.stage?.r0 ?? 60, r1: world.city.stage?.r1 ?? 160 },
+      massGlow: !!world.sky,   // sky.js lights the stand-ins' windows at night (their walls get their own material)
+      ...(world.city.horizon !== undefined ? { horizon: world.city.horizon } : {}) });
+    city.group.position.set(-ox, -city.stageY, -oz);
+    scene.add(city.group);
+    city.prepare();
+    if (!world.fog) applyCityAtmosphere(scene, camera, { sky: world.city.sky ?? world.background ?? "#cfe2ec", near: world.city.fog?.near ?? 330, far: world.city.fog?.far ?? 1450 });
+    else { camera.far = Math.max(camera.far, (world.fog.far ?? 36) * 1.1); camera.updateProjectionMatrix(); }
+    for (const c of city.colliders) colliders.setObb(`city:${c.id}`, [c.center[0] - ox, (c.y0 ?? 0) - city.stageY + c.h / 2, c.center[1] - oz], [c.half[0], c.h / 2, c.half[1]], c.rot);
+  }
 
   // Build actors from cast.json (supports either map or array)
   const castEntries = Array.isArray(cast.actors)
@@ -274,6 +299,18 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   // scene entry has a `motion` block. Actors without one run the eval* actions below, untouched.
   for (const [id, cfg] of castEntries) if (cfg.longGun && figures.get(id)) attachLongGun(figures.get(id), cfg.longGun);
   for (const [id, cfg] of castEntries) if (cfg.melee && figures.get(id)) attachMelee(figures.get(id), cfg.melee);
+  // City Kit items in the hands (W7, docs/world-loader.md, opt-in): cast `items: [{ id, params, hand, grip, roll, hang, light }]`
+  let itemsApi = null;
+  if (castEntries.some(([, cfg]) => cfg.items?.length)) {
+    itemsApi = await import("./items.js");
+    const itemKit = await itemsApi.loadItemKit(new URL("../../atlas/kit/", import.meta.url).href);
+    for (const [id, cfg] of castEntries) for (const it of cfg.items || []) {
+      const fig = figures.get(id); if (!fig) continue;
+      const item = itemsApi.makeItem(itemKit, it.id, { params: it.params || {}, pose: it.pose || {}, toonGrad });
+      itemsApi.holdItem(fig, item, { hand: it.hand || "R", grip: it.grip || null, roll: it.roll || 0, hang: it.hang ?? null, aim: !!it.aim, aimPitch: it.aimPitch ?? 12, shape: it.shape ?? "grip" });
+      if (it.light || it.params?.on) itemsApi.itemLight(item, { noInk: excludeFromOutline, ...(typeof it.light === "object" ? it.light : {}) });
+    }
+  }
   // the clip library (hand-keyed moves, baked gaits, motion capture) is loaded only when a scene asks for a clip:
   // a scene without one loads exactly what it loaded before the motion core existed
   const usesClips = Object.values(sceneSpec.actors || {}).some((a) => a.motion || (a.tracks || []).some((seg) => seg.action === "clip"));
@@ -296,12 +333,23 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   const BLINKABLE = new Set(["calm", "focused", "grim"]);
 
   const fx = createFxSystem(scene, excludeFromOutline, world.fx || {});
+  // sky & weather (sky.js, opt-in: world.sky): time of day, weather, precipitation, wet / snowy ground — absent = nothing built
+  let sky = null;
+  if (world.sky) {
+    const { createSky } = await import("./sky.js");
+    sky = createSky({ scene, camera, renderer, spec: world.sky, excludeFromOutline, city, figureRoots: [...figures.values()].map((f) => f.root), duration: sceneSpec.duration ?? 72.25 });
+  }
   // limbs a heavy round takes off (ballistics.js -> track.severs): null when no track has one — nothing is built
   const severs = createSevers(scene, figures, motionTracks, excludeFromOutline);
+  // things two people carry (props-pair.js, opt-in: scene.pairProps), placed each frame from the bearers' hands — none = nothing built
+  const pairProps = createPairProps(THREE, scene, sceneSpec.pairProps, motionTracks);
+  // scene.fx (fx-scene.js, opt-in, docs/h3-fx-roadmap.md): fire, smoke, explosions + aftermath, burning bodies — absent = nothing built
+  const fxScene = createFxScene({ scene, figures, tracks: motionTracks, severs, noInk: excludeFromOutline, sceneSpec, prefabs: prefabsById, prefabCtx, world });
   // world.look.mode "cine" = the opt-in cinematic composer (cine.js); absent = the default toon + ink outline look
   const composer = world.look?.mode === "cine"
     ? createCineComposer(renderer, scene, camera, world.look)
     : createOutlineComposer(renderer, scene, camera, { excludeFromOutline, inkStrength: world.outline ?? 1 });
+  if (fxScene && composer.addFxPass) composer.addFxPass(fxScene.overlayPass());   // particles after the AO (fx-scene.js)
   // world.hero = the opt-in hero highlight (hero.js): one figure reads first among the extras and the dead
   const heroFig = world.hero ? figures.get(world.hero.actor || "you") : null;
   const heroFx = heroFig ? createHeroHighlight(renderer, scene, camera, heroFig, world.hero, excludeFromOutline) : null;
@@ -809,6 +857,23 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     kitAt = tableAt(rows, KIT_HZ);
   }
 
+  // World Atlas city: a kit camera never stands inside a building or films its subject through one — each kit shot is
+  // moved to the nearest clear set-up (camera-kit.js avoidCity; the camera gate reports the same moves as [CAM_CITY])
+  const cityCam = [];
+  if (city && kitAt) {
+    const [ox, oz] = world.city.origin || [0, 0];
+    const blk = cityBlocker(city.colliders.map((c) => ({ center: [c.center[0] - ox, c.center[1] - oz], half: c.half, rot: c.rot, h: c.h, y0: (c.y0 ?? 0) - city.stageY })),
+      32, (x, z) => city.heightAt(x + ox, z + oz) - city.stageY);   // W6: the land itself blocks too (a camera under a hill, a hill between)
+    const shots = sceneSpec.camera.shots;
+    shots.forEach((cs, i) => {
+      if (!isKitShot(cs) || cs.city === "keep") return;
+      const r = avoidCity(cs, kitAt, defaultFov, blk, [...figures.keys()]);
+      if (r.moved) { shots[i] = r.shot; cityCam.push({ shot: i, clear: r.clear, frame: r.shot.frame }); }
+      else if (!r.clear) cityCam.push({ shot: i, clear: false });
+    });
+    if (cityCam.length && typeof console !== "undefined") console.info("[H3 city camera]", JSON.stringify(cityCam));
+  }
+
   // cutaway (cutaway.js, opt-in per camera shot: `cut`): the walls between the camera and the filmed room are hidden
   // for the whole shot. No shot with a `cut` = no cutter, nothing changes.
   const cutter = (sceneSpec.camera?.shots || []).some((cs) => cs.cut)
@@ -870,6 +935,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       if (bk > 0.01) camera.position.y += bk * 0.015;
     }
 
+    fxScene?.shake(t, camera.position, _ptA);   // explosions only (owner rule: never on blows)
     camera.lookAt(_ptA);
     composer.setFocusPoint?.(heroFx && world.hero.focus ? heroFx.focusPoint() : _ptA);
   }
@@ -890,6 +956,8 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
 
     evaluateAllActors(t);
     severs?.apply(t);
+    pairProps?.apply(t);
+    if (itemsApi) for (const fig of figures.values()) itemsApi.updateHeld(fig);
 
     const activeGunFig = figures.get(sceneSpec.primaryShooter || "you");
     let activeMuzzle = null;
@@ -911,8 +979,13 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       boomSpot,
       floorImpacts,
     });
+    fxScene?.apply(t);
 
     updateCamera(t);
+    city?.setTime?.(timeSec);   // the water's streaks / foam move with the timeline (seekable)
+    city?.update(camera);   // tiles pick their level for this camera
+    if (sky) { sky.update(t, camera); composer.setFog?.(scene.fog.near, scene.fog.far); }   // after the camera: rain / snow wrap round it
+    fxScene?.prepass(renderer, camera);   // the scene's depth for soft smoke / fire (fx-scene.js)
     composer.render();
     heroFx?.render();
   }

@@ -8,6 +8,7 @@ import {
   makeWetPuddleTexture,
 } from "./materials.js";
 import { makeCan } from "./motion-props.js";
+import { ACTING_PREFABS } from "./props-acting.js";
 
 function hexOrNum(c, fallback) {
   if (c == null) return fallback;
@@ -81,7 +82,18 @@ const PREFAB_BUILDERS = {
   },
 
   wall_box(ctx, sp) {
-    const map = sp.tex ? ctx.getTex(sp.tex, sp.repeat?.[0] ?? 1, sp.repeat?.[1] ?? 1) : null;
+    let map = sp.tex ? ctx.getTex(sp.tex, sp.repeat?.[0] ?? 1, sp.repeat?.[1] ?? 1) : null;
+    // `tile: [u, v]` (metres of wall per texture tile, opt-in): repeat AND offset from the wall's place in the world, so
+    // the courses of neighbouring walls line up (bricks). u follows the +x / +z face (fx-break.js holes use the same).
+    if (sp.tex && sp.tile && ctx.textures[sp.tex]) {
+      const alongX = sp.size[0] >= sp.size[2], L = alongX ? sp.size[0] : sp.size[2], H = sp.size[1];
+      const u0 = alongX ? sp.pos[0] - L / 2 : -(sp.pos[2] + L / 2), y0 = sp.pos[1] - H / 2;
+      const frac = (v) => v - Math.floor(v);
+      map = ctx.textures[sp.tex].clone();
+      map.repeat.set(L / sp.tile[0], H / sp.tile[1]);
+      map.offset.set(frac(u0 / sp.tile[0]), frac(y0 / sp.tile[1]));
+      map.needsUpdate = true;
+    }
     const mat = sp.unlit
       ? new THREE.MeshBasicMaterial({ color: hexOrNum(sp.color, 0x0e1518) })
       : ctx.toonMat({ map, color: hexOrNum(sp.color, 0xffffff) });
@@ -684,6 +696,8 @@ const PREFAB_BUILDERS = {
     return { mesh: m };
   },
 };
+// everyday-acting props (prop_box: picked up / carried / pushed, a path baked from the hands) — engine/props-acting.js
+Object.assign(PREFAB_BUILDERS, ACTING_PREFABS);
 
 export function hasPrefab(type) {
   return Object.prototype.hasOwnProperty.call(PREFAB_BUILDERS, type);

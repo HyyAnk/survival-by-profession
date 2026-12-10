@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'item',
   title: 'Rope / cable coils',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['coil', 'hank', 'cable_reel'] },

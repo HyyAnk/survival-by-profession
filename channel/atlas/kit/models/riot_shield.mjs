@@ -6,7 +6,7 @@ export const meta = {
   kit: 2,
   group: 'weapon',
   title: 'Riot shield',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['clear', 'round'] },

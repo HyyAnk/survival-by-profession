@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'fixture',
   title: 'Furniture (pushed, toppled, stacked into barricades)',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: {

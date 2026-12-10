@@ -2,14 +2,30 @@
 // that lives in the chest's space and is placed by the weapon frame of the motion track every frame — the
 // hands are then put on it by hand IK (motion-track.js), so both stay on the gun whatever the body does.
 import * as THREE from "../vendor/three.module.js";
+import { setPistolHolstered, setPistolSlideKick } from "./rig.js";
 
 const hex = (c, fallback) => (c == null ? fallback : typeof c === "string" ? parseInt(c.replace("#", ""), 16) : c);
 
 /**
+ * Where the moving parts of the long guns sit (weapon frame: origin = the pistol grip, +z = barrel, +y = up) — shared
+ * with the firearm clips (clips/firearms.js), which put the support hand on them. `travel` = how far a part may move
+ * back along the barrel when a hand works it (pump slide, rifle charging handle).
+ */
+export const GUN_PARTS = {
+  fore: { z: 0.31, travel: 0.12 }, // pump shotgun: the fore-end (slide) under the barrel — the support hand's grip is on it
+  bolt: { pos: [0.028, 0.05, -0.0], travel: 0.07 }, // rifle: the charging handle, right of the receiver's top rear
+  mag: { pos: [0, -0.1, 0.11], size: [0.03, 0.13, 0.055], tilt: 0.18 }, // rifle: the box magazine under the receiver
+  port: [0, -0.024, 0.1], // shotgun: the loading port under the receiver (shells go in here)
+  gripL: [0, -0.05, 0.22], // (= motion-track WEAPONS.longgun.gripL: the support hand's wrist on the fore-end)
+};
+
+/**
  * Build a pump shotgun in the weapon frame: origin = the pistol grip (where the right hand closes), +z = barrel,
- * +y = up. Returns { group, muzzleNode }.
+ * +y = up. Returns { group, muzzleNode, fore }. `kind: "rifle"` builds a rifle instead (box magazine, charging
+ * handle; no pump): { group, muzzleNode, fore: null, mag, bolt }.
  */
 export function makeLongGun(cfg = {}) {
+  if (cfg.kind === "rifle") return makeRifle(cfg);
   const wood = new THREE.MeshStandardMaterial({ color: hex(cfg.wood, 0x6b4a32), roughness: 0.62 });
   const metal = new THREE.MeshStandardMaterial({ color: hex(cfg.metal, 0x23272d), roughness: 0.42, metalness: 0.35 });
   const g = new THREE.Group();
@@ -26,21 +42,55 @@ export function makeLongGun(cfg = {}) {
   barrel.rotation.x = Math.PI / 2;
   const tube = add(new THREE.CylinderGeometry(0.0095, 0.0095, 0.34, 10), metal, 0, 0.008, 0.36);
   tube.rotation.x = Math.PI / 2;
-  add(new THREE.BoxGeometry(0.042, 0.042, 0.17), wood, 0, 0.004, 0.31); // fore-end (the left hand)
+  const fore = add(new THREE.BoxGeometry(0.042, 0.042, 0.17), wood, 0, 0.004, GUN_PARTS.fore.z); // fore-end (the left hand) — the pump slide
   add(new THREE.BoxGeometry(0.03, 0.085, 0.04), wood, 0, -0.045, -0.012, 0.32); // pistol grip
   add(new THREE.BoxGeometry(0.032, 0.062, 0.27), wood, 0, -0.012, -0.165, -0.1); // stock
   add(new THREE.BoxGeometry(0.034, 0.09, 0.018), metal, 0, -0.026, -0.305, -0.1); // butt plate
   const muzzleNode = new THREE.Object3D();
   muzzleNode.position.set(0, 0.034, 0.64);
   g.add(muzzleNode);
-  return { group: g, muzzleNode };
+  return { group: g, muzzleNode, fore };
+}
+
+/** A rifle in the same weapon frame (grip, stock and length as the shotgun, so every long-gun clip fits it). */
+function makeRifle(cfg) {
+  const furn = new THREE.MeshStandardMaterial({ color: hex(cfg.wood, 0x2b2e2a), roughness: 0.7 });
+  const metal = new THREE.MeshStandardMaterial({ color: hex(cfg.metal, 0x1d2024), roughness: 0.42, metalness: 0.4 });
+  const g = new THREE.Group();
+  const add = (geo, mat, x, y, z, rxAngle = 0, parent = g) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.rotation.x = rxAngle;
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  };
+  add(new THREE.BoxGeometry(0.034, 0.058, 0.26), metal, 0, 0.02, 0.06); // receiver
+  const barrel = add(new THREE.CylinderGeometry(0.009, 0.009, 0.36, 12), metal, 0, 0.03, 0.46);
+  barrel.rotation.x = Math.PI / 2;
+  add(new THREE.BoxGeometry(0.044, 0.05, 0.22), furn, 0, 0.022, 0.3); // handguard (the left hand)
+  add(new THREE.BoxGeometry(0.03, 0.085, 0.04), furn, 0, -0.045, -0.012, 0.32); // pistol grip
+  add(new THREE.BoxGeometry(0.032, 0.062, 0.27), furn, 0, -0.012, -0.165, -0.1); // stock
+  add(new THREE.BoxGeometry(0.034, 0.09, 0.018), metal, 0, -0.026, -0.305, -0.1); // butt plate
+  add(new THREE.BoxGeometry(0.012, 0.04, 0.012), metal, 0, 0.065, 0.6); // front sight
+  const M = GUN_PARTS.mag;
+  const mag = add(new THREE.BoxGeometry(...M.size), metal, ...M.pos, M.tilt);
+  const bolt = new THREE.Group();
+  bolt.position.set(...GUN_PARTS.bolt.pos);
+  add(new THREE.BoxGeometry(0.03, 0.014, 0.022), metal, 0, 0, 0, 0, bolt);
+  g.add(bolt);
+  const muzzleNode = new THREE.Object3D();
+  muzzleNode.position.set(0, 0.03, 0.64);
+  g.add(muzzleNode);
+  return { group: g, muzzleNode, fore: null, mag, bolt };
 }
 
 /** Hang a long gun on a figure (chest space). The figure gets `longGun` and, when it has no pistol, `muzzleNode`. */
 export function attachLongGun(fig, cfg = {}) {
-  const { group, muzzleNode } = makeLongGun(cfg === true ? {} : cfg);
+  const { group, muzzleNode, fore, mag, bolt } = makeLongGun(cfg === true ? {} : cfg);
   fig.upperChest.add(group);
   fig.longGun = group;
+  fig.longGunParts = { fore: fore || null, mag: mag || null, bolt: bolt || null };
   if (!fig.muzzleNode) fig.muzzleNode = muzzleNode;
   return group;
 }
@@ -136,11 +186,76 @@ function canIn(fig, side) {
   return (fig[key] = g);
 }
 
-const PROP_MAKERS = { phone: phoneIn, can: canIn };
+// --- ammunition in the support hand (clips/firearms.js `prop` tags). Each sits in the hand the way the clip puts that
+// hand on the gun, so the hand-off (gun -> hand, hand -> gun) shows no jump: `HAND_ON` = the hand's turn in the weapon
+// frame there, `at` = the wrist's spot in the weapon frame, `item` = where the item sits in the weapon frame.
+// (the support hand on a long gun: HAND_ON_WPN x ry(1.15), as motion-track WEAPONS.longgun.handL)
+const HAND_ON_LG = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 1.15));
+/** The rifle magazine's grip: the wrist under the magazine, a little behind it (the fist closes round its lower end). */
+export const MAG_GRIP = { at: [0, -0.2, 0.04] };
+/** A shell's grip: thumb and fingers at the loading port, the wrist below and behind it. */
+export const SHELL_GRIP = { at: [0, -0.1, 0.03] };
+// item pose in the hand = HAND_ON^-1 x (item - at) (weapon frame -> hand frame)
+function inHand(g, at, itemPos, itemQ = new THREE.Quaternion()) {
+  const inv = HAND_ON_LG.clone().invert();
+  g.position.copy(new THREE.Vector3(...itemPos).sub(new THREE.Vector3(...at)).applyQuaternion(inv));
+  g.quaternion.copy(inv.multiply(itemQ));
+}
+function magIn(fig, side) {
+  const key = "mag" + side;
+  if (fig[key]) return fig[key];
+  const M = GUN_PARTS.mag;
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(new THREE.BoxGeometry(...M.size), new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.42, metalness: 0.4 }));
+  m.castShadow = true;
+  g.add(m);
+  inHand(g, MAG_GRIP.at, M.pos, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), M.tilt));
+  g.visible = false;
+  fig["hand" + side].add(g);
+  return (fig[key] = g);
+}
+function shellIn(fig, side) {
+  const key = "shell" + side;
+  if (fig[key]) return fig[key];
+  const g = new THREE.Group();
+  const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.06, 10), new THREE.MeshStandardMaterial({ color: 0xa8261d, roughness: 0.5 }));
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.012, 10), new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.35, metalness: 0.6 }));
+  head.position.y = -0.034;
+  for (const m of [hull, head]) (m.castShadow = true), g.add(m);
+  // (the shell lies along the barrel, its brass end back, just under the port)
+  inHand(g, SHELL_GRIP.at, [0, -0.045, 0.1], new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
+  g.visible = false;
+  fig["hand" + side].add(g);
+  return (fig[key] = g);
+}
+// a pistol magazine (`pmag:L`): a short dark box standing in the fist (the hand under it pushes it up into the grip)
+function pmagIn(fig, side) {
+  const key = "pmag" + side;
+  if (fig[key]) return fig[key];
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.075, 0.034), new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.45, metalness: 0.3 }));
+  m.castShadow = true;
+  m.position.set(0, -0.06, 0.018);
+  g.add(m);
+  g.visible = false;
+  fig["hand" + side].add(g);
+  return (fig[key] = g);
+}
+
+const PROP_MAKERS = { phone: phoneIn, can: canIn, mag: magIn, shell: shellIn, pmag: pmagIn };
+
+const _v = new THREE.Vector3();
+/** How far (weapon-frame z) the left hand is from `z0` along the gun — for a part that the hand works (pump, bolt). */
+function handAlongGun(fig, z0) {
+  fig.handL.updateWorldMatrix(true, false);
+  fig.longGun.updateWorldMatrix(true, false);
+  fig.handL.getWorldPosition(_v);
+  return fig.longGun.worldToLocal(_v).z - z0;
+}
 
 /** Place the props of a figure for one evaluated frame (res = evalTrack result). */
 export function applyProps(fig, res) {
-  // `prop: "<kind>:<L|R>"` (phone, can): that one is shown, every other prop made for this figure is hidden
+  // `prop: "<kind>:<L|R>"` (phone, can, mag, shell, pmag): that one is shown, every other prop made for this figure is hidden
   const [kind, hand] = typeof res.prop === "string" ? res.prop.split(":") : [null, null];
   for (const [k, make] of Object.entries(PROP_MAKERS)) {
     for (const side of ["L", "R"]) {
@@ -153,5 +268,19 @@ export function applyProps(fig, res) {
   if (fig.longGun && res.weapon) {
     fig.longGun.position.copy(res.weapon.pos);
     fig.longGun.quaternion.copy(res.weapon.q);
+    // moving parts (clips/firearms.js): `pump` = the fore-end rides back and forward with the support hand;
+    // `charge` = the rifle's charging handle goes back with it; `mag:L` = the rifle's magazine is out (in the hand)
+    const P = fig.longGunParts;
+    if (P) {
+      if (P.fore) P.fore.position.z = GUN_PARTS.fore.z + (kind === "pump" ? Math.max(-GUN_PARTS.fore.travel, Math.min(0, handAlongGun(fig, GUN_PARTS.gripL[2]))) : 0);
+      if (P.bolt) P.bolt.position.z = GUN_PARTS.bolt.pos[2] + (kind === "charge" ? Math.max(-GUN_PARTS.bolt.travel, Math.min(0, handAlongGun(fig, GUN_PARTS.bolt.pos[2] + 0.04))) : 0);
+      if (P.mag) P.mag.visible = kind !== "mag" && kind !== "nomag";
+    }
+  }
+  // the pistol (rig prop): `holster` = it is back on the hip (the clip `holster`, or a segment's own `prop: "holster"`
+  // after it); `prack` = the slide is held back (a reload's rack); `pmag:L` shows the new magazine in the support hand
+  if (fig.pistolGroup) {
+    if (kind === "holster") setPistolHolstered(fig, true);
+    if (kind === "prack" && fig.pistolSlide) setPistolSlideKick(fig, 1);
   }
 }

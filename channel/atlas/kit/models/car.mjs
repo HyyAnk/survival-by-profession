@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'vehicle',
   title: 'Car family (sedan, hatchback, estate, coupe, suv, police)',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['sedan', 'hatchback', 'estate', 'coupe', 'suv', 'police'] },

@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'vehicle_large',
   title: 'Fire engine / riot van / water cannon',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['fire_engine', 'riot_van', 'water_cannon', 'swat'] },

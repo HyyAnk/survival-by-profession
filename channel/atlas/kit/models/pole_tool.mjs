@@ -6,7 +6,7 @@ export const meta = {
   kit: 2,
   group: 'weapon',
   title: 'Long-handled tool family',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['boat_hook', 'pitchfork', 'spade', 'knife_pole', 'catch_pole', 'broom'] },

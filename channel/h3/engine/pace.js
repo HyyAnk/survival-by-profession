@@ -27,6 +27,15 @@ export const PACE = {
   z_chase: { pct: 1.6, clip: "z_chase" },
   z_crawl: { pct: 0.6, clip: "z_crawl_active" },
   z_crawl_hurt: { pct: 0.4, clip: "z_crawl" },
+  // wave 5 (clips/moving.js, 2026-12-10): each gait's own natural speed. Stairs: the stride follows the tread (`stairs.run`),
+  // so on a flight the speed is run x 2 / period — these are for a 0.28 m tread.
+  crawl: { pct: 0.336, clip: "crawl_hands_knees" },
+  crawl_belly: { pct: 0.2173, clip: "crawl_belly" },
+  balance: { pct: 0.2984, clip: "balance_walk" },
+  wade: { pct: 0.4636, clip: "wade" },
+  swim: { pct: 0.4894, clip: "swim" },
+  stairs_up: { pct: 0.3864, clip: "stairs_up" },
+  stairs_down: { pct: 0.4416, clip: "stairs_down" },
 };
 
 export const PACE_MODS = { carry: 0.9, heavy: 0.7, hurt: 0.7, tired: 0.85, hurry: 1.2, chased: 1.15 };

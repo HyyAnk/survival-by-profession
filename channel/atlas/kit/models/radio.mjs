@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'item',
   title: 'Walkie-talkie / radio',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['walkie', 'handset', 'field_radio', 'desk_radio'] },

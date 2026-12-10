@@ -6,7 +6,7 @@ export const meta = {
   kit: 2,
   group: 'weapon',
   title: 'Bow / crossbow family + arrow',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['crossbow', 'compound', 'longbow', 'arrow'] },

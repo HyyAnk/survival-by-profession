@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'weapon',
   title: 'Crowbar / halligan / steel bar family',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['crowbar', 'halligan', 'short_bar', 'steel_bar', 'track_bar'] },

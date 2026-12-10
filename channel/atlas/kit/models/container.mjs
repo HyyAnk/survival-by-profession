@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'item',
   title: 'Bucket / pot / drum family',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['bucket', 'cook_pot', 'jug', 'drum', 'tub'] },

@@ -128,10 +128,13 @@ const LG_READY = {
   shR: [0.15, 0.2, -0.3], elR: -1.55, shL: [-0.6, -0.6, 0.05], elL: -1.15,
   wpnPos: [-0.1, 0.02, 0.2], wpnRot: [0.72, 0.42, 0], wpnK: 1, suppK: 1,
 };
+// (cheek weld, wave 2: the head is fixed on the chest, so the chest leans forward and a little over the gun side, the gun
+// comes up under the cheek — the stock 0-1 cm off the head sphere — and the face tips down the sights, the right eye over
+// them; the aim's look keeps that tip (clips/firefight.js WELD_HEAD). Baked for a level target straight ahead.)
 const LG_AIM = {
-  lowSpineRot: [0.06, -0.12, 0], upChestRot: [0.08, -0.2, 0], headRot: [0.1, 0.3, -0.14],
+  lowSpineRot: [0.18, -0.12, 0], upChestRot: [0.14, -0.2, 0.1], headRot: [0.167, -0.014, 0.37],
   shR: [-0.85, 0.5, -0.65], elR: -1.95, shL: [-1.2, -0.5, -0.1], elL: -0.8,
-  wpnPos: [-0.085, 0.27, 0.27], wpnRot: [0, 0.32, 0], wpnK: 1, suppK: 1,
+  wpnPos: [-0.07, 0.34, 0.238], wpnRot: [-0.266, 0.298, -0.029], wpnK: 1, suppK: 1,
 };
 const longgunReady = {
   name: "longgun_ready", label: "Súng dài hạ thấp (sẵn sàng)", kind: "pose", dur: 3.6, mask: "upper", base: { ...STAND, ...LG_READY },
@@ -157,9 +160,9 @@ const longgunAim = {
   name: "longgun_aim", label: "Ngắm súng dài", kind: "pose", dur: 3.3, mask: "upper", base: { ...STAND, ...LG_AIM },
   expr: "focused", hands: { L: "grip", R: "trigger" },
   keys: [
-    { u: 0, pose: { wpnPos: [-0.085, 0.27, 0.27], wpnRot: [0, 0.32, 0] } },
-    { u: 0.35, pose: { wpnPos: [-0.087, 0.272, 0.269], wpnRot: [-0.005, 0.324, 0] } },
-    { u: 0.7, pose: { wpnPos: [-0.083, 0.268, 0.271], wpnRot: [0.004, 0.317, 0] } },
+    { u: 0, pose: { wpnPos: [-0.07, 0.34, 0.238], wpnRot: [-0.266, 0.298, -0.029] } },
+    { u: 0.35, pose: { wpnPos: [-0.072, 0.341, 0.237], wpnRot: [-0.27, 0.302, -0.029] } },
+    { u: 0.7, pose: { wpnPos: [-0.068, 0.339, 0.239], wpnRot: [-0.262, 0.295, -0.029] } },
   ],
 };
 

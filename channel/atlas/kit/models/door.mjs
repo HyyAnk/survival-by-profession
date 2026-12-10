@@ -6,7 +6,7 @@ export const meta = {
   kit: 2,
   group: 'fixture',
   title: 'Door family (fits City Kit door openings)',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['wood', 'glass', 'steel', 'bars', 'double', 'sliding_glass', 'roller'] },

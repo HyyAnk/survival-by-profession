@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'weapon',
   title: 'Grenade / flashbang / smoke / molotov',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['frag', 'flashbang', 'smoke', 'molotov'] },

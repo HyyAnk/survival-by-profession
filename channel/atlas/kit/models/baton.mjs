@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'weapon',
   title: 'Baton / stick / staff family',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['police', 'riot', 'walking_stick', 'staff', 'pipe_staff'] },

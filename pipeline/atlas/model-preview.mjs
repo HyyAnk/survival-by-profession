@@ -36,7 +36,7 @@ else {
   const url = street ? `${base.replace('preview.html', 'street.html')}?city=${city}&seed=${seed}` : `${base}?id=${id}&city=${city}&sample=${sample}`;
   try {
     await promisify(execFile)(CHROME, ['--headless=new', '--hide-scrollbars', '--force-device-scale-factor=1', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-unsafe-swiftshader',
-      `--window-size=2400,${street ? 2340 : ITEM_IDS.has(id) ? 5600 : 3140}`, '--virtual-time-budget=90000', `--screenshot=${png}`, url], { timeout: 180000 });
+      `--window-size=2400,${street ? 2340 : ITEM_IDS.has(id) ? 5600 : /^bridge/.test(id) ? 9800 : 3140}`, `--virtual-time-budget=${/^bridge/.test(id) ? 300000 : 90000}`, `--screenshot=${png}`, url], { timeout: /^bridge/.test(id) ? 600000 : 180000 });
     if (fs.statSync(png).size < 300000) { console.error(`preview is blank — the page threw an error; open it to see why: node pipeline/atlas/model-preview.mjs --serve → ${url}`); process.exitCode = 1; }
     else console.log(png);
   } catch (e) { console.error(`preview failed: ${e.message.split('\n')[0]}`); process.exitCode = 1; }

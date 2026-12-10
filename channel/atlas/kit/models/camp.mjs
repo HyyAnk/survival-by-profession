@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'fixture',
   title: 'Tent, campfire, tarp, fire barrel',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['dome_tent', 'campfire', 'tarp', 'fire_barrel'] },

@@ -1,0 +1,344 @@
+// H3 city loader (W7, docs/world-loader.md): a city layout (sbp-city-layout v1) → one three.js group with
+//   - the ground: lot fills, pavements and carriageways as flat ribbons (one mesh per colour),
+//   - the buildings and street pieces of the City Kit, merged per TILE and per colour, at three levels of detail
+//     (near / mid / far = kit LOD 0 / 1 / 2) chosen by the camera's distance — a tile builds a level the first time it
+//     is needed (prepare() builds all that a camera needs at once: use it before a still or a render frame),
+//   - massing stand-ins where no model exists yet (towers, blocks, houses, landmarks),
+//   - colliders (oriented boxes) and named anchors (entrances…) in world metres, for the director,
+//   - the city atmosphere (fog + far plane) for scenes at city scale.
+// Pure engine code: no fetch except loadCityKit(); the layout is passed in.
+import * as THREE from "../vendor/three.module.js";
+import { buildModel, meshBySlotN, resolvePalette, hash32 } from "../../atlas/kit/kit.mjs";
+import { createGround } from "./city-ground.js";
+
+/** Load the City Kit modules + palette (browser). base = URL of channel/atlas/kit/ (ends with '/'). */
+export async function loadCityKit(base) {
+  const json = async (f) => (await fetch(base + f)).json();
+  const [wanted, palette] = await Promise.all([json("wanted.json"), json("palette.json")]);
+  const LIB = {}, built = await builtModels(base);   // a built composition lists its model files (no 404s for models not made yet)
+  await Promise.all(wanted.models.filter((w) => !built || built.has(w.id)).map(async (w) => { try { LIB[w.id] = await import(`${base}models/${w.id}.mjs`); } catch { /* not built yet */ } }));
+  return { LIB, palette };
+}
+
+/** The model ids a staged kit holds (models/index.json, written by the H3 build), or null to try every catalog id. */
+export async function builtModels(base) {
+  try { const r = await fetch(`${base}models/index.json`); if (!r.ok) return null; return new Set(await r.json()); } catch { return null; }
+}
+
+const GROUND_SLOT = { paved: "concrete", yard: "grass", park: "grass", plaza: "sidewalk" };
+const GLOW_SLOTS = new Set(["glass", "glass_shop", "lamp_glow"]);   // night glow (sky.js); glass_dark stays dark
+const Y = { base: -0.08, lot: -0.04, walk: 0.0, road: 0.02, line: 0.035 };   // ≥ 20 mm between ground layers (no z-fighting)
+
+/**
+ * @param {object} o
+ * @param {object} o.layout   sbp-city-layout v1
+ * @param {object} o.kit      { LIB, palette } from loadCityKit
+ * @param {THREE.Texture} o.toonGrad  the engine's toon gradient (materials.js makeToonGradient)
+ * @param {number} [o.tile=150]       tile size (m)
+ * @param {number[]} [o.lodDist=[230, 650]]  near → mid → far switch distances (m, camera to the tile's nearest point)
+ * @param {boolean} [o.signs=true]    print the name boards (canvas text, near level only)
+ * @param {Array} [o.noInk]           planes the outline pass must skip (the composer's excludeFromOutline list)
+ * @param {Array} [o.clear]           [[x, z, r]] layout metres: street pieces inside these circles are left out
+ */
+export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 650], signs = true, noInk = [], clear = [], stage = null, horizon = undefined, massGlow = false }) {
+  const { LIB, palette } = kit, CITY = layout.city;
+  const group = new THREE.Group(); group.name = `city:${CITY}`;
+  const mats = new Map();
+  const glow = new Map();   // material key (hex) -> "glass" | "glass_shop" | "lamp_glow": windows and lamps sky.js lights at night
+  const toon =(hex, vc = false) => { const k = hex + (vc ? ":vc" : ""); if (!mats.has(k)) mats.set(k, new THREE.MeshToonMaterial({ color: hex.split("~")[0], gradientMap: toonGrad, vertexColors: vc })); return mats.get(k); };
+  const base = resolvePalette(palette, CITY, 1);
+  const stats = { tiles: 0, built: [0, 0, 0], placements: layout.place.length, massing: layout.mass.length, tris: [0, 0, 0], missing: {} };
+
+  // ---------- ground (W6: draped on the atlas terrain, with water, road decks and the land to the horizon) ----------
+  const G = createGround({
+    layout, toon, toonGrad, stage, noInk, ...(horizon !== undefined ? { horizon } : {}),
+    bridgeKit: LIB.bridge_kit ? { mod: LIB.bridge_kit, buildModel } : null,   // docs/bridges.md step 4: bridges from the City Kit model
+    colors: { base: base.concrete, lot: (g) => base[GROUND_SLOT[g] || "concrete"], walk: base.sidewalk, road: base.asphalt, line: base.line || "#e8e2c8", water: base.water || "#6f93a6", bed: base.soil || "#6e6250", deck: base.concrete },
+  });
+  const ground = G.group; group.add(ground);
+  const { heightAt, surfaceAt } = G;
+  const baseY = new Map();   // placement idx -> the height its base stands at (the lowest corner: never floats)
+  // a corner standing over the water (a lot the planner's smoother coast let poke past a quay) never pulls a base down
+  const landH = (x, z) => { const h = heightAt(x, z), w = G.waterAt(x, z); return w && h < w.level ? Infinity : h; };
+  const footY = (pl, r) => {
+    if (baseY.has(pl.idx)) return baseY.get(pl.idx);
+    if (pl.y0 != null) { baseY.set(pl.idx, pl.y0); return pl.y0; }   // a bridge piece: its own base (the river bed / the ramp foot)
+    let y = surfaceAt(pl.at[0], pl.at[1]);
+    if (!pl.prop && r?.bbox) {
+      const th = (pl.rot * Math.PI) / 180, c = Math.cos(th), s = Math.sin(th), B = r.bbox;
+      for (const [x, z] of [[B.min[0], B.min[2]], [B.max[0], B.min[2]], [B.max[0], B.max[2]], [B.min[0], B.max[2]]]) { const [wx, wz] = rotXZ(x, z, c, s); y = Math.min(y, landH(wx + pl.at[0], wz + pl.at[1])); }
+    }
+    baseY.set(pl.idx, y); return y;
+  };
+
+  // ---------- tiles ----------
+  const tiles = new Map();
+  const tileOf = (x, z) => `${Math.floor(x / tile)},${Math.floor(z / tile)}`;
+  const getTile = (key) => {
+    if (!tiles.has(key)) {
+      const [i, j] = key.split(",").map(Number);
+      const t = { key, x0: i * tile, z0: j * tile, items: [], mass: [], levels: [null, null, null], shown: -1, group: new THREE.Group() };
+      t.group.name = `tile:${key}`; group.add(t.group); tiles.set(key, t); stats.tiles++;
+    }
+    return tiles.get(key);
+  };
+  // clear: [[x, z, r]] (layout metres) — street pieces inside are left out, so a scene has room to stage
+  const cleared = (pl) => pl.prop && clear.some(([x, z, r]) => Math.hypot(pl.at[0] - x, pl.at[1] - z) < r);
+  // W6 pass 3: some street-plan roads run through lots (they don't split the plan's blocks); whatever would stand on such
+  // a carriageway: a building footprint with > 3 % (or 3 samples) on it is left out, a massing footprint is cut by the street
+  // (carriageway + pavement; the pieces that keep a body stay — a landmark podium a road runs through is not lost), a street
+  // piece on it is left out (parked cars excepted). stats.offStreet counts them.
+  const ST = G.streets, off = (stats.offStreet = { mass: 0, massCut: 0, massPieces: 0, place: 0, props: 0 });
+  const onCarriageway = (P) => {
+    if (!ST) return false;
+    let n = 0, hit = 0; const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]);
+    for (let x = Math.min(...xs) + 0.5; x < Math.max(...xs); x += 1) for (let z = Math.min(...zs) + 0.5; z < Math.max(...zs); z += 1) if (inPolyXZ(x, z, P)) { n++; if (ST.inRoad(x, z)) hit++; }
+    return hit >= 3 || (n > 0 && hit / n > 0.03);
+  };
+  layout.place.forEach((pl, idx) => {
+    if (cleared(pl)) { stats.cleared = (stats.cleared || 0) + 1; return; }
+    if (pl.prop && ST && pl.p?.piece !== "car" && [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([dx, dz]) => ST.inRoad(pl.at[0] + dx, pl.at[1] + dz))) { off.props++; return; }   // on it, or within 0.6 m
+    getTile(tileOf(pl.at[0], pl.at[1])).items.push({ ...pl, idx });
+  });
+  // bridge pieces (city-bridge-kit.js via city-ground): placements with their own base height and colliders
+  (G.bridgeKit?.place || []).forEach((pl, n) => getTile(tileOf(pl.at[0], pl.at[1])).items.push({ ...pl, idx: 1e6 + n }));
+  layout.mass.forEach((ms, idx) => {
+    let polys = [ms.poly];
+    if (onCarriageway(ms.poly)) {
+      polys = ST.cutRoad ? ST.cutRoad(ms.poly) : [];
+      if (polys.length) { off.massCut++; off.massPieces += polys.length; } else off.mass++;
+    }
+    for (const poly of polys) { const c = centroid(poly); getTile(tileOf(c[0], c[1])).mass.push({ ...ms, poly, idx }); }
+  });
+  const offRoad = new Map();   // placement idx -> its footprint is on a carriageway (decided once, at the first LOD built)
+  const placeOnRoad = (pl, r, c, s) => {
+    if (pl.prop || pl.bridge || !r.bbox) return false;
+    if (!offRoad.has(pl.idx)) {
+      const B = r.bbox, P = [[B.min[0], B.min[2]], [B.max[0], B.min[2]], [B.max[0], B.max[2]], [B.min[0], B.max[2]]].map(([x, z]) => { const [wx, wz] = rotXZ(x, z, c, s); return [wx + pl.at[0], wz + pl.at[1]]; });
+      const v = onCarriageway(P); offRoad.set(pl.idx, v); if (v) off.place++;
+    }
+    return offRoad.get(pl.idx);
+  };
+
+  const colliders = [...(G.bridgeKit?.colliders || [])], anchors = [], seenColl = new Set();   // a bridge's own colliders (railings, piers, towers, lamps), not its box
+  const rotXZ = (x, z, c, s) => [x * c + z * s, -x * s + z * c];   // three.js rotation about +Y
+
+  function buildLevel(t, lod) {
+    const buf = new Map(); // hex → { pos: [], nrm: [] }
+    const push = (hex, pos, nrm, pl, c, s) => {
+      if (!buf.has(hex)) buf.set(hex, { pos: [], nrm: [] });
+      const B = buf.get(hex);
+      for (let i = 0; i < pos.length; i += 3) {
+        const [x, z] = rotXZ(pos[i], pos[i + 2], c, s); B.pos.push(x + pl.at[0], pos[i + 1] + (pl.y || 0), z + pl.at[1]);
+        const [nx, nz] = rotXZ(nrm[i], nrm[i + 2], c, s); B.nrm.push(nx, nrm[i + 1], nz);
+      }
+    };
+    const lg = new THREE.Group(); lg.name = `lod${lod}`;
+    let tris = 0;
+    for (const pl of t.items) {
+      const mod = LIB[pl.m]; if (!mod) { stats.missing[pl.m] = (stats.missing[pl.m] || 0) + 1; continue; }
+      const p = { ...(mod.meta.defaults || {}), ...pl.p, city: CITY };
+      let r; try { r = buildModel(mod, p, lod, LIB); } catch (e) { stats.missing[pl.m + " (error)"] = (stats.missing[pl.m + " (error)"] || 0) + 1; continue; }
+      const th = (pl.rot * Math.PI) / 180, c = Math.cos(th), s = Math.sin(th), col = resolvePalette(palette, CITY, p.seed ?? 1);
+      if (placeOnRoad(pl, r, c, s)) continue;
+      const y0 = footY(pl, r), at = { at: pl.at, y: y0 };
+      for (const [slot, { pos, nrm }] of Object.entries(meshBySlotN(r))) {
+        push(col[slot] || "#ff00ff", pos, nrm, at, c, s);
+        if (GLOW_SLOTS.has(slot) && col[slot]) glow.set(col[slot], slot);   // sky.js lights these at night
+      }
+      tris += r.tris || 0;
+      if (!seenColl.has(pl.idx)) {             // colliders + anchors: once per placement (the same at every LOD)
+        seenColl.add(pl.idx);
+        if (!pl.prop && !pl.bridge && r.bbox) {
+          const B = r.bbox, cx = (B.min[0] + B.max[0]) / 2, cz = (B.min[2] + B.max[2]) / 2, [wx, wz] = rotXZ(cx, cz, c, s);
+          colliders.push({ id: `${pl.lot}:${pl.idx}`, model: pl.m, center: [+(wx + pl.at[0]).toFixed(2), +(wz + pl.at[1]).toFixed(2)], half: [(B.max[0] - B.min[0]) / 2, (B.max[2] - B.min[2]) / 2], rot: th, h: B.max[1], y0: +y0.toFixed(2) });
+        }
+        for (const a of r.anchors || []) {
+          if (a.kind === "grip" || a.kind === "point") continue;
+          const [ax, az] = rotXZ(a.pos[0], a.pos[2], c, s);
+          anchors.push({ name: a.name, lot: pl.lot, model: pl.m, pos: [+(ax + pl.at[0]).toFixed(2), +(a.pos[1] + y0).toFixed(2), +(az + pl.at[1]).toFixed(2)], facing: ((a.facing || 0) + pl.rot + 360) % 360, ...(a.door ? { door: a.door } : {}) });
+        }
+      }
+      if (lod === 0 && signs && r.signs?.length && pl.name) for (const sg of r.signs) lg.add(signPlane(sg, pl, c, s, y0));
+    }
+    for (const ms of t.mass) tris += massing(ms, lod, push);
+    for (const [hex, { pos, nrm }] of buf) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
+      geo.computeBoundingSphere();
+      const m = new THREE.Mesh(geo, toon(hex)); m.castShadow = lod < 2; m.receiveShadow = true; lg.add(m);
+    }
+    stats.built[lod]++; stats.tris[lod] += tris;
+    t.group.add(lg); lg.visible = false; t.levels[lod] = lg;
+    return lg;
+  }
+
+  // massing stand-ins: an extruded footprint, flat roof with a parapet line, or a gable (houses)
+  function massing(ms, lod, push) {
+    const col = resolvePalette(palette, CITY, hash32(`${ms.lot}:${ms.idx}`));
+    const wall = col[ms.slot] || col.wall_b, roof = ms.roof === "gable" ? col.roof_pitch : col.roof_flat, trim = col.trim;
+    const P0 = ms.poly.slice(); if (area2(P0) < 0) P0.reverse();   // CCW in x/z
+    if (!baseY.has("m" + ms.idx)) { const lo = Math.min(...P0.map(([x, z]) => landH(x, z))); baseY.set("m" + ms.idx, Number.isFinite(lo) ? lo : null); }
+    if (baseY.get("m" + ms.idx) == null) return;   // the whole footprint is over the water: not drawn (a street-plan lot past the shore)
+    const yb = baseY.get("m" + ms.idx), id = { at: [0, 0], y: yb }, H = ms.h, gable = ms.roof === "gable" && P0.length === 4, cen = centroid(P0);
+    // towers step back as they rise (2–3 tiers, deterministic per massing) so the skyline is not a row of boxes
+    const tall = !gable && (ms.tiers || (H > 50 && (ms.kind === "@tower" || ms.kind === "@landmark")));
+    const nT = tall ? ms.tiers || (H > 95 ? 3 : 2) : 1, cuts = nT === 3 ? [0, 0.56, 0.84, 1] : nT === 2 ? [0, 0.7 + (hash32(`t${ms.idx}`) % 10) / 100, 1] : [0, 1];
+    let n = 0;
+    for (let k = 0; k < nT; k++) {
+      const sc = 1 - 0.15 * k, P = P0.map(([x, z]) => [cen[0] + (x - cen[0]) * sc, cen[1] + (z - cen[1]) * sc]);
+      const y0 = k ? H * cuts[k] : -1.2, y1 = H * cuts[k + 1], eave = gable ? H * 0.62 : y1;   // the first tier runs a little into the ground (slopes)
+      const tri = [], nrm = [];
+      const quadV = (a, b, ya, yb, nn) => { tri.push(a[0], ya, a[1], b[0], ya, b[1], b[0], yb, b[1], a[0], ya, a[1], b[0], yb, b[1], a[0], yb, a[1]); for (let q = 0; q < 6; q++) nrm.push(nn[0], 0, nn[1]); };
+      for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; quadV(b, a, y0, eave, [dz / l, -dx / l]); }
+      push(massGlow ? `${wall}~mass` : wall, fixWind(tri, nrm), nrm, id, 1, 0); n += tri.length / 9;   // massGlow (a sky scene): its own material, sky.js draws lit windows on it at night
+      // storey bands (near + mid): a slightly proud strip every ~3.4 m reads as floors from afar
+      if (!gable && lod < 2 && H > 9) {
+        const bt = [], bn = [], step = ms.kind === "@tower" || ms.kind === "@landmark" ? 3.4 : 3.1, Q = offsetPoly(P, 0.06);
+        for (let y = Math.ceil((y0 + 0.5) / step) * step; y < y1 - 1; y += step) for (let i = 0; i < Q.length; i++) {
+          const a = Q[i], b = Q[(i + 1) % Q.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, nn = [dz / l, -dx / l];
+          bt.push(b[0], y, b[1], a[0], y, a[1], a[0], y + 0.35, a[1], b[0], y, b[1], a[0], y + 0.35, a[1], b[0], y + 0.35, b[1]); for (let q = 0; q < 6; q++) bn.push(nn[0], 0, nn[1]);
+        }
+        if (bt.length) { push(trim, fixWind(bt, bn), bn, id, 1, 0); n += bt.length / 9; }
+      }
+      const rt = [], rn = [];
+      if (gable) {
+        const e01 = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]), e12 = Math.hypot(P[2][0] - P[1][0], P[2][1] - P[1][1]);
+        const [A, B, C, D] = e01 >= e12 ? P : [P[1], P[2], P[3], P[0]];   // ridge along the long side A→B
+        const mAD = mid(A, D), mBC = mid(B, C), v = (q, y) => [q[0], y, q[1]], tri3 = (p, q, r) => rt.push(...p, ...q, ...r);
+        tri3(v(A, eave), v(B, eave), v(mBC, H)); tri3(v(A, eave), v(mBC, H), v(mAD, H));
+        tri3(v(C, eave), v(D, eave), v(mAD, H)); tri3(v(C, eave), v(mAD, H), v(mBC, H));
+        tri3(v(B, eave), v(C, eave), v(mBC, H)); tri3(v(D, eave), v(A, eave), v(mAD, H));
+        for (let t = 0; t < rt.length; t += 9) faceNormal(rt, t, rn, [cen[0], eave, cen[1]]);
+      } else {
+        const pts = P.map(([x, z]) => new THREE.Vector2(x, z));
+        for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(pts, [])) { for (const i of [a, c, b]) rt.push(pts[i].x, y1, pts[i].y); rn.push(0, 1, 0, 0, 1, 0, 0, 1, 0); }
+      }
+      push(roof, fixWind(rt, rn), rn, id, 1, 0); n += rt.length / 9;
+    }
+    if (!colliders.some((c) => c.id === `mass:${ms.idx}`)) {
+      const bb = obbOf(P0); colliders.push({ id: `mass:${ms.idx}`, model: ms.kind, center: bb.center, half: bb.half, rot: bb.rot, h: H, y0: +yb.toFixed(2) });
+    }
+    return n;
+  }
+  function signPlane(sg, pl, c, s, y0 = 0) {
+    const n = { "+z": [0, 0, 1], "-z": [0, 0, -1], "+x": [1, 0, 0], "-x": [-1, 0, 0] }[sg.face];
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(sg.size[0], sg.size[1]), new THREE.MeshBasicMaterial({ map: signText(pl.name, sg.size[0], sg.size[1]), transparent: true }));
+    const lx = sg.center[0] + n[0] * (sg.proud / 2 + 0.015), lz = sg.center[2] + n[2] * (sg.proud / 2 + 0.015), [wx, wz] = rotXZ(lx, lz, c, s);
+    pm.position.set(wx + pl.at[0], sg.center[1] + y0, wz + pl.at[1]);
+    pm.rotation.y = Math.atan2(n[0], n[2]) + (pl.rot * Math.PI) / 180;
+    noInk.push(pm);
+    return pm;
+  }
+
+  function levelFor(t, camPos) {
+    const dx = Math.max(t.x0 - camPos.x, 0, camPos.x - (t.x0 + tile)), dz = Math.max(t.z0 - camPos.z, 0, camPos.z - (t.z0 + tile));
+    const d = Math.hypot(dx, dz, Math.max(0, camPos.y - 40) * 0.6);
+    return d < lodDist[0] ? 0 : d < lodDist[1] ? 1 : 2;
+  }
+  /** Show the right level of every tile for this camera, building any that are missing. */
+  function update(camera, frustumCull = true) {
+    group.updateMatrixWorld();   // the group may be moved (a scene puts a layout point at its origin): work in layout space
+    const pos = camera.position.clone().applyMatrix4(group.matrixWorld.clone().invert());
+    let fr = null;
+    if (frustumCull) { camera.updateMatrixWorld(); fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
+    for (const t of tiles.values()) {
+      const box = new THREE.Box3(new THREE.Vector3(t.x0 - 20, G.yRange[0] - 2, t.z0 - 20), new THREE.Vector3(t.x0 + tile + 20, G.yRange[1] + 400, t.z0 + tile + 20)).applyMatrix4(group.matrixWorld);
+      if (fr && !fr.intersectsBox(box)) { t.group.visible = false; continue; }
+      t.group.visible = true;
+      const lv = levelFor(t, pos);
+      if (lv !== t.shown) { if (!t.levels[lv]) buildLevel(t, lv); for (let i = 0; i < 3; i++) if (t.levels[i]) t.levels[i].visible = i === lv; t.shown = lv; }
+    }
+  }
+  /** Build every tile at its far level (colliders + anchors complete), then update for the camera if given. */
+  function prepare(camera) {
+    for (const t of tiles.values()) if (!t.levels[2]) buildLevel(t, 2);
+    if (camera) update(camera, false);
+  }
+  /** Is the point (x, z) inside a building (with a margin)? For blocking and spawn checks. */
+  function blocked(x, z, pad = 0.3) {
+    for (const cb of colliders) {
+      const dx = x - cb.center[0], dz = z - cb.center[1], c = Math.cos(cb.rot), s = Math.sin(cb.rot);
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      if (Math.abs(lx) <= cb.half[0] + pad && Math.abs(lz) <= cb.half[1] + pad) return cb;
+    }
+    return null;
+  }
+  /** A point on a pavement of the named (or the first) road nearest to `near`: for placing a figure. */
+  function pavementSpot({ road = null, near = [0, 0], side = 1, inset = 1.4 } = {}) {
+    let best = null;
+    for (const r of layout.roads) {
+      if (!r.walk || (road && r.name !== road && r.id !== road)) continue;
+      for (let i = 0; i < r.line.length - 1; i++) {
+        const a = r.line[i], b = r.line[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1;
+        const t = Math.max(0.1, Math.min(0.9, ((near[0] - a[0]) * dx + (near[1] - a[1]) * dz) / L2)), p = [a[0] + dx * t, a[1] + dz * t], d = Math.hypot(p[0] - near[0], p[1] - near[1]);
+        if (!best || d < best.d) { const l = Math.sqrt(L2), off = r.w / 2 - inset, q = [p[0] - (dz / l) * off * side, p[1] + (dx / l) * off * side]; best = { d, road: r, dir: [dx / l, dz / l], centre: p, pos: q, y: surfaceAt(q[0], q[1]) }; }
+      }
+    }
+    return best;
+  }
+  return { group, ground, update, prepare, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, surfaceAt, waterAt: G.waterAt, stageY: G.stageY, bridges: G.bridges, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: G.setTime, groundStats: G.stats, terrain: G.terrain };
+}
+
+/** City atmosphere: sky colour, fog that hides the edge of the built area, a far plane that fits it. */
+export function applyCityAtmosphere(scene, camera, { sky = "#cfe2ec", near = 350, far = 1500 } = {}) {
+  scene.background = new THREE.Color(sky);
+  scene.fog = new THREE.Fog(sky, near, far);
+  camera.far = far * 1.1; camera.updateProjectionMatrix();
+}
+
+// ---------- helpers ----------
+function signText(text, w, h) {
+  const c = document.createElement("canvas"); c.width = 512; c.height = Math.max(32, Math.round((512 * h) / w));
+  const g = c.getContext("2d"); g.fillStyle = "#23282b"; g.textAlign = "center"; g.textBaseline = "middle";
+  let size = c.height * 0.72; g.font = `700 ${size}px "Segoe UI", Arial, sans-serif`;
+  while (g.measureText(text).width > c.width * 0.9) { size *= 0.94; g.font = `700 ${size}px "Segoe UI", Arial, sans-serif`; }
+  g.fillText(text, c.width / 2, c.height / 2 + size * 0.04);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+function centroid(P) { let x = 0, z = 0; for (const p of P) { x += p[0]; z += p[1]; } return [x / P.length, z / P.length]; }
+function area2(P) { let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; }
+function mid(a, b) { return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }
+function offsetPoly(P, d) { // push every edge out by d (CCW polygon in x/z → outward = right of the edge)
+  const n = P.length, out = [];
+  for (let i = 0; i < n; i++) {
+    const a = P[(i - 1 + n) % n], b = P[i], c = P[(i + 1) % n];
+    const e1 = [b[0] - a[0], b[1] - a[1]], e2 = [c[0] - b[0], c[1] - b[1]], l1 = Math.hypot(...e1) || 1, l2 = Math.hypot(...e2) || 1;
+    const n1 = [e1[1] / l1, -e1[0] / l1], n2 = [e2[1] / l2, -e2[0] / l2], bis = [n1[0] + n2[0], n1[1] + n2[1]], bl = Math.hypot(...bis) || 1;
+    const cos = (n1[0] * bis[0] + n1[1] * bis[1]) / bl, k = d / Math.max(0.35, cos);
+    out.push([b[0] + (bis[0] / bl) * k, b[1] + (bis[1] / bl) * k]);
+  }
+  return out;
+}
+// make each triangle's winding agree with its stored normal (front face = the normal side)
+function fixWind(pos, nrm) {
+  for (let t = 0; t < pos.length; t += 9) {
+    const ux = pos[t + 3] - pos[t], uy = pos[t + 4] - pos[t + 1], uz = pos[t + 5] - pos[t + 2];
+    const vx = pos[t + 6] - pos[t], vy = pos[t + 7] - pos[t + 1], vz = pos[t + 8] - pos[t + 2];
+    const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+    if (cx * nrm[t] + cy * nrm[t + 1] + cz * nrm[t + 2] < 0) for (let j = 0; j < 3; j++) { const s = pos[t + 3 + j]; pos[t + 3 + j] = pos[t + 6 + j]; pos[t + 6 + j] = s; }
+  }
+  return pos;
+}
+function faceNormal(pos, t, out, centre) { // the normal points away from `centre` (inside of the solid)
+  const ux = pos[t + 3] - pos[t], uy = pos[t + 4] - pos[t + 1], uz = pos[t + 5] - pos[t + 2];
+  const vx = pos[t + 6] - pos[t], vy = pos[t + 7] - pos[t + 1], vz = pos[t + 8] - pos[t + 2];
+  let cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx; const l = Math.hypot(cx, cy, cz) || 1;
+  const mx = (pos[t] + pos[t + 3] + pos[t + 6]) / 3 - centre[0], my = (pos[t + 1] + pos[t + 4] + pos[t + 7]) / 3 - centre[1], mz = (pos[t + 2] + pos[t + 5] + pos[t + 8]) / 3 - centre[2];
+  if (cx * mx + cy * my + cz * mz < 0) { cx = -cx; cy = -cy; cz = -cz; }
+  for (let k = 0; k < 3; k++) out.push(cx / l, cy / l, cz / l);
+}
+function inPolyXZ(x, z, P) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > z) !== (b[1] > z) && x < a[0] + ((z - a[1]) / (b[1] - a[1])) * (b[0] - a[0])) c = !c; } return c; }
+function obbOf(P) { // minimum-area box of a convex-ish polygon, in the x/z plane
+  let best = null;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-6) continue;
+    const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const p of P) { const u = p[0] * ux + p[1] * uz, v = -p[0] * uz + p[1] * ux; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    const A = (u1 - u0) * (v1 - v0);
+    if (!best || A < best.A) { const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2; best = { A, center: [+(cu * ux - cv * uz).toFixed(2), +(cu * uz + cv * ux).toFixed(2)], half: [(u1 - u0) / 2, (v1 - v0) / 2], rot: -Math.atan2(uz, ux) }; }
+  }
+  return best;
+}

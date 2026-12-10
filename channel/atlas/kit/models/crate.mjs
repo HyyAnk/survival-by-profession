@@ -6,7 +6,7 @@ export const meta = {
   kit: 2,
   group: 'item',
   title: 'Boxes and crates',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['wood', 'plastic_crate', 'cardboard', 'water_pack', 'military'] },

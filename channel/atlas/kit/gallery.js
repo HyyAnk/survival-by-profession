@@ -9,7 +9,7 @@ import { buildItem, anchorMarkers, scaleFigure } from './item-three.js';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const STATUS = { free: ['Chưa dựng', 'var(--free)'], wip: ['Đang làm', 'var(--wip)'], review: ['Chờ duyệt', 'var(--review)'], changes: ['Trả về sửa', 'var(--changes)'], approved: ['Đã duyệt', 'var(--approved)'] };
-const GROUPS = { weapon: 'Vũ khí', item: 'Đồ vật', fixture: 'Vật cố định', vehicle: 'Xe nhỏ', vehicle_large: 'Xe lớn', city: 'Nhà / phố (City Kit)' };
+const GROUPS = { weapon: 'Vũ khí', item: 'Đồ vật', fixture: 'Vật cố định', vehicle: 'Xe nhỏ', vehicle_large: 'Xe lớn', ship_large: 'Tàu lớn', city: 'Nhà / phố (City Kit)' };
 const palette = await (await fetch('./palette.json')).json();
 const grad = makeToonGradient(), toonCache = new Map();
 const toon = (hex) => { if (!toonCache.has(hex)) toonCache.set(hex, new THREE.MeshToonMaterial({ color: hex, gradientMap: grad })); return toonCache.get(hex); };

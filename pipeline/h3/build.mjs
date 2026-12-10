@@ -180,6 +180,79 @@ ${audioTags}
 `;
 }
 
+// ---- asset staging, shared by buildH3Episode (one stage) and pipeline/h3/episode.mjs (several places in one video) ----
+
+/** The engine, its vendored libraries and the shared textures → <assets>/h3, /vendor, /textures. */
+export function stageEngine(assetsDir) {
+  copyRecursive(path.join(ROOT, "channel", "h3", "vendor"), path.join(assetsDir, "vendor"));
+  copyRecursive(path.join(ROOT, "channel", "h3", "engine"), path.join(assetsDir, "h3"));
+  copyRecursive(path.join(ROOT, "channel", "h3", "textures"), path.join(assetsDir, "textures"));
+}
+
+const castEntries = (cast) => (Array.isArray(cast.actors) ? cast.actors.map((a) => [a.id, a]) : Object.entries(cast.actors || {}));
+const readCast = (dir) => (fs.existsSync(path.join(dir, "cast.json")) ? readJson(path.join(dir, "cast.json")) : { actors: {} });
+
+/** rig v3 accessories (GLB): only the models these stages' casts and scenes load (assets.js rigAssetsFor — the same list
+ *  the director asks for at run time), so a composition does not carry the whole wardrobe. <assets>/models is shared. */
+export async function stageModels(stageDirs, assetsDir) {
+  const modelsDir = path.join(assetsDir, "models");
+  fs.rmSync(modelsDir, { recursive: true, force: true });
+  ensureDir(modelsDir);
+  for (const dir of stageDirs) {
+    const cast = readCast(dir);
+    const entries = castEntries(cast);
+    if (!entries.some(([, cfg]) => (cfg.rig ?? cast.rig) === "d")) continue;
+    const sceneFile = path.join(dir, "scene.json");
+    const { rigAssetsFor } = await import(pathToFileURL(path.join(ROOT, "channel", "h3", "engine", "assets.js")).href);
+    for (const name of rigAssetsFor(entries, fs.existsSync(sceneFile) ? readJson(sceneFile) : null)) {
+      const src = path.join(ROOT, "channel", "h3", "models", `${name}.glb`);
+      if (fs.existsSync(src)) fs.copyFileSync(src, path.join(modelsDir, `${name}.glb`));
+    }
+  }
+}
+
+/** World Atlas city + City Kit items (docs/world-loader.md, opt-in): each layout under <assets>/city/ (shared), the kit
+ *  (code models, palette, catalogs) at video/atlas/kit/ — where the engine's "../../atlas/kit/" points from assets/h3/. */
+export function stageAtlas(stageDirs, assetsDir, videoDir) {
+  const kitDst = path.join(videoDir, "atlas", "kit");
+  fs.rmSync(path.join(videoDir, "atlas"), { recursive: true, force: true });
+  let needKit = false;
+  for (const dir of stageDirs) {
+    const world = readJson(path.join(dir, "world.json"));
+    const usesItems = castEntries(readCast(dir)).some(([, a]) => a.items?.length);
+    if (world.city?.layout) {
+      const src = path.join(ROOT, "channel", "atlas", "build", "layout", `${world.city.layout}.json`);
+      if (!fs.existsSync(src)) throw new Error(`world.city.layout "${world.city.layout}" not found — run: node pipeline/atlas/city-layout.mjs <CITY> --name <name>`);
+      ensureDir(path.join(assetsDir, "city"));
+      fs.copyFileSync(src, path.join(assetsDir, "city", `${world.city.layout}.json`));
+    }
+    if (world.city?.layout || usesItems) needKit = true;
+  }
+  if (needKit) {
+    const kitSrc = path.join(ROOT, "channel", "atlas", "kit");
+    ensureDir(kitDst);
+    for (const f of ["kit.mjs", "item-three.js", "palette.json", "wanted.json", "items.json"]) fs.copyFileSync(path.join(kitSrc, f), path.join(kitDst, f));
+    copyRecursive(path.join(kitSrc, "models"), path.join(kitDst, "models"));
+    // W6: the terrain module + the vendored libraries it and the ground use (channel/atlas/vendor/README.md)
+    for (const d of ["ground", "vendor"]) copyRecursive(path.join(ROOT, "channel", "atlas", d), path.join(videoDir, "atlas", d));
+    fs.writeFileSync(path.join(kitDst, "models", "index.json"), JSON.stringify(fs.readdirSync(path.join(kitDst, "models")).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4))));
+  }
+}
+
+/** sky & weather sound for one stage (world.sky, pipeline/h3/sky-audio.mjs) → outFile; null when the world has no sky. */
+export async function buildSkyFor(stageDir, duration, outFile) {
+  const world = readJson(path.join(stageDir, "world.json"));
+  fs.rmSync(outFile, { force: true });
+  if (!world.sky) return null;
+  ensureDir(path.dirname(outFile));
+  const { buildSkyAudio } = await import("./sky-audio.mjs");
+  const r = await buildSkyAudio({ root: ROOT, world, duration, outFile });
+  if (r) console.log(`[H3 BUILD] Sky sound: ${r.layers.join(", ") || "no beds"}; thunder ${r.claps.length ? r.claps.join(", ") : "none"}`);
+  return r;
+}
+
+export { copyRecursive };
+
 export async function buildH3Episode(epDirInput, { skipCheck = false } = {}) {
   const epDir = path.resolve(epDirInput);
   const val = await validateH3Episode(epDir);
@@ -192,35 +265,23 @@ export async function buildH3Episode(epDirInput, { skipCheck = false } = {}) {
   ensureDir(assetsDir);
 
   // Stage standalone H3 vendor, engine, textures, audio & pure-JSON files
-  copyRecursive(path.join(ROOT, "channel", "h3", "vendor"), path.join(assetsDir, "vendor"));
-  copyRecursive(path.join(ROOT, "channel", "h3", "engine"), path.join(assetsDir, "h3"));
-  copyRecursive(path.join(ROOT, "channel", "h3", "textures"), path.join(assetsDir, "textures"));
-  // rig v3 accessories (GLB): only the models this cast and scene load (assets.js rigAssetsFor — the same list the
-  // director asks for at run time), so a composition does not carry the whole wardrobe
-  {
-    const modelsDir = path.join(assetsDir, "models");
-    fs.rmSync(modelsDir, { recursive: true, force: true });
-    ensureDir(modelsDir);
-    const castFile = path.join(epDir, "cast.json");
-    const cast = fs.existsSync(castFile) ? readJson(castFile) : { actors: {} };
-    const entries = Array.isArray(cast.actors) ? cast.actors.map((a) => [a.id, a]) : Object.entries(cast.actors || {});
-    if (entries.some(([, cfg]) => (cfg.rig ?? cast.rig) === "d")) {
-      const sceneFile = path.join(epDir, "scene.json");
-      const { rigAssetsFor } = await import(pathToFileURL(path.join(ROOT, "channel", "h3", "engine", "assets.js")).href);
-      for (const name of rigAssetsFor(entries, fs.existsSync(sceneFile) ? readJson(sceneFile) : null)) {
-        const src = path.join(ROOT, "channel", "h3", "models", `${name}.glb`);
-        if (fs.existsSync(src)) fs.copyFileSync(src, path.join(modelsDir, `${name}.glb`));
-      }
-    }
-  }
+  stageEngine(assetsDir);
+  await stageModels([epDir], assetsDir);
   copyRecursive(path.join(epDir, "textures"), path.join(assetsDir, "textures"));
   copyRecursive(path.join(epDir, "audio"), path.join(assetsDir, "audio"));
+  stageAtlas([epDir], assetsDir, videoDir);
 
   for (const name of ["world.json", "cast.json", "scene.json"]) {
     fs.copyFileSync(path.join(epDir, name), path.join(assetsDir, name));
   }
 
-  fs.writeFileSync(path.join(videoDir, "index.html"), buildIndexHtml(val.scene), "utf8");
+  // sky & weather sound (world.sky, pipeline/h3/sky-audio.mjs): rain / wind beds + thunder on the picture's flashes
+  let sceneForHtml = val.scene;
+  {
+    const r = await buildSkyFor(epDir, Number(val.scene.duration), path.join(assetsDir, "audio", "sky_weather.wav"));
+    if (r) sceneForHtml = { ...val.scene, audio: { ...(val.scene.audio || {}), sky: r.file } };
+  }
+  fs.writeFileSync(path.join(videoDir, "index.html"), buildIndexHtml(sceneForHtml), "utf8");
   fs.writeFileSync(
     path.join(videoDir, "hyperframes.json"),
     JSON.stringify({ width: 1920, height: 1080, fps: 30, duration: val.scene.duration }, null, 2) + "\n",

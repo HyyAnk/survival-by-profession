@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'vehicle_large',
   title: 'Helicopter (utility / transport)',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['utility', 'transport'] },

@@ -6,7 +6,7 @@ export const meta = {
   kit: 2,
   group: 'fixture',
   title: 'Ladders',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['step', 'extension', 'rope'] },

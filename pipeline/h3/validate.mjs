@@ -47,8 +47,21 @@ export async function validateH3Episode(epDirInput) {
     }
   }
 
+  // 1b) Sky & weather (world.sky, channel/h3/engine/sky.js)
+  if (world.sky) {
+    const { checkSkySpec } = await import(pathToFileURL(path.join(ROOT, "channel", "h3", "engine", "sky.js")).href);
+    const r = checkSkySpec(world.sky, scene?.duration ?? Infinity);
+    errors.push(...r.errors); warnings.push(...r.warnings);
+    if (world.sky.lights !== false && (world.lights || []).some((l) => l.type === "hemisphere" || l.type === "directional"))
+      warnings.push("world.sky makes the sun and sky light: the hemisphere / directional entries of world.lights are left out (keep only lamps)");
+  }
+
   // 2) World prefabs
-  if (!Array.isArray(world.prefabs) || world.prefabs.length === 0) {
+  // a World Atlas city (world.city, docs/world-loader.md) is the set: prefabs are then optional
+  if (world.city && !world.city.layout) errors.push("world.city needs a layout name (channel/atlas/build/layout/<name>.json)");
+  if (world.city?.layout && !fs.existsSync(path.join(ROOT, "channel", "atlas", "build", "layout", `${world.city.layout}.json`))) errors.push(`world.city.layout "${world.city.layout}" not found — run: node pipeline/atlas/city-layout.mjs <CITY> --name <name>`);
+  if (world.city && (!world.prefabs || world.prefabs.length === 0)) { /* the city is the set */ }
+  else if (!Array.isArray(world.prefabs) || world.prefabs.length === 0) {
     errors.push("world.prefabs must be a non-empty array");
   } else {
     for (let i = 0; i < world.prefabs.length; i++) {
@@ -181,6 +194,14 @@ export async function validateH3Episode(epDirInput) {
         break;
       }
     }
+  }
+
+  // 8b) FX gate: scene.fx shape + particle budget (pipeline/h3/fx-check.mjs; opt-in — only when scene.fx / a burn exists)
+  if (!errors.length && (scene.fx || (scene.contacts || []).some((c) => c?.kind === "burn"))) {
+    const { fxCheck } = await import("./fx-check.mjs");
+    const fxr = await fxCheck({ world, cast, scene });
+    errors.push(...fxr.errors);
+    warnings.push(...fxr.warnings);
   }
 
   // 9) Camera gate: cut specs, camera inside a wall, a subject hidden behind structure (pipeline/h3/cam-gate.mjs)

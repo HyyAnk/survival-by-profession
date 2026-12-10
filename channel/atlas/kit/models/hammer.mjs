@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'weapon',
   title: 'Hammer / sledgehammer / pickaxe family',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['claw', 'sledge', 'pickaxe', 'mallet'] },

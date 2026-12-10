@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'weapon',
   title: 'Wrench / spanner / wheel brace family',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['pipe_wrench', 'spanner', 'wheel_brace', 'impact_wrench'] },

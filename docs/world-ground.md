@@ -1,0 +1,224 @@
+# World ground (W6) — terrain, water, decks, horizon
+
+Pass 1, 2026-12-09 (owner: "Làm W6 ở đây, dùng các thư viện đó"). Phase W6 of `docs/world-roadmap.md`. The city loader
+(`docs/world-loader.md`, W7) uses it.
+
+## What exists
+
+| Piece | File | What it does |
+|---|---|---|
+| Terrain | `channel/atlas/ground/terrain.mjs` | `createTerrain(atlas.terrain)` → `heightAt / waterAt / classAt` for any point of the region, metres above sea level, from the atlas layers alone (no height-map file). Pure, node + browser. |
+| Region map | `pipeline/atlas/terrain-build.mjs` | shaded relief map `channel/atlas/build/terrain/region.png` + `region.json` (peak / city heights, river and lake levels). `--box x0,y0,x1,y1 --px 0.02 --name part` for a close-up. |
+| Layout | `pipeline/atlas/city-layout.mjs` | every layout now carries `terrain: { version, seed, region_km, layers, urban }` (the atlas terrain layers + city district polygons, a few kB); street pieces are never placed in water |
+| City ground | `channel/h3/engine/city-ground.js` | the layout's ground layers draped on the terrain, sea / river / lake surfaces, road decks over water, the land to the horizon |
+| Libraries | `channel/atlas/vendor/` | simplex-noise 4.0.3 (MIT), earcut 3.2.4 (ISC), polygon-clipping 0.15.7 (MIT) — see its README |
+
+three-mesh-bvh was looked at and left out of pass 1: nothing needs ray casts against meshes yet (heights are analytic,
+the stage is levelled). It comes in with figures that walk on slopes.
+
+## The terrain (method after Red Blob Games' mapgen4 — ideas only)
+
+- **Land** rises with the distance from the coast (≈ 1 m at the shore, ~20 m after 10 km, +0.8 m/km beyond), plus
+  foothills that climb toward the mountain range (up to +160 m within 22 km of it), plus gentle noise.
+- **Mountains**: inside `terrain.mountains` the land climbs 220 m at the edge and up to ~1.6 km inside, sharp ridged
+  crests; each `peaks[]` entry is a bell that reaches its atlas height exactly (Mount Corrin 2810 m).
+- **Hills**: a dome of ~150 m with rough detail. **Marsh**: held at ~1 m. **Farmland**: flatter.
+- **Sea**: a short step off the shore, then a slow fall to ~35 m deep. Sea level = 0.
+- **Rivers** are smoothed exactly as the street planner smooths them (chaikin × 2 — so the water meets the lots and
+  embankment roads it planned) and carve a channel exactly their width; the water level only falls downstream and a
+  tributary meets its main river at the main river's level (`region.json` lists them). Banks rise 1.2 m above the water
+  and ease into the land over a valley of `max(0.35 km, 2.5 × width)`.
+- **Lakes**: a flat sheet 1.5 m under the lowest shore point, a basin under it, dry banks round it.
+- **Detail**: simplex noise on a 50 m lattice (cached, bilinear) + a fine layer — strong on slopes, ±0.35 m on the flat.
+  Cost: a 2 × 2 km city at 8 m spacing ≈ 25 ms in node.
+- `classAt` colours the far land: sea / river / lake / beach / urban (inside a city district) / marsh / farm / forest /
+  hills / rock (> ~950 m) / snow (> ~1900 m) / land.
+
+Deterministic for `atlas.terrain_seed` (default 7). Changing the formulas changes every city's ground: bump
+`TERRAIN_VERSION` and say so (it is part of the frozen world from the next atlas version).
+
+## The city ground (`city-ground.js`, used by `createCity`)
+
+- **Layers**, draped: base lattice (8 m) −0.16 m · lot fill −0.07 · quay apron −0.03 · carriageway 0 · markings +0.045
+  · pavement +0.13 · kerb top +0.16 (≥ 3 cm apart: on a slope two layers' surfaces differ by a few cm between their
+  vertices). Triangles are split until no edge is longer than 10 m. Streets: "Streets (W6 pass 3)" below.
+- The base lattice inside the layout is paving; in its 260 m margin it is what the land is (more city in a district,
+  sand, grass), so it meets the horizon ring.
+- **Buildings** stand at the lowest corner of their footprint (never float); massing walls run 1.2 m into the ground.
+  Street pieces and figures use `surfaceAt` (the deck where there is one, else the land).
+- **Water**: NO water surface lies under land anywhere (seen from far off, the depth buffer cannot part land 1–2 m above
+  a sea plane: it flooded the city in high views). The sea = an 8 m grid over the sea cells of the city box (real depth
+  per vertex), each horizon ring's own sea triangles (a triangle is water when two of its corners are sea, so the coast
+  follows diagonals), and outside the rings a frame reaching 50 km+ (past any camera's far plane, so it clips into the
+  sky). Each river is a ribbon at its falling level in seven lanes across (12 m past each bank, the bank, 6 m in, the
+  middle), each point pushed out along a mitred normal (one normal per segment opened wedge holes on the outer side of
+  bends), at the level `T.waterAt` gives there (the terrain's and the quays' level); lakes are their outline pushed out
+  40 m at the lake level. River banks are mitred and split every 20 m (`T.shoreLines`) so a quay stands exactly on the
+  water's edge. Water takes no shadows (the shadow map ends a few hundred metres out: a far deck's shadow floated as a
+  cut-off sliver). At a city quay the base lattice leaves out every triangle from the bed up to the quay top (the wall
+  covers the water side, a 16 m apron starting 0.8 m in covers the land side), and lots drop triangles that slope down
+  into the water. Deep-water thresholds match the terrain (sea 3 m, river 2.5 m), so only real shallows read lighter.
+- **Water look** (pass 2, owner 2026-12-09 "the water is too flat", `channel/h3/engine/water.js`): a toon material with
+  depth tint (shallows lighter / greener, deep darker: `aDepth`), a broken foam line where water meets a natural shore
+  or bank (`aFoam`; quays get a foam strip at the wall foot and along pier sides instead), short light wave dashes
+  (across the wind; along the flow on rivers: `aFlow`), and a lighter sheen at a grazing view (far water, the
+  horizon). `uTime` moves dashes and foam; the director sets it from the timeline every frame (`city.setTime`), so it
+  stays seekable.
+- **Suspension spans**: side spans are 0.38 of the main span (max 1300 m); past the anchorages a long crossing is an
+  approach viaduct on piers.
+- **Debug**: `HIDE=<regex> node pipeline/atlas/city-view.mjs <layout>` hides meshes by name (`?hide=` in the viewer) —
+  to find which layer draws a stray shape.
+- **Ink**: sea pieces are ink MASKS (`mesh.userData.inkMask` in the `noInk` list, `renderer.js`): in the ink pre-pass
+  they write their depth but a flat code instead of normals: water `inkMask = true` (MASK_SEA), the horizon rings
+  `inkMask = "land"` (MASK_LAND). Where no solid sample is near, the composer draws only far land against the sky or
+  itself (mountain silhouettes, ridges): no band along the sea horizon, no stepped far coast, nothing under the water.
+  A building or bridge against the sea, the land or the sky keeps every outline. Structures stop 0.6 m under the water. The horizon rings take no ink.
+- **Decks**: a road whose centre line runs over water is carried on a 1.3 m slab with 1.05 m parapets, eased back to
+  the land at ≤ 6 % (at least 45 m) each side. Its height: a named atlas bridge it runs along (≤ 300 m off, near
+  parallel) gives its kind and profile (clearance reached at 4.5 % from each shore); any other crossing stands at
+  water + its kind's clearance.
+- **Bridges** (pass 2, `channel/h3/engine/city-bridges.js`, pure geometry): `girder` (< 45 m, or > 420 m runs: girder
+  + two-column bents every 28 m + abutments), `viaduct` (freeways > 140 m, Greywater Viaduct: box girder, single tall
+  piers every 48 m), `arch` (tied steel arch over the deck, 45–420 m), `truss` (through truss, ≤ 200 m, one crossing in
+  three by a hash), `cable` (cable-stayed: two towers, stay fans), `suspension` (two towers, main cables, hangers,
+  anchorages), `lift` (two towers with counterweights, truss lift span), `causeway` (low road on a stone embankment).
+  Named kinds come from the atlas name (`kindOfName`): Bay Bridge = cable, East Channel = lift, Narrows Bridge =
+  suspension, Narrows Causeway = causeway, Greywater Viaduct = viaduct, dam crest = no structure. Clearances: girder 6,
+  arch / truss 7, lift 12, viaduct 22, cable 45, suspension 60, causeway 2.5 m. The named bridges outside the layout
+  are drawn whole out to the horizon (coarser beyond 2.5 km), so a harbour shot shows the Bay Bridge 7 km long.
+  Every bridge leaves a spot in `city.bridges` (`{ name, kind, at, y, t, len }`) for viewers and cameras.
+- **Quays (kè)** (pass 2): where city land (a street plan's domain, `terrain.urban`) is within 200 m of the water, the
+  terrain has a vertical edge 1.8 m (`T.QUAY`) over the water and 4 m deep at once (rivers: ≥ 2.5 m); natural shores
+  keep a slope / beach. The ground draws a concrete wall block reaching 2.5 m out over the water from 5 m under the
+  water to the top (it hides the lattice's slant), a light kerb on its edge, dark bollards every 18 m and a paved
+  apron 10 m deep behind it. The wall follows the atlas coast / river bank exactly (`T.shoreLines(box)`).
+- **Piers (bến)** (pass 2): the street plan's pier spec (`channel/atlas/streets/<CITY>.json → piers`) laid out by
+  `city-layout.mjs` like the plan maps (square to the planner's coast, every `every` km by the harbour district; reach
+  0.6 km here, 0.4 on the maps), written to `layout.piers` `[{ id, district, root, dir, poly }]`. Drawn as a slab
+  at quay height (+6 cm) with a fascia, piles every 10 m along both long edges, kerbs and bollards; `surfaceAt`
+  stands on them.
+- **Horizon**: two rings of land round the city (to 3 km at 30 m, to 24 km at 300 m), vertex-coloured by class, a
+  little lower than the city ground so they never show through it. `horizon: null` turns them off (gates, node).
+- **Stage**: `stage: { at, r0 = 60, r1 = 160 }` levels the land inside `r0` to the height at `at`, eased out to `r1`
+  (water is never levelled). The H3 director passes the scene origin, so the motion engine keeps its flat floor at
+  y = 0 while the city round the scene rises and falls.
+
+API additions on the city object: `heightAt(x, z)`, `surfaceAt(x, z)`, `waterAt(x, z)`, `stageY`, `groundStats`
+(`tris, decks, water, bridges, quays, piers`), `bridges` (spots), `terrain`; colliders carry `y0` (their base height);
+`pavementSpot()` returns `y`. Buildings stand on their lowest LAND corner — a corner over the water never pulls a base
+down, and a massing wholly over the water is not drawn (a street-plan lot past the shore: the planner smooths the
+coast, the terrain keeps the atlas polygon).
+
+Layout additions (`city-layout.mjs`): `piers`, `terrain.urban` (= every city's street-plan domain, `urbanPolys` in
+`pipeline/atlas/lib.mjs`), `terrain.bridges` (the atlas `bridge` / `causeway` features).
+
+## In an H3 episode
+
+```jsonc
+"city": { "layout": "ALD_river", "origin": [0, 0],
+          "stage": { "r0": 60, "r1": 160 },          // the levelled action area round the origin (metres)
+          "horizon": { "near": 3000, "far": 14000 }, // or null
+          "fog": { "near": 700, "far": 4200 } }      // with terrain, a longer fog shows hills and the sea
+```
+
+- The director lifts the city so the stage is at y = 0, puts every collider at its base height, and gives the camera
+  kit the land too: a camera is never under the ground and a hill between it and the subject counts as blocking.
+- Camera gate: `[CITY_STAGE]` (warning) when an actor goes farther from the origin than `stage.r0`.
+- Build: `channel/atlas/ground/` and `channel/atlas/vendor/` are staged next to the kit (`video/atlas/`).
+
+## Checks
+
+- `node pipeline/atlas/terrain-build.mjs` → look at `region.png` (one image; send batches to `h2-look`).
+- `node pipeline/atlas/city-view.mjs <layout> --dump` → the test sheet has a "ground" row (the water's edge from the
+  land, along the shore, high toward the land beyond). Test layouts: `BEL_downtown` (flat, inland), `BEL_oldharbor`
+  (sea front, 7 piers, the Bay Bridge / East Channel / causeway far off), `ALD_river` (foothills, the Greywater River with
+quays and a tied-arch bridge, the reservoir and the mountains to the north), `KES_narrows`
+(`--box 123.0,78.6,124.6,79.7`: sea quays, piers, a freeway viaduct, a truss, the Narrows suspension bridge). The sheet
+has a "Bridges" row: each of the nearest four from the side.
+
+## Streets (W6 pass 3, 2026-12-09 — `channel/h3/engine/city-streets.js`)
+
+Owner 2026-12-09: "đường phố vẫn chưa được tốt … thiếu vạch kẻ đường, texture nhẹ cho vỉa hè". The road ribbons of pass 1
+are replaced by `buildStreets()` (called from `city-ground.js`):
+
+- **Carriageway** = the centre lines buffered to their carriageway half-width (`w/2 − walk`) and CLOSED by
+  `R_CORNER` = 5.5 m (dilate, then erode): every junction mouth gets a round kerb, straight runs are unchanged.
+  Worked out per 80 m tile (polygon-clipping, snapped to 1 cm) — small polygons, ~1–2 s for a 1.6 × 1.1 km layout.
+- **Pavement** = every road's right of way minus the carriageway, **KERB = 0.13 m** over the carriageway. Its road edge
+  has a vertical kerb face + a 0.25 m light kerb-stone top (+0.03); its back edge a skirt down to the lot level.
+- **Heights** (over the land): carriageway 0 · markings +0.045 · pavement +0.13 · kerb top +0.16; lots −0.07, base −0.16.
+  `surfaceAt` adds KERB on a pavement (street pieces, `pavementSpot`); the city's `stageY` is the surface at the stage
+  point, so a scene whose origin is on a pavement has its floor (y = 0) on the pavement, one on the road on the road.
+  (The motion engine still has one flat floor: a figure that walks off the kerb stays at the stage floor.)
+- **Markings** (white, never through a junction): freeway double centre + lanes at 3.6 / 7.2 / 10.8 m + edge lines;
+  arterial double centre + lane dashes at ±3.3 m + edge lines; drive dashed centre + edge lines; local dashed centre;
+  lane none. On every junction arm (not lane / freeway): a zebra crossing just outside the junction box and a stop line
+  over the inbound half (right-hand traffic). Bay ticks round each parked `street_kit` car.
+- **Texture**: pavements = 0.9 × 0.6 m slabs (3.6 m tile) laid along the nearest road; asphalt = aggregate, patches,
+  hairline cracks (12 m tile); a low-frequency vertex tint (±4.5 %) breaks the repeat. Without a canvas (node, gates)
+  the same geometry is drawn in plain colours.
+- Junctions are found on the centre lines (crossings + T ends within the carriageway), merged within 14 m. A junction's
+  box along each road = the widest other carriageway half + R + 0.2 m: crossings start where the kerb runs straight.
+- **Dropped kerbs** (pass 3b): where a crossing meets the kerb the pavement slopes down to +0.02 over 1.5 m, 3 m wide
+  with 0.55 m flanks; the kerb face and top follow it (the pavement mesh gets extra points on the ramp's knots only).
+- **Street detail**: gullies (grate in a lighter frame) against both kerbs every ~26–34 m, manholes in a wheel path
+  every ~45–80 m, small square covers on pavements — all flat pieces 15–25 mm over their surface, outside junctions.
+- **Signals and signs**: a junction with an arterial / drive / freeway (or 5+ arms) gets traffic lights on every arm
+  (3.4 m post; on carriageways ≥ 11 m a 5.6 m post with a mast arm and a second head over the inbound lane; one lamp lit,
+  the first road green, the rest red; a push button); a local junction with 4+ arms gets a STOP sign on every arm, a
+  local T a give-way triangle on its stem. Each stands on the inbound pavement 0.55 m from the kerb, just behind the
+  stop line, facing the traffic that must stop. Code geometry in city-streets.js (no colliders, like street props).
+- **Roads through lots** (city.js): some street-plan roads run through lots (they don't split the plan's blocks; the
+  plan is frozen). A building (kit model) footprint with > 3 % (or 3 one-metre samples) on a carriageway, or a street
+  piece on one (parked cars excepted), is left out — no mesh, no collider, no anchor. A massing footprint there is CUT
+  by the street (carriageway + pavement, `streets.cutRoad(ring)`): the pieces ≥ 40 m² and ≥ 2.5 m thick stay (2026-12-10:
+  dropping whole massing lost the Bellhaven Tower podium). `stats.offStreet = { mass, massCut, massPieces, place, props }`
+  (BEL_downtown 0 / 8 / 15 / 2 / 18, BEL_oldharbor 13 / 8 / 9 / 37 / 12); the ground exposes `streets: { inRoad, onWalk, cutRoad }`.
+
+- **Baked polygons**: the carriageway / pavement polygons (the slowest pass) are stored in the layout as `layout.streets`
+  (`{ v, key, tile, C, P }`: per polygon its 80 m tile + flat cm rings). `city-layout.mjs` bakes every new layout;
+  existing ones: `node pipeline/atlas/streets-bake.mjs [name …]` (no name = all). The key hashes the roads + the pass's
+  constants (`STREETS_V`, R, disc sides, tile): on a mismatch the loader works them out again (slow, never wrong) —
+  bump `STREETS_V` in city-streets.js when the polygon pass changes, then re-bake. `stats.streets.baked` says which ran.
+  Street build per layout ≈ 0.7–1.3 s baked (was 1.4–3.8 s); layouts grow ≈ 0.3–0.8 MB.
+- **Roads cut at the layout's edge**: the street plan's roads run on 1–4 km past the layout box into empty land; the
+  streets use them only up to `ROAD_PAD` = 150 m beyond the box (a road that leaves and comes back = two pieces,
+  `<id>#k`). The layout file keeps the full lines.
+
+Not done: figures stepping up the kerb (needs ground height in the motion engine), street-name blades, bus lanes /
+cycle lanes, road wear by traffic.
+
+## Viewer "Xem Thế Giới" (2026-12-10 — `pipeline/atlas/world-view.mjs`, `channel/h3/viewer/world.html` + `world-view.js`)
+
+The owner's review tool: `Mo The Gioi.bat` (or `node pipeline/atlas/world-view.mjs --open`) → http://127.0.0.1:4324/.
+- Any layout in `channel/atlas/build/layout/` (picker; a switch reloads the page, ≈ 9–15 s per city).
+- **Bay** (orbit; WASD slides, double-click flies to a point) and **Đi bộ** (eye 1.65 m on `surfaceAt`, so kerbs and
+  bridge decks are felt; WASD + pointer-lock mouse, Shift runs; colliders and deep water stop the walker).
+- Jump list (bridges, named lots, street names, shop names, pins), a minimap (north = −z up; click = go), the hour
+  (half-hour steps) and the weather through ONE `createSky` (its timeline holds 90 s per weather × half hour, so rain
+  and clouds keep moving), layer switches (tiles split into models / massing by material, the ground by part), ink on/off.
+- The URL keeps the view (`?layout=&mode=&cam=x,y,z,tx,ty,tz&hour=&weather=&hide=`), `&pin=p003` opens a pin.
+- **Review pins**: P (or the button) then a click — fly mode — or the crosshair — walk mode. A pin stores the point, the
+  mesh it hit (`layer`), the road and lot under it, camera, hour, weather, the note and a 480×270 view, in
+  `channel/atlas/review/<layout>.json` + `<layout>/<id>.jpg`; status open / fixed (button), delete.
+- **Agents ("xem ghim mới")**: `node pipeline/atlas/world-view.mjs --pins [layout] [--all]` prints each open pin with
+  its note, place, mesh, view image path and link; fix, then set `status: "fixed"` + `fix_note` (edit the JSON, or POST
+  `/api/pins/<layout>` `{ action: "update", id, status, fix_note }` while the server runs).
+
+## Not done yet (next W6 passes)
+
+- Figures walking on slopes (motion engine ground height, foot IK on uneven ground) — then the stage need not be level.
+- Streets: figures stepping up the kerb — see "Streets (W6 pass 3)".
+- Street plan v2: some roads run through lots (the lot cutter only knows the block faces); city.js leaves out what
+  stands on them — the next atlas version should cut lots by every road.
+- Bridges: rail on bridges and on the ground, tunnels and their portals, the dam; bridges are not camera blockers yet
+  (a kit camera can stand inside a tower); a named bridge cut by the layout edge can be offset sideways from the city
+  road that carries it (the street plan's road and the atlas line differ by up to ~200 m).
+- Street plan v2 issues seen from the ground (frozen plan: not fixed here): Ironvale's Ellingridge Avenue runs 9.4 km
+  inside the Greywater River (and ~80 more wet road pieces there) — it becomes a long girder deck; a few Kestrel lots
+  lie past the shore (not drawn).
+- Quays on lakes; slipways, steps down to the water, moored boats; the piers' look (warehouses, cranes) is W5 / kit.
+- Trees / scattered forest on the horizon rings; snow and rock look; cliffs (Thornwood sea cliffs).
+- Water: reflections of buildings / bridges, a wake behind boats, foam round single piles and bridge piers, lake shore
+  foam; tides / floods for stories (the causeway "floods").
+- polygon-clipping is vendored for cutting water and lots to boxes in the block generator (W5) — not used yet.

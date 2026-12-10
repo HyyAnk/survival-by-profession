@@ -28,7 +28,9 @@ const { dimsForRig } = await imp("motion-ik.js");
 const zombie = args.includes("--zombie");
 const weapon = opt("--weapon", null);
 const WEAPON_LEN = { bat: 0.78, pipe: 0.7, machete: 0.6, knife: 0.22 };
-const from = opt("--from", zombie ? "z_idle" : weapon ? "idle_alert" : "idle_alert");
+// (the start: --from, else the one-shot's own `previewFrom` like the viewer, else the idle stance)
+const first0 = getClip(names[0]);
+const from = opt("--from", first0 && first0.kind === "oneshot" && first0.previewFrom ? first0.previewFrom : zombie ? "z_idle" : "idle_alert");
 const lead = 0.6;
 const segs = [{ t0: 0, clip: from }];
 let t = lead;

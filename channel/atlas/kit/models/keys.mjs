@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'item',
   title: 'Keys, cards, locks',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['key_ring', 'key', 'car_fob', 'key_card', 'iron_keys'] },

@@ -16,7 +16,7 @@ export const meta = {
   kit: 1,
   group: 'large',
   title: 'Parish church with tower and yard',
-  status: 'review',
+  status: 'approved',
   author: 'agent-church',
   serves: ['church', 'parish_church'],
   zones: ['residential', 'residential_dense', 'downtown'],

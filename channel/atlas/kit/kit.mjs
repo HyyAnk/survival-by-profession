@@ -12,25 +12,28 @@ export const BUDGETS = { // max triangles per LOD [near, mid, far]
   building: [2500, 700, 90],
   large: [24000, 5000, 200],
   landmark: [40000, 6000, 400],
+  bridge: [45000, 8000, 800],   // v2.1 (2026-12-10): a bridge is 40–300 m long (docs/bridges.md); long ones are built in units
   // items (v2, docs/item-models.md): things held, carried, driven or pushed — seen in a close-up, so more near triangles
   weapon: [3000, 700, 80],
   item: [1600, 400, 60],
   fixture: [2500, 600, 60],
   vehicle: [9000, 2000, 160],
   vehicle_large: [18000, 4000, 300],
+  ship_large: [80000, 12000, 800],
 };
-export const ITEM_GROUPS = ['weapon', 'item', 'fixture', 'vehicle', 'vehicle_large'];
+export const ITEM_GROUPS = ['weapon', 'item', 'fixture', 'vehicle', 'vehicle_large', 'ship_large'];
 // thinnest part a group may have (metres): a trigger or a blade is a few mm; a building part is never under 2 cm
-export const MIN_PART = { weapon: 0.002, item: 0.002, fixture: 0.006, vehicle: 0.006, vehicle_large: 0.01 };
+export const MIN_PART = { weapon: 0.002, item: 0.002, fixture: 0.006, vehicle: 0.006, vehicle_large: 0.01, ship_large: 0.02 };
 // variety over 40 seeds of one parameter set (owner 2026-12-09: buildings must not read as one template):
 // axes = named choices that really take ≥ 2 values, mid / far = distinct LOD1 / LOD2 results, top = biggest share of one
 // identical LOD1 result, name = share of buildings that carry a name sign board, styles = values the named choice
 // 'style' must take (whole different compositions, not shuffled trim), roofline = metres between the lowest and the highest roof
 export const VARIETY = {
-  prop: null, weapon: null, item: null, fixture: null, vehicle: null, vehicle_large: null,   // items: variants + states instead (model-check)
+  prop: null, weapon: null, item: null, fixture: null, vehicle: null, vehicle_large: null, ship_large: null,   // items: variants + states instead (model-check)
   building: { axes: 7, mid: 32, far: 10, top: 0.06, name: 0.3, styles: 5, roofline: 2.0 },
   large: { axes: 4, mid: 12, far: 3, top: 0.2, name: 0.6 },
   landmark: { axes: 2, mid: 4, far: 2, top: 0.5, name: 1 },
+  bridge: { axes: 3, mid: 4, far: 2, top: 0.5, name: 1 },
 };
 export const MIN_SEP = 0.008; // owner rule: never two opaque faces closer than 8 mm in one plane (z-fighting)
 
@@ -69,7 +72,7 @@ const triArea = (a, b, c) => {
 };
 
 export function createKit({ lod = 0, seed = 1, library = null, depth = 0 } = {}) {
-  const parts = [], anchors = [], signs = [], errors = [], notes = {}, joints = [];
+  const parts = [], anchors = [], signs = [], errors = [], notes = {}, joints = [], walks = [], extraColliders = [];
   let node = null; // the joint the parts being drawn now belong to (k.joint)
   let groundY = 0; // undersides at or below this level are never drawn (k.ground)
   const rnd = mulberry32(hash32('kit:' + seed)); // scrambled: neighbouring seeds must not give neighbouring choices
@@ -204,7 +207,9 @@ export function createKit({ lod = 0, seed = 1, library = null, depth = 0 } = {})
       for (let i = 0; i < seg; i++) { const j = (i + 1) % seg, quad = [A[i], A[j], B[j], B[i]]; quad.n = [dir[i], dir[j], dir[j], dir[i]]; polys.push(quad); }
       if (o.caps !== false) { if (r > 0.001) { const cap = A.slice().reverse(); cap.n = A.map(() => u.map((v) => -v)); polys.push(cap); } if (r2 > 0.001) { const cap = B.slice(); cap.n = B.map(() => u); polys.push(cap); } }
       const rm = Math.max(r, r2), lo = [0, 1, 2].map((j) => Math.min(a[j], b[j]) - rm * Math.sqrt(1 - u[j] * u[j])), hi = [0, 1, 2].map((j) => Math.max(a[j], b[j]) + rm * Math.sqrt(1 - u[j] * u[j]));
-      return add('limb', [c[0], lo[1], c[2]], [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]].map((v) => Math.max(v, 0.02)), mat, { lod: 1, ...o, solid: false, rotY: 0 }, polys);
+      const part = add('limb', [c[0], lo[1], c[2]], [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]].map((v) => Math.max(v, 0.02)), mat, { lod: 1, ...o, solid: false, rotY: 0 }, polys);
+      part.ends = [a.map(R), b.map(R)];
+      return part;
     },
     // a low-poly ball, smooth-shaded: foliage clumps, bushes, lamp globes, domes, boulders. o.squash = [sx, sy, sz],
     // o.detail 0 (20 faces) or 1 (80 faces)
@@ -388,6 +393,110 @@ export function createKit({ lod = 0, seed = 1, library = null, depth = 0 } = {})
       anchors.push({ name, kind: extra.kind || 'point', pos: pos.map(R), dir: dir.map((t) => R(t / l)), node, ...extra });
     },
 
+    // ---- v2.1 (2026-12-10, bridges — docs/bridges.md): lofts along a path, cables, railings, walk surfaces, colliders ----
+    // a convex SECTION swept along a PATH of stations [[x, y, z], …]: a deck that follows a vertical curve, a girder, an arch
+    // rib, a truss chord. section = [[u, v], …] (u = to the right of the direction of travel, v = up) or a function
+    // (i, station) → that list (same vertex count at every station: a haunched girder, a tapering rib).
+    // o.frame: 'normal' (default: the section stands square to the path) | 'vertical' (the section stays in a vertical plane
+    // — a deck slab's depth measured plumb, a sloping chord); o.smooth: round shading (cables, rails); o.caps: false = open ends.
+    loft(path, section, mat, o = {}) {
+      if (!(path?.length >= 2)) { err('loft: a path needs at least 2 stations'); return null; }
+      const nz = (v) => { const l = Math.hypot(...v); return l > 1e-9 ? v.map((t) => t / l) : null; };
+      const cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+      const secAt = (i) => {
+        let S = (typeof section === 'function' ? section(i, path[i]) : section).map((q) => [q[0], q[1]]), a2 = 0;
+        for (let j = 0; j < S.length; j++) { const l = (j + 1) % S.length; a2 += S[j][0] * S[l][1] - S[l][0] * S[j][1]; }
+        return a2 < 0 ? S.reverse() : S;
+      };
+      const rings = [], norms = [];
+      let m = -1, sPrev = null;
+      for (let i = 0; i < path.length; i++) {
+        const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)];
+        const t = nz([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+        if (!t) { err(`loft: stations ${i - 1}–${i + 1} are the same point`); return null; }
+        const s = nz(cr(t, [0, 1, 0])) || sPrev || nz(o.side || [0, 0, 1]); sPrev = s;
+        const n = o.frame === 'vertical' ? [0, 1, 0] : cr(s, t);
+        const S = secAt(i);
+        if (m < 0) m = S.length; else if (S.length !== m) { err('loft: the section must keep its vertex count along the path'); return null; }
+        const cu = S.reduce((q, v) => q + v[0], 0) / m, cv = S.reduce((q, v) => q + v[1], 0) / m, P = path[i];
+        rings.push(S.map(([u, v]) => [P[0] + s[0] * u + n[0] * v, P[1] + s[1] * u + n[1] * v, P[2] + s[2] * u + n[2] * v]));
+        norms.push(S.map(([u, v]) => nz([s[0] * (u - cu) + n[0] * (v - cv), s[1] * (u - cu) + n[1] * (v - cv), s[2] * (u - cu) + n[2] * (v - cv)]) || [0, 1, 0]));
+      }
+      const all = rings.flat(), xs = all.map((q) => q[0]), ys = all.map((q) => q[1]), zs = all.map((q) => q[2]);
+      const c = [(Math.min(...xs) + Math.max(...xs)) / 2, Math.min(...ys), (Math.min(...zs) + Math.max(...zs)) / 2];
+      const L = (q) => [q[0] - c[0], q[1], q[2] - c[2]], polys = [];
+      for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < m; j++) {
+        const j2 = (j + 1) % m, quad = [L(rings[i][j]), L(rings[i + 1][j]), L(rings[i + 1][j2]), L(rings[i][j2])];
+        if (o.smooth) quad.n = [norms[i][j], norms[i + 1][j], norms[i + 1][j2], norms[i][j2]];
+        polys.push(quad);
+      }
+      if (o.caps !== false) { polys.push(rings[0].map(L)); polys.push(rings[rings.length - 1].map(L).reverse()); }
+      const size = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), Math.max(...zs) - Math.min(...zs)].map((v) => Math.max(v, 0.02));
+      const part = add('loft', c, size, mat, { lod: 1, ...o, solid: false, rotY: 0 }, polys);
+      part.path = path.map((q) => q.map(R)); part.ends = [part.path[0], part.path[part.path.length - 1]];
+      return part;
+    },
+    // a hanging cable from a to b, sagging `sag` metres below the chord at mid-span (a parabola): main cables, stays, wires
+    cable(a, b, { sag = 0, r = 0.05, n = 12, seg = 6, mat = 'metal_dark', ...o } = {}) {
+      const path = Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 4 * sag * t * (1 - t), a[2] + (b[2] - a[2]) * t]; });
+      const sec = Array.from({ length: seg }, (_, i) => { const q = (i / seg) * Math.PI * 2; return [r * Math.cos(q), r * Math.sin(q)]; });
+      return k.loft(path, sec, mat, { smooth: true, ...o });
+    },
+    // a railing along a walk edge: path = the walking surface along the railing line [[x, y, z], …]; posts every o.post m,
+    // a round top rail o.h above the path, the infill by o.style: 'bars' | 'mesh' | 'lattice' | 'posts' (top + mid rail only)
+    // | 'parapet' (a solid wall with a coping). Every 3rd post stays at LOD1; the infill is LOD0 only. Colliders every ~10 m.
+    railing(path, { h = 1.1, post = 2, style = 'bars', mat = 'metal_dark', panel = null, bar = 0.15, name = 'rail', lod = 1, collider = true } = {}) {
+      if (!(path?.length >= 2)) { err('railing: a path needs at least 2 points'); return null; }
+      const cum = [0];
+      for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][2] - path[i - 1][2]));
+      const len = cum[cum.length - 1];
+      if (!(len > 0.3)) { err('railing: shorter than 0.3 m'); return null; }
+      const at = (d) => {
+        let i = 1; while (i < cum.length - 1 && cum[i] < d) i++;
+        const t = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1), a = path[i - 1], b = path[i];
+        return { p: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], yaw: (Math.atan2(-(b[2] - a[2]), b[0] - a[0]) * 180) / Math.PI };
+      };
+      const up = (q, dy) => [q[0], q[1] + dy, q[2]];
+      if (style === 'parapet') {
+        k.loft(path, [[-0.15, 0], [0.15, 0], [0.15, h - 0.08], [-0.15, h - 0.08]], panel || 'concrete', { frame: 'vertical', lod: Math.max(lod, 1), name: name + '.wall' });
+        const top = k.loft(path, [[-0.21, h - 0.08], [0.21, h - 0.08], [0.21, h], [-0.21, h]], 'trim', { frame: 'vertical', lod, name: name + '.top' });
+        if (top) { top.railH = h; top.railBase = path.map((q) => q.map(R)); }
+      } else {
+        const nP = Math.max(1, Math.round(len / post)), P = Array.from({ length: nP + 1 }, (_, i) => at((len * i) / nP));
+        P.forEach((q, i) => k.box(q.p, [0.07, h - 0.02, 0.07], mat, { lod: i % (len > 120 ? 8 : 5) === 0 || i === nP ? lod : 0, rotY: q.yaw, skip: k.lod ? ['-y', '+y'] : ['-y'], name: name + '.post' }));
+        const r = 0.035, ns = k.lod ? 4 : 6, round = Array.from({ length: ns }, (_, i) => { const t = (i / ns) * Math.PI * 2; return [r * Math.cos(t), r * Math.sin(t)]; });
+        const top = k.loft(path.map((q) => up(q, h - r)), round, mat, { smooth: true, lod, name: name + '.top' });
+        if (top) { top.railH = h; top.railBase = path.map((q) => q.map(R)); }
+        k.loft(path.map((q) => up(q, style === 'posts' ? h * 0.5 : 0.12)), [[-0.025, -0.025], [0.025, -0.025], [0.025, 0.025], [-0.025, 0.025]], mat, { lod: style === 'posts' ? lod : 0, name: name + '.low' });
+        if (k.lod === 0) for (let i = 0; i < nP; i++) {
+          const A = P[i], B = P[i + 1], seg = Math.hypot(B.p[0] - A.p[0], B.p[2] - A.p[2]);
+          if (style === 'bars') {
+            const nb = Math.max(1, Math.round(seg / bar));
+            for (let j = 1; j < nb; j++) { const q = at(((i + j / nb) * len) / nP); k.box(up(q.p, 0.145), [0.022, h - 0.2, 0.022], mat, { lod: 0, rotY: q.yaw, faces: ['+z', '-z'], name: name + '.bar' }); }
+          } else if (style === 'mesh') {
+            const cy = Math.cos((A.yaw * Math.PI) / 180), sy = Math.sin((A.yaw * Math.PI) / 180);
+            const a2 = [A.p[0] + 0.04 * cy, A.p[1], A.p[2] - 0.04 * sy], b2 = [B.p[0] - 0.04 * cy, B.p[1], B.p[2] + 0.04 * sy];
+            k.loft([a2, b2], [[-0.012, 0.15], [0.012, 0.15], [0.012, h - 0.07], [-0.012, h - 0.07]], panel || mat, { frame: 'vertical', lod: 0, name: name + '.mesh' });
+          } else if (style === 'lattice') {
+            k.limb(up(A.p, 0.12), up(B.p, h - r), 0.018, mat, { seg: 4, caps: false, lod: 0, name: name + '.bar' });
+            k.limb(up(B.p, 0.12), up(A.p, h - r), 0.018, mat, { seg: 4, caps: false, lod: 0, name: name + '.bar' });
+          }
+        }
+      }
+      if (collider) for (let d0 = 0; d0 < len - 0.01; d0 += 10) {
+        const d1 = Math.min(len, d0 + 10), A = at(d0), B = at(d1), yv = [A.p[1], B.p[1]];
+        for (let i = 0; i < path.length; i++) if (cum[i] > d0 && cum[i] < d1) yv.push(path[i][1]);
+        const y0 = Math.min(...yv), y1 = Math.max(...yv) + h;
+        k.collider([(A.p[0] + B.p[0]) / 2, (y0 + y1) / 2, (A.p[2] + B.p[2]) / 2], [Math.hypot(B.p[0] - A.p[0], B.p[2] - A.p[2]), y1 - y0, 0.3], (Math.atan2(-(B.p[2] - A.p[2]), B.p[0] - A.p[0]) * 180) / Math.PI, 'railing');
+      }
+      return { len };
+    },
+    // a surface a figure stands on (a deck lane, a pavement, a stair flight, a landing): a convex polygon [[x, y, z], …],
+    // its height taken plane-wise between the corners. extra: { stair: risers } on a flight. Same at every LOD.
+    walk(name, pts, extra = {}) { walks.push({ name, pts: pts.map((q) => q.map(R)), ...extra, ...(node ? { node } : {}) }); },
+    // a collider the automatic ones miss (rotated: a railing run, a tower leg): center, size [along X, h, along Z], rotY degrees
+    collider(center, size, rotY = 0, kind = 'solid') { extraColliders.push({ center: center.map(R), size: size.map(R), ...(rotY ? { rotY: R(rotY) } : {}), kind }); },
+
     // ---- result ----
     result() {
       const tris = parts.reduce((n, p) => n + p.tris.length / 3, 0);
@@ -395,7 +504,7 @@ export function createKit({ lod = 0, seed = 1, library = null, depth = 0 } = {})
       for (const p of parts) for (const v of p.tris) for (let i = 0; i < 3; i++) { if (v[i] < bb.min[i]) bb.min[i] = v[i]; if (v[i] > bb.max[i]) bb.max[i] = v[i]; }
       const colliders = parts.filter((p) => (p.prim === 'box' || (p.prim === 'poly' && p.solid === true)) && p.lod === 2 && p.solid !== false && !p.on && p.size[1] >= 0.4 && p.rotY % 90 === 0)
         .map((p) => ({ center: [p.at[0], R(p.at[1] + p.size[1] / 2), p.at[2]], size: p.rotY % 180 ? [p.size[2], p.size[1], p.size[0]] : p.size, kind: 'solid' }));
-      return { lod, seed, parts, anchors, signs, colliders, tris, bbox: bb, errors, notes, joints };
+      return { lod, seed, parts, anchors, signs, colliders: [...colliders, ...extraColliders], tris, bbox: bb, errors, notes, joints, walks };
     },
   };
   return k;
@@ -435,7 +544,8 @@ export function resolvePalette(palette, city, seed = 1) {
 
 // run a model module for one sample at one LOD
 export function buildModel(mod, params = {}, lod = 0, library = null) {
-  const p = { ...(mod.meta.defaults || {}), ...params };
+  let p = { ...(mod.meta.defaults || {}), ...params };
+  if (mod.meta.fit) p = mod.meta.fit(p);   // a model may normalise impossible combinations (e.g. a bridge kind that needs a minimum length)
   const k = createKit({ lod, seed: p.seed ?? 1, library });
   mod.build(k, p);
   return k.result();

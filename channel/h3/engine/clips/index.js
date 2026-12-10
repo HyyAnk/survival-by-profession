@@ -8,14 +8,22 @@ import { ACTING_CLIPS } from "./acting.js"; // everyday acting: standing variant
 
 import { ZOMBIE_COMBAT_CLIPS } from "./zombie-combat.js"; // the attacks of the dead, their falls by kind of blow
 
+import { COMBAT2_CLIPS } from "./combat2.js"; // wave 1 rest, the living: brace, knee / elbow / side kick, punches, fend / pin, floor fight, hit recoils
+import { ACTING2_CLIPS } from "./acting2.js"; // wave 3: fear, tired / hurt, doors and things
+import { TWOBODY_CLIPS } from "./twobody.js"; // wave 4: carries, drags, help up, pair carry, throw / slam
+import { MOVING_CLIPS } from "./moving.js"; // wave 5: jump, vault, climb, stairs, crawl, balance, swim
+import { FIREARM_CLIPS } from "./firearms.js"; // wave 2: long gun stances, pump / reload / dry fire, pistol set, the gun as a club
+import { FIREFIGHT_CLIPS } from "./firefight.js"; // wave 2 system: aim-set gaits (strafe, step back), run / roll to cover, pop up, flinch
+import { ZOMBIE_WAVE1B_CLIPS } from "./zombie-wave1b.js"; // wave 1 rest, the dead: barrier, on a body, floor, wall slump
+
 import { FALL_CLIPS_Z, FALL_META, LAND_FEET, livingTwin } from "./falls.js"; // the fall system: cause x zone x direction, twins for the living
 
 // every fall of the dead carries its `fall` metadata and gets a twin for the living (the same keys from the living stance)
-const DEAD = [...ZOMBIE_CLIPS, ...ZOMBIE_COMBAT_CLIPS, ...FALL_CLIPS_Z];
+const DEAD = [...ZOMBIE_CLIPS, ...ZOMBIE_COMBAT_CLIPS, ...FALL_CLIPS_Z, ...ZOMBIE_WAVE1B_CLIPS];
 for (const c of DEAD) if (FALL_META[c.name]) c.fall = FALL_META[c.name];
 const TWINS = DEAD.filter((c) => c.fall || ["z_getup_back", "z_getup_front", "z_fall_air", "z_stagger_back"].includes(c.name)).filter((c) => c.name !== "z_knockoff_crouch").map(livingTwin);
 
-registerClips([...HUMAN_CLIPS, ...ACTING_CLIPS, ...ZOMBIE_CLIPS, ...MOCAP_CLIPS, ...COMBAT_CLIPS, ...ZOMBIE_COMBAT_CLIPS, ...FALL_CLIPS_Z, LAND_FEET, ...TWINS]);
+registerClips([...HUMAN_CLIPS, ...ACTING_CLIPS, ...ZOMBIE_CLIPS, ...MOCAP_CLIPS, ...COMBAT_CLIPS, ...ZOMBIE_COMBAT_CLIPS, ...FALL_CLIPS_Z, ...COMBAT2_CLIPS, ...ZOMBIE_WAVE1B_CLIPS, ...FIREARM_CLIPS, ...FIREFIGHT_CLIPS, ...ACTING2_CLIPS, ...TWOBODY_CLIPS, ...MOVING_CLIPS, LAND_FEET, ...TWINS]);
 
 /** Clips for a picker: [{ name, label, kind, dur, mask, zombie }]. */
 export function clipCatalog() {

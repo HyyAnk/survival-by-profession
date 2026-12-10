@@ -1,0 +1,578 @@
+{
+  "shotgun": [
+    {
+      "at": "2026-12-09T13:40:51.689Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "pistol": [
+    {
+      "at": "2026-12-09T13:40:54.407Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "carbine": [
+    {
+      "at": "2026-12-09T13:40:55.911Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "hunting_rifle": [
+    {
+      "at": "2026-12-09T13:40:57.542Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "flare_pistol": [
+    {
+      "at": "2026-12-09T13:40:59.109Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "bow": [
+    {
+      "at": "2026-12-09T13:41:01.416Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "mounted_mg": [
+    {
+      "at": "2026-12-09T13:41:03.215Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "throwable": [
+    {
+      "at": "2026-12-09T13:41:04.888Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "ammo_kit": [
+    {
+      "at": "2026-12-09T13:41:06.501Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "axe": [
+    {
+      "at": "2026-12-09T13:41:13.341Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "pry_bar": [
+    {
+      "at": "2026-12-09T13:41:19.187Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "knife": [
+    {
+      "at": "2026-12-09T13:41:31.346Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "baton": [
+    {
+      "at": "2026-12-09T13:41:39.156Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "wrench": [
+    {
+      "at": "2026-12-09T13:41:47.108Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "hammer": [
+    {
+      "at": "2026-12-09T13:41:53.890Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "pole_tool": [
+    {
+      "at": "2026-12-09T13:42:04.666Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "riot_shield": [
+    {
+      "at": "2026-12-09T13:42:25.682Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "bat": [
+    {
+      "at": "2026-12-09T13:42:33.594Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "cutters_lock": [
+    {
+      "at": "2026-12-09T13:42:47.253Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "sword": [
+    {
+      "at": "2026-12-09T13:42:56.090Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "flashlight": [
+    {
+      "at": "2026-12-09T13:43:03.339Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "food_can": [
+    {
+      "at": "2026-12-09T13:43:14.833Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "bottle": [
+    {
+      "at": "2026-12-09T13:43:27.320Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "container": [
+    {
+      "at": "2026-12-09T13:43:33.209Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "crate": [
+    {
+      "at": "2026-12-09T13:43:43.366Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "fuel_can": [
+    {
+      "at": "2026-12-09T13:43:49.943Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "first_aid": [
+    {
+      "at": "2026-12-09T13:44:00.805Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    },
+    {
+      "at": "2026-12-09T16:58:57.219Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "iv_stand": [
+    {
+      "at": "2026-12-09T13:44:03.095Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "stretcher": [
+    {
+      "at": "2026-12-09T13:44:04.527Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "bag": [
+    {
+      "at": "2026-12-09T13:44:30.956Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "phone": [
+    {
+      "at": "2026-12-09T13:44:42.146Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "radio": [
+    {
+      "at": "2026-12-09T13:45:03.035Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "keys": [
+    {
+      "at": "2026-12-09T13:45:10.468Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "camp_cook": [
+    {
+      "at": "2026-12-09T13:45:22.986Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "binoculars": [
+    {
+      "at": "2026-12-09T13:45:30.323Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "paperwork": [
+    {
+      "at": "2026-12-09T13:45:35.258Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    },
+    {
+      "at": "2026-12-09T16:58:58.462Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "rope": [
+    {
+      "at": "2026-12-09T13:46:05.866Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "car_battery": [
+    {
+      "at": "2026-12-09T13:46:09.064Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "ladder": [
+    {
+      "at": "2026-12-09T13:46:12.527Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "door": [
+    {
+      "at": "2026-12-09T13:46:36.670Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "furniture": [
+    {
+      "at": "2026-12-09T13:46:49.705Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "barrier": [
+    {
+      "at": "2026-12-09T13:46:51.232Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "fence_gate": [
+    {
+      "at": "2026-12-09T13:46:54.972Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "utility_panel": [
+    {
+      "at": "2026-12-09T13:46:58.734Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "camp": [
+    {
+      "at": "2026-12-09T13:47:28.158Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "car": [
+    {
+      "at": "2026-12-09T13:47:59.234Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "pickup": [
+    {
+      "at": "2026-12-09T13:48:44.340Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "van": [
+    {
+      "at": "2026-12-09T13:48:52.456Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "motorbike": [
+    {
+      "at": "2026-12-09T13:49:06.001Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "bus": [
+    {
+      "at": "2026-12-09T13:49:24.175Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "helicopter": [
+    {
+      "at": "2026-12-09T13:52:04.682Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "office_midrise": [
+    {
+      "at": "2026-12-09T13:52:50.398Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "gas_station": [
+    {
+      "at": "2026-12-09T13:53:02.720Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "parish_church": [
+    {
+      "at": "2026-12-09T13:53:05.351Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "truck": [
+    {
+      "at": "2026-12-09T13:54:14.427Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "emergency": [
+    {
+      "at": "2026-12-09T13:54:27.465Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "military": [
+    {
+      "at": "2026-12-09T13:54:36.793Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "work_machine": [
+    {
+      "at": "2026-12-09T13:54:44.769Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    },
+    {
+      "at": "2026-12-09T16:59:57.875Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "small_boat": [
+    {
+      "at": "2026-12-09T13:54:47.252Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    },
+    {
+      "at": "2026-12-09T17:00:00.897Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "big_boat": [
+    {
+      "at": "2026-12-09T13:54:53.307Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "train": [
+    {
+      "at": "2026-12-09T13:55:01.033Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "rowhouse": [
+    {
+      "at": "2026-12-09T13:55:16.768Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "burner_wand": [
+    {
+      "at": "2026-12-09T16:58:51.689Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "blanket": [
+    {
+      "at": "2026-12-09T16:59:10.212Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "searchlight": [
+    {
+      "at": "2026-12-09T16:59:15.428Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "locker_safe": [
+    {
+      "at": "2026-12-09T16:59:29.659Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "appliances": [
+    {
+      "at": "2026-12-09T16:59:36.227Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "workstation": [
+    {
+      "at": "2026-12-09T16:59:42.484Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "bridge_kit": [
+    {
+      "at": "2026-12-10T00:49:12.994Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ]
+}

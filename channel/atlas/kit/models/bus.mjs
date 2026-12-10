@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'vehicle_large',
   title: 'Bus family',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['city', 'coach', 'minibus', 'school'] },
@@ -481,25 +481,41 @@ function buildBodyShell(k, c) {
 
   // --- REAR (-Z) WALL, ENGINE LOUVERS, REAR WINDOW & TAILLIGHTS ---
   const rearW = S.W - 0.18;
-  wallBox(k, [0, yBot, S.zRear + 0.04], [rearW, yBelt - yBot, 0.08], paint, ['-z'], ['+z', '+x', '-x', '+y', '-y'], 'rear lower wall');
-  // Rear corner pillars & top header (stop pillars cleanly under rear header)
-  for (const sx of [-1, 1]) {
-    k.box([sx * (S.W / 2 - 0.13), yBelt, S.zRear + 0.04], [0.22, yWallTop - 0.18 - yBelt, 0.08], paint, { lod: 1 });
-  }
-  wallBox(k, [0, yWallTop - 0.18, S.zRear + 0.04], [rearW, 0.18, 0.08], paint, ['-z', '+y'], ['+z', '+x', '-x', '-y'], 'rear header');
-
-  // Rear window glass (clear on school/minibus/city, smaller/dark on coach)
-  if (!burnt && glassMat) {
-    const rwW = v === 'coach' ? rearW * 0.56 : rearW - 0.36;
-    const rwH = v === 'coach' ? 0.55 : winH - 0.24;
-    k.box([0, yBelt + 0.08, S.zRear + 0.04], [rwW, rwH, 0.03], glassMat, { lod: 1, name: 'rear window' });
-  }
-  // School bus rear emergency door seam outline & rear warning flashers (lod 1 / lod 0)
   if (v === 'school') {
-    k.box([0, yBot + 0.06, S.zRear - 0.008], [0.96, yWallTop - yBot - 0.30, 0.022], paint, { lod: 1 });
-    if (k.lod === 0) k.box([0.36, yBelt - 0.12, S.zRear - 0.022], [0.06, 0.16, 0.02], trim, { lod: 0 });
+    const doorGapW = 0.96, xDoorEdge = doorGapW / 2;
+    const flankW = (rearW - doorGapW) / 2;
+    // Left & right rear lower walls framing the center emergency doorway (keeps LOD2 solid around door_rear)
+    for (const sx of [-1, 1]) {
+      const fx = sx * (xDoorEdge + flankW / 2);
+      wallBox(k, [fx, yBot, S.zRear + 0.04], [flankW, yBelt - yBot, 0.08], paint, ['-z'], ['+z', '+x', '-x', '+y', '-y'], 'rear lower flank');
+      // Corner post + inner door jamb framing flanking rear window
+      k.box([sx * (xDoorEdge + 0.03), yBelt, S.zRear + 0.04], [0.06, yWallTop - 0.18 - yBelt, 0.08], paint, { lod: 1 });
+      k.box([sx * (S.W / 2 - 0.21), yBelt, S.zRear + 0.04], [0.24, yWallTop - 0.18 - yBelt, 0.08], paint, { lod: 1 });
+      if (!burnt && glassMat) {
+        k.box([sx * (xDoorEdge + 0.235), yBelt + 0.08, S.zRear + 0.04], [0.34, winH - 0.24, 0.03], glassMat, { lod: 1, name: 'rear corner window' });
+      }
+    }
+    // Threshold sill under door_rear
+    if (yFloor - yBot > 0.02) {
+      wallBox(k, [0, yBot, S.zRear + 0.04], [doorGapW, yFloor - yBot, 0.08], paint, ['-z', '+y'], ['+z', '+x', '-x', '-y'], 'rear door sill');
+    }
+    wallBox(k, [0, yWallTop - 0.18, S.zRear + 0.04], [rearW, 0.18, 0.08], paint, ['-z', '+y'], ['+z', '+x', '-x', '-y'], 'rear header');
     for (const [fx, fMat] of [[-0.86, 'light_red'], [-0.62, 'light_amber'], [0.62, 'light_amber'], [0.86, 'light_red']]) {
       k.limb([fx, yWallTop - 0.08, S.zRear + 0.01], [fx, yWallTop - 0.08, S.zRear - 0.025], 0.075, burnt ? 'soot' : fMat, { lod: 1, seg: c.seg });
+    }
+  } else {
+    wallBox(k, [0, yBot, S.zRear + 0.04], [rearW, yBelt - yBot, 0.08], paint, ['-z'], ['+z', '+x', '-x', '+y', '-y'], 'rear lower wall');
+    // Rear corner pillars & top header (stop pillars cleanly under rear header)
+    for (const sx of [-1, 1]) {
+      k.box([sx * (S.W / 2 - 0.13), yBelt, S.zRear + 0.04], [0.22, yWallTop - 0.18 - yBelt, 0.08], paint, { lod: 1 });
+    }
+    wallBox(k, [0, yWallTop - 0.18, S.zRear + 0.04], [rearW, 0.18, 0.08], paint, ['-z', '+y'], ['+z', '+x', '-x', '-y'], 'rear header');
+
+    // Rear window glass (clear on minibus/city, smaller/dark on coach)
+    if (!burnt && glassMat) {
+      const rwW = v === 'coach' ? rearW * 0.56 : rearW - 0.36;
+      const rwH = v === 'coach' ? 0.55 : winH - 0.24;
+      k.box([0, yBelt + 0.08, S.zRear + 0.04], [rwW, rwH, 0.03], glassMat, { lod: 1, name: 'rear window' });
     }
   }
   // City/coach rear engine grille louvers (lod 0)
@@ -760,6 +776,36 @@ function buildFoldingDoors(k, c) {
   const restMid = abandoned ? 16 : 0;
   drawDoor('door_front', S.zDoorF1, S.zDoorF2, restFront);
   drawDoor('door_mid', S.zDoorM1, S.zDoorM2, restMid);
+
+  // School bus hinged rear emergency exit door (-Z center, swings outward toward -Z)
+  if (v === 'school') {
+    const yDoorBot = S.yFloor + dropY;
+    const yWallTopR = S.yRoof + dropY - 0.08;
+    const doorH = yWallTopR - 0.19 - yDoorBot;
+    const doorW = 0.94;
+    const xPivot = -0.47;
+    const restRear = abandoned || overturned ? 32 : wrecked ? 52 : 0;
+    const glassH = yDoorBot + doorH - yBelt - 0.08;
+
+    k.joint('door_rear', { pivot: [xPivot, yDoorBot, S.zRear], axis: [0, 1, 0], kind: 'hinge', min: 0, max: 110, rest: restRear }, () => {
+      wallBox(k, [0, yDoorBot, S.zRear + 0.035], [doorW, yBelt - yDoorBot, 0.07], paint, ['-z', '+y'], ['+z', '+x', '-x', '-y'], 'rear emergency door');
+      for (const sx of [-1, 1]) {
+        k.box([sx * (doorW / 2 - 0.045), yBelt, S.zRear + 0.035], [0.09, yDoorBot + doorH - yBelt - 0.06, 0.07], paint, { lod: 1 });
+      }
+      wallBox(k, [0, yDoorBot + doorH - 0.06, S.zRear + 0.035], [doorW, 0.06, 0.07], paint, ['-z', '+y'], ['+z', '+x', '-x', '-y'], 'rear door top rail');
+      if (!burnt && glassMat && glassH > 0.08) {
+        k.box([0, yBelt + 0.01, S.zRear + 0.035], [doorW - 0.19, glassH, 0.024], glassMat, { lod: 1, name: 'rear door glass' });
+      }
+      k.box([0, yBelt - 0.07, S.zRear - 0.008], [doorW - 0.06, 0.055, 0.02], c.stripeMat, { lod: 1, name: 'rear door rub rail' });
+      if (k.lod === 0) {
+        k.box([0.36, yBelt - 0.23, S.zRear - 0.014], [0.055, 0.15, 0.028], trim, { lod: 0, name: 'rear door handle' });
+        k.box([0.14, yBelt - 0.10, S.zRear + 0.082], [0.56, 0.045, 0.025], burnt ? 'soot' : 'plastic_red', { lod: 0, name: 'rear crash bar' });
+        for (const hy of [yDoorBot + 0.16, yBelt + 0.18]) {
+          k.limb([xPivot, hy, S.zRear - 0.004], [xPivot, hy + 0.08, S.zRear - 0.004], 0.014, trim, { lod: 0, seg: 5 });
+        }
+      }
+    });
+  }
 }
 
 // 6. Interior: driver cockpit, steering wheel, rows of seats (p.seats at LOD0), grab poles
@@ -826,9 +872,18 @@ function buildInteriorAndSeats(k, c) {
     }
   }
 
-  // Rear full-width bench across the back wall
-  k.box([0, yFloor + seatH, S.zRear + 0.42], [S.W - 0.30, 0.10, 0.42], seatMat, { lod: 0, skip: ['-y'] });
-  k.box([0, yFloor + seatH + 0.10, S.zRear + 0.26], [S.W - 0.30, backH, 0.09], seatMat, { lod: 0, skip: ['-y'] });
+  // Rear seat across back wall (split left/right around rear emergency doorway on school bus)
+  if (v === 'school') {
+    const wingW = (S.W - 0.30 - 0.96) / 2;
+    for (const sx of [-1, 1]) {
+      const bx = sx * (0.48 + wingW / 2);
+      k.box([bx, yFloor + seatH, S.zRear + 0.42], [wingW, 0.10, 0.42], seatMat, { lod: 0, skip: ['-y'] });
+      k.box([bx, yFloor + seatH + 0.10, S.zRear + 0.26], [wingW, backH, 0.09], seatMat, { lod: 0, skip: ['-y'] });
+    }
+  } else {
+    k.box([0, yFloor + seatH, S.zRear + 0.42], [S.W - 0.30, 0.10, 0.42], seatMat, { lod: 0, skip: ['-y'] });
+    k.box([0, yFloor + seatH + 0.10, S.zRear + 0.26], [S.W - 0.30, backH, 0.09], seatMat, { lod: 0, skip: ['-y'] });
+  }
 
   // Vertical yellow/chrome stanchion grab poles on city bus (visible through windows!)
   if (v === 'city' && !burnt) {
@@ -943,6 +998,7 @@ function emitAnchors(k, c) {
   k.point('enter_mid', [S.W / 2 + 0.60, 0, zDoorMMid], [-1, 0, 0]);
   k.point('aisle_front', [0, yFloor, zDoorFMid - 0.4], [0, 0, -1]);
   k.point('aisle_back', [0, yFloor, S.zRear + 1.1], [0, 0, 1]);
+  if (c.v === 'school') k.point('enter_rear', [0, 0, S.zRear - 0.65], [0, 0, 1]);
   k.point('light_head_l', [-xHead, yHead, S.zNose + 0.02], [0, 0, 1], { kind: 'light', cone: 35 });
   k.point('light_head_r', [xHead, yHead, S.zNose + 0.02], [0, 0, 1], { kind: 'light', cone: 35 });
   k.point('light_tail_l', [-xTail, yTail, S.zRear - 0.03], [0, 0, -1], { kind: 'light', cone: 55 });

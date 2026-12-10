@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'item',
   title: 'Ammunition and holders',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['mag_pistol', 'mag_rifle', 'shell', 'shell_box', 'ammo_can', 'holster'] },

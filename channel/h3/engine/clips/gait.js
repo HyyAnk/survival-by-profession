@@ -60,8 +60,17 @@ function footAt(G, S, pf, side, F) {
 function gaitPose(G, S, ph) {
   const beta = G.duty;
   const pr = G.phaseR ?? 0.5;
-  const dirn = S < 0 ? -1 : 1;
+  const dirn = G.travel ? (G.travel[1] < -1e-6 ? -1 : 1) : S < 0 ? -1 : 1;
   const feet = { L: footAt(G, S, frac(ph), 1, G.L || {}), R: footAt(G, S, frac(ph - pr), -1, G.R || {}) };
+  // `travel: [x, z]` (unit, body frame: x = its left, z = its front) — a gait that travels that way while the body faces
+  // ahead (a strafe, a diagonal, a step back): the foot's place along the travel is laid along that direction
+  if (G.travel) {
+    for (const f of [feet.L, feet.R]) {
+      const a = f.z;
+      f.x += a * G.travel[0];
+      f.z = a * G.travel[1];
+    }
+  }
   const c1 = Math.cos(TAU * ph);
   const side = Math.sin(TAU * (ph + 0.25 - beta / 2)); // +1 at the middle of the left stance, -1 at the right
   const bobC = Math.cos(2 * TAU * (ph - beta / 2)); // +1 at mid-stance of either foot
@@ -115,7 +124,7 @@ function gaitPose(G, S, ph) {
 /** Bake a gait description into a keyed cycle clip spec. */
 export function bakeGait(G) {
   const N = G.keys ?? 24;
-  const S = G.stride * (G.backward ? -1 : 1);
+  const S = G.stride * (G.backward && !G.travel ? -1 : 1);
   const keys = [];
   for (let i = 0; i < N; i++) keys.push({ u: i / N, pose: gaitPose(G, S, i / N) });
   const pr = G.phaseR ?? 0.5;

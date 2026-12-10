@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'weapon',
   title: 'Axe family',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['fire_axe', 'felling_axe', 'splitting_axe', 'hatchet', 'crash_axe'] },

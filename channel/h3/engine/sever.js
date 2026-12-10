@@ -193,6 +193,8 @@ export function createSevers(scene, figures, tracks, excludeFromOutline = []) {
 
   const q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
   return {
+    // the pieces (read by fx-scene.js: a burning body's limbs burn and char too): { id, ev, group, stump }
+    pieces: list,
     apply(t) {
       for (const s of list) {
         const tau = t - s.ev.t, on = tau >= 0;

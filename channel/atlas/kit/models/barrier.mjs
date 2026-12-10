@@ -6,7 +6,7 @@ export const meta = {
   kit: 2,
   group: 'fixture',
   title: 'Barriers and cover',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: {

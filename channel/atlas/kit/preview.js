@@ -89,6 +89,10 @@ if (ITEM_GROUPS.includes(meta.group)) { // items (kit v2): their own sheet — v
   document.getElementById('title').textContent = `${meta.id} — ${meta.title}`;
   document.getElementById('sub').textContent = `City Kit v${meta.kit} · ${meta.group} · status ${meta.status} · by ${meta.author}`;
   await (await import('./item-preview.js')).runItemSheet({ THREE, mod, meta, palette, LIB, buildModel, meshBySlotN, resolvePalette, row, card, composer, camera, sun, stage, toon, figure, clear, scene, canvas });
+} else if (meta.group === 'bridge') { // bridges: their own sheet — the standard shots people are filmed in (docs/bridges.md §5)
+  document.getElementById('title').textContent = `${meta.id} — ${meta.title}`;
+  document.getElementById('sub').textContent = `City Kit v${meta.kit} · ${meta.group} · status ${meta.status} · by ${meta.author}`;
+  await (await import('./bridge-preview.js')).runBridgeSheet({ THREE, meta, palette, row, card, composer, camera, sun, stage, toon, figure, clear, place, CITY, CITIES, S, canvas });
 } else {
 document.getElementById('title').textContent = `${meta.id} — ${meta.title}`;
 document.getElementById('sub').textContent = `City Kit v${meta.kit} · ${meta.group} · status ${meta.status} · by ${meta.author} · serves: ${(meta.serves || []).join(', ') || '—'}`;

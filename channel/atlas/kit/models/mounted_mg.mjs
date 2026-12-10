@@ -6,7 +6,7 @@ export const meta = {
   kit: 2,
   group: 'weapon',
   title: 'Mounted machine gun',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['tripod', 'pintle'] },

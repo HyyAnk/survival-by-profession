@@ -12,7 +12,7 @@ export const meta = {
   kit: 1,
   group: 'large',
   title: 'Filling station (canopy, pumps, kiosk, price pylon)',
-  status: 'review',
+  status: 'approved',
   author: 'agent-gas',
   serves: ['gas_station'],
   zones: ['commercial', 'industrial', 'residential', 'residential_dense', 'downtown', 'port'],

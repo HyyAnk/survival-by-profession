@@ -18,7 +18,7 @@ export const meta = {
   kit: 1,
   group: 'building',
   title: 'Downtown office / mixed-use mid-rise',
-  status: 'review',
+  status: 'approved',
   author: 'agent-office',
   serves: ['office'],
   zones: ['downtown', 'commercial'],

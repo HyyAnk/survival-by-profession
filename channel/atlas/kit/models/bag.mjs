@@ -5,7 +5,7 @@ export const meta = {
   kit: 2,
   group: 'item',
   title: 'Bags and sacks',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['sack', 'carrier', 'tote', 'duffel', 'bin_bag', 'satchel'] },

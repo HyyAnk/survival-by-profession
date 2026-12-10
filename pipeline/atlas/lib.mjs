@@ -164,3 +164,15 @@ export function nearestRoad(atlas, p) {
   return best;
 }
 export const fmt = (n, d = 1) => Number(n).toFixed(d);
+
+/** The built-up land of every city (W6 ground: where water edges are quays and the land is coloured as city): the land
+ *  its street plan fills (channel/atlas/streets/<CITY>.json → domain: a land_over_sea name or { poly }), else its districts. */
+export function urbanPolys(atlas) {
+  return atlas.cities.flatMap((c) => {
+    const f = path.join(ATLAS_DIR, 'streets', `${c.id}.json`);
+    const dom = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')).domain : null;
+    if (typeof dom === 'string') { const l = atlas.terrain.land_over_sea.find((x) => x.name === dom); if (l) return [l.poly]; }
+    else if (dom?.poly) return [dom.poly];
+    return (c.districts || []).map((d) => d.poly);
+  });
+}

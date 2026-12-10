@@ -8,7 +8,7 @@ export const meta = {
   kit: 1,
   group: 'building',
   title: 'Terraced rowhouse with front stoop',
-  status: 'wip',
+  status: 'approved',
   author: 'trial-agent',
   serves: ['rowhouse', 'house'],
   zones: ['residential_dense'],

@@ -5,6 +5,8 @@ generated streets, maps). v2 = v1 + a real street network per city (section "Str
 Every later change = a new version.
 H2 episodes are not affected (H2 paints one plate per place); the atlas is for H3, where city assets are reused.
 
+**Several agents build the world: start at `docs/world-roadmap.md`** (phases, ownership, claiming).
+
 ## Why
 
 Every story happens somewhere in one fictional region, the **Greywater Region** (160 × 120 km). Its geography never
@@ -165,4 +167,4 @@ How a model is made, checked and shared between agents: `docs/world-atlas-models
 ## Open decisions for the owner
 
 - Past H2 episodes: legacy, not canon (proposed, not yet decided).
-- Which city the first H3 episode uses, so 3D work starts there.
+- ~~Which city the first H3 episode uses~~ → **Bellhaven** (owner 2026-12-09); 3D work starts with its downtown.

@@ -6,7 +6,7 @@ export const meta = {
   kit: 2,
   group: 'fixture',
   title: 'Fence panels and gates (climbable)',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['chain_link', 'temp_mesh', 'palisade', 'farm_gate', 'sliding_gate'] },

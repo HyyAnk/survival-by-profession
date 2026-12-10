@@ -1,4 +1,4 @@
-// Paperwork family (kit v2, docs/item-models.md): notebook, clipboard, map, logbook, marker, chalk.
+// Paperwork family (kit v2, docs/item-models.md): notebook, clipboard, map, logbook, marker, chalk, pen.
 // Frame: held items (items.json held: true) — origin = grip_r at [0, 0, 0], +Z forward, +Y up.
 // k.ground(-10) keeps all undersides closed solids for parts below/near y = 0.
 export const meta = {
@@ -6,10 +6,10 @@ export const meta = {
   kit: 2,
   group: 'item',
   title: 'Notebook / clipboard / map / pen',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
-    variant: { list: ['notebook', 'clipboard', 'map', 'logbook', 'marker', 'chalk'] },
+    variant: { list: ['notebook', 'clipboard', 'map', 'logbook', 'marker', 'chalk', 'pen'] },
     state: { list: ['closed', 'open'] },
   },
   defaults: { variant: 'notebook', state: 'closed', seed: 1 },
@@ -23,6 +23,8 @@ export const meta = {
     { name: 'logbook, open', variant: 'logbook', state: 'open', seed: 5 },
     { name: 'marker, open', variant: 'marker', state: 'open', seed: 6 },
     { name: 'chalk, closed', variant: 'chalk', state: 'closed', seed: 7 },
+    { name: 'pen, closed', variant: 'pen', state: 'closed', seed: 8 },
+    { name: 'pen, open', variant: 'pen', state: 'open', seed: 9 },
   ],
 };
 
@@ -37,6 +39,7 @@ export function build(k, p) {
     logbook: buildLogbook,
     marker: buildMarker,
     chalk: buildChalk,
+    pen: buildPen,
   })[p.variant]?.(k, p, { seg, open });
 }
 
@@ -348,4 +351,53 @@ function buildChalk(k, p, { seg, open }) {
 
   const tipZ = open ? zEnd + 0.006 : zEnd;
   k.point('tip', [0, 0, tipZ], [0, 0, 1]);
+}
+
+// 7. Classic fountain pen (0.014 x 0.014 x 0.142 m closed): tapered barrel, trim rings, pocket clip,
+//    capped over nib when closed or posted on rear (-Z) exposing tapered grip section & pointed nib when open.
+function buildPen(k, p, { seg, open }) {
+  const bodyMat = k.pick(['gun_black', 'car_8', 'car_11', 'metal'], 'pen body colour');
+  const trimMat = k.pick(['brass', 'chrome'], 'pen trim colour');
+  const gripMat = bodyMat === 'gun_black' ? 'plastic_black' : 'gun_black';
+  k.grip('grip_r', [0, 0, 0], [0, 0, 1], [1, 0, 0]);
+
+  // Rear blind-cap finial & tapered main barrel (z: -0.070 .. +0.016)
+  k.limb([0, 0, -0.070], [0, 0, -0.060], 0.0040, bodyMat, { lod: 1, seg, rEnd: 0.0056 });
+  k.limb([0, 0, -0.0715], [0, 0, -0.0695], 0.0026, trimMat, { lod: 0, seg: Math.min(seg, 8) });
+  k.limb([0, 0, -0.060], [0, 0, 0.016], 0.0056, bodyMat, { lod: 2, seg, rEnd: 0.0064 });
+  // Rear trim band & central barrel collar
+  k.limb([0, 0, -0.0605], [0, 0, -0.058], 0.0058, trimMat, { lod: 0, seg });
+  k.limb([0, 0, 0.0135], [0, 0, 0.0165], 0.0066, trimMat, { lod: 1, seg });
+
+  // Tapered grip section, ink feed & gleaming pointed fountain nib (visible when open)
+  const nibLod = open ? 2 : 1;
+  k.limb([0, 0, 0.016], [0, 0, 0.038], 0.0054, gripMat, { lod: nibLod, seg, rEnd: 0.0043 });
+  k.limb([0, 0, 0.0365], [0, 0, 0.039], 0.0045, trimMat, { lod: 0, seg: Math.min(seg, 8) });
+  k.limb([0, -0.0012, 0.038], [0, -0.0005, 0.056], 0.0024, 'plastic_black', { lod: 1, seg: Math.min(seg, 6), rEnd: 0.0012 });
+  if (open) {
+    k.poly(
+      [[-0.0028, 0.038], [0.0028, 0.038], [0.0039, 0.047], [0.000, 0.064], [-0.0039, 0.047]],
+      -0.0004,
+      0.0025,
+      trimMat,
+      { lod: 2 },
+    );
+  }
+
+  // Cap: pushed over the nib (+Z) when closed, posted on the rear (-Z) when open.
+  // dir = +1 when closed (mouth at +0.015 -> finial at +0.072); dir = -1 when posted (mouth at -0.050 -> finial at -0.107).
+  const dir = open ? -1 : 1;
+  const mouthZ = open ? -0.050 : 0.015;
+  const zAt = (d) => mouthZ + dir * d;
+  k.limb([0, 0, zAt(0.001)], [0, 0, zAt(0.054)], 0.0068, bodyMat, { lod: 2, seg, rEnd: 0.0058 });
+  k.limb([0, 0, zAt(0.000)], [0, 0, zAt(0.005)], 0.0069, trimMat, { lod: 1, seg });
+  k.limb([0, 0, zAt(0.054)], [0, 0, zAt(0.057)], 0.0058, trimMat, { lod: 1, seg, rEnd: 0.0036 });
+  // Pocket clip collar, raised crown lug, proud slender arm & tip drop on +Y
+  k.limb([0, 0, zAt(0.048)], [0, 0, zAt(0.052)], 0.0064, trimMat, { lod: 1, seg });
+  k.box([0, 0.0058, zAt(0.050)], [0.0036, 0.0042, 0.0050], trimMat, { lod: 1 });
+  k.box([0, 0.0073, zAt(0.0285)], [0.0030, 0.0022, 0.041], trimMat, { lod: 1 });
+  k.ball([0, 0.0078, zAt(0.008)], 0.0014, trimMat, { lod: 0, detail: 0 });
+
+  const tipZ = open ? 0.065 : 0.0725;
+  k.point('tip', [0, open ? 0.0008 : 0, tipZ], [0, 0, 1]);
 }

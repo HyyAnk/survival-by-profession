@@ -1,14 +1,14 @@
-// Ground heavy work machines (kit v2, docs/item-models.md): forklift, tractor, dozer, combine, mobile_crane.
+// Ground heavy work machines (kit v2, docs/item-models.md): forklift, tractor, dozer, combine, mobile_crane, excavator.
 // Frame: ground vehicle_large — y = 0 at tire/track bottoms, centred on X and Z, front faces +Z, +X = right seen from front (-X = left/driver side).
 export const meta = {
   id: 'work_machine',
   kit: 2,
   group: 'vehicle_large',
-  title: 'Forklift / tractor / dozer / combine / mobile crane',
-  status: 'review',
+  title: 'Forklift / tractor / dozer / combine / excavator / mobile crane',
+  status: 'approved',
   author: 'antigravity',
   params: {
-    variant: { list: ['forklift', 'tractor', 'dozer', 'combine', 'mobile_crane'] },
+    variant: { list: ['forklift', 'tractor', 'dozer', 'combine', 'mobile_crane', 'excavator'] },
     state: { list: ['clean', 'dirty', 'wrecked', 'abandoned'] },
     lights_on: { bool: true },
   },
@@ -20,6 +20,7 @@ export const meta = {
     { name: 'dozer, clean', variant: 'dozer', state: 'clean', lights_on: true, seed: 3 },
     { name: 'combine, clean', variant: 'combine', state: 'clean', lights_on: true, seed: 4 },
     { name: 'mobile crane, clean', variant: 'mobile_crane', state: 'clean', lights_on: true, seed: 5 },
+    { name: 'excavator, clean', variant: 'excavator', state: 'clean', lights_on: true, seed: 9 },
     { name: 'dozer, dirty', variant: 'dozer', state: 'dirty', lights_on: false, seed: 6 },
     { name: 'forklift, wrecked', variant: 'forklift', state: 'wrecked', lights_on: false, seed: 7 },
     { name: 'tractor, abandoned', variant: 'tractor', state: 'abandoned', lights_on: false, seed: 8 },
@@ -29,7 +30,7 @@ export const meta = {
 export function build(k, p) {
   k.ground(-10); // keep undersides closed on lifted forks, blades, headers, and tilted/flat parts
 
-  const v = ['forklift', 'tractor', 'dozer', 'combine', 'mobile_crane'].includes(p.variant) ? p.variant : 'forklift';
+  const v = ['forklift', 'tractor', 'dozer', 'combine', 'mobile_crane', 'excavator'].includes(p.variant) ? p.variant : 'forklift';
   const st = p.state || 'clean';
   const dirty = st === 'dirty';
   const wrecked = st === 'wrecked';
@@ -72,6 +73,7 @@ export function build(k, p) {
     dozer: buildDozer,
     combine: buildCombine,
     mobile_crane: buildMobileCrane,
+    excavator: buildExcavator,
   })[v](k, ctx);
 }
 
@@ -986,4 +988,287 @@ function buildMobileCrane(k, ctx) {
   k.point('light_tail_l', [-0.88, 1.08, -6.16], [0, 0, -1]);
   k.point('light_tail_r', [0.88, 1.08, -6.16], [0, 0, -1]);
   k.point('exhaust', [0.92, 2.34, 4.45], [0, 1, 0]);
+}
+
+// ---------------------------------------------------------------------------
+// 6. EXCAVATOR [3.0, 3.2, 7.2]
+// ---------------------------------------------------------------------------
+function buildExcavator(k, ctx) {
+  const { paint, trim, darkMetal, steelMat, tireMat, glassMat, headMat, tailMat, seatMat, wrecked, abandoned, dirty } = ctx;
+  const zSlew = -0.85;
+
+  // 1. Heavy H-frame tracked undercarriage resting flush at y = 0
+  for (const s of [-1, 1]) {
+    const tx = s * 1.18;
+    // Continuous grouser track loop (6-pt convex profile stays crisp and lean at LOD2)
+    sideProfile(k, tx, 0.0, [
+      [-2.62, 0.0], [0.92, 0.0], [1.25, 0.42],
+      [0.94, 0.84], [-2.64, 0.84], [-2.94, 0.42],
+    ], 0.58, tireMat, { lod: 2, name: 'track_belt' });
+
+    // Track roller frame beam (wider than track belt so zero coplanar faces)
+    k.box([tx, 0.22, zSlew], [0.62, 0.32, 2.95], paint, { lod: 1, name: 'roller_frame' });
+
+    if (k.lod === 0) {
+      // Front idler, rear drive sprocket, 7 bottom rollers & 2 top carrier rollers
+      k.limb([tx - 0.30, 0.42, 0.92], [tx + 0.30, 0.42, 0.92], 0.31, darkMetal, { lod: 0, seg: 10 });
+      k.limb([tx - 0.30, 0.42, -2.62], [tx + 0.30, 0.42, -2.62], 0.33, darkMetal, { lod: 0, seg: 10 });
+      for (let i = 0; i < 7; i++) {
+        const rz = -2.14 + i * 0.43;
+        k.limb([tx - 0.29, 0.20, rz], [tx + 0.29, 0.20, rz], 0.14, darkMetal, { lod: 0, seg: 8 });
+      }
+      for (const cz of [-1.65, -0.05]) {
+        k.limb([tx - 0.28, 0.74, cz], [tx + 0.28, 0.74, cz], 0.10, darkMetal, { lod: 0, seg: 8 });
+      }
+      // Steel grouser cleats along top & ends of track
+      for (let i = 0; i < 12; i++) {
+        const gz = -2.52 + i * 0.30;
+        k.box([tx, 0.84, gz], [0.58, 0.03, 0.06], darkMetal, { lod: 0 });
+      }
+      if (abandoned) {
+        k.box([tx, 0.56, zSlew], [0.64, 0.10, 2.20], 'soil', { lod: 0 });
+      }
+    }
+  }
+
+  // Transverse H-frame crossbeam & central carbody hub (staggered heights, zero coplanar faces)
+  k.box([0, 0.30, zSlew], [2.10, 0.30, 1.80], trim, { lod: 2, name: 'h_frame_beam' });
+  k.box([0, 0.42, zSlew], [1.44, 0.44, 1.48], trim, { lod: 2, name: 'carbody_hub' });
+
+  // Center turntable slew ring pedestal
+  k.cyl([0, 0.86, zSlew], 0.74, 0.16, darkMetal, { lod: 1, seg: 12, name: 'slew_ring' });
+
+  // 2. Rotating upper superstructure (`slew` hinge joint) + nested `boom` & `bucket`
+  k.joint('slew', { pivot: [0, 1.02, zSlew], axis: [0, 1, 0], kind: 'hinge', min: -180, max: 180, rest: 0 }, () => {
+    // Revolving main deck floor
+    k.box([0, 1.02, -1.32], [2.66, 0.26, 3.36], trim, { lod: 2, name: 'slew_deck' });
+
+    // Rounded heavy rear counterweight (5-pt sloped convex profile)
+    sideProfile(k, 0, 1.08, [
+      [-3.12, 0.0], [-2.20, 0.0], [-2.20, 1.16], [-3.12, 1.16], [-3.30, 0.62],
+    ], 2.68, wrecked ? 'metal_dark' : paint, { lod: 2, name: 'counterweight' });
+    if (k.lod <= 1) {
+      k.box([0, 1.16, -3.26], [2.46, 0.22, 0.14], trim, { lod: 1, name: 'counterweight_bumper' });
+    }
+    if (k.lod === 0) {
+      // Rear radiator vents on counterweight face
+      for (let i = 0; i < 3; i++) {
+        k.box([0, 1.88 + i * 0.11, -3.14], [1.18, 0.04, 0.03], trim, { lod: 0 });
+      }
+    }
+
+    // Rear engine hood & raised radiator intake hump
+    k.box([0, 1.28, -1.67], [2.60, 0.86, 1.14], paint, { lod: 2, name: 'engine_hood' });
+    k.box([0.14, 2.14, -1.80], [1.14, 0.16, 0.92], darkMetal, { lod: 1, name: 'engine_cowl' });
+
+    // Exhaust stack (bent/sooty when wrecked)
+    k.cyl([0.36, 2.30, -1.92], 0.065, 0.54, darkMetal, { lod: 1, seg: 8, name: 'exhaust_stack' });
+    if (k.lod === 0) {
+      const tipEnd = wrecked ? [0.58, 2.74, -2.06] : [0.42, 2.94, -2.04];
+      k.limb([0.36, 2.84, -1.92], tipEnd, 0.045, (dirty || wrecked) ? 'soot' : darkMetal, { lod: 0, seg: 6 });
+    }
+
+    // Right-side (+X) hydraulic pump & cooler cowling (lower than cab for right visibility)
+    sideProfile(k, 0.95, 1.28, [
+      [-1.12, 0.0], [0.34, 0.0], [0.24, 0.58], [-1.12, 0.62],
+    ], 0.74, paint, { lod: 2, name: 'hydraulic_cowl' });
+    if (k.lod === 0) {
+      k.box([1.32, 1.44, -0.44], [0.03, 0.34, 1.12], darkMetal, { lod: 0 });
+      k.limb([0.66, 1.96, -1.04], [0.66, 1.96, 0.20], 0.020, trim, { lod: 0, seg: 5 });
+      k.limb([0.66, 1.88, -1.04], [0.66, 1.96, -1.04], 0.020, trim, { lod: 0, seg: 5 });
+      k.limb([0.66, 1.88, 0.20], [0.66, 1.96, 0.20], 0.020, trim, { lod: 0, seg: 5 });
+    }
+
+    // Left-offset (-X) glazed operator cab
+    k.box([-0.84, 1.28, -0.36], [0.94, 0.42, 1.48], paint, { lod: 2, name: 'cab_base' });
+    sideProfile(k, -0.84, 1.70, [
+      [-1.08, 0.0], [0.34, 0.0], [0.16, 1.28], [-1.02, 1.28],
+    ], 0.88, glassMat, { lod: 2, name: 'cab_glass' });
+
+    // Cab roof cap (ajar/tilted look when wrecked)
+    const roofOffX = wrecked ? -0.05 : 0;
+    const roofOffY = wrecked ? 2.95 : 2.98;
+    k.box([-0.84 + roofOffX, roofOffY, -0.42], [0.94, 0.14, 1.32], paint, { lod: 2, name: 'cab_roof' });
+
+    // Cab interior seat, joysticks, pillars, catwalk step & roof light pod
+    k.box([-0.84, 1.72, -0.48], [0.44, 0.10, 0.42], seatMat, { lod: 1, name: 'seat_cushion' });
+    k.box([-0.84, 1.82, -0.66], [0.42, 0.48, 0.10], seatMat, { lod: 1, name: 'seat_back' });
+
+    if (k.lod <= 1) {
+      for (const s of [-1, 1]) {
+        const px = -0.84 + s * 0.44;
+        k.limb([px, 1.70, 0.32], [px, 2.98, 0.14], 0.036, trim, { lod: 1, seg: 5 });
+        k.limb([px, 1.70, -1.06], [px, 2.98, -1.00], 0.040, trim, { lod: 1, seg: 5 });
+      }
+      // Roof forward work-light pod
+      k.box([-0.84, roofOffY + 0.12, 0.22], [0.64, 0.09, 0.12], trim, { lod: 1 });
+    }
+
+    if (k.lod === 0) {
+      // Twin control consoles & pilot joysticks (clear of seat cushion in X and Y)
+      for (const s of [-1, 1]) {
+        const jx = -0.84 + s * 0.30;
+        k.box([jx, 1.70, -0.34], [0.12, 0.22, 0.44], trim, { lod: 0 });
+        k.limb([jx, 1.92, -0.22], [jx, 2.12, -0.16], 0.015, darkMetal, { lod: 0, seg: 5 });
+        k.ball([jx, 2.13, -0.16], 0.025, trim, { lod: 0, detail: 0 });
+      }
+      // Cab left door frame, latch, side catwalk step & grab rail
+      k.limb([-1.29, 1.70, -0.26], [-1.29, 2.98, -0.26], 0.030, trim, { lod: 0, seg: 5 });
+      k.box([-1.36, 1.04, -0.36], [0.16, 0.05, 1.24], darkMetal, { lod: 0 });
+      k.limb([-1.30, 1.76, -0.22], [-1.36, 2.46, -0.22], 0.018, trim, { lod: 0, seg: 5 });
+      // Cab roof headlights, rear taillights & beacon
+      for (const lx of [-1.06, -0.62]) {
+        k.box([lx, roofOffY + 0.14, 0.28], [0.12, 0.08, 0.05], (wrecked && lx < -0.9) ? 'gun_black' : headMat, { lod: 0 });
+      }
+      for (const s of [-1, 1]) {
+        k.box([s * 0.96, 1.62, -3.14], [0.18, 0.09, 0.05], tailMat, { lod: 0 });
+      }
+      drawBeacon(k, ctx, -0.84 + roofOffX, roofOffY + 0.14, -0.84);
+      // Wrecked shattered windshield frame bar
+      if (wrecked) {
+        k.limb([-1.24, 1.92, 0.28], [-0.46, 2.74, 0.18], 0.025, trim, { lod: 0, seg: 4 });
+      }
+    }
+
+    // Center-right boom pedestal yoke & twin hydraulic lift cylinder barrels
+    k.box([0.18, 1.28, -0.28], [0.46, 0.36, 0.72], trim, { lod: 1, name: 'boom_yoke' });
+    if (k.lod <= 1) {
+      for (const bx of [0.00, 0.36]) {
+        k.limb([bx, 1.28, 0.24], [bx, 1.86, 0.86], 0.068, darkMetal, { lod: 1, seg: 6 });
+      }
+    }
+    if (k.lod === 0) {
+      k.limb([-0.08, 1.48, -0.18], [0.44, 1.48, -0.18], 0.055, steelMat, { lod: 0, seg: 8 });
+    }
+
+    // 3. Nested `boom` hinge joint (gooseneck boom + lift piston rods + stick arm)
+    k.joint('boom', { pivot: [0.18, 1.48, -0.18], axis: [1, 0, 0], kind: 'hinge', min: -48, max: 12, rest: 0 }, () => {
+      // Lower gooseneck boom segment (convex 5-pt profile)
+      sideProfile(k, 0.18, 0.0, [
+        [-0.26, 1.40], [-0.04, 1.38], [1.34, 2.66], [1.12, 3.10], [-0.26, 1.62],
+      ], 0.36, paint, { lod: 2, name: 'boom_lower' });
+
+      // Upper gooseneck boom segment (convex 4-pt profile, narrower 0.34 m to avoid coplanar sides)
+      sideProfile(k, 0.18, 0.0, [
+        [1.06, 2.70], [2.72, 2.58], [2.66, 2.90], [1.12, 3.10],
+      ], 0.34, paint, { lod: 2, name: 'boom_upper' });
+
+      // Forward-downward bent stick / dipper arm (convex 4-pt profile, width 0.28 m)
+      sideProfile(k, 0.18, 0.0, [
+        [2.56, 3.16], [2.46, 2.84], [3.22, 0.86], [3.42, 0.88], [2.76, 3.16],
+      ], 0.28, paint, { lod: 2, name: 'stick_arm' });
+
+      if (k.lod <= 1) {
+        // Boom lift cylinder chrome piston rods + stick hydraulic cylinder
+        for (const bx of [0.00, 0.36]) {
+          k.limb([bx, 1.86, 0.86], [bx, 2.24, 1.24], 0.044, steelMat, { lod: 1, seg: 6 });
+        }
+        k.limb([0.18, 2.76, 0.72], [0.18, 3.10, 1.62], 0.068, darkMetal, { lod: 1, seg: 6 });
+        k.limb([0.18, 3.10, 1.62], [0.18, 3.12, 2.66], 0.044, steelMat, { lod: 1, seg: 6 });
+        // Bucket curl cylinder mounted along stick front
+        k.limb([0.18, 2.58, 2.86], [0.18, 1.72, 3.18], 0.056, darkMetal, { lod: 1, seg: 6 });
+        k.limb([0.18, 1.72, 3.18], [0.18, 1.10, 3.38], 0.036, steelMat, { lod: 1, seg: 6 });
+      }
+
+      if (k.lod === 0) {
+        // Boom-to-stick pivot pin & bucket linkage dog-bone
+        k.limb([-0.04, 2.74, 2.64], [0.40, 2.74, 2.64], 0.052, steelMat, { lod: 0, seg: 8 });
+        k.limb([0.18, 1.22, 3.18], [0.18, 1.06, 3.42], 0.036, darkMetal, { lod: 0, seg: 5 });
+        k.limb([0.18, 1.06, 3.42], [0.18, 0.90, 3.36], 0.032, darkMetal, { lod: 0, seg: 5 });
+        // Twin hydraulic hoses along boom & boom floodlight
+        for (const hx of [0.04, 0.32]) {
+          k.limb([hx, 1.76, 0.14], [hx, 2.98, 1.18], 0.022, 'rubber', { lod: 0, seg: 4 });
+        }
+        k.box([-0.03, 2.48, 0.78], [0.08, 0.09, 0.12], headMat, { lod: 0 });
+      }
+
+      // 4. Nested `bucket` hinge joint at stick tip (curves open toward -Z, curls up at +90 deg)
+      k.joint('bucket', { pivot: [0.18, 0.88, 3.32], axis: [1, 0, 0], kind: 'hinge', min: -45, max: 90, rest: 0 }, () => {
+        const bucketMat = wrecked ? 'soot' : darkMetal;
+        // Left & right bucket cheek plates (convex 4-pt side profile)
+        for (const s of [-1, 1]) {
+          sideProfile(k, 0.18 + s * 0.40, 0.0, [
+            [3.16, 0.16], [3.64, 0.22], [3.68, 0.64], [3.20, 0.78],
+          ], 0.06, bucketMat, { lod: 2, name: 'bucket_cheek' });
+        }
+        // Bucket curved back spine & bottom cutting lip (inset X = 0.74 between cheeks)
+        k.box([0.18, 0.16, 3.40], [0.74, 0.06, 0.48], steelMat, { lod: 2, name: 'bucket_lip' });
+        k.box([0.18, 0.22, 3.63], [0.74, 0.44, 0.08], bucketMat, { lod: 1, name: 'bucket_back' });
+        k.box([0.18, 0.66, 3.44], [0.74, 0.08, 0.44], bucketMat, { lod: 1, name: 'bucket_top' });
+
+        // Bucket top hanger ears & pivot pin
+        if (k.lod <= 1) {
+          for (const s of [-1, 1]) {
+            k.box([0.18 + s * 0.16, 0.74, 3.32], [0.06, 0.28, 0.26], darkMetal, { lod: 1 });
+          }
+          // 3 primary forged teeth at LOD1 (+2 intermediate teeth at LOD0 = 5 teeth total)
+          for (const tx of [-0.14, 0.18, 0.50]) {
+            if (wrecked && tx === 0.18) continue;
+            k.limb([tx, 0.18, 3.16], [tx, 0.12, 2.92], 0.036, steelMat, { rEnd: 0.015, lod: 1, seg: 5 });
+          }
+        }
+        if (k.lod === 0) {
+          for (const tx of [0.02, 0.34]) {
+            k.limb([tx, 0.18, 3.16], [tx, 0.12, 2.92], 0.036, steelMat, { rEnd: 0.015, lod: 0, seg: 5 });
+          }
+          if (wrecked) {
+            k.limb([0.18, 0.18, 3.16], [0.24, 0.22, 2.98], 0.034, 'metal_dark', { rEnd: 0.018, lod: 0, seg: 5 });
+          }
+          // 3 external wear ribs wrapping bucket back
+          for (const rx of [-0.08, 0.18, 0.44]) {
+            k.box([rx, 0.24, 3.68], [0.06, 0.38, 0.035], paint, { lod: 0 });
+          }
+          if (dirty || abandoned) {
+            k.box([0.18, 0.22, 3.12], [0.68, 0.025, 0.16], 'soil', { lod: 0 });
+          }
+        }
+
+        // State contents inside bucket scoop
+        if (dirty) {
+          k.ball([0.18, 0.36, 3.40], 0.22, 'soil', { lod: 1, detail: 0, squash: [1.3, 0.65, 0.9] });
+        }
+        if (abandoned) {
+          k.ball([0.18, 0.30, 3.40], 0.18, 'leaf_dark', { lod: 0, detail: 0, squash: [1.4, 0.55, 1.0] });
+        }
+
+        k.point('bucket', [0.18, 0.38, 3.32], [0, -1, 0]);
+      });
+    });
+
+    // Anchors inside slew (seat, cab entry, lights, exhaust)
+    k.point('seat_driver', [-0.84, 1.82, -0.48], [0, 0, 1]);
+    k.point('enter_l', [-1.72, 0, -0.36], [1, 0, 0]);
+    k.point('light_head_l', [-1.06, roofOffY + 0.18, 0.31], [0, 0, 1], { kind: 'light', cone: 24 });
+    k.point('light_head_r', [-0.62, roofOffY + 0.18, 0.31], [0, 0, 1], { kind: 'light', cone: 24 });
+    k.point('light_tail_l', [-0.96, 1.66, -3.17], [0, 0, -1]);
+    k.point('light_tail_r', [0.96, 1.66, -3.17], [0, 0, -1]);
+    k.point('exhaust', [0.42, 2.94, -2.04], [0, 1, 0]);
+  });
+
+  // 3. State dress on undercarriage & upper house (rests in model space)
+  if (dirty) {
+    addDirtySplatter(k, [
+      [-1.18, 0.42, zSlew, 0.66, 0.16, 2.20],
+      [1.18, 0.42, zSlew, 0.66, 0.16, 2.20],
+    ]);
+  }
+  if (wrecked) {
+    addWreckDamage(k, [
+      [0.24, 2.30, -1.78, 0.86, 0.05, 0.88, 'soot'],
+      [1.15, 1.46, -0.38, 0.44, 0.36, 1.06, 'soot'],
+      [-0.84, 3.09, -0.32, 0.62, 0.06, 0.74, 'soot'],
+      [-0.22, 1.72, -3.26, 0.96, 0.44, 0.16, 'soot'],
+    ]);
+  }
+  if (abandoned && k.lod === 0) {
+    k.box([0.24, 2.30, -1.78], [0.66, 0.03, 0.68], 'rust', { lod: 0 });
+  }
+  if (abandoned) {
+    addAbandonedDress(k, [
+      [-1.18, 0.06, 0.82, 0.22],
+      [1.18, 0.06, -2.42, 0.24],
+      [-0.84, 3.12, -0.45, 0.18, [1.5, 0.35, 1.4]],
+      [0.10, 2.24, -2.75, 0.24, [1.8, 0.35, 1.3]],
+    ]);
+  }
 }
