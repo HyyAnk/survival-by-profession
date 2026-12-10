@@ -1,6 +1,7 @@
 // What a script asks the video system to build (docs/script-h3-bridge.md Đ6) — and what of it already exists.
 //   node pipeline/script-needs.mjs <episode dir | id | script.md>
-// Reads `needs:` and every `building_map` place written as `new: { type, city, near }`, then looks each one up:
+// Reads `needs:`, every `building_map` place written as `new: { type, city, near }` and every prop / loadout / fortify / layout item
+// that is not in items.json (docs/script-agent-layout-continuity-prompt.md), then looks each one up:
 //   place → an atlas building type? + the atlas-fit command that finds it a lot (W9 "Episode-driven")
 //   item  → close matches in the City Kit catalog channel/atlas/kit/items.json
 //   move  → close rows in channel/h3/moves-roadmap.md (have / planned)
@@ -10,6 +11,7 @@ import path from "node:path";
 import { episodeDir, readJson, ROOT } from "./lib/common.mjs";
 import { parseScript } from "./lib/script.mjs";
 import { checkPlaces, loadAtlas } from "./lib/atlas-sites.mjs";
+import { checkLayout } from "./lib/layout.mjs";
 
 const arg = process.argv[2];
 if (!arg) { console.error("usage: node pipeline/script-needs.mjs <episode dir | id | script.md>"); process.exit(1); }
@@ -21,6 +23,9 @@ else {
   ({ front, lines } = ep);
 }
 const res = checkPlaces(front, lines);
+// props / loadout / fortify / layout items that are not in items.json (Đ4) are needs too
+const lay = checkLayout(front, lines);
+if (lay.used) { res.used = true; res.warnings.push(...lay.warnings); res.needs.push(...lay.needs); }
 if (!res.used) { console.log("This script uses no site / new / needs keys (docs/script-agent-places-needs-prompt.md) — nothing to look up."); process.exit(0); }
 
 const STOP = new Set(["the", "a", "an", "of", "with", "and", "on", "in", "to", "for", "two", "one", "his", "her", "their"]);

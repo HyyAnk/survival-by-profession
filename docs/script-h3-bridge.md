@@ -11,9 +11,11 @@ Ngày: 2026-12-10. Trạng thái: **ĐỀ XUẤT**, đang áp dụng dần. Đã
   `pipeline/script-needs.mjs` tra cái đã có (atlas types, items.json, moves-roadmap); luật `docs/script-agent-places-needs-prompt.md`.
   Sau đó ("Việc nhỏ của Đ2 + Đ5"): `usage.json` featured khi ingest bản khoá H3, `pipeline/atlas/atlas-route.mjs` (đường thật trên
   mạng đường atlas + phố, km / giờ / tên đường), Đ5 (`[BEAT]`, `% SHOW`, kiểm tra `lib/continuity.mjs`, luật `docs/script-agent-continuity-prompt.md`).
-  **S3 trình biên dịch cảnh** (2026-12-10) — đã làm, đọc Đ3/Đ4 tạm (bản thật nằm ở nhánh `claude/happy-swanson-f961e9`, chưa gộp):
+  Đ3 + Đ4 phía kịch bản (2026-12-10): `building_map[].layout { zones, marks, doors }` trong frontmatter, `% STAGE` theo mốc, `props[].item`,
+  `loadout` theo tay, `fortify` → `pipeline/lib/layout.mjs` → `episode.json → h3`; luật `docs/script-agent-layout-continuity-prompt.md`.
+  **S3 trình biên dịch cảnh** (2026-12-10) — đã làm, đọc `episode.json → h3` (Đ3/Đ4 thật):
   `node pipeline/run.mjs compile | build | snapshot | render <H3 id>`, chi tiết + số đo ở "S3 — trạng thái" cuối file.
-  Chưa làm: gộp Đ3/Đ4 thật vào bộ đọc của S3, phần còn lại của Đ7, S4.
+  Chưa làm: phần còn lại của Đ7, S4.
 
 Nguồn đã đọc: Drive `00_README.md` (22/11), `Writing Rules v6` (v6.3), tracker tab Venues; repo
 `docs/h3-architecture.md`, `docs/h3-slice-e046-p1.md`, `docs/world-atlas.md`, `channel/atlas/ATLAS_BIBLE.md`,
@@ -94,6 +96,9 @@ doors:  [ { id: front_shutter, kind: roller }, { id: cage_door, kind: bars } ]
   LEFT/RIGHT vẫn chấp nhận (H2 cũ), nhưng mốc không đổi nghĩa khi máy quay 3D đổi góc.
 - H3 dựng phòng từ khối này (prefab + mốc = điểm đứng / lối vào) thay vì người dựng tự đặt 60 prefab.
 - Bảng camera A–Q không cần nữa với H3: máy quay lấy từ mốc + ý đồ cảnh (Đ5).
+- **Đã làm (2026-12-10)**: khối nằm trong frontmatter, mỗi nơi một `layout:` dưới mục `building_map` của nó — không ở `<ID>_layout.md`,
+  vì file kịch bản khoá là file duy nhất pipeline đọc, `% STAGE` được kiểm theo layout của nơi trong cùng lần parse, và một file thì
+  không lệch nhau. Định dạng + ví dụ: `docs/script-agent-layout-continuity-prompt.md`.
 
 ### Đ4. Đạo cụ, động tác, trạng thái — sổ liên tục
 

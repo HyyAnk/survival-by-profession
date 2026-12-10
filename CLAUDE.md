@@ -254,6 +254,8 @@ follow the H2 runbook above. The script rules every planner needs stay here:
 - **Continuity** (owner 2026-12-10, Đ5): `[BEAT]` ≤ 15 % of lines (cinematic camera only there), `% SHOW · …` under `% CAST` for long talk (→ `show`),
   bar times fit `node pipeline/atlas/atlas-route.mjs <from> <to>`; checks `lib/continuity.mjs`. A locked H3 script writes its sites to `usage.json` (featured).
   Rule: `docs/script-agent-continuity-prompt.md`.
+- **Layout + continuity data** (2026-12-10, Đ3/Đ4, H3 only): `building_map[].layout { zones, marks, doors }`, `% STAGE` by mark ids, `props[].item` = items.json id,
+  `loadout` hands (right/left/both/back/belt), `fortify` → `lib/layout.mjs` → `episode.json → h3`; unknown items = needs. Rule: `docs/script-agent-layout-continuity-prompt.md`.
 - **Scripts are written in the Script Room** `F:/1a Cursor Project/SBP Script Room` (owner 2026-12-10; Claude Code AND Antigravity;
   its own CLAUDE.md → `.agents/rules`, `rules/drive/` Drive copies, `rules/repo/` copies of this repo's script rules + ATLAS_BIBLE via
   `tools/sync-agents.mjs`, `tools/check.mjs` = this repo's parser + v6 counts). A parser change here changes what writers see there.
