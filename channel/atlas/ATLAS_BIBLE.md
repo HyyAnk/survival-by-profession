@@ -592,7 +592,9 @@ Roadside places: Pass Lookout Rest Area (rest area) · Corrin Toll Plaza (toll p
 
 ## Content Tracker venues → atlas sites
 
-| Venue | Site(s) | Story that used it (tracker) |
+Every venue is Free again for H3 (owner 2026-12-10): the last column is H2 history only. A new venue (V110…) is placed on the atlas before it goes on the tracker: `atlas-fit.mjs`, then `atlas.json → venue_sites` (owner 2026-12-10).
+
+| Venue | Site(s) | Used in H2 (history; Free again for H3) |
 |---|---|---|
 | V001 International airport terminal | BEL-airport | H2-E009 |
 | V002 Central train station | BEL-central | H2-E011 |

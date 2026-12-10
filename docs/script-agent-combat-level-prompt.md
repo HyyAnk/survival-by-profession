@@ -8,7 +8,7 @@ continuous action" rule (2026-11-06), which still applies. Old scripts still ing
 
 ## New Writing Rule: EVERY HERO HAS A COMBAT LEVEL, AND THE FIGHTS ARE WRITTEN AT THAT LEVEL (owner, 2026-11-08)
 
-Context: the video team animates every narration line as written (H2 stick-figure animation, one line ≈ one shot of 2–6 s). Until
+Context: the video team animates every narration line as written (since 2026-12-10 H3: 3-D stick figures acting in continuous takes; every action line is acted on screen as written). Until
 now every hero fought like a trained fighter: the same fast, clean kills for a soldier and for a graphic designer. The owner wants
 the fighting to match the job. A soldier or an assassin kills fast and cleanly, a firefighter fights hard with the tools of the
 job, and a lawyer or a singer fights roughly: wide swings, a miss now and then, a second blow, and they win through their job's

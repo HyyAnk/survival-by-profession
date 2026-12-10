@@ -1,5 +1,7 @@
 # Sequel episodes ("Previously" opening) — the model for every series part 2, 3 …
 
+> **H3 (every new story since 2026-12-10): read `docs/series-sequel-h3.md`.** This file is the H2 build record; its §3–§5 (card, look, sound, chapters) are reused by the H3 version.
+
 Owner-approved 2026-11-11 on H2-E033 (Commando part 2, sequel of H2-E032). Storyboard: https://claude.ai/artifact/SbzALo2poBa5japmj2wLiu
 Read this before ingesting, planning or building any script whose frontmatter has `series: { id, name, part, prev, offset }`.
 

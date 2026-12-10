@@ -602,7 +602,7 @@ if (freezeMaps && !NO_PNG) fs.cpSync(path.join(BUILD_DIR, 'maps'), path.join(fre
   L.push('## Countryside, islands, sea', '', '| Id | Place | Type | Venue | Jobs it serves |', '|---|---|---|---|---|');
   for (const f of footprints.filter((q) => !q.city && q.kind === 'landmark')) L.push(`| ${f.id} | ${f.name} | ${f.type} | ${(venueOf[f.id] || []).join(' ')} | ${(f.jobs || []).join(', ')} |`);
   L.push('', 'Roadside places: ' + atlas.pois.map((p) => `${p.name} (${p.type.replace('_', ' ')})`).join(' · '), '');
-  L.push('## Content Tracker venues → atlas sites', '', '| Venue | Site(s) | Story that used it (tracker) |', '|---|---|---|');
+  L.push('## Content Tracker venues → atlas sites', '', 'Every venue is Free again for H3 (owner 2026-12-10): the last column is H2 history only. A new venue (V110…) is placed on the atlas before it goes on the tracker: `atlas-fit.mjs`, then `atlas.json → venue_sites` (owner 2026-12-10).', '', '| Venue | Site(s) | Used in H2 (history; Free again for H3) |', '|---|---|---|');
   for (const [id, name, , used] of venues) L.push(`| ${id} ${name} | ${(atlas.venue_sites[id] || ['— not placed']).join(', ')} | ${used || ''} |`);
   fs.writeFileSync(path.join(ATLAS_DIR, 'ATLAS_BIBLE.md'), L.join('\n') + '\n');
 }

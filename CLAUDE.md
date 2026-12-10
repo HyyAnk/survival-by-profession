@@ -44,7 +44,7 @@ with `> SCORECARD` … "The <job> file closed.", `scores` + `mystery.{question,a
 STATUS `status_fields`, text scorecard, combat SPECIAL): read `docs/special-episodes.md` before working on one.
 
 **Sequels** (frontmatter `series: { prev, offset }`, `> PREVIOUSLY` + `[RECAP]` lines; owner-approved opening template 2026-11-11,
-first H2-E033): read `docs/series-sequel.md` before ingest / h2-init / planning Part 1.
+first H2-E033): read `docs/series-sequel.md` before ingest / h2-init / planning Part 1. **H3 sequels: `docs/series-sequel-h3.md`** (owner 2026-12-10: same template, recap re-filmed from the previous episode's place stages, the world carries over; no hair registry in H3).
 
 **Opening hook** (owner 2026-11-18, non-fighting jobs): a `> COLD OPEN · DAY N · PLACE` scene of 3–5 `[COLD]` lines (frontmatter
 `cold_open`) borrowed from the job's big moment, then Day 0; first kill by the job, no postcard `[WIDE]` run under threat, a near-death
