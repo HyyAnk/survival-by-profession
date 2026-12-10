@@ -27,17 +27,21 @@ export const meta = {
     d: { min: 16, max: 24, step: 2 },          // depth (Z)
     floors: { min: 5, max: 12 },               // ground floor (lobby + shops) + floors - 1 office floors
     corner: { bool: true },                    // true = the +X side also faces a street
+    corner_l: { bool: true },                  // true = the -X side also faces a street
+    open_r: { bool: true },                    // true = the +X side is exposed to open space (alley, parking, plaza)
+    open_l: { bool: true },                    // true = the -X side is exposed to open space
   },
-  defaults: { w: 20, d: 20, floors: 8, corner: false, seed: 1 },
+  defaults: { w: 20, d: 20, floors: 8, corner: false, corner_l: false, open_r: false, open_l: false, seed: 1 },
   anchors: ['entrance', 'back_door', 'loading'],
   signs: ['name'],                             // most seeds have none
   samples: [
     { name: '8 floors, 20 m', w: 20, d: 20, floors: 8, seed: 25 },
     { name: 'corner, 12 floors, 22 m', w: 22, d: 24, floors: 12, corner: true, seed: 4 },
-    { name: '5 floors, 14 m', w: 14, d: 16, floors: 5, seed: 22 },
-    { name: '10 floors, 18 m', w: 18, d: 22, floors: 10, seed: 6 },
+    { name: '5 floors, 14 m', w: 14, d: 16, floors: 5, open_r: true, seed: 22 },
+    { name: '10 floors, 18 m', w: 18, d: 22, floors: 10, open_l: true, seed: 6 },
     { name: '6 floors, 16 m', w: 16, d: 18, floors: 6, seed: 48 },
     { name: 'corner, 9 floors, 16 m', w: 16, d: 20, floors: 9, corner: true, seed: 16 },
+    { name: 'open sides, 9 floors, 20 m', w: 20, d: 20, floors: 9, open_r: true, open_l: true, seed: 12 },
   ],
 };
 
@@ -75,10 +79,10 @@ const BASE = {
   loft: ['wall_c', 'wall_a', 'wall_a'], brutal: ['concrete', 'concrete', 'wall_c'], slab: ['wall_c', 'wall_b', 'concrete'],
 };
 const LIM = 48;                                          // more windows than this on one face = strips at mid distance
-const NEAR_WIN = 1300, MID_WIN = 190;                    // triangles the windows of one building may take (near / mid)
+const NEAR_WIN = 1150, MID_WIN = 190;                    // triangles the windows of one building may take (near / mid)
 
 export function build(k, p) {
-  const { w, d, floors, corner, city } = p, near = k.lod === 0, hw = w / 2, hd = d / 2;
+  const { w, d, floors, corner, corner_l, open_r, open_l, city } = p, near = k.lod === 0, hw = w / 2, hd = d / 2;
 
   // ---- 0. every seeded choice first, in a fixed order: the same building at every LOD ----
   const mix = CITY_MIX[city];
@@ -100,7 +104,8 @@ export function build(k, p) {
   const sxPick = k.chance(0.5) ? 1 : -1, doorPick = k.int(0, 2), a = k.int(0, 99), b = k.int(0, 99), c = k.int(0, 99), e = k.int(0, 99);
 
   // the building is designed with its "feature" (tower, drum, main block) on canonical +X and mirrored by sx
-  const sx = corner && (massing === 'tower' || massing === 'drum') ? 1 : sxPick;
+  const sx = (corner && !corner_l && (massing === 'tower' || massing === 'drum')) ? 1
+    : (corner_l && !corner && (massing === 'tower' || massing === 'drum')) ? -1 : sxPick;
   const U = floors - 1, Y = (f) => GF + f * FH;          // U office floors; Y(f) = the floor line f above the ground floor
   const W_A = style === 'brutal' ? (e % 3 ? 'concrete' : 'wall_a') : 'wall_a', W_B = two ? 'wall_b' : W_A;
   const glassy = style === 'glass' || style === 'slab' || style === 'brutal';
@@ -115,7 +120,7 @@ export function build(k, p) {
 
   // ---- 1. the ground floor: lobby + shops. flush / a recessed lobby bay / an arcade behind piers ----
   const drum = massing === 'drum', R = drum ? 3 + (a % 3) * 0.5 : 0;
-  const tw = Math.min(5 + (a % 3), Math.floor(w * 0.4)), tz = 6 + (b % 3), midTower = massing === 'tower' && (style === 'deco' || style === 'stone') && w >= 18 && e % 2 === 0 && !corner;
+  const tw = Math.min(5 + (a % 3), Math.floor(w * 0.4)), tz = 6 + (b % 3), midTower = massing === 'tower' && (style === 'deco' || style === 'stone') && w >= 18 && e % 2 === 0 && !corner && !corner_l;
   const g0 = -hw, g1 = hw - R, gW = g1 - g0, rec = lobby === 'flush' ? 0 : lobby === 'recess' ? 1.6 : 2.2;
   const bayW = Math.min(gW - 3.4, 5 + doorPick);
   let doorC = massing === 'tower' ? (midTower ? 0 : hw - tw / 2) : doorPick === 0 ? (g0 + g1) / 2 : g0 + gW * (doorPick === 1 ? 0.3 : 0.68);
@@ -338,10 +343,91 @@ export function build(k, p) {
     if (style === 'glass' || style === 'slab') { for (let r = 0; r < fr.rows; r++) pan(fr, 0, r * FH + 1.0, fr.W - 1.6, 1.4, 'glass', 0.06, { flat: true }); return null; }
     return grid(fr, { w: 1.0, h: 1.3, y0: 1.1, per: style === 'brutal' ? 4.2 : 3.4 }, { mat: style === 'brutal' ? 'glass_dark' : 'glass', flat: true });
   }
-  function lightDress(fr, r0) {                          // an exposed side that is not a street front
+  function lightDress(fr, r0) {                          // an inner recessed/setback side
     if (style === 'brutal' || fr.W < 4) return;
     if (style === 'glass') pan(fr, 0, r0 * FH + 0.3, fr.W - 1.0, (fr.rows - r0) * FH - 0.6, 'glass', 0.05, { flat: true });
-    else if (near) grid(fr, { w: 1.0, h: 1.4, y0: 1.0, per: 3.8 }, { r0, flat: true, margin: 1.0 });
+    else if (k.lod <= 1) grid(fr, { w: 1.0, h: 1.4, y0: 1.0, per: 4.0 }, { r0, flat: true, margin: 1.0 });
+  }
+  const hoardingSide = (!billboard && e % 3 === 1 && roofMain.rows >= 4)
+    ? (Math.abs(roofMain.x0 + hw) < 0.01 && !corner_l && !open_l ? '-x' : Math.abs(roofMain.x1 - hw) < 0.01 && !corner && !open_r ? '+x' : null)
+    : null;
+  function sideBands(fr, r0, rows, H) {                   // corner pilasters + floor string courses (keeps top edge crisp)
+    const y0 = r0 * FH;
+    if (fr.W >= 6) for (const end of [-1, 1]) pan(fr, end * (fr.W / 2 - 0.34), y0, 0.5, H, two ? 'wall_b' : 'trim', 0.08, { flat: true });
+    if (fr.f0 === 0 && r0 === 0) pan(fr, 0, 0.04, fr.W - 1.3, 0.22, 'trim', 0.06, { flat: true });
+    if (fr.top && rows >= 2) pan(fr, 0, fr.rows * FH - 0.3, fr.W - 1.3, 0.24, 'trim', 0.06, { flat: true });
+  }
+  function openDress(fr, r0) {                           // exposed outer side (facing alley, parking, plaza, yard)
+    const rows = fr.rows - r0, H = rows * FH;
+    if (rows <= 0 || fr.W < 4.5) return;
+    sideBands(fr, r0, rows, H);
+    if (style === 'glass') {
+      const gw = fr.W - 2.4;
+      if (gw >= 3) {
+        pan(fr, 0, r0 * FH + 0.35, gw, H - 0.7, 'glass', 0.05, { flat: true });
+        for (let r = r0 + 1; r < fr.rows; r++) pan(fr, 0, r * FH - 0.28, gw, 0.5, 'glass_dark', 0.07, { flat: true });
+        if (near) {
+          const n = Math.max(2, Math.round(gw / 2.6));
+          for (let i = 1; i < n; i++) pan(fr, -gw / 2 + i * (gw / n), r0 * FH + 0.35, 0.08, H - 0.7, 'metal_dark', 0.09, { lod: 0, flat: true });
+        }
+      }
+      return;
+    }
+    if (style === 'slab') {
+      // horizontal spandrel/eyebrow rhythm matching the front + punched bays + vertical stair glass slot
+      const stairX = fr.W >= 10 ? (fr.face === '+x' ? -1 : 1) * (fr.W / 2 - 1.9) : 0;
+      if (stairX) {
+        pan(fr, stairX, r0 * FH + 0.55, 1.05, H - 1.1, 'glass_dark', 0.05, { flat: true });
+        if (near) for (let r = r0 + 1; r < fr.rows; r++) pan(fr, stairX, r * FH - 0.06, 1.08, 0.12, 'trim', 0.07, { lod: 0, flat: true });
+      }
+      const mL = stairX < 0 ? 3.2 : 1.5, mR = stairX > 0 ? 3.2 : 1.5, span = fr.W - mL - mR;
+      if (span >= 2.2) {
+        const cols = Math.max(1, Math.min(3, Math.round(span / 4.2))), pitch = span / cols, strips = k.lod === 1 && (cols * rows > 18 || mb + 2 * cols * rows > MID_WIN);
+        mb += strips ? 2 * cols : 2 * cols * rows;
+        for (let c = 0; c < cols; c++) {
+          const wx = -fr.W / 2 + mL + (c + 0.5) * pitch;
+          if (strips) pan(fr, wx, r0 * FH + 0.95, 1.45, (rows - 1) * FH + 1.4, 'glass', 0.055, { flat: true });
+          else for (let r = r0; r < fr.rows; r++) pan(fr, wx, r * FH + 0.95, 1.45, 1.4, 'glass', 0.055, { flat: true });
+        }
+      }
+      if (near) for (let r = r0 + 1; r < fr.rows; r++) pan(fr, 0, r * FH - 0.1, fr.W - 1.4, 0.16, two ? 'wall_b' : 'trim', 0.04, { lod: 0, flat: true });
+      return;
+    }
+    if (style === 'brutal') {
+      pan(fr, 0, r0 * FH + 0.7, 0.95, H - 1.4, 'glass_dark', 0.05, { flat: true });
+      const n = Math.max(2, Math.round((fr.W - 2.2) / 4.0));
+      for (let i = 1; i < n; i++) {
+        const px = -fr.W / 2 + 1.1 + i * ((fr.W - 2.2) / n);
+        if (Math.abs(px) > 0.95) pan(fr, px, r0 * FH + 0.3, 0.38, H - 0.6, fr.v.slot, 0.14, { flat: !near });
+      }
+      if (near) for (let r = r0 + 1; r < fr.rows; r++) pan(fr, 0, r * FH - 0.08, fr.W - 1.3, 0.16, 'wall_c', 0.04, { lod: 0, flat: true });
+      return;
+    }
+    if (style === 'deco') {
+      const cols = Math.max(1, Math.min(3, Math.round((fr.W - 2.6) / 3.8))), pitch = (fr.W - 2.6) / cols;
+      for (let c = 0; c < cols; c++) {
+        const x = -fr.W / 2 + 1.3 + (c + 0.5) * pitch;
+        pan(fr, x, r0 * FH + 0.7, Math.min(1.3, pitch - 0.8), H - 1.4, 'glass', 0.05, { flat: true });
+      }
+      for (let i = 1; i < cols; i++) pan(fr, -fr.W / 2 + 1.3 + i * pitch, r0 * FH + 0.1, 0.42, H - 0.2, 'trim', 0.1, { flat: true });
+      return;
+    }
+    // stone / loft: framed punched windows (collapses to strips at mid distance if budget tight)
+    grid(fr, { w: 1.05, h: 1.45, y0: 0.95, per: 4.1 }, { r0, margin: 1.6, frame: near ? 'trim' : null, flat: true });
+    if (near && fr.rows - r0 >= 3) hang(fr.box, fr.face, fr.cx, r0 * FH + 0.92, 0.24, [0.7, 0.4, 0.48], 'metal', { lod: 0, solid: false, name: 'side air unit' });
+  }
+  function partyDress(fr, r0) {                          // unmarked side (<= 0.08 m proud; clean framing if visible)
+    const rows = fr.rows - r0, H = rows * FH;
+    if (rows <= 0 || fr.W < 4.5) return;
+    sideBands(fr, r0, rows, H);
+    const hasHoarding = hoardingSide === fr.face && fr.v === roofMain;
+    if (!hasHoarding && H >= 5 && fr.W >= 7) {
+      const bayW = Math.min(fr.W - 3.2, fr.W * 0.62);
+      pan(fr, 0, r0 * FH + 0.65, bayW, H - 1.3, two ? 'wall_b' : 'concrete', 0.025, { flat: true });
+    }
+    if (near && !hasHoarding && rows >= 3) {
+      for (let r = r0 + 2; r < fr.rows; r += 2) pan(fr, 0, r * FH - 0.07, fr.W - 1.5, 0.14, 'trim', 0.04, { lod: 0, flat: true });
+    }
   }
   let backGrid = null, backVol = null;
   for (const v of vols) {
@@ -351,21 +437,25 @@ export function build(k, p) {
       if (v.f0 === 0 && (!backVol || v.box.size[0] > backVol.box.size[0])) { backVol = v; backGrid = g; }
     }
     for (const s of ['+x', '-x']) {
-      const edge = s === '+x' ? v.x1 : v.x0, street = corner && s === '+x' && edge > hw - 4.5;
-      if (Math.abs(edge) > hw - 0.01 && !street) continue;                  // a party wall stays blank
+      const edge = s === '+x' ? v.x1 : v.x0;
+      const outer = s === '+x' ? edge > hw - 0.01 : edge < -hw + 0.01;
+      const street = (s === '+x' && corner && edge > hw - 4.5) || (s === '-x' && corner_l && edge < -hw + 4.5);
+      const open = (s === '+x' && open_r && edge > hw - 4.5) || (s === '-x' && open_l && edge < -hw + 4.5);
       let r0 = 0;
       for (const n of vols) if (n !== v && Math.abs((s === '+x' ? n.x0 : n.x1) - edge) < 0.01 && Math.min(n.z1, v.z1) - Math.max(n.z0, v.z0) > 1) r0 = Math.max(r0, n.f1 - v.f0);
       if (r0 >= v.rows) continue;
-      if (street && r0 === 0) dress(FR(v, s)); else lightDress(FR(v, s), r0);
+      const fr = FR(v, s);
+      if (street && r0 === 0) dress(fr);
+      else if (street || open) openDress(fr, r0);
+      else if (!outer) lightDress(fr, r0);
+      else partyDress(fr, r0);
     }
   }
 
-  if (!billboard && e % 3 === 1 && roofMain.rows >= 4) {  // a blank painted hoarding high on a party wall — never letters
-    const side = Math.abs(roofMain.x0 + hw) < 0.01 ? '-x' : Math.abs(roofMain.x1 - hw) < 0.01 && !corner ? '+x' : null, D = roofMain.box.size[2], H = roofMain.rows * FH;
-    if (side) {
-      k.panel(roofMain.box, side, { x: 0, y: H - 2 * FH - 0.5, w: Math.min(9, D * 0.5) + 0.4, h: 2 * FH - 0.4 }, 'trim', { proud: 0.03, flat: true, lod: 0 });
-      k.panel(roofMain.box, side, { x: 0, y: H - 2 * FH - 0.3, w: Math.min(9, D * 0.5), h: 2 * FH - 0.8 }, 'sign', { proud: 0.06, flat: true });
-    }
+  if (hoardingSide) {  // a blank painted hoarding high on an exposed/party wall — never letters
+    const D = roofMain.box.size[2], H = roofMain.rows * FH;
+    k.panel(roofMain.box, hoardingSide, { x: 0, y: H - 2 * FH - 0.5, w: Math.min(9, D * 0.5) + 0.4, h: 2 * FH - 0.4 }, 'trim', { proud: 0.045, flat: true, lod: 0 });
+    k.panel(roofMain.box, hoardingSide, { x: 0, y: H - 2 * FH - 0.3, w: Math.min(9, D * 0.5), h: 2 * FH - 0.8 }, 'sign', { proud: 0.07, flat: true });
   }
 
   // ---- 4. the ground floor fronts: lobby door, shop bays, canopy, sign ----
@@ -419,10 +509,33 @@ export function build(k, p) {
   } else if (lobby === 'recess' && shade !== 'none') {
     k.box([sx * doorC, GF - 0.78, hd + 0.52], [bayW + 0.8, 0.16, 1.0], canopySlot, { lod: 1, solid: false, name: 'lobby canopy' });
   }
-  for (const g of gboxes) {                              // the second street of a corner: shop glass along the side
-    if (!corner || g.at[0] + g.size[0] / 2 < hw - 0.01 || g.size[2] < 5) continue;
-    k.panel(g, '+x', { x: 0, y: 0.4, w: g.size[2] - 2.2, h: bayTop - 0.3 }, glassy ? 'metal_dark' : 'trim', { proud: 0.03, lod: 0, flat: true });
-    k.panel(g, '+x', { x: 0, y: 0.5, w: g.size[2] - 2.4, h: bayTop - 0.5 }, shopGlass, { proud: 0.06, flat: !near });
+  for (const g of gboxes) {                              // side ground floors: corner shop glass or exposed service bays
+    for (const s of ['+x', '-x']) {
+      const atEdge = s === '+x' ? g.at[0] + g.size[0] / 2 > hw - 0.01 : g.at[0] - g.size[0] / 2 < -hw + 0.01;
+      if (!atEdge || g.size[2] < 5) continue;
+      const isCorner = s === '+x' ? corner : corner_l, isOpen = s === '+x' ? open_r : open_l;
+      if (isCorner) {
+        const sw = g.size[2] - 2.4;
+        k.panel(g, s, { x: 0, y: 0.4, w: sw + 0.2, h: bayTop - 0.3 }, glassy ? 'metal_dark' : 'trim', { proud: 0.03, lod: 0, flat: true });
+        k.panel(g, s, { x: 0, y: 0.5, w: sw, h: bayTop - 0.5 }, shopGlass, { proud: 0.06, flat: !near });
+        if (near) {
+          const m = Math.max(2, Math.round(sw / 3.2));
+          for (let i = 1; i < m; i++) k.panel(g, s, { x: -sw / 2 + i * (sw / m), y: 0.46, w: 0.08, h: bayTop - 0.42 }, glassy ? 'metal_dark' : 'trim', { proud: 0.085, lod: 0, flat: true });
+        }
+      } else if (isOpen && g === gmain) {
+        const sw = g.size[2], sideSign = s === '+x' ? 1 : -1;
+        // side service door + high clerestory windows + utility box so exposed ground walls don't look blank
+        const doorOff = -sideSign * (sw / 2 - 2.3);
+        k.panel(g, s, { x: doorOff, y: 0, w: 1.05, h: 2.2 }, 'metal_dark', { proud: 0.05, flat: !near });
+        if (near) k.panel(g, s, { x: doorOff + sideSign * 0.95, y: 1.15, w: 0.48, h: 0.68 }, 'metal', { proud: 0.07, lod: 0, flat: true });
+        const winSpan = sw - 5.2, nw = Math.min(3, Math.floor(winSpan / 3.4));
+        for (let i = 0; i < nw; i++) {
+          const wx = sideSign * (1.0 + (i - (nw - 1) / 2) * 3.0);
+          k.panel(g, s, { x: wx, y: GF - 1.65, w: 1.7, h: 0.95 }, 'trim', { proud: 0.03, lod: 0, flat: true });
+          k.panel(g, s, { x: wx, y: GF - 1.6, w: 1.55, h: 0.85 }, 'glass_dark', { proud: 0.06, flat: true });
+        }
+      }
+    }
   }
   const v0 = vols.find((v) => v.front === true && v.f0 === 0) || vols[0];
   if (signKind === 'board') {
@@ -465,7 +578,8 @@ export function build(k, p) {
   if (escape === 'front' && (style === 'loft' || style === 'stone' || style === 'slab') && v0.box.size[0] >= 9) fireEscape(v0.box, '+z', -sx * (v0.box.size[0] / 2 - 2.4), 0, Math.min(v0.rows, 8));
   else if (escape === 'side' && massing === 'wing' && U - wingRows >= 2) fireEscape(roofMain.box, F('-x'), 0, wingRows + 1, Math.min(U, wingRows + 8));
   else if (escape === 'side' && massing === 'podium') fireEscape(roofMain.box, F('+x'), 0, 1, Math.min(roofMain.rows, 8));
-  else if (escape === 'side' && corner && backVol && backVol.x1 > hw - 0.01) fireEscape(backVol.box, '+x', backVol.box.size[2] / 2 - 2.6, 0, Math.min(backVol.rows, 8));
+  else if (escape === 'side' && (corner || open_r) && backVol && backVol.x1 > hw - 0.01) fireEscape(backVol.box, '+x', backVol.box.size[2] / 2 - 2.6, 0, Math.min(backVol.rows, 8));
+  else if (escape === 'side' && (corner_l || open_l) && backVol && backVol.x0 < -hw + 0.01) fireEscape(backVol.box, '-x', -(backVol.box.size[2] / 2 - 2.6), 0, Math.min(backVol.rows, 8));
   else if (escape !== 'none' && backVol) fireEscape(backVol.box, '-z', -(backVol.box.size[0] / 2 - 2.6) * (loadX < 0 ? 1 : -1), 0, Math.min(backVol.rows, 8));
 
   // ---- 7. roofs: the crown on the main volume, parapets / terraces / caps on the others ----

@@ -23,11 +23,12 @@ const Z = {
   // walking past the building face
   b1: { at: [19.0, -1.4], to: [31.0, -1.4] }, b2: { at: [30.5, -0.6], to: [20.0, -0.6] }, b3: { at: [21.5, 0.9], to: [28.5, 0.9] },
   // by the shelves / under the beam
-  c1: { at: [52.0, -2.0], face: [44, -2] }, c2: { at: [55.5, 0.9], face: [50, 3] },
+  c1: { at: [54.6, -4.4], face: [44, -2] }, c2: { at: [55.5, 0.9], face: [50, 3] },
   // in and round the frame
   d1: { at: [63.6, 0.8], face: [66, 6] }, d2: { at: [66.4, -1.0], face: [66, 6] }, d3: { at: [69.5, 4.8], face: [65, 0] }, d4: { at: [60.0, -4.6], face: [65, 0] },
-  // in the dry canal under the span
+  // in the canal under the span (shin-deep water)
   e1: { at: [88.6, 0.4], to: [90.4, 1.2] }, e2: { at: [91.2, -1.6], face: [88, 8] }, e3: { at: [93.2, 1.4], face: [88, 8] },
+  e4: { at: [85.2, 6.2], face: [92, 12] }, e5: { at: [95.6, 5.6], face: [88, 12] },
 };
 const ids = Object.keys(Z);
 const cast = {
@@ -63,8 +64,8 @@ const world = {
     // the post the beam hangs from (its other end lost its post)
     { type: "wall_box", pos: [55.5, 1.6, 3.9], size: [0.3, 3.2, 0.3], tex: "wallHall", repeat: [1, 1], color: "#8e8a83" },
     // the canal banks either side of the span (the piers and abutments stand in them)
-    { type: "wall_box", pos: [SPAN[0] - 11.8, 0.6, 0], size: [10, 1.2, 30], tex: "floorConcrete", repeat: [5, 7], color: "#7d7f86" },
-    { type: "wall_box", pos: [SPAN[0] + 11.8, 0.6, 0], size: [10, 1.2, 30], tex: "floorConcrete", repeat: [5, 7], color: "#7d7f86" },
+    { type: "wall_box", pos: [SPAN[0] - 11.8, 0.6, 0], size: [10, 1.2, 64], tex: "floorConcrete", repeat: [5, 15], color: "#7d7f86" },
+    { type: "wall_box", pos: [SPAN[0] + 11.8, 0.6, 0], size: [10, 1.2, 64], tex: "floorConcrete", repeat: [5, 15], color: "#7d7f86" },
     // the far side of the canal and a back wall for the bridge shot
     wall([SPAN[0], 3.5, -14], [70, 7, 0.3], { cast: false }),
     wall([0, 4, -16], [40, 8, 0.3], { cast: false }),
@@ -110,11 +111,11 @@ const scene = {
   shots: [],
   fx: [
     { kind: "roof_fold", at: ROOF, w: 9, d: 8, h: 3.0, t: T_ROOF, mode: "v", sag: 1.6, cols: 4, color: "#a39d94", colColor: "#7d7a74" },
-    { kind: "facade_fold", at: FACADE, w: 9, h: 7.5, thick: 0.32, rows: 3, cols: 4, t: T_FACADE, stagger: 0.5, color: "#b7a993" },
-    { kind: "stack_fall", at: STACK, n: 6, gap: 0.9, size: [0.45, 2.0, 1.2], t: T_STACK, color: "#7a6550" },
+    { kind: "facade_fold", at: FACADE, w: 9, h: 7.5, thick: 0.32, rows: 3, cols: 4, t: T_FACADE, stagger: 0.5, thick: 0.44, color: "#b7a993" },
+    { kind: "stack_fall", at: STACK, n: 6, gap: 0.85, size: [0.9, 1.7, 2.0], t: T_STACK, color: "#b9bec4" },
     { kind: "beam_fall", at: [55.5, 3.2, 1.6], len: 4.6, size: 0.3, yaw: 90, pivot: "a", t: T_BEAM, color: "#6b5a48" },
     { kind: "collapse", at: FRAME, mode: "pancake", w: 7, d: 6, floors: 2, fh: 3.2, t: T_FRAME, charge: true, color: "#a7a197", colColor: "#86827b" },
-    { kind: "collapse", at: SPAN, mode: "span", len: 14, w: 6, h: 5, deck: 0.7, approach: 9, t: T_SPAN, charge: true, water: { y: 0.42, w: 13.6, d: 30 }, color: "#9d988f", colColor: "#827e77" },
+    { kind: "collapse", at: SPAN, mode: "span", len: 14, w: 6, h: 5, deck: 0.7, approach: 9, t: T_SPAN, charge: true, water: { y: 0.3, w: 13.6, d: 64 }, color: "#9d988f", colColor: "#827e77" },
   ],
 };
 

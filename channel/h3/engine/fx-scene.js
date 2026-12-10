@@ -39,7 +39,11 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
   const crowdBurners = crowdSim?.burners?.() || [];
   // (two-wheeler stunts kick up dust and strike sparks — bike-decor.js, wave 6c-2)
   const puffs = stuntDust(sceneSpec.vehicles);
-  if (!events.length && !burners.length && !crowdBurners.length && !puffs.length) return null;
+  // (a body smashed on the ground — squash.js track.flats with `ring`: a fall from a height — throws a low ring of dust)
+  const rings = [...(tracks?.entries?.() || [])].flatMap(([id, tr]) => (tr.flats || []).filter((f) => f.ring).map((f) => ({ id, f })));
+  // (electrocuted bodies — motion-track.js `shock` contacts: sparks at the wire, a blue flash, scorch + smoke; the arcs: shock.js)
+  const shockers = [...(tracks?.entries?.() || [])].filter(([, tr]) => tr.shocks && tr.shocks.length);
+  if (!events.length && !burners.length && !crowdBurners.length && !puffs.length && !rings.length && !shockers.length) return null;
 
   const G = 9.81;
   const wind = sceneSpec.fxWind || [0.35, 0.05];
@@ -407,6 +411,44 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
         const tufts = [];
         fig.root.traverse((m) => m.isMesh && m.geometry?.type === "ConeGeometry" && tufts.push({ m, s: m.scale.clone() }));
         chars.push({ mats, tb, dur, tufts });
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- electrocuted (owner 2026-12-10, docs/h3-death-kinds.md)
+  for (const [id, tr] of shockers) {
+    const fig = figures.get(id);
+    if (!fig) continue;
+    for (const ev of tr.shocks) {
+      const rnd = makeRng(8300 + id.length * 37 + Math.round(ev.t * 100)), P = ev.high ? 1 : 0.5, t0 = ev.t, t1 = Math.min(duration, ev.t + ev.dur);
+      const at = new THREE.Vector3(...ev.at);
+      // sparks off where it goes in, all the time the current runs (a burst at the first touch)
+      for (let b = t0; b < t1; b += 1 / (36 * P)) {
+        const n = b < t0 + 0.1 ? 4 : 1;
+        for (let i = 0; i < n; i++) {
+          const a = rnd() * Math.PI * 2, sp = lerpR(rnd, 1.2, 3.6) * (0.6 + 0.4 * P);
+          pools.spark.add({ ground: 0, t: b + rnd() / (36 * P), life: lerpR(rnd, 0.2, 0.5), p0: [at.x, at.y, at.z], v: [Math.cos(a) * sp, lerpR(rnd, 0.2, 2.6), Math.sin(a) * sp],
+            acc: [0, -G, 0], drag: 0.9, s0: 0.035, s1: 0.015, alpha: 1, color: [1, 1.05, 1.25], seed: rnd() });
+        }
+      }
+      // a blue-white flash that flickers with the current (a light at the wire, one at the chest)
+      const seed = rnd() * 50, flick = (tt) => (tt < t0 || tt > t1 ? 0 : 0.55 + 0.45 * Math.abs(Math.sin(tt * 61 + seed) * Math.sin(tt * 23.7 + seed * 2)));
+      lightSources.push({ pos: at.clone(), color: 0x9cd2ff, k: (tt) => 16 * P * flick(tt) });
+      const chestFn = () => fig.upperChest.getWorldPosition(new THREE.Vector3());
+      lightSources.push({ pos: chestFn, color: 0x7fbfff, k: (tt) => 8 * P * flick(tt + 0.013) });
+      // scorched (not burnt): a quick light char, a faint glow at the rims; thin smoke off the chest for a few seconds
+      if (ev.high) {
+        const cloneMap = new Map();
+        chars.push({ mats: charMaterials(fig.root, cloneMap), tb: t0 + 0.15, dur: 1.6, max: 0.42, ramp: 0.8, tufts: [] });
+        const chest = addAnchor(() => fig.upperChest.getWorldPosition(wp));
+        const head = addAnchor(() => fig.head.getWorldPosition(wp));
+        for (let b = t0 + 0.3; b < Math.min(duration, t1 + 5); b += 0.22) {
+          const sl = rnd() < 0.5 ? chest : head;
+          if (sl < 0) continue;
+          const k = b < t1 ? 1 : Math.max(0, 1 - (b - t1) / 5);
+          pools.smoke.add({ t: b + rnd() * 0.2, life: lerpR(rnd, 1.6, 2.6), p0: [lerpR(rnd, -0.1, 0.1), 0.05, lerpR(rnd, -0.1, 0.1)], v: [0, lerpR(rnd, 0.4, 0.7), 0], acc: [wind[0], 0.12, wind[1]], drag: 0.4,
+            s0: 0.12, s1: lerpR(rnd, 0.5, 0.8), alpha: 0.32 * k, fadeIn: 0.15, color: [0.32, 0.32, 0.33], seed: rnd(), anchor: sl });
+        }
       }
     }
   }
@@ -827,11 +869,11 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
     for (const [sx, sz, a0, da] of srcs) {
       for (let j = 0; j < 5; j++) {
         // j 0–1: the rolling front (out to ~r); j 2–4: the dust it leaves hanging behind it, filling the middle
-        const front = j < 2, a = a0 + (rnd() - 0.5) * da, dist = front ? r * lerpR(rnd, 0.72, 1.05) : r * Math.sqrt(lerpR(rnd, 0.01, 0.75)), kd = speed / Math.max(0.5, dist), sz = lerpR(rnd, 0.6, 1.5);
+        const front = j < 2, a = a0 + (rnd() - 0.5) * da, dist = front ? r * lerpR(rnd, 0.72, 1.05) : r * Math.sqrt(lerpR(rnd, 0.01, 0.75)), kd = speed / Math.max(0.5, dist), sk = lerpR(rnd, 0.6, 1.5); // (sk: not `sz` — that is the source's z)
         const life = front ? lerpR(rnd, 2.2, 3.2) + hang * 0.5 : lerpR(rnd, 2.5, 4) + hang;
         pools.dust.add({ ground: 0, t: t0 + rnd() * 0.12 + (front ? 0 : 0.1), life, p0: [sx + Math.cos(a) * 0.3, lerpR(rnd, 0.12, 0.4) * h, sz + Math.sin(a) * 0.3],
           v: [Math.cos(a) * dist * kd, lerpR(rnd, 0.15, 0.45) * h * kd * 0.3, Math.sin(a) * dist * kd], acc: [wind[0] * 0.4, 0.04, wind[1] * 0.4], drag: kd,
-          s0: (0.35 * h + 0.1) * sz, s1: ((front ? 2.0 : 1.6) * h + 0.4) * sz, alpha: (front ? 0.46 : 0.26) * (e.alpha ?? 1) * lerpR(rnd, 0.7, 1.25), fadeIn: 0.05, color: grey(col, rnd, 0.85, 1.12), seed: rnd() });
+          s0: (0.35 * h + 0.1) * sk, s1: ((front ? 2.0 : 1.6) * h + 0.4) * sk, alpha: (front ? 0.46 : 0.26) * (e.alpha ?? 1) * lerpR(rnd, 0.7, 1.25), fadeIn: 0.05, color: grey(col, rnd, 0.85, 1.12), seed: rnd() });
       }
     }
     timeline.push({ t: t0, kind: "dust_wave", at: e.at ? (e.at.length >= 3 ? e.at : [e.at[0], 0, e.at[1]]) : [e.line[0][0], 0, e.line[0][1]], power: r });
@@ -1299,6 +1341,10 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
     else if (brk.kinds.includes(e.kind)) brk.add(e, rnd);
     else if (COLLAPSE_KINDS.includes(e.kind)) clp.add(e, rnd);
   });
+  for (const { id, f } of rings) {
+    const r = rootOf(id, f.t);
+    if (r) addDustWave({ at: [r.x, r.z], t: f.t, r: 1.5 * f.ring, speed: 3.4 * f.ring, h: 0.35 * f.ring, hang: 1.4, color: [0.5, 0.46, 0.4] }, makeRng(7717 + Math.round(f.t * 97) + id.length * 31));
+  }
   {
     const rnd = makeRng(4241);
     for (const q of puffs) {
@@ -1392,14 +1438,14 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
       // char
       for (const c of chars) {
         const a = t - c.tb;
-        const ch = a < 0 ? 0 : Math.min(1, a / 1.6);
+        const ch = a < 0 ? 0 : Math.min(1, a / (c.ramp ?? 1.6));
         const emb = a < 0 ? 0 : Math.min(1, a / 0.4) * (0.12 + 0.88 * Math.exp(-a / (c.dur * 0.35))) * (0.75 + 0.25 * Math.sin(t * 11.3));
         for (const tf of c.tufts || []) {
           const k = Math.max(1e-4, 1 - Math.max(0, (a - 0.4) / 1.4));
           tf.m.scale.copy(tf.s).multiplyScalar(k);
         }
         for (const m of c.mats) {
-          m.userData.uChar.value = ch * 0.72;   // ~3/4 of the body black char, the rest sooty cloth with glowing rims
+          m.userData.uChar.value = ch * (c.max ?? 0.72);   // ~3/4 of the body black char, the rest sooty cloth with glowing rims
           m.userData.uEmb.value = emb;
         }
       }

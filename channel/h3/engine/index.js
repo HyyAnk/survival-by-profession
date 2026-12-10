@@ -28,6 +28,13 @@ export async function mountH3Scene(canvas, { world, cast, scene, baseUrl = "./as
 
   // World Atlas city (docs/world-loader.md): the layout file the build staged under assets/city/
   if (worldData.city?.layout && !worldData.city.data) worldData.city.data = await fetchJson(`${baseUrl}/city/${worldData.city.layout}.json`);
+  // its terrain shade (docs/world-ground.md "Terrain shade"), staged beside it by the build; missing → baked at load (no fine normals)
+  if (worldData.city?.layout && !worldData.city.shade && worldData.city.terrainShade !== false) {
+    try {
+      const b = `${baseUrl}/city/${worldData.city.layout}.shade`, [m, d] = await Promise.all([fetch(`${b}.json`), fetch(`${b}.bin`)]);
+      if (m.ok && d.ok) worldData.city.shade = { meta: await m.json(), bytes: new Uint8Array(await d.arrayBuffer()) };
+    } catch { /* no file: city-ground bakes the horizon */ }
+  }
 
   return createDirector({
     world: worldData,

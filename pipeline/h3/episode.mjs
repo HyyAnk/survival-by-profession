@@ -285,7 +285,9 @@ export async function buildH3MultiEpisode(epDirInput, { skipCheck = false } = {}
       else if (name === "cast.json") fs.writeFileSync(path.join(pdir, name), JSON.stringify({ actors: {} }));
     }
     const world = readJson(path.join(p.dir, "world.json"));
-    if (world.city?.layout) copyRecursive(path.join(assetsDir, "city", `${world.city.layout}.json`), path.join(pdir, "city", `${world.city.layout}.json`));
+    if (world.city?.layout) for (const f of [`${world.city.layout}.json`, `${world.city.layout}.shade.json`, `${world.city.layout}.shade.bin`]) {
+      if (fs.existsSync(path.join(assetsDir, "city", f))) copyRecursive(path.join(assetsDir, "city", f), path.join(pdir, "city", f));   // + the terrain shade
+    }
     const stems = { ...(p.scene.audio || {}) };
     const sky = await buildSkyFor(p.dir, p.duration, path.join(assetsDir, "audio", p.id, "sky_weather.wav"));
     if (sky) stems.sky = sky.file;

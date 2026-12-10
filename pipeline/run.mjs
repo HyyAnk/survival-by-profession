@@ -23,6 +23,8 @@
 //   node pipeline/run.mjs trailer  <E###>    H3 trailer Short (Muse video): keys → clips → strips + QA gate → build → render → 6 covers → notes
 //                                            (plan trailer/trailer.json first; resumable; = pipeline/h3/trailer.mjs stages)
 //
+// H3 (the only method since 2026-12-10): status · voice · compile (S3 scene compiler → h3/stages + h3/pNN episode files) ·
+//   build [--stage sNN | --chunk p01] · snapshot [--at "…"] · render (GPU lock, ≤ 4 workers) — docs/h3-architecture.md "Scene compiler"
 // The script's frontmatter `build: H1 | H2` picks the method (episode.json → method). H2-only stages:
 //   h2-init  <E###>   scaffold h2/ (cast skeleton from the frontmatter, plates/filenotes/inserts files)
 //   h2-light <E###>   plate light vs scene time (--scenes: lights each place needs, before plates.json)
@@ -98,9 +100,15 @@ if (idMethod && idMethod !== METHOD) {
   console.error(`STOP: the id says ${idMethod} but the episode's method is ${METHOD} — re-check the script's production_method.`);
   process.exit(2);
 }
-// H3 (3-D, docs/script-h3-bridge.md S0): ingest + voice work; the 3-D build is not wired into run.mjs yet (pipeline/h3/*)
-if (METHOD === "H3" && !["status", "voice"].includes(stage)) {
-  console.error(`STOP: ${stage} is not wired for H3 episodes yet — only status and voice. The 3-D build: docs/h3-architecture.md.`);
+// H3 (3-D): ingest → voice → compile (S3 scene compiler, docs/script-h3-bridge.md) → build → snapshot → render.
+// The H3 steps are handled in h3Steps() below, before the H1/H2 switch; every other step STOPs for an H3 episode.
+const H3_STEPS = ["status", "voice", "compile", "build", "snapshot", "render"];
+if (METHOD === "H3" && !H3_STEPS.includes(stage)) {
+  console.error(`STOP: ${stage} is not an H3 step — H3 runs ${H3_STEPS.join(" / ")} (docs/h3-architecture.md "Scene compiler").`);
+  process.exit(2);
+}
+if (METHOD !== "H3" && stage === "compile") {
+  console.error(`STOP: compile is the H3 scene compiler, and this episode is ${METHOD}.`);
   process.exit(2);
 }
 if (stage === "h1-inherit" && METHOD !== "H1") {
@@ -195,6 +203,13 @@ function status() {
     const b = readJson(path.join(dir, "build_report.json"));
     out.build = `${b.built_at.slice(0, 16)} · ${b.anomalies.length} anomalies`;
   }
+  if (METHOD === "H3") {
+    const rep = readJson(path.join(dir, "h3", "compile_report.json"), null);
+    out.h3_compile = rep ? `${rep.totals.stages} stage(s) · ${rep.totals.film_s.toFixed(0)} s · ${(rep.totals.auto_share * 100).toFixed(0)} % compiled · ${rep.totals.fight_stub_s.toFixed(0)} s fight stubs · ${rep.totals.show_stubs} show stub(s) · ${rep.totals.gaps} gap(s) (${rep.compiled_at.slice(0, 16)})` : "— (run compile)";
+    const H = path.join(dir, "h3");
+    const ch = fs.existsSync(H) ? fs.readdirSync(H).filter((d) => fs.existsSync(path.join(H, d, "h3_episode.json"))) : [];
+    if (ch.length) out.h3_build = ch.map((c) => `${c}: ${fs.existsSync(path.join(H, c, "video", "index.html")) ? "built" : "not built"}${fs.existsSync(path.join(H, c, "renders", `${c}.mp4`)) ? " + rendered" : ""}`).join(" · ");
+  }
   const r = path.join(dir, "renders", `${out.episode}_final.mp4`);
   out.render = fs.existsSync(r) ? `${(fs.statSync(r).size / 1e6).toFixed(0)} MB · ${fs.statSync(r).mtime.toISOString().slice(0, 16)}` : "—";
   const tr = path.join(dir, "renders", `${out.episode}_trailer.mp4`);
@@ -205,6 +220,71 @@ function status() {
     out.trailer = `H3 · ${n("keys")}/${cl.length} keys · ${n("clips")}/${cl.length} clips · ${fs.existsSync(tr) ? `rendered ${fs.statSync(tr).mtime.toISOString().slice(0, 16)}` : "not rendered"}`;
   }
   for (const [k, v] of Object.entries(out)) console.log(`${k.padEnd(11)} ${v}`);
+}
+
+// ---------- H3 steps (docs/h3-architecture.md "Scene compiler") ----------
+// compile   node pipeline/h3/compile-scene.mjs <ep> [--parts --scenes --estimated-ok --no-draft] → <ep>/h3/stages + h3/pNN/h3_episode.json;
+//           then, when pipeline/h3/speech.mjs exists (the dialogue pass), the mouth envelopes of every stage's `speech`
+// build     every episode file (h3/pNN*) through pipeline/h3/episode.mjs (each place validated + gated first); --stage <id> = one
+//           stage alone through pipeline/h3/build.mjs (to tune it); --chunk p01 = one episode file
+// snapshot  pipeline/h3/snapshot.mjs on the chunk (or --stage) [--at "1,5,9"]
+// render    pipeline/h3/render.mjs per chunk (GPU lock — waits, never stops — and ≤ 4 workers inside it), then the chunks joined
+//           into renders/<ID>_final.mp4 (−14 LUFS per chunk; a join of several chunks is a stream copy)
+function h3Steps() {
+  const H = path.join(dir, "h3");
+  const chunks = () => (fs.existsSync(H) ? fs.readdirSync(H).filter((d) => fs.existsSync(path.join(H, d, "h3_episode.json"))).sort() : []);
+  const pickDirs = () => {
+    if (args.stage) {
+      const st = fs.existsSync(path.join(H, "stages")) ? fs.readdirSync(path.join(H, "stages")).find((d) => d === args.stage || d.startsWith(`${args.stage}_`)) : null;
+      if (!st) { console.error(`STOP: no stage "${args.stage}" in ${path.join(H, "stages")} — run compile first`); process.exit(2); }
+      return [path.join(H, "stages", st)];
+    }
+    const list = chunks().filter((c) => !args.chunk || c === args.chunk);
+    if (!list.length) { console.error(`STOP: no compiled episode file in ${H}${args.chunk ? ` named ${args.chunk}` : ""} — run: node pipeline/run.mjs compile ${epArg}`); process.exit(2); }
+    return list.map((c) => path.join(H, c));
+  };
+  const pass = Object.entries(args).filter(([k]) => !["_", "stage", "chunk"].includes(k)).flatMap(([k, v]) => (v === true ? [`--${k}`] : [`--${k}`, String(v)]));
+  switch (stage) {
+    case "compile": {
+      sh("node", [P("h3/compile-scene.mjs"), dir, ...pass]);
+      const speech = P("h3/speech.mjs");
+      const rep = readJson(path.join(H, "compile_report.json"), null);
+      if (fs.existsSync(speech) && rep) {
+        for (const s of rep.stages) if (!s.kept && s.speech) sh("node", [speech, path.join(H, "stages", s.id), "--from", dir, "--offset", String(s.start)], { allowFail: true });
+      } else if (rep?.stages?.some((s) => s.speech)) console.log("  (no pipeline/h3/speech.mjs in this checkout: `speech` entries carry no mouth envelope yet — the talk clip still plays)");
+      return;
+    }
+    case "build":
+      for (const d of pickDirs()) sh("node", [P(args.stage ? "h3/build.mjs" : "h3/episode.mjs"), d]);
+      return;
+    case "snapshot":
+      for (const d of pickDirs()) sh("node", [P("h3/snapshot.mjs"), d, ...(args.at ? ["--at", String(args.at)] : [])]);
+      return;
+    case "render": {
+      const outs = [];
+      const workers = String(Math.min(4, Number(args.workers) || 4)); // owner 2026-10-24: 4 workers at most
+      for (const d of pickDirs()) {
+        const name = `${path.basename(d)}.mp4`;
+        sh("node", [P("h3/render.mjs"), d, "--out", name, "--workers", workers]);
+        outs.push(path.join(d, "renders", name));
+      }
+      if (args.stage || args.chunk) { console.log(`H3 render: ${outs.join(", ")}`); return; }
+      fs.mkdirSync(path.join(dir, "renders"), { recursive: true });
+      const final = path.join(dir, "renders", `${readJson(path.join(dir, "episode.json")).episode_id}_final.mp4`);
+      if (outs.length === 1) fs.copyFileSync(outs[0], final);
+      else {
+        const list = path.join(dir, "renders", "_h3_concat.txt");
+        fs.writeFileSync(list, outs.map((o) => `file '${o.replace(/\\/g, "/").replace(/'/g, "'\\''")}'`).join("\n") + "\n");
+        sh("ffmpeg", ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", final]);
+      }
+      console.log(`H3 render: ${final}`);
+      return;
+    }
+  }
+}
+if (METHOD === "H3" && stage !== "status" && stage !== "voice") {
+  h3Steps();
+  process.exit(0);
 }
 
 switch (stage) {

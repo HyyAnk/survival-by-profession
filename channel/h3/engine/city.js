@@ -46,7 +46,7 @@ const Y = { base: -0.08, lot: -0.04, walk: 0.0, road: 0.02, line: 0.035 };   // 
  * @param {Array} [o.noInk]           planes the outline pass must skip (the composer's excludeFromOutline list)
  * @param {Array} [o.clear]           [[x, z, r]] layout metres: street pieces inside these circles are left out
  */
-export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 650], signs = true, noInk = [], clear = [], stage = null, horizon = undefined, massGlow = false, look = "flat", disaster = null }) {
+export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 650], signs = true, noInk = [], clear = [], stage = null, horizon = undefined, massGlow = false, look = "flat", terrainShade = true, disaster = null }) {
   const { LIB, palette } = kit, CITY = layout.city;
   const D = resolveDisaster(disaster);
   const blackout = D?.blackout === true;
@@ -56,12 +56,14 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   // look "painted" (opt-in look test 2026-12-10, city-paint.js): grass / soil / paving / tree crowns get painterly shaders,
   // keyed "<hex>~p:<kind>" — every other colour stays the flat toon material
   const paint = look === "painted" ? createPaint({ toonGrad, decay: D?.decay ?? 0 }) : null;
+  let shade = null;   // terrain-shade.js (opt-in `terrainShade`): every city material takes the land's shadows + hollows
   const toon = (hex, vc = false) => {
     const k = hex + (vc ? ":vc" : "");
     if (!mats.has(k)) {
       if (paint && hex.includes("~p:")) mats.set(k, paint.material(hex, vc));
       else if (hex.endsWith("~clear")) mats.set(k, new THREE.MeshToonMaterial({ color: hex.split("~")[0], gradientMap: toonGrad, transparent: true, opacity: 0.42, depthWrite: false }));
       else mats.set(k, new THREE.MeshToonMaterial({ color: hex.split("~")[0], gradientMap: toonGrad, vertexColors: vc }));
+      shade?.patch(mats.get(k));
     }
     return mats.get(k);
   };
@@ -73,12 +75,13 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   const paintHex = paint ? new Map([[base.grass, "grass"], [base.soil, "soil"], [base.concrete, "pave"], [base.sidewalk, "pave"]]) : null;
   const groundToon = paint ? Object.assign((hex, vc = false) => toon(!vc && paintHex.has(hex) ? `${hex}~p:${paintHex.get(hex)}:w` : hex, vc), { paint }) : toon;
   const G = createGround({
-    layout, toon: groundToon, toonGrad, stage, noInk, ...(horizon !== undefined ? { horizon } : {}),
+    layout, toon: groundToon, toonGrad, stage, noInk, terrainShade, ...(horizon !== undefined ? { horizon } : {}),
     bridgeKit: LIB.bridge_kit ? { mod: LIB.bridge_kit, buildModel } : null,   // docs/bridges.md step 4: bridges from the City Kit model
     disaster: D,
     colors: { base: base.concrete, lot: (g) => base[GROUND_SLOT[g] || "concrete"], walk: base.sidewalk, road: base.asphalt, line: base.line || "#e8e2c8", water: base.water || "#6f93a6", bed: base.soil || "#6e6250", deck: base.concrete },
   });
   const ground = G.group; group.add(ground);
+  shade = G.shade; if (shade) for (const m of mats.values()) shade.patch(m);
   const { heightAt, surfaceAt } = G;
   const baseY = new Map();   // placement idx -> the height its base stands at (the lowest corner: never floats)
   // a corner standing over the water (a lot the planner's smoother coast let poke past a quay) never pulls a base down
@@ -471,7 +474,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   // painted: grass tufts near a low camera (city-paint.js createTufts); paint.update(camera, t, renderer) once a frame
   const tufts = paint ? createTufts({ root: group, paint, grassHex: base.grass, noInk, toonGrad, weeds: D?.weeds ?? 0 }) : null;
   const paintApi = paint ? { look, tufts, update: (camera, t, renderer, o) => tufts.update(camera, t, renderer, surfaceAt, o), stats: () => ({ ...paint.stats, tufts: { ...tufts.stats, count: tufts.count, visible: tufts.mesh.visible } }) } : null;
-  return { group, ground, update, prepare, paint: paintApi, disaster: D, disasterFx, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, surfaceAt, surfaceUnder: G.surfaceUnder, waterAt: G.waterAt, stageY: G.stageY, bridges: G.bridges, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: G.setTime, groundStats: G.stats, terrain: G.terrain };
+  return { group, ground, update, prepare, paint: paintApi, disaster: D, disasterFx, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, surfaceAt, surfaceUnder: G.surfaceUnder, waterAt: G.waterAt, stageY: G.stageY, bridges: G.bridges, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: G.setTime, groundStats: G.stats, terrain: G.terrain, terrainShade: G.shade };
 }
 
 /** City atmosphere: sky colour, fog that hides the edge of the built area, a far plane that fits it. */

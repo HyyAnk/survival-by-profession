@@ -16,10 +16,11 @@ channel/h3/
     anim.js         Library of continuous kinematics, collapses, takedowns, blinks & zombie chomps
     prefabs.js      Data-driven 3D architectural prefabs (walls, desks, benches, hinged/cell doors)
     fx.js           Rain streaks, shedding droplets, muzzle flash, tracer, brass casings, smoke & puffs
-    fx-core.js      FX particle pools (flame / smoke / dust / spark / ember / glint): GPU billboards, closed-form in the shader, bone anchors
+    fx-core.js      FX particle pools (flame / smoke / dust / spark / ember / glint / water): GPU billboards, closed-form in the shader, bone anchors
     fx-scene.js     scene.fx (opt-in): fire, smoke, explosion + aftermath (flash, shake, debris, scorch), burning / charring bodies — docs/h3-fx-roadmap.md
+    fx-water.js     F8 water vs fire: extinguisher (spray), hose / water_cannon jets, ceiling sprinklers, open-air rain, douse, pressurized steam, FIRE_UNDER_WATER gate
     fx-debris.js    Shared 3-D debris (rubble / brick / wood / glass): instanced, closed-form throw → bounce → slide → rest (lies flat)
-    fx-break.js     scene.fx glass (free pane / prefab glass: cracks, shards, glints), door_blast (hinged_door leaf off), wall_break (jagged hole / floor breach)
+    fx-break.js     scene.fx glass (free pane / skylight / prefab glass: cracks, shards, glints), door_blast (hinged_door leaf off), wall_break (jagged hole / floor breach)
     director.js     Generic JSON timeline evaluator, path sampler, shot muzzle baker, camera & IK pass
     cutaway.js      Cutaway camera: wild walls, lifted roof / storeys, lens presets (pure data — "Cutaway camera" below)
     camera-kit.js   Camera kit: set-ups by name (sizes, two-shot, over-the-shoulder, pan / track, push-in, arc) + calm / accent
@@ -33,6 +34,8 @@ channel/h3/
     clips/          The clip library: gait.js (foot-space gaits baked to keys), human.js, zombie.js, index.js
     index.js        High-level mountH3Scene() entrypoint
     city.js         City loader (W7): a city layout → ground + City Kit models per tile at 3 LODs, massing, colliders, anchors, fog (docs/world-loader.md)
+    crowd-sim.js    Crowd simulator (opt-in scene.crowds): deterministic 10 Hz bake, anti-overlap + tangential slip, door push/break, fireAreas flee/burn
+    crowd.js        Crowd renderer: LOD0 pooled rig3 near camera + LOD1 11-draw-call InstancedMesh with per-instance charring shader
     items.js        Item loader (W7): City Kit v2 items → makeItem / holdItem (grip into the fist) / itemLight (docs/world-loader.md)
     sky.js          Sky & weather (opt-in world.sky): hour → sun / moon / sky light, painted dome, rain / snow / splashes, wet / snowy ground, lit windows ("Sky & weather" below)
 
@@ -45,8 +48,11 @@ pipeline/h3/
   render.mjs        Acquires GPU lock, runs segmented render (hyperframes@0.9.28) + -14 LUFS loudnorm
   motion-check.mjs  Measures a motion-core stage in plain node: planted-foot drift, ground slide, floor, pops
   motion-fx.mjs     Writes the FX demo stage episodes/_h3_fx_test/ (fire, explosion among the dead, burning bodies)
+  motion-crowd.mjs  Writes & checks the Crowd Engine demo stage episodes/_h3_crowd_test/ (60 zombies: door burst + fuel_sheet mass burn)
   motion-break.mjs  Writes the breakables demo stage episodes/_h3_break_test/ (window, door blast, wall breach)
   fx-check.mjs      FX gate (validate runs it): FX_SCHEMA, FX_POOL_OVERFLOW, FX_ANCHORS_FULL + the FX timeline
+  sky-audio.mjs     Generates continuous ambient weather audio stem (sky_auto.wav) when world.sky is present
+  fx-foley.mjs      Auto-foley generator (F9): reads fxScene.timeline() + trackEvents + doors/vehicles/shots -> foley_auto.wav (auto-attached by build.mjs / episode.mjs unless scene.audio.fx or scene.audio.foley is already set or scene.foley === false)
   fx-seek-check.mjs Seek gate: snapshots A, B, C, A — the two A frames must match (no state carried between frames)
   motion-gauntlet.mjs  Writes the motion test stage episodes/_h3_motion_test/ (shot targets read off the tracks)
   mocap-import.mjs  BVH motion capture -> clips (channel/h3/mocap/import.json -> engine/clips/mocap.js)
@@ -108,9 +114,131 @@ node pipeline/h3/snapshot.mjs episodes/H3-SLICE-E046_p1 --at "98.2,98.6,163.85"
 node pipeline/h3/render.mjs episodes/H3-SLICE-E046_p1
 ```
 
-## Rig v3 look test, cinematic look, character viewer (2026-12-08, opt-in — the default path renders pixel-identical)
+## Scene compiler (S3, 2026-12-10, `pipeline/h3/compile-scene.mjs` — a locked, voiced H3 script → stage folders)
 
-- `engine/rig3.js` — `createFigure3`: same skeleton / joint names / pose API as `rig.js`; chosen with `cast.json → "rig": "a" | "b" | "c" | "d"` (top level or per actor). `d` = the owner's "stylized 3D" reference: soft lit surfaces, drawn expressive face (`richFace`), the dead with glowing eyes, hoodie / trousers / cap / backpack.
+The bridge step S3 (`docs/script-h3-bridge.md` §3): the script data does the blocking, agents only finish what the compiler marks.
+
+```powershell
+node pipeline/run.mjs ingest H3-E###        # episode.json (H3)
+node pipeline/run.mjs voice H3-E###         # voice FIRST: compile STOPs on an estimated timeline (--estimated-ok = a test)
+node pipeline/run.mjs compile H3-E###       # → <ep>/h3/stages/sNN_<place>/ + h3/pNN/h3_episode.json + compile_report.md + gaps.json
+node pipeline/run.mjs build H3-E###         # every h3/pNN through episode.mjs (each place gated first); --stage s02 = one stage via build.mjs
+node pipeline/run.mjs snapshot H3-E### --at "3,20,45"
+node pipeline/run.mjs render H3-E###        # render.mjs per part (GPU lock, ≤ 4 workers) → renders/<ID>_final.mp4
+```
+
+**One stage per Situation Bar** (one place = one continuous take, clock 0 = the bar's first line, end = the next bar). Per stage:
+- `world.json` — the set from the layout data (`pipeline/h3/compile/set.mjs`): zones side by side along +x (shared walls with
+  doorways, butt-jointed corners — no coplanar faces), marks → furniture (`booking_desk`, `holding_bench`, `chair`, cell fronts,
+  lockers, screen panels), doors (`roller_shutter`, `gym_double_doors`, dark backing for unknown doorways), lamps by the bar's hour,
+  `rooms` for the cutaway camera, a dark ground round the set (a camera outside a room sees floor), Đ4 fortify of that day.
+  A place without layout data gets a 10 × 8 m stand-in room (+ a gap).
+- `cast.json` — rig D from each script `look` (`compile/lexicon.mjs`: garment, hair, headwear, colours; never a beard on "You",
+  women get hair) + hands of the day (Đ4 hands / loadout, then `% STAGE · <item> right hand`). Words with no rig item → gaps.
+- `scene.json` — `% STAGE` positions at marks (the dead "from" a door wait behind its wall until their line), state clips from the
+  `% CAST` notes (sitting → a seat is placed under them, on the floor → clear of the furniture), 0.8 m elbow room, entrances and walks
+  to marks / zones from the line verbs (walk 100 %, run per the pace scale), dialogue (`NAME: "…"` lines → speaker faces the
+  listener, `talk` clip unless armed, `look`, a `speech` entry for the mouth pass), calm camera from the camera kit (wide on the
+  first line / `[WIDE]`, over-the-shoulder on dialogue, full on the subject of a line, merged when the key repeats or a line is
+  < 2.2 s), accents (`beat` + `move`) **only on `[BEAT]` lines**, `cut.room` from where the subjects stand during the shot.
+  The camera gate (`cam-gate.mjs`) runs inside the compiler: a wall the camera sits in or films through is added to that shot's
+  `cut.hide` (≤ 3 rounds); what is left is a gap.
+- `audio/narration.wav` — the stage's cut of the narration (each stage builds / snapshots alone).
+
+**Hand work = `todo`** in scene.json (also listed in `compile_report.md`):
+- `kind: "fight"` — a `[FIGHT]` line + the combat lines after it (+ the line that brings the dead in): `t0/t1`, the lines with
+  times, the `% STAGE` blocking, marks with coordinates, the actors with positions and hands, a brief. With `draft: true` the
+  compiler already put a rough version in the tracks (charges, pistol head shots = `z_head_sit_back` with `shots` + `aim`, melee
+  = `bat_side`) so the stage builds and reads; the fight agent replaces the tracks inside the window, keeps t0 / t1 continuous,
+  sets `draft: false` + `done_by`. `--no-draft` leaves the window empty.
+- `kind: "show"` — a `% SHOW` picture (no H3 motion-graphic / insert layer yet).
+- A stage with `"hand": true` or a `todo` with `done_by` is never recompiled (delete its folder to start over); `--scenes 2-4`
+  recompiles only those and keeps the rest of the part in its episode file.
+
+**Gaps** (`gaps.json`, the same idea as Đ6 `needs`): items with no model / prefab, moves with no clip, layout tokens the reader
+did not understand, crowds over 12 bodies, walks that do not fit their line, camera-gate leftovers.
+
+**Đ3 / Đ4 reader** (`pipeline/h3/compile/layout.mjs`, 2026-12-10): reads `episode.json → h3` (ingest, `pipeline/lib/layout.mjs`; writer
+rule `docs/script-agent-layout-continuity-prompt.md`). The script names spots, never metres, so the reader guesses — every guess is in its
+`ASSUME` list and the report: zone kind + size from its id / `what` (corridor, cells, hall / gym, dock, small room, lobby / control, yard /
+roof), widened for what stands on its walls; zones side by side in door-chain order (a door between zones that do not touch in that row →
+a back-wall doorway + gap); mark kind from its `item` (`furniture.desk` → desk) or the words of `what` / id ("the foot of the stair" = a
+spot); zone ids are spots too (the zone's middle); a zone with no marks behind one door (the gym behind the gym doors) is not built —
+its door is a back-wall door and the zone id means that door; doors to `outside` take a free end wall first (double doors: the back wall,
+the only wall `gym_double_doors` stands in today); door state open / broken = an open gap; two things on one wall slide apart. `% STAGE`
+clauses map `at / by / behind / near / on …` → at, `from / through / via` → from, `to / into / toward / past` → to, `exit`; `hold`
+(`<item> right hand`) overrides that scene's loadout for its holder. Hands = `carryOn(loadout, who, day)` (`both` = two-handed; a pistol on
+the belt is holstered, drawn on the first shot), zone states follow `then` by day, fortify = `h3.fortify` from `day` to `broken_day`.
+A script without the blocks (no `episode.json → h3`) compiles too: stand-in rooms, empty hands, `% STAGE` kept as text for the agents.
+
+Sample: `pipeline/fixtures/H3-E902_script_final.md` (E046 Part 1 scenes 1–3 + the control room, in the H3 format with Đ1–Đ5 blocks)
+→ `episodes/H3-E902_s3_fixture/` (data only; the first run, on a provisional reader, is `episodes/H3-E900_s3_fixture/`). Numbers and the
+cannot-do list: `docs/script-h3-bridge.md` "S3 — trạng thái".
+
+## Dialogue: mouths from the voice, turn to the listener, speaker framing (2026-12-10, opt-in — a scene without `speech` renders as before)
+
+Gaps 17 / 19 of `docs/h3-slice-e046-p1.md`: mouths were faked by flipping the whole expression every 0.1 s (the brows jumped)
+and speakers could be tiny or cut by the frame edge. Now a scene lists who speaks when (`engine/speech.js`):
+
+```jsonc
+"speech": [
+  { "actor": "pruitt", "t0": 72.25, "t1": 73.39, "to": "you", "env": "0333222232221000000331000013200000", "line": "s1_017", "auto": true },
+  { "actor": "you", "t0": 77.93, "t1": 79.21, "to": "pruitt" } ]          // a hand entry: env filled by speech.mjs
+```
+
+- **Mouth**: a layer of every living face (`setTalk(0–3)` on rig3 D, drawn by `richFace`): 0 = the
+  expression's own mouth; on the drawn face 1 = a small dark oval, 2 = open with a
+  band of upper teeth, 3 = wide. Brows, lids and eyes stay the expression's (a blink still blinks); a `shout` / `panic` opens
+  wider, a smile (D) is wider and flatter, a frown (D) pulls the corners down. `env` = one digit per 1/30 s from `t0`; without it a
+  made-up syllable beat runs (≈ 4.5 a second, shut at word gaps). The dead never speak (validate STOPs); other faces ignore it.
+- **Turn**: with `to`, the speaker turns to the listener by what is still missing between where its face points now (a clip's
+  own `look`, a gesture) and the listener's head — about the world up axis, chest 35 % (≤ 26°), head the rest (≤ 49°), pitch
+  ≤ 17° (a head tipped back comes down a little) — faded in 0.3 s / out 0.35 s; the listener looks back, head only. The
+  chest never turns for a listener or for anyone with a gun, shield or weapon in hand (it would swing the muzzle / shield off
+  its clip — seen on the slice: the hero's pistol came round onto the constable). Turns to the
+  same person less than 1 s apart join, so a back-and-forth does not swing away between lines. `turn: false` (busy aiming,
+  fighting, driving) / `listen: false` switch either off; an explicit `lookAt` or a motion-track `look` window owns the head.
+- **Expression**: keep ONE expression over a spoken line (`exprTracks` `{ t0, t1, expr: "shout" }`) — never the old flip pattern.
+
+`pipeline/h3/speech.mjs` writes it:
+
+```powershell
+node pipeline/h3/speech.mjs episodes/H3-SLICE-E046_sc1 --from H2-E046 [--offset 0] [--map custody_sergeant=pruitt] [--dry-run]
+```
+
+`--from` reads the episode's `timeline.json` (line start / end), `episode.json` (H3 dialogue lines `NAME (to X): "…"` → speaker +
+listener) and `voice/voice.json` (a line in several voices: `voices` + `spans` — `tts_chatterbox.py` records the spans since
+2026-12-10; older voices are cut at the pauses that best match each part's word count in `direction.json`). Its entries carry
+`auto: true` and are rewritten each run (a hand-set `to` / `turn` / `listen` carries over); hand entries are kept. `env` is
+re-read from the stage's narration (`scene.audio.narration`) every run: loudness against the line sets how wide, the dip between
+syllables (against the loudest frame within ± 120 ms) shuts it again — unless `envHand: true`.
+
+**Gate** (`cam-gate.mjs`, run by validate): `[SPEAKER_CUT]` (error) a speaker in the shot with the head over the frame edge, or the
+chest in and the head out, for half the line or more; `[SPEAKER_SMALL]` (advice — a wide on purpose is fine) under 15 % of the frame
+height for 80 % of a line of ≥ 1 s; `[SPEAKER_BACK]` (advice) the face turned more than 100° away from the camera (the drawn face slides toward the camera up to there —
+rig3 makeFace; the turn to the listener included) for 60 % of the line — the drawn mouth does not read; `[SPEAKER_HIDDEN]` (advice) the head
+behind structure. A speaker wholly off frame is not flagged (a voice off is film grammar). On the E046 slice it flags Rhona's "Push!" (sc2 23.72, from behind); Pruitt
+at 72.25 / 75.63 reads side-on / from behind in the picture but passes — his old `eval*` clip track turns him past what the
+spec says (see limits)
+
+**Known limits** — the gate judges a standing body (feet + head 1.5 m), not a seated or lying one, and furniture (a desk, monitors)
+in front of a speaker is not an occluder; the facing comes from the spec (motion root, path direction, track `yaw` / `yaw0→yaw1` /
+`lookAt`) — a clip that turns the body on its own is not followed; eyes and mouths hidden by a visor, hair or props (gap 19, second
+half) are not checked; no visemes (lip shapes per sound) — loudness only, enough at this face size.
+
+## Rig v3 D — the only H3 figure; cinematic look, character viewer (2026-12-08; old rigs removed 2026-12-10)
+
+**Owner 2026-12-10 ("Xóa bỏ cả hệ thống rig model cũ đi nhé"): rig v2 (`rig.js` `createFigure`, the bare ink stick figure) and the
+look-test variants A / B / C are removed. Every H3 figure — cast, crowd, viewer — is `createFigure3` variant D; a cast `rig` field is
+ignored (validate warns on a value other than `"d"`). `rig.js` keeps only what the motion system shares: `createGear` (riot shield,
+pistol + slide + muzzle, holster — hung on D's joints), `setPistolHolstered` / `setPistolSlideKick`, the pose state
+(`neutralPoseState` / `blendPoseStates` / `applyPoseState`), `getBodyPointWorld`, `solveArmIK`, `lookHeadAt`. `dimsForRig(null)` is still
+the clips' authoring skeleton (the old v2 proportions, `RIG_BUILD.v2`); any other value = D. Stages authored on v2 with `eval*` tracks
+(e.g. the E046 slice) now render on D. Found on the way: `evalDeskKillCollapse` read the director's `{ surfaceY }` as a number —
+NaN pelvis of the shot prisoner and NaN arms of every officer whose IK held him (sc1 from 39.75 s, torso-less figures); fixed in `anim.js`.** The lines below keep their history.
+
+
+- `engine/rig3.js` — `createFigure3`: same skeleton / joint names / pose API as `rig.js`; always variant `d` (A / B / C removed 2026-12-10). `d` = the owner's "stylized 3D" reference: soft lit surfaces, drawn expressive face (`richFace`), the dead with glowing eyes, hoodie / trousers / cap / backpack.
 - `engine/skinmesh.js` — one-piece skins for variant `d`: body and every garment are one smooth-blended distance-field surface each (surface nets, authored in an A-pose), the body is cut away under clothes, half-rotation helper joints (bones 12–15) keep shoulders and hips from collapsing.
 - `engine/cine.js` — cinematic composer, `world.json → "look": { "mode": "cine", tone, exposure, env, ao, bloom, dof, vignette }`; uses `vendor/addons/` (files copied from npm `three@0.187.0`).
 - `director.js` additions: rig dispatch, look switch, `world.outline` (ink strength 0..1), light `shadowRadius`, track action `"pose"` (explicit joint angles: `pose: { shR: [x, y, z], elR, hipL: […], kneeL, … }`); `prefabs.js`: `glow_orb`.
@@ -750,8 +878,7 @@ ground), its hands grab and cling, and it never lunges in with its head down.
   "feet on a body". A flight of stairs that stops (and any gait with `settle: true`) ends on a planned last step (`motion-terrain.js`
   `planStop`): each foot's landing during the stop is steered onto the stance of what follows, or the foot takes one short
   settle step while the other stands, so the hand-over to idle is planted at any stop distance (on by default only for stairs —
-  on for every gait it changes the regression stages); the fence hang-drop arm still swings ≈ 74°/frame at let-go (the reach solver would need
-  to carry the elbow plane between frames — a stateless hint change made it worse and was reverted).
+  on for every gait it changes the regression stages); the fence let-go is smooth (≤ 32°/frame) since the reach elbow plane is carried forward (below).
 - **Wave 2a (2026-12-10): firearm handling — roadmap rows 18–20, 22** (`clips/firearms.js`, props in `engine/motion-props.js`:
   the rifle model and tags `pump`, `charge`, `mag` / `nomag`, `mag:L`, `shell:L`, `pmag:L`, `holster`, `prack`; stage
   `episodes/_h3_wave2_guns/`, `node pipeline/h3/motion-wave2-guns.mjs`). Clips: `longgun_aim_kneel` / `_down` / `_up`,
@@ -783,7 +910,24 @@ ground), its hands grab and cling, and it never lunges in with its head down.
   up). Also cradle, piggyback, collar drag (two-hand / one-hand), ankle drag, `help_up`, `embrace`, `tend`, stretcher
   (`lie_stretcher`), crate and beam carried by two (`scene.pairProps` via `pairPropAt` / `buildPairProp`), throw over a rail and
   wall slam (the dead one claws only, `z_held_struggle`). A backpedal away from a body needs `over: true` or the pile pass swerves
-  it. Not yet: the director drawing `pairProps`; crate grip gap ≈ 85 mm during the lift.
+  it. The director draws `scene.pairProps` through `createPairProps` (props-pair.js): each thing is built once and placed every
+  frame from its bearers' hands as drawn (`worldJoints(evalTrack)`), the same joints the checks and pair strips read. The crate
+  lift / set keys are solved densely onto one hand spot beside the side faces (`liftAt`), and the crate gaits use `steady` (no
+  chest twist or roll), so the palms stay on the faces (≤ 10 mm). Engine files run in the browser: never read `process.env`.
+- **Fix pass (2026-12-10, after the waves).** A reach's elbow plane is carried forward (`armHint` / `carriedPole` in
+  motion-track.js): re-derived from the pre-reach pose on a 1/30 s grid up to 0.5 s back, it turns at most 25° per step toward
+  the clip's elbow hint, weighted by how well defined that hint is — a pure function of (track, t), so a hand passing through the
+  hint's blind spot never flips the arm (a target on a moving body is held in that body's frame). A `t: "meet"` blow whose
+  run-up is squeezed by more than a quarter lands later instead of sprinting; a gait going *to* a body lying down does not bow
+  round that body; a gait taking over at > 1.5 m/s during a one-shot's settling step plants on its own stance (fixes the
+  `_h3_fall_test` fm knee pop that hit-stop's catch-up exposed; the linear catch-up stays — an eased one widened held-contact
+  gaps). A body falling from a height has no foot pinned: `compileLocks` takes no lock inside a `drop` segment and a lock
+  that ends where a drop starts lets go in 0.03 s (a pin held while the root falls folded the knee, then snapped — `_h3_fall_test`
+  lh / lh2). Long-gun cheek weld: the rig has no neck joint, so the chest leans forward and over the gun, the gun comes up under
+  the cheek and the aim's look tips / cants the head onto the stock (`WELD_HEAD` in clips/firefight.js, `WEAPONS.longgun.weld`
+  keeps the stock ≥ 4 mm off the head sphere through any target, gait or recoil): stock 0–1 cm off the head, the eye 5–8 cm off
+  the sight line (head centre stays 20–25 cm over the bore — the minimum with the stock touching). `cover_pop` shoulders 1.10 m
+  behind a 1.13 m crate; `roll_to_cover` 1.9 s, ≤ 25°/frame.
 - The list of moves H3 still needs, judged against what the built H2 episodes use: `channel/h3/moves-roadmap.md`.
 
 **Bodies on the ground are ground — treading on them, piles, going round (2026-12-09, `scene.piles: false` = off)**
@@ -1106,6 +1250,10 @@ The cast is never cut.
 `--verbose` prints, per shot, the lens, the hidden prefabs and how long each actor is in frame / hidden and behind what — read it
 before taking a snapshot. Limits: an actor is two points (1.5 m and 1.05 m above the feet: a body on the floor is judged as if
 standing); doors and furniture are not occluders; prefab boxes of doors and decor are estimates (`prefabBox`).
+
+**Wall openings** (2026-12-10) — `wall_box` `openings: [{ x, y, w, h }]` cuts window / door holes in ONE wall (x = the hole's
+centre along the wall from its centre, y = its bottom above the wall's base); with `collider` the solid parts round each
+hole register as `<id>:p0 / s0 / h0 …`. Use it instead of piers + sill + header boxes: box joints draw a seam line (AO / ink).
 
 **Wall caps** — `world.wallCap` (or `cap` on one `wall_box`) draws the TOP face of full-height walls (≥ 2 m) in flat ink: from
 above a cut wall reads as a cut wall, not as a stretched wall texture. Opt-in, because low `wall_box` blocks show their tops in

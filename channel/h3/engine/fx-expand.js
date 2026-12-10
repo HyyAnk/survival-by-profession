@@ -142,7 +142,8 @@ function vehPoint(spec, name, t) {
 /** (cluster 4, F6) a structure's charges (small explosions: blast reactions like any other) and the dust it throws up */
 function collapseFx(e, i) {
   const plan = planCollapse(e), dk = e.dust ?? 1, out = [];
-  for (const c of plan.charges) out.push({ kind: "explosion", at: c.at, t: c.t, size: c.size, debris: 4, linger: 5, shake: e.shake ?? 0.5, scorch: true, _from: i });
+  // (over water nothing is left burning: the bodies go into it)
+  for (const c of plan.charges) out.push({ kind: "explosion", type: "charge", at: c.at, t: c.t, size: c.size, debris: 4, linger: e.water ? 0 : 5, shake: e.shake ?? 0.5, scorch: !e.water, ...(e.water ? { zones: { burn: false } } : {}), _from: i });
   if (dk <= 0) return out;
   const col = [0.46, 0.44, 0.41], ims = plan.impacts;
   const area = ims.filter((m) => m.r), lines = ims.filter((m) => !m.r && !m.panel), panels = ims.filter((m) => m.panel);
@@ -221,7 +222,7 @@ export function expandFx(list, rootOf, vehicles = null, actors = null) {
     }
     if (e.kind === "car_blast") {
       const S = e.size ?? 1.3, P = vehPoint(v, "middle", t - 0.01), o = vehicleFx(v);
-      out.push({ kind: "explosion", at: [P.x, 1.05, P.z], t, size: S, debris: e.debris ?? 8, linger: e.linger ?? 12, zones: e.zones, burn: e.burnBodies, shake: e.shake, flash: e.flash, warm: false, _from: i });
+      out.push({ kind: "explosion", type: e.blastType ?? "fuel", at: [P.x, 1.05, P.z], t, size: S, debris: e.debris ?? 8, linger: e.linger ?? 12, zones: e.zones, burn: e.burnBodies, shake: e.shake, flash: e.flash, warm: false, _from: i });
       if (e.wave) out.push({ kind: "dust_wave", at: [P.x, P.z], t: t + 0.06, r: 4.5 * Math.sqrt(S), speed: 6, h: 0.8 * Math.sqrt(S), alpha: 0.6, ...(typeof e.wave === "object" ? e.wave : {}), _from: i });
       if (e.fire !== false) {
         // the wreck burns where it comes down: from the landing on (in the air it trails the blast's own fire)
@@ -259,7 +260,7 @@ export function expandFx(list, rootOf, vehicles = null, actors = null) {
       e._g = flight(p0, to, t, { roll: e.roll ?? 0.7, bounce: true, seed });
       e._boom = Math.max(e._g.tRest, t + (e.fuse ?? 2.2));
       fx.push(e);
-      fx.push({ size: e.size ?? 0.8, debris: 10, linger: 6, ...(e.blast || {}), kind: "explosion", at: [e._g.p2[0], 0.12, e._g.p2[2]], t: e._boom, _from: i });
+      fx.push({ size: e.size ?? 0.8, debris: 10, linger: 6, type: "grenade", ...(e.blast || {}), kind: "explosion", at: [e._g.p2[0], 0.12, e._g.p2[2]], t: e._boom, _from: i });
     } else if (e.kind === "smoke_grenade" || e.kind === "tear_gas") {
       // (a canister: it lands, hops, skids a little; it pops `fuse` s after the throw and pours smoke for `dur` s)
       e._g = flight(p0, to, t, { roll: e.roll ?? 0.5, bounce: true, seed });

@@ -9,6 +9,7 @@ import {
 import { vehicleAt, vehicleHalfLength, vehicleHalfReach, vehiclePoint } from "./motion-vehicle.js";
 import { shotPlan, gunOf } from "./ballistics.js";
 import { crushList } from "./fx-collapse.js";
+import { blastZones } from "./blast-types.js";
 import { paceSpeed, withPaceClips } from "./pace.js";
 import { expandFx, fireAreas, smokeAreas, THROW_CLIP } from "./fx-expand.js";
 import { collectWaterSources } from "./fx-water.js";
@@ -2252,7 +2253,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
   //   { kind: "strike", t, by, limb, on, point, strength, side, lead, hold }     a blow that lands at t
   //   { kind: "hold", t0, t1, by, limb, on, point, offset, fade, fadeOut, hand } a hand that stays on a body
   const extra = {};
-  const add = (id, key, item) => ((extra[id] ||= { reach: [], hits: [], bite: [], struts: [], severs: [], burns: [] })[key].push(item));
+  const add = (id, key, item) => ((extra[id] ||= { reach: [], hits: [], bite: [], struts: [], severs: [], burns: [], flats: [], impales: [], shocks: [] })[key].push(item));
   // --- the combat system: one line per blow —
   //   { kind: "attack", t (the moment it lands), by, on, move: <attack clip>, point: "head" | "chest" | …,
   //     result: "kill" | "knockdown" | "stagger", fall: <clip of the one who is hit>, after: <clip the attacker returns to>,
@@ -2382,6 +2383,25 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     }
     return null;
   };
+  // --- pressed flat (owner 2026-12-10, squash.js): one of the dead crushed by a collapse or run over (a vehicle contact
+  //   with `crush: true`), or smashed on hard ground by a fall from a height, is pressed flat — the head always squashed —
+  //   and random arms / legs / the head come loose (sever.js `squash`: squeezed out sideways, flat too). `scene.flatten:
+  //   false` = none of it; `scene.dismember: false` or cast `sever: false` = flat but whole.
+  //   o: k (height left, 0.14 = flat), dur, spread, odds (× the chance of each part), most (parts at most), ring (dust ring
+  //   on the ground, × its size)
+  const flatten = (id, t, from, o = {}) => {
+    if (!zombieOf(id) || sceneSpec.flatten === false || !motions[id]) return;
+    add(id, "flats", { t, dur: o.dur ?? 0.16, k: o.k ?? 0.14, spread: o.spread ?? 0.22, ...(o.ring ? { ring: o.ring } : {}) });
+    if (sceneSpec.dismember === false || (cast.get(id) || {}).sever === false || o.most === 0) return;
+    const seed = [...String(id)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 9973, 7) * 0.71 + t * 7.13, odds = o.odds ?? 1;
+    const parts = [["armL", 0.45], ["armR", 0.45], ["legL", 0.35], ["legR", 0.35], ["head", 0.3]].filter(([, pr], k) => hash01(seed + k * 3.37) < pr * odds).map(([pt]) => pt);
+    if (!parts.length && (o.least ?? 1) > 0) parts.push(["armL", "armR", "legL", "legR", "head"][Math.floor(hash01(seed + 9.1) * 5) % 5]);
+    for (const part of parts.slice(0, o.most ?? 3)) {
+      const deep = hash01(seed + part.length * 2.9 + part.charCodeAt(part.length - 1)) < 0.5;
+      const at = part === "head" ? "neck" : part.startsWith("arm") ? (deep ? "shoulder" : "elbow") : deep ? "hip" : "knee";
+      add(id, "severs", { t: t + 0.03, part, at, from, squash: true, ...(o.k ? { k: Math.max(o.k, 0.18) } : {}) });
+    }
+  };
   /** Put `id` down at t: the fall by cause / zone / direction, eyes closed if it is a kill, the get-up after it if not. */
   const goDown = (id, t, o) => {
     const V = motions[id], zombie = zombieOf(id), DV = dimsOf(id, cast.get(id) || {});
@@ -2410,11 +2430,16 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     // (a blast: the parts it takes off — `sever: ["armL", "legR", …]`, set by the explosion expansion below; fx-scene.js)
     if (o.cause === "blast" && Array.isArray(o.sever)) {
       for (const part of o.sever) {
-        const deep = hash01(t * 13.7 + part.length * 3.1 + String(id).length) < 0.5;
+        const deep = hash01(t * 13.7 + part.length * 3.1 + String(id).length + (o.burst ? part.charCodeAt(part.length - 1) : 0)) < (o.burst ? 0.7 : 0.5);
         const at = part === "head" ? "neck" : part.startsWith("arm") ? (deep ? "shoulder" : "elbow") : deep ? "hip" : "knee";
-        add(id, "severs", { t, part, at, from: o.from ? [o.from.x, o.from.z] : null });
+        add(id, "severs", { t, part, at, from: o.from ? [o.from.x, o.from.z] : null, ...(o.burst ? { burst: true } : {}) });
       }
     }
+    // (a fall from a height onto hard ground — owner 2026-12-10: the dead are smashed: from 3.5 m killed and squashed, from
+    //  7 m pressed nearly flat with parts loose; `soft: true` (water, a mattress, a pile of bodies) or `smash: false` = none)
+    const dropH = o.cause === "height" ? (r.y || 0) - (o.to ?? 0) : 0;
+    const smash = zombie && dropH >= (sceneSpec.smashFrom ?? 3.5) && !o.soft && o.smash !== false && sceneSpec.flatten !== false;
+    if (smash) o.kill = true;
     const dead = o.kill ? { expr: "dead_closed", hands: "limp" } : {};
     // what it held it lets go; what it was doing is over
     V.segs = V.segs.filter((s) => s.t0 < t - 1e-6);
@@ -2427,6 +2452,10 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
       const landing = !zombie && o.land === "feet" ? "land_feet" : o.fall ?? pickFallClip({ zombie, cause: "height", zone: "torso", dir: o.land === "back" ? "back" : "front" });
       V.segs.push({ t0: t, clip: zombie ? "z_fall_air" : "fall_air", drop: { to }, fade: 0.18 }, { t0: tLand, clip: landing, y: to, fade: 0.04, impact: true, ...(landing === "land_feet" ? {} : dead) });
       ends = getClip(landing).fall.ends;
+      if (smash) {
+        const hard = dropH >= (sceneSpec.smashHard ?? 7);
+        flatten(id, tLand + 0.02, null, hard ? { k: 0.3, dur: 0.08, spread: 0.26, odds: 1, most: 3, ring: 1.4 } : { k: 0.55, dur: 0.08, spread: 0.14, odds: 0.5, most: 1, least: 0, ring: 1 });
+      }
       t = tLand;
     } else if (lying) {
       // one that already lies on the ground does not fall again: it goes still (or stays as it is)
@@ -2771,7 +2800,8 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
   //   cause "height": it comes down from where it stands (its `y`) and lands `land: "front" | "back" | "feet"`
   //   from { vehicle: id } (scene.vehicles) with no `t`: the fall happens the moment the vehicle's front reaches the body
   // --- explosions (scene.fx `{ kind: "explosion", t, at, size, zones }`, drawn by fx-scene.js; docs/h3-fx-roadmap.md F3):
-  //   every actor in reach becomes a fall / a jolt here, by its distance from the blast (in metres x size):
+  //   every actor in reach becomes a fall / a jolt here, by its distance from the blast (in metres x size; the radii, limbs,
+  //   throw and fire by the blast's `type` — blast-types.js; the defaults below are "generic"; core < 1.1: blown apart):
   //   near (< r, default 2.6): thrown hard away from it; the dead are killed, lose limbs (dismember) and burn
   //   mid  (< r2, default 5.5): knocked down, gets up again          far (< r3, default 9): a jolt / flinch
   //   cast `blast: false | "flinch" | "knock"` caps what one actor takes. `{ kind: "burn", t, actor, dur }` sets one alight.
@@ -2808,8 +2838,9 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     if (e.kind !== "explosion" || e.zones === false) continue;
     const at = fxPoint(e.at, e.t ?? 0, (aid, tt) => (motions[aid] ? rootAt(lite(aid), tt) : null));
     if (!at) continue;
-    const ax = at[0], az = at.length >= 3 ? at[2] : at[1], size = e.size ?? 1, z = e.zones || {};
-    const r1 = (z.r ?? 2.6) * size, r2 = (z.r2 ?? 5.5) * size, r3 = (z.r3 ?? 9) * size;
+    // (the zones by the kind of blast — blast-types.js: grenade, gas, fuel, charge, mine, rocket; none = generic)
+    const ax = at[0], az = at.length >= 3 ? at[2] : at[1], size = e.size ?? 1, B = blastZones(e);
+    const r1 = B.r, r2 = B.r2, r3 = B.r3;
     for (const id of ids) {
       if (!motions[id]) continue;
       const cap = (cast.get(id) || {}).blast;
@@ -2818,16 +2849,20 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
       const hz = (k) => hash01(d * 7.31 + k * 3.7 + String(id).length * 1.9 + e.t);
       if (d < r1 && !cap) {
         const zombie = zombieOf(id), parts = [];
-        if (zombie && sceneSpec.dismember !== false && z.sever !== false) {
-          const pool = ["armL", "armR", "legL", "legR"], n = d < r1 * 0.55 ? 2 : 1;
+        // (owner 2026-12-10, "nổ tung hẳn": in the core — its radius by the kind, `zones.core` for one blast, 0 = none — one
+        //  of the dead is blown apart: head, both arms, both legs fly off, the trunk is thrown hardest; docs/h3-death-kinds.md)
+        const burst = zombie && sceneSpec.dismember !== false && B.sever !== false && d < B.core;
+        if (burst) parts.push("head", "armL", "armR", "legL", "legR");
+        else if (zombie && sceneSpec.dismember !== false && B.sever !== false) {
+          const pool = B.pool, n = d < r1 * 0.55 ? B.limbs[1] : B.limbs[0];
           for (let k = 0; parts.length < n && k < 8; k++) {
             const p = pool[Math.floor(hz(k) * pool.length)];
             if (!parts.includes(p)) parts.push(p);
           }
         }
         contacts.push({ kind: "fall", t, actor: id, cause: "blast", zone: "torso", from: [ax, az], kill: zombie, strength: 0,
-          throwK: clamp(1.7 - (d / r1) * 0.7, 1.0, 1.7) * Math.pow(size, 0.25), sever: parts.length ? parts : undefined, _blast: true });
-        if (zombie && z.burn !== false) add(id, "burns", { t, dur: z.burnDur ?? 14, char: true });
+          throwK: (burst ? 1.9 : clamp(1.7 - (d / r1) * 0.7, 1.0, 1.7)) * B.throw * Math.pow(size, 0.25), sever: parts.length ? parts : undefined, burst: burst || undefined, _blast: true });
+        if (zombie && B.burn !== false) add(id, "burns", { t, dur: B.burnDur, char: true });
       } else if (d < r2 && cap !== "flinch") {
         contacts.push({ kind: "fall", t, actor: id, cause: "blast", zone: "torso", from: [ax, az], kill: false, strength: 0,
           throwK: clamp(1.1 - ((d - r1) / (r2 - r1)) * 0.3, 0.8, 1.1), _blast: true });
@@ -2842,13 +2877,15 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
   for (const c of crushList(sceneSpec.fx || [], ids, (aid, tt) => (motions[aid] ? rootAt((liteC[aid] ??= lite(aid)), tt) : null), (aid) => (cast.get(aid) || {}).crush === false)) {
     // (it goes down fast — the piece is on its way — and flinches at the first crack if there is time)
     if (c.t - c.start > 0.3) add(c.actor, "hits", { t: c.start, from: c.from, strength: 0.5 });
-    // one standing there looks up at the crack and reaches for it (a walker keeps its line: the plan was read on it)
-    const tr = liteC[c.actor], r0 = tr && rootAt(tr, c.start), r1 = tr && rootAt(tr, c.t), tR = c.start + 0.12 + 0.18 * ((c.actor.charCodeAt(c.actor.length - 1) % 7) / 7);
-    if (r0 && r1 && c.t - tR > 0.35 && Math.hypot(r1.x - r0.x, r1.z - r0.z) < 0.15 && motions[c.actor]) {
-      const m = motions[c.actor];
-      m.segs = [...m.segs, { t0: tR, clip: zombieOf(c.actor) ? "z_claw_high" : "startle_back", face: c.from, fade: 0.14 }].sort((x, y) => x.t0 - y.t0);
+    // it looks up at the crack and puts both hands up at what is coming (reach only: its feet and path are untouched)
+    const tr = liteC[c.actor], tR = c.start + 0.1 + 0.15 * ((c.actor.charCodeAt(c.actor.length - 1) % 7) / 7), r = tr && rootAt(tr, Math.min(c.t, tR + 0.2));
+    const tE = c.near ? Math.min(c.t, tR + 1.1) : c.t - 0.04; // (one beside it lowers its hands once it is down)
+    if (r && tE - tR > 0.3) for (const [limb, sd] of [["handL", 1], ["handR", -1]]) {
+      const yaw = Math.atan2(c.from[0] - r.x, c.from[1] - r.z), ox = Math.cos(yaw) * 0.28 * sd, oz = -Math.sin(yaw) * 0.28 * sd;
+      add(c.actor, "reach", { t0: tR, t1: tE, limb, target: [r.x + ox + Math.sin(yaw) * 0.25, (r.y || 0) + 2.0, r.z + oz + Math.cos(yaw) * 0.25], fade: 0.22, fadeOut: 0.12, hand: "reach", lean: 0 });
     }
-    contacts.push({ kind: "fall", t: c.t, actor: c.actor, cause: "push", zone: "torso", from: c.from, kill: true, strength: 0, clip: zombieOf(c.actor) ? "z_dead_crumple" : undefined, rate: 2.4, _crush: true });
+    if (!c.near) contacts.push({ kind: "fall", t: c.t, actor: c.actor, cause: "push", zone: "torso", from: c.from, kill: true, strength: 0, clip: zombieOf(c.actor) ? "z_dead_crumple" : undefined, rate: 2.4, _crush: true });
+    if (!c.near) flatten(c.actor, c.t + 0.05, c.from, { dur: 0.22 });
   }
   for (const c of [...contacts, ...(sceneSpec.fx || []).filter((e) => e.kind === "burn")]) if (c.kind === "burn" && motions[c.actor]) add(c.actor, "burns", { t: c.t, dur: c.dur ?? 14, char: c.char !== false });
   // --- fire on the ground (fx-expand.js fireAreas: fires, fuel sheets, molotov pools): the dead 0.5 m–fleeR (3 + 1.5 × size, ≤ 8.5 m) from its edge
@@ -3036,11 +3073,101 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     const gun = c.cause === "shot" ? c.gun ?? (sceneSpec.ballistics && c.from && c.from.actor ? gunOf(cast.get(c.from.actor)) : null) : null;
     const spot = c.zone ?? "torso";
     const zone = !gun || spot === "head" || spot === "leg" ? spot : "torso";
-    const went = goDown(c.actor, c.t, { cause: c.cause ?? (veh ? "vehicle" : "push"), zone, from, dir: c.dir, kill: c.kill ?? (gun === "heavy" || (zombieOf(c.actor) && zone === "head")), fall: c.clip, rate: c.rate, then: c.then, land: c.land, to: c.to, side: c.side,
+    // (run over — `crush: true` on a vehicle contact: knocked down under it, no throw, pressed flat as the front axle goes over)
+    const runOver = !!(veh && c.crush && zombieOf(c.actor) && sceneSpec.flatten !== false), a0 = runOver ? rootAt(lite(c.actor), c.t) : null;
+    if (runOver) {
+      c.kill = true;
+      c.rate ??= 2.6; // (knocked flat at once: it is down before the wheels reach it)
+    }
+    const went = goDown(c.actor, c.t, { cause: c.cause ?? (veh ? "vehicle" : "push"), zone, from, dir: c.dir, kill: c.kill ?? (gun === "heavy" || (zombieOf(c.actor) && zone === "head")), fall: c.clip, rate: c.rate, then: c.then, land: c.land, to: c.to, side: c.side, soft: c.soft, smash: c.smash,
       gun, spot, at: c.at, sever: sceneSpec.dismember === false ? false : c.sever, topple: c.topple, fromActor: c.from && c.from.actor,
-      speed: vp ? vp.speed : c.speed, toPos: c.toPos, toY: c.toY, throwK: c.throwK,
+      speed: runOver ? 3 : vp ? vp.speed : c.speed, toPos: c.toPos, toY: c.toY, throwK: c.throwK, burst: c.burst,
       before: motions[c.actor].segs.filter((s) => s.t0 <= c.t).sort((a, b) => a.t0 - b.t0).pop() });
     if (went !== "nudge" && c.strength !== 0 && c.cause !== "height") add(c.actor, "hits", { t: c.t, from: from ? [from.x, from.z] : undefined, strength: c.strength ?? 1 });
+    if (runOver) {
+      // (the bumper takes it under — pressed flat at once, before the car's front can pass through a standing body; its
+      //  loose parts are squeezed out sideways, away from the car's centre line)
+      const p = vehicleAt(veh, c.t), along = (a0.x - p.x) * Math.sin(p.yaw) + (a0.z - p.z) * Math.cos(p.yaw);
+      flatten(c.actor, c.t + 0.05, [p.x + Math.sin(p.yaw) * along, p.z + Math.cos(p.yaw) * along], { dur: 0.16 });
+    }
+  }
+  // --- electrocuted (owner 2026-12-10, "điện giật", docs/h3-death-kinds.md; clips/shock.js, arcs: shock.js, sparks + scorch:
+  //   fx-scene.js): `{ kind: "shock", t, actor, volt, dur, at: [x, y, z], kill }`
+  //   volt  "high" (default: a power line, a third rail, a substation, a live cable in water) — it locks and jerks `dur`
+  //         (default 1.4 s), then drops dead where it stands (the dead too: the current cooks the head), scorched, smoking
+  //         "low" (a taser, an electric fence, a car battery) — 0.7 s, then it falls; the dead get up again, nobody dies
+  //   at    where the current goes in (the wire, the rail) — default: the hand nearest… the right hand at t
+  //   kill  overrides the default of the volt
+  for (const c of contacts.filter((x) => x.kind === "shock")) {
+    if (!motions[c.actor] || typeof c.t !== "number") continue;
+    const id = c.actor, t = c.t, V = motions[id], zombie = zombieOf(id), high = c.volt !== "low";
+    const dur = c.dur ?? (high ? 1.4 : 0.7), kill = c.kill ?? high;
+    const tr = lite(id), r = rootAt(tr, t), J = worldJoints(tr, evalTrack(tr, t, { noReach: true, noBite: true }));
+    const at = Array.isArray(c.at) ? (c.at.length >= 3 ? [...c.at] : [c.at[0], 1.0, c.at[1]]) : J.haRP.toArray();
+    const before = V.segs.filter((s) => s.t0 <= t).sort((a, b) => a.t0 - b.t0).pop();
+    V.segs = [...V.segs.filter((s) => s.t0 < t - 1e-6), { t0: t, clip: zombie ? "z_shock" : "shock", fade: 0.05, impact: true }];
+    for (const x of contacts) if (x.by === id && (x.kind === "bite" || x.kind === "hold") && (x.t1 == null || x.t1 > t)) x.t1 = t + 0.04;
+    // (it drops when the current lets go: high = a dead crumple where it stands, low = thrown off the source, it gets up)
+    const fromXZ = { x: at[0], z: at[2] };
+    if (kill) goDown(id, t + dur, { cause: "push", zone: "torso", from: fromXZ, kill: true, fall: zombie ? "z_dead_crumple" : "fall_crumple", strength: 0, before });
+    else goDown(id, t + dur, { cause: "push", zone: "torso", from: Math.hypot(at[0] - r.x, at[2] - r.z) > 0.05 ? fromXZ : { x: r.x + Math.sin(r.yaw), z: r.z + Math.cos(r.yaw) }, kill: false, before });
+    add(id, "shocks", { t, dur, at, high, kill });
+  }
+  // --- run through / pinned (owner 2026-12-10, "bị ghim / xuyên", docs/h3-death-kinds.md; clips/impale.js, the shaft is
+  //   drawn by impale.js): `{ kind: "impale", t, actor, by: "<shooter>" | from: [x, y, z], item, zone, side, pin, wall,
+  //   back, flight }`
+  //   item  "arrow" | "bolt" | "spear" | "javelin" | "stake" | "rebar" | "pitchfork" (how fast it flies, how it looks)
+  //   zone  "head" (default) | "torso" | "leg" (`side: "L" | "R"`)           t = when it goes in (it is let fly `flight` before)
+  //   pin   "wall": thrown back onto the wall behind it (`wall: [x, z]` = a point of the wall's face, else `back` metres,
+  //         default 0.7) and held there — through the head it hangs dead, through the body it struggles on, alive
+  //         "ground": one that lies on the ground is pinned to it — through the head dead, else stuck there, clawing
+  //         "none" (default): the shaft stays in — the head: a kill; the body: a jolt, it walks on; a leg: down, it crawls
+  //   (only the head kills the dead; the living are never pinned: they fall as from a round)
+  const SHAFT_SPEED = { arrow: 48, bolt: 60, spear: 17, javelin: 20, stake: 30, rebar: 40, pitchfork: 15 };
+  for (const c of contacts.filter((x) => x.kind === "impale")) {
+    if (!motions[c.actor] || typeof c.t !== "number") continue;
+    const id = c.actor, t = c.t, V = motions[id], zombie = zombieOf(id), DV = dimsOf(id, cast.get(id) || {});
+    const tr = lite(id), r = rootAt(tr, t), item = SHAFT_SPEED[c.item] ? c.item : "arrow", zone = c.zone ?? "head";
+    // where it comes from: the shooter's chest, a point, or (neither) 6 m in front of the body
+    let from = Array.isArray(c.from) ? (c.from.length >= 3 ? [...c.from] : [c.from[0], 1.3, c.from[1]]) : null;
+    if (!from && c.by && motions[c.by]) {
+      const b = rootAt(lite(c.by), t), bs = dimsOf(c.by, cast.get(c.by) || {}).scale, fy = Math.atan2(r.x - b.x, r.z - b.z);
+      from = [b.x + Math.sin(fy) * 0.45, (b.y || 0) + 1.25 * bs, b.z + Math.cos(fy) * 0.45];
+    }
+    from ??= [r.x + Math.sin(r.yaw) * 6, (r.y || 0) + 1.3, r.z + Math.cos(r.yaw) * 6];
+    const dx = r.x - from[0], dz = r.z - from[2], dl = Math.hypot(dx, dz) || 1, D = [dx / dl, dz / dl];
+    const J = worldJoints(tr, evalTrack(tr, t, { noReach: true, noBite: true }));
+    const lying = (J.pelvisP.y - (r.y || 0)) / DV.scale < 0.3;
+    let pin = zombie ? c.pin ?? (lying ? "ground" : "none") : "none";
+    if ((pin === "ground" && !lying) || (pin === "wall" && (lying || zone === "leg"))) pin = "none";
+    const before = V.segs.filter((s) => s.t0 <= t).sort((a, b) => a.t0 - b.t0).pop();
+    const fromXZ = { x: from[0], z: from[2] };
+    const face = Math.atan2(-D[0], -D[1]); // (it faces where the shaft came from)
+    const stand = (off) => (Array.isArray(c.wall) ? [c.wall[0] - D[0] * off * DV.scale, c.wall[1] - D[1] * off * DV.scale] : [r.x + D[0] * (c.back ?? 0.7), r.z + D[1] * (c.back ?? 0.7)]);
+    const endHolds = () => { for (const x of contacts) if (x.by === id && (x.kind === "bite" || x.kind === "hold") && (x.t1 == null || x.t1 > t)) x.t1 = t + 0.04; };
+    if (zombie && zone === "head" && pin === "wall") {
+      V.segs = [...V.segs.filter((s) => s.t0 < t - 1e-6), { t0: t, clip: "z_pin_wall_head", to: stand(0.34), fade: 0.05, impact: true },
+        { t0: t + 0.9, clip: "z_pinned_head", yaw: face, fade: 0.2 }];
+      endHolds();
+    } else if (zombie && zone !== "head" && pin === "wall") {
+      V.segs = [...V.segs.filter((s) => s.t0 < t - 1e-6), { t0: t, clip: "z_pin_wall_body", to: stand(0.3), fade: 0.05, impact: true },
+        { t0: t + 0.55, clip: "z_pinned", yaw: face, fade: 0.15 }];
+      endHolds();
+    } else if (zombie && zone !== "head" && pin === "ground") {
+      // (stuck to the ground: whatever it was going to do is over — face down it claws where it lies, on its back it lies)
+      const faceDown = new V3(0, 0, 1).applyQuaternion(J._F.pelvisQ).y < -0.3;
+      V.segs = V.segs.filter((s) => s.t0 < t - 1e-6);
+      // (face down it claws at the ground; else it goes on with what it did, in place)
+      V.segs.push(faceDown || !before ? { t0: t + 0.05, clip: "z_floor_claw", fade: 0.25 } : { t0: t + 0.05, clip: before.clip?.name ?? before.clip, fade: 0.25 });
+      add(id, "hits", { t, from: [from[0], from[2]], strength: 0.6 });
+    } else if (zombie && zone === "torso") {
+      add(id, "hits", { t, from: [from[0], from[2]], strength: 0.9 }); // (a jolt: it walks on with it in)
+    } else {
+      // the head (a kill), a leg (down, it crawls on), the living: the fall of a round
+      goDown(id, t, { cause: "shot", zone, from: fromXZ, kill: zone === "head" && (zombie || c.kill !== false), before });
+    }
+    const flight = c.flight ?? Math.hypot(dx, dz, ((r.y || 0) + 1) - from[1]) / SHAFT_SPEED[item];
+    add(id, "impales", { t, launch: t - flight, from, item, zone, side: c.side === "L" ? "L" : "R", pin, arc: c.arc ?? (/spear|javelin|pitchfork/.test(item) ? 0.06 : 0) });
   }
   // a time may hang on a blow: `"@<id of an attack>+0.1"` = that long after it lands (a bite that follows a pounce)
   const landed = {};
@@ -3052,7 +3179,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     return landed[m[1]] + Number(m[2] || 0);
   };
   for (const c of contacts) {
-    if (c.kind === "attack" || c.kind === "fall") continue;
+    if (c.kind === "attack" || c.kind === "fall" || c.kind === "impale" || c.kind === "shock") continue;
     for (const k of ["t", "t0", "t1", "handsFrom", "handsUntil", "release"]) if (typeof c[k] === "string") c[k] = when(c[k]);
     const target = { actor: c.on, point: c.point, offset: c.offset, frame: c.frame };
     if (c.kind === "bite") {
@@ -3142,6 +3269,9 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
   }
   // who burns (explosions / `burn` contacts): read by fx-scene.js — flames on the body, charring, smoulder
   for (const [id, x] of Object.entries(extra)) if (x.burns.length && tracks.get(id)) tracks.get(id).burns = x.burns;
+  for (const [id, x] of Object.entries(extra)) if (x.flats.length && tracks.get(id)) tracks.get(id).flats = x.flats; // (squash.js)
+  for (const [id, x] of Object.entries(extra)) if (x.impales.length && tracks.get(id)) tracks.get(id).impales = x.impales; // (impale.js)
+  for (const [id, x] of Object.entries(extra)) if (x.shocks.length && tracks.get(id)) tracks.get(id).shocks = x.shocks; // (shock.js, fx-scene.js)
   tracks.fight = fightLog; // (system pass: the expanded blows, for pipeline/h3/fight-check.mjs)
   return tracks;
 }

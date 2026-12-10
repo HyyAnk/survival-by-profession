@@ -1,3 +1,4 @@
+import { BLAST_TYPES } from "./blast-types.js";
 import * as THREE from "../vendor/three.module.js";
 import { makeRng } from "./materials.js";
 import { paceSpeed } from "./pace.js";
@@ -446,8 +447,10 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       if (t >= te && t < te + dt) {
         const ax = ex.at[0], az = ex.at.length >= 3 ? ex.at[2] : ex.at[1];
         const S = ex.size ?? 1, zc = ex.zones || {};
-        const r1 = zc.r ?? 2.6 * Math.sqrt(S);
-        const r2 = zc.r2 ?? 4.6 * Math.sqrt(S);
+        // (the kind of blast — blast-types.js — scales the crowd's zones like the actors'; generic = as before)
+        const BT = BLAST_TYPES[ex.type] || BLAST_TYPES.generic, burnOn = (zc.burn ?? BT.burn) !== false;
+        const r1 = zc.r ?? BT.r * Math.sqrt(S);
+        const r2 = zc.r2 ?? 4.6 * (BT.r2 / 5.5) * Math.sqrt(S);
         for (let i = 0; i < N; i++) {
           const s = st[i], m = members[i];
           if (s.killAt != null && t >= s.killAt) continue;
@@ -459,7 +462,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
             const sp = clamp(4.2 - d * 0.7, 1.8, 4.5) * Math.pow(S, 0.25);
             s.throwVel = [(dx / (d || 1e-4)) * sp, (dz / (d || 1e-4)) * sp];
             s.throwT0 = t;
-            if (!m.fireproof && zc.burn !== false) s.burnAt = t;
+            if (!m.fireproof && burnOn) s.burnAt = t;
           } else if (d < r2 && s.fallAt == null) {
             s.fallAt = t;
             s.getupAt = t + 2.2 + m.seed * 1.1;

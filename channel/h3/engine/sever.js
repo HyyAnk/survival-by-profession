@@ -20,7 +20,7 @@ const CUTS = {
   head: { neck: ["head", null] },
 };
 const G = 9.81;
-const _v = new THREE.Vector3(), _m = new THREE.Matrix4();
+const _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _sq = new THREE.Matrix4(), _sS = new THREE.Matrix4(), _sT = new THREE.Matrix4();
 
 function shown(o, stop) {
   for (let p = o; p && p !== stop; p = p.parent) if (!p.visible) return false;
@@ -164,22 +164,28 @@ export function createSevers(scene, figures, tracks, excludeFromOutline = []) {
       az = Math.cos(a);
       len = 1;
     }
-    const jit = (h(2) - 0.5) * 0.9, ca = Math.cos(jit), sa = Math.sin(jit);
+    // (`burst`: blown apart in an explosion's core — every part, spread wide, thrown hard and high)
+    const bu = !!ev.burst;
+    const jit = (h(2) - 0.5) * (bu ? 2.6 : 0.9), ca = Math.cos(jit), sa = Math.sin(jit);
     const dir = new THREE.Vector3((ax * ca + az * sa) / len, 0, (-ax * sa + az * ca) / len);
-    const vh = 2.4 + 1.6 * h(3), vy = 2.6 + 1.2 * h(4), hr = r + 0.01, y0 = Math.max(c0.y, hr);
+    // (`squash`, squash.js: pressed out from under what crushed it — a low skid along the ground, not a flight)
+    const sq = !!ev.squash;
+    const vh = sq ? 1.0 + 0.9 * h(3) : bu ? 3.4 + 2.6 * h(3) : 2.4 + 1.6 * h(3), vy = sq ? 0.5 + 0.4 * h(4) : bu ? 3.8 + 2.4 * h(4) + (ev.part === "head" ? 1.2 : 0) : 2.6 + 1.2 * h(4), hr = r + 0.01, y0 = sq ? hr : Math.max(c0.y, hr); // (squash: it starts on the ground, out from under)
     const t1 = (vy + Math.sqrt(vy * vy + 2 * G * (y0 - hr))) / G;
     const vyb = -(vy - G * t1) * 0.32, vhb = vh * 0.5, t2 = (2 * vyb) / G, v3 = vhb * 0.5, t3 = 0.3;
     // the tumble: about the level axis across its flight, top first, ending with the piece lying flat
     const n = new THREE.Vector3(dir.z, 0, -dir.x);
     const L0 = far.clone().sub(joint).normalize();
     const pa = L0.dot(dir), py = L0.y;
-    const om = 8 + 5 * h(5), te = t1 + t2 + 0.15, natural = om * (t1 + 0.45 * t2);
+    const om = sq ? 3 + 2 * h(5) : bu ? 11 + 6 * h(5) : 8 + 5 * h(5), te = t1 + t2 + 0.15, natural = om * (t1 + 0.45 * t2);
     const flat = Math.hypot(pa, py) < 0.05 ? natural : Math.atan2(py, pa);
     const thEnd = flat + Math.PI * Math.round((natural - flat) / Math.PI);
     const pw = Math.max(1, (om * te) / Math.max(0.5, thEnd));
     // the puff of dust where it comes off
+    // (squash: no puff — a sphere of dust reads as a ball next to a flat body; the fall's dust ring / the collapse's dust
+    //  are drawn by fx-scene.js)
     const puffs = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < (sq ? 0 : 5); i++) {
       const m = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color: 0xe6eae8, transparent: true, opacity: 0, depthWrite: false }));
       m.visible = false;
       const a = h(10 + i) * Math.PI * 2;
@@ -227,7 +233,13 @@ export function createSevers(scene, figures, tracks, excludeFromOutline = []) {
         p.set(s.c0.x + s.dir.x * d, y, s.c0.z + s.dir.z * d);
         const th = s.thEnd * (1 - Math.pow(1 - clamp(tau / s.te, 0, 1), s.pw));
         q.setFromAxisAngle(s.n, th);
-        s.group.matrix.compose(p, q, one);
+        if (s.ev.squash) {
+          // (pressed flat like the body: along the world's up, toward the ground — T · S(world) · R)
+          const k = 1 - (1 - (s.ev.k ?? 0.18)) * clamp(tau / 0.12, 0, 1), w = 1 + 0.2 * (1 - k);
+          p.y -= s.hr * (1 - k);
+          _sq.makeRotationFromQuaternion(q).premultiply(_sS.makeScale(w, k, w)).premultiply(_sT.makeTranslation(p.x, p.y, p.z));
+          s.group.matrix.copy(_sq);
+        } else s.group.matrix.compose(p, q, one);
         s.group.matrixWorldNeedsUpdate = true;
       }
     },

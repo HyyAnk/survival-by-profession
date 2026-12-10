@@ -51,6 +51,9 @@ import { dimsFromFig } from "./motion-ik.js";
 import { compileSceneTracks, compileTrack, evalTrack, applyTrackResult, rootAt, firstEvent } from "./motion-track.js";
 import { attachLongGun, attachMelee, attachExtinguisher, attachHoseNozzle, applyProps } from "./motion-props.js";
 import { createSevers } from "./sever.js";
+import { createSquash } from "./squash.js";
+import { createImpales } from "./impale.js";
+import { createShocks } from "./shock.js";
 import { createVehicle, applyVehicle } from "./motion-vehicle.js";
 import { createBikeDecor } from "./bike-decor.js";
 import { createPairProps } from "./props-pair.js"; // (wave 4: a stretcher / crate / beam carried by two — scene.pairProps)
@@ -273,6 +276,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       // W6: the land round the scene origin is levelled (stage r0, eased out to r1) and sits at y = 0; the city rises and falls round it
       stage: { at: [ox, oz], r0: world.city.stage?.r0 ?? 60, r1: world.city.stage?.r1 ?? 160 },
       massGlow: !!world.sky && disasterCfg?.blackout !== true,   // sky.js lights the stand-ins' windows at night (suppressed under full blackout)
+      terrainShade: world.city.terrainShade === false ? false : (world.city.shade || true),   // land shadows at any hour + rock (owner 2026-12-10)
       look: world.city.look ?? "painted",   // the painted ground + tree crowns (owner 2026-12-10, docs/world-ground.md "Painted look"); "flat" = the old look
       disaster: world.city.disaster || null,
       ...(world.city.horizon !== undefined ? { horizon: world.city.horizon } : {}) });
@@ -386,6 +390,12 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   }
   // limbs a heavy round takes off (ballistics.js -> track.severs): null when no track has one — nothing is built
   const severs = createSevers(scene, figures, motionTracks, excludeFromOutline);
+  // bodies pressed flat (squash.js -> track.flats: crushed by a collapse / run over): null when none is
+  const squash = createSquash(figures, motionTracks);
+  // shafts that go in and stay (impale.js -> track.impales: arrows, spears, stakes …): null when none is
+  const impales = await createImpales({ scene, figures, tracks: motionTracks, toonGrad });
+  // electric arcs on a body (shock.js -> track.shocks): null when nobody is electrocuted
+  const shocks = createShocks(scene, figures, motionTracks);
   // things two people carry (props-pair.js, opt-in: scene.pairProps), placed each frame from the bearers' hands — none = nothing built
   const pairProps = createPairProps(THREE, scene, sceneSpec.pairProps, motionTracks);
   // Crowd Engine (crowd-sim.js + crowd.js, opt-in: scene.crowds): LOD0 pooled rig3 + LOD1 instanced zombies, door push, mass burn
@@ -1044,6 +1054,9 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
 
     evaluateAllActors(t);
     severs?.apply(t);
+    squash?.apply(t);
+    impales?.apply(t);
+    shocks?.apply(t);
     pairProps?.apply(t);
     if (itemsApi) for (const fig of figures.values()) itemsApi.updateHeld(fig);
 

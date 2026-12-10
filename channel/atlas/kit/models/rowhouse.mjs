@@ -17,8 +17,11 @@ export const meta = {
     d: { min: 12, max: 16, step: 2 },          // lot depth (Z): 2.8 m stoop strip + the house + 1.5 m back stoop
     floors: { min: 2, max: 3 },
     corner: { bool: true },                    // true = end of the terrace, the +X side faces a street
+    corner_l: { bool: true },                  // true = end of the terrace, the -X side faces a street
+    open_r: { bool: true },                    // true = the +X side is exposed to an alley/yard
+    open_l: { bool: true },                    // true = the -X side is exposed to an alley/yard
   },
-  defaults: { w: 6, d: 14, floors: 3, corner: false, seed: 1 },
+  defaults: { w: 6, d: 14, floors: 3, corner: false, corner_l: false, open_r: false, open_l: false, seed: 1 },
   anchors: ['entrance', 'back_door'],
   signs: [],
   samples: [
@@ -37,7 +40,7 @@ const FRONT = 2.8;   // strip between the pavement and the front wall (the stoop
 const BACK = 1.5;    // strip behind the back wall (the back stoop)
 
 export function build(k, p) {
-  const { w, d, floors, corner } = p;
+  const { w, d, floors, corner, corner_l, open_r, open_l } = p;
 
   // every seeded choice first, in a fixed order, so all three LODs draw the same house
   const roof = k.pick(['flat', 'flat', 'gable', 'gable', 'mansard'], 'roof');
@@ -132,8 +135,18 @@ export function build(k, p) {
     k.wedge([doorX + dir * (0.75 + run / 2), 0, zb - 0.5], [run, raise - RISE, 1.0], 'concrete', { lod: 1, name: 'back ramp', high: dir > 0 ? '-x' : '+x' });
   }
 
-  // 5. the street side of a corner house
-  if (corner) k.windows(body, '+x', { cols: Math.max(2, Math.round(D / 3.2)), rows: floors, w: 1.2, h: 1.6, y0: 0.95, dy: FH, margin: 0.9 });
+  // 5. the street or exposed sides of an end-of-terrace house
+  for (const s of ['+x', '-x']) {
+    const isCorner = s === '+x' ? corner : corner_l, isOpen = s === '+x' ? open_r : open_l;
+    if (isCorner) {
+      k.windows(body, s, { cols: Math.max(2, Math.round(D / 3.2)), rows: floors, w: 1.2, h: 1.6, y0: 0.95, dy: FH, margin: 0.9 });
+    } else if (isOpen) {
+      k.windows(body, s, { cols: 2, rows: floors, w: 0.9, h: 1.3, y0: 1.05, dy: FH, margin: 1.5, frame: k.lod === 0 ? 'trim' : null });
+    }
+    if (isCorner || isOpen) {
+      k.panel(body, s, { x: 0, y: 0.04, w: D - 0.6, h: 0.18 }, 'trim', { proud: 0.05, flat: true, lod: 1 });
+    }
+  }
 
   // 6. roof detail: a chimney on the party wall, a hatch on a flat roof
   const chX = -side * (w / 2 - 0.45);

@@ -115,6 +115,26 @@
         "4324"
       ],
       "port": 4324
+    },
+    {
+      "name": "anim-dashboard",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "pipeline/h3/anim-dashboard.mjs",
+        "--port",
+        "4330"
+      ],
+      "port": 4330
+    },
+    {
+      "name": "the-gioi-test",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "pipeline/atlas/world-view.mjs",
+        "--port",
+        "4325"
+      ],
+      "port": 4325
     }
   ]
 }

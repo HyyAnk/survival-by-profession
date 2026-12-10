@@ -21,9 +21,12 @@ export const meta = {
     floors: { min: 1, max: 6 },             // 1 = a single-storey shop, 6 = a tall corner block
     tenant: { any: 'serves' },                 // one of meta.serves
     corner: { bool: true },                    // true = the +X side also faces a street
+    corner_l: { bool: true },                  // true = the -X side also faces a street
+    open_r: { bool: true },                    // true = the +X side is exposed (alley, parking, yard)
+    open_l: { bool: true },                    // true = the -X side is exposed
   },
   // city (ALD IRV SLT BEL KES THW) is passed by the generator: it weights the styles. Without it every style is equal.
-  defaults: { w: 12, d: 14, floors: 3, tenant: 'cafe', corner: false, seed: 1 },
+  defaults: { w: 12, d: 14, floors: 3, tenant: 'cafe', corner: false, corner_l: false, open_r: false, open_l: false, seed: 1 },
   anchors: ['entrance', 'back_door'],
   signs: ['name'],                             // sign slots that MAY appear (most seeds have none)
   // what model-check builds and what the preview sheet shows (first = the hero picture)
@@ -68,7 +71,7 @@ const FEATURES = {                                       // three compositions p
 };
 
 export function build(k, p) {
-  const { w, d, floors, tenant, corner, city } = p, closed = CLOSED.has(tenant);
+  const { w, d, floors, tenant, corner, corner_l, open_r, open_l, city } = p, closed = CLOSED.has(tenant);
 
   // ---- 0. every seeded choice first, in a fixed order: the same building at every LOD ----
   const mix = CITY_MIX[city];
@@ -131,9 +134,55 @@ export function build(k, p) {
     }
     if (back && v.ups > 0 && k.lod === 0) k.box([v.cx, GF, d / 2 - 0.12], [v.w - 0.2, 0.9, 0.06], 'metal_dark', { lod: 0, solid: false, name: 'terrace rail' });
     if (v.ups > 0) facade(v, storeys, upH, front, rf);
-    for (const st of storeys) {                           // the back, and the second street of a corner
+    for (const st of storeys) {                           // the back, side walls, and wing terrace side
       k.windows(st.box, '-z', { cols: Math.max(1, Math.round(v.w / 3.6)), rows: st.rows, w: 1.0, h: 1.3, y0: 1.1, dy: FH, frame: null });
-      if (corner && last) k.windows(st.box, '+x', { cols: Math.max(2, Math.round(d / S.per)), rows: st.rows, w: S.w, h: S.h, y0: S.y0, dy: FH });
+      const topOnly = !v.main ? false : (massing === 'wing left' || massing === 'wing right') && st === storeys[storeys.length - 1];
+      if (topOnly) {
+        const innerS = massing === 'wing left' ? '-x' : '+x';
+        k.windows(st.box, innerS, { cols: Math.max(1, Math.round((vd - 3) / 4.2)), rows: 1, w: 1.0, h: 1.25, y0: (st.rows - 1) * FH + 1.06, dy: FH, margin: 1.6, frame: k.lod === 0 ? 'trim' : null });
+      }
+      for (const s of ['+x', '-x']) {
+        const isOuter = vols.length === 1 || (s === '-x' && (massing === 'wing left' ? !v.main : v.main)) || (s === '+x' && (massing === 'wing right' ? !v.main : v.main));
+        if (!isOuter) continue;
+        const isCorner = s === '+x' ? corner : corner_l, isOpen = s === '+x' ? open_r : open_l;
+        const mSide = massing === 'turret' ? 2.2 : 1.1;
+        if (isCorner) {
+          if (F.ribbon) {
+            for (let r = 0; r < st.rows; r++) k.panel(st.box, s, { x: 0, y: r * FH + 1.0, w: vd - 2.0, h: 1.4 }, 'glass', { proud: 0.06, flat: k.lod >= 1 });
+          } else {
+            k.windows(st.box, s, { cols: Math.max(2, Math.round((vd - mSide) / S.per)), rows: st.rows, w: S.w, h: S.h, y0: S.y0, dy: FH, margin: mSide, frame: k.lod === 0 && F.frame !== false ? 'trim' : null });
+          }
+        } else if (isOpen) {
+          k.windows(st.box, s, { cols: Math.max(1, Math.min(3, Math.round((vd - mSide - 1.2) / 4.2))), rows: st.rows, w: 0.95, h: 1.35, y0: 1.0, dy: FH, margin: Math.max(1.6, mSide), frame: k.lod === 0 && F.frame !== false ? 'trim' : null });
+        }
+      }
+    }
+    if (v.ups > 0) {
+      const low = storeys[0].box, lowH = storeys[0].rows * FH;
+      for (const s of ['+x', '-x']) {
+        const isOuter = vols.length === 1 || (s === '-x' && (massing === 'wing left' ? !v.main : v.main)) || (s === '+x' && (massing === 'wing right' ? !v.main : v.main));
+        if (!isOuter) continue;
+        const isCorner = s === '+x' ? corner : corner_l, isOpen = s === '+x' ? open_r : open_l;
+        const frontOff = massing === 'turret' ? 2.0 : 0.45, backOff = 0.45;
+        const spanW = vd - frontOff - backOff - 0.5, cxS = s === '+x' ? -(frontOff - backOff) / 2 : (frontOff - backOff) / 2;
+        if (vd >= 8 && lowH >= 2.6) {
+          const pSlot = F.pil === 'piers' ? 'wall_c' : (F.pil === 'fins' || F.timber) ? 'trim' : 'wall_b';
+          const fEnd = s === '+x' ? vd / 2 - frontOff : -(vd / 2 - frontOff), bEnd = s === '+x' ? -(vd / 2 - backOff) : vd / 2 - backOff;
+          k.panel(low, s, { x: fEnd, y: 0.18, w: 0.42, h: lowH - 0.34 }, pSlot, { proud: 0.06, flat: true, lod: 1 });
+          k.panel(low, s, { x: bEnd, y: 0.18, w: 0.42, h: lowH - 0.34 }, pSlot, { proud: 0.06, flat: true, lod: 1 });
+          if (spanW >= 4) k.panel(low, s, { x: cxS, y: lowH - 0.24, w: spanW, h: 0.18 }, 'trim', { proud: 0.05, flat: true, lod: 1 });
+          if (!isCorner && !isOpen && v.ups >= 2 && spanW >= 5.5 && lowH >= 4.0) {
+            k.panel(low, s, { x: cxS, y: 0.55, w: spanW - 1.4, h: lowH - 1.1 }, 'wall_b', { proud: 0.025, flat: true, lod: 1 });
+          }
+        }
+        if ((isCorner || isOpen) && (F.bands || F.timber)) {
+          for (let r = 1; r < storeys[0].rows; r++) k.panel(low, s, { x: cxS, y: r * FH - 0.09, w: spanW, h: 0.16 }, 'trim', { proud: 0.075, flat: true, lod: 1 });
+        }
+        if (isOpen && !isCorner && k.lod === 0 && !jut) {
+          const px = v.cx + (s === '+x' ? v.w / 2 + 0.07 : -(v.w / 2 + 0.07));
+          k.box([px, GF + 0.14, zc - vd / 2 + 0.7], [0.12, upH - 0.3, 0.12], 'metal_dark', { lod: 0, solid: false, name: 'side downpipe' });
+        }
+      }
     }
     shopfront(v, base, last);
     if (v.main) {
@@ -293,7 +342,29 @@ export function build(k, p) {
       if (shade === 'awning' && shop !== 'closed') k.wedge([v.cx + sx, glassTop - 0.05, d / 2 + 0.65], [sw + 0.3, 0.36, 1.3], 'awning', { lod: 1 });
       if (shade === 'canopy') k.box([v.cx + sx, glassTop + 0.02, d / 2 + 0.55], [sw + 0.3, 0.14, 1.1], 'metal_dark', { lod: 1, solid: false, name: 'canopy' });
     }
-    if (corner && last) k.panel(base, '+x', { x: 0, y: 0.55, w: d - 3, h: glassTop - 0.55 }, closed ? 'glass_dark' : 'glass_shop', { proud: 0.06, flat: k.lod >= 1 });
+    for (const s of ['+x', '-x']) {
+      const isOuter = vols.length === 1 || (s === '-x' && (massing === 'wing left' ? !v.main : v.main)) || (s === '+x' && (massing === 'wing right' ? !v.main : v.main));
+      if (!isOuter) continue;
+      const isCorner = s === '+x' ? corner : corner_l, isOpen = s === '+x' ? open_r : open_l;
+      const sxSide = s === '+x' ? 1 : -1;
+      if (isCorner) {
+        const sw = d - 3;
+        if (k.lod === 0) k.panel(base, s, { x: 0, y: 0.45, w: sw + 0.2, h: glassTop - 0.35 }, 'trim', { proud: 0.03, lod: 0 });
+        k.panel(base, s, { x: 0, y: 0.55, w: sw, h: glassTop - 0.55 }, closed ? 'glass_dark' : 'glass_shop', { proud: 0.06, flat: k.lod >= 1 });
+        const m = Math.round(sw / 2.6);
+        if (k.lod === 0) for (let i = 1; i < m; i++) k.panel(base, s, { x: -sw / 2 + i * (sw / m), y: 0.5, w: 0.09, h: glassTop - 0.45 }, 'trim', { proud: 0.085, lod: 0 });
+        if (shade === 'awning' && shop !== 'closed') k.wedge([v.cx + sxSide * (v.w / 2 + 0.6), glassTop - 0.05, 0], [1.2, 0.36, sw + 0.3], 'awning', { high: s === '+x' ? '-x' : '+x', lod: 1 });
+        else if (shade === 'canopy') k.box([v.cx + sxSide * (v.w / 2 + 0.52), glassTop + 0.02, 0], [1.04, 0.14, sw + 0.3], 'metal_dark', { lod: 1, solid: false, name: 'side canopy' });
+      } else if (isOpen) {
+        const backOff = sxSide * (-(d / 2 - 2.1));
+        k.panel(base, s, { x: backOff, y: 0, w: 0.95, h: 2.15 }, 'door', { proud: 0.05, flat: k.lod >= 1 });
+        if (k.lod === 0) k.panel(base, s, { x: backOff + sxSide * 0.95, y: 1.15, w: 0.42, h: 0.62 }, 'metal_dark', { proud: 0.07, lod: 0, flat: true });
+        for (const wx of [sxSide * (d / 2 - 2.6), sxSide * 0.5]) {
+          k.panel(base, s, { x: wx, y: GF - 1.65, w: 1.3, h: 0.9 }, 'trim', { proud: 0.03, lod: 0, flat: true });
+          k.panel(base, s, { x: wx, y: GF - 1.6, w: 1.15, h: 0.8 }, 'glass_dark', { proud: 0.06, flat: true });
+        }
+      }
+    }
     if (!v.main) return;
     // the sign: mostly NOT a name
     const big = segs.reduce((m, s) => (s[1] - s[0] > m[1] - m[0] ? s : m));

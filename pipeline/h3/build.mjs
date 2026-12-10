@@ -226,6 +226,14 @@ export function stageAtlas(stageDirs, assetsDir, videoDir) {
       if (!fs.existsSync(src)) throw new Error(`world.city.layout "${world.city.layout}" not found — run: node pipeline/atlas/city-layout.mjs <CITY> --name <name>`);
       ensureDir(path.join(assetsDir, "city"));
       fs.copyFileSync(src, path.join(assetsDir, "city", `${world.city.layout}.json`));
+      // terrain shade (owner approved 2026-12-10, docs/world-ground.md "Terrain shade"): baked once per layout (re-baked when
+      // the layout / terrain changed), staged next to the layout as <layout>.shade.{json,bin}
+      if (world.city.terrainShade !== false && readJson(src).terrain) {
+        const r = spawnSync(process.execPath, [path.join(ROOT, "pipeline", "atlas", "terrain-shade-build.mjs"), world.city.layout, "--stale"], { encoding: "utf8" });
+        if (r.status !== 0) throw new Error(`terrain shade bake failed for ${world.city.layout}: ${(r.stderr || r.stdout || "").slice(-400)}`);
+        const shade = path.join(ROOT, "channel", "atlas", "build", "terrain", "shade", world.city.layout);
+        for (const ext of ["json", "bin"]) fs.copyFileSync(`${shade}.${ext}`, path.join(assetsDir, "city", `${world.city.layout}.shade.${ext}`));
+      }
     }
     if (world.city?.layout || usesItems) needKit = true;
   }

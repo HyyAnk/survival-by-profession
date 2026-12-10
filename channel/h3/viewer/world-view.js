@@ -56,7 +56,11 @@ const noInk = [];
 const composer = createOutlineComposer(renderer, scene, camera, { excludeFromOutline: noInk, inkStrength: 1 });
 const toonGrad = makeToonGradient();
 applyCityAtmosphere(scene, camera, layout.terrain ? { near: 1200, far: 16000 } : { near: 330, far: 1450 });
-const city = createCity({ layout, kit, toonGrad, noInk, look: state.look });   // painted ground + trees (approved 2026-12-10, docs/world-ground.md "Painted look")
+// the baked terrain shade (pipeline/atlas/terrain-shade-build.mjs); missing → the horizon is baked at load, no fine normals
+const shadeFile = q.get("tshade") === "0" || !layout.terrain ? null : await (async () => {
+  try { const base = `../../atlas/build/terrain/shade/${NAME}`, [m, b] = await Promise.all([fetch(`${base}.json`), fetch(`${base}.bin`)]); return m.ok && b.ok ? { meta: await m.json(), bytes: new Uint8Array(await b.arrayBuffer()) } : true; } catch { return true; }
+})();
+const city = createCity({ layout, kit, toonGrad, noInk, look: state.look, terrainShade: shadeFile ?? false });   // terrain shade (owner approved 2026-12-10, terrain-shade.js): land shadows at any hour + rock on steep faces; tshade=0 = off   // painted ground + trees (approved 2026-12-10, docs/world-ground.md "Painted look")
 scene.add(city.group);
 city.prepare();
 const loadMs = Math.round(performance.now() - t0);
@@ -167,6 +171,13 @@ function stepFly(dt) {   // WASD slides the orbit across the ground, faster the 
   fly.update();
   const floor = ground(camera.position.x, camera.position.z) + 1.5;   // never under the ground
   if (camera.position.y < floor) camera.position.y = floor;
+  fitNear(camera.position.y - floor + 1.5);
+}
+// depth precision: near 0.3 m against a far plane of 1.6–17.6 km leaves cm-thin layers (road, kerb, pavement, roof caps)
+// fighting from a few hundred metres up — the near plane follows the camera's height above the ground (2 %, 0.3–40 m)
+function fitNear(h) {
+  const n = Math.min(40, Math.max(0.3, h * 0.02));
+  if (Math.abs(n - camera.near) > camera.near * 0.05) { camera.near = n; camera.updateProjectionMatrix(); }
 }
 
 // ---------- picking (double-click to fly to a point; pins) ----------
@@ -366,6 +377,7 @@ function setHour(h) { state.hour = clampHour(h); $("hour").value = state.hour; $
 $("hour").oninput = () => setHour(+$("hour").value);
 $("weather").onchange = () => { state.weather = $("weather").value; canvas.focus(); };
 $("ink").onchange = () => { state.ink = $("ink").checked; };
+if ($("tshade")) { const S = city.terrainShade; $("tshade").checked = !!S && S.uniforms.uTsOn.value > 0; $("tshade").disabled = !S; $("tshade").onchange = () => { if (S) S.uniforms.uTsOn.value = $("tshade").checked ? 1 : 0; }; }
 if ($("look")) { $("look").checked = state.look === "painted"; $("look").onchange = () => { const u = new URLSearchParams(location.search); if ($("look").checked) u.delete("look"); else u.set("look", "flat"); location.search = u.toString(); }; }
 setHour(state.hour);
 

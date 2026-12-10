@@ -384,7 +384,7 @@ export function crushList(fxList, ids, rootOf, skip = () => false) {
   const out = [];
   for (const e of fxList || []) {
     if (!e || !COLLAPSE_KINDS.includes(e.kind) || e.crush === false) continue;
-    const plan = planCollapse(e), hit = new Set();
+    const plan = planCollapse(e), hit = new Set(), under = new Set();
     // (rootOf is dear: only the bodies near the footprint — the pieces' reach at the start and the end, plus a margin —
     //  at the start, middle or end of the fall are sampled frame by frame)
     const box = [Infinity, Infinity, -Infinity, -Infinity], P = new THREE.Vector3(), Q = new THREE.Quaternion();
@@ -401,6 +401,7 @@ export function crushList(fxList, ids, rootOf, skip = () => false) {
         const r = rootOf(id, t);
         if (!r) continue;
         const y = overheadAt(plan, r.x, r.z, t) - (r.y || 0);
+        if (y < 4.5) under.add(id); // (it stands under the thing as it goes)
         if (y < 1.9) {
           hit.add(id);
           const c = plan.F.O;
@@ -408,6 +409,8 @@ export function crushList(fxList, ids, rootOf, skip = () => false) {
         }
       }
     }
+    // (the ones it comes down beside: they react too, and live — `near: true`, no kill)
+    for (const id of under) if (!hit.has(id)) { const c = plan.F.O; out.push({ t: plan.t1, actor: id, from: [c.x, c.z], kind: e.kind, start: e.t ?? 0, near: true }); }
   }
   return out;
 }
@@ -449,6 +452,7 @@ export function createCollapses({ scene, noInk, pools, deb, prefabCtx = null, wi
   const goodsMat = new Map();
   function shelfOf(p, pi) {
     const g = new THREE.Group(), [sx, sy, sz] = p.size, frame = matOf(p.color, null, p.size);
+    const strip = matOf("#e8c23a", null, p.size);
     const board = matOf("#" + new THREE.Color(p.color).multiplyScalar(1.25).getHexString(), null, p.size);
     const box = (mat, x0, x1, y0, y1, z0, z1) => {
       const m = new THREE.Mesh(geo, mat);
@@ -457,30 +461,49 @@ export function createCollapses({ scene, noInk, pools, deb, prefabCtx = null, wi
       m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
       g.add(m);
     };
+    const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 10);
+    const cyl = (mat, x, y0, y1, z, r) => {
+      const m = new THREE.Mesh(cylGeo, mat);
+      m.position.set(x / sx, (y0 + y1) / 2 / sy - 0.5, z / sz);
+      m.scale.set(r / sx, (y1 - y0) / sy, r / sz);
+      m.castShadow = true; m.frustumCulled = false;
+      g.add(m);
+    };
     const bt = 0.03, et = 0.035, ins = sz / 2 - et;
     box(frame, -0.02, 0.02, 0.12, sy - 0.05, -ins, ins); // back panel (between the plinth and the cap: no shared faces)
-    for (const s of [-1, 1]) box(frame, -sx / 2, sx / 2, 0, sy, s > 0 ? ins : -sz / 2, s > 0 ? sz / 2 : -ins); // end panels
-    box(frame, -sx / 2, sx / 2, 0, 0.12, -ins, ins); // plinth
+    for (const s of [-1, 1]) box(frame, -0.05, 0.05, 0, sy, s > 0 ? ins : -sz / 2, s > 0 ? sz / 2 : -ins); // end uprights (open ends: a shop gondola, not a bookcase)
+    box(frame, -sx / 2 + 0.02, sx / 2 - 0.02, 0, 0.12, -ins, ins); // plinth
     for (const s of [-1, 1]) {
       const xa = s > 0 ? 0.02 : -sx / 2, xb = s > 0 ? sx / 2 : -0.02;
       [0.12, 0.6, 1.08, 1.56].filter((y) => y + 0.3 < sy).forEach((y, k) => {
-        if (k > 0) box(board, xa, xb, y - bt, y, -ins, ins);
+        if (k > 0) {
+          box(board, xa, xb, y - bt, y, -ins, ins);
+          // the price strip along its front edge (proud of the board by 12 mm: no shared face)
+          box(strip, s > 0 ? xb : xa - 0.012, s > 0 ? xb + 0.012 : xa, y - 0.05, y + 0.012, -ins, ins);
+        }
         // the goods on it: a row of boxes and tins
-        let z = -ins + 0.02, j = 0;
-        while (z < ins - 0.08) {
-          const r = hash(pi * 31.7 + k * 7.3 + j * 1.91 + (s > 0 ? 0.5 : 0)), w = 0.08 + 0.12 * r, hh = 0.12 + 0.2 * hash(r * 13.1 + j);
-          if (z + w > ins - 0.02) break;
-          if (hash(r * 5.3 + k) > 0.18) {
-            const col = GOODS[Math.floor(hash(r * 9.7 + pi) * GOODS.length)];
-            if (!goodsMat.has(col)) goodsMat.set(col, matOf(col, null, [1, 1, 1]));
-            const d = (sx / 2 - 0.02) * (0.55 + 0.35 * hash(r * 3.3));
-            box(goodsMat.get(col), s > 0 ? 0.02 : -0.02 - d, s > 0 ? 0.02 + d : -0.02, y, y + hh, z, z + w);
+        // the goods: runs of one product (the same facing repeated, one colour), a run of cartons, tins or bottles —
+        // a shop shelf, never a row of book spines
+        let z = -ins + 0.03, j = 0;
+        const dx = sx / 2 - 0.02, x0 = s > 0 ? 0.02 : -0.02 - dx, put = (col) => { if (!goodsMat.has(col)) goodsMat.set(col, matOf(col, null, [1, 1, 1])); return goodsMat.get(col); };
+        while (z < ins - 0.2) {
+          const r = hash(pi * 31.7 + k * 7.3 + j * 1.91 + (s > 0 ? 0.5 : 0)), kind = hash(r * 5.3 + k), mat = put(GOODS[Math.floor(hash(r * 9.7 + pi) * GOODS.length)]);
+          const zEnd = Math.min(ins - 0.03, z + 0.5 + 0.6 * hash(r * 2.9));
+          if (kind < 0.34) { // cartons, all the same
+            const w = 0.17, hh = 0.14 + 0.1 * hash(r * 13.1), d = dx * 0.88;
+            for (; z + w <= zEnd; z += w + 0.012) box(mat, s > 0 ? x0 : x0 + dx - d, s > 0 ? x0 + d : x0 + dx, y, y + hh, z, z + w);
+          } else if (kind < 0.72) { // tins, two deep
+            const rr = 0.042, hh = 0.12;
+            for (; z + 2 * rr <= zEnd; z += 2 * rr + 0.006) for (const f of [0.3, 0.72]) cyl(mat, (s > 0 ? 1 : -1) * (0.02 + dx * f), y, y + hh, z + rr, rr);
+          } else { // bottles, two deep
+            const rr = 0.034, hh = 0.27;
+            for (; z + 2 * rr <= zEnd; z += 2 * rr + 0.014) for (const f of [0.3, 0.72]) cyl(mat, (s > 0 ? 1 : -1) * (0.02 + dx * f), y, y + hh, z + rr, rr);
           }
-          z += w + 0.015; j++;
+          z += 0.06; j++;
         }
       });
     }
-    box(frame, -sx / 2, sx / 2, sy - 0.05, sy, -ins, ins); // top cap
+    box(frame, -0.07, 0.07, sy - 0.05, sy, -ins, ins); // top rail
     return g;
   }
 
@@ -509,7 +532,8 @@ export function createCollapses({ scene, noInk, pools, deb, prefabCtx = null, wi
     if (e.kind === "collapse" && e.mode === "span" && e.water) {
       const W = e.water === true ? {} : e.water, wy = W.y ?? 0.45;
       const geo = waterAttrs(new THREE.PlaneGeometry(W.w ?? (e.len ?? 14) + 1, W.d ?? 30, 8, 8).rotateX(-Math.PI / 2), { depth: W.depth ?? 2.5 });
-      const wm = waterMaterial({ color: W.color || "#4f7f86", toonGrad: prefabCtx?.toonGrad ?? null, deepAt: 4 });
+      const wm = waterMaterial({ color: W.color || "#3f6f78", sky: W.sky || "#6f9aa0", toonGrad: prefabCtx?.toonGrad ?? null, deepAt: 1.5 }); // (a canal: dark, little sky in it)
+      // (opaque: what lies in it is under it — a see-through sheet let the ink outlines of the drowned through)
       const wmesh = new THREE.Mesh(geo, wm);
       wmesh.position.copy(F.O).setY(wy); wmesh.quaternion.copy(F.Qy); wmesh.receiveShadow = true;
       noInk?.push(wmesh);

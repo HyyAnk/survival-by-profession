@@ -256,3 +256,24 @@ x along the bridge with 0 = the centre of the main span, one deck profile `Yg(x)
 Exports for the engine: `NAMED`, `systemLength(kind, M)`, `resolve(p)` (the effective kind / piece / water line), `MIN_CLEAR`,
 `SIDE`, `EXT`, `LIFT`. The engine places the pylon piece once at x = 0 and deck units at their `at` along the line; walk
 surfaces of neighbouring units meet flush. Stays meet the deck at 10 + 12 j m from each tower; hanger pairs every 18 m.
+
+## 12. In the engine (step 4, 2026-12-10)
+
+`channel/h3/engine/city-bridge-kit.js` turns the city's crossings into `bridge_kit` placements. `city-ground.js` calls it when the City Kit has the model (`createGround({ bridgeKit: { mod, buildModel } })`, passed by `city.js`); without it, everything stays as before.
+
+- **Named atlas bridges** are placed first, in pieces along the atlas line (`placeNamed`). A cable or suspension bridge gets a pylon plus 240 m deck units; the others get their main piece. Approach units run out to the wet ends. Where an end is in reach, graded viaduct units (`deck` / `grade`, ≤ 6 %) and a `ramp` bring it down to the land. The named profile `nb.yAt` then reads the model's road, so a city road running onto the bridge meets it flush.
+- **City crossings** (`claimRun`) up to 400 m become one piece: girder ≤ 40 m, arch/truss ≤ 200 m, truss ≤ 400 m. A ramp at each end takes the road down to the land when the deck is 1–10 m above it.
+  - The axis is the chord between two points on the road line just past the structure's ends, so a road that bends over the water (Dam Road, 16 m) still meets the bridge on its own line.
+  - Roads that stop in the water (a quay dead end) and longer crossings keep the old deck and `city-bridges.js` structure.
+- **Surfaces:** `surfaceAt` reads the bridge's walks first: road, sidewalk (+0.13), stairs, ramps. `surfaceUnder(x, z)` ignores them and gives the land or quay under a bridge. A kit deck has no city slab, parapet or kerb step (`walkUp` returns 0).
+- **Tiles:** each piece is its own tile covering its whole length, so a 400 m bridge never hides or drops LOD with the 150 m cell at its centre. Its colliders (railings, piers, towers, lamps) replace the bbox collider. Pieces more than 3 km out get no colliders.
+- **Streets:** `buildStreets({ …, bridges: stretches })`, with each stretch `{ road, from, to, line, t0, t1, half, surfaceAt, named? }`. Inside a stretch the streets draw only the road and markings, along `line`, `half` wide (the bridge's own kerb-to-kerb width). The shape was sent to the streets session.
+- **Lane markings:** `bridge_kit` takes `marks: true` and paints its own lines in the `line` slot, 12–24 mm over the asphalt.
+  - By road: lane = edges; local = edges + dashed centre; drive / arterial = edges + double centre + one dashed lane line each way; freeway = edges + median edges + two dashed lane lines each way.
+  - Dashes are 3 m every 9 m, at LOD0 only. LOD1 keeps the two edge lines on coarse stations, except a freeway through truss, which is already at its LOD1 cap.
+  - `KB.finishMarks()` (called before `buildStreets`) sets `marks` on every piece that no street stretch lies on. The streets paint the rest, so there is never a second layer.
+- **Director:** `ground: "follow"` (on `world.city`, the scene or one actor) lifts the feet onto `surfaceAt` every frame. `"under"` uses `surfaceUnder`, for a figure below the span. Both are deterministic, and the default (none) keeps the flat stage floor.
+  - Kit cameras get the subject's floor (`y` in the body sample) and frame from it, so sizes, `angle` and `height` keep their meaning on a deck.
+  - `cam-gate` does the same and skips `[CITY_STAGE]` for grounded actors.
+- **Light:** a directional light may set `normalBias` (opt-in).
+- **Test:** `episodes/_h3_bridge_test` has two walkers on the Dam Road truss sidewalk and a watcher on the quay under it. The city-view sheet gains the rows "On <bridge>" and "Under <bridge>".

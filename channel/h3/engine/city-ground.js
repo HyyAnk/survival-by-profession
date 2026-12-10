@@ -18,6 +18,7 @@ import { BRIDGE, buildBridge, kindOfName, pickKind, strut } from "./city-bridges
 import { waterMaterial, waterAttrs, setWaterTime } from "./water.js";
 import { buildStreets, KERB } from "./city-streets.js";
 import { createBridgeKit, NAMED_ID } from "./city-bridge-kit.js";
+import { createTerrainShade, shadeBoxes, shadeStamp, unpackShade } from "./terrain-shade.js";
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a, b, k) => a + (b - a) * k;
@@ -30,7 +31,7 @@ const OFF = { base: -0.16, lot: -0.07 };   // streets (city-streets.js): carriag
 const PIER_T = 0.06;        // m: a pier's deck over its slab top (so its surface sits clear of the apron)
 const FAR_CLASS = { sea: "#6f93a6", river: "#6f93a6", lake: "#6f93a6", beach: "#d9c9a0", marsh: "#7d8a5a", farm: "#b5b878", forest: "#5f7f55", hills: "#9aa36f", rock: "#8f8a84", snow: "#eef1f4", land: "#a4ae7c", urban: "#a9a69c" };
 
-export function createGround({ layout, colors, toon, toonGrad = null, stage = null, horizon = { near: 3000, far: 24000 }, noInk = [], bridgeKit = null, disaster = null }) {
+export function createGround({ layout, colors, toon, toonGrad = null, stage = null, horizon = { near: 3000, far: 24000 }, noInk = [], bridgeKit = null, terrainShade = true, disaster = null }) {
   const group = new THREE.Group(); group.name = "ground";
   const O = layout.frame?.origin_km || [0, 0];
   const terr = layout.terrain;
@@ -645,11 +646,26 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   }
   const setTime = (t) => setWaterTime(waterMats, t);
 
+  // terrain shade (opt-in, terrain-shade.js): the land's own shadows at any hour + hollows + banded rock on steep faces.
+  // The land's vertex-coloured material gets the rock; city.js patches every other city material for light only.
+  let shade = null;
+  if (terrainShade && T) {
+    // the baked file (pipeline/atlas/terrain-shade-build.mjs → terrainShade: { meta, bytes }) when it matches this layout;
+    // else the horizon is worked out now (~2 s) without the far land's fine normals
+    const o = typeof terrainShade === "object" ? terrainShade : {}, want = shadeStamp(layout);
+    const ok = o.meta && Object.keys(want).every((k) => JSON.stringify(o.meta[k]) === JSON.stringify(want[k]));
+    if (o.meta && !ok) console.warn(`terrain shade: the baked file does not match ${layout.city}/${layout.name} (re-run pipeline/atlas/terrain-shade-build.mjs) — baking the horizon now`);
+    shade = createTerrainShade({ height: raw, city: [W, D], ...shadeBoxes(layout, horizon || {}), detail: o.detail ? shadeBoxes(layout, horizon || {}).detail : null, baked: ok ? unpackShade(o.meta, o.bytes) : null });
+    shade.patch(toon("#ffffff", true), { rock: true });
+    group.traverse((o) => { if (o.isMesh && /^ground:(base|horizon)/.test(o.name)) shade.track(o); });
+    stats.shade = shade.stats;
+  }
+
   // what a body / a prop stands on includes the pavement step; the scene floor (stageY) is the surface at the stage point
   const surfaceUp = (x, z) => surfaceAt(x, z) + walkUp(x, z);
   const floorY = stageY + (stage ? walkUp(...(stage.at || [0, 0])) : 0);
   const surfaceUnder = (x, z) => { const y = (deckAt(x, z) ?? pierAt(x, z) ?? heightAt(x, z)); return y + (deckAt(x, z) == null && pierAt(x, z) == null && ST.onWalk(x, z) ? KERB : 0); };   // under a kit bridge: the land / quay
-  return { group, heightAt, surfaceAt: surfaceUp, surfaceUnder, waterAt, stageY: floorY, yRange: [yMin, yMax], stats, terrain: T, bridges: KB ? [...spots, ...KB.spots] : spots, runs, named, bridgeKit: KB ? { place: KB.place, colliders: KB.colliders, stretches: KB.stretches, walkAt: KB.walkAt, stats: KB.stats } : null, setTime: T ? setTime : () => {}, streets: { inRoad: ST.inRoad, onWalk: ST.onWalk, cutRoad: ST.cutRoad, junctions: ST.junctions } };
+  return { group, shade, heightAt, surfaceAt: surfaceUp, surfaceUnder, waterAt, stageY: floorY, yRange: [yMin, yMax], stats, terrain: T, bridges: KB ? [...spots, ...KB.spots] : spots, runs, named, bridgeKit: KB ? { place: KB.place, colliders: KB.colliders, stretches: KB.stretches, walkAt: KB.walkAt, stats: KB.stats } : null, setTime: T ? setTime : () => {}, streets: { inRoad: ST.inRoad, onWalk: ST.onWalk, cutRoad: ST.cutRoad, junctions: ST.junctions } };
 }
 
 // ---------- helpers ----------

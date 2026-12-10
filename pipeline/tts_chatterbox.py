@@ -359,6 +359,7 @@ def main():
     for i, (l, exg, cfgw, temp, say, key, p, lseed, lock) in enumerate(multi):
         d = direction[l["id"]]
         chunks, all_ok, last_k = [], True, 0
+        spans, at_n = [], 0   # where each part's voice sits in the line (samples) → voice.json spans (H3 speech.mjs: mouths)
         for j, pp in enumerate(d["parts"]):
             vname = pp.get("voice")
             vc = voices_cfg.get(vname, {}) if vname else {}
@@ -368,20 +369,27 @@ def main():
             all_ok = all_ok and ok
             last_k = max(last_k, k)
             if chunks:
-                chunks.append(torch.zeros(1, int(float(pp.get("gap", 0.16)) * model.sr)))
+                gap_n = int(float(pp.get("gap", 0.16)) * model.sr)
+                chunks.append(torch.zeros(1, gap_n))
+                at_n += gap_n
             chunks.append(w.cpu())
+            spans.append([at_n, at_n + w.shape[-1], pp.get("voice") or "narrator"])
+            at_n += w.shape[-1]
         use_voice(None)
         wav = torch.cat(chunks, dim=1)
+        raw_n = wav.shape[1]
         dur = wav.shape[1] / model.sr
         locked = None
         lock_n = wav_frames(p) if lock and os.path.exists(p) else None
         if lock_n:
             y, locked = fit(wav[0].numpy(), model.sr, lock_n, lock_max)
             wav, dur = torch.from_numpy(y).unsqueeze(0), lock_n / model.sr
+        k_n = (wav.shape[1] / raw_n) if raw_n else 1.0
+        spans = [[round(a * k_n / model.sr, 3), round(b * k_n / model.sr, 3), v] for a, b, v in spans]
         if not all_ok:
             flagged.append(l["id"])
         ta.save(p, wav, model.sr)
-        manifest["lines"][l["id"]] = {"key": key, "duration": round(dur, 3), "sr": model.sr, "engine": f"chatterbox-{model_kind}", "exaggeration": exg, "cfg_weight": cfgw, "seed": lseed + last_k, "qc_ok": all_ok, "voices": [pp.get("voice") or "narrator" for pp in d["parts"]], **({"lock": locked} if locked else {})}
+        manifest["lines"][l["id"]] = {"key": key, "duration": round(dur, 3), "sr": model.sr, "engine": f"chatterbox-{model_kind}", "exaggeration": exg, "cfg_weight": cfgw, "seed": lseed + last_k, "qc_ok": all_ok, "voices": [pp.get("voice") or "narrator" for pp in d["parts"]], "spans": spans, **({"lock": locked} if locked else {})}
         print(f"[chatterbox] parts {i+1}/{len(multi)} {l['id']} {dur:.2f}s voices={'+'.join(pp.get('voice') or 'narrator' for pp in d['parts'])}{'' if all_ok else '  ! QC: check this line'}", flush=True)
     if multi:
         save_json(manifest_p, manifest)

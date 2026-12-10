@@ -17,6 +17,7 @@ import { area, centroid, inside, segDist, rayDepth, overlap, quad, rotOf, footpr
 import { plaza, park } from './blocks/open.mjs';
 import { houses } from './blocks/houses.mjs';
 import { inner, dress } from './blocks/inner.mjs';
+import { applySideExposure } from './side-expose.mjs';
 
 export const BLOCKS_V = 1;   // bump when a program changes what it writes
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
@@ -171,6 +172,7 @@ function makeCtx({ lot, P, R, fronts, ax, occ, usable, avoid }) {
 
 layout.place = layout.place.filter((_, i) => !dropPlace.has(i)).concat(addPlace);
 layout.mass = layout.mass.filter((_, i) => !dropMass.has(i)).concat(addMass);
+stats.sides = applySideExposure({ place: layout.place, mass: layout.mass, LIB, onStreet: (x, z) => ST.onStreet(x, z, 0.5) });
 layout.source = `${layout.source} + W5 block generator v${BLOCKS_V} (blocks.mjs)`;
 layout.blocks = { version: BLOCKS_V, from: NAME, stats };
 const OUT = opt('--out', `${NAME}_w5`);
