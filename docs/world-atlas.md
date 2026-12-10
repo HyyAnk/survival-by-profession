@@ -154,9 +154,11 @@ maps, then cuts blocks and lots and places the core program on them.
 - Door-to-door trips: `node pipeline/atlas/atlas-route.mjs <from> <to> [--via id]` (shortest road path over the regional roads + every
   city street; km, car / bicycle / foot time, the main roads passed). A locked H3 script writes its `building_map` sites to
   `usage.json` as `featured` (ingest → `pipeline/lib/atlas-sites.mjs writeUsage`).
-- The Content Tracker venues are mapped in `venue_sites` (all 109); a venue used again goes back to the same site.
-- Past H2 episodes are **not** canon in the atlas (proposal, not yet confirmed by the owner): their places were painted
-  plates, and only H3 episodes write to `usage.json`.
+- The Content Tracker venues are mapped in `venue_sites` (all 109); a venue used again goes back to the same site. **A new tracker venue
+  (V110…) is placed on the atlas first** (owner 2026-12-10): `atlas-fit <type>` → `venue_sites` in `atlas.json` (new atlas version) → then the
+  Venues row with its `Atlas site`. The bible's venue table lists H2 use as history only: every venue is Free again for H3.
+- Past H2 episodes are **not** canon in the atlas (owner 2026-12-10: "có"): their places were painted plates, nothing of them is
+  on the map, and only H3 episodes write to `usage.json`. An H3 story never has to match an H2 story's places or events.
 
 ## Build order for 3D
 
@@ -169,5 +171,5 @@ How a model is made, checked and shared between agents: `docs/world-atlas-models
 
 ## Open decisions for the owner
 
-- Past H2 episodes: legacy, not canon (proposed, not yet decided).
+- ~~Past H2 episodes~~ → **legacy, not canon** (owner 2026-12-10).
 - ~~Which city the first H3 episode uses~~ → **Bellhaven** (owner 2026-12-09); 3D work starts with its downtown.

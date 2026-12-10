@@ -7,8 +7,8 @@ script format changes, and old scripts still ingest unchanged.
 
 ## New Writing Rule: FIGHTS ARE WRITTEN AS CONTINUOUS ACTION (owner, 2026-11-06)
 
-Context: the video team turns every narration line into one animated shot (an H2 stick-figure animation; one line ≈ one shot of
-2–6 s, the line drawn exactly as written). In the first fight-heavy video the owner said the fights felt hesitant: the hero stood
+Context: the video team turns every narration line into one animated shot (H3 since 2026-12-10: 3-D stick figures in continuous takes; one line ≈
+2–6 s of action, acted exactly as written). In the first fight-heavy video the owner said the fights felt hesitant: the hero stood
 waiting for the dead, stood still while guards fired at him, and changed places with other characters between shots. Part of the
 cause was on the script side: some fight lines describe a pause, a waiting moment or a sound with no action, and nothing says where
 people stand. From now on, write every `[FIGHT]` passage (and every other line where the dead or armed men come at the hero) like
