@@ -22,10 +22,12 @@ const { dimsForRig } = await imp("motion-ik.js");
 
 const OUT = path.join(ROOT, "episodes", "_h3_break_test");
 const R = Math.PI / 2;
-const DURATION = 21;
+const DURATION = 25;
 const GLASS = { t: 1.6, crackAt: 0.9 }, DOOR = { t: 4.5 }, WALL = { t: 7.5, x: -6 };
 const BATTER = { x: -13.2, hits: [12.6, 13.4, 14.2, 15.0] }, BOARDS = { x: -10.7, hits: [15.8, 16.5, 17.2] };
 const PANEL = { at: [-13.0, 1.4] }, SHEET = { at: [-8.6, 2.8], t: 18.4 };
+// a skylight on a post canopy (the wall charge's blast breaks it) · a free-standing window wall that `you` vaults through
+const CANOPY = { x: -8.2, z: -2.5, y: 1.75, w: 1.5, d: 1.1 }, WIN = { x: 1.8, z: 6.2, t0: 21.0 };
 
 const Z = (id, i, extra = {}) => ({ zombie: true, height: 0.96 + (i % 3) * 0.02, expr: "dead_snarl", trousers: ["#2d3548", "#2f3238", "#3a3530"][i % 3], shoes: "#4e3c2f", blast: false,
   ...[{ shirt: "#8f8676" }, { coat: "#4d5257", hair: "messy_zombie", hairColor: "#282c26" }, { shirt: "#725056", hair: "curly_bun", hairColor: "#1d1714" }, { shirt: "#5f6b52" }][i % 4], ...extra });
@@ -71,6 +73,10 @@ const world = {
     wall("w_side_a", [1, WALL_H / 2, -2.7875], [TH, WALL_H, 2.175]),
     wall("w_side_b", [1, WALL_H / 2, 0.85], [TH, WALL_H, 2.3]),
     wall("w_lintel", [1, 2.68, -1.0], [TH, 0.64, 1.4]),
+    // the canopy's four posts (no collider: nobody walks there)
+    ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz], i) => wall(`canopy_post${i}`, [CANOPY.x + sx * (CANOPY.w / 2 - 0.04), CANOPY.y / 2, CANOPY.z + sz * (CANOPY.d / 2 - 0.04)], [0.08, CANOPY.y, 0.08], { tex: null, color: "#2b3034", collider: null })),
+    // the window wall in the yard: ONE wall with a 1.4 x 1.4 opening over a 0.9 m sill (wall_box `openings`: no seams)
+    wall("win_wall", [WIN.x, WALL_H / 2, WIN.z], [3.4, WALL_H, TH], { collider: null, openings: [{ x: 0, y: 0.9, w: 1.4, h: 1.4 }] }),
     { type: "hinged_door", id: "side_door", pivot: [1, 0, -1.575], width: 1.15, height: 2.24, thickness: 0.07, alignX: 1, baseAngle: -R, tex: "woodDoor", glass: true },
   ],
 };
@@ -87,8 +93,20 @@ const walkIn = (id, from, to, t0) => {
     { t0, clip: "z_shamble", to, arrive: t0 + d / v, fade: 0.4 },
   ] } };
 };
+// you: jog to the window wall, vault through the glass (hands on the sill, the glass goes 0.3 s before the root crosses)
+// (the last leg runs straight at the opening: a vault started on a slant swings the body into a pier)
+const VZ0 = 0.75, youFrom = [-1.0, 2.0], youMid = [WIN.x, WIN.z - VZ0 - 2.2], youTo = [WIN.x, WIN.z - VZ0];
+const vJog = speedOf("jog", "you"), tMid = WIN.t0 + Math.hypot(youMid[0] - youFrom[0], youMid[1] - youFrom[1]) / vJog;
+const tVault = tMid + 2.2 / vJog;
+console.log(`[H3 BREAK TEST] you: vault at ${tVault.toFixed(2)} s`);
 const actors = {
-  you: { motion: { start: { pos: [-1.0, 2.0], yaw: Math.PI * 0.9 }, segs: [{ t0: 0, clip: "idle_alert" }] } },
+  you: { motion: { start: { pos: youFrom, yaw: Math.PI * 0.9 }, segs: [
+    { t0: 0, clip: "idle_alert" },
+    { t0: WIN.t0, clip: "jog", to: youMid, arrive: tMid, through: true, fade: 0.3 },
+    { t0: tMid, clip: "jog", to: youTo, arrive: tVault, through: true, fade: 0.25 },
+    { t0: tVault, clip: "vault", at: [WIN.x, WIN.z], top: 0.9, fade: 0.24 },
+    { t0: tVault + 1.1, pace: "walk", to: [WIN.x, WIN.z + 3.6], fade: 0.5 },
+  ] } },
   // out through the blown door, straight through the frame
   z1: walkIn("z1", [2.0, -1.0], [-2.4, -0.9], DOOR.t + 0.5),
   // through the breach (behind the wall -> the yard), both inside the hole
@@ -113,7 +131,8 @@ const scene = {
       cam(0, 3.4, [0.4, 1.6, 2.2], [-1.6, 1.3, -4], [0.2, 1.6, 2.0], [-1.6, 1.3, -4], 44),
       cam(3.4, 6.6, [-3.8, 1.7, 2.2], [0.9, 1.1, -1.0], [-3.6, 1.7, 2.0], [0.9, 1.1, -0.9], 44),
       cam(6.6, 12, [-2.4, 2.3, 5.4], [-5.8, 1.0, -3.6], [-2.8, 2.2, 5.0], [-5.8, 1.0, -3.4], 46),
-      cam(12, DURATION, [-7.2, 2.4, 8.6], [-11.6, 1.1, -2.2], [-7.6, 2.3, 8.2], [-11.2, 1.0, -1.4], 50),
+      cam(12, 21, [-7.2, 2.4, 8.6], [-11.6, 1.1, -2.2], [-7.6, 2.3, 8.2], [-11.2, 1.0, -1.4], 50),
+      cam(21, DURATION, [5.0, 1.8, 1.6], [1.8, 1.15, 5.6], [4.7, 1.75, 2.0], [1.8, 1.15, 6.0], 46),
     ],
   },
   actors,
@@ -134,6 +153,10 @@ const scene = {
     { kind: "boards", at: [BOARDS.x, -4], w: 1.2, h: 2.2, yaw: 0, n: 3, hits: BOARDS.hits, from: [BOARDS.x, -7] },
     // a free-standing glass panel in the yard: z5 walks through it
     { kind: "glass", at: PANEL.at, w: 1.4, h: 1.5, sill: 0.3, yaw: 0, by: "z5", power: 0.9 },
+    // the canopy's skylight: no t — the wall charge's blast (in reach) breaks it, the shards pop up and drop
+    { kind: "glass", at: [CANOPY.x, CANOPY.y, CANOPY.z], w: CANOPY.w, h: CANOPY.d, yaw: 0, skylight: true },
+    // the window wall: you vaults through the glass
+    { kind: "glass", at: [WIN.x, 1.6, WIN.z], w: 1.4, h: 1.4, yaw: 0, by: "you", lead: 0.3, power: 1.0 },
     // a glass sheet leaning in the yard tips over and shatters on the ground
     { kind: "glass", at: SHEET.at, w: 1.0, h: 1.7, yaw: 90, sheet: true, t: SHEET.t, from: [SHEET.at[0] - 2, SHEET.at[1]] },
   ],

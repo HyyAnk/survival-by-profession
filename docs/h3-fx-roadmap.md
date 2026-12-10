@@ -53,8 +53,119 @@ lines never cut through smoke or fire. Glass panes and Voronoi cells are UNLIT (
 alphaMap (`makeSheenTextures`: dark clear tint, a pale diagonal streak and rim, never white): lit or env-reflecting glass
 went grey/milky or blew out white under bloom (2026-12-10 tests). Cells carry pane UVs (the streak runs on across the
 pieces) and a pale broken-edge material (group 1); shards are dark translucent (opacity 0.38). Near-lens flames glow less
-(`nearK`, < 4.5 m). Still open: a skylight (horizontal pane) and a dive clip for `by`; the
-explosion's own blast does not break nearby glass by itself (give the glass the same `t`).
+(`nearK`, < 4.5 m). Third round 2026-12-10: an explosion breaks every glass in its reach by itself (`glassRange` ??
+7·size^0.7 m, front at ~300 m/s; glass `blast: false` opts out, explosion `glass: false` too; glass without `t`/`by` needs
+one in reach — fx-check), `glass skylight: true` (a flat pane at `at[1]`; shards drop, or pop up first when a blast breaks
+it), `glass lead` (by: break this long before the root crosses; 0.3 for a vault through a window — demo 21–25 s uses the
+`vault` clip with `at`/`top` on the sill), burning bodies: cooler, bigger, denser mass flames (no white separate blobs),
+zombie head texture keeps its blotches off the sphere poles and the head sphere squeezes its u to 0.5 at the poles
+(`poleSafeSphere`: the mip-level star at the crown is gone), the explosion's hot ground glow fades in ~2 s (a long dark-red
+glow read as blood), `wall_box openings` (one holed wall, no seams) for the window wall of the vault demo. **F5 skylight completion 2026-12-10:** `by` on a skylight (`glass { skylight: true, by }`) + `fall_through` motion segment / contact with downward Voronoi shard velocities and automatic root height drop (`fall_air` / `z_fall_air` → landing).
+
+**Cluster 1 BUILT 2026-12-10 (owner: "Làm cụm 1"): grenade + molotov (F3), fuel sheet (F1), fire on contact + the dead
+shying from fire (F4).** One pure expander `channel/h3/engine/fx-expand.js` (format in its header) turns `grenade` /
+`molotov` into the explosion / `fuel_sheet` they make, with computed times; motion-track.js (bodies) and fx-scene.js
+(pictures) both call it, so they agree. `grenade { by | from, t = release, to, fuse, size, roll, blast }`: the thrower gets
+the new `throw_lob` clip (clips/combat.js, release at u 0.52) turned to `to`; arc → hop → roll → explosion where it lies.
+`molotov { by | from, t, to, spread, dur, fleeR }`: rag lit in the hand ~0.9 s before (a flame on an anchor + a light),
+spinning bottle, smash = green glass, a flame burst, sparks, then a fuel sheet lit from the centre. `fuel_sheet { at + r |
+poly, t, spread, ignite: { t, from, speed } | false, dur, die, h, burnt, flee, fleeR }`: a dark wet sheen grows from its
+centre, a fire front runs from `ignite.from` (grid of small fire units, each lit when the front reaches it, one light + one
+smoke column for the sheet), then a burnt patch. Bodies (`fireAreas`): one of the dead whose root is inside a fire / sheet
+after the front reached that spot, while it burns, catches fire and goes down 2–3 s later (`z_dead_crumple`); cast
+`fireproof` never; the living only with `burnable`. When a sheet / pool / fire with `flee: true` lights, the dead 0.5 m–
+`fleeR` (default 3 + 1.5 × size, ≤ 8.5 m) from its edge shy away: half a step back facing it (`z_stagger_back`), a shuffle
+round on a curve, then the chase pace away (no run), then stand facing it; one already charging (`z_chase` toward prey)
+keeps coming into the fire (cast `timid` turns anyway, `fearless` never). fx-check: schema for the three kinds. Demo:
+`node pipeline/h3/motion-fire.mjs` → `episodes/_h3_fire_test/` (18 s: grenade 1.6 → blast 3.8, molotov 6.4 → pool 7.3,
+fuel strip lit 11.0, charging dead burn in it 11.5–13.8). Look lessons (5 look rounds): the spill is UNLIT, dark
+cool tint, its edge feathered 0.4 m in and its sides wobbled (`wobble`, default 0.22 m) — a glossy band mirrored the moon /
+blasts as floating balls, a hard straight edge read as a plank or a mat; the burning sheet is a low carpet of round `ball`
+puffs + a ground glow decal per unit, tongues only on ~45 % of the units (low licks, one in six a tall clump) — tall
+tongues on every unit read as rows of campfires / candles; each unit leaves a burnt blotch. One of the dead set alight on
+the move staggers on only 0.8–1.4 m before it crumples (it no longer runs its charge out on fire). Still open: the explosion's
+own leftover fire (`burn`) keeps the older taller fire unit; a rag-lit bottle held at the hip lights the thrower's face hot.
+Weak-spot round 2026-12-10 (owner: "khắc phục các điểm yếu"): one shared `carpetUnit` in fx-scene.js (carpet of `ball` puffs,
+alpha 0.24 / heat ≤ 0.6, tall tongue clumps on ~1 unit in 12, ground glow, burnt mark, then an ember bed that glows ~3 s
+after the unit dies + a matching weaker light) drives fuel sheets AND the explosion's leftover fire (scorch = its mark);
+blast flash light peak 110 → 78 and fireball heat ≤ 0.76 (the core no longer blows out white); sheet light at 1.5 m and
+7·√area (bodies standing in it were washed white); rag light 0.35 and cooler, smaller rag flame; grenade 18 cm, a wider
+landing + hop puff. Auto-burn on fire contact lasts 8 s (12 before). The dead shying from fire: their walk now eases to a
+stop short of where it was going (`to` = where it would be 0.18 s before the stop), a beat facing the fire, a quarter
+turn shuffle, then the chase away (smooth 1.2): worst foot slide 120 → 38 mm/frame, no pops. Still open: the smoke shows a
+faint green / magenta tint in places (5.2 s, 6.2 s of the demo), the `fire` kind keeps its older tall look (approved F1).
+
+**Cluster 2 BUILT 2026-12-10 (owner: "làm tiếp cụm 2"): F2 smoke, gas, dust, air, steam + the living reacting to smoke.**
+Formats in the header of `fx-expand.js` (shared by motion-track.js and fx-scene.js, like cluster 1):
+`room_smoke { box, ceil, t, pre, from, speed, fill, low, dark, alpha, clear }` (rolls along under the ceiling from `from`,
+then the layer comes down to `low`; `pre` = already coming in before t), `smoke_grenade` / `tear_gas { by | from, t, to,
+fuse, dur, spread, h, color }` (thrown with `throw_lob` like a grenade: a canister that skids, pops — sparks, a burst, a jet
+along the ground — and builds one billowing cloud; tear gas pale yellow and low), `dust_wave { at | line, dir, t, r, speed,
+h, hang, color }` (a ring or a front of brown dust rolling out; `explosion { wave: true | {…} }` adds one), `motes { type:
+ash | dust | embers, box, y, n, t, until }` (ash falls from t), `steam { at, t, until, w, rate }`. New clips (clips/acting2.js):
+`cover_mouth` (right sleeve across the lower face, arm layer), `cough` (additive, two jerks every 1.6 s), `cough_bent` (bent
+over, hand on the knee, fist at the mouth). **Auto reaction** (motion-track.js, `smokeAreas`): the living whose head is in
+thick smoke / gas (head height by clip: crawl 0.55, crouch 1.0, stoop 1.3, else 1.5 × height) cough and cover the mouth
+while their hands are free; one standing still in tear gas bends over coughing; crouch / crawl under a room's layer and the
+head is clear (the cough stops 1.4 s later). Cast `smokeReact: false` = never; the dead never react. fx-check: schema for
+the six kinds. Engine fixes on the way: smoke / dust colour variation is one factor for r, g, b (a factor per channel was the
+green / magenta tint — same random stream, layouts unchanged); per-particle soft-depth scale for smoke / dust (colour `w`,
+`heat` in the add call: 1 = as before; room smoke 0.3, gas 0.35) so a layer covers a body standing in it instead of fading
+round it; the explosion's hot ground glow is amber and gone in ~1.5 s (it read as blood, all blasts). Demo:
+`node pipeline/h3/motion-smoke.mjs` → `episodes/_h3_smoke_test/` (24 s: a room filling from the back door while `you` covers
+up, stoops and crawls out under the layer; a street at dusk: a smoke grenade, tear gas on two people, steam off a vent, a
+blast with a dust ring, ash). Look lessons (4 rounds): the rig's head is huge — a sleeve target from chest-space numbers
+landed at the chin, then over the eyes; judge it front AND side (the forearm level, elbow raised, fist at the far cheek);
+puffs under a layer must be small (a big puff hangs 0.4 × its size below its centre: the layer read as a fog wall to the
+floor); vary puff size / height or a cloud reads as a row of balls; a pop needs a burst so the cloud starts as one mass.
+
+**Cluster 3 BUILT 2026-12-10 (owner: "Sang cụm 3"): F7 vehicles — what happens TO a car.** Events in `scene.fx` naming a
+`scene.vehicles` id (format in the header of the F7 block in `motion-vehicle.js`): `car_crash { vehicle, t, crumple: 0.34,
+glass, smoke }` (turns `wrecked`, the front crumples — the geometry of every later state is pushed back from the nose —,
+glass bursts forward, sparks off both front corners, a dust slap, radiator steam), `car_fire { vehicle, t, fire: 2.5, until,
+size, soot }` (grey smoke, then flames on the bonnet under a black column; the paint goes to soot), `car_blast { vehicle, t,
+size: 1.3, flip: { side, h, dist, crush }, parts: ["hood", "door_fl"], fire, zones, wave }` (an explosion the cast reacts to —
+thrown, limbs off, burning —, the car turns `burnt` (char), lifts, rolls over toward `side` and lands on its roof with the
+cabin crushed to the belt line; the bonnet / door fly off as copies of the kit's joint groups and lie flat; the wreck burns
+on), `car_tip { vehicle, t, side, dur }` (falls onto its side about the wheels' edge and slides on with its path, sparks off
+the panel), `scrape_sparks { vehicle, t, until, point }`. One source: `attachVehicleFx` reads the events onto the specs
+(states, soot keys, flip, tip, parts); `vehicleFrame` applies the flip / tip (so riders and points follow); `fx-expand.js`
+adds the smoke / fire / explosion (so motion-track's blast reactions and burns see them); `fx-scene.js` draws glass, sparks,
+parts (it now gets the built vehicles). Kit: `item-three.js` / `items.js` expose `part(name)` (a joint's group). fx-check:
+schema + one blast per car, no tip after a blast. Demo: `node pipeline/h3/motion-cars.mjs` → `episodes/_h3_car_test/` (26 s).
+Lessons: `addSmoke`'s `dark` is how LIGHT the smoke is (0.05 = black); black smoke gets `heat: 0.98` (no warm glow — it read
+brown); a fire right against a wall needs `lightPower` ~13 or the wall turns a flat salmon slab; a bare `wall_box` with no
+`tex` draws pink-beige — give it one; sparks in daylight need ≥ 7 cm sprites; a burnt kit car has no roof panel — on its
+roof it stood on its pillars (now crushed down, a low hop); the kit's rust rims read red-hot (burnt = char lerp 0.92,
+wreck-fire `lightPower` 10). **Spark fix (2026-12-10, every demo):** the spark pool's view-space stretch drew NOTHING — every
+spark since F0 was invisible; the streak is now built in the world (length on the velocity, width turned to the camera,
+`stretch` 0.45). Car / blast sparks are orange (`[1, 0.62–0.68, 0.26–0.32]`), ricochets stay white. A blast's black column
+kept the fire's warm under-glow 1.5 s on (orange-tan): `explosion { warm: false }` (car_blast sets it). The tan cloud of
+`wave` is dust — opt-in only, off in the demo.
+
+**Cluster 4 BUILT 2026-12-10 (owner: "Sang cụm 4"): F6 big structures.** New module `channel/h3/engine/fx-collapse.js`; each
+event builds its own pieces (never a merged city tile): `roof_fold { at, w, d, h, mode: v | pancake | lean, side, sag, cols }`
+(creak + grit, then the middle drops into a V / the slab pancakes / one side swings down; the middle columns buckle OUT from
+the middle, the eave columns are pulled in), `beam_fall { at: [x, y, z], len, yaw, pivot: a | b | none }`, `facade_fold { at,
+w, h, rows, cols, stagger, peel }` (panels tip about their foot, fly, break into four flat slabs where they land),
+`stack_fall { at, n, gap, size }` (dominoes: each one's top edge rests on the next one's back face, the last lies flat),
+`collapse { mode: pancake | lean | span, charge }` (a frame's floors drop onto each other with columns buckling out / it tips
+over whole / a bridge span breaks in the middle and folds into the gap between its piers; approaches stand on abutments).
+One pure plan (`planCollapse`) is read three times: fx-expand turns `charge` into small explosions (blast reactions) and
+impacts into `dust_wave`s; motion-track's `crushList` kills a body a heavy piece comes down on (`z_dead_crumple` at ×2.4,
+read at 1.9 m so it is down before the piece; a flinch at the first crack; cast `crush: false`); fx-scene draws it
+(`createCollapses`). Demo `node pipeline/h3/motion-collapse.mjs` → `episodes/_h3_collapse_test/` (37 s, 5 set pieces).
+Lessons: motion-track's `lite(id)` compiles a whole track — cache it per body (the first crush pass took 115 s); a V fold
+needs a roof deeper than twice its height or it hangs straight down; columns get `slack` so a creak never bends them.
+Weak-spot pass (same day): the dead under a falling piece — and those it comes down beside (`near`, they live) — put both
+hands up at it from the first crack (reach adds, path untouched); facade slabs crack in place (no gaps for heads), demo
+facade `thick: 0.44`; `stack_fall` items are shop gondolas (open ends, middle back panel, runs of cartons / tins / bottles,
+yellow price strips); `collapse span { water: { y, w, d, color } }` = an opaque canal (`water.js`) between the banks, its
+charge leaves no fire and burns no body (`zones.burn: false`, `linger: 0`). The crushed dead are pressed flat by the
+separate squash pass (`squash.js`, another session, owner 2026-12-10).
+**Pressed flat (owner 2026-12-10):** a zombie the crush list kills, or one run over by a vehicle contact with `crush: true`, is
+pressed flat (`squash.js`, head always squashed) and random arms / legs / the head come loose (`sever.js` `squash`) — the
+whole death-kind map (shot, crushed, blast, fall, burn …, built / open) is `docs/h3-death-kinds.md`.
 
 Owner asked for a full system for fire / blasts / smoke / destruction in the three.js
 H3 engine, ported from what H2 already does (H2 inventory: `pipeline/h2/guide/blasts-smoke.md`, `small-fires.md`,
@@ -112,7 +223,7 @@ Item states `wrecked` / `burnt` / `broken` / `scorched` exist in the catalog but
 | **F6** | Big structures: collapse, roof fold, beam fall, facade, dust wave | F2, F5 | demo reel |
 | **F7** | Vehicles: state over time (clean → wrecked → burnt), engine fire, tank blast + flip, tip over, sparks | F1, F3, F5 | demo reel |
 | **F8** | Water vs fire: extinguisher, hose, sprinkler, rain, douse → steam | F1, F2 | demo reel |
-| **F9** | Auto-foley from FX events, gates, docs, guide, memory | all | final reel + doc |
+| **F9** | Auto-foley from FX events, gates, docs, guide, memory | all | built (`fx-foley.mjs` + `build.mjs` / `episode.mjs`) |
 
 F1, F2 and F5 can run in parallel after F0 (different files). F3 joins them. One engine branch / worktree per phase; merge to main
 after each green phase (shared-checkout rule).
@@ -256,10 +367,10 @@ Port of H2 F17 + `fire` + `fuel_sheet` + `path_fire` + small fires kit.
    closed-form throw of `sever.js` (arc → one bounce → slide → rest), hashed per piece; resting pieces stay for the scene.
 2. **Pre-fracture at mount**: a pane / wall / door split into pieces (Voronoi cells in its plane, thickness kept); intact mesh
    shown until the break time, then the pieces take over (no geometry built per frame).
-3. **Glass**: prefab `glass_pane { crackAt, breakAt, from, sheet }` — crack decal grows, then shards fly away from the impact
+4. **Glass**: prefab `glass_pane { crackAt, breakAt, from, sheet }` — crack decal grows, then shards fly away from the impact
    or fall; `sheet: true` tips over whole and shatters on the ground; existing glass in `hinged_door` / `cell_door` /
-   windows gets a `breakAt`. Actor step `fall_through { pane }` (window / skylight — listed as missing in the architecture
-   doc).
+   windows gets a `breakAt`. Actor step `fall_through` (motion segment or contact, or auto-triggered by `glass { skylight: true, by }`)
+   drops the actor cleanly through the roof pane while shattering shards downward.
 4. **Doors**: `door_blast` (leaf off its hinges, flies, lands), `breach` (gives a little on each hit, then bursts), boarded
    doors whose boards snap.
 5. **Walls**: `wall_box { breakAt, hole: poly, from, kind: brick|concrete|plaster }` — chunks blow out, a hole remains,
@@ -297,25 +408,24 @@ Port of H2 F17 + `fire` + `fuel_sheet` + `path_fire` + small fires kit.
 
 ---
 
-## 10. F8 — Water vs fire
+## 10. F8 — Water vs fire (BUILT 2026-12-10)
 
-1. **Extinguisher**: actor step `spray { target, kind: powder|co2 }` — a white cone stopped by the first body / wall, fire
-   dies under it, steam / powder cloud; base blows (`ext_ram`) for fights.
-2. **Hose / water cannon jet**, **sprinkler** (rain of drops from the ceiling + fires `die` + smoke thins).
-3. **Rain** (`world.fx.rainBox`) puts out open fires that are not under cover.
-4. **`douse { with: water|dirt|stomp|blanket }`** — steam burst for water.
-5. Gate `FIRE_UNDER_WATER` (fire still burning inside a sprinkler / rain area without cover).
-6. Demo: a kitchen fire put out with an extinguisher; a sprinkler room.
+`channel/h3/engine/fx-water.js` + `fx-core.js` (`water` droplet shader/pool) + `fx-scene.js` + `motion-props.js` + `clips/acting2.js` + `clips/combat2.js` + `motion-vehicle.js`:
+1. **Extinguisher (`spray`)**: actor step `spray { target, agent: powder|co2 }` or `scene.fx` event — tank/nozzle rig prop (`attachExtinguisher`) + clips (`ext_spray`, `ext_spray_low`, `ext_spray_high`, `ext_pin`, `ext_guard`) + melee blows (`ext_ram`, `ext_smash`, `ext_hook`, `ext_drop`, guarded against zombie use in `combat-levels.js`); crisp white cone stopped by first body/wall, fires die with steam bursts.
+2. **Hose / water cannon (`hose` / `water_cannon`)**: pressurized ballistic jets raycast against walls/actors/floor with splash + wet puddle decals + optional knockdown (`waterKnockEvents`); `hose` renders flexible canvas hose line from `fire_engine` anchor to nozzle; `water_cannon` auto-aims turret joint (`sweep` or keyframed/static `target`).
+3. **Ceiling sprinklers (`sprinkler`)**: `heads` / `box` emit sprinkler nozzles + rain drops + wet floor sheen, douse fires, and thin `room_smoke` via `sprinklerSmokeFactor` (ending actor coughs cleanly).
+4. **Open-air rain & cover**: `world.sky` rain or `world.fx.rainBox` puts out uncovered fires (`rainAt`), while covered fires (`shelter`, roof slab above, `covered: true`, `waterproof: true`) keep burning.
+5. **`douse { with: water|dirt|stomp|blanket }`** + **directional `steam`** (`steam { dir|to, speed, spread, alpha }`): water splashes/bucket prop + steam, dirt clods/mound, foot stomp ash/sparks, 3-D flame-retardant blanket drape mesh.
+6. **Gate**: `[FIRE_UNDER_WATER]` in `pipeline/h3/fx-check.mjs` (flags fires scheduled to burn inside sprinkler/rain without cover), pool budget `water: 12000`.
+7. **Demo**: `node pipeline/h3/motion-water.mjs` → `episodes/_h3_water_test/` (21 s, all F8 mechanics + skylight `fall_through`, 0.000 seek drift).
 
 ---
 
 ## 11. F9 — Sound, gates, docs
 
-1. **Auto-foley** (port of H2 FOLEY classes): `pipeline/h3/fx-foley.mjs` reads `fxTimeline()` → cues into `scene.audio`
-   stems: `bang-near` / `bang-in` / `bang-far` by camera distance, `debris-fall`, `ignite` / `ignite-small`, `throw-burn`,
-   `glass-smash`, `fire-bed` / `fire-roar` (by screen share of fire ≥ 5 % / 25 %), `hiss`, `cough`, `stack-crash`,
-   `scrape-metal`. Names reuse `channel/audio/library.json`; a hand-planned SFX of the same class suppresses the automatic
-   one. Ambience beds long and seamless (owner 2026-10-18).
+1. **Auto-foley (BUILT — `pipeline/h3/fx-foley.mjs`)**: reads `fxScene.timeline()`, `expandFx`, `waterSources`, `trackEvents(track)` + `track.adds` (`cough`), `scene.shots`, `world.prefabs` doors, `crowdSim.doors`, and `scene.vehicles` → generates spatialized, voice-ducked WAV stem `foley_auto.wav` automatically attached to `scene.audio.foley` by `pipeline/h3/build.mjs` and `pipeline/h3/episode.mjs` (skipped when `scene.audio.fx` / `scene.audio.foley` already exists unless `scene.foley === true`, or disabled when `scene.foley === false`).
+   - Classes: footsteps (surface-aware walk/run/wade), falls, melee/weapon strikes + swings + pins, gunfire, doors + crowd door rattle/burst, `bang-near` / `bang-in` / `bang-far` by camera distance, `debris-fall`, `ignite` / `ignite-small`, `throw-burn`, `glass-crack` / `glass-smash` / `cp-glass-burst`, `fire-bed` / `fire-roar` (by screen share of fire ≥ 5 % / 25 %), `smoke-hiss` / `douse-hiss`, `cough`, `sprinkler-burst`, `water-spray-jet` / `water-main-gush`, `smother` / `dirt-throw` / `stomp-embers`, `car-skid-thud` / `tyre-wall-hit` / `cabin-crash` / `cp-clang` / `cp-scrape-metal`, `stack-groan` / `stack-crash` / `dust-rumble`.
+   - CLI: `node pipeline/h3/fx-foley.mjs <stageDir> [--out <wav>] [--attach] [--dry-run] [--report] [--json] [--force]`. Names reuse `channel/audio/library.json` + `foley_kit.json`; hand-planned `scene.sfx` of the same class suppresses automatic cues. Ambience beds stay long and seamless (owner 2026-10-18).
 2. **Gates** in `validate.mjs` (gate lean: breakage blocks, taste = advice): `FX_SCHEMA`, `FX_POOL_OVERFLOW`, seek check,
    `SHAKE_NOT_BIG`, `FIRE_NO_SOURCE`, `DEBRIS_IN_PREFAB`, COPLANAR on decals (block); smoke with no reaction, fire with no
    light, blast with no aftermath (advice).

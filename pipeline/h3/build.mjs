@@ -201,7 +201,7 @@ export async function stageModels(stageDirs, assetsDir) {
   for (const dir of stageDirs) {
     const cast = readCast(dir);
     const entries = castEntries(cast);
-    if (!entries.some(([, cfg]) => (cfg.rig ?? cast.rig) === "d")) continue;
+    if (!entries.length) continue;   // every figure is rig3 D (2026-12-10)
     const sceneFile = path.join(dir, "scene.json");
     const { rigAssetsFor } = await import(pathToFileURL(path.join(ROOT, "channel", "h3", "engine", "assets.js")).href);
     for (const name of rigAssetsFor(entries, fs.existsSync(sceneFile) ? readJson(sceneFile) : null)) {
@@ -226,6 +226,14 @@ export function stageAtlas(stageDirs, assetsDir, videoDir) {
       if (!fs.existsSync(src)) throw new Error(`world.city.layout "${world.city.layout}" not found — run: node pipeline/atlas/city-layout.mjs <CITY> --name <name>`);
       ensureDir(path.join(assetsDir, "city"));
       fs.copyFileSync(src, path.join(assetsDir, "city", `${world.city.layout}.json`));
+      // terrain shade (owner approved 2026-12-10, docs/world-ground.md "Terrain shade"): baked once per layout (re-baked when
+      // the layout / terrain changed), staged next to the layout as <layout>.shade.{json,bin}
+      if (world.city.terrainShade !== false && readJson(src).terrain) {
+        const r = spawnSync(process.execPath, [path.join(ROOT, "pipeline", "atlas", "terrain-shade-build.mjs"), world.city.layout, "--stale"], { encoding: "utf8" });
+        if (r.status !== 0) throw new Error(`terrain shade bake failed for ${world.city.layout}: ${(r.stderr || r.stdout || "").slice(-400)}`);
+        const shade = path.join(ROOT, "channel", "atlas", "build", "terrain", "shade", world.city.layout);
+        for (const ext of ["json", "bin"]) fs.copyFileSync(`${shade}.${ext}`, path.join(assetsDir, "city", `${world.city.layout}.shade.${ext}`));
+      }
     }
     if (world.city?.layout || usesItems) needKit = true;
   }
@@ -249,6 +257,23 @@ export async function buildSkyFor(stageDir, duration, outFile) {
   const { buildSkyAudio } = await import("./sky-audio.mjs");
   const r = await buildSkyAudio({ root: ROOT, world, duration, outFile });
   if (r) console.log(`[H3 BUILD] Sky sound: ${r.layers.join(", ") || "no beds"}; thunder ${r.claps.length ? r.claps.join(", ") : "none"}`);
+  return r;
+}
+
+/** auto-foley for one stage (pipeline/h3/fx-foley.mjs) → outFile; null when silent or hand fx/foley already set. */
+export async function buildFoleyFor(stageDir, data, duration, outFile, opts = {}) {
+  const world = data?.world || readJson(path.join(stageDir, "world.json"));
+  const cast = data?.cast || readJson(path.join(stageDir, "cast.json"), { actors: {} });
+  const scene = data?.scene || readJson(path.join(stageDir, "scene.json"));
+  if (scene.foley === false) return null;
+  if ((scene.audio?.fx || scene.audio?.foley) && scene.foley !== true) return null;
+  ensureDir(path.dirname(outFile));
+  const { buildH3Foley } = await import("./fx-foley.mjs");
+  const r = await buildH3Foley({ epDir: stageDir, world, cast, scene, duration, outFile, ...opts });
+  if (r) {
+    const summary = Object.entries(r.byKind || {}).map(([k, v]) => `${k} ${v}`).join(", ");
+    console.log(`[H3 BUILD] Auto-foley: ${r.cues.length} cues (${summary})${r.cached ? " (cached)" : ""}`);
+  }
   return r;
 }
 
@@ -280,7 +305,12 @@ export async function buildH3Episode(epDirInput, { skipCheck = false } = {}) {
   let sceneForHtml = val.scene;
   {
     const r = await buildSkyFor(epDir, Number(val.scene.duration), path.join(assetsDir, "audio", "sky_weather.wav"));
-    if (r) sceneForHtml = { ...val.scene, audio: { ...(val.scene.audio || {}), sky: r.file } };
+    if (r) sceneForHtml = { ...sceneForHtml, audio: { ...(sceneForHtml.audio || {}), sky: r.file } };
+  }
+  // auto-foley (pipeline/h3/fx-foley.mjs): footsteps, impacts, gunfire, blasts, fire by screen %, steam/smoke hiss, breaks, collapses, cars
+  {
+    const rf = await buildFoleyFor(epDir, val, Number(val.scene.duration), path.join(assetsDir, "audio", "foley_auto.wav"));
+    if (rf) sceneForHtml = { ...sceneForHtml, audio: { ...(sceneForHtml.audio || {}), foley: rf.file } };
   }
   fs.writeFileSync(path.join(videoDir, "index.html"), buildIndexHtml(sceneForHtml), "utf8");
   fs.writeFileSync(

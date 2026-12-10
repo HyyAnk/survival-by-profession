@@ -35,6 +35,7 @@ const SIZES = {
  *  kit's real-size cars give — at 1.0 the head of a seated rider meets the roof (wave 6 measurement, 2026-12-10). */
 export const VEHICLE_SCALE = { car: 1.16, pickup: 1.08, van: 1.04, truck: 1, bus: 1, emergency: 1, motorbike: 1 };
 const smooth = (x) => x * x * (3 - 2 * x);
+const SOOT = new THREE.Color(0x17130f); // (F7: what paint, glass and trim darken to in a fire)
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const HZ = 120;
 /** The steering wheel turns this many times the front wheels: a real car ~15, but then the hands would have to go hand over
@@ -47,6 +48,158 @@ export const vehicleScale = (spec) => {
   const m = modelOf(spec);
   return m ? spec.scale ?? VEHICLE_SCALE[m.id] ?? 1 : 1;
 };
+
+// ---------------------------------------------------------------------------------------------------------------------
+// F7 (cluster 3, 2026-12-10): what happens TO a vehicle — read from the scene's fx list (docs/h3-fx-roadmap.md F7), so the
+// picture (fx-scene.js), the blast reactions (motion-track.js) and the car itself all come from the same events:
+//   { kind: "car_crash", vehicle, t, state: "wrecked", glass: true, smoke: true }   it turns `wrecked` at t (glass, sparks)
+//   { kind: "car_fire",  vehicle, t, fire: 2.5, until, size: 1, soot: 0.8 }        bonnet smoke from t, flames from t + fire;
+//                                                                                    the paint darkens to soot while it burns
+//   { kind: "car_blast", vehicle, t, size: 1.3, flip: true | { side, h, dist, roll, yawSpin, pitch }, parts: ["hood", "door_fl"],
+//                        fire: true, until, zones, wave }                           the tank goes: it turns `burnt`, lifts, rolls
+//                                                                                    over and lands on its roof (flip: false = stays)
+//   { kind: "car_tip",   vehicle, t, side: "left" | "right", dur: 0.8 }             falls onto its side (and slides on with sparks
+//                                                                                    while its path still moves)
+//   { kind: "scrape_sparks", vehicle, t, until, point: "front" | "left" | "right" | "under" }
+// ---------------------------------------------------------------------------------------------------------------------
+const VFX = new WeakMap();
+const GRAV = 9.81;
+/** The size of a vehicle box (scaled): { halfL (front), back, halfW, H (roof top) }. Model geo when prepared, else the old sizes. */
+export function vehicleBox(spec) {
+  const g = vehicleGeo(spec), s = vehicleScale(spec);
+  if (g) return { halfL: g.front * s, back: g.back * s, halfW: g.halfW * s, H: g.bbox.max[1] * s };
+  const m = modelOf(spec), S = SIZES[(m && m.id) || spec.type] || SIZES.car;
+  return { halfL: (S.len / 2) * s, back: (S.len / 2) * s, halfW: (S.wid / 2) * s, H: (S.clear + S.body + S.cabin) * s };
+}
+/** Read the car_* events of `fx` onto the vehicle specs (idempotent: the same list gives the same result). */
+export function attachVehicleFx(vehicles, fx) {
+  for (const v of vehicles || []) {
+    // F8: water_cannon turret auto-aim / sweep when `joints.turret` is not hand-keyed
+    const wc = (fx || []).filter((e) => e && e.kind === "water_cannon" && e.vehicle === v.id).sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+    if (wc.length && !(v.joints && v.joints.turret)) {
+      const keys = [];
+      for (const e of wc) {
+        const t0 = e.t ?? 0, t1 = e.until ?? t0 + 8;
+        if (Array.isArray(e.sweep)) {
+          for (const k of e.sweep) keys.push(k);
+        } else if (e.sweep && typeof e.sweep === "object") {
+          const a0 = e.sweep.a0 ?? -35, a1 = e.sweep.a1 ?? 35, freq = e.sweep.freq ?? 0.35, dt = 0.2;
+          for (let tt = t0; tt <= t1 + 1e-4; tt += dt) {
+            const k = 0.5 - 0.5 * Math.cos((tt - t0) * freq * Math.PI * 2);
+            keys.push([tt, clamp(a0 + (a1 - a0) * k, -90, 90), "linear"]);
+          }
+        } else if (Array.isArray(e.target)) {
+          const evalTgt = (t) => {
+            let pt = e.target;
+            if (Array.isArray(e.target[0])) {
+              const ks = e.target;
+              if (t <= ks[0][0]) pt = ks[0][1];
+              else if (t >= ks.at(-1)[0]) pt = ks.at(-1)[1];
+              else {
+                let i = 0;
+                while (i + 1 < ks.length && ks[i + 1][0] < t) i++;
+                const a = ks[i][1], b = ks[i + 1][1];
+                const u = clamp((t - ks[i][0]) / Math.max(1e-4, ks[i + 1][0] - ks[i][0]), 0, 1);
+                if (Array.isArray(a) && Array.isArray(b)) {
+                  const az = a.length >= 3 ? a[2] : a[1], bz = b.length >= 3 ? b[2] : b[1];
+                  pt = [a[0] + (b[0] - a[0]) * u, az + (bz - az) * u];
+                } else pt = a;
+              }
+            }
+            return Array.isArray(pt) ? [pt[0], pt.length >= 3 ? pt[2] : pt[1]] : null;
+          };
+          for (let tt = t0; tt <= t1 + 1e-4; tt += 0.25) {
+            const xzT = evalTgt(tt);
+            if (!xzT) continue;
+            const p = vehicleAt(v, tt), ang = Math.atan2(xzT[0] - p.x, xzT[1] - p.z) - p.yaw;
+            const deg = Math.atan2(Math.sin(ang), Math.cos(ang)) * DEG;
+            keys.push([tt, clamp(deg, -90, 90), "linear"]);
+          }
+        }
+      }
+      if (keys.length) setAutoJoint(v, "turret", keys);
+    }
+    const ev = (fx || []).filter((e) => e && e.vehicle === v.id && /^car_|^scrape_sparks$/.test(e.kind)).sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+    if (!ev.length) { VFX.delete(v); continue; }
+    const o = { states: [], soot: [], flip: null, tip: null, parts: [], events: ev };
+    const blast = ev.find((e) => e.kind === "car_blast");
+    for (const e of ev) {
+      const t = e.t ?? 0;
+      if (e.kind === "car_crash" && e.state !== false) o.states.push([t, e.state || "wrecked"]);
+      if (e.kind === "car_crash" && e.crumple !== 0) o.crumple = { t, k: e.crumple ?? 0.34, side: e.side || "front" };
+      if (e.kind === "car_fire") {
+        const tf = t + (e.fire ?? 2.5), tEnd = Math.min(e.until ?? Infinity, blast ? blast.t : Infinity);
+        const k = e.soot ?? 0.8, ramp = Math.min(8, Number.isFinite(tEnd) ? Math.max(1, tEnd - tf) : 8);
+        o.soot.push([t, 0], [tf, k * 0.25], [tf + ramp, k]); // (the smoke already stains it before the flames)
+      }
+      if (e.kind === "car_blast") {
+        o.states.push([t + 0.04, "burnt"]);
+        for (const n of e.parts ?? ["hood", "door_fl"]) o.parts.push({ name: n, t });
+        if (e.flip !== false) {
+          const f = e.flip === true || !e.flip ? {} : e.flip, S = e.size ?? 1.3;
+          const h = f.h ?? 1.7 * Math.sqrt(S), vy = Math.sqrt(2 * GRAV * h);
+          // (it comes down on its roof: a burnt car has no roof panel left, its pillars fold — the body sinks to the belt line;
+          //  `crush` 0 = lands on an intact roof)
+          const H = vehicleBox(v).H, drop = (f.crush ?? 1) * 0.36 * H;
+          o.flip = { t, side: f.side || "left", h, vy, drop, T: (vy + Math.sqrt(vy * vy + 2 * GRAV * drop)) / GRAV, dist: f.dist ?? 1.8, roll: f.roll ?? Math.PI, yawSpin: f.yawSpin ?? 0.55, pitch: f.pitch ?? 0.28 };
+        }
+      }
+      if (e.kind === "car_tip") o.tip = { t, side: e.side || "left", dur: e.dur ?? 0.8 };
+    }
+    VFX.set(v, o);
+  }
+}
+export const vehicleFx = (spec) => VFX.get(spec) || null;
+/** The state the model is drawn in at t (its own `model.state`, then the events'). */
+export function vehicleStateAt(spec, t) {
+  const m = modelOf(spec), o = VFX.get(spec);
+  let st = (m && m.params.state) || "clean";
+  if (o) for (const [tt, s2] of o.states) if (t >= tt) st = s2;
+  return st;
+}
+const QY = new THREE.Quaternion(), QX = new THREE.Quaternion(), QZ = new THREE.Quaternion();
+/** The frame with the events applied (null = none at t): the flip of a blast, the fall of a tip. */
+function fxFrame(spec, t, o) {
+  const B = vehicleBox(spec), Yv = new THREE.Vector3(0, 1, 0), Xv = new THREE.Vector3(1, 0, 0), Zv = new THREE.Vector3(0, 0, 1);
+  if (o.flip && t > o.flip.t) {
+    const f = o.flip, p = vehicleAt(spec, f.t), a = t - f.t, hc = B.H / 2, sg = f.side === "right" ? 1 : -1;
+    // (the middle of the box flies a ballistic arc and comes down at the same height: upright or on its roof, the middle
+    //  of a box H tall is H / 2 off the ground; it rolls about its long axis the whole way)
+    const side = [Math.cos(p.yaw) * -sg, -Math.sin(p.yaw) * -sg]; // the local +x (left) or -x (right), in the world
+    let y, d, roll, yaw, pitch;
+    if (a < f.T) {
+      const u = a / f.T;
+      y = hc + f.vy * a - 0.5 * GRAV * a * a;
+      d = f.dist * (1 - Math.pow(1 - u, 1.4));
+      roll = f.roll * u;
+      yaw = f.yawSpin * u;
+      pitch = f.pitch * Math.sin(Math.PI * u);
+    } else {
+      // (one small hop on the roof, a rock that dies away, a short slide)
+      const a2 = a - f.T, vb = Math.sqrt(2 * GRAV * Math.min(0.05, f.h * 0.03)), tb = (2 * vb) / GRAV;
+      y = hc - f.drop + (a2 < tb ? vb * a2 - 0.5 * GRAV * a2 * a2 : 0);
+      d = f.dist + 0.45 * (1 - Math.exp(-a2 * 3.5));
+      roll = f.roll + 0.14 * Math.exp(-a2 * 4.5) * Math.sin(a2 * 13);
+      yaw = f.yawSpin + 0.08 * (1 - Math.exp(-a2 * 3));
+      pitch = 0.05 * Math.exp(-a2 * 5) * Math.sin(a2 * 11);
+    }
+    // (it rolls the way it is thrown: the roof goes over toward the side it flies to)
+    const q = new THREE.Quaternion().setFromAxisAngle(Yv, p.yaw + yaw).multiply(QX.setFromAxisAngle(Xv, pitch)).multiply(QZ.setFromAxisAngle(Zv, sg * roll));
+    const C = new THREE.Vector3(p.x + side[0] * d, y, p.z + side[1] * d);
+    return { pos: C.sub(new THREE.Vector3(0, hc, 0).applyQuaternion(q)), quat: q };
+  }
+  if (o.tip && t > o.tip.t) {
+    const f = o.tip, p = vehicleAt(spec, t), a = t - f.t, u = Math.min(1, a / f.dur), sg = f.side === "right" ? 1 : -1;
+    // (it goes over about the wheels' edge on that side, slowly then faster — gravity — and rocks once on the door panels)
+    let phi = (Math.PI / 2) * u * u;
+    if (u >= 1) { const a2 = a - f.dur; phi = Math.PI / 2 - 0.1 * Math.exp(-a2 * 6) * Math.abs(Math.sin(a2 * 15)); }
+    const qy = new THREE.Quaternion().setFromAxisAngle(Yv, p.yaw), qz = new THREE.Quaternion().setFromAxisAngle(Zv, sg * phi);
+    const piv = new THREE.Vector3(-sg * B.halfW, 0, 0);
+    const off = piv.clone().sub(piv.clone().applyQuaternion(qz)).applyQuaternion(qy);
+    return { pos: new THREE.Vector3(p.x, 0, p.z).add(off), quat: qy.multiply(qz) };
+  }
+  return null;
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The old straight runs (no `curve`) — unchanged
@@ -363,13 +516,43 @@ export const vehicleHalfReach = (spec) => {
 // ---------------------------------------------------------------------------------------------------------------------
 const Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
 /** The vehicle's frame at t: { pos (ground point under its middle), quat (yaw, then pitch, then roll), scale, at }. */
+// City ground (owner 2026-12-10): director.js gives each vehicle spec, in a city scene, a hidden `_ground(x, z) → y`
+// (city.surfaceAt − the stage height; `ground: false` on the vehicle / scene / world.city = none). The vehicle then stands on
+// the plane through the ground under its four wheels — a kerb, a dropped kerb, a slope, a bridge deck — lifted by the plane's
+// twist so no wheel sinks; a two-wheeler only pitches. Without `_ground` nothing changes (the flat stage y = 0).
+const GSEAT = new WeakMap();
+export function vehicleGroundSeat(spec, x, z, yaw) {
+  const G = spec && spec._ground; if (!G) return null;
+  let memo = GSEAT.get(spec); if (!memo) GSEAT.set(spec, (memo = new Map()));
+  const key = `${x.toFixed(3)},${z.toFixed(3)},${yaw.toFixed(4)}`;
+  if (memo.has(key)) return memo.get(key);
+  if (memo.size > 2048) memo.clear();
+  const B = vehicleBox(spec), zf = B.halfL * 0.7, zr = -B.back * 0.7, aw = TWO_WHEEL(spec) ? 0 : B.halfW * 0.85;
+  const c = Math.cos(yaw), s = Math.sin(yaw), at = (lx, lz) => G(x + lx * c + lz * s, z - lx * s + lz * c);
+  const fl = at(aw, zf), fr = at(-aw, zf), rl = at(aw, zr), rr = at(-aw, zr);
+  let out = null;
+  if ([fl, fr, rl, rr].every(Number.isFinite)) {
+    const sF = ((fl + fr) - (rl + rr)) / 2 / (zf - zr), sX = aw > 0 ? ((fl + rl) - (fr + rr)) / 2 / (2 * aw) : 0;
+    const tw = Math.abs(fl - fr - rl + rr) / 4, y = (fl + fr + rl + rr) / 4 - sF * (zf + zr) / 2 + tw;
+    out = { y, pitch: -Math.atan(sF), roll: Math.atan(sX) };
+  }
+  memo.set(key, out); return out;
+}
+
 export function vehicleFrame(spec, t) {
-  const p = vehicleAt(spec, t);
+  const p = vehicleAt(spec, t), o = VFX.get(spec), X3 = o && fxFrame(spec, t, o);
+  if (X3) {   // (a blast / flip: its own arc, from the ground where it stands)
+    const gy = spec._ground ? spec._ground(X3.pos.x, X3.pos.z) : 0;
+    return { pos: Number.isFinite(gy) && gy ? X3.pos.clone().setY(X3.pos.y + gy) : X3.pos, quat: X3.quat, scale: vehicleScale(spec), at: p };
+  }
+  const gs = vehicleGroundSeat(spec, p.x, p.z, p.yaw);
   // (a two-wheeler: its lean into turns, + it leans over onto its kickstand (to its left, +x: 9° with the stand down), +
   //  the engine's `_lean` keys — a foot put down at a stop, wave 6c)
   const roll = TWO_WHEEL(spec) ? p.roll + twoWheelLean(spec, t) : p.roll;
-  const q = new THREE.Quaternion().setFromAxisAngle(Y, p.yaw).multiply(new THREE.Quaternion().setFromAxisAngle(X, p.pitch)).multiply(new THREE.Quaternion().setFromAxisAngle(Z, roll));
-  return { pos: new THREE.Vector3(p.x, p.y || 0, p.z), quat: q, scale: vehicleScale(spec), at: p };
+  const q = new THREE.Quaternion().setFromAxisAngle(Y, p.yaw);
+  if (gs) q.multiply(new THREE.Quaternion().setFromAxisAngle(X, gs.pitch)).multiply(new THREE.Quaternion().setFromAxisAngle(Z, gs.roll));   // the ground's slope
+  q.multiply(new THREE.Quaternion().setFromAxisAngle(X, p.pitch)).multiply(new THREE.Quaternion().setFromAxisAngle(Z, roll));
+  return { pos: new THREE.Vector3(p.x, (p.y || 0) + (gs ? gs.y : 0), p.z), quat: q, scale: vehicleScale(spec), at: p };
 }
 
 /** A motorbike / scooter / bicycle (the kit's `motorbike` family). */
@@ -495,6 +678,11 @@ export function vehicleLocalPoint(spec, name, t, at = null) {
     return p ? p.add(new THREE.Vector3(+om[2], +om[3], +om[4])) : null;
   }
   const A = g.anchors[name];
+  if (A && name === "nozzle" && g.joints.turret) {
+    const j = g.joints.turret, v = new THREE.Vector3(...A.pos).sub(new THREE.Vector3(...j.pivot));
+    v.applyAxisAngle(new THREE.Vector3(...j.axis).normalize(), (jointAt(spec, "turret", t, at) * Math.PI) / 180);
+    return v.add(new THREE.Vector3(...j.pivot));
+  }
   return A ? new THREE.Vector3(...A.pos) : null;
 }
 // how far along a door its inside pull is: 0.28 of it, or nearer the seat on a long door (a pickup's) — within reach of
@@ -549,14 +737,61 @@ export function vehiclePoint(spec, name, t) {
 export function createVehicle(spec, items = null, toonGrad = null) {
   const m = modelOf(spec);
   if (m && items) {
-    const item = items.api.makeItem(items.kit, m.id, { params: m.params, toonGrad });
+    // (F7: one model per state it goes through — clean → wrecked → burnt — swapped under the event's flash / puff)
+    const o = VFX.get(spec), st0 = (m.params.state) || "clean";
+    const states = [st0, ...new Set((o ? o.states : []).map((s2) => s2[1]).filter((s2) => s2 !== st0))];
     const g = new THREE.Group();
     const body = new THREE.Group();
-    body.add(item.group);
+    const byState = {};
+    for (const st of states) {
+      const it = items.api.makeItem(items.kit, m.id, { params: { ...m.params, state: st }, toonGrad });
+      body.add(it.group);
+      it.group.visible = st === st0;
+      byState[st] = it;
+    }
     body.scale.setScalar(vehicleScale(spec));
     g.add(body);
-    g.traverse((o) => { if (o.isMesh) { o.castShadow = o.castShadow !== false; o.receiveShadow = true; } });
-    return { group: g, body, item, wheels: [], spec };
+    g.traverse((o2) => { if (o2.isMesh) { o2.castShadow = o2.castShadow !== false; o2.receiveShadow = true; } });
+    if (o) {
+      // (its own materials: soot and char must not darken another car that shares the kit's)
+      const own = new Map();
+      body.traverse((o2) => { if (o2.isMesh && o2.material) { if (!own.has(o2.material)) own.set(o2.material, o2.material.clone()); o2.material = own.get(o2.material); } });
+      // a burnt shell is char all over (the kit's rust rims read red-hot)
+      if (byState.burnt) {
+        const done = new Set();
+        byState.burnt.group.traverse((o2) => { if (o2.isMesh && !done.has(o2.material)) { done.add(o2.material); o2.material.color.lerp(SOOT, 0.92); if (o2.material.emissive) o2.material.emissive.setRGB(0, 0, 0); } });
+      }
+      // a crash crumples the front of every state it goes on to (model coords: the front at geo.front)
+      const gq = vehicleGeo(spec);
+      if (o.crumple && gq) {
+        const c = o.crumple, F = gq.front, B = gq.back, L = 1.15, zc = F - L;
+        for (const [st, it] of Object.entries(byState)) {
+          if (!o.states.some(([tt, s2]) => s2 === st && tt >= c.t)) continue;
+          it.group.traverse((o2) => {
+            if (!o2.isMesh || !o2.geometry || !o2.geometry.attributes.position) return;
+            o2.geometry = o2.geometry.clone();
+            const P = o2.geometry.attributes.position;
+            for (let i = 0; i < P.count; i++) {
+              const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+              if (z <= zc) continue;
+              const u = Math.min(1, (z - zc) / L);
+              // pushed back (the nose most), the bonnet buckles up in the middle, the corners fold in
+              P.setXYZ(i, x * (1 - 0.06 * u), y + 0.07 * Math.sin(u * Math.PI) - 0.05 * u * u, z - c.k * Math.pow(u, 1.25));
+            }
+            P.needsUpdate = true;
+            o2.geometry.computeVertexNormals();
+          });
+          void B;
+        }
+      }
+    }
+    // soot: every material of the drawn states, with its own colour kept to darken from
+    const mats = [];
+    if (o && o.soot.length) {
+      const seen = new Set();
+      body.traverse((o2) => { if (o2.isMesh && o2.material && !seen.has(o2.material)) { seen.add(o2.material); mats.push({ m: o2.material, c: o2.material.color.clone(), e: o2.material.emissiveIntensity ?? 0 }); } });
+    }
+    return { group: g, body, item: byState[st0], items: byState, mats, sootK: -1, wheels: [], spec };
   }
   const S = SIZES[spec.type] || SIZES.car;
   const g = new THREE.Group();
@@ -602,12 +837,30 @@ export function applyVehicle(v, t) {
     const F = vehicleFrame(v.spec, t);
     v.group.position.copy(F.pos);
     v.group.quaternion.copy(F.quat);
-    const g = vehicleGeo(v.spec);
-    if (g) for (const name of Object.keys(g.joints)) v.item.setJoint(name, jointAt(v.spec, name, t, F.at));
+    const g = vehicleGeo(v.spec), o = VFX.get(v.spec);
+    const st = o ? vehicleStateAt(v.spec, t) : null;
+    for (const [s2, it] of Object.entries(v.items || {})) {
+      const on = !o || s2 === st || (Object.keys(v.items).length === 1);
+      it.group.visible = on;
+      if (!on) continue;
+      if (g) for (const name of Object.keys(g.joints)) it.setJoint(name, jointAt(v.spec, name, t, F.at));
+      // parts blown off (fx-scene.js flies a copy of each from its t)
+      if (o) for (const pt of o.parts) { const P = it.part && it.part(pt.name); if (P) P.visible = t < pt.t; }
+    }
+    if (o && o.soot.length && v.mats.length) {
+      const k = easeKeys(o.soot, t, 0);
+      if (Math.abs(k - v.sootK) > 1e-3) {
+        v.sootK = k;
+        for (const { m, c, e } of v.mats) {
+          m.color.copy(c).lerp(SOOT, k);
+          if (m.emissiveIntensity != null) m.emissiveIntensity = e * (1 - k);
+        }
+      }
+    }
     return;
   }
-  const p = vehicleAt(v.spec, t);
-  v.group.position.set(p.x, 0, p.z);
-  v.group.rotation.y = p.yaw;
+  const p = vehicleAt(v.spec, t), gs = vehicleGroundSeat(v.spec, p.x, p.z, p.yaw);
+  v.group.position.set(p.x, gs ? gs.y : 0, p.z);
+  if (gs) v.group.rotation.set(gs.pitch, p.yaw, gs.roll, "YXZ"); else v.group.rotation.y = p.yaw;   // (YXZ: yaw, then the ground's pitch / roll)
   for (const w of v.wheels) w.hub.rotation.x = p.dist / w.r;
 }

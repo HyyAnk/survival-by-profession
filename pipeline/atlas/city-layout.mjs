@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, urbanPolys } from './lib.mjs';
+import { applySideExposure } from './side-expose.mjs';
 
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const CID = (args.find((a) => !a.startsWith('--') && !args[args.indexOf(a) - 1]?.startsWith('--')) || 'BEL').toUpperCase();
@@ -123,16 +124,16 @@ function mixFor(lot) {
   if (k === 'gas_station') return { m: [['gas_station', 1]] };
   if (k === 'parish_church') return { m: [['parish_church', 1]] };
   if (k === 'parking_garage') return { m: [['parking_lot', 2], ['@garage', 3]] };
-  if (k === 'office_tower') return { m: [['office_midrise', 3], ['@tower', 5], ['shopfront_walkup', 1]], core: '@tower' };
+  if (k === 'office_tower') return { m: [['office_midrise', 3], [has('office_tower') ? 'office_tower' : '@tower', 5], ['shopfront_walkup', 1]], core: has('office_tower') ? 'office_tower' : '@tower' };
   if (k === 'mixed_midrise') return { m: [['shopfront_walkup', 5], ['office_midrise', 3], ['@block', 1]], core: '@block' };
   if (k === 'hotel' || k === 'motel') return { m: [['office_midrise', 2], ['shopfront_walkup', 1]] };
   if (k === 'rowhouses') return { m: [['rowhouse', 6], ['shopfront_walkup', 1]] };
-  if (k === 'apartment_block') return { m: [['@block', 4], ['shopfront_walkup', 1]] };
+  if (k === 'apartment_block') return { m: [[has('residential_tower') ? 'residential_tower' : '@block', 3], ['@block', 2], ['shopfront_walkup', 1]] };
   if (k === 'houses') return { m: [['@house', 1]] };
   if (k === 'garage') return { m: [['@shed', 1]] };
   if (SHOP.includes(k) || z === 'commercial') return { m: [['shopfront_walkup', 6], ['office_midrise', 1], ['parking_lot', 0.4]], tenant: k };
-  if (z === 'downtown') return { m: [['office_midrise', 3], ['shopfront_walkup', 3], ['@tower', 2]], core: '@tower' };
-  if (z === 'residential_dense') return { m: [['rowhouse', 3], ['@block', 3], ['shopfront_walkup', 1]] };
+  if (z === 'downtown') return { m: [['office_midrise', 3], ['shopfront_walkup', 3], [has('office_tower') ? 'office_tower' : '@tower', 2]], core: has('office_tower') ? 'office_tower' : '@tower' };
+  if (z === 'residential_dense') return { m: [['rowhouse', 3], ['@block', 2], ...(has('residential_tower') ? [['residential_tower', 1]] : []), ['shopfront_walkup', 1]] };
   return { m: [['@house', 1]] };
 }
 // massing stand-ins: frontage width range, depth range, height range (m), roof
@@ -263,12 +264,28 @@ for (const L of S.lots) {
   // a downtown block keeps its middle full: a tower (or block) in the room left behind the fronts
   if ((mix.core && Math.abs(area(P)) > 2500) || (!taken.length && (mix.core = mix.core || '@block'))) {
     const cx = P.reduce((s, p) => s + p[0], 0) / P.length, cz = P.reduce((s, p) => s + p[1], 0) / P.length;
-    const ax = fronts[0]?.ax || [1, 0], m = MASS[mix.core];
-    for (const sc of [1, 0.8, 0.6]) {
-      const w = m.w[1] * sc, d = m.d[1] * sc, Q = quad([cx, cz], ax, w, d);
-      if (Q.every((q) => inside(q, P)) && !taken.some((T) => overlap(T, Q))) {
-        const h = m.h[0] + Math.pow(rnd(), 1.3) * (m.h[1] - m.h[0]);
-        mass.push({ kind: mix.core, lot: L.id, h: +h.toFixed(1), roof: m.roof, slot: m.slot, poly: Q.map((q) => q.map((v) => +v.toFixed(2))) }); bump(stats.massing, mix.core); break;
+    const ax = fronts[0]?.ax || [1, 0];
+    if (mix.core[0] !== '@' && has(mix.core)) {
+      const pm = LIB[mix.core]?.params || {}, maxW = pm.w?.max || 42, maxD = pm.d?.max || 38;
+      for (const sc of [1, 0.8, 0.65]) {
+        const p = wantParams(mix.core, maxW * sc, maxD * sc);
+        if (!p) continue;
+        const Q = quad([cx, cz], ax, p.w, p.d);
+        if (Q.every((q) => inside(q, P)) && !taken.some((T) => overlap(T, Q))) {
+          const outDir = fronts[0] ? [-fronts[0].nIn[0], -fronts[0].nIn[1]] : [-ax[1], ax[0]];
+          place.push({ m: mix.core, p, at: [+cx.toFixed(2), +cz.toFixed(2)], rot: +rotOf(outDir).toFixed(1), lot: L.id });
+          bump(stats.models, mix.core);
+          break;
+        }
+      }
+    } else {
+      const m = MASS[mix.core] || MASS['@block'];
+      for (const sc of [1, 0.8, 0.6]) {
+        const w = m.w[1] * sc, d = m.d[1] * sc, Q = quad([cx, cz], ax, w, d);
+        if (Q.every((q) => inside(q, P)) && !taken.some((T) => overlap(T, Q))) {
+          const h = m.h[0] + Math.pow(rnd(), 1.3) * (m.h[1] - m.h[0]);
+          mass.push({ kind: mix.core, lot: L.id, h: +h.toFixed(1), roof: m.roof, slot: m.slot, poly: Q.map((q) => q.map((v) => +v.toFixed(2))) }); bump(stats.massing, mix.core); break;
+        }
       }
     }
   }
@@ -385,6 +402,7 @@ const dir = path.join(ROOT, 'channel/atlas/build/layout'); fs.mkdirSync(dir, { r
 const file = path.join(dir, `${CID}_${NAME}.json`);
 // W6 streets: the carriageway / pavement polygons baked in (the loader skips that pass; docs/world-ground.md "Streets")
 { const { bakeStreets } = await import(pathToFileURL(path.join(ROOT, 'channel/h3/engine/city-streets.js')).href); out.streets = bakeStreets(out); }
+stats.sides = applySideExposure({ place, mass, LIB, onStreet: (x, z) => near([x, z], 35).some((s) => segDist([x, z], s) <= s.r.w / 2 + 1.2) });
 fs.writeFileSync(file, JSON.stringify(out));
 const n = (o) => Object.values(o).reduce((a, b) => a + b, 0);
 console.log(`${path.relative(ROOT, file)}  ${(fs.statSync(file).size / 1e6).toFixed(1)} MB · ${out.size_m.join(' × ')} m · ${roads.length} roads · ${stats.lots} lots · ${n(stats.models)} models ${JSON.stringify(stats.models)} · ${n(stats.massing)} massing ${JSON.stringify(stats.massing)} · ${n(stats.props)} props`);

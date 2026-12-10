@@ -118,6 +118,9 @@ export async function validateH3Episode(epDirInput) {
     }
   }
 
+  // rig v2 and the look-test variants A / B / C were removed 2026-12-10: every figure is rig3 D
+  for (const r of new Set([cast.rig, ...[...castMap.values()].map((a) => a?.rig)].filter((r) => r != null && r !== "d"))) warnings.push(`cast rig "${r}" no longer exists — every figure is drawn as rig3 D (drop the "rig" field)`);
+
   // 5) Scene actors, IK, lookAt, shots
   for (const id of Object.keys(scene.actors || {})) {
     if (!castMap.has(id)) errors.push(`scene.actors.${id} is not defined in cast.json`);
@@ -132,11 +135,47 @@ export async function validateH3Episode(epDirInput) {
     if (!castMap.has(l.actor)) errors.push(`scene.lookAt[${i}] unknown actor "${l.actor}"`);
     if (!castMap.has(l.targetActor)) errors.push(`scene.lookAt[${i}] unknown targetActor "${l.targetActor}"`);
   }
+  // dialogue (scene.speech, channel/h3/engine/speech.js)
+  for (let i = 0; i < (scene.speech || []).length; i++) {
+    const s = scene.speech[i], at = `scene.speech[${i}]`;
+    if (!castMap.has(s?.actor)) errors.push(`${at} unknown actor "${s?.actor}"`);
+    if (s?.to != null && !castMap.has(s.to)) errors.push(`${at} unknown listener to: "${s.to}"`);
+    if (s?.to != null && s.to === s.actor) errors.push(`${at} speaks to itself`);
+    if (!(Number(s?.t1) > Number(s?.t0))) errors.push(`${at} needs t0 < t1`);
+    if (s?.env != null && (typeof s.env !== "string" || /[^0-3]/.test(s.env))) errors.push(`${at} env must be a string of digits 0–3 (30 fps from t0)`);
+    else if (typeof s?.env === "string" && Math.abs(s.env.length / 30 - (s.t1 - s.t0)) > 0.1) warnings.push(`${at} env covers ${(s.env.length / 30).toFixed(2)} s but the line is ${(s.t1 - s.t0).toFixed(2)} s — re-run pipeline/h3/speech.mjs`);
+    if (castMap.get(s?.actor)?.zombie) errors.push(`${at} "${s.actor}" is one of the dead — they do not speak`);
+  }
   for (let i = 0; i < (scene.shots || []).length; i++) {
     const sh = scene.shots[i];
     if (sh.actor && !castMap.has(sh.actor)) errors.push(`scene.shots[${i}] unknown actor "${sh.actor}"`);
     if (!Array.isArray(sh.target) || sh.target.length !== 3) {
       errors.push(`scene.shots[${i}] missing 3D target vector`);
+    }
+  }
+
+  // 5b) Crowds (scene.crowds[], channel/h3/engine/crowd-sim.js)
+  if (scene.crowds != null) {
+    if (!Array.isArray(scene.crowds)) errors.push("scene.crowds must be an array");
+    else {
+      const prefabIds = new Set((world.prefabs || []).map((p) => p?.id).filter(Boolean));
+      scene.crowds.forEach((cr, i) => {
+        const tag = `[CROWD_SCHEMA] scene.crowds[${i}]`;
+        if (!cr?.id) errors.push(`${tag} missing id`);
+        if (!Array.isArray(cr?.members) && !(Number(cr?.count) > 0)) errors.push(`${tag} needs count > 0 or members[]`);
+        if (!Array.isArray(cr?.members) && !cr?.spawn) errors.push(`${tag} missing spawn`);
+        const chkTgt = (t) => {
+          if (t && typeof t === "object" && !Array.isArray(t)) {
+            if (t.actor && !castMap.has(t.actor)) errors.push(`${tag} target.actor "${t.actor}" is not in cast.json`);
+            if (t.door && !prefabIds.has(t.door)) errors.push(`${tag} target.door "${t.door}" is not in world.prefabs`);
+          }
+        };
+        chkTgt(cr?.target);
+        for (const seg of cr?.targets || []) chkTgt(seg?.to ?? seg?.target ?? (seg?.door ? { door: seg.door } : null));
+        for (const did of Object.keys(cr?.doorBreak || {})) {
+          if (!prefabIds.has(did)) errors.push(`${tag} doorBreak.${did} is not in world.prefabs`);
+        }
+      });
     }
   }
 

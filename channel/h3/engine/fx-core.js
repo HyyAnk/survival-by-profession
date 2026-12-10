@@ -60,14 +60,19 @@ void main() {
   vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
   vec2 c = aCorner;
   if (uStretch > 0.0) {
-    // along the velocity on screen
+    // along the velocity, built in the world: the streak's length on its velocity, its width turned to the camera
+    // (2026-12-10, F7: the old view-space version drew nothing at all — every spark of every kind was invisible)
     vec3 vel = aVel * exp(-k * age) + aAcc * age;
-    vec3 vv = (modelViewMatrix * vec4(vel, 0.0)).xyz;
-    vec2 dir = length(vv.xy) > 1e-4 ? normalize(vv.xy) : vec2(0.0, 1.0);
-    vec2 nrm = vec2(-dir.y, dir.x);
-    float len = size * (1.0 + uStretch * length(vel));
-    mvPosition.xy += dir * c.y * len + nrm * c.x * size;
-    vWorldY = p.y;
+    float spd = length(vel);
+    vec3 dw = spd > 1e-4 ? vel / spd : vec3(0.0, 1.0, 0.0);
+    vec3 toCam = normalize(cameraPosition - p);
+    vec3 side = cross(dw, toCam);
+    float sl = length(side);
+    side = sl > 1e-4 ? side / sl : vec3(1.0, 0.0, 0.0);
+    float len = size * (1.0 + uStretch * spd);
+    vec3 pc = p + dw * (c.y * len) + side * (c.x * size);
+    mvPosition = modelViewMatrix * vec4(pc, 1.0);
+    vWorldY = pc.y;
   } else {
     float rot = ((aTime.w - 0.5) * 2.4 + age * (aTime.w - 0.5) * 0.9) * uRot;
     float cr = cos(rot), sr = sin(rot);
@@ -147,7 +152,9 @@ const FRAG = {
     float m = smoothstep(1.0, 0.05, r + (n - 0.5) * 0.9);
     m *= 0.75 + 0.5 * n;
     vec3 col = vColor.rgb * (0.78 + 0.42 * clamp(q.y * 0.5 + 0.5, 0.0, 1.0)) * (0.85 + 0.3 * n);
-    col += uWarm * max(0.0, 1.0 - vU * 3.0) * (0.6 - q.y * 0.4);
+    // (the warm under-glow of fire smoke: only puffs at full soft scale — fire / blast smoke; a room's layer, gas and
+    //  steam carry a short one and stay their own colour)
+    col += uWarm * step(0.99, vColor.w) * max(0.0, 1.0 - vU * 5.0) * (0.6 - q.y * 0.4); // (young puffs only: a plume a second old reads grey-brown, not salmon)
     float a = m * vSize.z * smoothstep(0.0, max(0.001, vSize.w), vU) * pow(1.0 - vU, 1.15);
     a *= smoothstep(vGround - 0.02, vGround + uSoft, vWorldY) * smoothstep(0.3, 1.2, vDepth);
     ${FOG}
@@ -185,6 +192,20 @@ const FRAG = {
     a *= 1.0 - fogF;
     gl_FragColor = vec4(vColor.rgb * uGlow * a, a * uCover);
   `,
+  water: /* glsl */ `
+    vec2 q = vUv * 2.0 - 1.0;
+    float r = length(vec2(q.x * 1.15, q.y * 0.9));
+    float m = smoothstep(1.0, 0.16, r);
+    float core = smoothstep(0.65, 0.0, r);
+    vec3 col = mix(vColor.rgb, vec3(0.92, 0.98, 1.0), core * 0.32);
+    float a = m * vSize.z * smoothstep(0.0, max(0.001, vSize.w), vU) * (1.0 - smoothstep(0.82, 1.0, vU));
+    a *= smoothstep(vGround - 0.02, vGround + uSoft, vWorldY) * smoothstep(0.22, 0.85, vDepth);
+    ${FOG}
+    #ifdef USE_FOG
+    col = mix(col, fogColor, fogF * 0.65);
+    #endif
+    gl_FragColor = vec4(col * uGlow * a, a * uCover);
+  `,
 };
 
 // soft particles: a sprite fades where it meets what is behind it (walls, the ground, bodies) — no straight cut edge.
@@ -196,32 +217,37 @@ uniform float uHasDepth;
 uniform float uNearZ;
 uniform float uFarZ;
 uniform float uSoftZ;
+uniform float uSoftByW;
 varying vec4 vClip;
 float softDepth() {
   if (uHasDepth < 0.5) return 1.0;
+  // (smoke / dust: the colour's w scales the fade per particle — a room's smoke layer or a gas cloud uses a short one, so
+  //  it covers a body standing in it instead of fading round it)
+  float softZ = uSoftByW > 0.5 ? uSoftZ * vColor.w : uSoftZ;
   vec2 suv = vClip.xy / vClip.w * 0.5 + 0.5;
   float sz = -perspectiveDepthToViewZ(texture2D(uSceneDepth, suv).x, uNearZ, uFarZ);
   // (drawn as an overlay after the AO the GPU depth test is off: this is the occlusion too)
-  if (uSoftZ <= 0.0) return sz > vDepth ? 1.0 : 0.0;
-  return clamp((sz - vDepth) / uSoftZ, 0.0, 1.0);
+  if (softZ <= 0.0) return sz > vDepth ? 1.0 : 0.0;
+  return clamp((sz - vDepth) / softZ, 0.0, 1.0);
 }
 `;
 
 const KIND = {
   flame: { frag: "flame", glow: 1.6, cover: 0.32, aspect: [0.92, 1.4], order: 21, soft: 0.12, rot: 0.12, softZ: 0.35 },
   ball: { frag: "ball", glow: 1.1, cover: 0.72, aspect: [1, 1], order: 21, soft: 0.25, rot: 1, softZ: 0.5 },
-  smoke: { frag: "smoke", glow: 1, cover: 1, aspect: [1, 1], order: 20, soft: 0.9, softZ: 0.8 },
-  dust: { frag: "smoke", glow: 1, cover: 1, aspect: [1, 1], order: 19, soft: 0.7, softZ: 0.6 },
-  spark: { frag: "spark", glow: 2.6, cover: 0.2, aspect: [1, 1], order: 23, stretch: 0.09 },
+  smoke: { frag: "smoke", glow: 1, cover: 1, aspect: [1, 1], order: 20, soft: 0.9, softZ: 0.8, softByW: 1 },
+  dust: { frag: "smoke", glow: 1, cover: 1, aspect: [1, 1], order: 19, soft: 0.7, softZ: 0.6, softByW: 1 },
+  spark: { frag: "spark", glow: 2.6, cover: 0.2, aspect: [1, 1], order: 23, stretch: 0.45 },
   ember: { frag: "ember", glow: 2.4, cover: 0.2, aspect: [1, 1], order: 22 },
   glint: { frag: "glint", glow: 1.0, cover: 0.1, aspect: [1, 1], order: 24 },
+  water: { frag: "water", glow: 0.92, cover: 0.85, aspect: [1, 1], order: 22, soft: 0.03, stretch: 0.36, softZ: 0.22 },
 };
 
 export const ANCHORS = 48;
 
 /**
  * createPool(kind) -> { add(p), count, build(scene, noInk) -> mesh | null, setTime(t), setAnchors(arr) }
- * p = { t, life, p0: [x,y,z], v: [x,y,z], acc: [x,y,z], drag, s0, s1, alpha, fadeIn, color: [r,g,b], heat, seed, anchor }
+ * p = { t, life, p0: [x,y,z], v: [x,y,z], acc: [x,y,z], drag, s0, s1, alpha, fadeIn, color: [r,g,b], heat (flame) / soft (smoke, dust: soft-depth scale, 1), seed, anchor }
  */
 export function createPool(kind) {
   const K = KIND[kind];
@@ -286,6 +312,7 @@ export function createPool(kind) {
             uNearZ: { value: 0.1 },
             uFarZ: { value: 1000 },
             uSoftZ: { value: K.softZ ?? 0 },
+            uSoftByW: { value: K.softByW ?? 0 },
           },
         ]),
         vertexShader: VERT,

@@ -5,7 +5,7 @@ import { OrbitControls } from "../vendor/addons/controls/OrbitControls.js";
 import { makeToonGradient, makeScorchShieldTexture, loadImageTexture } from "../engine/materials.js";
 import { createH3Renderer, createOutlineComposer } from "../engine/renderer.js";
 import { createCineComposer } from "../engine/cine.js";
-import { createFigure, applyPoseState, neutralPoseState, setPistolHolstered } from "../engine/rig.js";
+import { applyPoseState, neutralPoseState, setPistolHolstered } from "../engine/rig.js";
 import { createFigure3 } from "../engine/rig3.js";
 import { preloadRigAssets } from "../engine/assets.js";
 import { evalStandAlert, evalTacticalWalk, evalZombieSprint, evalTacticalAim, evalStaggerBack } from "../engine/anim.js";
@@ -26,13 +26,7 @@ window.addEventListener("unhandledrejection", (e) => showError(e.reason));
 // ---------------------------------------------------------------------------
 // Options
 // ---------------------------------------------------------------------------
-const RIGS = [
-  ["d", "D · stylized 3D (da liền khối)"],
-  ["c", "C · búp bê"],
-  ["b", "B · que đậm"],
-  ["a", "A · nét que"],
-  ["v2", "Rig cũ (v2)"],
-];
+const RIGS = [["d", "D — rig H3 (duy nhất từ 2026-12-10)"]];
 const OUTFITS = {
   survivor: ["Người sống sót (áo trùm, mũ, ba lô)", { hoodie: "#3a3e47", trousers: "#1c1e23", shoes: "#5d4737", cap: "#1d1f25", backpack: "#4b4737" }],
   police: ["Cảnh sát cơ động (áo giáp, mũ bảo hộ, súng)", { shirt: "#2b4257", vest: "#1a2026", helmet: "#1d2329", trousers: "#1c2530", shoes: "#22262b", pistol: true }],
@@ -213,7 +207,7 @@ function buildFigure() {
   if (fig) scene.remove(fig.root);
   const cfg = { height: 1.0, ...OUTFITS[S.outfit][1], hands: S.hands };
   if (S.pink) cfg.body = "#ff00ff";
-  fig = S.rig === "v2" ? createFigure(cfg, shared) : createFigure3({ ...cfg, rig: S.rig }, shared);
+  fig = createFigure3({ ...cfg, rig: "d" }, shared);
   if (cfg.longGun) attachLongGun(fig, cfg.longGun);
   scene.add(fig.root);
   motion.track = null; // Motion mode: the track is compiled for this figure's skeleton

@@ -10,6 +10,7 @@
 import * as THREE from "../vendor/three.module.js";
 import { buildModel, meshBySlotN, resolvePalette, hash32 } from "../../atlas/kit/kit.mjs";
 import { createGround } from "./city-ground.js";
+import { createPaint, createTufts } from "./city-paint.js";
 
 /** Load the City Kit modules + palette (browser). base = URL of channel/atlas/kit/ (ends with '/'). */
 export async function loadCityKit(base) {
@@ -40,22 +41,30 @@ const Y = { base: -0.08, lot: -0.04, walk: 0.0, road: 0.02, line: 0.035 };   // 
  * @param {Array} [o.noInk]           planes the outline pass must skip (the composer's excludeFromOutline list)
  * @param {Array} [o.clear]           [[x, z, r]] layout metres: street pieces inside these circles are left out
  */
-export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 650], signs = true, noInk = [], clear = [], stage = null, horizon = undefined, massGlow = false }) {
+export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 650], signs = true, noInk = [], clear = [], stage = null, horizon = undefined, massGlow = false, look = "flat", terrainShade = true }) {
   const { LIB, palette } = kit, CITY = layout.city;
   const group = new THREE.Group(); group.name = `city:${CITY}`;
   const mats = new Map();
   const glow = new Map();   // material key (hex) -> "glass" | "glass_shop" | "lamp_glow": windows and lamps sky.js lights at night
-  const toon =(hex, vc = false) => { const k = hex + (vc ? ":vc" : ""); if (!mats.has(k)) mats.set(k, new THREE.MeshToonMaterial({ color: hex.split("~")[0], gradientMap: toonGrad, vertexColors: vc })); return mats.get(k); };
+  // look "painted" (opt-in look test 2026-12-10, city-paint.js): grass / soil / paving / tree crowns get painterly shaders,
+  // keyed "<hex>~p:<kind>" — every other colour stays the flat toon material
+  const paint = look === "painted" ? createPaint({ toonGrad }) : null;
+  let shade = null;   // terrain-shade.js (opt-in `terrainShade`): every city material takes the land's shadows + hollows
+  const toon =(hex, vc = false) => { const k = hex + (vc ? ":vc" : ""); if (!mats.has(k)) { mats.set(k, paint && hex.includes("~p:") ? paint.material(hex, vc) : new THREE.MeshToonMaterial({ color: hex.split("~")[0], gradientMap: toonGrad, vertexColors: vc })); shade?.patch(mats.get(k)); } return mats.get(k); };
   const base = resolvePalette(palette, CITY, 1);
   const stats = { tiles: 0, built: [0, 0, 0], placements: layout.place.length, massing: layout.mass.length, tris: [0, 0, 0], missing: {} };
 
   // ---------- ground (W6: draped on the atlas terrain, with water, road decks and the land to the horizon) ----------
+  // the ground's flat fills (lots, aprons): its grass / soil / paving colours take the painted kinds on world axes
+  const paintHex = paint ? new Map([[base.grass, "grass"], [base.soil, "soil"], [base.concrete, "pave"], [base.sidewalk, "pave"]]) : null;
+  const groundToon = paint ? Object.assign((hex, vc = false) => toon(!vc && paintHex.has(hex) ? `${hex}~p:${paintHex.get(hex)}:w` : hex, vc), { paint }) : toon;
   const G = createGround({
-    layout, toon, toonGrad, stage, noInk, ...(horizon !== undefined ? { horizon } : {}),
+    layout, toon: groundToon, toonGrad, stage, noInk, terrainShade, ...(horizon !== undefined ? { horizon } : {}),
     bridgeKit: LIB.bridge_kit ? { mod: LIB.bridge_kit, buildModel } : null,   // docs/bridges.md step 4: bridges from the City Kit model
     colors: { base: base.concrete, lot: (g) => base[GROUND_SLOT[g] || "concrete"], walk: base.sidewalk, road: base.asphalt, line: base.line || "#e8e2c8", water: base.water || "#6f93a6", bed: base.soil || "#6e6250", deck: base.concrete },
   });
   const ground = G.group; group.add(ground);
+  shade = G.shade; if (shade) for (const m of mats.values()) shade.patch(m);
   const { heightAt, surfaceAt } = G;
   const baseY = new Map();   // placement idx -> the height its base stands at (the lowest corner: never floats)
   // a corner standing over the water (a lot the planner's smoother coast let poke past a quay) never pulls a base down
@@ -101,7 +110,13 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     getTile(tileOf(pl.at[0], pl.at[1])).items.push({ ...pl, idx });
   });
   // bridge pieces (city-bridge-kit.js via city-ground): placements with their own base height and colliders
-  (G.bridgeKit?.place || []).forEach((pl, n) => getTile(tileOf(pl.at[0], pl.at[1])).items.push({ ...pl, idx: 1e6 + n }));
+  // each piece is its own tile with its full extent (a 400 m bridge must not hide or drop LOD with the 150 m cell at its centre)
+  (G.bridgeKit?.place || []).forEach((pl, n) => {
+    const a = (pl.rot * Math.PI) / 180, ux = Math.cos(a), uz = -Math.sin(a), L = (pl.p.piece === "pylon" ? pl.p.w : pl.len || pl.p.w) / 2 + 10, W = 45;
+    const ex = Math.abs(ux) * L + Math.abs(uz) * W, ez = Math.abs(uz) * L + Math.abs(ux) * W, key = `bridge:${n}`;
+    const t = { key, x0: pl.at[0] - ex, z0: pl.at[1] - ez, x1: pl.at[0] + ex, z1: pl.at[1] + ez, items: [{ ...pl, idx: 1e6 + n }], mass: [], levels: [null, null, null], shown: -1, group: new THREE.Group() };
+    t.group.name = `tile:${key}`; group.add(t.group); tiles.set(key, t); stats.tiles++;
+  });
   layout.mass.forEach((ms, idx) => {
     let polys = [ms.poly];
     if (onCarriageway(ms.poly)) {
@@ -120,17 +135,34 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     return offRoad.get(pl.idx);
   };
 
+  // a parked car sits on its four wheels: the plane through the ground under them (a kerb, a dropped kerb, a slope), lifted by
+  // the plane's twist so no wheel sinks — was the ground at the car's centre (2026-12-10: 59 of 2721 BEL_downtown cars sank
+  // 0.14 m into the pavement, 44 floated). tilt = the model-axes slope [dy/dx, dy/dz] (a shear: ≤ ~5°).
+  const carSeat = (pl, B, c, s) => {
+    if (seatCache.has(pl.idx)) return seatCache.get(pl.idx);
+    const ax = Math.max(0.6, (B.max[0] - B.min[0]) / 2 - 0.8), az = Math.max(0.4, (B.max[2] - B.min[2]) / 2 - 0.15), cx = (B.min[0] + B.max[0]) / 2, cz = (B.min[2] + B.max[2]) / 2;
+    const h = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([i, k]) => { const [wx, wz] = rotXZ(cx + i * ax, cz + k * az, c, s); return surfaceAt(wx + pl.at[0], wz + pl.at[1]); });
+    let out = null;
+    if (h.every(Number.isFinite)) {
+      const tx = (h[0] + h[1] - h[2] - h[3]) / (4 * ax), tz = (h[0] - h[1] + h[2] - h[3]) / (4 * az), tw = Math.abs(h[0] - h[1] - h[2] + h[3]) / 4;
+      const yc = (h[0] + h[1] + h[2] + h[3]) / 4 + tw - tx * cx - tz * cz;   // the plane at the model origin, lifted by the twist
+      out = { y: yc, tilt: Math.abs(tx) + Math.abs(tz) > 1e-4 ? [tx, tz] : null };
+    }
+    seatCache.set(pl.idx, out); return out || {};
+  };
+  const seatCache = new Map();
   const colliders = [...(G.bridgeKit?.colliders || [])], anchors = [], seenColl = new Set();   // a bridge's own colliders (railings, piers, towers, lamps), not its box
   const rotXZ = (x, z, c, s) => [x * c + z * s, -x * s + z * c];   // three.js rotation about +Y
 
   function buildLevel(t, lod) {
-    const buf = new Map(); // hex → { pos: [], nrm: [] }
-    const push = (hex, pos, nrm, pl, c, s) => {
-      if (!buf.has(hex)) buf.set(hex, { pos: [], nrm: [] });
-      const B = buf.get(hex);
+    const buf = new Map(); // hex → { pos: [], nrm: [], loc? }
+    const push = (hex, pos, nrm, pl, c, s, loc = false) => {
+      if (!buf.has(hex)) buf.set(hex, { pos: [], nrm: [], loc: loc ? [] : null });   // loc: true = model axes, or an array (2 per vertex: leaf-card uv)
+      const B = buf.get(hex), lu = pl.at[0] * c - pl.at[1] * s, lv = pl.at[0] * s + pl.at[1] * c;   // painted: the model's axes, one grid across placements that share a rotation
       for (let i = 0; i < pos.length; i += 3) {
-        const [x, z] = rotXZ(pos[i], pos[i + 2], c, s); B.pos.push(x + pl.at[0], pos[i + 1] + (pl.y || 0), z + pl.at[1]);
+        const [x, z] = rotXZ(pos[i], pos[i + 2], c, s); B.pos.push(x + pl.at[0], pos[i + 1] + (pl.y || 0) + (pl.tilt ? pos[i] * pl.tilt[0] + pos[i + 2] * pl.tilt[1] : 0), z + pl.at[1]);
         const [nx, nz] = rotXZ(nrm[i], nrm[i + 2], c, s); B.nrm.push(nx, nrm[i + 1], nz);
+        if (B.loc) { if (loc.length) B.loc.push(loc[(i / 3) * 2], loc[(i / 3) * 2 + 1]); else B.loc.push(pos[i] + lu, pos[i + 2] + lv); }
       }
     };
     const lg = new THREE.Group(); lg.name = `lod${lod}`;
@@ -141,9 +173,15 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
       let r; try { r = buildModel(mod, p, lod, LIB); } catch (e) { stats.missing[pl.m + " (error)"] = (stats.missing[pl.m + " (error)"] || 0) + 1; continue; }
       const th = (pl.rot * Math.PI) / 180, c = Math.cos(th), s = Math.sin(th), col = resolvePalette(palette, CITY, p.seed ?? 1);
       if (placeOnRoad(pl, r, c, s)) continue;
-      const y0 = footY(pl, r), at = { at: pl.at, y: y0 };
+      const y0 = footY(pl, r), at = { at: pl.at, y: y0, tilt: null };
+      if (pl.m === "street_kit" && pl.p?.piece === "car" && r.bbox) Object.assign(at, carSeat(pl, r.bbox, c, s));   // all four wheels on the ground (half on a kerb: the car leans)
+      const crown = paint && lod < 2 ? paint.crownCards(r, lod, pl.idx + 1, col) : null;   // painted: leaf cards + a dark core per leaf ball
+      if (crown) for (const it of crown.items) push(it.key, it.pos, it.nrm, at, c, s, it.uv || false);
       for (const [slot, { pos, nrm }] of Object.entries(meshBySlotN(r))) {
-        push(col[slot] || "#ff00ff", pos, nrm, at, c, s);
+        if (crown?.skip.has(slot)) continue;
+        const pk = paint && col[slot] ? paint.kindOf(slot) : null;
+        if (pk) push(`${col[slot]}~p:${pk}`, pos, nrm, at, c, s, pk === "pave" || pk === "soil");
+        else push(col[slot] || "#ff00ff", pos, nrm, at, c, s);
         if (GLOW_SLOTS.has(slot) && col[slot]) glow.set(col[slot], slot);   // sky.js lights these at night
       }
       tris += r.tris || 0;
@@ -162,12 +200,19 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
       if (lod === 0 && signs && r.signs?.length && pl.name) for (const sg of r.signs) lg.add(signPlane(sg, pl, c, s, y0));
     }
     for (const ms of t.mass) tris += massing(ms, lod, push);
-    for (const [hex, { pos, nrm }] of buf) {
+    for (const [hex, { pos, nrm, loc }] of buf) {
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      const P = new Float32Array(pos);
+      if (paint && lod < 2 && /~p:leaf/.test(hex)) paint.crownDisplace(P);   // painted crowns: lumpy, broken edges
+      geo.setAttribute("position", new THREE.BufferAttribute(P, 3));
+      if (loc) geo.setAttribute(/~p:card/.test(hex) ? "uv" : "paintLoc", new THREE.Float32BufferAttribute(loc, 2));
       geo.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
       geo.computeBoundingSphere();
       const m = new THREE.Mesh(geo, toon(hex)); m.castShadow = lod < 2; m.receiveShadow = true; lg.add(m);
+      if (paint && /~p:(card|core)/.test(hex)) {   // painted crowns take no ink (like the reference) but still hide what lies behind from it
+        m.userData.inkMask = "veil"; noInk.push(m);
+        if (/~p:card/.test(hex)) m.customDepthMaterial = paint.cardDepth();
+      }
     }
     stats.built[lod]++; stats.tris[lod] += tris;
     t.group.add(lg); lg.visible = false; t.levels[lod] = lg;
@@ -233,7 +278,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   }
 
   function levelFor(t, camPos) {
-    const dx = Math.max(t.x0 - camPos.x, 0, camPos.x - (t.x0 + tile)), dz = Math.max(t.z0 - camPos.z, 0, camPos.z - (t.z0 + tile));
+    const dx = Math.max(t.x0 - camPos.x, 0, camPos.x - (t.x1 ?? t.x0 + tile)), dz = Math.max(t.z0 - camPos.z, 0, camPos.z - (t.z1 ?? t.z0 + tile));
     const d = Math.hypot(dx, dz, Math.max(0, camPos.y - 40) * 0.6);
     return d < lodDist[0] ? 0 : d < lodDist[1] ? 1 : 2;
   }
@@ -244,7 +289,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     let fr = null;
     if (frustumCull) { camera.updateMatrixWorld(); fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
     for (const t of tiles.values()) {
-      const box = new THREE.Box3(new THREE.Vector3(t.x0 - 20, G.yRange[0] - 2, t.z0 - 20), new THREE.Vector3(t.x0 + tile + 20, G.yRange[1] + 400, t.z0 + tile + 20)).applyMatrix4(group.matrixWorld);
+      const box = new THREE.Box3(new THREE.Vector3(t.x0 - 20, G.yRange[0] - 2, t.z0 - 20), new THREE.Vector3((t.x1 ?? t.x0 + tile) + 20, G.yRange[1] + 400, (t.z1 ?? t.z0 + tile) + 20)).applyMatrix4(group.matrixWorld);
       if (fr && !fr.intersectsBox(box)) { t.group.visible = false; continue; }
       t.group.visible = true;
       const lv = levelFor(t, pos);
@@ -278,7 +323,10 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     }
     return best;
   }
-  return { group, ground, update, prepare, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, surfaceAt, waterAt: G.waterAt, stageY: G.stageY, bridges: G.bridges, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: G.setTime, groundStats: G.stats, terrain: G.terrain };
+  // painted: grass tufts near a low camera (city-paint.js createTufts); paint.update(camera, t, renderer) once a frame
+  const tufts = paint ? createTufts({ root: group, paint, grassHex: base.grass, noInk, toonGrad }) : null;
+  const paintApi = paint ? { look, tufts, update: (camera, t, renderer, o) => tufts.update(camera, t, renderer, surfaceAt, o), stats: () => ({ ...paint.stats, tufts: { ...tufts.stats, count: tufts.count, visible: tufts.mesh.visible } }) } : null;
+  return { group, ground, update, prepare, paint: paintApi, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, surfaceAt, surfaceUnder: G.surfaceUnder, waterAt: G.waterAt, stageY: G.stageY, bridges: G.bridges, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: G.setTime, groundStats: G.stats, terrain: G.terrain, terrainShade: G.shade };
 }
 
 /** City atmosphere: sky colour, fog that hides the edge of the built area, a far plane that fits it. */

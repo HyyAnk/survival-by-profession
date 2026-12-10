@@ -24,7 +24,8 @@ const NAME = asked ? (EXACT ? asked : newestOf(asked)) : newestOf((layouts.find(
 const CUR = layouts.find((l) => l.name === NAME);
 const WEATHERS = Object.keys(SKY_WEATHERS);
 const WEATHER_VI = { clear: "Trời quang", cloudy: "Có mây", overcast: "Âm u", haze: "Mù nhẹ", fog: "Sương mù", rain: "Mưa", storm: "Bão", snow: "Tuyết", blizzard: "Bão tuyết" };
-const state = { mode: q.get("mode") === "walk" ? "walk" : "fly", hour: clampHour(+(q.get("hour") ?? 12)), weather: WEATHERS.includes(q.get("weather")) ? q.get("weather") : "clear", ink: q.get("ink") !== "0" };
+const state = { look: q.get("look") === "flat" ? "flat" : "painted",   // the painted look is the default (owner approved 2026-12-10); look=flat = the old one
+   mode: q.get("mode") === "walk" ? "walk" : "fly", hour: clampHour(+(q.get("hour") ?? 12)), weather: WEATHERS.includes(q.get("weather")) ? q.get("weather") : "clear", ink: q.get("ink") !== "0" };
 
 // ---------- the side panel ----------
 const stageVi = (l) => (l.stage ? `W${l.stage}` : "bản gốc");
@@ -35,7 +36,7 @@ $("layout").innerHTML = `<optgroup label="Bản mới nhất">${layouts.filter((
   + (olds.length ? `<optgroup label="Bản cũ">${olds.map((l) => opt(l, true)).join("")}</optgroup>` : "");
 $("layout").onchange = () => {
   const [name, ex] = $("layout").value.split("|"), u = new URLSearchParams({ layout: name, hour: state.hour, weather: state.weather, ink: state.ink ? 1 : 0 });
-  if (ex) u.set("exact", "1"); location.search = u.toString();
+  if (ex) u.set("exact", "1"); if (state.look === "flat") u.set("look", "flat"); location.search = u.toString();
 };
 $("ver").textContent = CUR ? `${CUR.latest ? "Bản mới nhất" : "Bản cũ"} · ${stageVi(CUR)} · làm lúc ${madeVi(CUR)} · tự tải lại khi có bản mới` : "";
 $("weather").innerHTML = WEATHERS.map((w) => `<option value="${w}"${w === state.weather ? " selected" : ""}>${WEATHER_VI[w] || w}</option>`).join("");
@@ -55,7 +56,11 @@ const noInk = [];
 const composer = createOutlineComposer(renderer, scene, camera, { excludeFromOutline: noInk, inkStrength: 1 });
 const toonGrad = makeToonGradient();
 applyCityAtmosphere(scene, camera, layout.terrain ? { near: 1200, far: 16000 } : { near: 330, far: 1450 });
-const city = createCity({ layout, kit, toonGrad, noInk });
+// the baked terrain shade (pipeline/atlas/terrain-shade-build.mjs); missing → the horizon is baked at load, no fine normals
+const shadeFile = q.get("tshade") === "0" || !layout.terrain ? null : await (async () => {
+  try { const base = `../../atlas/build/terrain/shade/${NAME}`, [m, b] = await Promise.all([fetch(`${base}.json`), fetch(`${base}.bin`)]); return m.ok && b.ok ? { meta: await m.json(), bytes: new Uint8Array(await b.arrayBuffer()) } : true; } catch { return true; }
+})();
+const city = createCity({ layout, kit, toonGrad, noInk, look: state.look, terrainShade: shadeFile ?? false });   // terrain shade (owner approved 2026-12-10, terrain-shade.js): land shadows at any hour + rock on steep faces; tshade=0 = off   // painted ground + trees (approved 2026-12-10, docs/world-ground.md "Painted look")
 scene.add(city.group);
 city.prepare();
 const loadMs = Math.round(performance.now() - t0);
@@ -166,6 +171,13 @@ function stepFly(dt) {   // WASD slides the orbit across the ground, faster the 
   fly.update();
   const floor = ground(camera.position.x, camera.position.z) + 1.5;   // never under the ground
   if (camera.position.y < floor) camera.position.y = floor;
+  fitNear(camera.position.y - floor + 1.5);
+}
+// depth precision: near 0.3 m against a far plane of 1.6–17.6 km leaves cm-thin layers (road, kerb, pavement, roof caps)
+// fighting from a few hundred metres up — the near plane follows the camera's height above the ground (2 %, 0.3–40 m)
+function fitNear(h) {
+  const n = Math.min(40, Math.max(0.3, h * 0.02));
+  if (Math.abs(n - camera.near) > camera.near * 0.05) { camera.near = n; camera.updateProjectionMatrix(); }
 }
 
 // ---------- picking (double-click to fly to a point; pins) ----------
@@ -365,6 +377,8 @@ function setHour(h) { state.hour = clampHour(h); $("hour").value = state.hour; $
 $("hour").oninput = () => setHour(+$("hour").value);
 $("weather").onchange = () => { state.weather = $("weather").value; canvas.focus(); };
 $("ink").onchange = () => { state.ink = $("ink").checked; };
+if ($("tshade")) { const S = city.terrainShade; $("tshade").checked = !!S && S.uniforms.uTsOn.value > 0; $("tshade").disabled = !S; $("tshade").onchange = () => { if (S) S.uniforms.uTsOn.value = $("tshade").checked ? 1 : 0; }; }
+if ($("look")) { $("look").checked = state.look === "painted"; $("look").onchange = () => { const u = new URLSearchParams(location.search); if ($("look").checked) u.delete("look"); else u.set("look", "flat"); location.search = u.toString(); }; }
 setHour(state.hour);
 
 // ---------- the loop ----------
@@ -372,6 +386,7 @@ let last = performance.now(), fps = 0, hudT = 0, urlT = 0;
 function renderFrame(now) {
   city.setTime?.(now / 1000);
   city.update(camera);
+  city.paint?.update(camera, now / 1000, renderer);
   sky.update(skyT(now), camera); composer.setFog?.(scene.fog.near, scene.fog.far);
   if (state.ink) composer.render(); else renderer.render(scene, camera);
 }
@@ -387,7 +402,7 @@ function loop(now) {
   if (now - urlT > 1000) {
     urlT = now; const t = state.mode === "walk" ? camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(10)) : fly.target;
     const u = new URLSearchParams({ layout: NAME, mode: state.mode, cam: [...camera.position.toArray(), ...t.toArray()].map((v) => v.toFixed(1)).join(","), hour: state.hour, weather: state.weather });
-    if (!state.ink) u.set("ink", "0"); if (layerOff.size) u.set("hide", [...layerOff].join(",")); if (EXACT) u.set("exact", "1");
+    if (!state.ink) u.set("ink", "0"); if (state.look === "flat") u.set("look", "flat"); if (layerOff.size) u.set("hide", [...layerOff].join(",")); if (EXACT) u.set("exact", "1");
     history.replaceState(null, "", `?${u}`);
   }
   requestAnimationFrame(loop);
@@ -398,7 +413,7 @@ setMode(state.mode);
 if (q.get("mode") === "walk" && q.get("cam")) { const c = q.get("cam").split(",").map(Number); Object.assign(walker, { x: c[0], z: c[2], y: c[1], yaw: Math.atan2(c[3] - c[0], c[5] - c[2]), pitch: Math.atan2(c[4] - c[1], Math.hypot(c[3] - c[0], c[5] - c[2])) }); }
 if (q.get("pin")) showPin(pins.find((p) => p.id === q.get("pin")));
 $("load").style.display = "none";
-window.__world = { NAME, loadMs, stats: city.stats, layers: () => [...layerSeen], city, scene, camera, fly, walker, state };
+window.__world = { NAME, loadMs, stats: city.stats, layers: () => [...layerSeen], city, scene, camera, fly, walker, state, renderer, renderFrame };
 requestAnimationFrame(loop);
 
 // ---------- always the newest version: reload when the layout is rewritten, a newer version appears or the kit changes ----------

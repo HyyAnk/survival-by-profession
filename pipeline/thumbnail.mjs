@@ -64,14 +64,15 @@ const HERO = T.hero_light || heroLight(job);
 // whole body for a kick or a punch (`full_body: true`) instead of the default terrified face seen from the waist up
 const LAYOUT = (name, sc = {}) => {
   let art = LAYOUT_ART[name].replace(FACE, sc.face || T.hero_face || FACE);
-  let big = BIG;
+  let big = sc.threat_action ? BIG.replace(/ACTION, never passive[\s\S]*?nobody in the threat just stands or waits\./, `ACTION: ${sc.threat_action}`) : BIG;
   if (sc.full_body) {
     art = art.replace("seen from the waist up", "his whole body in frame from head to feet");
     big = big.replace("seen from the waist up and fills about 40–50% of the frame height", "seen whole, head to feet, mid-strike, and fills about 70–85% of the frame height");
   }
+  const hero = sc.hero_light || HERO;
   // owner 2026-11-24 (H2-E018): "a chemistry teacher" made the model add a stereotype old scientist in glasses and a white coat who
   // did the hero's action — the people in the picture are exactly the cast sheets given, stick figures, nobody else
-  return `YouTube thumbnail composition: dramatic, high contrast, saturated, instantly readable at small size. ${art} ${big} ${HERO} The living people are ONLY the ones named, drawn exactly like their reference sheets (simple stick figures with round white heads and dot eyes) — never an extra person, never a realistic person. No text, no letters, no logos, no posters or signs with writing in the image.`;
+  return `YouTube thumbnail composition: dramatic, high contrast, saturated, instantly readable at small size. ${art} ${big} ${hero} The living people are ONLY the ones named, drawn exactly like their reference sheets (simple stick figures with round white heads and dot eyes) — never an extra person, never a realistic person. No text, no letters, no logos, no posters or signs with writing in the image.`;
 };
 // three variants = three different text sides (of left/right/top/bottom), rotating with the episode number so
 // neighbouring episodes differ too; left/right alternate between "label on top" and "sticker label under"
@@ -150,7 +151,7 @@ for (const j of jobs) {
   }
   const out = path.join(thumbDir, `${EP}_thumb_${j.key}.jpg`);
   const dbg = path.join(dir, "images", `thumb_${j.key}_keepclear.jpg`);
-  const r = spawnSync("python", [path.join(here, "thumb_compose.py"), bg, out, "--hook", j.scene.hook || T.hook, "--headline", T.headline, "--layout", j.layout, "--seed", String(epNum * 31 + j.key.charCodeAt(0)), ...(protOk ? ["--protect", prot] : []), "--debug", dbg], { encoding: "utf8" });
+  const r = spawnSync("python", [path.join(here, "thumb_compose.py"), bg, out, "--hook", j.scene.hook || T.hook, "--headline", j.scene.headline || T.headline, "--layout", j.layout, "--seed", String(epNum * 31 + j.key.charCodeAt(0)), ...(protOk ? ["--protect", prot] : []), "--debug", dbg], { encoding: "utf8" });
   if (r.status !== 0) {
     log(`✗ compose ${j.key}: ${r.stderr.trim().split("\n").pop()}`);
     continue;

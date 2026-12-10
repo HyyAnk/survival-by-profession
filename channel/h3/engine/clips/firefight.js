@@ -89,19 +89,22 @@ const COVER = {
   hipL: [-2.0, -0.1, 0.2], kneeL: 2.5, ankleL: -0.6, hipR: [-1.85, 0.12, -0.24], kneeR: 2.55, ankleR: -0.65,
   ...PORT, groundK: 0,
 };
-// (shouldered, as longgun_aim: the chest bladed to the right, the head down to the sights)
+// (shouldered with the cheek weld, as longgun_aim: the chest bladed to the right and leaned forward over the gun, the
+// gun up under the cheek, the face tipped down the sights — the chest's lean in the world is longgun_aim's, the pelvis's
+// forward tip taken off the low spine)
+const POP_TIP = 0.24;
 const SHOULDER = {
-  lowSpineRot: [0.06, -0.04, 0], upChestRot: [0.08, -0.06, 0], headRot: [0.1, 0.12, -0.12],
-  shR: [-0.85, 0.5, -0.65], elR: -1.95, shL: [-1.2, -0.5, -0.1], elL: -1.0,
-  wpnPos: [-0.085, 0.27, 0.24], wpnRot: [0, 0.1, 0], wpnK: 1, suppK: 1,
+  lowSpineRot: [0.18 - POP_TIP, -0.12, 0], upChestRot: [0.14, -0.2, 0.1], headRot: [0.167, -0.014, 0.37],
+  shR: [-0.85, 0.5, -0.65], elR: -1.95, shL: [-1.2, -0.5, -0.1], elL: -0.8,
+  wpnPos: [-0.07, 0.34, 0.238], wpnRot: [-0.266, 0.298, -0.029], wpnK: 1, suppK: 1,
 };
-// risen to fire over the cover: only the head, the shoulders and the gun clear it (a crate at the crouched head + 6 cm) —
-// still deep in the knees, the hips back over the feet; the shouldered gun sits a little higher on the chest than
-// longgun_aim's, so its line clears the top
+// risen to fire over the cover: only the head, the tops of the shoulders and the gun clear it (a crate at the crouched
+// head + 6 cm; the shoulder joints ~2 cm under its top) — deep in the knees, the hips back over the feet, the pelvis
+// tipped forward (the feet stay where the crouch planted them: the legs are solved onto them)
 const POPPED = {
-  pelvisPos: [0, 0.73, -0.03], pelvisRot: [0.16, 0, 0],
-  hipL: [-0.72, -0.05, 0.12], kneeL: 1.05, ankleL: -0.3, hipR: [-0.55, 0.06, -0.14], kneeR: 0.98, ankleR: -0.38,
-  ...SHOULDER, wpnPos: [-0.085, 0.27, 0.25],
+  pelvisPos: [0, 0.665, -0.06], pelvisRot: [POP_TIP, 0, 0],
+  hipL: [-1.0, -0.05, 0.12], kneeL: 1.45, ankleL: -0.4, hipR: [-0.85, 0.06, -0.14], kneeR: 1.4, ankleR: -0.45,
+  ...SHOULDER,
 };
 const HANDS = { L: "grip", R: "trigger" };
 
@@ -175,41 +178,50 @@ const coverArrive = {
 // the front of the body (grip at the belly, muzzle to the feet, the stock below the chin).
 const P2 = Math.PI / 2;
 const LIE_LEGS = { hipL: [0.04, -0.02, 0.06], kneeL: 0.15, ankleL: 0.3, hipR: [0.06, 0.02, -0.06], kneeR: 0.12, ankleR: 0.3 };
-const HUG = { wpnPos: [0.05, -0.14, 0.12], wpnRot: [1.3, 0, 0], wpnK: 1, suppK: 1, shR: [0.1, 0.25, -0.25], elR: -1.6, shL: [-0.2, -0.4, 0.25], elL: -1.6 };
+// (the grip a hand higher than the belly and the muzzle less steep: the support hand reaches the fore-end with a bent arm)
+const HUG = { wpnPos: [0.02, -0.04, 0.16], wpnRot: [1.2, 0, 0], wpnK: 1, suppK: 1, shR: [0.1, 0.25, -0.25], elR: -1.6, shL: [-0.2, -0.4, 0.25], elL: -1.6 };
 // (the long axis rises 0.24 rad toward the head: the head is the widest part, the body rolls on it like a cone — level, the
 // head would sink and the spine arch out of it a different way every quarter turn; the spine and head straight, so nothing
 // wobbles as it turns)
 const lie = (psi) => ({ pelvisPos: [0, 0.11, 0], pelvisRot: [P2 - 0.24, psi, 0], lowSpineRot: [0, 0, 0], upChestRot: [0, 0, 0], headRot: [0, 0, 0], ...LIE_LEGS, groundK: 1 });
 const ROLL_R = 0.21; // (what the body rolls on: about the big head's radius)
+// timed in seconds (`S`): the drop onto the hip takes 0.7 s and the push-up 0.78 s, so no joint turns more than ~25 deg
+// a frame at 30 fps (the first cut did it in 0.46 s with the hips, knees and shoulders at 40-52 deg a frame)
+const ROLL_DUR = 1.9, S = (sec) => sec / ROLL_DUR;
 const rollToCover = {
-  name: "roll_to_cover", label: "Lăn người sang phải tới chỗ núp (lăn dọc thân)", kind: "oneshot", dur: 1.6, base: COVER, expr: "focused", hands: HANDS,
+  name: "roll_to_cover", label: "Lăn người sang phải tới chỗ núp (lăn dọc thân)", kind: "oneshot", dur: ROLL_DUR, base: COVER, expr: "focused", hands: HANDS,
   upperOwn: true, previewFrom: "cover_crouch", then: "cover_crouch",
-  root: [{ u: 0, x: 0, z: 0 }, { u: 0.28, x: -0.22, z: -0.45 }, { u: 0.62, x: -0.22 - Math.PI * ROLL_R, z: -0.45 }, { u: 0.88, x: -0.4 - Math.PI * ROLL_R, z: 0, ease: "out" }],
-  contacts: { L: [[0, 0.1], [0.9, 1]], R: [[0, 0.12], [0.92, 1]] },
-  events: [{ u: 0.18, name: "hit_ground" }, { u: 0.64, name: "push_up" }, { u: 0.9, name: "step_L" }, { u: 0.97, name: "in_cover" }],
+  root: [{ u: 0, x: 0, z: 0 }, { u: S(0.16), x: -0.02, z: -0.06 }, { u: S(0.62), x: -0.22, z: -0.45 }, { u: S(1.12), x: -0.22 - Math.PI * ROLL_R, z: -0.45 }, { u: S(1.64), x: -0.4 - Math.PI * ROLL_R, z: 0, ease: "out" }],
+  contacts: { L: [[0, S(0.05)], [S(1.7), 1]], R: [[0, S(0.06)], [S(1.74), 1]] }, // (the feet let go before the hips move: the legs are keyed from there)
+  events: [{ u: S(0.42), name: "hit_ground" }, { u: S(1.14), name: "push_up" }, { u: S(1.7), name: "step_L" }, { u: S(1.84), name: "in_cover" }],
   keys: [
     { u: 0, pose: { ...COVER } },
-    // (the gun goes down the front of the body only while it lies: at port while it drops, level across the belly as it rises)
-    { u: 0.03, pose: { ...PORT } },
-    { u: 0.12, pose: { wpnPos: [-0.12, -0.1, 0.16], wpnRot: [0.1, 1.35, 0], shR: [-0.2, 0.3, -0.2], elR: -1.8, shL: [-0.6, -0.6, 0.2], elL: -1.5 } },
-    { u: 0.27, pose: { ...HUG } },
-    { u: 0.58, pose: { ...HUG } },
+    // (the gun goes down the front of the body only while it lies: from port, across to its left as it drops, down the front
+    // as it lands on its right side, level across the belly as it rises)
+    { u: S(0.05), pose: { ...PORT } },
+    { u: S(0.3), pose: { wpnPos: [-0.12, -0.08, 0.17], wpnRot: [-0.1, 1.25, 0], shR: [-0.2, 0.3, -0.2], elR: -1.8, shL: [-0.6, -0.6, 0.2], elL: -1.5 } },
+    { u: S(0.65), pose: { ...HUG } },
+    { u: S(0.9), pose: { ...HUG } },
+    // (on the left side the muzzle turns a little up off the floor: the feet end of the body lies lowest)
+    { u: S(1.08), pose: { ...HUG, wpnRot: [1.15, -0.4, 0] } },
     // pushing up: the muzzle swings through the front (level while it lies on its side) to point past the right of the head
     // (forward, level, while it is bowed face-down on the way up), then to port
-    { u: 0.72, pose: { wpnPos: [-0.2, -0.1, 0.12], wpnRot: [-1.35, -0.25, 0], shR: [-0.6, 0.3, -0.3], elR: -1.7, shL: [-0.9, -0.5, 0.1], elL: -1.3 } },
-    { u: 0.8, pose: { wpnPos: [-0.2, -0.1, 0.12], wpnRot: [-1.35, -0.25, 0] } },
-    { u: 0.92, pose: { ...PORT, wpnRot: [-1.5, 1.05, 0] } },
-    // down onto the right hip and side
-    { u: 0.1, pose: { pelvisPos: [0, 0.32, -0.08], pelvisRot: [0.8, 0, -0.12], lowSpineRot: [0.15, 0, 0], upChestRot: [0.1, 0, 0], headRot: [-0.4, 0, 0], hipL: [-1.95, -0.1, 0.2], kneeL: 2.4, ankleL: -0.55, hipR: [-1.8, 0.12, -0.24], kneeR: 2.45, ankleR: -0.6, groundK: 0.2 } },
-    // on the right hip, the knees still drawn up, then stretched out along the ground
-    { u: 0.16, pose: { pelvisPos: [0, 0.2, -0.05], pelvisRot: [1.2, 1.05, 0], lowSpineRot: [0.08, 0, 0], upChestRot: [0.05, 0, 0], headRot: [-0.2, 0, 0], hipL: [-1.3, -0.06, 0.15], kneeL: 1.7, ankleL: -0.1, hipR: [-1.15, 0.06, -0.15], kneeR: 1.6, ankleR: -0.1, groundK: 0.7 } },
-    { u: 0.29, ease: "out", pose: lie(P2) },
+    { u: S(1.46), pose: { wpnPos: [-0.2, -0.1, 0.12], wpnRot: [-1.35, -0.25, 0], shR: [-0.6, 0.3, -0.3], elR: -1.7, shL: [-0.9, -0.5, 0.1], elL: -1.3 } },
+    { u: S(1.52), pose: { wpnPos: [-0.2, -0.1, 0.12], wpnRot: [-1.35, -0.25, 0] } },
+    { u: S(1.7), pose: { wpnPos: [-0.16, -0.07, 0.22], wpnRot: [-1.42, 0.4, 0] } }, // (out in front while it turns to port: the barrel never sweeps the face)
+    { u: S(1.88), pose: { ...PORT, wpnRot: [-1.5, 1.05, 0] } },
+    // down onto the right hip, turning onto the right side with the knees drawn up, then
+    // stretched out along the ground
+    { u: S(0.16), pose: { pelvisPos: [0, 0.34, -0.1], pelvisRot: [0.68, 0.1, -0.08], lowSpineRot: [0.16, 0, 0], upChestRot: [0.12, 0, 0], headRot: [-0.46, 0, 0], hipL: [-1.97, -0.1, 0.2], kneeL: 2.45, ankleL: -0.58, hipR: [-1.82, 0.12, -0.24], kneeR: 2.5, ankleR: -0.62, groundK: 0.15 } },
+    { u: S(0.34), pose: { pelvisPos: [0, 0.26, -0.07], pelvisRot: [0.97, 0.58, -0.04], lowSpineRot: [0.11, 0, 0], upChestRot: [0.08, 0, 0], headRot: [-0.3, 0, 0], hipL: [-1.6, -0.08, 0.17], kneeL: 2.05, ankleL: -0.3, hipR: [-1.35, 0.08, -0.1], kneeR: 1.85, ankleR: -0.25, groundK: 0.55 } },
+    { u: S(0.48), pose: { pelvisPos: [0, 0.16, -0.03], pelvisRot: [1.2, 1.12, 0], lowSpineRot: [0.05, 0, 0], upChestRot: [0.03, 0, 0], headRot: [-0.12, 0, 0], hipL: [-0.85, -0.05, 0.1], kneeL: 1.05, ankleL: 0.1, hipR: [-0.75, 0.05, -0.1], kneeR: 0.95, ankleR: 0.1, groundK: 0.85 } },
+    { u: S(0.7), ease: "out", pose: lie(P2) },
     // over the back onto the left side (half a turn)
-    { u: 0.45, pose: lie(Math.PI) },
-    { u: 0.62, pose: lie(3 * P2) },
+    { u: S(0.9), pose: lie(Math.PI) },
+    { u: S(1.12), pose: lie(3 * P2) },
     // pushing up off the left side, turning face-down as the hips come up — onto the knees, into the crouch
-    { u: 0.75, pose: { pelvisPos: [0, 0.55, -0.05], pelvisRot: [1.3, 1.85 * Math.PI, 0], lowSpineRot: [0.1, 0, 0], upChestRot: [0.05, 0, 0], headRot: [-0.4, 0, 0], hipL: [-1.2, -0.06, 0.14], kneeL: 1.6, ankleL: 0.3, hipR: [-1.1, 0.06, -0.16], kneeR: 1.5, ankleR: 0.3, groundK: 0.4 } },
-    { u: 0.86, pose: { pelvisPos: [0, 0.48, -0.08], pelvisRot: [0.95, 2 * Math.PI, 0], lowSpineRot: [0.12, 0, 0], upChestRot: [0.08, 0, 0], headRot: [-0.5, 0, 0], hipL: [-1.55, -0.08, 0.16], kneeL: 2.3, ankleL: 0.3, hipR: [-1.45, 0.08, -0.18], kneeR: 2.3, ankleR: 0.3, groundK: 0 } },
+    { u: S(1.38), pose: { pelvisPos: [0, 0.55, -0.05], pelvisRot: [1.3, 1.85 * Math.PI, 0], lowSpineRot: [0.1, 0, 0], upChestRot: [0.05, 0, 0], headRot: [-0.4, 0, 0], hipL: [-1.2, -0.06, 0.14], kneeL: 1.6, ankleL: 0.3, hipR: [-1.1, 0.06, -0.16], kneeR: 1.5, ankleR: 0.3, groundK: 0.4 } },
+    { u: S(1.62), pose: { pelvisPos: [0, 0.48, -0.08], pelvisRot: [0.95, 2 * Math.PI, 0], lowSpineRot: [0.12, 0, 0], upChestRot: [0.08, 0, 0], headRot: [-0.5, 0, 0], hipL: [-1.55, -0.08, 0.16], kneeL: 2.3, ankleL: 0.3, hipR: [-1.45, 0.08, -0.18], kneeR: 2.3, ankleR: 0.3, groundK: 0 } },
     { u: 1, ease: "out", pose: { ...COVER, pelvisRot: [0.55, 2 * Math.PI, 0] } },
   ],
 };

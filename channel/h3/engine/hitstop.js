@@ -74,33 +74,15 @@ export function clockFwd(W, t) {
   for (const w of W) {
     if (t < w.a) return t;
     if (t < w.a + w.h) return w.a;
-    if (t < w.a + w.h + w.c) return w.a + catchAt(w, (t - w.a - w.h) / w.c);
+    if (t < w.a + w.h + w.c) return w.a + ((t - w.a - w.h) * (w.h + w.c)) / w.c;
   }
   return t;
 }
-// The catch-up's speed profile (s = 0..1 across it, own seconds gained since the freeze): it leaves the freeze at rest and
-// rejoins the scene clock at speed 1 — v(s) = s + K * 6s(1-s), K = R - 1/2, R = (hold + catch) / catch — so the actor's
-// speed never jumps at either end. A flat speed (the old R x) ended in an instant drop to 1 x that turned a fast step running
-// through the end of the catch-up into a pop (_h3_fall_test fm kneeR 12.867 s).
-const catchAt = (w, s) => {
-  if (globalThis.process?.env?.H3_OFF_CATCH) return (w.h + w.c) * s; /*TMPTOGGLE*/
-  const K = (w.h + w.c) / w.c - 0.5;
-  return w.c * (s * s * 0.5 + K * s * s * (3 - 2 * s));
-};
 /** The actor's own time -> real time (on a freeze: its first frame). */
 export function clockInv(W, u) {
   for (const w of W) {
     if (u <= w.a) return u;
-    if (u < w.a + w.h + w.c) {
-      // (catchAt is monotone in s: bisection, deterministic)
-      let lo = 0, hi = 1;
-      for (let i = 0; i < 40; i++) {
-        const m = (lo + hi) / 2;
-        if (catchAt(w, m) < u - w.a) lo = m;
-        else hi = m;
-      }
-      return w.a + w.h + ((lo + hi) / 2) * w.c;
-    }
+    if (u < w.a + w.h + w.c) return w.a + w.h + ((u - w.a) * w.c) / (w.h + w.c);
   }
   return u;
 }

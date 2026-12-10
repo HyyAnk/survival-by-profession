@@ -26,7 +26,7 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { ROOT, HF_RENDER, ensureDir, readJson } from "../lib/common.mjs";
 import { validateH3Episode } from "./validate.mjs";
-import { stageEngine, stageModels, stageAtlas, buildSkyFor, copyRecursive } from "./build.mjs";
+import { stageEngine, stageModels, stageAtlas, buildSkyFor, buildFoleyFor, copyRecursive } from "./build.mjs";
 
 const MAX_PLACES = 12;
 const fx3 = (n) => Number(n).toFixed(3);
@@ -285,13 +285,23 @@ export async function buildH3MultiEpisode(epDirInput, { skipCheck = false } = {}
       else if (name === "cast.json") fs.writeFileSync(path.join(pdir, name), JSON.stringify({ actors: {} }));
     }
     const world = readJson(path.join(p.dir, "world.json"));
-    if (world.city?.layout) copyRecursive(path.join(assetsDir, "city", `${world.city.layout}.json`), path.join(pdir, "city", `${world.city.layout}.json`));
+    if (world.city?.layout) for (const f of [`${world.city.layout}.json`, `${world.city.layout}.shade.json`, `${world.city.layout}.shade.bin`]) {
+      if (fs.existsSync(path.join(assetsDir, "city", f))) copyRecursive(path.join(assetsDir, "city", f), path.join(pdir, "city", f));   // + the terrain shade
+    }
     const stems = { ...(p.scene.audio || {}) };
     const sky = await buildSkyFor(p.dir, p.duration, path.join(assetsDir, "audio", p.id, "sky_weather.wav"));
     if (sky) stems.sky = sky.file;
+    let autoFoley = null;
+    if (!p.keep || p.keep.has("foley")) {
+      const foley = await buildFoleyFor(p.dir, null, p.duration, path.join(assetsDir, "audio", p.id, "foley_auto.wav"), {
+        voiceSource: ep.audio?.narration ? path.join(epDir, "audio", ep.audio.narration) : null,
+        voiceOffset: p.start,
+      });
+      if (foley) { stems.foley = foley.file; autoFoley = foley.file; }
+    }
     for (const [stem, file] of Object.entries(stems)) {
       if (!file || (p.keep && !p.keep.has(stem))) continue;
-      if (stem !== "sky") {
+      if (stem !== "sky" && !(stem === "foley" && file === autoFoley)) {
         const src = path.join(p.dir, "audio", file);
         if (!fs.existsSync(src)) throw new Error(`place "${p.id}" audio "${stem}": missing ${src}`);
         copyRecursive(src, path.join(assetsDir, "audio", p.id, file));

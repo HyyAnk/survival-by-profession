@@ -67,12 +67,32 @@ async function actorPositions(scene, cast, kit) {
     const tr = tracks.get(id);
     out.set(id, (t) => {
       if ((sp.showAt != null && t < sp.showAt) || (sp.hideAt != null && t >= sp.hideAt)) return null;
-      if (tr) { const r = rootAt(tr, t); return { x: r.x, z: r.z }; }
-      if (sp.path) return kit.pathAt(sp.path, t);
-      return kit.trackPosAt(sp.tracks, t);
+      if (tr) { const r = rootAt(tr, t); return { x: r.x, z: r.z, yaw: r.yaw }; }
+      if (sp.path) return { ...kit.pathAt(sp.path, t), yaw: pathYaw(kit, sp.path, t) };
+      const p = kit.trackPosAt(sp.tracks, t);
+      return p && { ...p, yaw: trackYaw(sp.tracks, t, p) };
     });
   }
   return out;
+}
+
+/** Facing of a path walker: its last direction of travel (the director turns it along the path). */
+function pathYaw(kit, way, t) {
+  const p = kit.pathAt(way, t);
+  for (let back = 0.15; back <= 4; back += 0.25) {
+    const q = kit.pathAt(way, t - back), r = kit.pathAt(way, t + 0.15);
+    const a = Math.hypot(p.x - q.x, p.z - q.z) > 0.02 ? q : null, b = Math.hypot(r.x - p.x, r.z - p.z) > 0.02 ? r : null;
+    if (b) return Math.atan2(b.x - p.x, b.z - p.z);
+    if (a) return Math.atan2(p.x - a.x, p.z - a.z);
+  }
+  return null;
+}
+/** Facing of an old `eval*` track segment, as far as the spec says it (yaw / yaw0→yaw1 / lookAt); else unknown. */
+function trackYaw(tracks, t, p) {
+  const seg = tracks.find((s) => t >= s.t0 && t < s.t1) || (t < tracks[0].t0 ? tracks[0] : tracks[tracks.length - 1]);
+  if (seg.lookAt) return Math.atan2(seg.lookAt[0] - p.x, seg.lookAt[1] - p.z);
+  if (seg.yaw0 != null && seg.yaw1 != null) { const k = Math.min(1, Math.max(0, (t - seg.t0) / Math.max(1e-4, seg.t1 - seg.t0))); return seg.yaw0 + (seg.yaw1 - seg.yaw0) * k; }
+  return seg.yaw ?? null;
 }
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -91,6 +111,19 @@ function inFrame(cam, p) {
   const tv = Math.tan((cam.fov * Math.PI) / 360);
   return Math.abs(dot(d, u)) <= z * tv && Math.abs(dot(d, r)) <= z * tv * (16 / 9);
 }
+
+/** A point in the 16:9 frame: x, y in -1…1 at the edges; kx / ky = frame units per metre at that depth (null behind). */
+function project(cam, p) {
+  const f = norm(sub(cam.look, cam.pos));
+  const r = norm(cross(f, [0, 1, 0]));
+  const u = cross(r, f);
+  const d = sub(p, cam.pos);
+  const z = dot(d, f);
+  if (z < 0.1) return null;
+  const tv = Math.tan((cam.fov * Math.PI) / 360);
+  return { x: dot(d, r) / (z * tv * (16 / 9)), y: dot(d, u) / (z * tv), kx: 1 / (z * tv * (16 / 9)), ky: 1 / (z * tv) };
+}
+const SPEAKER_MIN = 0.15;   // a speaker under 15 % of the frame height: the mouth does not read
 
 const label = (sp, i) => sp.id || `${sp.type}#${i}`;
 
@@ -123,9 +156,12 @@ export async function camGate({ world, cast, scene }) {
     return u > h.u0 && u < h.u1 && v > h.v0 && v < h.v1;
   });
   // the kit's view of a body: feet + a head 1.5 m above them
+  let floorOf = null;   // World Atlas ground "follow" / "under": the feet's floor under (x, z), set below once the city is built
   const at = (id, t) => {
     const p = posOf.get(id)?.(t);
-    return p ? { x: p.x, z: p.z, hx: p.x, hy: HEAD, hz: p.z } : null;
+    if (!p) return null;
+    const y = floorOf ? floorOf(id, p.x, p.z) : 0;
+    return { x: p.x, z: p.z, hx: p.x, hy: y + HEAD, hz: p.z, y, yaw: p.yaw ?? null };
   };
   const hero = world.hero?.actor || "you";
   const defaultFov = scene.camera?.fov ?? 52;
@@ -136,12 +172,14 @@ export async function camGate({ world, cast, scene }) {
   // that will really be used
   if (world.city?.layout && usesKit) {
     const cb = await cityBoxes(world), blk = kit.cityBlocker(cb.boxes, 32, cb.ground);
+    const modeOf = (id) => scene.actors?.[id]?.ground ?? scene.ground ?? world.city.ground ?? null;
+    if ([...posOf.keys()].some((id) => ["follow", "under"].includes(modeOf(id)))) floorOf = (id, x, z) => { const m = modeOf(id); return m === "follow" || m === "under" ? cb.surface(m, x, z) : 0; };
     // W6: the land is levelled only round the scene origin (world.city.stage r0): an actor beyond it walks on a level
     // floor while the city's ground rises or falls under it
     const r0 = world.city.stage?.r0 ?? 60;
     for (const id of posOf.keys()) {
       let far = 0; for (let t = 0; t <= (scene.duration ?? 60); t += 0.5) { const p = posOf.get(id)(t); if (p) far = Math.max(far, Math.hypot(p.x, p.z)); }
-      if (far > r0) warnings.push(`[CITY_STAGE] "${id}" goes ${Math.round(far)} m from the scene origin, past the level stage (${r0} m): the ground there is not level — widen world.city.stage.r0 (and r1), or keep the action nearer`);
+      if (far > r0 && !["follow", "under"].includes(modeOf(id))) warnings.push(`[CITY_STAGE] "${id}" goes ${Math.round(far)} m from the scene origin, past the level stage (${r0} m): the ground there is not level — widen world.city.stage.r0 (and r1), or keep the action nearer`);
     }
     shots.forEach((shot, si) => {
       if (!kit.isKitShot(shot) || shot.city === "keep" || !kit.kitSubjects(shot).every((id) => posOf.has(id))) return;
@@ -227,6 +265,46 @@ export async function camGate({ world, cast, scene }) {
       } else if (!subjects.includes(id) && share >= 0.999 && framed / times.length >= 0.5) {
         warnings.push(`[CAM_BLOCKED] ${name}: "${id}" is in frame but never seen (behind ${behind}) — on purpose?`);
       }
+    }
+
+    // dialogue (scene.speech, owner 2026-12-10 gaps 17 / 19): the one who speaks in this shot is not cut by the frame
+    // edge (breakage) and is big enough for the mouth to read (advice; a wide on purpose is fine)
+    for (const sp of scene.speech || []) {
+      const a0 = Math.max(shot.t0, sp.t0), a1 = Math.min(shot.t1, sp.t1);
+      if (a1 - a0 < 0.3 || !posOf.has(sp.actor)) continue;
+      let n = 0, cutN = 0, inN = 0, small = 0, blockedN = 0, hMax = 0, faceN = 0, backN = 0;
+      for (let t = a0 + 0.05; t < a1; t += 0.25) {
+        const p = at(sp.actor, t);
+        if (!p) continue;
+        n++;
+        const cam = camAt(t), head = [p.hx, p.hy + 0.05, p.hz], feet = [p.x, p.y, p.z], chest = [p.x, p.y + CHEST, p.z];
+        const H = project(cam, head), F = project(cam, feet), C = project(cam, chest);
+        if (!H && !C) continue;
+        const headIn = H && Math.abs(H.x) <= 1 && Math.abs(H.y) <= 1, chestIn = C && Math.abs(C.x) <= 1 && Math.abs(C.y) <= 1;
+        if (!headIn && !chestIn) continue;
+        inN++;
+        // head disc (≈ 0.15 m) over the edge, or the head out while the chest is in: cut
+        if (!headIn || Math.abs(H.x) + 0.15 * H.kx > 1 || Math.abs(H.y) + 0.15 * H.ky > 1) cutN++;
+        const hFrac = H && F ? Math.abs(H.y + 0.2 * H.ky - F.y) / 2 : 0;
+        hMax = Math.max(hMax, hFrac);
+        if (hFrac < SPEAKER_MIN) small++;
+        if (standing.some((i) => segmentHitsBox(cam.pos, head, boxes[i]) && !throughHole(i, t, cam.pos, head))) blockedN++;
+        // which way the face points: the body's facing + the turn to the listener (speech.js: ≤ 1.3 rad)
+        if (p.yaw != null) {
+          let face = p.yaw;
+          const q = sp.to && sp.turn !== false ? at(sp.to, t) : null;
+          if (q) { let d = Math.atan2(q.x - p.x, q.z - p.z) - face; d = Math.atan2(Math.sin(d), Math.cos(d)); face += Math.max(-1.3, Math.min(1.3, d)); }
+          const cx = cam.pos[0] - p.x, cz = cam.pos[2] - p.z, cl = Math.hypot(cx, cz) || 1;
+          faceN++;
+          if ((Math.sin(face) * cx + Math.cos(face) * cz) / cl < Math.cos((100 * Math.PI) / 180)) backN++;   // past 100° the face stops sliding toward the camera (rig3 makeFace): the mouth does not read
+        }
+      }
+      if (!n || !inN) continue;
+      const when = `${sp.t0.toFixed(2)}–${sp.t1.toFixed(2)}s`;
+      if (cutN / inN >= 0.5) errors.push(`[SPEAKER_CUT] ${name}: "${sp.actor}" speaks (${when}) with the head cut by the frame edge for ${Math.round((cutN / inN) * 100)} % of the line — reframe (frame.on / size, look) so the whole head is in`);
+      else if (small / inN >= 0.8 && a1 - a0 >= 1) warnings.push(`[SPEAKER_SMALL] ${name}: "${sp.actor}" speaks (${when}) at ${Math.round(hMax * 100)} % of the frame height (under ${Math.round(SPEAKER_MIN * 100)} %): the mouth will not read — fine for a wide on purpose, else frame closer`);
+      if (faceN && backN / faceN >= 0.6) warnings.push(`[SPEAKER_BACK] ${name}: "${sp.actor}" speaks (${when}) turned away from the camera (more than 100°) for ${Math.round((backN / faceN) * 100)} % of the line — the mouth does not show: film from the front side, or let the line play over the listener`);
+      if (blockedN / inN >= 0.5) warnings.push(`[SPEAKER_HIDDEN] ${name}: "${sp.actor}" speaks (${when}) behind structure for ${Math.round((blockedN / inN) * 100)} % of the line`);
     }
 
     const kind = kit.shotKind(shot, at, defaultFov);
@@ -317,5 +395,6 @@ async function cityBoxes(world) {
   return {
     boxes: c.colliders.map((b) => ({ center: [b.center[0] - ox, b.center[1] - oz], half: b.half, rot: b.rot, h: b.h, y0: (b.y0 ?? 0) - c.stageY })),
     ground: (x, z) => c.heightAt(x + ox, z + oz) - c.stageY,
+    surface: (mode, x, z) => (mode === "under" && c.surfaceUnder ? c.surfaceUnder(x + ox, z + oz) : c.surfaceAt(x + ox, z + oz)) - c.stageY,
   };
 }

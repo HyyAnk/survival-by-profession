@@ -111,7 +111,9 @@ const fire = (t, who, on, aim = true) => {
   actors.d1 = { motion: { start: { pos: [X[2], 0], yaw: R }, segs: [{ t0: 0, clip: "idle_alert" }], carry: false,
     upper: [{ t0: 0, clip: "longgun_ready", fade: 0 }, { t0: s + 0.3, clip: "longgun_raise", fade: 0.1 }, { t0: s + 0.78, clip: "longgun_aim", fade: 0.08 },
       { t0: s + 1.5, clip: "dry_fire", fade: 0.06 }, { t0: s + 2.55, clip: "longgun_ready", fade: 0.3 },
-      { t0: s + 5.14, clip: "gun_club_ready", fade: 0.3 }],
+      // (turned over only once the shove has handed the gun back — an upper key inside a blow gives way to it — so the club
+      //  comes down from the barrel grip, not from the ready carry)
+      { t0: s + 5.2, clip: "gun_club_ready", fade: 0.25 }],
     aim: [{ t0: s + 0.7, t1: s + 1.62, target: { actor: "zc1", y: 1.35 }, fade: 0.25, fadeOut: 0.12 }] } };
   dead("zc1", [X[2] + 5.6, 0.2], "d1", s + 0.4);
   dead("zc2", [X[2] + 7.5, -0.8], "d1", s + 1.2);

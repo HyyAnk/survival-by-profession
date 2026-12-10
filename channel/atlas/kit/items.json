@@ -350,6 +350,8 @@
         { "name": "shell_door_r", "kind": "hinge" },
         { "name": "gangway_l", "kind": "hinge" },
         { "name": "gangway_r", "kind": "hinge" },
+        { "name": "accom_ladder_l", "kind": "hinge" },
+        { "name": "accom_ladder_r", "kind": "hinge" },
         { "name": "lifeboat_fwd_l_out", "kind": "slide" },
         { "name": "lifeboat_fwd_l_drop", "kind": "slide" },
         { "name": "lifeboat_fwd_r_out", "kind": "slide" },

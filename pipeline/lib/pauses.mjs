@@ -3,7 +3,7 @@
 // instead of halving it mid-word. Reads PCM16 / float32 mono or stereo WAV, no dependencies.
 import fs from "node:fs";
 
-function readWav(file) {
+export function readWav(file) {
   const b = fs.readFileSync(file);
   if (b.toString("ascii", 0, 4) !== "RIFF" || b.toString("ascii", 8, 12) !== "WAVE") return null;
   let fmt = null;

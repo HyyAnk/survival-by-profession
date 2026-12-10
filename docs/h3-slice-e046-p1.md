@@ -53,16 +53,21 @@ before a full episode.
 12. Stairs are not ground: feet slide ≈ 200 mm per frame (sc2 54.3).
 
 **Engine systems**
-13. Crowd: 20 full figures stand in for sixty (sc2).
+13. ~~Crowd: 20 full figures stand in for sixty (sc2).~~ **DONE 2026-12-10**: `channel/h3/engine/crowd-sim.js` + `crowd.js` (`scene.crowds[]`, opt-in: deterministic 10 Hz bake, anti-overlap + tangential slip, LOD0 pooled `rig3` + LOD1 11-draw-call `InstancedMesh` with per-instance charring shader, door pressure/burst, `fireAreas` flee + mass burn with 0 bone anchors; test `episodes/_h3_crowd_test/`).
 14. Doors: `gym_double_doors` cannot hold a gap and has a dark box behind; door glass is painted (no see-through window);
     no crowd → door push link; no bolt-break effect (sc2 5.4–13.6).
 15. Old `eval*` look-at can only target an actor, not a point; moving an actor to the motion core pops its turn at the switch (sc1 72.25, 89.5).
 16. The overlap separator ignores hidden figures; `motion-check` still counts swapped copies as overlaps.
 
 **Dialogue / story layer**
-17. No lip-sync: mouths faked by flipping the face every 0.1 s (brows jump). Speakers end up tiny or cut by the frame edge.
+17. ~~No lip-sync: mouths faked by flipping the face every 0.1 s (brows jump). Speakers end up tiny or cut by the frame edge.~~
+    **Done 2026-12-10** (docs/h3-architecture.md "Dialogue"): `scene.speech` + `engine/speech.js` (mouth layer from the voice,
+    turn to the listener), `pipeline/h3/speech.mjs`, cam-gate `SPEAKER_CUT / SMALL / BACK / HIDDEN`; sc1 + sc2 carry speech now.
+    Still open in the slice's own shots: Pruitt is filmed side-on behind the desk (72.25–77.65) and Rhona's "Push!" from behind
+    (sc2 23.72) — SPEAKER_BACK advice; the constable's head is tipped back before he speaks (his clip, not the pass).
 18. No memory look (sc1 81.3) — a calm wide of the present instead.
-19. Small props, helmets and hair hide the eyes: faces carry little emotion in wides.
+19. Small props, helmets and hair hide the eyes: faces carry little emotion in wides. **Open**: the riot visor hides the hero's
+    mouth too (sc1 78.5) — needs a face that shows under / through the visor, and an eyes-hidden check.
 
 ## How the picture reads (h2-look on the joined video)
 
@@ -79,7 +84,8 @@ that could read as blood; 1:49.5 the doors do not visibly bow; 2:46 a second hel
 1. **Multi-place assembly** (gap 1) — small, unblocks every longer test.
 2. **Police / fight acting kit** in one engine pass: reload + magazine, prop pick-up / hand-over / put, stairs as ground,
    sit / kneel armed, shield block + push, baton (gaps 4–12) — they recur in most stories.
-3. **Dialogue**: mouth from the voice timeline + a framing gate (speaker big enough, face in frame, not cut by the edge) (gaps 17, 19).
+3. ~~**Dialogue**: mouth from the voice timeline + a framing gate (speaker big enough, face in frame, not cut by the edge) (gaps 17, 19).~~
+   Done 2026-12-10 (gap 17; gap 19's visor / eyes half still open).
 4. **Crowd + doors** (gaps 13–14).
 5. **Planner / generator layer** before any full episode (≈ 5 k tokens per second of footage by hand).
 6. Foley port (F9) for new (non-rebuild) episodes; memory look.

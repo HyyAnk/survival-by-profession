@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Animation H3 — Duyệt demo</title>
+<style>
+  :root { --bg:#14171c; --panel:#1c2027; --line:#2c323c; --text:#e8e5dc; --dim:#9098a3; --ok:#3fb26b; --fix:#e0a63a; --bad:#e0564a; --acc:#5aa2ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 "Segoe UI", Inter, sans-serif; height:100vh; display:flex; flex-direction:column; }
+  button { font:inherit; color:var(--text); background:#262b33; border:1px solid var(--line); border-radius:6px; padding:5px 10px; cursor:pointer; }
+  button:hover { border-color:#4a5361; }
+  button.on { background:var(--acc); border-color:var(--acc); color:#08111f; font-weight:600; }
+  header { display:flex; align-items:center; gap:18px; padding:10px 18px; border-bottom:1px solid var(--line); background:var(--panel); }
+  header h1 { font-size:17px; margin:0; font-weight:600; }
+  .tabs button { padding:6px 14px; }
+  .sum { margin-left:auto; display:flex; gap:12px; color:var(--dim); font-size:13px; }
+  .sum b { color:var(--text); }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:#4b525d; flex:none; }
+  .dot.ok { background:var(--ok); } .dot.fix { background:var(--fix); } .dot.bad { background:var(--bad); }
+  main { flex:1; min-height:0; display:flex; }
+  .hidden { display:none !important; }
+
+  /* demo list */
+  #side { width:320px; flex:none; border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; }
+  #filters { display:flex; gap:6px; padding:10px; flex-wrap:wrap; border-bottom:1px solid var(--line); }
+  #filters button { padding:3px 9px; font-size:12.5px; }
+  #list { overflow:auto; flex:1; padding-bottom:20px; }
+  .grp { padding:12px 14px 4px; color:var(--dim); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .item { display:flex; gap:10px; align-items:flex-start; padding:7px 14px; cursor:pointer; border-left:3px solid transparent; }
+  .item:hover { background:#20252d; }
+  .item.sel { background:#232a35; border-left-color:var(--acc); }
+  .item .dot { margin-top:5px; }
+  .item .t { font-size:13.5px; }
+  .item .s { color:var(--dim); font-size:12px; }
+
+  /* player */
+  #view { flex:1; min-width:0; overflow:auto; padding:14px 18px 30px; }
+  #title { font-size:18px; font-weight:600; margin:0 0 2px; }
+  #sub { color:var(--dim); margin-bottom:10px; }
+  #sources { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; align-items:center; }
+  #sources .lbl { color:var(--dim); margin-right:4px; }
+  #screen { position:relative; width:100%; max-width:1280px; aspect-ratio:16/9; background:#000; border-radius:8px; overflow:hidden; }
+  #screen video { width:100%; height:100%; display:block; background:#000; }
+  #screen iframe { position:absolute; left:0; top:0; width:1920px; height:1080px; border:0; transform-origin:0 0; }
+  #screen .msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--dim); text-align:center; padding:20px; }
+  #bar { max-width:1280px; display:flex; align-items:center; gap:8px; margin-top:8px; }
+  #bar .time { font:13px "IBM Plex Mono", Consolas, monospace; color:var(--dim); min-width:110px; }
+  #seek { position:relative; flex:1; height:26px; cursor:pointer; }
+  #seek .track { position:absolute; left:0; right:0; top:11px; height:4px; background:#333a45; border-radius:2px; }
+  #seek .fill { position:absolute; left:0; top:11px; height:4px; background:var(--acc); border-radius:2px; }
+  #seek .tick { position:absolute; top:5px; width:2px; height:16px; background:#7c8796; opacity:.55; }
+  #seek .tick.ev { background:var(--bad); opacity:.8; }
+  #seek .head { position:absolute; top:6px; width:14px; height:14px; margin-left:-7px; border-radius:50%; background:#fff; }
+  #bar select { background:#262b33; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:4px; }
+  .hint { color:var(--dim); font-size:12px; margin-top:4px; max-width:1280px; }
+  #stale { max-width:1280px; margin:8px 0 0; padding:8px 12px; background:#2c2615; border:1px solid #5a4a1c; border-radius:6px; font-size:13px; display:flex; gap:10px; align-items:center; }
+
+  #below { display:grid; grid-template-columns: minmax(300px, 1fr) minmax(300px, 1fr); gap:16px; max-width:1280px; margin-top:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  .card h3 { margin:0 0 8px; font-size:14px; }
+  .verdict { display:flex; gap:8px; margin-bottom:10px; }
+  .verdict button { flex:1; padding:9px; font-size:14px; }
+  .verdict button.ok.on { background:var(--ok); border-color:var(--ok); }
+  .verdict button.fix.on { background:var(--fix); border-color:var(--fix); }
+  .verdict button.bad.on { background:var(--bad); border-color:var(--bad); color:#fff; }
+  textarea { width:100%; min-height:130px; resize:vertical; background:#12151a; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px; font:13px/1.5 "Segoe UI", sans-serif; }
+  .row { display:flex; gap:8px; align-items:center; margin-top:6px; color:var(--dim); font-size:12px; }
+  #moves { max-height:260px; overflow:auto; font-size:13px; }
+  #moves div { display:flex; gap:10px; padding:3px 6px; border-radius:4px; cursor:pointer; }
+  #moves div:hover { background:#262c36; }
+  #moves div.now { background:#1f3350; }
+  #moves .tm { font-family:Consolas, monospace; color:var(--acc); min-width:48px; }
+  #moves .ac { color:var(--dim); min-width:44px; }
+  #moves .ev { color:var(--bad); }
+  #sheets { display:flex; gap:8px; flex-wrap:wrap; max-width:1280px; margin-top:14px; }
+  #sheets img { height:110px; border-radius:6px; border:1px solid var(--line); cursor:zoom-in; }
+  #lightbox { position:fixed; inset:0; background:rgba(0,0,0,.88); display:flex; align-items:center; justify-content:center; z-index:9; cursor:zoom-out; }
+  #lightbox img { max-width:96vw; max-height:94vh; }
+
+  /* moves overview */
+  #movesView { flex:1; overflow:auto; padding:16px 22px 40px; }
+  #movesView .top { display:flex; gap:12px; align-items:center; margin-bottom:12px; }
+  #q { width:320px; background:#12151a; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font:inherit; }
+  .wave { margin-bottom:18px; }
+  .wave h2 { font-size:15px; margin:0 0 6px; }
+  .wave .bar { height:8px; display:flex; border-radius:4px; overflow:hidden; max-width:520px; margin-bottom:8px; background:#333; }
+  table { border-collapse:collapse; width:100%; max-width:1300px; font-size:13px; }
+  td { border-top:1px solid var(--line); padding:6px 8px; vertical-align:top; }
+  td.n { color:var(--dim); width:34px; }
+  td.mv { width:34%; }
+  td.note { color:var(--dim); font-size:12.5px; }
+  .chip { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; font-weight:600; white-space:nowrap; }
+  .chip.have { background:#1d3f2a; color:#7fe0a3; } .chip.part { background:#43361a; color:#f1c56b; } .chip.missing { background:#4a1f1c; color:#f59088; }
+  .nm { display:inline-block; margin:2px 4px 0 0; padding:0 6px; border-radius:4px; background:#262c36; font:12px Consolas, monospace; cursor:pointer; }
+  .nm.has { background:#1c3352; color:#9cc8ff; }
+  .nm.none { opacity:.5; cursor:default; }
+  #found { position:fixed; right:18px; bottom:18px; width:380px; max-height:50vh; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; box-shadow:0 8px 30px rgba(0,0,0,.5); }
+  #found div.r { padding:4px 6px; border-radius:4px; cursor:pointer; }
+  #found div.r:hover { background:#262c36; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Animation H3 — Duyệt demo</h1>
+  <div class="tabs"><button id="tabDemo" class="on">🎬 Xem demo</button> <button id="tabMoves">📋 Danh sách chuyển động</button></div>
+  <div class="sum" id="sum"></div>
+</header>
+<main>
+  <section id="demoView" style="display:flex;flex:1;min-width:0">
+    <aside id="side">
+      <div id="filters"></div>
+      <div id="list"></div>
+    </aside>
+    <div id="view">
+      <div id="title">Chọn một demo bên trái</div>
+      <div id="sub"></div>
+      <div id="sources"></div>
+      <div id="screen"><div class="msg">—</div></div>
+      <div id="bar">
+        <button id="play" title="Phím cách">▶</button>
+        <button id="back" title="Lùi 1 khung hình (←)">⏮</button>
+        <button id="fwd" title="Tiến 1 khung hình (→)">⏭</button>
+        <span class="time" id="time">0:00.0 / 0:00</span>
+        <div id="seek"><div class="track"></div><div class="fill"></div><div class="head"></div></div>
+        <select id="rate" title="Tốc độ">
+          <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option>
+        </select>
+        <button id="loop" class="on" title="Lặp lại">🔁</button>
+      </div>
+      <div class="hint">Phím: <b>cách</b> chạy/dừng · <b>← →</b> từng khung hình (giữ Shift = 1 giây) · <b>N</b> demo kế tiếp · vạch xám trên thanh = lúc bắt đầu một chuyển động, vạch đỏ = ngã / trúng đòn.</div>
+      <div id="stale" class="hidden"></div>
+      <div id="below">
+        <div class="card">
+          <h3>Đánh giá của bạn</h3>
+          <div class="verdict">
+            <button class="ok" data-v="ok">✅ Đạt</button>
+            <button class="fix" data-v="fix">⚠️ Cần sửa</button>
+            <button class="bad" data-v="bad">❌ Hỏng</button>
+          </div>
+          <textarea id="note" placeholder="Ghi chú: chỗ nào sai, ở giây nào… (bấm 📌 để chèn thời điểm đang xem)"></textarea>
+          <div class="row"><button id="stamp">📌 Chèn thời điểm</button><span id="saved"></span></div>
+        </div>
+        <div class="card">
+          <h3>Chuyển động trong demo <span style="color:var(--dim);font-weight:400">(bấm để nhảy tới)</span></h3>
+          <div id="moves"></div>
+        </div>
+      </div>
+      <div id="sheets"></div>
+    </div>
+  </section>
+  <section id="movesView" class="hidden">
+    <div class="top">
+      <input id="q" placeholder="Tìm chuyển động (vd: kick, reload, door)…">
+      <span id="mvsum" style="color:var(--dim)"></span>
+    </div>
+    <div id="waves"></div>
+  </section>
+</main>
+<div id="found" class="hidden"></div>
+<div id="lightbox" class="hidden"><img></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (t, dec = true) => { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = t - m * 60; return m + ":" + (dec ? s.toFixed(1).padStart(4, "0") : String(Math.floor(s)).padStart(2, "0")); };
+const FPS = 30;
+const V = { ok: "Đạt", fix: "Cần sửa", bad: "Hỏng" };
+
+let DATA = null, CUR = null, SRC = null, player = null, filter = "all", raf = 0;
+
+async function load() {
+  DATA = await (await fetch("/api/demos")).json();
+  drawSummary(); drawFilters(); drawList();
+  const want = decodeURIComponent(location.hash.slice(1));
+  const first = DATA.demos.find((d) => d.id === want) || DATA.demos.find((d) => d.renders.length || d.live);
+  if (first) select(first.id);
+}
+
+function drawSummary() {
+  const c = { ok: 0, fix: 0, bad: 0, none: 0 };
+  for (const d of DATA.demos) c[d.review?.verdict || "none"]++;
+  $("#sum").innerHTML = `<span>${DATA.demos.length} demo</span><span><span class="dot ok"></span> Đạt <b>${c.ok}</b></span><span><span class="dot fix"></span> Cần sửa <b>${c.fix}</b></span><span><span class="dot bad"></span> Hỏng <b>${c.bad}</b></span><span><span class="dot"></span> Chưa xem <b>${c.none}</b></span>`;
+}
+function drawFilters() {
+  const F = [["all", "Tất cả"], ["none", "Chưa xem"], ["fix", "Cần sửa"], ["bad", "Hỏng"], ["ok", "Đạt"], ["video", "Có video"]];
+  $("#filters").innerHTML = F.map(([k, l]) => `<button data-f="${k}" class="${k === filter ? "on" : ""}">${l}</button>`).join("");
+  $("#filters").onclick = (e) => { const k = e.target.dataset.f; if (k) { filter = k; drawFilters(); drawList(); } };
+}
+function visible(d) {
+  const v = d.review?.verdict || "none";
+  if (filter === "all") return true;
+  if (filter === "video") return d.renders.length > 0;
+  return v === filter;
+}
+function drawList() {
+  let h = "";
+  for (const g of DATA.groups) {
+    const ds = DATA.demos.filter((d) => d.group === g.key && visible(d));
+    if (!ds.length) continue;
+    h += `<div class="grp">${esc(g.label)} · ${ds.length}</div>`;
+    for (const d of ds) {
+      const kind = [d.renders.length ? "🎬 " + d.renders.length + " video" : "", d.live ? "▶ chạy trực tiếp" : (d.canBuild ? "chưa dựng" : "")].filter(Boolean).join(" · ");
+      h += `<div class="item ${CUR?.id === d.id ? "sel" : ""}" data-id="${esc(d.id)}"><span class="dot ${d.review?.verdict || ""}"></span><div><div class="t">${esc(d.vi || d.title)}</div><div class="s">${esc(d.id)} · ${d.duration ? Math.round(d.duration) + " s · " : ""}${kind}</div></div></div>`;
+    }
+  }
+  $("#list").innerHTML = h || `<div class="grp">Không có demo nào</div>`;
+  $("#list").onclick = (e) => { const it = e.target.closest(".item"); if (it) select(it.dataset.id); };
+}
+
+// ---------- selecting + sources ----------
+function select(id, opts = {}) {
+  CUR = DATA.demos.find((d) => d.id === id);
+  if (!CUR) return;
+  history.replaceState(null, "", "#" + encodeURIComponent(id));
+  document.querySelectorAll(".item").forEach((el) => el.classList.toggle("sel", el.dataset.id === id));
+  $("#title").textContent = CUR.vi || CUR.title;
+  $("#sub").textContent = `${CUR.title} · ${CUR.id}${CUR.duration ? " · " + fmt(CUR.duration, false) : ""}`;
+  // sources: newest render first, then live
+  const srcs = CUR.renders.slice().reverse().map((r, i) => ({ kind: "video", name: r.name, label: "🎬 " + r.name.replace(/\.(mp4|webm)$/i, "") + (i === 0 ? " (mới nhất)" : ""), title: new Date(r.at).toLocaleString("vi-VN") + " · " + r.mb + " MB" }));
+  if (CUR.live) srcs.push({ kind: "live", name: "live", label: "▶ Chạy trực tiếp (engine)", title: "Bản dựng " + new Date(CUR.liveAt).toLocaleString("vi-VN") });
+  const pick = srcs.find((s) => s.kind === opts.prefer) || srcs[0];
+  $("#sources").innerHTML = srcs.length
+    ? `<span class="lbl">Nguồn:</span>` + srcs.map((s) => `<button data-n="${esc(s.name)}" title="${esc(s.title)}">${esc(s.label)}</button>`).join("")
+    : "";
+  $("#sources").onclick = (e) => { const b = e.target.closest("button[data-n]"); if (b) useSource(srcs.find((s) => s.name === b.dataset.n)); };
+  drawReview(); drawMoves(); drawSheets(); drawStale();
+  if (pick) useSource(pick, opts.seek); else noSource();
+}
+function noSource() {
+  destroyPlayer();
+  $("#screen").innerHTML = `<div class="msg">Demo này chưa có video và chưa được dựng.${CUR.canBuild ? `<br><br><button onclick="rebuild()">🔨 Dựng để xem trực tiếp</button>` : ""}</div>`;
+  drawTicks();
+}
+function destroyPlayer() { cancelAnimationFrame(raf); if (player?.destroy) player.destroy(); player = null; }
+
+function useSource(s, seekTo) {
+  destroyPlayer();
+  SRC = s;
+  document.querySelectorAll("#sources button").forEach((b) => b.classList.toggle("on", b.dataset.n === s.name));
+  const rate = Number($("#rate").value);
+  if (s.kind === "video") {
+    $("#screen").innerHTML = `<video src="/ep/${encodeURIComponent(CUR.id)}/renders/${encodeURIComponent(s.name)}" preload="auto" playsinline></video>`;
+    const v = $("#screen video");
+    v.playbackRate = rate;
+    player = {
+      get dur() { return v.duration || CUR.duration || 0; },
+      get t() { return v.currentTime; },
+      set t(x) { v.currentTime = Math.max(0, Math.min(this.dur, x)); },
+      get playing() { return !v.paused; },
+      play() { v.play(); }, pause() { v.pause(); },
+      rate(r) { v.playbackRate = r; },
+      destroy() { v.pause(); v.removeAttribute("src"); v.load(); },
+    };
+    v.addEventListener("ended", () => { if ($("#loop").classList.contains("on")) { v.currentTime = 0; v.play(); } });
+    v.addEventListener("loadedmetadata", () => { drawTicks(); if (seekTo != null) { player.t = seekTo; player.play(); } });
+    v.onclick = () => toggle();
+  } else {
+    $("#screen").innerHTML = `<iframe src="/ep/${encodeURIComponent(CUR.id)}/video/index.html"></iframe><div class="msg" id="liveMsg">Đang nạp cảnh 3D…</div>`;
+    const f = $("#screen iframe");
+    fit();
+    let tl = null, wantPlay = false, waitT = 0;
+    const p = player = {
+      get dur() { return tl ? tl.duration() : CUR.duration; },
+      get t() { return tl ? tl.time() : 0; },
+      set t(x) { if (tl) { tl.time(Math.max(0, Math.min(this.dur, x)), false); } },
+      get playing() { return tl ? !tl.paused() && tl.isActive() : wantPlay; },
+      play() { if (!tl) { wantPlay = true; return; } if (tl.time() >= tl.duration() - 0.01) tl.time(0); tl.play(); },
+      pause() { wantPlay = false; tl?.pause(); },
+      rate(r) { tl?.timeScale(r); },
+      destroy() { clearInterval(waitT); tl?.pause(); },
+    };
+    waitT = setInterval(() => {
+      let w; try { w = f.contentWindow; } catch { return; }
+      if (!w || !w.__hf?.buildReady?.h3 || !w.__timelines?.main) return;
+      clearInterval(waitT);
+      tl = w.__timelines.main;
+      tl.timeScale(Number($("#rate").value));
+      tl.eventCallback("onComplete", () => { if ($("#loop").classList.contains("on") && player === p) { tl.time(0); tl.play(); } });
+      $("#liveMsg")?.remove();
+      drawTicks();
+      if (seekTo != null) { p.t = seekTo; p.play(); } else if (wantPlay) p.play(); else p.t = 0.01;
+    }, 150);
+  }
+  drawTicks();
+  tick();
+}
+function fit() {
+  const f = $("#screen iframe");
+  if (f) f.style.transform = `scale(${$("#screen").clientWidth / 1920})`;
+}
+addEventListener("resize", fit);
+
+// ---------- transport ----------
+function toggle() { if (!player) return; player.playing ? player.pause() : player.play(); }
+function step(dt) { if (!player) return; player.pause(); player.t = player.t + dt; }
+$("#play").onclick = toggle;
+$("#back").onclick = () => step(-1 / FPS);
+$("#fwd").onclick = () => step(1 / FPS);
+$("#rate").onchange = () => player?.rate(Number($("#rate").value));
+$("#loop").onclick = () => $("#loop").classList.toggle("on");
+function seekFromEvent(e) {
+  const r = $("#seek").getBoundingClientRect();
+  if (player) player.t = ((e.clientX - r.left) / r.width) * player.dur;
+}
+$("#seek").onmousedown = (e) => { seekFromEvent(e); const mv = (ev) => seekFromEvent(ev); addEventListener("mousemove", mv); addEventListener("mouseup", () => removeEventListener("mousemove", mv), { once: true }); };
+function drawTicks() {
+  const dur = player?.dur || CUR?.duration || 0;
+  document.querySelectorAll("#seek .tick").forEach((el) => el.remove());
+  if (!dur || !CUR) return;
+  const seen = new Set();
+  let h = "";
+  for (const m of CUR.moves) { const k = m.t.toFixed(1); if (seen.has(k)) continue; seen.add(k); h += `<div class="tick" style="left:${(m.t / dur) * 100}%" title="${fmt(m.t)} ${esc(m.clip)}"></div>`; }
+  for (const e of CUR.events) h += `<div class="tick ev" style="left:${(e.t / dur) * 100}%" title="${fmt(e.t)} ${esc(e.actor)} ${esc(e.kind)}"></div>`;
+  $("#seek").insertAdjacentHTML("afterbegin", h);
+}
+let lastNow = -1;
+function tick() {
+  if (player) {
+    const t = player.t, d = player.dur || 0;
+    $("#time").textContent = fmt(t) + " / " + fmt(d, false);
+    const pc = d ? (t / d) * 100 : 0;
+    $("#seek .fill").style.width = pc + "%";
+    $("#seek .head").style.left = pc + "%";
+    $("#play").textContent = player.playing ? "⏸" : "▶";
+    // highlight the move that is playing
+    let now = -1;
+    const rows = document.querySelectorAll("#moves div[data-t]");
+    rows.forEach((el, i) => { if (Number(el.dataset.t) <= t + 0.01) now = i; });
+    if (now !== lastNow) { rows.forEach((el, i) => el.classList.toggle("now", i === now)); lastNow = now; }
+  }
+  raf = requestAnimationFrame(tick);
+}
+addEventListener("keydown", (e) => {
+  if (e.target.matches("textarea, input")) return;
+  if (e.code === "Space") { e.preventDefault(); toggle(); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); step(e.shiftKey ? -1 : -1 / FPS); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); step(e.shiftKey ? 1 : 1 / FPS); }
+  else if (e.key === "n" || e.key === "N") {
+    const items = [...document.querySelectorAll(".item")];
+    const i = items.findIndex((el) => el.dataset.id === CUR?.id);
+    if (items[i + 1]) { select(items[i + 1].dataset.id); items[i + 1].scrollIntoView({ block: "nearest" }); }
+  }
+});
+
+// ---------- moves list, sheets, stale ----------
+function drawMoves() {
+  const rows = [
+    ...CUR.moves.map((m) => ({ t: m.t, html: `<span class="ac">${esc(m.actor)}</span><span>${esc(m.clip)}${m.layer !== "segs" ? ` <span style="color:var(--dim)">(${esc(m.layer)})</span>` : ""}</span>` })),
+    ...CUR.events.map((e) => ({ t: e.t, html: `<span class="ac">${esc(e.actor)}</span><span class="ev">${e.kind === "fall" ? "ngã" : esc(e.kind)}${e.cause ? " · " + esc(e.cause) : ""}${e.zone ? " · " + esc(e.zone) : ""}</span>` })),
+  ].sort((a, b) => a.t - b.t);
+  lastNow = -1;
+  $("#moves").innerHTML = rows.length
+    ? rows.map((r) => `<div data-t="${r.t}"><span class="tm">${fmt(r.t)}</span>${r.html}</div>`).join("")
+    : `<span style="color:var(--dim)">Demo này không có danh sách chuyển động (chỉ có video).</span>`;
+  $("#moves").onclick = (e) => { const r = e.target.closest("div[data-t]"); if (r && player) { player.t = Math.max(0, Number(r.dataset.t) - 0.3); player.play(); } };
+}
+function drawSheets() {
+  $("#sheets").innerHTML = CUR.sheets.slice(0, 12).map((f) => `<img loading="lazy" src="/ep/${encodeURIComponent(CUR.id)}/snapshots/${encodeURIComponent(f)}" title="${esc(f)}">`).join("");
+}
+$("#sheets").onclick = (e) => { if (e.target.tagName === "IMG") { $("#lightbox img").src = e.target.src; $("#lightbox").classList.remove("hidden"); } };
+$("#lightbox").onclick = () => $("#lightbox").classList.add("hidden");
+function drawStale() {
+  const el = $("#stale");
+  if (CUR.canBuild && CUR.stale) {
+    el.innerHTML = `⚠️ Bản chạy trực tiếp được dựng trước lần sửa engine gần nhất — có thể chưa có thay đổi mới. <button onclick="rebuild()">🔨 Dựng lại</button>`;
+    el.classList.remove("hidden");
+  } else el.classList.add("hidden");
+}
+async function rebuild() {
+  const id = CUR.id;
+  $("#stale").classList.remove("hidden");
+  $("#stale").innerHTML = "🔨 Đang dựng lại… (khoảng 10–30 giây)";
+  await fetch("/api/build/" + encodeURIComponent(id), { method: "POST" });
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const st = await (await fetch("/api/build/" + encodeURIComponent(id))).json();
+    if (st.running) continue;
+    if (!st.ok) { $("#stale").innerHTML = "❌ Dựng lỗi:<pre style='white-space:pre-wrap;margin:4px 0 0'>" + esc(st.log.slice(-1200)) + "</pre>"; return; }
+    break;
+  }
+  DATA = await (await fetch("/api/demos")).json();
+  drawList();
+  if (CUR.id === id) select(id, { prefer: "live" });
+}
+
+// ---------- review ----------
+function drawReview() {
+  const r = CUR.review || {};
+  document.querySelectorAll(".verdict button").forEach((b) => b.classList.toggle("on", b.dataset.v === r.verdict));
+  $("#note").value = r.note || "";
+  $("#saved").textContent = r.at ? "Đã lưu " + new Date(r.at).toLocaleString("vi-VN") + (r.version ? " · nguồn: " + r.version : "") : "";
+}
+let saveT = 0;
+async function saveReview() {
+  const verdict = document.querySelector(".verdict button.on")?.dataset.v || "";
+  const note = $("#note").value.trim();
+  const res = await (await fetch("/api/review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: CUR.id, verdict, note, version: SRC?.name || "" }) })).json();
+  CUR.review = res.review;
+  $("#saved").textContent = res.review ? "✔ Đã lưu " + new Date(res.review.at).toLocaleTimeString("vi-VN") : "";
+  drawSummary();
+  const it = document.querySelector(`.item[data-id="${CSS.escape(CUR.id)}"] .dot`);
+  if (it) it.className = "dot " + (CUR.review?.verdict || "");
+}
+document.querySelector(".verdict").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const on = b.classList.contains("on");
+  document.querySelectorAll(".verdict button").forEach((x) => x.classList.remove("on"));
+  if (!on) b.classList.add("on");
+  saveReview();
+};
+$("#note").oninput = () => { clearTimeout(saveT); $("#saved").textContent = "…"; saveT = setTimeout(saveReview, 700); };
+$("#stamp").onclick = () => {
+  if (!player) return;
+  player.pause();
+  const ta = $("#note");
+  const s = (ta.value && !ta.value.endsWith("\n") ? "\n" : "") + "[" + fmt(player.t) + "] ";
+  ta.value += s; ta.focus(); ta.selectionStart = ta.selectionEnd = ta.value.length;
+  clearTimeout(saveT); saveT = setTimeout(saveReview, 700);
+};
+
+// ---------- moves overview ----------
+let RM = null;
+async function showMoves() {
+  if (!RM) RM = await (await fetch("/api/roadmap")).json();
+  drawWaves();
+}
+function clipIndex() {
+  const idx = new Map();
+  for (const d of DATA.demos) for (const m of d.moves) {
+    if (!idx.has(m.clip)) idx.set(m.clip, []);
+    idx.get(m.clip).push({ id: d.id, t: m.t, actor: m.actor });
+  }
+  return idx;
+}
+function drawWaves() {
+  const idx = clipIndex();
+  const q = $("#q").value.trim().toLowerCase();
+  const tot = { have: 0, part: 0, missing: 0 };
+  let h = "";
+  for (const w of RM.waves) {
+    const rows = w.rows.filter((r) => !q || (r.move + " " + r.names.join(" ") + " " + r.note).toLowerCase().includes(q));
+    const c = { have: 0, part: 0, missing: 0 };
+    w.rows.forEach((r) => { c[r.status]++; tot[r.status]++; });
+    if (!rows.length) continue;
+    const n = w.rows.length;
+    h += `<div class="wave"><h2>${esc(w.title)} — có ${c.have}/${n}</h2>
+      <div class="bar"><div style="width:${(c.have / n) * 100}%;background:var(--ok)"></div><div style="width:${(c.part / n) * 100}%;background:var(--fix)"></div><div style="width:${(c.missing / n) * 100}%;background:var(--bad)"></div></div>
+      <table>${rows.map((r) => `<tr><td class="n">${esc(r.n)}</td><td class="mv"><span class="chip ${r.status}">${{ have: "Có", part: "Một phần", missing: "Thiếu" }[r.status]}</span> ${esc(r.move)}<div>${r.names.map((nm) => {
+        const hits = idx.get(nm);
+        return `<span class="nm ${hits ? "has" : "none"}" data-nm="${esc(nm)}" title="${hits ? "Xuất hiện " + hits.length + " lần trong demo — bấm để xem" : "Chưa thấy trong demo nào"}">${esc(nm)}${hits ? " ▶" : ""}</span>`;
+      }).join("")}</div></td><td class="note">${esc(r.note.length > 320 ? r.note.slice(0, 320) + "…" : r.note)}</td></tr>`).join("")}</table></div>`;
+  }
+  $("#waves").innerHTML = h || `<p style="color:var(--dim)">Không tìm thấy.</p>`;
+  $("#mvsum").innerHTML = `Tổng: <span class="chip have">Có ${tot.have}</span> <span class="chip part">Một phần ${tot.part}</span> <span class="chip missing">Thiếu ${tot.missing}</span> · tên màu xanh ▶ = bấm để xem trong demo`;
+}
+$("#q").oninput = () => drawWaves();
+$("#waves").onclick = (e) => {
+  const el = e.target.closest(".nm.has"); if (!el) return;
+  const hits = clipIndex().get(el.dataset.nm) || [];
+  const byDemo = new Map();
+  for (const x of hits) if (!byDemo.has(x.id)) byDemo.set(x.id, x);
+  $("#found").innerHTML = `<div style="display:flex;justify-content:space-between;margin-bottom:6px"><b>${esc(el.dataset.nm)}</b><button onclick="$('#found').classList.add('hidden')">✕</button></div>` +
+    [...byDemo.values()].map((x) => { const d = DATA.demos.find((y) => y.id === x.id); return `<div class="r" data-id="${esc(x.id)}" data-t="${x.t}">▶ ${esc(d?.vi || d?.title || x.id)} <span style="color:var(--dim)">· ${fmt(x.t)} · ${esc(x.actor)}</span></div>`; }).join("");
+  $("#found").classList.remove("hidden");
+};
+$("#found").onclick = (e) => {
+  const r = e.target.closest(".r"); if (!r) return;
+  $("#found").classList.add("hidden");
+  showTab("demo");
+  select(r.dataset.id, { prefer: "live", seek: Math.max(0, Number(r.dataset.t) - 0.5) });
+};
+
+function showTab(k) {
+  $("#tabDemo").classList.toggle("on", k === "demo");
+  $("#tabMoves").classList.toggle("on", k === "moves");
+  $("#demoView").classList.toggle("hidden", k !== "demo");
+  $("#movesView").classList.toggle("hidden", k !== "moves");
+  if (k === "moves") { player?.pause(); showMoves(); } else fit();
+}
+$("#tabDemo").onclick = () => showTab("demo");
+$("#tabMoves").onclick = () => showTab("moves");
+load();
+</script>
+</body>
+</html>

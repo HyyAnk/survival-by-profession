@@ -52,9 +52,30 @@ function pick(comp, r, used, R, what, big) {
 
 /** a tower in the middle of the lot, a plaza ring round its foot */
 function tower(ctx, r) {
-  const { R, occ } = ctx, w = clamp(r.w - 10, 22, 46), d = clamp(r.d - 10, 20, 42);
-  const Q = ctx.quad(r.c, occ.ax, w, d);
-  ctx.mass('@tower', Q, R.range(48, 130) * (ctx.lot.what === 'office_tower' ? 1 : 0.7), 'flat', R.pick(['glass_dark', 'glass', 'wall_c', 'concrete', 'wall_b', 'stone', 'wall_a']));
+  const { R, occ } = ctx;
+  const isOffice = ctx.lot.what === 'office_tower' || (ctx.lot.zone === 'downtown' && R.chance(0.75));
+  const id = isOffice && ctx.has('office_tower') ? 'office_tower' : ctx.has('residential_tower') ? 'residential_tower' : null;
+  let w = clamp(r.w - 8, 22, 46), d = clamp(r.d - 8, 20, 42);
+  let placed = false;
+  if (id) {
+    const pm = ctx.LIB[id]?.params || {};
+    const maxW = Math.min(pm.w?.max || 46, r.w - 6), maxD = Math.min(pm.d?.max || 42, r.d - 6);
+    const pt = ctx.fit(id, maxW, maxD);
+    if (pt) {
+      w = pt.w; d = pt.d;
+      if (id === 'office_tower') {
+        const lo = pm.floors?.min || 20, hi = pm.floors?.max || 45;
+        pt.floors = Math.round(lo + Math.pow(R(), 1.3) * (hi - lo));
+      }
+      const dir = R.chance(0.5) ? occ.nv : [-occ.nv[0], -occ.nv[1]];
+      ctx.model(id, pt, r.c, dir);
+      placed = true;
+    }
+  }
+  if (!placed) {
+    const Q = ctx.quad(r.c, occ.ax, clamp(r.w - 10, 22, 46), clamp(r.d - 10, 20, 42));
+    ctx.mass('@tower', Q, R.range(48, 130) * (ctx.lot.what === 'office_tower' ? 1 : 0.7), 'flat', R.pick(['glass_dark', 'glass', 'wall_c', 'concrete', 'wall_b', 'stone', 'wall_a']));
+  }
   ctx.patch('paving', r.c, occ.ax, r.w, r.d, { pattern: R.pick(['grid', 'bands', 'border']) });
   // trees in beds and benches on the ring
   for (const s of [-1, 1]) for (const t of [-1, 1]) {
