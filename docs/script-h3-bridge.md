@@ -11,7 +11,11 @@ Ngày: 2026-12-10. Trạng thái: **ĐỀ XUẤT**, đang áp dụng dần. Đã
   `pipeline/script-needs.mjs` tra cái đã có (atlas types, items.json, moves-roadmap); luật `docs/script-agent-places-needs-prompt.md`.
   Sau đó ("Việc nhỏ của Đ2 + Đ5"): `usage.json` featured khi ingest bản khoá H3, `pipeline/atlas/atlas-route.mjs` (đường thật trên
   mạng đường atlas + phố, km / giờ / tên đường), Đ5 (`[BEAT]`, `% SHOW`, kiểm tra `lib/continuity.mjs`, luật `docs/script-agent-continuity-prompt.md`).
-  Chưa làm: Đ3, Đ4, phần còn lại của Đ7, S3, S4.
+  Đ3 + Đ4 phía kịch bản (2026-12-10): `building_map[].layout { zones, marks, doors }` trong frontmatter, `% STAGE` theo mốc, `props[].item`,
+  `loadout` theo tay, `fortify` → `pipeline/lib/layout.mjs` → `episode.json → h3`; luật `docs/script-agent-layout-continuity-prompt.md`.
+  **S3 trình biên dịch cảnh** (2026-12-10) — đã làm, đọc `episode.json → h3` (Đ3/Đ4 thật):
+  `node pipeline/run.mjs compile | build | snapshot | render <H3 id>`, chi tiết + số đo ở "S3 — trạng thái" cuối file.
+  Chưa làm: phần còn lại của Đ7, S4.
 
 Nguồn đã đọc: Drive `00_README.md` (22/11), `Writing Rules v6` (v6.3), tracker tab Venues; repo
 `docs/h3-architecture.md`, `docs/h3-slice-e046-p1.md`, `docs/world-atlas.md`, `channel/atlas/ATLAS_BIBLE.md`,
@@ -92,6 +96,9 @@ doors:  [ { id: front_shutter, kind: roller }, { id: cage_door, kind: bars } ]
   LEFT/RIGHT vẫn chấp nhận (H2 cũ), nhưng mốc không đổi nghĩa khi máy quay 3D đổi góc.
 - H3 dựng phòng từ khối này (prefab + mốc = điểm đứng / lối vào) thay vì người dựng tự đặt 60 prefab.
 - Bảng camera A–Q không cần nữa với H3: máy quay lấy từ mốc + ý đồ cảnh (Đ5).
+- **Đã làm (2026-12-10)**: khối nằm trong frontmatter, mỗi nơi một `layout:` dưới mục `building_map` của nó — không ở `<ID>_layout.md`,
+  vì file kịch bản khoá là file duy nhất pipeline đọc, `% STAGE` được kiểm theo layout của nơi trong cùng lần parse, và một file thì
+  không lệch nhau. Định dạng + ví dụ: `docs/script-agent-layout-continuity-prompt.md`.
 
 ### Đ4. Đạo cụ, động tác, trạng thái — sổ liên tục
 
@@ -176,3 +183,57 @@ S3 là chỗ tiết kiệm lớn nhất, nhưng chỉ làm được khi S1 đã 
    phiên Claude Code trong repo này (đọc atlas, chạy `script-check` trực tiếp; file final vẫn khoá lên Drive)?
 3. ~~Ghi lên Drive~~ — **đã quyết 2026-12-10: được ghi** (thư mục `03_Production_Pack/`, và mọi file / dữ liệu khác khi cần).
 4. **Tập thử nghiệm** cho v7-H3.
+
+---
+
+## S3 — trạng thái (2026-12-10)
+
+**Đã có.** `pipeline/h3/compile-scene.mjs` (+ `pipeline/h3/compile/{layout,set,lexicon}.mjs`), nối vào `run.mjs`: H3 chạy
+`ingest → voice → compile → build → snapshot → render` (render: khoá GPU, ≤ 4 worker; các lệnh H2 không đổi). Mô tả đầy đủ:
+`docs/h3-architecture.md` "Scene compiler". Mỗi Situation Bar = một stage (một nơi = một cảnh liền): set dựng từ layout (phòng,
+mốc, cửa, đồ đạc, đèn theo giờ, gia cố theo ngày), cast rig D từ `look` + tay cầm theo ngày, vị trí theo `% STAGE` mốc, đi lại
+theo động từ của câu, thoại (quay mặt người nghe, `talk`, `speech`), máy quay calm từ camera kit, accent chỉ trên `[BEAT]`,
+cổng camera chạy ngay trong compiler. Phần tay: `todo` (fight có bản nháp súng / đòn để stage vẫn build, `% SHOW`) + `gaps.json`
+(như Đ6 `needs`). Stage có `"hand": true` hoặc todo `done_by` không bao giờ bị biên dịch đè.
+
+**Mẫu chứng minh.** Fixture `pipeline/fixtures/H3-E902_script_final.md` (E046 Part 1 cảnh 1–3 + phòng điều khiển, viết lại theo
+định dạng H3: thoại, `[BEAT]`, `% SHOW`, `building_map[].layout`, `% STAGE` theo mốc, `props` / `loadout` / `fortify`) →
+`episodes/H3-E902_s3_fixture/` (lần chạy đầu với bộ đọc tạm: `episodes/H3-E900_s3_fixture/`, có trận đánh s01 dựng tay + render):
+4 nơi, 187.7 s; biên dịch ≈ 10 s CPU, **0 token**; 128.7 s (69 %) tự động, 59.0 s là 2 trận đánh (todo). Build + hyperframes check
+qua, snapshot + render (`H3-E900_s3_fixture/renders/H3-E900_final.mp4`, 187.7 s, render 329 s = 1.75× với 4 worker GPU; bản render
+trước lần sửa cuối "giữ cửa trong khung cutaway" — sửa đó đã build + snapshot lại, chưa render lại). Nhìn ảnh 3 vòng (agent h2-look) → sửa compiler sau mỗi vòng: sàn ngoài set,
+ghế dưới người ngồi, ngồi sàn tránh đồ đạc, khoảng cách 0.8 m (cả ở đích đi bộ), xác chết không đi xuyên cửa đóng, cảnh rộng
+ống kính rộng + góc cao, khung trận đánh theo vị trí lúc quay.
+
+**Đo token** (hand work còn lại, so với slice E046 ≈ 5k token / s):
+
+| | token | giây phim | token / s |
+| --- | --- | --- | --- |
+| Biên dịch (máy) | 0 | 128.7 (phần không đánh) | **0** |
+| Trận đánh s01 dựng tay trên nháp (1 agent, 2 validate + 1 build + 1 snapshot, 8 phút) | 168.9k | 27.6 | **6.1k** |
+| Một vòng nhìn ảnh (h2-look, ~13 khung) | 65–78k | 187.7 | 0.4k |
+| **Ước cho mẫu** (2 trận × 6.1k/s + 1 vòng nhìn) | ≈ 430k | 187.7 | **≈ 2.3k (−54 %)** |
+| Ước cho 1 tập 45 phút, ~20 % là đánh (540 s × 6.1k + ~15 vòng nhìn) | ≈ 4.3M | 2 700 | **≈ 1.6k (−68 %; thủ công ≈ 14M)** |
+
+Trận đánh vẫn đắt như dựng tay (6.1k/s ≈ 5k/s): tiết kiệm đến từ phần không đánh (≈ 0). Bước tiếp theo để giảm tiếp: một
+"fight generator" từ `% STAGE` + câu (nhịp chạy 160 %, khoảng cách, góc bắn) để agent chỉ còn chỉnh — xem danh sách dưới.
+
+**Compiler CHƯA làm được (pilot H3-E047 cần):**
+1. **Kích thước / vị trí** — Đ3/Đ4 thật đã gộp và được đọc (`compile/layout.mjs`, 2026-12-10), nhưng kịch bản không ghi mét nên cỡ phòng,
+   thứ tự phòng và chỗ đặt mốc / cửa là đoán (danh sách `ASSUME` trong báo cáo). Pilot cần: mặt bằng thật của site (atlas / City Kit) hoặc
+   một "prefab layout" cho loại nơi thường gặp (đồn cảnh sát, bệnh viện…), để bộ đọc chỉ còn đặt mốc vào đó.
+2. **Nội thất thật** — set là hộp đơn giản đặt các phòng thành một dãy; chưa dùng mặt bằng atlas / City Kit, chưa có ngoại cảnh
+   (phố, mái nhà: places ngoài trời đang thành phòng 10 × 8 m + gap).
+3. **Cửa** — cửa bản lề ở tường bất kỳ, cửa đôi mở / hé, cửa phòng giam mở ra ngoài: chưa có trạng thái mở trong prefab → xác chết
+   chờ sau cửa trong bản nháp, agent đánh nhau mở cửa (agent s01 phải tự khoét tường + cửa).
+4. **Trận đánh** — bản nháp chỉ để stage build được (agent s01: thiếu xác chết theo câu "two prisoners", bắn không theo khoảng cách,
+   khung máy quay không theo xác chết đang lao tới). Cần fight generator + luật fight H3.
+5. **Đám đông** > 12 thân (60 tù nhân → 12), **khiên** treo dẹt trên clip motion core (thiếu clip cầm khiên), **màn hình** tối
+   (chưa có prefab màn hình sáng / động), lớp **`% SHOW`** (motion graphic / insert) chưa có trong H3, **gõ phím / quấn xích**
+   chưa có clip, tai nghe (`headset`) chưa có trên rig.
+6. **Miệng** — `speech` chưa có envelope: `pipeline/h3/speech.mjs` (phiên khác, chưa commit) — `run.mjs compile` tự chạy nó khi có.
+7. **Âm thanh** — chỉ có lời dẫn; chưa foley / ambience / SFX cho H3; chưa có scorecard + thẻ hồ sơ kết H3.
+8. **Nhịp đi lại** — câu ngắn mà quãng đường dài được báo gap nhưng chưa tự đổi sang chạy / bỏ bước; người đứng gần xác chết
+   trước trận đánh (s01: 21.8 s trong 2 m) chưa bị bắt.
+9. Cửa bản lề (`wood` / `steel` / `glass` → prefab `hinged_door`) chưa dùng: prefab có khung cố định theo một hướng tường — cần sửa engine trước.
+

@@ -13,7 +13,7 @@ script (`--legacy-h2` only to re-ingest / patch a finished H2 episode). Ids cont
 Drive `02_Episodes/H3/`, tracker tab "Episodes H3"; venues and survival rules are Free again for H3 (anti-repeat counts within H3 only).
 Owner rules written for H2 (looks, no beard, no belly, fights, one place = one take, calm camera, dialogue, voice first…) carry over to H3.
 Script side: the script ↔ H3 bridge `docs/script-h3-bridge.md` (dialogue lines, atlas places + needs, continuity; Writing Rules v6.6).
-`run.mjs` runs only ingest / status / voice for H3 so far: the first H3 story is also the pilot (bridge S4). The H2 sections below stay
+H3 steps: `run.mjs ingest → voice → compile (S3 scene compiler: stages + `todo` fights + gaps) → build → snapshot → render` (`docs/h3-architecture.md` "Scene compiler"); the first H3 story is also the pilot (bridge S4). The H2 sections below stay
 only for maintaining finished H2 episodes.
 
 ## ONE VIDEO per story (Drive README 2026-10-19 — supersedes the two-video system below)
@@ -250,10 +250,12 @@ follow the H2 runbook above. The script rules every planner needs stay here:
   `run.mjs voice`, fills `direction.json`; hand-tuned entries without `auto` are kept). Script-agent rule: `docs/script-agent-dialogue-prompt.md`.
 - **Places + needs** (owner 2026-12-10): `home_city`, `building_map[].site` (atlas id) or `new: { type, city, near }`, `needs: [{ kind, what }]` —
   checked by ingest (`lib/atlas-sites.mjs`, only once a script uses them) → `episode.json → atlas`; `node pipeline/script-needs.mjs <ep>` after locking.
-  Rule: `docs/script-agent-places-needs-prompt.md`. Ingest accepts `production_method: H3` (S0); `run.mjs` runs only status / voice for H3 so far.
+  Rule: `docs/script-agent-places-needs-prompt.md`. Ingest accepts `production_method: H3` (S0); `run.mjs` H3 steps: status / voice / compile / build / snapshot / render.
 - **Continuity** (owner 2026-12-10, Đ5): `[BEAT]` ≤ 15 % of lines (cinematic camera only there), `% SHOW · …` under `% CAST` for long talk (→ `show`),
   bar times fit `node pipeline/atlas/atlas-route.mjs <from> <to>`; checks `lib/continuity.mjs`. A locked H3 script writes its sites to `usage.json` (featured).
   Rule: `docs/script-agent-continuity-prompt.md`.
+- **Layout + continuity data** (2026-12-10, Đ3/Đ4, H3 only): `building_map[].layout { zones, marks, doors }`, `% STAGE` by mark ids, `props[].item` = items.json id,
+  `loadout` hands (right/left/both/back/belt), `fortify` → `lib/layout.mjs` → `episode.json → h3`; unknown items = needs. Rule: `docs/script-agent-layout-continuity-prompt.md`.
 - **Scripts are written in the Script Room** `F:/1a Cursor Project/SBP Script Room` (owner 2026-12-10; Claude Code AND Antigravity;
   its own CLAUDE.md → `.agents/rules`, `rules/drive/` Drive copies, `rules/repo/` copies of this repo's script rules + ATLAS_BIBLE via
   `tools/sync-agents.mjs`, `tools/check.mjs` = this repo's parser + v6 counts). A parser change here changes what writers see there.

@@ -10,6 +10,7 @@ import { EPISODES_DIR, parseArgs, sha, writeJson, ensureDir, log } from "./lib/c
 import { parseScript } from "./lib/script.mjs";
 import { checkPlaces, writeUsage } from "./lib/atlas-sites.mjs";
 import { checkContinuity } from "./lib/continuity.mjs";
+import { checkLayout } from "./lib/layout.mjs";
 
 const args = parseArgs();
 if (!args.file) {
@@ -81,6 +82,14 @@ if (atlasCheck.used) {
 // continuity (Đ5): [BEAT] share, travel vs the atlas, long talk without % SHOW — only once a script uses them
 const cont = await checkContinuity(f, parsed.lines);
 parsed.warnings.push(...cont.warnings);
+// layouts, % STAGE by marks, props / loadout / fortify (Đ3 / Đ4; H3 scripts that use them): unknown item ids become needs
+const lay = checkLayout(f, parsed.lines);
+if (lay.used) {
+  parsed.warnings.push(...lay.warnings);
+  cont.advice.push(...lay.advice);
+  parsed.h3 = { places: lay.places, stage: lay.stage, props: lay.props, loadout: lay.loadout, fortify: lay.fortify };
+  if (lay.needs.length) (parsed.atlas ||= { places: [], needs: [] }).needs.push(...lay.needs);
+}
 writeJson(path.join(dir, "episode.json"), { episode_id: epId, folder, ...parsed });
 
 log(`Ingested ${epId} → episodes/${folder}`);
@@ -88,7 +97,7 @@ if (parsed.one_video) log(`  story ${parsed.story.story_id} · ONE VIDEO · days
 else if (parsed.story) log(`  story ${parsed.story.story_id} · Ep. ${parsed.story.ep} "${parsed.story.ep_title}" · days ${parsed.story.days} · other video: ${parsed.story.other_episode} · script format v5`);
 log(`  title: ${f.title}`);
 log(`  world: ${f.world?.id} ${f.world?.name} · profession: ${f.profession?.name}`);
-log(`  build method: ${parsed.method}${parsed.method === "H2" ? " (puppet animation — runbook: CLAUDE.md → H2)" : parsed.method === "H3" ? " (3-D — docs/h3-architecture.md; run.mjs has only status / voice for H3 so far)" : " (AI image per shot — runbook: CLAUDE.md → H1)"}`);
+log(`  build method: ${parsed.method}${parsed.method === "H2" ? " (puppet animation — runbook: CLAUDE.md → H2)" : parsed.method === "H3" ? " (3-D — docs/h3-architecture.md: run.mjs voice → compile → build → snapshot → render)" : " (AI image per shot — runbook: CLAUDE.md → H1)"}`);
 log(`  ${parsed.stats.words} words · ${parsed.stats.narration_lines} narration lines · ${parsed.stats.bars} situation bars`);
 if (parsed.parts?.length) log(`  ${parsed.parts.length} parts (shorts) · ${parsed.stats.cards} card line(s): ${parsed.parts.map((p) => `${p.n}:${p.words}w`).join(" ")}`);
 // combat levels (owner 2026-11-08, docs/script-agent-combat-level-prompt.md): every new script names the hero's fighting level
@@ -104,6 +113,7 @@ if (parsed.atlas && parsed.method === "H3") {
   log(`  atlas canon: ${canon.length ? canon.join(", ") : "none"} → channel/atlas/usage.json (featured)`);
 }
 if (parsed.atlas) log(`  atlas: ${parsed.atlas.places.filter((p) => p.site).length} place(s) on the map, ${parsed.atlas.places.filter((p) => p.new).length} new · ${parsed.atlas.needs.length} need(s) — node pipeline/script-needs.mjs ${folder}`);
+if (parsed.h3) log(`  layout: ${parsed.h3.places.length} place(s) with zones / marks / doors · ${parsed.h3.stage.length} % STAGE scene(s) · ${parsed.h3.props.length} prop(s) · loadout for ${Object.keys(parsed.h3.loadout).join(", ") || "nobody"} · ${parsed.h3.fortify.length} fortification(s)`);
 for (const a of cont.advice) log(`  advice: ${a}`);
 if (parsed.warnings.length) {
   log(`  ${parsed.warnings.length} warning(s):`);
