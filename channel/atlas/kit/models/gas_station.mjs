@@ -61,6 +61,9 @@ const PAINT = ['accent', 'awning', 'trim', 'metal', 'wall_b'];   // the tractor 
 
 export function build(k, p) {
   const { w, d, corner, city } = p, hw = w / 2, hd = d / 2, G = 0.06, IY = G + 0.16, near = k.lod === 0, flat = k.lod >= 1;
+  const dmg = p.damage?.level ? Math.min(3, Math.max(0, p.damage.level | 0)) : 0;
+  const dSeed = p.damage?.seed ?? p.seed ?? 1;
+  const d01 = (s) => { let h = 0x811c9dc5 ^ dSeed; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0) / 4294967296; };
 
   // ---- 0. every seeded choice first, in a fixed order: the same station at every LOD ----
   const mix = CITY_MIX[city];
@@ -235,8 +238,9 @@ export function build(k, p) {
     const bandOn = (b, fs, y0, bh, slot, lod = 1) => { for (const f of fs) pn(b, f, { x: 0, y: y0, w: (f[1] === 'z' ? b.size[0] : b.size[2]) - 0.02, h: bh }, slot, 0.04, lod); };
     const bands = (b, fs) => {
       const m = r[8] % 3;
-      if (m === 0) bandOn(b, fs, th * 0.22, th * 0.5, 'accent');
-      else if (m === 1) { bandOn(b, fs, th * 0.16, th * 0.2, 'accent'); bandOn(b, fs, th * 0.56, th * 0.2, 'awning'); } else bandOn(b, fs, 0.02, th * 0.3, 'accent');
+      const bMat = (slot) => (dmg >= 2 && d01(`band:${slot}`) < 0.45 ? 'soot' : slot);
+      if (m === 0) bandOn(b, fs, th * 0.22, th * 0.5, bMat('accent'));
+      else if (m === 1) { bandOn(b, fs, th * 0.16, th * 0.2, bMat('accent')); bandOn(b, fs, th * 0.56, th * 0.2, bMat('awning')); } else bandOn(b, fs, 0.02, th * 0.3, bMat('accent'));
     };
     const lights = (y) => { if (near) for (const I of islands) if (!I.open) k.box([I.x, y - 0.05, I.z], I.axis === 'z' ? [0.5, 0.05, Math.min(3, I.len)] : [Math.min(3, I.len), 0.05, 0.5], 'glass', { lod: 0, solid: false, name: 'canopy light' }); };
     let signBox = null;
@@ -303,23 +307,24 @@ export function build(k, p) {
     I.cols.forEach((o, i) => { const a = F.at(0, IY, o); column(a[0], a[2], IY, keepFar && i === 0); });
     for (const o of I.pumps) {
       const at = F.at(0, IY, o);
+      const burntPump = dmg >= 2 && d01(`pump:${idx}:${o}`) < (dmg === 3 ? 0.55 : 0.35);
       if (T.pump === 'retro') {
-        const b = k.box(at, F.sz(0.5, 1.55, 0.62), r[9] % 2 ? 'accent' : 'awning', { lod: 1, solid: false, name: 'pump', skip: ['-y'] });
+        const b = k.box(at, F.sz(0.5, 1.55, 0.62), burntPump ? 'soot' : (r[9] % 2 ? 'accent' : 'awning'), { lod: 1, solid: false, name: 'pump', skip: ['-y'] });
         if (near) {
-          for (const f of F.lat) { pn(b, f, { x: 0, y: 0.82, w: 0.46, h: 0.5 }, 'trim', 0.03, 0); k.disc(b, f, { x: 0, y: 1.07, r: 0.17 }, 'metal_dark', { proud: 0.05, lod: 0 }); }
+          for (const f of F.lat) { pn(b, f, { x: 0, y: 0.82, w: 0.46, h: 0.5 }, burntPump ? 'metal_dark' : 'trim', 0.03, 0); k.disc(b, f, { x: 0, y: 1.07, r: 0.17 }, 'metal_dark', { proud: 0.05, lod: 0 }); }
           k.cyl([at[0], IY + 1.55, at[2]], 0.09, 0.16, 'metal', { lod: 0, seg: 6 });
-          k.ball([at[0], IY + 1.93, at[2]], 0.25, 'trim', { lod: 0, detail: 1, name: 'pump globe' });
+          if (!burntPump) k.ball([at[0], IY + 1.93, at[2]], 0.25, 'trim', { lod: 0, detail: 1, name: 'pump globe' });
         }
       } else {
         const big = T.pump === 'hiflow', ph = big ? 2.2 : 1.9, pl = big ? 1.3 : 0.95;
-        const b = k.box(at, F.sz(0.55, ph, pl), r[9] % 2 ? 'trim' : 'metal', { lod: 1, solid: false, name: 'pump', skip: ['-y'] });
+        const b = k.box(at, F.sz(0.55, ph, pl), burntPump ? 'soot' : (r[9] % 2 ? 'trim' : 'metal'), { lod: 1, solid: false, name: 'pump', skip: ['-y'] });
         if (near) {
           for (const f of F.lat) {
-            pn(b, f, { x: 0, y: ph - 0.36, w: pl - 0.04, h: 0.3 }, 'accent', 0.03, 0);
-            pn(b, f, { x: 0, y: ph - 0.95, w: pl - 0.3, h: 0.48 }, 'glass_dark', 0.03, 0);
+            pn(b, f, { x: 0, y: ph - 0.36, w: pl - 0.04, h: 0.3 }, burntPump ? 'metal_dark' : 'accent', 0.03, 0);
+            pn(b, f, { x: 0, y: ph - 0.95, w: pl - 0.3, h: 0.48 }, burntPump ? 'screen_off' : 'glass_dark', 0.03, 0);
             for (const s of [-1, 1]) pn(b, f, { x: s * (pl / 2 - 0.14), y: 0.5, w: 0.14, h: 0.5 }, 'metal_dark', 0.06, 0);
           }
-          k.box([at[0], IY + ph, at[2]], F.sz(0.7, 0.1, pl + 0.12), 'accent', { lod: 0, solid: false, name: 'pump cap' });
+          k.box([at[0], IY + ph, at[2]], F.sz(0.7, 0.1, pl + 0.12), burntPump ? 'soot' : 'accent', { lod: 0, solid: false, name: 'pump cap' });
         }
       }
     }
@@ -505,9 +510,17 @@ export function build(k, p) {
     const nb = fl >= 13 ? 3 : 2, bw = 3.3, bh = 3.5;
     for (let i = 0; i < nb; i++) {
       const bx = -fl / 2 + (i + 0.5) * (fl / nb), open = (r[19] >> i) % 2 === 1;
+      const pried = dmg >= 1 && !open && d01(`shopbay:${i}`) < 0.55;
       if (near) pn(body, face, { x: bx, y: 0, w: bw + 0.3, h: bh + 0.15 }, 'trim', 0.03, 0);
-      pn(body, face, { x: bx, y: 0, w: bw, h: bh }, open ? 'glass_dark' : 'metal', 0.06);
-      if (near) { if (open) pn(body, face, { x: bx, y: bh - 0.45, w: bw + 0.1, h: 0.5 }, 'metal', 0.09, 0); else for (let j = 1; j < 6; j++) pn(body, face, { x: bx, y: j * 0.58, w: bw - 0.1, h: 0.05 }, 'metal_dark', 0.08, 0); }
+      if (pried) {
+        k.panel(body, face, { x: bx, y: 0, w: bw - 0.04, h: bh - 0.02 }, 'screen_off', { proud: 0.05, lod: 1, flat: true });
+        const shH = bh * 0.46;
+        k.panel(body, face, { x: bx, y: bh - shH, w: bw, h: shH }, 'metal', { proud: 0.075, lod: 1, flat: true });
+        if (near) for (let j = 0; j < 3; j++) k.panel(body, face, { x: bx, y: bh - shH + 0.18 + j * 0.42, w: bw - 0.1, h: 0.05 }, 'metal_dark', { proud: 0.092, lod: 0, flat: true });
+      } else {
+        pn(body, face, { x: bx, y: 0, w: bw, h: bh }, open ? 'glass_dark' : 'metal', 0.06);
+        if (near) { if (open) pn(body, face, { x: bx, y: bh - 0.45, w: bw + 0.1, h: 0.5 }, 'metal', 0.09, 0); else for (let j = 1; j < 6; j++) pn(body, face, { x: bx, y: j * 0.58, w: bw - 0.1, h: 0.05 }, 'metal_dark', 0.08, 0); }
+      }
     }
     if (sh >= 5 && near) k.windows(body, face, { cols: nb * 2, rows: 1, w: 1.1, h: 0.6, y0: 4.0, dy: 3, frame: null, margin: 0.6, lod: 0 });
     if (face === '+z') k.windows(body, '-z', { cols: nb, rows: 1, w: 1.4, h: 0.9, y0: 2.6, dy: 3, frame: null });
@@ -546,8 +559,8 @@ export function build(k, p) {
   }
 
   function drawPylon(px, pz, inSign) {
-    const hgt = pylonH, cols = ['sign', 'awning', 'trim', 'glass_dark'];
-    const rows = (b, bw, y0, y1, hRow) => { const n = Math.max(1, Math.floor((y1 - y0) / hRow)); for (let i = 0; i < n; i++) for (const f of ['+z', '-z']) pn(b, f, { x: 0, y: y1 - (i + 1) * hRow + 0.08, w: bw, h: hRow - 0.16 }, cols[(i + r[20]) % 4], 0.05); };
+    const hgt = pylonH, cols = dmg >= 2 ? ['soot', 'metal_dark', 'trim', 'screen_off'] : ['sign', 'awning', 'trim', 'glass_dark'];
+    const rows = (b, bw, y0, y1, hRow) => { const n = Math.max(1, Math.floor((y1 - y0) / hRow)); for (let i = 0; i < n; i++) { if (dmg >= 2 && d01(`pyr:${i}`) < 0.32) continue; for (const f of ['+z', '-z']) pn(b, f, { x: 0, y: y1 - (i + 1) * hRow + 0.08, w: bw, h: hRow - 0.16 }, cols[(i + r[20]) % 4], 0.05); } };
     if (pylonKind === 'totem') {
       const tw = [1.7, 2.0, 1.4][r[20] % 3], b = k.box([px, G, pz], [tw, hgt, 0.5], r[20] % 2 ? 'metal_dark' : 'trim', { name: 'price pylon', skip: ['-y'] });
       for (const f of ['+z', '-z']) pn(b, f, { x: 0, y: hgt - 1.8, w: tw - 0.24, h: 1.6 }, 'accent', 0.05);
@@ -598,8 +611,9 @@ export function build(k, p) {
     if (style === 'googie' || style === 'streamline' || (style === 'modern' && r[21] % 2)) {   // flag poles
       for (let i = 0; i < 3; i++) {
         const fx = pcx + (i - 1) * Math.min(2.2, pl / 3.2);
-        k.limb([fx, G + 0.24, zp], [fx, G + 7.44 + (i === 1 ? 0.8 : 0), zp], 0.05, 'metal', { lod: 1, seg: 6, name: 'flag pole' });
-        k.box([fx + 0.6, G + 6.3 + (i === 1 ? 0.8 : 0), zp], [1.1, 0.75, 0.04], ['accent', 'trim', 'awning'][i], { lod: 1, solid: false, name: 'flag' });
+        const bent = dmg >= 2 && i === 1;
+        k.limb([fx, G + 0.24, zp], [fx + (bent ? 0.85 : 0), G + (bent ? 6.8 : 7.44 + (i === 1 ? 0.8 : 0)), zp], 0.05, 'metal', { lod: 1, seg: 6, name: 'flag pole' });
+        if (!bent) k.box([fx + 0.6, G + 6.3 + (i === 1 ? 0.8 : 0), zp], [1.1, 0.75, 0.04], ['accent', 'trim', 'awning'][i], { lod: 1, solid: false, name: 'flag' });
       }
     } else {                                               // a street lamp in the planter
       k.place('street_kit', [pcx, G + 0.24, zp], { piece: 'lamp', city }, 90);   // its arm runs along the street, clear of the canopy

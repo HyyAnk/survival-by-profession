@@ -14,6 +14,7 @@ const WALL_ROTY = {
   right: -Math.PI * 0.5,
 };
 
+const OPPOSITE_SIDE = { back: "front", front: "back", left: "right", right: "left" };
 const WALL_OUT_DEG = {
   back: 180,
   front: 0,
@@ -170,6 +171,7 @@ function placeZones2D(rawZones, doors = []) {
       y0: z.y0 || 0,
       ...(z.plan ? { plan: true } : {}),
       ...(z.furnish === false ? { furnish: false } : {}),
+      ...(z.corridorSide ? { corridorSide: z.corridorSide } : {}),
       x0: r3(cx - w * 0.5),
       x1: r3(cx + w * 0.5),
       z0: r3(cz - d * 0.5),
@@ -722,13 +724,27 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
     }
   }
 
+  // a building plan: one slab under and over its whole floor (20 mm below the room floors, 50 mm over the ceilings:
+  // no coplanar faces), so the rooms this scene leaves out read as dark floor space past a cut wall
+  if (L.plan && Array.isArray(L.planBox)) {
+    const [bx0, bz0, bx1, bz1] = L.planBox;
+    const c = [r3((bx0 + bx1) / 2), r3((bz0 + bz1) / 2)], sz = [r3(bx1 - bx0 + WALL_T), r3(bz1 - bz0 + WALL_T)];
+    prefabs.push({ id: "plan_slab_floor", type: "floor_plane", pos: [c[0], -0.02, c[1]], size: sz, color: "#4a5153", cut: "keep" });
+    prefabs.push({ id: "plan_slab_ceil", type: "ceiling_plane", pos: [c[0], r3(WALL_H + 0.08), c[1]], size: sz, color: "#3c4446" });
+  }
+
   const placer = createSetPlacer({
     prefabs,
     zones,
     wallsByZone,
     // a plan room's walls are all real walls (shared or not, by which rooms this scene shows): fixtures may stand
     // against any of them — the door clearances keep doorways free — so a room is furnished the same in every scene
-    hasSharedWall: (zid, side) => (zones.get(zid)?.plan ? false : hasSharedWall(zid, side)),
+    // … except the corridor side: cameras cut through it, a tall cabinet there would fill the foreground
+    hasSharedWall: (zid, side) => {
+      const z = zones.get(zid);
+      if (!z?.plan || z.kind === "corridor") return hasSharedWall(zid, side);
+      return side === z.corridorSide;
+    },
     seed,
     city: atlasSite.cityId || "BEL",
     isBlackout,
@@ -1219,7 +1235,7 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
     levels: [{ id: 0, y: [-0.2, WALL_H + 0.6] }],
     rooms: Object.fromEntries(zList.map((z) => [
       z.id,
-      { level: 0, box: [[z.x0, z.y0, z.z0], [z.x1, z.y0 + z.h, z.z1]] },
+      { level: 0, box: [[z.x0, z.y0, z.z0], [z.x1, z.y0 + z.h, z.z1]], ...(z.corridorSide ? { corr: z.corridorSide, show: OPPOSITE_SIDE[z.corridorSide] } : {}) },
     ])),
     lighting,
     ...(L.outdoor

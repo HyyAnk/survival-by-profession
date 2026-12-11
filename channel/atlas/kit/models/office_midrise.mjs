@@ -83,6 +83,9 @@ const NEAR_WIN = 1150, MID_WIN = 190;                    // triangles the window
 
 export function build(k, p) {
   const { w, d, floors, corner, corner_l, open_r, open_l, city } = p, near = k.lod === 0, hw = w / 2, hd = d / 2;
+  const dmg = p.damage?.level ? Math.min(3, Math.max(0, p.damage.level | 0)) : 0;
+  const dSeed = p.damage?.seed ?? p.seed ?? 1;
+  const d01 = (s) => { let h = 0x811c9dc5 ^ dSeed; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0) / 4294967296; };
 
   // ---- 0. every seeded choice first, in a fixed order: the same building at every LOD ----
   const mix = CITY_MIX[city];
@@ -156,27 +159,40 @@ export function build(k, p) {
     const v = { front: true, ...o, box, x0: Math.min(sx * x0, sx * x1), x1: Math.max(sx * x0, sx * x1), z0, z1, f0, f1, rows: f1 - f0, slot };
     vols.push(v); return v;
   };
+  let collapseNotch = null;
+  const Vcrown = (x0, x1, z0, z1, f0, f1, slot, o = {}) => {
+    const rw = x1 - x0, rd = z1 - z0;
+    const ok = dmg >= 3 && (f1 - f0) >= 3 && rw >= 10 && rd >= 10 && ['parapet', 'cornice', 'fins', 'stepped gable', 'screen', 'floating slab', 'overhang'].includes(crown);
+    if (!ok) return V(x0, x1, z0, z1, f0, f1, slot, { roof: 'crown', top: true, ...o });
+    const cutW = Math.min(4.8, Math.max(3.2, Math.round(rw * 0.30 * 10) / 10));
+    const cutD = Math.min(4.4, Math.max(3.0, Math.round(rd * 0.28 * 10) / 10));
+    const main = V(x0, x1, z0, z1, f0, f1 - 1, slot, { ...o, roof: null, top: false, skip: [...(o.skip || []), '+y'] });
+    const sideV = V(x0, x1 - cutW, z0, z1, f1 - 1, f1, slot, { roof: 'rim parapet', top: true, name: 'top side', skip: o.skip });
+    const backV = V(x1 - cutW, x1, z0, z1 - cutD, f1 - 1, f1, slot, { roof: 'rim parapet', top: true, front: false, name: 'top back', skip: ['-x', ...(o.skip || [])] });
+    collapseNotch = { x0: x1 - cutW, x1, z0: z1 - cutD, z1, y0: Y(f1 - 1), main, sideV, backV, cutW, cutD };
+    return sideV;
+  };
   const podSlot = baseSlot.startsWith('wall') ? baseSlot : W_B;
   let roofMain, wingRows = 0;
   const tight = massing === 'tower' || drum ? 1 : 2;      // lod of the small crown pieces: the far budget is 90 triangles
   if (massing === 'block') {
     if ((style === 'stone' || style === 'loft') && e % 3 === 0 && U >= 5) {   // a two-storey base
       V(-hw, hw, -hd, hd, 0, 1, podSlot, { roof: null, skip: ['+y'] });
-      roofMain = V(-hw, hw, -hd, hd, 1, U, W_A, { roof: 'crown', top: true });
-    } else roofMain = V(-hw, hw, -hd, hd, 0, U, W_A, { roof: 'crown', top: true });
+      roofMain = Vcrown(-hw, hw, -hd, hd, 1, U, W_A);
+    } else roofMain = Vcrown(-hw, hw, -hd, hd, 0, U, W_A);
   } else if (massing === 'podium') {
     const pf = Math.max(1, Math.min(1 + (a % 3), U - 3)), zf = 2 + (b % 3), xs = 2 + (c % 2), xo = e % 2 ? xs : 0;
     V(-hw, hw, -hd, hd, 0, pf, podSlot, { roof: 'terrace', name: 'podium' });
-    roofMain = V(-hw + xo, hw - xs, -hd, hd - zf, pf, U, W_A, { roof: 'crown', top: true, name: 'tower' });
+    roofMain = Vcrown(-hw + xo, hw - xs, -hd, hd - zf, pf, U, W_A, { name: 'tower' });
   } else if (massing === 'stepped') {
     const n2 = U - 1, n1 = Math.max(1, U - 2 - (a % 2) - (U > 8 ? 1 : 0)), s = Math.min(1.6 + (b % 3) * 0.4, w / 9), so = e % 2 || style === 'deco' ? 1 : 0;
     V(-hw, hw, -hd, hd, 0, n1, W_A, { roof: 'terrace' });
     V(-hw + so * s, hw - s, -hd, hd - s, n1, n2, W_A, { roof: 'terrace' });
-    roofMain = V(-hw + so * 2 * s, hw - 2 * s, -hd, hd - 2 * s, n2, U, W_B, { roof: 'crown', top: true });
+    roofMain = Vcrown(-hw + so * 2 * s, hw - 2 * s, -hd, hd - 2 * s, n2, U, W_B);
   } else if (massing === 'wing') {
     const mw = Math.round(w * (0.56 + (a % 3) * 0.07)), wz = c % 2 ? 1.2 : 0;
     wingRows = Math.max(1, Math.min(U - 2, Math.round(U * [0.35, 0.5, 0.65][b % 3])));
-    roofMain = V(hw - mw, hw, -hd, hd, 0, U, W_A, { roof: 'crown', top: true });
+    roofMain = Vcrown(hw - mw, hw, -hd, hd, 0, U, W_A);
     V(-hw, hw - mw, -hd, hd - wz, 0, wingRows, W_B, { roof: 'rim', name: 'wing', skip: ['+x'], wing: true });
   } else if (massing === 'tower') {
     const ex = 1 + (c % 3), TS = style === 'brutal' ? W_A : W_B;   // the tower stands 1–3 floors above the roof
@@ -199,6 +215,23 @@ export function build(k, p) {
     roofMain = V(-hw, hw, -hd, hd - cz, pf, U, W_A, { roof: 'crown', top: true, front: [-cw / 2, cw / 2], name: 'bar' });
     V(-hw, -cw / 2, hd - cz, hd, pf, U - low, W_B, { roof: 'rim', top: true, skip: ['-z'] });
     V(cw / 2, hw, hd - cz, hd, pf, U, W_B, { roof: 'rim', top: true, skip: ['-z'] });
+  }
+  if (collapseNotch) {
+    const { x0, x1, z0, z1, y0, sideV, backV, cutW, cutD } = collapseNotch;
+    const scx = sx * ((x0 + x1) / 2), scz = (z0 + z1) / 2;
+    k.box([scx, y0 - 0.14, scz], [cutW - 0.08, 0.22, cutD - 0.08], 'concrete', { lod: 1, solid: false, name: 'collapsed slab' });
+    k.box([scx - sx * (cutW * 0.12), y0 + 0.08, scz - 0.1], [cutW * 0.52, 0.22, cutD * 0.44], 'wall_c', { lod: 1, solid: false, rotY: sx * 12, name: 'rubble block' });
+    k.panel(sideV.box, F('+x'), { x: (F('+x') === '+x' ? -1 : 1) * (sideV.box.size[2] / 2 - cutD / 2), y: 0.04, w: cutD - 0.16, h: FH - 0.12 }, 'soot', { proud: 0.03, flat: true, lod: 1 });
+    k.panel(backV.box, '+z', { x: 0, y: 0.04, w: cutW - 0.16, h: FH - 0.12 }, 'soot', { proud: 0.03, flat: true, lod: 1 });
+    const edgeX = sx * x0;
+    for (let i = 0; i < 4; i++) {
+      const rz = z1 - 0.35 - i * ((cutD - 0.7) / 3);
+      k.limb([edgeX - sx * 0.05, y0 + 0.12, rz], [edgeX + sx * (0.48 + (i % 2) * 0.22), y0 + 0.28 + (i % 3) * 0.12, rz], 0.025, 'metal_dark', { seg: 4, caps: false, lod: 1, name: 'exposed rebar' });
+    }
+    for (let i = 0; i < 3; i++) {
+      const rx = scx + (i - 1) * (cutW * 0.26);
+      k.limb([rx, y0 + 0.04, z0 + 0.05], [rx + (i - 1) * 0.1, y0 + 0.26, z0 + 0.55], 0.024, 'metal_dark', { seg: 4, caps: false, lod: 1, name: 'exposed rebar' });
+    }
   }
   if (drum) {                                            // the round corner: one cylinder from the pavement to above the roof
     const top = Y(U) + [1.2, FH, 2 * FH][b % 3], dx = sx * g1, dz = hd - R;
@@ -280,7 +313,10 @@ export function build(k, p) {
         pan(fr, 0, 0.2, fr.W - 0.3, H - 0.4, 'glass', 0.05, { flat: true });
         for (let r = 1; r < fr.rows; r++) pan(fr, 0, r * FH - 0.3, fr.W - 0.3, 0.6, 'glass_dark', 0.07, { flat: true });
       }
-      for (let i = fin ? 0 : 1; i <= (fin ? n : n - 1); i++) pan(fr, -fr.W / 2 + 0.1 + i * ((fr.W - 0.2) / n), 0.1, fin ? 0.14 : 0.07, H - 0.2, fin ? 'trim' : 'metal', fin ? 0.4 : 0.1, { lod: fin ? 1 : 0, flat: fin ? !near : true });
+      for (let i = fin ? 0 : 1; i <= (fin ? n : n - 1); i++) {
+        if (dmg >= 2 && d01(`fin:${i}:${H}`) < 0.20) continue;
+        pan(fr, -fr.W / 2 + 0.1 + i * ((fr.W - 0.2) / n), 0.1, fin ? 0.14 : 0.07, H - 0.2, fin ? 'trim' : 'metal', fin ? 0.4 : 0.1, { lod: fin ? 1 : 0, flat: fin ? !near : true });
+      }
     },
     loft(fr) {                                           // big factory windows with glazing bars between brick piers
       const S = { w: 2.2, h: 2.1, y0: 0.75, per: 3.6 }, H = fr.rows * FH, last = fr.rows - 1, arched = comp === 2 && fr.top && fr.rows > 1;
@@ -575,9 +611,10 @@ export function build(k, p) {
     }
     if (rb > ra) hang(box, face, x + 0.9, ra * FH + 0.3 - 1.9, 0.7, [0.45, 1.9, 0.06], 'metal_dark', { lod: 0, solid: false, skip: ['+y'], name: 'drop ladder' });
   }
-  if (escape === 'front' && (style === 'loft' || style === 'stone' || style === 'slab') && v0.box.size[0] >= 9) fireEscape(v0.box, '+z', -sx * (v0.box.size[0] / 2 - 2.4), 0, Math.min(v0.rows, 8));
-  else if (escape === 'side' && massing === 'wing' && U - wingRows >= 2) fireEscape(roofMain.box, F('-x'), 0, wingRows + 1, Math.min(U, wingRows + 8));
-  else if (escape === 'side' && massing === 'podium') fireEscape(roofMain.box, F('+x'), 0, 1, Math.min(roofMain.rows, 8));
+  const feMain = collapseNotch ? collapseNotch.main : roofMain;
+  if (escape === 'front' && (style === 'loft' || style === 'stone' || style === 'slab') && v0.box.size[0] >= 9 && !collapseNotch) fireEscape(v0.box, '+z', -sx * (v0.box.size[0] / 2 - 2.4), 0, Math.min(v0.rows, 8));
+  else if (escape === 'side' && massing === 'wing' && feMain.rows - wingRows >= 2) fireEscape(feMain.box, F('-x'), 0, wingRows + 1, Math.min(feMain.rows, wingRows + 8));
+  else if (escape === 'side' && massing === 'podium' && feMain.rows >= 2) fireEscape(feMain.box, F('+x'), 0, 1, Math.min(feMain.rows, 8));
   else if (escape === 'side' && (corner || open_r) && backVol && backVol.x1 > hw - 0.01) fireEscape(backVol.box, '+x', backVol.box.size[2] / 2 - 2.6, 0, Math.min(backVol.rows, 8));
   else if (escape === 'side' && (corner_l || open_l) && backVol && backVol.x0 < -hw + 0.01) fireEscape(backVol.box, '-x', -(backVol.box.size[2] / 2 - 2.6), 0, Math.min(backVol.rows, 8));
   else if (escape !== 'none' && backVol) fireEscape(backVol.box, '-z', -(backVol.box.size[0] / 2 - 2.6) * (loadX < 0 ? 1 : -1), 0, Math.min(backVol.rows, 8));
@@ -722,7 +759,7 @@ export function build(k, p) {
       k.box([ap[0], ap[1], ap[2]], [0.12, 1.6, 0.12], 'metal_dark', { lod: 0, solid: false, name: 'dish pole' });
       for (let i = 0; i < 2; i++) k.cyl([ap[0] + (i ? 0.7 : -0.6), ap[1] + 0.9 + i * 0.5, ap[2] + 0.2], 0.1, 0.4, 'metal', { rTop: 0.55 - i * 0.15, lod: 0, seg: 8, name: 'dish' });
     }
-    if (billboard && PL.flat && W >= 9) {                 // a blank hoarding on legs — never letters
+    if (billboard && PL.flat && W >= 9 && !collapseNotch) {                 // a blank hoarding on legs — never letters
       const bw = Math.min(7, W * 0.45), bxc = px(0) + sx * (0.9 + bw / 2), bz = PL.z1 - 0.5;
       for (const s of [-1, 0, 1]) k.box([bxc + s * (bw / 2 - 0.4), y, bz], [0.14, 1.2, 0.14], 'metal_dark', { lod: 0, solid: false, skip: ['-y', '+y'] });
       const frame = k.box([bxc, y + 1.2, bz], [bw, 2.5, 0.16], 'metal_dark', { lod: 1, solid: false, name: 'billboard' });

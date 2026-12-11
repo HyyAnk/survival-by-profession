@@ -65,8 +65,7 @@ You put your shoulder to the bars.
 - Frontmatter mỗi nhân vật có `id` + `voice: { sex, age, tone }` (vd `{ sex: F, age: 30, tone: "dry, calm" }`).
 - Thêm `(to <id>)` khi cần biết nói với ai → máy quay tự chọn hai người / qua vai (OTS), nhân vật quay mặt đúng.
 - Câu thoại ≤ 12 từ (đã có trong B2), bỏ "she said" (luật chủ kênh 28/11 đã yêu cầu).
-- H3/pipeline nhận được: `direction.json` sinh tự động, khẩu hình theo đúng người nói, máy quay khung người nói,
-  phụ đề Shorts biết ai nói. Đây là việc chủ kênh nêu ví dụ đầu tiên và tiết kiệm nhiều nhất.
+- H3/pipeline nhận được: `direction.json` sinh tự động, khẩu hình theo đúng người nói, máy quay khung người nói. Đây là việc chủ kênh nêu ví dụ đầu tiên và tiết kiệm nhiều nhất.
 
 ### Đ2. Nơi chốn lấy từ World Atlas — viết trên bản đồ thật
 

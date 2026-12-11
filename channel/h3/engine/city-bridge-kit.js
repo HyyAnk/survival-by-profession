@@ -17,13 +17,17 @@
 // atlas feature id → the model's named identity (docs/bridges.md §6)
 export const NAMED_ID = { "F-baybridge": "bay", "F-eastchannel": "east_channel", "F-narrows": "narrows", "F-causeway": "causeway", "F-r1river": "greywater", "F-irvbridge": "ironvale" };
 const ROAD = { lane: "lane", local: "local", drive: "drive", arterial: "arterial", freeway: "freeway" };
+const KIT_ROADS = { lane: [6, 1.5], local: [7, 3.0], drive: [12, 3.0], arterial: [13, 3.5], freeway: [24, 3.5] };
 const DEPTH = 3;          // m: the model's water depth for a city crossing (the bed is hidden under the water)
 const GRADE = 0.045;      // graded viaduct units and the ramps to land
 const RAMP_MAX = 10;      // m: the tallest single ramp (bridge_kit `rise`)
+const CHAIN_UNIT_MAX = 240;   // m: max length of one unit in a graded-unit chain
+const CHAIN_TURN_MAX = 0.28;  // rad (~16°): max bend at one joint before chamfering
+const CHAIN_DEV_MAX = 2.2;    // m: polyline simplification tolerance along curved crossings
 
 export function createBridgeKit({ kit, heightAt, waterAt, hash = (t) => 7, colliderReach = 3000 }) {
   const { mod, buildModel } = kit, fit = mod.meta.fit || ((p) => p), D0 = mod.meta.defaults || {};
-  const place = [], colliders = [], stretches = [], spots = [], walks = [], stats = { pieces: 0, runs: 0, named: 0, kinds: {} };
+  const place = [], colliders = [], stretches = [], spots = [], walks = [], wedges = {}, stats = { pieces: 0, runs: 0, chains: 0, named: 0, kinds: {} };
   const CELL = 25, grid = new Map(), halves = {};
   const cellKey = (i, j) => `${i},${j}`;
 
@@ -41,19 +45,86 @@ export function createBridgeKit({ kit, heightAt, waterAt, hash = (t) => 7, colli
     pc.dir = dir; pc.y0w = y0; pc.r = r;
     return pc;
   }
+  function addWalkQuad(name, pts, tag) {
+    const xs = pts.map((q) => q[0]), zs = pts.map((q) => q[2]);
+    const w = { name, pts, box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], tag };
+    walks.push(w);
+    for (let i = Math.floor(w.box[0] / CELL); i <= Math.floor(w.box[2] / CELL); i++) for (let j = Math.floor(w.box[1] / CELL); j <= Math.floor(w.box[3] / CELL); j++) {
+      const k = cellKey(i, j); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(w);
+    }
+  }
+  function pushTri(slot, A, B, C, nHint = null) {
+    const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2];
+    const vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+    const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+    if (cx * cx + cy * cy + cz * cz < 1e-12) return;
+    const arr = (wedges[slot] ||= []);
+    if (nHint && cx * nHint[0] + cy * nHint[1] + cz * nHint[2] < 0) arr.push(...A, ...C, ...B);
+    else arr.push(...A, ...B, ...C);
+  }
+  function pushQuad(slot, A, B, C, D, nHint = null) {
+    pushTri(slot, A, B, C, nHint);
+    pushTri(slot, A, C, D, nHint);
+  }
+  /** Fill the expansion-joint wedge between unit 1 end (E1, d1, y1) and unit 2 start (E2, d2, y2). */
+  function addWedge(E1, d1, y1, E2, d2, y2, road, dg = 2.2, tag = "wedge") {
+    const [cw, sw] = KIT_ROADS[road] || KIT_ROADS.local, a = cw / 2;
+    const bar = road === "arterial" || road === "freeway" ? 0.5 : 0;
+    const inner = a + bar, B = a + bar + sw, BF = B + 0.25;
+    const n1 = [-d1[1], d1[0]], n2 = [-d2[1], d2[0]];
+    const Q1 = (z, dy) => [E1[0] + n1[0] * z, y1 + dy, E1[1] + n1[1] * z];
+    const Q2 = (z, dy) => [E2[0] + n2[0] * z, y2 + dy, E2[1] + n2[1] * z];
+    const spanBox = (slot, z0, z1, dy0, dy1) => {
+      const A0 = Q1(z0, dy0), B0 = Q1(z1, dy0), C0 = Q2(z1, dy0), D0 = Q2(z0, dy0);
+      const A1 = Q1(z0, dy1), B1 = Q1(z1, dy1), C1 = Q2(z1, dy1), D1 = Q2(z0, dy1);
+      pushQuad(slot, A1, B1, C1, D1, [0, 1, 0]);
+      pushQuad(slot, A0, D0, C0, B0, [0, -1, 0]);
+      pushQuad(slot, A0, A1, D1, D0, [-n1[0], 0, -n1[1]]);
+      pushQuad(slot, B0, C0, C1, B1, [n1[0], 0, n1[1]]);
+    };
+    addWalkQuad("road", [Q1(-a, 0), Q1(a, 0), Q2(a, 0), Q2(-a, 0)], tag);
+    addWalkQuad("walk_l", [Q1(-BF, 0.13), Q1(-inner, 0.13), Q2(-inner, 0.13), Q2(-BF, 0.13)], tag);
+    addWalkQuad("walk_r", [Q1(inner, 0.13), Q1(BF, 0.13), Q2(BF, 0.13), Q2(inner, 0.13)], tag);
+    spanBox("asphalt", -a, a, -0.08, 0);
+    spanBox("concrete", -B, B, -0.33, -0.08);
+    if (dg > 0.5) {
+      const bt = Math.max(2, B - 2.2), bb = Math.max(1.5, bt - dg * 0.45);
+      const A0 = Q1(-bb, -0.33 - dg), B0 = Q1(bb, -0.33 - dg), C0 = Q2(bb, -0.33 - dg), D0 = Q2(-bb, -0.33 - dg);
+      const A1 = Q1(-bt, -0.33), B1 = Q1(bt, -0.33), C1 = Q2(bt, -0.33), D1 = Q2(-bt, -0.33);
+      pushQuad("concrete", A0, D0, C0, B0, [0, -1, 0]);
+      pushQuad("concrete", A0, A1, D1, D0, [-n1[0], 0, -n1[1]]);
+      pushQuad("concrete", B0, C0, C1, B1, [n1[0], 0, n1[1]]);
+    }
+    if (road === "freeway") spanBox("concrete", -0.25, 0.25, 0, 0.85);
+    for (const s of [-1, 1]) {
+      const zIn = s < 0 ? -inner : inner, zB = s < 0 ? -B : B, zF = s < 0 ? -BF : BF;
+      const [zLo, zHi] = zIn < zB ? [zIn, zB] : [zB, zIn];
+      const [fLo, fHi] = zB < zF ? [zB, zF] : [zF, zB];
+      spanBox("sidewalk", zLo, zHi, -0.08, 0.13);
+      spanBox("concrete", fLo, fHi, -0.33, 0.13);
+      if (bar === 0) {
+        const [k0, k1] = s < 0 ? [-(a + 0.25), -a] : [a, a + 0.25];
+        spanBox("concrete", k0, k1, -0.08, 0.13);
+      } else {
+        const [b0, b1] = s < 0 ? [-(a + 0.5), -a] : [a, a + 0.5];
+        spanBox("concrete", b0, b1, -0.08, 0.8);
+      }
+      // Railing top & low bar across the wedge + collider
+      const rz = s * B;
+      spanBox("metal_dark", rz - 0.035, rz + 0.035, 1.195, 1.265);
+      spanBox("metal_dark", rz - 0.025, rz + 0.025, 0.225, 0.275);
+      const p1 = Q1(rz, 0.13), p2 = Q2(rz, 0.13), rLen = Math.hypot(p2[0] - p1[0], p2[2] - p1[2]);
+      if (rLen > 0.2 && Math.hypot((p1[0] + p2[0]) / 2, (p1[2] + p2[2]) / 2) <= colliderReach) {
+        const rRot = Math.atan2(-(p2[2] - p1[2]), p2[0] - p1[0]);
+        colliders.push({ id: `bridge:${tag}:rail:${s > 0 ? "r" : "l"}:${colliders.length}`, model: "bridge_kit", kind: "railing", center: [+((p1[0] + p2[0]) / 2).toFixed(2), +((p1[2] + p2[2]) / 2).toFixed(2)], half: [rLen / 2, 0.15], rot: rRot, h: 1.15, y0: +Math.min(p1[1], p2[1]).toFixed(2) });
+      }
+    }
+  }
   function commit(pc) {
     const { r, p, dir } = pc, at = pc.at, y0 = pc.y0, rot = pc.rot, tag = pc.name;
     const W = (x, z) => [at[0] + x * dir[0] - z * dir[1], at[1] + x * dir[1] + z * dir[0]];   // model (x, z) → world (x, z)
     delete pc.r; place.push(pc); stats.pieces++; const kk = p.named ? `${p.named}` : p.kind; stats.kinds[kk] = (stats.kinds[kk] || 0) + 1;
-    for (const wk of r.walks) {
-      const pts = wk.pts.map((v) => { const [x, z] = W(v[0], v[2]); return [x, v[1] + y0, z]; });
-      const xs = pts.map((q) => q[0]), zs = pts.map((q) => q[2]);
-      const w = { name: wk.name, pts, box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], tag };
-      walks.push(w);
-      for (let i = Math.floor(w.box[0] / CELL); i <= Math.floor(w.box[2] / CELL); i++) for (let j = Math.floor(w.box[1] / CELL); j <= Math.floor(w.box[3] / CELL); j++) {
-        const k = cellKey(i, j); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(w);
-      }
-    }
+    for (const wk of r.walks) addWalkQuad(wk.name, wk.pts.map((v) => { const [x, z] = W(v[0], v[2]); return [x, v[1] + y0, z]; }), tag);
     const far = Math.hypot(at[0], at[1]) - (pc.len || p.w) / 2 > colliderReach;   // nobody walks or films kilometres out: no colliders there
     if (!far) for (const c of r.colliders || []) {   // city.js collider: { center [x, z], half [hx, hz], rot (rad), h, y0 }
       const [cx, cz] = W(c.center[0], c.center[2]);
@@ -112,16 +183,188 @@ export function createBridgeKit({ kit, heightAt, waterAt, hash = (t) => 7, colli
     return { end: p, units: out };
   }
 
-  // ---- a city road crossing (city-ground `runs`): one straight bridge + a ramp at each end when it fits. The axis is the
-  // chord between two points ON the road line just past the structure's ends (so the road meets the bridge on its own line
-  // even where it bends over the water); inside the stretch the road follows the axis (stretch.line).
+  // ---- polyline helpers for graded-unit chains ----
+  function simplifyPoly(pts, tol) {
+    if (pts.length < 3) return pts.slice();
+    const segDist = (p, a, b) => {
+      const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L2));
+      return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t);
+    };
+    const keep = new Uint8Array(pts.length);
+    keep[0] = keep[pts.length - 1] = 1;
+    const stack = [[0, pts.length - 1]];
+    while (stack.length) {
+      const [a, b] = stack.pop();
+      let mi = -1, md = tol;
+      for (let i = a + 1; i < b; i++) { const d = segDist(pts[i], pts[a], pts[b]); if (d > md) { md = d; mi = i; } }
+      if (mi >= 0) { keep[mi] = 1; stack.push([a, mi], [mi, b]); }
+    }
+    return pts.filter((_, i) => keep[i]);
+  }
+  function subdivideChain(pts, maxLen, minLen, maxTurn) {
+    let cur = simplifyPoly(pts, CHAIN_DEV_MAX);
+    // Drop micro-segments that would squeeze adjacent joints
+    for (let pass = 0; pass < 3; pass++) {
+      const next = [cur[0]];
+      for (let i = 1; i < cur.length - 1; i++) {
+        if (Math.hypot(cur[i][0] - next[next.length - 1][0], cur[i][1] - next[next.length - 1][1]) >= minLen) next.push(cur[i]);
+      }
+      if (Math.hypot(cur.at(-1)[0] - next.at(-1)[0], cur.at(-1)[1] - next.at(-1)[1]) < minLen && next.length > 1) next.pop();
+      next.push(cur.at(-1));
+      cur = next;
+    }
+    // Chamfer sharp corners so joint miter angles stay modest
+    const cham = [cur[0]];
+    for (let i = 1; i < cur.length - 1; i++) {
+      const a = cham.at(-1), b = cur[i], c = cur[i + 1];
+      const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
+      const d1 = [(b[0] - a[0]) / (l1 || 1), (b[1] - a[1]) / (l1 || 1)], d2 = [(c[0] - b[0]) / (l2 || 1), (c[1] - b[1]) / (l2 || 1)];
+      const ang = Math.acos(Math.max(-1, Math.min(1, d1[0] * d2[0] + d1[1] * d2[1])));
+      if (ang > maxTurn && l1 > minLen * 1.6 && l2 > minLen * 1.6) {
+        const cut = Math.min(26, l1 * 0.3, l2 * 0.3);
+        cham.push([b[0] - d1[0] * cut, b[1] - d1[1] * cut], [b[0] + d2[0] * cut, b[1] + d2[1] * cut]);
+      } else cham.push(b);
+    }
+    cham.push(cur.at(-1));
+    // Subdivide any chord > maxLen
+    const out = [cham[0]];
+    for (let i = 0; i < cham.length - 1; i++) {
+      const a = cham[i], b = cham[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const n = Math.max(1, Math.ceil(l / maxLen));
+      for (let k = 1; k <= n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+    }
+    return out;
+  }
+
+  // ---- a city road crossing (city-ground `runs`): straight single bridge when ≤ 400 m & dev ≤ 30 m, else a graded-unit chain ----
+  function claimChain(run, arc, atArc, { tieA = null, tieB = null } = {}) {
+    const no = (why) => { run.kitWhy = why; return false; };
+    const { S, i, j, r } = run, road = ROAD[r.cls] || "local", seed = hash(r.id) % 1000, lvl = run.lvl;
+    const [cw, sw] = KIT_ROADS[road] || KIT_ROADS.local;
+    const bar = road === "arterial" || road === "freeway" ? 0.5 : 0;
+    const BF = cw / 2 + bar + sw + 0.25;
+    const arc0 = tieA != null ? 0 : Math.max(0, arc[i] - 55);
+    const arc1 = tieB != null ? arc.at(-1) : Math.min(arc.at(-1), arc[j] + 55);
+    if (arc1 - arc0 < 24) return no("short chain");
+    const dense = [];
+    for (let s = arc0; s < arc1; s += 10) dense.push(atArc(s));
+    dense.push(atArc(arc1));
+    const P = subdivideChain(dense, CHAIN_UNIT_MAX, 36, CHAIN_TURN_MAX);
+    if (P.length < 2) return no("short chain");
+
+    const K = P.length - 1;
+    const segDir = [], segLen = [];
+    for (let k = 0; k < K; k++) {
+      const dx = P[k + 1][0] - P[k][0], dz = P[k + 1][1] - P[k][1], l = Math.hypot(dx, dz) || 1;
+      segDir.push([dx / l, dz / l]); segLen.push(l);
+    }
+    const pull = new Array(P.length).fill(0);
+    for (let k = 1; k < K; k++) {
+      const d1 = segDir[k - 1], d2 = segDir[k];
+      const dot = Math.max(-1, Math.min(1, d1[0] * d2[0] + d1[1] * d2[1]));
+      const ang = Math.acos(dot);
+      if (ang > 0.008) pull[k] = Math.min(segLen[k - 1] * 0.22, segLen[k] * 0.22, (BF + 0.18) * Math.tan(Math.min(0.45, ang / 2)));
+    }
+
+    // Target road heights at each chain vertex
+    const clear = road === "freeway" ? 12 : run.span > 400 ? 9 : 6.5;
+    const wetVert = P.map((q, k) => {
+      const w = waterAt(q[0], q[1]);
+      if (w && heightAt(q[0], q[1]) < w.level + 0.3) return true;
+      if (k > 0) { const m = [(P[k - 1][0] + q[0]) / 2, (P[k - 1][1] + q[1]) / 2]; const wm = waterAt(...m); if (wm && heightAt(...m) < wm.level + 0.3) return true; }
+      if (k < K) { const m = [(P[k + 1][0] + q[0]) / 2, (P[k + 1][1] + q[1]) / 2]; const wm = waterAt(...m); if (wm && heightAt(...m) < wm.level + 0.3) return true; }
+      return false;
+    });
+    const minReq = P.map((q, k) => {
+      const land = heightAt(q[0], q[1]), w = waterAt(q[0], q[1]);
+      const baseWet = w ? w.level : lvl;
+      return wetVert[k] ? Math.max(baseWet + clear, land + 2.8) : Math.max(land + 0.3, (k === 0 && tieA != null ? tieA : k === K && tieB != null ? tieB : 0));
+    });
+    const yV = minReq.slice();
+    if (tieA != null) yV[0] = tieA;
+    if (tieB != null) yV[K] = tieB;
+    // Smooth crest and keep grades within GRADE (4.5%)
+    for (let iter = 0; iter < 6; iter++) {
+      for (let k = 1; k <= K; k++) {
+        const maxD = GRADE * segLen[k - 1];
+        if (yV[k] < yV[k - 1] - maxD && !(k === K && tieB != null)) yV[k] = yV[k - 1] - maxD;
+        if (yV[k - 1] < yV[k] - maxD && !(k - 1 === 0 && tieA != null)) yV[k - 1] = yV[k] - maxD;
+      }
+      for (let k = 0; k <= K; k++) if (wetVert[k] || (k === 0 && tieA != null) || (k === K && tieB != null)) yV[k] = Math.max(yV[k], minReq[k]);
+    }
+
+    const units = [], tagBase = `${r.id}:ch:${Math.round(P[Math.floor(K / 2)][0])},${Math.round(P[Math.floor(K / 2)][1])}`;
+    for (let k = 0; k < K; k++) {
+      const d = segDir[k], L = segLen[k] - pull[k] - pull[k + 1];
+      if (L < 16) return no("short chain unit");
+      const A = [P[k][0] + d[0] * pull[k], P[k][1] + d[1] * pull[k]];
+      const B = [P[k + 1][0] - d[0] * pull[k + 1], P[k + 1][1] - d[1] * pull[k + 1]];
+      const mid = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+      const gr = Math.max(-GRADE, Math.min(GRADE, (yV[k + 1] - yV[k]) / segLen[k]));
+      const yA = yV[k] + gr * pull[k], yB = yV[k + 1] - gr * pull[k + 1], yMid = (yA + yB) / 2;
+      const wM = waterAt(mid[0], mid[1]), onLand = !wM || heightAt(mid[0], mid[1]) > wM.level + 0.3;
+      const y0 = onLand ? Math.min(heightAt(A[0], A[1]), heightAt(mid[0], mid[1]), heightAt(B[0], B[1])) - 0.2 : (wM?.level ?? lvl) - DEPTH;
+      const pc = make({ kind: "viaduct", road, w: +L.toFixed(2), deck: +(yMid - y0).toFixed(3), grade: +gr.toFixed(5), ground: onLand ? "land" : "water", depth: DEPTH, seed: seed + k }, mid, d, y0, `${tagBase}:u${k}`);
+      units.push({ pc, A, B, d, yA, yB, k });
+    }
+    for (const u of units) commit(u.pc);
+    for (let k = 1; k < K; k++) {
+      const u1 = units[k - 1], u2 = units[k];
+      if (pull[k] > 0.02) addWedge(u1.B, u1.d, u1.yB, u2.A, u2.d, u2.yA, road, 2.2, `${tagBase}:w${k}`);
+    }
+
+    // End grade-downs + ramps along the land approach (skip if tied directly to another deck)
+    const chainLine = [...P];
+    const endPieces = units.map((u) => u.pc);
+    for (const [isStart, tied, endPt, endY, endDir] of [
+      [true, tieA != null, P[0], yV[0], [-segDir[0][0], -segDir[0][1]]],
+      [false, tieB != null, P[K], yV[K], segDir[K - 1]],
+    ]) {
+      if (tied) continue;
+      let curPt = [endPt[0], endY, endPt[1]];
+      let dOut = endDir;
+      const landStart = heightAt(curPt[0], curPt[2]);
+      if (curPt[1] - landStart > RAMP_MAX - 0.5) {
+        const g = gradeDown(curPt, dOut, road, lvl, seed + (isStart ? 30 : 70), `${tagBase}:${isStart ? "gA" : "gB"}`);
+        for (const gp of g.units) {
+          endPieces.push(gp);
+          const gEnd = [gp.at[0] + gp.dir[0] * (gp.len / 2), gp.at[1] + gp.dir[1] * (gp.len / 2)];
+          if (isStart) chainLine.unshift(gEnd); else chainLine.push(gEnd);
+        }
+        curPt = g.end;
+      }
+      const rp = ramp(curPt, [-dOut[0], -dOut[1]], road, seed + (isStart ? 11 : 13), `${tagBase}:ramp${isStart ? "A" : "B"}`, make);
+      if (rp) {
+        commit(rp); endPieces.push(rp);
+        const foot = [curPt[0] + dOut[0] * rp.len, curPt[2] + dOut[1] * rp.len];
+        if (isStart) chainLine.unshift(foot); else chainLine.push(foot);
+      }
+    }
+
+    const k0 = S.findIndex((_, k) => arc[k] >= arc0 - 0.5);
+    const k1 = S.length - 1 - [...S].reverse().findIndex((_, kr) => arc[S.length - 1 - kr] <= arc1 + 0.5);
+    for (let k = Math.max(0, k0); k <= Math.max(0, k1); k++) run.y[k] = walkAt(S[k][0], S[k][1]);
+    const mainHalf = units[0].pc.half;
+    const midUnit = units[Math.floor(units.length / 2)];
+    stretches.push({ road: r.id, from: chainLine[0], to: chainLine.at(-1), line: chainLine, t0: +arc0.toFixed(2), t1: +arc1.toFixed(2), half: mainHalf, dev: 0, surfaceAt: (x, z) => walkAt(x, z) });
+    spots.push({ name: r.name || r.id, kind: "viaduct", at: midUnit.pc.at, y: midUnit.pc.roadY(0), t: midUnit.d, len: Math.round(run.span), kit: true, half: mainHalf, deck: Math.round(arc1 - arc0) });
+    run.kit = { lo: chainLine[0], hi: chainLine.at(-1), k0: Math.max(0, k0), k1: Math.max(0, k1), pieces: endPieces.length, kind: "viaduct", chain: true };
+    stats.runs++;
+    stats.chains++;
+    return true;
+  }
+
   function claimRun(run) {
     const no = (why) => { run.kitWhy = why; return false; };
     if (run.nb) return no("named");   // a road on a named bridge: carried by placeNamed
     const { S, i, j, r } = run;
-    if (i <= 0 || j >= S.length - 1) return no("dead end");   // the road ends in the water (a dead end at a quay): not a crossing
+    const tieA = i <= 0 ? walkAt(S[0][0], S[0][1]) : null;
+    const tieB = j >= S.length - 1 ? walkAt(S[S.length - 1][0], S[S.length - 1][1]) : null;
+    if ((i <= 0 && tieA == null) || (j >= S.length - 1 && tieB == null)) return no("dead end");   // the road ends in the water (a dead end at a quay): not a crossing
     const arc = [0]; for (let k = 1; k < S.length; k++) arc.push(arc[k - 1] + Math.hypot(S[k][0] - S[k - 1][0], S[k][1] - S[k - 1][1]));
     const atArc = (t) => { t = Math.max(0, Math.min(arc[arc.length - 1], t)); let k = 1; while (k < arc.length - 1 && arc[k] < t) k++; const u = (t - arc[k - 1]) / ((arc[k] - arc[k - 1]) || 1); return [S[k - 1][0] + (S[k][0] - S[k - 1][0]) * u, S[k - 1][1] + (S[k][1] - S[k - 1][1]) * u]; };
+    if (tieA != null || tieB != null || run.span > 400) return claimChain(run, arc, atArc, { tieA, tieB });
     const road = ROAD[r.cls] || "local", seed = hash(r.id) % 1000, lvl = run.lvl;
     let mA = 40, mB = 40, best = null;
     for (let it = 0; it < 4; it++) {
@@ -133,7 +376,7 @@ export function createBridgeKit({ kit, heightAt, waterAt, hash = (t) => 7, colli
       for (let t = 0; t <= L; t += 2) { const x = QA[0] + dir[0] * t, z = QA[1] + dir[1] * t, w = waterAt(x, z); if (w && heightAt(x, z) < w.level - 0.2) { if (t0 == null) t0 = t; t1 = t; } }
       if (t0 == null) return no("no water on the axis");
       const span = t1 - t0 + 6;
-      if (span > 400) return no("over 400 m");   // a long crossing: city-ground keeps its own deck (graded unit chains: not yet)
+      if (span > 400) return claimChain(run, arc, atArc);
       const kind = span <= 40 ? "girder" : span <= 200 ? (run.kind === "truss" || run.kind === "arch" ? run.kind : seed % 3 ? "arch" : "truss") : "truss";
       const w = kind === "girder" ? Math.ceil(span + 24) : Math.min(kind === "truss" ? 440 : 300, Math.ceil(span + 40));
       const sh = (t) => heightAt(QA[0] + dir[0] * t, QA[1] + dir[1] * t);
@@ -151,14 +394,14 @@ export function createBridgeKit({ kit, heightAt, waterAt, hash = (t) => 7, colli
       best = { QA, dir, L, pieces, lo, hi, kind, span, c, main };
       if (Math.abs(lo) < 1.5 && Math.abs(hi - L) < 1.5) break;
       mA -= lo; mB += hi - L;   // move the axis ends onto the road line at the structure's ends
-      if (mA < 0 || mB < 0) return no("axis ends");
+      if (mA < 0 || mB < 0) return claimChain(run, arc, atArc);
     }
     const { QA, dir, pieces, lo, hi, kind, span, c, main } = best;
     const from = [QA[0] + dir[0] * lo, QA[1] + dir[1] * lo], to = [QA[0] + dir[0] * hi, QA[1] + dir[1] * hi];
-    // the road line must stay near the axis (a bend of a few degrees): else the road would leave the deck by too much
+    // the road line must stay near the axis (a bend of a few degrees): else switch to a graded-unit chain
     const k0 = S.findIndex((_, k) => arc[k] >= arc[i] - mA - 0.5), k1 = S.length - 1 - [...S].reverse().findIndex((_, kr) => arc[S.length - 1 - kr] <= arc[j] + mB + 0.5);
     let dev = 0; for (let k = k0; k <= k1; k++) dev = Math.max(dev, Math.abs((S[k][0] - QA[0]) * dir[1] - (S[k][1] - QA[1]) * dir[0]));
-    if (dev > 30) return no("bend");
+    if (dev > 30) return claimChain(run, arc, atArc);
     for (const pc of pieces) commit(pc);
     // the road's own stations inside the stretch: the axis road height where the station is on the carriageway, else none
     for (let k = k0; k <= k1; k++) {
@@ -234,10 +477,13 @@ export function createBridgeKit({ kit, heightAt, waterAt, hash = (t) => 7, colli
       if (!pc.len) { pc.p = { ...pc.p, marks: false }; continue; }
       const px = -pc.dir[1], pz = pc.dir[0];
       const covered = stretches.some((st) => {
-        const L = Math.hypot(st.to[0] - st.from[0], st.to[1] - st.from[1]), m = Math.max(1, Math.ceil(L / 4));
-        for (let i = 0; i <= m; i++) {
-          const x = st.from[0] + ((st.to[0] - st.from[0]) * i) / m - pc.at[0], z = st.from[1] + ((st.to[1] - st.from[1]) * i) / m - pc.at[1];
-          if (Math.abs(x * pc.dir[0] + z * pc.dir[1]) <= pc.len / 2 + 2 && Math.abs(x * px + z * pz) <= pc.half + 3) return true;
+        const pts = st.line?.length >= 2 ? st.line : [st.from, st.to];
+        for (let seg = 0; seg < pts.length - 1; seg++) {
+          const a = pts[seg], b = pts[seg + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.ceil(L / 4));
+          for (let i = 0; i <= m; i++) {
+            const x = a[0] + ((b[0] - a[0]) * i) / m - pc.at[0], z = a[1] + ((b[1] - a[1]) * i) / m - pc.at[1];
+            if (Math.abs(x * pc.dir[0] + z * pc.dir[1]) <= pc.len / 2 + 2 && Math.abs(x * px + z * pz) <= pc.half + 3) return true;
+          }
         }
         return false;
       });
@@ -245,5 +491,5 @@ export function createBridgeKit({ kit, heightAt, waterAt, hash = (t) => 7, colli
     }
     stats.marked = n;
   }
-  return { claimRun, placeNamed, finishMarks, walkAt, halfOf: (id) => halves[id] ?? 6, place, colliders, stretches, spots, stats };
+  return { claimRun, placeNamed, finishMarks, walkAt, halfOf: (id) => halves[id] ?? 6, place, wedges, colliders, stretches, spots, stats };
 }

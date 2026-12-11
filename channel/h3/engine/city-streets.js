@@ -168,7 +168,7 @@ function unbakeStreets(S) {
   return { C: unpack(S.C), P: unpack(S.P), polyBox };
 }
 
-export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, bridges = [], onDeck = () => false, disaster = null }) {
+export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, bridges = [], tunnels = [], onDeck = () => false, disaster = null }) {
   const group = new THREE.Group(); group.name = "streets";
   const stats = { tris: 0, junctions: 0, crossings: 0, bays: 0, ms: 0 };
   const decay = disaster?.decay || 0, blackout = disaster?.blackout || false;
@@ -239,7 +239,45 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
       for (const p of A) if (Math.abs(ringArea(p[0])) > 4) { polyBox.set(p, FAR); P.push(p); stats.apron = (stats.apron || 0) + 1; }
     }
   }
+  // ---------- 1c. tunnels (city-tunnels.js stretches { road, from, to, line, half }): remove surface carriageway /
+  // pavement over the covered bore so roads never drape across mountain peaks above a tunnel ----------
+  let inTunnel = () => false;
+  const TUN = [];
+  if (tunnels?.length) {
+    const tZone = [];
+    for (const st of tunnels) {
+      if (!st.line || st.line.length < 2) continue;
+      const hw = st.half || 8;
+      tZone.push([ribbon(st.line, hw + 4).slice(0, -1)]);
+      for (const r of roads) {
+        if (st.road && r.id !== st.road && !String(r.id).startsWith(`${st.road}#`)) continue;
+        const L = cumLen(r.line), a = nearestOn(r.line, st.from), b = nearestOn(r.line, st.to);
+        if (a.d > 40 && b.d > 40) continue;
+        const sa = L[a.i] + a.u * (L[a.i + 1] - L[a.i]), sb = L[b.i] + b.u * (L[b.i + 1] - L[b.i]);
+        TUN.push({ r, s0: Math.min(sa, sb), s1: Math.max(sa, sb) });
+      }
+    }
+    if (tZone.length) {
+      const E = union(tZone), pts = E.flat(2);
+      if (pts.length) {
+        const eb = [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))];
+        const cutT = (MP) => {
+          const out = [];
+          for (const p of MP) {
+            const q = polyBox.get(p);
+            if (!q || q[0] > eb[2] || q[2] < eb[0] || q[1] > eb[3] || q[3] < eb[1]) { out.push(p); continue; }
+            let R; try { R = clip("difference", [p], E); } catch { out.push(p); continue; }
+            for (const np of R) { polyBox.set(np, q); out.push(np); }
+          }
+          return out;
+        };
+        C = cutT(C); P = cutT(P);
+        inTunnel = pipIndex(E);
+      }
+    }
+  }
   const inRoad = pipIndex(C), onWalk = pipIndex(P);
+  stats.tunnels = TUN.length;
   stats.msPoly = Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - t0);
   const onBoxEdge = (a, b, box) => (a[0] === b[0] && (a[0] === box[0] || a[0] === box[2])) || (a[1] === b[1] && (a[1] === box[1] || a[1] === box[3]));
 
@@ -282,9 +320,10 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
       for (const dir of [-1, 1]) if ((dir < 0 ? s : len - s) > box + 8) arms.push({ r, s, dir, box, j });
     }
   }
-  // bridges: no street markings / gullies / bays on the bridged stretch of the road, no crossing on a deck
+  // bridges & tunnels: no street markings / gullies / bays on bridged or underground stretches
   for (const b of BR) blocked.get(b.r)?.push([b.s0 - 1, b.s1 + 1]);
-  for (let i = arms.length - 1; i >= 0; i--) { const A = arms[i], F = frame(A.r.line, lengths.get(A.r), A.s + A.dir * (A.box + 2)); if (inBridge(F.p[0], F.p[1]) || onDeck(F.p[0], F.p[1])) arms.splice(i, 1); }   // no crossing / signal on any deck
+  for (const t of TUN) blocked.get(t.r)?.push([t.s0 - 1, t.s1 + 1]);
+  for (let i = arms.length - 1; i >= 0; i--) { const A = arms[i], F = frame(A.r.line, lengths.get(A.r), A.s + A.dir * (A.box + 2)); if (inBridge(F.p[0], F.p[1]) || inTunnel(F.p[0], F.p[1]) || onDeck(F.p[0], F.p[1])) arms.splice(i, 1); }   // no crossing / signal on any deck or underground bore
 
 
   // dropped kerbs: where a crossing meets the kerb the pavement ramps down to RAMP_LOW over RAMP_IN (flanks RAMP_FLANK)
@@ -407,14 +446,28 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
   };
   group.add(surf(C, () => 0, ASPH, worldUV(ASPH.tile)));
   group.add(surf(P, paveH, PAVE, roadUV(PAVE.tile), true));
-  for (const b of BR) {   // over the model's deck: a regular grid along the bridge axis (a 600 m sliver through earcut left holes)
-    const pos = [], uv = [], col = [], L = cumLen(b.line), len = L.at(-1), nu = Math.max(1, Math.ceil(len / 2)), nv = Math.max(2, Math.ceil((2 * b.half) / 2.2));
+  for (const b of BR) {   // over the model's deck: a regular grid along the bridge axis (exact miter stations at polyline bends)
+    const pos = [], uv = [], col = [], L = cumLen(b.line), len = L.at(-1), nv = Math.max(2, Math.ceil((2 * b.half) / 2.2));
     const tile = ASPH.tile, edge = Math.max(0.5, b.half - 0.2);
-    // the height is read 0.2 m inside the kerb: at ±half itself surfaceAt already falls through to the land below the deck
-    const at = (k, j) => { const sk = (len * k) / nu, F = frame(b.line, L, sk), Fi = frame(b.line, L, Math.max(0.3, Math.min(len - 0.3, sk))), o = -b.half + (2 * b.half * j) / nv, oi = Math.max(-edge, Math.min(edge, o));
+    const skSet = new Set([0, len]);
+    for (let s = 2; s < len; s += 2) skSet.add(+s.toFixed(3));
+    for (let i = 1; i < L.length - 1; i++) skSet.add(+L[i].toFixed(3));
+    const sks = [...skSet].sort((a, b2) => a - b2);
+    const frameAt = (sk) => {
+      let i = 0; while (i < L.length - 2 && L[i + 1] < sk) i++;
+      if (i > 0 && Math.abs(sk - L[i]) < 1e-2) {
+        const d1 = norm([b.line[i][0] - b.line[i - 1][0], b.line[i][1] - b.line[i - 1][1]]);
+        const d2 = norm([b.line[i + 1][0] - b.line[i][0], b.line[i + 1][1] - b.line[i][1]]);
+        const n1 = [-d1[1], d1[0]], n2 = [-d2[1], d2[0]];
+        const nm = norm([n1[0] + n2[0], n1[1] + n2[1]]), cosH = Math.max(0.65, nm[0] * n1[0] + nm[1] * n1[1]);
+        return { p: b.line[i], n: [nm[0] / cosH, nm[1] / cosH] };
+      }
+      return frame(b.line, L, sk);
+    };
+    const at = (k, j) => { const sk = sks[k], F = frameAt(sk), Fi = frame(b.line, L, Math.max(0.3, Math.min(len - 0.3, sk))), o = -b.half + (2 * b.half * j) / nv, oi = Math.max(-edge, Math.min(edge, o));
       const p = [F.p[0] + F.n[0] * o, F.p[1] + F.n[1] * o]; p.y = b.st.surfaceAt(Fi.p[0] + Fi.n[0] * oi, Fi.p[1] + Fi.n[1] * oi) + 0.02; return p; };
     const push = (p) => { pos.push(p[0], p.y, p[1]); uv.push(p[0] / tile, p[1] / tile); const t = tintAt(p[0], p[1]); col.push(t, t, t); };
-    for (let k = 0; k < nu; k++) for (let j = 0; j < nv; j++) {
+    for (let k = 0; k < sks.length - 1; k++) for (let j = 0; j < nv; j++) {
       const a = at(k, j), b2 = at(k + 1, j), c = at(k + 1, j + 1), d = at(k, j + 1);
       const up = (b2[0] - a[0]) * (d[1] - a[1]) - (b2[1] - a[1]) * (d[0] - a[0]) < 0;   // y-up: (b-a)×(d-a) must point up
       for (const p of up ? [a, b2, c, a, c, d] : [a, c, b2, a, d, c]) push(p);
@@ -751,8 +804,8 @@ const snapRing = (ring, q) => {
 };
 const snapMP = (MP, q) => MP.map((poly) => poly.map((r) => snapRing(r, q)).filter((r) => r.length >= 3)).filter((p) => p.length);
 function clip(op, ...geoms) {
-  for (const q of [0.01, 0.04, 0.1]) {
-    try { return pc[op](...geoms.map((g) => snapMP(g, q))); } catch (e) { if (q === 0.1) throw e; }
+  for (const q of [0.01, 0.04, 0.1, 0.25]) {
+    try { return pc[op](...geoms.map((g) => snapMP(g, q))); } catch (e) { if (q === 0.25) throw e; }
   }
 }
 function union(polys) {

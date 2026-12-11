@@ -28,7 +28,9 @@ Two axes, so a new cause reuses what exists:
 | Caught in a machine | the rollers of a press line (`sceneSpec.machines`) | the dead: through, out on the belt flat as paper · the living: pulled in and gone, the machine jams · `free`: torn loose (the dead leave the arm) | built 2026-12-10 (below) |
 | Cut in half | machete / sword / chainsaw, a wire, a blast door | the top half crawls on (the dead), the living die | built 2026-12-10 (below) |
 | Frozen | cold store, freezing night, liquid nitrogen | frost creeps up, it slows and locks, topples stiff · the dead shatter into ice, the living lie frozen | built 2026-12-10 (below) |
-| Rotting | the last days of 60 | weak, drops on its own | open (story clock) |
+
+**Never: Rotting** (owner 2026-12-11: "hệ thống không bao giờ có chuyện Rotting"). The dead never rot, weaken or drop on
+their own with the story clock (day 50–60 or any day) and never get a rotting look — never build, plan or list it.
 
 ## Crushed — pressed flat (built 2026-12-10)
 

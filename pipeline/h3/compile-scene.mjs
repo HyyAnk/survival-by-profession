@@ -994,7 +994,9 @@ async function compileStage(scene, idx, keepOnly = false) {
       count: cr.count,
       seed: 100 + stage.scene * 31 + ci * 17,
       rig: "d",
-      maxNear: 8,
+      // the 16 nearest dead are full figures (the engine's cap): a horde packed at the lens never shows the LOD1 dolls
+      // close up (owner 2026-12-11, gym doors: "zombie trông tạo hình rất lạ … không có mắt sáng")
+      maxNear: 16,
       lodDist: [9, 55],
       pace,
       fleeFire: true,
@@ -1319,7 +1321,9 @@ async function compileStage(scene, idx, keepOnly = false) {
   // --- camera: calm coverage, accents only on [BEAT] ---
   const FROMS = [0, -28, 24, -42, 36, 12, -16];
   let fromI = 0;
-  const nextFrom = () => FROMS[fromI++ % FROMS.length];
+  // a building plan says which side of the action the cameras stand on (building-plan.mjs camFrom); 0 = the +z side
+  const FROM0 = layout?.plan ? layout.camFrom || 0 : 0;
+  const nextFrom = () => FROMS[fromI++ % FROMS.length] + FROM0;
   // a fight shot keeps the camera on the set's side of its walls: the next angle of the round whose camera (≈ 6 m off the
   // subjects' middle) stands inside the set's x-range and in front of its back wall — never out behind a wall in the horde
   // (snapshot review 2026-12-10, s02: the doorway fight filmed from behind the crowd)
@@ -1328,7 +1332,7 @@ async function compileStage(scene, idx, keepOnly = false) {
     const ps = ids.map((id) => posAt(id, t)).filter(Boolean);
     const c = ps.length ? [ps.reduce((a, p) => a + p[0], 0) / ps.length, ps.reduce((a, p) => a + p[1], 0) / ps.length] : [0, 0];
     for (let k = 0; k < FROMS.length; k++) {
-      const f = FROMS[(fromI + k) % FROMS.length], az = (f * Math.PI) / 180, cx = c[0] + Math.sin(az) * 6, cz = c[1] + Math.cos(az) * 6;
+      const f = FROMS[(fromI + k) % FROMS.length] + FROM0, az = (f * Math.PI) / 180, cx = c[0] + Math.sin(az) * 6, cz = c[1] + Math.cos(az) * 6;
       if (cx >= ZB[0] + 0.3 && cx <= ZB[1] - 0.3 && cz >= ZB[2] + 0.3) { fromI += k + 1; return f; }
     }
     return nextFrom();
@@ -1447,7 +1451,7 @@ async function compileStage(scene, idx, keepOnly = false) {
     } else if (U.fight && U.i === U.fight.i0) {
       // a fight opens wide on everyone in it (the dead that will come through included)
       const ids = people.filter((p) => seenAt(p, U.a)).map((p) => p.id);
-      shot = { frame: { on: ids.length ? ids : ["you"], size: "wide", from: 0, angle: "high" }, lens: "wide", follow: "still" };
+      shot = { frame: { on: ids.length ? ids : ["you"], size: "wide", from: FROM0, angle: "high" }, lens: "wide", follow: "still" };
       key = `fight:${U.i}`;
     } else if (accentLines.has(U.i) && U.fight && (fightFocus.get(U.i) || []).length > 1) {
       // a fight beat: the shooter and what it shoots, together (no push-in on a pair)
@@ -1471,7 +1475,7 @@ async function compileStage(scene, idx, keepOnly = false) {
       key = `fl:${U.i}`;
       }
     } else if (u === 0 || (l.tags || []).includes("WIDE")) {
-      shot = { frame: { on: visibleIds, size: "wide", from: 0, angle: "high" }, lens: "wide", follow: "still" };
+      shot = { frame: { on: visibleIds, size: "wide", from: FROM0, angle: "high" }, lens: "wide", follow: "still" };
       key = "wide";
     } else if (l.dialogue && P.get(l.speaker)) {
       const sp = l.speaker, to = speech.find((x) => x.line === l.id)?.to;
@@ -1500,6 +1504,30 @@ async function compileStage(scene, idx, keepOnly = false) {
   for (let k = shotsCam.length - 1; k > 0; k--) if (shotsCam[k].t1 - shotsCam[k].t0 < 0.9) { shotsCam[k - 1].t1 = shotsCam[k].t1; shotsCam.splice(k, 1); }
   // doors the story plays on stay in every picture (round-3 review: a cutaway took the gym doors out with their wall)
   const doorIds = set.world.prefabs.filter((x) => x.type === "gym_double_doors").map((x) => x.id);
+  // a building plan's scene at a door ("the gym doors"): that door AND the wall it stands in are the picture — a camera
+  // on the corridor side keeps them, the dead behind it stay behind it (a camera that ends up behind that wall is still
+  // cut by the gate below: CAM_BLOCKED takes the wall out of keep, CAM_DOOR_FLOAT the door)
+  if (layout?.plan && layout.focusDoor) {
+    const d = set.world.prefabs.find((x) => x.id === layout.focusDoor);
+    const host = d && set.world.prefabs.find((x) => x.type === "wall_box" && (x.openings || []).length && x.size && x.pos
+      && Math.abs(x.pos[0] - d.pos[0]) <= x.size[0] / 2 + 0.3 && Math.abs(x.pos[2] - d.pos[2]) <= x.size[2] / 2 + 0.3
+      && Math.min(x.size[0], x.size[2]) < 0.6);
+    for (const id of [d?.id, host?.id]) if (id && !doorIds.includes(id)) doorIds.push(id);
+  }
+  // … and who is still in the room behind that door is not framed: the door is the picture, not the dead behind it
+  // (a camera told to show them cuts the wall away and the door with it — heroset pilot 2026-12-11, s02 gym doors)
+  const behindZ = layout?.plan && layout.focusDoor && layout.behind ? set.zones.get(layout.behind) : null;
+  if (behindZ) {
+    const inside = (id, t) => { const p = posAt(id, t); return p && p[0] > behindZ.x0 + 0.1 && p[0] < behindZ.x1 - 0.1 && p[1] > behindZ.z0 + 0.1 && p[1] < behindZ.z1 - 0.1; };
+    for (const sh of shotsCam) {
+      if (sh.frame?.vehicle) continue;
+      const out = (id) => [sh.t0, (sh.t0 + sh.t1) / 2, sh.t1].every((t) => inside(id, t));
+      const keepS = sh.subjects.filter((id) => !out(id));
+      if (!keepS.length || keepS.length === sh.subjects.length) continue;
+      sh.subjects = keepS;
+      for (const k of ["on", "ots", "two"]) if (Array.isArray(sh.frame[k])) sh.frame[k] = sh.frame[k].filter((id) => keepS.includes(id));
+    }
+  }
   const camShots = shotsCam.map(({ subjects, ...s }) => ({
     ...s,
     t0: r3(s.t0),

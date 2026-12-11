@@ -562,6 +562,9 @@ function applyBuildingDamage(k, parts, signs, damage, group) {
   let addedTris = 0;
   const canAdd = (n) => baseTris + addedTris + n <= budgetMax - 12;
 
+  const DEAD_GREENS = new Set(['flowers', 'shrubs', 'terrace grass', 'planter']);
+  const GLASS_MATS = new Set(['glass_shop', 'glass', 'glass_dark']);
+
   const faceCoords = (p) => {
     const { of, face } = p.on;
     const [cx, by, cz] = of.at, [bw, , bd] = of.size;
@@ -570,10 +573,99 @@ function applyBuildingDamage(k, parts, signs, damage, group) {
     const gw = face[1] === 'z' ? p.size[0] : p.size[2];
     const gh = p.size[1];
     const fw = face[1] === 'z' ? bw : bd;
-    return { of, face, ux, uy, gw, gh, fw };
+    const proud = face[1] === 'z' ? p.size[2] : p.size[0];
+    return { of, face, ux, uy, gw, gh, fw, proud };
   };
 
-  const tiltPart = (p, pivot, rxDeg, rzDeg) => {
+  // Track surface offsets of all parts (panels AND protruding boxes) per (of, face) so overlays never Z-fight (< 8 mm)
+  const faceRegs = new Map();
+  const regKey = (of, face) => {
+    const i = parts.indexOf(of);
+    return `${i >= 0 ? i : of.at.join(',')}:${face}`;
+  };
+  const registerRec = (of, face, x0, x1, y0, y1, proud, tag = 'part', part = null) => {
+    const key = regKey(of, face);
+    let list = faceRegs.get(key);
+    if (!list) faceRegs.set(key, list = []);
+    list.push({ x0, x1, y0, y1, proud, tag, part });
+  };
+  const boxes = parts.filter((b) => b.prim === 'box' && !b.rotY && !b.rotX && !b.rotZ && !b.on);
+  const facePlaneCoord = (of, face) => {
+    const [cx, , cz] = of.at, [bw, , bd] = of.size;
+    return face === '+z' ? cz + bd / 2 : face === '-z' ? cz - bd / 2 : face === '+x' ? cx + bw / 2 : cx - bw / 2;
+  };
+  for (const p of parts) {
+    if (p.on) {
+      const fc = faceCoords(p);
+      registerRec(fc.of, fc.face, fc.ux - fc.gw / 2, fc.ux + fc.gw / 2, fc.uy, fc.uy + fc.gh, fc.proud, GLASS_MATS.has(p.mat) ? 'glass' : 'trim', p);
+    } else if (p.prim === 'box' && !p.rotY && !p.rotX && !p.rotZ) {
+      for (const of of boxes) {
+        if (of === p) continue;
+        const [cx, by, cz] = of.at, [bw, bh, bd] = of.size;
+        const [px, py, pz] = p.at, [pw, ph, pd] = p.size;
+        if (py + ph <= by + 0.01 || py >= by + bh - 0.01) continue;
+        const y0 = py - by, y1 = y0 + ph;
+        for (const face of ['+z', '-z', '+x', '-x']) {
+          const wallCoord = facePlaneCoord(of, face);
+          const pOuter = face === '+z' ? pz + pd / 2 : face === '-z' ? -(pz - pd / 2) : face === '+x' ? px + pw / 2 : -(px - pw / 2);
+          const pr = pOuter - (face[0] === '+' ? wallCoord : -wallCoord);
+          if (pr <= 0.005 || pr > 0.65) continue;
+          const [uMin, uMax, fHalf] = face[1] === 'z'
+            ? [px - pw / 2 - cx, px + pw / 2 - cx, bw / 2]
+            : [pz - pd / 2 - cz, pz + pd / 2 - cz, bd / 2];
+          if (uMax < -fHalf || uMin > fHalf) continue;
+          const [x0, x1] = face === '+z' || face === '-x' ? [uMin, uMax] : [-uMax, -uMin];
+          registerRec(of, face, x0, x1, y0, y1, pr, 'box');
+        }
+      }
+    }
+  }
+  const clearProud = (of, face, x0, x1, y0, y1, minProud, ignoreGlass = true) => {
+    let best = minProud;
+    const list = faceRegs.get(regKey(of, face)) || [];
+    for (const r of list) {
+      if (ignoreGlass && r.tag === 'glass' && r.proud <= minProud - 0.010) continue;
+      if (Math.min(x1, r.x1) - Math.max(x0, r.x0) <= 0.01) continue;
+      if (Math.min(y1, r.y1) - Math.max(y0, r.y0) <= 0.01) continue;
+      if (r.proud + 0.014 > best) best = r.proud + 0.014;
+    }
+    // Also guard against same-plane boxes elsewhere in `parts`
+    const wallCoord = facePlaneCoord(of, face);
+    const [cx, by, cz] = of.at;
+    for (const b of boxes) {
+      if (b === of) continue;
+      const [bx, by2, bz] = b.at, [bw2, bh2, bd2] = b.size;
+      if (by2 + bh2 <= by + y0 + 0.01 || by2 >= by + y1 - 0.01) continue;
+      const bOuter = face === '+z' ? bz + bd2 / 2 : face === '-z' ? -(bz - bd2 / 2) : face === '+x' ? bx + bw2 / 2 : -(bx - bw2 / 2);
+      const pr = bOuter - (face[0] === '+' ? wallCoord : -wallCoord);
+      if (pr <= 0.005 || pr > 0.65) continue;
+      const [u0, u1] = face[1] === 'z'
+        ? [bx - bw2 / 2 - cx, bx + bw2 / 2 - cx]
+        : [bz - bd2 / 2 - cz, bz + bd2 / 2 - cz];
+      const [bu0, bu1] = face === '+z' || face === '-x' ? [u0, u1] : [-u1, -u0];
+      if (Math.min(x1, bu1) - Math.max(x0, bu0) <= 0.01) continue;
+      if (pr + 0.014 > best) best = pr + 0.014;
+    }
+    return R(best);
+  };
+  const hasOverlapTag = (of, face, x0, x1, y0, y1, tag) => {
+    const list = faceRegs.get(regKey(of, face)) || [];
+    return list.some((r) => r.tag === tag && Math.min(x1, r.x1) - Math.max(x0, r.x0) > 0.04 && Math.min(y1, r.y1) - Math.max(y0, r.y0) > 0.04);
+  };
+  const addOverlayShape = (of, face, pts, mat, proud, lod = 1, tag = 'dmg') => {
+    const us = pts.map((q) => q[0]), vs = pts.map((q) => q[1]);
+    const x0 = Math.min(...us), x1 = Math.max(...us), y0 = Math.min(...vs), y1 = Math.max(...vs);
+    if (x1 - x0 < 0.03 || y1 - y0 < 0.03) return null;
+    const pActual = Math.max(0.022, clearProud(of, face, x0, x1, y0, y1, proud, true));
+    // Below y = 2.4 m, footprint tolerance is 0.20 m: never stick out > 0.185 m from a wall
+    if (of.at[1] + y0 < 2.4 && pActual > 0.185) return null;
+    const s = k.shape(of, face, pts, mat, { proud: pActual, lod, flat: true });
+    registerRec(of, face, x0, x1, y0, y1, pActual, tag);
+    return s;
+  };
+
+  // Safe part tilt: preserves floor clearance (y >= 2.45 if projecting outside footprint, y >= 0.03 inside)
+  const tiltPart = (p, pivot, rxDeg, rzDeg, minSafeY = 2.45) => {
     const rx = (rxDeg * Math.PI) / 180, cx = Math.cos(rx), sx = Math.sin(rx);
     const rz = (rzDeg * Math.PI) / 180, cz = Math.cos(rz), sz = Math.sin(rz);
     const xform = (v, trans) => {
@@ -582,135 +674,290 @@ function applyBuildingDamage(k, parts, signs, damage, group) {
       if (rz) { const x1 = x * cz - y * sz, y1 = x * sz + y * cz; x = x1; y = y1; }
       return trans ? [R(x + pivot[0]), R(y + pivot[1]), R(z + pivot[2])] : [x, y, z];
     };
-    p.tris = p.tris.map((v) => xform(v, true));
+    const nextTris = p.tris.map((v) => xform(v, true));
+    let minY = Infinity;
+    for (const v of nextTris) if (v[1] < minY) minY = v[1];
+    if (minY < minSafeY) return false;
+    p.tris = nextTris;
     p.nrm = p.nrm.map((n) => (n ? xform(n, false) : null));
+    return true;
   };
+
+  // Add jagged glass shards + optional barricade / roller shutter to a broken window cell
+  const dressBrokenPane = (of, face, ux, uy, gw, gh, fw, baseProud, seedSalt, groundFloor, allowShutter) => {
+    const paneKey = `${seedSalt}:${ux.toFixed(1)}:${uy.toFixed(1)}`;
+    const rChoice = (s) => hash32(`${dSeed}:${paneKey}:${s}`) / 4294967296;
+    if (fcSafeCheck(of, face, ux, uy, gw, gh) === false) return;
+
+    // 1. Half-open / pried roller shutter on ground-floor shopfronts (Level 1+)
+    if (allowShutter && groundFloor && gh >= 1.5 && gw >= 1.3 && rChoice('shutter') < (level === 1 ? 0.30 : 0.38) && canAdd(10)) {
+      const pullFrac = 0.34 + rChoice('shf') * 0.34;
+      const shH = Math.max(0.55, gh * pullFrac);
+      const yTop = uy + gh;
+      const skew = (rChoice('shs') - 0.5) * 0.14;
+      const sx0 = Math.max(-fw / 2 + 0.06, ux - gw / 2 - 0.03);
+      const sx1 = Math.min(fw / 2 - 0.06, ux + gw / 2 + 0.03);
+      addOverlayShape(of, face, [[sx0, yTop - shH - skew], [sx1, yTop - shH + skew], [sx1, yTop], [sx0, yTop]], 'metal_dark', baseProud + 0.026, 1, 'shutter');
+      addedTris += 2;
+      if (k.lod === 0 && shH >= 0.7 && canAdd(6)) {
+        const slats = Math.min(3, Math.floor(shH / 0.28));
+        for (let si = 0; si < slats; si++) {
+          const sy = yTop - 0.22 - si * 0.26;
+          addOverlayShape(of, face, [[sx0 + 0.04, sy - skew * 0.5], [sx1 - 0.04, sy + skew * 0.5], [sx1 - 0.04, sy + 0.04 + skew * 0.5], [sx0 + 0.04, sy + 0.04 - skew * 0.5]], 'metal', baseProud + 0.044, 0, 'shutter_rib');
+          addedTris += 2;
+        }
+      }
+      // Visible jagged bottom glass shards below the half-open shutter
+      if (k.lod === 0 && canAdd(2)) {
+        const sw = Math.min(0.65, gw * 0.32), sh = Math.min(0.65, (gh - shH) * 0.55);
+        if (sh >= 0.18) {
+          addOverlayShape(of, face, [[sx0 + 0.04, uy], [sx0 + 0.04 + sw, uy], [sx0 + 0.04, uy + sh]], 'glass_clear', baseProud + 0.016, 0, 'shard');
+          addedTris += 1;
+        }
+      }
+      return;
+    }
+
+    // 2. Jagged glass shards along corners / sill (LOD0)
+    if (k.lod === 0 && gw >= 0.85 && gh >= 0.9 && canAdd(4)) {
+      const sw = Math.min(0.75, gw * 0.36), sh = Math.min(0.85, gh * 0.42);
+      const shardMat = rChoice('shm') < 0.65 ? 'glass_clear' : 'glass_shop';
+      addOverlayShape(of, face, [[ux - gw / 2, uy + gh], [ux - gw / 2, uy + gh - sh], [ux - gw / 2 + sw * 0.65, uy + gh - sh * 0.28], [ux - gw / 2 + sw, uy + gh]], shardMat, baseProud + 0.016, 0, 'shard');
+      addOverlayShape(of, face, [[ux + gw / 2, uy], [ux + gw / 2 - sw, uy], [ux + gw / 2 - sw * 0.52, uy + sh * 0.38], [ux + gw / 2, uy + sh]], shardMat, baseProud + 0.016, 0, 'shard');
+      addedTris += 4;
+    }
+
+    // 3. Varied barricades on ground-floor openings (planks | plywood | partial)
+    const barProb = level === 1 ? 0.44 : 0.62;
+    if (groundFloor && k.lod <= 1 && gw >= 0.85 && gh >= 1.0 && rChoice('bar') < barProb && canAdd(8)) {
+      const pw = Math.min(gw + 0.04, fw - Math.abs(ux) * 0.15 - 0.08);
+      if (pw <= 0.35) return;
+      const x0 = Math.max(-fw / 2 + 0.06, ux - pw / 2), x1 = Math.min(fw / 2 - 0.06, ux + pw / 2);
+      const stylePick = rChoice('bstyle');
+      if (stylePick < 0.32 && gh >= 1.3) {
+        // Crooked plywood sheet + timber batten
+        const yLo = uy + gh * (0.06 + rChoice('py0') * 0.12);
+        const yHi = uy + gh * (0.68 + rChoice('py1') * 0.20);
+        const sk = (rChoice('psk') - 0.5) * 0.08;
+        const pMat = rChoice('pmat') < 0.65 ? 'wood' : 'cardboard';
+        addOverlayShape(of, face, [[x0, yLo - sk], [x1, yLo + sk], [x1, yHi + sk], [x0, yHi - sk]], pMat, baseProud + 0.046, 1, 'plank');
+        addedTris += 2;
+        if (canAdd(2)) {
+          const by = (yLo + yHi) * 0.5;
+          addOverlayShape(of, face, [[x0, by - 0.07], [x1, by - 0.05], [x1, by + 0.09], [x0, by + 0.07]], 'wood_stock', baseProud + 0.064, 1, 'plank');
+          addedTris += 2;
+        }
+      } else {
+        // Hand-nailed wooden planks (either full or lower-only partial)
+        const partial = stylePick > 0.76;
+        const slots = partial ? [0.18, 0.42] : [0.22, 0.50, 0.76];
+        const ph = Math.min(0.16, gh * 0.15);
+        for (let bi = 0; bi < slots.length; bi++) {
+          if (!partial && bi === 2 && rChoice('b3') < 0.38) continue;
+          const py = uy + gh * slots[bi];
+          const tilt = (rChoice('bt' + bi) - 0.5) * 0.10;
+          const pMat = bi === 1 && rChoice('wmix') < 0.35 ? 'wood_light' : 'wood';
+          addOverlayShape(of, face, [[x0, py - tilt], [x1, py + tilt], [x1, py + ph + tilt], [x0, py + ph - tilt]], pMat, baseProud + 0.046, 1, 'plank');
+          addedTris += 2;
+        }
+        if (!partial && rChoice('barx') < 0.72 && canAdd(2)) {
+          const yLo = uy + gh * 0.14, yHi = uy + gh * 0.84;
+          addOverlayShape(of, face, [[x0, yLo], [x0 + 0.16, yLo], [x1, yHi], [x1 - 0.16, yHi]], 'wood', baseProud + 0.064, 1, 'plank');
+          addedTris += 2;
+        }
+      }
+    }
+  };
+  function fcSafeCheck(of, face, ux, uy, gw, gh) {
+    const fw = face[1] === 'z' ? of.size[0] : of.size[2];
+    return Math.abs(ux) + gw * 0.4 <= fw * 0.5 + 0.15 && uy >= -0.05 && uy + gh <= of.size[1] + 0.15;
+  }
 
   const snap = parts.slice();
   const scorchCandidates = [];
   let roofTarget = null;
+  const tiltedSignCenters = [];
 
   for (const p of snap) {
-    // 1. Broken glass & wood barricades (Level 1+)
-    if ((p.mat === 'glass_shop' || p.mat === 'glass' || p.mat === 'glass_dark') && p.on) {
-      const groundFloor = p.at[1] < 4.5;
-      const breakProb = groundFloor ? (level === 1 ? 0.60 : level === 2 ? 0.78 : 0.90) : (level === 1 ? 0.16 : level === 2 ? 0.34 : 0.54);
-      if (h01(p, 'brk') < breakProb) {
-        p.mat = 'screen_off';
-        const fc = faceCoords(p);
-        if (fc.face === '+z' || fc.face === '+x') scorchCandidates.push(fc);
-        // Jagged corner glass shards on large panes at LOD0
-        if (k.lod === 0 && p.prim === 'box' && fc.gw >= 1.1 && fc.gh >= 1.1 && canAdd(4)) {
-          const { of, face, ux, uy, gw, gh } = fc;
-          const sw = Math.min(0.65, gw * 0.34), sh = Math.min(0.75, gh * 0.38);
-          const shardMat = h01(p, 'shm') < 0.55 ? 'glass_shop' : 'glass_dark';
-          k.shape(of, face, [[ux - gw / 2, uy + gh], [ux - gw / 2, uy + gh - sh], [ux - gw / 2 + sw * 0.65, uy + gh - sh * 0.25], [ux - gw / 2 + sw, uy + gh]], shardMat, { proud: 0.074, lod: 0, flat: true });
-          k.shape(of, face, [[ux + gw / 2, uy], [ux + gw / 2 - sw, uy], [ux + gw / 2 - sw * 0.5, uy + sh * 0.35], [ux + gw / 2, uy + sh]], shardMat, { proud: 0.074, lod: 0, flat: true });
-          addedTris += 4;
+    // 0. Dead / dried-out planters & flower boxes on damaged buildings
+    if (DEAD_GREENS.has(p.name) && (p.mat === 'grass' || p.mat === 'blossom' || p.mat === 'leaf_a')) {
+      p.mat = p.name === 'flowers' ? 'soil' : 'trunk_dk';
+    }
+
+    // 1. Broken glass (handles small panes, arch windows, AND subdivides large curtain walls / ribbon strips)
+    if (GLASS_MATS.has(p.mat) && p.on) {
+      const fc = faceCoords(p);
+      const { of, face, ux, uy, gw, gh, fw, proud } = fc;
+      const isLargeSheet = (gw >= 3.8 || gh >= 5.0) && p.prim === 'box';
+
+      if (isLargeSheet) {
+        // Subdivide giant curtain-wall / ribbon glass panels into realistic blown-out bays + shards + soot sources
+        const cols = Math.max(2, Math.min(6, Math.round(gw / 2.6)));
+        const rows = Math.max(1, Math.min(6, Math.round(gh / 3.4)));
+        const cw = gw / cols, ch = gh / rows;
+        const groundSheet = of.at[1] + uy < 2.2;
+        const cellProb = groundSheet ? (level === 1 ? 0.55 : 0.72) : (level === 1 ? 0.18 : level === 2 ? 0.34 : 0.48);
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const cellHash = hash32(`${dSeed}:cell:${ux.toFixed(1)}:${uy.toFixed(1)}:${r}:${c}`) / 4294967296;
+            if (cellHash >= cellProb || !canAdd(4)) continue;
+            const cx = ux - gw / 2 + (c + 0.5) * cw;
+            const cy = uy + r * ch;
+            const padW = Math.min(0.14, cw * 0.08), padH = Math.min(0.14, ch * 0.08);
+            const bw = cw - padW * 2, bh = ch - padH * 2;
+            if (bw < 0.5 || bh < 0.5) continue;
+            addOverlayShape(of, face, [[cx - bw / 2, cy + padH], [cx + bw / 2, cy + padH], [cx + bw / 2, cy + padH + bh], [cx - bw / 2, cy + padH + bh]], 'screen_off', proud + 0.012, 1, 'broken_bay');
+            addedTris += 2;
+            const isGroundCell = of.at[1] + cy + padH < 3.6;
+            dressBrokenPane(of, face, cx, cy + padH, bw, bh, fw, proud + 0.012, `c${r}_${c}`, isGroundCell, isGroundCell && !groundSheet ? false : isGroundCell);
+            if (face === '+z' || face === '+x' || face === '-x') {
+              scorchCandidates.push({ of, face, ux: cx, uy: cy + padH, gw: bw, gh: bh, fw, proud: proud + 0.012 });
+            }
+          }
         }
-        // Hand-nailed wooden barricade planks on ground-floor openings (proud >= 0.116 clears 0.10 mullions)
-        const barProb = level === 1 ? 0.42 : 0.64;
-        if (groundFloor && p.prim === 'box' && k.lod <= 1 && fc.gw >= 0.85 && fc.gh >= 1.0 && h01(p, 'bar') < barProb && canAdd(8)) {
-          const { of, face, ux, uy, gw, gh } = fc;
-          const pw = Math.min(gw + 0.16, fc.fw - Math.abs(ux) * 0.2 - 0.08);
-          if (pw > 0.3) {
-            const x0 = ux - pw / 2, x1 = ux + pw / 2;
-            const planks = [0.24, 0.50, 0.74];
-            for (let bi = 0; bi < planks.length; bi++) {
-              if (bi === 2 && h01(p, 'b3') < 0.45) continue;
-              const py = uy + gh * planks[bi], ph = 0.17, tilt = (h01(p, 'bt' + bi) - 0.5) * 0.18;
-              k.shape(of, face, [[x0, py - tilt], [x1, py + tilt], [x1, py + ph + tilt], [x0, py + ph - tilt]], 'wood', { proud: 0.116, lod: 1, flat: true });
-              addedTris += 2;
-            }
-            if (h01(p, 'barx') < 0.78 && canAdd(2)) {
-              const yLo = uy + gh * 0.14, yHi = uy + gh * 0.82;
-              k.shape(of, face, [[x0, yLo], [x0 + 0.18, yLo], [x1, yHi], [x1 - 0.18, yHi]], 'wood', { proud: 0.132, lod: 1, flat: true });
-              addedTris += 2;
-            }
+      } else {
+        const groundFloor = of.at[1] + uy < 3.8;
+        const breakProb = groundFloor ? (level === 1 ? 0.62 : level === 2 ? 0.80 : 0.90) : (level === 1 ? 0.20 : level === 2 ? 0.38 : 0.56);
+        if (h01(p, 'brk') < breakProb) {
+          p.mat = 'screen_off';
+          if (face === '+z' || face === '+x' || face === '-x') scorchCandidates.push(fc);
+          if (p.prim === 'box') {
+            dressBrokenPane(of, face, ux, uy, gw, gh, fw, proud, 'w', groundFloor, p.mat === 'screen_off' && groundFloor && gh >= 1.5);
+          } else if (k.lod === 0 && gw >= 0.7 && gh >= 0.9 && canAdd(2)) {
+            // Arch / disc window: crisp lower corner glass shard
+            const sw = Math.min(0.45, gw * 0.36), sh = Math.min(0.55, gh * 0.32);
+            addOverlayShape(of, face, [[ux - gw * 0.36, uy + 0.04], [ux - gw * 0.36 + sw, uy + 0.04], [ux - gw * 0.36, uy + 0.04 + sh]], 'glass_clear', proud + 0.016, 0, 'shard');
+            addedTris += 1;
           }
         }
       }
     }
 
     // 2. Doors barricaded or kicked open (Level 1+)
-    if (p.kind === 'door' && p.on) {
+    if ((p.kind === 'door' || p.mat === 'door') && p.on) {
       const rDoor = h01(p, 'door');
-      if (rDoor < 0.18 + level * 0.06) {
+      if (rDoor < 0.22 + level * 0.06) {
         p.mat = 'screen_off';   // kicked open / dark doorway
-      } else if (rDoor < 0.55 + level * 0.12 && k.lod <= 1 && canAdd(6)) {
-        const { of, face, ux, uy, gw, gh } = faceCoords(p);
-        const x0 = ux - gw * 0.55, x1 = ux + gw * 0.55;
-        k.shape(of, face, [[x0, uy + gh * 0.34], [x1, uy + gh * 0.34], [x1, uy + gh * 0.43], [x0, uy + gh * 0.43]], 'wood', { proud: 0.116, lod: 1, flat: true });
-        k.shape(of, face, [[x0, uy + gh * 0.62], [x1, uy + gh * 0.62], [x1, uy + gh * 0.71], [x0, uy + gh * 0.71]], 'wood', { proud: 0.116, lod: 1, flat: true });
-        k.shape(of, face, [[x0, uy + gh * 0.20], [x0 + 0.15, uy + gh * 0.20], [x1, uy + gh * 0.80], [x1 - 0.15, uy + gh * 0.80]], 'wood', { proud: 0.132, lod: 1, flat: true });
-        addedTris += 6;
+      } else if (rDoor < 0.62 + level * 0.12 && k.lod <= 1 && canAdd(6)) {
+        const { of, face, ux, uy, gw, gh, fw, proud } = faceCoords(p);
+        const x0 = Math.max(-fw / 2 + 0.06, ux - gw * 0.54), x1 = Math.min(fw / 2 - 0.06, ux + gw * 0.54);
+        if (x1 - x0 >= 0.6) {
+          addOverlayShape(of, face, [[x0, uy + gh * 0.32], [x1, uy + gh * 0.32], [x1, uy + gh * 0.42], [x0, uy + gh * 0.42]], 'wood', proud + 0.046, 1, 'plank');
+          addOverlayShape(of, face, [[x0, uy + gh * 0.60], [x1, uy + gh * 0.60], [x1, uy + gh * 0.70], [x0, uy + gh * 0.70]], 'wood', proud + 0.046, 1, 'plank');
+          addOverlayShape(of, face, [[x0, uy + gh * 0.18], [x0 + 0.15, uy + gh * 0.18], [x1, uy + gh * 0.80], [x1 - 0.15, uy + gh * 0.80]], 'wood_light', proud + 0.064, 1, 'plank');
+          addedTris += 6;
+        }
       }
     }
 
-    // 3. Level 2+: Tilted / torn awnings & canopies
-    if (level >= 2 && (p.mat === 'awning' || p.name === 'canopy') && p.tris.length && h01(p, 'awn') < (level === 2 ? 0.55 : 0.80)) {
+    // 3. Level 2+: Tilted / scorched awnings & small entrance canopies (never large gas-station canopies)
+    if (level >= 2 && p.lod <= 1 && (p.mat === 'awning' || p.name === 'canopy' || p.name === 'lobby canopy' || p.name === 'entrance canopy' || p.name === 'door hood') && p.size[0] <= 7.5 && p.size[2] <= 3.5 && p.tris.length && h01(p, 'awn') < (level === 2 ? 0.60 : 0.82)) {
       const side = h01(p, 'awns') < 0.5 ? 1 : -1;
-      tiltPart(p, [p.at[0] + side * p.size[0] * 0.48, p.at[1] + p.size[1], p.at[2] - p.size[2] * 0.48], 8 + h01(p, 'ax') * 10, side * (7 + h01(p, 'az') * 9));
-      if (level === 3 && h01(p, 'awnc') < 0.5) p.mat = 'soot';
+      const ok = tiltPart(p, [p.at[0] + side * p.size[0] * 0.45, p.at[1] + p.size[1], p.at[2] - p.size[2] * 0.45], 6 + h01(p, 'ax') * 8, side * (6 + h01(p, 'az') * 8), 2.45);
+      if (!ok) {
+        // Too low to droop below 2.45 m: tilt slightly upward/back or scorch instead
+        tiltPart(p, [p.at[0], p.at[1] + p.size[1], p.at[2] - p.size[2] * 0.45], -5, side * 5, 2.42);
+      }
+      if (level === 3 && h01(p, 'awnc') < 0.55) p.mat = 'soot';
     }
 
-    // 4. Level 2+: Crooked hanging signs & billboards
-    if (level >= 2 && (p.kind === 'sign' || p.name === 'hanging sign' || p.name === 'billboard') && p.tris.length && h01(p, 'sgn') < (level === 2 ? 0.55 : 0.85)) {
+    // 4. Level 2+: Crooked signs & billboards (stay clear of ground/wall Z-fighting)
+    if (level >= 2 && p.lod <= 1 && (p.kind === 'sign' || p.name === 'hanging sign' || p.name === 'blade sign' || p.name === 'billboard' || p.name === 'hanging board') && p.tris.length && h01(p, 'sgn') < (level === 2 ? 0.65 : 0.88)) {
       const side = h01(p, 'sgns') < 0.5 ? 1 : -1;
-      tiltPart(p, [p.at[0] + side * p.size[0] * 0.45, p.at[1] + p.size[1], p.at[2]], 4, side * (12 + h01(p, 'srz') * 16));
-      p.mat = h01(p, 'sgnc') < 0.6 ? 'metal_dark' : 'soot';
-      if (p.kind === 'sign') signs.length = 0;   // damaged sign carries no crisp clean tenant text
+      const minYLim = p.on ? 0.4 : 2.45;
+      const angZ = side * (9 + h01(p, 'srz') * 12);
+      // Offset panel signs slightly proud before tilting so rotated edges don't poke back into the wall or overlap planks
+      if (p.on) {
+        const nf = { '+z': [0, 0, 0.055], '-z': [0, 0, -0.055], '+x': [0.055, 0, 0], '-x': [-0.055, 0, 0] }[p.on.face] || [0, 0, 0];
+        p.tris = p.tris.map((v) => [R(v[0] + nf[0]), v[1], R(v[2] + nf[2])]);
+      }
+      const ok = tiltPart(p, [p.at[0] + side * p.size[0] * 0.42, p.at[1] + p.size[1], p.at[2]], 0, angZ, minYLim);
+      if (!ok) tiltPart(p, [p.at[0], p.at[1] + p.size[1] * 0.5, p.at[2]], 0, side * 7, 2.42);
+      p.mat = h01(p, 'sgnc') < 0.55 ? 'metal_dark' : 'soot';
+      if (p.kind === 'sign') tiltedSignCenters.push(p.at[1]);
     }
 
-    // 5. Level 3: Rooftop equipment / parapet targets
-    if (level >= 3 && (p.name === 'air unit' || p.name === 'chimney' || p.name === 'stair bulkhead') && p.tris.length && h01(p, 'roofp') < 0.55) {
-      tiltPart(p, [p.at[0], p.at[1], p.at[2]], (h01(p, 'rx') - 0.5) * 18, (h01(p, 'rz') - 0.5) * 20);
+    // 5. Level 3: Tilted rooftop equipment
+    if (level >= 3 && p.lod <= 1 && (p.name === 'air unit' || p.name === 'roof hvac' || p.name === 'hvac unit' || p.name === 'stair bulkhead') && p.tris.length && h01(p, 'roofp') < 0.55) {
+      tiltPart(p, [p.at[0], p.at[1], p.at[2]], (h01(p, 'rx') - 0.5) * 14, (h01(p, 'rz') - 0.5) * 16, 0.2);
       if (h01(p, 'rc') < 0.5) p.mat = 'soot';
     }
     if (level >= 3 && (p.name === 'parapet' || p.name === 'cornice' || p.name === 'roof slab') && !roofTarget) {
       roofTarget = p;
     }
   }
+  if (tiltedSignCenters.length) signs.length = 0;
 
-  // 6. Level 2+: Jagged upward smoke/soot streaks rising directly from broken window lintels
+  // 6. Level 2+: Triangular / flared soot plumes climbing walls above broken windows (spans onto upper-floor wall boxes if aligned)
   if (level >= 2 && k.lod <= 1 && scorchCandidates.length) {
-    const maxPlumes = level === 2 ? 1 : 2;
+    const maxPlumes = level === 2 ? 2 : 4;
     let placed = 0;
+    const drawPlume = (hostBox, face, ux, yBase, wPlume, hPlume, fw, salt) => {
+      if (yBase >= hostBox.size[1] - 0.35 || hPlume < 0.6) return 0;
+      const clampedH = Math.min(hPlume, hostBox.size[1] - yBase - 0.04);
+      if (clampedH < 0.6) return 0;
+      const x0 = Math.max(-fw / 2 + 0.08, ux - wPlume * 0.5);
+      const x1 = Math.min(fw / 2 - 0.08, ux + wPlume * 0.5);
+      if (x1 - x0 < 0.35) return 0;
+      if (hasOverlapTag(hostBox, face, x0, x1, yBase, yBase + clampedH, 'soot')) return 0;
+      const xm = Math.max(x0 + 0.14, Math.min(x1 - 0.14, ux + ((hash32(`${dSeed}:px:${salt}`) % 30) - 15) / 100));
+      const tipW = Math.min(0.28, (x1 - x0) * 0.24);
+      addOverlayShape(hostBox, face, [
+        [x0, yBase],
+        [x1, yBase],
+        [xm + tipW, yBase + clampedH * 0.55],
+        [xm, yBase + clampedH],
+        [xm - tipW, yBase + clampedH * 0.52],
+      ], 'soot', 0.032, 1, 'soot');
+      addedTris += 3;
+      return 1;
+    };
+
     for (const fc of scorchCandidates) {
       if (placed >= maxPlumes || !canAdd(8)) break;
-      const key = `${fc.ux.toFixed(1)}:${fc.uy.toFixed(1)}`;
-      if (hash32(`${dSeed}:plume:${key}`) % 3 !== 0) continue;
+      const key = `${fc.face}:${fc.ux.toFixed(1)}:${fc.uy.toFixed(1)}`;
+      if (scorchCandidates.length > 3 && hash32(`${dSeed}:plume:${key}`) % 2 === 1) continue;
       const { of, face, ux, uy, gw, gh, fw } = fc;
-      const yBase = uy + gh - 0.08;
-      const availH = of.size[1] - yBase - 0.04;
-      if (availH < 0.8) continue;
-      const hPlume = Math.min(availH, 1.8 + level * 1.1);
-      const wSpan = Math.min(gw * 0.92, 2.2);
-      const tongues = Math.max(1, Math.min(3, Math.round(wSpan / 0.75)));
-      for (let ti = 0; ti < tongues && canAdd(3); ti++) {
-        const tx = ux - wSpan * 0.35 + (tongues === 1 ? wSpan * 0.35 : (ti / (tongues - 1)) * wSpan * 0.7);
-        const tw = Math.min(0.95, wSpan / tongues * 1.25);
-        const th = hPlume * (0.65 + (hash32(`${dSeed}:pt:${key}:${ti}`) % 35) / 100);
-        const x0 = Math.max(-fw / 2 + 0.08, tx - tw * 0.5), x1 = Math.min(fw / 2 - 0.08, tx + tw * 0.5);
-        const xm = Math.max(x0 + 0.1, Math.min(x1 - 0.1, tx + ((hash32(`${dSeed}:px:${key}:${ti}`) % 30) - 15) / 100));
-        if (x1 - x0 < 0.25) continue;
-        k.shape(of, face, [[x0, yBase], [x1, yBase], [xm + tw * 0.14, yBase + th * 0.55], [xm, yBase + th], [xm - tw * 0.16, yBase + th * 0.5]], 'soot', { proud: 0.108, lod: 1, flat: true });
-        addedTris += 3;
+      const yBase = uy + gh - 0.02;
+      const wPlume = Math.min(gw * 0.96, 2.2);
+      const hWant = 1.9 + level * 1.15;
+      const availHere = of.size[1] - yBase - 0.04;
+      let drew = 0;
+      if (availHere >= 0.7) {
+        drew += drawPlume(of, face, ux, yBase, wPlume, Math.min(availHere, hWant), fw, key);
+      } else {
+        // Broken window is right under the floor ceiling (e.g. ground shopfront): climb onto aligned upper storey box!
+        const topY = of.at[1] + of.size[1];
+        const faceWorld = face === '+z' ? of.at[2] + of.size[2] / 2 : face === '-z' ? of.at[2] - of.size[2] / 2 : face === '+x' ? of.at[0] + of.size[0] / 2 : of.at[0] - of.size[0] / 2;
+        const upper = boxes.find((b) => {
+          if (b === of || Math.abs(b.at[1] - topY) > 0.25) return false;
+          const bFace = face === '+z' ? b.at[2] + b.size[2] / 2 : face === '-z' ? b.at[2] - b.size[2] / 2 : face === '+x' ? b.at[0] + b.size[0] / 2 : b.at[0] - b.size[0] / 2;
+          return Math.abs(bFace - faceWorld) < 0.06;
+        });
+        if (upper) {
+          const uFw = face[1] === 'z' ? upper.size[0] : upper.size[2];
+          const worldU = face === '+z' ? of.at[0] + ux : face === '-z' ? of.at[0] - ux : face === '+x' ? of.at[2] - ux : of.at[2] + ux;
+          const upU = face === '+z' ? worldU - upper.at[0] : face === '-z' ? upper.at[0] - worldU : face === '+x' ? upper.at[2] - worldU : worldU - upper.at[2];
+          if (Math.abs(upU) + wPlume * 0.5 < uFw * 0.5 - 0.1) {
+            drew += drawPlume(upper, face, upU, 0.08, wPlume, hWant, uFw, key + ':up');
+          }
+        }
       }
-      placed++;
+      if (drew) placed++;
     }
   }
 
-  // 7. Level 3: Exposed concrete slab & bent rebar stubs at a damaged parapet corner
-  if (level >= 3 && roofTarget && k.lod <= 1 && canAdd(24)) {
+  // 7. Fallback Level 3 roof/parapet damage (only if the building model itself didn't already execute a structural collapse)
+  const hasModelCollapse = parts.some((q) => q.name === 'collapsed slab');
+  if (level >= 3 && !hasModelCollapse && roofTarget && k.lod <= 1 && canAdd(24)) {
     const [rx, ry, rz] = roofTarget.at, [rw, rh, rd] = roofTarget.size;
     const sx = hash32(`${dSeed}:rcorn`) % 2 ? 1 : -1;
-    const cx = rx + sx * (rw * 0.30), cy = ry + rh, cz = rz + rd * 0.32;
-    k.box([cx, cy - 0.08, cz], [Math.min(1.8, rw * 0.28), 0.24, Math.min(1.2, rd * 0.22)], 'concrete', { lod: 1, solid: false, rotY: sx * 9, name: 'damaged slab' });
+    const cx = rx + sx * (rw * 0.28), cy = ry + rh + 0.16, cz = rz + rd * 0.28;
+    k.box([cx, cy, cz], [Math.min(1.8, rw * 0.26), 0.22, Math.min(1.2, rd * 0.22)], 'concrete', { lod: 1, solid: false, rotY: sx * 9, name: 'damaged slab' });
     addedTris += 12;
     for (let i = 0; i < 3 && canAdd(8); i++) {
-      const bx = cx + (i - 1) * 0.32;
-      k.limb([bx, cy + 0.12, cz], [bx + sx * (0.12 + i * 0.06), cy + 0.55 + (i % 2) * 0.2, cz + 0.34], 0.024, 'metal_dark', { seg: 4, caps: false, lod: 1, name: 'exposed rebar' });
+      const bx = cx + (i - 1) * 0.30;
+      k.limb([bx, cy + 0.20, cz], [bx + sx * (0.12 + i * 0.06), cy + 0.62 + (i % 2) * 0.18, cz + 0.32], 0.024, 'metal_dark', { seg: 4, caps: false, lod: 1, name: 'exposed rebar' });
       addedTris += 8;
     }
   }

@@ -483,9 +483,10 @@ export async function validateH3Episode(epDirInput) {
     }
   }
   if (Array.isArray(scene.fx)) {
+    const fxVehIds = new Set((scene.vehicles || []).map((v) => v?.id).filter(Boolean));
     scene.fx.forEach((e, fi) => {
       if (e && /^(tank_fire|cannon_fire|apc_fire|turret_fire)$/.test(e.kind)) {
-        if (!e.vehicle || !vehicleIds.has(e.vehicle)) {
+        if (!e.vehicle || !fxVehIds.has(e.vehicle)) {
           errors.push(`[VEHICLE_FX] scene.fx[${fi}] (${e.kind}) references unknown vehicle "${e.vehicle || ""}"`);
         }
         if (e.bursts != null && Number(e.bursts) < 1) {

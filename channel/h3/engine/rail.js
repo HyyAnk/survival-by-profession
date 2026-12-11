@@ -727,6 +727,74 @@ export function createRailTracks(sceneSpec, toonGrad = null) {
       group.add(apron);
       void apronPts;
     }
+
+    // Tunnel bores, portals, catwalks & lights along the rail spline (`rails[].tunnels`)
+    for (const tn of sp.spec.tunnels || []) {
+      const s0 = Math.max(0, tn.s0 ?? 0), s1 = Math.min(sp.length, tn.s1 ?? sp.length);
+      if (s1 - s0 < 6) continue;
+      const hw = tn.halfW ?? (sp.style === "metro" ? 2.9 : 3.2), clearH = tn.height ?? 5.6;
+      const wallT = 0.65, roofT = 0.75, shY = clearH * 0.72, archX = hw * 0.65;
+      const tPts = [];
+      for (let s = s0; s < s1; s += 1.5) tPts.push(sampleRail(sp, s));
+      tPts.push(sampleRail(sp, s1));
+      const pos = [], glowPos = [];
+      const addQ = (arr, A, B, C, D) => { arr.push(...A, ...B, ...C, ...A, ...C, ...D); };
+      const ptOff = (p, lat, dy) => {
+        const rx = p.tz, rz = -p.tx, rl = Math.hypot(rx, rz) || 1;
+        return [p.x + (rx / rl) * lat, p.y + dy, p.z + (rz / rl) * lat];
+      };
+      for (let i = 0; i < tPts.length - 1; i++) {
+        const A = tPts[i], B = tPts[i + 1];
+        for (const s of [-1, 1]) {
+          addQ(pos, ptOff(A, s * hw, -0.2), ptOff(A, s * hw, shY), ptOff(B, s * hw, shY), ptOff(B, s * hw, -0.2));
+          addQ(pos, ptOff(A, s * (hw + wallT), -0.2), ptOff(B, s * (hw + wallT), -0.2), ptOff(B, s * (hw + wallT), shY + 0.35), ptOff(A, s * (hw + wallT), shY + 0.35));
+          addQ(pos, ptOff(A, s * hw, shY), ptOff(A, s * archX, clearH), ptOff(B, s * archX, clearH), ptOff(B, s * hw, shY));
+          addQ(pos, ptOff(A, s * (hw + wallT), shY + 0.35), ptOff(B, s * (hw + wallT), shY + 0.35), ptOff(B, s * (archX + 0.35), clearH + roofT), ptOff(A, s * (archX + 0.35), clearH + roofT));
+        }
+        addQ(pos, ptOff(A, -archX, clearH), ptOff(A, archX, clearH), ptOff(B, archX, clearH), ptOff(B, -archX, clearH));
+        addQ(pos, ptOff(A, -archX - 0.35, clearH + roofT), ptOff(B, -archX - 0.35, clearH + roofT), ptOff(B, archX + 0.35, clearH + roofT), ptOff(A, archX + 0.35, clearH + roofT));
+        if (tn.catwalk !== false) {
+          addQ(pos, ptOff(A, -hw, 0.85), ptOff(A, -hw + 0.9, 0.85), ptOff(B, -hw + 0.9, 0.85), ptOff(B, -hw, 0.85));
+          addQ(pos, ptOff(A, -hw + 0.9, 0), ptOff(A, -hw + 0.9, 0.85), ptOff(B, -hw + 0.9, 0.85), ptOff(B, -hw + 0.9, 0));
+        }
+        if (tn.lights !== false && i % 6 === 2) {
+          addQ(glowPos, ptOff(A, -0.9, clearH - 0.14), ptOff(A, 0.9, clearH - 0.14), ptOff(B, 0.9, clearH - 0.14), ptOff(B, -0.9, clearH - 0.14));
+        }
+      }
+      const tunGeo = new THREE.BufferGeometry();
+      tunGeo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      tunGeo.computeVertexNormals();
+      const tunMat = makeMat(0x6e7378, 0.9);
+      tunMat.side = THREE.DoubleSide;
+      const tunMesh = new THREE.Mesh(tunGeo, tunMat);
+      tunMesh.castShadow = true; tunMesh.receiveShadow = true;
+      group.add(tunMesh);
+      if (glowPos.length) {
+        const gGeo = new THREE.BufferGeometry();
+        gGeo.setAttribute("position", new THREE.Float32BufferAttribute(glowPos, 3));
+        gGeo.computeVertexNormals();
+        const gMat = new THREE.MeshBasicMaterial({ color: 0xf6e8b0, side: THREE.DoubleSide });
+        group.add(new THREE.Mesh(gGeo, gMat));
+      }
+      for (const [isA, sP] of [[tn.portalA !== false, s0], [tn.portalB !== false, s1]]) {
+        if (!isA) continue;
+        const p = sampleRail(sp, sP);
+        const rx = p.tz, rz = -p.tx, rl = Math.hypot(rx, rz) || 1;
+        const nx = rx / rl, nz = rz / rl;
+        for (const side of [-1, 1]) {
+          const pil = new THREE.Mesh(new THREE.BoxGeometry(2.4, clearH + 2.2, 1.8), platMat);
+          pil.position.set(p.x + nx * side * (hw + 1.2), p.y + (clearH + 2.2) / 2 - 0.2, p.z + nz * side * (hw + 1.2));
+          pil.rotation.set(0, p.yaw, 0);
+          pil.castShadow = true; pil.receiveShadow = true;
+          group.add(pil);
+        }
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry((hw + 2.4) * 2, 2.0, 1.8), platMat);
+        lintel.position.set(p.x, p.y + clearH + 1.0, p.z);
+        lintel.rotation.set(0, p.yaw, 0);
+        lintel.castShadow = true; lintel.receiveShadow = true;
+        group.add(lintel);
+      }
+    }
   }
   return group;
 }

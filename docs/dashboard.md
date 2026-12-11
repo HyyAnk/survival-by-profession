@@ -10,10 +10,10 @@ port 4317 already listens; closing its window stops it). `node pipeline/run.mjs 
 (final/clean, chapters), titles, description, tags, hashtags, thumbnails A/B/C, Shorts (cover, play, title, description), each
 with Copy + YouTube limits; production progress (same checks as `run.mjs status`) and warnings with the fix command (build
 anomalies, stale render/notes/shorts, limits, H1 QA pending). Reads the episode folders live (texts parsed from
-`renders/<ID>_youtube.md` + `_shorts.md`; H3 trailer section from `renders/<ID>_trailer.md` + `_trailer.mp4` + `renders/trailer/`
-covers A–F — player, title/description Copy, click a cover to pick it → `publish.json → trailer.cover`); it writes only `episodes/<ep>/publish.json` (upload status todo/scheduled/published,
+`renders/<ID>_youtube.md` + `_shorts.md`; an H3 video has no Shorts tile, tab or warning — owner 2026-12-11, and the trailer
+section is gone); it writes only `episodes/<ep>/publish.json` (upload status todo/scheduled/published,
 YouTube link, date, note — for the video and per Short, keyed by the local part number: 1–10 one-video, 1–5 two-video). UI files: `pipeline/dashboard/`.
-Each video page has **Mở Studio** (+ **Studio trailer** when `trailer/video/` exists; owner 2026-10-29): `POST /api/studio/<ID>?which=video|trailer`
+Each video page has **Mở Studio** (owner 2026-10-29): `POST /api/studio/<ID>`
 starts `npx hyperframes preview` in that project on a free port from 3101 (reused while it runs) and opens it in a new tab;
 the dashboard stops its Studios when its window closes.
 **Speed (2026-10-31):** `/api/episodes` keeps each episode's scan in memory + `~/.cache/sbp/dashboard/scan.json` under a signature

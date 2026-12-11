@@ -102,6 +102,20 @@ export function episodeDir(idOrPath) {
   throw new Error(`Episode folder for ${idOrPath} not found under ${EPISODES_DIR}. Run ingest first.`);
 }
 
+/** An H3 episode (the 3-D method): episode.json `method` H3, or an `H3-` id. */
+export function isH3Episode(dir) {
+  const ep = readJson(path.join(dir, "episode.json"), {});
+  return String(ep.method || ep.front?.build || "").toUpperCase() === "H3" || /^H3-/i.test(String(ep.episode_id || ""));
+}
+
+/** Owner 2026-12-11: H3 never makes vertical 9:16 videos — no Shorts, no trailer, no text-free twin for them. A 9:16 tool
+ *  calls this first: it STOPs (exit 2) on an H3 episode. H2 / H1 episodes go on as before (finished episodes only). */
+export function noVerticalForH3(dir, what = "a vertical 9:16 video") {
+  if (!isH3Episode(dir)) return;
+  console.error(`STOP: ${what} — H3 makes no vertical 9:16 Shorts or trailers (owner 2026-12-11); an H3 story is ONE long 16:9 video.`);
+  process.exit(2);
+}
+
 /** Story-wide part numbers for Shorts (owner 2026-10-19): a v5 story = two videos, Ep. 2's parts follow Ep. 1's (Part 6–10);
  *  a one-video story (README 2026-10-19) already numbers its parts 1–10 (no offset, the last part ends the story).
  *  → { offset, total, isStoryEnd(n) }; part counts from the other video's episode.json when it exists (v5: 5 each). */

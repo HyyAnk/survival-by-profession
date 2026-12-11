@@ -351,7 +351,13 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   const groundModeOf = (spec) => { if (!city) return null; const g = spec.ground ?? sceneSpec.ground ?? world.city?.ground ?? "follow"; return g === false ? null : g; };
   function groundYAt(mode, x, z) {
     const [lx, lz] = sceneToCityXZ(x, z);
-    const y = mode === "under" && city.surfaceUnder ? city.surfaceUnder(lx, lz) : city.surfaceAt(lx, lz);
+    let y;
+    if (mode === "tunnel" && city.tunnelAt) {
+      const ti = city.tunnelAt(lx, lz);
+      y = ti ? ti.floorY : city.surfaceAt(lx, lz);
+    } else {
+      y = mode === "under" && city.surfaceUnder ? city.surfaceUnder(lx, lz) : city.surfaceAt(lx, lz);
+    }
     return Number.isFinite(y) ? y - city.stageY : 0;
   }
 

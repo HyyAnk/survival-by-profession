@@ -18,7 +18,7 @@ import http from "node:http";
 import crypto from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { ROOT, episodeDir, loadConfig, readJson, writeJson, parseArgs } from "./lib/common.mjs";
+import { ROOT, episodeDir, loadConfig, readJson, writeJson, parseArgs, isH3Episode } from "./lib/common.mjs";
 import { parseYoutubeMd, parseShortsMd, splitTags } from "./lib/upload-notes.mjs";
 
 const SECRETS = path.join(ROOT, "ref & docs", ".secrets");
@@ -207,6 +207,7 @@ export function uploadPack(epId, target, opts = {}) {
       worldId: ep.front?.world?.id || null,
     };
   }
+  if (isH3Episode(dir)) throw new Error(`${id} là tập H3: H3 không làm Short 9:16 (chủ kênh 2026-12-11) — chỉ tải video dài.`);
   const n = Number(target);
   const s = parseShortsMd(notes(path.join(dir, "renders", `${id}_shorts.md`))).find((x) => x.local === n);
   if (!s?.file) throw new Error(`Chưa có Short ${n} trong ${id}_shorts.md: node pipeline/run.mjs shorts ${id}`);

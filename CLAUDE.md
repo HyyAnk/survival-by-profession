@@ -13,6 +13,7 @@ script (`--legacy-h2` only to re-ingest / patch a finished H2 episode). Ids cont
 Drive `02_Episodes/H3/`, tracker tab "Episodes H3"; venues and survival rules are Free again for H3 (anti-repeat counts within H3 only).
 Owner rules written for H2 (looks, no beard, no belly, fights, one place = one take, calm camera, dialogue, voice first…) carry over to H3.
 Script side: the script ↔ H3 bridge `docs/script-h3-bridge.md` (dialogue lines, atlas places + needs, continuity; Writing Rules v6.6).
+**No 9:16 in H3 (owner 12-11):** one 16:9 video, no Shorts / trailer; those tools STOP on H3 (h3-architecture.md "One 16:9 video").
 H3 steps: `run.mjs ingest → voice → compile (S3 scene compiler: stages + `todo` fights + gaps) → build → snapshot → render` (`docs/h3-architecture.md` "Scene compiler"); the first H3 story is also the pilot (bridge S4). The H2 sections below stay
 only for maintaining finished H2 episodes.
 - **Fight v2a (2026-12-11, `docs/h3-architecture.md` "Fight v2a"):** compiled cast carries `combat` levels; the engine adds set-up body blows / ORDINARY misses + back-off (`LEVELS.fin/miss`, `setup: false` opts out); `compile/fight.mjs` reads bites, turning on screen, ankle grabs, thrown grenades / molotovs (`fx`), reloads / dry clicks.
@@ -73,13 +74,13 @@ details on clothing — story text goes on a background or prop. Ingest warns on
 `jacket` (length jacket|coat; also cardigans), `backpack`, `hand_can`, facewear `beard`, plain `fire_helmet` (shield/badge
 only if explicitly set — never for H2 v5). Hair not in the look = no hair.
 
-## Build method H2 (LEGACY since 2026-12-10 — finished H2 episodes only; owner 2026-11-06: H1 and the H3 trailer are not used)
+## Build method H2 (LEGACY since 2026-12-10 — finished H2 episodes only; owner 2026-11-06: H1 is not used)
 
 Every episode is H2, the puppet-animation method (style of `ref & docs/references video 2`): AI paints EMPTY plates only; the
 cast are code-drawn SVG stick figures (style v4.1) rigged with joints, animated over the plates, with occluders cut from the plate,
 props, screens, paper notes and camera on one seekable timeline. Ingest stores the script's `production_method` in
 `episode.json → method` and STOPs when it disagrees with the id prefix. A script that says H1, or a request for a trailer: STOP
-and ask the owner (the old procedures are archived in `docs/h1-runbook.md` and `docs/h3-trailer.md`).
+and ask the owner (H1: `docs/h1-runbook.md`).
 - Episodes live in `episodes/<ID>_job_world/`; worked example `episodes/H2-E001-1_firefighter_zombie/`.
 - "thử H2 …" without a script = a test in an `_anim_` folder; ask which part/scene.
 - **World Atlas (H3 city planning, v2 approved + frozen 2026-12-09 = v1 + a street plan per city `channel/atlas/streets/<CITY>.json`, lots cut from real-city-like street networks by `streets-city.mjs`):** one fixed region, 6 linked cities (Aldercrest, Ironvale, Saltmere, Bellhaven, Kestrel, Thornwood), core program per city, filler lots swappable until `featured`; `channel/atlas/atlas.json` → `node pipeline/atlas/atlas-build.mjs` (lots, maps, `ATLAS_BIBLE.md`), new places via `atlas-fit.mjs`; changes = new version. Rules: `docs/world-atlas.md`. 3D models = the City Kit (code models in `channel/atlas/kit/models/`, palette slots, 3 LODs, gate `model-check.mjs`, sheet `model-preview.mjs`; agents follow `pipeline/atlas/MODEL_BRIEF.md`): `docs/world-atlas-models.md`. Items (kit v2 2026-12-09: weapons, carried things, fixtures, vehicles with grips / joints / variants / states) = catalog `channel/atlas/kit/items.json`, rules `docs/item-models.md`, agents `pipeline/atlas/ITEM_BRIEF.md`; owner review dashboard "Kho 3D" = `Mo Kho 3D.bat` (localhost:4321, approve / send back with notes). World viewer + review pins "Xem Thế Giới" = `Mo The Gioi.bat` (localhost:4324); "xem ghim mới" = `node pipeline/atlas/world-view.mjs --pins` (docs/world-ground.md "Viewer"). Ground (W6: terrain, water, decks, horizon) = `docs/world-ground.md`. Terrain shade (owner 2026-12-10, default ON): mountain shadows at any hour + hollows + rock on steep faces, baked per layout by `pipeline/atlas/terrain-shade-build.mjs` (H3 build bakes / stages it) — world-ground.md "Terrain shade"; land erosion (owner-approved 2026-12-10, default ON: `terrain-erode.mjs`, rides in the shade file) — "Erosion". Street trees in a camera's way are left out per scene (owner-approved 2026-12-10; `treesInView`, `world.city.clearTrees: false` = keep) — "Trees out of the camera's way". Countryside woods / hedgerows by biome × clump (owner-approved 2026-12-10; `land-trees.js`, in the terrain file; `world.city.landTrees: false` = off) — "Land trees". Mountain outcrops on steep faces (owner-approved 2026-12-10; `land-rocks.js`, same file; `landRocks: false` = off) — "Land rocks". Near water mirrors the city / land / sky + takes the land's shadows (owner-approved 2026-12-10; `water-reflect.js`; `waterReflect: false` = off) — "Water reflections". Far city to the horizon for high cameras (2026-12-11, default ON, look awaiting the owner; facade windows + lit windows at night + street lamps / light pools / car lights + near lamp posts, parked cars, doors (`city-far-lights.js`) + roof units + park / yard trees; cam-gate `CAM_FAR_LOW` = a camera < 80 m over far blocks; `city-far.js` + `far-city-build.mjs`, the H3 build bakes / stages it; `world.city.far: false` = off) — "Far city". **Multi-agent world work starts at `docs/world-roadmap.md`** (phases W1–W9, who edits what, claiming, packs for agents without the repo: `model-pack.mjs`).
@@ -184,7 +185,7 @@ new engine pass goes into its module (or a new one listed in `pipeline/h2/GUIDE_
    Chrome capture on the RTX GPU + NVENC; owner 2026-10-24: 4 workers at most, H1 and H2 — 6 froze the PC; `render.mjs`
    caps it at 4; owner 2026-11-01: SEGMENTED capture only — render.mjs / render-chunks / render-patch force
    `HF_SEGMENTED_CAPTURE=true` (a single pass stalls at the last frame, "capture_disk stalled"); a stopped render resumes with `--resume`; each H2 worker ≈ 1.4 GB RAM; one GPU job at a time — no other render or voice running, any session: enforced machine-wide
-   by `pipeline/lib/gpu-guard.mjs` (owner 2026-11-05: WAIT, never STOP) — render / chunks / patch / trailer render and the
+   by `pipeline/lib/gpu-guard.mjs` (owner 2026-11-05: WAIT, never STOP) — render / chunks / patch and the
    Chatterbox voice wait for a lock `~/.cache/sbp/gpu.lock` + a process scan, whichever session/IDE/terminal started them;
    `node pipeline/lib/gpu-guard.mjs status` shows who holds it; run these commands in the background since they may wait) →
    `renders/E###_final.mp4` (−14 LUFS) + `E###_youtube.md`. **Report the full path.**
@@ -281,7 +282,7 @@ follow the H2 runbook above. The script rules every planner needs stay here:
   description, title formula, world hashtags) → `docs/youtube-notes.md`. Never put the episode code in titles or descriptions.
 - **Thumbnails** ("tạo thumbnail E###", part of every finished episode: 6 variants A–F, imgstudio only, Claude marks the
   keep-clear boxes, the threat never touches the hero) → `docs/thumbnails.md`.
-- **Shorts** ("tạo short E###"; ONLY for an episode the owner names, every Short ≤ 180 s, covers) → `docs/shorts.md`.
+- **Shorts** ("tạo short E###"; H2 only, never H3; only for an episode the owner names, every Short ≤ 180 s, covers) → `docs/shorts.md`.
 - **Dashboard** ("mở dashboard", `Mo Dashboard.bat`, localhost:4317, writes only `publish.json`) → `docs/dashboard.md`.
 - **YouTube API upload** (never upload unless the owner asks; secrets never printed) and the **channel site** `site/`
   (pushing publishes: only when asked) → `docs/youtube-api-and-site.md`.
@@ -302,7 +303,7 @@ pipeline/                the scripts (Node ESM + Python helpers); SHOT_GUIDE.md 
 episodes/E###_job_world/ source/ (locked script copy + meta) · episode.json · voice/ ·
                          timeline.json · cast.json · shots.json · cast/ · images/ · video/ (HyperFrames) · renders/
                          H2 adds h2/ (cast.json, plates/, plates_meta.json, fg/, parts/, inserts/, filenotes.json, sheets/)
-docs/                    procedures moved out of CLAUDE.md (episode start: ingest/voice/sound, h2-engine-passes, engine-architecture, patch/cache, YouTube notes, thumbnails, Shorts, dashboard, upload/site; archived: H1 runbook, H3 trailer, legacy two-video)
+docs/                    procedures moved out of CLAUDE.md (episode start: ingest/voice/sound, h2-engine-passes, engine-architecture, patch/cache, YouTube notes, thumbnails, Shorts, dashboard, upload/site; archived: H1 runbook, legacy two-video)
 ref & docs/              reference video, image API docs, .secrets (API key — never print or copy it)
 ```
 

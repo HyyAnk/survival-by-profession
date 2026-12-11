@@ -225,6 +225,11 @@ cycle lanes, road wear by traffic.
 **Always the newest version, one trusted list (owner 2026-12-10, "chỉ còn 4 khu"):** the list shows one entry per area — the highest stage of it (`<area>_w5` from the block generator over the stand-in `<area>`), with its stage and the time it was made. Group "Bản chuẩn (W5)" = areas whose newest version is W5+ (the standard); group "Cắt cho tập phim (thử) — chưa qua W5" = newest versions still at the stand-in stage (cut-outs the scene compiler makes around a test episode's places, e.g. `BEL_police`); older versions are NOT listed (still open by URL with `exact=1`, shown as "Bản cũ (đang mở)" only while one is open). `layout=<area>` opens its newest version. The page polls `/api/stamp` every 3 s and reloads on the same camera when its layout is rewritten, a newer stage appears or a City Kit model / `wanted.json` / `palette.json` changes (a change is taken once it is still for one poll; while a note is typed it waits behind a button).
 
 The owner's review tool: `Mo The Gioi.bat` (or `node pipeline/atlas/world-view.mjs --open`) → http://127.0.0.1:4324/.
+- **The newest start wins (2026-12-11):** a server process reads its file list once; one a Claude session had started hidden
+  on 12-10 kept port 4324, the .bat said "đang bận" and closed, and the page ran on the old server (no `build/far` → only
+  the 1.6 km area from high up). Now a start on a port held by another `world-view.mjs` stops it and takes the port
+  (Windows: netstat + the process's command line; anything else on the port is left alone). The page shows a red line
+  under the version when the far city fails to load ("Thiếu phố xa…").
 - Any layout in `channel/atlas/build/layout/` (picker; a switch reloads the page, ≈ 9–15 s per city).
 - **Bay** (orbit; WASD slides, double-click flies to a point) and **Đi bộ** (eye 1.65 m on `surfaceAt`, so kerbs and
   bridge decks are felt; WASD + pointer-lock mouse, Shift runs; colliders and deep water stop the walker).
@@ -560,3 +565,10 @@ whole cities, the river towns on both banks and the next city along the coast.
 - Water (reflections + land shadow: "Water reflections" above): a wake behind boats, foam round single piles and bridge piers, lake shore
   foam; tides / floods for stories (the causeway "floods").
 - polygon-clipping is vendored for cutting water and lots to boxes in the block generator (W5) — not used yet.
+
+## Tunnels & Graded-Unit Bridge Chains (implemented 2026-12-11 — see [`docs/tunnels-and-chains.md`](tunnels-and-chains.md))
+
+- **Graded-unit bridge chains (`channel/h3/engine/city-bridge-kit.js`)**: river crossings `> 400 m` or curved crossings with lateral deviation `> 30 m` (and side branches ending within 28 m of an existing kit deck) are built as graded chains (`<= 4.5%`) of `bridge_kit` `viaduct` units joined by mitered trapezoidal wedges (`KB.wedges`), with continuous polyline road surfacing in `city-streets.js`.
+- **Tunnels (`channel/h3/engine/city-tunnels.js`, `city-ground.js`, `city.js`, `director.js`, `rail.js`)**:
+  - `terrain.tunnels` (from `atlas.features` in `city-layout.mjs`) and `layout.tunnels` generate bore interiors, ribs, `lamp_glow` lights, headwalls, wing retaining walls, and approach open-cuts (`groundAt` deformation + `skipBaseTri` mouth cut-out), while removing covered surface streets above road tunnels (`stretches`).
+  - `director.js` supports `ground: "tunnel"` (`city.tunnelAt`); `rail.js` builds procedural curved tunnel bores for `rails[].tunnels`.

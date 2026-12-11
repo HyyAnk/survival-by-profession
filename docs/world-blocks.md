@@ -24,7 +24,8 @@ the composition its neighbours (a lot corner within 40 m, across the street incl
 | plaza | `what: plaza` | the biggest free rectangle gets one of six compositions — **axial** (fountain on a ring of paving, four lawn parterres with hedges, tree rows), **forecourt** (statue / monument / clock on rings, ring planters with trees, flagpoles), **market** (rows of stalls, café tables in the shade of a loose stand of trees, a kiosk), **bosque** (a loose wood on gravel — never a grid —, a basin), **garden** (lawn blocks between walks, beds, a pergola), **water** (a long basin, tree rows, benches) — then smaller **rooms** fill the rest (tree grid, seating ring, kiosk + café, seat steps, lawn), trees along the edges, green bits last |
 | park | `ground: park`, park / pocket_park | owner 2026-12-10: every park has lawns, trees, a pond and walks. A hedge or wall on the street front with a gap, a loop walk with spokes to the fronts, a natural `park_kit` pond (big and central for **pond**, smaller off-centre for **meadow / rooms / pleasure / woodland**; plain, long with a jetty, island, or footbridge) with open lawn round it; rooms: playground, gazebo, picnic tables, pocket_park models (no two alike); grass knolls; tree clumps of three kinds per park with open lawn between; benches and lamps on the loop. Small lots: pocket / grove / lawns, often a playground |
 | houses | `what: houses`, residential yard lots | parcels along every front (suburb / garden_city / tight widths and setbacks); each: a `detached_house` (a shallow parcel gets a 3 m front garden so the model fits; `@house` massing only as a last resort), a drive with a car 55 %, a walk to the door, a front hedge or wall, a small shed 25 %, a back yard (patio, rare pool, bed, trees). A deep block (≥ 85 m behind its longest front) first gets a **close**: a 5.5 m lane in from that front, a turning circle at its end, a row of houses on each side facing it. What is left in the middle becomes allotments (one field per lot) / orchard / grove / green; a green over 700 m² is a neighbourhood green (a walk across, a playground, picnic site or gazebo, tree clumps) |
-| inner | other built lots (downtown, commercial, dense housing) | the stand-in's street fronts stay; the empty middle gets, by lot kind, a tower on a paved ring (offices), rear wings round a courtyard (housing), parking_lot models, service yards, a workshop shed; narrow strips get a row of parked cars, a tree strip or a bin yard |
+| inner | other built lots (downtown, commercial, dense housing, industrial, port) | the stand-in's street fronts stay; the empty middle gets, by lot kind, a tower on a paved ring (offices), rear wings round a courtyard (housing), warehouse/loading yards with `yard_kit` loading bays, pallets, dumpsters and chain-link fences (industrial/port/shops), `parking_lot` models, service yards, a workshop shed; narrow strips get a row of parked cars, a tree strip or a bin yard |
+| outside (`blocks/outside.mjs`) | land outside lots: piers, riverbanks, waterfront aprons, pedestrian corridors, open non-lot land | finger piers get lamps, benches, planters or pallets/crates (central lane clear); riverbanks & quays get waterfront benches, lamps and promenade tree lines; wide non-lot urban corridors ("phố đi bộ") get patterned paving, kiosks + café terraces, pergolas, flower beds, benches and tree rows; large open banks/harbour edges (where flat enough) get lawns, winding paths, `park_kit` features and `looseGrove`/tree clumps (`--no-outside` to skip) |
 
 ## Ground patches (`ground_kit`) and layering
 
@@ -55,18 +56,19 @@ through (`blocks.stats.offStreetDropped`). Landmark lots are not W5's: one Old H
 `ground_kit` (prop, gate OK), `plaza_kit` (prop: fountain, statue, monument, clock, kiosk, stall, pergola, flagpoles, planter_ring,
 seat_steps; gate OK), `park_kit` (prop: pond with reeds / rocks / lily pads in four variants, playground, gazebo, knoll, picnic; gate OK),
 `detached_house` (building, 11 styles, made by an agent per MODEL_BRIEF, status review; `@house` massing only where it does not fit),
-`yard_kit` (wanted, pri 2, not built yet). Existing: street_kit pieces, pocket_park, parking_lot.
+`yard_kit` (prop: fences — picket / panel / chain-link / hedge — shed, carport, patio, pool, dumpster, pallets, loading_bay; gate OK, status review). Existing: street_kit pieces, pocket_park, parking_lot.
 
 ## Report
 
-`<layout>_w5.json → blocks = { version, from, stats }`; the CLI prints programs, compositions and four checks: lots under 35 % covered,
+`<layout>_w5.json → blocks = { version, from, stats }`; the CLI prints programs, compositions, outside stats (`outside`) and four checks: lots under 35 % covered,
 overlapping footprints, footprints off their lot, footprints on a carriageway.
 
 ## Open
 
-- Done 2026-12-10: BEL_downtown, BEL_oldharbor (look approved by the owner), ALD_river, KES_narrows; next the other stand-in layouts.
-- Land outside every lot (sand with roads that stop dead): ≈ 61 ha in ALD_river (the east bank past the bridge, the strip between the
-  riverside street and the embankment), ≈ 34 ha in KES_narrows (the harbour edge, the finger piers, the far shore), ≈ 17 ha in
-  BEL_oldharbor (map edge x −800…−700). W5 only fills lots: these are the streets session's.
-- Downtown towers are still one stacked-box massing shape in a few colours (the loader's massing); real tower models are a kit job.
-- Pedestrian streets of the street plan (wide paved areas with no lot) are the streets session's to dress.
+- Done 2026-12-11 (v2): all 6 cities covered — `BEL_downtown`, `BEL_oldharbor`, `ALD_river`, `KES_narrows`, `IRV_downtown`, `IRV_station`, `SLT_downtown`, `SLT_harbor`, `THW_downtown` (with `yard_kit`, `industrial`/`port` inner programs, and `blocks/outside.mjs` dressing piers, riverbanks, pedestrian corridors, and open non-lot land).
+- Downtown towers are still one stacked-box massing shape in a few colours (the loader's massing); real tower models (`office_tower` / `residential_tower` / `warehouse_shed` / `apartment_block`) are a kit job.
+
+## Industrial, Port & Yard Blocks (W5 + W3 expansion, 2026-12-11 — see [`docs/tunnels-and-chains.md`](tunnels-and-chains.md))
+
+- **`pipeline/atlas/blocks/industrial.mjs`** handles `industrial` and `port` zones (`warehouse`, `factory_shed`, `truck_yard`, `workshop`, `container_yard`, `vacant_lot`), placing `warehouse_shed`, shipping container stacks (`@crate`), loading bays, pallets, dumpsters, chain-link fences, paving/gravel yards, and utility vehicles.
+- **New City Kit models (`status: 'review'`)**: `yard_kit`, `apartment_block`, `warehouse_shed`, `parking_garage`, `metro_station_entrance` — integrated across `city-layout.mjs`, `blocks/houses.mjs`, `blocks/inner.mjs`, and `blocks/industrial.mjs`.

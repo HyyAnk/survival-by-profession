@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
-import { exec } from 'node:child_process';
+import { exec, execSync } from 'node:child_process';
 import { ROOT } from './lib.mjs';
 
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
@@ -112,7 +112,30 @@ const server = http.createServer(async (req, res) => {
     fs.createReadStream(file).pipe(res);
   } catch (e) { send(res, 500, { error: String(e.message || e) }); }
 });
-server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Cổng ${PORT} đang bận — trang có thể đã mở sẵn: http://127.0.0.1:${PORT}/` : e.message); process.exit(1); });
+// the port held by an OLDER "Xem Thế Giới" (owner 2026-12-11: a server a Claude session had started hidden on 12-10 kept
+// 4324, the .bat said "đang bận" and closed, and the page ran on that old server — no far city): the newest start wins —
+// stop the old world-view server and take the port; anything else on the port is left alone
+function portHolder(port) {
+  if (process.platform !== 'win32') return null;
+  try {
+    const line = execSync('netstat -ano -p tcp', { encoding: 'utf8' }).split(/\r?\n/).find((l) => new RegExp(`127\\.0\\.0\\.1:${port}\\s.*LISTENING`).test(l));
+    const pid = +line?.trim().split(/\s+/).pop(); if (!pid || pid === process.pid) return null;
+    const cmd = execSync(`powershell -NoProfile -Command "(Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').CommandLine"`, { encoding: 'utf8' });
+    return { pid, cmd: cmd.trim() };
+  } catch { return null; }
+}
+let retried = false;
+server.on('error', (e) => {
+  if (e.code === 'EADDRINUSE' && !retried) {
+    const h = portHolder(PORT);
+    if (h && /world-view\.mjs/.test(h.cmd)) {
+      retried = true; console.log(`Cổng ${PORT}: một "Xem Thế Giới" cũ đang chạy (tiến trình ${h.pid}) — tắt nó, mở bản mới.`);
+      try { execSync(`taskkill /PID ${h.pid} /F`, { stdio: 'ignore' }); } catch {}
+      return setTimeout(() => server.listen(PORT, '127.0.0.1'), 800);
+    }
+  }
+  console.error(e.code === 'EADDRINUSE' ? `Cổng ${PORT} đang bận (không phải Xem Thế Giới) — đóng chương trình đó hoặc chạy với --port khác.` : e.message); process.exit(1);
+});
 server.listen(PORT, '127.0.0.1', () => {
   const url = `http://127.0.0.1:${PORT}/`;
   console.log(`Xem Thế Giới: ${url}   (Ctrl+C để tắt)`);

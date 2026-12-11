@@ -413,19 +413,3 @@ select { width: auto; max-width: 100%; }
   .vgrid { grid-template-columns: 1fr; }
   .kpi .v { font-size: 22px; }
 }
-
-/* H3 trailer Short */
-.trailer { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 18px; align-items: start; }
-.trailer-media video { width: 100%; aspect-ratio: 9/16; background: #000; border-radius: 10px; display: block; }
-.trailer-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.trailer-body .form-grid { margin-top: 6px; }
-.trailer-covers { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
-.tcover { border: 2px solid var(--border); border-radius: 10px; overflow: hidden; cursor: pointer; background: var(--bg); transition: border-color .15s, transform .15s; }
-.tcover:hover { transform: translateY(-2px); }
-.tcover.chosen { border-color: var(--red); box-shadow: 0 0 0 3px var(--red-soft); }
-.tcover img { width: 100%; aspect-ratio: 9/16; object-fit: cover; display: block; }
-.tcover-cap { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 7px 8px; flex-wrap: wrap; }
-.tcover-cap .v { font-weight: 700; font-size: 13px; }
-.tcover.chosen .tcover-cap .v { color: var(--red); }
-@media (max-width: 1100px) { .trailer-covers { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 720px) { .trailer { grid-template-columns: 1fr; } .trailer-covers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

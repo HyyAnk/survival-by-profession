@@ -61,6 +61,9 @@ const CROWNS = {
 
 export function build(k, p) {
   const { w, d, floors, seed } = p, near = k.lod === 0, mid = k.lod <= 1, hw = w / 2, hd = d / 2;
+  const dmg = p.damage?.level ? Math.min(3, Math.max(0, p.damage.level | 0)) : 0;
+  const dSeed = p.damage?.seed ?? p.seed ?? 1;
+  const d01 = (s) => { let h = 0x811c9dc5 ^ dSeed; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0) / 4294967296; };
 
   // ---- 0. seeded choices in fixed order ----
   const mix = CITY_MIX[p.city];
@@ -201,6 +204,7 @@ export function build(k, p) {
         for (let i = 0; i <= nf; i++) {
           const fx = -fW / 2 + 0.55 + i * ((fW - 1.1) / nf);
           if (altStyle === 'deco' && (i === 0 || i === nf)) continue;
+          if (dmg >= 2 && d01(`otfin:${face}:${i}`) < 0.18) continue;
           k.panel(box, face, { x: fx, y: 0.1, w: finW, h: H - 0.2 }, finSlot, { proud: 0.11, flat: !near || altStyle === 'curtain' || altStyle === 'ribbon' || altStyle === 'deco', skip: ['-y', '+y'], lod: near ? 0 : 1 });
         }
       }
@@ -344,7 +348,15 @@ export function build(k, p) {
       k.box([cx - cw * 0.18, plantY, cz - cd * 0.12], [Math.min(5.2, cw * 0.35), 2.8, Math.min(5.2, cd * 0.35)], 'wall_b', { lod: 1, solid: false, name: 'lift bulkhead', skip: ['-y'] });
     }
     if (crown !== 'spire') {
-      k.cyl([cx + cw * 0.25, plantY, cz + cd * 0.2], 0.14, 5.5, 'metal_dark', { seg: 6, lod: 1, name: 'antenna' });
+      if (dmg >= 3) {
+        k.limb([cx + cw * 0.25, plantY, cz + cd * 0.2], [cx + cw * 0.25 + 1.1, plantY + 5.2, cz + cd * 0.2 + 0.5], 0.14, 'metal_dark', { seg: 6, lod: 1, name: 'antenna' });
+        const scW = Math.min(4.2, cw * 0.34), scD = Math.min(3.8, cd * 0.34);
+        k.box([cx - cw * 0.26, plantY + 0.04, cz + cd * 0.24], [scW, 0.24, scD], 'concrete', { lod: 1, solid: false, name: 'collapsed slab' });
+        k.box([cx - cw * 0.26, plantY + 0.28, cz + cd * 0.24], [scW * 0.65, 0.35, scD * 0.65], 'soot', { lod: 1, solid: false, rotY: 16, name: 'crown scorch' });
+        for (let i = 0; i < 3; i++) k.limb([cx - cw * 0.26 + (i - 1) * 0.7, plantY + 0.26, cz + cd * 0.24], [cx - cw * 0.26 + (i - 1) * 0.85, plantY + 0.95 + (i % 2) * 0.3, cz + cd * 0.24 + 0.55], 0.03, 'metal_dark', { seg: 4, caps: false, lod: 1, name: 'exposed rebar' });
+      } else {
+        k.cyl([cx + cw * 0.25, plantY, cz + cd * 0.2], 0.14, 5.5, 'metal_dark', { seg: 6, lod: 1, name: 'antenna' });
+      }
     }
   }
 }

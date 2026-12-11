@@ -2,6 +2,9 @@
 
 Moved out of CLAUDE.md on 2026-11-06 (CLAUDE.md is loaded into every agent's context, so rarely needed procedures live here). Still binding: read this file before doing this work.
 
+**H2 only (owner 2026-12-11): H3 never makes vertical 9:16 Shorts or trailers** — an H3 story is ONE long 16:9 video; every Shorts
+tool STOPs on an H3 episode (`docs/h3-architecture.md` "One 16:9 video"). This file is for finished H2 episodes only.
+
 ## When the user says "tạo short E###" / "make shorts for E###"
 
 The long video must be rendered first (`renders/E###_final.mp4`; if missing, say so and offer to render).

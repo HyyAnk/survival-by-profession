@@ -47,17 +47,6 @@ export function parseShortsMd(md) {
   });
 }
 
-/** renders/<id>_trailer.md (H3 trailer Short, pipeline/h3/trailer.mjs notes) → file, seconds, title, description. */
-export function parseTrailerMd(md) {
-  if (!md) return null;
-  const file = md.match(/File:\s*`([^`]+)`(?:\s*·\s*(\d+)\s*s)?/);
-  return {
-    file: file?.[1] || null,
-    seconds: file?.[2] ? Number(file[2]) : null,
-    title: md.match(/Title \(\d+\/100\):\s*\*\*(.+?)\*\*/)?.[1] || null,
-    description: block(md),
-  };
-}
 
 /** "a, b, c" (the Tags block) → ["a", "b", "c"]. */
 export const splitTags = (tags) => String(tags || "").split(/,\s*/).map((t) => t.trim()).filter(Boolean);

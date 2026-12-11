@@ -142,7 +142,7 @@ if (process.argv.includes("--probe")) {
   const V = await imp("motion-vehicle.js");
   const { expandFx } = await imp("fx-expand.js");
   await imp("clips/index.js");
-  const { compileSceneTracks, rootAt } = await imp("motion-track.js");
+  const { compileSceneTracks, evalTrack, rootAt } = await imp("motion-track.js");
   const { dimsForRig } = await imp("motion-ik.js");
 
   const sceneProbe = JSON.parse(JSON.stringify(scene));
@@ -166,14 +166,14 @@ if (process.argv.includes("--probe")) {
   check(!!gTank?.tracks?.track_l && !!gTank?.tracks?.track_r, "tank geo has track_l and track_r scroll metadata");
   check(!!gTank?.gun && !!gApc?.gun, "tank and apc geo have gun recoil cut metadata");
 
-  // 1) Turret traverse & gun elevation
+  // 1) Turret traverse & gun elevation (+angle = toward +X / left in vehicle frame)
   const tur0 = V.jointAt(tank, "turret", 0.0);
   const turFire1 = V.jointAt(tank, "turret", 5.5);
   const turFire2 = V.jointAt(tank, "turret", 8.8);
   const gunFire2 = V.jointAt(tank, "gun", 8.8);
   check(Math.abs(tur0) < 5, `tank turret starts near rest (${tur0.toFixed(1)}°)`);
-  check(turFire1 < -20, `tank turret slews right toward Shot 1 target (${turFire1.toFixed(1)}°)`);
-  check(turFire2 > 15 && gunFire2 > 6, `tank turret slews left (${turFire2.toFixed(1)}°) & gun elevates (${gunFire2.toFixed(1)}°) toward high target`);
+  check(turFire1 > 20, `tank turret slews onto Shot 1 target (${turFire1.toFixed(1)}°)`);
+  check(turFire2 < -10 && gunFire2 > 6, `tank turret slews toward Shot 2 (${turFire2.toFixed(1)}°) & gun elevates (${gunFire2.toFixed(1)}°) toward high target`);
 
   // 2) Barrel recoil & muzzle world sync & hull firing rock
   const recBefore = V.barrelRecoilAt(tank, 5.45);
@@ -196,7 +196,7 @@ if (process.argv.includes("--probe")) {
   const apcRec1 = V.barrelRecoilAt(apc, 10.525);
   const apcRecGap = V.barrelRecoilAt(apc, 10.65);
   const apcRec2 = V.barrelRecoilAt(apc, 10.685);
-  check(apcTurAtFire < -10, `apc turret tracks z4 actor (${apcTurAtFire.toFixed(1)}°)`);
+  check(apcTurAtFire > 20, `apc turret tracks z4 actor (${apcTurAtFire.toFixed(1)}°)`);
   check(apcRec1 > 0.08 && apcRecGap < 0.05 && apcRec2 > 0.08, `apc 30mm autocannon cycles recoil across burst (${apcRec1.toFixed(3)} -> ${apcRecGap.toFixed(3)} -> ${apcRec2.toFixed(3)})`);
 
   // 4) Differential track scroll & neutral-steer pivot
@@ -206,12 +206,13 @@ if (process.argv.includes("--probe")) {
 
   const pL = V.jointAt(piv, "track_l", 3.0);
   const pR = V.jointAt(piv, "track_r", 3.0);
-  check(pL < -1.5 && pR > 1.5 && Math.abs(pL + pR) < 0.1, `tank stationary pivot counter-rotates tracks (L=${pL.toFixed(2)} m, R=${pR.toFixed(2)} m)`);
+  check(pL > 1.5 && pR < -1.5 && Math.abs(pL + pR) < 0.1, `tank stationary pivot counter-rotates tracks (L=${pL.toFixed(2)} m, R=${pR.toFixed(2)} m)`);
 
   // 5) Shell impact explosions & zombie kills
   const exps = xf.fx.filter((e) => e.kind === "explosion");
   check(exps.length >= 2, `expanded ${exps.length} shell impact explosions from tank/apc fire`);
-  check(tracks.get("z1")?.falls?.some((f) => f.cause === "blast" && f.kill), "z1 killed by tank 120mm blast impact");
+  const z1Down = evalTrack(tracks.get("z1"), 8.5);
+  check(z1Down.groundK > 0.5 && (tracks.get("z1")?.burns?.length || 0) > 0, "z1 killed & burnt by tank 120mm blast impact");
 
   if (fails.length) {
     console.error(`\nPROBE FAILED (${fails.length}):\n - ${fails.join("\n - ")}`);

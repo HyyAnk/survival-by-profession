@@ -150,10 +150,40 @@ rare one-off place (a dam, a ship, a lab): a code model in the City Kit, which t
   `<ep>/h3/sets/<site>__room__<room>.json`, seed `hash32(site:rooms)`). Faces of one room side are merged (a corridor
   side walled in pieces is one face), seeds / ids come from the room + side + position, and each candidate finds the
   wall piece it stands in by position at dress time — the corridor is dressed the same in every scene that shows it.
-  `DRESSING_VERSION` 6.
+  `DRESSING_VERSION` 7: in a plan room the "show" wall (across from the corridor) is dressed first and nothing that
+  stands on the floor goes against the corridor side (cameras cut through it); the locker room gets a locker row
+  (`POLICE.lockerRow`).
+- **Whole-floor slab** (`layout.planBox`): one floor 20 mm under and one ceiling 80 mm over the whole ground floor, so a
+  camera looking past a cut wall into a room the scene leaves out sees dark floor and ceiling, never the city's lawn
+  or the sky.
+- **Fixtures** (`building-prefabs.mjs`) may stand against any wall of a plan room except its corridor side.
+- **Cameras of a door scene** ("the gym doors"): `layout.camFrom` (180 for a back-row door) turns every `from` of the
+  compiler so the cameras stand on the corridor side, never inside the room behind the door; the door
+  (`layout.focusDoor`) and the wall it stands in go into every shot's `cut.keep`; who is still inside the room behind
+  the door is not framed (the door is the picture).
+- **cam-gate `CAM_DOOR_FLOAT`:** a door kept while its wall is cut would float; compile-scene drops it from `keep`.
 - **Police program** (ground floor): front row `lobby` (front desk, bench, entrance + glass doors to the corridor) ·
   `duty_office` · `kit_store` · `canteen` | `briefing` · `cid_office` · `interview`; `corridor` (3.4–3.8 m); back row
   `gym` (double `gym_doors`) · `stair` (`main_stair`) · `lockers` (`locker_bench`) · `control` (`screen_wall`,
   `radio_desk`) · `custody` (`booking_desk`, `bench`) · `cells` (`cell_1…4`, `cell_hatches`, via `cell_gate`); rear
   `sally_port` (van dock, `dock_shutter` from custody, `yard_gate` out). Corridor marks `<room>_foot` stand by each door.
 - `--no-plan` turns it off; `stage.plan` in the compile report says which file, room and rooms.
+
+### Pilot result (2026-12-11, `episodes/_h3_heroset_test`, BEL-police)
+
+Plan 65.4 × 34.8 m in mass 654's shell; the 4 scenes: s01 custody suite → custody + corridor + cells + sally port;
+s02 gym doors → corridor + gym + stair + CID office (across); s03 → lockers + corridor; s04 → control + corridor. One
+city origin / yaw for all four; the corridor's dressing is the same in every scene that shows it (one pool). Sheet:
+`python pipeline/h3/plan-sheet.py <plan.json> <out.png> --scenes <ep>/h3`.
+
+**Weak spots left at the end of the pilot (2 fix-round cap, owner 2026-12-11):**
+- s02 3–12 s: the dead stand on the corridor side with the officers instead of behind the gym doors (the fight stub
+  routes them through the shut door — a choreography gap, not the plan); 25–52 s the officers are buried / out of
+  frame; the CID office's floor across the corridor reads as a gym floor in the foreground.
+- s02 3 / 12 s, s03 1–3 s: a high camera over a cut room still sees lawn / street past the building's outer walls.
+- s03: the locker row stood on the far wall the camera cut away; last change (back-row rooms filmed from the corridor
+  side, `camFrom` 180) compiled + validated but NOT looked at; s01 / s04 cameras turned with it (they read OK before).
+
+**Open (next steps):** upper floors (the stair core leads nowhere yet); fitting a script `layout` into the plan;
+programs for hospital / school / shop / warehouse; `% STAGE` marks when the script has no H3 layout; a high camera over
+a cut room still sees the street beyond the building's walls (the cutaway has no roof over neighbours).

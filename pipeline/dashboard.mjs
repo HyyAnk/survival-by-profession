@@ -18,7 +18,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { EPISODES_DIR, CHANNEL_DIR, loadConfig, readJson, writeJson, parseArgs, seriesTitle, sha, ensureDir, HF_RENDER } from "./lib/common.mjs";
 import { qaPending } from "./qa-gate.mjs";
-import { parseYoutubeMd, parseShortsMd, parseTrailerMd } from "./lib/upload-notes.mjs";
+import { parseYoutubeMd, parseShortsMd } from "./lib/upload-notes.mjs";
 import * as youtube from "./youtube.mjs";
 
 const args = parseArgs();
@@ -48,7 +48,9 @@ function scanEpisode(folder, cfg) {
   const shots = readJson(at("shots.json"), null);
   const ytMdF = at("renders", `${id}_youtube.md`), shMdF = at("renders", `${id}_shorts.md`);
   const yt = parseYoutubeMd(stat(ytMdF) && fs.readFileSync(ytMdF, "utf8"));
-  const shorts = parseShortsMd(stat(shMdF) && fs.readFileSync(shMdF, "utf8")).map((s) => ({
+  // H3 makes no vertical 9:16 Shorts (owner 2026-12-11): an H3 story is the one long video — no Shorts tile, step or warning
+  const h3 = method === "H3";
+  const shorts = h3 ? [] : parseShortsMd(stat(shMdF) && fs.readFileSync(shMdF, "utf8")).map((s) => ({
     ...s, exists: !!(s.file && stat(at(s.file))), coverExists: !!(s.cover && stat(at(s.cover))),
   }));
   const final = fileInfo(dir, `renders/${id}_final.mp4`);
@@ -57,15 +59,6 @@ function scanEpisode(folder, cfg) {
   const thumbs = [..."ABCDEFGH"].map((v) => ({ variant: v, ...fileInfo(dir, `renders/thumbnails/${id}_thumb_${v}.jpg`) })).filter((t) => t.path);
   const thumbPreview = fileInfo(dir, `renders/thumbnails/${id}_thumb_preview.jpg`);
   const coversPreview = fileInfo(dir, `renders/shorts/covers/${id}_covers_preview.jpg`);
-  // H3 trailer Short (pipeline/h3/trailer.mjs): video, notes, six covers A–F to choose from
-  const trMdF = at("renders", `${id}_trailer.md`);
-  const trNotes = parseTrailerMd(stat(trMdF) && fs.readFileSync(trMdF, "utf8"));
-  const trailer = stat(at("trailer", "trailer.json")) || trNotes ? {
-    video: fileInfo(dir, `renders/${id}_trailer.mp4`),
-    title: trNotes?.title || null, description: trNotes?.description || null, seconds: trNotes?.seconds || null,
-    covers: [..."ABCDEF"].map((v) => ({ variant: v, ...fileInfo(dir, `renders/trailer/${id}_trailer_cover_${v}.jpg`) })).filter((c) => c.path),
-    preview: fileInfo(dir, `renders/trailer/${id}_trailer_covers_preview.jpg`),
-  } : null;
   const nParts = (ep.parts || []).length || 5;
   const duration = report?.duration_s || timeline?.duration || null;
 
@@ -111,8 +104,7 @@ function scanEpisode(folder, cfg) {
   step("render", "Render", final ? 1 : 0, 0, final ? `${(final.size / 1e6).toFixed(0)} MB · ${final.mtime.slice(0, 16).replace("T", " ")}` : "chưa render");
   step("thumbs", "Thumbnail", Math.min(thumbs.length, 3), 3, `${thumbs.length} bản`);
   step("notes", "Ghi chú YouTube", yt ? 1 : 0, 0, yt ? "title · mô tả · tags" : "chưa có _youtube.md");
-  step("shorts", "Shorts", shorts.filter((s) => s.exists).length, nParts, `${shorts.filter((s) => s.exists).length}/${nParts} short`);
-  if (trailer) step("trailer", "Trailer (H3)", (trailer.video ? 1 : 0) + (trailer.covers.length >= 6 ? 1 : 0) + (trailer.title ? 1 : 0), 3, `${trailer.video ? "đã render" : "chưa render"} · ${trailer.covers.length}/6 thumbnail · ${trailer.title ? "có ghi chú" : "chưa ghi chú"}`);
+  if (!h3) step("shorts", "Shorts", shorts.filter((s) => s.exists).length, nParts, `${shorts.filter((s) => s.exists).length}/${nParts} short`);
 
   // ── warnings: error = breaks the upload, warn = something is stale or missing ─────────────────────────────────
   const warnings = [];
@@ -131,9 +123,6 @@ function scanEpisode(folder, cfg) {
   if (final && thumbs.length < 3) w("warn", `Thiếu thumbnail (${thumbs.length}/3)`, `node pipeline/run.mjs thumbnail ${id}`);
   if (final && shorts.some((s) => s.exists) && shorts.filter((s) => s.exists).length < nParts) w("warn", `Thiếu Shorts (${shorts.filter((s) => s.exists).length}/${nParts})`, `node pipeline/run.mjs shorts ${id}`);
   if (qa) w("warn", `${qa} ảnh chưa qua QA kể từ lần vẽ lại`, `node pipeline/qa-gate.mjs ${id}`);
-  if (trailer && !trailer.video) w("warn", "Trailer (H3) chưa render", `node pipeline/run.mjs trailer ${id}`);
-  if (trailer?.video && (!trailer.title || trailer.covers.length < 6)) w("warn", `Trailer thiếu ${!trailer.title ? "ghi chú YouTube" : `thumbnail (${trailer.covers.length}/6)`}`, `node pipeline/run.mjs trailer ${id}`);
-  if (trailer?.title && trailer.title.length > 100) w("error", `Tiêu đề trailer dài ${trailer.title.length}/100`);
   for (const t of yt?.titles || []) if (t.text.length > 100) w("error", `Tiêu đề dài ${t.text.length}/100: "${t.text.slice(0, 40)}…"`);
   if (yt?.description) {
     if (yt.description.length > 5000) w("error", `Mô tả dài ${yt.description.length}/5000 ký tự`);
@@ -159,7 +148,7 @@ function scanEpisode(folder, cfg) {
   if (vYt?.thumbError) w("warn", `Thumbnail chưa đặt được trên YouTube: ${vYt.thumbError}`);
   // last time anything happened on this video (home page "Hoạt động gần đây" sort)
   const activity = Math.max(...["episode.json", "shots.json", "timeline.json", "build_report.json", "publish.json", "youtube.json"].map((f) => stat(at(f))?.mtimeMs || 0),
-    final ? Date.parse(final.mtime) : 0, trailer?.video ? Date.parse(trailer.video.mtime) : 0);
+    final ? Date.parse(final.mtime) : 0);
   return {
     id, folder, method, activity: activity ? new Date(activity).toISOString() : null,
     story: ep.story?.story_id || id, ep: ep.story?.ep || null, oneVideo: !!(ep.one_video || ep.story?.one_video), epTitle: ep.story?.ep_title || ep.front?.ep_title || null,
@@ -170,17 +159,17 @@ function scanEpisode(folder, cfg) {
     parts: (ep.parts || []).map((p, i) => ({ n: i + 1, title: p.title || p.short_title || null })),
     duration, final, clean, thumbs, thumbPreview, coversPreview,
     youtube: yt, opening: ytJson?.opening || null, hashtags: ytJson?.hashtags || [], question: ytJson?.question || null,
-    shorts, trailer, steps, warnings, publish,
-    studio: !!stat(at("video", "index.html")), trailerStudio: !!stat(at("trailer", "video", "index.html")),
+    shorts, noShorts: h3, steps, warnings, publish,
+    studio: !!stat(at("video", "index.html")),
   };
 }
 
 // ── scan cache: an episode is re-read only when one of these changed (file mtime/size; folder mtime = files added/removed) ──
 const SIG_FILES = ["episode.json", "youtube.json", "build_report.json", "timeline.json", "shots.json", "publish.json", "cast.json", "h2/cast.json",
-  "images/_qa/passed.json", "trailer/trailer.json", "video/index.html", "trailer/video/index.html"];
+  "images/_qa/passed.json", "video/index.html"];
 const SIG_DIRS = ["images", "cast", "h2/plates", "h2/sheets/png"];
 // every file in these is stat'ed (renders, thumbnails, Shorts and covers are overwritten in place)
-const SIG_LIST = ["renders", "renders/thumbnails", "renders/shorts", "renders/shorts/covers", "renders/trailer"];
+const SIG_LIST = ["renders", "renders/thumbnails", "renders/shorts", "renders/shorts/covers"];
 const fsp = fs.promises;
 const mt = async (f) => { try { const st = await fsp.stat(f); return `${Math.round(st.mtimeMs)}.${st.size}`; } catch { return "-"; } };
 async function signature(dir) {
@@ -298,8 +287,6 @@ function savePublish(id, body) {
   const f = path.join(dir, "publish.json");
   const cur = readJson(f, {});
   if (body.video) cur.video = cleanEntry({ ...cur.video, ...body.video });
-  // the trailer entry also keeps the thumbnail the owner picked (A–F)
-  if (body.trailer) cur.trailer = { ...cleanEntry({ ...cur.trailer, ...body.trailer }), cover: /^[A-F]$/.test(body.trailer.cover ?? cur.trailer?.cover ?? "") ? (body.trailer.cover ?? cur.trailer.cover) : "" };
   if (body.shorts) {
     cur.shorts = cur.shorts || {};
     for (const [k, v] of Object.entries(body.shorts)) if (/^\d{1,2}$/.test(k)) cur.shorts[k] = cleanEntry({ ...cur.shorts[k], ...v });
@@ -433,7 +420,7 @@ const portOpen = (port) => new Promise((ok) => {
 });
 async function openStudio(id, which) {
   const dir = epFolder(id);
-  const proj = which === "trailer" ? path.join(dir, "trailer", "video") : path.join(dir, "video");
+  const proj = path.join(dir, "video");
   if (!stat(path.join(proj, "index.html"))) throw new Error(`Chưa có project HyperFrames (${path.relative(dir, proj)}) — chạy build trước`);
   const key = `${id}:${which}`;
   const cur = studios.get(key);
@@ -481,7 +468,7 @@ const server = http.createServer(async (req, res) => {
     }
     if ((m = p.match(/^\/api\/studio\/([\w-]+)$/)) && req.method === "POST") {
       try {
-        return send(res, 200, await openStudio(m[1], url.searchParams.get("which") === "trailer" ? "trailer" : "video"));
+        return send(res, 200, await openStudio(m[1], "video"));
       } catch (e) {
         return send(res, 400, { error: String(e.message || e) });
       }

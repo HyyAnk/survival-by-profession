@@ -91,7 +91,7 @@ building_map:
         - { id: dock_arch, kind: opening, zones: [dock, hall], state: open }
         - { id: front_doors, kind: double, zones: [hall, street], state: closed }
 parts:
-  - { n: 1, title: "Convoy and precinct", days: "0", short_title: "Day 0: highway and hall" }
+  - { n: 1, title: "Convoy and precinct", days: "0" }
 ---
 
 ### Part 1 · Convoy and precinct

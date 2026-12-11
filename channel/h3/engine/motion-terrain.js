@@ -193,7 +193,7 @@ export function terrainSegs(segs, ws, world = null, startPos = null) {
   }
 }
 
-const used = (s) => s.stairs || s.settle || s.ladder || s.rope || s.slope || s.water != null || (s.clip && (s.clip.climb || s.clip.rope || s.clip.rootY || s.clip.grips || s.clip.floatY != null));
+const used = (s) => !s.board && (s.stairs || s.settle || s.ladder || s.rope || s.slope || s.water != null || (s.clip && (s.clip.climb || s.clip.rope || s.clip.rootY || s.clip.grips || s.clip.floatY != null)));
 
 /**
  * Hook B (after the planted-foot intervals): the root height (stairs, ladder, rope, jumps, slopes, water), feet put on treads, and the
@@ -337,7 +337,7 @@ export function terrainTrack(track, api, opts = {}) {
   const extra = [];
   for (let i = 0; i < segs.length; i++) {
     const s = segs[i], c = s.clip;
-    if (!c || !c.grips || s.noGrips) continue;
+    if (!c || !c.grips || s.noGrips || s.board) continue;
     const tEnd = segs[i + 1] ? segs[i + 1].t0 + Math.min(0.12, segs[i + 1].fade ?? 0) : track.duration;
     for (const g of c.grips) {
       for (const [ta, tb] of gripWindows(track, s, g, tEnd, api)) {

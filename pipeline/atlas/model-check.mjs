@@ -314,7 +314,7 @@ if (flags.has('--board')) {
   process.exit(0);
 }
 
-const stressArg = args.find((a) => a.startsWith('--stress=')), cityArg = (args.find((a) => a.startsWith('--city=')) || '').slice(7) || undefined;
+const stressArg = args.find((a) => a.startsWith('--stress=')), cityArg = (args.find((a) => a.startsWith('--city=')) || '').slice(7) || undefined, dmgCheck = flags.has('--damage');
 if (stressArg && ids.length) { // many random parameter sets, in every city: budgets, footprint, coplanar faces, LOD rules
   const N = Number(stressArg.slice(9)) || 200, CITIES = [undefined, 'ALD', 'IRV', 'SLT', 'BEL', 'KES', 'THW'];
   let worst = 0;
@@ -322,6 +322,7 @@ if (stressArg && ids.length) { // many random parameter sets, in every city: bud
     const mod = await load(`${id}.mjs`), meta = mod.meta, P = meta.params || {}, problems = [], max = [0, 0, 0];
     for (let i = 0; i < N; i++) {
       const u = (j) => (hash32(`${id}:${i}:${j}`) % 100000) / 100000, s = { seed: 1000 + i, city: CITIES[i % CITIES.length], name: '' };
+      if (dmgCheck) { const lv = i % 4; if (lv > 0) s.damage = { level: lv, seed: 500 + i }; }
       const entries = Object.entries(P);
       entries.forEach(([key, v], j) => { if (!('min' in v)) { if (v.any) { const l = meta[v.any] || meta.serves || [null]; s[key] = l[Math.floor(u(j) * l.length)]; } else if (v.list) s[key] = v.list[Math.floor(u(j) * v.list.length)]; else if (v.bool) s[key] = u(j) < 0.3; } });
       const vName = s.variant ?? meta.defaults?.variant;
@@ -351,7 +352,12 @@ let bad = 0;
 for (const f of todo) {
   if (!files.includes(f)) { console.log(`FAIL ${f}: no such file in channel/atlas/kit/models/`); bad++; continue; }
   const r = await checkModel(f);
+  if (dmgCheck && r.meta && (r.meta.group === 'building' || r.meta.group === 'large')) {
+    const mod = LIB[r.id];
+    for (const s of r.meta.samples || []) for (const lv of [1, 2, 3]) checkBuild(r.meta, mod, { ...s, name: `${s.name} [D2 lv${lv}]`, damage: { level: lv, seed: 70 + lv } }, r.problems);
+    r.problems = [...new Set(r.problems)];
+  }
   if (r.problems.length) { bad++; console.log(`FAIL ${r.id} (${r.problems.length})`); for (const p of r.problems.slice(0, flags.has("--all") ? 1e9 : 30)) console.log(`  - ${p}`); if (!flags.has("--all") && r.problems.length > 30) console.log(`  … ${r.problems.length - 30} more`); }
-  else console.log(`OK   ${r.id} — ${r.meta.group}, triangles ${r.stats.map((s) => s.tris).join(' / ')} (near / mid / far), ${r.stats[0].anchors.length} anchors, ${r.meta.samples.length} samples + range sweep${r.variety ? ` · variety in 40 seeds: ${r.variety.axes} axes, ${r.variety.mid} mid, ${r.variety.far} far silhouettes, top ${Math.round(r.variety.top * 100)} %, name signs ${Math.round(r.variety.name * 100)} %${r.variety.styles ? `, ${r.variety.styles} styles, roofline ±${(r.variety.roofline / 2).toFixed(1)} m` : ''}` : ''}`);
+  else console.log(`OK   ${r.id} — ${r.meta.group}, triangles ${r.stats.map((s) => s.tris).join(' / ')} (near / mid / far), ${r.stats[0].anchors.length} anchors, ${r.meta.samples.length} samples + range sweep${dmgCheck ? ' + D2 lv1..3' : ''}${r.variety ? ` · variety in 40 seeds: ${r.variety.axes} axes, ${r.variety.mid} mid, ${r.variety.far} far silhouettes, top ${Math.round(r.variety.top * 100)} %, name signs ${Math.round(r.variety.name * 100)} %${r.variety.styles ? `, ${r.variety.styles} styles, roofline ±${(r.variety.roofline / 2).toFixed(1)} m` : ''}` : ''}`);
 }
 process.exit(bad ? 1 : 0);

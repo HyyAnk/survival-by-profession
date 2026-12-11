@@ -19,8 +19,8 @@ tension out while the hero only watches, (4) ORDINARY fights are weaker by desig
 - Planning: `part-pack` prints the cold open (Part 1) and "COLD OPEN SOURCE" + payoff shots (the later part); cold shots re-stage the
   later shots with `src` + `node pipeline/h2/cold-open.mjs <ep>`; h2-merge flags stale / never-imported cold shots — guide/set-pieces.md
   "Cold open".
-- Chapters: none extra — Part 1's chapter "Day 0 · <title>" at 0:00 covers the cold open. Shorts: the Part 1 Short keeps the cold open
-  (it is the hook) and is titled by its story day (Day 0), not the cold open's.
+- Chapters: none extra — Part 1's chapter "Day 0 · <title>" at 0:00 covers the cold open. No Shorts (owner
+  2026-12-11): nothing in the script is written or limited for a Short.
 
 Copy everything below the line into the script agent. It adds one frontmatter field (`cold_open`), one opening scene at the top of
 Part 1 and six rules for the first minute. It works alongside the combat-level rules (2026-11-08) and the fight-writing rules

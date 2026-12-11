@@ -123,7 +123,7 @@ needs:
   - { kind: move, what: "shield push against a door gap" }
   - { kind: move, what: "wrap a chain through door handles" }
 parts:
-  - { n: 1, title: "The custody suite", days: "0", short_title: "Day 0: the prisoners are dead" }
+  - { n: 1, title: "The custody suite", days: "0" }
 ---
 
 ### Part 1 · The custody suite

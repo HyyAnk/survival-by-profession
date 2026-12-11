@@ -22,7 +22,7 @@ Stop and report at any STOP.
    - Show the ingest warnings to the user (segment count, unknown tags, long Situation Bars,
      parts that do not open on [HOOK] / end on [CLIFF]).
    - Script format v2 (since E001 rev. 2026-10-14): `### Part N · Title` headings split the story into
-     short-ready parts (frontmatter `parts` gives titles/short_title), `@ STATUS · DAY 7 · Label: value · …`
+     parts (frontmatter `parts` gives titles; `short_title` is ignored — no Shorts, owner 2026-12-11), `@ STATUS · DAY 7 · Label: value · …`
      lines are silent data cards (never narrated), and the tags [HOOK] [PROBLEM] [CLIFF] [RULE] [MYSTERY]
      [COUNTER] are known. `counter` in the frontmatter names the running number charted on status cards.
    - Writing Rules v4 (from 2026-10-16, first: E003 re-lock): a story read aloud, not a report: no "First problem:",

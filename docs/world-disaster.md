@@ -83,26 +83,24 @@ Opt-in inside `world.city` (absent = intact Day-0 city):
 
 ---
 
-## 4. Layer 2 — Building Damage Params (`kit.mjs` & Building Models)
+## 4. Layer 2 — Building Damage Params (`kit.mjs` & Building Models) — IMPLEMENTED
 
-Add an optional non-breaking parameter `damage` to City Kit building models (`shopfront_walkup`, `detached_house`, `rowhouse`, `apartment_block`, `office_midrise`, `big_box_store`, `gas_station`, `garage_workshop`):
+Add an optional non-breaking parameter `damage` to City Kit building/large models (`shopfront_walkup`, `detached_house`, `rowhouse`, `office_midrise`, `office_tower`, `residential_tower`, `gas_station`, `parish_church`):
 
 ```js
 // Passed by city.js when disaster is active; omitted (0) in normal mode & default model-check
 damage: { level: 0..3, seed: <int> }   // 0 = intact, 1 = looted/broken, 2 = scorched/battered, 3 = structural
 ```
 
-**Drawing rules (must pass `model-check.mjs` & `MIN_SEP >= 0.008` m):**
+**Implemented drawing & engine rules (`channel/atlas/kit/kit.mjs` `applyBuildingDamage` + per-model Level 2–3 hooks, verified via `model-check.mjs --damage --stress=300` with `MIN_SEP >= 0.008` m):**
 - **Level 1 (Looted / Barricaded):**
-  - Replace selected ground-floor `glass_shop` / `glass` panes with dark interior recess (`gun_black`) + 2–3 triangular glass shard strips (`glass_clear` / `glass_dark`) on frame edges.
-  - Add crossed timber planks (`wood`, proud by ≥ `0.02 m` over door/window plane) on ~30–50% of shopfronts/houses.
-  - Optional half-open/bent roller shutter (`metal_dark`).
+  - Splits large glazed shop/curtain bays (`gw >= 3.8 || gh >= 5.0`) into discrete broken bays, replaces selected `glass_shop` / `glass` panes with dark interior recess (`screen_off` / `gun_black`) + jagged triangular glass shards (`glass_clear`).
+  - Adds varied timber barricades (`wood`, proud by ≥ `0.014 m`, clamped within `0.185 m` below `y = 2.4 m`): crossed planks, crooked plywood + batten, or partial lower planks; pried/half-open corrugated roller shutters (`metal_dark`/`metal`) on ground-floor shops & gas-station service bays; dry foliage/planters (`soil` / `trunk_dk`).
 - **Level 2 (Fire-damaged / Battered):**
-  - Includes Level 1 + triangular/flared `soot` patches (`proud: 0.015 m`) rising above 1–2 window openings onto upper walls.
-  - Missing/tilted awning panels (`rotX` / `rotZ` ±8–18°) and crooked signboards (`rotZ` 10–25° hanging by one bracket).
-- **Level 3 (Structural — max ~3–5% of downtown buildings, `day >= 10`):**
-  - Omit one upper-corner bay volume, expose recessed floor slab (`concrete`) + jagged parapet edges + 2–3 short `metal_dark` rebar stubs.
-- All building choices remain deterministic from `(p.seed, p.damage.seed)` and obey LOD2 triangle budgets (`BUDGETS.building`).
+  - Includes Level 1 + multi-storey climbing `soot` plumes (`proud >= 0.014 m` over aligned upper boxes), scorched canopies/balconies/porch rails, missing curtain-wall fins, torn shutters, burnt gas pumps / darkened price pylons, and safe `tiltPart` on wall signs & small awnings (`minY >= 2.45 m`, skipping wide canopies > `7.5 m`).
+- **Level 3 (Structural — `day >= 10` or near `burn` hotspots `< 22 m`):**
+  - Structural collapses directly inside the building geometry (L-split top floors / notched `cornice` & `parapet` + recessed `concrete` `'collapsed slab'` + `rubble block` + cut-wall `soot` + bent `metal_dark` `'exposed rebar'`), pitched roof burn-through with exposed `wood` rafters (`detached_house`, `parish_church`), snapped chimneys, bent finials/flagpoles/antennas.
+- All building choices remain deterministic from `(p.seed, p.damage.seed)` without shifting intact Day-0 PRNG draws, and obey LOD2 triangle budgets (`BUDGETS.building` / `BUDGETS.large`). Verify with `node pipeline/atlas/model-check.mjs <id> --damage --stress=300` and inspect with `node pipeline/atlas/model-preview.mjs <id> --damage all` or `--street --city BEL --damage mix`.
 
 ---
 
@@ -177,7 +175,7 @@ Attached in `director.js` after `city` and `fxScene` mount, evaluated purely fro
 | Phase | Scope | Files Touched | Gate & Verification |
 |---|---|---|---|
 | **D1 — Decay & Blackout** | `world.city.disaster` config, `uDecay` grass/paving weathering, kerb weed `tufts`, blackout (`city.glow` + `massGlow` + traffic lamps) | `city.js`, `city-paint.js`, `city-streets.js`, `director.js`, `validate.mjs` | Compare snapshots of `BEL_downtown` at `day: 0, 3, 25, 45` (day + night `sky`) |
-| **D2 — Building Damage** | Optional `damage: { level, seed }` on City Kit buildings (broken glass, wood barricades, soot plumes, tilted awnings/signs, rare corner collapse) | `shopfront_walkup.mjs` first, then `detached_house`, `rowhouse`, `apartment_block`, `office_midrise`, `big_box_store` | `model-check.mjs <id> --stress=300` (check `MIN_SEP >= 0.008`, LOD budgets) |
+| **D2 — Building Damage (DONE)** | `damage: { level, seed }` in `kit.mjs` (`applyBuildingDamage`) + 8 building/large models (broken/jagged glass, 3 barricade styles, pried roller shutters, climbing soot plumes, tilted signs, Level 3 corner collapse / roof burn-through) | `kit.mjs`, `shopfront_walkup`, `detached_house`, `rowhouse`, `office_midrise`, `office_tower`, `residential_tower`, `gas_station`, `parish_church`, `city.js`, `model-check.mjs`, `model-preview.mjs`, `preview.js`, `street.js` | `model-check.mjs <id> --damage --stress=300` (all 8 pass `MIN_SEP >= 0.008`, LOD budgets); `model-preview.mjs <id> --damage all` & `--street --damage mix` |
 | **D3 — `apocalypse_kit` Props** | Build `apocalypse_debris.mjs`, `apocalypse_infra.mjs`, `apocalypse_remains.mjs` (zero gore, stylized clean bones/slumps) | `channel/atlas/kit/models/apocalypse_*.mjs`, `wanted.json` (atlas owner) | `model-check.mjs` + `model-preview.mjs` + owner review in **Kho 3D** |
 | **D4 — Cluster Generator** | `city-disaster.js`: replace `street_kit` cars with Item Kit `wrecked`/`burnt`/`abandoned`/`overturned` pile-ups, checkpoints, shop spills, colliders, tile merging | `channel/h3/engine/city-disaster.js`, `city.js`, `build.mjs` (stage Item Kit vehicles + `apocalypse_*` automatically) | `city-view.mjs BEL_downtown` + actor/crowd collider walk-around test + `cam-gate.mjs` |
 | **D5 — Ambient City FX** | `city-fx.js`: distant smoke plumes, wind-blown paper/ash motes, dying beacons, snapped-cable sparks | `channel/h3/engine/city-fx.js`, `director.js`, `fx-check.mjs` | `fx-seek-check.mjs` (A → B → C → A pixel match) |
@@ -189,4 +187,4 @@ Attached in `director.js` after `city` and `fxScene` mount, evaluated purely fro
 
 1. **Quickest high-impact start (D1 + D4 vehicle pile-ups):** Already-approved Item Kit vehicles (`car`, `van`, `pickup`, `bus`, `emergency`, `military`) already implement `wrecked`, `burnt`, `abandoned`, and `overturned` states — pairing them with D1 blackout + grass/road decay immediately turns Bellhaven into an outbreak city.
 2. **Next (D3 + rest of D4):** Add `apocalypse_debris`, `apocalypse_infra`, and `apocalypse_remains` so intersections, shopfronts, and pavements gain storytelling clutter and clean stylized bodies/skeletons.
-3. **Polish (D2 + D5 + D6):** Add building `damage` variants and deterministic ambient FX, then lock with `_h3_disaster_test`.
+3. **Completed (D2) + next (D6):** Building `damage` engine & City Kit support (`D2`) are now implemented and locked alongside `D1`–`D5` in `_h3_disaster_test`; remaining polish is `D6` (`--disaster` episode showcase/gate integration).

@@ -251,6 +251,9 @@ export function planLayout(plan, { place = "", bar = "", look = "", reach = 9 } 
   else {
     // in the corridor at a door: the room behind it + the rooms whose corridor door is within `reach`
     if (hit.at.room) keep.add(hit.at.room);
+    // … and the room across the corridor from that door: the camera stands in it to film the door through the cut wall
+    const across = rooms.find((r) => r.row !== byId.get(hit.at.room || "")?.row && (r.row === "front" || r.row === "back") && r.rect[0] < hit.at.x && r.rect[2] > hit.at.x);
+    if (across) keep.add(across.id);
     for (const d of plan.doors) {
       const other = d.between.find((b) => b !== focus.id);
       // only rooms whose door stands open (a shut door shows nothing behind it)
@@ -264,6 +267,7 @@ export function planLayout(plan, { place = "", bar = "", look = "", reach = 9 } 
     w: r2(r.rect[2] - r.rect[0]),
     d: r2(r.rect[3] - r.rect[1]),
     at: [r2((r.rect[0] + r.rect[2]) / 2), r2((r.rect[1] + r.rect[3]) / 2)],
+    corridorSide: r.row === "front" ? "front" : r.row === "back" ? "back" : null,
     openSide: "none", // a real building: every wall stands (the camera's cutaway hides what is in its way)
     plan: true,
     ...(r.furnish === false ? { furnish: false } : {}),
@@ -314,12 +318,20 @@ export function planLayout(plan, { place = "", bar = "", look = "", reach = 9 } 
     synthetic: false,
     focus: focus.id,
     behind: hit.at?.room || null, // "the gym doors": what is behind the door (the dead come from there)
+    focusDoor: hit.at?.door || null, // … and that door: the scene's subject, it stays in the picture with its wall
     focusAt: hit.at ? [hit.at.x, r2((corridor.rect[1] + corridor.rect[3]) / 2)] : null,
+    // where the cameras stand round the action (compile-scene adds it to every `from`): at a door off the corridor, on
+    // the corridor's side of that door — never inside the room behind it, looking out through the wall with the door;
+    // a room scene: from its corridor side too, looking at the room's show wall (where its dressing goes)
+    camFrom: (byId.get(hit.at?.room || focus.id)?.row === "back") ? 180 : 0,
     zones,
     doors,
     marks,
     // the city sits round the plan, not round whichever door this scene happens to show
     cityRef: { pos: [0, 0, 0], wall: "back" },
+    // the whole ground floor: set.mjs lays a slab under / over it, so a camera looking past a cut wall into a room this
+    // scene leaves out sees floor and ceiling, not the city's lawn and the sky
+    planBox: [Math.min(...rooms.map((r) => r.rect[0])), Math.min(...rooms.map((r) => r.rect[1])), Math.max(...rooms.map((r) => r.rect[2])), Math.max(...rooms.map((r) => r.rect[3]))],
   };
 }
 

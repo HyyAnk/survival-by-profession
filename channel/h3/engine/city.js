@@ -80,7 +80,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     layout, toon: groundToon, toonGrad, stage, noInk, terrainShade, terrainFile, landTrees, landRocks, waterReflect, ...(horizon !== undefined ? { horizon } : {}),
     bridgeKit: LIB.bridge_kit ? { mod: LIB.bridge_kit, buildModel } : null,   // docs/bridges.md step 4: bridges from the City Kit model
     disaster: D,
-    colors: { base: base.concrete, lot: (g) => base[GROUND_SLOT[g] || "concrete"], walk: base.sidewalk, road: base.asphalt, line: base.line || "#e8e2c8", water: base.water || "#6f93a6", bed: base.soil || "#6e6250", deck: base.concrete },
+    colors: { base: base.concrete, lot: (g) => base[GROUND_SLOT[g] || "concrete"], walk: base.sidewalk, road: base.asphalt, line: base.line || "#e8e2c8", water: base.water || "#6f93a6", bed: base.soil || "#6e6250", deck: base.concrete, metalDark: base.metal_dark || "#4b5357", trim: base.trim || "#3a3f42", stone: base.stone || "#a39c8e", lampGlow: base.lamp_glow || "#f6e8b0" },
   });
   const ground = G.group; group.add(ground);
   shade = G.shade; if (shade) for (const m of mats.values()) shade.patch(m);
@@ -124,14 +124,21 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   };
   const buildingDamage = new Map();
   if (D && D.day > 0 && D.density.damage > 0) {
-    const rate = Math.min(1, (0.28 + D.decay * 0.68) * D.density.damage);
+    const rate = Math.min(1, (0.58 + D.decay * 0.40) * D.density.damage);
+    const [hOx, hOz] = stage?.at || [0, 0];
+    const burnHotspots = (D.hotspots || []).filter((h) => h.kind === "burn" && Array.isArray(h.at)).map((h) => [h.at[0] + hOx, h.at[1] + hOz]);
     layout.place.forEach((pl, idx) => {
       if (pl.prop || pl.bridge || pl.m === "pocket_park" || pl.m === "parking_lot") return;
       const bh = hash32(`bld:${pl.lot || ""}:${idx}:${D.seed}`) / 4294967296;
       let lv = 0;
-      if (bh < rate * 0.14 && D.day >= 10) lv = 3;
-      else if (bh < rate * 0.46 && D.day >= 2) lv = 2;
+      if (bh < rate * 0.09 && D.day >= 10) lv = 3;
+      else if (bh < rate * 0.42 && D.day >= 2) lv = 2;
       else if (bh < rate) lv = 1;
+      for (const [bx, bz] of burnHotspots) {
+        const dist = Math.hypot(pl.at[0] - bx, pl.at[1] - bz);
+        if (dist < 22 && D.day >= 10) lv = 3;
+        else if (dist < 42 && lv < 2) lv = 2;
+      }
       if (lv > 0) buildingDamage.set(idx, lv);
     });
   }
@@ -278,7 +285,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     seatCache.set(pl.idx, out); return out || {};
   };
   const seatCache = new Map();
-  const colliders = [...(G.bridgeKit?.colliders || [])], anchors = [], seenColl = new Set();   // a bridge's own colliders (railings, piers, towers, lamps), not its box
+  const colliders = [...(G.bridgeKit?.colliders || []), ...(G.tunnelColliders || [])], anchors = [], seenColl = new Set();   // a bridge's own colliders (railings, piers, towers, lamps), not its box
   const rotXZ = (x, z, c, s) => [x * c + z * s, -x * s + z * c];   // three.js rotation about +Y
 
   const treeSize = new Map();   // tree placement idx → { y0, bbox } (model frame), recorded as its tile is built
@@ -303,10 +310,14 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
       let r; try { r = buildModel(mod, p, lod, LIB); } catch (e) { stats.missing[pl.m + " (error)"] = (stats.missing[pl.m + " (error)"] || 0) + 1; continue; }
       if (r.joints?.length) bakeJointRest(r);
       const th = (pl.rot * Math.PI) / 180, c = Math.cos(th), s = Math.sin(th), col = resolvePalette(palette, CITY, p.seed ?? 1);
-      if (dmgLevel >= 2) {
-        const sootHex = palette.slots.soot || "#2a2624", kSoot = dmgLevel === 3 ? 0.18 : 0.09;
+      if (dmgLevel >= 1) {
+        const sootHex = palette.slots.soot || "#2a2624", kSoot = dmgLevel === 3 ? 0.18 : dmgLevel === 2 ? 0.10 : 0.04;
         for (const sl of ["wall_a", "wall_b", "wall_c", "roof_flat", "roof_pitch"]) {
           if (col[sl]) col[sl] = "#" + new THREE.Color(col[sl]).lerp(new THREE.Color(sootHex), kSoot).getHexString();
+        }
+        const dryHex = palette.slots.soil || "#7a6a55";
+        for (const sl of ["grass", "leaf_a", "blossom"]) {
+          if (col[sl]) col[sl] = "#" + new THREE.Color(col[sl]).lerp(new THREE.Color(dryHex), 0.55).getHexString();
         }
       }
       if (placeOnRoad(pl, r, c, s)) continue;
@@ -574,7 +585,8 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   // painted: grass tufts near a low camera (city-paint.js createTufts); paint.update(camera, t, renderer) once a frame
   const tufts = paint ? createTufts({ root: group, paint, grassHex: base.grass, noInk, toonGrad, weeds: D?.weeds ?? 0, clear }) : null;
   const paintApi = paint ? { look, tufts, setDownwash: (list) => tufts.setDownwash(list), update: (camera, t, renderer, o) => tufts.update(camera, t, renderer, surfaceAt, o), stats: () => ({ ...paint.stats, tufts: { ...tufts.stats, count: tufts.count, visible: tufts.mesh.visible } }) } : null;
-  return { group, ground, far, update, prepare, treesNear, dropItems, paint: paintApi, disaster: D, disasterFx, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, surfaceAt, surfaceUnder: G.surfaceUnder, waterAt: G.waterAt, quays: G.quays, piers: G.piers, stageY: G.stageY, bridges: G.bridges, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: (t) => { G.setTime(t); far?.setTime(t); }, groundStats: G.stats, terrain: G.terrain, terrainShade: G.shade , waterReflect: G.reflect};
+  if (G.tunnels?.length && !blackout) glow.set(base.lamp_glow || "#f6e8b0", "lamp_glow");
+  return { group, ground, far, update, prepare, treesNear, dropItems, paint: paintApi, disaster: D, disasterFx, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, surfaceAt, surfaceUnder: G.surfaceUnder, waterAt: G.waterAt, quays: G.quays, piers: G.piers, stageY: G.stageY, bridges: G.bridges, tunnels: G.tunnels, tunnelAt: G.tunnelAt, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: (t) => { G.setTime(t); far?.setTime(t); }, groundStats: G.stats, terrain: G.terrain, terrainShade: G.shade , waterReflect: G.reflect};
 }
 
 /** City atmosphere: sky colour, fog that hides the edge of the built area, a far plane that fits it. */

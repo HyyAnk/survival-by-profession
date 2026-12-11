@@ -12,7 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { episodeDir, loadConfig, readJson, parseArgs, ensureDir, log, seriesTitle, HF_RENDER } from "./lib/common.mjs";
+import { episodeDir, loadConfig, readJson, parseArgs, ensureDir, log, seriesTitle, HF_RENDER, isH3Episode, noVerticalForH3 } from "./lib/common.mjs";
 import { fingerprint, writeState } from "./lib/render-state.mjs";
 import { measureLoudness, loudnormArgs } from "./lib/loudness.mjs";
 import { acquireGpu } from "./lib/gpu-guard.mjs";
@@ -26,6 +26,7 @@ if (args.patch) {
 }
 const MAX_WORKERS = 4; // owner 2026-10-24: render with 4 workers at most (H1 and H2)
 const dir = episodeDir(args._[0]);
+if (args.clean) noVerticalForH3(dir, "render --clean (the text-free twin for Shorts)");
 const CFG = loadConfig();
 const ep = readJson(path.join(dir, "episode.json"));
 const tl = readJson(path.join(dir, "timeline.json"));
@@ -187,7 +188,7 @@ ${(Y?.tags || []).join(", ")}
 - Audience: not made for kids · Category: Film & Animation (or Entertainment) · Language: English
 - Altered/synthetic content: No (stylised animation, nothing realistic)
 - Add to the channel playlist of this world; set an end screen to the next episode / subscribe
-${warn.length ? `\n## ⚠️ Checks\n${warn.map((w) => `- ${w}`).join("\n")}\n` : ""}${ep.parts?.length ? `\n## Shorts\nOne short per part: \`node pipeline/run.mjs shorts ${EP}\` → renders/shorts/ + ${EP}_shorts.md (titles, descriptions, hashtags)\n` : ""}`;
+${warn.length ? `\n## ⚠️ Checks\n${warn.map((w) => `- ${w}`).join("\n")}\n` : ""}${ep.parts?.length && !isH3Episode(dir) ? `\n## Shorts\nOne short per part: \`node pipeline/run.mjs shorts ${EP}\` → renders/shorts/ + ${EP}_shorts.md (titles, descriptions, hashtags)\n` : ""}`;
 fs.writeFileSync(path.join(out, `${EP}_youtube.md`), notes);
 if (warn.length) for (const w of warn) log(`  ! ${w}`);
 

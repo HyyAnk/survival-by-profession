@@ -48,16 +48,69 @@ const L2_ARM = 0.26;
 const L1_LEG = 0.44;
 const L2_LEG = 0.44;
 
+// LOD1 dead head, the same face as rig3 D's dead (owner 2026-12-11: "zombie … không có mắt sáng như zombie bình
+// thường"): grey-green skin (instanceColor over a white base), stains, messy dark hair painted over the crown and the
+// back, sunken sockets, heavy-lidded eyes that GLOW (a second, emissive map), brow ridge, toothed snarl
+// → { map, glow }
 function makeZombieCrowdFaceTexture() {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext("2d");
-  // White base so `instanceColor` tints the skin cleanly
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, 256, 256);
+  const mk = (fill) => {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const x = c.getContext("2d");
+    x.fillStyle = fill;
+    x.fillRect(0, 0, 256, 256);
+    return [c, x];
+  };
+  const [c, ctx] = mk("#ffffff");
+  const [g, gtx] = mk("#000000");
+  // a seeded jitter, so the texture is the same every run
+  let sd = 7;
+  const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
 
-  // Sunken dark eye sockets matching rig3 variant D zombie face
+  // stains + a crack (dark blotches the skin tint darkens further)
+  for (let k = 0; k < 9; k++) {
+    const sx = 40 + rnd() * 176, sy = 70 + rnd() * 150, sr = 8 + rnd() * 16;
+    if (Math.abs(sx - 128) < 40 && sy > 100 && sy < 170) continue; // keep the eyes and mouth clean
+    const st = ctx.createRadialGradient(sx, sy, 1, sx, sy, sr);
+    st.addColorStop(0, "rgba(60, 52, 40, 0.38)");
+    st.addColorStop(1, "rgba(60, 52, 40, 0)");
+    ctx.fillStyle = st;
+    ctx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
+  }
+  ctx.strokeStyle = "rgba(40, 34, 28, 0.7)";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(168, 74); ctx.lineTo(174, 88); ctx.lineTo(169, 97); ctx.lineTo(176, 108);
+  ctx.stroke();
+
+  // messy hair: the crown (top of the canvas) and the back of the head (both side edges), a ragged fringe
+  ctx.fillStyle = "#3a3029";
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(256, 0);
+  ctx.lineTo(256, 112);
+  for (let xx = 256; xx >= 0; xx -= 8) {
+    const fromC = Math.abs(xx - 128);
+    // the hairline: high over the face, low round the back (u = 0 / 1 is the back of the head)
+    const base = fromC < 60 ? 84 : fromC < 90 ? 84 + (fromC - 60) * 0.5 : 99 + (fromC - 90) * 0.15;
+    ctx.lineTo(xx, base + (rnd() - 0.3) * 14);
+  }
+  ctx.lineTo(0, 112);
+  ctx.closePath();
+  ctx.fill();
+  // a few strands across the forehead
+  ctx.strokeStyle = "#3a3029";
+  ctx.lineCap = "round";
+  for (const [x0, len, ang] of [[100, 18, 0.5], [124, 22, -0.2], [150, 16, -0.6], [138, 14, 0.3]]) {
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x0, 82);
+    ctx.lineTo(x0 + Math.sin(ang) * len, 82 + Math.cos(ang) * len);
+    ctx.stroke();
+  }
+
+  // sunken sockets, heavy-lidded glowing eyes (rig3 D: cream eye, a dark lid over the top third; glow #fff1b4 + halo)
   for (const [cx, cy, rx, ry] of [[107, 118, 9, 7.5], [149, 121, 7.8, 6.5]]) {
     const sock = ctx.createRadialGradient(cx, cy, 2, cx, cy, 18);
     sock.addColorStop(0, "rgba(22, 19, 17, 0.62)");
@@ -72,39 +125,58 @@ function makeZombieCrowdFaceTexture() {
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+
+    const halo = gtx.createRadialGradient(cx, cy, 1, cx, cy, 16);
+    halo.addColorStop(0, "#8a7634");
+    halo.addColorStop(1, "#000000");
+    gtx.fillStyle = halo;
+    gtx.fillRect(cx - 16, cy - 16, 32, 32);
+    gtx.fillStyle = "#fff1b4";
+    gtx.beginPath();
+    gtx.ellipse(cx, cy, rx - 1, ry - 1, 0, 0, Math.PI * 2);
+    gtx.fill();
+
+    // the lid: the top third of the eye shut, on both maps
+    for (const [x, col] of [[ctx, "#1b1816"], [gtx, "#000000"]]) {
+      x.fillStyle = col;
+      x.fillRect(cx - rx - 2, cy - ry - 3, rx * 2 + 4, ry * 0.75 + 3);
+    }
   }
 
-  // Soft dark brow ridges
+  // heavy brow ridges
   ctx.strokeStyle = "#2a2623";
   ctx.lineWidth = 5;
   ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.moveTo(96, 108);
-  ctx.lineTo(117, 113);
-  ctx.moveTo(160, 110);
-  ctx.lineTo(139, 115);
+  ctx.moveTo(96, 106);
+  ctx.lineTo(117, 111);
+  ctx.moveTo(160, 108);
+  ctx.lineTo(139, 113);
   ctx.stroke();
 
-  // Snarl mouth + jagged teeth
+  // snarl mouth + jagged teeth
   ctx.fillStyle = "#1e0f0e";
   ctx.beginPath();
-  ctx.ellipse(128, 152, 16, 8.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(128, 154, 21, 12, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#e9e3cf";
-  for (let i = 0; i < 5; i++) {
-    const tx = 116 + i * 6;
+  for (let i = 0; i < 6; i++) {
+    const tx = 113 + i * 6;
     ctx.beginPath();
-    ctx.moveTo(tx - 2.5, 144);
-    ctx.lineTo(tx + 2.5, 144);
-    ctx.lineTo(tx, 150);
+    ctx.moveTo(tx - 2.8, 143);
+    ctx.lineTo(tx + 2.8, 143);
+    ctx.lineTo(tx, 151);
     ctx.closePath();
     ctx.fill();
   }
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
+  const tex = (cv) => {
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.needsUpdate = true;
+    return t;
+  };
+  return { map: tex(c), glow: tex(g) };
 }
 
 function makeLivingCrowdFaceTexture() {
@@ -189,8 +261,11 @@ function makePivotCapsule(rTop, rBot, len, segs = 8) {
 }
 
 /** Toon material patched with per-instance `aChar` (charAmt, emberAmt) matching fx-scene.js. */
-function makeInstancedCharMat({ toonGrad, map = null }) {
-  const mat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: toonGrad, map });
+function makeInstancedCharMat({ toonGrad, map = null, glow = null }) {
+  // the same surface as rig3 D's figures (softMat: standard, roughness 0.85), so a LOD1 member takes the set's light
+  // like the full figures beside it (a toon surface turned the grey-green dead tan and grey hoodies pink, 2026-12-11)
+  void toonGrad;
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0, map, ...(glow ? { emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: 2.4 } : {}) });
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec2 aChar;\nvarying vec2 vChar;\nvarying vec3 vCharP;")
@@ -221,7 +296,7 @@ function makeInstancedCharMat({ toonGrad, map = null }) {
       sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n" + CHAR_FRAG);
     }
   };
-  mat.customProgramCacheKey = () => (map ? "crowd_char_map" : "crowd_char_flat");
+  mat.customProgramCacheKey = () => (map ? (glow ? "crowd_std_map_glow" : "crowd_std_map") : "crowd_std_flat");
   return mat;
 }
 
@@ -613,7 +688,7 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
   // 2) LOD1 InstancedMesh Parts (11 draw calls for single-kind crowds, 12 if both living & zombie crowds exist)
   const faceTexZombie = hasZombie ? makeZombieCrowdFaceTexture() : null;
   const faceTexLiving = hasLiving ? makeLivingCrowdFaceTexture() : null;
-  const faceMatZombie = faceTexZombie ? makeInstancedCharMat({ toonGrad, map: faceTexZombie }) : null;
+  const faceMatZombie = faceTexZombie ? makeInstancedCharMat({ toonGrad, map: faceTexZombie.map, glow: faceTexZombie.glow }) : null;
   const faceMatLiving = faceTexLiving ? makeInstancedCharMat({ toonGrad, map: faceTexLiving }) : null;
   const bodyMat = makeInstancedCharMat({ toonGrad });
 
@@ -671,13 +746,23 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
   if (headZ) instMeshes.headZombie = headZ.mesh;
   if (headL) instMeshes.headLiving = headL.mesh;
   instMeshes.head = headZ?.mesh || headL?.mesh;
+  const hullMesh = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.205 * 1.07, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0x0b0d10, side: THREE.BackSide }),
+    N
+  );
+  hullMesh.frustumCulled = false;
+  hullMesh.count = 0;
+  scene.add(hullMesh);
+  instMeshes.headHull = hullMesh;
+  let instIdxH = 0;
 
   // Reusable scratch transforms (zero per-frame allocations)
   const M_root = new THREE.Matrix4(), M_pelvis = new THREE.Matrix4(), M_spine = new THREE.Matrix4();
   const M_chest = new THREE.Matrix4(), M_head = new THREE.Matrix4(), M_tmp = new THREE.Matrix4();
   const M_sh = new THREE.Matrix4(), M_el = new THREE.Matrix4(), M_hip = new THREE.Matrix4(), M_kn = new THREE.Matrix4();
   const E = new THREE.Euler(0, 0, 0, "XYZ"), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1);
-  const C_shirt = new THREE.Color(), C_trouser = new THREE.Color(), C_skin = new THREE.Color();
+  const C_shirt = new THREE.Color(), C_trouser = new THREE.Color(), C_skin = new THREE.Color(), C_zInk = new THREE.Color(0x3f4247);
 
   const setLocalM = (out, px, py, pz, rx, ry, rz) => {
     E.set(rx, ry, rz);
@@ -762,6 +847,7 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
 
     // Write remaining visible members into the shared InstancedMeshes
     let instIdx = 0, instIdxZ = 0, instIdxL = 0;
+    instIdxH = 0;
     for (let i = 0; i < N; i++) {
       if (nearSet.has(i)) continue;
       const ev = evals[i];
@@ -831,6 +917,7 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
       C_shirt.set(m.shirt);
       C_trouser.set(m.trousers);
       C_skin.set(m.skin);
+      hullMesh.setMatrixAt(instIdxH++, M_head);
 
       if (m.living && headL) {
         headL.mesh.setMatrixAt(instIdxL, M_head);
@@ -849,8 +936,8 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
       instMeshes.torso.setColorAt(instIdx, C_shirt);
       instMeshes.armLU.setColorAt(instIdx, C_shirt);
       instMeshes.armRU.setColorAt(instIdx, C_shirt);
-      instMeshes.armLF.setColorAt(instIdx, C_skin);
-      instMeshes.armRF.setColorAt(instIdx, C_skin);
+      instMeshes.armLF.setColorAt(instIdx, m.living ? C_skin : C_zInk);
+      instMeshes.armRF.setColorAt(instIdx, m.living ? C_skin : C_zInk);
       instMeshes.pelvis.setColorAt(instIdx, C_trouser);
       instMeshes.legLU.setColorAt(instIdx, C_trouser);
       instMeshes.legRU.setColorAt(instIdx, C_trouser);
@@ -869,6 +956,8 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
+    hullMesh.count = instIdxH;
+    hullMesh.instanceMatrix.needsUpdate = true;
     if (headZ) {
       headZ.attr.needsUpdate = true;
       headZ.mesh.count = instIdxZ;

@@ -7,7 +7,7 @@ import { createH3Renderer, createOutlineComposer } from '../../h3/engine/rendere
 import { makeToonGradient } from '../../h3/engine/materials.js';
 import { buildModel, meshBySlotN, resolvePalette } from './kit.mjs';
 
-const q = new URLSearchParams(location.search), CITY = q.get('city') || 'BEL', SEED = Number(q.get('seed') || 1), LEN = 230;
+const q = new URLSearchParams(location.search), CITY = q.get('city') || 'BEL', SEED = Number(q.get('seed') || 1), DMG = q.get('damage'), LEN = 230;
 const CITIES = { ALD: 'Aldercrest', IRV: 'Ironvale', SLT: 'Saltmere', BEL: 'Bellhaven', KES: 'Kestrel', THW: 'Thornwood' };
 // how often each model appears along a commercial street (models that are not built yet are simply left out)
 const MIX = { shopfront_walkup: 40, office_midrise: 14, rowhouse: 12, apartment_block: 8, pocket_park: 6, parking_lot: 5, gas_station: 4, parish_church: 3, detached_house: 3, garage_workshop: 3 };
@@ -47,7 +47,8 @@ const stats = { things: 0, tris: 0, byModel: {}, names: 0, buildings: 0 };
 let bucket = null; // the side being built: its groups can be hidden for a picture of the other side
 function put(id, params, x, z, rotDeg = 0) { // origin of the model at (x, z), turned about Y
   const mod = LIB[id]; if (!mod) return null;
-  const p = { ...(mod.meta.defaults || {}), ...params, city: CITY }, r = buildModel(mod, p, 0, LIB), col = resolvePalette(palette, CITY, p.seed ?? 1), g = new THREE.Group();
+  const dmgLv = DMG === 'mix' ? (rnd() < 0.15 ? 3 : rnd() < 0.5 ? 2 : 1) : (DMG ? Number(DMG) : 0);
+  const p = { ...(mod.meta.defaults || {}), ...params, city: CITY, ...(dmgLv > 0 && !OPEN.has(id) && id !== 'street_kit' ? { damage: { level: dmgLv, seed: (params.seed ?? 1) + 7 } } : {}) }, r = buildModel(mod, p, 0, LIB), col = resolvePalette(palette, CITY, p.seed ?? 1), g = new THREE.Group();
   for (const [slot, { pos, nrm }] of Object.entries(meshBySlotN(r))) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     const m = new THREE.Mesh(geo, toon(col[slot] || '#ff00ff')); m.castShadow = true; m.receiveShadow = true; g.add(m);

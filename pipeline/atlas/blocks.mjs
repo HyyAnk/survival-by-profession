@@ -13,16 +13,19 @@ import path from 'node:path';
 import { TREES } from '../../channel/atlas/kit/models/street_kit.mjs';
 import { pathToFileURL } from 'node:url';
 import { ROOT } from './lib.mjs';
+import { createTerrain } from '../../channel/atlas/ground/terrain.mjs';
 import { area, centroid, inside, segDist, rayDepth, overlap, quad, rotOf, footprint, r2, hash32, rng, streetIndex, LotGrid, mainAxis, edgeDist } from './blocks/geom.mjs';
 import { plaza, park } from './blocks/open.mjs';
 import { houses } from './blocks/houses.mjs';
 import { inner, dress } from './blocks/inner.mjs';
+import { industrial } from './blocks/industrial.mjs';
+import { dressOutside } from './blocks/outside.mjs';
 import { applySideExposure } from './side-expose.mjs';
 
-export const BLOCKS_V = 1;   // bump when a program changes what it writes
+export const BLOCKS_V = 2;   // bump when a program changes what it writes
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const NAME = args.find((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--'));
-if (!NAME) { console.error('usage: node pipeline/atlas/blocks.mjs <layout> [--out name] [--lots a,b] [--check]'); process.exit(1); }
+if (!NAME) { console.error('usage: node pipeline/atlas/blocks.mjs <layout> [--out name] [--lots a,b] [--no-outside] [--check]'); process.exit(1); }
 const LDIR = path.join(ROOT, 'channel/atlas/build/layout');
 const layout = JSON.parse(fs.readFileSync(path.join(LDIR, `${NAME}.json`), 'utf8'));
 const ST = streetIndex(layout);
@@ -68,16 +71,17 @@ function onCarriageway(P) {
 }
 
 // ---- which program a lot gets ----
-const BUILT = ['office_tower', 'mixed_midrise', 'parking_garage', 'shops_row', 'diner', 'apartment_block', 'hotel', 'motel', 'rowhouses'];
+const BUILT = ['office_tower', 'mixed_midrise', 'parking_garage', 'shops_row', 'diner', 'apartment_block', 'hotel', 'motel', 'rowhouses', 'gas_station', 'garage', 'supermarket', 'car_dealer', 'corner_shop'];
 function programOf(lot) {
   if (lot.kind === 'landmark') return 'dress';   // a core site: its buildings stay as they are, only the free ground is dressed
   if (lot.what === 'plaza') return 'plaza';
   if (lot.ground === 'park' || ['park', 'pocket_park'].includes(lot.what)) return 'park';
-  if (lot.what === 'houses' || (lot.zone === 'residential' && lot.ground === 'yard' && lot.what !== 'rowhouses')) return 'houses';
-  if (BUILT.includes(lot.what) || ['downtown', 'commercial', 'residential_dense'].includes(lot.zone)) return 'inner';
+  if (['industrial', 'port'].includes(lot.zone) || ['warehouse', 'factory_shed', 'truck_yard', 'workshop', 'container_yard', 'vacant_lot'].includes(lot.what)) return 'industrial';
+  if (lot.what === 'houses' || (lot.zone === 'residential' && lot.ground === 'yard' && !BUILT.includes(lot.what))) return 'houses';
+  if (BUILT.includes(lot.what) || ['downtown', 'commercial', 'residential_dense'].includes(lot.zone) || lot.ground === 'paved') return 'inner';
   return null;
 }
-const REPLACE = { plaza: true, park: true, houses: true, inner: false, dress: false };   // inner keeps the street fronts and fills behind
+const REPLACE = { plaza: true, park: true, houses: true, inner: false, dress: false, industrial: false };   // inner & industrial keep street fronts and fill behind
 
 // ---- run ----
 const only = opt('--lots') ? new Set(opt('--lots').split(',')) : null;
@@ -115,7 +119,7 @@ for (const lot of layout.lots) {
   }
   const avoid = new Set(neighbours(lot).map((o) => compOf.get(o.id)).filter(Boolean));
   const ctx = makeCtx({ lot, P, R, fronts, ax, occ, usable, avoid });
-  const fn = { plaza, park, houses, inner, dress }[prog];
+  const fn = { plaza, park, houses, inner, dress, industrial }[prog];
   const comp = fn(ctx) || prog;
   compOf.set(lot.id, comp); bump(stats.compositions, `${prog}:${comp}`); bump(stats.lots, prog);
 }
@@ -172,6 +176,13 @@ function makeCtx({ lot, P, R, fronts, ax, occ, usable, avoid }) {
 
 layout.place = layout.place.filter((_, i) => !dropPlace.has(i)).concat(addPlace);
 layout.mass = layout.mass.filter((_, i) => !dropMass.has(i)).concat(addMass);
+if (!only && !args.includes('--no-outside')) {
+  const terr = layout.terrain;
+  const TER = terr ? createTerrain(terr.layers, { seed: terr.seed, W: terr.region_km?.[0], H: terr.region_km?.[1], urban: terr.urban }) : null;
+  const outAdd = [];
+  dressOutside({ layout, ST, TER, has, addPlace: outAdd, stats, bump });
+  layout.place = layout.place.concat(outAdd);
+}
 stats.sides = applySideExposure({ place: layout.place, mass: layout.mass, LIB, onStreet: (x, z) => ST.onStreet(x, z, 0.5) });
 layout.source = `${layout.source} + W5 block generator v${BLOCKS_V} (blocks.mjs)`;
 layout.blocks = { version: BLOCKS_V, from: NAME, stats };
@@ -180,6 +191,7 @@ fs.writeFileSync(path.join(LDIR, `${OUT}.json`), JSON.stringify(layout));
 const n = (o) => Object.values(o).reduce((a, b) => a + b, 0);
 console.log(`channel/atlas/build/layout/${OUT}.json · lots ${JSON.stringify(stats.lots)} · dropped ${dropPlace.size} place + ${dropMass.size} mass · added ${n(stats.models)} models, ${n(stats.massing)} massing, ${n(stats.props)} props`);
 console.log('compositions', JSON.stringify(stats.compositions));
+if (stats.outside) console.log('outside', JSON.stringify(stats.outside));
 check(layout);
 
 // ---- the check: bare lots, overlaps, off the lot, on a street ----
@@ -190,6 +202,10 @@ function check(L) {
   for (const pl of L.place) {
     const e = lots.get(pl.lot); if (!e) continue;
     if (pl.m === 'ground_kit') { e.cover += pl.p.shape === 'round' ? Math.PI * (Math.min(pl.p.w, pl.p.d) / 2) ** 2 : pl.p.w * pl.p.d * (['hedge', 'wall', 'path'].includes(pl.p.piece) ? 1.6 : 1); continue; }
+    if (pl.m === 'yard_kit') {
+      const pw = pl.p?.w ?? pl.p?.size ?? 3, pd = pl.p?.d ?? (pl.p?.piece === 'fence' ? 0.5 : pw * 0.8);
+      e.cover += pl.p?.piece === 'fence' ? pw * 1.4 : pw * pd; continue;
+    }
     if (pl.prop) { e.cover += pl.p?.piece === 'tree' ? 28 : 3; continue; }
     const s = sizeOf(pl); if (!s) continue;
     const Q = footprint(pl.at, pl.rot, s[0], s[1]); e.feet.push({ id: pl.m, Q }); e.cover += A(Q);

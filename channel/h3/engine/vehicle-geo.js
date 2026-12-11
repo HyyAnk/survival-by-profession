@@ -294,7 +294,7 @@ export function geoFromModel(r, id, params, meshBySlotN) {
       }
       let rack = null;
       for (let z = zMaxC; z <= Math.min(B.max[2], zMaxC + 1.5); z += 0.04) {
-        const hi = topsAt(0, z).filter((y) => y > yFlr + 0.55);
+        const hi = topsAt(0, z).filter((y) => y > yFlr + 0.85);
         if (hi.length) { rack = { y: Math.max(...hi), z }; break; }
       }
       if (!rack && geo.roofBack) rack = { ...geo.roofBack };
@@ -630,14 +630,14 @@ function jointBox(r, meshBySlotN, node, pred = null) {
 function measureHydraulics(r, id, params, joints, anchors, meshBySlotN) {
   const v = params?.variant || "";
   if (id === "work_machine" && v === "forklift" && joints.mast) {
-    const tines = jointBox(r, meshBySlotN, "mast", (_x, y, z) => z > 0.90 && y < 0.25);
+    const tines = jointBox(r, meshBySlotN, "mast", (_x, y, z) => z > 0.84 && y < 0.16);
     const br = jointBox(r, meshBySlotN, "mast", (_x, y, z) => y > 0.60 && z >= 0.72 && z <= 0.94);
     const forkTopY = tines ? tines.max[1] : 0.085;
     const forkZ0 = tines ? tines.min[2] : 0.88;
     const forkZ1 = tines ? tines.max[2] : 1.70;
     const forkHalfW = tines ? Math.max(Math.abs(tines.min[0]), Math.abs(tines.max[0])) : 0.28;
     const backrestZ = br ? (br.min[2] + br.max[2]) / 2 : 0.83;
-    const backrestTopY = br ? br.max[1] : 0.99;
+    const backrestTopY = br ? Math.min(br.max[1], forkTopY + 1.15) : forkTopY + 1.12;
     return {
       kind: "forklift", primary: "mast", working: ["mast"],
       forkTopY, forkZ0, forkZ1, forkHalfW, backrestZ, backrestTopY,

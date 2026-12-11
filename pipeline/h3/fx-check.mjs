@@ -39,6 +39,10 @@ export const FX_KINDS = {
   car_blast: ["vehicle", "t"],
   car_tip: ["vehicle", "t"],
   scrape_sparks: ["vehicle", "t"],
+  tank_fire: ["vehicle", "t"],
+  cannon_fire: ["vehicle", "t"],
+  apc_fire: ["vehicle", "t"],
+  turret_fire: ["vehicle", "t"],
   downwash: ["t"],
   // cluster 4 (F6): big structures (channel/h3/engine/fx-collapse.js)
   roof_fold: ["at", "t"],
@@ -131,6 +135,11 @@ export async function fxCheck({ world, cast, scene }) {
     if (e.kind === "water_cannon") {
       if (!e.vehicle && !Array.isArray(e.from)) errors.push(`${tag}: needs "vehicle" or "from": [x, y, z]`);
       if (e.vehicle && !(scene.vehicles || []).some((x) => x && x.id === e.vehicle)) errors.push(`${tag}: vehicle "${e.vehicle}" is not in scene.vehicles`);
+    }
+    if (/^(tank_fire|cannon_fire|apc_fire|turret_fire)$/.test(e.kind)) {
+      if (e.vehicle && !(scene.vehicles || []).some((x) => x && x.id === e.vehicle)) errors.push(`${tag}: vehicle "${e.vehicle}" is not in scene.vehicles`);
+      if (e.bursts != null && (!num(e.bursts) || e.bursts < 1)) errors.push(`${tag}: bursts must be >= 1`);
+      if (e.rate != null && (!num(e.rate) || e.rate <= 0)) errors.push(`${tag}: rate must be > 0`);
     }
     if (e.kind === "sprinkler") {
       if (!Array.isArray(e.heads) && !e.box) errors.push(`${tag}: needs "heads" (array of [x, y, z]) or "box"`);

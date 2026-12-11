@@ -22,7 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { hash32 } from "../../../channel/atlas/kit/kit.mjs";
 
-export const DRESSING_VERSION = 6;
+export const DRESSING_VERSION = 7;
 const NEAR_M = 9; // a near candidate is drawn when a camera sees it within this
 const LIFT = 0.012; // decal off its surface (owner: ≥ 10 mm)
 const r3 = (x) => Math.round(x * 1000) / 1000;
@@ -220,9 +220,12 @@ function markUsed(used, wall, u0, u1, y0, y1) {
 // The set's BACK wall is its show wall (the compiler builds the back / left walls and films toward them), so it is tried
 // first, then the others in seeded order. `lift`: a wall piece may hang higher, over a cabinet / safe / vending machine
 // under it (its bottom 0.15 m over the furniture, its top ≥ 0.3 m under the ceiling). Returns { F, u, dy }.
-function findSpot(faces, w, y0, y1, feet, used, R, { floorDepth = 0, avoid = [], doors = [], lift = false } = {}) {
+function findSpot(faces, w, y0, y1, feet, used, R, { floorDepth = 0, avoid = [], doors = [], lift = false, show = "back", corr = null } = {}) {
   const shuffled = [...faces].sort(() => R() - 0.5);
-  const list = [...shuffled.filter((F) => F.side === "back"), ...shuffled.filter((F) => F.side !== "back")];
+  // the show wall first (building plans: the wall across from the corridor the cameras look through); nothing that
+  // stands on the floor goes against the corridor side (a camera cutting through that wall would have it in its face)
+  const list = [...shuffled.filter((F) => F.side === show), ...shuffled.filter((F) => F.side !== show)]
+    .filter((F) => !(floorDepth && corr && F.side === corr));
   for (const F of list) {
     for (const S of F.spans || []) {
       const len = S.x1 - S.x0;
@@ -317,6 +320,24 @@ const POLICE = {
     for (let i = 0; i < n; i++) parts.push(faceBox(F, u + (i - (n - 1) / 2) * 0.22, y, 0.06, 0.025, 0.025, 0.08, "#9aa3a5"));
     return parts;
   },
+  // a row of tall steel lockers (doors, vents, handles, a few name cards), a floor piece with a collider
+  lockerRow(F, u, R, n = 6, h = 1.85, d = 0.48) {
+    const lw = 0.46, w = n * lw, off = d / 2 + 0.02, parts = [];
+    const body = ["#6f7b80", "#76838a", "#687377"][Math.floor(R() * 3)];
+    parts.push(faceBox(F, u, h / 2, off, w, h, d, body));
+    parts.push(faceBox(F, u, h + 0.015, off, w + 0.02, 0.03, d + 0.02, "#5b6569"));
+    for (let i = 0; i < n; i++) {
+      const cu = u - w / 2 + lw * (i + 0.5);
+      const ajar = R() < 0.12;
+      // door panel 12 mm proud of the body, its seams, vents, handle
+      parts.push(faceBox(F, cu, h / 2 + 0.02, d + 0.034, lw - 0.03, h - 0.1, 0.012, ajar ? "#5f6a6e" : body));
+      for (let v = 0; v < 3; v++) parts.push(faceBox(F, cu, h - 0.22 - v * 0.05, d + 0.044, lw * 0.5, 0.012, 0.012, "#41494c"));
+      parts.push(faceBox(F, cu + lw * 0.32, h * 0.52, d + 0.055, 0.025, 0.12, 0.025, "#2e3436"));
+      if (R() < 0.5) parts.push(faceBox(F, cu, h - 0.42, d + 0.042, 0.12, 0.06, 0.006, "#e8e2d2"));
+    }
+    const c = onFace(F, u, h / 2, off);
+    return { parts, colliders: [{ p: c, s: F.along === "x" ? [w, h, d] : [d, h, w] }] };
+  },
   // a steel shelf unit of archive boxes, standing against the wall (a floor piece with a collider)
   shelf(F, u, R, w = 1.0, h = 1.9, d = 0.4) {
     const off = d / 2 + 0.02, metal = "#7c858a", parts = [];
@@ -346,8 +367,9 @@ function policeKit(world, faces, feet, doorFeet, used, seed, add, avoid) {
     const fs_ = faces.filter((F) => F.room === room);
     if (!fs_.length) continue;
     const R = rng(hash32(`${seed}:${room}:police`));
+    const sides = { show: world.rooms[room].show || "back", corr: world.rooms[room].corr || null };
     const wall = (id, tier, w, y0, y1, make, extra = {}) => {
-      const at = findSpot(fs_, w, y0, y1, feet, used, R, extra);
+      const at = findSpot(fs_, w, y0, y1, feet, used, R, { ...sides, ...extra });
       if (!at) return false;
       const out = make(at.F, at.u, at.dy);
       const parts = Array.isArray(out) ? out : out.parts;
@@ -358,7 +380,7 @@ function policeKit(world, faces, feet, doorFeet, used, seed, add, avoid) {
     };
     const chairs = (id, n = 3) => {
       const w = n * 0.52;
-      const at = findSpot(fs_, w, 0, 1.0, feet, used, R, { floorDepth: 0.55, avoid, doors });
+      const at = findSpot(fs_, w, 0, 1.0, feet, used, R, { ...sides, floorDepth: 0.55, avoid, doors });
       if (!at) return;
       const nv = NRM[at.F.n], rot = r3(Math.atan2(nv[0], nv[1]));
       const kits = [];
@@ -386,6 +408,7 @@ function policeKit(world, faces, feet, doorFeet, used, seed, add, avoid) {
       wall("board", "base", 0.96, 1.2, 1.9, (F, u, dy) => POLICE.noticeBoard(F, u, 1.55 + dy, R, 0.9, 0.6), { lift: true });
       wall("wanted", "base", 0.7, 1.28, 1.72, (F, u, dy) => POLICE.wantedRow(F, u, 1.5 + dy, R, 2), { lift: true });
     } else if (role === "lockers") {
+      wall("lockers", "base", 2.8, 0, 1.95, (F, u) => POLICE.lockerRow(F, u, R, 6), { floorDepth: 0.5, avoid, doors });
       wall("hooks", "base", 1.15, 1.6, 1.9, (F, u) => POLICE.hooks(F, u, 1.75, R));
       wall("board", "base", 0.96, 1.2, 1.9, (F, u) => POLICE.noticeBoard(F, u, 1.55, R, 0.9, 0.6));
     } else if (role === "cells") {

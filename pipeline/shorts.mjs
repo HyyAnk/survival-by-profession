@@ -11,13 +11,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { episodeDir, loadConfig, readJson, parseArgs, ensureDir, log, storyParts, seriesTitle } from "./lib/common.mjs";
+import { episodeDir, loadConfig, readJson, parseArgs, ensureDir, log, storyParts, seriesTitle, noVerticalForH3 } from "./lib/common.mjs";
 import { shortUnits } from "./lib/short-units.mjs";
 import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 const args = parseArgs();
 const dir = episodeDir(args._[0]);
+noVerticalForH3(dir, "shorts");
 const CFG = loadConfig();
 // GPU encode (NVENC) when channel.config video.gpu_encode is on (owner asked 2026-10-18 to use the GPU where it helps)
 const VENC = CFG.video?.gpu_encode ? ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "19", "-b:v", "0", "-pix_fmt", "yuv420p"] : ["-c:v", "libx264", "-preset", "medium", "-crf", "19"];

@@ -52,6 +52,9 @@ const MASSINGS = {
 
 export function build(k, p) {
   const { w, d, floors } = p, near = k.lod === 0, mid = k.lod <= 1, hw = w / 2, hd = d / 2;
+  const dmg = p.damage?.level ? Math.min(3, Math.max(0, p.damage.level | 0)) : 0;
+  const dSeed = p.damage?.seed ?? p.seed ?? 1;
+  const d01 = (s) => { let h = 0x811c9dc5 ^ dSeed; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0) / 4294967296; };
 
   // ---- 0. seeded choices in fixed order ----
   const mix = CITY_MIX[p.city];
@@ -144,17 +147,28 @@ export function build(k, p) {
     const bStep = near ? 1 : 2;
     const placeBalc = (cxLocal, wLocal, r, depth = 1.05) => {
       const ySlab = by + r * FH - 0.14;
+      const scorched = dmg >= 2 && d01(`balc:${face}:${r}:${cxLocal.toFixed(1)}`) < (dmg === 3 ? 0.30 : 0.16);
       const pos = face[1] === 'z'
         ? [bx + s * cxLocal, ySlab, bz + s * (bd / 2 + depth / 2)]
         : [bx + s * (bw / 2 + depth / 2), ySlab, bz - s * cxLocal];
       const sz = face[1] === 'z' ? [wLocal, 0.16, depth] : [depth, 0.16, wLocal];
-      k.box(pos, sz, 'concrete', { lod: 1, solid: false, skip: skipBack, name: 'balcony' });
+      k.box(pos, sz, scorched ? 'soot' : 'concrete', { lod: 1, solid: false, skip: skipBack, name: 'balcony' });
       if (near) {
-        const rPos = face[1] === 'z'
-          ? [bx + s * cxLocal, ySlab + 0.16, bz + s * (bd / 2 + depth - 0.04)]
-          : [bx + s * (bw / 2 + depth - 0.04), ySlab + 0.16, bz - s * cxLocal];
-        const rSz = face[1] === 'z' ? [wLocal, 0.9, 0.07] : [0.07, 0.9, wLocal];
-        k.box(rPos, rSz, railSlot, { lod: 0, solid: false, skip: ['-y'], name: 'balcony rail' });
+        if (scorched && d01(`rail:${face}:${r}:${cxLocal.toFixed(1)}`) < 0.70) {
+          // Broken/missing balcony railing on damaged floor
+          const rw = wLocal * 0.42;
+          const rPos = face[1] === 'z'
+            ? [bx + s * (cxLocal - wLocal * 0.25), ySlab + 0.16, bz + s * (bd / 2 + depth - 0.04)]
+            : [bx + s * (bw / 2 + depth - 0.04), ySlab + 0.16, bz - s * (cxLocal - wLocal * 0.25)];
+          const rSz = face[1] === 'z' ? [rw, 0.9, 0.07] : [0.07, 0.9, rw];
+          k.box(rPos, rSz, 'metal_dark', { lod: 0, solid: false, skip: ['-y'], name: 'balcony rail' });
+        } else {
+          const rPos = face[1] === 'z'
+            ? [bx + s * cxLocal, ySlab + 0.16, bz + s * (bd / 2 + depth - 0.04)]
+            : [bx + s * (bw / 2 + depth - 0.04), ySlab + 0.16, bz - s * cxLocal];
+          const rSz = face[1] === 'z' ? [wLocal, 0.9, 0.07] : [0.07, 0.9, wLocal];
+          k.box(rPos, rSz, railSlot, { lod: 0, solid: false, skip: ['-y'], name: 'balcony rail' });
+        }
       }
     };
     if (style === 'ribbon_condo' || balcPattern === 'band') {
@@ -255,7 +269,15 @@ export function build(k, p) {
     }
   }
   const { cx, cz, w: rw, d: rd, y: ry } = topDeck;
-  k.box([cx, ry, cz], [rw + 0.4, 0.8, rd + 0.4], 'trim', { solid: false, name: 'roof parapet' });
+  if (dmg >= 3 && rw >= 8 && rd >= 8) {
+    const cutW = Math.min(4.0, rw * 0.34), cutD = Math.min(3.6, rd * 0.34);
+    k.box([cx - cutW / 2, ry, cz], [rw + 0.4 - cutW, 0.8, rd + 0.4], 'trim', { solid: false, name: 'roof parapet' });
+    k.box([cx + rw / 2 + 0.2 - cutW / 2, ry, cz - cutD / 2], [cutW, 0.8, rd + 0.4 - cutD], 'trim', { solid: false, name: 'roof parapet', skip: ['-x'] });
+    k.box([cx + rw / 2 - cutW / 2, ry + 0.04, cz + rd / 2 - cutD / 2], [cutW - 0.1, 0.22, cutD - 0.1], 'concrete', { lod: 1, solid: false, name: 'collapsed slab' });
+    for (let i = 0; i < 3; i++) k.limb([cx + rw / 2 - cutW, ry + 0.26, cz + rd / 2 - 0.6 - i * 0.8], [cx + rw / 2 - cutW + 0.6, ry + 0.55 + (i % 2) * 0.2, cz + rd / 2 - 0.6 - i * 0.8], 0.025, 'metal_dark', { seg: 4, caps: false, lod: 1, name: 'exposed rebar' });
+  } else {
+    k.box([cx, ry, cz], [rw + 0.4, 0.8, rd + 0.4], 'trim', { solid: false, name: 'roof parapet' });
+  }
   k.box([cx, ry + 0.8, cz], [rw - 0.6, 0.06, rd - 0.6], 'roof_flat', { lod: 1, solid: false, skip: ['-y', '+x', '-x', '+z', '-z'], name: 'roof deck' });
   const dy = ry + 0.86;
   if (rw >= 6 && rd >= 6) {
@@ -263,18 +285,19 @@ export function build(k, p) {
     if (roofKind === 'tank' && mid) {
       const tx = cx + rw * 0.22, tz = cz + rd * 0.18;
       for (const [ix, iz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.box([tx + ix * 0.7, dy, tz + iz * 0.7], [0.14, 1.1, 0.14], 'metal_dark', { lod: 0, solid: false, skip: ['-y', '+y'] });
-      k.cyl([tx, dy + 1.1, tz], 1.1, 2.0, 'wood', { lod: 1, seg: 8, name: 'water tank' });
+      k.cyl([tx, dy + 1.1, tz], 1.1, 2.0, dmg >= 3 ? 'soot' : 'wood', { lod: 1, seg: 8, name: 'water tank' });
       k.cyl([tx, dy + 3.1, tz], 1.2, 0.7, 'metal_dark', { rTop: 0, lod: 1, seg: 8, name: 'tank roof' });
     } else if (roofKind === 'pergola' && mid) {
       const px = cx + rw * 0.16, pz = cz + rd * 0.18, pw = Math.min(5.0, rw * 0.4), pd = Math.min(4.0, rd * 0.35);
       for (const [ix, iz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.box([px + ix * (pw / 2 - 0.15), dy, pz + iz * (pd / 2 - 0.15)], [0.16, 2.4, 0.16], 'wood', { lod: 1, solid: false, skip: ['-y', '+y'] });
-      k.box([px, dy + 2.4, pz], [pw + 0.2, 0.16, pd + 0.2], 'wood', { lod: 1, solid: false, name: 'roof pergola' });
+      k.box([px, dy + 2.4, pz], [pw + 0.2, 0.16, pd + 0.2], dmg >= 3 ? 'soot' : 'wood', { lod: 1, solid: false, name: 'roof pergola' });
     } else if (roofKind === 'penthouse') {
-      k.box([cx + rw * 0.1, dy, cz + rd * 0.1], [Math.min(6.5, rw * 0.55), 2.8, Math.min(5.5, rd * 0.48)], 'glass_shop', { lod: 1, solid: false, skip: ['-y'], name: 'roof penthouse' });
+      k.box([cx + rw * 0.1, dy, cz + rd * 0.1], [Math.min(6.5, rw * 0.55), 2.8, Math.min(5.5, rd * 0.48)], dmg >= 3 ? 'screen_off' : 'glass_shop', { lod: 1, solid: false, skip: ['-y'], name: 'roof penthouse' });
       k.box([cx + rw * 0.1, dy + 2.8, cz + rd * 0.1], [Math.min(7.2, rw * 0.62), 0.22, Math.min(6.2, rd * 0.54)], 'trim', { lod: 1, solid: false, name: 'penthouse roof' });
     } else if (near) {
       for (let i = -1; i <= 1; i++) k.box([cx + i * 1.8, dy, cz + rd * 0.22], [1.2, 0.85, 0.9], 'metal', { lod: 0, solid: false, name: 'hvac unit' });
     }
-    k.cyl([cx - rw * 0.2, dy + 2.7, cz - rd * 0.15], 0.08, 2.8, 'metal_dark', { seg: 6, lod: 0, name: 'aerial' });
+    if (dmg >= 3) k.limb([cx - rw * 0.2, dy + 2.7, cz - rd * 0.15], [cx - rw * 0.2 + 0.65, dy + 5.2, cz - rd * 0.15 + 0.35], 0.08, 'metal_dark', { seg: 6, lod: 0, name: 'aerial' });
+    else k.cyl([cx - rw * 0.2, dy + 2.7, cz - rd * 0.15], 0.08, 2.8, 'metal_dark', { seg: 6, lod: 0, name: 'aerial' });
   }
 }

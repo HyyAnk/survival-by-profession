@@ -84,6 +84,13 @@ const POINT = (F, name) => {
     case "kneeR": return F.knRP.clone();
     case "footL": return F.anLP.clone();
     case "footR": return F.anRP.clone();
+    case "handL": return F.haLP.clone();
+    case "handR": return F.haRP.clone();
+    case "hands": {
+      const mid = F.haLP.clone().lerp(F.haRP, 0.5);
+      // Hanging by hands overhead: if pre-IK clip hands sit below the head, anchor overhead above the crown
+      return mid.y >= F.headP.y + 0.12 ? mid : F.headP.clone().add(new V3(0, 0.24, 0.04));
+    }
     default: return F.pelvisP.clone();
   }
 };

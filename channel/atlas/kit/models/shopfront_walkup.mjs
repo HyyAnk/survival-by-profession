@@ -72,6 +72,9 @@ const FEATURES = {                                       // three compositions p
 
 export function build(k, p) {
   const { w, d, floors, tenant, corner, corner_l, open_r, open_l, city } = p, closed = CLOSED.has(tenant);
+  const dmg = p.damage?.level ? Math.min(3, Math.max(0, p.damage.level | 0)) : 0;
+  const dSeed = p.damage?.seed ?? p.seed ?? 1;
+  const d01 = (s) => { let h = 0x811c9dc5 ^ dSeed; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0) / 4294967296; };
 
   // ---- 0. every seeded choice first, in a fixed order: the same building at every LOD ----
   const mix = CITY_MIX[city];
@@ -103,16 +106,55 @@ export function build(k, p) {
 
   for (const v of vols) {
     const vd = d + jut - back, zc = (jut - back) / 2, front = zc + vd / 2, upH = v.ups * FH, top = GF + upH, last = v === vols[vols.length - 1];
+    const rfKind = v.ups > 0 ? roof : v.main ? (roof === 'mansard' ? 'parapet' : roof) : 'slab';
+    const flatRoof = ['cornice', 'slab', 'parapet', 'stepped'].includes(rfKind);
+    const cSide = massing === 'wing left' ? 1 : massing === 'wing right' ? -1 : (d01('cside') < 0.5 ? -1 : 1);
+    const cutW = Math.min(4.2, Math.max(2.6, Math.round(v.w * 0.34 * 10) / 10));
+    const cutD = Math.min(3.8, Math.max(2.6, Math.round(vd * 0.32 * 10) / 10));
+    const doCollapse = dmg >= 3 && v.main && v.ups >= 2 && flatRoof && massing !== 'turret' && massing !== 'tower' && v.w - cutW >= 4.2 && vd - cutD >= 5.0;
+
     // massing (lod 2: the far silhouette). Faces nobody can ever see are skipped
     const base = k.box([v.cx, 0, 0], [v.w, GF, d], baseSlot, { name: 'ground floor', skip: back ? [] : ['+y'] });
     const storeys = [];
+    let collapseInfo = null;
     if (v.ups > 0) {
-      const twoTone = topFloor === 'two-tone' && v.ups >= 2, lowH = twoTone ? upH - FH : upH;
-      storeys.push({ box: k.box([v.cx, GF, zc], [v.w, lowH, vd], 'wall_a', { name: 'upper floors', skip: jut ? ['+y'] : ['-y', '+y'] }), rows: twoTone ? v.ups - 1 : v.ups, r0: 0 });
-      if (twoTone) storeys.push({ box: k.box([v.cx, GF + lowH, zc], [v.w, FH, vd], 'wall_b', { name: 'top floor', skip: ['-y', '+y'] }), rows: 1, r0: v.ups - 1 });
+      if (doCollapse) {
+        const lowH = (v.ups - 1) * FH;
+        const lowBox = k.box([v.cx, GF, zc], [v.w, lowH, vd], 'wall_a', { name: 'upper floors', skip: jut ? ['+y'] : ['-y', '+y'] });
+        storeys.push({ box: lowBox, rows: v.ups - 1, r0: 0 });
+        const topSlot = topFloor === 'two-tone' ? 'wall_b' : 'wall_a';
+        const sideW = v.w - cutW, sideCx = v.cx - cSide * (cutW / 2);
+        const sideBox = k.box([sideCx, GF + lowH, zc], [sideW, FH, vd], topSlot, { name: 'top floor', skip: ['-y', '+y'] });
+        const backD = vd - cutD, backCx = v.cx + cSide * (v.w / 2 - cutW / 2), backZc = zc - cutD / 2;
+        const backBox = k.box([backCx, GF + lowH, backZc], [cutW, FH, backD], topSlot, { name: 'top floor back', skip: ['-y', '+y', cSide > 0 ? '-x' : '+x'] });
+        storeys.push({ box: sideBox, rows: 1, r0: v.ups - 1, backBox, collapse: { cSide, cutW, cutD, top } });
+        collapseInfo = { cSide, cutW, cutD, sideW, sideCx, backD, backCx, backZc, topY: GF + lowH, sideBox, backBox };
+      } else {
+        const twoTone = topFloor === 'two-tone' && v.ups >= 2, lowH = twoTone ? upH - FH : upH;
+        storeys.push({ box: k.box([v.cx, GF, zc], [v.w, lowH, vd], 'wall_a', { name: 'upper floors', skip: jut ? ['+y'] : ['-y', '+y'] }), rows: twoTone ? v.ups - 1 : v.ups, r0: 0 });
+        if (twoTone) storeys.push({ box: k.box([v.cx, GF + lowH, zc], [v.w, FH, vd], 'wall_b', { name: 'top floor', skip: ['-y', '+y'] }), rows: 1, r0: v.ups - 1 });
+      }
     }
-    const rf = roofOn(v, v.ups > 0 ? roof : v.main ? (roof === 'mansard' ? 'parapet' : roof) : 'slab', top, v.ups > 0 ? vd : d, v.ups > 0 ? zc : 0);
-    if (v.main && rf.flat && topFloor === 'attic' && vols.length === 1 && v.w >= 10) {   // a set-back penthouse
+    const rf = roofOn(v, rfKind, top, v.ups > 0 ? vd : d, v.ups > 0 ? zc : 0, collapseInfo);
+    if (collapseInfo) {
+      const { topY, backCx, sideW, sideCx } = collapseInfo;
+      const slabCx = backCx, slabCz = front - cutD / 2;
+      k.box([slabCx, topY - 0.14, slabCz], [cutW - 0.08, 0.22, cutD - 0.08], 'concrete', { lod: 1, solid: false, name: 'collapsed slab' });
+      k.box([slabCx - cSide * (cutW * 0.14), topY + 0.08, slabCz - 0.12], [cutW * 0.55, 0.22, cutD * 0.45], 'wall_c', { lod: 1, solid: false, rotY: cSide * 14, name: 'rubble block' });
+      k.panel(collapseInfo.sideBox, cSide > 0 ? '+x' : '-x', { x: cSide > 0 ? -(vd / 2 - cutD / 2) : (vd / 2 - cutD / 2), y: 0.04, w: cutD - 0.16, h: FH - 0.12 }, 'soot', { proud: 0.03, flat: true, lod: 1 });
+      k.panel(collapseInfo.backBox, '+z', { x: 0, y: 0.04, w: cutW - 0.16, h: FH - 0.12 }, 'soot', { proud: 0.03, flat: true, lod: 1 });
+      const edgeX = v.cx + cSide * (v.w / 2 - cutW);
+      for (let i = 0; i < 4; i++) {
+        const rz = front - 0.35 - i * ((cutD - 0.7) / 3);
+        k.limb([edgeX - cSide * 0.05, topY + 0.12, rz], [edgeX + cSide * (0.45 + (i % 2) * 0.25), topY + 0.28 + (i % 3) * 0.14, rz + (i % 2 ? 0.14 : -0.1)], 0.025, 'metal_dark', { seg: 4, caps: false, lod: 1, name: 'exposed rebar' });
+      }
+      for (let i = 0; i < 3; i++) {
+        const rx = slabCx + (i - 1) * (cutW * 0.26);
+        k.limb([rx, topY + 0.04, front - cutD + 0.05], [rx + (i - 1) * 0.12, topY + 0.26, front - cutD + 0.55], 0.024, 'metal_dark', { seg: 4, caps: false, lod: 1, name: 'exposed rebar' });
+      }
+      void sideW; void sideCx;
+    }
+    if (!collapseInfo && v.main && rf.flat && topFloor === 'attic' && vols.length === 1 && v.w >= 10) {   // a set-back penthouse
       const pent = k.box([v.cx, rf.deckY, zc - 0.5], [v.w - 2.6, 2.7, vd - 3.4], 'wall_b', { name: 'penthouse', solid: false, skip: ['-y', '+y'] });
       k.box([v.cx, rf.deckY + 2.7, zc - 0.5], [v.w - 2.1, 0.16, vd - 2.9], 'trim', { name: 'penthouse roof', solid: false });
       k.panel(pent, '+z', { x: 0, y: 0.5, w: v.w - 4, h: 1.6 }, 'glass', { proud: 0.06, flat: k.lod >= 1 });
@@ -133,9 +175,15 @@ export function build(k, p) {
       }
     }
     if (back && v.ups > 0 && k.lod === 0) k.box([v.cx, GF, d / 2 - 0.12], [v.w - 0.2, 0.9, 0.06], 'metal_dark', { lod: 0, solid: false, name: 'terrace rail' });
-    if (v.ups > 0) facade(v, storeys, upH, front, rf);
+    if (v.ups > 0) facade(v, storeys, upH, front, rf, collapseInfo);
     for (const st of storeys) {                           // the back, side walls, and wing terrace side
-      k.windows(st.box, '-z', { cols: Math.max(1, Math.round(v.w / 3.6)), rows: st.rows, w: 1.0, h: 1.3, y0: 1.1, dy: FH, frame: null });
+      if (st.collapse) {
+        const { backBox, collapse } = st;
+        if (collapse.cutW >= 2.0) k.windows(backBox, '-z', { cols: 1, rows: 1, w: Math.min(1.0, collapse.cutW - 1.2), h: 1.3, y0: 1.1, dy: FH, margin: 0.4, frame: null });
+        if (st.box.size[0] >= 2.6) k.windows(st.box, '-z', { cols: Math.max(1, Math.round(st.box.size[0] / 3.6)), rows: 1, w: 1.0, h: 1.3, y0: 1.1, dy: FH, margin: 0.6, frame: null });
+      } else {
+        k.windows(st.box, '-z', { cols: Math.max(1, Math.round(v.w / 3.6)), rows: st.rows, w: 1.0, h: 1.3, y0: 1.1, dy: FH, frame: null });
+      }
       const topOnly = !v.main ? false : (massing === 'wing left' || massing === 'wing right') && st === storeys[storeys.length - 1];
       if (topOnly) {
         const innerS = massing === 'wing left' ? '-x' : '+x';
@@ -144,41 +192,45 @@ export function build(k, p) {
       for (const s of ['+x', '-x']) {
         const isOuter = vols.length === 1 || (s === '-x' && (massing === 'wing left' ? !v.main : v.main)) || (s === '+x' && (massing === 'wing right' ? !v.main : v.main));
         if (!isOuter) continue;
+        const targetBox = st.collapse && ((s === '+x' && st.collapse.cSide > 0) || (s === '-x' && st.collapse.cSide < 0)) ? st.backBox : st.box;
+        const boxDepth = targetBox.size[2];
         const isCorner = s === '+x' ? corner : corner_l, isOpen = s === '+x' ? open_r : open_l;
         const mSide = massing === 'turret' ? 2.2 : 1.1;
+        if (boxDepth < S.w + 2 * mSide + 0.4) continue;
         if (isCorner) {
           if (F.ribbon) {
-            for (let r = 0; r < st.rows; r++) k.panel(st.box, s, { x: 0, y: r * FH + 1.0, w: vd - 2.0, h: 1.4 }, 'glass', { proud: 0.06, flat: k.lod >= 1 });
+            for (let r = 0; r < st.rows; r++) k.panel(targetBox, s, { x: 0, y: r * FH + 1.0, w: boxDepth - 2.0, h: 1.4 }, 'glass', { proud: 0.06, flat: k.lod >= 1 });
           } else {
-            k.windows(st.box, s, { cols: Math.max(2, Math.round((vd - mSide) / S.per)), rows: st.rows, w: S.w, h: S.h, y0: S.y0, dy: FH, margin: mSide, frame: k.lod === 0 && F.frame !== false ? 'trim' : null });
+            k.windows(targetBox, s, { cols: Math.max(2, Math.round((boxDepth - mSide) / S.per)), rows: st.rows, w: S.w, h: S.h, y0: S.y0, dy: FH, margin: mSide, frame: k.lod === 0 && F.frame !== false ? 'trim' : null });
           }
-        } else if (isOpen) {
-          k.windows(st.box, s, { cols: Math.max(1, Math.min(3, Math.round((vd - mSide - 1.2) / 4.2))), rows: st.rows, w: 0.95, h: 1.35, y0: 1.0, dy: FH, margin: Math.max(1.6, mSide), frame: k.lod === 0 && F.frame !== false ? 'trim' : null });
+        } else if (isOpen && boxDepth >= 0.95 + 2 * Math.max(1.6, mSide) + 0.4) {
+          k.windows(targetBox, s, { cols: Math.max(1, Math.min(3, Math.round((boxDepth - mSide - 1.2) / 4.2))), rows: st.rows, w: 0.95, h: 1.35, y0: 1.0, dy: FH, margin: Math.max(1.6, mSide), frame: k.lod === 0 && F.frame !== false ? 'trim' : null });
         }
       }
     }
     if (v.ups > 0) {
-      const low = storeys[0].box, lowH = storeys[0].rows * FH;
+      const low = storeys[0].box, lowH = collapseInfo ? upH : storeys[0].rows * FH;
       for (const s of ['+x', '-x']) {
         const isOuter = vols.length === 1 || (s === '-x' && (massing === 'wing left' ? !v.main : v.main)) || (s === '+x' && (massing === 'wing right' ? !v.main : v.main));
         if (!isOuter) continue;
         const isCorner = s === '+x' ? corner : corner_l, isOpen = s === '+x' ? open_r : open_l;
         const frontOff = massing === 'turret' ? 2.0 : 0.45, backOff = 0.45;
         const spanW = vd - frontOff - backOff - 0.5, cxS = s === '+x' ? -(frontOff - backOff) / 2 : (frontOff - backOff) / 2;
-        if (vd >= 8 && lowH >= 2.6) {
+        const sideLowH = collapseInfo && ((s === '+x' && collapseInfo.cSide > 0) || (s === '-x' && collapseInfo.cSide < 0)) ? storeys[0].rows * FH : lowH;
+        if (vd >= 8 && sideLowH >= 2.6) {
           const pSlot = F.pil === 'piers' ? 'wall_c' : (F.pil === 'fins' || F.timber) ? 'trim' : 'wall_b';
           const fEnd = s === '+x' ? vd / 2 - frontOff : -(vd / 2 - frontOff), bEnd = s === '+x' ? -(vd / 2 - backOff) : vd / 2 - backOff;
-          k.panel(low, s, { x: fEnd, y: 0.18, w: 0.42, h: lowH - 0.34 }, pSlot, { proud: 0.06, flat: true, lod: 1 });
-          k.panel(low, s, { x: bEnd, y: 0.18, w: 0.42, h: lowH - 0.34 }, pSlot, { proud: 0.06, flat: true, lod: 1 });
-          if (spanW >= 4) k.panel(low, s, { x: cxS, y: lowH - 0.24, w: spanW, h: 0.18 }, 'trim', { proud: 0.05, flat: true, lod: 1 });
-          if (!isCorner && !isOpen && v.ups >= 2 && spanW >= 5.5 && lowH >= 4.0) {
-            k.panel(low, s, { x: cxS, y: 0.55, w: spanW - 1.4, h: lowH - 1.1 }, 'wall_b', { proud: 0.025, flat: true, lod: 1 });
+          k.panel(low, s, { x: fEnd, y: 0.18, w: 0.42, h: Math.min(sideLowH, storeys[0].rows * FH) - 0.34 }, pSlot, { proud: 0.06, flat: true, lod: 1 });
+          k.panel(low, s, { x: bEnd, y: 0.18, w: 0.42, h: storeys[0].rows * FH - 0.34 }, pSlot, { proud: 0.06, flat: true, lod: 1 });
+          if (spanW >= 4 && !collapseInfo) k.panel(low, s, { x: cxS, y: sideLowH - 0.24, w: spanW, h: 0.18 }, 'trim', { proud: 0.05, flat: true, lod: 1 });
+          if (!isCorner && !isOpen && !collapseInfo && v.ups >= 2 && spanW >= 5.5 && storeys[0].rows * FH >= 4.0) {
+            k.panel(low, s, { x: cxS, y: 0.55, w: spanW - 1.4, h: storeys[0].rows * FH - 1.1 }, 'wall_b', { proud: 0.025, flat: true, lod: 1 });
           }
         }
         if ((isCorner || isOpen) && (F.bands || F.timber)) {
           for (let r = 1; r < storeys[0].rows; r++) k.panel(low, s, { x: cxS, y: r * FH - 0.09, w: spanW, h: 0.16 }, 'trim', { proud: 0.075, flat: true, lod: 1 });
         }
-        if (isOpen && !isCorner && k.lod === 0 && !jut) {
+        if (isOpen && !isCorner && k.lod === 0 && !jut && !collapseInfo) {
           const px = v.cx + (s === '+x' ? v.w / 2 + 0.07 : -(v.w / 2 + 0.07));
           k.box([px, GF + 0.14, zc - vd / 2 + 0.7], [0.12, upH - 0.3, 0.12], 'metal_dark', { lod: 0, solid: false, name: 'side downpipe' });
         }
@@ -187,8 +239,8 @@ export function build(k, p) {
     shopfront(v, base, last);
     if (v.main) {
       k.door(base, '-z', { x: flip * (v.w / 2 - 1.6), w: 1.0, h: 2.2, anchor: 'back_door', frame: null });
-      roofClutter(v, rf, top, vd, zc);
-      if (pipes && k.lod === 0 && !jut && !F.pil && v.ups > 0) for (const sx of [-1, 1]) k.box([v.cx + sx * (v.w / 2 - 0.25), GF + 0.14, d / 2 + 0.1], [0.14, upH - 0.3, 0.14], 'metal_dark', { lod: 0, solid: false, name: 'downpipe' });
+      roofClutter(v, rf, top, vd, zc, collapseInfo);
+      if (pipes && k.lod === 0 && !jut && !F.pil && v.ups > 0 && !collapseInfo) for (const sx of [-1, 1]) k.box([v.cx + sx * (v.w / 2 - 0.25), GF + 0.14, d / 2 + 0.1], [0.14, upH - 0.3, 0.14], 'metal_dark', { lod: 0, solid: false, name: 'downpipe' });
     } else if (v.ups === 0 && k.lod === 0) {              // the wing's roof is a terrace
       k.box([v.cx, top + 0.22, d / 2 - 0.1], [v.w - 0.2, 0.9, 0.06], 'metal_dark', { lod: 0, solid: false, name: 'terrace rail' });
     }
@@ -196,7 +248,33 @@ export function build(k, p) {
   if ((baseSlot !== 'wall_a' || F.bands) && !jut && !back && floors > 1) k.box([0, GF - 0.18, 0], [w + 0.24, 0.3, d + 0.24], 'trim', { lod: 1, name: 'string course', solid: false });
 
   // ---- roofs ----
-  function roofOn(v, kind, y, vd, zc) {
+  function roofOn(v, kind, y, vd, zc, colInf) {
+    if (colInf) {
+      const { sideW, sideCx, backD, backCx, backZc, cSide, cutW } = colInf;
+      const sxOut = cSide * -0.1; // overhang 0.2 m on intact outer edge, flush at the cut seam
+      const bxOut = cSide * 0.1;
+      if (kind === 'cornice') {
+        k.box([sideCx + sxOut, y, zc], [sideW + 0.2, 0.4, vd + 0.4], 'trim', { name: 'cornice', solid: false });
+        k.box([backCx + bxOut, y, backZc - 0.1], [cutW + 0.2, 0.4, backD + 0.2], 'trim', { name: 'cornice', solid: false, skip: [cSide > 0 ? '-x' : '+x'] });
+        k.box([sideCx, y + 0.4, zc], [sideW - 0.2, 0.08, vd - 0.4], 'roof_flat', { name: 'roof deck', solid: false, skip: ['-y'] });
+        return { flat: true, deckY: y + 0.4 };
+      }
+      if (kind === 'slab') {
+        k.box([sideCx + sxOut, y, zc], [sideW + 0.2, 0.22, vd + 0.4], 'roof_flat', { name: 'roof slab', solid: false });
+        k.box([backCx + bxOut, y, backZc - 0.1], [cutW + 0.2, 0.22, backD + 0.2], 'roof_flat', { name: 'roof slab', solid: false, skip: [cSide > 0 ? '-x' : '+x'] });
+        return { flat: true, deckY: y + 0.22 };
+      }
+      // parapet or stepped
+      const pSlot = v.ups > 1 && topFloor === 'two-tone' ? 'wall_b' : 'wall_a';
+      k.box([sideCx, y, zc], [sideW, 0.9, vd], pSlot, { name: 'parapet', solid: false, skip: ['-y'] });
+      k.box([backCx, y, backZc], [cutW, 0.9, backD], pSlot, { name: 'parapet', solid: false, skip: ['-y', cSide > 0 ? '-x' : '+x'] });
+      if (kind === 'parapet') {
+        k.box([sideCx + sxOut * 0.5, y + 0.9, zc], [sideW + 0.1, 0.14, vd + 0.2], 'trim', { lod: 1, name: 'coping', solid: false });
+        k.box([backCx + bxOut * 0.5, y + 0.9, backZc - 0.05], [cutW + 0.1, 0.14, backD + 0.1], 'trim', { lod: 1, name: 'coping', solid: false, skip: [cSide > 0 ? '-x' : '+x'] });
+      }
+      k.box([sideCx, y + (kind === 'parapet' ? 1.04 : 0.9), zc - 0.4], [sideW - 0.5, 0.06, vd - 1.6], 'roof_flat', { lod: 1, name: 'roof deck', solid: false, skip: ['-y'] });
+      return { flat: true, deckY: y + (kind === 'parapet' ? 1.04 : 0.9), parapet: true };
+    }
     const at = [v.cx, y, zc];
     if (kind === 'cornice') {
       k.box(at, [v.w + 0.4, 0.4, vd + 0.4], 'trim', { name: 'cornice', solid: false });
@@ -237,20 +315,39 @@ export function build(k, p) {
   }
 
   // ---- the facade above the shop ----
-  function facade(v, storeys, upH, front, rf) {
+  function facade(v, storeys, upH, front, rf, colInf) {
     const low = storeys[0].box, cols = Math.max(1, Math.min(Math.round(v.w / S.per), Math.floor((v.w - 1.6) / (S.w + 0.85)))), pitch = (v.w - 1.6) / cols;
     const colX = (c) => -v.w / 2 + 0.8 + (c + 0.5) * pitch, bayCol = F.bay && cols >= 2 ? bayPick % cols : -1;
     const gap = (c, r) => F.gaps && cols >= 3 && (gapSeed + c * 7 + r * 13) % 4 === 0;
+    const inCut = (x) => colInf && (colInf.cSide > 0 ? x > v.w / 2 - colInf.cutW - 0.45 : x < -v.w / 2 + colInf.cutW + 0.45);
+    const inCutCol = (c) => inCut(colX(c));
     for (const st of storeys) {
+      const boxOffX = st.box.at[0] - v.cx;
       if (F.ribbon) {                                     // one long band of glass per floor
+        const rw = st.collapse ? st.box.size[0] - 0.8 : v.w - 1.0;
         for (let r = 0; r < st.rows; r++) {
-          k.panel(st.box, '+z', { x: 0, y: r * FH + 1.0, w: v.w - 1.0, h: 1.4 }, 'glass', { proud: 0.06, flat: k.lod >= 1 });
-          const n = Math.round((v.w - 1) / 1.6);
-          if (k.lod === 0) for (let i = 1; i < n; i++) k.panel(st.box, '+z', { x: -(v.w - 1) / 2 + i * ((v.w - 1) / n), y: r * FH + 0.95, w: 0.1, h: 1.5 }, 'trim', { proud: 0.09, lod: 0 });
+          k.panel(st.box, '+z', { x: 0, y: r * FH + 1.0, w: rw, h: 1.4 }, 'glass', { proud: 0.06, flat: k.lod >= 1 });
+          const n = Math.round(rw / 1.6);
+          if (k.lod === 0) for (let i = 1; i < n; i++) k.panel(st.box, '+z', { x: -rw / 2 + i * (rw / n), y: r * FH + 0.95, w: 0.1, h: 1.5 }, 'trim', { proud: 0.09, lod: 0 });
         }
         continue;
       }
       const isArch = (r) => F.arched === 'all' || (F.arched === 'first' && st.r0 + r === 0);
+      if (st.collapse) {
+        for (let c = 0; c < cols; c++) {
+          if (c === bayCol || gap(c, st.r0) || inCutCol(c)) continue;
+          const x = colX(c) - boxOffX, y = S.y0;
+          if (x - S.w / 2 < -st.box.size[0] / 2 + 0.25 || x + S.w / 2 > st.box.size[0] / 2 - 0.25) continue;
+          if (isArch(0)) {
+            if (k.lod === 0) k.arch(st.box, '+z', { x, y: y - 0.1, w: S.w + 0.2, h: S.h + 0.2 }, 'trim', { proud: 0.03, lod: 0 });
+            k.arch(st.box, '+z', { x, y, w: S.w, h: S.h }, 'glass', { proud: 0.06 });
+          } else {
+            if (k.lod === 0 && F.frame !== false) k.panel(st.box, '+z', { x, y: y - 0.1, w: S.w + 0.2, h: S.h + 0.2 }, 'trim', { proud: 0.03, lod: 0 });
+            k.panel(st.box, '+z', { x, y, w: S.w, h: S.h }, 'glass', { proud: 0.06, flat: k.lod >= 1 });
+          }
+        }
+        continue;
+      }
       k.windows(st.box, '+z', { cols, rows: st.rows, w: S.w, h: S.h, y0: S.y0, dy: FH, frame: F.frame === false ? null : 'trim', skip: (c, r) => c === bayCol || gap(c, st.r0 + r) || isArch(r) });
       for (let r = 0; r < st.rows; r++) for (let c = 0; c < cols; c++) {
         if (c === bayCol || gap(c, st.r0 + r)) continue;
@@ -282,7 +379,7 @@ export function build(k, p) {
         if (F.balcony === 'french') k.box([v.cx + x, st.box.at[1] + y, front + 0.16], [S.w + 0.3, 0.95, 0.06], 'metal_dark', { lod: 1, solid: false, name: 'french balcony', skip: ['-z'] });
       }
     }
-    if (fireEscape && v.main && v.ups >= 2 && !F.bay && !F.balcony && !F.ribbon && !jut && massing !== 'turret') {   // an iron fire escape down the front
+    if (fireEscape && v.main && v.ups >= 2 && !F.bay && !F.balcony && !F.ribbon && !jut && massing !== 'turret' && !colInf) {   // an iron fire escape down the front
       const c = lifeCol % cols, fx = v.cx + colX(c), fw = Math.min(pitch + 0.6, 3.2), side = c % 2 ? 1 : -1;
       for (let r = 0; r < v.ups; r++) {
         const ly = GF + r * FH + S.y0 - 0.32;
@@ -295,17 +392,18 @@ export function build(k, p) {
     }
     // things that run the whole height of the upper floors sit on the lowest storey box
     const edge = (i) => -v.w / 2 + 0.8 + i * pitch;
-    if (F.pil === 'ends') for (const s of [-1, 1]) k.panel(low, '+z', { x: s * (v.w / 2 - 0.33), y: 0.02, w: 0.5, h: upH }, 'wall_b', { proud: 0.14, flat: k.lod >= 1 });
-    if (F.pil === 'all') for (let i = 0; i <= cols; i++) k.panel(low, '+z', { x: edge(i), y: 0.02, w: 0.42, h: upH }, 'wall_b', { proud: 0.15, flat: k.lod >= 1 });
-    if (F.pil === 'piers') for (let i = 0; i <= cols; i++) k.panel(low, '+z', { x: edge(i), y: 0.02, w: 0.6, h: upH }, 'wall_c', { proud: 0.13, flat: k.lod >= 1 });
-    if (F.pil === 'fins') for (let i = 0; i <= cols; i++) k.panel(low, '+z', { x: edge(i), y: 0.02, w: 0.34, h: upH + (rf.parapet ? 1.5 : 0.3) }, 'trim', { proud: 0.2, flat: k.lod >= 1 });
-    if (F.bands) for (let r = 1; r < v.ups; r++) k.panel(low, '+z', { x: 0, y: r * FH - 0.1, w: v.w - 0.1, h: 0.2 }, 'trim', { proud: 0.08, flat: k.lod >= 1 });
-    if (F.accent) k.panel(low, '+z', { x: 0, y: upH - 0.3, w: v.w - 0.1, h: 0.22 }, 'accent', { proud: 0.1, flat: k.lod >= 1 });
+    const pilH = colInf ? (v.ups - 1) * FH : upH;
+    if (F.pil === 'ends') for (const s of [-1, 1]) k.panel(low, '+z', { x: s * (v.w / 2 - 0.33), y: 0.02, w: 0.5, h: (colInf && s * colInf.cSide > 0) ? pilH : upH }, 'wall_b', { proud: 0.14, flat: k.lod >= 1 });
+    if (F.pil === 'all') for (let i = 0; i <= cols; i++) k.panel(low, '+z', { x: edge(i), y: 0.02, w: 0.42, h: inCut(edge(i)) ? pilH : upH }, 'wall_b', { proud: 0.15, flat: k.lod >= 1 });
+    if (F.pil === 'piers') for (let i = 0; i <= cols; i++) k.panel(low, '+z', { x: edge(i), y: 0.02, w: 0.6, h: inCut(edge(i)) ? pilH : upH }, 'wall_c', { proud: 0.13, flat: k.lod >= 1 });
+    if (F.pil === 'fins') for (let i = 0; i <= cols; i++) k.panel(low, '+z', { x: edge(i), y: 0.02, w: 0.34, h: (inCut(edge(i)) ? pilH : upH + (rf.parapet ? 1.5 : 0.3)) }, 'trim', { proud: 0.2, flat: k.lod >= 1 });
+    if (F.bands) for (let r = 1; r < v.ups; r++) k.panel(low, '+z', { x: colInf && r === v.ups - 1 ? -colInf.cSide * colInf.cutW / 2 : 0, y: r * FH - 0.1, w: (colInf && r === v.ups - 1 ? colInf.sideW : v.w) - 0.1, h: 0.2 }, 'trim', { proud: 0.08, flat: k.lod >= 1 });
+    if (F.accent && !colInf) k.panel(low, '+z', { x: 0, y: upH - 0.3, w: v.w - 0.1, h: 0.22 }, 'accent', { proud: 0.1, flat: k.lod >= 1 });
     if (F.timber) {                                       // half-timber: posts and rails
-      for (let i = 0; i <= cols; i++) k.panel(low, '+z', { x: edge(i), y: 0.02, w: 0.16, h: upH }, 'trim', { proud: 0.05, flat: k.lod >= 1 });
-      for (let r = 1; r < v.ups; r++) k.panel(low, '+z', { x: 0, y: r * FH - 0.08, w: v.w - 0.1, h: 0.16 }, 'trim', { proud: 0.065, flat: k.lod >= 1 });
+      for (let i = 0; i <= cols; i++) k.panel(low, '+z', { x: edge(i), y: 0.02, w: 0.16, h: inCut(edge(i)) ? pilH : upH }, 'trim', { proud: 0.05, flat: k.lod >= 1 });
+      for (let r = 1; r < v.ups; r++) k.panel(low, '+z', { x: colInf && r === v.ups - 1 ? -colInf.cSide * colInf.cutW / 2 : 0, y: r * FH - 0.08, w: (colInf && r === v.ups - 1 ? colInf.sideW : v.w) - 0.1, h: 0.16 }, 'trim', { proud: 0.065, flat: k.lod >= 1 });
     }
-    if (bayCol >= 0) {                                    // one column of windows pushed out into the street
+    if (bayCol >= 0 && !inCutCol(bayCol)) {                                    // one column of windows pushed out into the street
       const bay = k.box([v.cx + colX(bayCol), GF + 0.1, front + 0.35], [pitch - 0.3, upH - 0.3, 0.7], 'wall_b', { lod: 1, solid: false, name: 'bay' });
       k.windows(bay, '+z', { cols: 1, rows: v.ups, w: S.w, h: S.h, y0: S.y0 - 0.1, dy: FH, margin: 0.1 });
     }
@@ -378,26 +476,26 @@ export function build(k, p) {
   }
 
   // ---- roof clutter (mostly lod 0: only when the camera is in this street) ----
-  function roofClutter(v, rf, top, vd, zc) {
+  function roofClutter(v, rf, top, vd, zc, colInf) {
     if (rf.flat) {
-      const rx = v.cx + flip * (v.w / 2 - 2.0), ox = v.cx - flip * (v.w / 2 - 2.0) * 0.6, y = rf.deckY;
+      const rx = colInf ? colInf.sideCx : v.cx + flip * (v.w / 2 - 2.0), ox = v.cx - flip * (v.w / 2 - 2.0) * 0.6, y = rf.deckY;
       const tall = v.ups > 0;                               // nothing tall on a single-storey shop
-      if (tall && (clutter === 'bulkhead' || clutter === 'tank')) k.box([rx, y, zc - vd / 2 + 2.4], [2.2, 2.3, 2.6], 'wall_b', { lod: 1, solid: false, name: 'stair bulkhead' });
-      if (tall && clutter === 'tank') {
+      if (tall && (clutter === 'bulkhead' || clutter === 'tank') && (!colInf || Math.abs(rx - colInf.backCx) > colInf.cutW * 0.5)) k.box([rx, y, zc - vd / 2 + 2.4], [2.2, 2.3, 2.6], 'wall_b', { lod: 1, solid: false, name: 'stair bulkhead' });
+      if (tall && clutter === 'tank' && !colInf) {
         k.cyl([ox, y + 0.5, zc - vd / 8], 0.9, 1.6, 'wood', { lod: 0, seg: 10, name: 'water tank' });
         k.cyl([ox, y + 2.1, zc - vd / 8], 0.95, 0.5, 'metal_dark', { lod: 0, seg: 10, rTop: 0.05 });
         for (const s of [-0.5, 0.5]) k.box([ox + s, y, zc - vd / 8], [0.12, 0.5, 1.2], 'metal_dark', { lod: 0, solid: false });
       }
-      if (billboard && v.ups >= 2) {                        // a blank hoarding on legs: never letters
+      if (billboard && v.ups >= 2 && !colInf) {                        // a blank hoarding on legs: never letters
         const bw = Math.min(v.w - 3, 5.5), bz = zc + vd / 2 - 1.0;
         k.box([v.cx, y + 1.0, bz], [bw, 1.9, 0.14], 'accent', { lod: 1, solid: false, name: 'billboard' });
         if (k.lod === 0) for (const s of [-1, 1]) k.box([v.cx + s * (bw / 2 - 0.5), y, bz - 0.2], [0.12, 1.0, 0.12], 'metal_dark', { lod: 0, solid: false, name: 'billboard leg' });
       }
-      if (aerial && tall && k.lod === 0) {
+      if (aerial && tall && k.lod === 0 && !colInf) {
         k.box([(rx + v.cx) / 2, y, zc + vd / 4], [0.06, 1.7, 0.06], 'metal_dark', { lod: 0, solid: false, name: 'aerial' });
         k.box([(rx + v.cx) / 2, y + 1.3, zc + vd / 4], [0.9, 0.05, 0.09], 'metal_dark', { lod: 0, solid: false, name: 'aerial bar' });
       }
-      if (clutter === 'units' || !tall) for (let i = 0; i < 3; i++) k.box([v.cx + (i - 1) * 1.7, y, zc - vd / 4], [1.2, 0.8, 0.9], 'metal', { lod: 0, solid: false, name: 'air unit' });
+      if ((clutter === 'units' || !tall) && !colInf) for (let i = 0; i < 3; i++) k.box([v.cx + (i - 1) * 1.7, y, zc - vd / 4], [1.2, 0.8, 0.9], 'metal', { lod: 0, solid: false, name: 'air unit' });
     } else if (rf.pitched && chimney) {
       k.box([v.cx + flip * (v.w / 2 - 1.4), top + 0.3, zc - vd / 4], [0.7, rf.pitched, 0.7], 'chimney', { lod: 1, solid: false, name: 'chimney' });
     }

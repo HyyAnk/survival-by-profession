@@ -83,6 +83,16 @@ node pipeline/h3/snapshot.mjs episodes/H3-TEST-E046_custody --at "1.5,8.5,13.5,1
 node pipeline/h3/render.mjs episodes/H3-TEST-E046_custody
 ```
 
+## One 16:9 video — no Shorts, no trailer (owner 2026-12-11)
+
+Owner: "H3 sẽ không bao giờ làm video theo kiểu tách ra nhiều short hay trailer gì theo chiều dọc 9:16". An H3 story is ONE long
+16:9 video and nothing vertical is cut from it: no Shorts (`run.mjs shorts`, `short-covers.mjs`, `shorts.mjs`), no trailer (the old
+Muse trailer chain `pipeline/h3/trailer*.mjs` + `docs/h3-trailer.md` was deleted; it predates the 3-D H3 and was never used), no
+text-free twin (`clean-twin.mjs` skips H3, `render.mjs --clean` STOPs), no Short upload (`youtube.mjs`). Every one of them STOPs on
+an H3 episode (`lib/common.mjs` `isH3Episode` / `noVerticalForH3`); the dashboard shows no Shorts tile, tab or warning for H3, and
+the H3 upload notes carry no Shorts section. A script's `parts[].short_title` is ignored (Drive README 2026-10-20 already says so).
+The Shorts tools stay only for finished H2 episodes.
+
 ## Multi-place episodes (2026-12-10, `pipeline/h3/episode.mjs` — a single stage builds exactly as before)
 
 A stage folder is ONE place (one `world.json`). A stretch of story that moves between places = an episode folder with
@@ -962,6 +972,14 @@ ground), its hands grab and cling, and it never lunges in with its head down.
     - Verified (`episodes/_h3_watercraft_test/`, `node pipeline/h3/motion-watercraft.mjs --probe`): buoyancy heave/heel/joints
       + spray + reach gaps clean, `motion-check` 0.00 mm drift, `validate` PASS, `fx-seek-check` 0.000/255 diff, and all
       Wave 6 regression probes clean.
+  - **6f (2026-12-11): heavy vehicles (`work_machine`, `military`, `emergency`), roof hatch entry, roof climbing, & large `truck` cargo decks**
+    (roadmap rows 38 & 40; stage `episodes/_h3_wave6f_heavy/`, `node pipeline/h3/motion-wave6f-heavy.mjs --probe`):
+    - **Geometry (`engine/vehicle-geo.js`)**: adds `geo.hatches` / `geo.hatch` (cupola pivot, radius, `parent`, `openDir`),
+      `geo.roof` (walkable upper deck `y`, `zMin/zMax`, `stepY`, `zBackEdge`), and `geo.cargo` (unified cargo bed geometry
+      covering both `pickup` `bed` and large `truck` `cargo` decks — `box` `rear_door`, `flatbed` `ramp`, `army` `tarp`, `tow`, `bucket`, `semi` — skipping low chassis ledges when scanning cab/headache rack height > `yFlr + 0.85`).
+    - **Joint Automation & Local Points (`engine/motion-vehicle.js`, `engine/motion-track.js`)**: `attachVehicleFx` runs
+      in `compileSceneTracks` after `attachVehicleShoves` so collision shoves auto-dip `blade`/`plow`, `tank_fire`/`cannon_fire`/`apc_fire`/`turret_fire` FX & `spec.turret` track targets with smooth rest lead-in, `excavator` (`slew`+`boom`+`bucket`) and `boom`-only target IK work alongside `mobile_crane`, and `track_l`/`track_r` `scroll` with drive distance. `hatch_top`/`hatch_ring`/`hatch_rim_*`/`hatch_deck`/`hatch_drop` follow only `H.parent` (never flipping with the open `hatch` lid), while `hatch_handle` follows `"hatch"`. Added `roof_*`, `cargo_*` (and `ramp_end`, `tail_board` fallback), and `cab_*` open-cab points for doorless `work_machine`/`military` cabs.
+    - **Clips, Boarding & S3 Compiler (`clips/vehicles.js`, `engine/motion-board.js`, `engine/motion-board-moving.js`, `compile/lexicon.mjs`, `compile/vehicles.mjs`, `fx-foley.mjs`)**: adds `hatch_in`/`_out`, `hatch_drop_in`/`_climb_out`, `roof_climb`/`_out`, `roof_stand`/`roof_crouch`, `truck_climb`/`_out` (`rear_door`/`ramp`/`tarp`), `cab_open_in`/`_out`, moving `truck` cargo bed `jump`/`pulled`/`haul`/`jump_off`, `emergency:swat` lexicon & S3 roof/hatch/cargo seat assignment, and `hatch`/`ramp`/`rear_door`/`cage` foley cues.
 - **Wave 1b (2026-12-09): the rest of wave 1 of the move list — roadmap rows 1, 4, 5, 9, 13–17 + the wall slump.**
   - *The living* (`clips/combat2.js`, stage `episodes/_h3_wave1b_living/`, `node pipeline/h3/motion-wave1b-living.mjs`):
     `brace` / `brace_low` (THE one held guard while the dead come — never fidgeting; the weapon stances ride on top as the upper
@@ -1566,6 +1584,7 @@ Extends `crowd-sim.js`, `crowd.js`, `compile-scene.mjs`, and `validate.mjs` so D
 
 - **Simulation (`crowd-sim.js`)**: `kind: "living"` adds civilian palette/skin defaults, `pace.js` speeds (`walk`, `limp`, `jog`, `sprint`, `panic`), new states `CS_WALK` (11), `CS_PANIC_RUN` (12), `CS_COWER` (13), `CS_SQUEEZE` (14), weighted `exits[]`, waypoint `flow[]`, doorway funneling/wall-corner steering, panic triggers (explosion/gunfire/zombie proximity + contagion), and reactive threat flee reusing `fleeDir` / `fleeUntil` (`CS_FLEE`). Zombie crowds support `target: "living"` or `{ crowd: "<id>" }`.
 - **Rendering (`crowd.js`)**: separate LOD0 pools (`nearZombiePool`, `nearLivingPool`) with living expressions, `makeLivingCrowdFaceTexture()` (`headLiving` vs `headZombie` `InstancedMesh` sharing the 10 body-part `InstancedMesh`es), and living `evalCrowdPose` states (`CS_WALK`, `CS_PANIC_RUN`, `CS_SQUEEZE`, `CS_COWER`, upright `CS_FLEE` / `CS_BANG`).
+- **LOD1 dead look (2026-12-11, owner: crowd dead "không có mắt sáng"):** LOD1 parts use rig3 D's surface (standard, roughness 0.85, not toon); the dead's head texture = rig3 D's face (stains, painted crown hair, heavy-lidded eyes with an emissive glow map, toothed snarl) + an ink hull (back-face shell, one draw call); the dead's forearms are zInk. The compiler's dead crowds ask `maxNear: 16` (engine cap) so a horde at the lens is full figures. Still open: LOD1 bodies are bare tubes (no hood / hem, open forearm ends, no claws) and the hair still catches a highlight from above.
 - **Full-Actor Handoff (`handoffs`)**: `handoffs: [{ actor, at, member?, near?, guideDur? }]` hides the promoted crowd member (`visible: false` at `t >= at` across LOD0/LOD1 and collision separation) while the matching full `rig3` actor (`showAt: at`, palette/transform via `crowdSim.handoffPose(actorId)`) takes over to run existing `bite` / `turn` clips (`turn.js` / `bite.js`). Probe: `node pipeline/h3/motion-crowd-living.mjs` → `episodes/_h3_crowd_living_test/`.
 
 ## Crowd Mound Climbing (`scene.crowds[].mound`, 2026-12-10)

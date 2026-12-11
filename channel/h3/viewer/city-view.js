@@ -49,7 +49,14 @@ city.prepare();
 const tFar = performance.now() - t1;
 
 // two figures on the pavement of the arterial nearest the centre, holding items
-const spot = city.pavementSpot({ near: [0, 0] });
+const spot = city.pavementSpot({ near: [0, 0] }) || (() => {
+  const tn = (city.tunnels || [])[0];
+  if (tn) return { pos: [tn.at[0] + tn.t[0] * 35, tn.at[1] + tn.t[1] * 35], dir: tn.t, centre: tn.at, road: { name: tn.name } };
+  const r0 = (layout.roads || [])[0];
+  const p0 = r0?.line?.[0] || [0, 0], p1 = r0?.line?.[1] || [0, 10];
+  const d = [p1[0] - p0[0], p1[1] - p0[1]], l = Math.hypot(...d) || 1;
+  return { pos: p0, dir: [d[0] / l, d[1] / l], centre: [p0[0] + 2, p0[1]], road: r0 || { name: 'road' } };
+})();
 const shared = { toonGrad, inkMat: new THREE.MeshBasicMaterial({ color: 0x0b0d10 }), scorchShieldTex: makeScorchShieldTexture() };
 const figs = [];
 const heading = Math.atan2(spot.dir[0], spot.dir[1]);
@@ -141,6 +148,16 @@ if (!SHEET) {
     scene.fog.near = 6000; scene.fog.far = 30000; camera.near = 2; camera.far = 33000;
     r.appendChild(shot([layout.size_m[0] * 0.5, 650 + gy, layout.size_m[1] * 0.9], [-layout.size_m[0] * 0.8, gy + 120, -layout.size_m[1] * 6], 42, "the same, clear air (fog 30 km): hills and mountains"));
     [scene.fog.near, scene.fog.far, camera.near, camera.far] = f0;
+    const tuns = (city.tunnels || []).slice().sort((a, b) => Math.hypot(...a.at) - Math.hypot(...b.at)).slice(0, 4);
+    if (tuns.length) {
+      r = row("Tunnels");
+      for (const tn of tuns) {
+        const cx = tn.at[0] + tn.t[0] * 48, cz = tn.at[1] + tn.t[1] * 48;
+        const cy = Math.max(city.surfaceAt(cx, cz) + 5.5, tn.y + 8.5);
+        if (r.children.length >= 2) r = row("Tunnels (more)");
+        r.appendChild(shot([cx, cy, cz], [tn.at[0] - tn.t[0] * 14, tn.y + 2.5, tn.at[1] - tn.t[1] * 14], 45, `${tn.name} — ${tn.kind}, ${tn.len} m`));
+      }
+    }
     // bridges: the nearest four, each from the side and a little above, its whole span in frame
     const brs = (city.bridges || []).slice().sort((a, b) => Math.hypot(...a.at) - Math.hypot(...b.at)).slice(0, 4);
     if (brs.length) {
@@ -170,7 +187,7 @@ if (!SHEET) {
       r = row(`Under ${b.name}`);   // a row holds two shots
       r.appendChild(shot([q[0], qy, q[1]], [mid[0], (lvl + b.y) / 2, mid[1]], 62, "from the quay, under the span"));
     }
-    Object.assign(info, { ground: city.groundStats, stageY: city.stageY, water_near: wet, bridge_kit: city.bridgeStats });
+    Object.assign(info, { ground: city.groundStats, stageY: city.stageY, water_near: wet, bridge_kit: city.bridgeStats, tunnels: city.tunnels?.length || 0 });
   }
   Object.assign(info, { built: city.stats.built, tris: city.stats.tris });
   document.getElementById("title").textContent = `H3 city loader test — ${NAME}`;

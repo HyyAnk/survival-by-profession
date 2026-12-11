@@ -12,7 +12,7 @@ import { promisify } from 'node:util';
 import { ROOT } from './lib.mjs';
 
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
-const serve = args.includes('--serve'), street = args.includes('--street'), city = opt('--city', 'BEL'), seed = opt('--seed', '1'), sample = opt('--sample', '0'), id = args.find((a, i) => !a.startsWith('--') && !['--city', '--port', '--seed', '--sample'].includes(args[i - 1]));
+const serve = args.includes('--serve'), street = args.includes('--street'), city = opt('--city', 'BEL'), seed = opt('--seed', '1'), sample = opt('--sample', '0'), damage = opt('--damage', ''), id = args.find((a, i) => !a.startsWith('--') && !['--city', '--port', '--seed', '--sample', '--damage'].includes(args[i - 1]));
 const ITEM_IDS = new Set(fs.existsSync(path.join(ROOT, 'channel', 'atlas', 'kit', 'items.json')) ? JSON.parse(fs.readFileSync(path.join(ROOT, 'channel', 'atlas', 'kit', 'items.json'), 'utf8')).models.map((m) => m.id) : []);   // item sheets are taller
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' };
 
@@ -32,11 +32,12 @@ else {
   const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find((p) => fs.existsSync(p));
   if (!CHROME) { console.error('Chrome / Edge not found'); process.exit(1); }
   const outDir = path.join(ROOT, 'channel', 'atlas', 'kit', 'preview'); fs.mkdirSync(outDir, { recursive: true });
-  const png = street ? path.join(outDir, `street_${city}${seed === '1' ? '' : '_' + seed}.png`) : path.join(outDir, `${id}${sample === '0' ? '' : '_s' + sample}${city === 'BEL' ? '' : '_' + city}.png`);
-  const url = street ? `${base.replace('preview.html', 'street.html')}?city=${city}&seed=${seed}` : `${base}?id=${id}&city=${city}&sample=${sample}`;
+  const png = street ? path.join(outDir, `street_${city}${seed === '1' ? '' : '_' + seed}${damage ? '_dmg_' + damage : ''}.png`) : path.join(outDir, `${id}${sample === '0' ? '' : '_s' + sample}${city === 'BEL' ? '' : '_' + city}${damage ? '_dmg_' + damage : ''}.png`);
+  const dmgQ = damage ? `&damage=${damage}` : '';
+  const url = street ? `${base.replace('preview.html', 'street.html')}?city=${city}&seed=${seed}${dmgQ}` : `${base}?id=${id}&city=${city}&sample=${sample}${dmgQ}`;
   try {
     await promisify(execFile)(CHROME, ['--headless=new', '--hide-scrollbars', '--force-device-scale-factor=1', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11', '--enable-unsafe-swiftshader',
-      `--window-size=2400,${street ? 2340 : ITEM_IDS.has(id) ? 5600 : /^bridge/.test(id) ? 9800 : 3140}`, `--virtual-time-budget=${/^bridge/.test(id) ? 300000 : 90000}`, `--screenshot=${png}`, url], { timeout: /^bridge/.test(id) ? 600000 : 180000 });
+      `--window-size=2400,${street ? 2340 : ITEM_IDS.has(id) ? 5600 : /^bridge/.test(id) ? 9800 : damage === 'all' ? 3700 : 3140}`, `--virtual-time-budget=${/^bridge/.test(id) ? 300000 : 90000}`, `--screenshot=${png}`, url], { timeout: /^bridge/.test(id) ? 600000 : 180000 });
     if (fs.statSync(png).size < 300000) { console.error(`preview is blank — the page threw an error; open it to see why: node pipeline/atlas/model-preview.mjs --serve → ${url}`); process.exitCode = 1; }
     else console.log(png);
   } catch (e) { console.error(`preview failed: ${e.message.split('\n')[0]}`); process.exitCode = 1; }

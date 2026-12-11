@@ -1,8 +1,9 @@
 // W5 block generator — house lots: parcels along every street front (12–24 m wide, 18–40 m deep), each with a house set
-// back from the street, a drive (often a car on it), a walk to the door, a hedge or low wall in front, a shed or garage,
-// a back yard with trees, a patio, sometimes a pool or beds; the middle of a deep block becomes allotments, a grove or a
-// shared green. Until `detached_house` is approved the house is an `@house` massing.
+// back from the street, a drive (often a car on it, sometimes under a carport), a walk to the door, a hedge / wall /
+// picket or panel fence in front, a yard_kit shed or garage, a back yard with trees, a patio, sometimes a pool or beds;
+// the middle of a deep block becomes allotments, a grove or a shared green.
 import { scatterTrees, bench, greenBits, canopyFree } from './common.mjs';
+import { r2 } from './geom.mjs';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const STYLE = {   // parcel width, setback, depth
@@ -83,7 +84,7 @@ function parcel(ctx, f, at, pw, D, S) {
   for (const back of [0, 1.5, -1]) {
     const v0 = Math.max(2.5, sb + back); let v1 = v0 + hd; if (v1 > D - 4) continue;
     const Q = rectQ(at, hu0, hu1, v0, v1);
-    if (!free(Q)) continue;
+    if (!free(Q) || Q.some((q) => !ctx.inside(q) && ctx.edgeDist(q) > 0.6)) continue;
     const c = mid(at, hu0, hu1, v0, v1);
     if (hp) ctx.model('detached_house', hp, c, out);
     else {
@@ -100,37 +101,87 @@ function parcel(ctx, f, at, pw, D, S) {
   }
   if (!built) { scatterTrees(ctx, occ, 2, 5); return; }
   const du = driveRight ? pw - dw / 2 - 0.8 : dw / 2 + 0.8, hu = (hu0 + hu1) / 2;
-  // drive (and a car on it), a garage / shed at its end
+  // drive (and a car on it, sometimes under a yard_kit carport), a garden shed at its end
   const dv1 = built.v0 + hd * 0.75;
   const dc = mid(at, du - dw / 2, du + dw / 2, 0.3, dv1);
   if (ok(dc)) {
     ctx.patch('path', dc, alongIn, dv1 - 0.3, dw, {});
+    const cpLen = Math.min(5.6, dv1 - 1.2);
+    if (ctx.has('yard_kit') && cpLen >= 4.0 && R.chance(0.35)) {
+      const cpc = at(du, dv1 - cpLen / 2 - 0.3);
+      if (ok(cpc)) ctx.piece('yard_kit', 'carport', cpc, ctx.rotOf(out), { w: 3.2, d: r2(cpLen), size: r2(cpLen), variant: R.int(0, 3) });
+    }
     if (R.chance(0.55)) ctx.prop('car', at(du, Math.min(dv1 - 3, built.v0 + 1.5)), ctx.rotOf([-alongIn[1], alongIn[0]]));
     occ.takePoly(rectQ(at, du - dw / 2, du + dw / 2, 0.3, dv1), 0.2);
   }
   const sv0 = Math.max(dv1, built.v1) + 0.6;   // behind the house line, at the end of the drive
-  if (R.chance(0.25) && sv0 + 5 < D - 1) {
-    const Q = rectQ(at, du - 1.5, du + 1.5, sv0, sv0 + 4.2);
-    if (free(Q)) { ctx.mass('@shed', Q, R.range(2.7, 3.3), R.chance(0.5) ? 'gable' : 'flat', R.pick(['wall_b', 'wall_c', 'wood']), out); occ.takePoly(Q, 0.3); }
+  if (R.chance(0.3) && sv0 + 4.5 < D - 1) {
+    const sw = 3.0, sd = 2.6, Q = rectQ(at, du - sw / 2, du + sw / 2, sv0, sv0 + sd);
+    if (free(Q)) {
+      const sc = mid(at, du - sw / 2, du + sw / 2, sv0, sv0 + sd);
+      if (!ctx.piece('yard_kit', 'shed', sc, ctx.rotOf(out), { w: sw, d: sd, size: sw, variant: R.int(0, 3) })) {
+        ctx.mass('@shed', Q, R.range(2.7, 3.3), R.chance(0.5) ? 'gable' : 'flat', R.pick(['wall_b', 'wall_c', 'wood']), out);
+      }
+      occ.takePoly(Q, 0.3);
+    }
   }
   // a walk to the door
   if (R.chance(0.65) && built.v0 > 2.5) { const c = mid(at, hu - 0.6, hu + 0.6, 0.3, built.v0); ctx.patch('path', c, alongIn, built.v0 - 0.3, 1.2, {}); }
   // the front boundary (a gap at the drive and at the walk)
-  const fb = R.weighted([['hedge', 4], ['wall', 2], ['none', 4]]);
+  const fbOpts = ctx.has('yard_kit')
+    ? [['fence_picket', 3], ['fence_panel', 2], ['hedge', 3], ['wall', 1], ['none', 3]]
+    : [['hedge', 4], ['wall', 2], ['none', 4]];
+  const fb = R.weighted(fbOpts);
   if (fb !== 'none') {
     const gaps = [[du - dw / 2 - 0.3, du + dw / 2 + 0.3], [hu - 1, hu + 1]].sort((a, b) => a[0] - b[0]);
     let u = 0.3;
     for (const [g0, g1] of [...gaps, [pw - 0.3, pw]]) {
-      const L = g0 - u; if (L > 1.5) { const c = at(u + L / 2, 1.7); if (ok(c)) ctx.patch(fb, c, f.ax, L, fb === 'hedge' ? 0.7 : 0.35, {}); }
+      const L = g0 - u;
+      if (L > 1.5) {
+        const c = at(u + L / 2, 1.7);
+        if (ok(c)) {
+          if (fb.startsWith('fence_')) {
+            ctx.piece('yard_kit', 'fence', c, ctx.rotOf(out), { w: r2(Math.min(18, L)), size: r2(Math.min(18, L)), variant: fb === 'fence_picket' ? 0 : 1 });
+          } else {
+            ctx.patch(fb, c, f.ax, L, fb === 'hedge' ? 0.7 : 0.35, {});
+          }
+        }
+      }
       u = Math.max(u, g1);
     }
   }
-  // a side hedge or wall (one side only, so neighbours do not double it)
-  if (R.chance(0.5)) { const L = D - built.v0 - 0.5, c = at(0.45, built.v0 + L / 2); if (L > 3 && ok(c)) ctx.patch(R.chance(0.7) ? 'hedge' : 'wall', c, alongIn, L, 0.6, {}); }
+  // a side fence, hedge or wall (one side only, so neighbours do not double it)
+  if (R.chance(0.55)) {
+    const L = D - built.v0 - 0.5, c = at(0.45, built.v0 + L / 2);
+    if (L > 3 && ok(c)) {
+      if (ctx.has('yard_kit') && R.chance(0.55)) {
+        const seg = Math.min(18, L);
+        ctx.piece('yard_kit', 'fence', c, ctx.rotOf([-f.ax[0], -f.ax[1]]), { w: r2(seg), size: r2(seg), variant: R.pick([1, 1, 0]) });
+      } else {
+        ctx.patch(R.chance(0.7) ? 'hedge' : 'wall', c, alongIn, L, 0.6, {});
+      }
+    }
+  }
   // the back yard
   const yv0 = built.v1 + 0.3, yd = D - yv0 - 0.8;
-  if (yd > 4 && R.chance(0.5)) { const c = mid(at, hu - hw * 0.3, hu + hw * 0.3, yv0, yv0 + 3.4); if (ok(c)) { ctx.patch('paving', c, f.ax, hw * 0.6, 3.4, { pattern: R.pick(['plain', 'grid']) }); occ.takePoly(rectQ(at, hu - hw * 0.3, hu + hw * 0.3, yv0, yv0 + 3.4), 0.2); } }
-  if (yd > 13 && R.chance(0.12)) { const c = mid(at, hu - 2, hu + 2, yv0 + 5, yv0 + 12); if (ok(c)) { ctx.patch('basin', c, alongIn, 7, 4, {}); occ.takePoly(rectQ(at, hu - 2, hu + 2, yv0 + 5, yv0 + 12), 0.5); } }
+  if (yd > 4 && R.chance(0.55)) {
+    const ptW = r2(clamp(hw * 0.6, 3.0, 7.5)), ptD = 3.4, c = mid(at, hu - ptW / 2, hu + ptW / 2, yv0, yv0 + ptD);
+    if (ok(c)) {
+      if (!ctx.piece('yard_kit', 'patio', c, ctx.rotOf(f.nIn), { w: ptW, d: ptD, size: ptW, variant: R.int(0, 3) })) {
+        ctx.patch('paving', c, f.ax, ptW, ptD, { pattern: R.pick(['plain', 'grid']) });
+      }
+      occ.takePoly(rectQ(at, hu - ptW / 2, hu + ptW / 2, yv0, yv0 + ptD), 0.2);
+    }
+  }
+  if (yd > 13 && R.chance(0.14)) {
+    const c = mid(at, hu - 3.5, hu + 3.5, yv0 + 5, yv0 + 9);
+    if (ok(c)) {
+      if (!ctx.piece('yard_kit', 'pool', c, ctx.rotOf(f.nIn), { w: 7, d: 4, size: 7, variant: R.int(0, 3) })) {
+        ctx.patch('basin', c, alongIn, 7, 4, {});
+      }
+      occ.takePoly(rectQ(at, hu - 3.5, hu + 3.5, yv0 + 5, yv0 + 9), 0.5);
+    }
+  }
   if (yd > 5 && R.chance(0.3)) { const c = at(driveRight ? 1.4 : pw - 1.4, yv0 + yd * 0.6); if (ok(c)) ctx.patch('bed', c, alongIn, Math.min(6, yd * 0.5), 1.2, {}); }
   const nt = yd > 6 ? R.int(1, 3) : yd > 3 ? 1 : 0;
   for (let i = 0; i < nt; i++) {
@@ -158,8 +209,11 @@ function commons(ctx, S) {
         if (c < cols - 1 || cols === 1) ctx.patch('path', P(cols === 1 ? -LA / 2 + 0.9 : ac + cw / 2 + 0.8, 0), N, LN - 1, 1.4, {});
       }
       if (R.chance(0.5)) for (let t = 0; t < 3; t++) ctx.prop('tree', P(-LA / 2 + 1 + R() * (LA - 2), LN / 2 - 1), R() * 360, { scale: 0.6 + R() * 0.25, kind: ctx.treeKinds[0] });
-      const sq = ctx.quad(occ.world(r.u1 - 2.4, r.v1 - 2.4), occ.ax, 3, 2.4);
-      ctx.mass('@shed', sq, 2.6, 'gable', 'wood', occ.nv);
+      const shedC = occ.world(r.u1 - 2.4, r.v1 - 2.4);
+      if (!ctx.piece('yard_kit', 'shed', shedC, ctx.rotOf(occ.nv), { w: 3, d: 2.4, size: 3, variant: 0 })) {
+        const sq = ctx.quad(shedC, occ.ax, 3, 2.4);
+        ctx.mass('@shed', sq, 2.6, 'gable', 'wood', occ.nv);
+      }
     } else if (kind === 'green') {
       ctx.patch('lawn', r.c, occ.ax, r.w - 1, r.d - 1, {});
       bench(ctx, occ, occ.world(r.u0 + r.w / 2, r.v0 + 0.6), occ.nv);
@@ -181,10 +235,12 @@ function commons(ctx, S) {
         for (let i = 0; i < nt; i++) ctx.prop('tree', occ.world(r.u0 + 2 + R() * (r.w - 4), r.v0 + 2 + R() * (r.d - 4)), R() * 360, { scale: 0.85 + R() * 0.4 });
       }
     } else if (kind === 'orchard') {      // fruit trees in rows, one kind
+      ctx.patch('lawn', r.c, occ.ax, r.w - 1, r.d - 1, {});
       // loose rows (hand-planted: a little off line, a gap where one died, young and old trees) — never a stamped grid
       const st = R.range(4.5, 6), kind = R.pick(['round', 'blossom', 'round']), nu = Math.floor((r.w - 2) / st), nv = Math.floor((r.d - 2) / st);
       for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) if (!R.chance(0.14)) ctx.prop('tree', occ.world((r.u0 + r.u1) / 2 - (nu * st) / 2 + i * st + (R() - 0.5) * 1.2, (r.v0 + r.v1) / 2 - (nv * st) / 2 + j * st + (R() - 0.5) * 1.2), R() * 360, { kind, scale: 0.55 + R() * 0.3 });
     } else {
+      ctx.patch('lawn', r.c, occ.ax, r.w - 1, r.d - 1, {});
       const nt = clamp(Math.floor((r.w * r.d) / 45), 2, 30);
       for (let i = 0; i < nt; i++) ctx.prop('tree', occ.world(r.u0 + 1.5 + R() * (r.w - 3), r.v0 + 1.5 + R() * (r.d - 3)), R() * 360, { scale: 0.8 + R() * 0.5 });
     }

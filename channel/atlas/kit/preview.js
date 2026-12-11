@@ -5,7 +5,7 @@ import { createH3Renderer, createOutlineComposer } from '../../h3/engine/rendere
 import { makeToonGradient } from '../../h3/engine/materials.js';
 import { buildModel, meshBySlotN, resolvePalette, ITEM_GROUPS } from './kit.mjs';
 
-const q = new URLSearchParams(location.search), id = q.get('id'), CITY = q.get('city') || 'BEL';
+const q = new URLSearchParams(location.search), id = q.get('id'), CITY = q.get('city') || 'BEL', DMG = q.get('damage');
 const CITIES = { ALD: 'Aldercrest', IRV: 'Ironvale', SLT: 'Saltmere', BEL: 'Bellhaven', KES: 'Kestrel', THW: 'Thornwood' };
 const NAMES = { // stand-ins: in the engine the name comes from the atlas lot
   cafe: ['HARBOR CAFE', 'MILL STREET COFFEE', 'CORNER CUP', "JUNO'S"], restaurant: ['LANTERN GRILL', 'OSTERIA NINA', 'THE COPPER POT'], bakery: ['BAKERY', 'RISE & CRUMB'],
@@ -47,7 +47,8 @@ function figure(at) { // 1.83 m scale figure in the channel's stick style
   g.add(body, head); g.position.set(at[0], at[1], at[2]); g.traverse((o) => { o.castShadow = true; }); return g;
 }
 function place(sample, lod, city, x = 0, frontZ = null) {
-  const p = { ...(meta.defaults || {}), ...sample, city }, r = buildModel(mod, p, lod, LIB), col = resolvePalette(palette, city, p.seed ?? 1), g = new THREE.Group();
+  const dmgLv = DMG && DMG !== 'all' ? Number(DMG) : 0;
+  const p = { ...(meta.defaults || {}), ...sample, city, ...(dmgLv > 0 && !sample.damage ? { damage: { level: dmgLv, seed: (sample.seed ?? 1) + 7 } } : {}) }, r = buildModel(mod, p, lod, LIB), col = resolvePalette(palette, city, p.seed ?? 1), g = new THREE.Group();
   for (const [slot, { pos, nrm }] of Object.entries(meshBySlotN(r))) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     const m = new THREE.Mesh(geo, toon(col[slot] || '#ff00ff')); m.castShadow = true; m.receiveShadow = true; g.add(m);
@@ -106,6 +107,13 @@ document.getElementById('sub').textContent = `City Kit v${meta.kit} · ${meta.gr
   for (const s of S) { const w = s.w ?? meta.footprint[0]; const b = place(s, 0, CITY, -total / 2 + x + w / 2, d / 2); x += w; h = Math.max(h, b.r.bbox.max[1]); }
   ground(total, d); stage.add(figure([0, 0, d / 2 + 2.2]));
   card(r, shoot({ x0: -total / 2, x1: total / 2, h, d }, [0.5, 0.16, 1], 0.95), `all ${S.length} samples side by side: one model, different tenant / width / floors / seed`, 1180);
+}
+if (DMG === 'all') {
+  const r = row(`Disaster Layer D2 — Building Damage levels 0, 1, 2, 3 (${S[0].name})`);
+  for (const lv of [0, 1, 2, 3]) {
+    clear(); const a = place({ ...S[0], damage: { level: lv, seed: 77 } }, 0, CITY); ground(a.w, a.d);
+    card(r, shoot({ x0: -a.w / 2, x1: a.w / 2, h: a.r.bbox.max[1], d: a.d }, [0.75, 0.2, 1], 1.15), `Level ${lv} · ${a.r.tris} triangles`, 585);
+  }
 }
 { // 1b. the variety test: ONE parameter set, 16 seeds — must not read as one building copied (owner 2026-12-09)
   const r = row(`Variety test — the same parameters (${S[0].name}), seeds 1–16: nothing but the seed changes`);

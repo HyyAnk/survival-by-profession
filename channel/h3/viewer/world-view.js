@@ -68,9 +68,15 @@ const shadeFile = !layout.terrain ? null : await (async () => {
 })();
 // the far city (pipeline/atlas/far-city-build.mjs → city-far.js, 2026-12-10): every lot round the area out to the horizon,
 // so a high camera sees whole cities; ?far=0 = off (before / after)
+let farMiss = 0;
 const farFile = !layout.terrain || q.get("far") === "0" ? null : await (async () => {
-  try { const base = `../../atlas/build/far/${NAME}`, [m, b] = await Promise.all([fetch(`${base}.json`), fetch(`${base}.bin`)]); return m.ok && b.ok ? { meta: await m.json(), bytes: new Uint8Array(await b.arrayBuffer()) } : null; } catch { return null; }
+  try { const base = `../../atlas/build/far/${NAME}`, [m, b] = await Promise.all([fetch(`${base}.json`), fetch(`${base}.bin`)]); if (m.ok && b.ok) return { meta: await m.json(), bytes: new Uint8Array(await b.arrayBuffer()) }; farMiss = m.status; return null; } catch { farMiss = -1; return null; }
 })();
+// no far city = only the 1.6 km area from high up (owner 2026-12-11: "vẫn chỉ thấy một góc khuyết thiếu"): a server window
+// started before the far city existed does not serve build/far (404) — say so instead of a silent cut-off map
+if (farMiss) { const w = document.createElement("div"); w.className = "hint"; w.style.cssText = "color:#ff8a7a;font-weight:600";
+  w.textContent = "Thiếu phố xa — bay cao sẽ chỉ thấy một góc. Thường là cửa sổ đen \"Xem Thế Giới\" đang chạy bản cũ: đóng nó rồi bấm đúp lại Mo The Gioi.bat. Nếu vẫn thiếu: chạy node pipeline/atlas/far-city-build.mjs.";
+  $("ver").after(w); }
 const city = createCity({ layout, kit, toonGrad, noInk, look: state.look, farCity: farFile, farGlow: true, terrainShade: !!layout.terrain && q.get("tshade") !== "0", terrainFile: shadeFile && shadeFile !== true ? shadeFile : null, landTrees: q.get("ltrees") !== "0", landRocks: q.get("lrocks") !== "0", waterReflect: q.get("wrefl") !== "0" });   // terrain shade (owner approved 2026-12-10, terrain-shade.js): land shadows at any hour + rock on steep faces; tshade=0 = off   // painted ground + trees (approved 2026-12-10, docs/world-ground.md "Painted look")
 scene.add(city.group);
 city.prepare();
@@ -231,6 +237,7 @@ function inPoly(x, z, P) { let c = false; for (let i = 0, j = P.length - 1; i < 
 const places = new Map();
 const addPlace = (label, x, z) => { if (!places.has(label)) places.set(label, [x, z]); };
 for (const b of city.bridges || []) addPlace(`Cầu: ${b.name}`, b.at[0], b.at[1]);
+for (const tn of city.tunnels || []) addPlace(`Hầm: ${tn.name}`, tn.at[0], tn.at[1]);
 for (const l of layout.lots) if (l.name && l.poly) { const c = l.poly.reduce((s, p) => [s[0] + p[0] / l.poly.length, s[1] + p[1] / l.poly.length], [0, 0]); addPlace(`Nơi: ${l.name}`, c[0], c[1]); }
 for (const r of roadsAll) if (r.name) { const m = r.line[Math.floor(r.line.length / 2)]; if (Math.abs(m[0]) < W / 2 + 100 && Math.abs(m[1]) < D / 2 + 100) addPlace(`Phố: ${r.name}`, m[0], m[1]); }
 for (const p of layout.place || []) if (p.name && p.at) addPlace(`Cửa hàng: ${p.name}`, p.at[0], p.at[1]);

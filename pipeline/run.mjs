@@ -20,8 +20,7 @@
 //   node pipeline/run.mjs thumbnail <E###>    YouTube thumbnails (always 3 variants) from the script's thumbnail text  [--only A] [--force]
 //   node pipeline/run.mjs h1-inherit <E###>  H1 v5 Ep. 2: take Ep. 1's approved characters (look + sheet) — re-run after Ep. 1's cast changes
 //   node pipeline/run.mjs shorts   <E###>    one 9:16 short + cover per script part, cut from the final render  [--parts 1,2] [--force] [--notes-only]
-//   node pipeline/run.mjs trailer  <E###>    H3 trailer Short (Muse video): keys → clips → strips + QA gate → build → render → 6 covers → notes
-//                                            (plan trailer/trailer.json first; resumable; = pipeline/h3/trailer.mjs stages)
+//                                            (finished H2 episodes only — H3 never makes Shorts or trailers, owner 2026-12-11)
 //
 // H3 (the only method since 2026-12-10): status · voice · compile (S3 scene compiler → h3/stages + h3/pNN episode files) ·
 //   build [--stage sNN | --chunk p01] · snapshot [--at "…"] · render (GPU lock, ≤ 4 workers) — docs/h3-architecture.md "Scene compiler"
@@ -103,6 +102,12 @@ if (idMethod && idMethod !== METHOD) {
 // H3 (3-D): ingest → voice → compile (S3 scene compiler, docs/script-h3-bridge.md) → build → snapshot → render.
 // The H3 steps are handled in h3Steps() below, before the H1/H2 switch; every other step STOPs for an H3 episode.
 const H3_STEPS = ["status", "voice", "compile", "build", "ending-stills", "snapshot", "render"];
+// owner 2026-12-11: "H3 sẽ không bao giờ làm video theo kiểu tách ra nhiều short hay trailer theo chiều dọc 9:16" —
+// an H3 story is the one long 16:9 video only: no Shorts, no trailer, no text-free 9:16 twin (docs/h3-architecture.md "One 16:9 video")
+if (METHOD === "H3" && ["shorts", "trailer", "clean"].includes(stage)) {
+  console.error(`STOP: H3 makes no vertical 9:16 Shorts or trailers (owner 2026-12-11) — an H3 story is ONE long 16:9 video.`);
+  process.exit(2);
+}
 if (METHOD === "H3" && !H3_STEPS.includes(stage)) {
   console.error(`STOP: ${stage} is not an H3 step — H3 runs ${H3_STEPS.join(" / ")} (docs/h3-architecture.md "Scene compiler").`);
   process.exit(2);
@@ -212,13 +217,6 @@ function status() {
   }
   const r = path.join(dir, "renders", `${out.episode}_final.mp4`);
   out.render = fs.existsSync(r) ? `${(fs.statSync(r).size / 1e6).toFixed(0)} MB · ${fs.statSync(r).mtime.toISOString().slice(0, 16)}` : "—";
-  const tr = path.join(dir, "renders", `${out.episode}_trailer.mp4`);
-  if (ex("trailer/trailer.json")) {
-    const tp = readJson(path.join(dir, "trailer", "trailer.json"));
-    const cl = tp.clips.filter((c) => !c.dropped);
-    const n = (d) => cl.filter((c) => ex(`trailer/${d}/${c.id}.${d === "keys" ? "jpg" : "mp4"}`) || (d === "clips" && tp.test_clips?.[c.id])).length;
-    out.trailer = `H3 · ${n("keys")}/${cl.length} keys · ${n("clips")}/${cl.length} clips · ${fs.existsSync(tr) ? `rendered ${fs.statSync(tr).mtime.toISOString().slice(0, 16)}` : "not rendered"}`;
-  }
   for (const [k, v] of Object.entries(out)) console.log(`${k.padEnd(11)} ${v}`);
 }
 
@@ -419,31 +417,6 @@ switch (stage) {
     sh("node", [P("short-covers.mjs"), dir, ...extra]);
     sh("node", [P("shorts.mjs"), dir, ...extra]);
     break;
-  case "trailer": {
-    // H3 (owner 2026-10-26): one ~60 s 9:16 trailer per long video. Every stage skips what exists, so a re-run resumes;
-    // it stops for Claude at a missing plan (3), refused keyframes/clips (4) and clips not checked since drawn (5)
-    const H3 = (s, more = [], o = {}) => sh("node", [P("h3/trailer.mjs"), s, dir, ...more], o);
-    if (!fs.existsSync(path.join(dir, "trailer", "trailer.json"))) {
-      H3("init");
-      console.error("STOP: write trailer/trailer.json (clips, edit, youtube with 6 covers) — CLAUDE.md → H3 — then run again.");
-      process.exit(3);
-    }
-    for (const s of ["keys", "clips"]) {
-      const code = H3(s, [], { allowFail: true });
-      if (code) { console.error(`STOP: ${s} failed for some ids (Muse refusal?) — soften those prompts or set key_source, then run again.`); process.exit(code); }
-    }
-    H3("sheet");
-    if (H3("qa", [], { allowFail: true })) {
-      console.error(`STOP: look at every clip strip in trailer/_review/, fix shot from/dur, then: node pipeline/h3/trailer.mjs qa ${epArg} --pass <ids>`);
-      process.exit(5);
-    }
-    H3("build");
-    sh("npx", ["--yes", HF_RENDER, "check"], { cwd: path.join(dir, "trailer", "video") });
-    H3("render", args.workers ? ["--workers", String(args.workers)] : []);
-    H3("cover");
-    H3("notes");
-    break;
-  }
   case "produce":
     dropHfHistory();
     if (METHOD === "H2") {

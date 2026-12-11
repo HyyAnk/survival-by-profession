@@ -322,12 +322,12 @@ const CAB_OPEN_IN = {
     { u: 1, pose: { ...SEATED } },
   ],
 };
-CLIMB_TIMES.cab_open_in = { dur: 2.8, step: [0.05, 0.24], ride: [0.24, 0.28], ground: 0.24, off: 0.26, tread: 0.38, floor: 0.62, tread0: 0.26, tread1: 0.46, grab: [0.06, 0.66], grab2: [0.22, 0.7], sit: [0.72, 0.95] };
+CLIMB_TIMES.cab_open_in = { dur: 2.8, step: [0.05, 0.24], ride: [0.24, 0.28], ground: 0.24, off: 0.26, tread: 0.38, floor: 0.62, tread0: 0.32, tread1: 0.44, grab: [0.06, 0.66], grab2: [0.22, 0.7], sit: [0.72, 0.95] };
 CLIMB_TIMES.cab_open_out = flipTimes(CLIMB_TIMES.cab_open_in);
 
 export const HATCH_TIMES = {
-  hatch_in: { dur: 3.4, handle: [0.02, 0.22], open: [0.08, 0.3], rim: [0.28, 0.64], roofOff: 0.34, ride: [0.32, 0.36], drop: [0.36, 0.72], seat: [0.7, 0.95] },
-  hatch_drop_in: { dur: 3.8, handle: [0.02, 0.22], open: [0.08, 0.28], rim: [0.26, 0.66], roofOff: 0.32, ride: [0.3, 0.34], drop: [0.34, 0.78], seat: [0.76, 0.96] },
+  hatch_in: { dur: 3.4, handle: [0.06, 0.22], open: [0.06, 0.26], rim: [0.58, 0.76], roofOff: 0.34, ride: [0.0, 0.04], drop: [0.18, 0.66], seat: [0.68, 0.92] },
+  hatch_drop_in: { dur: 3.8, handle: [0.06, 0.22], open: [0.06, 0.26], rim: [0.54, 0.76], roofOff: 0.32, ride: [0.0, 0.04], drop: [0.18, 0.72], seat: [0.74, 0.96] },
 };
 HATCH_TIMES.hatch_out = flipTimes(HATCH_TIMES.hatch_in);
 HATCH_TIMES.hatch_climb_out = flipTimes(HATCH_TIMES.hatch_drop_in);
@@ -340,14 +340,14 @@ const HATCH_GUNNER_POSE = {
 const hatchIn = {
   name: "hatch_in", label: "Mở cửa nóc xe bọc thép rồi tụt vào tháp pháo", kind: "oneshot", dur: 3.4, base: STAND, expr: "focused",
   hands: [[0, "open"], [0.04, "grip"], [0.26, "open"], [0.3, "grip"], [0.76, "open"]],
-  contacts: { L: [[0, 0.35]], R: [[0, 0.34]] },
+  contacts: { L: [], R: [] },
   events: [{ u: 0.16, name: "hatch_open" }, { u: 0.78, name: "hatch_settled" }],
   keys: [
     { u: 0, pose: { ...STAND } },
-    { u: 0.12, ease: "inOut", pose: { ...STAND, pelvisPos: [0, 0.72, 0], pelvisRot: [0.45, 0, 0], lowSpineRot: [0.35, 0, 0], headRot: [-0.25, 0, 0], hipL: [-0.65, 0, 0.1], kneeL: 0.95, hipR: [-0.65, 0, -0.1], kneeR: 0.95, ...arms([[0.18, -0.22, 0.36], [1, -0.4, 0]], null) } },
-    { u: 0.28, ease: "inOut", pose: { ...STAND, pelvisPos: [0, 0.8, 0], pelvisRot: [0.22, 0, 0], lowSpineRot: [0.16, 0, 0], ...arms([[0.22, 0.2, 0.36], [1, -0.4, 0]], [[-0.22, 0.2, 0.36], [-1, -0.4, 0]]) } },
-    { u: 0.45, ease: "inOut", pose: { ...CROUCH_LOAD, pelvisPos: [0, 0.56, 0], ...arms([[0.24, -0.15, 0.3], [1, -0.5, 0]], [[-0.24, -0.15, 0.3], [-1, -0.5, 0]]) } },
-    { u: 0.68, ease: "inOut", pose: { pelvisPos: [0, 0.44, 0], pelvisRot: [0.14, 0, 0], lowSpineRot: [0.1, 0, 0], upChestRot: [0.04, 0, 0], headRot: [-0.08, 0, 0], hipL: [-0.35, 0, 0.08], kneeL: 0.55, ankleL: 0.1, hipR: [-0.35, 0, -0.08], kneeR: 0.55, ankleR: 0.1, ...arms([[0.24, -0.05, 0.3], [1, -0.5, 0]], [[-0.24, -0.05, 0.3], [-1, -0.5, 0]]) } },
+    { u: 0.12, ease: "inOut", pose: { ...STAND, pelvisPos: [0, 0.54, 0], pelvisRot: [0.58, 0, 0], lowSpineRot: [0.42, 0, 0], headRot: [-0.28, 0, 0], hipL: [-1.15, 0, 0.12], kneeL: 1.9, ankleL: -0.55, hipR: [-1.15, 0, -0.12], kneeR: 1.9, ankleR: -0.55, ...arms([[0.18, -0.22, 0.36], [1, -0.4, 0]], null) } },
+    { u: 0.28, ease: "inOut", pose: { ...STAND, pelvisPos: [0, 0.62, 0], pelvisRot: [0.3, 0, 0], lowSpineRot: [0.22, 0, 0], hipL: [-0.95, 0, 0.1], kneeL: 1.55, ankleL: -0.4, hipR: [-0.95, 0, -0.1], kneeR: 1.55, ankleR: -0.4, ...arms([[0.22, 0.2, 0.36], [1, -0.4, 0]], [[-0.22, 0.2, 0.36], [-1, -0.4, 0]]) } },
+    { u: 0.45, ease: "inOut", pose: { ...CROUCH_LOAD, pelvisPos: [0, 0.52, 0], ...arms([[0.24, -0.15, 0.3], [1, -0.5, 0]], [[-0.24, -0.15, 0.3], [-1, -0.5, 0]]) } },
+    { u: 0.68, ease: "inOut", pose: { pelvisPos: [0, 0.48, 0], pelvisRot: [0.1, 0, 0], lowSpineRot: [0.08, 0, 0], upChestRot: [0.04, 0, 0], headRot: [-0.06, 0, 0], hipL: [-0.25, 0, 0.08], kneeL: 0.35, ankleL: 0.05, hipR: [-0.25, 0, -0.08], kneeR: 0.35, ankleR: 0.05, ...arms([[0.24, -0.05, 0.3], [1, -0.5, 0]], [[-0.24, -0.05, 0.3], [-1, -0.5, 0]]) } },
     { u: 0.92, ease: "inOut", pose: { ...HATCH_GUNNER_POSE } },
     { u: 1, pose: { ...HATCH_GUNNER_POSE } },
   ],
@@ -362,7 +362,7 @@ const hatchDropIn = {
 };
 
 export const ROOF_TIMES = {
-  roof_climb: { dur: 3.2, step: [0.06, 0.24], grab: [0.08, 0.62], off: 0.28, ride: [0.28, 0.32], tread: 0.36, hop: 0.48, kneel: 0.6, up: 0.76, stand: 0.92 },
+  roof_climb: { dur: 3.2, step: [0.06, 0.24], grabLow: [0.06, 0.3], grab: [0.38, 0.6], off: 0.28, ride: [0.28, 0.32], tread: 0.38, hop: 0.5, kneel: 0.62, up: 0.78, stand: 0.94 },
 };
 ROOF_TIMES.roof_climb_out = flipTimes(ROOF_TIMES.roof_climb);
 
@@ -406,7 +406,7 @@ const roofCrouch = {
 };
 
 export const TRUCK_CLIMB_TIMES = {
-  truck_climb: { dur: 3.8, open: [0.0, 0.2], hands: [0.18, 0.4], ride: [0.22, 0.26], ground: 0.26, off: 0.28, step: 0.32, hop: 0.42, kneel: 0.54, up: 0.68, spot: 0.94, hold: 0.9 },
+  truck_climb: { dur: 3.8, open: [0.0, 0.2], hands: [0.36, 0.5], ride: [0.22, 0.26], ground: 0.26, off: 0.28, step: 0.34, hop: 0.44, kneel: 0.56, up: 0.7, spot: 0.94, hold: 0.9 },
 };
 TRUCK_CLIMB_TIMES.truck_climb_out = flipTimes(TRUCK_CLIMB_TIMES.truck_climb);
 const truckClimb = {

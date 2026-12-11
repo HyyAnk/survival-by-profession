@@ -73,7 +73,7 @@ building_map:
     bar: "ALDERCREST RING ROAD"
     look: "outer ring road lined with trees and guardrails"
 parts:
-  - { n: 1, title: "Road breakout", days: "0-1", short_title: "Day 0: the car runs the blockade" }
+  - { n: 1, title: "Road breakout", days: "0-1" }
 ---
 
 ### Part 1 · Road breakout

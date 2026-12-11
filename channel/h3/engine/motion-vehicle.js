@@ -1401,6 +1401,12 @@ export function attachVehicleHydraulics(vehicles, fx = null) {
         : () => targetCfg;
       const ta = Array.isArray(targetCfg) && Array.isArray(targetCfg[0]) ? targetCfg[0][0] : t0;
       const tb = t1 ?? (Array.isArray(targetCfg) && Array.isArray(targetCfg[0]) ? targetCfg[targetCfg.length - 1][0] : t0);
+      if (isTurret && ta > 0.25 && !(v.joints && v.joints.turret) && !(acc.turret && acc.turret.length)) {
+        (acc.turret ||= []).push([0, g.joints.turret.rest ?? 0, "smooth"], [Math.max(0, ta - 0.9), g.joints.turret.rest ?? 0, "smooth"]);
+        if (g.joints.gun && !(v.joints && v.joints.gun) && !(acc.gun && acc.gun.length)) {
+          (acc.gun ||= []).push([0, g.joints.gun.rest ?? 0, "smooth"], [Math.max(0, ta - 0.9), g.joints.gun.rest ?? 0, "smooth"]);
+        }
+      }
       const dt = 0.25;
       for (let tt = ta; tt <= tb + 1e-4; tt += dt) {
         const tgt = evalT(tt);
@@ -1494,8 +1500,8 @@ export function attachVehicleHydraulics(vehicles, fx = null) {
         if (ks.length) acc[jn] = ks;
       }
     }
-    // Tank / APC auto turret+gun aiming from fx (`turret_aim`, `tank_fire`, `apc_fire`) or `spec.turret`
-    const turFx = (fx || []).filter((e) => e && e.vehicle === v.id && (e.kind === "turret_aim" || e.kind === "tank_fire" || e.kind === "apc_fire")).sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+    // Tank / APC auto turret+gun aiming from fx (`tank_fire`, `cannon_fire`, `apc_fire`, `turret_fire`) or `spec.turret`
+    const turFx = (fx || []).filter((e) => e && e.vehicle === v.id && (e.kind === "tank_fire" || e.kind === "cannon_fire" || e.kind === "apc_fire" || e.kind === "turret_fire")).sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
     if (turFx.length && g.joints.turret && !(v.joints && v.joints.turret) && !acc.turret) {
       for (const e of turFx) {
         if (e.target) pushTargetPhase(e.target, e.t ?? 0, e.until ?? (e.t ?? 0) + (e.dur ?? 1.2));
@@ -2154,12 +2160,12 @@ export function vehicleLocalPoint(spec, name, t, at = null) {
   const H = g.hydraulics;
   if (H) {
     if (H.kind === "forklift") {
-      const zMid = (H.forkZ0 + H.forkZ1) * 0.5;
+      const zMid = H.forkZ0 + Math.min(0.36, (H.forkZ1 - H.forkZ0) * 0.45);
       if (name === "fork_stand") return applyJointChain(spec, new THREE.Vector3(0, H.forkTopY, zMid), "mast", t, at);
       if (name === "fork_l") return applyJointChain(spec, new THREE.Vector3(0.23, H.forkTopY, zMid), "mast", t, at);
       if (name === "fork_r") return applyJointChain(spec, new THREE.Vector3(-0.23, H.forkTopY, zMid), "mast", t, at);
-      if (name === "fork_grab_l") return applyJointChain(spec, new THREE.Vector3(0.26, H.backrestTopY - 0.02, H.backrestZ), "mast", t, at);
-      if (name === "fork_grab_r") return applyJointChain(spec, new THREE.Vector3(-0.26, H.backrestTopY - 0.02, H.backrestZ), "mast", t, at);
+      if (name === "fork_grab_l") return applyJointChain(spec, new THREE.Vector3(0.24, H.backrestTopY - 0.02, H.backrestZ), "mast", t, at);
+      if (name === "fork_grab_r") return applyJointChain(spec, new THREE.Vector3(-0.24, H.backrestTopY - 0.02, H.backrestZ), "mast", t, at);
       if (name === "fork_approach") return new THREE.Vector3(0, 0, H.forkZ1 + 0.45);
       if (name === "lever_mast") return new THREE.Vector3(...H.leverMast);
       if ((name === "wheel_l" || name === "wheel_r") && !g.wheel && H.wheelFallback) {
@@ -2174,6 +2180,12 @@ export function vehicleLocalPoint(spec, name, t, at = null) {
       if (/^(bucket|basket)_rim_b$/.test(name)) return applyJointChain(spec, new THREE.Vector3(fx, H.rimY, fz - H.halfD), "boom", t, at);
       if (/^(bucket|basket)_rim_l$/.test(name)) return applyJointChain(spec, new THREE.Vector3(fx + H.halfW, H.rimY, fz), "boom", t, at);
       if (/^(bucket|basket)_rim_r$/.test(name)) return applyJointChain(spec, new THREE.Vector3(fx - H.halfW, H.rimY, fz), "boom", t, at);
+      if (/^(bucket|basket)_grab_[lr]$/.test(name)) {
+        const sgn = name.endsWith("_l") ? 1 : -1;
+        const boomRad = clamp(jointAt(spec, "boom", t, at) * RAD, 0, Math.PI * 0.48);
+        const zRim = fz - H.halfD * clamp(Math.sin(boomRad) * 1.15, 0, 1);
+        return applyJointChain(spec, new THREE.Vector3(fx + sgn * H.halfW, H.rimY, zRim), "boom", t, at);
+      }
       if (/^(bucket|basket)_controls$/.test(name)) return applyJointChain(spec, new THREE.Vector3(...H.controlPos), "boom", t, at);
       if (/^(bucket|basket)_enter$/.test(name)) return new THREE.Vector3(fx, 0, fz - H.halfD - 0.55);
     }
@@ -2223,13 +2235,13 @@ export function vehicleLocalPoint(spec, name, t, at = null) {
       return applyJointChain(spec, new THREE.Vector3(H.cx, H.yBase + 0.03, zFree), H.name, t, at);
     }
     if (name === "hatch_rim_l" || name === "hatch_rim_r" || name === "hatch_rim_f" || name === "hatch_rim_b") {
-      const dx = name === "hatch_rim_l" ? H.rLid * 0.78 : name === "hatch_rim_r" ? -H.rLid * 0.78 : 0;
-      const dz = name === "hatch_rim_f" ? H.rLid * 0.78 : name === "hatch_rim_b" ? -H.rLid * 0.78 : 0;
-      const base = new THREE.Vector3(H.cx + dx, H.yBase + 0.04, H.zMid + dz);
+      const dx = name === "hatch_rim_l" ? H.rLid * 0.72 : name === "hatch_rim_r" ? -H.rLid * 0.72 : 0;
+      const dz = name === "hatch_rim_f" ? H.rLid * 0.72 : name === "hatch_rim_b" ? -H.rLid * 0.72 : 0;
+      const base = new THREE.Vector3(H.cx + dx, H.yBase + 0.08, H.zMid + dz);
       return H.parent ? applyJointChain(spec, base, H.parent, t, at) : base;
     }
     if (name === "hatch_deck") {
-      const zStand = H.zMid - H.openDir * (H.rLid + 0.42);
+      const zStand = H.zMid - H.openDir * (H.rLid + 0.24);
       const base = new THREE.Vector3(H.cx, roofY, zStand);
       return H.parent ? applyJointChain(spec, base, H.parent, t, at) : base;
     }
@@ -2248,9 +2260,12 @@ export function vehicleLocalPoint(spec, name, t, at = null) {
     if (name === "roof_back") return new THREE.Vector3(0, R.y, Math.max(R.zMin + 0.25, R.zMid - 0.5));
     if (name === "roof_edge") return new THREE.Vector3(0, R.y, R.zMin);
     if (name === "roof_step") return new THREE.Vector3(0, R.stepY, R.zBackEdge + 0.14);
-    if (name === "roof_board") return new THREE.Vector3(0, 0, R.zBackEdge - 0.55);
-    if (name === "roof_grab_l" || name === "roof_grab_r") {
-      const sgn = name === "roof_grab_l" ? 1 : -1;
+    if (name === "roof_board") return new THREE.Vector3(0, 0, R.zBackEdge - 0.36);
+    if (name === "roof_grab_l" || name === "roof_grab_r" || name === "roof_step_grab_l" || name === "roof_step_grab_r") {
+      const sgn = name.endsWith("_l") ? 1 : -1;
+      if (name.startsWith("roof_step_grab")) {
+        return new THREE.Vector3(sgn * Math.min(0.4, R.halfW * 0.65), Math.min(R.y, Math.max(1.05, R.stepY + 0.14)), R.zBackEdge + 0.12);
+      }
       return new THREE.Vector3(sgn * Math.min(0.45, R.halfW * 0.72), R.y, R.zMin + 0.05);
     }
   }
@@ -2268,7 +2283,7 @@ export function vehicleLocalPoint(spec, name, t, at = null) {
     }
     if (name === "cargo_step") return new THREE.Vector3(0, C.stepY, C.zBack + 0.08);
     if (name === "cargo_board" || (name === "tail_board" && !g.tailgate)) {
-      const rampOff = C.ramp ? C.ramp.len * 0.85 + 0.45 : 0.62;
+      const rampOff = C.ramp ? C.ramp.len * 0.85 + 0.35 : 0.42;
       return new THREE.Vector3(0, 0, C.zBack - rampOff);
     }
     if (name === "ramp_end" && C.ramp) {
@@ -2292,7 +2307,7 @@ export function vehicleLocalPoint(spec, name, t, at = null) {
     const sz = ent ? ent.pos[2] : (seat ? seat.pos[2] : 0.25);
     const sy = seat ? seat.pos[1] : 0.9;
     const base = name.startsWith("cab_enter") ? new THREE.Vector3(sx + sgn * 0.12, 0, sz)
-      : name.startsWith("cab_step") ? new THREE.Vector3(sx - sgn * 0.16, Math.max(0.28, sy * 0.52), sz)
+      : name.startsWith("cab_step") ? new THREE.Vector3(sx - sgn * 0.16, Math.min(0.42, Math.max(0.24, sy * 0.38)), sz)
       : name.startsWith("cab_grab2") ? new THREE.Vector3(sx - sgn * 0.24, sy + 0.56, sz - 0.24)
       : new THREE.Vector3(sx - sgn * 0.22, sy + 0.62, sz + 0.26);
     return ent?.node && g.joints[ent.node] ? applyJointChain(spec, base, ent.node, t, at) : base;

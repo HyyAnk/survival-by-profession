@@ -5,9 +5,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ensureDir, readJson, log } from "./lib/common.mjs";
+import { ensureDir, readJson, log, isH3Episode } from "./lib/common.mjs";
 
 export function cleanTwin(dir) {
+  if (isH3Episode(dir)) return log("clean twin: skipped — H3 makes no Shorts (owner 2026-12-11)");
   const V = path.join(dir, "video");
   const textLayer = readJson(path.join(V, "text_layer.json"), { items: [] }).items || [];
   const VC = path.join(dir, "video_clean");

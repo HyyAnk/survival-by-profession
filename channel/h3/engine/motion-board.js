@@ -304,16 +304,23 @@ function climbPlan(kind, vs, g, door, D, ev) {
     const faceW = worldYaw(vs, ev.t, faceHatch);
     const shutAfter = !!(goSeat && ev.shut !== false);
     const jKeys = [[C.open[0], 0], [C.open[1], H.open, "out"], ...(shutAfter ? [[0.8, H.open], [0.95, 0, "in"]] : [])];
+    const relTop = relDeck(top);
+    const uMid = (C.drop[0] + C.drop[1]) * 0.5;
     return {
       clip: goSeat ? "hatch_drop_in" : "hatch_in", out: goSeat ? "hatch_climb_out" : "hatch_out", dur: C.dur, seat,
       root: [{ u: 0, pos: deckW, yaw: faceW, ease: "inOut" }, { u: 1, pos: deckW, yaw: faceW }],
       rootOut: [{ u: 0, pos: deckW, yaw: faceW }, { u: 1, pos: deckW, yaw: faceW }],
       rides: [
-        { anchor: "hatch_deck", point: "root", sway: 0.25, u0: C.ride[0], u1: C.drop[1], fadeIn: C.ride[1] - C.ride[0], fadeOut: 0.08,
-          keys: [{ u: C.ride[0], pos: [0, 0, 0], yaw: faceHatch }, { u: C.drop[0], pos: relDeck(top), yaw: faceHatch }, { u: C.drop[1], pos: relDeck(top), yaw: 0 }] },
+        { anchor: "hatch_deck", point: "root", sway: 0.25, noFloor: true, u0: 0, u1: C.seat[1], fadeIn: 0, fadeOut: 0.08,
+          keys: [
+            { u: 0, pos: [0, 0, 0], yaw: faceHatch },
+            { u: C.drop[0], pos: [0, 0, 0], yaw: faceHatch },
+            { u: uMid, pos: [relTop[0] * 0.5, relTop[1] * 0.5 - 0.12, relTop[2] * 0.5], yaw: faceHatch * 0.5 },
+            { u: C.drop[1], pos: [relTop[0], relTop[1] - (goSeat ? 0.85 : 0.48), relTop[2]], yaw: 0 },
+          ] },
         { anchor: seat, point: "pelvis", layer: 1, offset: goSeat ? SEAT_OFFSET : [0, 0, 0], sway: 0.45,
           u0: C.seat[0], fadeIn: C.seat[1] - C.seat[0], fadeOut: 0, persistent: true,
-          keys: [{ u: C.seat[0], pos: [0, 0.18, 0], yaw: 0 }, { u: C.seat[1], pos: [0, 0, 0], yaw: 0 }] },
+          keys: [{ u: C.seat[0], pos: [0, 0, 0], yaw: 0 }, { u: C.seat[1], pos: [0, 0, 0], yaw: 0 }] },
       ],
       reaches: [
         { limb: "handL", point: "hatch_handle", u0: C.handle[0], u1: C.handle[1], f: 0.05 },
@@ -342,7 +349,7 @@ function climbPlan(kind, vs, g, door, D, ev) {
           { u: C.ride[0], pos: rel(brd.x, g0, brd.z), yaw: 0 },
           { u: C.off, pos: rel(brd.x, g0, brd.z), yaw: 0 },
           { u: C.tread, pos: stepPos, yaw: 0 },
-          { u: C.hop, pos: rel(0, (stepPos[1] + top.y + R.y) * 0.5, (brd.z + edge.z) * 0.5), yaw: 0 },
+          { u: C.hop, pos: rel(0, Math.min(R.y - 0.38, Math.max(stepPos[1] + top.y, (stepPos[1] + top.y + R.y) * 0.5 - 0.12)), (brd.z + edge.z) * 0.5), yaw: 0 },
           { u: C.kneel, pos: rel(0, R.y, edge.z + 0.06), yaw: 0 },
           { u: C.up, pos: [spot[0], 0, spot[1] - 0.2], yaw: 0 },
           { u: C.stand, pos: [spot[0], 0, spot[1]], yaw: 0 },
@@ -350,6 +357,8 @@ function climbPlan(kind, vs, g, door, D, ev) {
         u0: C.ride[0], fadeIn: C.ride[1] - C.ride[0], fadeOut: 0, persistent: true,
       }],
       reaches: [
+        { limb: "handL", point: "roof_step_grab_l", u0: C.grabLow[0], u1: C.grabLow[1], f: 0.06 },
+        { limb: "handR", point: "roof_step_grab_r", u0: C.grabLow[0], u1: C.grabLow[1], f: 0.06 },
         { limb: "handL", point: "roof_grab_l", u0: C.grab[0], u1: C.grab[1], f: 0.06 },
         { limb: "handR", point: "roof_grab_r", u0: C.grab[0], u1: C.grab[1], f: 0.06 },
       ],
@@ -368,15 +377,15 @@ function climbPlan(kind, vs, g, door, D, ev) {
     const cbW = worldXZ(vs, cb, ev.t);
     const stepPos = step ? rel(step.x, step.y, step.z) : rel(0, CG.stepY, CG.zBack + 0.08);
     const joints = CG.openJoint && CG.openMax ? [{ name: CG.openJoint, keys: [[C.open[0], 0], [C.open[1], CG.openMax, "in"]] }] : [];
-    const gripY = CG.rack ? Math.min(CG.rack.y - cg.y, 1.45) : Math.min(CG.railY - cg.y, 1.35);
-    const holds = ev.hold === false ? [] : CG.rack ? [
+    const gripY = CG.rack ? Math.max(0.85, Math.min(CG.rack.y - cg.y, 1.45)) : Math.max(0.85, Math.min(CG.railY - cg.y, 1.35));
+    const holds = ev.hold === false ? [] : (CG.rack && CG.rack.y - cg.y >= 0.85) ? [
       { limb: "handL", point: `${anchor}+0.28,${gripY.toFixed(3)},${(CG.rack.z - 0.04 - cg.z).toFixed(3)}` },
       { limb: "handR", point: `${anchor}+-0.28,${gripY.toFixed(3)},${(CG.rack.z - 0.04 - cg.z).toFixed(3)}` },
     ] : (CG.railY - CG.yFloor >= 0.65 && CG.railY - CG.yFloor <= 1.45) ? [
       { limb: "handL", point: `${anchor}+${CG.halfW.toFixed(3)},${gripY.toFixed(3)},${(spot[1] + 0.15).toFixed(3)}` },
       { limb: "handR", point: `${anchor}+-${CG.halfW.toFixed(3)},${gripY.toFixed(3)},${(spot[1] + 0.15).toFixed(3)}` },
     ] : [];
-    const lipZ = CG.zMin + 0.15;
+    const lipZ = CG.zMin + 0.12;
     return {
       clip: "truck_climb", out: "truck_climb_out", dur: C.dur, seat: anchor,
       root: [{ u: 0 }, { u: 0.08, yaw: yawF, ease: "inOut" }, { u: 0.2, pos: cbW, yaw: yawF }],
@@ -387,16 +396,16 @@ function climbPlan(kind, vs, g, door, D, ev) {
           { u: C.ride[0], pos: rel(cb.x, g0, cb.z), yaw: 0 },
           { u: C.off, pos: rel(cb.x, g0, cb.z), yaw: 0 },
           { u: C.step, pos: stepPos, yaw: 0 },
-          { u: C.hop, pos: rel(0, CG.yFloor * 0.88, (stepPos[2] + cg.z + lipZ) * 0.5), yaw: 0 },
-          { u: C.kneel, pos: rel(0, CG.yFloor, lipZ), yaw: 0 },
+          { u: C.hop, pos: rel(0, Math.min(CG.stepY, CG.yFloor * 0.62), (stepPos[2] + cg.z + lipZ) * 0.5), yaw: 0 },
+          { u: C.kneel, pos: rel(0, CG.yFloor - 0.14, lipZ), yaw: 0 },
           { u: C.up, pos: [0, 0, lipZ + 0.35 - cg.z], yaw: 0 },
           { u: C.spot, pos: [spot[0], 0, spot[1]], yaw: 0 },
         ],
         u0: C.ride[0], fadeIn: C.ride[1] - C.ride[0], fadeOut: 0, persistent: true,
       }],
       reaches: [
-        { limb: "handL", point: `${anchor}+0.28,0.04,${(lipZ + 0.08 - cg.z).toFixed(3)}`, u0: C.hands[0], u1: C.hands[1], f: 0.05 },
-        { limb: "handR", point: `${anchor}+-0.28,0.04,${(lipZ + 0.08 - cg.z).toFixed(3)}`, u0: C.hands[0], u1: C.hands[1], f: 0.05 },
+        { limb: "handL", point: `${anchor}+0.26,0.06,${(lipZ + 0.02 - cg.z).toFixed(3)}`, u0: C.hands[0], u1: C.hands[1], f: 0.05 },
+        { limb: "handR", point: `${anchor}+-0.26,0.06,${(lipZ + 0.02 - cg.z).toFixed(3)}`, u0: C.hands[0], u1: C.hands[1], f: 0.05 },
       ],
       joints,
       then: ev.then || "stand_ride",
@@ -578,7 +587,7 @@ function climbEvent({ m, id, ev, vid, vs, g, door, D, kind, open, duration, addD
   const U = (u) => (back ? 1 - u : u);
   const at = (u) => ev.t + u * dur;
   // the clip + the actor's own root
-  m.segs.push({ t0: ev.t, clip: back ? P.out : P.clip, rate, fade: 0.2, board: true, rootPlan: back ? P.rootOut : P.root });
+  m.segs.push({ t0: ev.t, clip: back ? P.out : P.clip, rate, fade: 0.2, board: true, noGrips: true, rootPlan: back ? P.rootOut : P.root });
   // the rides (forward: as planned; backwards: each transient ride mirrored, the persistent one — still open from the
   // board — ends where the forward one began, its path played back)
   for (const r of P.rides) {
@@ -678,8 +687,8 @@ function hydraulicClimbPlan(kind, vs, g, ev) {
     const entW = worldXZ(vs, ent, ev.t), stW = worldXZ(vs, st, ev.t);
     const faceW = worldYaw(vs, ev.t, facing);
     const rimHolds = ev.hold === false ? [] : ev.hold === "controls"
-      ? [{ limb: "handL", point: "bucket_rim_f+0.18,0,0", u: 0.7 }, { limb: "handR", point: "bucket_controls", u: 0.7 }]
-      : [{ limb: "handL", point: "bucket_rim_f+0.18,0,0", u: 0.7 }, { limb: "handR", point: "bucket_rim_f+-0.18,0,0", u: 0.7 }];
+      ? [{ limb: "handL", point: "bucket_grab_l", u: 0.7 }, { limb: "handR", point: "bucket_controls", u: 0.7 }]
+      : [{ limb: "handL", point: "bucket_grab_l", u: 0.7 }, { limb: "handR", point: "bucket_grab_r", u: 0.7 }];
     return {
       clip: "cab_climb_in", out: "cab_climb_out", dur, seat: "bucket_stand",
       root: [{ u: 0, pos: entW, yaw: yawF }, { u: 0.5, pos: stW, yaw: faceW, ease: "inOut" }, { u: 1, pos: stW, yaw: faceW }],
@@ -705,13 +714,13 @@ function hydraulicClimbPlan(kind, vs, g, ev) {
     const ladRad = (ladDeg * Math.PI) / 180;
     const ladLen = Math.max(3.0, H.zTip - H.zBack);
     const dur = ev.dur ?? Math.max(2.8, Math.min(6.2, ladLen / 1.45));
-    const lean = Math.max(0.18, Math.min(0.55, ((68 - ladDeg) * 0.45 * Math.PI) / 180));
-    // How far ahead along normalized u the climber's shoulder-height rail grab sits
-    const handDu = Math.min(0.32, (1.28 * Math.cos(lean) / Math.max(0.35, Math.sin(ladRad))) / ladLen);
+    const lean = Math.max(0.28, Math.min(0.65, (Math.PI / 2 - ladRad) * 0.85));
+    // Shoulder sits ~1.18m along climber spine, right along the tilted rails
+    const handDu = Math.min(0.24, Math.max(0.10, (1.15 * Math.cos(lean - (Math.PI / 2 - ladRad))) / ladLen));
     const relTop = (p) => [p.x - topP.x, p.y - topP.y, p.z - topP.z];
     const baseW = worldXZ(vs, base, ev.t), r0 = L3("ladder_rung@0");
     const keys = [{ u: 0.12, pos: relTop(new THREE.Vector3(base.x, g0, base.z)), yaw: 0, rot: [0, 0, 0] }];
-    const steps = 6;
+    const steps = 8;
     for (let k = 0; k <= steps; k++) {
       const f = k / steps;
       const u = 0.22 + f * (0.88 - 0.22);
@@ -720,16 +729,19 @@ function hydraulicClimbPlan(kind, vs, g, ev) {
     }
     const topYaw = ev.yaw ?? 0;
     keys.push({ u: 0.96, pos: [0, 0, 0], yaw: topYaw, rot: [0, 0, 0] });
-    // Climbing hand holds advancing smoothly up both tilted ladder rails during the climb window
+    // Overlapping sliding rail hand-holds while hands stay below ladder top
     const reaches = [];
-    const gripSlices = 5;
+    const gripSlices = 16;
+    const uStart = 0.20, uClimbEnd = 0.80;
     for (let k = 0; k < gripSlices; k++) {
       const f0 = k / gripSlices, f1 = (k + 1) / gripSlices;
-      const fm = Math.min(1, (f0 + f1) * 0.5 + handDu);
-      const u0 = 0.18 + f0 * 0.72, u1 = 0.18 + f1 * 0.72;
+      const fMid = (f0 + f1) * 0.5 * 0.82;
+      const fm = Math.min(0.98, fMid + handDu * 0.72);
+      const u0 = uStart + f0 * (uClimbEnd - uStart) - (k > 0 ? 0.02 : 0);
+      const u1 = uStart + f1 * (uClimbEnd - uStart) + (k < gripSlices - 1 ? 0.02 : 0);
       reaches.push(
-        { limb: "handL", point: `ladder_rail_l@${fm.toFixed(3)}`, u0, u1, f: 0.05 },
-        { limb: "handR", point: `ladder_rail_r@${fm.toFixed(3)}`, u0, u1, f: 0.05 },
+        { limb: "handL", point: `ladder_rail_l@${fm.toFixed(3)}`, u0, u1, f: 0.025 },
+        { limb: "handR", point: `ladder_rail_r@${fm.toFixed(3)}`, u0, u1, f: 0.025 },
       );
     }
     const topW = worldXZ(vs, topP, ev.t);

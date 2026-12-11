@@ -1,4 +1,4 @@
-// Thumbnail rules shared by the long-video thumbnails (thumbnail.mjs) and the H3 trailer covers (h3/trailer.mjs).
+// Thumbnail rules of the long-video thumbnails (thumbnail.mjs).
 // owner 2026-10-24 (H2-E010): wide shots with a small hero did not stand out — the camera is close, the hero and 2–4 big
 // threat heads/hands within arm's reach fill the foreground, and the threat reads as a huge disaster (a dense horde to the
 // horizon behind the close ones). owner 2026-10-26 (H2-E011): head-and-shoulders crops hid WHERE it happens — medium shot,

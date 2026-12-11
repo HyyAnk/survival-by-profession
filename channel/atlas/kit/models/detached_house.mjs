@@ -94,6 +94,9 @@ const PORCHES = ['full', 'half', 'corner'];
 
 export function build(k, p) {
   const { w, d, floors, corner, city } = p;
+  const dmg = p.damage?.level ? Math.min(3, Math.max(0, p.damage.level | 0)) : 0;
+  const dSeed = p.damage?.seed ?? p.seed ?? 1;
+  const d01 = (s) => { let h = 0x811c9dc5 ^ dSeed; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0) / 4294967296; };
 
   // ---- 0. every seeded choice first, in a fixed order: the same house at every LOD ----
   const mix = CITY_MIX[city];
@@ -275,10 +278,12 @@ export function build(k, p) {
   const doorBox = WI && WI.vest ? wingBox : body, doorLx = WI && WI.vest ? 0 : doorX, doorZ = doorBox.at[2] + doorBox.size[2] / 2;
   if (style === 'tudor') {
     if (k.lod === 0) k.arch(doorBox, '+z', { x: doorLx, y: raise, w: doorW + 0.24, h: doorH + 0.14 }, 'trim', { proud: 0.03, lod: 0 });
-    k.arch(doorBox, '+z', { x: doorLx, y: raise, w: doorW, h: doorH }, doorSlot, { proud: 0.06 });
+    const dp = k.arch(doorBox, '+z', { x: doorLx, y: raise, w: doorW, h: doorH }, doorSlot, { proud: 0.06 });
+    if (dp) dp.kind = 'door';
   } else {
     if (k.lod === 0) k.panel(doorBox, '+z', { x: doorLx, y: raise, w: doorW + 0.24, h: doorH + 0.12 }, 'trim', { proud: 0.03, lod: 0, skip: ['-y'] });
-    k.panel(doorBox, '+z', { x: doorLx, y: raise, w: doorW, h: doorH }, doorSlot, { proud: 0.06, flat: k.lod >= 1, skip: ['-y'] });
+    const dp = k.panel(doorBox, '+z', { x: doorLx, y: raise, w: doorW, h: doorH }, doorSlot, { proud: 0.06, flat: k.lod >= 1, skip: ['-y'] });
+    if (dp) dp.kind = 'door';
     if (style === 'modern' && k.lod === 0) k.panel(doorBox, '+z', { x: doorLx + (doorW / 2 + 0.32) * (doorX > 0 ? -1 : 1), y: raise, w: 0.4, h: doorH }, 'glass', { proud: 0.05, lod: 0, skip: ['-y'] });
   }
   k.anchor('entrance', [mx + doorX, raise, doorZ + 0.9], 0, { door: [doorW, doorH] });
@@ -371,7 +376,8 @@ export function build(k, p) {
     }
   }
   if (k.lod === 0) k.panel(rear, '-z', { x: bx, y: raise, w: 1.14, h: 2.18 }, 'trim', { proud: 0.03, lod: 0, skip: ['-y'] });
-  k.panel(rear, '-z', { x: bx, y: raise, w: 0.9, h: 2.1 }, 'door', { proud: 0.06, flat: k.lod >= 1, skip: ['-y'] });
+  const rdp = k.panel(rear, '-z', { x: bx, y: raise, w: 0.9, h: 2.1 }, 'door', { proud: 0.06, flat: k.lod >= 1, skip: ['-y'] });
+  if (rdp) rdp.kind = 'door';
   const bz = rear.at[2] - rear.size[2] / 2, bwx = mx - bx, bdir = bwx > mx ? -1 : 1;
   k.anchor('back_door', [bwx, raise, bz - 0.9], 180, { door: [0.9, 2.1] });
   if (raise > 0.2) {                                              // a back landing with steps along the wall
@@ -408,9 +414,17 @@ export function build(k, p) {
     if (k.lod === 0 && raise >= 0.45) {                           // a rail with balusters, open at the steps
       for (const [a, b] of [[x0 + 0.3, doorX - 0.85], [doorX + 0.85, x1 - 0.3]]) {
         if (b - a < 0.6) continue;
-        k.box([mx + (a + b) / 2, raise + 0.86, zP], [b - a, 0.07, 0.09], 'trim', { lod: 0, solid: false, name: 'porch rail' });
+        const brokenRail = dmg >= 2 && d01(`rail:${a}`) < 0.55;
+        if (brokenRail) {
+          k.limb([mx + a, raise + 0.88, zP], [mx + b, raise + 0.72, zP], 0.045, 'wood', { lod: 0, seg: 4, name: 'porch rail' });
+        } else {
+          k.box([mx + (a + b) / 2, raise + 0.86, zP], [b - a, 0.07, 0.09], 'trim', { lod: 0, solid: false, name: 'porch rail' });
+        }
         const nb = Math.floor((b - a) / 0.45);
-        for (let j = 1; j < nb; j++) if (!postX.some((q) => Math.abs(q - (mx + a + j * (b - a) / nb)) < 0.34)) k.box([mx + a + j * (b - a) / nb, raise + 0.012, zP], [0.05, 0.848, 0.05], 'trim', { lod: 0, solid: false, name: 'baluster', skip: ['+y'] });
+        for (let j = 1; j < nb; j++) {
+          if (brokenRail && d01(`bal:${j}`) < 0.45) continue;
+          if (!postX.some((q) => Math.abs(q - (mx + a + j * (b - a) / nb)) < 0.34)) k.box([mx + a + j * (b - a) / nb, raise + 0.012, zP], [0.05, 0.848, 0.05], 'trim', { lod: 0, solid: false, name: 'baluster', skip: ['+y'] });
+        }
       }
     }
     const benchX = doorX > (x0 + x1) / 2 ? x0 + 1.3 : x1 - 1.3;
@@ -527,19 +541,27 @@ export function build(k, p) {
 
   // ---- 15. chimney: an outside stack up a wall, or one through the ridge ----
   if (chim.face) {
-    const top = RF.R + 0.85;
+    const chBreak = dmg >= 3 ? 0.55 : 0;
+    const top = RF.R + 0.85 - chBreak;
     if (chim.face === 'ridge') {
       const cz = RF.chainZ ? zc - D * 0.2 : (RF.zr ?? zc), cx = mx + chim.ridgeX;
-      k.box([cx, H - 0.3, cz], [0.75, top - H + 0.3, 0.9], 'chimney', { lod: 1, solid: false, name: 'chimney' });
-      if (k.lod === 0) k.box([cx, top, cz], [0.87, 0.14, 1.02], 'trim', { lod: 0, solid: false, name: 'chimney cap' });
+      k.box([cx, H - 0.3, cz], [0.75, Math.max(0.5, top - H + 0.3), 0.9], dmg >= 3 ? 'soot' : 'chimney', { lod: 1, solid: false, name: 'chimney' });
+      if (k.lod === 0 && dmg < 3) k.box([cx, top, cz], [0.87, 0.14, 1.02], 'trim', { lod: 0, solid: false, name: 'chimney cap' });
     } else {
       const f = chim.face, u = chim.u, bTop = chim.bTop, out = f === '-x' ? -1 : 1;
       k.panel(body, f, { x: u, y: 0, w: 1.1, h: bTop }, style === 'tudor' ? 'wall_c' : 'chimney', { proud: 0.2, name: 'chimney breast', skip: ['-y'] });
       const at = f === '+z' ? [mx + u, bTop, zf + 0.2 - 0.35] : [mx + out * (W / 2 + 0.2 - 0.35), bTop, (zf + bodyBack) / 2 - out * u];
-      const sz = f === '+z' ? [0.8, top - bTop, 0.7] : [0.7, top - bTop, 0.8];
-      k.box(at, sz, 'chimney', { lod: 1, solid: false, name: 'chimney stack' });
-      if (k.lod === 0) k.box([at[0], top, at[2]], [sz[0] + 0.12, 0.14, sz[2] + 0.12], 'trim', { lod: 0, solid: false, name: 'chimney cap' });
+      const sz = f === '+z' ? [0.8, Math.max(0.4, top - bTop), 0.7] : [0.7, Math.max(0.4, top - bTop), 0.8];
+      k.box(at, sz, dmg >= 3 ? 'soot' : 'chimney', { lod: 1, solid: false, name: 'chimney stack' });
+      if (k.lod === 0 && dmg < 3) k.box([at[0], top, at[2]], [sz[0] + 0.12, 0.14, sz[2] + 0.12], 'trim', { lod: 0, solid: false, name: 'chimney cap' });
     }
+  }
+  if (dmg >= 3 && RF.front && !RF.flat && k.lod <= 1) {
+    // Burn-through roof breach on pitched front slope (exposed wood rafters + soot rim)
+    const rz = zf - D * 0.22, ry = RF.front(rz) + 0.02, rx = mx + (d01('rside') < 0.5 ? -1 : 1) * Math.min(1.6, W * 0.22);
+    const dy = pitch * 0.65;
+    k.profile([rx, 0, rz], [[-0.65, ry + dy], [0.65, ry - dy], [0.65, ry - dy + 0.14], [-0.65, ry + dy + 0.14]], Math.min(2.2, W * 0.32), 'soot', { rotY: 90, lod: 1, name: 'roof scorch' });
+    if (k.lod === 0) for (let i = -1; i <= 1; i++) k.limb([rx + i * 0.45, ry + dy * 0.65, rz - 0.45], [rx + i * 0.45, ry - dy * 0.65, rz + 0.45], 0.04, 'wood', { seg: 4, lod: 0, caps: false });
   }
 
   // ---- 16. life on the house: flower boxes, an air unit, a dish, an aerial, shrubs, a bin, a porch light ----
@@ -641,7 +663,10 @@ export function build(k, p) {
     k.panel(box, face, { x, y, w: sp.w, h: sp.h }, style === 'modern' ? 'glass_dark' : 'glass', { proud: 0.06 + lf, flat: k.lod >= 1 });
     if (k.lod === 0 && (sp.bar === 'v' || sp.bar === '+')) k.panel(box, face, { x, y: y + 0.02, w: 0.07, h: sp.h - 0.04 }, 'trim', { proud: 0.085 + lf, lod: 0 });
     if (k.lod === 0 && (sp.bar === 'h' || sp.bar === '+')) k.panel(box, face, { x, y: y + sp.h * 0.55, w: sp.w - 0.04, h: 0.06 }, 'trim', { proud: 0.1 + lf, lod: 0 });
-    if (shutters && !o.noShut && sp.w < 1.8) for (const s of [-1, 1]) k.panel(box, face, { x: x + s * (sp.w / 2 + 0.24), y, w: 0.36, h: sp.h }, 'accent', { proud: 0.05, flat: k.lod >= 1 });
+    if (shutters && !o.noShut && sp.w < 1.8) for (const s of [-1, 1]) {
+      if (dmg >= 2 && d01(`sh:${face}:${x}:${y}:${s}`) < 0.28) continue;   // torn-off shutter
+      k.panel(box, face, { x: x + s * (sp.w / 2 + 0.24), y, w: 0.36, h: sp.h }, dmg >= 2 && d01(`shc:${x}:${s}`) < 0.35 ? 'soot' : 'accent', { proud: 0.05, flat: k.lod >= 1 });
+    }
     if (k.lod === 0 && !o.noSill && style !== 'modern') k.panel(box, face, { x, y: y - 0.15, w: sp.w + 0.3, h: 0.07 }, 'trim', { proud: 0.1, lod: 0 });
     if (face === '+z' && box === body && !o.noSill && y < raise + 1.5 && !porchCovers(x)) frontWins.push([box.at[0] + x, box.at[1] + y, sp.w]);
   }

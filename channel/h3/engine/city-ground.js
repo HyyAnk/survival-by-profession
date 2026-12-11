@@ -19,6 +19,7 @@ import { waterMaterial, waterAttrs, setWaterTime } from "./water.js";
 import { createWaterReflect } from "./water-reflect.js";
 import { buildStreets, KERB } from "./city-streets.js";
 import { createBridgeKit, NAMED_ID } from "./city-bridge-kit.js";
+import { createTunnels } from "./city-tunnels.js";
 import { createTerrainShade, shadeBoxes, shadeStamp, unpackShade } from "./terrain-shade.js";
 import { buildLandTrees } from "./land-trees.js";
 import { buildLandRocks } from "./land-rocks.js";
@@ -56,7 +57,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
     for (const r of [0, st.r0 / 2, st.r0]) for (let a = 0; a < 16; a++) { const w = waterAt(st.at[0] + r * Math.cos(a * Math.PI / 8), st.at[1] + r * Math.sin(a * Math.PI / 8)); if (w) lv = Math.max(lv, w.level); }
     if (lv > -Infinity) stageY = Math.max(stageY, lv + (T?.QUAY ?? 1.8));
   }
-  const heightAt = (x, z) => {
+  const baseHeightAt = (x, z) => {
     const h = raw(x, z);
     if (!st) return h;
     const d = Math.hypot(x - st.at[0], z - st.at[1]);
@@ -64,6 +65,8 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
     const w = waterAt(x, z); if (w && h < w.level) return h;   // never level the water away
     return mix(stageY, h, smooth(st.r0, st.r1, d));
   };
+  const KT = createTunnels({ layout, O, raw, heightAt: baseHeightAt, waterAt, farReach: (horizon?.near ?? 3000) + 1000 });
+  const heightAt = (x, z) => { const dt = KT.groundAt(x, z); return dt != null ? dt : baseHeightAt(x, z); };
   const stats = { tris: 0, decks: 0, water: [] };
   let yMin = Infinity, yMax = -Infinity;
   const seen = (y) => { if (y < yMin) yMin = y; if (y > yMax) yMax = y; };
@@ -191,7 +194,12 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
     for (const pr of piers) if (x >= pr.box[0] && x <= pr.box[2] && z >= pr.box[1] && z <= pr.box[3] && inPoly2(x, z, pr.poly)) return Math.max(pr.top + PIER_T, heightAt(x, z) + 0.03);
     return null;
   };
-  const surfaceAt = (x, z) => KB?.walkAt(x, z) ?? deckAt(x, z) ?? pierAt(x, z) ?? heightAt(x, z);   // a kit bridge's walks first: its sidewalks stand 13 cm over its road
+  const tunnelWalkAt = (x, z) => {
+    const tInfo = KT.tunnelAt(x, z);
+    if (!tInfo || (!tInfo.approach && tInfo.distPortal >= 20)) return null;
+    return KT.walkAt(x, z, tInfo.floorY);
+  };
+  const surfaceAt = (x, z) => KB?.walkAt(x, z) ?? deckAt(x, z) ?? pierAt(x, z) ?? tunnelWalkAt(x, z) ?? heightAt(x, z);   // a kit bridge's walks first: its sidewalks stand 13 cm over its road
   // the height of a road's own surface at (x, z): its deck profile where it has one, else the land
   const roadY = (r) => {
     const D = deckOf.get(r.id);
@@ -283,6 +291,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
       for (const t of [[a, d, b], [b, d, e]]) {
         const lv = t.map((v) => wetL[v]).find((v) => !Number.isNaN(v));
         if (lv != null && t.some((v) => pos[v * 3 + 1] - OFF.base > lv + QUAY - 0.4 && T?.urbanNear(...km(pos[v * 3], pos[v * 3 + 2])))) continue;
+        if (KT.skipBaseTri([pos[t[0] * 3], pos[t[0] * 3 + 1], pos[t[0] * 3 + 2]], [pos[t[1] * 3], pos[t[1] * 3 + 1], pos[t[1] * 3 + 2]], [pos[t[2] * 3], pos[t[2] * 3 + 1], pos[t[2] * 3 + 2]])) continue;
         idx.push(...t);
       }
     }
@@ -292,9 +301,9 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   // streets (W6 pass 3, city-streets.js): carriageway + kerbed pavements (KERB over the road), rounded junction corners,
   // markings, crossings, surface texture — instead of the pass-1 ribbons
   KB?.finishMarks();   // the kit paints lane markings where no street stretch lies on a piece
-  const ST = buildStreets({ layout, colors, landAt: (x, z) => deckAt(x, z) ?? pierAt(x, z) ?? heightAt(x, z), roadY, toon, seed: terr?.seed ?? 7, bridges: KB ? KB.stretches : [], onDeck: (x, z) => deckAt(x, z) != null, disaster });
+  const ST = buildStreets({ layout, colors, landAt: (x, z) => deckAt(x, z) ?? pierAt(x, z) ?? heightAt(x, z), roadY, toon, seed: terr?.seed ?? 7, bridges: KB ? KB.stretches : [], tunnels: KT.stretches, onDeck: (x, z) => deckAt(x, z) != null, disaster });
   group.add(ST.group); stats.tris += ST.stats.tris; stats.streets = ST.stats;
-  const walkUp = (x, z) => (deckAt(x, z) == null && pierAt(x, z) == null && KB?.walkAt(x, z) == null && ST.onWalk(x, z) ? KERB : 0);   // the pavement step (none on a deck or a pier)
+  const walkUp = (x, z) => (deckAt(x, z) == null && pierAt(x, z) == null && KB?.walkAt(x, z) == null && tunnelWalkAt(x, z) == null && ST.onWalk(x, z) ? KERB : 0);   // the pavement step (none on a deck or a pier)
   // ---------- quays (kè): in the city every water edge is a vertical wall QUAY m over the water. The terrain drops
   // there at once, but the 8 m base lattice would show it as a slope: a solid wall block reaches 2.5 m out over the
   // water (hides the lattice's slant on that side) and a paved apron 16 m deep covers it on the land side ----------
@@ -328,6 +337,25 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   for (const [hex, arr] of buf) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3)); geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, toon(hex)); m.receiveShadow = true; m.name = "ground"; group.add(m); stats.tris += arr.length / 9;
+  }
+  if (KB?.wedges) {
+    const wCol = { concrete: colors.deck, asphalt: colors.road, sidewalk: colors.walk, metal_dark: colors.metalDark || "#4b5357" };
+    for (const [slot, arr] of Object.entries(KB.wedges)) {
+      if (!arr.length) continue;
+      for (let i = 1; i < arr.length; i += 3) seen(arr[i]);
+      const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3)); geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, toon(wCol[slot] || colors.deck)); m.castShadow = true; m.receiveShadow = true; m.name = `ground:bridge-joint:${slot}`; group.add(m);
+    }
+  }
+  if (KT.tunnels.length) {
+    const tCol = { concrete: colors.deck, asphalt: colors.road, sidewalk: colors.walk, metal_dark: colors.metalDark || "#4b5357", stone: colors.stone || "#a39c8e", lamp_glow: colors.lampGlow || "#f6e8b0", steel: "#aeb6be", sleeper: "#4a3e35" };
+    for (const [slot, arr] of Object.entries(KT.meshes)) {
+      if (!arr.length) continue;
+      for (let i = 1; i < arr.length; i += 3) seen(arr[i]);
+      const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3)); geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, toon(tCol[slot] || colors.deck)); m.castShadow = slot !== "lamp_glow"; m.receiveShadow = true; m.name = `ground:tunnel:${slot}`; group.add(m);
+    }
+    stats.tunnels = KT.stats;
   }
 
   // ---------- decks: the slab under a road over water, and piers down to the bed ----------
@@ -711,7 +739,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   const surfaceUp = (x, z) => surfaceAt(x, z) + walkUp(x, z);
   const floorY = stageY + (stage ? walkUp(...(stage.at || [0, 0])) : 0);
   const surfaceUnder = (x, z) => { const y = (deckAt(x, z) ?? pierAt(x, z) ?? heightAt(x, z)); return y + (deckAt(x, z) == null && pierAt(x, z) == null && ST.onWalk(x, z) ? KERB : 0); };   // under a kit bridge: the land / quay
-  return { group, shade, reflect: refl, heightAt, surfaceAt: surfaceUp, surfaceUnder, waterAt, quays: quayMeta, piers: pierMeta, stageY: floorY, yRange: [yMin, yMax], stats, terrain: T, bridges: KB ? [...spots, ...KB.spots] : spots, runs, named, bridgeKit: KB ? { place: KB.place, colliders: KB.colliders, stretches: KB.stretches, walkAt: KB.walkAt, stats: KB.stats } : null, setTime: T ? setTime : () => {}, streets: { inRoad: ST.inRoad, onWalk: ST.onWalk, cutRoad: ST.cutRoad, junctions: ST.junctions } };
+  return { group, shade, reflect: refl, heightAt, surfaceAt: surfaceUp, surfaceUnder, waterAt, quays: quayMeta, piers: pierMeta, stageY: floorY, yRange: [yMin, yMax], stats, terrain: T, bridges: KB ? [...spots, ...KB.spots] : spots, tunnels: KT.spots, tunnelAt: KT.tunnelAt, tunnelColliders: KT.colliders, runs, named, bridgeKit: KB ? { place: KB.place, colliders: KB.colliders, stretches: KB.stretches, walkAt: KB.walkAt, stats: KB.stats } : null, setTime: T ? setTime : () => {}, streets: { inRoad: ST.inRoad, onWalk: ST.onWalk, cutRoad: ST.cutRoad, junctions: ST.junctions } };
 }
 
 // ---------- helpers ----------

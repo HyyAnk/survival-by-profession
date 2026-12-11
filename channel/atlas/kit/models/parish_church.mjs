@@ -106,6 +106,9 @@ const BEL = 2.4;      // height of a belfry opening
 
 export function build(k, p) {
   const { w, d, corner, city } = p;
+  const dmg = p.damage?.level ? Math.min(3, Math.max(0, p.damage.level | 0)) : 0;
+  const dSeed = p.damage?.seed ?? p.seed ?? 1;
+  const d01 = (s) => { let h = 0x811c9dc5 ^ dSeed; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0) / 4294967296; };
 
   // ---- 0. every seeded choice first, in a fixed order: the same church at every LOD ----
   const mix = CITY_MIX[city];
@@ -168,6 +171,14 @@ export function build(k, p) {
     } else {                                               // the roof sails past the side walls; its verge shows around the gable walls
       k.gable([cx, H, zc], [nw + 2 * ev, rhR, L], 'roof_pitch', { ridge: 'z', name: 'nave roof' });
       for (const z of [zN - 0.18, zB + 0.18]) k.gable([cx, H - 0.25, z], [nw, rh * 0.985 + 0.25, 0.4], wall, { ridge: 'z', lod: 1, name: 'gable wall' });
+    }
+    if (dmg >= 3 && !aframe && L >= 8 && k.lod <= 1) {
+      // Burnt-out roof hole with exposed timber rafters on nave roof slope
+      const sSide = ys, rx0 = cx + sSide * (nw * 0.18), rx1 = cx + sSide * (nw * 0.44), rz = zc + L * 0.18;
+      const yAtX = (x) => H + rhR * (1 - Math.abs(x - cx) / (nw / 2 + ev));
+      const y0 = yAtX(rx0) + 0.04, y1 = yAtX(rx1) + 0.04;
+      k.profile([0, 0, rz], [[rx0, y0], [rx1, y1], [rx1, y1 + 0.15], [rx0, y0 + 0.15]], 2.2, 'soot', { lod: 1, name: 'roof scorch' });
+      if (k.lod === 0) for (let i = -1; i <= 1; i++) k.limb([rx0, y0 + 0.04, rz + i * 0.65], [rx1, y1 + 0.04, rz + i * 0.65], 0.045, 'wood', { seg: 4, caps: false, lod: 0 });
     }
   } else if (roofK === 'mono') {                           // one concrete shell rising toward the yard
     apex = H + rh;
@@ -274,8 +285,12 @@ export function build(k, p) {
 
   // ---- 3. the towers ----
   function finial(x, y, z) {
-    k.cyl([x, y - 0.4, z], 0.07, 1.7, 'metal_dark', { lod: 1, seg: 6, name: 'finial' });
-    if (k.lod === 0) { k.cyl([x, y + 0.75, z], 0.2, 0.28, 'metal', { lod: 0, seg: 8 }); box(x + 0.12, y + 1.12, z, 0.7, 0.07, 0.05, 'metal_dark', D0); }
+    if (dmg >= 2 && d01(`fin:${x.toFixed(1)}`) < 0.65) {
+      k.limb([x, y - 0.4, z], [x + 0.28, y + 1.25, z + 0.15], 0.07, 'metal_dark', { lod: 1, seg: 6, name: 'finial' });
+    } else {
+      k.cyl([x, y - 0.4, z], 0.07, 1.7, 'metal_dark', { lod: 1, seg: 6, name: 'finial' });
+      if (k.lod === 0) { k.cyl([x, y + 0.75, z], 0.2, 0.28, 'metal', { lod: 0, seg: 8 }); box(x + 0.12, y + 1.12, z, 0.7, 0.07, 0.05, 'metal_dark', D0); }
+    }
   }
   function towerTop(tx, tz, tw2, y, t) {
     const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];

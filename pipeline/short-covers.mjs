@@ -9,11 +9,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { episodeDir, readJson, writeJson, parseArgs, ensureDir, log, storyParts } from "./lib/common.mjs";
+import { episodeDir, readJson, writeJson, parseArgs, ensureDir, log, storyParts, noVerticalForH3 } from "./lib/common.mjs";
 import { shortUnits } from "./lib/short-units.mjs";
 
 const args = parseArgs();
 const dir = episodeDir(args._[0]);
+noVerticalForH3(dir, "short covers");
 const ep = readJson(path.join(dir, "episode.json"));
 const plan = readJson(path.join(dir, "shots.json"));
 const tl = readJson(path.join(dir, "timeline.json"));

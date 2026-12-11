@@ -135,7 +135,6 @@ function statusPills(ep) {
   const shortsDone = ep.shorts.filter((s) => shortPub(ep, s) === "published").length;
   return `<span class="pill ${st}">${STATUS[st]}</span>
     ${ep.shorts.length ? `<span class="pill plain">Shorts ${shortsDone}/${ep.shorts.length}</span>` : ""}
-    ${ep.trailer?.video ? `<span class="pill plain">Trailer · ${STATUS[ep.publish?.trailer?.status || "todo"]}</span>` : ""}
     ${w ? `<span class="pill ${e ? "error" : "warn"}">${w} cảnh báo</span>` : ""}`;
 }
 
@@ -385,41 +384,6 @@ function secShorts(ep) {
   </section>`;
 }
 
-// H3 trailer Short: one 9:16 trailer per long video (pipeline/h3/trailer.mjs) — player, notes, the six covers to pick from
-function secTrailer(ep) {
-  const t = ep.trailer;
-  const head = `<div class="sec-head"><h2>Trailer</h2><span class="hint">Short 9:16 giới thiệu video dài · đặt Related video = video dài</span></div>`;
-  if (!t) return `<section class="sec" id="trailer">${head}<p class="muted">Chưa có. <code>node pipeline/run.mjs trailer ${esc(ep.id)}</code></p></section>`;
-  const p = ep.publish?.trailer || {};
-  const chosen = p.cover || "";
-  const cover = t.covers.find((c) => c.variant === chosen) || t.covers[0];
-  return `<section class="sec" id="trailer">${head}
-    <div class="trailer">
-      <div class="trailer-media">
-        ${t.video ? `<video id="trailer-player" controls preload="metadata" playsinline poster="${cover ? fileUrl(ep, cover) : ""}" src="${fileUrl(ep, t.video)}"></video>
-        <div class="filepath"><code>episodes/${esc(ep.folder)}/${esc(t.video.path)}</code>${copyBtn(`episodes/${ep.folder}/${t.video.path}`, "đường dẫn", "Copy path")}<span>${t.seconds ? `${t.seconds}s · ` : ""}${fmtSize(t.video.size)} · render ${fmtTime(t.video.mtime)}</span></div>`
-          : `<p class="muted">Chưa render. <code>node pipeline/run.mjs trailer ${esc(ep.id)}</code></p>`}
-      </div>
-      <div class="trailer-body">
-        ${t.title ? `<div class="s-title"><div class="s-title-head">Tiêu đề ${countBadge(t.title.length, 100)}${copyBtn(t.title, "tiêu đề trailer")}</div>${esc(t.title)}</div>` : `<p class="muted">Chưa có ghi chú. <code>node pipeline/h3/trailer.mjs notes ${esc(ep.id)}</code></p>`}
-        ${t.description ? `<div class="sub-head">Mô tả ${countBadge(t.description.length, 5000)}${copyBtn(t.description, "mô tả trailer", "Copy mô tả")}</div><div class="textbox">${esc(t.description)}</div>` : ""}
-        <div class="pub form-grid" data-pub="trailer" data-cover="${esc(chosen)}">
-          <label>Trạng thái</label><div class="row">${segControl("status", p.status || "todo")}<span class="saved" id="saved-trailer">Đã lưu</span></div>
-          <label for="tr-date">Ngày đăng</label><div class="row"><input id="tr-date" type="date" name="date" value="${esc(p.date || "")}" style="max-width:180px"></div>
-          <label for="tr-url">Link Short</label><div class="row"><input id="tr-url" type="url" name="url" placeholder="https://youtube.com/shorts/…" value="${esc(p.url || "")}" style="flex:1;min-width:200px">${p.url ? `<a class="btn small" href="${esc(p.url)}" target="_blank" rel="noopener">Mở</a>` : ""}</div>
-          <label for="tr-note">Ghi chú</label><textarea id="tr-note" name="note" placeholder="Giờ đăng, thumbnail đang test…">${esc(p.note || "")}</textarea>
-        </div>
-      </div>
-    </div>
-    <div class="sub-head">Thumbnail trailer — bấm để chọn bản sẽ đăng${chosen ? ` · <b>đã chọn ${esc(chosen)}</b>` : ""}</div>
-    ${t.covers.length ? `<div class="trailer-covers">${t.covers.map((c) => `<div class="tcover${c.variant === chosen ? " chosen" : ""}" data-tcover="${c.variant}">
-      <img loading="lazy" decoding="async" src="${fileUrl(ep, c, 400)}" alt="Thumbnail trailer ${c.variant}">
-      <div class="tcover-cap"><span class="v">${c.variant === chosen ? "✓ " : ""}Bản ${c.variant}</span><span class="row"><button type="button" class="btn small" data-zoom-src="${fileUrl(ep, c)}">Xem</button><a class="btn small" href="${fileUrl(ep, c)}" download="${esc(c.path.split("/").pop())}">Tải</a></span></div>
-    </div>`).join("")}</div>` : `<p class="muted">Chưa có thumbnail. <code>node pipeline/h3/trailer.mjs cover ${esc(ep.id)}</code></p>`}
-    ${t.preview ? `<div class="sub-head">Xem thử: điện thoại 9:16 / PC 2:3</div><img class="preview-img" loading="lazy" src="${fileUrl(ep, t.preview)}" data-zoom alt="Trailer covers preview">` : ""}
-  </section>`;
-}
-
 function secProgress(ep) {
   const icon = { done: "✓", partial: "…", todo: "" };
   return `<section class="sec" id="progress">
@@ -447,7 +411,7 @@ function renderEpisode(id) {
   const e = errCount(ep), w = warnCount(ep);
   const toc = [
     ["video", "Video"], ["publish", "Đăng tải"], ["youtube", "YouTube API"], ["titles", "Tiêu đề"], ["description", "Mô tả"], ["tags", "Tags"],
-    ["thumbs", "Thumbnail", ep.thumbs.length], ["shorts", "Shorts", ep.shorts.length], ...(ep.trailer ? [["trailer", "Trailer", ep.trailer.covers.length ? `${ep.trailer.covers.length} thumb` : ""]] : []), ["progress", "Tiến độ", `${ep.steps.filter((s) => s.state === "done").length}/${ep.steps.length}`],
+    ["thumbs", "Thumbnail", ep.thumbs.length], ...(ep.noShorts ? [] : [["shorts", "Shorts", ep.shorts.length]]), ["progress", "Tiến độ", `${ep.steps.filter((s) => s.state === "done").length}/${ep.steps.length}`],
     ["warnings", "Cảnh báo", w ? `<span class="n ${e ? "error" : "warn"}">${w}</span>` : ""],
   ];
   app.innerHTML = `
@@ -469,7 +433,6 @@ function renderEpisode(id) {
         <button class="btn" data-open="">Mở thư mục</button>
         <button class="btn" data-open="renders">Mở renders</button>
         ${ep.studio ? `<button class="btn" data-studio="video" title="Mở project HyperFrames của video trong Studio">Mở Studio</button>` : ""}
-        ${ep.trailerStudio ? `<button class="btn" data-studio="trailer" title="Mở project HyperFrames của trailer trong Studio">Studio trailer</button>` : ""}
         ${ep.sourceDoc ? `<a class="btn" href="${esc(ep.sourceDoc)}" target="_blank" rel="noopener">Kịch bản</a>` : ""}
         ${other && !ep.supersededBy ? `<a class="btn primary" href="#/ep/${encodeURIComponent(other.id)}">Ep. ${esc(other.ep)} ${esc(other.epTitle || "")} →</a>` : ""}
       </div>
@@ -477,7 +440,7 @@ function renderEpisode(id) {
     <div class="ep-layout">
       <nav class="toc">${toc.map(([k, label, n]) => `<a href="#/ep/${encodeURIComponent(ep.id)}/${k}" data-goto="${k}">${label}${n === undefined || n === "" ? "" : String(n).startsWith("<") ? n : `<span class="n">${n}</span>`}</a>`).join("")}</nav>
       <div>
-        ${secVideo(ep)}${secPublish(ep)}${secYoutube(ep)}${secTitles(ep)}${secDescription(ep)}${secTags(ep)}${secThumbs(ep)}${secShorts(ep)}${secTrailer(ep)}${secProgress(ep)}${secWarnings(ep)}
+        ${secVideo(ep)}${secPublish(ep)}${secYoutube(ep)}${secTitles(ep)}${secDescription(ep)}${secTags(ep)}${secThumbs(ep)}${ep.noShorts ? "" : secShorts(ep)}${secProgress(ep)}${secWarnings(ep)}
       </div>
     </div>`;
   wireEpisode(ep);
@@ -504,7 +467,6 @@ function pubPayload(box) {
   const on = box.querySelector(".seg button.on");
   if (on) entry.status = on.dataset.v;
   for (const el of box.querySelectorAll("input, textarea")) entry[el.name] = el.value;
-  if (box.dataset.pub === "trailer") return { trailer: { ...entry, cover: box.dataset.cover || "" } };
   return box.dataset.pub === "video" ? { video: entry } : { shorts: { [box.dataset.local]: entry } };
 }
 
@@ -524,7 +486,7 @@ function wireEpisode(ep) {
   });
 
   for (const box of app.querySelectorAll("[data-pub]")) {
-    const saved = box.dataset.pub === "video" ? document.getElementById("saved-video") : box.dataset.pub === "trailer" ? document.getElementById("saved-trailer") : box.querySelector(".saved");
+    const saved = box.dataset.pub === "video" ? document.getElementById("saved-video") : box.querySelector(".saved");
     box.addEventListener("click", (ev) => {
       const b = ev.target.closest(".seg button");
       if (!b) return;
@@ -560,19 +522,6 @@ function onEpisodeClick(ev) {
     const p = document.getElementById("player");
     p.currentTime = Number(seek.dataset.seek);
     p.play();
-    return;
-  }
-  const tc = ev.target.closest("[data-tcover]");
-  if (tc && !ev.target.closest("a, button")) {
-    const box = app.querySelector('[data-pub="trailer"]');
-    box.dataset.cover = tc.dataset.tcover;
-    app.querySelectorAll("[data-tcover]").forEach((x) => {
-      x.classList.toggle("chosen", x === tc);
-      x.querySelector(".v").textContent = `${x === tc ? "✓ " : ""}Bản ${x.dataset.tcover}`;
-    });
-    const player = document.getElementById("trailer-player");
-    if (player) player.poster = tc.querySelector("img").src;
-    savePublish(ep, pubPayload(box), document.getElementById("saved-trailer")).then(() => toast(`Đã chọn thumbnail trailer ${tc.dataset.tcover}`));
     return;
   }
   const play = ev.target.closest(".short .play");

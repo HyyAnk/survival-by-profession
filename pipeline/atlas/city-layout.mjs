@@ -121,19 +121,24 @@ function mixFor(lot) {
   const k = lot.service || lot.filler?.kind || lot.type || '', z = lot.zone;
   if (lot.park || k === 'pocket_park' || k === 'park') return { open: 'park' };
   if (k === 'plaza') return { open: 'plaza' };
+  if (k === 'truck_yard' || k === 'container_yard' || k === 'vacant_lot') return { open: k };
   if (k === 'gas_station') return { m: [['gas_station', 1]] };
   if (k === 'parish_church') return { m: [['parish_church', 1]] };
-  if (k === 'parking_garage') return { m: [['parking_lot', 2], ['@garage', 3]] };
+  if (k === 'parking_garage') return { m: [['parking_lot', 2], [has('parking_garage') ? 'parking_garage' : '@garage', 4]] };
+  if (k === 'metro_station' && has('metro_station_entrance')) return { m: [['metro_station_entrance', 3], ['shopfront_walkup', 2]] };
   if (k === 'office_tower') return { m: [['office_midrise', 3], [has('office_tower') ? 'office_tower' : '@tower', 5], ['shopfront_walkup', 1]], core: has('office_tower') ? 'office_tower' : '@tower' };
-  if (k === 'mixed_midrise') return { m: [['shopfront_walkup', 5], ['office_midrise', 3], ['@block', 1]], core: '@block' };
+  if (k === 'mixed_midrise') return { m: [['shopfront_walkup', 5], ['office_midrise', 3], ...(has('apartment_block') ? [['apartment_block', 2]] : []), ['@block', 1]], core: '@block' };
   if (k === 'hotel' || k === 'motel') return { m: [['office_midrise', 2], ['shopfront_walkup', 1]] };
   if (k === 'rowhouses') return { m: [['rowhouse', 6], ['shopfront_walkup', 1]] };
-  if (k === 'apartment_block') return { m: [[has('residential_tower') ? 'residential_tower' : '@block', 3], ['@block', 2], ['shopfront_walkup', 1]] };
+  if (k === 'apartment_block') return { m: [...(has('apartment_block') ? [['apartment_block', 5]] : []), [has('residential_tower') ? 'residential_tower' : '@block', 3], ['@block', 1], ['shopfront_walkup', 1]] };
+  if (k === 'warehouse' || k === 'factory_shed' || k === 'workshop') return { m: [...(has('warehouse_shed') ? [['warehouse_shed', 6]] : [['@shed', 4]]), ['parking_lot', 1.5], ['office_midrise', 0.5]] };
   if (k === 'houses') return { m: [['@house', 1]] };
   if (k === 'garage') return { m: [['@shed', 1]] };
   if (SHOP.includes(k) || z === 'commercial') return { m: [['shopfront_walkup', 6], ['office_midrise', 1], ['parking_lot', 0.4]], tenant: k };
-  if (z === 'downtown') return { m: [['office_midrise', 3], ['shopfront_walkup', 3], [has('office_tower') ? 'office_tower' : '@tower', 2]], core: has('office_tower') ? 'office_tower' : '@tower' };
-  if (z === 'residential_dense') return { m: [['rowhouse', 3], ['@block', 2], ...(has('residential_tower') ? [['residential_tower', 1]] : []), ['shopfront_walkup', 1]] };
+  if (z === 'downtown') return { m: [['office_midrise', 3], ['shopfront_walkup', 3], ...(has('parking_garage') ? [['parking_garage', 0.8]] : []), [has('office_tower') ? 'office_tower' : '@tower', 2]], core: has('office_tower') ? 'office_tower' : '@tower' };
+  if (z === 'residential_dense') return { m: [...(has('apartment_block') ? [['apartment_block', 4]] : []), ['rowhouse', 3], ['@block', 2], ...(has('residential_tower') ? [['residential_tower', 1]] : []), ['shopfront_walkup', 1]] };
+  if (z === 'industrial') return { m: [...(has('warehouse_shed') ? [['warehouse_shed', 5]] : [['@shed', 4]]), ['parking_lot', 2], ...(has('parking_garage') ? [['parking_garage', 0.4]] : [])] };
+  if (z === 'port') return { m: [...(has('warehouse_shed') ? [['warehouse_shed', 5]] : [['@shed', 3]]), ['parking_lot', 2], ['shopfront_walkup', 0.8]] };
   return { m: [['@house', 1]] };
 }
 // massing stand-ins: frontage width range, depth range, height range (m), roof
@@ -395,7 +400,7 @@ const out = {
   city: CID, atlas_version: atlas.version, street_file: path.relative(ROOT, sfile).replace(/\\/g, '/'), seed: SEED,
   frame: { origin_km: O, box_km: box, units: 'm', axes: 'x = atlas east, z = atlas y (map down), y up; a model at `at` turned `rot`° about +Y (0 = its street front faces +Z)' },
   size_m: [+((box[2] - box[0]) * 1000).toFixed(1), +((box[3] - box[1]) * 1000).toFixed(1)],
-  terrain: { version: TERRAIN_VERSION, seed: TSEED, region_km: [atlas.world.w, atlas.world.h], layers: atlas.terrain, urban: urbanPolys(atlas), bridges: (atlas.features || []).filter((f) => f.type === 'bridge' || f.type === 'causeway').map(({ id, name, type, carries, line }) => ({ id, name, type, carries, line })) },
+  terrain: { version: TERRAIN_VERSION, seed: TSEED, region_km: [atlas.world.w, atlas.world.h], layers: atlas.terrain, urban: urbanPolys(atlas), bridges: (atlas.features || []).filter((f) => f.type === 'bridge' || f.type === 'causeway').map(({ id, name, type, carries, line }) => ({ id, name, type, carries, line })), tunnels: (atlas.features || []).filter((f) => f.type === 'tunnel').map(({ id, name, type, carries, line }) => ({ id, name, type, carries, line })) },
   roads, lots: lotsOut, place, mass, piers: piersOut, stats,
 };
 const dir = path.join(ROOT, 'channel/atlas/build/layout'); fs.mkdirSync(dir, { recursive: true });
