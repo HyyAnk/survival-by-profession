@@ -40,6 +40,7 @@ import { planEpisodeMusicCues, buildBgmStem } from "./audio-score.mjs";
 import { buildH3Overlays, applyRecapAudioFilter } from "./overlays.mjs";
 
 const MAX_PLACES = 12;
+const FPS = 30; // the composition's data-fps
 const fx3 = (n) => Number(n).toFixed(3);
 
 function maxOverlayEnd(ov = {}) {
@@ -105,7 +106,9 @@ export function loadEpisode(epDir) {
       id: p.id,
       dir,
       scene,
-      start,
+      // a place starts on a whole frame (H3 block render cache, docs/render-patch-cache.md "H3"): a place that only MOVED
+      // (a line earlier got longer) then renders pixel-identical and its cached block is reused; ≤ ½ frame (17 ms) vs the voice
+      start: Math.round(start * FPS) / FPS,
       duration,
       window: hasWindow ? [w0, w1] : null,
       speed: p.speed ?? null,
@@ -448,8 +451,8 @@ export async function buildH3MultiEpisode(epDirInput, { skipCheck = false } = {}
     fs.writeFileSync(path.join(pdir, "scene.json"), JSON.stringify(buildStagedScene(p), null, 2));
 
     const world = readJson(path.join(p.dir, "world.json"));
-    if (world.city?.layout) for (const f of [`${world.city.layout}.json`, `${world.city.layout}.shade.json`, `${world.city.layout}.shade.bin`]) {
-      if (fs.existsSync(path.join(assetsDir, "city", f))) copyRecursive(path.join(assetsDir, "city", f), path.join(pdir, "city", f));   // + the terrain shade
+    if (world.city?.layout) for (const f of [`${world.city.layout}.json`, `${world.city.layout}.shade.json`, `${world.city.layout}.shade.bin`, `${world.city.layout}.far.json`, `${world.city.layout}.far.bin`]) {
+      if (fs.existsSync(path.join(assetsDir, "city", f))) copyRecursive(path.join(assetsDir, "city", f), path.join(pdir, "city", f));   // + the terrain shade + the far city
     }
     const stems = { ...(p.scene.audio || {}) };
     const sky = await buildSkyFor(p.dir, p.duration, path.join(assetsDir, "audio", p.id, "sky_weather.wav"));

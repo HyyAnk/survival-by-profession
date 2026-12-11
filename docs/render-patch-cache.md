@@ -94,3 +94,68 @@ Moved out of CLAUDE.md on 2026-11-06 (CLAUDE.md is loaded into every agent's con
 - **P2-2 Shared `trim-comp.mjs` in `render-patch.mjs` + automatic `.chunks` re-seed (`pipeline/render-patch.mjs`, `pipeline/lib/trim-comp.mjs`, `pipeline/render-chunks.mjs`):** removed the duplicated composition trimmer (`fix` / `shiftedSegment` / `trimmed` / `comp` / `cleanup`) from `render-patch.mjs` in favor of shared `makeTrimmer(SRC, "_patch_")` from `lib/trim-comp.mjs` (100% byte-identical main HTML and shifted segment outputs on `H2-E039` across start, mid-segment, end, and audio-only windows; zero `_patch_*.html` leftovers). After both normal and `--shift-at` patches write `.render_state.json`, `render-patch.mjs` cleans temp compositions and automatically runs `render-chunks.mjs <EP> seed [--clean]` whenever `renders/.chunks/<kind>/manifest.json` already exists (non-fatal warning on error; `--no-reseed` opts out; skipped for test `--src`/`--state-dir`; announced on `--dry-run`). Also added a 1-block (`edges.length === 1`) fallback in `render-chunks.mjs seed` for <115 s test clips. Verified without Chrome renders: `patch --dry-run` parity on `H2-E039` & `H2-E040`, real `H2-E039_final.mp4` (`80685` frames) splice + 30-block re-seed `nb_frames` & `framemd5` (`116/116` join-seam frames identical across all 29 internal seams), and full end-to-end auto re-seed → `chunks render --dry-run` `0.0 %` to render.
 
 
+
+## H3: block render cache + patch (2026-12-11, `pipeline/h3/render-blocks.mjs` + `pipeline/h3/blocks.mjs`)
+
+The H2 tools above (`render-patch.mjs`, `render-chunks.mjs`) read `shots.json` / `timeline.json` and STOP on nothing H3 has; H3
+has its own, same CLI shape. Since 2026-12-11 `node pipeline/run.mjs render H3-E###` IS the block render (the first one seeds
+the cache), and `patch` is the same machinery that refuses to start without an earlier block render.
+
+```powershell
+node pipeline/run.mjs build H3-E047                    # rebuild after the fix (episode.mjs, every episode file h3/pNN)
+node pipeline/run.mjs patch H3-E047 --dry-run          # which blocks render, why, ≈ minutes
+node pipeline/run.mjs patch H3-E047                    # render them, splice, one sound mix, one −14 LUFS pass
+```
+
+- **Blocks** (`blocks.mjs planBlocks`): per episode file (`h3/pNN/video`), edges at every place's first frame and at opaque
+  card windows (scorecard / file-closed / series-open — always a block of their own: their capture bindings mount every place
+  they photograph, so the place before the card renders alone), any other block < 8 s merged into the one before, a place
+  > 150 s split into ~90 s pieces. A place / overlay belongs to a block only if it is up on one of its FRAMES (the page's own
+  `placeAt` and `start − 1e-4 ≤ t < end − 1e-4`). Places start on whole frames (`episode.mjs` rounds `start`, ≤ ½ frame against the voice), so a place that only
+  MOVED renders pixel-identical.
+- **Hash** (`blockSig`): everything the block's frames read, taken from the BUILT `video/` (what the renderer sees) —
+  `global` = engine + vendor (`assets/h3`, `assets/vendor`, `atlas/`), textures, the composition template (index.html without
+  its clips, audio, timing constants and tweens), every file nobody else claims; per place SHOWN in the window (the page's own
+  `placeAt`) = every file of `assets/places/<id>/` (scene / world / cast JSON, city layout, terrain shade, far city), the rig
+  models its cast loads (engine `rigAssetsFor`), the City Kit if it uses it, its start / length / fades relative to the block;
+  per overlay in the window = its HTML, tweens, overlay window, images, and the places a capture binding photographs (those are
+  mounted too); shows, master fades, frame size / rate / count. All times are frames from the block's first frame. What the
+  parse does not understand goes into `global` (a needless re-render, never a stale block).
+- **Render** (`blockHtml`): the same document played from the block's first frame — the H3 clock is shifted (`__T0`, the main
+  timeline wrapped in `tweenFromTo`), clips shifted / parked for HyperFrames, only the places the block shows (+ captured ones)
+  mounted, no `<audio>`; `hyperframes render --composition _blk_N.html`, segmented capture, `--browser-gpu --gpu`, ≤ 4 workers
+  (one per ~15 s of block: every worker mounts the block's places, tens of seconds for a city place), one segment per worker
+  (`lib/segments.mjs`), GPU lock (waits). Each block's frame count is checked.
+- **Join + sound**: blocks stream-copied with timestamps rebuilt from the frame number (`setts=N/(fps·TB)`, the H2 join), the
+  first frames at every join checked (framemd5); the sound = ONE FFmpeg mix of every episode file's `<audio>`
+  (`lib/ffmpeg-audio.mjs`, sample-exact, chunk mixes concatenated as PCM; HyperFrames' 1-fps audio pass as the fallback) and ONE
+  −14 LUFS pass over the whole video — the per-chunk loudnorm + concat of the old H3 render (and the 0.1 s drift / double
+  normalisation of the E046 slice joined by hand) are gone. Frames and audio length are checked before the final is replaced.
+- **Cache**: `renders/.h3blocks/` — `<hash>.mp4` + `<hash>.json` (signature), `audio_<hash>.m4a`, `manifest.json` (blocks, per-file
+  hashes of the global set and of every place, measured render speed → the dry run's minutes), `filehash.json` (speed-up). Kept:
+  this set and the one before; the rest is deleted after each render (`--no-cleanup`).
+- **Dry run** lists every block: `cached`, `cached (moved +Δ s)`, or `RENDER — <why>`: `place s03 (scene.json)`, `place s03 length
+  40.3310 → 41.0000 s`, `overlay h3-bar-2`, `engine/template (assets/h3/clips/zombie.js, …)`, `new`.
+- **Refusals**: `patch` with no earlier block render → the first `render` (≈ minutes); an engine / template change that touches
+  every block → STOP with the changed files and the full-render time. `--ignore-global` (only when that edit cannot change this
+  episode's pixels — read the diff) keeps blocks that differ only by it; `--force <block numbers | place ids>` re-renders
+  named blocks anyway (e.g. the one place that uses the new engine feature). Under `--ignore-global` the manifest keeps the OLD
+  global (the cached blocks still show it), so the next patch reports the change again. `--adopt-global` instead re-files the
+  blocks that differ ONLY by the global hash under the current one — only for a change that provably moves no pixel (a change
+  of the hash definition itself, or an engine edit checked frame by frame against the final). Timing changes need no refusal: a changed place
+  renders, the places after it are reused as `moved`, and the sound is re-mixed.
+- Other flags: `--workers N` (≤ 4), `--keep-old` (previous final kept as `<ID>_final.prev.mp4`). `run.mjs render --stage sNN` /
+  `--chunk p01` still render one composition alone (`pipeline/h3/render.mjs`, tuning); `run.mjs render --full` = the old
+  single pass per episode file (no cache).
+- **Verified 2026-12-11** on `episodes/H3-E990_patch_test` (a worktree copy of the H3-E903 riot fixture: 4 city places + the
+  file-closed card, 3:09.6): first block render 13.8 min vs 7.8 min for the old single pass (every block re-mounts its city places
+  in every worker — the price of the cache, paid once); same 5688 frames / length, PSNR 49.4 dB average against the single pass.
+  s03 sky changed → `patch` re-rendered s03 + the card (its s03 polaroid) only: s01 / s02 frames bit-identical (frame PSNR ∞),
+  −14.1 LUFS. s01 cut 1.5 s with everything after it moved → s01 + card rendered (4.0 min), s02–s04 reused as `moved −1.500 s`,
+  bit-identical to their old frames, 188.100 s = 5643 frames exactly, −14.1 LUFS. Engine edit → STOP with the file; reverted →
+  0 blocks.
+- **Engine caveat (not the cache):** a frame is not always the same whatever was drawn before it — at 1:46–1:51 the single-pass
+  render drew a crowd as outline-only "ghost" figures the block render (one place per page) did not, and in s04 every 3rd frame
+  (10 Hz crowd sample) differed by where the render started (place start vs mid-way). A re-rendered block can therefore differ
+  slightly from the frames it replaces even with unchanged data. `fx-seek-check.mjs` cannot see it on city places (its first
+  snapshot is taken before the city loads: black). Owner of the fix: the crowd engine (`crowd-instanced.js` / `crowd-sim.js`).
