@@ -99,7 +99,7 @@ const items = [
   { id: "bag1", kit: { id: "bag", variant: "duffel", params: { state: "empty", fill: 0 } }, at: { actor: "you", hand: "L" } },
   { id: "plank1", kit: { id: "plank", variant: "plank" }, at: { world: [-0.85, 0, -1.85, 0] } },
   { id: "hammer1", kit: { id: "hammer", variant: "claw" }, at: { actor: "you", mount: "belt_r" } },
-  { id: "chain1", kit: { id: "cutters_lock", variant: "chain" }, at: { actor: "you", mount: "belt_l" } },
+  { id: "chain1", kit: { id: "cutters_lock", variant: "chain", params: { length: 0.5 } }, at: { actor: "you", mount: "belt_l" } },
   { id: "lantern1", kit: { id: "camp_cook", variant: "lantern" }, at: { place: "table1", slot: 2 } },
   { id: "spoon1", kit: { id: "cutlery", variant: "spoon" }, at: { place: "table1", slot: 0 } },
   { id: "bottle1", kit: { id: "bottle", variant: "water", params: { state: "closed", level: 0.75 } }, at: { place: "table1", slot: 1 } },
@@ -222,16 +222,20 @@ const actors = {
         { t: "clip", act: "take", item: "can2", hand: "R", from: { world: [-1.45, 0, -0.75, 0] } },
         { t: 15.85, act: "put", item: "can2", hand: "R", to: { place: "table1", slot: 1 } },
 
-        // Row 52: plank + hammer + nails
+        // Row 52: plank + hammer + nails (no overlapping R-hand items; hold_board with both hands, then hammer)
         { t: 17.0, act: "take", item: "plank1", hand: "R", from: { world: [-0.85, 0, -1.85, 0] } },
+        { t: 18.85, act: "put", item: "plank1", hand: "R", to: { world: [-0.85, 0, -1.85, 0] } },
+        { t: 18.88, act: "draw", item: "hammer1", hand: "R", from: { mount: "belt_r" } },
+        { t: 21.4, act: "stow", item: "hammer1", hand: "R", to: { mount: "belt_r" } },
+        { t: 21.6, act: "take", item: "plank1", hand: "R", from: { world: [-0.85, 0, -1.85, 0] } },
         { t: 22.1, act: "grip2", item: "plank1", hand: "L", anchor: "grip_l", until: 22.85 },
         { t: 22.85, act: "put", item: "plank1", hand: "R", to: { world: [-0.85, 0, -1.85, 0] } },
-        { t: 18.7, act: "draw", item: "hammer1", hand: "R", from: { mount: "belt_r" } },
+        { t: 22.88, act: "draw", item: "hammer1", hand: "R", from: { mount: "belt_r" } },
         { t: 25.4, act: "stow", item: "hammer1", hand: "R", to: { mount: "belt_r" } },
 
-        // Row 53: chain on door handles
-        { t: 31.0, act: "draw", item: "chain1", hand: "R", from: { mount: "belt_l" } },
-        { t: "clip", act: "put", item: "chain1", hand: "R", to: { world: [6.48, 0.96, 0.0, Math.PI / 2], rest: false } },
+        // Row 53: chain on door handles (hangs naturally while carried, drapes down from handle when put)
+        { t: 31.0, act: "draw", item: "chain1", hand: "R", from: { mount: "belt_l" }, hang: true },
+        { t: "clip", act: "put", item: "chain1", hand: "R", to: { world: [6.48, 0.96, 0.0, Math.PI / 2], rot: [Math.PI / 2, 0, 0], rest: false } },
 
         // Row 54: lantern + can2 + spoon1 + bottle1
         { t: 37.4, act: "take", item: "lantern1", hand: "L", from: { place: "table1", slot: 2 } },
@@ -320,7 +324,7 @@ const stage = {
     { actor: "you", t0: 66.5, t1: 68.8, text: "Northbank third floor. Two days of rations left." },
   ],
   fx: [
-    { kind: "fire", at: [2.0, 0.92, 0.95], t: 38.7, until: 50.0, size: 0.22 },
+    { kind: "fire", at: [2.35, 0.91, 1.05], t: 38.7, until: 50.0, w: 0.04, h: 0.08, rate: 10, core: false, embers: false, smoke: false, light: false },
   ],
   camera: {
     fov: 42,

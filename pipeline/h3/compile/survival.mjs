@@ -679,20 +679,20 @@ export function compileSurvival({
       return Math.max(m, s.t0 + 0.25, s.arrive != null ? s.arrive + 0.1 : 0);
     }, 0);
 
-    const walkDur = Math.max(0.5, d / 1.5);
+    const walkDur = Math.max(0.5, d / 1.37);
     let tWalk0, tArr;
     if (tLineA - prevEnd >= walkDur + 0.08) {
       tWalk0 = r3(Math.max(prevEnd, tLineA - walkDur));
       tArr = r3(tLineA);
     } else {
       tWalk0 = r3(Math.max(prevEnd, tLineA));
-      const fastDur = Math.max(0.45, d / 2.4);
-      tArr = r3(Math.min(Math.max(tWalk0 + 0.45, tLineB - 0.5), tWalk0 + fastDur));
+      const avail = Math.max(0.45, tLineB - tWalk0 - 0.5);
+      tArr = r3(tWalk0 + Math.min(walkDur, Math.max(avail, d / 2.2)));
     }
-    const paceClip = d / Math.max(0.4, tArr - tWalk0) > 2.6 ? "jog" : "walk";
+    const paceClip = d / Math.max(0.4, tArr - tWalk0) > 1.85 ? "jog" : "walk";
     const wasSeated = (mot.segs || []).some((s) => s.t0 < tWalk0 && /^(sit_chair|keep_watch_sit|bound_sit)$/.test(s.clip || ""));
-    pushUniqueSeg(mot.segs, { t0: tWalk0, clip: paceClip, to: [r3(spotPos[0]), r3(spotPos[1])], arrive: tArr, fade: wasSeated ? 0.42 : 0.30 });
-    pushUniqueSeg(mot.segs, { t0: tArr, clip: preferSit ? "sit_chair" : "idle_alert", yaw: r3(spotYaw), fade: preferSit ? 0.45 : 0.30 });
+    pushUniqueSeg(mot.segs, { t0: tWalk0, clip: paceClip, to: [r3(spotPos[0]), r3(spotPos[1])], arrive: tArr, fade: wasSeated ? 0.45 : 0.32 });
+    pushUniqueSeg(mot.segs, { t0: tArr, clip: preferSit ? "sit_chair" : "idle_alert", yaw: r3(spotYaw), fade: preferSit ? 0.45 : 0.32 });
     if (typeof at?.set === "function") at.set(actorId, [r3(spotPos[0]), r3(spotPos[1])]);
     return { tStart: tArr, arrived: true };
   };
@@ -1087,6 +1087,7 @@ export function compileSurvival({
       else world.prefabs.push(tipSpec);
       stats.tipped++;
     } else if (clipName === "chain_handles" && mainItem && targetOpening) {
+      mainItem.kit.params = { length: 0.5, hang: true, ...(mainItem.kit.params || {}) };
       ensureHeldByActor(subj.id, mainItem, "R", Math.max(0, tStart - 0.1));
       const cPos = [
         r3(targetOpening.pos[0] + targetOpening.inDir[0] * 0.11),
@@ -1094,7 +1095,7 @@ export function compileSurvival({
         r3(targetOpening.pos[2] + targetOpening.inDir[1] * 0.11),
         r3(targetOpening.rotY ?? 0),
       ];
-      pushActorItemEv(subj.id, { t: "clip", act: "put", item: mainItem.id, hand: "R", to: { world: cPos, rest: false } });
+      pushActorItemEv(subj.id, { t: "clip", act: "put", item: mainItem.id, hand: "R", to: { world: cPos, rot: [Math.PI / 2, 0, 0], rest: false } });
       itemState.set(mainItem.id, { mode: "world", world: cPos });
     } else if (clipName === "drink_share" && mainItem && partner) {
       ensureHeldByActor(subj.id, mainItem, "R", tStart);
@@ -1124,13 +1125,15 @@ export function compileSurvival({
         at: [r3(ap[0] + Math.sin(fyaw) * 0.31), 1.02, r3(ap[1] + Math.cos(fyaw) * 0.31)],
         t: tFire,
         until: r3(Math.min(D, tFire + meta.fxDur)),
-        w: 0.14,
-        h: 0.18,
-        grow: 0.1,
-        die: 0.3,
+        w: 0.04,
+        h: 0.08,
+        rate: 10,
+        grow: 0.08,
+        die: 0.25,
+        core: false,
         smoke: false,
         embers: false,
-        light: true,
+        light: false,
       });
       releaseItemToRest(subj.id, mainItem, "L", tEnd);
     } else if ((clipName === "light_match" || clipName === "light_lighter") && mainItem) {
@@ -1150,13 +1153,15 @@ export function compileSurvival({
         at: [r3(ap[0] + Math.sin(fyaw) * 0.31), 1.18, r3(ap[1] + Math.cos(fyaw) * 0.31)],
         t: tFire,
         until: r3(Math.min(D, tFire + meta.fxDur)),
-        w: 0.08,
-        h: 0.12,
-        grow: 0.06,
-        die: 0.25,
+        w: 0.035,
+        h: 0.06,
+        rate: 10,
+        grow: 0.05,
+        die: 0.2,
+        core: false,
         smoke: false,
         embers: false,
-        light: true,
+        light: false,
       });
       releaseItemToRest(subj.id, mainItem, "R", tEnd);
     } else if (clipName === "bedroll_lay" && mainItem) {

@@ -110,16 +110,21 @@ function hammerArmForWrist(bodyPose, wristWorld, faceDir, shaftHint, pole = [-0.
 // ===================================================================================================================
 
 // 1. hold_board: two hands press a horizontal plank against an opening at chest height
+// Hand R basis: X=(0,0,-1), Y=(0,1,0) up, Z=(+1,0,0) across toward Hand L (+0.52 m = grip_l)
+const HOLD_BOARD_HAND_Q = new THREE.Quaternion().setFromRotationMatrix(
+  new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0))
+);
 const HOLD_BOARD_BODY = (dx = 0, dz = 0, look = 0) =>
   body([dx, 0.85, -0.02 + dz], [0.06, 0, 0], [0.06, 0, 0], [0.06, 0, 0], [-0.08, look, 0]);
 const holdBoardKey = (dy = 0, dz = 0, look = 0) => {
   const b = HOLD_BOARD_BODY(0, dz * 0.3, look);
+  const rArm = armAt(b, "R", [-0.26, 1.18 + dy, 0.44 + dz], [-0.65, -0.7, -0.2]);
   return {
     ...b,
-    ...armAt(b, "L", [0.24, 1.18 + dy, 0.44 + dz], [0.65, -0.7, -0.2]),
-    ...armAt(b, "R", [-0.24, 1.18 + dy, 0.44 + dz], [-0.65, -0.7, -0.2]),
+    ...armAt(b, "L", [0.26, 1.18 + dy, 0.44 + dz], [0.65, -0.7, -0.2]),
+    ...rArm,
     wristL: [0.35, 0.25, -0.3],
-    wristR: [0.35, -0.25, 0.3],
+    wristR: wristFor(b, "R", rArm, HOLD_BOARD_HAND_Q),
   };
 };
 const HOLD_BOARD = holdBoardKey(0, 0, 0);

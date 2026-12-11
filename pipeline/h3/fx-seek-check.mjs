@@ -32,7 +32,7 @@ const outDir = path.join(epDir, "snapshots", "_seek");
 fs.rmSync(outDir, { recursive: true, force: true });
 ensureDir(outDir);
 console.log(`[H3 FX SEEK] frames at ${at} (the first and last must match)`);
-const r = spawnSync("npx", ["--yes", HF_SNAP, "snapshot", ".", "--at", at, "--output", "../snapshots/_seek", "--no-end", "--describe", "false", "--browser-gpu"], { cwd: videoDir, shell: true, stdio: "pipe", encoding: "utf8" });
+const r = spawnSync("npx", ["--yes", HF_SNAP, "snapshot", ".", "--at", at, "--output", "../snapshots/_seek", "--no-end", "--describe", "false", "--browser-gpu", "--timeout", "30000"], { cwd: videoDir, shell: true, stdio: "pipe", encoding: "utf8" });
 if (r.status !== 0) {
   console.error(r.stdout?.slice(-2000), r.stderr?.slice(-2000));
   process.exit(r.status || 1);
