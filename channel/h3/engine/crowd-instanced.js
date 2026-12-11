@@ -2,6 +2,7 @@ import * as THREE from "../vendor/three.module.js";
 import { applyPoseState } from "./rig.js";
 import { createFigure3 } from "./rig3.js";
 import { crowdPatchVertex, crowdInstRegister } from "./crowd-registry.js";
+import { createInstancedContactShadow } from "./contact-shadow.js";
 
 /**
  * Crowd members drawn with the REAL rig3 D figure, instanced (owner 2026-12-11: "tại sao zombie đám đông không dùng
@@ -260,6 +261,8 @@ export function createInstancedCrowd({ scene, kind, max, shared }) {
     return { fig, root, baseScale, nB, data, tex, skels, rigid, body, tintS, tintT, tintScale, meshes, faces, n: 0 };
   });
 
+  // the members' contact shadows: the same look as a full figure's (contact-shadow.js), one instanced quad each
+  const contact = createInstancedContactShadow(scene, max);
   const _inv = new THREE.Matrix4(), _a = new THREE.Matrix4(), _k = new THREE.Matrix4(), _bm = new THREE.Matrix4();
   const _c = new THREE.Color();
   const POSE = {
@@ -272,6 +275,7 @@ export function createInstancedCrowd({ scene, kind, max, shared }) {
     variantCount: variants.length,
     baseScale: (vi) => variants[vi].baseScale,
     begin() {
+      contact.begin();
       for (const V of variants) { V.n = 0; for (const f of V.faces) f.n = 0; }
     },
     /**
@@ -312,6 +316,7 @@ export function createInstancedCrowd({ scene, kind, max, shared }) {
         _k.multiplyMatrices(_inv, mesh.matrixWorld);
         _k.toArray(V.data, rowOff + b * 16);
       }
+      contact.add(V.fig, rootM, Math.hypot(rootM.elements[0], rootM.elements[1], rootM.elements[2]));
       rootM.toArray(V.body.mat.array, j * 16);
       V.body.row.array[j] = j;
       V.body.char.array[j * 2] = charAmt;
@@ -331,6 +336,7 @@ export function createInstancedCrowd({ scene, kind, max, shared }) {
       return true;
     },
     end() {
+      contact.end();
       for (const V of variants) {
         for (const im of V.meshes) {
           const face = V.faces.find((f) => f.im === im);
@@ -343,5 +349,6 @@ export function createInstancedCrowd({ scene, kind, max, shared }) {
       }
     },
     meshes: () => variants.flatMap((V) => V.meshes),
+    contactMesh: contact.mesh,
   };
 }

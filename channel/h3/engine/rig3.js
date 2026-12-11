@@ -3,6 +3,7 @@ import { createGear } from "./rig.js";
 import { APOSE, skinGeometry, skinAssetGeometry, garmentHems } from "./skinmesh.js";
 import { rigAsset, rigAssetMeshes, HAND_SHAPE_ASSETS, CLAW_SHAPE_ASSETS } from "./assets.js";
 import { buildHair3, buildVeil3 } from "./hair3.js";
+import { createContactShadow } from "./contact-shadow.js";
 
 /**
  * Rig v3 — THE H3 figure (variant D, owner 2026-12-10: the old rig v2 figure and the look-test variants A / B / C were
@@ -633,22 +634,6 @@ function makeShoe(V, mat) {
   return m;
 }
 
-function softShadowTexture() {
-  return cached(FACES, "soft_shadow", () => {
-    const c = document.createElement("canvas");
-    c.width = 128;
-    c.height = 128;
-    const ctx = c.getContext("2d");
-    const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
-    g.addColorStop(0, "rgba(8,14,16,0.42)");
-    g.addColorStop(0.55, "rgba(8,14,16,0.16)");
-    g.addColorStop(1, "rgba(8,14,16,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 128, 128);
-    return new THREE.CanvasTexture(c);
-  });
-}
-
 // ---------------------------------------------------------------------------
 // Variant D parts: soft lit material, drawn face with brows + mouth shapes, the dead's head,
 // fists / fingered claws, cap, hood, backpack
@@ -1174,12 +1159,10 @@ export function createFigure3(cfg, shared) {
   };
 
   const root = new THREE.Group();
-  const shadow = new THREE.Mesh(
-    cached(GEO, "soft_shadow", () => new THREE.CircleGeometry(0.36, 24)),
-    new THREE.MeshBasicMaterial({ map: softShadowTexture(), transparent: true, depthWrite: false })
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.008;
+  // the contact shadow (contact-shadow.js, owner 2026-12-11: the old round blob disc read as a cheap ring): soft
+  // darkening shaped by the feet / body near the ground; its figure is filled in once the joints exist (below)
+  const shadowFig = {};
+  const shadow = createContactShadow(shadowFig);
   root.add(shadow);
 
   // skeleton
@@ -1717,6 +1700,11 @@ export function createFigure3(cfg, shared) {
 
   const REF_TOP = 1.834; // rig v2: head centre 1.64 + outlined radius
   root.scale.setScalar((height * REF_TOP) / (Y_HEAD + R * (V.hull || 1) + stance.position.y));
+  const shoeZ = (V.shoe || [0, 0, 0.108])[2];
+  Object.assign(shadowFig, {
+    root, pelvis, upperChest, head, shoulderL, elbowL, handL, shoulderR, elbowR, handR,
+    hipL, kneeL, ankleL, hipR, kneeR, ankleR, footSpan: [shoeZ * 0.46 - shoeZ, shoeZ * 0.46 + shoeZ],
+  });
 
   return {
     root, shadow, pelvis, lowerSpine, upperChest, torso: upperChest, chestAnchor, neck, head, faceMat, isZombie,
