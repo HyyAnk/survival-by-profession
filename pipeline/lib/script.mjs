@@ -1,5 +1,6 @@
 // Parser for <ID>-N_script_final.md (v5, e.g. H2-E001-1) and older E###_script_final.md (format: Drive 00_README.md).
 import YAML from "yaml";
+import { scoreV7, usesV7 } from "./score-v7.mjs";
 
 // a line that narrates single blows / attackers in order (fight blow-by-blow check)
 const BLOW = /\b(the (first|second|third|fourth|fifth|sixth|last)\b|kick|elbow|sweep|punch|knee|palm|jab|uppercut|heel|strike)/i;
@@ -578,7 +579,10 @@ export function parseScript(md) {
       if (!hasScore) warnings.push(`${oneVideo ? "Part 10" : "Ep. 2"} has no > SCORECARD section`);
       const S = front.scores || {};
       // a special episode without `scores` shows its SCORECARD lines as text, no stamp, no axes (README 2026-11-19)
-      if (!(special && !front.scores)) for (const k of ["trapped", "breakout", "together", "index", "label"]) if (S[k] == null) warnings.push(`scores.${k} missing in the frontmatter`);
+      // scoring v7 (owner 2026-12-11, lib/score-v7.mjs): expected (Job Profiles) + score_ledger → the proved axes / index / label
+      if (usesV7(front)) warnings.push(...scoreV7(front, nar, { scoreSegment: SCORE }).warnings);
+      else if (!(special && !front.scores)) for (const k of ["trapped", "breakout", "together", "index", "label"]) if (S[k] == null) warnings.push(`scores.${k} missing in the frontmatter`);
+      if (!usesV7(front) && /^H3$/i.test(String(rawBuild || "")) && front.scores) warnings.push("scores has no expected block / score_ledger — H3 scripts use scoring v7 (Writing Rules v6.8 A6)");
       if (!nar.length || !/(^|\s)file closed\.?$/i.test(nar[nar.length - 1].text)) warnings.push(`The story does not end with "The <job> file closed."`);
       for (const k of ["question", "answer", "open_question"]) if (!front.mystery?.[k]) warnings.push(`mystery.${k} missing (Ep. 2 needs question, answer and open_question)`);
     }

@@ -168,7 +168,7 @@ if (Y) {
 const notes = `# ${EP} upload notes
 
 **Length:** ${fmt(tl.duration)} · voice ${tl.voice}
-**Scores:** ${!f.scores ? "none (Ep. 1 ends on the open case file)" : f.scores.trapped != null ? `TRAPPED ${f.scores.trapped} · BREAKOUT ${f.scores.breakout} · TOGETHER ${f.scores.together}` : `ALONE ${f.scores.alone} · IN A GROUP ${f.scores.in_a_group} · LONG RUN ${f.scores.long_run}`}${f.scores ? ` → ${f.scores.label} ${f.scores.index}/${f.scores.profile != null || f.scores.index > 10 ? 100 : 10}` : ""}
+**Scores:** ${!f.scores ? "none (Ep. 1 ends on the open case file)" : f.scores.trapped != null ? `TRAPPED ${f.scores.trapped} · BREAKOUT ${f.scores.breakout} · TOGETHER ${f.scores.together}` : `ALONE ${f.scores.alone} · IN A GROUP ${f.scores.in_a_group} · LONG RUN ${f.scores.long_run}`}${f.scores ? ` → ${f.scores.label} ${f.scores.index}/${f.scores.profile != null || f.scores.index > 10 ? 100 : 10}` : ""}${f.scores?.expected ? ` (expected ${f.scores.expected.label} ${f.scores.expected.index}/100)` : ""}
 **Thumbnails:** renders/thumbnails/${EP}_thumb_A/B/C….jpg (use YouTube "Test & compare" with up to three of them)
 
 ## Title (pick one; ≤ 100 chars, keyword first)

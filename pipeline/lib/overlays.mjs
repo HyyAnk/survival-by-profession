@@ -132,6 +132,13 @@ export const SEGMENT_CSS = `
 .score .cells { display: flex; gap: 10px; }
 .score .cell { flex: 1; height: 54px; border: 4px solid ${PALETTE.ink}; background: transparent; position: relative; overflow: hidden; }
 .score .cell .fill { position: absolute; inset: 0; background: ${PALETTE.ink}; }
+/* scoring v7 (owner 2026-12-11): the expected score shows as hatched ghost cells, gained cells fill red, lost cells stay hatched */
+.score .cell .ghost { position: absolute; inset: 0; background: repeating-linear-gradient(135deg, rgba(20,20,20,0.28) 0 6px, transparent 6px 14px); }
+.score .cell .fill.up { background: ${PALETTE.red}; }
+.score .row .lab .chip { margin-left: 14px; font-size: 28px; color: ${PALETTE.red}; }
+.score .row .lab .chip.down { color: ${PALETTE.ink}; }
+.score .expd { position: absolute; left: 884px; top: 968px; font-family: "IBM Plex Mono", monospace; font-weight: 600; font-size: 32px; letter-spacing: 0.08em; color: rgba(20,20,20,0.62); white-space: nowrap; }
+.score .expd i { position: absolute; left: -6px; right: -6px; top: 52%; height: 4px; background: ${PALETTE.red}; transform-origin: left center; }
 .score .stamp { position: absolute; left: 880px; top: 790px; padding: 10px 30px; border: 10px solid ${PALETTE.red}; color: ${PALETTE.red};
   font-family: "League Gothic", sans-serif; font-size: 116px; line-height: 1; letter-spacing: 0.04em; transform-origin: center; white-space: nowrap; }
 
@@ -424,11 +431,11 @@ tl.to("#${id} .lesson", { y: 160, opacity: 0, duration: 0.3, ease: "power2.in" }
  * A special episode without scores (H2-SP01, README 2026-11-19): rows = [], stamp = null, lines = [{text, at}] — the
  * SCORECARD lines typed onto the panel as they are read, no axes, no stamp.
  */
-export function scorecard(id, { photo, caption, job, rows, stamp, lines = [], summaryLines = [], start, dur }) {
+export function scorecard(id, { photo, caption, job, rows, stamp, expected = null, lines = [], summaryLines = [], start, dur }) {
   const rowHtml = rows
     .map(
       (r, i) =>
-        `<div class="row" id="${id}-r${i}"><div class="lab"><span>${escapeHtml(r.label)}</span><span class="num">${r.score}/10</span></div><div class="cells">${Array.from({ length: 10 }, (_, k) => `<div class="cell"><div class="fill${k < r.score ? " on" : ""}"></div></div>`).join("")}</div></div>`,
+        `<div class="row" id="${id}-r${i}"><div class="lab"><span>${escapeHtml(r.label)}</span><span class="num">${r.score}/10${r.was != null && r.was !== r.score ? `<span class="chip${r.score < r.was ? " down" : ""}">${r.score > r.was ? "▲" : "▼"}${Math.abs(r.score - r.was)}</span>` : ""}</span></div><div class="cells">${Array.from({ length: 10 }, (_, k) => `<div class="cell">${r.was != null && k < r.was ? `<div class="ghost"></div>` : ""}<div class="fill${k < r.score ? " on" : ""}${r.was != null && k >= r.was && k < r.score ? " up" : ""}"></div></div>`).join("")}</div></div>`,
     )
     .join("");
   const sumBox = !lines.length && summaryLines.length
@@ -442,6 +449,7 @@ export function scorecard(id, { photo, caption, job, rows, stamp, lines = [], su
   <div class="photo"><img src="${photo}" alt=""><div class="cap">${capHtml}</div></div>
   <div class="panel"><div class="head">SURVIVAL FILE</div><div class="title"${String(job).length > 12 ? ` style="font-size:${Math.max(72, Math.round((120 * 12) / String(job).length))}px"` : ""}>${escapeHtml(job)}</div>${rowHtml}${lines.map((l, i) => `<div class="sline" id="${id}-l${i}">${escapeHtml(l.text)}</div>`).join("")}</div>
   ${sumBox}
+  ${expected ? `<div class="expd">${escapeHtml(expected.text)}<i></i></div>` : ""}
   ${stamp ? `<div class="stamp"${stamp.text.length > 12 ? ` style="font-size:${Math.round((116 * 12) / stamp.text.length)}px"` : ""}>${escapeHtml(stamp.text)}</div>` : ""}
 </div>`;
   let js = `tl.fromTo("#${id} .photo", { x: -700, rotation: -8 }, { x: 0, rotation: -2.5, duration: 0.6, ease: "power3.out" }, ${(start + 0.05).toFixed(3)});
@@ -450,6 +458,7 @@ tl.fromTo("#${id} .panel", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 
 tl.set("#${id} .fill", { scaleX: 0, transformOrigin: "left center" }, ${start.toFixed(3)});
 tl.set("#${id} .num", { opacity: 0 }, ${start.toFixed(3)});
 ${stamp ? `tl.set("#${id} .stamp", { opacity: 0 }, ${start.toFixed(3)});` : ""}
+${expected ? `tl.set("#${id} .expd", { opacity: 0 }, ${start.toFixed(3)}); tl.set("#${id} .expd i", { scaleX: 0 }, ${start.toFixed(3)});` : ""}
 ${lines.length ? `tl.set("#${id} .sline", { opacity: 0 }, ${start.toFixed(3)});` : ""}
 `;
   if (sumBox) {
@@ -473,6 +482,13 @@ tl.to("#${id}-sm${i}", { opacity: 0, duration: 0.2 }, ${outAt.toFixed(3)});
 tl.to("#${id}-r${i} .num", { opacity: 1, duration: 0.2 }, ${(r.at + 0.09 * r.score).toFixed(3)});
 `;
   });
+  // v7: "Expected: …" types in under the stamp's place, then a red line strikes it as the proved stamp slams down
+  if (expected) {
+    const strikeAt = stamp ? Math.max(expected.at + 0.4, stamp.at + 0.2) : expected.at + 0.8;
+    js += `tl.fromTo("#${id} .expd", { opacity: 0, x: 18 }, { opacity: 1, x: 0, duration: 0.3, ease: "power2.out" }, ${expected.at.toFixed(3)});
+tl.to("#${id} .expd i", { scaleX: 1, duration: 0.25, ease: "power2.out" }, ${strikeAt.toFixed(3)});
+`;
+  }
   if (stamp) js += `tl.fromTo("#${id} .stamp", { scale: 2.4, opacity: 0, rotation: -14 }, { scale: 1, opacity: 1, rotation: -8, duration: 0.22, ease: "power4.in" }, ${stamp.at.toFixed(3)});`;
   return { html, js };
 }

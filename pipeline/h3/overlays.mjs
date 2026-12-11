@@ -476,7 +476,12 @@ export function buildH3Overlays({
     const lead = lines.length && /\?$/.test(String(lines[0].text || "").trim()) ? 1 : 0;
     const label = String(sc.label || "SURVIVOR").toUpperCase();
     const stampLine = lines.find((e) => label && String(e.text || "").toUpperCase().includes(label)) || lines[lines.length - 1];
-    const stampLineStart = stampLine ? stampLine.start : start + dur - 2.2;
+    // scoring v7 (lib/score-v7.mjs): "Expected: Expendable, twenty-five. Proved: Functional, forty-eight." — the expected
+    // score types in on "Expected", the proved stamp slams on "Proved"
+    const EXP = sc.expected && sc.expected.index != null ? sc.expected : null;
+    const provedAt = EXP && lines.some((e) => /\bproved\b/i.test(String(e.text || ""))) ? atExpr(/\bproved\b/i, lines.length - 1) : null;
+    const expectedAt = EXP && lines.some((e) => /\bexpected\b/i.test(String(e.text || ""))) ? atExpr(/\bexpected\b/i, lines.length - 1) : null;
+    const stampLineStart = provedAt != null ? provedAt + 0.25 : stampLine ? stampLine.start : start + dur - 2.2;
     const firstRowAt = Math.min(...SCORE_ROWS.map(([, , re], k) => atExpr(re, k + lead)));
     const summaryLines = !textOnly
       ? lines
@@ -508,9 +513,11 @@ export function buildH3Overlays({
             rows: SCORE_ROWS.map(([lbl, key, re], k) => ({
               label: lbl,
               score: Math.round(rowVal(key) ?? 0),
+              ...(EXP && EXP[key] != null ? { was: Math.round(EXP[key]) } : {}),
               at: atExpr(re, k + lead) + 0.4,
             })),
             summaryLines,
+            ...(EXP ? { expected: { text: `EXPECTED · ${String(EXP.label || "").toUpperCase()} · ${EXP.index}/100`, at: expectedAt ?? Math.max(start + 0.5, stampLineStart - 1.6) } } : {}),
             stamp: { text: `${label} · ${scoreText(sc)}`, at: stampLineStart + 0.15 },
             start,
             dur,
