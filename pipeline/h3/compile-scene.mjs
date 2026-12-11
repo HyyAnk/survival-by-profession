@@ -1107,7 +1107,7 @@ async function compileStage(scene, idx, keepOnly = false) {
     stage.todo.push(todo);
     if (!draftFights) continue;
     // the fight generator (compile/fight.mjs): arrivals, rounds by distance, blows, falls by ballistics, camera focus
-    const g = generateFight({ L, people, zombies, you, at, tr, busy, set, D, subjectOf, findMark, gap, stage, dist, yawTo, r3, WALK, doorGap, stageNote: scene.cast?.stage || "", vehCtx: vehCompiled, crowdCtx, levels: new Map(people.filter((p) => !p.zombie).map((p) => [p.id, combatLevelOf(p.id === "you" ? front.combat : p.char?.combat, scene.day)]).filter(([, v]) => v)) }, f);
+    const g = generateFight({ L, people, zombies, you, at, tr, busy, set, D, subjectOf, findMark, gap, stage, dist, yawTo, r3, WALK, doorGap, stageNote: scene.cast?.stage || "", vehCtx: vehCompiled, crowdCtx, insideSolid, nextT0: fights[fights.indexOf(f) + 1]?.t0 ?? D, levels: new Map(people.filter((p) => !p.zombie).map((p) => [p.id, combatLevelOf(p.id === "you" ? front.combat : p.char?.combat, scene.day)]).filter(([, v]) => v)) }, f);
     for (const pz of promotedZombies) {
       if (!todo.actors.some((a) => a.id === pz.id)) {
         todo.actors.push({ id: pz.id, pos: pz.pos, zombie: true, hands: null, mark: pz.mark || null });
@@ -1120,7 +1120,7 @@ async function compileStage(scene, idx, keepOnly = false) {
     for (const [k, v] of g.focus) fightFocus.set(k, v);
     for (const [k, v] of g.face || []) fightFace.set(k, v);
     Object.assign(todo, {
-      generated: { by: "pipeline/h3/compile/fight.mjs", arrivals: g.arrivals, rounds: g.rounds, kills: g.kills, blows: g.blows, ...Object.fromEntries(["bites", "turns", "grabs", "throws", "reloads", "vehRams", "vehBoards", "crowdKills", "crowdPromotes"].filter((k) => g[k]).map((k) => [k, g[k]])), ...(g.turned?.length ? { turned: g.turned } : {}), ...(g.notes.length ? { notes: g.notes } : {}) },
+      generated: { by: "pipeline/h3/compile/fight.mjs", arrivals: g.arrivals, rounds: g.rounds, kills: g.kills, blows: g.blows, ...Object.fromEntries(["bites", "turns", "grabs", "throws", "reloads", "vehRams", "vehBoards", "crowdKills", "crowdPromotes"].filter((k) => g[k]).map((k) => [k, g[k]])), ...(g.turned?.length ? { turned: g.turned } : {}), ...(g.lof?.length ? { lof: g.lof } : {}), ...(g.pressure?.length ? { pressure: g.pressure } : {}), ...(g.notes.length ? { notes: g.notes } : {}) },
       brief: "Generated (compile/fight.mjs): look at it first and tune only what reads wrong (docs/fight-rules.md, owner H3 fight rules); keep positions at t0 / t1 continuous with the compiled scene. Set done_by when you touch it.",
     });
     for (const n of g.notes) gap(stage, { kind: "move", what: `fight ${f.t0.toFixed(1)}–${f.t1.toFixed(1)} s: ${n}`, at: stage.id });

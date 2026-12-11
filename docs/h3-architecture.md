@@ -160,7 +160,7 @@ node pipeline/run.mjs render H3-E###        # render.mjs per part (GPU lock, ≤
   that names the fix (nearer mark, the line before, a cut). What was sped up / pre-rolled → `stage.paces`, `totals.paced` and
   a report section. **Bodies**: a living person standing < 0.6 m from where one of the dead was put down (its spot when hit)
   as a later fight starts, or where a walk ends after that fight → a `move` gap (corpses are ground: tread on one only on the
-  move; the engine already bows gaits round them) — with free time before, the compiler steps them off it instead. **PROXIMITY_DEAD**: a living person idling < 2 m from loose dead ≥ 3 s outside a fight → ONE gap per person (how many, the nearest, the longest stretch); the dead the script holds (cuffed / zip-tied / chained / strapped, not "breaking free") are left out. Dialogue (`NAME: "…"` lines → speaker faces the
+  move; the engine already bows gaits round them) — with free time before, the compiler steps them off it instead. **PROXIMITY_DEAD**: a living person idling < 2 m from loose dead ≥ 3 s outside a fight → ONE gap per person (how many, the nearest, the longest stretch); the dead the script holds (cuffed / zip-tied / chained / strapped, not "breaking free") are left out. Unused dead in a vehicle scene start out on the road ahead (pressure, below), not round the stage origin beside the living (H3-E903 s03: the riders idled 0.8 m from them by the bike). Dialogue (`NAME: "…"` lines → speaker faces the
   listener, `talk` clip unless armed, `look`, a `speech` entry for the mouth pass), calm camera from the camera kit (wide on the
   first line / `[WIDE]`, over-the-shoulder on dialogue, full on the subject of a line, merged when the key repeats or a line is
   < 2.2 s), accents (`beat` + `move`) **only on `[BEAT]` lines**, `cut.room` from where the subjects stand during the shot (omitted on `vehicle` camera shots).
@@ -193,10 +193,33 @@ already knows — no new clips:
   body = a jolt). Zone only when the line says it ("in the leg", "into the chest"), else the head. Timing BY DISTANCE: a charging
   body is shot at ~5 m inside the line, never out of range (pistol 12 m, long 25 m), never after it reaches; point-blank cues
   ("a hand's width", "at your throat") fire as it lunges (`pistol_point_blank`); one shooter's rounds ≥ 0.5 s apart (long 0.75 s);
-  a standing body out of range is stirred by the shots and comes on first. A target with a living one on the line of fire is
-  skipped for one with a clear line (note if none, unless the line says "past"). Feet turn only past 0.6 rad (≈ 0.35 s a radian).
+  a standing body out of range is stirred by the shots and comes on first. A friend on the line of fire goes through the
+  **line-of-fire solver** (below). Feet turn only past 0.6 rad (≈ 0.35 s a radian).
 - **Blows** ("Rhona's baton takes the third"): an `attack` `{ t: "meet", move: "auto", from }` — the engine steps in, picks the blow
   and the hit-stop; the hand weapon becomes the cast's `melee` (baton → a black `pipe`, bat, machete, knife, sledge).
+- **Line-of-fire solver (2026-12-11)**: the line is checked AT the moment the round fires (`planT`: the same spacing / step /
+  charge-distance rules as `shoot`), not at the clause start; a friend low on the floor (sitting on it, kneeling, crouched) is under
+  a head-high round. A friend in the way is cleared in this order: (1) the **shooter steps** — side-steps of 0.9 / 1.6 / 2.4 / 3.2 m
+  across the line or 1–1.6 m forward on a diagonal, inside the set, clear of solids, elbow room, ≥ 1.3 m from the dead, the round
+  still ≤ 0.6 s after its line (≤ 1.7 m = a side-step facing the target, longer = walk there and turn: a 2.4 m strafe slid its feet);
+  (2) an **unarmed friend ducks** (`crouch` for a head shot ≥ 1.2 m in front of the muzzle) **or steps aside** 1.0–1.4 m — never an
+  armed ally (its own blows may come in any later clause) nor one held in place (pinning, sitting, riding, just bitten); (3) the round
+  goes to **another dead one the line allows** (any, or one ≤ 2.5 m from the spot the line names); (4) the round **moves inside its
+  clause** to a moment the line is clear (never past a charging body's reach). What was done → `todo.generated.lof`; only a round none
+  of these clears is a note / gap ("fires at deadN past <friend> … the friend is held in place / the set is too tight").
+- **Pressure — the dead never stand through a fight (2026-12-11, owner: the dead never wait to be hit)**: one of the dead on its feet
+  that no line sends in or kills (not held by the script — cuffed / tied …, not behind a door, not pinned / reaching through) keeps
+  coming, from the fight's start (or the end of its own last move) until the next fight of the stage (`nextT0`, whose lines may bring
+  it in) or the stage end. **On a road** (a living one rides a moving vehicle in the fight): each one gets its own pass time spread
+  over the moving part of the fight; it is put out on the road ahead, drifting (`z_wander`) along the shoulder toward the traffic
+  from the stage start, stirs (½ s `z_idle`, head up) and charges (`z_chase`) out of the shoulder, swipes (`z_claw_swipe`) at the
+  vehicle as it passes ~1.4 m off its flank (the swipe steps 0.26 m in) (sides alternate), then chases after it — falling behind ("still chasing at the end"),
+  or pounding (`z_bang`) on its back where it has stopped. **On foot**: it closes in on the nearest living one in a slow spiral
+  (up to half a circle — circling for an opening, never straight onto a fighter it cannot reach) at the zombie paces its way needs
+  (wander 20 % · limp 72 % · chase 160 %, never a run), inside the set and clear of solids and the other living, and ends ~2.3 m off
+  (still coming; no PROXIMITY_DEAD after the fight). The engine bows its gait round bodies on the floor. What each one does →
+  `todo.generated.pressure`; only one with no room to keep coming is a note ("stands through the fight … hold it off frame / behind a
+  door, or give it a line"). Not yet: being shoved back by a blow to a neighbour, or held off frame / behind a door until its turn.
 - **Camera**: per line, who acts + who they kill + every dead body on the move then (`frame.on`, `follow: "pan"`); a `[BEAT]`
   inside a fight frames the pair at medium instead of a push-in on one.
 - **Held door** (compile-scene.mjs crowd step): when a `[FIGHT]` sends the foreground dead through the door the crowd is behind,
