@@ -32,7 +32,7 @@ const scoreText = (s) => {
       .filter((v) => typeof v === "number" && Number.isFinite(v));
     if (vals.length) idx = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
   }
-  return `${idx ?? "?"}/${s.profile != null || (idx != null && idx > 10) ? 100 : 10}`;
+  return `${idx ?? "?"}/${s.profile != null || s.expected != null || (idx != null && idx > 10) ? 100 : 10}`;
 };
 
 function placeFile(src, dst) {
@@ -546,6 +546,12 @@ export function buildH3Overlays({
       }
       addSfx(pick("file-closed-slam", "stamp-real", "stamp"), stampLineStart + 0.3, 1.3);
       addSfx(pick("hit-cinematic", "impact-low"), stampLineStart + 0.33, 0.3);
+      // scoring v7: the EXPECTED line types in, then a marker strikes it as the proved stamp lands (same times as scorecard())
+      if (EXP) {
+        const expAt = expectedAt ?? Math.max(start + 0.5, stampLineStart - 1.6);
+        addSfx(pick("typewriter-burst", "typing"), expAt + 0.05, 0.35, 0.6);
+        addSfx(pick("marker-strike-paper", "pen-scrawl", "pen-scratch-paper"), Math.max(expAt + 0.4, stampLineStart + 0.35), 0.45, 0.8);
+      }
     }
     needsOverlayCss = true;
   }

@@ -184,7 +184,7 @@ function plateImg(id) {
   return place(src, `assets/img/h2/${id}.jpg`);
 }
 // Survival index: 0–10 until E026, 0–100 since the profile scale (scores.profile + story_adj, E027+; E018 v06).
-const scoreText = (s) => `${s.index ?? "?"}/${s.profile != null || s.index > 10 ? 100 : 10}`;
+const scoreText = (s) => `${s.index ?? "?"}/${s.profile != null || s.expected != null || s.index > 10 ? 100 : 10}`;
 const H2_CSS = `
 .h2shot .h2cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
 .h2shot .h2plate { position: absolute; left: -7.5px; top: 0; width: 1935px; height: 1080px; }

@@ -10,7 +10,7 @@ export function seriesOf(ep) {
   return s && s.prev ? s : null;
 }
 
-const scoreText = (s) => `${s.index ?? "?"}/${s.profile != null || s.index > 10 ? 100 : 10}`; // = build.mjs scoreText
+const scoreText = (s) => `${s.index ?? "?"}/${s.profile != null || s.expected != null || s.index > 10 ? 100 : 10}`; // = build.mjs scoreText
 
 const pickExisting = (dir, cands) => {
   for (const c of cands) {

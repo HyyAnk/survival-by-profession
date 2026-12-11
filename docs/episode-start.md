@@ -49,7 +49,7 @@ Stop and report at any STOP.
    for the lines that need a different delivery than their tags give: hooks and cliffhangers (land them,
    extra air after), dread/whisper beats (lower cfg = slower), sudden alarm/twist (exaggeration 0.85–0.9),
    relief beats ("Glass, not teeth."), grief (0.4–0.5, slower), quoted dialogue (who speaks, how — **owner 2026-11-28**: rapid multi-speaker exchanges MUST use distinct character voices via `direction.json` `"voices"` + `"parts"` with reference clips from `channel/voice_samples/`, and trim repetitive `"he said / she said / X said"` tags while syncing each character's `say` mouth animation), the
-   scorecard numbers, and `say` for anything Chatterbox may misread (abbreviations, numbers, names).
+   scorecard numbers (scoring v7 also reads "Expected: <Label>, <n>. Proved: <Label>, <n>.": keep the two sentences in one line, numbers in words), and `say` for anything Chatterbox may misread (abbreviations, numbers, names).
    Base = 0.7 / 0.35 (the owner's pick, clip D); tags shift it (DANGER +0.1, TWIST/RESCUE +0.15, PAUSE −0.2…).
    Typically 40–60 of ~190 lines get an entry; the rest follow the tags.
    Never write "…" before a short tail in `say` ("…on the quay... Your hotel's.") — Chatterbox loops the tail ("Your hotel's.
