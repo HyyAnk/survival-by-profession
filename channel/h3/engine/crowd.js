@@ -586,6 +586,23 @@ export function evalCrowdPose(ev, m, t) {
   return { pelvisY, pelvisRot, spineRot: lowSpineRot, upChestRot, headRot, hipL, kneeL, hipR, kneeR, shL, elL, shR, elR };
 }
 
+// a member that changes gait (walk → run, shamble → chase, stops, starts banging a door) blends from the pose of the
+// state before over POSE_BLEND s instead of snapping in one frame (crowd-sim bakes prevState + stateAge; seek-safe).
+// Falls and deaths keep their own transition from the upright pose.
+const POSE_BLEND = 0.3;
+const lerpArr = (a, b, w) => (Array.isArray(a) ? a.map((v, k) => v + (b[k] - v) * w) : a + (b - a) * w);
+export function crowdPose(ev, m, t) {
+  const pose = evalCrowdPose(ev, m, t);
+  const age = ev.stateAge;
+  if (age == null || age >= POSE_BLEND || ev.prevState == null || ev.prevState === ev.state) return pose;
+  const noBlend = (s) => s === CS_DEAD || s === CS_FALL || s === CS_BURN;
+  if (noBlend(ev.state) || noBlend(ev.prevState)) return pose;
+  const from = evalCrowdPose({ ...ev, state: ev.prevState }, m, t);
+  const w = smooth(age / POSE_BLEND);
+  for (const k of Object.keys(pose)) pose[k] = lerpArr(from[k], pose[k], w);
+  return pose;
+}
+
 /**
  * Create the Crowd Renderer bound to `crowdSim`.
  * Opt-in: only called when `scene.crowds` has >= 1 entry.
@@ -810,7 +827,7 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
         else if (!m.living && slotZ < maxNearZ) poolItem = nearZombiePool[slotZ++];
         if (!poolItem) continue;
 
-        const pose = evalCrowdPose(ev, m, t);
+        const pose = crowdPose(ev, m, t);
         const { fig, charMats, baseScale } = poolItem;
         nearSet.add(idx);
 
@@ -871,7 +888,7 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
       const inst = m.living ? instL : instZ;
       if (inst && dCam <= midDist) {
         const vi = Math.floor(m.seed * 997) % inst.variantCount;
-        const pose = evalCrowdPose(ev, m, t);
+        const pose = crowdPose(ev, m, t);
         const yaw = ev.state === CS_DEAD || ev.state === CS_FALL ? ev.fallYaw : ev.yaw;
         const crushY = ev.state === CS_DEAD && ev.fallKind === "crush" ? Math.max(0.16, 1 - 0.84 * Math.min(1, ev.killAge / 0.16)) : 1;
         const crushXZ = 1 + (1 - crushY) * 0.24;
@@ -888,7 +905,7 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
         if (inst.add(vi, M_inst, pose, expr, m.shirt, m.trousers, ev.charAmt || 0, ev.emberAmt || 0)) continue;
       }
 
-      const pose = evalCrowdPose(ev, m, t);
+      const pose = crowdPose(ev, m, t);
       const yaw = ev.state === CS_DEAD || ev.state === CS_FALL ? ev.fallYaw : ev.yaw;
       const sc = m.height;
       const crushY = ev.state === CS_DEAD && ev.fallKind === "crush" ? Math.max(0.16, 1 - 0.84 * Math.min(1, ev.killAge / 0.16)) : 1;

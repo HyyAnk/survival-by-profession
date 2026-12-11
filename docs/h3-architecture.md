@@ -38,7 +38,7 @@ channel/h3/
     clips/          The clip library: gait.js (foot-space gaits baked to keys), human.js, zombie.js, watercraft.js, index.js
     index.js        High-level mountH3Scene() entrypoint
     city.js         City loader (W7): a city layout → ground + City Kit models per tile at 3 LODs, massing, colliders, anchors, fog (docs/world-loader.md)
-    crowd-sim.js    Crowd simulator (opt-in scene.crowds): deterministic 10 Hz bake, anti-overlap + tangential slip, door push/break, fireAreas flee/burn
+    crowd-sim.js    Crowd simulator (opt-in scene.crowds): deterministic 10 Hz bake (velocity + KIN limits, steering, spline read), door push/break, fireAreas flee/burn
     crowd.js        Crowd renderer: LOD0 pooled rig3 near camera + the real rig3 figure INSTANCED to midDist (crowd-instanced.js) + LOD1 capsules beyond, per-instance charring shader
     items.js        Item loader (W7): City Kit v2 items → makeItem / holdItem (grip into the fist) / itemLight (docs/world-loader.md)
     sky.js          Sky & weather (opt-in world.sky): hour → sun / moon / sky light, painted dome, rain / snow / splashes, wet / snowy ground, lit windows ("Sky & weather" below)
@@ -1616,6 +1616,52 @@ Extends `crowd-sim.js`, `crowd.js`, `compile-scene.mjs`, and `validate.mjs` so D
 - **Instanced real figures (2026-12-11, owner: "tại sao zombie đám đông không dùng các variant model của zombie bình thường"):** `crowd-instanced.js` draws every crowd member between the LOD0 pool and `midDist` (crowd spec, default 40 m; 0 = off) with the REAL rig3 D figure: 3 look variants per kind (`CROWD_VARIANTS` dead: hoodie / shirt / jacket + messy_zombie hair; living: shirt crop / shirt bob / jacket), one hidden driver figure each; every part (skinned body + garments, rigid head / hair / hands, hull) is one InstancedMesh; per frame the driver is posed with the member's `evalCrowdPose` and its joint matrices go to a float texture row that the vertex shader skins from (shadow depth too). Per instance: root transform (height, crush), shirt / trouser colour (marker-coloured materials), face expression (one face mesh per `CROWD_EXPRS`), char / embers. Left out: bend-fold morphs. Cost: 300 dead ≈ the same snapshot time as the capsules (12 → 13 s for 6 frames); `fx-seek-check` on `_h3_crowd_test` PASS. LOD1 capsules (past midDist) use rig3's surface, the dead's face texture with glowing eyes, an ink hull and zInk forearms. The compiler's dead crowds ask `maxNear: 16`.
 - **No body through a closed wall (owner 2026-12-11: "các zombie tuyệt đối không được xuyên thấu qua các vùng tường kín"):** `crowd-sim.js` treats every `wall_box` as solid unless it says `collider: false` (compiled sets carry no collider field — before, their walls let crowds through); a wall keeps a body off its FACE by radius + reach (`WALL_REACH_DEAD` 0.36 m: head and arms lean forward; `WALL_REACH_LIVING` 0.14 m), only by the radius past its end so door jambs stay passable; a step that crosses a wall's mid-plane in one tick goes back; spawns avoid the band; a body that falls turns to the nearest way that does not lay it across a wall. Check: 0 of 7k sampled positions too close on `_h3_crowd_test` + `s02_gym_doors` (222 before). Override passes (ink normals in `renderer.js`, soft-particle depth in `fx-scene.js`, hero mask in `hero.js`) draw the instanced crowd through `crowd-registry.js` (`crowdInstHide` / `crowdInstDraw`, a skinning copy of the override material) — without it they drew every member in the driver's rest pose, the faint outlined "wire figures" seen through walls.
 - **Full-Actor Handoff (`handoffs`)**: `handoffs: [{ actor, at, member?, near?, guideDur? }]` hides the promoted crowd member (`visible: false` at `t >= at` across LOD0/LOD1 and collision separation) while the matching full `rig3` actor (`showAt: at`, palette/transform via `crowdSim.handoffPose(actorId)`) takes over to run existing `bite` / `turn` clips (`turn.js` / `bite.js`). Probe: `node pipeline/h3/motion-crowd-living.mjs` → `episodes/_h3_crowd_living_test/`.
+
+## Crowd motion: smooth, orderly, real pace (2026-12-11)
+
+Owner on the H3-E903 test render: "Các đoạn đám đông mô phỏng đang có cảm giác giật và lộn xộn hơi bị nhanh quá so với
+môi trường thực tế." Causes and the fix, all in `crowd-sim.js` (bake) + `crowd.js` (pose); the bake stays 10 Hz:
+- **Velocity with body limits (`KIN`)**: every member on its feet has a velocity that changes no faster than a body can
+  (living walk 1.4 m/s² up / 2.4 down, run 3.0 / 3.6; the dead 1.9 / 2.6; a dead body still drifting 0.7) and a facing
+  that turns at most `turn` rad/s toward a calmed heading (an EMA of the velocity; the slower a body goes the slower it
+  turns: a jostle in a jam is a side-step, not a spin). A body brakes into its stop (not at a flow waypoint it walks past).
+  Velocity after a tick = what the body really did (the solver may have held it back).
+- **Steering, not shoving (`steerVel`)**: from a snapshot of the tick (order-free) each member queues behind the one in its
+  way (matches its forward speed, keeps ~0.5 m; `queue` 1.0 living … 0.55 the dead, who press on), side-steps early to
+  the side with room (`sidePref` when centred), turns away from a coming collision (time to closest approach under
+  `look` s), and keeps a little personal space. The separation / wall / door solver is unchanged and is only the
+  last-resort constraint now (overlap ≤ 10 % standing holds).
+- **Smooth path**: after the bake a 5-tap binomial pass smooths x / z / yaw of every body on its feet (`SMOOTH_STATES`,
+  no handoff window, flat ground), keeping a point only when it is no deeper in a wall / box / closed door and no closer
+  to a standing neighbour than 90 % of two radii; `evalMember` reads those ticks as a Catmull-Rom spline (`crOk` flags:
+  falls, throws and handoff snaps read straight). Yaw is spline-read on the unwrapped angle.
+- **Feet on the ground**: the gait phase of a moving tick (`MOVE_STATES`) = distance really travelled / `crowdStride`
+  (`CROWD_STRIDE`: metres per gait cycle at height 1 from the pose's leg swing — walk 1.3, chase 1.75, run 2.1, shamble
+  1.0, squeeze 1.25; each body ±6 % `strideK`, so a file of runners never steps in lockstep). Before, the legs ran at speed / 1.12–1.28: a panic run cycled ~1.9× too fast (the "hurried" look)
+  and a member held by the crowd kept running on the spot. The gait shown follows the real speed with hysteresis (a slow
+  runner in a jam walks, a stopped one stands / cowers / squeezes), a locomotion state is kept ≥ `DWELL` 0.35 s, and
+  `crowd.js crowdPose` blends from the state before over 0.3 s (`prevState`, `stateAge` from the bake) — no one-frame pops.
+- **Real pace by state**: the dead with a chase pace (`z_chase`; an old `z_run` / `run` = the chase, the dead have no run)
+  do not all charge at once. A member far from its target (> `noticeR`, default 18 m) shambles toward it (z_shamble);
+  once it notices (target within `noticeR`, a shot / blast within 25 m, a stirred dead within 3 m) it keeps drifting at
+  z_wander for its reaction time — 0.2–1.5 s by distance, +0.35 s out of sight, ± its own `react` — then lurches into the
+  chase over ~1 s. Individual speed spread: the dead 0.80–1.12, the living 0.88–1.10. The living panic after their own
+  delay (`alarm`: shot 0.15–1.0 s, blast 0.1–0.7 s, scripted `panicAt` / `panic: true` 0–0.6 s, a dead within
+  `panicRadius` 0.15–0.6 s, contagion 0.3–0.9 s) and run at their own pace (`panicK`: 200–252 % of the walk, was 252 %
+  for all) reached over ~1 s. The spec still wins: `speed` (crowd or member) is the exact speed; `pace` is the top pace;
+  `stir: false` = the old instant charge (still limited by `KIN`).
+- **Hero-set dressing is solid to the crowd too**: a `dressing` prefab's `colliders: [{ p, s }]` (a shelf unit) joins the
+  crowd's solids (H3-E903 s04: civilians walked through the dock shelf). Parked vehicle bodies are the vehicle-collide pass.
+- **Seek-identical**: `bakeTick` snaps a time that lands on a tick, so a render block that starts mid-way (t = start +
+  n/30, another float) reads the same tick — the 1-in-3-frame offset in H3-E903 s04 (2:29–2:31) was the state read from
+  the tick before at k ≈ 1.
+- **Measure**: `node pipeline/h3/crowd-check.mjs <stageDir> [--json out]` — accel / jerk, direction change and yaw step
+  per frame, foot slide, pace % of the walk per state, onset spread (when each member first reaches 70 % of its top
+  speed), overlap, seek. Before → after (p95): E903 s04 accel 124 → 2.8 m/s², turn 157° → 7.0°/frame, yaw step 20.3° →
+  3.1°, foot slide mean 2.26 → 0.02 m/s, seek 2 → 0 member-frames; `_h3_crowd_test` turn 8.3° → 3.1°, foot slide
+  0.88 → 0.02, the door horde onset 0.07 s for all → 0.67–1.37 s; `_h3_crowd_living_test` accel 26.6 → 3.1, yaw step
+  33.9° → 4.5°, panic run 254 % → 201 % median. Door break in `_h3_crowd_test` 3.8 s → 5.1 s (the horde arrives later); commuters
+  through the door in `_h3_crowd_living_test`'s 14 s 45 → 33 (an orderly queue, panic person by person).
 
 ## Crowd Mound Climbing (`scene.crowds[].mound`, 2026-12-10)
 

@@ -28,6 +28,52 @@ const WALL_REACH_LIVING = 0.14;
 const CELL_SIZE = 0.85;
 const ZOMBIE_PACES = new Set(["z_wander", "z_shamble", "z_chase", "z_run", "wander", "shamble", "chase", "run"]);
 
+// ── Smooth, orderly, real-pace crowds (owner 2026-12-11 on the H3-E903 test render: "giật và lộn xộn hơi bị nhanh quá so
+// với môi trường thực tế") — docs/h3-architecture.md "Crowd motion: smooth, orderly, real pace".
+// Every member on its feet has a VELOCITY that changes no faster than a body can (KIN: accel / brake m/s², turn rad/s of
+// the facing), steers round the others before it touches them (predictive + queue behind the one ahead + an early
+// side-step), and its legs are driven by the distance it really travels (CROWD_STRIDE = metres per gait cycle at height 1,
+// matched to evalCrowdPose's leg swing). The separation / wall solver stays only as the last-resort constraint.
+const KIN = {
+  livingWalk: { acc: 1.4, brake: 2.4, turn: 3.6, look: 1.4, queue: 1.0, side: 0.55, pred: 0.9, sep: 0.7 },
+  livingRun: { acc: 3.0, brake: 3.6, turn: 3.8, look: 1.0, queue: 0.85, side: 0.7, pred: 1.0, sep: 0.9 },
+  dead: { acc: 1.9, brake: 2.6, turn: 3.2, look: 0.7, queue: 0.55, side: 0.45, pred: 0.6, sep: 0.8 },
+  deadSlow: { acc: 0.7, brake: 1.4, turn: 1.8, look: 0.6, queue: 0.7, side: 0.35, pred: 0.5, sep: 0.6 },
+};
+/** metres per gait cycle (two steps) at height 1, from the pose's leg swing (crowd.js evalCrowdPose: hip amplitude) */
+const DWELL = 0.35;
+// locomotion-like states a member keeps at least DWELL s (no pose flicker between them)
+const DWELL_STATES = new Set([0, 1, 2, 3, 4, 11, 12, 13, 14]); // idle shamble chase bang flee walk panic_run cower squeeze
+// states whose baked path is smoothed and read as a spline (a body on its feet, not falling / burning / on a mound)
+const SMOOTH_STATES = DWELL_STATES;
+// states whose legs are driven by the distance travelled
+const MOVE_STATES = new Set([1, 2, 4, 11, 12, 14]); // shamble chase flee walk panic_run squeeze
+export const CROWD_STRIDE = { walk: 1.3, chase: 1.75, run: 2.1, shamble: 1.0, squeeze: 1.25 };
+/** the stride one member covers per gait cycle in a state */
+export function crowdStride(m, state) {
+  // each body its own stride (±6 %): a file of runners never steps in lockstep
+  const h = (m.height || 1) * (m.strideK || 1);
+  if (state === CS_WALK) return CROWD_STRIDE.walk * h;
+  if (state === CS_SQUEEZE) return CROWD_STRIDE.squeeze * h;
+  if (state === CS_PANIC_RUN || (state === CS_FLEE && m.living)) return CROWD_STRIDE.run * h;
+  if (state === CS_CHASE) return CROWD_STRIDE.chase * h;
+  return CROWD_STRIDE.shamble * h;
+}
+/** a second, independent number in 0..1 from a member's seed (no extra rnd() draw: spawn points stay where they were) */
+const seedHash = (s, k) => {
+  const v = Math.sin(s * 12.9898 + k * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
+/** the baked tick of time t; a time that lands on a tick (t = f/30 on a 10 Hz bake) snaps to it, so a render block
+ *  that starts mid-way (t = start + n/30, a different float) reads the very same tick (seek-identical) */
+function bakeTick(t, duration, frames) {
+  let fu = clamp(t, 0, duration) * CROWD_SIM_HZ;
+  const fr = Math.round(fu);
+  if (Math.abs(fu - fr) < 1e-6 * Math.max(1, fr)) fu = fr;
+  const f0 = Math.min(frames - 1, Math.floor(fu));
+  return { f0, f1: Math.min(frames - 1, f0 + 1), k: Math.max(0, fu - f0) };
+}
+
 // State codes packed into Uint8Array per frame
 export const CS_IDLE = 0;
 export const CS_SHAMBLE = 1;
@@ -162,7 +208,8 @@ function speedForPace(pace, height = 1, living = false) {
     return paceSpeed("walk") * k * height;
   }
   if (pace === "z_shamble" || pace === "shamble") return 0.62 * height;
-  if (pace === "z_run" || pace === "run") return 2.85 * height;
+  // the dead have NO run (owner 2026-12-09, pace.js): an old `z_run` / `run` is their chase lurch (160 %)
+  if (pace === "z_run" || pace === "run") return paceSpeed("z_chase") * k * height;
   if (pace === "z_wander" || pace === "wander") return paceSpeed("z_wander") * k * height;
   if (pace === "z_chase" || pace === "chase") return paceSpeed("z_chase") * k * height;
   return paceSpeed("z_chase") * k * height;
@@ -222,6 +269,13 @@ function extractObstacles(world) {
         maxX: sp.pos[0] + w * 0.5,
         minZ: sp.pos[2] - d * 0.5,
         maxZ: sp.pos[2] + d * 0.5,
+      });
+    } else if (sp.type === "dressing" && Array.isArray(sp.colliders) && sp.colliders.length) {
+      // a hero-set dressing's solid parts (a shelf unit: prefabs-dressing.js `colliders: [{ p, s }]`, world metres) —
+      // the crowd keeps out of them like the actors do (H3-E903 s04: civilians walked through the dock shelf)
+      sp.colliders.forEach((c, k) => {
+        if (!Array.isArray(c?.p) || !Array.isArray(c?.s) || (c.p[1] ?? 0) - (c.s[1] ?? 0) / 2 > 1.7) return;
+        solids.push({ id: `${sp.id}:c${k}`, minX: c.p[0] - c.s[0] / 2, maxX: c.p[0] + c.s[0] / 2, minZ: c.p[2] - c.s[2] / 2, maxZ: c.p[2] + c.s[2] / 2 });
       });
     } else if (sp.type === "kit_item" && sp.collider === "solid" && Array.isArray(sp.pos)) {
       const sx = Array.isArray(sp.size) ? sp.size[0] : 0.7;
@@ -353,15 +407,24 @@ function generateMembers(crowd, idxOffset, solids, rnd) {
     const height = ov.height ?? (0.94 + rnd() * 0.12);
     const mPace = ov.pace || pace;
     const baseSpeed = ov.speed ?? crowd.speed ?? speedForPace(mPace, height, isLiving);
+    const seed = rnd();
+    const sidePref = rnd() < 0.5 ? 1 : -1;
+    // each body its own pace (the same draw as before, a wider spread): the living 0.88–1.10, the dead 0.80–1.12
+    const spreadU = rnd();
     return {
       idx: idxOffset + i,
       localIdx: i,
       crowdId: crowd.id,
       living: isLiving,
-      seed: rnd(),
-      sidePref: rnd() < 0.5 ? 1 : -1,
+      seed,
+      sidePref,
       height,
-      speed: baseSpeed * (0.9 + rnd() * 0.2),
+      speed: baseSpeed * (isLiving ? 0.88 + spreadU * 0.22 : 0.8 + spreadU * 0.32),
+      // how quick this body reacts (0 = at once, 1 = slow) and how hard it runs in a panic (jog 200 % .. near sprint 252 %)
+      react: seedHash(seed, 1),
+      explicitSpeed: ov.speed != null || crowd.speed != null,
+      panicK: 0.8 + 0.2 * seedHash(seed, 2),
+      strideK: 0.94 + 0.12 * seedHash(seed, 3),
       pace: mPace,
       shirt: ov.shirt || shirts[Math.floor(rnd() * shirts.length)],
       trousers: ov.trousers || trousers[Math.floor(rnd() * trousers.length)],
@@ -914,6 +977,8 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
   const phaseArr = new Float32Array(frames * N);
   const fallStartArr = new Float32Array(frames * N);
   fallStartArr.fill(-1);
+  const stateT0Arr = new Float32Array(frames * N);
+  const prevStateArr = new Uint8Array(frames * N);
 
   // Per-door pressure timeline (frames)
   const doorIds = [...doors.keys()];
@@ -938,7 +1003,9 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
     prevZ: m.z0,
     desiredStep: 0,
     wpIdx: 0,
-    panicked: m.panicAt != null && m.panicAt <= 0,
+    // a crowd in panic from the start still reacts person by person (alarm: 0–0.6 s by `react`)
+    panicked: false,
+    panicPend: m.panicAt != null && m.panicAt <= 0 ? 0.6 * m.react : null,
     fleeUntil: -1,
     fleeDir: [0, 0],
     burnAt: null,
@@ -949,6 +1016,19 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
     fallYaw: m.yaw0 ?? 0,
     throwVel: null,
     throwT0: 0,
+    // smooth / orderly / real pace (KIN, CROWD_STRIDE): velocity, when the dead noticed + react, a living panic
+    // still to come (reaction delay), the gait kept (hysteresis), when the state began and the one before
+    vx: 0,
+    vz: 0,
+    hx: 0,
+    hz: 0,
+    stirAt: null,
+    stirCue: null,
+    gaitFast: false,
+    stateT0: 0,
+    prevState: CS_IDLE,
+    lastState: CS_IDLE,
+    gaitMove: false,
   }));
 
   const grid = new Map();
@@ -957,8 +1037,127 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
   const shotEvents = (sceneSpec.shots || []).map((sh) => ({ t: sh.t ?? 0, actor: sh.actor || "you" }));
   const hasLivingCrowds = members.some((m) => m.living);
 
+  // a living body hears / sees the alarm at t and panics `delay` s later (never earlier than an alarm already pending)
+  const alarm = (i, at, delay) => {
+    const s = st[i];
+    if (s.panicked) return;
+    const when = at + Math.max(0, delay);
+    if (s.panicPend == null || when < s.panicPend) s.panicPend = when;
+    if (when <= t0Tick) { s.panicked = true; s.panicPend = null; }
+  };
+  let t0Tick = 0;
+  const wallSolids = solids.filter((b) => b.wall);
+  // steering snapshot (see step 2) + its grid
+  const SCELL = 1.3;
+  const sgrid = new Map();
+  const snapX = new Float32Array(N), snapZ = new Float32Array(N), snapY = new Float32Array(N);
+  const snapVX = new Float32Array(N), snapVZ = new Float32Array(N), snapOn = new Uint8Array(N);
+  const forNear = (i, fn) => {
+    const cx = Math.floor(snapX[i] / SCELL), cz = Math.floor(snapZ[i] / SCELL);
+    for (let ox = -2; ox <= 2; ox++) {
+      for (let oz = -2; oz <= 2; oz++) {
+        const list = sgrid.get(cellKey(cx + ox, cz + oz));
+        if (list) for (const j of list) if (j !== i) fn(j);
+      }
+    }
+  };
+  /** a dead body within 3 m that is already after something stirs this one too */
+  const nearStirred = (i, t) => {
+    let hit = false;
+    forNear(i, (j) => {
+      if (hit || members[j].living) return;
+      const sj = st[j];
+      if (sj.stirAt != null && t >= sj.stirAt && Math.hypot(snapX[j] - snapX[i], snapZ[j] - snapZ[i]) <= 3) hit = true;
+    });
+    return hit;
+  };
+  /** the velocity a member wants after steering round the others: queue behind the one in its way (match its pace, keep
+   *  a gap), side-step early to the side with room, turn away from a coming collision (time to closest approach under
+   *  K.look s), and keep a little personal space — before the solver ever has to shove anyone */
+  const steerVel = (i, ux, uz, vd, K) => {
+    if (vd <= 1e-3) return [0, 0];
+    const s = st[i], m = members[i];
+    let ax = 0, az = 0, cap = vd;
+    const px0 = snapX[i], pz0 = snapZ[i];
+    forNear(i, (j) => {
+      if (!snapOn[j]) return;
+      if (mounds.length && Math.abs(snapY[j] - snapY[i]) >= 0.72) return;
+      const px = snapX[j] - px0, pz = snapZ[j] - pz0;
+      const d = Math.hypot(px, pz);
+      if (d > 2.6 || d < 1e-5) return;
+      const ahead = px * ux + pz * uz, lat = px * uz - pz * ux;
+      if (ahead > 0.05 && ahead < 1.7 && Math.abs(lat) < 0.58) {
+        const fwd = Math.max(0, snapVX[j] * ux + snapVZ[j] * uz);
+        const allow = fwd + Math.max(0, ahead - 0.52) * 1.6;
+        if (allow < cap) cap = cap + (Math.max(0, allow) - cap) * K.queue;
+        const sgn = Math.abs(lat) > 0.06 ? -Math.sign(lat) : m.sidePref;
+        const w = (1 - ahead / 1.7) * (1 - Math.abs(lat) / 0.58) * K.side * vd;
+        ax += uz * sgn * w;
+        az += -ux * sgn * w;
+      }
+      const wx = s.vx - snapVX[j], wz = s.vz - snapVZ[j], w2 = wx * wx + wz * wz;
+      if (w2 > 0.04) {
+        const tau = (px * wx + pz * wz) / w2;
+        if (tau > 0 && tau < K.look) {
+          const qx = px - wx * tau, qz = pz - wz * tau, qd = Math.hypot(qx, qz);
+          if (qd < 0.72) {
+            const k = (1 - tau / K.look) * ((0.72 - qd) / 0.72) * vd * K.pred;
+            const nx = qd > 1e-3 ? -qx / qd : uz * m.sidePref, nz = qd > 1e-3 ? -qz / qd : -ux * m.sidePref;
+            ax += nx * k;
+            az += nz * k;
+          }
+        }
+      }
+      if (d < 0.6) {
+        const k = ((0.6 - d) / 0.6) * K.sep;
+        ax -= (px / d) * k;
+        az -= (pz / d) * k;
+      }
+    });
+    let dvx = ux * cap + ax, dvz = uz * cap + az;
+    const L = Math.hypot(dvx, dvz);
+    if (L > vd) { dvx *= vd / L; dvz *= vd / L; }
+    return [dvx, dvz];
+  };
+  /** move a member toward its wanted velocity no faster than a body can change it (K.acc / K.brake m/s²), facing turned
+   *  toward where it goes at K.turn rad/s (toward (fx, fz) when it hardly moves) */
+  const integrate = (s, dvx, dvz, K, fx, fz) => {
+    let ex = dvx - s.vx, ez = dvz - s.vz;
+    const el = Math.hypot(ex, ez);
+    const lim = (Math.hypot(dvx, dvz) >= Math.hypot(s.vx, s.vz) ? K.acc : K.brake) * dt;
+    if (el > lim) { ex *= lim / el; ez *= lim / el; }
+    s.vx += ex;
+    s.vz += ez;
+    s.x += s.vx * dt;
+    s.z += s.vz * dt;
+    // the facing follows a calmed heading (a jostle in a jam does not swing the body round)
+    s.hx += (s.vx - s.hx) * 0.3;
+    s.hz += (s.vz - s.hz) * 0.3;
+    const sp = Math.hypot(s.hx, s.hz);
+    const hx = sp > 0.2 ? s.hx : fx, hz = sp > 0.2 ? s.hz : fz;
+    if (Math.hypot(hx, hz) > 1e-4) {
+      // a body shuffling in a jam side-steps rather than spins: the slower it goes the slower it turns
+      const mx = K.turn * dt * clamp((sp - 0.1) / 0.8, 0.25, 1);
+      s.yaw = wrapAngle(s.yaw + clamp(wrapAngle(Math.atan2(hx, hz) - s.yaw), -mx, mx));
+    }
+  };
+  const noticeOf = (cr) => cr.noticeR ?? 18;
+
   for (let f = 0; f < frames; f++) {
     const t = f * dt;
+    t0Tick = t;
+    // loud things this tick (shots, blasts): the dead within 25 m notice them at once (crowd-sim stir)
+    const cuesNow = [];
+    for (const sh of shotEvents) {
+      if (t >= sh.t && t < sh.t + dt && actorPosFn) {
+        const sp = actorPosFn(sh.actor, t);
+        if (sp) cuesNow.push([sp.x, sp.z]);
+      }
+    }
+    for (const ex of explosions) {
+      const te = ex.t ?? 0;
+      if (t >= te && t < te + dt) cuesNow.push([ex.at[0], ex.at.length >= 3 ? ex.at[2] : ex.at[1]]);
+    }
 
     // 0) Evaluate scripted kills, explosions, collapses at this time
     for (const ex of explosions) {
@@ -1109,6 +1308,11 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
     // 1a) Living crowd panic triggers + zombie-threat flee (reuses fleeDir / fleeUntil)
     let zombieThreats = null;
     if (hasLivingCrowds) {
+      // a panic that was set off earlier lands now (each person reacts after their own delay — never all at once)
+      for (let i = 0; i < N; i++) {
+        const s = st[i];
+        if (s.panicPend != null && t >= s.panicPend) { s.panicked = true; s.panicPend = null; }
+      }
       zombieThreats = [];
       for (let i = 0; i < N; i++) {
         const m = members[i], s = st[i];
@@ -1128,7 +1332,8 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
           const sp = actorPosFn(sh.actor, t);
           if (sp) {
             for (let i = 0; i < N; i++) {
-              if (members[i].living && Math.hypot(st[i].x - sp.x, st[i].z - sp.z) <= 18) st[i].panicked = true;
+              const dS = Math.hypot(st[i].x - sp.x, st[i].z - sp.z);
+              if (members[i].living && dS <= 18) alarm(i, t, 0.15 + 0.5 * members[i].react + 0.02 * dS);
             }
           }
         }
@@ -1143,7 +1348,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
             if (!m.living || s.killAt != null) continue;
             const dx = s.x - ax, dz = s.z - az, d = Math.hypot(dx, dz);
             if (d <= 18) {
-              s.panicked = true;
+              alarm(i, t, 0.1 + 0.35 * m.react + 0.015 * d);
               if (!m.fearless && d > 0.1 && d <= 8.5) {
                 const bend = (m.seed - 0.5) * 0.5;
                 const ux = dx / d, uz = dz / d;
@@ -1158,7 +1363,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       for (let i = 0; i < N; i++) {
         const m = members[i], s = st[i];
         if (!m.living || s.killAt != null || s.burnAt != null || t < m.t0 || (m.promoteAt != null && t >= m.promoteAt)) continue;
-        if (m.panicAt != null && t >= m.panicAt) s.panicked = true;
+        if (m.panicAt != null && t >= m.panicAt) alarm(i, m.panicAt, 0.6 * m.react);
         if (m.promoteAt != null && t >= m.promoteAt - m.promoteGuideDur) continue;
         if (!m.fleeZombies || !zombieThreats.length) continue;
         let nearD = Infinity, nearZ = null;
@@ -1166,7 +1371,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
           const d = Math.hypot(s.x - zpt[0], s.z - zpt[1]);
           if (d < nearD) { nearD = d; nearZ = zpt; }
         }
-        if (nearD <= m.panicRadius) s.panicked = true;
+        if (nearD <= m.panicRadius) alarm(i, t, 0.15 + 0.45 * m.react);
         if (nearZ && nearD <= m.fleeRadius && !m.fearless) {
           const dx = s.x - nearZ[0], dz = s.z - nearZ[1], L = Math.hypot(dx, dz) || 1;
           const bend = (m.seed - 0.5) * 0.55;
@@ -1199,7 +1404,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         if (members[i].promoteAt != null && t >= members[i].promoteAt) continue;
         for (let j = 0; j < N; j++) {
           if (i === j || !members[j].living || st[j].panicked) continue;
-          if (Math.hypot(st[j].x - st[i].x, st[j].z - st[i].z) <= 2.0) st[j].panicked = true;
+          if (Math.hypot(st[j].x - st[i].x, st[j].z - st[i].z) <= 2.0) alarm(j, t, 0.3 + 0.6 * members[j].react);
         }
       }
     }
@@ -1249,6 +1454,20 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
     }
 
     // 2) Update movement / desired step for each active member
+    // (a snapshot of where everyone is and how they move at the start of the tick: steering reads it, so the order the
+    // members are stepped in changes nothing)
+    sgrid.clear();
+    for (let i = 0; i < N; i++) {
+      const s = st[i];
+      snapX[i] = s.x; snapZ[i] = s.z; snapY[i] = s.y; snapVX[i] = s.vx; snapVZ[i] = s.vz;
+      const upright = s.killAt == null && s.fallAt == null && !(members[i].promoteAt != null && t >= members[i].promoteAt) && t >= members[i].t0;
+      snapOn[i] = upright ? 1 : 0;
+      if (!upright) continue;
+      const k = cellKey(Math.floor(s.x / SCELL), Math.floor(s.z / SCELL));
+      let b = sgrid.get(k);
+      if (!b) { b = []; sgrid.set(k, b); }
+      b.push(i);
+    }
     for (let i = 0; i < N; i++) {
       const s = st[i], m = members[i];
       const mf = m.moundIdx >= 0 ? mounds[m.moundIdx] : null;
@@ -1343,12 +1562,11 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         s.state = CS_FLEE;
         s.moundRole = "none";
         applyGravity();
-        const sp = m.living ? speedForPace("panic", m.height, true) * (0.9 + m.seed * 0.18) : m.speed * 0.92;
-        const ty = Math.atan2(s.fleeDir[0], s.fleeDir[1]);
-        s.yaw = lerpAngle(s.yaw, ty, Math.min(1, dt * (m.living ? 9 : 6)));
-        s.x += s.fleeDir[0] * sp * dt;
-        s.z += s.fleeDir[1] * sp * dt;
-        s.phase += (sp / (m.living ? 1.05 : 0.85)) * dt;
+        const sp = m.living ? speedForPace("panic", m.height, true) * m.panicK : m.speed * 0.92;
+        const K = m.living ? KIN.livingRun : KIN.dead;
+        const [dvx, dvz] = steerVel(i, s.fleeDir[0], s.fleeDir[1], sp, K);
+        s.desiredStep = sp * dt;
+        integrate(s, dvx, dvz, K, s.fleeDir[0], s.fleeDir[1]);
         continue;
       }
 
@@ -1494,13 +1712,16 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       }
 
       const rawPt = resolvedPt || (mf ? [mf.ax, mf.az] : null);
+      const restK = m.living ? (s.panicked ? KIN.livingRun : KIN.livingWalk) : KIN.dead;
       if (!rawPt) {
         s.state = CS_IDLE;
+        integrate(s, 0, 0, restK, 0, 0);
         continue;
       }
       const distRaw = Math.hypot(rawPt[0] - s.x, rawPt[1] - s.z);
       if (distRaw < 0.35) {
         s.state = m.living && s.panicked ? CS_COWER : CS_IDLE;
+        integrate(s, 0, 0, restK, rawPt[0] - s.x, rawPt[1] - s.z);
         continue;
       }
 
@@ -1509,21 +1730,50 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       const dist = Math.hypot(dx, dz) || 1e-4;
       const vx = dx / dist, vz = dz / dist;
 
-      let stepSpeed;
+      let stepSpeed, K;
       if (m.living) {
         const effPace = s.panicked && (pace === "walk" || !pace) ? "panic" : pace;
-        stepSpeed = effPace !== m.pace ? speedForPace(effPace, m.height, true) * (0.92 + m.seed * 0.16) : (s.panicked ? Math.max(m.speed, speedForPace("panic", m.height, true) * (0.92 + m.seed * 0.16)) : m.speed);
-        s.state = (s.panicked || effPace === "panic" || effPace === "flee" || effPace === "sprint" || effPace === "run" || effPace === "jog") ? CS_PANIC_RUN : CS_WALK;
+        // a run pace waits for this body's own panic when one is still to come (startled: a few steps first)
+        const runPace = (effPace === "panic" || effPace === "flee" || effPace === "run") && !(s.panicPend != null && !s.panicked);
+        // a panic run: each person at their own pace (jog .. near sprint), unless the spec names a speed
+        const panicSp = speedForPace("panic", m.height, true) * m.panicK;
+        stepSpeed = m.explicitSpeed ? m.speed
+          : effPace !== m.pace ? (runPace ? panicSp : speedForPace(effPace, m.height, true) * (0.92 + m.seed * 0.16))
+          : runPace || s.panicked ? Math.max(runPace ? 0 : m.speed, panicSp) : m.speed;
+        const fast = s.panicked || runPace || effPace === "sprint" || effPace === "jog";
+        s.state = fast ? CS_PANIC_RUN : CS_WALK;
+        K = fast ? KIN.livingRun : KIN.livingWalk;
       } else {
-        stepSpeed = (pace !== m.pace ? speedForPace(pace, m.height, false) : m.speed);
-        s.state = pace === "z_shamble" || pace === "z_wander" ? CS_SHAMBLE : CS_CHASE;
+        const chasePace = pace === "z_chase" || pace === "chase" || pace === "z_run" || pace === "run";
+        stepSpeed = pace !== m.pace ? speedForPace(pace, m.height, false) * (m.speed / Math.max(1e-3, speedForPace(m.pace, m.height, false))) : m.speed;
+        K = KIN.dead;
+        if (chasePace && m.crowdSpec.stir !== false) {
+          // the dead do not all charge at once (owner 2026-12-11): until one notices (the target within noticeR, a shot /
+          // blast within 25 m, a stirred one within 3 m) it shambles toward the sound; when it notices it still drifts
+          // for its reaction time (0.2–1.5 s: further / out of sight = later), then lurches into the chase
+          if (s.stirAt == null) {
+            let cue = distRaw <= noticeOf(m.crowdSpec);
+            if (!cue) for (const c of cuesNow) if (Math.hypot(c[0] - s.x, c[1] - s.z) <= 25) { cue = true; break; }
+            if (!cue) cue = nearStirred(i, t);
+            if (cue) {
+              const los = !wallSolids.length || !segmentHitsSolid(s.x, s.z, rawPt[0], rawPt[1], wallSolids, 0.05);
+              s.stirAt = t + clamp(0.2 + 0.85 * clamp(distRaw / 16, 0, 1) + (los ? 0 : 0.35) + (m.react - 0.5) * 0.5, 0.2, 1.5);
+            }
+          }
+          if (s.stirAt == null || t < s.stirAt) {
+            const noticed = s.stirAt != null;
+            stepSpeed = speedForPace(noticed ? "z_wander" : "z_shamble", m.height, false) * (0.85 + 0.3 * m.react);
+            K = KIN.deadSlow;
+            s.state = CS_SHAMBLE;
+          } else s.state = CS_CHASE;
+        } else s.state = pace === "z_shamble" || pace === "z_wander" || pace === "shamble" || pace === "wander" ? CS_SHAMBLE : CS_CHASE;
       }
+      // brake into the spot (a body slows before it stops) — not at a waypoint it walks on past
+      const flowOn = !resTgt.pt && Array.isArray(m.crowdSpec.flow) && s.wpIdx < m.crowdSpec.flow.length - 1;
+      if (!flowOn) stepSpeed = Math.min(stepSpeed, Math.sqrt(2 * K.brake * Math.max(0, distRaw - 0.35)) + 0.05);
       s.desiredStep = stepSpeed * dt;
-      const ty = Math.atan2(vx, vz);
-      s.yaw = lerpAngle(s.yaw, ty, Math.min(1, dt * (m.living ? 9 : 7)));
-      s.x += vx * stepSpeed * dt;
-      s.z += vz * stepSpeed * dt;
-      s.phase += (stepSpeed / (s.state === CS_SHAMBLE ? 0.8 : s.state === CS_PANIC_RUN ? 1.12 : 1.28)) * dt;
+      const [dvx, dvz] = steerVel(i, vx, vz, stepSpeed, K);
+      integrate(s, dvx, dvz, K, vx, vz);
     }
 
     // 3) Iterative separation + solid/door constraint solver (6 passes prevents doorway pile-ups / overlaps)
@@ -1716,10 +1966,53 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       }
     }
 
+    // 4) velocity = what the body really did this tick (the solver may have held it back), the gait it shows read from
+    // that speed with hysteresis (a slow runner in a jam walks; a stopped one stands), and no gait flicker: a body keeps
+    // a locomotion state at least DWELL s before it changes to another one
+    for (let i = 0; i < N; i++) {
+      const s = st[i], m = members[i];
+      if (s.state === CS_DEAD || s.state === CS_FALL || s.state === CS_BURN || s.moundRole !== "none" || (m.promoteAt != null && t >= m.promoteAt)) {
+        s.vx = 0;
+        s.vz = 0;
+      } else {
+        let vx = (s.x - s.prevX) / dt, vz = (s.z - s.prevZ) / dt;
+        const vmax = Math.max(m.speed, m.living ? speedForPace("panic", m.height, true) : m.speed) * 1.15;
+        const vl = Math.hypot(vx, vz);
+        if (vl > vmax) { vx *= vmax / vl; vz *= vmax / vl; }
+        s.vx = vx;
+        s.vz = vz;
+        const sp = Math.min(vl, vmax) / (m.height || 1);
+        s.gaitMove = s.gaitMove ? sp > (m.living ? 0.08 : 0.05) : sp > (m.living ? 0.25 : 0.15);
+        if (m.living) {
+          if (s.state === CS_PANIC_RUN || s.state === CS_FLEE) {
+            s.gaitFast = s.gaitFast ? sp > 1.25 : sp > 1.7;
+            if (!s.gaitFast) s.state = s.gaitMove ? CS_WALK : s.state === CS_FLEE ? CS_WALK : CS_IDLE;
+          } else s.gaitFast = false;
+          if (s.state === CS_WALK && !s.gaitMove) s.state = s.panicked ? (nearCount[i] >= 2 ? CS_SQUEEZE : CS_COWER) : CS_IDLE;
+        } else {
+          if (s.state === CS_CHASE) {
+            s.gaitFast = s.gaitFast ? sp > 0.8 : sp > 1.15;
+            if (!s.gaitFast) s.state = CS_SHAMBLE;
+          } else s.gaitFast = false;
+          if ((s.state === CS_SHAMBLE || s.state === CS_CHASE) && !s.gaitMove) s.state = CS_IDLE;
+        }
+      }
+      if (s.state !== s.lastState) {
+        if (DWELL_STATES.has(s.state) && DWELL_STATES.has(s.lastState) && t - s.stateT0 < DWELL) s.state = s.lastState;
+        else {
+          s.prevState = s.lastState;
+          s.stateT0 = t;
+          s.lastState = s.state;
+        }
+      }
+    }
+
     // 5) Write baked sample row
     const row = f * N;
     for (let i = 0; i < N; i++) {
       const s = st[i];
+      stateT0Arr[row + i] = s.stateT0;
+      prevStateArr[row + i] = s.prevState;
       xArr[row + i] = s.x;
       yArr[row + i] = s.y;
       zArr[row + i] = s.z;
@@ -1735,6 +2028,119 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         else if (s.state === CS_CLAMBER) mf.climbCountArr[f]++;
         else if (s.state === CS_TOP_REACH) mf.topCountArr[f]++;
       }
+    }
+  }
+
+  // 6) smoothing pass over the baked path (keeps every constraint): a 5-tap binomial over x / z / yaw of a body on its feet
+  // (SMOOTH_STATES on all five ticks, no handoff window, flat ground); a smoothed point is kept only when it is no deeper
+  // in a wall / box / closed door and no closer to another standing member than the solver allows. Then the gait phase
+  // of every moving tick is re-driven by the distance really travelled along the smoothed path (no foot slide), and a
+  // flag per tick says the spline read (evalMember) may use it
+  const crOk = new Uint8Array(frames * N);
+  {
+    const W = [1, 4, 6, 4, 1];
+    const sx = Float32Array.from(xArr), sz = Float32Array.from(zArr), syaw = Float32Array.from(yawArr);
+    const okAt = (f, i) => {
+      if (f < 0 || f >= frames) return false;
+      if (!SMOOTH_STATES.has(stateArr[f * N + i])) return false;
+      const m = members[i], tt = f * dt;
+      if (tt < m.t0) return false;
+      if (m.promoteAt != null && tt >= m.promoteAt - m.promoteGuideDur - 0.25) return false;
+      if (m.moundIdx >= 0 && Math.abs(yArr[f * N + i] - mounds[m.moundIdx].baseY) > 0.02) return false;
+      return true;
+    };
+    const ok = new Uint8Array(frames * N);
+    for (let f = 0; f < frames; f++) for (let i = 0; i < N; i++) ok[f * N + i] = okAt(f, i) ? 1 : 0;
+    const doorList = [...doors.values()];
+    const deeper = (rx, rz, nx, nz, i, tt) => {
+      const reach = members[i].living ? WALL_REACH_LIVING : WALL_REACH_DEAD;
+      const a = { x: rx, z: rz }, b = { x: nx, z: nz };
+      const fix = (o) => {
+        const x0 = o.x, z0 = o.z;
+        for (const box of solids) {
+          if (box.wall) pushOffWall(o, box, AGENT_RADIUS, reach);
+          else pushOutOfBox(o, box.minX, box.maxX, box.minZ, box.maxZ, AGENT_RADIUS);
+        }
+        for (const door of doorList) {
+          const open = (door.openAt != null && tt >= door.openAt) || (door.brokenAt != null && tt >= door.brokenAt);
+          if (!open) collideWithDoor(o, door, AGENT_RADIUS + 0.03);
+        }
+        return Math.hypot(o.x - x0, o.z - z0);
+      };
+      for (const box of wallSolids) {
+        const was = wallSide(box, rx, rz), now = wallSide(box, nx, nz);
+        if (was && now && was !== now) return true;
+      }
+      return fix(b) > fix(a) + 0.005;
+    };
+    const cgrid = new Map();
+    for (let f = 2; f < frames - 2; f++) {
+      const row = f * N, tt = f * dt;
+      cgrid.clear();
+      for (let i = 0; i < N; i++) {
+        const st0 = stateArr[row + i];
+        if (st0 === CS_DEAD || st0 === CS_FALL || (members[i].promoteAt != null && tt >= members[i].promoteAt)) continue;
+        const k = cellKey(Math.floor(xArr[row + i] / 0.9), Math.floor(zArr[row + i] / 0.9));
+        let b = cgrid.get(k);
+        if (!b) { b = []; cgrid.set(k, b); }
+        b.push(i);
+      }
+      for (let i = 0; i < N; i++) {
+        let all = true;
+        for (let o = -2; o <= 2 && all; o++) if (!ok[(f + o) * N + i]) all = false;
+        if (!all) continue;
+        let ax = 0, az = 0, ay = 0;
+        const y0 = yawArr[row + i];
+        for (let o = -2; o <= 2; o++) {
+          const r2 = (f + o) * N + i;
+          ax += W[o + 2] * xArr[r2];
+          az += W[o + 2] * zArr[r2];
+          ay += W[o + 2] * wrapAngle(yawArr[r2] - y0);
+        }
+        ax /= 16; az /= 16;
+        syaw[row + i] = wrapAngle(y0 + ay / 16);
+        const rx = xArr[row + i], rz = zArr[row + i];
+        if (Math.hypot(ax - rx, az - rz) < 1e-5) continue;
+        if (deeper(rx, rz, ax, az, i, tt)) continue;
+        // no closer to a standing neighbour than 90 % of two radii (or than it already was)
+        let clash = false;
+        const cx = Math.floor(ax / 0.9), cz = Math.floor(az / 0.9);
+        for (let ox = -1; ox <= 1 && !clash; ox++) {
+          for (let oz = -1; oz <= 1 && !clash; oz++) {
+            const list = cgrid.get(cellKey(cx + ox, cz + oz));
+            if (!list) continue;
+            for (const j of list) {
+              if (j === i) continue;
+              if (mounds.length && Math.abs(yArr[row + j] - yArr[row + i]) >= 0.72) continue;
+              const jx = j < i ? sx[row + j] : xArr[row + j], jz = j < i ? sz[row + j] : zArr[row + j];
+              const dn = Math.hypot(ax - jx, az - jz);
+              if (dn < AGENT_RADIUS * 2 * 0.9 && dn < Math.hypot(rx - jx, rz - jz)) { clash = true; break; }
+            }
+          }
+        }
+        if (clash) continue;
+        sx[row + i] = ax;
+        sz[row + i] = az;
+      }
+    }
+    xArr.set(sx);
+    zArr.set(sz);
+    yawArr.set(syaw);
+    // gait phase from the distance travelled; the spline flag
+    for (let i = 0; i < N; i++) {
+      const m = members[i];
+      let ph = phaseArr[i], rawPrev = phaseArr[i];
+      for (let f = 1; f < frames; f++) {
+        const r1 = f * N + i, r0 = r1 - N;
+        const stt = stateArr[r1], raw = phaseArr[r1];
+        const step = Math.hypot(xArr[r1] - xArr[r0], zArr[r1] - zArr[r0]);
+        if (MOVE_STATES.has(stt) && step < 1.0) ph += step / crowdStride(m, stt);
+        else ph += raw - rawPrev;
+        rawPrev = raw;
+        phaseArr[r1] = ph;
+        crOk[r1] = ok[r1] && step < 0.8 ? 1 : 0;
+      }
+      crOk[i] = ok[i];
     }
   }
 
@@ -1763,20 +2169,33 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
   function evalMember(i, t) {
     const m = members[i];
     const s = st[i];
-    const tc = clamp(t, 0, duration);
-    const fu = tc * CROWD_SIM_HZ;
-    const f0 = Math.min(frames - 1, Math.floor(fu));
-    const f1 = Math.min(frames - 1, f0 + 1);
-    const k = fu - f0;
+    const { f0, f1, k } = bakeTick(t, duration, frames);
     const i0 = f0 * N + i, i1 = f1 * N + i;
 
-    const x = xArr[i0] + (xArr[i1] - xArr[i0]) * k;
+    let x, z, yaw;
+    // a body on its feet reads its path as a Catmull-Rom spline through the ticks (velocity continuous: no corner every
+    // 0.1 s); anything else (a fall, a throw, a handoff snap) reads the ticks straight
+    const fm = Math.max(0, f0 - 1), fp = Math.min(frames - 1, f1 + 1);
+    const im = fm * N + i, ip = fp * N + i;
+    if (k > 0 && crOk[im] && crOk[i0] && crOk[i1] && crOk[ip]) {
+      const k2 = k * k, k3 = k2 * k;
+      const cr = (a, b, c, d) => 0.5 * (2 * b + (c - a) * k + (2 * a - 5 * b + 4 * c - d) * k2 + (3 * b - a - 3 * c + d) * k3);
+      x = cr(xArr[im], xArr[i0], xArr[i1], xArr[ip]);
+      z = cr(zArr[im], zArr[i0], zArr[i1], zArr[ip]);
+      const y0 = yawArr[i0];
+      yaw = wrapAngle(y0 + cr(wrapAngle(yawArr[im] - y0), 0, wrapAngle(yawArr[i1] - y0), wrapAngle(yawArr[ip] - y0)));
+    } else {
+      x = xArr[i0] + (xArr[i1] - xArr[i0]) * k;
+      z = zArr[i0] + (zArr[i1] - zArr[i0]) * k;
+      yaw = lerpAngle(yawArr[i0], yawArr[i1], k);
+    }
     const y = yArr[i0] + (yArr[i1] - yArr[i0]) * k;
-    const z = zArr[i0] + (zArr[i1] - zArr[i0]) * k;
-    const yaw = lerpAngle(yawArr[i0], yawArr[i1], k);
     const slopePitch = pitchArr[i0] + (pitchArr[i1] - pitchArr[i0]) * k;
     const state = stateArr[i0];
     const phase = phaseArr[i0] + (phaseArr[i1] - phaseArr[i0]) * k;
+    // the state before this one and how long ago it changed (crowd.js blends the two poses over a moment)
+    const prevState = prevStateArr[i0];
+    const stateAge = Math.max(0, t - stateT0Arr[i0]);
 
     const burnAge = s.burnAt != null && t >= s.burnAt ? t - s.burnAt : -1;
     const killAge = s.killAt != null && t >= s.killAt ? t - s.killAt : -1;
@@ -1799,6 +2218,8 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       yaw,
       slopePitch,
       state,
+      prevState,
+      stateAge,
       phase,
       burnAge,
       killAge,
@@ -1838,11 +2259,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
     const mi = crowdMoundIdx.get(crowdId);
     if (mi == null) return null;
     const mf = mounds[mi];
-    const tc = clamp(t, 0, duration);
-    const fu = tc * CROWD_SIM_HZ;
-    const f0 = Math.min(frames - 1, Math.floor(fu));
-    const f1 = Math.min(frames - 1, f0 + 1);
-    const k = fu - f0;
+    const { f0, f1, k } = bakeTick(t, duration, frames);
     return {
       peakHeight: mf.peakArr[f0] + (mf.peakArr[f1] - mf.peakArr[f0]) * k,
       baseCount: mf.baseCountArr[f0],
@@ -1858,11 +2275,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
     const pArr = doorPress.get(doorId);
     const cArr = doorCounts.get(doorId);
     if (!door || !pArr) return null;
-    const tc = clamp(t, 0, duration);
-    const fu = tc * CROWD_SIM_HZ;
-    const f0 = Math.min(frames - 1, Math.floor(fu));
-    const f1 = Math.min(frames - 1, f0 + 1);
-    const k = fu - f0;
+    const { f0, f1, k } = bakeTick(t, duration, frames);
     const pressure = pArr[f0] + (pArr[f1] - pArr[f0]) * k;
     const count = cArr[f0];
     const broken = door.brokenAt != null && t >= door.brokenAt;
