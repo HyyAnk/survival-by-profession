@@ -37,7 +37,8 @@ import { camGate } from "./cam-gate.mjs";
 import { hash32 } from "../../channel/atlas/kit/kit.mjs";
 import { castFromLook, groupCount, VERBS, COMBAT, NEGATED, STATE_CLIPS, ZOMBIE_STATE, VEH_BOARD_RE, VEH_ALIGHT_RE, VEH_DRIVE_RE, VEH_SWERVE_RE, VEH_BRAKE_RE, VEH_REVERSE_RE, VEH_STUNT_RE } from "./compile/lexicon.mjs";
 import { detectSceneVehicles, compileSceneVehicles, isCastVehicleEntry } from "./compile/vehicles.mjs";
-import { vehicleAt, vehiclePoint } from "../../channel/h3/engine/motion-vehicle.js";
+import { vehicleAt, vehiclePoint, vehicleBox } from "../../channel/h3/engine/motion-vehicle.js";
+import { clearVehicleStage } from "./compile/vehicle-clear.mjs";
 import { compileCrowds } from "../../channel/h3/engine/crowd-sim.js";
 
 const CROWD_MAX = 12; // foreground rig3 actors kept for one group; excess dead go into scene.crowds[] (crowd-sim.js / crowd.js)
@@ -646,11 +647,52 @@ async function compileStage(scene, idx, keepOnly = false) {
     if (/\b(walks?|walking|strolls?|steps?)\b/i.test(line?.text || "")) return ["walk", "brisk"];
     return threat ? ["walk", "brisk", "jog", "sprint"] : ["walk", "brisk", "jog"];
   };
+  // a vehicle that stands still is a solid for walks (owner 2026-12-11: never through a car): a walk that would cross its
+  // body goes round its corners — the living, the dead, and anyone walking to its own door (set by compileSceneVehicles)
+  let vehWalls = [];
+  const routeAroundVehicles = (from, dest, t0, t1) => {
+    for (const v of vehWalls) {
+      const pa = vehicleAt(v, t0), pb = vehicleAt(v, t1 ?? t0 + 3);
+      if (Math.max(pa.speed || 0, pb.speed || 0) > 0.6 || Math.hypot(pa.x - pb.x, pa.z - pb.z) > 0.5) continue;
+      const B = vehicleBox(v), c = Math.cos(pa.yaw), sn = Math.sin(pa.yaw);
+      const loc = (q) => { const dx = q[0] - pa.x, dz = q[1] - pa.z; return [dx * c - dz * sn, dx * sn + dz * c]; };
+      const wld = (q) => [r3(pa.x + q[0] * c + q[1] * sn), r3(pa.z - q[0] * sn + q[1] * c)];
+      const core = { x0: -B.halfW - 0.26, x1: B.halfW + 0.26, z0: -B.back - 0.26, z1: B.halfL + 0.26 };
+      const cross = (a, b) => {
+        let u0 = 0, u1 = 1;
+        const dx = b[0] - a[0], dz = b[1] - a[1];
+        for (const [pp, qq] of [[-dx, a[0] - core.x0], [dx, core.x1 - a[0]], [-dz, a[1] - core.z0], [dz, core.z1 - a[1]]]) {
+          if (Math.abs(pp) < 1e-9) { if (qq < 0) return false; continue; }
+          const r = qq / pp;
+          if (pp < 0) { if (r > u1) return false; if (r > u0) u0 = r; } else { if (r < u0) return false; if (r < u1) u1 = r; }
+        }
+        return u1 - u0 > 1e-3;
+      };
+      const f = loc(from), d0 = loc(dest);
+      if (!cross(f, d0)) continue;
+      const m = 0.75, X = B.halfW + m, F = B.halfL + m, K = -B.back - m;
+      const C = { fl: [X, F], fr: [-X, F], bl: [X, K], br: [-X, K] };
+      const paths = [["fl"], ["fr"], ["bl"], ["br"], ["fl", "bl"], ["bl", "fl"], ["fr", "br"], ["br", "fr"], ["fl", "fr"], ["fr", "fl"], ["bl", "br"], ["br", "bl"]];
+      let best = null;
+      for (const ps of paths) {
+        const pts = [f, ...ps.map((k) => C[k]), d0];
+        let ok = true, L = 0;
+        for (let i = 0; i + 1 < pts.length; i++) { if (cross(pts[i], pts[i + 1])) { ok = false; break; } L += dist(pts[i], pts[i + 1]); }
+        if (ok && (!best || L < best.L)) best = { L, wps: ps.map((k) => wld(C[k])) };
+      }
+      if (best) return best.wps;
+    }
+    return null;
+  };
   const moveTo = (p, t0, dest, kind = "walk", tEnd = null, line = null, toOverride = null) => {
     dest = toOverride ? dest.map(r3) : clearSpot(p, dest);
     const from = at.get(p.id);
-    const wp = !toOverride && !p.zombie ? routeAroundSolids(from, dest, zoneOfPt(dest)) : null;
-    const d = wp ? dist(from, wp) + dist(wp, dest) : dist(from, dest);
+    const vwps = vehWalls.length ? routeAroundVehicles(from, dest, t0, tEnd ?? t0 + 3) : null;
+    const wp1 = !vwps && !toOverride && !p.zombie ? routeAroundSolids(from, dest, zoneOfPt(dest)) : null;
+    const wps = vwps || (wp1 ? [wp1] : []);
+    const wp = wps.length ? wps[wps.length - 1] : null;
+    const legs = [from, ...wps, dest];
+    const d = legs.reduce((acc, q, i) => (i ? acc + dist(legs[i - 1], q) : 0), 0);
     if (d < 0.25 && !toOverride) return t0;
     const segs = tr.get(p.id).segs;
     let pick;
@@ -677,10 +719,15 @@ async function compileStage(scene, idx, keepOnly = false) {
     }
     const arrive = r3(pick.arrive);
     const fadeMove = pick.name === "sprint" || pick.name === "jog" ? 0.25 : 0.35;
-    if (wp) {
-      const tMid = r3(pick.t0 + (arrive - pick.t0) * (dist(from, wp) / Math.max(0.01, d)));
-      segs.push({ t0: r3(pick.t0), clip: pick.clip, to: wp, arrive: tMid, fade: fadeMove });
-      segs.push({ t0: tMid, clip: pick.clip, to: dest.map(r3), arrive, fade: 0.2 });
+    if (wps.length) {
+      let acc = 0, tPrev = r3(pick.t0);
+      wps.forEach((w, i) => {
+        acc += dist(legs[i], w);
+        const tMid = r3(pick.t0 + (arrive - pick.t0) * (acc / Math.max(0.01, d)));
+        segs.push({ t0: tPrev, clip: pick.clip, to: w, arrive: tMid, fade: i ? 0.2 : fadeMove });
+        tPrev = tMid;
+      });
+      segs.push({ t0: tPrev, clip: pick.clip, to: toOverride || dest.map(r3), arrive, fade: 0.2 });
     } else {
       segs.push({ t0: r3(pick.t0), clip: pick.clip, to: toOverride || dest.map(r3), arrive, fade: fadeMove });
     }
@@ -728,6 +775,7 @@ async function compileStage(scene, idx, keepOnly = false) {
     stage,
     cityAnchor,
     moveToFn: moveTo,
+    onVehicles: (list) => { vehWalls = list; },
   });
   const vehMap = new Map(vehCompiled.vehicles.map((v) => [v.id, v]));
   const rideAt = (id, t) => (vehCompiled.riders.get(id) || []).find((r) => t >= r.t0 - 0.1 && t <= r.t1 + 0.1) || null;
@@ -1755,6 +1803,14 @@ async function compileStage(scene, idx, keepOnly = false) {
         if (st) avoid.push([st[0], st[1], 0.6]);
         for (const sg of a?.motion?.segs || []) if (Array.isArray(sg.to)) avoid.push([sg.to[0], sg.to[1], 0.6]);
       }
+      // (never in a vehicle's lane: its body round every place it is during the scene)
+      for (const v of vehWalls) {
+        const B = vehicleBox(v), rr = Math.hypot(B.halfW, Math.max(B.halfL, B.back) * 0.5) + 0.5;
+        for (let t = 0; t <= D; t += 0.25) {
+          const q = vehicleAt(v, t), off = Math.max(B.halfL, B.back) * 0.5;
+          for (const k of [-1, 0, 1]) avoid.push([r3(q.x + Math.sin(q.yaw) * off * k), r3(q.z + Math.cos(q.yaw) * off * k), r3(rr)]);
+        }
+      }
       const pk = placeKey(placeName).replace(/[^a-z0-9]+/gi, "_").toLowerCase();
       const siteId = entry?.site || null;
       const canon = siteId && /^H3-E0\d\d$/.test(String(ep.episode_id)) && !args["sets-local"];
@@ -1767,6 +1823,12 @@ async function compileStage(scene, idx, keepOnly = false) {
       const dr = dressStage({ world: set.world, views, avoid, file, stateFile, roomFile, seed: roomFile ? hash32(`${siteId}:rooms`) : hash32(`${siteId || ep.episode_id}:${pk}`) });
       stage.dressing = { ...dr, file: path.relative(ROOT_DIR, file).replace(/\\/g, "/") };
     }
+  }
+  // the last pass: nothing drives through anything (compile/vehicle-clear.mjs: the VEHICLE_THROUGH gate, mended in place)
+  if (scenePlay.vehicles?.length && !args["no-vehicle-clear"]) {
+    const vc = await clearVehicleStage({ scene: scenePlay, cast: { rig: "d", actors: actorsCast }, world: set.world, log: (m) => console.log(m) });
+    if (vc.before) stage.vehicle_clear = { found: vc.before, left: vc.after, fixes: vc.fixes };
+    for (const g of vc.gaps) gap(stage, g);
   }
   ensureDir(path.join(dir, "audio"));
   writeJson(path.join(dir, "world.json"), set.world);

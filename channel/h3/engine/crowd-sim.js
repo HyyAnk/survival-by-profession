@@ -1526,6 +1526,14 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       s.phase += (stepSpeed / (s.state === CS_SHAMBLE ? 0.8 : s.state === CS_PANIC_RUN ? 1.12 : 1.28)) * dt;
     }
 
+    // the vehicles' bodies this tick (the solver below keeps every standing member out of them)
+    const vehBodies = [];
+    for (const v of vehs) {
+      const vp = vehicleAt(v, t);
+      if (!vp || (vp.y || 0) > 1.2) continue;
+      const B = vehicleBox(v);
+      vehBodies.push({ x: vp.x, z: vp.z, c: Math.cos(vp.yaw), s: Math.sin(vp.yaw), hw: B.halfW, front: B.halfL, back: B.back });
+    }
     // 3) Iterative separation + solid/door constraint solver (6 passes prevents doorway pile-ups / overlaps)
     const minDist = AGENT_RADIUS * 2.0;
     const isDoorOpen = (door) => (door.openAt != null && t >= door.openAt) || (door.brokenAt != null && t >= door.brokenAt);
@@ -1657,6 +1665,20 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
             if (was && now && was !== now) { s.x = s.prevX; s.z = s.prevZ; }
             pushOffWall(s, box, AGENT_RADIUS, reach);
           } else pushOutOfBox(s, box.minX, box.maxX, box.minZ, box.maxZ, AGENT_RADIUS);
+        }
+        // a vehicle's body is a solid too (owner 2026-12-11: never through a car): out to its nearest side — a parked /
+        // slow one they crowd round and bang on; a fast one has hit them above (1b) and they are out of this solver
+        for (const vb of vehBodies) {
+          const dx = s.x - vb.x, dz = s.z - vb.z;
+          const across = dx * vb.c - dz * vb.s, along = dx * vb.s + dz * vb.c;
+          const ox = vb.hw + AGENT_RADIUS - Math.abs(across), oF = vb.front + AGENT_RADIUS - along, oB = along + vb.back + AGENT_RADIUS;
+          if (ox <= 0 || oF <= 0 || oB <= 0) continue;
+          let na = across, nl = along;
+          if (ox <= oF && ox <= oB) na = Math.sign(across || 1) * (vb.hw + AGENT_RADIUS + 0.005);
+          else if (oF < oB) nl = vb.front + AGENT_RADIUS + 0.005;
+          else nl = -vb.back - AGENT_RADIUS - 0.005;
+          s.x = vb.x + na * vb.c + nl * vb.s;
+          s.z = vb.z - na * vb.s + nl * vb.c;
         }
         if (mf && s.moundRole !== "over") {
           const loc = moundLocal(mf, s.x, s.z);
