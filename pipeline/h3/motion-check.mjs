@@ -33,7 +33,11 @@ const world = fs.existsSync(worldPath) ? readJson(worldPath) : null;
 if (args.includes("--no-piles")) scene.piles = false; // (A/B: bodies on the ground are not ground)
 const cast = readJson(path.join(epDir, "cast.json"));
 const entries = Array.isArray(cast.actors) ? cast.actors.map((a) => [a.id, a]) : Object.entries(cast.actors);
-if ((scene.vehicles || []).some((v) => v.model)) await (await imp("vehicle-geo.js")).prepareVehicles(scene, pathToFileURL(path.join(ROOT, "channel", "atlas", "kit")).href + "/"); // (wave 6)
+if ((scene.vehicles || []).some((v) => v.model)) {
+  await (await imp("vehicle-geo.js")).prepareVehicles(scene, pathToFileURL(path.join(ROOT, "channel", "atlas", "kit")).href + "/"); // (wave 6)
+  (await imp("motion-vehicle.js")).attachWatercraftEnv(scene, world);
+  (await imp("motion-aircraft.js")).attachAircraftEnv(scene, world);
+}
 const tracks = compileSceneTracks(scene, entries, (id, cfg) => dimsForRig(cfg.rig ?? cast.rig, cfg), null, world);
 if (!tracks.size) {
   console.log("[H3 MOTION CHECK] no actor with a motion track in this stage.");

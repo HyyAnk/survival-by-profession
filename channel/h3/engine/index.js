@@ -38,6 +38,13 @@ export async function mountH3Scene(canvas, { world, cast, scene, baseUrl = "./as
       if (m.ok && d.ok) worldData.city.shade = { meta: await m.json(), bytes: new Uint8Array(await d.arrayBuffer()) };
     } catch { /* no file: city-ground bakes the horizon */ }
   }
+  // the far city (city-far.js): every lot round the layout out to the horizon, staged beside it by the build; missing → none
+  if (worldData.city?.layout && !worldData.city.farData && worldData.city.far !== false) {
+    try {
+      const b = `${baseUrl}/city/${worldData.city.layout}.far`, [m, d] = await Promise.all([fetch(`${b}.json`), fetch(`${b}.bin`)]);
+      if (m.ok && d.ok) worldData.city.farData = { meta: await m.json(), bytes: new Uint8Array(await d.arrayBuffer()) };
+    } catch { /* no file: the layout alone */ }
+  }
 
   return createDirector({
     world: worldData,

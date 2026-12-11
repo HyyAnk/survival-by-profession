@@ -582,5 +582,53 @@
       "note": "",
       "done": false
     }
+  ],
+  "cruise_ship": [
+    {
+      "at": "2026-12-11T02:24:40.384Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "office_tower": [
+    {
+      "at": "2026-12-11T02:25:02.797Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "residential_tower": [
+    {
+      "at": "2026-12-11T02:25:04.649Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "apocalypse_debris": [
+    {
+      "at": "2026-12-11T02:25:06.610Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "apocalypse_infra": [
+    {
+      "at": "2026-12-11T02:25:07.471Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
+  ],
+  "apocalypse_remains": [
+    {
+      "at": "2026-12-11T02:25:08.455Z",
+      "verdict": "approved",
+      "note": "",
+      "done": false
+    }
   ]
 }

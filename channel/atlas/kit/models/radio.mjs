@@ -113,6 +113,7 @@ function walkie(k, p, { seg, worn, screen, led }) {
   k.box([0, y(0.048), -0.018], [0.017, 0.066, 0.003], worn ? 'rust' : 'metal_dark', { lod: 1 });
   k.box([0, y(0.042), -0.020], [0.017, 0.008, 0.0035], 'metal_dark', { lod: 0 });
   k.point('belt', [0, y(0.085), -0.019], [0, 0, -1]);
+  k.point('mount_belt', [0, y(0.085), -0.019], [0, -1, 0], { up: [0, 0, 1] });
 
   // Worn edge scuffs
   if (worn && k.lod === 0) {
@@ -180,6 +181,7 @@ function handset(k, p, { seg, worn, led }) {
   // Rear alligator clip on -Z
   k.box([0, y(0.035), -0.015], [0.018, 0.036, 0.004], worn ? 'rust' : 'metal_dark', { lod: 1 });
   k.box([0, y(0.058), -0.0175], [0.016, 0.016, 0.004], 'gun_metal', { lod: 0 });
+  k.point('mount_belt', [0, y(0.045), -0.016], [0, -1, 0], { up: [0, 0, 1] });
 
   if (worn && k.lod === 0) {
     k.box([-0.022, y(0.072), 0.011], [0.005, 0.007, 0.004], 'metal', { lod: 0 });
@@ -196,6 +198,8 @@ function fieldRadio(k, p, { seg, worn, screen, led }) {
   // Top carry handle grip at [0, 0, 0]
   k.grip('grip_r', [0, 0, 0], [1, 0, 0], [0, 1, 0]);
   k.point('handle', [0, 0, 0], [0, 1, 0]);
+  k.point('mount_back', [0, y(0.11), -0.052], [0, 1, 0], { up: [0, 0, 1] });
+  k.point('mount_chest', [0, y(0.11), 0.052], [0, 1, 0], { up: [0, 0, -1] });
 
   // Main upper chassis (LOD 2) + lower battery pack
   k.box([0, y(0.062), 0], [0.264, 0.124, 0.104], body, { lod: 2 });

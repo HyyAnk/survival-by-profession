@@ -33,6 +33,9 @@
  * estimates it from the tracks.
  */
 import { lensFov, shotFov, shotCamAt } from "./cutaway.js";
+import { isVehicleShot, isInteriorVehicleShot, resolveVehicleCamera, vehicleShotKind } from "./vehicle-cam.js";
+
+export { isVehicleShot, isInteriorVehicleShot, resolveVehicleCamera };
 
 const ASPECT = 16 / 9;
 const HEAD_R = 0.27; // head centre -> top of the head
@@ -60,6 +63,13 @@ export const isKitShot = (shot) => !!shot?.frame;
 export function kitSubjects(shot) {
   const f = shot?.frame;
   if (!f) return [];
+  if (f.vehicle) {
+    const out = Array.isArray(shot.subjects) ? [...shot.subjects] : [];
+    if (typeof f.lookAt === "string" && !["road", "forward", "rear", "back", "driver", "passenger", "vehicle"].includes(f.lookAt) && !out.includes(f.lookAt)) {
+      out.push(f.lookAt);
+    }
+    return out;
+  }
   if (f.ots) return [f.ots[1], f.ots[0]];
   if (f.two) return [...f.two];
   return Array.isArray(f.on) ? [...f.on] : f.on ? [f.on] : [];
@@ -113,6 +123,7 @@ const defaultLens = (f) => (f.ots ? "long" : typeof f.size === "number" ? "norma
 
 export function kitFov(shot, defaultFov) {
   if (shot.fov != null || shot.lens != null) return shotFov(shot, defaultFov);
+  if (isVehicleShot(shot)) return isInteriorVehicleShot(shot) ? 44 : 42;
   return lensFov(defaultLens(shot.frame)) ?? defaultFov;
 }
 
@@ -141,7 +152,8 @@ function cameraHeight(fr, aimY, dist) {
  * The camera of a kit shot at t: { pos, look, fov }, or null when a framed actor is not on stage.
  * `at(id, t)` -> { x, z, hx, hy, hz } | null.
  */
-export function resolveKitCamera(shot, t, at0, defaultFov = 52) {
+export function resolveKitCamera(shot, t, at0, defaultFov = 52, vehicles = null) {
+  if (isVehicleShot(shot)) return resolveVehicleCamera(shot, t, vehicles, at0, defaultFov);
   // a body standing off the stage floor (ground "follow": a bridge deck, a slope) carries its feet height `y`: the camera
   // is built as if the first subject's feet were at y = 0 (sizes, angles, `height` read from them), then lifted by it
   let yb = null;
@@ -226,17 +238,17 @@ function firstSeen(at, id, shot) {
 }
 
 /** The camera of ANY shot at t (kit or pos0 / pos1), without drift or shake. */
-export function cameraAt(shot, t, at, defaultFov = 52) {
-  if (isKitShot(shot)) return resolveKitCamera(shot, t, at, defaultFov);
+export function cameraAt(shot, t, at, defaultFov = 52, vehicles = null) {
+  if (isKitShot(shot)) return resolveKitCamera(shot, t, at, defaultFov, vehicles);
   if (!Array.isArray(shot.pos0) || !Array.isArray(shot.look0)) return null;
   return shotCamAt(shot, t, defaultFov);
 }
 
 /** Camera positions over a shot — what the cutaway fixes its hidden set over. */
-export function cameraSamples(shot, at, defaultFov = 52, n = 5) {
+export function cameraSamples(shot, at, defaultFov = 52, n = 5, vehicles = null) {
   const out = [];
   for (let i = 0; i < n; i++) {
-    const c = cameraAt(shot, lerp(shot.t0, shot.t1 - 0.01, i / (n - 1)), at, defaultFov);
+    const c = cameraAt(shot, lerp(shot.t0, shot.t1 - 0.01, i / (n - 1)), at, defaultFov, vehicles);
     if (c) out.push(c.pos);
   }
   return out;
@@ -251,8 +263,9 @@ const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
  * a close-up, a low / high angle, a push-in or pull-out, an arc, a crane, a camera travelling with the subject, a
  * long tele lens, a fast hand-placed move. Wide / full / medium, two-shots and over-the-shoulder are plain coverage.
  */
-export function shotKind(shot, at, defaultFov = 52) {
+export function shotKind(shot, at, defaultFov = 52, vehicles = null) {
   const why = [];
+  if (isVehicleShot(shot)) return vehicleShotKind(shot);
   if (!isKitShot(shot)) {
     if (!Array.isArray(shot.pos0) || !Array.isArray(shot.pos1)) return { kind: "still", why };
     const travel = dist3(shot.pos0, shot.pos1), turn = dist3(shot.look0, shot.look1);
@@ -422,7 +435,7 @@ function bodyHit(a, p, o, r = 0.3) {
  * Returns { shot, moved, clear, score, was } — `shot` is the original when it was already clear (or nothing better).
  */
 export function avoidCity(shot, at, defaultFov, blk, actors = []) {
-  if (!isKitShot(shot)) return { shot, moved: false, clear: true };
+  if (!isKitShot(shot) || isVehicleShot(shot)) return { shot, moved: false, clear: true };
   const ok = (sc) => sc.inside === 0 && sc.blocked <= 0.15;
   const s0 = cityScore(shot, at, defaultFov, blk, 6, actors);
   if (ok(s0)) return { shot, moved: false, clear: true, score: s0 };
@@ -488,7 +501,7 @@ function backView(shot, at, defaultFov, n = 5) {
 // trees: [{ id, x, z, y, r, ya, yb, rt, foot? }] in scene metres — crown centre (x, z), foot height y (foot [x, z] when the
 // crown sits off it), crown radius r between heights y + ya … y + yb (a vertical capsule), trunk radius rt below it. Shots with `trees: "keep"` are left alone. Pure (node or browser).
 // Returns { ids: Set, why: Map id → "line" | "lens" | "inside", shots: Map id → [shot indices] }.
-export function treesInView(shots, at, defaultFov = 52, trees = [], n = 7) {
+export function treesInView(shots, at, defaultFov = 52, trees = [], n = 7, vehicles = null) {
   const ids = new Set(), why = new Map(), byShot = new Map();
   if (!trees.length) return { ids, why, shots: byShot };
   const hit = (tr, kind, i) => { if (!ids.has(tr.id)) { ids.add(tr.id); why.set(tr.id, kind); } (byShot.get(tr.id) || byShot.set(tr.id, []).get(tr.id)).includes(i) || byShot.get(tr.id).push(i); };
@@ -510,7 +523,7 @@ export function treesInView(shots, at, defaultFov = 52, trees = [], n = 7) {
     const kit = isKitShot(shot), ids0 = kit ? kitSubjects(shot) : [];
     for (let s = 0; s < n; s++) {
       const t = lerp(shot.t0, shot.t1 - 0.01, n === 1 ? 0 : s / (n - 1));
-      const cam = cameraAt(shot, t, at, defaultFov); if (!cam) continue;
+      const cam = cameraAt(shot, t, at, defaultFov, vehicles); if (!cam) continue;
       const C = cam.pos, targets = [];
       for (const id of ids0) { const b = at(id, t); if (b) targets.push([b.hx, b.hy, b.hz], [b.hx, b.hy - 0.45, b.hz]); }
       if (!targets.length && cam.look) targets.push(cam.look);

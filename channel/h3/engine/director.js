@@ -60,9 +60,13 @@ import { createCuts } from "./cut.js";
 import { createDrowns } from "./drown.js";
 import { createMachines } from "./machine.js";
 import { createFreezes } from "./freeze.js";
-import { createVehicle, applyVehicle } from "./motion-vehicle.js";
+import { createVehicle, applyVehicle, IS_WATERCRAFT, IS_RAIL, attachWatercraftEnv, aircraftDownwashAt } from "./motion-vehicle.js";
 import { createBikeDecor } from "./bike-decor.js";
+import { createWatercraftFx } from "./watercraft-fx.js";
+import { createAircraftDecor, attachAircraftEnv } from "./motion-aircraft.js";
+import { createRailTracks, createRailArticulation } from "./rail.js";
 import { createPairProps } from "./props-pair.js"; // (wave 4: a stretcher / crate / beam carried by two — scene.pairProps)
+import { createTurns } from "./turn.js"; // (2026-12-10: a living figure turns on screen — clips/turn.js events)
 
 function hexOrNum(c, fallback) {
   if (c == null) return fallback;
@@ -262,8 +266,23 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   const scorchShieldTex = makeScorchShieldTexture();
 
   const textures = await loadTextureMap(world.textures || {}, textureBase);
+  const castEntries = Array.isArray(cast.actors)
+    ? cast.actors.map((a) => [a.id, a])
+    : Object.entries(cast.actors || {});
+  const hasKitPrefabs = (world.prefabs || []).some((p) => p?.type === "kit_item");
+  const hasCastItems = castEntries.some(([, cfg]) => cfg.items?.length);
+  const hasSceneItems = (sceneSpec.items || []).length > 0;
+  const hasModelVehicles = (sceneSpec.vehicles || []).some((v) => v.model);
+  let itemsApi = null;
+  let itemKit = null;
+  if (hasKitPrefabs || hasCastItems || hasSceneItems || hasModelVehicles) {
+    itemsApi = await import("./items.js");
+    itemKit = await itemsApi.loadItemKit(new URL("../../atlas/kit/", import.meta.url).href);
+  }
   const prefabCtx = createPrefabContext(scene, textures, toonGrad, colliders, excludeFromOutline);
   prefabCtx.wallCap = world.wallCap ?? null; // opt-in: ink caps on full-height walls (prefabs.js wall_box)
+  prefabCtx.itemsApi = itemsApi;
+  prefabCtx.itemKit = itemKit;
   const { built: prefabInstances, byId: prefabsById } = buildWorldPrefabs(prefabCtx, world.prefabs || []);
   // world.sky (sky.js, opt-in) makes the sun / moon and the sky light: world.lights then keeps only its lamps
   const skyLights = world.sky && world.sky.lights !== false;
@@ -272,38 +291,71 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   // World Atlas city (W7, docs/world-loader.md, opt-in): world.city = { layout, data, origin: [x, z], fog: { near, far },
   // sky, lodDist, signs } — the layout's point `origin` sits at the scene origin. Its buildings become oriented colliders.
   let city = null;
+  let cityToSceneXZ = (lx, lz) => [lx, lz];
+  let sceneToCityXZ = (sx, sz) => [sx, sz];
+  let cityYaw = 0;
   if (world.city?.data) {
     const [{ createCity, loadCityKit, applyCityAtmosphere }, { resolveDisaster }] = await Promise.all([import("./city.js"), import("./city-disaster.js")]);
     const kitBase = new URL("../../atlas/kit/", import.meta.url).href;
     const [ox, oz] = world.city.origin || [0, 0];
+    cityYaw = world.city.yaw || 0;
+    const cCos = Math.cos(cityYaw), cSin = Math.sin(cityYaw);
+    cityToSceneXZ = (lx, lz) => {
+      const dx = lx - ox, dz = lz - oz;
+      return cityYaw ? [dx * cCos + dz * cSin, -dx * cSin + dz * cCos] : [dx, dz];
+    };
+    sceneToCityXZ = (sx, sz) => (
+      cityYaw ? [ox + sx * cCos - sz * cSin, oz + sx * cSin + sz * cCos] : [ox + sx, oz + sz]
+    );
     const disasterCfg = resolveDisaster(world.city.disaster);
     city = createCity({ layout: world.city.data, kit: await loadCityKit(kitBase), toonGrad, noInk: excludeFromOutline, lodDist: world.city.lodDist, signs: world.city.signs !== false,
-      clear: (world.city.clear || []).map(([x, z, r]) => [x + ox, z + oz, r]),   // clear: [[x, z, radius]] in scene metres — street pieces left out (room to stage)
+      clear: (world.city.clear || []).map(([x, z, r]) => [...sceneToCityXZ(x, z), r]),   // clear: [[x, z, radius]] in scene metres — street pieces left out (room to stage)
+      omit: world.city.omit || null,
       // W6: the land round the scene origin is levelled (stage r0, eased out to r1) and sits at y = 0; the city rises and falls round it
       stage: { at: [ox, oz], r0: world.city.stage?.r0 ?? 60, r1: world.city.stage?.r1 ?? 160 },
       massGlow: !!world.sky && disasterCfg?.blackout !== true,   // sky.js lights the stand-ins' windows at night (suppressed under full blackout)
       terrainShade: world.city.terrainShade !== false, terrainFile: world.city.shade || null, landTrees: world.city.landTrees !== false, landRocks: world.city.landRocks !== false, waterReflect: world.city.waterReflect !== false,   // land shadows + erosion file   // land shadows at any hour + rock (owner 2026-12-10)
       look: world.city.look ?? "painted",   // the painted ground + tree crowns (owner 2026-12-10, docs/world-ground.md "Painted look"); "flat" = the old look
       disaster: world.city.disaster || null,
+      farCity: world.city.far !== false ? world.city.farData || null : null,   // the far city to the horizon (city-far.js, 2026-12-10)
+      farTraffic: world.city.farTraffic !== false,   // car lights on the far roads at night (city-far-lights.js, 2026-12-11)
       ...(world.city.horizon !== undefined ? { horizon: world.city.horizon } : {}) });
+    const cityPivot = new THREE.Group();
+    cityPivot.name = "cityPivot";
+    if (cityYaw) cityPivot.rotation.y = cityYaw;
     city.group.position.set(-ox, -city.stageY, -oz);
-    scene.add(city.group);
+    cityPivot.add(city.group);
+    scene.add(cityPivot);
     city.prepare();
     if (!world.fog) applyCityAtmosphere(scene, camera, { sky: world.city.sky ?? world.background ?? "#cfe2ec", near: world.city.fog?.near ?? 330, far: world.city.fog?.far ?? 1450 });
     else { camera.far = Math.max(camera.far, (world.fog.far ?? 36) * 1.1); camera.updateProjectionMatrix(); }
     // vehicles stand on the city ground too (motion-vehicle.js vehicleGroundSeat): a hidden `_ground` on each spec, set before
     // any track is compiled (boarding / riders / fx all read vehicleFrame). `ground: false` = the flat stage y = 0.
     for (const vs of sceneSpec.vehicles || []) {
+      if (IS_WATERCRAFT(vs) || IS_RAIL(vs)) continue; // boats float on _water; trains ride rail splines
       const g = vs.ground ?? sceneSpec.ground ?? world.city?.ground ?? "follow";
       if (g !== false) Object.defineProperty(vs, "_ground", { value: (x, z) => groundYAt(g === "under" ? "under" : "follow", x, z), configurable: true, writable: true, enumerable: false });
     }
-    for (const c of city.colliders) colliders.setObb(`city:${c.id}`, [c.center[0] - ox, (c.y0 ?? 0) - city.stageY + c.h / 2, c.center[1] - oz], [c.half[0], c.h / 2, c.half[1]], c.rot);
+    for (const c of city.colliders) {
+      const [sx, sz] = cityToSceneXZ(c.center[0], c.center[1]);
+      colliders.setObb(`city:${c.id}`, [sx, (c.y0 ?? 0) - city.stageY + c.h / 2, sz], [c.half[0], c.h / 2, c.half[1]], c.rot + cityYaw);
+    }
+  }
+
+  // World Atlas ground (docs/bridges.md step 4, opt-in): `ground: "follow"` on the scene, world.city or one actor lifts the
+  // feet onto the city surface under them every frame — a bridge's deck / sidewalk / ramp / stair (its walks), a slope, a
+  // kerb; "under" = the land / quay under a bridge (a figure below the span). Deterministic (a pure function of x, z).
+  // Default with a city: "follow" (2026-12-10); `ground: false` = the flat stage floor y = 0, as before.
+  const groundOffset = new Map();
+  // default with a city = "follow" (owner 2026-12-10: feet sank 0.13 m into the pavements); `ground: false` = the flat floor y = 0
+  const groundModeOf = (spec) => { if (!city) return null; const g = spec.ground ?? sceneSpec.ground ?? world.city?.ground ?? "follow"; return g === false ? null : g; };
+  function groundYAt(mode, x, z) {
+    const [lx, lz] = sceneToCityXZ(x, z);
+    const y = mode === "under" && city.surfaceUnder ? city.surfaceUnder(lx, lz) : city.surfaceAt(lx, lz);
+    return Number.isFinite(y) ? y - city.stageY : 0;
   }
 
   // Build actors from cast.json (supports either map or array)
-  const castEntries = Array.isArray(cast.actors)
-    ? cast.actors.map((a) => [a.id, a])
-    : Object.entries(cast.actors || {});
   // rig v3 variant D wears sculpted accessories (GLB): load them before the first figure is built
   if (castEntries.length) await preloadRigAssets(rigAssetsFor(castEntries, sceneSpec));   // every figure is D
   const figures = new Map();
@@ -344,14 +396,9 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   // City Kit items (W7, docs/world-loader.md, opt-in):
   //   - cast `items: [{ id, params, pose, hand, grip, roll, hang, aim, light, screen, twoHand, joints }]`
   //   - scene `items: [{ id, name, params, pose, attach: [{ t, mode, ... }], joints, light, screen }]`
-  let itemsApi = null;
   let sceneItems = null;
   const itemScreens = [];
-  const hasCastItems = castEntries.some(([, cfg]) => cfg.items?.length);
-  const hasSceneItems = (sceneSpec.items || []).length > 0;
   if (hasCastItems || hasSceneItems) {
-    itemsApi = await import("./items.js");
-    const itemKit = await itemsApi.loadItemKit(new URL("../../atlas/kit/", import.meta.url).href);
     for (const [id, cfg] of castEntries) {
       const fig = figures.get(id); if (!fig) continue;
       (cfg.items || []).forEach((it, idx) => {
@@ -386,12 +433,13 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   // wave 6: City Kit vehicles (`scene.vehicles[].model`) — their geometry (seats, wheel, doors) before the tracks are
   // compiled, the kit's item modules to draw them; a scene without a model vehicle loads neither
   let vehicleItems = null;
-  if ((sceneSpec.vehicles || []).some((v) => v.model)) {
+  if (hasModelVehicles) {
     const kitBase = new URL("../../atlas/kit/", import.meta.url).href;
     await (await import("./vehicle-geo.js")).prepareVehicles(sceneSpec, kitBase);
-    const api = itemsApi || (await import("./items.js"));
-    vehicleItems = { api, kit: await api.loadItemKit(kitBase) };
+    vehicleItems = { api: itemsApi, kit: itemKit };
   }
+  attachWatercraftEnv(sceneSpec, world, { colliders, city, cityToSceneXZ, sceneToCityXZ, cityYaw });
+  attachAircraftEnv(sceneSpec, world, { city, sceneToCityXZ });
   const motionTracks = compileSceneTracks(sceneSpec, castEntries, (id) => dimsFromFig(figures.get(id)), (id, t) => {
     const sp = sceneSpec.actors?.[id];
     if (sp?.path) {
@@ -413,10 +461,26 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     || (motionTracks.get(id)?.look || []).some((l) => t >= (l.t0 ?? 0) - 0.3 && t < (l.t1 ?? Infinity) + 0.3);
   // vehicles (scene.vehicles, motion-vehicle.js): simple moving things that can hit — a scene without any builds nothing
   const vehicles = (sceneSpec.vehicles || []).map((v) => createVehicle(v, vehicleItems, toonGrad));
-  for (const v of vehicles) scene.add(v.group);
+  const vehiclesById = new Map(vehicles.map((v) => [v.spec.id, v.spec]));
+  const defaultNear = camera.near;
+  for (const v of vehicles) {
+    scene.add(v.group);
+    if (v.noInk?.length) excludeFromOutline.push(...v.noInk);
+  }
   // (two-wheeler stunts: the jump ramps, tyre / scrape marks — bike-decor.js, wave 6c-2)
   const bikeDecor = createBikeDecor(sceneSpec.vehicles, excludeFromOutline);
   if (bikeDecor) scene.add(bikeDecor.group);
+  // (watercraft: Kelvin bow V-wake, stern prop wash, mooring ropes — watercraft-fx.js)
+  const watercraftFx = createWatercraftFx(sceneSpec.vehicles, excludeFromOutline);
+  if (watercraftFx) scene.add(watercraftFx.group);
+  // (aircraft / helicopter: 3D hanging rope ladders — motion-aircraft.js, wave 6f)
+  const aircraftDecor = createAircraftDecor(sceneSpec.vehicles, vehicleItems, excludeFromOutline, toonGrad);
+  if (aircraftDecor) scene.add(aircraftDecor.group);
+  // (rail / train: 3D tracks, sleepers, platforms & inter-car articulated bellows — rail.js)
+  const railTracks = createRailTracks(sceneSpec, toonGrad);
+  if (railTracks) scene.add(railTracks);
+  const railArtic = createRailArticulation(sceneSpec.vehicles, toonGrad);
+  if (railArtic) scene.add(railArtic.group);
   const castById = new Map(castEntries);
   const clipSegTracks = new Map(); // track action "clip": one small motion track per segment
   const BLINKABLE = new Set(["calm", "focused", "grim"]);
@@ -451,6 +515,8 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   const impales = await createImpales({ scene, figures, tracks: motionTracks, toonGrad });
   // electric arcs on a body (shock.js -> track.shocks): null when nobody is electrocuted
   const shocks = createShocks(scene, figures, motionTracks);
+  // turning on screen (turn.js -> clip events turn_pale / turn_dead): null when nobody turns
+  const turns = createTurns(scene, figures, motionTracks);
   // things two people carry (props-pair.js, opt-in: scene.pairProps), placed each frame from the bearers' hands — none = nothing built
   const pairProps = createPairProps(THREE, scene, sceneSpec.pairProps, motionTracks);
   // Crowd Engine (crowd-sim.js + crowd.js, opt-in: scene.crowds): LOD0 pooled rig3 + LOD1 instanced zombies, door push, mass burn
@@ -459,15 +525,16 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     const { compileCrowds } = await import("./crowd-sim.js");
     const { createCrowdRenderer } = await import("./crowd.js");
     const actorPosAt = (id, tt) => {
-      const mt = motionTracks.get(id);
-      if (mt) { const r = rootAt(mt, tt); return { x: r.x, z: r.z }; }
       const sp = sceneSpec.actors?.[id];
       if (!sp) return null;
+      if ((sp.showAt != null && tt < sp.showAt) || (sp.hideAt != null && tt >= sp.hideAt)) return null;
+      const mt = motionTracks.get(id);
+      if (mt) { const r = rootAt(mt, tt); return { x: r.x, z: r.z }; }
       if (sp.path) { const p = samplePath(sp.path, tt); return { x: p.x, z: p.z }; }
       const seg = (sp.tracks || []).find((s) => tt >= s.t0 && tt < s.t1) || sp.tracks?.[0];
       return seg?.pos ? { x: seg.pos[0], z: seg.pos[1] } : null;
     };
-    crowdSim = compileCrowds({ sceneSpec, world, actorPosFn: actorPosAt, rootOf: actorPosAt });
+    crowdSim = compileCrowds({ sceneSpec, world, actorPosFn: actorPosAt, rootOf: actorPosAt, cast });
     if (crowdSim) crowdRenderer = await createCrowdRenderer({ scene, crowdSim, cast, toonGrad, inkMat, scorchShieldTex });
   }
   // scene.fx (fx-scene.js, opt-in, docs/h3-fx-roadmap.md): fire, smoke, explosions + aftermath, burning bodies — absent = nothing built
@@ -736,7 +803,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
 
   /** An actor driven by the motion core: pose, props, hands, face — a pure function of t. */
   function applyMotion(id, spec, fig, track, res, t) {
-    if (fig.pistolGroup) {
+    if (fig.pistolGroup && !fig._itemManagedPistol) {
       const until = track.unholsterAt ?? spec.holsterUntil;
       if (until != null) setPistolHolstered(fig, t < until);
       if (fig.pistolSlide) setPistolSlideKick(fig, activeWeaponKinematics(id, t).slideKick);
@@ -823,18 +890,6 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     }
   }
 
-  // World Atlas ground (docs/bridges.md step 4, opt-in): `ground: "follow"` on the scene, world.city or one actor lifts the
-  // feet onto the city surface under them every frame — a bridge's deck / sidewalk / ramp / stair (its walks), a slope, a
-  // kerb; "under" = the land / quay under a bridge (a figure below the span). Deterministic (a pure function of x, z).
-  // Default with a city: "follow" (2026-12-10); `ground: false` = the flat stage floor y = 0, as before.
-  const groundOffset = new Map();
-  // default with a city = "follow" (owner 2026-12-10: feet sank 0.13 m into the pavements); `ground: false` = the flat floor y = 0
-  const groundModeOf = (spec) => { if (!city) return null; const g = spec.ground ?? sceneSpec.ground ?? world.city?.ground ?? "follow"; return g === false ? null : g; };
-  function groundYAt(mode, x, z) {
-    const [ox, oz] = world.city.origin || [0, 0];
-    const y = mode === "under" && city.surfaceUnder ? city.surfaceUnder(x + ox, z + oz) : city.surfaceAt(x + ox, z + oz);
-    return Number.isFinite(y) ? y - city.stageY : 0;
-  }
   function evaluateAllActors(t) {
     const actorSpecs = sceneSpec.actors || {};
     // restore each grounded figure's own height (a pass below that does not set the position leaves it as it was)
@@ -864,6 +919,9 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     // Evaluate full pose segments (now that path positions are snapshotted for tracking)
     for (const v of vehicles) applyVehicle(v, t);
     if (bikeDecor) bikeDecor.apply(t);
+    if (watercraftFx) watercraftFx.apply(t);
+    if (aircraftDecor) aircraftDecor.apply(t);
+    if (railArtic) railArtic.apply(t);
     for (const [id, spec] of Object.entries(actorSpecs)) {
       const fig = figures.get(id);
       if (!fig || !fig.root.visible) continue;
@@ -1014,7 +1072,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
           const thSpec = opts.twoHand;
           const thW = thSpec === false ? 0
             : thSpec === true ? 1
-            : (thSpec != null ? itemsApi.evalKeys(thSpec, t, 0) : (itemsApi.isAutoTwoHandItem(item, !!h.userData.aim) ? 1 : 0));
+            : (thSpec != null ? itemsApi.evalKeys(thSpec, t, 0) : (opts.stance === "carry" ? 0 : (itemsApi.isAutoTwoHandItem(item, !!h.userData.aim) ? 1 : 0)));
           if (thW <= 0.001) continue;
           if (occupiedHands.get(id)?.has(supportHand)) continue;
           if (ikSuppressed.get(id)?.has(supportHand)) continue;
@@ -1043,7 +1101,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       || sceneItems?.getActiveItemForActor(ev.actor, "muzzle")
       || (shooter?.heldItems || []).map((h) => h.userData?.item).find((it) => it?.anchor?.("muzzle"))
       || null;
-    if (shooter?.muzzleNode) {
+    if (shooter?.muzzleNode && !shooter._itemManagedPistol && (!shooter.pistolGroup || shooter.pistolGroup.visible)) {
       shooter.root.updateMatrixWorld(true);
       const baked = new THREE.Vector3();
       shooter.muzzleNode.getWorldPosition(baked);
@@ -1084,9 +1142,8 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   // moved to the nearest clear set-up (camera-kit.js avoidCity; the camera gate reports the same moves as [CAM_CITY])
   const cityCam = [];
   if (city && kitAt) {
-    const [ox, oz] = world.city.origin || [0, 0];
-    const blk = cityBlocker(city.colliders.map((c) => ({ center: [c.center[0] - ox, c.center[1] - oz], half: c.half, rot: c.rot, h: c.h, y0: (c.y0 ?? 0) - city.stageY })),
-      32, (x, z) => city.heightAt(x + ox, z + oz) - city.stageY);   // W6: the land itself blocks too (a camera under a hill, a hill between)
+    const blk = cityBlocker(city.colliders.map((c) => ({ center: cityToSceneXZ(c.center[0], c.center[1]), half: c.half, rot: c.rot + cityYaw, h: c.h, y0: (c.y0 ?? 0) - city.stageY })),
+      32, (x, z) => { const [lx, lz] = sceneToCityXZ(x, z); return city.heightAt(lx, lz) - city.stageY; });   // W6: the land itself blocks too (a camera under a hill, a hill between)
     const shots = sceneSpec.camera.shots;
     shots.forEach((cs, i) => {
       if (!isKitShot(cs) || cs.city === "keep") return;
@@ -1104,8 +1161,12 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   const cityTrees = [];
   if (city && world.city.clearTrees !== false && sceneSpec.camera?.shots?.length) {
     const [ox, oz] = world.city.origin || [0, 0], sy = city.stageY;
-    const trees = city.treesNear(ox, oz, world.city.treeReach ?? 450).map((t) => ({ ...t, x: t.x - ox, z: t.z - oz, y: t.y - sy, foot: t.foot ? [t.foot[0] - ox, t.foot[1] - oz] : null }));
-    const r = treesInView(sceneSpec.camera.shots, kitAt || (() => null), defaultFov, trees);
+    const trees = city.treesNear(ox, oz, world.city.treeReach ?? 450).map((t) => {
+      const [sx, sz] = cityToSceneXZ(t.x, t.z);
+      const foot = t.foot ? cityToSceneXZ(t.foot[0], t.foot[1]) : null;
+      return { ...t, x: sx, z: sz, y: t.y - sy, foot };
+    });
+    const r = treesInView(sceneSpec.camera.shots, kitAt || (() => null), defaultFov, trees, 7, vehiclesById);
     if (r.ids.size) {
       city.dropItems([...r.ids]);
       for (const id of r.ids) { const t = trees.find((q) => q.id === id); cityTrees.push({ tree: id, why: r.why.get(id), shots: r.shots.get(id), at: [+t.x.toFixed(1), +t.z.toFixed(1)] }); }
@@ -1116,7 +1177,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   // cutaway (cutaway.js, opt-in per camera shot: `cut`): the walls between the camera and the filmed room are hidden
   // for the whole shot. No shot with a `cut` = no cutter, nothing changes.
   const cutter = (sceneSpec.camera?.shots || []).some((cs) => cs.cut)
-    ? createCutter(world, sceneSpec.camera.shots, prefabInstances, kitAt ? (cs) => (isKitShot(cs) ? cameraSamples(cs, kitAt, defaultFov) : null) : null)
+    ? createCutter(world, sceneSpec.camera.shots, prefabInstances, kitAt ? (cs) => (isKitShot(cs) ? cameraSamples(cs, kitAt, defaultFov, 5, vehiclesById) : null) : null)
     : null;
   let lastKitCam = null;
 
@@ -1138,19 +1199,42 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     const rawK = clamp((t - activeCam.t0) / span, 0, 1);
     const k = evalCurve(activeCam.ease ?? "smoothstep", rawK);
 
-    // a kit shot (`frame`): the camera is computed from the bodies; a framed actor off stage keeps the last camera
-    const kitCam = kitAt && isKitShot(activeCam) ? (lastKitCam = resolveKitCamera(activeCam, t, kitAt, defaultFov) || lastKitCam) : null;
+    // a kit shot (`frame`): the camera is computed from the bodies (or vehicle); a framed actor off stage keeps the last camera
+    const kitCam = kitAt && isKitShot(activeCam) ? (lastKitCam = resolveKitCamera(activeCam, t, kitAt, defaultFov, vehiclesById) || lastKitCam) : null;
+
+    // Reset deterministic per-frame interior camera tweaks before applying active shot's settings
+    for (const v of vehicles) {
+      if (v.glassMeshes) for (const gm of v.glassMeshes) { gm.mesh.material.opacity = gm.baseOpacity; gm.mesh.visible = true; }
+    }
+    for (const fig of figures.values()) if (fig.head) fig.head.visible = true;
 
     const targetFov = kitCam ? kitCam.fov : shotFov(activeCam, defaultFov); // `fov`, else `lens` (cutaway.js presets), else the scene default
-    if (Math.abs(camera.fov - targetFov) > 0.01) {
+    const targetNear = kitCam?.near ?? defaultNear;
+    if (Math.abs(camera.fov - targetFov) > 0.01 || Math.abs(camera.near - targetNear) > 0.002) {
       camera.fov = targetFov;
+      camera.near = targetNear;
       camera.updateProjectionMatrix();
     }
 
     if (kitCam) {
       camera.position.set(kitCam.pos[0], kitCam.pos[1], kitCam.pos[2]);
       _ptA.set(kitCam.look[0], kitCam.look[1], kitCam.look[2]);
+      if (kitCam.up) camera.up.set(kitCam.up[0], kitCam.up[1], kitCam.up[2]);
+      else camera.up.set(0, 1, 0);
+      if (kitCam.interior) {
+        const iv = vehicles.find((v) => v.spec.id === kitCam.interior.vehicleId);
+        if (iv?.glassMeshes) {
+          for (const gm of iv.glassMeshes) {
+            gm.mesh.material.opacity = kitCam.interior.glassOpacity;
+            gm.mesh.visible = kitCam.interior.glassOpacity > 0.005;
+          }
+        }
+        if (kitCam.interior.hideActor && figures.get(kitCam.interior.hideActor)?.head) {
+          figures.get(kitCam.interior.hideActor).head.visible = false;
+        }
+      }
     } else {
+      camera.up.set(0, 1, 0);
       camera.position.set(
         lerp(activeCam.pos0[0], activeCam.pos1[0], k),
         lerp(activeCam.pos0[1], activeCam.pos1[1], k),
@@ -1188,7 +1272,9 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       ? clamp(warpStageTime(sceneSpec.time, realT), 0, sceneSpec.time.dur ?? sceneSpec.duration ?? 72.25)
       : realT;
 
+    const dwList = sceneSpec.vehicles?.length ? aircraftDownwashAt(sceneSpec.vehicles, t) : [];
     for (const inst of prefabInstances) {
+      if (inst.setDownwash) inst.setDownwash(dwList);
       inst.update?.(t, crowdSim?.doorState(inst.id, t) || null);
     }
 
@@ -1209,6 +1295,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     headSmash?.apply(t);
     impales?.apply(t);
     shocks?.apply(t);
+    turns?.apply(t);
     pairProps?.apply(t);
     if (itemsApi) for (const fig of figures.values()) itemsApi.updateHeld(fig, t);
     for (const scr of itemScreens) scr.update(t);
@@ -1239,6 +1326,12 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     crowdRenderer?.apply(t, camera.position);
     city?.setTime?.(t);   // the water's streaks / foam move with the timeline (seekable)
     city?.update(camera);   // tiles pick their level for this camera
+    if (city?.paint?.setDownwash) {
+      city.paint.setDownwash(dwList.map((dw) => {
+        const [cx, cz] = sceneToCityXZ(dw.x, dw.z);
+        return { ...dw, x: cx, z: cz };
+      }));
+    }
     city?.paint?.update(camera, t, renderer, { everyFrame: true });   // grass tufts + wind on the timeline (the mask redrawn each frame: seekable)
     if (sky) { sky.update(t, camera); composer.setFog?.(scene.fog.near, scene.fog.far); }   // after the camera: rain / snow wrap round it
     cityFx?.update(t, camera, sky?.stateAt?.(t)?.wind || null);   // ambient disaster smoke, ash/paper motes, dying beacons & cable sparks (seekable)

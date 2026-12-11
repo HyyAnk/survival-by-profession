@@ -22,7 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { hash32 } from "../../../channel/atlas/kit/kit.mjs";
 
-export const DRESSING_VERSION = 5;
+export const DRESSING_VERSION = 6;
 const NEAR_M = 9; // a near candidate is drawn when a camera sees it within this
 const LIFT = 0.012; // decal off its surface (owner: ≥ 10 mm)
 const r3 = (x) => Math.round(x * 1000) / 1000;
@@ -99,7 +99,35 @@ function roomFaces(world) {
       }
     }
   }
-  return faces;
+  // one face per room side: a side walled in pieces (a building-plan corridor: partitions + stretches between them)
+  // is ONE face, so its dressing is the same whichever rooms the scene shows
+  faces.sort((a, b) => (a.room + a.side).localeCompare(b.room + b.side) || a.s0 - b.s0);
+  const merged = [];
+  for (const F of faces) {
+    const M = merged[merged.length - 1];
+    if (M && M.room === F.room && M.side === F.side && Math.abs(M.line - F.line) < 0.05 && F.s0 - M.s1 < 0.3) {
+      M.s1 = Math.max(M.s1, F.s1);
+      M.holes.push(...F.holes);
+      M.top = Math.min(M.top, F.top);
+      M.pieces.push(F.wall);
+    } else merged.push({ ...F, holes: [...F.holes], pieces: [F.wall] });
+  }
+  for (const F of merged) F.key = `${F.room}_${F.side}_${Math.round(F.s0 * 10)}`;
+  return merged;
+}
+
+// the wall piece a point on a face stands in (a canon pool made in one scene, drawn in another: ids differ)
+function wallAt(walls, p) {
+  let best = null, bestM = -1;
+  for (const w of walls) {
+    if (p[1] < w.pos[1] - w.size[1] / 2 - 0.05 || p[1] > w.pos[1] + w.size[1] / 2 + 0.05) continue;
+    const alongX = w.size[0] >= w.size[2];
+    const [lA, tA] = alongX ? [0, 2] : [2, 0];
+    if (Math.abs(p[tA] - w.pos[tA]) > w.size[tA] / 2 + 0.03) continue;
+    const m = w.size[lA] / 2 - Math.abs(p[lA] - w.pos[lA]); // margin from the piece's ends
+    if (m > bestM) { bestM = m; best = w; }
+  }
+  return bestM >= -0.02 ? best : null;
 }
 
 // split [s0, s1] by holes and by doors standing in that wall line
@@ -397,10 +425,10 @@ export function makePool(world, { seed = 1, avoid = [] } = {}) {
   if (world.category === "police_station") policeKit(world, faces, feet, doorFeet, used, seed, add, avoid);
 
   for (const F of faces) {
-    const R = rng(hash32(`${seed}:${F.room}:${F.wall}:${F.side}`));
+    const R = rng(hash32(`${seed}:${F.key}`));
     const spans = F.spans;
     spans.forEach((S, si) => {
-      const len = S.x1 - S.x0, mid = (S.x0 + S.x1) / 2, tag = `${F.wall}_${F.side}_${si}`;
+      const len = S.x1 - S.x0, mid = (S.x0 + S.x1) / 2, tag = `${F.key}_${si}`;
       // skirting — every wall, base tier
       add({ id: `sk_${tag}`, tier: "base", room: F.room, wall: F.wall, at: onFace(F, mid, 0.05, 0), part: wallBox(F, mid, 0.05, len, 0.1, 0.022, pal.skirt) });
       // grime at the wall foot: 1–2 strips
@@ -519,7 +547,9 @@ export function makePool(world, { seed = 1, avoid = [] } = {}) {
   }
 
   // desk tops: papers, a clipboard, a radio / phone, a bottle
+  const only = world.onlyRoom && world.rooms?.[world.onlyRoom]?.box;
   for (const D of desks(prefabs)) {
+    if (only && (D.x < only[0][0] || D.x > only[1][0] || D.z < only[0][2] || D.z > only[1][2])) continue;
     const R = rng(hash32(`${seed}:${D.id}:top`));
     const c = Math.cos(D.ry), s = Math.sin(D.ry);
     const at = (lx, lz) => [r3(D.x + lx * c + lz * s), r3(D.z - lx * s + lz * c)];
@@ -530,13 +560,13 @@ export function makePool(world, { seed = 1, avoid = [] } = {}) {
       const roll = R();
       if (roll < 0.5) {
         for (let j = 0; j < 1 + Math.floor(R() * 3); j++) {
-          add({ id: `dp_${D.id}_${i}_${j}`, tier: "near", room: null, at: [x, D.top, z], top: 0.15,
+          add({ id: `dp_${D.id}_${i}_${j}`, tier: "near", room: world.onlyRoom || null, at: [x, D.top, z], top: 0.15,
             part: { k: "decal", t: "paper", v: Math.floor(R() * 4), n: "y", p: [r3(x + (R() - 0.5) * 0.06), r3(D.top + LIFT + j * 0.002), r3(z + (R() - 0.5) * 0.06)], s: [0.21, 0.297], r: r3(D.ry + (R() - 0.5) * 0.5), o: 1 } });
         }
       } else {
         const KIT = [["paperwork", "clipboard"], ["radio", "walkie"], ["phone", "phone"], ["bottle", "water"], ["paperwork", "notebook"], ["keys", "key_ring"]];
         const [item, variant] = KIT[Math.floor(R() * KIT.length)];
-        add({ id: `dk_${D.id}_${i}`, tier: "near", room: null, at: [x, D.top, z], top: 0.12,
+        add({ id: `dk_${D.id}_${i}`, tier: "near", room: world.onlyRoom || null, at: [x, D.top, z], top: 0.12,
           kit: { type: "kit_item", item, params: { variant, seed: hash32(`${seed}:${D.id}:${i}`) & 0xffff }, pos: [x, r3(D.top + 0.004), z], rotY: r3(D.ry + (R() - 0.5) * 1.2), collider: false } });
       }
     }
@@ -570,8 +600,14 @@ function signature(world) {
   return Object.entries(world.rooms || {}).map(([k, R]) => `${k}:${R.box.flat().map((v) => v.toFixed(1)).join(",")}`).sort().join("|");
 }
 
-export function loadOrMakePool(world, { file, seed, avoid }) {
-  const sig = signature(world);
+// one room of a building plan: its box and the faces it is dressed on (doors / holes included)
+function roomSig(world) {
+  const f = roomFaces(world).map((F) => `${F.side}:${F.line.toFixed(1)}:${F.s0.toFixed(1)}-${F.s1.toFixed(1)}:${F.holes.map((h) => `${Math.round(h[0] + h[1])}w${Math.round((h[1] - h[0]) * 2)}`).sort().join("/")}`); // hole centre / width to 0.5 m (float noise)
+  return `${signature(world)}#${f.join("|")}`;
+}
+
+export function loadOrMakePool(world, { file, seed, avoid, sig: sig0 = null }) {
+  const sig = sig0 || signature(world);
   const old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
   if (old && old.signature === sig && old.version === DRESSING_VERSION) return { pool: old.pool, reused: true, file };
   const pool = makePool(world, { seed, avoid });
@@ -586,9 +622,23 @@ export function loadOrMakePool(world, { file, seed, avoid }) {
 }
 
 /** Dress one compiled stage: adds `dressing` / `kit_item` prefabs to world.prefabs. Returns a short report. */
-export function dressStage({ world, views = [], avoid = [], file, stateFile = null, seed = 1 }) {
+//   roomFile(room) → path: a building-plan stage keeps one canon pool PER ROOM (the corridor is dressed the same in
+//   every scene that shows it); without it, one pool per place (`file`).
+export function dressStage({ world, views = [], avoid = [], file, stateFile = null, seed = 1, roomFile = null }) {
   if (!world?.rooms || world.outdoor) return { skipped: "outdoor or no rooms" };
-  const { pool, reused, replaced } = loadOrMakePool(world, { file, seed, avoid });
+  let pool = [], reused = true, replaced = false;
+  if (roomFile) {
+    for (const [room, Rm] of Object.entries(world.rooms)) {
+      const view = { ...world, rooms: { [room]: Rm }, onlyRoom: room };
+      const got = loadOrMakePool(view, { file: roomFile(room), seed, avoid, sig: roomSig(view) });
+      pool.push(...got.pool);
+      reused &&= got.reused;
+      replaced ||= !!got.replaced;
+    }
+  } else ({ pool, reused, replaced } = loadOrMakePool(world, { file, seed, avoid }));
+  const walls = (world.prefabs || []).filter((p) => p.type === "wall_box" && Array.isArray(p.size) && p.pos && p.pos[1] - p.size[1] / 2 <= 0.2 && p.size[1] >= 1.2);
+  const wallById = new Map(walls.map((w) => [w.id, w]));
+  const holds = (w, p) => w && wallAt([w], p) === w;
   const state = stateFile && fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, "utf8")) : {};
   const removed = new Set(state.remove || []);
   const feet = footprints(world.prefabs || []);
@@ -598,6 +648,13 @@ export function dressStage({ world, views = [], avoid = [], file, stateFile = nu
   let base = 0, near = 0, skipped = 0;
   for (let c of pool) {
     if (removed.has(c.id)) continue;
+    // the wall piece this candidate is on NOW (pool ids come from the scene that made the pool)
+    if (c.wall || c.kitWall) {
+      const id0 = c.wall || c.kitWall;
+      const w = holds(wallById.get(id0), c.at) ? wallById.get(id0) : wallAt(walls, c.at);
+      if (!w) { skipped++; continue; }
+      if (w.id !== id0) c = { ...c, ...(c.wall ? { wall: w.id } : {}), ...(c.kitWall ? { kitWall: w.id } : {}) };
+    }
     if (c.tier === "near") {
       const dz = seenNear(c.at, views);
       if (!(dz <= NEAR_M)) continue;
@@ -656,5 +713,5 @@ export function dressStage({ world, views = [], avoid = [], file, stateFile = nu
   }
   for (const k of kits) world.prefabs.push(k);
   for (const a of state.add || []) world.prefabs.push(a);
-  return { pool: pool.length, base, near, skipped, kits: kits.length, reused, replaced: !!replaced, state: (state.remove?.length || 0) + (state.add?.length || 0) };
+  return { pool: pool.length, base, near, skipped, kits: kits.length, reused, replaced: !!replaced, ...(roomFile ? { rooms: Object.keys(world.rooms).length } : {}), state: (state.remove?.length || 0) + (state.add?.length || 0) };
 }

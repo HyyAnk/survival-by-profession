@@ -222,7 +222,10 @@ function itemChecks(meta, p, tag, [r0, r1, r2], problems) {
   const needA = [...(entry.anchors || []), ...((entry.anchors_by_variant || {})[p.variant] || [])];
   if (entry.held && !needA.includes(origin)) needA.push(origin);
   for (const a of needA) if (!r0.anchors.some((q) => q.name === a)) problems.push(`${tag}: anchor "${a}" (items.json) is missing`);
-  for (const a of r0.anchors) if (/^grip/.test(a.name) && a.kind !== 'grip') problems.push(`${tag}: "${a.name}" must be made with k.grip (axis + palm), not k.anchor / k.point`);
+  for (const a of r0.anchors) {
+    if (/^grip/.test(a.name) && a.kind !== 'grip') problems.push(`${tag}: "${a.name}" must be made with k.grip (axis + palm), not k.anchor / k.point`);
+    if (/^mount_/.test(a.name) && (!a.dir || !a.up)) problems.push(`${tag}: "${a.name}" must be made with k.point(name, pos, dir, { up })`);
+  }
   for (const j of entry.joints || []) {
     if (j.variants && !j.variants.includes(p.variant)) continue;
     const got = r0.joints.find((q) => q.name === j.name);

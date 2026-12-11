@@ -11,17 +11,29 @@
 //   blows     "Rhona's baton takes the third" → an `attack` (`t: "meet"`, `move: "auto"`): the engine steps in, picks the
 //             blow and the hit-stop (engine/combat-levels.js, hitstop.js); the holder gets a `melee` weapon in the cast
 //   camera    per line: who acts + who they kill + every dead body on the move then (compile-scene frames them, `pan`)
+//   v2a (2026-12-11, docs/h3-architecture.md "Fight v2a"): bites ("bites Pruitt's arm") · turning on screen · ankle grabs ·
+//             thrown grenades / molotovs (scene `fx`) · reloads / dry clicks · each shooter's rounds at its level's spacing; the
+//             set-ups / misses of a level are the ENGINE's (motion-track.js attack expansion), from the cast `combat` compile-scene writes
 // Summary lines ("Five shots, five down") only kill what is still missing. What it could not place goes to `notes`
 // (→ the todo + gaps): the agent / owner reads them; nothing here blocks.
+
+import { limitFor } from "../../../channel/h3/engine/combat-levels.js";
+import { VEH_RAM_RE, VEH_SHOVE_RE } from "./lexicon.mjs";
+import { vehicleAt, vehiclePoint, TWO_WHEEL } from "../../../channel/h3/engine/motion-vehicle.js";
+import { vehicleGeo } from "../../../channel/h3/engine/vehicle-geo.js";
 
 const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, dozen: 12, twenty: 20 };
 const NW = `(\\d+|${Object.keys(NUM).join("|")})`;
 const num = (w) => (w == null ? null : /^\d+$/.test(w) ? Number(w) : NUM[w.toLowerCase()] ?? null);
 
 const ARRIVE = /\b(lunges?|comes? at|charges?|comes? through|come through|swings? out|rush(es)?|pours?|make[s]? it|bursts? (in|through)|stumbles? out)\b/i;
-const GUN = /\b(fires?|firing|shoots?|shot|shots|drops?|goes still|puts? .{0,30}\binto\b|takes? .{0,20}\bdown)\b/i;
-const MELEE = /\b(baton|bat|axe|machete|crowbar|pipe|knife|hammer|sledge)\b|\b(strikes?|clubs?|kicks?|punch(es)?|stabs?|swings? at)\b/i;
+const GUN = /\b(fires?|firing|shoots?|shot|shots|looses?|drops?|goes still|puts? .{0,30}\binto\b|takes? .{0,20}\bdown)\b/i;
+const MELEE = /\b(baton|bat|axe|machete|crowbar|pipe|knife|hammer|sledge|lance|spear|kick|kicks|punch|punches|swings? .{0,16}from)\b|\b(strikes?|clubs?|kicks?|punch(es)?|stabs?|swings? at)\b/i;
 const POINT_BLANK = /\b(hand['’]s width|point[- ]blank|at your (face|throat|neck)|teeth|in your face|on top of you)\b/i;
+const SLAP_WINDOW = /\b(slaps?|slapping|pounds?|pounding|hammers?|hammering|bangs?|banging)\b.{0,28}\b(glass|window|pane|door glass)\b/i;
+const REACH_WINDOW = /\b(reaches?|reaching|claws?|clawing|grabs?|grabbing)\b.{0,28}\b(through|in|into|past)\b.{0,24}\b((?:cracked|broken|smashed|open)\s+)?(?:glass|window|sill|open door)\b/i;
+const BONNET_CLIMB = /\b(climbs?|scrambles?|crawls?|heaves?|lands?|throws? (?:itself|himself|herself))\b.{0,28}\b(bonnet|hood|windscreen|windshield)\b/i;
+const DRAG_OUT = /\b(yanks?|rips?|pulls?|drags?|hauls?)\b.{0,28}\b(out of|from the seat|by the collar|into the street|out the door)\b/i;
 const MELEE_KIND = (item) => (/machete/.test(item) ? "machete" : /knife/.test(item) ? "knife" : /sledge|maul/.test(item) ? "sledge" : /bat\b|^bat$/.test(item) ? "bat"
   : /baton/.test(item) ? { kind: "pipe", color: "#1b1c20" } : "pipe");
 
@@ -45,31 +57,74 @@ function killCount(text, gunLine) {
 }
 // where the round goes: only when the line says it ("in the leg", "takes its knee", "into the chest"), else the head (a kill)
 const ZONE_AT = (w) => new RegExp(`\\b(?:in|into|through|at|takes?|blows?|shoots?|hits?)\\s+(?:the|its|his|her|their|a|one)?\\s*(?:\\w+\\s+)?(?:${w})\\b|\\b(?:${w})[- ]shot\\b`, "i");
+// fight v2a: the dead get hold of a living one and bite; a living one turns on screen; a crawler takes an ankle; a thrown
+// grenade / molotov; a reload, a dry click
+const BITE = /\b(bites?|bitten|biting|teeth (?:sink|close|find|meet|go)|sinks? (?:its|their) teeth|gets? (?:its|their) teeth)\b/i;
+const TURN_VERB = /\b(turns|is turning|has turned|starts? to turn)\b(?!\s+(?:to|round|around|away|back|toward|towards|on|off|the|his|her|its|their|your|and|in|out|over|up|down|from|into|a|an)\b)/i;
+const TURN_SIGN = /\b(eyes? (?:open|snap open|come open|go (?:grey|milky|white))|gets? up dead|sits? up|wakes?|comes? back|twitch(?:es)?|jerks? (?:up|awake)|goes? grey)\b/i;
+const ANKLE = /\b(?:ankle|by the (?:leg|boot|foot|heel)|(?:grabs?|catches|takes|has|closes on) (?:your|his|her|\w+['’]s) (?:leg|boot|foot|heel))\b/i;
+const THROW = /\b(throws?|tosses|lobs?|hurls?|flings?|pitches)\b/i;
+const MOLOTOV = /\b(molotov|petrol bomb|fire ?bomb|bottle of (?:petrol|fuel|gas)|burning bottle|lit bottle|the bottle|a bottle)\b/i;
+const GRENADE = /\b(grenade|frag|pipe bomb)\b/i;
+const RELOAD = /\b(reloads?|reloading|swaps? (?:the |a )?mag(?:azine)?|new mag(?:azine)?|fresh mag(?:azine)?|slaps? (?:in )?(?:a |the )?mag(?:azine)?|thumbs? (?:in )?shells|feeds? (?:it )?shells)\b/i;
+const DRY = /\b(dry click|clicks? (?:empty|dry)|(?:it|the gun|the pistol|the rifle|the shotgun) clicks|clicks on (?:an )?empty|out of (?:rounds|ammo|bullets)|the (?:mag|magazine|chamber) is empty|empty gun)\b/i;
+const MAG = { pistol: 15, long: 8 };
+const BLAST_WORDS = /\b(blast|explodes?|explosion|flames?|bursts?|goes up|go up|fireball|burning|burns?|ablaze|catch(?:es)? fire|shrapnel|bang)\b/i;
+const isTurning = (s) => /\b(bitten|infected|turning|fever(?:ish)?|sick)\b/i.test(s || "");
 const zoneOf = (text) => (ZONE_AT("legs?|knees?|kneecaps?|shins?|thighs?|ankles?").test(text) ? "leg" : ZONE_AT("chest|body|gut|belly|shoulders?|ribs").test(text) ? "torso" : "head");
 const AIM_Y = { head: 1.36, torso: 1.05, leg: 0.45 };
 
 export function generateFight(C, f) {
-  const { L, people, zombies, at, tr, busy, set, D, subjectOf, findMark, gap, stage, dist, yawTo, r3, WALK, doorGap } = C;
+  const { L, people, zombies, at, tr, busy, set, D, subjectOf, findMark, gap, stage, dist, yawTo, r3, WALK, doorGap, vehCtx, crowdCtx } = C;
   const ZS = WALK * 1.6; // the dead chase at 160 % of a walk, never a run (owner pace scale 2026-12-09)
-  const out = { shots: [], contacts: [], focus: new Map(), notes: [], kills: 0, blows: 0, rounds: 0, arrivals: 0 };
+  const out = { shots: [], contacts: [], fx: [], focus: new Map(), face: new Map(), notes: [], kills: 0, blows: 0, rounds: 0, arrivals: 0, bites: 0, turns: 0, grabs: 0, throws: 0, reloads: 0, vehRams: 0, vehBoards: 0, crowdKills: 0, crowdPromotes: 0 };
+  const turnedZ = []; // living ones that turned in this fight: fought as dead from then on (taken out of `zombies` at the end)
   const living = people.filter((p) => !p.zombie);
-  const gunOf = (p) => {
-    const s = `${p.hands?.R || ""} ${p.hands?.L || ""} ${p.hands?.holster || ""}`;
-    return /shotgun|carbine|rifle|smg/.test(s) ? "long" : /pistol|revolver/.test(s) ? "pistol" : null;
+  const vehMap = new Map((vehCtx?.vehicles || []).map((v) => [v.id, v]));
+  const riderAt = (id, t) => {
+    const rs = vehCtx?.riders?.get(id) || tr.get(id)?.ride || [];
+    for (const r of rs) {
+      if (!r || !r.vehicle) continue;
+      if ((r.t0 != null && t < r.t0 - 1e-4) || (r.t1 != null && t > r.t1 + 1e-4)) continue;
+      const vs = vehMap.get(r.vehicle);
+      if (!vs) continue;
+      const vp = vehicleAt(vs, t);
+      const seat = r.onto === "bed" ? "bed" : r.onto === "aisle" ? "aisle_front" : (r.seat || "seat_driver");
+      const sp = vehiclePoint(vs, seat, t);
+      return { r, vs, vp, seat, onto: r.onto || null, geo: vehicleGeo(vs), isBike: TWO_WHEEL(vs), pos: sp ? [sp.x, sp.z] : [vp.x, vp.z] };
+    }
+    return null;
   };
-  const meleeItem = (p) => [p.hands?.R, p.hands?.L].find((x) => x && /baton|bat\b|^bat$|axe|machete|crowbar|pipe|knife|hammer|sledge/.test(x)) || null;
-  const armed = living.filter((p) => gunOf(p) || meleeItem(p));
+  const gunOf = (p) => {
+    const s = `${p.hands?.R || ""} ${p.hands?.L || ""} ${p.hands?.variants?.R || ""} ${p.hands?.variants?.L || ""} ${p.hands?.holster || ""}`;
+    return /shotgun|carbine|rifle|smg/.test(s) ? "long" : /crossbow/.test(s) ? "crossbow" : /pistol|revolver/.test(s) ? "pistol" : null;
+  };
+  const meleeItem = (p) => [p.hands?.R, p.hands?.L].find((x) => x && /baton|bat\b|^bat$|axe|machete|crowbar|pipe|knife|hammer|sledge|spear|lance|broom/.test(x)) || null;
+  const armed = living.filter((p) => gunOf(p) || meleeItem(p) || riderAt(p.id, f.t0));
   // where a living one stands at t (its walks so far — `at` only holds where it ends up after every line)
   const posOverride = new Map();
+  // root motion of one-shots the generator plays (a bitten one staggers back 0.55 m): id → [{ t0, t1, d: [dx, dz] }] — a later
+  // walk to a spot starts from wherever the body is, so a shift only counts after the last walk before it
+  const shifts = new Map();
+  const ROOT_END = { bitten_recoil_arm: -0.55, bitten_recoil_neck: -0.52, bitten_lurch_neck: 0.6 }; // (clips/bite.js `root`, local z)
+  const ROOT_DUR = { bitten_recoil_arm: 1.25, bitten_recoil_neck: 1.25, bitten_lurch_neck: 1.25 };
   const posL = (id, t) => {
     if (posOverride.has(id)) return posOverride.get(id);
+    const rd = riderAt(id, t);
+    if (rd) return rd.pos;
     const p = people.find((x) => x.id === id);
-    let pos = p.pos;
+    let pos = p.pos, walkT0 = -Infinity;
     for (const sg of [...tr.get(id).segs].sort((a, b) => a.t0 - b.t0)) {
       if (!Array.isArray(sg.to) || sg.t0 > t) continue;
+      walkT0 = sg.t0;
       const arr = sg.arrive ?? sg.t0 + 1;
       if (t >= arr) pos = sg.to;
       else { const k = (t - sg.t0) / Math.max(0.01, arr - sg.t0); pos = [pos[0] + (sg.to[0] - pos[0]) * k, pos[1] + (sg.to[1] - pos[1]) * k]; }
+    }
+    for (const sh of shifts.get(id) || []) {
+      if (sh.t0 < walkT0 || sh.t0 > t) continue;
+      const k = Math.min(1, (t - sh.t0) / Math.max(0.01, sh.t1 - sh.t0));
+      pos = [pos[0] + sh.d[0] * k, pos[1] + sh.d[1] * k];
     }
     return pos;
   };
@@ -101,12 +156,24 @@ export function generateFight(C, f) {
       if (d && !doorOpen(d)) {
         // (a door forced a little — "a hand's width", "the gap", held by a shield — opens a body's width, not wide)
         const ajar = /\b(hand['’]s width|gap|give|gives|crack|ajar)\b/i.test(curText) || /\bgap\b/i.test(stageNote);
-        if (/^(hinged_door|gym_double_doors)$/.test(d.type)) d.openAnim = { openStart: r3(t0 - 0.15), openDur: ajar ? 0.6 : 0.45, openAngle: ajar ? 0.55 : d.type === "gym_double_doors" ? 1.42 : 1.38 };
+        if (/^(hinged_door|gym_double_doors)$/.test(d.type) || (d.type === "cell_door" && d.hinged)) d.openAnim = { openStart: r3(t0 - 0.15), openDur: ajar ? 0.6 : 0.45, openAngle: ajar ? 0.55 : d.type === "gym_double_doors" ? 1.42 : 1.38 };
         else {
           if (!doorGap.has(z.behind)) { doorGap.add(z.behind); gap(stage, { kind: "item", what: `${z.behind} (${d.type}) has no open state: the dead stay behind it — the fight agent opens it` }); }
           return false;
         }
       }
+    }
+    const rdT = riderAt(target.id, t0);
+    if (rdT && Math.abs(rdT.vp?.vel || 0) > 1.5 && !charge.has(z.id)) {
+      // Zombie arrives ahead on the moving vehicle's road corridor instead of chasing 300 m from origin
+      const fx = Math.sin(rdT.vp.yaw), fz = Math.cos(rdT.vp.yaw), rx = -fz, rz = fx;
+      const latStart = (k - (n - 1) / 2) * 1.1;
+      const ahead = 5.5 + (rdT.isBike ? 1.5 : 0);
+      const pStart = [r3(rdT.vp.x + fx * ahead + rx * latStart), r3(rdT.vp.z + fz * ahead + rz * latStart)];
+      z.pos = pStart;
+      const zt = tr.get(z.id);
+      if (zt.start) zt.start.pos = pStart;
+      at.set(z.id, pStart);
     }
     const from = posZ(z, t0), tp = posL(target.id, t0);
     const v0 = [from[0] - tp[0], from[1] - tp[1]], len = Math.hypot(v0[0], v0[1]) || 1, v = [v0[0] / len, v0[1] / len], perp = [-v[1], v[0]];
@@ -138,7 +205,11 @@ export function generateFight(C, f) {
   const stopAt = (z, t) => {
     const c = charge.get(z.id);
     if (!c || t >= c.arrive) {
-      if (c?.lunge && c.lunge.t0 >= t) tr.get(z.id).segs.splice(tr.get(z.id).segs.indexOf(c.lunge), 1);
+      if (c?.lunge && (c.lunge.t0 >= t || t >= (c.arrive ?? 0))) {
+        const idx = tr.get(z.id).segs.indexOf(c.lunge);
+        if (idx >= 0) tr.get(z.id).segs.splice(idx, 1);
+        c.lunge = null;
+      }
       return;
     }
     const p = posZ(z, t + 0.08);
@@ -150,18 +221,39 @@ export function generateFight(C, f) {
     at.set(z.id, c.to);
   };
   const yawOf = (p, t) => {
+    const rd = riderAt(p.id, t);
+    if (rd) return rd.vp.yaw;
     const s = tr.get(p.id).segs.filter((x) => x.t0 <= t && x.yaw != null).pop();
     return s ? s.yaw : p.yaw ?? 0;
   };
-  const standing = (p) => /^(idle_alert|brace|idle)$/.test(p.base || "idle_alert");
+  const standing = (p) => !riderAt(p.id, f.t0) && /^(idle_alert|brace|idle)$/.test(p.base || "idle_alert");
 
   const shoot = (by, z, tMin, tMax, o) => {
     const l0 = o.l0 ?? tMin;
-    const cls = gunOf(by), range = cls === "long" ? 25 : 12, spacing = cls === "long" ? 0.75 : 0.5;
-    const bp = posL(by.id, Math.max(tMin, stepUntil.get(by.id) ?? -9));
+    // (one shooter's rounds: never closer than its level's kill spacing for that gun — combat-levels.js LIMITS, gate FAST)
+    const rawCls = gunOf(by), cls = rawCls === "crossbow" ? "pistol" : rawCls;
+    const range = cls === "long" ? 25 : 14, lv = C.levels?.get(by.id), lim = lv ? limitFor(lv.gun || lv.level, cls) : null;
+    const spacing = Math.max(cls === "long" ? 0.75 : 0.5, lim?.gap ?? 0);
+    const bp0 = posL(by.id, Math.max(tMin, stepUntil.get(by.id) ?? -9));
     let t = Math.max(tMin, (lastShot.get(by.id) ?? -9) + spacing, (z.cameAt ?? 0) + 0.25, stepUntil.get(by.id) ?? -9);
+    const ride = riderAt(by.id, t);
+    const bp = ride ? posL(by.id, t) : bp0;
+    // If rider shoots a zombie that was placed far off-road at origin, bring that zombie beside the vehicle's road lane at t
+    if (ride && !charge.has(z.id) && dist(posZ(z, t), bp) > range * 0.85) {
+      const side = (killed.length % 2 === 0 ? 1 : -1) * 3.4;
+      const ahead = 5.5;
+      const fx = Math.sin(ride.vp.yaw), fz = Math.cos(ride.vp.yaw);
+      const rx = -fz, rz = fx;
+      const zpRoad = [r3(bp[0] + fx * ahead + rx * side), r3(bp[1] + fz * ahead + rz * side)];
+      z.pos = zpRoad;
+      const zt = tr.get(z.id);
+      if (zt.segs[0]) zt.segs[0].to = undefined;
+      if (zt.start) zt.start.pos = zpRoad;
+      at.set(z.id, zpRoad);
+      z.posAdjusted = true;
+    }
     // out of range and standing: the shots stirred it — it comes on first, the round meets it inside the range
-    if (!charge.has(z.id) && dist(posZ(z, t), bp) > range) sendIn(z, by, Math.max(tMin - 0.4, l0));
+    if (!ride && !charge.has(z.id) && dist(posZ(z, t), bp) > range) sendIn(z, by, Math.max(tMin - 0.4, l0));
     const c = charge.get(z.id);
     if (c && c.arrive > t) {
       if (o.pointBlank) {
@@ -178,35 +270,82 @@ export function generateFight(C, f) {
     t = r3(t);
     const zone = o.zone, y = AIM_Y[zone];
     stopAt(z, t);
+    // If zombie had a window slap / reach_in board active, end it at the shot
+    const zBoards = tr.get(z.id)?.board;
+    if (Array.isArray(zBoards)) for (const b of zBoards) if ((b.how === "slap" || b.how === "reach_in") && (b.t1 == null || b.t1 > t)) b.t1 = t;
     const zp = posZ(z, t);
-    out.shots.push({ t, actor: by.id, target: [r3(zp[0]), y, r3(zp[1])] });
+    out.shots.push({ t, actor: by.id, target: [r3(zp[0]), y, r3(zp[1])], ...(rawCls === "crossbow" ? { weapon: "crossbow", gun: "pistol" } : {}) });
     // one aim at a time: the last one hands over where this one starts (two aims blended at two bodies = a pop)
     const aims = tr.get(by.id).aim, prevAim = aims[aims.length - 1];
     if (prevAim && prevAim.t1 > t - 0.45) prevAim.t1 = r3(Math.max(prevAim.t0 + 0.2, t - 0.45));
     aims.push({ t0: r3(t - 0.45), t1: r3(t + 0.35), target: { actor: z.id, y }, fade: 0.25, fadeOut: 0.15 });
-    if (cls === "pistol") {
+    const rideNow = riderAt(by.id, t);
+    if (rideNow) {
+      // Wave 6d vehicle gun poses
+      const across = (zp[0] - rideNow.vp.x) * Math.cos(rideNow.vp.yaw) - (zp[1] - rideNow.vp.z) * Math.sin(rideNow.vp.yaw);
+      let aimClip = "car_window_aim_l";
+      if (rawCls === "crossbow") aimClip = "xbow_aim_seat";
+      else if (rideNow.isBike && rideNow.seat === "seat_pillion" && cls === "long") aimClip = "pillion_longgun_aim";
+      else if (rideNow.isBike) aimClip = across > 0.25 ? "bike_pistol_aim_l" : "bike_pistol_aim";
+      else if (rideNow.onto === "bed" || rideNow.seat === "bed") aimClip = "bed_shoot_aim";
+      else if (rideNow.seat === "hatch_top") aimClip = "hatch_gunner_aim";
+      else {
+        const seatX = rideNow.geo?.anchors?.[rideNow.seat]?.pos?.[0];
+        const winSide = seatX != null ? (seatX >= 0 ? "l" : "r") : (across >= 0 ? "l" : "r");
+        aimClip = winSide === "r" ? "car_window_aim_r" : "car_window_aim_l";
+      }
+      const uList = tr.get(by.id).upper;
+      const endAim = r3(Math.min(D, t + 0.65));
+      if (!busy.get(by.id).some(([a, b]) => t >= a && t <= b)) {
+        uList.push({ t0: r3(Math.max(0, t - 0.55)), clip: aimClip, fade: 0.28 }, { t0: endAim, clip: null, fade: 0.3 });
+        busy.get(by.id).push([t - 0.55, endAim]);
+      }
+    } else if (cls === "pistol") {
       if (o.pointBlank) tr.get(by.id).upper.push({ t0: r3(t - 0.75), clip: "pistol_point_blank", fade: 0.15 }, { t0: r3(t + 0.5), clip: "pistol_aim", fade: 0.2 }), busy.get(by.id).push([t - 0.75, D]);
       else if (!busy.get(by.id).some(([a, b]) => t >= a && t <= b)) { tr.get(by.id).upper.push({ t0: r3(t - 0.5), clip: "pistol_aim", fade: 0.15 }); busy.get(by.id).push([t - 0.5, D]); }
     }
-    // turn the feet to it when the aim alone would twist too far
-    const want = yawTo(bp, zp), have = yawOf(by, t - 0.6);
-    const dy = Math.abs(Math.atan2(Math.sin(want - have), Math.cos(want - have)));
-    // (a body at arm's length is met by the aim alone; a turn takes ~0.35 s a radian, and one turn per 0.8 s)
-    const lastTurn = tr.get(by.id).segs.filter((x) => x.fightTurn).pop();
-    if (dy > 0.6 && standing(by) && dist(bp, zp) > 1.2) {
-      const fade = r3(Math.min(0.7, Math.max(0.35, dy * 0.35))), t0 = r3(t - 0.25 - fade);
-      if (lastTurn && t0 - lastTurn.t0 < 0.8) Object.assign(lastTurn, { yaw: r3(want) });
-      else tr.get(by.id).segs.push({ t0, clip: by.base || "idle_alert", yaw: r3(want), fade, fightTurn: true });
+    // turn the feet to it when the aim alone would twist too far (never while riding a vehicle)
+    if (!rideNow) {
+      const want = yawTo(bp, zp), have = yawOf(by, t - 0.6);
+      const dy = Math.abs(Math.atan2(Math.sin(want - have), Math.cos(want - have)));
+      // (a body at arm's length is met by the aim alone; a turn takes ~0.35 s a radian, and one turn per 0.8 s)
+      const lastTurn = tr.get(by.id).segs.filter((x) => x.fightTurn).pop();
+      if (dy > 0.6 && standing(by) && dist(bp, zp) > 1.2) {
+        const fade = r3(Math.min(0.7, Math.max(0.35, dy * 0.35))), t0 = r3(t - 0.25 - fade);
+        if (lastTurn && t0 - lastTurn.t0 < 0.8) Object.assign(lastTurn, { yaw: r3(want) });
+        else tr.get(by.id).segs.push({ t0, clip: by.base || "idle_alert", yaw: r3(want), fade, fightTurn: true });
+      }
     }
     out.contacts.push({ kind: "fall", t: r3(t + 0.03), actor: z.id, cause: "shot", gun: cls, zone, from: { actor: by.id } });
+    by.fightGun = cls;
     lastShot.set(by.id, t);
     out.rounds++;
+    // (the magazine: only told — a reload the narration does not speak would put a gesture against its words)
+    const nf = (fired.get(by.id) || 0) + 1;
+    fired.set(by.id, nf);
+    if (nf === (MAG[cls] ?? 99) + 1) out.notes.push(`${by.id} fires round ${nf} without a reload (a ${cls === "long" ? "long gun holds ~8" : "pistol holds ~15"}) — a reload / dry-click line would fit here (${t.toFixed(1)} s)`);
     if (zone === "head") z.down = true, killed.push(z.id), out.kills++;
     else if (zone === "leg") z.down = "leg";
     return t;
   };
   const strike = (by, z, tMin) => {
-    stopAt(z, Infinity);
+    stopAt(z, tMin + 0.45);
+    const ride = riderAt(by.id, tMin);
+    if (ride && !z.down) {
+      // Position zombie alongside the moving vehicle's path so `t: "meet"` intercepts cleanly on the ride
+      const tMeet = r3(Math.min(D - 0.4, tMin + 0.45));
+      const vp = vehicleAt(ride.vs, tMeet);
+      const side = (out.blows % 2 === 0 ? -1 : 1) * (ride.isBike ? 1.15 : 1.35);
+      const fx = Math.sin(vp.yaw), fz = Math.cos(vp.yaw);
+      const rx = -fz, rz = fx;
+      const intercept = [r3(vp.x + rx * side), r3(vp.z + rz * side)];
+      const zt = tr.get(z.id);
+      if (!charge.has(z.id)) {
+        z.pos = intercept;
+        if (zt.start) zt.start.pos = intercept;
+        at.set(z.id, intercept);
+      }
+    }
     out.contacts.push({ kind: "attack", t: "meet", by: by.id, on: z.id, move: "auto", from: r3(tMin) });
     const item = meleeItem(by);
     if (item && !by.fightMelee) by.fightMelee = { item, melee: MELEE_KIND(item) };
@@ -215,6 +354,408 @@ export function generateFight(C, f) {
     out.kills++;
     out.blows++;
     return tMin + 0.6;
+  };
+
+  // ---- fight v2a ----
+  const youP = living.find((p) => p.id === "you");
+  const victimOf = (text) => namedLiving(text) || (/\b(you|your)\b/i.test(text) ? youP : null);
+  const nearestDead = (p, t, test = (z) => !z.down && !z.behind) => zombies.filter(test).sort((a, b) => dist(posZ(a, t), posL(p.id, t)) - dist(posZ(b, t), posL(p.id, t)))[0] || null;
+  const dropAfter = (id, t) => { const T = tr.get(id); T.segs = T.segs.filter((s) => s.t0 < t - 1e-6); };
+  const fired = new Map();
+  /** a bite on a living one: the dead one gets there, grabs (front / from behind), the jaws land, the living one tears free
+   *  clutching the bitten place; the dead one is shoved back half a step and stays up (a later line kills it) */
+  // who is bitten: the object of the bite ("bites Pruitt's arm", "bites you", "sinks its teeth into Kit"), else "X is bitten"
+  const bitten = (text) => {
+    const byName = (w) => (/^(you|your)$/i.test(w) ? youP : living.find((p) => [p.id, p.char?.name, p.char?.who].filter(Boolean).some((n) => String(n).toLowerCase().split(/\s+/).includes(w.toLowerCase()))));
+    const m = /\b(?:bites?|biting|teeth (?:sink |close |go )?(?:into|in|on))\s+(?:into\s+)?([A-Za-z]+)/i.exec(text) || /\b([A-Za-z]+)(?:['’]s \w+)? (?:is|gets|was) bitten\b/i.exec(text);
+    return (m && byName(m[1])) || victimOf(text);
+  };
+  const bite = (l, text) => {
+    const v = bitten(text);
+    if (!v) { out.notes.push(`${l.id}: "${text.slice(0, 50)}" bites — no living one named (who is bitten?)`); return null; }
+    const tb = r3(Math.max(l.a + 0.35, 0));
+    const z = zombies.find((x) => !x.down && charge.get(x.id)?.target === v.id) || nearestDead(v, tb);
+    if (!z) { out.notes.push(`${l.id}: ${v.id} is bitten but no dead one is up to do it (% CAST)`); return null; }
+    const behind = /\b(behind|from the back|over (?:his|her|your|its) shoulder)\b/i.test(text);
+    const arm = !behind && /\b(arm|forearm|wrist|hand|elbow)\b/i.test(text);
+    const zp = posZ(z, Math.max(0, tb - 1)), vp = posL(v.id, tb);
+    const travel = Math.max(0.4, (dist(zp, vp) - 0.8) / ZS);
+    // it comes for him (its charge, if any, is taken over by this one), grabs, bites
+    charge.delete(z.id);
+    const t0 = r3(Math.max(0, tb - travel));
+    dropAfter(z.id, t0);
+    const T = tr.get(z.id), V = tr.get(v.id);
+    if (dist(zp, vp) > 0.95) T.segs.push({ t0, clip: "z_chase", to: { actor: v.id, gap: 0.8, at: tb }, arrive: tb, through: true, fade: 0.2 });
+    const grab = behind ? "z_grab_back" : "z_grab_front", hold = behind ? "z_back_bite" : arm ? "z_arm_bite" : "z_clinch_bite";
+    const tBite = r3(tb + 0.6), tFree = r3(Math.min(l.b + 0.6, tb + 1.9));
+    // (staged as the bite test stage pipeline/h3/motion-bite-living.mjs A / C / D: the living one's struts keep the snapping face
+    //  ON the arm / off the throat — without them the head sinks into his chest)
+    T.segs.push({ t0: tb, clip: grab, to: { actor: v.id, gap: 0.8 }, fade: 0.14 }, { t0: tBite, clip: hold, fade: 0.25 });
+    dropAfter(v.id, tb - 0.25);
+    V.upper.push({ t0: r3(tb - 0.25), clip: null, fade: 0.15 });
+    V.aim = V.aim.filter((a) => a.t1 < tb - 0.25);
+    if (arm) {
+      // C: the forearm thrown up between them is caught and bitten; his other hand shoves its head back (strut 0.92)
+      V.segs.push({ t0: r3(tb - 0.25), clip: "arm_guard_bitten", fade: 0.25 });
+      out.contacts.push({ kind: "bite", t0: r3(tb + 0.3), t1: r3(tFree + 0.08), by: z.id, on: v.id, point: "elbowL", hands: [{ point: "handL" }, { point: "elbowL" }], handsFrom: r3(tb + 0.35), fade: 0.3, fadeOut: 0.1 },
+        { kind: "hold", t0: r3(tb + 0.25), t1: r3(tFree + 0.2), by: v.id, limb: "handR", on: z.id, point: "head", offset: [0.06, 0.08, 0.1], strut: 0.92, hand: "flat", fade: 0.3, fadeOut: 0.12, lean: 0 });
+    } else if (behind) {
+      // D: grabbed from behind, the arms locked round his chest, the face at his shoulder (no strut: the bite lands)
+      V.segs.push({ t0: r3(tb + 0.05), clip: "back_grabbed", fade: 0.22 });
+      out.contacts.push({ kind: "bite", t0: r3(tb + 0.4), t1: tFree, by: z.id, on: v.id, point: "shoulderR", hands: false, fade: 0.3, fadeOut: 0.3 });
+      for (const limb of ["handL", "handR"]) out.contacts.push({ kind: "hold", t0: r3(tb + 0.3), t1: tFree, by: z.id, limb, on: v.id, point: "chest", hand: "claw", fade: 0.2, fadeOut: 0.3, lean: 0 });
+    } else {
+      // A: claws on his shoulders; his forearm across its throat holds the face off (struts) until the jaws get through
+      const tIn = r3(Math.min(tFree - 0.5, tb + 1.0));
+      V.segs.push({ t0: r3(tb + 0.15), clip: "forearm_bar", fade: 0.3 });
+      out.contacts.push({ kind: "bite", t0: r3(tb + 0.3), t1: tFree, by: z.id, on: v.id, point: "neck", hands: false, fade: 0.3, fadeOut: 0.3 },
+        { kind: "hold", t0: r3(tb + 0.2), t1: tIn, by: v.id, limb: "handR", on: z.id, point: "neck", offset: [-0.09, 0, 0.02], strut: 0.6, hand: "fist", fade: 0.5, fadeOut: 0.3, lean: 0 },
+        { kind: "hold", t0: r3(tb + 0.35), t1: tIn, by: v.id, limb: "handL", on: z.id, point: "shoulderR", offset: [0, -0.04, 0.03], strut: 0.8, hand: "flat", fade: 0.3, fadeOut: 0.3, lean: 0 });
+      for (const [limb, pt] of [["handL", "shoulderR"], ["handR", "shoulderL"]]) out.contacts.push({ kind: "hold", t0: r3(tb + 0.32), t1: tFree, by: z.id, limb, on: v.id, point: pt, offset: [0, 0.02, 0.03], hand: "claw", fade: 0.2, fadeOut: 0.5, lean: 0 });
+    }
+    // he tears free, the hand on the bite; it is shoved back half a step and stays up
+    const rc = behind ? "bitten_lurch_neck" : arm ? "bitten_recoil_arm" : "bitten_recoil_neck";
+    {
+      const vy = yawOf(v, tFree), dz = ROOT_END[rc];
+      if (!shifts.has(v.id)) shifts.set(v.id, []);
+      shifts.get(v.id).push({ t0: tFree, t1: r3(tFree + ROOT_DUR[rc] * 0.75), d: [Math.sin(vy) * dz, Math.cos(vy) * dz] });
+    }
+    V.segs.push({ t0: tFree, clip: rc, fade: 0.14 });
+    T.segs.push({ t0: r3(tFree - 0.04), clip: "z_stagger_back", fade: 0.24 }, { t0: r3(tFree + 0.9), clip: "z_idle", fade: 0.4 });
+    at.set(z.id, vp);
+    z.biting = tFree; // (no round / blow of the same line takes the biter before it lets go)
+    v.bitten = tFree;
+    out.bites++;
+    return [v.id, z.id];
+  };
+  /** a living one turns on screen (turn_fast on its feet, turn_slow when the line says it is slow / sick, turn_wake from the
+   *  floor); from then on the generator fights it as one of the dead */
+  const turn = (l, text, p, li) => {
+    const t = r3(l.a + 0.15);
+    const lying = /lie_|floor|down|sit_ground|pinned/.test(p.base || "") || /\b(sits? up|wakes?|on the floor|from the floor|gets? up)\b/i.test(text);
+    const clip = lying ? "turn_wake" : /\b(slow|slowly|sick|shiver|shak)/i.test(text) ? "turn_slow" : "turn_fast";
+    const dur = { turn_wake: 3.6, turn_slow: 6, turn_fast: 2.6 }[clip];
+    dropAfter(p.id, t);
+    const T = tr.get(p.id);
+    T.upper.push({ t0: t, clip: null, fade: 0.2 });
+    T.aim = T.aim.filter((a) => a.t1 < t);
+    // (it comes up facing the nearest living one — the lunge at the end of turn_fast goes at its prey, not into a body beside it)
+    const me = posL(p.id, t);
+    const prey = living.filter((q) => q !== p).sort((a, b) => dist(posL(a.id, t), me) - dist(posL(b.id, t), me))[0];
+    let aimAt = prey ? posL(prey.id, t) : null;
+    // its prey, close by, startles back out of the lunge's reach as the fit starts, facing it (else turn_fast's lunge goes into
+    // a body that stands there doing nothing). Where to: ~1.9 m from it, inside the set, never past it, clear of the others —
+    // and toward the open side of the set (+z, where the cameras stand) so the one turning, who comes up facing its prey, shows
+    // its face rather than its back
+    if (prey && standing(prey)) {
+      const pp = aimAt, d0 = dist(me, pp);
+      // (when the bitten one staggered back into it before the fit, it makes room right then — not at the fit)
+      let tb = r3(t + 0.3);
+      for (let tt = Math.max(0, t - 3); tt < t; tt += 0.1) if (dist(posL(p.id, tt), posL(prey.id, tt)) < 0.85) { tb = r3(Math.max(tt + 0.25, t - 2.5)); break; }
+      // (its legs are free: no walk / step of its own in that window — `busy` is the upper body, a held aim runs to the end)
+      const free = !tr.get(prey.id).segs.some((sg) => sg.t0 < tb + 1.4 && (sg.arrive ?? sg.t0 + 0.6) > tb && sg.clip !== (prey.base || "idle_alert"));
+      const inSet = (q) => [...set.zones.values()].some((Z) => q[0] >= Z.x0 + 0.35 && q[0] <= Z.x1 - 0.35 && q[1] >= Z.z0 + 0.35 && q[1] <= Z.z1 - 0.35);
+      // (stairs and solid fixtures: neither the spot nor the way there goes through them — floor rectangles [cx, cz, hx, hz])
+      const solids = (set.world?.prefabs || []).flatMap((x) => {
+        if (x.type === "stairs" && x.from && x.dir) { const ax = Math.abs(x.dir[0]) > Math.abs(x.dir[1]); return [[x.from[0] + x.dir[0] * x.run / 2, x.from[2] + x.dir[1] * x.run / 2, ax ? x.run / 2 : x.width / 2, ax ? x.width / 2 : x.run / 2]]; }
+        if (x.type === "kit_item" && x.collider === "solid" && Array.isArray(x.size) && x.pos) return [[x.pos[0], x.pos[2], x.size[0] / 2, x.size[2] / 2]];
+        return [];
+      });
+      const hitsSolid = (a, b) => { for (let k = 0; k <= 12; k++) { const x = a[0] + (b[0] - a[0]) * k / 12, z = a[1] + (b[1] - a[1]) * k / 12; if (solids.some((B) => Math.abs(x - B[0]) <= B[2] + 0.3 && Math.abs(z - B[1]) <= B[3] + 0.3)) return true; } return false; };
+      const segGap = (a, b, c) => { const vx = b[0] - a[0], vz = b[1] - a[1], L2 = vx * vx + vz * vz || 1, u = Math.max(0, Math.min(1, ((c[0] - a[0]) * vx + (c[1] - a[1]) * vz) / L2)); return Math.hypot(a[0] + vx * u - c[0], a[1] + vz * u - c[1]); };
+      if (d0 < 1.7 && free) {
+        const a0 = Math.atan2(pp[0] - me[0], pp[1] - me[1]);
+        let best = null;
+        for (let k = 0; k < 16; k++) {
+          const a = (k / 16) * Math.PI * 2, off = Math.abs(Math.atan2(Math.sin(a - a0), Math.cos(a - a0)));
+          if (off > 1.75) continue; // (back and to the side of where it stood, never round behind the one turning)
+          const to = [r3(me[0] + Math.sin(a) * 1.9), r3(me[1] + Math.cos(a) * 1.9)];
+          if (!inSet(to) || segGap(pp, to, me) < 0.55 || hitsSolid(pp, to)) continue;
+          if (people.some((q) => q !== prey && q !== p && !q.behind && dist(q.zombie ? posZ(q, tb) : posL(q.id, tb), to) < 0.7)) continue;
+          const score = Math.cos(a) * 1.0 - off * 0.35 - dist(pp, to) * 0.15;
+          if (!best || score > best.score) best = { to, score };
+        }
+        if (best) {
+          const to = best.to, arrive = r3(tb + Math.max(0.7, dist(pp, to) / 1.1)), face = r3(yawTo(to, me));
+          const P = tr.get(prey.id);
+          P.segs.push({ t0: tb, clip: "back_step", to, arrive, strafe: true, yaw: face, fade: 0.2 }, { t0: arrive, clip: prey.base || "idle_alert", yaw: face, fade: 0.3 });
+          P.segs.sort((x, y) => x.t0 - y.t0);
+          stepUntil.set(prey.id, arrive + 0.15);
+          aimAt = to; // (the head snaps up and it lunges at where its prey has got to)
+        }
+      }
+    }
+    // (a face to the back wall shows no face: the cameras stand on the open side, +z — it comes up turned toward that side
+    //  by up to 75°, still at its prey; a profile reads, a back does not)
+    let yaw = aimAt ? yawTo(me, aimAt) : undefined;
+    if (yaw != null && Math.cos(yaw) < 0.2) {
+      const lim = Math.acos(0.2), sg = Math.sign(Math.sin(yaw)) || 1, abs = Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw)));
+      yaw = sg * Math.max(lim, abs - (75 * Math.PI) / 180);
+    }
+    if (yaw != null) yaw = r3(yaw);
+    T.segs.push({ t0: t, clip, fade: 0.25, ...(yaw != null ? { yaw } : {}) }, { t0: r3(t + dur), clip: "z_idle", fade: 0.3, ...(yaw != null ? { yaw } : {}) });
+    const z = { id: p.id, pos: posL(p.id, t), turned: true, cameAt: r3(t + dur), base: "z_idle" };
+    at.set(p.id, z.pos);
+    zombies.push(z);
+    turnedZ.push(z);
+    living.splice(living.indexOf(p), 1);
+    const k = armed.indexOf(p);
+    if (k >= 0) armed.splice(k, 1);
+    out.turns++;
+    // (the camera of this line shows its face and its prey: compile-scene.mjs faceFrom reads `out.face`)
+    if (yaw != null) out.face.set(li, { id: p.id, yaw, prey: prey.id });
+    if (t + dur > l.b + 2) out.notes.push(`${l.id}: ${p.id} turns (${clip}, ${dur} s) — it is up as one of the dead only ${(t + dur - l.b).toFixed(1)} s after its line`);
+    return prey ? [p.id, prey.id] : [p.id];
+  };
+  /** a crawler / one down takes a living one's ankle as it passes (engine: `ankle_grab`, it trips them) */
+  const ankle = (l, text) => {
+    const v = victimOf(text);
+    const z = v && (nearestDead(v, l.a, (x) => x.down === "leg" && !x.behind) || nearestDead(v, l.a));
+    if (!v || !z) { out.notes.push(`${l.id}: "${text.slice(0, 50)}" — an ankle grab with no ${v ? "dead one to do it" : "living one named"}`); return null; }
+    const d = dist(posZ(z, l.a), posL(v.id, l.a));
+    if (d > 1.6) out.notes.push(`${l.id}: ${z.id} takes ${v.id}'s ankle from ${d.toFixed(1)} m — bring them together (layout) or the grab misses`);
+    out.contacts.push({ kind: "ankle_grab", by: z.id, on: v.id, from: r3(Math.max(0, l.a - 0.4)) });
+    out.grabs++;
+    return [v.id, z.id];
+  };
+  const crowdTargetPt = (cr, t = 0) => {
+    if (!cr) return null;
+    if (cr.held && cr._doorMark) {
+      const m = cr._doorMark;
+      const outV = { back: [0, -1], front: [0, 1], left: [-1, 0], right: [1, 0] }[m.wall] || [0, -1];
+      return [r3(m.x + outV[0] * 1.05), r3(m.z + outV[1] * 1.05)];
+    }
+    const b = cr.spawn?.box;
+    return b ? [r3((b[0] + b[2]) * 0.5), r3((b[1] + b[3]) * 0.5)] : null;
+  };
+  const activeZombieCrowds = () => (crowdCtx?.zombieCrowds || []).filter((cr) => (cr._avail ?? 0) > 0);
+  const promoteFromCrowd = (cr, need, atT, refPt, behindDoorId = null) => {
+    if (!cr || !crowdCtx?.promoteZombie || need <= 0 || (cr._avail ?? 0) <= 0) return [];
+    const n = Math.min(need, cr._avail);
+    const created = [];
+    for (let pi = 0; pi < n; pi++) {
+      const z = crowdCtx.promoteZombie({ cr, at: atT, near: refPt, behind: behindDoorId });
+      if (z) { created.push(z); cr._avail--; out.crowdPromotes++; }
+    }
+    return created;
+  };
+  const releaseCrowdFlood = (cr, tFlood, targetPt) => {
+    if (!cr || cr._flooded) return;
+    cr._flooded = true;
+    const doorId = cr.held || cr._doorId;
+    delete cr.held;
+    if (doorId) {
+      const dp = doorOf(doorId);
+      if (dp) {
+        dp.crowdBreak = { threshold: Math.min(8, cr.count), hold: 1.5 };
+        dp.breakAt = r3(tFlood);
+        cr.doorBreak = { [doorId]: { threshold: Math.min(8, cr.count), hold: 1.5, breakAt: r3(tFlood) } };
+      }
+      cr.targets = [
+        { t: 0, door: doorId, pace: "z_chase" },
+        { t: r3(tFlood), to: targetPt || { actor: "you" }, pace: "z_chase" },
+      ];
+    } else if (targetPt) {
+      cr.target = targetPt;
+    }
+  };
+
+  /** a thrown grenade / molotov at the thick of the dead (or the mark the line names): the engine throws (throw_lob), the
+   *  blast / the fuel sheet does the rest (fx-expand.js); the dead near the grenade's blast count as killed */
+  const throwAt = (l, text, by) => {
+    const kind = GRENADE.test(text) ? "grenade" : "molotov";
+    const t = r3(l.a + 0.2);
+    const up = zombies.filter((z) => !z.down && !z.behind);
+    const zCrowds = activeZombieCrowds();
+    const mk = findMark(text), ref = markPos(mk);
+    let to;
+    if (ref) to = ref;
+    else if (up.length || zCrowds.length) {
+      // the thick of them that is clear of the living (≥ 4 m from every one of them): the body with the most others within
+      // 2.5 m, the centre of that knot — none clear: the knot farthest from the living (and a note below)
+      const at2 = (z) => posZ(z, t + 1.4);
+      const centre = (n) => [n.reduce((s, o) => s + at2(o)[0], 0) / n.length, n.reduce((s, o) => s + at2(o)[1], 0) / n.length];
+      const clearOf = (p) => Math.min(...living.map((q) => dist(posL(q.id, t), p)));
+      const knots = up.map((z) => { const n = up.filter((o) => dist(at2(o), at2(z)) < 2.5); const c = centre(n); return { count: n.length, c, clear: clearOf(c) }; });
+      for (const cr of zCrowds) {
+        const c = crowdTargetPt(cr, t + 1.4);
+        if (c) knots.push({ count: cr._avail, c, clear: clearOf(c) });
+      }
+      const ok = knots.filter((k) => k.clear >= 4);
+      const best = ok.length ? ok.sort((a, b) => b.count - a.count || b.clear - a.clear)[0] : knots.sort((a, b) => b.clear - a.clear)[0];
+      to = best.c;
+      if (!ok.length) out.notes.push(`${l.id}: every one of the dead is within 4 m of the living — the ${kind} lands ${best.clear.toFixed(1)} m from them (throw it earlier, or at the door / gap mark)`);
+    } else { out.notes.push(`${l.id}: ${by.id} throws a ${kind} but nothing is up to throw it at`); return null; }
+    if (dist(posL(by.id, t), to) < 4) out.notes.push(`${l.id}: the ${kind} lands ${dist(posL(by.id, t), to).toFixed(1)} m from ${by.id} — too close to the thrower`);
+    to = to.map(r3);
+    const fuse = 1.0;
+    out.fx.push(kind === "grenade" ? { kind, by: by.id, t, to, fuse } : { kind, by: by.id, t, to, spread: 1.6, dur: 10, flee: true });
+    const tB = t + 1.25 + (kind === "grenade" ? fuse : 0);
+    const R = kind === "grenade" ? 2.6 : 1.6;
+    const caught = up.filter((z) => dist(posZ(z, tB), to) < R);
+    let crowdEst = 0;
+    for (const cr of zCrowds) {
+      const cc = crowdTargetPt(cr, tB);
+      if (cc && dist(cc, to) <= R + 2.8) {
+        const est = Math.min(cr._avail, kind === "grenade" ? Math.max(3, Math.round(cr._avail * 0.45)) : Math.max(2, Math.round(cr._avail * 0.35)));
+        crowdEst += est;
+        if (kind === "grenade") { cr._avail = Math.max(0, cr._avail - est); out.kills += est; out.crowdKills += est; }
+      }
+    }
+    if (kind === "grenade") for (const z of caught) z.down = true, killed.push(z.id), out.kills++;
+    else for (const z of caught) z.burning = true;
+    out.throws++;
+    blast = { t: tB, kind, n: caught.length, crowdEst };
+    return [by.id, ...caught.map((z) => z.id)];
+  };
+  let blast = null;
+  /** a reload / a dry click: the gun stops firing for the clip's time (no round inside it) */
+  const reload = (l, text, by, dry) => {
+    const rawCls = gunOf(by);
+    const cls = rawCls === "crossbow" ? "pistol" : rawCls;
+    if (!rawCls) return null;
+    const t = r3(Math.max(l.a + 0.2, (lastShot.get(by.id) ?? -9) + 0.3));
+    const ride = riderAt(by.id, t);
+    if (rawCls === "crossbow" && ride) {
+      const T = tr.get(by.id);
+      T.upper.push({ t0: t, clip: "xbow_span_seat", fade: 0.18 }, { t0: r3(t + 1.5), clip: "xbow_aim_seat", fade: 0.22 });
+      busy.get(by.id).push([t, t + 1.5]);
+      lastShot.set(by.id, t + 1.1);
+      out.reloads++;
+      return by.id;
+    }
+    const clip = cls === "pistol" ? (dry ? "pistol_dry_fire" : "pistol_reload") : dry ? "dry_fire" : /shotgun/.test(`${by.hands?.R} ${by.hands?.L}`) ? "reload_shells" : "reload";
+    const dur = { pistol_dry_fire: 1.3, pistol_reload: 1.6, dry_fire: 1.5, reload: 2.3, reload_shells: 2.8 }[clip];
+    const T = tr.get(by.id);
+    T.upper.push({ t0: t, clip, fade: 0.15 }, { t0: r3(t + dur), clip: ride ? null : cls === "pistol" ? "pistol_aim" : null, fade: 0.2 });
+    T.aim = T.aim.map((a) => (a.t0 < t && a.t1 > t ? { ...a, t1: r3(Math.max(a.t0 + 0.2, t - 0.05)) } : a)).filter((a) => !(a.t0 >= t && a.t0 < t + dur));
+    busy.get(by.id).push([t, t + dur]);
+    lastShot.set(by.id, t + dur - (cls === "long" ? 0.75 : 0.5) + 0.1);
+    if (!dry) fired.set(by.id, 0);
+    out.reloads++;
+    return by.id;
+  };
+
+  // ---- Wave 6d/6e vehicle combat & dead-at-car helpers ----
+  const primaryVeh = vehCtx?.vehicles?.[0] || null;
+  const vehRiderFor = (text, t) => {
+    const named = namedLiving(text) || (/\b(you|your)\b/i.test(text) ? youP : null);
+    if (named && riderAt(named.id, t)) return named;
+    return living.find((p) => riderAt(p.id, t)) || null;
+  };
+  const winOfSeat = (seat) => ({ seat_driver: "fl", seat_front: "fr", seat_rear_l: "rl", seat_rear_r: "rr" }[seat] || "fl");
+  const vehRam = (l, text) => {
+    if (!primaryVeh) return null;
+    const tHit0 = r3(Math.min(l.b - 0.15, l.a + 0.35));
+    let shoved = false;
+    if (VEH_SHOVE_RE.test(text) && vehCtx?.stalledIds?.length) {
+      out.vehRams++;
+      shoved = true;
+    }
+    const hasRamKill = VEH_RAM_RE.test(text) || /\b(crush|dead|one|two|three|them)\b/i.test(text);
+    const drv = vehRiderFor(text, tHit0);
+    if (shoved && !hasRamKill) return drv ? [drv.id] : [];
+    const kc = killCount(text, true) || { n: arrivalCount(text) || 1 };
+    const wantN = Math.max(1, kc.n || 1);
+    const cands = zombies.filter((z) => !z.down && !z.behind)
+      .sort((a, b) => (a.vehAction ? 1 : 0) - (b.vehAction ? 1 : 0))
+      .slice(0, wantN);
+    const hasCrowdDead = activeZombieCrowds().length > 0;
+    if (!cands.length && !hasCrowdDead) {
+      if (shoved) return drv ? [drv.id] : [];
+      out.notes.push(`${l.id}: vehicle ram line has no standing dead (% CAST)`);
+      return null;
+    }
+    if (!TWO_WHEEL(primaryVeh)) primaryVeh.crush = true;
+    const focusIds = [];
+    if (drv) focusIds.push(drv.id);
+    cands.forEach((z, idx) => {
+      const tHit = r3(Math.min(l.b - 0.08, tHit0 + idx * 0.22));
+      const vp = vehicleAt(primaryVeh, tHit);
+      const fx = Math.sin(vp.yaw), fz = Math.cos(vp.yaw), rx = -fz, rz = fx;
+      const lat = (idx - (cands.length - 1) * 0.5) * 0.45;
+      const pHit = [r3(vp.x + fx * 0.35 + rx * lat), r3(vp.z + fz * 0.35 + rz * lat)];
+      const zt = tr.get(z.id);
+      z.pos = pHit;
+      if (zt.start) zt.start.pos = pHit;
+      if (zt.segs[0]) zt.segs[0] = { t0: 0, clip: "z_idle", yaw: r3(vp.yaw + Math.PI) };
+      at.set(z.id, pHit);
+      out.contacts.push({ kind: "fall", from: { vehicle: primaryVeh.id }, actor: z.id, crush: true, zone: "torso" });
+      z.down = true;
+      killed.push(z.id);
+      out.kills++;
+      out.vehRams++;
+      focusIds.push(z.id);
+    });
+    return focusIds;
+  };
+  const vehDeadBoard = (l, text) => {
+    if (!primaryVeh || TWO_WHEEL(primaryVeh)) return null;
+    const t0 = r3(Math.max(0.2, l.a + 0.15));
+    const victim = vehRiderFor(text, t0);
+    const z = zombies.find((x) => !x.down && !x.behind && !x.vehAction) || zombies.find((x) => !x.down && !x.vehAction);
+    if (!z) return null;
+    const zt = tr.get(z.id);
+    const geo = vehicleGeo(primaryVeh);
+    if (DRAG_OUT.test(text) && victim) {
+      const rd = riderAt(victim.id, t0);
+      const door = winOfSeat(rd?.seat || "seat_driver");
+      const dj = `door_${door}`;
+      const bp = vehiclePoint(primaryVeh, `board_${door}`, t0);
+      if (bp) {
+        const zp = [r3(bp.x), r3(bp.z)];
+        z.pos = zp;
+        if (zt.start) zt.start.pos = zp;
+        at.set(z.id, zp);
+      }
+      if (!primaryVeh.joints?.[dj]) {
+        (primaryVeh.joints ||= {})[dj] = [[Math.max(0, t0 - 0.3), 62]];
+      }
+      zt.board = [...(zt.board || []), { t: t0, vehicle: primaryVeh.id, how: "drag_out", door, who: victim.id, dist: 2.2 }];
+      const vt = tr.get(victim.id);
+      vt.alight = [...(vt.alight || []), { t: t0, vehicle: primaryVeh.id, how: "dragged", by: z.id }];
+      z.vehAction = "drag_out";
+      out.vehBoards++;
+      return [z.id, victim.id];
+    }
+    if (BONNET_CLIMB.test(text)) {
+      const nosePt = vehiclePoint(primaryVeh, "hood", t0) || vehicleAt(primaryVeh, t0);
+      const vp = vehicleAt(primaryVeh, t0);
+      const zp = [r3((nosePt.x ?? vp.x) + Math.sin(vp.yaw) * 1.4), r3((nosePt.z ?? vp.z) + Math.cos(vp.yaw) * 1.4)];
+      z.pos = zp;
+      if (zt.start) zt.start.pos = zp;
+      at.set(z.id, zp);
+      const tBrake = (vehCtx?.brakeTimes || []).find((bt) => bt >= t0 + 0.8) ?? r3(Math.min(D - 0.6, l.b + 1.8));
+      zt.board = [...(zt.board || []), { t: t0, vehicle: primaryVeh.id, how: "bonnet", off: tBrake, getup: false }];
+      z.vehAction = "bonnet";
+      out.vehBoards++;
+      return victim ? [z.id, victim.id] : [z.id];
+    }
+    if ((SLAP_WINDOW.test(text) || REACH_WINDOW.test(text)) && victim) {
+      const rd = riderAt(victim.id, t0);
+      const win = /\bpassenger\b/i.test(text) ? "fr" : /\bdriver\b/i.test(text) ? "fl" : winOfSeat(rd?.seat || "seat_driver");
+      const W = geo?.glass?.windows?.[`door_${win}`];
+      const broken = REACH_WINDOW.test(text) || /\b(broken|shattered|open|no glass)\b/i.test(text) || (W && !W.glass);
+      const how = broken ? "reach_in" : "slap";
+      const bp = vehiclePoint(primaryVeh, `board_${win}`, t0);
+      if (bp) {
+        const zp = [r3(bp.x), r3(bp.z)];
+        z.pos = zp;
+        if (zt.start) zt.start.pos = zp;
+        at.set(z.id, zp);
+      }
+      const t1 = r3(Math.min(D, Math.max(t0 + 2.4, l.b + 1.4)));
+      zt.board = [...(zt.board || []), { t: t0, vehicle: primaryVeh.id, how, window: win, t1, at: victim.id, ...(broken && W?.glass ? { broken: true } : {}) }];
+      z.vehAction = how;
+      // Inside rider leans away & fends unless aiming
+      if (rd && !busy.get(victim.id).some(([a, b]) => t0 >= a && t0 <= b)) {
+        const rightSide = W ? W.side < 0 : /fr|rr/.test(win);
+        tr.get(victim.id).segs.push({ t0, clip: rightSide ? "sit_fend_window_m" : "sit_fend_window", fade: 0.3 });
+      }
+      out.vehBoards++;
+      return [z.id, victim.id];
+    }
+    return null;
   };
 
   // a side-step (0.9 / 1.6 m across the line of fire, inside the set, elbow room from the others) that clears the line; the
@@ -249,7 +790,7 @@ export function generateFight(C, f) {
   // gets its share of the line's time by its place in the text.
   const clausesOf = (line) => {
     const parts = [];
-    const re = /,\s*(?:and|but|then)\s+|;\s*/gi;
+    const re = /,\s*(?:and|but|then|until)\s+|;\s*/gi;
     let last = 0, m;
     while ((m = re.exec(line.text))) { parts.push([last, m.index]); last = m.index + m[0].length; }
     parts.push([last, line.text.length]);
@@ -278,23 +819,38 @@ export function generateFight(C, f) {
     const ci = CL.findIndex((x) => x.c === l);
     const text = l.text;
     curText = text;
-    const subj = subjectOf(l, people);
+    const cleanForSubj = text.replace(/^(?:behind|past|beside|over)\s+(?:your|his|her|\w+['’]s)\s+(?:shoulder|ear|back|head),?\s*/i, "");
+    const namedAct = namedLiving(cleanForSubj);
+    const subj = namedAct && /\b(?:fires?|shoots?|levels?|swings?|strikes?|drops?)\b/i.test(cleanForSubj) ? namedAct : subjectOf({ ...l, text: cleanForSubj }, people);
     const poss = living.find((p) => new RegExp(`\\b${p.id}['’]s\\b`, "i").test(text));
-    const isMelee = MELEE.test(text) && !/\bfires?\b/i.test(text);
+    const isMelee = MELEE.test(text) && !/\b(?:fires?|shoots?|bolts?)\b/i.test(text);
     // who acts: the subject, a possessive ("Rhona's baton"), else every armed living one (a line with no subject)
-    let actors = [poss, subj].filter((p) => p && !p.zombie && (gunOf(p) || meleeItem(p)));
+    let actors = [poss, subj, namedAct].filter((p, idx, arr) => p && !p.zombie && arr.indexOf(p) === idx && (gunOf(p) || meleeItem(p)));
     if (!actors.length) actors = subj && !subj.zombie ? [subj] : armed.length ? armed : living.filter((p) => p.id === "you");
 
-    // 1. arrivals
+    // 1. arrivals (including crowd > 12 handoffs & doorway flood integration)
     const nA = arrivalCount(text);
     if (nA) {
       const fromWhom = namedLiving(text.replace(/^.*?\bfrom\b/i, "")) && /\bfrom\b/i.test(text) ? namedLiving(text.replace(/^.*?\bfrom\b/i, "")) : null;
       const mk = findMark(text);
       const throughDoor = /through|door|cell|swings? out|gap|threshold/i.test(text);
+      const floodCue = /\b(pours?|floods?|swarms?|surges?|spills?)\b/i.test(text);
       const target = /\b(you|your)\b/i.test(text) || !living.length ? living.find((p) => p.id === "you") : namedLiving(text) || living.find((p) => p.id === "you");
       const ref = fromWhom ? posL(fromWhom.id, l.a) : markPos(mk) || posL(target.id, l.a);
-      const pool = zombies.filter((z) => !z.down && !charge.has(z.id))
+      let pool = zombies.filter((z) => !z.down && !charge.has(z.id))
         .sort((a, b) => (throughDoor ? (!!b.behind - !!a.behind) : (!!a.behind - !!b.behind)) || dist(posZ(a, l.a), ref) - dist(posZ(b, l.a), ref));
+      if (pool.length < nA && activeZombieCrowds().length) {
+        const need = nA - pool.length;
+        const cr = activeZombieCrowds().find((c) => !mk || !c._doorId || c._doorId === mk.label) || activeZombieCrowds()[0];
+        const doorId = cr.held || cr._doorId || null;
+        const refDoor = cr._doorMark ? [cr._doorMark.x, cr._doorMark.z] : ref;
+        const cap = floodCue || nA > 16 ? 6 : 12;
+        const extra = promoteFromCrowd(cr, Math.min(need, cap), r3(Math.max(0.05, l.a - 0.05)), refDoor, doorId);
+        pool = [...pool, ...extra];
+        if ((floodCue || nA > pool.length) && cr._avail > 0) {
+          releaseCrowdFlood(cr, Math.max(0.1, l.a), posL(target.id, l.a));
+        }
+      }
       const lunge = /\blunges?\b/i.test(text);
       let k = 0;
       // a clause that only brings them in: they arrive as the next blow / round comes (kills in the same clause: at once)
@@ -306,13 +862,47 @@ export function generateFight(C, f) {
       const picked = pool.slice(0, nA), byT = new Map();
       for (const z of picked) { const tg = explicit ? target : nearestLiving(z); if (!byT.has(tg)) byT.set(tg, []); byT.get(tg).push(z); }
       for (const [tg, zs] of byT) zs.forEach((z, kk) => { if (sendIn(z, tg, l.a + 0.1, kk, zs.length, lunge, want)) { if ((z.cameAt ?? 0) <= L[i].b) focus.add(z.id); focus.add(tg.id); k++; } });
-      if (k < nA) out.notes.push(`${l.id}: "${text.slice(0, 50)}" asks for ${nA} arriving, ${k} could come (% CAST / doors)`);
+      const crowdCovered = floodCue && activeZombieCrowds().length > 0;
+      if (k < nA && !crowdCovered) out.notes.push(`${l.id}: "${text.slice(0, 50)}" asks for ${nA} arriving, ${k} could come (% CAST / doors)`);
     }
 
-    // 2. kills
-    const gunLine = GUN.test(text) && !isMelee;
-    const kc = killCount(text, gunLine || isMelee);
-    const want = kc ? (kc.summary ? Math.max(0, kc.n - killed.length) : kc.n) : 0;
+    // 1b. fight v2a: bites, turning on screen, ankle grabs, thrown grenades / molotovs, reloads / dry clicks
+    if (BITE.test(text) && !/\bbites? (?:down|back|(?:her|his|my|your) (?:lip|tongue))\b/i.test(text)) (bite(l, text) || []).forEach((x) => focus.add(x));
+    {
+      const tp = [subj, namedLiving(text)].find((p) => p && !p.zombie && p.id !== "you" && living.includes(p));
+      const sign = TURN_VERB.test(text) || TURN_SIGN.test(text);
+      if (tp && sign && (tp.bitten != null || isTurning(tp.state) || /\b(grey|milky|dead|infected|bitten|wrong)\b/i.test(text))) turn(l, text, tp, i).forEach((x) => focus.add(x));
+    }
+    if (ANKLE.test(text) && /\b(grabs?|catch(?:es)?|closes?|hand|fingers|claws?|seizes?|snatch(?:es)?|takes?|has)\b/i.test(text)) (ankle(l, text) || []).forEach((x) => focus.add(x));
+    const thrower = [poss, subj].find((p) => p && !p.zombie && living.includes(p)) || youP;
+    if (THROW.test(text) && (GRENADE.test(text) || MOLOTOV.test(text)) && thrower) (throwAt(l, text, thrower) || []).forEach((x) => focus.add(x));
+    const gunner = [poss, subj, ...actors].find((p) => p && !p.zombie && gunOf(p));
+    if (gunner && DRY.test(text)) [reload(l, text, gunner, true)].forEach((x) => x && focus.add(x));
+    if (gunner && RELOAD.test(text)) [reload(l, text, gunner, false)].forEach((x) => x && focus.add(x));
+
+    // 1c. Wave 6d/6e: vehicle ramming, plow_shove, window slap / reach_in, bonnet climb, collar drag_out
+    let vehHandled = false;
+    if (primaryVeh && (SLAP_WINDOW.test(text) || REACH_WINDOW.test(text) || BONNET_CLIMB.test(text) || DRAG_OUT.test(text))) {
+      const vb = vehDeadBoard(l, text);
+      if (vb) { vb.forEach((x) => focus.add(x)); vehHandled = true; }
+    }
+    if (primaryVeh && (VEH_RAM_RE.test(text) || VEH_SHOVE_RE.test(text)) && !GUN.test(text) && !isMelee) {
+      const vr = vehRam(l, text);
+      if (vr) { vr.forEach((x) => focus.add(x)); vehHandled = true; }
+    }
+
+    // 2. kills (a line about the blast / the fire just after a throw counts the blast's dead — it fires no rounds)
+    const blastLine = !!blast && l.a <= blast.t + 3 && !isMelee && (BLAST_WORDS.test(text) || THROW.test(text));
+    const gunLine = GUN.test(text) && !isMelee && !blastLine;
+    const kc = vehHandled ? null : killCount(text, gunLine || isMelee);
+    let want = kc ? (kc.summary ? Math.max(0, kc.n - killed.length) : kc.n) : 0;
+    if (blastLine && kc && !kc.implied) {
+      const totalCaught = blast.n + (blast.crowdEst || 0);
+      if (blast.kind === "grenade" && kc.n !== totalCaught && !kc.summary) out.notes.push(`${l.id}: the line has ${kc.n} down, the grenade's blast catches ${totalCaught} — move the throw (\`fx\` to) or the dead`);
+      if (blast.kind === "molotov") out.notes.push(`${l.id}: ${totalCaught} of the dead are in the fire, the line has ${kc.n} down — check they go down (burning dead flee, they are not killed by the engine)`);
+      want = 0;
+      blast = null;
+    }
     const pb = POINT_BLANK.test(text);
     const zone = zoneOf(text);
     const mk = findMark(text);
@@ -324,13 +914,53 @@ export function generateFight(C, f) {
       const by = actors[ai++ % actors.length];
       if (!by) break;
       const tm = tNext.get(by.id), bp = posL(by.id, tm);
-      let cands = zombies.filter((z) => !z.down && !z.behind);
+      let cands = zombies.filter((z) => !z.down && !z.behind && !(z.biting > tm));
       if (!cands.length) {
         // nothing in sight: one from behind a door comes through for it ("one drops on the threshold")
         const behind = zombies.filter((z) => !z.down && z.behind).sort((a, b) => dist(posZ(a, l.a), bp) - dist(posZ(b, l.a), bp));
         if (behind.length && (kc && !kc.implied)) { const z = behind[0]; if (sendIn(z, living.find((p) => p.id === "you") || by, l.a + 0.1)) cands = [z]; }
       }
       if (!cands.length) {
+        // Crowd kills (> 12 bodies): fire into the crowd & record scene.crowdKills[]
+        const cr = activeZombieCrowds().find((c) => !c.held || doorOpen(doorOf(c.held)) || /\b(crush|gap|door|crowd|horde|pack|mass|swarm|threshold)\b/i.test(text));
+        if (cr && gunOf(by) && crowdCtx?.crowdKills) {
+          const rem = Math.min(want - k, cr._avail);
+          const aimPt = markPos(mk) || crowdTargetPt(cr, tm);
+          if (aimPt && rem > 0) {
+            const rawCls = gunOf(by), cls = rawCls === "crossbow" ? "pistol" : rawCls;
+            const lv = C.levels?.get(by.id), lim = lv ? limitFor(lv.gun || lv.level, cls) : null;
+            const spacing = Math.max(cls === "long" ? 0.75 : 0.5, lim?.gap ?? 0);
+            const shotsN = Math.min(rem, 4);
+            let tLast = r3(Math.max(tm, (lastShot.get(by.id) ?? -9) + spacing));
+            for (let si = 0; si < shotsN; si++) {
+              const tS = r3(tLast + si * spacing);
+              out.shots.push({ t: tS, actor: by.id, target: [r3(aimPt[0]), AIM_Y[zone], r3(aimPt[1])] });
+              lastShot.set(by.id, tS);
+              out.rounds++;
+            }
+            const aims = tr.get(by.id).aim, prevAim = aims[aims.length - 1];
+            if (prevAim && prevAim.t1 > tLast - 0.45) prevAim.t1 = r3(Math.max(prevAim.t0 + 0.2, tLast - 0.45));
+            aims.push({ t0: r3(tLast - 0.45), t1: r3(tLast + (shotsN - 1) * spacing + 0.35), target: [r3(aimPt[0]), AIM_Y[zone], r3(aimPt[1])], fade: 0.25, fadeOut: 0.15 });
+            if (cls === "pistol" && !riderAt(by.id, tLast) && !busy.get(by.id).some(([a, b]) => tLast >= a && tLast <= b)) {
+              tr.get(by.id).upper.push({ t0: r3(tLast - 0.5), clip: "pistol_aim", fade: 0.15 });
+              busy.get(by.id).push([tLast - 0.5, D]);
+            }
+            crowdCtx.crowdKills.push({
+              t: r3(tLast + 0.04),
+              at: aimPt.map(r3),
+              r: rem > 3 ? 3.2 : 1.8,
+              count: rem,
+              fall: zone === "leg" ? "crumple" : "back",
+              from: bp.map(r3),
+              crowdId: cr.id,
+            });
+            cr._avail -= rem;
+            out.kills += rem;
+            out.crowdKills += rem;
+            focus.add(by.id);
+            break;
+          }
+        }
         if (gunOf(by) && k === 0) {
           // fire at the door they push on (no kill)
           const wait = zombies.find((z) => !z.down && z.behind);
@@ -377,8 +1007,11 @@ export function generateFight(C, f) {
     for (const id of [...focus]) { const z = zombies.find((x) => x.id === id); if (z && z.behind) focus.delete(id); }
     if (focus.size) out.focus.set(i, [...focus]);
   }
-  // after the fight the guns come down (pistol_low), nothing is left aimed at the air
-  for (const p of armed) if (gunOf(p) === "pistol" && lastShot.has(p.id)) tr.get(p.id).upper.push({ t0: r3(Math.min(D, Math.max(f.t1, lastShot.get(p.id) + 0.6) + 0.2)), clip: "pistol_low", fade: 0.4 });
-  for (const z of zombies) if (!z.down && !z.behind && !charge.has(z.id) && !/z_reach_through|z_pinned/.test(z.base || "")) out.notes.push(`${z.id} stands through the fight (no line sends it in or kills it)`);
+  // after the fight the guns come down (pistol_low on foot), nothing is left aimed at the air
+  for (const p of armed) if (gunOf(p) === "pistol" && lastShot.has(p.id) && !riderAt(p.id, Math.max(f.t1, lastShot.get(p.id) + 0.6))) tr.get(p.id).upper.push({ t0: r3(Math.min(D, Math.max(f.t1, lastShot.get(p.id) + 0.6) + 0.2)), clip: "pistol_low", fade: 0.4 });
+  for (const z of zombies) if (!z.down && !z.behind && !z.turned && !z.biting && !z.vehAction && !charge.has(z.id) && !/z_reach_through|z_pinned/.test(z.base || "")) out.notes.push(`${z.id} stands through the fight (no line sends it in or kills it)`);
+  // (the turned leave the dead list again: the scene's cast keeps them as the living figure that turns — engine/turn.js)
+  for (const z of turnedZ) zombies.splice(zombies.indexOf(z), 1);
+  out.turned = turnedZ.map((z) => z.id);
   return out;
 }

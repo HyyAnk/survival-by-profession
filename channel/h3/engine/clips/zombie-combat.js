@@ -2,8 +2,24 @@
 // and for the fields of an attack clip). Content rules: the dead never use the moves of the living (no punches,
 // no kicks, no weapons): hands that claw and grab, a face that bites. Cartoon, never gory: a head hit closes the
 // eyes and the body drops; a body hit only knocks it down.
+import * as THREE from "../../vendor/three.module.js";
+import { solveArm, dimsForRig } from "../motion-ik.js";
 import { attack, LEG, Z_CROUCH, CROUCH_LEGS } from "./combat.js";
 import { ZOMBIE_STAND as STAND, ZOMBIE_FALLS } from "./zombie.js";
+
+const D_REF = dimsForRig(null);
+const _e = new THREE.Euler();
+const wrapPi = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+const r3 = (x) => Math.round(x * 1000) / 1000;
+function armTo(side, hand, pole, ref = side === "L" ? [-1.2, 0, 0.2] : [-1.2, 0, -0.2]) {
+  const s = solveArm(side === "L" ? D_REF.shL : D_REF.shR, new THREE.Vector3(...hand), new THREE.Vector3(...pole), D_REF.arm1, D_REF.arm2);
+  _e.setFromQuaternion(s.q, "XYZ");
+  const e1 = [_e.x, _e.y, _e.z];
+  const e2 = [wrapPi(_e.x + Math.PI), wrapPi(Math.PI - _e.y), wrapPi(_e.z + Math.PI)];
+  const dist = (e) => e.reduce((m, v, i) => m + wrapPi(v - ref[i]) ** 2, 0);
+  const e = dist(e2) < dist(e1) ? e2 : e1;
+  return { ["sh" + side]: e.map((v, i) => r3(ref[i] + wrapPi(v - ref[i]))), ["el" + side]: r3(s.elbow) };
+}
 
 const z = (o) => attack({ family: "zombie", ready: STAND, hands: "claw", previewFrom: "z_idle", expr: [[0, "dead_snarl"], [0.2, "bite_open"], [0.8, "dead_snarl"]], ...o });
 
@@ -168,6 +184,99 @@ const zDeadStill = {
   expr: "dead_closed", hands: "limp", contacts: { L: [], R: [] }, keys: [{ u: 0, pose: { groundK: 1 } }],
 };
 
+// ---------------------------------------------------------------------------
+// Blinded by extinguisher powder / CO2 spray (F8): initial recoil, standing disoriented eye-shield/grope, upper layer
+// ---------------------------------------------------------------------------
+const BLIND_LEGS = {
+  hipL: [-0.28, 0, 0.1], kneeL: 0.46, ankleL: -0.18,
+  hipR: [0.05, 0.12, -0.1], kneeR: 0.4, ankleR: -0.34,
+};
+const BLIND_BASE = {
+  ...STAND,
+  pelvisPos: [0, 0.818, -0.01], pelvisRot: [0.06, 0, 0.02], lowSpineRot: [0.1, 0, -0.02], upChestRot: [0.12, 0.04, 0],
+  headRot: [-0.14, 0.22, 0.14],
+  ...BLIND_LEGS,
+  ...armTo("L", [0.12, 0.44, 0.3], [0.7, -0.6, 0.4]),
+  ...armTo("R", [-0.22, 0.28, 0.39], [-0.8, -0.6, 0.1]),
+  wristL: [0.15, 0.5, 0.1], wristR: [0.1, -0.2, 0],
+};
+
+// struck in the face by extinguisher spray: jerks head back, raises claws toward eyes, staggers back half a step
+const zBlindRecoil = {
+  name: "z_blind_recoil", label: "Zombie trúng tia xịt vào mặt → giật lùi che mắt", kind: "oneshot", dur: 0.72, base: STAND,
+  previewFrom: "z_idle", previewThen: "z_blind",
+  root: [{ u: 0, z: 0 }, { u: 0.42, z: -0.24, ease: "out" }, { u: 1, z: -0.28, ease: "out" }],
+  contacts: { L: [[0, 0.14], [0.5, 1]], R: [[0, 0.34], [0.76, 1]] },
+  events: [{ u: 0.04, name: "blind_hit" }],
+  expr: [[0, "bite_open"], [0.14, "dead_blind"]],
+  hands: "claw",
+  keys: [
+    { u: 0, pose: { ...STAND } },
+    { u: 0.22, ease: "out", pose: {
+      pelvisPos: [0, 0.822, -0.03], pelvisRot: [-0.06, 0, 0.03], lowSpineRot: [-0.12, 0.1, 0], upChestRot: [-0.2, 0.16, 0],
+      headRot: [-0.42, -0.22, 0.14],
+      hipL: [0.18, 0, 0.08], kneeL: 0.46, ankleL: 0.08, hipR: [-0.22, 0.1, -0.1], kneeR: 0.38, ankleR: -0.2,
+      ...armTo("L", [0.14, 0.42, 0.3], [0.7, -0.6, 0.4]),
+      ...armTo("R", [-0.15, 0.41, 0.31], [-0.7, -0.6, 0.4]),
+      wristL: [0.15, 0.45, 0.1], wristR: [0.15, -0.45, -0.1],
+    } },
+    { u: 0.58, ease: "inOut", pose: {
+      pelvisPos: [0, 0.816, -0.015], pelvisRot: [0.05, 0, 0.02], lowSpineRot: [0.08, -0.06, -0.02], upChestRot: [0.1, -0.08, 0],
+      headRot: [-0.18, 0.26, -0.08],
+      ...BLIND_LEGS,
+      ...armTo("L", [0.11, 0.44, 0.3], [0.75, -0.5, 0.4]),
+      ...armTo("R", [-0.2, 0.33, 0.36], [-0.8, -0.6, 0.2]),
+      wristL: [0.15, 0.5, 0.1], wristR: [0.1, -0.25, 0],
+    } },
+    { u: 1, ease: "inOut", pose: { ...BLIND_BASE } },
+  ],
+};
+
+// blinded & disoriented: left claw swipes/shields across eyes, right claw gropes blindly ahead, head shakes
+const zBlind = {
+  name: "z_blind", label: "Zombie bị mù mắt → che mắt, quờ quạng mất phương hướng", kind: "pose", dur: 2.4,
+  base: BLIND_BASE, contacts: { L: [[0, 1]], R: [[0, 1]] },
+  expr: "dead_blind", hands: [[0, "claw"], [0.35, "reach"], [0.65, "claw"]],
+  keys: [
+    { u: 0, pose: {
+      pelvisPos: [0.01, 0.818, -0.01], lowSpineRot: [0.1, 0.06, -0.02], upChestRot: [0.12, 0.1, 0.04],
+      headRot: [-0.12, 0.3, 0.16],
+      ...armTo("L", [0.12, 0.44, 0.3], [0.75, -0.55, 0.4]),
+      ...armTo("R", [-0.14, 0.33, 0.42], [-0.75, -0.65, 0.1]),
+    } },
+    { u: 0.25, ease: "inOut", pose: {
+      pelvisPos: [-0.018, 0.812, 0.0], lowSpineRot: [0.12, -0.08, 0.02], upChestRot: [0.15, -0.14, -0.05],
+      headRot: [-0.22, -0.32, -0.14],
+      ...armTo("L", [0.03, 0.43, 0.31], [0.75, -0.55, 0.45]),
+      ...armTo("R", [-0.28, 0.26, 0.36], [-0.85, -0.65, 0.05]),
+    } },
+    { u: 0.5, ease: "inOut", pose: {
+      pelvisPos: [0.008, 0.815, -0.015], lowSpineRot: [0.11, 0.02, -0.01], upChestRot: [0.14, 0.04, 0.02],
+      headRot: [-0.04, 0.14, 0.18],
+      ...armTo("L", [0.14, 0.43, 0.3], [0.7, -0.6, 0.4]),
+      ...armTo("R", [-0.13, 0.42, 0.31], [-0.7, -0.6, 0.4]),
+    } },
+    { u: 0.75, ease: "inOut", pose: {
+      pelvisPos: [-0.012, 0.82, 0.005], lowSpineRot: [0.09, -0.04, 0.01], upChestRot: [0.11, -0.08, -0.03],
+      headRot: [-0.18, -0.2, -0.1],
+      ...armTo("L", [0.13, 0.45, 0.29], [0.75, -0.55, 0.4]),
+      ...armTo("R", [-0.18, 0.37, 0.42], [-0.75, -0.6, 0.15]),
+    } },
+  ],
+};
+
+// upper-body layer version of z_blind for overlaying on a zombie gait
+const zBlindUpper = {
+  ...zBlind,
+  name: "z_blind_upper",
+  label: "Zombie bị mù mắt (lớp thân trên)",
+  mask: "upper",
+};
+
 // (each fall says with `fallFor` which kinds of blow it suits, 1 = first choice: the combat system takes the best
 // one that is not the fall before it)
-export const ZOMBIE_COMBAT_CLIPS = [zClawHigh, zClawSwipe, zLungeLow, zPounceFloor, zGrabBack, zDeadSpin, zDeadThrown, zDeadFold, zDeadFwd, zDeadKnees, zDeadStill, zStagger];
+export const ZOMBIE_COMBAT_CLIPS = [
+  zClawHigh, zClawSwipe, zLungeLow, zPounceFloor, zGrabBack,
+  zDeadSpin, zDeadThrown, zDeadFold, zDeadFwd, zDeadKnees, zDeadStill, zStagger,
+  zBlindRecoil, zBlind, zBlindUpper,
+];

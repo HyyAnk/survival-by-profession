@@ -1,7 +1,7 @@
 import * as THREE from "../vendor/three.module.js";
 import { createPool, makeBlotchTexture, ANCHORS } from "./fx-core.js";
 import { makeRng } from "./materials.js";
-import { fxPoint, rootAt } from "./motion-track.js";
+import { fxPoint, rootAt, evalTrack } from "./motion-track.js";
 import { createDebris } from "./fx-debris.js";
 import { createBreakables } from "./fx-break.js";
 import { createCollapses, COLLAPSE_KINDS } from "./fx-collapse.js";
@@ -9,6 +9,8 @@ import { expandFx, flightAt, sheetPoly, polyCentre, inPoly, roomSmokeAt, gasClou
 import { vehicleFrame, vehicleAt, vehicleBox, vehicleFx, vehicleStateAt, applyVehicle, vehiclePoint } from "./motion-vehicle.js";
 import { collectWaterSources, sprinklerHeads, resolveJetAt, castWaterRay, sprinklerSmokeFactor } from "./fx-water.js";
 import { stuntDust } from "./bike-decor.js";
+import { watercraftSpray } from "./watercraft-fx.js";
+import { aircraftDownwashFx, aircraftTouchdownFx } from "./motion-aircraft.js";
 
 /**
  * Scene FX (docs/h3-fx-roadmap.md F0–F4, first pass): fire, smoke columns, explosions with their aftermath, and
@@ -39,16 +41,21 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
   const crowdBurners = crowdSim?.burners?.() || [];
   // (two-wheeler stunts kick up dust and strike sparks — bike-decor.js, wave 6c-2)
   const puffs = stuntDust(sceneSpec.vehicles);
+  const wind = sceneSpec.fxWind || [0.35, 0.05];
+  // (watercraft bow spray, prop wash churn, oar splashes — watercraft-fx.js)
+  const waterSpray = watercraftSpray(sceneSpec.vehicles, sceneSpec.duration);
+  // (helicopter rotor downwash dust / mist & fixed-wing touchdown tire smoke — motion-aircraft.js)
+  const heliWash = aircraftDownwashFx(sceneSpec.vehicles, sceneSpec.duration, wind);
+  const planeTouch = aircraftTouchdownFx(sceneSpec.vehicles, sceneSpec.duration, wind);
   // (a body smashed on the ground — squash.js track.flats with `ring`: a fall from a height — throws a low ring of dust)
   const rings = [...(tracks?.entries?.() || [])].flatMap(([id, tr]) => (tr.flats || []).filter((f) => f.ring).map((f) => ({ id, f })));
   // (electrocuted bodies — motion-track.js `shock` contacts: sparks at the wire, a blue flash, scorch + smoke; the arcs: shock.js)
   const shockers = [...(tracks?.entries?.() || [])].filter(([, tr]) => tr.shocks && tr.shocks.length);
   // (a head smashed flat — headsmash.js, track.heads: a puff of dust where it was hit)
   const smashes = [...(tracks?.entries?.() || [])].flatMap(([id, tr]) => (tr.heads || []).filter((h) => h.at).map((h) => ({ id, h })));
-  if (!events.length && !burners.length && !crowdBurners.length && !puffs.length && !rings.length && !shockers.length && !smashes.length) return null;
+  if (!events.length && !burners.length && !crowdBurners.length && !puffs.length && !waterSpray.length && !heliWash.puffs.length && !planeTouch.puffs.length && !planeTouch.waterPuffs.length && !rings.length && !shockers.length && !smashes.length) return null;
 
   const G = 9.81;
-  const wind = sceneSpec.fxWind || [0.35, 0.05];
   const pools = { ball: createPool("ball"), flame: createPool("flame"), smoke: createPool("smoke"), dust: createPool("dust"), spark: createPool("spark"), ember: createPool("ember"), glint: createPool("glint"), water: createPool("water") };
   const deb = createDebris({ scene, noInk });
   const lightSources = []; // { pos: Vector3 | () => Vector3, k(t) -> intensity, color }
@@ -69,12 +76,21 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
     return rgb.map((c) => c * k);
   };
   const duration = sceneSpec.duration ?? 72.25;
+  const _actCache = new Map();
   const actorsAt = (t) => {
+    const key = Math.round(t * 20);
+    if (_actCache.has(key)) return _actCache.get(key);
     const out = [];
     for (const [id, tr] of tracks?.entries?.() || []) {
       const r = rootAt(tr, t);
-      if (r) out.push({ id, ...r, cfg: sceneSpec.actors?.[id] });
+      if (r) {
+        const sc = tr.dims?.scale ?? 1;
+        const res = tr.segs ? evalTrack(tr, t, { noReach: true, noBite: true }) : null;
+        const h = res && res.groundK > 0.5 ? 0.42 * sc : res && /crawl/.test(res.clip || "") ? 0.55 * sc : res && /crouch|kneel/.test(res.clip || "") ? 1.05 * sc : 1.7 * sc;
+        out.push({ id, ...r, r: 0.36 * sc, h, cfg: sceneSpec.actors?.[id] });
+      }
     }
+    _actCache.set(key, out);
     return out;
   };
   const W = collectWaterSources({ fx: events, world, sceneSpec, actorsAt, vehicles: sceneSpec.vehicles, duration });
@@ -1314,7 +1330,110 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
     }
   }
 
-  const OWN_TIMELINE = ["grenade", "molotov", "fuel_sheet", "smoke_grenade", "tear_gas", "room_smoke", "dust_wave", "motes", "steam", "spray", "hose", "water_cannon", "sprinkler", "douse", "car_crash", "car_blast", "car_tip", "scrape_sparks", "car_fire", ...COLLAPSE_KINDS];
+  // ---- F7/Military: cannon & autocannon muzzle flash, blast smoke, tracer, ground dust ----
+  function addCannonMuzzleFx(e, rnd) {
+    const t = e.t ?? 0;
+    const p = e.muzzlePos || [0, 2, 0];
+    const d = e.muzzleDir || [0, 0, 1];
+    const heavy = !!e.isHeavy;
+    const S = heavy ? (e.size ?? 1.2) : (e.size ?? 0.45);
+    const kind = heavy ? "tank_fire" : "apc_fire";
+    timeline.push({ t, kind, at: p, power: heavy ? 1.4 : 0.75, vehicle: e.vehicle });
+
+    // Orthogonal basis around muzzle direction for radial blast ring
+    const upRef = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    const u1 = [d[1] * upRef[2] - d[2] * upRef[1], d[2] * upRef[0] - d[0] * upRef[2], d[0] * upRef[1] - d[1] * upRef[0]];
+    const u1l = Math.hypot(...u1) || 1;
+    u1[0] /= u1l; u1[1] /= u1l; u1[2] /= u1l;
+    const u2 = [d[1] * u1[2] - d[2] * u1[1], d[2] * u1[0] - d[0] * u1[2], d[0] * u1[1] - d[1] * u1[0]];
+
+    // 1. Muzzle fireball + forward jet
+    const nBall = heavy ? 10 : 4;
+    for (let i = 0; i < nBall; i++) {
+      const fwd = lerpR(rnd, 2.5, heavy ? 11.5 : 8.0) * (heavy ? 1 : 0.7);
+      const spread = lerpR(rnd, 0.3, heavy ? 2.6 : 1.0);
+      const a = rnd() * Math.PI * 2;
+      const vx = d[0] * fwd + (u1[0] * Math.cos(a) + u2[0] * Math.sin(a)) * spread;
+      const vy = d[1] * fwd + (u1[1] * Math.cos(a) + u2[1] * Math.sin(a)) * spread;
+      const vz = d[2] * fwd + (u1[2] * Math.cos(a) + u2[2] * Math.sin(a)) * spread;
+      pools.ball.add({
+        ground: 0, t: t + rnd() * 0.015, life: heavy ? lerpR(rnd, 0.14, 0.24) : lerpR(rnd, 0.05, 0.09),
+        p0: [p[0] + d[0] * 0.15, p[1] + d[1] * 0.15, p[2] + d[2] * 0.15],
+        v: [vx, vy, vz], acc: [0, 0.6, 0], drag: 5.5,
+        s0: heavy ? lerpR(rnd, 0.42, 0.75) : lerpR(rnd, 0.18, 0.32),
+        s1: heavy ? lerpR(rnd, 0.85, 1.45) : lerpR(rnd, 0.32, 0.55),
+        alpha: 0.78, fadeIn: 0.005, heat: lerpR(rnd, 0.72, 0.94), seed: rnd(),
+      });
+    }
+
+    // 2. Tracer / shell streak flying toward hitPos
+    if (e.hitPos && e.flightT > 0.01) {
+      const h = e.hitPos;
+      const vx = (h[0] - p[0]) / e.flightT, vy = (h[1] - p[1]) / e.flightT, vz = (h[2] - p[2]) / e.flightT;
+      const nTr = heavy ? 4 : 3;
+      for (let i = 0; i < nTr; i++) {
+        pools.spark.add({
+          ground: 0, t: t + i * 0.004, life: Math.min(0.45, e.flightT),
+          p0: [p[0], p[1], p[2]], v: [vx, vy, vz], acc: [0, 0, 0], drag: 0,
+          s0: heavy ? 0.14 : 0.075, s1: heavy ? 0.10 : 0.055, alpha: 1.0, color: [1.0, 0.86, 0.42], seed: rnd(),
+        });
+      }
+    }
+
+    // 3. Muzzle blast smoke ring & lingering gunsmoke
+    const nSmk = heavy ? 16 : 6;
+    for (let i = 0; i < nSmk; i++) {
+      const a = (i / nSmk) * Math.PI * 2 + rnd() * 0.3;
+      const sp = lerpR(rnd, 1.4, heavy ? 4.4 : 2.2);
+      const fwd = lerpR(rnd, 0.6, heavy ? 4.8 : 2.6);
+      pools.smoke.add({
+        ground: 0, t: t + lerpR(rnd, 0.03, 0.12), life: lerpR(rnd, 1.4, heavy ? 3.2 : 1.9),
+        p0: [p[0] + d[0] * 0.35, p[1] + d[1] * 0.35, p[2] + d[2] * 0.35],
+        v: [d[0] * fwd + (u1[0] * Math.cos(a) + u2[0] * Math.sin(a)) * sp, d[1] * fwd + (u1[1] * Math.cos(a) + u2[1] * Math.sin(a)) * sp + 0.45, d[2] * fwd + (u1[2] * Math.cos(a) + u2[2] * Math.sin(a)) * sp],
+        acc: [wind[0] * 0.6, 0.35, wind[1] * 0.6], drag: 2.2,
+        s0: heavy ? 0.48 : 0.22, s1: heavy ? lerpR(rnd, 1.5, 2.4) : lerpR(rnd, 0.65, 1.1),
+        alpha: heavy ? 0.56 : 0.34, fadeIn: 0.03, color: grey([0.68, 0.66, 0.63], rnd, 0.85, 1.15), seed: rnd(),
+      });
+    }
+
+    // 4. Propellant sparks + muzzle ground dust puff (heavy 120mm cannon overpressure)
+    const nSp = heavy ? 24 : 8;
+    for (let i = 0; i < nSp; i++) {
+      const fwd = lerpR(rnd, 5, 16);
+      const sp = lerpR(rnd, 0.8, 3.5);
+      const a = rnd() * Math.PI * 2;
+      pools.spark.add({
+        ground: 0, t: t + rnd() * 0.02, life: lerpR(rnd, 0.15, 0.42), p0: p,
+        v: [d[0] * fwd + (u1[0] * Math.cos(a) + u2[0] * Math.sin(a)) * sp, d[1] * fwd + (u1[1] * Math.cos(a) + u2[1] * Math.sin(a)) * sp, d[2] * fwd + (u1[2] * Math.cos(a) + u2[2] * Math.sin(a)) * sp],
+        acc: [0, -G, 0], drag: 1.4, s0: 0.045, s1: 0.02, alpha: 1, color: [1.0, 0.72, 0.30], seed: rnd(),
+      });
+    }
+    if (heavy && p[1] < 3.6) {
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2 + rnd() * 0.2, sp = lerpR(rnd, 3.2, 6.2);
+        pools.dust.add({
+          ground: 0, t: t + 0.03 + rnd() * 0.04, life: lerpR(rnd, 1.0, 1.8),
+          p0: [p[0] + Math.cos(a) * 0.5, 0.18, p[2] + Math.sin(a) * 0.5],
+          v: [Math.cos(a) * sp, lerpR(rnd, 0.2, 0.6), Math.sin(a) * sp],
+          acc: [wind[0], 0.1, wind[1]], drag: 2.6, s0: 0.42, s1: lerpR(rnd, 1.4, 2.2),
+          alpha: 0.38, fadeIn: 0.04, color: grey([0.46, 0.42, 0.37], rnd, 0.88, 1.12), seed: rnd(),
+        });
+      }
+    }
+
+    // 5. Muzzle light & camera shake
+    lightSources.push({
+      pos: new THREE.Vector3(p[0], p[1], p[2]),
+      color: 0xffc06a,
+      k: (tt) => {
+        const a = tt - t;
+        return a < 0 || a > 0.25 ? 0 : (heavy ? 52 * S : 24 * S) * Math.exp(-a * (heavy ? 18 : 34));
+      },
+    });
+    if (e.shake !== 0) shakes.push({ t, at: new THREE.Vector3(...p), power: (e.shake ?? (heavy ? 0.55 : 0.14)) });
+  }
+
+  const OWN_TIMELINE = ["grenade", "molotov", "fuel_sheet", "smoke_grenade", "tear_gas", "room_smoke", "dust_wave", "motes", "steam", "spray", "hose", "water_cannon", "tank_fire", "cannon_fire", "apc_fire", "turret_fire", "sprinkler", "douse", "car_crash", "car_blast", "car_tip", "scrape_sparks", "car_fire", ...COLLAPSE_KINDS];
   events.forEach((e0) => {
     const rnd = makeRng(1009 + e0._i * 7919);
     const at = e0.at != null ? fxPoint(e0.at, e0.t ?? 0, rootOf) : null;
@@ -1337,6 +1456,7 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
     else if (e.kind === "steam") addSteam(e, rnd);
     else if (e.kind === "spray") addSpray(e, rnd);
     else if (e.kind === "hose" || e.kind === "water_cannon") addWaterJet(e, rnd);
+    else if (/^(tank_fire|cannon_fire|apc_fire|turret_fire)$/.test(e.kind)) addCannonMuzzleFx(e, rnd);
     else if (e.kind === "sprinkler") addSprinkler(e, rnd);
     else if (e.kind === "douse") addDouse(e, rnd);
     else if (/^car_(crash|blast|tip)$|^scrape_sparks$/.test(e.kind)) addCarEvent(e, rnd);
@@ -1372,6 +1492,37 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
       }
     }
   }
+  {
+    const rnd = makeRng(4243);
+    for (const q of waterSpray) {
+      const n = q.n ?? 2, P = q.power ?? 0.6;
+      for (let i = 0; i < n; i++) {
+        const j = () => lerpR(rnd, -0.09, 0.09);
+        pools.water.add({
+          ground: q.ground ?? 0,
+          t: q.t + rnd() * 0.05,
+          life: lerpR(rnd, 0.28, 0.56),
+          p0: [q.x + j(), q.y + rnd() * 0.04, q.z + j()],
+          v: [
+            (q.vx || 0) * lerpR(rnd, 0.75, 1.25) + lerpR(rnd, -0.45, 0.45),
+            (q.vy || 0.8) * lerpR(rnd, 0.75, 1.25) + 0.25 * P,
+            (q.vz || 0) * lerpR(rnd, 0.75, 1.25) + lerpR(rnd, -0.45, 0.45),
+          ],
+          acc: [wind[0] * 0.4, -G * 0.85, wind[1] * 0.4],
+          drag: 0.75,
+          s0: 0.065 + 0.04 * P,
+          s1: 0.14 + 0.08 * P,
+          alpha: 0.72,
+          fadeIn: 0.015,
+          color: grey([0.88, 0.96, 1.0], rnd, 0.92, 1.04),
+          seed: rnd(),
+        });
+      }
+    }
+  }
+  for (const p of heliWash.puffs) pools.dust.add(p);
+  for (const p of planeTouch.puffs) pools.dust.add(p);
+  for (const p of planeTouch.waterPuffs) pools.water.add(p);
   const meshes = Object.values(pools).map((p) => p.build(scene, noInk)).filter(Boolean);
   // soft particles: the scene's depth (opaque things only), drawn by prepass() just before each frame
   const depthU = { tex: { value: null }, has: { value: 0 }, near: { value: 0.1 }, far: { value: 1000 } };
@@ -1585,6 +1736,8 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
     timeline() {
       return [
         ...timeline,
+        ...heliWash.timeline,
+        ...planeTouch.timeline,
         ...brk.timeline,
         ...clp.timeline,
         ...burners.flatMap(([id, tr]) => tr.burns.map((b) => ({ t: b.t, kind: "burn", actor: id, until: b.t + (b.dur ?? 14) }))),

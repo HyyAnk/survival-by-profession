@@ -79,6 +79,7 @@ function police(k, p, { seg, worn, policeBody, policeScuff, policeCollar, lanyar
   k.grip('grip_r', [0, 0, 0], [0, 0, 1], [1, 0, 0]);
   k.point('tip', [0, 0, 0.515], [0, 0, 1]);
   k.point('strike', [0, 0.0165, 0.38], [0, 1, 0]);
+  k.point('mount_belt', [0, 0, 0.08], [0, 0, 1], { up: [1, 0, 0] });
 
   // Primary silhouette (lod: 2): rubber grip, tapered shaft, rounded tip cone (-0.085 to +0.515 = 0.60 m)
   k.limb([0, 0, -0.085], [0, 0, 0.085], 0.0155, 'rubber', { lod: 2, seg });
@@ -114,6 +115,7 @@ function riot(k, p, { seg, worn, riotBody, riotGuard }) {
   k.grip('grip_r', [0, 0, 0], [0, 0, 1], [1, 0, 0]);
   k.point('tip', [0, 0, 0.605], [0, 0, 1]);
   k.point('strike', [0, 0.019, 0.44], [0, 1, 0]);
+  k.point('mount_belt', [0, 0, 0.08], [0, 0, 1], { up: [1, 0, 0] });
 
   // Primary silhouette (lod: 2): heavy pommel, grip sleeve, wide flared guard flange, thick shaft, blunt rubber tip
   k.limb([0, 0, -0.095], [0, 0, -0.068], 0.0205, riotGuard, { lod: 2, seg, rEnd: 0.0175 });
@@ -146,8 +148,10 @@ function riot(k, p, { seg, worn, riotBody, riotGuard }) {
 // 3. Walking stick: 0.92 m wooden cane with smooth curved crook handle around grip_r, brass collar, rubber ferrule tip
 function walking_stick(k, p, { seg, worn, caneWood, caneCollar }) {
   k.grip('grip_r', [0, 0, 0], [0, 0, 1], [1, 0, 0]);
+  k.grip('grip_carry', [0, 0.098, -0.015], [0, 0, 1], [0, -1, 0]);
   k.point('tip', [0, 0, 0.842], [0, 0, 1]);
   k.point('strike', [0, 0.012, 0.65], [0, 1, 0]);
+  k.point('mount_belt', [0, 0.06, 0.06], [0, 0, 1], { up: [1, 0, 0] });
 
   // Smooth 6-segment semicircular J-crook rising in +Y and curving back in -Z from z = -0.024
   const crookPts = [
@@ -203,8 +207,11 @@ function walking_stick(k, p, { seg, worn, caneWood, caneCollar }) {
 function staff(k, p, { seg, worn, staffWood, staffWrap, staffCollar }) {
   k.grip('grip_r', [0, 0, 0], [0, 0, 1], [1, 0, 0]);
   k.grip('grip_l', [0, 0, 0.44], [0, 0, 1], [-1, 0, 0]);
+  k.grip('grip_carry', [0, 0, 0.46], [0, 0, 1], [1, 0, 0]);
   k.point('tip', [0, 0, 1.35], [0, 0, 1]);
   k.point('strike', [0, 0.016, 1.05], [0, 1, 0]);
+  k.point('mount_back', [0, 0, 0.46], [0, 0, 1], { up: [1, 0, 0] });
+  k.point('mount_chest', [0, 0, 0.46], [0, 0, 1], { up: [-1, 0, 0] });
 
   // Primary silhouette (lod: 2): gently swelled pole + chamfered ends (-0.35 to +1.35 = 1.70 m)
   k.limb([0, 0, -0.350], [0, 0, -0.322], 0.010, staffWood, { lod: 2, seg, rEnd: 0.015 });
@@ -242,8 +249,11 @@ function staff(k, p, { seg, worn, staffWood, staffWrap, staffCollar }) {
 function pipe_staff(k, p, { seg, worn, pipeBody, pipeCoupler, pipeWrap }) {
   k.grip('grip_r', [0, 0, 0], [0, 0, 1], [1, 0, 0]);
   k.grip('grip_l', [0, 0, 0.42], [0, 0, 1], [-1, 0, 0]);
+  k.grip('grip_carry', [0, 0, 0.44], [0, 0, 1], [1, 0, 0]);
   k.point('tip', [0, 0, 1.28], [0, 0, 1]);
   k.point('strike', [0, 0.015, 0.98], [0, 1, 0]);
+  k.point('mount_back', [0, 0, 0.44], [0, 0, 1], { up: [1, 0, 0] });
+  k.point('mount_chest', [0, 0, 0.44], [0, 0, 1], { up: [-1, 0, 0] });
 
   // Primary silhouette (lod: 2): straight conduit tube + flanged pipe end caps (-0.32 to +1.28 = 1.60 m)
   k.limb([0, 0, -0.320], [0, 0, -0.285], 0.015, pipeCoupler, { lod: 2, seg });

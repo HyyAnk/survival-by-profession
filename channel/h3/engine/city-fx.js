@@ -24,6 +24,8 @@ export function createCityFx({ scene, city, world = {}, sceneSpec = {}, noInk = 
   scene.add(group);
 
   const [ox, oz] = world.city?.origin || [0, 0];
+  const cityYaw = world.city?.yaw || 0;
+  const cCos = Math.cos(cityYaw), cSin = Math.sin(cityYaw);
   const stageY = city.stageY || 0;
   const duration = Math.max(10, Number(sceneSpec?.duration ?? 72));
   const seed = D.seed ?? 7;
@@ -36,7 +38,11 @@ export function createCityFx({ scene, city, world = {}, sceneSpec = {}, noInk = 
   })();
 
   const sites = city.disasterFx || { burns: [], poles: [], beacons: [] };
-  const toScene = (x, y, z) => [x - ox, y - stageY, z - oz];
+  const toScene = (x, y, z) => {
+    const dx = x - ox, dz = z - oz;
+    return cityYaw ? [dx * cCos + dz * cSin, y - stageY, -dx * cSin + dz * cCos] : [dx, y - stageY, dz];
+  };
+  const toCityXZ = (sx, sz) => (cityYaw ? [ox + sx * cCos - sz * cSin, oz + sx * cSin + sz * cCos] : [ox + sx, oz + sz]);
 
   // ---------- 1. Distant Smoke Plumes (culled < 35 m or > 900 m from camera) ----------
   const plumes = [];
@@ -124,7 +130,7 @@ export function createCityFx({ scene, city, world = {}, sceneSpec = {}, noInk = 
     const fadeByDay = Math.max(0.25, 1.0 - Math.max(0, D.day - 1) * 0.052);
     sites.beacons.slice(0, 5).forEach((b, idx) => {
       const [bx, by, bz] = toScene(b.x, b.y, b.z);
-      const th = ((b.rot || 0) * Math.PI) / 180;
+      const th = ((b.rot || 0) * Math.PI) / 180 + cityYaw;
       const c = Math.cos(th), s = Math.sin(th);
       const rx = (lx, lz) => [lx * c + lz * s, -lx * s + lz * c];
 
@@ -215,8 +221,7 @@ export function createCityFx({ scene, city, world = {}, sceneSpec = {}, noInk = 
 
     if (moteUniforms.length && camera) {
       const w = Array.isArray(skyWind) ? skyWind : baseWind;
-      const gx = camera.position.x + ox;
-      const gz = camera.position.z + oz;
+      const [gx, gz] = toCityXZ(camera.position.x, camera.position.z);
       const groundSceneY = (city.surfaceAt ? city.surfaceAt(gx, gz) : stageY) - stageY;
       for (const u of moteUniforms) {
         u.uTime.value = t;

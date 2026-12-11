@@ -10,6 +10,7 @@
 import * as THREE from "../vendor/three.module.js";
 import { buildModel, meshBySlotN, resolvePalette, hash32 } from "../../atlas/kit/kit.mjs";
 import { createGround } from "./city-ground.js";
+import { createFarCity } from "./city-far.js";
 import { createPaint, createTufts } from "./city-paint.js";
 import { resolveDisaster, generateDisasterPlacements } from "./city-disaster.js";
 
@@ -45,8 +46,9 @@ const Y = { base: -0.08, lot: -0.04, walk: 0.0, road: 0.02, line: 0.035 };   // 
  * @param {boolean} [o.signs=true]    print the name boards (canvas text, near level only)
  * @param {Array} [o.noInk]           planes the outline pass must skip (the composer's excludeFromOutline list)
  * @param {Array} [o.clear]           [[x, z, r]] layout metres: street pieces inside these circles are left out
+ * @param {object} [o.omit]           { places?: number[], mass?: number[], lots?: string[], near?: [[x, z, r]] } host buildings omitted
  */
-export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 650], signs = true, noInk = [], clear = [], stage = null, horizon = undefined, massGlow = false, look = "flat", terrainShade = true, terrainFile = null, landTrees = true, landRocks = true, waterReflect = true, disaster = null }) {
+export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 650], signs = true, noInk = [], clear = [], omit = null, stage = null, horizon = undefined, massGlow = false, look = "flat", terrainShade = true, terrainFile = null, landTrees = true, landRocks = true, waterReflect = true, disaster = null, farCity = null, farGlow = massGlow, farTraffic = true }) {
   const { LIB, palette } = kit, CITY = layout.city;
   const D = resolveDisaster(disaster);
   const blackout = D?.blackout === true;
@@ -83,6 +85,10 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   const ground = G.group; group.add(ground);
   shade = G.shade; if (shade) for (const m of mats.values()) shade.patch(m);
   const { heightAt, surfaceAt } = G;
+  // the far city (city-far.js, owner 2026-12-10): every atlas lot round the layout, out to the horizon, as plain massing —
+  // a high camera sees whole cities instead of the layout's island on grey land. farCity = the baked file { meta, bytes }.
+  const far = farCity?.meta && horizon !== null && layout.terrain ? createFarCity({ data: farCity, layout, heightAt, waterAt: G.waterAt, toon, palette, horizon: horizon || {}, noInk, glow, lights: farGlow && !blackout, traffic: farTraffic }) : null;
+  if (far) { group.add(far.group); stats.far = far.stats; }
   const baseY = new Map();   // placement idx -> the height its base stands at (the lowest corner: never floats)
   // a corner standing over the water (a lot the planner's smoother coast let poke past a quay) never pulls a base down
   const landH = (x, z) => { const h = heightAt(x, z), w = G.waterAt(x, z); return w && h < w.level ? Infinity : h; };
@@ -197,8 +203,29 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     disasterFx.poles = poleCands.slice(0, 8);
     disasterFx.beacons = beaconCands.slice(0, 5);
   }
+  const omitPlaces = new Set(omit?.places || []);
+  const omitMass = new Set(omit?.mass || []);
+  const omitLots = new Set(omit?.lots || []);
+  const omitNear = omit?.near || [];
+  const isOmittedPlace = (pl, idx) => {
+    if (pl.bridge) return false;
+    if (omitPlaces.has(idx)) return true;
+    if (!pl.prop && pl.lot && omitLots.has(pl.lot)) return true;
+    if (!pl.prop && omitNear.some(([x, z, r]) => Math.hypot(pl.at[0] - x, pl.at[1] - z) < r)) return true;
+    return false;
+  };
+  const isOmittedMass = (ms, idx) => {
+    if (omitMass.has(idx)) return true;
+    if (ms.lot && omitLots.has(ms.lot)) return true;
+    if (omitNear.length) {
+      const c = centroid(ms.poly);
+      if (omitNear.some(([x, z, r]) => Math.hypot(c[0] - x, c[1] - z) < r)) return true;
+    }
+    return false;
+  };
   layout.place.forEach((pl, idx) => {
     if (dis.skipIdx.has(idx)) return;
+    if (isOmittedPlace(pl, idx)) { stats.omitted = (stats.omitted || 0) + 1; return; }
     if (cleared(pl)) { stats.cleared = (stats.cleared || 0) + 1; return; }
     if (pl.prop && ST && pl.p?.piece !== "car" && [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([dx, dz]) => ST.inRoad(pl.at[0] + dx, pl.at[1] + dz))) { off.props++; return; }   // on it, or within 0.6 m
     getTile(tileOf(pl.at[0], pl.at[1])).items.push({ ...pl, idx });
@@ -215,6 +242,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     t.group.name = `tile:${key}`; group.add(t.group); tiles.set(key, t); stats.tiles++;
   });
   layout.mass.forEach((ms, idx) => {
+    if (isOmittedMass(ms, idx)) { stats.omitted = (stats.omitted || 0) + 1; return; }
     let polys = [ms.poly];
     if (onCarriageway(ms.poly)) {
       polys = ST.cutRoad ? ST.cutRoad(ms.poly) : [];
@@ -313,7 +341,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
         for (const a of r.anchors || []) {
           if (a.kind === "grip" || a.kind === "point") continue;
           const [ax, az] = rotXZ(a.pos[0], a.pos[2], c, s);
-          anchors.push({ name: a.name, lot: pl.lot, model: pl.m, pos: [+(ax + pl.at[0]).toFixed(2), +(a.pos[1] + y0).toFixed(2), +(az + pl.at[1]).toFixed(2)], facing: ((a.facing || 0) + pl.rot + 360) % 360, ...(a.door ? { door: a.door } : {}) });
+          anchors.push({ name: a.name, lot: pl.lot, model: pl.m, placeIdx: pl.idx, at: pl.at, rot: pl.rot, ...(pl.name ? { sign: pl.name } : {}), pos: [+(ax + pl.at[0]).toFixed(2), +(a.pos[1] + y0).toFixed(2), +(az + pl.at[1]).toFixed(2)], facing: ((a.facing || 0) + pl.rot + 360) % 360, ...(a.door ? { door: a.door } : {}) });
         }
       }
       if (lod === 0 && signs && r.signs?.length && pl.name) for (const sg of r.signs) lg.add(signPlane(sg, pl, c, s, y0));
@@ -413,7 +441,44 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
       push(roof, fixWind(rt, rn), rn, id, 1, 0); n += rt.length / 9;
     }
     if (!colliders.some((c) => c.id === `mass:${ms.idx}`)) {
-      const bb = obbOf(P0); colliders.push({ id: `mass:${ms.idx}`, model: ms.kind, center: bb.center, half: bb.half, rot: bb.rot, h: H, y0: +yb.toFixed(2) });
+      const bb = obbOf(P0); colliders.push({ id: `mass:${ms.idx}`, model: ms.kind, lot: ms.lot, center: bb.center, half: bb.half, rot: bb.rot, h: H, y0: +yb.toFixed(2) });
+      if (ms.poly?.length >= 3 && !anchors.some((a) => a.massIdx === ms.idx)) {
+        let bestMid = null, bestN = null, bestScore = -Infinity;
+        let roadDir = null;
+        if (!ms.front && layout.roads?.length) {
+          let rd = Infinity;
+          for (const r of layout.roads) {
+            if (!r.walk || !r.line?.length) continue;
+            for (let i = 0; i < r.line.length - 1; i++) {
+              const a = r.line[i], b = r.line[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
+              const t = Math.max(0, Math.min(1, ((cen[0] - a[0]) * dx + (cen[1] - a[1]) * dz) / l2));
+              const px = a[0] + dx * t, pz = a[1] + dz * t, d = Math.hypot(px - cen[0], pz - cen[1]);
+              if (d < rd) { rd = d; roadDir = [px - cen[0], pz - cen[1]]; }
+            }
+          }
+        }
+        const want = ms.front || roadDir;
+        const wl = want ? (Math.hypot(want[0], want[1]) || 1) : 1;
+        const wx = want ? want[0] / wl : 0, wz = want ? want[1] / wl : 1;
+        for (let i = 0; i < P0.length; i++) {
+          const a = P0[i], b = P0[(i + 1) % P0.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+          const nx = dz / l, nz = -dx / l;
+          const sc = nx * wx + nz * wz;
+          if (sc > bestScore) { bestScore = sc; bestMid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; bestN = [nx, nz]; }
+        }
+        if (bestMid && bestN) {
+          anchors.push({
+            name: "entrance",
+            lot: ms.lot,
+            model: ms.kind,
+            massIdx: ms.idx,
+            pos: [+(bestMid[0] + bestN[0] * 0.9).toFixed(2), +yb.toFixed(2), +(bestMid[1] + bestN[1] * 0.9).toFixed(2)],
+            facing: ((Math.atan2(bestN[0], bestN[1]) * 180) / Math.PI + 360) % 360,
+            door: [1.2, 2.3],
+            synthetic: true,
+          });
+        }
+      }
     }
     return n;
   }
@@ -445,6 +510,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
       const lv = levelFor(t, pos);
       if (lv !== t.shown) { if (!t.levels[lv]) buildLevel(t, lv); for (let i = 0; i < 3; i++) if (t.levels[i]) t.levels[i].visible = i === lv; t.shown = lv; }
     }
+    far?.update(pos, fr, group.matrixWorld, camera.far);
   }
   /** Build every tile at its far level (colliders + anchors complete), then update for the camera if given. */
   function prepare(camera) {
@@ -506,9 +572,9 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
     return best;
   }
   // painted: grass tufts near a low camera (city-paint.js createTufts); paint.update(camera, t, renderer) once a frame
-  const tufts = paint ? createTufts({ root: group, paint, grassHex: base.grass, noInk, toonGrad, weeds: D?.weeds ?? 0 }) : null;
-  const paintApi = paint ? { look, tufts, update: (camera, t, renderer, o) => tufts.update(camera, t, renderer, surfaceAt, o), stats: () => ({ ...paint.stats, tufts: { ...tufts.stats, count: tufts.count, visible: tufts.mesh.visible } }) } : null;
-  return { group, ground, update, prepare, treesNear, dropItems, paint: paintApi, disaster: D, disasterFx, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, surfaceAt, surfaceUnder: G.surfaceUnder, waterAt: G.waterAt, stageY: G.stageY, bridges: G.bridges, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: G.setTime, groundStats: G.stats, terrain: G.terrain, terrainShade: G.shade };
+  const tufts = paint ? createTufts({ root: group, paint, grassHex: base.grass, noInk, toonGrad, weeds: D?.weeds ?? 0, clear }) : null;
+  const paintApi = paint ? { look, tufts, setDownwash: (list) => tufts.setDownwash(list), update: (camera, t, renderer, o) => tufts.update(camera, t, renderer, surfaceAt, o), stats: () => ({ ...paint.stats, tufts: { ...tufts.stats, count: tufts.count, visible: tufts.mesh.visible } }) } : null;
+  return { group, ground, far, update, prepare, treesNear, dropItems, paint: paintApi, disaster: D, disasterFx, blocked, pavementSpot, colliders, anchors, stats, tiles, materials: mats, glow, heightAt, surfaceAt, surfaceUnder: G.surfaceUnder, waterAt: G.waterAt, quays: G.quays, piers: G.piers, stageY: G.stageY, bridges: G.bridges, walkAt: G.bridgeKit?.walkAt || null, bridgeStats: G.bridgeKit?.stats || null, setTime: (t) => { G.setTime(t); far?.setTime(t); }, groundStats: G.stats, terrain: G.terrain, terrainShade: G.shade , waterReflect: G.reflect};
 }
 
 /** City atmosphere: sky colour, fog that hides the edge of the built area, a far plane that fits it. */

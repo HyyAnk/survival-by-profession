@@ -18,6 +18,58 @@ const NOISE = /* glsl */ `
     return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), u.x), mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), u.x), u.y);
   }`;
 
+export const SEA_STATES = {
+  calm: { amp: 0.032, freq: 0.44, speed: 1.05, chop: 0.25 },
+  chop: { amp: 0.085, freq: 0.34, speed: 1.5, chop: 0.55 },
+  swell: { amp: 0.175, freq: 0.19, speed: 1.25, chop: 0.65 },
+  storm: { amp: 0.32, freq: 0.14, speed: 1.8, chop: 0.85 },
+};
+
+const norm2 = (v) => {
+  const l = Math.hypot(v[0], v[1]) || 1;
+  return [v[0] / l, v[1] / l];
+};
+
+/**
+ * Seek-safe analytic water surface displacement & slope at world/scene (x, z) and timeline time t.
+ * Used by both watercraft buoyancy (motion-vehicle.js) and subdivided water meshes (waterMaterial).
+ * @param {number} x
+ * @param {number} z
+ * @param {number} t
+ * @param {object} [o] { sea, amp, freq, speed, chop, wind, flow, depth }
+ * @returns {{ y: number, dhdx: number, dhdz: number }}
+ */
+export function waterWaveAt(x, z, t, o = {}) {
+  const S = (typeof o.sea === "string" && SEA_STATES[o.sea]) || SEA_STATES.chop;
+  const amp = o.amp ?? (typeof o.sea === "number" ? o.sea : S.amp);
+  if (amp <= 1e-6) return { y: 0, dhdx: 0, dhdz: 0 };
+  const freq = o.freq ?? S.freq;
+  const spd = o.speed ?? S.speed;
+  const chop = o.chop ?? S.chop;
+  const hasFlow = o.flow && Math.hypot(o.flow[0], o.flow[1]) > 1e-4;
+  const [wx, wz] = norm2(hasFlow ? o.flow : (o.wind || [0.8, 0.6]));
+  const px = -wz, pz = wx;
+  const depthK = o.depth != null ? Math.min(1, Math.max(0.1, (o.depth - 0.05) / 0.75)) : 1;
+  const A = amp * depthK;
+  // 4 directional components matching the wind/flow axis (primary swell, cross swell, opposing chop, fine ripple)
+  const comps = [
+    [wx, wz, freq, spd, 0.52, 0.0],
+    [wx * 0.82 - px * 0.57, wz * 0.82 - pz * 0.57, freq * 1.45, spd * 1.22, 0.25, 1.37],
+    [wx * 0.74 + px * 0.67, wz * 0.74 + pz * 0.67, freq * 2.15, spd * 1.58, 0.14 * (0.5 + 0.5 * chop), 2.91],
+    [px * 0.92 + wx * 0.39, pz * 0.92 + wz * 0.39, freq * 3.3, spd * 1.95, 0.09 * chop, 4.43],
+  ];
+  let y = 0, dhdx = 0, dhdz = 0;
+  for (const [dx, dz, k, w, wt, ph] of comps) {
+    const theta = (x * dx + z * dz) * k - t * w + ph;
+    const ampC = A * wt;
+    y += Math.sin(theta) * ampC;
+    const d = Math.cos(theta) * ampC * k;
+    dhdx += dx * d;
+    dhdz += dz * d;
+  }
+  return { y, dhdx, dhdz };
+}
+
 /**
  * @param {object} o
  * @param {string} o.color     the palette's water colour (the mid tone)
@@ -26,8 +78,11 @@ const NOISE = /* glsl */ `
  * @param {number} [o.deepAt]  metres of depth at which the water is fully "deep" (sea 7, river 4)
  * @param {number[]} [o.wind]  [x, z] wind direction for sea / lake streaks
  * @param {object} [o.reflect] a water-reflect.js reflector: this water mirrors the city / land / sky (near water only)
+ * @param {string|number} [o.sea] wave preset ("calm" | "chop" | "swell" | "storm") when waveAmp > 0
+ * @param {number} [o.waveAmp] optional vertex wave amplitude (m); 0 keeps flat sheet for un-subdivided seams
  */
-export function waterMaterial({ color, toonGrad = null, sky = "#cddde4", deepAt = 7, wind = [0.8, 0.6], streaks = 1, reflect = null }) {
+export function waterMaterial({ color, toonGrad = null, sky = "#cddde4", deepAt = 7, wind = [0.8, 0.6], streaks = 1, reflect = null, sea = "chop", waveAmp = 0 } = {}) {
+  const S = (typeof sea === "string" && SEA_STATES[sea]) || SEA_STATES.chop;
   const base = new THREE.Color(color);
   const deep = base.clone().multiplyScalar(0.72);
   const shallow = base.clone().lerp(new THREE.Color("#a9d4cf"), 0.5);
@@ -35,6 +90,7 @@ export function waterMaterial({ color, toonGrad = null, sky = "#cddde4", deepAt 
   const U = {
     uDeep: { value: deep }, uShallow: { value: shallow }, uFoam: { value: new THREE.Color("#f3f6f4") }, uSky: { value: new THREE.Color(sky) },
     uDeepAt: { value: deepAt }, uTime: { value: 0 }, uWind: { value: new THREE.Vector2(...wind).normalize() }, uStreaks: { value: streaks },
+    uWaveAmp: { value: waveAmp }, uWaveFreq: { value: S.freq }, uWaveSpeed: { value: S.speed }, uWaveChop: { value: S.chop },
   };
   if (reflect) Object.assign(U, reflect.uniforms);
   m.userData.uniforms = U;
@@ -44,9 +100,29 @@ export function waterMaterial({ color, toonGrad = null, sky = "#cddde4", deepAt 
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>
         attribute float aDepth; attribute float aFoam; attribute vec2 aFlow;
-        varying float vDepth; varying float vFoamK; varying vec2 vFlow; varying vec3 vWPos;`)
+        uniform float uTime; uniform vec2 uWind; uniform float uWaveAmp; uniform float uWaveFreq; uniform float uWaveSpeed; uniform float uWaveChop;
+        varying float vDepth; varying float vFoamK; varying vec2 vFlow; varying vec3 vWPos;
+        float sbpWaveY(vec2 xz, vec2 dir, float amp, float dep) {
+          if (amp <= 0.0001) return 0.0;
+          vec2 p = vec2(-dir.y, dir.x);
+          float dk = clamp((dep - 0.05) / 0.75, 0.1, 1.0);
+          float A = amp * dk;
+          float t1 = dot(xz, dir) * uWaveFreq - uTime * uWaveSpeed;
+          vec2 d2 = normalize(dir * 0.82 - p * 0.57);
+          float t2 = dot(xz, d2) * (uWaveFreq * 1.45) - uTime * (uWaveSpeed * 1.22) + 1.37;
+          vec2 d3 = normalize(dir * 0.74 + p * 0.67);
+          float t3 = dot(xz, d3) * (uWaveFreq * 2.15) - uTime * (uWaveSpeed * 1.58) + 2.91;
+          vec2 d4 = normalize(p * 0.92 + dir * 0.39);
+          float t4 = dot(xz, d4) * (uWaveFreq * 3.3) - uTime * (uWaveSpeed * 1.95) + 4.43;
+          return A * (0.52 * sin(t1) + 0.25 * sin(t2) + 0.14 * (0.5 + 0.5 * uWaveChop) * sin(t3) + 0.09 * uWaveChop * sin(t4));
+        }`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
-        vDepth = aDepth; vFoamK = aFoam; vFlow = aFlow; vWPos = (modelMatrix * vec4(position, 1.0)).xyz;`);
+        vDepth = aDepth; vFoamK = aFoam; vFlow = aFlow;
+        vec4 wp0 = modelMatrix * vec4(transformed, 1.0);
+        vec2 wDir = dot(aFlow, aFlow) > 0.0001 ? normalize(aFlow) : uWind;
+        float wy = sbpWaveY(wp0.xz, wDir, uWaveAmp, max(aDepth, 0.0));
+        transformed.y += wy;
+        vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", `#include <common>
         uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uFoam; uniform vec3 uSky;
@@ -101,9 +177,10 @@ export function waterMaterial({ color, toonGrad = null, sky = "#cddde4", deepAt 
               rs += texture2D(uRefl, clamp(ruv + vec2(0.0, float(k) * uReflPx.y * 2.2), uReflPx, 1.0 - uReflPx)).rgb * w; rw += w;
             }
             rs /= rw;
-            float rk = (0.28 + 0.32 * fres) * (1.0 - foam) * (1.0 - 0.6 * streak) * uReflAmt * wLit;
+            float rk = (0.28 + 0.32 * fres) * (1.0 - foam) * uReflAmt * wLit;
             outgoingLight = mix(outgoingLight, rs, rk);
-            sheen = 0.35;   // the sky is in the reflection now: only a little sheen on top
+            outgoingLight += vec3(streak * 0.1 * wLit);   // the wave streaks stay on top of the reflection
+            sheen = 0.1;    // the sky is in the reflection now (the right sky at any hour): only a trace of sheen
           }
         #endif
         outgoingLight = mix(outgoingLight, uSky, fres * sheen * (1.0 - foam) * wLit);

@@ -696,7 +696,7 @@ const RICH = {
   blink: { brow: [66, 66], eyes: "closed", mouth: "flat" },
   dead_closed: { brow: [58, 66], eyes: "closed", mouth: "flat" },
 };
-const Z_MOUTH = { dead_snarl: 46, bite_open: 100, bite: 72, bite_snap: 24 };
+const Z_MOUTH = { dead_snarl: 46, bite_open: 100, bite: 72, bite_snap: 24, dead_blind: 82 };
 
 /** → { map, glow } — glow (emissive) only for the dead.
  *  talk 0–3 (speech.js, owner 2026-12-10 dialogue pass): the mouth opens that far while the brows, lids and eyes stay the
@@ -761,7 +761,7 @@ function richFace(expr, isZombie, glasses = null, talk = 0) {
     };
 
     if (isZombie) {
-      const closed = expr === "dead_closed";
+      const closed = expr === "dead_closed" || expr === "dead_blind";
       for (const side of [-1, 1]) {
         const cx = 256 + side * (EX + 4);
         const cy = EY + (side < 0 ? -2 : 6);
@@ -1687,7 +1687,7 @@ export function createFigure3(cfg, shared) {
       const shapes = handShapes[side];
       if (!shapes) continue;
       let asked = (typeof w === "string" ? w : w[side]) || HAND_BASE;
-      if (side === "L" && shieldGroup) asked = HAND_BASE;
+      if (side === "L" && shieldGroup && shieldGroup.visible) asked = HAND_BASE;
       if (side === "R" && pistolGroup && pistolGroup.visible && pistolGroup.parent === handR) asked = "trigger";
       const show = shapes[asked] ? asked : HAND_BASE;
       shownHands[side] = show;
@@ -1723,6 +1723,12 @@ export function createFigure3(cfg, shared) {
     shoulderL, elbowL, handL, shoulderR, elbowR, handR,
     hipL, kneeL, ankleL, hipR, kneeR, ankleR,
     shieldGroup, pistolGroup, pistolSlide, holsterAnchor, muzzleNode,
+    mountMeta: {
+      hasBackpack: !!cfg.backpack,
+      packKind: cfg.pack || (cfg.backpack ? "backpack" : null),
+      coat: !!(cfg.coat || cfg.robe),
+      jacket: !!(cfg.jacket || cfg.hoodie || cfg.vest || cfg.suit),
+    },
     rig: `v3${vk}`,
     setHands,
     getHands,
@@ -1754,3 +1760,4 @@ export function createFigure3(cfg, shared) {
     get exprNow() { return exprNow; },
   };
 }
+export { richFace }; // (turn.js, 2026-12-10: the dead face on a living figure that turns on screen)

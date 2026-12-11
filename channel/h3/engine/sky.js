@@ -442,7 +442,7 @@ function createSplashes(shelter, count) {
 // ---------- the ground: wet + puddles, snow cover, windows / lamps lit at night ----------
 const GROUND_PATCHABLE = new Set(["MeshToonMaterial", "MeshLambertMaterial", "MeshStandardMaterial", "MeshPhongMaterial", "MeshPhysicalMaterial"]);
 
-const GLOW_COL = { lamp_glow: "#fff2c4", facade: "#ffd79a" };
+const GLOW_COL = { lamp_glow: "#fff2c4", facade: "#ffd79a", far: "#ffd38f" };
 
 // figure: wet = a little darker with a cool sheen on the tops; snow = flakes settled on head, shoulders, tops of arms
 const FIGURE_FRAG = /* glsl */ `
@@ -472,6 +472,7 @@ const GROUND_FRAG = /* glsl */ `
 
 function glowGlsl(glow) {
   if (glow === "lamp_glow") return "float lit = 1.0;";
+  if (glow === "far") return "float lit = farLit;";   // the far city (city-far.js): its facade shader picks the lit windows
   if (glow === "facade") return `   // a massing stand-in: a grid of windows on its walls, about 4 in 10 lit, none on the ground floor
           vec3 nH = normalize(vec3(vSbpWN.x, 0.0, vSbpWN.z) + vec3(1e-5));
           float vert = 1.0 - smoothstep(0.15, 0.35, abs(vSbpWN.y));
@@ -736,8 +737,9 @@ export function createSky({ scene, camera, renderer, spec, excludeFromOutline, c
     const glowK = clamp01(night * 1.0 + (1 - day) * 0.4 + dim * 0.25 * (1 - day * 0.5));
     for (const m of glowMats) {
       const g = m.userData.sbpGlow;
-      g.u.uSbpGlow.value = (g.kind === "lamp_glow" ? 1.6 : g.kind === "glass_shop" ? 0.85 : g.kind === "facade" ? 0.75 : 0.6) * sstep(0.25, 0.85, glowK);
+      g.u.uSbpGlow.value = (g.kind === "lamp_glow" ? 1.6 : g.kind === "glass_shop" ? 0.85 : g.kind === "facade" ? 0.75 : g.kind === "far" ? 0.7 : 0.6) * sstep(0.25, 0.85, glowK);
     }
+    city?.far?.setNight?.(sstep(0.25, 0.85, glowK));   // the far city's street lamps + car lights (city-far-lights.js)
   }
 
   return { update, stateAt: at, flashes };

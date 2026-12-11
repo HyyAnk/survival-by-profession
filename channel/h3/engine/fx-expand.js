@@ -1,6 +1,6 @@
 import { Vector3 } from "../vendor/three.module.js";
 import { COLLAPSE_KINDS, planCollapse } from "./fx-collapse.js";
-import { attachVehicleFx, vehicleBox, vehicleFrame, vehicleFx } from "./motion-vehicle.js";
+import { attachVehicleFx, vehicleBox, vehicleFrame, vehicleFx, vehiclePointPose, modelOf } from "./motion-vehicle.js";
 import { sprinklerSmokeFactor } from "./fx-water.js";
 // FX cluster 1 (docs/h3-fx-roadmap.md F1 / F3 / F4, 2026-12-10): thrown things and fire on the ground, as plain data.
 // Pure maths (three.js only for Vector3 and the vehicle frames): motion-track.js (who is thrown / burns / flees) and fx-scene.js (what is drawn) both read the SAME
@@ -163,10 +163,21 @@ function collapseFx(e, i) {
 
 export function expandFx(list, rootOf, vehicles = null, actors = null) {
   const fx = [], throws = [], waterMoves = [];
-  // (cluster 3, F7: the car_* events — the vehicles read them first: states, flip, tip; then they add their smoke / fire /
+  // (cluster 3, F7: the car_* events — the vehicles read them first: states, flip, tip, turret/recoil; then they add their smoke / fire /
   //  blast here so the reactions of the cast see them like any other)
-  if (vehicles && vehicles.length) attachVehicleFx(vehicles, list);
+  if (vehicles && vehicles.length) attachVehicleFx(vehicles, list, rootOf);
   const srcList = [...(list || [])];
+  for (const v of vehicles || []) {
+    for (const f of (Array.isArray(v?.fire) ? v.fire : v?.fire ? [v.fire] : [])) {
+      if (!f || f.t == null) continue;
+      const dup = srcList.some((e) => e && e.vehicle === v.id && /^(tank_fire|cannon_fire|apc_fire|turret_fire)$/.test(e.kind) && Math.abs((e.t ?? 0) - f.t) < 0.05);
+      if (!dup) {
+        const m = modelOf(v);
+        const kind = f.kind || (m?.id === "military" && m.params?.variant === "apc" ? "apc_fire" : "tank_fire");
+        srcList.push({ ...f, kind, vehicle: v.id });
+      }
+    }
+  }
   if (actors) {
     for (const [aid, act] of Object.entries(actors)) {
       const segs = act?.motion?.segs || [];
@@ -205,6 +216,85 @@ export function expandFx(list, rootOf, vehicles = null, actors = null) {
   };
   list = raw.flatMap((e, i) => {
     if (e && COLLAPSE_KINDS.includes(e.kind)) return [e, ...collapseFx(e, i)];
+    if (e && /^(tank_fire|cannon_fire|apc_fire|turret_fire)$/.test(e.kind)) {
+      const v = vOf(e.vehicle);
+      if (!v) return [e];
+      const m = modelOf(v);
+      const isHeavy = e.kind === "tank_fire" || e.kind === "cannon_fire" || (e.kind !== "apc_fire" && m?.id === "military" && m.params?.variant === "tank");
+      const bursts = Math.max(1, e.bursts ?? 1);
+      const rate = e.rate ?? (isHeavy ? 2.2 : 0.16);
+      const speed = e.speed ?? (isHeavy ? 95 : 140);
+      const out = [];
+      for (let bi = 0; bi < bursts; bi++) {
+        const ts = (e.t ?? 0) + bi * rate;
+        const pose = vehiclePointPose(v, "muzzle", ts);
+        const vp = vehPoint(v, "middle", ts);
+        const muzzlePos = pose ? pose.pos.toArray() : [vp.x, vp.y + 1.0, vp.z];
+        const muzzleDir = pose ? pose.dir.toArray() : [Math.sin(vehicleFrame(v, ts).at.yaw), 0, Math.cos(vehicleFrame(v, ts).at.yaw)];
+        let tgt = null;
+        if (Array.isArray(e.target) && Array.isArray(e.target[0])) {
+          const ks = e.target;
+          const kBest = ks.find((k) => k[0] >= ts) || ks.at(-1);
+          const pt = kBest?.[1];
+          if (Array.isArray(pt)) tgt = pt.length >= 3 ? [...pt] : [pt[0], 0.5, pt[1]];
+        } else if (Array.isArray(e.target)) {
+          tgt = e.target.length >= 3 ? [...e.target] : [e.target[0], 0.5, e.target[1]];
+        } else if (e.target?.actor && rootOf) {
+          const r = rootOf(e.target.actor, ts);
+          if (r) tgt = [r.x + (e.target.dx ?? 0), (r.y ?? 0) + (e.target.dy ?? 0.9), r.z + (e.target.dz ?? 0)];
+        }
+        const range = e.range ?? (isHeavy ? 28 : 22);
+        const hitPos = tgt || [muzzlePos[0] + muzzleDir[0] * range, Math.max(0.15, muzzlePos[1] + muzzleDir[1] * range), muzzlePos[2] + muzzleDir[2] * range];
+        const dist = Math.hypot(hitPos[0] - muzzlePos[0], hitPos[1] - muzzlePos[1], hitPos[2] - muzzlePos[2]);
+        const flightT = Math.min(0.65, Math.max(0.025, dist / Math.max(10, speed)));
+        out.push({
+          ...e,
+          t: ts,
+          isHeavy,
+          muzzlePos,
+          muzzleDir,
+          hitPos,
+          flightT,
+          _shotIdx: bi,
+          _from: i,
+        });
+        if (e.blast !== false && (tgt || e.impact === true)) {
+          if (isHeavy) {
+            out.push({
+              kind: "explosion",
+              type: e.blastType ?? "rocket",
+              at: hitPos,
+              t: ts + flightT,
+              size: e.size ?? 1.25,
+              debris: e.debris ?? 14,
+              linger: e.linger ?? 7,
+              wave: e.wave ?? true,
+              shake: e.blastShake ?? 0.95,
+              ...(typeof e.blast === "object" ? e.blast : {}),
+              _from: i,
+            });
+          } else {
+            out.push({
+              kind: "explosion",
+              type: e.blastType ?? "charge",
+              at: hitPos,
+              t: ts + flightT,
+              size: e.size ?? 0.42,
+              debris: e.debris ?? 4,
+              linger: 1.5,
+              scorch: false,
+              burn: false,
+              wave: false,
+              shake: 0.18,
+              flash: 0.28,
+              zones: e.zones ?? { r: 1.25, r2: 2.2, r3: 3.4, sever: false, burn: false },
+              _from: i,
+            });
+          }
+        }
+      }
+      return out;
+    }
     if (!e || !/^car_(crash|fire|blast)$/.test(e.kind)) return [e];
     const v = vOf(e.vehicle), t = e.t ?? 0;
     if (!v) return [e];

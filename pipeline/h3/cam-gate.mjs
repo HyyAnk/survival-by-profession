@@ -25,6 +25,9 @@
 //   [CAM_BLOCKED]  another actor is in frame the whole shot but never seen (behind a wall on purpose?)
 //   [CAM_CUT]      a cut that hides nothing
 //   [CAM_CITY]     (world.city) buildings were in the way: the director films this kit shot from another set-up (named)
+//   [CAM_FAR_LOW]  (world.city, 2026-12-11) the camera flies lower than 80 m over the FAR city (outside the layout's box, over
+//                  far lots): there the blocks are simple massing (city-far.js) — put a layout under that part of the
+//                  flight (world.city.layout / origin), or fly higher
 //
 // Limits: positions come from path / motion track / track `pos` (a body = feet + a head 1.5 m above them — a body on
 // the floor is judged as if standing; the director itself frames from the posed figures); doors and furniture are not
@@ -65,9 +68,18 @@ async function actorPositions(scene, cast, kit, world = null) {
   const out = new Map();
   for (const [id, sp] of Object.entries(specs)) {
     const tr = tracks.get(id);
+    const hasRide = !!(sp.motion?.ride?.length || sp.motion?.board?.length);
     out.set(id, (t) => {
       if ((sp.showAt != null && t < sp.showAt) || (sp.hideAt != null && t >= sp.hideAt)) return null;
-      if (tr) { const r = rootAt(tr, t); return { x: r.x, z: r.z, yaw: r.yaw }; }
+      if (tr) {
+        const r = rootAt(tr, t);
+        let headOff = null;
+        if (hasRide) {
+          const rd = (sp.motion.ride || []).find((x) => x && (x.t0 == null || t >= x.t0) && (x.t1 == null || t <= x.t1));
+          if (rd && rd.seat !== "bed" && rd.seat !== "aisle" && rd.seat !== "hatch_top") headOff = 0.72;
+        }
+        return { x: r.x, y: r.y ?? 0, z: r.z, yaw: r.yaw, ...(headOff != null ? { headOff } : {}) };
+      }
       if (sp.path) return { ...kit.pathAt(sp.path, t), yaw: pathYaw(kit, sp.path, t) };
       const p = kit.trackPosAt(sp.tracks, t);
       return p && { ...p, yaw: trackYaw(sp.tracks, t, p) };
@@ -131,6 +143,11 @@ export async function camGate({ world, cast, scene }) {
   const errors = [], warnings = [], report = [];
   const { resolveCut, prefabBox, segmentHitsBox, lensFov } = await imp("cutaway.js");
   const kit = await imp("camera-kit.js");
+  const { prepareVehicles } = await imp("vehicle-geo.js");
+  if ((scene.vehicles || []).some((v) => v.model)) {
+    await prepareVehicles(scene, pathToFileURL(path.join(ROOT, "channel", "atlas", "kit")).href + "/");
+  }
+  const vehiclesMap = new Map((scene.vehicles || []).map((v) => [v.id, v]));
   const prefabs = world.prefabs || [];
   const boxes = prefabs.map((sp) => (sp?.type && (sp.pos || sp.pivot) ? prefabBox(sp) : null));
   const posOf = await actorPositions(scene, cast, kit, world);
@@ -160,8 +177,8 @@ export async function camGate({ world, cast, scene }) {
   const at = (id, t) => {
     const p = posOf.get(id)?.(t);
     if (!p) return null;
-    const y = floorOf ? floorOf(id, p.x, p.z) : 0;
-    return { x: p.x, z: p.z, hx: p.x, hy: y + HEAD, hz: p.z, y, yaw: p.yaw ?? null };
+    const y = floorOf ? floorOf(id, p.x, p.z) : (p.y ?? 0);
+    return { x: p.x, z: p.z, hx: p.x, hy: y + (p.headOff ?? HEAD), hz: p.z, y, yaw: p.yaw ?? null };
   };
   const hero = world.hero?.actor || "you";
   const defaultFov = scene.camera?.fov ?? 52;
@@ -191,6 +208,7 @@ export async function camGate({ world, cast, scene }) {
     });
   }
   const kinds = [];
+  const farLow = world.city?.layout ? farLowCheck(world) : null;
 
   shots.forEach((shot, si) => {
     const name = `camera shot ${si} (${shot.t0}–${shot.t1}s)`;
@@ -199,21 +217,41 @@ export async function camGate({ world, cast, scene }) {
     if (shot.lens != null && lensFov(shot.lens) == null) errors.push(`[CAM_CUT] ${name}: lens "${shot.lens}" is not a preset (wide, normal, long, tele) or a focal length in mm`);
 
     if (isKit) {
+      const isVeh = kit.isVehicleShot(shot);
       const ids = kit.kitSubjects(shot);
       const unknown = ids.filter((id) => !posOf.has(id));
-      if (!ids.length) errors.push(`[CAM_FRAME] ${name}: frame needs "on", "two" or "ots"`);
+      if (isVeh) {
+        if (!vehiclesMap.has(shot.frame.vehicle)) {
+          errors.push(`[CAM_FRAME] ${name}: frame names vehicle "${shot.frame.vehicle}", which is not in scene.vehicles`);
+          kinds.push(null);
+          return;
+        }
+      } else if (!ids.length) {
+        errors.push(`[CAM_FRAME] ${name}: frame needs "on", "two" or "ots"`);
+      }
       for (const id of unknown) errors.push(`[CAM_FRAME] ${name}: frame names "${id}", which is not an actor of the scene`);
       const size = shot.frame.size;
       if (size != null && typeof size !== "number" && !["wide", "full", "medium", "close"].includes(size)) errors.push(`[CAM_FRAME] ${name}: size "${size}" is not wide, full, medium, close or a number of metres`);
-      if (!unknown.length && ids.length && !kit.cameraAt(shot, (shot.t0 + shot.t1) / 2, at, defaultFov)) {
+      if (!unknown.length && (isVeh || ids.length) && !kit.cameraAt(shot, (shot.t0 + shot.t1) / 2, at, defaultFov, vehiclesMap)) {
         errors.push(`[CAM_FRAME] ${name}: a framed actor (${ids.join(", ")}) is never on stage in this shot`);
       }
-      if (unknown.length || !ids.length || !kit.cameraAt(shot, (shot.t0 + shot.t1) / 2, at, defaultFov)) { kinds.push(null); return; }
+      if (unknown.length || (!isVeh && !ids.length) || !kit.cameraAt(shot, (shot.t0 + shot.t1) / 2, at, defaultFov, vehiclesMap)) { kinds.push(null); return; }
     }
-    const camAt = (t) => kit.cameraAt(shot, t, at, defaultFov) || kit.cameraAt(shot, (shot.t0 + shot.t1) / 2, at, defaultFov);
+    const camAt = (t) => kit.cameraAt(shot, t, at, defaultFov, vehiclesMap) || kit.cameraAt(shot, (shot.t0 + shot.t1) / 2, at, defaultFov, vehiclesMap);
 
-    const cut = resolveCut(world, shot, isKit ? kit.cameraSamples(shot, at, defaultFov) : null);
+    const cut = resolveCut(world, shot, isKit ? kit.cameraSamples(shot, at, defaultFov, 5, vehiclesMap) : null);
     for (const e of cut.errors) errors.push(`[CAM_CUT] ${name}: ${e}`);
+    // a door kept (`cut.keep`) while the wall it stands in is cut away: a frame floating in the room (heroset pilot
+    // 2026-12-11, gym doors filmed from the gym side) — the compiler drops it from keep, it goes with its wall
+    for (const id of shot.cut?.keep || []) {
+      const di = prefabs.findIndex((p) => p.id === id);
+      if (di < 0 || !boxes[di]) continue;
+      const host = prefabs.findIndex((p, i) => p.type === "wall_box" && boxes[i] && i !== di
+        && boxes[di].min[0] <= boxes[i].max[0] + 0.05 && boxes[di].max[0] >= boxes[i].min[0] - 0.05
+        && boxes[di].min[2] <= boxes[i].max[2] + 0.05 && boxes[di].max[2] >= boxes[i].min[2] - 0.05
+        && (p.openings || []).some((o) => o.y < 0.2));
+      if (host >= 0 && cut.hidden.has(host)) errors.push(`[CAM_DOOR_FLOAT] ${name}: door ${id} is kept but its wall ${prefabs[host].id} is cut — it would float`);
+    }
     if (shot.cut && !cut.hidden.size && !cut.errors.length) warnings.push(`[CAM_CUT] ${name}: the cut hides nothing (the camera is inside the room, or nothing stands in the way)`);
 
     const standing = [];
@@ -222,6 +260,10 @@ export async function camGate({ world, cast, scene }) {
     const times = [];
     for (let t = shot.t0; t < shot.t1 - 1e-6; t += STEP) times.push(t);
     times.push(shot.t1 - 0.01);
+    if (farLow) {
+      const low = times.filter((t) => farLow(camAt(t).pos));
+      if (low.length) warnings.push(`[CAM_FAR_LOW] ${name}: the camera is under 80 m over the far city for ${((low.length / times.length) * (shot.t1 - shot.t0)).toFixed(1)} s (from ${low[0].toFixed(1)} s): far blocks are simple massing there — put a layout under that stretch (world.city.layout / origin) or fly higher`);
+    }
 
     // camera inside a wall
     const inWall = new Set();
@@ -269,7 +311,9 @@ export async function camGate({ world, cast, scene }) {
 
     // dialogue (scene.speech, owner 2026-12-10 gaps 17 / 19): the one who speaks in this shot is not cut by the frame
     // edge (breakage) and is big enough for the mouth to read (advice; a wide on purpose is fine)
+    const isVehOts = isKit && kit.isVehicleShot(shot) && /^(backseat|over_shoulder|windscreen|driver_pov|cockpit)$/.test(shot.frame.rig || (shot.frame.seat ? "backseat" : "chase"));
     for (const sp of scene.speech || []) {
+      if (isVehOts) continue; // intentional cabin POV / OTS through windscreen
       const a0 = Math.max(shot.t0, sp.t0), a1 = Math.min(shot.t1, sp.t1);
       if (a1 - a0 < 0.3 || !posOf.has(sp.actor)) continue;
       let n = 0, cutN = 0, inN = 0, small = 0, blockedN = 0, hMax = 0, faceN = 0, backN = 0;
@@ -307,12 +351,16 @@ export async function camGate({ world, cast, scene }) {
       if (blockedN / inN >= 0.5) warnings.push(`[SPEAKER_HIDDEN] ${name}: "${sp.actor}" speaks (${when}) behind structure for ${Math.round((blockedN / inN) * 100)} % of the line`);
     }
 
-    const kind = kit.shotKind(shot, at, defaultFov);
+    const kind = kit.shotKind(shot, at, defaultFov, vehiclesMap);
     kinds.push({ ...kind, si, dur: shot.t1 - shot.t0, name, beat: shot.beat, axis: kit.kitAxis(shot), cam: camAt((shot.t0 + shot.t1) / 2), tMid: (shot.t0 + shot.t1) / 2 });
     const c0 = camAt(shot.t0);
     report.push({
       shot: si, t0: shot.t0, t1: shot.t1, fov: +c0.fov.toFixed(1), lens: shot.lens ?? null, kind: kind.kind, why: kind.why,
-      setup: isKit ? `${shot.frame.ots ? "ots" : shot.frame.two ? "two" : "on"} ${kit.kitSubjects(shot).join("+")} ${shot.frame.size ?? (shot.frame.ots ? "" : "full")}`.trim() : null,
+      setup: isKit
+        ? shot.frame.vehicle
+          ? `vehicle ${shot.frame.vehicle} ${shot.frame.rig || (shot.frame.seat ? "backseat" : "chase")}`.trim()
+          : `${shot.frame.ots ? "ots" : shot.frame.two ? "two" : "on"} ${kit.kitSubjects(shot).join("+")} ${shot.frame.size ?? (shot.frame.ots ? "" : "full")}`.trim()
+        : null,
       pos: c0.pos.map((v) => +v.toFixed(2)), hidden: [...cut.hidden].map((i) => label(prefabs[i], i)), subjects, seen,
       // the camera at the start, middle and end of the shot (set dressing, docs/h3-hero-sets.md: near detail goes where it looks)
       views: [shot.t0, (shot.t0 + shot.t1) / 2, shot.t1].map((t) => camAt(t)).filter((c) => c?.pos && c?.look)
@@ -381,23 +429,58 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
   process.exit(res.errors.length ? 1 : 0);
 }
 
+// the far city under a camera (scene metres): outside the layout's box, within 150 m of a far lot, lower than 80 m over the
+// scene floor. null when the layout has no far file (far-city-build.mjs).
+function farLowCheck(world) {
+  const dir = path.join(ROOT, "channel", "atlas", "build");
+  const L = readJson(path.join(dir, "layout", `${world.city.layout}.json`), null), meta = readJson(path.join(dir, "far", `${world.city.layout}.json`), null);
+  const bin = path.join(dir, "far", `${world.city.layout}.bin`);
+  if (!L?.size_m || !meta || !fs.existsSync(bin) || world.city.far === false) return null;
+  const b = fs.readFileSync(bin), I = new Int16Array(b.buffer, b.byteOffset, b.length >> 1), cells = new Set(), C = 150;
+  for (let o = 0; o < (meta.n16 ?? I.length);) { const n = I[o]; let x = 0, z = 0; for (let k = 0; k < n; k++) { x += I[o + 6 + 2 * k]; z += I[o + 7 + 2 * k]; } cells.add(`${Math.floor(x / n / C)},${Math.floor(z / n / C)}`); o += 6 + 2 * n; }
+  const [W, D] = L.size_m, [ox, oz] = world.city.origin || [0, 0], yaw = world.city.yaw || 0, cc = Math.cos(yaw), ss = Math.sin(yaw);
+  return ([sx, sy, sz]) => {
+    if (sy >= 80) return false;
+    const x = yaw ? ox + sx * cc - sz * ss : ox + sx, z = yaw ? oz + sx * ss + sz * cc : oz + sz;
+    if (Math.abs(x) < W / 2 && Math.abs(z) < D / 2) return false;
+    const i = Math.floor(x / C), j = Math.floor(z / C);
+    for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) if (cells.has(`${i + a},${j + c}`)) return true;
+    return false;
+  };
+}
+
 // the city's buildings as oriented boxes in scene metres (the loader's own colliders, built in node)
 async function cityBoxes(world) {
   const kitDir = path.join(ROOT, "channel", "atlas", "kit");
   const layout = readJson(path.join(ROOT, "channel", "atlas", "build", "layout", `${world.city.layout}.json`));
   const palette = readJson(path.join(kitDir, "palette.json")), LIB = {};
-  for (const w of readJson(path.join(kitDir, "wanted.json")).models) {
+  const wanted = readJson(path.join(kitDir, "wanted.json")).models;
+  const extraVeh = world.city.disaster
+    ? (readJson(path.join(kitDir, "items.json"), { models: [] }).models || []).filter((m) => ["car", "pickup", "van", "bus", "truck", "emergency", "military"].includes(m.id))
+    : [];
+  for (const w of [...wanted, ...extraVeh]) {
+    if (LIB[w.id]) continue;
     const f = path.join(kitDir, "models", `${w.id}.mjs`);
     if (fs.existsSync(f)) try { LIB[w.id] = await import(pathToFileURL(f).href); } catch { /* broken model: no box */ }
   }
   const { createCity } = await imp("city.js");
   const [ox, oz] = world.city.origin || [0, 0];
-  const c = createCity({ layout, kit: { LIB, palette }, toonGrad: null, signs: false, horizon: null,
+  const yaw = world.city.yaw || 0;
+  const cCos = Math.cos(yaw), cSin = Math.sin(yaw);
+  const toSceneXZ = (lx, lz) => {
+    const dx = lx - ox, dz = lz - oz;
+    return yaw ? [dx * cCos + dz * cSin, -dx * cSin + dz * cCos] : [dx, dz];
+  };
+  const toCityXZ = (sx, sz) => (yaw ? [ox + sx * cCos - sz * cSin, oz + sx * cSin + sz * cCos] : [ox + sx, oz + sz]);
+  const clear = (Array.isArray(world.city.clear) ? world.city.clear : []).map(([x, z, r]) => [...toCityXZ(x, z), r]);
+  const c = createCity({ layout, kit: { LIB, palette }, toonGrad: null, signs: false, horizon: null, clear,
+    omit: world.city.omit || null,
+    disaster: world.city.disaster || null,
     stage: { at: [ox, oz], r0: world.city.stage?.r0 ?? 60, r1: world.city.stage?.r1 ?? 160 } });
   c.prepare();
   return {
-    boxes: c.colliders.map((b) => ({ center: [b.center[0] - ox, b.center[1] - oz], half: b.half, rot: b.rot, h: b.h, y0: (b.y0 ?? 0) - c.stageY })),
-    ground: (x, z) => c.heightAt(x + ox, z + oz) - c.stageY,
-    surface: (mode, x, z) => (mode === "under" && c.surfaceUnder ? c.surfaceUnder(x + ox, z + oz) : c.surfaceAt(x + ox, z + oz)) - c.stageY,
+    boxes: c.colliders.map((b) => ({ center: toSceneXZ(b.center[0], b.center[1]), half: b.half, rot: b.rot + yaw, h: b.h, y0: (b.y0 ?? 0) - c.stageY })),
+    ground: (x, z) => { const [lx, lz] = toCityXZ(x, z); return c.heightAt(lx, lz) - c.stageY; },
+    surface: (mode, x, z) => { const [lx, lz] = toCityXZ(x, z); return (mode === "under" && c.surfaceUnder ? c.surfaceUnder(lx, lz) : c.surfaceAt(lx, lz)) - c.stageY; },
   };
 }

@@ -35,6 +35,7 @@ export function build(k, p) {
 function handheld(k, p, { seg, worn, body, lens }) {
   const z = (v) => v - 0.02;                                     // design coordinates → origin at the grip
   k.grip('grip_r', [0, 0, 0], [0, 0, 1], [1, 0, 0]);
+  k.point('mount_belt', [0, 0, 0], [0, 0, 1], { up: [1, 0, 0] });
   k.limb([0, 0, z(-0.095)], [0, 0, z(0.105)], 0.016, body, { lod: 2, seg });                    // the tube
   k.limb([0, 0, z(0.105)], [0, 0, z(0.15)], 0.017, body, { lod: 2, seg, rEnd: 0.025 });         // the flared head
   k.limb([0, 0, z(0.15)], [0, 0, z(0.155)], 0.022, lens, { lod: 1, seg, caps: true });           // the lens, just in front
@@ -83,6 +84,7 @@ function headlamp(k, p, { seg, body, lens }) {
 function glow(k, p, { seg }) {
   const tube = p.on ? 'lamp_glow' : k.pick(['plastic_green', 'plastic_yellow', 'plastic_orange'], 'glow colour');
   k.grip('grip_r', [0, 0, 0], [0, 0, 1], [1, 0, 0]);
+  k.point('mount_belt', [0, 0, 0], [0, 0, 1], { up: [1, 0, 0] });
   k.limb([0, 0, -0.065], [0, 0, 0.075], 0.0075, tube, { lod: 2, seg: Math.min(seg, 8) });
   k.limb([0, 0, -0.072], [0, 0, -0.065], 0.008, 'plastic_black', { lod: 1, seg: Math.min(seg, 8) });
   k.limb([0, 0, 0.075], [0, 0, 0.078], 0.008, 'plastic_black', { lod: 1, seg: Math.min(seg, 8) });

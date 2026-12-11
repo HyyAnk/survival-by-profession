@@ -1,7 +1,23 @@
 import * as THREE from "../vendor/three.module.js";
 import { applyPoseState } from "./rig.js";
 import { createFigure3 } from "./rig3.js";
-import { CS_IDLE, CS_SHAMBLE, CS_CHASE, CS_BANG, CS_FLEE, CS_BURN, CS_DEAD, CS_FALL } from "./crowd-sim.js";
+import {
+  CS_IDLE,
+  CS_SHAMBLE,
+  CS_CHASE,
+  CS_BANG,
+  CS_FLEE,
+  CS_BURN,
+  CS_DEAD,
+  CS_FALL,
+  CS_PILE_BASE,
+  CS_CLAMBER,
+  CS_TOP_REACH,
+  CS_WALK,
+  CS_PANIC_RUN,
+  CS_COWER,
+  CS_SQUEEZE,
+} from "./crowd-sim.js";
 
 /**
  * Two-Tier LOD + GPU InstancedMesh Crowd Renderer (gap #13).
@@ -91,6 +107,53 @@ function makeZombieCrowdFaceTexture() {
   return tex;
 }
 
+function makeLivingCrowdFaceTexture() {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext("2d");
+  // White base so `instanceColor` tints living skin cleanly
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, 256, 256);
+
+  const INK = "#101114";
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // Clean style v4.1 oval eyes + white highlight
+  for (const cx of [104, 152]) {
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.ellipse(cx, 124, 9, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.ellipse(cx + 2.5, 119, 2.5, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Raised worried brows
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 5.5;
+  ctx.beginPath();
+  ctx.moveTo(91, 102);
+  ctx.lineTo(116, 97);
+  ctx.moveTo(165, 102);
+  ctx.lineTo(140, 97);
+  ctx.stroke();
+
+  // Small tense gasp/worried mouth
+  ctx.fillStyle = "#1b1414";
+  ctx.beginPath();
+  ctx.ellipse(128, 160, 10, 6.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 /** Pole-safe sphere with UV mapped forward onto +Z face (like rig3.js). */
 function makeCrowdHeadGeo(r = 0.205) {
   const geo = new THREE.SphereGeometry(r, 16, 12);
@@ -162,22 +225,23 @@ function makeInstancedCharMat({ toonGrad, map = null }) {
   return mat;
 }
 
-/** Shared procedural pose evaluator used identically by both LOD0 rigs and LOD1 instanced zombies. */
+/** Shared procedural pose evaluator used identically by both LOD0 rigs and LOD1 instanced crowd members. */
 export function evalCrowdPose(ev, m, t) {
   const ph = ev.phase * Math.PI * 2;
   const s = m.seed;
   const side = s > 0.5 ? 1 : -1;
+  const isLiving = !!m.living;
 
-  // Defaults (z_idle)
-  let pelvisY = 0.835;
-  let pelvisRot = [0.1, 0, 0.03 * side];
-  let lowSpineRot = [0.14, 0, -0.04 * side];
-  let upChestRot = [0.12, 0, -0.03 * side];
-  let headRot = [-0.12, 0.08 * side, 0.14 * side];
-  let hipL = [-0.22, 0, 0.08], kneeL = 0.36;
-  let hipR = [0.0, 0.12, -0.1], kneeR = 0.32;
-  let shL = [-0.38, 0.1, 0.14], elL = -0.58;
-  let shR = [-0.62, -0.1, -0.12], elR = -0.4;
+  // Defaults (z_idle for zombies; upright alert for living)
+  let pelvisY = isLiving ? 0.865 : 0.835;
+  let pelvisRot = isLiving ? [0.03, 0, 0] : [0.1, 0, 0.03 * side];
+  let lowSpineRot = isLiving ? [0.04, 0, 0] : [0.14, 0, -0.04 * side];
+  let upChestRot = isLiving ? [0.03, 0, 0] : [0.12, 0, -0.03 * side];
+  let headRot = isLiving ? [-0.04, 0, 0] : [-0.12, 0.08 * side, 0.14 * side];
+  let hipL = isLiving ? [-0.15, 0, 0.07] : [-0.22, 0, 0.08], kneeL = isLiving ? 0.27 : 0.36;
+  let hipR = isLiving ? [0.07, 0, -0.07] : [0.0, 0.12, -0.1], kneeR = isLiving ? 0.21 : 0.32;
+  let shL = isLiving ? [0.05, 0, 0.12] : [-0.38, 0.1, 0.14], elL = isLiving ? -0.35 : -0.58;
+  let shR = isLiving ? [0.05, 0, -0.12] : [-0.62, -0.1, -0.12], elR = isLiving ? -0.35 : -0.4;
 
   if (ev.state === CS_DEAD || ev.state === CS_FALL) {
     const age = ev.state === CS_DEAD ? ev.killAge : ev.fallAge;
@@ -259,6 +323,21 @@ export function evalCrowdPose(ev, m, t) {
     elL = -0.65 - fl * 0.3;
     shR = [-1.9 - fl * 0.55, -0.2, -0.35 - fl2 * 0.2];
     elR = -0.7 + fl * 0.3;
+  } else if (ev.state === CS_BANG && isLiving) {
+    const bang = Math.sin(ph * 1.6), bang2 = Math.cos(ph * 1.6);
+    pelvisY = 0.84;
+    pelvisRot = [0.12 + bang * 0.03, 0, 0];
+    lowSpineRot = [0.12 + Math.max(0, bang) * 0.08, bang2 * 0.06, 0];
+    upChestRot = [0.10 + Math.max(0, bang) * 0.08, bang2 * 0.08, 0];
+    headRot = [-0.08, bang2 * 0.18, 0];
+    hipL = [-0.28, 0, 0.09];
+    kneeL = 0.42;
+    hipR = [0.16, 0, -0.09];
+    kneeR = 0.24;
+    shL = [-1.35 + bang * 0.38, 0.12, 0.18];
+    elL = -0.55 - Math.max(0, -bang) * 0.45;
+    shR = [-1.35 - bang * 0.38, -0.12, -0.18];
+    elR = -0.55 - Math.max(0, bang) * 0.45;
   } else if (ev.state === CS_BANG) {
     const bang = Math.sin(ph * 1.4), bang2 = Math.cos(ph * 1.4);
     pelvisY = 0.81;
@@ -289,6 +368,114 @@ export function evalCrowdPose(ev, m, t) {
     elL = -0.42 - 0.18 * a;
     shR = [-1.32 - 0.24 * a, -0.12, -0.22];
     elR = -0.38 + 0.18 * a;
+  } else if (ev.state === CS_PILE_BASE) {
+    const brace = Math.sin(ph * 0.9), brace2 = Math.cos(ph * 0.9);
+    pelvisY = 0.52 + brace * 0.015;
+    pelvisRot = [0.60 + brace * 0.03, brace2 * 0.05, 0.05 * side];
+    lowSpineRot = [0.18, brace2 * 0.06, -0.03 * side];
+    upChestRot = [0.14, -brace2 * 0.06, 0.03 * side];
+    headRot = [-0.62, 0.15 * side, 0.14 * side];
+    hipL = [-0.95, 0.12, 0.18];
+    kneeL = 1.42;
+    hipR = [-0.72, -0.12, -0.18];
+    kneeR = 1.24;
+    shL = [-1.62 + brace * 0.16, 0.12, 0.20];
+    elL = -0.68 - Math.max(0, -brace) * 0.18;
+    shR = [-1.68 - brace * 0.16, -0.12, -0.20];
+    elR = -0.62 - Math.max(0, brace) * 0.18;
+  } else if (ev.state === CS_CLAMBER) {
+    const sp = clamp(ev.slopePitch || 0.52, 0.2, 0.85);
+    const heave = Math.sin(ph), reachL = Math.sin(ph), reachR = Math.sin(ph + Math.PI);
+    pelvisY = 0.44 + Math.abs(heave) * 0.025;
+    pelvisRot = [0.52 + sp * 0.24, heave * 0.14, Math.cos(ph) * 0.08 + (s - 0.5) * 0.12];
+    lowSpineRot = [0.06, -heave * 0.10, -0.05 * side];
+    upChestRot = [0.05, -heave * 0.12, 0.06 * side];
+    headRot = [-0.58 - sp * 0.12, heave * 0.15 + (s - 0.5) * 0.24, 0.14 * side];
+    hipL = [-1.28 - 0.32 * reachL, 0.12, 0.18];
+    kneeL = Math.max(0.95, 1.55 + 0.32 * reachL);
+    hipR = [-1.28 - 0.32 * reachR, -0.12, -0.18];
+    kneeR = Math.max(0.95, 1.55 + 0.32 * reachR);
+    shL = [-1.75 - 0.38 * reachR, 0.16, 0.22];
+    elL = -0.82 - 0.38 * Math.max(0, -reachR);
+    shR = [-1.75 - 0.38 * reachL, -0.16, -0.22];
+    elR = -0.82 - 0.38 * Math.max(0, -reachL);
+  } else if (ev.state === CS_TOP_REACH) {
+    const a = Math.sin(ph * 1.2), b = Math.cos(ph * 1.2);
+    pelvisY = 0.76 + Math.max(0, a) * 0.035;
+    pelvisRot = [0.28 + a * 0.06, b * 0.08, 0.04 * side];
+    lowSpineRot = [0.16, a * 0.10, 0];
+    upChestRot = [0.14, -a * 0.10, 0];
+    headRot = [-0.42, b * 0.14, 0.12 * side];
+    hipL = [-0.36, 0, 0.12];
+    kneeL = 0.54;
+    hipR = [0.10, 0, -0.12];
+    kneeR = 0.34;
+    shL = [-2.12 + a * 0.38, 0.1, 0.18];
+    elL = -0.32 - Math.max(0, -a) * 0.35;
+    shR = [-2.12 - a * 0.38, -0.1, -0.18];
+    elR = -0.32 - Math.max(0, a) * 0.35;
+  } else if (isLiving && (ev.state === CS_PANIC_RUN || ev.state === CS_FLEE)) {
+    const a = Math.sin(ph), b = Math.cos(ph);
+    const glance = ev.state === CS_FLEE ? Math.sin(t * 2.4 + s * 17) * 0.42 : Math.sin(t * 1.7 + s * 13) * 0.14;
+    pelvisY = 0.805 + Math.abs(a) * 0.032;
+    pelvisRot = [0.16, a * 0.14, b * 0.04];
+    lowSpineRot = [0.14, -a * 0.10, -b * 0.03];
+    upChestRot = [0.10, -a * 0.12, 0];
+    headRot = [-0.10, glance, 0];
+    hipL = [-0.62 * a - 0.12, 0, 0.07];
+    kneeL = Math.max(0.14, 0.44 + 0.68 * Math.max(0, a));
+    hipR = [0.62 * a - 0.12, 0, -0.07];
+    kneeR = Math.max(0.14, 0.44 + 0.68 * Math.max(0, -a));
+    shL = [-0.36 + 0.72 * a, 0.08, 0.14];
+    elL = -1.35 - 0.2 * Math.max(0, a);
+    shR = [-0.36 - 0.72 * a, -0.08, -0.14];
+    elR = -1.35 - 0.2 * Math.max(0, -a);
+  } else if (isLiving && ev.state === CS_SQUEEZE) {
+    const a = Math.sin(ph), twist = Math.sin(ph * 1.15 + s * 9);
+    pelvisY = 0.835 + Math.abs(a) * 0.015;
+    pelvisRot = [0.10, -twist * 0.18, 0.03 * twist];
+    lowSpineRot = [0.09, twist * 0.14, 0];
+    upChestRot = [0.08, twist * 0.26, 0];
+    headRot = [-0.06, -twist * 0.15, 0];
+    hipL = [-0.36 * a - 0.08, 0, 0.07];
+    kneeL = Math.max(0.12, 0.30 + 0.36 * Math.max(0, a));
+    hipR = [0.36 * a - 0.08, 0, -0.07];
+    kneeR = Math.max(0.12, 0.30 + 0.36 * Math.max(0, -a));
+    // Elbows tucked close across chest/sides to slip through narrow doorway bottleneck
+    shL = [-0.45 + 0.12 * a, 0.26, 0.05];
+    elL = -1.48;
+    shR = [-0.48 - 0.12 * a, -0.26, -0.05];
+    elR = -1.48;
+  } else if (isLiving && ev.state === CS_COWER) {
+    const shiv = Math.sin(t * 11 + s * 23) * 0.04;
+    pelvisY = 0.67;
+    pelvisRot = [0.22, 0, 0];
+    lowSpineRot = [0.28, shiv, 0];
+    upChestRot = [0.22, -shiv, 0];
+    headRot = [0.16, Math.sin(t * 3.1 + s * 11) * 0.28, 0];
+    hipL = [-0.58, 0, 0.11];
+    kneeL = 0.92;
+    hipR = [-0.52, 0, -0.11];
+    kneeR = 0.86;
+    shL = [-1.45, 0.35, 0.22];
+    elL = -1.68;
+    shR = [-1.48, -0.35, -0.22];
+    elR = -1.68;
+  } else if (isLiving && ev.state === CS_WALK) {
+    const a = Math.sin(ph), b = Math.cos(ph);
+    pelvisY = 0.855 + Math.abs(a) * 0.018;
+    pelvisRot = [0.06, a * 0.10, b * 0.03];
+    lowSpineRot = [0.04, -a * 0.06, 0];
+    upChestRot = [0.03, -a * 0.08, 0];
+    headRot = [-0.04, 0.04 * side, 0];
+    hipL = [-0.38 * a - 0.05, 0, 0.07];
+    kneeL = Math.max(0.08, 0.24 + 0.38 * Math.max(0, a));
+    hipR = [0.38 * a - 0.05, 0, -0.07];
+    kneeR = Math.max(0.08, 0.24 + 0.38 * Math.max(0, -a));
+    shL = [0.02 + 0.38 * a, 0, 0.11];
+    elL = -0.36 - 0.18 * Math.max(0, a);
+    shR = [0.02 - 0.38 * a, 0, -0.11];
+    elR = -0.36 - 0.18 * Math.max(0, -a);
   } else if (ev.state === CS_SHAMBLE || ev.state === CS_FLEE) {
     const a = Math.sin(ph), b = Math.cos(ph);
     pelvisY = 0.83 + Math.abs(a) * 0.015;
@@ -306,10 +493,18 @@ export function evalCrowdPose(ev, m, t) {
     elR = -0.36;
   } else {
     // CS_IDLE
-    const w = Math.sin(t * 2.1 + s * 12);
-    pelvisY = 0.835 + w * 0.008;
-    lowSpineRot = [0.14 + w * 0.03, w * 0.04, -0.04 * side];
-    shR = [-0.62 + w * 0.08, -0.1, -0.12];
+    if (isLiving) {
+      const w = Math.sin(t * 2.3 + s * 14);
+      pelvisY = 0.865 + w * 0.005;
+      headRot = [-0.04, w * 0.22, 0];
+      shL = [0.05, 0, 0.12 + w * 0.02];
+      shR = [0.05, 0, -0.12 - w * 0.02];
+    } else {
+      const w = Math.sin(t * 2.1 + s * 12);
+      pelvisY = 0.835 + w * 0.008;
+      lowSpineRot = [0.14 + w * 0.03, w * 0.04, -0.04 * side];
+      shR = [-0.62 + w * 0.08, -0.1, -0.12];
+    }
   }
 
   return { pelvisY, pelvisRot, spineRot: lowSpineRot, upChestRot, headRot, hipL, kneeL, hipR, kneeR, shL, elL, shR, elR };
@@ -323,22 +518,29 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
   if (!crowdSim || !crowdSim.count) return null;
 
   const N = crowdSim.count;
+  const hasZombie = crowdSim.members.some((m) => !m.living);
+  const hasLiving = crowdSim.members.some((m) => m.living);
   const maxNear = Math.max(0, Math.min(16, crowdSim.specs.reduce((m, c) => Math.max(m, c.maxNear ?? 6), 0)));
+  const maxNearZ = hasZombie ? Math.max(0, Math.min(16, crowdSim.specs.filter((c) => c.kind !== "living" && !c.living && c.zombie !== false).reduce((m, c) => Math.max(m, c.maxNear ?? 6), 0))) : 0;
+  const maxNearL = hasLiving ? Math.max(0, Math.min(16, crowdSim.specs.filter((c) => c.kind === "living" || c.living || c.zombie === false).reduce((m, c) => Math.max(m, c.maxNear ?? 6), 0))) : 0;
   const nearDist = crowdSim.specs[0]?.lodDist?.[0] ?? 8.0;
   const farDist = crowdSim.specs[0]?.lodDist?.[1] ?? 80.0;
 
-  // 1) Near LOD0 Pool (full rig3 / rig figures for closest zombies)
+  // 1) Near LOD0 Pools (full rig3 D figures for closest zombies and/or living crowd members)
   const rigVariant = "d";   // the only figure (rig v2 + A / B / C removed 2026-12-10)
-  const nearPool = [];
-  if (maxNear > 0) {
-    for (let k = 0; k < maxNear; k++) {
+  const buildNearPool = (count, isZombie) => {
+    const pool = [];
+    const shirtHex = new THREE.Color("#5e676d").getHex();
+    const trouserHex = new THREE.Color("#2d3548").getHex();
+    const hairCols = ["#231e1b", "#3a2a20", "#4a3426", "#1c1c1e"];
+    for (let k = 0; k < count; k++) {
       const cfg = {
-        zombie: true,
+        zombie: isZombie,
         height: 1.0,
         shirt: "#5e676d",
         trousers: "#2d3548",
         shoes: "#3d3129",
-        expr: "dead_snarl",
+        ...(isZombie ? { expr: "dead_snarl" } : { expr: "panic", hair: k % 3 === 1 ? "bob" : "crop", hairColor: hairCols[k % hairCols.length] }),
         rig: rigVariant,
       };
       const fig = createFigure3(cfg, { toonGrad, inkMat, scorchShieldTex });
@@ -346,10 +548,7 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
       fig.root.visible = false;
       scene.add(fig.root);
 
-      // Attach char shader uniforms + role tagging so LOD0 matches each crowd member's palette & char state
       const charMats = [];
-      const shirtHex = new THREE.Color("#5e676d").getHex();
-      const trouserHex = new THREE.Color("#2d3548").getHex();
       const cloneMap = new Map();
       fig.root.traverse((m) => {
         if (!m.isMesh || !m.material) return;
@@ -403,17 +602,22 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
         });
         m.material = Array.isArray(m.material) ? out : out[0];
       });
-      nearPool.push({ fig, charMats, baseScale });
+      pool.push({ fig, charMats, baseScale });
     }
-  }
+    return pool;
+  };
+  const nearZombiePool = buildNearPool(maxNearZ, true);
+  const nearLivingPool = buildNearPool(maxNearL, false);
+  const nearPool = [...nearZombiePool, ...nearLivingPool];
 
-  // 2) LOD1 InstancedMesh Parts (11 draw calls total for all remaining crowd members!)
-  const faceTex = makeZombieCrowdFaceTexture();
-  const faceMat = makeInstancedCharMat({ toonGrad, map: faceTex });
+  // 2) LOD1 InstancedMesh Parts (11 draw calls for single-kind crowds, 12 if both living & zombie crowds exist)
+  const faceTexZombie = hasZombie ? makeZombieCrowdFaceTexture() : null;
+  const faceTexLiving = hasLiving ? makeLivingCrowdFaceTexture() : null;
+  const faceMatZombie = faceTexZombie ? makeInstancedCharMat({ toonGrad, map: faceTexZombie }) : null;
+  const faceMatLiving = faceTexLiving ? makeInstancedCharMat({ toonGrad, map: faceTexLiving }) : null;
   const bodyMat = makeInstancedCharMat({ toonGrad });
 
-  const geos = {
-    head: makeCrowdHeadGeo(0.205),
+  const bodyGeos = {
     torso: new THREE.CapsuleGeometry(0.138, 0.28, 5, 10).scale(1.06, 1, 0.86),
     pelvis: new THREE.CapsuleGeometry(0.116, 0.08, 4, 10).scale(1.04, 1, 0.88).translate(0, 0.02, 0),
     armLU: makePivotCapsule(0.045, 0.038, L1_ARM, 8),
@@ -426,26 +630,47 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
     legRF: makePivotCapsule(0.046, 0.038, L2_LEG + 0.03, 8),
   };
 
-  const partKeys = Object.keys(geos);
+  const partKeys = Object.keys(bodyGeos);
   const charBuf = new Float32Array(N * 2);
   const charAttr = new THREE.InstancedBufferAttribute(charBuf, 2);
   charAttr.setUsage(THREE.DynamicDrawUsage);
 
   const instMeshes = {};
   for (const key of partKeys) {
-    const geo = geos[key];
+    const geo = bodyGeos[key];
     geo.setAttribute("aChar", charAttr);
-    const mesh = new THREE.InstancedMesh(geo, key === "head" ? faceMat : bodyMat, N);
+    const mesh = new THREE.InstancedMesh(geo, bodyMat, N);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     mesh.count = 0;
-    // Initialize instanceColor buffer
     mesh.setColorAt(0, new THREE.Color(0xffffff));
     if (mesh.instanceColor) mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
     scene.add(mesh);
     instMeshes[key] = mesh;
   }
+
+  const makeHeadInst = (mat) => {
+    const geo = makeCrowdHeadGeo(0.205);
+    const buf = new Float32Array(N * 2);
+    const attr = new THREE.InstancedBufferAttribute(buf, 2);
+    attr.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute("aChar", attr);
+    const mesh = new THREE.InstancedMesh(geo, mat, N);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    mesh.setColorAt(0, new THREE.Color(0xffffff));
+    if (mesh.instanceColor) mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    scene.add(mesh);
+    return { mesh, buf, attr };
+  };
+  const headZ = faceMatZombie ? makeHeadInst(faceMatZombie) : null;
+  const headL = faceMatLiving ? makeHeadInst(faceMatLiving) : null;
+  if (headZ) instMeshes.headZombie = headZ.mesh;
+  if (headL) instMeshes.headLiving = headL.mesh;
+  instMeshes.head = headZ?.mesh || headL?.mesh;
 
   // Reusable scratch transforms (zero per-frame allocations)
   const M_root = new THREE.Matrix4(), M_pelvis = new THREE.Matrix4(), M_spine = new THREE.Matrix4();
@@ -472,25 +697,31 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
 
     // Pure distance-based LOD0 selection (stateless in t -> 100% seek-safe)
     const nearSet = new Set();
-    if (maxNear > 0 && camPos) {
+    let slotZ = 0, slotL = 0;
+    if ((maxNearZ > 0 || maxNearL > 0) && camPos) {
       const dists = new Float32Array(N);
       for (let i = 0; i < N; i++) {
         const ev = evals[i];
-        dists[i] = Math.hypot(ev.x - camPos.x, ev.z - camPos.z);
+        dists[i] = ev.visible ? Math.hypot(ev.x - camPos.x, (ev.y || 0) - camPos.y, ev.z - camPos.z) : Infinity;
       }
       order.sort((a, b) => dists[a] - dists[b] || a - b);
-      let slot = 0;
-      for (let k = 0; k < N && slot < maxNear; k++) {
+      for (let k = 0; k < N && (slotZ < maxNearZ || slotL < maxNearL); k++) {
         const idx = order[k];
         if (dists[idx] > nearDist) break;
         const ev = evals[idx];
+        if (!ev.visible) continue;
         const m = crowdSim.members[idx];
+        let poolItem = null;
+        if (m.living && slotL < maxNearL) poolItem = nearLivingPool[slotL++];
+        else if (!m.living && slotZ < maxNearZ) poolItem = nearZombiePool[slotZ++];
+        if (!poolItem) continue;
+
         const pose = evalCrowdPose(ev, m, t);
-        const { fig, charMats, baseScale } = nearPool[slot++];
+        const { fig, charMats, baseScale } = poolItem;
         nearSet.add(idx);
 
         fig.root.visible = true;
-        fig.root.position.set(ev.x, 0, ev.z);
+        fig.root.position.set(ev.x, ev.y || 0, ev.z);
         fig.root.rotation.y = ev.state === CS_DEAD || ev.state === CS_FALL ? ev.fallYaw : ev.yaw;
         const crushY = ev.state === CS_DEAD && ev.fallKind === "crush" ? Math.max(0.16, 1 - 0.84 * Math.min(1, ev.killAge / 0.16)) : 1;
         const crushXZ = 1 + (1 - crushY) * 0.24;
@@ -510,7 +741,14 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
           shR: pose.shR,
           elR: pose.elR,
         });
-        fig.setExpr?.(ev.alive ? (ev.state === CS_CHASE || ev.state === CS_BANG ? "bite_open" : "dead_snarl") : "dead_closed");
+        if (m.living) {
+          const lex = !ev.alive ? "dead_closed"
+            : (ev.state === CS_PANIC_RUN || ev.state === CS_FLEE || ev.state === CS_COWER || ev.state === CS_BANG) ? (m.seed > 0.72 ? "shout" : "panic")
+            : ev.state === CS_SQUEEZE ? "grim" : "focused";
+          fig.setExpr?.(lex);
+        } else {
+          fig.setExpr?.(ev.alive ? (ev.state === CS_CHASE || ev.state === CS_BANG || ev.state === CS_CLAMBER || ev.state === CS_TOP_REACH ? "bite_open" : "dead_snarl") : "dead_closed");
+        }
         for (const cm of charMats) {
           if (cm.userData.role === "shirt") cm.color.set(m.shirt);
           else if (cm.userData.role === "trousers") cm.color.set(m.trousers);
@@ -519,17 +757,17 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
         }
       }
     }
-    for (let s = nearSet.size; s < nearPool.length; s++) {
-      nearPool[s].fig.root.visible = false;
-    }
+    for (let s = slotZ; s < nearZombiePool.length; s++) nearZombiePool[s].fig.root.visible = false;
+    for (let s = slotL; s < nearLivingPool.length; s++) nearLivingPool[s].fig.root.visible = false;
 
-    // Write remaining visible members into the 11 shared InstancedMeshes
-    let instIdx = 0;
+    // Write remaining visible members into the shared InstancedMeshes
+    let instIdx = 0, instIdxZ = 0, instIdxL = 0;
     for (let i = 0; i < N; i++) {
       if (nearSet.has(i)) continue;
       const ev = evals[i];
+      if (!ev.visible) continue;
       const m = crowdSim.members[i];
-      if (camPos && Math.hypot(ev.x - camPos.x, ev.z - camPos.z) > farDist) continue;
+      if (camPos && Math.hypot(ev.x - camPos.x, (ev.y || 0) - camPos.y, ev.z - camPos.z) > farDist) continue;
 
       const pose = evalCrowdPose(ev, m, t);
       const yaw = ev.state === CS_DEAD || ev.state === CS_FALL ? ev.fallYaw : ev.yaw;
@@ -538,7 +776,7 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
       const crushXZ = 1 + (1 - crushY) * 0.24;
 
       Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-      P.set(ev.x, 0, ev.z);
+      P.set(ev.x, ev.y || 0, ev.z);
       S.set(sc * crushXZ, sc * crushY, sc * crushXZ);
       M_root.compose(P, Q, S);
       S.set(1, 1, 1);
@@ -559,7 +797,6 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
 
       instMeshes.pelvis.setMatrixAt(instIdx, M_pelvis);
       instMeshes.torso.setMatrixAt(instIdx, M_chest);
-      instMeshes.head.setMatrixAt(instIdx, M_head);
 
       // Arms
       setLocalM(M_tmp, SH_X, SH_Y, 0, pose.shL[0], pose.shL[1], pose.shL[2]);
@@ -595,7 +832,20 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
       C_trouser.set(m.trousers);
       C_skin.set(m.skin);
 
-      instMeshes.head.setColorAt(instIdx, C_skin);
+      if (m.living && headL) {
+        headL.mesh.setMatrixAt(instIdxL, M_head);
+        headL.mesh.setColorAt(instIdxL, C_skin);
+        headL.buf[instIdxL * 2] = ev.charAmt;
+        headL.buf[instIdxL * 2 + 1] = ev.emberAmt;
+        instIdxL++;
+      } else if (headZ) {
+        headZ.mesh.setMatrixAt(instIdxZ, M_head);
+        headZ.mesh.setColorAt(instIdxZ, C_skin);
+        headZ.buf[instIdxZ * 2] = ev.charAmt;
+        headZ.buf[instIdxZ * 2 + 1] = ev.emberAmt;
+        instIdxZ++;
+      }
+
       instMeshes.torso.setColorAt(instIdx, C_shirt);
       instMeshes.armLU.setColorAt(instIdx, C_shirt);
       instMeshes.armRU.setColorAt(instIdx, C_shirt);
@@ -618,6 +868,18 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
       mesh.count = instIdx;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+    if (headZ) {
+      headZ.attr.needsUpdate = true;
+      headZ.mesh.count = instIdxZ;
+      headZ.mesh.instanceMatrix.needsUpdate = true;
+      if (headZ.mesh.instanceColor) headZ.mesh.instanceColor.needsUpdate = true;
+    }
+    if (headL) {
+      headL.attr.needsUpdate = true;
+      headL.mesh.count = instIdxL;
+      headL.mesh.instanceMatrix.needsUpdate = true;
+      if (headL.mesh.instanceColor) headL.mesh.instanceColor.needsUpdate = true;
     }
   }
 

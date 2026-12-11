@@ -13,7 +13,11 @@
 // Seekable: depends only on the scene at the frame being drawn.
 import * as THREE from "../vendor/three.module.js";
 
-export function createWaterReflect({ levelAt = () => 0, scale = 1 / 3, amount = 1 } = {}) {
+// left out of the reflection (cost, 2026-12-10: the reflection pass drew ~2.2 k calls / 1.4 M triangles in KES): flat
+// ground detail no one reads in a soft low-res mirror, street furniture, the countryside trees / rocks (NOT the far city
+// LOD: leaving it out lost a whole bank of towers in ALD); anything with userData.noReflect
+const SKIP = /^(ground:(streets|kerb|marks|landTrees|landRocks)|street:)/;
+export function createWaterReflect({ levelAt = () => 0, scale = 1 / 3, amount = 1, skip = SKIP } = {}) {
   const rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
   const uniforms = {
     uRefl: { value: rt.texture }, uReflMat: { value: new THREE.Matrix4() }, uReflOn: { value: 0 },
@@ -59,14 +63,17 @@ export function createWaterReflect({ levelAt = () => 0, scale = 1 / 3, amount = 
     if (rt.width !== w || rt.height !== h) { rt.setSize(w, h); uniforms.uReflPx.value.set(1 / w, 1 / h); }
 
     const prevRT = renderer.getRenderTarget(), prevAuto = renderer.autoClear, prevShadow = renderer.shadowMap.autoUpdate, prevXr = renderer.xr.enabled;
-    const vis = meshes.map((m) => m.visible);
+    const vis = meshes.map((m) => m.visible), off = [];
     for (const m of meshes) m.visible = false;
+    scene.traverseVisible((o) => { if (o !== scene && (o.userData.noReflect || (o.name && skip.test(o.name)))) off.push(o); });
+    for (const o of off) o.visible = false;
     renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false; renderer.autoClear = true;
     renderer.setRenderTarget(rt); renderer.clear();
     renderer.render(scene, vcam);
     renderer.setRenderTarget(prevRT);
     renderer.autoClear = prevAuto; renderer.shadowMap.autoUpdate = prevShadow; renderer.xr.enabled = prevXr;
     meshes.forEach((m, i) => { m.visible = vis[i]; });
+    for (const o of off) o.visible = true;
     if (camera.viewport !== undefined) renderer.state.viewport(camera.viewport);
     uniforms.uReflOn.value = 1; drawn++;
   }

@@ -16,15 +16,30 @@ const pick = (lib, ids, root) => ids.map((id) => lib.find((x) => x.id === id)).f
 const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
-/** piecewise-linear ffmpeg volume expression through [[t, gain], …] */
+/** piecewise-linear ffmpeg volume expression through [[t, gain], …] (flat-collapsed + balanced tree) */
 function envExpr(pts) {
-  let e = pts[pts.length - 1][1].toFixed(4);
-  for (let i = pts.length - 2; i >= 0; i--) {
-    const [t0, g0] = pts[i], [t1, g1] = pts[i + 1];
-    const seg = t1 > t0 ? `${g0.toFixed(4)}+(${(g1 - g0).toFixed(4)})*(t-${t0.toFixed(3)})/${(t1 - t0).toFixed(3)}` : g1.toFixed(4);
-    e = `if(lt(t,${t1.toFixed(3)}),${seg},${e})`;
+  // Collapse flat runs so constant weather doesn't build hundreds of redundant if() branches
+  const simp = [];
+  for (let i = 0; i < pts.length; i++) {
+    if (i > 0 && i < pts.length - 1 && Math.abs(pts[i][1] - pts[i - 1][1]) < 5e-4 && Math.abs(pts[i + 1][1] - pts[i][1]) < 5e-4) continue;
+    simp.push(pts[i]);
   }
-  return e;
+  if (!simp.length) return "0.0000";
+  if (simp.every(([, g]) => Math.abs(g - simp[0][1]) < 5e-4)) return simp[0][1].toFixed(4);
+  const leaf = (i) => {
+    const [t0, g0] = simp[i], [t1, g1] = simp[i + 1];
+    return t1 > t0 && Math.abs(g1 - g0) >= 5e-4
+      ? `${g0.toFixed(4)}+(${(g1 - g0).toFixed(4)})*(t-${t0.toFixed(3)})/${(t1 - t0).toFixed(3)}`
+      : g0.toFixed(4);
+  };
+  const build = (lo, hi) => {
+    if (lo === hi) return leaf(lo);
+    const mid = (lo + hi) >> 1;
+    const tSplit = simp[mid + 1][0].toFixed(3);
+    return `if(lt(t,${tSplit}),${build(lo, mid)},${build(mid + 1, hi)})`;
+  };
+  const tail = simp[simp.length - 1];
+  return `if(lt(t,${tail[0].toFixed(3)}),${build(0, simp.length - 2)},${tail[1].toFixed(4)})`;
 }
 
 /**

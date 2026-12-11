@@ -337,7 +337,7 @@ export function terrainTrack(track, api, opts = {}) {
   const extra = [];
   for (let i = 0; i < segs.length; i++) {
     const s = segs[i], c = s.clip;
-    if (!c || !c.grips) continue;
+    if (!c || !c.grips || s.noGrips) continue;
     const tEnd = segs[i + 1] ? segs[i + 1].t0 + Math.min(0.12, segs[i + 1].fade ?? 0) : track.duration;
     for (const g of c.grips) {
       for (const [ta, tb] of gripWindows(track, s, g, tEnd, api)) {

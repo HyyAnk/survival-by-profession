@@ -8,7 +8,7 @@ export const meta = {
   kit: 1,
   group: 'large',
   title: 'High-rise residential tower (15–30 floors)',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   serves: ['apartment_block'],
   zones: ['downtown', 'residential_dense'],

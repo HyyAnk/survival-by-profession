@@ -38,7 +38,7 @@ try {
   await c.send('Page.enable'); await c.send('Runtime.enable');
   await c.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   for (const s of SHOTS) {
-    const u = `http://127.0.0.1:${PORT}/channel/h3/viewer/world.html?layout=${LAYOUT}&mode=${s.mode || 'fly'}&cam=${s.cam.join(',')}&hour=${s.hour ?? 12}&weather=${s.weather || 'clear'}${EXTRA ? '&' + EXTRA : ''}`;
+    const u = `http://127.0.0.1:${PORT}/channel/h3/viewer/world.html?layout=${LAYOUT}&mode=${s.mode || 'fly'}&cam=${s.cam.join(',')}&hour=${s.hour ?? 12}&weather=${s.weather || 'clear'}&live=0${EXTRA ? '&' + EXTRA : ''}`;
     await c.send('Page.navigate', { url: u });
     let ok = false;
     for (let i = 0; i < 240; i++) { await sleep(500); try { ok = await evalJs(c, '!!window.__world'); } catch {} if (ok) break; const err = await evalJs(c, 'document.getElementById("err")?.textContent || ""').catch(() => ''); if (err) throw new Error(err); }

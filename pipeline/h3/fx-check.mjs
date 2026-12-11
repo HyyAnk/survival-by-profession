@@ -39,6 +39,7 @@ export const FX_KINDS = {
   car_blast: ["vehicle", "t"],
   car_tip: ["vehicle", "t"],
   scrape_sparks: ["vehicle", "t"],
+  downwash: ["t"],
   // cluster 4 (F6): big structures (channel/h3/engine/fx-collapse.js)
   roof_fold: ["at", "t"],
   beam_fall: ["at", "t"],
@@ -244,6 +245,7 @@ export async function fxCheck({ world, cast, scene }) {
     crowdSim = compileCrowds({
       sceneSpec: scene,
       world,
+      cast,
       actorPosFn: (id, tt) => (tracks.get(id) ? rootAt(tracks.get(id), tt) : null),
       rootOf: (id, tt) => (tracks.get(id) ? rootAt(tracks.get(id), tt) : null),
     });

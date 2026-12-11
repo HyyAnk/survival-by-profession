@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { ROOT } from "../../lib/common.mjs";
 
 const ATLAS_FILE = path.join(ROOT, "channel", "atlas", "atlas.json");
@@ -240,19 +241,36 @@ export function resolveAtlasSite({ site = null, homeCity = null, place = "", loo
   // Optional pre-built city-layout coverage check (landmark point, lot center, or matching district center)
   let cityLayout = null;
   const coverPt = landmark?.at || lotCenter;
-  if (coverPt) {
+  const pickCovering = () => {
+    if (!coverPt) return null;
     const [kx, ky] = coverPt;
+    let best = null, bestD = Infinity;
     for (const b of getBuiltLayouts()) {
       if (b.city !== cityId) continue;
       if (kx >= b.boxKm[0] + 0.04 && kx <= b.boxKm[2] - 0.04 && ky >= b.boxKm[1] + 0.04 && ky <= b.boxKm[3] - 0.04) {
-        cityLayout = {
-          layout: b.name,
-          origin: [Math.round((kx - b.originKm[0]) * 1000), Math.round((ky - b.originKm[1]) * 1000)],
-        };
-        break;
+        const d = Math.hypot(kx - b.originKm[0], ky - b.originKm[1]);
+        if (d < bestD) { bestD = d; best = b; }
       }
     }
-  } else if (siteId) {
+    return best ? { layout: best.name, origin: [Math.round((kx - best.originKm[0]) * 1000), Math.round((ky - best.originKm[1]) * 1000)] } : null;
+  };
+  cityLayout = pickCovering();
+  if (!cityLayout && coverPt && landmark?.id && streetsData) {
+    const slug = landmark.id.replace(new RegExp(`^${cityId}-`, "i"), "").toLowerCase().replace(/[^a-z0-9]+/g, "_");
+    const layoutName = `${cityId}_${slug}`;
+    const outPath = path.join(LAYOUTS_DIR, `${layoutName}.json`);
+    if (!fs.existsSync(outPath)) {
+      const r = spawnSync(process.execPath, [
+        path.join(ROOT, "pipeline", "atlas", "city-layout.mjs"),
+        cityId, "--at", landmark.id, "--size", "1.0,0.8", "--name", slug,
+      ], { encoding: "utf8" });
+      if (r.status === 0) _builtLayouts = null;
+    } else {
+      _builtLayouts = null;
+    }
+    cityLayout = pickCovering();
+  }
+  if (!cityLayout && siteId) {
     for (const b of getBuiltLayouts()) {
       if (b.name.toLowerCase() === siteId.toLowerCase().replace(/-/g, "_")) {
         cityLayout = { layout: b.name, origin: [0, 0] };
@@ -290,7 +308,7 @@ export function classifyPlace(place = "", look = "", bar = "", atlasSite = null,
   }
 
   // Specific elevated/outdoor venues checked first (avoid turning indoor "loading dock" into outdoor waterfront)
-  if (!hasIndoorZones || /\b(?:roof(?:top)?|terrace|street|avenue|boulevard|road|park|garden|parking\s*lot|yard|courtyard|alley|canal|harbor|harbour|waterfront|wharf|pier|outside)\b/.test(txt)) {
+  if (!hasIndoorZones && /\b(?:roof(?:top)?|terrace|street|avenue|boulevard|road|highway|freeway|motorway|overpass|bridge|park|garden|parking\s*lot|yard|courtyard|alley|canal|harbor|harbour|waterfront|wharf|pier|outside|in\s+the\s+(?:car|van|truck|pickup|bus|cab)|on\s+the\s+(?:bike|motorbike|motorcycle))\b/.test(txt)) {
     if (/\broof(?:top)?\b|\bterrace\b|\bhelipad\b|\broof\s*deck\b/.test(txt)) return { category: "roof", outdoor: true };
     if (/\b(?:canal|pier|wharf|harbor|harbour|lock\s*basin|riverbank|flooded\s*street|waterfront)\b/.test(txt) || (!hasIndoorZones && /\bdock\b/.test(txt)) || lmType === "waterfront") {
       return { category: "dock_water", outdoor: true };
@@ -299,7 +317,7 @@ export function classifyPlace(place = "", look = "", bar = "", atlasSite = null,
       return { category: "park", outdoor: true };
     }
     if (/\b(?:parking\s*lot|car\s*park|surface\s*lot)\b/.test(txt)) return { category: "parking", outdoor: true };
-    if (/\b(?:street|road|avenue|boulevard|ave\b|blvd\b|intersection|crosswalk|highway|overpass|bridge|plaza|square|sidewalk)\b/.test(txt)) {
+    if (/\b(?:street|road|avenue|boulevard|ave\b|blvd\b|intersection|crosswalk|highway|freeway|motorway|overpass|bridge|plaza|square|sidewalk|in\s+the\s+(?:car|van|truck|pickup|bus|cab)|on\s+the\s+(?:bike|motorbike|motorcycle))\b/.test(txt)) {
       return { category: "street", outdoor: true };
     }
     if (/\b(?:yard|courtyard|alley|alleyway|backyard|compound|quad|patio|schoolyard)\b/.test(txt)) {

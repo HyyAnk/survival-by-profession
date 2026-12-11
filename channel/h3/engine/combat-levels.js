@@ -49,7 +49,8 @@ export function castTiers(cfg = {}) {
 //   tempo   the blow's default tempo (below); dt = the default spacing of a chained blow (`t: "meet"` + no `dt`)
 //   ban     blow kinds (clip `blow`) the picker never takes for this level (ORDINARY: no technique, no combo backhand)
 //   flow    the picker prefers the blow that flows on from the last one (a combo) — ELITE / SKILLED only
-//   fin / miss / recoil  H2's set-up share, miss share of set-ups, gun recoil factor (read by the gates; not drawn yet)
+//   fin / miss / recoil  H2's set-up share, miss share of set-ups (both drawn by the attack expansion since fight v2a,
+//                        2026-12-11: motion-track.js "set-up"), gun recoil factor (read by the gates; not drawn yet)
 export const LEVELS = {
   ELITE: { tempo: "fierce", dt: 0.45, ban: [], flow: true, fin: 0.12, miss: 0, recoil: 0.8 },
   SKILLED: { tempo: "firm", dt: 0.55, ban: ["upper", "elbow", "knee"], flow: true, fin: 0.33, miss: 0, recoil: 1 },
@@ -105,7 +106,7 @@ export function assertZombieMove(byZombie, clip, c) {
 
 // ---- zombies only walk stairs (stairs_up/down, z_stairs_up/down), NEVER climb ladders (owner rule 2026-12-10)
 const LADDER_RE = /^(ladder_on|climb_ladder|ladder_off|ladder_down_on|climb_ladder_down|ladder_down_off)$/;
-const ROPE_PARKOUR_RE = /^(rope_on|climb_rope|climb_rope_down|rope_off|rope_down_off|climb_fence|vault|vault_left|wall_climb|mantle)$/;
+const ROPE_PARKOUR_RE = /^(rope_on|climb_rope|climb_rope_down|rope_off|rope_down_off|climb_fence|vault|vault_left|wall_climb|mantle|heli_ladder_in|heli_ladder_in_m|heli_ladder_out|heli_ladder_out_m|heli_board_skid|heli_board_skid_m|heli_alight_skid|heli_alight_skid_m|heli_jump_out|heli_jump_out_m)$/;
 export const isLadderClip = (k) => !!k && (LADDER_RE.test(String(k.name || "")) || (!!k.climb && !k.climb.rope));
 export const isBlockedZombieTraversal = (k, seg = null) => {
   if (seg && seg.ladder && !k?.climb?.rope) return true;

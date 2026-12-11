@@ -30,7 +30,7 @@ export const DOOR_STATES = ["open", "closed", "locked", "broken", "barricaded"];
  *  `prefab` = the H3 builder in channel/h3/engine/prefabs.js that draws it today (null = none yet: the item model). */
 const DOOR_PREFAB = { roller: "roller_shutter", wood: "hinged_door", steel: "hinged_door", glass: "hinged_door", bars: "cell_door", double: "gym_double_doors", hatch: "hatch_claw" };
 const DOOR_EXTRA = ["hatch", "opening"];
-export const SLOTS = ["right", "left", "both", "back", "belt"];
+export const SLOTS = ["right", "left", "both", "back", "chest", "belt"];
 export const OUTSIDE = "outside"; // a zone every layout has: the street / open ground beyond its doors
 // % STAGE grammar: "<who> <relation> <ref> (<note>)"; a ref is written bare right after the relation word
 const RELS = new Set(["from", "at", "to", "by", "behind", "into", "through", "on", "near", "past", "toward", "towards", "via", "under", "over", "onto", "inside", "beside", "exit", "across", "along", "in"]);
@@ -207,33 +207,33 @@ export function checkLayout(front, lines = []) {
   for (const [who, c] of people) {
     const entries = [].concat(c.loadout || []).filter((e) => e && typeof e === "object");
     if (!entries.some(structured)) {
-      if (entries.length) A(`loadout of ${who} has no hands yet (right / left / both / back / belt): H3 will guess from the words`);
+      if (entries.length) A(`loadout of ${who} has no hands yet (right / left / both / back / chest / belt): H3 will guess from the words`);
       continue;
     }
     if (who !== "you" && !ids.has(who)) W(`loadout for "${who}", who is no character id`);
-    const carry = { right: null, left: null, both: null, back: [], belt: [] };
+    const carry = { right: null, left: null, both: null, back: [], chest: [], belt: [] };
     const states = [];
     entries.map((e, i) => [e, i]).sort((a, b) => (a[0].day - b[0].day) || (a[1] - b[1])).forEach(([e]) => {
       const day = e.day;
       if (!inStory(day)) W(`loadout of ${who}: day ${day} is outside the story (Day ${d0}–${d1})`);
-      if (!structured(e)) { if (e.weapon || e.lost) A(`loadout of ${who}, Day ${day}: "${String(e.weapon || e.lost).slice(0, 50)}" has no hands — add right / left / both / back / belt`); states.push({ day, ...JSON.parse(JSON.stringify(carry)), text: e.weapon || e.lost, ...(e.source ? { source: e.source } : {}), ...(e.why ? { why: e.why } : {}) }); return; }
+      if (!structured(e)) { if (e.weapon || e.lost) A(`loadout of ${who}, Day ${day}: "${String(e.weapon || e.lost).slice(0, 50)}" has no hands — add right / left / both / back / chest / belt`); states.push({ day, ...JSON.parse(JSON.stringify(carry)), text: e.weapon || e.lost, ...(e.source ? { source: e.source } : {}), ...(e.why ? { why: e.why } : {}) }); return; }
       if (e.both != null && (e.right != null || e.left != null)) W(`loadout of ${who}, Day ${day}: both and right / left in one entry — a two-handed hold leaves no hand free`);
       for (const k of ["right", "left", "both"]) if (e[k] != null) {
-        if (list(e[k]).length > 1) W(`loadout of ${who}, Day ${day}: ${k} holds ${list(e[k]).length} things — one per hand (the rest go on back / belt)`);
+        if (list(e[k]).length > 1) W(`loadout of ${who}, Day ${day}: ${k} holds ${list(e[k]).length} things — one per hand (the rest go on back / chest / belt)`);
         carry[k] = list(e[k]).length ? resolveHeld(list(e[k])[0], who, day) : null;
       }
       if (e.both != null && carry.both) carry.right = carry.left = null;
       if ((e.right != null || e.left != null) && carry.both) carry.both = null;
-      for (const k of ["back", "belt"]) if (e[k] != null) carry[k] = list(e[k]).map((x) => resolveHeld(x, who, day));
+      for (const k of ["back", "chest", "belt"]) if (e[k] != null) carry[k] = list(e[k]).map((x) => resolveHeld(x, who, day));
       if (e.lost != null) {
         const gone = list(e.lost).map((x) => String(x).trim().toLowerCase());
         const hit = (h) => h && (gone.includes("all") || gone.includes(h.prop) || gone.includes(h.ref) || gone.includes(h.item));
         let any = false;
         for (const k of ["right", "left", "both"]) if (hit(carry[k])) { carry[k] = null; any = true; }
-        for (const k of ["back", "belt"]) { const n = carry[k].length; carry[k] = carry[k].filter((h) => !hit(h)); any ||= carry[k].length !== n; }
+        for (const k of ["back", "chest", "belt"]) { const n = carry[k].length; carry[k] = carry[k].filter((h) => !hit(h)); any ||= carry[k].length !== n; }
         if (!any && !gone.includes("all")) W(`loadout of ${who}, Day ${day}: lost ${gone.join(", ")} — nothing like it is carried then`);
       }
-      states.push({ day, right: carry.right, left: carry.left, both: carry.both, back: [...carry.back], belt: [...carry.belt], ...(e.weapon ? { text: e.weapon } : {}), ...(e.source ? { source: e.source } : {}), ...(e.why ? { why: e.why } : {}) });
+      states.push({ day, right: carry.right, left: carry.left, both: carry.both, back: [...carry.back], chest: [...carry.chest], belt: [...carry.belt], ...(e.weapon ? { text: e.weapon } : {}), ...(e.source ? { source: e.source } : {}), ...(e.why ? { why: e.why } : {}) });
     });
     out.loadout[who] = states;
   }
@@ -306,12 +306,19 @@ export function checkLayout(front, lines = []) {
       if (hold) {
         const who = cl.who_id || "you";
         const it = propById.has(hold[1]) ? { prop: hold[1], ...(propById.get(hold[1]).item || {}) } : resolveItem(hold[1]);
-        cl.hold = { who, slot: hold[2].toLowerCase(), ref: hold[1], ...(it.ok || it.prop ? { item: it.item, variant: it.variant ?? null, ...(it.prop ? { prop: it.prop } : {}) } : {}) };
+        const stanceM = note.match(/\b(stowed|carry|ready|engage)\b/i);
+        cl.hold = {
+          who,
+          slot: hold[2].toLowerCase(),
+          ref: hold[1],
+          ...(stanceM ? { stance: stanceM[1].toLowerCase() } : {}),
+          ...(it.ok || it.prop ? { item: it.item, variant: it.variant ?? null, ...(it.prop ? { prop: it.prop } : {}) } : {}),
+        };
         const day = bar?.day;
         const cur = day != null ? carryOn(out.loadout, who, day) : null;
         if (!it.ok && !it.prop) W(`${where}: held "${hold[1]}" — ${it.why}`);
         else if (cur) {
-          const carried = [cur.right, cur.left, cur.both, ...cur.back, ...cur.belt].filter(Boolean);
+          const carried = [cur.right, cur.left, cur.both, ...(cur.back || []), ...(cur.chest || []), ...(cur.belt || [])].filter(Boolean);
           if (!carried.some((h) => (it.prop && h.prop === it.prop) || h.item === it.item)) W(`${where}: ${who} holds ${hold[1]}, but the loadout on Day ${day} has ${carried.map((h) => h.prop || h.ref || h.item).join(", ") || "nothing"} (Writing Rules v6.2: % STAGE weapons match the loadout)`);
         }
       }

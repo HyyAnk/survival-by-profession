@@ -10,7 +10,9 @@ import {
 import { makeCan } from "./motion-props.js";
 import { ACTING_PREFABS } from "./props-acting.js";
 import { DRESSING_PREFABS } from "./prefabs-dressing.js";
+import { CABIN_PREFABS } from "./cabin-interior.js";
 import { createScreenSurface } from "./screens3d.js";
+import { waterMaterial, waterAttrs, setWaterTime, SEA_STATES } from "./water.js";
 
 function hexOrNum(c, fallback) {
   if (c == null) return fallback;
@@ -38,6 +40,14 @@ export function createPrefabContext(scene, textures, toonGrad, colliders, exclud
     side: THREE.DoubleSide,
   });
 
+  const clearGlassMat = new THREE.MeshBasicMaterial({
+    color: 0xd4eaf2,
+    transparent: true,
+    opacity: 0.24,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+
   const toonMat = (opts) => new THREE.MeshToonMaterial({ gradientMap: toonGrad, ...opts });
 
   const getTex = (key, rx = 1, ry = 1) => {
@@ -57,6 +67,7 @@ export function createPrefabContext(scene, textures, toonGrad, colliders, exclud
     darkMetalMat,
     darkInteriorMat,
     glassMat,
+    clearGlassMat,
     toonMat,
     getTex,
   };
@@ -192,7 +203,10 @@ const PREFAB_BUILDERS = {
     const oriented = Boolean(sp.pos || sp.rotY != null || sp.wall);
     const alignX = sp.alignX ?? (sp.hinge === "right" ? -1 : 1);
     const rotY = oriented ? (sp.rotY ?? WALL_ROTY[sp.wall] ?? 0) : 0;
-    const mat = ctx.toonMat({ map: ctx.getTex(sp.tex || "steelDoor") });
+    const mat = ctx.toonMat({
+      map: ctx.getTex(sp.tex || "steelDoor"),
+      ...(sp.color != null ? { color: hexOrNum(sp.color, 0xffffff) } : {}),
+    });
 
     const root = new THREE.Group();
     let gx = 0, gy = 0, gz = 0, localPx = 0, localPz = 0;
@@ -241,22 +255,24 @@ const PREFAB_BUILDERS = {
     let leaf;
     const leafCx = alignX * w * 0.5;
     if (sp.glass) {
+      const fullGlass = sp.glass === "full";
       leaf = new THREE.Group();
       leaf.position.set(leafCx, h * 0.5, 0);
       leaf.userData.doorLeaf = { width: w, height: h, depth: th };
-      const winW = Math.min(w * 0.58, sp.glassWidth ?? 0.52);
-      const winH = Math.min(h * 0.38, sp.glassHeight ?? 0.72);
-      const winYc = sp.glassY ?? 0.36; // relative to h*0.5
+      const winW = Math.min(w - 0.16, sp.glassWidth ?? (fullGlass ? w - 0.22 : 0.52));
+      const winH = Math.min(h - 0.24, sp.glassHeight ?? (fullGlass ? h - 0.36 : 0.72));
+      const winYc = sp.glassY ?? (fullGlass ? 0.04 : 0.36); // relative to h*0.5
       const winTop = winYc + winH * 0.5;
       const winBot = winYc - winH * 0.5;
       const railBotH = h * 0.5 + winBot;
       const railTopH = h * 0.5 - winTop;
-      const stileW = Math.max(0.10, (w - winW) * 0.5);
+      const stileW = Math.max(0.09, (w - winW) * 0.5);
       if (railBotH > 0.04) addBox(leaf, w, railBotH, th, mat, 0, -h * 0.5 + railBotH * 0.5, 0);
       if (railTopH > 0.04) addBox(leaf, w, railTopH, th, mat, 0, h * 0.5 - railTopH * 0.5, 0);
       addBox(leaf, stileW, winH, th, mat, -w * 0.5 + stileW * 0.5, winYc, 0);
       addBox(leaf, stileW, winH, th, mat, w * 0.5 - stileW * 0.5, winYc, 0);
-      const win = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), ctx.glassMat);
+      const paneMat = sp.clearGlass || fullGlass ? ctx.clearGlassMat : ctx.glassMat;
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), paneMat);
       win.position.set(0, winYc, 0);
       win.userData.excludeFromOutline = true;
       win.renderOrder = 16;
@@ -300,8 +316,12 @@ const PREFAB_BUILDERS = {
         const ok = easeInOut((t - a.openStart) / Math.max(0.01, a.openDur ?? 0.8));
         const ck = a.closeStart != null ? easeInOut((t - a.closeStart) / Math.max(0.01, a.closeDur ?? 0.8)) : 0;
         const b0 = a.baseAngle ?? ang;
-        const o0 = a.openAngle ?? (oriented ? swingSign * 1.38 : -1.32);
-        const r0 = a.restAngle ?? (oriented ? b0 : -0.64);
+        const o0 = a.openAngle != null
+          ? (oriented && !a.signed && a.openAngle >= 0 ? swingSign * a.openAngle : a.openAngle)
+          : (oriented ? swingSign * 1.38 : -1.32);
+        const r0 = a.restAngle != null
+          ? (oriented && !a.signed && a.restAngle >= 0 ? swingSign * a.restAngle : a.restAngle)
+          : (oriented ? b0 : -0.64);
         ang = b0 + ok * (o0 - b0) + ck * (r0 - o0);
       }
       if (crowd) {
@@ -449,7 +469,7 @@ const PREFAB_BUILDERS = {
       }
     };
 
-    return { group: g, update };
+    return { group: g, topY: h, update };
   },
 
   holding_bench(ctx, sp) {
@@ -472,7 +492,7 @@ const PREFAB_BUILDERS = {
 
     // Auto-register bench seat collider!
     ctx.colliders.setBox(sp.id || "holding_bench", [bx, by + seatH * 0.5, bz], [w, seatH, d], "surface");
-    return { group: g };
+    return { group: g, topY: seatH };
   },
 
   gym_double_doors(ctx, sp) {
@@ -634,24 +654,40 @@ const PREFAB_BUILDERS = {
   },
 
   cell_door(ctx, sp) {
+    const WALL_ROTY = { back: 0, front: Math.PI, left: Math.PI * 0.5, right: -Math.PI * 0.5 };
     const [cx, cy, cz] = sp.pos;
-    const dir = sp.dir ?? 1; // +1 = North wall facing +Z; -1 = South wall facing -Z
+    const oriented = sp.rotY != null || sp.wall != null;
+    const rotY = oriented ? (sp.rotY ?? WALL_ROTY[sp.wall] ?? 0) : (sp.dir === -1 ? Math.PI : 0);
+    const dir = oriented ? 1 : (sp.dir ?? 1); // local +Z faces into the corridor
     const doorMat = ctx.toonMat({ map: ctx.getTex(sp.tex || "steelDoor") });
+    const easeInOut = (u) => {
+      const k = THREE.MathUtils.clamp(u, 0, 1);
+      return k * k * (3 - 2 * k);
+    };
 
     if (sp.hinged) {
-      // Dark interior cell behind wall
-      const chZ = cz + (dir < 0 ? 1.1 : -1.1);
-      addBox(ctx.scene, 2.2, 2.8, 0.16, ctx.darkInteriorMat, cx, 1.4, cz + (dir < 0 ? 2.15 : -2.15), { cast: false, receive: false });
-      addBox(ctx.scene, 0.16, 2.8, 2.1, ctx.darkInteriorMat, cx - 1.05, 1.4, chZ, { cast: false, receive: false });
-      addBox(ctx.scene, 0.16, 2.8, 2.1, ctx.darkInteriorMat, cx + 1.05, 1.4, chZ, { cast: false, receive: false });
-      const cellFloor = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.1), ctx.darkInteriorMat);
-      cellFloor.rotation.x = -Math.PI / 2;
-      cellFloor.position.set(cx, 0.005, chZ);
-      ctx.scene.add(cellFloor);
+      const root = new THREE.Group();
+      root.position.set(cx, cy, cz);
+      if (oriented) root.rotation.y = rotY;
+      ctx.scene.add(root);
 
+      // Dark interior cell behind wall (skipped when openInterior reveals a real room/street)
+      if (!sp.openInterior) {
+        const chZ = dir < 0 ? 1.1 : -1.1;
+        addBox(root, 2.2, 2.8, 0.16, ctx.darkInteriorMat, 0, 1.4, dir < 0 ? 2.15 : -2.15, { cast: false, receive: false });
+        addBox(root, 0.16, 2.8, 2.1, ctx.darkInteriorMat, -1.05, 1.4, chZ, { cast: false, receive: false });
+        addBox(root, 0.16, 2.8, 2.1, ctx.darkInteriorMat, 1.05, 1.4, chZ, { cast: false, receive: false });
+        const cellFloor = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.1), ctx.darkInteriorMat);
+        cellFloor.rotation.x = -Math.PI / 2;
+        cellFloor.position.set(0, 0.005, chZ);
+        root.add(cellFloor);
+      }
+
+      const localPx = 0.52;
+      const localPz = -(dir < 0 ? 0.06 : -0.06);
       const piv = new THREE.Group();
-      piv.position.set(cx + 0.52, cy, cz - (dir < 0 ? 0.06 : -0.06));
-      ctx.scene.add(piv);
+      piv.position.set(localPx, 0, localPz);
+      root.add(piv);
 
       const leaf = addBox(piv, 1.04, 2.24, 0.08, doorMat, -0.52, 1.12, 0);
       const win = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.26), ctx.glassMat);
@@ -660,9 +696,29 @@ const PREFAB_BUILDERS = {
       leaf.add(win);
       addBox(leaf, 0.06, 0.22, 0.09, ctx.darkMetalMat, -0.36, -0.05, dir * 0.05);
 
+      const swingSign = sp.swingDir === "in" ? 1 : -1; // -1 = swings outward into corridor (+Z) from hinge at +0.52
+      const stateAngle = (st) => {
+        if (st === "broken") return swingSign * (sp.openAngle ?? 1.70);
+        if (st === "open") return swingSign * (sp.openAngle ?? 1.50);
+        if (st === "ajar") return swingSign * (sp.ajarAngle ?? 0.35);
+        return 0;
+      };
+      const cosR = Math.cos(oriented ? rotY : 0);
+      const sinR = Math.sin(oriented ? rotY : 0);
+      const worldPivot = [cx + localPx * cosR + localPz * sinR, cy, cz - localPx * sinR + localPz * cosR];
+
       const update = (t, crowd = null) => {
-        let ang = 0;
-        const sw = sp.swing;
+        let ang = stateAngle(sp.state);
+        if (sp.openAnim) {
+          const a = sp.openAnim;
+          const ok = easeInOut((t - a.openStart) / Math.max(0.01, a.openDur ?? 0.8));
+          const ck = a.closeStart != null ? easeInOut((t - a.closeStart) / Math.max(0.01, a.closeDur ?? 0.8)) : 0;
+          const b0 = a.baseAngle ?? ang;
+          const o0 = a.openAngle != null ? (!a.signed && a.openAngle >= 0 ? swingSign * a.openAngle : a.openAngle) : swingSign * 1.55;
+          const r0 = a.restAngle != null ? (!a.signed && a.restAngle >= 0 ? swingSign * a.restAngle : a.restAngle) : b0;
+          ang = b0 + ok * (o0 - b0) + ck * (r0 - o0);
+        }
+        const sw = sp.swing && typeof sp.swing === "object" ? sp.swing : null;
         if (sw) {
           if (sw.rattle && t >= sw.rattle[0] && t < sw.rattle[1]) {
             ang = Math.sin(t * 28) * 0.015;
@@ -685,13 +741,14 @@ const PREFAB_BUILDERS = {
           else ang -= (crowd.bow + crowd.rattle);
         }
         piv.rotation.y = ang;
-        ctx.colliders.setDoor(sp.id || "cell_door", [piv.position.x, piv.position.y, piv.position.z], 1.04, 2.24, 0.10, ang, -1);
+        ctx.colliders.setDoor(sp.id || "cell_door", worldPivot, 1.04, 2.24, 0.10, (oriented ? rotY : 0) + ang, -1);
       };
-      return { group: piv, update };
+      return { group: piv, root, update };
     }
 
     const g = new THREE.Group();
     g.position.set(cx, cy, cz);
+    if (oriented) g.rotation.y = rotY;
     addBox(g, 1.04, 2.24, 0.07, doorMat, 0, 1.12, 0);
     addBox(g, 0.34, 0.34, 0.09, ctx.darkMetalMat, 0, 1.56, dir * 0.02);
     if (sp.openHatch) {
@@ -705,6 +762,39 @@ const PREFAB_BUILDERS = {
     addBox(g, 0.06, 0.22, 0.09, ctx.darkMetalMat, 0.34, 1.05, dir * 0.04);
     addBox(g, 0.14, 0.10, 0.03, ctx.darkMetalMat, -0.68, 1.72, dir * 0.01, { cast: false });
     ctx.scene.add(g);
+    return { group: g };
+  },
+
+  window_frame(ctx, sp) {
+    const WALL_ROTY = { back: 0, front: Math.PI, left: Math.PI * 0.5, right: -Math.PI * 0.5 };
+    const w = sp.width ?? 1.6;
+    const h = sp.height ?? 1.25;
+    const d = sp.depth ?? 0.24;
+    const rotY = sp.rotY ?? WALL_ROTY[sp.wall] ?? 0;
+    const [wx, wy, wz] = sp.pos || [0, 1.625, 0];
+
+    const g = new THREE.Group();
+    g.position.set(wx, wy, wz);
+    g.rotation.y = rotY;
+    ctx.scene.add(g);
+
+    const frameMat = sp.color != null ? ctx.toonMat({ color: hexOrNum(sp.color, 0x3b484c) }) : ctx.darkMetalMat;
+    addBox(g, w + 0.12, 0.07, d + 0.06, frameMat, 0, -h * 0.5 + 0.035, 0); // sill
+    addBox(g, w + 0.08, 0.06, d + 0.02, frameMat, 0, h * 0.5 - 0.03, 0);  // head
+    addBox(g, 0.06, h - 0.06, d + 0.02, frameMat, -w * 0.5 + 0.03, 0, 0);
+    addBox(g, 0.06, h - 0.06, d + 0.02, frameMat, w * 0.5 - 0.03, 0, 0);
+    const mullions = sp.mullions ?? (w >= 1.4 ? 1 : 0);
+    for (let i = 1; i <= mullions; i++) {
+      const mx = -w * 0.5 + (w * i) / (mullions + 1);
+      addBox(g, 0.045, h - 0.10, d * 0.5, frameMat, mx, 0, 0);
+    }
+    if (sp.glass !== false) {
+      const paneMat = sp.clear !== false ? ctx.clearGlassMat : ctx.glassMat;
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(0.2, w - 0.10), Math.max(0.2, h - 0.10)), paneMat);
+      pane.userData.excludeFromOutline = true;
+      pane.renderOrder = 16;
+      g.add(pane);
+    }
     return { group: g };
   },
 
@@ -789,7 +879,7 @@ const PREFAB_BUILDERS = {
       }
     };
 
-    return { group: g, update };
+    return { group: g, topY: h, update };
   },
 
   corkboard(ctx, sp) {
@@ -850,7 +940,7 @@ const PREFAB_BUILDERS = {
       addBox(g, 0.035, 0.36, 0.035, wood, lx, seatH + 0.16, -d * 0.5 + 0.02);
     }
     if (sp.id) ctx.colliders.setBox(sp.id, [cx, cy + seatH * 0.5, cz], [w, seatH, d], "surface");
-    return { group: g };
+    return { group: g, topY: seatH };
   },
 
   // a drink can standing on the floor (or a table: pos y); with `hideAt` it is the one somebody picks up (clip
@@ -895,7 +985,10 @@ const PREFAB_BUILDERS = {
   },
 
   fluorescent_strip(ctx, sp) {
-    const m = addBox(ctx.scene, sp.size?.[0] ?? 1.45, 0.07, sp.size?.[1] ?? 0.34, new THREE.MeshBasicMaterial({ color: 0xeaf6f4 }), sp.pos[0], sp.pos[1], sp.pos[2], { cast: false });
+    const mat = sp.off
+      ? ctx.toonMat({ color: sp.color ?? 0x2c3337 })
+      : new THREE.MeshBasicMaterial({ color: sp.color ?? 0xeaf6f4 });
+    const m = addBox(ctx.scene, sp.size?.[0] ?? 1.45, 0.07, sp.size?.[1] ?? 0.34, mat, sp.pos[0], sp.pos[1], sp.pos[2], { cast: false });
     return { mesh: m };
   },
 
@@ -909,7 +1002,10 @@ const PREFAB_BUILDERS = {
   },
 
   corridor_lamp(ctx, sp) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 14), new THREE.MeshBasicMaterial({ color: 0x9cf4ec }));
+    const mat = sp.off
+      ? ctx.toonMat({ color: sp.color ?? 0x252c30 })
+      : new THREE.MeshBasicMaterial({ color: sp.color ?? 0x9cf4ec });
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 14), mat);
     m.position.set(...sp.pos);
     ctx.scene.add(m);
     return { mesh: m };
@@ -1336,6 +1432,49 @@ const PREFAB_BUILDERS = {
       addBox(g, rw, rh, sz, rimMat, sx * 0.5 + rw * 0.5, ry, 0);
     }
 
+    const useToonWater = sp.style === "toon" || sp.waveAmp != null || sp.sea != null;
+    const sea = sp.sea || "chop";
+    const waveAmp = sp.waveAmp ?? (useToonWater ? (SEA_STATES[sea]?.amp ?? 0.085) : 0);
+    if (useToonWater) {
+      const segX = Math.max(4, Math.min(96, Math.round(sx / (sp.gridStep ?? 1.5))));
+      const segZ = Math.max(4, Math.min(96, Math.round(sz / (sp.gridStep ?? 1.5))));
+      const geo = new THREE.PlaneGeometry(sx, sz, segX, segZ);
+      geo.rotateX(-Math.PI * 0.5);
+      waterAttrs(geo, { depth, foam: sp.foam ?? 0, flow: sp.waterFlow || null });
+      const surfMat = waterMaterial({
+        color: sp.color || "#4f8194",
+        toonGrad: ctx.toonGrad,
+        sky: sp.sky || "#cddde4",
+        deepAt: sp.deepAt ?? 3.5,
+        wind: sp.wind || [0.8, 0.6],
+        streaks: sp.streaks ?? 1,
+        sea,
+        waveAmp,
+      });
+      const surf = new THREE.Mesh(geo, surfMat);
+      surf.position.set(0, level, 0);
+      surf.userData.excludeFromOutline = true;
+      surf.userData.inkMask = true;
+      ctx.excludeFromOutline.push(surf);
+      g.add(surf);
+
+      ctx.colliders.setWater(sp.id || "water", {
+        center: [pos[0], level, pos[2]],
+        size: [sx, sz],
+        level,
+        bedY,
+        depth,
+        flow: sp.waterFlow || null,
+        sea,
+        waveAmp,
+      });
+
+      return {
+        group: g,
+        update: (t) => setWaterTime([surfMat], t),
+      };
+    }
+
     // Procedural seek-safe ripple texture (DataTexture fallback when evaluated headless in Node)
     let tex;
     if (typeof document !== "undefined") {
@@ -1386,6 +1525,9 @@ const PREFAB_BUILDERS = {
       level,
       bedY,
       depth,
+      flow: sp.waterFlow || null,
+      sea: sp.sea || "calm",
+      waveAmp: 0,
     });
 
     return {
@@ -1399,10 +1541,350 @@ const PREFAB_BUILDERS = {
   water_surface(ctx, sp) {
     return PREFAB_BUILDERS.water(ctx, sp);
   },
+
+  quay(ctx, sp) {
+    const pos = sp.pos || [0, 0, 0];
+    const [sx, sy, sz] = sp.size || [24, 2.6, 6];
+    const topY = sp.topY ?? pos[1];
+    const botY = sp.botY ?? (topY - sy);
+    const h = Math.max(0.4, topY - botY);
+    const side = sp.waterSide || "+z";
+    const g = new THREE.Group();
+    g.position.set(pos[0], 0, pos[2]);
+    ctx.scene.add(g);
+
+    const wallMat = ctx.toonMat({ color: sp.wallColor ?? 0x7b8085 });
+    const deckMat = ctx.toonMat({ color: sp.color ?? 0x8e9397 });
+    const kerbMat = ctx.toonMat({ color: sp.kerbColor ?? 0xb8bdc0 });
+    const bolMat = ctx.toonMat({ color: sp.bollardColor ?? 0x2d3136 });
+
+    // Concrete quay body + slightly inset deck top so kerb stands proud
+    addBox(g, sx, h - 0.08, sz, wallMat, 0, botY + (h - 0.08) * 0.5, 0);
+    addBox(g, sx, 0.08, sz, deckMat, 0, topY - 0.04, 0);
+
+    const alongX = side === "+z" || side === "-z";
+    const sgn = side === "+z" || side === "+x" ? 1 : -1;
+    const edgeLen = alongX ? sx : sz;
+    const edgeOffset = sgn * ((alongX ? sz : sx) * 0.5);
+    const kerbW = 0.36;
+    const kerbH = sp.kerb === false ? 0 : (sp.kerbH ?? 0.14);
+    if (kerbH > 0) {
+      if (alongX) addBox(g, sx, kerbH, kerbW, kerbMat, 0, topY + kerbH * 0.5, edgeOffset - sgn * kerbW * 0.5);
+      else addBox(g, kerbW, kerbH, sz, kerbMat, edgeOffset - sgn * kerbW * 0.5, topY + kerbH * 0.5, 0);
+    }
+
+    const bollards = [];
+    const step = sp.bollardEvery ?? 7.5;
+    const nBol = Math.max(2, Math.floor((edgeLen - 1.6) / step) + 1);
+    for (let i = 0; i < nBol; i++) {
+      const u = nBol === 1 ? 0 : -edgeLen * 0.5 + 1.2 + (i / (nBol - 1)) * (edgeLen - 2.4);
+      const lx = alongX ? u : edgeOffset - sgn * 0.65;
+      const lz = alongX ? edgeOffset - sgn * 0.65 : u;
+      if (sp.bollards !== false) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.42, 10), bolMat);
+        post.position.set(lx, topY + 0.21, lz);
+        post.castShadow = true;
+        g.add(post);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.12, 0.08, 10), bolMat);
+        cap.position.set(lx, topY + 0.44, lz);
+        g.add(cap);
+      }
+      bollards.push([pos[0] + lx, topY + 0.36, pos[2] + lz]);
+    }
+
+    const cid = sp.id || `quay_${Math.round(pos[0])}_${Math.round(pos[2])}`;
+    ctx.colliders.setBox(cid, [pos[0], botY + h * 0.5, pos[2]], [sx, h, sz], "surface");
+    const a = alongX ? [pos[0] - sx * 0.5, pos[2] + edgeOffset] : [pos[0] + edgeOffset, pos[2] - sz * 0.5];
+    const b = alongX ? [pos[0] + sx * 0.5, pos[2] + edgeOffset] : [pos[0] + edgeOffset, pos[2] + sz * 0.5];
+    const waterNormal = alongX ? [0, sgn] : [sgn, 0];
+    ctx.colliders.setBerth(cid, {
+      berthKind: "quay",
+      topY,
+      waterLvl: sp.waterLevel ?? sp.level ?? 0,
+      edges: [{ a, b, yA: topY, yB: topY, waterNormal, lvl: sp.waterLevel ?? sp.level ?? 0 }],
+      bollards,
+    });
+    return { group: g, topY, bollards };
+  },
+
+  pier(ctx, sp) {
+    const pos = sp.pos || [0, 0, 0];
+    const [sx, sy, sz] = sp.size || [3.6, 0.26, 12];
+    const topY = sp.topY ?? pos[1];
+    const botY = sp.waterBedY ?? (topY - 3.2);
+    const yaw = sp.yaw ?? sp.rotY ?? 0;
+    const g = new THREE.Group();
+    g.position.set(pos[0], 0, pos[2]);
+    g.rotation.y = yaw;
+    ctx.scene.add(g);
+
+    const deckMat = ctx.toonMat({ color: sp.color ?? 0x8b6a4b });
+    const trimMat = ctx.toonMat({ color: sp.trimColor ?? 0x5c4734 });
+    const pileMat = ctx.toonMat({ color: sp.pileColor ?? 0x3f3730 });
+    const bolMat = ctx.toonMat({ color: sp.bollardColor ?? 0x2b2e33 });
+
+    // Deck slab + side fascia stringers
+    addBox(g, sx, sy, sz, deckMat, 0, topY - sy * 0.5, 0);
+    for (const s of [-1, 1]) {
+      addBox(g, 0.14, sy + 0.12, sz + 0.04, trimMat, s * (sx * 0.5 - 0.05), topY - sy * 0.5 - 0.02, 0);
+    }
+    // Support piles into water bed
+    const nRows = Math.max(2, Math.round(sz / 3.8) + 1);
+    const pileH = Math.max(0.6, topY - sy - botY);
+    const bollards = [];
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const toWorld = (lx, ly, lz) => [pos[0] + lx * c + lz * s, ly, pos[2] - lx * s + lz * c];
+
+    for (let i = 0; i < nRows; i++) {
+      const lz = -sz * 0.5 + 0.65 + (i / Math.max(1, nRows - 1)) * (sz - 1.3);
+      for (const side of [-1, 1]) {
+        const lx = side * (sx * 0.5 - 0.24);
+        const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, pileH, 8), pileMat);
+        pile.position.set(lx, botY + pileH * 0.5, lz);
+        pile.castShadow = true;
+        g.add(pile);
+        if (sp.bollards !== false && i % 2 === 0) {
+          const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.34, 8), bolMat);
+          bol.position.set(lx, topY + 0.17, lz);
+          bol.castShadow = true;
+          g.add(bol);
+          bollards.push(toWorld(lx, topY + 0.30, lz));
+        }
+      }
+    }
+
+    const cid = sp.id || `pier_${Math.round(pos[0])}_${Math.round(pos[2])}`;
+    const rw = Math.abs(c) * sx + Math.abs(s) * sz;
+    const rd = Math.abs(s) * sx + Math.abs(c) * sz;
+    ctx.colliders.setBox(cid, [pos[0], topY - sy * 0.5, pos[2]], [rw, sy + 0.4, rd], "surface");
+    const pt2 = (lx, lz) => [pos[0] + lx * c + lz * s, pos[2] - lx * s + lz * c];
+    const dir2 = (lx, lz) => [lx * c + lz * s, -lx * s + lz * c];
+    const edges = [
+      { a: pt2(sx * 0.5, -sz * 0.5), b: pt2(sx * 0.5, sz * 0.5), yA: topY, yB: topY, waterNormal: dir2(1, 0), lvl: sp.waterLevel ?? sp.level ?? 0 },
+      { a: pt2(-sx * 0.5, sz * 0.5), b: pt2(-sx * 0.5, -sz * 0.5), yA: topY, yB: topY, waterNormal: dir2(-1, 0), lvl: sp.waterLevel ?? sp.level ?? 0 },
+      { a: pt2(-sx * 0.5, sz * 0.5), b: pt2(sx * 0.5, sz * 0.5), yA: topY, yB: topY, waterNormal: dir2(0, 1), lvl: sp.waterLevel ?? sp.level ?? 0 },
+    ];
+    ctx.colliders.setBerth(cid, {
+      berthKind: "pier",
+      topY,
+      waterLvl: sp.waterLevel ?? sp.level ?? 0,
+      edges,
+      bollards,
+    });
+    return { group: g, topY, bollards };
+  },
+
+  kit_item(ctx, sp) {
+    if (!ctx.itemsApi || !ctx.itemKit) {
+      throw new Error(`kit_item "${sp.id || sp.item}" requires itemKit in prefabCtx`);
+    }
+    const item = ctx.itemsApi.makeItem(ctx.itemKit, sp.item, {
+      params: sp.params || {},
+      pose: sp.pose || {},
+      lod: sp.lod ?? 0,
+      toonGrad: ctx.toonGrad,
+    });
+    const pos = sp.pos || [0, 0, 0];
+    const rotY = sp.rotY ?? (sp.yaw != null ? (sp.deg ? (sp.yaw * Math.PI) / 180 : sp.yaw) : 0);
+    const scale = sp.scale ?? 1;
+    item.group.position.set(pos[0], pos[1], pos[2]);
+    if (rotY) item.group.rotation.y = rotY;
+    if (scale !== 1) item.group.scale.setScalar(scale);
+    ctx.scene.add(item.group);
+
+    let scr = null;
+    const scrSpec = sp.screen || sp.show || null;
+    if (scrSpec) {
+      scr = ctx.itemsApi.attachItemScreen(item, scrSpec, { excludeFromOutline: ctx.excludeFromOutline });
+    }
+    if (sp.light || sp.params?.on) {
+      ctx.itemsApi.itemLight(item, { noInk: ctx.excludeFromOutline, ...(typeof sp.light === "object" ? sp.light : {}) });
+    }
+
+    const b = item.result?.r?.bbox;
+    const topY = b ? b.max[1] * scale : (sp.size?.[1] ?? 0.75);
+    if (sp.collider !== false && b) {
+      const sx = (b.max[0] - b.min[0]) * scale;
+      const sy = (b.max[1] - b.min[1]) * scale;
+      const sz = (b.max[2] - b.min[2]) * scale;
+      const lx = (b.min[0] + b.max[0]) * 0.5 * scale;
+      const ly = (b.min[1] + b.max[1]) * 0.5 * scale;
+      const lz = (b.min[2] + b.max[2]) * 0.5 * scale;
+      const cosR = Math.cos(rotY);
+      const sinR = Math.sin(rotY);
+      const wx = pos[0] + lx * cosR + lz * sinR;
+      const wy = pos[1] + ly;
+      const wz = pos[2] - lx * sinR + lz * cosR;
+      const variant = sp.params?.variant || "";
+      const defaultKind = (sp.item === "furniture" && /^(table|desk|chair|office_chair|sofa|bed)$/.test(variant))
+        || (sp.item === "barrier" && variant === "pallet")
+        ? "surface"
+        : "solid";
+      const colKind = typeof sp.collider === "string" ? sp.collider : defaultKind;
+      const cid = sp.id || `kit_${sp.item}`;
+      if (sx > 0.02 && sy > 0.02 && sz > 0.02) {
+        if (colKind === "surface") {
+          const rw = Math.abs(cosR) * sx + Math.abs(sinR) * sz;
+          const rd = Math.abs(sinR) * sx + Math.abs(cosR) * sz;
+          ctx.colliders.setBox(cid, [wx, wy, wz], [rw, sy, rd], "surface");
+        } else if (Math.abs(rotY) > 0.01) {
+          ctx.colliders.setObb(cid, [wx, wy, wz], [sx * 0.5, sy * 0.5, sz * 0.5], rotY);
+        } else {
+          ctx.colliders.setBox(cid, [wx, wy, wz], [sx, sy, sz], "solid");
+        }
+      }
+    }
+
+    const update = (sp.joints || scr)
+      ? (t) => {
+          if (sp.joints) ctx.itemsApi.evalItemJoints(item, sp.joints, t);
+          if (scr) scr.update(t);
+        }
+      : undefined;
+
+    return { group: item.group, item, topY, update };
+  },
+
+  /** Instanced grass tufts / field for stages without world.city — sways in wind & helicopter downwash (`setDownwash(list)`). */
+  grass_patch(ctx, sp) {
+    const pos = sp.pos || [0, 0, 0];
+    const w = Array.isArray(sp.size) ? (sp.size[0] ?? 12) : (sp.w ?? 12);
+    const d = Array.isArray(sp.size) ? (sp.size[1] ?? sp.size[2] ?? w) : (sp.d ?? 12);
+    const h = sp.height ?? 0.42;
+    const count = Math.max(40, Math.min(2400, Math.round(sp.count ?? Math.min(1400, w * d * 12))));
+    const baseCol = hexOrNum(sp.color ?? sp.grass, 0x4f7c3a);
+    const tipCol = hexOrNum(sp.tipColor, 0x85b04b);
+    const wind = sp.wind || [0.45, 0.12];
+    const seed = sp.seed ?? 137;
+
+    // 4-segment tapered crossed twin-blade cluster so blades catch light & bend smoothly without flat ribbons
+    const segs = 4;
+    const bw = 0.055;
+    const posArr = [], normArr = [], tipArr = [], idxArr = [];
+    for (const ang of [0, Math.PI * 0.52]) {
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const baseV = posArr.length / 3;
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const hw = bw * (1 - u * 0.88);
+        const y = u * h;
+        posArr.push(-hw * ca, y, -hw * sa, hw * ca, y, hw * sa);
+        normArr.push(-sa, 0.25, ca, -sa, 0.25, ca);
+        tipArr.push(u, u);
+      }
+      for (let i = 0; i < segs; i++) {
+        const a0 = baseV + i * 2, b0 = a0 + 1, a1 = a0 + 2, b1 = a0 + 3;
+        idxArr.push(a0, b0, a1, b0, b1, a1);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(posArr, 3));
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(normArr, 3));
+    geo.setAttribute("aTip", new THREE.Float32BufferAttribute(tipArr, 1));
+    geo.setIndex(idxArr);
+
+    const U = {
+      uTime: { value: 0 },
+      uWind: { value: new THREE.Vector2(wind[0], wind[1]) },
+      uBaseCol: { value: new THREE.Color(baseCol) },
+      uTipCol: { value: new THREE.Color(tipCol) },
+      uDownwashCount: { value: 0 },
+      uDownwash: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
+    };
+
+    const mat = new THREE.MeshToonMaterial({
+      color: 0xffffff,
+      gradientMap: ctx.toonGrad,
+      side: THREE.DoubleSide,
+    });
+    mat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", `#include <common>
+          attribute float aTip;
+          varying float vTip;
+          uniform float uTime;
+          uniform vec2 uWind;
+          uniform int uDownwashCount;
+          uniform vec4 uDownwash[4];`)
+        .replace("#include <begin_vertex>", `#include <begin_vertex>
+          vTip = aTip;
+          vec4 dwRoot = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          vec2 xz = dwRoot.xz;
+          float gust = sin(uTime * 1.8 + xz.x * 0.45 + xz.y * 0.28) * 0.65 + sin(uTime * 3.3 + xz.x * 1.15 - xz.y * 0.7) * 0.35;
+          transformed.xz += uWind * (0.08 + 0.08 * gust) * aTip * aTip;
+          for (int dw_i = 0; dw_i < 4; dw_i++) {
+            if (dw_i >= uDownwashCount) break;
+            vec4 dw = uDownwash[dw_i];
+            vec2 dvec = xz - dw.xy;
+            float dlen = length(dvec);
+            float fall = 1.0 - smoothstep(0.5, dw.z, dlen);
+            if (fall > 0.001) {
+              vec2 rdir = dlen > 0.05 ? (dvec / dlen) : normalize(vec2(sin(xz.x * 3.1), cos(xz.y * 3.1)) + vec2(0.01));
+              float flutter = sin(uTime * 19.0 + dlen * 2.4 + xz.x * 2.1) * 0.35 + sin(uTime * 31.0 - dlen * 4.1) * 0.2;
+              float blow = dw.w * fall * (0.72 + 0.38 * flutter);
+              transformed.xz += rdir * blow * 0.42 * aTip * aTip;
+              transformed.y *= mix(1.0, 0.42, clamp(dw.w * fall, 0.0, 1.0) * aTip);
+            }
+          }`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", `#include <common>
+          varying float vTip;
+          uniform vec3 uBaseCol, uTipCol;`)
+        .replace("#include <map_fragment>", `#include <map_fragment>
+          diffuseColor.rgb *= mix(uBaseCol, uTipCol, smoothstep(0.05, 0.95, vTip));`);
+    };
+    mat.customProgramCacheKey = () => "prefab:grass_patch";
+
+    const mesh = new THREE.InstancedMesh(geo, mat, count);
+    mesh.name = sp.id || "grass_patch";
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler();
+    const rnd = (i, k) => {
+      const s = Math.sin((i * 12.9898 + k * 78.233 + seed * 37.719)) * 43758.5453;
+      return s - Math.floor(s);
+    };
+    for (let i = 0; i < count; i++) {
+      const rx = (rnd(i, 1) - 0.5) * w;
+      const rz = (rnd(i, 2) - 0.5) * d;
+      const ry = rnd(i, 3) * Math.PI * 2;
+      const sc = 0.65 + rnd(i, 4) * 0.75;
+      P.set(pos[0] + rx, pos[1] + 0.008, pos[2] + rz);
+      E.set(0, ry, 0);
+      Q.setFromEuler(E);
+      S.set(sc, sc * (0.85 + rnd(i, 5) * 0.35), sc);
+      M.compose(P, Q, S);
+      mesh.setMatrixAt(i, M);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+
+    ctx.scene.add(mesh);
+    ctx.excludeFromOutline?.push(mesh);
+
+    return {
+      group: mesh,
+      setDownwash(list = []) {
+        const n = Math.min(4, list?.length || 0);
+        U.uDownwashCount.value = n;
+        for (let i = 0; i < 4; i++) {
+          const dw = list?.[i];
+          if (dw && i < n) U.uDownwash.value[i].set(dw.x, dw.z, Math.max(1, dw.radius || 10), dw.strength || 0);
+          else U.uDownwash.value[i].set(0, 0, 1, 0);
+        }
+      },
+      update(t) {
+        U.uTime.value = t;
+      },
+    };
+  },
 };
 // everyday-acting props (prop_box: picked up / carried / pushed, a path baked from the hands) — engine/props-acting.js
 Object.assign(PREFAB_BUILDERS, ACTING_PREFABS);
 Object.assign(PREFAB_BUILDERS, DRESSING_PREFABS);
+Object.assign(PREFAB_BUILDERS, CABIN_PREFABS);
 
 export function hasPrefab(type) {
   return Object.prototype.hasOwnProperty.call(PREFAB_BUILDERS, type);

@@ -304,7 +304,7 @@ export function createPaint({ toonGrad, decay = 0 }) {
  * looks its ground up in a top-down mask of the city (R = grass on top, G = its height). Hidden above `maxHeight` m.
  * @returns {{ mesh, update(camera, t, renderer, scene) }}
  */
-export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34, maskSize = 112, maskRes = 512, maxHeight = 22, noInk = [], toonGrad, weeds = 0 }) {
+export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34, maskSize = 112, maskRes = 512, maxHeight = 22, noInk = [], toonGrad, weeds = 0, clear = [] }) {
   const N = Math.ceil((radius * 2) / spacing), count = N * N;
   // one clump: 7 blades (one tapered triangle each — a sharp painted blade), base at y = 0, up to 1 m (scaled per clump)
   const pos = [], tip = [], side = [];
@@ -341,6 +341,8 @@ export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34
     uCam: { value: new THREE.Vector3() }, uSp: { value: spacing }, uR: { value: radius }, uTime: paint.shared.uPTime,
     uPDecay: paint.shared.uPDecay, uWeeds: { value: weeds },
     uPLo: { value: S.lo }, uPMid: { value: S.mid }, uPHi: { value: S.hi },
+    uDownwashCount: { value: 0 },
+    uDownwash: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
   };
   const mat = new THREE.MeshToonMaterial({ color: "#ffffff", gradientMap: toonGrad, side: THREE.DoubleSide });
   mat.userData.paintKind = "tufts";
@@ -350,6 +352,7 @@ export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34
       .replace("#include <common>", `#include <common>
         attribute float aTip, aBlade; attribute vec2 aCell;
         uniform sampler2D uMask; uniform vec2 uMaskO, uSnap; uniform float uMaskS, uSp, uR, uTime, uWeeds; uniform vec3 uCam;
+        uniform int uDownwashCount; uniform vec4 uDownwash[4];
         varying vec3 vPntW; varying float vPTip; varying float vPOk;
         float tH(vec2 p) { p = mod(p, 1024.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         vec4 tMask(vec2 xz) { vec2 uv = vec2((xz.x - uMaskO.x) / uMaskS, (uMaskO.y + uMaskS - xz.y) / uMaskS);
@@ -382,6 +385,20 @@ export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34
         transformed *= sc;
         float gust = sin(uTime * 1.7 + xz.x * 0.35 + xz.y * 0.22) * 0.6 + sin(uTime * 3.1 + xz.x * 1.3 - xz.y * 0.7) * 0.25;
         transformed.xz += vec2(0.8, 0.45) * gust * 0.06 * aTip * aTip * (sc / 0.3);
+        for (int dw_i = 0; dw_i < 4; dw_i++) {
+          if (dw_i >= uDownwashCount) break;
+          vec4 dw = uDownwash[dw_i];
+          vec2 dvec = xz - dw.xy;
+          float dlen = length(dvec);
+          float fall = 1.0 - smoothstep(0.5, dw.z, dlen);
+          if (fall > 0.001) {
+            vec2 rdir = dlen > 0.05 ? (dvec / dlen) : vec2(cos(a), sin(a));
+            float flutter = sin(uTime * 19.0 + dlen * 2.4 + a * 3.0) * 0.35 + sin(uTime * 31.0 - dlen * 4.1) * 0.2;
+            float blow = dw.w * fall * (0.68 + 0.38 * flutter);
+            transformed.xz += rdir * blow * (0.28 + 0.12 * sc) * aTip * aTip;
+            transformed.y *= mix(1.0, 0.48, clamp(dw.w * fall, 0.0, 1.0) * aTip);
+          }
+        }
         transformed += vec3(xz.x, m.g + 0.005, xz.y);
         if (sc < 0.004) transformed = vec3(xz.x, -1000.0, xz.y);
         vPTip = aTip; vPOk = sc;`)
@@ -402,6 +419,23 @@ export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34
   noInk.push(mesh);
   root.add(mesh);
 
+  const clearMeshes = [];
+  if (Array.isArray(clear) && clear.length) {
+    const cgGeo = new THREE.CircleGeometry(1, 20);
+    cgGeo.rotateX(-Math.PI / 2);
+    for (const [cx0, cz0, cr0] of clear) {
+      if (!(cr0 > 0)) continue;
+      const cm = new THREE.Mesh(cgGeo, MO);
+      cm.position.set(cx0, 0, cz0);
+      cm.scale.set(cr0, 1, cr0);
+      cm.visible = false;
+      cm.userData.tuftClear = true;
+      noInk.push(cm);
+      root.add(cm);
+      clearMeshes.push(cm);
+    }
+  }
+
   const st = { center: null, lastT: -1e9, renders: 0, ms: 0 };
   const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
   function renderMask(renderer, cx, cz, cy) {
@@ -409,17 +443,26 @@ export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34
     const x0 = cx - maskSize / 2, z0 = cz - maskSize / 2;
     U.uMaskO.value.set(x0, z0);
     ortho.position.set(cx, cy + 300, cz); ortho.lookAt(cx, cy, cz); ortho.near = 1; ortho.far = 900; ortho.updateProjectionMatrix();
-    // the mask renders the root in its own space; swap materials: grass → 1, leaves and the tufts hidden, the rest → 0
+    // the mask renders the root in its own space; swap materials: grass → 1, leaves and the tufts hidden, clear discs → 0
     const saved = [];
     root.traverse((o) => {
       if (!o.isMesh && !o.isInstancedMesh) return;
+      if (o.userData?.tuftClear) {
+        saved.push([o, o.material, o.visible]);
+        o.visible = true;
+        o.position.y = cy + 50;
+        o.material = MO;
+        return;
+      }
       const k = o.material?.userData?.paintKind;
       saved.push([o, o.material, o.visible]);
       if (o === mesh || k === "leaf" || k === "leafdk" || k === "card" || k === "core") { o.visible = false; return; }
       o.material = k === "grass" ? MG : weeds > 0.001 ? ((k === "pave" || o.name === "ground:kerb") ? MP : (o.name === "ground:streets" ? MR : MO)) : MO;
     });
-    // render in the root's local space (the tufts work in it too): the root is put at the identity for the mask
+    // render in the root's local space (detach parent cityPivot so yaw/offset doesn't shift root into world space)
+    const prevParent = root.parent;
     const P = root.position.clone(), Q = root.quaternion.clone(), Sc = root.scale.clone();
+    root.parent = null;
     root.position.set(0, 0, 0); root.quaternion.identity(); root.scale.set(1, 1, 1); root.updateMatrixWorld(true);
     const prevRT = renderer.getRenderTarget(), prevAuto = renderer.autoClear, pc = new THREE.Color(); renderer.getClearColor(pc); const pa = renderer.getClearAlpha();
     const prevSh = renderer.shadowMap.autoUpdate, prevNeed = renderer.shadowMap.needsUpdate; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false;
@@ -427,6 +470,7 @@ export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34
     renderer.render(root, ortho);
     renderer.setRenderTarget(prevRT); renderer.setClearColor(pc, pa); renderer.autoClear = prevAuto; renderer.shadowMap.autoUpdate = prevSh; renderer.shadowMap.needsUpdate = prevNeed;
     for (const [o, m, v] of saved) { o.material = m; o.visible = v; }
+    root.parent = prevParent;
     root.position.copy(P); root.quaternion.copy(Q); root.scale.copy(Sc); root.updateMatrixWorld(true);
     st.renders++; st.ms = +(performance.now() - t0).toFixed(1);
   }
@@ -447,5 +491,14 @@ export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34
       renderMask(renderer, cx, cz, gy); st.center = [cx, cz]; st.lastT = t;
     }
   }
-  return { mesh, update, stats: st, count, dispose: () => { rt.dispose(); geo.dispose(); mat.dispose(); MG.dispose(); MP.dispose(); MR.dispose(); MO.dispose(); }, ext };
+  function setDownwash(list = []) {
+    const n = Math.min(4, list?.length || 0);
+    U.uDownwashCount.value = n;
+    for (let i = 0; i < 4; i++) {
+      const d = list?.[i];
+      if (d && i < n) U.uDownwash.value[i].set(d.x, d.z, Math.max(1, d.radius || 10), d.strength || 0);
+      else U.uDownwash.value[i].set(0, 0, 1, 0);
+    }
+  }
+  return { mesh, update, setDownwash, stats: st, count, dispose: () => { rt.dispose(); geo.dispose(); mat.dispose(); MG.dispose(); MP.dispose(); MR.dispose(); MO.dispose(); }, ext };
 }

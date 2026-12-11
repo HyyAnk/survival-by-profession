@@ -397,6 +397,7 @@ export function resolveStageAmbience({ world = {}, scene = {} } = {}) {
   const hasWater = prefabs.some((p) => p?.type === "water") || /\b(flood|water|sewer|drain|drip|canal|river)\b/.test(txt);
   const hasPanicOrCrowds = (scene?.crowds || []).length > 0 || /\b(panic|horde|riot|stampede|swarm)\b/.test(txt);
   const hasDeadOrLost = Object.keys(scene?.actors || {}).some((id) => /^dead/i.test(id)) || /\b(dead|abandoned|empty|dark)\b/.test(txt);
+  const disDay = Number(world?.city?.disaster?.day ?? 0);
   const skyActive = skyWeatherActive(world);
 
   let primaryCands = [];
@@ -539,15 +540,15 @@ export function resolveStageAmbience({ world = {}, scene = {} } = {}) {
       space = "outdoor";
       primaryCands = hasWater
         ? ["amb-flood-carpark", "amb-flood-yard-silent", "amb-city-night-empty"]
-        : isNight
-          ? ["amb-carpark-hum", "amb-city-night-empty", "amb-night-city-far"]
+        : isNight || disDay >= 2
+          ? ["amb-yard-rubble-dawn", "amb-city-night-empty", "amb-carpark-hum", "amb-night-city-far"]
           : ["amb-yard-rubble-dawn", "amb-carpark-hum", "amb-city-day"];
       break;
 
     default:
       space = outdoor ? "outdoor" : "room";
       primaryCands = outdoor
-        ? (isNight ? ["amb-city-night-empty", "amb-night-city-far"] : ["amb-city-day", "amb-lane-afternoon"])
+        ? (isNight || disDay >= 2 ? ["amb-city-night-empty", "amb-night-city-far", "amb-yard-rubble-dawn"] : ["amb-city-day", "amb-lane-afternoon"])
         : (isNight ? ["amb-building-night-hum", "amb-storeroom", "amb-dark-room"] : ["amb-building-quiet", "amb-office", "amb-storeroom"]);
       break;
   }

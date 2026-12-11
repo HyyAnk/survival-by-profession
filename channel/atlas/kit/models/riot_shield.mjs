@@ -46,7 +46,9 @@ export function build(k, p) {
 // Shared left-hand vertical grip + rear forearm pad and strap cuff
 function drawRearHarness(k, { seg, rimTrim, strap, bracket }, cx, zAt) {
   k.grip('grip_l', [0, 0, 0], [0, 1, 0], [-1, 0, 0]);
+  k.grip('grip_carry', [0.22, 0.02, 0.01], [0, 1, 0], [0, 0, -1]);
   k.point('arm_l', [0.18, 0, 0.012], [-1, 0, 0]);
+  k.point('mount_back', [cx, 0.02, 0.01], [0, 1, 0], { up: [0, 0, 1] });
 
   // Vertical grab handle bar at origin (lod 2 so silhouette includes rear grip)
   k.limb([0, -0.078, 0], [0, 0.078, 0], 0.013, 'rubber', { lod: 2, seg, caps: k.lod === 0 });

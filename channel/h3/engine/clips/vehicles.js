@@ -307,10 +307,127 @@ const cabClimbIn = {
     { u: 1, pose: { ...SEATED } },
   ],
 };
-const CLIMB_CLIPS = [bedClimb, cabClimbIn, mirrorClip(cabClimbIn, "cab_climb_in_m", cabClimbIn.label + " (bên kia)")];
+const CAB_OPEN_IN = {
+  name: "cab_open_in", label: "Leo lên cabin mở (bậc, tay nắm, ngồi vào ghế)", kind: "oneshot", dur: 2.8, base: STAND, expr: "focused",
+  hands: [[0, "open"], [0.06, "grip"], [0.85, "open"]],
+  contacts: { L: [[0, 0.22]], R: [[0, 0.14]] },
+  events: [{ u: 0.28, name: "step_up" }, { u: 0.92, name: "sit" }],
+  keys: [
+    { u: 0, pose: { ...STAND } },
+    { u: 0.14, ease: "inOut", pose: { ...STAND, pelvisPos: [0, 0.85, 0], ...arms([[0.22, 0.42, 0.3], [1, -0.4, 0]], null) } },
+    { u: 0.32, ease: "inOut", pose: { ...FOOT_UP } },
+    { u: 0.5, ease: "inOut", pose: { ...STEP_ON } },
+    { u: 0.7, ease: "inOut", pose: { ...CAB_STAND } },
+    { u: 0.92, ease: "inOut", pose: { ...SEATED } },
+    { u: 1, pose: { ...SEATED } },
+  ],
+};
+CLIMB_TIMES.cab_open_in = { dur: 2.8, step: [0.05, 0.24], ride: [0.24, 0.28], ground: 0.24, off: 0.26, tread: 0.38, floor: 0.62, tread0: 0.26, tread1: 0.46, grab: [0.06, 0.66], grab2: [0.22, 0.7], sit: [0.72, 0.95] };
+CLIMB_TIMES.cab_open_out = flipTimes(CLIMB_TIMES.cab_open_in);
+
+export const HATCH_TIMES = {
+  hatch_in: { dur: 3.4, handle: [0.02, 0.22], open: [0.08, 0.3], rim: [0.28, 0.64], roofOff: 0.34, ride: [0.32, 0.36], drop: [0.36, 0.72], seat: [0.7, 0.95] },
+  hatch_drop_in: { dur: 3.8, handle: [0.02, 0.22], open: [0.08, 0.28], rim: [0.26, 0.66], roofOff: 0.32, ride: [0.3, 0.34], drop: [0.34, 0.78], seat: [0.76, 0.96] },
+};
+HATCH_TIMES.hatch_out = flipTimes(HATCH_TIMES.hatch_in);
+HATCH_TIMES.hatch_climb_out = flipTimes(HATCH_TIMES.hatch_drop_in);
+
+const HATCH_GUNNER_POSE = {
+  pelvisPos: [0, 0.48, 0], pelvisRot: [0.05, 0, 0], lowSpineRot: [0.04, 0, 0], upChestRot: [0.03, 0, 0], headRot: [-0.04, 0, 0],
+  hipL: [-0.1, 0, 0.08], kneeL: 0.15, ankleL: -0.05, hipR: [-0.1, 0, -0.08], kneeR: 0.15, ankleR: -0.05,
+  ...arms([[0.22, 0.12, 0.36], [1, -0.45, 0]], [[-0.22, 0.12, 0.36], [-1, -0.45, 0]]),
+};
+const hatchIn = {
+  name: "hatch_in", label: "Mở cửa nóc xe bọc thép rồi tụt vào tháp pháo", kind: "oneshot", dur: 3.4, base: STAND, expr: "focused",
+  hands: [[0, "open"], [0.04, "grip"], [0.26, "open"], [0.3, "grip"], [0.76, "open"]],
+  contacts: { L: [[0, 0.35]], R: [[0, 0.34]] },
+  events: [{ u: 0.16, name: "hatch_open" }, { u: 0.78, name: "hatch_settled" }],
+  keys: [
+    { u: 0, pose: { ...STAND } },
+    { u: 0.12, ease: "inOut", pose: { ...STAND, pelvisPos: [0, 0.72, 0], pelvisRot: [0.45, 0, 0], lowSpineRot: [0.35, 0, 0], headRot: [-0.25, 0, 0], hipL: [-0.65, 0, 0.1], kneeL: 0.95, hipR: [-0.65, 0, -0.1], kneeR: 0.95, ...arms([[0.18, -0.22, 0.36], [1, -0.4, 0]], null) } },
+    { u: 0.28, ease: "inOut", pose: { ...STAND, pelvisPos: [0, 0.8, 0], pelvisRot: [0.22, 0, 0], lowSpineRot: [0.16, 0, 0], ...arms([[0.22, 0.2, 0.36], [1, -0.4, 0]], [[-0.22, 0.2, 0.36], [-1, -0.4, 0]]) } },
+    { u: 0.45, ease: "inOut", pose: { ...CROUCH_LOAD, pelvisPos: [0, 0.56, 0], ...arms([[0.24, -0.15, 0.3], [1, -0.5, 0]], [[-0.24, -0.15, 0.3], [-1, -0.5, 0]]) } },
+    { u: 0.68, ease: "inOut", pose: { pelvisPos: [0, 0.44, 0], pelvisRot: [0.14, 0, 0], lowSpineRot: [0.1, 0, 0], upChestRot: [0.04, 0, 0], headRot: [-0.08, 0, 0], hipL: [-0.35, 0, 0.08], kneeL: 0.55, ankleL: 0.1, hipR: [-0.35, 0, -0.08], kneeR: 0.55, ankleR: 0.1, ...arms([[0.24, -0.05, 0.3], [1, -0.5, 0]], [[-0.24, -0.05, 0.3], [-1, -0.5, 0]]) } },
+    { u: 0.92, ease: "inOut", pose: { ...HATCH_GUNNER_POSE } },
+    { u: 1, pose: { ...HATCH_GUNNER_POSE } },
+  ],
+};
+const hatchDropIn = {
+  ...hatchIn, name: "hatch_drop_in", label: "Tụt hẳn qua cửa nóc xuống ghế lái trong xe", dur: 3.8,
+  keys: [
+    ...hatchIn.keys.slice(0, 5),
+    { u: 0.85, ease: "inOut", pose: { ...SEATED, pelvisPos: [0, 0.52, 0] } },
+    { u: 1, pose: { ...SEATED } },
+  ],
+};
+
+export const ROOF_TIMES = {
+  roof_climb: { dur: 3.2, step: [0.06, 0.24], grab: [0.08, 0.62], off: 0.28, ride: [0.28, 0.32], tread: 0.36, hop: 0.48, kneel: 0.6, up: 0.76, stand: 0.92 },
+};
+ROOF_TIMES.roof_climb_out = flipTimes(ROOF_TIMES.roof_climb);
+
+const ROOF_CROUCH_POSE = {
+  pelvisPos: [0, 0.58, 0], pelvisRot: [0.28, 0, 0], lowSpineRot: [0.18, 0, 0], upChestRot: [0.08, 0, 0], headRot: [-0.24, 0, 0],
+  hipL: [-0.95, 0, 0.14], kneeL: 1.45, ankleL: -0.42, hipR: [-0.75, 0, -0.14], kneeR: 1.15, ankleR: -0.35,
+  ...arms([[0.2, 0.15, 0.38], [1, -0.5, 0]], [[-0.2, 0.15, 0.38], [-1, -0.5, 0]]),
+};
+const roofClimb = {
+  name: "roof_climb", label: "Trèo lên nóc xe (bám gờ nóc, bước cản sau, đứng vững)", kind: "oneshot", dur: 3.2, base: STAND, expr: "focused",
+  hands: [[0, "open"], [0.08, "grip"], [0.64, "open"]],
+  contacts: { L: [[0, 0.29]], R: [[0, 0.24]] },
+  events: [{ u: 0.28, name: "step_up" }, { u: 0.6, name: "land" }],
+  keys: [
+    { u: 0, pose: { ...STAND } },
+    { u: 0.14, ease: "inOut", pose: { ...STAND, lowSpineRot: [0.12, 0, 0], headRot: [0.22, 0, 0], ...arms([[0.2, 0.45, 0.32], [1, -0.35, 0]], [[-0.2, 0.45, 0.32], [-1, -0.35, 0]]) } },
+    { u: 0.32, ease: "inOut", pose: { ...FOOT_UP, headRot: [0.2, 0, 0], ...arms([[0.2, 0.42, 0.32], [1, -0.35, 0]], [[-0.2, 0.42, 0.32], [-1, -0.35, 0]]) } },
+    { u: 0.48, ease: "inOut", pose: { ...HOP } },
+    { u: 0.6, ease: "inOut", pose: { ...KNEE_UP } },
+    { u: 0.76, ease: "inOut", pose: { ...ROOF_CROUCH_POSE } },
+    { u: 0.92, ease: "inOut", pose: { ...RIDE_STAND } },
+    { u: 1, pose: { ...RIDE_STAND } },
+  ],
+};
+const roofStand = {
+  name: "roof_stand", label: "Đứng giữ thăng bằng trên nóc xe", kind: "pose", dur: 3.6, base: RIDE_STAND, expr: "focused",
+  keys: [
+    { u: 0, pose: { ...RIDE_STAND } },
+    { u: 0.4, pose: { pelvisPos: [0.012, 0.85, 0], upChestRot: [0.04, 0.1, 0], headRot: [-0.04, 0.28, 0] } },
+    { u: 0.75, pose: { pelvisPos: [-0.012, 0.855, 0], upChestRot: [0.03, -0.08, 0], headRot: [-0.04, -0.2, 0] } },
+    { u: 1, pose: { ...RIDE_STAND } },
+  ],
+};
+const roofCrouch = {
+  name: "roof_crouch", label: "Cúi thấp giữ thăng bằng trên nóc xe", kind: "pose", dur: 3.0, base: ROOF_CROUCH_POSE, expr: "focused",
+  keys: [
+    { u: 0, pose: { ...ROOF_CROUCH_POSE } },
+    { u: 0.5, pose: { ...ROOF_CROUCH_POSE, headRot: [-0.22, 0.22, 0] } },
+    { u: 1, pose: { ...ROOF_CROUCH_POSE } },
+  ],
+};
+
+export const TRUCK_CLIMB_TIMES = {
+  truck_climb: { dur: 3.8, open: [0.0, 0.2], hands: [0.18, 0.4], ride: [0.22, 0.26], ground: 0.26, off: 0.28, step: 0.32, hop: 0.42, kneel: 0.54, up: 0.68, spot: 0.94, hold: 0.9 },
+};
+TRUCK_CLIMB_TIMES.truck_climb_out = flipTimes(TRUCK_CLIMB_TIMES.truck_climb);
+const truckClimb = {
+  ...bedClimb, name: "truck_climb", label: "Trèo lên thùng xe tải lớn (mở cửa/bửng, bước vào thùng)", dur: 3.8,
+  events: [{ u: 0.14, name: "tailgate_down" }, { u: 0.42, name: "land" }],
+};
+
+const CLIMB_CLIPS = [
+  bedClimb, cabClimbIn, mirrorClip(cabClimbIn, "cab_climb_in_m", cabClimbIn.label + " (bên kia)"),
+  CAB_OPEN_IN, mirrorClip(CAB_OPEN_IN, "cab_open_in_m", CAB_OPEN_IN.label + " (bên kia)"),
+  hatchIn, reverseClip(hatchIn, "hatch_out", "Trèo từ cửa nóc xe bọc thép ra ngoài"),
+  hatchDropIn, reverseClip(hatchDropIn, "hatch_climb_out", "Trèo từ ghế trong xe lên qua cửa nóc"),
+  roofClimb, reverseClip(roofClimb, "roof_climb_out", "Trèo từ nóc xe xuống đất"),
+  roofStand, roofCrouch,
+  truckClimb, reverseClip(truckClimb, "truck_climb_out", "Trèo từ thùng xe tải lớn xuống đất"),
+];
 CLIMB_CLIPS.push(reverseClip(bedClimb, "bed_climb_out", "Leo xuống thùng bán tải (nâng cửa hậu)"));
 CLIMB_CLIPS.push(reverseClip(cabClimbIn, "cab_climb_out", "Leo xuống cabin cao (quay mặt vào xe)"));
 CLIMB_CLIPS.push(reverseClip(CLIMB_CLIPS[2], "cab_climb_out_m", "Leo xuống cabin cao (bên kia)"));
+CLIMB_CLIPS.push(reverseClip(CAB_OPEN_IN, "cab_open_out", "Leo xuống cabin mở (quay mặt vào xe)"));
+CLIMB_CLIPS.push(reverseClip(CLIMB_CLIPS[4], "cab_open_out_m", "Leo xuống cabin mở (bên kia)"));
 
 // ===================================================================================================================
 // Wave 6c: two wheels (the kit's `motorbike` family: cruiser, dirt, street, scooter, bicycle). The rider sits astride the

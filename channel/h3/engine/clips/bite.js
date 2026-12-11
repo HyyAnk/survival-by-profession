@@ -144,18 +144,18 @@ const zPinBite = {
   keys: [
     { u: 0, pose: { pelvisPos: [0, 0.44, 0], pelvisRot: [0.95, 0, 0], lowSpineRot: [0.18, 0, 0], headRot: [-0.35, 0, 0.06] } },
     // surge: the hips drive forward and down, the chest after them, the face tipped back so the jaw leads
-    { u: 0.3, ease: "inOut", pose: { pelvisPos: [0, 0.41, 0.05], pelvisRot: [1.05, -0.04, 0], lowSpineRot: [0.3, -0.04, 0], headRot: [-0.5, -0.1, 0.1] } },
+    { u: 0.3, ease: "inOut", pose: { pelvisPos: [0, 0.41, 0.05], pelvisRot: [1.05, -0.04, 0], lowSpineRot: [0.30, -0.04, 0], headRot: [-0.5, -0.1, 0.1] } },
     { u: 0.52, pose: { pelvisPos: [0, 0.44, 0.0], pelvisRot: [0.95, 0, 0], lowSpineRot: [0.18, 0, 0], headRot: [-0.33, 0, 0.06] } },
     { u: 0.75, ease: "inOut", pose: { pelvisPos: [0.01, 0.42, 0.04], pelvisRot: [1.02, 0.05, 0], lowSpineRot: [0.27, 0.06, 0], headRot: [-0.48, 0.12, 0.02] } },
   ],
 };
 // --- z_drag_down: in the clinch, it hangs its weight on the shoulders it holds and goes down WITH the prey (who plays
 // `pulled_down` from the same t0): knees bend, it falls forward onto its knees, then over the prey — `z_pin_bite`.
-// It travels 0.42 forward (root): start it at the clinch distance (~0.6 m) and it ends with its root ~0.18 in front of
-// where the prey stood.
+// It travels 0.62 forward (root): start it at the clinch distance (z_grab_front `gap` ~0.8) and it ends with its root over
+// the prey's thighs (pulled_down moves the prey 0.28 back).
 const zDragDown = {
   name: "z_drag_down", label: "Zombie đu người kéo người sống ngã xuống, đè lên", kind: "oneshot", dur: 1.6, base: Z_CL, then: "z_pin_bite",
-  root: [{ u: 0, z: 0 }, { u: 0.22, z: 0.04 }, { u: 0.62, z: 0.36, ease: "inOut" }, { u: 0.85, z: 0.42, ease: "out" }, { u: 1, z: 0.42 }],
+  root: [{ u: 0, z: 0 }, { u: 0.22, z: 0.04 }, { u: 0.62, z: 0.52, ease: "inOut" }, { u: 0.85, z: 0.6, ease: "out" }, { u: 1, z: 0.62 }],
   contacts: { L: [[0, 0.24]], R: [[0, 0.32]] },
   expr: [[0, "bite_open"], [0.3, "bite_snap"], [0.42, "bite_open"], [0.86, "bite_snap"], [0.94, "bite_open"]], hands: "claw",
   events: [{ u: 0.18, name: "drag" }, { u: 0.6, name: "knees_ground" }],

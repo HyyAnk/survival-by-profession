@@ -8,7 +8,7 @@ export const meta = {
   kit: 1,
   group: 'large',
   title: 'Downtown office tower (20–45 floors)',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   serves: ['office_tower'],
   zones: ['downtown', 'commercial'],

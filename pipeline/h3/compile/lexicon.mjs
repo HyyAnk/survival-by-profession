@@ -59,10 +59,17 @@ export function castFromLook(id, look, { female = false, protagonist = false, zo
   return { keys: out, missed };
 }
 
-/** Number words in a % CAST group ("three officers", "sixty prisoners", "12 dead"). */
-const NUM = { one: 1, a: 1, an: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, hundred: 100, dozen: 12 };
+/** Number words in a % CAST group ("three officers", "sixty prisoners", "twenty-four infected", "12 dead"). */
+const ONES = { one: 1, a: 1, an: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, dozen: 12 };
+const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100 };
+const NUM = { ...ONES, ...TENS };
 export function groupCount(who) {
-  const m = String(who).toLowerCase().match(/^(\d+|[a-z]+)\s+(.+)$/);
+  const s = String(who).toLowerCase().trim();
+  const mc = s.match(/^([a-z]+)[-\s]([a-z]+)\s+(.+)$/);
+  if (mc && TENS[mc[1]] && ONES[mc[2]] && ONES[mc[2]] < 10) {
+    return { n: TENS[mc[1]] + ONES[mc[2]], noun: mc[3].replace(/\s*\(.*$/, "").trim() };
+  }
+  const m = s.match(/^(\d+|[a-z]+)\s+(.+)$/);
   if (!m) return null;
   const n = /^\d+$/.test(m[1]) ? Number(m[1]) : NUM[m[1]];
   if (!n || n < 2) return null;
@@ -118,7 +125,102 @@ export const VERBS = [
 // "You don't run" / "never stops walking": a verb that is said NOT to happen is no action
 export const NEGATED = /\b(don't|doesn't|do not|does not|never|won't|can't|cannot|not)\s+(\w+\s+)?(run|runs|walk|walks|move|moves|stop|stops|go|goes|draw|fire|look)\b/i;
 // words that make a line part of a fight (it extends a [FIGHT] block)
-export const COMBAT = /\b(fires?|firing|shoots?|shot|shots|drops?|kills?|bites?|lunges?|claws?|baton|strikes?|stabs?|swings?|hits?|charges?|grabs? (you|him|her)|goes still|falls?|down\b|through at once|come through|crush|wedge|gap)\b/i;
+export const COMBAT = /\b(fires?|firing|shoots?|shot|shots|looses?|drops?|kills?|bites?|lunges?|claws?|baton|strikes?|stabs?|swings?|slash(?:es)?|splits?|hits?|charges?|grabs? (you|him|her)|goes still|falls?|down\b|through at once|come through|crush|wedge|gap|bitten|teeth|ankle|reloads?|reloading|mag(?:azine)?|dry click|clicks? (?:empty|dry)|out of (?:rounds|ammo)|throws?|tosses|lobs?|hurls?|grenade|molotov|petrol bomb|bottle|blast|explodes?|flames?|burns?|eyes? (?:gone|go|open|snap open) (?:grey|milky|white|dead)|rams?|ramming|smash(?:es)?|smashing|plows?|ploughs?|mows? down|runs? .{0,24}\bdown\b|shoves? .{0,24}\b(?:aside|away|clear)\b|slaps? .{0,20}\b(?:glass|window)\b|slapping .{0,20}\b(?:glass|window)\b|pounds? on .{0,20}\b(?:glass|window)\b|reaches? (?:in|through) .{0,20}\bwindow\b|bonnet|hood|drags? .{0,24}\bout\b|hauls? .{0,24}\b(?:out|in|onto)\b|kicks? .{0,20}\bfrom\b)\b|\bturns[,.]/i;
+
+// ---------- Wave 6 vehicle vocabulary (S3 vehicle & mounted-combat compiler) ----------
+export const VEHICLE_MODELS = [
+  { re: /\b(dirt ?bike|motocross|trail bike)\b/i, id: "motorbike", variant: "dirt" },
+  { re: /\b(cruiser bike|chopper|harley|heavy motorbike)\b/i, id: "motorbike", variant: "cruiser" },
+  { re: /\b(scooter|moped)\b/i, id: "motorbike", variant: "scooter" },
+  { re: /\b(bicycle|pushbike|pedal bike)\b/i, id: "motorbike", variant: "bicycle" },
+  { re: /\b(motorbike|motorcycle|sport ?bike|bike)\b/i, id: "motorbike", variant: "street" },
+  { re: /\b(armoured|armored)\s+(pickup|ute|truck)\b/i, id: "pickup", variant: "armored" },
+  { re: /\bsingle[- ]cab\s+pickup\b/i, id: "pickup", variant: "single_cab" },
+  { re: /\b(old|rusted|beat[- ]up)\s+pickup\b/i, id: "pickup", variant: "old" },
+  { re: /\b(pickup|pickup truck|ute)\b/i, id: "pickup", variant: "crew_cab" },
+  { re: /\b(ambulance)\b/i, id: "van", variant: "ambulance" },
+  { re: /\b(minivan|people carrier|mpv)\b/i, id: "van", variant: "minivan" },
+  { re: /\b(riot van|swat van)\b/i, id: "emergency", variant: "riot_van" },
+  { re: /\b(fire engine|fire truck|aerial ladder truck)\b/i, id: "emergency", variant: "fire_engine" },
+  { re: /\b(water cannon)\b/i, id: "emergency", variant: "water_cannon" },
+  { re: /\b(forklift|lift truck)\b/i, id: "work_machine", variant: "forklift" },
+  { re: /\b(mobile crane|crane truck|boom crane|crane)\b/i, id: "work_machine", variant: "mobile_crane" },
+  { re: /\b(excavator|digger|backhoe)\b/i, id: "work_machine", variant: "excavator" },
+  { re: /\b(bulldozer|dozer)\b/i, id: "work_machine", variant: "dozer" },
+  { re: /\b(swat van|swat truck|tactical van)\b/i, id: "emergency", variant: "swat" },
+  { re: /\b(combine harvester|harvester)\b/i, id: "work_machine", variant: "combine" },
+  { re: /\b(tractor)\b/i, id: "work_machine", variant: "tractor" },
+  { re: /\b(police van|custody van|prison van|delivery van|panel van|camper van|van)\b/i, id: "van", variant: "panel" },
+  { re: /\b(school bus)\b/i, id: "bus", variant: "school" },
+  { re: /\b(coach)\b/i, id: "bus", variant: "coach" },
+  { re: /\b(minibus|shuttle bus)\b/i, id: "bus", variant: "minibus" },
+  { re: /\b(bus)\b/i, id: "bus", variant: "city" },
+  { re: /\b(plow beast)\b/i, id: "military", variant: "plow_beast" },
+  { re: /\b(apc|armoured personnel|armored personnel|armoured truck|armored truck|iron beast|plow truck)\b/i, id: "military", variant: "apc" },
+  { re: /\b(humvee|hummer|military jeep)\b/i, id: "military", variant: "humvee" },
+  { re: /\b(tank)\b/i, id: "military", variant: "tank" },
+  { re: /\b(line truck|bucket truck|cherry picker|utility bucket|utility lift)\b/i, id: "truck", variant: "bucket" },
+  { re: /\b(tow truck|recovery truck|wrecker)\b/i, id: "truck", variant: "tow" },
+  { re: /\b(flatbed)\b/i, id: "truck", variant: "flatbed" },
+  { re: /\b(army truck|military truck)\b/i, id: "truck", variant: "army" },
+  { re: /\b(semi|articulated lorry|tractor[- ]trailer)\b/i, id: "truck", variant: "semi" },
+  { re: /\b(box truck|lorry|truck)\b/i, id: "truck", variant: "box" },
+  { re: /\b(patrol car|squad car|police car|police cruiser|cop car|cruiser)\b/i, id: "car", variant: "police" },
+  { re: /\b(suv|4x4|four[- ]wheel[- ]drive|jeep|land rover)\b/i, id: "car", variant: "suv" },
+  { re: /\b(hatchback)\b/i, id: "car", variant: "hatchback" },
+  { re: /\b(estate|station wagon)\b/i, id: "car", variant: "estate" },
+  { re: /\b(coupe|sports car)\b/i, id: "car", variant: "coupe" },
+  { re: /\b(sedan|saloon|taxi|cab|car|vehicle)\b/i, id: "car", variant: "sedan" },
+];
+
+export const NON_ROAD_VEHICLE = /\b(boat|skiff|rowboat|raft|kayak|canoe|trawler|ferry|ship|train|subway|metro|tram|helicopter|chopper|plane|aircraft|cessna)\b/i;
+
+/** Infer a City Kit vehicle `{ id, variant, state }` from descriptive text, or null. */
+export function inferVehicleModel(text) {
+  const s = String(text || "");
+  if (!s || (NON_ROAD_VEHICLE.test(s) && !VEHICLE_MODELS.some((m) => m.re.test(s)))) return null;
+  for (const m of VEHICLE_MODELS) {
+    if (m.re.test(s)) {
+      const state = /\b(burnt|burned|charred|scorched)\b/i.test(s)
+        ? "burnt"
+        : /\b(wrecked|smashed|crashed|broken windows?|shattered)\b/i.test(s)
+          ? "wrecked"
+          : /\b(abandoned|stalled|dead engine)\b/i.test(s)
+            ? "abandoned"
+            : /\b(dirty|muddy|dusty)\b/i.test(s)
+              ? "dirty"
+              : "clean";
+      return { id: m.id, variant: m.variant, state };
+    }
+  }
+  return null;
+}
+
+export const VEH_SEAT_STATE = [
+  { re: /\b(driving|at the wheel|behind the wheel|driver['’]s seat|steering)\b/i, seat: "seat_driver" },
+  { re: /\b(passenger seat|front seat|beside the driver|shotgun seat)\b/i, seat: "seat_front" },
+  { re: /\b(back ?seat|rear seat)\b/i, seat: "seat_rear_l" },
+  { re: /\b(pickup bed|truck bed|cargo bed|cargo deck|back of the (?:pickup|truck)|in the bed|in the back of the truck|flatbed)\b/i, seat: "bed", onto: "bed" },
+  { re: /\b(pillion|behind (?:you|him|her) on the bike|on the back of the bike)\b/i, seat: "seat_pillion" },
+  { re: /\b(roof hatch|turret hatch|cupola|in the hatch|through the hatch)\b/i, seat: "hatch_top", onto: "hatch" },
+  { re: /\b(on the roof|on top of the (?:van|truck|bus|car|ambulance|apc|tank|humvee)|vehicle roof|cab roof)\b/i, seat: "roof_top", onto: "roof" },
+  { re: /\b(on the forks?|standing on the forks?|forklift forks?)\b/i, seat: "fork_stand", onto: "fork" },
+  { re: /\b(in|inside|on) (?:the )?(?:bucket|aerial basket|cherry picker|lift basket)\b/i, seat: "bucket_stand", onto: "bucket" },
+  { re: /\b(on|top of|at the tip of) (?:the )?(?:aerial |fire )?ladder|ladder platform\b/i, seat: "ladder_top_stand", onto: "ladder" },
+  { re: /\bcrane (?:cab|operator)|operating (?:the )?crane\b/i, seat: "crane_seat", onto: "crane" },
+  { re: /\b(bus aisle|in the aisle|standing in the bus)\b/i, seat: "aisle", onto: "aisle" },
+  { re: /\b(on the bike|astride|motorbike|motorcycle|bicycle|scooter)\b/i, seat: "seat_driver" },
+];
+
+export const VEH_BOARD_RE = /\b(gets? (?:in|into)|climbs? (?:in|into|onto|on|up into|up onto|aboard|behind|through)|drops? (?:in|into|through) (?:the )?(?:roof )?hatch|dives? (?:in|into|aboard)|hops? (?:in|into|on|onto|aboard)|swings? (?:onto|into|aboard|a leg(?: over)?)|mounts?|slides? into (?:the )?(?:seat|cab|van|car|truck|pickup)|steps? onto (?:the )?(?:bus|aisle)|jumps? (?:into|onto|aboard) (?:the )?(?:bed|tailgate|back|pickup|truck|flatbed|roof)?|pulls? .{0,24}\b(?:into|onto|up over|aboard) (?:the )?(?:bed|tailgate|roof)?|hauls? .{0,24}\b(?:into|onto|up over|aboard)(?: the (?:bed|tailgate|roof))?)\b/i;
+export const VEH_ALIGHT_RE = /\b(gets? out|steps? out|climbs? out|bails? out|dismounts?|swings? off|(?:jumps?|leaps?|vaults?) (?:out|off|cleanly off|down from))\b/i;
+export const VEH_DRIVE_RE = /\b(drives?|driving|drove|pulls? away|pulls? out|speeds? (?:up|away|down|past|along)|accelerates?|floors? it|punches? the gas|guns? (?:the engine|it)|heads? down|tears? down|races? down|cruises?|rolls? forward|steers?)\b/i;
+export const VEH_SWERVE_RE = /\b(swerves?|cuts? (?:left|right|across)|veers?|jerks? the wheel|yanks? the wheel)\b/i;
+export const VEH_BRAKE_RE = /\b(stomps? (?:on )?the brakes?|slams? (?:on )?the brakes?|jams? (?:on )?the brakes?|brakes? hard|hits? the brakes?|skids? to a (?:stop|halt)|screeches? to a (?:stop|halt)|stops? the (?:car|van|truck|pickup|bike|bus)|pulls? up|halts?)\b/i;
+export const VEH_REVERSE_RE = /\b(reverses?|reversing|backs? up|throws? it in reverse)\b/i;
+export const VEH_RAM_RE = /\b(rams?|ramming|smash(?:es)? (?:straight )?(?:into|through)|plows? (?:through|into)|ploughs? (?:through|into)|mows? down|runs? .{0,24}\bdown\b|runs? over|clips? (?:one|two|three|them|the dead)|slams? into (?:the|them)|hits? (?:one|two|three|them) with the (?:bumper|car|van|truck|pickup))\b/i;
+export const VEH_SHOVE_RE = /\b(shoves? .{0,30}\b(?:aside|away|clear|out of the way)|pushes? (?:the )?(?:stalled|parked|wrecked) .{0,20}\b(?:aside|away|clear))\b/i;
+export const VEH_STUNT_RE = /\b(skids?|powerslides?|wheelie|stoppie|jumps? (?:the )?(?:ramp|gap)|crashes?|lays? the bike down)\b/i;
 // a % STAGE / % CAST note → a held state
 export const STATE_CLIPS = [
   { re: /sitting|seated|at the desk/, full: "sit_chair" },

@@ -27,14 +27,31 @@ import { placeOfBar, barPlace } from "../lib/atlas-sites.mjs";
 import { bindEpisode, readLayouts, layoutFor, stageFor, propItems, handsFor, fortifyFor, zoneStateOn, words, placeKey, ALIGN } from "./compile/layout.mjs";
 import { buildSet } from "./compile/set.mjs";
 import { dressStage } from "./compile/dressing.mjs";
-import { hash32 } from "../../channel/atlas/kit/kit.mjs";
+import { loadOrMakePlan, planLayout, shellFrom, PLAN_CATEGORIES } from "./compile/building-plan.mjs";
+import { resolveCityAnchor } from "./compile/city-anchor.mjs";
+import { resolveAtlasSite, classifyPlace } from "./compile/templates.mjs";
 import { compileShowForScene } from "./compile/show.mjs";
+import { compileSceneProps } from "./compile/props.mjs";
 import { resolveStageAmbience, planSceneMusicCues, planEpisodeMusicCues } from "./audio-score.mjs";
 import { camGate } from "./cam-gate.mjs";
-import { castFromLook, groupCount, VERBS, COMBAT, NEGATED, STATE_CLIPS, ZOMBIE_STATE } from "./compile/lexicon.mjs";
+import { hash32 } from "../../channel/atlas/kit/kit.mjs";
+import { castFromLook, groupCount, VERBS, COMBAT, NEGATED, STATE_CLIPS, ZOMBIE_STATE, VEH_BOARD_RE, VEH_ALIGHT_RE, VEH_DRIVE_RE, VEH_SWERVE_RE, VEH_BRAKE_RE, VEH_REVERSE_RE, VEH_STUNT_RE } from "./compile/lexicon.mjs";
+import { detectSceneVehicles, compileSceneVehicles, isCastVehicleEntry } from "./compile/vehicles.mjs";
+import { vehicleAt, vehiclePoint } from "../../channel/h3/engine/motion-vehicle.js";
+import { compileCrowds } from "../../channel/h3/engine/crowd-sim.js";
 
 const CROWD_MAX = 12; // foreground rig3 actors kept for one group; excess dead go into scene.crowds[] (crowd-sim.js / crowd.js)
-const WALK = 1.35, RUN = 3.2; // m/s (pace scale: walk = 100 %)
+const WALK = 1.35; // m/s (pace scale: walk = 100 %)
+// Pace of a walk by the time its line gives (owner pace scale 2026-12-09, engine/pace.js): a move that would arrive well after
+// its line goes faster — walk → brisk walk (hurry 1.2) → jog (200 %) → sprint (280 %, the `run` clip) — or sets off before
+// its line (pre-roll, owner 2026-11-28: arrivals look ahead), instead of only reporting a gap. A calm scene tops out at a jog.
+const PACES = { walk: { k: 1.0, clip: "walk" }, brisk: { k: 1.2, clip: "walk" }, jog: { k: 2.0, clip: "jog" }, sprint: { k: 2.8, clip: "run" } };
+const PACE_SLACK = 1.0; // s a move may run on past its line and still count as on time
+const PACE_LATE = 2.0; // s past its line: still late at the top pace → a gap
+const PREROLL_MAX = 3.0; // s a move may set off before its line
+const BODY_CLEAR = 0.6; // m: a living person standing nearer than this to a body that lies there → a gap (owner 2026-12-09: corpses are ground)
+const PROXIMITY_CLEAR = 2.0; // m: loose active zombie within this distance of an idle living person outside a fight
+const PROXIMITY_TIME = 3.0; // s: continuous idle proximity before flagging PROXIMITY_DEAD gap
 const r2 = (n) => Math.round(n * 100) / 100, r3 = (n) => Math.round(n * 1000) / 1000;
 const yawTo = (a, b) => r3(Math.atan2(b[0] - a[0], b[1] - a[1]));
 const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -123,6 +140,21 @@ for (let i = 0; i < scenes.length; i++) {
 }
 const recapScene = scenes.find((s) => s.bar?.recap) || null;
 const storyScenes = scenes.filter((s) => !s.bar?.recap);
+{
+  let runningDay = 0;
+  for (const s of storyScenes) {
+    const b = s.bar || {};
+    if (b.memory) s.day = b.memory_day ?? 0;
+    else if (b.cold) s.day = b.cold_day ?? runningDay;
+    else if (b.exhibit) s.day = b.exhibit_day ?? runningDay;
+    else {
+      if (b.day != null) runningDay = b.day;
+      s.day = b.day ?? runningDay;
+    }
+  }
+}
+const worldId = front.world?.id || "W01";
+const episodeSeed = (hash32(String(ep.episode_id || front.story_id || "H3")) % 99991) + 1;
 const chosen = storyScenes.filter((s) => (!wantParts || wantParts.has(s.part)) && (!wantScenes || wantScenes.has(s.n)) && (s.lines.length || s.cards.length));
 if (!chosen.length && !recapScene) { console.error("STOP: no scene with voiced lines in the selection"); process.exit(2); }
 
@@ -151,6 +183,15 @@ function rosterMatch(name) {
   return null;
 }
 const isDeadState = (s) => /\b(dead|infected|turned|zombies?|undead|biters?)\b/i.test(s);
+/** script `combat` (ELITE | { level, gun_level, arc: [{ day, level }] }) → the cast's `combat` on that day, or null */
+function combatLevelOf(src, day) {
+  if (!src) return null;
+  const o = typeof src === "string" ? { level: src } : src;
+  let level = o.level;
+  for (const a of [].concat(o.arc || []).sort((x, y) => (x.day ?? 0) - (y.day ?? 0))) if (day != null && (a.day ?? 0) <= day && a.level) level = a.level;
+  if (!level || !/^(ELITE|SKILLED|ORDINARY|SPECIAL)/i.test(String(level))) return null;
+  return { level: String(level).toUpperCase().match(/ELITE|SKILLED|ORDINARY|SPECIAL/)[0], ...(o.gun_level ? { gun: String(o.gun_level).toUpperCase() } : {}) };
+}
 
 function peopleOf(scene, stage, crowdsOut = null) {
   const items = scene.cast?.cast?.items || [{ who: "You", state: "" }];
@@ -159,18 +200,29 @@ function peopleOf(scene, stage, crowdsOut = null) {
   for (const it of items) {
     const state = it.state || "";
     if (/voice only|\bgone\b|off[- ]?screen|on the radio/i.test(state)) continue;
+    if (isCastVehicleEntry(it.who, state)) continue;
     const g = groupCount(it.who);
     const dead = isDeadState(state) || isDeadState(it.who);
     if (g) {
       const noun = g.noun.toLowerCase();
       const extra = [...roster.values()].find((c) => c.role === "extras" && words(c.who).some((x) => words(noun).includes(x)));
-      const n = Math.min(g.n, CROWD_MAX);
       const prefix = dead ? "dead" : noun.replace(/s$/, "").replace(/[^a-z]+/g, "_");
+      // Living crowds > CROWD_MAX use the Crowd Engine (crowd-sim.js / crowd.js) directly; keep foreground actors only if
+      // needed by a fight/bite/turn or keep 0 static mannequins when the whole group is a background evacuation crowd.
+      const sceneTxt = [scene.cast?.stage || "", ...scene.lines.map((l) => l.text)].join(" ");
+      const needsFgLiving = !dead && (
+        scene.lines.some((l) => (l.tags || []).includes("FIGHT"))
+        || /\b(bites?|bitten|turns[,.]|eyes? (?:gone|go|snap)|pinning|wrestling)\b/i.test(sceneTxt)
+      );
+      const n = g.n > CROWD_MAX
+        ? (dead ? CROWD_MAX : (needsFgLiving ? Math.min(2, g.n) : 0))
+        : g.n;
       if (g.n > CROWD_MAX) {
-        if (dead && crowdsOut) {
+        if (crowdsOut) {
           counters[`${prefix}_crowd`] = (counters[`${prefix}_crowd`] || 0) + 1;
           crowdsOut.push({
             id: `${prefix}_crowd${counters[`${prefix}_crowd`]}`,
+            living: !dead,
             count: g.n - n,
             total: g.n,
             fgCount: n,
@@ -180,8 +232,8 @@ function peopleOf(scene, stage, crowdsOut = null) {
             state,
             look: extra?.look || "",
           });
-        } else {
-          gap(stage, { kind: "other", what: `living crowd: "${it.who}" drawn as ${n} bodies (crowd instancer handles the dead only)` });
+        } else if (!dead) {
+          gap(stage, { kind: "other", what: `living crowd: "${it.who}" drawn as ${n} bodies` });
         }
       }
       for (let k = 0; k < n; k++) {
@@ -190,6 +242,7 @@ function peopleOf(scene, stage, crowdsOut = null) {
       }
       continue;
     }
+    if (isCastVehicleEntry(it.who, state)) continue;
     const id = /^you\b/i.test(it.who.trim()) ? "you" : rosterMatch(it.who);
     if (id) {
       const c = roster.get(id) || [...roster.values()].find((x) => x.id === id) || {};
@@ -254,28 +307,82 @@ async function compileStage(scene, idx, keepOnly = false) {
   };
   if (keepOnly && old) return keep("not in --scenes");
   if (old?.hand || [].concat(old?.todo || []).some((t) => t.done_by)) return keep(old.hand ? 'hand-finished, "hand": true' : "hand-finished, a todo done_by");
-  const day = scene.bar.day ?? scene.bar.cold_day ?? 0;
+  const day = scene.day ?? scene.bar.day ?? scene.bar.cold_day ?? scene.bar.exhibit_day ?? scene.bar.memory_day ?? 0;
   const hm = scene.bar.text.match(/\b(\d{1,2}):(\d{2})\b/);
   const hour = hm ? Number(hm[1]) + Number(hm[2]) / 60 : 12;
   const layout0 = layoutFor(layouts, entry, bp);
   // zone states of the day (`then` changes): lost / held decide where the dead wander
-  const layout = layout0 && { ...layout0, zones: layout0.zones.map((z) => ({ ...z, state: zoneStateOn(placeName, z.id, day) || z.state })) };
+  let layout = layout0 && { ...layout0, zones: layout0.zones.map((z) => ({ ...z, state: zoneStateOn(placeName, z.id, day) || z.state })) };
   for (const g of layout0?.gaps || []) gap(stage, g);
   if (!entry) gap(stage, { kind: "place", what: `bar "${bp}" matches no building_map entry` });
   // fortify: built on day D shows from the NEXT visit of the place (it is built during the scene that tells it)
   const fortify = fortifyFor(placeName, day).filter((f) => f.day < day || visited.has(placeKey(placeName)));
   visited.add(placeKey(placeName));
+  const sceneText = [scene.bar.text, scene.cast?.text || "", ...scene.lines.map((l) => l.text)].join(" ");
+  const atlasPre = resolveAtlasSite({ site: entry?.site || null, homeCity: front.home_city || null, place: placeName, look: entry?.look || "", bar: scene.bar.text });
+  const clsPre = classifyPlace(placeName, entry?.look || "", scene.bar.text, atlasPre, (layout?.zones || []).some((z) => !z.outdoor));
+  const cityAnchor = await resolveCityAnchor({
+    atlasSite: atlasPre,
+    category: layout?.category || clsPre.category,
+    outdoor: layout?.outdoor ?? clsPre.outdoor,
+    wantDoorKind: (layout?.doors || []).find((d) => (d.between || []).includes("outside"))?.kind || null,
+  });
+  // building plan (compile/building-plan.mjs, docs/h3-hero-sets.md "Building plans"): a site with no script layout
+  // whose type has a room program becomes ONE saved building — this scene shows its room + the door neighbours
+  if (!layout?.zones?.length && entry?.site && cityAnchor && !cityAnchor.outdoor && PLAN_CATEGORIES.includes(clsPre.category) && !args["no-plan"]) {
+    const cityJson = readJson(path.join(ROOT_DIR, "channel", "atlas", "build", "layout", `${cityAnchor.layout}.json`), null);
+    const shell = shellFrom(cityAnchor, cityJson);
+    const canonPlan = /^H3-E0\d\d$/.test(String(ep.episode_id)) && !args["sets-local"];
+    const planFile = canonPlan ? path.join(ROOT_DIR, "channel", "atlas", "sets", entry.site, "_plan.json") : path.join(OUT, "sets", `${entry.site}__plan.json`);
+    const got = loadOrMakePlan({ file: planFile, category: clsPre.category, shell, seed: hash32(`${entry.site}:plan`), site: entry.site });
+    const pl = got && planLayout(got.plan, { place: placeName, bar: scene.bar.text, look: entry.look || "" });
+    if (pl) {
+      layout = pl;
+      stage.plan = { file: path.relative(ROOT_DIR, planFile).replace(/\\/g, "/"), room: pl.focus, rooms: pl.zones.map((z) => z.id), reused: got.reused };
+      for (const n of got.plan.notes || []) gap(stage, { kind: "layout", what: `building plan: ${n}` });
+    } else if (got) gap(stage, { kind: "layout", what: `building plan: "${placeName}" names no room of the ${clsPre.category} plan (stand-in layout used)` });
+  }
+  const vehDet = detectSceneVehicles({ scene, front, entry, placeName, hour, cityAnchor, layout });
+  if (vehDet.nonRoadNotice) gap(stage, { kind: "layout", what: vehDet.nonRoadNotice, at: stage.id });
   const set = buildSet(layout, {
     name: `${placeName} · ${scene.bar.text.split("·")[1]?.trim() || ""}`,
     hour,
+    day,
+    worldId,
+    // a building plan is furnished from its site's seed: the same desks / cabinets in every scene and episode
+    seed: layout?.plan && entry?.site ? hash32(`${entry.site}:set`) : episodeSeed,
+    sceneText,
     fortify,
     site: entry?.site || null,
     place: placeName,
     look: entry?.look || "",
     bar: scene.bar.text,
     homeCity: front.home_city || null,
+    cityAnchor,
+    roadSpan: vehDet.roadSpan,
   });
   for (const g of set.gaps) gap(stage, g);
+  if (set.world?.city && vehDet.vehicles.length && vehDet.estDist > 45) {
+    set.world.city.stage = {
+      ...(set.world.city.stage || {}),
+      r0: Math.max(set.world.city.stage?.r0 ?? 60, vehDet.estDist + 25),
+      r1: Math.max(set.world.city.stage?.r1 ?? 95, vehDet.estDist + 65),
+    };
+  }
+  const DEF_SOLID_SIZE = { booking_desk: [2.8, 1.05, 0.95], counter: [2.4, 1.0, 0.8], desk: [1.5, 0.75, 0.75], bed: [1.1, 0.6, 2.0], bunk_bed: [1.1, 1.7, 2.0] };
+  const solids = [];
+  for (const x of set.world.prefabs || []) {
+    if (!x?.pos) continue;
+    const isNamedSolid = /^(booking_desk|counter|desk|bed|bunk_bed)$/.test(x.type || "");
+    const sz = Array.isArray(x.size) ? x.size : (isNamedSolid ? DEF_SOLID_SIZE[x.type] : null);
+    if (!sz || sz[1] < 0.45) continue;
+    if (x.collider === "solid" || isNamedSolid) {
+      const cy = Math.abs(Math.cos(x.yaw || 0)), sy = Math.abs(Math.sin(x.yaw || 0));
+      const hx = (cy * sz[0] + sy * sz[2]) / 2;
+      const hz = (sy * sz[0] + cy * sz[2]) / 2;
+      solids.push({ id: x.id, type: x.type, cx: x.pos[0], cz: x.pos[2], hx, hz });
+    }
+  }
   const D = r3(scene.end - scene.start);
   const L = scene.lines.map((l) => ({ ...l, a: r3(l.t0 - scene.start), b: r3(l.t1 - scene.start) }));
   const st = stageFor(scene);
@@ -283,6 +390,8 @@ async function compileStage(scene, idx, keepOnly = false) {
   const people = withHands(peopleOf(scene, stage, crowdSpecs), day, st.hands);
   const P = new Map(people.map((p) => [p.id, p]));
   for (const raw of st.raw) gap(stage, { kind: "layout", what: `% STAGE part not by marks: "${raw}" (kept for the fight agent)` });
+  // where people go when the script places nobody: the plan's room of the scene, else the biggest zone
+  const mainZone = (zones) => (layout?.focus && set.zones.get(layout.focus)) || zones.reduce((a, b) => ((b.x1 - b.x0) * (b.z1 - b.z0) > (a.x1 - a.x0) * (a.z1 - a.z0) ? b : a));
   const markOf = (mid) => {
     const m = set.marks.get(mid) || set.marks.get(layout?.alias?.[mid]); // a zone off the set / outside = its door
     if (!m) gap(stage, { kind: "layout", what: `% STAGE mark "${mid}" is not in the layout` });
@@ -297,7 +406,7 @@ async function compileStage(scene, idx, keepOnly = false) {
     used.set(m.id, k + 1);
     const o = ringOff(k);
     let pos = [m.stand[0] + o[0], m.stand[1] + o[1]];
-    if (how === "from" && p.zombie && !/^(door|double_door|shutter|cell|stair)$/.test(m.kind)) how = "at";
+    if (how === "from" && p.zombie && !/^(door|double_door|shutter|cell|doorway|stair)$/.test(m.kind)) how = "at";
     if (how === "from" && p.zombie && m.wall) {
       // the dead come from behind a door: they wait outside the set until their line
       const out = { back: [0, -1], front: [0, 1], left: [-1, 0], right: [1, 0] }[m.wall];
@@ -308,12 +417,21 @@ async function compileStage(scene, idx, keepOnly = false) {
     p.pos = pos.map(r3);
     p.how = how; p.mark = m.id; p.note = note || p.note || "";
   };
+  const matchCrowdSpec = (whoStr) => {
+    const ww = words(whoStr).map((x) => x.replace(/s$/, ""));
+    return crowdSpecs.find((cr) => cr.groupWords.some((g) => ww.includes(g.replace(/s$/, ""))) || /\b(crowd|people|everyone|civilians)\b/i.test(whoStr));
+  };
   const assign = (list, how) => {
     for (const tok of list) {
       const m = markOf(tok.mark);
       if (!m) continue;
       const who = resolveWho(tok.who, people).filter((p) => !p.pos);
-      if (!who.length) { gap(stage, { kind: "layout", what: `% STAGE "${tok.who} ${how} ${tok.mark}": nobody in % CAST by that name` }); continue; }
+      if (!who.length) {
+        const cr = matchCrowdSpec(tok.who);
+        if (cr) { cr[`stage_${how}`] = m.id; continue; }
+        gap(stage, { kind: "layout", what: `% STAGE "${tok.who} ${how} ${tok.mark}": nobody in % CAST by that name` });
+        continue;
+      }
       // "dead at X" takes ONE body per token (the next tokens place the others); a group noun takes the whole group
       const take = /^(dead|zombies?|infected|prisoners?|the dead)$/.test(tok.who) && !/from/.test(how) ? who.slice(0, 1) : who;
       for (const p of take) { place(p, m, how, tok.note); if (how === "from") p.from = m.id; }
@@ -321,22 +439,28 @@ async function compileStage(scene, idx, keepOnly = false) {
   };
   assign(st.at, "at");
   assign(st.from, "from");
+  for (const tok of st.to || []) {
+    const m = set.marks.get(tok.mark) || set.marks.get(layout?.alias?.[tok.mark]);
+    const cr = m && matchCrowdSpec(tok.who);
+    if (cr) cr.stage_to = m.id;
+  }
   // dead without a token: share the at-tokens of the dead round-robin (from the second), else the lost zone
   const deadTok = st.at.filter((t) => /^(dead|zombies?|prisoners?|infected)$/.test(t.who));
   let rr = 1;
   for (const p of people.filter((x) => !x.pos)) {
     if (p.zombie && deadTok.length) { const t = deadTok[rr++ % deadTok.length]; const m = set.marks.get(t.mark); if (m) { place(p, m, "at", t.note); continue; } }
     const zones = [...set.zones.values()];
-    const Z = (p.zombie && zones.find((z) => z.state === "lost")) || zones.reduce((a, b) => ((b.x1 - b.x0) * (b.z1 - b.z0) > (a.x1 - a.x0) * (a.z1 - a.z0) ? b : a));
+    const Z = (p.zombie && zones.find((z) => z.state === "lost")) || mainZone(zones);
     const k = used.get(`zone:${Z.id}`) || 0;
     used.set(`zone:${Z.id}`, k + 1);
     const o = ringOff(k + 1);
-    p.pos = [r3((Z.x0 + Z.x1) / 2 + o[0]), r3((Z.z0 + Z.z1) / 2 + o[1] + 0.8)];
+    const c0 = (Z.id === layout?.focus && layout?.focusAt) || [(Z.x0 + Z.x1) / 2, (Z.z0 + Z.z1) / 2];
+    p.pos = [r3(c0[0] + o[0]), r3(c0[1] + o[1] + 0.8)];
     p.how = "auto";
   }
 
   // --- tracks ---
-  const tr = new Map(people.map((p) => [p.id, { segs: [], upper: [], look: [], aim: [], expr: [], showAt: null, hideAt: null }]));
+  const tr = new Map(people.map((p) => [p.id, { segs: [], ride: [], board: [], alight: [], reach: [], upper: [], layers: [], look: [], aim: [], expr: [], showAt: null, hideAt: null }]));
   const at = new Map(people.map((p) => [p.id, [...p.pos]])); // where each one stands as the lines play
   const busy = new Map(people.map((p) => [p.id, []])); // [t0, t1] windows of upper-body work
   const stateClip = (p) => {
@@ -427,38 +551,143 @@ async function compileStage(scene, idx, keepOnly = false) {
   // --- lines: entrances, walks, actions, dialogue ---
   const entered = new Set();
   const doorGap = new Set();
-  // a walk ends with elbow room: ≥ 0.8 m from where the others stand then (0.95 m from someone seated / pinning)
-  const clearSpot = (p, dest) => {
+  const segIntersectsBox = (a, b, B, pad = 0.36) => {
+    const x0 = B.cx - B.hx - pad, x1 = B.cx + B.hx + pad, z0 = B.cz - B.hz - pad, z1 = B.cz + B.hz + pad;
+    let t0 = 0, t1 = 1;
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    for (const [p, q] of [[-dx, a[0] - x0], [dx, x1 - a[0]], [-dz, a[1] - z0], [dz, z1 - a[1]]]) {
+      if (Math.abs(p) < 1e-8) { if (q < 0) return false; }
+      else { const r = q / p; if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; } }
+    }
+    return t0 <= t1;
+  };
+  const insideSolid = (pt, pad = 0.34) => solids.find((B) => Math.abs(pt[0] - B.cx) < B.hx + pad && Math.abs(pt[1] - B.cz) < B.hz + pad) || null;
+  const zoneOfPt = (pt) => [...set.zones.values()].find((Z) => pt[0] >= Z.x0 && pt[0] <= Z.x1 && pt[1] >= Z.z0 && pt[1] <= Z.z1);
+  const routeAroundSolids = (from, dest, Z) => {
+    if (!solids.length || dist(from, dest) < 1.0) return null;
+    const large = solids.filter((B) => Math.max(B.hx, B.hz) >= 0.55);
+    const hit = large.find((B) => {
+      const pad = 0.32;
+      const fIn = Math.abs(from[0] - B.cx) < B.hx + pad && Math.abs(from[1] - B.cz) < B.hz + pad;
+      const dIn = Math.abs(dest[0] - B.cx) < B.hx + pad && Math.abs(dest[1] - B.cz) < B.hz + pad;
+      return !fIn && !dIn && segIntersectsBox(from, dest, B, pad);
+    });
+    if (!hit) return null;
+    const clampZ = (c) => (Z ? [Math.min(Z.x1 - 0.35, Math.max(Z.x0 + 0.35, c[0])), Math.min(Z.z1 - 0.35, Math.max(Z.z0 + 0.35, c[1]))] : c);
+    const mPad = 0.65;
+    const cands = [
+      [hit.cx, hit.cz - hit.hz - mPad - 0.25],
+      [hit.cx, hit.cz + hit.hz + mPad + 0.25],
+      [hit.cx - hit.hx - mPad - 0.25, hit.cz],
+      [hit.cx + hit.hx + mPad + 0.25, hit.cz],
+      [hit.cx - hit.hx - mPad, hit.cz - hit.hz - mPad],
+      [hit.cx + hit.hx + mPad, hit.cz - hit.hz - mPad],
+      [hit.cx - hit.hx - mPad, hit.cz + hit.hz + mPad],
+      [hit.cx + hit.hx + mPad, hit.cz + hit.hz + mPad],
+    ].map(clampZ);
+    let best = null, bestLen = Infinity;
+    for (const wp of cands) {
+      if (insideSolid(wp, 0.32)) continue;
+      if (large.some((B) => segIntersectsBox(from, wp, B, 0.12) || segIntersectsBox(wp, dest, B, 0.12))) continue;
+      const len = dist(from, wp) + dist(wp, dest);
+      if (len < bestLen) { bestLen = len; best = wp.map(r3); }
+    }
+    if (best && dist(from, best) >= 0.4 && dist(best, dest) >= 0.4) return best;
+    // Fallback: pick whichever side-midpoint keeps a clean bend outside the desk footprint
+    const fb = cands.slice(0, 4).filter((wp) => !insideSolid(wp, 0.3) && dist(from, wp) >= 0.4 && dist(wp, dest) >= 0.4)
+      .sort((a, b) => (dist(from, a) + dist(a, dest)) - (dist(from, b) + dist(b, dest)))[0];
+    return fb ? fb.map(r3) : null;
+  };
+  // a walk ends with elbow room: ≥ 0.8 m from where the others stand then (0.95 m from someone seated / pinning, clear of lying dead & solids)
+  const clearSpot = (p, dest, skipZombieClear = false) => {
     if (p.zombie) return dest;
     let d = [...dest];
-    for (let it = 0; it < 8; it++) {
+    const allowFixture = seated.has(p) || /desk|bench|chair|counter/.test(p.mark || "");
+    for (let it = 0; it < 10; it++) {
       let moved = false;
       for (const q of people) {
         if (q === p || q.behind) continue;
-        const o = at.get(q.id), need = seated.has(q) ? 0.95 : 0.8;
+        const o = at.get(q.id);
+        const looseDead = q.zombie && !/sit_floor|lie_|z_pinned|z_reach_|z_bang|z_strain|z_glass_slap/.test(q.base || "");
+        if (skipZombieClear && looseDead) continue;
+        const lyingDead = q.zombie && /^(sit_floor|lie_|pin_hold|z_pinned)/.test(q.base || "");
+        const need = looseDead ? 2.1 : (seated.has(q) ? 0.95 : lyingDead ? BODY_CLEAR + 0.08 : 0.8);
         const dx = d[0] - o[0], dz = d[1] - o[1], r = Math.hypot(dx, dz);
         if (r >= need) continue;
         const ux = r > 1e-3 ? dx / r : 1, uz = r > 1e-3 ? dz / r : 0;
         d = [o[0] + ux * (need + 0.02), o[1] + uz * (need + 0.02)];
         moved = true;
       }
+      if (!allowFixture) {
+        for (const B of solids) {
+          const px = Math.abs(d[0] - B.cx), pz = Math.abs(d[1] - B.cz);
+          const needX = B.hx + 0.4, needZ = B.hz + 0.4;
+          if (px < needX && pz < needZ) {
+            if (needX - px <= needZ - pz) d[0] = B.cx + (d[0] >= B.cx ? 1 : -1) * (needX + 0.02);
+            else d[1] = B.cz + (d[1] >= B.cz ? 1 : -1) * (needZ + 0.02);
+            moved = true;
+          }
+        }
+      }
       if (!moved) break;
     }
-    const Z = [...set.zones.values()].find((Z) => dest[0] >= Z.x0 && dest[0] <= Z.x1 && dest[1] >= Z.z0 && dest[1] <= Z.z1);
+    const Z = zoneOfPt(dest);
     if (Z) d = [Math.min(Z.x1 - 0.35, Math.max(Z.x0 + 0.35, d[0])), Math.min(Z.z1 - 0.35, Math.max(Z.z0 + 0.35, d[1]))];
     return d.map(r3);
   };
-  const moveTo = (p, t0, dest, kind = "walk", tEnd = null) => {
-    dest = clearSpot(p, dest);
+  // a scene with the dead loose in it (or a fight) may sprint; a calm one tops out at a jog
+  const threatScene = fights.length > 0 || people.some((z) => z.zombie && !z.behind);
+  const paceLog = []; // moves the compiler sped up or set off early (→ stage.paces, report)
+  const paceLadder = (kind, line) => {
+    const threat = threatScene || (line?.tags || []).some((t) => t === "DANGER" || t === "FIGHT");
+    if (kind === "sprint" || (kind === "run" && /\b(sprints?|dash(es)?|flat out)\b/i.test(line?.text || ""))) return ["sprint"];
+    if (kind === "run") return threat ? ["jog", "sprint"] : ["jog"];
+    // the line SAYS walk: never a run on screen against its words — a brisk walk / an early start at most, else a gap
+    if (/\b(walks?|walking|strolls?|steps?)\b/i.test(line?.text || "")) return ["walk", "brisk"];
+    return threat ? ["walk", "brisk", "jog", "sprint"] : ["walk", "brisk", "jog"];
+  };
+  const moveTo = (p, t0, dest, kind = "walk", tEnd = null, line = null, toOverride = null) => {
+    dest = toOverride ? dest.map(r3) : clearSpot(p, dest);
     const from = at.get(p.id);
-    const d = dist(from, dest);
-    if (d < 0.25) return t0;
-    const speed = kind === "run" ? RUN : WALK;
-    const arrive = r3(t0 + Math.max(0.8, d / speed));
-    tr.get(p.id).segs.push({ t0: r3(t0), clip: kind, to: dest.map(r3), arrive, fade: 0.35 });
-    tr.get(p.id).segs.push({ t0: arrive, clip: p.base === "z_wander" ? "z_idle" : (p.zombie ? "z_idle" : "idle_alert"), yaw: yawTo(from, dest), fade: 0.4 });
+    const wp = !toOverride && !p.zombie ? routeAroundSolids(from, dest, zoneOfPt(dest)) : null;
+    const d = wp ? dist(from, wp) + dist(wp, dest) : dist(from, dest);
+    if (d < 0.25 && !toOverride) return t0;
+    const segs = tr.get(p.id).segs;
+    let pick;
+    if (p.zombie) {
+      // the dead have no run (owner 2026-12-09): a stirred one lurches at 160 %
+      pick = kind === "run" || kind === "sprint" ? { name: "z_chase", clip: "z_chase", t0, arrive: t0 + Math.max(0.8, d / (WALK * 1.6)) } : { name: "walk", clip: "walk", t0, arrive: t0 + Math.max(0.8, d / WALK) };
+    } else {
+      const carryK = p.hands?.both ? 0.9 : 1; // two hands on one thing: the owner's carry 0.9
+      // the earliest it may set off: not before its last segment, its last move's arrival, or the scene start
+      const free = segs.reduce((m, s) => Math.max(m, s.t0 + 0.2, s.arrive != null ? s.arrive + 0.2 : 0), 0);
+      const pre = Math.max(0, free, t0 - PREROLL_MAX);
+      const opts = [];
+      for (const name of paceLadder(kind, line)) {
+        const speed = WALK * PACES[name].k * carryK;
+        opts.push({ name, clip: PACES[name].clip, t0, arrive: t0 + Math.max(0.8, d / speed) });
+        if (pre < t0 - 0.05) opts.push({ name, clip: PACES[name].clip, t0: pre, arrive: pre + Math.max(0.8, d / speed), preroll: true });
+      }
+      // no line end: the first pace; otherwise the calmest that is on time — a calm scene sets off early before it jogs,
+      // a scene under threat jogs / sprints before it pre-rolls (who would stroll there with the dead loose)
+      const rank = { walk: 0, brisk: 1, jog: 3, sprint: 4 };
+      const cost = (o) => rank[o.name] + (o.preroll ? (threatScene ? 10 : 1.5) : 0);
+      const order = [...opts].sort((a, b) => cost(a) - cost(b));
+      pick = tEnd == null ? order[0] : order.find((o) => o.arrive <= tEnd + PACE_SLACK) || opts.filter((o) => o.preroll).pop() || opts[opts.length - 1];
+    }
+    const arrive = r3(pick.arrive);
+    const fadeMove = pick.name === "sprint" || pick.name === "jog" ? 0.25 : 0.35;
+    if (wp) {
+      const tMid = r3(pick.t0 + (arrive - pick.t0) * (dist(from, wp) / Math.max(0.01, d)));
+      segs.push({ t0: r3(pick.t0), clip: pick.clip, to: wp, arrive: tMid, fade: fadeMove });
+      segs.push({ t0: tMid, clip: pick.clip, to: dest.map(r3), arrive, fade: 0.2 });
+    } else {
+      segs.push({ t0: r3(pick.t0), clip: pick.clip, to: toOverride || dest.map(r3), arrive, fade: fadeMove });
+    }
+    if (!toOverride) segs.push({ t0: arrive, clip: p.base === "z_wander" ? "z_idle" : (p.zombie ? "z_idle" : "idle_alert"), yaw: yawTo(wp || from, dest), fade: 0.4 });
     at.set(p.id, dest);
-    if (tEnd != null && arrive > tEnd + 3) gap(stage, { kind: "other", what: `${p.id} walks ${d.toFixed(1)} m in a ${(tEnd - t0).toFixed(1)} s line (arrives ${(arrive - tEnd).toFixed(1)} s after it) — line timing vs distance` });
+    if (pick.name !== "walk" || pick.preroll) paceLog.push({ id: p.id, d: r2(d), pace: pick.name, ...(pick.preroll ? { preroll: r2(t0 - pick.t0) } : {}), line: line?.id ?? null });
+    if (tEnd != null && arrive > tEnd + PACE_LATE) gap(stage, { kind: "other", what: `${p.id} ${pick.name === "walk" ? "walks" : pick.name === "brisk" ? "walks fast" : pick.name === "jog" ? "jogs" : pick.name === "sprint" ? "sprints" : "goes"} ${d.toFixed(1)} m in a ${(tEnd - t0).toFixed(1)} s line${pick.preroll ? ` (set off ${(t0 - pick.t0).toFixed(1)} s early)` : ""} and still arrives ${(arrive - tEnd).toFixed(1)} s after it — move the mark nearer, give the walk the line before, or cut to the spot (another place / time skip)` });
     return arrive;
   };
   const findMark = (text, from = null) => {
@@ -466,7 +695,9 @@ async function compileStage(scene, idx, keepOnly = false) {
     let best = null, bestN = 0;
     for (const m of set.marks.values()) {
       const mw = [...new Set([...words(m.id.replace(/_/g, " ")), ...words(m.name)])].filter((w) => !/^\d+$/.test(w));
-      const ok = words(m.id.replace(/_/g, " ")).every((w) => tw.has(w)) || words(m.name).every((w) => tw.has(w));
+      // (a mark with no name is found by its id only — an empty name's `every` would match every line)
+      const nw = words(m.name);
+      const ok = words(m.id.replace(/_/g, " ")).every((w) => tw.has(w)) || (nw.length > 0 && nw.every((w) => tw.has(w)));
       if (ok && mw.length > bestN) { best = m; bestN = mw.length; }
     }
     if (best) return { pos: best.stand, label: best.id, face: best.face, kind: best.kind };
@@ -481,6 +712,29 @@ async function compileStage(scene, idx, keepOnly = false) {
     }
     return null;
   };
+  const vehCompiled = await compileSceneVehicles({
+    detected: vehDet,
+    scene,
+    L,
+    D,
+    people,
+    st,
+    set,
+    tr,
+    at,
+    busy,
+    subjectOf,
+    gap,
+    stage,
+    cityAnchor,
+    moveToFn: moveTo,
+  });
+  const vehMap = new Map(vehCompiled.vehicles.map((v) => [v.id, v]));
+  const rideAt = (id, t) => (vehCompiled.riders.get(id) || []).find((r) => t >= r.t0 - 0.1 && t <= r.t1 + 0.1) || null;
+  const isVehBusyAt = (id, t) => !!rideAt(id, t)
+    || (tr.get(id)?.board || []).some((b) => t >= b.t - 0.3 && t <= b.t + 2.2)
+    || (tr.get(id)?.alight || []).some((a) => t >= a.t - 0.2 && t <= a.t + 1.8);
+
   const speech = [];
   const accentLines = new Set();
   for (let i = 0; i < L.length; i++) {
@@ -491,6 +745,7 @@ async function compileStage(scene, idx, keepOnly = false) {
     if ((l.tags || []).includes("BEAT")) accentLines.add(i);
     // entrances: a "from" person walks in on the first line they act in (move verb), or the first line
     for (const p of people.filter((x) => x.from && !x.zombie && !entered.has(x.id))) {
+      if (isVehBusyAt(p.id, l.a) || (tr.get(p.id)?.board || []).length) continue;
       const acts = subj === p && VERBS.some((v) => v.move && v.re.test(l.text.toLowerCase()));
       if (!acts && !(i === 0 && p.id === "you" && !L.some((x) => subjectOf(x, people) === p && VERBS.some((v) => v.move && v.re.test(x.text.toLowerCase()))))) continue;
       entered.add(p.id);
@@ -503,12 +758,15 @@ async function compileStage(scene, idx, keepOnly = false) {
         const v = [p.pos[0] - c[0], p.pos[1] - c[1]], n = Math.hypot(...v) || 1;
         dest = [r3(c[0] + (v[0] / n) * 2.4), r3(c[1] + (v[1] / n) * 2.4)];
       }
-      moveTo(p, Math.max(0, l.a + 0.2), dest, /\bruns?\b/i.test(l.text) ? "run" : "walk", l.b);
+      moveTo(p, Math.max(0, l.a + 0.2), dest, /\b(runs?|sprints?|dash(es)?)\b/i.test(l.text) ? "run" : "walk", l.b, l);
     }
     const low = l.text.toLowerCase();
     if (!f && subj && !l.dialogue) { // fight lines: the fight agent (or the draft below) owns the moves
+      const subjRiding = isVehBusyAt(subj.id, l.a);
+      const isVehLine = vehDet.vehicles.length > 0 && (VEH_BOARD_RE.test(low) || VEH_ALIGHT_RE.test(low) || VEH_DRIVE_RE.test(low) || VEH_SWERVE_RE.test(low) || VEH_BRAKE_RE.test(low) || VEH_REVERSE_RE.test(low) || VEH_STUNT_RE.test(low));
       for (const v of VERBS) {
         if (!v.re.test(low)) continue;
+        if ((subjRiding || isVehLine) && (v.move || v.full || v.traversal)) continue;
         if (v.traversal) {
           const kind = v.traversal;
           if (subj.zombie && kind !== "stairs_up" && kind !== "stairs_down" && kind !== "wade") continue;
@@ -576,8 +834,9 @@ async function compileStage(scene, idx, keepOnly = false) {
         }
         if (v.move && (i === subj.enterLine || NEGATED.test(low))) continue;
         if (v.move) {
-          const target = findMark(l.text, at.get(subj.id));
-          if (target) { moveTo(subj, l.a + 0.2, target.pos, v.move, l.b); continue; }
+          const destClause = /\b(?:to|toward|towards|into|reach)\s+([^,.]+)/i.exec(l.text)?.[1];
+          const target = (destClause && findMark(destClause, at.get(subj.id))) || findMark(l.text.replace(/\bfrom\s+[^,.]+/i, ""), at.get(subj.id));
+          if (target) { moveTo(subj, l.a + 0.2, target.pos, v.move, l.b, l); continue; }
           if (/\b(walks? in|comes? in|enters?)\b/.test(low)) continue;
           gap(stage, { kind: "layout", what: `"${l.text.slice(0, 60)}" — a move to a place the layout has no mark for` });
           continue;
@@ -602,8 +861,8 @@ async function compileStage(scene, idx, keepOnly = false) {
       const to = P.get(l.to) || (sp.id !== "you" ? you : people.find((x) => x !== sp && !x.zombie));
       if (to) {
         const yaw = yawTo(at.get(sp.id), at.get(to.id));
-        if (!/sit_|sit_floor|pin_hold|z_/.test(sp.base)) tr.get(sp.id).segs.push({ t0: r3(Math.max(0, l.a - 0.25)), clip: sp.base, yaw, fade: 0.45 });
-        if (!/sit_|sit_floor|pin_hold|z_/.test(to.base) && to.id !== "you") tr.get(to.id).segs.push({ t0: r3(Math.max(0, l.a - 0.1)), clip: to.base, yaw: yawTo(at.get(to.id), at.get(sp.id)), fade: 0.5 });
+        if (!/sit_|sit_floor|pin_hold|z_/.test(sp.base) && !isVehBusyAt(sp.id, l.a)) tr.get(sp.id).segs.push({ t0: r3(Math.max(0, l.a - 0.25)), clip: sp.base, yaw, fade: 0.45 });
+        if (!/sit_|sit_floor|pin_hold|z_/.test(to.base) && to.id !== "you" && !isVehBusyAt(to.id, l.a)) tr.get(to.id).segs.push({ t0: r3(Math.max(0, l.a - 0.1)), clip: to.base, yaw: yawTo(at.get(to.id), at.get(sp.id)), fade: 0.5 });
         tr.get(sp.id).look.push({ t0: r3(l.a - 0.2), t1: r3(l.b + 0.3), target: { actor: to.id, point: "head" }, weight: 0.8 });
         tr.get(to.id).look.push({ t0: r3(l.a), t1: r3(l.b + 0.5), target: { actor: sp.id, point: "head" }, weight: 0.7 });
       }
@@ -616,43 +875,12 @@ async function compileStage(scene, idx, keepOnly = false) {
     }
   }
 
-  // --- fights: a stub for the fight agent (+ a gun draft so the stub reads) ---
-  const shots = [];
-  const contacts = [];
-  const fightFocus = new Map(); // line index → who the camera keeps in the picture (fight generator)
-  for (const f of fights) {
-    const fl = L.slice(f.i0, f.i1 + 1);
-    const actorsIn = people.filter((p) => p.zombie || /pistol|shotgun|carbine|baton|bat|axe|sword|knife|riot_shield/.test(`${p.hands?.R} ${p.hands?.L}`));
-    const todo = {
-      kind: "fight", t0: f.t0, t1: f.t1, draft: draftFights,
-      lines: fl.map((l) => ({ id: l.id, t0: l.a, t1: l.b, text: l.text, tags: l.tags })),
-      stage: scene.cast?.stage || "", marks: Object.fromEntries([...set.marks.values()].map((m) => [m.id, { pos: [r3(m.x), r3(m.z)], stand: m.stand, kind: m.kind }])),
-      actors: actorsIn.map((p) => ({ id: p.id, pos: at.get(p.id), zombie: !!p.zombie, hands: p.hands || null, mark: p.mark || null })),
-      brief: "Hand-build: replace the draft tracks of these actors inside [t0, t1] (docs/fight-rules.md, owner H3 fight rules); keep positions at t0 / t1 continuous with the compiled scene.",
-    };
-    stage.todo.push(todo);
-    if (!draftFights) continue;
-    // the fight generator (compile/fight.mjs): arrivals, rounds by distance, blows, falls by ballistics, camera focus
-    const g = generateFight({ L, people, zombies, you, at, tr, busy, set, D, subjectOf, findMark, gap, stage, dist, yawTo, r3, WALK, doorGap, stageNote: scene.cast?.stage || "" }, f);
-    shots.push(...g.shots);
-    contacts.push(...g.contacts);
-    for (const [k, v] of g.focus) fightFocus.set(k, v);
-    Object.assign(todo, {
-      generated: { by: "pipeline/h3/compile/fight.mjs", arrivals: g.arrivals, rounds: g.rounds, kills: g.kills, blows: g.blows, ...(g.notes.length ? { notes: g.notes } : {}) },
-      brief: "Generated (compile/fight.mjs): look at it first and tune only what reads wrong (docs/fight-rules.md, owner H3 fight rules); keep positions at t0 / t1 continuous with the compiled scene. Set done_by when you touch it.",
-    });
-    for (const n of g.notes) gap(stage, { kind: "move", what: `fight ${f.t0.toFixed(1)}–${f.t1.toFixed(1)} s: ${n}`, at: stage.id });
-  }
-  // doors the dead push on rattle on the lines that say so (gym_double_doors `booms`)
-  const dd = set.world.prefabs.find((x) => x.type === "gym_double_doors");
-  if (dd) dd.booms = L.filter((l) => /\b(boom|booms|bow|bows|bang|bangs|shudder|shake|push on)\b/i.test(l.text)).map((l) => r2(l.a + 0.4));
-  if (fights.length) gap(stage, { kind: "move", what: `fight(s) ${fights.map((f) => `${f.t0.toFixed(1)}–${f.t1.toFixed(1)} s`).join(", ")}: ${draftFights ? "generated — review / tune (fight agent only where it reads wrong)" : "hand choreography (fight agent)"}`, at: stage.id });
-
-  // --- crowds: package any excess dead group (> CROWD_MAX) into scene.crowds[] for crowd-sim.js / crowd.js ---
+  // --- crowds: package any excess dead or living group (> CROWD_MAX) into scene.crowds[] before fights so fight.mjs can promote & fire into them ---
   const crowds = [];
   for (let ci = 0; ci < crowdSpecs.length; ci++) {
     const cr = crowdSpecs[ci];
-    const lk = castFromLook(cr.id, cr.look, { zombie: true });
+    const isLiving = !!cr.living;
+    const lk = cr.look ? castFromLook(cr.id, cr.look, { zombie: !isLiving }) : { keys: {} };
     const shirt = lk.keys.shirt || lk.keys.overalls || lk.keys.coat || lk.keys.jacket || lk.keys.hoodie;
     const trousers = lk.keys.trousers || lk.keys.overalls;
     const palette = {};
@@ -660,7 +888,69 @@ async function compileStage(scene, idx, keepOnly = false) {
     if (trousers) palette.trousers = [trousers];
     if (lk.keys.skin) palette.skins = [lk.keys.skin];
 
-    // Prefer a `% STAGE from <door>` mark matching this crowd, else any door a foreground zombie came from
+    if (isLiving) {
+      const zones = [...set.zones.values()];
+      const atMark = (cr.stage_at || cr.stage_from) ? set.marks.get(cr.stage_at || cr.stage_from) : null;
+      const spawnZ = (atMark && set.zones.get(atMark.zone))
+        || zones.find((z) => z.state !== "lost")
+        || zones.reduce((a, b) => ((b.x1 - b.x0) * (b.z1 - b.z0) > (a.x1 - a.x0) * (a.z1 - a.z0) ? b : a));
+      let spawnBox;
+      if (atMark) {
+        const wSpan = r2(Math.max(3.0, Math.min(spawnZ.x1 - spawnZ.x0 - 1.1, Math.sqrt(cr.count) * 0.85)));
+        const dSpan = r2(Math.max(2.6, Math.min(spawnZ.z1 - spawnZ.z0 - 1.1, Math.sqrt(cr.count) * 0.85)));
+        const x0 = r2(Math.max(spawnZ.x0 + 0.55, Math.min(spawnZ.x1 - 0.55 - wSpan, atMark.x - wSpan * 0.5)));
+        const z0 = r2(Math.max(spawnZ.z0 + 0.55, Math.min(spawnZ.z1 - 0.55 - dSpan, atMark.z - dSpan * 0.5)));
+        spawnBox = [x0, z0, r2(x0 + wSpan), r2(z0 + dSpan)];
+      } else {
+        spawnBox = [
+          r2(spawnZ.x0 + 0.65), r2(spawnZ.z0 + 0.65),
+          r2(Math.max(spawnZ.x0 + 1.5, spawnZ.x1 - 0.65)), r2(Math.max(spawnZ.z0 + 1.5, spawnZ.z1 - 0.65)),
+        ];
+      }
+
+      const hasThreats = fights.length > 0 || zombies.length > 0 || crowdSpecs.some((x) => !x.living);
+      const panicCue = hasThreats || /\b(panic|panicked|flee|fleeing|evacuat|scream|stampede|terror|rush|chaos|bolting|scrambl|run)\b/i.test(`${cr.state} ${sceneText}`);
+      const pace = panicCue ? "panic" : (/\bjog|hurry|brisk\b/i.test(cr.state) ? "jog" : "walk");
+
+      const entry = {
+        id: cr.id,
+        kind: "living",
+        count: cr.count,
+        seed: 100 + stage.scene * 31 + ci * 17,
+        rig: "d",
+        maxNear: 10,
+        lodDist: [10, 60],
+        pace,
+        panic: panicCue,
+        fleeFire: true,
+        fleeZombies: true,
+        burnable: true,
+        ...(Object.keys(palette).length ? { palette } : {}),
+        spawn: { box: spawnBox, spacing: 0.58 },
+      };
+
+      const toMark = cr.stage_to ? set.marks.get(cr.stage_to) : null;
+      const exitDoors = set.world.prefabs.filter((x) => x.type === "gym_double_doors" || x.type === "hinged_door");
+      if (toMark) {
+        const doorTo = exitDoors.find((d) => d.id === toMark.id);
+        if (doorTo) {
+          const out = { back: [0, -1], front: [0, 1], left: [-1, 0], right: [1, 0] }[toMark.wall] || [0, -1];
+          entry.flow = [
+            { door: doorTo.id, radius: 1.4, pace },
+            { to: [r2(toMark.x + out[0] * 2.8), r2(toMark.z + out[1] * 2.8)], radius: 1.5, pace },
+          ];
+        } else {
+          entry.target = [r2(toMark.x), r2(toMark.z)];
+        }
+      } else if (exitDoors.length) {
+        entry.exits = exitDoors.map((d) => ({ door: d.id, weight: d.type === "gym_double_doors" ? 1.5 : 1.0 }));
+      } else if (panicCue) {
+        entry.target = [r2(spawnZ.x1 - 0.9), r2((spawnZ.z0 + spawnZ.z1) * 0.5)];
+      }
+      crowds.push(entry);
+      continue;
+    }
+
     const fromTok = st.from.find((tok) => {
       const tw = words(tok.who).map((x) => x.replace(/s$/, ""));
       return /^(dead|zombies?|infected|prisoners?|biters?)$/.test(tok.who.toLowerCase()) || cr.groupWords.some((g) => tw.includes(g.replace(/s$/, "")));
@@ -691,7 +981,7 @@ async function compileStage(scene, idx, keepOnly = false) {
       }
     } else {
       const zones = [...set.zones.values()];
-      const Z = zones.find((z) => z.state === "lost") || zones.reduce((a, b) => ((b.x1 - b.x0) * (b.z1 - b.z0) > (a.x1 - a.x0) * (a.z1 - a.z0) ? b : a));
+      const Z = zones.find((z) => z.state === "lost") || (layout?.behind && set.zones.get(layout.behind)) || mainZone(zones);
       const x0 = r2(Z.x0 + 0.55), x1 = r2(Math.max(Z.x0 + 1.4, Z.x1 - 0.55));
       const z0 = r2(Z.z0 + 0.55), z1 = r2(Math.max(Z.z0 + 1.4, Z.z1 - 0.55));
       spawnBox = [x0, z0, x1, z1];
@@ -711,10 +1001,11 @@ async function compileStage(scene, idx, keepOnly = false) {
       burnable: true,
       ...(Object.keys(palette).length ? { palette } : {}),
       spawn: { box: spawnBox, spacing: 0.56 },
+      _avail: cr.count,
+      _look: cr.look || "",
+      _doorMark: behindMark || null,
+      _doorId: doorPrefab?.id || null,
     };
-    // a HELD door (owner fight rule: one at a time through a gap): a [FIGHT] here sends the foreground dead through this door
-    // line by line (compile/fight.mjs opens it on their line) — the crowd behind only presses on it from outside and never
-    // breaks it, unless the narration lets them flood in ("pour in", "flood through", "swarm in")
     const floodLine = L.find((l) => /\b(pours?|floods?|swarms?|surges?|spills?)\b[^.]*\b(in|into|through)\b/i.test(l.text));
     const held = doorPrefab && fights.length && zombies.some((z) => z.behindOrig === doorPrefab.id) && !floodLine;
     if (held) {
@@ -724,8 +1015,6 @@ async function compileStage(scene, idx, keepOnly = false) {
       entry.pace = "z_chase";
       entry.target = [r2(behindMark.x + out[0] * 0.9), r2(behindMark.z + out[1] * 0.9)];
       entry.held = doorPrefab.id;
-      // the wall the door stands in becomes solid round the doorway (the crowd and the bodies cannot leak through the plaster
-      // beside the door: snapshot review 2026-12-10), a hole cut where the door is; the crowd is no wider than that wall
       const dp = doorPrefab.pos, dw = doorPrefab.width ?? 2.4;
       const wall = set.world.prefabs.find((w) => w.type === "wall_box" && Array.isArray(w.size) && Math.abs(w.pos[0] - dp[0]) <= w.size[0] / 2 + 0.05 && Math.abs(w.pos[2] - dp[2]) <= w.size[2] / 2 + 0.05 && Math.min(w.size[0], w.size[2]) < 0.6);
       if (wall) {
@@ -737,7 +1026,6 @@ async function compileStage(scene, idx, keepOnly = false) {
         if (alongX) { spawnBox[0] = r2(Math.max(spawnBox[0], c - half)); spawnBox[2] = r2(Math.min(spawnBox[2], c + half)); }
         else { spawnBox[1] = r2(Math.max(spawnBox[1], c - half)); spawnBox[3] = r2(Math.min(spawnBox[3], c + half)); }
       }
-      // the bolt goes on its line: from then the doors stand a body's width open (a shield in the gap), not wide
       if (breakLine && (!doorPrefab.openAnim || doorPrefab.openAnim.openStart > breakLine.a)) doorPrefab.openAnim = { openStart: r2(breakLine.a + 0.3), openDur: 0.6, openAngle: 0.55 };
     } else if (doorPrefab) {
       if (breakLine || floodLine) {
@@ -758,6 +1046,268 @@ async function compileStage(scene, idx, keepOnly = false) {
     }
     crowds.push(entry);
   }
+  const zombieCrowds = crowds.filter((c) => c.kind !== "living");
+  const crowdKills = [];
+  const promotedZombies = [];
+  const promoteZombie = ({ cr, at: tEnter = 0, near = [0, 0], behind = null }) => {
+    const targetCr = cr || zombieCrowds[0];
+    if (!targetCr) return null;
+    const id = `crowd_z_${promotedZombies.length + 1}`;
+    const showAt = r3(Math.max(0.05, tEnter - 0.55));
+    const initPos = (Array.isArray(near) ? near : [0, 0]).map(r3);
+    const pz = {
+      id,
+      group: "dead",
+      groupWords: ["dead"],
+      zombie: true,
+      state: "hostile",
+      look: targetCr._look || "",
+      note: "",
+      pos: initPos,
+      yaw: 0,
+      base: "z_chase",
+      behind: false,
+      behindOrig: behind || targetCr._doorId || null,
+      from: behind || targetCr._doorId || null,
+      showAt,
+      promotedFrom: targetCr.id,
+      mark: targetCr._doorMark?.id || null,
+    };
+    people.push(pz);
+    zombies.push(pz);
+    P.set(id, pz);
+    tr.set(id, { segs: [{ t0: 0, clip: "z_idle" }], ride: [], board: [], alight: [], reach: [], upper: [], look: [], aim: [], expr: [], showAt, hideAt: null });
+    at.set(id, [...initPos]);
+    busy.set(id, []);
+    promotedZombies.push(pz);
+    (targetCr.handoffs ||= []).push({ at: showAt, actor: id, guideDur: 0.6 });
+    return pz;
+  };
+  const crowdCtx = zombieCrowds.length ? { zombieCrowds, crowdKills, promoteZombie } : null;
+
+  // --- fights: a stub for the fight agent (+ a gun draft so the stub reads) ---
+  const shots = [];
+  const contacts = [];
+  const fightFx = [...(vehCompiled.fx || [])]; // (fight v2a + vehicle fx → scene `fx`, fx-expand.js)
+  const fightFocus = new Map(); // line index → who the camera keeps in the picture (fight generator)
+  const fightFace = new Map(); // line index → { id, yaw, prey }: a face the camera must see (one turning on screen)
+  const bodyFrom = new Map(); // id of one of the dead put down in a fight → from when its body lies there (that fight's end)
+  for (const f of fights) {
+    const fl = L.slice(f.i0, f.i1 + 1);
+    const actorsIn = people.filter((p) => p.zombie || /pistol|shotgun|carbine|baton|bat|axe|sword|knife|riot_shield/.test(`${p.hands?.R} ${p.hands?.L}`));
+    const todo = {
+      kind: "fight", t0: f.t0, t1: f.t1, draft: draftFights,
+      lines: fl.map((l) => ({ id: l.id, t0: l.a, t1: l.b, text: l.text, tags: l.tags })),
+      stage: scene.cast?.stage || "", marks: Object.fromEntries([...set.marks.values()].map((m) => [m.id, { pos: [r3(m.x), r3(m.z)], stand: m.stand, kind: m.kind }])),
+      actors: actorsIn.map((p) => ({ id: p.id, pos: at.get(p.id), zombie: !!p.zombie, hands: p.hands || null, mark: p.mark || null })),
+      brief: "Hand-build: replace the draft tracks of these actors inside [t0, t1] (docs/fight-rules.md, owner H3 fight rules); keep positions at t0 / t1 continuous with the compiled scene.",
+    };
+    stage.todo.push(todo);
+    if (!draftFights) continue;
+    // the fight generator (compile/fight.mjs): arrivals, rounds by distance, blows, falls by ballistics, camera focus
+    const g = generateFight({ L, people, zombies, you, at, tr, busy, set, D, subjectOf, findMark, gap, stage, dist, yawTo, r3, WALK, doorGap, stageNote: scene.cast?.stage || "", vehCtx: vehCompiled, crowdCtx, levels: new Map(people.filter((p) => !p.zombie).map((p) => [p.id, combatLevelOf(p.id === "you" ? front.combat : p.char?.combat, scene.day)]).filter(([, v]) => v)) }, f);
+    for (const pz of promotedZombies) {
+      if (!todo.actors.some((a) => a.id === pz.id)) {
+        todo.actors.push({ id: pz.id, pos: pz.pos, zombie: true, hands: null, mark: pz.mark || null });
+      }
+    }
+    for (const z of zombies) if (z.down === true && !bodyFrom.has(z.id)) bodyFrom.set(z.id, f.t1);
+    shots.push(...g.shots);
+    contacts.push(...g.contacts);
+    fightFx.push(...(g.fx || []));
+    for (const [k, v] of g.focus) fightFocus.set(k, v);
+    for (const [k, v] of g.face || []) fightFace.set(k, v);
+    Object.assign(todo, {
+      generated: { by: "pipeline/h3/compile/fight.mjs", arrivals: g.arrivals, rounds: g.rounds, kills: g.kills, blows: g.blows, ...Object.fromEntries(["bites", "turns", "grabs", "throws", "reloads", "vehRams", "vehBoards", "crowdKills", "crowdPromotes"].filter((k) => g[k]).map((k) => [k, g[k]])), ...(g.turned?.length ? { turned: g.turned } : {}), ...(g.notes.length ? { notes: g.notes } : {}) },
+      brief: "Generated (compile/fight.mjs): look at it first and tune only what reads wrong (docs/fight-rules.md, owner H3 fight rules); keep positions at t0 / t1 continuous with the compiled scene. Set done_by when you touch it.",
+    });
+    for (const n of g.notes) gap(stage, { kind: "move", what: `fight ${f.t0.toFixed(1)}–${f.t1.toFixed(1)} s: ${n}`, at: stage.id });
+  }
+  for (const cr of crowds) {
+    delete cr._avail;
+    delete cr._look;
+    delete cr._doorMark;
+    delete cr._doorId;
+    delete cr._flooded;
+  }
+  if (promotedZombies.length && crowds.some((c) => c.handoffs?.length)) {
+    const preActors = {};
+    for (const p of people) {
+      preActors[p.id] = { motion: { start: { pos: p.pos, yaw: p.yaw }, segs: [...(tr.get(p.id)?.segs || [])].sort((a, b) => a.t0 - b.t0) } };
+    }
+    const prePosAt = (id, t) => {
+      const pa = preActors[id];
+      if (!pa) return null;
+      let pos = [...pa.motion.start.pos];
+      for (const sg of pa.motion.segs || []) {
+        if (sg.t0 > t || !Array.isArray(sg.to)) continue;
+        const arr = sg.arrive ?? sg.t0 + 1;
+        if (t >= arr) pos = sg.to;
+        else { const k = (t - sg.t0) / Math.max(0.01, arr - sg.t0); pos = [pos[0] + (sg.to[0] - pos[0]) * k, pos[1] + (sg.to[1] - pos[1]) * k]; }
+      }
+      return { x: pos[0], z: pos[1] };
+    };
+    try {
+      const sim = compileCrowds({ sceneSpec: { duration: D, crowds }, world: set.world, actorPosFn: prePosAt });
+      for (const pz of promotedZombies) {
+        const hp = sim?.handoffPose?.(pz.id);
+        if (!hp) continue;
+        pz.pos = [r3(hp.x), r3(hp.z)];
+        pz.yaw = r3(hp.yaw);
+        pz.handoffPalette = { shirt: hp.shirt, trousers: hp.trousers, skin: hp.skin, height: hp.height };
+      }
+    } catch (err) {
+      gap(stage, { kind: "other", what: `crowd handoff pre-pass: ${err.message}`, at: stage.id });
+    }
+  }
+  // doors the dead push on rattle on the lines that say so (gym_double_doors `booms`)
+  const dd = set.world.prefabs.find((x) => x.type === "gym_double_doors");
+  if (dd) dd.booms = L.filter((l) => /\b(boom|booms|bow|bows|bang|bangs|shudder|shake|push on)\b/i.test(l.text)).map((l) => r2(l.a + 0.4));
+  if (fights.length) gap(stage, { kind: "move", what: `fight(s) ${fights.map((f) => `${f.t0.toFixed(1)}–${f.t1.toFixed(1)} s`).join(", ")}: ${draftFights ? "generated — review / tune (fight agent only where it reads wrong)" : "hand choreography (fight agent)"}`, at: stage.id });
+  // where someone stands or rides at time t (vehicles via vehiclePoint; walk segments: start → `to`)
+  const posAt = (id, t) => {
+    const rd = rideAt(id, t);
+    if (rd) {
+      const vSpec = vehMap.get(rd.vehicle);
+      if (vSpec) {
+        const ptName = rd.onto === "bed" ? "bed" : rd.onto === "aisle" ? "aisle_front" : rd.seat;
+        const pt = vehiclePoint(vSpec, ptName, t);
+        if (pt) return [r3(pt.x), r3(pt.z)];
+      }
+    }
+    let pos = P.get(id)?.pos;
+    if (!pos) return null;
+    for (const sg of [...tr.get(id).segs].sort((a, b) => a.t0 - b.t0)) {
+      if (sg.t0 > t) break;
+      if (!Array.isArray(sg.to)) continue;
+      const arr = sg.arrive ?? sg.t0 + 1;
+      if (t >= arr) pos = sg.to;
+      else { const k = (t - sg.t0) / Math.max(0.01, arr - sg.t0); pos = [pos[0] + (sg.to[0] - pos[0]) * k, pos[1] + (sg.to[1] - pos[1]) * k]; break; }
+    }
+    return pos;
+  };
+  // --- the living standing on a body (auto-sidestep off corpses >= BODY_CLEAR when free time exists, else warn) ---
+  if (bodyFrom.size) {
+    const lyingBase = /^(sit_floor|lie_|pin_hold|kneel|sit_chair)/;
+    const living = people.filter((p) => !p.zombie && !p.turned && !p.behind);
+    const warned = new Set();
+    const warn = (p, z, t, d, why) => {
+      const key = `${p.id}|${z}|${why}`;
+      if (warned.has(key)) return;
+      warned.add(key);
+      gap(stage, { kind: "move", what: `${p.id} stands ${d.toFixed(2)} m from ${z}'s body ${why} (${t.toFixed(1)} s) — step off it: a stand ≥ ${BODY_CLEAR} m from where a body lies (it may tread on one only on the move)`, at: stage.id });
+    };
+    const clearOffBodies = (pt, tRef, p) => {
+      const corpses = [...bodyFrom.entries()].filter(([, from]) => from <= tRef).map(([z]) => posAt(z, tRef) || at.get(z)).filter(Boolean);
+      const Z = zoneOfPt(pt);
+      const minClear = BODY_CLEAR + 0.12;
+      let best = null, bestD = Infinity;
+      for (const rad of [0.78, 1.15, 1.6]) {
+        for (let k = 0; k < 12; k++) {
+          const ang = (k * Math.PI) / 6;
+          let cand = [pt[0] + Math.cos(ang) * rad, pt[1] + Math.sin(ang) * rad];
+          if (Z) cand = [Math.min(Z.x1 - 0.35, Math.max(Z.x0 + 0.35, cand[0])), Math.min(Z.z1 - 0.35, Math.max(Z.z0 + 0.35, cand[1]))];
+          if (corpses.some((c) => dist(cand, c) < minClear)) continue;
+          if (insideSolid(cand, 0.38)) continue;
+          if (living.some((q) => q !== p && dist(cand, posAt(q.id, tRef) || at.get(q.id)) < 0.72)) continue;
+          const dc = dist(pt, cand);
+          if (dc < bestD) { bestD = dc; best = cand.map(r3); }
+        }
+        if (best) break;
+      }
+      return best;
+    };
+    for (const p of living) {
+      if (lyingBase.test(p.base || "")) continue;
+      // (a) as a later fight starts
+      for (const f of fights) for (const [z, from] of bodyFrom) {
+        if (from > f.t0 || isVehBusyAt(p.id, f.t0)) continue;
+        const pp = posAt(p.id, f.t0);
+        const d = dist(pp, at.get(z));
+        if (d < BODY_CLEAR) {
+          const segs = tr.get(p.id).segs;
+          const freeBefore = segs.filter((s) => s.t0 < f.t0 - 0.05).reduce((m, s) => Math.max(m, s.t0 + 0.2, s.arrive != null ? s.arrive + 0.1 : 0), 0);
+          const alt = f.t0 - freeBefore >= 0.9 ? clearOffBodies(pp, f.t0, p) : null;
+          if (alt) {
+            const tStep0 = r3(Math.max(freeBefore, f.t0 - 0.8));
+            const tArr = r3(f.t0 - 0.06);
+            segs.push({ t0: tStep0, clip: "walk", to: alt, arrive: tArr, fade: 0.25 }, { t0: tArr, clip: "idle_alert", yaw: yawTo(pp, alt), fade: 0.2 });
+          } else {
+            warn(p, z, f.t0, d, "as the fight starts");
+          }
+        }
+      }
+      // (b) where a walk ends once the bodies lie there
+      for (const s of tr.get(p.id).segs) {
+        if (!Array.isArray(s.to) || s.arrive == null || /^z_|^(lunge|strike|blow|attack)/.test(s.clip || "") || isVehBusyAt(p.id, s.arrive)) continue;
+        for (const [z, from] of bodyFrom) {
+          if (s.arrive < from) continue;
+          const d = dist(s.to, at.get(z));
+          if (d < BODY_CLEAR) {
+            const alt = clearOffBodies(s.to, s.arrive, p);
+            if (alt) {
+              const oldTo = s.to;
+              s.to = alt;
+              const trail = tr.get(p.id).segs.find((x) => !Array.isArray(x.to) && Math.abs(x.t0 - s.arrive) < 0.06);
+              if (trail) trail.yaw = yawTo(oldTo, alt);
+            } else {
+              warn(p, z, s.arrive, d, "where a walk ends");
+            }
+          }
+        }
+      }
+    }
+  }
+  // --- PROXIMITY_DEAD: idle living actor standing < 2.0 m from a loose active zombie outside fights for >= 3.0 s ---
+  {
+    const looseZombies = zombies.filter((z) => !z.behindOrig && !/z_pinned|z_reach_|z_bang|z_strain|z_glass_slap/.test(z.base || ""));
+    if (looseZombies.length) {
+      const downAt = new Map();
+      for (const z of looseZombies) {
+        const falls = contacts.filter((c) => c.kind === "fall" && c.actor === z.id && (c.cause === "melee" || c.cause === "vehicle" || c.zone === "head" || c.zone === "leg" || !c.zone)).map((c) => c.t);
+        const dt = falls.length ? Math.min(...falls) : (z.down === true ? (fights.find((f) => f.t1)?.t1 ?? D) : Infinity);
+        downAt.set(z.id, dt);
+      }
+      const stationaryBase = /^(sit_floor|lie_|pin_hold|kneel|sit_chair)/;
+      const inAnyFight = (t) => fights.some((f) => t >= f.t0 - 0.1 && t <= f.t1 + 0.1);
+      const isMovingAt = (id, t) => tr.get(id).segs.some((s) => Array.isArray(s.to) && s.arrive != null && t >= s.t0 && t <= s.arrive);
+      for (const p of people) {
+        if (p.zombie || p.turned || p.behind || stationaryBase.test(p.base || "")) continue;
+        for (const z of looseZombies) {
+          let runStart = null, runEnd = null, minD = Infinity;
+          const flush = () => {
+            if (runStart != null && runEnd - runStart >= PROXIMITY_TIME) {
+              gap(stage, {
+                kind: "move",
+                what: `PROXIMITY_DEAD: ${p.id} idles ${minD.toFixed(2)} m from active ${z.id} for ${(runEnd - runStart).toFixed(1)} s (${runStart.toFixed(1)}–${runEnd.toFixed(1)} s) — move ${p.id} / ${z.id} >= ${PROXIMITY_CLEAR} m apart or engage immediately`,
+                at: stage.id,
+              });
+            }
+            runStart = null; runEnd = null; minD = Infinity;
+          };
+          for (let t = 0; t <= D; t += 0.5) {
+            if (inAnyFight(t) || isVehBusyAt(p.id, t) || isMovingAt(p.id, t)) { flush(); continue; }
+            if (z.cameAt != null && t < z.cameAt) { flush(); continue; }
+            if (t >= (downAt.get(z.id) ?? Infinity)) { flush(); continue; }
+            const pp = posAt(p.id, t), zp = posAt(z.id, t);
+            if (!pp || !zp) { flush(); continue; }
+            const d = dist(pp, zp);
+            if (d < PROXIMITY_CLEAR) {
+              if (runStart == null) runStart = t;
+              runEnd = t + 0.5;
+              if (d < minD) minD = d;
+            } else {
+              flush();
+            }
+          }
+          flush();
+        }
+      }
+    }
+  }
+  if (paceLog.length) stage.paces = paceLog;
+
+  // --- crowds already built above before fights ---
 
   // --- camera: calm coverage, accents only on [BEAT] ---
   const FROMS = [0, -28, 24, -42, 36, 12, -16];
@@ -776,20 +1326,45 @@ async function compileStage(scene, idx, keepOnly = false) {
     }
     return nextFrom();
   };
+  // a camera that sees a face (fight v2a turn: the one turning must not have its back to the lens): three-quarter front of
+  // where it looks, so its prey in front of it stands beside it in the picture, not in front of the face; inside the room
+  const faceFrom = (ids, t, fc) => {
+    if (!fc) return null;
+    const me = posAt(fc.id, t), prey = fc.prey && posAt(fc.prey, t);
+    if (!me) return null;
+    const ps = ids.map((id) => posAt(id, t)).filter(Boolean);
+    const c = ps.length ? [ps.reduce((a, p) => a + p[0], 0) / ps.length, ps.reduce((a, p) => a + p[1], 0) / ps.length] : me;
+    const yd = (fc.yaw * 180) / Math.PI;
+    // (what stands between the lens and the face: stairs and tall solid fixtures, as floor rectangles [cx, cz, hx, hz])
+    const boxes = (set.world.prefabs || []).flatMap((x) => {
+      if (x.type === "stairs" && x.from && x.dir) { const ax = Math.abs(x.dir[0]) > Math.abs(x.dir[1]); return [[x.from[0] + x.dir[0] * x.run / 2, x.from[2] + x.dir[1] * x.run / 2, ax ? x.run / 2 : x.width / 2, ax ? x.width / 2 : x.run / 2]]; }
+      if (x.type === "kit_item" && x.collider === "solid" && Array.isArray(x.size) && x.size[1] >= 1 && x.pos) return [[x.pos[0], x.pos[2], x.size[0] / 2, x.size[2] / 2]];
+      return [];
+    });
+    // (a ray from the body out toward the lens, 12 m: camera-kit sets the distance by the group's size, so test the whole way)
+    const blocked = (az, q) => { for (let k = 2; k <= 60; k++) { const sd = k * 0.2, x = q[0] + Math.sin(az) * sd, z = q[1] + Math.cos(az) * sd; if (boxes.some((B) => Math.abs(x - B[0]) <= B[2] + 0.15 && Math.abs(z - B[1]) <= B[3] + 0.15)) return true; } return false; };
+    let best = null;
+    for (const off of [55, -55, 40, -40, 70, -70, 25, -25, 85, -85]) {
+      const f = Math.round(((yd + off + 540) % 360) - 180), az = (f * Math.PI) / 180;
+      const cx = c[0] + Math.sin(az) * 6, cz = c[1] + Math.cos(az) * 6;
+      if (!(cx >= ZB[0] + 0.3 && cx <= ZB[1] - 0.3 && cz >= ZB[2] + 0.3)) continue;
+      if (blocked(az, me)) continue;
+      // how far apart the face and the prey stand as the lens sees them (degrees); the face must not be behind the prey
+      let sep = 90;
+      if (prey) {
+        const a1 = Math.atan2(me[0] - cx, me[1] - cz), a2 = Math.atan2(prey[0] - cx, prey[1] - cz);
+        sep = Math.abs((((a1 - a2) * 180) / Math.PI + 540) % 360 - 180);
+      }
+      const score = Math.min(sep, 12) * 3 - Math.abs(off - 55 * Math.sign(off)) * 0.2 - (prey && blocked(az, prey) ? 8 : 0); // (the face first: a prey half behind a stair still reads)
+      if (!best || score > best.score) best = { f, score };
+    }
+    return best ? best.f : null;
+  };
   const units = L.map((l, i) => ({ a: l.a, b: l.b, i, l, fight: inFight(i) }));
   const shotsCam = [];
-  // where someone stands at time t (walk segments: start → `to` between t0 and `arrive`)
-  const posAt = (id, t) => {
-    let pos = P.get(id)?.pos;
-    if (!pos) return null;
-    for (const sg of tr.get(id).segs) {
-      if (!Array.isArray(sg.to) || sg.t0 > t) continue; // (a `to: { actor }` lunge stays where it is)
-      const arr = sg.arrive ?? sg.t0 + 1;
-      if (t >= arr) pos = sg.to;
-      else { const k = (t - sg.t0) / Math.max(0.01, arr - sg.t0); pos = [pos[0] + (sg.to[0] - pos[0]) * k, pos[1] + (sg.to[1] - pos[1]) * k]; }
-    }
-    return pos;
-  };
+  const primaryV = vehCompiled.primaryId ? vehMap.get(vehCompiled.primaryId) : null;
+  const isBikeVeh = primaryV?.model?.id === "motorbike";
+  const ridersAt = (t) => people.filter((p) => !p.zombie && rideAt(p.id, t));
   const roomsOf = (ids, t0 = 0, t1 = t0) => {
     const rs = new Set();
     for (const id of ids) for (const t of [t0, (t0 + t1) / 2, t1]) {
@@ -798,7 +1373,7 @@ async function compileStage(scene, idx, keepOnly = false) {
     }
     return rs.size ? [...rs] : [...set.zones.keys()];
   };
-  const seenAt = (p, t) => !p.behindOrig || (p.cameAt != null && t >= p.cameAt);
+  const seenAt = (p, t) => (p.showAt == null || t >= p.showAt) && (p.hideAt == null || t < p.hideAt) && (!p.behindOrig || (p.cameAt != null && t >= p.cameAt));
   const visibleIds = people.filter((p) => seenAt(p, 0)).map((p) => p.id);
   // who a line without a subject is about: the people at the mark / zone it names, the characters it names, else the dead it names
   const focusOf = (l) => {
@@ -822,14 +1397,54 @@ async function compileStage(scene, idx, keepOnly = false) {
     let shot, key;
     const l = U.l;
     const sid = l.subject && P.get(l.subject) ? l.subject : null;
-    if (U.fight && U.i === U.fight.i0) {
+    if (primaryV && ridersAt(U.a).length > 0) {
+      const rList = ridersAt(U.a);
+      const vid = primaryV.id;
+      const foc = fightFocus.get(U.i);
+      const lookVictim = foc?.find((x) => !rList.some((r) => r.id === x)) || sid || rList[0]?.id || "road";
+      if (accentLines.has(U.i)) {
+        const beatRig = ["chase", "quarter", "side", "hood"][u % 4];
+        shot = { frame: { vehicle: vid, rig: beatRig, from: beatRig === "chase" ? 168 : (u % 2 ? 44 : -44), lookAt: U.fight ? lookVictim : "road" }, beat: l.text.slice(0, 80) };
+        key = `vbeat:${U.i}`;
+      } else if (l.dialogue && P.get(l.speaker) && rideAt(l.speaker, U.a)) {
+        const sp = l.speaker;
+        if (!isBikeVeh) {
+          const rig = u % 2 === 0 ? "backseat" : "over_shoulder";
+          shot = { frame: { vehicle: vid, rig, lookAt: sp } };
+          key = `vdlg:${rig}:${sp}`;
+        } else {
+          shot = { frame: { vehicle: vid, rig: "quarter", from: u % 2 ? 42 : -42, lookAt: sp }, follow: "pan" };
+          key = `vdlg:bike:${sp}`;
+        }
+      } else if (U.fight) {
+        if (!isBikeVeh && u % 2 === 0) {
+          shot = { frame: { vehicle: vid, rig: "windscreen", lookAt: lookVictim === "you" ? "road" : lookVictim } };
+          key = `vfight:ws:${U.i}`;
+        } else {
+          shot = { frame: { vehicle: vid, rig: "quarter", from: u % 2 ? 48 : -48, lookAt: lookVictim }, follow: "pan" };
+          key = `vfight:q:${U.i}`;
+        }
+      } else if (u === 0 || (l.tags || []).includes("WIDE")) {
+        shot = { frame: { vehicle: vid, rig: "quarter", from: 38, lookAt: "vehicle" }, follow: "pan" };
+        key = "vwide";
+      } else if (!isBikeVeh) {
+        const rig = ["windscreen", "dash", "backseat"][u % 3];
+        const lk = rig === "dash" ? (sid || rList[0]?.id || "driver") : "road";
+        shot = { frame: { vehicle: vid, rig, lookAt: lk } };
+        key = `vdrv:${rig}:${lk}`;
+      } else {
+        const rig = u % 2 === 0 ? "quarter" : "side";
+        shot = { frame: { vehicle: vid, rig, from: nextFrom(), lookAt: sid || "you" }, follow: "pan" };
+        key = `vbike:${rig}`;
+      }
+    } else if (U.fight && U.i === U.fight.i0) {
       // a fight opens wide on everyone in it (the dead that will come through included)
       const ids = people.filter((p) => seenAt(p, U.a)).map((p) => p.id);
       shot = { frame: { on: ids.length ? ids : ["you"], size: "wide", from: 0, angle: "high" }, lens: "wide", follow: "still" };
       key = `fight:${U.i}`;
     } else if (accentLines.has(U.i) && U.fight && (fightFocus.get(U.i) || []).length > 1) {
       // a fight beat: the shooter and what it shoots, together (no push-in on a pair)
-      shot = { frame: { on: fightFocus.get(U.i), size: "medium", from: fromInside(fightFocus.get(U.i), U.a) }, follow: "pan", beat: l.text.slice(0, 80) };
+      shot = { frame: { on: fightFocus.get(U.i), size: "medium", from: faceFrom(fightFocus.get(U.i), U.a, fightFace.get(U.i)) ?? fromInside(fightFocus.get(U.i), U.a) }, follow: "pan", beat: l.text.slice(0, 80) };
       key = `beat${U.i}`;
     } else if (accentLines.has(U.i)) {
       shot = { frame: { on: sid || "you", size: "medium", from: nextFrom() }, move: { size: "close" }, beat: l.text.slice(0, 80) };
@@ -841,7 +1456,7 @@ async function compileStage(scene, idx, keepOnly = false) {
       const gf = fightFocus.get(U.i);
       if (gf && gf.length) {
         // the generator's focus: who acts, who they hit, every dead body on the move — the camera turns with them (pan)
-        shot = { frame: { on: gf, size: "full", from: fromInside(gf, U.a) }, follow: "pan" };
+        shot = { frame: { on: gf, size: "full", from: faceFrom(gf, U.a, fightFace.get(U.i)) ?? fromInside(gf, U.a) }, follow: "pan" };
         key = `fl:${U.i}`;
       } else {
       const near = zombies.filter((z) => seenAt(z, U.a) && dist(posAt(z.id, U.a) || z.pos, wp) < 5).sort((a, b) => dist(posAt(a.id, U.a) || a.pos, wp) - dist(posAt(b.id, U.a) || b.pos, wp)).slice(0, 2).map((z) => z.id);
@@ -868,7 +1483,7 @@ async function compileStage(scene, idx, keepOnly = false) {
     const isMemoryLine = (l.tags || []).includes("MEMORY");
     if (isMemoryLine) { shot.look = "memory"; key = `mem:${key}`; }
     const prev = shotsCam[shotsCam.length - 1];
-    const short = U.b - U.a < 2.2 && !accentLines.has(U.i);
+    const short = U.b - U.a < 2.2 && !accentLines.has(U.i) && !l.dialogue;
     if (prev && (key === lastKey || (short && !prev.beat && Boolean(prev.look === "memory") === isMemoryLine))) { prev.t1 = U.b; continue; }
     shotsCam.push({ t0: U.a, t1: U.b, ...shot, subjects });
     lastKey = key;
@@ -877,8 +1492,14 @@ async function compileStage(scene, idx, keepOnly = false) {
   shotsCam.forEach((s, k) => { s.t0 = k === 0 ? 0 : shotsCam[k - 1].t1; s.t1 = k === shotsCam.length - 1 ? D : shotsCam[k + 1].t0; });
   for (let k = shotsCam.length - 1; k > 0; k--) if (shotsCam[k].t1 - shotsCam[k].t0 < 0.9) { shotsCam[k - 1].t1 = shotsCam[k].t1; shotsCam.splice(k, 1); }
   // doors the story plays on stay in every picture (round-3 review: a cutaway took the gym doors out with their wall)
-  const doorIds = set.world.prefabs.filter((x) => /^(gym_double_doors|roller_shutter)$/.test(x.type)).map((x) => x.id);
-  const camShots = shotsCam.map(({ subjects, ...s }) => ({ ...s, t0: r3(s.t0), t1: r3(s.t1), cut: { room: roomsOf(subjects, s.t0, s.t1), ...(doorIds.length ? { keep: doorIds } : {}) }, subjects }));
+  const doorIds = set.world.prefabs.filter((x) => x.type === "gym_double_doors").map((x) => x.id);
+  const camShots = shotsCam.map(({ subjects, ...s }) => ({
+    ...s,
+    t0: r3(s.t0),
+    t1: r3(s.t1),
+    ...(s.frame?.vehicle ? {} : { cut: { room: roomsOf(subjects, s.t0, s.t1), ...(doorIds.length ? { keep: doorIds } : {}) } }),
+    subjects,
+  }));
   const accentS = camShots.filter((s) => s.move || s.beat).reduce((a, s) => a + s.t1 - s.t0, 0);
 
   // --- % SHOW motion graphics & live 3D screens ---
@@ -895,6 +1516,16 @@ async function compileStage(scene, idx, keepOnly = false) {
     gap(stage, { kind: "other", what: `% SHOW "${u.what}": ${u.why}`, at: stage.id });
   }
 
+  // --- props lifecycle (createSceneItems() in items.js) ---
+  const propOut = compileSceneProps({
+    props, people, L, set, tr, busy, subjectOf, findMark, D,
+    shows: compiledShows,
+    hour,
+    isBlackout: set.disaster?.blackout === true,
+    fights,
+    vehCompiled,
+  });
+
   // --- cast.json ---
   const actorsCast = {};
   const missedLook = [];
@@ -903,17 +1534,32 @@ async function compileStage(scene, idx, keepOnly = false) {
     if (lk.missed.length) missedLook.push(`${p.id}: ${lk.missed.join(", ")}`);
     const c = { ...lk.keys, ...(p.zombie ? { zombie: true, expr: "dead_snarl" } : { expr: p.id === "you" ? "focused" : "grim" }) };
     if (p.zombie) delete c.helmet;
+    if (p.handoffPalette) {
+      if (p.handoffPalette.shirt) c.shirt = p.handoffPalette.shirt;
+      if (p.handoffPalette.trousers) c.trousers = p.handoffPalette.trousers;
+      if (p.handoffPalette.skin) c.skin = p.handoffPalette.skin;
+      if (p.handoffPalette.height) c.height = p.handoffPalette.height;
+    }
+    // the fighting level (fight v2a): the hero's from the frontmatter `combat` (its `arc` by the scene's day), a fighting
+    // character's from its own entry — the engine reads it for tempo, the blow pool, kill spacing and the set-ups / misses
+    if (!p.zombie) { const lv = combatLevelOf(p.id === "you" ? front.combat : p.char?.combat, scene.day); if (lv) c.combat = lv; }
     const h = p.hands || {};
     const items = [];
     if (h.holster === "pistol") c.pistol = true; // on the belt: drawn on the first shot (holsterUntil)
     for (const [hand, itemId] of [["R", h.R], ["L", h.L]]) {
       if (!itemId) continue;
       if (itemId === "pistol") { c.pistol = true; continue; }
+      const itemVar = h.variants?.[hand] || props.find((x) => x.id === itemId)?.variant || null;
+      if (itemId === "crossbow" || (itemId === "bow" && itemVar === "crossbow")) { c.crossbow = true; c.gun = "pistol"; continue; }
+      if (/^(carbine|shotgun|rifle|smg|longgun|long_gun)$/i.test(itemId)) { c.longGun = /rifle|carbine/i.test(itemId) ? { kind: "rifle" } : true; continue; }
       // a hand weapon the fight generator strikes with: the engine's melee weapon (blow family, reach, hit-stop)
       if (p.fightMelee && itemId === p.fightMelee.item) { c.melee = p.fightMelee.melee; continue; }
-      if (itemId === "riot_shield") { c.shield = true; gap(stage, { kind: "move", what: `${p.id}: riot shield on the motion-core clips hangs flat from the fist (no shield-carry upper clip yet)` }); continue; }
+      if (itemId === "riot_shield") { c.shield = true; continue; }
+      if (propOut.handledCastKeys.has(`${p.id}|${hand}|${itemId}`)) continue;
       const pr = props.find((x) => x.id === itemId);
-      items.push({ id: itemId, hand, ...(pr?.params ? { params: pr.params } : {}) });
+      const itemVariant = h.variants?.[hand] || pr?.variant || null;
+      const itemParams = itemVariant ? { variant: itemVariant, ...(pr?.params || {}) } : (pr?.params || null);
+      items.push({ id: itemId, hand, ...(itemParams ? { params: itemParams } : {}) });
     }
     if (items.length) c.items = items;
     actorsCast[p.id] = c;
@@ -926,12 +1572,28 @@ async function compileStage(scene, idx, keepOnly = false) {
     const t = tr.get(p.id);
     const segs = t.segs.sort((a, b) => a.t0 - b.t0);
     const upper = t.upper.sort((a, b) => a.t0 - b.t0).filter((s, k, arr) => !(k > 0 && arr[k - 1].clip === s.clip && s.clip === null));
-    const a = { motion: { start: { pos: p.pos, yaw: p.yaw }, segs, ...(upper.length ? { upper } : {}), ...(t.look.length ? { look: t.look } : {}), ...(t.aim.length ? { aim: t.aim } : {}) } };
+    const a = {
+      ...(p.showAt != null ? { showAt: r3(p.showAt) } : {}),
+      ...(p.hideAt != null ? { hideAt: r3(p.hideAt) } : {}),
+      motion: {
+        start: { pos: p.pos, yaw: p.yaw },
+        segs,
+        ...(t.ride.length ? { ride: t.ride } : {}),
+        ...(t.board.length ? { board: t.board } : {}),
+        ...(t.alight.length ? { alight: t.alight } : {}),
+        ...(t.reach.length ? { reach: t.reach } : {}),
+        ...(upper.length ? { upper } : {}),
+        ...(t.layers?.length ? { layers: t.layers } : {}),
+        ...(t.look.length ? { look: t.look } : {}),
+        ...(t.aim.length ? { aim: t.aim } : {}),
+      },
+    };
     const blink = { kind: "blink_or", expr: actorsCast[p.id].expr, blinkSeed: 1 + (people.indexOf(p) % 9) };
     a.exprTracks = p.zombie ? [{ t0: 0, t1: D, expr: "dead_snarl" }] : splitExpr(t.expr, D, blink);
     if (p.id === "you" || /pistol/.test(`${p.hands?.R} ${p.hands?.holster}`)) {
-      const armedScene = zombies.length > 0;
-      a.holsterUntil = !armedScene ? 9999 : (p.drawAt != null ? r3(p.drawAt) : 0);
+      const armedScene = zombies.length > 0 || crowds.some((cr) => cr.kind !== "living");
+      const inHandPistol = (p.hands?.R === "pistol" && p.hands?.stances?.R !== "stowed") || (p.hands?.L === "pistol" && p.hands?.stances?.L !== "stowed");
+      a.holsterUntil = inHandPistol ? 0 : (!armedScene ? (p.drawAt != null ? r3(p.drawAt) : 9999) : (p.drawAt != null ? r3(p.drawAt) : 0));
     }
     actors[p.id] = a;
   }
@@ -955,6 +1617,7 @@ async function compileStage(scene, idx, keepOnly = false) {
   const ambSpec = resolveStageAmbience({ world: set.world, scene: { title: `${placeName} · ${scene.bar.text}`, audio: { narration: "narration.wav" }, actors, crowds, todo: stage.todo } });
   const musicCues = planSceneMusicCues({ lines: L, fights, duration: D, sceneStart: stage.start });
 
+  const allFx = [...fightFx, ...(vehCompiled.fx || [])];
   const scenePlay = {
     title: `${placeName} · ${scene.bar.text}`,
     compiled: { by: "pipeline/h3/compile-scene.mjs", episode: ep.episode_id, scene: scene.n, from: stage.start, lines: L.map((l) => l.id) },
@@ -972,10 +1635,15 @@ async function compileStage(scene, idx, keepOnly = false) {
       ...(compiledShows.length ? { shows: compiledShows } : {}),
     },
     camera: { fov: 50, accentMax: 0.15, shots: camShots },
+    ...(vehCompiled.vehicles.length ? { vehicles: vehCompiled.vehicles } : {}),
+    ...(vehCompiled.vehicles.length && shots.length ? { ballistics: true } : {}),
     actors,
     ...(shots.length ? { shots } : {}),
     ...(contacts.length ? { contacts } : {}),
+    ...(allFx.length ? { fx: allFx } : {}),
+    ...(crowdKills.length ? { crowdKills } : {}),
     ...(speech.length ? { speech } : {}),
+    ...(propOut.items.length ? { items: propOut.items } : {}),
     ...(crowds.length ? { crowds } : {}),
     todo: stage.todo,
   };
@@ -985,17 +1653,56 @@ async function compileStage(scene, idx, keepOnly = false) {
   const castFile = { rig: "d", actors: actorsCast };
   for (let round = 0; round < 3; round++) {
     const g = await camGate({ world: set.world, cast: castFile, scene: scenePlay });
-    const errs = (g.errors || []).filter((e) => /CAM_IN_WALL|CAM_BLOCKED/.test(e));
+    const errs = (g.errors || []).filter((e) => /CAM_IN_WALL|CAM_BLOCKED|CAM_CITY|SPEAKER_CUT|SPEAKER_SMALL|CAM_DOOR_FLOAT/.test(e));
     if (!errs.length) break;
     let fixed = 0;
     for (const e of errs) {
-      const m = e.match(/camera shot (\d+) .*?(?:inside|behind) ([A-Za-z0-9_]+)/);
-      if (!m) continue;
-      const sh = scenePlay.camera.shots[Number(m[1])];
-      if (!sh) continue;
-      sh.cut ||= {};
-      sh.cut.hide ||= [];
-      if (!sh.cut.hide.includes(m[2])) { sh.cut.hide.push(m[2]); fixed++; }
+      if (/CAM_DOOR_FLOAT/.test(e)) {
+        // a kept door whose wall this shot cuts: let it go with the wall (no frame floating in the room)
+        const m = e.match(/camera shot (\d+) .*?door ([A-Za-z0-9_]+) is kept/);
+        const sh = m && scenePlay.camera.shots[Number(m[1])];
+        if (sh?.cut?.keep?.includes(m[2])) {
+          sh.cut.keep = sh.cut.keep.filter((k) => k !== m[2]);
+          if (!sh.cut.keep.length) delete sh.cut.keep;
+          fixed++;
+        }
+        continue;
+      }
+      if (/CAM_IN_WALL|CAM_BLOCKED/.test(e)) {
+        const m = e.match(/camera shot (\d+) .*?(?:inside|behind) ([A-Za-z0-9_]+)/);
+        if (!m) continue;
+        const sh = scenePlay.camera.shots[Number(m[1])];
+        if (!sh) continue;
+        sh.cut ||= {};
+        if (Array.isArray(sh.cut.keep) && sh.cut.keep.includes(m[2])) {
+          sh.cut.keep = sh.cut.keep.filter((k) => k !== m[2]);
+          if (!sh.cut.keep.length) delete sh.cut.keep;
+          fixed++;
+        }
+        sh.cut.hide ||= [];
+        if (!sh.cut.hide.includes(m[2])) { sh.cut.hide.push(m[2]); fixed++; }
+      } else {
+        const m = e.match(/camera shot (\d+) /);
+        const sh = m && scenePlay.camera.shots[Number(m[1])];
+        if (!sh?.frame) continue;
+        if (sh.frame.ots) {
+          sh.frame = { two: [...sh.frame.ots], size: "full", from: 0 };
+          sh.follow = "pan";
+          fixed++;
+        } else if (/SPEAKER_/.test(e) && sh.frame.two) {
+          const sm = e.match(/"([A-Za-z0-9_]+)" speaks/);
+          const spId = sm ? sm[1] : sh.frame.two[1];
+          sh.frame = { on: spId, size: "medium", from: 0 };
+          sh.follow = "pan";
+          fixed++;
+        } else if (sh.frame.size === "close" || sh.frame.size === "medium") {
+          sh.frame = { ...sh.frame, size: "full" };
+          fixed++;
+        } else if (sh.frame.size === "full") {
+          sh.frame = { ...sh.frame, size: "wide" };
+          fixed++;
+        }
+      }
     }
     if (!fixed) break;
   }
@@ -1018,7 +1725,11 @@ async function compileStage(scene, idx, keepOnly = false) {
       const canon = siteId && /^H3-E0\d\d$/.test(String(ep.episode_id)) && !args["sets-local"];
       const file = canon ? path.join(ROOT_DIR, "channel", "atlas", "sets", siteId, `${pk}.json`) : path.join(OUT, "sets", `${siteId || "place"}__${pk}.json`);
       const stateFile = path.join(OUT, "sets", `${siteId || "place"}__${pk}.state.json`);
-      const dr = dressStage({ world: set.world, views, avoid, file, stateFile, seed: hash32(`${siteId || ep.episode_id}:${pk}`) });
+      // a building plan: one canon pool per ROOM (sets/<site>/rooms/<room>.json), shared by every place that shows it
+      const roomFile = stage.plan && siteId
+        ? (room) => (canon ? path.join(ROOT_DIR, "channel", "atlas", "sets", siteId, "rooms", `${room}.json`) : path.join(OUT, "sets", `${siteId}__room__${room}.json`))
+        : null;
+      const dr = dressStage({ world: set.world, views, avoid, file, stateFile, roomFile, seed: roomFile ? hash32(`${siteId}:rooms`) : hash32(`${siteId || ep.episode_id}:${pk}`) });
       stage.dressing = { ...dr, file: path.relative(ROOT_DIR, file).replace(/\\/g, "/") };
     }
   }
@@ -1031,8 +1742,10 @@ async function compileStage(scene, idx, keepOnly = false) {
   const stubS = stage.todo.filter((t) => t.kind === "fight").reduce((s, t) => s + (t.t1 - t.t0), 0);
   const showS = compiledShows.reduce((s, x) => s + (x.t1 - x.t0), 0);
   const crowdN = crowds.reduce((s, c) => s + (c.count || 0), 0);
-  Object.assign(stage, { duration: D, people: people.length, ...(crowdN ? { crowd: crowdN } : {}), shots: camShots.length, accent_share: r3(accentS / D), fight_s: r3(stubS), show: compiledShows.length, show_stubs: (showOut.unresolved || []).length, show_s: r3(showS), speech: speech.length, ambience: ambSpec?.id || null, music_cues: musicCues.length });
-  console.log(`  ${id}: ${D.toFixed(1)} s · ${people.length} people${crowdN ? ` (+${crowdN} crowd)` : ""} · ${camShots.length} shots (accent ${(accentS / D * 100).toFixed(0)} %) · ${speech.length} spoken · ${compiledShows.length} show(s) · fight stub ${stubS.toFixed(1)} s · ${ambSpec?.id || "no-amb"} · ${musicCues.length} cue(s) · ${stage.gaps.length} gap(s)${stage.dressing?.pool ? ` · dressing ${stage.dressing.base}+${stage.dressing.near} of ${stage.dressing.pool} (${stage.dressing.reused ? "saved set" : "new set"})` : ""}`);
+  const disInfo = set.disaster ? { day: set.disaster.day, blackout: set.disaster.blackout, decay: r2(set.disaster.decay), city: !!set.world.city } : null;
+  const anchorInfo = set.world.city ? { layout: set.world.city.layout, model: set.cityAnchor?.model || null, lot: set.cityAnchor?.lot || null, yaw: set.world.city.yaw ?? 0 } : null;
+  Object.assign(stage, { duration: D, people: people.length, ...(crowdN ? { crowd: crowdN } : {}), ...(disInfo ? { disaster: disInfo } : {}), ...(anchorInfo ? { city_anchor: anchorInfo } : {}), shots: camShots.length, accent_share: r3(accentS / D), fight_s: r3(stubS), items: propOut.items.length, show: compiledShows.length, show_stubs: (showOut.unresolved || []).length, show_s: r3(showS), speech: speech.length, ambience: ambSpec?.id || null, music_cues: musicCues.length });
+  console.log(`  ${id}: ${D.toFixed(1)} s · ${people.length} people${crowdN ? ` (+${crowdN} crowd)` : ""}${anchorInfo ? ` · city:${anchorInfo.layout}` : ""}${disInfo ? ` · day ${disInfo.day}${disInfo.blackout ? " blackout" : ""}` : ""} · ${camShots.length} shots (accent ${(accentS / D * 100).toFixed(0)} %) · ${speech.length} spoken · ${propOut.items.length} item(s) · ${compiledShows.length} show(s) · fight stub ${stubS.toFixed(1)} s · ${ambSpec?.id || "no-amb"} · ${musicCues.length} cue(s) · ${stage.gaps.length} gap(s)${stage.dressing?.pool ? ` · dressing ${stage.dressing.base}+${stage.dressing.near} of ${stage.dressing.pool} (${stage.dressing.reused ? "saved set" : "new set"})` : ""}`);
   return { stage, dir, duration: D };
 }
 function splitExpr(list, D, base) {
@@ -1074,7 +1787,17 @@ function withHands(list, day, stageHands) {
     const h = handsFor(p.id, day);
     // `% STAGE · <item> right hand` wins for that scene (the loadout check already warned when it disagrees)
     for (const x of stageHands.filter((x) => (x.who || "you") === p.id)) {
-      if (x.hand === "both") { h.R = x.item; h.L = null; h.both = true; } else h[x.hand] = x.item;
+      if (x.hand === "both") {
+        h.R = x.item; h.L = null; h.both = true;
+        if (x.variant) { h.variants = h.variants || {}; h.variants.R = x.variant; }
+        if (x.prop) { h.props = h.props || {}; h.props.R = x.prop; }
+        if (x.stance) { h.stances = h.stances || {}; h.stances.R = x.stance; }
+      } else {
+        h[x.hand] = x.item;
+        if (x.variant) { h.variants = h.variants || {}; h.variants[x.hand] = x.variant; }
+        if (x.prop) { h.props = h.props || {}; h.props[x.hand] = x.prop; }
+        if (x.stance) { h.stances = h.stances || {}; h.stances[x.hand] = x.stance; }
+      }
       if (h.holster && (h.R === h.holster || h.L === h.holster)) delete h.holster;
     }
     p.hands = h;
@@ -1284,7 +2007,7 @@ const film = stages.reduce((s, x) => s + (x.duration || 0), 0);
 const fightS = stages.reduce((s, x) => s + (x.fight_s || 0), 0);
 report.stages = stages;
 report.episodes = episodes;
-report.totals = { stages: stages.length, film_s: r3(film), fight_stub_s: r3(fightS), auto_s: r3(film - fightS), auto_share: r3((film - fightS) / film), shows_compiled: stages.reduce((s, x) => s + (x.show || 0), 0), show_stubs: stages.reduce((s, x) => s + (x.show_stubs || 0), 0), gaps: report.gaps.length };
+report.totals = { stages: stages.length, film_s: r3(film), fight_stub_s: r3(fightS), auto_s: r3(film - fightS), auto_share: r3((film - fightS) / film), shows_compiled: stages.reduce((s, x) => s + (x.show || 0), 0), show_stubs: stages.reduce((s, x) => s + (x.show_stubs || 0), 0), paced: stages.reduce((s, x) => s + (x.paces?.length || 0), 0), gaps: report.gaps.length };
 writeJson(path.join(OUT, "compile_report.json"), report);
 writeJson(path.join(OUT, "gaps.json"), report.gaps);
 const md = [
@@ -1294,6 +2017,7 @@ const md = [
   ...stages.map((s) => `| ${s.id}${s.kept ? ` (kept: ${s.kept})` : ""} | ${s.place} | ${s.duration?.toFixed(1)} | ${s.people} | ${s.shots} | ${s.kept ? "–" : `${((s.accent_share || 0) * 100).toFixed(0)} %`} | ${s.speech} | ${(s.fight_s || 0).toFixed(1)} s | ${s.kept ? "–" : s.gaps.length} |`),
   "", "## Hand work (todo)", "",
   ...stages.flatMap((s) => s.todo.map((t) => `- ${s.id} ${t.t0.toFixed(1)}–${t.t1.toFixed(1)} s · **${t.kind}**${t.done_by ? ` (done by ${t.done_by})` : ""} · ${t.kind === "fight" ? t.lines.map((l) => l.id).join(", ") : t.what}`)),
+  ...(report.totals.paced ? ["", "## Moves paced to their lines (walk → brisk → jog → sprint, or set off early)", "", ...stages.flatMap((s) => (s.paces || []).map((x) => `- ${s.id} · ${x.id} ${x.d} m · **${x.pace}**${x.preroll ? ` · set off ${x.preroll} s before its line` : ""}${x.line ? ` (${x.line})` : ""}`))] : []),
   "", "## Gaps (like Đ6 needs: make these before or while building)", "",
   ...report.gaps.map((g) => `- [${g.kind}] ${g.what}${g.first ? ` (${g.first})` : ""}`),
   "", "## What the layout reader assumed (Đ3 / Đ4 name spots, never metres — pipeline/h3/compile/layout.mjs)", "", ...ALIGN.map((a) => `- ${a}`), "",

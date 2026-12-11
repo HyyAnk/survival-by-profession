@@ -26,12 +26,41 @@
 //   - the door joint's keys (open, held, shut — the slam speeds up into the frame), unless the stage keys that door itself
 // The vehicle must stand still from t to the end of the clip (it is not checked: a stage that drives off sooner sees the
 // body pulled along with the seat).
-import { BOARD_TIMES, CLIMB_TIMES, BIKE_TIMES } from "./clips/vehicles.js";
+import { BOARD_TIMES, CLIMB_TIMES, BIKE_TIMES, HATCH_TIMES, ROOF_TIMES, TRUCK_CLIMB_TIMES } from "./clips/vehicles.js";
 import { vehicleGeo } from "./vehicle-geo.js";
 import * as THREE from "../vendor/three.module.js";
-import { vehicleFrame, vehicleLocalPoint, vehicleAt, setAutoJoint, TWO_WHEEL } from "./motion-vehicle.js";
+import { vehicleFrame, vehicleLocalPoint, vehicleAt, setAutoJoint, jointAt, TWO_WHEEL, IS_AIRCRAFT } from "./motion-vehicle.js";
 import { SEAT_OFFSET } from "./motion-carry.js";
 import { crashOf } from "./motion-bike.js";
+import { takeMoving, expandMoving } from "./motion-board-moving.js"; // (wave 6e: the dead at a car, onto / off a moving vehicle)
+import { takeWatercraftBoards, expandWatercraftBoards } from "./motion-board-water.js";
+import { takeRailBoards, expandRailBoards } from "./motion-board-rail.js";
+import { expandAircraftMoves } from "./motion-aircraft.js";
+
+function takeAircraftBoards(m, vehicles) {
+  const isAir = (vid) => { const vs = vid && vehicles.get(vid); return !!(vs && IS_AIRCRAFT(vs)); };
+  const all = [
+    ...(m.board || []).map((b, i) => ({ ...b, kind: "board", _src: "b", _i: i })),
+    ...(m.alight || []).map((b, i) => ({ ...b, kind: "alight", _src: "a", _i: i })),
+  ].sort((a, b) => a.t - b.t);
+  if (!all.length) return null;
+  let lastAir = (m.ride || []).some((r) => isAir(r?.vehicle));
+  const air = [], rmB = new Set(), rmA = new Set();
+  for (const ev of all) {
+    const airMatch = ev.vehicle ? isAir(ev.vehicle) : (ev.how === "rope_ladder" || (ev.kind === "alight" && lastAir));
+    if (airMatch) {
+      air.push(ev);
+      if (ev._src === "b") rmB.add(ev._i); else rmA.add(ev._i);
+      lastAir = ev.kind === "board";
+    } else if (ev.vehicle && !isAir(ev.vehicle)) {
+      lastAir = false;
+    }
+  }
+  if (!air.length) return null;
+  if (rmB.size) m.board = (m.board || []).filter((_, i) => !rmB.has(i));
+  if (rmA.size) m.alight = (m.alight || []).filter((_, i) => !rmA.has(i));
+  return air;
+} // watercraft pier/quay boarding & alighting
 
 // how far ahead of the pelvis the feet are, sitting on the seat's edge (clips/vehicles.js SIT_EDGE: 0.39 × the body scale)
 const LEAD = 0.405;
@@ -50,12 +79,34 @@ const worldYaw = (vs, t, yawLocal) => vehicleFrame(vs, t).at.yaw + yawLocal;
  * Expand `board` / `alight` of one actor's motion copy (mutates `m`: segs, ride, reach). `vehicles` = Map id -> spec
  * (prepareVehicles done). Returns the warnings.
  */
-export function expandBoards(m, id, vehicles, duration) {
+export function expandBoards(m, id, vehicles, duration, world = null) {
+  const airEvs = takeAircraftBoards(m, vehicles);
+  const mine = takeMoving(m); // (wave 6e)
+  const waterEvs = takeWatercraftBoards(m, vehicles);
+  const railEvs = takeRailBoards(m, vehicles);
   const events = [
     ...(m.board || []).map((b) => ({ ...b, kind: "board" })),
     ...(m.alight || []).map((b) => ({ ...b, kind: "alight" })),
   ].sort((a, b) => a.t - b.t);
-  if (!events.length) return [];
+  const doorKeys = new Map(); // vehicle spec -> { door joint -> [[t, deg, ease]] }
+  const addDoor = (vs, joint, keys) => {
+    const m2 = doorKeys.get(vs) || doorKeys.set(vs, {}).get(vs);
+    (m2[joint] = m2[joint] || []).push(...keys);
+  };
+  if (!events.length) {
+    const out = [];
+    if (airEvs) out.push(...expandAircraftMoves(m, id, vehicles, duration, airEvs, addDoor, world));
+    if (mine) out.push(...expandMoving(m, id, vehicles, duration, mine, addDoor));
+    if (waterEvs) out.push(...expandWatercraftBoards(m, id, vehicles, duration, waterEvs));
+    if (railEvs) out.push(...expandRailBoards(m, id, vehicles, duration, railEvs));
+    for (const [vs, joints] of doorKeys) {
+      for (const [joint, keys] of Object.entries(joints)) {
+        if (vs.joints && vs.joints[joint]) continue;
+        setAutoJoint(vs, joint, mergeDoorKeys(keys));
+      }
+    }
+    return out;
+  }
   const warn = [];
   // (wave 6c-2: a two-wheeler that crashes throws whoever is on it — a later alight / board of it is dropped)
   const crashT = (vid) => { const v = vehicles.get(vid), c = v && crashOf(v); return c ? c.t : null; };
@@ -73,11 +124,6 @@ export function expandBoards(m, id, vehicles, duration) {
   m.segs = [...(m.segs || [])];
   m.ride = [...(m.ride || [])];
   m.reach = [...(m.reach || [])];
-  const doorKeys = new Map(); // vehicle spec -> { door joint -> [[t, deg, ease]] }
-  const addDoor = (vs, joint, keys) => {
-    const m2 = doorKeys.get(vs) || doorKeys.set(vs, {}).get(vs);
-    (m2[joint] = m2[joint] || []).push(...keys);
-  };
   let open = null; // the board whose ride is still open
   const bikes = []; // wave 6c: the spans spent on a two-wheeler's seat (feet on the pegs / down at a stop)
   for (const ev of events) {
@@ -88,7 +134,23 @@ export function expandBoards(m, id, vehicles, duration) {
     const D = g && g.doors && g.doors["door_" + door];
     // wave 6b-2: a climb — over the tailgate into the bed (`onto: "bed"`), or up a high cab door (its sill > 0.6 m)
     // (wave 6c: a two-wheeler — mounted astride from its left, `bike_mount` / `bike_dismount`, the same plan machinery)
-    const climb = ev.kind === "board" ? (vs && TWO_WHEEL(vs) ? "bike" : ev.onto === "bed" ? "bed" : D && D.yMin * vehicleFrame(vs, ev.t).scale > 0.6 ? "cab" : null) : open && open.climb;
+    const onto = ev.onto || (
+      /^hatch/.test(ev.seat || "") ? "hatch" :
+      /^roof_/.test(ev.seat || "") ? "roof" :
+      ev.seat === "cargo" ? "cargo" :
+      /^fork/.test(ev.seat || "") ? "fork" :
+      /^(bucket|basket)/.test(ev.seat || "") ? "bucket" :
+      /^ladder/.test(ev.seat || "") ? "ladder" :
+      ev.seat === "crane_seat" ? "crane" : null
+    );
+    const seatName = ev.seat ?? (open && open.seat) ?? SEAT_OF[door] ?? "seat_driver";
+    const climb = ev.kind === "board" ? (
+      vs && TWO_WHEEL(vs) ? "bike" :
+      onto === "fork" || onto === "bucket" || onto === "ladder" || onto === "crane" || onto === "hatch" || onto === "roof" ? onto :
+      (onto === "bed" || onto === "cargo") ? (g && !g.tailgate && g.cargo ? "truck" : "bed") :
+      D && D.yMin * vehicleFrame(vs, ev.t).scale > 0.6 ? "cab" :
+      (!D && g && g.anchors[seatName] && (g.hydraulics || g.hatches || g.anchors.enter_l) ? "cab_open" : null)
+    ) : open && open.climb;
     if (climb) {
       if (ev.kind === "board" && open) warn.push(`[H3 motion] ${id}: boards again at ${ev.t}s without getting out of "${open.vehicle}" first`);
       if (ev.kind === "alight" && open && open.bike) {
@@ -198,6 +260,10 @@ export function expandBoards(m, id, vehicles, duration) {
     m.reach.push({ t0: open.wheel, t1: duration + 60, limb: "handL", target: { vehicle: open.vehicle, point: "wheel_l" }, fade: 0.3, fadeOut: 0, hand: "grip", board: true });
     m.reach.push({ t0: open.wheel, t1: duration + 60, limb: "handR", target: { vehicle: open.vehicle, point: "wheel_r" }, fade: 0.3, fadeOut: 0, hand: "grip", board: true });
   }
+  if (airEvs) warn.push(...expandAircraftMoves(m, id, vehicles, duration, airEvs, addDoor, world));
+  if (mine) warn.push(...expandMoving(m, id, vehicles, duration, mine, addDoor)); // (wave 6e)
+  if (waterEvs) warn.push(...expandWatercraftBoards(m, id, vehicles, duration, waterEvs));
+  if (railEvs) warn.push(...expandRailBoards(m, id, vehicles, duration, railEvs));
   for (const b of bikes) bikeThrown(m, id, b, vehicles.get(b.vehicle), duration);
   for (const b of bikes) bikeFeet(m, b, vehicles.get(b.vehicle), duration, addDoor);
   for (const [vs, joints] of doorKeys) {
@@ -221,6 +287,157 @@ function climbPlan(kind, vs, g, door, D, ev) {
   //  pelvis an ankle height lower — the ground keys sit that much lower, so the hand-over does not jump; and they hold
   //  until the last foot leaves the ground, `off`: a root that rises under a planted foot sinks the pelvis, then pops)
   const g0 = -0.035 / vehicleFrame(vs, ev.t).scale;
+  if (kind === "fork" || kind === "bucket" || kind === "ladder" || kind === "crane") {
+    return hydraulicClimbPlan(kind, vs, g, ev);
+  }
+  if (kind === "hatch") {
+    const H = g && g.hatch;
+    if (!H) return { error: `vehicle has no roof hatch` };
+    const goSeat = (ev.how === "drop" || ev.seat === "seat_driver") && g.anchors.seat_driver;
+    const seat = goSeat ? "seat_driver" : "hatch_top";
+    const C = HATCH_TIMES[goSeat ? "hatch_drop_in" : "hatch_in"];
+    const deck = L3("hatch_deck"), top = L3("hatch_top"), sp = L3(seat);
+    if (!deck || !top || !sp) return { error: `missing hatch geometry for "${seat}"` };
+    const relDeck = (p) => [p.x - deck.x, p.y - deck.y, p.z - deck.z];
+    const deckW = worldXZ(vs, deck, ev.t);
+    const faceHatch = Math.atan2(top.x - deck.x, top.z - deck.z);
+    const faceW = worldYaw(vs, ev.t, faceHatch);
+    const shutAfter = !!(goSeat && ev.shut !== false);
+    const jKeys = [[C.open[0], 0], [C.open[1], H.open, "out"], ...(shutAfter ? [[0.8, H.open], [0.95, 0, "in"]] : [])];
+    return {
+      clip: goSeat ? "hatch_drop_in" : "hatch_in", out: goSeat ? "hatch_climb_out" : "hatch_out", dur: C.dur, seat,
+      root: [{ u: 0, pos: deckW, yaw: faceW, ease: "inOut" }, { u: 1, pos: deckW, yaw: faceW }],
+      rootOut: [{ u: 0, pos: deckW, yaw: faceW }, { u: 1, pos: deckW, yaw: faceW }],
+      rides: [
+        { anchor: "hatch_deck", point: "root", sway: 0.25, u0: C.ride[0], u1: C.drop[1], fadeIn: C.ride[1] - C.ride[0], fadeOut: 0.08,
+          keys: [{ u: C.ride[0], pos: [0, 0, 0], yaw: faceHatch }, { u: C.drop[0], pos: relDeck(top), yaw: faceHatch }, { u: C.drop[1], pos: relDeck(top), yaw: 0 }] },
+        { anchor: seat, point: "pelvis", layer: 1, offset: goSeat ? SEAT_OFFSET : [0, 0, 0], sway: 0.45,
+          u0: C.seat[0], fadeIn: C.seat[1] - C.seat[0], fadeOut: 0, persistent: true,
+          keys: [{ u: C.seat[0], pos: [0, 0.18, 0], yaw: 0 }, { u: C.seat[1], pos: [0, 0, 0], yaw: 0 }] },
+      ],
+      reaches: [
+        { limb: "handL", point: "hatch_handle", u0: C.handle[0], u1: C.handle[1], f: 0.05 },
+        { limb: "handL", point: "hatch_rim_l", u0: C.rim[0], u1: C.rim[1], f: 0.05 },
+        { limb: "handR", point: "hatch_rim_r", u0: C.rim[0], u1: C.rim[1], f: 0.05 },
+      ],
+      joints: [{ name: H.name, keys: jKeys }],
+      then: ev.then || (goSeat ? "sit_drive" : "hatch_gunner"),
+    };
+  }
+  if (kind === "roof") {
+    const R = g && g.roof, top = L3("roof_top"), edge = L3("roof_edge"), step = L3("roof_step"), brd = L3("roof_board");
+    if (!R || !top || !edge || !brd) return { error: `vehicle has no climbable roof` };
+    const C = ROOF_TIMES.roof_climb;
+    const rel = (x, y, z) => [x - top.x, y - top.y, z - top.z];
+    const spot = ev.spot || [0, 0];
+    const brdW = worldXZ(vs, brd, ev.t);
+    const stepPos = step ? rel(step.x, step.y, step.z) : rel(0, R.stepY, R.zBackEdge + 0.14);
+    return {
+      clip: "roof_climb", out: "roof_climb_out", dur: C.dur, seat: "roof_top",
+      root: [{ u: 0 }, { u: 0.08, yaw: yawF, ease: "inOut" }, { u: C.step[0], pos: brdW, yaw: yawF }],
+      rootOut: [{ u: 0, pos: brdW, yaw: yawF }, { u: 1, pos: brdW, yaw: yawF }],
+      rides: [{
+        anchor: "roof_top", point: "root", sway: 0.65,
+        keys: [
+          { u: C.ride[0], pos: rel(brd.x, g0, brd.z), yaw: 0 },
+          { u: C.off, pos: rel(brd.x, g0, brd.z), yaw: 0 },
+          { u: C.tread, pos: stepPos, yaw: 0 },
+          { u: C.hop, pos: rel(0, (stepPos[1] + top.y + R.y) * 0.5, (brd.z + edge.z) * 0.5), yaw: 0 },
+          { u: C.kneel, pos: rel(0, R.y, edge.z + 0.06), yaw: 0 },
+          { u: C.up, pos: [spot[0], 0, spot[1] - 0.2], yaw: 0 },
+          { u: C.stand, pos: [spot[0], 0, spot[1]], yaw: 0 },
+        ],
+        u0: C.ride[0], fadeIn: C.ride[1] - C.ride[0], fadeOut: 0, persistent: true,
+      }],
+      reaches: [
+        { limb: "handL", point: "roof_grab_l", u0: C.grab[0], u1: C.grab[1], f: 0.06 },
+        { limb: "handR", point: "roof_grab_r", u0: C.grab[0], u1: C.grab[1], f: 0.06 },
+      ],
+      joints: [], holds: [],
+      then: ev.then || (ev.crouch ? "roof_crouch" : "roof_stand"),
+    };
+  }
+  if (kind === "truck") {
+    const CG = g && g.cargo;
+    if (!CG) return { error: `vehicle has no cargo bed` };
+    const C = TRUCK_CLIMB_TIMES.truck_climb, anchor = CG.anchor, cg = L3(anchor), cb = L3("cargo_board"), step = L3("cargo_step");
+    if (!cg || !cb) return { error: `missing cargo bed anchors` };
+    const defaultZ = CG.rack ? Math.max(CG.zMin - cg.z + 0.45, Math.min(CG.zMax - cg.z - 0.35, CG.rack.z - 0.55 - cg.z)) : 0;
+    const spot = ev.spot || [0, defaultZ];
+    const rel = (x, y, z) => [x - cg.x, y - cg.y, z - cg.z];
+    const cbW = worldXZ(vs, cb, ev.t);
+    const stepPos = step ? rel(step.x, step.y, step.z) : rel(0, CG.stepY, CG.zBack + 0.08);
+    const joints = CG.openJoint && CG.openMax ? [{ name: CG.openJoint, keys: [[C.open[0], 0], [C.open[1], CG.openMax, "in"]] }] : [];
+    const gripY = CG.rack ? Math.min(CG.rack.y - cg.y, 1.45) : Math.min(CG.railY - cg.y, 1.35);
+    const holds = ev.hold === false ? [] : CG.rack ? [
+      { limb: "handL", point: `${anchor}+0.28,${gripY.toFixed(3)},${(CG.rack.z - 0.04 - cg.z).toFixed(3)}` },
+      { limb: "handR", point: `${anchor}+-0.28,${gripY.toFixed(3)},${(CG.rack.z - 0.04 - cg.z).toFixed(3)}` },
+    ] : (CG.railY - CG.yFloor >= 0.65 && CG.railY - CG.yFloor <= 1.45) ? [
+      { limb: "handL", point: `${anchor}+${CG.halfW.toFixed(3)},${gripY.toFixed(3)},${(spot[1] + 0.15).toFixed(3)}` },
+      { limb: "handR", point: `${anchor}+-${CG.halfW.toFixed(3)},${gripY.toFixed(3)},${(spot[1] + 0.15).toFixed(3)}` },
+    ] : [];
+    const lipZ = CG.zMin + 0.15;
+    return {
+      clip: "truck_climb", out: "truck_climb_out", dur: C.dur, seat: anchor,
+      root: [{ u: 0 }, { u: 0.08, yaw: yawF, ease: "inOut" }, { u: 0.2, pos: cbW, yaw: yawF }],
+      rootOut: [{ u: 0, pos: cbW, yaw: yawF }, { u: 1, pos: cbW, yaw: yawF }],
+      rides: [{
+        anchor, point: "root", sway: 0.9,
+        keys: [
+          { u: C.ride[0], pos: rel(cb.x, g0, cb.z), yaw: 0 },
+          { u: C.off, pos: rel(cb.x, g0, cb.z), yaw: 0 },
+          { u: C.step, pos: stepPos, yaw: 0 },
+          { u: C.hop, pos: rel(0, CG.yFloor * 0.88, (stepPos[2] + cg.z + lipZ) * 0.5), yaw: 0 },
+          { u: C.kneel, pos: rel(0, CG.yFloor, lipZ), yaw: 0 },
+          { u: C.up, pos: [0, 0, lipZ + 0.35 - cg.z], yaw: 0 },
+          { u: C.spot, pos: [spot[0], 0, spot[1]], yaw: 0 },
+        ],
+        u0: C.ride[0], fadeIn: C.ride[1] - C.ride[0], fadeOut: 0, persistent: true,
+      }],
+      reaches: [
+        { limb: "handL", point: `${anchor}+0.28,0.04,${(lipZ + 0.08 - cg.z).toFixed(3)}`, u0: C.hands[0], u1: C.hands[1], f: 0.05 },
+        { limb: "handR", point: `${anchor}+-0.28,0.04,${(lipZ + 0.08 - cg.z).toFixed(3)}`, u0: C.hands[0], u1: C.hands[1], f: 0.05 },
+      ],
+      joints,
+      then: ev.then || "stand_ride",
+      holds: holds.map((h) => ({ ...h, u: C.hold })),
+    };
+  }
+  if (kind === "cab_open") {
+    const C = CLIMB_TIMES.cab_open_in;
+    const rightSide = ev.side === "right" || ev.door === "fr";
+    const sfx = rightSide ? "_r" : "";
+    const seat = ev.seat ?? (rightSide ? "seat_front" : "seat_driver"), sp = L3(seat);
+    if (!sp) return { error: `vehicle has no "${seat}"` };
+    const entL = L3("cab_enter" + sfx), stepL = L3("cab_step" + sfx);
+    const sg = entL ? (Math.sign(entL.x - sp.x) || 1) : (rightSide ? -1 : 1);
+    const rel = (x, y, z) => [x - sp.x, y - sp.y, z - sp.z];
+    const entW = worldXZ(vs, entL, ev.t);
+    const yIn = (-sg * Math.PI) / 2, inYaw = worldYaw(vs, ev.t, yIn);
+    const isDriver = seat === "seat_driver" && !!(g.wheel || g.hydraulics?.wheelFallback);
+    const floorX = sp.x + sg * 0.18, floorY = stepL ? Math.max(stepL.y, sp.y - 0.42) : Math.max(0.4, sp.y - 0.42);
+    const L = sg > 0 ? "handL" : "handR", R = sg > 0 ? "handR" : "handL";
+    return {
+      clip: sg > 0 ? "cab_open_in" : "cab_open_in_m", out: sg > 0 ? "cab_open_out" : "cab_open_out_m", dur: C.dur,
+      root: [{ u: 0 }, { u: 0.08, yaw: inYaw, ease: "inOut" }, { u: C.step[1], pos: entW, yaw: inYaw, ease: "inOut" }],
+      rootOut: [{ u: 0, pos: entW, yaw: inYaw }, { u: 1, pos: entW, yaw: inYaw }],
+      rides: [
+        { anchor: seat, point: "root", keys: [
+          { u: C.ride[0], pos: rel(entL.x, g0, entL.z), yaw: yIn }, { u: C.off, pos: rel(entL.x, g0, entL.z), yaw: yIn },
+          { u: C.tread, pos: rel(stepL.x, stepL.y, stepL.z), yaw: yIn }, { u: C.floor, pos: rel(floorX, floorY, sp.z), yaw: yIn },
+        ], u0: C.ride[0], u1: C.sit[1], fadeIn: C.ride[1] - C.ride[0], fadeOut: 0 },
+        { anchor: seat, point: "pelvis", layer: 1, offset: SEAT_OFFSET, keys: [
+          { u: C.sit[0], pos: [sg * 0.2, 0.04, 0.05], yaw: yIn * 0.7 }, { u: C.sit[1], pos: [0, 0, 0], yaw: 0 },
+        ], u0: C.sit[0], fadeIn: C.sit[1] - C.sit[0], fadeOut: 0, persistent: true },
+      ],
+      reaches: [
+        { limb: L, point: "cab_grab" + sfx, u0: C.grab[0], u1: C.grab[1], f: 0.06 },
+        { limb: R, point: "cab_grab2" + sfx, u0: C.grab2[0], u1: C.grab2[1], f: 0.06 },
+        { limb: sg > 0 ? "footR" : "footL", point: "cab_step" + sfx, u0: C.tread0, u1: C.tread1, f: 0.06 },
+      ],
+      joints: [], then: ev.then || (isDriver ? "sit_drive" : "sit_ride"), wheel: !!(ev.wheel ?? isDriver), seat,
+    };
+  }
   if (kind === "bike") {
     // astride a two-wheeler, from its left: the hands on the grips (a pillion: round the rider's waist, `hold: <actor>`),
     // the stand folded as it is pulled upright, the right leg swung over (the root goes across to under the seat), the
@@ -365,7 +582,7 @@ function climbEvent({ m, id, ev, vid, vs, g, door, D, kind, open, duration, addD
   // the rides (forward: as planned; backwards: each transient ride mirrored, the persistent one — still open from the
   // board — ends where the forward one began, its path played back)
   for (const r of P.rides) {
-    const keys = r.keys.map((k) => ({ t: at(U(k.u)), pos: k.pos, yaw: k.yaw, lead: 0 })).sort((a, b) => a.t - b.t);
+    const keys = r.keys.map((k) => ({ t: at(U(k.u)), pos: k.pos, yaw: k.yaw, ...(k.rot ? { rot: k.rot } : {}), lead: 0 })).sort((a, b) => a.t - b.t);
     if (back && r.persistent) {
       const o = open.rides && open.rides.find((x) => x.point === r.point);
       if (!o) continue;
@@ -375,7 +592,13 @@ function climbEvent({ m, id, ev, vid, vs, g, door, D, kind, open, duration, addD
       continue;
     }
     const t0 = back ? at(1 - (r.u1 ?? 1)) : at(r.u0), t1 = r.persistent ? duration + 60 : back ? at(1 - r.u0) : at(r.u1);
-    const e = { t0, t1, vehicle: vid, seat: r.anchor, point: r.point, path: keys, fade: (back ? r.fadeOut : r.fadeIn) * dur, fadeOut: (back ? r.fadeIn : r.fadeOut) * dur, sway: ev.sway ?? 1, board: true, layer: r.layer ?? 0 };
+    const e = {
+      t0, t1, vehicle: vid, seat: r.anchor, point: r.point, path: keys,
+      fade: (back ? r.fadeOut : r.fadeIn) * dur, fadeOut: (back ? r.fadeIn : r.fadeOut) * dur,
+      sway: ev.sway ?? 1, board: true, layer: r.layer ?? 0,
+      ...(r.worldUp != null ? { worldUp: r.worldUp } : {}),
+      ...(r.noFloor != null ? { noFloor: r.noFloor } : {}),
+    };
     if (r.point === "root") e.offset = [0, 0, 0];
     if (r.offset) e.offset = r.offset;
     if (r.sway != null) e.sway = r.sway;
@@ -404,6 +627,146 @@ function climbEvent({ m, id, ev, vid, vs, g, door, D, kind, open, duration, addD
   }
   for (const h of open.holds || []) { h.t1 = ev.t + 0.08 * dur; h.fadeOut = 0.08 * dur; }
   return null;
+}
+
+/** Boarding/climbing plans for hydraulic vehicle platforms: forklift, line_truck bucket, fire_engine aerial ladder, mobile_crane cab. */
+function hydraulicClimbPlan(kind, vs, g, ev) {
+  const H = g && g.hydraulics;
+  if (!H) return { error: `vehicle has no hydraulic platform geometry` };
+  const sc = vehicleFrame(vs, ev.t).scale || 1;
+  const g0 = -0.035 / sc;
+  const L3 = (n) => vehicleLocalPoint(vs, n, ev.t);
+  const yawF = worldYaw(vs, ev.t, 0);
+
+  if (kind === "fork") {
+    if (H.kind !== "forklift") return { error: `not a forklift` };
+    const ap = L3("fork_approach"), fs = L3("fork_stand");
+    if (!ap || !fs) return { error: `missing forklift anchors` };
+    const facing = ev.yaw ?? Math.PI; // Math.PI = face backrest
+    const dur = ev.dur ?? 1.1;
+    const apW = worldXZ(vs, ap, ev.t), fsW = worldXZ(vs, fs, ev.t);
+    const faceBack = worldYaw(vs, ev.t, facing);
+    const holdL = Math.cos(facing) < 0 ? "fork_grab_r" : "fork_grab_l";
+    const holdR = Math.cos(facing) < 0 ? "fork_grab_l" : "fork_grab_r";
+    const holds = ev.hold === false ? [] : [
+      { limb: "handL", point: holdL, u: 0.65 },
+      { limb: "handR", point: holdR, u: 0.65 },
+    ];
+    return {
+      clip: "walk", out: "walk", dur, seat: "fork_stand",
+      root: [{ u: 0, pos: apW }, { u: 0.35, pos: fsW, yaw: faceBack, ease: "inOut" }, { u: 1, pos: fsW, yaw: faceBack }],
+      rootOut: [{ u: 0, pos: fsW, yaw: faceBack }, { u: 0.65, pos: apW, yaw: yawF, ease: "inOut" }, { u: 1, pos: apW, yaw: yawF }],
+      rides: [{
+        anchor: "fork_stand", point: "root", worldUp: true, sway: 0.25,
+        keys: [
+          { u: 0.25, pos: [0, g0, ap.z - fs.z], yaw: facing },
+          { u: 0.55, pos: [0, 0.04, (ap.z - fs.z) * 0.3], yaw: facing },
+          { u: 0.85, pos: [0, 0, 0], yaw: facing },
+        ],
+        u0: 0.25, fadeIn: 0.25, fadeOut: 0, persistent: true,
+      }],
+      reaches: [], joints: [], holds, then: ev.then || "idle_alert",
+    };
+  }
+
+  if (kind === "bucket") {
+    if (H.kind !== "line_truck") return { error: `not a line_truck / bucket truck` };
+    const ent = L3("bucket_enter"), st = L3("bucket_stand");
+    if (!ent || !st) return { error: `missing bucket anchors` };
+    const facing = ev.yaw ?? 0;
+    const dur = ev.dur ?? 1.5;
+    const entW = worldXZ(vs, ent, ev.t), stW = worldXZ(vs, st, ev.t);
+    const faceW = worldYaw(vs, ev.t, facing);
+    const rimHolds = ev.hold === false ? [] : ev.hold === "controls"
+      ? [{ limb: "handL", point: "bucket_rim_f+0.18,0,0", u: 0.7 }, { limb: "handR", point: "bucket_controls", u: 0.7 }]
+      : [{ limb: "handL", point: "bucket_rim_f+0.18,0,0", u: 0.7 }, { limb: "handR", point: "bucket_rim_f+-0.18,0,0", u: 0.7 }];
+    return {
+      clip: "cab_climb_in", out: "cab_climb_out", dur, seat: "bucket_stand",
+      root: [{ u: 0, pos: entW, yaw: yawF }, { u: 0.5, pos: stW, yaw: faceW, ease: "inOut" }, { u: 1, pos: stW, yaw: faceW }],
+      rootOut: [{ u: 0, pos: stW, yaw: faceW }, { u: 0.5, pos: entW, yaw: yawF, ease: "inOut" }, { u: 1, pos: entW, yaw: yawF }],
+      rides: [{
+        anchor: "bucket_stand", point: "root", worldUp: true, sway: 0.2,
+        keys: [
+          { u: 0.2, pos: [0, ent.y - st.y + g0, ent.z - st.z], yaw: facing },
+          { u: 0.55, pos: [0, 0.35, (ent.z - st.z) * 0.45], yaw: facing },
+          { u: 0.9, pos: [0, 0, 0], yaw: facing },
+        ],
+        u0: 0.2, fadeIn: 0.2, fadeOut: 0, persistent: true,
+      }],
+      reaches: [], joints: [], holds: rimHolds, then: ev.then || "idle_alert",
+    };
+  }
+
+  if (kind === "ladder") {
+    if (H.kind !== "fire_engine") return { error: `not a fire_engine` };
+    const base = L3("ladder_base"), topP = L3("ladder_top_stand");
+    if (!base || !topP) return { error: `missing ladder anchors` };
+    const ladDeg = Math.max(12, Math.abs(jointAt(vs, "ladder", ev.t)));
+    const ladRad = (ladDeg * Math.PI) / 180;
+    const ladLen = Math.max(3.0, H.zTip - H.zBack);
+    const dur = ev.dur ?? Math.max(2.8, Math.min(6.2, ladLen / 1.45));
+    const lean = Math.max(0.18, Math.min(0.55, ((68 - ladDeg) * 0.45 * Math.PI) / 180));
+    // How far ahead along normalized u the climber's shoulder-height rail grab sits
+    const handDu = Math.min(0.32, (1.28 * Math.cos(lean) / Math.max(0.35, Math.sin(ladRad))) / ladLen);
+    const relTop = (p) => [p.x - topP.x, p.y - topP.y, p.z - topP.z];
+    const baseW = worldXZ(vs, base, ev.t), r0 = L3("ladder_rung@0");
+    const keys = [{ u: 0.12, pos: relTop(new THREE.Vector3(base.x, g0, base.z)), yaw: 0, rot: [0, 0, 0] }];
+    const steps = 6;
+    for (let k = 0; k <= steps; k++) {
+      const f = k / steps;
+      const u = 0.22 + f * (0.88 - 0.22);
+      const rp = L3(`ladder_rung@${f.toFixed(3)}`) || r0;
+      keys.push({ u, pos: relTop(rp), yaw: 0, rot: [lean, 0, 0] });
+    }
+    const topYaw = ev.yaw ?? 0;
+    keys.push({ u: 0.96, pos: [0, 0, 0], yaw: topYaw, rot: [0, 0, 0] });
+    // Climbing hand holds advancing smoothly up both tilted ladder rails during the climb window
+    const reaches = [];
+    const gripSlices = 5;
+    for (let k = 0; k < gripSlices; k++) {
+      const f0 = k / gripSlices, f1 = (k + 1) / gripSlices;
+      const fm = Math.min(1, (f0 + f1) * 0.5 + handDu);
+      const u0 = 0.18 + f0 * 0.72, u1 = 0.18 + f1 * 0.72;
+      reaches.push(
+        { limb: "handL", point: `ladder_rail_l@${fm.toFixed(3)}`, u0, u1, f: 0.05 },
+        { limb: "handR", point: `ladder_rail_r@${fm.toFixed(3)}`, u0, u1, f: 0.05 },
+      );
+    }
+    const topW = worldXZ(vs, topP, ev.t);
+    const outYaw = worldYaw(vs, ev.t, topYaw);
+    return {
+      clip: "climb_ladder", out: "climb_ladder_down", dur, seat: "ladder_top_stand",
+      root: [{ u: 0, pos: baseW, yaw: yawF }, { u: 0.16, pos: baseW, yaw: yawF }, { u: 0.96, pos: topW, yaw: outYaw }],
+      rootOut: [{ u: 0, pos: topW, yaw: outYaw }, { u: 0.86, pos: baseW, yaw: yawF }, { u: 1, pos: baseW, yaw: yawF }],
+      rides: [{
+        anchor: "ladder_top_stand", point: "root", worldUp: true, noFloor: false, sway: 0.15,
+        keys, u0: 0.12, fadeIn: 0.10, fadeOut: 0.10, persistent: true,
+      }],
+      reaches, joints: [], holds: [], then: ev.then || "idle_alert",
+    };
+  }
+
+  // mobile_crane slew-mounted operator cab
+  if (H.kind !== "mobile_crane") return { error: `not a mobile_crane` };
+  const C = CLIMB_TIMES.cab_climb_in;
+  const ent = L3("crane_enter"), seatP = L3("crane_seat");
+  if (!ent || !seatP) return { error: `missing crane_seat / crane_enter` };
+  const entW = worldXZ(vs, ent, ev.t);
+  const inYaw = worldYaw(vs, ev.t, -Math.PI / 2);
+  return {
+    clip: "cab_climb_in", out: "cab_climb_out", dur: C.dur, seat: "crane_seat",
+    root: [{ u: 0, pos: entW, yaw: inYaw }, { u: 1, pos: entW, yaw: inYaw }],
+    rootOut: [{ u: 0, pos: entW, yaw: inYaw }, { u: 1, pos: entW, yaw: yawF }],
+    rides: [{
+      anchor: "crane_seat", point: "pelvis", sway: 0.4,
+      keys: [
+        { u: C.ride[0], pos: [ent.x - seatP.x, g0 - seatP.y + 0.9, ent.z - seatP.z], yaw: -Math.PI / 2 },
+        { u: C.sit[1], pos: [0, 0.03, -0.10], yaw: 0 },
+      ],
+      u0: C.ride[0], fadeIn: C.ride[1] - C.ride[0], fadeOut: 0, persistent: true,
+    }],
+    reaches: [], joints: [], holds: [], then: ev.then || "sit_drive",
+  };
 }
 
 /** Several actors' keys on one door, time-sorted (a door already open stays open: the later key wins its own time). */

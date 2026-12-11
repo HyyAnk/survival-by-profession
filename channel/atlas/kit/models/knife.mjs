@@ -45,6 +45,7 @@ export function build(k, p) {
   const trimMat = worn ? 'metal_dark' : 'brass';
 
   k.grip('grip_r', [0, 0, 0], [0, 0, 1], [1, 0, 0]);
+  k.point('mount_belt', [0, 0, 0.06], [0, 0, 1], { up: [-1, 0, 0] });
 
   const ctx = { seg, worn, gripMat, bladeMat, metalMat, trimMat, sheathMat };
   ({ combat, kitchen, cleaver, machete, bread })[p.variant]?.(k, p, ctx);

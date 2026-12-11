@@ -142,6 +142,8 @@ function buildCrossbow(k, p, c) {
   k.grip('grip_r', [0, 0, 0], [0, RAKE_Y, RAKE_Z], [0, RAKE_Z, -RAKE_Y]);
   // Support hand grip_l under the forend
   k.grip('grip_l', [0, 0.008, 0.240], [0, 0, 1], [0, 1, 0]);
+  k.point('mount_back', [0, 0.03, 0.16], [0, 0, 1], { up: [0, 1, 0] });
+  k.point('mount_chest', [0, 0.03, 0.16], [0, 0, 1], { up: [0, -1, 0] });
 
   // Pistol grip (raked 18 deg) - LOD2
   k.limb([0, -0.054, -0.017], [0, 0.030, 0.010], 0.0145, c.gripMat, { lod: 2, seg: Math.min(seg, 8), rEnd: 0.0165, caps: false });
@@ -272,6 +274,7 @@ function buildCompound(k, p, c) {
 
   // Origin grip_r: bow hand on vertical riser grip (palm pushes forward +Z)
   k.grip('grip_r', [0, 0, 0], [0, 1, 0], [0, 0, -1]);
+  k.point('mount_back', [0, 0, -0.02], [0, 1, 0], { up: [-1, 0, 0] });
 
   // Ergonomic riser grip (LOD2)
   k.limb([0, -0.056, 0.0], [0, 0.056, 0.0], 0.0155, c.gripMat, { lod: 2, seg: Math.min(seg, 8), rEnd: 0.015, caps: false });
@@ -369,6 +372,7 @@ function buildLongbow(k, p, c) {
 
   // Origin grip_r: bow hand around wooden stave handle
   k.grip('grip_r', [0, 0, 0], [0, 1, 0], [0, 0, -1]);
+  k.point('mount_back', [0, 0, -0.02], [0, 1, 0], { up: [-1, 0, 0] });
 
   // Leather grip wrap (LOD2)
   k.limb([0, -0.075, 0.002], [0, 0.075, 0.002], 0.0155, c.leatherMat, { lod: 2, seg: Math.min(seg, 8), caps: false });
@@ -454,4 +458,5 @@ function buildArrow(k, _p, c) {
   });
   k.point('nock', [0, 0, zNock], [0, 0, 1]);
   k.point('tip', [0, 0, zTip], [0, 0, 1]);
+  k.point('mount_back', [0, 0, 0.25], [0, 0, 1], { up: [0, 1, 0] });
 }

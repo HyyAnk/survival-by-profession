@@ -93,6 +93,20 @@ const H3_PLAN_CLASS = [
   ["break", /board-snap|wood-splinter|plank-snap/, /(?!)/],
   ["douse", /douse|smother|blanket-drop|stomp-embers|dirt-throw/, /(?!)/],
   ["bang", /(^|-)bang-(near|in|far)|grenade-boom/, /(?!)/],
+  ["mound_groan", /pile-crowd-lean|zombie-groan-crowd|crowd-groan-banks|zombie-crowd-moan/, /(?!)/],
+  ["mound_top", /zombie-crowd-close-snarl|zombie-snarl-lunge/, /(?!)/],
+  ["boat_wash", /water-surface-burst|water-splash-big|water-splash-wade|water-main-gush/, /(?!)/],
+  ["boat_motor", /small-engine-start|engine-start/, /(?!)/],
+  ["boat_moor", /rope-creak|rope-slap/, /(?!)/],
+  ["heli_rotor", /helicopter-|heli-landing-close|heli-crash-slam/, /(?!)/],
+  ["heli_door", /helicopter-door-slide/, /(?!)/],
+  ["rope_ladder", /rope-ladder-climb|rope-ladder-knock/, /(?!)/],
+  ["plane_engine", /small-plane-|jet-engine-|jet-takeoff-|jet-taxi-|jet-pass-|jet-rolling-|jet-reverse-|apu-wind/, /(?!)/],
+  ["plane_touchdown", /plane-touchdown|jet-touchdown-squeal|fol-jet-touchdown/, /(?!)/],
+  ["plane_gear", /fol-jet-gear/, /(?!)/],
+  ["plane_slide", /slide-inflate-bang|fol-slide-release|fol-bd-slide/, /(?!)/],
+  ["plane_stairs", /jet-bridge-steps|pa-chime|fol-pa-chime/, /(?!)/],
+  ["engine", /engine-start|suv-engine-roar|truck-engine-start|van-engine-rev|car-engine-tired/, /(?!)/],
 ];
 const H3_WIN = {
   collapse: [-0.5, 1.5],
@@ -107,6 +121,20 @@ const H3_WIN = {
   break: [-0.3, 0.5],
   douse: [-0.4, 0.8],
   bang: [-0.3, 0.7],
+  mound_groan: [-0.8, 2.2],
+  mound_top: [-0.6, 1.6],
+  boat_wash: [-0.3, 0.9],
+  boat_motor: [-0.5, 1.8],
+  boat_moor: [-0.4, 0.9],
+  heli_rotor: [-1.0, 4.0],
+  heli_door: [-0.3, 0.9],
+  rope_ladder: [-0.3, 0.8],
+  plane_engine: [-1.2, 4.5],
+  plane_touchdown: [-0.4, 1.6],
+  plane_gear: [-0.3, 1.2],
+  plane_slide: [-0.4, 1.8],
+  plane_stairs: [-0.3, 1.0],
+  engine: [-0.8, 3.5],
 };
 
 function suppressByPlannedSfx(cues, sfx = [], duration = Infinity, beds = []) {
@@ -351,8 +379,8 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
 
   const THREE = await import(pathToFileURL(path.join(ROOT, "channel", "h3", "vendor", "three.module.js")).href);
   await imp("clips/index.js");
+  const { prepareVehicles, vehicleGeo } = await imp("vehicle-geo.js");
   if ((scene.vehicles || []).some((v) => v?.model)) {
-    const { prepareVehicles } = await imp("vehicle-geo.js");
     await prepareVehicles(scene, pathToFileURL(path.join(ROOT, "channel", "atlas", "kit")).href + "/");
   }
   const { compileSceneTracks, rootAt, trackEvents, freezeTimes } = await imp("motion-track.js");
@@ -361,8 +389,17 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
   const { expandFx } = await imp("fx-expand.js");
   const { collectWaterSources } = await imp("fx-water.js");
   const kitCam = await imp("camera-kit.js");
-  const { vehicleAt, vehicleBox, vehicleShoves } = await imp("motion-vehicle.js");
+  const { vehicleAt, vehicleBox, vehicleShoves, IS_WATERCRAFT, IS_AIRCRAFT, IS_FIXED_WING, IS_RAIL, rotorRpmAt, fixedWingEvents, gearAt, attachWatercraftEnv, resolveMooring, attachVehicleHydraulics, jointAt, hoistDropAt } = await imp("motion-vehicle.js");
+  const { railDoorEvents } = await imp("rail.js");
+  const { attachAircraftEnv } = await imp("motion-aircraft.js");
   const { stuntDust } = await imp("bike-decor.js");
+  const { watercraftSpray } = await imp("watercraft-fx.js");
+  if ((scene.vehicles || []).length) attachVehicleHydraulics(scene.vehicles, scene.fx);
+  if ((scene.vehicles || []).some((v) => IS_WATERCRAFT(v) || IS_AIRCRAFT(v))) {
+    await prepareVehicles(scene, pathToFileURL(path.join(ROOT, "channel", "atlas", "kit")).href + "/");
+    attachWatercraftEnv(scene, world);
+    attachAircraftEnv(scene, world);
+  }
 
   let skyAt = null;
   if (world.sky) {
@@ -461,6 +498,7 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
     crowdSim = compileCrowds({
       sceneSpec: scene,
       world,
+      cast,
       actorPosFn: actorPosAt,
       rootOf: actorPosAt,
     });
@@ -486,6 +524,7 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
     duration,
   });
 
+  const vehiclesById = new Map((scene.vehicles || []).map((v) => [v.id, v]));
   const camShots = scene.camera?.shots || [];
   const defaultFov = scene.camera?.fov ?? 52;
   let lastValidCam = { pos: [0, 2.2, 6], look: [0, 1.0, 0], fov: defaultFov };
@@ -495,7 +534,7 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
     for (const cs of camShots) {
       if (t >= cs.t0 && t < cs.t1) { active = cs; break; }
     }
-    const c = kitCam.cameraAt(active, t, actorPosAt, defaultFov);
+    const c = kitCam.cameraAt(active, t, actorPosAt, defaultFov, vehiclesById);
     if (c) { lastValidCam = c; return c; }
     return lastValidCam;
   }
@@ -707,6 +746,10 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
       for (let t0 = ev.t, n = 0; t0 < end - 0.2 && n < 16; t0 += 2.4, n++) {
         addCue("sprinkler", "sprinkler-burst", t0, 0.68, "sprinkler spray", `spr${t0.toFixed(1)}`, spatialForPoint(p, t0));
       }
+    } else if (ev.kind === "tank_fire") {
+      addCue("gun", "tank-main-gun-fire", ev.t, clamp(0.95 * (ev.power ?? 1), 0.85, 1.15), "tank 120mm cannon fires", `tkf${ev.t.toFixed(2)}`, sp);
+    } else if (ev.kind === "apc_fire") {
+      addCue("gun", "turret-burst", ev.t, clamp(0.82 * (ev.power ?? 1), 0.72, 0.96), "apc 30mm autocannon fires", `apf${ev.t.toFixed(2)}`, sp);
     } else if (ev.kind === "douse") {
       if (ev.with === "water") addCue("splash", "splash-body", ev.t + 0.15, 0.82, "douse with water", `dw${ev.t}`, sp);
       else if (ev.with === "dirt") addCue("douse", "dirt-throw", ev.t + 0.18, 0.65, "douse with dirt", `dd${ev.t}`, sp);
@@ -879,13 +922,15 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
         addCue("gun", "gun-dry", t, 0.7 * sp.k, `${id} dry fire`, `${id}df`, sp);
       } else if (ev.name === "mag_in" || ev.name === "mag_tap" || ev.name === "pump_back" || ev.name === "pump_fwd" || ev.name === "shell_in" || ev.name === "xbow_latch") {
         if (sp.vis) addCue("gun", ["lk-turn", "rs-cuff-click", "rifle-bolt-click"], t, 0.45 * sp.k, `${id} ${ev.name}`, `${id}rl`, sp);
-      } else if (ev.name === "door_open" || ev.name === "door_shut" || ev.name === "door_slam" || ev.name === "tailgate_down") {
-        const isVeh = /car_|cab_|pillion|tailgate/.test(ev.clip || "") || ev.name === "tailgate_down";
-        if (ev.name === "tailgate_down") addCue("board", "bd-tailgate", t, 0.68 * sp.k, `${id} tailgate`, `${id}tg`, sp);
+      } else if (ev.name === "door_open" || ev.name === "door_shut" || ev.name === "door_slam" || ev.name === "tailgate_down" || ev.name === "hatch_open") {
+        const isVeh = /car_|cab_|pillion|tailgate|hatch_|truck_/.test(ev.clip || "") || ev.name === "tailgate_down" || ev.name === "hatch_open";
+        if (ev.name === "tailgate_down") addCue("board", "bd-tailgate", t, 0.68 * sp.k, `${id} tailgate/ramp`, `${id}tg`, sp);
+        else if (ev.name === "hatch_open") addCue("board", "bd-car-open", t, 0.72 * sp.k, `${id} opens roof hatch`, `${id}ht`, sp);
         else if (isVeh) addCue("board", ev.name === "door_open" ? "bd-car-open" : ev.name === "door_slam" ? "bd-car-slam" : "bd-car-close", t, 0.68 * sp.k, `${id} vehicle ${ev.name}`, `${id}vd`, sp);
         else addCue("door", ev.name === "door_open" ? "door-open" : ev.name === "door_slam" ? "door-slam" : "door-close", t, (ev.name === "door_slam" ? 0.85 : 0.65) * sp.k, `${id} ${ev.name}`, `${id}dr`, sp);
       } else if (ev.name === "rung_L" || ev.name === "rung_R") {
-        if (sp.vis) addCue("climb", "climb-metal", t, 0.55 * sp.k, `${id} ladder rung`, `${id}rg`, sp);
+        const isRope = /rope|heli_ladder/.test(ev.clip || "");
+        if (sp.vis) addCue(isRope ? "rope_ladder" : "climb", isRope ? "rope-ladder-climb" : "climb-metal", t, 0.55 * sp.k, `${id} ${isRope ? "rope ladder" : "ladder"} rung`, `${id}rg`, sp);
       } else if (ev.name === "fence_L" || ev.name === "fence_R") {
         if (sp.vis) addCue("climb", "climb-fence", t, 0.62 * sp.k, `${id} climbs fence`, `${id}fn`, sp);
       } else if (ev.name === "stroke") {
@@ -1039,13 +1084,64 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
     }
   }
 
+  if (crowdSim?.mounds?.length && crowdSim.moundState) {
+    for (const mf of crowdSim.mounds) {
+      let lastGroan = -9;
+      let lastScramble = -9;
+      let lastTop = -9;
+      let lastCollapse = -9;
+      let prevPeak = 0;
+      let prevTop = 0;
+      for (let t = 0.25; t < duration; t += 0.25) {
+        const ms = crowdSim.moundState(mf.crowdId, t);
+        if (!ms) continue;
+        const active = ms.baseCount + ms.climbCount + ms.topCount;
+        const climbers = ms.climbCount + ms.topCount;
+        const pMid = [mf.ax, mf.baseY + Math.max(0.6, ms.peakHeight * 0.5), mf.az];
+
+        if (prevPeak - ms.peakHeight >= 0.45 && t - lastCollapse >= 1.2) {
+          lastCollapse = t;
+          const sp = spatialForPoint(pMid, t, { heightScale: true });
+          addCue("fall", ["fol-body-drop-floor-1", "fol-body-drop-floor-2", "body-drop-concrete", "fol-fall-concrete-1"], t, clamp(0.84 * sp.k, 0.6, 1.0), `mound ${mf.crowdId} collapses`, `mc${mf.crowdId}${t.toFixed(1)}`, sp);
+        }
+
+        if (active >= 3 && ms.peakHeight >= 0.25 && t - lastGroan >= 2.4) {
+          lastGroan = t;
+          const sp = spatialForPoint(pMid, t, { heightScale: true });
+          addCue("mound_groan", ["pile-crowd-lean", "zombie-groan-crowd", "crowd-groan-banks"], t, clamp(0.42 + active * 0.006, 0.42, 0.72) * sp.k, `mound ${mf.crowdId} strains`, `mg${mf.crowdId}${t.toFixed(1)}`, sp);
+        }
+
+        if (climbers >= 3 && ms.peakHeight >= 0.35 && t - lastScramble >= 1.65) {
+          lastScramble = t;
+          const sp = spatialForPoint(pMid, t, { heightScale: true });
+          addCue("climb", ["boxes-climb-scramble", "fol-climb-wall-1", "fol-climb-wall-2"], t, clamp(0.38 + climbers * 0.005, 0.38, 0.65) * sp.k, `mound ${mf.crowdId} clambers`, `ms${mf.crowdId}${t.toFixed(1)}`, sp);
+        }
+
+        if (ms.topCount >= 2 && (prevTop < 2 || t - lastTop >= 3.2)) {
+          lastTop = t;
+          const pTop = [mf.ax, mf.baseY + ms.peakHeight, mf.az];
+          const sp = spatialForPoint(pTop, t, { heightScale: true });
+          addCue("mound_top", ["zombie-crowd-close-snarl", "zombie-snarl-lunge"], t, clamp(0.58 * sp.k, 0.4, 0.8), `mound ${mf.crowdId} reaches crest`, `mt${mf.crowdId}${t.toFixed(1)}`, sp);
+        }
+
+        prevPeak = ms.peakHeight;
+        prevTop = ms.topCount;
+      }
+    }
+  }
+
   // Vehicle hits on actors (`contacts` cause: "vehicle"), crowd hits, plow_shove + bike stunt sparks
   if (crowdSim?.vehicleHits?.length) {
     let lastCrowdVeh = -9;
     for (const h of crowdSim.vehicleHits) {
       if (h.t - lastCrowdVeh < 0.14) continue;
       lastCrowdVeh = h.t;
-      addCue("car_crash", h.kind === "crush" ? ["car-hit-body", "slump-tyre-thud"] : ["car-hit-body", "cp-clang"], h.t, 0.78, `${h.vehicle} hits crowd`, `cvh${h.vehicle}${h.t}`, spatialForPoint([h.x, 0.7, h.z], h.t));
+      const hv = vehiclesById.get(h.vehicle);
+      const isMil = (typeof hv?.model === "string" ? hv.model : hv?.model?.id) === "military";
+      const grp = h.kind === "crush"
+        ? (isMil ? ["tank-crush-thump", "slump-tyre-thud"] : ["car-hit-body", "slump-tyre-thud"])
+        : ["car-hit-body", "cp-clang"];
+      addCue("car_crash", grp, h.t, 0.78, `${h.vehicle} hits crowd`, `cvh${h.vehicle}${h.t}`, spatialForPoint([h.x, 0.7, h.z], h.t));
     }
   }
   for (const v of scene.vehicles || []) {
@@ -1078,17 +1174,270 @@ export async function analyzeH3Foley({ epDir, world, cast, scene, duration: durO
       addCue("scrape", "cp-scrape-metal", q.t, 0.65, "stunt sparks", `ss${q.t.toFixed(1)}`, spatialForPoint([q.x, 0.1, q.z], q.t));
     }
   }
-  // Vehicle high-speed cornering / brake screech if explicit `skid` or sharp decel not already car_crash
+  // Watercraft foley: oar stroke splashes, planing bow spray, outboard/engine start, mooring rope creaks
+  let lastBowSplash = -9, lastOarSplash = -9;
+  for (const q of watercraftSpray(scene.vehicles, duration) || []) {
+    if (q.n >= 4 && q.t - lastOarSplash >= 0.72) {
+      lastOarSplash = q.t;
+      addCue("boat_wash", "water-splash-wade", q.t, 0.56, "oar blade splash", `wo${q.t.toFixed(1)}`, spatialForPoint([q.x, q.y, q.z], q.t));
+    } else if (q.n < 4 && q.power >= 0.35 && q.t - lastBowSplash >= 1.35) {
+      lastBowSplash = q.t;
+      addCue("boat_wash", ["water-surface-burst", "water-splash-big"], q.t, clamp(0.46 + q.power * 0.25, 0.45, 0.75), "bow wake spray", `wb${q.t.toFixed(1)}`, spatialForPoint([q.x, q.y, q.z], q.t));
+    }
+  }
   for (const v of scene.vehicles || []) {
-    if (!v.path?.length || (scene.fx || []).some((e) => e.vehicle === v.id && e.kind === "car_crash")) continue;
-    let prevSpd = 0, lastSkid = -9;
-    for (let t = 0.2; t < duration; t += 0.25) {
+    if (!IS_WATERCRAFT(v)) continue;
+    const isPaddled = v.variant === "rowboat" || v.variant === "canoe" || v.variant === "raft" || (typeof v.model === "object" && (v.model.variant === "rowboat" || v.model.variant === "canoe" || v.model.variant === "raft"));
+    let wasMoving = false, wasMoored = null, lastMotor = -9, lastCreak = -9;
+    for (let t = 0.0; t < duration; t += 0.2) {
       const vp = vehicleAt(v, t);
-      const decel = (prevSpd - vp.speed) / 0.25;
-      prevSpd = vp.speed;
-      if (decel > 8.5 && vp.speed > 1.0 && t - lastSkid > 2.5) {
-        lastSkid = t;
-        addCue("scrape", "tyre-screech-short", t, 0.68, `${v.id} brake screech`, `vs${v.id}${t.toFixed(1)}`, spatialForPoint([vp.x, 0.2, vp.z], t));
+      const moving = vp.speed > 0.75;
+      if (!isPaddled && moving && !wasMoving && t - lastMotor > 4.0) {
+        lastMotor = t;
+        addCue("boat_motor", v.model === "small_boat" || v.model?.id === "small_boat" ? "small-engine-start-far" : "engine-start", t, 0.62, `${v.id} motor engages`, `bm${v.id}${t.toFixed(1)}`, spatialForPoint([vp.x, 0.4, vp.z], t));
+      }
+      wasMoving = moving;
+      const moored = !!resolveMooring(v, t, vp);
+      if (wasMoored !== null && moored !== wasMoored && t - lastCreak > 2.2) {
+        lastCreak = t;
+        addCue("boat_moor", "rope-creak", t, 0.52, `${v.id} mooring line ${moored ? "taut" : "cast off"}`, `mr${v.id}${t.toFixed(1)}`, spatialForPoint([vp.x, 0.6, vp.z], t));
+      }
+      wasMoored = moored;
+    }
+  }
+  // Aircraft foley: helicopters (rotor/doors) & fixed-wing planes (prop/jet engine, takeoff, flyby, touchdown, reverse, gear, slide, stairs)
+  for (const v of scene.vehicles || []) {
+    if (!IS_AIRCRAFT(v)) continue;
+    if (IS_FIXED_WING(v)) {
+      const gp = vehicleGeo(v)?.plane;
+      const isJet = gp?.isJet ?? false;
+      const fev = fixedWingEvents(v);
+      let prevRpm = rotorRpmAt(v, 0), prevGear = gearAt(v, 0).norm;
+      let lastEng = -9, lastGear = -9;
+      for (let t = 0.0; t < duration; t += 0.25) {
+        const vp = vehicleAt(v, t);
+        const rpm = rotorRpmAt(v, t, vp);
+        const sp = spatialForPoint([vp.x, vp.y || 1.5, vp.z], t);
+        const air = (vp.y || 0) > 0.35;
+        if (prevRpm < 0.2 && rpm >= 0.2 && t - lastEng > 2.0) {
+          lastEng = t;
+          addCue("plane_engine", isJet ? "jet-engine-spool-up" : "small-plane-engine-start", t, 0.72, `${v.id} engines spool`, `pstart${v.id}${t.toFixed(1)}`, sp);
+        } else if (rpm >= 0.25 && t - lastEng > 4.5) {
+          lastEng = t;
+          if (!air && vp.speed > 0.4) {
+            addCue("plane_engine", isJet ? "jet-taxi-roar" : "small-plane-drone", t, clamp(0.45 + sp.k * 0.25, 0.38, 0.75), `${v.id} taxiing`, `ptax${v.id}${t.toFixed(1)}`, sp);
+          } else if (air) {
+            const flySound = isJet ? (sp.dist > 0.55 ? "jet-pass-far" : "jet-takeoff-roar-far") : (sp.dist > 0.55 ? "small-plane-drone-far" : "small-plane-pass-low");
+            addCue("plane_engine", flySound, t, clamp(0.48 + sp.k * 0.28, 0.40, 0.80), `${v.id} flight pass`, `pfly${v.id}${t.toFixed(1)}`, sp);
+          }
+        } else if (prevRpm >= 0.25 && rpm < 0.2 && t - lastEng > 2.0) {
+          lastEng = t;
+          addCue("plane_engine", isJet ? "apu-wind-down" : "small-plane-bank-away", t, 0.62, `${v.id} engines idle down`, `pwind${v.id}${t.toFixed(1)}`, sp);
+        }
+        prevRpm = rpm;
+        const gn = gearAt(v, t).norm;
+        if (Math.abs(gn - prevGear) > 0.05 && t - lastGear > 3.0) {
+          lastGear = t;
+          addCue("plane_gear", "fol-jet-gear-crack-1", t, 0.64, `${v.id} landing gear cycle`, `pgear${v.id}${t.toFixed(1)}`, sp);
+        }
+        prevGear = gn;
+      }
+      for (const tk of fev.takeoffs) {
+        if (tk.tLift < 0 || tk.tLift > duration) continue;
+        const vp = vehicleAt(v, tk.tLift);
+        const sp = spatialForPoint([vp.x, vp.y || 1.5, vp.z], tk.tLift);
+        addCue("plane_engine", isJet ? "jet-takeoff-roar" : "small-plane-pass-low", Math.max(0, tk.tVr), 0.82, `${v.id} takeoff roll`, `ptk${v.id}${tk.tLift.toFixed(1)}`, sp);
+      }
+      for (const ld of fev.landings) {
+        if (ld.tTouch < 0 || ld.tTouch > duration) continue;
+        const vp = vehicleAt(v, ld.tTouch);
+        const sp = spatialForPoint([vp.x, vp.y || 1.2, vp.z], ld.tTouch);
+        addCue("plane_touchdown", isJet ? "jet-touchdown-squeal" : "plane-touchdown", ld.tTouch, 0.84, `${v.id} runway touchdown`, `pld${v.id}${ld.tTouch.toFixed(1)}`, sp);
+        if (isJet) {
+          addCue("plane_engine", "jet-reverse-roar", ld.tTouch + 0.45, 0.74, `${v.id} thrust reversers`, `prev${v.id}${ld.tTouch.toFixed(1)}`, sp);
+        }
+      }
+      if (v.escapeSlide) {
+        const sAt = (typeof v.escapeSlide === "object" ? v.escapeSlide.at : 0) ?? 0;
+        if (sAt >= 0 && sAt <= duration) {
+          const vp = vehicleAt(v, sAt);
+          const sp = spatialForPoint([vp.x, vp.y || 1.2, vp.z], sAt);
+          addCue("plane_slide", "slide-inflate-bang", sAt, 0.82, `${v.id} escape slide deploys`, `psl${v.id}${sAt.toFixed(1)}`, sp);
+          addCue("plane_slide", "fol-slide-release-1", sAt + 0.18, 0.68, `${v.id} slide inflates`, `psl2${v.id}${sAt.toFixed(1)}`, sp);
+        }
+      }
+      continue;
+    }
+    let prevRpm = rotorRpmAt(v, 0), prevAir = vehicleAt(v, 0).y > 0.35, lastRotor = -9, lastDoor = -9;
+    let prevDoorOpen = false;
+    for (let t = 0.0; t < duration; t += 0.25) {
+      const vp = vehicleAt(v, t);
+      const rpm = rotorRpmAt(v, t, vp);
+      const air = (vp.y || 0) > 0.35;
+      const sp = spatialForPoint([vp.x, vp.y || 1.2, vp.z], t);
+      if (rpm >= 0.3) {
+        if (!prevAir && air && t - lastRotor > 2.0) {
+          lastRotor = t;
+          addCue("heli_rotor", "helicopter-lift-away", t, 0.78, `${v.id} lifts off`, `hl${v.id}${t.toFixed(1)}`, sp);
+        } else if (prevAir && !air && t - lastRotor > 2.0) {
+          lastRotor = t;
+          addCue("heli_rotor", "heli-landing-close", t, 0.80, `${v.id} touches down`, `hld${v.id}${t.toFixed(1)}`, sp);
+        } else if (vp.speed > 5.0 && t - lastRotor > 4.2) {
+          lastRotor = t;
+          addCue("heli_rotor", "helicopter-river-pass", t, clamp(0.55 + sp.k * 0.22, 0.48, 0.82), `${v.id} flight pass`, `hp${v.id}${t.toFixed(1)}`, sp);
+        } else if (t - lastRotor > 5.2) {
+          lastRotor = t;
+          addCue("heli_rotor", sp.dist > 0.55 ? "helicopter-lurch-far" : "helicopter-idle-close", t, clamp(0.45 + sp.k * 0.24, 0.42, 0.72), `${v.id} rotor hover`, `hh${v.id}${t.toFixed(1)}`, sp);
+        }
+      } else if (prevRpm >= 0.3 && rpm < 0.3 && t - lastRotor > 2.0) {
+        lastRotor = t;
+        addCue("heli_rotor", "helicopter-wind-down", t, 0.72, `${v.id} rotors spool down`, `hw${v.id}${t.toFixed(1)}`, sp);
+      }
+      prevRpm = rpm;
+      prevAir = air;
+      const j = vp.joints || {};
+      const doorOpen = (j.door_l || 0) > 0.25 || (j.door_r || 0) > 0.25;
+      if (doorOpen !== prevDoorOpen && t - lastDoor > 0.8) {
+        lastDoor = t;
+        addCue("heli_door", "helicopter-door-slide", t, 0.68, `${v.id} cabin door slides`, `hd${v.id}${t.toFixed(1)}`, sp);
+      }
+      prevDoorOpen = doorOpen;
+    }
+  }
+  // Rail / Train foley: timeline doors, track joint clacks, braking squeal, horns
+  for (const de of railDoorEvents(scene.vehicles)) {
+    if (de.t < 0 || de.t > duration) continue;
+    const v = (scene.vehicles || []).find((x) => x.id === de.vehicle);
+    const vp = v ? vehicleAt(v, de.t) : { x: 0, y: 1, z: 0 };
+    const sp = spatialForPoint([vp.x, vp.y ?? 1, vp.z], de.t);
+    if (de.kind === "train_door_open") {
+      addCue("train_door", "pa-chime", de.t, 0.56, `${de.vehicle} doors opening`, `tdo${de.vehicle}${de.t.toFixed(1)}`, sp);
+      addCue("train_door", "sliding-door", de.t + 0.14, 0.62, `${de.vehicle} doors slide`, `tds${de.vehicle}${de.t.toFixed(1)}`, sp);
+    } else {
+      addCue("train_door", "sliding-door", de.t, 0.60, `${de.vehicle} doors closing`, `tdc${de.vehicle}${de.t.toFixed(1)}`, sp);
+      addCue("train_door", "door-metal-slam", de.t + 0.65, 0.48, `${de.vehicle} doors latch`, `tdl${de.vehicle}${de.t.toFixed(1)}`, sp);
+    }
+  }
+  for (const v of scene.vehicles || []) {
+    if (!IS_RAIL(v) || v._autoConsist) continue;
+    let nextClackDist = 6.0, lastClackT = -9, lastBrake = -9;
+    for (let t = 0.0; t < duration; t += 0.2) {
+      const vp = vehicleAt(v, t);
+      const sp = spatialForPoint([vp.x, (vp.y || 0) + 0.8, vp.z], t);
+      if (Math.abs(vp.dist || 0) >= nextClackDist && vp.speed > 1.2 && t - lastClackT >= 0.42) {
+        lastClackT = t;
+        nextClackDist = Math.abs(vp.dist || 0) + clamp(11.0 / Math.max(2, vp.speed * 0.4), 4.0, 12.0);
+        addCue("train_rail", ["fol-cart-brake-clack-1", "fol-cart-brake-clack-2"], t, clamp(0.42 + vp.speed * 0.025, 0.42, 0.72), `${v.id} rail clack`, `tc${v.id}${t.toFixed(1)}`, sp);
+      }
+      if ((vp.acc || 0) < -1.4 && vp.speed > 1.0 && vp.speed < 8.5 && t - lastBrake > 3.2) {
+        lastBrake = t;
+        addCue("train_brake", "fol-cart-brake-squeal-1", t, 0.64, `${v.id} brake squeal`, `tb${v.id}${t.toFixed(1)}`, sp);
+      }
+    }
+    for (const ht of v.horns || []) {
+      const vp = vehicleAt(v, ht);
+      addCue("train_horn", "air-horn-blast", ht, 0.78, `${v.id} train horn`, `th${v.id}${ht.toFixed(1)}`, spatialForPoint([vp.x, (vp.y || 0) + 2.5, vp.z], ht));
+    }
+  }
+  // Vehicle high-speed cornering / brake screech, keyframed vehicle door open/close, and engine cues
+  for (const v of scene.vehicles || []) {
+    if (v.foley === false) continue;
+    // Keyframed doors / hatches / ramps (`joints.door_*`, `joints.tailgate`, `joints.hatch`, `joints.ramp`, `joints.rear_door`, `joints.back_*`, `joints.cage`)
+    for (const [jName, keys] of Object.entries(v.joints || {})) {
+      if (!/^(door_|tailgate|hatch|ramp|rear_door|back_|cage)/.test(jName) || !Array.isArray(keys) || keys.length < 2) continue;
+      for (let ki = 1; ki < keys.length; ki++) {
+        const [tA, vA] = keys[ki - 1], [tB, vB] = keys[ki];
+        if (Math.abs(vB - vA) < (jName === "rear_door" ? 0.4 : 12)) continue;
+        const opening = Math.abs(vB) > Math.abs(vA);
+        const dt = Math.max(0.05, tB - tA);
+        const tCue = opening ? tA + 0.05 : tB - 0.04;
+        if (cues.some((c) => c.k === "board" && Math.abs(c.at - tCue) < 0.35)) continue;
+        const vp = vehicleAt(v, tCue);
+        const sp = spatialForPoint([vp.x, (vp.y || 0) + 0.9, vp.z], tCue);
+        const grp = (jName === "tailgate" || jName === "ramp" || jName === "rear_door") ? "bd-tailgate" : opening ? "bd-car-open" : dt < 0.35 ? "bd-car-slam" : "bd-car-close";
+        addCue("board", grp, tCue, (dt < 0.35 ? 0.78 : 0.62), `${v.id} ${jName} ${opening ? "opens" : "closes"}`, `vd${v.id}${jName}${tCue.toFixed(1)}`, sp);
+      }
+    }
+    // Hydraulic joints & crane hoist cues (mast, boom, ladder, slew, blade, header, bucket, plow, turret, gun, ramp, cage)
+    const vg = vehicleGeo(v);
+    if (vg) {
+      const hydJoints = ["mast", "boom", "ladder", "slew", "blade", "header", "bucket", "plow", "turret", "gun", "ramp", "cage"].filter((n) => !!vg.joints[n]);
+      let lastHyd = -9;
+      for (const jn of hydJoints) {
+        const isSlide = vg.joints[jn].kind === "slide";
+        const thresh = isSlide ? 0.08 : 3.5;
+        let prev = jointAt(v, jn, 0);
+        for (let t = 0.25; t < duration; t += 0.25) {
+          const cur = jointAt(v, jn, t);
+          const rate = Math.abs(cur - prev) / 0.25;
+          prev = cur;
+          if (rate > thresh && t - lastHyd > 2.2) {
+            lastHyd = t;
+            const vp = vehicleAt(v, t);
+            const midH = typeof v.model === "string" ? v.model : v.model?.id;
+            const sfxId = jn === "slew"
+              ? "crane-creak"
+              : jn === "turret" && midH === "military"
+                ? ["turret-traverse", "turret-whine"]
+                : (jn === "turret" || jn === "gun")
+                  ? "robot-servo"
+                  : "hoist-motor";
+            const vol = jn === "slew" ? 0.56 : 0.52;
+            addCue("hydraulics", sfxId, t, vol, `${v.id} hydraulic ${jn}`, `hy${v.id}${jn}${t.toFixed(1)}`, spatialForPoint([vp.x, (vp.y || 0) + 1.6, vp.z], t));
+          }
+        }
+      }
+      if (vg.tracks && Object.keys(vg.tracks).length) {
+        let prevYaw = vehicleAt(v, 0).yaw, lastTrack = -9;
+        for (let t = 0.25; t < duration; t += 0.25) {
+          const vp = vehicleAt(v, t);
+          const yawRate = Math.abs(Math.atan2(Math.sin(vp.yaw - prevYaw), Math.cos(vp.yaw - prevYaw))) / 0.25;
+          prevYaw = vp.yaw;
+          if ((vp.speed > 0.45 || yawRate > 0.12) && t - lastTrack > 2.2) {
+            lastTrack = t;
+            const vol = clamp(0.45 + vp.speed * 0.04 + yawRate * 0.18, 0.45, 0.78);
+            addCue("tracks", "tank-tracks", t, vol, `${v.id} tank tracks clank`, `trk${v.id}${t.toFixed(1)}`, spatialForPoint([vp.x, (vp.y || 0) + 0.4, vp.z], t));
+          }
+        }
+      }
+      if (vg.hydraulics?.kind === "mobile_crane") {
+        let prevH = hoistDropAt(v, 0), lastHoist = -9;
+        for (let t = 0.25; t < duration; t += 0.25) {
+          const curH = hoistDropAt(v, t);
+          if (Math.abs(curH - prevH) / 0.25 > 0.10 && t - lastHoist > 2.2) {
+            lastHoist = t;
+            const vp = vehicleAt(v, t);
+            addCue("hydraulics", "hoist-motor", t, 0.54, `${v.id} crane hoist`, `hyh${v.id}${t.toFixed(1)}`, spatialForPoint([vp.x, (vp.y || 0) + 2.2, vp.z], t));
+          }
+          prevH = curH;
+        }
+      }
+    }
+    if (v.path?.length && !IS_RAIL(v) && !IS_WATERCRAFT(v) && !IS_AIRCRAFT(v)) {
+      let prevSpd = vehicleAt(v, 0).speed, lastSkid = -9, lastEng = -9;
+      const mid = typeof v.model === "string" ? v.model : v.model?.id;
+      const mvar = typeof v.model === "object" ? v.model?.variant : v.variant;
+      const engGrp = mid === "military" && mvar !== "humvee"
+        ? "tank-engine-rev"
+        : mid === "truck" || mid === "bus" || mid === "emergency"
+          ? "truck-engine-start"
+          : mid === "van"
+            ? "van-engine-rev-yard"
+            : "suv-engine-roar";
+      for (let t = 0.2; t < duration; t += 0.25) {
+        const vp = vehicleAt(v, t);
+        const decel = (prevSpd - vp.speed) / 0.25;
+        const accel = (vp.speed - prevSpd) / 0.25;
+        if (v.engineSound !== false && accel > 2.8 && vp.speed > 1.2 && t - lastEng > 5.0) {
+          lastEng = t;
+          addCue("engine", engGrp, t, 0.48, `${v.id} accelerates`, `eng${v.id}${t.toFixed(1)}`, spatialForPoint([vp.x, 0.7, vp.z], t));
+        }
+        prevSpd = vp.speed;
+        const hasCrash = (scene.fx || []).some((e) => e.vehicle === v.id && e.kind === "car_crash");
+        if (!hasCrash && decel > 8.5 && vp.speed > 1.0 && t - lastSkid > 2.5) {
+          lastSkid = t;
+          addCue("scrape", "tyre-screech-short", t, 0.68, `${v.id} brake screech`, `vs${v.id}${t.toFixed(1)}`, spatialForPoint([vp.x, 0.2, vp.z], t));
+        }
       }
     }
   }

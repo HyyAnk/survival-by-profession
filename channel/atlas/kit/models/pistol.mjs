@@ -68,6 +68,7 @@ function sideProfile(k, at, pts, widthX, mat, o = {}) {
 function emitGrips(k, leftX = -0.015, leftZ = 0.012) {
   k.grip('grip_r', [0, 0, 0], [0, RAKE_Y, RAKE_Z], [0, RAKE_Z, -RAKE_Y]);
   k.grip('grip_l', [leftX, 0.002, leftZ], [0, 0.44, 0.898], [-1, 0, 0]);
+  k.point('mount_belt', [0, 0.032, 0.06], [0, 0, 1], { up: [-1, 0, 0] });
 }
 
 // Semi-automatic family: service, compact, suppressed

@@ -222,7 +222,7 @@ cycle lanes, road wear by traffic.
 
 ## Viewer "Xem Thế Giới" (2026-12-10 — `pipeline/atlas/world-view.mjs`, `channel/h3/viewer/world.html` + `world-view.js`)
 
-**Always the newest version (owner 2026-12-10):** the list shows one entry per area under "Bản mới nhất" — the highest stage of it (`<area>_w5` from the block generator over the stand-in `<area>`), with its stage and the time it was made; older versions sit under "Bản cũ" (`exact=1`). `layout=<area>` opens its newest version. The page polls `/api/stamp` every 3 s and reloads on the same camera when its layout is rewritten, a newer stage appears or a City Kit model / `wanted.json` / `palette.json` changes (a change is taken once it is still for one poll; while a note is typed it waits behind a button).
+**Always the newest version, one trusted list (owner 2026-12-10, "chỉ còn 4 khu"):** the list shows one entry per area — the highest stage of it (`<area>_w5` from the block generator over the stand-in `<area>`), with its stage and the time it was made. Group "Bản chuẩn (W5)" = areas whose newest version is W5+ (the standard); group "Cắt cho tập phim (thử) — chưa qua W5" = newest versions still at the stand-in stage (cut-outs the scene compiler makes around a test episode's places, e.g. `BEL_police`); older versions are NOT listed (still open by URL with `exact=1`, shown as "Bản cũ (đang mở)" only while one is open). `layout=<area>` opens its newest version. The page polls `/api/stamp` every 3 s and reloads on the same camera when its layout is rewritten, a newer stage appears or a City Kit model / `wanted.json` / `palette.json` changes (a change is taken once it is still for one poll; while a note is typed it waits behind a button).
 
 The owner's review tool: `Mo The Gioi.bat` (or `node pipeline/atlas/world-view.mjs --open`) → http://127.0.0.1:4324/.
 - Any layout in `channel/atlas/build/layout/` (picker; a switch reloads the page, ≈ 9–15 s per city).
@@ -421,6 +421,124 @@ on top of the ground shader's rock strata ("Terrain shade").
   (an even spatter, dark rocks on the snow dome) read as dirt — hence ledges, clusters and the snow rule. Open: no scree
   fans at the foot of faces; no cliffs as such (a sheer wall needs its own model: Thornwood sea cliffs).
 
+## Water reflections + land shadow on water (owner APPROVED 2026-12-10, default ON — `channel/h3/engine/water-reflect.js`)
+
+- **Reflection**: ALL the water (the city's sea grid, rivers, lakes, both horizon rings' water, the sea frame) mirrors the city, bridges,
+  land and sky. A mirrored camera with an oblique near plane at the water (three's Reflector method) renders the scene at
+  1/3 size into a half-float target, once a frame, from the `onBeforeRender` of the first hooked water mesh the frame
+  draws — so it works in any render loop (H3 director, viewer) and costs nothing when no near water is in view; passes
+  with an override material (the ink composer's masks / normals) never trigger it. Since 2026-12-11 the far water (the
+  300 m ring, the sea frame out to 100 km) mirrors too: with the old fixed day sheen it glowed pale grey at night round
+  the dark near water — from a high camera the near water read as a dark rectangle (KES Narrows at 900 m, 21:30). The
+  one pass a frame serves every piece; far water now carries the far city's lights.
+- **Look** (water.js `SBP_REFLECT`): wobbled by the waves (less far off), smeared up and down over 9 taps — a lit
+  window or lamp at night becomes a vertical streak — mixed 28 % straight down to 60 % at a grazing view, never over
+  foam; the wave streaks stay on top. With the reflection the uSky sheen drops to a trace: the reflection carries the sky
+  of the hour (the old sheen was a fixed day colour, so night water used to glow pale grey).
+- **Level**: the level mirrored = the first water ahead of the camera (`levelAt` in city-ground.js); water above / below it
+  (the ALD river falls ~7 m across the city) is corrected in the shader by its own height (mirror world shifted 2Δ).
+- **Left out of the reflection** (cost): ground streets / kerbs / marks, street furniture, land trees / rocks, anything
+  with `userData.noReflect`. The far city LOD stays (leaving it out lost a whole bank of towers in ALD).
+- **Shadow on water**: the water materials take the terrain shade (light only) — a lake in a valley at dusk goes dark
+  with the land round it, and its sheen and reflection dim with the sun (`tsSun`, the first directional light over
+  the skyline; terrain-shade.js defines `TS_SHADE`).
+- **Switches**: `createCity({ waterReflect })`, H3 `world.city.waterReflect: false`, viewer `?wrefl=0`; at run time
+  `city.waterReflect.enabled = false`. Cost: +4 ms (KES harbour view) to +10–15 ms (ALD, both banks of towers in view)
+  a frame on top of 13–25 ms; it runs only when near water is in frame.
+- Seen (ALD river day / dusk / night, BEL harbour, KES canal day / night): towers on both banks mirrored and wobbled,
+  pink dusk sky in the river, window streaks at night, the KES bridge in the canal.
+
+## Far city (2026-12-10/11, default ON, AWAITING the owner's look — `channel/h3/engine/city-far.js`)
+
+Owner 2026-12-10: "cảnh trên cao (máy bay) chỉ xem được 1 khoảng thì sẽ bị cụt bản đồ". A layout draws its buildings in
+one 1–1.6 km area; past it the land went on to the horizon but the city was flat grey. The far city draws every atlas lot
+round the layout (all six cities, 26 km) as plain massing by the lot's use, so a plane / helicopter / rooftop camera sees
+whole cities, the river towns on both banks and the next city along the coast.
+- **Bake**: `node pipeline/atlas/far-city-build.mjs <layout …> | --all [--stale]` → `channel/atlas/build/far/<layout>.{json,bin}`
+  (≈ 0.8–1.9 MB: every lot of `build/lots.json` within 26 km of the layout's centre that the layout does not draw itself,
+  polygon simplified to 1.5 m, Int16 layout metres, zone / kind / city / height hint from a landmark's "N floors" / tower name / seed).
+  The H3 build bakes it (`--stale`) and stages it as `assets/city/<layout>.far.{json,bin}` (index.js loads it);
+  `world.city.far: false` = off. Viewer: loaded beside the layout; `?far=0` = off (before / after).
+- **Massing** (the near layout's mix, `city-layout.mjs`, as boxes): houses with gables and yards, rows, shopfronts,
+  mid-rises, apartment blocks, sheds / warehouses, container rows, churches with a spire, landmarks (a tower on a podium
+  when its name says so); towers only from a block's core step (half the downtown / office blocks, a quarter of the apartment
+  blocks), skins = pale glass / render / stone / a few dark glass; every colour from the City Kit palette and the lot's
+  city theme. Lot ground = yard grass / paving / park green, so the streets read as the gaps between blocks.
+- **Levels**, 1 km tiles built when first needed (like the city's tiles): < 1.2 km every building along the fronts;
+  < 4.5 km each front as long segments; beyond, the block's ground in its roofscape colour + one prism for mid-rise
+  blocks — towers stay at every level (the skyline). Tiles past `camera.far` are not built (a street scene with fog at
+  1.45 km builds only the few round it). Distance counts the camera's height (× 0.6 over 40 m), like the city's LOD.
+- Sits on what is really drawn: the layout's ground lattice in its 260 m pad, else the horizon ring under it (30 m / 300 m
+  grid, `max(h + drop, 1)`, cells split like city-ground.js) — lots 0.3 m over it, walls from the lowest corner.
+  Ink-free like the land rings (`inkMask: "land"`); its own vertex-colour material (`#fdfdfd`), never the rings' `#ffffff`
+  (terrain shade paints rock on that one's steep faces); takes the land's shadows; no shadow casting.
+- Cost (BEL downtown, 1600×900, RTX): +4–5 ms a frame at 700 m / 2 km, +2 ms at 250 m; ≈ 1 M triangles when the whole
+  region is in view; a lot file parses in ≈ 40 ms.
+- **Pass 2 (2026-12-11, owner: fix night / low passes / park trees):**
+  - *Facade shader* (`patchFacade`, one material `#fdfdfd~far`): every wall draws its windows from a per-vertex
+    `farb` (ground height, facade kind, random) + its own position — houses (small windows), flats (grid), shops (shop
+    glass on the ground floor), offices (ribbons), towers (curtain wall), sheds (panel lines), civic (grid); storey lines.
+    Far away the pattern fades to its average tone (`fwidth`, no shimmer).
+  - *Night*: the shader's `farLit` = the lit windows (≈ 38 % of a lived-in building's windows, half of a house's, most shop
+    fronts; a quarter of the buildings stay dark; far away it keeps floor / wing patches, dimmer); sky.js lights it as glow
+    kind `"far"` (`#ffd38f`, 0.7). On when `farGlow` (default = `massGlow`: an episode with a sky, not under a blackout);
+    the viewer turns it on.
+  - *Low passes*: level 0 flat roofs carry 1–3 plant boxes / stair heads (taller buildings more); with the windows a
+    150 m pass reads as streets of buildings, not lids.
+  - *Trees* (levels 0 / 1, instanced crowns of `land-trees.js` on their own white `#fefefe` — the rings' `#ffffff`
+    painted crown sides as rock): parks = loose edge trees + 1–4 clumps round an open lawn (never a grid, owner rule);
+    yards behind houses / rows; conifers by city (ALD 40 %, THW 35 %, IRV 15 %, else 8 %); level 1 keeps 45 %. Level 2
+    parks take the canopy's colour. ≈ 400 trees in the near tiles, ≈ 20 k at level 1 (BEL downtown, street camera).
+  - Viewer `?live=0` = no auto-reload (world-shot.mjs passes it: another session writing a kit model reloaded stills away).
+  - Cost: night / day at 700 m ≈ 34–37 ms a frame (was ≈ 40 with pass 1 at the same view; the viewer's GPU varies ±5 ms);
+    150 m ≈ 5 ms.
+- **Pass 3 (2026-12-11, night lights + traffic — GTA's "distant lights" trick: each light one dot, no post, no car):**
+  - *Data*: far file **v2** — the roads follow the lots in the same `.bin` (`meta.n16` = lots, `meta.r16` = roads,
+    `road_cls`): every city street of `build/streets/<CITY>.json` + the atlas roads between the cities (dropped where a
+    city street runs), cut at the layout box (the layout lights its own streets) and at the reach. BEL downtown ≈ 9.6 k
+    roads / 14 000 km. A v1 file still loads (no lights).
+  - *Runtime* `channel/h3/engine/city-far-lights.js`: street lamps (sodium orange on freeways / arterials both sides,
+    warmer white on local streets one side then the other, 5 % dead; between the cities `highway` / `road` are dark)
+    + car dots (white heads toward the camera, red tails going away; per class spacing / lane / speed; an open road's
+    car fades out 25 m before its end and comes back). One soft additive dot each; under ~1.5 px it dims instead of
+    shrinking; fog dims it. ≈ 420 k lamps + 66 k cars round BEL downtown.
+  - *Time*: the cars' place = f(t) (`city.setTime` → `far.setTime`, seekable: same t = same picture); `sky.js` calls
+    `far.setNight(k)` (the lit windows' curve) after it, which places the cars — only at night (≈ 3.7 ms CPU for 66 k).
+    Day = not drawn. Off with the far city's lights (blackout / no sky); `world.city.farTraffic: false` = lamps without cars.
+  - Cost: night 700 m ≈ +3–5 ms GPU; 2 km ≈ 7 ms a frame in the viewer.
+- **Pass 4 (2026-12-11, owner: "bổ sung những gì còn thiếu"):**
+  - *Light pools*: each lamp throws a soft warm disc on the ground (instanced flat quads, additive, polygon offset;
+    radius 11 m on lit-both-sides roads, 8.5 m on local streets; faded out from 3.5 to 9 km). Lamp heads now hang 1.5 m
+    out over the road on their arm. The module is `createFarStreets` (city-far-lights.js) — built from the roads even
+    without lights, so the near furniture stands by day too.
+  - *Near furniture (level-0 tiles, < 1.2 km)*: a lamp post (pole + arm + head) under every lamp, and cars parked along
+    the kerbs of local streets (60 % of the kerb, 3.3 m off the centre), arterials (40 %, 7.6 m) and drives — instanced
+    body + cabin, 10 car colours, the same cars whenever a tile is rebuilt (seed per road × tile).
+  - *Ground floors* (facade shader, near only): front doors (houses ~1 bay in 3, flats / offices / civic now and then;
+    wood or dark glass), roller doors on sheds, a muted coloured fascia over ~half the shop fronts (a plain band, never a
+    sign template).
+  - *Shader fixes*: the window hash no longer uses sin() (cells numbered ~20 000 lost precision), and the building
+    id / kind are `flat` varyings — interpolated, their tiny error flipped the lit-window hash per pixel (lit windows near
+    the camera came out speckled; checked: no coplanar walls between buildings, 0 pairs in 3 tiles).
+  - *Gate* `pipeline/h3/cam-gate.mjs` **[CAM_FAR_LOW]** (advice): a camera under 80 m over the far city (outside the
+    layout's box, within 150 m of a far lot) — put a layout under that stretch (world.city.layout / origin) or fly higher.
+  - Cost: a 60 m pass over far blocks ≈ 2.5 ms day / 6.5 ms night a frame.
+- **Pass 5 (2026-12-11, owner on a wide night view: "còn hơi ít nhà cao tầng" + some buildings melt into the scene):**
+  - *More high-rises*: a core tower on 85 % of downtown blocks (was 55 %), 60 % of office / mixed blocks (35 %), a
+    residential tower on 45 % of apartment / dense blocks (25 %); a block over 9 000 m² can take a second one (60 % odds,
+    ¾ height); commercial streets take more mid-rises (shop 5 : mid 2). Heights: mid 20–52 m, block 14–30, residential
+    tower 55–125, office tower 80–210.
+  - *Reading the blocks apart* (facade shader; the walls carry `fare` = u along the wall, its length, its top): a tone by
+    the way a wall faces (a fixed light from the south-west, any hour), a darker foot (contact), a thin dark line at each
+    corner and a light parapet line at the top — one or two pixels wide (fwidth), dropped past ~4 m a pixel so a far
+    carpet of outlines never turns to noise; roofs a lighter cap.
+  - *Night*: a faint cool "moonlight" (emissive, `uFarNight` from `far.setNight`, so also under a blackout) on roofs,
+    parapets and the lit side — the roofscape reads over the dark streets. Tuned down once: at 2.5× the far city looked
+    snowed-over next to the darker layout.
+  - Stills: `channel/atlas/build/look/far_city/18_*` (night 700 m before | after), `19_*` (day), `20_*` (day 150 m).
+- **Not yet**: a street-level camera far outside the layout still sees simple massing (no signs, kerbs, real props) —
+  CAM_FAR_LOW warns; under ~30 m always put a layout there.
+
 ## Not done yet (next W6 passes)
 
 - Figures walking on slopes (motion engine ground height, foot IK on uneven ground) — then the stage need not be level.
@@ -439,6 +557,6 @@ on top of the ground shader's rock strata ("Terrain shade").
 - Quays on lakes; slipways, steps down to the water, moored boats; the piers' look (warehouses, cranes) is W5 / kit.
 - Cliffs (Thornwood sea cliffs); land trees: "Land trees" above. Rock on steep faces + land shadows: "Terrain
   shade" above.
-- Water: reflections of buildings / bridges, a wake behind boats, foam round single piles and bridge piers, lake shore
+- Water (reflections + land shadow: "Water reflections" above): a wake behind boats, foam round single piles and bridge piers, lake shore
   foam; tides / floods for stories (the causeway "floods").
 - polygon-clipping is vendored for cutting water and lots to boxes in the block generator (W5) — not used yet.

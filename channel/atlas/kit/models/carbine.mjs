@@ -187,6 +187,8 @@ export function build(k, p) {
   }
   k.point('muzzle', [0, boreY, spec.muzzleZ + 0.003], [0, 0, 1]);
   k.point('sling_front', [-spec.hgW / 2, hgBotY + 0.010, spec.hgEndZ - 0.025], [-1, 0, 0]);
+  k.point('mount_back', [0, boreY - 0.01, recMidZ + 0.04], [0, 0, 1], { up: [-1, 0, 0] });
+  k.point('mount_chest', [0, boreY - 0.01, recMidZ + 0.04], [0, 0, 1], { up: [1, 0, 0] });
 
   // --- Charging Handle Joint (slide 8 cm back) ---
   if (spec.chargeSide) {

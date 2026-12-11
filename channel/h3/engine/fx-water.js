@@ -122,7 +122,11 @@ export function castWaterRay(obs, actorsAtT, p0, v0, g, maxT, t, excludeActor = 
     }
     for (const a of actorsAtT) {
       if (a.id === excludeActor) continue;
-      if (y >= a.y && y <= a.y + a.h && Math.hypot(x - a.x, z - a.z) <= a.r) {
+      const sc = a.cfg?.height ?? 1;
+      const ay = a.y ?? 0;
+      const ar = a.r ?? 0.36 * sc;
+      const ah = a.h ?? 1.7 * sc;
+      if (y >= ay && y <= ay + ah && Math.hypot(x - a.x, z - a.z) <= ar) {
         const dx = p0[0] - a.x, dz = p0[2] - a.z, dl = Math.hypot(dx, dz) || 1;
         return { hit: true, kind: "actor", actor: a.id, pos: [x, y, z], normal: [dx / dl, 0.1, dz / dl], flightT: st, dist: Math.hypot(x - p0[0], y - p0[1], z - p0[2]) };
       }
@@ -340,7 +344,10 @@ export function collectWaterSources({ fx, world, sceneSpec, actorsAt, vehicles, 
     if (!e) continue;
     if (e.kind === "spray" || e.kind === "hose" || e.kind === "water_cannon") {
       const t0 = e.t ?? 0, t1 = Math.min(e.until ?? t0 + (e.kind === "spray" ? 3 : 6), dur);
+      const isCo2 = e.agent === "co2" || e.sprayKind === "co2" || e.kind === "co2";
+      const coneAngle = e.cone ?? (isCo2 ? 0.22 : 0.28);
       const samples = [];
+      const sprayHits = [];
       const dt = 0.2;
       for (let b = t0; b <= t1 + 1e-4; b += dt) {
         const tb = Math.min(b, t1);
@@ -349,8 +356,39 @@ export function collectWaterSources({ fx, world, sceneSpec, actorsAt, vehicles, 
         if (!jet) continue;
         const hit = castWaterRay(obs, acts, jet.p0, jet.v0, jet.g, jet.maxT, tb, e.by || null, e.ground ?? 0);
         samples.push({ t: tb, ...jet, hit });
+        if (e.kind === "spray" && e.blind !== false && !(e.empty != null && tb >= e.empty)) {
+          const maxConeDist = hit.kind === "wall" || hit.kind === "ground" ? hit.dist + 0.15 : hit.kind === "actor" ? hit.dist + 0.45 : hit.dist;
+          for (const a of acts) {
+            if (a.id === e.by) continue;
+            const sc = a.cfg?.height ?? 1;
+            const ay = a.y ?? 0;
+            const ah = a.h ?? 1.7 * sc;
+            if (ah < 0.75 * sc && !e.low && jet.dir[1] >= -0.25) continue;
+            let caught = hit.kind === "actor" && hit.actor === a.id;
+            if (!caught) {
+              const faceY = ay + Math.min(ah * 0.85, 1.45 * sc);
+              const chestY = ay + Math.min(ah * 0.65, 1.1 * sc);
+              for (const ty of [faceY, chestY]) {
+                const vx = a.x - jet.p0[0], vy = ty - jet.p0[1], vz = a.z - jet.p0[2];
+                const along = vx * jet.dir[0] + vy * jet.dir[1] + vz * jet.dir[2];
+                if (along < 0.15 || along > maxConeDist) continue;
+                const perp = Math.hypot(vx - jet.dir[0] * along, vy - jet.dir[1] * along, vz - jet.dir[2] * along);
+                const coneR = 0.22 + along * coneAngle;
+                if (perp > coneR) continue;
+                if (obs.length) {
+                  const d3 = Math.hypot(vx, vy, vz) || 1;
+                  const los = castWaterRay(obs, [], jet.p0, [(vx / d3) * 20, (vy / d3) * 20, (vz / d3) * 20], 0, d3 / 20, tb, null, -9);
+                  if (los.kind === "wall") continue;
+                }
+                caught = true;
+                break;
+              }
+            }
+            if (caught) sprayHits.push({ actor: a.id, t: tb, from: [jet.p0[0], jet.p0[2]] });
+          }
+        }
       }
-      jets.push({ e, t0, t1, samples, coneAngle: e.cone ?? (e.agent === "co2" || e.sprayKind === "co2" ? 0.22 : 0.28) });
+      jets.push({ e, t0, t1, samples, sprayHits, coneAngle, isCo2 });
     } else if (e.kind === "sprinkler") {
       sprinklers.push({ e, t0: e.t ?? 0, t1: Math.min(e.until ?? dur, dur), heads: sprinklerHeads(e), r: e.r ?? 2.8, floor: e.floor ?? 0 });
     } else if (e.kind === "douse") {
@@ -478,7 +516,38 @@ export function collectWaterSources({ fx, world, sceneSpec, actorsAt, vehicles, 
     return out;
   }
 
-  return { obs, jets, sprinklers, douses, hitFireAt, waterKnockEvents };
+  /** Extinguisher spray (`spray`) blinding windows when powder / CO2 cone strikes an actor's face/upper body. */
+  function sprayBlindEvents() {
+    const byActor = new Map();
+    for (const J of jets) {
+      if (J.e.kind !== "spray" || J.e.blind === false || !J.sprayHits?.length) continue;
+      const agent = J.isCo2 ? "co2" : "powder";
+      const hold = J.e.blindDur ?? (J.isCo2 ? 2.2 : 3.2);
+      const stumble = !!J.e.stumble;
+      for (const h of J.sprayHits) {
+        (byActor.get(h.actor) || byActor.set(h.actor, []).get(h.actor)).push({ ...h, agent, hold, stumble });
+      }
+    }
+    const out = [];
+    for (const [actor, hits] of byActor) {
+      hits.sort((a, b) => a.t - b.t);
+      let cur = null;
+      for (const h of hits) {
+        if (!cur || h.t - cur.lastT > 0.55) {
+          if (cur) out.push({ actor, t: cur.t, lastT: cur.lastT, until: Math.min(dur, cur.lastT + cur.hold), from: cur.from, agent: cur.agent, stumble: cur.stumble });
+          cur = { t: h.t, lastT: h.t, from: h.from, agent: h.agent, hold: h.hold, stumble: h.stumble };
+        } else {
+          cur.lastT = h.t;
+          cur.hold = Math.max(cur.hold, h.hold);
+          if (h.stumble) cur.stumble = true;
+        }
+      }
+      if (cur) out.push({ actor, t: cur.t, lastT: cur.lastT, until: Math.min(dur, cur.lastT + cur.hold), from: cur.from, agent: cur.agent, stumble: cur.stumble });
+    }
+    return out.sort((a, b) => a.t - b.t);
+  }
+
+  return { obs, jets, sprinklers, douses, hitFireAt, waterKnockEvents, sprayBlindEvents };
 }
 
 /**

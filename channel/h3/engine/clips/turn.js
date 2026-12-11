@@ -79,12 +79,14 @@ const turnFast = {
   keys: [
     { u: 0, pose: { ...STAND } },
     // seizure: the body arches back, the arms flung out, then folds, arches, folds
-    { u: 0.06, ease: "out", pose: { ...STAND, pelvisPos: [0, 0.83, 0.02], pelvisRot: [-0.1, 0, 0], lowSpineRot: [-0.25, 0, 0.05], upChestRot: [-0.2, 0, 0.05], headRot: [-0.55, 0.15, 0.1],
-      kneeL: 0.45, kneeR: 0.4, shL: [-0.35, 0.2, 1.1], elL: -0.6, shR: [-0.25, -0.2, -1.15], elR: -0.7 } },
-    { u: 0.12, ease: "out", pose: { lowSpineRot: [0.3, 0.05, -0.04], upChestRot: [0.2, 0.05, -0.04], headRot: [0.35, -0.1, -0.1], shL: [-0.2, 0.2, 0.6], elL: -1.2, shR: [-0.3, -0.2, -0.5], elR: -1.3 } },
-    { u: 0.18, ease: "out", pose: { lowSpineRot: [-0.2, -0.05, 0.06], upChestRot: [-0.18, -0.05, 0.06], headRot: [-0.5, 0.1, 0.15], shL: [-0.4, 0.2, 1.0], elL: -0.5, shR: [-0.3, -0.2, -1.05], elR: -0.6 } },
-    { u: 0.24, ease: "out", pose: { lowSpineRot: [0.25, 0.04, -0.05], upChestRot: [0.18, 0.04, -0.04], headRot: [0.3, 0.1, -0.12], shL: [-0.2, 0.2, 0.5], elL: -1.1, shR: [-0.2, -0.2, -0.55], elR: -1.2 } },
-    { u: 0.3, ease: "out", pose: { lowSpineRot: [-0.1, 0, 0.08], upChestRot: [-0.1, 0, 0.08], headRot: [-0.3, 0.2, 0.25], shL: [-0.2, 0.2, 0.8], elL: -0.7, shR: [-0.2, -0.2, -0.8], elR: -0.8 } },
+    // (2026-12-11, fight v2a: the arch reads in a still frame from any side — the arms flung up and out in front, the head thrown
+    //  right back, the knees buckling; between the arches it doubles over with the elbows in)
+    { u: 0.06, ease: "out", pose: { ...STAND, pelvisPos: [0, 0.8, 0.03], pelvisRot: [-0.14, 0, 0], lowSpineRot: [-0.36, 0, 0.06], upChestRot: [-0.3, 0, 0.06], headRot: [-0.8, 0.18, 0.12],
+      kneeL: 0.6, kneeR: 0.5, shL: [-2.2, 0.2, 0.6], elL: -0.45, shR: [-2.1, -0.2, -0.65], elR: -0.55 } },
+    { u: 0.12, ease: "out", pose: { pelvisPos: [0, 0.79, -0.02], lowSpineRot: [0.42, 0.06, -0.05], upChestRot: [0.3, 0.06, -0.05], headRot: [0.5, -0.12, -0.12], shL: [-0.3, 0.2, 0.5], elL: -1.2, shR: [-0.4, -0.2, -0.45], elR: -1.25 } },
+    { u: 0.18, ease: "out", pose: { pelvisPos: [0, 0.8, 0.03], lowSpineRot: [-0.32, -0.06, 0.07], upChestRot: [-0.28, -0.06, 0.07], headRot: [-0.75, 0.12, 0.18], shL: [-2.4, 0.25, 0.65], elL: -0.4, shR: [-2.35, -0.25, -0.6], elR: -0.45 } },
+    { u: 0.24, ease: "out", pose: { pelvisPos: [0, 0.78, -0.02], lowSpineRot: [0.38, 0.05, -0.06], upChestRot: [0.28, 0.05, -0.05], headRot: [0.45, 0.12, -0.14], shL: [-0.25, 0.2, 0.5], elL: -1.15, shR: [-0.25, -0.2, -0.5], elR: -1.2 } },
+    { u: 0.3, ease: "out", pose: { pelvisPos: [0, 0.8, 0.02], lowSpineRot: [-0.22, 0, 0.1], upChestRot: [-0.2, 0, 0.1], headRot: [-0.6, 0.22, 0.28], shL: [-2.0, 0.2, 0.55], elL: -0.5, shR: [-1.95, -0.2, -0.5], elR: -0.6 } },
     // folds over, hanging, still
     { u: 0.4, ease: "inOut", pose: { ...STAND, pelvisPos: [0, 0.76, -0.05], pelvisRot: [0.35, 0, 0], lowSpineRot: [0.5, 0, 0.05], upChestRot: [0.35, 0, 0.05], headRot: [0.55, 0.1, 0.15],
       hipL: [-0.55, 0, 0.09], kneeL: 0.75, ankleL: -0.12, hipR: [-0.35, 0, -0.09], kneeR: 0.7, ankleR: -0.25, shL: [-0.45, 0, 0.15], elL: -0.1, shR: [-0.45, 0, -0.15], elR: -0.1 } },

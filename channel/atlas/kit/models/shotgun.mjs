@@ -190,6 +190,8 @@ function pump(k, p, ctx) {
   k.point('eject', [-0.022, 0.044, 0.150], [-1, 0.28, 0.12]);
   k.point('sight', [0, boreY + 0.018, 0.060], [0, 0, 1]);
   k.point('sling_front', [0, magY - 0.024, 0.654], [0, -1, 0]);
+  k.point('mount_back', [0, 0.035, 0.18], [0, 0, 1], { up: [-1, 0, 0] });
+  k.point('mount_chest', [0, 0.035, 0.18], [0, 0, 1], { up: [1, 0, 0] });
 }
 
 // ---------------------------------------------------------------------------
@@ -240,6 +242,8 @@ function doubleBarrel(k, p, ctx) {
   });
 
   k.point('sight', [0, boreY + 0.016, 0.105], [0, 0, 1]);
+  k.point('mount_back', [0, 0.035, 0.20], [0, 0, 1], { up: [-1, 0, 0] });
+  k.point('mount_chest', [0, 0.035, 0.20], [0, 0, 1], { up: [1, 0, 0] });
 }
 
 // ---------------------------------------------------------------------------
@@ -302,6 +306,9 @@ function sawnOff(k, p, ctx) {
   });
 
   k.point('sight', [0, boreY + 0.016, 0.105], [0, 0, 1]);
+  k.point('mount_back', [0, 0.035, 0.14], [0, 0, 1], { up: [-1, 0, 0] });
+  k.point('mount_chest', [0, 0.035, 0.14], [0, 0, 1], { up: [1, 0, 0] });
+  k.point('mount_belt', [0, 0.035, 0.14], [0, 0, 1], { up: [1, 0, 0] });
 }
 
 // Shared twin side-by-side barrel + splinter fore-end + twin shell chambers (inside `break` joint)

@@ -169,7 +169,9 @@ export function holdItem(fig, item, opts = {}) {
   const doHang = hang == null ? (item.meta?.hang === true || /bag|bucket|lantern|jerrycan|case/i.test(item.meta?.id || "")) : hang;
   const handNode = hand === "L" ? fig.handL : fig.handR;
   if (!handNode) throw new Error("holdItem: the figure has no hand joints");
-  const name = grip || (hand === "L" ? (item.anchor("grip_l") ? "grip_l" : "grip_r") : "grip_r");
+  const name = grip
+    || (opts.stance === "carry" && item.anchor("grip_carry") ? "grip_carry" : null)
+    || (hand === "L" ? (item.anchor("grip_l") ? "grip_l" : "grip_r") : "grip_r");
   const a = item.anchor(name) || { pos: [0, 0, 0], axis: [0, 0, 1], palm: [1, 0, 0] };
   // item-frame basis (axis, palm, axis × palm) → hand-frame basis (+Z, ±X, …)
   const A = new THREE.Vector3(...(a.axis || [0, 0, 1])).normalize();
@@ -480,21 +482,106 @@ function setHeroLayerFlag(group, enabled) {
   });
 }
 
-function defaultStowSpec(item, mount = "holster") {
+function basisQuatFromDirUp(dir, up) {
+  const d = new THREE.Vector3(...(dir || [0, 0, 1]));
+  if (d.lengthSq() < 1e-8) d.set(0, 0, 1);
+  d.normalize();
+  const u = new THREE.Vector3(...(up || (Math.abs(d.y) < 0.9 ? [0, 1, 0] : [1, 0, 0])));
+  u.addScaledVector(d, -u.dot(d));
+  if (u.lengthSq() < 1e-8) u.set(Math.abs(d.x) < 0.9 ? 1 : 0, Math.abs(d.x) < 0.9 ? 0 : 1, 0).addScaledVector(d, -d.x);
+  u.normalize();
+  const c = new THREE.Vector3().crossVectors(d, u).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(d, u, c));
+}
+
+export function resolveBodyMount(fig, item, mount = "holster", { forceBack = false } = {}) {
   const id = String(item?.meta?.id || "");
-  const isLong = /carbine|shotgun|rifle|bow|axe|bat|pole|sword|pry|hammer/i.test(id);
-  const m = mount || (isLong ? "back" : "holster");
+  const isLong = /carbine|shotgun|rifle|bow|axe|bat|pole|sword|pry|hammer|riot_shield/i.test(id);
+  let m = mount || (isLong ? "back" : "holster");
+  if (m === "belt") m = "holster";
+  const mm = fig?.mountMeta || {};
+  const clothBack = mm.coat ? 0.022 : mm.jacket ? 0.014 : 0;
+  const clothFront = mm.coat ? 0.020 : mm.jacket ? 0.012 : 0;
+  const clothHip = mm.coat ? 0.022 : mm.jacket ? 0.010 : 0;
+  let packPush = 0;
+  if (m === "back" && mm.hasBackpack && !forceBack) {
+    if (/^(carbine|shotgun|hunting_rifle|bow)$/.test(id) && item?.anchor?.("mount_chest")) m = "chest";
+    else packPush = 0.14;
+  }
+
   if (m === "back") {
-    // Tip +Z barrel straight up (+Y) then tilt 30 deg diagonally across the upperChest in Z-X plane
+    const upright = id === "riot_shield" || id === "radio" || (id === "bow" && item?.params?.variant !== "crossbow");
     const qUp = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI * 0.5);
     const qTilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -0.52);
-    return { bone: "upperChest", pos: [-0.04, 0.10, -0.155], quat: qTilt.multiply(qUp) };
+    return {
+      mount: m,
+      bone: "upperChest",
+      pos: [upright ? 0 : -0.02, 0.08, -(0.125 + clothBack + packPush)],
+      dir: upright ? [0, 1, 0] : [-0.45, 0.89, 0],
+      up: [0, 0, -1],
+      quat: qTilt.multiply(qUp),
+    };
   }
-  if (m === "chest") return { bone: "upperChest", pos: [0.0, 0.14, 0.135], rot: [0, Math.PI * 0.5, -0.35] };
-  if (m === "belt_l") return { bone: "pelvis", pos: [0.155, -0.02, 0.03], rot: [Math.PI * 0.58, 0, 0] };
-  if (m === "pelvis") return { bone: "pelvis", pos: [0, 0, 0.135], rot: [0, 0, 0] };
-  // holster / belt / belt_r
-  return { bone: "holster", pos: [-0.155, -0.02, 0.03], rot: [Math.PI * 0.58, 0, 0] };
+  if (m === "chest") {
+    const upright = id === "radio" || id === "binoculars";
+    return {
+      mount: m,
+      bone: "upperChest",
+      pos: [0.02, -0.055, 0.14 + clothFront],
+      dir: upright ? [0, 1, 0] : [0.76, -0.65, 0],
+      up: [0, 0, 1],
+      rot: [0, Math.PI * 0.5, -0.35],
+    };
+  }
+  if (m === "belt_l") {
+    return {
+      mount: m,
+      bone: "pelvis",
+      pos: [0.155 + clothHip, -0.02, 0.02],
+      dir: [0, -0.97, 0.25],
+      up: [1, 0, 0],
+      rot: [Math.PI * 0.58, 0, 0],
+    };
+  }
+  if (m === "pelvis_back" || m === "pelvis") {
+    return {
+      mount: m,
+      bone: "pelvis",
+      pos: m === "pelvis_back" ? [0, 0.01, -(0.125 + clothHip)] : [0, 0, 0.135 + clothHip],
+      dir: m === "pelvis_back" ? [0.85, -0.52, 0] : [0, 0, 1],
+      up: m === "pelvis_back" ? [0, 0, -1] : [0, 1, 0],
+      rot: [0, 0, 0],
+    };
+  }
+  if (m === "shoulder_r") {
+    return {
+      mount: m,
+      bone: "upperChest",
+      pos: [0.165 + clothHip, -0.06, 0.0],
+      dir: [0, -1, 0],
+      up: [1, 0, 0],
+      rot: [Math.PI * 0.5, 0, 0],
+    };
+  }
+  if (m === "head") {
+    return {
+      mount: m,
+      bone: "head",
+      pos: [0, 0.06, 0.18],
+      dir: [0, 0, 1],
+      up: [0, 1, 0],
+      rot: [0, 0, 0],
+    };
+  }
+  // holster / belt_r
+  return {
+    mount: "holster",
+    bone: "holster",
+    pos: [-(0.155 + clothHip), -0.02, 0.02],
+    dir: [0, -0.97, 0.25],
+    up: [-1, 0, 0],
+    rot: [Math.PI * 0.58, 0, 0],
+  };
 }
 
 function resolveStateWorldPose(entry, st, figures, prefabsById) {
@@ -509,10 +596,19 @@ function resolveStateWorldPose(entry, st, figures, prefabsById) {
   }
 
   if (mode === "prefab") {
-    const pObj = prefabsById?.get?.(st.parent)?.object || prefabsById?.get?.(st.parent)?.group || prefabsById?.get?.(st.parent);
+    const pInst = prefabsById?.get?.(st.parent);
+    const pObj = pInst?.group || pInst?.mesh || pInst?.object || pInst?.objects?.[0] || pInst;
     if (!pObj) return null;
     pObj.updateMatrixWorld(true);
-    const localPos = new THREE.Vector3(...(st.pos || st.offset || [0, 0, 0]));
+    let localPos = new THREE.Vector3(...(st.pos || st.offset || [0, 0, 0]));
+    if (st.anchor) {
+      if (pInst?.item) {
+        getAnchorInItemGroup(pInst.item, st.anchor, _aLocPos);
+        localPos = _aLocPos.clone().add(new THREE.Vector3(...(st.offset || st.pos || [0, 0, 0])));
+      } else if (st.anchor === "top" && pInst?.topY != null) {
+        localPos = new THREE.Vector3(0, pInst.topY, 0).add(new THREE.Vector3(...(st.offset || st.pos || [0, 0, 0])));
+      }
+    }
     const localQuat = new THREE.Quaternion().setFromEuler(toEuler(st.rot, st.yaw, !!st.deg));
     const pos = localPos.applyMatrix4(pObj.matrixWorld);
     const quat = pObj.getWorldQuaternion(new THREE.Quaternion()).multiply(localQuat);
@@ -524,21 +620,37 @@ function resolveStateWorldPose(entry, st, figures, prefabsById) {
   fig.root.updateMatrixWorld(true);
 
   if (mode === "stow" || mode === "holster") {
-    const def = defaultStowSpec(item, st.mount || (mode === "holster" ? "holster" : "back"));
-    const node = def.bone === "holster" ? (fig.holsterAnchor || fig.pelvis) : (fig[def.bone] || fig.upperChest || fig.pelvis);
+    const def = resolveBodyMount(fig, item, st.mount || (mode === "holster" ? "holster" : "back"), { forceBack: !!st.forceBack });
+    const useHolsterNode = def.bone === "holster" && fig.holsterAnchor && fig.holsterAnchor.visible && !fig._itemManagedPistol;
+    const node = useHolsterNode ? fig.holsterAnchor : (fig[def.bone] || (def.bone === "holster" ? fig.pelvis : fig.upperChest || fig.pelvis));
     node.updateWorldMatrix(true, false);
-    const localPos = new THREE.Vector3(...(st.offset || st.pos || (def.bone === "holster" && fig.holsterAnchor ? [0, -0.01, 0.03] : def.pos)));
-    const localQuat = (st.rot || st.yaw != null)
-      ? new THREE.Quaternion().setFromEuler(toEuler(st.rot, st.yaw, !!st.deg))
-      : (def.quat ? def.quat.clone() : new THREE.Quaternion().setFromEuler(toEuler(def.rot, null, false)));
+    const localPos = new THREE.Vector3(...(st.offset || st.pos || (useHolsterNode ? [0, -0.01, 0.03] : def.pos)));
+    const m = def.mount;
+    const anchorName = st.grip || st.mountAnchor || (
+      m === "chest" && item.anchor("mount_chest") ? "mount_chest"
+      : m === "back" && item.anchor("mount_back") ? "mount_back"
+      : (m === "holster" || m === "belt_r" || m === "belt_l" || m === "pelvis_back") && item.anchor("mount_belt") ? "mount_belt"
+      : item.anchor("mount_back") ? "mount_back"
+      : item.anchor("holster") ? "holster"
+      : item.anchor("sling") ? "sling"
+      : null
+    );
+    const anchorDef = anchorName ? item.anchor(anchorName) : null;
+    let localQuat;
+    if (anchorDef && (anchorDef.up || anchorDef.palm)) {
+      getAnchorInItemGroup(item, anchorName, _aLocPos, _qTmp);
+      localQuat = basisQuatFromDirUp(def.dir, def.up).multiply(_qTmp.clone().invert());
+      if (st.rot || st.yaw != null) localQuat.multiply(new THREE.Quaternion().setFromEuler(toEuler(st.rot, st.yaw, !!st.deg)));
+    } else {
+      localQuat = (st.rot || st.yaw != null)
+        ? new THREE.Quaternion().setFromEuler(toEuler(st.rot, st.yaw, !!st.deg))
+        : (def.quat ? def.quat.clone() : new THREE.Quaternion().setFromEuler(toEuler(def.rot, null, false)));
+      if (anchorName) getAnchorInItemGroup(item, anchorName, _aLocPos);
+    }
     const mountWorldPos = localPos.applyMatrix4(node.matrixWorld);
     const mountWorldQuat = node.getWorldQuaternion(new THREE.Quaternion()).multiply(localQuat);
-    const anchorName = st.grip || (item.anchor("holster") ? "holster" : item.anchor("sling") ? "sling" : null);
-    if (anchorName) {
-      getAnchorInItemGroup(item, anchorName, _aLocPos);
-      mountWorldPos.sub(_aLocPos.clone().applyQuaternion(mountWorldQuat));
-    }
-    return { pos: mountWorldPos, quat: mountWorldQuat, actor: st.actor, hand: null, mode };
+    if (anchorName) mountWorldPos.sub(_aLocPos.clone().applyQuaternion(mountWorldQuat));
+    return { pos: mountWorldPos, quat: mountWorldQuat, actor: st.actor, hand: null, mode, mount: m, state: st };
   }
 
   // mode === "hand"
@@ -547,7 +659,9 @@ function resolveStateWorldPose(entry, st, figures, prefabsById) {
   if (!handNode) return null;
   handNode.updateWorldMatrix(true, false);
 
-  const gripName = st.grip || (hand === "L" ? (item.anchor("grip_l") ? "grip_l" : "grip_r") : "grip_r");
+  const gripName = st.grip
+    || (st.stance === "carry" && item.anchor("grip_carry") ? "grip_carry" : null)
+    || (hand === "L" ? (item.anchor("grip_l") ? "grip_l" : "grip_r") : "grip_r");
   const a = item.anchor(gripName) || { pos: [0, 0, 0], axis: [0, 0, 1], palm: [1, 0, 0] };
   const doHang = st.hang == null ? (item.meta?.hang === true || /bag|bucket|lantern|jerrycan|case/i.test(item.meta?.id || "")) : !!st.hang;
   const doAim = !!st.aim;
@@ -606,6 +720,22 @@ export function createSceneItems({ sceneSpec, figures, prefabsById, heroActorId 
     };
     entries.push(entry);
     if (entry.name) byName.set(entry.name, entry);
+    // Take over native rig gear if scene.items explicitly manages pistol or riot_shield for an actor
+    if (spec.id === "pistol" || spec.id === "riot_shield") {
+      for (const st of entry.states) {
+        if (!st.actor || (st.mode && st.mode !== "hand" && st.mode !== "stow" && st.mode !== "holster")) continue;
+        const fig = figures.get(st.actor);
+        if (!fig) continue;
+        if (spec.id === "pistol") {
+          fig._itemManagedPistol = true;
+          if (fig.pistolGroup) fig.pistolGroup.visible = false;
+          if (fig.holsterAnchor) fig.holsterAnchor.visible = false;
+        } else if (spec.id === "riot_shield") {
+          fig._itemManagedShield = true;
+          if (fig.shieldGroup) fig.shieldGroup.visible = false;
+        }
+      }
+    }
   }
 
   function update(t) {
@@ -681,11 +811,11 @@ export function createSceneItems({ sceneSpec, figures, prefabsById, heroActorId 
         try { fig.setHandSide(hand, mainShape); } catch { /* ignore */ }
       }
 
-      // Two-hand IK onto grip_l / grip_r
+      // Two-hand IK onto grip_l / grip_r (disabled in "carry" stance unless explicitly requested)
       const thSpec = st.twoHand !== undefined ? st.twoHand : entry.spec.twoHand;
       let thW = thSpec === false ? 0
         : thSpec === true ? 1
-        : (thSpec != null ? evalKeys(thSpec, t, 0) : (isAutoTwoHandItem(entry.item, !!st.aim) ? 1 : 0));
+        : (thSpec != null ? evalKeys(thSpec, t, 0) : (st.stance === "carry" ? 0 : (isAutoTwoHandItem(entry.item, !!st.aim) ? 1 : 0)));
       if (thW > 0.001 && act.blendK < 1) thW *= act.blendK;
       if (thW <= 0.001) continue;
       if (occupiedHands.get(act.actor)?.has(supportHand)) continue;
@@ -719,4 +849,32 @@ export function createSceneItems({ sceneSpec, figures, prefabsById, heroActorId 
       return byName.get(name)?.item || null;
     },
   };
+}
+
+/**
+ * Mount a live animated CanvasTexture onto a City Kit item's `screen` or `page` anchor
+ * (phone, tablet, laptop, workstation, appliances, utility_panel, map, clipboard). Returns `{ mesh, update(t) }` or null.
+ */
+export function attachItemScreen(item, screenSpec, { excludeFromOutline = null, boost = 1.05 } = {}) {
+  const a = item?.anchor?.("screen") || item?.anchor?.("page");
+  if (!a || !screenSpec) return null;
+  const [sw, sh] = a.size || [0.16, 0.10];
+  const dir = new THREE.Vector3(...(a.dir || [0, 0, 1])).normalize();
+  const upIn = new THREE.Vector3(...(a.up || [0, 1, 0])).normalize();
+  const right = new THREE.Vector3().crossVectors(upIn, dir).normalize();
+  if (right.lengthSq() < 1e-4) right.set(1, 0, 0);
+  const orthoUp = new THREE.Vector3().crossVectors(dir, right).normalize();
+  const basis = new THREE.Matrix4().makeBasis(right, orthoUp, dir);
+
+  const resW = 512;
+  const resH = Math.max(160, Math.round(resW * (sh / Math.max(0.02, sw))));
+  const surf = createScreenSurface(screenSpec, { w: resW, h: resH, frameChrome: false, boost });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), surf.material);
+  mesh.position.set(...a.pos).addScaledVector(dir, 0.0025);
+  mesh.quaternion.setFromRotationMatrix(basis);
+  mesh.name = "item_screen";
+  const parent = item.innerNode?.(a.node ?? null) || item.group;
+  parent.add(mesh);
+  excludeFromOutline?.push(mesh);
+  return { mesh, update: surf.update };
 }

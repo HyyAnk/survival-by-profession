@@ -283,6 +283,22 @@ const zDeadCrumple = {
   ],
 };
 
-export const ZOMBIE_CLIPS = [zIdle, zShamble, zWander, zChase, zLimp, zRun, zLunge, zKnockdown, zGetup, zDeadBack, zDeadCrumple];
+// blinded / disoriented stumble: one arm shields/wipes the eyes, the other gropes ahead, head shaking
+const zBlindStumble = bakeGait({
+  name: "z_blind_stumble", label: "Zombie bị xịt mù mắt → loạng choạng quờ quạng", period: 1.24, stride: 0.58, duty: 0.68, stepH: 0.06, stepW: 0.13, toeOut: 0.22,
+  pelvisH: 0.818, bob: 0.015, sway: 0.065, lurch: 0.024, pelvisYaw: 0.14, pelvisRoll: 0.08, lean: 0.22, chestYaw: 0.09,
+  armSwing: 0, elbow: 0.45, heelStrike: 0.08, toeOff: 0.35, phaseR: 0.48,
+  R: { stepH: 0.035, toeOff: 0.28, heelStrike: 0, stepW: 0.15, toeOut: 0.3, swingPitch: 0.3 },
+  expr: "dead_blind", hands: "reach",
+  upper: (ph, { side, a, roll, lean }) => ({
+    lowSpineRot: [lean * 0.26, 0.08 * a, -roll * 0.28 + 0.06 * side],
+    upChestRot: [lean * 0.22, 0.12 * a, -roll * 0.18 + 0.08 * side],
+    headRot: [-0.18 - lean * 0.35, 0.34 * a, 0.18 - 0.14 * side],
+    shL: [-1.42 + 0.12 * a, 0.45, 0.26], elL: -1.55 + 0.1 * a,
+    shR: [-1.18 - 0.24 * a, -0.18 * a, -0.24 + 0.12 * side], elR: -0.45 + 0.18 * a,
+  }),
+});
+
+export const ZOMBIE_CLIPS = [zIdle, zShamble, zWander, zChase, zLimp, zRun, zBlindStumble, zLunge, zKnockdown, zGetup, zDeadBack, zDeadCrumple];
 export const ZOMBIE_STAND = STAND;
 export const ZOMBIE_FALLS = { back: zDeadBack, crumple: zDeadCrumple };

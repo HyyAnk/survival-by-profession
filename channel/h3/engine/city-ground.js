@@ -438,6 +438,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   }
 
   // ---------- quay walls, piers: solid concrete; a kerb on the edge and bollards every 18 m ----------
+  const quayMeta = [], pierMeta = [];
   if (quaySegs.length || piers.length) {
     const wall = [], kerb = [], dark = [];
     const quad = (out, p, q, y0, y1) => out.push(p[0], y0, p[1], q[0], y0, q[1], q[0], y1, q[1], p[0], y0, p[1], q[0], y1, q[1], p[0], y1, p[1]);
@@ -448,23 +449,28 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
       const side = (out, p, q, p0, q0, p1, q1) => out.push(p[0], p0, p[1], q[0], q0, q[1], q[0], q1, q[1], p[0], p0, p[1], q[0], q1, q[1], p[0], p1, p[1]);
       const cap = (out, a, b, c, d, ya, yb) => out.push(a[0], ya, a[1], b[0], yb, b[1], c[0], yb, c[1], a[0], ya, a[1], c[0], yb, c[1], d[0], ya, d[1]);
       let acc = 9;
+      const edges = [], bollards = [];
       for (let i = 0; i < run.length - 1; i++) {
         const A = run[i], B = run[i + 1], n = A.n, tA = A.lvl + QUAY, tB = B.lvl + QUAY;
         const ao = off(A.p, n, -2.5), bo = off(B.p, n, -2.5), ai = off(A.p, n, 1), bi = off(B.p, n, 1);
         side(wall, ao, bo, A.lvl - 0.6, B.lvl - 0.6, tA, tB); cap(wall, ao, bo, bi, ai, tA, tB);
         const ak = off(ao, n, 0.55), bk = off(bo, n, 0.55);   // the kerb: 0.55 m wide, 0.22 m high, on the outer edge
         side(kerb, ao, bo, tA, tB, tA + 0.22, tB + 0.22); side(kerb, ak, bk, tA, tB, tA + 0.22, tB + 0.22); cap(kerb, ao, bo, bk, ak, tA + 0.22, tB + 0.22);
+        edges.push({ a: ao, b: bo, yA: tA, yB: tB, waterNormal: [-n[0], -n[1]], lvl: A.lvl });
         acc += Math.hypot(B.p[0] - A.p[0], B.p[1] - A.p[1]);
-        if (acc > 18) { acc = 0; const c = off(ao, n, 1.4); dark.push(...boxTris(c[0] - 0.22, tA, c[1] - 0.22, c[0] + 0.22, tA + 0.55, c[1] + 0.22)); }
+        if (acc > 18) { acc = 0; const c = off(ao, n, 1.4); dark.push(...boxTris(c[0] - 0.22, tA, c[1] - 0.22, c[0] + 0.22, tA + 0.55, c[1] + 0.22)); bollards.push([c[0], tA + 0.42, c[1]]); }
       }
+      quayMeta.push({ kind: "quay", edges, bollards });
     }
     for (const pr of piers) {
       const P = pr.poly, y = pr.top + PIER_T;
       const [cx, cz] = [(P[0][0] + P[1][0] + P[2][0] + P[3][0]) / 4, (P[0][1] + P[1][1] + P[2][1] + P[3][1]) / 4];
       for (let i = 0; i < 4; i++) quad(wall, P[i], P[(i + 1) % 4], pr.top - 0.9, y);   // the slab's edge (fascia)
+      const pEdges = [], pBollards = [];
       for (const [a, b] of [[P[1], P[2]], [P[3], P[0]]]) {   // the long sides: piles to the bed, kerb, bollards
         const L = Math.hypot(b[0] - a[0], b[1] - a[1]), [ux, uz] = norm([b[0] - a[0], b[1] - a[1]]);
         let nx = -uz, nz = ux; if ((cx - a[0]) * nx + (cz - a[1]) * nz < 0) { nx = -nx; nz = -nz; }   // inward
+        pEdges.push({ a, b, yA: y, yB: y, waterNormal: [-nx, -nz], lvl: pr.lvl });
         const ai = [a[0] + nx * 0.55, a[1] + nz * 0.55], bi = [b[0] + nx * 0.55, b[1] + nz * 0.55];
         quad(kerb, a, b, y, y + 0.22); quad(kerb, ai, bi, y, y + 0.22); lid(kerb, a, b, bi, ai, y + 0.22);
         let k = 0;
@@ -472,9 +478,13 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
           const x = a[0] + ux * t + nx * 0.9, z = a[1] + uz * t + nz * 0.9;
           if (!waterAt(x, z)) continue;
           wall.push(...boxTris(x - 0.45, Math.max(raw(x, z) - 0.5, pr.lvl - 0.6), z - 0.45, x + 0.45, pr.top - 0.9, z + 0.45));
-          if (k % 2 === 0) dark.push(...boxTris(x + nx * 0.6 - 0.22, y, z + nz * 0.6 - 0.22, x + nx * 0.6 + 0.22, y + 0.55, z + nz * 0.6 + 0.22));
+          if (k % 2 === 0) {
+            dark.push(...boxTris(x + nx * 0.6 - 0.22, y, z + nz * 0.6 - 0.22, x + nx * 0.6 + 0.22, y + 0.55, z + nz * 0.6 + 0.22));
+            pBollards.push([x + nx * 0.6, y + 0.42, z + nz * 0.6]);
+          }
         }
       }
+      pierMeta.push({ id: pr.id, kind: "pier", district: pr.district, topY: y, waterLvl: pr.lvl, poly: P, edges: pEdges, bollards: pBollards });
     }
     for (const [arr, hex, nm] of [[wall, colors.quay || colors.deck, "ground:quays"], [kerb, colors.walk, "ground:quay-kerbs"], [dark, colors.bollard || "#3a3d40", "ground:bollards"]]) {
       if (!arr.length) continue;
@@ -507,7 +517,9 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
     const m = new THREE.Mesh(geo, mat); m.name = name; m.receiveShadow = false; group.add(m); return m;   // no shadows on water: the shadow map ends a few hundred m out and a far deck's shadow floated as a cut-off dark sliver
   };
   if (T) {
-    const seaMat = wmat({ deepAt: 3 });
+    // every sea piece mirrors (2026-12-11): the far ring / the frame kept the fixed day sheen, so at night from high up the
+    // near water was a dark rectangle in pale grey water (the KES Narrows view). One reflection pass a frame serves them all.
+    const seaMat = refl ? rmatW({ deepAt: 3 }) : wmat({ deepAt: 3 });
     const far = horizon?.far ?? 24000;
     // NO water lies under the land anywhere: from far off the depth buffer cannot part land a metre or two above a sea
     // plane (it flooded the city in high views). The sea = the near grid (sea cells of the city box), each horizon ring's
@@ -518,7 +530,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
     {
       const out = [], q = (x0, z0, x1, z1) => out.push(x0, 0, z0, x0, 0, z1, x1, 0, z0, x1, 0, z0, x0, 0, z1, x1, 0, z1);
       q(-BIG, -BIG, BIG, hole[1]); q(-BIG, hole[3], BIG, BIG); q(-BIG, hole[1], hole[0], hole[3]); q(hole[2], hole[1], BIG, hole[3]);
-      const sea = waterMesh(out, seaMat, "water:sea", { depth: 40 }); sea.userData.inkMask = true; noInk.push(sea); stats.water.push("sea");
+      const sea = waterMesh(out, seaMat, "water:sea", { depth: 40 }); sea.userData.inkMask = true; noInk.push(sea); refl?.hook(sea); stats.water.push("sea");
     }
     // the near sea: an 8 m grid over the city and its margin carrying the real depth (shallows, beaches) and where a
     // shore may foam (not along a city quay: those get their own foam strip below); its rim fades to deep water
@@ -585,7 +597,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
           for (const [A, k] of [[Dp, 1], [Fo, 1], [Fl, 2]]) for (let j = 0; j < k; j++) { const q = A[(v + 1) * k + j]; A[(v + 1) * k + j] = A[(v + 2) * k + j]; A[(v + 2) * k + j] = q; }
         }
       }
-      refl?.hook(waterMesh(out, riverMat, `water:${rv.name}`, { depth: Dp, foam: Fo, flow: Fl })); stats.water.push(rv.name);
+      const rm = waterMesh(out, riverMat, `water:${rv.name}`, { depth: Dp, foam: Fo, flow: Fl }); refl?.hook(rm); stats.water.push(rv.name);   // (never refl?.hook(waterMesh(…)): ?. would skip the mesh)
     }
     const lakeMat = rmatW({ deepAt: 6 });
     for (const lk of T.lakes) {
@@ -595,7 +607,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
       const tri = earcut(flat), out = [];
       for (let i = 0; i < tri.length; i += 3) for (const k of [tri[i], tri[i + 2], tri[i + 1]]) out.push(P[k][0], lk.level, P[k][1]);
       upFacing(out);
-      refl?.hook(waterMesh(out, lakeMat, `water:${lk.name}`, { depth: 8 })); stats.water.push(lk.name);
+      const lm = waterMesh(out, lakeMat, `water:${lk.name}`, { depth: 8 }); refl?.hook(lm); stats.water.push(lk.name);
     }
     // foam at the foot of every quay wall and along both long sides of every pier: a strip 3 m out, broken at its outer
     // edge (depth 0 at the wall → 0.75 m out there); it draws no ink (it lies on the sea grid, which masks the ink)
@@ -626,7 +638,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   // ---------- the land round the city, out to the horizon (two rings, coarser further out) ----------
   if (T && horizon) {
     const rings = [[horizon.near ?? 3000, 30, -0.5], [horizon.far ?? 24000, 300, -1.5]];
-    const ringWater = wmat({ deepAt: 3 }), ringWaterR = rmatW({ deepAt: 3 });   // the 3 km ring's water reflects
+    const ringWaterR = refl ? rmatW({ deepAt: 3 }) : wmat({ deepAt: 3 });   // both rings' water reflects (see seaMat)
     let hole = inner;
     for (const [R, step, drop] of rings) {
       const x0 = -W / 2 - R, z0 = -D / 2 - R, nx = Math.ceil((W + 2 * R) / step), nz = Math.ceil((D + 2 * R) / step);
@@ -660,7 +672,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
       if (wet.length) {
         const out = []; for (const v of wet) out.push(pos[v * 3], isW[v] === 2 || !isW[v] ? 0 : pos[v * 3 + 1], pos[v * 3 + 2]);
         upFacing(out);   // the lattice winds its cells clockwise seen from above: a down normal lit the ring water dark (a grey band)
-        const g = waterMesh(out, step < 300 ? ringWaterR : ringWater, `water:horizon${step}`, { depth: 40 }); g.userData.inkMask = true; noInk.push(g); if (step < 300) refl?.hook(g);
+        const g = waterMesh(out, ringWaterR, `water:horizon${step}`, { depth: 40 }); g.userData.inkMask = true; noInk.push(g); refl?.hook(g);
       }
       hole = [-W / 2 - R, -D / 2 - R, W / 2 + R, D / 2 + R];
     }
@@ -699,7 +711,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
   const surfaceUp = (x, z) => surfaceAt(x, z) + walkUp(x, z);
   const floorY = stageY + (stage ? walkUp(...(stage.at || [0, 0])) : 0);
   const surfaceUnder = (x, z) => { const y = (deckAt(x, z) ?? pierAt(x, z) ?? heightAt(x, z)); return y + (deckAt(x, z) == null && pierAt(x, z) == null && ST.onWalk(x, z) ? KERB : 0); };   // under a kit bridge: the land / quay
-  return { group, shade, reflect: refl, heightAt, surfaceAt: surfaceUp, surfaceUnder, waterAt, stageY: floorY, yRange: [yMin, yMax], stats, terrain: T, bridges: KB ? [...spots, ...KB.spots] : spots, runs, named, bridgeKit: KB ? { place: KB.place, colliders: KB.colliders, stretches: KB.stretches, walkAt: KB.walkAt, stats: KB.stats } : null, setTime: T ? setTime : () => {}, streets: { inRoad: ST.inRoad, onWalk: ST.onWalk, cutRoad: ST.cutRoad, junctions: ST.junctions } };
+  return { group, shade, reflect: refl, heightAt, surfaceAt: surfaceUp, surfaceUnder, waterAt, quays: quayMeta, piers: pierMeta, stageY: floorY, yRange: [yMin, yMax], stats, terrain: T, bridges: KB ? [...spots, ...KB.spots] : spots, runs, named, bridgeKit: KB ? { place: KB.place, colliders: KB.colliders, stretches: KB.stretches, walkAt: KB.walkAt, stats: KB.stats } : null, setTime: T ? setTime : () => {}, streets: { inRoad: ST.inRoad, onWalk: ST.onWalk, cutRoad: ST.cutRoad, junctions: ST.junctions } };
 }
 
 // ---------- helpers ----------

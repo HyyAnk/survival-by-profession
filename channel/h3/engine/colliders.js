@@ -98,9 +98,16 @@ export function createWorldColliders() {
       level,
       bedY,
       depth: spec.depth ?? (level - bedY),
+      flow: spec.flow || null,
+      sea: spec.sea || null,
+      waveAmp: spec.waveAmp ?? null,
       min: [cx - sx * 0.5, bedY, cz - sz * 0.5],
       max: [cx + sx * 0.5, level, cz + sz * 0.5],
     });
+  }
+
+  function setBerth(id, spec) {
+    map.set(`berth:${id}`, { id, kind: "berth", ...spec });
   }
 
   function setSlope(id, spec) {
@@ -128,7 +135,7 @@ export function createWorldColliders() {
     return Array.from(map.values());
   }
 
-  return { setBox, setDoor, setObb, setStairs, setLadder, setWater, setSlope, list, map };
+  return { setBox, setDoor, setObb, setStairs, setLadder, setWater, setBerth, setSlope, list, map };
 }
 
 /** Query stair tread top height at (x, z), or null if outside all stair colliders. */

@@ -120,3 +120,40 @@ notice board and the exit sign on the back wall (`dress_compare/s04_police_backw
 Weak spots: the radio rack reads small. The three places of the fixture
 (gym doors, locker room, control room) all compile to the same stand-in 4-room station (no layout per place), so the
 locker / cell kits are not seen in their own rooms yet.
+
+## Building plans — one real building per site (2026-12-11, pilot: police station)
+
+**Problem:** without a script `layout`, every place of a site compiled to the same stand-in rooms (`templates.mjs
+synthesizeLayout`): the custody suite, the gym doors, the locker room and the control room of Bellhaven Police HQ were
+all the same 4-room box, glued onto the street door whatever the room. **Rule (owner 2026-12-11, "thử đồn cảnh
+sát"):** a building the story goes INTO is generated once by building TYPE inside its real atlas shell, saved as the
+site's canon plan, and every scene shows its own room of it. Hand-modelling a whole building per story is only for the
+rare one-off place (a dam, a ship, a lab): a code model in the City Kit, which then is reusable too.
+
+| layer | what | file |
+|---|---|---|
+| shell | the atlas building: footprint polygon of its city-layout `mass` + its entrance anchor → plan frame (facade inside face z = 0, street on −z, entrance door at x = 0) | `building-plan.mjs shellFrom()` |
+| program | the rooms of the type, packed into the shell from the site's seed: front row along the facade (lobby centred on the entrance, windows), a corridor spine, a back row across it, rear rooms behind a back room | `PROGRAMS[category]` |
+| canon plan | saved once per site, reused by every scene / episode / sequel; a new shell or `PLAN_VERSION` makes a new one (old kept `.vN.json`) | real episodes `channel/atlas/sets/<site>/_plan.json`, tests `<ep>/h3/sets/<site>__plan.json` |
+| scene | `planLayout()`: the room the place names + its door neighbours (the corridor) in PLAN coordinates; "the X doors" / "outside X" = the corridor at X's door + X + open rooms within 9 m; rooms left out keep a shut door in the wall | `layout.plan: true` → `compile/set.mjs` |
+
+- **Match:** the place name (×3), bar (×2) and look (×1) against each room's `words`. No match = the stand-in layout +
+  a `layout` gap. A script `building_map[].layout` always wins (no plan); fitting script zones INTO the plan is a next step.
+- **set.mjs for plan rooms** (`zone.plan`): every wall stands (`openSide: "none"`, the camera's cutaway hides walls in
+  its way); a side shared with some rooms of the scene is walled in pieces (`wall_<zone>_<side>_<k>`); doors sit at
+  their plan spot (`door.at` along the wall) in the right piece; lamps every ~5 m; `furnish: false` rooms (gym, stair
+  core) get no stock fixtures; one roofed `shelter` box; the city is placed by `layout.cityRef` (the entrance), so the
+  street outside is in the same place whichever room a scene shows.
+- **Furniture** of a plan room comes from the site's seed (`hash32(site:set)`), not the episode's: the same desks in
+  every scene and episode.
+- **Dressing per ROOM:** a plan stage keeps one canon dressing pool per room (`sets/<site>/rooms/<room>.json`, tests
+  `<ep>/h3/sets/<site>__room__<room>.json`, seed `hash32(site:rooms)`). Faces of one room side are merged (a corridor
+  side walled in pieces is one face), seeds / ids come from the room + side + position, and each candidate finds the
+  wall piece it stands in by position at dress time — the corridor is dressed the same in every scene that shows it.
+  `DRESSING_VERSION` 6.
+- **Police program** (ground floor): front row `lobby` (front desk, bench, entrance + glass doors to the corridor) ·
+  `duty_office` · `kit_store` · `canteen` | `briefing` · `cid_office` · `interview`; `corridor` (3.4–3.8 m); back row
+  `gym` (double `gym_doors`) · `stair` (`main_stair`) · `lockers` (`locker_bench`) · `control` (`screen_wall`,
+  `radio_desk`) · `custody` (`booking_desk`, `bench`) · `cells` (`cell_1…4`, `cell_hatches`, via `cell_gate`); rear
+  `sally_port` (van dock, `dock_shutter` from custody, `yard_gate` out). Corridor marks `<room>_foot` stand by each door.
+- `--no-plan` turns it off; `stage.plan` in the compile report says which file, room and rooms.

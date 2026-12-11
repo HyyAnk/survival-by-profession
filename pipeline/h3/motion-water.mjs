@@ -1,6 +1,6 @@
 // Writes the H3 FX F8 + F5 skylight demo stage `episodes/_h3_water_test/` (docs/h3-fx-roadmap.md §7, §10):
-//   Shot 1 (0–4.8 s): Room 1 — hero uses fire extinguisher (`ext_ram` knockdown + `spray` powder cone) while ally `douse`s
-//     a second flame with water bucket; both fires die with steam bursts + wet floor puddle.
+//   Shot 1 (0–4.8 s): Room 1 — hero uses fire extinguisher (`ext_ram` knockdown + `spray` powder cone putting out fire and
+//     blinding an incoming zombie) while ally `douse`s a second flame with water bucket; both fires die with steam bursts + wet floor puddle.
 //   Shot 2 (4.8–10.0 s): Atrium — burning pile + dense `room_smoke` makes worker cough; ceiling `sprinkler` turns on,
 //     douses the fire, thins the smoke (worker stops coughing); meanwhile a zombie on the roof steps onto a skylight glass
 //     pane and triggers `fall_through`, shattering the skylight downward and crashing onto the wet floor.
@@ -34,6 +34,7 @@ const cast = {
     z2: { zombie: true, height: 0.99, coat: "#4b5156", trousers: "#2c3138", shoes: "#3b2f27", hair: "messy_zombie", hairColor: "#262a24", expr: "dead_snarl" },
     z3: { zombie: true, height: 1.0, shirt: "#755258", trousers: "#2d333c", shoes: "#3b2f27", expr: "dead_snarl" },
     z4: { zombie: true, height: 0.97, shirt: "#5e6a51", trousers: "#2f3238", shoes: "#46372c", expr: "dead_snarl" },
+    z5: { zombie: true, height: 1.0, shirt: "#6a5f58", trousers: "#2d323a", shoes: "#3b2f27", expr: "dead_snarl" },
   },
 };
 
@@ -88,6 +89,7 @@ const actors = {
         { t0: 0, clip: "walk", to: [-6.7, -0.8], arrive: 0.7 },
         { t0: 0.7, clip: "idle_alert", face: "z1", fade: 0.2 },
         { t0: 1.9, clip: "ext_spray", face: [-5.4, -1.6], fade: 0.25 },
+        { t0: 3.0, clip: "ext_spray_high", face: "z5", fade: 0.25 },
         { t0: 4.5, clip: "idle_alert", fade: 0.35 },
       ],
     },
@@ -160,6 +162,15 @@ const actors = {
       ],
     },
   },
+  z5: {
+    motion: {
+      start: { pos: [-2.6, 0.9], yaw: -R },
+      segs: [
+        { t0: 0, clip: "z_idle", face: "you" },
+        { t0: 1.8, clip: "z_chase", to: [-4.4, 0.5], arrive: 3.1, fade: 0.25 },
+      ],
+    },
+  },
   helper1: {
     motion: {
       start: { pos: [17.1, -3.5], yaw: R },
@@ -194,7 +205,7 @@ const vehicles = [
 const fx = [
   // Shot 1: Extinguisher + Water Bucket Douse
   { kind: "fire", at: [-5.4, 0, -1.6], t: 0, until: 4.8, w: 1.0, h: 1.3 },
-  { kind: "spray", by: "you", target: [-5.4, 0.35, -1.6], agent: "powder", t: 2.0, until: 4.4 },
+  { kind: "spray", by: "you", target: [[2.0, [-5.4, 0.35, -1.6]], [3.0, [-5.4, 0.35, -1.6]], [3.2, { actor: "z5", dy: 1.35 }], [4.4, { actor: "z5", dy: 1.35 }]], agent: "powder", t: 2.0, until: 4.4 },
   { kind: "fire", at: [-5.0, 0, 1.2], t: 0, until: 4.8, w: 0.7, h: 1.0 },
   { kind: "douse", with: "water", by: "ally", target: [-5.0, 0, 1.2], t: 2.4 },
   // Shot 2: Atrium Sprinkler + Room Smoke + Skylight Fall-Through

@@ -440,6 +440,29 @@ export function compileShowForScene({ scene, L, front, entry, placeName, set, pe
           feeds: [{ id: "EXT-01", label: "STREET", status: "ok", ...(alertLine ? { alertAt: r3(alertLine.a) } : {}), ...(dieLine ? { offAt: r3(dieLine.a + 1.2) } : {}) }],
         },
       ];
+    } else if (pf.type === "kit_item" && pf.params?.state !== "broken" && pf.params?.state !== "off") {
+      const variant = pf.params?.variant || "";
+      const hasScreen = (pf.item === "workstation" && /^(desktop_pc|tv|server_rack|radio_desk)$/.test(variant))
+        || (pf.item === "appliances" && /^(vending|atm)$/.test(variant))
+        || (pf.item === "utility_panel" && variant === "keypad");
+      if (hasScreen) {
+        screensUpdated = true;
+        if (pf.item === "workstation" && primaryShow && !pf.id?.startsWith("auto_")) {
+          pf.screen = { ...primaryShow, t0: 0, title: primaryShow.title };
+        } else if (pf.item === "workstation") {
+          pf.screen = primaryShow && variant === "tv"
+            ? { ...primaryShow, t0: 0, title: primaryShow.title }
+            : {
+                mode: "terminal",
+                title: variant === "server_rack" ? "NODE STATUS" : variant === "radio_desk" ? "DISPATCH" : "SYS LOG",
+                lines: ["NET: ACTIVE", alertLine ? "PERIMETER ALERT" : "LINK: 98%", ...(dieLine ? ["SIGNAL DROP"] : [])],
+              };
+        } else if (pf.item === "appliances" && variant === "atm") {
+          pf.screen = { mode: "terminal", title: "ATM TERMINAL", lines: ["SERVICE READY", "NETWORK: OK"] };
+        } else if (pf.item === "utility_panel" && variant === "keypad") {
+          pf.screen = { mode: "terminal", title: "ACCESS", lines: ["LOCKED", "ENTER PIN"] };
+        }
+      }
     }
   }
 

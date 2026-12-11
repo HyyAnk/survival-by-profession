@@ -67,6 +67,17 @@ export function createCineComposer(renderer, scene, camera, look = {}) {
     }
     gtao.updateGtaoMaterial({ radius: ao.radius ?? 0.35, distanceExponent: 1.4, thickness: 1.2, scale: ao.scale ?? 1.1, samples: 16 });
     gtao.blendIntensity = ao.intensity ?? 0.9;
+    // Do not compute solid-surface ambient occlusion on transparent depthWrite=false effects (boat wakes, splashes, beams)
+    const origOverrideVis = gtao._overrideVisibility.bind(gtao);
+    gtao._overrideVisibility = function () {
+      origOverrideVis();
+      scene.traverse((obj) => {
+        if (obj.visible && (obj.userData?.excludeFromAO || (obj.isMesh && obj.material && !Array.isArray(obj.material) && obj.material.transparent && obj.material.depthWrite === false))) {
+          obj.visible = false;
+          gtao._visibilityCache.push(obj);
+        }
+      });
+    };
     composer.addPass(gtao);
   }
 

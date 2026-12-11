@@ -226,6 +226,7 @@ export function stageAtlas(stageDirs, assetsDir, videoDir) {
     const sceneFile = path.join(dir, "scene.json");
     const sceneJson = fs.existsSync(sceneFile) ? readJson(sceneFile) : null;
     const usesItems = castEntries(readCast(dir)).some(([, a]) => a.items?.length)
+      || (world.prefabs || []).some((p) => p?.type === "kit_item")
       || (sceneJson?.items || []).length > 0
       || (sceneJson?.vehicles || []).some((v) => v.model); // (W7 / wave 6: City Kit items & vehicles)
     if (world.city?.layout) {
@@ -240,6 +241,14 @@ export function stageAtlas(stageDirs, assetsDir, videoDir) {
         if (r.status !== 0) throw new Error(`terrain shade bake failed for ${world.city.layout}: ${(r.stderr || r.stdout || "").slice(-400)}`);
         const shade = path.join(ROOT, "channel", "atlas", "build", "terrain", "shade", world.city.layout);
         for (const ext of ["json", "bin"]) fs.copyFileSync(`${shade}.${ext}`, path.join(assetsDir, "city", `${world.city.layout}.shade.${ext}`));
+      }
+      // the far city (city-far.js, 2026-12-10): every lot round the layout out to the horizon, so a high camera sees whole
+      // cities; baked once per layout, staged as <layout>.far.{json,bin}; world.city.far: false = off
+      if (world.city.far !== false && readJson(src).terrain) {
+        const r = spawnSync(process.execPath, [path.join(ROOT, "pipeline", "atlas", "far-city-build.mjs"), world.city.layout, "--stale"], { encoding: "utf8" });
+        if (r.status !== 0) throw new Error(`far city bake failed for ${world.city.layout}: ${(r.stderr || r.stdout || "").slice(-400)}`);
+        const far = path.join(ROOT, "channel", "atlas", "build", "far", world.city.layout);
+        for (const ext of ["json", "bin"]) fs.copyFileSync(`${far}.${ext}`, path.join(assetsDir, "city", `${world.city.layout}.far.${ext}`));
       }
     }
     if (world.city?.layout || usesItems) needKit = true;

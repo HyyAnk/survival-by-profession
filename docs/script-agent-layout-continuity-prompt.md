@@ -57,7 +57,7 @@ building_map:
 
 - Each `·` part = `who` + `from | at | to | by | behind | into | through | past | near | via | on | exit` + an id of THIS place's layout,
   written bare right after that word. `(…)` = a note (cover, crouched, back to the wall).
-- `<item> right hand` / `left hand` / `both hands` = what is held; it must be in that person's loadout on that day (§4).
+- `<item> right hand` / `left hand` / `both hands` = what is held; it must be in that person's loadout on that day (§4). Add `(carry)`, `(ready)`, or `(stowed)` only when forcing a specific stance: by default, calm/patrol scenes carry weapons relaxed (`riot_shield` held horizontally at the hip, baton/axe low by the leg, rifle slung/one-hand), while work/dialogue/climbing/driving automatically stows them, and narration verbs (`draws`, `unslings`, `raises shield` ↔ `holsters`, `slings`, `sheathes`, `lowers shield`, `puts away`) transition smoothly.
 - Plain words with "the" stay free prose (`by the air units`); LEFT / RIGHT / FAR / NEAR still work where a place has no layout.
 
 ### 3. `props` — the story's objects, each with a catalog id
@@ -84,7 +84,7 @@ loadout:                                       # the hero; every group member ha
   - { day: 30, lost: [pistol], why: "dropped empty on the landing" }
 ```
 
-- Slots: `right` · `left` · `both` (a two-handed hold) · `back` · `belt` (lists). One thing per hand.
+- Slots: `right` · `left` · `both` (a two-handed hold) · `back` · `chest` · `belt` (lists). One thing per hand. Put spare long gear on `back` (diagonal across the back by default; auto-moves to `chest` sling if the character wears a `backpack`), chest-slung rifles/binoculars/radios on `chest`, and sidearms/knives/batons/lights on `belt`.
 - An entry changes only the slots it names; the rest stay. `lost` takes things away (`all` = everything).
 - Values: a prop `id` or an item id. `weapon:` text (v6.2) may stay beside the slots; without slots H3 has to guess.
 

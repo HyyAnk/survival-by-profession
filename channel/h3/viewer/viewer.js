@@ -52,7 +52,7 @@ try {
   console.warn("[H3] wardrobe.json not loaded", err);
 }
 const EXPR_HUMAN = [["calm", "Bình thường"], ["focused", "Tập trung"], ["grim", "Cau có"], ["shout", "Hét"], ["panic", "Hoảng"], ["surprised", "Ngạc nhiên"], ["sad", "Buồn"], ["happy", "Cười"], ["blink", "Nhắm mắt"]];
-const EXPR_ZOMBIE = [["dead_snarl", "Gầm"], ["bite_open", "Há miệng"], ["bite", "Cắn"], ["bite_snap", "Nghiến răng"], ["dead_closed", "Nhắm mắt (đã gục)"]];
+const EXPR_ZOMBIE = [["dead_snarl", "Gầm"], ["bite_open", "Há miệng"], ["bite", "Cắn"], ["bite_snap", "Nghiến răng"], ["dead_blind", "Mù mắt (nhắm mắt, gầm)"], ["dead_closed", "Nhắm mắt (đã gục)"]];
 
 // Sliders: [key, label, min, max, sign = 1] — key = pose field, optionally .index. The slider shows
 // value × sign, so left and right joints move the same way on screen (S.joints keeps real pose values).

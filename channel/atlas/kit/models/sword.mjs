@@ -189,6 +189,9 @@ function katana(k, p, { seg, worn, bladeMat, spineMat, guardMat, trimMat, wrapMa
 
   k.point('tip', [0, yTip, zT], [0, 0, 1]);
   k.point('strike', [0, katanaCurveY(0.52) + halfH(0.52), 0.52], [0, 1, 0]);
+  k.point('mount_belt', [0, 0, 0.04], [0, 0, 1], { up: [-1, 0, 0] });
+  k.point('mount_back', [0, 0, 0.36], [0, 0, 1], { up: [1, 0, 0] });
+  k.point('mount_chest', [0, 0, 0.36], [0, 0, 1], { up: [-1, 0, 0] });
 }
 
 // -----------------------------------------------------------------------------
@@ -260,6 +263,9 @@ function saya(k, p, { seg, worn, guardMat, trimMat, wrapMat, sayaMat }) {
 
   k.point('tip', [0, yC1, zEnd], [0, 0, 1]);
   k.point('strike', [0, sayaCurveY(0.32) + 0.014, 0.32], [0, 1, 0]);
+  k.point('mount_belt', [0, 0, 0.04], [0, 0, 1], { up: [-1, 0, 0] });
+  k.point('mount_back', [0, 0, 0.28], [0, 0, 1], { up: [1, 0, 0] });
+  k.point('mount_chest', [0, 0, 0.28], [0, 0, 1], { up: [-1, 0, 0] });
 }
 
 // -----------------------------------------------------------------------------
@@ -313,6 +319,7 @@ function kunai(k, p, { seg, worn, bladeMat, spineMat, wrapMat }) {
 
   k.point('tip', [0, 0, 0.175], [0, 0, 1]);
   k.point('strike', [0, 0.006, 0.115], [0, 1, 0]);
+  k.point('mount_belt', [0, 0, 0], [0, 0, 1], { up: [-1, 0, 0] });
 }
 
 // -----------------------------------------------------------------------------
@@ -373,4 +380,5 @@ function shuriken(k, p, { worn, bladeMat, spineMat }) {
 
   k.point('tip', [0, 0, 0.055], [0, 0, 1]);
   k.point('strike', [0, 0.0025, 0.042], [0, 1, 0]);
+  k.point('mount_belt', [0, 0, 0], [0, 0, 1], { up: [-1, 0, 0] });
 }

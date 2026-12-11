@@ -51,7 +51,8 @@
 import * as THREE from "../vendor/three.module.js";
 import { clamp, lerp, smooth01 } from "./motion.js";
 import { fkPose } from "./motion-ik.js";
-import { vehicleAt, vehicleFrame, vehicleLocalPoint, vehicleScale } from "./motion-vehicle.js";
+import { vehicleAt, vehicleFrame, vehicleLocalPoint, vehicleScale, jointChainQuat, seatJointNode, IS_WATERCRAFT, IS_AIRCRAFT, IS_RAIL } from "./motion-vehicle.js";
+import { vehicleGeo } from "./vehicle-geo.js";
 
 /** Where a rider's pelvis sits against a seat anchor (model metres): up off the anchor, back against the backrest. */
 export const SEAT_OFFSET = [0, 0.03, -0.13];
@@ -87,10 +88,20 @@ const POINT = (F, name) => {
   }
 };
 
+const IS_UPRIGHT_PLATFORM = (seat) => /^(fork_stand|fork_l|fork_r|(bucket|basket)_(stand|floor)|ladder_top(_stand)?)$/.test(seat || "");
+const IS_HANG_POINT = (seat) => /^hook(_hang|_drop)?$/.test(seat || "");
+
 function norm(r) {
   const t1 = r.t1 ?? 9999;
+  const seat = r.seat || "seat_driver";
+  const isPlat = r.vehicle && IS_UPRIGHT_PLATFORM(seat);
+  const isHang = r.vehicle && IS_HANG_POINT(seat);
+  const point = r.point ?? (isPlat ? "root" : isHang ? "hands" : "pelvis");
+  const worldUp = r.worldUp ?? (isPlat || isHang ? true : false);
+  const noFloor = r.noFloor ?? (isHang && point !== "root" ? true : false);
   return {
-    ...r, t1, joint: r.joint ?? "chest", point: r.point ?? "pelvis", offset: r.offset ?? (r.vehicle && r.point !== "root" ? SEAT_OFFSET : [0, 0, 0]),
+    ...r, t1, joint: r.joint ?? "chest", point, worldUp, noFloor,
+    offset: r.offset ?? (r.vehicle && point !== "root" && !isPlat && !isHang ? SEAT_OFFSET : [0, 0, 0]),
     frame: r.frame ?? (r.joint === "hands" ? "root" : "joint"), yaw: r.yaw ?? 0, at: r.at ?? [0, 0],
     fade: r.fade ?? (r.vehicle && r.t0 === 0 ? 0 : 0.4), fadeOut: r.t1 == null ? 0 : (r.fadeOut ?? 0.3), mid: (r.t0 + t1) / 2,
   };
@@ -154,6 +165,17 @@ function rideRoot(carrier, e, t) {
   const i = Math.min(carrier.rx.length - 2, Math.floor(f));
   const cx = lerp(carrier.rx[i], carrier.rx[i + 1], f - i), cz = lerp(carrier.rz[i], carrier.rz[i + 1], f - i), cy = lerp(carrier.ryaw[i], carrier.ryaw[i + 1], f - i);
   const c = Math.cos(cy), s = Math.sin(cy);
+  if (e.vspec && e.dynamicSeat && !e.path && !e._atSet) {
+    const sp = vehicleLocalPoint(e.vspec, e.seat || "seat_driver", t) || new V3();
+    const sc = e.sc ?? vehicleScale(e.vspec);
+    const ax = (sp.x + e.offset[0]) * sc, az = (sp.z + e.offset[2]) * sc;
+    let seatYaw = 0;
+    if (e.seatNode) {
+      const fwd = new V3(0, 0, 1).applyQuaternion(jointChainQuat(e.vspec, e.seatNode, t));
+      seatYaw = Math.atan2(fwd.x, fwd.z);
+    }
+    return { x: cx + ax * c + az * s, z: cz - ax * s + az * c, yaw: cy + seatYaw + e.yaw };
+  }
   if (e.path && e.seatXZ) {
     const P = pathAt(e, t), y = e.yaw + P.yaw;
     const ax = e.seatXZ[0] + P.pos[0] * e.sc + (P.lead || 0) * Math.sin(y), az = e.seatXZ[1] + P.pos[2] * e.sc + (P.lead || 0) * Math.cos(y);
@@ -171,7 +193,9 @@ function pathAt(e, t) {
     const a = P[i], b = P[i + 1];
     if (t > b.t) continue;
     const k = smooth01((t - a.t) / Math.max(1e-6, b.t - a.t));
-    return { pos: [0, 1, 2].map((j) => lerp(a.pos[j], b.pos[j], k)), yaw: lerp(a.yaw, b.yaw, k), lead: lerp(a.lead || 0, b.lead || 0, k) };
+    const out = { pos: [0, 1, 2].map((j) => lerp(a.pos[j], b.pos[j], k)), yaw: lerp(a.yaw, b.yaw, k), lead: lerp(a.lead || 0, b.lead || 0, k) };
+    if (a.rot || b.rot) out.rot = [0, 1, 2].map((j) => lerp(a.rot?.[j] ?? 0, b.rot?.[j] ?? 0, k));
+    return out;
   }
   return P.at(-1);
 }
@@ -203,14 +227,15 @@ export function settleRides(tracks, relock, downSpans = null, vehicles = null) {
           C.ryaw.push(j ? C.ryaw[j - 1] + wrapPi(p.yaw - C.ryaw[j - 1]) : p.yaw);
         }
         e.carrier = C;
+        e.sc = vehicleScale(e.vspec);
+        e.seatNode = seatJointNode(e.vspec, e.seat || "seat_driver");
+        e.dynamicSeat = !!e.seatNode;
         if (!e._atSet && !(e.at && (e.at[0] || e.at[1]))) {
           const sp = vehicleLocalPoint(e.vspec, e.seat || "seat_driver", e.t0);
-          const sc = vehicleScale(e.vspec);
-          if (sp) e.at = [(sp.x + e.offset[0]) * sc, (sp.z + e.offset[2]) * sc];
+          if (sp) e.at = [(sp.x + e.offset[0]) * e.sc, (sp.z + e.offset[2]) * e.sc];
         }
         if (e.path && e.path.length) {
           const sp = vehicleLocalPoint(e.vspec, e.seat || "seat_driver", e.t0) || new V3();
-          e.sc = vehicleScale(e.vspec);
           e.seatXZ = [(sp.x + e.offset[0]) * e.sc, (sp.z + e.offset[2]) * e.sc];
         }
         // (getting in / out — motion-board.js: the actor's own root path already stands where the ride lets go; no hand-off
@@ -300,14 +325,63 @@ export function rideAttach(track, t, root, P) {
         const VF = vehicleFrame(e.vspec, t);
         const seat = vehicleLocalPoint(e.vspec, e.seat || "seat_driver", t, VF.at) || new V3();
         const Pp = e.path && e.path.length ? pathAt(e, t) : null;
-        if (Pp) seat.add(new V3(...Pp.pos));
-        const target = seat.add(new V3(...e.offset)).multiplyScalar(VF.scale).applyQuaternion(VF.quat).add(VF.pos);
-        const Qf = VF.quat.clone().multiply(ry(e.yaw + (Pp ? Pp.yaw : 0)));
-        if (e.rot) Qf.multiply(new Q4().setFromEuler(new THREE.Euler(e.rot[0], e.rot[1], e.rot[2], "XYZ")));
+        const Qjoint = e.seatNode ? jointChainQuat(e.vspec, e.seatNode, t, VF.at) : null;
+        let target, Qf;
+        if (e.worldUp) {
+          // Gravity-vertical frame anchored to the vehicle point (e.g. hanging rope ladder, aerial platform, crane hook)
+          const anchorW = seat.clone().multiplyScalar(VF.scale).applyQuaternion(VF.quat).add(VF.pos);
+          let yawW = VF.at.yaw;
+          if (Qjoint) {
+            const fwd = new V3(0, 0, 1).applyQuaternion(VF.quat.clone().multiply(Qjoint));
+            yawW = Math.atan2(fwd.x, fwd.z);
+          }
+          const Qyaw = ry(yawW);
+          const off = new V3(...e.offset);
+          if (Pp) off.add(new V3(...Pp.pos));
+          target = anchorW.add(off.multiplyScalar(VF.scale).applyQuaternion(Qyaw));
+          Qf = Qyaw.clone().multiply(ry(e.yaw + (Pp ? Pp.yaw : 0)));
+        } else {
+          if (Pp) seat.add(new V3(...Pp.pos));
+          target = seat.clone().add(new V3(...e.offset)).multiplyScalar(VF.scale).applyQuaternion(VF.quat).add(VF.pos);
+          Qf = VF.quat.clone();
+          if (Qjoint) Qf.multiply(Qjoint);
+          Qf.multiply(ry(e.yaw + (Pp ? Pp.yaw : 0)));
+        }
+        const rot = Pp?.rot || e.rot;
+        if (rot) Qf.multiply(new Q4().setFromEuler(new THREE.Euler(rot[0], rot[1], rot[2], "XYZ")));
         const v = POINT(F, e.point).sub(F.pelvisP).applyQuaternion(Qf).multiplyScalar(D.scale);
         pos.lerp(target.clone().sub(v), w);
         quat.slerp(Qf.clone().multiply(P.q.pelvisRot), w);
         wSum = Math.max(wSum, w);
+        if (IS_WATERCRAFT(e.vspec) && !e.noFloor && w > 0.25) {
+          const hg = vehicleGeo(e.vspec);
+          const fl = (hg?.hull?.floorY ?? 0) * VF.scale;
+          const relFloor = (VF.pos.y + fl - (root.y || 0)) / D.scale;
+          P._rideFloor = P._rideFloor == null ? relFloor : lerp(P._rideFloor, relFloor, w);
+        } else if (IS_AIRCRAFT(e.vspec) && !e.worldUp && !e.noFloor && w > 0.01) {
+          const hg = vehicleGeo(e.vspec);
+          const cabFl = seat.clone();
+          cabFl.y = (hg?.heli?.yFloor ?? 0.58) - 0.08;
+          cabFl.z += 0.42;
+          const flW = cabFl.multiplyScalar(VF.scale).applyQuaternion(VF.quat).add(VF.pos).y;
+          const relFloor = e.groundY != null
+            ? (e.groundY - (root.y || 0)) / D.scale
+            : (flW - (root.y || 0)) / D.scale;
+          const wk = smooth01((w - 0.15) / 0.75);
+          if (wk > 0) P._rideFloor = P._rideFloor == null ? relFloor * wk : lerp(P._rideFloor, relFloor, wk);
+        } else if (IS_RAIL(e.vspec) && !e.noFloor && w > 0.25) {
+          const hg = vehicleGeo(e.vspec);
+          const fl = (hg?.rail?.floorY ?? 1.06) * VF.scale;
+          const relFloor = e.groundY != null
+            ? (e.groundY - (root.y || 0)) / D.scale
+            : (VF.pos.y + fl - (root.y || 0)) / D.scale;
+          P._rideFloor = P._rideFloor == null ? relFloor : lerp(P._rideFloor, relFloor, w);
+        } else if (!e.noFloor && w > 0.05 && (e.point === "root" || e.groundY != null)) {
+          const flY = e.groundY != null ? e.groundY : target.y;
+          const relFloor = (flY - (root.y || 0)) / D.scale;
+          const wk = smooth01((w - 0.05) / 0.45);
+          if (wk > 0) P._rideFloor = P._rideFloor == null ? relFloor : lerp(P._rideFloor, relFloor, wk);
+        }
         // the upper body goes with the drive, a beat late: out of a turn, forward on the brake
         const k = (e.sway ?? 1) * w;
         if (k > 0) {

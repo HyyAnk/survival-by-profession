@@ -86,6 +86,9 @@ function crowbar(k, { worn, rusty, body, edge }) {
 
   k.point('strike', [0, 0.097, 0.566], [0, 0.92, 0.39]);
   k.point('tip', [0, 0.071, 0.466], [0, -0.35, -0.94]);
+  k.grip('grip_carry', [0, 0, 0.24], [0, 0, 1], [1, 0, 0]);
+  k.point('mount_back', [0, 0, 0.24], [0, 0, 1], { up: [1, 0, 0] });
+  k.point('mount_chest', [0, 0, 0.24], [0, 0, 1], { up: [-1, 0, 0] });
 }
 
 // 2. Halligan: forged head at +Z with perpendicular adze (+Y) + tapered pick (-Y), flared fork at -Z
@@ -135,6 +138,9 @@ function halligan(k, { worn, rusty, steel, edge }) {
 
   k.point('strike', [0, 0.099, 0.584], [0, 1, 0]);
   k.point('tip', [0, 0, 0.592], [0, 0, 1]);
+  k.grip('grip_carry', [0, 0, 0.26], [0, 0, 1], [1, 0, 0]);
+  k.point('mount_back', [0, 0, 0.26], [0, 0, 1], { up: [1, 0, 0] });
+  k.point('mount_chest', [0, 0, 0.26], [0, 0, 1], { up: [-1, 0, 0] });
 }
 
 // 3. Short bar: compact flat wonder bar with curved nail-puller lip at +Z and bevelled flat end at -Z
@@ -184,6 +190,7 @@ function short_bar(k, { worn, rusty, body, edge }) {
 
   k.point('strike', [0, 0.057, 0.342], [0, 1, 0]);
   k.point('tip', [0, 0.054, 0.350], [0, 0.3, 0.95]);
+  k.point('mount_belt', [0, 0, 0.08], [0, 0, 1], { up: [1, 0, 0] });
 }
 
 // 4. Steel bar: round steel bar / scaffold pipe with collars and knurling at grip
@@ -212,6 +219,9 @@ function steel_bar(k, { worn, rusty, tube, edge }) {
 
   k.point('strike', [0, 0.017, 0.68], [0, 1, 0]);
   k.point('tip', [0, 0, 0.760], [0, 0, 1]);
+  k.grip('grip_carry', [0, 0, 0.32], [0, 0, 1], [1, 0, 0]);
+  k.point('mount_back', [0, 0, 0.32], [0, 0, 1], { up: [1, 0, 0] });
+  k.point('mount_chest', [0, 0, 0.32], [0, 0, 1], { up: [-1, 0, 0] });
 }
 
 // 5. Track bar: long heavy 1.5 m railroad lining/pinch bar with thickened chisel wedge toe at +Z
@@ -249,4 +259,7 @@ function track_bar(k, { worn, rusty, steel, edge }) {
 
   k.point('strike', [0, 0.042, 1.245], [0, 1, 0]);
   k.point('tip', [0, 0.050, 1.280], [0, 0.35, 0.94]);
+  k.grip('grip_carry', [0, 0, 0.50], [0, 0, 1], [1, 0, 0]);
+  k.point('mount_back', [0, 0, 0.50], [0, 0, 1], { up: [1, 0, 0] });
+  k.point('mount_chest', [0, 0, 0.50], [0, 0, 1], { up: [-1, 0, 0] });
 }

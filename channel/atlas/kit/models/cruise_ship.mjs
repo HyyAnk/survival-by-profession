@@ -10,7 +10,7 @@ export const meta = {
   kit: 2,
   group: 'ship_large',
   title: 'Ocean cruise ship (GA layout: lobbies, corridors, outside stairs & lowering lifeboats)',
-  status: 'review',
+  status: 'approved',
   author: 'antigravity',
   params: {
     variant: { list: ['mid_cruise', 'mega_cruise'] },

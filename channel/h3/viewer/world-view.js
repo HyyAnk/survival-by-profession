@@ -31,14 +31,19 @@ const state = { look: q.get("look") === "flat" ? "flat" : "painted",   // the pa
 const stageVi = (l) => (l.stage ? `W${l.stage}` : "bản gốc");
 const madeVi = (l) => { const d = new Date(l.made); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const opt = (l, exact) => `<option value="${l.name}${exact ? "|exact" : ""}"${l.name === NAME ? " selected" : ""}>${exact ? l.name : l.base} · ${stageVi(l)} · ${madeVi(l)}${l.open_pins ? ` · ${l.open_pins} ghim` : ""}</option>`;
-const olds = layouts.filter((l) => !l.latest);
-$("layout").innerHTML = `<optgroup label="Bản mới nhất">${layouts.filter((l) => l.latest).map((l) => opt(l, false)).join("")}</optgroup>`
-  + (olds.length ? `<optgroup label="Bản cũ">${olds.map((l) => opt(l, true)).join("")}</optgroup>` : "");
+// one list the owner can trust (owner 2026-12-10 "chỉ còn 4 khu"): "Bản chuẩn" = areas built by the block generator (W5+);
+// a newest version still at the stand-in stage (cut-outs the scene compiler makes around a test episode's places) goes to its
+// own group; older versions are not listed at all — still openable by URL (`&exact=1`), and listed only while one is open
+const std = layouts.filter((l) => l.latest && l.stage > 0), cuts = layouts.filter((l) => l.latest && !l.stage);
+const olds = layouts.filter((l) => !l.latest && l.name === NAME);
+$("layout").innerHTML = `<optgroup label="Bản chuẩn (W5)">${std.map((l) => opt(l, false)).join("")}</optgroup>`
+  + (cuts.length ? `<optgroup label="Cắt cho tập phim (thử) — chưa qua W5">${cuts.map((l) => opt(l, false)).join("")}</optgroup>` : "")
+  + (olds.length ? `<optgroup label="Bản cũ (đang mở)">${olds.map((l) => opt(l, true)).join("")}</optgroup>` : "");
 $("layout").onchange = () => {
   const [name, ex] = $("layout").value.split("|"), u = new URLSearchParams({ layout: name, hour: state.hour, weather: state.weather, ink: state.ink ? 1 : 0 });
   if (ex) u.set("exact", "1"); if (state.look === "flat") u.set("look", "flat"); location.search = u.toString();
 };
-$("ver").textContent = CUR ? `${CUR.latest ? "Bản mới nhất" : "Bản cũ"} · ${stageVi(CUR)} · làm lúc ${madeVi(CUR)} · tự tải lại khi có bản mới` : "";
+$("ver").textContent = CUR ? `${!CUR.latest ? "Bản cũ" : CUR.stage ? "Bản chuẩn" : "Cắt cho tập thử"} · ${stageVi(CUR)} · làm lúc ${madeVi(CUR)} · tự tải lại khi có bản mới` : "";
 $("weather").innerHTML = WEATHERS.map((w) => `<option value="${w}"${w === state.weather ? " selected" : ""}>${WEATHER_VI[w] || w}</option>`).join("");
 $("hour").value = state.hour; $("ink").checked = state.ink;
 document.title = `Xem Thế Giới — ${NAME}`;
@@ -61,7 +66,12 @@ applyCityAtmosphere(scene, camera, layout.terrain ? { near: 1200, far: 16000 } :
 const shadeFile = !layout.terrain ? null : await (async () => {
   try { const base = `../../atlas/build/terrain/shade/${NAME}${q.get("erosion") === "0" ? ".noero" : ""}`, [m, b] = await Promise.all([fetch(`${base}.json`), fetch(`${base}.bin`)]); return m.ok && b.ok ? { meta: await m.json(), bytes: new Uint8Array(await b.arrayBuffer()) } : true; } catch { return true; }
 })();
-const city = createCity({ layout, kit, toonGrad, noInk, look: state.look, terrainShade: !!layout.terrain && q.get("tshade") !== "0", terrainFile: shadeFile && shadeFile !== true ? shadeFile : null, landTrees: q.get("ltrees") !== "0", landRocks: q.get("lrocks") !== "0", waterReflect: q.get("wrefl") !== "0" });   // terrain shade (owner approved 2026-12-10, terrain-shade.js): land shadows at any hour + rock on steep faces; tshade=0 = off   // painted ground + trees (approved 2026-12-10, docs/world-ground.md "Painted look")
+// the far city (pipeline/atlas/far-city-build.mjs → city-far.js, 2026-12-10): every lot round the area out to the horizon,
+// so a high camera sees whole cities; ?far=0 = off (before / after)
+const farFile = !layout.terrain || q.get("far") === "0" ? null : await (async () => {
+  try { const base = `../../atlas/build/far/${NAME}`, [m, b] = await Promise.all([fetch(`${base}.json`), fetch(`${base}.bin`)]); return m.ok && b.ok ? { meta: await m.json(), bytes: new Uint8Array(await b.arrayBuffer()) } : null; } catch { return null; }
+})();
+const city = createCity({ layout, kit, toonGrad, noInk, look: state.look, farCity: farFile, farGlow: true, terrainShade: !!layout.terrain && q.get("tshade") !== "0", terrainFile: shadeFile && shadeFile !== true ? shadeFile : null, landTrees: q.get("ltrees") !== "0", landRocks: q.get("lrocks") !== "0", waterReflect: q.get("wrefl") !== "0" });   // terrain shade (owner approved 2026-12-10, terrain-shade.js): land shadows at any hour + rock on steep faces; tshade=0 = off   // painted ground + trees (approved 2026-12-10, docs/world-ground.md "Painted look")
 scene.add(city.group);
 city.prepare();
 const loadMs = Math.round(performance.now() - t0);
@@ -242,6 +252,7 @@ const layerSeen = new Set();
 const matKey = new Map();   // material -> the city's material key ("~mass" = a massing stand-in); grows as tiles load
 function layerKey(o) {   // a readable group: tiles (merged by material) split into real models / massing, the ground by part
   const chain = []; for (let p = o; p && p !== city.group; p = p.parent) chain.unshift(p.name || "");
+  if (chain[0] === "city:far") return "thành phố xa";
   if (/^tile:/.test(chain[0])) { const m = Array.isArray(o.material) ? o.material[0] : o.material; return String(matKey.get(m) || "").includes("~mass") ? "nhà: khối giản lược" : "nhà, cây, xe, đồ vật"; }
   const leaf = chain[chain.length - 1] || o.type, all = chain.join(" ");
   if (/bridge/i.test(all)) return "cầu";
@@ -419,8 +430,9 @@ requestAnimationFrame(loop);
 
 // ---------- always the newest version: reload when the layout is rewritten, a newer version appears or the kit changes ----------
 // (the URL already carries the camera, so a reload comes back to the same view; a change is taken once it has been still for one
-// poll, so a half-written file is never loaded; while a note is being typed the reload waits behind a button)
-{
+// poll, so a half-written file is never loaded; while a note is being typed the reload waits behind a button). ?live=0 = never
+// (world-shot.mjs: a still must not be reloaded away while another session writes a kit model)
+if (q.get("live") !== "0") {
   const stampNow = async () => { try { return await (await fetch("/api/stamp", { cache: "no-store" })).json(); } catch { return null; } };
   const key = (s) => s && JSON.stringify([s.kit, s.layouts[NAME], EXACT ? 0 : Object.keys(s.layouts).filter((n) => n.startsWith(CUR?.base ?? NAME)).sort()]);
   let seen = key(await stampNow()), pending = null;

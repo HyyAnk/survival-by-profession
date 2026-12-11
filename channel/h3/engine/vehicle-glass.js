@@ -60,14 +60,27 @@ export function measureGlass(r, meshBySlotN, geo, params = {}) {
   // (faces that look forward / up — not the side windows, whose faces look out along x)
   const bpos = glassPos(body, (nx, ny, nz) => Math.abs(nx) < 0.5 && nz > 0.2);
   if (bpos.length && !broken) {
-    // (the front-most pane, and whatever such glass lies within a metre behind its bottom edge)
+    // (the front-most pane, and whatever such glass lies within a metre behind its bottom edge;
+    //  on helicopters with lower chin panes ahead of the upper canopy, prefer the taller upper canopy when chin is low)
     const C = boxOf(bpos);
-    const zMax = C ? C.mx[2] : -Infinity, inWs = (p) => p[2] > zMax - 1.0;
-    const W = C && boxOf(bpos, inWs);
+    const zMax = C ? C.mx[2] : -Infinity;
+    const beltRef = geo.anchors?.seat_driver?.pos?.[1] != null ? geo.anchors.seat_driver.pos[1] + 0.25 : null;
+    const upperPos = beltRef != null
+      ? (() => {
+          const up = [];
+          for (let i = 0; i < bpos.length; i += 3) if (bpos[i + 1] >= beltRef) up.push(bpos[i], bpos[i + 1], bpos[i + 2]);
+          return up;
+        })()
+      : [];
+    const usePos = upperPos.length >= 18 ? upperPos : bpos;
+    const U = boxOf(usePos);
+    const uzMax = U ? U.mx[2] : zMax;
+    const inWs = (p) => p[2] > uzMax - 1.15;
+    const W = U && boxOf(usePos, inWs);
     if (W && W.mx[1] - W.mn[1] > 0.2) {
-      const bot = boxOf(bpos, (p) => inWs(p) && p[1] <= W.mn[1] + 0.04);
-      const top = boxOf(bpos, (p) => inWs(p) && p[1] >= W.mx[1] - 0.04);
-      const wide = boxOf(bpos, (p) => p[2] > W.mn[2] - 0.02 && p[2] < W.mx[2] + 0.02 && p[1] > W.mn[1] - 0.02 && p[1] < W.mx[1] + 0.02 && Math.abs(p[0]) < geo.halfW - 0.12);
+      const bot = boxOf(usePos, (p) => inWs(p) && p[1] <= W.mn[1] + 0.04);
+      const top = boxOf(usePos, (p) => inWs(p) && p[1] >= W.mx[1] - 0.04);
+      const wide = boxOf(usePos, (p) => p[2] > W.mn[2] - 0.02 && p[2] < W.mx[2] + 0.02 && p[1] > W.mn[1] - 0.02 && p[1] < W.mx[1] + 0.02 && Math.abs(p[0]) < geo.halfW - 0.12);
       if (bot && top) {
         const zb = bot.mx[2], yb = W.mn[1], zt = top.mn[2], yt = W.mx[1];
         const dz = zt - zb, dy = yt - yb, l = Math.hypot(dz, dy) || 1;

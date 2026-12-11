@@ -44,12 +44,14 @@ const ZONE_GUESS = [
   [/\b(lobby|foyer|reception|front desk|control|briefing|custody|booking|room)\b/, "room", [10, 8]],
 ];
 const MARK_GUESS = [
-  [/\b(desk|counter|table|workbench|booking)\b/, "desk"],
+  [/\b(radio_desk|radio desk|dispatch_desk|desktop_pc|server_rack|screen_wall|screens?|monitors?|tv|console)\b/, "workstation"],
+  [/\b(fridge|stove|vending_machine|vending|atm|appliances)\b/, "appliance"],
+  [/\b(breaker_box|breaker|fuse_box|valve_wheel|sluice_wheel|keypad|generator|cctv|utility_panel)\b/, "utility"],
   [/\b(bench|pew)\b/, "bench"],
-  [/\b(chair|stool|seat|office chair|sofa)\b/, "chair"],
+  [/\b(gun_locker|metal_locker|lockers?|safe|display_case|locker_safe)\b/, "lockers"],
+  [/\b(desk|counter|table|workbench|booking)\b/, "desk"],
+  [/\b(chair|stool|seat|office chair|office_chair)\b/, "chair"],
   [/\b(cells?|hatch(es)?|bars|cage)\b/, "cell"],
-  [/\b(lockers?|metal locker|gun locker|safe|filing cabinet|wardrobe|bookcase|shop shelf|shelf|shelves)\b/, "lockers"],
-  [/\b(screens?|monitors?|cctv|console|desktop pc|tv|server rack|radio desk|board)\b/, "screen_wall"],
   [/\b(stairs?|steps|stairway)\b/, "stair"],
   [/\b(ladder|rung|hatchway)\b/, "ladder"],
   [/\b(ropes?|climbing rope|cable)\b/, "rope"],
@@ -114,7 +116,14 @@ function layoutOf(P0) {
   });
   const idx = new Map(zones.map((z, i) => [z.id, i]));
   const marks = [];
-  for (const m of P.marks) marks.push({ id: m.id, zone: m.zone, kind: markKind(m), name: m.what || m.id.replace(/_/g, " "), item: m.item?.ok ? m.item.ref : null });
+  for (const m of P.marks) marks.push({
+    id: m.id,
+    zone: m.zone,
+    kind: markKind(m),
+    name: m.what || m.id.replace(/_/g, " "),
+    item: m.item?.ok ? m.item.ref : null,
+    itemSpec: m.item?.ok ? { id: m.item.item, variant: m.item.variant || null, ref: m.item.ref } : null,
+  });
   // zone ids are spots too ("you to cells" = into the cells): the middle of the zone
   for (const z of zones) marks.push({ id: z.id, zone: z.id, kind: "zone", at: [0, 0], name: z.name, synthetic: true });
   const doors = [];
@@ -183,7 +192,7 @@ export function stageFor(scene) {
     return out;
   }
   for (const c of S.clauses) {
-    if (c.hold) out.hands.push({ who: c.hold.who || "you", item: c.hold.item || c.hold.ref, variant: c.hold.variant || null, hand: c.hold.slot === "left" ? "L" : c.hold.slot === "both" ? "both" : "R" });
+    if (c.hold) out.hands.push({ who: c.hold.who || "you", item: c.hold.item || c.hold.ref, variant: c.hold.variant || null, hand: c.hold.slot === "left" ? "L" : c.hold.slot === "both" ? "both" : "R", ...(c.hold.stance ? { stance: c.hold.stance } : {}), ...(c.hold.prop ? { prop: c.hold.prop } : {}) });
     if (!c.rel) { if (!c.hold) out.raw.push(c.text); continue; }
     const who = String(c.who_id || c.who || "").toLowerCase().trim();
     if (c.rel === "exit") { if (c.ref && c.kind) out.exit.push(c.ref); else out.raw.push(c.text); continue; }
@@ -203,19 +212,75 @@ export function propItems() {
   return (H3?.props || []).map((p) => ({ name: p.name, prop: p.id || null, id: p.item?.ok ? p.item.item : null, variant: p.item?.ok ? p.item.variant : null, wanted: p.item?.ref || null, params: null, look: p.look || "" }));
 }
 
-/** What a character holds on a day: { R, L, holster?, both?, source } — model ids (pistol, riot_shield, baton …). */
+/** Default body mount for an item when stowed (single source of truth for layout.mjs & props.mjs). */
+export function defaultStowMount(itemId, variant = null, slot = null) {
+  if (slot === "back") return "back";
+  if (slot === "chest") return "chest";
+  if (/^(pistol|flare_pistol)$/.test(itemId || "")) return "holster";
+  if (itemId === "shotgun" && variant === "sawn_off") return "holster";
+  if (itemId === "binoculars" || (itemId === "first_aid" && variant === "stethoscope") || (itemId === "radio" && variant === "handset")) return "chest";
+  if (itemId === "bag" && variant === "satchel") return "shoulder_r";
+  if (itemId === "flashlight" && variant === "headlamp") return "head";
+  if ((itemId === "axe" && /^(hatchet|crash_axe)$/.test(variant || ""))
+    || (itemId === "pry_bar" && variant === "short_bar")
+    || (itemId === "rope" && variant === "hank")) return "pelvis_back";
+  if ((itemId === "baton" && !/^(staff|pipe_staff)$/.test(variant || ""))
+    || itemId === "knife"
+    || itemId === "flashlight"
+    || (itemId === "radio" && variant !== "field_radio")
+    || itemId === "keys"
+    || itemId === "throwable"
+    || itemId === "wrench"
+    || (itemId === "ammo_kit" && variant !== "ammo_can")
+    || (itemId === "sword" && variant !== "katana")
+    || (itemId === "burner_wand" && /^(welding_torch|blowtorch)$/.test(variant || ""))
+    || (itemId === "hammer" && /^(claw|mallet)$/.test(variant || ""))
+    || (itemId === "cutters_lock" && /^(cuffs|padlock)$/.test(variant || ""))) return "belt_l";
+  if (slot === "belt") return "holster";
+  return "back";
+}
+
+/** What a character holds on a day: { R, L, variants?, props?, holster?, both?, stowed?, source } — model ids. */
 export function handsFor(who, day) {
   const cur = carryOn(H3?.loadout, who, day);
   if (!cur) return { R: null, L: null };
   const id = (h) => (h && h.item) || null;
   const R = id(cur.both) || id(cur.right), L = cur.both ? null : id(cur.left);
-  const belt = [...(cur.belt || []), ...(cur.back || [])].map(id).filter(Boolean);
-  return { R, L, ...(R !== "pistol" && L !== "pistol" && belt.includes("pistol") ? { holster: "pistol" } : {}), ...(cur.both ? { both: true } : {}), source: "loadout" };
+  const variants = {};
+  const props = {};
+  if (cur.both || cur.right) {
+    const h = cur.both || cur.right;
+    if (h.variant) variants.R = h.variant;
+    if (h.prop) props.R = h.prop;
+  }
+  if (!cur.both && cur.left) {
+    if (cur.left.variant) variants.L = cur.left.variant;
+    if (cur.left.prop) props.L = cur.left.prop;
+  }
+  const stowed = [
+    ...(cur.back || []).filter((h) => h && h.item).map((h) => ({ id: h.item, variant: h.variant || null, prop: h.prop || null, mount: "back" })),
+    ...(cur.chest || []).filter((h) => h && h.item).map((h) => ({ id: h.item, variant: h.variant || null, prop: h.prop || null, mount: "chest" })),
+    ...(cur.belt || []).filter((h) => h && h.item).map((h) => ({ id: h.item, variant: h.variant || null, prop: h.prop || null, mount: defaultStowMount(h.item, h.variant, "belt") })),
+  ];
+  const beltIds = stowed.map((s) => s.id);
+  return {
+    R, L,
+    ...(Object.keys(variants).length ? { variants } : {}),
+    ...(Object.keys(props).length ? { props } : {}),
+    ...(stowed.length ? { stowed } : {}),
+    ...(R !== "pistol" && L !== "pistol" && beltIds.includes("pistol") ? { holster: "pistol" } : {}),
+    ...(cur.both ? { both: true } : {}),
+    source: "loadout",
+  };
 }
 
-/** Fortifications standing in a place on a day: [{ day, zone, at, what, item (ref), broken_day }]. */
+/** Fortifications standing in a place on a day: [{ day, zone, at, what, item (ref), itemSpec?, broken_day }]. */
 export function fortifyFor(place, day) {
   const k = placeKey(place);
   return (H3?.fortify || []).filter((f) => (!f.place || placeKey(f.place) === k) && (f.day ?? 0) <= day && (f.broken_day == null || day < f.broken_day))
-    .map((f) => ({ ...f, item: f.item?.ok ? f.item.ref : f.item?.ref || null }));
+    .map((f) => ({
+      ...f,
+      item: f.item?.ok ? f.item.ref : f.item?.ref || null,
+      itemSpec: f.item?.ok ? { id: f.item.item, variant: f.item.variant || null, ref: f.item.ref } : null,
+    }));
 }

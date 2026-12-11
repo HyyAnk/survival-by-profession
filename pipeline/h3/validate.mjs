@@ -34,6 +34,18 @@ export async function validateH3Episode(epDirInput) {
   const { SHOW_MODES } = await import(
     pathToFileURL(path.join(ROOT, "channel", "h3", "engine", "show-draw.js")).href
   );
+  const { INTERIOR_RIGS, TRACKING_RIGS } = await import(
+    pathToFileURL(path.join(ROOT, "channel", "h3", "engine", "vehicle-cam.js")).href
+  );
+
+  let itemsCatalog = null;
+  const getItemsCatalog = () => {
+    if (itemsCatalog) return itemsCatalog;
+    const p = path.join(ROOT, "channel", "atlas", "kit", "items.json");
+    const raw = fs.existsSync(p) ? readJson(p, { models: [] }) : { models: [] };
+    itemsCatalog = new Map((raw.models || []).map((m) => [m.id, m]));
+    return itemsCatalog;
+  };
 
   // 1) World textures
   const sharedTexRoot = path.join(ROOT, "channel", "h3", "textures");
@@ -77,6 +89,22 @@ export async function validateH3Episode(epDirInput) {
       const sp = world.prefabs[i];
       if (!sp?.type || !hasPrefab(sp.type)) {
         errors.push(`world.prefabs[${i}] has unknown type "${sp?.type}". Valid: ${PREFAB_TYPES.join(", ")}`);
+        continue;
+      }
+      if (sp.type === "kit_item") {
+        if (!sp.item || typeof sp.item !== "string") {
+          errors.push(`world.prefabs[${i}] (kit_item) missing item id`);
+        } else {
+          const modPath = path.join(ROOT, "channel", "atlas", "kit", "models", `${sp.item}.mjs`);
+          if (!fs.existsSync(modPath)) {
+            errors.push(`world.prefabs[${i}] (kit_item) unknown City Kit model "${sp.item}" (no models/${sp.item}.mjs)`);
+          } else if (sp.params?.variant) {
+            const cat = getItemsCatalog().get(sp.item);
+            if (cat?.variants && !Object.prototype.hasOwnProperty.call(cat.variants, sp.params.variant)) {
+              errors.push(`world.prefabs[${i}] (kit_item ${sp.item}) unknown variant "${sp.params.variant}" (valid: ${Object.keys(cat.variants).join(", ")})`);
+            }
+          }
+        }
       }
     }
   }
@@ -110,12 +138,32 @@ export async function validateH3Episode(epDirInput) {
     if (sorted[0].t0 > 0.001) {
       errors.push(`Camera timeline gap at start: first shot starts at ${sorted[0].t0}s`);
     }
+    const vehicleIds = new Set();
+    for (const v of scene.vehicles || []) {
+      if (!v?.id) continue;
+      vehicleIds.add(v.id);
+      if (v.consist) {
+        const cCfg = typeof v.consist === "number" ? { cars: v.consist } : v.consist;
+        const count = Math.max(1, cCfg.cars ?? (Array.isArray(cCfg.variants) ? cCfg.variants.length : 1));
+        for (let ci = 1; ci < count; ci++) {
+          vehicleIds.add((cCfg.ids && cCfg.ids[ci - 1]) || `${v.id}_car${ci + 1}`);
+        }
+      }
+    }
     for (let i = 0; i < sorted.length; i++) {
       const s = sorted[i];
       if (!(s.t1 > s.t0)) errors.push(`Camera shot ${i} invalid range [${s.t0}, ${s.t1}]`);
-      // a camera-kit shot (`frame`) is built from the bodies and checked by the camera gate
+      // a camera-kit shot (`frame`) is built from the bodies or a vehicle and checked by the camera gate
       if (!s.frame && (!Array.isArray(s.pos0) || !Array.isArray(s.pos1) || !Array.isArray(s.look0) || !Array.isArray(s.look1))) {
         errors.push(`Camera shot ${i} missing pos0/pos1/look0/look1 vectors`);
+      }
+      if (s.frame?.vehicle) {
+        if (!vehicleIds.has(s.frame.vehicle)) {
+          errors.push(`[CAM_FRAME] Camera shot ${i} references unknown vehicle "${s.frame.vehicle}"`);
+        }
+        if (s.frame.rig && !INTERIOR_RIGS.has(s.frame.rig) && !TRACKING_RIGS.has(s.frame.rig)) {
+          errors.push(`[CAM_FRAME] Camera shot ${i} has unknown vehicle rig "${s.frame.rig}"`);
+        }
       }
       if (i > 0 && sorted[i].t0 > sorted[i - 1].t1 + 0.02) {
         errors.push(`Camera gap between ${sorted[i - 1].t1}s and ${sorted[i].t0}s`);
@@ -159,6 +207,11 @@ export async function validateH3Episode(epDirInput) {
         errors.push(`[ZOMBIE_CLIMB] ${id} (${where}): zombies can only walk stairs (z_stairs_up / z_stairs_down), cannot use "${s?.clip}"`);
       }
     }
+    for (const ev of [...(m.board || []), ...(m.alight || [])]) {
+      if (ev?.how === "rope_ladder" || ev?.onto === "ladder" || /^ladder/.test(ev?.seat || "")) {
+        errors.push(`[ZOMBIE_CLIMB] ${id} (motion): zombies can only walk stairs (z_stairs_up / z_stairs_down), cannot climb ladders`);
+      }
+    }
   }
   for (let i = 0; i < (scene.ik || []).length; i++) {
     const b = scene.ik[i];
@@ -193,22 +246,55 @@ export async function validateH3Episode(epDirInput) {
   if (scene.crowds != null) {
     if (!Array.isArray(scene.crowds)) errors.push("scene.crowds must be an array");
     else {
-      const prefabIds = new Set((world.prefabs || []).map((p) => p?.id).filter(Boolean));
+      const prefabsById = new Map((world.prefabs || []).filter((p) => p?.id).map((p) => [p.id, p]));
+      const prefabIds = new Set(prefabsById.keys());
+      let checkCrowdMoundSpec = null;
+      if (scene.crowds.some((cr) => cr?.mound != null)) {
+        ({ checkCrowdMoundSpec } = await import(
+          pathToFileURL(path.join(ROOT, "channel", "h3", "engine", "crowd-sim.js")).href
+        ));
+      }
       scene.crowds.forEach((cr, i) => {
         const tag = `[CROWD_SCHEMA] scene.crowds[${i}]`;
         if (!cr?.id) errors.push(`${tag} missing id`);
+        if (cr?.kind != null && cr.kind !== "zombie" && cr.kind !== "living") {
+          errors.push(`${tag} invalid kind "${cr.kind}" (expected "zombie" or "living")`);
+        }
         if (!Array.isArray(cr?.members) && !(Number(cr?.count) > 0)) errors.push(`${tag} needs count > 0 or members[]`);
         if (!Array.isArray(cr?.members) && !cr?.spawn) errors.push(`${tag} missing spawn`);
         const chkTgt = (t) => {
           if (t && typeof t === "object" && !Array.isArray(t)) {
             if (t.actor && !castMap.has(t.actor)) errors.push(`${tag} target.actor "${t.actor}" is not in cast.json`);
             if (t.door && !prefabIds.has(t.door)) errors.push(`${tag} target.door "${t.door}" is not in world.prefabs`);
+            if (t.to) chkTgt(t.to);
+            if (t.at) chkTgt(t.at);
           }
         };
         chkTgt(cr?.target);
         for (const seg of cr?.targets || []) chkTgt(seg?.to ?? seg?.target ?? (seg?.door ? { door: seg.door } : null));
+        for (const ex of cr?.exits || []) chkTgt(ex);
+        for (const wp of cr?.flow || []) chkTgt(wp);
+        for (const [hi, h] of (cr?.handoffs || []).entries()) {
+          if (!h?.actor) errors.push(`${tag}.handoffs[${hi}] missing actor`);
+          else if (!castMap.has(h.actor)) errors.push(`${tag}.handoffs[${hi}] actor "${h.actor}" is not in cast.json`);
+          if (typeof h?.at !== "number" || !Number.isFinite(h.at) || h.at < 0) errors.push(`${tag}.handoffs[${hi}] needs at >= 0`);
+          else if (Number.isFinite(duration) && h.at > duration) warnings.push(`${tag}.handoffs[${hi}] at (${h.at}s) exceeds scene.duration (${duration}s)`);
+          if (h?.member != null && (!Number.isInteger(h.member) || h.member < 0 || (Number(cr?.count) > 0 && h.member >= Number(cr.count)))) {
+            errors.push(`${tag}.handoffs[${hi}] invalid member index ${h.member}`);
+          }
+        }
         for (const did of Object.keys(cr?.doorBreak || {})) {
           if (!prefabIds.has(did)) errors.push(`${tag} doorBreak.${did} is not in world.prefabs`);
+        }
+        if (cr?.mound != null && checkCrowdMoundSpec) {
+          const mr = checkCrowdMoundSpec(cr.mound, {
+            where: `[CROWD_MOUND] scene.crowds[${i}].mound`,
+            prefabsById,
+            prefabIds,
+            duration,
+          });
+          errors.push(...mr.errors);
+          warnings.push(...mr.warnings);
         }
       });
     }
@@ -254,6 +340,159 @@ export async function validateH3Episode(epDirInput) {
         }
       });
     }
+  }
+
+  // 5c-bis) Stance Conflict gate: warn if climbing / driving / two-handed box carry while holding ready/engage weapons
+  {
+    const READY_CLIPS = /^(shield_guard|shield_brace|pistol_aim|pistol_low|longgun_aim|longgun_ready|melee_ready|melee_ready_1h|blade_ready|knife_ready)$/;
+    const HANDS_FREE_SEGS = /^(ladder_|climb_ladder|climb_fence|rope_|climb_rope|wall_climb|mantle|swim|push_heavy)/;
+    const durEnd = Number.isFinite(duration) ? duration : 9999;
+    const itemWindowsFor = (actorId) => {
+      const out = [];
+      for (const it of scene.items || []) {
+        if (/^(crate|stretcher|flashlight|keys)$/.test(it.id || "")) continue;
+        const att = [...(it.attach || [])].sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
+        for (let k = 0; k < att.length; k++) {
+          const st = att[k];
+          if (st.actor !== actorId || st.mode !== "hand") continue;
+          if (st.stance !== "ready" && st.stance !== "engage") continue;
+          const t0 = st.t ?? 0;
+          const t1 = att[k + 1]?.t ?? durEnd;
+          out.push({ t0, t1, what: `${it.id} (${st.stance})` });
+        }
+      }
+      return out;
+    };
+    const layerWindows = (segs) => {
+      const sorted = [...(segs || [])].sort((a, b) => (a.t0 ?? 0) - (b.t0 ?? 0));
+      const out = [];
+      for (let k = 0; k < sorted.length; k++) {
+        const s = sorted[k];
+        if (!READY_CLIPS.test(s.clip || "")) continue;
+        out.push({ t0: s.t0 ?? 0, t1: sorted[k + 1]?.t0 ?? durEnd, what: s.clip });
+      }
+      return out;
+    };
+    for (const [id, sp] of Object.entries(scene.actors || {})) {
+      if (castMap.get(id)?.zombie) continue;
+      const m = sp?.motion || {};
+      const busyWins = [];
+      for (const r of m.ride || []) {
+        if (r?.seat === "seat_driver" || r?.seat === "seat_rider") busyWins.push({ t0: r.t0 ?? 0, t1: r.t1 ?? durEnd, reason: `driving (${r.seat})` });
+      }
+      const segsSorted = [...(m.segs || [])].sort((a, b) => (a.t0 ?? 0) - (b.t0 ?? 0));
+      for (let k = 0; k < segsSorted.length; k++) {
+        const s = segsSorted[k];
+        if (HANDS_FREE_SEGS.test(s?.clip || "")) busyWins.push({ t0: s.t0 ?? 0, t1: s.arrive ?? segsSorted[k + 1]?.t0 ?? Math.min(durEnd, (s.t0 ?? 0) + 2.5), reason: s.clip });
+      }
+      const upsSorted = [...(m.upper || [])].sort((a, b) => (a.t0 ?? 0) - (b.t0 ?? 0));
+      for (let k = 0; k < upsSorted.length; k++) {
+        const s = upsSorted[k];
+        if (s?.clip === "carry_box") busyWins.push({ t0: s.t0 ?? 0, t1: upsSorted[k + 1]?.t0 ?? Math.min(durEnd, (s.t0 ?? 0) + 2.5), reason: "carry_box" });
+      }
+      if (!busyWins.length) continue;
+      const weaponWins = [
+        ...itemWindowsFor(id),
+        ...layerWindows(m.upper),
+        ...(m.layers || []).flatMap((l) => layerWindows(l.segs)),
+      ];
+      for (const bw of busyWins) {
+        if (bw.t1 - bw.t0 < 0.35) continue;
+        for (const ww of weaponWins) {
+          const ov0 = Math.max(bw.t0 + 0.15, ww.t0 + 0.15);
+          const ov1 = Math.min(bw.t1 - 0.15, ww.t1 - 0.15);
+          if (ov1 > ov0 + 0.1) {
+            warnings.push(`[STANCE_CONFLICT] ${id}: "${ww.what}" active during ${bw.reason} (${ov0.toFixed(1)}–${ov1.toFixed(1)}s) — stow weapon first`);
+          }
+        }
+      }
+    }
+  }
+
+  // 5d) Vehicles, Watercraft, Rail & Aircraft schema checks
+  const WATERCRAFT_VARIANTS = {
+    small_boat: new Set(["rowboat", "skiff", "rib", "canoe", "raft"]),
+    big_boat: new Set(["houseboat", "trawler", "patrol"]),
+    cruise_ship: new Set(["mid_cruise", "mega_cruise"]),
+    train: new Set(["commuter", "metro"]),
+    helicopter: new Set(["utility", "transport"]),
+  };
+  const VALID_SEA = new Set(["calm", "chop", "swell", "storm"]);
+  if (scene.rails != null) {
+    if (!Array.isArray(scene.rails)) errors.push("scene.rails must be an array");
+    else {
+      scene.rails.forEach((r, i) => {
+        const tag = `[RAIL_SCHEMA] scene.rails[${i}] (${r?.id || "?"})`;
+        if (!r?.id) errors.push(`${tag} missing id`);
+        if (!Array.isArray(r?.points) || r.points.length < 2) errors.push(`${tag} needs at least 2 points`);
+      });
+    }
+  }
+  if (scene.vehicles != null) {
+    if (!Array.isArray(scene.vehicles)) errors.push("scene.vehicles must be an array");
+    else {
+      scene.vehicles.forEach((v, i) => {
+        const tag = `[VEHICLE_SCHEMA] scene.vehicles[${i}] (${v?.id || "?"})`;
+        if (!v?.id) errors.push(`${tag} missing id`);
+        const mid = typeof v?.model === "string" ? v.model : v?.model?.id;
+        const mvar = v?.variant ?? (typeof v?.model === "object" ? v.model.variant : null);
+        if (mid) {
+          const cat = getItemsCatalog().get(mid);
+          const knownVars = WATERCRAFT_VARIANTS[mid] || (cat?.variants ? new Set(Object.keys(cat.variants)) : null);
+          if (mvar && knownVars && !knownVars.has(mvar)) {
+            errors.push(`${tag} unknown variant "${mvar}" for ${mid}`);
+          }
+          if (mid !== "train" && mid !== "helicopter" && v.sea && !VALID_SEA.has(v.sea)) {
+            errors.push(`${tag} unknown sea state "${v.sea}". Valid: calm, chop, swell, storm`);
+          }
+          if (mid === "train") {
+            for (const [si, st] of (v.stops || []).entries()) {
+              if (st?.tArrive != null && st?.tDepart != null && Number(st.tDepart) < Number(st.tArrive)) {
+                errors.push(`${tag}.stops[${si}] needs tDepart >= tArrive`);
+              }
+            }
+            for (const [di, dw] of (v.doors || []).entries()) {
+              if (dw?.t0 != null && dw?.t1 != null && !(Number(dw.t1) > Number(dw.t0))) {
+                errors.push(`${tag}.doors[${di}] needs t0 < t1`);
+              }
+            }
+          }
+          const moorList = Array.isArray(v.mooring) ? v.mooring : v.mooring && typeof v.mooring === "object" ? [v.mooring] : [];
+          moorList.forEach((mr, mi) => {
+            if (mr?.t0 != null && mr?.t1 != null && !(Number(mr.t1) > Number(mr.t0))) {
+              errors.push(`${tag}.mooring[${mi}] needs t0 < t1 (got ${mr.t0}..${mr.t1})`);
+            }
+          });
+          if (v.hydraulics != null) {
+            const items = Array.isArray(v.hydraulics) ? v.hydraulics : [v.hydraulics];
+            items.forEach((h, hi) => {
+              if (!h || typeof h !== "object") errors.push(`${tag}.hydraulics[${hi}] must be an object`);
+              else if (h.t0 != null && h.t1 != null && Number(h.t1) < Number(h.t0)) {
+                errors.push(`${tag}.hydraulics[${hi}] needs t1 >= t0`);
+              }
+            });
+          }
+          if (v.turret != null && typeof v.turret === "object" && !Array.isArray(v.turret)) {
+            if (v.turret.maxRate != null && !(Number(v.turret.maxRate) > 0)) errors.push(`${tag}.turret.maxRate must be > 0`);
+          }
+          for (const [fi, fe] of (Array.isArray(v.fire) ? v.fire : v.fire ? [v.fire] : []).entries()) {
+            if (fe?.bursts != null && Number(fe.bursts) < 1) errors.push(`${tag}.fire[${fi}].bursts must be >= 1`);
+          }
+        }
+      });
+    }
+  }
+  if (Array.isArray(scene.fx)) {
+    scene.fx.forEach((e, fi) => {
+      if (e && /^(tank_fire|cannon_fire|apc_fire|turret_fire)$/.test(e.kind)) {
+        if (!e.vehicle || !vehicleIds.has(e.vehicle)) {
+          errors.push(`[VEHICLE_FX] scene.fx[${fi}] (${e.kind}) references unknown vehicle "${e.vehicle || ""}"`);
+        }
+        if (e.bursts != null && Number(e.bursts) < 1) {
+          errors.push(`[VEHICLE_FX] scene.fx[${fi}] (${e.kind}) bursts must be >= 1`);
+        }
+      }
+    });
   }
 
   // 6) Audio stems, ambience & music cues

@@ -110,6 +110,9 @@ function baseball_wood(k, p, ctx) {
   const { seg, worn, broken, woodBody, woodWrap, hasWoodTape, woodBand } = ctx;
   k.grip('grip_r', [0, 0, 0], [0, 0, 1], [1, 0, 0]);
   k.grip('grip_l', [0, 0, 0.16], [0, 0, 1], [-1, 0, 0]);
+  k.grip('grip_carry', [0, 0, 0.28], [0, 0, 1], [1, 0, 0]);
+  k.point('mount_back', [0, 0, 0.30], [0, 0, 1], { up: [1, 0, 0] });
+  k.point('mount_chest', [0, 0, 0.30], [0, 0, 1], { up: [-1, 0, 0] });
 
   if (!broken) {
     k.point('strike', [0, 0.0345, 0.59], [0, 1, 0]);
@@ -192,6 +195,9 @@ function baseball_alu(k, p, ctx) {
   const { seg, worn, broken, aluBody, aluAccent, aluGrip } = ctx;
   k.grip('grip_r', [0, 0, 0], [0, 0, 1], [1, 0, 0]);
   k.grip('grip_l', [0, 0, 0.155], [0, 0, 1], [-1, 0, 0]);
+  k.grip('grip_carry', [0, 0, 0.28], [0, 0, 1], [1, 0, 0]);
+  k.point('mount_back', [0, 0, 0.30], [0, 0, 1], { up: [1, 0, 0] });
+  k.point('mount_chest', [0, 0, 0.30], [0, 0, 1], { up: [-1, 0, 0] });
 
   if (!broken) {
     k.point('strike', [0, 0.033, 0.56], [0, 1, 0]);
@@ -262,6 +268,9 @@ function cricket(k, p, ctx) {
   const { seg, worn, broken, cricketWillow, cricketGrip, cricketBand } = ctx;
   k.grip('grip_r', [0, 0, 0], [0, 0, 1], [1, 0, 0]);
   k.grip('grip_l', [0, 0, 0.145], [0, 0, 1], [-1, 0, 0]);
+  k.grip('grip_carry', [0, 0, 0.28], [0, 0, 1], [1, 0, 0]);
+  k.point('mount_back', [0, 0, 0.30], [0, 0, 1], { up: [1, 0, 0] });
+  k.point('mount_chest', [0, 0, 0.30], [0, 0, 1], { up: [-1, 0, 0] });
 
   const drawCricketBlade = (zOff, yOff, xOff, bladeName) => {
     const o = bladeName ? { name: bladeName } : {};
@@ -369,6 +378,9 @@ function golf(k, p, ctx) {
   const { seg, worn, broken, golfHead, golfShaft, golfGrip, golfAccent } = ctx;
   k.grip('grip_r', [0, 0, 0], [0, 0, 1], [1, 0, 0]);
   k.grip('grip_l', [0, 0, 0.16], [0, 0, 1], [-1, 0, 0]);
+  k.grip('grip_carry', [0, 0, 0.34], [0, 0, 1], [1, 0, 0]);
+  k.point('mount_back', [0, 0, 0.36], [0, 0, 1], { up: [1, 0, 0] });
+  k.point('mount_chest', [0, 0, 0.36], [0, 0, 1], { up: [-1, 0, 0] });
 
   const drawClubHead = (hx, hy, hz, headName) => {
     const o = headName ? { name: headName } : {};

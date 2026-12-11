@@ -9,11 +9,12 @@ import { vehicleAt, vehicleBox, TWO_WHEEL, addVehicleBumps } from "./motion-vehi
 /**
  * Deterministic Crowd Simulator (pure JS + Three math — runs identically in Node gates and Browser).
  *
- * Pre-bakes a lightweight 10 Hz timeline for all `scene.crowds[]` zombies so:
+ * Pre-bakes a lightweight 10 Hz timeline for all `scene.crowds[]` (both zombies and living crowds) so:
  *   - Frame evaluation `evalMember(sim, i, t)` is O(1) and 100% seek-safe (zero state carried across frames).
- *   - Anti-overlap capsule separation + tangential slip prevents clumping/stacking.
+ *   - Anti-overlap capsule separation + tangential slip prevents clumping/stacking and models doorway bottlenecks.
  *   - Solid world colliders & closed doors block movement; pushing crowds rattle/bow doors and can burst them open.
- *   - Integrates with `fireAreas` (flee on ignition, mass burn + crumple + char on contact), explosions, and collapses.
+ *   - Integrates with `fireAreas` (flee on ignition, mass burn + crumple + char on contact), explosions, collapses,
+ *     living evacuation flows/exits, zombie-threat flee, and seamless `handoffs` to full rig3 actors for bite/turn clips.
  */
 
 export const CROWD_SIM_HZ = 10;
@@ -30,6 +31,100 @@ export const CS_FLEE = 4;
 export const CS_BURN = 5;
 export const CS_DEAD = 6;
 export const CS_FALL = 7;
+export const CS_PILE_BASE = 8;
+export const CS_CLAMBER = 9;
+export const CS_TOP_REACH = 10;
+export const CS_WALK = 11;
+export const CS_PANIC_RUN = 12;
+export const CS_COWER = 13;
+export const CS_SQUEEZE = 14;
+
+export const MOUND_DEFAULTS = {
+  maxHeight: 2.8,
+  baseY: 0,
+  buildRate: 0.28,
+  climbSpeed: 0.48,
+  slopeAngle: 38,
+  spillOver: false,
+  collapseOnBlast: true,
+  collapseOnFire: true,
+};
+
+/** Validate an opt-in `scene.crowds[].mound` specification. */
+export function checkCrowdMoundSpec(mound, ctx = {}) {
+  const { where = "mound", prefabsById = null, prefabIds = null, duration = Infinity } = ctx;
+  const errors = [];
+  const warnings = [];
+  if (!mound || typeof mound !== "object" || Array.isArray(mound)) {
+    return { errors: [`${where} must be an object { wall | at, ... }`], warnings };
+  }
+
+  const isFin = (v) => typeof v === "number" && Number.isFinite(v);
+  if (mound.wall != null) {
+    if (typeof mound.wall !== "string" || !mound.wall.trim()) {
+      errors.push(`${where}.wall must be a non-empty prefab id string`);
+    } else if (prefabIds && !prefabIds.has(mound.wall)) {
+      errors.push(`${where}.wall "${mound.wall}" is not in world.prefabs`);
+    } else if (prefabsById) {
+      const wp = prefabsById.get(mound.wall);
+      if (wp && wp.type === "wall_box" && !wp.collider) {
+        warnings.push(`${where}.wall "${mound.wall}" has no collider — add collider: "solid" so the crowd banks against it`);
+      }
+    }
+  }
+
+  if (mound.at != null) {
+    if (!Array.isArray(mound.at) || (mound.at.length !== 2 && mound.at.length !== 3) || !mound.at.every(isFin)) {
+      errors.push(`${where}.at must be [x, z] or [x, y, z]`);
+    }
+  }
+  if (mound.normal != null) {
+    if (!Array.isArray(mound.normal) || mound.normal.length !== 2 || !mound.normal.every(isFin) || Math.hypot(mound.normal[0], mound.normal[1]) <= 1e-4) {
+      errors.push(`${where}.normal must be a non-zero [nx, nz] vector`);
+    }
+  }
+  if (mound.width != null && (!isFin(mound.width) || mound.width <= 0)) {
+    errors.push(`${where}.width must be > 0`);
+  }
+
+  if (mound.wall == null) {
+    if (mound.at == null) errors.push(`${where} needs wall or explicit at [x, z]`);
+    if (mound.normal == null) errors.push(`${where} without wall needs normal [nx, nz]`);
+    if (mound.width == null) errors.push(`${where} without wall needs width > 0`);
+  }
+
+  if (mound.maxHeight != null && (!isFin(mound.maxHeight) || mound.maxHeight <= 0 || mound.maxHeight > 15)) {
+    errors.push(`${where}.maxHeight must be in (0, 15] metres`);
+  }
+  if (mound.baseY != null && !isFin(mound.baseY)) {
+    errors.push(`${where}.baseY must be a finite number`);
+  }
+  if (mound.depth != null && (!isFin(mound.depth) || mound.depth <= 0.4)) {
+    errors.push(`${where}.depth must be > 0.4 m`);
+  }
+  if (mound.buildRate != null && (!isFin(mound.buildRate) || mound.buildRate <= 0)) {
+    errors.push(`${where}.buildRate must be > 0 m/s`);
+  }
+  if (mound.climbSpeed != null && (!isFin(mound.climbSpeed) || mound.climbSpeed <= 0)) {
+    errors.push(`${where}.climbSpeed must be > 0 m/s`);
+  }
+  if (mound.slopeAngle != null && (!isFin(mound.slopeAngle) || mound.slopeAngle < 15 || mound.slopeAngle > 65)) {
+    errors.push(`${where}.slopeAngle must be 15–65 degrees`);
+  }
+  if (mound.t0 != null) {
+    if (!isFin(mound.t0) || mound.t0 < 0) errors.push(`${where}.t0 must be >= 0`);
+    else if (Number.isFinite(duration) && mound.t0 >= duration) {
+      warnings.push(`${where}.t0 (${mound.t0}s) is at or after scene.duration (${duration}s)`);
+    }
+  }
+  for (const flag of ["spillOver", "collapseOnBlast", "collapseOnFire"]) {
+    if (mound[flag] != null && typeof mound[flag] !== "boolean") {
+      errors.push(`${where}.${flag} must be a boolean`);
+    }
+  }
+
+  return { errors, warnings };
+}
 
 const hash01 = (n) => {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
@@ -50,8 +145,16 @@ function lerpAngle(a, b, t) {
   return a + wrapAngle(b - a) * t;
 }
 
-function speedForPace(pace, height = 1) {
+function speedForPace(pace, height = 1, living = false) {
   const k = 1.0; // standard scale k
+  if (living) {
+    if (pace === "walk") return paceSpeed("walk") * k * height;
+    if (pace === "limp") return paceSpeed("limp") * k * height;
+    if (pace === "jog") return paceSpeed("jog") * k * height;
+    if (pace === "sprint") return paceSpeed("sprint") * k * height;
+    if (pace === "panic" || pace === "flee" || pace === "run") return paceSpeed("sprint") * 0.90 * k * height;
+    return paceSpeed("walk") * k * height;
+  }
   if (pace === "z_shamble" || pace === "shamble") return 0.62 * height;
   if (pace === "z_run" || pace === "run") return 2.85 * height;
   if (pace === "z_wander" || pace === "wander") return paceSpeed("z_wander") * k * height;
@@ -59,10 +162,11 @@ function speedForPace(pace, height = 1) {
   return paceSpeed("z_chase") * k * height;
 }
 
-/** Extract solid AABBs and interactive door descriptors from world.prefabs + city colliders. */
+/** Extract solid AABBs, doorway openings, and interactive door descriptors from world.prefabs + city colliders. */
 function extractObstacles(world) {
   const solids = [];
   const doors = new Map();
+  const openings = [];
 
   for (const sp of world.prefabs || []) {
     if (!sp) continue;
@@ -85,6 +189,11 @@ function extractObstacles(world) {
         for (const o of ops) {
           addPart((left + (o.x - o.w * 0.5)) * 0.5, o.x - o.w * 0.5 - left, 0, H);
           if (o.y > 0.25) addPart(o.x, o.w, 0, o.y);
+          else {
+            const ox = alongX ? sp.pos[0] + o.x : sp.pos[0];
+            const oz = alongX ? sp.pos[2] : sp.pos[2] - o.x;
+            openings.push({ x: ox, z: oz, w: o.w ?? 1.2, alongX });
+          }
           left = o.x + o.w * 0.5;
         }
         addPart((left + L * 0.5) * 0.5, L * 0.5 - left, 0, H);
@@ -107,12 +216,23 @@ function extractObstacles(world) {
         minZ: sp.pos[2] - d * 0.5,
         maxZ: sp.pos[2] + d * 0.5,
       });
+    } else if (sp.type === "kit_item" && sp.collider === "solid" && Array.isArray(sp.pos)) {
+      const sx = Array.isArray(sp.size) ? sp.size[0] : 0.7;
+      const sz = Array.isArray(sp.size) ? sp.size[2] : 0.7;
+      solids.push({
+        id: sp.id || sp.item || "kit_item",
+        minX: sp.pos[0] - sx * 0.5,
+        maxX: sp.pos[0] + sx * 0.5,
+        minZ: sp.pos[2] - sz * 0.5,
+        maxZ: sp.pos[2] + sz * 0.5,
+      });
     } else if (sp.type === "gym_double_doors") {
       const id = sp.id || "gym_doors";
       const [gx, , gz] = sp.pos;
       const rot = sp.rotY ?? 0;
       const hw = (sp.width ?? 2.4) * 0.5;
       const hd = 0.22;
+      openings.push({ x: gx, z: gz, w: hw * 2, alongX: Math.abs(Math.sin(rot)) < 0.5 });
       doors.set(id, {
         id,
         type: "gym_double_doors",
@@ -131,9 +251,9 @@ function extractObstacles(world) {
     } else if (sp.type === "hinged_door" || (sp.type === "cell_door" && sp.hinged)) {
       const id = sp.id || sp.type;
       const w = sp.width ?? 1.1;
-      const oriented = sp.type === "hinged_door" && Boolean(sp.pos || sp.rotY != null || sp.wall);
+      const oriented = Boolean(sp.pos || sp.rotY != null || sp.wall);
       const WALL_ROTY = { back: 0, front: Math.PI, left: Math.PI * 0.5, right: -Math.PI * 0.5 };
-      const rot = oriented ? (sp.rotY ?? WALL_ROTY[sp.wall] ?? 0) : 0;
+      const rot = oriented ? (sp.rotY ?? WALL_ROTY[sp.wall] ?? (sp.dir === -1 ? Math.PI : 0)) : 0;
       const alignX = sp.alignX ?? (sp.type === "cell_door" ? -1 : sp.hinge === "right" ? -1 : 1);
       let cx, cz;
       if (oriented && sp.pos) {
@@ -146,6 +266,7 @@ function extractObstacles(world) {
         cz = pz - alignX * w * 0.5 * Math.sin(rot);
       }
       const openAt = sp.state === "open" ? 0 : (sp.openAnim?.openStart ?? sp.swing?.openAt ?? sp.openAt ?? null);
+      openings.push({ x: cx, z: cz, w, alongX: Math.abs(Math.sin(rot)) < 0.5 });
       doors.set(id, {
         id,
         type: sp.type,
@@ -164,7 +285,7 @@ function extractObstacles(world) {
     }
   }
 
-  return { solids, doors };
+  return { solids, doors, openings };
 }
 
 function pointInPoly(pts, x, z) {
@@ -186,30 +307,40 @@ function insideAnySolid(solids, x, z, pad = AGENT_RADIUS) {
 
 /** Generate deterministic non-overlapping spawn points from a crowd spawn specification. */
 function generateMembers(crowd, idxOffset, solids, rnd) {
-  const defaultShirts = ["#5e676d", "#4f5d70", "#725056", "#5f6b52", "#686258", "#47525e"];
-  const defaultTrousers = ["#2d3548", "#2f3238", "#3a3530", "#262b30"];
-  const defaultSkins = ["#8a9c7c", "#7d9070", "#94a486", "#75876b"];
+  const isLiving = crowd.kind === "living" || crowd.living === true || crowd.zombie === false;
+  const defaultShirts = isLiving
+    ? ["#4b5c6e", "#7d4640", "#5a684e", "#6d6558", "#3a4659", "#8c7258", "#585366"]
+    : ["#5e676d", "#4f5d70", "#725056", "#5f6b52", "#686258", "#47525e"];
+  const defaultTrousers = isLiving
+    ? ["#272d38", "#2d323a", "#38332e", "#20242b", "#3d4859"]
+    : ["#2d3548", "#2f3238", "#3a3530", "#262b30"];
+  const defaultSkins = isLiving
+    ? ["#dcdad5", "#d8c4b0", "#e2d4c8", "#c8a98e"]
+    : ["#8a9c7c", "#7d9070", "#94a486", "#75876b"];
   const pal = crowd.palette || {};
   const shirts = pal.shirts || defaultShirts;
   const trousers = pal.trousers || defaultTrousers;
   const skins = pal.skins || defaultSkins;
 
   const spacing = crowd.spacing ?? crowd.spawn?.spacing ?? 0.56;
-  const pace = crowd.pace || "z_chase";
+  const pace = crowd.pace || (isLiving ? (crowd.panic ? "panic" : "walk") : "z_chase");
   const count = Array.isArray(crowd.members) ? crowd.members.length : Math.max(1, Number(crowd.count) || 12);
   const out = [];
 
   const makeMember = (i, x, z, yaw, ov = {}) => {
     const height = ov.height ?? (0.94 + rnd() * 0.12);
-    const baseSpeed = ov.speed ?? crowd.speed ?? speedForPace(ov.pace || pace, height);
+    const mPace = ov.pace || pace;
+    const baseSpeed = ov.speed ?? crowd.speed ?? speedForPace(mPace, height, isLiving);
     return {
       idx: idxOffset + i,
+      localIdx: i,
       crowdId: crowd.id,
+      living: isLiving,
       seed: rnd(),
       sidePref: rnd() < 0.5 ? 1 : -1,
       height,
       speed: baseSpeed * (0.9 + rnd() * 0.2),
-      pace: ov.pace || pace,
+      pace: mPace,
       shirt: ov.shirt || shirts[Math.floor(rnd() * shirts.length)],
       trousers: ov.trousers || trousers[Math.floor(rnd() * trousers.length)],
       skin: ov.skin || skins[Math.floor(rnd() * skins.length)],
@@ -219,9 +350,16 @@ function generateMembers(crowd, idxOffset, solids, rnd) {
       fearless: !!(ov.fearless ?? crowd.fearless),
       fireproof: !!(ov.fireproof ?? crowd.fireproof),
       fleeFire: crowd.fleeFire !== false,
+      fleeZombies: isLiving ? crowd.fleeZombies !== false : false,
+      panicRadius: crowd.panicRadius ?? 8.0,
+      fleeRadius: crowd.fleeRadius ?? 4.8,
+      panicAt: ov.panicAt ?? crowd.panicAt ?? (crowd.panic ? 0 : null),
       burnable: crowd.burnable !== false,
-      pushPower: crowd.pushPower ?? 1.0,
+      pushPower: crowd.pushPower ?? (isLiving ? 0.65 : 1.0),
       t0: ov.t0 ?? crowd.t0 ?? 0,
+      promoteAt: null,
+      promoteActor: null,
+      promoteGuideDur: 0.65,
     };
   };
 
@@ -290,9 +428,25 @@ function generateMembers(crowd, idxOffset, solids, rnd) {
   return out;
 }
 
+function resolvePointRef(tgt, t, actorPosFn, doors) {
+  if (!tgt) return null;
+  if (Array.isArray(tgt)) return tgt;
+  if (tgt.to) return resolvePointRef(tgt.to, t, actorPosFn, doors);
+  if (tgt.at) return resolvePointRef(tgt.at, t, actorPosFn, doors);
+  if (tgt.actor && actorPosFn) {
+    const p = actorPosFn(tgt.actor, t);
+    return p ? [p.x, p.z] : null;
+  }
+  if (tgt.door && doors.has(tgt.door)) {
+    const d = doors.get(tgt.door);
+    return [d.cx, d.cz];
+  }
+  return null;
+}
+
 function resolveTarget(crowd, t, actorPosFn, doors) {
   let tgt = crowd.target;
-  let pace = crowd.pace || "z_chase";
+  let pace = crowd.pace || (crowd.kind === "living" || crowd.living ? "walk" : "z_chase");
   if (Array.isArray(crowd.targets) && crowd.targets.length) {
     let active = crowd.targets[0];
     for (const seg of crowd.targets) {
@@ -303,17 +457,55 @@ function resolveTarget(crowd, t, actorPosFn, doors) {
       if (active.pace) pace = active.pace;
     }
   }
-  if (!tgt) return { pt: null, pace };
-  if (Array.isArray(tgt)) return { pt: tgt, pace };
-  if (tgt.actor && actorPosFn) {
-    const p = actorPosFn(tgt.actor, t);
-    return { pt: p ? [p.x, p.z] : null, pace };
+  if (!tgt || tgt === "living" || tgt.crowd) return { pt: null, pace, dynamic: tgt };
+  return { pt: resolvePointRef(tgt, t, actorPosFn, doors), pace, dynamic: null };
+}
+
+/** Check if segment (ax,az)->(bx,bz) crosses an axis-aligned solid AABB. */
+function segmentHitsSolid(ax, az, bx, bz, solids, pad = AGENT_RADIUS) {
+  const dx = bx - ax, dz = bz - az;
+  for (const s of solids) {
+    const minX = s.minX - pad, maxX = s.maxX + pad, minZ = s.minZ - pad, maxZ = s.maxZ + pad;
+    let t0 = 0, t1 = 1;
+    for (const [p0, dp, lo, hi] of [[ax, dx, minX, maxX], [az, dz, minZ, maxZ]]) {
+      if (Math.abs(dp) < 1e-8) {
+        if (p0 < lo || p0 > hi) { t0 = 2; break; }
+      } else {
+        let u0 = (lo - p0) / dp, u1 = (hi - p0) / dp;
+        if (u0 > u1) { const tmp = u0; u0 = u1; u1 = tmp; }
+        t0 = Math.max(t0, u0);
+        t1 = Math.min(t1, u1);
+        if (t0 > t1) break;
+      }
+    }
+    if (t0 <= t1 && t1 > 0.02 && t0 < 0.98) return true;
   }
-  if (tgt.door && doors.has(tgt.door)) {
-    const d = doors.get(tgt.door);
-    return { pt: [d.cx, d.cz], pace };
+  return false;
+}
+
+/** Funnel steering around walls toward the nearest doorway/opening on the path to `pt`. */
+function steerThroughOpening(sx, sz, pt, solids, openings) {
+  if (!openings.length || !segmentHitsSolid(sx, sz, pt[0], pt[1], solids, AGENT_RADIUS * 0.9)) return pt;
+  const distToPt = Math.hypot(pt[0] - sx, pt[1] - sz);
+  let best = null, bestScore = Infinity;
+  for (const op of openings) {
+    const dSelf = Math.hypot(op.x - sx, op.z - sz);
+    const dGoal = Math.hypot(pt[0] - op.x, pt[1] - op.z);
+    if (dSelf > 8.5 && dGoal > distToPt) continue;
+    const score = dSelf + dGoal;
+    if (score < bestScore && !segmentHitsSolid(sx, sz, op.x, op.z, solids, AGENT_RADIUS * 0.5)) {
+      bestScore = score;
+      best = op;
+    }
   }
-  return { pt: null, pace };
+  if (!best) return pt;
+  const lat = best.alongX ? Math.abs(sx - best.x) : Math.abs(sz - best.z);
+  const perp = best.alongX ? sz - best.z : sx - best.x;
+  if (lat > best.w * 0.36 && Math.abs(perp) > 0.35) {
+    const side = perp >= 0 ? 1 : -1;
+    return best.alongX ? [best.x, best.z + side * 0.65] : [best.x + side * 0.65, best.z];
+  }
+  return [best.x, best.z];
 }
 
 function pushOutOfBox(st, minX, maxX, minZ, maxZ, r) {
@@ -363,17 +555,222 @@ function collideWithDoor(st, door, r) {
   return Math.abs(lx) <= door.halfW + 0.15;
 }
 
+/** Build a deterministic mound heightfield & wall frame for a crowd with `cr.mound`. */
+function createMoundField(cr, world, crowdMembers, frames) {
+  const mc = cr.mound;
+  if (!mc || typeof mc !== "object") return null;
+
+  let avgX = 0, avgZ = 0;
+  for (const m of crowdMembers) { avgX += m.x0; avgZ += m.z0; }
+  if (crowdMembers.length) { avgX /= crowdMembers.length; avgZ /= crowdMembers.length; }
+
+  const pref = mc.wall ? (world?.prefabs || []).find((p) => p?.id === mc.wall) : null;
+  let ax = 0, az = 0, nx = 0, nz = 1, width = 4.0, wallThick = 0.3, wallTop = null;
+
+  if (pref && Array.isArray(pref.pos) && Array.isArray(pref.size)) {
+    const [px, py, pz] = pref.pos;
+    const [sx, sy, sz] = pref.size;
+    wallTop = py + sy * 0.5;
+    if (Array.isArray(mc.normal)) {
+      const nl = Math.hypot(mc.normal[0], mc.normal[1]) || 1;
+      nx = mc.normal[0] / nl;
+      nz = mc.normal[1] / nl;
+    } else if (Math.abs(avgX - px) / Math.max(0.2, sx) >= Math.abs(avgZ - pz) / Math.max(0.2, sz)) {
+      nx = avgX >= px ? 1 : -1;
+      nz = 0;
+    } else {
+      nx = 0;
+      nz = avgZ >= pz ? 1 : -1;
+    }
+    const alongX = Math.abs(nx) > Math.abs(nz);
+    wallThick = alongX ? sx : sz;
+    width = mc.width ?? (alongX ? sz : sx);
+    if (Array.isArray(mc.at)) {
+      ax = mc.at[0];
+      az = mc.at.length >= 3 ? mc.at[2] : mc.at[1];
+    } else {
+      ax = px + nx * (wallThick * 0.5);
+      az = pz + nz * (wallThick * 0.5);
+    }
+  } else {
+    ax = mc.at?.[0] ?? 0;
+    az = mc.at?.length >= 3 ? mc.at[2] : (mc.at?.[1] ?? 0);
+    const nl = Math.hypot(mc.normal?.[0] ?? 0, mc.normal?.[1] ?? 1) || 1;
+    nx = (mc.normal?.[0] ?? 0) / nl;
+    nz = (mc.normal?.[1] ?? 1) / nl;
+    width = mc.width ?? 4.0;
+    if (pref?.size) wallThick = Math.min(pref.size[0] ?? 0.3, pref.size[2] ?? 0.3);
+  }
+
+  const tx = -nz, tz = nx;
+  const baseY = mc.baseY ?? MOUND_DEFAULTS.baseY;
+  const maxHeight = mc.maxHeight ?? (wallTop != null ? clamp(wallTop - baseY, 1.0, 4.0) : MOUND_DEFAULTS.maxHeight);
+  const slopeAngle = mc.slopeAngle ?? MOUND_DEFAULTS.slopeAngle;
+  const tanSlope = Math.tan((slopeAngle * Math.PI) / 180);
+  const depth = mc.depth ?? Math.max(1.2, maxHeight / Math.max(0.25, tanSlope));
+  const buildRate = mc.buildRate ?? MOUND_DEFAULTS.buildRate;
+  const climbSpeed = mc.climbSpeed ?? MOUND_DEFAULTS.climbSpeed;
+  const t0 = mc.t0 ?? 0;
+
+  const nu = Math.max(3, Math.ceil(width / 0.55));
+  const nd = Math.max(3, Math.ceil(depth / 0.50));
+  const du = width / nu;
+  const dd = depth / nd;
+
+  return {
+    crowdId: cr.id,
+    wallId: mc.wall || null,
+    ax, az, nx, nz, tx, tz,
+    width, halfW: width * 0.5, wallThick,
+    baseY, maxHeight, tanSlope, depth,
+    buildRate, climbSpeed, t0,
+    spillOver: mc.spillOver ?? MOUND_DEFAULTS.spillOver,
+    collapseOnBlast: mc.collapseOnBlast ?? MOUND_DEFAULTS.collapseOnBlast,
+    collapseOnFire: mc.collapseOnFire ?? MOUND_DEFAULTS.collapseOnFire,
+    nu, nd, du, dd,
+    H: new Float32Array(nu * nd),
+    sup: new Float32Array(nu * nd),
+    basePerCol: new Uint16Array(nu),
+    peakArr: new Float32Array(frames),
+    baseCountArr: new Uint16Array(frames),
+    climbCountArr: new Uint16Array(frames),
+    topCountArr: new Uint16Array(frames),
+  };
+}
+
+function moundLocal(mf, x, z) {
+  const dx = x - mf.ax, dz = z - mf.az;
+  return { u: dx * mf.tx + dz * mf.tz, d: dx * mf.nx + dz * mf.nz };
+}
+
+function moundSampleH(mf, u, d) {
+  if (d < -0.15 || d >= mf.depth || Math.abs(u) > mf.halfW + mf.du * 0.5) return 0;
+  const fu = clamp((u + mf.halfW) / mf.du - 0.5, 0, mf.nu - 1);
+  const fd = clamp(d / mf.dd, 0, mf.nd - 1);
+  const u0 = Math.floor(fu), u1 = Math.min(mf.nu - 1, u0 + 1);
+  const d0 = Math.floor(fd), d1 = Math.min(mf.nd - 1, d0 + 1);
+  const ku = fu - u0, kd = fd - d0;
+  const h00 = mf.H[u0 * mf.nd + d0], h10 = mf.H[u1 * mf.nd + d0];
+  const h01 = mf.H[u0 * mf.nd + d1], h11 = mf.H[u1 * mf.nd + d1];
+  const h0 = h00 + (h10 - h00) * ku;
+  const h1 = h01 + (h11 - h01) * ku;
+  const edgeFade = Math.abs(u) > mf.halfW ? clamp(1 - (Math.abs(u) - mf.halfW) / (mf.du * 0.5), 0, 1) : 1;
+  return (h0 + (h1 - h0) * kd) * edgeFade;
+}
+
+function moundSampleSlope(mf, u, d) {
+  const hIn = moundSampleH(mf, u, Math.max(0, d - 0.25));
+  const hOut = moundSampleH(mf, u, d + 0.25);
+  const span = d >= 0.25 ? 0.5 : Math.max(0.25, d + 0.25);
+  return Math.atan(Math.max(0, (hIn - hOut) / span));
+}
+
+function stepMoundField(mf, mi, dt, t, members, st) {
+  mf.sup.fill(0);
+  mf.basePerCol.fill(0);
+  let baseCount = 0, climbCount = 0, topCount = 0;
+
+  // Group active mound members by cell (iu, id) to compute physical layer support (no hollow floating shell)
+  const cellCount = mf.nu * mf.nd;
+  const cellBuckets = Array.from({ length: cellCount }, () => []);
+
+  for (let i = 0; i < members.length; i++) {
+    const m = members[i];
+    if (m.moundIdx !== mi) continue;
+    const s = st[i];
+    if (s.state === CS_DEAD || s.state === CS_FALL || s.state === CS_BURN || s.state === CS_FLEE) continue;
+    if (s.moundRole !== "base" && s.moundRole !== "climb" && s.moundRole !== "top") continue;
+    const { u, d } = moundLocal(mf, s.x, s.z);
+    const iu = clamp(Math.floor((u + mf.halfW) / mf.du), 0, mf.nu - 1);
+    const id = clamp(Math.floor(Math.max(0, d) / mf.dd), 0, mf.nd - 1);
+    cellBuckets[iu * mf.nd + id].push(i);
+    if (s.moundRole === "base") {
+      baseCount++;
+      mf.basePerCol[iu]++;
+      mf.sup[iu * mf.nd + id] += 1.0;
+      mf.sup[iu * mf.nd] += 0.45;
+    } else {
+      if (s.moundRole === "top") topCount++;
+      else climbCount++;
+      mf.sup[iu * mf.nd + id] += 0.9;
+      const pushCol = iu * mf.nd;
+      mf.sup[pushCol] += 0.45;
+      if (id > 0) mf.sup[pushCol + id - 1] += 0.35;
+    }
+  }
+
+  // Assign stable vertical slot (tierY) per member based on physical stack underneath it in its cell
+  const LAYER_H = 0.44;
+  for (let c = 0; c < cellCount; c++) {
+    const list = cellBuckets[c];
+    if (!list.length) continue;
+    list.sort((a, b) => (st[a].y - st[b].y) || (a - b));
+    for (let rank = 0; rank < list.length; rank++) {
+      st[list[rank]].tierY = rank * LAYER_H;
+    }
+  }
+
+  if (t >= mf.t0) {
+    for (let iu = 0; iu < mf.nu; iu++) {
+      for (let id = 0; id < mf.nd; id++) {
+        const idx = iu * mf.nd + id;
+        let localSup = mf.sup[idx];
+        if (iu > 0) localSup += mf.sup[(iu - 1) * mf.nd + id] * 0.35;
+        if (iu + 1 < mf.nu) localSup += mf.sup[(iu + 1) * mf.nd + id] * 0.35;
+        if (id > 0) localSup += mf.sup[iu * mf.nd + id - 1] * 0.30;
+        if (id + 1 < mf.nd) localSup += mf.sup[iu * mf.nd + id + 1] * 0.45;
+
+        const cap = Math.min(mf.maxHeight, Math.max(0, (cellBuckets[idx].length - 0.5) * LAYER_H + 0.35, Math.sqrt(Math.max(0, localSup)) * 0.55));
+        if (localSup >= 0.7 && mf.H[idx] < cap) {
+          const rateScale = clamp(localSup / 3.0, 0.35, 1.35);
+          mf.H[idx] = Math.min(cap, mf.H[idx] + mf.buildRate * rateScale * dt);
+        } else if (mf.H[idx] > cap) {
+          mf.H[idx] = Math.max(cap, mf.H[idx] - 0.9 * dt);
+        }
+      }
+    }
+
+    // Angle-of-repose relaxation (outward along d, then lateral along u)
+    const maxStepD = mf.dd * mf.tanSlope;
+    const maxStepU = mf.du * mf.tanSlope * 1.15;
+    for (let iu = 0; iu < mf.nu; iu++) {
+      for (let id = 1; id < mf.nd; id++) {
+        const prev = mf.H[iu * mf.nd + id - 1];
+        const cur = mf.H[iu * mf.nd + id];
+        if (cur < prev - maxStepD) mf.H[iu * mf.nd + id] = prev - maxStepD;
+      }
+    }
+    for (let id = 0; id < mf.nd; id++) {
+      for (let iu = 1; iu < mf.nu; iu++) {
+        const a = mf.H[(iu - 1) * mf.nd + id], b = mf.H[iu * mf.nd + id];
+        if (b < a - maxStepU) mf.H[iu * mf.nd + id] = a - maxStepU;
+      }
+      for (let iu = mf.nu - 2; iu >= 0; iu--) {
+        const a = mf.H[(iu + 1) * mf.nd + id], b = mf.H[iu * mf.nd + id];
+        if (b < a - maxStepU) mf.H[iu * mf.nd + id] = a - maxStepU;
+      }
+    }
+  }
+
+  let peak = 0;
+  for (let k = 0; k < mf.H.length; k++) {
+    mf.H[k] = clamp(mf.H[k], 0, mf.maxHeight);
+    if (mf.H[k] > peak) peak = mf.H[k];
+  }
+  return { peak, baseCount, climbCount, topCount };
+}
+
 /**
  * Compile and bake all `scene.crowds[]` deterministically.
  */
-export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = null }) {
+export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = null, cast = null }) {
   const specs = sceneSpec?.crowds;
   if (!Array.isArray(specs) || !specs.length) return null;
 
   const duration = Number(sceneSpec.duration) || 30;
   const frames = Math.max(2, Math.ceil(duration * CROWD_SIM_HZ) + 1);
   const dt = 1 / CROWD_SIM_HZ;
-  const { solids, doors } = extractObstacles(world || {});
+  const { solids, doors, openings } = extractObstacles(world || {});
 
   // Apply crowd-level door break config if declared on a crowd
   for (const cr of specs) {
@@ -391,10 +788,80 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
 
   // Generate all members across all crowds
   const members = [];
+  const mounds = [];
+  const crowdMoundIdx = new Map();
+  const handoffMembers = [];
+  const castActors = cast?.actors
+    ? (Array.isArray(cast.actors) ? Object.fromEntries(cast.actors.map((a) => [a.id, a])) : cast.actors)
+    : {};
+  const zombieActorIds = new Set(
+    Object.entries(castActors).filter(([, c]) => c?.zombie).map(([id]) => id)
+  );
+  if (Array.isArray(sceneSpec.zombieActorIds)) {
+    for (const id of sceneSpec.zombieActorIds) zombieActorIds.add(id);
+  }
+
   specs.forEach((cr, ci) => {
     const rnd = makeRng((cr.seed ?? 101) + ci * 997);
     const list = generateMembers(cr, members.length, solids, rnd);
-    for (const m of list) m.crowdSpec = cr;
+    let mIdx = -1;
+    if (cr.mound) {
+      const mf = createMoundField(cr, world, list, frames);
+      if (mf) {
+        mIdx = mounds.length;
+        mounds.push(mf);
+        crowdMoundIdx.set(cr.id, mIdx);
+      }
+    }
+    for (const m of list) {
+      m.crowdSpec = cr;
+      m.moundIdx = mIdx;
+      // Assign nearest weighted exit if cr.exits is defined
+      if (Array.isArray(cr.exits) && cr.exits.length) {
+        let bestExit = null, bestScore = Infinity;
+        for (const ex of cr.exits) {
+          const ep = resolvePointRef(ex, 0, actorPosFn, doors);
+          if (!ep) continue;
+          const w = Math.max(0.1, Number(ex.weight ?? 1));
+          const sc = Math.hypot(ep[0] - m.x0, ep[1] - m.z0) / w + m.seed * 0.9;
+          if (sc < bestScore) { bestScore = sc; bestExit = ex; }
+        }
+        m.exitTarget = bestExit;
+      }
+    }
+    // Bind opt-in handoffs (victim separated from crowd into full actor for bite/turn)
+    if (Array.isArray(cr.handoffs) && cr.handoffs.length) {
+      const usedLocal = new Set();
+      for (const h of cr.handoffs) {
+        if (!h || !h.actor || h.at == null) continue;
+        let pick = null;
+        if (h.member != null && Number.isInteger(h.member) && list[h.member] && !usedLocal.has(h.member)) {
+          pick = list[h.member];
+        } else {
+          const refPt = Array.isArray(h.near) ? h.near : (actorPosFn ? (() => { const p = actorPosFn(h.actor, h.at); return p ? [p.x, p.z] : null; })() : null);
+          let bestD = Infinity;
+          for (const cand of list) {
+            if (usedLocal.has(cand.localIdx)) continue;
+            const d = refPt ? Math.hypot(cand.x0 - refPt[0], cand.z0 - refPt[1]) : cand.localIdx;
+            if (d < bestD) { bestD = d; pick = cand; }
+          }
+        }
+        if (pick) {
+          usedLocal.add(pick.localIdx);
+          pick.promoteAt = Number(h.at);
+          pick.promoteActor = h.actor;
+          pick.promoteGuideDur = Number(h.guideDur ?? 0.65);
+          const ca = castActors[h.actor];
+          if (ca) {
+            const sh = ca.shirt || ca.hoodie || ca.coat || ca.jacket || ca.overalls || ca.suit || ca.dress;
+            if (sh) pick.shirt = sh;
+            if (ca.trousers) pick.trousers = ca.trousers;
+            if (ca.height) pick.height = ca.height;
+          }
+          handoffMembers.push(pick);
+        }
+      }
+    }
     members.push(...list);
   });
   const N = members.length;
@@ -417,10 +884,14 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
 
   // Typed sample storage: frames × N
   const xArr = new Float32Array(frames * N);
+  const yArr = new Float32Array(frames * N);
   const zArr = new Float32Array(frames * N);
   const yawArr = new Float32Array(frames * N);
+  const pitchArr = new Float32Array(frames * N);
   const stateArr = new Uint8Array(frames * N);
   const phaseArr = new Float32Array(frames * N);
+  const fallStartArr = new Float32Array(frames * N);
+  fallStartArr.fill(-1);
 
   // Per-door pressure timeline (frames)
   const doorIds = [...doors.keys()];
@@ -431,10 +902,21 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
   // Live baking state per member
   const st = members.map((m) => ({
     x: m.x0,
+    y: m.moundIdx >= 0 ? mounds[m.moundIdx].baseY : 0,
     z: m.z0,
+    vy: 0,
     yaw: m.yaw0 ?? 0,
+    slopePitch: 0,
+    tierY: 0,
     phase: m.seed * 6.283,
     state: CS_IDLE,
+    moundRole: "none",
+    stalledTicks: 0,
+    prevX: m.x0,
+    prevZ: m.z0,
+    desiredStep: 0,
+    wpIdx: 0,
+    panicked: m.panicAt != null && m.panicAt <= 0,
     fleeUntil: -1,
     fleeDir: [0, 0],
     burnAt: null,
@@ -450,6 +932,8 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
   const grid = new Map();
   const cellKey = (cx, cz) => `${cx},${cz}`;
   const namedActorIds = Object.keys(sceneSpec.actors || {});
+  const shotEvents = (sceneSpec.shots || []).map((sh) => ({ t: sh.t ?? 0, actor: sh.actor || "you" }));
+  const hasLivingCrowds = members.some((m) => m.living);
 
   for (let f = 0; f < frames; f++) {
     const t = f * dt;
@@ -483,6 +967,39 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
             s.fallYaw = Math.atan2(-dx, -dz);
           }
         }
+        for (let mi = 0; mi < mounds.length; mi++) {
+          const mf = mounds[mi];
+          if (!mf.collapseOnBlast) continue;
+          const loc = moundLocal(mf, ax, az);
+          if (Math.abs(loc.u) <= mf.halfW + r2 + 1.5 && loc.d >= -1.5 && loc.d <= mf.depth + r2 + 1.5) {
+            for (let iu = 0; iu < mf.nu; iu++) {
+              const cu = -mf.halfW + (iu + 0.5) * mf.du;
+              for (let id = 0; id < mf.nd; id++) {
+                const cd = (id + 0.5) * mf.dd;
+                const wx = mf.ax + mf.tx * cu + mf.nx * cd;
+                const wz = mf.az + mf.tz * cu + mf.nz * cd;
+                const dist = Math.hypot(wx - ax, wz - az);
+                if (dist < r2 + 1.4) {
+                  const k = 1 - clamp(dist / (r2 + 1.4), 0, 1);
+                  mf.H[iu * mf.nd + id] = Math.max(0, mf.H[iu * mf.nd + id] * (1 - 0.85 * k) - 0.5 * k);
+                }
+              }
+            }
+            for (let i = 0; i < N; i++) {
+              const m = members[i], s = st[i];
+              if (m.moundIdx !== mi || (s.killAt != null && t >= s.killAt)) continue;
+              if (s.y > mf.baseY + 0.3 && Math.hypot(s.x - ax, s.z - az) < r2 + 2.0) {
+                s.moundRole = "none";
+                if (s.fallAt == null) {
+                  s.fallAt = t;
+                  s.getupAt = t + 2.2 + m.seed * 1.1;
+                  s.fallKind = "back";
+                  s.fallYaw = Math.atan2(s.x - ax, s.z - az);
+                }
+              }
+            }
+          }
+        }
       }
     }
 
@@ -508,20 +1025,27 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
     for (const ck of crowdKills) {
       const kt = ck.t ?? 0;
       if (t >= kt && t < kt + dt) {
-        const ax = ck.at[0], az = ck.at.length >= 3 ? ck.at[2] : ck.at[1], r = ck.r ?? 1.5;
-        let dropped = 0;
+        const ref = resolvePointRef(ck.at, t, actorPosFn, doors);
+        if (!ref) continue;
+        const ax = ref[0], az = ref.length >= 3 ? ref[2] : ref[1], r = ck.r ?? 1.5;
+        const fromPt = ck.from ? resolvePointRef(ck.from, t, actorPosFn, doors) : null;
+        const hits = [];
         for (let i = 0; i < N; i++) {
           const s = st[i], m = members[i];
           if (ck.crowdId && m.crowdId !== ck.crowdId) continue;
-          if (s.killAt != null) continue;
+          if (s.killAt != null || t < m.t0 || (m.promoteAt != null && t >= m.promoteAt)) continue;
           const dx = s.x - ax, dz = s.z - az;
-          if (Math.hypot(dx, dz) <= r) {
-            s.killAt = t;
-            s.fallKind = ck.fall || "back";
-            s.fallYaw = ck.from ? Math.atan2(ck.from[0] - s.x, ck.from[1] - s.z) : Math.atan2(-dx, -dz);
-            dropped++;
-            if (ck.count && dropped >= ck.count) break;
-          }
+          const d = Math.hypot(dx, dz);
+          if (d <= r) hits.push({ i, d, dx, dz });
+        }
+        hits.sort((a, b) => a.d - b.d);
+        const limit = ck.count && ck.count > 0 ? Math.min(ck.count, hits.length) : hits.length;
+        for (let k = 0; k < limit; k++) {
+          const { i, dx, dz } = hits[k];
+          const s = st[i];
+          s.killAt = t;
+          s.fallKind = ck.fall || "back";
+          s.fallYaw = fromPt ? Math.atan2(fromPt[0] - s.x, fromPt[1] - s.z) : Math.atan2(-dx, -dz);
         }
       }
     }
@@ -554,7 +1078,106 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
             s.killAt = t + 1.85 + m.seed * 1.05;
             s.fallKind = "crumple";
             s.fallYaw = s.yaw;
+            if (m.moundIdx >= 0 && mounds[m.moundIdx].collapseOnFire) s.moundRole = "none";
           }
+        }
+      }
+    }
+
+    // 1a) Living crowd panic triggers + zombie-threat flee (reuses fleeDir / fleeUntil)
+    let zombieThreats = null;
+    if (hasLivingCrowds) {
+      zombieThreats = [];
+      for (let i = 0; i < N; i++) {
+        const m = members[i], s = st[i];
+        if (m.living || s.killAt != null || (s.fallAt != null && (s.getupAt == null || t < s.getupAt))) continue;
+        if (t < m.t0 || (m.promoteAt != null && t >= m.promoteAt)) continue;
+        zombieThreats.push([s.x, s.z]);
+      }
+      if (actorPosFn) {
+        for (const zid of zombieActorIds) {
+          const zp = actorPosFn(zid, t);
+          if (zp) zombieThreats.push([zp.x, zp.z]);
+        }
+      }
+      // Gunfire panic trigger within 18 m
+      for (const sh of shotEvents) {
+        if (t >= sh.t && t < sh.t + dt && actorPosFn) {
+          const sp = actorPosFn(sh.actor, t);
+          if (sp) {
+            for (let i = 0; i < N; i++) {
+              if (members[i].living && Math.hypot(st[i].x - sp.x, st[i].z - sp.z) <= 18) st[i].panicked = true;
+            }
+          }
+        }
+      }
+      // Explosion panic trigger within 18 m
+      for (const ex of explosions) {
+        const te = ex.t ?? 0;
+        if (t >= te && t < te + dt) {
+          const ax = ex.at[0], az = ex.at.length >= 3 ? ex.at[2] : ex.at[1];
+          for (let i = 0; i < N; i++) {
+            const m = members[i], s = st[i];
+            if (!m.living || s.killAt != null) continue;
+            const dx = s.x - ax, dz = s.z - az, d = Math.hypot(dx, dz);
+            if (d <= 18) {
+              s.panicked = true;
+              if (!m.fearless && d > 0.1 && d <= 8.5) {
+                const bend = (m.seed - 0.5) * 0.5;
+                const ux = dx / d, uz = dz / d;
+                s.fleeDir = [ux * Math.cos(bend) - uz * Math.sin(bend), ux * Math.sin(bend) + uz * Math.cos(bend)];
+                s.fleeUntil = Math.max(s.fleeUntil, t + 1.8 + m.seed * 0.9);
+              }
+            }
+          }
+        }
+      }
+      // Zombie proximity -> panic + reactive fleeDir
+      for (let i = 0; i < N; i++) {
+        const m = members[i], s = st[i];
+        if (!m.living || s.killAt != null || s.burnAt != null || t < m.t0 || (m.promoteAt != null && t >= m.promoteAt)) continue;
+        if (m.panicAt != null && t >= m.panicAt) s.panicked = true;
+        if (m.promoteAt != null && t >= m.promoteAt - m.promoteGuideDur) continue;
+        if (!m.fleeZombies || !zombieThreats.length) continue;
+        let nearD = Infinity, nearZ = null;
+        for (const zpt of zombieThreats) {
+          const d = Math.hypot(s.x - zpt[0], s.z - zpt[1]);
+          if (d < nearD) { nearD = d; nearZ = zpt; }
+        }
+        if (nearD <= m.panicRadius) s.panicked = true;
+        if (nearZ && nearD <= m.fleeRadius && !m.fearless) {
+          const dx = s.x - nearZ[0], dz = s.z - nearZ[1], L = Math.hypot(dx, dz) || 1;
+          const bend = (m.seed - 0.5) * 0.55;
+          const ax = (dx / L) * Math.cos(bend) - (dz / L) * Math.sin(bend);
+          const az = (dx / L) * Math.sin(bend) + (dz / L) * Math.cos(bend);
+          // If member has a safe evacuation exit not blocked by the zombie, blend away+exit
+          let fx = ax, fz = az;
+          const cr = m.crowdSpec;
+          let evacPt = m.exitTarget ? resolvePointRef(m.exitTarget, t, actorPosFn, doors) : null;
+          if (!evacPt && Array.isArray(cr.flow) && cr.flow.length) {
+            evacPt = resolvePointRef(cr.flow[Math.min(s.wpIdx, cr.flow.length - 1)], t, actorPosFn, doors);
+          }
+          if (!evacPt) evacPt = resolveTarget(cr, t, actorPosFn, doors).pt;
+          if (evacPt) {
+            const ex = evacPt[0] - s.x, ez = evacPt[1] - s.z, eL = Math.hypot(ex, ez) || 1;
+            const exu = ex / eL, ezu = ez / eL;
+            if (ax * exu + az * ezu > -0.2) {
+              const bx = ax * 0.42 + exu * 0.58, bz = az * 0.42 + ezu * 0.58;
+              const bL = Math.hypot(bx, bz) || 1;
+              fx = bx / bL; fz = bz / bL;
+            }
+          }
+          s.fleeDir = [fx, fz];
+          s.fleeUntil = Math.max(s.fleeUntil, t + 1.1 + m.seed * 0.7);
+        }
+      }
+      // Panic contagion between nearby living members
+      for (let i = 0; i < N; i++) {
+        if (!members[i].living || !st[i].panicked || members[i].crowdSpec?.panicContagion === false) continue;
+        if (members[i].promoteAt != null && t >= members[i].promoteAt) continue;
+        for (let j = 0; j < N; j++) {
+          if (i === j || !members[j].living || st[j].panicked) continue;
+          if (Math.hypot(st[j].x - st[i].x, st[j].z - st[i].z) <= 2.0) st[j].panicked = true;
         }
       }
     }
@@ -596,11 +1219,35 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       }
     }
 
+    // 1c) Step mound heightfields (use previous tick's roles & positions so Step 2 sees fresh H)
+    for (let mi = 0; mi < mounds.length; mi++) {
+      const mf = mounds[mi];
+      const mRes = stepMoundField(mf, mi, dt, t, members, st);
+      mf.peakArr[f] = mRes.peak;
+    }
+
     // 2) Update movement / desired step for each active member
     for (let i = 0; i < N; i++) {
       const s = st[i], m = members[i];
+      const mf = m.moundIdx >= 0 ? mounds[m.moundIdx] : null;
+      const baseFloor = mf ? mf.baseY : 0;
+      s.prevX = s.x;
+      s.prevZ = s.z;
+      s.desiredStep = 0;
+
+      const applyGravity = () => {
+        if (s.y > baseFloor) {
+          s.vy -= 9.8 * dt;
+          s.y = Math.max(baseFloor, s.y + s.vy * dt);
+          if (s.y <= baseFloor) s.vy = 0;
+        }
+        s.slopePitch *= Math.max(0, 1 - dt * 6);
+      };
+
       if (s.killAt != null && t >= s.killAt) {
         s.state = CS_DEAD;
+        s.moundRole = "none";
+        applyGravity();
         if (s.throwVel) {
           const age = t - s.throwT0;
           if (age < 0.72) {
@@ -615,10 +1262,21 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         if (s.getupAt != null && t >= s.getupAt) {
           s.fallAt = null;
           s.getupAt = null;
+          s.moundRole = "none";
+          s.vy = 0;
         } else {
           s.state = CS_FALL;
+          applyGravity();
           continue;
         }
+      }
+      if (m.promoteAt != null && t >= m.promoteAt) {
+        if (t < m.promoteAt + dt * 1.1 && actorPosFn) {
+          const ap = actorPosFn(m.promoteActor, m.promoteAt);
+          if (ap && Math.hypot(ap.x - s.x, ap.z - s.z) < 0.75) { s.x = ap.x; s.z = ap.z; }
+        }
+        s.state = CS_IDLE;
+        continue;
       }
       if (t < m.t0) {
         s.state = CS_IDLE;
@@ -628,6 +1286,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       if (s.burnAt != null) {
         // Stagger forward on fire before crumpling
         s.state = CS_BURN;
+        applyGravity();
         const sp = 0.55 * m.height;
         s.x += Math.sin(s.yaw) * sp * dt;
         s.z += Math.cos(s.yaw) * sp * dt;
@@ -635,50 +1294,244 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         continue;
       }
 
+      // Smooth final-approach guidance to full-actor handoff point if present
+      if (m.promoteAt != null && t >= m.promoteAt - m.promoteGuideDur && actorPosFn) {
+        const ap = actorPosFn(m.promoteActor, m.promoteAt);
+        if (ap) {
+          const dx = ap.x - s.x, dz = ap.z - s.z, d = Math.hypot(dx, dz);
+          const rem = Math.max(dt, m.promoteAt - t);
+          const refSpeed = m.living && s.panicked ? Math.max(m.speed, speedForPace("panic", m.height, true)) : m.speed;
+          const stepSpeed = clamp(d / rem, refSpeed * 0.4, refSpeed * 1.45);
+          if (d > 0.03) {
+            const vx = dx / d, vz = dz / d;
+            const move = Math.min(d, stepSpeed * dt);
+            s.x += vx * move;
+            s.z += vz * move;
+            s.yaw = lerpAngle(s.yaw, Math.atan2(vx, vz), Math.min(1, dt * 10));
+            s.phase += (stepSpeed / 1.1) * dt;
+            s.state = m.living ? (s.panicked ? CS_PANIC_RUN : CS_WALK) : CS_CHASE;
+          } else {
+            s.state = m.living && s.panicked ? CS_COWER : CS_IDLE;
+          }
+          continue;
+        }
+      }
+
       if (t < s.fleeUntil) {
         s.state = CS_FLEE;
-        const sp = m.speed * 0.92;
+        s.moundRole = "none";
+        applyGravity();
+        const sp = m.living ? speedForPace("panic", m.height, true) * (0.9 + m.seed * 0.18) : m.speed * 0.92;
         const ty = Math.atan2(s.fleeDir[0], s.fleeDir[1]);
-        s.yaw = lerpAngle(s.yaw, ty, Math.min(1, dt * 6));
+        s.yaw = lerpAngle(s.yaw, ty, Math.min(1, dt * (m.living ? 9 : 6)));
         s.x += s.fleeDir[0] * sp * dt;
         s.z += s.fleeDir[1] * sp * dt;
-        s.phase += (sp / 0.85) * dt;
+        s.phase += (sp / (m.living ? 1.05 : 0.85)) * dt;
         continue;
       }
 
-      const { pt, pace } = resolveTarget(m.crowdSpec, t, actorPosFn, doors);
-      if (!pt) {
+      // Mound traversal / climbing state machine (opt-in when crowd has `mound`)
+      if (mf) {
+        if (s.moundRole === "over") {
+          const loc = moundLocal(mf, s.x, s.z);
+          s.state = CS_CHASE;
+          const sp = m.speed * 0.85;
+          s.x += -mf.nx * sp * dt;
+          s.z += -mf.nz * sp * dt;
+          s.yaw = lerpAngle(s.yaw, Math.atan2(-mf.nx, -mf.nz), Math.min(1, dt * 7));
+          s.phase += (sp / 1.1) * dt;
+          if (loc.d < -mf.wallThick * 0.5) applyGravity();
+          if (loc.d < -mf.wallThick - 0.45 && s.y <= baseFloor + 0.03) {
+            s.y = baseFloor;
+            s.vy = 0;
+            s.slopePitch = 0;
+            s.moundRole = "none";
+          }
+          continue;
+        }
+
+        const loc = moundLocal(mf, s.x, s.z);
+        const insideMound = Math.abs(loc.u) <= mf.halfW + 0.35 && loc.d >= -0.05 && loc.d <= mf.depth + 0.35;
+        if (t >= mf.t0 && insideMound) {
+          const iu = clamp(Math.floor((loc.u + mf.halfW) / mf.du), 0, mf.nu - 1);
+          const localH = moundSampleH(mf, loc.u, loc.d);
+          if (s.moundRole === "none") {
+            if (loc.d <= 1.25 && mf.basePerCol[iu] < 3 && localH < 0.65) {
+              s.moundRole = "base";
+              mf.basePerCol[iu]++;
+            } else if (localH >= 0.10 || (loc.d <= 1.45 && (s.stalledTicks >= 2 || mf.basePerCol[iu] >= 1))) {
+              s.moundRole = "climb";
+              s.tierY = localH;
+            }
+          }
+
+          const yawVar = (m.seed - 0.5) * 0.34;
+          const wallYaw = Math.atan2(-mf.nx, -mf.nz) + yawVar;
+
+          if (s.moundRole === "base") {
+            s.state = CS_PILE_BASE;
+            s.stalledTicks = 0;
+            s.yaw = lerpAngle(s.yaw, wallYaw, Math.min(1, dt * 6));
+            s.y += clamp(baseFloor - s.y, -1.5 * dt, 1.0 * dt);
+            s.slopePitch += clamp(0.18 - s.slopePitch, -2 * dt, 2 * dt);
+            if (loc.d > 0.55) {
+              s.x += -mf.nx * 0.32 * dt;
+              s.z += -mf.nz * 0.32 * dt;
+            }
+            s.phase += dt * 1.1;
+            continue;
+          }
+
+          if (s.moundRole === "climb" || s.moundRole === "top") {
+            s.stalledTicks = 0;
+            const supportedY = baseFloor + Math.min(localH, s.tierY);
+            const targetPitch = moundSampleSlope(mf, loc.u, loc.d);
+            s.y += clamp(supportedY - s.y, -3.5 * dt, 1.35 * dt);
+            s.slopePitch += clamp(targetPitch - s.slopePitch, -2.2 * dt, 2.2 * dt);
+            s.yaw = lerpAngle(s.yaw, wallYaw, Math.min(1, dt * 6));
+
+            if (loc.d <= 0.65 && s.y >= baseFloor + mf.maxHeight - 0.72) {
+              if (mf.spillOver && s.y >= baseFloor + mf.maxHeight - 0.35) {
+                s.moundRole = "over";
+                s.vy = 0.55;
+                s.state = CS_CHASE;
+                continue;
+              }
+              s.moundRole = "top";
+              s.state = CS_TOP_REACH;
+              s.phase += dt * 1.45;
+              continue;
+            }
+
+            s.moundRole = "climb";
+            s.state = CS_CLAMBER;
+            const sp = mf.climbSpeed * (0.85 + 0.3 * m.seed) * Math.max(0.55, Math.cos(s.slopePitch));
+            const wiggle = Math.sin(t * 1.35 + m.seed * 19.0) * 0.16;
+            const wx = -mf.nx + mf.tx * wiggle;
+            const wz = -mf.nz + mf.tz * wiggle;
+            const wl = Math.hypot(wx, wz) || 1;
+            if (loc.d > 0.34) {
+              s.x += (wx / wl) * sp * dt;
+              s.z += (wz / wl) * sp * dt;
+            }
+            s.phase += (sp / 0.72) * dt;
+            continue;
+          }
+        } else if (s.moundRole === "climb" || s.moundRole === "top") {
+          s.moundRole = "none";
+          applyGravity();
+        }
+      }
+
+      const resTgt = resolveTarget(m.crowdSpec, t, actorPosFn, doors);
+      let resolvedPt = resTgt.pt;
+      let pace = resTgt.pace;
+
+      // Living evacuation flow (waypoints) or per-member weighted exit
+      if (!resolvedPt && Array.isArray(m.crowdSpec.flow) && m.crowdSpec.flow.length) {
+        const flow = m.crowdSpec.flow;
+        let wp = flow[Math.min(s.wpIdx, flow.length - 1)];
+        let wpPt = resolvePointRef(wp, t, actorPosFn, doors);
+        const rad = wp?.radius ?? 1.35;
+        if (wpPt && s.wpIdx < flow.length - 1) {
+          const dWp = Math.hypot(wpPt[0] - s.x, wpPt[1] - s.z);
+          const nextPt = resolvePointRef(flow[s.wpIdx + 1], t, actorPosFn, doors);
+          const passed = nextPt && dWp < 2.2 && ((s.x - wpPt[0]) * (nextPt[0] - wpPt[0]) + (s.z - wpPt[1]) * (nextPt[1] - wpPt[1]) > 0);
+          if (dWp <= rad || passed) {
+            s.wpIdx++;
+            wp = flow[s.wpIdx];
+            wpPt = resolvePointRef(wp, t, actorPosFn, doors);
+          }
+        }
+        resolvedPt = wpPt;
+        if (wp?.pace) pace = wp.pace;
+      } else if (!resolvedPt && m.exitTarget) {
+        resolvedPt = resolvePointRef(m.exitTarget, t, actorPosFn, doors);
+        if (m.exitTarget.pace) pace = m.exitTarget.pace;
+      } else if (resTgt.dynamic) {
+        // Dynamic zombie target: chase nearest visible living crowd member (or named living actor)
+        const wantCrowd = typeof resTgt.dynamic === "object" ? resTgt.dynamic.crowd : null;
+        let bestD = Infinity, bestPt = null;
+        for (let j = 0; j < N; j++) {
+          const mj = members[j], sj = st[j];
+          if (!mj.living || sj.killAt != null || (mj.promoteAt != null && t >= mj.promoteAt) || t < mj.t0) continue;
+          if (wantCrowd && mj.crowdId !== wantCrowd) continue;
+          const d = Math.hypot(sj.x - s.x, sj.z - s.z);
+          if (d < bestD) { bestD = d; bestPt = [sj.x, sj.z]; }
+        }
+        if (!bestPt && actorPosFn) {
+          for (const aid of namedActorIds) {
+            if (zombieActorIds.has(aid)) continue;
+            const ap = actorPosFn(aid, t);
+            if (!ap) continue;
+            const d = Math.hypot(ap.x - s.x, ap.z - s.z);
+            if (d < bestD) { bestD = d; bestPt = [ap.x, ap.z]; }
+          }
+        }
+        resolvedPt = bestPt;
+      }
+
+      const rawPt = resolvedPt || (mf ? [mf.ax, mf.az] : null);
+      if (!rawPt) {
         s.state = CS_IDLE;
         continue;
       }
+      const distRaw = Math.hypot(rawPt[0] - s.x, rawPt[1] - s.z);
+      if (distRaw < 0.35) {
+        s.state = m.living && s.panicked ? CS_COWER : CS_IDLE;
+        continue;
+      }
+
+      const pt = m.living || openings.length ? steerThroughOpening(s.x, s.z, rawPt, solids, openings) : rawPt;
       const dx = pt[0] - s.x, dz = pt[1] - s.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist < 0.35) {
-        s.state = CS_IDLE;
-        continue;
-      }
-
+      const dist = Math.hypot(dx, dz) || 1e-4;
       const vx = dx / dist, vz = dz / dist;
-      const stepSpeed = (pace !== m.pace ? speedForPace(pace, m.height) : m.speed);
-      s.state = pace === "z_shamble" || pace === "z_wander" ? CS_SHAMBLE : CS_CHASE;
+
+      let stepSpeed;
+      if (m.living) {
+        const effPace = s.panicked && (pace === "walk" || !pace) ? "panic" : pace;
+        stepSpeed = effPace !== m.pace ? speedForPace(effPace, m.height, true) * (0.92 + m.seed * 0.16) : (s.panicked ? Math.max(m.speed, speedForPace("panic", m.height, true) * (0.92 + m.seed * 0.16)) : m.speed);
+        s.state = (s.panicked || effPace === "panic" || effPace === "flee" || effPace === "sprint" || effPace === "run" || effPace === "jog") ? CS_PANIC_RUN : CS_WALK;
+      } else {
+        stepSpeed = (pace !== m.pace ? speedForPace(pace, m.height, false) : m.speed);
+        s.state = pace === "z_shamble" || pace === "z_wander" ? CS_SHAMBLE : CS_CHASE;
+      }
+      s.desiredStep = stepSpeed * dt;
       const ty = Math.atan2(vx, vz);
-      s.yaw = lerpAngle(s.yaw, ty, Math.min(1, dt * 7));
+      s.yaw = lerpAngle(s.yaw, ty, Math.min(1, dt * (m.living ? 9 : 7)));
       s.x += vx * stepSpeed * dt;
       s.z += vz * stepSpeed * dt;
-      s.phase += (stepSpeed / (s.state === CS_SHAMBLE ? 0.8 : 1.28)) * dt;
+      s.phase += (stepSpeed / (s.state === CS_SHAMBLE ? 0.8 : s.state === CS_PANIC_RUN ? 1.12 : 1.28)) * dt;
     }
 
-    // 3) Iterative separation + solid/door constraint solver (4 passes prevents doorway pile-ups / overlaps)
+    // 3) Iterative separation + solid/door constraint solver (6 passes prevents doorway pile-ups / overlaps)
     const minDist = AGENT_RADIUS * 2.0;
     const isDoorOpen = (door) => (door.openAt != null && t >= door.openAt) || (door.brokenAt != null && t >= door.brokenAt);
     const doorHits = new Uint8Array(N);
     const doorPressedBy = doorIds.map(() => new Uint8Array(N));
+    const nearCount = new Uint8Array(N);
+    const nearOpening = new Uint8Array(N);
+    const isInactive = (i) => {
+      const s = st[i], m = members[i];
+      return s.state === CS_DEAD || s.state === CS_FALL || (m.promoteAt != null && t >= m.promoteAt);
+    };
+    if (hasLivingCrowds && openings.length) {
+      for (let i = 0; i < N; i++) {
+        if (!members[i].living || isInactive(i)) continue;
+        for (const op of openings) {
+          if (Math.hypot(st[i].x - op.x, st[i].z - op.z) <= Math.max(1.5, op.w * 0.85)) {
+            nearOpening[i] = 1;
+            break;
+          }
+        }
+      }
+    }
 
-    for (let iter = 0; iter < 6; iter++) {
+    for (let iter = 0; iter < 8; iter++) {
       grid.clear();
       for (let i = 0; i < N; i++) {
+        if (isInactive(i)) continue;
         const s = st[i];
-        if (s.state === CS_DEAD || s.state === CS_FALL) continue;
         const cx = Math.floor(s.x / CELL_SIZE), cz = Math.floor(s.z / CELL_SIZE);
         const k = cellKey(cx, cz);
         let b = grid.get(k);
@@ -687,8 +1540,8 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       }
 
       for (let i = 0; i < N; i++) {
+        if (isInactive(i)) continue;
         const A = st[i];
-        if (A.state === CS_DEAD || A.state === CS_FALL) continue;
         const cx = Math.floor(A.x / CELL_SIZE), cz = Math.floor(A.z / CELL_SIZE);
         for (let ox = -1; ox <= 1; ox++) {
           for (let oz = -1; oz <= 1; oz++) {
@@ -697,32 +1550,48 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
             for (const j of list) {
               if (j <= i) continue;
               const B = st[j];
+              if (mounds.length && Math.abs(A.y - B.y) >= 0.72) continue;
+              const bothOnMound = A.moundRole !== "none" && B.moundRole !== "none";
+              const squeezePair = nearOpening[i] && nearOpening[j];
+              const pairMinDist = bothOnMound ? 0.32 : squeezePair ? 0.44 : minDist;
               const dx = B.x - A.x, dz = B.z - A.z;
               const d = Math.hypot(dx, dz);
-              if (d < minDist) {
+              if (iter === 0 && d < 0.82) {
+                nearCount[i]++;
+                nearCount[j]++;
+              }
+              if (d < pairMinDist) {
                 const a = i * 1.7 + j * 0.9;
                 const nx = d > 1e-4 ? dx / d : Math.cos(a);
                 const nz = d > 1e-4 ? dz / d : Math.sin(a);
-                const push = (minDist - d) * 0.52;
-                const slip = iter === 0 ? push * 0.2 * members[i].sidePref : 0;
-                A.x -= nx * push - nz * slip;
-                A.z -= nz * push + nx * slip;
-                B.x += nx * push - nz * slip;
-                B.z += nz * push + nx * slip;
+                const push = (pairMinDist - d) * 0.52;
+                const slipK = squeezePair ? 0.32 : 0.2;
+                const slip = iter === 0 ? push * slipK * members[i].sidePref : 0;
+                let wA = 1, wB = 1;
+                if (A.moundRole === "base" && B.moundRole !== "base") { wA = 0.25; wB = 1.75; }
+                else if (B.moundRole === "base" && A.moundRole !== "base") { wA = 1.75; wB = 0.25; }
+                else if (members[i].promoteAt != null && t >= members[i].promoteAt - 0.5) { wA = 0.15; wB = 1.85; }
+                else if (members[j].promoteAt != null && t >= members[j].promoteAt - 0.5) { wA = 1.85; wB = 0.15; }
+                A.x -= (nx * push - nz * slip) * wA;
+                A.z -= (nz * push + nx * slip) * wA;
+                B.x += (nx * push - nz * slip) * wB;
+                B.z += (nz * push + nx * slip) * wB;
               }
             }
           }
         }
       }
 
-      // Separate from named cast actors
+      // Separate from named cast actors (skip a promoted member's own target actor & final snap window)
       if (actorPosFn) {
         for (const aid of namedActorIds) {
           const ap = actorPosFn(aid, t);
           if (!ap) continue;
           for (let i = 0; i < N; i++) {
-            const s = st[i];
-            if (s.state === CS_DEAD || s.state === CS_FALL) continue;
+            if (isInactive(i)) continue;
+            const m = members[i], s = st[i];
+            if (m.promoteActor === aid) continue;
+            if (m.promoteAt != null && t >= m.promoteAt - 0.15) continue;
             const dx = s.x - ap.x, dz = s.z - ap.z, d = Math.hypot(dx, dz);
             const minA = AGENT_RADIUS + 0.28;
             if (d < minA && d > 1e-4) {
@@ -734,13 +1603,13 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         }
       }
 
-      // Doors + solids
+      // Doors + solids + mound barrier plane
       for (let di = 0; di < doorIds.length; di++) {
         const door = doors.get(doorIds[di]);
         if (isDoorOpen(door)) continue;
         for (let i = 0; i < N; i++) {
+          if (isInactive(i)) continue;
           const s = st[i];
-          if (s.state === CS_DEAD || s.state === CS_FALL) continue;
           if (collideWithDoor(s, door, AGENT_RADIUS + 0.03)) {
             doorHits[i] = 1;
             doorPressedBy[di][i] = 1;
@@ -753,10 +1622,41 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         }
       }
       for (let i = 0; i < N; i++) {
-        const s = st[i];
-        if (s.state === CS_DEAD || s.state === CS_FALL) continue;
+        if (isInactive(i)) continue;
+        const s = st[i], m = members[i];
+        const mf = m.moundIdx >= 0 ? mounds[m.moundIdx] : null;
+        const skipWallId = mf && s.moundRole === "over" && s.y >= mf.baseY + mf.maxHeight - 0.35 ? mf.wallId : null;
         for (const box of solids) {
+          if (skipWallId && box.id === skipWallId) continue;
           pushOutOfBox(s, box.minX, box.maxX, box.minZ, box.maxZ, AGENT_RADIUS);
+        }
+        if (mf && s.moundRole !== "over") {
+          const loc = moundLocal(mf, s.x, s.z);
+          if (Math.abs(loc.u) <= mf.halfW + 0.2 && loc.d < AGENT_RADIUS && loc.d > -mf.wallThick - 0.1) {
+            const pen = AGENT_RADIUS - loc.d;
+            s.x += mf.nx * pen;
+            s.z += mf.nz * pen;
+          }
+        }
+      }
+    }
+
+    // Track horizontal stall + living doorway squeeze / cornered cower
+    if (mounds.length || hasLivingCrowds) {
+      for (let i = 0; i < N; i++) {
+        if (isInactive(i)) continue;
+        const s = st[i], m = members[i];
+        const moved = Math.hypot(s.x - s.prevX, s.z - s.prevZ);
+        if (s.desiredStep > 0.005) {
+          if (moved < s.desiredStep * 0.28) s.stalledTicks++;
+          else s.stalledTicks = 0;
+        }
+        if (m.living) {
+          if ((s.state === CS_WALK || s.state === CS_PANIC_RUN || s.state === CS_FLEE) && ((nearOpening[i] && nearCount[i] >= 2) || (nearCount[i] >= 4 && moved < s.desiredStep * 0.6))) {
+            s.state = CS_SQUEEZE;
+          } else if (s.state === CS_BANG && s.stalledTicks >= 3 && zombieThreats?.some((zp) => Math.hypot(zp[0] - s.x, zp[1] - s.z) < 2.8)) {
+            s.state = CS_COWER;
+          }
         }
       }
     }
@@ -793,10 +1693,20 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
     for (let i = 0; i < N; i++) {
       const s = st[i];
       xArr[row + i] = s.x;
+      yArr[row + i] = s.y;
       zArr[row + i] = s.z;
       yawArr[row + i] = s.yaw;
+      pitchArr[row + i] = s.slopePitch;
       stateArr[row + i] = s.state;
       phaseArr[row + i] = s.phase;
+      fallStartArr[row + i] = s.fallAt != null ? s.fallAt : -1;
+      const m = members[i];
+      if (m.moundIdx >= 0) {
+        const mf = mounds[m.moundIdx];
+        if (s.state === CS_PILE_BASE) mf.baseCountArr[f]++;
+        else if (s.state === CS_CLAMBER) mf.climbCountArr[f]++;
+        else if (s.state === CS_TOP_REACH) mf.topCountArr[f]++;
+      }
     }
   }
 
@@ -812,14 +1722,17 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
     const i0 = f0 * N + i, i1 = f1 * N + i;
 
     const x = xArr[i0] + (xArr[i1] - xArr[i0]) * k;
+    const y = yArr[i0] + (yArr[i1] - yArr[i0]) * k;
     const z = zArr[i0] + (zArr[i1] - zArr[i0]) * k;
     const yaw = lerpAngle(yawArr[i0], yawArr[i1], k);
+    const slopePitch = pitchArr[i0] + (pitchArr[i1] - pitchArr[i0]) * k;
     const state = stateArr[i0];
     const phase = phaseArr[i0] + (phaseArr[i1] - phaseArr[i0]) * k;
 
     const burnAge = s.burnAt != null && t >= s.burnAt ? t - s.burnAt : -1;
     const killAge = s.killAt != null && t >= s.killAt ? t - s.killAt : -1;
-    const fallAge = s.fallAt != null && t >= s.fallAt && (s.getupAt == null || t < s.getupAt) ? t - s.fallAt : -1;
+    const bakedFallAt = fallStartArr[i0];
+    const fallAge = bakedFallAt >= 0 && t >= bakedFallAt ? t - bakedFallAt : -1;
 
     // Char and ember levels matching fx-scene.js charMaterials
     const charAmt = burnAge >= 0 ? Math.min(1, burnAge / 1.6) * 0.72 : 0;
@@ -828,10 +1741,14 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       ? Math.min(1, burnAge / 0.4) * (0.12 + 0.88 * Math.exp(-burnAge / (burnDur * 0.35))) * (0.75 + 0.25 * Math.sin(t * 11.3 + m.seed * 17))
       : 0;
 
+    const visible = m.promoteAt == null || t < m.promoteAt;
+
     return {
       x,
+      y,
       z,
       yaw,
+      slopePitch,
       state,
       phase,
       burnAge,
@@ -842,7 +1759,47 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       charAmt,
       emberAmt,
       alive: killAge < 0,
-      visible: true,
+      visible,
+    };
+  }
+
+  /** Query exact handoff transform & palette at promotion time for a full-actor takeover. */
+  function handoffPose(actorId) {
+    const m = handoffMembers.find((x) => x.promoteActor === actorId);
+    if (!m) return null;
+    const ev = evalMember(m.idx, Math.max(0, m.promoteAt - 0.02));
+    return {
+      crowdId: m.crowdId,
+      memberIdx: m.idx,
+      localIdx: m.localIdx,
+      at: m.promoteAt,
+      x: ev.x,
+      y: ev.y,
+      z: ev.z,
+      yaw: ev.yaw,
+      shirt: m.shirt,
+      trousers: m.trousers,
+      skin: m.skin,
+      height: m.height,
+    };
+  }
+
+  /** Pure seek-safe mound summary query at time t. */
+  function moundState(crowdId, t) {
+    const mi = crowdMoundIdx.get(crowdId);
+    if (mi == null) return null;
+    const mf = mounds[mi];
+    const tc = clamp(t, 0, duration);
+    const fu = tc * CROWD_SIM_HZ;
+    const f0 = Math.min(frames - 1, Math.floor(fu));
+    const f1 = Math.min(frames - 1, f0 + 1);
+    const k = fu - f0;
+    return {
+      peakHeight: mf.peakArr[f0] + (mf.peakArr[f1] - mf.peakArr[f0]) * k,
+      baseCount: mf.baseCountArr[f0],
+      climbCount: mf.climbCountArr[f0],
+      topCount: mf.topCountArr[f0],
+      maxHeight: mf.maxHeight,
     };
   }
 
@@ -889,7 +1846,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         dur: 8.0,
         posAt: (tt) => {
           const ev = evalMember(i, tt);
-          const y = ev.killAge >= 0 ? Math.max(0.18, 0.95 - Math.min(1, ev.killAge / 0.55) * 0.77) : 0.95 * m.height;
+          const y = ev.y + (ev.killAge >= 0 ? Math.max(0.18, 0.95 - Math.min(1, ev.killAge / 0.55) * 0.77) : 0.95 * m.height);
           return [ev.x, y, ev.z];
         },
       });
@@ -903,9 +1860,12 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
     count: N,
     duration,
     doors,
+    mounds,
     vehicleHits,
     evalMember,
+    handoffPose,
     doorState,
+    moundState,
     burners,
   };
 }

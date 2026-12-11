@@ -60,6 +60,8 @@ const CLASS_BY_TYPE = {
   cell_door: "wall", storm_backdrop: "backdrop",
   corkboard: "mount", wall_clock: "mount", cctv_dome: "mount", fire_alarm: "mount", conduit_pipe: "mount",
   fluorescent_strip: "mount", corridor_lamp: "mount", hatch_claw: "mount", screen_wall: "mount", display_screen: "mount",
+  window_frame: "mount",
+  aircraft_cabin: "keep", galley_cart: "keep",
 };
 const DOOR_TYPES = new Set(["hinged_door", "gym_double_doors", "cell_door", "roller_shutter"]);
 
@@ -69,6 +71,11 @@ const DOOR_TYPES = new Set(["hinged_door", "gym_double_doors", "cell_door", "rol
  */
 export function cutClass(sp) {
   if (sp?.cut === "wall" || sp?.cut === "mount" || sp?.cut === "keep" || sp?.cut === "backdrop") return sp.cut;
+  if (sp?.type === "kit_item") {
+    if (sp.item === "utility_panel" && /^(breaker_box|keypad|cctv)$/.test(sp.params?.variant || "")) return "mount";
+    if (sp.item === "workstation" && sp.params?.variant === "tv" && (sp.pos?.[1] ?? 0) > 0.8) return "mount";
+    return "keep";
+  }
   return CLASS_BY_TYPE[sp?.type] || "keep";
 }
 
@@ -132,6 +139,16 @@ export function prefabBox(sp) {
     }
     case "rubber_mat":
       return box(p[0], 0.009, p[2], s[0], 0.018, s[1]);
+    case "aircraft_cabin": {
+      const lay = sp.layout || "narrowbody";
+      const rows = sp.rows ?? (lay === "widebody" ? 6 : lay === "bizjet" ? 4 : 8);
+      const pitch = sp.pitch ?? (lay === "bizjet" ? 1.15 : 0.86);
+      const cabW = lay === "widebody" ? 5.6 : lay === "bizjet" ? 2.45 : 3.9;
+      const totL = rows * pitch + 0.8 + (sp.galley !== false ? 1.65 : 0) + (sp.cockpit !== false ? 2.45 : 0);
+      return rotAABB(p[0], p[1] + 1.2, p[2] + (totL - (rows * pitch + 0.8)) * 0.5, cabW, 2.5, totL, sp.yaw || 0);
+    }
+    case "galley_cart":
+      return rotAABB(p[0], p[1] + 0.5, p[2], 0.36, 1.0, 0.84, sp.yaw || 0);
     case "storm_backdrop":
       return box(p[0], p[1], p[2], 0.02, s[1], s[0]);
     case "hinged_door": {
@@ -148,10 +165,20 @@ export function prefabBox(sp) {
       if (sp.rotY) return rotAABB(p[0], p[1] + 1.6, p[2], 3.2, 3.2, sp.openInterior ? 0.5 : 1.6, sp.rotY);
       return { min: [p[0] - 1.6, p[1], p[2] - (sp.openInterior ? 0.35 : 1.4)], max: [p[0] + 1.6, p[1] + 3.2, p[2] + 0.25] };
     case "cell_door": {
+      if (sp.rotY != null || sp.wall != null) {
+        const WALL_ROTY = { back: 0, front: Math.PI, left: Math.PI * 0.5, right: -Math.PI * 0.5 };
+        const rot = sp.rotY ?? WALL_ROTY[sp.wall] ?? 0;
+        return rotAABB(p[0], p[1] + 1.4, p[2], 2.3, 2.8, sp.openInterior ? 0.45 : 2.45, rot);
+      }
       const dir = sp.dir ?? 1;
-      const back = sp.hinged ? 2.25 : 0.2; // the dark cell behind a hinged door is part of the prefab
+      const back = sp.hinged && !sp.openInterior ? 2.25 : 0.2; // the dark cell behind a hinged door is part of the prefab
       const z0 = dir < 0 ? p[2] - 0.2 : p[2] - back, z1 = dir < 0 ? p[2] + back : p[2] + 0.2;
       return { min: [p[0] - 1.15, p[1], z0], max: [p[0] + 1.15, p[1] + 2.8, z1] };
+    }
+    case "window_frame": {
+      const WALL_ROTY = { back: 0, front: Math.PI, left: Math.PI * 0.5, right: -Math.PI * 0.5 };
+      const rot = sp.rotY ?? WALL_ROTY[sp.wall] ?? 0;
+      return rotAABB(p[0], p[1], p[2], sp.width ?? 1.6, sp.height ?? 1.25, sp.depth ?? 0.28, rot);
     }
     case "booking_desk":
       return box(p[0], p[1] + 0.6, p[2], 3.4, 1.2, 1.2);
@@ -172,6 +199,12 @@ export function prefabBox(sp) {
       const w = s?.[0] ?? 1.2, h = s?.[1] ?? 0.72;
       const alongZ = Math.abs(Math.sin(sp.rotY || 0)) > 0.7;
       return box(p[0], p[1], p[2], alongZ ? 0.12 : w, h, alongZ ? w : 0.12);
+    }
+    case "kit_item": {
+      const sc = sp.scale ?? 1;
+      const w = (s?.[0] ?? 0.8) * sc, h = (s?.[1] ?? 1.0) * sc, d = (s?.[2] ?? 0.6) * sc;
+      const rot = sp.rotY ?? (sp.yaw != null ? (sp.deg ? (sp.yaw * Math.PI) / 180 : sp.yaw) : 0);
+      return rotAABB(p[0], p[1] + h * 0.5, p[2], w, h, d, rot);
     }
     default:
       return s && s.length === 3 ? box(p[0], p[1], p[2], s[0], s[1], s[2]) : box(p[0], p[1], p[2], 0.3, 0.3, 0.3);

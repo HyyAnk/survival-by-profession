@@ -48,7 +48,7 @@ if (args.includes('--pins')) {
 
 // ---------- the server ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream', '.webp': 'image/webp', '.ktx2': 'image/ktx2', '.hdr': 'application/octet-stream', '.css': 'text/css' };
-const OK = ['channel/atlas/kit', 'channel/atlas/build/layout', 'channel/atlas/build/terrain/shade','channel/atlas/ground', 'channel/atlas/vendor', 'channel/atlas/review', 'channel/h3'].map((p) => path.join(ROOT, p));
+const OK = ['channel/atlas/kit', 'channel/atlas/build/layout', 'channel/atlas/build/terrain/shade', 'channel/atlas/build/far','channel/atlas/ground', 'channel/atlas/vendor', 'channel/atlas/review', 'channel/h3'].map((p) => path.join(ROOT, p));
 const send = (res, code, body, type = 'application/json') => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(typeof body === 'string' ? body : JSON.stringify(body)); };
 const readBody = (req) => new Promise((ok, bad) => { let s = ''; req.on('data', (c) => { s += c; if (s.length > 8e6) { bad(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(s)); });
 

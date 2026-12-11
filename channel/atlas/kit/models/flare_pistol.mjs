@@ -55,6 +55,7 @@ export function build(k, p) {
 
   // Origin grip (right hand on raked polymer grip)
   k.grip('grip_r', [0, 0, 0], [0, RAKE_Y, RAKE_Z], [0, RAKE_Z, -RAKE_Y]);
+  k.point('mount_belt', [0, 0.032, 0.06], [0, 0, 1], { up: [-1, 0, 0] });
 
   // --- 1. POLYMER FRAME & GRIP (LOD 2 silhouette) ---
   const botD = 0.056;
