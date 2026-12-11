@@ -86,7 +86,11 @@ export function detectSceneVehicles({ scene, front, entry, placeName, hour = 12,
     || /\b(windscreen|windshield|bonnet|hood|tailgate|handlebar|steering wheel|driver['’]s window|car window|bus aisle|roof hatch)\b/i.test(allTxt)
     || VEH_SEAT_STATE.some((s) => s.re.test(riderHints));
 
-  if (!hasPrimary() && hasVehAction) {
+  // (a generic verb — "the baton crashes across…", "halts", "heads down" — is a vehicle action only when this scene itself
+  //  names a vehicle: its own text, a rider note or a layout vehicle mark; owner 2026-12-11, a phantom car in a hall)
+  const vehNamed = !!inferVehicleModel(allTxt) || VEH_SEAT_STATE.some((s) => s.re.test(riderHints))
+    || (layout?.marks || []).some((mk) => inferVehicleModel(`${mk.item || ""} ${mk.id || ""} ${mk.note || ""}`));
+  if (!hasPrimary() && hasVehAction && vehNamed) {
     // Check layout vehicle marks, then props with vehicle models, then cast rider hints, then bar/narration
     let mod = null;
     for (const mk of layout?.marks || []) {

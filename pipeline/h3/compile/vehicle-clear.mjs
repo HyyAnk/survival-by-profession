@@ -20,6 +20,9 @@ const r3 = (x) => Math.round(x * 1000) / 1000;
 const HEAVY = /^(truck|bus|military|work_machine|emergency)$/;
 
 export async function clearVehicleStage({ scene, cast, world, log = null }) {
+  // (already killed before t — a head blow / head shot on one of the dead, or `kill` — a body the car moves stays down)
+  const deadBy = (id, t) => (scene.contacts || []).some((c) => c.actor === id && c.t != null && c.t < t
+    && (c.kill === true || (c.zone === "head" && (c.kind === "fall" || c.cause === "shot"))));
   const out = { fixes: [], gaps: [], before: 0, after: 0 };
   if (!scene.vehicles?.length || scene.vehicleClear === false) return out;
   const MV = await import(pathToFileURL(path.join(ENGINE, "motion-vehicle.js")).href);
@@ -67,17 +70,37 @@ export async function clearVehicleStage({ scene, cast, world, log = null }) {
         } else if (moving && h.zombie && !(scene.contacts || []).some((c) => c.actor === h.thing && (c.from?.vehicle === h.veh || c.hitBy === h.veh))) {
           // the dead in the road: a real hit (crush: run over and pressed flat), timed by the engine
           const heavy = v.crush === true || HEAVY.test(v.model?.id || "");
-          if (pushed) {
+          if (pushed && deadBy(h.thing, h.t0) && !MV.TWO_WHEEL(v)) {
+            // a body already killed (falling / down) that the shoved car slides onto: pinned under it and pressed flat
+            // (owner 2026-12-10: crushed by a vehicle = flattened) — never a corpse that gets up, never one through the car
+            (scene.contacts ||= []).push({ kind: "fall", t: r3(Math.max(0, h.t0 - 0.05)), actor: h.thing, from: { vehicle: h.veh }, crush: true, kill: true, zone: "torso" });
+          } else if (pushed) {
             // a car shoved into it: knocked down by the car's flank, away from its middle (the engine's push, timed here)
             // (thrown the way the car slides: the push comes from behind its motion, never back under it)
             const a = MV.vehicleAt(v, h.t0 - 0.05), b = MV.vehicleAt(v, h.t0 + 0.05), mv = Math.hypot(b.x - a.x, b.z - a.z) || 1;
             // thrown off to the side the body stands on (a sliding car would land on a body thrown ahead of it)
             const ux = (b.x - a.x) / mv, uz = (b.z - a.z) / mv, rx = h.root ? h.root[0] - b.x : 0, rz = h.root ? h.root[1] - b.z : 0;
             const sd = rx * uz - rz * ux >= 0 ? 1 : -1, lx = uz * sd, lz = -ux * sd;   // unit side, car → body
-            const fx = h.root ? h.root[0] - (lx * 0.85 + ux * 0.5) * 2.5 : b.x, fz = h.root ? h.root[1] - (lz * 0.85 + uz * 0.5) * 2.5 : b.z;
+            // the throw direction whose landing (≈ 2 m) stays clear of the sliding, spinning car for the next 2.5 s:
+            // the side throw first, then the other headings round it (a car that swings its tail must not land on it)
+            const box = MV.vehicleBox(v), clearAt = (px, pz) => {
+              for (let tt = h.t0; tt <= h.t0 + 2.5; tt += 0.1) {
+                const q = MV.vehicleAt(v, tt), dx = px - q.x, dz = pz - q.z, cs = Math.cos(q.yaw), sn = Math.sin(q.yaw);
+                const ac = dx * cs - dz * sn, al = dx * sn + dz * cs;
+                if (Math.abs(ac) < box.halfW + 0.75 && al < box.halfL + 0.75 && al > -box.back - 0.75) return false;
+              }
+              return true;
+            };
+            const base = Math.atan2(lx * 0.85 + ux * 0.5, lz * 0.85 + uz * 0.5);
+            let dir = [Math.sin(base), Math.cos(base)];
+            if (h.root) for (const k of [0, 1, -1, 2, -2, 3, -3, 4]) {
+              const ang = base + k * 0.39, d = [Math.sin(ang), Math.cos(ang)];
+              if (clearAt(h.root[0] + d[0] * 2.1, h.root[1] + d[1] * 2.1)) { dir = d; break; }
+            }
+            const fx = h.root ? h.root[0] - dir[0] * 2.5 : b.x, fz = h.root ? h.root[1] - dir[1] * 2.5 : b.z;
             (scene.contacts ||= []).push({ kind: "fall", t: r3(Math.max(0, h.t0 - 0.08)), actor: h.thing, from: [r3(fx), r3(fz)], cause: "vehicle", speed: 6, zone: "torso", hitBy: h.veh });
           } else (scene.contacts ||= []).push({ kind: "fall", actor: h.thing, from: { vehicle: h.veh }, zone: "torso", after: r3(Math.max(0, h.t0 - 1.2)), ...(heavy && !MV.TWO_WHEEL(v) ? { crush: true } : {}) });
-          out.fixes.push(`${h.thing} in ${h.veh}'s way at ${h.t0.toFixed(1)} s → hit by it${heavy ? " (run over)" : " (knocked flying)"}`);
+          out.fixes.push(`${h.thing} in ${h.veh}'s way at ${h.t0.toFixed(1)} s → hit by it${heavy || (pushed && deadBy(h.thing, h.t0)) ? " (run over)" : " (knocked flying)"}`);
           ok = true;
         } else if (moving && !h.zombie && h.root && !(m.ride || []).length) {
           // the living step aside in time: off the vehicle's line, ~1 s before it gets there
