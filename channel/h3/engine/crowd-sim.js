@@ -19,6 +19,12 @@ import { vehicleAt, vehicleBox, TWO_WHEEL, addVehicleBumps } from "./motion-vehi
 
 export const CROWD_SIM_HZ = 10;
 const AGENT_RADIUS = 0.23;
+// how far a body reaches past its centre toward a wall it faces: the dead lean in with the head and both arms
+// forward, the living a little (owner 2026-12-11: "các zombie tuyệt đối không được xuyên thấu qua các vùng tường
+// kín") — a wall keeps a body this much further off its FACE; at a wall's end (a door jamb) the plain radius stays,
+// so a doorway is still passable
+const WALL_REACH_DEAD = 0.36;
+const WALL_REACH_LIVING = 0.14;
 const CELL_SIZE = 0.85;
 const ZOMBIE_PACES = new Set(["z_wander", "z_shamble", "z_chase", "z_run", "wander", "shamble", "chase", "run"]);
 
@@ -170,7 +176,7 @@ function extractObstacles(world) {
 
   for (const sp of world.prefabs || []) {
     if (!sp) continue;
-    if (sp.type === "wall_box" && sp.collider && Array.isArray(sp.pos) && Array.isArray(sp.size)) {
+    if (sp.type === "wall_box" && sp.collider !== false && Array.isArray(sp.pos) && Array.isArray(sp.size)) {
       if (Array.isArray(sp.openings) && sp.openings.length) {
         const alongX = sp.size[0] >= sp.size[2];
         const L = alongX ? sp.size[0] : sp.size[2];
@@ -183,7 +189,7 @@ function extractObstacles(world) {
           const cz = alongX ? sp.pos[2] : sp.pos[2] - c;
           const sx = alongX ? len : D;
           const sz = alongX ? D : len;
-          solids.push({ id: sp.id, minX: cx - sx * 0.5, maxX: cx + sx * 0.5, minZ: cz - sz * 0.5, maxZ: cz + sz * 0.5 });
+          solids.push({ id: sp.id, wall: true, minX: cx - sx * 0.5, maxX: cx + sx * 0.5, minZ: cz - sz * 0.5, maxZ: cz + sz * 0.5 });
         };
         let left = -L * 0.5;
         for (const o of ops) {
@@ -200,6 +206,7 @@ function extractObstacles(world) {
       } else if (sp.pos[1] - sp.size[1] * 0.5 < 1.8) {
         solids.push({
           id: sp.id,
+          wall: true,
           minX: sp.pos[0] - sp.size[0] * 0.5,
           maxX: sp.pos[0] + sp.size[0] * 0.5,
           minZ: sp.pos[2] - sp.size[2] * 0.5,
@@ -298,11 +305,26 @@ function pointInPoly(pts, x, z) {
   return c;
 }
 
-function insideAnySolid(solids, x, z, pad = AGENT_RADIUS) {
+function insideAnySolid(solids, x, z, pad = AGENT_RADIUS, reach = 0) {
   for (const s of solids) {
-    if (x >= s.minX - pad && x <= s.maxX + pad && z >= s.minZ - pad && z <= s.maxZ + pad) return true;
+    const p = pad + (s.wall ? reach : 0);
+    if (x >= s.minX - p && x <= s.maxX + p && z >= s.minZ - p && z <= s.maxZ + p) return true;
   }
   return false;
+}
+
+/** a wall keeps a body off its FACE by radius + reach; past the wall's end (a jamb, a corner) only by the radius */
+function pushOffWall(st, box, r, reach) {
+  const alongX = box.maxX - box.minX >= box.maxZ - box.minZ;
+  const onFace = alongX ? st.x > box.minX && st.x < box.maxX : st.z > box.minZ && st.z < box.maxZ;
+  return pushOutOfBox(st, box.minX, box.maxX, box.minZ, box.maxZ, onFace ? r + reach : r);
+}
+
+/** the side of a wall's mid-plane a point is on (+1 / -1), 0 = not facing that wall */
+function wallSide(box, x, z) {
+  const alongX = box.maxX - box.minX >= box.maxZ - box.minZ;
+  if (alongX) return x > box.minX - 0.05 && x < box.maxX + 0.05 ? Math.sign(z - (box.minZ + box.maxZ) / 2) : 0;
+  return z > box.minZ - 0.05 && z < box.maxZ + 0.05 ? Math.sign(x - (box.minX + box.maxX) / 2) : 0;
 }
 
 /** Generate deterministic non-overlapping spawn points from a crowd spawn specification. */
@@ -407,7 +429,7 @@ function generateMembers(crowd, idxOffset, solids, rnd) {
     let best = null, bestMinD = -1;
     for (let k = 0; k < 36; k++) {
       const [px, pz] = samplePt();
-      if (insideAnySolid(solids, px, pz, AGENT_RADIUS + 0.04)) continue;
+      if (insideAnySolid(solids, px, pz, AGENT_RADIUS + 0.04, isLiving ? WALL_REACH_LIVING : WALL_REACH_DEAD)) continue;
       let md = Infinity;
       for (const p of out) {
         const d = Math.hypot(px - p.x0, pz - p.z0);
@@ -1626,9 +1648,15 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         const s = st[i], m = members[i];
         const mf = m.moundIdx >= 0 ? mounds[m.moundIdx] : null;
         const skipWallId = mf && s.moundRole === "over" && s.y >= mf.baseY + mf.maxHeight - 0.35 ? mf.wallId : null;
+        const reach = m.living ? WALL_REACH_LIVING : WALL_REACH_DEAD;
         for (const box of solids) {
           if (skipWallId && box.id === skipWallId) continue;
-          pushOutOfBox(s, box.minX, box.maxX, box.minZ, box.maxZ, AGENT_RADIUS);
+          if (box.wall) {
+            // crossed the wall's mid-plane since the last tick (a fast step, a shove): back to the side it came from
+            const was = wallSide(box, s.prevX, s.prevZ), now = wallSide(box, s.x, s.z);
+            if (was && now && was !== now) { s.x = s.prevX; s.z = s.prevZ; }
+            pushOffWall(s, box, AGENT_RADIUS, reach);
+          } else pushOutOfBox(s, box.minX, box.maxX, box.minZ, box.maxZ, AGENT_RADIUS);
         }
         if (mf && s.moundRole !== "over") {
           const loc = moundLocal(mf, s.x, s.z);
@@ -1706,6 +1734,27 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
         if (s.state === CS_PILE_BASE) mf.baseCountArr[f]++;
         else if (s.state === CS_CLAMBER) mf.climbCountArr[f]++;
         else if (s.state === CS_TOP_REACH) mf.topCountArr[f]++;
+      }
+    }
+  }
+
+  // a body that went down lies clear of every wall: if the way it falls would put the head / arms through one, it
+  // turns to the nearest clear way (owner 2026-12-11: nothing of a zombie through a closed wall)
+  {
+    const wallSolids = solids.filter((b) => b.wall);
+    const hitsWall = (x, z, yaw, len) => {
+      const tx = x + Math.sin(yaw) * len, tz = z + Math.cos(yaw) * len;
+      return segmentHitsSolid(x, z, tx, tz, wallSolids, 0.2) || insideAnySolid(wallSolids, tx, tz, 0.25);
+    };
+    if (wallSolids.length) {
+      for (let i = 0; i < N; i++) {
+        const s = st[i];
+        if (s.fallAt == null || s.fallYaw == null) continue;
+        const len = 1.65 * (members[i].height || 1);
+        if (!hitsWall(s.x, s.z, s.fallYaw, len)) continue;
+        for (const d of [0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2.1, -2.1, Math.PI]) {
+          if (!hitsWall(s.x, s.z, s.fallYaw + d, len)) { s.fallYaw += d; break; }
+        }
       }
     }
   }

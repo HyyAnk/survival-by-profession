@@ -1,6 +1,7 @@
 import * as THREE from "../vendor/three.module.js";
 import { applyPoseState } from "./rig.js";
 import { createFigure3 } from "./rig3.js";
+import { createInstancedCrowd } from "./crowd-instanced.js";
 import {
   CS_IDLE,
   CS_SHAMBLE,
@@ -600,6 +601,14 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
   const maxNearL = hasLiving ? Math.max(0, Math.min(16, crowdSim.specs.filter((c) => c.kind === "living" || c.living || c.zombie === false).reduce((m, c) => Math.max(m, c.maxNear ?? 6), 0))) : 0;
   const nearDist = crowdSim.specs[0]?.lodDist?.[0] ?? 8.0;
   const farDist = crowdSim.specs[0]?.lodDist?.[1] ?? 80.0;
+  // between the pooled figures and the capsule dolls: the REAL rig3 figure, instanced (crowd-instanced.js, owner
+  // 2026-12-11) up to `midDist` (spec `midDist`, default 40 m); only members past it are the LOD1 capsules
+  const midDist = crowdSim.specs.reduce((d, c) => Math.max(d, c.midDist ?? 40), 0);
+  const nZ = crowdSim.members.filter((m) => !m.living).length, nL = N - nZ;
+  const instShared = { toonGrad, inkMat, scorchShieldTex };
+  const instZ = hasZombie && midDist > 0 ? createInstancedCrowd({ scene, kind: "dead", max: nZ, shared: instShared }) : null;
+  const instL = hasLiving && midDist > 0 ? createInstancedCrowd({ scene, kind: "living", max: nL, shared: instShared }) : null;
+  const M_inst = new THREE.Matrix4(), S_inst = new THREE.Vector3(), Y_AXIS = new THREE.Vector3(0, 1, 0);
 
   // 1) Near LOD0 Pools (full rig3 D figures for closest zombies and/or living crowd members)
   const rigVariant = "d";   // the only figure (rig v2 + A / B / C removed 2026-12-10)
@@ -848,12 +857,36 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
     // Write remaining visible members into the shared InstancedMeshes
     let instIdx = 0, instIdxZ = 0, instIdxL = 0;
     instIdxH = 0;
+    instZ?.begin();
+    instL?.begin();
     for (let i = 0; i < N; i++) {
       if (nearSet.has(i)) continue;
       const ev = evals[i];
       if (!ev.visible) continue;
       const m = crowdSim.members[i];
-      if (camPos && Math.hypot(ev.x - camPos.x, (ev.y || 0) - camPos.y, ev.z - camPos.z) > farDist) continue;
+      const dCam = camPos ? Math.hypot(ev.x - camPos.x, (ev.y || 0) - camPos.y, ev.z - camPos.z) : 0;
+      if (dCam > farDist) continue;
+
+      // the real figure, instanced (every member within midDist; with no camera given, all of them)
+      const inst = m.living ? instL : instZ;
+      if (inst && dCam <= midDist) {
+        const vi = Math.floor(m.seed * 997) % inst.variantCount;
+        const pose = evalCrowdPose(ev, m, t);
+        const yaw = ev.state === CS_DEAD || ev.state === CS_FALL ? ev.fallYaw : ev.yaw;
+        const crushY = ev.state === CS_DEAD && ev.fallKind === "crush" ? Math.max(0.16, 1 - 0.84 * Math.min(1, ev.killAge / 0.16)) : 1;
+        const crushXZ = 1 + (1 - crushY) * 0.24;
+        const k = inst.baseScale(vi) * m.height;
+        Q.setFromAxisAngle(Y_AXIS, yaw);
+        P.set(ev.x, ev.y || 0, ev.z);
+        S_inst.set(k * crushXZ, k * crushY, k * crushXZ);
+        M_inst.compose(P, Q, S_inst);
+        const expr = m.living
+          ? (!ev.alive ? "dead_closed"
+            : (ev.state === CS_PANIC_RUN || ev.state === CS_FLEE || ev.state === CS_COWER || ev.state === CS_BANG) ? (m.seed > 0.72 ? "shout" : "panic")
+            : ev.state === CS_SQUEEZE ? "grim" : "focused")
+          : (ev.alive ? (ev.state === CS_CHASE || ev.state === CS_BANG || ev.state === CS_CLAMBER || ev.state === CS_TOP_REACH ? "bite_open" : "dead_snarl") : "dead_closed");
+        if (inst.add(vi, M_inst, pose, expr, m.shirt, m.trousers, ev.charAmt || 0, ev.emberAmt || 0)) continue;
+      }
 
       const pose = evalCrowdPose(ev, m, t);
       const yaw = ev.state === CS_DEAD || ev.state === CS_FALL ? ev.fallYaw : ev.yaw;
@@ -956,6 +989,8 @@ export async function createCrowdRenderer({ scene, crowdSim, cast = {}, toonGrad
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
+    instZ?.end();
+    instL?.end();
     hullMesh.count = instIdxH;
     hullMesh.instanceMatrix.needsUpdate = true;
     if (headZ) {

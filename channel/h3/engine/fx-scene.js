@@ -1,4 +1,5 @@
 import * as THREE from "../vendor/three.module.js";
+import { crowdInstHide, crowdInstDraw } from "./crowd-registry.js";
 import { createPool, makeBlotchTexture, ANCHORS } from "./fx-core.js";
 import { makeRng } from "./materials.js";
 import { fxPoint, rootAt, evalTrack } from "./motion-track.js";
@@ -1676,7 +1677,9 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
       scene.background = null;
       renderer.setRenderTarget(depthRT);
       renderer.clear(true, true, false);
+      const crowdInst = crowdInstHide();
       renderer.render(scene, camera);
+      crowdInstDraw(renderer, camera, depthMat, crowdInst);   // instanced crowd figures skinned, not in their rest pose
       renderer.setRenderTarget(prevRT);
       scene.overrideMaterial = prevOverride;
       scene.background = prevBg;

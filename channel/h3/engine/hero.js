@@ -1,4 +1,5 @@
 import * as THREE from "../vendor/three.module.js";
+import { crowdInstHide, crowdInstDraw } from "./crowd-registry.js";
 
 /**
  * Hero highlight (opt-in: world.json `"hero": { "actor": "you", … }`): makes one figure read first among
@@ -201,7 +202,9 @@ export function createHeroHighlight(renderer, scene, camera, fig, spec = {}, exc
     renderer.setRenderTarget(maskRT);
     renderer.autoClear = true;
     scene.overrideMaterial = black; // everything: black + depth
+    const crowdInst = crowdInstHide();
     renderer.render(scene, camera);
+    crowdInstDraw(renderer, camera, black, crowdInst);   // instanced crowd figures skinned, not in their rest pose
     renderer.autoClear = false;
     camera.layers.set(HERO_LAYER); // the hero alone, white where it wins the depth test
     scene.overrideMaterial = white;

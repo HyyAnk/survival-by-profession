@@ -1,4 +1,5 @@
 import * as THREE from "../vendor/three.module.js";
+import { crowdInstHide, crowdInstDraw } from "./crowd-registry.js";
 
 /**
  * Create the standard H3 1080p WebGLRenderer with soft PCF shadows.
@@ -195,6 +196,7 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
     }
     const prevBg = scene.background;
     scene.background = null;
+    const crowdInst = crowdInstHide();   // instanced crowd figures: drawn below with a skinning copy of normalMat
 
     renderer.setRenderTarget(normalDepthRT);
     renderer.clear();
@@ -219,6 +221,7 @@ export function createOutlineComposer(renderer, scene, camera, { excludeFromOutl
     renderer.autoClear = !masks.length;
     renderer.render(scene, camera);
     renderer.autoClear = prevAuto;
+    crowdInstDraw(renderer, camera, normalMat, crowdInst);
 
     scene.overrideMaterial = null;
     scene.background = prevBg;
