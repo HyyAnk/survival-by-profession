@@ -32,6 +32,7 @@ import { resolveCityAnchor } from "./compile/city-anchor.mjs";
 import { resolveAtlasSite, classifyPlace } from "./compile/templates.mjs";
 import { compileShowForScene } from "./compile/show.mjs";
 import { compileSceneProps } from "./compile/props.mjs";
+import { compileSurvival } from "./compile/survival.mjs";
 import { resolveStageAmbience, planSceneMusicCues, planEpisodeMusicCues } from "./audio-score.mjs";
 import { camGate } from "./cam-gate.mjs";
 import { hash32 } from "../../channel/atlas/kit/kit.mjs";
@@ -1682,6 +1683,7 @@ async function compileStage(scene, idx, keepOnly = false) {
     ...(crowds.length ? { crowds } : {}),
     todo: stage.todo,
   };
+  compileSurvival({ scene: scenePlay, world: set.world, cast: actorsCast, people, L, D, set, tr, at, busy, props, propOut, subjectOf, findMark, gap, stage, posAt, isVehBusyAt, inFight, day, placeName, entry, outDir: OUT, ep, setsLocal: !!args["sets-local"] });
 
   // the camera gate on the compiled cameras: a wall it names (camera inside it / a subject behind it) is taken out of that
   // shot (cut.hide — the invisible cutaway); up to 3 rounds, what is left is reported

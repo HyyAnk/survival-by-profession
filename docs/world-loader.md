@@ -116,8 +116,7 @@ The ground is draped on the atlas terrain (water, road decks, horizon, a levelle
 
 ## 6. Not done yet (next W7 passes)
 
-- Two-hand grips (`grip_l` on a long gun's fore-end) need hand IK onto the second grip; joints on the timeline
-  (`trigger`, `fore_end`, vehicle doors) from scene keys; items picked up / put down / handed over mid-scene.
+- ~~Two-hand grips (`grip_l` on a long gun's fore-end) need hand IK onto the second grip; joints on the timeline (`trigger`, `fore_end`, vehicle doors) from scene keys; items picked up / put down / handed over mid-scene.~~ **Done (2026-12-11, Wave 7):** `items.js` `solveTwoHandItemIK`, `item-keys.js` (`scene.itemKeys[]` incl. `by: { actor, clip }`), and `motion-handoff.js` (`actor.motion.items[]` `take` / `put` / `stow` / `give` / `draw` / `grip2`, bag `fill` rise, surface resting).
 - Instancing of repeated street pieces; shadows sized to the camera at city scale; a frame-time budget for building tiles
   during a render.
 - Ground detail is W6: kerbs, junction corners, crossings, bridges, water, rail; and the stand-in writer is W5's to replace.

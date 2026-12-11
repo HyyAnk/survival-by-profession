@@ -11,6 +11,7 @@ import { makeCan } from "./motion-props.js";
 import { ACTING_PREFABS } from "./props-acting.js";
 import { DRESSING_PREFABS } from "./prefabs-dressing.js";
 import { CABIN_PREFABS } from "./cabin-interior.js";
+import { BOARD_UP_PREFABS } from "./board-up.js";
 import { createScreenSurface } from "./screens3d.js";
 import { waterMaterial, waterAttrs, setWaterTime, SEA_STATES } from "./water.js";
 
@@ -1885,6 +1886,7 @@ const PREFAB_BUILDERS = {
 Object.assign(PREFAB_BUILDERS, ACTING_PREFABS);
 Object.assign(PREFAB_BUILDERS, DRESSING_PREFABS);
 Object.assign(PREFAB_BUILDERS, CABIN_PREFABS);
+Object.assign(PREFAB_BUILDERS, BOARD_UP_PREFABS);
 
 export function hasPrefab(type) {
   return Object.prototype.hasOwnProperty.call(PREFAB_BUILDERS, type);
