@@ -1260,7 +1260,9 @@ async function compileStage(scene, idx, keepOnly = false) {
   }
   // --- PROXIMITY_DEAD: idle living actor standing < 2.0 m from a loose active zombie outside fights for >= 3.0 s ---
   {
-    const looseZombies = zombies.filter((z) => !z.behindOrig && !/z_pinned|z_reach_|z_bang|z_strain|z_glass_slap/.test(z.base || ""));
+    // (the dead the script holds — cuffed, zip-tied, chained, strapped down — are no threat to stand by, unless the line has them breaking free)
+    const restrained = (z) => /\b(cuffed|handcuffed|zip[- ]?tied|tied|chained|shackled|strapped|restrained)\b/i.test(`${z.state || ""} ${z.note || ""}`) && !/\b(break(s|ing)?|broke|snap(s|ping)?|slip(s|ping)?|tear(s|ing)?|free)\b/i.test(`${z.state || ""} ${z.note || ""}`);
+    const looseZombies = zombies.filter((z) => !z.behindOrig && !restrained(z) && !/z_pinned|z_reach_|z_bang|z_strain|z_glass_slap/.test(z.base || ""));
     if (looseZombies.length) {
       const downAt = new Map();
       for (const z of looseZombies) {
@@ -1273,16 +1275,11 @@ async function compileStage(scene, idx, keepOnly = false) {
       const isMovingAt = (id, t) => tr.get(id).segs.some((s) => Array.isArray(s.to) && s.arrive != null && t >= s.t0 && t <= s.arrive);
       for (const p of people) {
         if (p.zombie || p.turned || p.behind || stationaryBase.test(p.base || "")) continue;
+        const runs = []; // every stretch this person idles by one of the dead → ONE gap per person (not one per pair)
         for (const z of looseZombies) {
           let runStart = null, runEnd = null, minD = Infinity;
           const flush = () => {
-            if (runStart != null && runEnd - runStart >= PROXIMITY_TIME) {
-              gap(stage, {
-                kind: "move",
-                what: `PROXIMITY_DEAD: ${p.id} idles ${minD.toFixed(2)} m from active ${z.id} for ${(runEnd - runStart).toFixed(1)} s (${runStart.toFixed(1)}–${runEnd.toFixed(1)} s) — move ${p.id} / ${z.id} >= ${PROXIMITY_CLEAR} m apart or engage immediately`,
-                at: stage.id,
-              });
-            }
+            if (runStart != null && runEnd - runStart >= PROXIMITY_TIME) runs.push({ z: z.id, d: minD, t0: runStart, t1: runEnd });
             runStart = null; runEnd = null; minD = Infinity;
           };
           for (let t = 0; t <= D; t += 0.5) {
@@ -1301,6 +1298,16 @@ async function compileStage(scene, idx, keepOnly = false) {
             }
           }
           flush();
+        }
+        if (runs.length) {
+          const near = runs.reduce((m, r) => (r.d < m.d ? r : m));
+          const ids = [...new Set(runs.map((r) => r.z))];
+          const t0 = Math.min(...runs.map((r) => r.t0)), t1 = Math.max(...runs.map((r) => r.t1)), longest = Math.max(...runs.map((r) => r.t1 - r.t0));
+          gap(stage, {
+            kind: "move",
+            what: `PROXIMITY_DEAD: ${p.id} idles < ${PROXIMITY_CLEAR} m from ${ids.length} loose dead (${ids.slice(0, 6).join(", ")}${ids.length > 6 ? ", …" : ""}; nearest ${near.z} ${near.d.toFixed(2)} m) for up to ${longest.toFixed(1)} s in ${t0.toFixed(1)}–${t1.toFixed(1)} s — move ${p.id} or the dead ≥ ${PROXIMITY_CLEAR} m apart, put the dead behind their door / mark, or engage at once`,
+            at: stage.id,
+          });
         }
       }
     }

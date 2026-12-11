@@ -144,13 +144,13 @@ node pipeline/run.mjs render H3-E###        # render.mjs per part (GPU lock, ≤
   `% CAST` notes (sitting → a seat is placed under them, on the floor → clear of the furniture), 0.8 m elbow room, entrances and walks
   to marks / zones from the line verbs, **paced to their line** (2026-12-11): a living walk that would arrive > 1 s after its
   line goes walk → brisk walk (×1.2) → jog (200 %) → sprint (280 %, `run` clip; "sprints / dashes / flat out" only), two hands on
-  one thing ×0.9; a calm scene tops out at a jog and sets off up to 2.5 s before its line (pre-roll, after the person's last
+  one thing ×0.9; a calm scene tops out at a jog and sets off up to 3 s before its line (pre-roll, after the person's last
   segment) before it jogs, a scene with the dead loose / a fight jogs or sprints first; "runs" = a jog (a sprint under threat
   only if a jog is late); a line that SAYS "walks / steps" stays a walk (brisk + pre-roll at most, never a run against its words); the dead never run (a `run` verb on one = `z_chase` 160 %). Still > 2 s late at the top pace → a gap
   that names the fix (nearer mark, the line before, a cut). What was sped up / pre-rolled → `stage.paces`, `totals.paced` and
   a report section. **Bodies**: a living person standing < 0.6 m from where one of the dead was put down (its spot when hit)
   as a later fight starts, or where a walk ends after that fight → a `move` gap (corpses are ground: tread on one only on the
-  move; the engine already bows gaits round them). Dialogue (`NAME: "…"` lines → speaker faces the
+  move; the engine already bows gaits round them) — with free time before, the compiler steps them off it instead. **PROXIMITY_DEAD**: a living person idling < 2 m from loose dead ≥ 3 s outside a fight → ONE gap per person (how many, the nearest, the longest stretch); the dead the script holds (cuffed / zip-tied / chained / strapped, not "breaking free") are left out. Dialogue (`NAME: "…"` lines → speaker faces the
   listener, `talk` clip unless armed, `look`, a `speech` entry for the mouth pass), calm camera from the camera kit (wide on the
   first line / `[WIDE]`, over-the-shoulder on dialogue, full on the subject of a line, merged when the key repeats or a line is
   < 2.2 s), accents (`beat` + `move`) **only on `[BEAT]` lines**, `cut.room` from where the subjects stand during the shot (omitted on `vehicle` camera shots).
