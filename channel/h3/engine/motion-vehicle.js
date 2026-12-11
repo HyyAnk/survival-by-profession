@@ -114,6 +114,64 @@ function findShoveContact(A, B, maxT) {
   return null;
 }
 
+/** Separating-axis overlap of two vehicle footprints (A, B at poses pa, pb): { depth, nx, nz } (n points from A to B) or null. */
+function footOverlap(Ba, pa, Bb, pb, pad = 0.04) {
+  const box = (Bx, p) => {
+    const s = Math.sin(p.yaw), c = Math.cos(p.yaw), off = (Bx.halfL - Bx.back) / 2;
+    return { cx: p.x + s * off, cz: p.z + c * off, hx: Bx.halfW + pad, hz: (Bx.halfL + Bx.back) / 2 + pad, ax: [c, -s], az: [s, c] };
+  };
+  const A = box(Ba, pa), B = box(Bb, pb);
+  const corners = (R) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, k]) => [R.cx + R.ax[0] * i * R.hx + R.az[0] * k * R.hz, R.cz + R.ax[1] * i * R.hx + R.az[1] * k * R.hz]);
+  const ca = corners(A), cbx = corners(B);
+  let best = null;
+  for (const ax of [A.ax, A.az, B.ax, B.az]) {
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const [x, z] of ca) { const v = x * ax[0] + z * ax[1]; a0 = Math.min(a0, v); a1 = Math.max(a1, v); }
+    for (const [x, z] of cbx) { const v = x * ax[0] + z * ax[1]; b0 = Math.min(b0, v); b1 = Math.max(b1, v); }
+    const o = Math.min(a1, b1) - Math.max(a0, b0);
+    if (o <= 0) return null;
+    if (!best || o < best.depth) {
+      const dir = (B.cx - A.cx) * ax[0] + (B.cz - A.cz) * ax[1] >= 0 ? 1 : -1;
+      best = { depth: o, nx: ax[0] * dir, nz: ax[1] * dir };
+    }
+  }
+  return best;
+}
+
+/** The pushed vehicle's offsets after t0, solved at 60 Hz: { dt, dx[], dz[], dyaw[], dur }. */
+function solveShove(A, B, t0, { side, wxPush, wzPush, dur, dYaw, lurch, maxT }) {
+  const Ba = vehicleBox(A), Bb = vehicleBox(B), dt = 1 / 60;
+  const pb0 = plainAt(B, t0);
+  const pa0 = plainAt(A, t0), speed = Math.max(2, pa0.speed || 6);
+  // kick: the planned push spread over `dur` (fast at first), plus a spin
+  let vx = (wxPush / dur) * 2.2, vz = (wzPush / dur) * 2.2, w = (dYaw / dur) * 2.2;
+  let dx = 0, dz = 0, dyaw = 0;
+  const out = { dt, dx: [0], dz: [0], dyaw: [0], dur };
+  const lurchAt = (a) => (a < 0.35 ? lurch * Math.sin((Math.PI / 2) * (a / 0.35)) : lurch * 0.5 * (1 + Math.cos(Math.PI * _clamp6d((a - 0.35) / 1.6, 0, 1))));
+  const T = Math.max(dur + 1, maxT - t0);   // (to the scene's end: A may reach B again after it came to rest)
+  let rest = 0;
+  for (let a = dt; a <= T + 1e-9; a += dt) {
+    const fr = Math.exp(-dt * 3.2);              // tyres scrubbing sideways
+    vx *= fr; vz *= fr; w *= Math.exp(-dt * 3.8);
+    dx += vx * dt; dz += vz * dt; dyaw += w * dt;
+    const p = plainAt(A, t0 + a);
+    const L = lurchAt(a);
+    const pa = { x: p.x - Math.sin(p.yaw) * L, z: p.z - Math.cos(p.yaw) * L, yaw: p.yaw };
+    const pb = { x: pb0.x + dx, z: pb0.z + dz, yaw: pb0.yaw + dyaw };
+    const o = footOverlap(Ba, pa, Bb, pb);
+    if (o) {
+      // pushed straight out of A's body; it takes A's speed along that axis (and slides on from there)
+      dx += o.nx * (o.depth + 0.01); dz += o.nz * (o.depth + 0.01);
+      const vn = vx * o.nx + vz * o.nz, sp = Math.max(0, (p.speed || 0) * (Math.sin(p.yaw) * o.nx + Math.cos(p.yaw) * o.nz));
+      if (vn < sp) { vx += o.nx * (sp - vn); vz += o.nz * (sp - vn); }
+      rest = 0;
+    } else rest += dt;
+    out.dx.push(dx); out.dz.push(dz); out.dyaw.push(dyaw);
+  }
+  out.dur = (out.dx.length - 1) * dt;
+  return out;
+}
+
 export function attachVehicleShoves(vehicles, duration = 20) {
   if (!vehicles?.length) return [];
   for (const v of vehicles) if (v) SHOVES.delete(v);
@@ -153,8 +211,15 @@ export function attachVehicleShoves(vehicles, duration = 20) {
       const autoYaw = (hitAlongB >= 0 ? -1 : 1) * side * 0.72;
       const dYaw = sh.yawTo != null ? _wrapPi6d(sh.yawTo - pb.yaw) : (sh.dYaw ?? autoYaw);
       const roll = sh.roll ?? (-side * 0.12);
-      pushShove(B, { kind: "target", t0, dur, dx: wxPush, dz: wzPush, dYaw, roll });
-      if (sh.recoil !== false) pushShove(A, { kind: "pusher", t0, dur: Math.min(0.45, dur * 0.5), pitch: -0.028 });
+      // the rammer slows and lurches at the hit (owner 2026-12-11: never through): it loses `lurch` m against its path and
+      // makes it up again over the next ~1.6 s (the riders, the camera and the gates all read vehicleAt, so they follow)
+      const lurch = sh.lurch ?? Math.min(1.1, 0.12 * (pa.speed || 0));
+      if (sh.recoil !== false) pushShove(A, { kind: "pusher", t0, dur: Math.min(0.45, dur * 0.5), pitch: -0.028, lurch, lurchIn: 0.35, lurchOut: 1.6 });
+      // the shove is SOLVED, not drawn on a curve (2026-12-11): B is kicked off sideways + ahead, slides on its tyres and
+      // whenever A's body still reaches it, it is pushed straight out of A (the separating axis), so the two bodies never
+      // pass through each other; B comes to rest where friction stops it. Pure + deterministic (a table, seek-safe).
+      const table = solveShove(A, B, t0, { side, wxPush, wzPush, dur, dYaw, lurch, maxT });
+      pushShove(B, { kind: "target", t0, dur: table.dur, dx: table.dx.at(-1), dz: table.dz.at(-1), dYaw: table.dyaw.at(-1), roll, rollDur: dur, table });
       events.push({ pusher: A.id, target: B.id, t0, dur, speed: pa.speed || 0, x: aFrontX, z: aFrontZ });
     }
   }
@@ -173,6 +238,18 @@ function applyShovesAndBumps(spec, t, p) {
       if (s.kind === "pusher") {
         const u = _clamp6d((t - s.t0) / s.dur, 0, 1);
         pitch += s.pitch * Math.sin(Math.PI * u);
+        if (s.lurch) {
+          const a = t - s.t0, L = a < s.lurchIn ? s.lurch * Math.sin((Math.PI / 2) * (a / s.lurchIn)) : s.lurch * 0.5 * (1 + Math.cos(Math.PI * _clamp6d((a - s.lurchIn) / s.lurchOut, 0, 1)));
+          x -= Math.sin(yaw) * L;
+          z -= Math.cos(yaw) * L;
+        }
+      } else if (s.table) {
+        const T = s.table, f = (t - s.t0) / T.dt, i = Math.min(T.dx.length - 1, Math.floor(f)), j = Math.min(T.dx.length - 1, i + 1), k = _clamp6d(f - i, 0, 1);
+        x += T.dx[i] + (T.dx[j] - T.dx[i]) * k;
+        z += T.dz[i] + (T.dz[j] - T.dz[i]) * k;
+        yaw += T.dyaw[i] + (T.dyaw[j] - T.dyaw[i]) * k;
+        const rk = _clamp6d((t - s.t0) / ((s.rollDur ?? s.dur) * 0.55), 0, 1);
+        roll += s.roll * Math.sin(Math.PI * rk) * (1 - rk * 0.4);
       } else {
         const u = _clamp6d((t - s.t0) / s.dur, 0, 1);
         const k = 1 - Math.pow(1 - u, 2.3); // sharp impulse then tire friction decay

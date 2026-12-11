@@ -609,6 +609,18 @@ export async function validateH3Episode(epDirInput) {
     warnings.push(...cam.warnings);
   }
 
+  // 10) Vehicle gate (pipeline/h3/vehicle-check.mjs): no road vehicle body through a person, one of the dead, a prop, a
+  //     building or another vehicle. A compiled stage (scene.compiled) BLOCKS on it — the S3 compiler mends what it can
+  //     (compile/vehicle-clear.mjs) — a hand-built stage only warns. `scene.vehicleCheck: false` = off; env SBP_H3_VEHICLE_CHECK=0.
+  if (!errors.length && (scene.vehicles || []).length && scene.vehicleCheck !== false && process.env.SBP_H3_VEHICLE_CHECK !== "0") {
+    const { checkVehicleStage } = await import("./vehicle-check.mjs");
+    const vc = await checkVehicleStage({ scene, cast, world });
+    if (vc.checked) {
+      (scene.compiled ? errors : warnings).push(...vc.errors);
+      warnings.push(...vc.warnings);
+    }
+  }
+
   return { ok: errors.length === 0, errors, warnings, world, cast, scene };
 }
 

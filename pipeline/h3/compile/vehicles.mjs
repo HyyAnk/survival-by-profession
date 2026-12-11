@@ -23,6 +23,7 @@ import {
 import { prepareVehicles, vehicleGeo } from "../../../channel/h3/engine/vehicle-geo.js";
 import { vehicleAt, vehiclePoint, TWO_WHEEL } from "../../../channel/h3/engine/motion-vehicle.js";
 import { HAUL_LEAD } from "../../../channel/h3/engine/motion-board-moving.js";
+import { cityRoads, routeOnRoads, routeViaNearestRoad } from "./road-route.mjs";
 
 const KIT_URL = pathToFileURL(path.join(ROOT, "channel", "atlas", "kit")).href + "/";
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -85,7 +86,11 @@ export function detectSceneVehicles({ scene, front, entry, placeName, hour = 12,
     || /\b(windscreen|windshield|bonnet|hood|tailgate|handlebar|steering wheel|driver['’]s window|car window|bus aisle|roof hatch)\b/i.test(allTxt)
     || VEH_SEAT_STATE.some((s) => s.re.test(riderHints));
 
-  if (!hasPrimary() && hasVehAction) {
+  // (a generic verb — "the baton crashes across…", "halts", "heads down" — is a vehicle action only when this scene itself
+  //  names a vehicle: its own text, a rider note or a layout vehicle mark; owner 2026-12-11, a phantom car in a hall)
+  const vehNamed = !!inferVehicleModel(allTxt) || VEH_SEAT_STATE.some((s) => s.re.test(riderHints))
+    || (layout?.marks || []).some((mk) => inferVehicleModel(`${mk.item || ""} ${mk.id || ""} ${mk.note || ""}`));
+  if (!hasPrimary() && hasVehAction && vehNamed) {
     // Check layout vehicle marks, then props with vehicle models, then cast rider hints, then bar/narration
     let mod = null;
     for (const mk of layout?.marks || []) {
@@ -248,7 +253,7 @@ function resolveRoadPoint(s, baseOrigin, yaw, roadLine = null, laneOff = 0) {
  * Compile vehicle specs, paths, boarding/riding/alighting tracks, and return live query context for fight.mjs & camera.
  */
 export async function compileSceneVehicles({
-  detected, scene, L, D, people, st, set, tr, at, busy, subjectOf, gap, stage, cityAnchor, moveToFn,
+  detected, scene, L, D, people, st, set, tr, at, busy, subjectOf, gap, stage, cityAnchor, moveToFn, onVehicles = null,
 }) {
   if (!detected?.vehicles?.length) {
     if (detected?.nonRoadNotice) {
@@ -275,8 +280,29 @@ export async function compileSceneVehicles({
     : parkedMark
       ? [r2(parkedMark.pos[0]), r2(parkedMark.pos[2])]
       : roadFallback;
-  const effYaw = parkedMark && parkedMark.yaw != null ? parkedMark.yaw : yaw;
-  const roadLine = cityAnchor?.outdoor ? cityAnchor.roadLine : null;
+  let effYaw = parkedMark && parkedMark.yaw != null ? parkedMark.yaw : yaw;
+  let roadLine = cityAnchor?.outdoor ? cityAnchor.roadLine : null;
+  let originUse = origin;
+  // a drive in a World Atlas city follows its streets (road-route.mjs, owner 2026-12-11): from the road point nearest the
+  // stage, never straight down the stage's +z nor off the end of one road polyline (through houses and shop fronts)
+  const drives = detected.hasMovingVehicles || detected.startsRiding || VEH_DRIVE_RE.test(L.map((l) => l.text || "").join(" "));
+  const roads = drives ? cityRoads(set?.world) : null;
+  let route = null;
+  if (roads) {
+    const cruiseGuess = primaryRaw.model.id === "motorbike" ? 13.0 : 10.5;
+    const want = Math.max(80, cruiseGuess * D + 60);
+    route = routeOnRoads(roads, origin, { heading: effYaw, length: want });
+    // (far from any road — a park, open land: straight on until the first road it meets, then along that road)
+    if (!route) route = routeViaNearestRoad(roads, origin, { heading: effYaw, length: want });
+    if (route?.line?.length >= 2) {
+      roadLine = route.line.map(([x, z]) => [r2(x), r2(z)]);
+      originUse = roadLine[0];
+      const d0 = [roadLine[1][0] - roadLine[0][0], roadLine[1][1] - roadLine[0][1]];
+      effYaw = Math.atan2(d0[0], d0[1]);
+      if (route.startDist > 3) gap(stage, { kind: "layout", what: `the drive starts on ${route.roadIds[0]} ${route.startDist.toFixed(1)} m from the set (the set is off the road)` });
+    } else route = null;
+  }
+  const routeLen = route ? route.length : Infinity;
   const gPrimary = protoGeo.get(primaryRaw.id);
   const isBike = primaryRaw.model.id === "motorbike";
 
@@ -370,11 +396,13 @@ export async function compileSceneVehicles({
   const pathPts = [];
   let sCur = 0;
   const pushPt = (t, s, lane = 0, extra = {}) => {
-    const pos = resolveRoadPoint(s, origin, effYaw, roadLine, lane);
+    // (the route ends where the street network does: the vehicle stops short of the end, never off it)
+    if (s > routeLen - 3) { s = routeLen - 3; extra = { ...extra, stop: true }; }
+    const pos = resolveRoadPoint(s, originUse, effYaw, roadLine, lane);
     if (pathPts.length && Math.abs(pathPts[pathPts.length - 1].t - t) < 0.08) {
-      Object.assign(pathPts[pathPts.length - 1], { pos, ...extra });
+      Object.assign(pathPts[pathPts.length - 1], { pos, ...extra, _s: s, _lane: lane });
     } else {
-      pathPts.push({ t: r3(t), pos, ...extra });
+      pathPts.push({ t: r3(t), pos, ...extra, _s: s, _lane: lane });
     }
   };
 
@@ -439,6 +467,34 @@ export async function compileSceneVehicles({
     }
   }
 
+  // A drive along a real road (a city route or the anchor's road line): keys every ~7 m along it, so the vehicle's
+  // curve follows the street between the event keys instead of cutting straight across (through the buildings) —
+  // their times follow the leg's own speed profile (eased from / to a stop the way the engine eases a leg)
+  if (roadLine && pathPts.length >= 2) {
+    const dense = [pathPts[0]];
+    const legEnds = new Set(pathPts.map((k, i) => (k.stop || i === 0 || i === pathPts.length - 1 ? i : -1)).filter((i) => i >= 0));
+    for (let i = 1; i < pathPts.length; i++) {
+      const a = pathPts[i - 1], b = pathPts[i], ds = (b._s ?? 0) - (a._s ?? 0);
+      const n = Math.floor(Math.abs(ds) / 7);
+      if (n >= 1 && b.t - a.t > 0.4) {
+        // the leg this pair sits in starts / ends at rest? (the engine splits legs at stop keys)
+        const zs = legEnds.has(i - 1), ze = legEnds.has(i);
+        const h = (u) => (zs && ze ? 0.4 * u + 0.6 * (3 * u * u - 2 * u * u * u) : zs ? 0.45 * u + 0.55 * u * u : ze ? 0.45 * u + 0.55 * (2 * u - u * u) : u);
+        for (let j = 1; j <= n; j++) {
+          const q = j / (n + 1);
+          let lo = 0, hi = 1;
+          for (let it = 0; it < 30; it++) { const m = (lo + hi) / 2; if (h(m) < q) lo = m; else hi = m; }
+          const u = (lo + hi) / 2, sQ = a._s + ds * q, lane = (a._lane ?? 0) + ((b._lane ?? 0) - (a._lane ?? 0)) * q;
+          dense.push({ t: r3(a.t + (b.t - a.t) * u), pos: resolveRoadPoint(sQ, originUse, effYaw, roadLine, lane) });
+        }
+      }
+      dense.push(b);
+    }
+    pathPts.length = 0;
+    pathPts.push(...dense);
+  }
+  for (const k of pathPts) { delete k._s; delete k._lane; }
+
   // Build obstacle/stalled vehicles ahead on the road if needed
   const compiledVehicles = [];
   const primarySpec = {
@@ -460,12 +516,15 @@ export async function compileSceneVehicles({
   for (const obs of obstaclesRaw) {
     // Place stalled car ahead on the road at ~48% of primary drive distance (or s = 12 m if stationary)
     const maxS = Math.max(12, sCur * 0.48);
-    const pos = resolveRoadPoint(maxS, origin, effYaw, roadLine, 0.45);
+    const sObs = Math.min(maxS, routeLen - 8);
+    const pos = resolveRoadPoint(sObs, originUse, effYaw, roadLine, 0.45);
+    const pos2 = resolveRoadPoint(sObs + 1.5, originUse, effYaw, roadLine, 0.45);
+    const roadYaw = Math.hypot(pos2[0] - pos[0], pos2[1] - pos[1]) > 0.2 ? Math.atan2(pos2[0] - pos[0], pos2[1] - pos[1]) : effYaw;
     const obsSpec = {
       id: obs.id,
       model: obs.model,
       curve: true,
-      yaw: r3(effYaw + 1.18),
+      yaw: r3(roadYaw + 1.18),
       path: [{ t: 0, pos }],
     };
     compiledVehicles.push(obsSpec);
@@ -477,6 +536,7 @@ export async function compileSceneVehicles({
 
   // Prepare vehicles so vehicleAt / vehiclePoint / vehicleGeo work immediately
   await prepareVehicles({ vehicles: compiledVehicles }, KIT_URL);
+  onVehicles?.(compiledVehicles);
 
   // Compile military tank/apc turret aim & cannon/autocannon fire FX
   if (cannonCues.length) {
@@ -673,7 +733,7 @@ export async function compileSceneVehicles({
     fx: vehFx,
     primaryId: primarySpec.id,
     yaw: effYaw,
-    origin,
+    origin: originUse,
     roadLine,
   };
 }
