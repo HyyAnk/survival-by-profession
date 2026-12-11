@@ -23,7 +23,7 @@
 //                                            (finished H2 episodes only — H3 never makes Shorts or trailers, owner 2026-12-11)
 //
 // H3 (the only method since 2026-12-10): status · voice · compile (S3 scene compiler → h3/stages + h3/pNN episode files) ·
-//   build [--stage sNN | --chunk p01] · snapshot [--at "…"] · render (GPU lock, ≤ 4 workers) — docs/h3-architecture.md "Scene compiler"
+//   build [--stage sNN | --chunk p01] · snapshot [--at "…"] · render · patch (block render cache, GPU lock, ≤ 4 workers; docs/render-patch-cache.md "H3") — docs/h3-architecture.md "Scene compiler"
 // The script's frontmatter `build: H1 | H2` picks the method (episode.json → method). H2-only stages:
 //   h2-init  <E###>   scaffold h2/ (cast skeleton from the frontmatter, plates/filenotes/inserts files)
 //   h2-light <E###>   plate light vs scene time (--scenes: lights each place needs, before plates.json)
@@ -101,7 +101,7 @@ if (idMethod && idMethod !== METHOD) {
 }
 // H3 (3-D): ingest → voice → compile (S3 scene compiler, docs/script-h3-bridge.md) → build → snapshot → render.
 // The H3 steps are handled in h3Steps() below, before the H1/H2 switch; every other step STOPs for an H3 episode.
-const H3_STEPS = ["status", "voice", "compile", "build", "ending-stills", "snapshot", "render"];
+const H3_STEPS = ["status", "voice", "compile", "build", "ending-stills", "snapshot", "render", "patch"];
 // owner 2026-12-11: "H3 sẽ không bao giờ làm video theo kiểu tách ra nhiều short hay trailer theo chiều dọc 9:16" —
 // an H3 story is the one long 16:9 video only: no Shorts, no trailer, no text-free 9:16 twin (docs/h3-architecture.md "One 16:9 video")
 if (METHOD === "H3" && ["shorts", "trailer", "clean"].includes(stage)) {
@@ -226,8 +226,12 @@ function status() {
 // build     every episode file (h3/pNN*) through pipeline/h3/episode.mjs (each place validated + gated first); --stage <id> = one
 //           stage alone through pipeline/h3/build.mjs (to tune it); --chunk p01 = one episode file
 // snapshot  pipeline/h3/snapshot.mjs on the chunk (or --stage) [--at "1,5,9"]
-// render    pipeline/h3/render.mjs per chunk (GPU lock — waits, never stops — and ≤ 4 workers inside it), then the chunks joined
-//           into renders/<ID>_final.mp4 (−14 LUFS per chunk; a join of several chunks is a stream copy)
+// render    the H3 block render cache (pipeline/h3/render-blocks.mjs, docs/render-patch-cache.md "H3"): every episode file cut
+//           into blocks (a place each), only the blocks the cache lacks rendered (GPU lock — waits, never stops — ≤ 4 workers),
+//           joined frame-exact into renders/<ID>_final.mp4 with ONE sound mix + ONE −14 LUFS pass; --dry-run lists them;
+//           --stage / --chunk = pipeline/h3/render.mjs on that one composition (tuning); --full = the old single pass per chunk
+// patch     the same, only after a block render: --dry-run lists the changed blocks + time; STOPs when an engine / template
+//           change touches every block (--ignore-global [--force <blocks / places>] when that edit cannot change this episode)
 function h3Steps() {
   const H = path.join(dir, "h3");
   const chunks = () => (fs.existsSync(H) ? fs.readdirSync(H).filter((d) => fs.existsSync(path.join(H, d, "h3_episode.json"))).sort() : []);
@@ -261,7 +265,13 @@ function h3Steps() {
     case "snapshot":
       for (const d of pickDirs()) sh("node", [P("h3/snapshot.mjs"), d, ...(args.at ? ["--at", String(args.at)] : [])]);
       return;
+    case "patch":
     case "render": {
+      if (stage === "patch" || (!args.stage && !args.chunk && !args.full)) {
+        const flags = Object.entries(args).filter(([k]) => !["_", "full"].includes(k)).flatMap(([k, v]) => (v === true ? [`--${k}`] : [`--${k}`, String(v)]));
+        sh("node", [P("h3/render-blocks.mjs"), dir, stage, ...flags]);
+        return;
+      }
       const outs = [];
       const workers = String(Math.min(4, Number(args.workers) || 4)); // owner 2026-10-24: 4 workers at most
       for (const d of pickDirs()) {

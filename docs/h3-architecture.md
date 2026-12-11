@@ -49,7 +49,9 @@ pipeline/h3/
   build.mjs         Copies H3 assets + JSON -> <ep>/video/, generates index.html & runs hyperframes check
   episode.mjs       Multi-place episode: several place stages in ONE composition (h3_episode.json) — see "Multi-place episodes"
   snapshot.mjs      Renders PNG verification frames via hyperframes@0.8.156 (--browser-gpu)
-  render.mjs        Acquires GPU lock, runs segmented render (hyperframes@0.9.28) + -14 LUFS loudnorm
+  render.mjs        Acquires GPU lock, runs segmented render (hyperframes@0.9.28) + -14 LUFS loudnorm (one composition alone)
+  render-blocks.mjs Block render cache + patch of a whole episode (run.mjs render / patch) — docs/render-patch-cache.md "H3"
+  blocks.mjs        Its model: blocks per place, the content hash of each, the block composition (clock shifted to the block)
   motion-check.mjs  Measures a motion-core stage in plain node: planted-foot drift, ground slide, floor, pops
   motion-fx.mjs     Writes the FX demo stage episodes/_h3_fx_test/ (fire, explosion among the dead, burning bodies)
   motion-crowd.mjs  Writes & checks the Crowd Engine demo stage episodes/_h3_crowd_test/ (60 zombies: door burst + fuel_sheet mass burn)
@@ -128,6 +130,10 @@ node pipeline/h3/episode.mjs episodes/H3-SLICE-E046_p1
 node pipeline/h3/snapshot.mjs episodes/H3-SLICE-E046_p1 --at "98.2,98.6,163.85"
 node pipeline/h3/render.mjs episodes/H3-SLICE-E046_p1
 ```
+
+A whole episode renders through the **block render cache** (2026-12-11, `run.mjs render H3-E###`; after a fix `run.mjs patch
+H3-E### --dry-run` → `patch`): a block per place (places start on whole frames), hashed on every built file its frames read,
+only changed blocks re-rendered, joined frame-exact, one sound mix and one −14 LUFS pass — docs/render-patch-cache.md "H3".
 
 ## Scene compiler (S3, 2026-12-10, `pipeline/h3/compile-scene.mjs` — a locked, voiced H3 script → stage folders)
 
