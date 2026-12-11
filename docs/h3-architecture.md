@@ -434,7 +434,8 @@ NaN pelvis of the shot prisoner and NaN arms of every officer whose IK held him 
   that follows the city ground gets the slope (`userData.groundAt`, not across a kerb / step); hidden on a ladder / rope / in the water
   (`applyTrackResult`). Passes that draw the scene with one override material (ink normals, soft-particle depth, masks) skip it. Strength
   follows the light: the director rates the scene's lights each frame (`contactStrengthFor`: a high sun casting shadows vs sky / lamp /
-  non-shadow fill) → ≈ 0.30 under a clear sun (its own shadow does the work), ≈ 0.62 at night / indoor lamps / overcast; override
+  non-shadow fill; a weak key — the moon, a dim indoor key — counts by its strength against a daylight sun) → ≈ 0.28 under a clear sun
+  (its own shadow does the work), up to ≈ 0.95 at night / indoor lamps / overcast; soles and a lying torso get a tighter dark core; override
   `world.contactShadow: { strength }` (0–1, fixed), `{ scale }` (× the auto value) or `false` (off). Instanced crowd members
   (`crowd-instanced.js`) get the same look: one instanced quad per member, its capsules in a float-texture row; LOD0 pooled figures carry their
   own. `applyPoseState` no longer scales it (`shadowScale` is ignored; `shadowVisible: false` still hides it). Proof stages (gitignored):

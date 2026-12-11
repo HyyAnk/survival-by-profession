@@ -28,7 +28,7 @@ const MARGIN = 0.9; // local units of quad round the body's bounding box (≥ 2.
 
 // shared by every contact-shadow material: the director sets the strength from the light each frame
 const SHARED = {
-  uStrength: { value: 0.5 },
+  uStrength: { value: 0.6 },
   uTint: { value: new THREE.Color(0x070a0d) },
 };
 export function setContactStrength(v) { SHARED.uStrength.value = Math.max(0, Math.min(1, v)); }
@@ -38,7 +38,7 @@ export function contactStrength() { return SHARED.uStrength.value; }
 // 0 foot · 1 leg · 2 torso · 3 head · 4 arm · 5 stance strip (weight in A.z)
 const GLSL_CONTACT = /* glsl */ `
 float csKindReach(int k) { return k == 0 ? 0.16 : k == 1 ? 0.30 : k == 2 ? 0.50 : k == 3 ? 0.42 : k == 4 ? 0.26 : 1.0; }
-float csKindW(int k) { return k == 0 ? 0.82 : k == 1 ? 0.55 : k == 2 ? 0.72 : k == 3 ? 0.55 : k == 4 ? 0.40 : 1.0; }
+float csKindW(int k) { return k == 0 ? 0.92 : k == 1 ? 0.66 : k == 2 ? 0.85 : k == 3 ? 0.62 : k == 4 ? 0.48 : 1.0; }
 float csAlpha(vec2 p, float S) {
   float keep = 1.0;
   for (int i = 0; i < ${NCAP}; i++) {
@@ -58,7 +58,9 @@ float csAlpha(vec2 p, float S) {
       w *= clamp((A.w * S + 0.08) / rad, 0.0, 1.0) * 1.1;  // and the same occlusion spreads thinner
     }
     if (w <= 0.0) continue;
-    keep *= 1.0 - clamp(w * exp(-(d * d) / (rad * rad)), 0.0, 0.95);
+    keep *= 1.0 - clamp(w * exp(-(d * d) / (rad * rad)), 0.0, 0.97);
+    // a tighter, darker core where a sole / a lying torso touches
+    if (k == 0 || k == 2) keep *= 1.0 - clamp(w * 0.6 * exp(-(d * d) / (rad * rad * 0.16)), 0.0, 0.9);
   }
   return 1.0 - keep;
 }
@@ -341,8 +343,12 @@ export function contactStrengthFor(lights, renderer, override = null) {
     else if (l.isPointLight || l.isSpotLight) fill += Math.min(1, l.intensity * 0.15) * luma(l.color);
   }
   const share = sun / (sun + fill + 1e-4);
-  const k = Math.min(1, Math.max(0, (share - 0.3) / 0.4));
-  const s = 0.62 + (0.3 - 0.62) * (k * k * (3 - 2 * k));
+  // a weak key (the moon, a dim indoor key light) casts a shadow too faint to ground the feet: it counts by its strength
+  // against a daylight sun (≈ 1.6), so night / rain / indoors carry the contact shadow (h2-look round 1: too faint there)
+  const dayK = Math.min(1, sun / 1.6);
+  let k = Math.min(1, Math.max(0, (share - 0.3) / 0.4));
+  k = k * k * (3 - 2 * k) * dayK;
+  const s = 0.95 + (0.28 - 0.95) * k;
   const scale = override && Number.isFinite(override.scale) ? override.scale : 1;
   return s * scale;
 }
