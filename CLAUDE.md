@@ -15,6 +15,7 @@ Owner rules written for H2 (looks, no beard, no belly, fights, one place = one t
 Script side: the script ↔ H3 bridge `docs/script-h3-bridge.md` (dialogue lines, atlas places + needs, continuity; Writing Rules v6.6).
 H3 steps: `run.mjs ingest → voice → compile (S3 scene compiler: stages + `todo` fights + gaps) → build → snapshot → render` (`docs/h3-architecture.md` "Scene compiler"); the first H3 story is also the pilot (bridge S4). The H2 sections below stay
 only for maintaining finished H2 episodes.
+- **Hero sets (2026-12-11, `docs/h3-hero-sets.md`, pilot):** near detail by PLACE — `compile/dressing.mjs` makes a canon dressing pool per place (saved `channel/atlas/sets/<site>/<place>.json`, real episodes only; tests keep `<ep>/h3/sets/`), the episode state file changes it, the scene's cameras only filter the `near` tier; engine prefab `dressing` (`prefabs-dressing.js`); `--no-dressing` off.
 
 **Zombie world only** (owner 2026-12-10: "hệ thống chỉ chuyển riêng cho thế giới zombie"): W02 AI Takeover and W03 Alien Invasion were removed
 (style.json 4.5, anchors, ending art, KITS, CREATURE map); every story is W01 and ingest STOPs on any other `world.id`.

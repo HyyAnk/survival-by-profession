@@ -9,6 +9,7 @@ import {
 } from "./materials.js";
 import { makeCan } from "./motion-props.js";
 import { ACTING_PREFABS } from "./props-acting.js";
+import { DRESSING_PREFABS } from "./prefabs-dressing.js";
 import { createScreenSurface } from "./screens3d.js";
 
 function hexOrNum(c, fallback) {
@@ -1401,6 +1402,7 @@ const PREFAB_BUILDERS = {
 };
 // everyday-acting props (prop_box: picked up / carried / pushed, a path baked from the hands) — engine/props-acting.js
 Object.assign(PREFAB_BUILDERS, ACTING_PREFABS);
+Object.assign(PREFAB_BUILDERS, DRESSING_PREFABS);
 
 export function hasPrefab(type) {
   return Object.prototype.hasOwnProperty.call(PREFAB_BUILDERS, type);

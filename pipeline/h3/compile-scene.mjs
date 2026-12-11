@@ -20,12 +20,14 @@ import { generateFight } from "./compile/fight.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { readJson, writeJson, ensureDir, parseArgs, episodeDir, loadConfig } from "../lib/common.mjs";
+import { readJson, writeJson, ensureDir, parseArgs, episodeDir, loadConfig, ROOT as ROOT_DIR } from "../lib/common.mjs";
 import { castIds } from "../lib/script.mjs";
 import { seriesOf } from "../lib/sequel.mjs";
 import { placeOfBar, barPlace } from "../lib/atlas-sites.mjs";
 import { bindEpisode, readLayouts, layoutFor, stageFor, propItems, handsFor, fortifyFor, zoneStateOn, words, placeKey, ALIGN } from "./compile/layout.mjs";
 import { buildSet } from "./compile/set.mjs";
+import { dressStage } from "./compile/dressing.mjs";
+import { hash32 } from "../../channel/atlas/kit/kit.mjs";
 import { compileShowForScene } from "./compile/show.mjs";
 import { resolveStageAmbience, planSceneMusicCues, planEpisodeMusicCues } from "./audio-score.mjs";
 import { camGate } from "./cam-gate.mjs";
@@ -1001,6 +1003,24 @@ async function compileStage(scene, idx, keepOnly = false) {
     const g = await camGate({ world: set.world, cast: castFile, scene: scenePlay });
     for (const e of g.errors || []) gap(stage, { kind: "other", what: `camera gate after the compiler's fixes: ${e}` });
     stage.cam_errors = (g.errors || []).length;
+    // hero set: the place's near detail (canon pool, saved) drawn where this scene's cameras look (docs/h3-hero-sets.md)
+    if (!args["no-dressing"]) {
+      const views = (g.report || []).flatMap((r) => r.views || []);
+      const avoid = [];
+      for (const m of set.marks.values()) if (m?.stand) avoid.push([m.stand[0], m.stand[1], 0.6]);
+      for (const a of Object.values(scenePlay.actors || {})) {
+        const st = a?.motion?.start?.pos;
+        if (st) avoid.push([st[0], st[1], 0.6]);
+        for (const sg of a?.motion?.segs || []) if (Array.isArray(sg.to)) avoid.push([sg.to[0], sg.to[1], 0.6]);
+      }
+      const pk = placeKey(placeName).replace(/[^a-z0-9]+/gi, "_").toLowerCase();
+      const siteId = entry?.site || null;
+      const canon = siteId && /^H3-E0\d\d$/.test(String(ep.episode_id)) && !args["sets-local"];
+      const file = canon ? path.join(ROOT_DIR, "channel", "atlas", "sets", siteId, `${pk}.json`) : path.join(OUT, "sets", `${siteId || "place"}__${pk}.json`);
+      const stateFile = path.join(OUT, "sets", `${siteId || "place"}__${pk}.state.json`);
+      const dr = dressStage({ world: set.world, views, avoid, file, stateFile, seed: hash32(`${siteId || ep.episode_id}:${pk}`) });
+      stage.dressing = { ...dr, file: path.relative(ROOT_DIR, file).replace(/\\/g, "/") };
+    }
   }
   ensureDir(path.join(dir, "audio"));
   writeJson(path.join(dir, "world.json"), set.world);
@@ -1012,7 +1032,7 @@ async function compileStage(scene, idx, keepOnly = false) {
   const showS = compiledShows.reduce((s, x) => s + (x.t1 - x.t0), 0);
   const crowdN = crowds.reduce((s, c) => s + (c.count || 0), 0);
   Object.assign(stage, { duration: D, people: people.length, ...(crowdN ? { crowd: crowdN } : {}), shots: camShots.length, accent_share: r3(accentS / D), fight_s: r3(stubS), show: compiledShows.length, show_stubs: (showOut.unresolved || []).length, show_s: r3(showS), speech: speech.length, ambience: ambSpec?.id || null, music_cues: musicCues.length });
-  console.log(`  ${id}: ${D.toFixed(1)} s · ${people.length} people${crowdN ? ` (+${crowdN} crowd)` : ""} · ${camShots.length} shots (accent ${(accentS / D * 100).toFixed(0)} %) · ${speech.length} spoken · ${compiledShows.length} show(s) · fight stub ${stubS.toFixed(1)} s · ${ambSpec?.id || "no-amb"} · ${musicCues.length} cue(s) · ${stage.gaps.length} gap(s)`);
+  console.log(`  ${id}: ${D.toFixed(1)} s · ${people.length} people${crowdN ? ` (+${crowdN} crowd)` : ""} · ${camShots.length} shots (accent ${(accentS / D * 100).toFixed(0)} %) · ${speech.length} spoken · ${compiledShows.length} show(s) · fight stub ${stubS.toFixed(1)} s · ${ambSpec?.id || "no-amb"} · ${musicCues.length} cue(s) · ${stage.gaps.length} gap(s)${stage.dressing?.pool ? ` · dressing ${stage.dressing.base}+${stage.dressing.near} of ${stage.dressing.pool} (${stage.dressing.reused ? "saved set" : "new set"})` : ""}`);
   return { stage, dir, duration: D };
 }
 function splitExpr(list, D, base) {

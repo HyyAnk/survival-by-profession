@@ -314,6 +314,9 @@ export async function camGate({ world, cast, scene }) {
       shot: si, t0: shot.t0, t1: shot.t1, fov: +c0.fov.toFixed(1), lens: shot.lens ?? null, kind: kind.kind, why: kind.why,
       setup: isKit ? `${shot.frame.ots ? "ots" : shot.frame.two ? "two" : "on"} ${kit.kitSubjects(shot).join("+")} ${shot.frame.size ?? (shot.frame.ots ? "" : "full")}`.trim() : null,
       pos: c0.pos.map((v) => +v.toFixed(2)), hidden: [...cut.hidden].map((i) => label(prefabs[i], i)), subjects, seen,
+      // the camera at the start, middle and end of the shot (set dressing, docs/h3-hero-sets.md: near detail goes where it looks)
+      views: [shot.t0, (shot.t0 + shot.t1) / 2, shot.t1].map((t) => camAt(t)).filter((c) => c?.pos && c?.look)
+        .map((c) => ({ pos: c.pos.map((v) => +v.toFixed(2)), look: c.look.map((v) => +v.toFixed(2)), fov: +(c.fov || defaultFov).toFixed(1) })),
     });
   });
 
