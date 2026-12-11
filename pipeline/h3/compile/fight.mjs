@@ -77,7 +77,7 @@ const AIM_Y = { head: 1.36, torso: 1.05, leg: 0.45 };
 export function generateFight(C, f) {
   const { L, people, zombies, at, tr, busy, set, D, subjectOf, findMark, gap, stage, dist, yawTo, r3, WALK, doorGap, vehCtx, crowdCtx } = C;
   const ZS = WALK * 1.6; // the dead chase at 160 % of a walk, never a run (owner pace scale 2026-12-09)
-  const out = { shots: [], contacts: [], fx: [], focus: new Map(), face: new Map(), notes: [], kills: 0, blows: 0, rounds: 0, arrivals: 0, bites: 0, turns: 0, grabs: 0, throws: 0, reloads: 0, vehRams: 0, vehBoards: 0, crowdKills: 0, crowdPromotes: 0 };
+  const out = { shots: [], contacts: [], fx: [], focus: new Map(), face: new Map(), notes: [], kills: 0, blows: 0, rounds: 0, arrivals: 0, bites: 0, turns: 0, grabs: 0, throws: 0, reloads: 0, vehRams: 0, vehBoards: 0, crowdKills: 0, crowdPromotes: 0, lof: [], pressure: [] };
   const turnedZ = []; // living ones that turned in this fight: fought as dead from then on (taken out of `zombies` at the end)
   const living = people.filter((p) => !p.zombie);
   const vehMap = new Map((vehCtx?.vehicles || []).map((v) => [v.id, v]));
@@ -254,6 +254,7 @@ export function generateFight(C, f) {
     }
     // out of range and standing: the shots stirred it — it comes on first, the round meets it inside the range
     if (!ride && !charge.has(z.id) && dist(posZ(z, t), bp) > range) sendIn(z, by, Math.max(tMin - 0.4, l0));
+    const tBase = t;
     const c = charge.get(z.id);
     if (c && c.arrive > t) {
       if (o.pointBlank) {
@@ -266,6 +267,12 @@ export function generateFight(C, f) {
         t = Math.max(tMin, Math.min(t, c.arrive - 0.3));
         if (t > tMax + 1) out.notes.push(`${z.id}: the round lands ${(t - tMax).toFixed(1)} s after its line (it is ${dist(c.from, bp).toFixed(1)} m off at 160 %)`);
       }
+    }
+    // (the line-of-fire solver moved the round inside its clause to a moment the line is clear: never before the spacing /
+    //  the step, never after a charging body reaches)
+    if (o.at != null) {
+      t = Math.max(tBase, o.at);
+      if (c && !o.pointBlank && c.arrive > tBase) t = Math.min(t, c.arrive - 0.3);
     }
     t = r3(t);
     const zone = o.zone, y = AIM_Y[zone];
@@ -327,6 +334,30 @@ export function generateFight(C, f) {
     if (zone === "head") z.down = true, killed.push(z.id), out.kills++;
     else if (zone === "leg") z.down = "leg";
     return t;
+  };
+  /** when `shoot` would fire (no side effects): the same spacing / step / charge-distance rules, for a body that is already
+   *  on its way or standing in range (the line-of-fire solver checks the line AT this moment, not at the clause start) */
+  const planT = (by, z, tMin, tMax, o = {}) => {
+    const rawCls = gunOf(by), cls = rawCls === "crossbow" ? "pistol" : rawCls;
+    const range = cls === "long" ? 25 : 14, lv = C.levels?.get(by.id), lim = lv ? limitFor(lv.gun || lv.level, cls) : null;
+    const spacing = Math.max(cls === "long" ? 0.75 : 0.5, lim?.gap ?? 0);
+    const su = stepUntil.get(by.id) ?? -9;
+    const bp = posL(by.id, Math.max(tMin, su));
+    let t = Math.max(tMin, (lastShot.get(by.id) ?? -9) + spacing, (z.cameAt ?? 0) + 0.25, su);
+    const tBase = t, c = charge.get(z.id);
+    if (c && c.arrive > t) {
+      if (o.pointBlank) t = Math.max(t, c.arrive + 0.2);
+      else {
+        const tIn = whenWithin(z, bp, range, t, c.arrive), tNear = whenWithin(z, bp, 5, t, c.arrive);
+        t = tNear <= tMax - 0.3 ? Math.max(t, tNear) : Math.max(t, tIn, Math.min(tNear, tMax - 0.3));
+        t = Math.max(tMin, Math.min(t, c.arrive - 0.3));
+      }
+    }
+    if (o.at != null) {
+      t = Math.max(tBase, o.at);
+      if (c && !o.pointBlank && c.arrive > tBase) t = Math.min(t, c.arrive - 0.3);
+    }
+    return { t: r3(t), tBase, latest: c && !o.pointBlank && c.arrive > tBase ? c.arrive - 0.3 : Infinity };
   };
   const strike = (by, z, tMin) => {
     stopAt(z, tMin + 0.45);
@@ -760,23 +791,108 @@ export function generateFight(C, f) {
 
   // a side-step (0.9 / 1.6 m across the line of fire, inside the set, elbow room from the others) that clears the line; the
   // shooter strafes there facing the target before the round (`tm` moves past the step)
-  const stepClear = (by, z, tm, clear) => {
-    if (!standing(by)) return false;
-    const a = posL(by.id, tm), b = posZ(z, tm), v = [b[0] - a[0], b[1] - a[1]], n = Math.hypot(v[0], v[1]) || 1, perp = [-v[1] / n, v[0] / n];
-    const inSet = (p) => [...set.zones.values()].some((Z) => p[0] >= Z.x0 + 0.35 && p[0] <= Z.x1 - 0.35 && p[1] >= Z.z0 + 0.35 && p[1] <= Z.z1 - 0.35);
-    for (const d of [0.9, -0.9, 1.6, -1.6]) {
-      const to = [r3(a[0] + perp[0] * d), r3(a[1] + perp[1] * d)];
-      if (!inSet(to) || people.some((q) => q !== by && !q.behind && dist(q.zombie ? posZ(q, tm) : posL(q.id, tm), to) < 0.8)) continue;
+  // ---- line-of-fire solver (2026-12-11): a round whose line passes a friend is cleared, in this order — the shooter steps
+  // (side-steps up to 3.2 m, or forward on a diagonal), a friend ducks (a head shot over a crouch) or steps aside, the round
+  // goes to another dead one the line allows, the round moves inside its clause; only what none of these clears is a note.
+  const inSetPt = (p, pad = 0.35) => [...set.zones.values()].some((Z) => p[0] >= Z.x0 + pad && p[0] <= Z.x1 - pad && p[1] >= Z.z0 + pad && p[1] <= Z.z1 - pad);
+  const SOLIDS = (set.world?.prefabs || []).flatMap((x) => {
+    if (x.type === "stairs" && x.from && x.dir) { const ax = Math.abs(x.dir[0]) > Math.abs(x.dir[1]); return [[x.from[0] + x.dir[0] * x.run / 2, x.from[2] + x.dir[1] * x.run / 2, ax ? x.run / 2 : x.width / 2, ax ? x.width / 2 : x.run / 2]]; }
+    if (x.type === "kit_item" && x.collider === "solid" && Array.isArray(x.size) && x.pos) return [[x.pos[0], x.pos[2], x.size[0] / 2, x.size[2] / 2]];
+    return [];
+  });
+  // (compile-scene's solids — desks, counters, beds with their default sizes — when it passes them, else the stairs / kit items)
+  const inSolid = (p, pad = 0.3) => (C.insideSolid ? !!C.insideSolid(p, pad) : false) || SOLIDS.some((B) => Math.abs(p[0] - B[0]) <= B[2] + pad && Math.abs(p[1] - B[1]) <= B[3] + pad);
+  const pathSolid = (a, b) => { for (let k = 0; k <= 10; k++) if (inSolid([a[0] + (b[0] - a[0]) * k / 10, a[1] + (b[1] - a[1]) * k / 10], 0.25)) return true; return false; };
+  // (a friend low on the floor — sitting on it, kneeling, crouched — is under a standing shooter's head-high round)
+  const LOW = /^(sit_floor|sit_ground|lie_|kneel|crouch|cover_crouch)/;
+  const clipAt = (q, t) => { const s = tr.get(q.id).segs.filter((x) => x.t0 <= t && x.clip).sort((a, b) => a.t0 - b.t0).pop(); return s ? s.clip : q.base || "idle_alert"; };
+  const lowAt = (q, t) => LOW.test(clipAt(q, t));
+  // the legs of `q` are free in [a, b]: on foot, standing, no move / one-shot of its own in the window
+  const legsFree = (q, a, b) => standing(q) && !riderAt(q.id, a) && !(q.bitten != null && q.bitten > a - 2) &&
+    !tr.get(q.id).segs.some((s) => s.t0 < b && (s.arrive ?? s.t0 + 0.6) > a && s.clip !== (q.base || "idle_alert"));
+  /** the shooter steps: side-steps of 0.9–3.2 m across the line, or 1–2 m forward on a diagonal; inside the set, clear of
+   *  solids, elbow room from everyone, ≥ 1.3 m from the dead; the round still fits its line (≤ 0.6 s after it) */
+  const stepClear = (by, z, tm, tMax, o, lineOk) => {
+    if (!standing(by) || riderAt(by.id, tm)) return false;
+    const a = posL(by.id, tm), b = posZ(z, tm), v = [b[0] - a[0], b[1] - a[1]], n = Math.hypot(v[0], v[1]) || 1, fw = [v[0] / n, v[1] / n], perp = [-fw[1], fw[0]];
+    const offs = [];
+    for (const d of [0.9, 1.6, 2.4, 3.2]) offs.push([0, d], [0, -d]);
+    for (const f of [1.0, 1.6]) offs.push([f, f], [f, -f]);
+    offs.sort((p, q) => Math.hypot(...p) - Math.hypot(...q));
+    // (the legs: free from the end of its last move before the round)
+    const freeFrom = tr.get(by.id).segs.filter((s) => s.t0 < tm && Array.isArray(s.to)).reduce((m, s) => Math.max(m, (s.arrive ?? s.t0 + 0.6) + 0.1), 0);
+    for (const [f, s] of offs) {
+      const to = [r3(a[0] + fw[0] * f + perp[0] * s), r3(a[1] + fw[1] * f + perp[1] * s)], d = Math.hypot(f, s);
+      if (!inSetPt(to) || inSolid(to) || pathSolid(a, to)) continue;
+      if (f > 0 && dist(to, b) < 2.0) continue;
+      const t0 = r3(Math.max(tm - 1.0, freeFrom, 0)), arrive = r3(t0 + Math.max(0.7, d / WALK));
+      if (tr.get(by.id).segs.some((sg) => sg.t0 > t0 && sg.t0 < arrive + 0.3 && Array.isArray(sg.to))) continue;
+      if (people.some((q) => q !== by && !q.behind && !q.down && dist(q.zombie ? posZ(q, arrive) : posL(q.id, arrive), to) < (q.zombie ? 1.3 : 0.8))) continue;
+      const su0 = stepUntil.get(by.id);
       posOverride.set(by.id, to);
-      const ok = clear(z);
+      stepUntil.set(by.id, arrive + (d <= 1.7 ? 0.15 : 0.45));
+      const p = planT(by, z, tm, tMax, o);
+      const ok = p.t <= tMax + 0.6 && lineOk(z, p.t, to);
       posOverride.delete(by.id);
+      if (su0 == null) stepUntil.delete(by.id); else stepUntil.set(by.id, su0);
       if (!ok) continue;
-      const t0 = r3(Math.max(tm - 1.0, 0)), arrive = r3(t0 + Math.max(0.7, Math.abs(d) / WALK));
-      tr.get(by.id).segs.push({ t0, clip: "walk", to, arrive, strafe: true, yaw: r3(yawTo(to, b)), fade: 0.3 }, { t0: arrive, clip: by.base || "idle_alert", yaw: r3(yawTo(to, b)), fade: 0.3 });
-      stepUntil.set(by.id, arrive + 0.15);
+      const face = r3(yawTo(to, posZ(z, p.t)));
+      // (a short step is a side-step facing the target; a longer one walks there and turns — a 2.4 m strafe slid its feet, E902 s02)
+      if (d <= 1.7) tr.get(by.id).segs.push({ t0, clip: "walk", to, arrive, strafe: true, yaw: face, fade: 0.3 }, { t0: arrive, clip: by.base || "idle_alert", yaw: face, fade: 0.3 });
+      else tr.get(by.id).segs.push({ t0, clip: "walk", to, arrive, fade: 0.3 }, { t0: arrive, clip: by.base || "idle_alert", yaw: face, fade: 0.35 });
+      stepUntil.set(by.id, arrive + (d <= 1.7 ? 0.15 : 0.45));
+      out.lof.push(`${by.id} steps ${d.toFixed(1)} m${f > 0 ? " forward" : " aside"} to fire at ${z.id} (${p.t.toFixed(1)} s)`);
       return true;
     }
     return false;
+  };
+  /** the friends in the way at the moment of the round duck (a head shot, ≥ 1.2 m in front of the muzzle) or step aside
+   *  (0.9–1.4 m across the line) — only friends whose legs are free; all of them or none */
+  const friendClear = (by, z, tS, blockersAt, lineOk, zone) => {
+    const bl = blockersAt(z, tS);
+    if (!bl.length || bl.length > 2) return false;
+    const plan = [];
+    const a = posL(by.id, tS), b = posZ(z, tS), v = [b[0] - a[0], b[1] - a[1]], n = Math.hypot(v[0], v[1]) || 1, perp = [-v[1] / n, v[0] / n];
+    for (const { q, along } of bl) {
+      // (an armed friend fights in this fight — its own blows / rounds may come in any later clause: it is never the one
+      //  that ducks or steps aside; nor one with a contact of its own round the round)
+      if (gunOf(q) || meleeItem(q) || !legsFree(q, tS - 1.3, tS + 0.6)) return false;
+      if (out.contacts.some((c) => (c.by === q.id || c.on === q.id) && Math.abs((typeof c.t === "number" ? c.t : c.from ?? c.t0 ?? -99) - tS) < 2)) return false;
+      if (zone === "head" && along >= 1.2) { plan.push({ q, duck: true }); continue; }
+      const qq = posL(q.id, tS);
+      let got = null;
+      for (const d of [1.0, -1.0, 1.4, -1.4]) {
+        const to = [r3(qq[0] + perp[0] * d), r3(qq[1] + perp[1] * d)];
+        if (!inSetPt(to) || inSolid(to) || pathSolid(qq, to)) continue;
+        if (people.some((o2) => o2 !== q && !o2.behind && !o2.down && dist(o2.zombie ? posZ(o2, tS) : posL(o2.id, tS), to) < (o2.zombie ? 1.1 : 0.75))) continue;
+        posOverride.set(q.id, to);
+        const ok = !blockersAt(z, tS).some((x) => x.q === q);
+        posOverride.delete(q.id);
+        if (ok) { got = to; break; }
+      }
+      if (!got) return false;
+      plan.push({ q, to: got });
+    }
+    // (all clear together?)
+    for (const pz of plan) if (pz.to) posOverride.set(pz.q.id, pz.to);
+    const lows = new Set(plan.filter((pz) => pz.duck).map((pz) => pz.q.id));
+    const ok = lineOk(z, tS, null, lows);
+    for (const pz of plan) posOverride.delete(pz.q.id);
+    if (!ok) return false;
+    for (const pz of plan) {
+      const Q = tr.get(pz.q.id), base = pz.q.base || "idle_alert", yaw = r3(yawOf(pz.q, tS - 1.3));
+      if (pz.duck) {
+        Q.segs.push({ t0: r3(tS - 0.5), clip: "crouch", yaw, fade: 0.25 }, { t0: r3(tS + 0.55), clip: base, yaw, fade: 0.35 });
+        stepUntil.set(pz.q.id, tS + 0.9);
+        out.lof.push(`${pz.q.id} ducks as ${by.id} fires over at ${z.id} (${tS.toFixed(1)} s)`);
+      } else {
+        const t0 = r3(tS - 1.2), arrive = r3(tS - 0.35);
+        Q.segs.push({ t0, clip: "walk", to: pz.to, arrive, strafe: true, yaw, fade: 0.3 }, { t0: arrive, clip: base, yaw, fade: 0.3 });
+        stepUntil.set(pz.q.id, arrive + 0.15);
+        out.lof.push(`${pz.q.id} steps aside for ${by.id}'s round at ${z.id} (${tS.toFixed(1)} s)`);
+      }
+    }
+    return true;
   };
   const stepUntil = new Map();
   const markPos = (m) => (m ? (set.marks.has(m.label) ? [set.marks.get(m.label).x, set.marks.get(m.label).z] : m.pos) : null);
@@ -978,23 +1094,58 @@ export function generateFight(C, f) {
         return dist(posZ(a, tm), bp) - dist(posZ(b, tm), bp);
       });
       const past = /\bpast\b/i.test(text);
-      const clear = (zz) => !gunOf(by) || isMelee || living.every((q) => {
-        if (q === by) return true;
-        const a = posL(by.id, tm), b = posZ(zz, tm), qq = posL(q.id, tm), vx = b[0] - a[0], vz = b[1] - a[1], L2 = vx * vx + vz * vz || 1;
-        const u = ((qq[0] - a[0]) * vx + (qq[1] - a[1]) * vz) / L2;
-        // (0.6 m clear of a friend in front of the muzzle — within 1.5 m the gun would touch a head; 0.45 m further on; one beside
-        //  or behind the muzzle, shoulder to shoulder, is not in the way)
-        const along = u * Math.sqrt(L2);
-        // ("past your ear": the line lets the round go close by a friend further off — never one at the shooter's own muzzle)
-        if (past && along >= 1.5) return true;
-        return u <= 0 || u >= 1 || along < 0.35 || Math.hypot(a[0] + vx * u - qq[0], a[1] + vz * u - qq[1]) > (along < 1.5 ? 0.6 : 0.45);
-      });
-      let z = cands.find(clear);
-      if (!z) {
-        z = cands[0];
-        if (!stepClear(by, z, tm, clear)) out.notes.push(`${l.id}: ${by.id} fires at ${z.id} past a friend (no clear line, no side-step clears it) — move one of them`);
+      // friends in the line of fire of `by` at `zz` at time t: { q, along } (a friend low on the floor is under a head-high
+      // round; 0.6 m clear of a friend in front of the muzzle — within 1.5 m the gun would touch a head; 0.45 m further on; one
+      // beside or behind the muzzle, shoulder to shoulder, is not in the way; "past your ear": the line lets the round go close
+      // by a friend further off — never one at the shooter's own muzzle)
+      const blockersAt = (zz, t, from = null, lows = null) => {
+        const a = from || posL(by.id, t), b = posZ(zz, t), vx = b[0] - a[0], vz = b[1] - a[1], L2 = vx * vx + vz * vz || 1;
+        const res = [];
+        for (const q of living) {
+          if (q === by) continue;
+          if (zone === "head" && (lowAt(q, t) || lows?.has(q.id))) continue;
+          const qq = posL(q.id, t), u = ((qq[0] - a[0]) * vx + (qq[1] - a[1]) * vz) / L2, along = u * Math.sqrt(L2);
+          if (past && along >= 1.5) continue;
+          if (u <= 0 || u >= 1 || along < 0.35 || Math.hypot(a[0] + vx * u - qq[0], a[1] + vz * u - qq[1]) > (along < 1.5 ? 0.6 : 0.45)) continue;
+          res.push({ q, along });
+        }
+        return res;
+      };
+      const lineOk = (zz, t, from = null, lows = null) => !gunOf(by) || isMelee || !blockersAt(zz, t, from, lows).length;
+      const po = { pointBlank: pb && k === 0, zone, l0: l.a };
+      let z = null, at0 = null;
+      if (!gunOf(by) || isMelee) z = cands[0];
+      else {
+        // (the most pressing body first; another one only if the line names no spot, or one at the spot it names)
+        const allowed = cands.filter((c, ci2) => ci2 === 0 || !ref || dist(posZ(c, tm), ref) <= 2.5);
+        const tryAs = (zz) => {
+          const p = planT(by, zz, tm, l.b, po);
+          if (lineOk(zz, p.t)) return true;
+          if (stepClear(by, zz, tm, l.b, po, lineOk)) return true;
+          return friendClear(by, zz, p.t, blockersAt, lineOk, zone);
+        };
+        // 1–2. the shooter steps / a friend ducks or steps aside, for the body the line means
+        if (tryAs(cands[0])) z = cands[0];
+        // 3. another dead one the line allows
+        if (!z) for (const zz of allowed.slice(1)) if (tryAs(zz)) { z = zz; out.lof.push(`${by.id} takes ${zz.id} instead of ${cands[0].id} (no clear line at ${cands[0].id})`); break; }
+        // 4. the round moves inside its clause to a moment the line is clear (bodies and friends move)
+        if (!z) for (const zz of allowed) {
+          const p = planT(by, zz, tm, l.b, po);
+          for (let tt = p.tBase; tt <= Math.min(l.b + 0.4, p.latest); tt += 0.1) {
+            if (!lineOk(zz, tt)) continue;
+            z = zz; at0 = r3(tt);
+            out.lof.push(`${by.id}'s round at ${zz.id} waits for a clear line (${p.t.toFixed(1)} → ${tt.toFixed(1)} s)`);
+            break;
+          }
+          if (z) break;
+        }
+        if (!z) {
+          z = cands[0];
+          const bl = blockersAt(z, planT(by, z, tm, l.b, po).t);
+          out.notes.push(`${l.id}: ${by.id} fires at ${z.id} past ${bl.map((x) => x.q.id).join(" / ") || "a friend"} (no step, duck, other target or moment clears the line — ${bl.some((x) => !standing(x.q)) ? "the friend is held in place" : "the set is too tight"}) — move one of them`);
+        }
       }
-      const t = isMelee && meleeItem(by) ? strike(by, z, tm) : gunOf(by) ? shoot(by, z, tm, l.b, { pointBlank: pb && k === 0, zone, l0: l.a }) : strike(by, z, tm);
+      const t = isMelee && meleeItem(by) ? strike(by, z, tm) : gunOf(by) ? shoot(by, z, tm, l.b, { ...po, ...(at0 != null ? { at: at0 } : {}) }) : strike(by, z, tm);
       tNext.set(by.id, t + 0.05);
       focus.add(by.id).add(z.id);
     }
@@ -1009,7 +1160,119 @@ export function generateFight(C, f) {
   }
   // after the fight the guns come down (pistol_low on foot), nothing is left aimed at the air
   for (const p of armed) if (gunOf(p) === "pistol" && lastShot.has(p.id) && !riderAt(p.id, Math.max(f.t1, lastShot.get(p.id) + 0.6))) tr.get(p.id).upper.push({ t0: r3(Math.min(D, Math.max(f.t1, lastShot.get(p.id) + 0.6) + 0.2)), clip: "pistol_low", fade: 0.4 });
-  for (const z of zombies) if (!z.down && !z.behind && !z.turned && !z.biting && !z.vehAction && !charge.has(z.id) && !/z_reach_through|z_pinned/.test(z.base || "")) out.notes.push(`${z.id} stands through the fight (no line sends it in or kills it)`);
+  // ---- pressure (2026-12-11, owner: the dead never wait to be hit, never stand through a fight): one of the dead that no
+  // line sends in or kills keeps coming at the living — on a road, it comes out of the shoulder ahead of the moving vehicle,
+  // lunges at it as it passes and chases after it (falling behind, or pounding on it where it stops); on foot it closes in
+  // on the nearest living one in a slow spiral (circling for an opening, never straight onto a fighter it cannot reach) at
+  // a zombie's paces (wander 20 % · limp 72 % · chase 160 %, never a run) and is still coming, ~2.3 m off, when the stage
+  // (or the next fight, whose lines may bring it in) begins. The dead the script holds (cuffed, tied …) are left alone.
+  const nextT0 = Math.min(D, C.nextT0 ?? D);
+  const ZW = WALK * 0.2, ZL = WALK * 0.72;
+  const held = (z) => /\b(cuffed|handcuffed|zip[- ]?tied|tied|chained|shackled|strapped|restrained)\b/i.test(`${z.state || ""} ${z.note || ""}`) && !/\b(break(s|ing)?|broke|snap(s|ping)?|slip(s|ping)?|tear(s|ing)?|free)\b/i.test(`${z.state || ""} ${z.note || ""}`);
+  const gaitFor = (v) => (v > ZL * 1.15 ? "z_chase" : v > ZW * 1.6 ? "z_limp" : "z_wander");
+  const lastBusy = (id) => tr.get(id).segs.reduce((m, s) => Math.max(m, s.arrive ?? s.t0), 0);
+  /** on a road: the vehicle the living ride is moving in the fight — out of the shoulder ahead, a lunge as it passes, the chase */
+  const pressRoad = (z, k, n, tB) => {
+    const moving = [];
+    for (let t = f.t0; t <= Math.min(f.t1, tB - 1); t += 0.25) for (const q of living) { const rd = riderAt(q.id, t); if (rd && Math.abs(rd.vp.vel || 0) > 2) { moving.push({ t, q, rd }); break; } }
+    if (!moving.length) return false;
+    const pk = moving[Math.min(moving.length - 1, Math.floor(((k + 0.5) / n) * moving.length))];
+    const { rd } = pk, tk = r3(pk.t), vs = rd.vs, sp = Math.abs(rd.vp.vel);
+    const frame = (t) => { const v = vehicleAt(vs, Math.max(0, Math.min(D, t))); const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw); return { p: [v.x, v.z], fw: [fx, fz], rt: [-fz, fx], vel: v.vel || 0 }; };
+    const geo = rd.geo || {}, halfW = (geo.width ?? geo.size?.[0] ?? (rd.isBike ? 0.8 : 2.1)) / 2, halfL = (geo.length ?? geo.size?.[2] ?? (rd.isBike ? 2.1 : 4.6)) / 2;
+    const side = k % 2 ? 1 : -1, lat = halfW + 1.4 + (Math.floor(k / 2) % 3) * 0.45;
+    const off = (F, d, s2 = lat) => [r3(F.p[0] + F.rt[0] * side * s2 + F.fw[0] * d), r3(F.p[1] + F.rt[1] * side * s2 + F.fw[1] * d)];
+    const Fk = frame(tk), M = off(Fk, 0);
+    // where it comes from: the road the vehicle will reach ~7 m on, out on its shoulder
+    const ahead = (d) => { const ta = tk + d / Math.max(2, sp); return ta <= D ? frame(ta) : { ...Fk, p: [Fk.p[0] + Fk.fw[0] * d, Fk.p[1] + Fk.fw[1] * d] }; };
+    const S = off(ahead(7), 0, lat + 1.4);
+    const tS = r3(Math.max(0.2, tk - dist(S, M) / ZS));
+    const t0 = 0; // (it is out on the road from the start of the stage, drifting toward the traffic lane)
+    const lenW = Math.min(14, ZW * Math.max(0, tS - t0));
+    const S0 = off(ahead(7 + lenW), 0, lat + 2.0);
+    if (dist(S0, posL(pk.q.id, 0)) < 6) return false;
+    z.pos = S0;
+    z.yaw = r3(yawTo(S0, S));
+    at.set(z.id, S0);
+    const T = tr.get(z.id);
+    T.segs = [];
+    // (its drift ends as the vehicle comes: the head comes up for half a second — the sound stirs it — and it goes from a stand
+    //  (wander → chase blended on the move skidded its feet, 46–83 mm a frame); it swipes at the vehicle as it goes by — the
+    //  one-shot carries the turn, a 170° turn inside a running chase slid the feet)
+    const tSw = r3(tk - 0.35);
+    if (tS - 0.45 - t0 > 0.6) T.segs.push({ t0, clip: "z_wander", to: S, arrive: r3(tS - 0.45), fade: 0.3 }, { t0: r3(tS - 0.45), clip: "z_idle", yaw: r3(yawTo(S, M)), fade: 0.3 });
+    T.segs.push({ t0: tS, clip: "z_chase", to: M, arrive: tSw, fade: 0.2 }, { t0: tSw, clip: "z_claw_swipe", yaw: r3(Math.atan2(-Fk.rt[0] * side, -Fk.rt[1] * side)), fade: 0.15 });
+    // after it: to the back of where the vehicle is at the end — there before the end = it pounds on the stopped vehicle
+    const Fb = frame(tB), G = [r3(Fb.p[0] - Fb.fw[0] * (halfL + 1.0) + Fb.rt[0] * side * (halfW + 0.5)), r3(Fb.p[1] - Fb.fw[1] * (halfL + 1.0) + Fb.rt[1] * side * (halfW + 0.5))];
+    const tC = r3(tk + 0.45), dd = dist(M, G), tArr = r3(tC + Math.max(0.6, dd / ZS));
+    let how;
+    if (tArr <= tB - 0.4 && Math.abs(Fb.vel) < 0.5) {
+      T.segs.push({ t0: tC, clip: "z_chase", to: G, arrive: tArr, fade: 0.3 }, { t0: tArr, clip: "z_bang", yaw: r3(yawTo(G, Fb.p)), fade: 0.3 });
+      at.set(z.id, G);
+      how = `pounds on the stopped vehicle from ${tArr.toFixed(1)} s`;
+    } else {
+      const k2 = Math.min(1, ((tB - tC) * ZS) / Math.max(0.01, dd)), Gc = [r3(M[0] + (G[0] - M[0]) * k2), r3(M[1] + (G[1] - M[1]) * k2)];
+      T.segs.push({ t0: tC, clip: "z_chase", to: Gc, arrive: r3(Math.max(tC + 0.6, tB)), through: true, fade: 0.3 });
+      at.set(z.id, Gc);
+      how = "falls behind, still chasing at the end";
+    }
+    z.pressed = { t0: tS, t1: tB };
+    out.pressure.push(`${z.id}: out of the ${side > 0 ? "right" : "left"} shoulder at ${tS.toFixed(1)} s, swipes at the passing ${vs.model?.id || vs.model || vs.id} at ${tk.toFixed(1)} s, chases it — ${how}`);
+    return true;
+  };
+  /** on foot: a slow spiral in on the nearest living one, still coming at the end */
+  const pressFoot = (z, k, tA, tB) => {
+    const foe = (t, p) => living.filter((q) => !riderAt(q.id, t)).sort((a, b) => dist(posL(a.id, t), p) - dist(posL(b.id, t), p))[0] || null;
+    const p0 = posZ(z, tA), tg = foe(tA, p0);
+    if (!tg || tB - tA < 1.2) return false;
+    const c0 = posL(tg.id, tA), r0 = dist(p0, c0), Rend = Math.min(r0, 2.3);
+    const span = tB - tA, need = ZW * span, straight = Math.max(0, r0 - Rend), rm = Math.max(1.2, (r0 + Rend) / 2);
+    // the turn round its prey that makes the way about as long as a wander would go (half a circle at most)
+    const theta = straight >= need ? 0 : Math.min(Math.PI, Math.sqrt(need * need - straight * straight) / rm);
+    const a0 = Math.atan2(p0[0] - c0[0], p0[1] - c0[1]);
+    const N = Math.max(1, Math.ceil(span / 2.2));
+    const pathFor = (sg) => {
+      const pts = [];
+      for (let i = 1; i <= N; i++) {
+        const u = i / N, ti = tA + span * u, ci = posL(tg.id, ti), r = r0 + (Rend - r0) * u, a = a0 + sg * theta * u;
+        let pt = [r3(ci[0] + Math.sin(a) * r), r3(ci[1] + Math.cos(a) * r)];
+        if (!inSetPt(pt, 0.4) || inSolid(pt, 0.25)) return null;
+        // (never onto another living one, never into the body of one of the dead on its feet)
+        if (living.some((q) => q !== tg && dist(posL(q.id, ti), pt) < 1.0)) return null;
+        pts.push({ t: r3(ti), pt });
+      }
+      return pts;
+    };
+    const k0 = k % 2 ? -1 : 1;
+    let path = pathFor(k0) || pathFor(-k0);
+    if (!path) {
+      // no room to circle: straight in, slowly (it still ends ~2.3 m off)
+      const ci = posL(tg.id, tB), d = dist(p0, ci), to = d > Rend ? [r3(ci[0] + (p0[0] - ci[0]) * Rend / d), r3(ci[1] + (p0[1] - ci[1]) * Rend / d)] : p0;
+      if (!inSetPt(to, 0.4) || inSolid(to, 0.25) || pathSolid(p0, to)) return false;
+      path = [{ t: r3(tB), pt: to }];
+    }
+    const T = tr.get(z.id);
+    let prev = p0, tPrev = r3(tA);
+    T.segs = T.segs.filter((s) => s.t0 < tA - 1e-6);
+    for (const { t, pt } of path) {
+      const len = dist(prev, pt);
+      if (len > 0.05) T.segs.push({ t0: tPrev, clip: gaitFor(len / Math.max(0.3, t - tPrev)), to: pt, arrive: t, through: true, fade: 0.3 });
+      prev = pt; tPrev = t;
+    }
+    if (!T.segs.some((s) => s.t0 >= tA - 1e-6)) return false;
+    at.set(z.id, prev);
+    z.pressed = { t0: tA, t1: tB };
+    out.pressure.push(`${z.id}: closes in on ${tg.id} from ${dist(p0, c0).toFixed(1)} m in a ${(theta * 180 / Math.PI).toFixed(0)}° spiral, ${tA.toFixed(1)}–${tB.toFixed(1)} s, still coming ${Rend.toFixed(1)} m off at the end`);
+    return true;
+  };
+  const loose = zombies.filter((z) => !z.down && !z.behind && !z.turned && !z.vehAction && !held(z) && !/z_reach_through|z_pinned/.test(z.base || "") &&
+    !charge.has(z.id) && !z.biting && !(z.pressed && z.pressed.t1 >= nextT0));
+  loose.forEach((z, k) => {
+    const tA = r3(Math.max(f.t0, z.cameAt ?? 0, z.pressed?.t1 ?? 0, lastBusy(z.id) > f.t0 ? lastBusy(z.id) : 0));
+    const onRoad = living.some((q) => riderAt(q.id, f.t0) || riderAt(q.id, f.t1));
+    const ok = (onRoad && !z.pressed && pressRoad(z, k, loose.length, nextT0)) || pressFoot(z, k, tA, nextT0);
+    if (!ok) out.notes.push(`${z.id} stands through the fight (no line sends it in or kills it, and no room to keep it coming — hold it off frame / behind a door, or give it a line)`);
+  });
   // (the turned leave the dead list again: the scene's cast keeps them as the living figure that turns — engine/turn.js)
   for (const z of turnedZ) zombies.splice(zombies.indexOf(z), 1);
   out.turned = turnedZ.map((z) => z.id);
