@@ -2201,18 +2201,10 @@ export function applyTrackResult(fig, res) {
   fig.kneeR.rotation.set(P.n.kneeR, 0, 0);
   fig.ankleL.rotation.set(P.n.ankleL, 0, 0);
   fig.ankleR.rotation.set(P.n.ankleR, 0, 0);
+  // the contact shadow (contact-shadow.js) reads the posed body itself; it is left out on a ladder / rope / in the water
   fig.shadow.visible = true;
-  const sc = lerp(P.n.shadowScale, 1.7, res.groundK);
-  // (in the air the blob shadow stays on the ground below, smaller)
-  const up0 = (fig.shadow.userData.y0 ??= fig.shadow.position.y);
-  // (below y 0 — in deep water, down in a pit — it stays at the feet: lifted to y 0 it was a big disc over the water)
-  const high = Math.max(0, res.root.y || 0);
-  fig.shadow.position.y = up0 - high / fig.root.scale.y;
-  fig.shadow.scale.set(sc / (1 + high * 0.35), sc / (1 + high * 0.35), 1);
-  // the blob shadow stays under the body, not under the root
-  const up = new V3(0, 1, 0).applyQuaternion(P.q.pelvisRot);
-  fig.shadow.position.x = P.pos.pelvisPos.x + up.x * 0.35 * res.groundK;
-  fig.shadow.position.z = P.pos.pelvisPos.z + up.z * 0.35 * res.groundK;
+  const lead = res.clip ? getClip(res.clip) : null;
+  fig.shadow.userData.hide = !!(lead && (lead.climb || lead.rope || lead.floatY != null));
 }
 
 /**

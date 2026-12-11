@@ -12,6 +12,7 @@ import {
   lookHeadAt,
 } from "./rig.js";
 import { createFigure3 } from "./rig3.js";
+import { setContactStrength, contactStrengthFor } from "./contact-shadow.js";
 import { compileSpeech, applySpeech } from "./speech.js";
 import { createCineComposer } from "./cine.js";
 import { createHeroHighlight } from "./hero.js";
@@ -371,6 +372,9 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     const fig = createFigure3({ ...cfg, rig: "d" }, figShared);
     scene.add(fig.root);
     figures.set(id, fig);
+    // the contact shadow tilts with the city ground under a figure that stands on it (contact-shadow.js)
+    const gMode = groundModeOf(sceneSpec.actors?.[id] || {});
+    if (gMode && fig.shadow) fig.shadow.userData.groundAt = (x, z) => groundYAt(gMode, x, z);
   }
 
   // motion core: a long / heavy gun from cast.json (`longGun` / `heavyGun`), and a compiled motion track for every actor whose
@@ -1272,6 +1276,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     return activeCam;
   }
 
+  let contactLights = null;   // the scene's lights, collected at the first frame (after the sky made its sun / moon)
   function renderAt(timeSec) {
     const realT = clamp(timeSec, 0, sceneSpec.duration ?? 72.25);
     const t = sceneSpec.time
@@ -1342,6 +1347,9 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     if (sky) { sky.update(t, camera); composer.setFog?.(scene.fog.near, scene.fog.far); }   // after the camera: rain / snow wrap round it
     cityFx?.update(t, camera, sky?.stateAt?.(t)?.wind || null);   // ambient disaster smoke, ash/paper motes, dying beacons & cable sparks (seekable)
     fxScene?.prepass(renderer, camera);   // the scene's depth for soft smoke / fire (fx-scene.js)
+    // contact shadows under the figures: faint under a clear sun, darker at night / indoors / overcast (contact-shadow.js)
+    if (!contactLights) { contactLights = []; scene.traverse((o) => { if (o.isLight) contactLights.push(o); }); }
+    setContactStrength(contactStrengthFor(contactLights, renderer, world.contactShadow ?? null));
     composer.render();
     heroFx?.render();
     lookCtrl.apply(realT, activeCam);
