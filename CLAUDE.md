@@ -23,6 +23,7 @@ only for maintaining finished H2 episodes.
 - **Transport & Rail Engine (`docs/transport-vehicles-engine.md`):** H3 watercraft, coupled multi-car trains with timeline doors, helicopter.
 - **Stance & Carry System (`docs/h3-stance-carry.md`):** 4 stances, 7 body mounts, `CARRY_CLIPS`, gate `STANCE_CONFLICT`.
 - **S3 Vehicles, Crowd Combat & Locomotion (2026-12-11, `docs/h3-architecture.md`):** road vehicles (`compile/vehicles.mjs`, `vehicle-cam.js`), vehicle combat + `> 12` crowds in fights (`crowdCtx`), corpse detour & auto-sidestep; test `test-s3-vehicles-crowds.mjs` (`H3-E903`).
+- **Wave 7 Survival Life Kit (2026-12-11, `docs/h3-architecture.md`):** mid-scene item hand-offs + `itemKeys` (`motion-handoff.js`, `item-keys.js`), `board_up` + moving colliders (`board-up.js`), 69 clips rows 50–58 (`survival-{search,fortify,camp,hands,pair}.js`), 6 kit items (`plank`, `fixings`, `cutlery`, `fire_starter`, `zip_tie`, `duct_tape`), and S3 `compile/survival.mjs` + `lexicon.mjs` verified on `_h3_wave7_core`, `_h3_wave7_survival`, and `H3-E904`.
 
 **Zombie world only** (owner 2026-12-10: "hệ thống chỉ chuyển riêng cho thế giới zombie"): W02 AI Takeover and W03 Alien Invasion were removed
 (style.json 4.5, anchors, ending art, KITS, CREATURE map); every story is W01 and ingest STOPs on any other `world.id`.

@@ -74,6 +74,14 @@ ${ov.html}
 ${allAudioTags}
     </div>
 
+    <script>
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady["h3"] = new Promise(function (resolve, reject) {
+        window.__h3ResolveReady = resolve;
+        window.__h3RejectReady = reject;
+      });
+    </script>
     <script type="module">
       import { mountH3Scene, updateShowOverlays } from "./assets/h3/index.js";
 
@@ -82,9 +90,6 @@ ${allAudioTags}
       const OVERLAY_WINDOWS = ${JSON.stringify(ov.windows)};
       const CAPTURE_BINDINGS = ${JSON.stringify(ov.captureBindings)};
 
-      window.__hf = window.__hf || {};
-      window.__hf.buildReady = window.__hf.buildReady || {};
-      window.__hf.buildReady["h3"] = false;
       window.__timelines = window.__timelines || {};
 
       function captureFrame(director, at, recapGrade) {
@@ -172,10 +177,12 @@ ${ov.js ? ov.js.replace(/^/gm, "        ") : ""}
 
         window.__timelines["main"] = tl;
         window.__hf.buildReady["h3"] = true;
+        window.__h3ResolveReady?.(true);
       }
 
       init().catch((err) => {
         console.error("[H3 INIT FAILED]", err);
+        window.__h3RejectReady?.(err);
         throw err;
       });
     </script>

@@ -698,7 +698,7 @@ export function createSceneItems({ sceneSpec, figures, prefabsById, heroActorId 
 
   for (let i = 0; i < (sceneSpec.items || []).length; i++) {
     const spec = sceneSpec.items[i];
-    if (!spec?.id) continue;
+    if (!spec?.id || spec.kit || spec.at) continue;
     const item = makeItem(itemKit, spec.id, { params: spec.params || {}, pose: spec.pose || {}, toonGrad });
     const wrapper = new THREE.Group();
     wrapper.name = `scene_item:${spec.name || spec.id}:${i}`;

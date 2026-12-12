@@ -31,6 +31,11 @@ import { AIRCRAFT_CLIPS } from "./aircraft.js"; // wave 6f: helicopter pilot/cab
 import { WATERCRAFT_CLIPS } from "./watercraft.js"; // watercraft: row, helm, deck stance, pier/quay boarding & alighting
 import { RAIL_CLIPS } from "./rail.js"; // rail / train: platform step-in/out, standing pole brace, commuter/metro seat
 import { CARRY_CLIPS } from "./carry.js"; // Phase 3: stance, carry, shield & body-mount draw/stow transitions
+import { SURVIVAL_SEARCH_CLIPS } from "./survival-search.js"; // wave 7 rows 50-51: search furniture & things
+import { SURVIVAL_FORTIFY_CLIPS } from "./survival-fortify.js"; // wave 7 rows 52-53: fortify & chains/ties
+import { SURVIVAL_CAMP_CLIPS } from "./survival-camp.js"; // wave 7 rows 54-56: food, fire, rest, watch, care
+import { SURVIVAL_HANDS_CLIPS } from "./survival-hands.js"; // wave 7 row 57: desk, phone, radio, ammo, tremble
+import { SURVIVAL_PAIR_CLIPS } from "./survival-pair.js"; // wave 7 row 58: restraints & floor/wall get-ups
 
 import { FALL_CLIPS_Z, FALL_META, LAND_FEET, livingTwin } from "./falls.js"; // the fall system: cause x zone x direction, twins for the living
 
@@ -39,7 +44,7 @@ const DEAD = [...ZOMBIE_CLIPS, ...ZOMBIE_COMBAT_CLIPS, ...FALL_CLIPS_Z, ...ZOMBI
 for (const c of DEAD) if (FALL_META[c.name]) c.fall = FALL_META[c.name];
 const TWINS = DEAD.filter((c) => c.fall || ["z_getup_back", "z_getup_front", "z_fall_air", "z_stagger_back"].includes(c.name)).filter((c) => c.name !== "z_knockoff_crouch").map(livingTwin);
 
-registerClips([...HUMAN_CLIPS, ...ACTING_CLIPS, ...ZOMBIE_CLIPS, ...MOCAP_CLIPS, ...COMBAT_CLIPS, ...ZOMBIE_COMBAT_CLIPS, ...FALL_CLIPS_Z, ...COMBAT2_CLIPS, ...ZOMBIE_WAVE1B_CLIPS, ...ZOMBIE_BARRIER_CLIPS, ...FIREARM_CLIPS, ...FIREFIGHT_CLIPS, ...ACTING2_CLIPS, ...TWOBODY_CLIPS, ...MOVING_CLIPS, ...VEHICLE_CLIPS, ...VEHICLE_COMBAT_CLIPS, LAND_FEET, ...TWINS, ...IMPALE_CLIPS, ...SHOCK_CLIPS, ...SMASH_CLIPS, ...CUT_CLIPS, ...DROWN_CLIPS, ...MACHINE_CLIPS, ...BITE_CLIPS, ...TURN_CLIPS, ...AT_VEHICLE_CLIPS, ...AIRCRAFT_CLIPS, ...WATERCRAFT_CLIPS, ...RAIL_CLIPS, ...CARRY_CLIPS]);
+registerClips([...HUMAN_CLIPS, ...ACTING_CLIPS, ...ZOMBIE_CLIPS, ...MOCAP_CLIPS, ...COMBAT_CLIPS, ...ZOMBIE_COMBAT_CLIPS, ...FALL_CLIPS_Z, ...COMBAT2_CLIPS, ...ZOMBIE_WAVE1B_CLIPS, ...ZOMBIE_BARRIER_CLIPS, ...FIREARM_CLIPS, ...FIREFIGHT_CLIPS, ...ACTING2_CLIPS, ...TWOBODY_CLIPS, ...MOVING_CLIPS, ...VEHICLE_CLIPS, ...VEHICLE_COMBAT_CLIPS, LAND_FEET, ...TWINS, ...IMPALE_CLIPS, ...SHOCK_CLIPS, ...SMASH_CLIPS, ...CUT_CLIPS, ...DROWN_CLIPS, ...MACHINE_CLIPS, ...BITE_CLIPS, ...TURN_CLIPS, ...AT_VEHICLE_CLIPS, ...AIRCRAFT_CLIPS, ...WATERCRAFT_CLIPS, ...RAIL_CLIPS, ...CARRY_CLIPS, ...SURVIVAL_SEARCH_CLIPS, ...SURVIVAL_FORTIFY_CLIPS, ...SURVIVAL_CAMP_CLIPS, ...SURVIVAL_HANDS_CLIPS, ...SURVIVAL_PAIR_CLIPS]);
 
 /** Clips for a picker: [{ name, label, kind, dur, mask, zombie }]. */
 export function clipCatalog() {

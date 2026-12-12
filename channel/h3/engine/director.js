@@ -282,13 +282,14 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   const castEntries = Array.isArray(cast.actors)
     ? cast.actors.map((a) => [a.id, a])
     : Object.entries(cast.actors || {});
-  const hasKitPrefabs = (world.prefabs || []).some((p) => p?.type === "kit_item");
+  const hasKitPrefabs = (world.prefabs || []).some((p) => p?.type === "kit_item" || (p?.type === "tipped_furniture" && (p.item || p.variant)));
   const hasCastItems = castEntries.some(([, cfg]) => cfg.items?.length);
   const hasSceneItems = (sceneSpec.items || []).length > 0;
+  const hasWave7 = (sceneSpec.placedItems || []).length > 0 || (sceneSpec.items || []).some((x) => x && (x.kit || x.at)) || Object.values(sceneSpec.actors || {}).some((a) => a?.motion?.items?.length) || (sceneSpec.itemKeys || []).length > 0;
   const hasModelVehicles = (sceneSpec.vehicles || []).some((v) => v.model);
   let itemsApi = null;
   let itemKit = null;
-  if (hasKitPrefabs || hasCastItems || hasSceneItems || hasModelVehicles) {
+  if (hasKitPrefabs || hasCastItems || hasSceneItems || hasModelVehicles || hasWave7) {
     itemsApi = await import("./items.js");
     itemKit = await itemsApi.loadItemKit(new URL("../../atlas/kit/", import.meta.url).href);
   }
@@ -482,6 +483,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     return (x, z) => groundYAt(mode, x, z);
   });
   for (const tr of motionTracks.values()) tr.unholsterAt = firstEvent(tr, "unholster");
+  const wave7Items = hasWave7 ? (await import("./motion-handoff.js")).createWave7Items({ sceneSpec, world, figures, prefabsById, motionTracks, sceneItems, itemsApi, itemKit, colliders, heroActorId: world?.hero?.actor || null, toonGrad, excludeFromOutline, scene }) : null;
   // dialogue (scene.speech, speech.js, owner 2026-12-10): mouths from the voice + the speaker turns to the listener
   const speech = compileSpeech(sceneSpec, new Set(figures.keys()));
   const acting = compileActing(film ? sceneSpec.speech : []);
@@ -1093,6 +1095,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       }
       for (const fig of figures.values()) itemsApi.updateHeld(fig, t);
       if (sceneItems) sceneItems.update(t);
+      if (wave7Items) wave7Items.update(t);
 
       const occupiedHands = new Map();
       const markHand = (id, side) => {
@@ -1111,6 +1114,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
           if (e.wrapper.visible && e.active?.mode === "hand" && e.active.actor) markHand(e.active.actor, e.active.hand || "R");
         }
       }
+      if (wave7Items) wave7Items.markOccupiedHands(occupiedHands);
 
       for (const [id, fig] of figures) {
         if (!fig?.root?.visible) continue;
@@ -1138,6 +1142,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
         }
       }
       if (sceneItems) sceneItems.applyTwoHandAndHands(t, occupiedHands, ikSuppressed);
+      if (wave7Items) wave7Items.applyTwoHandAndHands(t, occupiedHands, ikSuppressed);
     }
     applyVenue?.(t);
   }

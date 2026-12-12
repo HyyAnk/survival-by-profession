@@ -321,8 +321,13 @@ export async function validateH3Episode(epDirInput) {
         const tag = `[ITEM_SCHEMA] scene.items[${i}]`;
         if (!it?.id || typeof it.id !== "string") errors.push(`${tag} missing item id`);
         else {
-          const modPath = path.join(ROOT, "channel", "atlas", "kit", "models", `${it.id}.mjs`);
-          if (!fs.existsSync(modPath)) errors.push(`${tag} unknown City Kit item "${it.id}" (no models/${it.id}.mjs)`);
+          const kitId = it.kit?.id || it.id;
+          const modPath = path.join(ROOT, "channel", "atlas", "kit", "models", `${kitId}.mjs`);
+          if (!fs.existsSync(modPath)) errors.push(`${tag} unknown City Kit item "${kitId}" (no models/${kitId}.mjs)`);
+        }
+        if (it?.at && typeof it.at === "object") {
+          if (it.at.actor && !castMap.has(it.at.actor)) errors.push(`${tag}.at unknown actor "${it.at.actor}"`);
+          if (it.at.hand && it.at.hand !== "R" && it.at.hand !== "L") errors.push(`${tag}.at invalid hand "${it.at.hand}"`);
         }
         if (it?.showAt != null && it?.hideAt != null && !(Number(it.hideAt) > Number(it.showAt))) {
           errors.push(`${tag} needs showAt < hideAt (got ${it.showAt}..${it.hideAt})`);
