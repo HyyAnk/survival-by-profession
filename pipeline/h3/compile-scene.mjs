@@ -42,6 +42,7 @@ import { compileShowForScene } from "./compile/show.mjs";
 import { compileSceneProps } from "./compile/props.mjs";
 import { compileSurvival } from "./compile/survival.mjs";
 import { resolveStageAmbience, planSceneMusicCues, planEpisodeMusicCues } from "./audio-score.mjs";
+import { fitOptics } from "./compile/optics.mjs";
 import { composeShot } from "./compile/composition.mjs";
 import { camGate } from "./cam-gate.mjs";
 import { hash32 } from "../../channel/atlas/kit/kit.mjs";
@@ -1513,7 +1514,7 @@ async function compileStage(scene, idx, keepOnly = false) {
     } else if (U.fight && U.i === U.fight.i0) {
       // a fight opens wide on everyone in it (the dead that will come through included)
       const ids = people.filter((p) => seenAt(p, U.a)).map((p) => p.id);
-      shot = { frame: { on: ids.length ? ids : ["you"], size: "wide", from: FROM0, angle: "high" }, lens: "wide", follow: "still" };
+      shot = { frame: { on: ids.length ? ids : ["you"], size: "wide", from: FROM0, angle: "high" }, follow: "still" };
       key = `fight:${U.i}`;
     } else if (accentLines.has(U.i) && U.fight && (fightFocus.get(U.i) || []).length > 1) {
       // a fight beat: the shooter and what it shoots, together (no push-in on a pair)
@@ -1537,7 +1538,7 @@ async function compileStage(scene, idx, keepOnly = false) {
       key = `fl:${U.i}`;
       }
     } else if (u === 0 || (l.tags || []).includes("WIDE")) {
-      shot = { frame: { on: visibleIds, size: "wide", from: FROM0, angle: "high" }, lens: "wide", follow: "still" };
+      shot = { frame: { on: visibleIds, size: "wide", from: FROM0, angle: "high" }, follow: "still" };
       key = "wide";
     } else if (l.dialogue && P.get(l.speaker)) {
       const sp = l.speaker, to = speech.find((x) => x.line === l.id)?.to;
@@ -1593,7 +1594,8 @@ async function compileStage(scene, idx, keepOnly = false) {
       for (const k of ["on", "ots", "two"]) if (Array.isArray(sh.frame[k])) sh.frame[k] = sh.frame[k].filter((id) => keepS.includes(id));
     }
   }
-  const camShots = shotsCam.map(s => composeShot(s, posAt)).map(({ subjects, ...s }) => ({
+  const cameraZones = [...set.zones.values()];
+  const camShots = shotsCam.map(s => fitOptics(composeShot(s, posAt), posAt, cameraZones)).map(({ subjects, ...s }) => ({
     ...s,
     t0: r3(s.t0),
     t1: r3(s.t1),
