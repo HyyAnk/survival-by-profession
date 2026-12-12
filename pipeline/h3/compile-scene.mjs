@@ -42,6 +42,7 @@ import { compileShowForScene } from "./compile/show.mjs";
 import { compileSceneProps } from "./compile/props.mjs";
 import { compileSurvival } from "./compile/survival.mjs";
 import { resolveStageAmbience, planSceneMusicCues, planEpisodeMusicCues } from "./audio-score.mjs";
+import { paceSequence } from "./compile/pacing.mjs";
 import { directSequence } from "./compile/continuity.mjs";
 import { camGate } from "./cam-gate.mjs";
 import { hash32 } from "../../channel/atlas/kit/kit.mjs";
@@ -1464,7 +1465,6 @@ async function compileStage(scene, idx, keepOnly = false) {
     if (!ids.size && /\b(dead|prisoners?|hands|they|them)\b/i.test(l.text)) for (const z of zombies) if (seenAt(z, l.a)) ids.add(z.id);
     return [...ids];
   };
-  let lastKey = null;
   for (let u = 0; u < units.length; u++) {
     const U = units[u];
     let shot, key;
@@ -1555,18 +1555,14 @@ async function compileStage(scene, idx, keepOnly = false) {
     const subjects = [].concat(shot.frame.on || shot.frame.ots || shot.frame.two || []);
     const isMemoryLine = (l.tags || []).includes("MEMORY");
     if (isMemoryLine) { shot.look = "memory"; key = `mem:${key}`; }
-    const prev = shotsCam[shotsCam.length - 1];
-    const short = U.b - U.a < 2.2 && !accentLines.has(U.i) && !l.dialogue;
-    if (prev && (key === lastKey || (short && !prev.beat && Boolean(prev.look === "memory") === isMemoryLine))) { prev.t1 = U.b; continue; }
     const intent = shot.frame.vehicle ? "vehicle" : shot.frame.size === "wide" ? "geography" :
       U.fight || l.tags?.includes("DANGER") ? "action" : l.dialogue ? "dialogue" : shot.beat ? "reaction" :
       shot.follow === "pan" ? "travel" : "observe";
-    shotsCam.push({ t0: U.a, t1: U.b, ...shot, subjects, intent });
-    lastKey = key;
+    shotsCam.push({ t0: U.a, t1: U.b, ...shot, subjects, intent, key });
   }
   // cover the whole stage: first shot from 0, each shot until the next, the last to the end
   shotsCam.forEach((s, k) => { s.t0 = k === 0 ? 0 : shotsCam[k - 1].t1; s.t1 = k === shotsCam.length - 1 ? D : shotsCam[k + 1].t0; });
-  for (let k = shotsCam.length - 1; k > 0; k--) if (shotsCam[k].t1 - shotsCam[k].t0 < 0.9) { shotsCam[k - 1].t1 = shotsCam[k].t1; shotsCam.splice(k, 1); }
+  const coverage = paceSequence(shotsCam);
   // doors the story plays on stay in every picture (round-3 review: a cutaway took the gym doors out with their wall)
   const doorIds = set.world.prefabs.filter((x) => x.type === "gym_double_doors").map((x) => x.id);
   // a building plan's scene at a door ("the gym doors"): that door AND the wall it stands in are the picture — a camera
@@ -1584,7 +1580,7 @@ async function compileStage(scene, idx, keepOnly = false) {
   const behindZ = layout?.plan && layout.focusDoor && layout.behind ? set.zones.get(layout.behind) : null;
   if (behindZ) {
     const inside = (id, t) => { const p = posAt(id, t); return p && p[0] > behindZ.x0 + 0.1 && p[0] < behindZ.x1 - 0.1 && p[1] > behindZ.z0 + 0.1 && p[1] < behindZ.z1 - 0.1; };
-    for (const sh of shotsCam) {
+    for (const sh of coverage) {
       if (sh.frame?.vehicle) continue;
       const out = (id) => [sh.t0, (sh.t0 + sh.t1) / 2, sh.t1].every((t) => inside(id, t));
       const keepS = sh.subjects.filter((id) => !out(id));
@@ -1594,7 +1590,7 @@ async function compileStage(scene, idx, keepOnly = false) {
     }
   }
   const cameraZones = [...set.zones.values()];
-  const camShots = directSequence(shotsCam, posAt, cameraZones).map(({ subjects, ...s }) => ({
+  const camShots = directSequence(coverage, posAt, cameraZones).map(({ subjects, ...s }) => ({
     ...s,
     t0: r3(s.t0),
     t1: r3(s.t1),

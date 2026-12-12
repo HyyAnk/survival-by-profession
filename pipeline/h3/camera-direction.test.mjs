@@ -58,3 +58,20 @@ test("6C a new threat opens up the next frame", () => {
   assert.ok(b.frame.size>a.frame.size);
   assert.deepEqual(b.frame.axis,["a","c"]);
 });
+
+import { paceSequence } from "./compile/pacing.mjs";
+test("6D holds a conversation across a reply, with an upper bound and no change to input", () => {
+  const first = draft("dialogue",["a","b"]);
+  const reply = {...first,subjects:["b","a"],t0:5,t1:7};
+  const out = paceSequence([first,reply,{...reply,t0:7,t1:11}]);
+  assert.deepEqual(out.map(s=>[s.t0,s.t1]),[[0,7],[7,11]]);
+  assert.equal(first.t1,5);
+});
+test("6D keeps a brief new subject, a memory and a beat but holds continuous action", () => {
+  const first = draft("action",["a","b"]);
+  const next = {...first,t0:5,t1:5.7};
+  for (const patch of [{subjects:["a","c"]},{look:"memory"},{beat:"discovery"}])
+    assert.equal(paceSequence([first,{...next,...patch}]).length,2);
+  assert.equal(paceSequence([first,next]).length,1);
+  assert.deepEqual(paceSequence([]),[]);
+});
