@@ -42,6 +42,7 @@ import { compileShowForScene } from "./compile/show.mjs";
 import { compileSceneProps } from "./compile/props.mjs";
 import { compileSurvival } from "./compile/survival.mjs";
 import { resolveStageAmbience, planSceneMusicCues, planEpisodeMusicCues } from "./audio-score.mjs";
+import { composeShot } from "./compile/composition.mjs";
 import { camGate } from "./cam-gate.mjs";
 import { hash32 } from "../../channel/atlas/kit/kit.mjs";
 import { castFromLook, groupCount, VERBS, COMBAT, NEGATED, STATE_CLIPS, ZOMBIE_STATE, VEH_BOARD_RE, VEH_ALIGHT_RE, VEH_DRIVE_RE, VEH_SWERVE_RE, VEH_BRAKE_RE, VEH_REVERSE_RE, VEH_STUNT_RE } from "./compile/lexicon.mjs";
@@ -1540,7 +1541,7 @@ async function compileStage(scene, idx, keepOnly = false) {
       key = "wide";
     } else if (l.dialogue && P.get(l.speaker)) {
       const sp = l.speaker, to = speech.find((x) => x.line === l.id)?.to;
-      if (to && P.get(to)) { shot = { frame: { ots: [to, sp], size: "medium" } }; key = `ots:${to}>${sp}`; }
+      if (to && P.get(to)) { shot = { frame: { two: [to, sp], size: "medium", from: FROM0 } }; key = `pair:${to}>${sp}`; }
       else { shot = { frame: { on: sp, size: "medium", from: nextFrom() } }; key = `med:${sp}`; }
     } else if (sid) {
       const moving = tr.get(sid).segs.some((x) => x.to && x.t0 >= l.a - 0.3 && x.t0 < l.b);
@@ -1557,7 +1558,10 @@ async function compileStage(scene, idx, keepOnly = false) {
     const prev = shotsCam[shotsCam.length - 1];
     const short = U.b - U.a < 2.2 && !accentLines.has(U.i) && !l.dialogue;
     if (prev && (key === lastKey || (short && !prev.beat && Boolean(prev.look === "memory") === isMemoryLine))) { prev.t1 = U.b; continue; }
-    shotsCam.push({ t0: U.a, t1: U.b, ...shot, subjects });
+    const intent = shot.frame.vehicle ? "vehicle" : shot.frame.size === "wide" ? "geography" :
+      U.fight || l.tags?.includes("DANGER") ? "action" : l.dialogue ? "dialogue" : shot.beat ? "reaction" :
+      shot.follow === "pan" ? "travel" : "observe";
+    shotsCam.push({ t0: U.a, t1: U.b, ...shot, subjects, intent });
     lastKey = key;
   }
   // cover the whole stage: first shot from 0, each shot until the next, the last to the end
@@ -1589,7 +1593,7 @@ async function compileStage(scene, idx, keepOnly = false) {
       for (const k of ["on", "ots", "two"]) if (Array.isArray(sh.frame[k])) sh.frame[k] = sh.frame[k].filter((id) => keepS.includes(id));
     }
   }
-  const camShots = shotsCam.map(({ subjects, ...s }) => ({
+  const camShots = shotsCam.map(s => composeShot(s, posAt)).map(({ subjects, ...s }) => ({
     ...s,
     t0: r3(s.t0),
     t1: r3(s.t1),
@@ -1800,6 +1804,10 @@ async function compileStage(scene, idx, keepOnly = false) {
         if (!sh?.frame) continue;
         if (sh.frame.ots) {
           sh.frame = { two: [...sh.frame.ots], size: "full", from: 0 };
+          sh.follow = "pan";
+          fixed++;
+        } else if (/SPEAKER_/.test(e) && typeof sh.frame.size === "number" && sh.frame.size < 3) {
+          sh.frame.size = +(sh.frame.size * 1.18).toFixed(3);
           sh.follow = "pan";
           fixed++;
         } else if (/SPEAKER_/.test(e) && sh.frame.two) {
