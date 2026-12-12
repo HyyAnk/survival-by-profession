@@ -10,6 +10,7 @@ $Prog = Join-Path $Job 'progress.txt'
 function P([string]$s) { Add-Content -Path $Prog -Value $s -Encoding UTF8; Write-Host $s }
 try {
   $cfg = Get-Content (Join-Path $Job 'job.json') -Raw | ConvertFrom-Json
+  $workers = [Math]::Max(1, [Math]::Min(4, [int]$cfg.workers))
   # ---- tools: portable Node + ffmpeg in C:\sbp\tools (from the bench kit, else downloaded once)
   $Tools = 'C:\sbp\tools'
   if (-not (Test-Path $Tools) -and (Test-Path 'C:\sbp\bench-kit\tools')) { Copy-Item 'C:\sbp\bench-kit\tools' $Tools -Recurse }
@@ -42,17 +43,17 @@ try {
   New-Item -ItemType Directory -Force $Out | Out-Null
   $env:HF_SEGMENTED_CAPTURE = 'true'
   $env:FFMPEG_PROCESS_TIMEOUT_MS = '3600000'
-  P "START $(Get-Date -Format s) workers=$($cfg.workers) blocks=$($cfg.blocks.Count)"
+  P "START $(Get-Date -Format s) workers=$workers blocks=$($cfg.blocks.Count)"
 
   foreach ($b in $cfg.blocks) {
     $file = Join-Path $Out $b.file
-    $seg = [math]::Min(3000, [math]::Max(30, [math]::Ceiling([int]$b.frames / [int]$cfg.workers)))
+    $seg = [math]::Min(3000, [math]::Max(30, [math]::Ceiling([int]$b.frames / $workers)))
     $env:HF_SEGMENT_FRAMES = [string]$seg
     $ok = $false
     for ($try = 1; $try -le 2 -and -not $ok; $try++) {
       $log = Join-Path $Out ($b.file + ".try$try.log")
       $gpu = if ($cfg.gpu) { '--gpu' } else { '' }
-      $line = "npx -y $($cfg.hf) render `"$Proj`" --composition $($b.name) -o `"$file`" --quality $($cfg.quality) --workers $($cfg.workers) $gpu > `"$log`" 2>&1"
+      $line = "npx -y $($cfg.hf) render `"$Proj`" --composition $($b.name) -o `"$file`" --quality $($cfg.quality) --workers $workers $gpu > `"$log`" 2>&1"
       $sw = [Diagnostics.Stopwatch]::StartNew()
       $p = Start-Process -FilePath cmd.exe -ArgumentList '/c', $line -NoNewWindow -PassThru -Wait
       $n = if (Test-Path $file) { [int](& ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 $file) } else { 0 }

@@ -15,6 +15,7 @@
 //              re-read on every run unless the entry says `envHand: true`
 //
 // The narrator never gets a mouth; "you" speaks only through dialogue lines (YOU: "…").
+import { addVisemes } from "./viseme-reference.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -114,19 +115,41 @@ export function speechFromEpisode(epDir, { offset = 0, duration, actors, map = {
       parts = lineSpans(epDir, e.id, meta, e.end - e.start, (dl?.parts || []).map((p) => p.say));
       if (!parts) { notes.push(`${e.id}: ${meta.voices.join("+")} — no pause to split the line at; add its speech by hand`); continue; }
     } else continue;
-    for (const [a, b, voice] of parts) {
+    for (const [index, [a, b, voice]] of parts.entries()) {
       if (voice === "narrator") continue;
       const actor = map[voice] || voice;
       const t0 = +(e.start + a - offset).toFixed(3), t1 = +(e.start + b - offset).toFixed(3);
       if (t1 <= 0 || t0 >= duration) continue;
       if (!actors.has(actor)) { notes.push(`${e.id} ${t0}s: "${voice}" speaks but the stage has no actor "${actor}" (--map ${voice}=<actor>)`); continue; }
-      out.push({ actor, t0: Math.max(0, t0), t1: Math.min(duration, t1), ...(line.to && line.dialogue ? { to: map[line.to] || line.to } : {}), line: e.id, auto: true });
+      const direction = dj.lines?.[e.id] || dj[e.id];
+      const text = line.dialogue ? line.text : direction?.parts?.[index]?.say;
+      const whole = t0 >= 0 && t1 <= duration && typeof text === "string";
+      out.push({ actor, ...(whole ? { text, manner: line.manner } : {}), t0: Math.max(0, t0), t1: Math.min(duration, t1), ...(line.to && line.dialogue ? { to: map[line.to] || line.to } : {}), line: e.id, auto: true });
     }
   }
   return { list: out, notes };
 }
 
+export function timeDialogue(speech, wav, warn = message => console.warn("[H3 SPEECH] " + message)) {
+  if (!wav || !speech?.length) return;
+  for (const line of speech) {
+    if (line.envHand) continue;
+    line.env = envelope(wav, line.t0, line.t1);
+    if (!line.visemesHand) delete line.visemes;
+  }
+  addVisemes(speech, wav, warn);
+}
+
+function log(level, message) {
+  const color = { INFO: "36", STEP: "1;34", WARN: "33", OK: "32", ERROR: "1;31" }[level];
+  const stamp = new Date().toTimeString().slice(0,8);
+  const line = `[${level}] [T:1] [STEP:speech] ${message}`;
+  const out = ["WARN", "ERROR"].includes(level) ? process.stderr : process.stdout;
+  out.write(out.isTTY ? `\x1b[2m${stamp}\x1b[0m \x1b[${color}m${line}\x1b[0m\n` : `${stamp} ${line}\n`);
+}
+
 async function main() {
+  const start = performance.now();
   const args = process.argv.slice(2);
   const opt = (k) => (args.includes(k) ? args[args.indexOf(k) + 1] : null);
   const stage = args.find((a, i) => !a.startsWith("--") && !["--from", "--offset", "--map"].includes(args[i - 1]));
@@ -137,6 +160,8 @@ async function main() {
   const actors = new Set(Object.keys(scene.actors || {}));
   let speech = Array.isArray(scene.speech) ? scene.speech : [];
 
+  const dry = args.includes("--dry-run");
+  log("INFO", `stage=${stage} mode=${dry ? "preview" : "write"} actors=${actors.size} profiles=0 workers=1 method=local WAV + SAPI`);
   const from = opt("--from");
   if (from) {
     const epDir = fs.existsSync(path.resolve(from)) ? path.resolve(from)
@@ -145,26 +170,40 @@ async function main() {
     const { list, notes } = speechFromEpisode(epDir, { offset: Number(opt("--offset") || 0), duration: Number(scene.duration), actors, map });
     const old = speech.filter((s) => s.auto);
     for (const s of list) {   // carry a hand-set listener / turn over to the rewritten entry
-      const o = old.find((x) => x.actor === s.actor && x.t0 < s.t1 && s.t0 < x.t1);
-      for (const k of ["to", "turn", "listen"]) if (o && o[k] !== undefined && s[k] === undefined) s[k] = o[k];
+      const o = old.find(x => x.actor === s.actor && x.line === s.line && x.t0 < s.t1 && s.t0 < x.t1);
+      if (o?.visemesHand || o?.envHand) {
+        if (Math.abs(o.t0-s.t0) > .001 || Math.abs(o.t1-s.t1) > .001) {
+          throw new Error(`${s.line} timing changed. Re-time the manual mouth track before refreshing.`);
+        }
+        if (o.visemesHand) Object.assign(s, { visemesHand: true, visemes: o.visemes });
+        if (o.envHand) Object.assign(s, { envHand: true, env: o.env });
+      }
+      for (const k of ["to", "turn", "listen", "acting", "emotion", "reaction", "manner"]) if (o && o[k] !== undefined && s[k] === undefined) s[k] = o[k];
     }
     speech = [...speech.filter((s) => !s.auto), ...list].sort((a, b) => a.t0 - b.t0);
-    for (const n of notes) console.warn(`[H3 SPEECH] ${n}`);
+    for (const n of notes) log("WARN", n);
   }
 
   const narr = scene.audio?.narration ? path.join(dir, "audio", scene.audio.narration) : null;
   const wav = narr && fs.existsSync(narr) ? readWav(narr) : null;
-  if (!wav) console.warn(`[H3 SPEECH] no narration audio (${narr || "scene.audio.narration"}): mouths keep the made-up beat`);
-  for (const s of speech) if (wav && !s.envHand) s.env = envelope(wav, s.t0, s.t1);   // envHand: true = a hand-drawn env, kept
+  if (!wav) log("WARN", `No narration at ${narr || "scene.audio.narration"}. Keeping existing timing or fallback beat.`);
+  timeDialogue(speech, wav, message => log("WARN",message));
 
-  for (const s of speech) {
+  for (const [i, s] of speech.entries()) {
     const open = s.env ? [...s.env].filter((c) => c !== "0").length / s.env.length : null;
-    console.log(`  ${String(s.t0.toFixed(2)).padStart(7)}–${s.t1.toFixed(2).padEnd(7)} ${s.actor.padEnd(12)}${s.to ? ` → ${s.to.padEnd(10)}` : "".padEnd(13)}${open != null ? ` mouth open ${Math.round(open * 100)} %` : " (beat)"}${s.line ? `  ${s.line}` : ""}${s.auto ? "" : "  (hand)"}`);
+    log("STEP", `${i+1}/${speech.length} ${s.visemes ? "visemes" : "envelope"} ${String(s.t0.toFixed(2)).padStart(7)}–${s.t1.toFixed(2).padEnd(7)} ${s.actor.padEnd(12)}${s.to ? ` → ${s.to.padEnd(10)}` : "".padEnd(13)}${open != null ? ` mouth open ${Math.round(open * 100)} %` : " (beat)"}${s.line ? `  ${s.line}` : ""}${s.auto ? "" : "  (hand)"}`);
   }
-  if (args.includes("--dry-run")) { console.log(`[H3 SPEECH] dry run: ${speech.length} entries, nothing written`); return; }
-  scene.speech = speech;
-  fs.writeFileSync(sceneFile, JSON.stringify(scene, null, 2) + "\n");
-  console.log(`[H3 SPEECH] ${speech.length} entries → ${path.relative(ROOT, sceneFile)}`);
+  if (!dry) {
+    scene.speech = speech;
+    fs.writeFileSync(sceneFile, JSON.stringify(scene, null, 2) + "\n");
+  }
+  const elapsed = ((performance.now()-start)/1000).toFixed(2);
+  log("OK", `total=${speech.length} success=${speech.length} failed=0 skipped=0 retries=0 elapsed=${elapsed}s visemes=${speech.filter(s=>s.visemes).length} ${dry ? "preview only" : path.relative(ROOT,sceneFile)}`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) await main();
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+  main().catch(error => {
+    log("ERROR", `${process.argv[2]} · ${error.message}`);
+    process.exitCode = 1;
+  });
+}

@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { episodeDir, loadConfig, readJson, parseArgs, ensureDir, log, seriesTitle, HF_RENDER, isH3Episode, noVerticalForH3 } from "./lib/common.mjs";
 import { fingerprint, writeState } from "./lib/render-state.mjs";
 import { measureLoudness, loudnormArgs } from "./lib/loudness.mjs";
+import { renderWorkers } from "./lib/render-workers.mjs";
 import { acquireGpu } from "./lib/gpu-guard.mjs";
 import { seriesOf } from "./lib/sequel.mjs"; // H2-E033 engine pass R: sequels (Previously chapter, link to the previous part)
 
@@ -24,7 +25,6 @@ if (args.patch) {
   const r = spawnSync("node", [fileURLToPath(new URL("./render-patch.mjs", import.meta.url)), ...process.argv.slice(2).filter((a) => a !== "--patch")], { stdio: "inherit" });
   process.exit(r.status ?? 1);
 }
-const MAX_WORKERS = 4; // owner 2026-10-24: render with 4 workers at most (H1 and H2)
 const dir = episodeDir(args._[0]);
 if (args.clean) noVerticalForH3(dir, "render --clean (the text-free twin for Shorts)");
 const CFG = loadConfig();
@@ -96,7 +96,7 @@ if (!args["notes-only"] && !args.full && !args.resume && (kind === "final" || ki
   const gpu = !!(args.gpu || CFG.video.gpu_encode);
   const state = kind === "final" || kind === "clean" ? fingerprint(SRC, dir) : null;
   const t0 = Date.now();
-  run("npx", ["--yes", HF_RENDER, "render", `"${SRC}"`, "-o", `"${raw}"`, "--quality", quality, "--workers", String(Math.min(Number(args.workers) || MAX_WORKERS, MAX_WORKERS)), ...(gpu ? ["--gpu"] : []), ...(args.resume ? ["--resume"] : [])]);
+  run("npx", ["--yes", HF_RENDER, "render", `"${SRC}"`, "-o", `"${raw}"`, "--quality", quality, "--workers", String(renderWorkers(args.workers)), ...(gpu ? ["--gpu"] : []), ...(args.resume ? ["--resume"] : [])]);
   const renderMin = (Date.now() - t0) / 60000;
 
   // Loudness: measure, then one linear-normalized pass to the channel target (video stream copied).

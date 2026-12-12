@@ -1,7 +1,9 @@
+import { VISEMES } from "../../channel/h3/engine/visemes.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ROOT, readJson } from "../lib/common.mjs";
+import { checkFilmLook } from "../../channel/h3/engine/film-look.js";
 
 const EPISODE_CODE_RE = /\b(?:H[123]-[A-Z]{2,4}-?)?E\d{3}\b/i;
 const VALID_LOOKS = new Set(["memory", "recap"]);
@@ -25,6 +27,7 @@ export async function validateH3Episode(epDirInput) {
   if (errors.length) return { ok: false, errors, warnings };
 
   const world = readJson(worldPath);
+  errors.push(...checkFilmLook(world));
   const cast = readJson(castPath);
   const scene = readJson(scenePath);
 
@@ -232,6 +235,11 @@ export async function validateH3Episode(epDirInput) {
     if (!(Number(s?.t1) > Number(s?.t0))) errors.push(`${at} needs t0 < t1`);
     if (s?.env != null && (typeof s.env !== "string" || /[^0-3]/.test(s.env))) errors.push(`${at} env must be a string of digits 0–3 (30 fps from t0)`);
     else if (typeof s?.env === "string" && Math.abs(s.env.length / 30 - (s.t1 - s.t0)) > 0.1) warnings.push(`${at} env covers ${(s.env.length / 30).toFixed(2)} s but the line is ${(s.t1 - s.t0).toFixed(2)} s — re-run pipeline/h3/speech.mjs`);
+    if (s?.visemes != null && (typeof s.visemes !== "string" || !s.visemes.length ||
+        [...s.visemes].some(code => !VISEMES.includes(code)) ||
+        Math.abs(s.visemes.length - Math.round((s.t1-s.t0)*30)) > 1)) {
+      errors.push(`${at} visemes must cover the line at 30 fps with codes ${VISEMES.join("")}`);
+    }
     if (castMap.get(s?.actor)?.zombie) errors.push(`${at} "${s.actor}" is one of the dead — they do not speak`);
   }
   for (let i = 0; i < (scene.shots || []).length; i++) {

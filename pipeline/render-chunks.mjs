@@ -11,7 +11,7 @@
 //   node pipeline/render-chunks.mjs <EP> render [--clean] [--dry-run] [--keep-old] [--ignore-global] [--only-blocks 5,6] [--force-blocks 10,11]   re-render only the
 //                                                changed blocks (--ignore-global: an engine edit this episode does not use;
 //                                                --only-blocks: keep cached mp4s for all other blocks with identical [f0,f1])
-//        [--remote [--remote-workers 8]]          render those blocks on the rented PC (pipeline/remote/remote-blocks.mjs);
+//        [--remote [--remote-workers 4]]          render those blocks on the rented PC (pipeline/remote/remote-blocks.mjs);
 //                                                sound + join stay here
 //        [--ffmpeg-audio]                         opt-in direct FFmpeg audio mix (skips Chrome 1-fps audio pass; default = HyperFrames)
 //   (= node pipeline/run.mjs chunks <EP> seed|render …; render.mjs uses it automatically when a cache exists)
@@ -24,13 +24,13 @@ import { fingerprint, readState, writeState, diffStates, mmss } from "./lib/rend
 import { measureLoudness, loudnormArgs } from "./lib/loudness.mjs";
 import { buildModel, blockHash, sigMatch } from "./lib/chunk-hash.mjs";
 import { makeTrimmer } from "./lib/trim-comp.mjs";
+import { renderWorkers } from "./lib/render-workers.mjs";
 import { acquireGpu } from "./lib/gpu-guard.mjs";
 import { segmentEnv, workersOf } from "./lib/segments.mjs";
 import { renderBlocksRemote } from "./remote/remote-blocks.mjs";
 import { mixProjectAudio } from "./lib/ffmpeg-audio.mjs";
 
 const args = parseArgs();
-const MAX_WORKERS = 4; // owner 2026-10-24
 const dir = episodeDir(args._[0]);
 const cmd = args._[1] || "render";
 const CFG = loadConfig();
@@ -218,7 +218,7 @@ const needGpuForAudio = !audioCached && !useFfmpegAudio;
 if (args.remote ? needGpuForAudio && !todo.length : todo.length || needGpuForAudio) await acquireGpu(`render ${EP} ${kind} (blocks)`); // --remote: the home GPU is needed only for the HF sound pass (taken below)
 
 const st = readState(out, kind);
-const flags = ["--quality", st?.render?.quality || CFG.video.render_quality, "--workers", String(Math.min(Number(args.workers) || MAX_WORKERS, MAX_WORKERS)), ...((st?.render?.gpu ?? true) ? ["--gpu"] : [])];
+const flags = ["--quality", st?.render?.quality || CFG.video.render_quality, "--workers", String(renderWorkers(args.workers)), ...((st?.render?.gpu ?? true) ? ["--gpu"] : [])];
 const T = makeTrimmer(SRC, "_chunk_");
 process.on("exit", () => T.cleanup());
 const t0 = Date.now();
@@ -227,7 +227,7 @@ if (args.remote && todo.length) {
   const qi = flags.indexOf("--quality");
   try {
     await renderBlocksRemote({
-      EP, SRC, blocks: rb, fps, quality: flags[qi + 1], gpu: flags.includes("--gpu"), workers: Number(args["remote-workers"]) || 8,
+      EP, SRC, blocks: rb, fps, quality: flags[qi + 1], gpu: flags.includes("--gpu"), workers: renderWorkers(args["remote-workers"] ?? args.workers),
       hf: HF_RENDER, nframes, dlDir: CACHE,
       store: (b, file) => { fs.renameSync(file, fileOf(b.hash)); writeSig(b.hash, b.sig); },
     });

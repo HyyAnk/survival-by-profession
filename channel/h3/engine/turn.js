@@ -13,13 +13,13 @@
 // z_shamble …) — the clips end in the dead stance and go on into z_idle by themselves.
 import * as THREE from "../vendor/three.module.js";
 import { trackEvents } from "./motion-track.js";
-import { RIG3_VARIANTS, richFace } from "./rig3.js";
+import { RIG3_VARIANTS } from "./rig3.js";
 import { rigAssetMeshes } from "./assets.js";
 
 const V = RIG3_VARIANTS.d;
 const DEAD_FLESH = new THREE.Color(0x9cab8e); // (the dead's head colour under its blotch texture)
 const DEAD_INK = new THREE.Color(V.zInk);
-const DEAD_EXPR = new Set(["dead_snarl", "bite_open", "bite", "bite_snap", "dead_closed"]);
+const DEAD_EXPR = new Set(["dead_idle", "dead_chase", "dead_alert", "dead_blind", "dead_snarl", "bite_open", "bite", "bite_snap", "dead_closed"]);
 const NECK_DEAD = 0.38;
 const smooth = (x) => {
   const k = Math.max(0, Math.min(1, x));
@@ -108,14 +108,22 @@ diffuseColor.rgb = mix(diffuseColor.rgb, turnTo, uTurnK);`
         if (!fm) continue;
         if (gone) {
           const want = DEAD_EXPR.has(T.fig.exprNow) ? T.fig.exprNow : "dead_snarl";
-          const f = richFace(want, true);
+          const f = T.fig.turnFace(want);
           if (fm.map !== f.map) {
             fm.map = f.map;
             if (f.glow) fm.emissiveMap = f.glow;
             fm.needsUpdate = true;
           }
           fm.emissive.setHex(0xffffff);
-        } else if (fm.emissive.getHex() !== T.emissive0) fm.emissive.setHex(T.emissive0);
+        } else {
+          const f = T.fig.turnFace(null, k > 0.16);
+          fm.map = f.map;
+          if (fm.emissiveMap) {
+            fm.emissiveMap = null;
+            fm.needsUpdate = true;
+          }
+          fm.emissive.setHex(T.emissive0);
+        }
       }
     },
   };

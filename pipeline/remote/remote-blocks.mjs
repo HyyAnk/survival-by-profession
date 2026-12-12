@@ -4,6 +4,7 @@
 // owner's Remote Desktop session (session 0 = SSH hangs with many Chrome workers), and pulls every finished block back while
 // the next one renders. Each block is checked (frame count) and stored in the cache exactly like a local one; joining, sound
 // and checks stay in render-chunks.mjs at home.
+import { renderWorkers } from "../lib/render-workers.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -50,7 +51,8 @@ function projectFiles(SRC) {
  * blocks: [{ i, name, hash, f0, f1, sig }] whose compositions `name` already exist in SRC.
  * store(b, file) moves a checked block file into the cache. Returns when every block is stored; throws on a failure.
  */
-export async function renderBlocksRemote({ EP, SRC, blocks, fps, quality, gpu, workers = 8, hf, nframes, store, dlDir }) {
+export async function renderBlocksRemote({ EP, SRC, blocks, fps, quality, gpu, workers: requestedWorkers, hf, nframes, store, dlDir }) {
+  const workers = renderWorkers(requestedWorkers);
   const c = conf();
   const t0 = Date.now();
   const who = ssh(c, "(query user 2>&1) -join [char]10; '##ok'"); // query user exits 1 even when it lists sessions

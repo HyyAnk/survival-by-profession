@@ -1,9 +1,10 @@
 ﻿# Remote render bench (Survival by Profession). Run on the rented PC: double-click RUN_ME.bat (or
-#   powershell -ExecutionPolicy Bypass -File bench.ps1 [-Workers 4,6,8])
+#   powershell -ExecutionPolicy Bypass -File bench.ps1 [-Workers 1,2,4])
 # Installs portable Node + ffmpeg into .\tools if missing (nothing system-wide), renders the same ~90 s block with
 # several worker counts, samples CPU / GPU / RAM while it runs, compares each result with the home PC render
 # (ref.mp4: SSIM / PSNR + stream settings) and writes report.txt. Send report.txt back.
-param([int[]]$Workers = @(4, 6, 8), [switch]$NoRender)
+param([int[]]$Workers = @(1, 2, 4), [switch]$NoRender)
+$Workers = @($Workers | ForEach-Object { [Math]::Max(1, [Math]::Min(4, $_)) } | Select-Object -Unique)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12

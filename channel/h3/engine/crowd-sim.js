@@ -1,3 +1,6 @@
+import { bearingAt, zombieManner } from "./zombie-acting.js";
+import { variantIndex } from "./crowd-identity.js";
+import { STREET_CUTS, zombieLook, ZOMBIE_SHIRTS } from "./zombie-looks.js";
 import { BLAST_TYPES } from "./blast-types.js";
 import * as THREE from "../vendor/three.module.js";
 import { makeRng } from "./materials.js";
@@ -386,7 +389,7 @@ function generateMembers(crowd, idxOffset, solids, rnd) {
   const isLiving = crowd.kind === "living" || crowd.living === true || crowd.zombie === false;
   const defaultShirts = isLiving
     ? ["#4b5c6e", "#7d4640", "#5a684e", "#6d6558", "#3a4659", "#8c7258", "#585366"]
-    : ["#5e676d", "#4f5d70", "#725056", "#5f6b52", "#686258", "#47525e"];
+    : ZOMBIE_SHIRTS;
   const defaultTrousers = isLiving
     ? ["#272d38", "#2d323a", "#38332e", "#20242b", "#3d4859"]
     : ["#2d3548", "#2f3238", "#3a3530", "#262b30"];
@@ -422,6 +425,7 @@ function generateMembers(crowd, idxOffset, solids, rnd) {
       speed: baseSpeed * (isLiving ? 0.88 + spreadU * 0.22 : 0.8 + spreadU * 0.32),
       // how quick this body reacts (0 = at once, 1 = slow) and how hard it runs in a panic (jog 200 % .. near sprint 252 %)
       react: seedHash(seed, 1),
+      manner: isLiving ? null : zombieManner(seedHash(seed, 4)),
       explicitSpeed: ov.speed != null || crowd.speed != null,
       panicK: 0.8 + 0.2 * seedHash(seed, 2),
       strideK: 0.94 + 0.12 * seedHash(seed, 3),
@@ -941,7 +945,9 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
             const sh = ca.shirt || ca.hoodie || ca.coat || ca.jacket || ca.overalls || ca.suit || ca.dress;
             if (sh) pick.shirt = sh;
             if (ca.trousers) pick.trousers = ca.trousers;
-            if (ca.height) pick.height = ca.height;
+            // The authored actor already exists in the director. Use its exact mesh before promotion too.
+            pick.actorLook = { ...ca };
+            pick.height = ca.height ?? 1;
           }
           handoffMembers.push(pick);
         }
@@ -1063,11 +1069,11 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
   };
   /** a dead body within 3 m that is already after something stirs this one too */
   const nearStirred = (i, t) => {
-    let hit = false;
+    let hit = null;
     forNear(i, (j) => {
       if (hit || members[j].living) return;
       const sj = st[j];
-      if (sj.stirAt != null && t >= sj.stirAt && Math.hypot(snapX[j] - snapX[i], snapZ[j] - snapZ[i]) <= 3) hit = true;
+      if (sj.stirAt != null && t >= sj.stirAt && Math.hypot(snapX[j] - snapX[i], snapZ[j] - snapZ[i]) <= 3) hit = [snapX[j], snapZ[j]];
     });
     return hit;
   };
@@ -1752,17 +1758,23 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
           // blast within 25 m, a stirred one within 3 m) it shambles toward the sound; when it notices it still drifts
           // for its reaction time (0.2–1.5 s: further / out of sight = later), then lurches into the chase
           if (s.stirAt == null) {
-            let cue = distRaw <= noticeOf(m.crowdSpec);
-            if (!cue) for (const c of cuesNow) if (Math.hypot(c[0] - s.x, c[1] - s.z) <= 25) { cue = true; break; }
+            let cue = distRaw <= noticeOf(m.crowdSpec) ? rawPt : null;
+            if (!cue) for (const c of cuesNow) if (Math.hypot(c[0] - s.x, c[1] - s.z) <= 25) { cue = c; break; }
             if (!cue) cue = nearStirred(i, t);
             if (cue) {
               const los = !wallSolids.length || !segmentHitsSolid(s.x, s.z, rawPt[0], rawPt[1], wallSolids, 0.05);
               s.stirAt = t + clamp(0.2 + 0.85 * clamp(distRaw / 16, 0, 1) + (los ? 0 : 0.35) + (m.react - 0.5) * 0.5, 0.2, 1.5);
+              s.stirCue = { start: t, end: s.stirAt, yaw: Math.atan2(cue[0] - s.x, cue[1] - s.z) };
             }
           }
           if (s.stirAt == null || t < s.stirAt) {
             const noticed = s.stirAt != null;
             stepSpeed = speedForPace(noticed ? "z_wander" : "z_shamble", m.height, false) * (0.85 + 0.3 * m.react);
+            // A brief hold before noticing a distant target. Preserve explicit speeds and timed routes.
+            if (!noticed && !m.explicitSpeed && !m.promoteActor && !m.crowdSpec.targets && !m.crowdSpec.flow) {
+              if (m.manner === 2 && t - m.t0 < 1.2 + m.react * 1.8) stepSpeed = 0;
+              if (m.manner === 4) stepSpeed *= 0.78;
+            }
             K = KIN.deadSlow;
             s.state = CS_SHAMBLE;
           } else s.state = CS_CHASE;
@@ -2251,6 +2263,7 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       charAmt,
       emberAmt,
       alive: killAge < 0,
+      attention: bearingAt(s.stirCue, t, yaw),
       visible,
     };
   }
@@ -2264,6 +2277,9 @@ export function compileCrowds({ sceneSpec, world, actorPosFn = null, rootOf = nu
       crowdId: m.crowdId,
       memberIdx: m.idx,
       localIdx: m.localIdx,
+      look: m.actorLook ? { ...m.actorLook } : m.living ? null : {
+        ...zombieLook(variantIndex(m, STREET_CUTS), m.shirt), trousers: m.trousers, shoes: "#3d3129", height: m.height,
+      },
       at: m.promoteAt,
       x: ev.x,
       y: ev.y,

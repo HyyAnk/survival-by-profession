@@ -1,5 +1,8 @@
 # H3 3D Production Engine Architecture
 
+**Film look (2026-12-12)** — [production defaults, controls, continuity and verification](h3-film-upgrade.md).
+Stages with a standard production lighting preset use Film on rebuild. Explicit `look.mode` wins.
+
 H3 is a **pure-JSON, 3D real-time WebGL + HyperFrames** production pipeline completely isolated from H2 (`channel/h2/`, `pipeline/h2/`, `pipeline/build.mjs`, `pipeline/run.mjs` remain untouched).
 
 ## Strict Isolation & Layout

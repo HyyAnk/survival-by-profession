@@ -343,7 +343,24 @@ function areaNormals(pos, index, count) {
   }
   return n;
 }
-function addBendFolds(g, D, skirt = null) {
+// A rounded lip and a softer hollow, sampled in metres in the A-pose. Unlike a repeating
+// wave this leaves broad flat areas where the fabric is stretched rather than gathered.
+function gather(d, width) {
+  return smooth(width, 0, Math.abs(d)) - 0.42 * smooth(width * 1.3, 0, Math.abs(d + width));
+}
+
+// Pull the near seam up with the arm. The tension line crosses the chest and fades before
+// the opposite flank. Keep the hem and the rigid yoke attached to their original weights.
+function shoulderDrape(side, x, y, z) {
+  const across = side * x;
+  const weight = smooth(-0.11, 0.09, across) * smooth(0.20, 0.12, across)
+    * smooth(0.86, 1.08, y) * smooth(1.36, 1.22, y);
+  const line = y - 1.11 - 0.72 * across - 1.8 * across * across;
+  const fold = gather(line, 0.037) + 0.5 * gather(line - 0.084 + 0.24 * across, 0.03);
+  return [0.006 * weight * smooth(0.01, 0.065, Math.abs(z)) * fold, -0.009 * weight];
+}
+
+function addBendFolds(g, D, skirt = null, cinematic = false) {
   if (!g.index || !g.attributes.normal) return g;
   const P = new Float32Array(g.attributes.position.count * 3);
   const N = new Float32Array(P.length);
@@ -395,42 +412,51 @@ function addBendFolds(g, D, skirt = null) {
       } else if (limb === "shoulder") {
         // arm raised: the cloth on top of the shoulder rides up into ridges across it
         const along = D.armAlong(side, x, y) - 0.035;
-        if (Math.abs(along) > 0.1) continue;
+        if (cinematic && y > 0.86 && y < 1.36 && Math.abs(x) < 0.2) [h, sag] = shoulderDrape(side, x, y, z);
+        if (Math.abs(along) > 0.1 && !sag) continue;
         const up = side * D.armPerp(side, x, y);
         const r = Math.hypot(D.armPerp(side, x, y), z);
         const w = smooth(0.095, 0.03, Math.abs(along)) * smooth(0.15, 0.75, up / Math.max(r, 1e-4)) * smooth(0.115, 0.085, r);
-        h = 0.0045 * w * Math.cos((Math.PI * 2 * along) / 0.036);
+        h += cinematic ? 0.006 * w * gather(along + 0.32 * z, 0.032) : 0.0045 * w * Math.cos((Math.PI * 2 * along) / 0.036);
       } else if (limb === "hip") {
         // thigh forward: ridges across the fold of the hip, in front
         const along = D.legAlong(side, x, y) - 0.05;
         if (Math.abs(along) > 0.12) continue;
         const r = Math.hypot((x - side * HIP_X) * cH + (y - PELVIS_Y) * side * sH, z);
         const w = smooth(0.11, 0.03, Math.abs(along)) * smooth(-0.1, 0.6, z / Math.max(r, 1e-4)) * smooth(0.12, 0.09, r) * free;
-        h = 0.0065 * w * Math.cos((Math.PI * 2 * (along + 0.25 * side * (x - side * HIP_X))) / 0.042);
+        const line = along + 0.25 * side * (x - side * HIP_X);
+        h = cinematic ? 0.007 * w * gather(line, 0.04) : 0.0065 * w * Math.cos((Math.PI * 2 * line) / 0.042);
       } else if (limb === "waist") {
         // bending forward: a few soft rolls across the belly
         const dy = y - 1.0;
         if (Math.abs(dy) > 0.11 || z <= 0 || Math.abs(x) > 0.16) continue;
         const w = smooth(0.1, 0.03, Math.abs(dy)) * smooth(0.35, 0.8, z / Math.max(Math.hypot(x, z), 1e-4)) * smooth(0.16, 0.11, Math.abs(x));
-        h = 0.006 * w * Math.cos((Math.PI * 2 * dy) / 0.045);
+        if (cinematic) {
+          const line = dy + 0.016 - 1.7 * x * x;
+          h = 0.007 * w * (gather(line, 0.036) + 0.68 * gather(line - 0.059 + 0.18 * x, 0.03));
+          sag = 0.006 * w;
+        } else h = 0.006 * w * Math.cos((Math.PI * 2 * dy) / 0.045);
       } else if (limb === "arm") {
         const along = D.armAlong(side, x, y) - L1_ARM;
         if (Math.abs(along) > 0.09) continue;
         const r = Math.hypot(D.armPerp(side, x, y), z);
         const w = smooth(0.088, 0.02, Math.abs(along)) * smooth(-0.15, 0.65, z / Math.max(r, 1e-4)) * smooth(0.098, 0.078, r);
-        h = 0.0065 * w * Math.cos((Math.PI * 2 * along) / 0.042);
+        h = cinematic ? 0.007 * w * gather(along + 0.35 * side * D.armPerp(side, x, y), 0.033)
+          : 0.0065 * w * Math.cos((Math.PI * 2 * along) / 0.042);
       } else {
         const along = D.legAlong(side, x, y) - D.legLen;
         if (Math.abs(along) > 0.11) continue;
         const r = Math.hypot((x - side * HIP_X) * cH + (y - PELVIS_Y) * side * sH, z);
         const w = smooth(0.105, 0.03, Math.abs(along)) * smooth(-0.15, 0.65, -z / Math.max(r, 1e-4)) * smooth(0.092, 0.074, r) * free;
-        h = 0.0045 * w * Math.cos((Math.PI * 2 * along) / 0.055);
+        h = cinematic ? 0.006 * w * gather(along - 0.25 * (side * x - HIP_X), 0.04)
+          : 0.0045 * w * Math.cos((Math.PI * 2 * along) / 0.055);
       }
-      if (Math.abs(h) < 2e-5 && sag < 2e-5) continue;
+      if (Math.abs(h) < 2e-5 && Math.abs(sag) < 2e-5) continue;
       hit = true;
       for (let c = 0; c < 3; c++) {
         // (the skirt's pleats push sideways only: on the underside of its rolled hem the normal points down)
-        d[p * 3 + c] = limb === "kick" ? (c === 1 ? -sag : N[p * 3 + c] * h) : N[p * 3 + c] * h;
+        const offset = N[p * 3 + c] * h;
+        d[p * 3 + c] = c === 1 ? (limb === "kick" ? -sag : offset - sag) : offset;
         moved[p * 3 + c] += d[p * 3 + c];
       }
     }
@@ -472,10 +498,13 @@ export function skinGeometry(vk, V, kind, ragged = false, cover = null, opts = n
   // thighs and the coat gets a stand collar. Too fine for the run-time grid, so only the fine export asks for it.
   const bareHood = !!(opts && opts.hood === false);
   const sculpt = !!(opts && opts.sculpt);
+  const cinematic = opts?.cinematic === true && !sculpt && kind !== "body";
   // opts.under "robe" | "dress": trousers worn under that long skirt — only what shows below its hem is made
   const under = (opts && opts.under) || null;
   const H = (opts && opts.h) || 0.0125;
-  const key = `${vk}_${kind}_${ragged ? 1 : 0}_${cover ? `${cover.top || ""}+${cover.legs ? "legs" : ""}${cover.skirt ? "+skirt" : ""}` : ""}${bareHood ? "_nohood" : ""}${sculpt ? "_sculpt" : ""}${under ? `_under${under}` : ""}${H !== 0.0125 ? `_h${H}` : ""}`;
+  const fitted = cinematic && ragged && Number.isInteger(opts.tear) && opts.tear >= 0 && opts.tear < 6;
+  const tear = fitted ? opts.tear : 0;
+  const key = `${vk}_${kind}_${ragged ? 1 : 0}_${fitted ? tear : "base"}_${cover ? `${cover.top || ""}+${cover.legs ? "legs" : ""}${cover.skirt ? "+skirt" : ""}` : ""}${bareHood ? "_nohood" : ""}${sculpt ? "_sculpt" : ""}${under ? `_under${under}` : ""}${H !== 0.0125 ? `_h${H}` : ""}${cinematic ? "_film" : ""}`;
   if (CACHE.has(key)) return CACHE.get(key);
   if (!DEFS.has(vk)) DEFS.set(vk, bodyDef(V));
   const D = DEFS.get(vk);
@@ -513,9 +542,11 @@ export function skinGeometry(vk, V, kind, ragged = false, cover = null, opts = n
   // torn edges: saw teeth of uneven depth around the body / limb (0..1), only on the dead's clothes
   const teeth = (ang, n, seed) => {
     if (!ragged) return 0;
+    seed += tear * 1.618;
     const u = (ang / (Math.PI * 2) + 0.5) * n + seed;
     const i = Math.floor(u);
-    return (0.25 + 0.75 * hash(i * 3.7 + seed)) * (1 - Math.abs(2 * (u - i) - 1));
+    const depth = [1, 0.48, 0.66, 0.9, 0.38, 0.73][tear];
+    return depth * (0.25 + 0.75 * hash(i * 3.7 + seed)) * (1 - Math.abs(2 * (u - i) - 1));
   };
   // the dead's hoodie: the left sleeve torn off below the elbow, the right one in rags above the wrist
   const tornSleeve = (side, x, y, z) => (side > 0 ? L1_ARM + 0.07 : L1_ARM + L2_ARM - 0.1) - (side > 0 ? 0.08 : 0.07) * teeth(Math.atan2(z, D.armPerp(side, x, y)), side > 0 ? 5 : 6, side > 0 ? 3.3 : 1.9);
@@ -568,7 +599,7 @@ export function skinGeometry(vk, V, kind, ragged = false, cover = null, opts = n
     const coatLike = kind !== "hoodie";
     // the robe is always one tube around both legs; coat and jacket only as sculpt bases (at run time their
     // field-made fallback keeps the old tongue between the legs)
-    const wrap = kind === "robe" || kind === "dress" || (sculpt && coatLike);
+    const wrap = kind === "robe" || kind === "dress" || (sculpt && coatLike) || fitted;
     const short = kind === "dress"; // short sleeves, no collar
     const tanH = Math.tan(APOSE.hipZ);
     sdf = (x, y, z) => {
@@ -608,8 +639,8 @@ export function skinGeometry(vk, V, kind, ragged = false, cover = null, opts = n
     lo = [-0.74, hem - 0.14, -0.22];
   } else if (kind === "tee" || kind === "shirtlong") {
     const off = 0.02;
-    // sleeves to the wrist (the dead's torn shirt is the torn tee either way)
-    const long = kind === "shirtlong" && !ragged;
+    // Long sleeves retain the wrist seal. Only the hem is torn.
+    const long = kind === "shirtlong";
     const cuff = L1_ARM + L2_ARM - 0.02;
     sdf = (x, y, z) => {
       // the dead: left sleeve torn off at the shoulder, right sleeve and hem uneven
@@ -617,7 +648,8 @@ export function skinGeometry(vk, V, kind, ragged = false, cover = null, opts = n
       const sr = long ? sleeve(-1, x, y, z, cuff, false) : sleeve(-1, x, y, z, ragged ? 0.12 + 0.07 * teeth(Math.atan2(z, D.armPerp(-1, x, y)), 6, 2.2) : 0.15, true);
       // below the hips the shirt hangs as a tube (without it the hem would wrap under the body like a leotard)
       const t = smin(trunk(x, y, z), skirt(x, y, z), 0.05);
-      const s = smin(t, Math.min(sl, sr), 0.06) - off;
+      const draped = fitted ? smin(t, skirtTube(x, y, z), 0.055) : t;
+      const s = smin(draped, Math.min(sl, sr), 0.06) - off;
       const g = edge(s, HEM.tee - 0.12 * teeth(Math.atan2(x, z), 9, 1.3) - y);
       if (!sculpt) return g;
       let m = mouth(g, s, y - (HEM.tee + 0.024));
@@ -671,7 +703,7 @@ export function skinGeometry(vk, V, kind, ragged = false, cover = null, opts = n
   }
 
   const geo = surfaceNets(sdf, lo, hi, H, D.weights, ragged && kind !== "body" ? stainFn : null);
-  if (kind !== "body" && kind !== "vest" && !sculpt) addBendFolds(geo, D);
+  if (cinematic || (kind !== "body" && kind !== "vest" && !sculpt)) addBendFolds(geo, D, null, cinematic);
   CACHE.set(key, geo);
   return geo;
 }
@@ -685,8 +717,8 @@ export function skinGeometry(vk, V, kind, ragged = false, cover = null, opts = n
  */
 const SKINNED_ASSETS = new Map();
 const BEND_GARMENTS = new Set(["hoodie", "tee", "shirtlong", "coat", "jacket", "suit", "robe", "dress", "coverall", "trousers"]);
-export function skinAssetGeometry(vk, V, name, source) {
-  const key = `${vk}_${name}`;
+export function skinAssetGeometry(vk, V, name, source, cinematic = false) {
+  const key = `${vk}_${name}${cinematic && BEND_GARMENTS.has(name) ? "_film" : ""}`;
   if (SKINNED_ASSETS.has(key)) return SKINNED_ASSETS.get(key);
   if (!DEFS.has(vk)) DEFS.set(vk, bodyDef(V));
   const D = DEFS.get(vk);
@@ -748,7 +780,7 @@ export function skinAssetGeometry(vk, V, name, source) {
   }
   g.setAttribute("skinIndex", new THREE.BufferAttribute(si, 4));
   g.setAttribute("skinWeight", new THREE.BufferAttribute(sw, 4));
-  if (BEND_GARMENTS.has(name)) addBendFolds(g, D, skirt);
+  if (BEND_GARMENTS.has(name)) addBendFolds(g, D, skirt, cinematic);
   if (rigid) g.deleteAttribute("_rigid");
   if (skirt) g.deleteAttribute("_skirt");
   SKINNED_ASSETS.set(key, g);

@@ -1,5 +1,7 @@
 import * as THREE from "../vendor/three.module.js";
 import { applyPoseState } from "./rig.js";
+import { STREET_CUTS, zombieLook } from "./zombie-looks.js";
+import { fitCrowdExtremities } from "./crowd-rigid.js";
 import { createFigure3 } from "./rig3.js";
 import { crowdPatchVertex, crowdInstRegister } from "./crowd-registry.js";
 import { createInstancedContactShadow } from "./contact-shadow.js";
@@ -40,8 +42,14 @@ export const CROWD_VARIANTS = {
     { jacket: MARK_SHIRT, trousers: MARK_TROUSER, shoes: "#3d3129", hair: "crop", hairColor: "#3a2a20" },
   ],
 };
+export const FILM_VARIANTS = {
+  living: CROWD_VARIANTS.living,
+  dead: Array.from({ length: STREET_CUTS }, (_, i) => ({
+    ...zombieLook(i, MARK_SHIRT), trousers: MARK_TROUSER, shoes: "#3d3129",
+  })),
+};
 export const CROWD_EXPRS = {
-  dead: ["dead_snarl", "bite_open", "dead_closed"],
+  dead: ["dead_snarl", "bite_open", "dead_closed", "dead_idle", "dead_alert", "dead_chase"],
   living: ["focused", "grim", "panic", "shout", "dead_closed"],
 };
 
@@ -132,7 +140,7 @@ const hexOf = (c) => (c && c.isColor ? c.getHex() : -1);
  * @param {number} o.max                most members of this kind drawn at once
  * @param {object} o.shared             createFigure3's shared { toonGrad, inkMat, scorchShieldTex }
  */
-export function createInstancedCrowd({ scene, kind, max, shared }) {
+export function createInstancedCrowd({ scene, kind, max: total, shared, variantsByKind = CROWD_VARIANTS, capacities }) {
   const zombie = kind === "dead";
   const exprs = CROWD_EXPRS[kind];
   const markS = new THREE.Color(MARK_SHIRT), markT = new THREE.Color(MARK_TROUSER);
@@ -146,8 +154,12 @@ export function createInstancedCrowd({ scene, kind, max, shared }) {
     return null;
   };
 
-  const variants = CROWD_VARIANTS[kind].map((look, vi) => {
-    const fig = createFigure3({ ...look, zombie, height: 1, rig: "d", expr: exprs[0], seed: vi * 7 + 3 }, shared);
+  const variants = variantsByKind[kind].map((look, vi) => {
+    // Allocate one bone row per possible owner, never a full crowd for every cut.
+    const max = capacities?.[vi] ?? total;
+    if (!max) return null;
+    const fig = createFigure3({ ...look, zombie, crowdMesh: zombie && shared.cinematic, height: 1, rig: "d", expr: exprs[0], seed: vi * 7 + 3 }, shared);
+    if (zombie && shared.cinematic) fitCrowdExtremities(fig);
     const root = fig.root;
     root.updateMatrixWorld(true);
     const baseScale = root.scale.x || 1;
@@ -258,11 +270,12 @@ export function createInstancedCrowd({ scene, kind, max, shared }) {
       fig.setExpr(exprs[0]);
     }
 
-    return { fig, root, baseScale, nB, data, tex, skels, rigid, body, tintS, tintT, tintScale, meshes, faces, n: 0 };
+    return { fig, root, baseScale, nB, data, tex, max, skels, rigid, body, tintS, tintT, tintScale, meshes, faces, n: 0 };
   });
 
   // the members' contact shadows: the same look as a full figure's (contact-shadow.js), one instanced quad each
-  const contact = createInstancedContactShadow(scene, max);
+  const active = variants.filter(Boolean);
+  const contact = createInstancedContactShadow(scene, total);
   const _inv = new THREE.Matrix4(), _a = new THREE.Matrix4(), _k = new THREE.Matrix4(), _bm = new THREE.Matrix4();
   const _c = new THREE.Color();
   const POSE = {
@@ -276,7 +289,7 @@ export function createInstancedCrowd({ scene, kind, max, shared }) {
     baseScale: (vi) => variants[vi].baseScale,
     begin() {
       contact.begin();
-      for (const V of variants) { V.n = 0; for (const f of V.faces) f.n = 0; }
+      for (const V of active) { V.n = 0; for (const f of V.faces) f.n = 0; }
     },
     /**
      * @param vi        variant index
@@ -291,12 +304,13 @@ export function createInstancedCrowd({ scene, kind, max, shared }) {
      */
     add(vi, rootM, pose, expr, shirt, trousers, charAmt = 0, emberAmt = 0) {
       const V = variants[vi];
-      if (V.n >= max) return false;
+      if (!V || V.n >= V.max) return false;
       const j = V.n++;
       POSE.pelvisPos[1] = pose.pelvisY;
       POSE.pelvisRot = pose.pelvisRot; POSE.lowSpineRot = pose.spineRot; POSE.upChestRot = pose.upChestRot; POSE.headRot = pose.headRot;
       POSE.shL = pose.shL; POSE.elL = pose.elL; POSE.shR = pose.shR; POSE.elR = pose.elR;
       POSE.hipL = pose.hipL; POSE.kneeL = pose.kneeL; POSE.hipR = pose.hipR; POSE.kneeR = pose.kneeR;
+      POSE.ankleL = pose.ankleL ?? 0; POSE.ankleR = pose.ankleR ?? 0;
       applyPoseState(V.fig, POSE);
       V.root.updateMatrixWorld(true);
       _inv.copy(V.root.matrixWorld).invert();
@@ -337,18 +351,19 @@ export function createInstancedCrowd({ scene, kind, max, shared }) {
     },
     end() {
       contact.end();
-      for (const V of variants) {
+      for (const V of active) {
         for (const im of V.meshes) {
           const face = V.faces.find((f) => f.im === im);
           im.count = face ? face.n : V.n;
           im.visible = im.count > 0;
         }
+        if (!V.n) continue;
         for (const a of [V.body.mat, V.body.row, V.body.char, V.tintS, V.tintT]) a.needsUpdate = true;
-        for (const f of V.faces) for (const a of [f.inst.mat, f.inst.row, f.inst.char]) a.needsUpdate = true;
+        for (const f of V.faces) if (f.n) for (const a of [f.inst.mat, f.inst.row, f.inst.char]) a.needsUpdate = true;
         if (V.n) V.tex.needsUpdate = true;
       }
     },
-    meshes: () => variants.flatMap((V) => V.meshes),
+    meshes: () => active.flatMap((V) => V.meshes),
     contactMesh: contact.mesh,
   };
 }

@@ -11,10 +11,15 @@ import {
   solveArmIK,
   lookHeadAt,
 } from "./rig.js";
+import { finishPortraits } from "./portrait-detail.js";
+import { compileActing, actingAt } from "./dialogue-acting.js";
+import { createLife } from "./character-life.js";
+import { expressionAt } from "./face-performance.js";
 import { createFigure3 } from "./rig3.js";
 import { setContactStrength, contactStrengthFor } from "./contact-shadow.js";
 import { compileSpeech, applySpeech } from "./speech.js";
 import { createCineComposer } from "./cine.js";
+import { balanceFilmLights, resolveFilmLook } from "./film-look.js";
 import { createHeroHighlight } from "./hero.js";
 import { preloadRigAssets, rigAssetsFor } from "./assets.js";
 import { createPrefabContext, buildWorldPrefabs } from "./prefabs.js";
@@ -247,6 +252,7 @@ function inWindows(windows, t) {
  * Zero per-episode JavaScript required.
  */
 export async function createDirector({ world, cast, scene: sceneSpec, canvas, textureBase = "./assets/textures" }) {
+  const film = resolveFilmLook(world);
   const renderer = createH3Renderer(canvas);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(world.background ?? "#1c2a2e");
@@ -280,14 +286,15 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     itemsApi = await import("./items.js");
     itemKit = await itemsApi.loadItemKit(new URL("../../atlas/kit/", import.meta.url).href);
   }
-  const prefabCtx = createPrefabContext(scene, textures, toonGrad, colliders, excludeFromOutline);
+  const prefabCtx = createPrefabContext(scene, textures, toonGrad, colliders, excludeFromOutline, film);
   prefabCtx.wallCap = world.wallCap ?? null; // opt-in: ink caps on full-height walls (prefabs.js wall_box)
   prefabCtx.itemsApi = itemsApi;
   prefabCtx.itemKit = itemKit;
   const { built: prefabInstances, byId: prefabsById } = buildWorldPrefabs(prefabCtx, world.prefabs || []);
   // world.sky (sky.js, opt-in) makes the sun / moon and the sky light: world.lights then keeps only its lamps
   const skyLights = world.sky && world.sky.lights !== false;
-  const flickerLights = buildLights(scene, (world.lights || []).filter((l) => !skyLights || (l.type !== "hemisphere" && l.type !== "directional")), prefabsById);
+  const lightSpecs = balanceFilmLights(world.lights || [], film);
+  const flickerLights = buildLights(scene, lightSpecs.filter((l) => !skyLights || (l.type !== "hemisphere" && l.type !== "directional")), prefabsById);
 
   // World Atlas city (W7, docs/world-loader.md, opt-in): world.city = { layout, data, origin: [x, z], fog: { near, far },
   // sky, lodDist, signs } — the layout's point `origin` sits at the scene origin. Its buildings become oriented colliders.
@@ -366,12 +373,14 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   // rig v3 variant D wears sculpted accessories (GLB): load them before the first figure is built
   if (castEntries.length) await preloadRigAssets(rigAssetsFor(castEntries, sceneSpec));   // every figure is D
   const figures = new Map();
+  const lives = new Map();
   for (const [id, cfg] of castEntries) {
     // every figure is rig3 D (owner 2026-12-10: rig v2 and the look-test variants A / B / C were removed; `rig` is ignored)
-    const figShared = { toonGrad, inkMat, scorchShieldTex };
+    const figShared = { actorId: id, toonGrad, inkMat, scorchShieldTex, cinematic: !!film };
     const fig = createFigure3({ ...cfg, rig: "d" }, figShared);
     scene.add(fig.root);
     figures.set(id, fig);
+    if (film && !fig.isZombie) lives.set(id, createLife(fig, id));
     // the contact shadow tilts with the city ground under a figure that stands on it (contact-shadow.js)
     const gMode = groundModeOf(sceneSpec.actors?.[id] || {});
     if (gMode && fig.shadow) fig.shadow.userData.groundAt = (x, z) => groundYAt(gMode, x, z);
@@ -467,6 +476,8 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   for (const tr of motionTracks.values()) tr.unholsterAt = firstEvent(tr, "unholster");
   // dialogue (scene.speech, speech.js, owner 2026-12-10): mouths from the voice + the speaker turns to the listener
   const speech = compileSpeech(sceneSpec, new Set(figures.keys()));
+  const acting = compileActing(film ? sceneSpec.speech : []);
+  const onScreen = id => figures.get(id)?.root.visible;
   const speechBusy = (id, t) => (sceneSpec.lookAt || []).some((lk) => lk.actor === id && t >= lk.t0 && t < lk.t1)
     || (motionTracks.get(id)?.look || []).some((l) => t >= (l.t0 ?? 0) - 0.3 && t < (l.t1 ?? Infinity) + 0.3);
   // vehicles (scene.vehicles, motion-vehicle.js): simple moving things that can hit — a scene without any builds nothing
@@ -545,14 +556,14 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       return seg?.pos ? { x: seg.pos[0], z: seg.pos[1] } : null;
     };
     crowdSim = compileCrowds({ sceneSpec, world, actorPosFn: actorPosAt, rootOf: actorPosAt, cast });
-    if (crowdSim) crowdRenderer = await createCrowdRenderer({ scene, crowdSim, cast, toonGrad, inkMat, scorchShieldTex });
+    if (crowdSim) crowdRenderer = await createCrowdRenderer({ scene, crowdSim, cast, toonGrad, inkMat, scorchShieldTex, cinematic: !!film });
   }
   // scene.fx (fx-scene.js, opt-in, docs/h3-fx-roadmap.md): fire, smoke, explosions + aftermath, burning bodies — absent = nothing built
   const fxScene = createFxScene({ scene, figures, tracks: motionTracks, severs, noInk: excludeFromOutline, sceneSpec, prefabs: prefabsById, prefabCtx, world, vehicles, crowdSim });
-  // world.look.mode "cine" = the opt-in cinematic composer (cine.js); absent = the default toon + ink outline look
+  // Film keeps the ink and shared depth pass. Explicit "cine" retains its separate composer.
   const composer = world.look?.mode === "cine"
     ? createCineComposer(renderer, scene, camera, world.look)
-    : createOutlineComposer(renderer, scene, camera, { excludeFromOutline, inkStrength: world.outline ?? 1 });
+    : createOutlineComposer(renderer, scene, camera, { excludeFromOutline, inkStrength: world.outline ?? 1, film });
   if (fxScene && composer.addFxPass) composer.addFxPass(fxScene.overlayPass());   // particles after the AO (fx-scene.js)
   // world.hero = the opt-in hero highlight (hero.js): one figure reads first among the extras and the dead
   const heroFig = world.hero ? figures.get(world.hero.actor || "you") : null;
@@ -839,7 +850,14 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     }
     // (frozen, freeze.js: no blink from the frost to the thaw)
     const iced = track.freeze && t > track.freeze.t0 && !(t > (track.freeze.thaw ?? Infinity));
-    if (res.expr) fig.setExpr(!fig.isZombie && !iced && BLINKABLE.has(res.expr) && evalEyeBlink(t, track.seed) ? "blink" : res.expr);
+    if (res.expr) {
+      let expr = res.expr;
+      if (film && expr === "dead_snarl" && (res.clip === "z_idle" || res.clip === "z_shamble")) expr = "dead_idle";
+      if (film && expr === "bite_open" && res.clip === "z_chase" && !res.biting) expr = "dead_chase";
+      const blink = !fig.isZombie && !iced && BLINKABLE.has(expr) && evalEyeBlink(t, track.seed);
+      if (film && !fig.isZombie) fig.setExpr(expr, {});
+      else fig.setExpr(blink ? "blink" : expr);
+    }
     evalActorExpression(fig, spec, t); // an explicit exprTracks entry still wins
     _posSnapshot.set(id, { x: res.root.x, y: 0, z: res.root.z });
   }
@@ -879,10 +897,14 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
 
   function evalActorExpression(fig, actorSpec, t) {
     const exprTracks = actorSpec.exprTracks || [];
-    for (const et of exprTracks) {
+    for (const [index, et] of exprTracks.entries()) {
       if (t >= et.t0 && t < et.t1) {
         if (et.kind === "chomp") {
           fig.setExpr(evalZombieChomp(t, et.speed ?? 7.5, et.seed ?? 0));
+          return;
+        }
+        if (film && !fig.isZombie && et.kind !== "kill_fade") {
+          fig.setExpr(et.expr || "calm", expressionAt(et, exprTracks[index-1], t));
           return;
         }
         if (et.kind === "blink_or") {
@@ -902,6 +924,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
 
   function evaluateAllActors(t) {
     const actorSpecs = sceneSpec.actors || {};
+    for (const life of lives.values()) life.reset();
     // restore each grounded figure's own height (a pass below that does not set the position leaves it as it was)
     for (const [id, off] of groundOffset) { const fig = figures.get(id); if (fig) fig.root.position.y -= off; }
     groundOffset.clear();
@@ -914,6 +937,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       const visible = (spec.showAt == null || t >= spec.showAt) && (spec.hideAt == null || t < spec.hideAt);
       fig.root.visible = visible;
       if (!visible) continue;
+      if (lives.has(id)) fig.beginPortrait();
 
       const pathSample = spec.path ? samplePath(spec.path, t) : null;
       if (pathSample) {
@@ -1015,6 +1039,13 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       if (!fig || !targetFig || !fig.root.visible || !targetFig.root.visible) continue;
       getBodyPointWorld(targetFig, lk.point, _ptB);
       lookHeadAt(fig, _ptB, lk.weight ?? 0.75);
+    }
+    for (const [id, life] of lives) {
+      if (!figures.get(id).root.visible) continue;
+      const ice = motionTracks.get(id)?.freeze;
+      const frozen = ice && t > ice.t0 && t <= (ice.thaw ?? Infinity);
+      const cue = actingAt(acting.get(id), t, figures.get(id).exprNow, onScreen);
+      life.apply(t, speechBusy(id, t), frozen, cue);
     }
     applySpeech(speech, figures, t, speechBusy);   // after every pose, expression and explicit look (speech.js)
 
@@ -1334,22 +1365,32 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     fxScene?.apply(t);
 
     const activeCam = updateCamera(t);
+    if (lives.size) finishPortraits(figures, camera);
     crowdRenderer?.apply(t, camera.position);
     city?.setTime?.(t);   // the water's streaks / foam move with the timeline (seekable)
     city?.update(camera);   // tiles pick their level for this camera
-    if (city?.paint?.setDownwash) {
+    if (city?.paint?.setDownwash && (dwList.length || city.paint._hadDw)) {
+      city.paint._hadDw = dwList.length > 0;
       city.paint.setDownwash(dwList.map((dw) => {
         const [cx, cz] = sceneToCityXZ(dw.x, dw.z);
         return { ...dw, x: cx, z: cz };
       }));
     }
     city?.paint?.update(camera, t, renderer, { everyFrame: true });   // grass tufts + wind on the timeline (the mask redrawn each frame: seekable)
-    if (sky) { sky.update(t, camera); composer.setFog?.(scene.fog.near, scene.fog.far); }   // after the camera: rain / snow wrap round it
+    // The city mask cannot see the temporary studio floor. update() resets visibility at the next seek.
+    if (cutter?.extendedFloor && city?.paint?.tufts) city.paint.tufts.mesh.visible = false;
+    if (sky) {   // after the camera: rain / snow wrap round it
+      sky.update(t, camera);
+      composer.setFog?.(scene.fog.near, scene.fog.far);
+      composer.setSky?.(sky.stateAt(t));
+    }
     cityFx?.update(t, camera, sky?.stateAt?.(t)?.wind || null);   // ambient disaster smoke, ash/paper motes, dying beacons & cable sparks (seekable)
-    fxScene?.prepass(renderer, camera);   // the scene's depth for soft smoke / fire (fx-scene.js)
+    composer.prepareDepth?.();
+    const sharedDepth = composer.depthTexture && !composer.hasWaterMask?.() ? composer.depthTexture : null;
+    fxScene?.prepass(renderer, camera, t, sharedDepth);   // the scene's depth for soft smoke / fire (fx-scene.js)
     // contact shadows under the figures: faint under a clear sun, darker at night / indoors / overcast (contact-shadow.js)
     if (!contactLights) { contactLights = []; scene.traverse((o) => { if (o.isLight) contactLights.push(o); }); }
-    setContactStrength(contactStrengthFor(contactLights, renderer, world.contactShadow ?? null));
+    setContactStrength(contactStrengthFor(contactLights, renderer, world.contactShadow ?? null), film?.contact === true);
     composer.render();
     heroFx?.render();
     lookCtrl.apply(realT, activeCam);

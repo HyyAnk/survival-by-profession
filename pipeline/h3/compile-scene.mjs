@@ -2,7 +2,7 @@
 // one H3 stage per Situation Bar (one place = one continuous take) + h3_episode.json files joining them, so agents only
 // hand-build what the compiler marks `todo` (fights, mass kills, % SHOW pictures) and fill the gaps it lists.
 //
-//   node pipeline/h3/compile-scene.mjs <ep> [--parts 1,2] [--scenes 1-4] [--out <dir>] [--estimated-ok] [--no-draft]
+//   node pipeline/h3/compile-scene.mjs <ep> [--parts 1,2] [--scenes 1-4] [--out <dir>] [--estimated-ok] [--no-draft] [--no-film] [--no-aging]
 //
 // Reads  <ep>/episode.json (ingest), <ep>/timeline.json + voice/voice.json + voice/narration.wav (voice FIRST — an estimated
 //        timeline STOPs unless --estimated-ok), episode.json → h3 (Đ3 / Đ4 layout, % STAGE clauses, loadout, props, fortify — read by pipeline/h3/compile/layout.mjs).
@@ -17,6 +17,8 @@
 // Never touches a stage folder that has `"hand": true` or a todo with `done_by` in its scene.json (hand work): it is kept and
 // still listed in its part's episode file; so is every stage of the part left out of --scenes. Delete a folder to recompile it.
 import { generateFight } from "./compile/fight.mjs";
+import { timeDialogue } from "./speech.mjs";
+import { readWav as readDialogueWav } from "../lib/pauses.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -363,6 +365,7 @@ async function compileStage(scene, idx, keepOnly = false) {
     roadSpan: vehDet.roadSpan,
   });
   for (const g of set.gaps) gap(stage, g);
+  if (args["no-film"]) set.world.look = { ...set.world.look, mode: "ink" };
   if (set.world?.city && vehDet.vehicles.length && vehDet.estDist > 45) {
     set.world.city.stage = {
       ...(set.world.city.stage || {}),
@@ -919,7 +922,7 @@ async function compileStage(scene, idx, keepOnly = false) {
         tr.get(sp.id).upper.push({ t0: r3(Math.max(0, l.a - 0.05)), clip: "talk", fade: 0.25 }, { t0: r3(l.b + 0.1), clip: null, fade: 0.45 });
       }
       if (/shout|yell|scream|bark/i.test(l.manner || "")) tr.get(sp.id).expr.push({ t0: r3(l.a - 0.05), t1: r3(l.b + 0.2), expr: "shout" });
-      speech.push({ actor: sp.id, t0: r2(l.a), t1: r2(l.b), ...(to ? { to: to.id } : {}), auto: true, line: l.id });
+      speech.push({ actor: sp.id, text: l.text, manner: l.manner, t0: r2(l.a), t1: r2(l.b), ...(to ? { to: to.id } : {}), auto: true, line: l.id });
     }
   }
 
@@ -1204,7 +1207,7 @@ async function compileStage(scene, idx, keepOnly = false) {
         if (!hp) continue;
         pz.pos = [r3(hp.x), r3(hp.z)];
         pz.yaw = r3(hp.yaw);
-        pz.handoffPalette = { shirt: hp.shirt, trousers: hp.trousers, skin: hp.skin, height: hp.height };
+        pz.handoffPalette = { look: hp.look, shirt: hp.shirt, trousers: hp.trousers, skin: hp.skin, height: hp.height };
       }
     } catch (err) {
       gap(stage, { kind: "other", what: `crowd handoff pre-pass: ${err.message}`, at: stage.id });
@@ -1615,10 +1618,11 @@ async function compileStage(scene, idx, keepOnly = false) {
   for (const p of people) {
     const lk = castFromLook(p.id, p.look, { female: p.female, protagonist: p.protagonist, zombie: p.zombie });
     if (lk.missed.length) missedLook.push(`${p.id}: ${lk.missed.join(", ")}`);
-    const c = { ...lk.keys, ...(p.zombie ? { zombie: true, expr: "dead_snarl" } : { expr: p.id === "you" ? "focused" : "grim" }) };
+    const inherited = !p.look && p.handoffPalette?.look;
+    const c = { ...(inherited || lk.keys), ...(p.zombie ? { zombie: true, expr: "dead_snarl" } : { expr: p.id === "you" ? "focused" : "grim" }) };
     if (p.zombie) delete c.helmet;
     if (p.handoffPalette) {
-      if (p.handoffPalette.shirt) c.shirt = p.handoffPalette.shirt;
+      if (!inherited && p.handoffPalette.shirt && c.shirt) c.shirt = p.handoffPalette.shirt;
       if (p.handoffPalette.trousers) c.trousers = p.handoffPalette.trousers;
       if (p.handoffPalette.skin) c.skin = p.handoffPalette.skin;
       if (p.handoffPalette.height) c.height = p.handoffPalette.height;
@@ -1820,7 +1824,9 @@ async function compileStage(scene, idx, keepOnly = false) {
       const roomFile = stage.plan && siteId
         ? (room) => (canon ? path.join(ROOT_DIR, "channel", "atlas", "sets", siteId, "rooms", `${room}.json`) : path.join(OUT, "sets", `${siteId}__room__${room}.json`))
         : null;
-      const dr = dressStage({ world: set.world, views, avoid, file, stateFile, roomFile, seed: roomFile ? hash32(`${siteId}:rooms`) : hash32(`${siteId || ep.episode_id}:${pk}`) });
+      const dr = dressStage({ world: set.world, views, avoid, file, stateFile, roomFile,
+        disaster: set.disaster, zones: set.zones, aging: !args["no-aging"],
+        seed: roomFile ? hash32(`${siteId}:rooms`) : hash32(`${siteId || ep.episode_id}:${pk}`) });
       stage.dressing = { ...dr, file: path.relative(ROOT_DIR, file).replace(/\\/g, "/") };
     }
   }
@@ -1833,8 +1839,10 @@ async function compileStage(scene, idx, keepOnly = false) {
   ensureDir(path.join(dir, "audio"));
   writeJson(path.join(dir, "world.json"), set.world);
   writeJson(path.join(dir, "cast.json"), { rig: "d", actors: actorsCast });
+  const narrationPath = path.join(dir, "audio", "narration.wav");
+  const cut = cutAudio(NARR, scene.start, D, narrationPath);
+  if (cut && scenePlay.speech?.length) timeDialogue(scenePlay.speech, readDialogueWav(narrationPath));
   writeJson(path.join(dir, "scene.json"), scenePlay);
-  cutAudio(NARR, scene.start, D, path.join(dir, "audio", "narration.wav"));
 
   const stubS = stage.todo.filter((t) => t.kind === "fight").reduce((s, t) => s + (t.t1 - t.t0), 0);
   const showS = compiledShows.reduce((s, x) => s + (x.t1 - x.t0), 0);

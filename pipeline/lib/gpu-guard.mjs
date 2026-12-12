@@ -7,7 +7,7 @@
 //      free GPU at the same moment cannot both start: the file is created exclusively, the loser keeps waiting);
 //      a lock whose pid is gone or is no longer node is stale and taken over (a killed render leaves one behind)
 //   2. a process scan for GPU work started WITHOUT the lock (a hand-typed `npx hyperframes render`, an older script):
-//      chrome-headless-shell, `hyperframes render`, tts_chatterbox. Shells and waiters (gpu-guard in their command
+//      chrome-headless-shell, H3 worker browsers (including orphans), `hyperframes render`, tts_chatterbox. Shells and waiters (gpu-guard in their command
 //      line) are not jobs.
 // Children of the holder see SBP_GPU_HELD in their env and do not wait again (render.mjs → render-chunks.mjs).
 //
@@ -39,7 +39,7 @@ function scan(lockPid) {
     const ps = spawnSync("ps", ["-eo", "pid,comm,args"], { encoding: "utf8" }).stdout || "";
     const rows = ps.split("\n").slice(1).map((l) => l.trim()).filter(Boolean);
     const jobs = rows.filter((l) => !/gpu-guard/.test(l) && !/^\d+\s+(bash|sh|zsh)\s/.test(l) && Number(l.split(/\s+/)[0]) !== process.pid)
-      .filter((l) => /chrome-headless-shell|hyperframes\S*\s+render\s|tts_chatterbox/.test(l)).map((l) => l.slice(0, 120));
+      .filter((l) => /chrome-headless-shell|--sbp-h3-render-worker|hyperframes\S*\s+render\s|tts_chatterbox/.test(l)).map((l) => l.slice(0, 120));
     const lr = lockPid ? rows.find((l) => Number(l.split(/\s+/)[0]) === lockPid) : null;
     return { jobs, lockName: lr ? lr.split(/\s+/)[1] : "" };
   }
@@ -49,7 +49,7 @@ function scan(lockPid) {
     "$warm = @($all | Where-Object { $_.CommandLine -match 'warmCheck' } | ForEach-Object { $_.ProcessId })",
     "$warm += @($all | Where-Object { $warm -contains $_.ParentProcessId } | ForEach-Object { $_.ProcessId })", // its Chrome, whose own children are the renderers
     `$all | Where-Object { $_.ProcessId -ne $PID -and $_.ProcessId -ne ${process.pid} -and $_.Name -notmatch '^(bash|sh|powershell|pwsh|cmd)(\\.exe)?$' -and $_.CommandLine -notmatch 'gpu-guard|warmCheck' -and ($warm -notcontains $_.ParentProcessId) } |`,
-    "  Where-Object { $_.Name -like 'chrome-headless-shell*' -or $_.CommandLine -match 'hyperframes(\\.mjs)?\"?\\s+render\\s' -or $_.CommandLine -match 'tts_chatterbox' } |",
+    "  Where-Object { $_.Name -like 'chrome-headless-shell*' -or ($_.Name -match '^(chrome|msedge)(\\.exe)?$' -and $_.CommandLine -match '--sbp-h3-render-worker') -or $_.CommandLine -match 'hyperframes(\\.mjs)?\"?\\s+render\\s' -or $_.CommandLine -match 'tts_chatterbox' } |",
     "  ForEach-Object { \"JOB $($_.ProcessId) $($_.Name)\" }",
     lockPid ? `$l = $all | Where-Object { $_.ProcessId -eq ${lockPid} }; if ($l) { "LOCK $($l.Name)" }` : "",
   ].join("\n");

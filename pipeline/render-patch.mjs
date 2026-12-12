@@ -54,11 +54,11 @@ import { buildMethod } from "./h2/data.mjs";
 import { fingerprint, readState, writeState, diffStates, rangesFromSpans, mmss } from "./lib/render-state.mjs";
 import { measureLoudness, loudnormArgs } from "./lib/loudness.mjs";
 import { makeTrimmer } from "./lib/trim-comp.mjs";
+import { renderWorkers } from "./lib/render-workers.mjs";
 import { acquireGpu } from "./lib/gpu-guard.mjs";
 import { segmentEnv, workersOf } from "./lib/segments.mjs";
 
 const args = parseArgs();
-const MAX_WORKERS = 4; // owner 2026-10-24
 const dir = episodeDir(args._[0]);
 const CFG = loadConfig();
 const ep = readJson(path.join(dir, "episode.json"));
@@ -277,7 +277,7 @@ if (!args["dry-run"]) await acquireGpu(`patch ${EP} ${kind}`);
 // ---- trimmed compositions (shared lib/trim-comp.mjs) ----
 const tmp = path.join(out, `.patch_${kind}`);
 if (!args["dry-run"]) ensureDir(tmp);
-const flags = ["--quality", old.render?.quality || CFG.video.render_quality, "--workers", String(Math.min(Number(args.workers) || MAX_WORKERS, MAX_WORKERS)), ...((old.render?.gpu ?? true) ? ["--gpu"] : [])];
+const flags = ["--quality", old.render?.quality || CFG.video.render_quality, "--workers", String(renderWorkers(args.workers)), ...((old.render?.gpu ?? true) ? ["--gpu"] : [])];
 const comp = (name, html) => T.comp(name, html);
 const trimmed = (...a) => {
   try { return T.trimmed(...a); } catch (e) { stop(6, e.message); }

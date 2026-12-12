@@ -121,11 +121,18 @@ node pipeline/run.mjs patch H3-E047                    # render them, splice, on
   per overlay in the window = its HTML, tweens, overlay window, images, and the places a capture binding photographs (those are
   mounted too); shows, master fades, frame size / rate / count. All times are frames from the block's first frame. What the
   parse does not understand goes into `global` (a needless re-render, never a stale block).
-- **Render** (`blockHtml`): the same document played from the block's first frame — the H3 clock is shifted (`__T0`, the main
-  timeline wrapped in `tweenFromTo`), clips shifted / parked for HyperFrames, only the places the block shows (+ captured ones)
-  mounted, no `<audio>`; `hyperframes render --composition _blk_N.html`, segmented capture, `--browser-gpu --gpu`, ≤ 4 workers
-  (one per ~15 s of block: every worker mounts the block's places, tens of seconds for a city place), one segment per worker
-  (`lib/segments.mjs`), GPU lock (waits). Each block's frame count is checked.
+- **Worker limit**. The render commands accept `--workers N` and `--workers=N` and clamp to 1–4. A block gets at most
+  one worker per 15 seconds, rounded up. The GPU lock serializes local jobs, including direct WebCodecs commands.
+  Remote jobs and benchmarks also cap their requested counts at four.
+- **WebCodecs**. The default H3 path uses headless Chromium, Playwright, WebGL2 and FFmpeg. Each built `pNN/video`
+  has its own session. Workers start on demand and keep a browser and asset cache across sequential blocks.
+  Consecutive pieces of the same single place share a mounted page, shaders, textures and pixel buffers. Each piece
+  starts a fresh encoder with a keyframe and its own timestamps. The capture offset also applies to overlay scheduling.
+  A gap, card, changed place or multi-place block starts a fresh page. Idle workers release their pages.
+  Each block is checked and cached independently. The manifest records mount times separately from capture speed.
+- **Recovery**. On a fast-render error the session closes before HyperFrames retries the affected block with its own
+  `__T0`, segmented capture and the same worker limit. Use `--no-fast` for HyperFrames or `--fast` to surface errors
+  without retrying. Both paths omit audio during picture capture and check the frame count before caching a block.
 - **Join + sound**: blocks stream-copied with timestamps rebuilt from the frame number (`setts=N/(fps·TB)`, the H2 join), the
   first frames at every join checked (framemd5); the sound = ONE FFmpeg mix of every episode file's `<audio>`
   (`lib/ffmpeg-audio.mjs`, sample-exact, chunk mixes concatenated as PCM; HyperFrames' 1-fps audio pass as the fallback) and ONE

@@ -74,8 +74,10 @@ const handsOnHips = {
   name: "hands_on_hips", label: "Chống hông", kind: "pose", stand: true, dur: 4.6, base: HIPS, contacts: BOTH, expr: "grim", hands: "flat",
   keys: [
     { u: 0, pose: { pelvisPos: [0, 0.875, 0], upChestRot: [-0.04, 0, 0], headRot: [0.0, 0, 0] } },
-    { u: 0.35, pose: { pelvisPos: [0.012, 0.873, 0], upChestRot: [-0.05, 0.08, 0], headRot: [0.03, 0.28, 0] } },
-    { u: 0.7, pose: { pelvisPos: [-0.01, 0.874, 0], upChestRot: [-0.03, -0.06, 0], headRot: [-0.02, -0.2, 0] } },
+    { u: 0.31, pose: { headRot: [0.03, 0.28, 0] } },
+    { u: 0.37, pose: { pelvisPos: [0.012, 0.873, 0], upChestRot: [-0.05, 0.08, 0] } },
+    { u: 0.66, pose: { headRot: [-0.02, -0.2, 0] } },
+    { u: 0.72, pose: { pelvisPos: [-0.01, 0.874, 0], upChestRot: [-0.03, -0.06, 0] } },
   ],
 };
 
@@ -90,8 +92,10 @@ const armsCrossed = {
   name: "arms_crossed", label: "Khoanh tay", kind: "pose", stand: true, dur: 5, base: CROSS, contacts: BOTH, expr: "grim", hands: "flat",
   keys: [
     { u: 0, pose: { pelvisPos: [0.012, 0.872, 0], headRot: [0.04, 0, 0.03] } },
-    { u: 0.4, pose: { pelvisPos: [0.016, 0.87, 0.003], headRot: [0.02, 0.22, 0.02] } },
-    { u: 0.75, pose: { pelvisPos: [0.009, 0.873, -0.002], headRot: [0.06, -0.1, 0.04] } },
+    { u: 0.36, pose: { headRot: [0.02, 0.22, 0.02] } },
+    { u: 0.42, pose: { pelvisPos: [0.016, 0.87, 0.003] } },
+    { u: 0.71, pose: { headRot: [0.06, -0.1, 0.04] } },
+    { u: 0.77, pose: { pelvisPos: [0.009, 0.873, -0.002] } },
   ],
 };
 
@@ -105,10 +109,10 @@ const waitShift = {
     { u: 0.3, pose: { pelvisPos: [-0.024, 0.872, 0], pelvisRot: [0, 0.05, -0.06], lowSpineRot: [0, -0.03, 0.05], hipL: [-0.1, 0, 0.1], kneeL: 0.2, hipR: [0.02, 0, -0.02], kneeR: 0.04, headRot: [0.02, 0.05, -0.03] } },
     // a breath out, the shoulders drop
     { u: 0.38, pose: { upChestRot: [-0.04, -0.02, 0.03], shL: [0.02, 0, 0.12], shR: [0.02, 0, -0.12] } },
-    { u: 0.46, pose: { upChestRot: [0.03, -0.02, 0.03], shL: [0.05, 0, 0.1], shR: [0.05, 0, -0.1] } },
-    // over to the left leg
+    { u: 0.46, pose: { upChestRot: [0.03, -0.02, 0.03], shL: [0.05, 0, 0.1], shR: [0.05, 0, -0.1], headRot: [0.02, -0.08, 0.01] } },
+    // over to the left leg (gaze leads the weight shift slightly)
     { u: 0.5, ease: "inOut", pose: { pelvisPos: [0.024, 0.872, 0], pelvisRot: [0, -0.05, 0.06], lowSpineRot: [0, 0.03, -0.05], hipL: [0.02, 0, 0.02], kneeL: 0.04, hipR: [-0.1, 0, -0.1], kneeR: 0.2 } },
-    { u: 0.64, pose: { headRot: [0.03, -0.32, 0.03] } },
+    { u: 0.62, pose: { headRot: [0.03, -0.32, 0.03] } },
     { u: 0.8, pose: { pelvisPos: [0.024, 0.872, 0], pelvisRot: [0, -0.05, 0.06], lowSpineRot: [0, 0.03, -0.05], hipL: [0.02, 0, 0.02], kneeL: 0.04, hipR: [-0.1, 0, -0.1], kneeR: 0.2, headRot: [0.05, -0.05, 0.02] } },
     { u: 0.9, ease: "inOut", pose: { pelvisPos: [-0.01, 0.871, 0], pelvisRot: [0, 0.02, -0.02], lowSpineRot: [0, -0.01, 0.02], hipL: [-0.06, 0, 0.08], kneeL: 0.12, hipR: [-0.02, 0, -0.06], kneeR: 0.1 } },
   ],

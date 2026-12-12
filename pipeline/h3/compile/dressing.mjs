@@ -8,7 +8,8 @@
 //              Every candidate has a tier: "base" (always drawn) or "near" (drawn when a camera of the scene sees it
 //              close). A later compile of the same place reads the saved pool, so the same paper lies on the same desk
 //              in every scene and every episode. A changed layout (rooms) makes a new pool (the old one is kept as .vN).
-//   2. STATE = the episode's changes to the place (<ep>/h3/sets/<key>.state.json: { remove: [ids], add: [prefabs] }) —
+//   2. STATE = the episode's changes to the place (<ep>/h3/sets/<key>.state.json: { remove: [ids], add: [prefabs],
+//              timeline?: [{day, remove?, add?}], aging?: false, interiorDetail?: false }). Wear is applied to the stage's copies only —
 //              the story's mess never writes into the canon pool.
 //   3. CAMERA = which "near" candidates this scene draws: those inside a shot's frame within NEAR_M of its camera.
 //              Only a FILTER on the canon pool — a thing two scenes both see is the same thing.
@@ -21,6 +22,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { hash32 } from "../../../channel/atlas/kit/kit.mjs";
+import { ageDressing, dressingStateAt } from "./dressing-age.mjs";
+import { addInteriorDetail } from "./interior-detail.mjs";
 
 export const DRESSING_VERSION = 7;
 const NEAR_M = 9; // a near candidate is drawn when a camera sees it within this
@@ -647,8 +650,14 @@ export function loadOrMakePool(world, { file, seed, avoid, sig: sig0 = null }) {
 /** Dress one compiled stage: adds `dressing` / `kit_item` prefabs to world.prefabs. Returns a short report. */
 //   roomFile(room) → path: a building-plan stage keeps one canon pool PER ROOM (the corridor is dressed the same in
 //   every scene that shows it); without it, one pool per place (`file`).
-export function dressStage({ world, views = [], avoid = [], file, stateFile = null, seed = 1, roomFile = null }) {
+export function dressStage({ world, views = [], avoid = [], file, stateFile = null, seed = 1, roomFile = null,
+  disaster = null, zones = null, aging = true }) {
   if (!world?.rooms || world.outdoor) return { skipped: "outdoor or no rooms" };
+  const raw = stateFile && fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, "utf8")) : {};
+  const state = dressingStateAt(raw, disaster?.day ?? 0);
+  if (state.interiorDetail !== undefined && typeof state.interiorDetail !== "boolean") {
+    throw new Error("dressing state.interiorDetail must be boolean");
+  }
   let pool = [], reused = true, replaced = false;
   if (roomFile) {
     for (const [room, Rm] of Object.entries(world.rooms)) {
@@ -662,12 +671,14 @@ export function dressStage({ world, views = [], avoid = [], file, stateFile = nu
   const walls = (world.prefabs || []).filter((p) => p.type === "wall_box" && Array.isArray(p.size) && p.pos && p.pos[1] - p.size[1] / 2 <= 0.2 && p.size[1] >= 1.2);
   const wallById = new Map(walls.map((w) => [w.id, w]));
   const holds = (w, p) => w && wallAt([w], p) === w;
-  const state = stateFile && fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, "utf8")) : {};
+  const wear = aging && state.aging !== false && disaster?.day > 0 && disaster.decay > 0
+    ? ageDressing(world.prefabs, { disaster, zones, seed }) : null;
   const removed = new Set(state.remove || []);
   const feet = footprints(world.prefabs || []);
   const doors = feet.filter((f) => f.door).map((d) => ({ x: d.x, z: d.z }));
   const ids = new Set((world.prefabs || []).map((p) => p.id));
   const byWall = new Map(), byRoom = new Map(), kits = [];
+  const reservedTops = [];
   let base = 0, near = 0, skipped = 0;
   for (let c of pool) {
     if (removed.has(c.id)) continue;
@@ -678,6 +689,9 @@ export function dressStage({ world, views = [], avoid = [], file, stateFile = nu
       if (!w) { skipped++; continue; }
       if (w.id !== id0) c = { ...c, ...(c.wall ? { wall: w.id } : {}), ...(c.kitWall ? { kitWall: w.id } : {}) };
     }
+    // Reserve even off-camera v7 clutter. Changing lenses must never move an adjacent cluster.
+    const blockedTop = c.top != null && feet.some(f => f.y > 0.3 && Math.abs(c.at[0] - f.x) < f.hw + c.top && Math.abs(c.at[2] - f.z) < f.hd + c.top);
+    if (c.top != null && !blockedTop) reservedTops.push(c);
     if (c.tier === "near") {
       const dz = seenNear(c.at, views);
       if (!(dz <= NEAR_M)) continue;
@@ -702,7 +716,7 @@ export function dressStage({ world, views = [], avoid = [], file, stateFile = nu
     }
     if (c.floor != null && !floorFree(c.at[0], c.at[2], c.floor, feet, avoid, doors)) { skipped++; continue; }
     // a desk-top thing clear of what already stands on the desk (a PC, a monitor)
-    if (c.top != null && feet.some((f) => f.y > 0.3 && Math.abs(c.at[0] - f.x) < f.hw + c.top && Math.abs(c.at[2] - f.z) < f.hd + c.top)) { skipped++; continue; }
+    if (blockedTop) { skipped++; continue; }
     if (c.wall && !ids.has(c.wall)) { skipped++; continue; }
     if (c.kitWall && !ids.has(c.kitWall)) { skipped++; continue; }
     // a floor kit piece (a shelf unit): its footprint clear of this scene's furniture, marks, walk paths, doors
@@ -719,6 +733,7 @@ export function dressStage({ world, views = [], avoid = [], file, stateFile = nu
     if (c.kit) kits.push({ id: `dress_${c.id}`, ...c.kit, cut: "keep" });
     for (const [i, k] of (c.kits || []).entries()) kits.push({ id: `dress_${c.id}_${i}`, ...k, cut: "keep" });
     if (!parts.length) continue;
+    wear?.apply(parts, c.room);
     const key = c.wall && c.group !== "floor" ? c.wall : null;
     const bucket = key ? byWall : byRoom, k = key || c.room || "tops";
     const g = bucket.get(k) || bucket.set(k, { parts: [], colliders: [] }).get(k);
@@ -735,6 +750,12 @@ export function dressStage({ world, views = [], avoid = [], file, stateFile = nu
     world.prefabs.push({ id: `dress_floor_${room}`, type: "dressing", cut: "keep", pos, size: [0.05, 0.05, 0.05], parts: g.parts, ...(g.colliders.length ? { colliders: g.colliders } : {}) });
   }
   for (const k of kits) world.prefabs.push(k);
+  if (state.interiorDetail !== false && world.category === "police_station") {
+    const rooms = Object.keys(world.rooms).filter(room => roleOfRoom(room) === "control");
+    if (rooms.length) addInteriorDetail({ world, rooms, seed, reservedTops, removed, additions: state.add || [],
+      near: p => seenNear(p, views) <= NEAR_M });
+  }
   for (const a of state.add || []) world.prefabs.push(a);
-  return { pool: pool.length, base, near, skipped, kits: kits.length, reused, replaced: !!replaced, ...(roomFile ? { rooms: Object.keys(world.rooms).length } : {}), state: (state.remove?.length || 0) + (state.add?.length || 0) };
+  return { pool: pool.length, base, near, skipped, kits: kits.length, reused, replaced: !!replaced, ...(roomFile ? { rooms: Object.keys(world.rooms).length } : {}),
+    ...(wear ? { aging: wear.report } : {}), state: (state.remove?.length || 0) + (state.add?.length || 0) };
 }

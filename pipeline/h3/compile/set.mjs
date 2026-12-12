@@ -647,6 +647,7 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
   }
 
   const indoorZones = zList.filter((z) => !z.outdoor);
+  const studioFronts = new Set();
   for (const Z of indoorZones) {
     const fTex = Z.tex || (Z.kind === "office" || Z.kind === "classroom" || Z.kind === "residential" ? "woodFloor" : Z.kind === "corridor" || Z.kind === "ward" ? "linoleum" : "concreteFloor");
     prefabs.push({ id: `floor_${Z.id}`, type: "floor_plane", pos: [Z.cx, 0, Z.cz], size: [Z.w, Z.d], tex: fTex });
@@ -710,7 +711,11 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
         continue;
       }
       if (hasSharedWall(Z.id, side)) continue;
-      if (Z.openSide === side && !usedSidesByZone.get(Z.id)?.has(side)) continue;
+      if (Z.openSide === side && !usedSidesByZone.get(Z.id)?.has(side)) {
+        // A default open front is for filming. Never close a scripted opening or a connection to another room.
+        if (side === "front" && !Z.plan && !layout0?.zones?.some(z => z.id === Z.id && z.openSide)) studioFronts.add(Z.id);
+        continue;
+      }
       const spec = {
         id: `wall_${Z.id}_${side}`,
         type: "wall_box",
@@ -1224,6 +1229,7 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
   const allZ1 = Math.max(...zList.map((z) => z.z1));
 
   const lighting = hourLighting(hour, !!L.outdoor, L.category);
+  if (isBlackout) lighting.blackout = true;
   const skyColorBg = hour >= 20 || hour < 5 ? "#0c131c" : (hour < 7 || hour >= 17 ? "#3a4554" : "#cfe2ec");
   const skyWeather = weather || inferSkyWeather(bar, sceneText, numDay);
   const world = {
@@ -1235,7 +1241,8 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
     levels: [{ id: 0, y: [-0.2, WALL_H + 0.6] }],
     rooms: Object.fromEntries(zList.map((z) => [
       z.id,
-      { level: 0, box: [[z.x0, z.y0, z.z0], [z.x1, z.y0 + z.h, z.z1]], ...(z.corridorSide ? { corr: z.corridorSide, show: OPPOSITE_SIDE[z.corridorSide] } : {}) },
+      { level: 0, box: [[z.x0, z.y0, z.z0], [z.x1, z.y0 + z.h, z.z1]], ...(studioFronts.has(z.id) ? { studioFront: true } : {}),
+        ...(z.corridorSide ? { corr: z.corridorSide, show: OPPOSITE_SIDE[z.corridorSide] } : {}) },
     ])),
     lighting,
     ...(L.outdoor

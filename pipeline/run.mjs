@@ -38,6 +38,7 @@ import path from "node:path";
 import os from "node:os";
 import { spawnSync } from "node:child_process";
 import { ROOT, episodeDir, readJson, parseArgs, log, HF_RENDER } from "./lib/common.mjs";
+import { renderWorkers } from "./lib/render-workers.mjs";
 import { buildMethod } from "./h2/data.mjs";
 import { inheritH1Cast } from "./lib/inherit.mjs";
 
@@ -273,10 +274,17 @@ function h3Steps() {
         return;
       }
       const outs = [];
-      const workers = String(Math.min(4, Number(args.workers) || 4)); // owner 2026-10-24: 4 workers at most
+      const workers = String(renderWorkers(args.workers));
+      const fastFlags = args["no-fast"]
+        ? ["--no-fast"]
+        : args.fast === "0" || args.fast === "false" || args.fast === false
+          ? [`--fast=${args.fast}`]
+          : args.fast
+            ? ["--fast"]
+            : [];
       for (const d of pickDirs()) {
         const name = `${path.basename(d)}.mp4`;
-        sh("node", [P("h3/render.mjs"), d, "--out", name, "--workers", workers]);
+        sh("node", [P("h3/render.mjs"), d, "--out", name, "--workers", workers, ...fastFlags]);
         outs.push(path.join(d, "renders", name));
       }
       if (args.stage || args.chunk) { console.log(`H3 render: ${outs.join(", ")}`); return; }
