@@ -4,6 +4,7 @@
 //   1. `overlays.shows[]` (2D HUD / cutaway motion graphics for show-overlay.js)
 //   2. Live 3D screen specs attached to `screen_wall` / `booking_desk` / `display_screen` prefabs in world.json
 import fs from "node:fs";
+import { timedTracker } from "./tracker-cues.mjs";
 import path from "node:path";
 import { ROOT, readJson } from "../../lib/common.mjs";
 
@@ -297,7 +298,7 @@ function buildRouteMapSpec({ showText, lines, front, entry, t0, t1, layout = "ca
  * Compile `% SHOW` lines and live 3D screen updates for one stage.
  * Returns `{ shows: [...], screensUpdated: boolean, unresolved: [...] }`.
  */
-export function compileShowForScene({ scene, L, front, entry, placeName, set, people, at, fortify, camShots }) {
+export function compileShowForScene({ scene, L, front, entry, placeName, set, people, at, fortify, camShots, timedTrackers = false }) {
   const showTexts = [].concat(scene.cast?.show || []);
   const D = L.length ? L[L.length - 1].b : 10;
 
@@ -363,6 +364,7 @@ export function compileShowForScene({ scene, L, front, entry, placeName, set, pe
       spec = buildFloorplanSpec({ showText: txt, set, people, at, fortify, t0, t1, layout });
     } else if (/\b(map|route|streets?|roads?|city|vans?|dots?|tracker|bridge|river|canal|locks?|highway|convoy)\b/i.test(txt)) {
       spec = buildRouteMapSpec({ showText: txt, lines: L, front, entry, t0, t1, layout });
+      if (timedTrackers) spec = timedTracker(spec, L);
     } else if (/\b(compare|option|choice|vs)\b/i.test(txt)) {
       spec = {
         mode: "compare",
@@ -397,11 +399,13 @@ export function compileShowForScene({ scene, L, front, entry, placeName, set, pe
   // Enrich any 3D screen_wall / booking_desk prefabs in the room so they match the scene!
   let screensUpdated = false;
   const primaryShow = shows[0] || null;
+  // Physical displays also get stage-local time. Timed maps need their cue origin.
+  const screenSpec = () => ({ ...primaryShow, t0: primaryShow.tracker ? primaryShow.t0 : 0 });
   for (const pf of set?.world?.prefabs || []) {
     if (pf.type === "screen_wall") {
       screensUpdated = true;
       if (primaryShow) {
-        pf.main = { ...primaryShow, t0: 0, title: primaryShow.title };
+        pf.main = screenSpec();
       }
       if (dieLine || alertLine) {
         pf.screens = Array.from({ length: 11 }, (_, idx) => {
@@ -432,7 +436,7 @@ export function compileShowForScene({ scene, L, front, entry, placeName, set, pe
     } else if (pf.type === "booking_desk" && primaryShow) {
       screensUpdated = true;
       pf.screens = [
-        { ...primaryShow, t0: 0, title: primaryShow.title },
+        screenSpec(),
         {
           mode: "cctv_grid",
           title: "CAM FEED",
@@ -448,10 +452,10 @@ export function compileShowForScene({ scene, L, front, entry, placeName, set, pe
       if (hasScreen) {
         screensUpdated = true;
         if (pf.item === "workstation" && primaryShow && !pf.id?.startsWith("auto_")) {
-          pf.screen = { ...primaryShow, t0: 0, title: primaryShow.title };
+          pf.screen = screenSpec();
         } else if (pf.item === "workstation") {
           pf.screen = primaryShow && variant === "tv"
-            ? { ...primaryShow, t0: 0, title: primaryShow.title }
+            ? screenSpec()
             : {
                 mode: "terminal",
                 title: variant === "server_rack" ? "NODE STATUS" : variant === "radio_desk" ? "DISPATCH" : "SYS LOG",

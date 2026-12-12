@@ -2,6 +2,7 @@
 // intervals) and evaluate (crossfades, layers, additive, correctors). `evalTrack(track, t)` is a pure function of
 // (track, t): the track is compiled once from JSON and never changes, so any frame can be drawn in any order.
 import * as THREE from "../vendor/three.module.js";
+import { checkReachPath, reachPoint } from "./reach-path.js";
 import {
   clamp, lerp, frac, smooth01, getClip, clipNames, sampleClip, clipContact, clipRoot, clipTag,
   blendQPose, addQPose, maskOf, cloneQPose, restQPose, MASKS, hash01,
@@ -185,7 +186,7 @@ function compileTrackCore(spec, opts) {
 
   const track = {
     spec, dims: D, duration, ws, segs, layers, adds,
-    hits: spec.hits || [], aim: chainAim(spec.aim || []), look: spec.look || [], reach: spec.reach || [], bite: spec.bite || [],
+    hits: spec.hits || [], aim: chainAim(spec.aim || []), look: spec.look || [], reach: (spec.reach || []).map(checkReachPath), bite: spec.bite || [],
     id: opts.id ?? null, actorJoints: opts.actorJoints || null,
     shots: (opts.shots || []).slice().sort((a, b) => a - b),
     weapon: opts.weapon ? WEAPONS[opts.weapon] : null, weaponName: opts.weapon || null,
@@ -2010,7 +2011,7 @@ function carriedPole(track, rc, side, t, F, sh, tf, root) {
 /** World point a reach goes to + how far from it the skin is: a fixed point, or a point of another actor's body at t. */
 function reachTarget(track, rc, t, own = null, from = null, pre = false) {
   const tg = rc.target;
-  if (Array.isArray(tg)) return { world: new V3(tg[0], tg[1], tg[2]), surface: 0 };
+  if (Array.isArray(tg)) return { world: new V3(...reachPoint(rc, t)), surface: 0 };
   if (tg && tg.vehicle) {
     // (wave 6: a point of a vehicle — a seat, the steering-wheel rim turned with the steering — motion-vehicle.js)
     const vs = track.vehicleSpecs && track.vehicleSpecs.get(tg.vehicle);

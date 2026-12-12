@@ -52,13 +52,14 @@ const ACCENT_MAX = 0.15;
 async function actorPositions(scene, cast, kit, world = null) {
   const specs = scene.actors || {};
   const entries = Array.isArray(cast.actors) ? cast.actors.map((a) => [a.id, a]) : Object.entries(cast.actors || {});
-  let tracks = new Map(), rootAt = null;
+  let tracks = new Map(), rootAt = null, headAt = null;
   if (Object.values(specs).some((a) => a.motion)) {
     try {
       await imp("clips/index.js");
       const mt = await imp("motion-track.js");
       const { dimsForRig } = await imp("motion-ik.js");
       rootAt = mt.rootAt;
+      headAt = (track, t) => mt.worldJoints(track, mt.evalTrack(track, t)).headP;
       if ((scene.vehicles || []).some((v) => v.model)) await (await imp("vehicle-geo.js")).prepareVehicles(scene, pathToFileURL(path.join(ROOT, "channel", "atlas", "kit")).href + "/"); // (wave 6)
       tracks = mt.compileSceneTracks(scene, entries, (id, cfg) => dimsForRig(cfg.rig ?? cast.rig, cfg), (id, t) => {
         const sp = specs[id];
@@ -72,10 +73,12 @@ async function actorPositions(scene, cast, kit, world = null) {
   for (const [id, sp] of Object.entries(specs)) {
     const tr = tracks.get(id);
     const hasRide = !!(sp.motion?.ride?.length || sp.motion?.board?.length);
-    out.set(id, (t) => {
+    out.set(id, (t, posed = false) => {
       if ((sp.showAt != null && t < sp.showAt) || (sp.hideAt != null && t >= sp.hideAt)) return null;
       if (tr) {
         const r = rootAt(tr, t);
+        // Dialogue includes seated and prone speakers. Only pay for FK on speech samples.
+        if (posed && !hasRide) return { ...r, head: headAt(tr, t) };
         let headOff = null;
         if (hasRide) {
           const rd = (sp.motion.ride || []).find((x) => x && (x.t0 == null || t >= x.t0) && (x.t1 == null || t <= x.t1));
@@ -221,11 +224,12 @@ export async function camGate({ world, cast, scene }) {
   });
   // the kit's view of a body: feet + a head 1.5 m above them
   let floorOf = null;   // World Atlas ground "follow" / "under": the feet's floor under (x, z), set below once the city is built
-  const at = (id, t) => {
-    const p = posOf.get(id)?.(t);
+  const at = (id, t, posed = false) => {
+    const p = posOf.get(id)?.(t, posed);
     if (!p) return null;
     const y = floorOf ? floorOf(id, p.x, p.z) : (p.y ?? 0);
-    return { x: p.x, z: p.z, hx: p.x, hy: y + (p.headOff ?? HEAD), hz: p.z, y, yaw: p.yaw ?? null };
+    const head = p.head;
+    return { x: p.x, z: p.z, hx: head?.x ?? p.x, hy: y + (head ? head.y - (p.y ?? 0) : p.headOff ?? HEAD), hz: head?.z ?? p.z, y, yaw: p.yaw ?? null };
   };
   const hero = world.hero?.actor || "you";
   const defaultFov = scene.camera?.fov ?? 52;
@@ -365,7 +369,7 @@ export async function camGate({ world, cast, scene }) {
       if (a1 - a0 < 0.3 || !posOf.has(sp.actor)) continue;
       let n = 0, cutN = 0, inN = 0, small = 0, blockedN = 0, hMax = 0, faceN = 0, backN = 0;
       for (let t = a0 + 0.05; t < a1; t += 0.25) {
-        const p = at(sp.actor, t);
+        const p = at(sp.actor, t, true);
         if (!p) continue;
         n++;
         const cam = camAt(t), head = [p.hx, p.hy + 0.05, p.hz], feet = [p.x, p.y, p.z], chest = [p.x, p.y + CHEST, p.z];
