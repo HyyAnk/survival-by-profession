@@ -75,3 +75,24 @@ test("6D keeps a brief new subject, a memory and a beat but holds continuous act
   assert.equal(paceSequence([first,next]).length,1);
   assert.deepEqual(paceSequence([]),[]);
 });
+
+import { planEmphasis, checkInserts } from "./compile/emphasis.mjs";
+test("6E limits short named reactions by seconds and separates them with context", () => {
+  const cue = {...draft("reaction",["a"]),beat:"recognition",t1:1.5};
+  const cuts = [cue,{...cue,t0:1.5,t1:3},{...cue,t0:8,t1:9.5}];
+  const selected = planEmphasis(cuts,20);
+  assert.deepEqual(selected.map(s=>s.emphasis),["face",undefined,undefined]);
+  const [face] = directSequence(selected,()=>[1,1],[]);
+  assert.equal(face.frame.size,"close");
+  assert.equal(face.lens,65);
+  assert.equal(checkInserts(selected,20),1.5);
+  for (const patch of [{beat:" "},{intent:"action"},{subjects:["a","b"]},{t1:4}])
+    assert.equal(planEmphasis([{...cue,...patch}],80)[0].emphasis,undefined);
+});
+test("6E authored details need a reason, time budget and separation", () => {
+  const s = {t0:0,t1:2,emphasis:"detail",beat:"hands in the opening"};
+  assert.throws(()=>checkInserts([s],12),/budget/);
+  assert.throws(()=>checkInserts([s,{...s,t0:2,t1:3}],81),/separated/);
+  assert.throws(()=>checkInserts([{...s,beat:""}],81),/beat/);
+  assert.equal(checkInserts([s],81),2);
+});

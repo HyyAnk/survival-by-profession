@@ -36,6 +36,7 @@ export function fitOptics(shot, position, zones) {
     const p = position(id,shot.t0+(shot.t1-shot.t0)*i/8);
     if (p) advance = Math.max(advance, ((p[0]-x)*dx+(p[1]-z)*dz)/d);
   }
+  if (shot.emphasis === "face") return {...shot,lens:lensFor("reaction",.89,room-advance)};
   const minimum = shot.intent === "dialogue" || shot.intent === "reaction" ? 1.6 : 2.12;
   const lens = lensFor(shot.intent, shot.frame.size, room-advance);
   const size = Math.max(shot.frame.size, minimum + advance / distance(1,lens));

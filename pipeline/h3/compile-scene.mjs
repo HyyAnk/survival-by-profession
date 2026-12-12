@@ -42,6 +42,7 @@ import { compileShowForScene } from "./compile/show.mjs";
 import { compileSceneProps } from "./compile/props.mjs";
 import { compileSurvival } from "./compile/survival.mjs";
 import { resolveStageAmbience, planSceneMusicCues, planEpisodeMusicCues } from "./audio-score.mjs";
+import { planEmphasis } from "./compile/emphasis.mjs";
 import { paceSequence } from "./compile/pacing.mjs";
 import { directSequence } from "./compile/continuity.mjs";
 import { camGate } from "./cam-gate.mjs";
@@ -1520,7 +1521,7 @@ async function compileStage(scene, idx, keepOnly = false) {
       shot = { frame: { on: fightFocus.get(U.i), size: "medium", from: faceFrom(fightFocus.get(U.i), U.a, fightFace.get(U.i)) ?? fromInside(fightFocus.get(U.i), U.a) }, follow: "pan", beat: l.text.slice(0, 80) };
       key = `beat${U.i}`;
     } else if (accentLines.has(U.i)) {
-      shot = { frame: { on: sid || "you", size: "medium", from: nextFrom() }, move: { size: "close" }, beat: l.text.slice(0, 80) };
+      shot = { frame: { on: sid || "you", size: "medium", from: nextFrom() }, beat: l.text.slice(0, 80) };
       key = `beat${U.i}`;
     } else if (U.fight) {
       // inside a fight (draft): the one who acts + the nearest dead, full size, a new angle per line
@@ -1562,7 +1563,7 @@ async function compileStage(scene, idx, keepOnly = false) {
   }
   // cover the whole stage: first shot from 0, each shot until the next, the last to the end
   shotsCam.forEach((s, k) => { s.t0 = k === 0 ? 0 : shotsCam[k - 1].t1; s.t1 = k === shotsCam.length - 1 ? D : shotsCam[k + 1].t0; });
-  const coverage = paceSequence(shotsCam);
+  const coverage = planEmphasis(paceSequence(shotsCam), D);
   // doors the story plays on stay in every picture (round-3 review: a cutaway took the gym doors out with their wall)
   const doorIds = set.world.prefabs.filter((x) => x.type === "gym_double_doors").map((x) => x.id);
   // a building plan's scene at a door ("the gym doors"): that door AND the wall it stands in are the picture — a camera

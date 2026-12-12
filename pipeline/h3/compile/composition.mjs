@@ -16,6 +16,10 @@ export function composeShot(shot, position) {
   const size = Math.max(spans[intent] ?? spans.observe, (spread + 1.5) * 9/16);
   const frame = { on: ids, from: shot.frame.from ?? 0, size: +size.toFixed(3) };
   if (intent === "dialogue" || intent === "reaction") frame.shift = [0, -.22];
+  if (shot.emphasis === "face") {
+    frame.size = "close";
+    delete frame.shift;
+  }
   if (intent === "dialogue" && ids.length === 2) {
     frame.two = ids;
     delete frame.on;
