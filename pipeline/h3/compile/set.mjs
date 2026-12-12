@@ -1,9 +1,12 @@
+import { fitSite } from "../venue/site-stage.mjs";
+import { installProgramComponents } from "../venue/components.mjs";
+import { fitStorey } from "../venue/storey-geometry.mjs";
 import { resolveAtlasSite, enrichLayout } from "./templates.mjs";
 import { resolveDisaster } from "../../../channel/h3/engine/city-disaster.js";
 import { createSetPlacer, getItemCatalog, getItemSize, populateBuildingPrefabs, resolveFixtureRef, rotBox2D } from "./building-prefabs.mjs";
 
 const r3 = (x) => Math.round(x * 1000) / 1000;
-const WALL_H = 3.2;
+const DEFAULT_HEIGHT = 3.2;
 const WALL_T = 0.22;
 const EDGE_EPS = 0.06;
 
@@ -135,7 +138,7 @@ function buildIndoorLights(hour, zList, blackout) {
         intensity: isNight ? 1.35 : 1.15,
         distance: Math.max(12, Math.round(Math.max(Z.w, Z.d) * 1.4)),
         decay: 1.5,
-        pos: [Z.cx, r3(WALL_H - 0.15), Z.cz],
+        pos: [Z.cx, r3((Z.plan ? Z.h : DEFAULT_HEIGHT) - 0.15), Z.cz],
       });
     }
   }
@@ -165,7 +168,7 @@ function placeZones2D(rawZones, doors = []) {
       openSide: z.openSide || (z.outdoor ? null : "front"),
       w,
       d,
-      h: z.h || WALL_H,
+      h: z.h || DEFAULT_HEIGHT,
       cx: r3(cx),
       cz: r3(cz),
       y0: z.y0 || 0,
@@ -271,7 +274,7 @@ function makeDoorPrefab(id, d, zoneBox, wallSide, pos, openInterior = true) {
       type: "gym_double_doors",
       pos: [r3(pos[0]), r3(pos[1]), r3(pos[2])],
       rotY: r3(rotY),
-      width: 2.4,
+      width: d.width ?? 2.4,
       state,
       openInterior,
       hideSilhouettes: d.between ? d.between.every((z) => z !== "outside") : true,
@@ -284,7 +287,7 @@ function makeDoorPrefab(id, d, zoneBox, wallSide, pos, openInterior = true) {
       id,
       type: "roller_shutter",
       pos: [r3(pos[0]), r3(pos[1] + 1.35), r3(pos[2])],
-      size: alongZ ? [0.22, 2.7, 2.4] : [2.4, 2.7, 0.22],
+      size: alongZ ? [0.22, 2.7, d.width ?? 2.4] : [d.width ?? 2.4, 2.7, 0.22],
       open: state === "open" ? 1 : state === "ajar" ? 0.45 : 0,
     };
   }
@@ -559,6 +562,7 @@ function buildOutdoorSet({ prefabs, marks, category, zones, atlasSite, seed = 1,
 export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], seed = 1, site = null, place = "", look = "", bar = "", homeCity = null, day = 0, worldId = "W01", blackout = undefined, sceneText = "", hotspots = [], weather = null, cityAnchor = null, roadSpan = null } = {}) {
   const atlasSite = resolveAtlasSite({ site, homeCity, place, look, bar });
   const L = enrichLayout(layout0, { place, look, bar, atlasSite });
+  const WALL_H = L.storey ? L.storey.height - 0.15 : DEFAULT_HEIGHT;
   const gaps = [...(L.gaps || []).map((g) => (typeof g === "string" ? g : g.what))];
   const zones = placeZones2D(L.zones || [], L.doors || []);
   const prefabs = [];
@@ -567,7 +571,7 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
   const openings = [];
   const pal = atlasSite.palette;
   const numDay = Math.max(0, Number(day) || 0);
-  const hasCity = Boolean(atlasSite.cityLayout && L.category !== "roof" && L.category !== "sewer" && L.category !== "metro_station");
+  const hasCity = Boolean(!L.underground && !L.vessel && (atlasSite.cityLayout || (L.campus && cityAnchor?.layout)) && L.category !== "roof" && L.category !== "sewer" && L.category !== "metro_station");
   const disasterSpec = (numDay > 0 || blackout === true || blackout === "partial")
     ? {
         world: worldId || "W01",
@@ -731,7 +735,7 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
 
   // a building plan: one slab under and over its whole floor (20 mm below the room floors, 50 mm over the ceilings:
   // no coplanar faces), so the rooms this scene leaves out read as dark floor space past a cut wall
-  if (L.plan && Array.isArray(L.planBox)) {
+  if (!L.storey && L.plan && Array.isArray(L.planBox)) {
     const [bx0, bz0, bx1, bz1] = L.planBox;
     const c = [r3((bx0 + bx1) / 2), r3((bz0 + bz1) / 2)], sz = [r3(bx1 - bx0 + WALL_T), r3(bz1 - bz0 + WALL_T)];
     prefabs.push({ id: "plan_slab_floor", type: "floor_plane", pos: [c[0], -0.02, c[1]], size: sz, color: "#4a5153", cut: "keep" });
@@ -756,7 +760,7 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
   });
 
   let outdoorRoad = null;
-  if (!hasCity && (zList.some((z) => z.outdoor) || L.outdoor)) {
+  if (!L.storey && !hasCity && (zList.some((z) => z.outdoor) || L.outdoor)) {
     outdoorRoad = buildOutdoorSet({ prefabs, marks, category: L.category, zones, atlasSite, seed, day: numDay, blackout: isBlackout, placer, roadSpan });
   }
 
@@ -797,12 +801,12 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
 
     const isOutside = !pair && (!d.between || d.between.includes("outside"));
     const doorOpenInterior = pair ? true : (isOutside && hasCity);
-    const cutW = d.kind === "double" || d.kind === "roller" ? 2.42 : 1.18;
-    const cutH = d.kind === "double" || d.kind === "roller" ? 2.52 : 2.30;
+    const cutW = d.width != null ? d.width + 0.03 : d.kind === "double" || d.kind === "roller" ? 2.42 : 1.18;
+    const cutH = d.height != null ? d.height + 0.06 : d.kind === "double" || d.kind === "roller" ? 2.52 : 2.30;
     addWallOpening(targetWall, pos, cutW, cutH);
 
     const doorPrefab = makeDoorPrefab(d.id, d, hostZone, wallSide, pos, doorOpenInterior);
-    if (doorPrefab) prefabs.push(doorPrefab);
+    if (doorPrefab && !(hostZone.outdoor && isOutside && d.kind === "passage")) prefabs.push(doorPrefab);
     if (isOutside && (!streetAnchorDoor || (streetAnchorDoor.kind === "roller" && d.kind !== "roller") || /\b(front|main|custody|er|store)\b/i.test(d.id))) {
       streetAnchorDoor = { id: d.id, kind: d.kind, zone: hostZone.id, wall: wallSide, pos: pos.map(r3) };
     }
@@ -1180,7 +1184,7 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
     const streetW = wallsByZone.get(streetZ.id)?.[streetWallSide];
     const hasWallMountOnStreet = streetW && prefabs.some((p) => p.on === streetW.id && /^(screen_wall|window_frame|kit:workstation)$/.test(p.type));
     const hasCellsOnStreet = streetWallSide === "back" && prefabs.some((p) => p.type === "cell_door");
-    const wantsStreetWin = hasCity && streetW && !prefabs.some((p) => p.type === "window_frame")
+    const wantsStreetWin = !L.storey && hasCity && streetW && !prefabs.some((p) => p.type === "window_frame")
       && !hasWallMountOnStreet && !hasCellsOnStreet
       && (/^(supermarket|office|hospital|residential|school|default_interior)$/.test(L.category)
         || /\b(window|glass|shopfront|storefront|cafe|diner|bakery|street)\b/i.test(look));
@@ -1235,6 +1239,7 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
   const world = {
     name,
     category: L.category,
+    ...(layout0?.venueId ? { venueId: layout0.venueId } : {}),
     outdoor: !!L.outdoor,
     background: L.outdoor || hasCity ? skyColorBg : lighting.bg,
     ...(!L.outdoor && indoorZones.length ? { textures: DEFAULT_INDOOR_TEXTURES } : {}),
@@ -1264,7 +1269,7 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
   };
 
   if (hasCity) {
-    if (!L.outdoor && cityAnchor && !cityAnchor.outdoor) {
+    if ((!L.outdoor || L.storey) && cityAnchor && !cityAnchor.outdoor) {
       const refZ = (streetAnchorDoor && zones.get(streetAnchorDoor.zone)) || indoorZones[0] || zList[0];
       // a building plan fixes the city round the whole building (its entrance), whichever rooms this scene shows
       const streetWall = L.cityRef?.wall || streetAnchorDoor?.wall || "back";
@@ -1315,6 +1320,9 @@ export function buildSet(layout0, { name = "H3 Set", hour = 12, fortify = [], se
     }
   }
 
+  if (L.storey) fitStorey(L, world, marks);
+  if (L.campus || L.underground || L.vessel) fitSite(L,world,isBlackout);
+  installProgramComponents(L,world,seed,marks);
   return {
     world,
     disaster: resolvedDisaster,

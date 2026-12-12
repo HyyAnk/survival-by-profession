@@ -1,3 +1,5 @@
+import { visiblePortals } from "../../channel/h3/engine/venue-portals.js";
+import { prepareVenue, venueWorld } from "../../channel/h3/engine/venue-actions.js";
 // H3 camera gate (2026-12-09): can the camera SEE the people the shot is about — and is the camera work in measure?
 //
 //   node pipeline/h3/cam-gate.mjs <episodeDir> [--verbose] [--scene other.json]
@@ -182,6 +184,8 @@ function checkScreenLeaps({ shot, name, subjects, camAt, at, warnings }) {
 const label = (sp, i) => sp.id || `${sp.type}#${i}`;
 
 export async function camGate({ world, cast, scene }) {
+  scene = prepareVenue(world,scene);
+  world = venueWorld(world,scene);
   const errors = [], warnings = [], report = [];
   const { resolveCut, prefabBox, segmentHitsBox, lensFov } = await imp("cutaway.js");
   const kit = await imp("camera-kit.js");
@@ -207,12 +211,13 @@ export async function camGate({ world, cast, scene }) {
     const hole = { T: T + 0.05, n, a, plane: sp.pos[n], u0: at[a] - hw, u1: at[a] + hw, v0: e.floor ? base : cv - hh / 2, v1: e.floor ? base + hh : cv + hh / 2 };
     (holes.get(i) || holes.set(i, []).get(i)).push(hole);
   }
+  if (scene.venueTimeline) visiblePortals(world, scene.venueTimeline, holes);
   const throughHole = (i, t, A, B) => (holes.get(i) || []).some((h) => {
     if (t < h.T || Math.abs(B[h.n] - A[h.n]) < 1e-6) return false;
     const s = (h.plane - A[h.n]) / (B[h.n] - A[h.n]);
     if (s < 0 || s > 1) return false;
     const u = A[h.a] + (B[h.a] - A[h.a]) * s, v = A[1] + (B[1] - A[1]) * s;
-    return u > h.u0 && u < h.u1 && v > h.v0 && v < h.v1;
+    return (!h.visible || h.visible(t,u)) && u > h.u0 && u < h.u1 && v > h.v0 && v < h.v1;
   });
   // the kit's view of a body: feet + a head 1.5 m above them
   let floorOf = null;   // World Atlas ground "follow" / "under": the feet's floor under (x, z), set below once the city is built
@@ -522,9 +527,10 @@ async function cityBoxes(world) {
     disaster: world.city.disaster || null,
     stage: { at: [ox, oz], r0: world.city.stage?.r0 ?? 60, r1: world.city.stage?.r1 ?? 160 } });
   c.prepare();
+  const stageY = c.stageY + (world.city.floorElevation ?? 0);
   return {
-    boxes: c.colliders.map((b) => ({ center: toSceneXZ(b.center[0], b.center[1]), half: b.half, rot: b.rot + yaw, h: b.h, y0: (b.y0 ?? 0) - c.stageY })),
-    ground: (x, z) => { const [lx, lz] = toCityXZ(x, z); return c.heightAt(lx, lz) - c.stageY; },
-    surface: (mode, x, z) => { const [lx, lz] = toCityXZ(x, z); return (mode === "under" && c.surfaceUnder ? c.surfaceUnder(lx, lz) : c.surfaceAt(lx, lz)) - c.stageY; },
+    boxes: c.colliders.map((b) => ({ center: toSceneXZ(b.center[0], b.center[1]), half: b.half, rot: b.rot + yaw, h: b.h, y0: (b.y0 ?? 0) - stageY })),
+    ground: (x, z) => { const [lx, lz] = toCityXZ(x, z); return c.heightAt(lx, lz) - stageY; },
+    surface: (mode, x, z) => { const [lx, lz] = toCityXZ(x, z); return (mode === "under" && c.surfaceUnder ? c.surfaceUnder(lx, lz) : c.surfaceAt(lx, lz)) - stageY; },
   };
 }

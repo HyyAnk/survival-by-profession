@@ -1,3 +1,5 @@
+import { fraction, initialDoor } from "./venue-route.js";
+import { fitVenueItem, venueItemKit } from "./venue-item-fit.js";
 import * as THREE from "../vendor/three.module.js";
 import {
   cloneTex,
@@ -185,6 +187,17 @@ const PREFAB_BUILDERS = {
     const [sx, sy, sz] = sp.size;
     const alongX = sx >= sz;
     const openFrac = THREE.MathUtils.clamp(sp.open ?? 0, 0, 0.92);
+    if (sp.venueDoors) {
+      const leaf = addBox(g,sx,sy,sz,mat,...sp.pos);
+      for(const sign of [-1,1]) addBox(g,alongX?.1:sx,sy+.1,alongX?sz:.1,ctx.darkMetalMat,
+        sp.pos[0]+(alongX?sign*(sx+.1)/2:0),sp.pos[1],sp.pos[2]+(alongX?0:sign*(sz+.1)/2));
+      ctx.scene.add(g);
+      return {group:g,update(t){
+        leaf.scale.y=1-.94*fraction(sp.venueDoors,t,openFrac);
+        leaf.position.y=sp.pos[1]+sy*(1-leaf.scale.y)/2;
+        ctx.colliders.setBox(sp.id,leaf.position.toArray(),[sx,sy*leaf.scale.y,sz]);
+      }};
+    }
     const curtainH = Math.max(0.18, sy * (1 - openFrac));
     const curtainCy = sp.pos[1] + (sy - curtainH) * 0.5;
     addBox(g, sx, curtainH, sz, mat, sp.pos[0], curtainCy, sp.pos[2]);
@@ -317,7 +330,7 @@ const PREFAB_BUILDERS = {
       : [gx, gy, gz];
 
     const update = (t, crowd = null) => {
-      let ang = stateAngle(sp.state);
+      let ang = sp.venueDoors ? swingSign * 1.52 * fraction(sp.venueDoors,t,initialDoor(sp)) : stateAngle(sp.state);
       if (sp.openAnim) {
         const a = sp.openAnim;
         const ok = easeInOut((t - a.openStart) / Math.max(0.01, a.openDur ?? 0.8));
@@ -606,7 +619,7 @@ const PREFAB_BUILDERS = {
           boomK = Math.max(boomK, Math.exp(-age * 6.5) * Math.abs(Math.cos(age * 24)));
         }
       }
-      let baseA = stateAngle();
+      let baseA = sp.venueDoors ? 1.52 * fraction(sp.venueDoors,t,initialDoor(sp)) : stateAngle();
       if (sp.openAnim) {
         const a = sp.openAnim;
         const ok = easeInOut((t - a.openStart) / Math.max(0.01, a.openDur ?? 0.8));
@@ -1690,7 +1703,8 @@ const PREFAB_BUILDERS = {
     if (!ctx.itemsApi || !ctx.itemKit) {
       throw new Error(`kit_item "${sp.id || sp.item}" requires itemKit in prefabCtx`);
     }
-    const item = ctx.itemsApi.makeItem(ctx.itemKit, sp.item, {
+    const kit = sp.venueFit ? venueItemKit(ctx.itemKit,sp.venueFit.color) : ctx.itemKit;
+    const item = ctx.itemsApi.makeItem(kit, sp.item, {
       params: sp.params || {},
       pose: sp.pose || {},
       lod: sp.lod ?? 0,
@@ -1699,10 +1713,12 @@ const PREFAB_BUILDERS = {
     const pos = sp.pos || [0, 0, 0];
     const rotY = sp.rotY ?? (sp.yaw != null ? (sp.deg ? (sp.yaw * Math.PI) / 180 : sp.yaw) : 0);
     const scale = sp.scale ?? 1;
-    item.group.position.set(pos[0], pos[1], pos[2]);
-    if (rotY) item.group.rotation.y = rotY;
-    if (scale !== 1) item.group.scale.setScalar(scale);
-    ctx.scene.add(item.group);
+    const fitted = sp.venueFit ? fitVenueItem(item,sp) : null;
+    const group = fitted?.group ?? item.group;
+    group.position.set(...pos);
+    if (rotY) group.rotation.y = rotY;
+    if (scale !== 1) group.scale.setScalar(scale);
+    ctx.scene.add(group);
 
     let scr = null;
     const scrSpec = sp.screen || sp.show || null;
@@ -1713,7 +1729,7 @@ const PREFAB_BUILDERS = {
       ctx.itemsApi.itemLight(item, { noInk: ctx.excludeFromOutline, ...(typeof sp.light === "object" ? sp.light : {}) });
     }
 
-    const b = item.result?.r?.bbox;
+    const b = fitted?.bbox ?? item.result?.r?.bbox;
     const topY = b ? b.max[1] * scale : (sp.size?.[1] ?? 0.75);
     if (sp.collider !== false && b) {
       const sx = (b.max[0] - b.min[0]) * scale;
@@ -1754,7 +1770,7 @@ const PREFAB_BUILDERS = {
         }
       : undefined;
 
-    return { group: item.group, item, topY, update };
+    return { group, item, topY, update };
   },
 
   /** Instanced grass tufts / field for stages without world.city — sways in wind & helicopter downwash (`setDownwash(list)`). */

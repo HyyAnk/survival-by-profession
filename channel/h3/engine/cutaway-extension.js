@@ -81,6 +81,24 @@ function studioFront(world, instances, room, id) {
   return panel;
 }
 
+// A high shot through a cut wall can look past the edge of a legacy plan slab. Add a
+// camera-only apron on those shots, leaving level shots, windows and the canon set untouched.
+function planApron(mesh, box, reach) {
+  const [x, y, z] = box.min, [X, , Z] = box.max;
+  const strips = [[x-reach, z-reach, X+reach, z], [x-reach, Z, X+reach, Z+reach],
+    [x-reach, z, x, Z], [X, z, X+reach, Z]];
+  return strips.map(([a,b,c,d]) => {
+    const plate = new Mesh(new PlaneGeometry(c-a,d-b),mesh.material);
+    plate.name = "cutaway:plan_apron";
+    plate.rotation.x = -Math.PI/2;
+    plate.position.set((a+c)/2, y+0.055, (b+d)/2);
+    plate.visible = false;
+    plate.receiveShadow = true;
+    mesh.parent.add(plate);
+    return plate;
+  });
+}
+
 /** Meshes are shared across matching shots. The original prefabs are never mutated. */
 export function createSetExtensions(world, instances, prefabBox) {
   const planes = [];
@@ -90,9 +108,16 @@ export function createSetExtensions(world, instances, prefabBox) {
     if (!mesh?.parent || !mesh.geometry?.attributes?.uv) continue;
     planes.push({ i, mesh, type: sp.type, y: sp.pos[1], box: prefabBox(sp), timed: sp.showAt != null || sp.hideAt != null });
   }
+  const slab = planes.find(p => world.prefabs[p.i].id === "plan_slab_floor");
   const cache = new Map();
   return (room, cams, hidden, id) => {
     const result = [];
+    if (slab && !hidden.has(slab.i) && cams.length && cams.every(p => p[1] > room.max[1])) {
+      const reach = Math.ceil(Math.max(...cams.map(p => p[1]-room.min[1])) * 2 + 3);
+      const key = "apron/" + reach;
+      if (!cache.has(key)) cache.set(key, planApron(slab.mesh,slab.box,reach));
+      result.push(...cache.get(key));
+    }
     if (world.rooms[id].studioFront && cams.length && cams.every(c => c[1] <= room.max[1] && c[2] < room.max[2])) {
       const key = `front/${id}`;
       if (!cache.has(key)) cache.set(key, studioFront(world, instances, room, id));

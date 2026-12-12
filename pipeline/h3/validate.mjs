@@ -1,4 +1,5 @@
 import { VISEMES } from "../../channel/h3/engine/visemes.js";
+import { prepareVenue } from "../../channel/h3/engine/venue-actions.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -29,7 +30,9 @@ export async function validateH3Episode(epDirInput) {
   const world = readJson(worldPath);
   errors.push(...checkFilmLook(world));
   const cast = readJson(castPath);
-  const scene = readJson(scenePath);
+  let scene = readJson(scenePath);
+  try { scene = prepareVenue(world,scene); }
+  catch (error) { return { ok:false, errors:[...errors,error.message], warnings }; }
 
   const { hasPrefab, PREFAB_TYPES } = await import(
     pathToFileURL(path.join(ROOT, "channel", "h3", "engine", "prefabs.js")).href
