@@ -16,7 +16,9 @@ Mặc định lệnh xuất một phim 16:9. Cờ `--build-only` dừng sau khi 
 
 ## Phạm vi áp dụng
 
-Cảnh 1 của E902 lần lượt áp dụng [đợt 1](h3-e902-pilot.md), [đợt 2](h3-e902-phase2.md), [đợt 3](h3-e902-phase3.md), [đợt 4](h3-e902-phase4.md) và [đợt 5](h3-e902-phase5.md). Lệnh xuất bản G với 29 cú máy và [quy tắc tiếp xúc mới](h3-solid-contacts.md). Dữ liệu C, góc rộng D, E và F vẫn có trong thư mục `takes`. Mốc 80,964 giây, ánh sáng phòng và vị trí riêng của các diễn viên chỉ áp dụng cho bản thu này.
+Cảnh 1 của E902 lần lượt áp dụng [đợt 1](h3-e902-pilot.md), [đợt 2](h3-e902-phase2.md), [đợt 3](h3-e902-phase3.md), [đợt 4](h3-e902-phase4.md), [đợt 5](h3-e902-phase5.md) và [đợt 6](h3-e902-phase6.md). Lệnh xuất bản H với 20 cú máy, giữ [quy tắc tiếp xúc](h3-solid-contacts.md) và âm thanh của G. Dữ liệu C, góc rộng D, E, F và G vẫn có trong thư mục `takes`. Mốc 80,964 giây, ánh sáng phòng và vị trí riêng của các diễn viên chỉ áp dụng cho bản thu này.
+
+Khi biên dịch cảnh mới, S3 ưu tiên góc trung và góc rộng, chọn tiêu cự theo không gian, duy trì trục hành động và kiểm tra cỡ hình thực tế. Xem [cách đọc báo cáo camera](h3-e902-phase6.md).
 
 Khi biên dịch cảnh mới, S3 bật `motion.contactBalance` để giữ khoảng cách giữa hai đầu, nhấc chân khi đổi hướng và chuyển chân trụ ở các cú xoay gắt đủ điều kiện. Các bản đã lưu thiếu cờ này giữ cách xử lý cũ.
 

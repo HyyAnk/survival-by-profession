@@ -1,5 +1,6 @@
 import { axisSide, cameraAt } from "../../../channel/h3/engine/camera-kit.js";
 import { composeShot } from "./composition.mjs";
+import { obstructionCost } from "./sightlines.mjs";
 import { fitOptics } from "./optics.mjs";
 
 function screenTravel(id, shot, cam, position) {
@@ -32,17 +33,18 @@ export function directSequence(drafts, position, zones) {
     // A change of threat needs enough surrounding space to locate it.
     if (shot.intent === "action" && prev?.intent === "action" && shared.length < 2 &&
         shot.subjects.some(id => !shared.includes(id))) shot.frame.size = Math.max(3.4, shot.frame.size);
-    let chosen;
+    let chosen, best = Infinity;
     for (const turn of [0, -35, 35, -75, 75, 180]) {
       const frame = {...shot.frame, from:shot.frame.from + turn};
       const next = fitOptics({...shot,frame}, position, zones);
       chosen ??= next;
-      if (!priorSide && !direction) break;
+      if (!priorSide && !direction && shot.subjects.length === 1) break;
       const cam = cameraAt(next, shot.t0, at);
       if (!cam || (priorSide && axisSide(pair,cam,at,shot.t0) !== priorSide)) continue;
       if (direction && screenTravel(walker, next, cam, position) === -direction) continue;
-      chosen = next;
-      break;
+      const cost = obstructionCost(next,at) + Math.abs(turn)/180;
+      if (cost < best) { chosen = next; best = cost; }
+      if (cost === 0) break;
     }
     result.push(chosen);
   }

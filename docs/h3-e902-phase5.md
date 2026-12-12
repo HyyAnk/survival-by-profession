@@ -1,6 +1,6 @@
 # H3-E902 · Đợt 5 · Điểm tiếp xúc và chuyển chân trụ
 
-[Lệnh demo](h3-demo.md) dựng bản F từ [bản E](h3-e902-phase4.md), giữ dữ liệu F trong `takes/F` rồi xuất [bản G](h3-solid-contacts.md). Cả ba dùng cùng 29 cú máy, 11 nhân vật, bản thu 80,964 giây, lời thoại và thời điểm tiếp xúc. Khi xuất riêng, nhạc và tiếng động tự sinh có thể khác nhau.
+[Lệnh demo](h3-demo.md) dựng bản F từ [bản E](h3-e902-phase4.md), giữ dữ liệu F trong `takes/F` rồi tạo [bản G](h3-solid-contacts.md) làm mốc cho [đợt 6](h3-e902-phase6.md). Cả ba dùng cùng 29 cú máy, 11 nhân vật, bản thu 80,964 giây, lời thoại và thời điểm tiếp xúc. Khi xuất riêng, nhạc và tiếng động tự sinh có thể khác nhau.
 
 ## Thay đổi
 

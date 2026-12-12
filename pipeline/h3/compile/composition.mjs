@@ -14,7 +14,7 @@ export function composeShot(shot, position) {
     [0,1].map(k => g.reduce((sum, p) => sum + p[k], 0) / g.length));
   const travel = Math.max(0, ...centres.map(([x,z]) => Math.hypot(x-centres[0][0],z-centres[0][1])));
   const size = Math.max(spans[intent] ?? spans.observe, (spread + 1.5) * 9/16);
-  const frame = { on: ids, from: shot.frame.from ?? 0, size: +size.toFixed(3) };
+  const frame = { on: ids.length === 1 ? ids[0] : ids, from: shot.frame.from ?? 0, size: +size.toFixed(3) };
   if (intent === "dialogue" || intent === "reaction") frame.shift = [0, -.22];
   if (shot.emphasis === "face") {
     frame.size = "close";

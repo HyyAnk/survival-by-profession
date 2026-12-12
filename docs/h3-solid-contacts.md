@@ -1,6 +1,6 @@
 # H3 · Tiếp xúc giữa người, zombie và đồ vật
 
-S3 bật `motion.solidContacts` khi biên dịch cảnh mới. Cảnh 1 của E902 xuất bản G. Bản F của [đợt 5](h3-e902-phase5.md) được giữ để đối chiếu. G giữ nguyên diễn xuất đã dàn, bản thu, 29 cú máy và các khoảng tiếp xúc của F. Bản lưu cũ thiếu cờ này giữ cách xử lý cũ. Khi chuyển một cảnh viết tay sang quy tắc mới, bật cờ cho toàn bộ nhân vật có `motion` rồi dựng lại.
+S3 bật `motion.solidContacts` khi biên dịch cảnh mới. Cảnh 1 của E902 giữ bản G làm mốc cho [bản H](h3-e902-phase6.md). Bản F của [đợt 5](h3-e902-phase5.md) được giữ để đối chiếu. G giữ nguyên diễn xuất đã dàn, bản thu, 29 cú máy và các khoảng tiếp xúc của F. Bản lưu cũ thiếu cờ này giữ cách xử lý cũ. Khi chuyển một cảnh viết tay sang quy tắc mới, bật cờ cho toàn bộ nhân vật có `motion` rồi dựng lại.
 
 ## Quy tắc từ 12/12/2026
 

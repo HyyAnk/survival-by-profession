@@ -119,3 +119,9 @@ test("6F distinguishes hidden faces, empty views, and an intentional insert", ()
   assert.equal(measure(s,()=>[]).seconds.unclassified,2);
   assert.equal(measure({...s,emphasis:"detail"},()=>[]).seconds.detail,2);
 });
+
+test("a group seen end-on is reframed so the foreground performer does not hide the other", () => {
+  const shot = {...draft("action",["a","b"]),frame:{from:0}};
+  const [chosen] = directSequence([shot],id=>[0,id==="a" ? 0 : 2],[]);
+  assert.ok(Math.abs(chosen.frame.from)>=35);
+});

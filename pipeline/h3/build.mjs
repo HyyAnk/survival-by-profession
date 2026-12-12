@@ -334,13 +334,19 @@ export async function buildBgmFor(stageDir, data, duration, outFile, opts = {}) 
 
 export { copyRecursive };
 
-export async function buildH3Episode(epDirInput, { skipCheck = false } = {}) {
+export async function buildH3Episode(epDirInput, { skipCheck = false, soundStage = null } = {}) {
   const epDir = path.resolve(epDirInput);
   const val = await validateH3Episode(epDir);
   if (!val.ok) {
     throw new Error(`Validation failed:\n${val.errors.join("\n")}`);
   }
 
+  // A camera-only comparison can retain the original sound perspective and score seed.
+  const mixDir = soundStage ? path.resolve(soundStage) : epDir;
+  const mix = soundStage ? { ...val, scene: readJson(path.join(mixDir,"scene.json")) } : val;
+  if (mix.scene.duration !== val.scene.duration || mix.scene.compiled?.episode !== val.scene.compiled?.episode ||
+      mix.scene.compiled?.scene !== val.scene.compiled?.scene)
+    throw new Error("The sound reference must match the picture stage and duration");
   const videoDir = path.join(epDir, "video");
   const assetsDir = path.join(videoDir, "assets");
   ensureDir(assetsDir);
@@ -364,14 +370,14 @@ export async function buildH3Episode(epDirInput, { skipCheck = false } = {}) {
   }
   // auto-foley (pipeline/h3/fx-foley.mjs): footsteps, impacts, gunfire, blasts, fire by screen %, steam/smoke hiss, breaks, collapses, cars
   {
-    const rf = await buildFoleyFor(epDir, val, Number(val.scene.duration), path.join(assetsDir, "audio", "foley_auto.wav"));
+    const rf = await buildFoleyFor(mixDir, mix, Number(val.scene.duration), path.join(assetsDir, "audio", "foley_auto.wav"));
     if (rf) sceneForHtml = { ...sceneForHtml, audio: { ...(sceneForHtml.audio || {}), foley: rf.file } };
   }
   // spatial ambience & music score (pipeline/h3/audio-score.mjs): multi-take room/exterior bed + beat/fight BGM, voice-ducked
   {
-    const ra = await buildAmbienceFor(epDir, val, Number(val.scene.duration), path.join(assetsDir, "audio", "ambience_auto.wav"));
+    const ra = await buildAmbienceFor(mixDir, mix, Number(val.scene.duration), path.join(assetsDir, "audio", "ambience_auto.wav"));
     if (ra) sceneForHtml = { ...sceneForHtml, audio: { ...(sceneForHtml.audio || {}), ambience: ra.file } };
-    const rb = await buildBgmFor(epDir, val, Number(val.scene.duration), path.join(assetsDir, "audio", "bgm_auto.wav"));
+    const rb = await buildBgmFor(mixDir, mix, Number(val.scene.duration), path.join(assetsDir, "audio", "bgm_auto.wav"));
     if (rb) sceneForHtml = { ...sceneForHtml, audio: { ...(sceneForHtml.audio || {}), bgm: rb.file } };
   }
   const ov = buildH3Overlays({

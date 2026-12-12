@@ -35,7 +35,9 @@ async function stageDemo(input, id, number, output) {
   const { prepareFifth } = await import("./pilot/phase5.mjs");
   prepareFifth(takes);
   const { prepareSolidTake } = await import("./pilot/solid-take.mjs");
-  return prepareSolidTake(takes);
+  prepareSolidTake(takes);
+  const { prepareSixth } = await import("./pilot/phase6.mjs");
+  return prepareSixth(takes);
 }
 
 async function demo() {
@@ -53,7 +55,8 @@ async function demo() {
   done++;
   step = "build";
   log("STEP", "2/" + total + " validate, rebuild and check HyperFrames · " + stage);
-  const { videoDir, duration } = await buildH3Episode(stage);
+  const soundStage = id === "H3-E902" && number === 1 ? path.join(output,"takes","G") : null;
+  const { videoDir, duration } = await buildH3Episode(stage, { soundStage });
   const assets = path.join(videoDir, "assets");
   const engine = verifyDemoEngine(path.join(ROOT, "channel/h3/engine"), path.join(assets, "h3"));
   const world = readJson(path.join(assets, "world.json"));
