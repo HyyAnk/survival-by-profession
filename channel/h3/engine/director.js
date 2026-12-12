@@ -1,3 +1,5 @@
+import { prepareVenue, venueWorld } from "./venue-actions.js";
+import { venueRuntime } from "./venue-runtime.js";
 import * as THREE from "../vendor/three.module.js";
 import { loadTextureMap, makeToonGradient, makeScorchShieldTexture } from "./materials.js";
 import { createH3Renderer, createOutlineComposer } from "./renderer.js";
@@ -252,6 +254,10 @@ function inWindows(windows, t) {
  * Zero per-episode JavaScript required.
  */
 export async function createDirector({ world, cast, scene: sceneSpec, canvas, textureBase = "./assets/textures" }) {
+  if (sceneSpec.venueActions) {
+    sceneSpec = prepareVenue(world, sceneSpec);
+    world = venueWorld(world,sceneSpec);
+  }
   const film = resolveFilmLook(world);
   const renderer = createH3Renderer(canvas);
   const scene = new THREE.Scene();
@@ -301,7 +307,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   let city = null;
   let cityToSceneXZ = (lx, lz) => [lx, lz];
   let sceneToCityXZ = (sx, sz) => [sx, sz];
-  let cityYaw = 0;
+  let cityYaw = 0, cityStageY = 0;
   if (world.city?.data) {
     const [{ createCity, loadCityKit, applyCityAtmosphere }, { resolveDisaster }] = await Promise.all([import("./city.js"), import("./city-disaster.js")]);
     const kitBase = new URL("../../atlas/kit/", import.meta.url).href;
@@ -331,7 +337,8 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     const cityPivot = new THREE.Group();
     cityPivot.name = "cityPivot";
     if (cityYaw) cityPivot.rotation.y = cityYaw;
-    city.group.position.set(-ox, -city.stageY, -oz);
+    cityStageY = city.stageY + (world.city.floorElevation ?? 0);
+    city.group.position.set(-ox, -cityStageY, -oz);
     cityPivot.add(city.group);
     scene.add(cityPivot);
     city.prepare();
@@ -346,7 +353,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     }
     for (const c of city.colliders) {
       const [sx, sz] = cityToSceneXZ(c.center[0], c.center[1]);
-      colliders.setObb(`city:${c.id}`, [sx, (c.y0 ?? 0) - city.stageY + c.h / 2, sz], [c.half[0], c.h / 2, c.half[1]], c.rot + cityYaw);
+      colliders.setObb(`city:${c.id}`, [sx, (c.y0 ?? 0) - cityStageY + c.h / 2, sz], [c.half[0], c.h / 2, c.half[1]], c.rot + cityYaw);
     }
   }
 
@@ -366,7 +373,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     } else {
       y = mode === "under" && city.surfaceUnder ? city.surfaceUnder(lx, lz) : city.surfaceAt(lx, lz);
     }
-    return Number.isFinite(y) ? y - city.stageY : 0;
+    return Number.isFinite(y) ? y - cityStageY : 0;
   }
 
   // Build actors from cast.json (supports either map or array)
@@ -374,6 +381,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   if (castEntries.length) await preloadRigAssets(rigAssetsFor(castEntries, sceneSpec));   // every figure is D
   const figures = new Map();
   const lives = new Map();
+  const applyVenue = (sceneSpec.venueActions || world.components?.some(c=>c.open || c.on)) && venueRuntime({ world, scene, events:sceneSpec.venueTimeline || [], figures, prefabsById, colliders });
   for (const [id, cfg] of castEntries) {
     // every figure is rig3 D (owner 2026-12-10: rig v2 and the look-test variants A / B / C were removed; `rig` is ignored)
     const figShared = { actorId: id, toonGrad, inkMat, scorchShieldTex, cinematic: !!film };
@@ -508,6 +516,8 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
 
   const fx = createFxSystem(scene, excludeFromOutline, world.fx || {});
   // sky & weather (sky.js, opt-in: world.sky): time of day, weather, precipitation, wet / snowy ground — absent = nothing built
+  const venueExterior = world.vessel
+    ? (await import("./venue-vessel.js")).movingExterior(scene,world.vessel) : null;
   let sky = null;
   if (world.sky) {
     const { createSky } = await import("./sky.js");
@@ -1129,6 +1139,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       }
       if (sceneItems) sceneItems.applyTwoHandAndHands(t, occupiedHands, ikSuppressed);
     }
+    applyVenue?.(t);
   }
 
   // Bake each gunshot's exact muzzle world position at ev.t so shells/smoke work on arbitrary seeking!
@@ -1183,8 +1194,8 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   // moved to the nearest clear set-up (camera-kit.js avoidCity; the camera gate reports the same moves as [CAM_CITY])
   const cityCam = [];
   if (city && kitAt) {
-    const blk = cityBlocker(city.colliders.map((c) => ({ center: cityToSceneXZ(c.center[0], c.center[1]), half: c.half, rot: c.rot + cityYaw, h: c.h, y0: (c.y0 ?? 0) - city.stageY })),
-      32, (x, z) => { const [lx, lz] = sceneToCityXZ(x, z); return city.heightAt(lx, lz) - city.stageY; });   // W6: the land itself blocks too (a camera under a hill, a hill between)
+    const blk = cityBlocker(city.colliders.map((c) => ({ center: cityToSceneXZ(c.center[0], c.center[1]), half: c.half, rot: c.rot + cityYaw, h: c.h, y0: (c.y0 ?? 0) - cityStageY })),
+      32, (x, z) => { const [lx, lz] = sceneToCityXZ(x, z); return city.heightAt(lx, lz) - cityStageY; });   // W6: the land itself blocks too (a camera under a hill, a hill between)
     const shots = sceneSpec.camera.shots;
     shots.forEach((cs, i) => {
       if (!isKitShot(cs) || cs.city === "keep") return;
@@ -1201,7 +1212,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   // counted. After the camera moves above, so the final set-ups decide.
   const cityTrees = [];
   if (city && world.city.clearTrees !== false && sceneSpec.camera?.shots?.length) {
-    const [ox, oz] = world.city.origin || [0, 0], sy = city.stageY;
+    const [ox, oz] = world.city.origin || [0, 0], sy = cityStageY;
     const trees = city.treesNear(ox, oz, world.city.treeReach ?? 450).map((t) => {
       const [sx, sz] = cityToSceneXZ(t.x, t.z);
       const foot = t.foot ? cityToSceneXZ(t.foot[0], t.foot[1]) : null;
@@ -1379,6 +1390,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     city?.paint?.update(camera, t, renderer, { everyFrame: true });   // grass tufts + wind on the timeline (the mask redrawn each frame: seekable)
     // The city mask cannot see the temporary studio floor. update() resets visibility at the next seek.
     if (cutter?.extendedFloor && city?.paint?.tufts) city.paint.tufts.mesh.visible = false;
+    venueExterior?.(t);
     if (sky) {   // after the camera: rain / snow wrap round it
       sky.update(t, camera);
       composer.setFog?.(scene.fog.near, scene.fog.far);

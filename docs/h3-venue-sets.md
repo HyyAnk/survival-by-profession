@@ -39,6 +39,22 @@ report).
 
 The board prints the order. `--next` gives the first unit that is free and not blocked.
 
+## P0 — catalog and handoff contract
+
+- Run `node --test pipeline/h3/venue/catalog.test.mjs` and the board before starting each pass. Every multi-storey
+  entry declares `floors`. Unknown capabilities stop the board, including --next. The 42 P0a-only entries are eligible
+  for development after P0a. Eligibility is separate from production approval.
+- `venue/catalog.mjs` resolves a named site first. For the 82 entries without one, `defaultSite(unit)` supplies an
+  isolated rectangular test shell with a centered door. Never feed a test id into canon storage. An actual atlas
+  anchor takes precedence for real scenes. When several tenants or buildings share a type or site, use an explicit
+  unit id to disambiguate. Never silently pick the last registered module.
+- Keep the two-fix cap. Review means handed in, even with failures. Only the owner may approve after current checks
+  pass and visual review. A return needs notes. Only an explicitly reassigned agent can reopen that existing file
+  from changes to wip. The police pilot is a compatibility fixture until the full unit qualifies.
+- Delivery order is P0 → P0a → P0b → P0c → P0d (shared components) → P0e (transitions and interaction) →
+  P0f (environment and continuity) → P0g (review gallery). Verify one pass before beginning the next.
+  Local verification is separate from owner merge and release of board locks.
+
 ## 3. Platform first (shared code: one platform subagent per pass, on a branch)
 
 Venue units are NEW FILES only (`pipeline/h3/compile/venues/<id>.mjs`), so many unit subagents can work side by side.
@@ -69,7 +85,7 @@ in `venue_sets.json` becomes `done`, and the board unblocks the units that need 
   - Cameras per room: two wides from opposite sides, one high corner, and one eye-level detail toward the room's "show"
     wall.
   - Then compile → validate → build → snapshot → a contact sheet per room group, plus the plan sheet (`plan-sheet.py`).
-    The default site is the first site the board lists.
+    Use the catalog default site, including its test shell when no site is listed.
   - Gates print only problems:
     - `VENUE_OVERLAP`: rooms overlapping.
     - `VENUE_UNREACHABLE`: a room no door reaches from the entrance.
@@ -88,6 +104,38 @@ in `venue_sets.json` becomes `done`, and the board unblocks the units that need 
   - `venue-board.mjs` reads `meta.status` and `meta.author` from the folder (this already works).
   - P0a sets `platform.P0a.state: "done"` and the police unit to `review`.
 
+#### P0a implementation and verification
+
+- `venue/registry.mjs` discovers sorted unit modules. A filename beginning with an underscore is a shared helper.
+  Use the sample's literal `meta.status` spelling so the board and discovery can read a claim without running its code.
+  Ordinary episodes see approved units and the existing police compatibility pilot. A checker imports its target
+  explicitly, so an unfinished draft elsewhere cannot interrupt the run. Site bindings in the catalog take priority
+  over type bindings. Resolve collisions through the building entry's `venueId`. Increase `meta.version` for a changed
+  layout or dressing pool. The original pilot at version 1 retains the old cache signature.
+- `dressingApi` exposes wall placement, seeded random generators, palette, kit item creation, floor clearance,
+  ceiling points and wall spot allocation. A unit calls `ctx.add(candidate)` for each seeded placement. The checking
+  scene reads `states[name]` as a dressing patch, a room-to-patch map, or a function of `{room,world,state}`.
+  A patch accepts `remove` (pool ids) and `add` (prefabs). The pilot exports empty overrides to preserve the original.
+- Run `node --test pipeline/h3/venue/*.test.mjs`, then `node pipeline/h3/venue-check.mjs police_station`.
+  The checker requires Node, Python with Pillow and Playwright, and Chromium or local Chrome. A built city layout
+  supplies the real shell when available. The checker tries the listed sites in order, then records a test fixture if
+  none can be resolved. An explicit `--site` must match the unit and have a built entrance, or the check stops.
+  Headless snapshots omit distant city and terrain shade pre-bakes. They retain the street and site transform.
+- `episodes/_venue_<id>/h3/<state>/` contains the plan, per-room stage JSON, fresh local pools, built H3 pages,
+  four JPEGs per room at 1/3/5/7 seconds, a top view, contact sheets in groups of four, and `report.json`.
+  A complete run sets `complete` after all requested builds and captures finish only if every room was requested.
+  The SHA-256 in the report is for the unit source checked. A partial run replaces the state report with partial
+  evidence. Read the file list from the report, since older unselected stage files may still exist.
+- Exit status 0 means no findings, 1 means the report and sheets were produced with gate findings, and 2 indicates an
+  invalid request or failed build/capture. Keep the original pilot in review even if the platform regression passes.
+  The owner controls the platform release flag after integration.
+- The crowd check bakes 40 dead agents for four seconds in every selected room and samples each simulation tick
+  against the engine wall solids and face reach. The clearance, floating kit item, bare wall and coplanar checks
+  inspect compiled placement geometry. They are conservative checks, not a per-triangle visibility test.
+  In particular a shelf upright within 8 mm of the shelf edge or two skirting strips meeting in a corner can be
+  reported. Review these pairs in the sheets. Apply at least 30 visible pieces per ordinary room, 60 per hall and
+  0.2 pieces per square metre. Explicitly unfurnished rooms skip density and bare-wall checks.
+
 ### P0b — plan generator: floors, halls, atria, wings, yards
 
 - Floors: a program room carries `floor: n`. Floors stack at the type's storey height, stair / lift cores line up through
@@ -103,6 +151,29 @@ in `venue_sets.json` becomes `done`, and the board unblocks the units that need 
   high-camera weak spot.
 - Regress: the police plan is identical when its program uses none of the new keys.
 
+#### P0b implementation and verification
+
+The front door is at x = 0, z = 0. Add `floor: 0` to the ground rooms and `floor: 1` and up for
+higher levels. The old unlabelled single-floor program (including the police gym in a back row) keeps its original
+layout and cache key. New plans include the precise shell footprint, floor count, height, site and seed in the key.
+
+- `program.shape` is `double` (default), `L`, `T` or `U`. Set `width` (main bar only), `wingLength`,
+  `storeyHeight` (3.6 m default), `floors` (otherwise inferred) and `lift: true` as needed. Front/back and
+  corridor depth ranges use their midpoints so cores remain aligned. Reserve 10 m across each wing.
+- The entrance room must be a ground-floor front room. Room ids are unique across the building. Use `row: "back"`
+  for rear rooms and `wing: 1` or `wing: 2` for side branches, with optional `side: -1` or `1`. A width `w`
+  is a proportional share along a row. Declare stair and lift cores once at level zero. The generator supplies
+  missing stairs, spines and aligned vertical links. A lift has a landing and doors. Ride animation is separate.
+- A `hall` spans both rows. One `atrium` may start on any floor and use `span` (at least two storeys). Its
+  galleries, opening, rails and stair flights align through the whole shaft. A `mezzanine` includes its own
+  half-height deck and stairs and needs a storey of at least 4.8 m (5.2 m default with a mezzanine).
+  A single ground-floor `yard` reserves depth `d` behind the wings, with a gate, parking stripes and loading dock.
+- `storeyPlan` rejects impossible sizes and invalid horizontal links. Check irregular footprints with
+  `planIssues` before accepting a plan. No automatic subdivision of concave lots or staggered multiple atria.
+  Test with `node --test pipeline/h3/venue/*.test.mjs pipeline/h3/cutaway-extension.test.mjs`.
+  The checker outputs `plan.png` plus `plan-level-N.png` for each upper floor, indexed by `report.plans`.
+  The multi-level synthetic regression in `venue/storeys.test.mjs` exercises all four shapes and the H3 stage builder.
+
 ### P0c — sites, underground, vessels
 
 - A `site`: several buildings + grounds inside the atlas lot (a campus, a plant, a port, a park). It ties into the W5
@@ -111,6 +182,186 @@ in `venue_sets.json` becomes `done`, and the board unblocks the units that need 
   interior only.
 - `vessel`: ship decks and an aircraft cabin as a set that can move. It ties into the transport engine
   (`docs/transport-vehicles-engine.md`).
+
+#### P0c implementation and verification
+
+- A site uses `program.site.buildings: [{ id, rect }]`. Use `rect: [x0,z0,x1,z1]` in metres for every room,
+  `building` for enclosed rooms, and `kind: "grounds"` for courtyards and paths. All rectangles share one local
+  frame with the main entrance at the origin. Explicitly partition a complex shape into adjacent rectangles.
+  Set `program.links: [{id, between: ["entry","outside"], wall: "back", at: 0}, ...]` for every door and path.
+  A shared opening picks its wall from the adjoining rooms. Use `program.windows: [{id,room,wall,at,w,h}]`
+  for windows. The position along the wall is x for front/back and z for left/right. It is in site coordinates.
+- `shellFrom(anchor,layout,program)` uses the matched W5 lot polygon for a site, including lots with no mass.
+  The generated site replaces existing buildings and props on that lot and retains the rest of the city. A
+  real lot rejects building or room rectangles outside its boundary, including concave intrusions. A synthetic
+  test uses the checker fixture when no anchor is available. The plan key includes the shell and spatial program.
+- For a basement or tunnel use `floor: -1` and lower, with a surface landing on level zero. Set
+  `verticalLinks: [{id,kind:"stairs",between:["steps_b1","steps"]}]` between aligned `stair_core` rooms
+  from lower to higher. A `lift` uses two `lift_core` rooms. Elevation is level times storeyHeight. Enclosed
+  below-grade rooms omit sky, city and sun. A `tunnel` adds lining ribs and overhead fixtures. Exit through a
+  surface landing. The checker produces one plan per level, including basements.
+- Add `program.vessel: {kind:"ship", vehicle:{type:"cruise_ship",path:[{t:0,pos:[0,0]},{t:8,pos:[0,55]}]}}`.
+  Select `kind:"aircraft"` with a fixed-wing type such as `airliner` and XYZ positions. A stationary offshore
+  `platform` takes no vehicle. The optional `offset` is the local XYZ offset of level zero in the transport frame.
+  Use an explicit `deck` room for railings or a `cabin` room for passenger seat banks. An aircraft cabin needs
+  at least 2.55 × 4 m. Use the normal window list to open the exterior view. A non-site vessel can also use the
+  P0b packed program, including multiple decks and a central atrium. For a mixed site use `vessel.building`
+  to limit the moving view to one interior, leaving the rest of the site stationary.
+- The engine samples H3 `vehicleFrame` on every seek. Actors, contacts, camera and the floor share local
+  coordinates. The inverse of the vehicle frame drives the ocean or cloud and ground surroundings. This provides
+  the inside view. The existing transport renderer still owns full exterior vehicle shots. A cut transfers
+  between the moving interior and its stationary site. There is no moving gangway or continuous boarding solve.
+- Run `node --test pipeline/h3/venue/*.test.mjs`. The executable examples in `venue/site-plan.test.mjs`
+  cover a two-building lot over a basement, invalid boundaries, eight ship decks, mixed sites and seek replay.
+
+### P0d — shared venue components
+
+Use `room.components` for objects that define blocking. They are available to the compiler before the
+camera pass, including on a deck or in a yard. Use `api.component(ctx,spec)` inside the venue's `dress`
+for optional interior dressing. These candidates join the per-room pool, and the episode can suppress
+a candidate by putting its full id in the dressing state's `remove` array. Bump `meta.version` when changing
+the plug-in's dress logic. A change to declared component geometry invalidates the saved layout and room pool.
+
+```js
+// Inside a 6 × 5 m room named "office" in a program
+components: [
+  { id:"meeting", kind:"table", at:[3,0,2], material:"wood_light" },
+  { id:"guest", kind:"chair", at:[3,0,3], turn:2, condition:"worn" },
+  { id:"bottle", kind:"bottle", at:[3.3,0.75,2] }
+]
+// Inside dress(api,ctx)
+api.component(ctx,{ room:"office", id:"file", kind:"file_cabinet", at:[1,0,1] });
+```
+
+- `at` is the bottom centre in metres from the room's low X, floor Y and low Z. A positive `turn`
+  rotates the front from +Z to +X in quarter turns (0–3). The default physical sizes are in
+  `pipeline/h3/venue/component-catalog.mjs`. Supply either a scalar `scale` or local `size:[width,height,depth]`.
+  Use 0.5–2 times each default dimension, or 0.25–8 for walls, ceilings, stairs and rails. The declared envelope
+  must fit the room. Reserve space for door swings and the actor standing in front. Mount attachments against
+  an actual wall, and provide support at the specified Y for small objects.
+- `material` is a slot from the atlas palette. The resolved tint applies to primary surfaces, leaving details
+  such as glass and controls to the model. `city` can select a theme. Seeds use the place seed and stable id.
+  Conditions are `new`, `worn` and `broken`. Atlas objects additionally support `toppled` (an actual quarter-turn
+  about X, with the collision envelope and anchors updated). A broken window adds a cracked pane and a broken
+  door uses the H3 broken leaf. Architectural components are standalone inserts. Use plan doors and windows
+  to form apertures and routes between rooms.
+- Architecture includes `wall`, `door`, `window`, `ceiling`, `stairs`, `rail`. Furniture includes `table`, `chair`,
+  `sofa`, `bed`, `cabinet`, `shelf`. Utilities include `toilet`, `basin`, `ac`, `socket`. Retail includes `checkout`,
+  `stocked_rack`, `fridge`, `vending`. Office includes `computer`, `printer`, `file_cabinet`, `notice_board`.
+  Detail includes `paper`, `bottle`, `carton`, `dust`, `crack`.
+- Each emitted `world.components[]` record carries the stable `room__id`, `room`, `kind`, world-space `at`,
+  local `size`, `rotY`, `condition`, `prefabIds` and world-space XYZ `anchors`. All have `front` and `top`.
+  Depending on kind, use `seat`, `rest`, `handle`, `grip`, `control`, `bottom` or `landing`.
+  Room ids must be unique in a program and must not contain the double underscore separator. Declared objects
+  add a mark named with the full id. Late dressing only provides metadata to consumers of the compiled world.
+- Examples and validation are in `node --test pipeline/h3/venue/components.test.mjs`. The synthetic verification
+  stage uses the same H3 compile, camera, build and headless capture path as the venue checker.
+
+### P0e — transitions and interaction
+
+Add `venueActions` to a building map entry or directly to a scene. Each participating actor needs
+`motion.start.pos` in stage XZ metres. The compiler replaces that actor's motion segments and fills gaps
+with idle poses. Other actors retain their original motion. Use seconds from the start of the scene,
+in chronological order. For an actor starting at [0, -0.88] outside a +Z entrance centred at [0, 0] use
+
+```json
+{
+  "venueActions": [
+    {"actor":"you","op":"open","target":"entry","t0":0,"t1":1.3},
+    {"actor":"you","op":"enter","target":"entry","t0":1.3,"t1":3},
+    {"actor":"you","op":"exit","target":"entry","t0":4,"t1":5.6},
+    {"actor":"you","op":"close","target":"entry","t0":5.6,"t1":7}
+  ]
+}
+```
+
+- Use the plan door id for hinged doors, double doors and shutters. Approach on the centre line.
+  A crossing ends 0.88 m past the threshold. `checkPortals` checks wall apertures, windows and the
+  mapped Atlas threshold. Camera visibility uses the opening state at the sampled time.
+- For `walk`, omit the target and supply `to:[x,z]`. Author separate straight segments around obstacles.
+  Routes sample walls, door clearance, declared components and open shafts at most 6 cm apart.
+  Limit each segment to 500 m and 2.25 m/s while walking or 1.3 m/s while pushing. Leave clearance
+  for carried objects, moving actors and late dressing. The route check does not simulate those volumes.
+- Use `room__id` for a component declared in `room.components` before the camera pass. Late additions
+  from `dress` are unavailable to the scheduler. Use `open` and `close` on a cabinet, filing cabinet
+  or fridge. Use `sit` at a seat anchor, `rest` at a bed and `light` with `on:true` or `on:false` at a
+  control anchor. This switch controls a supplemental room lamp.
+- `pickup` reserves a portable component for the actor's right hand. `place` releases it. Supply
+  `to:[x,y,z]` in stage metres for the object's bottom centre on placement and for `push` or `move`.
+  Destinations must fit the original room. Start a push at the front anchor and keep Y unchanged.
+  The scheduler rejects overlapping actions on the same actor or target and invalid contact distances.
+- Start `stairs` or `lift` at the correct landing and target the id in `world.storey.connections`.
+  A stair prefab id also works with optional `down:true`. This transfer ends the actor's track.
+  Cut to a separate stage on the destination floor. The lift car moves with the actor.
+- `node --test pipeline/h3/venue/actions.test.mjs` exercises rotated round trips, invalid paths and
+  schedules, object contacts, serialization and transfers. Check rendered contact at the intended
+  camera angle as part of shot review.
+
+### P0f — lighting, state and explicit story continuity
+
+A stage without `building_map[].venueEnvironment` keeps its original lighting and compiled output. With it,
+the compiler applies the preset to a copy, checks interactions against that copy, and dresses the original
+before reapplying the preset. Canon planning and dressing files never contain story history.
+
+```json
+{
+  "venueEnvironment": {
+    "state": "abandoned", "hour": 18.5, "weather": "rain", "power": "emergency",
+    "timeline": "bellhaven-main", "storyDay": 7,
+    "from": { "episode": "H3-E900", "stage": "s01_lobby" }
+  }
+}
+```
+
+- Omit `from` for a new sequence. A timeline enables a frozen snapshot in the output stage's
+  `scene.json → venueContinuity`. Inherit only from an explicit compiled predecessor in the same world,
+  timeline, site, unit and version. The source day cannot be later than the new day. Within one episode
+  the source stage number must be lower. Cross-episode lookup uses the predecessor's normal `h3/stages`
+  directory. Missing, mismatched and invalid references fail the compile. A new episode's own bar hour and
+  day apply unless overridden. State, power and weather inherit unless explicitly replaced.
+- P0e actions carry door and cabinet openings, switch state, moved and placed items, and removed pickups.
+  A still-carried item is absent on the next visit. No alternate actor's inventory is synthesized. A new
+  barricade or broken door takes priority over a recorded opening. Stable ids are required across visits.
+- `state` is `clean`, `abandoned` (floor wear, papers and overturned chairs), `looted` (depleted stock,
+  missing goods, open cabinets), `barricaded` (locked boarded openings), or `overrun` (damaged openings and
+  toppled furniture). Room-specific plug-in patches use the existing P0a dressing format. Episode patch
+  entries override plug-in additions with the same id. A condition only affects matching items in the set.
+- `power` accepts `normal`, `blackout` or `emergency`. `hour` is decimal in [0,24). `weather` is `clear` or
+  `rain`. The sky supplies exterior rain, roofed rooms stay dry, and below-grade rooms have no sky.
+  Window bounce is approximated with up to three local sources per stage. Main or emergency fixtures
+  are sampled separately. The daylight preset does not simulate electrical circuits or global illumination.
+- Preview with `node pipeline/h3/venue-check.mjs police_station --rooms lobby --state barricaded --hour 22 --power emergency --weather rain`.
+  The gallery can import `previewVenue(cleanWorld, options)` from `channel/h3/engine/venue-environment.js`.
+  Always pass the clean input. It returns a new renderable world and never reads or writes episode files.
+  The isolated checker and compiler also resolve the unit's own dressing overrides.
+
+### P0g — review in Kho 3D
+
+Run `node pipeline/atlas/item-gallery.mjs --port 4321` from the checkout being reviewed. Open
+[Phim trường 3D](http://127.0.0.1:4321/venues) or use the link in Kho 3D. The server binds to loopback.
+Decisions affect the checkout running the server.
+
+1. Search by id or name and filter by wave or status. On narrow screens open **Danh sách**.
+   Unbuilt entries show their requirements and outstanding platform passes. Select a built floor and room
+   to orbit or walk, inspect the roof and walls and compare the 1.83 m figure.
+2. Change state, time, weather and power for a single-frame preview. The viewer starts from a clean
+   stage. Without a current clean capture it builds a temporary stage in an isolated worker. A preview
+   never qualifies as check evidence. Inspect the checker sheets for unit-specific dressing and all
+   four camera angles. Open each state's row for findings and available images.
+3. Run `node pipeline/h3/venue-check.mjs <id> --state <state>` for each of `clean`, `abandoned`,
+   `looted`, `barricaded` and `overrun`, using the same site. Omit `--rooms` for handoff. A partial
+   run replaces that state's report. Regenerate the full report before approval.
+4. Only the owner decides a unit in `review`. **Trả về sửa** requires a note. **Duyệt** requires released
+   dependencies, enough floors, matching sites and rooms, a current module hash, complete plan images
+   and sheets, and five successful checks with no findings. Inspect the images and §4 requirements
+   before confirming. Checks cannot certify artistic quality or replace the owner's assessment.
+5. Confirmation updates `meta.status` and appends the decision to `channel/atlas/venue_reviews/<id>.json`.
+   Refresh the generated list with `node pipeline/h3/venue-board.mjs --md` when publishing the board.
+   The live directory reads the module and checks every five seconds while visible. A revision conflict
+   rejects the write and reloads the record. Draft notes remain local to that browser until submission.
+
+Run `node --test pipeline/atlas/venue-gallery/store.test.mjs` for isolated approval, return, artifact and
+concurrency tests. See [platform verification](h3-venue-verification.md) for the integration results.
 
 ## 4. The film-set standard (definition of done for every unit)
 
@@ -172,7 +423,8 @@ in `venue_sets.json` becomes `done`, and the board unblocks the units that need 
 |---|---|
 | `pipeline/h3/compile/venues/<id>.mjs` | the unit's subagent named in `meta.author` (claim = create it with `status: "wip"` first; an existing file is taken) |
 | `episodes/_venue_<id>/` | that unit's subagent (test episode; `episodes/` is not in git) |
-| `building-plan.mjs`, `dressing.mjs`, `set.mjs`, `compile-scene.mjs`, `venue-check.mjs`, engine | platform passes P0a–P0c only (branch / worktree, merged by the owner session) |
+| `building-plan.mjs`, `dressing.mjs`, `set.mjs`, `compile-scene.mjs`, `venue-check.mjs`, engine | platform passes P0a–P0f (branch / worktree, merged by the owner session) |
+| `pipeline/atlas/venue-gallery/`, `channel/atlas/kit/venues/` | P0g platform pass. Only owner decisions update review notes and unit status |
 | `channel/atlas/venue_sets.json` | the owner session; an agent asks in its report (a missing room, a new unit) |
 | `channel/atlas/kit/items.json`, kit models, `atlas.json` | as `docs/world-roadmap.md` §3 says: a unit asks for a reusable item in its report and draws venue-only props with the dressing parts in its own file |
 | canon plans `channel/atlas/sets/<site>/` | real episodes only (never a venue subagent) |

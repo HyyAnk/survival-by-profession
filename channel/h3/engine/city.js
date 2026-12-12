@@ -231,7 +231,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   const isOmittedPlace = (pl, idx) => {
     if (pl.bridge) return false;
     if (omitPlaces.has(idx)) return true;
-    if (!pl.prop && pl.lot && omitLots.has(pl.lot)) return true;
+    if ((!pl.prop || omit?.siteProps) && pl.lot && omitLots.has(pl.lot)) return true;
     if (!pl.prop && omitNear.some(([x, z, r]) => Math.hypot(pl.at[0] - x, pl.at[1] - z) < r)) return true;
     return false;
   };
