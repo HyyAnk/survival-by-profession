@@ -1,3 +1,4 @@
+import { measureShot, framingSummary } from "./framing.mjs";
 import { visiblePortals } from "../../channel/h3/engine/venue-portals.js";
 import { prepareVenue, venueWorld } from "../../channel/h3/engine/venue-actions.js";
 // H3 camera gate (2026-12-09): can the camera SEE the people the shot is about — and is the camera work in measure?
@@ -59,7 +60,10 @@ async function actorPositions(scene, cast, kit, world = null) {
       const mt = await imp("motion-track.js");
       const { dimsForRig } = await imp("motion-ik.js");
       rootAt = mt.rootAt;
-      headAt = (track, t) => mt.worldJoints(track, mt.evalTrack(track, t)).headP;
+      headAt = (track, t) => {
+        const j = mt.worldJoints(track, mt.evalTrack(track, t));
+        return {head:j.headP, feet:j.anLP.clone().lerp(j.anRP,.5), radius:track.dims.headR*track.dims.scale};
+      };
       if ((scene.vehicles || []).some((v) => v.model)) await (await imp("vehicle-geo.js")).prepareVehicles(scene, pathToFileURL(path.join(ROOT, "channel", "atlas", "kit")).href + "/"); // (wave 6)
       tracks = mt.compileSceneTracks(scene, entries, (id, cfg) => dimsForRig(cfg.rig ?? cast.rig, cfg), (id, t) => {
         const sp = specs[id];
@@ -77,8 +81,8 @@ async function actorPositions(scene, cast, kit, world = null) {
       if ((sp.showAt != null && t < sp.showAt) || (sp.hideAt != null && t >= sp.hideAt)) return null;
       if (tr) {
         const r = rootAt(tr, t);
-        // Dialogue includes seated and prone speakers. Only pay for FK on speech samples.
-        if (posed && !hasRide) return { ...r, head: headAt(tr, t) };
+        // Use posed joints for dialogue and projected framing, including falls.
+        if (posed && !hasRide) return { ...r, ...headAt(tr, t) };
         let headOff = null;
         if (hasRide) {
           const rd = (sp.motion.ride || []).find((x) => x && (x.t0 == null || t >= x.t0) && (x.t1 == null || t <= x.t1));
@@ -186,7 +190,7 @@ function checkScreenLeaps({ shot, name, subjects, camAt, at, warnings }) {
 
 const label = (sp, i) => sp.id || `${sp.type}#${i}`;
 
-export async function camGate({ world, cast, scene }) {
+export async function camGate({ world, cast, scene, framingHz = 4 }) {
   scene = prepareVenue(world,scene);
   world = venueWorld(world,scene);
   const errors = [], warnings = [], report = [];
@@ -405,9 +409,24 @@ export async function camGate({ world, cast, scene }) {
     const leaps = checkScreenLeaps({ shot, name, subjects, camAt, at, warnings });
     const kind = kit.shotKind(shot, at, defaultFov, vehiclesMap);
     kinds.push({ ...kind, si, dur: shot.t1 - shot.t0, name, beat: shot.beat, axis: kit.kitAxis(shot), cam: camAt((shot.t0 + shot.t1) / 2), tMid: (shot.t0 + shot.t1) / 2 });
+    const framing = framingHz ? measureShot({shot, ids:subjects, project, hz:framingHz, sample(t) {
+      const cam = camAt(t);
+      const bodies = [];
+      for (const [id, pos] of posOf) {
+        const p = pos(t,true);
+        if (!p) continue;
+        const y = floorOf ? floorOf(id,p.x,p.z) : (p.y ?? 0);
+        const lift = y-(p.y ?? 0);
+        const head = p.head ? [p.head.x,p.head.y+lift,p.head.z] : [p.x,y+(p.headOff ?? HEAD),p.z];
+        const feet = p.feet ? [p.feet.x,p.feet.y+lift,p.feet.z] : [p.x,y,p.z];
+        bodies.push({id,head,feet,radius:p.radius ?? .215});
+      }
+      const blocked = head => standing.some(i => segmentHitsBox(cam.pos,head,boxes[i]) && !throughHole(i,t,cam.pos,head));
+      return {cam,bodies,blocked};
+    }}) : null;
     const c0 = camAt(shot.t0);
     report.push({
-      shot: si, t0: shot.t0, t1: shot.t1, fov: +c0.fov.toFixed(1), lens: shot.lens ?? null, kind: kind.kind, why: kind.why,
+      shot: si, framing, t0: shot.t0, t1: shot.t1, fov: +c0.fov.toFixed(1), lens: shot.lens ?? null, kind: kind.kind, why: kind.why,
       setup: isKit
         ? shot.frame.vehicle
           ? `vehicle ${shot.frame.vehicle} ${shot.frame.rig || (shot.frame.seat ? "backseat" : "chase")}`.trim()
@@ -445,7 +464,8 @@ export async function camGate({ world, cast, scene }) {
     const sa = kit.axisSide(a.axis, a.cam, at, a.tMid), sb = kit.axisSide(a.axis, b.cam, at, b.tMid);
     if (sa && sb && sa !== sb) warnings.push(`[CAM_AXIS] ${b.name}: crosses the line between "${a.axis[0]}" and "${a.axis[1]}" (the shot before is on the other side) — they would swap sides on screen; mirror it (frame.from / shoulder)`);
   }
-  return { errors, warnings, report, rhythm, usesKit };
+  const framing = framingSummary(report,shots,warnings);
+  return { errors, warnings, report, rhythm, usesKit, framing };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
@@ -465,6 +485,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
   const cast = readJson(path.join(epDir, "cast.json"));
   const scene = readJson(path.join(epDir, sceneFile));
   const res = await camGate({ world, cast, scene });
+  if (args.includes("--verbose")) console.log(new Date().toISOString(), "[INFO] [STEP:framing]", JSON.stringify(res.framing));
   const pct = (x) => `${Math.round(x * 100)} %`;
   if (args.includes("--verbose")) {
     for (const r of res.report) {

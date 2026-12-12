@@ -1767,7 +1767,7 @@ async function compileStage(scene, idx, keepOnly = false) {
   // shot (cut.hide — the invisible cutaway); up to 3 rounds, what is left is reported
   const castFile = { rig: "d", actors: actorsCast };
   for (let round = 0; round < 3; round++) {
-    const g = await camGate({ world: set.world, cast: castFile, scene: scenePlay });
+    const g = await camGate({ world: set.world, cast: castFile, scene: scenePlay, framingHz: 0 });
     const errs = (g.errors || []).filter((e) => /CAM_IN_WALL|CAM_BLOCKED|CAM_CITY|SPEAKER_CUT|SPEAKER_SMALL|CAM_DOOR_FLOAT/.test(e));
     if (!errs.length) break;
     let fixed = 0;
@@ -1829,6 +1829,8 @@ async function compileStage(scene, idx, keepOnly = false) {
     const g = await camGate({ world: set.world, cast: castFile, scene: scenePlay });
     for (const e of g.errors || []) gap(stage, { kind: "other", what: `camera gate after the compiler's fixes: ${e}` });
     stage.cam_errors = (g.errors || []).length;
+    stage.framing = g.framing;
+    stage.framingWarnings = g.warnings.filter(w => /^\[CAM_(SCALE|EDGE|VISIBILITY|REPEAT|AXIS)\]/.test(w));
     // hero set: the place's near detail (canon pool, saved) drawn where this scene's cameras look (docs/h3-hero-sets.md)
     if (!args["no-dressing"]) {
       const views = (g.report || []).flatMap((r) => r.views || []);

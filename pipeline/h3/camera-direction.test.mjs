@@ -96,3 +96,26 @@ test("6E authored details need a reason, time budget and separation", () => {
   assert.throws(()=>checkInserts([{...s,beat:""}],81),/beat/);
   assert.equal(checkInserts([s],81),2);
 });
+
+import { measureShot, framingSummary } from "./framing.mjs";
+const point = (x,ky,z) => ({x,y:0,ky,kx:ky*9/16,z});
+const body = (id,x,ky,z) => ({id,head:point(x,ky,z),feet:point(x,ky,z),radius:.215});
+const measure = (shot,at,ids=[]) => measureShot({shot,ids,project:(_,p)=>p,
+  sample:t=>({cam:{},bodies:at(t),blocked:p=>p.x<-.8})});
+test("6F catches a close-up between cuts, including manual 35mm shots", () => {
+  const s = {t0:0,t1:4,lens:35};
+  const f = measure(s,t=>[body("a",0,t<1||t>=3 ? .5 : 2,1)]);
+  assert.equal(f.seconds.close,2);
+  assert.equal(f.seconds.wide,2);
+  const warnings = [];
+  const r = framingSummary([{shot:0,framing:f},{shot:1,framing:f}],[s,{...s,t0:4,t1:8}],warnings);
+  assert.equal(r.closeShare,.5);
+  assert.ok(warnings.some(w=>w.includes("consecutive")));
+});
+test("6F distinguishes hidden faces, empty views, and an intentional insert", () => {
+  const s = {t0:0,t1:2};
+  const f = measure(s,()=>[body("near",0,1.5,1),body("far",0,.5,3),body("wall",-.9,1,2)],["far","wall"]);
+  assert.deepEqual(f.visibility,{far:0,wall:0});
+  assert.equal(measure(s,()=>[]).seconds.unclassified,2);
+  assert.equal(measure({...s,emphasis:"detail"},()=>[]).seconds.detail,2);
+});
