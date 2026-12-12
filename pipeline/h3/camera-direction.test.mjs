@@ -38,3 +38,23 @@ test("6B reserves enough distance for a subject walking toward a fixed tripod", 
   const cam = resolveKitCamera(shot,5,(_,t)=>({x:0,z:t,hx:0,hy:1.5,hz:t}));
   assert.ok((cam.pos[2]-5)*2*Math.tan(cam.fov*Math.PI/360)>2.09);
 });
+
+import { directSequence } from "./compile/continuity.mjs";
+test("6C reverse dialogue and a moving single stay on the same side across the cut", () => {
+  for (const ids of [["a","b"],["a"]]) {
+    const first = draft(ids.length === 2 ? "dialogue" : "travel", ids);
+    const next = {...first, subjects: ids.slice().reverse(), t0:5,t1:10,frame:{from:180}};
+    const p = (id,t) => [id==="a" ? (ids.length===1 ? t : -1) : 1, 0];
+    const cams = directSequence([first,next],p,[]).map(s=>resolveKitCamera(s,s.t0,(id,t)=>{
+      const [x,z]=p(id,t);
+      return {x,z,hx:x,hz:z,hy:1.5};
+    }));
+    assert.ok(cams[0].pos[2]*cams[1].pos[2]>0);
+  }
+});
+test("6C a new threat opens up the next frame", () => {
+  const [a,b] = directSequence([draft("action",["a","b"]),
+    {...draft("action",["a","c"]),t0:5,t1:10}], id=>[id==="a"?0:1,0],[]);
+  assert.ok(b.frame.size>a.frame.size);
+  assert.deepEqual(b.frame.axis,["a","c"]);
+});

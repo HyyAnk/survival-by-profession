@@ -42,8 +42,7 @@ import { compileShowForScene } from "./compile/show.mjs";
 import { compileSceneProps } from "./compile/props.mjs";
 import { compileSurvival } from "./compile/survival.mjs";
 import { resolveStageAmbience, planSceneMusicCues, planEpisodeMusicCues } from "./audio-score.mjs";
-import { fitOptics } from "./compile/optics.mjs";
-import { composeShot } from "./compile/composition.mjs";
+import { directSequence } from "./compile/continuity.mjs";
 import { camGate } from "./cam-gate.mjs";
 import { hash32 } from "../../channel/atlas/kit/kit.mjs";
 import { castFromLook, groupCount, VERBS, COMBAT, NEGATED, STATE_CLIPS, ZOMBIE_STATE, VEH_BOARD_RE, VEH_ALIGHT_RE, VEH_DRIVE_RE, VEH_SWERVE_RE, VEH_BRAKE_RE, VEH_REVERSE_RE, VEH_STUNT_RE } from "./compile/lexicon.mjs";
@@ -1595,7 +1594,7 @@ async function compileStage(scene, idx, keepOnly = false) {
     }
   }
   const cameraZones = [...set.zones.values()];
-  const camShots = shotsCam.map(s => fitOptics(composeShot(s, posAt), posAt, cameraZones)).map(({ subjects, ...s }) => ({
+  const camShots = directSequence(shotsCam, posAt, cameraZones).map(({ subjects, ...s }) => ({
     ...s,
     t0: r3(s.t0),
     t1: r3(s.t1),
