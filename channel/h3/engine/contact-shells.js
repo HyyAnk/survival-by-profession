@@ -68,8 +68,13 @@ export function nearbySolids(colliders, root, reach) {
       half = c.max.map((v,i) => v-center[i]);
     } else continue;
     const dx = root.x-center[0], dz = root.z-center[2];
-    if (Math.abs(dx*co-dz*si) <= half[0]+reach && Math.abs(dx*si+dz*co) <= half[2]+reach)
-      boxes.push({center,half,co,si});
+    if (Math.abs(dx*co-dz*si) > half[0]+reach || Math.abs(dx*si+dz*co) > half[2]+reach) continue;
+    if (c.kind === "door" && c.solids) {
+      for (const {offset:[x,y,z],half:part} of c.solids) {
+        boxes.push({center:[center[0]+x*co+z*si,center[1]+y,center[2]-x*si+z*co],
+          half:part,co,si});
+      }
+    } else boxes.push({center,half,co,si});
   }
   return boxes;
 }

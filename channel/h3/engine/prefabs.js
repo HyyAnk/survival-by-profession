@@ -314,6 +314,12 @@ const PREFAB_BUILDERS = {
       return k * k * (3 - 2 * k);
     };
 
+    // Only an unglazed cutout is passable. Reuse the actual rails, stiles
+    // and handle in leaf coordinates, including the clamped window sizes.
+    const solids = sp.glass && sp.openHatch ? leaf.children.map(part => {
+      const { width, height, depth } = part.geometry.parameters;
+      return { offset:part.position.toArray(), half:[width/2,height/2,depth/2] };
+    }) : undefined;
     const swingSign = (sp.swing === "out" ? 1 : -1) * alignX;
     const defaultRest = oriented ? 0 : -0.28;
     const stateAngle = (st) => {
@@ -357,7 +363,7 @@ const PREFAB_BUILDERS = {
       }
       piv.rotation.y = ang;
       if (sp.collider !== false && (oriented || sp.collider || sp.crowdBreak || sp.state === "locked" || sp.state === "closed" || sp.state === "ajar" || sp.openAnim)) {
-        ctx.colliders.setDoor(sp.id || "hinged_door", worldPivot, w, h, th, rotY + ang, alignX);
+        ctx.colliders.setDoor(sp.id || "hinged_door", worldPivot, w, h, th, rotY + ang, alignX, solids);
       }
     };
 

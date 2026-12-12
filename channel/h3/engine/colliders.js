@@ -21,7 +21,7 @@ export function createWorldColliders() {
   /**
    * Register/update a swinging door leaf (hinged at pivot, extending [-width, 0] along local X when rotY = 0).
    */
-  function setDoor(id, pivot, width, height, thickness, rotY, alignX = -1) {
+  function setDoor(id, pivot, width, height, thickness, rotY, alignX = -1, solids) {
     map.set(id, {
       id,
       kind: "door",
@@ -31,6 +31,7 @@ export function createWorldColliders() {
       thickness,
       rotY,
       alignX, // -1 means leaf spans [-width..0], +1 means [0..+width]
+      ...(solids ? { solids } : {}),
     });
   }
 
