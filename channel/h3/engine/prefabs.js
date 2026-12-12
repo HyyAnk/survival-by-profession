@@ -276,7 +276,7 @@ const PREFAB_BUILDERS = {
       win.position.set(0, winYc, 0);
       win.userData.excludeFromOutline = true;
       win.renderOrder = 16;
-      leaf.add(win);
+      if (!sp.openHatch) leaf.add(win);
       // Lever handle / push bar
       const handleX = alignX * (w * 0.5 - 0.14);
       addBox(leaf, 0.14, 0.04, th + 0.07, ctx.darkMetalMat, handleX, -0.06, 0);

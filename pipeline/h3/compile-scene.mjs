@@ -1586,7 +1586,8 @@ async function compileStage(scene, idx, keepOnly = false) {
   const accentS = camShots.filter((s) => s.move || s.beat).reduce((a, s) => a + s.t1 - s.t0, 0);
 
   // --- % SHOW motion graphics & live 3D screens ---
-  const showOut = compileShowForScene({ scene, L, front, entry, placeName, set, people, at, fortify, camShots });
+  const showOut = compileShowForScene({ scene, L, front, entry, placeName, set, people, at, fortify, camShots,
+    timedTrackers: args["timed-trackers"] === true });
   const compiledShows = showOut.shows || [];
   for (const sh of compiledShows) {
     stage.todo.push({

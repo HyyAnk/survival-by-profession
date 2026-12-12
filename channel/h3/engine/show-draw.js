@@ -7,6 +7,8 @@
  *   - `screens3d.js` (3D CanvasTexture screens on `screen_wall`, `display_screen`, `booking_desk`, and City Kit items)
  */
 
+import { trackerFrame } from "./tracker-frame.js";
+
 export const SHOW_MODES = [
   "route",
   "floorplan",
@@ -1235,6 +1237,7 @@ const MODE_DRAW = {
  * Deterministic pure function of `(spec, t)`.
  */
 export function drawShowPanel(ctx, w, h, spec, t, { frameChrome = true } = {}) {
+  spec = trackerFrame(spec, t);
   const mode = spec.mode || "route";
   const th = getTheme(spec);
   const s = Math.max(0.45, Math.min(w / 640, h / 400));
