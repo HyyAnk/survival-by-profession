@@ -1675,6 +1675,7 @@ async function compileStage(scene, idx, keepOnly = false) {
       ...(p.hideAt != null ? { hideAt: r3(p.hideAt) } : {}),
       motion: {
         start: { pos: p.pos, yaw: p.yaw },
+        contactBalance: true,
         segs,
         ...(t.ride.length ? { ride: t.ride } : {}),
         ...(t.board.length ? { board: t.board } : {}),

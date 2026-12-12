@@ -16,7 +16,9 @@ Mặc định lệnh xuất một phim 16:9. Cờ `--build-only` dừng sau khi 
 
 ## Phạm vi áp dụng
 
-Cảnh 1 của E902 lần lượt áp dụng [đợt 1](h3-e902-pilot.md), [đợt 2](h3-e902-phase2.md), [đợt 3](h3-e902-phase3.md) và [đợt 4](h3-e902-phase4.md). Lệnh xuất bản E với 29 cú máy. Bản C và góc rộng D vẫn có trong thư mục `takes`. Mốc 80,964 giây, ánh sáng phòng và vị trí riêng của các diễn viên chỉ áp dụng cho bản thu này.
+Cảnh 1 của E902 lần lượt áp dụng [đợt 1](h3-e902-pilot.md), [đợt 2](h3-e902-phase2.md), [đợt 3](h3-e902-phase3.md), [đợt 4](h3-e902-phase4.md) và [đợt 5](h3-e902-phase5.md). Lệnh xuất bản F với 29 cú máy. Dữ liệu C, góc rộng D và bản E vẫn có trong thư mục `takes`. Mốc 80,964 giây, ánh sáng phòng và vị trí riêng của các diễn viên chỉ áp dụng cho bản thu này.
+
+Khi biên dịch cảnh mới, S3 bật `motion.contactBalance` để giữ khoảng cách giữa hai đầu, nhấc chân khi đổi hướng và chuyển chân trụ ở các cú xoay gắt đủ điều kiện. Các bản đã lưu thiếu cờ này giữ cách xử lý cũ.
 
 Ở các cảnh mới, S3 thêm chuyển động mắt khi người rảnh nghe tiếng cửa và nhịp chững vai khi đi hoặc chạy tới điểm dừng đủ lâu. Khi có lời thoại, cử chỉ hoặc tiếp xúc trùng thời gian, bộ dựng ưu tiên phần đã dàn cảnh. Chuyển động mắt cần chế độ Film.
 

@@ -3,6 +3,7 @@
 // (track, t): the track is compiled once from JSON and never changes, so any frame can be drawn in any order.
 import * as THREE from "../vendor/three.module.js";
 import { checkReachPath, reachPoint } from "./reach-path.js";
+import { planTurns, turnStep } from "./turn-steps.js";
 import {
   clamp, lerp, frac, smooth01, getClip, clipNames, sampleClip, clipContact, clipRoot, clipTag,
   blendQPose, addQPose, maskOf, cloneQPose, restQPose, MASKS, hash01,
@@ -110,6 +111,7 @@ function activeAt(segs, t, fadeFirst = false) {
  *            hands, feet and belly. Hands that grab are reaches (scene `contacts` kind "bite" writes both).
  *   match on a segment: a one-shot may start up to that share into itself, at the sample closest to the pose it takes over from
  *   overlap: number (1 = default follow-through, 0 = off), lockFeet: false to switch the foot pinning off
+ *   contactBalance: preserve head clearance and lift free feet through sharp standing turns
  *   carry: clip a long gun is held with while no upper clip plays (default "longgun_ready"; false = none)
  * opts: { dims, duration, shots: [t…] (this actor's shots), weapon: "pistol" | "longgun" | null, zombie, seed, actorPos(id, t) }
  */
@@ -524,6 +526,7 @@ function compileTrackCore(spec, opts) {
   // the spot it has at the start of the interval
   track.locks = { L: [], R: [] };
   if (track.lockFeet) compileLocks(track);
+  if (spec.contactBalance) track.turns = planTurns(track, rootAt, freeFoot);
   terrainTrack(track, { segU, preIKPose }, { world: opts.world, surfaceAt: opts.surfaceAt }); // (wave 5, motion-terrain.js: root height on stairs / ladders / ropes / slopes / jumps / water, grips)
   return track;
 }
@@ -1165,7 +1168,7 @@ const actorPosOf = (track, id, t) => (track.actorPos ? track.actorPos(id, t) : n
  * all of it against a body whose final pose it sees or that lies still, half against one that will give way too,
  * all of it again while it is the one that drives in (a bite).
  */
-function apartShift(F, D, root, bodies, drive, myRest = 0) {
+function apartShift(F, D, root, bodies, drive, myRest = 0, contactBalance = false) {
   const shift = new V3();
   const mine = ownSpheres(F, D, root);
   for (const b of bodies) {
@@ -1179,7 +1182,9 @@ function apartShift(F, D, root, bodies, drive, myRest = 0) {
       const c = pa.clone().add(shift).sub(pb);
       // (a soft skin: it starts to give way 4 cm before the touch, so the meeting is not a jolt)
       const soft = 0.04;
-      const touch = ra + rb - sink * 2 * Math.min(ra, rb);
+      // Soft tissue can compress. Head shells retain their full radius.
+      const heads = contactBalance && !b.strut && pa === mine[1][0] && pb === b.spheres[2][0];
+      const touch = ra + rb - (heads ? 0 : sink * 2 * Math.min(ra, rb));
       const gap = c.length() - touch;
       if (gap >= soft) continue;
       const R = touch + soft * Math.exp((gap - soft) / soft);
@@ -1188,7 +1193,8 @@ function apartShift(F, D, root, bodies, drive, myRest = 0) {
       if (h.lengthSq() < 1e-8) continue;
       h.normalize();
       const ch = c.dot(h);
-      shift.addScaledVector(h, (-ch + Math.sqrt(Math.max(0, ch * ch - (c.lengthSq() - R * R)))) * share);
+      const response = heads ? 1 - (1-share) ** 2 : share;
+      shift.addScaledVector(h, (-ch + Math.sqrt(Math.max(0, ch * ch - (c.lengthSq() - R * R)))) * response);
     }
   }
   if (shift.length() > 0.4) shift.setLength(0.4);
@@ -1348,7 +1354,7 @@ function evalTrackNow(track, t, opt) {
     }
   }
   if (bodies.some((b) => b.apartK > 0)) {
-    const sh = apartShift(F, D, root, bodies, biting ? biting.w : 0, 1 - upK);
+    const sh = apartShift(F, D, root, bodies, biting ? biting.w : 0, 1 - upK, track.spec.contactBalance);
     if (sh.lengthSq() > 1e-10) {
       const c = Math.cos(root.yaw), s = Math.sin(root.yaw);
       P.pos.pelvisPos.x += (sh.x * c - sh.z * s) / D.scale;
@@ -1458,8 +1464,22 @@ function evalTrackNow(track, t, opt) {
         const now = toWorld(root, D, ankle0[foot]);
         const v = Math.hypot(now.x - ankleBefore[foot].x, now.z - ankleBefore[foot].z) / ankleBefore.dt;
         const low = 1 - smooth01((ankle0[foot].y - D.ankleH - 0.02) / 0.05);
-        goal.pos.y += (clamp((v - 0.35) * 0.04, 0, 0.055) * low * still * (1 - goal.w)) / D.scale;
+        const lift = (clamp((v - 0.35) * 0.04, 0, 0.055) * low * still * (1 - goal.w)) / D.scale;
+        goal.pos.y += lift;
+        if (track.spec.contactBalance && !terr && P._rideFloor == null)
+          goal.pos.y = Math.max(goal.pos.y, D.ankleH + lift * (1-gk));
       }
+    }
+    const pivot = !terr && !gk && P._rideFloor == null && turnStep(track.turns, foot, t);
+    if (pivot) {
+      const step = toFigure(root, D, new V3(pivot.x, 0, pivot.z)), w = pivot.w;
+      goal.pos.x = lerp(goal.pos.x, step.x, w);
+      goal.pos.z = lerp(goal.pos.z, step.z, w);
+      goal.pos.y = lerp(goal.pos.y, pivot.height + heightAt(pivot.x,pivot.z), w);
+      goal.pitch = lerp(goal.pitch, 0, w);
+      goal.yawAdd = lerp(goal.yawAdd, wrapPi(pivot.yaw-root.yaw-py.yaw), w);
+      goal.w = Math.max(goal.w,w);
+      if (w > .5) goal.stepping = pivot.swing;
     }
     let floor = lerp(ankleFloorHeight(D, goal.pitch), D.ankleH * 0.9, gk);
     if (P._rideFloor != null) floor += P._rideFloor;
