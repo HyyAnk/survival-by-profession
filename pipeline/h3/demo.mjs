@@ -30,7 +30,8 @@ async function stageDemo(input, id, number, output) {
   preparePilot("custody", dir, input, takes);
   await prepareTake("B", path.join(takes, "custody"), path.join(takes, "B"));
   prepareEdits(path.join(takes, "B"), takes);
-  return path.join(takes, "C");
+  const { prepareFourth } = await import("./pilot/phase4.mjs");
+  return prepareFourth(takes);
 }
 
 async function demo() {

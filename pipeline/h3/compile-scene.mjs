@@ -2,6 +2,7 @@ import { checkPortals } from "../../channel/h3/engine/venue-portals.js";
 import { venueVisit, roomPatch } from "./venue/continuity.mjs";
 import { prepareVenue } from "../../channel/h3/engine/venue-actions.js";
 import { stageDoorReactions } from "./compile/attention.mjs";
+import { stageArrivals } from "./compile/arrivals.mjs";
 // S3 scene compiler (docs/script-h3-bridge.md §3 S3, docs/h3-architecture.md "Scene compiler"): a locked, voiced H3 script →
 // one H3 stage per Situation Bar (one place = one continuous take) + h3_episode.json files joining them, so agents only
 // hand-build what the compiler marks `todo` (fights, mass kills, % SHOW pictures) and fill the gaps it lists.
@@ -1755,7 +1756,9 @@ async function compileStage(scene, idx, keepOnly = false) {
     scenePlay.venueActions = entry.venueActions;
     Object.assign(scenePlay, prepareVenue(set.world, scenePlay));
   }
-  stageDoorReactions(scenePlay, set.world, people.filter(p => !p.zombie && !p.turned && !p.behind).map(p => p.id), posAt);
+  const livingIds = people.filter(p => !p.zombie && !p.turned && !p.behind).map(p => p.id);
+  stageDoorReactions(scenePlay, set.world, livingIds, posAt);
+  stageArrivals(scenePlay, livingIds);
   // the camera gate on the compiled cameras: a wall it names (camera inside it / a subject behind it) is taken out of that
   // shot (cut.hide — the invisible cutaway); up to 3 rounds, what is left is reported
   const castFile = { rig: "d", actors: actorsCast };

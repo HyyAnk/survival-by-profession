@@ -1,4 +1,5 @@
 import { HUMAN_POSES } from "./face-performance.js";
+import { eyeTrack } from "./eye-cues.js";
 
 const stressed = new Set(["panic","worried","shout","furious","pain","uneasy"]);
 const weary = new Set(["sad","exhausted","grieving","despair","disappointed"]);
@@ -32,7 +33,8 @@ export function lifeAt(t, seed, expr, locked = false) {
 
 // The static neck pivot and shoulder origins belong to the rig, not animation
 // clips. Restore offsets before the next timeline evaluation, including reverse seeks.
-export function createLife(fig, id) {
+export function createLife(fig, id, eyes) {
+  const directEyes = eyeTrack(eyes, id);
   const seed = seedOf(id);
   const pivot = fig.neck.parent;
   const origin = [pivot.position.y, fig.shoulderL.position.y, fig.shoulderR.position.y, pivot.rotation.z, pivot.rotation.x];
@@ -51,6 +53,7 @@ export function createLife(fig, id) {
         if (!locked) pivot.rotation.x += acting.pitch;
         state.gazeX *= .25;
       }
+      directEyes(state,t);
       pivot.position.y += state.lift;
       pivot.rotation.z += state.roll;
       fig.shoulderL.position.y += state.lift*.78;

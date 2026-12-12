@@ -391,7 +391,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     const fig = createFigure3({ ...cfg, rig: "d" }, figShared);
     scene.add(fig.root);
     figures.set(id, fig);
-    if (film && !fig.isZombie) lives.set(id, createLife(fig, id));
+    if (film && !fig.isZombie) lives.set(id, createLife(fig, id, sceneSpec.actors?.[id]?.eyes));
     // the contact shadow tilts with the city ground under a figure that stands on it (contact-shadow.js)
     const gMode = groundModeOf(sceneSpec.actors?.[id] || {});
     if (gMode && fig.shadow) fig.shadow.userData.groundAt = (x, z) => groundYAt(gMode, x, z);

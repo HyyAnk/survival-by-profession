@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ROOT, readJson } from "../lib/common.mjs";
 import { checkFilmLook } from "../../channel/h3/engine/film-look.js";
+import { eyeTrack } from "../../channel/h3/engine/eye-cues.js";
 
 const EPISODE_CODE_RE = /\b(?:H[123]-[A-Z]{2,4}-?)?E\d{3}\b/i;
 const VALID_LOOKS = new Set(["memory", "recap"]);
@@ -187,6 +188,15 @@ export async function validateH3Episode(epDirInput) {
   // 5) Scene actors, IK, lookAt, shots
   for (const id of Object.keys(scene.actors || {})) {
     if (!castMap.has(id)) errors.push(`scene.actors.${id} is not defined in cast.json`);
+    const eyes = scene.actors[id]?.eyes;
+    if (eyes === undefined) continue;
+    try {
+      if (!Array.isArray(eyes)) throw new Error("expected an array");
+      eyeTrack(eyes, id);
+      if (eyes.at(-1)?.t1 > duration) throw new Error("cue ends after the scene");
+    } catch (error) {
+      errors.push(`scene.actors.${id}.eyes: ${error.message}`);
+    }
   }
   // 5a) Zombies only walk stairs, never climb ladders/ropes/walls/fences or vault (owner 2026-12-10)
   const { isLadderClip, isBlockedZombieTraversal } = await import(

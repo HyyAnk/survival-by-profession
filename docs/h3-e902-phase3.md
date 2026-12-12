@@ -4,7 +4,7 @@ Mẫu dùng bản B đã chuẩn bị ở [đợt 2](h3-e902-phase2.md). Bản C
 
 ## Dựng lại
 
-Để xuất bản C từ đầu, dùng [lệnh demo](h3-demo.md). Để so sánh cả C và D, chạy các bước [đợt 1](h3-e902-pilot.md) và [đợt 2](h3-e902-phase2.md) rồi chạy các lệnh dưới đây.
+[Lệnh demo](h3-demo.md) hiện chuẩn bị C và D rồi xuất bản E của đợt 4. Để xuất riêng cả C và D, chạy các bước [đợt 1](h3-e902-pilot.md) và [đợt 2](h3-e902-phase2.md) rồi chạy các lệnh dưới đây.
 
 ```powershell
 $env:PATH = "$(Split-Path (py -c 'import sys;print(sys.executable)'));$env:PATH"

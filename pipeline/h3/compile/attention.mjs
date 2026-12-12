@@ -97,14 +97,21 @@ export function stageDoorReactions(scene, world, living, posAt) {
     const [x, z] = posAt(id, time), m = scene.actors[id].motion;
     return [x, 1.45, z, m.segs.findLast(s => s.t0 <= time && s.yaw != null)?.yaw ?? m.start?.yaw ?? 0];
   }, latency);
-  applyAttention(scene.actors, decisions.filter(({ actor, t0, t1, reason }) => {
+  const reactions = decisions.filter(({ actor, t0, t1, reason }) => {
     if (reason) return false;
     const a = scene.actors[actor], m = a.motion;
     const overlaps = s => s.t0 < t1 && (s.t1 ?? Infinity) > t0;
     return !((a.hideAt != null && a.hideAt < t1) || m.segs.some(s => s.t0 > t0 && s.t0 < t1) ||
-      [m.look, m.reach, m.add, m.aim].some(track => track?.some(overlaps)) ||
+      [a.eyes, m.look, m.reach, m.add, m.aim].some(track => track?.some(overlaps)) ||
       m.upper?.some(s => s.clip && overlaps(s)) || m.layers?.length ||
       scene.speech?.some(s => s.actor === actor && overlaps(s)) ||
       a.exprTracks?.some(s => s.kind !== "blink_or" && overlaps(s)));
-  }));
+  });
+  applyAttention(scene.actors, reactions);
+  // Eyes arrive before the slower head turn. The actor's left is texture right.
+  for (const { actor, event, side, t0, t1 } of reactions) {
+    const eyes = scene.actors[actor].eyes ??= [];
+    eyes.push({ event, t0, t1: Math.min(t1, round(t0 + .48)), x: side === "left" ? .76 : -.76, y: 0 });
+    eyes.sort((a, b) => a.t0 - b.t0);
+  }
 }
