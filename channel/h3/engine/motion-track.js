@@ -4,6 +4,9 @@
 import * as THREE from "../vendor/three.module.js";
 import { checkReachPath, reachPoint } from "./reach-path.js";
 import { planTurns, turnStep } from "./turn-steps.js";
+import { contactAllowance, nearbySolids } from "./contact-shells.js";
+import { clearHands } from "./contact-hands.js";
+import { contactFrame } from "./contact-frame.js";
 import {
   clamp, lerp, frac, smooth01, getClip, clipNames, sampleClip, clipContact, clipRoot, clipTag,
   blendQPose, addQPose, maskOf, cloneQPose, restQPose, MASKS, hash01,
@@ -988,9 +991,29 @@ const windowWeight = (w, t) => {
  * Pure: the same (track, t) always gives the same result.
  */
 export function evalTrack(track, t, opt = {}) {
+  if (!track.spec.solidContacts || !track.contactFrame || opt.pre || opt.noReach || opt.noBite || opt.alone)
+    return evaluatedPose(track,t,opt);
+  const {result:base,boxes} = track.contactFrame(track.id,t);
+  // A pair can hold each other. Recheck against both completed poses without
+  // feeding a corrected arm back into its partner or modifying a cached pose.
+  const nearby = [];
+  for (const id of track.others || []) {
+    const p = track.actorPos(id,t);
+    if (!p || Math.hypot(p.x-base.root.x,p.z-base.root.z)>1.8) continue;
+    const other = track.contactFrame(id,t);
+    const joints = other ? (other.joints ??= worldJoints(other.track,other.result)) : track.actorJoints(id,t,"final");
+    if (joints) nearby.push({ joints, allowance:track.allowance(id,t) });
+  }
+  if (!nearby.length && !boxes.length) return base;
+  const pose = { ...base.pose, q:{...base.pose.q}, n:{...base.pose.n} };
+  clearHands(track,base.root,pose,fkPose(pose,track.dims),nearby,base.reaching,base.hands,{boxes,recheck:true});
+  return { ...base, pose };
+}
+
+function evaluatedPose(track, t, opt = {}) {
   // (frozen: the actor's own clock, above)
   const fzv = freezeView(track, t);
-  if (fzv) return evalTrack(fzv.view, fzv.t, opt);
+  if (fzv) return evaluatedPose(fzv.view, fzv.t, opt);
   // (one result per variant is remembered: actors read each other's body at the same t several times)
   // (only scene tracks: nobody changes their results)
   // (hit-stop, engine/hitstop.js: a track with freezes is evaluated on its own clock — a view of it whose reads of other
@@ -1038,14 +1061,16 @@ function nearBodies(track, t, root, opt, upK) {
       if (opt.noReach) continue;
       ask = !!opt.pre;
     }
-    if (!under && apartK <= 0) continue;
+    const solid = track.spec.solidContacts && apartOk && !opt.noReach;
+    if (!under && apartK <= 0 && !solid) continue;
     // (what a body on the ground is for others to stand / lie on: itself as it finally LIES — worked out once —, counted
     // in as it goes down and out again if it gets up; never its limbs in mid-fall, or a foot on it would be thrown about)
     const ground = under ? smooth01((t - theirs.a + 1 / 30) / Math.max(0.3, theirs.rest - theirs.a)) * (theirs.b < track.duration - 0.05 ? smooth01((theirs.b + 0.05 - t) / 0.4) : 1) : 0;
-    const J = apartK > 0 ? track.actorJoints(id, t, ask) : null;
+    const J = apartK > 0 || solid ? track.actorJoints(id, t, ask) : null;
     if (apartK > 0 && !J) continue;
     const Do = J ? J._dims : null;
     out.push({
+      joints: solid ? J : null, allowance: track.spec.solidContacts ? (track.allowance?.(id,t) ?? 0) : undefined,
       id, root: p, rest: J ? smooth01((J._gk - 0.3) / 0.4) : 1, firm: !J || !!J._final || ask === "alone", apartK, under, ground,
       spheres: J ? [[J.pelvisP, Do.pelvisR * Do.scale], [midOf(J.chestP, J.neckP, 0.5), Do.chestR * Do.scale], [J.headP, Do.headR * Do.scale]] : null,
       parts: under ? theirs.parts() : null,
@@ -1055,7 +1080,7 @@ function nearBodies(track, t, root, opt, upK) {
 }
 
 // --- bodies that are down ---------------------------------------------------------------------------------------
-// OWNER RULE (2026-12-09): two bodies on their feet may be inside each other by at most ~10 % of the thickness of the
+// Legacy scenes (2026-12-09): two bodies on their feet may be inside each other by at most ~10 % of the thickness of the
 // thinner part; once one of them is down, by ~40 % — so the living can tread on the dead, the dead can climb over
 // each other, and a mass kill can leave a real pile. A foot presses in less than a body that lies on another.
 export const SINK = { up: 0.1, down: 0.4, foot: 0.25 };
@@ -1137,7 +1162,7 @@ function restHeight(x, z, r, under, sink, floor = 0, cap = Infinity, spread = 1,
       if (arm && full) continue;
       const ux = pb.x - pa.x, uz = pb.z - pa.z, L2 = ux * ux + uz * uz;
       const k = L2 > 1e-8 ? clamp(((x - pa.x) * ux + (z - pa.z) * uz) / L2, 0, 1) : 0;
-      const S = r + R - sink * 2 * Math.min(r, R);
+      const S = r + R - (b.allowance ?? sink) * 2 * Math.min(r, R);
       // (`spread` > 1: the same height over a wider foot — a gentler slope for a foot that slides across)
       const u2 = ((x - pa.x - ux * k) ** 2 + (z - pa.z - uz * k) ** 2) / (S * S * spread * spread);
       if (u2 >= 1) continue;
@@ -1175,7 +1200,7 @@ function apartShift(F, D, root, bodies, drive, myRest = 0, contactBalance = fals
     const share = (b.firm ? 1 : lerp(Math.max(0.5, drive), 1, b.rest)) * (b.apartK ?? 1);
     if (share <= 0) continue;
     // (how far two parts may be inside each other: ~10 % of the thinner one on their feet, ~40 % once one is down)
-    const sink = lerp(SINK.up, SINK.down, Math.max(b.rest, myRest));
+    const sink = b.allowance ?? lerp(SINK.up, SINK.down, Math.max(b.rest, myRest));
     // (a strut is one pair of its own: the held spot against the holder's shoulder)
     const pairs = b.strut ? [[b.strut[0], 0, b.strut[1], b.strut[2]]] : mine.flatMap(([pa, ra]) => b.spheres.map(([pb, rb]) => [pa, ra, pb, rb]));
     for (const [pa, ra, pb, rb] of pairs) {
@@ -1193,7 +1218,7 @@ function apartShift(F, D, root, bodies, drive, myRest = 0, contactBalance = fals
       if (h.lengthSq() < 1e-8) continue;
       h.normalize();
       const ch = c.dot(h);
-      const response = heads ? 1 - (1-share) ** 2 : share;
+      const response = heads || b.allowance != null ? 1 - (1-share) ** 2 : share;
       shift.addScaledVector(h, (-ch + Math.sqrt(Math.max(0, ch * ch - (c.lengthSq() - R * R)))) * response);
     }
   }
@@ -1774,6 +1799,10 @@ function evalTrackNow(track, t, opt) {
       }
       F = fkPose(P, D);
       reaching[rc.limb] = { w, target: hit.world, gap: toWorld(root, D, F[(rc.limb.startsWith("hand") ? "ha" : "an") + side + "P"]).distanceTo(toWorld(root, D, tf)) };
+      if (track.spec.solidContacts) Object.assign(reaching[rc.limb], {
+        body: !self && !!rc.target?.actor, fixedGrip: !!(rc.tip || rc.keepHand || gripQ || rc.target?.vehicle),
+        floor: Array.isArray(rc.target) && hit.world.y <= (root.y || 0) + D.handR * D.scale + .02,
+      });
     }
   }
 
@@ -1879,6 +1908,9 @@ function evalTrackNow(track, t, opt) {
     expr = near && Math.sin(t * 21 + track.seed) < 0 ? "bite_snap" : "bite_open";
   }
   if (reachHands) hands = { ...(typeof hands === "string" ? { L: hands, R: hands } : hands || {}), ...reachHands };
+  if (track.spec.solidContacts && !opt.noReach)
+    clearHands(track, root, P, fkPose(P,D), bodies, reaching, hands,
+      {boxes:nearbySolids(track.solidsAt?.(t),root,1.75*D.scale)});
   return { root, pose: P, feet, weapon, expr, hands, prop, clip: lead.seg.clip.name, groundK: gk, reaching, biting, standsOn: { L: ground.L.base * D.scale, R: ground.R.base * D.scale }, reverseGrip: !!lead.seg.clip.reverseGrip && lead.w > 0.5 };
 }
 
@@ -2294,7 +2326,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     if (!list) jointCache.set(key, (list = []));
     const hit = list.find((c) => c.t === t);
     if (hit) return hit.J;
-    const J = worldJoints(tr, evalTrack(tr, t, level === "f" ? {} : level === "p" ? { pre: true } : level === "r" ? { noReach: true } : level === "a" ? { noReach: true, noBite: true, alone: true } : { noReach: true, noBite: true }));
+    const J = worldJoints(tr, evaluatedPose(tr, t, level === "f" ? {} : level === "p" ? { pre: true } : level === "r" ? { noReach: true } : level === "a" ? { noReach: true, noBite: true, alone: true } : { noReach: true, noBite: true }));
     J._final = level === "f";
     list.push({ t, J });
     if (list.length > 12) list.shift();
@@ -2314,7 +2346,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
       // (its parts as it finally lies — on whatever lay there before it: that is the body the others stand / lie on)
       parts: () => {
         const key = id + "|" + I.a;
-        if (!lieCache.has(key)) lieCache.set(key, bodyParts(worldJoints(tr, evalTrack(tr, I.rest, {}))));
+        if (!lieCache.has(key)) lieCache.set(key, bodyParts(worldJoints(tr, evaluatedPose(tr, I.rest, {}))));
         return lieCache.get(key);
       },
     };
@@ -2366,6 +2398,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
   attachVehicleHydraulics([...vehSpecs.values()], sceneSpec.fx);
   const fallThroughSegs = [];
   const motions = {};
+  const killed = new Map();
   for (const id of ids) {
     const m = sceneSpec.actors[id].motion;
     const rawSegs = withPaceClips(m.segs).map((s) => {
@@ -2684,6 +2717,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     const dropH = o.cause === "height" ? (r.y || 0) - (o.to ?? 0) : 0;
     const smash = zombie && dropH >= (sceneSpec.smashFrom ?? 3.5) && !o.soft && o.smash !== false && sceneSpec.flatten !== false;
     if (smash) o.kill = true;
+    if (o.kill) killed.set(id, Math.min(t, killed.get(id) ?? Infinity));
     const dead = o.kill ? { expr: "dead_closed", hands: "limp" } : {};
     // what it held it lets go; what it was doing is over
     V.segs = V.segs.filter((s) => s.t0 < t - 1e-6);
@@ -3936,6 +3970,9 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     if (tr.lockFeet) compileLocks(tr);
   }, downSpans, vehSpecs);
   for (const tr of tracks.values()) {
+    tr.killedAt = killed.get(tr.id) ?? Infinity;
+    tr.inactive = sceneSpec.actors[tr.id].exprTracks?.filter(k => k.expr === "dead_closed");
+    tr.allowance = (id,t) => contactAllowance(tr,tracks.get(id),t);
     tr.memoOn = true;
     for (const s of tr.segs) if (s.warn) console.warn(s.warn);
   }
@@ -3959,6 +3996,11 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     }
     tracks.get(id).freeze = fz; // (freeze.js)
   }
+  const frame = contactFrame(tracks,(tr,t)=>{
+    const result=evaluatedPose(tr,t);
+    return {result,joints:worldJoints(tr,result)};
+  });
+  for (const tr of tracks.values()) if (tr.spec.solidContacts) tr.contactFrame=frame;
   tracks.fight = fightLog; // (system pass: the expanded blows, for pipeline/h3/fight-check.mjs)
   return tracks;
 }

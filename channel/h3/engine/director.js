@@ -484,7 +484,12 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     if (mode !== "follow" && mode !== "under") return null;
     return (x, z) => groundYAt(mode, x, z);
   });
-  for (const tr of motionTracks.values()) tr.unholsterAt = firstEvent(tr, "unholster");
+  for (const tr of motionTracks.values()) {
+    tr.unholsterAt = firstEvent(tr, "unholster");
+    const actor = sceneSpec.actors[tr.id];
+    if (tr.spec.solidContacts && !actor.noWorldCollider)
+      tr.solidsAt = t => inWindows(actor.noWorldColliderWindows,t) ? null : colliders;
+  }
   const wave7Items = hasWave7 ? (await import("./motion-handoff.js")).createWave7Items({ sceneSpec, world, figures, prefabsById, motionTracks, sceneItems, itemsApi, itemKit, colliders, heroActorId: world?.hero?.actor || null, toonGrad, excludeFromOutline, scene }) : null;
   // dialogue (scene.speech, speech.js, owner 2026-12-10): mouths from the voice + the speaker turns to the listener
   const speech = compileSpeech(sceneSpec, new Set(figures.keys()));

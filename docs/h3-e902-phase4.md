@@ -18,7 +18,7 @@ Chạy [lệnh demo](h3-demo.md) để dựng lại từ kịch bản và bản 
 
 ## Kiểm tra bản vừa dựng
 
-Từ thư mục gốc, đặt biến bên dưới theo thư mục mà lệnh demo vừa in ra. Lệnh hiện xuất phim F của [đợt 5](h3-e902-phase5.md) và giữ dữ liệu E trong `takes/E`. Bài kiểm thử đối chiếu dữ liệu E với kết quả áp dụng đợt 4 trực tiếp lên C trong cùng lần dựng.
+Từ thư mục gốc, đặt biến bên dưới theo thư mục mà lệnh demo vừa in ra. Lệnh hiện xuất [phim G](h3-solid-contacts.md) và giữ dữ liệu E trong `takes/E`. Bài kiểm thử đối chiếu dữ liệu E với kết quả áp dụng đợt 4 trực tiếp lên C trong cùng lần dựng.
 
 ```powershell
 node pipeline/run.mjs demo H3-E902 --scene 1 --workers 3

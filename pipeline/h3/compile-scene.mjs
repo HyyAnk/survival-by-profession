@@ -1676,6 +1676,7 @@ async function compileStage(scene, idx, keepOnly = false) {
       motion: {
         start: { pos: p.pos, yaw: p.yaw },
         contactBalance: true,
+        solidContacts: true,
         segs,
         ...(t.ride.length ? { ride: t.ride } : {}),
         ...(t.board.length ? { board: t.board } : {}),

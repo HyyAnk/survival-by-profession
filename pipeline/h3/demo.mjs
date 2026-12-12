@@ -33,7 +33,9 @@ async function stageDemo(input, id, number, output) {
   const { prepareFourth } = await import("./pilot/phase4.mjs");
   prepareFourth(takes);
   const { prepareFifth } = await import("./pilot/phase5.mjs");
-  return prepareFifth(takes);
+  prepareFifth(takes);
+  const { prepareSolidTake } = await import("./pilot/solid-take.mjs");
+  return prepareSolidTake(takes);
 }
 
 async function demo() {

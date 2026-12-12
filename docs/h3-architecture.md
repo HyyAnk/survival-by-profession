@@ -1222,7 +1222,11 @@ ground), its hands grab and cling, and it never lunges in with its head down.
 
 **Bodies on the ground are ground — treading on them, piles, going round (2026-12-09, `scene.piles: false` = off)**
 
-OWNER RULE (2026-12-09): two bodies on their feet may be inside each other by at most ~10 % of the thickness of the thinner
+**Current rule (2026-12-12)** — S3 enables [solid contacts](h3-solid-contacts.md). Only a pair of active zombies may
+overlap up to 10% of the thinner diameter. Humans, inactive bodies and solid objects have zero allowance, including
+ground contact. The rules below describe the earlier stages retained for comparison.
+
+Legacy rule (2026-12-09) — two bodies on their feet may be inside each other by at most ~10 % of the thickness of the thinner
 part; once one of them is DOWN, by ~40 % — so the living can tread on the dead, the dead can climb over each other, and a mass
 kill leaves a real pile. `SINK = { up: 0.1, down: 0.4, foot: 0.25 }` in `motion-track.js` (a foot presses in less than a body
 that lies on another: it must read as standing ON it — the owner confirmed 25 % on 2026-12-09).

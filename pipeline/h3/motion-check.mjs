@@ -27,6 +27,7 @@ const imp = (f) => import(pathToFileURL(path.join(ENGINE, f)).href);
 await imp("clips/index.js");
 const { compileSceneTracks, evalTrack, worldJoints, trackEvents, bodyPoint, SINK } = await imp("motion-track.js");
 const { dimsForRig, bodySpheres } = await imp("motion-ik.js");
+const { contactAllowance } = await imp("contact-shells.js");
 
 const scene = readJson(path.join(epDir, "scene.json"));
 const worldPath = path.join(epDir, "world.json");
@@ -254,7 +255,9 @@ for (const [id, tr] of tracks) {
       return { rest: sm((res.groundK - 0.3) / 0.4), gk: res.groundK, still: res.groundK < 0.02 || (downSince[id] != null && t - downSince[id] > 0.6), list: [[W.pelvisP, D.pelvisR * D.scale], [W.chestP.clone().lerp(W.neckP, 0.5), D.chestR * D.scale], [W.headP, D.headR * D.scale]] };
     });
     for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) {
-      const sink = SINK.up + (SINK.down - SINK.up) * Math.max(S[a].rest, S[b].rest);
+      const A=tracks.get(ids[a]), B=tracks.get(ids[b]);
+      const sink = A.spec.solidContacts || B.spec.solidContacts ? contactAllowance(A,B,t)
+        : SINK.up + (SINK.down - SINK.up) * Math.max(S[a].rest, S[b].rest);
       let over = 0, deep = 0;
       for (const [pa, ra] of S[a].list) for (const [pb, rb] of S[b].list) {
         const d = ra + rb - pa.distanceTo(pb);
@@ -271,7 +274,7 @@ for (const [id, tr] of tracks) {
     }
   }
   const list = Object.entries(worstPair);
-  console.log(list.length ? `\nbodies deeper inside each other than the rule allows (10 % standing / 40 % down; listed from 5 mm over): ${list.map(([k, v]) => `${k} ${mm(v.over)} mm over (${mm(v.deep)} mm deep, ${v.down ? "down" : "standing"}) at ${v.t.toFixed(2)}s`).join(" · ")}` : "\nbodies inside each other: none deeper than the rule allows (10 % standing / 40 % down)");
+  console.log(list.length ? `\nbodies exceeding pair allowance by more than 5 mm: ${list.map(([k, v]) => `${k} ${mm(v.over)} mm over (${mm(v.deep)} mm deep, ${v.down ? "down" : "standing"}) at ${v.t.toFixed(2)}s`).join(" · ")}` : "\nno body pair exceeds its allowance by more than 5 mm");
   console.log(stillWorst.key ? `  worst once both lie still: ${stillWorst.key} ${mm(stillWorst.over)} mm over the rule (${mm(stillWorst.deep)} mm deep) at ${stillWorst.t.toFixed(2)}s` : "  once both lie still: every pair within the rule");
   if (deepest.key) console.log(`  deepest overlap anywhere: ${deepest.key} ${mm(deepest.deep)} mm at ${deepest.t.toFixed(2)}s`);
   if (stood.n) console.log(`  feet planted on a body: ${stood.n} foot-frames, highest ${mm(stood.top)} mm over the floor (${stood.id} at ${stood.t.toFixed(2)}s)`);
