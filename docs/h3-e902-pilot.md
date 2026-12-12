@@ -4,25 +4,16 @@ Bản thử tách biệt, dùng giọng đã thu. Không ghi vào các thư mụ
 
 ## Nguồn và cách chạy
 
-Dùng PowerShell ở thư mục gốc của nhánh thử. Biến `$episodes` trỏ tới thư mục chứa dữ liệu mẫu tại máy sản xuất. Bản checkout cần có các tài nguyên cục bộ của H3, gồm thư viện âm thanh, atlas đã dựng, Node với phụ thuộc của pipeline, FFmpeg và HyperFrames.
+Dùng [lệnh demo](h3-demo.md) để dựng mới. Để kiểm tra riêng đợt 1, chạy từ thư mục gốc của dự án.
 
 ```powershell
-$episodes = 'F:/1a Cursor Project/Survival by Profession/episodes'
-node pipeline/h3/pilot/prepare.mjs "$episodes"
+node pipeline/h3/pilot/prepare.mjs
 node --test pipeline/h3/pilot/e902.test.mjs pipeline/h3/pilot/pilot.test.mjs
 node pipeline/h3/build.mjs episodes/_h3_pilot/control
 node pipeline/h3/build.mjs episodes/_h3_pilot/custody
 ```
 
-Đầu vào gồm `H3-E902_s3_fixture/episode.json`, `timeline.json`, bản phòng điều khiển `_h3_camab_s04_B` và bản thử `_h3_part_trial/stages/s01_custody_suite`. Chuẩn bị lại sẽ tạo lại dữ liệu thử trong `episodes/_h3_pilot`. Từng cảnh có `analysis.json` ghi câu, thời gian cục bộ, người nói, mã nguồn và các quyết định diễn xuất hoặc tiết lộ. Chương trình dừng khi không khớp lời, người nói hoặc phiên bản động tác được thay thế.
-
-Có thể kiểm tra riêng cờ biên dịch trên bản sao đầu ra. Trình biên dịch có thể dựng cả các cảnh còn thiếu trong cùng Part.
-
-```powershell
-node pipeline/h3/compile-scene.mjs "$episodes/H3-E902_s3_fixture" --out episodes/_h3_pilot/compiled --scenes 4 --timed-trackers
-```
-
-Cờ này bật quy tắc mốc lời cho bản đồ theo dõi xe. Bỏ cờ để dùng hành vi cũ. Bộ render WebCodecs dùng dấu hiệu `_h3ShowDirty` từ bản cập nhật có sẵn tại thư mục chung. Kiểm tra MP4 thực tế vì bộ phát trong trình duyệt có thể hiển thị đủ ngay cả khi bộ xuất phim bỏ mất bản đồ.
+Nguồn là kịch bản và giọng thu trong `episodes/H3-E902_s3_fixture`. Mỗi lần chạy biên dịch lại cảnh 1 và 4, áp dụng dàn cảnh từ `custody-set.mjs` và `custody-performance.mjs`, rồi ghi hai mẫu cùng `analysis.json` vào `episodes/_h3_pilot`. Trình biên dịch mặc định dùng mốc lời cho mã xe được nhắc trong bản thu. Dùng `--no-timed-trackers` khi cần đối chiếu hành vi cũ.
 
 ## Phiếu dựng và tiêu chí kiểm tra
 

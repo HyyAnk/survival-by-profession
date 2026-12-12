@@ -1,4 +1,4 @@
-import { beat, replaceWindow } from "./attention.mjs";
+import { beat, replaceWindow } from "../compile/attention.mjs";
 import { getClip } from "../../../channel/h3/engine/clips/index.js";
 
 function segment(motion, time, clip) {

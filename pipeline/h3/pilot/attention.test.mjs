@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveAttention, replaceWindow } from "./attention.mjs";
+import { resolveAttention, replaceWindow } from "../compile/attention.mjs";
 import { checkReachPath, reachPoint } from "../../../channel/h3/engine/reach-path.js";
 
 const actors = Object.fromEntries(["pruitt","you","officer1","officer3"].map(id =>

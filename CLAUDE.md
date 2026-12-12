@@ -16,6 +16,7 @@ Script side: the script ↔ H3 bridge `docs/script-h3-bridge.md` (dialogue lines
 **No 9:16 in H3 (owner 12-11):** one 16:9 video, no Shorts / trailer; those tools STOP on H3 (h3-architecture.md "One 16:9 video").
 H3 steps: `run.mjs ingest → voice → compile (S3 scene compiler: stages + `todo` fights + gaps) → build → snapshot → render` (`docs/h3-architecture.md` "Scene compiler"); the first H3 story is also the pilot (bridge S4). The H2 sections below stay
 only for maintaining finished H2 episodes.
+- **New H3 demos** — run `node pipeline/run.mjs demo <episode> --scene <n>` from the current integrated checkout. Use the episode source and recording. The command creates an isolated build, checks the packaged engine and renders the scene. See `docs/h3-demo.md` for the E902 performance and build-only checks.
 - **Render cache + patch (2026-12-11, `docs/render-patch-cache.md` "H3"):** `run.mjs render` caches per-place blocks; after a fix `run.mjs patch H3-E### --dry-run` → `patch`.
 - **Fight v2a (2026-12-11, `docs/h3-architecture.md` "Fight v2a"):** compiled cast carries `combat` levels; the engine adds set-up body blows / ORDINARY misses + back-off (`LEVELS.fin/miss`, `setup: false` opts out); `compile/fight.mjs` reads bites, turning on screen, ankle grabs, thrown grenades / molotovs (`fx`), reloads / dry clicks.
 - **Dead pressure + line-of-fire solver (2026-12-11, `docs/h3-architecture.md` "Scene compiler"):** no dead stands through a fight; no round past a friend.

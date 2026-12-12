@@ -364,7 +364,8 @@ export function compileShowForScene({ scene, L, front, entry, placeName, set, pe
       spec = buildFloorplanSpec({ showText: txt, set, people, at, fortify, t0, t1, layout });
     } else if (/\b(map|route|streets?|roads?|city|vans?|dots?|tracker|bridge|river|canal|locks?|highway|convoy)\b/i.test(txt)) {
       spec = buildRouteMapSpec({ showText: txt, lines: L, front, entry, t0, t1, layout });
-      if (timedTrackers) spec = timedTracker(spec, L);
+      // A code in a visual direction alone has no recorded cue to time against.
+      if (timedTrackers) spec = timedTracker(spec, L, { requireMention: false });
     } else if (/\b(compare|option|choice|vs)\b/i.test(txt)) {
       spec = {
         mode: "compare",

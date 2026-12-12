@@ -4,10 +4,9 @@ Mẫu dùng bản B đã chuẩn bị ở [đợt 2](h3-e902-phase2.md). Bản C
 
 ## Dựng lại
 
-Chạy PowerShell ở thư mục gốc của nhánh thử. Cần tài nguyên cục bộ đã nêu ở đợt 2. Biến `$pipeline` chỉ tới bản có trình dựng WebCodecs trên máy sản xuất.
+Để xuất bản C từ đầu, dùng [lệnh demo](h3-demo.md). Để so sánh cả C và D, chạy các bước [đợt 1](h3-e902-pilot.md) và [đợt 2](h3-e902-phase2.md) rồi chạy các lệnh dưới đây.
 
 ```powershell
-$pipeline = 'F:/1a Cursor Project/Survival by Profession/pipeline'
 $env:PATH = "$(Split-Path (py -c 'import sys;print(sys.executable)'));$env:PATH"
 $env:SBP_GPU_POLL_S = '2'
 node pipeline/h3/pilot/phase3.mjs
@@ -18,7 +17,7 @@ foreach ($take in 'C','D') {
   $dir = "episodes/_h3_phase3/$take"
   node pipeline/h3/build.mjs $dir
   if ($LASTEXITCODE) { throw "Build failed for $take" }
-  node "$pipeline/h3/render.mjs" $dir --workers 3 --fast --out "$take.mp4"
+  node pipeline/h3/render.mjs $dir --workers 3 --fast --out "$take.mp4"
   if ($LASTEXITCODE) { throw "Render failed for $take" }
 }
 $src = 'episodes/_h3_phase3'

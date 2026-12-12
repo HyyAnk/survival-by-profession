@@ -4,19 +4,18 @@ Mẫu so sánh kéo dài 80,964 giây. Bản A kế thừa diễn xuất đợt 
 
 ## Dựng lại
 
-Chạy tại thư mục gốc của nhánh thử, sau khi chuẩn bị nguồn theo [đợt 1](h3-e902-pilot.md). Máy cần có tài nguyên cục bộ H3 và trình dựng WebCodecs trong bản sản xuất.
+Chạy từ thư mục gốc sau khi chuẩn bị nguồn theo [đợt 1](h3-e902-pilot.md).
 
 ```powershell
-$pipeline = 'F:/1a Cursor Project/Survival by Profession/pipeline'
 $env:PATH = "$(Split-Path (py -c 'import sys;print(sys.executable)'));$env:PATH"
 $env:SBP_GPU_POLL_S = '2'
 node pipeline/h3/pilot/phase2.mjs
-node --test pipeline/h3/pilot/*.test.mjs
+node --test pipeline/h3/pilot/full-take.test.mjs pipeline/h3/pilot/attention.test.mjs
 foreach ($take in 'A','B') {
   $dir = "episodes/_h3_phase2/$take"
   node pipeline/h3/build.mjs $dir
   if ($LASTEXITCODE) { throw "Build failed for $take" }
-  node "$pipeline/h3/render.mjs" $dir --workers 3 --fast --out "$take.mp4"
+  node pipeline/h3/render.mjs $dir --workers 3 --fast --out "$take.mp4"
   if ($LASTEXITCODE) { throw "Render failed for $take" }
 }
 ```

@@ -1,7 +1,9 @@
 import "../../../channel/h3/engine/clips/index.js";
 import { compileSceneTracks, rootAt } from "../../../channel/h3/engine/motion-track.js";
 import { dimsForRig } from "../../../channel/h3/engine/motion-ik.js";
-import { applyAttention, beat, replaceWindow, resolveAttention } from "./attention.mjs";
+import { applyAttention, beat, replaceWindow, resolveAttention } from "../compile/attention.mjs";
+
+const latency = { you: .11, pruitt: .21, constable: .17, officer1: .27, officer2: .34, officer3: .4, dead2: .33, dead3: .62 };
 
 function causes(scene, world, lines) {
   const time = id => lines.find(l => l.id === id).a;
@@ -110,7 +112,7 @@ export function perform(scene, world, cast, lines) {
   const decisions = resolveAttention(scene, events, (id, time, facing) => {
     const {x,z,yaw} = rootAt(tracks.get(id), time);
     return facing ? [x,1.45,z,yaw] : [x,1.45,z];
-  });
+  }, latency);
   for (const {motion: m} of Object.values(scene.actors)) {
     if (m.add) m.add = m.add.filter(k => !k.clip.startsWith("flinch_"));
     if (m.look) m.look = m.look.filter(k => k.event !== "gym-boom");

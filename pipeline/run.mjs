@@ -102,7 +102,7 @@ if (idMethod && idMethod !== METHOD) {
 }
 // H3 (3-D): ingest → voice → compile (S3 scene compiler, docs/script-h3-bridge.md) → build → snapshot → render.
 // The H3 steps are handled in h3Steps() below, before the H1/H2 switch; every other step STOPs for an H3 episode.
-const H3_STEPS = ["status", "voice", "compile", "build", "ending-stills", "snapshot", "render", "patch"];
+const H3_STEPS = ["status", "voice", "compile", "demo", "build", "ending-stills", "snapshot", "render", "patch"];
 // owner 2026-12-11: "H3 sẽ không bao giờ làm video theo kiểu tách ra nhiều short hay trailer theo chiều dọc 9:16" —
 // an H3 story is the one long 16:9 video only: no Shorts, no trailer, no text-free 9:16 twin (docs/h3-architecture.md "One 16:9 video")
 if (METHOD === "H3" && ["shorts", "trailer", "clean"].includes(stage)) {
@@ -248,12 +248,16 @@ function h3Steps() {
   };
   const pass = Object.entries(args).filter(([k]) => !["_", "stage", "chunk"].includes(k)).flatMap(([k, v]) => (v === true ? [`--${k}`] : [`--${k}`, String(v)]));
   switch (stage) {
+    case "demo":
+      sh("node", [P("h3/demo.mjs"), dir, ...process.argv.slice(4)]);
+      return;
     case "compile": {
       sh("node", [P("h3/compile-scene.mjs"), dir, ...pass]);
       const speech = P("h3/speech.mjs");
-      const rep = readJson(path.join(H, "compile_report.json"), null);
+      const compiled = args.out ? path.resolve(args.out) : H;
+      const rep = readJson(path.join(compiled, "compile_report.json"), null);
       if (fs.existsSync(speech) && rep) {
-        for (const s of rep.stages) if (!s.kept && s.speech) sh("node", [speech, path.join(H, "stages", s.id), "--from", dir, "--offset", String(s.start)], { allowFail: true });
+        for (const s of rep.stages) if (!s.kept && s.speech) sh("node", [speech, path.join(compiled, "stages", s.id), "--from", dir, "--offset", String(s.start)], { allowFail: true });
       } else if (rep?.stages?.some((s) => s.speech)) console.log("  (no pipeline/h3/speech.mjs in this checkout: `speech` entries carry no mouth envelope yet — the talk clip still plays)");
       return;
     }

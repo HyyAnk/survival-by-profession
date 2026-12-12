@@ -1,4 +1,5 @@
 // Build both edits from one performance. Only the camera is different.
+import { pathToFileURL } from "node:url";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -34,9 +35,7 @@ function movementAudio(marks, duration, output) {
   return sounds;
 }
 
-let done = 0;
-try {
-  log("INFO","start","E902 · 2 edits · local JSON and WAV · concurrency=1");
+export function prepareEdits(src, dir, onEdit = () => {}, completed = () => {}) {
   const scene = readJson(path.join(src,"scene.json"));
   const analysis = readJson(path.join(src,"analysis.json"));
   if (scene.duration !== 80.964 || scene.camera.shots.length !== 27 || !analysis.ensemble)
@@ -48,7 +47,7 @@ try {
   const sound = path.join(dir,"movement.wav");
   const cues = movementAudio(marks,scene.duration,sound);
   for (const [name,edit] of [["C",closeEdit],["D",wideEdit]]) {
-    log("STEP",name,(done+1)+"/2 · 80.964 s · performance="+sha256.slice(0,12));
+    onEdit(name, sha256);
     const dst = path.join(dir,name);
     fs.mkdirSync(path.join(dst,"audio"),{recursive:true});
     for (const file of ["cast.json","world.json","audio/gym-boom.wav","audio/narration.wav"])
@@ -57,13 +56,21 @@ try {
     const take = {...performance, audio:{...scene.audio,movement:"movement.wav"}, camera:edit(scene,marks)};
     writeJson(path.join(dst,"scene.json"),take);
     writeJson(path.join(dst,"analysis.json"),{...analysis, edit:name, marks, cues, sha256});
-    done++;
+    completed();
   }
-} catch (e) {
-  log("ERROR","prepare",e.message+" · Verify the E902 source take and local sound library");
-  process.exitCode=1;
-} finally {
-  const failed=Number(done<2);
-  log(failed?"ERROR":"OK","summary","total=2 success="+done+" failed="+failed+" skipped="+(2-done-failed)+
-    " retries=0 elapsed="+(Date.now()-started)+"ms");
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  let done = 0;
+  try {
+    log("INFO","start","E902 · 2 edits · local JSON and WAV · concurrency=1");
+    prepareEdits(src, dir, (name, sha) => log("STEP",name,(done+1)+"/2 · 80.964 s · performance="+sha.slice(0,12)), () => done++);
+  } catch (e) {
+    log("ERROR","prepare",e.message+" · Verify the E902 source take and local sound library");
+    process.exitCode=1;
+  } finally {
+    const failed=Number(done<2);
+    log(failed?"ERROR":"OK","summary","total=2 success="+done+" failed="+failed+" skipped="+(2-done-failed)+
+      " retries=0 elapsed="+(Date.now()-started)+"ms");
+  }
 }

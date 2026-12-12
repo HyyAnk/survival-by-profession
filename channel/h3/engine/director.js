@@ -382,7 +382,9 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   if (castEntries.length) await preloadRigAssets(rigAssetsFor(castEntries, sceneSpec));   // every figure is D
   const figures = new Map();
   const lives = new Map();
-  const applyVenue = (sceneSpec.venueActions || world.components?.some(c=>c.open || c.on)) && venueRuntime({ world, scene, events:sceneSpec.venueTimeline || [], figures, prefabsById, colliders });
+  const applyVenue = (sceneSpec.venueActions || world.components?.some(c => c.open || c.on))
+    ? venueRuntime({ world, scene, events: sceneSpec.venueTimeline || [], figures, prefabsById, colliders })
+    : null;
   for (const [id, cfg] of castEntries) {
     // every figure is rig3 D (owner 2026-12-10: rig v2 and the look-test variants A / B / C were removed; `rig` is ignored)
     const figShared = { actorId: id, toonGrad, inkMat, scorchShieldTex, cinematic: !!film };

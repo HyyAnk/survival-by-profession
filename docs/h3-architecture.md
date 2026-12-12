@@ -1,5 +1,7 @@
 # H3 3D Production Engine Architecture
 
+**Fresh demos** — [compile, build and render one scene from its recording](h3-demo.md).
+
 **Film look (2026-12-12)** — [production defaults, controls, continuity and verification](h3-film-upgrade.md).
 Stages with a standard production lighting preset use Film on rebuild. Explicit `look.mode` wins.
 

@@ -1,11 +1,12 @@
 // Narration times are local to the stage. Store delays from the map's own
 // start so a Part can move the whole card without retiming its contents.
-export function timedTracker(map, lines) {
+export function timedTracker(map, lines, { requireMention = true } = {}) {
   const dot = map.dots?.find(d => d.offAt != null);
   if (!dot) return map;
   const unit = dot.id;
-  const codes = line => line.text.match(/\b(?:[A-Z]-\d{1,3}|UNIT\s*\d+)\b/gi) || [];
+  const codes = line => (line.text.match(/\b(?:[A-Z]-\d{1,3}|UNIT\s*\d+)\b/gi) || []).map(code => code.toUpperCase());
   const first = lines.findIndex(l => codes(l).includes(unit));
+  if (first < 0 && !requireMention) return map;
   if (first < 0) throw new Error("Missing spoken source for tracker " + unit);
   const mention = lines[first];
   const loss = lines.slice(first).find((l, i) => {

@@ -1,6 +1,7 @@
 import { checkPortals } from "../../channel/h3/engine/venue-portals.js";
 import { venueVisit, roomPatch } from "./venue/continuity.mjs";
 import { prepareVenue } from "../../channel/h3/engine/venue-actions.js";
+import { stageDoorReactions } from "./compile/attention.mjs";
 // S3 scene compiler (docs/script-h3-bridge.md §3 S3, docs/h3-architecture.md "Scene compiler"): a locked, voiced H3 script →
 // one H3 stage per Situation Bar (one place = one continuous take) + h3_episode.json files joining them, so agents only
 // hand-build what the compiler marks `todo` (fights, mass kills, % SHOW pictures) and fill the gaps it lists.
@@ -1598,7 +1599,7 @@ async function compileStage(scene, idx, keepOnly = false) {
 
   // --- % SHOW motion graphics & live 3D screens ---
   const showOut = compileShowForScene({ scene, L, front, entry, placeName, set, people, at, fortify, camShots,
-    timedTrackers: args["timed-trackers"] === true });
+    timedTrackers: !args["no-timed-trackers"] });
   const compiledShows = showOut.shows || [];
   for (const sh of compiledShows) {
     stage.todo.push({
@@ -1754,6 +1755,7 @@ async function compileStage(scene, idx, keepOnly = false) {
     scenePlay.venueActions = entry.venueActions;
     Object.assign(scenePlay, prepareVenue(set.world, scenePlay));
   }
+  stageDoorReactions(scenePlay, set.world, people.filter(p => !p.zombie && !p.turned && !p.behind).map(p => p.id), posAt);
   // the camera gate on the compiled cameras: a wall it names (camera inside it / a subject behind it) is taken out of that
   // shot (cut.hide — the invisible cutaway); up to 3 rounds, what is left is reported
   const castFile = { rig: "d", actors: actorsCast };
@@ -1904,6 +1906,7 @@ const results = [];
 {
   const inParts = storyScenes.filter((s) => (!wantParts || wantParts.has(s.part)) && (s.lines.length || s.cards.length));
   for (const [k, s] of inParts.entries()) {
+    if (args["stages-only"] && !chosen.includes(s)) continue;
     const r = await compileStage(s, k, !chosen.includes(s));
     if (r) results.push(r);
   }
@@ -2016,8 +2019,11 @@ function resolveSequelRecap(recapSc, firstStoryResult) {
 
 // ---------- episode files: one per part, ≤ 12 places ----------
 const byPart = new Map();
-for (const r of results) { if (!byPart.has(r.stage.part)) byPart.set(r.stage.part, []); byPart.get(r.stage.part).push(r); }
-const sequelRecap = (!wantParts || wantParts.has(1)) ? resolveSequelRecap(recapScene, (byPart.get(1) || [])[0]) : null;
+if (!args["stages-only"]) for (const r of results) {
+  if (!byPart.has(r.stage.part)) byPart.set(r.stage.part, []);
+  byPart.get(r.stage.part).push(r);
+}
+const sequelRecap = byPart.has(1) ? resolveSequelRecap(recapScene, byPart.get(1)[0]) : null;
 if (sequelRecap && sequelRecap.recapPlaces.length && byPart.has(1)) {
   const p1 = byPart.get(1);
   if (p1[0]) p1[0].recapWipeFrom = sequelRecap.recapPlaces[sequelRecap.recapPlaces.length - 1].caption;
