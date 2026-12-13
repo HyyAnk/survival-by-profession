@@ -1,5 +1,6 @@
 ---
 episode_id: E000
+production_method: H2
 status: locked
 locked_on: 2026-10-14
 source_doc: "pipeline test fixture (not a real episode)"

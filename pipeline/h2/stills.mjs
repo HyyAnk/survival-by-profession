@@ -1,6 +1,6 @@
-// H2 — one still per stage shot → images/<shot>.jpg, plus the scorecard portrait (3:4) for the H1 cards.
+// H2 — one still per stage shot → images/<shot>.jpg, plus the scorecard portrait (3:4) for the cards.
 //   node pipeline/h2/stills.mjs <E### | dir> [--only id,id] [--force] [--at 0.6] [--keep-preview] [--clean-only]
-// Everything downstream that expects H1 pictures then just works: status-card polaroids (previous picture),
+// Everything downstream that expects stills then just works: status-card polaroids (previous picture),
 // file-card polaroids, scorecard portrait, Shorts covers (most dramatic shot of a part), review contact sheets.
 // Portrait: a part file's top-level "portrait" stage (any part; the last one wins) is rendered as the scorecard shot.
 // After rendering stills, temporary `h2/preview/stills_*` folders are safely deleted (junction/symlink-safe: never

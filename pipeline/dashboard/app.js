@@ -1,5 +1,5 @@
 // SBP Studio — the dashboard page. Data from /api/episodes (pipeline/dashboard.mjs), files from /files/<folder>/<path>.
-// Routes: #/  #/h1  #/h2  (home, filtered by method) · #/ep/<episode id> (one video: upload pack, progress, warnings).
+// Routes: #/  #/h3  #/h2  (home, filtered by method) · #/ep/<episode id> (one video: upload pack, progress, warnings).
 "use strict";
 
 const app = document.getElementById("app");
@@ -15,8 +15,8 @@ const STATUS = {
   published: "Đã đăng",
 };
 const METHOD = {
-  H1: { name: "H1 · Ảnh AI", desc: "Mỗi shot một ảnh AI, chuyển động camera trên ảnh tĩnh" },
-  H2: { name: "H2 · Hoạt hình", desc: "Nền AI trống + nhân vật que dựng và diễn bằng code" },
+  H3: { name: "H3 · 3D" },
+  H2: { name: "H2 · Hoạt hình" },
 };
 
 // ── helpers ──────────────────────────────────────────────────────────────
@@ -77,14 +77,19 @@ function countBadge(n, max) {
 }
 
 // The last answer is kept in the browser: the page draws at once from it, then from the server's (cached) scan.
-const SNAP_KEY = "sbp.dashboard.snapshot";
+const SNAP_KEY = "sbp.dashboard.snapshot.v2";
 const PREFS_KEY = "sbp.dashboard.prefs";
 const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full or blocked: only a convenience */ } };
 
+let loadVersion = 0;
 async function load(fresh = false) {
+  const version = ++loadVersion;
   const r = await fetch(`/api/episodes${fresh ? "?fresh=1" : ""}`, { cache: "no-store" });
-  DATA = await r.json();
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const next = await r.json();
+  if (version !== loadVersion) return;
+  DATA = next;
   DATA.stale = false;
   lsSet(SNAP_KEY, DATA);
   await loadYt();
@@ -181,7 +186,7 @@ function kpi(label, value, total, sub, tone = "") {
 }
 
 function renderHome(tab) {
-  const filter = tab === "h1" ? "H1" : tab === "h2" ? "H2" : null;
+  const filter = tab === "h3" ? "H3" : tab === "h2" ? "H2" : null;
   // counts: the current videos only (old Ep. 1 / Ep. 2 of a merged story are not counted twice)
   const eps = DATA.episodes.filter((e) => !e.error && !e.supersededBy && (!filter || e.method === filter));
   const errors = DATA.episodes.filter((e) => e.error);
@@ -195,10 +200,10 @@ function renderHome(tab) {
   const byM = (m) => eps.filter((e) => e.method === m).length;
   app.innerHTML = `
     <section class="kpis">
-      ${kpi("Video", eps.length, null, `${storiesN} câu chuyện${filter ? "" : ` · H1 ${byM("H1")} · H2 ${byM("H2")}`}`)}
+      ${kpi("Video", eps.length, null, `${storiesN} câu chuyện${filter ? "" : ` · H3 ${byM("H3")} · H2 ${byM("H2")}`}`)}
       ${kpi("Đã render", rendered.length, eps.length, `${hours.toFixed(1).replace(".", ",")} giờ video`, "good")}
       ${kpi("Đã đăng", published, eps.length, scheduled ? `${scheduled} đã lên lịch` : "video dài", "blue")}
-      ${kpi("Shorts đã đăng", shorts.filter((x) => x === "published").length, shorts.length, "", "blue")}
+      ${filter === "H3" ? "" : kpi("Shorts đã đăng", shorts.filter((x) => x === "published").length, shorts.length, "", "blue")}
       ${kpi("Cần xử lý", warnEps.length, null, warnEps.length ? `${errEps.length} tập có lỗi chặn upload` : "không có cảnh báo", warnEps.length ? "alert" : "")}
     </section>
     ${errors.length ? `<p class="note err">Không đọc được: ${errors.map((e) => `${esc(e.folder)} (${esc(e.error)})`).join(", ")}</p>` : ""}
@@ -304,7 +309,7 @@ function secPublish(ep) {
       <label for="pub-url">Link YouTube</label><div class="row"><input id="pub-url" type="url" name="url" placeholder="https://youtu.be/…" value="${esc(v.url || "")}" style="flex:1;min-width:200px">${v.url ? `<a class="btn small" href="${esc(v.url)}" target="_blank" rel="noopener">Mở</a>` : ""}</div>
       <label for="pub-note">Ghi chú</label><textarea id="pub-note" name="note" placeholder="Thumbnail đang test, giờ đăng, playlist…">${esc(v.note || "")}</textarea>
     </div>
-    <p class="note">Lưu vào <code>episodes/${esc(ep.folder)}/publish.json</code>. Trạng thái từng Short nằm ở mục Shorts.</p>
+    <p class="note">Lưu vào <code>episodes/${esc(ep.folder)}/publish.json</code>.</p>
   </section>`;
 }
 
@@ -347,7 +352,7 @@ function secThumbs(ep) {
     ${ep.thumbs.length ? `<div class="thumbs">${ep.thumbs.map((t) => `<div class="thumb-card"><figure>
       <img loading="lazy" decoding="async" src="${fileUrl(ep, t, 640)}" data-zoom data-zoom-src="${fileUrl(ep, t)}" alt="Thumbnail ${t.variant}">
       <figcaption><span class="v">Bản ${t.variant}</span><span class="row"><a class="btn small" href="${fileUrl(ep, t)}" download="${esc(t.path.split("/").pop())}">Tải</a>${copyBtn(`episodes/${ep.folder}/${t.path}`, "đường dẫn", "Path")}</span></figcaption>
-    </figure></div>`).join("")}</div>` : `<p class="muted">Chưa có. <code>node pipeline/run.mjs thumbnail ${esc(ep.id)}</code></p>`}
+    </figure></div>`).join("")}</div>` : `<p class="muted">Chưa có thumbnail.${ep.noShorts ? "" : " <code>node pipeline/run.mjs thumbnail " + esc(ep.id) + "</code>"}</p>`}
     ${ep.thumbPreview ? `<div class="sub-head">Xem thử cỡ to + cỡ điện thoại</div><img class="preview-img" loading="lazy" src="${fileUrl(ep, ep.thumbPreview)}" data-zoom alt="Preview">` : ""}
   </section>`;
 }
@@ -672,7 +677,7 @@ function secYoutube(ep) {
     </div>`;
   }
   return `<section class="sec" id="youtube">${head}${long}${body}<div class="job" data-job="video"></div>
-    <p class="note">Mỗi ngày tối đa ~100 lượt tải lên qua API. Không đặt được "Related video" cho Shorts qua API — làm tay trong YouTube Studio.</p></section>`;
+    <p class="note">Mỗi ngày tối đa ~100 lượt tải lên qua API.${ep.noShorts ? "" : " Đặt video liên quan cho Shorts trong YouTube Studio."}</p></section>`;
 }
 
 function shortYt(ep, s) {
@@ -857,7 +862,7 @@ function route() {
     return;
   }
   delete app.dataset.ep;
-  const tab = ["h1", "h2"].includes(kind) ? kind : "all";
+  const tab = ["h3", "h2"].includes(kind) ? kind : "all";
   setTab(tab);
   renderHome(tab);
   wireHome();
@@ -865,14 +870,29 @@ function route() {
 }
 
 function setTab(tab) {
-  document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.dataset.tab === tab));
+  document.querySelectorAll("#tabs a").forEach((a) => {
+    a.classList.toggle("on", a.dataset.tab === tab);
+    if (a.dataset.tab === tab) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
 }
 
-document.getElementById("refresh").addEventListener("click", async () => {
-  await load(true);
-  delete app.dataset.ep;
-  route();
-  toast("Đã đọc lại các tập");
+const refresh = document.getElementById("refresh");
+refresh.addEventListener("click", async () => {
+  if (refresh.disabled) return;
+  refresh.disabled = true;
+  refresh.querySelector("span").textContent = "Đang đọc…";
+  try {
+    await load(true);
+    delete app.dataset.ep;
+    route();
+    toast("Đã đọc lại các tập");
+  } catch (error) {
+    toast("Không đọc được dữ liệu. Hãy thử lại.");
+  } finally {
+    refresh.disabled = false;
+    refresh.querySelector("span").textContent = "Làm mới";
+  }
 });
 window.addEventListener("hashchange", route);
 

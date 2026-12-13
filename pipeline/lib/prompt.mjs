@@ -33,37 +33,9 @@ function castLine(c, segment) {
   return `${c.name}: ${c.look}${wardrobe ? ` Now wearing: ${wardrobe}.` : ""}`;
 }
 
-// v5 scripts: segments are story parts (5 per video), not the old Cold open … Year 1 phases, so the segment moods
-// would put a "one year later" settlement into Day 30. The moment comes from the scene instead: its Situation Bar
-// (day + clock → light) plus the planner's scenes[k].mood. The scorecard portrait keeps its style mood (segment 6 in
-// 5-part videos, 11 in one-video stories — keyed by the shot's layout, not the segment number, so Part 6 keeps its light).
-function lightAt(hhmm) {
-  const h = Number(String(hhmm || "").split(":")[0]);
-  if (!Number.isFinite(h)) return "";
-  if (h >= 5 && h < 7) return "first grey-blue dawn light, low sun or none yet";
-  if (h >= 7 && h < 11) return "clear morning daylight";
-  if (h >= 11 && h < 16) return "hard bright midday / afternoon light";
-  if (h >= 16 && h < 19) return "late-afternoon light turning warm";
-  if (h >= 19 && h < 21) return "dusk, fading orange-blue light";
-  return "night: dark, lit only by torches, moonlight or distant lamps";
-}
-export function v5Moment(shot, scene) {
-  if (shot.layout === "scorecard") return style.segments["6"]?.mood || "";
-  const m = String(scene.bar || "").match(/DAY\s+(\d+)\s*·\s*(\d{1,2}:\d{2})/i);
-  // shot.time ("05:50") overrides the scene clock for a line that jumps ahead ("That night…", "At dawn…")
-  const clock = shot.time || m?.[2];
-  const when = m ? `Day ${m[1]} of the outbreak, ${clock} — ${lightAt(clock)}.` : "";
-  return [when, scene.mood || ""].filter(Boolean).join(" ");
-}
-
-/**
- * shot: shots.json entry; ctx: {world, castMeta, scenes, refs, v5}
- */
-export function buildShotPrompt(shot, { world, castMeta = {}, scenes = {}, refs = [], v5 = false }) {
+export function buildThumbnailPrompt(shot, { world, castMeta = {}, refs = [] }) {
   const w = style.worlds[world];
-  const scene0 = scenes[String(shot.scene)] || {};
-  const seg = v5 ? { mood: v5Moment(shot, scene0) } : style.segments[String(shot.segment)];
-  const scene = scenes[String(shot.scene)] || {};
+  const seg = style.segments[String(shot.segment)];
   const castIds = shot.cast || [];
   const cast = castIds.map((id) => {
     if (!castMeta[id]) throw new Error(`${shot.id}: unknown cast id "${id}" (define it in cast.json)`);
@@ -75,33 +47,12 @@ export function buildShotPrompt(shot, { world, castMeta = {}, scenes = {}, refs 
     style.prefix,
     w ? w.look : "",
     seg?.mood ? `Moment: ${seg.mood}` : "",
-    // shot.location overrides the scene location for cutaways/exteriors ("" = none)
-    (shot.location ?? scene.location) ? `Location: ${shot.location ?? scene.location}` : "",
+    shot.location ? `Location: ${shot.location}` : "",
     cast.length ? `Characters in this image — ${cast.join(" | ")}` : "No main characters in this image.",
     framing ? `Framing: ${framing}.` : "",
-    // closer than its location reference: say that the camera moved in, so the room scales with the people
-    refs.some((r) => r.role === "location") && ["close", "detail", "medium", "two", "over", "low"].includes(shot.shot_type) ? "Camera position: much closer to the action than in the location reference — only a small part of that place is visible behind the people, seen bigger and from the new angle, in the same real-life proportion to them." : "",
     `Scene: ${shot.prompt}`,
-    shot.bubble ? style.suffix_allow_bubble : style.suffix,
+    style.suffix,
   ]
     .filter(Boolean)
     .join("\n");
-}
-
-export function buildCharacterSheetPrompt(c, world, hasStyleRef) {
-  const w = style.worlds[world];
-  return [
-    hasStyleRef ? refPreamble([{ role: "style" }]) : "",
-    style.prefix,
-    `Character: ${c.name}. ${c.look}`,
-    "Headwear and accessories exactly as described, clean, as on an ordinary day before anything went wrong; the stick body itself wears nothing.",
-    style.character_sheet,
-  ]
-    .filter(Boolean)
-    .join("\n");
-}
-
-/** Small flat icon for data cards (status rows, rule cards). Drawn on the card's paper color. */
-export function buildIconPrompt(desc) {
-  return [style.icon?.prefix || "Single flat cartoon icon, bold even black outlines, flat colors with one soft shade.", `Icon: ${desc}.`, style.icon?.suffix || "Centered on a plain warm off-white background (#F2EEE3), generous empty margin, no shadow on the ground, no text, no letters, no numbers, no border, no frame."].join("\n");
 }

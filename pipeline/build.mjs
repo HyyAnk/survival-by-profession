@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { CHANNEL_DIR, episodeDir, loadConfig, readJson, writeJson, parseArgs, ensureDir, sha, log, HF_RENDER } from "./lib/common.mjs";
+import { CHANNEL_DIR, requireH2, episodeDir, loadConfig, readJson, writeJson, parseArgs, ensureDir, sha, log, HF_RENDER } from "./lib/common.mjs";
 import { MIX, mixClass, measureLufs, masteredSfx, placeCue } from "./lib/sfxmix.mjs";
 import { foleyOn, foleyFor, foleySig, foleySigMap, plateInfo } from "./h2/foley-lib.mjs";
 import { loadPlatesMeta } from "./h2/data.mjs";
@@ -15,7 +15,6 @@ import { pushTwins } from "./h2/push-lib.mjs"; // crowd-push pass (motion 48)
 import { stageIndex, resolveFeeds, feedPlates } from "./h2/feeds.mjs"; // H2-E032 engine pass 2
 import { isTakeMaster, isTakeFollower, masterStageForRender } from "./h2/takes.mjs"; // owner 2026-11-27: master take (single DOM mount across consecutive same-plate shots)
 import { H2CARDS_CSS, fileNotePage } from "./lib/h2cards.mjs";
-import { cleanTwin } from "./clean-twin.mjs";
 import { motionLayer, MOTION_CSS, timerLayer, timerBar } from "./lib/motion.mjs";
 import { diagramCard, DIAGRAM_CSS } from "./lib/diagram.mjs";
 import { fileNoteCard } from "./lib/overlays.mjs";
@@ -29,6 +28,7 @@ const stageForRender = (st) => { if (!st || !GATE_ONLY.some((k) => k in st)) ret
 
 const args = parseArgs();
 const dir = episodeDir(args._[0]);
+requireH2(dir);
 const CFG = loadConfig();
 // final fade to black (owner 2026-10-18: the CASE OPEN ending wanted ~2 s more fade than the old 1.2 s)
 const END_FADE = CFG.edit?.end_fade_s ?? 3.4;
@@ -90,16 +90,6 @@ function place(src, relDst) {
   }
   return relDst;
 }
-// brightness grid of every picture (lum_grid.py) → auto-contrast colours for arrows / rings / boxes / leaders
-const LUM = (() => {
-  const r = spawnSync("python", [path.join(path.dirname(fileURLToPath(import.meta.url)), "lum_grid.py"), dir], { encoding: "utf8" });
-  if (r.status !== 0) anomalies.push(`lum_grid failed: ${(r.stderr || "").slice(-200)}`);
-  return readJson(path.join(dir, "images", "_lum.json"), {});
-})();
-const lumOf = (picId) => {
-  const g = LUM[picId];
-  return g ? (x, y) => g[Math.max(0, Math.min(8, Math.floor(y * 9)))][Math.max(0, Math.min(15, Math.floor(x * 16)))] : null;
-};
 // detailed illustration for a diagram / FILE NOTE sketch (pipeline/diagram-art.mjs)
 function diagramArt(key) {
   const src = path.join(dir, "images", "diagrams", `${key}.jpg`);
@@ -117,9 +107,6 @@ function diagramArt(key) {
   return fs.existsSync(png) ? place(png, `assets/img/diagrams/${key}.png`) : place(src, `assets/img/diagrams/${key}.jpg`);
 }
 function img(id) {
-  // shot.image = reuse another shot's picture (reframed by the camera instead of a new drawing)
-  const reuse = plan.shots.find((x) => x.id === id)?.image;
-  if (reuse) id = reuse;
   const src = path.join(dir, "images", `${id}.jpg`);
   if (!fs.existsSync(src)) {
     anomalies.push(`missing image ${id}`);
@@ -130,10 +117,10 @@ function img(id) {
 place(path.join(dir, "voice", "narration.wav"), "assets/audio/narration.wav");
 
 // ---------- H2 (puppet animation): shots with a `stage` are live SVG puppets on an empty plate ----------
-const H2 = plan.shots.some((s) => s.stage) && fs.existsSync(path.join(dir, "h2", "cast.json"));
-const H2_PLATES = H2 ? (readJson(path.join(dir, "h2", "plates.json"), {}).plates || {}) : {};
+const hasStages = plan.shots.some((s) => s.stage);
+const H2_PLATES = hasStages ? (readJson(path.join(dir, "h2", "plates.json"), {}).plates || {}) : {};
 let H2_HEAD = "";
-if (H2) {
+if (hasStages) {
   ensureDir(path.join(V, "assets/h2")); ensureDir(path.join(V, "assets/img/h2"));
   for (const f of ["rig.js", "stage.js"]) fs.copyFileSync(path.join(CHANNEL_DIR, "h2", f), path.join(V, "assets/h2", f));
   const envP = path.join(dir, "h2", "env.json");
@@ -153,7 +140,7 @@ if (H2) {
   fs.writeFileSync(path.join(V, "assets/h2/data.js"), `window.H2_DATA = ${JSON.stringify(H2DATA)};\n`);
   H2_HEAD = `\n    <script src="assets/h2/rig.js"></script>\n    <script src="assets/h2/stage.js"></script>\n    <script src="assets/h2/data.js"></script>`;
 }
-const H2_FN = H2 ? readJson(path.join(dir, "h2", "filenotes.json"), { pages: {} }) : { pages: {} };
+const H2_FN = hasStages ? readJson(path.join(dir, "h2", "filenotes.json"), { pages: {} }) : { pages: {} };
 function insertImg(id) {
   const src = path.join(dir, "h2", "inserts", `${id}.jpg`);
   if (!fs.existsSync(src)) { anomalies.push(`missing h2 insert ${id}`); return ""; }
@@ -306,48 +293,11 @@ function sfxFile(item) {
   return rel;
 }
 
-// ---------- camera ----------
+// Stable music selection and offsets
 function rand(id, k) {
   const h = parseInt(sha(`${id}:${k}`, 8), 16);
   return h / 0xffffffff;
 }
-function camera(sel, kind, t, dur, id, focus) {
-  // Motion grammar (owner 2026-10-17): most shots are still or drift slowly; strong moves (punch, push into a
-  // subject) are kept for the beats that need them, so they read as emphasis instead of constant zoom.
-  const dx = ((rand(id, 1) - 0.5) * 1.5).toFixed(2);
-  const dy = ((rand(id, 2) - 0.5) * 1).toFixed(2);
-  const T = t.toFixed(3), D = Math.max(0.1, dur).toFixed(3);
-  if (focus) {
-    // Reframe inside one picture: zoom toward a point (x, y in 0..1). start = zoom at the cut
-    // (default: already framed, slow creep); start < zoom = a slow dramatic push into the subject.
-    const z = Math.max(1, focus.zoom ?? 1.6), z0 = Math.max(1, focus.start ?? z), z1 = focus.end ?? (z0 === z ? z * 1.02 : z);
-    const ox = ((focus.x ?? 0.5) * 100).toFixed(1), oy = ((focus.y ?? 0.5) * 100).toFixed(1);
-    return `tl.fromTo("${sel}", { scale: ${z0}, transformOrigin: "${ox}% ${oy}%" }, { scale: ${z1}, transformOrigin: "${ox}% ${oy}%", duration: ${D}, ease: "${z0 < z1 - 0.2 ? "power1.inOut" : "none"}" }, ${T});`;
-  }
-  switch (kind || "push_in") {
-    case "pull_out":
-      return `tl.fromTo("${sel}", { scale: 1.045, xPercent: ${dx}, yPercent: ${dy} }, { scale: 1.0, xPercent: 0, yPercent: 0, duration: ${D}, ease: "none" }, ${T});`;
-    case "pan_right":
-      return `tl.fromTo("${sel}", { scale: 1.06, xPercent: 1.6 }, { scale: 1.06, xPercent: -1.6, duration: ${D}, ease: "none" }, ${T});`;
-    case "pan_left":
-      return `tl.fromTo("${sel}", { scale: 1.06, xPercent: -1.6 }, { scale: 1.06, xPercent: 1.6, duration: ${D}, ease: "none" }, ${T});`;
-    case "tilt_up":
-      return `tl.fromTo("${sel}", { scale: 1.06, yPercent: -1.6 }, { scale: 1.06, yPercent: 1.6, duration: ${D}, ease: "none" }, ${T});`;
-    case "tilt_down":
-      return `tl.fromTo("${sel}", { scale: 1.06, yPercent: 1.6 }, { scale: 1.06, yPercent: -1.6, duration: ${D}, ease: "none" }, ${T});`;
-    case "static":
-    case "still":
-    case "hold":
-      // a held frame that only breathes (barely visible): gives the eye a rest between moving shots
-      return `tl.fromTo("${sel}", { scale: 1.0 }, { scale: 1.012, duration: ${D}, ease: "none" }, ${T});`;
-    case "punch":
-      return `tl.fromTo("${sel}", { scale: 1.0 }, { scale: 1.12, duration: 0.3, ease: "power3.out" }, ${T});
-tl.to("${sel}", { scale: 1.16, xPercent: ${dx}, duration: ${Math.max(0.1, dur - 0.3).toFixed(3)}, ease: "none" }, ${(t + 0.3).toFixed(3)});`;
-    default:
-      return `tl.fromTo("${sel}", { scale: 1.0, xPercent: 0, yPercent: 0 }, { scale: 1.04, xPercent: ${dx}, yPercent: ${dy}, duration: ${D}, ease: "none" }, ${T});`;
-  }
-}
-
 // ---------- data cards ----------
 const iconSlug = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 function icon(key) {
@@ -364,7 +314,7 @@ function icon(key) {
       return place(src, `assets/img/icons/${key}.jpg`);
     }
     try {
-      if (JSON.parse(r.stdout.trim().split("\n").pop()).touches_edge) anomalies.push(`icon ${key}: the drawing runs off the generated image — regenerate it (images.mjs --only ${key.startsWith("sh_") ? key : `icon:${key}`} --force)`);
+      if (JSON.parse(r.stdout.trim().split("\n").pop()).touches_edge) anomalies.push(`icon ${key}: the drawing runs off the generated image — replace the clipped icon before building again`);
     } catch {}
   }
   return rel;
@@ -432,7 +382,7 @@ function endingKit(k) {
   return place(src, `assets/img/ending/${k}.${ext}`);
 }
 
-// owner 2026-10-17 (H1-E001-1 review, both methods): script system v5 has NO FILE NOTE at all — no case-file pages
+// owner 2026-10-17: script system v5 has NO FILE NOTE at all — no case-file pages
 // (H2 h2/filenotes.json), no manila tabs; any `facts` left in an older plan are ignored below
 
 // owner 2026-10-17: never a picture that flashes by. Every picture shot must stay on screen ≥ 1.0 s after anything
@@ -550,7 +500,7 @@ for (const n of segNums) {
     if (scn?.ambience && (ambFirst || shots.find((x) => x.scene === s.scene)) === s) {
       const sceneEndA = L(Math.max(...shots.filter((x) => x.scene === s.scene).map((x) => x.end)));
       // scenes[k].ambience_until = "<shot id>": the bed stops where that shot starts (a later shot's looped sfx takes over,
-      // e.g. a calm crowd → a panicking crowd mid-scene; H1-E002-1 2026-10-18)
+      // e.g. a calm crowd → a panicking crowd mid-scene)
       const until = scn.ambience_until && shots.find((x) => x.id === scn.ambience_until);
       const coldEnd = coldCut != null && s.scene === coldScene ? coldCut : null; // pass CO: the bed stops dead at the freeze
       // J-cut / L-cut ambience overlap across scene cuts (motion ≥ 31 / cinema_audio, or per-scene `jcut`/`lcut` seconds):
@@ -604,7 +554,7 @@ for (const n of segNums) {
           return { ...r, value: pct(r.value), prev: r.prev && pct(r.prev) !== pct(r.value) ? pct(r.prev) : null, bar: Number.isFinite(num) ? num : null, note: /leak/i.test(r.value) ? "▼ LEAKING" : null };
         }) };
       }
-      const o = statusCard(`${sid}-card`, { ...sd, diag, photo: diag ? "" : prevPic ? img(prevPic.image || prevPic.id) : "", caption: where, kit: { desk: endingKit("desk"), inside: endingKit("inside") } }, tc, dur - dc);
+      const o = statusCard(`${sid}-card`, { ...sd, diag, photo: diag ? "" : prevPic ? img(prevPic.id) : "", caption: where, kit: { desk: endingKit("desk"), inside: endingKit("inside") } }, tc, dur - dc);
       html.push(o.html);
       js.push(o.js);
       addSfx("paper-slide", tc + 0.05, 0.8);
@@ -686,7 +636,7 @@ for (const n of segNums) {
         nextTitle = other.front?.ep_title || nextTitle;
       } catch {}
       const hasPortrait = fs.existsSync(path.join(dir, "images", `${s.id}.jpg`));
-      if (!hasPortrait) anomalies.push(`open case file ${s.id}: no portrait (${H2 ? "add a top-level \"portrait\" stage to the last part file, then run stills" : "give the shot a prompt + cast [\"you\"], then run images"})`);
+      if (!hasPortrait) anomalies.push(`open case file ${s.id}: no portrait (add a portrait stage to the last part file, then run stills)`);
       const stampAt = Math.min(dur - 2.2, 2.0);
       const o = fileClosedCard(`${sid}-fo`, {
         portrait: hasPortrait ? img(s.id) : "",
@@ -812,12 +762,6 @@ for (const n of segNums) {
     }
     if (s.layout === "card" || s.layout === "rule") {
       // typographic shot, drawn above
-    } else if (s.layout?.startsWith("split")) {
-      const panels = (s.panels || []).map((p, k) => `<div class="panel"><img class="kb" src="${img(`${s.id}_p${k + 1}`)}" alt="" data-layout-allow-overflow></div>`).join("");
-      html.push(`<div id="${sid}" class="clip shot split" data-start="${t.toFixed(3)}" data-duration="${dur.toFixed(3)}" data-track-index="0">${panels}</div>`);
-      js.push(`tl.fromTo("#${sid} .panel", { clipPath: "inset(0 0 100% 0)" }, { clipPath: "inset(0 0 0% 0)", duration: 0.25, stagger: 0.18, ease: "power2.out" }, ${t.toFixed(3)});`);
-      js.push(camera(`#${sid} .kb`, "static", t, dur, s.id));
-      (s.panels || []).forEach((_, k) => addSfx("whoosh-short", t + k * 0.18, 0.5));
     } else if (s.stage) {
       // Master Take (owner 2026-11-27): consecutive shots sharing one continuous H2Stage mount ONCE as a single <div class="h2shot">
       // spanning the whole take — follower shots (take.idx > 0) skip emitting a duplicate stage DOM while keeping their own SFX / foley / cards.
@@ -850,7 +794,7 @@ for (const n of segNums) {
       for (const tp of pushTwins(renderStage, (PLATE_META ||= loadPlatesMeta(dir, { depth: DEPTH28 })))) plateImg(tp); // crowd-push pass: a painted pushable's twin (the gap it leaves)
       for (const fp of feedPlates(renderStage)) plateTag(fp); // H2-E032 engine pass 2: the camera-feed scenes' plates (+ painted margin)
       // motion layer (shake, rings, puffs, glow, tint, marks): image marks ride the stage camera, screen marks stay put
-      const mv = motionLayer({ ...s, transition: null }, { sid, t, dur: stageDur, prevImg: null, icon: (k) => icon(iconSlug(k)) || "" });
+      const mv = motionLayer(s, { sid, t, dur: stageDur, icon: (k) => icon(iconSlug(k)) || "" });
       html.push(`<div id="${sid}" class="clip shot h2shot" data-start="${t.toFixed(3)}" data-duration="${stageDur.toFixed(3)}" data-track-index="0"><div class="sk"><div class="h2cam cam">${plateTag(renderStage.plate)}${[...(renderStage.objects || []).filter((o) => o.type === "plate_fade" || o.type === "cabin_lights" || o.reveal_plate), ...Object.values((renderStage.timelapse && renderStage.timelapse.plates) || {}).filter(Boolean).map((id) => ({ type: "plate_fade", plate: id }))].map((o) => { const tp = (o.type === "plate_fade" || o.type === "cabin_lights") ? o.plate : o.reveal_plate, tx = path.join(dir, "h2", "plates", `${tp}__ext.jpg`); plateImg(tp); if (fs.existsSync(tx)) place(tx, `assets/img/h2/${tp}__ext.jpg`); return ""; }).join("")}<div class="h2tint"></div><svg class="h2svg" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg"></svg>${mv.camInner}</div><div class="h2flash"></div>${(renderStage.flash || []).map((f, k) => `<div class="h2flashwrap" data-k="${k}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;opacity:0;${f.look === "memory" ? "filter:sepia(0.62) saturate(0.55) contrast(0.94) brightness(1.06);" : ""}"><img class="h2flashplate" src="${plateImg(f.plate)}" alt="" data-layout-allow-overflow style="position:absolute;left:-7.5px;top:0;width:1935px;height:1080px;transform-origin:0 0">${f.look === "memory" ? `<div style="position:absolute;inset:0;box-shadow:inset 0 0 260px 90px rgba(40,24,8,0.78), inset 0 0 0 14px rgba(239,230,210,0.85)"></div>` : ""}</div>`).join("")}${fx ? fx.html : ""}${mv.skInner}</div></div>`);
       if (fx) js.push(fx.js);
       js.push(...mv.js);
@@ -868,42 +812,8 @@ for (const n of segNums) {
       }
       h2shots.push({ sel: `#${sid}`, t0: +t.toFixed(3), dur: +stageDur.toFixed(3), g0: +s.start.toFixed(3), shot: { id: s.id, stage: stageForRender(renderStage) } });
       }
-    } else if (s.layout === "peephole") {
-      html.push(`<div id="${sid}" class="clip shot peep" data-start="${t.toFixed(3)}" data-duration="${dur.toFixed(3)}" data-track-index="0"><div class="lens"><img class="kb" src="${img(s.id)}" alt="" data-layout-allow-overflow></div><div class="rim"></div></div>`);
-      js.push(camera(`#${sid} .kb`, s.camera, t, dur, s.id, s.focus));
     } else {
-      const inset = s.layout === "inset" ? `<div class="inset-ring"><img src="${img(`${s.id}_inset`)}" alt=""></div>` : "";
-      // shot.fx: spotlight vignette / focus lines on the subject (hooks, fear beats)
-      // shot.fx: spotlight vignette closing in on the subject (point = focus.x/y)
-      const fx = s.fx ? focusFx(`${sid}-fx`, { x: s.focus?.x ?? 0.5, y: s.focus?.y ?? 0.5, ...s.fx, lines: false }, t, dur) : null;
-      // motion layer (lib/motion.mjs): state transition from the previous picture, shake / rings / puffs / flicker /
-      // glow / tint, and marks; image marks sit inside .cam so they follow the camera move, screen marks above it
-      const k = shots.indexOf(s);
-      const prev = k > 0 ? shots[k - 1] : null;
-      // transition.from = an explicit earlier picture (the plate this state grew from), else the shot just before
-      const prevImg = s.transition?.from ? img(s.transition.from) : prev && (prev.layout === "full" || !prev.layout) && !prev.stage ? img(prev.id) : null;
-      // owner 2026-10-17: blending two pictures that contain people shows ghost figures ("echo"). A dissolve / flicker
-      // between pictures is kept only when neither picture has anyone in it (sky, truck, lights); otherwise it is a hard
-      // cut, and a flicker becomes a light stutter on the new picture. transition.force keeps it anyway.
-      let sMv = s;
-      const tr0 = typeof s.transition === "string" ? { type: s.transition } : s.transition;
-      if (tr0 && tr0.type !== "flash" && !tr0.force) {
-        const fromShot = tr0.from ? plan.shots.find((x) => x.id === tr0.from) : prev;
-        const peopleIn = (x) => (x?.cast || []).length > 0;
-        if (peopleIn(s) || peopleIn(fromShot)) {
-          sMv = { ...s, transition: null, motion: tr0.type === "flicker" ? [{ type: "flicker", at: 0, dur: Math.min(1, tr0.dur ?? 0.8), sfx: tr0.sfx }, ...(s.motion || [])] : s.motion };
-        }
-      }
-      const mv = motionLayer(sMv, { sid, t, dur, prevImg, icon: (key) => icon(iconSlug(key)) || "", lum: lumOf(s.image || s.id) });
-      html.push(`<div id="${sid}" class="clip shot" data-start="${t.toFixed(3)}" data-duration="${dur.toFixed(3)}" data-track-index="0"><div class="sk"><div class="cam">${mv.under}<img class="kb" src="${img(s.id)}" alt="" data-layout-allow-overflow>${mv.camInner}</div>${fx ? fx.html : ""}${inset}${mv.skInner}</div></div>`);
-      js.push(camera(`#${sid} .cam`, s.camera, t, dur, s.id, s.focus));
-      if (fx) js.push(fx.js);
-      js.push(...mv.js);
-      for (const c of mv.sfx) addSfx(c.name, c.at, c.vol, c.dur);
-      if (inset) {
-        js.push(`tl.fromTo("#${sid} .inset-ring", { scale: 0 }, { scale: 1, duration: 0.35, ease: "back.out(1.7)" }, ${(t + 0.4).toFixed(3)});`);
-        addSfx("pop", t + 0.4, 0.7);
-      }
+      throw new Error("Missing H2 stage for " + s.id + ". Run h2-merge before building.");
     }
     // planned SFX
     const sceneEnd0 = L(Math.max(...shots.filter((x) => x.scene === s.scene).map((x) => x.end)));
@@ -1301,12 +1211,11 @@ if (!fs.existsSync(path.join(V, "hyperframes.json")))
 if (!fs.existsSync(path.join(V, "package.json")))
   writeJson(path.join(V, "package.json"), { name: `${EP.toLowerCase()}-video`, private: true, type: "module", scripts: { dev: `npx --yes ${HF_RENDER} preview`, check: `npx --yes ${HF_RENDER} check`, render: `npx --yes ${HF_RENDER} render` } });
 
-// ---------- text-free twin for Shorts (H1 and H2: owner 2026-10-17, Shorts set the text in the 9:16 bands) ----------
+// ---------- text-free twin for Shorts (owner 2026-10-17, Shorts set the text in the 9:16 bands) ----------
 // video_clean/ = the same project with the text layer hidden (assets hard-linked, so it costs no disk);
 // `render.mjs --clean` renders it to renders/<EP>_clean.mp4 and shorts.mjs sets textLayer in the 9:16 bands.
 writeJson(path.join(V, "text_layer.json"), { note: "times in seconds of the long video", items: textLayer });
 // H2: run.mjs makes the twin after premix + ducking (the twin must carry the premixed stems, else ENAMETOOLONG)
-if (!H2) cleanTwin(dir);
 
 if (FOLEY) { report.foley = foleyStat.cues; if (foleyStat.stale.length || foleyStat.missing) anomalies.push(`foley: ${foleyStat.stale.length} stale shot(s)${foleyStat.stale.length ? ` (${foleyStat.stale.slice(0, 6).join(", ")}${foleyStat.stale.length > 6 ? " …" : ""})` : ""} and ${foleyStat.missing} without an entry left silent → node pipeline/h2/foley.mjs ${dir}`); }
 else if (foleyOn(dir)) anomalies.push(`foley: cast.json takes foley but h2/foley.json is missing → node pipeline/h2/foley.mjs ${dir}`);

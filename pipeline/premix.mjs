@@ -1,4 +1,4 @@
-// Pre-mix every segment's SFX + ambience into one stem (works for H1 and H2 builds).
+// Pre-mix every segment's SFX + ambience into one stem for the H2 build.
 //   node pipeline/premix.mjs <episode dir>        (after build.mjs, before render)
 // Why: HyperFrames mixes all <audio> clips in ONE ffmpeg call; with hundreds of SFX cues the command line passes
 // the Windows limit (render fails with "spawn ENAMETOOLONG"). Each compositions/segN.html loses its <audio> tags,

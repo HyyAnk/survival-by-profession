@@ -23,7 +23,6 @@ youtube.json as notes but are NOT printed (`render.mjs`); keep `opening`, `quest
 Part 1's chapter begins where the recap ends.
 **Main title formula (owner 2026-10-19)** — `channel.config.json → youtube.title_templates`, applied by `lib/common.mjs
 seriesTitle()` as title #1 in `_youtube.md` and in every Short's "Full story" line (youtube.json titles stay as alternatives):
-H1 Ep. 1 "<Job> in <World>: How can you survive! - Ep.1" (changed 2026-10-19 from "…: 30 Days Trapped - How can you survive!") · H1 Ep. 2 "<Job> in <World>: Outbreak! - Ep.2" (was "…: 31-60 Days - Outbreak!") ·
 H2 Ep. 1 "<World>: 30 Days Trapped as a <Job>" · H2 Ep. 2 "<World>: Day 31 - 60, <Job> Breaks Out".
 World hashtags (owner 2026-10-18) come from `channel.config.json → youtube.world_tags.<W##>`: `video_desc` is appended after
 the 3 youtube.json hashtags in the main description (W01: #zombie #zombiesurvival #zombieoutbreak), `short_title` after every

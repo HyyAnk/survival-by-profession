@@ -17,7 +17,7 @@
   },
   "image": {
     "backend": "muse",
-    "backend_note": "owner 2026-10-24: Muse2API is the main image model for every picture (plates, inserts, rule art, thumbnails, H1 shots); 1 try + 2 retries, then the picture falls back to imgstudio (lib/imgstudio.mjs generateImage). SBP_IMAGE_BACKEND=imgstudio forces imgstudio.",
+    "backend_note": "owner 2026-10-24: Muse2API is the main image model for every picture (plates, inserts, rule art, thumbnails); 1 try + 2 retries, then the picture falls back to imgstudio (lib/imgstudio.mjs generateImage). SBP_IMAGE_BACKEND=imgstudio forces imgstudio.",
     "base_url": "https://imgstudio.site",
     "key_file": "ref & docs/.secrets/img-studio-api-key.txt",
     "key_env": "IMG_STUDIO_API_KEY",
@@ -153,10 +153,6 @@
     },
     "title_templates": {
       "note": "Main title formula per build method × video (owner 2026-10-19). {Job} = profession, {World} = world name, {a_job} = 'a/an <Job>'. render.mjs and shorts.mjs put it first; youtube.json titles stay as alternatives.",
-      "H1": {
-        "1": "{Job} in {World}: How can you survive! - Ep.1",
-        "2": "{Job} in {World}: Outbreak! - Ep.2"
-      },
       "H2": {
         "1": "{World}: 30 Days Trapped as {a_job}",
         "2": "{World}: Day 31 - 60, {Job} Breaks Out"

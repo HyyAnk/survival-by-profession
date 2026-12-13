@@ -48,8 +48,8 @@ with `> SCORECARD` … "The <job> file closed.", `scores` + `mystery.{question,a
   Short hashtags when ≤ 100 chars (owner 2026-10-20); each end card "NEXT · PART N+1", Part 10 points to the full video.
 - **Dashboard**: a one-video story shows one tile (`oneVideo`) instead of Ep. 1 / Ep. 2.
 - **H2 look rule** (README 2026-10-19 wording): also no pockets, zips or laces on clothing (ingest flags them).
-- **The protagonist NEVER has a beard or moustache** (owner 2026-10-21, every video, H1 and H2): drop any beard/stubble from
-  the script look when designing "You" (H1 prompts too). `run.mjs h2-cast` STOPs on facial hair on the protagonist.
+- **The protagonist NEVER has a beard or moustache** (owner 2026-10-21, every video): drop any beard/stubble from
+  the script look when designing "You". `run.mjs h2-cast` STOPs on facial hair on the protagonist.
 - **Never a round shape on a body** (owner 2026-11-06): no `belly` item on any character — "heavy/huge" = height, coat,
   props. `run.mjs h2-cast` STOPs on it.
 
@@ -78,13 +78,12 @@ details on clothing — story text goes on a background or prop. Ingest warns on
 `jacket` (length jacket|coat; also cardigans), `backpack`, `hand_can`, facewear `beard`, plain `fire_helmet` (shield/badge
 only if explicitly set — never for H2 v5). Hair not in the look = no hair.
 
-## Build method H2 (LEGACY since 2026-12-10 — finished H2 episodes only; owner 2026-11-06: H1 is not used)
+## Build method H2 (LEGACY since 2026-12-10 — finished H2 episodes only)
 
-Every episode is H2, the puppet-animation method (style of `ref & docs/references video 2`): AI paints EMPTY plates only; the
+Finished H2 episodes use the puppet-animation method (style of `ref & docs/references video 2`): AI paints EMPTY plates only; the
 cast are code-drawn SVG stick figures (style v4.1) rigged with joints, animated over the plates, with occluders cut from the plate,
 props, screens, paper notes and camera on one seekable timeline. Ingest stores the script's `production_method` in
-`episode.json → method` and STOPs when it disagrees with the id prefix. A script that says H1, or a request for a trailer: STOP
-and ask the owner (H1: `docs/h1-runbook.md`).
+`episode.json → method` and STOPs when it disagrees with the id prefix. Only H3 is accepted for new stories.
 - Episodes live in `episodes/<ID>_job_world/`; worked example `episodes/H2-E001-1_firefighter_zombie/`.
 - "thử H2 …" without a script = a test in an `_anim_` folder; ask which part/scene.
 - **World Atlas (H3 city planning, v2 approved + frozen 2026-12-09 = v1 + a street plan per city `channel/atlas/streets/<CITY>.json`, lots cut from real-city-like street networks by `streets-city.mjs`):** one fixed region, 6 linked cities (Aldercrest, Ironvale, Saltmere, Bellhaven, Kestrel, Thornwood), core program per city, filler lots swappable until `featured`; `channel/atlas/atlas.json` → `node pipeline/atlas/atlas-build.mjs` (lots, maps, `ATLAS_BIBLE.md`), new places via `atlas-fit.mjs`; changes = new version. Rules: `docs/world-atlas.md`. 3D models = the City Kit (code models in `channel/atlas/kit/models/`, palette slots, 3 LODs, gate `model-check.mjs`, sheet `model-preview.mjs`; agents follow `pipeline/atlas/MODEL_BRIEF.md`): `docs/world-atlas-models.md`. Items (kit v2 2026-12-09: weapons, carried things, fixtures, vehicles with grips / joints / variants / states) = catalog `channel/atlas/kit/items.json`, rules `docs/item-models.md`, agents `pipeline/atlas/ITEM_BRIEF.md`; owner review dashboard "Kho 3D" = `Mo Kho 3D.bat` (localhost:4321, approve / send back with notes). World viewer + review pins "Xem Thế Giới" = `Mo The Gioi.bat` (localhost:4324); "xem ghim mới" = `node pipeline/atlas/world-view.mjs --pins` (docs/world-ground.md "Viewer"). Ground (W6: terrain, water, decks, horizon) = `docs/world-ground.md`. Terrain shade (owner 2026-12-10, default ON): mountain shadows at any hour + hollows + rock on steep faces, baked per layout by `pipeline/atlas/terrain-shade-build.mjs` (H3 build bakes / stages it) — world-ground.md "Terrain shade"; land erosion (owner-approved 2026-12-10, default ON: `terrain-erode.mjs`, rides in the shade file) — "Erosion". Street trees in a camera's way are left out per scene (owner-approved 2026-12-10; `treesInView`, `world.city.clearTrees: false` = keep) — "Trees out of the camera's way". Countryside woods / hedgerows by biome × clump (owner-approved 2026-12-10; `land-trees.js`, in the terrain file; `world.city.landTrees: false` = off) — "Land trees". Mountain outcrops on steep faces (owner-approved 2026-12-10; `land-rocks.js`, same file; `landRocks: false` = off) — "Land rocks". Near water mirrors the city / land / sky + takes the land's shadows (owner-approved 2026-12-10; `water-reflect.js`; `waterReflect: false` = off) — "Water reflections". Far city to the horizon for high cameras (2026-12-11, default ON, look awaiting the owner; `city-far.js` + `far-city-build.mjs`, baked by the H3 build; `world.city.far: false` = off) — "Far city". **Multi-agent world work starts at `docs/world-roadmap.md`** (phases W1–W9, who edits what, claiming, packs for agents without the repo: `model-pack.mjs`).
@@ -186,7 +185,7 @@ new engine pass goes into its module (or a new one listed in `pipeline/h2/GUIDE_
    fails `spawn ENAMETOOLONG`) + per-line ducking (every line ≥ 13 dB over the background, owner standard) +
    `hyperframes check --timeout 120000`. Snapshot ~40 frames across the episode and have every one looked at (by `h2-look` agents, below).
 9. **Preview / render** after the owner's OK: `node pipeline/run.mjs render E###` (adds `--gpu --workers 4`:
-   Chrome capture on the RTX GPU + NVENC; owner 2026-10-24: 4 workers at most, H1 and H2 — 6 froze the PC; `render.mjs`
+   Chrome capture on the RTX GPU + NVENC; owner 2026-10-24: 4 workers at most — 6 froze the PC; `render.mjs`
    caps it at 4; owner 2026-11-01: SEGMENTED capture only — render.mjs / render-chunks / render-patch force
    `HF_SEGMENTED_CAPTURE=true` (a single pass stalls at the last frame, "capture_disk stalled"); a stopped render resumes with `--resume`; each H2 worker ≈ 1.4 GB RAM; one GPU job at a time — no other render or voice running, any session: enforced machine-wide
    by `pipeline/lib/gpu-guard.mjs` (owner 2026-11-05: WAIT, never STOP) — render / chunks / patch and the
@@ -229,7 +228,7 @@ fix pass brief `pipeline/h2/CARRY_BRIEF.md`; H2_SHOT_GUIDE §3 rule 2.
 H2 standards (owner 2026-10-17): occlusion only through plate cut-outs; phones/monitors/boards/notes always
 legible (`phone_ui` chat, `screen`, `paper`, inserts) — never an empty box; written BEFORE the voice ends and never cropped by the
 frame (owner 2026-11-24: motion 44 times / fits them, gate `pipeline/h2/text-fit.mjs`, run by h2-merge); no FILE NOTE, no full-frame
-page over a shot; SURVIVAL RULE card = big illustration + rule; no picture < 1 s (FLASH CUT); calm camera (SHOT_GUIDE §4). Open ideas and plate corrections: `pipeline/h2/H2_BACKLOG.md`.
+page over a shot; SURVIVAL RULE card = big illustration + rule; no picture < 1 s (FLASH CUT); calm camera (H2_SHOT_GUIDE camera rules). Open ideas and plate corrections: `pipeline/h2/H2_BACKLOG.md`.
 **Engine passes & motion levels (2 → 49+ & opt-in kits — full per-pass reference in `docs/h2-engine-passes.md` + `pipeline/h2/ENGINE_INDEX.md`):**
 - `h2/cast.json → motion` is written by `h2-init` from the highest line of `channel/h2/motion_levels.txt` (each episode keeps its level; none = 1 — never change it after a render because patches would mismatch).
 - **Removed features — NEVER plan (owner rules):** depth tint (`stage.atmos`, removed 2026-11-23), handheld camera drift/roll in fights (`cam.handheld`, removed 2026-11-23; still camera on fights stays the rule), and horizon roll at sea (owner 2026-11-24: "giữ yên").
@@ -303,11 +302,11 @@ channel/                 one look and sound for the whole channel (never per epi
   audio/bgm_map.json     legacy per-segment music (episodes with shots.json → music_cues use cues instead)
   voice_samples/         voice comparison clips (Kokoro, chatterbox_test/)
   h2/                    H2 engine: rig.js (puppets), stage.js (stage shots), worlds/W##.json (threat kits)
-pipeline/                the scripts (Node ESM + Python helpers); SHOT_GUIDE.md · h2/ (H2 tools + H2_SHOT_GUIDE.md core, guide/ modules, ENGINE_INDEX.md)
+pipeline/                the scripts (Node ESM + Python helpers); h3/ (current production) · h2/ (H2 tools + H2_SHOT_GUIDE.md core, guide/ modules, ENGINE_INDEX.md)
 episodes/E###_job_world/ source/ (locked script copy + meta) · episode.json · voice/ ·
                          timeline.json · cast.json · shots.json · cast/ · images/ · video/ (HyperFrames) · renders/
                          H2 adds h2/ (cast.json, plates/, plates_meta.json, fg/, parts/, inserts/, filenotes.json, sheets/)
-docs/                    procedures moved out of CLAUDE.md (episode start: ingest/voice/sound, h2-engine-passes, engine-architecture, patch/cache, YouTube notes, thumbnails, Shorts, dashboard, upload/site; archived: H1 runbook, legacy two-video)
+docs/                    procedures moved out of CLAUDE.md (episode start: ingest/voice/sound, h2-engine-passes, engine-architecture, patch/cache, YouTube notes, thumbnails, Shorts, dashboard, upload/site; archived: legacy two-video)
 ref & docs/              reference video, image API docs, .secrets (API key — never print or copy it)
 ```
 
@@ -332,7 +331,7 @@ ref & docs/              reference video, image API docs, .secrets (API key — 
   medium in the frame. W01 zombies = bare stick figures with grey-green heads (anchor W01_creature v4).
   H2 scripts of system v5 add ONE solid-colour main garment per character when its `look` names one (rule 5.9 above).
   Sound = voice + scene ambience + SFX; music only on a few `music_cues`. Every script ends (since 2026-10-17)
-  Life goes on → its open question → ~1 s breath without voice (ambience/SFX/music keep playing, `voice.mystery_hold_s`) → Scorecard → "The <job> file closed." → the animated case-file card: old stained file on a dark desk under a weak lamp (art in `channel/style/ending/W01/`, shared by every episode), portrait + 3 polaroids from the episode, typed notes, cover flips shut with a dust puff, a worn red rubber stamp slams down (blur → sharp, ink specks, shake), the lamp flickers. Camera grammar in SHOT_GUIDE §4 (owner 2026-10-17: calm by default — ≈40 % still, ≈45 % slow drift, ≤15 % accents on the hits; never the same picture twice in a row).
+  Life goes on → its open question → ~1 s breath without voice (ambience/SFX/music keep playing, `voice.mystery_hold_s`) → Scorecard → "The <job> file closed." → the animated case-file card: old stained file on a dark desk under a weak lamp (art in `channel/style/ending/W01/`, shared by every episode), portrait + 3 polaroids from the episode, typed notes, cover flips shut with a dust puff, a worn red rubber stamp slams down (blur → sharp, ink specks, shake), the lamp flickers. Camera grammar in H2_SHOT_GUIDE camera rules (owner 2026-10-17: calm by default — ≈40 % still, ≈45 % slow drift, ≤15 % accents on the hits; never the same picture twice in a row).
 - The episode code (E###) is an internal production id: never put it on screen (cards, scorecard, file card, shorts); use the job / world / channel name.
 - `pipeline/fixtures/E000_script_final.md` builds a pipeline test episode (`E000_barista_zombie`, not a real episode; its
   folder was deleted 2026-10-18 — re-ingest the fixture when a test is needed).

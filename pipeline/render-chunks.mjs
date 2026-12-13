@@ -19,7 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { episodeDir, loadConfig, readJson, parseArgs, ensureDir, log, HF_RENDER } from "./lib/common.mjs";
+import { requireH2, episodeDir, loadConfig, readJson, parseArgs, ensureDir, log, HF_RENDER } from "./lib/common.mjs";
 import { fingerprint, readState, writeState, diffStates, mmss } from "./lib/render-state.mjs";
 import { measureLoudness, loudnormArgs } from "./lib/loudness.mjs";
 import { buildModel, blockHash, sigMatch } from "./lib/chunk-hash.mjs";
@@ -32,6 +32,7 @@ import { mixProjectAudio } from "./lib/ffmpeg-audio.mjs";
 
 const args = parseArgs();
 const dir = episodeDir(args._[0]);
+requireH2(dir);
 const cmd = args._[1] || "render";
 const CFG = loadConfig();
 const EP = readJson(path.join(dir, "episode.json")).episode_id;

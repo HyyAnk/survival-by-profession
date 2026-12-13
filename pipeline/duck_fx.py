@@ -55,7 +55,7 @@ for m in re.finditer(r'<audio id="fx-(seg\d+)" src="([^"]+)" data-start="([\d.]+
     raw = p.replace("_fx.wav", "_fx_raw.wav")
     graph = p.replace(".wav", ".ffgraph")
     # a new premix (its .ffgraph is newer than the kept raw) replaces the raw — otherwise a rebuild would duck the OLD mix
-    # and silently drop every SFX change made since the first build (bug found on H1-E002-1, 2026-10-18)
+    # and silently drop every SFX change made since the first build (bug found 2026-10-18)
     if os.path.exists(raw) and os.path.exists(graph) and os.path.getmtime(graph) > os.path.getmtime(raw):
         os.remove(raw)
     if not os.path.exists(raw):

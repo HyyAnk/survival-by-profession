@@ -16,7 +16,7 @@ fix brief `pipeline/h2/FIGHT_READ_BRIEF.md`. h2-merge runs it on the whole episo
 `h2/fight_read.json`) — fix every line before `build`.
 
 **Kills on screen (Drive README 2026-10-29, from H2-E021):** every video has ≥ 2 rescue kills (he puts down one or two of the
-dead to save someone) and, from H2-E022 / H1-E007, one job-based mass kill (frontmatter `mass_kill: { day, how, cost }`, metadata
+dead to save someone) and, from H2-E022, one job-based mass kill (frontmatter `mass_kill: { day, how, cost }`, metadata
 only — build it as a big set piece, it is not a `[FIGHT]`). Cartoon, never gory: a dry dust puff, the body drops and lies still
 with closed eyes. H2 combat kit (engine pass 2026-10-30): guns `carbine`/`marksman`/`shotgun`/`pistol` with aim poses (support
 hand on the handguard), `reload` cycle, butt strokes, knife poses, `down` step, crowd `kill` waves, `gunfire` (flash, smoke, brass,

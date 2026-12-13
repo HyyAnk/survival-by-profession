@@ -12,7 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { episodeDir, loadConfig, readJson, parseArgs, ensureDir, log, seriesTitle, HF_RENDER, isH3Episode, noVerticalForH3 } from "./lib/common.mjs";
+import { requireH2, episodeDir, loadConfig, readJson, parseArgs, ensureDir, log, seriesTitle, HF_RENDER, isH3Episode, noVerticalForH3 } from "./lib/common.mjs";
 import { fingerprint, writeState } from "./lib/render-state.mjs";
 import { measureLoudness, loudnormArgs } from "./lib/loudness.mjs";
 import { renderWorkers } from "./lib/render-workers.mjs";
@@ -26,6 +26,7 @@ if (args.patch) {
   process.exit(r.status ?? 1);
 }
 const dir = episodeDir(args._[0]);
+if (!args["notes-only"] || !isH3Episode(dir)) requireH2(dir);
 if (args.clean) noVerticalForH3(dir, "render --clean (the text-free twin for Shorts)");
 const CFG = loadConfig();
 const ep = readJson(path.join(dir, "episode.json"));
@@ -54,7 +55,7 @@ const run = (cmd, a, opts = {}) => {
   }
 };
 
-// image QA gate (owner 2026-10-17): H1 checks picture anatomy; H2 checks pre-render QA gate (2026-11-30 P0, opt-in via cast.json gate: 1 or --gate)
+// H2 pre-render QA is opt-in via cast.gate or --gate.
 if (!args["notes-only"] && !args["skip-qa"] && !args.tag && !args.draft) {
   const castPath = path.join(dir, "h2", "cast.json");
   if (fs.existsSync(castPath)) {
@@ -70,14 +71,6 @@ if (!args["notes-only"] && !args["skip-qa"] && !args.tag && !args.draft) {
       log(`h2-gate: OK (${g.presentReports.length} reports${g.waived.length ? `, ${g.waived.length} waived` : ""})`);
     } else {
       log(`h2-gate: skipped (legacy episode without cast.gate — pass --gate to enforce)`);
-    }
-  } else if (fs.existsSync(path.join(dir, "images"))) {
-    const { qaPending } = await import("./qa-gate.mjs");
-    const { pending } = qaPending(dir);
-    if (pending.length) {
-      console.error(`STOP: ${pending.length} picture(s) not QA-checked since they were drawn (anatomy: 2 arms + 2 legs, limb length, cast): ${pending.join(", ")}
-Check them, then: node pipeline/qa-gate.mjs ${EP} --pass <ids>  (or --skip-qa for a test render)`);
-      process.exit(3);
     }
   }
 }

@@ -16,14 +16,6 @@ export const PALETTE = {
 export const SEGMENT_CSS = `
 #root { position: absolute; inset: 0; overflow: hidden; background: #000; }
 .shot { position: absolute; inset: 0; overflow: hidden; background: #000; }
-.shot .kb { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; will-change: transform; }
-.split { display: flex; gap: 10px; background: ${PALETTE.ink}; }
-.split .panel { position: relative; flex: 1; overflow: hidden; }
-.split .panel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.inset-ring { position: absolute; right: 90px; top: 110px; width: 430px; height: 430px; border-radius: 50%; overflow: hidden;
-  border: 9px solid ${PALETTE.ink}; box-shadow: 0 0 0 6px ${PALETTE.paper}, 10px 14px 0 6px rgba(0,0,0,0.55); background: #000; }
-.inset-ring img { width: 100%; height: 100%; object-fit: cover; }
-
 .sitbar-wrap { position: absolute; left: 56px; top: 50px; z-index: 40; }
 .sitbar { display: inline-flex; align-items: center; gap: 16px; padding: 14px 26px 14px 20px; background: ${PALETTE.paper};
   border: 4px solid ${PALETTE.ink}; box-shadow: 7px 7px 0 ${PALETTE.shadow};
@@ -444,7 +436,7 @@ export function scorecard(id, { photo, caption, job, rows, stamp, expected = nul
   const capHtml = Array.isArray(caption)
     ? caption.map((c, i) => `<span class="l${i + 1}"${i === 0 && String(c).length > 15 ? ` style="font-size:${Math.max(22, Math.round((34 * 15) / String(c).length))}px"` : ""}>${escapeHtml(c)}</span>`).join("")
     : escapeHtml(caption);
-  // the job title stays on ONE line (long jobs shrink): a wrapped title ("SECURITY GUARD", H1-E003) pushed the rows under the stamp
+  // the job title stays on ONE line (long jobs shrink): a wrapped title ("SECURITY GUARD") pushed the rows under the stamp
   const html = `<div id="${id}" class="clip score" data-start="${start.toFixed(3)}" data-duration="${dur.toFixed(3)}" data-track-index="0">
   <div class="photo"><img src="${photo}" alt=""><div class="cap">${capHtml}</div></div>
   <div class="panel"><div class="head">SURVIVAL FILE</div><div class="title"${String(job).length > 12 ? ` style="font-size:${Math.max(72, Math.round((120 * 12) / String(job).length))}px"` : ""}>${escapeHtml(job)}</div>${rowHtml}${lines.map((l, i) => `<div class="sline" id="${id}-l${i}">${escapeHtml(l.text)}</div>`).join("")}</div>

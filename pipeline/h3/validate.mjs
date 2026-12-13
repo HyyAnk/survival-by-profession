@@ -8,7 +8,7 @@ import { ROOT, readJson } from "../lib/common.mjs";
 import { checkFilmLook } from "../../channel/h3/engine/film-look.js";
 import { eyeTrack } from "../../channel/h3/engine/eye-cues.js";
 
-const EPISODE_CODE_RE = /\b(?:H[123]-[A-Z]{2,4}-?)?E\d{3}\b/i;
+const EPISODE_CODE_RE = /\b(?:H\d+-[A-Z]{2,4}-?)?E\d{3}\b/i;
 const VALID_LOOKS = new Set(["memory", "recap"]);
 
 export async function validateH3Episode(epDirInput) {

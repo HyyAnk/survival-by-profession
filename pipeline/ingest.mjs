@@ -26,18 +26,18 @@ if (String(f.status).toLowerCase() !== "locked") {
   process.exit(2);
 }
 if (String(parsed.method).startsWith("INVALID:")) {
-  console.error(`STOP: production method is "${parsed.method.slice(8)}" — it must be H1, H2 or H3 and match the id prefix. Never build an H1 script with the H2 pipeline or the reverse.`);
+  console.error(`STOP: production method is "${parsed.method.slice(8)}" — use H3 for new stories or H2 for finished episodes. Check the ID prefix and method fields.`);
   process.exit(2);
 }
-// H3 only from 2026-12-10 (owner): a new H2 (or H1) script is not built any more; --legacy-h2 re-ingests a finished H2 episode
-if (parsed.method !== "H3" && !args["legacy-h2"]) {
+// H3 only from 2026-12-10 (owner): a new H2 script is not built any more; --legacy-h2 re-ingests a finished H2 episode
+if (parsed.method !== "H3" && !(parsed.method === "H2" && args["legacy-h2"])) {
   console.error(`STOP: production_method is ${parsed.method}. Since 2026-12-10 every new story is H3 (CLAUDE.md "H3 ONLY"): ask the owner. Re-ingesting a finished H2 episode: add --legacy-h2.`);
   process.exit(2);
 }
 // one-video stories (Drive README 2026-10-19) have no episode_id: the story id IS the video id (H2-E003)
 const epId = String(parsed.one_video ? f.story_id : f.episode_id || "").toUpperCase();
 // special episodes (H2-SP01, README 2026-11-19) carry an SP number instead of E###
-if (parsed.one_video ? !(parsed.special ? /^H2-SP\d{2,3}$/ : /^H[123]-E\d{3}$/).test(epId) : !/^(H[12]-)?E\d{3}(-[12])?$/.test(epId) || /^H/.test(epId) !== /-[12]$/.test(epId)) {
+if (parsed.one_video ? !(parsed.special ? /^H2-SP\d{2,3}$/ : /^H[23]-E\d{3}$/).test(epId) : !/^(H2-)?E\d{3}(-[12])?$/.test(epId) || /^H/.test(epId) !== /-[12]$/.test(epId)) {
   console.error(`STOP: bad episode id "${parsed.one_video ? f.story_id : f.episode_id}"`);
   process.exit(2);
 }
@@ -103,9 +103,9 @@ if (parsed.one_video) log(`  story ${parsed.story.story_id} · ONE VIDEO · days
 else if (parsed.story) log(`  story ${parsed.story.story_id} · Ep. ${parsed.story.ep} "${parsed.story.ep_title}" · days ${parsed.story.days} · other video: ${parsed.story.other_episode} · script format v5`);
 log(`  title: ${f.title}`);
 log(`  world: ${f.world?.id} ${f.world?.name} · profession: ${f.profession?.name}`);
-log(`  build method: ${parsed.method}${parsed.method === "H2" ? " (puppet animation — runbook: CLAUDE.md → H2)" : parsed.method === "H3" ? " (3-D — docs/h3-architecture.md: run.mjs voice → compile → build → snapshot → render)" : " (AI image per shot — runbook: CLAUDE.md → H1)"}`);
+log(`  build method: ${parsed.method}${parsed.method === "H2" ? " (puppet animation — runbook: CLAUDE.md → H2)" : " (3-D — docs/h3-architecture.md: run.mjs voice → compile → build → snapshot → render)"}`);
 log(`  ${parsed.stats.words} words · ${parsed.stats.narration_lines} narration lines · ${parsed.stats.bars} situation bars`);
-if (parsed.parts?.length) log(`  ${parsed.parts.length} parts (shorts) · ${parsed.stats.cards} card line(s): ${parsed.parts.map((p) => `${p.n}:${p.words}w`).join(" ")}`);
+if (parsed.parts?.length) log(`  ${parsed.parts.length} parts · ${parsed.stats.cards} card line(s): ${parsed.parts.map((p) => `${p.n}:${p.words}w`).join(" ")}`);
 // combat levels (owner 2026-11-08, docs/script-agent-combat-level-prompt.md): every new script names the hero's fighting level
 if (["H2", "H3"].includes(parsed.method) && parsed.one_video) {
   const lv = String((f.combat && (f.combat.level || f.combat)) || "").toUpperCase().trim().split(/[\s(]/)[0]; // "SPECIAL (beyond ELITE)" → SPECIAL

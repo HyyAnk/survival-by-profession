@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { productionMethod } from "./production-method.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const CHANNEL_DIR = path.join(ROOT, "channel");
@@ -102,16 +103,27 @@ export function episodeDir(idOrPath) {
   throw new Error(`Episode folder for ${idOrPath} not found under ${EPISODES_DIR}. Run ingest first.`);
 }
 
-/** An H3 episode (the 3-D method): episode.json `method` H3, or an `H3-` id. */
-export function isH3Episode(dir) {
+/** Resolve a stored episode before dispatch, including older local animation fixtures. */
+export function buildMethod(dir) {
   const ep = readJson(path.join(dir, "episode.json"), {});
-  return String(ep.method || ep.front?.build || "").toUpperCase() === "H3" || /^H3-/i.test(String(ep.episode_id || ""));
+  const fallback = path.basename(dir).startsWith("_anim_") ? "H2" : null;
+  return productionMethod(ep, { fallback });
+}
+
+export function isH3Episode(dir) {
+  return buildMethod(dir) === "H3";
+}
+
+export function requireH2(dir) {
+  if (buildMethod(dir) === "H2") return;
+  console.error("STOP: This command requires a finished H2 episode. Check episode.json and the episode ID.");
+  process.exit(2);
 }
 
 /** Owner 2026-12-11: H3 never makes vertical 9:16 videos — no Shorts, no trailer, no text-free twin for them. A 9:16 tool
- *  calls this first: it STOPs (exit 2) on an H3 episode. H2 / H1 episodes go on as before (finished episodes only). */
+ *  calls this first: it STOPs (exit 2) on an H3 episode. Only finished H2 episodes can use these tools. */
 export function noVerticalForH3(dir, what = "a vertical 9:16 video") {
-  if (!isH3Episode(dir)) return;
+  if (!isH3Episode(dir)) return requireH2(dir);
   console.error(`STOP: ${what} — H3 makes no vertical 9:16 Shorts or trailers (owner 2026-12-11); an H3 story is ONE long 16:9 video.`);
   process.exit(2);
 }
@@ -178,14 +190,7 @@ export function sheetFile(dir, id, c = {}) {
   return path.join(dir, "cast", `${id}.jpg`);
 }
 
-/** A picture of another episode: "H1-E001-1/sh_s1_004" → that episode's images/sh_s1_004.jpg (else this episode's images/). */
-export function shotFile(dir, ref) {
-  const m = String(ref).match(/^([A-Z0-9]+(?:-(?:E|SP)\d+)?(?:-\d)?)\/(.+)$/i);
-  return m ? path.join(episodeDir(m[1]), "images", `${m[2]}.jpg`) : path.join(dir, "images", `${ref}.jpg`);
-}
-
-/** Main YouTube title from channel.config youtube.title_templates[method][ep] (owner 2026-10-19), e.g. H1 Ep. 1 →
- *  "Pilot in Zombie Apocalypse: 30 Days Trapped - How can you survive!". Returns "" when no template applies. */
+/** Get the main YouTube title for a one-video story or a legacy two-part release. */
 export function seriesTitle(ep, cfg) {
   // one-video stories (Drive README 2026-10-19; owner chose 2026-10-20): the main title is the script's own `title`
   if (ep.one_video || ep.story?.one_video) return String(ep.front?.title || "").trim();

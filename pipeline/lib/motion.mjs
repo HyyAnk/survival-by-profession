@@ -1,10 +1,6 @@
 // Motion layer for picture shots (owner 2026-10-17, learned from the "100 days in a hospital" reference): code-drawn
 // motion and marks ON the painted picture, each one timed to the story and, by default, to a sound.
 //
-//   shot.transition = { type: "dissolve" | "flicker" | "flash", dur }      how this shot arrives over the previous one
-//       dissolve: the previous picture fades into this one (state change on a locked plate: lights go out, fire spreads)
-//       flicker:  the previous picture stutters bright/dark, then this one fades in (power cut)
-//       flash:    a white flash, then this picture (engine roars to life)
 //   shot.motion = [ { type, at, ... } ]      whole-picture / anchored motion (x, y in 0..1 of the frame)
 //       shake   { at, dur=0.6, amp=12 }                           camera jolt (slam, bolt, impact)            sfx impact-low
 //       rings   { x, y, at, dur=1.6, count=3, color }             sound-wave arcs spreading from a source
@@ -37,7 +33,6 @@ const rnd = (n) => (((Math.sin(n * 12.9898 + 78.233) * 43758.5453) % 1) + 1) % 1
 export const MOTION_CSS = `
 .shot .sk { position: absolute; left: 0; top: 0; width: ${W}px; height: ${H}px; }
 .shot .cam { position: absolute; left: 0; top: 0; width: ${W}px; height: ${H}px; will-change: transform; }
-.shot .cam img.kb, .shot .cam img.under { position: absolute; left: 0; top: 0; width: ${W}px; height: ${H}px; object-fit: cover; }
 .mv-svg { position: absolute; left: 0; top: 0; width: ${W}px; height: ${H}px; overflow: visible; pointer-events: none; }
 .mv-puff { position: absolute; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(240,240,240,0.75) 45%, rgba(230,230,230,0) 72%); opacity: 0; }
 .mv-glow { position: absolute; border-radius: 50%; opacity: 0; mix-blend-mode: screen; }
@@ -143,26 +138,6 @@ const CROSS = `<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="non
 const DEFAULT_SFX = { shake: "impact-low", puffs: "pipe-spray", flicker: "lamp-flicker", flash: "hit-cinematic", box: "marker-squeak", circle: "marker-squeak", check: "pop", cross: "error", label: "click-soft", tag: "click-soft", counter: "tick", popup: "paper-slide", gauge: "tick", countdown: "stopwatch-tick" };
 const WASH = { red: "rgba(200,20,30,0.38)", sepia: "rgba(150,110,60,0.42)", night: "rgba(10,20,60,0.55)", warm: "rgba(255,170,60,0.28)" };
 
-/**
- * Build the motion layer of one picture shot.
- * ctx = { sid, t (local start), dur, prevImg, icon(key) → url|"", hasSfx(name) }
- * Returns { camInner, skInner, after (html above .sk), js: [], sfx: [{ name, at, vol, dur }], wrap: bool }
- */
-// auto-contrast (owner 2026-10-17): a white arrow / ring / leader on a bright part of the picture is unreadable, so marks
-// without an explicit colour turn red (lines: dark ink) where the picture under them is bright. ctx.lum(x, y) → 0..1.
-const BRIGHT = 0.62;
-function brightAt(ctx, pts) {
-  if (!ctx.lum || !pts.length) return false;
-  const v = pts.map(([x, y]) => ctx.lum(x, y)).filter((n) => n != null);
-  return v.length ? v.reduce((a, b) => a + b, 0) / v.length > BRIGHT : false;
-}
-function along(pts, n = 6) {
-  // sample points along a polyline (0..1 coords)
-  const out = [];
-  for (let i = 1; i < pts.length; i++) for (let k = 0; k <= n; k++) out.push([pts[i - 1][0] + ((pts[i][0] - pts[i - 1][0]) * k) / n, pts[i - 1][1] + ((pts[i][1] - pts[i - 1][1]) * k) / n]);
-  return out;
-}
-
 /** Dial gauge used by marks and diagrams: card 400×300, arc red→yellow→green, E/F ends, ticks, a needle at "from" that
  *  swings to "to" (0..1). Returns { svg, tween(at, dur) }. */
 export function gaugeSvg(id, { from = 0.5, to = from, label = "", text = "" } = {}) {
@@ -194,30 +169,6 @@ export function motionLayer(s, ctx) {
     const n = item.sfx === false ? null : item.sfx || name;
     if (n) sfx.push({ name: n, at: when, vol: item.vol ?? vol, dur: d });
   };
-  let under = "";
-  let tr = s.transition ? (typeof s.transition === "string" ? { type: s.transition } : s.transition) : null;
-  if (tr && tr.type !== "flash" && !ctx.prevImg) tr = null; // nothing to dissolve from (first picture of a segment)
-
-  // ---- transition: the previous picture under this one ----
-  if (tr) {
-    const d = Math.min(dur * 0.8, tr.dur ?? (tr.type === "flicker" ? 1.4 : tr.type === "flash" ? 0.5 : 0.9));
-    if (tr.type !== "flash") under = `<img class="under" src="${ctx.prevImg}" alt="" data-layout-allow-overflow>`;
-    if (tr.type === "dissolve") {
-      js.push(`tl.fromTo("#${sid} .cam img.kb", { opacity: 0 }, { opacity: 1, duration: ${T(d)}, ease: "sine.inOut" }, ${T(t)});`);
-    } else if (tr.type === "flicker") {
-      // the old state stutters (bright / dim) for ~60 %, then the new state fades in
-      const f = d * 0.6;
-      const steps = [1, 0.45, 1, 0.3, 0.9, 0.2, 0.7].map((b, i) => `{ filter: "brightness(${b})", duration: ${T(f / 7)} }`).join(", ");
-      js.push(`tl.set("#${sid} .cam img.kb", { opacity: 0 }, ${T(t)});`);
-      js.push(`tl.to("#${sid} .cam img.under", { keyframes: [${steps}], ease: "steps(1)" }, ${T(t)});`);
-      js.push(`tl.to("#${sid} .cam img.kb", { opacity: 1, duration: ${T(d - f)}, ease: "sine.inOut" }, ${T(t + f)});`);
-      cue(tr, "lamp-flicker", t, 0.8);
-    } else if (tr.type === "flash") {
-      sk.push(`<div class="mv-flash" id="${sid}-trf"></div>`);
-      js.push(`tl.fromTo("#${sid}-trf", { opacity: 1 }, { opacity: 0, duration: ${T(d)}, ease: "power2.out" }, ${T(t)});`);
-    }
-  }
-
   // ---- motion ----
   const svgCam = [];
   (s.motion || []).forEach((m, k) => {
@@ -235,8 +186,7 @@ export function motionLayer(s, ctx) {
         break;
       }
       case "rings": {
-        const rr = m.r ?? 0.33, cx0 = m.x ?? 0.5, cy0 = m.y ?? 0.5;
-        const n = m.count ?? 3, d = m.dur ?? 1.6, c = m.color ? col(m.color) : brightAt(ctx, [[cx0, cy0], [cx0 + rr * 0.5, cy0], [cx0 - rr * 0.5, cy0], [cx0, cy0 - rr * 0.5]]) ? C.red : "#ffffff";
+        const n = m.count ?? 3, d = m.dur ?? 1.6, c = m.color ? col(m.color) : "#ffffff";
         for (let i = 0; i < n; i++) {
           svgCam.push(`<circle id="${mid}-${i}" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="40" fill="none" stroke="${c}" stroke-width="5" opacity="0"/>`);
           js.push(`tl.fromTo("#${mid}-${i}", { attr: { r: 40 }, opacity: 0.95 }, { immediateRender: false, attr: { r: ${Math.round(px(m.r ?? 0.33, W))} }, opacity: 0, duration: ${T(d)}, ease: "power1.out" }, ${T(a + (i * d) / (n + 1))});`);
@@ -297,8 +247,8 @@ export function motionLayer(s, ctx) {
     const x = px(m.x ?? 0.5, W), y = px(m.y ?? 0.5, H);
     switch (m.type) {
       case "box": {
-        const bw = m.w ?? 0.2, bh = m.h ?? 0.15, bx = m.x ?? 0.5, by = m.y ?? 0.5;
-        const w = px(bw, W), h = px(bh, H), c = m.color ? col(m.color) : brightAt(ctx, [[bx - bw / 2, by], [bx + bw / 2, by], [bx, by - bh / 2], [bx, by + bh / 2]]) ? C.red : C.yellow, len = 2 * (w + h);
+        const bw = m.w ?? 0.2, bh = m.h ?? 0.15;
+        const w = px(bw, W), h = px(bh, H), c = m.color ? col(m.color) : C.yellow, len = 2 * (w + h);
         svgCam.push(`<rect id="${mid}" x="${(x - w / 2).toFixed(0)}" y="${(y - h / 2).toFixed(0)}" width="${w.toFixed(0)}" height="${h.toFixed(0)}" rx="14" fill="${m.fill ? c + "2E" : "none"}" stroke="${c}" stroke-width="9" stroke-dasharray="${len.toFixed(0)}" stroke-dashoffset="${len.toFixed(0)}"/>`);
         js.push(`tl.to("#${mid}", { strokeDashoffset: 0, duration: 0.45, ease: "power2.out" }, ${T(a)});`);
         if (m.label) {
@@ -327,7 +277,7 @@ export function motionLayer(s, ctx) {
         // keep the label box inside the frame (≈ 19 px per character + padding at 30 px Inter Black)
         const halfW = (String(m.text).length * 19 + 50) / 2;
         const tx = Math.max(halfW + 20, Math.min(W - halfW - 20, px(m.tx ?? (m.x ?? 0.5) + 0.12, W))), ty = Math.max(50, Math.min(H - 50, px(m.ty ?? (m.y ?? 0.5) - 0.12, H)));
-        const lc = brightAt(ctx, along([[tx / W, ty / H], [m.x ?? 0.5, m.y ?? 0.5]])) ? C.ink : "#fff";
+        const lc = "#fff";
         svgCam.push(`<line id="${mid}-ln" x1="${tx.toFixed(0)}" y1="${ty.toFixed(0)}" x2="${x.toFixed(0)}" y2="${y.toFixed(0)}" stroke="${lc}" stroke-width="5" stroke-linecap="round" opacity="0"/><circle id="${mid}-dt" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="9" fill="#fff" stroke="${C.ink}" stroke-width="3" opacity="0"/>`);
         cam.push(`<div class="mk-label" id="${mid}" style="left:${tx.toFixed(0)}px;top:${ty.toFixed(0)}px">${escapeHtml(m.text)}</div>`);
         js.push(`tl.fromTo("#${mid}", { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.25, ease: "back.out(2)" }, ${T(a)});`);
@@ -339,7 +289,7 @@ export function motionLayer(s, ctx) {
         const pts = (m.path || []).map(([px0, py0]) => [px(px0, W), px(py0, H)]);
         if (pts.length < 2) break;
         const dpath = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(0)} ${p[1].toFixed(0)}`).join(" ");
-        const c = m.color ? col(m.color) : brightAt(ctx, along(m.path)) ? C.red : "#ffffff";
+        const c = m.color ? col(m.color) : "#ffffff";
         const [p1, p2] = [pts[pts.length - 2], pts[pts.length - 1]];
         const ang = (Math.atan2(p2[1] - p1[1], p2[0] - p1[0]) * 180) / Math.PI;
         svgCam.push(`<path id="${mid}" d="${dpath}" fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round" stroke-dasharray="26 34" opacity="0"/><path id="${mid}-h" d="M-26 -22 L6 0 L-26 22" fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0" transform="translate(${p2[0].toFixed(0)} ${p2[1].toFixed(0)}) rotate(${ang.toFixed(1)})"/>`);
@@ -469,7 +419,7 @@ export function motionLayer(s, ctx) {
         break;
       }
       case "chat": {
-        // live-stream chat panel (H1-E002 streamer, 2026-10-18): header LIVE · 👁 viewers (from → to), then each message
+        // live-stream chat panel (2026-10-18): header LIVE · 👁 viewers (from → to), then each message
         // slides in at its own `at` (seconds from the shot start). msg = { user, text, at, hi?: true | "warn", color? }
         const pos = m.pos || "br";
         const style = { br: "right:60px;bottom:100px", bl: "left:60px;bottom:100px", tr: "right:60px;top:140px", tl: "left:60px;top:140px" }[pos] || "right:60px;bottom:100px";
@@ -525,7 +475,7 @@ export function motionLayer(s, ctx) {
 
   // leader lines, rings and frames sit UNDER the label boxes and pops (a line must never cross its own label)
   if (svgCam.length) cam.unshift(`<svg class="mv-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${svgCam.join("")}</svg>`);
-  return { under, camInner: cam.join(""), skInner: sk.join(""), js, sfx };
+  return { camInner: cam.join(""), skInner: sk.join(""), js, sfx };
 }
 
 /**

@@ -29,16 +29,13 @@ Stop and report at any STOP.
      "File note:", "The limit:", "<Job>'s rule N" labels, no [RULE]/[PROBLEM] → no rule cards. Sentences are longer
      (~16 words): the cutter splits a long line at the narrator's breath pauses (`edit.clause_split_s`) and each
      piece carries `clause` = its words → draw that clause. Facts are woven into the story: put FILE NOTE `facts` there.
-     A re-locked script on an episode already built: move the old build to `_v1/` and mark matching frames
-     `reuse: "_v1/images/<old>.jpg"` (copied, not redrawn; `review.mjs --new` shows only the new drawings).
    - Writing Rules 5.8 (from 2026-10-17): a `% CAST · You (firefighter, POV) · Mira (voice only) · eight infected · total 13`
      line under every Situation Bar is the SOURCE OF TRUTH for who is in each scene, how many and their state. It is
      never read or shown (parser kind `cast`, no line number, so narration ids are unchanged); `shots.json →
      scenes[k].cast` carries it into planning. Every person in the frontmatter (protagonist, loved_one, supporting,
      extras) gets a `cast.json` entry with `aliases` matching the cast-line names; looks follow style v4.1 (owner chose
      2026-10-17: translate clothing looks into headwear + 1–2 accessories, e.g. green paramedic jacket → green scarf with
-     a cross pin; no numbers on badges). `plan-merge.mjs` warns when a shot shows a named person not in its scene's line
-     (thought bubbles excepted). Planning prompts must state counts ("exactly eight infected") and never draw a person the
+     a cross pin; no numbers on badges). Check the counts and exclude anyone the cast
      line marks "voice only" or gone. Segments since 2026-10-17: 6 = Life goes on, 7 = Scorecard (parser maps by name).
    - Choice beats: handled in the SCRIPT (owner 2026-11-06): the writing system now always writes `[CHOICE]` lines as decisive
      actions, so build them as written — never cut or rewrite a `[CHOICE]` line. Ingest only warns on a leftover hesitation line

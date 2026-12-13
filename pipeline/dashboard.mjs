@@ -1,4 +1,4 @@
-// Local web dashboard: every episode grouped by build method (H1 / H2) and story (Ep. 1 + Ep. 2), with the upload pack
+// Local web dashboard: every episode grouped by build method (H3 / H2) and story (Ep. 1 + Ep. 2), with the upload pack
 // (video, titles, description, tags, thumbnails, Shorts), production progress, warnings and upload tracking.
 //
 //   node pipeline/dashboard.mjs [--port 4317] [--lan] [--open]     (or: node pipeline/run.mjs dashboard; or "Mo Dashboard.bat")
@@ -17,7 +17,8 @@ import net from "node:net";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { EPISODES_DIR, CHANNEL_DIR, loadConfig, readJson, writeJson, parseArgs, seriesTitle, sha, ensureDir, HF_RENDER } from "./lib/common.mjs";
-import { qaPending } from "./qa-gate.mjs";
+import { productionMethod } from "./lib/production-method.mjs";
+import { h3Chunks, h3Progress } from "./lib/h3-progress.mjs";
 import { parseYoutubeMd, parseShortsMd } from "./lib/upload-notes.mjs";
 import * as youtube from "./youtube.mjs";
 
@@ -40,27 +41,29 @@ function scanEpisode(folder, cfg) {
   const ep = readJson(path.join(dir, "episode.json"), null);
   if (!ep?.episode_id) return null;
   const id = ep.episode_id;
-  const method = String(ep.method || ep.front?.production_method || ep.front?.build || "H1").toUpperCase();
+  const method = productionMethod(ep);
+  if (!method) return null;
+  const h3 = method === "H3";
+  const progress = h3 ? h3Progress(dir) : null;
   const at = (...p) => path.join(dir, ...p);
   const ytJson = readJson(at("youtube.json"), null);
-  const report = readJson(at("build_report.json"), null);
+  const report = h3 ? null : readJson(at("build_report.json"), null);
   const timeline = readJson(at("timeline.json"), null);
-  const shots = readJson(at("shots.json"), null);
+  const shots = h3 ? null : readJson(at("shots.json"), null);
   const ytMdF = at("renders", `${id}_youtube.md`), shMdF = at("renders", `${id}_shorts.md`);
   const yt = parseYoutubeMd(stat(ytMdF) && fs.readFileSync(ytMdF, "utf8"));
   // H3 makes no vertical 9:16 Shorts (owner 2026-12-11): an H3 story is the one long video — no Shorts tile, step or warning
-  const h3 = method === "H3";
   const shorts = h3 ? [] : parseShortsMd(stat(shMdF) && fs.readFileSync(shMdF, "utf8")).map((s) => ({
     ...s, exists: !!(s.file && stat(at(s.file))), coverExists: !!(s.cover && stat(at(s.cover))),
   }));
   const final = fileInfo(dir, `renders/${id}_final.mp4`);
-  const clean = fileInfo(dir, `renders/${id}_clean.mp4`);
+  const clean = h3 ? null : fileInfo(dir, `renders/${id}_clean.mp4`);
   // three variants by default; an episode may have up to eight (thumbnail.json → variants, H2-E010 has six)
   const thumbs = [..."ABCDEFGH"].map((v) => ({ variant: v, ...fileInfo(dir, `renders/thumbnails/${id}_thumb_${v}.jpg`) })).filter((t) => t.path);
   const thumbPreview = fileInfo(dir, `renders/thumbnails/${id}_thumb_preview.jpg`);
   const coversPreview = fileInfo(dir, `renders/shorts/covers/${id}_covers_preview.jpg`);
   const nParts = (ep.parts || []).length || 5;
-  const duration = report?.duration_s || timeline?.duration || null;
+  const duration = progress?.duration || report?.duration_s || timeline?.duration || null;
 
   // ── production progress (same checks as `run.mjs status`) ─────────────────────────────────────────────────────
   const steps = [];
@@ -72,35 +75,25 @@ function scanEpisode(folder, cfg) {
     const todo = chars.filter((c) => c.hair?.style === "?").length;
     const pages = count(at("h2", "sheets", "png"), /\.png$/);
     step("cast", "Nhân vật", chars.length && !todo && pages ? 1 : chars.length ? 0.5 : 0, 1, cast ? `${chars.length} nhân vật · ${pages} trang cast book${todo ? ` · ${todo} chưa thiết kế` : ""}` : "chưa chạy h2-init");
-  } else {
-    const c = readJson(at("cast.json"), {});
-    const n = Object.keys(c).length, defined = Object.values(c).filter((x) => x?.look || x?.sheet).length;
-    step("cast", "Nhân vật", n ? defined : 0, n || 1, n ? `${defined}/${n} đã thiết kế · ${count(at("cast"), /\.jpg$/)} ảnh` : "chưa có cast.json");
   }
   step("voice", "Giọng đọc", timeline ? 1 : 0, 0, timeline ? `${String(timeline.voice || "").split(":")[0]} · ${((timeline.duration || 0) / 60).toFixed(1)} phút` : "chưa có");
-  let qa = null;
-  if (shots?.shots) {
-    const all = shots.shots;
-    if (method === "H2") {
+  if (progress) {
+    step("compile", "Biên dịch", progress.stages, 0, progress.stages ? progress.stages + " cảnh" : "chưa biên dịch");
+    step("build", "Build", progress.built, progress.chunks, progress.chunks ? progress.built + "/" + progress.chunks + " phần" : "chưa có phần nào");
+  } else {
+    if (shots?.shots) {
+      const all = shots.shots;
       const full = all.filter((s) => !s.layout || s.layout === "full");
       const planned = full.filter((s) => s.stage).length;
       const stills = full.filter((s) => s.stage && stat(at("images", `${s.id}.jpg`))).length;
       step("plan", "Phân cảnh", planned, full.length, `${planned}/${full.length} cảnh sân khấu`);
       step("images", "Ảnh tĩnh", stills, full.length, `${stills}/${full.length} stills · ${count(at("h2", "plates"), /\.jpg$/)} plates`);
     } else {
-      const planned = all.filter((s) => s.prompt || s.image || s.panels?.length || ["card", "fileclosed", "rule"].includes(s.layout)).length;
-      // cards / rule cards are drawn in code and `image` shots show another shot's picture: only the rest need their own image
-      const pics = all.filter((s) => (["full", "fileopen"].includes(s.layout || "full") && !s.image) || s.panels?.length);
-      const imgs = pics.filter((s) => stat(at("images", `${s.id}.jpg`)) || stat(at("images", `${s.id}_p1.jpg`))).length;
-      step("plan", "Phân cảnh", planned, all.length, `${planned}/${all.length} shot`);
-      step("images", "Ảnh AI", imgs, pics.length, `${imgs}/${pics.length} ảnh`);
-      try { qa = qaPending(dir).pending.length; } catch { qa = null; }
+      step("plan", "Phân cảnh", 0, 0, "chưa có shots.json");
+      step("images", "Ảnh tĩnh", 0, 0, "—");
     }
-  } else {
-    step("plan", "Phân cảnh", 0, 0, "chưa có shots.json");
-    step("images", method === "H2" ? "Ảnh tĩnh" : "Ảnh AI", 0, 0, "—");
+    step("build", "Build", report ? 1 : 0, 0, report ? report.built_at?.slice(0, 16).replace("T", " ") : "chưa build");
   }
-  step("build", "Build", report ? 1 : 0, 0, report ? `${report.built_at?.slice(0, 16).replace("T", " ")} · ${report.anomalies?.length || 0} bất thường` : "chưa build");
   step("render", "Render", final ? 1 : 0, 0, final ? `${(final.size / 1e6).toFixed(0)} MB · ${final.mtime.slice(0, 16).replace("T", " ")}` : "chưa render");
   step("thumbs", "Thumbnail", Math.min(thumbs.length, 3), 3, `${thumbs.length} bản`);
   step("notes", "Ghi chú YouTube", yt ? 1 : 0, 0, yt ? "title · mô tả · tags" : "chưa có _youtube.md");
@@ -110,7 +103,7 @@ function scanEpisode(folder, cfg) {
   const warnings = [];
   const w = (level, text, fix) => warnings.push({ level, text, fix });
   for (const a of report?.anomalies || []) w("warn", `Build: ${typeof a === "string" ? a : a.msg || a.message || JSON.stringify(a)}`);
-  const builtAt = report?.built_at ? Date.parse(report.built_at) : 0;
+  const builtAt = progress?.lastBuild || Date.parse(report?.built_at) || 0;
   if (final && builtAt && Date.parse(final.mtime) < builtAt) w("warn", "Bản render final cũ hơn lần build gần nhất (nếu lần build đó có thay đổi thì cần render lại)",`node pipeline/run.mjs render ${id}`);
   if (clean && builtAt && Date.parse(clean.mtime) < builtAt) w("warn", "Bản clean (dùng cắt Shorts) cũ hơn lần build gần nhất", `node pipeline/render.mjs ${id} --clean --gpu --workers 4`);
   // Shorts only on request (owner 2026-10-25): the clean twin / missing Shorts matter only once some of this video's Shorts were cut
@@ -120,9 +113,8 @@ function scanEpisode(folder, cfg) {
   if (shorts.length && ytJsonT > (stat(shMdF)?.mtimeMs || 0)) w("warn", "youtube.json đã sửa sau khi tạo ghi chú Shorts", `node pipeline/shorts.mjs ${id} --notes-only`);
   if (clean && shorts.some((s) => s.exists && stat(at(s.file)).mtimeMs < Date.parse(clean.mtime))) w("warn", "Shorts được cắt từ bản clean cũ hơn", `node pipeline/run.mjs shorts ${id} --force`);
   if (final && !yt) w("warn", "Chưa có ghi chú YouTube (title/mô tả/tags)", `node pipeline/render.mjs ${id} --notes-only`);
-  if (final && thumbs.length < 3) w("warn", `Thiếu thumbnail (${thumbs.length}/3)`, `node pipeline/run.mjs thumbnail ${id}`);
+  if (!h3 && final && thumbs.length < 3) w("warn", `Thiếu thumbnail (${thumbs.length}/3)`, `node pipeline/run.mjs thumbnail ${id}`);
   if (final && shorts.some((s) => s.exists) && shorts.filter((s) => s.exists).length < nParts) w("warn", `Thiếu Shorts (${shorts.filter((s) => s.exists).length}/${nParts})`, `node pipeline/run.mjs shorts ${id}`);
-  if (qa) w("warn", `${qa} ảnh chưa qua QA kể từ lần vẽ lại`, `node pipeline/qa-gate.mjs ${id}`);
   for (const t of yt?.titles || []) if (t.text.length > 100) w("error", `Tiêu đề dài ${t.text.length}/100: "${t.text.slice(0, 40)}…"`);
   if (yt?.description) {
     if (yt.description.length > 5000) w("error", `Mô tả dài ${yt.description.length}/5000 ký tự`);
@@ -148,7 +140,7 @@ function scanEpisode(folder, cfg) {
   if (vYt?.thumbError) w("warn", `Thumbnail chưa đặt được trên YouTube: ${vYt.thumbError}`);
   // last time anything happened on this video (home page "Hoạt động gần đây" sort)
   const activity = Math.max(...["episode.json", "shots.json", "timeline.json", "build_report.json", "publish.json", "youtube.json"].map((f) => stat(at(f))?.mtimeMs || 0),
-    final ? Date.parse(final.mtime) : 0);
+    builtAt, stat(at("h3", "compile_report.json"))?.mtimeMs || 0, final ? Date.parse(final.mtime) : 0);
   return {
     id, folder, method, activity: activity ? new Date(activity).toISOString() : null,
     story: ep.story?.story_id || id, ep: ep.story?.ep || null, oneVideo: !!(ep.one_video || ep.story?.one_video), epTitle: ep.story?.ep_title || ep.front?.ep_title || null,
@@ -166,14 +158,17 @@ function scanEpisode(folder, cfg) {
 
 // ── scan cache: an episode is re-read only when one of these changed (file mtime/size; folder mtime = files added/removed) ──
 const SIG_FILES = ["episode.json", "youtube.json", "build_report.json", "timeline.json", "shots.json", "publish.json", "cast.json", "h2/cast.json",
-  "images/_qa/passed.json", "video/index.html"];
+  "h3/compile_report.json", "video/index.html"];
 const SIG_DIRS = ["images", "cast", "h2/plates", "h2/sheets/png"];
 // every file in these is stat'ed (renders, thumbnails, Shorts and covers are overwritten in place)
 const SIG_LIST = ["renders", "renders/thumbnails", "renders/shorts", "renders/shorts/covers"];
 const fsp = fs.promises;
 const mt = async (f) => { try { const st = await fsp.stat(f); return `${Math.round(st.mtimeMs)}.${st.size}`; } catch { return "-"; } };
 async function signature(dir) {
-  const parts = await Promise.all([...SIG_FILES, ...SIG_DIRS].map((f) => mt(path.join(dir, f))));
+  const chunks = h3Chunks(dir).flatMap((name) => [
+    path.join("h3", name, "h3_episode.json"), path.join("h3", name, "video", "index.html"),
+  ]);
+  const parts = await Promise.all([...SIG_FILES, ...SIG_DIRS, ...chunks].map((f) => mt(path.join(dir, f))));
   for (const d of SIG_LIST) {
     const ents = await fsp.readdir(path.join(dir, d), { withFileTypes: true }).catch(() => []);
     const files = ents.filter((e) => e.isFile()).map((e) => e.name).sort();
@@ -183,7 +178,7 @@ async function signature(dir) {
 }
 // the cache is void when the scanner, the notes parser or the channel config (titles) changed
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const codeVersion = () => sha([...["dashboard.mjs", "lib/upload-notes.mjs", "lib/common.mjs", "qa-gate.mjs"].map((f) => path.join(HERE, f)), path.join(CHANNEL_DIR, "channel.config.json")]
+const codeVersion = () => sha([...["dashboard.mjs", "lib/upload-notes.mjs", "lib/common.mjs", "lib/production-method.mjs", "lib/h3-progress.mjs"].map((f) => path.join(HERE, f)), path.join(CHANNEL_DIR, "channel.config.json")]
   .map((f) => stat(f)?.mtimeMs).join("|"));
 const SCAN_FILE = path.join(CACHE_DIR, "scan.json");
 let scanCache = readJson(SCAN_FILE, null);
@@ -191,7 +186,7 @@ let scanning = null;
 
 /** Every episode (cached per episode under its signature); fresh = re-read all. Concurrent calls share one scan. */
 function scanAll(fresh = false) {
-  if (scanning && !fresh) return scanning;
+  if (scanning) return fresh ? scanning.then(() => scanAll(true)) : scanning;
   const run = (async () => {
     const t0 = Date.now();
     const cfg = loadConfig();
@@ -266,7 +261,7 @@ function smallImage(file, w) {
 
 function epFolder(id) {
   const hit = fs.readdirSync(EPISODES_DIR).find((d) => !d.startsWith("_") && d.toUpperCase().startsWith(String(id).toUpperCase() + "_"));
-  if (!hit) throw Object.assign(new Error(`unknown episode ${id}`), { code: 404 });
+  if (!hit || !productionMethod(readJson(path.join(EPISODES_DIR, hit, "episode.json"), {}))) throw Object.assign(new Error(`unknown episode ${id}`), { code: 404 });
   return path.join(EPISODES_DIR, hit);
 }
 

@@ -1,20 +1,13 @@
-// Stage 3 — cut the narration timeline into shots and write the planning skeletons that
-// Claude fills in (image prompts, cast, camera, SFX). Timing comes from timeline.json, so
-// every cut lands on a sentence boundary like the reference edit.
-//
-//   node pipeline/plan.mjs <E### | episode_dir> [--force]
-//
-// Writes (never overwrites filled files unless --force):
-//   shots.json  — one entry per image, fields `prompt`, `cast`, `shot_type`, `camera`, `sfx` to fill
-//   cast.json   — characters from the frontmatter, field `look` to fill
+// Cut a finished H2 timeline into shots. Existing plans are re-timed unless --force is given.
+// node pipeline/plan.mjs <episode_dir> [--force]
 import fs from "node:fs";
 import path from "node:path";
-import { episodeDir, loadConfig, readJson, writeJson, parseArgs, log } from "./lib/common.mjs";
-import { inheritH1Cast } from "./lib/inherit.mjs";
+import { requireH2, episodeDir, loadConfig, readJson, writeJson, parseArgs, log } from "./lib/common.mjs";
 import { linePauses, clauseBreaks } from "./lib/pauses.mjs";
 
 const args = parseArgs();
 const dir = episodeDir(args._[0]);
+requireH2(dir);
 const cfg = loadConfig().edit;
 const ep = readJson(path.join(dir, "episode.json"));
 const tl = readJson(path.join(dir, "timeline.json"));
@@ -228,17 +221,12 @@ const shotsJson = final.map((s, i) => {
     // cards and [RULE] lines are typographic shots drawn by the composition; the planner may override rule → full
     // v5 "@ RULE · N · text" lines are rule cards; the v5 Ep. 1 ending is the open case file
     layout: s.ending ? s.ending : s.lines[0] === closingId ? "fileclosed" : s.segment === SCORE ? "scorecard" : s.card ? (s.card.type === "rule" ? "rule" : "card") : s.tags.includes("RULE") ? "rule" : "full",
-    cast: [],
-    shot_type: "",
-    prompt: "",
-    bubble: false,
-    camera: "",
     sfx: [],
   };
 });
 
 const shotsPath = path.join(dir, "shots.json");
-const PLAN_FIELDS = ["layout", "cast", "shot_type", "prompt", "bubble", "camera", "sfx", "panels", "inset", "refs_extra", "notes", "location", "image", "base", "focus", "icon", "fx", "reuse", "time", "lock", "lock_opts", "transition", "motion", "marks"];
+const PLAN_FIELDS = ["layout", "cast", "shot_type", "camera", "sfx", "notes", "location", "focus", "icon", "fx", "time", "motion", "marks"];
 if (fs.existsSync(shotsPath) && !args.force) {
   const old = readJson(shotsPath);
   const byOldId = Object.fromEntries(old.shots.map((s) => [s.id, s]));
@@ -249,12 +237,12 @@ if (fs.existsSync(shotsPath) && !args.force) {
     if (src) kept++;
     else {
       src = old.shots.find((o) => o.lines.includes(s.lines[0]));
-      if (src && src.prompt) {
+      if (src?.stage) {
         s.needs_review = `cut changed: plan copied from ${src.id}`;
         review.push(s.id);
       }
     }
-    if (src) for (const k of PLAN_FIELDS) if (src[k] !== undefined && !(k === "layout" && (s.segment === SCORE || s.card || s.layout === "fileclosed" || s.layout === "fileopen")) && !(s.layout === "fileclosed" && k !== "sfx" && k !== "notes") && !(s.layout === "fileopen" && !["sfx", "notes", "prompt", "cast", "shot_type", "location", "reuse"].includes(k))) s[k] = src[k];
+    if (src) for (const k of PLAN_FIELDS) if (src[k] !== undefined && !(k === "layout" && (s.segment === SCORE || s.card || s.layout === "fileclosed" || s.layout === "fileopen")) && !(s.layout === "fileclosed" && k !== "sfx" && k !== "notes") && !(s.layout === "fileopen" && !["sfx", "notes", "cast", "shot_type", "location"].includes(k))) s[k] = src[k];
   }
   // the script's % CAST line is the source of truth for who is in each scene: refresh it on every re-cut
   const scenesNow = { ...old.scenes };
@@ -277,35 +265,6 @@ function buildScenes() {
   return scenes;
 }
 
-// ---- cast skeleton ----
-const castPath = path.join(dir, "cast.json");
-if (!fs.existsSync(castPath) || args.force) {
-  const f = ep.front;
-  const cast = {};
-  const pr = f.protagonist || {};
-  cast.you = { name: "You", role: "protagonist", track: pr.track ?? null, age: pr.age ?? null, job: f.profession?.name ?? null, look: "", script_look: pr.look ?? null, wardrobe_by_segment: {} };
-  if (f.loved_one?.name) {
-    const k = f.loved_one.name.toLowerCase();
-    cast[k] = { name: f.loved_one.name, role: "loved_one", relationship: f.loved_one.relationship ?? null, job: f.loved_one.job ?? null, trait: f.loved_one.trait ?? null, look: "", script_look: f.loved_one.look ?? null, wardrobe_by_segment: {} };
-  }
-  for (const s of f.supporting || []) {
-    if (!s?.name) continue;
-    cast[s.name.toLowerCase()] = { name: s.name, role: "supporting", trait: s.trait ?? null, look: "", script_look: s.look ?? null, wardrobe_by_segment: {} };
-  }
-  // recurring extras named in the script frontmatter (script format v2) get their own sheet
-  for (const x of f.extras || []) {
-    if (!x?.who) continue;
-    const k = String(x.who).toLowerCase().replace(/^the\s+/, "").replace(/\b(from|in|with|of)\b/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-    cast[k] = { name: x.who.replace(/^the\s+/i, ""), role: "extra", look: "", script_look: x.look ?? null, wardrobe_by_segment: {} };
-  }
-  const CREATURE = { W01: ["zombies", "the zombies"] }; // zombie world only (owner 2026-12-10)
-  const cr = CREATURE[f.world?.id];
-  if (cr) cast[cr[0]] = { name: cr[1], role: "creature", sheet: `channel:${f.world.id}_creature`, look: "exactly as in the world design sheet" };
-  writeJson(castPath, cast);
-  // v5 Ep. 2 (H1): characters of Ep. 1 keep Ep. 1's approved look and sheet
-  if (ep.method !== "H2") inheritH1Cast(dir, ep);
-}
-
 const durs = shotsJson.map((s) => s.dur);
 log(`${shotsJson.length} shots · avg ${(durs.reduce((a, b) => a + b, 0) / durs.length).toFixed(1)}s · min ${Math.min(...durs).toFixed(1)}s · max ${Math.max(...durs).toFixed(1)}s`);
-log(`Fill: cast.json (look), shots.json (scenes[].location, shots[].prompt/cast/shot_type/camera/sfx). Guide: pipeline/SHOT_GUIDE.md`);
+log("Plan H2 stages in h2/parts. See pipeline/h2/H2_SHOT_GUIDE.md.");

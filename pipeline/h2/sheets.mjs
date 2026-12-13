@@ -68,7 +68,7 @@ const pngs = fs.readdirSync(out).filter((f) => /^frame-\d+/.test(f)).sort();
 pngs.forEach((f, i) => fs.renameSync(path.join(out, f), path.join(out, `${String(i + 1).padStart(2, "0")}_${names[i]}.png`)));
 log(`${pngs.length} pages → ${path.relative(ROOT, out)}`);
 
-// ---------- references for the image API (thumbnails): the approved puppets become the H1-style cast sheets ----------
+// ---------- references for the image API (thumbnails): the approved puppets become thumbnail references ----------
 // cast/<id>.jpg = the turnaround strip of each main page; cast.json gets name/role/look text (+ the world threat sheet)
 const HEX = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ""); if (!m) return ""; const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 510, sat = mx - mn;
@@ -86,19 +86,19 @@ const describe = (c) => {
 };
 if (pngs.length) {
   const castDir = ensureDir(path.join(dir, "cast"));
-  const h1p = path.join(dir, "cast.json");
-  const h1 = fs.existsSync(h1p) ? readJson(h1p) : {};
+  const refsPath = path.join(dir, "cast.json");
+  const castRefs = fs.existsSync(refsPath) ? readJson(refsPath) : {};
   for (const id of mains) {
     const src = path.join(out, `${String(names.indexOf(id) + 1).padStart(2, "0")}_${id}.png`);
     const r = execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", src, "-vf", "crop=980:520:20:190", "-q:v", "3", path.join(castDir, `${id}.jpg`)]);
     const c = cast.characters[id];
-    h1[id] = { ...(h1[id] || {}), name: c.name, role: c.role, look: describe(c), h2: true };
+    castRefs[id] = { ...(castRefs[id] || {}), name: c.name, role: c.role, look: describe(c), h2: true };
   }
   const threat = world.thumbnail_ref || `${world.world}_creature`;
   const tkey = { W01: "zombies" }[world.world] || "threat";
-  h1[tkey] = { name: world.threat_name || "the zombies", role: "creature", sheet: `channel:${threat}`, look: "exactly as in the world design sheet" };
-  writeJson(h1p, h1);
-  log(`cast refs → cast/{${mains.join(",")}}.jpg + cast.json (${Object.keys(h1).length} entries) for thumbnails`);
+  castRefs[tkey] = { name: world.threat_name || "the zombies", role: "creature", sheet: `channel:${threat}`, look: "exactly as in the world design sheet" };
+  writeJson(refsPath, castRefs);
+  log(`cast refs → cast/{${mains.join(",")}}.jpg + cast.json (${Object.keys(castRefs).length} entries) for thumbnails`);
 }
 
 // ---------- women's hair registry (channel/h2/hair_registry.json) ----------

@@ -4,8 +4,8 @@ H2 = the channel's stick-figure cast (style v4.1) animated in code over AI-paint
 in the manner of `ref & docs/references video 2`: hard cuts every ~3–7 s, characters that walk, turn,
 blink and talk, props that pop in, a slow camera. Everything else (situation bars, chapter cards, status
 cards, FILE NOTE, lesson strips, scorecard, the case-file ending, SFX placement, music cues, mix) is the
-H1 builder, unchanged. A shot is H2 when it carries `stage`; status/scorecard/fileclosed shots keep their
-H1 layouts.
+H2 composition builder. A shot is H2 when it carries `stage`; status/scorecard/fileclosed shots keep their
+dedicated layouts.
 
 Files: engine `channel/h2/rig.js` + `channel/h2/stage.js`; cast `episodes/<ep>/h2/cast.json` (approved —
 never restyle a character in a shot); plates `episodes/<ep>/h2/plates/<id>.jpg` + coordinates
@@ -46,7 +46,7 @@ Each plate's meta also lists `walk` (the walkable band `[x0, y0, x1, y1]`) and n
 ```
 
 - `cam`: `[x, y, zoom]` = the stage point at the frame centre. Zoom 1.0 shows the whole plate; ≤ 2.2 keeps it
-  sharp. `follow: "you", fy: 760, z: 1.5` tracks an actor. Camera grammar = SHOT_GUIDE §4 (≈40 % still:
+  sharp. `follow: "you", fy: 760, z: 1.5` tracks an actor. Camera grammar (≈40 % still:
   `from` = `to`; ≈45 % slow drift ≤ 6 % zoom; accents ≤ 15 %: a push to 1.6–2.0 on a face/threat, `shake`).
 - `tint`: night / fear grade over the plate only (figures stay crisp). Night plates already dark: alpha ≤ 0.25.
 - times (`t`, `at`, `until`, `on`) are seconds from the START OF THE SHOT. The shot length is the narration
@@ -228,7 +228,7 @@ color?, alpha?, grow? (s to full density), front: true }` — falling hailstones
 6. **Text on screen** only via `label` / `word` / `writing` / `sign` / `phone_ui`, English, short. Never the episode code.
 7. **Sound**: list SFX the action makes on the shot (`sfx`), e.g. a slam on `doors` closing, `glass-break` on
    `crack`. Ambience per scene (`scenes[n].ambience`). Music only on a few `music_cues`.
-8. Calm camera, accents only on the hits (SHOT_GUIDE §4). Never two accents in a row.
+8. Calm camera, accents only on the hits. Never two accents in a row.
 9. **Framing (owner 2026-11-01, H2-E020 review — "too many close shots, the people fill the frame, I can't see the
    setting"; make it cinematic).** Measure by the biggest figure's height on screen (feet → head top, as a share of
    the 1080 frame height; `validate.mjs` prints it per shot and per part):
@@ -303,7 +303,7 @@ color?, alpha?, grow? (s to full density), front: true }` — falling hailstones
 
 ## 4. Workflow for one part (agents)
 
-1. Read: this guide (the core), `pipeline/h2/ENGINE_INDEX.md`, the modules your brief names (`pipeline/h2/guide/`), `pipeline/SHOT_GUIDE.md` §4 (camera tiers).
+1. Read: this guide (the core), `pipeline/h2/ENGINE_INDEX.md`, the modules your brief names (`pipeline/h2/guide/`).
    Your part's data in ONE call: `node pipeline/h2/part-pack.mjs <ep dir> --part N [--from <id> --to <id>]` — scenes with their
    % CAST lines, every shot (id, video time, dur, layout, tags, day card, the clause to draw), the plates meant for the part
    (light, twin, subject, spot / ground / door / occluder names, `measured`), the cast ids and variants valid in the part, the
@@ -315,7 +315,7 @@ color?, alpha?, grow? (s to full density), front: true }` — falling hailstones
    `{ "part": N, "shots": [ { "id", "stage", "sfx"? , "fx"? } ], "scenes": { "<scene n>": { "location", "ambience", "ambience_vol"? } },
      "music_cues": [ { "from": "<line id>", "to": "<line id>", "mood" } ] }` (no `facts`: no FILE NOTE, owner 2026-10-17).
    Every `layout: "full"` shot of the part gets a `stage`; `card` / `scorecard` / `fileclosed` shots keep
-   their H1 layout (leave them out). Timings: prefer `"40%"` strings (they scale when the voice is re-timed);
+   their dedicated layout (leave them out). Timings: prefer `"40%"` strings (they scale when the voice is re-timed);
    seconds only for short physical beats (a 0.3 s slam).
 3. `node pipeline/h2/part-gates.mjs <ep dir> --part N` (a fragment: `--file h2/parts/_fight_<ID>.json` — fight-read, carry and
    pop-check read it over the part files too) runs validate + every gate the part needs in ONE call and prints only problems →
@@ -375,7 +375,7 @@ add `{ "inserts": { "<id>": { "kind": "photo"|"diagram", "aspect": "3:4"|"4:3"|"
 `episodes/<ep>/h2/inserts.d/pNN.json` and run `node pipeline/h2/inserts.mjs <ep dir>` (image API, ≈ 1 min).
 No text in the picture — put text in `lines` / `paper`.
 
-**No FILE NOTE** (owner 2026-10-17, H1-E001-1 review, both methods): no case-file pages, no fact tabs, no `facts` in
+**No FILE NOTE** (owner 2026-10-17): no case-file pages, no fact tabs, no `facts` in
 part files — the job knowledge lives in the narration and the stage action. Never draw fact labels in a shot.
 
 **Script system v5** (H2-E001 on, owner 2026-10-17): every `@ RULE` card carries a big illustration (left half of the
@@ -390,12 +390,14 @@ still gets the top-level `portrait` stage: it becomes the photo on the open case
 
 ## 6. Motion layer, marks and code diagrams (2026-10-17, both methods)
 
-H2 stage shots take the same `motion` and `marks` lists as H1 (pipeline/SHOT_GUIDE.md §8; part files may give `at`/`dur`
+H2 stage shots support `motion` and `marks` (part files may give `at`/`dur`
 as "40%" of the shot like stage times): shake on slams, sound-wave `rings` on screams/alarms/engines, `puffs` from vents,
 `glow`/`tint`, and marks (box, circle, ✓/✗, label with leader, arrow, tag, counter, popup supply card, gauge, countdown).
 Image marks ride the stage camera; screen marks stay put. No full-frame diagram pages over a shot (owner
-2026-10-17: `diagrams` stays empty, as in SHOT_GUIDE §8). `transition` is H1-only (H2 plates
-change state with `base` plates + the stage's own fades).
+2026-10-17: `diagrams` stays empty). H2 plates
+change state with `base` plates + the stage's own fades.
+
+See [motion, marks and timer options](motion-marks.md).
 
 ## 7. Owner review notes (H2-E002-1, 2026-10-18) — check these before every render
 

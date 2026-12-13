@@ -74,7 +74,7 @@ so nothing is blocking — they are the agenda for optimising H2.
 ## Pipeline
 - `run.mjs voice` re-times shots while agents plan → plan with `%` everywhere (SFX `at` now also accepts `%`).
 - Split shots (`_1`, `_2`) carry no `clause` text in this cut → agents guessed split points.
-- H1 card photos (status polaroid, scorecard portrait, file-card polaroids) come from stage stills
+- Card photos (status polaroid, scorecard portrait, file-card polaroids) come from stage stills
   (`h2/preview/stills`, `_portrait.json`) — automate as `pipeline/h2/stills.mjs`.
 - `hyperframes check` needs `--timeout 120000` for a full H2 episode (heavy SVG mount).
 - One planning agent per 1–2 parts worked (≈ 25 min each, 6 in parallel).

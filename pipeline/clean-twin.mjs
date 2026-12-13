@@ -1,6 +1,6 @@
 // Text-free twin for Shorts: video_clean/ = video/ with the text layer (video/text_layer.json ids: Situation Bars,
 // LESSON strips) hidden; assets hard-linked, so it costs no disk. `render.mjs --clean` renders it → <EP>_clean.mp4 and
-// shorts.mjs sets the text in the 9:16 bands. build.mjs calls it for H1; run.mjs build calls it for H2 after premix.
+// shorts.mjs sets the text in the 9:16 bands. run.mjs build calls it after the H2 premix.
 //   node pipeline/clean-twin.mjs <episode dir>
 import fs from "node:fs";
 import path from "node:path";

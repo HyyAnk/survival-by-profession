@@ -14,7 +14,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { CHANNEL_DIR, episodeDir, readJson, writeJson, parseArgs, pool, ensureDir, sha, log, sheetFile } from "./lib/common.mjs";
 import { generateImage, useEpisodeBackend } from "./lib/imgstudio.mjs";
-import { buildShotPrompt } from "./lib/prompt.mjs";
+import { buildThumbnailPrompt } from "./lib/prompt.mjs";
 import { BIG, heroLight } from "./lib/thumb-rules.mjs";
 
 
@@ -36,7 +36,7 @@ const scenes = (Array.isArray(T.scenes) ? T.scenes : [T.scene]).filter(Boolean);
 // variants — a scene without its own `hook` takes the next one in turn; each hook 2–4 words, ≤ 20 characters, capitals
 const HOOKS = (Array.isArray(T.hooks) && T.hooks.length ? T.hooks : [T.hook]).filter(Boolean);
 for (const h of HOOKS) { const w = String(h).trim().split(/\s+/).length; if (w < 2 || w > 4 || String(h).length > 20) log(`! thumbnail hook "${h}": Writing Rules v6 wants 2–4 words, ≤ 20 characters`); }
-// channel rule (owner 2026-10-25, every episode H1 + H2): always SIX variants A–F, so the owner has more to choose from (and
+// channel rule (owner 2026-10-25, finished H2 episodes): always SIX variants A–F, so the owner has more to choose from (and
 // can A/B test three of them on YouTube); thumbnail.json → "variants" may ask for 3–20 (letters A–T)
 const VARIANTS = Math.min(20, Math.max(3, Number(T.variants) || 6)); // 2026-11-14 (H2-E034): up to 12 when the owner asks for a second set beside the first
 if (scenes.length < VARIANTS) {
@@ -109,14 +109,14 @@ await pool(jobs, 3, async (j) => {
   if (j.scene.base) refs.unshift({ path: path.join(dir, j.scene.base), role: "plate", name: "earlier version" });
   const shot = { id: `thumb_${j.key}`, segment: j.scene.segment || 2, scene: null, cast, shot_type: "close", prompt: `${j.scene.prompt} ${LAYOUT(j.layout, j.scene)}`, location: j.scene.location ?? "" };
   const prompt = (n) => {
-    let p = buildShotPrompt(shot, { world: F.world?.id, castMeta, scenes: {}, refs: refs.slice(0, n) });
+    let p = buildThumbnailPrompt(shot, { world: F.world?.id, castMeta, refs: refs.slice(0, n) });
     if (j.scene.allow_wall_blood) p = p.replace(/\b[Nn]o blood,\s*/g, "");
     return p;
   };
   const out = path.join(dir, "images", `thumb_bg_${j.key}.jpg`);
   const hash = sha(prompt(refs.length) + refs.map((r) => r.path).join());
   if (!args.force && manifest[j.key] === hash && fs.existsSync(out)) return;
-  // existing art is never redrawn silently (2026-10-19: a prompt-code change re-drew H1-E001-1's approved art during a
+  // existing art is never redrawn silently (2026-10-19: a prompt-code change re-drew approved art during a
   // layout-only rerun); a changed prompt only redraws with --force
   if (!args.force && fs.existsSync(out)) return log(`= thumb art ${j.key}: kept (prompt changed since it was drawn — --only ${j.key} --force to redraw)`);
   // owner 2026-11-01: thumbnails are always drawn on imgstudio, never Muse (Muse refuses threat-in-action art, ~3 min per try)

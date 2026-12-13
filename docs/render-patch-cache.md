@@ -2,7 +2,7 @@
 
 Moved out of CLAUDE.md on 2026-11-06 (CLAUDE.md is loaded into every agent's context, so rarely needed procedures live here). Still binding: read this file before doing this work.
 
-   **Small fix after a render = patch, not a full render** (owner 2026-10-30, H1 + H2): every full render saves a fingerprint
+   **Small fix after a render = patch, not a full render** (owner 2026-10-30, H2): every full render saves a fingerprint
    of the built project in `renders/.render_state.json`; after the fix, `run.mjs build E###` → `node pipeline/run.mjs patch
    E### --dry-run` (changed time ranges, padded to shot cuts + the final's keyframes) → `node pipeline/run.mjs patch E###`
    (renders only those ranges with the same settings, splices them in by stream copy, re-mixes the sound through the

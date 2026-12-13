@@ -1,4 +1,5 @@
 // Parser for <ID>-N_script_final.md (v5, e.g. H2-E001-1) and older E###_script_final.md (format: Drive 00_README.md).
+import { productionMethod } from "./production-method.mjs";
 import YAML from "yaml";
 import { scoreV7, usesV7 } from "./score-v7.mjs";
 
@@ -12,7 +13,7 @@ export const KNOWN_TAGS = new Set([
   "HOOK", "PROBLEM", "CLIFF", "RULE", "MYSTERY", "COUNTER",
   // script system v5 (Drive README 2026-10-17): job-knowledge beats + the survival-rule line
   "JOB:SPARK", "JOB:REFLEX", "JOB:BACKFIRE", "JOB:GRIND", "JOB:FLASHBACK", "SURVIVAL",
-  // H1-E004 (2026-10-20): a wide establishing view (city, bridge, skyline) — each [WIDE] line gets its own wide shot
+  // A wide establishing view (city, bridge, skyline) — each [WIDE] line gets its own wide shot
   "WIDE",
   // script bridge Đ5 (owner 2026-12-10): an emphasis beat — the only lines that get a cinematic camera (slow-mo, close, low angle); ≤ 15 % of lines
   "BEAT",
@@ -484,19 +485,8 @@ export function parseScript(md) {
     }
     return { n: h.n, title: fm.title || h.title, short_title: fm.short_title || null, act: fm.act || null, days: fm.days != null ? String(fm.days) : null, first: own[0]?.id ?? null, last: own[own.length - 1]?.id ?? null, words: nar.reduce((a, l) => a + l.text.split(/\s+/).length, 0) };
   });
-  // thumbnail text (frontmatter `thumbnail: { hook, headline, scene | scenes }`)
-  // build method (since 2026-10-17 the script decides). v5: `production_method: H1|H2`, which must equal the
-  // story-id prefix (H2-E001 → H2); a mismatch is INVALID (ingest STOPs). Older scripts: `build: H1|H2`,
-  // missing = H1 (scripts locked before the field existed).
-  const rawBuild = front.production_method ?? front.build ?? front.method;
-  const idPrefix = String(front.episode_id || front.story_id || "").toUpperCase().match(/^(H[123])-/)?.[1] || null;
-  let method = "H1";
-  if (rawBuild == null) {
-    if (idPrefix) method = `INVALID:(missing production_method; id says ${idPrefix})`;
-    else warnings.push("No `build:` in the frontmatter — using H1 (image method). Add `build: H1` or `build: H2` to the script.");
-  } else if (/^h[123]$/i.test(String(rawBuild).trim())) method = String(rawBuild).trim().toUpperCase();
-  else method = `INVALID:${rawBuild}`;
-  if (idPrefix && !method.startsWith("INVALID:") && method !== idPrefix) method = `INVALID:${rawBuild} (the id ${front.episode_id || front.story_id} says ${idPrefix})`;
+  const method = productionMethod(front, { script: true })
+    ?? "INVALID:" + (front.production_method ?? front.build ?? front.method ?? "missing production_method");
 
   // dialogue lines (docs/script-agent-dialogue-prompt.md): every speaker / listener is a character of the frontmatter
   const dlgLines = lines.filter((l) => l.dialogue);
@@ -582,13 +572,13 @@ export function parseScript(md) {
       // scoring v7 (owner 2026-12-11, lib/score-v7.mjs): expected (Job Profiles) + score_ledger → the proved axes / index / label
       if (usesV7(front)) warnings.push(...scoreV7(front, nar, { scoreSegment: SCORE }).warnings);
       else if (!(special && !front.scores)) for (const k of ["trapped", "breakout", "together", "index", "label"]) if (S[k] == null) warnings.push(`scores.${k} missing in the frontmatter`);
-      if (!usesV7(front) && /^H3$/i.test(String(rawBuild || "")) && front.scores) warnings.push("scores has no expected block / score_ledger — H3 scripts use scoring v7 (Writing Rules v6.8 A6)");
+      if (!usesV7(front) && method === "H3" && front.scores) warnings.push("scores has no expected block / score_ledger — H3 scripts use scoring v7 (Writing Rules v6.8 A6)");
       if (!nar.length || !/(^|\s)file closed\.?$/i.test(nar[nar.length - 1].text)) warnings.push(`The story does not end with "The <job> file closed."`);
       for (const k of ["question", "answer", "open_question"]) if (!front.mystery?.[k]) warnings.push(`mystery.${k} missing (Ep. 2 needs question, answer and open_question)`);
     }
     // H2 look rule (Writing Rules 5.9, Drive README 2026-10-17): at most three solid-colour items (helmet or hair, one
     // main garment, one signature item); never text, numbers, logos, badges, unit codes, stripes or small details
-    if (["H2", "H3"].includes(String(rawBuild).toUpperCase())) { // H3 (3-D) keeps the H2 look rule (docs/script-h3-bridge.md)
+    if (["H2", "H3"].includes(method)) { // H3 (3-D) keeps the H2 look rule (docs/script-h3-bridge.md)
       const people = [["protagonist", front.protagonist], ["heroine", front.heroine], ...(front.supporting || []).map((s) => [s.name, s]), ...(front.extras || []).map((x) => [x.who, x])];
       for (const [who, p] of people) {
         if (!p?.look) continue;

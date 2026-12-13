@@ -2,7 +2,7 @@
 // Template (learned from the reference shorts): the 16:9 frame sits full-width in the middle, a blurred and
 // darkened copy of the same frame fills the background, a header above reads "PART N" + the series line in
 // yellow, and a closing card asks viewers to follow for the next part (the last part points to the full video).
-// H1 text layer (owner 2026-10-17): when renders/<EP>_clean.mp4 exists (`render.mjs --clean`: the same video without the
+// Text layer (owner 2026-10-17): when renders/<EP>_clean.mp4 exists (`render.mjs --clean`: the same video without the
 // Situation Bar / FILE NOTE tab / LESSON strip), the short uses it and sets that text (video/text_layer.json) in the
 // upper band, between the header and the picture, so no text sits on the 16:9 frame. Full-screen cards stay pictures.
 //
@@ -158,7 +158,7 @@ function speedFor(dur) {
   const room = SC.max_s - 0.3 - SC.end_card_s;
   return dur > room && dur / room <= (SC.max_speedup ?? 1.05) ? +(dur / room).toFixed(4) : 1;
 }
-// one-video parts run up to ~480 words (2026-10-20, H1-E003 Part 1: 191 s). When even ×1.05 is not enough, the Short first drops
+// one-video parts run up to ~480 words (up to 191 s). When even ×1.05 is not enough, the Short first drops
 // SILENT spans (no narration plays there): the full-screen day cards after the part's first one, then the still tails of the
 // status cards and rule cards (their first 2 s, with the stamp / the rule, stay). Parts that fit get no cuts (byte-for-byte as before).
 // Returns [[a, b], …] in Short-local seconds (before the speed-up).

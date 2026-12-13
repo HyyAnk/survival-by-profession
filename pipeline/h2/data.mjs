@@ -23,11 +23,3 @@ export function loadPlatesMeta(dir, opts = {}) {
   if (dj) for (const [plate, d] of Object.entries(dj)) if (d && fs.existsSync(path.join(dir, "h2", "plates", `${plate}__kmap.png`))) meta[plate] = { ...(meta[plate] || {}), depth: d };
   return meta;
 }
-
-/** Build method of an episode: the script's `build:` (episode.json → method), else H2 for old `_anim_` experiments, else H1. */
-export function buildMethod(dir) {
-  const ep = readJson(path.join(dir, "episode.json"), {});
-  const m = ep.method || ep.front?.build;
-  if (m && /^h[123]$/i.test(String(m))) return String(m).toUpperCase(); // H3 = the 3-D method (docs/script-h3-bridge.md S0)
-  return path.basename(dir).startsWith("_anim_") ? "H2" : "H1";
-}

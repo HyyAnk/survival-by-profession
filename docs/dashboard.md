@@ -6,10 +6,10 @@ Moved out of CLAUDE.md on 2026-11-06 (CLAUDE.md is loaded into every agent's con
 
 Owner's launcher: double-click `Mo Dashboard.bat` (project root; starts the server with `--open`, or only opens the browser when
 port 4317 already listens; closing its window stops it). `node pipeline/run.mjs dashboard` (= `pipeline/dashboard.mjs`, `--port 4317`, `--lan` for a phone on the same Wi-Fi;
-`.claude/launch.json → dashboard`) → http://localhost:4317. Tabs H1 / H2 → story → video page (one-video story: one wide tile; its superseded Ep. 1 / Ep. 2 folders get `supersededBy`, are left out of the counts and stay reachable from the card's "Bản 2 tập cũ" line; two-video stories: Ep. 1 + Ep. 2 tiles): player
+`.claude/launch.json → dashboard`) → http://localhost:4317. Tabs H3 / H2 → story → video page (one-video story: one wide tile; its superseded Ep. 1 / Ep. 2 folders get `supersededBy`, are left out of the counts and stay reachable from the card's "Bản 2 tập cũ" line; two-video stories: Ep. 1 + Ep. 2 tiles): player
 (final/clean, chapters), titles, description, tags, hashtags, thumbnails A/B/C, Shorts (cover, play, title, description), each
 with Copy + YouTube limits; production progress (same checks as `run.mjs status`) and warnings with the fix command (build
-anomalies, stale render/notes/shorts, limits, H1 QA pending). Reads the episode folders live (texts parsed from
+anomalies, stale render/notes/shorts, limits). Reads the episode folders live (texts parsed from
 `renders/<ID>_youtube.md` + `_shorts.md`; an H3 video has no Shorts tile, tab or warning — owner 2026-12-11, and the trailer
 section is gone); it writes only `episodes/<ep>/publish.json` (upload status todo/scheduled/published,
 YouTube link, date, note — for the video and per Short, keyed by the local part number: 1–10 one-video, 1–5 two-video). UI files: `pipeline/dashboard/`.

@@ -49,8 +49,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { episodeDir, loadConfig, readJson, parseArgs, ensureDir, log, HF_RENDER } from "./lib/common.mjs";
-import { buildMethod } from "./h2/data.mjs";
+import { requireH2, episodeDir, loadConfig, readJson, parseArgs, ensureDir, log, HF_RENDER } from "./lib/common.mjs";
 import { fingerprint, readState, writeState, diffStates, rangesFromSpans, mmss } from "./lib/render-state.mjs";
 import { measureLoudness, loudnormArgs } from "./lib/loudness.mjs";
 import { makeTrimmer } from "./lib/trim-comp.mjs";
@@ -60,6 +59,7 @@ import { segmentEnv, workersOf } from "./lib/segments.mjs";
 
 const args = parseArgs();
 const dir = episodeDir(args._[0]);
+requireH2(dir);
 const CFG = loadConfig();
 const ep = readJson(path.join(dir, "episode.json"));
 const EP = ep.episode_id;
@@ -100,7 +100,7 @@ if (args.baseline) {
   const state = fingerprint(SRC, dir);
   const vf = Number(probe(["-select_streams", "v:0", "-show_entries", "stream=nb_frames", "-of", "csv=p=0", final]).trim());
   if (vf !== state.frames && !args.force) stop(3, `${path.basename(final)} has ${vf} frames, the build ${state.frames} — they do not match.`);
-  const gpu = args.gpu !== undefined ? args.gpu !== "false" : buildMethod(dir) === "H2" || !!CFG.video.gpu_encode;
+  const gpu = args.gpu !== undefined ? args.gpu !== "false" : true;
   writeState(stateDir, kind, state, final, { render: { quality: CFG.video.render_quality, gpu }, baseline: new Date().toISOString() });
   log(`baseline recorded: ${path.join(stateDir, ".render_state.json")} [${kind}] = ${path.basename(final)} (${state.frames} frames, ${mmss(state.duration)})`);
   process.exit(0);

@@ -33,7 +33,7 @@ A scene may override the hero's mood and framing (owner 2026-11-04, H2-E023: "a 
 punching or kicking"): `face` (replaces the default terrified face text) and `full_body: true` (whole body mid-strike instead of
 waist up); top-level `hero_face` sets it for every scene. To keep an art the owner liked and change one thing ("old B, but more zombies"), give the scene `"base": "images/<old art>.jpg"`:
 it goes in as a same-shot reference and the prompt says what to add.
-Keep-clear placement (owner 2026-10-19, H1 + H2; owner 2026-10-25: CLAUDE marks the boxes itself — no outside vision model):
+Keep-clear placement (owner 2026-10-19; owner 2026-10-25: CLAUDE marks the boxes itself — no outside vision model):
 for every new art `thumbnail.mjs` writes `images/thumb_bg_<X>_grid.jpg` (the art with a 0–1000 grid) and STOPs (exit 5) before
 lettering it; Claude opens each grid and writes `images/thumb_bg_<X>.protect.json` = `{ art: "<hash the STOP prints>", items:
 [{ label, box_2d: [ymin, xmin, ymax, xmax] }] }` (0–1000; labels protagonist_face/body, character_face/body, one threat_face per
@@ -46,7 +46,7 @@ No world name, no episode code. Text comes from the script frontmatter
 `thumbnail: { hook, headline, scene | scenes }` (hook in second person — "Everyone wants you", never "the doctor";
 2–5 words); ingest warns when it is missing or breaks those rules. If the script lacks it, write
 `episodes/<ep>/thumbnail.json` with the same fields and get the owner's OK. Lettering is set in code
-(`thumb_compose.py`, Arial Black), never by the image model. Always SIX variants A–F per episode (owner 2026-10-25, H1 + H2; was three): if the script gives fewer than 6 `scenes`, write the
+(`thumb_compose.py`, Arial Black), never by the image model. Always SIX variants A–F per episode (owner 2026-10-25; was three): if the script gives fewer than 6 `scenes`, write the
 missing ones in `thumbnail.json` — six different danger moments/angles (the threat swarming him · a close call at a
 door/window · a wide shot of the danger closing in · the job's signature move · the twist moment · a face-to-face with the
 threat), each on a different text side/layout.

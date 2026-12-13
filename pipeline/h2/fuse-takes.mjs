@@ -634,7 +634,7 @@ function fuseRun(E, runShots, cast, worldVars, fopts = {}) {
       const zr = Math.abs(Math.log((m.cam0.z || 1) / (prev[2] || 1)));
       // If shot j starts at a different framing than shot j-1 ended on, glide smoothly over 0.7s instead of jumping!
       if (dist > 6 || zr > 0.015) {
-        // calm camera (SHOT_GUIDE §4): a big re-frame glides longer (0.75 s → 1.3 s) instead of whipping across the plate
+        // calm camera: a big re-frame glides longer (0.75 s → 1.3 s) instead of whipping across the plate
         const fw = Math.max(200, (m.cam0.r && m.cam0.r[2] - m.cam0.r[0]) || 1920);
         const big = Math.min(1, dist / fw + zr / 0.6);
         const glideT = Math.min(m.off + 0.75 + 0.55 * big, m.off + m.d * 0.45);

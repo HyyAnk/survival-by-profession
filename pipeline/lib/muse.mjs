@@ -80,7 +80,7 @@ async function save(url, outPath) {
 const MIN_WIDTH = 1000;
 let museThumbOnly = false;
 
-// Muse follows the channel boilerplate very literally (H1-E006 QA): the W01 zombie "ragged accessory (a cap…)" put
+// Muse follows the channel boilerplate very literally: the W01 zombie "ragged accessory (a cap…)" put
 // Otto's flat cap on zombies, and the generic framing line added figures to empty plates and diagrams.
 function museTune(prompt) {
   let p = prompt.replace(/at most one ragged accessory \(a cap, a torn tie, a bandage\)/, "at most one ragged accessory (a torn tie or a bandage); zombies are always bareheaded, never a hat or cap, and wear NO clothes: bare stick bodies like the reference sheet, never shirts, jackets or rags");
