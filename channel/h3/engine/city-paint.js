@@ -13,6 +13,7 @@
 // Every pattern is in world (or model) metres: no tile repeat shows. Toon light bands and the ink pass stay as they are.
 import * as THREE from "../vendor/three.module.js";
 import { makeRng as rng } from "./materials.js";
+import { WEED_COLOR, WEED_GROWTH } from "./city-overgrowth.js";
 
 /** City Kit palette slot → paint kind (null = keep the flat colour). */
 export function paintKindOf(slot) {
@@ -304,7 +305,7 @@ export function createPaint({ toonGrad, decay = 0 }) {
  * looks its ground up in a top-down mask of the city (R = grass on top, G = its height). Hidden above `maxHeight` m.
  * @returns {{ mesh, update(camera, t, renderer, scene) }}
  */
-export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34, maskSize = 112, maskRes = 512, maxHeight = 22, noInk = [], toonGrad, weeds = 0, clear = [] }) {
+export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34, maskSize = 112, maskRes = 512, maxHeight = 22, noInk = [], toonGrad, weeds = 0, field = null, clear = [] }) {
   const N = Math.ceil((radius * 2) / spacing), count = N * N;
   // one clump: 7 blades (one tapered triangle each — a sharp painted blade), base at y = 0, up to 1 m (scaled per clump)
   const pos = [], tip = [], side = [];
@@ -340,6 +341,7 @@ export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34
     uMask: { value: rt.texture }, uMaskO: { value: new THREE.Vector2() }, uMaskS: { value: maskSize }, uSnap: { value: new THREE.Vector2() },
     uCam: { value: new THREE.Vector3() }, uSp: { value: spacing }, uR: { value: radius }, uTime: paint.shared.uPTime,
     uPDecay: paint.shared.uPDecay, uWeeds: { value: weeds },
+    ...(field ? { uWeedField: { value: field } } : {}),
     uPLo: { value: S.lo }, uPMid: { value: S.mid }, uPHi: { value: S.hi },
     uDownwashCount: { value: 0 },
     uDownwash: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
@@ -352,8 +354,9 @@ export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34
       .replace("#include <common>", `#include <common>
         attribute float aTip, aBlade; attribute vec2 aCell;
         uniform sampler2D uMask; uniform vec2 uMaskO, uSnap; uniform float uMaskS, uSp, uR, uTime, uWeeds; uniform vec3 uCam;
+        ${field ? "uniform vec3 uWeedField;" : ""}
         uniform int uDownwashCount; uniform vec4 uDownwash[4];
-        varying vec3 vPntW; varying float vPTip; varying float vPOk;
+        varying vec3 vPntW; varying float vPTip; varying float vPWeed;
         float tH(vec2 p) { p = mod(p, 1024.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         vec4 tMask(vec2 xz) { vec2 uv = vec2((xz.x - uMaskO.x) / uMaskS, (uMaskO.y + uMaskS - xz.y) / uMaskS);
           if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(0.0); return texture2D(uMask, uv); }`)
@@ -376,6 +379,7 @@ export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34
             if (minB > 0.25 && (edge > 0.5 || crackBand > 0.5)) weedK = step(0.55 - 0.35 * uWeeds, h2) * (edge > 0.5 ? 0.75 : 0.48);
           }
         }
+        ${field ? WEED_GROWTH : "vPWeed = 0.0;"}
         float d = distance(vec3(xz.x, m.g, xz.y), uCam);
         float fade = 1.0 - smoothstep(uR * 0.55, uR, d);
         float patchy = smoothstep(0.25, 0.6, tH(floor(xz / 3.0) + 5.0) * 0.6 + h3 * 0.4);   // thicker and thinner patches
@@ -401,19 +405,20 @@ export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34
         }
         transformed += vec3(xz.x, m.g + 0.005, xz.y);
         if (sc < 0.004) transformed = vec3(xz.x, -1000.0, xz.y);
-        vPTip = aTip; vPOk = sc;`)
+        vPTip = aTip;`)
       .replace("#include <project_vertex>", "#include <project_vertex>\n vPntW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", `#include <common>
-        varying vec3 vPntW; varying float vPTip; varying float vPOk; uniform vec3 uPLo, uPMid, uPHi; uniform float uPTime, uPDecay;
+        varying vec3 vPntW; varying float vPTip; varying float vPWeed; uniform vec3 uPLo, uPMid, uPHi; uniform float uPTime, uPDecay;
         ${paint.NOISE}${paint.GRASS_FN}`)
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n normal = normalize(vNormal);")   // both faces lit as the lawn (no flipped back face)
       .replace("#include <map_fragment>", `#include <map_fragment>
         { float dist = length(vPntW - cameraPosition);
           vec3 c = pGrass(vPntW.xz, dist, uPLo, uPMid, uPHi, uPDecay);
+          ${field ? WEED_COLOR : ""}
           diffuseColor.rgb = c * mix(0.85, 1.04, smoothstep(0.0, 0.7, vPTip)) + uPHi * 0.18 * smoothstep(0.6, 1.0, vPTip); }`);
   };
-  mat.customProgramCacheKey = () => "paint:tufts";
+  mat.customProgramCacheKey = () => field ? "paint:tufts:overgrowth" : "paint:tufts";
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = "ground:tufts"; mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = true; mesh.renderOrder = 1;
   noInk.push(mesh);
@@ -436,7 +441,7 @@ export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34
     }
   }
 
-  const st = { center: null, lastT: -1e9, renders: 0, ms: 0 };
+  const st = { center: null, gy: null, version: -1, lastT: -1e9, renders: 0, ms: 0 };
   const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
   function renderMask(renderer, cx, cz, cy) {
     const t0 = performance.now();
@@ -475,7 +480,7 @@ export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34
     st.renders++; st.ms = +(performance.now() - t0).toFixed(1);
   }
   /** Call once per frame, before the scene render (it may render the mask with the renderer). */
-  function update(camera, t, renderer, groundY, { everyFrame = false } = {}) {   // everyFrame: a render (any frame on its own, seekable)
+  function update(camera, t, renderer, groundY, { everyFrame = false, version = null } = {}) {   // everyFrame: a render (any frame on its own, seekable)
     paint.shared.uPTime.value = t;
     root.updateMatrixWorld();
     inv.copy(root.matrixWorld).invert();
@@ -485,10 +490,15 @@ export function createTufts({ root, paint, grassHex, radius = 26, spacing = 0.34
     mesh.visible = low;
     if (!low) return;
     U.uCam.value.copy(tmp); U.uSnap.value.set(tmp.x, tmp.z);
+    const cx = Math.round(tmp.x / 8) * 8, cz = Math.round(tmp.z / 8) * 8;
     const c = st.center, far = !c || Math.max(Math.abs(tmp.x - c[0]), Math.abs(tmp.z - c[1])) > maskSize / 2 - radius - 4;
-    if (far || everyFrame || Math.abs(t - st.lastT) > 4) {   // recentre on a 8 m grid; refresh every 4 s (tiles change their level as the camera moves)
-      const cx = Math.round(tmp.x / 8) * 8, cz = Math.round(tmp.z / 8) * 8;
-      renderMask(renderer, cx, cz, gy); st.center = [cx, cz]; st.lastT = t;
+    // When `version` is tracked (city tile visibility/LOD), the ortho mask is identical for equal (cx, cz, gy, version),
+    // so seeking across frames does not need to re-render the entire city root every frame.
+    const moved = !c || c[0] !== cx || c[1] !== cz || st.gy == null || Math.abs(gy - st.gy) > 0.02 || st.version !== version;
+    const need = version != null ? moved : (far || everyFrame || Math.abs(t - st.lastT) > 4);
+    if (need) {
+      renderMask(renderer, cx, cz, gy);
+      st.center = [cx, cz]; st.gy = gy; st.lastT = t; st.version = version;
     }
   }
   function setDownwash(list = []) {

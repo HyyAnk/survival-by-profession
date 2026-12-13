@@ -4,9 +4,10 @@
 //   3) floor                lowest body point under / over the ground (feet, and the whole body when it lies)
 //   5) contact gap          reach: distance between a hand / foot and the spot on the other body it holds — measured
 //                           against the other body AS DRAWN (its final pose), not against what the reach aimed at
+//   6) bone drift & sub-frame (f + 0.5): rigid bone length drift % + half-frame sink + hand-to-self-body penetration
 //   4) pops                 a frame-to-frame jump of a joint that the frames around it do not explain (a jump right
 //                           after a shot, a hit or a landing is listed apart as an impact accent)
-//   node pipeline/h3/motion-check.mjs episodes/_h3_motion_test [--fps 30] [--json out.json]
+//   node pipeline/h3/motion-check.mjs episodes/_h3_motion_test [--fps 30] [--json out.json] [--compare prev.json]
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -15,7 +16,7 @@ import { ROOT, readJson } from "../lib/common.mjs";
 const args = process.argv.slice(2);
 const epArg = args.find((a) => !a.startsWith("-"));
 if (!epArg) {
-  console.error("Usage: node pipeline/h3/motion-check.mjs <episodeDir> [--fps 30] [--json file]");
+  console.error("Usage: node pipeline/h3/motion-check.mjs <episodeDir> [--fps 30] [--json file] [--compare prev.json]");
   process.exit(1);
 }
 const opt = (name, d) => (args.includes(name) ? args[args.indexOf(name) + 1] : d);
@@ -49,13 +50,54 @@ const report = { fps: FPS, duration: scene.duration, actors: {} };
 const frames = Math.round(scene.duration * FPS);
 const JOINTS = ["pelvisRot", "lowSpineRot", "upChestRot", "headRot", "shL", "shR", "hipL", "hipR"];
 const HINGES = ["elL", "elR", "kneeL", "kneeR"];
-let worst = { drift: 0, slide: 0, sink: 0, pop: 0 };
+const BONE_LINKS = [
+  ["pelvisP", "chestP"], ["chestP", "neckP"], ["neckP", "headP"],
+  ["shLP", "elLP"], ["elLP", "haLP"], ["shRP", "elRP"], ["elRP", "haRP"],
+  ["hipLP", "knLP"], ["knLP", "anLP"], ["hipRP", "knRP"], ["knRP", "anRP"],
+];
+const SELF_SPHERES = new Set(["head", "chest", "pelvis"]);
+let worst = { drift: 0, slide: 0, sink: 0, pop: 0, boneDrift: 0, selfPen: 0 };
+
+function measureBoneAndSelf(W, D, t, refBone, boneDrift, selfPen, sink) {
+  for (const [name, c, r] of bodySpheres(W._F, D)) {
+    const v = (c.y - r) * D.scale;
+    if (v < sink.min) Object.assign(sink, { min: v, at: t, who: name });
+  }
+  for (const [a, b] of BONE_LINKS) {
+    const len = W[a].distanceTo(W[b]);
+    const key = `${a}-${b}`;
+    if (refBone[key] == null) refBone[key] = len;
+    else if (refBone[key] > 1e-6) {
+      const pct = (Math.abs(len - refBone[key]) / refBone[key]) * 100;
+      if (pct > boneDrift.maxPct) Object.assign(boneDrift, { maxPct: pct, link: key, at: t });
+    }
+  }
+  for (const s of ["L", "R"]) {
+    const ha = W._F["ha" + s + "P"];
+    for (const [bn, c, r] of bodySpheres(W._F, D)) {
+      if (!SELF_SPHERES.has(bn)) continue;
+      const pen = (r + D.handR - ha.distanceTo(c)) * D.scale;
+      if (pen > selfPen.max) Object.assign(selfPen, { max: pen, at: t, hand: s, part: bn });
+    }
+  }
+}
 
 for (const [id, tr] of tracks) {
   const D = tr.dims;
   const flatY = D.ankleH * D.scale;
-  const A = { drift: { max: 0, sum: 0, n: 0, at: 0 }, slide: { max: 0, at: 0, foot: "" }, sink: { min: Infinity, at: 0, who: "" }, lyingFloat: { max: 0, at: 0 }, pops: [], locks: { L: tr.locks.L.length, R: tr.locks.R.length } };
+  const A = {
+    drift: { max: 0, sum: 0, n: 0, at: 0 },
+    slide: { max: 0, at: 0, foot: "" },
+    sink: { min: Infinity, at: 0, who: "" },
+    lyingFloat: { max: 0, at: 0 },
+    boneDrift: { maxPct: 0, link: "", at: 0 },
+    selfPen: { max: 0, at: 0, hand: "", part: "" },
+    wristFree: { maxDeg: 0, at: 0, side: "" },
+    pops: [],
+    locks: { L: tr.locks.L.length, R: tr.locks.R.length },
+  };
   let prev = null;
+  const refBone = {};
   const bite = { n: 0, far: 0, sum: 0, off: 0, offAt: 0 }; // the face of a biter: distance to the prey, and how far it looks away from it
   const gaps = {}; // reach: how far the hand / foot stays from the spot it holds (full-weight frames)
   const deltas = []; // per frame: { t, joint -> deg }
@@ -63,10 +105,18 @@ for (const [id, tr] of tracks) {
     const t = f / FPS;
     const res = evalTrack(tr, t);
     const W = worldJoints(tr, res);
-    // floor: every contact sphere of the body
-    for (const [name, c, r] of bodySpheres(W._F, D)) {
-      const v = (c.y - r) * D.scale;
-      if (v < A.sink.min) A.sink = { min: v, at: t, who: name };
+    measureBoneAndSelf(W, D, t, refBone, A.boneDrift, A.selfPen, A.sink);
+    // sub-frame midpoint (check_bones.cpp): catches half-frame ground dips or bone glitches between 30fps ticks
+    if (f < frames) {
+      const tMid = (f + 0.5) / FPS;
+      const resMid = evalTrack(tr, tMid);
+      measureBoneAndSelf(worldJoints(tr, resMid), D, tMid, refBone, A.boneDrift, A.selfPen, A.sink);
+    }
+    for (const s of ["L", "R"]) {
+      if (res.reaching?.["hand" + s]?.w > 0.05) continue; // ignore deliberate weapon/prop grip wrist alignment
+      const wq = res.pose.q["wrist" + s];
+      const deg = 2 * Math.acos(Math.min(1, Math.abs(wq.w))) * 57.2958;
+      if (deg > A.wristFree.maxDeg) A.wristFree = { maxDeg: deg, at: t, side: s };
     }
     for (const [limb, rc] of Object.entries(res.reaching || {})) {
       if (rc.w < 0.98) continue;
@@ -158,11 +208,16 @@ for (const [id, tr] of tracks) {
   worst.slide = Math.max(worst.slide, A.slide.max);
   worst.sink = Math.min(worst.sink, A.sink.min);
   worst.pop = Math.max(worst.pop, A.pops.length);
+  worst.boneDrift = Math.max(worst.boneDrift, A.boneDrift.maxPct);
+  worst.selfPen = Math.max(worst.selfPen, A.selfPen.max);
 
   console.log(`\n${id}  (${D.rig}, scale ${D.scale.toFixed(3)}, plants L ${A.locks.L} / R ${A.locks.R})`);
   console.log(`  planted-foot drift   max ${mm(A.drift.max)} mm/frame at ${A.drift.at.toFixed(2)}s · mean ${mm(A.drift.n ? A.drift.sum / A.drift.n : 0)} mm/frame over ${A.drift.n} planted frames`);
   console.log(`  ground slide (unpinned, flat on the ground)   max ${mm(A.slide.max)} mm/frame${A.slide.max ? ` at ${A.slide.at.toFixed(2)}s (${A.slide.foot})` : ""}`);
   console.log(`  lowest body point    ${mm(A.sink.min)} mm (${A.sink.who}) at ${A.sink.at.toFixed(2)}s${A.sink.min < -2 ? "   <-- UNDER THE GROUND" : ""}`);
+  if (A.boneDrift.maxPct > 0.1) console.log(`  BONE DRIFT           max ${A.boneDrift.maxPct.toFixed(2)} % (${A.boneDrift.link}) at ${A.boneDrift.at.toFixed(2)}s`);
+  if (A.selfPen.max > 0.008) console.log(`  HAND IN OWN BODY     max ${mm(A.selfPen.max)} mm (hand${A.selfPen.hand} -> ${A.selfPen.part}) at ${A.selfPen.at.toFixed(2)}s`);
+  if (A.wristFree.maxDeg > 75) console.log(`  free-hand wrist max  ${A.wristFree.maxDeg.toFixed(0)} deg (wrist${A.wristFree.side}) at ${A.wristFree.at.toFixed(2)}s`);
   if (A.lyingFloat.max > 0) console.log(`  resting body over the ground   max ${mm(A.lyingFloat.max)} mm at ${A.lyingFloat.at.toFixed(2)}s`);
   console.log(`  fastest joints       ${A.fastest.map((x) => `${x.joint} ${x.step.toFixed(0)} deg/frame @${x.t.toFixed(2)}s`).join(" · ")}`);
   console.log(A.pops.length ? `  POPS (${A.pops.length}): ${A.pops.slice(0, 8).map((p) => `${p.t}s ${p.joint} ${p.step}${p.unit} (around ${p.around})`).join(" · ")}` : "  pops                 none");
@@ -224,6 +279,26 @@ for (const [id, tr] of tracks) {
   report.stood = stood;
   report.stillWorst = stillWorst;
 }
-console.log(`\n[H3 MOTION CHECK] ${tracks.size} actors · ${FPS} fps · worst planted drift ${mm(worst.drift)} mm/frame · worst ground slide ${mm(worst.slide)} mm/frame · lowest point ${mm(worst.sink)} mm · pops ${[...tracks.keys()].reduce((n, id) => n + report.actors[id].pops.length, 0)}`);
+console.log(`\n[H3 MOTION CHECK] ${tracks.size} actors · ${FPS} fps · worst planted drift ${mm(worst.drift)} mm/frame · worst ground slide ${mm(worst.slide)} mm/frame · lowest point ${mm(worst.sink)} mm · bone drift ${worst.boneDrift.toFixed(2)} % · hand-in-body ${mm(worst.selfPen)} mm · pops ${[...tracks.keys()].reduce((n, id) => n + report.actors[id].pops.length, 0)}`);
+const cmpFile = opt("--compare", null);
+if (cmpFile) {
+  const prevRep = readJson(path.resolve(cmpFile));
+  const diffs = [];
+  for (const [id, cur] of Object.entries(report.actors)) {
+    const old = prevRep.actors?.[id];
+    if (!old) { diffs.push(`${id}: new actor`); continue; }
+    const checks = [
+      ["drift", mm(old.drift?.max ?? 0), mm(cur.drift.max), "mm"],
+      ["slide", mm(old.slide?.max ?? 0), mm(cur.slide.max), "mm"],
+      ["sink", mm(old.sink?.min ?? 0), mm(cur.sink.min), "mm"],
+      ["boneDrift", (old.boneDrift?.maxPct ?? 0).toFixed(2), cur.boneDrift.maxPct.toFixed(2), "%"],
+      ["handInBody", mm(old.selfPen?.max ?? 0), mm(cur.selfPen.max), "mm"],
+      ["pops", String(old.pops?.length ?? 0), String(cur.pops.length), ""],
+    ];
+    const ch = checks.filter(([, a, b]) => a !== b).map(([k, a, b, u]) => `${k} ${a}${u} -> ${b}${u}`);
+    if (ch.length) diffs.push(`${id}: ${ch.join(" · ")}`);
+  }
+  console.log(diffs.length ? `[H3 COMPARE vs ${path.basename(cmpFile)}]\n  ${diffs.join("\n  ")}` : `[H3 COMPARE vs ${path.basename(cmpFile)}] identical across all motion metrics`);
+}
 const jsonOut = opt("--json", null);
 if (jsonOut) fs.writeFileSync(path.resolve(jsonOut), JSON.stringify(report, null, 1), "utf8");

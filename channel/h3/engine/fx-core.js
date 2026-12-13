@@ -253,14 +253,20 @@ export function createPool(kind) {
   const K = KIND[kind];
   if (!K) throw new Error(`[H3 fx] unknown particle kind "${kind}"`);
   const list = [];
-  let mesh = null, mat = null;
+  let mesh = null, mat = null, minT = Infinity, maxT = -Infinity;
   return {
     kind,
     get count() {
       return list.length;
     },
+    isActiveAt(t) {
+      return list.length > 0 && t >= minT && t <= maxT;
+    },
     add(p) {
       list.push(p);
+      const life = Math.max(0.02, p.life);
+      if (p.t < minT) minT = p.t;
+      if (p.t + life > maxT) maxT = p.t + life;
     },
     build(scene, noInk) {
       if (!list.length) return null;

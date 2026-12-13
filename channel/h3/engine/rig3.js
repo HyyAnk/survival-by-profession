@@ -1,9 +1,12 @@
 import * as THREE from "../vendor/three.module.js";
+import { mergeGeometries } from "../vendor/addons/utils/BufferGeometryUtils.js";
 import { createGear } from "./rig.js";
 import { APOSE, skinGeometry, skinAssetGeometry, garmentHems } from "./skinmesh.js";
 import { rigAsset, rigAssetMeshes, HAND_SHAPE_ASSETS, CLAW_SHAPE_ASSETS } from "./assets.js";
-import { buildHair3, buildVeil3 } from "./hair3.js";
+import { buildHair3, buildVeil3, filmHairCap } from "./hair3.js";
+import { filmExpression } from "./character-expression.js";
 import { createContactShadow } from "./contact-shadow.js";
+import { cinematicMaterial, classicMaterial } from "./character-material.js";
 
 /**
  * Rig v3 — THE H3 figure (variant D, owner 2026-12-10: the old rig v2 figure and the look-test variants A / B / C were
@@ -386,10 +389,37 @@ const HAIR = {
 };
 const HELMET = { r: 1.17, theta: (pf) => 60 + 40 * smooth(0.2, 0.42, front(pf)) + 8 * smooth(0.5, 1, front(pf)) };
 
+function zombieTufts(R, mat) {
+  const tuft = cached(GEO, `tuft_${R}`, () => new THREE.ConeGeometry(R * 0.17, R * 0.5, 6));
+  return [[18, 0.3], [30, 2.2], [26, -1.4], [40, -2.7], [12, 3.6]].map(([th, phi], i) => {
+    const t = new THREE.Mesh(tuft, mat);
+    const d = new THREE.Vector3(Math.sin(th * DEG) * Math.sin(phi), Math.cos(th * DEG), Math.sin(th * DEG) * Math.cos(phi));
+    t.position.copy(d).multiplyScalar(R * 1.16);
+    d.x += (hash(i * 4.1) - 0.5) * 0.7;
+    d.z += (hash(i * 7.7) - 0.5) * 0.7;
+    t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    t.castShadow = true;
+    return t;
+  });
+}
+
+// The five rigid tufts share the shell material. Batch them once, before crowd instancing.
+function filmCap(name, R, mat) {
+  return cached(GEO, `hair_${name}_${R}`, () => {
+    const shell = capGeometry(`film_${name}`, R, filmHairCap(HAIR[name], name));
+    if (name !== "messy_zombie") return shell;
+    const locks = zombieTufts(R, mat).map(mesh => {
+      mesh.updateMatrix();
+      return mesh.geometry.clone().deleteAttribute("uv").applyMatrix4(mesh.matrix);
+    });
+    return mergeGeometries([shell, ...locks]);
+  });
+}
+
 // `hangOn(pivot, follow, gravity, away)` (createFigure3) = a group under the skull for what HANGS from the head (the
 // lengths of long hair, a tail, a plait, a veil's fall, the drape of a hijab): it stays with the upper chest by
 // `follow` when the head nods or turns, and leans to the real "down" by `gravity`.
-function addHeadwear(skull, cfg, R, toon, hangOn) {
+function addHeadwear(skull, cfg, R, toon, hangOn, cinematic) {
   if (cfg.hijab) {
     // hijab: the head covered but for the face, the cloth falling round the neck onto the shoulders and chest
     const mat = toon(cfg.hijab, { side: THREE.DoubleSide });
@@ -531,11 +561,12 @@ function addHeadwear(skull, cfg, R, toon, hangOn) {
     return;
   }
   // thick shells with lengths that bend, tails and plaits that drape (hair3.js); the older caps below
-  if (buildHair3(skull, cfg, R, toon, hangOn)) return;
+  const hairMaterial = (hex, options) => toon(hex, options, "hair");
+  if (buildHair3(skull, cfg, R, hairMaterial, hangOn, cinematic)) return;
   const style = HAIR[cfg.hair];
   if (!style) return;
-  const mat = toon(cfg.hairColor || "#1c1c1e");
-  const cap = new THREE.Mesh(capGeometry(cfg.hair, R, style), mat);
+  const mat = hairMaterial(cfg.hairColor || "#1c1c1e");
+  const cap = new THREE.Mesh(cinematic ? filmCap(cfg.hair, R, mat) : capGeometry(cfg.hair, R, style), mat);
   cap.castShadow = true;
   skull.add(cap);
   if (cfg.hair === "curly_bun") {
@@ -560,19 +591,8 @@ function addHeadwear(skull, cfg, R, toon, hangOn) {
       skull.add(t);
     });
   }
-  if (cfg.hair === "messy_zombie") {
-    const tuft = cached(GEO, `tuft_${R}`, () => new THREE.ConeGeometry(R * 0.17, R * 0.5, 6));
-    [[18, 0.3], [30, 2.2], [26, -1.4], [40, -2.7], [12, 3.6]].forEach(([th, phi], i) => {
-      const t = new THREE.Mesh(tuft, mat);
-      const d = new THREE.Vector3(Math.sin(th * DEG) * Math.sin(phi), Math.cos(th * DEG), Math.sin(th * DEG) * Math.cos(phi));
-      t.position.copy(d).multiplyScalar(R * 1.16);
-      d.x += (hash(i * 4.1) - 0.5) * 0.7;
-      d.z += (hash(i * 7.7) - 0.5) * 0.7;
-      t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
-      t.castShadow = true;
-      skull.add(t);
-    });
-  }
+  if (cfg.hair === "messy_zombie" && !cinematic) skull.add(...zombieTufts(R, mat));
+  return cap;
 }
 
 // ---------------------------------------------------------------------------
@@ -638,35 +658,6 @@ function makeShoe(V, mat) {
 // Variant D parts: soft lit material, drawn face with brows + mouth shapes, the dead's head,
 // fists / fingered claws, cap, hood, backpack
 // ---------------------------------------------------------------------------
-function softMat(hex, extra = {}) {
-  // glossy-capable surface: reads as soft clay under the default look, picks up highlights + the
-  // studio environment under the cine look (cine.js)
-  // extra.sink = [y0, y1, depth]: what lies above y0..y1 (rest pose) is drawn `depth` metres further from the
-  // camera than it is — a leg inside a long skirt loses against the cloth where a bend lets it touch through
-  const { sink = null, ...rest } = extra;
-  const m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.85, metalness: 0, ...rest });
-  // cool rim on every silhouette edge: the dark body separates from a dark place
-  m.onBeforeCompile = (sh) => {
-    if (sink) {
-      sh.uniforms.uSink = { value: new THREE.Vector3(sink[0], sink[1], sink[2]) };
-      sh.vertexShader = sh.vertexShader
-        .replace("#include <common>", "#include <common>\nuniform vec3 uSink;")
-        .replace(
-          "#include <project_vertex>",
-          "#include <project_vertex>\n\tvec4 sunk = projectionMatrix * ( mvPosition + vec4( 0.0, 0.0, -uSink.z * smoothstep( uSink.x, uSink.y, position.y ), 0.0 ) );\n\tgl_Position.z = sunk.z / sunk.w * gl_Position.w;"
-        );
-    }
-    sh.fragmentShader = sh.fragmentShader.replace(
-      "#include <opaque_fragment>",
-      // (no rim where the baked shading is very dark: the inside of a sleeve mouth or hem lies in its own shadow;
-      // and the baked colour's ALPHA scales the rim — a long skirt carries less of it, because cloth pulled taut
-      // between two legs keeps the normals of its rest shape and would light up as one pale sheet)
-      "float rimD = 1.0 - clamp( dot( normalize( vViewPosition ), normal ), 0.0, 1.0 );\n\tfloat rimK = 1.0;\n\t#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\n\trimK = smoothstep( 0.12, 0.28, vColor.b );\n\trimK *= vColor.a;\n\t#endif\n\toutgoingLight += vec3( 0.26, 0.34, 0.46 ) * pow( rimD, 2.8 ) * 0.5 * rimK;\n\t#include <opaque_fragment>"
-    );
-  };
-  m.customProgramCacheKey = () => (sink ? "rig3_soft_rim_sink" : "rig3_soft_rim");
-  return m;
-}
 
 const RICH = {
   //            brow [outer, inner] (px above the eye line)  lid  eyes       mouth
@@ -686,11 +677,13 @@ const Z_MOUTH = { dead_snarl: 46, bite_open: 100, bite: 72, bite_snap: 24, dead_
 /** → { map, glow } — glow (emissive) only for the dead.
  *  talk 0–3 (speech.js, owner 2026-12-10 dialogue pass): the mouth opens that far while the brows, lids and eyes stay the
  *  expression's — talking never flips the whole face. 0 = the expression's own mouth. The living only. */
-function richFace(expr, isZombie, glasses = null, talk = 0) {
+function richFace(expr, isZombie, glasses = null, talk = 0, cinematic = false) {
   // glasses (cast `glasses: "#hex"`): drawn ON the face, so they slide with the features — a 3-D frame would
   // stay put on the head while the eyes move toward the camera. The dead keep theirs, knocked askew.
-  const tk = isZombie ? 0 : Math.max(0, Math.min(3, Math.round(talk || 0)));
-  return cached(FACES, `rich_${isZombie ? "z" : "h"}_${expr}${glasses ? `_g${glasses}` : ""}${tk ? `_t${tk}` : ""}`, () => {
+  const silent = isZombie || (cinematic && expr === "dead_closed");
+  const tk = silent ? 0 : Math.max(0, Math.min(3, Math.round(talk || 0)));
+  const film = cinematic && filmExpression(expr, isZombie, tk);
+  return cached(FACES, `rich_${film ? "film_" : ""}${isZombie ? "z" : "h"}_${expr}${glasses ? `_g${glasses}` : ""}${tk ? `_t${tk}` : ""}`, () => {
     const mk = () => {
       const c = document.createElement("canvas");
       c.width = 512;
@@ -751,7 +744,7 @@ function richFace(expr, isZombie, glasses = null, talk = 0) {
         const cx = 256 + side * (EX + 4);
         const cy = EY + (side < 0 ? -2 : 6);
         const rx = side < 0 ? 33 : 28;
-        const ry = side < 0 ? 27 : 23;
+        const ry = (side < 0 ? 27 : 23) * (film?.eyeScale ?? 1);
         // sunken socket
         const sock = ctx.createRadialGradient(cx, cy, 8, cx, cy, 70);
         sock.addColorStop(0, "rgba(22,19,17,0.62)");
@@ -777,7 +770,7 @@ function richFace(expr, isZombie, glasses = null, talk = 0) {
       {
         // down (eyes closed): the toothed mouth stays, a little slack — never a round "o" (owner 2026-12-08)
         const h = closed ? 38 : Z_MOUTH[expr] || 42;
-        const w = 60;
+        const w = film?.jawWidth ?? 60;
         const top = 358;
         ctx.beginPath();
         ctx.moveTo(256 - w, top + 6);
@@ -821,7 +814,9 @@ function richFace(expr, isZombie, glasses = null, talk = 0) {
       const E = RICH[expr] || RICH.calm;
       for (const side of [-1, 1]) {
         const cx = 256 + side * EX;
-        if (E.eyes === "closed") {
+        if (film) {
+          film.drawEye({ ctx, side, cx, cy: EY, stroke, ell, lidCut, ink: INK });
+        } else if (E.eyes === "closed") {
           stroke(cx - 26, EY + 2, cx + 26, EY + 2, 12, INK, cx, EY + 14);
         } else if (E.eyes === "happy") {
           stroke(cx - 28, EY + 10, cx + 28, EY + 10, 13, INK, cx, EY - 26);
@@ -834,7 +829,7 @@ function richFace(expr, isZombie, glasses = null, talk = 0) {
           ell(ctx, cx + 8, EY - 15, 7, 8, "#ffffff");
           if (E.lid) lidCut(ctx, cx, side, EY - E.brow[0] + 26, EY - E.brow[1] + 26);
         }
-        stroke(cx + side * 44, EY - E.brow[0], cx - side * 40, EY - E.brow[1], 23);
+        if (!film) stroke(cx + side * 44, EY - E.brow[0], cx - side * 40, EY - E.brow[1], 23);
         if (E.tear && side > 0) {
           ctx.beginPath();
           ctx.moveTo(cx + 22, EY + 44);
@@ -845,7 +840,9 @@ function richFace(expr, isZombie, glasses = null, talk = 0) {
         }
       }
       const MY = 384;
-      if (tk) {
+      if (film) {
+        film.drawMouth({ ctx, cy: MY, stroke, ell, ink: INK });
+      } else if (tk) {
         // a talking mouth, three openings; the expression gives it its colour: a shout opens wider, a smile is wider and
         // flatter, a frown pulls the corners down
         const sc = E.mouth === "shout" ? 1.3 : 1;
@@ -1128,6 +1125,9 @@ export function createFigure3(cfg, shared) {
   const grad = shared.toonGrad;
 
   const soft = V.shade === "soft";
+  const cinematic = shared.cinematic === true;
+  const softMat = cinematic ? cinematicMaterial : classicMaterial;
+  const materialKey = cinematic ? vk + "_cinematic" : vk;
   const toon = soft
     ? softMat
     : (hex, extra = {}) => new THREE.MeshToonMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.14, gradientMap: grad, ...extra });
@@ -1136,9 +1136,9 @@ export function createFigure3(cfg, shared) {
   const freeSkirt = cfg.robe ? "robe" : cfg.dress ? "dress" : cfg.coat && vk === "d" && !isZombie && rigAsset("coat") ? "coat" : null;
   // … the legs inside it are drawn a little deeper than they are (softMat `sink`)
   const sink = freeSkirt && V.sdf ? { sink: [garmentHems(V)[freeSkirt] - 0.05, garmentHems(V)[freeSkirt] + 0.01, 0.1] } : {};
-  const inkMat = cached(MAT, `ink_${vk}_${soft && isZombie ? "z" : "h"}_${cfg.body ?? ""}${sink.sink ? `_sink${sink.sink[0]}` : ""}`, () =>
+  const inkMat = cached(MAT, `ink_${materialKey}_${soft && isZombie ? "z" : "h"}_${cfg.body ?? ""}${sink.sink ? `_sink${sink.sink[0]}` : ""}`, () =>
     soft
-      ? softMat(cfg.body ?? (isZombie ? V.zInk : V.ink), { roughness: 0.62, ...sink })
+      ? softMat(cfg.body ?? (isZombie ? V.zInk : V.ink), { roughness: 0.62, ...sink }, "body")
       : V.lit
         ? new THREE.MeshToonMaterial({ color: V.ink, emissive: V.ink, emissiveIntensity: 0.3, gradientMap: grad })
         : new THREE.MeshBasicMaterial({ color: V.ink })
@@ -1146,9 +1146,9 @@ export function createFigure3(cfg, shared) {
   // variant D: living hands are light like the head
   // the dead: face and hands are the channel's grey-green flesh (owner 2026-12-09), the body stays dark grey
   const skinMat = soft && !isZombie
-    ? cached(MAT, `skin_${vk}`, () => softMat(V.skin, { roughness: 0.42 }))
+    ? cached(MAT, `skin_${materialKey}`, () => softMat(V.skin, { roughness: 0.42 }, "skin"))
     : soft && V.zSkin
-      ? cached(MAT, `zskin_${vk}`, () => softMat(V.zSkin, { roughness: 0.7 }))
+      ? cached(MAT, `zskin_${materialKey}`, () => softMat(V.zSkin, { roughness: 0.7 }, "undead"))
       : inkMat;
 
   const group = (parent, x = 0, y = 0, z = 0) => {
@@ -1371,34 +1371,36 @@ export function createFigure3(cfg, shared) {
       const main = parts[asset] ? asset : Object.keys(parts)[0];
       for (const [part, geo] of Object.entries(parts)) {
         if (part !== main && !others) continue;
-        skinnedA(skinAssetGeometry(vk, V, part === main ? asset : `${asset}_${part}`, geo), toon(part === main ? hex : others(part), { side: THREE.DoubleSide, vertexColors: !!geo.attributes.color, ...more }));
+        const geometry = skinAssetGeometry(vk, V, part === main ? asset : `${asset}_${part}`, geo, cinematic);
+        skinnedA(geometry, toon(part === main ? hex : others(part), { side: THREE.DoubleSide, vertexColors: !!geo.attributes.color, ...more }));
       }
       return true;
     };
     // an outer garment hides the shirt under it: the shirt is not drawn at all (two surfaces at the same distance
     // from the body would flicker); a suit shows its own shirt front in the V of its lapels
     const outer = !!(cfg.hoodie || cfg.coat || cfg.jacket || cfg.robe || cfg.suit);
-    if (onePiece && !sculpted("coverall", cfg.overalls, false)) skinnedA(skinGeometry(vk, V, "coverall"), cloth(cfg.overalls, false));
+    const garment = (kind, options) => skinGeometry(vk, V, kind, ragged, null, { cinematic, ...options });
+    if (onePiece && !sculpted("coverall", cfg.overalls, false)) skinnedA(garment("coverall"), cloth(cfg.overalls, false));
     // (under a free skirt the legs and trousers are whole: the skirt's own bones keep the cloth round them)
-    if (legs && !sculpted("trousers", legs, ragged, null, sink)) skinnedA(skinGeometry(vk, V, "trousers", ragged), toon(legs, { side: THREE.DoubleSide, ...(V.stains && ragged ? { vertexColors: true } : {}), ...sink }));
-    if (tee && !outer && !sculpted(shirtKind, tee, ragged)) skinnedA(skinGeometry(vk, V, shirtKind, ragged), cloth(tee, ragged));
+    if (legs && !sculpted("trousers", legs, ragged, null, sink)) skinnedA(garment("trousers"), toon(legs, { side: THREE.DoubleSide, ...(V.stains && ragged ? { vertexColors: true } : {}), ...sink }));
+    if (tee && !outer && !sculpted(shirtKind, tee, ragged)) skinnedA(garment(shirtKind), cloth(tee, ragged));
     if (cfg.hoodie && ragged) {
       // the dead: the engine's own hoodie with its hood lump, the hem torn, stained
-      skinnedA(skinGeometry(vk, V, "hoodie", true), cloth(cfg.hoodie, true));
+      skinnedA(garment("hoodie"), cloth(cfg.hoodie, true));
     } else if (cfg.hoodie && !sculpted("hoodie", cfg.hoodie, false)) {
       // fallback: the field-made hoodie + the sculpted hood and collar, rigid on the upper chest (the skin then
       // leaves its own hood lump out)
       const hoodMat = cloth(cfg.hoodie, false);
       const hood = rigAssetMeshes("hood", () => hoodMat);
-      skinnedA(skinGeometry(vk, V, "hoodie", false, null, hood ? { hood: false } : null), hoodMat);
+      skinnedA(garment("hoodie", { hood: !hood }), hoodMat);
       if (hood) upperChest.add(hood);
     }
     // coat = to mid-thigh · jacket = the same cut at the hip · robe = down to the ankles (cassock, greatcoat)
     // suit = a jacket with lapels and a shirt front (cast `shirt` colours the front; no shirt is drawn under it)
     for (const kind of ["coat", "jacket", "robe", "dress", "suit"]) {
-      if (cfg[kind] && !sculpted(kind, cfg[kind], ragged, kind === "suit" ? (part) => (part === "front" ? cfg.shirt || "#ecece6" : cfg.suit) : null)) skinnedA(skinGeometry(vk, V, kind, ragged), cloth(cfg[kind], ragged));
+      if (cfg[kind] && !sculpted(kind, cfg[kind], ragged, kind === "suit" ? (part) => (part === "front" ? cfg.shirt || "#ecece6" : cfg.suit) : null)) skinnedA(garment(kind), cloth(cfg[kind], ragged));
     }
-    if (cfg.vest) skinnedA(skinGeometry(vk, V, "vest", ragged), cloth(cfg.vest, ragged));
+    if (cfg.vest) skinnedA(garment("vest"), cloth(cfg.vest, ragged));
     if (cfg.backpack) {
       // sculpted pack (Blender): body in the pack colour, flap and straps a shade darker
       const strapMat = toon(new THREE.Color(cfg.backpack).multiplyScalar(0.62).getHex());
@@ -1538,7 +1540,7 @@ export function createFigure3(cfg, shared) {
   const headSphere = new THREE.Mesh(
     cached(GEO, `head_${R}`, () => poleSafeSphere(R, 40, 28)),
     soft
-      ? softMat(isZombie ? 0xffffff : V.skin, isZombie ? { map: zombieHeadTexture(zSeed), roughness: 0.78 } : { roughness: 0.42 })
+      ? softMat(isZombie ? 0xffffff : V.skin, isZombie ? { map: zombieHeadTexture(zSeed), roughness: 0.78 } : { roughness: 0.42 }, isZombie ? "undead" : "skin")
       : new THREE.MeshToonMaterial({ color: headColor, emissive: headColor, emissiveIntensity: 0.24, gradientMap: grad })
   );
   headSphere.castShadow = true;
@@ -1553,14 +1555,16 @@ export function createFigure3(cfg, shared) {
   }
   const expr0 = cfg.expr || (isZombie ? "dead_snarl" : "calm");
   const rich = V.face === "rich";
+  const faceFor = (expr, talk = 0) => richFace(expr, isZombie, cfg.glasses, talk, cinematic);
+  const initialFace = rich && faceFor(expr0);
   const beardHex = cfg.beard ? cfg.beardColor || (typeof cfg.beard === "string" ? cfg.beard : "#2a2422") : null;
   const faceMat = rich
     ? new THREE.MeshLambertMaterial({
-        map: richFace(expr0, isZombie, cfg.glasses).map,
+        map: initialFace.map,
         transparent: true,
         depthWrite: false,
         emissive: isZombie ? 0xffffff : 0x000000,
-        emissiveMap: richFace(expr0, isZombie, cfg.glasses).glow,
+        emissiveMap: initialFace.glow,
         emissiveIntensity: 2.8,
       })
     : null;
@@ -1572,20 +1576,22 @@ export function createFigure3(cfg, shared) {
     jaw.castShadow = true;
     skull.add(jaw);
   }
+  let hairCap;
   if (cfg.cap) {
     const capMat = toon(cfg.cap);
     const cap = V.sdf ? rigAssetMeshes("cap", () => capMat) : null;
     if (cap) skull.add(cap);
     else addCap(skull, R, capMat);
   }
-  else addHeadwear(skull, cfg, R, toon, hangOn);
+  else hairCap = addHeadwear(skull, cfg, R, toon, hangOn, cinematic);
 
   // hands + feet
   // sculpted hands (Blender): a fist for the living, a long-fingered claw for the dead; the LEFT hand is
   // authored, the right one is its mirror
   const handMat = () =>
-    cached(MAT, `hand_${vk}_${isZombie ? "z" : "h"}`, () => {
-      if (soft && !isZombie) return softMat(V.skin, { roughness: 0.42, vertexColors: true });
+    cached(MAT, `hand_${materialKey}_${isZombie ? "z" : "h"}`, () => {
+      if (soft && !isZombie) return softMat(V.skin, { roughness: 0.42, vertexColors: true }, "skin");
+      if (soft && cinematic) return softMat(V.zSkin, { vertexColors: true }, "undead");
       const m = skinMat.clone();
       m.vertexColors = true;
       return m;
@@ -1616,8 +1622,8 @@ export function createFigure3(cfg, shared) {
   };
   handL.add(hand("L"));
   handR.add(hand("R"));
-  const shoeMat = cfg.shoes ? (soft ? softMat(cfg.shoes, { roughness: 0.55 }) : toon(cfg.shoes)) : inkMat;
-  const soleMat = soft ? softMat(new THREE.Color(cfg.shoes ?? V.ink).multiplyScalar(0.4).getHex(), { roughness: 0.8 }) : shoeMat;
+  const shoeMat = cfg.shoes ? (soft ? softMat(cfg.shoes, { roughness: 0.55 }, "leather") : toon(cfg.shoes)) : inkMat;
+  const soleMat = soft ? softMat(new THREE.Color(cfg.shoes ?? V.ink).multiplyScalar(0.4).getHex(), { roughness: 0.8 }, "body") : shoeMat;
   const shoe = () => (V.sdf ? rigAssetMeshes("shoe", (part) => (part === "sole" ? soleMat : shoeMat)) : null) || makeShoe(V, shoeMat);
   ankleL.add(shoe());
   ankleR.add(shoe());
@@ -1718,6 +1724,12 @@ export function createFigure3(cfg, shared) {
       jacket: !!(cfg.jacket || cfg.hoodie || cfg.vest || cfg.suit),
     },
     rig: `v3${vk}`,
+    // Pooled figures change owners. Only the rigid, single-mesh crowd cuts can be swapped.
+    setCrowdHair({ hair, hairColor }) {
+      if (!cinematic || !hairCap || !["crop", "bob", "messy_zombie"].includes(hair)) return;
+      hairCap.geometry = filmCap(hair, R, hairCap.material);
+      hairCap.material.color.set(hairColor);
+    },
     setHands,
     getHands,
     setHandSide,
@@ -1728,7 +1740,7 @@ export function createFigure3(cfg, shared) {
         exprNow = expr;
         setHands(handsWant);
       }
-      const f = rich ? richFace(expr, isZombie, cfg.glasses, talkNow) : null;
+      const f = faceFor(expr, talkNow);
       const tex = f.map;
       if (faceMat.map !== tex) {
         if (f && f.glow) faceMat.emissiveMap = f.glow;

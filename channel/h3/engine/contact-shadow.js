@@ -29,9 +29,13 @@ const MARGIN = 0.9; // local units of quad round the body's bounding box (≥ 2.
 // shared by every contact-shadow material: the director sets the strength from the light each frame
 const SHARED = {
   uStrength: { value: 0.6 },
+  uSoftContact: { value: false },
   uTint: { value: new THREE.Color(0x070a0d) },
 };
-export function setContactStrength(v) { SHARED.uStrength.value = Math.max(0, Math.min(1, v)); }
+export function setContactStrength(v, softContact = false) {
+  SHARED.uStrength.value = Math.max(0, Math.min(1, v));
+  SHARED.uSoftContact.value = softContact;
+}
 export function contactStrength() { return SHARED.uStrength.value; }
 
 // capsule kinds (B.w): reach = height (m) over which the part's touch fades out; w = darkness right under it
@@ -46,23 +50,40 @@ float csAlpha(vec2 p, float S) {
     int k = int(B.w + 0.5);
     vec2 ab = B.xy - A.xy;
     float L2 = dot(ab, ab);
-    float t = L2 > 1e-7 ? clamp(dot(p - A.xy, ab) / L2, 0.0, 1.0) : 0.0;
+    float proj = dot(p - A.xy, ab);
+    if (uSoftContact && k != 5) {
+      // Nearest point on the underside in 3D. A nearly vertical shin must not switch
+      // abruptly between knee and ankle when its projected length crosses zero.
+      float dh = B.z - A.z;
+      L2 += dh * dh;
+      proj -= (A.z - A.w) * dh;
+    }
+    float t = L2 > 1e-7 ? clamp(proj / L2, 0.0, 1.0) : 0.0;
     float d = length(p - A.xy - ab * t) * S;
-    float rad, w;
+    float rad, w, core = 0.6;
     if (k == 5) {
       w = A.z; rad = A.w * S;
+      if (uSoftContact) w *= 0.55;
     } else {
       float h = max(mix(A.z, B.z, t) - A.w, 0.0) * S;   // underside of the part over the ground (m)
       w = csKindW(k) * (1.0 - smoothstep(0.0, csKindReach(k), h));
       rad = A.w * S * 1.5 + 0.06 + h * 0.6;              // the penumbra widens as the part rises
+      if (uSoftContact) {
+        // Widen the diffuse lobe while the narrow contact core disappears on lift.
+        rad += 0.025 + 0.18 * h;
+        w *= k == 1 ? 0.54 : 0.8;
+        core = 0.85 * (1.0 - smoothstep(0.0, 0.085, h));
+      }
       w *= clamp((A.w * S + 0.08) / rad, 0.0, 1.0) * 1.1;  // and the same occlusion spreads thinner
     }
     if (w <= 0.0) continue;
     keep *= 1.0 - clamp(w * exp(-(d * d) / (rad * rad)), 0.0, 0.97);
     // a tighter, darker core where a sole / a lying torso touches
-    if (k == 0 || k == 2) keep *= 1.0 - clamp(w * 0.6 * exp(-(d * d) / (rad * rad * 0.16)), 0.0, 0.9);
+    if (k == 0 || k == 2) keep *= 1.0 - clamp(w * core * exp(-(d * d) / (rad * rad * 0.16)), 0.0, 0.9);
   }
-  return 1.0 - keep;
+  // Retain floor detail where many joints overlap, e.g. a seated or prone figure.
+  float alpha = 1.0 - keep;
+  return uSoftContact ? alpha * (1.0 - 0.14 * alpha * alpha) : alpha;
 }
 `;
 
@@ -78,6 +99,7 @@ const FRAG = /* glsl */ `
 #include <common>
 #include <fog_pars_fragment>
 uniform float uStrength;
+uniform bool uSoftContact;
 uniform vec3 uTint;
 varying vec2 vP;
 varying float vS;
@@ -220,7 +242,7 @@ export function createContactShadow(fig) {
   const plane = { y0: 0, gx: 0, gz: 0 };
   mesh.onBeforeRender = (renderer, scene) => {
     // passes with one material for everything (ink normals, depth prepasses, masks) never see it
-    if (scene.overrideMaterial || mesh.userData.hide) { geo.setDrawRange(0, 0); return; }
+    if (scene.overrideMaterial || mesh.userData.hide || !contactStrength()) { geo.setDrawRange(0, 0); return; }
     geo.setDrawRange(0, Infinity);
     const e = fig.root.matrixWorld.elements;
     const S = Math.hypot(e[0], e[1], e[2]) || 1;
@@ -293,7 +315,7 @@ export function createInstancedContactShadow(scene, max) {
   im.count = 0;
   im.userData.contactShadow = true;
   im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  im.onBeforeRender = (renderer, sc) => geo.setDrawRange(0, sc.overrideMaterial ? 0 : Infinity);
+  im.onBeforeRender = (renderer, sc) => geo.setDrawRange(0, sc.overrideMaterial || !contactStrength() ? 0 : Infinity);
   scene.add(im);
   let n = 0;
   return {
