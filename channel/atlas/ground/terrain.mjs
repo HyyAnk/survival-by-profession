@@ -20,6 +20,7 @@
  */
 import { createNoise2D } from "../vendor/simplex-noise.js";
 
+import { earthworks } from './earthworks.mjs';
 export const TERRAIN_VERSION = 1;
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -179,7 +180,7 @@ export function createTerrain(terr, { seed = 7, W = 160, H = 120, urban = [], er
   // ---------- rivers: a level that only falls downstream ----------
   // the course is smoothed exactly as the street planner smooths it (pipeline/atlas/streets.mjs chaikin × 2), so the water
   // meets the lots and embankment roads it planned
-  const rivers = (terr.rivers || []).map((r) => ({ name: r.name, width: r.width, line: chaikin(r.line, 2) }));
+  const rivers = (terr.rivers || []).map((r) => ({ name: r.name, width: r.width, outlet_m: r.outlet_m, line: chaikin(r.line, 2) }));
   // a river that ends on another river's course is its tributary: do the main river first
   const endsOn = (r) => rivers.find((o) => o !== r && o.line.some((p) => Math.hypot(p[0] - r.line.at(-1)[0], p[1] - r.line.at(-1)[1]) < 0.6));
   const order = [...rivers].sort((a, b) => (endsOn(a) ? 1 : 0) - (endsOn(b) ? 1 : 0));
@@ -193,7 +194,7 @@ export function createTerrain(terr, { seed = 7, W = 160, H = 120, urban = [], er
       for (const [ox, oy] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) bank = Math.min(bank, baseHeight(x + ox, y + oy));
       const want = isSea(x, y) ? 0 : Math.max(0.3, bank - 2.5);
       const step = i ? Math.hypot(x - L[i - 1][0], y - L[i - 1][1]) : 0;
-      lv.push(i ? Math.min(want, lv[i - 1] - 0.15 * step) : want);
+      lv.push(i ? Math.min(want, lv[i - 1] - 0.15 * step) : Math.min(want, r.outlet_m ?? Infinity));
     }
     if (main) {   // the mouth stands at the main river's level there
       const m = riverNear(main, ...L.at(-1));
@@ -219,8 +220,8 @@ export function createTerrain(terr, { seed = 7, W = 160, H = 120, urban = [], er
   // ---------- lakes: a flat sheet with dry banks ----------
   const lakes = (terr.lakes || []).map((l) => {
     const edge = segIndex(edgeSegs(l.poly, W, H), 2);
-    const level = Math.max(0.5, Math.min(...l.poly.map(([x, y]) => baseHeight(x, y))) - 1.5);
-    return { name: l.name, poly: l.poly, level: +level.toFixed(2), edge, box: bboxOf(l.poly, 0.6) };
+    const level = l.pool_m ?? Math.max(0.5, Math.min(...l.poly.map(([x, y]) => baseHeight(x, y))) - 1.5);
+    return { name: l.name, poly: l.poly, pool_m: l.pool_m, level: +level.toFixed(2), edge, box: bboxOf(l.poly, 0.6) };
   });
 
   const STEP = 0.05, cache = new Map();
@@ -240,18 +241,24 @@ export function createTerrain(terr, { seed = 7, W = 160, H = 120, urban = [], er
   const RING = [...Array(8)].map((_, i) => [0.2 * Math.cos((i * Math.PI) / 4), 0.2 * Math.sin((i * Math.PI) / 4)]);
   const urbanNear = (x, y) => isUrban(x, y) || RING.some(([dx, dy]) => isUrban(x + dx, y + dy));
 
+  const grade = terr.earthworks && earthworks(terr.earthworks);
   function heightAt(x, y) {
     let h = baseAt(x, y);
     // the last few metres of detail first (strong on slopes, a whisper on the flat), so the shapes below stay exact
     h += (0.35 + 6 * Math.min(1, Math.max(0, (h - 40) / 400))) * nFine(x * 2.2, y * 2.2);
     if (erodeAt) h += erodeAt(x, y);   // gullies and fans (zero near water and towns: the carving below stays exact)
-    let urb = null, wet = false; const urban = () => (urb ??= urbanNear(x, y));
-    for (const lk of lakes) if (inBox(x, y, lk.box)) {
+    let urb = null, wet = false, rim = -Infinity; const urban = () => (urb ??= urbanNear(x, y));
+    for (const lk of lakes) if ((!grade || !wet) && inBox(x, y, lk.box)) {
       const inside = inPoly(x, y, lk.poly), d = lk.edge(x, y, 0.6).d;
       if (inside) { h = lk.level - 1.5 - 16 * smooth(0, 0.5, d); wet = true; }
-      else h = mix(Math.max(lk.level + 0.6, Math.min(h, lk.level + 2)), Math.max(h, lk.level + 0.6), smooth(0.03, 0.5, d));
+      else {
+        const bank = mix(Math.max(lk.level + 0.6, Math.min(h, lk.level + 2)), Math.max(h, lk.level + 0.6), smooth(0.03, 0.5, d));
+        if (lk.pool_m != null && d < 0.16) rim = lk.level + 0.6 - 9 * smooth(0.10, 0.16, d);
+        h = lk.pool_m == null ? bank : mix(bank, h, smooth(0.15, 0.59, d));
+      }
     }
     for (const r of rivers) {
+      if (r.outlet_m != null && wet) continue;
       const q = riverNear(r, x, y);
       if (!q) continue;
       const hw = r.width / 2, d = q.d;
@@ -263,7 +270,7 @@ export function createTerrain(terr, { seed = 7, W = 160, H = 120, urban = [], er
         h = mix(top, Math.max(h, top), smooth(hw + 0.03, hw + r.valley, d));
       } else {
         const bank = q.level + 1.2 * smooth(hw, hw + 0.025, d);
-        h = mix(bank, Math.max(h, bank), smooth(hw + 0.025, hw + r.valley, d));
+        h = Math.max(rim, mix(bank, Math.max(h, bank), smooth(hw + 0.025, hw + r.valley, d)));
       }
     }
     // the coast, exactly on the atlas polygon (the 50 m lattice alone would smear it): land ≥ 0.5 m at its edge (a quay:
@@ -278,7 +285,7 @@ export function createTerrain(terr, { seed = 7, W = 160, H = 120, urban = [], er
       }
     }
     if (h < 0.4 && !wet && !isSea(x, y)) h = 0.4;   // inland low ground (the marshes) stays dry land
-    return h;
+    return grade && !wet ? grade(x, y, h) : h;
   }
 
   /** The water's edges near (x, y) within r km: [{ kind, level, line: [[x, y]…], quay }] — coast and lake edges as
@@ -348,6 +355,6 @@ export function createTerrain(terr, { seed = 7, W = 160, H = 120, urban = [], er
     version: TERRAIN_VERSION, seed, eroded: !!erosion,
     heightAt, waterAt, classAt, coastDist, isSea, isUrban, urbanNear, shoreLines, QUAY,
     rivers: rivers.map(({ name, width, line, levels }) => ({ name, width, line, levels })),
-    lakes: lakes.map(({ name, poly, level }) => ({ name, poly, level })),
+    lakes: lakes.map(({ name, poly, level, pool_m }) => ({ name, poly, level, ...(pool_m == null ? {} : { pool_m }) })),
   };
 }

@@ -563,7 +563,7 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
     }
   };
   for (const r of roads) {
-    const M = MARK[r.cls] || MARK.local, h = cw(r), iv = free(r);
+    const M = ["old", "lane", "neighbourhood"].includes(r.streetUse) ? MARK.lane : MARK[r.cls] || MARK.local, h = cw(r), iv = free(r);
     if (r.section) {
       sectionMarks(r, centres.get(r), iv, strip);
       const surface = roadY(r);
@@ -597,7 +597,7 @@ export function buildStreets({ layout, colors, landAt, roadY, toon, seed = 7, br
   }
   // parked-car bays: two ticks from the kerb either side of each street_kit car
   for (const pl of layout.place || []) {
-    if (pl.m !== "street_kit" || pl.p?.piece !== "car") continue;
+    if (pl.noParking || pl.m !== "street_kit" || pl.p?.piece !== "car") continue;
     const { n, d } = near(pl.at[0], pl.at[1], 12); if (n < 0) continue;
     const r = segRoad[n], [a, b] = segs[n], L = lengths.get(r);
     const i = r.line.indexOf(a), u = projU(a, b, pl.at);

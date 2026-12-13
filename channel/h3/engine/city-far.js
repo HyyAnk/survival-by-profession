@@ -123,6 +123,7 @@ function obb(P) { // the box of the longest edge's axis round the polygon
  * @param {object} o.palette     the City Kit palette (slots + themes per city)
  * @param {object} [o.horizon]   { near, far } of the ground's horizon rings (their surface is what the lots sit on)
  */
+import { distantKind } from './city-skyline.js';
 export function createFarCity({ data, layout, heightAt, waterAt, toon, palette, horizon = {}, noInk = [], glow = null, lights = true, traffic = true, lodDist = [1200, 4500], tile = 1000 }) {
   const meta = data.meta, I = new Int16Array(data.bytes.buffer, data.bytes.byteOffset, data.bytes.byteLength >> 1);
   const [W, D] = layout.size_m, NEAR = horizon?.near ?? 3000, FAR = horizon?.far ?? 24000;
@@ -172,7 +173,7 @@ export function createFarCity({ data, layout, heightAt, waterAt, toon, palette, 
     const P = []; for (let k = 0; k < n; k++) P.push([I[o + 6 + 2 * k], I[o + 7 + 2 * k]]);
     o += 6 + 2 * n;
     // the layout's own lots are not in the file (far-city-build.mjs); a lot in the 260 m pad sits on the layout's ground lattice
-    if (P.every(([x, z]) => Math.abs(x) < W / 2 && Math.abs(z) < D / 2)) { stats.skipped++; continue; }
+    if (!layout.draft?.spine && P.every(([x, z]) => Math.abs(x) < W / 2 && Math.abs(z) < D / 2)) { stats.skipped++; continue; }
     let cx = 0, cz = 0; for (const p of P) { cx += p[0]; cz += p[1]; } cx /= n; cz /= n;
     const key = `${Math.floor(cx / tile)},${Math.floor(cz / tile)}`;
     if (!tiles.has(key)) { const [i, j] = key.split(",").map(Number); tiles.set(key, { key, x0: i * tile, z0: j * tile, lots: [], levels: [null, null, null], shown: -1, y: [Infinity, -Infinity] }); }
@@ -292,7 +293,7 @@ export function createFarCity({ data, layout, heightAt, waterAt, toon, palette, 
   }
 
   function lotGeometry(G, L, lv, trees) {
-    const r = rng(L.seed + 1), mix = mixFor(L.kind, L.zone), P = L.P;
+    const r = rng(L.seed + 1), mix = mixFor(distantKind(layout,L), L.zone), P = L.P;
     // each building its own wall colour (one paint per block read as a block of one colour); the slots of one pick share an
     // index (a matching set, palette note)
     const wallOf = (slot) => { const v = palette.themes?.[L.city]?.[slot] ?? palette.slots[slot]; return Array.isArray(v) ? v[Math.floor(r() * v.length)] : (v || "#b9b8b2"); };

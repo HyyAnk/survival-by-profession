@@ -105,6 +105,7 @@ for (const name of names) {
   const O = L.frame?.origin_km, B = L.frame?.box_km;
   if (!O || !B) { console.error(`${name}: the layout has no frame`); process.exitCode = 1; continue; }
   const own = new Set((L.lots || []).map((l) => l.id));
+  if (L.draft?.landmark) own.add(L.draft.landmark);
   const kinds = [], cities = [], code = (arr, v) => { let i = arr.indexOf(v); if (i < 0) { arr.push(v); i = arr.length - 1; } return i; };
   const rec = []; let n = 0, skipped = { own: 0, far: 0 };
   for (const lot of LOT) {

@@ -6,6 +6,7 @@
 // joined where they meet (10 m snap, loose ends tied to the nearest road within 60 m). Prints road km, car / bicycle /
 // on-foot time (atlas.json speeds; on foot within a day = 4 km/h with packs) and the named roads it follows, in order.
 // Library: route(from, to) for the script checks (pipeline/lib/atlas-sites.mjs).
+// --mode car|rail|ferry|auto opts into the draft multimodal journey. Without it the existing JSON contract is unchanged.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -114,8 +115,16 @@ export function place(s) {
   if (xy) return { label: t, at: [+xy[1], +xy[2]] };
   const c = a.cities.find((x) => x.id.toLowerCase() === t.toLowerCase() || x.name.toLowerCase() === t.toLowerCase());
   if (c) {
-    const core = a.landmarks.find((l) => l.city === c.id && l.type === 'city_hall') || a.landmarks.find((l) => l.city === c.id);
-    return { label: `${c.name} (centre)`, at: core?.at || c.label_at };
+    let core = a.landmarks.find((l) => l.city === c.id && l.type === 'city_hall');
+    if (!core) {
+      const file = path.join(BUILD_DIR, 'streets', c.id + '.json');
+      if (fs.existsSync(file)) {
+        const hall = JSON.parse(fs.readFileSync(file, 'utf8')).lots.find((l) => l.core === 'city_hall');
+        if (hall) core = { at: centroid(hall.poly) };
+      }
+    }
+    const downtown = c.districts.find((d) => d.zone === 'downtown');
+    return { label: `${c.name} (centre)`, at: core?.at ?? (downtown ? centroid(downtown.poly) : c.label_at) };
   }
   const lm = a.landmarks.find((x) => x.id === t);
   if (lm) return { label: `${lm.name} (${t})`, at: lm.at };
@@ -149,31 +158,33 @@ function dijkstra(a, b, withPath) {
   for (let v = b; prev[v] >= 0; v = prev[v]) if (via[v] && roads[0] !== via[v]) roads.unshift(via[v]);
   const base = (s) => String(s).split(' · ').pop();
   const seen = new Set(); // a road the path leaves and joins again (regional road and city street on one line) is named once
-  const path = [];
+  const path = [], segments = [];
   if (withPath) {
     const { xy } = graph();
     for (let v = b; v >= 0; v = prev[v]) path.push([...xy[v]]);
     path.reverse();
+    for (let v = b; prev[v] >= 0; v = prev[v]) segments.push({ name: via[v], km: dist[v] - dist[prev[v]] });
+    segments.reverse();
   }
-  return { km: dist[b], path, roads: roads.filter((r) => !seen.has(base(r)) && seen.add(base(r))) };
+  return { km: dist[b], path, segments, roads: roads.filter((r) => !seen.has(base(r)) && seen.add(base(r))) };
 }
 
 /** Road route between two places (see place()). Returns { from, to, km, straight_km, car_h, bike_d, foot_h, foot_d, roads, note } or { error }. */
 // Optional path contains only real network vertices, excluding the two off-network approaches.
-export function route(fromId, toId, { withPath = false } = {}) {
+export function route(fromId, toId, { withPath = false, withSegments = false } = {}) {
   const A = place(fromId), B = place(toId);
   if (!A || !B) return { error: `unknown place ${!A ? fromId : toId} (landmark / reserve / lot id, city id or name, or x,y)` };
   const { onNet, xy } = graph();
   const a = onNet(A.at, 3), b = onNet(B.at, 3);
   const straight = Math.hypot(A.at[0] - B.at[0], A.at[1] - B.at[1]);
   let km, roads = [], note = null;
-  const r = a >= 0 && b >= 0 ? dijkstra(a, b, withPath) : null;
+  const r = a >= 0 && b >= 0 ? dijkstra(a, b, withPath || withSegments) : null;
   if (r) {
     km = r.km + Math.hypot(A.at[0] - xy[a][0], A.at[1] - xy[a][1]) + Math.hypot(B.at[0] - xy[b][0], B.at[1] - xy[b][1]);
     roads = r.roads;
   } else { km = straight * 1.4; note = 'no road link found — straight line × 1.4'; }
   const S = loadAtlas().speeds;
-  return { from: A.label, to: B.label, km, straight_km: straight, car_h: km / S.car_kmh, bike_d: km / S.bike_km_day, foot_h: km / FOOT_KMH, foot_d: km / S.foot_km_day, roads, note, ...(withPath ? { path: r?.path ?? [] } : {}) };
+  return { from: A.label, to: B.label, km, straight_km: straight, car_h: km / S.car_kmh, bike_d: km / S.bike_km_day, foot_h: km / FOOT_KMH, foot_d: km / S.foot_km_day, roads, note, ...(withPath ? { path: r?.path ?? [] } : {}), ...(withSegments ? { segments: r?.segments ?? [] } : {}) };
 }
 
 export function describe(r) {
@@ -189,14 +200,21 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv.splice(i, 2)[1] : null; };
   const json = argv.includes('--json'); if (json) argv.splice(argv.indexOf('--json'), 1);
   const via = opt('--via');
-  if (argv.length < 2) { console.error('usage: node pipeline/atlas/atlas-route.mjs <from> <to> [--via <id>] [--json]'); process.exit(1); }
-  const stops = via ? [argv[0], via, argv[1]] : argv.slice(0, 2);
-  const legs = stops.slice(1).map((s, i) => route(stops[i], s));
-  if (json) { console.log(JSON.stringify(legs, null, 1)); process.exit(legs.some((l) => l.error) ? 1 : 0); }
-  for (const l of legs) {
-    console.log(describe(l));
-    if (l.roads?.length) console.log(`  via ${l.roads.filter(Boolean).slice(0, 14).join(' → ')}${l.roads.length > 14 ? ' → …' : ''}`);
+  const mode = opt('--mode');
+  if (mode) {
+    import('./w25/journey.mjs').then(({ runJourney }) => {
+      process.exitCode = runJourney(argv, { mode, via, json });
+    });
+  } else {
+    if (argv.length < 2) { console.error('usage: node pipeline/atlas/atlas-route.mjs <from> <to> [--via <id>] [--mode car|rail|ferry|auto] [--json]'); process.exit(1); }
+    const stops = via ? [argv[0], via, argv[1]] : argv.slice(0, 2);
+    const legs = stops.slice(1).map((s, i) => route(stops[i], s));
+    if (json) { console.log(JSON.stringify(legs, null, 1)); process.exit(legs.some((l) => l.error) ? 1 : 0); }
+    for (const l of legs) {
+      console.log(describe(l));
+      if (l.roads?.length) console.log(`  via ${l.roads.filter(Boolean).slice(0, 14).join(' → ')}${l.roads.length > 14 ? ' → …' : ''}`);
+    }
+    if (legs.length > 1 && !legs.some((l) => l.error)) console.log(`total ${fmt(legs.reduce((s, l) => s + l.km, 0), 1)} km`);
+    process.exit(legs.some((l) => l.error) ? 1 : 0);
   }
-  if (legs.length > 1 && !legs.some((l) => l.error)) console.log(`total ${fmt(legs.reduce((s, l) => s + l.km, 0), 1)} km`);
-  process.exit(legs.some((l) => l.error) ? 1 : 0);
 }

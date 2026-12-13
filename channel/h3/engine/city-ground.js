@@ -297,7 +297,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
       const w = waterAt(x, z);
       wetL.push(w && y - OFF.base < w.level - 0.05 ? w.level : NaN);
       // inside the layout: paving; in the margin: what the land is (more city, sand, grass) so it meets the horizon ring
-      const inBox = Math.abs(x) <= W / 2 && Math.abs(z) <= D / 2, cl = T ? T.classAt(...km(x, z), y) : "urban";
+      const inBox = !layout.countryside && Math.abs(x) <= W / 2 && Math.abs(z) <= D / 2, cl = T ? T.classAt(...km(x, z), y) : "urban";
       c.set(w && y - OFF.base < w.level - 0.05 ? colors.bed : cl === "beach" ? FAR_CLASS.beach : inBox || cl === "urban" ? colors.base : FAR_CLASS[cl] || colors.base);
       col.push(c.r, c.g, c.b);
     }
@@ -319,6 +319,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
     }
     group.add(gridMesh(pos, col, idx, toon("#ffffff", true), "ground:base"));
   }
+  for (const { line, width, color, lift } of layout.landStrips || []) ribbon(line, width / 2, lift, color, heightAt);
   for (const lot of layout.lots) fillPoly(lot.poly, OFF.lot, colors.lot(lot.ground), heightAt, true);
   // streets (W6 pass 3, city-streets.js): carriageway + kerbed pavements (KERB over the road), rounded junction corners,
   // markings, crossings, surface texture — instead of the pass-1 ribbons
@@ -651,7 +652,7 @@ export function createGround({ layout, colors, toon, toonGrad = null, stage = nu
     }
     const lakeMat = rmatW({ deepAt: 6 });
     for (const lk of T.lakes) {
-      const P = offsetPoly(lk.poly.map(([x, y]) => [(x - O[0]) * 1000, (y - O[1]) * 1000]), 40);
+      const P = offsetPoly(lk.poly.map(([x, y]) => [(x - O[0]) * 1000, (y - O[1]) * 1000]), layout.countryside && lk.pool_m != null ? 2 : 40);
       if (!P.some(([x, z]) => Math.abs(x) < reach + 10000 && Math.abs(z) < reach + 10000)) continue;
       const flat = []; for (const [x, z] of P) flat.push(x, z);
       const tri = earcut(flat), out = [];
