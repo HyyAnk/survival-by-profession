@@ -4,7 +4,7 @@ import { useRigAssets } from "./joint-fixture.mjs";
 import { createFigure3 } from "../../channel/h3/engine/rig3.js";
 import { bindShotContact, shotCues } from "../../channel/h3/engine/shot-contact.js";
 import { Scene, Vector3 } from "../../channel/h3/vendor/three.module.js";
-import { createImpactMarks } from "../../channel/h3/engine/impact-marks.js";
+import { createImpactMarks, scuffGeometry } from "../../channel/h3/engine/impact-marks.js";
 import { createFxSystem } from "../../channel/h3/engine/fx.js";
 
 const shot = { t: 1, actor: "a", muzzle: [0, 1.4, 4], target: [0, 1, 0] };
@@ -25,6 +25,19 @@ test("legacy XYZ stages bind only a unique contact, without mutating source data
 
 useRigAssets(["hand", "fist", "claw", "shirtlong", "tee", "claw_reach"]);
 
+test("ten stable scuff silhouettes have a recessed centre and transparent edges", () => {
+  const forms = new Set();
+  for (let i = 0; i < 10; i++) {
+    const { position, color, normal } = scuffGeometry("cloth", i).attributes;
+    forms.add(position.array.join(","));
+    assert.ok(position.getZ(0) < position.getZ(30));
+    assert.equal(color.getW(color.count-1), 0);
+    assert.ok(normal.getZ(0) > .9);
+    assert.deepEqual(position.array, scuffGeometry("cloth", i).attributes.position.array);
+  }
+  assert.equal(forms.size, 10);
+});
+
 test("scuffs accumulate, follow deformed cloth, hide with it and rewind", () => {
   const fig = createFigure3({ zombie: true, shirt: "#675845" }, { cinematic: true });
   const events = shotCues({ shots: [1, 2].map(t => ({ ...shot, t, zone: "torso", on: "z" })) });
@@ -40,6 +53,10 @@ test("scuffs accumulate, follow deformed cloth, hide with it and rewind", () => 
   fig.root.rotation.z = 1.3;
   apply(2.5);
   assert.ok(marks.every(m => m.visible));
+  assert.ok(marks[0].renderOrder < marks[1].renderOrder);
+  assert.ok(marks[0].material.isMeshLambertMaterial);
+  assert.notEqual(marks[0].material.color.getHex(), 0xffffff);
+  assert.equal(marks[0].material.depthWrite, false);
   const p = new Vector3();
   for (const [i,w] of [[face.a, weights.x], [face.b, weights.y], [face.c, weights.z]]) {
     p.addScaledVector(mesh.getVertexPosition(i, new Vector3()), w);

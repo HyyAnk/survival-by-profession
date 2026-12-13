@@ -24,7 +24,7 @@ import {
 } from "./motion.js";
 import { vehicleAt, vehicleHalfLength, vehicleHalfReach, vehiclePoint, TWO_WHEEL, IS_WATERCRAFT, attachWatercraftEnv, attachVehicleShoves, attachVehicleHydraulics, attachVehicleFx, addVehicleBumps, resetVehicleBumps } from "./motion-vehicle.js";
 import { shotPlan, gunOf } from "./ballistics.js";
-import { zombieImpact } from "./zombie-impact.js";
+import { prepareImpacts, zombieImpact } from "./zombie-impact.js";
 import { crushList } from "./fx-collapse.js";
 import { blastZones } from "./blast-types.js";
 import { paceSpeed, withPaceClips } from "./pace.js";
@@ -217,7 +217,8 @@ function compileTrackCore(spec, opts) {
 
   const track = {
     spec, dims: D, duration, ws, segs, layers, adds, actions, supports: segs.some(s => s.support),
-    hits: spec.hits || [], aim: chainAim(spec.aim || []), look: spec.look || [], reach: (spec.reach || []).map(checkReachPath), bite: spec.bite || [],
+    hits: opts.zombie ? prepareImpacts(spec.hits || [], segs) : spec.hits || [],
+    aim: chainAim(spec.aim || []), look: spec.look || [], reach: (spec.reach || []).map(checkReachPath), bite: spec.bite || [],
     id: opts.id ?? null, actorJoints: opts.actorJoints || null,
     shots: (opts.shots || []).slice().sort((a, b) => a - b),
     weapon: opts.weapon ? WEAPONS[opts.weapon] : null, weaponName: opts.weapon || null,
