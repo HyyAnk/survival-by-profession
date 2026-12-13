@@ -75,10 +75,14 @@ function material(hex, { sink, ...options }, surface) {
   return m;
 }
 
-export function classicMaterial(hex, options = {}) {
-  return material(hex, options, null);
+export function classicMaterial(hex, options = {}, kind = "cloth") {
+  const m = material(hex, options, null);
+  m.userData.rigSurface = kind;
+  return m;
 }
 
 export function cinematicMaterial(hex, options = {}, kind = "cloth") {
-  return material(hex, options, surfaces[kind]);
+  const m = material(hex, options, surfaces[kind]);
+  m.userData.rigSurface = kind;
+  return m;
 }

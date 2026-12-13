@@ -11,6 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT } from "../../lib/common.mjs";
+import { reserveHand } from "./loot-hands.mjs";
 import { VERBS, NEGATED } from "./lexicon.mjs";
 import { isWorn, wornState } from "../../../channel/h3/engine/restraint-state.js";
 import { scheduleReaction, zombieCue } from "./zombie-restraints.mjs";
@@ -30,6 +31,8 @@ const NEGATED_SURVIVAL = /\b(don't|doesn't|do not|does not|never|won't|can't|can
 /** Clip specs for all 69 Wave 7 survival moves (rows 50–58). */
 export const SURVIVAL_CLIP_META = {
   // Row 50 — search furniture
+  take_drawer: { row: 50, mode: "full", dur: 1.65, stand: true, hands: ["R"], furniture: ["filing_cabinet","desk"], standDist: .46, mayTake:true },
+  take_braced: { row: 50, mode: "full", dur: 1.65, stand: true, hands: ["R"], furniture: ["wardrobe","metal_locker","fridge"], standDist: .4, mayTake:true },
   open_drawer_low:  { row: 50, mode: "full", dur: 1.85, loop: false, stand: true, hands: ["R"], furniture: ["filing_cabinet", "desk"], joint: "drawer_1", standDist: 0.45 },
   open_drawer_mid:  { row: 50, mode: "full", dur: 1.50, loop: false, stand: true, hands: ["R"], furniture: ["desk", "filing_cabinet"], joint: "drawer_1", standDist: 0.45 },
   open_drawer_high: { row: 50, mode: "full", dur: 1.45, loop: false, stand: true, hands: ["R"], furniture: ["filing_cabinet", "desk"], joint: "drawer_1", standDist: 0.47 },
@@ -364,12 +367,14 @@ export function compileSurvival({
     return `${base}${idx}`;
   };
 
-  const findOrUpgradeItem = ({ ids, variants = null, holderId = null, preferPlace = null }) => {
+  const findOrUpgradeItem = ({ ids, variants = null, holderId = null, preferPlace = null, exactSource = false }) => {
     // 1) Already Wave 7 in scene.items
     for (const it of scene.items) {
       if (!it?.kit) continue;
       if (!ids.includes(it.kit.id)) continue;
       if (isWorn(itemState.get(it.id))) continue;
+      if (exactSource && itemState.get(it.id)?.place !== preferPlace.id) continue;
+      if (holderId && it.kit.id === "bag" && it.at?.actor && it.at.actor !== holderId) continue;
       if (variants && !variants.includes(it.params?.variant ?? it.kit.params?.variant ?? it.kit.variant ?? KIT_DEFAULT_VARIANTS[it.kit.id])) continue;
       return it;
     }
@@ -386,6 +391,10 @@ export function compileSurvival({
       else if (att0?.mode === "stow" && att0.actor) atSpec = { actor: att0.actor, mount: att0.mount || "belt_l" };
       else if (att0?.mode === "prefab" && att0.parent) atSpec = { place: att0.parent, slot: att0.anchor === "top" ? "top" : 0 };
       else if (att0?.mode === "world" && Array.isArray(att0.pos)) atSpec = { world: [att0.pos[0], att0.pos[1], att0.pos[2], att0.yaw ?? 0] };
+      if (exactSource) {
+        if (att0?.actor) continue;
+        atSpec = { place:preferPlace.id, slot:preferPlace.slot };
+      }
       const w7 = {
         id: ensureW7Id(v || it.id),
         kit: { id: it.id, ...(v ? { variant: v } : {}), ...(it.params ? { params: it.params } : {}) },
@@ -396,7 +405,7 @@ export function compileSurvival({
     }
     // 3) Actor loadout (`p.hands`: R, L, stowed, holster)
     const searchOrder = holderId ? [people.find((p) => p.id === holderId), ...people.filter((p) => p.id !== holderId)] : people;
-    for (const p of searchOrder.filter(Boolean)) {
+    for (const p of exactSource ? [] : searchOrder.filter(Boolean)) {
       if (p.zombie) continue;
       const h = p.hands || {};
       for (const side of ["R", "L"]) {
@@ -436,6 +445,7 @@ export function compileSurvival({
       if (!ids.includes(pr?.id)) continue;
       const v = pr.variant || KIT_DEFAULT_VARIANTS[pr.id] || null;
       if (variants && v && !variants.includes(v)) continue;
+      if (exactSource && scene.items.some(it => it.kit?.id === pr.id && it.at?.place === preferPlace.id)) continue;
       const atSpec = preferPlace
         ? { place: preferPlace.id, slot: preferPlace.slot ?? 0 }
         : { world: [r3((getPosAt(holderId || "you", 0)[0] || 0) + 0.4), 0, r3((getPosAt(holderId || "you", 0)[1] || 0) + 0.3), 0] };
@@ -458,7 +468,7 @@ export function compileSurvival({
       const w7 = {
         id: ensureW7Id(v || k.item),
         kit: { id: k.item, ...(v ? { variant: v } : {}), ...(k.params ? { params: k.params } : {}) },
-        at: { world: [r3(pos[0]), r3(pos[1] ?? 0), r3(pos[2]), r3(k.rotY ?? 0)] },
+        at: exactSource ? {place:preferPlace.id,slot:preferPlace.slot} : { world: [r3(pos[0]), r3(pos[1] ?? 0), r3(pos[2]), r3(k.rotY ?? 0)] },
       };
       scene.items.push(w7);
       return w7;
@@ -474,6 +484,7 @@ export function compileSurvival({
     if (atSpec.wrists || atSpec.restraint) itemState.set(it.id, wornState(atSpec, 0));
     else if (atSpec.actor && atSpec.hand) itemState.set(it.id, { mode: "hand", actor: atSpec.actor, hand: atSpec.hand });
     else if (atSpec.actor && atSpec.mount) itemState.set(it.id, { mode: "stow", actor: atSpec.actor, mount: atSpec.mount });
+    else if (atSpec.item) itemState.set(it.id,{mode:"in_bag",bag:atSpec.item});
     else if (atSpec.place != null) itemState.set(it.id, { mode: "place", place: atSpec.place, slot: atSpec.slot ?? 0 });
     else if (atSpec.world) itemState.set(it.id, { mode: "world", world: atSpec.world });
     else itemState.set(it.id, { mode: "hidden" });
@@ -492,14 +503,17 @@ export function compileSurvival({
     seedItemState(w7Item);
     const st = itemState.get(w7Item.id);
     if (st?.mode === "hand" && st.actor === actorId && st.hand === hand) return;
+    const timing = typeof tEv === "number" ? { t: r3(tEv) } : tEv;
     if (st?.mode === "stow" && st.actor === actorId) {
-      pushActorItemEv(actorId, { t: r3(tEv), act: "draw", item: w7Item.id, hand, from: { mount: st.mount } });
+      pushActorItemEv(actorId, { ...timing, act: "draw", item: w7Item.id, hand, from: { mount: st.mount } });
+    } else if (st?.mode === "in_bag") {
+      pushActorItemEv(actorId, { ...timing, act:"draw", item:w7Item.id, hand, from:{item:st.bag} });
     } else if (st?.mode === "place") {
-      pushActorItemEv(actorId, { t: r3(tEv), act: "take", item: w7Item.id, hand, from: { place: st.place, slot: st.slot ?? 0 } });
+      pushActorItemEv(actorId, { ...timing, act: "take", item: w7Item.id, hand, from: { ...w7Item.at, place: st.place, slot: st.slot ?? 0 } });
     } else if (st?.mode === "world") {
-      pushActorItemEv(actorId, { t: r3(tEv), act: "take", item: w7Item.id, hand, from: { world: st.world } });
+      pushActorItemEv(actorId, { ...timing, act: "take", item: w7Item.id, hand, from: { world: st.world } });
     } else {
-      pushActorItemEv(actorId, { t: r3(tEv), act: "take", item: w7Item.id, hand, from: w7Item.at || { world: [0, 0, 0, 0] } });
+      pushActorItemEv(actorId, { ...timing, act: "take", item: w7Item.id, hand, from: w7Item.at || { world: [0, 0, 0, 0] } });
     }
     itemState.set(w7Item.id, { mode: "hand", actor: actorId, hand });
   };
@@ -737,8 +751,8 @@ export function compileSurvival({
   };
 
   let count = 0;
-  let lastBagItem = null;
-  let lastTakenItem = null;
+  const lastBag = new Map();
+  const lastTaken = new Map();
   const zombies = people.filter(p => p.zombie);
   const stats = { placedBefore: scene.placedItems.length, itemsBefore: scene.items.length, keysBefore: scene.itemKeys.length, fxBefore: scene.fx.length, boards: 0, tipped: 0 };
   const restraints = createRestraintPlan(scene, itemState, pushActorItemEv, ensureW7Id, zombies);
@@ -947,17 +961,26 @@ export function compileSurvival({
       }
     }
     if (meta.needBag) {
-      bagItem = findOrUpgradeItem({ ids: ["bag"], holderId: subj.id }) || lastBagItem;
+      bagItem = findOrUpgradeItem({ ids: ["bag"], holderId: subj.id }) || lastBag.get(subj.id);
       if (!bagItem) {
         reportGap("item", `"${text.slice(0, 60)}" — missing bag/backpack in place/loadout for ${clipName}`, l);
         continue;
       }
-      lastBagItem = bagItem;
+      lastBag.set(subj.id,bagItem);
+      seedItemState(bagItem);
     }
     if (meta.mayTake && targetFix) {
-      const wantTake = /\b(grabs?|takes?|pulls?|finds?|picks?|can|tin|bottle|jar|box)\b/i.test(text);
+      const wantTake = clipName.startsWith("take_") || /\b(grabs?|takes?|pulls?|finds?|picks?|can|tin|bottle|jar|box)\b/i.test(text);
       if (wantTake) {
-        secondaryItem = findOrUpgradeItem({ ids: ["food_can", "bottle", "first_aid"], holderId: subj.id, preferPlace: { id: targetFix.id, slot: 3 } });
+        const ids = /\bbottle\b/i.test(text) ? ["bottle"] : /\b(?:tin|can)\b/i.test(text) ? ["food_can"]
+          : /\b(?:bandage|medical|first aid)\b/i.test(text) ? ["first_aid"] : ["food_can","bottle","first_aid"];
+        const slot = clipName === "take_drawer" ? "drawer_1" : clipName === "take_braced" ? 1 : 3;
+        secondaryItem = scene.items.find(it => ids.includes(it.kit?.id) && itemState.get(it.id)?.place === targetFix.id)
+          ?? findOrUpgradeItem({ ids, holderId: subj.id, preferPlace: {id:targetFix.id,slot}, exactSource:true });
+        if (!secondaryItem || secondaryItem.at?.place !== targetFix.id || (itemState.has(secondaryItem.id) && itemState.get(secondaryItem.id).mode !== "place")) {
+          reportGap("item", "No matching item in " + targetFix.id, l);
+          continue;
+        }
       }
     }
 
@@ -980,6 +1003,8 @@ export function compileSurvival({
     // 4) Suspend conflicting carried-weapon stance layers on needed hands
     if (meta.hands?.length) {
       suspendConflictingHands(subj.id, meta.hands, tStart, tEnd);
+      if ((meta.row === 50 || meta.row === 51) && meta.hands.includes("R"))
+        reserveHand(scene.items, subj.id, "R", tStart, secondaryItem ? Infinity : tEnd);
     }
 
     // 5) Schedule clip on `segs`, `upper`, or `add`
@@ -1070,14 +1095,15 @@ export function compileSurvival({
       }
     }
 
-    if (clipName === "search_shelf" && secondaryItem) {
-      ensureHeldByActor(subj.id, secondaryItem, "R", "clip");
-      lastTakenItem = secondaryItem;
+    if (meta.mayTake && secondaryItem) {
+      ensureHeldByActor(subj.id, secondaryItem, "R", { t: "clip", clip: clipName, clipStart: tStart, contact: true });
+      lastTaken.set(subj.id, secondaryItem);
     } else if (clipName === "stuff_bag" && bagItem) {
-      const toStow = mainItem || lastTakenItem || findOrUpgradeItem({ ids: ["food_can", "bottle", "first_aid", "ammo_kit"], holderId: subj.id });
+      const toStow = mainItem || lastTaken.get(subj.id) || findOrUpgradeItem({ ids: ["food_can", "bottle", "first_aid", "ammo_kit"], holderId: subj.id });
       if (toStow) {
         ensureHeldByActor(subj.id, toStow, "R", Math.max(0, tStart - 0.05));
-        pushActorItemEv(subj.id, { t: "clip", act: "stow", item: toStow.id, hand: "R", to: { item: bagItem.id } });
+        pushActorItemEv(subj.id, { t: "clip", clip: clipName, clipStart: tStart, contact: true, act: "stow", item: toStow.id, hand: "R", to: { item: bagItem.id } });
+        lastTaken.delete(subj.id);
         itemState.set(toStow.id, { mode: "in_bag", bag: bagItem.id });
       }
     } else if (clipName === "rummage_bag" && bagItem) {
@@ -1091,10 +1117,10 @@ export function compileSurvival({
       }
     } else if (clipName === "bag_on" && bagItem) {
       ensureHeldByActor(subj.id, bagItem, "R", Math.max(0, tStart - 0.05));
-      pushActorItemEv(subj.id, { t: "clip", act: "stow", item: bagItem.id, hand: "R", to: { mount: "back" } });
+      pushActorItemEv(subj.id, { t: "clip", clip: clipName, clipStart: tStart, act: "stow", item: bagItem.id, hand: "R", to: { mount: "back" } });
       itemState.set(bagItem.id, { mode: "stow", actor: subj.id, mount: "back" });
     } else if (clipName === "bag_off" && bagItem) {
-      pushActorItemEv(subj.id, { t: "clip", act: "draw", item: bagItem.id, hand: "R", from: { mount: "back" } });
+      pushActorItemEv(subj.id, { t: "clip", clip: clipName, clipStart: tStart, act: "draw", item: bagItem.id, hand: "R", from: { mount: "back" } });
       itemState.set(bagItem.id, { mode: "hand", actor: subj.id, hand: "R" });
     } else if (clipName === "hold_board" && mainItem && targetOpening) {
       ensureHeldByActor(subj.id, mainItem, "R", Math.max(0, tStart - 0.05));
@@ -1240,8 +1266,9 @@ export function compileSurvival({
       restraints.passive(subj.id, clipName, text, tStart, spot, dur);
     } else if (mainItem && !mainItem._nativeWeapon) {
       const useHand = meta.hands[0] || "R";
+      const before = itemState.get(mainItem.id);
       ensureHeldByActor(subj.id, mainItem, useHand, tStart);
-      releaseItemToRest(subj.id, mainItem, useHand, tEnd);
+      if (before?.mode !== "in_bag") releaseItemToRest(subj.id, mainItem, useHand, tEnd);
     }
 
     count++;

@@ -1,5 +1,6 @@
 import { prepareVenue, venueWorld } from "./venue-actions.js";
 import { venueRuntime } from "./venue-runtime.js";
+import { movingChairs } from "./desk-contact.js";
 import * as THREE from "../vendor/three.module.js";
 import { loadTextureMap, makeToonGradient, makeScorchShieldTexture } from "./materials.js";
 import { createH3Renderer, createOutlineComposer } from "./renderer.js";
@@ -29,6 +30,8 @@ import { createPrefabContext, buildWorldPrefabs } from "./prefabs.js";
 import { createCutter, shotFov } from "./cutaway.js";
 import { isKitShot, resolveKitCamera, cameraSamples, tableAt, cityBlocker, avoidCity, treesInView } from "./camera-kit.js";
 import { createFxSystem } from "./fx.js";
+import { shotCues, bindSetContact, bindShotContact } from "./shot-contact.js";
+import { createImpactMarks } from "./impact-marks.js";
 import { createFxScene } from "./fx-scene.js";
 import { createLookController, warpStageTime } from "./looks.js";
 import {
@@ -67,6 +70,8 @@ import { createShocks } from "./shock.js";
 import { createHeadSmash } from "./headsmash.js";
 import { createCuts } from "./cut.js";
 import { createDrowns } from "./drown.js";
+import { createParachutes } from "./parachute.js";
+import { createSwimFx } from "./swim-fx.js";
 import { createMachines } from "./machine.js";
 import { createFreezes } from "./freeze.js";
 import { createVehicle, applyVehicle, IS_WATERCRAFT, IS_RAIL, attachWatercraftEnv, aircraftDownwashAt } from "./motion-vehicle.js";
@@ -488,6 +493,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     if (mode !== "follow" && mode !== "under") return null;
     return (x, z) => groundYAt(mode, x, z);
   });
+  const applyChairs = movingChairs(motionTracks,prefabsById,colliders);
   for (const tr of motionTracks.values()) {
     tr.unholsterAt = firstEvent(tr, "unholster");
     const actor = sceneSpec.actors[tr.id];
@@ -547,6 +553,8 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   const cuts = createCuts(scene, figures, motionTracks, excludeFromOutline);
   // drowning (drown.js -> track.drowns): the splashes, rings on the water and bubbles
   const drowns = createDrowns(scene, motionTracks, excludeFromOutline);
+  const parachutes = createParachutes(scene, motionTracks, figures);
+  const swimFx = createSwimFx(scene, motionTracks, figures, excludeFromOutline, new Map(castEntries));
   // machines that catch people (machine.js: sceneSpec.machines, jammed by track.caught)
   const machines = createMachines(scene, sceneSpec, motionTracks, toonGrad, excludeFromOutline);
   // frozen (freeze.js -> track.freeze): the frost, the topple, the shatter (its clock: frozenT, below)
@@ -591,13 +599,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   const heroFig = world.hero ? figures.get(world.hero.actor || "you") : null;
   const heroFx = heroFig ? createHeroHighlight(renderer, scene, camera, heroFig, world.hero, excludeFromOutline) : null;
 
-  const shotEvents = (sceneSpec.shots || []).map((s) => ({
-    t: s.t,
-    actor: s.actor || "you",
-    target: new THREE.Vector3(...s.target),
-    muzzle: s.muzzle ? new THREE.Vector3(...s.muzzle) : null,
-    ejectRight: s.ejectRight || [0.75, 0, 0.55],
-  }));
+  const shotEvents = shotCues(sceneSpec);
 
   const boomInst = world.fx?.boomSource ? prefabsById.get(world.fx.boomSource) : null;
   const boomSpot = world.fx?.boomSpot ? new THREE.Vector3(...world.fx.boomSpot) : null;
@@ -945,6 +947,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   }
 
   function evaluateAllActors(t) {
+    applyChairs(t);
     const actorSpecs = sceneSpec.actors || {};
     for (const life of lives.values()) life.reset();
     // restore each grounded figure's own height (a pass below that does not set the position leaves it as it was)
@@ -1181,6 +1184,19 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     }
   }
 
+  for (const ev of shotEvents) {
+    if (!ev.muzzle) continue;
+    for (const inst of prefabInstances) inst.update?.(ev.impactT);
+    if (!ev.on) {
+      bindSetContact(ev, prefabInstances, world.prefabs || []);
+      continue;
+    }
+    if (!figures.has(ev.on)) continue;
+    evaluateAllActors(ev.impactT);
+    bindShotContact(ev, figures.get(ev.on));
+  }
+  const applyImpactMarks = createImpactMarks(scene, shotEvents, excludeFromOutline);
+
   // camera kit (camera-kit.js, opt-in per camera shot: `frame`): set-ups by name, built from where the bodies ARE.
   // Bake every actor's feet and head over the whole scene once (10 Hz), so the camera can lock to where a body stood
   // at the cut and follow it smoothly, at any seek time. No shot with a `frame` = no bake, nothing changes.
@@ -1358,6 +1374,8 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     severs?.apply(t);
     cuts?.apply(t);
     drowns?.apply(t);
+    parachutes(t);
+    swimFx?.(t);
     machines?.apply(t);
     freezes?.apply(t);
     squash?.apply(t);
@@ -1380,6 +1398,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     const shedFig = world.fx?.shedActorId ? figures.get(world.fx.shedActorId) : null;
     const shedActorPos = shedFig ? shedFig.root.position : null;
 
+    applyImpactMarks(t);
     fx.update(t, {
       shotEvents,
       activeMuzzle,

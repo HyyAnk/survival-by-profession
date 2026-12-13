@@ -100,6 +100,10 @@ H2 builds vehicles fully (`pipeline/h2/guide/vehicles.md` motion 24 3-D vehicles
 
 ## Wave 7 — survival life kit (2026-12-11)
 
+**Looting and inventory extension (2026-12-13)** — [authoring and verification](../../docs/h3-looting.md).
+59 additional clips cover furniture, pickup, pack handling, six pocket locations and reactions.
+Run `node pipeline/h3/loot-demo.mjs` to generate the eight-shot supply room review stage.
+
 | # | Move | Scope | Clips / Kit | Status |
 |---|---|---|---|---|
 | 50 | search furniture | drawers (low/mid/high), shut / hip-shut, rummage, cabinet, fridge, locker, shelf scan, check under bed/desk | `open_drawer_low`, `open_drawer_mid`, `open_drawer_high`, `shut_drawer`, `shut_drawer_hip`, `rummage_drawer`, `open_cabinet`, `open_fridge`, `open_locker`, `search_shelf`, `check_under` (`clips/survival-search.js`) | **have** (2026-12-11, Wave 7; real model handle heights + `itemKeys.by` drawer/door sync; `check_under` / `search_body` verified) |
@@ -280,3 +284,26 @@ H2 builds vehicles fully (`pipeline/h2/guide/vehicles.md` motion 24 3-D vehicles
   in `docs/h3-architecture.md` "Aircraft / Helicopter Engine".
 - 2026-12-10, In-Vehicle & Vehicle-Tracking Camera Rig + Transport Engine completion: `engine/vehicle-cam.js` (`windscreen`, `backseat`, `dash`, `driver_pov`, `cockpit`, `cabin`, `helm`, `aisle`, `chase`, `hood`, `side`, `fender`, `wheel`, `quarter`, `orbit`, `overhead` with `horizon` leveling & `damping`), `vehicle-glass.js` upper canopy filter for helicopters, `vehicle-geo.js` bus/boat door matching (`door_front/mid/rear`, `wheelhouse_door`), `motion-vehicle.js` unified `createVehicleLights`/`applyVehicleLights` (`wrecked`/`burnt`/`blackout` cutoff + beacon) + `glass_clear` `noInk` outline pass-through, `camera-kit.js`/`director.js` (`near=0.04`, `up`, `glassOpacity`), `validate.mjs`/`cam-gate.mjs`/`fx-foley.mjs` (vehicle door/engine cues). Stage `episodes/_h3_vehicle_cam_test/` (`motion-vehicle-cam.mjs --probe`): probe + validate (0 warnings) + motion-check (0 pops) + fx-seek-check (0.000/255) + snapshots + all 11 Wave 6/transport regression probes clean. Notes in `docs/transport-vehicles-engine.md` §5.
 - 2026-12-11, wave 6f heavy vehicles + roof hatch / roof climb / truck cargo decks (rows 38 & 40 completed): `vehicle-geo.js` adds `geo.hatches` (`hatch`), `geo.roof` (walkable deck + rear step), and `geo.cargo` (unified `pickup` `bed` + large `truck` `cargo` decks: `box`, `flatbed`, `tow`, `army`, `bucket`, `semi`). `motion-vehicle.js` wires `attachVehicleShoves` collision blade/plow dip, `tank_fire`/`apc_fire`/`turret_fire` turret+gun tracking (with smooth rest lead-in), `excavator` 3-joint IK (`slew`+`boom`+`bucket`) & `boom` target tracking, `scroll` tracks (`track_l`/`track_r`), `hatch_*` (`hatch_top`/`hatch_ring` stay on `H.parent`, never flipping with open `hatch` lid), `roof_*`, `cargo_*`, and `cab_*` open-cab points; `motion-track.js` runs `attachVehicleFx` after `attachVehicleShoves`. `clips/vehicles.js`, `motion-board.js`, and `motion-board-moving.js` add `hatch_in`/`_out`, `hatch_drop_in`/`_climb_out`, `roof_climb`/`_out` (`roof_stand`, `roof_crouch`), `truck_climb`/`_out` (`rear_door`/`ramp`/`tarp`), `cab_open_in`/`_out`, and moving truck bed jumps/hauls; `lexicon.mjs`, `compile/vehicles.mjs`, and `fx-foley.mjs` updated. Stage `episodes/_h3_wave6f_heavy/` (`node pipeline/h3/motion-wave6f-heavy.mjs --probe`): all 12 heavy vehicle checks `[OK]`, all 5 actor reach/floor/pop checks clean (`<= 3.5 cm`), `validate.mjs` PASS, `motion-check.mjs` 0.00 mm planted drift, all existing Wave 6/transport regression probes clean. Notes in `docs/h3-architecture.md`.
+
+
+## Wave 8 — Bơi, lái xe và nhảy dù
+
+| # | Nhóm | Chuyển động | Dùng trong | Trạng thái |
+|---|---|---|---|---|
+| 59 | Bơi trên mặt nước và lặn | 12 | Wave 8 | **have** `swim_crawl` `swim_back` `swim_breast` `swim_fly` `swim_side` `swim_hurt` `swim_tired` `swim_pack` `swim_tow` `swim_float` `swim_deep` `swim_glide` |
+| 60 | Đạp nước và chuyển tư thế | 9 | Wave 8 | **have** `swim_tread` `swim_scan` `swim_panic` `swim_rest` `swim_dive` `swim_surface` `swim_push` `swim_stop` `swim_entry` |
+| 61 | Lái ô tô | 15 | Wave 8 | **have** `drive_mirror_l` `drive_mirror_r` `drive_mirror_center` `drive_dials` `drive_blind_l` `drive_blind_r` `drive_shift` `drive_panel` `drive_window` `drive_regrip_l` `drive_regrip_r` `drive_brace` `drive_accel` `drive_swerve_l` `drive_swerve_r` |
+| 62 | Hành khách và xe máy | 11 | Wave 8 | **have** `ride_bump` `ride_lurch` `ride_turn_back` `ride_handle` `ride_belt` `ride_dash` `bike_check_l` `bike_check_r` `bike_balance_l` `bike_balance_r` `bike_absorb` |
+| 63 | Rơi tự do và nhảy dù | 15 | Wave 8 | **have** `chute_exit` `chute_fall` `chute_bank_l` `chute_bank_r` `chute_unstable` `chute_open` `chute_hang` `chute_turn_l` `chute_turn_r` `chute_snag` `chute_flare` `chute_land` `chute_hard_land` `chute_water_land` `chute_release` |
+| 64 | Quan sát, ra hiệu và phản ứng | 15 | Wave 8 | **have** `scan_sky` `scan_below` `scan_horizon` `water_breath` `shade_eyes` `shield_spray` `wipe_brow` `wipe_water` `hold_strap_l` `hold_strap_r` `water_edge_l` `water_edge_r` `rescue_reach` `call_across` `signal_help` |
+
+## Wave 9 — Tư thế và mặt đỡ
+
+| # | Nhóm | Số clip | Dùng trong | Trạng thái |
+|---|---|---|---|---|
+| 65 | Ghế và sofa | 15 | Wave 9 | **have** `sit_upright` `sit_relaxed` `sit_lean_back` `sit_lean_forward` `sit_edge` `sit_cross_legs` `sit_elbows_knees` `sit_armrest` `sit_stool` `sit_high_stool` `sit_sofa_sink` `sit_sideways` `sit_exhausted` `sit_sleep` `sit_alert` |
+| 66 | Nằm nghỉ | 24 | Wave 9 | **have** `lie_supine` `lie_knee_up` `lie_hands_behind` `lie_belly_hands` `lie_spread` `lie_pant` `lie_shade` `lie_spent` `lie_left` `lie_right` `lie_curled` `lie_pillow_arm` `lie_hug_pillow` `lie_side_prop` `lie_side_straight` `lie_cold` `lie_prone` `lie_prone_hands` `lie_prone_elbows` `lie_prone_look` `lie_prone_knee` `lie_prone_low` `lie_prone_rest` `lie_prone_push` |
+| 67 | Chuyển tư thế | 22 | Wave 9 | **have** `seat_lower` `seat_rise` `floor_recline` `supine_sit` `bed_recline` `bed_rise` `roll_left` `left_to_back` `left_to_prone` `prone_to_left` `roll_right` `right_to_back` `right_to_prone` `prone_to_right` `prop_elbows` `lower_elbows` `elbows_push` `push_to_elbows` `push_kneel` `kneel_to_push` `kneel_rise` `stand_kneel` |
+| 68 | Làm việc tại bàn | 17 | Wave 9 | **have** `desk_palms` `desk_one_hand` `desk_chin` `desk_elbows` `desk_nap` `desk_brace` `desk_read` `desk_write` `desk_sign` `desk_page` `desk_type` `desk_mouse` `desk_eat` `desk_reach` `desk_push` `desk_pull_in` `desk_push_out` |
+| 69 | Địa hình | 10 | Wave 9 | **have** `ground_cross` `ground_stretch` `ground_one_knee` `ground_hands` `ground_tree` `ground_slope` `ground_cold` `ground_under_table` `ground_step` `ground_curb` |
+| 70 | Cử động khi nghỉ | 10 | Wave 9 | **have** `rest_breath` `rest_sigh` `rest_scan` `rest_doze` `rest_shiver` `rest_shift` `rest_stretch` `rest_wrist` `rest_startle` `rest_guard` |

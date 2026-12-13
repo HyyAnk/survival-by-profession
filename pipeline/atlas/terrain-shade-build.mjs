@@ -30,7 +30,8 @@ const { bakeShade, packShade, shadeBoxes, shadeStamp } = await import(pathToFile
 const { bakeLandTrees, LAND_TREES_V } = await import(pathToFileURL(path.join(ROOT, 'channel/h3/engine/land-trees.js')));
 const { bakeLandRocks, LAND_ROCKS_V } = await import(pathToFileURL(path.join(ROOT, 'channel/h3/engine/land-rocks.js')));
 
-const LAYOUTS = path.join(ROOT, 'channel/atlas/build/layout'), OUT = path.join(ROOT, 'channel/atlas/build/terrain/shade');
+const target = process.env.SBP_SHADE_STAGE || path.join(ROOT, 'channel/atlas/build');
+const LAYOUTS = path.join(target, 'layout'), OUT = path.join(target, 'terrain/shade');
 const args = process.argv.slice(2), all = args.includes('--all'), stale = args.includes('--stale');
 let names = args.filter((a) => !a.startsWith('--'));
 if (all) names = fs.readdirSync(LAYOUTS).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, ''));

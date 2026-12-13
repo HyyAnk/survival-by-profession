@@ -18,7 +18,7 @@ const { dimsForRig } = await imp("motion-ik.js");
 const { compileSceneTracks, evalTrack, worldJoints } = await imp("motion-track.js");
 const { paceMps } = await imp("pace.js");
 
-const OUT = path.join(ROOT, "episodes", "_h3_shot_test");
+const OUT = process.env.H3_SHOT_TEST_DIR || path.join(ROOT, "episodes", "_h3_shot_test");
 const R = Math.PI / 2;
 const DURATION = 41.5;
 const CUTS = [4.9, 9.5, 14.6, 19.6, 29.6, 35.0];
@@ -195,8 +195,7 @@ const scene = {
   camera: {
     fov: 40,
     shots: [
-      // (the jolts: the camera goes along with the one that is hit, as fast as it comes)
-      { ...cam(0, CUTS[0], [11.7, 1.6, 4.4], [13.4, 0.95, 0.5], [3.3, 1.6, 4.4], [5.0, 0.9, 0.5]), ease: "linear" },
+      // The first take is framed below, after evaluating the staggered walk.
       ...CUTS.map((t, i) => wide(i + 1, t, CUTS[i + 1] ?? DURATION)),
     ],
   },
@@ -220,10 +219,18 @@ const scene = {
     console.log(`  ${sh.t.toFixed(1).padStart(5)}s  ${sh.actor} -> ${sh.on.padEnd(4)} ${(sh.zone + (sh.side ? " " + sh.side : "")).padEnd(11)} ${did.length ? did.join(", ") : "jolt, walks on"}${off.length ? "  [" + off.join(", ") + "]" : ""}  @ ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
     sh.target = tg;
     aims[sh.actor][counts[sh.actor]++].target = tg;
-    delete sh.on;
-    delete sh.zone;
-    delete sh.side;
   }
+  const track = tracks.get("pa1");
+  const framing = t => {
+    const p = worldJoints(track, evalTrack(track, t)).pelvisP;
+    return [[p.x - 2.65, 1.42, p.z + 1.95], [p.x, 1.01, p.z]];
+  };
+  const approach = shots[0].t;
+  const start = framing(0), hold = framing(approach), end = framing(shots[3].t);
+  scene.camera.shots.unshift(
+    { ...cam(0, approach, ...start, ...hold, 34), ease: "linear" },
+    cam(approach, CUTS[0], ...hold, ...end, 34)
+  );
 }
 
 ensureDir(OUT);

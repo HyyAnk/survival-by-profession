@@ -56,7 +56,8 @@ function spineWeights(x, y, z, share) {
 function armWeights(side, along, share) {
   const upper = 1 - smooth(L1_ARM - 0.062, L1_ARM, along);
   const lower = smooth(L1_ARM, L1_ARM + 0.062, along);
-  const cuff = smooth(L1_ARM + L2_ARM - 0.09, L1_ARM + L2_ARM, along);
+  // Distribute the cuff bend over the sleeve, including its recessed end.
+  const cuff = smooth(L1_ARM + L2_ARM - 0.115, L1_ARM + L2_ARM - 0.015, along);
   return [
     [side > 0 ? B.shL : B.shR, share * upper],
     [side > 0 ? B.halfElL : B.halfElR, share * (1 - upper - lower)],

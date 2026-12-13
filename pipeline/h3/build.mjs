@@ -228,6 +228,8 @@ export async function stageModels(stageDirs, assetsDir) {
 export function stageAtlas(stageDirs, assetsDir, videoDir) {
   const kitDst = path.join(videoDir, "atlas", "kit");
   fs.rmSync(path.join(videoDir, "atlas"), { recursive: true, force: true });
+  // Shared engine modules import earcut even in stages without a city or kit.
+  copyRecursive(path.join(ROOT, "channel", "atlas", "vendor"), path.join(videoDir, "atlas", "vendor"));
   let needKit = false;
   for (const dir of stageDirs) {
     const world = readJson(path.join(dir, "world.json"));
@@ -266,8 +268,7 @@ export function stageAtlas(stageDirs, assetsDir, videoDir) {
     ensureDir(kitDst);
     for (const f of ["kit.mjs", "item-three.js", "palette.json", "wanted.json", "items.json"]) fs.copyFileSync(path.join(kitSrc, f), path.join(kitDst, f));
     copyRecursive(path.join(kitSrc, "models"), path.join(kitDst, "models"));
-    // W6: the terrain module + the vendored libraries it and the ground use (channel/atlas/vendor/README.md)
-    for (const d of ["ground", "vendor"]) copyRecursive(path.join(ROOT, "channel", "atlas", d), path.join(videoDir, "atlas", d));
+    copyRecursive(path.join(ROOT, "channel", "atlas", "ground"), path.join(videoDir, "atlas", "ground"));
     fs.writeFileSync(path.join(kitDst, "models", "index.json"), JSON.stringify(fs.readdirSync(path.join(kitDst, "models")).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4))));
   }
 }

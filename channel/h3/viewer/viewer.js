@@ -334,11 +334,11 @@ function buildMotionTrack() {
   const U = S.mupper && !zombie ? getClip(S.mupper) : null;
   if (U) {
     const u0 = w0 + 0.6;
-    spec.upper = [{ t0: u0, clip: U.name, fade: 0.15 }];
+    spec.upper = [{ t0: u0, clip: U.name, clipMask: true, fade: 0.15 }];
     let ready = u0 + 0.4;
     if (U.kind === "oneshot") {
       ready = u0 + U.dur;
-      if (U.then) spec.upper.push({ t0: ready, clip: U.then, fade: 0.08 });
+      if (U.then) spec.upper.push({ t0: ready, clip: U.then, clipMask: true, fade: 0.08 });
     }
     if (C.kind !== "cycle" || from) w1 = Math.max(w1, ready + 2.6);
     if (/aim|draw|raise/.test(U.name)) for (let ts = ready + 0.55; ts < w1 - 0.3; ts += 0.9) shots.push(ts);
@@ -499,6 +499,11 @@ function resetCameraButton() {
 function buildPanel() {
   panel.textContent = "";
   panel.append(el("h1", {}, "Xem nhân vật 3D"));
+  const review = document.createElement("a");
+  review.href = "./props.html";
+  review.className = "prop-link";
+  review.textContent = "Cầm nắm & đạo cụ";
+  panel.append(review);
 
   panel.append(el("h2", {}, "Nhân vật"));
   if (RIGS.length > 1) select("Kiểu rig", RIGS, S.rig, (v) => { S.rig = v; apply(true); });

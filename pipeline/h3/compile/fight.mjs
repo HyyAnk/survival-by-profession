@@ -284,7 +284,7 @@ export function generateFight(C, f) {
     const zBoards = tr.get(z.id)?.board;
     if (Array.isArray(zBoards)) for (const b of zBoards) if ((b.how === "slap" || b.how === "reach_in") && (b.t1 == null || b.t1 > t)) b.t1 = t;
     const zp = posZ(z, t);
-    out.shots.push({ t, actor: by.id, target: [r3(zp[0]), y, r3(zp[1])], ...(rawCls === "crossbow" ? { weapon: "crossbow", gun: "pistol" } : {}) });
+    out.shots.push({ t, actor: by.id, on: z.id, zone, target: [r3(zp[0]), y, r3(zp[1])], ...(rawCls === "crossbow" ? { weapon: "crossbow", gun: "pistol" } : {}) });
     // one aim at a time: the last one hands over where this one starts (two aims blended at two bodies = a pop)
     const aims = tr.get(by.id).aim, prevAim = aims[aims.length - 1];
     if (prevAim && prevAim.t1 > t - 0.45) prevAim.t1 = r3(Math.max(prevAim.t0 + 0.2, t - 0.45));

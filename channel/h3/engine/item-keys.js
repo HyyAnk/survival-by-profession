@@ -127,7 +127,7 @@ function tagTimeOnSeg(track, s, u) {
  * Supports `clip.grab = { u, hand }` | `number`, `clip.release = { u, hand }` | `number`,
  * and fallback clip `events` (`grab` / `take` / `handle`, `release` / `set_down`).
  */
-export function resolveClipTagTime(track, kind, { clipName = null, hand = null, after = -1e-6, segIndex = null } = {}) {
+export function resolveClipTagTime(track, kind, { clipName = null, hand = null, after = -1e-6, segIndex = null, clipStart = null } = {}) {
   if (!track) return null;
   const allSegs = [...(track.segs || [])];
   for (const l of track.layers || []) allSegs.push(...(l.segs || []));
@@ -138,6 +138,7 @@ export function resolveClipTagTime(track, kind, { clipName = null, hand = null, 
     const s = allSegs[idx];
     if (!s?.clip) continue;
     if (clipName && s.clip.name !== clipName) continue;
+    if (clipStart != null && Math.abs(s.t0 - clipStart) > 0.001) continue;
     if (segIndex != null && idx !== segIndex) continue;
     const tags = extractTagsFromClip(s.clip, kind);
     for (const tag of tags) {

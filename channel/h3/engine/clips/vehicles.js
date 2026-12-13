@@ -15,7 +15,7 @@ const D = dimsForRig(null);
 const V = (a) => new THREE.Vector3(...a);
 const _e = new THREE.Euler();
 const wrapPi = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
-function armTo(side, hand, pole, ref = side === "L" ? [0.05, 0, 0.12] : [0.05, 0, -0.12]) {
+export function armTo(side, hand, pole, ref = side === "L" ? [0.05, 0, 0.12] : [0.05, 0, -0.12]) {
   const sh = side === "L" ? D.shL : D.shR;
   const s = solveArm(sh, V(hand), V(pole), D.arm1, D.arm2);
   _e.setFromQuaternion(s.q, "XYZ");

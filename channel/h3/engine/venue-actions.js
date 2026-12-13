@@ -1,4 +1,9 @@
 import { clearRoute, componentBounds, crossing, distance, initialDoor, isDoor } from "./venue-route.js";
+import { SEATING } from "./clips/seating.js";
+import { RECLINING } from "./clips/reclining.js";
+import { DESK } from "./clips/desk.js";
+import { POSTURE_TRANSITIONS } from "./clips/posture-transitions.js";
+import { tableEdge } from "./table-edge.js";
 
 const xz = p => [p[0],p[2]];
 const finite = (v,n) => Array.isArray(v) && v.length===n && v.every(Number.isFinite);
@@ -72,6 +77,24 @@ function objectAction(world,state,e,from,s,c,p) {
     e.contact=point;
     s.clip=e.op==="sit"?"sit_chair":"lie_back";
     s.yaw=c.rotY;
+    if(e.posture) {
+      const seated=e.op==="sit";
+      const choices=seated?[...SEATING,...DESK.filter(d=>d.desk&&!d.stand)]:
+        [...RECLINING,...POSTURE_TRANSITIONS.filter(d=>d.bedTurn||/^(roll_|left_|right_|prone_to_)/.test(d.name))];
+      const clip=choices.find(d=>d.name===e.posture);
+      requireAction(clip,e,"invalid posture for target");
+      s.clip=clip.name;
+      s.support={kind:seated?"seat":"bed",at:point,floor:at[1],width:c.size[0],depth:c.size[2]};
+      if(e.mood) s.mood=e.mood;
+      if(clip.desk) {
+        const table=world.components.find(d=>d.id===e.table&&d.kind==="table"&&d.room===c.room);
+        requireAction(table?.anchors.top && !["broken","toppled"].includes(table.condition),e,"missing table");
+        const pos=state.positions.get(table.id)??table.at;
+        const edge=tableEdge(point,c.rotY,pos,table.rotY,table.size);
+        requireAction(edge!=null && edge>=.08 && edge<=.55,e,"table outside seat");
+        s.support.table={height:pos[1]+table.anchors.top[1]-table.at[1]-at[1],edge};
+      }
+    }
     return;
   } else if(e.op==="pickup" || e.op==="place") {
     requireAction(!!focus("grip"),e,"not portable");
@@ -118,6 +141,10 @@ export function prepareVenue(world, scene) {
   for(const raw of scene.venueActions) {
     const {actor,op,target,t0,t1,to,on,down}=raw;
     const e={actor,op,target,t0,t1,to,on,down};
+    if (raw.posture!=null) {
+      requireAction(["sit","rest"].includes(op)&&typeof raw.posture==="string"&&raw.posture.length,e,"invalid posture");
+      Object.assign(e,{posture:raw.posture,mood:raw.mood,table:raw.table});
+    }
     requireAction(Number.isFinite(scene.duration) && Number.isFinite(t0)&&Number.isFinite(t1)&&t0>=0&&t1>t0&&t1<=scene.duration,e,"invalid time");
     requireAction(!events.length || events.at(-1).t0<=t0,e,"unordered actions");
     const spec=Object.hasOwn(actors,actor) && actors[actor];

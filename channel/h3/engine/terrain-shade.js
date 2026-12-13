@@ -3,7 +3,7 @@
 //
 //   - a HORIZON MAP: for every point of two grids (near: the city + the 3 km ring, 30 m; far: out to the horizon, 300 m)
 //     the elevation angle of the land's skyline in 16 directions (curvature of the earth included). Stored as bytes in
-//     4 + 4 RGBA textures (4 directions each), plus the far land's fine normals (100 m, RG bytes): the far ring's 300 m
+//     4 + 4 RGBA textures (4 directions each), plus the far land's fine normals (100 m, RG bytes): the far ring's 150 m
 //     mesh has no ridges of its own, so its light and its rock follow those.
 //   - baked ONCE per layout by `node pipeline/atlas/terrain-shade-build.mjs <layout>|--all` (~5-9 s, 1.8 MB in
 //     channel/atlas/build/terrain/shade/); without the file the horizon is worked out at load (~2 s, no fine normals).
@@ -22,6 +22,8 @@
 //
 // Coordinates: layout metres (x east, z = atlas y, y up), the frame of city-ground.js. The world may move the city
 // (the director lifts it so the stage is at y = 0): `track` reads that from a ground mesh's matrixWorld.
+import { GROUND_DETAIL } from "./land-regions.js";
+import { CLOUD_FIELD, CLOUD_LIGHT, VALLEY_MIST, cloudUniforms } from "./land-atmosphere.js";
 import * as THREE from "../vendor/three.module.js";
 import { erosionGrid } from "../../atlas/ground/terrain.mjs";
 
@@ -156,6 +158,7 @@ function textures(g) {
 }
 
 const COMMON = /* glsl */ `
+${CLOUD_FIELD}
 varying vec3 vTsW; varying vec3 vTsN;
 uniform sampler2D uTsN0, uTsN1, uTsN2, uTsN3, uTsF0, uTsF1, uTsF2, uTsF3;
 uniform vec4 uTsNG, uTsFG;          // grid: x0, z0, step, (unused)
@@ -204,7 +207,7 @@ uniform sampler2D uTsD; uniform vec4 uTsDG; uniform vec2 uTsDS; uniform float uT
 float tsHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float tsNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(tsHash(i), tsHash(i + vec2(1, 0)), f.x), mix(tsHash(i + vec2(0, 1)), tsHash(i + vec2(1, 1)), f.x), f.y); }
-// past the near grid the mesh is 300 m: the land's own normal comes from the fine normal grid (layout frame)
+// past the near grid the mesh is 150 m: the land's own normal comes from the fine normal grid (layout frame)
 float tsFarW(vec3 pl) {
   if (uTsHasD < 0.5) return 0.0;
   if (uTsHasN < 0.5) return 1.0;
@@ -234,10 +237,24 @@ float tsFar = 0.0; vec3 tsNL = vec3(0.0, 1.0, 0.0);
   vec3 pl = (uTsL * vec4(vTsW, 1.0)).xyz;
   tsFar = tsFarW(pl) * uTsOn;
   tsNL = normalize(mix(normalize(mat3(uTsL) * vTsN), tsFar > 0.0 ? tsDetailN(pl) : vec3(0.0, 1.0, 0.0), tsFar));
+  tsNL = normalize(mix(tsNL, normalize(mat3(uTsL) * vTsN), 0.68 * smoothstep(620.0, 1400.0, pl.y)));
   vec2 inC = abs(pl.xz) - uTsCity.xy;                           // the layout box: never rock in town
   float outC = smoothstep(0.0, uTsCity.z, max(inC.x, inC.y));
+  ${GROUND_DETAIL}
   float steep = smoothstep(uTsSteep.x, uTsSteep.y, 1.0 - tsNL.y) * outC * uTsOn;
-  if (steep > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, tsRock(pl, length(vViewPosition)), steep);
+  float alpine = smoothstep(620.0, 1180.0, pl.y) * outC * uTsOn;
+  if (steep + alpine > 0.0) {
+    vec3 stone = tsRock(pl, length(vViewPosition));
+    vec2 alpineXZ = pl.xz + uCloudOrigin;
+    float stratum = tsNoise(alpineXZ / 230.0 + pl.y * 0.0016);
+    float ledge = tsNoise(alpineXZ / 76.0 + stratum);
+    float snow = smoothstep(1670.0, 1890.0, pl.y + stratum * 330.0 + ledge * 95.0 - 1250.0 * (1.0 - tsNL.y));
+    float face = clamp(dot(tsNL, normalize(vec3(-0.7, 0.5, 0.45))), -1.0, 1.0);
+    vec3 scree = mix(vec3(0.105, 0.115, 0.14), vec3(0.315, 0.295, 0.26), stratum * 0.68 + ledge * 0.32);
+    scree *= 0.73 + 0.53 * face + 0.12 * ledge;
+    vec3 cap = mix(scree, vec3(0.83, 0.9, 0.98) * (0.77 + 0.28 * face), snow * smoothstep(0.60, 0.86, tsNL.y));
+    diffuseColor.rgb = mix(mix(diffuseColor.rgb, stone, steep), cap, alpine);
+  }
 }
 `;
 
@@ -250,7 +267,7 @@ if (tsFar > 0.0) normal = normalize(mix(normal, normalize((viewMatrix * vec4(tsN
  * createTerrainShade({ height, near, far, city, reach }) → { uniforms, patch(mat, { rock }), track(mesh), stats }
  * height(x, z) = the bare land in layout metres (no stage levelling: a 160 m patch never shades a valley).
  */
-export function createTerrainShade({ height, near = null, far, detail = null, baked = null, city = [0, 0], reach = 26000, soft = 0.035, ao = 0.55 }) {
+export function createTerrainShade({ origin, height, near = null, far, detail = null, baked = null, city = [0, 0], reach = 26000, soft = 0.035, ao = 0.55 }) {
   // a baked file (pipeline/atlas/terrain-shade-build.mjs) when there is one; else the horizon now (~2 s) and the fine
   // normals only when asked (`detail`, ~5-15 s: the far land's 50 m lattice is filled point by point)
   const B = baked || bakeShade({ height, near, far, detail, reach });
@@ -262,6 +279,7 @@ export function createTerrainShade({ height, near = null, far, detail = null, ba
   }
   const g = (G) => new THREE.Vector4(G.x0, G.z0, G.step, 0), s = (G) => new THREE.Vector2(G.nx, G.nz), dN = B.detail;
   const U = {
+    ...cloudUniforms(origin),
     uTsF0: { value: fT[0] }, uTsF1: { value: fT[1] }, uTsF2: { value: fT[2] }, uTsF3: { value: fT[3] },
     uTsN0: { value: nT[0] }, uTsN1: { value: nT[1] }, uTsN2: { value: nT[2] }, uTsN3: { value: nT[3] },
     uTsFG: { value: g(B.far) }, uTsFS: { value: s(B.far) },
@@ -298,7 +316,12 @@ export function createTerrainShade({ height, near = null, far, detail = null, ba
         .replace("#include <common>", `#include <common>\n${COMMON}${rock ? ROCK : ""}`)
         .replace("#include <lights_fragment_begin>", `vec4 tsA, tsB, tsC, tsD; tsFetch((uTsL * vec4(vTsW, 1.0)).xyz, tsA, tsB, tsC, tsD);\n${begin}`)
         .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n\treflectedLight.indirectDiffuse *= mix(1.0, tsSky(tsA, tsB, tsC, tsD), uTsAO * uTsOn);`);
-      if (rock) sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>\n${ROCK_FRAG}`)
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <opaque_fragment>", CLOUD_LIGHT + "\n#include <opaque_fragment>")
+        .replace("#include <fog_fragment>", "#include <fog_fragment>\n" + VALLEY_MIST);
+      if (rock) sh.vertexShader = "attribute vec4 habitat; varying vec4 vHabitat;\n" +
+        sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vHabitat = habitat;");
+      if (rock) sh.fragmentShader = "varying vec4 vHabitat;\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>\n${ROCK_FRAG}`)
         .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${NORMAL_FRAG}`);
     };
     mat.customProgramCacheKey = () => `ts:${tag}:${prevKey ? prevKey() : ""}`;

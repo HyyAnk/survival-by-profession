@@ -5,6 +5,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { ROOT } from "../../lib/common.mjs";
 import { words, defaultStowMount } from "./layout.mjs";
+import { collectHardStowWindows, propWindows } from "./prop-windows.mjs";
+import { itemStanceSpec, shieldTransition } from "../../../channel/h3/engine/prop-catalog.js";
+
+export { itemStanceSpec };
 
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const MODELS_DIR = path.join(ROOT, "channel", "atlas", "kit", "models");
@@ -20,7 +24,7 @@ function hasBuiltModel(id) {
 
 // Weapons handled natively by rig3 `createGear` / `fight.mjs` (`c.pistol`, `c.melee`).
 // Note: `riot_shield` is now managed through `scene.items[]` (`createSceneItems` hides native `fig.shieldGroup`)
-// so horizontal carry (`grip_carry`), guard (`grip_l`), and back stow (`mount_back`) share one smooth timeline.
+// Both hand poses share one anchor to avoid sliding across the forearm during the blend.
 function isNativeRigWeapon(p, itemId, variant = null) {
   if (itemId === "pistol") return true;
   if (p?.fightMelee && itemId === p.fightMelee.item) return true;
@@ -70,38 +74,6 @@ function isHangItemId(id) {
   return /^(bag|container|fuel_can|keys)$/.test(id || "");
 }
 
-/** Stance clip & grip descriptor for weapon/tool items in H3 (carry / ready / draw-stow). */
-export function itemStanceSpec(itemId, variant = null, otherBusy = false) {
-  if (itemId === "riot_shield") {
-    return { mask: "armL", carryClip: "shield_carry_horiz", readyClip: "shield_guard", toReadyClip: "shield_carry_to_guard", toCarryClip: "shield_guard_to_carry", gripCarry: "grip_carry", twoHandCarry: false, twoHandReady: false };
-  }
-  if (itemId === "pistol" || itemId === "flare_pistol") {
-    return { mask: "armR", carryClip: "pistol_carry_low", readyClip: "pistol_low", twoHandCarry: false, twoHandReady: false };
-  }
-  if (/^(carbine|shotgun|hunting_rifle)$/.test(itemId || "") || (itemId === "bow" && variant === "crossbow")) {
-    if (variant === "sawn_off") {
-      return { mask: "armR", carryClip: "pistol_carry_low", readyClip: "melee_ready_1h", gripCarry: "grip_carry", twoHandCarry: false, twoHandReady: false };
-    }
-    return { mask: "armR", readyMask: "upper", carryClip: "longgun_carry_onehand", readyClip: "longgun_ready", gripCarry: "grip_carry", twoHandCarry: false, twoHandReady: true };
-  }
-  if (itemId === "pole_tool") {
-    return { mask: otherBusy ? "armR" : "upper", carryClip: otherBusy ? "melee_carry_shoulder" : "pole_carry_horiz", readyClip: otherBusy ? "melee_ready_1h" : "melee_ready", gripCarry: "grip_carry", twoHandCarry: !otherBusy, twoHandReady: !otherBusy };
-  }
-  if (itemId === "knife" || itemId === "sword") {
-    const longBlade = variant === "machete" || variant === "katana";
-    return { mask: "armR", carryClip: "knife_carry_low", readyClip: otherBusy ? "melee_ready_1h" : (longBlade ? "blade_ready" : "knife_ready"), gripCarry: "grip_carry", twoHandCarry: false, twoHandReady: !otherBusy && variant === "katana" };
-  }
-  if (itemId === "baton") {
-    const staff = variant === "staff" || variant === "pipe_staff";
-    return { mask: staff && !otherBusy ? "upper" : "armR", carryClip: staff ? "melee_carry_shoulder" : "melee_carry_low", readyClip: otherBusy || !staff ? "melee_ready_1h" : "melee_ready", gripCarry: "grip_carry", twoHandCarry: false, twoHandReady: staff && !otherBusy };
-  }
-  if (/^(axe|pry_bar|bat|hammer|cutters_lock|burner_wand)$/.test(itemId || "")) {
-    const compact = /^(hatchet|crash_axe|short_bar|claw|mallet|cuffs|padlock|welding_torch|blowtorch)$/.test(variant || "");
-    return { mask: "armR", carryClip: "melee_carry_low", readyClip: otherBusy || compact ? "melee_ready_1h" : "melee_ready", gripCarry: "grip_carry", twoHandCarry: false, twoHandReady: !otherBusy && !compact };
-  }
-  return null;
-}
-
 function drawStowSpec(mount, itemId, hand = "R") {
   if (mount === "holster" && itemId === "pistol" && hand === "R") return { draw: "pistol_draw", stow: "pistol_holster", dur: 0.65, switchAt: 0.35 };
   if (hand === "L") return { draw: "belt_draw_l", stow: "belt_stow_l", dur: 0.55, switchAt: 0.21 };
@@ -117,7 +89,7 @@ function pushLayerSeg(trActor, mask, seg) {
     layer = { mask, segs: [] };
     trActor.layers.push(layer);
   }
-  layer.segs.push({ ...seg, t0: r3(Math.max(0, seg.t0)) });
+  layer.segs.push({ clipMask: true, ...seg, t0: r3(Math.max(0, seg.t0)) });
 }
 
 function dedupLayerSegs(segs) {
@@ -451,52 +423,44 @@ export function compileSceneProps({ props, people, L, set, tr, busy, subjectOf, 
     }
 
     // F) Stow / Draw / Raise / Lower
-    if (RE_STOW.test(txt)) {
+    if (targetProp.id === "riot_shield" && (RE_STOW.test(txt) || RE_DRAW.test(txt)) && /\b(raises?|lowers?)\b/i.test(txt)) {
+      const lower = /\blowers?\b/i.test(txt);
+      const change = shieldTransition(l.a + 0.15, lower ? "carry" : "ready", actor.id);
+      targetProp.attach.push(change.attach);
+      for (const seg of change.segs) pushLayerSeg(tr.get(actor.id), "armL", { ...seg, clipMask: !actor.hands?.R });
+      targetProp.manualStance ??= lower ? "ready" : "carry";
+      targetProp.usedInTimeline = true;
+    } else if (RE_STOW.test(txt)) {
       const tStow = r3(l.a + 0.15);
-      const spec = itemStanceSpec(targetProp.id, targetProp.variant);
-      if (targetProp.id === "riot_shield" && /\blowers?\b/i.test(txt)) {
-        targetProp.attach.push({ t: r3(l.a + 0.28), mode: "hand", actor: actor.id, hand: "L", stance: "carry", grip: "grip_carry", twoHand: false, blend: 0.25 });
-        pushLayerSeg(tr.get(actor.id), "armL", { t0: tStow, clip: "shield_guard_to_carry", fade: 0.12 });
-        pushLayerSeg(tr.get(actor.id), "armL", { t0: r3(tStow + 0.45), clip: "shield_carry_horiz", fade: 0.18 });
-        targetProp.manualStance = true;
-      } else {
-        const mount = defaultStowMount(targetProp.id, targetProp.variant);
-        const lastHand = [...targetProp.attach].reverse().find((s) => s.actor === actor.id && s.mode === "hand")?.hand || "R";
-        const ds = drawStowSpec(mount, targetProp.id, lastHand);
-        const mask = lastHand === "L" ? "armL" : "armR";
-        targetProp.attach.push({ t: r3(tStow + ds.switchAt), mode: "stow", actor: actor.id, mount, blend: 0.28 });
-        pushLayerSeg(tr.get(actor.id), mask, { t0: tStow, clip: ds.stow, fade: 0.15 });
-        pushLayerSeg(tr.get(actor.id), mask, { t0: r3(tStow + ds.dur), clip: null, fade: 0.25 });
-      }
+      const mount = defaultStowMount(targetProp.id, targetProp.variant);
+      const lastHand = [...targetProp.attach].reverse().find((s) => s.actor === actor.id && s.mode === "hand")?.hand || "R";
+      const ds = drawStowSpec(mount, targetProp.id, lastHand);
+      const mask = lastHand === "L" ? "armL" : "armR";
+      targetProp.attach.push({ t: r3(tStow + ds.switchAt), mode: "stow", actor: actor.id, mount, blend: 0.28 });
+      pushLayerSeg(tr.get(actor.id), mask, { t0: tStow, clip: ds.stow, fade: 0.15 });
+      pushLayerSeg(tr.get(actor.id), mask, { t0: r3(tStow + ds.dur), clip: null, fade: 0.25 });
       targetProp.usedInTimeline = true;
     } else if (RE_DRAW.test(txt)) {
       const tEv = r3(l.a + 0.15);
-      const spec = itemStanceSpec(targetProp.id, targetProp.variant);
-      if (targetProp.id === "riot_shield" && /\braises?\b/i.test(txt)) {
-        targetProp.attach.push({ t: r3(l.a + 0.28), mode: "hand", actor: actor.id, hand: "L", stance: "ready", twoHand: false, blend: 0.25 });
-        pushLayerSeg(tr.get(actor.id), "armL", { t0: tEv, clip: "shield_carry_to_guard", fade: 0.12 });
-        pushLayerSeg(tr.get(actor.id), "armL", { t0: r3(tEv + 0.45), clip: "shield_guard", fade: 0.18 });
-        targetProp.manualStance = true;
-      } else {
-        const h = freeHandOf(actor.id, tEv, "R");
-        const mount = targetProp.initStow || defaultStowMount(targetProp.id, targetProp.variant);
-        const ds = drawStowSpec(mount, targetProp.id, h);
-        const mask = h === "L" ? "armL" : "armR";
-        pushLayerSeg(tr.get(actor.id), mask, { t0: tEv, clip: ds.draw, fade: 0.12 });
-        if (spec?.readyClip) pushLayerSeg(tr.get(actor.id), spec.mask || mask, { t0: r3(tEv + ds.dur), clip: spec.readyClip, fade: 0.2 });
-        else pushLayerSeg(tr.get(actor.id), mask, { t0: r3(tEv + ds.dur), clip: null, fade: 0.25 });
-        targetProp.attach.push({
-          t: r3(tEv + ds.switchAt),
-          mode: "hand",
-          actor: actor.id,
-          hand: h,
-          stance: "ready",
-          blend: 0.25,
-          ...(isAimItemId(targetProp.id) ? { aim: true, aimPitch: 8 } : {}),
-          ...(isHangItemId(targetProp.id) ? { hang: true } : {}),
-          twoHand: isTwoHandItemId(targetProp.id) && freeHandOf(actor.id, tEv, "L") === "L",
-        });
-      }
+      const h = freeHandOf(actor.id, tEv, "R");
+      const spec = itemStanceSpec(targetProp.id, targetProp.variant, false, h);
+      const mount = targetProp.initStow || defaultStowMount(targetProp.id, targetProp.variant);
+      const ds = drawStowSpec(mount, targetProp.id, h);
+      const mask = h === "L" ? "armL" : "armR";
+      pushLayerSeg(tr.get(actor.id), mask, { t0: tEv, clip: ds.draw, fade: 0.12 });
+      if (spec?.readyClip) pushLayerSeg(tr.get(actor.id), spec.mask || mask, { t0: r3(tEv + ds.dur), clip: spec.readyClip, fade: 0.2 });
+      else pushLayerSeg(tr.get(actor.id), mask, { t0: r3(tEv + ds.dur), clip: null, fade: 0.25 });
+      targetProp.attach.push({
+        t: r3(tEv + ds.switchAt),
+        mode: "hand",
+        actor: actor.id,
+        hand: h,
+        stance: "ready",
+        blend: 0.25,
+        ...(isAimItemId(targetProp.id) ? { aim: true, aimPitch: 8 } : {}),
+        ...(isHangItemId(targetProp.id) ? { hang: true } : {}),
+        twoHand: isTwoHandItemId(targetProp.id) && freeHandOf(actor.id, tEv, "L") === "L",
+      });
       targetProp.usedInTimeline = true;
     }
   }
@@ -541,28 +505,6 @@ export function compileSceneProps({ props, people, L, set, tr, busy, subjectOf, 
   return { items, handledCastKeys };
 }
 
-function collectHardStowWindows(p, tActor, vehCompiled, D) {
-  const wins = [];
-  for (const r of vehCompiled?.riders?.get(p.id) || []) {
-    if (r.seat === "seat_driver" || r.seat === "seat_rider") {
-      wins.push({ a: r.t0, b: r.t1 ?? D, kind: "both", reason: "drive" });
-    }
-  }
-  for (const s of tActor?.segs || []) {
-    if (/^(ladder_|climb_ladder|climb_fence|rope_|climb_rope|wall_climb|mantle|swim|push_heavy|pick_floor)/.test(s.clip || "")) {
-      wins.push({ a: s.t0, b: s.arrive ?? Math.min(D, s.t0 + 2.5), kind: "both", reason: s.clip });
-    }
-  }
-  const ups = [...(tActor?.upper || [])].sort((a, b) => a.t0 - b.t0);
-  for (let i = 0; i < ups.length; i++) {
-    const u = ups[i];
-    if (!/^(carry_box|hand_over|reach_forward|phone_to_ear)$/.test(u.clip || "")) continue;
-    const end = ups[i + 1]?.t0 ?? Math.min(D, u.t0 + 2.5);
-    wins.push({ a: u.t0, b: end, kind: u.clip === "carry_box" ? "both" : "R", reason: u.clip });
-  }
-  return wins.sort((x, y) => x.a - y.a);
-}
-
 function resolveActorStances({ people, fights, tr, vehCompiled, registry, D }) {
   for (const p of people) {
     if (p.zombie) continue;
@@ -576,9 +518,9 @@ function resolveActorStances({ people, fights, tr, vehCompiled, registry, D }) {
     for (const [hand, itemId] of [["L", h.L], ["R", h.R]]) {
       if (!itemId) continue;
       const otherBusy = !!(hand === "R" ? h.L : h.R);
-      const variant = h.variants?.[hand] || null;
-      const spec = itemStanceSpec(itemId, variant, otherBusy);
       const entry = registry.find((r) => r.initActor === p.id && r.initHand === hand && r.id === itemId);
+      const variant = h.variants?.[hand] || entry?.variant || null;
+      const spec = itemStanceSpec(itemId, variant, otherBusy, hand);
 
       // Even non-weapon hand items (e.g. flashlight, keys) should stow on hard two-handed climb/drive/carry_box windows
       if (!spec) {
@@ -606,11 +548,12 @@ function resolveActorStances({ people, fights, tr, vehCompiled, registry, D }) {
       }
 
       const explicit = h.stances?.[hand] || noteStance;
-      const baseStance = explicit || (fights.length && fights[0].t0 <= 1.0 ? "ready" : "carry");
-      const mask = spec.mask || (hand === "L" ? "armL" : "armR");
+      const baseStance = explicit || entry?.manualStance || (fights.length && fights[0].t0 <= 1.0 ? "ready" : "carry");
+      const mask = otherBusy ? "arm" + hand : spec.mask || "arm" + hand;
+      const pose = (seg) => pushLayerSeg(tActor, mask, { ...seg, clipMask: !otherBusy });
       const st0 = entry?.attach?.find((a) => a.t === 0 && a.mode === "hand");
 
-      if (baseStance === "stowed" && entry) {
+      if (baseStance === "stowed") {
         if (st0) {
           delete st0.hand; delete st0.stance; delete st0.grip; delete st0.aim; delete st0.aimPitch; delete st0.twoHand;
           st0.mode = "stow";
@@ -619,62 +562,54 @@ function resolveActorStances({ people, fights, tr, vehCompiled, registry, D }) {
         continue;
       }
 
-      const startsBusy = hardWins.some((w) => (w.kind === "both" || w.kind === hand) && w.a <= 0.35);
-      if (!entry?.manualStance) {
-        if (baseStance === "carry") {
-          if (st0 && !startsBusy) {
-            st0.stance = "carry";
-            st0.twoHand = spec.twoHandCarry;
-            if (spec.gripCarry) st0.grip = spec.gripCarry;
-            if (st0.aim) st0.aim = false;
-          }
-          if (!startsBusy && !(fights.length && fights[0].t0 <= 0.6)) {
-            pushLayerSeg(tActor, mask, { t0: 0, clip: spec.carryClip, fade: 0.15 });
-          }
-        } else if (baseStance === "ready" || baseStance === "engage") {
-          if (st0) {
-            st0.stance = baseStance;
-            st0.twoHand = spec.twoHandReady;
-          }
-          if (!startsBusy && !(fights.length && fights[0].t0 <= 0.6)) {
-            pushLayerSeg(tActor, spec.readyMask || mask, { t0: 0, clip: spec.readyClip, fade: 0.15 });
-          }
+      const windows = propWindows(hardWins, hand, itemId, fights);
+      const startsBusy = windows[0]?.a <= 0.35;
+      const raised = baseStance === "ready" || baseStance === "engage";
+      const resumeClip = raised ? spec.readyClip : spec.carryClip;
+      // An item already attached at the cut must not fade in from a free arm.
+      // A later narrated change replaces the initial pose only when it starts.
+      if (!startsBusy && (baseStance === "carry" || raised)) {
+        if (st0) {
+          st0.stance = baseStance;
+          st0.twoHand = raised ? spec.twoHandReady : spec.twoHandCarry;
+          if (!raised && spec.gripCarry) st0.grip = spec.gripCarry;
+          if (!raised && st0.aim) st0.aim = false;
+        }
+        if (entry?.manualStance || !(fights.length && fights[0].t0 <= 0.6)) {
+          pose({ t0: 0, clip: resumeClip, fade: st0 ? 0 : 0.15 });
         }
       }
 
-      // Hard stow windows (driver seat, ladder/fence climb, push_heavy, carry_box, etc.)
-      for (const w of hardWins) {
-        if (w.kind !== "both" && w.kind !== hand) continue;
-        if (w.reason === "phone_to_ear" && /^(phone|radio)$/.test(itemId)) continue;
-        if (w.reason === "carry_box" && itemId === "crate") continue;
-        if (fights.some((f) => w.a < f.t1 && w.b > f.t0)) continue;
-
+      for (const w of windows) {
+        if (w.keep) {
+          pose({ t0: Math.max(0, w.a - 0.15), clip: null, fade: 0.15 });
+          if (w.b < D) pose({ t0: w.b, clip: resumeClip, fade: 0.24 });
+          continue;
+        }
         const mount = defaultStowMount(itemId, variant);
         const ds = drawStowSpec(mount, itemId, hand);
-        const tStow = r3(Math.max(0, w.a - 0.55));
-        pushLayerSeg(tActor, mask, { t0: tStow, clip: ds.stow, fade: 0.15 });
-        pushLayerSeg(tActor, mask, { t0: r3(tStow + ds.dur), clip: null, fade: 0.18 });
-        if (entry) entry.attach.push({ t: r3(tStow + ds.switchAt), mode: "stow", actor: p.id, mount, blend: 0.25 });
-
-        const tBack = r3(w.b + 0.15);
-        const nextFight = fights.find((f) => f.t0 >= tBack);
-        if (tBack < D - 0.6 && (!nextFight || nextFight.t0 - tBack > 1.0)) {
-          pushLayerSeg(tActor, mask, { t0: tBack, clip: ds.draw, fade: 0.12 });
-          pushLayerSeg(tActor, mask, { t0: r3(tBack + ds.dur), clip: baseStance === "ready" ? spec.readyClip : spec.carryClip, fade: 0.2 });
-          if (entry) {
-            entry.attach.push({
-              t: r3(tBack + ds.switchAt),
-              mode: "hand",
-              actor: p.id,
-              hand,
-              stance: baseStance,
-              ...(baseStance === "carry" && spec.gripCarry ? { grip: spec.gripCarry } : {}),
-              ...(isAimItemId(itemId) ? (baseStance === "ready" ? { aim: true, aimPitch: 8 } : { aim: false }) : {}),
-              twoHand: baseStance === "ready" ? spec.twoHandReady : spec.twoHandCarry,
-              blend: 0.25,
-            });
+        if (w.a <= 0.35) {
+          if (st0) {
+            entry.attach[entry.attach.indexOf(st0)] = { t: 0, mode: "stow", actor: p.id, mount };
           }
+        } else {
+          const start = Math.max(0, w.a - ds.dur - 0.15);
+          pose({ t0: start, clip: ds.stow, fade: 0.15 });
+          pose({ t0: w.a - 0.15, clip: null, fade: 0.15 });
+          entry?.attach.push({ t: r3(Math.min(w.a - 0.25, start + ds.switchAt)), mode: "stow", actor: p.id, mount, blend: 0.25 });
         }
+        const tBack = r3(w.b + 0.15);
+        const nextFight = fights.find(f => f.t0 >= tBack);
+        if (tBack + ds.dur >= D || (nextFight && nextFight.t0 - tBack <= 1.0)) continue;
+        pose({ t0: tBack, clip: ds.draw, fade: 0.12 });
+        pose({ t0: tBack + ds.dur, clip: resumeClip, fade: 0.24 });
+        entry?.attach.push({
+          t: r3(tBack + ds.switchAt), mode: "hand", actor: p.id, hand, stance: baseStance,
+          ...(!raised && spec.gripCarry ? { grip: spec.gripCarry } : {}),
+          ...(isAimItemId(itemId) ? { aim: raised, aimPitch: 8 } : {}),
+          ...(isHangItemId(itemId) ? { hang: true } : {}),
+          twoHand: raised ? spec.twoHandReady : spec.twoHandCarry, blend: 0.25,
+        });
       }
 
       // Fight windows: raise / draw to ready before first blow, then hand off armR to fight.mjs, and restore carry afterward
@@ -684,10 +619,10 @@ function resolveActorStances({ people, fights, tr, vehCompiled, registry, D }) {
           const tPre = r3(Math.max(0, f.t0 - 0.65));
           if (baseStance === "carry") {
             if (spec.toReadyClip) {
-              pushLayerSeg(tActor, mask, { t0: tPre, clip: spec.toReadyClip, fade: 0.12 });
-              pushLayerSeg(tActor, mask, { t0: r3(tPre + 0.45), clip: spec.readyClip, fade: 0.15 });
+              pose({ t0: tPre, clip: spec.toReadyClip, fade: 0.12 });
+              pose({ t0: r3(tPre + 0.45), clip: spec.readyClip, fade: 0.15 });
             } else {
-              pushLayerSeg(tActor, mask, { t0: tPre, clip: spec.readyClip, fade: 0.15 });
+              pose({ t0: tPre, clip: spec.readyClip, fade: 0.15 });
             }
             if (entry) {
               entry.attach.push({
@@ -704,17 +639,20 @@ function resolveActorStances({ people, fights, tr, vehCompiled, registry, D }) {
           }
           // Release armR / upper right as the fight starts so fight.mjs blows & aims own the weapon
           if (mask !== "armL") {
-            pushLayerSeg(tActor, mask, { t0: r3(Math.max(0, f.t0 - 0.12)), clip: null, fade: 0.15 });
+            pose({ t0: r3(Math.max(0, f.t0 - 0.12)), clip: null, fade: 0.15 });
           }
 
           const tPost = r3(Math.min(D - 0.4, f.t1 + 0.8));
           const hasSoonFight = fights.some((nf, nIdx) => nIdx > fi && nf.t0 - f.t1 < 3.0);
+          if (raised && mask !== "armL" && !hasSoonFight && tPost < D - 0.6) {
+            pose({ t0: tPost, clip: resumeClip, fade: 0.3 });
+          }
           if (baseStance === "carry" && !hasSoonFight && tPost < D - 0.6) {
             if (spec.toCarryClip) {
-              pushLayerSeg(tActor, mask, { t0: tPost, clip: spec.toCarryClip, fade: 0.15 });
-              pushLayerSeg(tActor, mask, { t0: r3(tPost + 0.45), clip: spec.carryClip, fade: 0.2 });
+              pose({ t0: tPost, clip: spec.toCarryClip, fade: 0.15 });
+              pose({ t0: r3(tPost + 0.45), clip: spec.carryClip, fade: 0.2 });
             } else {
-              pushLayerSeg(tActor, mask, { t0: tPost, clip: spec.carryClip, fade: 0.3 });
+              pose({ t0: tPost, clip: spec.carryClip, fade: 0.3 });
             }
             if (entry) {
               entry.attach.push({

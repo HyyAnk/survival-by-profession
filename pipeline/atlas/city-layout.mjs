@@ -411,7 +411,7 @@ const out = {
   terrain: { version: TERRAIN_VERSION, seed: TSEED, region_km: [atlas.world.w, atlas.world.h], layers: atlas.terrain, urban: urbanPolys(atlas), bridges: (atlas.features || []).filter((f) => f.type === 'bridge' || f.type === 'causeway').map(({ id, name, type, carries, line }) => ({ id, name, type, carries, line })), tunnels: (atlas.features || []).filter((f) => f.type === 'tunnel').map(({ id, name, type, carries, line }) => ({ id, name, type, carries, line })) },
   roads, lots: lotsOut, place, mass, piers: piersOut, stats,
 };
-const dir = path.join(ROOT, 'channel/atlas/build/layout'); fs.mkdirSync(dir, { recursive: true });
+const dir = process.env.SBP_LAYOUT_STAGE || path.join(ROOT, 'channel/atlas/build/layout'); fs.mkdirSync(dir, { recursive: true });
 const file = path.join(dir, `${CID}_${NAME}.json`);
 // W6 streets: the carriageway / pavement polygons baked in (the loader skips that pass; docs/world-ground.md "Streets")
 { const { bakeStreets } = await import(pathToFileURL(path.join(ROOT, 'channel/h3/engine/city-streets.js')).href); out.streets = bakeStreets(out); }

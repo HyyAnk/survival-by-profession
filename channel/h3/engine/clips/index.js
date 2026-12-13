@@ -1,6 +1,16 @@
 // The clip library of the H3 motion core. A new move = one clip spec in a file here + its name in the list.
 import { registerClips, getClip, clipNames } from "../motion.js";
+import { SWIMMING_CLIPS } from "./swimming.js";
+import { AIRBORNE_CLIPS } from "./airborne.js";
+import { CABIN_CLIPS, CONTEXT_CLIPS } from "./performances.js";
+import { HANDHELD_CLIPS } from "./handheld.js";
 import { HUMAN_CLIPS } from "./human.js";
+import { SEATING } from "./seating.js";
+import { DESK } from "./desk.js";
+import { GROUND_REST } from "./ground-rest.js";
+import { REST_DETAILS } from "./rest-details.js";
+import { RECLINING } from "./reclining.js";
+import { POSTURE_TRANSITIONS } from "./posture-transitions.js";
 import { ATTENTION_CLIPS } from "./attention.js";
 import { BALANCE_CLIPS } from "./balance.js";
 import { RECOVERY_CLIPS } from "./recovery.js";
@@ -34,6 +44,10 @@ import { AIRCRAFT_CLIPS } from "./aircraft.js"; // wave 6f: helicopter pilot/cab
 import { WATERCRAFT_CLIPS } from "./watercraft.js"; // watercraft: row, helm, deck stance, pier/quay boarding & alighting
 import { RAIL_CLIPS } from "./rail.js"; // rail / train: platform step-in/out, standing pole brace, commuter/metro seat
 import { CARRY_CLIPS } from "./carry.js"; // Phase 3: stance, carry, shield & body-mount draw/stow transitions
+import { REACTION_CLIPS } from "./loot-reactions.js";
+import { PICKUP_CLIPS } from "./loot-pickup.js";
+import { STORAGE_CLIPS } from "./loot-storage.js";
+import { CONTAINER_CLIPS } from "./loot-container.js";
 import { SURVIVAL_SEARCH_CLIPS } from "./survival-search.js"; // wave 7 rows 50-51: search furniture & things
 import { SURVIVAL_FORTIFY_CLIPS } from "./survival-fortify.js"; // wave 7 rows 52-53: fortify & chains/ties
 import { SURVIVAL_CAMP_CLIPS } from "./survival-camp.js"; // wave 7 rows 54-56: food, fire, rest, watch, care
@@ -54,7 +68,19 @@ const TWINS = DEAD.filter((c) => c.fall || ["z_getup_back", "z_getup_front", "z_
 registerClips([...HUMAN_CLIPS, ...ACTING_CLIPS, ...ZOMBIE_CLIPS, ...MOCAP_CLIPS, ...COMBAT_CLIPS, ...ZOMBIE_COMBAT_CLIPS, ...FALL_CLIPS_Z, ...COMBAT2_CLIPS, ...ZOMBIE_WAVE1B_CLIPS, ...ZOMBIE_BARRIER_CLIPS, ...FIREARM_CLIPS, ...FIREFIGHT_CLIPS, ...ACTING2_CLIPS, ...TWOBODY_CLIPS, ...MOVING_CLIPS, ...VEHICLE_CLIPS, ...VEHICLE_COMBAT_CLIPS, LAND_FEET, ...TWINS, ...IMPALE_CLIPS, ...SHOCK_CLIPS, ...SMASH_CLIPS, ...CUT_CLIPS, ...DROWN_CLIPS, ...MACHINE_CLIPS, ...BITE_CLIPS, ...TURN_CLIPS, ...AT_VEHICLE_CLIPS, ...AIRCRAFT_CLIPS, ...WATERCRAFT_CLIPS, ...RAIL_CLIPS, ...CARRY_CLIPS, ...SURVIVAL_SEARCH_CLIPS, ...SURVIVAL_FORTIFY_CLIPS, ...SURVIVAL_CAMP_CLIPS, ...SURVIVAL_HANDS_CLIPS, ...SURVIVAL_PAIR_CLIPS]);
 
 registerClips([...ATTENTION_CLIPS, ...BALANCE_CLIPS, ...RECOVERY_CLIPS]);
+registerClips(CONTAINER_CLIPS);
+registerClips(STORAGE_CLIPS);
+registerClips(PICKUP_CLIPS);
+registerClips(REACTION_CLIPS);
+registerClips(HANDHELD_CLIPS);
+registerClips(SEATING);
+registerClips(DESK);
+registerClips(GROUND_REST);
+registerClips(REST_DETAILS);
+registerClips(RECLINING);
+registerClips(POSTURE_TRANSITIONS);
 registerClips([...CAPTIVE_CLIPS, ...RESTRAINT_ACTIONS, ...ZOMBIE_BOUND_CLIPS]);
+registerClips([...SWIMMING_CLIPS, ...CABIN_CLIPS, ...AIRBORNE_CLIPS, ...CONTEXT_CLIPS]);
 
 /** Clips for a picker: [{ name, label, kind, dur, mask, zombie, shared }]. */
 export function clipCatalog() {

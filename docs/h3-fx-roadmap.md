@@ -172,8 +172,19 @@ H3 engine, ported from what H2 already does (H2 inventory: `pipeline/h2/guide/bl
 `set-pieces.md`, `extinguisher.md`, `foley.md`; code `channel/h2/src/stage/99o_blast45.js`, `99t_smallfire.js`,
 `90b_e019_collapse_kit.js`, `99zy_e045i_topfire.js`, `99zw_e044b_3fire.js`, `src/rig/99e_blast45.js`).
 
-What H3 has today (`channel/h3/engine/fx.js`, 271 lines): rain, shed drops, muzzle flash + tracer + casings, thin gunsmoke,
-dust puffs (shot impact, boom, floor). `ballistics.js` / `sever.js`: gun × zone reactions, doll-like limb loss with a dust
+**H3 surface contacts (2026-12-13)** — Keep `target` (XYZ) on each scene shot. For a named performer, preserve
+`on` (actor id), `zone` and optional `side`. The paired fall contact sets the reaction time. Legacy XYZ stages
+can recover a unique match within 80 ms. Ambiguous events retain their authored endpoint. The sampled mesh triangle
+drives the streak endpoint, flecks and persistent scuff as the rig moves. A mark only appears on resolved geometry.
+Named figures and individual set meshes support marks. Instanced crowds keep their existing FX path.
+
+On a shot or set prefab, `impactMaterial` accepts `cloth`, `skin`, `concrete`, `wood`, `metal`, `glass` or `dirt`.
+The engine otherwise uses rig materials, common prefab types and textures. Dirt leaves no mark. Glass gets a small
+star crack. Full pane breakage remains a separate scene event. Run `node pipeline/h3/motion-shots.mjs` with
+`H3_SHOT_TEST_DIR` set to a scratch folder for an isolated fixture, then build that folder with `pipeline/h3/build.mjs`.
+
+The original H3 baseline included rain, shed drops, muzzle flash, tracer, casings, thin smoke and
+dust puffs for impacts, booms and falls. `ballistics.js` / `sever.js`: gun × zone reactions, doll-like limb loss with a dust
 puff. A fall `cause: "blast"` exists but only filters fall clips (`motion-track.js:2055`) — no radius, no fan-out, no FX.
 Item states `wrecked` / `burnt` / `broken` / `scorched` exist in the catalog but are build-time only.
 

@@ -168,7 +168,7 @@ const actors = {
 
         // Row 54: Food & fire (35.0 – 45.0)
         { t0: 34.5, clip: "idle_alert", yaw: -Math.PI / 2, fade: 0.25 },
-        { t0: 34.8, clip: "walk", to: [2.0, 0.08], arrive: 37.3, fade: 0.25 },
+        { t0: 34.7, clip: "walk", to: [2.0, 0.08], arrive: 37.2, fade: 0.25 },
         { t0: 37.3, clip: "idle_alert", yaw: 0, fade: 0.2 },
         { t0: 40.0, clip: "idle_alert", yaw: 0, fade: 0.15 },
         { t0: 42.3, clip: "idle_alert", yaw: 0, fade: 0.15 },
@@ -216,10 +216,10 @@ const actors = {
       ],
       items: [
         // Row 50 & 51
-        { t: "clip", act: "take", item: "can1", hand: "R", from: { place: "shelf1", slot: 3 } },
-        { t: "clip", act: "stow", item: "can1", hand: "R", to: { item: "bag1" } },
+        { t: "clip", clip: "search_shelf", clipStart: 6.05, act: "take", item: "can1", hand: "R", from: { place: "shelf1", slot: 3 } },
+        { t: "clip", clip: "stuff_bag", clipStart: 8.85, act: "stow", item: "can1", hand: "R", to: { item: "bag1" } },
         { t: 10.4, act: "put", item: "bag1", hand: "L", to: { world: [-1.7, 0, -0.72, 0] } },
-        { t: "clip", act: "take", item: "can2", hand: "R", from: { world: [-1.45, 0, -0.75, 0] } },
+        { t: "clip", clip: "pick_floor", clipStart: 13, act: "take", item: "can2", hand: "R", from: { world: [-1.45, 0, -0.75, 0] } },
         { t: 15.85, act: "put", item: "can2", hand: "R", to: { place: "table1", slot: 1 } },
 
         // Row 52: plank + hammer + nails (no overlapping R-hand items; hold_board with both hands, then hammer)
@@ -669,6 +669,9 @@ if (process.argv.includes("--probe")) {
     if (!ok) fails.push(`${code}: ${detail}`);
   };
 
+  const [, take, store] = wave7.itemsById.get("can1").states;
+  gate("SHELF_TO_BAG_TIMING", take.mode === "hand" && store.mode === "in_bag" &&
+    Math.abs(take.t - 7.562) < 0.001 && Math.abs(store.t - 9.807) < 0.001, `take=${take.t}, store=${store.t}`);
   gate("HAND_OFF_PROP", Math.max(maxHeldErr, maxGrip2Err) <= 0.02, `heldMax=${(maxHeldErr * 1000).toFixed(2)}mm (${worstHeld || "-"}), grip2Max=${(maxGrip2Err * 1000).toFixed(2)}mm (${worstGrip2 || "-"})`);
   gate("PROP_POP", maxUnheldPop <= 0.001, `maxJump=${(maxUnheldPop * 1000).toFixed(3)}mm (${worstPop || "-"})`);
   gate("THROUGH_FURNITURE", furnHits === 0, `hits=${furnHits}${worstFurn ? " (" + worstFurn + ")" : ""}`);

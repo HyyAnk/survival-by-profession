@@ -60,7 +60,7 @@ const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.3, 2000);
 const noInk = [];
 const composer = createOutlineComposer(renderer, scene, camera, { excludeFromOutline: noInk, inkStrength: 1 });
 const toonGrad = makeToonGradient();
-applyCityAtmosphere(scene, camera, layout.terrain ? { near: 1200, far: 16000 } : { near: 330, far: 1450 });
+applyCityAtmosphere(scene, camera, layout.terrain ? { near: 1200, far: 22000 } : { near: 330, far: 1450 });
 // the baked terrain shade (pipeline/atlas/terrain-shade-build.mjs); missing → the horizon is baked at load, no fine normals
 // the file also carries the land's erosion (terrain-erode.mjs): ?erosion=0 = the plain relief (a .noero file, --no-erosion)
 const shadeFile = !layout.terrain ? null : await (async () => {

@@ -11,6 +11,7 @@ import * as THREE from "../vendor/three.module.js";
 import { buildItem } from "../../atlas/kit/item-three.js";
 import { builtModels } from "./city.js";
 import { createScreenSurface } from "./screens3d.js";
+import { fitCrateHands } from "./prop-crate.js";
 import { solveArmIK } from "./rig.js";
 
 const HERO_LAYER = 7;
@@ -78,7 +79,7 @@ export function makeItem(kit, id, { params = {}, pose = {}, lod = 0, toonGrad = 
   };
 }
 
-const FIST = { R: [0.012, -0.071, 0], L: [-0.012, -0.071, 0] };
+export const FIST = { R: [0.012, -0.071, 0], L: [-0.012, -0.071, 0] };
 
 const _awPos = new THREE.Vector3();
 const _awQuat = new THREE.Quaternion();
@@ -382,6 +383,7 @@ export function solveTwoHandItemIK(fig, item, opts = {}) {
   // Quick pass-1 IK to get natural forearm orientation and test if authored palm twists the wrist upside down
   let qHandWorld = _ikQuatA;
   if (!opts.respectPalm) {
+    const oldShoulder = shoulderNode.quaternion.clone(), oldElbow = elbowNode.quaternion.clone();
     _ikFistOff.set(...FIST[supportHand]).applyQuaternion(_ikQuatA).multiplyScalar(scale);
     _ikWristTgt.copy(_ikGripPos).sub(_ikFistOff);
     solveArmIK(fig, supportHand, _ikWristTgt, _ikPole, 1.0, 0);
@@ -390,6 +392,9 @@ export function solveTwoHandItemIK(fig, item, opts = {}) {
     const angA = _ikElbowQ.angleTo(_ikQuatA);
     const angB = _ikElbowQ.angleTo(_ikQuatB);
     if (angB + 0.35 < angA) qHandWorld = _ikQuatB;
+    // Discard the trial pose so a partial blend starts at the animated arm.
+    shoulderNode.quaternion.copy(oldShoulder);
+    elbowNode.quaternion.copy(oldElbow);
   }
 
   // Exact pass-2 IK placing the support fist center onto grip_l world position
@@ -659,7 +664,8 @@ function resolveStateWorldPose(entry, st, figures, prefabsById) {
   if (!handNode) return null;
   handNode.updateWorldMatrix(true, false);
 
-  const gripName = st.grip
+  const lift = entry.spec.id === "crate" && item.anchor("lift_l") && item.anchor("lift_r");
+  const gripName = st.grip || (lift ? (hand === "R" ? "lift_l" : "lift_r") : null)
     || (st.stance === "carry" && item.anchor("grip_carry") ? "grip_carry" : null)
     || (hand === "L" ? (item.anchor("grip_l") ? "grip_l" : "grip_r") : "grip_r");
   const a = item.anchor(gripName) || { pos: [0, 0, 0], axis: [0, 0, 1], palm: [1, 0, 0] };
@@ -668,8 +674,8 @@ function resolveStateWorldPose(entry, st, figures, prefabsById) {
 
   const fistWorldPos = new THREE.Vector3(...FIST[hand]).applyMatrix4(handNode.matrixWorld);
   let itemWorldQuat;
-  if (doHang || doAim) {
-    fig.root.getWorldQuaternion(_qTmp);
+  if (lift || doHang || doAim) {
+    (lift ? fig.upperChest : fig.root).getWorldQuaternion(_qTmp);
     _eTmp.setFromQuaternion(_qTmp, "YXZ");
     const pitch = doAim ? ((st.aimPitch ?? 12) * Math.PI) / 180 : 0;
     itemWorldQuat = new THREE.Quaternion().setFromEuler(_eTmp.set(pitch, _eTmp.y, 0, "YXZ"));
@@ -682,6 +688,15 @@ function resolveStateWorldPose(entry, st, figures, prefabsById) {
     const R = new THREE.Matrix4().multiplyMatrices(Mh, Mi.clone().transpose());
     const qLocal = new THREE.Quaternion().setFromRotationMatrix(R);
     itemWorldQuat = handNode.getWorldQuaternion(new THREE.Quaternion()).multiply(qLocal);
+  }
+  if (lift && st.twoHand) {
+    const mid = fig.upperChest.worldToLocal(fistWorldPos);
+    mid.x = 0;
+    mid.z = Math.max(mid.z, 0.36);
+    mid.y = Math.max(mid.y, 0.045);
+    const pos = fig.upperChest.localToWorld(mid);
+    pos.y -= item.anchor(gripName).pos[1];
+    return { pos, quat: itemWorldQuat, actor: st.actor, hand, mode, state: st };
   }
   getAnchorInItemGroup(item, gripName, _aLocPos);
   const pos = fistWorldPos.sub(_aLocPos.clone().applyQuaternion(itemWorldQuat));
@@ -781,6 +796,15 @@ export function createSceneItems({ sceneSpec, figures, prefabsById, heroActorId 
           blendK = u * u * (3 - 2 * u);
           wrapper.position.copy(prevPose.pos).lerp(curPose.pos, blendK);
           wrapper.quaternion.copy(prevPose.quat).slerp(curPose.quat, blendK);
+          if (prevPose.hand && prevPose.hand === curPose.hand && prevPose.actor === curPose.actor) {
+            // Interpolate the local contact before rotating it. Linear world
+            // translation cuts through the hand when a long prop turns.
+            const joint = figures.get(curPose.actor)["hand" + curPose.hand];
+            const pivot = new THREE.Vector3(...FIST[curPose.hand]).applyMatrix4(joint.matrixWorld);
+            const local = pose => pivot.clone().sub(pose.pos).applyQuaternion(pose.quat.clone().invert());
+            const offset = local(prevPose).lerp(local(curPose), blendK).applyQuaternion(wrapper.quaternion);
+            wrapper.position.copy(pivot).sub(offset);
+          }
         } else {
           wrapper.position.copy(curPose.pos);
           wrapper.quaternion.copy(curPose.quat);
@@ -806,7 +830,7 @@ export function createSceneItems({ sceneSpec, figures, prefabsById, heroActorId 
       const supportHand = hand === "L" ? "R" : "L";
 
       // Main hand shape (if holding cleanly or near settled)
-      const mainShape = st.shape ?? "grip";
+      const mainShape = st.shape ?? (entry.spec.id === "keys" ? "pinch" : entry.spec.id === "crate" ? "flat" : "grip");
       if (mainShape && act.blendK >= 0.45 && fig.setHandSide) {
         try { fig.setHandSide(hand, mainShape); } catch { /* ignore */ }
       }
@@ -816,11 +840,18 @@ export function createSceneItems({ sceneSpec, figures, prefabsById, heroActorId 
       let thW = thSpec === false ? 0
         : thSpec === true ? 1
         : (thSpec != null ? evalKeys(thSpec, t, 0) : (st.stance === "carry" ? 0 : (isAutoTwoHandItem(entry.item, !!st.aim) ? 1 : 0)));
-      if (thW > 0.001 && act.blendK < 1) thW *= act.blendK;
+      if (thW > 0.001 && act.blendK < 1) {
+        const prev = entry.states[entry.states.indexOf(st) - 1];
+        if (!prev?.twoHand || prev.mode !== "hand" || prev.actor !== act.actor || prev.hand !== hand) thW *= act.blendK;
+      }
       if (thW <= 0.001) continue;
       if (occupiedHands.get(act.actor)?.has(supportHand)) continue;
       if (ikSuppressed.get(act.actor)?.has(supportHand)) continue;
 
+      if (entry.spec.id === "crate") {
+        fitCrateHands(fig, entry.item, thW);
+        continue;
+      }
       solveTwoHandItemIK(fig, entry.item, {
         mainHand: hand,
         weight: thW,

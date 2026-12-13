@@ -1,5 +1,7 @@
 # H3 Weapon & Item Stance, Mount & Carry System
 
+See [prop performance and review](h3-prop-review.md) for clip masks, the handheld catalogue, acting, the review page and current verification. The shield now retains the same hand anchor across both poses. The legacy alternate anchor remains available for explicitly authored scenes.
+
 Technical reference for the H3 3-D stance, carry, body-mount, and draw/stow pipeline (implemented across `channel/atlas/kit/`, `channel/h3/engine/`, and `pipeline/h3/`).
 
 ---
@@ -11,7 +13,7 @@ Every handheld item or weapon on an actor occupies one of four stances at any ti
 | Stance | Description | Hand & Mount Behavior | Typical Triggers |
 |---|---|---|---|
 | **`stowed`** | Sheathed, holstered, or slung on the body | Item attaches via `mode: "stow"` to one of 7 body mounts (`holster`, `belt_l`, `pelvis_back`, `back`, `chest`, `shoulder_r`, `head`). Hands stay free. | Casual dialogue, driving (`seat_driver`/`seat_rider`), climbing ladders/fences/ropes, two-handed crate carry (`carry_box`), pushing, or `% STAGE ... (stowed)`. |
-| **`carry`** | Carried casually during movement or patrol | Held in hand (`grip_carry` if defined) in a relaxed, low-fatigue pose compatible with `walk` / `jog` / `stand_relaxed` (e.g., horizontal riot shield at hip, axe/baton low at thigh, one-hand rifle carry). `aim` and auto-two-hand IK are disabled. | Default stance for weapons held in `loadout` (`right`/`left`/`both`) outside combat, patrol scenes, or `% STAGE ... (carry)`. |
+| **`carry`** | Carried casually during movement or patrol | Held in hand (`grip_carry` if defined) in a relaxed, low-fatigue pose compatible with `walk` / `jog` / `stand_relaxed` (e.g., an item at the hip or carried at the side). `aim` and auto-two-hand IK are disabled. | Default stance for weapons held in `loadout` (`right`/`left`/`both`) outside combat, patrol scenes, or `% STAGE ... (carry)`. |
 | **`ready`** | Raised defensive or alert guard stance | Uses primary combat grip (`grip_r`/`grip_l`), two-hand IK (`twoHand: true`) when appropriate, and alert guard clips (`shield_guard`, `pistol_low`, `longgun_ready`, `melee_ready`, `melee_ready_1h`, `blade_ready`, `knife_ready`). | Threatened patrol (`% STAGE ... (ready)`), approaching zombies, pre-fight alert lead-in (`f.t0 - 0.65 s`), or `"raises ... shield"` / `"draws"` narration. |
 | **`engage`** | Active firing, striking, bracing, or device use | Active combat/aim/device clips (`pistol_aim`, `longgun_aim`, `shield_brace`, `shield_bash`, melee `attack`, `flashlight_aim`, `radio_talk`). | `[FIGHT]` blocks, gunfire, blows, shield bashes, active flashlight aiming. |
 

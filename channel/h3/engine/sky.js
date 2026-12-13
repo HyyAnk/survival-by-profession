@@ -1,3 +1,4 @@
+import { CLOUD_FIELD, cloudUniforms, setClouds } from "./land-atmosphere.js";
 import * as THREE from "../vendor/three.module.js";
 import { createWaterReflect } from "./water-reflect.js";
 
@@ -194,10 +195,11 @@ const NOISE_GLSL = /* glsl */ `
     return mix(mix(sbpHash(i), sbpHash(i + vec2(1, 0)), f.x), mix(sbpHash(i + vec2(0, 1)), sbpHash(i + vec2(1, 1)), f.x), f.y);
   }`;
 
-function createDome() {
+function createDome(clouds) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false,
     uniforms: {
+      ...clouds, uVeil: { value: new THREE.Vector4() }, uCloudEye: { value: new THREE.Vector3() }, uCloudFrame: { value: new THREE.Matrix3() },
       uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGround: { value: new THREE.Color() },
       uCloudLit: { value: new THREE.Color() }, uCloudDark: { value: new THREE.Color() },
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uSunVis: { value: 1 },
@@ -208,6 +210,9 @@ function createDome() {
       varying vec3 vDir;
       void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
+      ${CLOUD_FIELD}
+      uniform vec4 uVeil;
+      uniform vec3 uCloudEye; uniform mat3 uCloudFrame;
       uniform vec3 uZen, uHor, uGround, uCloudLit, uCloudDark, uSunDir, uSunCol, uMoonDir;
       uniform float uSunVis, uNight, uCloud, uGrey, uFlash, uTime;
       uniform vec2 uWind;
@@ -236,9 +241,21 @@ function createDome() {
         float n = fbm(uv * 1.3);
         float cover = smoothstep(1.02 - uCloud * 0.95, 1.22 - uCloud * 0.85, n + 0.25) * smoothstep(-0.02, 0.18, h);
         vec3 cl = mix(uCloudDark, uCloudLit, smoothstep(0.35, 0.85, n) * 0.8 + 0.2 * max(sd, 0.0));
+        if (uCloudState.y > 0.0 && h > 0.0) {
+          vec3 ray = uCloudFrame * d;
+          float deck = lcDeck(uCloudEye, ray);
+          float detail = fbm(uv * 6.0 + 5.7);
+          float low = lcCover(deck + (detail - 0.5) * 0.28) * smoothstep(0.01, 0.17, h);
+          float wisps = smoothstep(0.51,0.76,fbm(uv * vec2(2.6,7.4) + 31.0)) * smoothstep(0.02,0.32,h);
+          vec3 edge = mix(uCloudLit, uSunCol, 0.32 * max(sd,0.0));
+          col = mix(col, edge, wisps * 0.38 * uCloudState.y);
+          cl = mix(uCloudDark, edge * 1.23, smoothstep(0.18,0.78,detail) + 0.16 * max(sd,0.0));
+          cover = max(cover, low * 0.86 * uCloudState.y);
+        }
         col = mix(col, cl, cover * 0.92);
         col = mix(col, mix(uCloudDark, uCloudLit, 0.55 + 0.25 * h), uGrey * 0.82 * smoothstep(-0.1, 0.05, h));
         col += vec3(0.78, 0.84, 1.0) * uFlash * (0.55 + 0.45 * cover);
+        col = mix(col, uVeil.rgb, uVeil.w * (1.0 - smoothstep(0.22, 0.78, h)));
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -625,7 +642,10 @@ export function createSky({ scene, camera, renderer, spec, excludeFromOutline, c
   const baseFog = scene.fog && scene.fog.isFog ? { near: scene.fog.near, far: scene.fog.far } : scene.fog && scene.fog.isFogExp2 ? { near: 0, far: 2.3 / scene.fog.density } : null;
   scene.fog = new THREE.Fog(0xffffff, baseFog?.near ?? 1e5, baseFog?.far ?? 2e5);
 
-  const dome = !indoor && spec.dome !== false ? createDome() : null;
+  const clouds = cloudUniforms(), terrainU = city?.terrainShade?.uniforms;
+  const cloudFrame = new THREE.Matrix4(), localSun = new THREE.Vector3();
+  if (terrainU?.uCloudOrigin) clouds.uCloudOrigin.value.copy(terrainU.uCloudOrigin.value);
+  const dome = !indoor && spec.dome !== false ? createDome(clouds) : null;
   if (dome) { scene.add(dome); excludeFromOutline.push(dome); }
   // precipitation is built only when some key asks for it
   const keysAll = [spec, ...(spec.keys || [])];
@@ -778,6 +798,17 @@ export function createSky({ scene, camera, renderer, spec, excludeFromOutline, c
 
     if (dome && cam) {
       const U = dome.material.uniforms;
+      if (city?.terrain && city.group) {
+        city.group.updateWorldMatrix(true, false);
+        cloudFrame.copy(city.group.matrixWorld).invert();
+        U.uCloudEye.value.copy(cam.position).applyMatrix4(cloudFrame);
+        U.uCloudFrame.value.setFromMatrix4(cloudFrame);
+        localSun.copy(dir).transformDirection(cloudFrame);
+        const mist = (1 - sstep(2, 28, elev)) * day * 0.47 + 0.08 * day;
+        setClouds(clouds, t, s, localSun, day, mist);
+        if (terrainU?.uCloudState) setClouds(terrainU, t, s, localSun, day, mist);
+      }
+      U.uVeil.value.set(fogC.r, fogC.g, fogC.b, city?.terrain ? 1 - sstep(55, 520, scene.fog.far) : 0);
       U.uZen.value.copy(L.zen); U.uHor.value.copy(L.hor); U.uGround.value.copy(L.hor).multiplyScalar(0.55);
       U.uCloudLit.value.copy(cloudLit); U.uCloudDark.value.copy(cloudDark);
       U.uSunDir.value.copy(dir); U.uSunCol.value.copy(L.sun); U.uSunVis.value = sstep(-4, 1, elev);

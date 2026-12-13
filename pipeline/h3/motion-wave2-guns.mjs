@@ -181,7 +181,7 @@ const scene = {
     if (a) (a.target = sh.target), delete a.on;
     const did = tr.segs.filter((s) => s.t0 >= sh.t - 0.01 && s.t0 <= sh.t + 0.1).map((s) => s.clip.name);
     console.log(`  ${sh.t.toFixed(2).padStart(6)}s  ${sh.actor} -> ${sh.on.padEnd(4)} head  ${did.join(", ") || "-"}  @ ${J.headP.x.toFixed(2)}, ${J.headP.y.toFixed(2)}, ${J.headP.z.toFixed(2)}`);
-    delete sh.on;
+    sh.zone = "head";
   }
   // where each club blow's striking end is when it lands (the weapon frame's butt / muzzle vs the target point)
   for (const c of contacts.filter((k) => k.kind === "attack")) {

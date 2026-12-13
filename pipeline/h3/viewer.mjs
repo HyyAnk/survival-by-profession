@@ -18,8 +18,10 @@ const server = http.createServer((req, res) => {
     return res.end();
   }
   if (rel.endsWith("/")) rel += "index.html";
-  const file = path.resolve(ROOT, "." + rel);
-  if (file !== ROOT && !file.startsWith(ROOT + path.sep)) {
+  const atlas = /^\/atlas\/(?:kit\/(?:models\/[\w-]+\.mjs|kit\.mjs|item-three\.js|palette\.json)|vendor\/(?:earcut|simplex-noise|polygon-clipping)\.js|ground\/terrain\.mjs)$/.test(rel);
+  const root = atlas ? path.resolve(ROOT, "../atlas") : ROOT;
+  const file = path.resolve(root, "." + (atlas ? rel.slice("/atlas".length) : rel));
+  if (file !== root && !file.startsWith(root + path.sep)) {
     res.writeHead(403);
     return res.end("forbidden");
   }

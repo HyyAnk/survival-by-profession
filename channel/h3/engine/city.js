@@ -62,7 +62,7 @@ const Y = { base: -0.08, lot: -0.04, walk: 0.0, road: 0.02, line: 0.035 };   // 
  * @param {Array} [o.paving]          Stage slabs in layout metres. Only suppress ground tufts.
  * @param {object} [o.omit]           { places?: number[], mass?: number[], lots?: string[], near?: [[x, z, r]] } host buildings omitted
  */
-export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 650], signs = true, noInk = [], clear = [], paving = [], omit = null, stage = null, horizon = undefined, massGlow = false, look = "flat", terrainShade = true, terrainFile = null, landTrees = true, landRocks = true, waterReflect = true, disaster = null, farCity = null, farGlow = massGlow, farTraffic = true }) {
+export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = layout.lodDist ?? [230, 650], signs = true, noInk = [], clear = [], paving = [], omit = null, stage = null, horizon = undefined, massGlow = false, look = "flat", terrainShade = true, terrainFile = null, landTrees = true, landRocks = true, waterReflect = true, disaster = null, farCity = null, farGlow = massGlow, farTraffic = true }) {
   const { LIB, palette } = kit, CITY = layout.city;
   const D = resolveDisaster(disaster);
   const origin = stage?.at || [0, 0];
@@ -111,7 +111,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   const { heightAt, surfaceAt } = G;
   // the far city (city-far.js, owner 2026-12-10): every atlas lot round the layout, out to the horizon, as plain massing —
   // a high camera sees whole cities instead of the layout's island on grey land. farCity = the baked file { meta, bytes }.
-  const far = farCity?.meta && horizon !== null && layout.terrain ? createFarCity({ data: farCity, layout, heightAt, waterAt: G.waterAt, toon, palette, horizon: horizon || {}, noInk, glow, lights: farGlow && !blackout, traffic: farTraffic }) : null;
+  const far = farCity?.meta && horizon !== null && layout.terrain ? createFarCity({ data: farCity, layout, heightAt, waterAt: G.waterAt, toon, palette, ringHeight: G.ringHeight, noInk, glow, lights: farGlow && !blackout, traffic: farTraffic }) : null;
   if (far) { group.add(far.group); stats.far = far.stats; }
   const baseY = new Map();   // placement idx -> the height its base stands at (the lowest corner: never floats)
   // a corner standing over the water (a lot the planner's smoother coast let poke past a quay) never pulls a base down
@@ -240,7 +240,7 @@ export function createCity({ layout, kit, toonGrad, tile = 150, lodDist = [230, 
   const omitNear = omit?.near || [];
   const isOmittedPlace = (pl, idx) => {
     if (pl.bridge) return false;
-    if (omitPlaces.has(idx)) return true;
+    if (pl.noParking || omitPlaces.has(idx)) return true;
     if ((!pl.prop || omit?.siteProps) && pl.lot && omitLots.has(pl.lot)) return true;
     if (!pl.prop && omitNear.some(([x, z, r]) => Math.hypot(pl.at[0] - x, pl.at[1] - z) < r)) return true;
     return false;

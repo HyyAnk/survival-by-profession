@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Cầm nắm &amp; đạo cụ · H3</title>
+    <link rel="stylesheet" href="./props.css" />
+  </head>
+  <body>
+    <header>
+      <a href="./">‹ H3 Viewer</a>
+      <h1>Cầm nắm &amp; đạo cụ</h1>
+    </header>
+    <main>
+      <section aria-label="Khung hình">
+        <div class="toolbar">
+          <select id="view" aria-label="Góc nhìn">
+            <option value="all">Ba góc</option>
+            <option value="compare">So sánh</option>
+            <option value="front">Chính diện</option>
+            <option value="side">Góc bên</option>
+            <option value="quarter">Góc ¾</option>
+          </select>
+          <label><input type="checkbox" id="close" /> Cận tay</label>
+          <label><input type="checkbox" id="points" /> Điểm chạm</label>
+        </div>
+        <div id="stage">
+          <canvas aria-label="Nhân vật 3D và đạo cụ"></canvas>
+          <div id="key" hidden></div>
+          <div id="labels" aria-hidden="true"></div>
+          <div id="loading" role="status"><span>Đang tải nhân vật…</span><button id="retry" hidden>Thử lại</button></div>
+        </div>
+        <div class="transport">
+          <button id="play" disabled>Phát</button>
+          <input type="range" id="time" min="0" max="6" step="0.01" value="1.65" aria-label="Thời gian" />
+          <output for="time" id="clock">1,65 / 6 s</output>
+          <select id="speed" aria-label="Tốc độ phát">
+            <option value="0.25">0,25×</option>
+            <option value="0.5">0,5×</option>
+            <option value="1" selected>1×</option>
+          </select>
+        </div>
+      </section>
+      <aside>
+        <fieldset>
+          <legend>Nhân vật</legend>
+          <label
+            >Trang phục<select id="outfit">
+              <option value="survivor">Người sống sót</option>
+              <option value="uniform">Đồng phục</option>
+              <option value="coat">Áo khoác dài</option>
+            </select></label
+          >
+          <label>Đạo cụ<select id="item"></select></label>
+          <label hidden
+            >Loại khiên<select id="variant">
+              <option value="clear">Trong suốt</option>
+              <option value="round">Tròn</option>
+            </select></label
+          >
+          <label hidden
+            >Tay phải<select id="right">
+              <option value="">Tay trống</option>
+            </select></label
+          >
+          <label id="handRow" hidden
+            >Tay<select id="hand">
+              <option value="R">Phải</option>
+              <option value="L">Trái</option>
+            </select></label
+          >
+        </fieldset>
+        <fieldset>
+          <legend>Diễn xuất</legend>
+          <label
+            >Trạng thái<select id="stance">
+              <option value="carry">Cầm thường</option>
+              <option value="ready" selected>Sẵn sàng</option>
+              <option value="cycle">Chuyển qua lại</option>
+            </select></label
+          >
+          <label
+            >Động tác<select id="base">
+              <option value="idle_alert">Đứng</option>
+              <option value="walk">Đi bộ</option>
+              <option value="run">Chạy</option>
+              <option value="sit_chair">Ngồi</option>
+            </select></label
+          >
+          <label
+            >Sắc thái<select id="mood">
+              <option value="">Theo tư thế</option>
+              <option value="relaxed">Thư giãn</option>
+              <option value="alert">Cảnh giác</option>
+              <option value="tense">Căng thẳng</option>
+              <option value="startled">Giật mình</option>
+              <option value="exhausted">Kiệt sức</option>
+              <option value="injured">Bị thương</option>
+            </select></label
+          >
+        </fieldset>
+        <div class="audit">
+          <h2>Kiểm tra khung hình</h2>
+          <p id="report" role="status">Đang chờ hình</p>
+        </div>
+      </aside>
+    </main>
+    <footer>
+      <span>Develop - Design - Deliver by HyyAnk | Dư Ngọc Minh Hoàng</span><span>HyyAnk | Dư Ngọc Minh Hoàng</span>
+    </footer>
+    <script type="module" src="./props.js"></script>
+  </body>
+</html>

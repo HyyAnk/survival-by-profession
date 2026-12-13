@@ -91,6 +91,7 @@ function lift(scene,world,event,colliders) {
 function contact(fig,e,t) {
   const w=fade(e,t);
   if(e.op==="sit" || e.op==="rest") {
+    if(e.posture) return; // already fitted by evalTrack, including planted feet
     fig.root.updateMatrixWorld(true);
     const target=vec(e.contact), pelvis=fig.pelvis.getWorldPosition(new THREE.Vector3());
     target.y+=e.op==="sit"?.105:.15;

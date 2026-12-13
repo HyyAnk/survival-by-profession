@@ -1,5 +1,6 @@
 import * as THREE from "../vendor/three.module.js";
 import { makeRng } from "./materials.js";
+import { createImpactFx } from "./impact-fx.js";
 
 /**
  * Deterministic FX manager for H3 scenes:
@@ -88,10 +89,11 @@ export function createFxSystem(scene, excludeFromOutline, fxSpec = {}) {
     excludeFromOutline.push(sh);
   }
 
+  const drawImpacts = createImpactFx(scene, excludeFromOutline);
   const smokeWisps = [];
-  const smokeMat = new THREE.MeshBasicMaterial({ color: 0xd4dcdf, transparent: true, opacity: 0.22 });
-  for (let i = 0; i < 10; i++) {
-    const sm = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), smokeMat.clone());
+  const smokeMat = new THREE.MeshBasicMaterial({ color: 0xd4dcdf, transparent: true, depthWrite: false });
+  for (let i = 0; i < 3; i++) {
+    const sm = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), smokeMat.clone());
     sm.visible = false;
     scene.add(sm);
     smokeWisps.push(sm);
@@ -100,7 +102,7 @@ export function createFxSystem(scene, excludeFromOutline, fxSpec = {}) {
 
   const puffs = [];
   const puffMat = new THREE.MeshBasicMaterial({ color: 0xe6eae8, transparent: true, opacity: 0.72 });
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 11; i++) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), puffMat.clone());
     m.visible = false;
     scene.add(m);
@@ -149,8 +151,6 @@ export function createFxSystem(scene, excludeFromOutline, fxSpec = {}) {
 
     let flashActive = false;
     let tracerActive = false;
-    let latestShotAge = 99;
-    let latestImpact = null;
     let latestSmokeOrigin = null;
     let latestSmokeAge = 99;
 
@@ -161,28 +161,27 @@ export function createFxSystem(scene, excludeFromOutline, fxSpec = {}) {
 
       if (age >= 0 && age < 0.085 && origin) {
         flashActive = true;
-        const mPos = activeMuzzle || origin;
+        const mPos = origin;
         muzzleLight.position.copy(mPos);
         muzzleLight.intensity = (1 - age / 0.085) * 1.1;
         flashStar.position.copy(mPos);
         flashStar.rotation.y = t * 40;
         flashStar.scale.setScalar(0.30 + (1 - age / 0.085) * 0.26);
 
-        if (ev.target && age < 0.065) {
+        const flight = (ev.impactT ?? ev.t) - ev.t;
+        if (ev.target && age < flight + .034) {
           tracerActive = true;
-          const dir = new THREE.Vector3().subVectors(ev.target, mPos);
+          const dir = new THREE.Vector3().subVectors(ev.surface?.point ?? ev.target, mPos);
           const len = dir.length();
-          tracerMesh.position.copy(mPos).addScaledVector(dir, 0.5);
-          tracerMesh.scale.set(1, len, 1);
+          const tip = flight > 0 ? Math.min(1, age / flight) : 1;
+          const tail = Math.max(0, tip - Math.min(.24, .32 / (len || 1)));
+          tracerMesh.position.copy(mPos).addScaledVector(dir, (tail + tip) / 2);
+          tracerMesh.scale.set(.45, len * (tip - tail), .45);
           tracerMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
           tracerMesh.visible = true;
         }
       }
-      if (age >= 0 && age < 0.55) {
-        latestShotAge = age;
-        latestImpact = ev.target;
-      }
-      if (age >= 0.05 && age < 1.85 && ev.muzzle) {
+      if (age >= 0.05 && age < .49 && ev.muzzle && age - .05 < latestSmokeAge) {
         latestSmokeOrigin = ev.muzzle;
         latestSmokeAge = age - 0.05;
       }
@@ -221,20 +220,20 @@ export function createFxSystem(scene, excludeFromOutline, fxSpec = {}) {
     }
     if (!tracerActive) tracerMesh.visible = false;
 
-    if (latestSmokeOrigin && latestSmokeAge < 1.8) {
+    if (latestSmokeOrigin) {
       for (let i = 0; i < smokeWisps.length; i++) {
         const w = smokeWisps[i];
-        const wAge = latestSmokeAge - i * 0.09;
-        if (wAge > 0 && wAge < 1.15) {
-          const k = wAge / 1.15;
+        const wAge = latestSmokeAge - i * .05;
+        if (wAge > 0 && wAge < .34) {
+          const k = wAge / .34;
           w.visible = true;
           w.position.set(
-            latestSmokeOrigin.x + Math.sin(wAge * 5 + i * 1.7) * (0.04 + k * 0.14),
+            latestSmokeOrigin.x + Math.sin(wAge * 5 + i * 1.7) * (.015 + k * .04),
             latestSmokeOrigin.y + wAge * 0.58,
-            latestSmokeOrigin.z + Math.cos(wAge * 4 + i * 1.3) * (0.04 + k * 0.12)
+            latestSmokeOrigin.z + Math.cos(wAge * 4 + i * 1.3) * (.015 + k * .04)
           );
           w.scale.setScalar(0.42 + k * 1.45);
-          w.material.opacity = (1 - k) * 0.22;
+          w.material.opacity = (1 - k) * .065;
         } else {
           w.visible = false;
         }
@@ -243,16 +242,15 @@ export function createFxSystem(scene, excludeFromOutline, fxSpec = {}) {
       for (const w of smokeWisps) w.visible = false;
     }
 
-    if (latestImpact) showPuffCluster(0, 5, latestImpact, latestShotAge, 0.52, 0.34);
-    else showPuffCluster(0, 5, new THREE.Vector3(), 99);
+    drawImpacts(t, shotEvents);
 
     let latestBoomAge = 99;
     for (const bt of boomHits) {
       const a = t - bt;
       if (a >= 0 && a < 0.65) latestBoomAge = Math.min(latestBoomAge, a);
     }
-    if (boomSpot && latestBoomAge < 0.65) showPuffCluster(5, 5, boomSpot, latestBoomAge, 0.65, 0.72);
-    else showPuffCluster(5, 5, new THREE.Vector3(), 99);
+    if (boomSpot && latestBoomAge < 0.65) showPuffCluster(0, 5, boomSpot, latestBoomAge, 0.65, 0.72);
+    else showPuffCluster(0, 5, new THREE.Vector3(), 99);
 
     let activeImpact = null;
     let impactAge = 99;
@@ -263,8 +261,8 @@ export function createFxSystem(scene, excludeFromOutline, fxSpec = {}) {
         activeImpact = fi.pos;
       }
     }
-    if (activeImpact) showPuffCluster(10, 6, activeImpact, impactAge, 0.60, 0.55);
-    else showPuffCluster(10, 6, new THREE.Vector3(), 99);
+    if (activeImpact) showPuffCluster(5, 6, activeImpact, impactAge, 0.60, 0.55);
+    else showPuffCluster(5, 6, new THREE.Vector3(), 99);
   }
 
   return { update };

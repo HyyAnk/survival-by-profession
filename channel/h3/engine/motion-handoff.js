@@ -16,6 +16,10 @@ import {
   evalKeys,
   isAutoTwoHandItem,
 } from "./items.js";
+import { mountPockets } from "./loot-pockets.js";
+import { prepareDrop } from "./loot-drop.js";
+import { makePack, packPose, updatePack } from "./loot-pack.js";
+import { fitLootContacts } from "./loot-contact.js";
 import { createItemKeys, resolveClipTagTime } from "./item-keys.js";
 import { trackEvents } from "./motion-track.js";
 import { addRestraintState, isWorn, legacyWristTransfer, restraintErrors, restraintTime, wornState } from "./restraint-state.js";
@@ -321,6 +325,7 @@ function initialStateFromAt(at, fallbackActor) {
   if (at.place != null) {
     return { t: 0, mode: "place", place: at.place, slot: at.slot ?? "top", offset: at.offset, yaw: at.yaw, rot: at.rot, deg: at.deg, rest: at.rest !== false };
   }
+  if (at.pocket) return {t:0, mode:"in_pocket", actor:at.actor, pocket:at.pocket};
   if (at.mount) {
     return { t: 0, mode: "stow", actor: at.actor || fallbackActor, mount: at.mount, grip: at.grip, offset: at.offset, rot: at.rot, yaw: at.yaw, deg: at.deg };
   }
@@ -343,8 +348,12 @@ function resolveEventTime(ev, track, kind, cursorT) {
   const tag = resolveClipTagTime(track, kind, {
     clipName: ev.clip || null,
     hand: ev.hand || null,
-    after: cursorT,
+    clipStart: ev.clipStart,
+    after: ev.clipStart == null ? cursorT : -1e-6,
   });
+  if (!tag && ev.clipStart != null) {
+    throw new Error(`[ITEM_TIMING] ${ev.item} ${ev.act} missing ${kind} on ${ev.clip} at ${ev.clipStart}`);
+  }
   return tag ? tag.t : Math.max(0, cursorT);
 }
 
@@ -435,7 +444,7 @@ function resolveWave7StatePose(entry, st, ctx) {
     fig.root.getWorldQuaternion(_qTmp);
     _eTmp.setFromQuaternion(_qTmp, "YXZ");
     const pitch = doAim ? ((st.aimPitch ?? 12) * Math.PI) / 180 : 0;
-    itemWorldQuat = new THREE.Quaternion().setFromEuler(_eTmp.set(pitch, _eTmp.y, 0, "YXZ"));
+    itemWorldQuat = new THREE.Quaternion().setFromEuler(_eTmp.set(pitch, _eTmp.y + (st.hangYaw ?? 0), 0, "YXZ"));
   } else {
     const A = new THREE.Vector3(...(a.axis || [0, 0, 1])).normalize();
     const Pm = new THREE.Vector3(...(a.palm || [1, 0, 0])); Pm.addScaledVector(A, -Pm.dot(A)).normalize();
@@ -515,7 +524,7 @@ export function createWave7Items({
     if (!id || !kitId) continue;
     const params = { ...(spec.kit?.variant ? { variant: spec.kit.variant } : {}), ...(spec.kit?.params || {}), ...(spec.params || {}) };
     const pose = { ...(spec.kit?.pose || {}), ...(spec.pose || {}) };
-    const item = makeItem(itemKit, kitId, { params, pose, lod: spec.lod ?? 0, toonGrad });
+    const item = spec.packPath ? makePack(params,toonGrad) : makeItem(itemKit, kitId, { params, pose, lod: spec.lod ?? 0, toonGrad });
     const wrapper = new THREE.Group();
     wrapper.name = `w7_item:${id}`;
     wrapper.add(item.group);
@@ -628,6 +637,7 @@ export function createWave7Items({
         grip: ev.grip,
         roll: ev.roll,
         hang: ev.hang,
+        hangYaw: ev.hangYaw,
         aim: ev.aim,
         aimPitch: ev.aimPitch,
         shape: ev.shape,
@@ -654,6 +664,7 @@ export function createWave7Items({
           t: ev.t,
           mode: "world",
           world: ev.to?.world || [0, 0, 0, 0],
+          fall: ev.fall,
           rot: ev.to?.rot,
           deg: ev.to?.deg,
           rest: ev.to?.rest !== false,
@@ -661,7 +672,9 @@ export function createWave7Items({
         });
       }
     } else if (act === "stow") {
-      if (ev.to?.item) {
+      if (ev.to?.pocket) {
+        entry.states.push({ t:ev.t, mode:"in_pocket", actor:ev.actor, pocket:ev.to.pocket, _i:ev._order });
+      } else if (ev.to?.item) {
         entry.states.push({
           t: ev.t,
           mode: "in_bag",
@@ -737,6 +750,11 @@ export function createWave7Items({
 
   for (const entry of entries) {
     entry.states.sort((a, b) => a.t - b.t || a._i - b._i);
+    for (const [i,state] of entry.states.entries()) {
+      if (!state.fall) continue;
+      const prev = entry.states[i-1];
+      state.dropPose = prepareDrop(entry,state,prev,motionTracks.get(prev?.actor),resolveWave7StatePose);
+    }
     if (entry.states.some(isWorn)) entry.fit = createRestraintFit(entry);
   }
 
@@ -783,7 +801,7 @@ export function createWave7Items({
       const { fill, state } = computeBagFillAt(entry, tCheck);
       const key = `${state}:${fill.toFixed(2)}`;
       if (variants.has(key)) continue;
-      const vItem = makeItem(itemKit, entry.kitId, {
+      const vItem = entry.spec.packPath ? makePack({...entry.baseParams,fill},toonGrad) : makeItem(itemKit, entry.kitId, {
         params: { ...entry.baseParams, state, fill },
         pose: entry.pose,
         lod: entry.spec.lod ?? 0,
@@ -795,6 +813,9 @@ export function createWave7Items({
     }
     entry.bagVariants = variants;
   }
+
+  mountPockets(figures,entries,toonGrad);
+  const contacts = rawEvents.filter(e => e.contact);
 
   // 5. Initialize `itemKeys` (`scene.itemKeys[]`)
   const itemKeys = createItemKeys({
@@ -832,13 +853,21 @@ export function createWave7Items({
       }
     }
 
+    const samplePose = (entry,state) => entry.spec.packPath
+      ? packPose(entry.spec, figures.get(entry.spec.packOwner), t)
+      : resolveWave7StatePose(entry,state,ctx);
+    if (contacts.length) fitLootContacts(contacts, t, ctx, (entry, slot) => {
+      const state = slot.item ? stateAtTime(entry,t) : initialStateFromAt(slot);
+      return state && samplePose(entry, state);
+    }, getAnchorInItemGroup);
+
     // Position every Wave 7 scene item at time t
     for (const entry of entries) {
       const { spec, item, wrapper } = entry;
       const inWindow = (spec.showAt == null || t >= spec.showAt) && (spec.hideAt == null || t < spec.hideAt);
       const st = inWindow ? stateAtTime(entry, t) : null;
       entry.fit?.select(isWorn(st) ? st.site : null);
-      if (!st || st.mode === "hidden" || st.mode === "in_bag") {
+      if (!st || st.mode === "hidden" || st.mode === "in_bag" || st.mode === "in_pocket") {
         wrapper.visible = false;
         wrapper.position.set(0, 0, 0);
         wrapper.quaternion.identity();
@@ -850,7 +879,9 @@ export function createWave7Items({
       if (spec.joints) evalItemJoints(item, spec.joints, t);
       itemKeys.updateTarget?.(entry.id, t);
 
-      const pose = resolveWave7StatePose(entry, st, ctx);
+      if (spec.packPath) updatePack(entry,t);
+      const pose = samplePose(entry, st);
+      if (st.dropPose) st.dropPose(t,pose);
       if (!pose) {
         wrapper.visible = false;
         entry.active = null;
@@ -862,6 +893,7 @@ export function createWave7Items({
       wrapper.position.copy(pose.pos);
       wrapper.quaternion.copy(pose.quat);
       wrapper.updateMatrixWorld(true);
+      if (spec.packPath) item.fitStraps(figures.get(spec.packOwner),pose.worn);
 
       if (heroActorId) setHeroLayerFlag(wrapper, !!pose.actor && pose.actor === heroActorId);
       entry.active = { ...pose, state: st };

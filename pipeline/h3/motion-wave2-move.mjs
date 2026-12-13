@@ -161,8 +161,6 @@ for (const sh of shots) {
   sh.target = [J.headP.x, J.headP.y, J.headP.z].map((v) => +v.toFixed(3));
   const did = tr.segs.filter((s) => s.t0 >= sh.t - 0.01 && s.t0 <= sh.t + 0.1).map((s) => s.clip.name);
   console.log(`  ${sh.t.toFixed(2).padStart(6)}s  ${sh.actor} -> ${sh.on.padEnd(3)} ${did.join(", ") || "(no fall)"}  @ ${sh.target.join(", ")}`);
-  delete sh.on;
-  delete sh.zone;
 }
 const w4 = tracks.get("w4");
 const at = (t) => worldJoints(w4, evalTrack(w4, t));

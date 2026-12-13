@@ -4,6 +4,7 @@
 // (`motion-board.js`, `motion-board-moving.js`), and exposes exact `vehicleAt` / `vehiclePoint` / `vehicleGeo`
 // queries for `compile/fight.mjs` (Wave 6d/6e) and `compile-scene.mjs` (`vehicle-cam.js`).
 import path from "node:path";
+import { cabinActions } from "./motion-context.mjs";
 import { pathToFileURL } from "node:url";
 import { ROOT } from "../../lib/common.mjs";
 import {
@@ -712,6 +713,14 @@ export async function compileSceneVehicles({
       if (seatPtEnd) at.set(p.id, [r3(seatPtEnd.x), r3(seatPtEnd.z)]);
       riders.set(p.id, [{ t0: r3(tBoard + boardDur * 0.4), t1: tEndRide, vehicle: primarySpec.id, seat, onto }]);
     }
+  }
+
+  for (const [id, [ride]] of riders) {
+    if (ride.onto || isBike) continue;
+    const start = ride.t0 > 0 ? ride.t0 + 1.4 : 0;
+    const lines = L.filter(l => subjectOf(l, people)?.id === id);
+    const actions = cabinActions({ lines, brakes, swerves, seat: ride.seat, start, end: Math.min(D, ride.t1) });
+    if (actions.length) tr.get(id).actions = actions;
   }
 
   // If someone is pulled onto a moving pickup bed, pair a helper with `haul` at tBoard - HAUL_LEAD

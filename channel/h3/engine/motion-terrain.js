@@ -182,6 +182,13 @@ function bindWorldTerrain(segs, world, startPos) {
 export function terrainSegs(segs, ws, world = null, startPos = null) {
   bindWorldTerrain(segs, world, startPos);
   for (const s of segs) {
+    if (s.clip?.aquatic) {
+      if (!Number.isFinite(s.water)) throw new Error("[H3 swim] Missing water level for " + s.clip.name);
+      if (s.depth != null) {
+        if (!Number.isFinite(s.depth) || s.depth < 0) throw new Error("[H3 swim] Invalid depth");
+        s.clip = { ...s.clip, floatY: s.clip.floatY + s.depth };
+      }
+    }
     const c = s.clip;
     if (!c) continue;
     if (s.stairs && c.kind === "cycle" && c.stride > 0 && s.strideK == null) s.strideK = (2 * Math.abs(s.stairs.run ?? 0.28)) / (c.stride * ws);

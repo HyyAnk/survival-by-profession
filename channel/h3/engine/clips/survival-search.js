@@ -231,7 +231,7 @@ const openDrawerHigh = {
     at(0.26, 1, 0, HIGH_Z0, "inOut");
     at(0.45, 0.75, 0.5, lerp(HIGH_Z0, HIGH_Z1, 0.5), "inOut");
     at(0.64, 0.55, 1, HIGH_Z1, "inOut");
-    at(0.82, 0.25, 0.3, lerp(HIGH_Z1, 0.08, 0.6), "inOut");
+    at(0.82, 0.25, 0.3, HIGH_Z1 + 0.045, "inOut");
     at(1, 0, 0, null, "inOut");
     return out;
   })(),
@@ -882,6 +882,8 @@ const countSupplies = {
     return out;
   })(),
 };
+
+export const searchPose = { body, armAt, armTo, stand: { ...STAND_BODY, ...STAND_ARMS }, contacts: BOTH, scale: DD.scale };
 
 export const SURVIVAL_SEARCH_CLIPS = [
   // Row 50: search furniture

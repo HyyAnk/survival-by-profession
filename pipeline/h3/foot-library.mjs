@@ -17,6 +17,8 @@ export function preview(clip, dimensions) {
   const dims = dimensions ?? dimsForRig("d", { zombie });
   const duration = clip.dur * (clip.kind === "cycle" ? 2 : 1);
   const seg = { t0: 0, clip: clip.name, fade: 0 };
+  // Isolated aquatic clips require an explicit waterline, as they do in scenes.
+  if (clip.aquatic) seg.water = 0;
   const spec = { segs: [seg] };
   if (clip.climb || clip.climbDownOn) {
     seg.ladder = { base: 0 };

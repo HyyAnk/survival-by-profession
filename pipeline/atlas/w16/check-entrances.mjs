@@ -34,8 +34,19 @@ export async function checkEntrances(l, baseline) {
   const city = await prepareCity(l);
   if (baseline) {
     const old = await prepareCity(baseline);
-    assert.equal(city.stats.offStreet.place, old.stats.offStreet.place);
-    assert.deepEqual(missingBuildings(l, city), missingBuildings(baseline, old));
+    const missing = missingBuildings(l, city),
+      previous = missingBuildings(baseline, old);
+    if (l.draft?.streetTypes) {
+      // Narrower streets can restore buildings previously clipped. No new losses.
+      assert.ok(city.stats.offStreet.place <= old.stats.offStreet.place);
+      assert.deepEqual(
+        missing.filter((i) => !previous.includes(i)),
+        [],
+      );
+    } else {
+      assert.equal(city.stats.offStreet.place, old.stats.offStreet.place);
+      assert.deepEqual(missing, previous);
+    }
   } else assert.equal(city.stats.offStreet.place, 0);
   const doors = city.anchors.filter((a) => a.name === 'entrance' && l.place[a.placeIdx]?.frontage);
   assert.equal(doors.length, l.trial.frontages);

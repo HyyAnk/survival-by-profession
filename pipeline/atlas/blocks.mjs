@@ -26,7 +26,7 @@ export const BLOCKS_V = 2;   // bump when a program changes what it writes
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const NAME = args.find((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--'));
 if (!NAME) { console.error('usage: node pipeline/atlas/blocks.mjs <layout> [--out name] [--lots a,b] [--no-outside] [--check]'); process.exit(1); }
-const LDIR = path.join(ROOT, 'channel/atlas/build/layout');
+const LDIR = process.env.SBP_LAYOUT_STAGE || path.join(ROOT, 'channel/atlas/build/layout');
 const layout = JSON.parse(fs.readFileSync(path.join(LDIR, `${NAME}.json`), 'utf8'));
 const ST = streetIndex(layout);
 

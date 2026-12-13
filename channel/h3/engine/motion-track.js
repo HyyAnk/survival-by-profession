@@ -3,12 +3,19 @@
 // (track, t): the track is compiled once from JSON and never changes, so any frame can be drawn in any order.
 import * as THREE from "../vendor/three.module.js";
 import { checkReachPath, reachPoint } from "./reach-path.js";
+import { actionLayers, gripWeight } from "./motion-actions.js";
+import { bindDescent, descentMotion } from "./motion-descent.js";
 import { sharedRestraint } from "./restraint-state.js";
 import { planTurns, turnStep } from "./turn-steps.js";
 import { contactAllowance, nearbySolids } from "./contact-shells.js";
 import { clearHands } from "./contact-hands.js";
 import { footRotation, soleHeight } from "./foot-contact.js";
+import { actWithProp, propPerformance, stagePropArm } from "./prop-acting.js";
+import { carriedFrame, easePropWrist } from "./prop-wrist.js";
+import { blendPropLayer, layerHands, propMask } from "./prop-layers.js";
 import { relaxWrists } from "./arm-joints.js";
+import { checkSupport, fitSupports } from "./motion-support.js";
+import { restDetails } from "./clips/rest-details.js";
 import { contactFrame } from "./contact-frame.js";
 import { presentAt } from "./actor-presence.js";
 import {
@@ -17,6 +24,7 @@ import {
 } from "./motion.js";
 import { vehicleAt, vehicleHalfLength, vehicleHalfReach, vehiclePoint, TWO_WHEEL, IS_WATERCRAFT, attachWatercraftEnv, attachVehicleShoves, attachVehicleHydraulics, attachVehicleFx, addVehicleBumps, resetVehicleBumps } from "./motion-vehicle.js";
 import { shotPlan, gunOf } from "./ballistics.js";
+import { zombieImpact } from "./zombie-impact.js";
 import { crushList } from "./fx-collapse.js";
 import { blastZones } from "./blast-types.js";
 import { paceSpeed, withPaceClips } from "./pace.js";
@@ -160,13 +168,19 @@ function compileTrackCore(spec, opts) {
   const duration = opts.duration;
   const ws = D.k * D.scale; // clip metres -> world metres
   const segs = normaliseSegs(withPaceClips(spec.segs), duration);
+  for (const seg of segs) {
+    seg.support ??= seg.clip?.support;
+    if (seg.support) checkSupport(seg.support,seg.clip,D);
+  }
   if (!segs.length) throw new Error("[H3 motion] a motion track needs at least one segment");
   assertZombieTraversal(!!opts.zombie, segs, opts.id || "zombie");
   terrainSegs(segs, ws, opts.world, spec.start); // (wave 5, motion-terrain.js: stairs stride, ladder/rope clock, world prefab binding)
   const layers = [];
   // a long gun is in both hands from the first frame: until the upper track says otherwise it is carried at low ready
   // (it steps aside while a full-body clip that holds the gun its own way plays — `upperOwn`: the cover clips)
-  if (opts.weapon === "longgun" && spec.carry !== false) {
+  const ownsCarry = s => s.clip === "longgun_carry_onehand" || (s.clipMask && s.clip === "longgun_ready");
+  const hasCarryLayer = spec.layers?.some(layer => layer.segs?.some(ownsCarry)) || spec.upper?.some(ownsCarry);
+  if (opts.weapon === "longgun" && spec.carry !== false && !hasCarryLayer) {
     const carry = spec.carry || "longgun_ready", cs = [{ t0: 0, clip: carry, fade: 0 }];
     segs.forEach((s, i) => {
       if (!s.clip || !s.clip.upperOwn) return;
@@ -191,10 +205,18 @@ function compileTrackCore(spec, opts) {
     layers.push({ mask: MASKS.upper, segs: normaliseSegs(us, duration, 0.2) });
   }
   for (const l of spec.layers || []) layers.push({ mask: maskOf(l.mask ?? "upper"), segs: normaliseSegs(l.segs, duration, 0.2) });
-  const adds = (spec.add || []).map((a) => ({ fade: 0.15, fadeOut: 0.2, weight: 1, rate: 1, ...a, clip: resolveClip(a.clip) }));
+  if (!spec.rawProps && !opts.zombie) {
+    for (const layer of layers) for (const seg of layer.segs) {
+      seg.acting = propPerformance(seg, spec.propMood);
+    }
+  }
+  const actions = actionLayers(spec.actions, duration);
+  for (const a of actions) layers.push({ mask: a.mask, segs: normaliseSegs(a.segs, duration) });
+  const adds = [...(spec.add || []), ...restDetails(segs,opts.seed??0,duration)]
+    .map((a) => ({ fade: 0.15, fadeOut: 0.2, weight: 1, rate: 1, ...a, clip: resolveClip(a.clip) }));
 
   const track = {
-    spec, dims: D, duration, ws, segs, layers, adds,
+    spec, dims: D, duration, ws, segs, layers, adds, actions, supports: segs.some(s => s.support),
     hits: spec.hits || [], aim: chainAim(spec.aim || []), look: spec.look || [], reach: (spec.reach || []).map(checkReachPath), bite: spec.bite || [],
     id: opts.id ?? null, actorJoints: opts.actorJoints || null,
     shots: (opts.shots || []).slice().sort((a, b) => a - b),
@@ -529,12 +551,14 @@ function compileTrackCore(spec, opts) {
   for (const s of segs) s.phaseRef = s.phase != null ? tableAt(phase, s.t0) : null;
   for (const l of layers) for (const s of l.segs) s.phaseRef = s.phase != null ? tableAt(phase, s.t0) : null;
 
+  const descentY = bindDescent(track, HZ);
   // --- planted-foot intervals: where the blended contact tags say "flat on the ground", the foot is pinned to
   // the spot it has at the start of the interval
   track.locks = { L: [], R: [] };
   if (track.lockFeet) compileLocks(track);
   if (spec.contactBalance) track.turns = planTurns(track, rootAt, freeFoot);
   terrainTrack(track, { segU, preIKPose }, { world: opts.world, surfaceAt: opts.surfaceAt }); // (wave 5, motion-terrain.js: root height on stairs / ladders / ropes / slopes / jumps / water, grips)
+  if (descentY) track.ry.set(descentY);
   return track;
 }
 
@@ -661,9 +685,23 @@ export function preIKPose(track, t) {
     for (const k of LAG_ENDS_N) P.n[k] = B.n[k];
   }
   // partial layers (upper body …)
+  let performance = null, performancePriority = 0;
   for (const L of track.layers) {
     if (!L.segs.length || t < L.segs[0].t0) continue;
     const act = activeAt(L.segs, t, true);
+    const priority = act.reduce((p, a) => Math.max(p, a.seg.acting?.priority ?? 0), 0);
+    // The face and torso follow one lead prop. A later authored upper layer still takes over.
+    if ((priority && priority >= performancePriority) || (act[0].seg.clip && L.mask?.upChestRot)) {
+      performance = priority ? act : null;
+      performancePriority = priority;
+    }
+    if (act.some(a => a.seg.clipMask != null)) {
+      P = blendPropLayer(P, act, L.mask, seg => {
+        const u = segU(track, seg, t);
+        return stagePropArm(sampleClip(seg.clip, u), seg.acting, u, P);
+      });
+      continue;
+    }
     let Q = null;
     let alpha = 0;
     let segMask = null;
@@ -689,6 +727,9 @@ export function preIKPose(track, t) {
   }
   P = cloneQPose(P);
   procedural(track, t, P);
+  if (performance) for (const {seg, e} of performance) {
+    if (seg.acting) actWithProp(P, seg.acting, e, Math.max(0,t-seg.t0), track.seed, speedAt(track,t), tableAt(track.phase,t));
+  }
   standOnFeet(track, P, t);
   return P;
 }
@@ -765,6 +806,10 @@ function procedural(track, t, P) {
     let lx = (dx * c - dz * s) / len;
     let lz = (dx * s + dz * c) / len;
     if (h.local) [lx, lz] = h.local; // already in the actor's frame
+    if (track.zombie && h.region) {
+      zombieImpact(P, h, tau, lx, lz, seed);
+      continue;
+    }
     const k = h.strength ?? 1;
     const e = springEnv(tau, 0.045, 5.2, 8.5) * k;
     const eh = springEnv(tau - 0.055, 0.05, 4.6, 7.5) * k;
@@ -1669,7 +1714,7 @@ function evalTrackNow(track, t, opt) {
     const own = (rc) => !!(rc.target && rc.target.actor && rc.target.actor === track.id);
     const ordered = [...track.reach.filter((rc) => !own(rc)), ...track.reach.filter(own)];
     for (const rc of ordered) {
-      const w = windowWeight({ fade: 0.15, ...rc }, t);
+      const w = windowWeight({ fade: 0.15, ...rc }, t) * gripWeight(track.actions, rc, t);
       if (w <= 0) continue;
       const self = own(rc);
       const selfJ = () => {
@@ -1921,13 +1966,20 @@ function evalTrackNow(track, t, opt) {
   let hands = lead.seg.hands ?? (sharedDead ? "claw" : clipTag(lead.seg.clip.hands, segU(track, lead.seg, t)));
   // a prop a clip holds (`prop: "phone:L"` …): shown while the clip leads its layer (motion-props.js)
   let prop = lead.seg.prop ?? clipTag(lead.seg.clip.prop, segU(track, lead.seg, t)); // (a segment's own `prop` wins: a can still in the hand)
+  let facePriority = 0;
   for (const L of track.layers) {
     if (!L.segs.length || t < L.segs[0].t0) continue;
-    const top = activeAt(L.segs, t, true)[0];
-    if (!top.seg.clip || top.w < 0.5) continue;
+    const active = activeAt(L.segs, t, true);
+    // Retain the outgoing hand and face tags until the new prop pose takes over.
+    const top = active[0].seg.clipMask != null ? active.find(a => a.e >= 0.5) : active[0];
+    if (!top?.seg.clip || top.w < 0.5) continue;
     const u = segU(track, top.seg, t);
-    expr = clipTag(top.seg.clip.expr, u) ?? expr;
-    hands = clipTag(top.seg.clip.hands, u) ?? hands;
+    const priority = top.seg.acting?.priority ?? 0;
+    if (!priority || priority >= facePriority || L.mask?.upChestRot) {
+      expr = top.seg.acting?.style[5] ?? clipTag(top.seg.clip.expr, u) ?? expr;
+      if (priority || L.mask?.upChestRot) facePriority = priority;
+    }
+    hands = layerHands(hands, clipTag(top.seg.clip.hands, u), propMask(top.seg, L.mask));
     prop = clipTag(top.seg.clip.prop, u) ?? prop;
   }
   if (biting && biting.w > 0.5) {
@@ -1936,7 +1988,22 @@ function evalTrackNow(track, t, opt) {
     expr = near && Math.sin(t * 21 + track.seed) < 0 ? "bite_snap" : "bite_open";
   }
   if (reachHands) hands = { ...(typeof hands === "string" ? { L: hands, R: hands } : hands || {}), ...reachHands };
+  if (!track.zombie && !track.spec.rawProps) {
+    for (const layer of track.layers) {
+      if (!layer.segs.length || t < layer.segs[0].t0) continue;
+      for (const {seg, e} of activeAt(layer.segs, t, true)) {
+        if (weapon && track.weaponName === "longgun" && seg.clip?.name === "longgun_carry_onehand")
+          carriedFrame(fkPose(P,D), e, weapon);
+        if (!seg.acting) continue;
+        const mask = propMask(seg, layer.mask);
+        for (const side of ["L", "R"]) {
+          if (mask?.["wrist" + side] && !reaching["hand" + side]) easePropWrist(P, side, D, e);
+        }
+      }
+    }
+  }
   if (!weapon && !prop) relaxWrists(P, hands, reaching, track.zombie);
+  if (track.supports) fitSupports(track,root,P,feet,activeAt(track.segs,t),s => segU(track,s,t));
   if (track.spec.solidContacts && !opt.noReach)
     clearHands(track, root, P, fkPose(P,D), bodies, reaching, hands,
       {boxes:nearbySolids(track.solidsAt?.(t),root,1.75*D.scale)});
@@ -2303,7 +2370,7 @@ export function applyTrackResult(fig, res) {
   // the contact shadow (contact-shadow.js) reads the posed body itself; it is left out on a ladder / rope / in the water
   fig.shadow.visible = true;
   const lead = res.clip ? getClip(res.clip) : null;
-  fig.shadow.userData.hide = !!(lead && (lead.climb || lead.rope || lead.floatY != null));
+  fig.shadow.userData.hide = !!(lead && (lead.climb || lead.rope || lead.floatY != null || (lead.airborne && res.root.y > 0.1)));
 }
 
 /**
@@ -2449,7 +2516,9 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
   const motions = {};
   const killed = new Map();
   for (const id of ids) {
-    const m = sceneSpec.actors[id].motion;
+    const source = sceneSpec.actors[id].motion;
+    const m = source.parachute && !source.segs?.length
+      ? { ...source, ...descentMotion(source.parachute, source.start) } : source;
     const rawSegs = withPaceClips(m.segs).map((s) => {
       let out = s;
       if (s.spray) {
@@ -2717,7 +2786,8 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
       : null;
     if (shot && shot.nudge) {
       // (a small round in the body: a jolt, breaks its stride and limps on)
-      add(id, "hits", { t, from: o.from ? [o.from.x, o.from.z] : undefined, strength: shot.nudge.strength, side: shot.nudge.side });
+      add(id, "hits", { t, from: o.from ? [o.from.x, o.from.z] : undefined, strength: shot.nudge.strength,
+        side: shot.nudge.side, region: o.spot ?? o.zone, contactSide: o.side });
       const b = o.before, gait = b && getClip(b.clip);
       const limpName = zombie ? "z_limp" : "limp";
       if (gait && gait.kind === "cycle" && !/crawl|swim|stairs|ladder|rope|balance|wade/.test(gait.name) && sceneSpec.limp !== false && o.limp !== false) {
@@ -3633,7 +3703,10 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
       gun, spot, at: c.at, sever: sceneSpec.dismember === false ? false : c.sever, topple: c.topple, fromActor: c.from && c.from.actor,
       speed: runOver ? 3 : vp ? vp.speed : c.speed, toPos: c.toPos, toY: c.toY, throwK: c.throwK, burst: c.burst,
       before: motions[c.actor].segs.filter((s) => s.t0 <= c.t).sort((a, b) => a.t0 - b.t0).pop() });
-    if (went !== "nudge" && c.strength !== 0 && c.cause !== "height") add(c.actor, "hits", { t: c.t, from: from ? [from.x, from.z] : undefined, strength: c.strength ?? 1 });
+    if (went !== "nudge" && c.strength !== 0 && c.cause !== "height") add(c.actor, "hits", {
+      t: c.t, from: from ? [from.x, from.z] : undefined, strength: c.strength ?? 1,
+      ...(c.cause === "shot" ? { region: spot, contactSide: c.side } : {}),
+    });
     if (runOver) {
       // (the bumper takes it under — pressed flat at once, before the car's front can pass through a standing body; its
       //  loose parts are squeezed out sideways, away from the car's centre line)

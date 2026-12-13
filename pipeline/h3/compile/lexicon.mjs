@@ -2,6 +2,8 @@
 // What a line asks for and the table does not have goes to the compile report's gaps (like Đ6 `needs`), never guessed silently.
 
 import { outfitFromWords } from "./wardrobe-words.mjs";
+import { postureStates, postureVerbs } from "./postures.mjs";
+import { waterVerbs } from "./motion-context.mjs";
 import { TOPS, OUTFITS, outfitLook } from "../../../channel/h3/engine/wardrobe.js";
 import { completeZombieLook } from "../../../channel/h3/engine/zombie-looks.js";
 
@@ -96,6 +98,8 @@ export function groupCount(who) {
 // One verb → what the motion core plays. `full` = a full-body clip (lower track), `upper` = upper-body layer, `move` = travel.
 // `needs` = the clip / item it really wants (the gap is reported). Ordered: the first match wins.
 export const VERBS = [
+  ...postureVerbs,
+  ...waterVerbs,
   { re: /\b(climbs?|scrambles?|goes|heads?)\s+down\b.*\b(ladder|rungs?)\b/, traversal: "ladder_down" },
   { re: /\b(climbs?|scrambles?)\b.*\b(ladder|rungs?)\b/, traversal: "ladder_up" },
   { re: /\b(rappels?|slides?|climbs?\s+down)\b.*\b(rope|cable)\b/, traversal: "rope_down" },
@@ -111,10 +115,11 @@ export const VERBS = [
   { re: /\b(jumps?|drops?|steps?)\s+(down|off)\b/, traversal: "jump_down" },
   { re: /\b(crawls?)\b/, traversal: "crawl_hands_knees" },
   { re: /\b(wades?)\b/, traversal: "wade" },
-  { re: /\b(swims?)\b/, traversal: "swim" },
   { re: /\b(balances?)\b/, traversal: "balance_walk" },
   // ---------- Wave 7 survival life kit (rows 50–58; ordered before generic verbs like walk / look_far / sit_chair) ----------
   // Row 50: search furniture
+  { re: /\b(?:takes?|retrieves?|pulls?|lifts?|gets?)\b.*\b(?:from|out of)\b.*\bdrawer\b/i, survival: "take_drawer" },
+  { re: /\b(?:takes?|retrieves?|pulls?|lifts?|gets?)\b.*\b(?:from|out of)\b.*\b(?:cabinet|cupboard|wardrobe|locker|fridge)\b/i, survival: "take_braced" },
   { re: /\b(checks?|looks?|peers?|peeks?|reach(?:es)?|sweeps?)\s+(?:under|underneath|beneath)\b.*\b(bed|desk|table|sofa|couch|cabinet|bunk)\b/i, survival: "check_under" },
   { re: /\b(opens?|pulls?\s+open|slides?\s+open)\b.*\b(bottom|low|lower)\s+drawer\b/i, survival: "open_drawer_low" },
   { re: /\b(opens?|pulls?\s+open|slides?\s+open)\b.*\b(top|high|upper|filing\s+cabinet)\s+drawer\b|\b(opens?|pulls?\s+open)\b.*\bfiling\s+cabinet\b/i, survival: "open_drawer_high" },
@@ -320,6 +325,7 @@ export const VEH_SHOVE_RE = /\b(shoves? .{0,30}\b(?:aside|away|clear|out of the 
 export const VEH_STUNT_RE = /\b(skids?|powerslides?|wheelie|stoppie|jumps? (?:the )?(?:ramp|gap)|crashes?|lays? the bike down)\b/i;
 // a % STAGE / % CAST note → a held state
 export const STATE_CLIPS = [
+  ...postureStates,
   { re: /sitting|seated|at the desk/, full: "sit_chair" },
   { re: /on the floor|down|lying/, full: "sit_floor" },
   { re: /pinning|wrestling|holding (a|the) prisoner/, full: "pin_hold" },

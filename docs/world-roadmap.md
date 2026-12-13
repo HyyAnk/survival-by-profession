@@ -6,6 +6,8 @@ Detailed rules live in the pages it points to; this page holds no rules of its o
 
 Status as of **2026-12-09**. The atlas owner session updates the table in §2 whenever a phase opens, closes or changes owner.
 
+**Greywater · 2026-12-13** — [W19–W27 review and scene links](world-w19-w27.md) covers 19 layouts across six cities. The shared build now regenerates the V3 draft after W18. Keep the approved Atlas V2, W5 sources and episode references intact. The new regional layouts retain their individual wave numbers.
+
 **Aldercrest, Saltmere and Thornwood · 2026-12-13** — [W18 riverfront, port and park streets](world-w18-aldercrest-saltmere-thornwood.md) adds `ALD_river`, `SLT_downtown`, `SLT_harbor`, `SLT_port` and `THW_downtown`. The shared build now covers 11 areas in six cities. Keep all 11 W5 sources and use the unversioned area links for live review. Atlas V2 stays frozen.
 
 **Ironvale and Kestrel · 2026-12-13** — [W17 industrial streets and the Narrows approach](world-w17-ironvale-kestrel.md) adds `IRV_foundry`, `IRV_station`, `IRV_downtown` and `KES_narrows` to the same build as the two Bellhaven areas. Keep all six W5 sources in the shared checkout. Preserve explicit scene versions and the frozen V2 atlas.

@@ -2,6 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Animation H3 — Duyệt demo</title>
 <style>
   :root { --bg:#14171c; --panel:#1c2027; --line:#2c323c; --text:#e8e5dc; --dim:#9098a3; --ok:#3fb26b; --fix:#e0a63a; --bad:#e0564a; --acc:#5aa2ff; }
@@ -97,6 +98,53 @@
   #found { position:fixed; right:18px; bottom:18px; width:380px; max-height:50vh; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; box-shadow:0 8px 30px rgba(0,0,0,.5); }
   #found div.r { padding:4px 6px; border-radius:4px; cursor:pointer; }
   #found div.r:hover { background:#262c36; }
+  footer { padding:5px 12px; color:var(--dim); text-align:center; font-size:11px; border-top:1px solid var(--line) }
+  .credit-mobile { display:none }
+  :focus-visible { outline:2px solid var(--acc); outline-offset:-2px }
+  #seek { touch-action:none }
+  #moves div, .item, td { overflow-wrap:anywhere }
+  #view, #side, #movesView { min-height:0; min-width:0 }
+  #found { max-width:calc(100vw - 36px); z-index:5 }
+  @media(max-width:1000px) {
+    #below { grid-template-columns:minmax(0,1fr) }
+    #side { width:255px }
+    header, #bar, .sum, #movesView .top { flex-wrap:wrap; gap:6px }
+    #seek { min-width:120px }
+  }
+  @media(max-width:700px) {
+    body { height:100dvh }
+    header { padding:7px 10px }
+    header h1, .sum, .hint, .credit-wide { display:none }
+    .credit-mobile { display:inline }
+    .tabs { display:flex; gap:4px; width:100% }
+    .tabs button { flex:auto; padding:6px 4px }
+    #demoView { flex-direction:column; min-height:0 }
+    #side { width:100%; height:25dvh; border-bottom:1px solid var(--line); border-right:0 }
+    #filters { flex-wrap:nowrap; overflow-x:auto; padding:4px; flex:none }
+    #filters button { white-space:nowrap }
+    #view, #movesView { padding:10px }
+    #sub, #sources button { overflow-wrap:anywhere; max-width:100% }
+    #seek { order:5; flex-basis:100% }
+    #bar { justify-content:space-between }
+    #bar .time { min-width:0; font-size:12px }
+    button, #moves div, .nm.has, #found div.r { min-height:36px }
+    .nm.has { display:inline-flex; align-items:center }
+    #q { width:100% }
+    .wave table, .wave tbody, .wave tr, .wave td { display:block; width:100%; border:0 }
+    .wave tr { border-top:1px solid var(--line); padding:6px 0 }
+    .wave td.n { display:none }
+    .verdict { gap:4px }
+    .verdict button { padding:6px 2px; font-size:13px }
+  }
+  #lab { margin:8px 0; max-width:100% }
+  #lab summary { cursor:pointer; color:var(--acc); padding:6px 0 }
+  #labForm { display:flex; align-items:end; gap:8px; flex-wrap:wrap; padding:6px 0 }
+  #labForm label { display:grid; gap:3px; color:var(--dim); max-width:100% }
+  #labForm select, #labForm input { min-height:38px; max-width:100%; border:1px solid var(--line); background:var(--bg); color:var(--text); padding:6px; border-radius:5px }
+  #labForm label[hidden], #lab[hidden] {display:none}
+  #labForm input {width:86px}
+  #labStatus {color:var(--dim)}
+  #below[hidden], #sheets[hidden] {display:none}
 </style>
 </head>
 <body>
@@ -112,20 +160,33 @@
       <div id="list"></div>
     </aside>
     <div id="view">
-      <div id="title">Chọn một demo bên trái</div>
+      <div id="title">Chọn demo</div>
       <div id="sub"></div>
       <div id="sources"></div>
+      <details id="lab" hidden>
+        <summary>Thử tư thế</summary>
+        <form id="labForm">
+          <label>Tư thế<select name="pose" required></select></label>
+          <label><span id="seatLabel">Ghế (cm)</span><input name="seat" type="number" min="18" max="80" value="42" required></label>
+          <label>Bàn (cm)<input name="desk" type="number" min="55" max="115" value="76" required></label>
+          <label>Độ dốc (%)<input name="slope" type="number" min="-30" max="30" value="0" required></label>
+          <label>Vóc dáng (%)<input name="height" type="number" min="85" max="115" value="100" required></label>
+          <label>Góc máy (°)<input name="angle" type="number" min="-180" max="180" value="38" required></label>
+          <button class="on" type="submit">Xem thử</button>
+        </form>
+        <div role="status" id="labStatus"></div>
+      </details>
       <div id="screen"><div class="msg">—</div></div>
       <div id="bar">
-        <button id="play" title="Phím cách">▶</button>
-        <button id="back" title="Lùi 1 khung hình (←)">⏮</button>
-        <button id="fwd" title="Tiến 1 khung hình (→)">⏭</button>
+        <button id="play" aria-label="Phát" title="Phím cách">▶</button>
+        <button id="back" aria-label="Lùi một khung hình" title="Lùi 1 khung hình (←)">⏮</button>
+        <button id="fwd" aria-label="Tiến một khung hình" title="Tiến 1 khung hình (→)">⏭</button>
         <span class="time" id="time">0:00.0 / 0:00</span>
-        <div id="seek"><div class="track"></div><div class="fill"></div><div class="head"></div></div>
+        <div id="seek" tabindex="0" role="slider" aria-label="Thời điểm" aria-valuemin="0" aria-valuenow="0"><div class="track"></div><div class="fill"></div><div class="head"></div></div>
         <select id="rate" title="Tốc độ">
           <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option>
         </select>
-        <button id="loop" class="on" title="Lặp lại">🔁</button>
+        <button id="loop" class="on" aria-pressed="true" aria-label="Lặp lại" title="Lặp lại">🔁</button>
       </div>
       <div class="hint">Phím: <b>cách</b> chạy/dừng · <b>← →</b> từng khung hình (giữ Shift = 1 giây) · <b>N</b> demo kế tiếp · vạch xám trên thanh = lúc bắt đầu một chuyển động, vạch đỏ = ngã / trúng đòn.</div>
       <div id="stale" class="hidden"></div>
@@ -137,8 +198,8 @@
             <button class="fix" data-v="fix">⚠️ Cần sửa</button>
             <button class="bad" data-v="bad">❌ Hỏng</button>
           </div>
-          <textarea id="note" placeholder="Ghi chú: chỗ nào sai, ở giây nào… (bấm 📌 để chèn thời điểm đang xem)"></textarea>
-          <div class="row"><button id="stamp">📌 Chèn thời điểm</button><span id="saved"></span></div>
+          <textarea id="note" aria-label="Ghi chú" placeholder="Ghi chú"></textarea>
+          <div class="row"><button id="stamp">Chèn thời điểm</button><span id="saved" role="status"></span></div>
         </div>
         <div class="card">
           <h3>Chuyển động trong demo <span style="color:var(--dim);font-weight:400">(bấm để nhảy tới)</span></h3>
@@ -150,12 +211,13 @@
   </section>
   <section id="movesView" class="hidden">
     <div class="top">
-      <input id="q" placeholder="Tìm chuyển động (vd: kick, reload, door)…">
+      <input id="q" aria-label="Tìm chuyển động" placeholder="Tìm chuyển động">
       <span id="mvsum" style="color:var(--dim)"></span>
     </div>
     <div id="waves"></div>
   </section>
 </main>
+<footer><span class="credit-wide">Develop - Design - Deliver by HyyAnk | Dư Ngọc Minh Hoàng</span><span class="credit-mobile">HyyAnk | Dư Ngọc Minh Hoàng</span></footer>
 <div id="found" class="hidden"></div>
 <div id="lightbox" class="hidden"><img></div>
 
@@ -164,16 +226,41 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const fmt = (t, dec = true) => { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = t - m * 60; return m + ":" + (dec ? s.toFixed(1).padStart(4, "0") : String(Math.floor(s)).padStart(2, "0")); };
 const FPS = 30;
+function enableKeyboard(container) {
+  container.querySelectorAll(".item, div[data-t], .nm.has, #sheets img").forEach(el => {
+    el.tabIndex = 0;
+    el.setAttribute("role", "button");
+    if (el.tagName === "IMG") el.alt = el.title;
+  });
+}
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    $("#found").classList.add("hidden");
+    $("#lightbox").classList.add("hidden");
+  }
+  if (!e.target.matches('[role=button]') || !["Enter", " "].includes(e.key)) return;
+  e.preventDefault();
+  e.target.click();
+});
 const V = { ok: "Đạt", fix: "Cần sửa", bad: "Hỏng" };
 
 let DATA = null, CUR = null, SRC = null, player = null, filter = "all", raf = 0;
 
 async function load() {
-  DATA = await (await fetch("/api/demos")).json();
+  $("#title").textContent = "Đang tải demo…";
+  try {
+    const response = await fetch("/api/demos", { signal: AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error("demos");
+    DATA = await response.json();
+  } catch {
+    $("#title").innerHTML = 'Không tải được demo <button onclick="load()">Thử lại</button>';
+    return;
+  }
   drawSummary(); drawFilters(); drawList();
   const want = decodeURIComponent(location.hash.slice(1));
   const first = DATA.demos.find((d) => d.id === want) || DATA.demos.find((d) => d.renders.length || d.live);
   if (first) select(first.id);
+  else $("#title").textContent = DATA.demos.length ? "Chọn demo" : "Chưa có demo";
 }
 
 function drawSummary() {
@@ -204,17 +291,20 @@ function drawList() {
     }
   }
   $("#list").innerHTML = h || `<div class="grp">Không có demo nào</div>`;
+  enableKeyboard($("#list"));
   $("#list").onclick = (e) => { const it = e.target.closest(".item"); if (it) select(it.dataset.id); };
 }
 
 // ---------- selecting + sources ----------
 function select(id, opts = {}) {
+  if (saveT) saveReview();
   CUR = DATA.demos.find((d) => d.id === id);
   if (!CUR) return;
+  window.dispatchEvent(new CustomEvent("posture-select",{detail:CUR}));
   history.replaceState(null, "", "#" + encodeURIComponent(id));
   document.querySelectorAll(".item").forEach((el) => el.classList.toggle("sel", el.dataset.id === id));
   $("#title").textContent = CUR.vi || CUR.title;
-  $("#sub").textContent = `${CUR.title} · ${CUR.id}${CUR.duration ? " · " + fmt(CUR.duration, false) : ""}`;
+  $("#sub").textContent = [CUR.vi===CUR.title?"":CUR.title,CUR.id,CUR.duration?fmt(CUR.duration,false):""].filter(Boolean).join(" · ");
   // sources: newest render first, then live
   const srcs = CUR.renders.slice().reverse().map((r, i) => ({ kind: "video", name: r.name, label: "🎬 " + r.name.replace(/\.(mp4|webm)$/i, "") + (i === 0 ? " (mới nhất)" : ""), title: new Date(r.at).toLocaleString("vi-VN") + " · " + r.mb + " MB" }));
   if (CUR.live) srcs.push({ kind: "live", name: "live", label: "▶ Chạy trực tiếp (engine)", title: "Bản dựng " + new Date(CUR.liveAt).toLocaleString("vi-VN") });
@@ -228,6 +318,9 @@ function select(id, opts = {}) {
 }
 function noSource() {
   destroyPlayer();
+  SRC=null;
+  $("#below").hidden=false;
+  $("#sheets").hidden=false;
   $("#screen").innerHTML = `<div class="msg">Demo này chưa có video và chưa được dựng.${CUR.canBuild ? `<br><br><button onclick="rebuild()">🔨 Dựng để xem trực tiếp</button>` : ""}</div>`;
   drawTicks();
 }
@@ -236,11 +329,16 @@ function destroyPlayer() { cancelAnimationFrame(raf); if (player?.destroy) playe
 function useSource(s, seekTo) {
   destroyPlayer();
   SRC = s;
+  $("#below").hidden=!!s.preview;
+  $("#sheets").hidden=!!s.preview;
+  if(!s.preview) window.dispatchEvent(new Event("posture-reset"));
   document.querySelectorAll("#sources button").forEach((b) => b.classList.toggle("on", b.dataset.n === s.name));
   const rate = Number($("#rate").value);
   if (s.kind === "video") {
     $("#screen").innerHTML = `<video src="/ep/${encodeURIComponent(CUR.id)}/renders/${encodeURIComponent(s.name)}" preload="auto" playsinline></video>`;
     const v = $("#screen video");
+    const poster = s.name.replace(/\.(mp4|webm)$/i, ".poster.jpg");
+    if (CUR.sheets.includes(poster)) v.poster = `/ep/${encodeURIComponent(CUR.id)}/snapshots/${encodeURIComponent(poster)}`;
     v.playbackRate = rate;
     player = {
       get dur() { return v.duration || CUR.duration || 0; },
@@ -252,24 +350,39 @@ function useSource(s, seekTo) {
       destroy() { v.pause(); v.removeAttribute("src"); v.load(); },
     };
     v.addEventListener("ended", () => { if ($("#loop").classList.contains("on")) { v.currentTime = 0; v.play(); } });
-    v.addEventListener("loadedmetadata", () => { drawTicks(); if (seekTo != null) { player.t = seekTo; player.play(); } });
+    v.addEventListener("loadedmetadata", () => {
+      if (!v.isConnected || s!==SRC) return;
+      drawTicks();
+      if (seekTo != null) { player.t = seekTo; player.play(); }
+    });
     v.onclick = () => toggle();
   } else {
-    $("#screen").innerHTML = `<iframe src="/ep/${encodeURIComponent(CUR.id)}/video/index.html"></iframe><div class="msg" id="liveMsg">Đang nạp cảnh 3D…</div>`;
+    $("#screen").innerHTML = `<iframe title="Cảnh H3" src="/ep/${encodeURIComponent(CUR.id)}/video/${s.preview?"lab/"+encodeURIComponent(s.preview)+"/":""}index.html"></iframe><div class="msg" id="liveMsg">Đang nạp cảnh 3D…</div>`;
     const f = $("#screen iframe");
     fit();
-    let tl = null, wantPlay = false, waitT = 0;
+    let tl = null, wantPlay = seekTo != null, waitT = 0, pending = seekTo;
     const p = player = {
       get dur() { return tl ? tl.duration() : CUR.duration; },
       get t() { return tl ? tl.time() : 0; },
-      set t(x) { if (tl) { tl.time(Math.max(0, Math.min(this.dur, x)), false); } },
+      set t(x) { pending = Math.max(0, Math.min(this.dur, x)); if (tl) tl.time(pending, false); },
       get playing() { return tl ? !tl.paused() && tl.isActive() : wantPlay; },
       play() { if (!tl) { wantPlay = true; return; } if (tl.time() >= tl.duration() - 0.01) tl.time(0); tl.play(); },
       pause() { wantPlay = false; tl?.pause(); },
       rate(r) { tl?.timeScale(r); },
       destroy() { clearInterval(waitT); tl?.pause(); },
     };
+    const deadline=performance.now()+30000;
     waitT = setInterval(() => {
+      if (performance.now()>deadline) {
+        clearInterval(waitT);
+        const msg=$("#liveMsg");
+        if(msg) {
+          msg.textContent="Không tải được cảnh 3D. ";
+          const retry=document.createElement("button");
+          retry.textContent="Thử lại";retry.onclick=()=>useSource(s,seekTo);msg.append(retry);
+        }
+        return;
+      }
       let w; try { w = f.contentWindow; } catch { return; }
       if (!w || !w.__hf?.buildReady?.h3 || !w.__timelines?.main) return;
       clearInterval(waitT);
@@ -278,7 +391,10 @@ function useSource(s, seekTo) {
       tl.eventCallback("onComplete", () => { if ($("#loop").classList.contains("on") && player === p) { tl.time(0); tl.play(); } });
       $("#liveMsg")?.remove();
       drawTicks();
-      if (seekTo != null) { p.t = seekTo; p.play(); } else if (wantPlay) p.play(); else p.t = 0.01;
+      // Show the first clear frame when paused. Explicit seeks and playback still start at the requested time.
+      const previewTime = !wantPlay && w.document.getElementById("fade-in-fill") ? Math.min(0.55, p.dur / 2) : 0.01;
+      p.t = pending ?? previewTime;
+      if (wantPlay) p.play();
     }, 150);
   }
   drawTicks();
@@ -297,16 +413,17 @@ $("#play").onclick = toggle;
 $("#back").onclick = () => step(-1 / FPS);
 $("#fwd").onclick = () => step(1 / FPS);
 $("#rate").onchange = () => player?.rate(Number($("#rate").value));
-$("#loop").onclick = () => $("#loop").classList.toggle("on");
+$("#loop").onclick = () => $("#loop").setAttribute("aria-pressed", $("#loop").classList.toggle("on"));
 function seekFromEvent(e) {
   const r = $("#seek").getBoundingClientRect();
   if (player) player.t = ((e.clientX - r.left) / r.width) * player.dur;
 }
-$("#seek").onmousedown = (e) => { seekFromEvent(e); const mv = (ev) => seekFromEvent(ev); addEventListener("mousemove", mv); addEventListener("mouseup", () => removeEventListener("mousemove", mv), { once: true }); };
+$("#seek").onpointerdown = e => { e.currentTarget.setPointerCapture(e.pointerId); seekFromEvent(e); };
+$("#seek").onpointermove = e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) seekFromEvent(e); };
 function drawTicks() {
   const dur = player?.dur || CUR?.duration || 0;
   document.querySelectorAll("#seek .tick").forEach((el) => el.remove());
-  if (!dur || !CUR) return;
+  if (!dur || !CUR || SRC?.preview) return;
   const seen = new Set();
   let h = "";
   for (const m of CUR.moves) { const k = m.t.toFixed(1); if (seen.has(k)) continue; seen.add(k); h += `<div class="tick" style="left:${(m.t / dur) * 100}%" title="${fmt(m.t)} ${esc(m.clip)}"></div>`; }
@@ -319,6 +436,9 @@ function tick() {
     const t = player.t, d = player.dur || 0;
     $("#time").textContent = fmt(t) + " / " + fmt(d, false);
     const pc = d ? (t / d) * 100 : 0;
+    $("#seek").setAttribute("aria-valuemax", d);
+    $("#seek").setAttribute("aria-valuenow", t.toFixed(2));
+    $("#play").setAttribute("aria-label", player.playing ? "Tạm dừng" : "Phát");
     $("#seek .fill").style.width = pc + "%";
     $("#seek .head").style.left = pc + "%";
     $("#play").textContent = player.playing ? "⏸" : "▶";
@@ -331,7 +451,7 @@ function tick() {
   raf = requestAnimationFrame(tick);
 }
 addEventListener("keydown", (e) => {
-  if (e.target.matches("textarea, input")) return;
+  if (e.defaultPrevented || e.target.matches("textarea, input, select, button, [role=button]") || $("#demoView").classList.contains("hidden")) return;
   if (e.code === "Space") { e.preventDefault(); toggle(); }
   else if (e.key === "ArrowLeft") { e.preventDefault(); step(e.shiftKey ? -1 : -1 / FPS); }
   else if (e.key === "ArrowRight") { e.preventDefault(); step(e.shiftKey ? 1 : 1 / FPS); }
@@ -352,15 +472,23 @@ function drawMoves() {
   $("#moves").innerHTML = rows.length
     ? rows.map((r) => `<div data-t="${r.t}"><span class="tm">${fmt(r.t)}</span>${r.html}</div>`).join("")
     : `<span style="color:var(--dim)">Demo này không có danh sách chuyển động (chỉ có video).</span>`;
+  enableKeyboard($("#moves"));
   $("#moves").onclick = (e) => { const r = e.target.closest("div[data-t]"); if (r && player) { player.t = Math.max(0, Number(r.dataset.t) - 0.3); player.play(); } };
 }
 function drawSheets() {
-  $("#sheets").innerHTML = CUR.sheets.slice(0, 12).map((f) => `<img loading="lazy" src="/ep/${encodeURIComponent(CUR.id)}/snapshots/${encodeURIComponent(f)}" title="${esc(f)}">`).join("");
+  $("#sheets").innerHTML = CUR.sheets.filter(f => !f.endsWith(".poster.jpg")).slice(0, 12).map((f) => `<img loading="lazy" src="/ep/${encodeURIComponent(CUR.id)}/snapshots/${encodeURIComponent(f)}" alt="${esc(f)}" title="${esc(f)}">`).join("");
+  enableKeyboard($("#sheets"));
 }
 $("#sheets").onclick = (e) => { if (e.target.tagName === "IMG") { $("#lightbox img").src = e.target.src; $("#lightbox").classList.remove("hidden"); } };
 $("#lightbox").onclick = () => $("#lightbox").classList.add("hidden");
+const builds = new Set();
 function drawStale() {
   const el = $("#stale");
+  if (builds.has(CUR.id)) {
+    el.textContent = "Đang dựng lại…";
+    el.classList.remove("hidden");
+    return;
+  }
   if (CUR.canBuild && CUR.stale) {
     el.innerHTML = `⚠️ Bản chạy trực tiếp được dựng trước lần sửa engine gần nhất — có thể chưa có thay đổi mới. <button onclick="rebuild()">🔨 Dựng lại</button>`;
     el.classList.remove("hidden");
@@ -368,38 +496,87 @@ function drawStale() {
 }
 async function rebuild() {
   const id = CUR.id;
-  $("#stale").classList.remove("hidden");
-  $("#stale").innerHTML = "🔨 Đang dựng lại… (khoảng 10–30 giây)";
-  await fetch("/api/build/" + encodeURIComponent(id), { method: "POST" });
-  for (;;) {
-    await new Promise((r) => setTimeout(r, 1500));
-    const st = await (await fetch("/api/build/" + encodeURIComponent(id))).json();
-    if (st.running) continue;
-    if (!st.ok) { $("#stale").innerHTML = "❌ Dựng lỗi:<pre style='white-space:pre-wrap;margin:4px 0 0'>" + esc(st.log.slice(-1200)) + "</pre>"; return; }
-    break;
+  if (builds.has(id)) return;
+  builds.add(id);
+  drawStale();
+  const url = "/api/build/" + encodeURIComponent(id);
+  const read = async (url, method = "GET") => {
+    const response = await fetch(url, { method, signal: AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error("build");
+    return response.json();
+  };
+  try {
+    let state = await read(url, "POST");
+    for (let i = 0; state.running && i < 80; i++) {
+      await new Promise(r => setTimeout(r, 1500));
+      state = await read(url);
+    }
+    if (!state.ok) throw new Error("incomplete");
+    const next = (await read("/api/demos")).demos.find(d => d.id === id);
+    const current = DATA.demos.find(d => d.id === id);
+    Object.assign(current, next, { review: current.review });
+    builds.delete(id);
+    drawList();
+    if (CUR.id === id) select(id, { prefer: "live" });
+  } catch {
+    if (CUR.id === id) $("#stale").innerHTML = 'Không dựng được cảnh <button onclick="rebuild()">Thử lại</button>';
+  } finally {
+    builds.delete(id);
   }
-  DATA = await (await fetch("/api/demos")).json();
-  drawList();
-  if (CUR.id === id) select(id, { prefer: "live" });
 }
 
 // ---------- review ----------
 function drawReview() {
-  const r = CUR.review || {};
+  const r = drafts.get(CUR.id) ?? CUR.review ?? {};
   document.querySelectorAll(".verdict button").forEach((b) => b.classList.toggle("on", b.dataset.v === r.verdict));
   $("#note").value = r.note || "";
   $("#saved").textContent = r.at ? "Đã lưu " + new Date(r.at).toLocaleString("vi-VN") + (r.version ? " · nguồn: " + r.version : "") : "";
+  if (drafts.has(CUR.id)) reviewStatus(r);
+}
+const drafts = new Map(), saving = new Set();
+function reviewStatus(draft) {
+  if (CUR?.id !== draft.id) return;
+  $("#saved").textContent = draft.failed ? "Chưa lưu được " : "Đang lưu…";
+  if (draft.failed) {
+    const retry = document.createElement("button");
+    retry.textContent = "Thử lại";
+    retry.onclick = saveReview;
+    $("#saved").append(retry);
+  }
 }
 let saveT = 0;
-async function saveReview() {
+function saveReview() {
+  clearTimeout(saveT);
+  saveT = 0;
   const verdict = document.querySelector(".verdict button.on")?.dataset.v || "";
   const note = $("#note").value.trim();
-  const res = await (await fetch("/api/review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: CUR.id, verdict, note, version: SRC?.name || "" }) })).json();
-  CUR.review = res.review;
-  $("#saved").textContent = res.review ? "✔ Đã lưu " + new Date(res.review.at).toLocaleTimeString("vi-VN") : "";
-  drawSummary();
-  const it = document.querySelector(`.item[data-id="${CSS.escape(CUR.id)}"] .dot`);
-  if (it) it.className = "dot " + (CUR.review?.verdict || "");
+  const draft = { id: CUR.id, verdict, note, version: SRC?.name || "" };
+  drafts.set(draft.id, draft);
+  reviewStatus(draft);
+  flushReview(draft.id);
+}
+async function flushReview(id) {
+  if (saving.has(id)) return;
+  saving.add(id);
+  const draft = drafts.get(id);
+  try {
+    const res = await fetch("/api/review", { method: "POST", signal: AbortSignal.timeout(10000),
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify(draft) });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error("review");
+    DATA.demos.find(d => d.id === id).review = data.review;
+    if (draft === drafts.get(id)) {
+      drafts.delete(id);
+      if (CUR.id === id && !saveT) $("#saved").textContent = "Đã lưu";
+    }
+    drawSummary(); drawList();
+  } catch {
+    draft.failed = true;
+    if (draft === drafts.get(id) && !saveT) reviewStatus(draft);
+  } finally {
+    saving.delete(id);
+    if (drafts.has(id) && draft !== drafts.get(id)) flushReview(id);
+  }
 }
 document.querySelector(".verdict").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
@@ -421,7 +598,17 @@ $("#stamp").onclick = () => {
 // ---------- moves overview ----------
 let RM = null;
 async function showMoves() {
-  if (!RM) RM = await (await fetch("/api/roadmap")).json();
+  if (!RM) {
+    $("#waves").textContent = "Đang tải chuyển động…";
+    try {
+      const response = await fetch("/api/roadmap", { signal: AbortSignal.timeout(12000) });
+      if (!response.ok) throw new Error("roadmap");
+      RM = await response.json();
+    } catch {
+      $("#waves").innerHTML = 'Không tải được danh sách <button onclick="showMoves()">Thử lại</button>';
+      return;
+    }
+  }
   drawWaves();
 }
 function clipIndex() {
@@ -433,12 +620,13 @@ function clipIndex() {
   return idx;
 }
 function drawWaves() {
+  if (!RM || !DATA) return;
   const idx = clipIndex();
   const q = $("#q").value.trim().toLowerCase();
   const tot = { have: 0, part: 0, missing: 0 };
   let h = "";
   for (const w of RM.waves) {
-    const rows = w.rows.filter((r) => !q || (r.move + " " + r.names.join(" ") + " " + r.note).toLowerCase().includes(q));
+    const rows = w.rows.filter((r) => !q || (w.title + " " + r.move + " " + r.names.join(" ") + " " + r.note).toLowerCase().includes(q));
     const c = { have: 0, part: 0, missing: 0 };
     w.rows.forEach((r) => { c[r.status]++; tot[r.status]++; });
     if (!rows.length) continue;
@@ -451,6 +639,7 @@ function drawWaves() {
       }).join("")}</div></td><td class="note">${esc(r.note.length > 320 ? r.note.slice(0, 320) + "…" : r.note)}</td></tr>`).join("")}</table></div>`;
   }
   $("#waves").innerHTML = h || `<p style="color:var(--dim)">Không tìm thấy.</p>`;
+  enableKeyboard($("#waves"));
   $("#mvsum").innerHTML = `Tổng: <span class="chip have">Có ${tot.have}</span> <span class="chip part">Một phần ${tot.part}</span> <span class="chip missing">Thiếu ${tot.missing}</span> · tên màu xanh ▶ = bấm để xem trong demo`;
 }
 $("#q").oninput = () => drawWaves();
@@ -462,12 +651,15 @@ $("#waves").onclick = (e) => {
   $("#found").innerHTML = `<div style="display:flex;justify-content:space-between;margin-bottom:6px"><b>${esc(el.dataset.nm)}</b><button onclick="$('#found').classList.add('hidden')">✕</button></div>` +
     [...byDemo.values()].map((x) => { const d = DATA.demos.find((y) => y.id === x.id); return `<div class="r" data-id="${esc(x.id)}" data-t="${x.t}">▶ ${esc(d?.vi || d?.title || x.id)} <span style="color:var(--dim)">· ${fmt(x.t)} · ${esc(x.actor)}</span></div>`; }).join("");
   $("#found").classList.remove("hidden");
+  enableKeyboard($("#found"));
+  $("#found").querySelector(".r")?.focus();
 };
 $("#found").onclick = (e) => {
   const r = e.target.closest(".r"); if (!r) return;
   $("#found").classList.add("hidden");
   showTab("demo");
-  select(r.dataset.id, { prefer: "live", seek: Math.max(0, Number(r.dataset.t) - 0.5) });
+  select(r.dataset.id, { seek: Math.max(0, Number(r.dataset.t) - 0.5) });
+  $("#play").focus();
 };
 
 function showTab(k) {
@@ -479,7 +671,7 @@ function showTab(k) {
 }
 $("#tabDemo").onclick = () => showTab("demo");
 $("#tabMoves").onclick = () => showTab("moves");
-load();
+import("/postures.js").then(({install})=>install(useSource)).finally(load);
 </script>
 </body>
 </html>

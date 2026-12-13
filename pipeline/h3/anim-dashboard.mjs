@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
+import { groups as postureGroups, preview } from "./wave9/stages.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const EPS = path.join(ROOT, "episodes");
@@ -27,6 +28,8 @@ const TYPES = {
 
 // ---- groups: first matching rule wins (order = order on the page) ----
 const GROUPS = [
+  { key:"wave9", label:"Tư thế và mặt đỡ (Wave 9)", test:/^_h3_wave9_/ },
+  { key: "wave8", label: "Bơi, lái xe và nhảy dù (Wave 8)", test: /^_h3_wave8_/ },
   { key: "fight", label: "Đánh nhau (Wave 1)", test: /wave1b|combat|contact|fall_test|pile|system_fight|motion_test/ },
   { key: "guns", label: "Súng (Wave 2)", test: /wave2|shot_test/ },
   { key: "acting", label: "Diễn xuất đời thường (Wave 3)", test: /wave3|acting_test/ },
@@ -36,6 +39,18 @@ const GROUPS = [
   { key: "slice", label: "Cảnh phim thử (E046)", test: /^H3-/ },
 ];
 const VI = {
+  ...Object.fromEntries(postureGroups.map(([id,label])=>["_h3_wave9_"+id,label])),
+  _h3_wave8_water: "Bơi và lặn",
+  _h3_wave8_road: "Tài xế và hành khách",
+  _h3_wave8_air: "Rơi tự do và bung dù",
+  _h3_wave8_context: "Cử chỉ và phản ứng dưới nước",
+  _h3_wave8_rescue: "Kéo người và bám cầu tàu",
+  _h3_wave8_strokes: "Duyệt từng kiểu bơi",
+  _h3_wave8_gestures: "Duyệt cử chỉ",
+  _h3_wave8_poses: "Duyệt tư thế trên không",
+  _h3_wave8_driver: "Duyệt động tác lái ô tô",
+  _h3_wave8_passenger: "Duyệt phản ứng hành khách",
+  _h3_wave8_bike: "Duyệt động tác lái xe máy",
   _h3_wave1b_dead: "Xác sống: đập cửa, cúi xuống xác, bò dưới đất, gục vào tường",
   _h3_wave1b_living: "Người sống: đỡ, đòn tay chân, gậy, dao, ngã, đứng dậy",
   _h3_combat_test: "Đòn đánh tay đôi với xác sống",
@@ -214,10 +229,24 @@ const json = (res, obj, code = 200) => { res.writeHead(code, { "Content-Type": "
 const readBody = (req) => new Promise((ok) => { let b = ""; req.on("data", (d) => (b += d)); req.on("end", () => { try { ok(JSON.parse(b || "{}")); } catch { ok({}); } }); });
 
 const server = http.createServer(async (req, res) => {
-  const url = decodeURIComponent((req.url || "/").split("?")[0]);
+  let url = decodeURIComponent((req.url || "/").split("?")[0]);
   try {
+    const lab=url.match(/^\/ep\/(_h3_wave9_\w+)\/video\/lab\/([\w,.-]+)\/(.+)$/);
+    if(lab) {
+      const spec=lab[3].match(/^assets\/(scene|cast|world)\.json$/);
+      if(spec) return json(res,preview(lab[2])[spec[1]]);
+      url="/ep/"+lab[1]+"/video/"+lab[3];
+    }
     if (url === "/" || url === "/index.html") return sendFile(req, res, PAGE);
     if (url === "/api/demos") return json(res, listDemos());
+    if (url === "/api/postures") return json(res,postureGroups.map(([id,label,clips])=>({
+      id,label,clips:clips.map(c=>({name:c.name,label:c.label,kind:c.support?.kind??"seat",desk:!!c.desk,height:c.support?.height}))
+    })));
+    if (url.startsWith("/api/postures/")) {
+      try { return json(res,preview(url.slice("/api/postures/".length))); }
+      catch(error) { return json(res,{error:error.message},400); }
+    }
+    if (url === "/postures.js") return sendFile(req,res,path.join(ROOT,"pipeline","h3","wave9","postures.js"));
     if (url === "/api/roadmap") return json(res, roadmap());
     if (url === "/api/review" && req.method === "POST") return json(res, { ok: true, review: saveReview(await readBody(req)) });
     const b = url.match(/^\/api\/build\/([\w.-]+)$/);

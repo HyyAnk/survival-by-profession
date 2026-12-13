@@ -40,6 +40,7 @@ import { resolveCityAnchor } from "./compile/city-anchor.mjs";
 import { resolveAtlasSite, classifyPlace } from "./compile/templates.mjs";
 import { compileShowForScene } from "./compile/show.mjs";
 import { compileSceneProps } from "./compile/props.mjs";
+import { compileLoot } from "./compile/loot.mjs";
 import { compileSurvival } from "./compile/survival.mjs";
 import { resolveStageAmbience, planSceneMusicCues, planEpisodeMusicCues } from "./audio-score.mjs";
 import { planEmphasis } from "./compile/emphasis.mjs";
@@ -51,6 +52,8 @@ import { hash32 } from "../../channel/atlas/kit/kit.mjs";
 import { wardrobeForPerson, wardrobeForGroup } from "./compile/cast-wardrobe.mjs";
 import { castIdentity, livingRoster } from "./compile/cast-identity.mjs";
 import { castFromLook, groupCount, VERBS, COMBAT, NEGATED, STATE_CLIPS, ZOMBIE_STATE, VEH_BOARD_RE, VEH_ALIGHT_RE, VEH_DRIVE_RE, VEH_SWERVE_RE, VEH_BRAKE_RE, VEH_REVERSE_RE, VEH_STUNT_RE } from "./compile/lexicon.mjs";
+import { swimSegments } from "./compile/motion-context.mjs";
+import { postureSegment, postureStates } from "./compile/postures.mjs";
 import { detectSceneVehicles, compileSceneVehicles, isCastVehicleEntry } from "./compile/vehicles.mjs";
 import { vehicleAt, vehiclePoint, vehicleBox } from "../../channel/h3/engine/motion-vehicle.js";
 import { clearVehicleStage } from "./compile/vehicle-clear.mjs";
@@ -335,6 +338,8 @@ async function compileStage(scene, idx, keepOnly = false) {
   const fortify = fortifyFor(placeName, day).filter((f) => f.day < day || visited.has(placeKey(placeName)));
   visited.add(placeKey(placeName));
   const sceneText = [scene.bar.text, scene.cast?.text || "", ...scene.lines.map((l) => l.text)].join(" ");
+  if (/\b(?:skydiv(?:e|es|ing)|free[- ]?fall(?:ing)?|parachut(?:e|es|ing))\b/i.test(sceneText))
+    gap(stage, { kind: "layout", what: "Aerial sequence needs motion.parachute with authored height, open and land times" });
   const atlasPre = resolveAtlasSite({ site: entry?.site || null, homeCity: front.home_city || null, place: placeName, look: entry?.look || "", bar: scene.bar.text });
   const clsPre = classifyPlace(placeName, entry?.look || "", scene.bar.text, atlasPre, (layout?.zones || []).some((z) => !z.outdoor));
   const cityAnchor = await resolveCityAnchor({
@@ -505,7 +510,17 @@ async function compileStage(scene, idx, keepOnly = false) {
   const seated = new Set();
   for (const p of people) {
     const m = set.marks.get(p.mark);
-    if (p.base === "sit_chair") {
+    if (postureStates.some(v=>v.full===p.base)) {
+      const placement=postureSegment(p.base,(p.note+" "+p.state).toLowerCase(),p.pos,set.world);
+      if (placement.error) {
+        gap(stage,{kind:"layout",what:p.id+": "+placement.error});
+        p.base="idle_alert";
+      } else {
+        seated.add(p);
+        p.posture=placement;
+        p.yaw=placement.yaw??p.yaw;
+      }
+    } else if (p.base === "sit_chair") {
       seated.add(p);
       if (m && m.kind === "bench") p.pos = [p.pos[0], r3(m.wall === "front" ? m.z - 0.45 : m.wall === "back" ? m.z + 0.45 : m.z)];
       else if (m && m.kind === "chair") p.pos = [m.x, m.z];
@@ -547,7 +562,7 @@ async function compileStage(scene, idx, keepOnly = false) {
   }
   for (const p of people) {
     at.set(p.id, [...p.pos]);
-    tr.get(p.id).segs.push({ t0: 0, clip: p.base, ...(p.base === "z_wander" ? { to: [r3(p.pos[0] + 0.6), r3(p.pos[1] + 0.4)] } : {}) });
+    tr.get(p.id).segs.push({ t0: 0, clip: p.base, ...p.posture, ...(p.base === "z_wander" ? { to: [r3(p.pos[0] + 0.6), r3(p.pos[1] + 0.4)] } : {}) });
   }
 
   // --- fight blocks: a [FIGHT] line + the combat lines after it (dialogue inside is kept) ---
@@ -834,10 +849,29 @@ async function compileStage(scene, idx, keepOnly = false) {
       for (const v of VERBS) {
         if (!v.re.test(low)) continue;
         if ((subjRiding || isVehLine) && (v.move || v.full || v.traversal)) continue;
+        if (v.posture) {
+          if (subj.zombie || /\b(?:not|never|cannot|doesn't|don't|won't)\b/.test(low)) break;
+          const previous=tr.get(subj.id).segs.filter(s=>s.t0<=l.a).sort((a,b)=>b.t0-a.t0)[0];
+          const pose=postureSegment(v.full,low,at.get(subj.id),set.world,previous);
+          if (pose.error) gap(stage,{kind:"layout",what:subj.id+": "+pose.error});
+          else tr.get(subj.id).segs.push({t0:r3(l.a+.2),fade:.35,...pose});
+          break;
+        }
         if (v.traversal) {
           const kind = v.traversal;
           if (subj.zombie && kind !== "stairs_up" && kind !== "stairs_down" && kind !== "wade") continue;
           const posNow = at.get(subj.id);
+          if (kind.startsWith("swim_")) {
+            if (/\b(never|not|can't|cannot|doesn't|don't|won't)\b/.test(low)) break;
+            const to = findMark(l.text, posNow)?.pos ?? [posNow[0], r3(posNow[1] + 2)];
+            const plan = swimSegments({ clip: kind, from: posNow, to, prefabs: set.world.prefabs ?? [], a: r3(l.a + 0.15), b: r3(l.b) });
+            if (plan.error) gap(stage, { kind: "layout", what: subj.id + ": " + plan.error });
+            else {
+              tr.get(subj.id).segs.push(...plan.segs);
+              at.set(subj.id, plan.dest);
+            }
+            break;
+          }
           const nearOf = (type) => (set.world.prefabs || [])
             .filter((x) => x && (Array.isArray(type) ? type.includes(x.type) : x.type === type))
             .map((x) => { const p = x.from || x.at || x.pos || [0, 0, 0]; return { x: x, d: Math.hypot(p[0] - posNow[0], p[2] - posNow[1]), p }; })
@@ -928,8 +962,8 @@ async function compileStage(scene, idx, keepOnly = false) {
       const to = P.get(l.to) || (sp.id !== "you" ? you : people.find((x) => x !== sp && !x.zombie));
       if (to) {
         const yaw = yawTo(at.get(sp.id), at.get(to.id));
-        if (!/sit_|sit_floor|pin_hold|z_/.test(sp.base) && !isVehBusyAt(sp.id, l.a)) tr.get(sp.id).segs.push({ t0: r3(Math.max(0, l.a - 0.25)), clip: sp.base, yaw, fade: 0.45 });
-        if (!/sit_|sit_floor|pin_hold|z_/.test(to.base) && to.id !== "you" && !isVehBusyAt(to.id, l.a)) tr.get(to.id).segs.push({ t0: r3(Math.max(0, l.a - 0.1)), clip: to.base, yaw: yawTo(at.get(to.id), at.get(sp.id)), fade: 0.5 });
+        if (!sp.posture && !/sit_|sit_floor|pin_hold|z_/.test(sp.base) && !isVehBusyAt(sp.id, l.a)) tr.get(sp.id).segs.push({ t0: r3(Math.max(0, l.a - 0.25)), clip: sp.base, yaw, fade: 0.45 });
+        if (!to.posture && !/sit_|sit_floor|pin_hold|z_/.test(to.base) && to.id !== "you" && !isVehBusyAt(to.id, l.a)) tr.get(to.id).segs.push({ t0: r3(Math.max(0, l.a - 0.1)), clip: to.base, yaw: yawTo(at.get(to.id), at.get(sp.id)), fade: 0.5 });
         tr.get(sp.id).look.push({ t0: r3(l.a - 0.2), t1: r3(l.b + 0.3), target: { actor: to.id, point: "head" }, weight: 0.8 });
         tr.get(to.id).look.push({ t0: r3(l.a), t1: r3(l.b + 0.5), target: { actor: sp.id, point: "head" }, weight: 0.7 });
       }
@@ -1263,7 +1297,7 @@ async function compileStage(scene, idx, keepOnly = false) {
   };
   // --- the living standing on a body (auto-sidestep off corpses >= BODY_CLEAR when free time exists, else warn) ---
   if (bodyFrom.size) {
-    const lyingBase = /^(sit_floor|lie_|pin_hold|kneel|sit_chair)/;
+    const lyingBase = /^(sit_|ground_|desk_|lie_|pin_hold|kneel)/;
     const living = people.filter((p) => !p.zombie && !p.turned && !p.behind);
     const warned = new Set();
     const warn = (p, z, t, d, why) => {
@@ -1345,7 +1379,7 @@ async function compileStage(scene, idx, keepOnly = false) {
         const dt = falls.length ? Math.min(...falls) : (z.down === true ? (fights.find((f) => f.t1)?.t1 ?? D) : Infinity);
         downAt.set(z.id, dt);
       }
-      const stationaryBase = /^(sit_floor|lie_|pin_hold|kneel|sit_chair)/;
+      const stationaryBase = /^(sit_|ground_|desk_|lie_|pin_hold|kneel)/;
       const inAnyFight = (t) => fights.some((f) => t >= f.t0 - 0.1 && t <= f.t1 + 0.1);
       const isMovingAt = (id, t) => tr.get(id).segs.some((s) => Array.isArray(s.to) && s.arrive != null && t >= s.t0 && t <= s.arrive);
       for (const p of people) {
@@ -1686,6 +1720,7 @@ async function compileStage(scene, idx, keepOnly = false) {
         solidContacts: true,
         segs,
         ...(t.ride.length ? { ride: t.ride } : {}),
+        ...(t.actions?.length ? { actions: t.actions } : {}),
         ...(t.board.length ? { board: t.board } : {}),
         ...(t.alight.length ? { alight: t.alight } : {}),
         ...(t.reach.length ? { reach: t.reach } : {}),
@@ -1754,7 +1789,24 @@ async function compileStage(scene, idx, keepOnly = false) {
     ...(crowds.length ? { crowds } : {}),
     todo: stage.todo,
   };
-  compileSurvival({ scene: scenePlay, world: set.world, cast: actorsCast, people, L, D, set, tr, at, busy, props, propOut, subjectOf, findMark, gap, stage, posAt, isVehBusyAt, inFight, day, placeName, entry, outDir: OUT, ep, setsLocal: !!args["sets-local"] });
+  const lootPlan = entry?.loot?.[stage.id];
+  const survivalLines = lootPlan?.lineIds ? L.filter(l => !lootPlan.lineIds.includes(l.id)) : L;
+  compileSurvival({ scene: scenePlay, world: set.world, cast: actorsCast, people, L: survivalLines, D, set, tr, at, busy, props, propOut, subjectOf, findMark, gap, stage, posAt, isVehBusyAt, inFight, day, placeName, entry, outDir: OUT, ep, setsLocal: !!args["sets-local"] });
+
+  if (lootPlan) {
+    let carried = [];
+    if (lootPlan.continueFrom) {
+      const prev = lootPlan.continueFrom;
+      if (!/^s[0-9]+_[^/\\]+$/.test(prev) || Number(prev.slice(1).split("_")[0]) >= scene.n)
+        throw new Error("[LOOT] Expected an earlier stage ID");
+      carried = readJson(path.join(OUT,"stages",prev,"scene.json")).lootInventory;
+      if (!Array.isArray(carried)) throw new Error("[LOOT] No saved inventory for "+prev);
+    }
+    compileLoot(scenePlay, {...lootPlan,items:[...carried,...(lootPlan.items ?? [])]});
+    for (const obj of scenePlay.items) {
+      if (obj.packOwner && actorsCast[obj.packOwner]) delete actorsCast[obj.packOwner].backpack;
+    }
+  }
 
   const visit = venueVisit(entry?.venueEnvironment, { episode:ep.episode_id, stage:id, site:entry?.site, world:worldId,
     venue, day, hour, out:OUT, episodeDir });
