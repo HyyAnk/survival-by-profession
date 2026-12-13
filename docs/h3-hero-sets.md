@@ -133,7 +133,7 @@ rare one-off place (a dam, a ship, a lab): a code model in the City Kit, which t
 | layer | what | file |
 |---|---|---|
 | shell | the atlas building: footprint polygon of its city-layout `mass` + its entrance anchor → plan frame (facade inside face z = 0, street on −z, entrance door at x = 0) | `building-plan.mjs shellFrom()` |
-| program | the rooms of the type, packed into the shell from the site's seed: front row along the facade (lobby centred on the entrance, windows), a corridor spine, a back row across it, rear rooms behind a back room | `PROGRAMS[category]` |
+| program | the rooms of the type, packed into the shell from the site's seed: front row along the facade (lobby centred on the entrance, windows), a corridor spine, a back row across it, rear rooms behind a back room | `venues.resolve({ category, site, venueId })?.program` |
 | canon plan | saved once per site, reused by every scene / episode / sequel; a new shell or `PLAN_VERSION` makes a new one (old kept `.vN.json`) | real episodes `channel/atlas/sets/<site>/_plan.json`, tests `<ep>/h3/sets/<site>__plan.json` |
 | scene | `planLayout()`: the room the place names + its door neighbours (the corridor) in PLAN coordinates; "the X doors" / "outside X" = the corridor at X's door + X + open rooms within 9 m; rooms left out keep a shut door in the wall | `layout.plan: true` → `compile/set.mjs` |
 
@@ -187,3 +187,29 @@ city origin / yaw for all four; the corridor's dressing is the same in every sce
 **Open (next steps):** upper floors (the stair core leads nowhere yet); fitting a script `layout` into the plan;
 programs for hospital / school / shop / warehouse; `% STAGE` marks when the script has no H3 layout; a high camera over
 a cut room still sees the street beyond the building's walls (the cutaway has no roof over neighbours).
+
+## W10 plug-in boundary (P0a)
+
+The original police program, role-based dressing and room marks live in
+`pipeline/h3/compile/venues/police_station.mjs`. Its sample status is review. The ground-floor pilot stays available
+to existing episodes during the transition. New unit modules enter production through owner approval. The registry
+uses the catalog for named sites and `meta.types` for generic sites. An explicit `venueId` resolves a site with
+several tenants. Plan scenes carry that choice into the dressing pass. New modules include their id and version in
+both plan and dressing signatures. The legacy pilot keeps its pre-extraction signatures and output.
+
+For isolated room checks, use `node pipeline/h3/venue-check.mjs police_station --rooms lobby,control`.
+See `docs/h3-venue-sets.md` under P0a for evidence, exit codes and limits.
+
+## Multi-level venue scenes (P0b)
+
+The compatibility police unit still represents its legacy ground floor. New storey programs use
+`pipeline/h3/venue/storeys.mjs` via the same `makePlan`, `loadOrMakePlan` and `planLayout` entry points.
+Each room id identifies one floor. Word matching searches all levels, and doors to adjacent rooms and
+vertical links use different graphs. The plan checker follows both. See [the W10 program fields](h3-venue-sets.md#p0b-implementation-and-verification).
+
+A shot works at local y = 0. `world.storey` records the selected level, elevation, bounds, links and structural voids.
+`world.city.floorElevation` lowers city geometry, colliders, ground queries, trees and camera blockers by the same
+distance. The stage keeps the visible rooms and recessed backing in place of rooms behind the cut walls.
+High camera cuts on a legacy plan can extend the floor beyond its slab without changing the canonical set.
+The gallery floor, the scale figure and dressing candidates avoid the open shaft. Stage marks named
+`<room>_up` and `<room>_down` identify the landing and its link for a change of shot.

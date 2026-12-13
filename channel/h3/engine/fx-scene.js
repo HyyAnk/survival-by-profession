@@ -1647,18 +1647,29 @@ export function createFxScene({ scene, figures, tracks, severs, noInk, sceneSpec
      * the particles, the flash and everything see-through (glass must not hide the smoke behind it). Shadows are not
      * redrawn here (the frame itself does that).
      */
-    prepass(renderer, camera) {
+    prepass(renderer, camera, t = null, sharedDepthTex = null) {
       if (!meshes.length || !renderer || !camera?.isPerspectiveCamera) return;
-      renderer.getDrawingBufferSize(_sz);
       lastCam = camera;
+      if (t != null && !Object.values(pools).some((p) => p.isActiveAt(t))) {
+        depthU.has.value = 0;
+        return;
+      }
+      if (sharedDepthTex) {
+        depthU.tex.value = sharedDepthTex;
+        depthU.near.value = camera.near;
+        depthU.far.value = camera.far;
+        depthU.has.value = 1;
+        return;
+      }
+      renderer.getDrawingBufferSize(_sz);
       // (full size: at half size the occlusion of a sprite seen through a hole came out stair-stepped)
       const w = Math.max(1, _sz.x), h = Math.max(1, _sz.y);
       if (!depthRT || depthRT.width !== w || depthRT.height !== h) {
         depthRT?.dispose();
         depthRT = new THREE.WebGLRenderTarget(w, h, { depthTexture: new THREE.DepthTexture(w, h), depthBuffer: true });
         depthRT.texture.generateMipmaps = false;
-        depthU.tex.value = depthRT.depthTexture;
       }
+      depthU.tex.value = depthRT.depthTexture;
       if (!hideInPrepass) {
         hideInPrepass = [];
         scene.traverse((o) => {

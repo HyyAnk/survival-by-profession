@@ -39,6 +39,22 @@ report).
 
 The board prints the order. `--next` gives the first unit that is free and not blocked.
 
+## P0 — catalog and handoff contract
+
+- Run `node --test pipeline/h3/venue/catalog.test.mjs` and the board before starting each pass. Every multi-storey
+  entry declares `floors`. Unknown capabilities stop the board, including --next. The 42 P0a-only entries are eligible
+  for development after P0a. Eligibility is separate from production approval.
+- `venue/catalog.mjs` resolves a named site first. For the 82 entries without one, `defaultSite(unit)` supplies an
+  isolated rectangular test shell with a centered door. Never feed a test id into canon storage. An actual atlas
+  anchor takes precedence for real scenes. When several tenants or buildings share a type or site, use an explicit
+  unit id to disambiguate. Never silently pick the last registered module.
+- Keep the two-fix cap. Review means handed in, even with failures. Only the owner may approve after current checks
+  pass and visual review. A return needs notes. Only an explicitly reassigned agent can reopen that existing file
+  from changes to wip. The police pilot is a compatibility fixture until the full unit qualifies.
+- Delivery order is P0 → P0a → P0b → P0c → P0d (shared components) → P0e (transitions and interaction) →
+  P0f (environment and continuity) → P0g (review gallery). Verify one pass before beginning the next.
+  Local verification is separate from owner merge and release of board locks.
+
 ## 3. Platform first (shared code: one platform subagent per pass, on a branch)
 
 Venue units are NEW FILES only (`pipeline/h3/compile/venues/<id>.mjs`), so many unit subagents can work side by side.
@@ -69,7 +85,7 @@ in `venue_sets.json` becomes `done`, and the board unblocks the units that need 
   - Cameras per room: two wides from opposite sides, one high corner, and one eye-level detail toward the room's "show"
     wall.
   - Then compile → validate → build → snapshot → a contact sheet per room group, plus the plan sheet (`plan-sheet.py`).
-    The default site is the first site the board lists.
+    Use the catalog default site, including its test shell when no site is listed.
   - Gates print only problems:
     - `VENUE_OVERLAP`: rooms overlapping.
     - `VENUE_UNREACHABLE`: a room no door reaches from the entrance.
@@ -88,6 +104,38 @@ in `venue_sets.json` becomes `done`, and the board unblocks the units that need 
   - `venue-board.mjs` reads `meta.status` and `meta.author` from the folder (this already works).
   - P0a sets `platform.P0a.state: "done"` and the police unit to `review`.
 
+#### P0a implementation and verification
+
+- `venue/registry.mjs` discovers sorted unit modules. A filename beginning with an underscore is a shared helper.
+  Use the sample's literal `meta.status` spelling so the board and discovery can read a claim without running its code.
+  Ordinary episodes see approved units and the existing police compatibility pilot. A checker imports its target
+  explicitly, so an unfinished draft elsewhere cannot interrupt the run. Site bindings in the catalog take priority
+  over type bindings. Resolve collisions through the building entry's `venueId`. Increase `meta.version` for a changed
+  layout or dressing pool. The original pilot at version 1 retains the old cache signature.
+- `dressingApi` exposes wall placement, seeded random generators, palette, kit item creation, floor clearance,
+  ceiling points and wall spot allocation. A unit calls `ctx.add(candidate)` for each seeded placement. The checking
+  scene reads `states[name]` as a dressing patch, a room-to-patch map, or a function of `{room,world,state}`.
+  A patch accepts `remove` (pool ids) and `add` (prefabs). The pilot exports empty overrides to preserve the original.
+- Run `node --test pipeline/h3/venue/*.test.mjs`, then `node pipeline/h3/venue-check.mjs police_station`.
+  The checker requires Node, Python with Pillow and Playwright, and Chromium or local Chrome. A built city layout
+  supplies the real shell when available. The checker tries the listed sites in order, then records a test fixture if
+  none can be resolved. An explicit `--site` must match the unit and have a built entrance, or the check stops.
+  Headless snapshots omit distant city and terrain shade pre-bakes. They retain the street and site transform.
+- `episodes/_venue_<id>/h3/<state>/` contains the plan, per-room stage JSON, fresh local pools, built H3 pages,
+  four JPEGs per room at 1/3/5/7 seconds, a top view, contact sheets in groups of four, and `report.json`.
+  A complete run sets `complete` after all requested builds and captures finish only if every room was requested.
+  The SHA-256 in the report is for the unit source checked. A partial run replaces the state report with partial
+  evidence. Read the file list from the report, since older unselected stage files may still exist.
+- Exit status 0 means no findings, 1 means the report and sheets were produced with gate findings, and 2 indicates an
+  invalid request or failed build/capture. Keep the original pilot in review even if the platform regression passes.
+  The owner controls the platform release flag after integration.
+- The crowd check bakes 40 dead agents for four seconds in every selected room and samples each simulation tick
+  against the engine wall solids and face reach. The clearance, floating kit item, bare wall and coplanar checks
+  inspect compiled placement geometry. They are conservative checks, not a per-triangle visibility test.
+  In particular a shelf upright within 8 mm of the shelf edge or two skirting strips meeting in a corner can be
+  reported. Review these pairs in the sheets. Apply at least 30 visible pieces per ordinary room, 60 per hall and
+  0.2 pieces per square metre. Explicitly unfurnished rooms skip density and bare-wall checks.
+
 ### P0b — plan generator: floors, halls, atria, wings, yards
 
 - Floors: a program room carries `floor: n`. Floors stack at the type's storey height, stair / lift cores line up through
@@ -102,6 +150,29 @@ in `venue_sets.json` becomes `done`, and the board unblocks the units that need 
 - `planBox` per floor. A camera looking past a cut wall sees building, never lawn or sky; this also fixes the pilot's
   high-camera weak spot.
 - Regress: the police plan is identical when its program uses none of the new keys.
+
+#### P0b implementation and verification
+
+The front door is at x = 0, z = 0. Add `floor: 0` to the ground rooms and `floor: 1` and up for
+higher levels. The old unlabelled single-floor program (including the police gym in a back row) keeps its original
+layout and cache key. New plans include the precise shell footprint, floor count, height, site and seed in the key.
+
+- `program.shape` is `double` (default), `L`, `T` or `U`. Set `width` (main bar only), `wingLength`,
+  `storeyHeight` (3.6 m default), `floors` (otherwise inferred) and `lift: true` as needed. Front/back and
+  corridor depth ranges use their midpoints so cores remain aligned. Reserve 10 m across each wing.
+- The entrance room must be a ground-floor front room. Room ids are unique across the building. Use `row: "back"`
+  for rear rooms and `wing: 1` or `wing: 2` for side branches, with optional `side: -1` or `1`. A width `w`
+  is a proportional share along a row. Declare stair and lift cores once at level zero. The generator supplies
+  missing stairs, spines and aligned vertical links. A lift has a landing and doors. Ride animation is separate.
+- A `hall` spans both rows. One `atrium` may start on any floor and use `span` (at least two storeys). Its
+  galleries, opening, rails and stair flights align through the whole shaft. A `mezzanine` includes its own
+  half-height deck and stairs and needs a storey of at least 4.8 m (5.2 m default with a mezzanine).
+  A single ground-floor `yard` reserves depth `d` behind the wings, with a gate, parking stripes and loading dock.
+- `storeyPlan` rejects impossible sizes and invalid horizontal links. Check irregular footprints with
+  `planIssues` before accepting a plan. No automatic subdivision of concave lots or staggered multiple atria.
+  Test with `node --test pipeline/h3/venue/*.test.mjs pipeline/h3/cutaway-extension.test.mjs`.
+  The checker outputs `plan.png` plus `plan-level-N.png` for each upper floor, indexed by `report.plans`.
+  The multi-level synthetic regression in `venue/storeys.test.mjs` exercises all four shapes and the H3 stage builder.
 
 ### P0c — sites, underground, vessels
 

@@ -14,11 +14,11 @@
 //   import { loadOrMakePlan, planLayout, PLAN_CATEGORIES } from "./building-plan.mjs";
 
 import fs from "node:fs";
+import { storeyPlan, usesStoreys } from "../venue/storeys.mjs";
 import path from "node:path";
-import { hash32 } from "../../../channel/atlas/kit/kit.mjs";
+import { venues, venueSignature } from "../venue/registry.mjs";
 
 export const PLAN_VERSION = 1;
-const WALL_T = 0.22; // compile/set.mjs
 const r2 = (v) => Math.round(v * 100) / 100;
 
 function rng(seed) {
@@ -32,50 +32,7 @@ function rng(seed) {
   };
 }
 
-// ---------- programs (one per building type; add a type = add an entry) ----------
-// row "front" = along the facade (lobby centred on the entrance), "back" = across the corridor, "rear" = behind a
-// back-row room (`behind`). w = nominal width along the corridor (m); the rows are stretched to the shell.
-// marks: [id, kind, u, v, extra] with u, v = 0..1 across the room (u along x, v from the room's corridor side).
-const PROGRAMS = {
-  police_station: {
-    front: { depth: [9.5, 11] },
-    corridor: { width: [3.4, 3.8] },
-    back: { depth: [11, 13] },
-    rooms: [
-      { id: "lobby", row: "front", w: 14, kind: "lobby", name: "public lobby", words: ["lobby", "front desk", "reception", "foyer", "front counter", "front office"],
-        marks: [["front_desk", "desk", 0.5, 0.42, { name: "front desk counter" }], ["lobby_bench", "bench", 0.16, 0.82]] },
-      { id: "duty_office", row: "front", side: 1, w: 8, kind: "office", name: "duty office", words: ["duty office", "sergeant's office", "duty sergeant"] },
-      { id: "kit_store", row: "front", side: 1, w: 6, kind: "storage", name: "kit store", words: ["kit store", "armoury", "armory", "evidence", "property store"] },
-      { id: "canteen", row: "front", side: 1, w: 10, kind: "kitchen", name: "canteen", words: ["canteen", "kitchen", "mess", "break room"] },
-      { id: "briefing", row: "front", side: -1, w: 11, kind: "office", name: "briefing room", words: ["briefing", "parade room", "briefing room"] },
-      { id: "cid_office", row: "front", side: -1, w: 10, kind: "office", name: "CID office", words: ["cid", "squad room", "detectives", "open plan office", "office"] },
-      { id: "interview", row: "front", side: -1, w: 6, kind: "office", name: "interview room", words: ["interview", "interrogation"] },
-      { id: "corridor", row: "spine", kind: "corridor", name: "main corridor", words: ["corridor", "hallway", "main corridor", "hall"],
-        marks: [] },
-      { id: "gym", row: "back", w: 16, kind: "hall", name: "gym hall", furnish: false, words: ["gym", "gymnasium", "training hall"], door: { id: "gym_doors", kind: "double", at: 0.84, state: "closed" } },
-      { id: "stair", row: "back", w: 6, kind: "stair_core", name: "stair core", furnish: false, words: ["stair", "stairs", "stairwell", "staircase"], door: { id: "stair_door", at: 0.5, state: "open" },
-        marks: [["main_stair", "stair", 0.5, 0.3, { facing: 0 }]] },
-      { id: "lockers", row: "back", w: 9, kind: "locker_room", name: "locker room", words: ["locker", "lockers", "changing room", "locker room"], door: { id: "locker_door", at: 0.14, state: "open" },
-        marks: [["locker_bench", "bench", 0.55, 0.55]] },
-      { id: "control", row: "back", w: 11, kind: "control", name: "control room", words: ["control room", "control", "dispatch", "radio room", "comms"], door: { id: "control_door", at: 0.12, state: "open" },
-        marks: [["screen_wall", "screen_wall", 0.62, 0.0], ["radio_desk", "workstation", 0.6, 0.32]] },
-      { id: "custody", row: "back", w: 13, kind: "custody", name: "custody suite", words: ["custody", "custody suite", "booking", "charge room", "van dock"], door: { id: "custody_door", kind: "hinged", at: 0.2, state: "closed" },
-        marks: [["booking_desk", "desk", 0.52, 0.5, { name: "booking desk" }], ["bench", "bench", 0.12, 0.84]] },
-      { id: "cells", row: "back", w: 12, kind: "cells", name: "cell corridor", words: ["cell", "cells", "cell block", "cell corridor", "holding"], noCorridor: true,
-        marks: [["cell_1", "cell", 0.2, 1, { wall: "front" }], ["cell_2", "cell", 0.4, 1, { wall: "front" }], ["cell_3", "cell", 0.6, 1, { wall: "front" }], ["cell_4", "cell", 0.8, 1, { wall: "front" }], ["cell_hatches", "point", 0.5, 0.62]] },
-      { id: "sally_port", row: "rear", behind: "custody", d: 9, kind: "garage", name: "van dock", words: ["sally port", "van dock", "vehicle bay", "garage", "van bay"] },
-    ],
-    links: [
-      { id: "cell_gate", between: ["custody", "cells"], kind: "hinged", state: "open" },
-      { id: "dock_shutter", between: ["custody", "sally_port"], kind: "roller", state: "ajar" },
-      { id: "yard_gate", between: ["sally_port", "outside"], kind: "roller", state: "closed", wall: "front" },
-    ],
-    entrance: { id: "front_doors", room: "lobby", kind: "double", state: "closed", glass: true },
-    inner: { id: "lobby_doors", room: "lobby", kind: "double", state: "open", glass: true },
-    window: { every: 3.4, w: 1.8, h: 1.35 },
-  },
-};
-export const PLAN_CATEGORIES = Object.keys(PROGRAMS);
+export const PLAN_CATEGORIES = venues.categories;
 
 // ---------- shell: the footprint in the plan frame ----------
 function inPoly(poly, x, z) {
@@ -112,10 +69,19 @@ function facadeReach(poly, z = 1) {
   return [lo, hi];
 }
 
+function doorSize(spec) {
+  return {
+    ...(spec.width != null ? { width: spec.width } : {}),
+    ...(spec.height != null ? { height: spec.height } : {}),
+  };
+}
+
 // ---------- 1. make a plan ----------
-export function makePlan({ category, shell = null, seed = 1, site = null }) {
-  const P = PROGRAMS[category];
+export function makePlan({ category, shell = null, seed = 1, site = null, venueId = null }) {
+  const venue = venues.resolve({ category, site, venueId });
+  const P = venue?.program;
   if (!P) return null;
+  if (usesStoreys(P)) return storeyPlan(P, { category, shell, site, venueId: venue.meta.id, seed });
   const R = rng(seed);
   const pick = ([a, b]) => a + R() * (b - a);
   const vary = (w) => w * (0.92 + R() * 0.16);
@@ -163,10 +129,10 @@ export function makePlan({ category, shell = null, seed = 1, site = null }) {
     const dd = r.id === lobby.id ? P.inner : r.door || {};
     const f = dd.at ?? 0.5;
     const at = r2(r.rect[0] + Math.max(1.0, Math.min(r.rect[2] - r.rect[0] - 1.0, (r.rect[2] - r.rect[0]) * f)));
-    doors.push({ id: dd.id || `${r.id}_door`, between: [r.id, corridor.id], kind: dd.kind || "hinged", state: dd.state || "closed", at, ...(dd.glass != null ? { glass: dd.glass } : {}) });
+    doors.push({ id: dd.id || `${r.id}_door`, between: [r.id, corridor.id], kind: dd.kind || "hinged", state: dd.state || "closed", at, ...doorSize(dd), ...(dd.glass != null ? { glass: dd.glass } : {}) });
   }
   for (const l of P.links || []) doors.push({ ...l });
-  doors.push({ id: P.entrance.id, between: [P.entrance.room, "outside"], kind: P.entrance.kind, state: P.entrance.state, glass: P.entrance.glass, wall: "back", at: 0 });
+  doors.push({ id: P.entrance.id, between: [P.entrance.room, "outside"], kind: P.entrance.kind, state: P.entrance.state, glass: P.entrance.glass, wall: "back", at: 0, ...doorSize(P.entrance) });
   // windows: facade rooms, one every P.window.every m, clear of the entrance
   const windows = [];
   for (const r of out.filter((x) => x.row === "front")) {
@@ -186,6 +152,7 @@ export function makePlan({ category, shell = null, seed = 1, site = null }) {
   return {
     category,
     site,
+    ...(venueSignature(venue) ? { venueId: venue.meta.id } : {}),
     floors: [{ level: 0, rooms: out.map((r) => ({ id: r.id, kind: r.kind, name: r.name, row: r.row, rect: r.rect, words: r.words, ...(r.furnish === false ? { furnish: false } : {}), marks: r.marks || [] })) }],
     doors,
     windows,
@@ -200,11 +167,14 @@ function shellSig(category, shell) {
 }
 
 /** The canon plan of a site: reuse the saved one, else make it (an old one is kept as .vN.json). */
-export function loadOrMakePlan({ file, category, shell, seed, site }) {
-  const sig = shellSig(category, shell);
+export function loadOrMakePlan({ file, category, shell, seed, site, venueId = null }) {
+  const venue = venues.resolve({ category, site, venueId });
+  if (!venue) return null;
+  const sig = shellSig(category, shell) + venueSignature(venue) +
+    (usesStoreys(venue.program) ? "|storeys-1:" + JSON.stringify([site, seed, shell?.height, shell?.floors, shell?.poly]) : "");
   const old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
   if (old && old.signature === sig) return { plan: old.plan, reused: true, file };
-  const plan = makePlan({ category, shell, seed, site });
+  const plan = makePlan({ category, shell, seed, site, venueId });
   if (!plan) return null;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   if (old) {
@@ -219,7 +189,7 @@ export function loadOrMakePlan({ file, category, shell, seed, site }) {
 // ---------- 2. which room a scene's place is ----------
 const norm = (s) => ` ${String(s || "").toLowerCase().replace(/[^a-z0-9']+/g, " ").trim()} `;
 export function matchRoom(plan, { place = "", bar = "", look = "" } = {}) {
-  const rooms = plan.floors[0].rooms;
+  const rooms = plan.floors.flatMap(f => f.rooms);
   const score = (txt, wgt) => {
     const t = norm(txt);
     return rooms.map((r) => ({ r, s: Math.max(0, ...r.words.map((w) => (t.includes(norm(w)) ? wgt * (1 + norm(w).length / 40) : 0))) }));
@@ -232,22 +202,27 @@ export function matchRoom(plan, { place = "", bar = "", look = "" } = {}) {
   // "the gym doors" / "outside the control room": the scene is in the corridor at that room's door
   if (/\b(doors?|outside)\b/.test(norm(place)) && room.row !== "spine") {
     const d = plan.doors.find((x) => x.between.includes(room.id) && x.between.some((b) => rooms.find((q) => q.id === b)?.row === "spine"));
-    if (d) { at = { room: room.id, door: d.id, x: d.at }; room = rooms.find((q) => q.row === "spine"); }
+    if (d) { at = { room: room.id, door: d.id, x: d.at }; room = rooms.find((q) => q.row === "spine" && d.between.includes(q.id)); }
   }
   return { room, at, score: ranked[0].s };
 }
 
 // ---------- 3. the scene's layout (compile/set.mjs format) ----------
-export function planLayout(plan, { place = "", bar = "", look = "", reach = 9 } = {}) {
-  const rooms = plan.floors[0].rooms;
-  const byId = new Map(rooms.map((r) => [r.id, r]));
-  const hit = matchRoom(plan, { place, bar, look });
-  if (!hit) return null;
+export function planLayout(plan, { place = "", bar = "", look = "", reach = 9, roomId = null } = {}) {
+  const hit = roomId ? { room: plan.floors.flatMap(f => f.rooms).find(r => r.id === roomId), at: null }
+    : matchRoom(plan, { place, bar, look });
+  if (!hit?.room) return null;
   const focus = hit.room;
+  const floor = plan.floors.find(f => f.rooms.includes(focus));
+  const rooms = floor.rooms;
+  const byId = new Map(rooms.map((r) => [r.id, r]));
+  const stacked = plan.storeyHeight != null;
+  if (stacked && focus.row === "spine" && !hit.at)
+    hit.at = { room: null, door: null, x: (focus.rect[0]+focus.rect[2])/2 };
   if (focus.row === "spine" && !hit.at) hit.at = { room: null, door: null, x: 0 }; // "the corridor": its middle
   const keep = new Set([focus.id]);
   const nb = (id) => plan.doors.filter((d) => d.between.includes(id)).map((d) => d.between.find((b) => b !== id)).filter((b) => byId.has(b));
-  if (!hit.at) for (const n of nb(focus.id)) keep.add(n);
+  if (stacked || !hit.at) for (const n of nb(focus.id)) keep.add(n);
   else {
     // in the corridor at a door: the room behind it + the rooms whose corridor door is within `reach`
     if (hit.at.room) keep.add(hit.at.room);
@@ -263,6 +238,7 @@ export function planLayout(plan, { place = "", bar = "", look = "", reach = 9 } 
   const zones = [...keep].map((id) => byId.get(id)).map((r) => ({
     id: r.id,
     kind: r.kind,
+    ...(stacked ? { h: plan.storeyHeight - 0.15, outdoor: !!r.outdoor } : {}),
     name: r.name,
     w: r2(r.rect[2] - r.rect[0]),
     d: r2(r.rect[3] - r.rect[1]),
@@ -277,12 +253,12 @@ export function planLayout(plan, { place = "", bar = "", look = "", reach = 9 } 
     const [a, b] = d.between;
     const ina = keep.has(a), inb = keep.has(b) || b === "outside";
     if (!ina && !keep.has(b)) continue;
-    if (ina && inb) doors.push({ id: d.id, between: [a, b], kind: d.kind, state: d.state, at: d.at, ...(d.wall ? { wall: d.wall } : {}), ...(d.glass != null ? { glass: d.glass } : {}) });
+    if (ina && inb) doors.push({ id: d.id, between: [a, b], kind: d.kind, state: d.state, at: d.at, ...doorSize(d), ...(d.wall ? { wall: d.wall } : {}), ...(d.glass != null ? { glass: d.glass } : {}) });
     else {
       // a room left out of this scene: its door stays shut in the wall of the room that is in
       const host = ina ? a : b, gone = ina ? b : a;
       const side = sideToward(byId.get(host), byId.get(gone));
-      if (side) doors.push({ id: d.id, between: [host, `plan:${gone}`], kind: d.kind, state: "closed", wall: side, at: d.at ?? null, ghost: true });
+      if (side) doors.push({ id: d.id, between: [host, `plan:${gone}`], kind: d.kind, state: "closed", wall: side, at: d.at ?? null, ...doorSize(d), ghost: true });
     }
   }
   const marks = [];
@@ -300,26 +276,40 @@ export function planLayout(plan, { place = "", bar = "", look = "", reach = 9 } 
   }
   for (const w of plan.windows) if (keep.has(w.room)) marks.push({ id: w.id, kind: "window", zone: w.room, wall: "back", pos: [w.x, 0.5], width: w.w, height: w.h });
   // a corridor scene at a door: stand marks by it ("stair_foot" by the stair door, …)
-  const corridor = rooms.find((r) => r.row === "spine");
-  if (keep.has(corridor.id)) {
+  const corridor = focus.row === "spine" ? focus : rooms.find((r) => r.row === "spine");
+  if (corridor && keep.has(corridor.id)) {
     for (const d of plan.doors) {
       if (!d.between.includes(corridor.id)) continue;
       const other = d.between.find((b) => b !== corridor.id);
       const R2 = byId.get(other);
       if (!R2 || !keep.has(other)) continue;
       const z = R2.row === "front" ? corridor.rect[1] + 1.1 : corridor.rect[3] - 1.1;
-      marks.push({ id: `${other === "stair" ? "stair" : other}_foot`, kind: "point", zone: corridor.id, pos: [d.at, r2(z)] });
+      let pos = [d.at, r2(z)];
+      if (stacked) {
+        const [x0,z0,x1,z1] = corridor.rect;
+        const wall = sideToward(corridor, R2);
+        pos = d.axis === "z" ? [r2(wall === "right" ? x1-0.8 : x0+0.8),d.at]
+          : [d.at,r2(wall === "front" ? z1-0.8 : z0+0.8)];
+      }
+      marks.push({ id: `${other === "stair" ? "stair" : other}_foot`, kind: "point", zone: corridor.id, pos });
     }
   }
   return {
     category: plan.category,
-    outdoor: false,
+    ...(plan.venueId ? { venueId: plan.venueId } : {}),
+    outdoor: !!focus.outdoor,
+    ...(stacked ? { storey: {
+      level: floor.level, elevation: floor.elevation, height: plan.storeyHeight,
+      rooms, connections: plan.verticalLinks.filter(l => l.between.some(id => byId.has(id))),
+    } } : {}),
     plan: true,
     synthetic: false,
     focus: focus.id,
     behind: hit.at?.room || null, // "the gym doors": what is behind the door (the dead come from there)
     focusDoor: hit.at?.door || null, // … and that door: the scene's subject, it stays in the picture with its wall
-    focusAt: hit.at ? [hit.at.x, r2((corridor.rect[1] + corridor.rect[3]) / 2)] : null,
+    focusAt: hit.at ? (focus.axis === "z"
+      ? [r2((focus.rect[0]+focus.rect[2])/2), hit.at.door ? hit.at.x : r2((focus.rect[1]+focus.rect[3])/2)]
+      : [hit.at.x, r2((corridor.rect[1] + corridor.rect[3]) / 2)]) : null,
     // where the cameras stand round the action (compile-scene adds it to every `from`): at a door off the corridor, on
     // the corridor's side of that door — never inside the room behind it, looking out through the wall with the door;
     // a room scene: from its corridor side too, looking at the room's show wall (where its dressing goes)
@@ -331,7 +321,7 @@ export function planLayout(plan, { place = "", bar = "", look = "", reach = 9 } 
     cityRef: { pos: [0, 0, 0], wall: "back" },
     // the whole ground floor: set.mjs lays a slab under / over it, so a camera looking past a cut wall into a room this
     // scene leaves out sees floor and ceiling, not the city's lawn and the sky
-    planBox: [Math.min(...rooms.map((r) => r.rect[0])), Math.min(...rooms.map((r) => r.rect[1])), Math.max(...rooms.map((r) => r.rect[2])), Math.max(...rooms.map((r) => r.rect[3]))],
+    planBox: floor.planBox || [Math.min(...rooms.map((r) => r.rect[0])), Math.min(...rooms.map((r) => r.rect[1])), Math.max(...rooms.map((r) => r.rect[2])), Math.max(...rooms.map((r) => r.rect[3]))],
   };
 }
 
