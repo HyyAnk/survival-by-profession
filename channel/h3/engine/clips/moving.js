@@ -375,7 +375,7 @@ const climbFence = bakeIK({
   hands: [[0, "open"], [0.1, "grip"], [0.885, "spread"], [0.97, "open"]],
   grips: [
     { limb: "handR", u: [0.1, 0.3], on: "face", d: -0.03 }, { limb: "handL", u: [0.12, 0.4], on: "face", d: -0.03 },
-    { limb: "handR", u: [0.36, 0.86], on: "top", lean: 0 }, { limb: "handL", u: [0.46, 0.865], on: "top", lean: 0 },
+    { limb: "handR", u: [0.36, 0.86], on: "top", lean: 0, fadeOut: 0.28 }, { limb: "handL", u: [0.46, 0.865], on: "top", lean: 0, fadeOut: 0.28 },
     { limb: "footR", u: [0.27, 0.44], on: "face", d: -0.07 }, { limb: "footR", u: [0.54, 0.56], on: "face", d: -0.07 },
     { limb: "footL", u: [0.42, 0.66], on: "face", d: -0.07 }, { limb: "footR", u: [0.68, 0.76], on: "face", d: 0.07 }, { limb: "footL", u: [0.75, 0.77], on: "face", d: 0.07 }, { limb: "footR", u: [0.82, 0.85], on: "face", d: 0.07 },
   ],

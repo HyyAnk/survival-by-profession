@@ -17,9 +17,18 @@ export function coverFree(ctx, g, piece, o = {}, minCells = 2, mark = true) {
   return out;
 }
 
+/** room for a whole tree: the trunk cell and four points on the canopy rim are free (owner: no canopy over a playground,
+ *  a shed or a gazebo) */
+export function canopyFree(g, p, r = 2.2) {
+  if (!g.freeAt(p[0], p[1])) return false;
+  for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r], [r * 0.7, r * 0.7], [-r * 0.7, -r * 0.7], [r * 0.7, -r * 0.7], [-r * 0.7, r * 0.7]]) {
+    const st = g.at(...g.cellOf(p[0] + dx, p[1] + dz)); if (st === 2) return false;
+  }
+  return true;
+}
 /** a tree at frame (u, v) when the cell is free; marks a disc; scale (truthy) = no pavement pit */
 export function tree(ctx, g, u, v, o = {}) {
-  const p = g.world(u, v); if (!g.freeAt(p[0], p[1])) return false;
+  const p = g.world(u, v); if (!canopyFree(g, p)) return false;
   ctx.prop('tree', p, ctx.R() * 360, o.scale ? { scale: o.scale } : {});
   g.takeDisc(p, o.r ?? 2.4); return true;
 }
@@ -31,7 +40,7 @@ export function edgeTrees(ctx, g, inset = 3.5, step = 10, o = {}) {
     const ax = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], nIn = [-ax[1], ax[0]];
     for (let t = step / 2 + ctx.R() * 2; t < len - 3; t += step + (ctx.R() - 0.5) * 2) {
       const p = [a[0] + ax[0] * t + nIn[0] * inset, a[1] + ax[1] * t + nIn[1] * inset];
-      if (!g.freeAt(p[0], p[1])) continue;
+      if (!canopyFree(g, p)) continue;
       ctx.prop('tree', p, ctx.R() * 360, o.scale ? { scale: o.scale } : {}); g.takeDisc(p, 2.2); n++;
     }
   }
@@ -43,7 +52,7 @@ export function scatterTrees(ctx, g, n, gap = 5, o = {}) {
   for (let t = 0; t < n * 12 && k < n && cells.length; t++) {
     const [i, j] = cells[Math.floor(ctx.R() * cells.length)], p = g.center(i, j);
     const q = [p[0] + (ctx.R() - 0.5) * g.cell * 0.8, p[1] + (ctx.R() - 0.5) * g.cell * 0.8];
-    if (!g.freeAt(q[0], q[1]) || placed.some((s) => Math.hypot(s[0] - q[0], s[1] - q[1]) < gap)) continue;
+    if (!canopyFree(g, q) || placed.some((s) => Math.hypot(s[0] - q[0], s[1] - q[1]) < gap)) continue;
     ctx.prop('tree', q, ctx.R() * 360, { scale: o.scale || 0.85 + ctx.R() * 0.35 }); g.takeDisc(q, o.r ?? 1.6); placed.push(q); k++;
   }
   return placed;
@@ -53,7 +62,7 @@ export function clump(ctx, g, c, m, rad, gap = 4.2) {
   const placed = [];
   for (let t = 0; t < m * 10 && placed.length < m; t++) {
     const a = ctx.R() * Math.PI * 2, r = Math.sqrt(ctx.R()) * rad, q = [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r];
-    if (!g.freeAt(q[0], q[1]) || placed.some((s) => Math.hypot(s[0] - q[0], s[1] - q[1]) < gap)) continue;
+    if (!canopyFree(g, q) || placed.some((s) => Math.hypot(s[0] - q[0], s[1] - q[1]) < gap)) continue;
     ctx.prop('tree', q, ctx.R() * 360, { scale: 0.85 + ctx.R() * 0.45 }); placed.push(q);
   }
   for (const q of placed) g.takeDisc(q, 1.8);

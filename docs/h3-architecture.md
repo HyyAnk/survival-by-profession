@@ -562,8 +562,7 @@ ground), its hands grab and cling, and it never lunges in with its head down.
   "feet on a body". A flight of stairs that stops (and any gait with `settle: true`) ends on a planned last step (`motion-terrain.js`
   `planStop`): each foot's landing during the stop is steered onto the stance of what follows, or the foot takes one short
   settle step while the other stands, so the hand-over to idle is planted at any stop distance (on by default only for stairs —
-  on for every gait it changes the regression stages); the fence hang-drop arm still swings ≈ 74°/frame at let-go (the reach solver would need
-  to carry the elbow plane between frames — a stateless hint change made it worse and was reverted).
+  on for every gait it changes the regression stages); the fence let-go is smooth (≤ 32°/frame) since the reach elbow plane is carried forward (below).
 - **Wave 2a (2026-12-10): firearm handling — roadmap rows 18–20, 22** (`clips/firearms.js`, props in `engine/motion-props.js`:
   the rifle model and tags `pump`, `charge`, `mag` / `nomag`, `mag:L`, `shell:L`, `pmag:L`, `holster`, `prack`; stage
   `episodes/_h3_wave2_guns/`, `node pipeline/h3/motion-wave2-guns.mjs`). Clips: `longgun_aim_kneel` / `_down` / `_up`,
@@ -595,7 +594,24 @@ ground), its hands grab and cling, and it never lunges in with its head down.
   up). Also cradle, piggyback, collar drag (two-hand / one-hand), ankle drag, `help_up`, `embrace`, `tend`, stretcher
   (`lie_stretcher`), crate and beam carried by two (`scene.pairProps` via `pairPropAt` / `buildPairProp`), throw over a rail and
   wall slam (the dead one claws only, `z_held_struggle`). A backpedal away from a body needs `over: true` or the pile pass swerves
-  it. Not yet: the director drawing `pairProps`; crate grip gap ≈ 85 mm during the lift.
+  it. The director draws `scene.pairProps` through `createPairProps` (props-pair.js): each thing is built once and placed every
+  frame from its bearers' hands as drawn (`worldJoints(evalTrack)`), the same joints the checks and pair strips read. The crate
+  lift / set keys are solved densely onto one hand spot beside the side faces (`liftAt`), and the crate gaits use `steady` (no
+  chest twist or roll), so the palms stay on the faces (≤ 10 mm). Engine files run in the browser: never read `process.env`.
+- **Fix pass (2026-12-10, after the waves).** A reach's elbow plane is carried forward (`armHint` / `carriedPole` in
+  motion-track.js): re-derived from the pre-reach pose on a 1/30 s grid up to 0.5 s back, it turns at most 25° per step toward
+  the clip's elbow hint, weighted by how well defined that hint is — a pure function of (track, t), so a hand passing through the
+  hint's blind spot never flips the arm (a target on a moving body is held in that body's frame). A `t: "meet"` blow whose
+  run-up is squeezed by more than a quarter lands later instead of sprinting; a gait going *to* a body lying down does not bow
+  round that body; a gait taking over at > 1.5 m/s during a one-shot's settling step plants on its own stance (fixes the
+  `_h3_fall_test` fm knee pop that hit-stop's catch-up exposed; the linear catch-up stays — an eased one widened held-contact
+  gaps). A body falling from a height has no foot pinned: `compileLocks` takes no lock inside a `drop` segment and a lock
+  that ends where a drop starts lets go in 0.03 s (a pin held while the root falls folded the knee, then snapped — `_h3_fall_test`
+  lh / lh2). Long-gun cheek weld: the rig has no neck joint, so the chest leans forward and over the gun, the gun comes up under
+  the cheek and the aim's look tips / cants the head onto the stock (`WELD_HEAD` in clips/firefight.js, `WEAPONS.longgun.weld`
+  keeps the stock ≥ 4 mm off the head sphere through any target, gait or recoil): stock 0–1 cm off the head, the eye 5–8 cm off
+  the sight line (head centre stays 20–25 cm over the bore — the minimum with the stock touching). `cover_pop` shoulders 1.10 m
+  behind a 1.13 m crate; `roll_to_cover` 1.9 s, ≤ 25°/frame.
 - The list of moves H3 still needs, judged against what the built H2 episodes use: `channel/h3/moves-roadmap.md`.
 
 **Bodies on the ground are ground — treading on them, piles, going round (2026-12-09, `scene.piles: false` = off)**

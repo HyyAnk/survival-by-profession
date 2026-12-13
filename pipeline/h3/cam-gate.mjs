@@ -122,9 +122,12 @@ export async function camGate({ world, cast, scene }) {
     return u > h.u0 && u < h.u1 && v > h.v0 && v < h.v1;
   });
   // the kit's view of a body: feet + a head 1.5 m above them
+  let floorOf = null;   // World Atlas ground "follow" / "under": the feet's floor under (x, z), set below once the city is built
   const at = (id, t) => {
     const p = posOf.get(id)?.(t);
-    return p ? { x: p.x, z: p.z, hx: p.x, hy: HEAD, hz: p.z } : null;
+    if (!p) return null;
+    const y = floorOf ? floorOf(id, p.x, p.z) : 0;
+    return { x: p.x, z: p.z, hx: p.x, hy: y + HEAD, hz: p.z, y };
   };
   const hero = world.hero?.actor || "you";
   const defaultFov = scene.camera?.fov ?? 52;
@@ -135,12 +138,14 @@ export async function camGate({ world, cast, scene }) {
   // that will really be used
   if (world.city?.layout && usesKit) {
     const cb = await cityBoxes(world), blk = kit.cityBlocker(cb.boxes, 32, cb.ground);
+    const modeOf = (id) => scene.actors?.[id]?.ground ?? scene.ground ?? world.city.ground ?? null;
+    if ([...posOf.keys()].some((id) => ["follow", "under"].includes(modeOf(id)))) floorOf = (id, x, z) => { const m = modeOf(id); return m === "follow" || m === "under" ? cb.surface(m, x, z) : 0; };
     // W6: the land is levelled only round the scene origin (world.city.stage r0): an actor beyond it walks on a level
     // floor while the city's ground rises or falls under it
     const r0 = world.city.stage?.r0 ?? 60;
     for (const id of posOf.keys()) {
       let far = 0; for (let t = 0; t <= (scene.duration ?? 60); t += 0.5) { const p = posOf.get(id)(t); if (p) far = Math.max(far, Math.hypot(p.x, p.z)); }
-      if (far > r0) warnings.push(`[CITY_STAGE] "${id}" goes ${Math.round(far)} m from the scene origin, past the level stage (${r0} m): the ground there is not level — widen world.city.stage.r0 (and r1), or keep the action nearer`);
+      if (far > r0 && !["follow", "under"].includes(modeOf(id))) warnings.push(`[CITY_STAGE] "${id}" goes ${Math.round(far)} m from the scene origin, past the level stage (${r0} m): the ground there is not level — widen world.city.stage.r0 (and r1), or keep the action nearer`);
     }
     shots.forEach((shot, si) => {
       if (!kit.isKitShot(shot) || shot.city === "keep" || !kit.kitSubjects(shot).every((id) => posOf.has(id))) return;
@@ -316,5 +321,6 @@ async function cityBoxes(world) {
   return {
     boxes: c.colliders.map((b) => ({ center: [b.center[0] - ox, b.center[1] - oz], half: b.half, rot: b.rot, h: b.h, y0: (b.y0 ?? 0) - c.stageY })),
     ground: (x, z) => c.heightAt(x + ox, z + oz) - c.stageY,
+    surface: (mode, x, z) => (mode === "under" && c.surfaceUnder ? c.surfaceUnder(x + ox, z + oz) : c.surfaceAt(x + ox, z + oz)) - c.stageY,
   };
 }

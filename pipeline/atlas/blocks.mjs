@@ -132,7 +132,7 @@ function makeCtx({ lot, P, R, fronts, ax, occ, usable, avoid }) {
       for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
         const cu = -w / 2 + (i + 0.5) * tw, cv = -d / 2 + (j + 0.5) * td;
         const at = [c[0] + a[0] * cu + nv[0] * cv, c[1] + a[1] * cu + nv[1] * cv];
-        addPlace.push({ m: 'ground_kit', p: { piece, w: r2(Math.min(40, tw)), d: r2(Math.min(40, td)), shape: o.shape || 'rect', pattern: o.pattern || 'auto', seed }, at: at.map(r2), rot: r2(rotOf(nv)), lot: L, prop: true });
+        addPlace.push({ m: 'ground_kit', p: { piece, w: r2(Math.min(40, tw)), d: r2(Math.min(40, td)), shape: o.shape || 'rect', pattern: o.pattern || 'auto', seed, ...(o.lift ? { lift: o.lift } : {}), ...(piece === 'lawn' && (nx > 1 || nz > 1) ? { open: (j > 0 ? 1 : 0) | (j < nz - 1 ? 2 : 0) | (i > 0 ? 4 : 0) | (i < nx - 1 ? 8 : 0) } : {}) }, at: at.map(r2), rot: r2(rotOf(nv)), lot: L, prop: true });
         bump(stats.props, `ground:${piece}`);
       }
     },

@@ -251,10 +251,17 @@ function reloadKeys(kind, kneel = false) {
     k(0.69, handOn(Wk, magAt, { pole: [0.9, -1, 0] }), "in"); // seated (a slap)
     // over the top to the charging handle, back, let go
     const b = GUN_PARTS.bolt.pos;
-    const OVER = { pole: [0.4, 0.6, -0.4], handQ: HAND_ON_WPN.clone().multiply(rx(0.6)) };
-    k(0.77, handOn(Wk, add3(b, [0.02, 0.07, 0.04]), OVER), "inOut");
-    k(0.81, handOn(Wk, add3(b, [0.02, 0.06, 0.04]), OVER));
-    k(0.86, handOn(Wk, add3(b, [0.02, 0.06, 0.04 - GUN_PARTS.bolt.travel]), OVER), "out");
+    // (the hand comes over the left of the receiver, the elbow out and down, the fist closing on the handle; pole and turn
+    // searched so the shoulder and wrist go there from the seated magazine and back to the fore-end with the least turn,
+    // <= 32 deg each way — an elbow straight up turned the shoulder ~140-175 deg in 3-5 frames)
+    const OVER = { pole: [1.28, -0.33, -0.6], handQ: HAND_ON_WPN.clone().multiply(rx(1.26)).multiply(ry(1.24)).multiply(new THREE.Quaternion().setFromAxisAngle(V([0, 0, 1]), -1.5)) };
+    // the wrist where the fist (motion-track GRIP, mirrored) sits 1.5 cm over the handle, at the handle's z + 4 cm (what
+    // motion-props' `charge` reads off the wrist)
+    const FIST = V([-0.012, -0.071, 0]).applyQuaternion(OVER.handQ);
+    const WR = [r3(b[0] - FIST.x), r3(b[1] + 0.015 - FIST.y), r3(b[2] + 0.04)];
+    k(0.77, handOn(Wk, add3(WR, [0.005, 0.015, 0]), OVER), "inOut");
+    k(0.8, handOn(Wk, WR, OVER));
+    k(0.84, handOn(Wk, add3(WR, [0, 0, -GUN_PARTS.bolt.travel]), OVER), "out"); // (back, and off it: 4 frames to the fore-end)
   } else {
     // three shells: belt -> port, thumbed in
     const at = SHELL_GRIP.at;
@@ -274,9 +281,9 @@ function reloadKeys(kind, kneel = false) {
   k(1, { ...LG_READY, ...handOn(LG_READY, LG.gripL) }, "inOut");
   return P;
 }
-const MAG_TAGS = [[0.32, "mag:L"], [0.69, null], [0.79, "charge"], [0.89, null]];
+const MAG_TAGS = [[0.32, "mag:L"], [0.69, null], [0.785, "charge"], [0.85, null]];
 const SHELL_TAGS = [[0.25, "shell:L"], [0.36, null], [0.42, "shell:L"], [0.53, null], [0.59, "shell:L"], [0.7, null], [0.77, "pump"], [0.88, null]];
-const RELOAD_EVENTS = [{ u: 0.32, name: "mag_out" }, { u: 0.69, name: "mag_in" }, { u: 0.87, name: "charge" }];
+const RELOAD_EVENTS = [{ u: 0.32, name: "mag_out" }, { u: 0.69, name: "mag_in" }, { u: 0.84, name: "charge" }];
 const SHELL_EVENTS = [{ u: 0.36, name: "shell_in" }, { u: 0.53, name: "shell_in" }, { u: 0.7, name: "shell_in" }, { u: 0.8, name: "pump_back" }, { u: 0.85, name: "pump_fwd" }];
 const RELOAD_HANDS = [[0, { L: "grip", R: "trigger" }], [0.22, { L: "grab", R: "trigger" }], [0.9, { L: "grip", R: "trigger" }]];
 at_("reload");
@@ -556,7 +563,7 @@ function clubArms(q, p) {
 const CLUB_RDY_AT = { at: [-0.2, 0.1, 0.3], th: 1.2, yaw: 0.35 };
 const CLUB_PATH = [
   { u: 0, ...CLUB_RDY_AT },
-  { u: 0.3, at: [-0.06, 0.74, 0.21], th: 0.75, yaw: 0.08, ease: "out" }, // wound up: fists up over the head (just in front of the crown), stock cocked back
+  { u: 0.3, at: [-0.06, 0.74, 0.29], th: 0.75, yaw: 0.08, ease: "out" }, // wound up: fists up over the head (just in front of the crown), stock cocked back (the fists forward enough that the receiver stays 4 cm clear of the head on the way up)
   { u: 0.41, at: [-0.05, 0.66, 0.33], th: 2.0, yaw: 0.03, ease: "in" },
   { u: 0.5, at: [-0.04, 0.56, 0.4], th: 3.0, yaw: 0, ease: "linear" }, // on the head: fists at eye height out in front, the stock 17 deg below level
   { u: 0.64, at: [-0.04, 0.3, 0.44], th: 3.7, yaw: 0, ease: "out" },

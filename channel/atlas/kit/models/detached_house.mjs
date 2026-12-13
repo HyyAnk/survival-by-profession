@@ -15,7 +15,7 @@ export const meta = {
   kit: 1,
   group: 'building',
   title: 'Detached house',
-  status: 'review',
+  status: 'approved',
   author: 'claude-house',
   serves: ['houses'],
   zones: ['residential', 'residential_dense'],

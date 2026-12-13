@@ -225,18 +225,18 @@ function drawUmbrella(k, x, y, z, canopyMat, poleMat) {
 function drawLounger(k, x, y, z, sgn, frameMat, padMat) {
   polyBox(k, x, y + 0.22, z, 1.85, 0.10, 0.72, frameMat, 0, 'lounger frame');
   polyBox(k, x - sgn * 0.22, y + 0.32, z, 1.25, 0.07, 0.64, padMat, 0, 'lounger cushion');
-  k.wedge([x + sgn * 0.62, y + 0.32, z], [0.55, 0.42, 0.64], padMat, { high: sgn > 0 ? '+x' : '-x', lod: 0, name: 'lounger backrest' });
+  k.wedge([x + sgn * 0.68, y + 0.32, z], [0.50, 0.42, 0.58], padMat, { high: sgn > 0 ? '+x' : '-x', lod: 0, name: 'lounger backrest' });
   for (const dx of [-0.72, 0.72]) {
     k.limb([x + dx, y, z - 0.28], [x + dx, y + 0.22, z - 0.28], 0.028, frameMat, { lod: 0, seg: 4, name: 'lounger leg' });
     k.limb([x + dx, y, z + 0.28], [x + dx, y + 0.22, z + 0.28], 0.028, frameMat, { lod: 0, seg: 4, name: 'lounger leg' });
   }
 }
 
-function drawDeckLadder(k, x, y0, y1, z, nx, nz, railMat) {
+function drawDeckLadder(k, x, y0, y1, z, nx, nz, railMat, rRail = 0.025) {
   const h = y1 - y0;
   for (const s of [-0.24, 0.24]) {
     const px = x + nz * s, pz = z - nx * s;
-    k.limb([px, y0, pz], [px, y1 + 0.2, pz], 0.025, railMat, { lod: 0, seg: 4, name: 'vertical ladder rail' });
+    k.limb([px, y0, pz], [px, y1 + 0.35, pz], rRail, railMat, { lod: 0, seg: 4, name: 'vertical ladder rail' });
   }
   const nRungs = Math.max(3, Math.floor(h / 0.32));
   for (let r = 1; r <= nRungs; r++) {
@@ -245,31 +245,81 @@ function drawDeckLadder(k, x, y0, y1, z, nx, nz, railMat) {
   }
 }
 
-// Zigzag exterior side stair tower (Bridge Wing Deck 11 -> Deck 10 landing -> Promenade Deck 5)
-function drawOutsideStairTower(k, xSide, yBot, yTop, zCenter, nFlights, deckH, pal, seg) {
+// Wooden-rung Pilot Rope Ladder hanging vertically from Promenade rail down to waterline
+function drawPilotLadder(k, x, yTop, yBot, z) {
+  if (k.lod > 0) return;
+  for (const dz of [-0.24, 0.24]) {
+    k.limb([x, yTop + 0.4, z + dz], [x, yBot, z + dz], 0.022, 'rope', { lod: 0, seg: 4, name: 'pilot ladder rope' });
+  }
+  const nRungs = Math.max(8, Math.floor((yTop - yBot) / 0.35));
+  for (let r = 0; r <= nRungs; r++) {
+    const ry = yBot + (r / nRungs) * (yTop - yBot);
+    polyBox(k, x, ry, z, 0.12, 0.035, 0.56, 'wood_stock', 0, 'pilot ladder rung');
+  }
+}
+
+// Glass balustrade + chrome handrail following EXACT convex deck contour (zero overhang!)
+function drawDeckContourBalustrade(k, pts, yBase, h, glassMat, railMat, seg, lod = 1) {
+  if (k.lod > lod) return;
+  const pSeg = Math.min(seg, 5);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, z0] = pts[i], [x1, z1] = pts[i + 1];
+    const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz);
+    if (len < 0.2) continue;
+    const nx = (-dz / len) * 0.025, nz = (dx / len) * 0.025;
+    // Angled glass pane seated cleanly on deck edge
+    k.poly([
+      [x0 - nx, z0 - nz],
+      [x1 - nx, z1 - nz],
+      [x1 + nx, z1 + nz],
+      [x0 + nx, z0 + nz],
+    ], yBase + 0.02, h - 0.04, glassMat, { lod, solid: false, skip: ['-y', '+y'], name: 'contour balcony glass' });
+    // Top handrail
+    k.limb([x0, yBase + h, z0], [x1, yBase + h, z1], 0.032, railMat, { lod, seg: pSeg, caps: false, name: 'contour handrail' });
+    // Corner stanchion seated on deck
+    k.limb([x0, yBase, z0], [x0, yBase + h, z0], 0.030, railMat, { lod, seg: 4, name: 'contour stanchion' });
+  }
+  const [lx, lz] = pts[pts.length - 1];
+  k.limb([lx, yBase, lz], [lx, yBase + h, lz], 0.030, railMat, { lod, seg: 4, name: 'contour stanchion' });
+}
+
+// Zigzag exterior side stair tower with cantilever brackets into ship wall & 3-sided landing rails
+function drawOutsideStairTower(k, xSide, xWall, yBot, yTop, zCenter, nFlights, pal, seg) {
   if (k.lod > 1) return;
   const run = 3.8;
   const totalH = yTop - yBot;
   const stepH = totalH / nFlights;
+  const sgn = xSide > 0 ? 1 : -1;
   for (let f = 0; f < nFlights; f++) {
     const y0 = yBot + f * stepH;
     const goFwd = f % 2 === 0;
-    const zFlight = zCenter;
-    // Stair flight hugging the ship side
-    k.steps([xSide, y0, zFlight], [1.25, stepH, run], pal.trim, {
+    k.steps([xSide, y0, zCenter], [1.25, stepH, run], pal.trim, {
       lod: 1, high: goFwd ? '+z' : '-z', risers: Math.max(6, Math.round(stepH / 0.22)), name: 'outside side stair',
     });
-    // Intermediate open landing platform (solid walkable at Deck 10 etc.)
     const landZ = goFwd ? zCenter + run / 2 + 0.65 : zCenter - run / 2 - 0.65;
     if (f < nFlights - 1) {
-      polyBox(k, xSide, y0 + stepH - 0.14, landZ, 1.35, 0.14, 1.3, pal.deckSteel, 1, 'outside stair landing');
+      const yLand = y0 + stepH;
+      polyBox(k, xSide, yLand - 0.14, landZ, 1.35, 0.14, 1.3, pal.deckSteel, 1, 'outside stair landing');
+      // Cantilever steel brackets anchoring landing into ship wall!
+      for (const dz of [-0.55, 0.55]) {
+        k.limb([xWall, yLand - 0.08, landZ + dz], [xSide + sgn * 0.60, yLand - 0.08, landZ + dz], 0.055, 'metal_dark', { lod: 1, seg: 4, name: 'stair support beam' });
+        k.limb([xWall, yLand - 1.10, landZ + dz], [xSide + sgn * 0.55, yLand - 0.08, landZ + dz], 0.045, 'metal_dark', { lod: 1, seg: 4, name: 'stair diagonal brace' });
+      }
+      // 3-sided guardrails seated cleanly on the landing platform
+      if (k.lod === 0) {
+        const zEnd = goFwd ? landZ + 0.60 : landZ - 0.60;
+        const xIn = xSide - sgn * 0.62, xOut = xSide + sgn * 0.62;
+        const zBack = goFwd ? landZ - 0.60 : landZ + 0.60;
+        drawRailing(k, [[xOut, zBack], [xOut, zEnd], [xIn, zEnd]], yLand, 1.02, 0.025, 0.028, pal.rail, seg, 0, false, false);
+      }
     }
     if (k.lod === 0) {
       const zA = goFwd ? zCenter - run / 2 : zCenter + run / 2;
       const zB = goFwd ? zCenter + run / 2 : zCenter - run / 2;
-      const xOut = xSide + (xSide > 0 ? 0.62 : -0.62);
-      k.limb([xOut, y0 + 0.95, zA], [xOut, y0 + stepH + 0.95, zB], 0.03, pal.rail, { lod: 0, seg: Math.min(seg, 5), name: 'outside stair rail' });
-      k.limb([xOut, y0, zA], [xOut, y0 + 0.95, zA], 0.03, pal.rail, { lod: 0, seg: 4, name: 'outside stair post' });
+      for (const hx of [xSide + sgn * 0.60, xSide - sgn * 0.60]) {
+        k.limb([hx, y0 + 0.95, zA], [hx, y0 + stepH + 0.95, zB], 0.028, pal.rail, { lod: 0, seg: Math.min(seg, 5), name: 'outside stair rail' });
+        k.limb([hx, y0, zA], [hx, y0 + 0.95, zA], 0.028, pal.rail, { lod: 0, seg: 4, name: 'outside stair post' });
+      }
     }
   }
 }
@@ -459,24 +509,34 @@ function buildHull(k, S, pal, st, lit, seg) {
     k.cyl([0, yMain + 4.35, zBowTip - 1.5], 0.12, 0.18, lit ? 'lamp_glow' : 'lens', { lod: 0, seg: 6, name: 'jackstaff anchor light' });
 
     drawRailing(k, [
-      [halfB * 0.82, zStern + 1.8],
-      [halfB * 0.94, zAftTaper],
-      [halfB * 0.94, zShoulder],
+      [halfB * 0.84 - 0.15, zStern + 1.6],
+      [halfB * 0.96 - 0.15, zAftTaper],
+      [halfB * 0.96 - 0.15, zMidAft],
+      [halfB * 0.96 - 0.15, zMidFwd],
+      [halfB * 0.80 - 0.15, zShoulder],
+      [halfB * 0.30, zBowTip - 5.0],
     ], yWalk, 1.05, 0.035, 0.04, pal.rail, seg, 1, true, damaged);
     drawRailing(k, [
-      [-halfB * 0.82, zStern + 1.8],
-      [-halfB * 0.94, zAftTaper],
-      [-halfB * 0.94, zShoulder],
+      [-(halfB * 0.84 - 0.15), zStern + 1.6],
+      [-(halfB * 0.96 - 0.15), zAftTaper],
+      [-(halfB * 0.96 - 0.15), zMidAft],
+      [-(halfB * 0.96 - 0.15), zMidFwd],
+      [-(halfB * 0.80 - 0.15), zShoulder],
+      [-(halfB * 0.30), zBowTip - 5.0],
     ], yWalk, 1.05, 0.035, 0.04, pal.rail, seg, 1, true, damaged);
     drawRailing(k, [
-      [-halfB * 0.82, zStern + 1.8],
-      [halfB * 0.82, zStern + 1.8],
+      [-(halfB * 0.84 - 0.15), zStern + 1.6],
+      [halfB * 0.84 - 0.15, zStern + 1.6],
     ], yWalk, 1.05, 0.035, 0.04, pal.rail, seg, 1, true, damaged);
   }
 
-  // Lower hull portholes, fenders & vertical drip weathering
+  // Lower hull portholes, vertical rescue ladders, pilot ladder, fenders & weathering
   if (k.lod === 0) {
+    // Vertical steel hull rescue ladders from waterline (y = 0.4) up to Promenade Deck 5 (yWalk)
     for (const sgn of [1, -1]) {
+      for (const lz of [-halfL * 0.36, halfL * 0.30]) {
+        drawDeckLadder(k, sgn * (halfB + 0.06), 0.45, yWalk + 0.7, lz, sgn, 0, pal.rail, 0.03);
+      }
       for (let pz = -halfL * 0.58; pz <= halfL * 0.45; pz += 4.8) {
         if (Math.abs(pz - zDoor) < 5.5) continue;
         polyBox(k, sgn * (halfB + 0.01), yMain - 2.68, pz, 0.05, 0.84, 1.48, pal.trim, 0, 'hull window frame');
@@ -489,6 +549,10 @@ function buildHull(k, S, pal, st, lit, seg) {
         }
       }
     }
+    // Port Pilot Rope Ladder hanging from Promenade near Tender Lobby down to waterline
+    drawPilotLadder(k, halfB - 0.15, yWalk, 0.25, zDoor - 5.2);
+    // Vertical ladder climbing from Forecastle deck onto Forecastle Whaleback roof
+    drawDeckLadder(k, 4.9, yWalk, yWalk + fcH + 0.28, zFcAft - 0.15, 0, -1, pal.rail, 0.025);
     if (abandoned || damaged) {
       for (const rz of [-halfL * 0.45, -halfL * 0.12, halfL * 0.34]) {
         for (const [ox, zShift] of [[1, 0], [-1, 4.0]]) {
@@ -531,9 +595,12 @@ function buildSuperstructure(k, S, pal, p, lit, seg, zDoor) {
   }
   if (k.lod === 0) {
     for (const sgn of [1, -1]) {
+      const promDoors = [-halfL * 0.24, zDoor, halfL * 0.22];
       for (let pz = promZ0 + 14.0; pz <= promZ1 - 14.0; pz += 7.6) {
         k.limb([sgn * (halfB - 0.55), yWalk, pz], [sgn * (halfB - 0.55), yPromCeil, pz], 0.13, pal.superWhite, { lod: 0, seg: 6, name: 'promenade pillar' });
-        polyBox(k, sgn * (promCoreHalf + 0.07), yWalk + 0.85, pz, 0.07, 1.55, 0.14, pal.trim, 0, 'promenade mullion');
+        if (!promDoors.some((dz) => Math.abs(pz - dz) < 1.3)) {
+          polyBox(k, sgn * (promCoreHalf + 0.07), yWalk + 0.85, pz, 0.07, 1.55, 0.14, pal.trim, 0, 'promenade mullion');
+        }
         if (Math.abs(pz) % 15.2 < 7.6) {
           drawDeckBench(k, sgn * (promCoreHalf + 0.42), yWalk + 0.04, pz + 3.8, 1.8, 'wood_stock', 'metal_dark');
           drawLifebuoy(k, sgn * (halfB - 0.65), yWalk + 0.55, pz + 3.8, 0.34, 'plastic_orange');
@@ -543,9 +610,9 @@ function buildSuperstructure(k, S, pal, p, lit, seg, zDoor) {
         }
       }
       // Double Atrium Entrance + Tender Lobby Crew Access Doors along Promenade
-      for (const dz of [-halfL * 0.24, zDoor, halfL * 0.22]) {
-        polyBox(k, sgn * (promCoreHalf + 0.06), yWalk + 0.02, dz, 0.08, 2.3, 2.0, pal.trim, 0, 'promenade door frame');
-        polyBox(k, sgn * (promCoreHalf + 0.09), yWalk + 0.02, dz, 0.06, 2.15, 1.8, dz === zDoor ? pal.trim : pal.glassClear, 0, 'promenade door');
+      for (const dz of promDoors) {
+        polyBox(k, sgn * (promCoreHalf + 0.04), yWalk + 0.02, dz, 0.06, 2.3, 2.0, pal.trim, 0, 'promenade door frame');
+        polyBox(k, sgn * (promCoreHalf + 0.075), yWalk + 0.02, dz, 0.04, 2.15, 1.8, dz === zDoor ? pal.trim : pal.glassClear, 0, 'promenade door');
       }
     }
   }
@@ -610,29 +677,34 @@ function buildSuperstructure(k, S, pal, p, lit, seg, zDoor) {
     });
 
     if (k.lod <= 1) {
-      const straightLen = len - 15.0;
       for (const sgn of [1, -1]) {
-        k.box([sgn * (cabCoreHalf + 0.03), y0 + 0.15, midZ], [0.06, deckH - 0.65, straightLen], pal.glassDark, {
+        k.box([sgn * (cabCoreHalf + 0.03), y0 + 0.15, midZ], [0.06, deckH - 0.65, len - 15.0], pal.glassDark, {
           lod: 1, name: `cabin glass strip ${d + 1}`,
         });
-        // Balcony glass & rails only on cabin decks above the boat alcove (d >= 1)
-        if (d >= 1) {
-          k.box([sgn * (slabHalf - 0.08), y0 + 0.04, midZ - 0.2], [0.05, 1.0, straightLen + 3.0], pal.glassClear, {
-            lod: 1, name: `balcony glass ${d + 1}`,
-          });
-          k.limb([sgn * (slabHalf - 0.08), y0 + 1.06, z0 + 5.5], [sgn * (slabHalf - 0.08), y0 + 1.06, z1 - 7.5], 0.032, pal.rail, {
-            lod: 1, seg: 4, name: `balcony rail ${d + 1}`,
-          });
-        }
+      }
+      // Contour-hugging balcony glass + handrails following EXACT deckPlan vertices (zero overhang!)
+      if (d >= 1) {
+        const bz0 = z0 - 1.05, bz1 = z1 + 0.65;
+        const bW = slabHalf - 0.12;
+        const bc = Math.min(9.5, (bz1 - bz0) * 0.25), sc = Math.min(6.0, (bz1 - bz0) * 0.2);
+        const portEdge = [
+          [bW * 0.68, bz0],
+          [bW * 0.90, bz0 + sc * 0.45],
+          [bW, bz0 + sc],
+          [bW, bz1 - bc],
+          [bW * 0.86, bz1 - bc * 0.45],
+          [bW * 0.52, bz1],
+        ];
+        const stbdEdge = portEdge.map(([x, z]) => [-x, z]);
+        drawDeckContourBalustrade(k, portEdge, y0, 1.04, pal.glassClear, pal.rail, seg, 1);
+        drawDeckContourBalustrade(k, stbdEdge, y0, 1.04, pal.glassClear, pal.rail, seg, 1);
+        drawDeckContourBalustrade(k, [[-(bW * 0.68), bz0], [bW * 0.68, bz0]], y0, 1.04, pal.glassClear, pal.rail, seg, 1);
       }
       k.box([0, y0 + 0.35, z1 - 0.04], [cabCoreHalf * 0.96, deckH - 1.05, 0.14], pal.glassDark, {
         lod: 1, name: `bow front glass ${d + 1}`,
       });
       k.box([0, y0 + 0.35, z0 - 0.04], [cabCoreHalf * 1.25, deckH - 0.95, 0.14], pal.glassDark, {
         lod: 1, name: `aft lounge glass ${d + 1}`,
-      });
-      k.box([0, y0 + 0.04, z0 - 1.08], [(slabHalf * 0.64) * 2, 1.0, 0.05], pal.glassClear, {
-        lod: 1, name: `aft terrace glass ${d + 1}`,
       });
       if (d < nCabin - 1) {
         const stairX = (d % 2 === 0 ? 1 : -1) * (slabHalf * 0.45);
@@ -643,6 +715,9 @@ function buildSuperstructure(k, S, pal, p, lit, seg, zDoor) {
           for (const hs of [-0.78, 0.78]) {
             k.limb([stairX + hs, y0 + 0.95, z0 - 4.4], [stairX + hs, y0 + deckH + 0.95, z0 - 1.4], 0.03, pal.rail, {
               lod: 0, seg: 4, name: 'stair handrail',
+            });
+            k.limb([stairX + hs, y0, z0 - 4.4], [stairX + hs, y0 + 0.95, z0 - 4.4], 0.03, pal.rail, {
+              lod: 0, seg: 4, name: 'stair post',
             });
           }
         }
@@ -683,7 +758,7 @@ function buildSuperstructure(k, S, pal, p, lit, seg, zDoor) {
           if (b % 6 === 0) {
             k.poly([
               [xMid, zb - 0.06], [xOut + sgn * 0.12, zb - 0.06], [xOut + sgn * 0.12, zb + 0.06], [xMid, zb + 0.06],
-            ], y0 + 0.02, bayH, pal.trim, { lod: 0, solid: false, name: 'structural mullion' });
+            ], y0 + 0.01, bayH + 0.02, pal.trim, { lod: 0, solid: false, name: 'structural mullion' });
           }
         }
       }
@@ -704,8 +779,8 @@ function buildSuperstructure(k, S, pal, p, lit, seg, zDoor) {
   k.box([0, yBridgeBase + 0.04, zBridgeMid + 3.2], [bridgeW, 0.45, 7.5], pal.superWhite, {
     lod: 2, solid: true, name: 'bridge wing span',
   });
-  // Flush Deck 11 floor slab under Officers' Corridor & Port Open Side Deck (top at yBridgeBase + 0.49 = level with wings!)
-  k.poly(deckPlan(zBridgeAft, zBridgeMid + 2.5, brHalfW, 2.0, 2.5), yBridgeBase + 0.04, 0.45, pal.superWhite, {
+  // Flush Deck 11 floor slab under Officers' Corridor & Port Open Side Deck (ends flush at zBridgeMid - 0.55)
+  k.poly(deckPlan(zBridgeAft, zBridgeMid - 0.55, brHalfW, 2.0, 0.5), yBridgeBase + 0.04, 0.45, pal.superWhite, {
     lod: 2, solid: false, name: 'deck 11 aft floor',
   });
   // Forward Bridge lower waist wall (1.15 m under panoramic windshield)
@@ -735,13 +810,13 @@ function buildSuperstructure(k, S, pal, p, lit, seg, zDoor) {
   k.box([0, yBridgeBase + bridgeH, zBridgeMid + 4.0], [bridgeW - 1.0, 0.24, 9.2], pal.superWhite, {
     lod: 2, solid: false, name: 'bridge roof visor',
   });
-  // Panoramic front windshield & angled cheek windows
+  // Panoramic front windshield & angled cheek windows (inset 2 cm bot / 4 cm top from mullions)
   const zGlassFwd = zBridgeFwd - 0.08;
-  k.box([0, yBridgeBase + 1.15, zGlassFwd], [brHalfW * 1.06, bridgeH - 1.18, 0.08], pal.glassClear, {
+  k.box([0, yBridgeBase + 1.17, zGlassFwd], [brHalfW * 1.06, bridgeH - 1.24, 0.08], pal.glassClear, {
     lod: 2, name: 'bridge windshield',
   });
   for (const sgn of [1, -1]) {
-    k.box([sgn * (brHalfW * 0.77), yBridgeBase + 1.15, zBridgeFwd - 3.0], [0.08, bridgeH - 1.18, 8.0], pal.glassClear, {
+    k.box([sgn * (brHalfW * 0.77), yBridgeBase + 1.17, zBridgeFwd - 3.0], [0.08, bridgeH - 1.24, 8.0], pal.glassClear, {
       lod: 2, rotY: sgn * -43, name: 'bridge cheek glass',
     });
   }
@@ -760,12 +835,13 @@ function buildSuperstructure(k, S, pal, p, lit, seg, zDoor) {
     }
     // Forward Zigzag Outside Stairs directly from Bridge Wing Gate (zBridgeMid - 0.55) down to Promenade!
     for (const sgn of [1, -1]) {
-      drawOutsideStairTower(k, sgn * (halfB + 0.35), yWalk, yDeck11, zStairOutside, 6, deckH, pal, seg);
+      drawOutsideStairTower(k, sgn * (halfB + 0.25), sgn * (cabCoreHalf + 0.2), yWalk, yDeck11, zStairOutside, 6, pal, seg);
     }
-    // Port Open Side Deck guardrail connecting Port Side Door forward to Port Bridge Wing (level at yDeck11!)
+    // Port Open Side Deck guardrail hugging EXACT deckPlan contour of deck 11 aft floor (zero overhang!)
     drawRailing(k, [
-      [brHalfW - 0.15, zBridgeAft + 0.4],
-      [brHalfW - 0.15, zBridgeMid - 0.55],
+      [brHalfW * 0.68 - 0.14, zBridgeAft + 0.18],
+      [brHalfW - 0.14, zBridgeAft + 2.50],
+      [brHalfW - 0.14, zBridgeMid - 0.55],
     ], yDeck11, 1.05, 0.03, 0.035, pal.rail, seg, 1, true, damaged);
     // Port Side Door frame at aft end of Port Officers' Mess (stands flush on yDeck11)
     polyBox(k, corHalf + (blockW - 1.6) + 0.04, yDeck11, zBridgeAft + 2.0, 0.10, 2.15, 1.1, pal.trim, 1, 'port side door');
@@ -779,8 +855,10 @@ function buildSuperstructure(k, S, pal, p, lit, seg, zDoor) {
       polyBox(k, sgn * (brHalfW - 0.10), yBridgeBase + 1.15, zBridgeFwd - 5.9, 0.24, bridgeH - 1.18, 0.24, pal.superWhite, 0, 'bridge side post');
     }
     // Bridge interior + Officers' Corridor floor & lights + Forward Crew Stair opening
-    const yBrFloor = yBridgeBase + 0.45;
-    polyBox(k, 0, yBrFloor, zBridgeMid - 3.5, 2.65, 0.04, blockLen, pal.deckWood, 0, 'officers corridor floor');
+    const yBrFloor = yBridgeBase + 0.49;
+    k.box([0, yBrFloor, zBridgeMid - 3.5], [2.65, 0.03, blockLen], pal.deckWood, {
+      lod: 0, skip: ['-y'], name: 'officers corridor floor',
+    });
     if (lit) {
       for (let cz = zBridgeAft + 2.5; cz <= zBridgeMid + 1.0; cz += 4.2) {
         k.cyl([0, yBridgeBase + bridgeH - 0.12, cz], 0.14, 0.06, 'lamp_glow', { lod: 0, seg: 6, name: 'corridor ceiling lamp' });
@@ -811,7 +889,7 @@ function buildSuperstructure(k, S, pal, p, lit, seg, zDoor) {
   k.box([0, yBridgeBase, poolMidZ], [(halfB - 0.6) * 2, 0.45, poolLen], pal.deckWood, {
     lod: 2, solid: true, name: 'pool deck floor',
   });
-  k.poly(deckPlan(zPoolAft, zPoolAft + 18.0, cabCoreHalf * 0.82, 3.0, 3.0), yBridgeBase + 0.45, bridgeH - 0.45, pal.superWhite, {
+  k.poly(deckPlan(zPoolAft, zPoolAft + 15.5, cabCoreHalf * 0.82, 3.0, 3.0), yBridgeBase + 0.45, bridgeH - 0.45, pal.superWhite, {
     lod: 2, solid: false, skip: ['-y'], name: 'aft lido pavilion',
   });
 
@@ -821,13 +899,23 @@ function buildSuperstructure(k, S, pal, p, lit, seg, zDoor) {
     lod: 2, solid: true, skip: ['-y'], name: 'observation lounge',
   });
   if (k.lod <= 1) {
-    // Observation Lounge aft-facing panoramic glass wall looking over Pool Deck
+    // Observation Lounge aft-facing panoramic glass wall looking over Pool Deck + stairs to Obs & Sun Deck
     k.box([0, yObs + 0.45, zBridgeAft - 0.08], [brHalfW * 1.55, sunH - 0.65, 0.10], pal.glassClear, {
       lod: 1, name: 'observation aft glass',
     });
     k.steps([-(brHalfW * 0.6), yBridgeBase + 0.45, zBridgeAft - 1.8], [1.6, bridgeH, 3.2], pal.trim, {
       lod: 1, high: '+z', risers: 12, name: 'pool to obs stair',
     });
+    // Exterior stair climbing from Observation Lounge level up onto top Sun Deck (flush outside obs wall)
+    const sunStairX = brHalfW * 0.875 + 0.66;
+    k.steps([sunStairX, yObs, zBridgeAft + 2.2], [1.2, sunH, 3.4], pal.trim, {
+      lod: 1, high: '+z', risers: 10, name: 'obs to sun deck stair',
+    });
+    if (k.lod === 0) {
+      for (const hs of [-0.56, 0.56]) {
+        k.limb([sunStairX + hs, yObs + 0.95, zBridgeAft + 0.5], [sunStairX + hs, yObs + sunH + 0.95, zBridgeAft + 3.9], 0.028, pal.rail, { lod: 0, seg: 4, name: 'sun stair handrail' });
+      }
+    }
   }
 
   const yPoolFloor = yBridgeBase + 0.45;
@@ -845,9 +933,10 @@ function buildSuperstructure(k, S, pal, p, lit, seg, zDoor) {
     k.box([0, yPoolFloor + 1.38, zPoolFwd - 2.0], [7.0, 3.8, 0.08], lit ? 'screen_on' : 'screen_off', { lod: 1, name: 'lido big screen' });
 
     for (const sgn of [1, -1]) {
-      k.box([sgn * (halfB - 0.75), yPoolFloor, poolMidZ], [0.06, 1.35, poolLen - 4.0], pal.glassClear, {
-        lod: 1, name: 'pool deck windscreen',
-      });
+      drawDeckContourBalustrade(k, [
+        [sgn * (halfB - 0.72), zPoolAft + 1.5],
+        [sgn * (halfB - 0.72), zPoolFwd - 1.5],
+      ], yPoolFloor, 1.30, pal.glassClear, pal.rail, seg, 1);
     }
   }
   if (k.lod === 0) {
@@ -864,14 +953,14 @@ function buildSuperstructure(k, S, pal, p, lit, seg, zDoor) {
     }
     // Red Fire Station on Port Rail of Pool Deck (matches E043 GA!)
     polyBox(k, halfB - 1.15, yPoolFloor, zPoolFwd - 5.5, 0.65, 1.35, 0.95, 'plastic_red', 0, 'pool fire station');
-    k.box([0, yPoolFloor, zPoolAft + 18.8], [7.2, 1.05, 1.4], pal.deckWood, { lod: 0, skip: ['-y'], name: 'pool bar counter' });
-    k.box([0, yPoolFloor + 2.4, zPoolAft + 18.8], [8.0, 0.18, 2.8], 'awning', { lod: 0, name: 'pool bar canopy' });
+    k.box([0, yPoolFloor, zPoolAft + 16.8], [7.2, 1.05, 1.4], pal.deckWood, { lod: 0, skip: ['-y'], name: 'pool bar counter' });
+    k.box([0, yPoolFloor + 2.4, zPoolAft + 16.8], [8.0, 0.18, 2.2], 'awning', { lod: 0, name: 'pool bar canopy' });
     for (const bx of [-3.4, 3.4]) {
-      k.limb([bx, yPoolFloor, zPoolAft + 18.8], [bx, yPoolFloor + 2.4, zPoolAft + 18.8], 0.07, pal.rail, { lod: 0, seg: 5, name: 'bar post' });
+      k.limb([bx, yPoolFloor, zPoolAft + 16.8], [bx, yPoolFloor + 2.4, zPoolAft + 16.8], 0.07, pal.rail, { lod: 0, seg: 5, name: 'bar post' });
     }
     for (let sx = -2.6; sx <= 2.6; sx += 1.3) {
-      k.cyl([sx, yPoolFloor, zPoolAft + 20.0], 0.06, 0.72, pal.rail, { lod: 0, seg: 5, name: 'bar stool stem' });
-      k.cyl([sx, yPoolFloor + 0.72, zPoolAft + 20.0], 0.22, 0.07, pal.accent, { lod: 0, seg: 8, name: 'bar stool seat' });
+      k.cyl([sx, yPoolFloor, zPoolAft + 17.9], 0.06, 0.72, pal.rail, { lod: 0, seg: 5, name: 'bar stool stem' });
+      k.cyl([sx, yPoolFloor + 0.72, zPoolAft + 17.9], 0.22, 0.07, pal.accent, { lod: 0, seg: 8, name: 'bar stool seat' });
     }
   }
 
@@ -892,33 +981,36 @@ function buildSuperstructure(k, S, pal, p, lit, seg, zDoor) {
   }
   if (k.lod === 0) {
     polyBox(k, 0, ySunTop, zBridgeAft + 7.2, brHalfW * 1.45, 0.03, 12.2, pal.accent, 0, 'sun deck track');
+    // Vertical service ladder climbing Radar Mast from Sun Deck
+    drawDeckLadder(k, 0, ySunTop, ySunTop + (mastTop - ySunTop) * 0.68, zBridgeAft + 9.5 - 1.15, 0, -1, pal.rail, 0.025);
   }
 
-  // 5. Funnel + Maintenance Ladder & Louvers
-  const zFunnel = -halfL * 0.22;
-  const yFunnelBase = yBridgeBase + 0.45;
-  const fH = funnelTop - yFunnelBase;
+  // 5. Funnel + Maintenance Ladder & Louvers (seated cleanly on aft lido pavilion roof)
+  const zFunnel = zPoolAft + 10.5;
+  const yFunnelBase = yBridgeBase + bridgeH;
+  const capH = 1.15;
+  const fH = Math.max(3.5, (funnelTop - capH) - yFunnelBase);
   k.profile([0, yFunnelBase, zFunnel], [
     [-7.5, 0], [4.2, 0], [1.2, fH], [-9.2, fH],
-  ], 5.6, pal.accent, { lod: 2, rotY: -90, name: 'funnel body' });
-  k.box([0, funnelTop - 1.1, zFunnel - 4.0], [6.8, 1.1, 12.0], pal.trim, { lod: 2, name: 'funnel cap' });
+  ], 5.6, pal.accent, { lod: 2, rotY: -90, skip: ['-y', '+y'], name: 'funnel body' });
+  k.box([0, funnelTop - capH - 0.04, zFunnel - 4.0], [6.8, capH + 0.04, 12.0], pal.trim, { lod: 2, name: 'funnel cap' });
   if (pal.funnelStyle === 'twin_fin') {
     for (const sgn of [1, -1]) {
-      k.box([sgn * 2.1, funnelTop, zFunnel - 5.2], [0.55, 0.85, 3.2], pal.accent, { lod: 1, name: 'funnel fin' });
+      k.box([sgn * 2.1, funnelTop, zFunnel - 5.2], [0.55, 0.85, 3.2], pal.accent, { lod: 1, skip: ['-y'], name: 'funnel fin' });
     }
   }
   if (k.lod <= 1) {
     for (const ex of [-1.2, 0, 1.2]) {
-      k.cyl([ex, funnelTop, zFunnel - 3.8], 0.45, 0.85, 'metal_dark', { lod: 1, seg: Math.min(seg, 8), name: 'exhaust pipe' });
+      k.cyl([ex, funnelTop - 0.02, zFunnel - 3.8], 0.45, 0.87, 'metal_dark', { lod: 1, seg: Math.min(seg, 8), name: 'exhaust pipe' });
     }
   }
   if (k.lod === 0) {
     for (const sgn of [1, -1]) {
-      for (let ly = yFunnelBase + 1.2; ly < funnelTop - 1.8; ly += 0.7) {
+      for (let ly = yFunnelBase + 0.8; ly < funnelTop - capH - 0.6; ly += 0.7) {
         polyBox(k, sgn * 2.84, ly, zFunnel - 2.0, 0.08, 0.16, 4.2, 'metal_dark', 0, 'funnel louver');
       }
     }
-    drawDeckLadder(k, 0, yFunnelBase + 0.1, funnelTop - 1.0, zFunnel + 3.0, 0, 1, pal.rail);
+    drawDeckLadder(k, 0, yFunnelBase + 0.1, funnelTop - capH - 0.2, zFunnel + 2.8, 0, 1, pal.rail);
   }
 
   // 6. Radar Mast
@@ -1019,7 +1111,55 @@ function buildInteractiveJoints(k, S, M, pal, st, lit, seg, zDoor) {
       }
     });
 
-    // 3. Two-Stage Roller-Track Gravity Davits (Nested *_out slide -> *_drop slide straight to y = 0!)
+    // 2b. Promenade-to-Waterline Main Accommodation Ladder (deploys straight from Promenade Deck 5 down to quay/water!)
+    const zAccom = -halfL * 0.14;
+    const accomAngle = abandoned && sgn > 0 ? 86 : 0;
+    const accomLen = M.yWalk - 0.5;
+    // Fixed upper Promenade embarkation landing pad standing 6 cm proud of main deck (2 cm proud of planking)
+    k.box([xHull - sgn * 0.25, M.yWalk, zAccom], [1.2, 0.06, 1.8], pal.deckSteel, { lod: 1, skip: ['-y'], name: `accom upper platform ${side}` });
+    // Axis u = (-0.77, -sgn*0.64, 0) swings stowed -Z boom outward (+X) & downward (-Y) to y ~ 0.4 m;
+    // width vector W = (+sgn*0.64, -0.77, 0) maps to world Z when deployed, upright -u = (+sgn*0.77, +0.64, 0) stays perpendicular!
+    k.joint(`accom_ladder_${side}`, {
+      pivot: [xHull + sgn * 0.25, M.yWalk - 0.35, zAccom],
+      axis: [-0.77, -sgn * 0.64, 0],
+      kind: 'hinge',
+      min: 0,
+      max: 90,
+      rest: accomAngle,
+    }, () => {
+      const px = xHull + sgn * 0.25, py = M.yWalk - 0.35;
+      const wx = sgn * 0.64 * 0.52, wy = -0.77 * 0.52;   // half-width (1.04 m total width)
+      const ux = sgn * 0.77 * 0.92, uy = 0.64 * 0.92;    // 0.92 m handrail height
+      for (const s of [-1, 1]) {
+        k.limb([px + s * wx, py + s * wy, zAccom], [px + s * wx, py + s * wy, zAccom - accomLen], 0.05, pal.rail, {
+          lod: 1, seg: 5, name: `accom stringer ${side}`,
+        });
+        if (k.lod === 0) {
+          k.limb([px + s * wx + ux, py + s * wy + uy, zAccom], [px + s * wx + ux, py + s * wy + uy, zAccom - accomLen], 0.032, pal.rail, {
+            lod: 0, seg: 4, name: `accom handrail ${side}`,
+          });
+          for (let pIdx = 0; pIdx <= 4; pIdx++) {
+            const pz = zAccom - (pIdx / 4) * accomLen;
+            k.limb([px + s * wx, py + s * wy, pz], [px + s * wx + ux, py + s * wy + uy, pz], 0.025, pal.rail, {
+              lod: 0, seg: 4, name: `accom stanchion ${side}`,
+            });
+          }
+        }
+      }
+      if (k.lod <= 1) {
+        // Bottom boarding platform at lower end + non-slip step treads
+        const nSteps = Math.max(12, Math.floor(accomLen / 0.55));
+        for (let r = 1; r <= nSteps; r++) {
+          const rz = zAccom - (r / (nSteps + 1)) * accomLen;
+          k.limb([px - wx, py - wy, rz], [px + wx, py + wy, rz], 0.06, pal.deckWood, {
+            lod: r % 2 === 0 ? 1 : 0, seg: 4, name: `accom tread ${side}`,
+          });
+        }
+        k.box([px, py - 0.12, zAccom - accomLen], [1.05, 0.16, 1.25], pal.deckSteel, {
+          lod: 1, name: `accom bottom platform ${side}`,
+        });
+      }
+    });
     const bays = [
       { key: `lifeboat_fwd_${side}`, z: M.zBoatFwd, deployed: false },
       { key: `lifeboat_mid_${side}`, z: zDoor, deployed: abandoned && sgn > 0 }, // T4 deployed over Tender Lobby in abandoned!

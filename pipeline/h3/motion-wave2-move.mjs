@@ -12,7 +12,7 @@ import { ROOT, ensureDir } from "../lib/common.mjs";
 
 const ENGINE = path.join(ROOT, "channel", "h3", "engine");
 const imp = (f) => import(pathToFileURL(path.join(ENGINE, f)).href);
-await imp("clips/index.js");
+const { getClip } = await imp("clips/index.js");
 const { dimsForRig } = await imp("motion-ik.js");
 const { compileSceneTracks, evalTrack, worldJoints } = await imp("motion-track.js");
 
@@ -106,6 +106,7 @@ aims.w3.push({ t0: 24.5, t1: 26.85, target: [lineMid[0], 0.9, -1.2], fade: 0.35,
 // --- D) cover: low run -> brake into the crouch behind a crate -> pop up, fire twice -> duck under rounds -> roll to the next cover
 const D4 = { run: 27.4, arrive: 28.9, crouch: 29.4, pop: 30.2, flinch: 32.5, roll: 34.0 };
 const RAIDER = [-0.04, 0.3, 0.62]; // (the raider's rounds, from the duck)
+const ROLL_DUR = getClip("roll_to_cover").dur; // (1.9 s: the drop and the push-up slowed so no joint snaps)
 const rollYaw = R; // (the roll goes to its right, along behind the cover; it comes up facing the way it faced)
 actors.w4 = { motion: {
   start: { pos: GUNNER.w4, yaw: R },
@@ -117,7 +118,7 @@ actors.w4 = { motion: {
     { t0: D4.pop, clip: "cover_pop", fade: 0.2 },
     { t0: D4.pop + 1.7, clip: "cover_crouch", fade: 0.25 },
     { t0: D4.roll, clip: "roll_to_cover", fade: 0.2 },
-    { t0: D4.roll + 1.6, clip: "cover_crouch", fade: 0.25 },
+    { t0: D4.roll + ROLL_DUR, clip: "cover_crouch", fade: 0.25 },
   ],
   // (the duck, and a twitch on each of the raider's three rounds as it cracks into the crate)
   add: [{ t0: D4.flinch, t1: D4.flinch + 0.75, clip: "flinch_fire", fade: 0.04, fadeOut: 0.12 }, ...RAIDER.map((dt) => ({ t0: D4.flinch + dt + 0.03, t1: D4.flinch + dt + 0.28, clip: "flinch_jolt", fade: 0.02, fadeOut: 0.06 }))],
@@ -166,11 +167,11 @@ for (const sh of shots) {
 const w4 = tracks.get("w4");
 const at = (t) => worldJoints(w4, evalTrack(w4, t));
 // crouch: the top of the head and the front of the body; pop: the eye and the gun
-const J1 = at(D4.pop - 0.1), J2 = at(D4.pop + 0.9), J3 = at(D4.roll + 2.1);
+const J1 = at(D4.pop - 0.1), J2 = at(D4.pop + 0.9), J3 = at(D4.roll + ROLL_DUR + 0.5);
 const headTop = J1.headP.y + J1._dims.headR * J1._dims.scale;
 const front = Math.max(J1.knLP.x, J1.knRP.x, J1.haLP.x, J1.haRP.x, J1.headP.x + J1._dims.headR * J1._dims.scale);
 const coverH = +(headTop + 0.06).toFixed(2);
-console.log(`  cover: crouched head top ${headTop.toFixed(2)} m, front of the body x ${front.toFixed(2)} · popped head ${J2.headP.y.toFixed(2)} m, hands ${J2.haRP.y.toFixed(2)} m -> crate height ${coverH} m`);
+console.log(`  cover: crouched head top ${headTop.toFixed(2)} m, front of the body x ${front.toFixed(2)} · popped head ${J2.headP.y.toFixed(2)} m, shoulders ${Math.max(J2.shLP.y, J2.shRP.y).toFixed(2)} m, hands ${J2.haRP.y.toFixed(2)} m -> crate height ${coverH} m`);
 const crate1 = { x: +(front + 0.3).toFixed(2), z: J1.pelvisP.z };
 // the second cover: in front of where the roll ends, as far ahead of the crouch as the first one
 const r3 = { x: J3.pelvisP.x, z: J3.pelvisP.z };

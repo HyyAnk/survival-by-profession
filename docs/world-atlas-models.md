@@ -280,4 +280,6 @@ atlas, the H3 engine. No commit unless the owner asks. Brief to hand to an agent
   `entrance` anchor is where the two meet.
 - Curved or organic hero shapes the primitives cannot do (a dome): added to the kit as new primitives when the first model
   needs them (bridges added `loft`, `cable`, `railing`, `walk`, `collider` in kit 2.1 — `docs/bridges.md`; bridges also pass
-  `node pipeline/atlas/bridge-check.mjs`).
+  `node pipeline/atlas/bridge-check.mjs`). A model's `walks` and `colliders` are what the engine uses on bridges:
+  `walks` (identical at every LOD) become `surfaceAt`, `colliders` replace the bbox collider; a model placed with its
+  own base height carries `y0` on the placement (`docs/bridges.md` §12).

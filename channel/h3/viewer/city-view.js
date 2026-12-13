@@ -153,7 +153,24 @@ if (!SHEET) {
         r.appendChild(shot([cx, cy, cz], [b.at[0], b.y + Math.min(25, b.len * 0.04), b.at[1]], 45, `${b.name} — ${b.kind}, ${b.len} m over the water`));
       }
     }
-    Object.assign(info, { ground: city.groundStats, stageY: city.stageY, water_near: wet });
+    // kit bridges (docs/bridges.md step 4): on foot — the sidewalk at eye level, the road along the deck, the span from the quay
+    const kits = brs.filter((b) => b.kit && b.half).slice(0, 2);
+    for (const b of kits) {
+      r = row(`On ${b.name} (${b.kind})`);
+      const nx = -b.t[1], nz = b.t[0], sw = b.half + 1.4, P = (u, v) => [b.at[0] + b.t[0] * u + nx * v, b.at[1] + b.t[1] * u + nz * v];
+      const H = (q) => (city.walkAt?.(q[0], q[1]) ?? city.surfaceAt(q[0], q[1]));
+      const u0 = -Math.min(b.len * 0.35, 90), e = P(u0, sw), f = P(u0 + 60, sw * 0.7);
+      r.appendChild(shot([e[0], H(e) + 1.6, e[1]], [f[0], H(f) + 1.4, f[1]], 55, "on the sidewalk, eye level, walking across"));
+      const m = P(-25, 0), m2 = P(60, 0);
+      r.appendChild(shot([m[0], H(m) + 1.7, m[1]], [m2[0], H(m2) + 1.0, m2[1]], 60, "mid-span, along the road"));
+      const lvl = city.waterAt(b.at[0], b.at[1])?.level ?? b.y - 10;
+      let q = P(b.len / 2 + 14, -sw - 18);
+      for (const [u, v] of [[b.len / 2 + 14, -sw - 18], [b.len / 2 + 8, sw + 22], [-b.len / 2 - 14, -sw - 18], [-b.len / 2 - 8, sw + 22]]) { const c = P(u, v), w = city.waterAt(c[0], c[1]); if (!w || city.surfaceAt(c[0], c[1]) > w.level + 0.3) { q = c; break; } }
+      const qy = (city.surfaceUnder ?? city.surfaceAt)(q[0], q[1]) + 1.7, mid = P(0, 0);
+      r = row(`Under ${b.name}`);   // a row holds two shots
+      r.appendChild(shot([q[0], qy, q[1]], [mid[0], (lvl + b.y) / 2, mid[1]], 62, "from the quay, under the span"));
+    }
+    Object.assign(info, { ground: city.groundStats, stageY: city.stageY, water_near: wet, bridge_kit: city.bridgeStats });
   }
   Object.assign(info, { built: city.stats.built, tris: city.stats.tris });
   document.getElementById("title").textContent = `H3 city loader test — ${NAME}`;

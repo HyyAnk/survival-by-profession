@@ -225,6 +225,7 @@ function compileTrackCore(spec, opts) {
     // (the other's place comes from the compile pass before this one — see compileSceneTracks)
     if (s.to && !Array.isArray(s.to)) {
       const want = s.to;
+      s.toActor = want.actor ?? null; // (the bows round bodies that lie in the way leave this one out)
       const p = opts.actorPoint ? opts.actorPoint(want.actor, want.point ?? null, Math.min(want.at ?? s.arrive ?? s.t1, duration)) : null;
       s.to = null;
       if (p) {
@@ -370,9 +371,15 @@ function compileTrackCore(spec, opts) {
   // walks straight across instead: the feet find the body (see evalTrack).
   if (opts.obstacles && opts.obstacles.length) {
     const gate = new Float64Array(N);
+    // (a gait that goes TO a body that lies there — a run-up to finish it — does not bow round that body: it walks up to it;
+    //  bowed, a 1.3 m run-up became a 2.3 m S that the legs ran at 1.4 x their pace — _h3_fall_test fm 12.9 s)
+    const goal = new Array(N).fill(null);
     for (const s of segs) {
       if (!s.move || s.over || s.clip.kind !== "cycle") continue;
-      for (let j = Math.max(0, Math.ceil(s.t0 * HZ)); j < N && j / HZ <= s.move.t1; j++) gate[j] = smooth01((j / HZ - s.t0) / 0.35) * smooth01((s.move.t1 - j / HZ) / 0.35);
+      for (let j = Math.max(0, Math.ceil(s.t0 * HZ)); j < N && j / HZ <= s.move.t1; j++) {
+        gate[j] = smooth01((j / HZ - s.t0) / 0.35) * smooth01((s.move.t1 - j / HZ) / 0.35);
+        goal[j] = s.toActor ?? null;
+      }
     }
     const clear = 0.34 * D.scale;
     const dirAt = (j) => {
@@ -387,7 +394,7 @@ function compileTrackCore(spec, opts) {
       o.side = 0;
       for (let j = 0; j < N; j += 4) {
         const t = j / HZ;
-        if (gate[j] <= 0 || t < o.a - 0.15 || t > o.b) continue;
+        if (gate[j] <= 0 || t < o.a - 0.15 || t > o.b || (o.id != null && o.id === goal[j])) continue;
         const d = Math.hypot(track.rx[j] - o.cx, track.rz[j] - o.cz);
         const dir = d < best ? dirAt(j) : null;
         if (!dir) continue;
@@ -406,7 +413,7 @@ function compileTrackCore(spec, opts) {
         if (!dir) continue;
         const t = j / HZ, px = track.rx[j] + offX[j] * gate[j], pz = track.rz[j] + offZ[j] * gate[j];
         for (const o of opts.obstacles) {
-          if (!o.side || t < o.a - 0.15 || t > o.b) continue;
+          if (!o.side || t < o.a - 0.15 || t > o.b || (o.id != null && o.id === goal[j])) continue;
           // the body as a bar from head to feet, seen along the way: is it abeam, and how far sideways does it reach
           const R = clear + o.r;
           const a0 = (o.x0 - px) * dir[0] + (o.z0 - pz) * dir[1], a1 = (o.x1 - px) * dir[0] + (o.z1 - pz) * dir[1];
@@ -734,13 +741,17 @@ function compileLocks(track) {
     let blockedUntil = -1;
     let waitOff = false; // a gait foot that was let go stays free until its stance tag ends
     let blockedBy = null; // (the segment that led when the settling step was blocked)
+    const drops = track.segs.filter((s) => s.drop).map((s) => [s.t0, s.t1 ?? Infinity]);
     for (let j = 0; j < track.N; j++) {
       const t = j / HZ;
-      const tagged = contactAt(track, foot, t) >= 0.5;
+      // (a body falling from a height has no foot on the ground: a pin held while the root drops folds the knee, which
+      //  snaps when the pin lets go — _h3_fall_test lh / lh2)
+      const tagged = contactAt(track, foot, t) >= 0.5 && !drops.some(([d0, d1]) => t >= d0 && t < d1);
       if (!tagged) waitOff = false;
-      // (a gait that takes over during a one-shot's settling step plants on its own stance — the step is that gait's stride;
-      //  blocked, the foot skated flat on the ground through a run-up's first stance — _h3_fall_test fm 12.82–12.90 s)
-      if (!globalThis.process?.env?.H3_OFF_LOCK /*TMPTOGGLE*/ && t < blockedUntil && tagged && blockedBy && blockedBy.clip.kind !== "cycle") {
+      // (a gait that takes over at speed during a one-shot's settling step plants on its own stance — the step is that gait's
+      //  stride; blocked, the foot skated flat on the ground through a run-up's first stance — _h3_fall_test fm 12.82–12.90 s.
+      //  A slow gait keeps the settling step: cut short, its arc lands in a hurry — _h3_wave4_pairs cl 3.3 s)
+      if (t < blockedUntil && tagged && blockedBy && blockedBy.clip.kind !== "cycle" && track.speed[j] > 1.5 * track.dims.scale) {
         const lead = activeAt(track.segs, t).reduce((m, a) => (a.e > m.e ? a : m)).seg;
         if (lead !== blockedBy && lead.clip.kind === "cycle") blockedUntil = t;
       }
@@ -817,6 +828,8 @@ function compileLocks(track) {
       const gapNext = i + 1 < list.length ? list[i + 1].ta - I.tb : 1;
       I.din = Math.min(0.07, gapPrev * 0.45);
       I.dout = Math.min(0.15, gapNext * 0.6);
+      // (a pin that ends where a drop starts lets go at once: the body is already falling away from it)
+      if (track.segs.some((s) => s.drop && s.t0 >= I.tb - 0.04 && s.t0 <= I.tb + 0.04)) I.dout = Math.min(I.dout, 0.03);
       // a settling step: the foot is carried in one arc from this spot to the next one
       if (I.step && i + 1 < list.length && gapNext <= 0.45) {
         I.next = list[i + 1];
@@ -1847,8 +1860,9 @@ function armHint(F, side, sh, tf) {
 }
 function carriedPole(track, rc, side, t, F, sh, tf, root) {
   const now = armHint(F, side, sh, tf);
-  if (globalThis.process?.env?.H3_OFF_POLE) return now.pole; /*TMPTOGGLE*/
-  const D = track.dims, world = toWorld(root, D, tf);
+  // (a fixed spot of the world stays put in the world; a spot on a body — another's hand, its own — moves with this one: kept
+  //  where it is now in the figure's frame)
+  const D = track.dims, world = Array.isArray(rc.target) ? toWorld(root, D, tf) : null;
   const k1 = Math.ceil(t / POLE_STEP - 1e-6) - 1, k0 = Math.max(Math.ceil((rc.t0 ?? 0) / POLE_STEP - 1e-6), k1 - POLE_BACK);
   let state = null; // (unit, in the chest's frame)
   const take = (h, chestQ) => {
@@ -1857,7 +1871,8 @@ function carriedPole(track, rc, side, t, F, sh, tf, root) {
     const rawN = h.m > 1e-6 ? raw.multiplyScalar(1 / h.m) : null;
     if (state) {
       state.addScaledVector(line, -state.dot(line));
-      state = state.lengthSq() > 1e-10 ? state.normalize() : null;
+      // (a line that swings onto the carried plane leaves nothing of it: start again from the hint)
+      state = state.lengthSq() > 0.04 ? state.normalize() : null;
     }
     if (!state) {
       state = rawN ? rawN.clone() : null;
@@ -1869,9 +1884,20 @@ function carriedPole(track, rc, side, t, F, sh, tf, root) {
     if (Math.abs(ang) <= lim) state = rawN.clone();
     else state.applyAxisAngle(line, Math.sign(ang) * lim);
   };
+  // (the figure on the grid as it stands before any reach — the same pose the hint is read from at t: carried by another
+  //  body, its feet planted —, remembered per track once the scene is compiled: a pure cache, its own on a hit-stop view)
+  const memo = !track.memoOn ? null : Object.prototype.hasOwnProperty.call(track, "_poleMemo") ? track._poleMemo : (track._poleMemo = new Map());
   for (let k = k0; k <= k1; k++) {
-    const tk = k * POLE_STEP, Fk = fkPose(preIKPose(track, tk), D);
-    take(armHint(Fk, side, Fk["sh" + side + "P"], toFigure(rootAt(track, tk), D, world)), Fk.chestQ);
+    const tk = k * POLE_STEP;
+    let Fk = memo && memo.get(k);
+    if (!Fk) {
+      Fk = fkPose(evalTrack(track, tk, { noReach: true }).pose, D);
+      if (memo) {
+        if (memo.size > 256) memo.delete(memo.keys().next().value);
+        memo.set(k, Fk);
+      }
+    }
+    take(armHint(Fk, side, Fk["sh" + side + "P"], world ? toFigure(rootAt(track, tk), D, world) : tf), Fk.chestQ);
   }
   take(now, F.chestQ);
   return state ? state.applyQuaternion(F.chestQ) : now.pole;
@@ -2173,7 +2199,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
         const J = worldJoints(tr, evalTrack(tr, Math.min(I.b, I.a + 1.4), { noReach: true, noBite: true, alone: true }));
         // (the whole body, head to feet, as a bar 40 cm wide)
         const fx = (J.anLP.x + J.anRP.x) / 2, fz = (J.anLP.z + J.anRP.z) / 2;
-        out.push({ a: I.a, b: I.b, x0: J.headP.x, z0: J.headP.z, x1: fx, z1: fz, cx: (J.headP.x + fx) / 2, cz: (J.headP.z + fz) / 2, r: 0.2 * J._dims.scale });
+        out.push({ id: o, a: I.a, b: I.b, x0: J.headP.x, z0: J.headP.z, x1: fx, z1: fz, cx: (J.headP.x + fx) / 2, cz: (J.headP.z + fz) / 2, r: 0.2 * J._dims.scale });
       }
     }
     return out;
@@ -2502,7 +2528,7 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
     // (a `t: "meet"` blow — its time is the engine's to choose — whose run-up (below) does not fit between the recovery of the
     //  attacker's blow before and its wind-up lands later: the attacker runs there at its gait's own pace. Squeezed into the
     //  gap it ran at twice that pace, its legs cycling so fast the knee swung 70 degrees in two frames — _h3_fall_test fm 12.87 s)
-    if (!globalThis.process?.env?.H3_OFF_MEET /*TMPTOGGLE*/ && meet && spot && c.approach !== false && lastHit[c.by] != null) {
+    if (meet && spot && c.approach !== false && lastHit[c.by] != null) {
       const end = clipRoot(clip, 1), step = Math.hypot(end.x, end.z) * DA.k * DA.scale, gap0 = (c.gap ?? clip.range ?? 1) * DA.scale;
       const gait = getClip(typeof c.approach === "string" ? c.approach : zombieOf(c.by) ? "z_run" : "run");
       const speed = (gait.stride / gait.dur) * DA.k * DA.scale;
@@ -2511,8 +2537,10 @@ export function compileSceneTracks(sceneSpec, castEntries, dimsOf, fallbackPos =
         const from = rootAt(alone(c.by), Math.max(0, t0k));
         const d = Math.hypot(spot.x - from.x, spot.z - from.z);
         if (d - gap0 - step * 2 <= 0.05) break;
-        const short = clamp((d - gap0 - step) / speed + 0.3, 0.45, 2) - (t0k - lastHit[c.by] - 0.15);
-        if (short <= 1e-3) break;
+        const need = clamp((d - gap0 - step) / speed + 0.3, 0.45, 2), short = need - (t0k - lastHit[c.by] - 0.15);
+        // (a run-up a little short of its time just runs a little faster — only one squeezed by more than a quarter waits;
+        //  the first one counts, its later rounds only follow the target)
+        if (short <= (k === 0 ? need * 0.25 : 1e-3)) break;
         c.t += short;
         spot = targetOf(c);
       }

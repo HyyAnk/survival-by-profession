@@ -42,11 +42,12 @@ export const meta = {
     at: { list: [0, -260, 300, 610] },        // a unit's centre along the whole bridge (its global x) — any value; listed = tested
     state: { list: ['down', 'raised'] },      // lift span
     ground: { list: ['water', 'land'] },      // viaduct: over water (pile caps) or land (footings, ground at y = 0)
+    marks: { list: [false, true] },           // lane markings on the road (the engine sets it where no city street draws them)
     deck: { list: [0, 4.5, 14] },             // an unnamed viaduct unit (engine chains): its road height over the model's y = 0 at its centre (0 = by clearance)
     grade: { list: [0, 0.045, -0.05] },       // … and its straight grade along X (≤ 6 %)
   },
   fit: (p) => fitParams(p),
-  defaults: { kind: 'arch', road: 'local', w: 150, span: 110, depth: 3, bank: 1.8, clear: 7, rise: 4, stairs: 2, site: false, piece: 'deck', named: '', main: 650, at: 0, state: 'down', ground: 'water', deck: 0, grade: 0, seed: 1 },
+  defaults: { kind: 'arch', road: 'local', w: 150, span: 110, depth: 3, bank: 1.8, clear: 7, rise: 4, stairs: 2, site: false, piece: 'deck', named: '', main: 650, at: 0, state: 'down', ground: 'water', marks: false, deck: 0, grade: 0, seed: 1 },
   footprint: [150, 60],
   anchors: ['end_a', 'end_b', 'mid_l', 'mid_r'],
   samples: [
@@ -372,6 +373,22 @@ export function build(k, p0) {
     const H = q[1] - 0.08, sl = slope(H), hs = Math.min(H - 0.3, W + 1), v0 = lo ? -q[1] : -q[1] + hs, v1 = lo ? -q[1] + hs : -0.08, d0 = lo ? H : H - hs, d1 = lo ? H - hs : 0;
     return [[-zL - sl * d0, v0], [zR + sl * d0, v0], [zR + sl * d1, v1], [-zL - sl * d1, v1]];
   };
+  // lane markings (p.marks): solid lines (edge lines also at mid LOD), dashed lane lines 3 m every 9 m (near only), paint
+  // 12–24 mm over the asphalt (no coplanar faces); by road: lane = edges · local = edges + dashed centre · drive / arterial =
+  // edges + double centre + one dashed lane line each way · freeway = edges + median edges + two dashed lane lines each way
+  const MARK = { lane: { solid: [a - 0.2], double: false, dash: [] }, local: { solid: [a - 0.25], double: false, dash: [0] },
+    drive: { solid: [a - 0.3], double: true, dash: [a / 2] }, arterial: { solid: [a - 0.3], double: true, dash: [a / 2] },
+    freeway: { solid: [a - 0.3, 0.6], double: false, dash: [0.6 + (a - 0.9) / 3, 0.6 + (2 * (a - 0.9)) / 3] } }[road];
+  const line = (z, w) => rect(z - w / 2, z + w / 2, 0.012, 0.024);
+  function laneMarks(sg, P, Xd) {
+    const both = (list) => [...new Set(list.flatMap((z) => (z === 0 ? [0] : [-z, z])))];
+    for (const z of both(MARK.solid)) k.loft(P(Xd), line(z, 0.15), 'line', { ...vert, lod: 0, name: 'sup.mark' });
+    // mid LOD (230–650 m): the two edge lines only, on the coarse far stations (budget; none in a freeway through truss, already at its cap); 3 cm higher so a crest's chord stays over the asphalt
+    if (!(through && road === 'freeway')) for (const z of [-MARK.solid[0], MARK.solid[0]]) k.loft(P(st(sg.x0, sg.x1, 2)), rect(z - 0.1, z + 0.1, 0.03, 0.05), 'line', { ...vert, lodOnly: 1, name: 'sup.mark' });
+    if (MARK.double) for (const z of [-0.12, 0.12]) k.loft(P(Xd), line(z, 0.1), 'line', { ...vert, lod: 0, name: 'sup.mark' });
+    const x0 = sg.x0 + 1, x1 = sg.x1 - 1;
+    for (const z of both(MARK.dash)) for (let x = Math.ceil(x0 / 9) * 9; x + 3 <= x1; x += 9) k.loft(P([x, x + 3]), line(z, 0.12), 'line', { ...vert, lod: 0, name: 'sup.mark' });
+  }
   for (const sg of segs) {
     const P = (X) => X.map((x) => [x, yTop(x) + sg.dy, 0]), Xd = st(sg.x0, sg.x1), Xf = st(sg.x0, sg.x1, 2);
     k.loft(P(Xd), rect(-a, a, -0.08, 0), 'asphalt', { ...vert, name: 'sup.road' });
@@ -391,6 +408,7 @@ export function build(k, p0) {
       else k.loft(P(Xd), sideRect(s, B, BF, -Df, 0.13), 'concrete', { ...vert, name: 'sup.fascia' });
     }
     if (road === 'freeway') k.loft(P(Xd), [[-0.3, 0], [0.3, 0], [0.3, 0.3], [0.12, 0.85], [-0.12, 0.85], [-0.3, 0.3]], 'concrete', { ...vert, name: 'sup.barrier' });   // the median
+    if (p.marks) laneMarks(sg, P, Xd);
     // far: one band
     if (ramp) k.loft(P(Xf), (i, q) => rect(-(B + 0.35), B + 0.35, -0.28 - q[1], bandTop), subMat, { ...vert, lodOnly: 2, name: 'sub.fill' });
     else if (kind === 'causeway') k.loft(P(Xf), (i, q) => { const H = q[1], sl = slope(H); return [[-zL - sl * H, -q[1]], [zR + sl * H, -q[1]], [zR, 0.13], [-zL, 0.13]]; }, 'grass', { ...vert, lodOnly: 2, name: 'sub.fill' });

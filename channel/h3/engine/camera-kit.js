@@ -75,12 +75,12 @@ export function kitAxis(shot) {
 function bodyAt(at, id, t, smooth) {
   if (!smooth) return at(id, t);
   let n = 0;
-  const s = { x: 0, z: 0, hx: 0, hy: 0, hz: 0 };
+  const s = { x: 0, z: 0, hx: 0, hy: 0, hz: 0, y: 0 };
   for (const d of SMOOTH) {
     const b = at(id, Math.max(0, t + d));
     if (!b) continue;
     n++;
-    for (const k in s) s[k] += b[k];
+    for (const k in s) s[k] += b[k] ?? 0;
   }
   if (!n) return null;
   for (const k in s) s[k] /= n;
@@ -141,7 +141,12 @@ function cameraHeight(fr, aimY, dist) {
  * The camera of a kit shot at t: { pos, look, fov }, or null when a framed actor is not on stage.
  * `at(id, t)` -> { x, z, hx, hy, hz } | null.
  */
-export function resolveKitCamera(shot, t, at, defaultFov = 52) {
+export function resolveKitCamera(shot, t, at0, defaultFov = 52) {
+  // a body standing off the stage floor (ground "follow": a bridge deck, a slope) carries its feet height `y`: the camera
+  // is built as if the first subject's feet were at y = 0 (sizes, angles, `height` read from them), then lifted by it
+  let yb = null;
+  const at = (id, tt) => { const b = at0(id, tt); if (!b) return b; if (yb == null) yb = b.y || 0; return yb ? { ...b, hy: b.hy - yb } : b; };
+  const lift = (r) => (yb ? { ...r, pos: [r.pos[0], r.pos[1] + yb, r.pos[2]], look: [r.look[0], r.look[1] + yb, r.look[2]] } : r);
   const f = shot.frame;
   const fov = kitFov(shot, defaultFov);
   const tanV = Math.tan((fov * Math.PI) / 360);
@@ -169,7 +174,7 @@ export function resolveKitCamera(shot, t, at, defaultFov = 52) {
     const out = fr.back * 0.41;
     const pos = [A.hx - fx * fr.back + rx * out, (fr.height ?? A.hy + 0.1), A.hz - fz * fr.back + rz * out];
     const look = [lerp(B.hx, A.hx, 0.06), B.hy - 0.08, lerp(B.hz, A.hz, 0.06)];
-    return { pos, look, fov };
+    return lift({ pos, look, fov });
   }
 
   const ids = f.two || (Array.isArray(f.on) ? f.on : [f.on]);
@@ -208,7 +213,7 @@ export function resolveKitCamera(shot, t, at, defaultFov = 52) {
     const halfH = spanA / 2, halfW = halfH * ASPECT;
     look = [aimL[0] - (-fz / L) * fr.shift[0] * halfW, aimL[1] - fr.shift[1] * halfH, aimL[2] - (fx / L) * fr.shift[0] * halfW];
   }
-  return { pos, look, fov };
+  return lift({ pos, look, fov });
 }
 
 /** An actor that enters during the shot: its first position inside the shot. */
@@ -323,7 +328,7 @@ export function tableAt(rows, hz) {
     const a = r[i] || r[j], b = r[j] || r[i];
     if (!a || !b || (!r[i] && !r[j])) return null;
     const u = f - i;
-    return { x: lerp(a[0], b[0], u), z: lerp(a[1], b[1], u), hx: lerp(a[2], b[2], u), hy: lerp(a[3], b[3], u), hz: lerp(a[4], b[4], u) };
+    return { x: lerp(a[0], b[0], u), z: lerp(a[1], b[1], u), hx: lerp(a[2], b[2], u), hy: lerp(a[3], b[3], u), hz: lerp(a[4], b[4], u), y: lerp(a[5] ?? 0, b[5] ?? 0, u) };   // y: the feet's floor (ground follow)
   };
 }
 

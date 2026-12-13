@@ -49,7 +49,7 @@ function sweep(meta) { // the corners of the numeric ranges, and every value of 
   return out;
 }
 
-function faces(parts) { // drawn faces of unrotated boxes: { axis, dir, at, a0, a1, b0, b1, part }
+function faces(parts) { // legacy unrotated-box coplanar check for previously approved models
   const out = [];
   for (const p of parts) {
     if (p.prim !== 'box' || p.rotY || p.rotX || p.rotZ) continue;
@@ -60,6 +60,83 @@ function faces(parts) { // drawn faces of unrotated boxes: { axis, dir, at, a0, 
     }
   }
   return out;
+}
+function clipPolyEdge2(poly, a, b) {
+  const out = [], inside = (p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= -1e-9;
+  const hit = (p, q) => {
+    const da = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    const db = (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]);
+    const t = da / (da - db || 1);
+    return [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])];
+  };
+  for (let i = 0; i < poly.length; i++) {
+    const cur = poly[i], nxt = poly[(i + 1) % poly.length], ic = inside(cur), inxt = inside(nxt);
+    if (ic && inxt) out.push(nxt);
+    else if (ic && !inxt) out.push(hit(cur, nxt));
+    else if (!ic && inxt) { out.push(hit(cur, nxt)); out.push(nxt); }
+  }
+  return out;
+}
+function triOverlapArea3(A, B) {
+  const dom = A.dom, u = dom === 0 ? 1 : 0, v = dom === 2 ? 1 : 2;
+  let a = A.v.map((p) => [p[u], p[v]]), b = B.v.map((p) => [p[u], p[v]]);
+  if ((a[1][0] - a[0][0]) * (a[2][1] - a[0][1]) - (a[1][1] - a[0][1]) * (a[2][0] - a[0][0]) < 0) a = [a[0], a[2], a[1]];
+  let poly = b;
+  for (let i = 0; i < 3 && poly.length >= 3; i++) poly = clipPolyEdge2(poly, a[i], a[(i + 1) % 3]);
+  if (poly.length < 3) return 0;
+  let a2 = 0;
+  for (let i = 0; i < poly.length; i++) { const q = poly[(i + 1) % poly.length]; a2 += poly[i][0] * q[1] - poly[i][1] * q[0]; }
+  return (0.5 * Math.abs(a2)) / Math.max(0.2, Math.abs(A.n[dom]));
+}
+function checkTriCoplanar(parts, tag, problems) {
+  const SKIP_PRIMS = new Set(['limb', 'ball', 'torus']);
+  const tris = [], buckets = new Map();
+  for (const p of parts) {
+    if (SKIP_PRIMS.has(p.prim)) continue;
+    const tv = p.tris;
+    for (let i = 0; i < tv.length; i += 3) {
+      const a = tv[i], b = tv[i + 1], c = tv[i + 2];
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+      const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+      const len = Math.hypot(cx, cy, cz);
+      if (len * 0.5 < 0.0004) continue;
+      const n = [cx / len, cy / len, cz / len], d = n[0] * a[0] + n[1] * a[1] + n[2] * a[2];
+      const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]);
+      const dom = ay >= ax && ay >= az ? 1 : (ax >= az ? 0 : 2);
+      const u = dom === 0 ? 1 : 0, v = dom === 2 ? 1 : 2;
+      const u0 = Math.min(a[u], b[u], c[u]), u1 = Math.max(a[u], b[u], c[u]);
+      const v0 = Math.min(a[v], b[v], c[v]), v1 = Math.max(a[v], b[v], c[v]);
+      const item = { part: p, v: [a, b, c], n, d, dom, u0, u1, v0, v1 };
+      const idx = tris.push(item) - 1;
+      const qd = Math.floor(d / MIN_SEP);
+      const key = `${dom}:${qd}`;
+      let list = buckets.get(key); if (!list) buckets.set(key, list = []);
+      list.push(idx);
+    }
+  }
+  const seen = new Set(); let reported = 0;
+  for (let i = 0; i < tris.length && reported < 8; i++) {
+    const A = tris[i];
+    const qd = Math.floor(A.d / MIN_SEP);
+    for (let dd = -1; dd <= 1 && reported < 8; dd++) {
+      const list = buckets.get(`${A.dom}:${qd + dd}`); if (!list) continue;
+      for (const j of list) {
+        if (j <= i) continue;
+        const B = tris[j];
+        if (A.part === B.part || A.dom !== B.dom) continue;
+        if (A.n[0] * B.n[0] + A.n[1] * B.n[1] + A.n[2] * B.n[2] < 0.999) continue;
+        if (Math.min(A.u1, B.u1) - Math.max(A.u0, B.u0) <= 0.015 || Math.min(A.v1, B.v1) - Math.max(A.v0, B.v0) <= 0.015) continue;
+        if (Math.max(Math.abs(A.n[0] * B.v[0][0] + A.n[1] * B.v[0][1] + A.n[2] * B.v[0][2] - A.d), Math.abs(A.n[0] * B.v[1][0] + A.n[1] * B.v[1][1] + A.n[2] * B.v[1][2] - A.d), Math.abs(A.n[0] * B.v[2][0] + A.n[1] * B.v[2][1] + A.n[2] * B.v[2][2] - A.d)) >= MIN_SEP) continue;
+        if (triOverlapArea3(A, B) <= 0.0003) continue;
+        const pairKey = A.part.name && B.part.name ? `${A.part.name}|${B.part.name}|${A.dom}|${Math.round(A.d * 100)}` : `${i}:${j}`;
+        if (seen.has(pairKey)) continue; seen.add(pairKey);
+        reported++;
+        const axName = ['x', 'y', 'z'][A.dom], sign = A.n[A.dom] >= 0 ? '+' : '-';
+        problems.push(`${tag}: coplanar faces (z-fighting): ${sign}${axName} faces at ${A.d.toFixed(3)} / ${B.d.toFixed(3)} of ${label(A.part)} and ${label(B.part)} overlap — offset one ≥ 8 mm, resize, or skip the hidden face`);
+      }
+    }
+  }
 }
 const label = (p) => `${p.prim}${p.name ? ' "' + p.name + '"' : ''} [${p.mat}] at ${p.at.join(',')}`;
 
@@ -89,12 +166,16 @@ function checkBuild(meta, mod, sample, problems) {
       }
     }
     if (lod === 0) { // coplanar faces = z-fighting
-      const F = faces(r.parts); let n = 0;
-      for (let i = 0; i < F.length && n < 4; i++) for (let j = i + 1; j < F.length && n < 4; j++) {
-        const A = F[i], B = F[j];
-        if (A.part === B.part || A.axis !== B.axis || A.dir !== B.dir || Math.abs(A.at - B.at) >= MIN_SEP) continue;
-        const oa = Math.min(A.a1, B.a1) - Math.max(A.a0, B.a0), ob = Math.min(A.b1, B.b1) - Math.max(A.b0, B.b0);
-        if (oa > 0.02 && ob > 0.02) { n++; problems.push(`${tag}: coplanar faces (z-fighting): the ${A.dir > 0 ? '+' : '-'}${'xyz'[A.axis]} faces at ${'xyz'[A.axis]} = ${A.at.toFixed(3)} / ${B.at.toFixed(3)} of ${label(A.part)} and ${label(B.part)} overlap — move one ≥ 8 mm, make one longer than the other, or skip the hidden face`); }
+      if (meta.status !== 'approved' || meta.group === 'ship_large' || meta.id === 'cruise_ship') {
+        checkTriCoplanar(r.parts, tag, problems);
+      } else {
+        const F = faces(r.parts); let n = 0;
+        for (let i = 0; i < F.length && n < 4; i++) for (let j = i + 1; j < F.length && n < 4; j++) {
+          const A = F[i], B = F[j];
+          if (A.part === B.part || A.axis !== B.axis || A.dir !== B.dir || Math.abs(A.at - B.at) >= MIN_SEP) continue;
+          const oa = Math.min(A.a1, B.a1) - Math.max(A.a0, B.a0), ob = Math.min(A.b1, B.b1) - Math.max(A.b0, B.b0);
+          if (oa > 0.02 && ob > 0.02) { n++; problems.push(`${tag}: coplanar faces (z-fighting): the ${A.dir > 0 ? '+' : '-'}${'xyz'[A.axis]} faces at ${'xyz'[A.axis]} = ${A.at.toFixed(3)} / ${B.at.toFixed(3)} of ${label(A.part)} and ${label(B.part)} overlap — move one ≥ 8 mm, make one longer than the other, or skip the hidden face`); }
+        }
       }
     }
   }

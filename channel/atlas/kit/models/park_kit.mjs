@@ -39,7 +39,7 @@ export function build(k, p) {
   const sg = (n0, n1, n2) => (k.lod === 0 ? n0 : k.lod === 1 ? n1 : n2);
   // ---- every seeded choice first, the same at every LOD ----
   const kv = k.int(0, 3, 'variant'), variant = p.variant ?? kv;
-  const ph = [k.rng() * TAU, k.rng() * TAU], amp = [0.04 + k.rng() * 0.03, 0.015 + k.rng() * 0.015];
+  const ph = [k.rng() * TAU, k.rng() * TAU], amp = [0.06 + k.rng() * 0.08, 0.02 + k.rng() * 0.025];
   const rs = Array.from({ length: 48 }, () => k.rng());
   const bankSlot = k.pick(['soil', 'tan', 'soil'], 'bank'), reed = k.pick(['leaf_c', 'olive', 'leaf_b'], 'reeds');
   const play = [0, 1, 2, 3].map(() => k.pick(['plastic_red', 'plastic_blue', 'plastic_yellow', 'plastic_green', 'plastic_orange']));
@@ -64,7 +64,7 @@ export function build(k, p) {
     for (let c = 0; c < nClump; c++) {
       const a0 = ph[0] + c * (TAU / nClump) + rs[c + 1] * 0.8, n = near ? 7 : 2;
       for (let i = 0; i < n; i++) {
-        const a = a0 + (i - n / 2) * (0.5 / Math.max(3, S / 4)), [x, z] = edge(a, 0.98 + rs[(i + c * 7) % 48] * 0.06), h = 0.9 + rs[(i * 3 + c) % 48] * 0.7;
+        const a = a0 + (rs[(i * 5 + c * 11) % 48] - 0.5) * (2.2 / Math.max(3, S / 2)), [x, z] = edge(a, 0.9 + rs[(i + c * 7) % 48] * 0.16), h = 0.6 + rs[(i * 3 + c) % 48] * 1.1;
         k.limb([x, 0.03, z], [x + (rs[(i + 9) % 48] - 0.5) * 0.3, 0.03 + h, z], 0.16 + rs[(i + 5) % 48] * 0.1, reed, { rEnd: 0.02, seg: near ? 5 : 3, lod: 1, name: 'reeds' });
       }
     }
@@ -73,13 +73,20 @@ export function build(k, p) {
       const a = ph[1] + i * (TAU / nRock) + rs[10 + i] * 0.5, [x, z] = edge(a, 1.02), r = 0.35 + rs[15 + i] * 0.35;
       k.ball([x, r * 0.6 - 0.01, z], r, i % 2 ? 'stone' : 'concrete', { squash: [1.2, 0.6, 1], detail: 0, lod: 1, ...O, name: 'rock' });
     }
+    // a second lobe (a kidney / bay shape), each layer 12 mm over the main one so no top shares a plane
+    if (variant !== 3 && S >= 9) {
+      const la = ph[0] + Math.PI * 0.5, [lx, lz] = edge(la, 0.62), lr = Math.min(sx, sz) * (0.45 + rs[42] * 0.15), m = sg(14, 8, 8);
+      const lobe = (f) => Array.from({ length: m }, (_, i) => { const a = (i / m) * TAU; return [lx + Math.cos(a) * lr * f * 1.15, lz + Math.sin(a) * lr * f]; });
+      k.poly(lobe(1.07), -0.03, 0.087, bankSlot, { lod: 1, ...O, name: 'bay bank' });   // top 0.057
+      k.poly(lobe(1), -0.03, 0.117, 'water', { lod: 1, ...O, name: 'bay water' });       // top 0.087
+    }
     if (near) for (let i = 0; i < Math.min(9, Math.round(S * 0.5)); i++) {    // lily pads
       const a = rs[20 + i] * TAU, f = 0.25 + rs[30 + i] * 0.5, [x, z] = edge(a, f * 0.9);
-      k.cyl([x, 0.087, z], 0.35 + rs[(25 + i) % 48] * 0.25, 0.02, 'leaf_c', { seg: 7, lod: 0, ...O, name: 'lily pad' });
+      k.cyl([x, 0.1, z], 0.35 + rs[(25 + i) % 48] * 0.25, 0.02, 'leaf_c', { seg: 7, lod: 0, ...O, name: 'lily pad' });
     }
     if (variant === 2) {                                                     // a small island with bushes and a tree
       const ix = sx * 0.28 * (rs[40] > 0.5 ? 1 : -1), iz = sz * 0.12, ir = Math.min(sx, sz) * 0.32;
-      k.poly(Array.from({ length: sg(10, 8, 8) }, (_, i) => { const a = (i / sg(10, 8, 8)) * TAU; return [ix + Math.cos(a) * ir * 1.2, iz + Math.sin(a) * ir]; }), -0.03, 0.18, 'grass', { lod: 1, ...O, name: 'island' });
+      k.poly(Array.from({ length: sg(10, 6, 6) }, (_, i) => { const a = (i / sg(10, 6, 6)) * TAU; return [ix + Math.cos(a) * ir * 1.2, iz + Math.sin(a) * ir]; }), -0.03, 0.18, 'grass', { lod: 1, ...O, name: 'island' });
       const br = Math.min(1.2, ir * 0.35);
       k.ball([ix - ir * 0.4, 0.13 + br * 0.7, iz + ir * 0.3], br, 'leaf_dark', { squash: [1, 0.7, 1], detail: 0, lod: 1, ...O });
       const tx = ix + ir * 0.2, tz = iz - ir * 0.1, th = Math.min(3.2, ir * 1.2);   // a simple tree (a street_kit tree would blow the budget)

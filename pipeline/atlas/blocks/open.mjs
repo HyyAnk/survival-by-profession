@@ -183,7 +183,7 @@ export function park(ctx) {
   const { R, occ } = ctx;
   const small = ctx.area < 1400;
   ctx.treeSeeds = [R.seed(), R.seed(), R.seed()];   // a park keeps to three kinds of tree
-  const comp = small ? ctx.compose([['pocket', 3], ['grove', 2], ['lawns', 2]]) : ctx.compose([['pond', 3], ['meadow', 2], ['woodland', 2], ['rooms', 2], ['pleasure', 2]]);
+  const comp = small ? ctx.compose([['pocket', 3], ['grove', 2], ['lawns', 2]]) : ctx.compose([['pond', 3], ['meadow', 2], ['woodland', 1], ['rooms', 2], ['pleasure', 2]]);
   const rc = occ.maxRect({ minI: 4, minJ: 4 });
   const S = rc ? occ.rect(rc) : null;
   // hedge or low wall along the main street front, with a gap for the way in
@@ -218,12 +218,12 @@ export function park(ctx) {
   loop.push(loop[0]);
   // every park has water (owner 2026-12-10): a big natural pond in the middle for 'pond', a smaller one off-centre otherwise
   const mn = Math.min(S.w, S.d), big = comp === 'pond';
-  const pond = big ? clamp(mn * 0.55, 10, 30) : comp === 'woodland' ? clamp(mn * 0.2, 5, 9) : clamp(mn * 0.3, 6, 14);
+  const pond = big ? clamp(mn * 0.55, 12, 30) : comp === 'woodland' ? clamp(mn * 0.3, 8, 14) : clamp(mn * 0.38, 8, 20);
   if (pond >= 5 && mn >= 18) {
     const variant = big ? R.weighted([[0, 2], [1, 2], [2, 2], [3, 2]]) : R.weighted([[0, 3], [1, 2], [3, 1]]);
     const half = pond / 2 + 1.2, off = big ? 0 : Math.max(0, Math.min(S.w * 0.2, iu - half - 3.5)), pc = occ.world(cu + off * (R.chance(0.5) ? 1 : -1), cv);
-    if (ctx.piece('park_kit', 'pond', pc, ctx.rotOf(occ.nv), { size: pond, variant })) occ.takeDisc(pc, half + 1);
-    else { ctx.patch('basin', pc, occ.ax, pond, pond, { shape: 'round' }); occ.takeDisc(pc, half + 1); }
+    if (!ctx.piece('park_kit', 'pond', pc, ctx.rotOf(occ.nv), { size: pond, variant })) ctx.patch('basin', pc, occ.ax, pond, pond, { shape: 'round' });
+    occ.takeDisc(pc, half + 4);   // open lawn round the water: trees keep back so the pond reads from the air
     if (comp === 'pleasure' && ctx.has('park_kit')) {     // a gazebo by the water
       const gp = occ.world(cu, cv + (pond * 0.42 + 4.5) * (R.chance(0.5) ? 1 : -1));
       if (occ.freeAt(gp[0], gp[1])) { ctx.piece('park_kit', 'gazebo', gp, ctx.rotOf([pc[0] - gp[0], pc[1] - gp[1]]), { size: 5 }); occ.takeDisc(gp, 4.2); }
@@ -242,7 +242,7 @@ export function park(ctx) {
   const usedRoom = new Set();
   for (let i = 0; i < nRooms; i++) {
     const rr = occ.maxRect({ minI: 4, minJ: 4 }); if (!rr) break;
-    const q = occ.rect(rr), opts = [['playground', q.w >= 11 && q.d >= 9 ? 3 : 0], ['gazebo', q.w >= 8 && q.d >= 8 ? 2 : 0], ['picnic', q.w >= 9 && q.d >= 6 ? 2 : 0], ['pocket', q.w >= 14 && q.d >= 12 && ctx.has('pocket_park') ? 2 : 0]]
+    const q = occ.rect(rr), opts = [['playground', q.w >= 11 && q.d >= 9 ? 3 : 0], ['gazebo', q.w >= 8 && q.d >= 8 ? 2 : 0], ['picnic', q.w >= 9 && q.d >= 6 ? 2 : 0], ['pocket', 0]]   // pocket_park's courts carry their own trees and walls: not inside a big park
       .filter(([k, wt]) => wt && !usedRoom.has(k) && (k === 'pocket' || ctx.has('park_kit')));
     if (!opts.length) { occ.takeCells(rr); continue; }
     const kind = R.weighted(opts); usedRoom.add(kind);
@@ -256,7 +256,7 @@ export function park(ctx) {
       const w = kind === 'playground' ? size : kind === 'gazebo' ? size + 1 : size, d = kind === 'playground' ? size * 0.8 : kind === 'gazebo' ? size + 1.5 : 4;
       const cc = occ.world(q.u0 + w / 2 + 0.5, q.v0 + d / 2 + 0.5);
       ctx.piece('park_kit', kind, cc, ctx.rotOf(face), { size, variant: R.int(0, 3) });
-      occ.takePoly(ctx.quad(cc, occ.ax, w + 1, d + 1), 0.5);
+      occ.takePoly(ctx.quad(cc, occ.ax, w + 1, d + 1), 2.5);   // canopies keep clear of the piece
       if (kind === 'playground') for (const s of [-1, 1]) bench(ctx, occ, occ.world(q.u0 + w / 2 + 0.5 + s * (w / 2 - 1), q.v0 + d + 1.6), occ.nv);
     }
   }
@@ -275,10 +275,10 @@ export function park(ctx) {
     if (i % 4 === 1) bench(ctx, occ, p, [-out[0], -out[1]]); else lamp(ctx, occ, p);
   }
   // trees: clumps (woodland: many), scattered singles on the meadow
-  const nClumps = comp === 'woodland' ? Math.ceil(ctx.area / 500) : Math.ceil(ctx.area / 2200);   // open lawn between the clumps
+  const nClumps = comp === 'woodland' ? Math.ceil(ctx.area / 900) : Math.ceil(ctx.area / 2200);   // open lawn between the clumps
   const cells = occ.freeCells();
   for (let i = 0; i < nClumps && cells.length; i++) { const [ci, cj] = cells[Math.floor(R() * cells.length)]; clump(ctx, occ, occ.center(ci, cj), comp === 'woodland' ? R.int(6, 14) : R.int(4, 9), comp === 'woodland' ? 12 : 9); }
-  scatterTrees(ctx, occ, Math.ceil(ctx.area / (comp === 'meadow' ? 1100 : comp === 'woodland' ? 450 : 750)), 8);
+  scatterTrees(ctx, occ, Math.ceil(ctx.area / (comp === 'meadow' ? 1100 : comp === 'woodland' ? 600 : 750)), 8);
   if (comp === 'pleasure' || comp === 'meadow') for (let i = 0; i < 4; i++) { const rr = occ.maxRect({ minI: 3, minJ: 2 }); if (!rr) break; const q = occ.rect(rr); ctx.patch('bed', q.c, occ.ax, Math.min(10, q.w - 1), Math.min(3, q.d - 1)); occ.takeCells(rr); }
   benchesOnFree(ctx, occ, 2);
   return comp;
@@ -291,7 +291,10 @@ function walk(ctx, g, line, width) {
     const a = line[i], b = line[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.5) continue;
     const ax = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     if (!ctx.inside(c) || ctx.street.onStreet(c[0], c[1])) continue;
-    ctx.patch('path', c, ax, L, width, { seed });
+    // neighbours sit 12 mm apart (no shared top where they overlap) and a round pad 50 mm up joins each bend, so the walk turns
+    // smoothly instead of leaving a notch at every corner (owner 2026-12-10)
+    ctx.patch('path', c, ax, L, width, { seed, lift: i % 2 ? 0.012 : 0 });
+    if (i > 0) ctx.patch('path', a, ax, width, width, { seed, shape: 'round', lift: 0.05 });   // top 0.11: clear of both edging tops (0.085 / 0.097)
     g.takePoly(ctx.quad(c, ax, L, width), 0.8);
   }
 }

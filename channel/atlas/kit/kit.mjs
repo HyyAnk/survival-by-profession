@@ -468,15 +468,13 @@ export function createKit({ lod = 0, seed = 1, library = null, depth = 0 } = {})
         const top = k.loft(path.map((q) => up(q, h - r)), round, mat, { smooth: true, lod, name: name + '.top' });
         if (top) { top.railH = h; top.railBase = path.map((q) => q.map(R)); }
         k.loft(path.map((q) => up(q, style === 'posts' ? h * 0.5 : 0.12)), [[-0.025, -0.025], [0.025, -0.025], [0.025, 0.025], [-0.025, 0.025]], mat, { lod: style === 'posts' ? lod : 0, name: name + '.low' });
+        // 'mesh': a see-through screen of thin horizontal wires the whole length (a solid panel read as a wall up close)
+        if (k.lod === 0 && style === 'mesh') for (let j = 1; j <= 6; j++) k.loft(path.map((q) => up(q, 0.12 + ((h - 0.2) * j) / 7)), [[-0.009, -0.009], [0.009, -0.009], [0.009, 0.009], [-0.009, 0.009]], panel || mat, { lod: 0, name: name + '.mesh' });
         if (k.lod === 0) for (let i = 0; i < nP; i++) {
           const A = P[i], B = P[i + 1], seg = Math.hypot(B.p[0] - A.p[0], B.p[2] - A.p[2]);
           if (style === 'bars') {
             const nb = Math.max(1, Math.round(seg / bar));
             for (let j = 1; j < nb; j++) { const q = at(((i + j / nb) * len) / nP); k.box(up(q.p, 0.145), [0.022, h - 0.2, 0.022], mat, { lod: 0, rotY: q.yaw, faces: ['+z', '-z'], name: name + '.bar' }); }
-          } else if (style === 'mesh') {
-            const cy = Math.cos((A.yaw * Math.PI) / 180), sy = Math.sin((A.yaw * Math.PI) / 180);
-            const a2 = [A.p[0] + 0.04 * cy, A.p[1], A.p[2] - 0.04 * sy], b2 = [B.p[0] - 0.04 * cy, B.p[1], B.p[2] + 0.04 * sy];
-            k.loft([a2, b2], [[-0.012, 0.15], [0.012, 0.15], [0.012, h - 0.07], [-0.012, h - 0.07]], panel || mat, { frame: 'vertical', lod: 0, name: name + '.mesh' });
           } else if (style === 'lattice') {
             k.limb(up(A.p, 0.12), up(B.p, h - r), 0.018, mat, { seg: 4, caps: false, lod: 0, name: name + '.bar' });
             k.limb(up(B.p, 0.12), up(A.p, h - r), 0.018, mat, { seg: 4, caps: false, lod: 0, name: name + '.bar' });

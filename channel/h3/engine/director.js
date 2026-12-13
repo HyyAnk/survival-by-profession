@@ -13,6 +13,7 @@ import {
   lookHeadAt,
 } from "./rig.js";
 import { createFigure3 } from "./rig3.js";
+import { compileSpeech, applySpeech } from "./speech.js";
 import { createCineComposer } from "./cine.js";
 import { createHeroHighlight } from "./hero.js";
 import { preloadRigAssets, rigAssetsFor } from "./assets.js";
@@ -147,6 +148,7 @@ function buildLights(scene, lightSpecs = [], prefabsById) {
         dl.shadow.camera.top = top;
         dl.shadow.camera.bottom = bot;
         dl.shadow.bias = -0.0004;
+        if (sp.normalBias != null) dl.shadow.normalBias = sp.normalBias;   // opt-in: no saw-tooth acne on walls the sun grazes (a bridge parapet)
         if (sp.shadowRadius != null) dl.shadow.radius = sp.shadowRadius;
       }
       scene.add(dl, dl.target);
@@ -270,12 +272,19 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       // W6: the land round the scene origin is levelled (stage r0, eased out to r1) and sits at y = 0; the city rises and falls round it
       stage: { at: [ox, oz], r0: world.city.stage?.r0 ?? 60, r1: world.city.stage?.r1 ?? 160 },
       massGlow: !!world.sky,   // sky.js lights the stand-ins' windows at night (their walls get their own material)
+      look: world.city.look ?? "painted",   // the painted ground + tree crowns (owner 2026-12-10, docs/world-ground.md "Painted look"); "flat" = the old look
       ...(world.city.horizon !== undefined ? { horizon: world.city.horizon } : {}) });
     city.group.position.set(-ox, -city.stageY, -oz);
     scene.add(city.group);
     city.prepare();
     if (!world.fog) applyCityAtmosphere(scene, camera, { sky: world.city.sky ?? world.background ?? "#cfe2ec", near: world.city.fog?.near ?? 330, far: world.city.fog?.far ?? 1450 });
     else { camera.far = Math.max(camera.far, (world.fog.far ?? 36) * 1.1); camera.updateProjectionMatrix(); }
+    // vehicles stand on the city ground too (motion-vehicle.js vehicleGroundSeat): a hidden `_ground` on each spec, set before
+    // any track is compiled (boarding / riders / fx all read vehicleFrame). `ground: false` = the flat stage y = 0.
+    for (const vs of sceneSpec.vehicles || []) {
+      const g = vs.ground ?? sceneSpec.ground ?? world.city?.ground ?? "follow";
+      if (g !== false) Object.defineProperty(vs, "_ground", { value: (x, z) => groundYAt(g === "under" ? "under" : "follow", x, z), configurable: true, writable: true, enumerable: false });
+    }
     for (const c of city.colliders) colliders.setObb(`city:${c.id}`, [c.center[0] - ox, (c.y0 ?? 0) - city.stageY + c.h / 2, c.center[1] - oz], [c.half[0], c.h / 2, c.half[1]], c.rot);
   }
 
@@ -315,6 +324,15 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   // a scene without one loads exactly what it loaded before the motion core existed
   const usesClips = Object.values(sceneSpec.actors || {}).some((a) => a.motion || (a.tracks || []).some((seg) => seg.action === "clip"));
   if (usesClips) await import("./clips/index.js");
+  // wave 6: City Kit vehicles (`scene.vehicles[].model`) — their geometry (seats, wheel, doors) before the tracks are
+  // compiled, the kit's item modules to draw them; a scene without a model vehicle loads neither
+  let vehicleItems = null;
+  if ((sceneSpec.vehicles || []).some((v) => v.model)) {
+    const kitBase = new URL("../../atlas/kit/", import.meta.url).href;
+    await (await import("./vehicle-geo.js")).prepareVehicles(sceneSpec, kitBase);
+    const api = itemsApi || (await import("./items.js"));
+    vehicleItems = { api, kit: await api.loadItemKit(kitBase) };
+  }
   const motionTracks = compileSceneTracks(sceneSpec, castEntries, (id) => dimsFromFig(figures.get(id)), (id, t) => {
     const sp = sceneSpec.actors?.[id];
     if (sp?.path) {
@@ -325,8 +343,12 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     return seg?.pos ? { x: seg.pos[0], z: seg.pos[1] } : null;
   });
   for (const tr of motionTracks.values()) tr.unholsterAt = firstEvent(tr, "unholster");
+  // dialogue (scene.speech, speech.js, owner 2026-12-10): mouths from the voice + the speaker turns to the listener
+  const speech = compileSpeech(sceneSpec, new Set(figures.keys()));
+  const speechBusy = (id, t) => (sceneSpec.lookAt || []).some((lk) => lk.actor === id && t >= lk.t0 && t < lk.t1)
+    || (motionTracks.get(id)?.look || []).some((l) => t >= (l.t0 ?? 0) - 0.3 && t < (l.t1 ?? Infinity) + 0.3);
   // vehicles (scene.vehicles, motion-vehicle.js): simple moving things that can hit — a scene without any builds nothing
-  const vehicles = (sceneSpec.vehicles || []).map(createVehicle);
+  const vehicles = (sceneSpec.vehicles || []).map((v) => createVehicle(v, vehicleItems, toonGrad));
   for (const v of vehicles) scene.add(v.group);
   const castById = new Map(castEntries);
   const clipSegTracks = new Map(); // track action "clip": one small motion track per segment
@@ -344,7 +366,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
   // things two people carry (props-pair.js, opt-in: scene.pairProps), placed each frame from the bearers' hands — none = nothing built
   const pairProps = createPairProps(THREE, scene, sceneSpec.pairProps, motionTracks);
   // scene.fx (fx-scene.js, opt-in, docs/h3-fx-roadmap.md): fire, smoke, explosions + aftermath, burning bodies — absent = nothing built
-  const fxScene = createFxScene({ scene, figures, tracks: motionTracks, severs, noInk: excludeFromOutline, sceneSpec, prefabs: prefabsById, prefabCtx, world });
+  const fxScene = createFxScene({ scene, figures, tracks: motionTracks, severs, noInk: excludeFromOutline, sceneSpec, prefabs: prefabsById, prefabCtx, world, vehicles });
   // world.look.mode "cine" = the opt-in cinematic composer (cine.js); absent = the default toon + ink outline look
   const composer = world.look?.mode === "cine"
     ? createCineComposer(renderer, scene, camera, world.look)
@@ -694,8 +716,23 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     }
   }
 
+  // World Atlas ground (docs/bridges.md step 4, opt-in): `ground: "follow"` on the scene, world.city or one actor lifts the
+  // feet onto the city surface under them every frame — a bridge's deck / sidewalk / ramp / stair (its walks), a slope, a
+  // kerb; "under" = the land / quay under a bridge (a figure below the span). Deterministic (a pure function of x, z).
+  // Default with a city: "follow" (2026-12-10); `ground: false` = the flat stage floor y = 0, as before.
+  const groundOffset = new Map();
+  // default with a city = "follow" (owner 2026-12-10: feet sank 0.13 m into the pavements); `ground: false` = the flat floor y = 0
+  const groundModeOf = (spec) => { if (!city) return null; const g = spec.ground ?? sceneSpec.ground ?? world.city?.ground ?? "follow"; return g === false ? null : g; };
+  function groundYAt(mode, x, z) {
+    const [ox, oz] = world.city.origin || [0, 0];
+    const y = mode === "under" && city.surfaceUnder ? city.surfaceUnder(x + ox, z + oz) : city.surfaceAt(x + ox, z + oz);
+    return Number.isFinite(y) ? y - city.stageY : 0;
+  }
   function evaluateAllActors(t) {
     const actorSpecs = sceneSpec.actors || {};
+    // restore each grounded figure's own height (a pass below that does not set the position leaves it as it was)
+    for (const [id, off] of groundOffset) { const fig = figures.get(id); if (fig) fig.root.position.y -= off; }
+    groundOffset.clear();
 
     // First pass: position & base kinematic pose
     for (const [id, spec] of Object.entries(actorSpecs)) {
@@ -802,6 +839,16 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
       getBodyPointWorld(targetFig, lk.point, _ptB);
       lookHeadAt(fig, _ptB, lk.weight ?? 0.75);
     }
+    applySpeech(speech, figures, t, speechBusy);   // after every pose, expression and explicit look (speech.js)
+
+    // Ground pass: feet onto the city surface (ground: "follow" | "under"), before the collider pass so railings hold them
+    for (const [id, spec] of Object.entries(actorSpecs)) {
+      const fig = figures.get(id), mode = fig && fig.root.visible ? groundModeOf(spec) : null;
+      if (mode !== "follow" && mode !== "under") continue;
+      const off = groundYAt(mode, fig.root.position.x, fig.root.position.z);
+      fig.root.position.y += off; groundOffset.set(id, off);
+      const snap = _posSnapshot.get(id); if (snap) snap.y = off;
+    }
 
     // Fourth pass: WorldCollider clamping (walls, doors, desk/bench surfaces, floor)
     for (const [id, spec] of Object.entries(actorSpecs)) {
@@ -851,7 +898,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
         fig.root.updateMatrixWorld(true);
         if (fig.head) fig.head.getWorldPosition(head);
         else head.set(fig.root.position.x, fig.root.position.y + 1.5, fig.root.position.z);
-        rows[id].push([fig.root.position.x, fig.root.position.z, head.x, head.y, head.z]);
+        rows[id].push([fig.root.position.x, fig.root.position.z, head.x, head.y, head.z, groundOffset.get(id) ?? 0]);
       }
     }
     kitAt = tableAt(rows, KIT_HZ);
@@ -984,6 +1031,7 @@ export async function createDirector({ world, cast, scene: sceneSpec, canvas, te
     updateCamera(t);
     city?.setTime?.(timeSec);   // the water's streaks / foam move with the timeline (seekable)
     city?.update(camera);   // tiles pick their level for this camera
+    city?.paint?.update(camera, timeSec, renderer, { everyFrame: true });   // grass tufts + wind on the timeline (the mask redrawn each frame: seekable)
     if (sky) { sky.update(t, camera); composer.setFog?.(scene.fog.near, scene.fog.far); }   // after the camera: rain / snow wrap round it
     fxScene?.prepass(renderer, camera);   // the scene's depth for soft smoke / fire (fx-scene.js)
     composer.render();

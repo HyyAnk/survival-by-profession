@@ -21,10 +21,10 @@ const DEPTH = 3;          // m: the model's water depth for a city crossing (the
 const GRADE = 0.045;      // graded viaduct units and the ramps to land
 const RAMP_MAX = 10;      // m: the tallest single ramp (bridge_kit `rise`)
 
-export function createBridgeKit({ kit, heightAt, waterAt, hash = (t) => 7 }) {
+export function createBridgeKit({ kit, heightAt, waterAt, hash = (t) => 7, colliderReach = 3000 }) {
   const { mod, buildModel } = kit, fit = mod.meta.fit || ((p) => p), D0 = mod.meta.defaults || {};
   const place = [], colliders = [], stretches = [], spots = [], walks = [], stats = { pieces: 0, runs: 0, named: 0, kinds: {} };
-  const CELL = 25, grid = new Map();
+  const CELL = 25, grid = new Map(), halves = {};
   const cellKey = (i, j) => `${i},${j}`;
 
   // ---- one piece: build its far LOD once (walks + colliders are the same at every LOD), index its walks in the world
@@ -54,7 +54,8 @@ export function createBridgeKit({ kit, heightAt, waterAt, hash = (t) => 7 }) {
         const k = cellKey(i, j); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(w);
       }
     }
-    for (const c of r.colliders || []) {   // city.js collider: { center [x, z], half [hx, hz], rot (rad), h, y0 }
+    const far = Math.hypot(at[0], at[1]) - (pc.len || p.w) / 2 > colliderReach;   // nobody walks or films kilometres out: no colliders there
+    if (!far) for (const c of r.colliders || []) {   // city.js collider: { center [x, z], half [hx, hz], rot (rad), h, y0 }
       const [cx, cz] = W(c.center[0], c.center[2]);
       colliders.push({ id: `bridge:${tag}:${colliders.length}`, model: "bridge_kit", kind: c.kind || "solid", center: [+cx.toFixed(2), +cz.toFixed(2)], half: [c.size[0] / 2, c.size[2] / 2], rot: ((rot + (c.rotY || 0)) * Math.PI) / 180, h: c.size[1], y0: +(y0 + c.center[1] - c.size[1] / 2).toFixed(2) });
     }
@@ -65,13 +66,14 @@ export function createBridgeKit({ kit, heightAt, waterAt, hash = (t) => 7 }) {
   const inTri = (x, z, A, B, C) => {
     const det = (B[2] - C[2]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[2] - C[2]); if (Math.abs(det) < 1e-9) return null;
     const l1 = ((B[2] - C[2]) * (x - C[0]) + (C[0] - B[0]) * (z - C[2])) / det, l2 = ((C[2] - A[2]) * (x - C[0]) + (A[0] - C[0]) * (z - C[2])) / det, l3 = 1 - l1 - l2;
-    return l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6 ? l1 * A[1] + l2 * B[1] + l3 * C[1] : null;
+    const e = -2e-3;   // forgiving edges (a few cm on a deck quad): a point exactly on the kerb line (v = ±half) or a walk's end still reads the walk
+    return l1 >= e && l2 >= e && l3 >= e ? l1 * A[1] + l2 * B[1] + l3 * C[1] : null;
   };
   function walkAt(x, z, yHint = null) {
     const list = grid.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL))); if (!list) return null;
     let best = null;
     for (const w of list) {
-      if (x < w.box[0] - 1e-6 || x > w.box[2] + 1e-6 || z < w.box[1] - 1e-6 || z > w.box[3] + 1e-6) continue;
+      if (x < w.box[0] - 0.05 || x > w.box[2] + 0.05 || z < w.box[1] - 0.05 || z > w.box[3] + 0.05) continue;
       const P = w.pts, y = inTri(x, z, P[0], P[1], P[2]) ?? inTri(x, z, P[0], P[2], P[3]);
       if (y == null) continue;
       if (best == null || (yHint == null ? y > best : Math.abs(y - yHint) < Math.abs(best - yHint))) best = y;
@@ -167,7 +169,7 @@ export function createBridgeKit({ kit, heightAt, waterAt, hash = (t) => 7 }) {
     }
     const tA = arc[k0], tB = arc[k1];
     stretches.push({ road: r.id, from, to, line: [from, to], t0: +tA.toFixed(2), t1: +tB.toFixed(2), half: main.half, dev: +dev.toFixed(1), surfaceAt: (x, z) => walkAt(x, z) });
-    spots.push({ name: r.name || r.id, kind, at: c, y: main.roadY(0), t: dir, len: Math.round(span) });
+    spots.push({ name: r.name || r.id, kind, at: c, y: main.roadY(0), t: dir, len: Math.round(span), kit: true, half: main.half, deck: main.len });
     run.kit = { lo: from, hi: to, k0, k1, pieces: pieces.length, kind };
     stats.runs++;
     return true;
@@ -219,10 +221,29 @@ export function createBridgeKit({ kit, heightAt, waterAt, hash = (t) => 7 }) {
     const along = (pc) => (pc.at[0] - s0.x) * dir[0] + (pc.at[1] - s0.z) * dir[1] - sMid;
     const decks = put.filter((pc) => pc.len), xLo = Math.min(...decks.map((pc) => along(pc) - pc.len / 2)), xHi = Math.max(...decks.map((pc) => along(pc) + pc.len / 2));
     const yAt = (sv) => { const x = Math.max(xLo, Math.min(xHi, sv - sMid)); for (const pc of decks) { const lx = x - along(pc); if (Math.abs(lx) <= pc.len / 2 + 0.01) { const y = pc.roadY(Math.max(-pc.len / 2, Math.min(pc.len / 2, lx))); if (y != null) return y; } } return null; };
-    stats.named++;
-    spots.push({ name: N.title || nb.name, kind: N.kind, at: P(0), y: yAt(sMid) ?? y0 + N.depth + N.clear, t: dir, len: N.kind === "cable" || N.kind === "suspension" ? N.main : 300 });
+    stats.named++; halves[nb.id] = Math.min(...decks.map((pc) => pc.half));
+    spots.push({ name: N.title || nb.name, kind: N.kind, at: P(0), y: yAt(sMid) ?? y0 + N.depth + N.clear, t: dir, len: N.kind === "cable" || N.kind === "suspension" ? N.main : 300, kit: true, half: halves[nb.id], deck: xHi - xLo });
     return { yAt };
   }
 
-  return { claimRun, placeNamed, walkAt, place, colliders, stretches, spots, stats };
+  // lane markings: the model paints its own where no street stretch lies on the piece (the streets paint theirs on stretches:
+  // painting both would stack two layers 4 mm apart). Call once every stretch is known, before city.js builds the pieces.
+  function finishMarks() {
+    let n = 0;
+    for (const pc of place) {
+      if (!pc.len) { pc.p = { ...pc.p, marks: false }; continue; }
+      const px = -pc.dir[1], pz = pc.dir[0];
+      const covered = stretches.some((st) => {
+        const L = Math.hypot(st.to[0] - st.from[0], st.to[1] - st.from[1]), m = Math.max(1, Math.ceil(L / 4));
+        for (let i = 0; i <= m; i++) {
+          const x = st.from[0] + ((st.to[0] - st.from[0]) * i) / m - pc.at[0], z = st.from[1] + ((st.to[1] - st.from[1]) * i) / m - pc.at[1];
+          if (Math.abs(x * pc.dir[0] + z * pc.dir[1]) <= pc.len / 2 + 2 && Math.abs(x * px + z * pz) <= pc.half + 3) return true;
+        }
+        return false;
+      });
+      pc.p = { ...pc.p, marks: !covered }; if (!covered) n++;
+    }
+    stats.marked = n;
+  }
+  return { claimRun, placeNamed, finishMarks, walkAt, halfOf: (id) => halves[id] ?? 6, place, colliders, stretches, spots, stats };
 }

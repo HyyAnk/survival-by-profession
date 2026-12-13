@@ -73,6 +73,12 @@ Deterministic for `atlas.terrain_seed` (default 7). Changing the formulas change
   `inkMask = "land"` (MASK_LAND). Where no solid sample is near, the composer draws only far land against the sky or
   itself (mountain silhouettes, ridges): no band along the sea horizon, no stepped far coast, nothing under the water.
   A building or bridge against the sea, the land or the sky keeps every outline. Structures stop 0.6 m under the water. The horizon rings take no ink.
+- **Bridge models (2026-12-10, `docs/bridges.md` §12)**: when the City Kit has `bridge_kit`, `city-bridge-kit.js` carries
+  the named atlas bridges (pieces along the atlas line, graded ends + ramps to the land in reach) and every straight-
+  enough city crossing ≤ 400 m (one girder / arch / truss + ramps); `surfaceAt` reads their walks (`surfaceUnder` the
+  land below), each piece is its own tile, their colliders block figures and kit cameras, and the streets draw only road
+  + markings on them. What the kit does not take (dead ends in the water, crossings > 400 m or bent > 30 m, the Bay
+  Expressway side branch onto the Narrows) keeps the deck + `city-bridges.js` below.
 - **Decks**: a road whose centre line runs over water is carried on a 1.3 m slab with 1.05 m parapets, eased back to
   the land at ≤ 6 % (at least 45 m) each side. Its height: a named atlas bridge it runs along (≤ 300 m off, near
   parallel) gives its kind and profile (clearance reached at 4.5 % from each shore); any other crossing stands at
@@ -118,11 +124,29 @@ Layout additions (`city-layout.mjs`): `piers`, `terrain.urban` (= every city's s
 "city": { "layout": "ALD_river", "origin": [0, 0],
           "stage": { "r0": 60, "r1": 160 },          // the levelled action area round the origin (metres)
           "horizon": { "near": 3000, "far": 14000 }, // or null
-          "fog": { "near": 700, "far": 4200 } }      // with terrain, a longer fog shows hills and the sea
+          "fog": { "near": 700, "far": 4200 },       // with terrain, a longer fog shows hills and the sea
+          "look": "flat" }                           // optional: the painted look is the default (owner 2026-12-10)
 ```
+
+- **Look**: every city scene draws the painted look ("Painted look" below) unless `city.look: "flat"`. The director calls
+  `city.paint.update(camera, t, renderer, { everyFrame: true })` in `renderAt`: wind on the timeline time, the tufts' mask
+  redrawn every frame (≈ 1–2 ms), so any frame renders on its own (seekable, any worker). Test scene `episodes/_h3_paint_test`
+  (a copy of `_h3_city_test`; `compare/flat_vs_painted.jpg`).
 
 - The director lifts the city so the stage is at y = 0, puts every collider at its base height, and gives the camera
   kit the land too: a camera is never under the ground and a hill between it and the subject counts as blocking.
+- **Feet on the ground (2026-12-10)**: with a city every actor's feet follow `city.surfaceAt` by default (`ground: "follow"`:
+  the 0.13 m pavement, kerbs and dropped kerbs, slopes, a bridge's walks); `ground: "under"` = the land under a bridge,
+  `ground: false` (actor / scene / world.city) = the old flat floor y = 0. Was off by default: feet sank 0.13 m into every
+  pavement. Stairs only where surfaceAt knows them (bridge walks; any multi-level stair = gap #12).
+- **Scene vehicles on the ground (2026-12-10)**: `scene.vehicles` in a city stand on the plane through the ground under their
+  four wheels (`motion-vehicle.js vehicleGroundSeat`, lifted by the plane's twist): they climb a kerb onto the pavement, lean
+  on a cross-slope, pitch on a ramp / bridge deck; a two-wheeler only pitches. Everything that reads `vehicleFrame` follows
+  (riders, boarding, fx); a blast / flip starts from the ground where it stands. The director gives each spec a hidden
+  `_ground` before tracks compile; `ground: false` on the vehicle / scene / world.city = y = 0. Test `episodes/_h3_kerb_test`
+  (a sedan mounts the pavement at 6.5 s); math check: no wheel sinks more than the body roll already did on flat ground (2.5 cm).
+- **Parked cars** (street_kit `car`, city.js `carSeat`) sit on the plane through the ground under their four wheels, lifted
+  by its twist: half on a kerb the car leans (≤ ~5°) instead of sinking 0.14 m (BEL_downtown: 59 of 2721 sank, 44 floated).
 - Camera gate: `[CITY_STAGE]` (warning) when an actor goes farther from the origin than `stage.r0`.
 - Build: `channel/atlas/ground/` and `channel/atlas/vendor/` are staged next to the kit (`video/atlas/`).
 
@@ -184,11 +208,21 @@ are replaced by `buildStreets()` (called from `city-ground.js`):
 - **Roads cut at the layout's edge**: the street plan's roads run on 1–4 km past the layout box into empty land; the
   streets use them only up to `ROAD_PAD` = 150 m beyond the box (a road that leaves and comes back = two pieces,
   `<id>#k`). The layout file keeps the full lines.
+- **Bridges (bridge_kit)**: city-ground passes `buildStreets({ …, bridges: KB.stretches })` (city-bridge-kit.js:
+  `{ road, from, to, line, half, surfaceAt }`). Over each stretch the street takes away its carriageway, pavement, kerbs,
+  gullies, manholes, crossings and signs (the road's own way along t0..t1 + the deck ribbon `half + 4.5`) and draws only
+  the asphalt (`half` either side of the bridge axis `line`, not the polyline, which may leave the deck; a regular 2 m grid,
+  heights read 0.2 m inside the kerbs and 0.3 m inside the ends, where surfaceAt already falls to the land) and the road
+  class's markings at `surfaceAt + 0.02`. The model draws walks, kerbs, railings, lamps. The baked polygons stay
+  bridge-free (cut at build time). `stats.bridges` counts them. `onDeck(x, z)` (any deckAt, old bridges too): no crossing,
+  stop line or signal on a deck.
 
 Not done: figures stepping up the kerb (needs ground height in the motion engine), street-name blades, bus lanes /
 cycle lanes, road wear by traffic.
 
 ## Viewer "Xem Thế Giới" (2026-12-10 — `pipeline/atlas/world-view.mjs`, `channel/h3/viewer/world.html` + `world-view.js`)
+
+**Always the newest version (owner 2026-12-10):** the list shows one entry per area under "Bản mới nhất" — the highest stage of it (`<area>_w5` from the block generator over the stand-in `<area>`), with its stage and the time it was made; older versions sit under "Bản cũ" (`exact=1`). `layout=<area>` opens its newest version. The page polls `/api/stamp` every 3 s and reloads on the same camera when its layout is rewritten, a newer stage appears or a City Kit model / `wanted.json` / `palette.json` changes (a change is taken once it is still for one poll; while a note is typed it waits behind a button).
 
 The owner's review tool: `Mo The Gioi.bat` (or `node pipeline/atlas/world-view.mjs --open`) → http://127.0.0.1:4324/.
 - Any layout in `channel/atlas/build/layout/` (picker; a switch reloads the page, ≈ 9–15 s per city).
@@ -205,15 +239,67 @@ The owner's review tool: `Mo The Gioi.bat` (or `node pipeline/atlas/world-view.m
   its note, place, mesh, view image path and link; fix, then set `status: "fixed"` + `fix_note` (edit the JSON, or POST
   `/api/pins/<layout>` `{ action: "update", id, status, fix_note }` while the server runs).
 
+## Painted look (owner APPROVED 2026-12-10 — `channel/h3/engine/city-paint.js`)
+
+Owner 2026-12-10: pavements read too flat, grass and soil need texture; reference = two anime painted landscapes (bright
+yellow-green meadows with brush-stroke grass, soft colour patches, painted trees). Turned on by `createCity({ look: "painted" })`
+(createCity's own default stays `"flat"` for other callers); H3 episodes (director.js, owner 2026-12-10: "bật cho tập H3")
+and the viewer use it by default — `world.city.look: "flat"` / viewer `&look=flat` (or the checkbox "Kiểu tranh vẽ") = the old look.
+- **How**: the same merged meshes; the painted slots get a `MeshToonMaterial` with an `onBeforeCompile` hook (after
+  `map_fragment`, so sky.js wet / snow still runs after it and the toon light bands + ink pass stay). Kit slots are keyed
+  `<hex>~p:<kind>` in `buildLevel` (kinds: `grass`, `soil`, `pave` = sidewalk / concrete / stone, `leaf` / `leafdk` = every
+  `leaf_*` / `blossom*`); the ground's flat fills (lot grass / soil / concrete / sidewalk colours) take the same kinds on world
+  axes (`…:w`) through a wrapped `toon` (city-ground.js unchanged).
+- **Grass**: world-space colour patches (fbm ≈ 45 m + 9 m, deep green ↔ yellow-green from the slot colour's HSL), brush
+  strokes = noise stretched along two fixed directions blended by a slow mask (a direction that turns with position swirls
+  far from the origin), sunlit flecks close up, lighter and softer toward the horizon (110–950 m). Kerb sides a little darker.
+- **Soil** (beds, allotments): clods (cellular) + furrows every 0.34 m along the model's long axis (`paintLoc` = model
+  axes, one grid for placements that share a rotation).
+- **Paving**: kit paving / plaza slabs 0.75 × 0.5 m running bond on the model's axes; paved lots and aprons a 3 m concrete
+  grid on world axes; per-slab tone, stone grain, faint stains; joints are anti-aliased and fade when a pixel covers > 4 cm.
+  Street pavements (`city-streets.js` PAVE): the drawn texture stays, the shader deepens its joints and slab tones on the
+  same 0.9 × 0.6 m grid along the street (`decoratePave`, one line in city-streets.js).
+- **Tree crowns** (owner's tree reference 2026-12-10: leaf sprays, yellow-green tops, violet-blue undersides, no outline):
+  at LOD 0 / 1 every roughly round leaf part (`leaf_*` / `blossom*`, axis ratio ≤ 2.6, ≤ 6 m; hedges stay) becomes a
+  smaller dark core (70 %, none for small surface tufts) + leaf CARDS on its surface: quads cut out by a canvas atlas of 4
+  leaf sprays (`alphaTest`, its grey = shade, a shadow pass with the same cut-out), ≈ 2.1 cards / m² near (≤ 90 per ball),
+  none buried in another ball. Every card carries the radial normal of the whole crown (an ellipsoid round all its leaf
+  parts), so ONE smooth ramp runs over the tree: violet-blue under → leaf green → yellow-green top (blossom never white),
+  plus the toon light bands. Crowns take no ink: they are ink masks of a new kind `inkMask: "veil"` (renderer.js: drawn
+  after sea / land, its pixels and their neighbours get no line, and it hides what lies behind it from the ink). LOD 2
+  keeps the balls with a painted top-light / rim / cluster shader; their vertices (LOD 0 / 1 balls that stay) are pushed
+  by a smooth 3-D noise for a broken edge.
+- **Grass tufts** (close walking shots): ≈ 23 k instanced clumps of 7 single-triangle blades on a world-locked 0.34 m grid
+  around the camera, 26 m radius (fade from 14 m), hidden when the camera is > 22 m above the ground (fly views pay
+  nothing). Where blades stand comes from a top-down float mask (112 m, 512²: R = grass on top, G = its height) rendered
+  with swapped materials (leaves hidden, so grass under crowns counts) when the camera moves 30 m or every 4 s; a clump
+  needs grass at its point and 22 cm around (no blades over a path edge). Wind = two sines along x/z, tips only. Blade
+  colour = the lawn colour at its root (`pGrass`), lighter tips; both faces lit as the lawn; no shadow cast, no ink.
+- **Check**: `node pipeline/atlas/world-shot.mjs --port <viewer port> --layout BEL_oldharbor_w5 --shots <shots.json> --out <dir>
+  [--q look=flat] --tag <t>` → `<t>_<name>.png` (the 3-D view only) + `<t>_timing.json` (GPU frame time: renderFrame
+  closed by `gl.finish`, 40 warm-up frames, median of 120, the steadier of two passes).
+- **Cost** (2026-12-10, BEL_oldharbor_w5, headless Chrome on this PC's GPU, 1310 × 737, ms per frame, median of 120, two
+  rounds each, before → after): park wide 25.1–27.4 → 30.8–35.9 · street 12.5–15.1 → 14.9–15.8 · allotments 14.4–15.8 →
+  13.7–22.2 · walk on the lawn 28.6–30.0 → 22.4–40.9 · trees close 7.6–8.3 → 6.6–9.3. Run-to-run noise is ± 8 ms, so the
+  real cost is ≈ +3…+10 ms on wide views (≈ +15–35 %), small close up. Load: ≈ 60 k leaf cards in a close view, ≈ 160 k
+  in a wide one; 23.4 k tuft clumps; the tuft mask render 1–2 ms every 4 s / 30 m. Fly views above 22 m draw no tufts.
+  The flat look itself is already below 60 fps (≈ 25–30 ms) in the wide park view here, so "60 fps in fly mode" is not
+  shown by these numbers; check it on the owner's screen (the viewer's HUD shows khung/s).
+- Not done: the base lattice's far grass (vertex colours) and the horizon rings stay flat; tufts take no ink and no depth in the
+  ink pass (a lawn edge behind blades keeps its line); box hedges (`leaf_dark`) get the lumpy push too.
+
 ## Not done yet (next W6 passes)
 
 - Figures walking on slopes (motion engine ground height, foot IK on uneven ground) — then the stage need not be level.
 - Streets: figures stepping up the kerb — see "Streets (W6 pass 3)".
 - Street plan v2: some roads run through lots (the lot cutter only knows the block faces); city.js leaves out what
   stands on them — the next atlas version should cut lots by every road.
-- Bridges: rail on bridges and on the ground, tunnels and their portals, the dam; bridges are not camera blockers yet
-  (a kit camera can stand inside a tower); a named bridge cut by the layout edge can be offset sideways from the city
-  road that carries it (the street plan's road and the atlas line differ by up to ~200 m).
+- Bridges: rail on bridges and on the ground, tunnels and their portals, the dam. The kit bridges block cameras and
+  figures and carry `ground: "follow"`; still open: chains of graded units for crossings > 400 m / curved roads, a
+  side branch joining a kit deck (Bay Expressway → Narrows: old viaduct, the kit railing crosses its end), roads that
+  stop in the water (old deck), vehicles on decks (not grounded), far stays alias into dotted lines. A named bridge cut
+  by the layout edge can be offset sideways from the city road that carries it (the street plan's road and the atlas
+  line differ by up to ~200 m).
 - Street plan v2 issues seen from the ground (frozen plan: not fixed here): Ironvale's Ellingridge Avenue runs 9.4 km
   inside the Greywater River (and ~80 more wet road pieces there) — it becomes a long girder deck; a few Kestrel lots
   lie past the shore (not drawn).
