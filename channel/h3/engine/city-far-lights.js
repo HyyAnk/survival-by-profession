@@ -1,7 +1,7 @@
 // city-far-lights.js — the far city's STREETS (owner 2026-12-11, after "GTA làm thế nào"): what stands on the far roads.
 //   night (GTA's distant-lights trick: each light one dot): street lamps along every far road + car lights running on
 //     them (white heads coming toward the camera, red tails going away) + the pool of light each lamp throws on the ground.
-//     sky.js sets the strength (setNight, the lit windows' curve); off under a blackout / without a sky (city.js: farGlow).
+//     sky.js sets the strength through city.setNight, using the lit windows' curve (city.js: farGlow).
 //   near (level-0 tiles, day and night — a low pass over far blocks): the lamp posts and cars parked along the kerbs.
 //
 //   const S = createFarStreets({ roads, groundAt, waterAt, lights, traffic, tile });  group.add(S.group);
@@ -99,32 +99,7 @@ export function createFarStreets({ roads, groundAt, waterAt = null, lights = tru
 
   // ---------- night: the lamp heads (dots) ----------
   const U = { uNight: { value: 0 }, uPx: { value: 500 } };
-  const lp = new Float32Array(nL * 3), lc = new Float32Array(nL * 3), ls = new Float32Array(nL);
-  for (let i = 0; i < nL; i++) {
-    const o = i * 8, yaw = lamp[o + 3];
-    lp[i * 3] = lamp[o] + Math.sin(yaw) * ARM; lp[i * 3 + 1] = lamp[o + 1] + 7.4; lp[i * 3 + 2] = lamp[o + 2] + Math.cos(yaw) * ARM;
-    lc.set([lamp[o + 4], lamp[o + 5], lamp[o + 6]], i * 3); ls[i] = lamp[o + 7];
-  }
-  const lampGeo = new THREE.BufferGeometry();
-  lampGeo.setAttribute("position", new THREE.BufferAttribute(lp, 3));
-  lampGeo.setAttribute("color", new THREE.BufferAttribute(lc, 3));
-  lampGeo.setAttribute("size", new THREE.BufferAttribute(ls, 1));
-  const lamps = new THREE.Points(lampGeo, dotMaterial(U, false));
-  lamps.name = "far:lamps"; lamps.frustumCulled = false;
-  group.add(lamps);
-
-  // ---------- night: the pool of light under each lamp (a flat soft disc on the ground; faded out past ~6 km) ----------
-  const pool = new THREE.InstancedBufferGeometry();
-  pool.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3));
-  pool.setIndex([0, 2, 1, 0, 3, 2]);
-  const pp = new Float32Array(nL * 4);
-  for (let i = 0; i < nL; i++) { pp[i * 4] = lp[i * 3]; pp[i * 4 + 1] = lamp[i * 8 + 1] + 0.3; pp[i * 4 + 2] = lp[i * 3 + 2]; pp[i * 4 + 3] = lamp[i * 8 + 7] > 3 ? 11 : 8.5; }
-  pool.setAttribute("ip", new THREE.InstancedBufferAttribute(pp, 4));
-  pool.setAttribute("ic", new THREE.InstancedBufferAttribute(lc, 3));
-  pool.instanceCount = nL;
-  const pools = new THREE.Mesh(pool, poolMaterial(U));
-  pools.name = "far:pools"; pools.frustumCulled = false; pools.renderOrder = -1;
-  group.add(pools);
+  const { lamps } = addLampSprites(group, U, lamp, { prefix: "far", arm: ARM, height: 7.4 });
 
   // ---------- night: the cars, each one a dot on a road, in a lane, at its own speed, place = f(t) ----------
   const cars = [];
@@ -147,12 +122,7 @@ export function createFarStreets({ roads, groundAt, waterAt = null, lights = tru
   carDots.name = "far:cars"; carDots.frustumCulled = false; carDots.visible = nC > 0;
   group.add(carDots);
 
-  // the drawn size of 1 m at 1 m from the camera, in pixels (whatever target the frame goes to)
-  const px = (renderer, scene, camera) => {
-    const rt = renderer.getRenderTarget(), h = rt ? rt.height : renderer.getDrawingBufferSize(tmpV2).y;
-    U.uPx.value = h * 0.5 * camera.projectionMatrix.elements[5];
-  };
-  lamps.onBeforeRender = carDots.onBeforeRender = px;
+  carDots.onBeforeRender = lamps.onBeforeRender;
 
   let lastT = null, wantT = 0;
   const setTime = (t) => { wantT = t; };
@@ -175,6 +145,50 @@ export function createFarStreets({ roads, groundAt, waterAt = null, lights = tru
   // sky.js calls setNight every frame after city.setTime: the cars are placed then, and only at night (≈ 3–4 ms for 66 k cars)
   function setNight(k) { U.uNight.value = k; group.visible = k > 0.01; if (group.visible) place(); }
   return { group, furniture, setTime, setNight, stats, carColours: CAR_COLS };
+}
+
+// A point and a soft ground disc per post, in two draws. Both cities use the same packed
+// lamp records [x, groundY, z, yaw, r, g, b, size]. Layout posts keep their real heads up close.
+export function addLampSprites(group, U, lamp, { prefix, arm, height, fadeNear = false }) {
+  const nL = lamp.length / 8;
+  const lp = new Float32Array(nL * 3), lc = new Float32Array(nL * 3), ls = new Float32Array(nL);
+  for (let i = 0; i < nL; i++) {
+    const o = i * 8, yaw = lamp[o + 3];
+    lp[i * 3] = lamp[o] + Math.sin(yaw) * arm; lp[i * 3 + 1] = lamp[o + 1] + height; lp[i * 3 + 2] = lamp[o + 2] + Math.cos(yaw) * arm;
+    lc.set([lamp[o + 4], lamp[o + 5], lamp[o + 6]], i * 3); ls[i] = lamp[o + 7];
+  }
+  const lampGeo = new THREE.BufferGeometry();
+  lampGeo.setAttribute("position", new THREE.BufferAttribute(lp, 3));
+  lampGeo.setAttribute("color", new THREE.BufferAttribute(lc, 3));
+  lampGeo.setAttribute("size", new THREE.BufferAttribute(ls, 1));
+  const lamps = new THREE.Points(lampGeo, dotMaterial(U, false));
+  lamps.name = prefix + ":lamps"; lamps.frustumCulled = false;
+  group.add(lamps);
+
+  // ---------- night: the pool of light under each lamp (a flat soft disc on the ground; faded out past ~6 km) ----------
+  const pool = new THREE.InstancedBufferGeometry();
+  pool.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3));
+  pool.setIndex([0, 2, 1, 0, 3, 2]);
+  const pp = new Float32Array(nL * 4);
+  for (let i = 0; i < nL; i++) { pp[i * 4] = lp[i * 3]; pp[i * 4 + 1] = lamp[i * 8 + 1] + 0.3; pp[i * 4 + 2] = lp[i * 3 + 2]; pp[i * 4 + 3] = lamp[i * 8 + 7] > 3 ? 11 : 8.5; }
+  pool.setAttribute("ip", new THREE.InstancedBufferAttribute(pp, 4));
+  pool.setAttribute("ic", new THREE.InstancedBufferAttribute(lc, 3));
+  pool.instanceCount = nL;
+  const pools = new THREE.Mesh(pool, poolMaterial(U));
+  pools.name = prefix + ":pools"; pools.frustumCulled = false; pools.renderOrder = -1;
+  group.add(pools);
+
+  if (fadeNear) {
+    lamps.material.defines.FADE_NEAR = 1;
+    pools.material.defines.FADE_NEAR = 1;
+  }
+  // the drawn size of 1 m at 1 m from the camera, in pixels (whatever target the frame goes to)
+  const px = (renderer, scene, camera) => {
+    const rt = renderer.getRenderTarget(), h = rt ? rt.height : renderer.getDrawingBufferSize(tmpV2).y;
+    U.uPx.value = h * 0.5 * camera.projectionMatrix.elements[5];
+  };
+  lamps.onBeforeRender = px;
+  return { lamps, pools };
 }
 
 const tmpV2 = new THREE.Vector2();
@@ -225,6 +239,9 @@ function dotMaterial(U, car) {
         vCol = color; vA = 1.0;`}
         float s = size * uPx / max(-mvPosition.z, 1.0);
         vA *= clamp(s / 1.5, 0.0, 1.0);
+        #ifdef FADE_NEAR
+          vA *= smoothstep(140.0, 340.0, length(mvPosition.xyz));
+        #endif
         gl_PointSize = clamp(s, 1.5, 10.0); vS = gl_PointSize;
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -263,10 +280,13 @@ function poolMaterial(U) {
       void main() {
         vec4 wp = modelMatrix * vec4(ip.xyz + position * ip.w, 1.0);
         float dist = length(cameraPosition - wp.xyz);
-        vFade = smoothstep(9000.0, 3500.0, dist);
+        vFade = 1.0 - smoothstep(3500.0, 9000.0, dist);
+        #ifdef FADE_NEAR
+          vFade *= smoothstep(140.0, 340.0, dist);
+        #endif
         vUv = position.xz; vCol = ic;
         vec4 mvPosition = viewMatrix * wp;
-        gl_Position = vFade > 0.0 ? projectionMatrix * mvPosition : vec4(2.0, 2.0, 2.0, 1.0);
+        gl_Position = dist < 9000.0 ? projectionMatrix * mvPosition : vec4(2.0, 2.0, 2.0, 1.0);
         #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */ `

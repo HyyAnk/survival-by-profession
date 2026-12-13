@@ -77,7 +77,7 @@ const farFile = !layout.terrain || q.get("far") === "0" ? null : await (async ()
 if (farMiss) { const w = document.createElement("div"); w.className = "hint"; w.style.cssText = "color:#ff8a7a;font-weight:600";
   w.textContent = "Thiếu phố xa — bay cao sẽ chỉ thấy một góc. Thường là cửa sổ đen \"Xem Thế Giới\" đang chạy bản cũ: đóng nó rồi bấm đúp lại Mo The Gioi.bat. Nếu vẫn thiếu: chạy node pipeline/atlas/far-city-build.mjs.";
   $("ver").after(w); }
-const city = createCity({ layout, kit, toonGrad, noInk, look: state.look, farCity: farFile, farGlow: true, terrainShade: !!layout.terrain && q.get("tshade") !== "0", terrainFile: shadeFile && shadeFile !== true ? shadeFile : null, landTrees: q.get("ltrees") !== "0", landRocks: q.get("lrocks") !== "0", waterReflect: q.get("wrefl") !== "0" });   // terrain shade (owner approved 2026-12-10, terrain-shade.js): land shadows at any hour + rock on steep faces; tshade=0 = off   // painted ground + trees (approved 2026-12-10, docs/world-ground.md "Painted look")
+const city = createCity({ layout, kit, toonGrad, noInk, look: state.look, farCity: farFile, massGlow: true, terrainShade: !!layout.terrain && q.get("tshade") !== "0", terrainFile: shadeFile && shadeFile !== true ? shadeFile : null, landTrees: q.get("ltrees") !== "0", landRocks: q.get("lrocks") !== "0", waterReflect: q.get("wrefl") !== "0" });   // terrain shade (owner approved 2026-12-10, terrain-shade.js): land shadows at any hour + rock on steep faces; tshade=0 = off   // painted ground + trees (approved 2026-12-10, docs/world-ground.md "Painted look")
 scene.add(city.group);
 city.prepare();
 const loadMs = Math.round(performance.now() - t0);
@@ -260,6 +260,7 @@ const matKey = new Map();   // material -> the city's material key ("~mass" = a 
 function layerKey(o) {   // a readable group: tiles (merged by material) split into real models / massing, the ground by part
   const chain = []; for (let p = o; p && p !== city.group; p = p.parent) chain.unshift(p.name || "");
   if (chain[0] === "city:far") return "thành phố xa";
+  if (chain[0] === "city:layout:lights") return "nhà, cây, xe, đồ vật";
   if (/^tile:/.test(chain[0])) { const m = Array.isArray(o.material) ? o.material[0] : o.material; return String(matKey.get(m) || "").includes("~mass") ? "nhà: khối giản lược" : "nhà, cây, xe, đồ vật"; }
   const leaf = chain[chain.length - 1] || o.type, all = chain.join(" ");
   if (/bridge/i.test(all)) return "cầu";
