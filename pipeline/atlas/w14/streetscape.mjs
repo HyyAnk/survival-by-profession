@@ -38,8 +38,11 @@ function avenue(p, q, s, side, offset) {
   if (main && side < 0) {
     if (piece === 'newsstand' || seed === 40176) next = 'bench';
     if (seed === 38197) next = 'bus_stop';
-    if (seed === 55422) next = 'lamp';
-    if (seed === 94986) s = -21;
+    if (seed === 55422) {
+      next = 'lamp';
+      s = -31.2;
+    }
+    if (seed === 94986) s = -26.5;
     if (seed === 69914) s = 24;
   }
   if (main && side > 0) {

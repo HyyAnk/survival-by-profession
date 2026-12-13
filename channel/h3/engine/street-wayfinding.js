@@ -29,7 +29,9 @@ function plate(group, at, yaw, width, height, label, bg, transit = false) {
       : typeof document !== 'undefined'
         ? document.createElement('canvas')
         : null;
-  if (!canvas) return box(group, at, yaw, [width, height, 0.08], new THREE.MeshToonMaterial({ color: bg }));
+  // Both lettered faces must stand proud of the 14 cm signal mast.
+  const size = [width, height, 0.17];
+  if (!canvas) return box(group, at, yaw, size, new THREE.MeshToonMaterial({ color: bg }));
   canvas.width = 768;
   canvas.height = Math.round((768 * height) / width);
   const g = canvas.getContext('2d'),
@@ -63,7 +65,7 @@ function plate(group, at, yaw, width, height, label, bg, transit = false) {
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
   const face = new THREE.MeshBasicMaterial({ map });
-  box(group, at, yaw, [width, height, 0.08], face);
+  box(group, at, yaw, size, face);
 }
 
 export function junctionPlates(group, at, y, main, cross) {
@@ -82,7 +84,7 @@ export function pickupSign(group, pl, y) {
     z - dx * Math.sin(angle) + dz * Math.cos(angle),
   ];
   if (pl.pickup === 'taxi') {
-    box(group, at(pl.taxiPost, 1.36), angle, [0.12, 2.72, 0.12], new THREE.MeshToonMaterial({ color: steel }));
+    box(group, at(pl.taxiPost, 1.18), angle, [0.12, 2.36, 0.12], new THREE.MeshToonMaterial({ color: steel }));
     plate(group, at(pl.taxiPost, 2.57), angle, 1.22, 0.44, 'TAXI', gold);
   } else {
     box(group, at(0, 2.49), angle, [3.86, 0.16, 1.74], new THREE.MeshToonMaterial({ color: teal }));

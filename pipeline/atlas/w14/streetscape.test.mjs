@@ -95,6 +95,14 @@ integration('H3 follows both zebras, Linden and the side street with stable entr
   const doors = () => city.anchors.filter((a) => a.name === 'entrance' && layout.place[a.placeIdx]?.frontage);
   const before = structuredClone(doors());
   assert.equal(before.length, 43);
+  const clinic = before.find((a) => a.sign === 'NORTHSIDE MEDICAL');
+  const west = walkRoute(layout).spec.segs[3].to;
+  for (let k = 0; k <= 1; k += 0.01) {
+    const x = west[0] + k * (clinic.pos[0] - west[0]);
+    const z = west[1] + k * (clinic.pos[2] - west[1]);
+    const hit = city.blocked(x, z, 0.3);
+    assert.ok(!hit || hit.h < 1.5, 'clinic sight line blocked by ' + hit?.model);
+  }
   const first = before.find((a) => a.sign === 'GREYWATER BANK');
   const camera = new PerspectiveCamera(55, 16 / 9, 0.3, 2000);
   const tile = [...city.tiles.values()].find((t) => t.items.some((p) => p.idx === first.placeIdx));
