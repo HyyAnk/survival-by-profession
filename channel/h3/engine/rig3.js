@@ -344,7 +344,9 @@ function makeFace(skull, headR, faceMat) {
     this.matrixWorld.multiplyMatrices(skull.matrixWorld, this.matrix);
   };
   skull.add(face);
-  return faceMat;
+  // Accessories on the same spherical patch must follow the camera correction
+  // even when drawn before the transparent features.
+  return face.onBeforeRender;
 }
 
 // ---------------------------------------------------------------------------
@@ -1629,7 +1631,7 @@ export function createFigure3(cfg, shared) {
         emissiveIntensity: 2.8,
       })
     : null;
-  makeFace(skull, R, faceMat);
+  const alignFace = makeFace(skull, R, faceMat);
   if (beardHex && V.sdf) {
     // short jaw beard (cast `beard: "#hex"`; side characters only — the protagonist never has one): a shell round
     // the jaw from ear to ear, under the mouth
@@ -1790,11 +1792,14 @@ export function createFigure3(cfg, shared) {
   });
 
   return {
-    root, shadow, pelvis, lowerSpine, upperChest, torso: upperChest, chestAnchor, neck, head, faceMat, isZombie,
+    root, shadow, pelvis, lowerSpine, upperChest, torso: upperChest, chestAnchor, neck, head, faceMat, alignFace, isZombie,
     shoulderL, elbowL, handL, shoulderR, elbowR, handR,
     hipL, kneeL, ankleL, hipR, kneeR, ankleR,
     shieldGroup, pistolGroup, pistolSlide, holsterAnchor, muzzleNode,
     mountMeta: {
+      // Rig D sleeve thickness mirrors the long cuffs in skinmesh.js.
+      wristRadius: V.arm[2] + (cfg.hoodie && !isZombie ? 0.008
+        : cfg.jacket || cfg.coat || cfg.suit || cfg.robe || cfg.sleeves === "long" ? 0.02 : 0),
       hasBackpack: !!cfg.backpack,
       packKind: cfg.pack || (cfg.backpack ? "backpack" : null),
       coat: !!(cfg.coat || cfg.robe),

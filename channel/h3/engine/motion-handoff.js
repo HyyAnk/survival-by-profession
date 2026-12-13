@@ -17,6 +17,9 @@ import {
   isAutoTwoHandItem,
 } from "./items.js";
 import { createItemKeys, resolveClipTagTime } from "./item-keys.js";
+import { trackEvents } from "./motion-track.js";
+import { addRestraintState, isWorn, legacyWristTransfer, restraintErrors, restraintTime, wornState } from "./restraint-state.js";
+import { createRestraintFit } from "./restraint-fit.js";
 
 const FIST = { R: [0.012, -0.071, 0], L: [-0.012, -0.071, 0] };
 const HERO_LAYER = 7;
@@ -321,6 +324,7 @@ function initialStateFromAt(at, fallbackActor) {
   if (at.mount) {
     return { t: 0, mode: "stow", actor: at.actor || fallbackActor, mount: at.mount, grip: at.grip, offset: at.offset, rot: at.rot, yaw: at.yaw, deg: at.deg };
   }
+  if (at.wrists || at.restraint) return wornState(at, 0);
   if (at.actor) {
     return {
       t: 0, mode: "hand", actor: at.actor, hand: at.hand || "R",
@@ -377,6 +381,7 @@ function resolveWave7StatePose(entry, st, ctx) {
   if (!fig || !fig.root?.visible) return null;
   fig.root.updateMatrixWorld(true);
 
+  if (isWorn(st)) return entry.fit.pose(fig, st);
   if (mode === "stow" || mode === "holster") {
     const def = resolveBodyMount(fig, item, st.mount || "holster", { forceBack: !!st.forceBack });
     const useHolsterNode = def.bone === "holster" && fig.holsterAnchor && fig.holsterAnchor.visible && !fig._itemManagedPistol;
@@ -476,6 +481,9 @@ export function createWave7Items({
     };
   }
 
+  const errors = restraintErrors(sceneSpec);
+  if (errors.length) throw new Error("[RESTRAINT] " + errors.join(", "));
+
   // Index world.prefabs specs for slot metadata
   const placeSpecsById = new Map();
   for (const pf of world?.prefabs || []) {
@@ -553,6 +561,7 @@ export function createWave7Items({
     let grabCursor = -1e-6;
     let releaseCursor = -1e-6;
     let anyCursor = -1e-6;
+    let markers;
 
     for (let idx = 0; idx < list.length; idx++) {
       const ev = list[idx];
@@ -562,6 +571,9 @@ export function createWave7Items({
       let t;
       if (ev.t != null && ev.t !== "clip") {
         t = Number(ev.t);
+      } else if (act === "bind" || act === "unbind") {
+        markers ??= track ? trackEvents(track) : [];
+        t = restraintTime(ev, markers, releaseCursor);
       } else {
         const cursor = isGrabKind ? grabCursor : releaseCursor;
         t = resolveEventTime(ev, track, isGrabKind ? "grab" : "release", Math.max(cursor, anyCursor));
@@ -570,7 +582,13 @@ export function createWave7Items({
       else releaseCursor = t + 1e-4;
       anyCursor = t;
 
-      rawEvents.push({ ...ev, actor: actorId, t, _order: rawEvents.length });
+      const legacy = legacyWristTransfer(ev, itemsById.get(ev.item)?.spec, actorSpecs, actorId, t);
+      if (legacy) {
+        markers ??= track ? trackEvents(track) : [];
+        const cinch = markers.findLast(e => e.name === "zip_cinch" && e.t <= t && e.t >= t - 0.6);
+        if (cinch) t = cinch.t;
+      }
+      rawEvents.push({ ...ev, act: legacy ? "bind" : act, actor: actorId, t, _order: rawEvents.length });
     }
   }
 
@@ -599,7 +617,9 @@ export function createWave7Items({
     const act = ev.act;
     const hand = ev.hand || "R";
 
-    if (act === "take" || act === "draw") {
+    if (act === "bind" || act === "unbind") {
+      addRestraintState(entry, ev);
+    } else if (act === "take" || act === "draw") {
       entry.states.push({
         t: ev.t,
         mode: "hand",
@@ -717,6 +737,7 @@ export function createWave7Items({
 
   for (const entry of entries) {
     entry.states.sort((a, b) => a.t - b.t || a._i - b._i);
+    if (entry.states.some(isWorn)) entry.fit = createRestraintFit(entry);
   }
 
   // 4. Pre-build bag fill-level variants so bag `fill` rises cleanly and seek-safely
@@ -816,6 +837,7 @@ export function createWave7Items({
       const { spec, item, wrapper } = entry;
       const inWindow = (spec.showAt == null || t >= spec.showAt) && (spec.hideAt == null || t < spec.hideAt);
       const st = inWindow ? stateAtTime(entry, t) : null;
+      entry.fit?.select(isWorn(st) ? st.site : null);
       if (!st || st.mode === "hidden" || st.mode === "in_bag") {
         wrapper.visible = false;
         wrapper.position.set(0, 0, 0);
@@ -851,10 +873,12 @@ export function createWave7Items({
   function markOccupiedHands(occupiedHands) {
     if (!occupiedHands) return;
     for (const entry of entries) {
-      if (!entry.wrapper.visible || entry.active?.mode !== "hand" || !entry.active.actor) continue;
-      const id = entry.active.actor;
+      const active = entry.active;
+      if (!entry.wrapper.visible || !active?.actor || !["hand", "wrists"].includes(active.mode)) continue;
+      const id = active.actor;
       if (!occupiedHands.has(id)) occupiedHands.set(id, new Set());
-      occupiedHands.get(id).add(entry.active.hand || "R");
+      occupiedHands.get(id).add(active.hand || "R");
+      if (active.mode === "wrists" && !active.state.rail) occupiedHands.get(id).add("L");
     }
   }
 

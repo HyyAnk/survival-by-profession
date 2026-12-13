@@ -17,10 +17,8 @@
       #stats { position: absolute; left: 10px; bottom: 8px; color: rgba(230, 227, 218, 0.6); font: 12px Consolas, monospace; pointer-events: none; }
       #panel { width: 340px; flex: none; overflow-y: auto; background: #1b1f24; border-left: 1px solid #2a2f36; padding: 14px 14px 30px; }
       h1 { font-size: 16px; margin-bottom: 2px; }
-      .sub { color: #8f948f; font-size: 12px; margin-bottom: 12px; }
       h2 { font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa0a6; margin: 16px 0 8px; padding-top: 12px; border-top: 1px solid #2a2f36; }
       label.row { display: grid; grid-template-columns: 112px 1fr 44px; align-items: center; gap: 8px; margin: 5px 0; }
-      label.row.wide { grid-template-columns: 112px 1fr; }
       label.check { display: flex; align-items: center; gap: 8px; margin: 6px 0; cursor: pointer; }
       select, button { width: 100%; background: #262b32; color: #e6e3da; border: 1px solid #39404a; border-radius: 4px; padding: 6px 8px; font: inherit; }
       button { cursor: pointer; }
@@ -39,6 +37,24 @@
       #transport .time { font: 12.5px Consolas, monospace; color: #c9c6bd; min-width: 150px; text-align: right; }
       #mstats { position: absolute; right: 10px; top: 8px; padding: 4px 8px; border-radius: 4px; background: rgba(12, 16, 20, 0.62); color: rgba(236, 233, 224, 0.95); font: 12px/1.5 Consolas, monospace; text-align: right; pointer-events: none; white-space: pre; }
       #mstats:empty { display: none; }
+      footer { color: #9da6ae; font-size: 11px; text-align: center; }
+      footer .mobile { display: none; }
+      #panel select, #panel input { min-width: 0; }
+      #panel label.wide { grid-template-columns: minmax(0, 1fr); gap: 3px; margin-block: 9px; }
+      @media (max-width: 720px) {
+        #app { flex-direction: column; height: 100dvh; }
+        #stage { flex: none; gap: 5px; padding: 8px; }
+        #frame { max-height: 40dvh; }
+        #panel { flex: 1; width: 100%; min-height: 0; border: none; }
+        #transport { flex-wrap: wrap; gap: 6px; }
+        #transport input[type="range"] { min-width: 80px; }
+        #transport .time { min-width: 0; }
+        #hint, footer .desktop { display: none; }
+        footer .mobile { display: inline; }
+        #mstats, #stats { font-size: 10px; }
+        #mstats { top: 2px; padding: 2px 4px; line-height: 1.1; }
+        select, button { min-height: 38px; }
+      }
     </style>
   </head>
   <body>
@@ -52,6 +68,7 @@
         </div>
         <div id="transport"></div>
         <div id="hint">Kéo chuột trái: xoay · kéo chuột phải: dời khung hình · lăn chuột: phóng to, thu nhỏ</div>
+        <footer><span class="desktop">Develop - Design - Deliver by HyyAnk | Dư Ngọc Minh Hoàng</span><span class="mobile">HyyAnk | Dư Ngọc Minh Hoàng</span></footer>
       </div>
       <aside id="panel"></aside>
     </div>

@@ -144,6 +144,11 @@ export const VERBS = [
   { re: /\b(stacks?|piles?|heaves?|lifts?)\b.*\b(chair|crate|box|table|desk|barricade|pile)\b/i, survival: "stack_lift" },
   { re: /\b(tests?|shoves?|push(?:es)?|checks?)\b.*\b(barricade|boards?|planks?|bracing)\b/i, survival: "test_barricade" },
   { re: /\b(peeks?|peers?|squints?|looks?)\s+(?:out\s+)?(?:through|between)\s+(?:the\s+)?(gap|slit|crack|boards?|planks?)\b/i, survival: "peek_gap" },
+  // Wrist-specific actions take precedence over generic knot and bandage gestures.
+  { re: /\b(?:un(?:hand)?cuffs?|unties?|cuts?\s+(?:loose|free)|frees?|(?:slices?|cuts?)\s+(?:the\s+)?(?:zip[- ]?ties?|rope|ties))\b/i, survival: "untie" },
+  { re: /\b((?:hand)?cuff(?:s|ed)?|chains?|locks?|tethers?)\b.*\b(rail|pipe|bar|bed|radiator|fence|handle)\b/i, survival: "cuff_to_rail" },
+  { re: /\b(?:is|are|stands?|stays?|waits?)\s+(?:already\s+)?(?:hand)?cuffed\b/i, survival: "bound_stand" },
+  { re: /\b(?:handcuffs?|cuffs?)\s+(?:him|her|them|you|the|his|[a-z]+['’]s)\b|\b(?:ties?|binds?)\b.*\b(?:wrists|hands)\b/i, survival: "zip_tie_wrists" },
   // Row 53: chains & ties
   { re: /\b(wraps?|threads?|loops?|chains?|locks?|padlocks?)\b.*\b(chain|padlock)\b|\b(chains?)\s+(?:the\s+)?(?:door|doors|handles?|gate)\b/i, survival: "chain_handles" },
   { re: /\b(ties?|knots?|lash(?:es)?|binds?|loops?)\b.*\b(rope|cord|line|knot)\b/i, survival: "tie_rope" },
@@ -185,8 +190,8 @@ export const VERBS = [
   // Row 58: restraint + get-ups
   { re: /\b(zip[- ]?ties?|binds?|restrains?)\b|\bties?\b.*\b(wrists?|hands?|stranger|prisoner|survivor|him|her|them)\b/i, survival: "zip_tie_wrists" },
   { re: /\b(gets?|is|are|kneels?)\s+(zip[- ]?tied|bound|tied\s+up)\b/i, survival: "zip_tied" },
-  { re: /\b(cuffs?|chains?|locks?|tethers?)\b.*\b(rail|pipe|bar|bed|radiator|fence|handle)\b/i, survival: "cuff_to_rail" },
-  { re: /\b(unties?|cuts?\s+(?:loose|free)|frees?|slices?\s+(?:the\s+)?(?:zip[- ]?tie|rope|ties))\b/i, survival: "untie" },
+  { re: /\b(?:walks?|shuffles?)\b.*\b(?:hand)?cuffed\b/i, survival: "bound_walk" },
+  { re: /\bsits?\b.*\b(?:hand)?cuffed\b/i, survival: "bound_sit" },
   { re: /\b(shuffles?|walks?|stumbles?|limps?)\b.*\b(bound|tied|zip[- ]?tied|wrists?)\b|\bbound\b.*\b(walks?|shuffles?)\b/i, survival: "bound_walk" },
   { re: /\b(sits?|slumps?)\b.*\b(bound|tied|zip[- ]?tied|wrists?)\b|\b(bound|tied)\b.*\b(sits?|chair|bench)\b/i, survival: "bound_sit" },
   { re: /\b(stands?|stays?|waits?)\b.*\b(bound|tied|zip[- ]?tied)\b/i, survival: "bound_stand" },

@@ -487,25 +487,36 @@ const check = (label, value, onChange) => {
 const sliders = new Map();
 let exprSelect = null;
 let jointBox = null;
+function resetCameraButton() {
+  return el("button", { onclick: () => {
+    camera.position.set(1.6, 1.35, 4.3);
+    controls.target.set(0, 0.95, 0);
+    controls.update();
+    dirty = true;
+  } }, "Đặt lại máy quay");
+}
+
 function buildPanel() {
   panel.textContent = "";
-  panel.append(el("h1", {}, "Xem nhân vật 3D"), el("div", { class: "sub" }, "H3 · thử nghiệm rig và kiểu dựng hình"));
+  panel.append(el("h1", {}, "Xem nhân vật 3D"));
 
   panel.append(el("h2", {}, "Nhân vật"));
-  select("Kiểu rig", RIGS, S.rig, (v) => { S.rig = v; apply(true); });
-  select("Trang phục", Object.entries(OUTFITS).map(([k, v]) => [k, v[0]]), S.outfit, (v) => {
+  if (RIGS.length > 1) select("Kiểu rig", RIGS, S.rig, (v) => { S.rig = v; apply(true); });
+  const outfit = select("Trang phục", Object.entries(OUTFITS).map(([k, v]) => [k, v[0]]), S.outfit, (v) => {
     const was = isZombie();
     S.outfit = v;
     apply(true, true);
     if (S.mm && was !== isZombie()) {
       S.mupper = "";
       S.mfrom = "";
-      buildPanel();
+      motion.track = null;
+      motion.t = 0;
+      buildPanel().focus({ preventScroll: true });
       apply();
     }
   });
-  exprSelect = select("Biểu cảm", isZombie() ? EXPR_ZOMBIE : EXPR_HUMAN, S.expr, (v) => { S.expr = v; fig.setExpr(v); apply(); });
-  select("Bàn tay (rig D)", HAND_OPTIONS, S.hands, (v) => { S.hands = v; apply(true); });
+  exprSelect = S.mm ? null : select("Biểu cảm", isZombie() ? EXPR_ZOMBIE : EXPR_HUMAN, S.expr, (v) => { S.expr = v; fig.setExpr(v); apply(); });
+  if (!S.mm) select("Bàn tay (rig D)", HAND_OPTIONS, S.hands, (v) => { S.hands = v; apply(true); });
 
   panel.append(el("h2", {}, "Kiểu dựng hình"));
   select("Kiểu", [["cine", "Điện ảnh (đêm, bóng mềm, quầng sáng)"], ["toon", "Mặc định (sáng, viền mực)"]], S.look, (v) => { S.look = v; saveState(); location.reload(); });
@@ -514,7 +525,7 @@ function buildPanel() {
   check("Tô hồng thân bên trong (soi chỗ lộ qua áo)", S.pink, (v) => { S.pink = v; apply(true); });
 
   // Motion mode (the motion core)
-  panel.append(el("h2", {}, "Motion · lõi chuyển động mới"));
+  panel.append(el("h2", {}, "Motion"));
   check("Bật chế độ Motion", S.mm, (v) => {
     S.mm = v;
     saveState();
@@ -522,14 +533,15 @@ function buildPanel() {
   });
   if (S.mm) {
     const zombie = isZombie();
-    const base = CATALOG.filter((c) => c.mask === "full" && c.zombie === zombie).map((c) => [c.name, c.label]);
-    const upper = CATALOG.filter((c) => c.mask !== "full" && c.zombie === zombie).map((c) => [c.name, c.label]);
+    const eligible = CATALOG.filter(c => c.shared || c.zombie === zombie);
+    const base = eligible.filter((c) => c.mask === "full").map((c) => [c.name, c.label]);
+    const upper = eligible.filter((c) => c.mask !== "full").map((c) => [c.name, c.label]);
     if (!base.some((b) => b[0] === S.mclip)) S.mclip = base[0][0];
     if (S.mfrom && !base.some((b) => b[0] === S.mfrom)) S.mfrom = "";
     const retrack = () => { motion.track = null; motion.t = 0; apply(); };
     select("Động tác", base, S.mclip, (v) => { S.mclip = v; retrack(); });
     select("Chuyển từ → (tùy chọn)", [["", "— (chỉ xem động tác)"], ...base], S.mfrom, (v) => { S.mfrom = v; retrack(); });
-    if (upper.length) select("Lớp thân trên", [["", "— không"], ...upper], S.mupper, (v) => { S.mupper = v; retrack(); });
+    if (!zombie && upper.length) select("Lớp thân trên", [["", "— không"], ...upper], S.mupper, (v) => { S.mupper = v; retrack(); });
     select("Trúng đòn (cộng thêm)", [["", "— không"], ["front", "Từ phía trước"], ["back", "Từ phía sau"], ["left", "Từ bên trái"], ["right", "Từ bên phải"]], S.mhit, (v) => { S.mhit = v; retrack(); });
     const fadeVal = el("span", { class: "val" }, S.mfade.toFixed(2));
     panel.append(el("label", { class: "row" }, el("span", {}, "Thời gian chuyển (giây)"),
@@ -537,7 +549,10 @@ function buildPanel() {
     check("Lưới mặt đất (ô 1 m)", S.mgrid, (v) => { S.mgrid = v; apply(); });
     check("Đánh dấu tiếp đất của bàn chân", S.mmarks, (v) => { S.mmarks = v; apply(); });
     check("Máy quay đi theo nhân vật", S.mfollow, (v) => { S.mfollow = v; apply(); });
-    panel.append(el("div", { class: "note" }, "Vòng xanh = chân đang ghim xuống đất (không được trôi), vàng = bước chỉnh, xám = chân trên không. Súng: chọn trang phục có súng ngắn hoặc súng dài rồi chọn lớp thân trên."));
+    panel.append(el("div", { class: "note" }, "Xanh là chân ghim, vàng là bước chỉnh, xám là chân trên không."));
+    panel.append(el("div", { class: "btns" }, resetCameraButton(),
+      el("button", { onclick: savePng }, "Lưu khung hình PNG")));
+    return outfit;
   }
 
   panel.append(el("h2", {}, "Chuyển động"));
@@ -569,11 +584,11 @@ function buildPanel() {
   syncSliders();
   panel.append(el("div", { class: "btns" },
     el("button", { onclick: () => { S.pose = "stand"; S.joints = {}; poseSel.value = "stand"; syncSliders(); apply(); } }, "Đặt lại tư thế"),
-    el("button", { onclick: () => { camera.position.set(1.6, 1.35, 4.3); controls.target.set(0, 0.95, 0); controls.update(); dirty = true; } }, "Đặt lại máy quay")));
+    resetCameraButton()));
 
   panel.append(el("h2", {}, "Lưu ảnh"));
-  panel.append(el("button", { onclick: savePng }, "Lưu khung hình này (PNG)"));
-  panel.append(el("div", { class: "note" }, "Ảnh lưu vào thư mục Tải xuống của trình duyệt; gửi cho Claude kèm ghi chú chỗ chưa ổn."));
+  panel.append(el("button", { onclick: savePng }, "Lưu khung hình PNG"));
+  return outfit;
 }
 function syncSliders() {
   for (const [key, { r, val, rest, sign }] of sliders) {

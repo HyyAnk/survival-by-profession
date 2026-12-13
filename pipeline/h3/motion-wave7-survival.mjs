@@ -257,7 +257,7 @@ const actors = {
 
         // Row 58: zip tie
         { t: 71.5, act: "draw", item: "ziptie1", hand: "R", from: { mount: "belt_r" } },
-        { t: "clip", act: "give", item: "ziptie1", hand: "R", to: { actor: "stranger", hand: "R" } },
+        { t: "clip", act: "bind", item: "ziptie1", to: { actor: "stranger" } },
       ],
     },
   },
@@ -500,6 +500,7 @@ if (process.argv.includes("--probe")) {
   let furnHits = 0, worstFurn = "";
   let headHits = 0, minHeadMargin = Infinity, worstHead = "";
   let maxHammerErr = 0, worstHammer = "";
+  let wornFrames = 0, maxWristError = 0;
   const prevUnheld = new Map();
 
   const FPS = 30;
@@ -507,6 +508,20 @@ if (process.argv.includes("--probe")) {
   for (let f = 0; f <= totalF; f++) {
     const t = f / FPS;
     const trackRes = evaluateAt(t);
+    const tie = wave7.itemsById.get("ziptie1");
+    if (tie.active?.mode === "wrists" && tie.wrapper.visible && !tie.item.group.visible) {
+      wornFrames++;
+      const fig = figures.get("stranger");
+      for (const side of ["L", "R"]) {
+        const wrist = fig["hand" + side].getWorldPosition(new THREE.Vector3());
+        const elbow = fig["elbow" + side].getWorldPosition(new THREE.Vector3());
+        const axis = elbow.sub(wrist).normalize();
+        const ring = tie.wrapper.getObjectByName("wrist:" + side);
+        const delta = ring.getWorldPosition(new THREE.Vector3()).sub(wrist);
+        maxWristError = Math.max(maxWristError, delta.clone().cross(axis).length(),
+          Math.max(0, delta.length() - 0.025), 1 - ring.getWorldDirection(new THREE.Vector3()).dot(axis));
+      }
+    }
 
     // 1. HAND_OFF_PROP + 2. PROP_POP
     for (const entry of wave7.entries) {
@@ -660,6 +675,10 @@ if (process.argv.includes("--probe")) {
   gate("HAND_IN_HEAD", headHits === 0, `hits=${headHits}, minMargin=${(minHeadMargin * 1000).toFixed(1)}mm (${worstHead})`);
   gate("HAMMER_MISS", blowEvents.length >= 6 && maxHammerErr <= 0.02, `blows=${blowEvents.length}, maxErr=${(maxHammerErr * 1000).toFixed(2)}mm (${worstHammer || "-"})`);
   gate("SEEK_DETERMINISTIC", seekDiff < 1e-6, `maxDiff=${seekDiff.toExponential(2)}`);
+
+  const expected = totalF - Math.ceil((71.8 + 0.65 * 2.6) * FPS) + 1;
+  gate("WRIST_FIT", wornFrames === expected && maxWristError < 1e-5,
+    `frames=${wornFrames}/${expected}, maxError=${maxWristError.toExponential(2)}`);
 
   // Run validate.mjs
   const val = await validateH3Episode(OUT);

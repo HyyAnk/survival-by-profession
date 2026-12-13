@@ -64,12 +64,14 @@ const body = (pelvisPos, pelvisRot, spine, chest, head, feet = { L: FL, R: FR },
 });
 
 // Shared bound-wrist configuration (wrists together in front of belly, elbows slightly back/out)
+// Keep both sleeve cuffs clear of the closed loops during pose changes.
+const WRIST_X = 0.081;
 const POLE_BOUND_L = [0.75, -0.85, -0.35];
 const POLE_BOUND_R = [-0.75, -0.85, -0.35];
 const boundArms = (dx = 0, dy = 0, dz = 0) => ({
   ...arms(
-    [[0.036 + dx, -0.15 + dy, 0.24 + dz], POLE_BOUND_L],
-    [[-0.036 + dx, -0.15 + dy, 0.24 + dz], POLE_BOUND_R]
+    [[WRIST_X + dx, -0.15 + dy, 0.24 + dz], POLE_BOUND_L],
+    [[-WRIST_X + dx, -0.15 + dy, 0.24 + dz], POLE_BOUND_R]
   ),
   wristL: [0.12, -0.38, 0.22],
   wristR: [0.12, 0.38, -0.22],
@@ -147,8 +149,8 @@ const tiedBring = (k, dy = 0, dz = 0) => {
   return {
     ...b,
     ...arms(
-      [[lerp(0.18, 0.036, k), lerp(-0.28, -0.14 + dy, k), lerp(0.05, 0.245 + dz, k)], POLE_BOUND_L],
-      [[lerp(-0.18, -0.036, k), lerp(-0.28, -0.14 + dy, k), lerp(0.05, 0.245 + dz, k)], POLE_BOUND_R]
+      [[lerp(0.18, WRIST_X, k), lerp(-0.28, -0.14 + dy, k), lerp(0.05, 0.245 + dz, k)], POLE_BOUND_L],
+      [[lerp(-0.18, -WRIST_X, k), lerp(-0.28, -0.14 + dy, k), lerp(0.05, 0.245 + dz, k)], POLE_BOUND_R]
     ),
     wristL: [0.12 * k, -0.38 * k, 0.22 * k],
     wristR: [0.12 * k, 0.38 * k, -0.22 * k],
@@ -205,8 +207,8 @@ const boundStand = {
 // -------------------------------------------------------------------------------------------------------------------
 const BOUND_SIT_ARMS = (dy = 0, dz = 0) => ({
   ...arms(
-    [[0.036, -0.22 + dy, 0.28 + dz], POLE_BOUND_L],
-    [[-0.036, -0.22 + dy, 0.28 + dz], POLE_BOUND_R]
+    [[WRIST_X, -0.145 + dy, 0.28 + dz], POLE_BOUND_L],
+    [[-WRIST_X, -0.145 + dy, 0.28 + dz], POLE_BOUND_R]
   ),
   wristL: [0.16, -0.35, 0.22],
   wristR: [0.16, 0.35, -0.22],
@@ -281,12 +283,12 @@ const boundWalk = bakeGait({
 //    `armAt` anchors the right wrist at `RAIL_POS` in actor space across all keyframes.
 // -------------------------------------------------------------------------------------------------------------------
 const RAIL_POS = [-0.36, 0.96, 0.16];
-const cuffKey = (sx, sz, tug = 0, look = 0) => {
+const cuffKey = (sx, sz, tug = 0, look = 0, lean = 0) => {
   const b = body(
     [sx, 0.86, sz],
     [0.04, -0.08 + tug * 0.12, -0.04],
-    [0.06, -0.06 + tug * 0.15, -0.05],
-    [0.05, -0.06 + tug * 0.15, -0.04],
+    [0.06 + lean * 0.45, -0.06 + tug * 0.15, -0.05],
+    [0.05 + lean * 0.55, -0.06 + tug * 0.15, -0.04],
     [0.04, look, 0.03]
   );
   return {
@@ -502,6 +504,9 @@ const sitWallUp = {
     { u: 1, ease: "inOut", pose: { ...STAND, groundK: 0, shadowScale: 1 } },
   ],
 };
+
+// Shared authoring poses for the matching restraint and release choreography.
+export { armTo, boundArms, cuffKey, tierAt, untieAt };
 
 export const SURVIVAL_PAIR_CLIPS = [
   zipTieWrists,
